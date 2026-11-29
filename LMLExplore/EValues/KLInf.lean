@@ -9,9 +9,11 @@ public import LMLExplore.EValues.Null.Basic
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.DPI
+import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.Divergence.KullbackLeibler.CondKL
+import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.EIntegral
 import TauCeti.Data.EReal.Operations
 import TauCeti.InformationTheory.KullbackLeibler.Variational
@@ -39,6 +41,14 @@ Both definitions are prototyped in `notes/book/Suggested.lean` of the paper proj
 The tensorization `ProbabilityTheory.klInf_pi_sampleNull` is adapted from the proof of
 `bipolarRate_le_seqTauEnvelope` in `EValuesResearch/Results/Envelopes.lean` (commit `83205cb`) of
 the same project.
+The partition formula `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`, the upper bound in the
+partition formula for the bipolar rate (`ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`)
+[EVR26, Note 43, Theorem 4], is adapted from `eintegral_log_le_iSup_iInf_klDiv_map` of
+`EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) of the same project, rewritten on
+the API of LMLExplore: the source bounds the expected logarithm of one e-variable for a null of
+probability measures by the supremum of the smallest relative entropies to the images, and the
+statement here is the equality for the largest e-powers of the images, for a null of measures of
+mass at most one.
 
 ## Main definitions
 
@@ -77,6 +87,8 @@ the same project.
 * `ProbabilityTheory.maxEPower_map_le`, `MeasurableEmbedding.maxEPower_map_eq` and
   `MeasurableEquiv.maxEPower_map_eq`: data processing for `maxEPower` along a measurable map, with
   equality along a measurable embedding or a measurable equivalence.
+* `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`: the largest e-power is the supremum, over the
+  finite measurable partitions `f : Ω → Fin m`, of the largest e-powers of the images.
 * `ProbabilityTheory.coe_klDiv_smul_right_self_lt_maxEPower`: `klDiv` cannot replace `klIntegral` in
   the duality.
 
@@ -86,6 +98,9 @@ the same project.
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, §6.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*.
 -/
 
 public section
@@ -486,6 +501,46 @@ does not increase the largest e-power. This is Statlib's `maxUtility_map_le`. -/
 theorem maxEPower_map_le (Q : Measure Ω) {φ : Ω → Ω'} (hφ : Measurable φ) :
     maxEPower (Q.map φ) (mapNull φ S) ≤ maxEPower Q S :=
   mapNull_def φ S ▸ maxUtility_map_le Q hφ
+
+/-- **The largest e-power through finite partitions.** For a probability measure `Q` and a null of
+measures of mass at most one, the largest e-power is the supremum, over the finite measurable
+partitions of `Ω` (measurable maps `f : Ω → Fin m`), of the largest e-power of the image of `Q`
+against the image of the null: e-variables that are functions of a finite partition approach the
+largest e-power. -/
+theorem maxEPower_eq_iSup_maxEPower_map (Q : Measure Ω) [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P Set.univ ≤ 1) :
+    maxEPower Q S =
+      ⨆ (m : ℕ) (f : Ω → Fin m) (_ : Measurable f), maxEPower (Q.map f) (mapNull f S) := by
+  refine le_antisymm (le_of_forall_lt_imp_le_of_dense fun c hc ↦ ?_)
+    (iSup₂_le fun m f ↦ iSup_le fun hf ↦ maxEPower_map_le Q hf)
+  obtain ⟨r, hcr, hr⟩ := EReal.lt_iff_exists_real_btwn.1 hc
+  obtain ⟨X, hX, hrX⟩ := lt_maxEPower_iff.1 hr
+  -- a bounded `g` with `exp g` an e-variable and mean above `r`
+  obtain ⟨N, g, hgm, hgN, hgS, hrg⟩ := hX.exists_bounded_lt_integral_of_lt_eintegral_log Q hS hrX
+  -- a step function `h ∘ π` below `g`, at distance at most `(∫ g ∂Q - r) / 2`
+  obtain ⟨m, π, h, hπ, hgh, hhN⟩ := LMLExplore.exists_measurable_fin_step_le hgm hgN
+    (half_pos (sub_pos.2 hrg))
+  -- `exp h` is an e-variable for the image of the null on the cells
+  have hY : IsEVar (fun j ↦ ENNReal.ofReal (Real.exp (h j))) (mapNull π S) := by
+    refine ⟨measurable_of_finite _, fun ν hν ↦ ?_⟩
+    obtain ⟨P, hP, rfl⟩ := mem_mapNull.1 hν
+    rw [lintegral_map (measurable_of_finite _) hπ]
+    exact (lintegral_mono fun x ↦ ENNReal.ofReal_le_ofReal
+      (Real.exp_le_exp.2 (hgh x).2)).trans (hgS P hP)
+  refine hcr.le.trans (le_trans ?_ (le_iSup_of_le m (le_iSup_of_le π (le_iSup_of_le hπ
+    (hY.eintegral_log_le_maxEPower _)))))
+  -- its expected logarithm is the mean of `h ∘ π`, at least `∫ g ∂Q - (∫ g ∂Q - r) / 2`
+  have hgint := LMLExplore.integrable_of_abs_le hgm hgN Q
+  have hint : Integrable (fun x ↦ h (π x)) Q :=
+    LMLExplore.integrable_of_abs_le ((measurable_of_finite h).comp hπ) (fun x ↦ hhN (π x)) Q
+  rw [eintegral_map (f := fun j ↦ ENNReal.log (ENNReal.ofReal (Real.exp (h j))))
+    (measurable_of_finite _) hπ]
+  simp_rw [ENNReal.log_ofReal_of_pos (Real.exp_pos _), Real.log_exp]
+  rw [eintegral_eq_integral hint, EReal.coe_le_coe_iff]
+  have hle : ∫ x, (g x - (∫ y, g y ∂Q - r) / 2) ∂Q ≤ ∫ x, h (π x) ∂Q :=
+    integral_mono (hgint.sub (integrable_const _)) hint fun x ↦ (hgh x).1
+  rw [integral_sub hgint (integrable_const _), integral_const, probReal_univ, one_smul] at hle
+  linarith
 
 /-- Pushing the measure and the null forward along a measurable embedding preserves the largest
 e-power. This is Statlib's `MeasurableEmbedding.maxUtility_map_eq`. -/
