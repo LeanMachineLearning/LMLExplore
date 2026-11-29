@@ -367,11 +367,10 @@ at least `m` times its cost at `x`: `Ψ` is monotone and positively homogeneous 
 lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → Measure 𝓧))
     (x : α → ℝ≥0) (η : ℝ≥0) (m : ℕ) :
     (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x ≤
-      ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) := by
-  refine le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans ?_
-  rw [weightedKLInf_def, weightedKLInf_def]
-  exact ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul fun a ↦ by
-    exact_mod_cast mul_le_proportionalDesign x η m a
+      ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) :=
+  le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans
+    (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by
+      exact_mod_cast mul_le_proportionalDesign x η m a)
 
 /-- The lower bound on the growth of the designs for one box: if the box `testBox F q ε` of
 measurable test functions, integrable under the instances of `Λ`, is around `μ`, then
@@ -472,37 +471,6 @@ end Growth
 section Rate
 
 variable [Fintype α]
-
-/-- The supremum of `Ψ_w(κ)` over the simplex is its supremum over the allocations with rational
-coordinates, since `w ↦ Ψ_w(κ)` is monotone and positively homogeneous. -/
-theorem iSup_weightedKLInf_le_iSup_rat (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) :
-    ⨆ w ∈ LMLExplore.simplex α, weightedKLInf κ Λ (fun a ↦ (w a).toNNReal) ≤
-      ⨆ w ∈ LMLExplore.simplex α, ⨆ (_ : ∀ a, w a ∈ Set.range ((↑) : ℚ → ℝ)),
-        weightedKLInf κ Λ (fun a ↦ (w a).toNNReal) := by
-  refine iSup₂_le fun w hw ↦ ?_
-  set R := ⨆ w ∈ LMLExplore.simplex α, ⨆ (_ : ∀ a, w a ∈ Set.range ((↑) : ℚ → ℝ)),
-    weightedKLInf κ Λ (fun a ↦ (w a).toNNReal)
-  -- `t Ψ_w(κ) ≤ R` for every `t < 1`, and `t Ψ_w(κ) → Ψ_w(κ)` as `t → 1`
-  have h_tendsto : Tendsto (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal))
-      (𝓝[<] 1) (𝓝 ((1 : ℝ≥0) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal))) :=
-    ENNReal.Tendsto.mul_const (ENNReal.tendsto_coe.2 (tendsto_nhdsWithin_of_tendsto_nhds
-      tendsto_id)) (Or.inl (by simp))
-  rw [ENNReal.coe_one, one_mul] at h_tendsto
-  have : (𝓝[<] (1 : ℝ≥0)).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, zero_lt_one⟩
-  refine le_of_tendsto h_tendsto ?_
-  filter_upwards [Ioo_mem_nhdsLT (zero_lt_one : (0 : ℝ≥0) < 1)] with t ht
-  obtain ⟨w', hw', hw'q, hw'le⟩ := LMLExplore.exists_rat_mem_simplex_mul_le hw (t := t)
-    (by exact_mod_cast ht.2)
-  calc (t : ℝ≥0∞) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal)
-  _ = weightedKLInf κ Λ (t • fun a ↦ (w a).toNNReal) := (weightedKLInf_smul ht.1.ne' _ _ _).symm
-  _ ≤ weightedKLInf κ Λ (fun a ↦ (w' a).toNNReal) := by
-    refine weightedKLInf_mono fun a ↦ ?_
-    simp only [Pi.smul_apply, smul_eq_mul]
-    rw [← NNReal.coe_le_coe, NNReal.coe_mul,
-      Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 a),
-      Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw').1 a)]
-    exact hw'le a
-  _ ≤ R := le_iSup₂_of_le w' hw' (le_iSup_of_le hw'q le_rfl)
 
 /-- **The lower bound on the rate of the designs** [EVR26, Note 55, Proposition 8]: if the test
 functions are measurable and integrable under the instances of `Λ`, then

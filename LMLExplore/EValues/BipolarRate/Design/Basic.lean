@@ -57,6 +57,10 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designRate_le_iSup_iInf_of_forall_designValue_le`: if the value of every
   design `n ≠ 0` is at most `⨅ s ∈ S, ∑ a, n a * k s a`, the rate of the designs is at most
   `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a` over the probability vectors `w`.
+* `ProbabilityTheory.mul_weightedKLInf_le_of_forall_mul_le`: `t * Ψ_x(κ) ≤ Ψ_y(κ)` when
+  `t * x ≤ y`.
+* `ProbabilityTheory.iSup_weightedKLInf_le_iSup_rat`: the supremum of `Ψ_w(κ)` over the simplex
+  is its supremum over the allocations with rational coordinates.
 * `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: the entropy bound on the rate,
   `designRate μ Λ ≤ ⨆ w, Ψ_w(μ)` over the probability vectors `w`.
 * `ProbabilityTheory.measurePreserving_designBlockEquiv`: `m` independent tables of the design `r`
@@ -338,6 +342,44 @@ lemma weightedKLInf_smul {t : ℝ≥0} (ht : t ≠ 0) (κ : α → Measure 𝓧)
   rw [ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top]
   exact iInf_congr fun ν ↦
     (ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top).symm
+
+/-- `Ψ_x(κ)` is monotone and positively homogeneous in the weights: if `t * x a ≤ y a` for every
+`a`, then `t * Ψ_x(κ) ≤ Ψ_y(κ)`. -/
+lemma mul_weightedKLInf_le_of_forall_mul_le {t : ℝ≥0∞} (h : ∀ a, t * x a ≤ y a) :
+    t * weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
+  ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul h
+
+open Filter Topology in
+/-- The supremum of `Ψ_w(κ)` over the simplex is its supremum over the allocations with rational
+coordinates, since `w ↦ Ψ_w(κ)` is monotone and positively homogeneous. -/
+theorem iSup_weightedKLInf_le_iSup_rat (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) :
+    ⨆ w ∈ LMLExplore.simplex α, weightedKLInf κ Λ (fun a ↦ (w a).toNNReal) ≤
+      ⨆ w ∈ LMLExplore.simplex α, ⨆ (_ : ∀ a, w a ∈ Set.range ((↑) : ℚ → ℝ)),
+        weightedKLInf κ Λ (fun a ↦ (w a).toNNReal) := by
+  refine iSup₂_le fun w hw ↦ ?_
+  set R := ⨆ w ∈ LMLExplore.simplex α, ⨆ (_ : ∀ a, w a ∈ Set.range ((↑) : ℚ → ℝ)),
+    weightedKLInf κ Λ (fun a ↦ (w a).toNNReal)
+  -- `t Ψ_w(κ) ≤ R` for every `t < 1`, and `t Ψ_w(κ) → Ψ_w(κ)` as `t → 1`
+  have h_tendsto : Tendsto (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal))
+      (𝓝[<] 1) (𝓝 ((1 : ℝ≥0) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal))) :=
+    ENNReal.Tendsto.mul_const (ENNReal.tendsto_coe.2 (tendsto_nhdsWithin_of_tendsto_nhds
+      tendsto_id)) (Or.inl (by simp))
+  rw [ENNReal.coe_one, one_mul] at h_tendsto
+  have : (𝓝[<] (1 : ℝ≥0)).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, zero_lt_one⟩
+  refine le_of_tendsto h_tendsto ?_
+  filter_upwards [Ioo_mem_nhdsLT (zero_lt_one : (0 : ℝ≥0) < 1)] with t ht
+  obtain ⟨w', hw', hw'q, hw'le⟩ := LMLExplore.exists_rat_mem_simplex_mul_le hw (t := t)
+    (by exact_mod_cast ht.2)
+  calc (t : ℝ≥0∞) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal)
+  _ = weightedKLInf κ Λ (t • fun a ↦ (w a).toNNReal) := (weightedKLInf_smul ht.1.ne' _ _ _).symm
+  _ ≤ weightedKLInf κ Λ (fun a ↦ (w' a).toNNReal) := by
+    refine weightedKLInf_mono fun a ↦ ?_
+    simp only [Pi.smul_apply, smul_eq_mul]
+    rw [← NNReal.coe_le_coe, NNReal.coe_mul,
+      Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 a),
+      Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw').1 a)]
+    exact hw'le a
+  _ ≤ R := le_iSup₂_of_le w' hw' (le_iSup_of_le hw'q le_rfl)
 
 end WeightedKLInf
 

@@ -149,8 +149,10 @@ theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measu
       exact ENNReal.mul_lt_mul_left (by exact_mod_cast hq0.ne') (ENNReal.natCast_ne_top q) h1
     -- the bound is monotone and positively homogeneous in the proportions
     have h3 : (q : ℝ≥0∞) * g ≤ ⨅ ν ∈ Λ, ∑ a, (r a : ℝ≥0∞) * klDiv (μ a) (ν a) := by
-      rw [hg, weightedKLInf_def]
-      exact ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul hr_ge
+      have := mul_weightedKLInf_le_of_forall_mul_le (κ := μ) (Λ := Λ) (t := q) (x := x)
+        (y := fun a ↦ (r a : ℝ≥0)) fun a ↦ by exact_mod_cast hr_ge a
+      rw [hg]
+      simpa only [weightedKLInf_def, ENNReal.coe_natCast] using this
     have h4 := h2.trans_le h3
     rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)] at h4
     calc ((q * ℓ : ℝ) : EReal) = ((ENNReal.ofReal (q * ℓ) : ℝ≥0∞) : EReal) := by
