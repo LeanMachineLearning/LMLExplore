@@ -44,6 +44,7 @@ but bipolar rate `0` (`ProbabilityTheory.bipolarRate_finitelySupported_mixtures_
 * `ProbabilityTheory.maxLogGrowth_one_coset_mixtures_eq_zero`: one observation carries no
   evidence.
 * `ProbabilityTheory.bipolarRate_coset_mixtures`: the bipolar rate is `log (1 / ε)`.
+* `ProbabilityTheory.bipolarRate_coset_mixtures_pos`: for `ε < 1`, the bipolar rate is positive.
 * `ProbabilityTheory.klInf_coset_mixtures`: the smallest relative entropy from `volume` to
   the null is `log (1 / ε)`.
 
@@ -295,5 +296,14 @@ theorem bipolarRate_coset_mixtures (hε : ε ≤ 1) :
   exact le_antisymm ((bipolarRate_le_klInf volume hS).trans_eq
     (klInf_coset_mixtures hε))
     (log_inv_le_bipolarRate_of_forall_le_maxLogGrowth hε fun n hn ↦ log_le_maxLogGrowth hS hSC hn)
+
+/-- **The bipolar rate of the coset null is positive** [EVR26, Note 19]: for `ε < 1`, the bipolar
+rate at Lebesgue measure on the circle of the null of the mixtures `(1 - ε) U + ε volume`, with
+`U` uniform on a finite coset `x₀ + (1 / N) ℤ`, is positive. It is `log (1 / ε)`
+(`ProbabilityTheory.bipolarRate_coset_mixtures`), infinite for `ε = 0`. -/
+theorem bipolarRate_coset_mixtures_pos (hε : ε < 1) :
+    0 < bipolarRate volume {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)} := by
+  rwa [bipolarRate_coset_mixtures hε.le, ENNReal.zero_lt_log_iff, ENNReal.one_lt_inv]
 
 end ProbabilityTheory

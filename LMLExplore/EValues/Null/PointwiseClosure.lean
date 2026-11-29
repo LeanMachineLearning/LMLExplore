@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Measure.Basic
 public import Mathlib.MeasureTheory.Measure.Dirac.Basic
+public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.Real
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
@@ -39,6 +40,8 @@ mass less than one.
   `c` have mass at most `c`.
 * `ProbabilityTheory.isFiniteMeasure_of_mem_pointwiseClosure`: for a finite bound `c`, they are
   finite measures.
+* `ProbabilityTheory.measurableSet_pointwiseClosure`: on a countable space with measurable
+  singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.sum_smul_dirac_mem_pointwiseClosure`: the measure with given real masses of
   points is in the pointwise closure when the masses are in the closure of those of the members.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
@@ -129,6 +132,14 @@ theorem isFiniteMeasure_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSing
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hc : c ≠ ∞) (hR : R ∈ pointwiseClosure S) :
     IsFiniteMeasure R :=
   ⟨(measure_univ_le_of_mem_pointwiseClosure hS hR).trans_lt hc.lt_top⟩
+
+/-- On a countable space with measurable singletons, the pointwise closure is a measurable set for
+the σ-algebra of the measures. -/
+theorem measurableSet_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧] :
+    MeasurableSet (pointwiseClosure S) :=
+  -- the preimage of a closed set of `𝓧 → ℝ≥0∞` by the measurable map of the masses of the points
+  measurable_pi_iff.2 (fun x ↦ Measure.measurable_coe (measurableSet_singleton x))
+    isClosed_closure.measurableSet
 
 /-- On a space with measurable singletons, for a set `S` of finite measures, the measure
 `∑ x, ENNReal.ofReal (r x) • δ_x` with the real masses of points `r` is in the pointwise closure

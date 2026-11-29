@@ -76,6 +76,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.klIntegral_nonneg`, `ProbabilityTheory.klInf_nonneg` and
   `ProbabilityTheory.maxEPower_nonneg`: nonnegativity when the members of the null have mass at
   most that of `Q` (at most one, for `maxEPower`).
+* `ProbabilityTheory.eq_of_klIntegral_eq_zero`: for finite measures with `ν univ ≤ μ univ`,
+  `klIntegral μ ν = 0` implies `μ = ν`.
 * `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map.
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
   `klIntegral`, on finite measures, and `ProbabilityTheory.klIntegral_anti_right`: the
@@ -107,6 +109,12 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   `P` integrates `f` and `klIntegral Q P` is finite, then `log⁺ |f|` is `Q`-integrable.
 * `ProbabilityTheory.coe_klDiv_smul_right_self_lt_maxEPower`: `klDiv` cannot replace `klIntegral` in
   the duality.
+
+## Implementation notes
+
+`ProbabilityTheory.eq_of_klIntegral_eq_zero` is a step of the proof of the example of the weakly
+closed null on `ℕ` in `EValuesResearch/Results/Saturation.lean` (commit `83205cb`) in the paper
+project `RemyDegenne/evalues_research`, stated for finite measures.
 
 ## References
 
@@ -202,6 +210,18 @@ theorem klIntegral_nonneg (h : ν univ ≤ μ univ) : 0 ≤ klIntegral μ ν := 
   refine le_trans ?_ measureReal_univ_sub_le_klIntegral
   rw [EReal.coe_nonneg, sub_nonneg]
   exact ENNReal.toReal_mono (measure_ne_top μ univ) h
+
+/-- For finite measures with `ν univ ≤ μ univ`, a zero divergence `klIntegral μ ν` forces
+`μ = ν`. -/
+theorem eq_of_klIntegral_eq_zero (h : ν univ ≤ μ univ) (h0 : klIntegral μ ν = 0) : μ = ν := by
+  refine klDiv_eq_zero_iff.1 ?_
+  -- `klDiv μ ν` is the difference of the masses, which is not positive
+  have h1 := coe_klDiv_eq_klIntegral_add_sub (μ := μ) (ν := ν)
+  rw [h0, zero_add, ← EReal.coe_sub] at h1
+  have h2 : (klDiv μ ν : EReal) ≤ 0 := by
+    rw [h1, EReal.coe_nonpos, sub_nonpos]
+    exact ENNReal.toReal_mono (measure_ne_top μ univ) h
+  exact_mod_cast le_antisymm h2 (EReal.coe_ennreal_nonneg _)
 
 /-- **Data processing** for `klIntegral` along a measurable map. -/
 theorem klIntegral_map_le {g : Ω → Ω'} (hg : Measurable g) :

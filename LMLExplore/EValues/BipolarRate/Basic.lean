@@ -75,6 +75,10 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.log_inv_le_bipolarRate_of_forall_le_maxLogGrowth`: for `ε ≤ 1`, the lower
   bound `log (1 / ε)` on the bipolar rate from the lower bounds `log (1 / (n ε ^ (n - 1)))` on
   `maxLogGrowth Q₁ S₁ n`.
+* `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator`: if `e ^ t P (A) ≤ 1` for every
+  member `P` of a set of measures of mass at most one, `1/2 + (1/2) e ^ t 1_A` is an e-variable
+  for it; `ProbabilityTheory.sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator`: its
+  expected logarithm under a probability measure `Q` is at least `t Q (A) - log 2`.
 * `ProbabilityTheory.le_maxLogGrowth_of_ofReal_exp_mul_le_one`: the lower bound on the growth of
   `m` observations given by the e-variable `1/2 + (1/2) e ^ t 1_A`, valid when
   `e ^ t P ^ m (A) ≤ 1` for every member `P` of the null.
@@ -215,14 +219,11 @@ theorem maxLogGrowth_add_eq_maxEPower_prod (Q₁ : Measure 𝓧) [SigmaFinite Q�
     maxLogGrowth Q₁ S₁ (m + n) =
       maxEPower ((Measure.pi fun _ : Fin m ↦ Q₁).prod (Measure.pi fun _ : Fin n ↦ Q₁))
         ((fun P ↦ (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P)) '' S₁) := by
-  let e : (Fin (m + n) → 𝓧) ≃ᵐ (Fin m → 𝓧) × (Fin n → 𝓧) :=
-    (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) finSumFinEquiv).symm.trans
-      (MeasurableEquiv.sumPiEquivProdPi fun _ ↦ 𝓧)
+  let e := (MeasurableEquiv.piFinAppend 𝓧 m n).symm
   have h_map (P : Measure 𝓧) [SigmaFinite P] :
       (Measure.pi fun _ : Fin (m + n) ↦ P).map e =
         (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P) :=
-    ((measurePreserving_sumPiEquivProdPi fun _ ↦ P).comp
-      ((measurePreserving_piCongrLeft (fun _ ↦ P) finSumFinEquiv).symm _)).map_eq
+    ((measurePreserving_piFinAppend P m n).symm _).map_eq
   have h_null := mapNull_sampleNull_image (f := fun P ↦ P) (I := S₁) (φ := e)
     (g := fun P ↦ (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P))
     fun P hP ↦ have := hS₁ P hP; h_map P
@@ -502,6 +503,55 @@ lemma log_inv_le_bipolarRate_of_forall_le_maxLogGrowth {ε : ℝ≥0∞} (hε : 
     · field_simp
     · simp
 
+section EVariable
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω}
+
+/-- **The e-variable of an event.** If `e^t P(A) ≤ 1` for every member `P` of a set `S` of
+measures of mass at most `1`, then `1/2 + (1/2) e^t 𝟙_A` is an e-variable for `S`. -/
+lemma isEVar_inv_two_add_inv_two_mul_indicator {S : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, P Set.univ ≤ 1) {A : Set Ω} (hA : MeasurableSet A) {t : ℝ}
+    (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * P A ≤ 1) :
+    IsEVar (fun ω ↦ 2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω) S := by
+  refine ⟨measurable_const.add (measurable_const.mul (measurable_const.indicator hA)),
+    fun P hPS ↦ ?_⟩
+  calc ∫⁻ ω, 2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω ∂P
+  _ = 2⁻¹ * P Set.univ + 2⁻¹ * (ENNReal.ofReal (Real.exp t) * P A) := by
+    simp [lintegral_add_right _ ((measurable_const.indicator hA).const_mul _),
+      lintegral_const_mul _ (measurable_const.indicator hA), lintegral_indicator_const hA]
+  _ ≤ 2⁻¹ * 1 + 2⁻¹ * 1 := by gcongr; exacts [hS P hPS, hP P hPS]
+  _ = 1 := by rw [mul_one, ENNReal.inv_two_add_inv_two]
+
+/-- The expected logarithm of `1/2 + (1/2) e^t 𝟙_A` under a probability measure `Q` is at least
+`t Q(A) - log 2`. -/
+lemma sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (Q : Measure Ω)
+    [IsProbabilityMeasure Q] {A : Set Ω} (hA : MeasurableSet A) (t : ℝ) :
+    ((t * Q.real A - Real.log 2 : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω) ∂Q := by
+  set g : Ω → ℝ := fun ω ↦ A.indicator (fun _ ↦ t) ω - Real.log 2
+  have hg (ω : Ω) : ENNReal.ofReal (Real.exp (g ω)) ≤
+      2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω := by
+    by_cases hω : ω ∈ A
+    · simp only [g, Set.indicator_of_mem hω]
+      rw [Real.exp_sub, Real.exp_log two_pos, ENNReal.ofReal_div_of_pos two_pos,
+        ENNReal.ofReal_ofNat, div_eq_mul_inv, mul_comm]
+      exact le_add_self
+    · simp only [g, Set.indicator_of_notMem hω, zero_sub, Real.exp_neg, Real.exp_log two_pos,
+        mul_zero, add_zero]
+      rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+  have hgi : Integrable g Q := ((integrable_const t).indicator hA).sub (integrable_const _)
+  calc ((t * Q.real A - Real.log 2 : ℝ) : EReal)
+  _ = ∫ᵉ ω, (g ω : EReal) ∂Q := by
+    rw [eintegral_eq_integral hgi]
+    simp [g, integral_sub ((integrable_const t).indicator hA) (integrable_const _),
+      integral_indicator_const _ hA, mul_comm]
+  _ ≤ _ := eintegral_mono fun ω ↦ by
+    calc (g ω : EReal)
+    _ = ENNReal.log (ENNReal.ofReal (Real.exp (g ω))) := by rw [ENNReal.log_ofReal_exp]
+    _ ≤ _ := ENNReal.log_monotone (hg ω)
+
+end EVariable
+
 /-- The e-variable `1/2 + (1/2) e ^ t 1_A` on `m` observations, valid when `e ^ t P ^ m (A) ≤ 1`
 for every member `P` of the null, gives the lower bound `t Q ^ m (A) - log 2` on the growth of `m`
 observations. -/
@@ -511,43 +561,11 @@ lemma le_maxLogGrowth_of_ofReal_exp_mul_le_one (Q : Measure 𝓧) [IsProbability
     (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * (Measure.pi fun _ : Fin m ↦ P) A ≤ 1) :
     ((t * (Measure.pi fun _ : Fin m ↦ Q).real A - Real.log 2 : ℝ) : EReal) ≤
       maxLogGrowth Q S m := by
-  set Qm := Measure.pi fun _ : Fin m ↦ Q
-  set b := ENNReal.ofReal (Real.exp t)
-  set X : (Fin m → 𝓧) → ℝ≥0∞ := fun x ↦ 2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ b) x
-  have hXm : Measurable X := measurable_const.add (measurable_const.mul
-    (measurable_const.indicator hA))
-  have hX : IsEVar X (sampleNull S m) := by
-    refine ⟨hXm, forall_mem_sampleNull.2 fun P hPS ↦ ?_⟩
-    have := hS P hPS
-    calc ∫⁻ x, X x ∂(Measure.pi fun _ : Fin m ↦ P)
-    _ = 2⁻¹ + 2⁻¹ * (b * (Measure.pi fun _ : Fin m ↦ P) A) := by
-      simp [X, lintegral_add_right _ ((measurable_const.indicator hA).const_mul _),
-        lintegral_const_mul _ (measurable_const.indicator hA), lintegral_indicator_const hA]
-    _ ≤ 2⁻¹ + 2⁻¹ * 1 := by gcongr; exact hP P hPS
-    _ = 1 := by rw [mul_one, ENNReal.inv_two_add_inv_two]
-  set g : (Fin m → 𝓧) → ℝ := fun x ↦ A.indicator (fun _ ↦ t) x - Real.log 2
-  have hg (x : Fin m → 𝓧) : ENNReal.ofReal (Real.exp (g x)) ≤ X x := by
-    by_cases hx : x ∈ A
-    · simp only [g, X, Set.indicator_of_mem hx]
-      rw [Real.exp_sub, Real.exp_log two_pos, ENNReal.ofReal_div_of_pos two_pos,
-        ENNReal.ofReal_ofNat, div_eq_mul_inv, mul_comm]
-      exact le_add_self
-    · simp only [g, X, Set.indicator_of_notMem hx, zero_sub, Real.exp_neg, Real.exp_log two_pos,
-        mul_zero, add_zero]
-      rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  have hgi : Integrable g Qm := ((integrable_const t).indicator hA).sub (integrable_const _)
-  calc ((t * Qm.real A - Real.log 2 : ℝ) : EReal)
-  _ = ∫ᵉ x, (g x : EReal) ∂Qm := by
-    rw [eintegral_eq_integral hgi]
-    simp [g, integral_sub ((integrable_const t).indicator hA) (integrable_const _),
-      integral_indicator_const _ hA, mul_comm]
-  _ ≤ ∫ᵉ x, ENNReal.log (X x) ∂Qm := eintegral_mono fun x ↦ by
-    calc (g x : EReal)
-    _ = ENNReal.log (ENNReal.ofReal (Real.exp (g x))) := by
-      rw [ENNReal.log_ofReal_exp]
-    _ ≤ ENNReal.log (X x) := ENNReal.log_monotone (hg x)
-  _ ≤ maxLogGrowth Q S m := by
-    rw [maxLogGrowth_def]
-    exact hX.eintegral_log_le_maxEPower _
+  have hX := isEVar_inv_two_add_inv_two_mul_indicator (S := sampleNull S m)
+    (forall_mem_sampleNull.2 fun P hPS ↦ have := hS P hPS; prob_le_one) hA
+    (forall_mem_sampleNull.2 hP)
+  rw [maxLogGrowth_def]
+  exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _ hA t).trans
+    (hX.eintegral_log_le_maxEPower _)
 
 end ProbabilityTheory

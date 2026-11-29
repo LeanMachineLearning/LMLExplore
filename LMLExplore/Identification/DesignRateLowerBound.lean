@@ -6,15 +6,17 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Basic
+public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.TestBet
 import LMLExplore.Probability.HasLaw
 
 /-!
-# The lower bound with the rate of the designs, for algorithms `δ`-correct when they stop
+# The lower bounds with the designs, for algorithms `δ`-correct when they stop
 
 Let `A` be an identification algorithm `δ`-correct when it stops on an identification task
 (`IdentTask.IsDeltaCorrectOnStop`), with `δ ≤ 1 / 2`: on every admissible model, it stops with an
@@ -24,30 +26,46 @@ which `A` stops almost surely. Then `kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*`
 designs of the laws of the arms at `θ` against those at the alternatives to `i`: the expected
 stopping time is at least `kl(δ, 1 - δ) / D*` [EVR26, Note 41, Corollary 2; Note 55].
 
+If the stopping time has a finite mean at `θ`, then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where `N τ` is
+the vector of the numbers of pulls of the arms before the stopping time and `G` is the growth of
+the designs proportional to a vector (`ProbabilityTheory.designGrowth`, written D-bar in [EVR26]),
+for the same laws [EVR26, Note 41, Corollary 2]. This bound needs no alternative to `i`. When
+there is one, it is sharper than the bound with `D*`, since `G x ≤ D* ∑ a, x a`
+(`ProbabilityTheory.designGrowth_le_designRate_mul`), and it depends on the expected number of
+pulls of each arm, not only on their sum.
+
 At `θ`, the algorithm stops and answers `i` with probability at least `1 - δ`, since it stops
 almost surely and errs with probability at most `δ`; at every alternative to `i`, with
 probability at most `δ`, since it errs when it answers `i`. Given the history at the stopping
 time, the probability that the algorithm stops and answers `i` is therefore a test of level `δ`
 for the alternatives to `i`, of power at least `1 - δ` at `θ`. The bet on it
 (`ProbabilityTheory.testBet`) is an e-variable at the stopping time whose expected logarithm at
-`θ` is at least `kl(1 - δ, δ) = kl(δ, 1 - δ)`, and the Wald inequality with a design
-(`Learning.IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral`) bounds that expected logarithm
-by `D* E_θ[τ]`. Only almost sure stopping at `θ` is used, not at the alternatives: the bound
-holds for the algorithm that learns the design [EVR26, Note 49], which is `δ`-correct when it
-stops but need not be `δ`-correct.
+`θ` is at least `kl(1 - δ, δ) = kl(δ, 1 - δ)`, and the Wald inequality with a design bounds that
+expected logarithm by `D* E_θ[τ]`
+(`Learning.IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral`) and, when the mean is finite,
+by `G (E_θ[N τ])` (`Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth`).
+Only the stopping at `θ` is used, not at the alternatives: the bounds hold for the algorithm that
+learns the design [EVR26, Note 49], which is `δ`-correct when it stops but need not be
+`δ`-correct.
 
 ## Main statements
 
 * `IdentTask.IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime`: the lower bound
   `kl(δ, 1 - δ) ≤ D* E_θ[τ]` for an algorithm `δ`-correct when it stops.
+* `IdentTask.IsDeltaCorrectOnStop.klBer_le_designGrowth`: the lower bound
+  `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, with `G` the growth of the designs, for an algorithm `δ`-correct
+  when it stops whose stopping time has a finite mean.
 
 ## Implementation notes
 
-The statement and its proof are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
-(commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The bound for `δ`-correct
-algorithms, `IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
-`Identification/LowerBound.lean`, is derived from it.
+The bound with `D*` and its proof are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
+(commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, and the bound with `G`
+and its proof from `EValuesResearch/Results/DesignWaldGrowth.lean` in the same project, written on
+top of its commit `fa943a5` [EVR26, Note 41, Corollary 2]. Both are rewritten on the API of
+LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The two bounds share the bet
+and the reduction to positive levels (private lemmas). The bound for `δ`-correct algorithms,
+`IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
+`Identification/LowerBound.lean`, is derived from the first one.
 
 ## References
 
@@ -68,15 +86,21 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} [Measu
   {m𝓨 : MeasurableSpace 𝓨} {mℐ : MeasurableSpace ℐ} [MeasurableSingletonClass ℐ]
   {task : IdentTask α Θ ℐ 𝓨} {A : IdentAlg Unit α 𝓨 ℐ} {δ : ℝ} {θ : Θ} {i : ℐ}
 
-/-- `IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime` for `0 < δ`. -/
-private lemma IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime_of_pos
+omit [Fintype α] [MeasurableSingletonClass α] in
+/-- Let `A` be `δ`-correct when it stops with `0 < δ ≤ 1 / 2`, and let `i` be the only correct
+answer of the admissible model `θ`, at which `A` stops almost surely. There is a measurable
+function `Y` of the stopped history which is an e-variable at the stopping time for the
+alternatives to `i`, and whose expected logarithm at `θ` is at least `kl(δ, 1 - δ)`. -/
+private lemma IsDeltaCorrectOnStop.exists_klBer_le_eintegral_log
     (hA : task.IsDeltaCorrectOnStop A δ) (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) (hθ : θ ∈ task.M)
-    (hi : task.correct θ = {i}) (h_alt : (task.alt i).Nonempty)
-    (hstop : StopsAS A (Environment.bandit (task.ν θ))) :
-    (klBer δ (1 - δ) : EReal) ≤
-      designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) *
-        (expectedStoppingTime A (Environment.bandit (task.ν θ)) : EReal) := by
-  classical
+    (hi : task.correct θ = {i}) (hstop : StopsAS A (Environment.bandit (task.ν θ))) :
+    ∃ Y : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞, Measurable Y ∧
+      (∀ (ν : Kernel α 𝓨) [IsMarkovKernel ν], ν ∈ task.ν '' task.alt i →
+        ∫⁻ h in A.stopSet, Y h ∂stoppedHistMeasure A.alg (Environment.bandit ν) A.stopSet ≤ 1) ∧
+      (klBer δ (1 - δ) : EReal) ≤ ∫ᵉ ω, ENNReal.log (Y (stoppedValue
+        (sigmaHistory IT.obs IT.action IT.feedback)
+        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) A.stopSet 0) ω))
+          ∂trajMeasure A.alg (Environment.bandit (task.ν θ)) := by
   have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ))
   -- the probability `φ h` that `A` stops and answers `i` given the stopped history `h` is a test
   -- of level `δ` against the alternatives to `i`, of power at least `1 - δ` at `θ`
@@ -91,36 +115,46 @@ private lemma IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime_
     exact ENNReal.ofReal_le_of_le_toReal
       (hA.one_sub_le_measureReal_histOutputMeasure hθ hi hstop)
   -- the bet on that test is an e-variable at the stopping time against the alternatives
-  set G := testBet δ (1 - δ) φ
-  have hGm : Measurable G := hφm.testBet
-  have hGalt : ∀ (ν : Kernel α 𝓨) [IsMarkovKernel ν], ν ∈ task.ν '' task.alt i →
-      ∫⁻ h in A.stopSet, G h ∂stoppedHistMeasure A.alg (Environment.bandit ν) A.stopSet ≤ 1 := by
-    rintro _ _ ⟨θ', hθ', rfl⟩
+  refine ⟨testBet δ (1 - δ) φ, hφm.testBet, ?_, ?_⟩
+  · rintro _ _ ⟨θ', hθ', rfl⟩
     refine (setLIntegral_le_lintegral _ _).trans (lintegral_testBet_le_one hφm hφ1
       ⟨hδ0, by linarith⟩ (by linarith) (by linarith) prob_le_one ?_)
     rw [lintegral_indicator_output_eq_histOutputMeasure]
     exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) hδ0.le).2
       (hA.measureReal_histOutputMeasure_le hθ')
-  have hτ : ∀ᵐ ω ∂trajMeasure A.alg (Environment.bandit (task.ν θ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) A.stopSet 0 ω ≠ ⊤ :=
-    (stopsAS_iff_ae_stoppingTime_ne_top hseq).1 hstop
-  have hlog : AEMeasurable (fun h ↦ ENNReal.log (G h))
-      (stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet) :=
-    (ENNReal.measurable_log.comp hGm).aemeasurable
-  -- `kl(δ, 1 - δ) = kl(1 - δ, δ) ≤ 𝔼_θ[log G] ≤ D* 𝔼_θ[τ]`
+  -- `kl(δ, 1 - δ) = kl(1 - δ, δ) ≤ 𝔼_θ[log Y]`, an expectation under the law of the stopped
+  -- history, which is that of the history stopped at the stopping time on the trajectory
   calc (klBer δ (1 - δ) : EReal) = klBer (1 - δ) δ := by
         rw [← klBer_one_sub_one_sub, sub_sub_cancel]
-  _ ≤ ∫ᵉ h, ENNReal.log (G h)
+  _ ≤ ∫ᵉ h, ENNReal.log (testBet δ (1 - δ) φ h)
       ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet :=
     klBer_le_eintegral_log_testBet hφm hφ1 hδ0 (by linarith) (by linarith) hφθ
-  _ = ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) A.stopSet 0) ω))
-          ∂trajMeasure A.alg (Environment.bandit (task.ν θ)) :=
-    ((hseq.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).eintegral_comp hlog).symm
-  _ ≤ _ := hseq.eintegral_log_le_designRate_mul_lintegral (Λ := task.ν '' task.alt i)
-      (by rintro _ ⟨θ', -, rfl⟩; infer_instance) (h_alt.image _) A.measurableSet_stopSet hGm
-      hGalt hτ
-  _ = _ := by rw [Set.image_image, expectedStoppingTime_def, IdentAlg.stoppingTime_def]
+  _ = _ := ((hseq.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).eintegral_comp
+    (ENNReal.measurable_log.comp hφm.testBet).aemeasurable).symm
+
+omit [Fintype α] [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
+/-- A bound `kl(ε, 1 - ε) ≤ x` that holds at every level `ε ∈ (0, 1 / 2]` at which `A` is
+`ε`-correct when it stops holds at every level `δ ≤ 1 / 2` at which `A` is `δ`-correct when it
+stops. -/
+private lemma IsDeltaCorrectOnStop.klBer_le_of_forall_pos {x : EReal}
+    (hx : ∀ ε, 0 < ε → ε ≤ 1 / 2 → task.IsDeltaCorrectOnStop A ε →
+      (klBer ε (1 - ε) : EReal) ≤ x)
+    (hA : task.IsDeltaCorrectOnStop A δ) (hδ : δ ≤ 1 / 2) :
+    (klBer δ (1 - δ) : EReal) ≤ x := by
+  rcases lt_or_ge 0 δ with hδ0 | hδ0
+  · exact hx δ hδ0 hδ hA
+  -- for `δ ≤ 0`, `A` is `ε`-correct when it stops for every level `ε > 0`, and `kl(ε, 1 - ε)` is
+  -- unbounded as `ε → 0`, so that `x = ⊤`
+  rw [klBer_one_sub_right_eq_top fun h ↦ hδ0.not_gt h.1]
+  refine ((EReal.eq_top_iff_forall_lt _).2 fun y ↦ ?_).ge
+  obtain ⟨ε, hy, hε⟩ := ((tendsto_klBer_one_sub_right_nhdsGT_zero.eventually
+    (eventually_gt_nhds (ENNReal.ofReal_lt_top (r := y)))).and
+    (Ioc_mem_nhdsGT (by norm_num : (0 : ℝ) < 1 / 2))).exists
+  calc (y : EReal) ≤ (ENNReal.ofReal y : EReal) := by
+        rw [EReal.coe_ennreal_ofReal]
+        exact EReal.coe_le_coe_iff.2 (le_max_left _ _)
+  _ < (klBer ε (1 - ε) : EReal) := EReal.coe_ennreal_lt_coe_ennreal_iff.2 hy
+  _ ≤ x := hx ε hε.1 hε.2 (hA.mono (hδ0.trans hε.1.le))
 
 /-- **Lower bound on the sample complexity with the rate of the designs, for algorithms
 `δ`-correct when they stop** [EVR26, Note 41, Corollary 2; Note 55]. Let `A` be `δ`-correct when
@@ -140,20 +174,55 @@ theorem IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime
     (klBer δ (1 - δ) : EReal) ≤
       designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) *
         (expectedStoppingTime A (Environment.bandit (task.ν θ)) : EReal) := by
-  rcases lt_or_ge 0 δ with hδ0 | hδ0
-  · exact hA.klBer_le_designRate_mul_expectedStoppingTime_of_pos hδ0 hδ hθ hi h_alt hstop
-  -- for `δ ≤ 0`, `A` is `δ`-correct when it stops for every level `ε > 0`, and `kl(ε, 1 - ε)` is
-  -- unbounded as `ε → 0`, so that the right-hand side is `⊤`
-  rw [klBer_one_sub_right_eq_top fun h ↦ hδ0.not_gt h.1]
-  refine ((EReal.eq_top_iff_forall_lt _).2 fun y ↦ ?_).ge
-  obtain ⟨ε, hy, hε⟩ := ((tendsto_klBer_one_sub_right_nhdsGT_zero.eventually
-    (eventually_gt_nhds (ENNReal.ofReal_lt_top (r := y)))).and
-    (Ioc_mem_nhdsGT (by norm_num : (0 : ℝ) < 1 / 2))).exists
-  calc (y : EReal) ≤ (ENNReal.ofReal y : EReal) := by
-        rw [EReal.coe_ennreal_ofReal]
-        exact EReal.coe_le_coe_iff.2 (le_max_left _ _)
-  _ < (klBer ε (1 - ε) : EReal) := EReal.coe_ennreal_lt_coe_ennreal_iff.2 hy
-  _ ≤ _ := hA.mono (hδ0.trans hε.1.le) |>.klBer_le_designRate_mul_expectedStoppingTime_of_pos hε.1
-    hε.2 hθ hi h_alt hstop
+  have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ))
+  have hτ := hstop.ae_stoppingTime_ne_top hseq
+  rw [IdentAlg.stoppingTime_def] at hτ
+  refine hA.klBer_le_of_forall_pos (fun ε hε0 hε hAε ↦ ?_) hδ
+  obtain ⟨Y, hYm, hYalt, hY⟩ := hAε.exists_klBer_le_eintegral_log hε0 hε hθ hi hstop
+  refine hY.trans ((hseq.eintegral_log_le_designRate_mul_lintegral (Λ := task.ν '' task.alt i)
+    (by rintro _ ⟨θ', -, rfl⟩; infer_instance) (h_alt.image _) A.measurableSet_stopSet hYm hYalt
+    hτ).trans_eq ?_)
+  rw [Set.image_image, expectedStoppingTime_def, IdentAlg.stoppingTime_def]
+
+/-- **Lower bound on the expected numbers of pulls with the growth of the designs, for algorithms
+`δ`-correct when they stop** [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when it stops
+with `δ ≤ 1 / 2`, let `i` be the only correct answer of the admissible model `θ`, and suppose that
+the stopping time `τ` of `A` has a finite mean on `θ`. Then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where
+`N_a τ` is the number of pulls of the arm `a` before `τ` and `G` is the growth of the designs
+(`ProbabilityTheory.designGrowth`, written D-bar in [EVR26]) of the laws of the arms at `θ`
+against those at the alternatives to `i`.
+
+The expected numbers of pulls, which are at most `E_θ[τ] < ∞`, enter `G` through
+`ENNReal.toNNReal`. When `i` has an alternative, `G x ≤ D* ∑ a, x a`
+(`ProbabilityTheory.designGrowth_le_designRate_mul`), so that this bound is sharper than
+`IdentTask.IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime`, which assumes only
+that `A` stops almost surely on `θ`. -/
+theorem IsDeltaCorrectOnStop.klBer_le_designGrowth [DecidableEq α]
+    (hA : task.IsDeltaCorrectOnStop A δ) (hδ : δ ≤ 1 / 2) (hθ : θ ∈ task.M)
+    (hi : task.correct θ = {i})
+    (hτ : expectedStoppingTime A (Environment.bandit (task.ν θ)) ≠ ∞) :
+    (klBer δ (1 - δ) : EReal) ≤
+      designGrowth (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) fun a ↦
+        (∫⁻ ω, (pullCount IT.action a
+          (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω)) ω : ℝ≥0∞)
+            ∂trajMeasure A.alg (Environment.bandit (task.ν θ))).toNNReal := by
+  have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ))
+  have hstop := StopsAS.of_expectedStoppingTime_ne_top hτ
+  have hτae := hstop.ae_stoppingTime_ne_top hseq
+  rw [expectedStoppingTime_def, IdentAlg.stoppingTime_def] at hτ
+  refine hA.klBer_le_of_forall_pos (fun ε hε0 hε hAε ↦ ?_) hδ
+  obtain ⟨Y, hYm, hYalt, hY⟩ := hAε.exists_klBer_le_eintegral_log hε0 hε hθ hi hstop
+  refine hY.trans ((hseq.eintegral_log_le_designGrowth (Λ := task.ν '' task.alt i)
+    (by rintro _ ⟨θ', -, rfl⟩; infer_instance) A.measurableSet_stopSet hYm hYalt hτ).trans_eq ?_)
+  rw [Set.image_image]
+  -- the numbers of pulls before the stopping time agree where it is finite, almost surely
+  congr 1
+  funext a
+  congr 1
+  refine lintegral_congr_ae (hτae.mono fun ω hω ↦ ?_)
+  obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω
+  simp only [← IdentAlg.stoppingTime_def, ht, WithTop.untopA_natCast]
+  -- `ENat.toNat_natCast` is stated for the cast into `ℕ∞`, which is defined as `WithTop ℕ`
+  exact congrArg (fun n : ℕ ↦ (pullCount IT.action a n ω : ℝ≥0∞)) (ENat.toNat_natCast t).symm
 
 end LMLExplore.Identification.IdentTask

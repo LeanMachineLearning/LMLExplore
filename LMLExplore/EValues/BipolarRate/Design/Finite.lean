@@ -22,13 +22,14 @@ constant
 
   `v(μ, Λ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`
 
-over the probability vectors `w` (`ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`),
+over the probability vectors `w` (`ProbabilityTheory.designRate_le_iSup_weightedKLInf`),
 which is the inverse `1 / T*` of the characteristic time of [GK16] when `Λ` is the set of the
 alternatives to the single correct answer of a model of an identification task
 (`LMLExplore.Identification.IdentTask.designRate_eq_inv_charTime_of_finite`). On a finite
 alphabet the two constants are equal [EVR26, Note 41, Proposition 5], and the growth
 `designGrowth μ Λ x` of the designs proportional to `x : α → ℝ≥0` is the entropy bound
-`⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` [EVR26, Note 41, Section 6].
+`Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`)
+[EVR26, Note 41, Section 6].
 
 Both equalities come from the bipolar rates of the tables of the designs. The table of a design
 `r` lives on a finite alphabet, where the bipolar rate is the smallest relative entropy to the
@@ -44,9 +45,9 @@ designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` [EVR26, Note 41, Sect
 * `ProbabilityTheory.bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite`: on a finite
   alphabet, the bipolar rate of the tables of a design `r` is
   `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
-* `ProbabilityTheory.designRate_eq_iSup_iInf_sum_mul_klDiv_of_finite`: on a finite alphabet, the
+* `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_finite`: on a finite alphabet, the
   rate of the designs is the entropy constant.
-* `ProbabilityTheory.designGrowth_eq_iInf_sum_mul_klDiv_of_finite`: on a finite alphabet, the
+* `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`: on a finite alphabet, the
   growth of the designs proportional to `x` is the entropy bound.
 
 ## Implementation notes
@@ -98,30 +99,31 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ 
 
 /-- **The rate of the designs on a finite alphabet is the entropy constant.** On a finite type,
 with any σ-algebra, the rate of the designs of an instance `μ` against any set `Λ` of instances is
-`⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the probability vectors `w`, with
-`0 * ∞ = 0` [EVR26, Note 41, Proposition 5]. With `Λ` the alternatives to the single correct
-answer of a model of an identification task, this is `D* = 1 / T*` [GK16]
+`⨆ w ∈ Δ, Ψ_w(μ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the probability
+vectors `w`, with `0 * ∞ = 0` [EVR26, Note 41, Proposition 5]. With `Λ` the alternatives to the
+single correct answer of a model of an identification task, this is `D* = 1 / T*` [GK16]
 (`LMLExplore.Identification.IdentTask.designRate_eq_inv_charTime_of_finite`). -/
-theorem designRate_eq_iSup_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
+theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
-    designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α, ⨅ ν ∈ Λ,
-      ∑ a, ENNReal.ofReal (w a) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) :=
-  designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ fun r _ ↦
-    bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r
+    designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
+      weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
+  (designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ fun r _ ↦
+    bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r).trans
+      (by simp only [weightedKLInf_def, ENNReal.ofNNReal_toNNReal])
 
 /-- **The growth of the designs on a finite alphabet is the entropy bound.** On a finite type,
 with any σ-algebra, the growth of the designs proportional to `x : α → ℝ≥0` is
-`designGrowth μ Λ x = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
+`designGrowth μ Λ x = Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
 [EVR26, Note 41, Section 6]. -/
-theorem designGrowth_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
+theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     (x : α → ℝ≥0) :
-    designGrowth μ Λ x = ((⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
-  refine le_antisymm (designGrowth_le_iInf_sum_mul_klDiv hΛ x) ?_
+    designGrowth μ Λ x = (weightedKLInf μ Λ x : EReal) := by
+  refine le_antisymm (designGrowth_le_weightedKLInf hΛ x) ?_
   have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1 := fun ν hν a ↦ by
     have := hΛ ν hν a
     exact prob_le_one
-  set g := ⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (μ a) (ν a)
+  set g := weightedKLInf μ Λ x with hg
   refine EReal.ge_of_forall_gt_iff_ge.1 fun ℓ hℓ ↦ ?_
   -- a nonpositive `ℓ` is below the growth, which is nonnegative
   rcases le_or_gt ℓ 0 with hℓ0 | hℓ0
@@ -135,11 +137,7 @@ theorem designGrowth_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → 
     exact hq.le
   set r : α → ℕ := proportionalDesign x 0 q
   have hr_ge (a : α) : (q : ℝ≥0∞) * x a ≤ r a := by
-    by_cases hx : x a = 0
-    · simp [hx]
-    · have := le_proportionalDesign (ε := 0) (m := q) hx
-      rw [add_zero] at this
-      exact_mod_cast this
+    exact_mod_cast mul_le_proportionalDesign x 0 q a
   -- the bipolar rate of the tables of `r` exceeds `q ℓ`
   have hbr : ((q * ℓ : ℝ) : EReal) <
       bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by
@@ -150,8 +148,11 @@ theorem designGrowth_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → 
       rw [mul_comm, mul_comm (q : ℝ≥0∞)]
       exact ENNReal.mul_lt_mul_left (by exact_mod_cast hq0.ne') (ENNReal.natCast_ne_top q) h1
     -- the bound is monotone and positively homogeneous in the proportions
-    have h3 : (q : ℝ≥0∞) * g ≤ ⨅ ν ∈ Λ, ∑ a, (r a : ℝ≥0∞) * klDiv (μ a) (ν a) :=
-      ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul hr_ge
+    have h3 : (q : ℝ≥0∞) * g ≤ ⨅ ν ∈ Λ, ∑ a, (r a : ℝ≥0∞) * klDiv (μ a) (ν a) := by
+      have := mul_weightedKLInf_le_of_forall_mul_le (κ := μ) (Λ := Λ) (t := q) (x := x)
+        (y := fun a ↦ (r a : ℝ≥0)) fun a ↦ by exact_mod_cast hr_ge a
+      rw [hg]
+      simpa only [weightedKLInf_def, ENNReal.coe_natCast] using this
     have h4 := h2.trans_le h3
     rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)] at h4
     calc ((q * ℓ : ℝ) : EReal) = ((ENNReal.ofReal (q * ℓ) : ℝ≥0∞) : EReal) := by

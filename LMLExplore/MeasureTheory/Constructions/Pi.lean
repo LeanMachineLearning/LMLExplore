@@ -76,12 +76,21 @@ The product of `n` copies of the product of `k` copies of a σ-finite measure is
 blocks one after the other. The equivalence and its measure preservation are adapted from
 `blockEquiv` and `map_blockEquiv_pi` of `EValuesResearch/Results/PartitionRate.lean`, used in
 `EValuesResearch/Results/Envelopes.lean` (both at commit `83205cb`), in the paper project
-`RemyDegenne/evalues_research`, where the measures are probability measures.
+`RemyDegenne/evalues_research`, where the measures are probability measures. Likewise, the product
+of the products of `m` and of `n` copies of a σ-finite measure is the product of `m + n` copies,
+through the measurable equivalence `MeasurableEquiv.piFinAppend` that concatenates two tuples
+(`Fin.appendEquiv`); it replaces the splitting `RateComplements.blockSplit` of
+`EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the same paper project. The
+images under one map of the consecutive blocks of `L * n` independent terms are `L` independent
+variables; this is adapted from `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`)
+in the same paper project.
 
 ## Main definitions
 
 * `MeasurableEquiv.piFinProdFin X n k`: `n` blocks of `k` terms of `X` as one tuple of `n * k`
   terms.
+* `MeasurableEquiv.piFinAppend X m n`: a tuple of `m` terms followed by a tuple of `n` terms of
+  `X`, as one tuple of `m + n` terms.
 
 ## Main statements
 
@@ -116,12 +125,23 @@ blocks one after the other. The equivalence and its measure preservation are ada
   measurable where the `κ i b` are almost everywhere finite.
 * `MeasureTheory.Measure.aemeasurable_pi_self`: `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere
   measurable for a measure on the measures that charges only finite ones.
+* `MeasureTheory.Measure.measurable_prod_measure_singleton`: the mass `∏ i, μ {x i}` of a point
+  under the product of copies of `μ` is a measurable function of `μ`.
+* `MeasureTheory.Measure.tsum_mul_lintegral_prod_eq`: on a countable space, the integral of `f`
+  against a mixture over `ν` of products of copies of finite measures is
+  `∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν`.
 * `MeasureTheory.Measure.pi_bind_pi`: binding `Measure.pi μ` along
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
   measurable maps `φ i` to finite types.
 * `MeasureTheory.measurePreserving_piFinProdFin`: `MeasurableEquiv.piFinProdFin` carries the
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
+* `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
+  of the products of `m` and of `n` copies of `μ` to the product of `m + n` copies.
+* `MeasureTheory.measure_piFinAppend_image_prod`: the product of `m + n` copies of `μ` gives to the
+  concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
+* `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
+  terms among `L * n` independent terms of law `μ` are `L` independent variables.
 * `MeasureTheory.setLIntegral_eq_ite_of_ae_prefix`, `MeasureTheory.measure_eq_ite_of_ae_prefix`:
   under a measure that agrees almost surely with `ω` on the first `k` coordinates, the integral
   over, and the measure of, a set that only depends on these coordinates.
@@ -415,6 +435,24 @@ lemma aemeasurable_pi_self {α : Type*} [MeasurableSpace α] {ν : Measure (Meas
     (h : ∀ᵐ μ ∂ν, IsFiniteMeasure μ) : AEMeasurable (fun μ ↦ Measure.pi fun _ : ι ↦ μ) ν :=
   aemeasurable_pi (𝓨 := fun _ ↦ α) (κ := fun _ μ ↦ μ) (fun _ ↦ measurable_id) fun _ ↦ h
 
+/-- The mass `∏ i, μ {x i}` of the point `x` under the product of copies of `μ`, as a measurable
+function of the measure `μ`. -/
+lemma measurable_prod_measure_singleton {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] (x : ι → α) : Measurable fun μ : Measure α ↦ ∏ i, μ {x i} :=
+  Finset.measurable_prod _ fun _ _ ↦ measurable_coe (measurableSet_singleton _)
+
+/-- On a countable space with measurable singletons, against a mixture over `ν` of products of
+copies of finite measures, the integral of `f` is the sum over the points `x` of `f x` times the
+mixture `∫⁻ μ, ∏ i, μ {x i} ∂ν` of the masses of `x`. -/
+lemma tsum_mul_lintegral_prod_eq {α : Type*} [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] {ν : Measure (Measure α)} (hν : ∀ᵐ μ ∂ν, IsFiniteMeasure μ)
+    (f : (ι → α) → ℝ≥0∞) :
+    ∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν = ∫⁻ μ, ∫⁻ x, f x ∂(Measure.pi fun _ : ι ↦ μ) ∂ν := by
+  simp_rw [← lintegral_const_mul _ (measurable_prod_measure_singleton _)]
+  rw [← lintegral_tsum fun x ↦ ((measurable_prod_measure_singleton x).const_mul _).aemeasurable]
+  refine lintegral_congr_ae (hν.mono fun μ hμ ↦ ?_)
+  simp_rw [lintegral_countable', Measure.pi_singleton]
+
 /-- **Binding a product measure coordinatewise.** Binding `Measure.pi μ` along the products of
 the finite measures `G i (x i)` gives the product of the binds `(μ i).bind (G i)`: for probability
 measures, an independent sample of the `μ i`, followed by independent draws from the
@@ -485,6 +523,82 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
   rw [MeasurableEquiv.map_apply, hpre, Measure.pi_pi]
   simp_rw [Measure.pi_pi]
   rw [← Fintype.prod_prod_type', ← finProdFinEquiv.prod_comp]
+
+/-- A tuple of `m` terms followed by a tuple of `n` terms, as one tuple of `m + n` terms:
+`Fin.appendEquiv` as a measurable equivalence. -/
+def _root_.MeasurableEquiv.piFinAppend (X : Type*) [MeasurableSpace X] (m n : ℕ) :
+    (Fin m → X) × (Fin n → X) ≃ᵐ (Fin (m + n) → X) where
+  toEquiv := Fin.appendEquiv m n
+  measurable_toFun := by
+    refine measurable_pi_iff.2 fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
+      simp only [Fin.appendEquiv_apply, Fin.append_left, Fin.append_right] <;> fun_prop
+  measurable_invFun := by
+    simp only [Fin.appendEquiv, Equiv.coe_fn_symm_mk]
+    fun_prop
+
+@[simp]
+lemma _root_.MeasurableEquiv.piFinAppend_apply {X : Type*} [MeasurableSpace X] {m n : ℕ}
+    (p : (Fin m → X) × (Fin n → X)) :
+    MeasurableEquiv.piFinAppend X m n p = Fin.append p.1 p.2 :=
+  (rfl)
+
+@[simp]
+lemma _root_.MeasurableEquiv.piFinAppend_symm_apply {X : Type*} [MeasurableSpace X] {m n : ℕ}
+    (x : Fin (m + n) → X) :
+    (MeasurableEquiv.piFinAppend X m n).symm x =
+      (fun i ↦ x (Fin.castAdd n i), fun i ↦ x (Fin.natAdd m i)) :=
+  (rfl)
+
+/-- `m` independent terms of law `μ` followed by `n` independent terms of law `μ` are `m + n`
+independent terms of law `μ`: `MeasurableEquiv.piFinAppend` carries the product of the products
+of `m` and of `n` copies of a σ-finite measure `μ` to the product of `m + n` copies. -/
+lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [SigmaFinite μ] (m n : ℕ) :
+    MeasurePreserving (MeasurableEquiv.piFinAppend X m n)
+      ((Measure.pi fun _ : Fin m ↦ μ).prod (Measure.pi fun _ : Fin n ↦ μ))
+      (Measure.pi fun _ ↦ μ) := by
+  -- `Fin.append` is the reindexing along `finSumFinEquiv` of the tuple on `Fin m ⊕ Fin n`
+  have h : ⇑(MeasurableEquiv.piFinAppend X m n) =
+      MeasurableEquiv.piCongrLeft (fun _ ↦ X) finSumFinEquiv ∘
+        (MeasurableEquiv.sumPiEquivProdPi fun _ ↦ X).symm := by
+    ext ⟨p₁, p₂⟩ i
+    simp only [Function.comp_apply, MeasurableEquiv.piFinAppend_apply,
+      MeasurableEquiv.coe_sumPiEquivProdPi_symm, MeasurableEquiv.coe_piCongrLeft]
+    refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i
+    · rw [Fin.append_left, ← finSumFinEquiv_apply_left, Equiv.piCongrLeft_sumInl]
+    · rw [Fin.append_right, ← finSumFinEquiv_apply_right, Equiv.piCongrLeft_sumInr]
+  rw [h]
+  exact (measurePreserving_piCongrLeft (fun _ ↦ μ) finSumFinEquiv).comp
+    (measurePreserving_sumPiEquivProdPi_symm fun _ ↦ μ)
+
+/-- The product of `m + n` copies of a σ-finite measure `μ` gives to the set of the concatenations
+of a point of `A` and of a point of `B` the product of the masses of `A` and `B`, for all sets `A`
+and `B`. -/
+lemma measure_piFinAppend_image_prod {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [SigmaFinite μ] {m n : ℕ} (A : Set (Fin m → X)) (B : Set (Fin n → X)) :
+    Measure.pi (fun _ : Fin (m + n) ↦ μ) (MeasurableEquiv.piFinAppend X m n '' (A ×ˢ B)) =
+      Measure.pi (fun _ : Fin m ↦ μ) A * Measure.pi (fun _ : Fin n ↦ μ) B := by
+  rw [MeasurableEquiv.image_eq_preimage_symm, ← Measure.prod_prod]
+  exact (measurePreserving_piFinAppend μ m n).symm.measure_preimage_equiv _
+
+/-- For `L * n = K`, the images under `f` of the `L` consecutive blocks of `n` terms, among `K`
+independent terms of law `μ`, are `L` independent variables with the image law of `n` terms. -/
+lemma map_pi_finProdFin_blocks {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [IsFiniteMeasure μ] {L n K : ℕ} (hK : L * n = K) {Y : Type*} [MeasurableSpace Y]
+    {f : (Fin n → X) → Y} (hf : Measurable f) :
+    (Measure.pi fun _ : Fin K ↦ μ).map
+        (fun x l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r)))) =
+      Measure.pi fun _ : Fin L ↦ (Measure.pi fun _ : Fin n ↦ μ).map f := by
+  subst hK
+  have h : (fun (x : Fin (L * n) → X) (l : Fin L) ↦
+      f fun r ↦ x (Fin.cast rfl (finProdFinEquiv (l, r)))) =
+      (fun y l ↦ f (y l)) ∘ (MeasurableEquiv.piFinProdFin X L n).symm := by
+    funext x l
+    refine congrArg f (funext fun r ↦ ?_)
+    rw [MeasurableEquiv.piFinProdFin_symm_apply, Fin.cast_eq_self]
+  rw [h, ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    (measurePreserving_piFinProdFin μ L n).symm.map_eq]
+  exact Measure.pi_map_pi fun _ ↦ hf.aemeasurable
 
 variable {β : Type*} [MeasurableSpace β] {μ : Measure (ℕ → β)} {k : ℕ} {ω : ℕ → β}
   {s : Set (ℕ → β)}

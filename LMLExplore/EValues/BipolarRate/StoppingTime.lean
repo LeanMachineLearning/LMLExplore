@@ -42,7 +42,8 @@ these i.i.d. laws), makes at least `log (1/α) / d` observations in expectation 
 is at most the smallest relative entropy `KL_inf(Q₁, S₁)` from `Q₁` to the null
 (`ProbabilityTheory.bipolarRate_le_klInf`), this contains the lower bound with
 `KL_inf(Q₁, S₁)` in place of `d`, the form of the bounds of [ARR26]; the bipolar rate can be
-smaller [RR26, Proposition 5.4].
+smaller [RR26, Proposition 5.4]. Tests `τ α` of every small level `α` therefore have
+`liminf_{α → 0} 𝔼_Q[τ α] / log (1/α) ≥ 1 / d`.
 
 The **almost sure lower bound on stopping times** [ARR26, Theorem 3.1], with the bipolar rate `d`
 in place of `KL_inf(Q₁, S₁) ≥ d`: if `τ k` is a sequential test of level `exp (-k)` for the
@@ -58,6 +59,8 @@ relation between the tests at different levels; and nested tests `τ α`, with `
   inequality `𝔼_Q[log E_τ] ≤ 𝔼_Q[τ] * d` for an e-process.
 * `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`: a sequential test of level
   `α` has `log (1/α) / d ≤ 𝔼_Q[τ]`.
+* `ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log`: sequential tests
+  `τ α` of level `α` have `liminf_{α → 0} 𝔼_Q[τ α] / log (1/α) ≥ 1 / d`.
 * `ProbabilityTheory.ae_inv_toENNReal_bipolarRate_le_liminf_div`: tests `τ k` of level `exp (-k)`
   have `liminf_k τ k / k ≥ 1 / d` almost surely, and
   `ProbabilityTheory.ae_inv_toENNReal_klInf_le_liminf_div` the same with `KL_inf(Q₁, S₁)`
@@ -263,6 +266,32 @@ theorem toENNReal_log_inv_div_bipolarRate_le_lintegral (Q₁ : Measure 𝓧)
     rw [setLIntegral_const]
     calc α⁻¹ * Measure.infinitePi (fun _ ↦ P) {ω | τ ω ≠ ⊤} ≤ α⁻¹ * α := by gcongr
     _ ≤ 1 := ENNReal.inv_mul_le_one α
+
+/-- **Tests of small levels make many observations in expectation.** Let `τ α` be a sequential
+test of level `α` for the i.i.d. laws of the members of `S₁`, in the filtration
+`Filtration.piLT`, for every `α ∈ (0, a)`. Under the i.i.d. law of `Q₁`,
+`liminf_{α → 0} 𝔼[τ α] / log (1/α) ≥ 1 / d`, where `d` is the bipolar rate of `Q₁` against
+`S₁`. -/
+theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    {τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ} {a : ℝ≥0∞} (ha : 0 < a)
+    (hτ : ∀ α ∈ Set.Ioo 0 a, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) :
+    (bipolarRate Q₁ S₁).toENNReal⁻¹ ≤
+      liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
+        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  refine le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [Ioo_mem_nhdsGT (lt_min ha zero_lt_one)] with α ⟨hα0, hα⟩
+  have h := toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁
+    (hτ α ⟨hα0, hα.trans_le (min_le_left _ _)⟩)
+  -- for `0 < α < 1`, `log (1/α)` is finite and positive
+  set B := (ENNReal.log α⁻¹).toENNReal
+  have hB0 : B ≠ 0 := EReal.toENNReal_ne_zero_iff.2
+    (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 (hα.trans_le (min_le_right _ _))))
+  have hBtop : B ≠ ⊤ := by simpa [B] using hα0.ne'
+  calc (bipolarRate Q₁ S₁).toENNReal⁻¹
+  _ = B / (bipolarRate Q₁ S₁).toENNReal / B := by
+    rw [div_eq_mul_inv B, mul_comm B, ENNReal.mul_div_cancel_right hB0 hBtop]
+  _ ≤ _ := ENNReal.div_le_div_right h B
 
 /-! ### Sequential tests of small levels stop late, almost surely -/
 

@@ -5,11 +5,15 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.Constructions.Pi
 public import LMLExplore.MeasureTheory.Measure.AddContent.YosidaHewitt
+public import Mathlib.Topology.Instances.EReal.Lemmas
+public import Mathlib.Topology.Semicontinuity.Defs
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.KLInf
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.Real
+import Mathlib.Topology.Semicontinuity.Basic
 import TauCeti.MeasureTheory.SetAlgebra
 
 /-!
@@ -33,17 +37,31 @@ additive part of `m` adds nothing.
   (`MeasureTheory.exists_measurableSet_add_sub_countablyAdditivePart_lt`), with a very negative
   value on `E`.
 
+The divergence on one finite partition is lower semicontinuous in the set function, for the
+convergence on every set, where the cells have finite masses: by the variational formula for
+`klIntegral`, it is a supremum of continuous functions of the finitely many cell masses.
+
 ## Main definitions
 
 * `ProbabilityTheory.cellMeasure ν f`: the measure on the cells of a finite partition `f` with
   the masses of a set function `ν`.
 * `ProbabilityTheory.partitionDivergence R ν`: the divergence `H(R | ν)` from a measure to a set
   function.
+* `ProbabilityTheory.finPartitionProd f₁ f₂`: the product of a finite partition of the first `a`
+  terms and a finite partition of the last `b` terms of a tuple of `a + b` terms.
 
 ## Main statements
 
-* `ProbabilityTheory.map_le_cellMeasure`: the image of a measure below `ν` is below the cell
-  measure of `ν`.
+* `ProbabilityTheory.map_le_cellMeasure`, `ProbabilityTheory.cellMeasure_eq_map`: the image of a
+  measure below `ν` is below the cell measure of `ν`, and the cell measure of a measure is its
+  image.
+* `ProbabilityTheory.cellMeasure_finPartitionProd`: on the product of two finite partitions, the
+  cell measure of a set function that is a product on the concatenations of the cells is the
+  product of the cell measures.
+* `ProbabilityTheory.partitionDivergence_nonneg`: `H(R | ν)` is nonnegative when `ν` has mass at
+  most that of `R`.
+* `ProbabilityTheory.lowerSemicontinuousOn_klIntegral_cellMeasure`: the divergence on one finite
+  partition is lower semicontinuous in the set function.
 * `ProbabilityTheory.partitionDivergence_le_klIntegral`: data processing,
   `H(R | ν) ≤ klIntegral R μ` for a finite measure `μ` below `ν` on the measurable sets.
 * `ProbabilityTheory.partitionDivergence_eq_klIntegral_countablyAdditivePart`:
@@ -56,7 +74,13 @@ mass at most one that the theory of e-values produces, it is the divergence that
 uses. The statements and proofs are adapted from `EValuesResearch/Results/Saturation.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore and generalized from a probability measure `R` and a set function of mass at most one
-to finite ones; the inequality `H(R | m) ≤ klIntegral R m_c` is proved here.
+to finite ones; the inequality `H(R | m) ≤ klIntegral R m_c` and the lower semicontinuity on one
+partition, which replaces the continuity of the divergence in the cell masses used there, are
+proved here. `ProbabilityTheory.partitionDivergence_nonneg` is adapted from
+`RateComplements.partitionDivergence_nonneg` of `EValuesResearch/Results/RateComplements.lean`
+(same commit). The product partition
+`ProbabilityTheory.finPartitionProd` and its cell measure are adapted from `pairCell` of the same
+file.
 
 ## References
 
@@ -107,6 +131,13 @@ theorem isFiniteMeasure_cellMeasure {f : Ω → Fin k} (hν : ∀ j, ν (f ⁻¹
   simp only [smul_apply, measure_univ, smul_eq_mul, mul_one, tsum_fintype]
   exact ENNReal.sum_lt_top.2 fun j _ ↦ (hν j).lt_top
 
+omit mΩ in
+/-- The total mass of the cell measure is the sum of the masses of the cells. -/
+@[simp]
+theorem cellMeasure_apply_univ (ν : Set Ω → ℝ≥0∞) (f : Ω → Fin k) :
+    cellMeasure ν f univ = ∑ j, ν (f ⁻¹' {j}) := by
+  simp [cellMeasure_def]
+
 /-- For a measurable partition `f` and a measure `μ` below `ν` on the measurable sets, the image
 `μ.map f` is below the cell measure of `ν`. -/
 theorem map_le_cellMeasure {μ : Measure Ω} {f : Ω → Fin k} (hf : Measurable f)
@@ -119,6 +150,75 @@ theorem map_le_cellMeasure {μ : Measure Ω} {f : Ω → Fin k} (hf : Measurable
   simp only [smul_apply, smul_eq_mul]
   rw [Measure.map_apply hf (measurableSet_singleton j)]
   exact mul_le_mul_left (hμν _ (hf (measurableSet_singleton j))) _
+
+/-- The cell measure of a measure `μ` on a partition `f` that is almost everywhere measurable is
+the image `μ.map f`. -/
+theorem cellMeasure_eq_map (μ : Measure Ω) {f : Ω → Fin k} (hf : AEMeasurable f μ) :
+    cellMeasure μ f = μ.map f :=
+  Measure.ext_of_singleton fun j ↦ by
+    rw [cellMeasure_apply_singleton,
+      Measure.map_apply_of_aemeasurable hf (measurableSet_singleton j)]
+
+/-! ### The product of two finite partitions of the halves of a tuple -/
+
+section FinPartitionProd
+
+variable {X : Type*} {a b m₁ m₂ : ℕ}
+
+/-- The product of a finite partition `f₁` of the first `a` terms and a finite partition `f₂` of
+the last `b` terms of a tuple of `a + b` terms of `X`, as a finite partition of the tuples into
+`m₁ * m₂` cells. -/
+def finPartitionProd (f₁ : (Fin a → X) → Fin m₁) (f₂ : (Fin b → X) → Fin m₂)
+    (x : Fin (a + b) → X) : Fin (m₁ * m₂) :=
+  finProdFinEquiv (f₁ fun i ↦ x (Fin.castAdd b i), f₂ fun i ↦ x (Fin.natAdd a i))
+
+/-- The value of the product partition on a tuple: the cell of its first `a` terms and the cell of
+its last `b` terms. -/
+theorem finPartitionProd_apply (f₁ : (Fin a → X) → Fin m₁) (f₂ : (Fin b → X) → Fin m₂)
+    (x : Fin (a + b) → X) :
+    finPartitionProd f₁ f₂ x =
+      finProdFinEquiv (f₁ fun i ↦ x (Fin.castAdd b i), f₂ fun i ↦ x (Fin.natAdd a i)) :=
+  (rfl)
+
+/-- The product of two finite measurable partitions is measurable. -/
+theorem measurable_finPartitionProd [MeasurableSpace X] {f₁ : (Fin a → X) → Fin m₁}
+    {f₂ : (Fin b → X) → Fin m₂} (hf₁ : Measurable f₁) (hf₂ : Measurable f₂) :
+    Measurable (finPartitionProd f₁ f₂) := by
+  simp_rw [funext (finPartitionProd_apply f₁ f₂)]
+  exact (measurable_of_countable _).comp ((hf₁.comp (by fun_prop)).prodMk (hf₂.comp (by fun_prop)))
+
+/-- The cells of the product partition are the concatenations of the cells of the two
+partitions. -/
+theorem finPartitionProd_preimage_singleton [MeasurableSpace X] (f₁ : (Fin a → X) → Fin m₁)
+    (f₂ : (Fin b → X) → Fin m₂) (i : Fin m₁) (j : Fin m₂) :
+    finPartitionProd f₁ f₂ ⁻¹' {finProdFinEquiv (i, j)} =
+      MeasurableEquiv.piFinAppend X a b '' ((f₁ ⁻¹' {i}) ×ˢ (f₂ ⁻¹' {j})) := by
+  ext x
+  rw [MeasurableEquiv.image_eq_preimage_symm]
+  simp [finPartitionProd_apply, Prod.ext_iff]
+
+/-- The cell measure of a set function `μ` on the product partition is the product of the cell
+measures of `μ₁` and `μ₂` on the two partitions, when `μ` is the product of `μ₁` and `μ₂` on the
+concatenations of their cells. -/
+theorem cellMeasure_finPartitionProd [MeasurableSpace X] {f₁ : (Fin a → X) → Fin m₁}
+    {f₂ : (Fin b → X) → Fin m₂} {μ : Set (Fin (a + b) → X) → ℝ≥0∞} {μ₁ : Set (Fin a → X) → ℝ≥0∞}
+    {μ₂ : Set (Fin b → X) → ℝ≥0∞}
+    (h : ∀ i j, μ (MeasurableEquiv.piFinAppend X a b '' ((f₁ ⁻¹' {i}) ×ˢ (f₂ ⁻¹' {j}))) =
+      μ₁ (f₁ ⁻¹' {i}) * μ₂ (f₂ ⁻¹' {j})) :
+    cellMeasure μ (finPartitionProd f₁ f₂) =
+      ((cellMeasure μ₁ f₁).prod (cellMeasure μ₂ f₂)).map finProdFinEquiv := by
+  refine Measure.ext_of_singleton fun c ↦ ?_
+  obtain ⟨⟨i, j⟩, rfl⟩ := finProdFinEquiv.surjective c
+  have hpre : (finProdFinEquiv ⁻¹' {finProdFinEquiv (i, j)} : Set (Fin m₁ × Fin m₂)) =
+      {i} ×ˢ {j} := by
+    ext p
+    simp [Prod.ext_iff]
+  rw [Measure.map_apply (measurable_of_countable _) (measurableSet_singleton _), hpre,
+    Measure.prod_prod]
+  simp only [cellMeasure_apply_singleton]
+  rw [finPartitionProd_preimage_singleton, h]
+
+end FinPartitionProd
 
 /-! ### The divergence from a measure to a set function -/
 
@@ -142,6 +242,19 @@ theorem klIntegral_le_partitionDivergence (R : Measure Ω) {f : Ω → Fin k} (h
   le_iSup₂_of_le (f := fun (k : ℕ) (f : Ω → Fin k) ↦ ⨆ (_ : Measurable f),
     klIntegral (R.map f) (cellMeasure ν f)) k f (le_iSup_of_le hf le_rfl)
 
+/-- `H(R | ν)` is nonnegative when `ν` has mass at most that of the finite measure `R`. -/
+theorem partitionDivergence_nonneg (R : Measure Ω) [IsFiniteMeasure R] (h : ν univ ≤ R univ) :
+    0 ≤ partitionDivergence R ν := by
+  -- the divergence on the partition with one cell
+  have hf : Measurable fun _ : Ω ↦ (0 : Fin 1) := measurable_const
+  have hcell : cellMeasure ν (fun _ : Ω ↦ (0 : Fin 1)) univ = ν univ := by
+    simp [cellMeasure_apply_univ]
+  have := isFiniteMeasure_cellMeasure (ν := ν) (f := fun _ : Ω ↦ (0 : Fin 1)) fun j ↦ by
+    rw [Fin.fin_one_eq_zero j, preimage_const_of_mem (mem_singleton _)]
+    exact (h.trans_lt (measure_lt_top R univ)).ne
+  refine (klIntegral_nonneg ?_).trans (klIntegral_le_partitionDivergence R hf)
+  rwa [hcell, Measure.map_apply hf .univ, preimage_univ]
+
 /-- **Data processing** for the divergence to a set function: for finite measures `R` and `μ`
 and a set function `ν` that is finite and at least `μ` on the measurable sets,
 `H(R | ν) ≤ klIntegral R μ`. In particular `H(R | μ) ≤ klIntegral R μ`. -/
@@ -153,6 +266,39 @@ theorem partitionDivergence_le_klIntegral (R : Measure Ω) [IsFiniteMeasure R] {
   refine iSup₂_le fun k f ↦ iSup_le fun hf ↦ ?_
   have := isFiniteMeasure_cellMeasure fun j ↦ hν _ (hf (measurableSet_singleton j))
   exact (klIntegral_anti_right (map_le_cellMeasure hf hμν)).trans (klIntegral_map_le hf)
+
+/-- **The divergence on a finite partition is lower semicontinuous in the set function**, for the
+convergence on every set (the product topology on `Set Ω → ℝ≥0∞`), on the set functions whose
+cells have finite masses: for a finite measure `R` and a map `f : Ω → Fin k`,
+`ν ↦ klIntegral (R.map f) (cellMeasure ν f)` is lower semicontinuous there. -/
+theorem lowerSemicontinuousOn_klIntegral_cellMeasure (R : Measure Ω) [IsFiniteMeasure R]
+    (f : Ω → Fin k) :
+    LowerSemicontinuousOn (fun ν : Set Ω → ℝ≥0∞ ↦ klIntegral (R.map f) (cellMeasure ν f))
+      {ν | ∀ j, ν (f ⁻¹' {j}) ≠ ∞} := by
+  set s := {ν : Set Ω → ℝ≥0∞ | ∀ j, ν (f ⁻¹' {j}) ≠ ∞}
+  -- by the variational formula for `klIntegral`, the divergence is the supremum over
+  -- `g : Fin k → ℝ` of `∫ g d(R.map f) - ∑ j, exp (g j) ν (f ⁻¹' {j}) + R univ`, which are
+  -- continuous functions of the finitely many cell masses where these are finite
+  set T : (Fin k → ℝ) → (Set Ω → ℝ≥0∞) → EReal := fun g ν ↦
+    ((∫ j, g j ∂R.map f - ∑ j, (ν (f ⁻¹' {j})).toReal * Real.exp (g j) + (R.map f).real univ :
+      ℝ) : EReal)
+  have hT (g : Fin k → ℝ) : ContinuousOn (T g) s := by
+    refine continuous_coe_real_ereal.comp_continuousOn
+      ((continuousOn_const.sub (continuousOn_finsetSum _ fun j _ ↦ ?_)).add continuousOn_const)
+    exact (ENNReal.continuousOn_toReal.comp (continuous_apply _).continuousOn
+      fun ν (hν : ν ∈ s) ↦ hν j).mul continuousOn_const
+  have heq : EqOn (fun ν ↦ ⨆ g, T g ν) (fun ν ↦ klIntegral (R.map f) (cellMeasure ν f)) s := by
+    intro ν hν
+    have := isFiniteMeasure_cellMeasure hν
+    dsimp only
+    rw [klIntegral_eq_iSup_integral_sub_integral_exp_add]
+    refine iSup_congr fun g ↦ ?_
+    rw [iSup_pos (measurable_of_finite g), iSup_pos (Finite.exists_le fun j ↦ |g j|),
+      integral_fintype (μ := cellMeasure ν f) Integrable.of_finite]
+    simp [T, measureReal_def, mul_comm]
+  exact fun ν hν ↦ LowerSemicontinuousWithinAt.congr_of_eventuallyEq
+    (lowerSemicontinuousOn_iSup (fun g ↦ (hT g).lowerSemicontinuousOn) ν hν) hν
+    (eventually_nhdsWithin_of_forall heq)
 
 /-! ### Finite measurable partitions -/
 
