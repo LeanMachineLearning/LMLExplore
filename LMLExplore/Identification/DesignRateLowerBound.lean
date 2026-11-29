@@ -58,9 +58,9 @@ learns the design [EVR26, Note 49], which is `δ`-correct when it stops but need
 
 ## Implementation notes
 
-The statements and their proofs are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
-(commit `cb8238f`) and `EValuesResearch/Results/DesignWaldGrowth.lean` (not yet committed, on top
-of commit `fa943a5`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
+The bound with `D*` and its proof are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
+(commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, and the bound with `G`
+from that project's Lean proof of [EVR26, Note 41, Corollary 2]. Both are rewritten on the API of
 LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The two bounds share the bet
 and the reduction to positive levels (private lemmas). The bound for `δ`-correct algorithms,
 `IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
