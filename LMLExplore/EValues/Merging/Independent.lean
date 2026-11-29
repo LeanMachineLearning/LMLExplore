@@ -10,6 +10,7 @@ public import Mathlib.Probability.Independence.Basic
 public import Statlib.EValues.EVariable
 public import LMLExplore.EValues.Merging
 public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
+import LMLExplore.Algebra.BigOperators.Group.Finset.Powerset
 import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Distributions.Bernoulli
 import TauCeti.MeasureTheory.Integral.Pi
@@ -79,6 +80,14 @@ function [VW24, Section 7]; the negative answers are in
   functions for independent e-values; `ProbabilityTheory.isIEMerging_lintegral` and
   `ProbabilityTheory.isPreciseIEMerging_lintegral` give the same for jointly measurable mixtures
   against a measure.
+* `ProbabilityTheory.monotone_uStatistic`: the U-statistics are nondecreasing in the e-values.
+* `ProbabilityTheory.sum_powersetCard_prod_eq_choose_mul_uStatistic`: the sum of the products over
+  the sets of `n` indices is `choose (card ι) n` times the U-statistic of order `n`.
+* `ProbabilityTheory.uStatistic_eq_inv_mul_sum_sum`,
+  `ProbabilityTheory.uStatistic_succ_eq_inv_mul_sum_sum`: the U-statistics of orders `n` and
+  `n + 1` as averages over the pairs of a set of `n` indices and an index outside it.
+* `ProbabilityTheory.prod_one_sub_add_mul_le_iSup_uStatistic`: the U-statistics dominate the
+  constant betting products `∏ i, (1 - λ + λ * e i)` [MRS+26, Theorem 3.3, (11)].
 * `ProbabilityTheory.isIEMerging_uStatistic`, `ProbabilityTheory.isPreciseIEMerging_uStatistic`:
   the U-statistics are merging functions for independent e-values, precise up to order `card ι`.
 * `ProbabilityTheory.isAdmissibleIEMerging_uStatistic`,
@@ -89,6 +98,9 @@ function [VW24, Section 7]; the negative answers are in
 
 ## References
 
+* [MRS+26] W. Ming, A. Ramdas, Y. Shen, R. Wang and I. Waudby-Smith, *Combining e-values using
+  demi-supermartingales*, arXiv:2603.10329v4: Theorem 3.3, (11) (the U-statistics dominate the
+  constant betting products).
 * [VW21] V. Vovk and R. Wang, *E-values: calibration, combination and applications*, Ann. Statist.
   49 (2021), arXiv:1912.06116v4: Section 4 (the product of independent e-values, the
   U-statistics, Proposition 4.1 on admissibility).
@@ -414,6 +426,102 @@ theorem uStatistic_eq_zero_of_card_lt {n : ℕ} (h : Fintype.card ι < n) (e : �
 theorem measurable_uStatistic (n : ℕ) : Measurable (uStatistic (ι := ι) n) := by
   simp_rw [funext (uStatistic_apply n)]
   fun_prop
+
+/-- The U-statistics are coordinatewise nondecreasing in the e-values. -/
+theorem monotone_uStatistic (n : ℕ) : Monotone (uStatistic (ι := ι) n) := fun e e' he ↦ by
+  simp_rw [uStatistic_apply]
+  gcongr with s _ i
+  exact he i
+
+open Finset in
+/-- The sum of the products over the sets of `n` indices is `choose (card ι) n` times the
+U-statistic of order `n`. -/
+theorem sum_powersetCard_prod_eq_choose_mul_uStatistic (n : ℕ) (e : ι → ℝ≥0∞) :
+    ∑ s ∈ univ.powersetCard n, ∏ i ∈ s, e i = (Fintype.card ι).choose n * uStatistic n e := by
+  rcases le_or_gt n (Fintype.card ι) with hn | hn
+  · rw [uStatistic_apply, ENNReal.mul_inv_cancel_left (by simpa using (Nat.choose_pos hn).ne')
+      (ENNReal.natCast_ne_top _)]
+  · rw [powersetCard_eq_empty.2 (by rwa [card_univ]), Nat.choose_eq_zero_of_lt hn]
+    simp
+
+/-- The number of pairs of a set `s` of `n` indices and an index `i ∉ s` is not `0`. -/
+private theorem natCast_choose_mul_sub_ne_zero {n : ℕ} (hn : n < Fintype.card ι) :
+    (((Fintype.card ι).choose n * (Fintype.card ι - n) : ℕ) : ℝ≥0∞) ≠ 0 :=
+  Nat.cast_ne_zero.2 (mul_ne_zero (Nat.choose_pos hn.le).ne' (Nat.sub_ne_zero_of_lt hn))
+
+open Finset in
+/-- **The U-statistic of order `n` as an average over the pairs `(s, i)`** of a set `s` of `n`
+indices and an index `i ∉ s`, of `∏ j ∈ s, e j`. -/
+theorem uStatistic_eq_inv_mul_sum_sum [DecidableEq ι] {n : ℕ} (hn : n < Fintype.card ι)
+    (e : ι → ℝ≥0∞) :
+    uStatistic n e = ((((Fintype.card ι).choose n * (Fintype.card ι - n) : ℕ) : ℝ≥0∞))⁻¹ *
+      ∑ s ∈ univ.powersetCard n, ∑ _i ∈ univ \ s, ∏ j ∈ s, e j := by
+  have hcard : ∀ s ∈ univ.powersetCard n, ∑ _i ∈ univ \ s, ∏ j ∈ s, e j =
+      ((Fintype.card ι - n : ℕ) : ℝ≥0∞) * ∏ j ∈ s, e j := fun s hs ↦ by
+    rw [sum_const, card_sdiff_of_subset (subset_univ _), card_univ, (mem_powersetCard.1 hs).2,
+      nsmul_eq_mul]
+  -- each set of `n` indices is counted once for each of the `card ι - n` indices outside it
+  have hcount : ((Fintype.card ι - n : ℕ) : ℝ≥0∞) * ((Fintype.card ι).choose n * uStatistic n e) =
+      (((Fintype.card ι).choose n * (Fintype.card ι - n) : ℕ) : ℝ≥0∞) * uStatistic n e := by
+    push_cast
+    ring
+  rw [sum_congr rfl hcard, ← mul_sum, sum_powersetCard_prod_eq_choose_mul_uStatistic, hcount,
+    ENNReal.inv_mul_cancel_left (natCast_choose_mul_sub_ne_zero hn) (ENNReal.natCast_ne_top _)]
+
+open Finset in
+/-- **The U-statistic of order `n + 1` as an average over the pairs `(s, i)`** of a set `s` of `n`
+indices and an index `i ∉ s`, of `(∏ j ∈ s, e j) * e i`: each set of `n + 1` indices arises from
+`n + 1` such pairs. -/
+theorem uStatistic_succ_eq_inv_mul_sum_sum [DecidableEq ι] {n : ℕ} (hn : n < Fintype.card ι)
+    (e : ι → ℝ≥0∞) :
+    uStatistic (n + 1) e = ((((Fintype.card ι).choose n * (Fintype.card ι - n) : ℕ) : ℝ≥0∞))⁻¹ *
+      ∑ s ∈ univ.powersetCard n, ∑ i ∈ univ \ s, (∏ j ∈ s, e j) * e i := by
+  have h : ∀ t ∈ univ.powersetCard (n + 1), ∑ i ∈ t, (∏ j ∈ t.erase i, e j) * e i =
+      ((n + 1 : ℕ) : ℝ≥0∞) * ∏ j ∈ t, e j := fun t ht ↦ by
+    rw [sum_congr rfl fun i hi ↦ prod_erase_mul t e hi, sum_const, (mem_powersetCard.1 ht).2,
+      nsmul_eq_mul]
+  -- `(n + 1) * choose (card ι) (n + 1) = choose (card ι) n * (card ι - n)`
+  have hcount : ((n + 1 : ℕ) : ℝ≥0∞) *
+        ((Fintype.card ι).choose (n + 1) * uStatistic (n + 1) e) =
+      (((Fintype.card ι).choose n * (Fintype.card ι - n) : ℕ) : ℝ≥0∞) * uStatistic (n + 1) e := by
+    rw [← Nat.choose_succ_right_eq]
+    push_cast
+    ring
+  rw [sum_powersetCard_sum_sdiff, sum_congr rfl h, ← mul_sum,
+    sum_powersetCard_prod_eq_choose_mul_uStatistic, hcount,
+    ENNReal.inv_mul_cancel_left (natCast_choose_mul_sub_ne_zero hn) (ENNReal.natCast_ne_top _)]
+
+open Finset in
+/-- **The U-statistics dominate the constant betting products** [MRS+26, Theorem 3.3, (11)]: for
+`λ ≤ 1`, `∏ i, (1 - λ + λ * e i)` is the mixture of the U-statistics `uStatistic k e` with the
+binomial weights `choose (card ι) k * λ ^ k * (1 - λ) ^ (card ι - k)`, so it is at most their
+supremum. -/
+theorem prod_one_sub_add_mul_le_iSup_uStatistic {l : ℝ≥0∞} (hl : l ≤ 1) (e : ι → ℝ≥0∞) :
+    ∏ i, (1 - l + l * e i) ≤ ⨆ k, uStatistic k e := by
+  classical
+  have hexp : ∏ i, (1 - l + l * e i) = ∑ k ∈ range (Fintype.card ι + 1),
+      l ^ k * (1 - l) ^ (Fintype.card ι - k) * ∑ t ∈ univ.powersetCard k, ∏ i ∈ t, e i := by
+    simp_rw [add_comm (1 - l)]
+    rw [prod_add, ← card_univ, sum_powerset]
+    refine sum_congr rfl fun k _ ↦ ?_
+    rw [mul_sum]
+    refine sum_congr rfl fun t ht ↦ ?_
+    rw [prod_mul_distrib, prod_const, prod_const, card_sdiff_of_subset (subset_univ _),
+      (mem_powersetCard.1 ht).2]
+    ring
+  rw [hexp]
+  calc ∑ k ∈ range (Fintype.card ι + 1),
+        l ^ k * (1 - l) ^ (Fintype.card ι - k) * ∑ t ∈ univ.powersetCard k, ∏ i ∈ t, e i
+      ≤ ∑ k ∈ range (Fintype.card ι + 1),
+          l ^ k * (1 - l) ^ (Fintype.card ι - k) * (Fintype.card ι).choose k *
+            ⨆ k, uStatistic k e := by
+        refine sum_le_sum fun k _ ↦ ?_
+        rw [sum_powersetCard_prod_eq_choose_mul_uStatistic,
+          mul_assoc (l ^ k * (1 - l) ^ (Fintype.card ι - k))]
+        gcongr
+        exact le_iSup (fun k ↦ uStatistic k e) k
+    _ = (l + (1 - l)) ^ Fintype.card ι * ⨆ k, uStatistic k e := by rw [add_pow, sum_mul]
+    _ = ⨆ k, uStatistic k e := by rw [add_tsub_cancel_of_le hl, one_pow, one_mul]
 
 /-- The integral of a U-statistic against a product of probability measures is the average, over
 the subsets `s` of `n` coordinates, of the products of the means of the coordinates in `s`. -/

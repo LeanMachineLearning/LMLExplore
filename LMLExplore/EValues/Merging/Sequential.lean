@@ -70,6 +70,8 @@ here.
   the merging null of the sequential laws, and the functions merging sequential e-variables.
 * `ProbabilityTheory.isSEMerging_martingaleMerging`: martingale merging functions are se-merging
   [VW24, Lemma 2].
+* `ProbabilityTheory.iSup_martingaleMerging_const_le_iSup_uStatistic`: the U-statistics dominate
+  the best constant martingale merging function [MRS+26, Theorem 3.3, (11)].
 * `ProbabilityTheory.map_readValues_pi_mem_sequentialLaws`: independent e-values read by a reading
   strategy are sequential e-values [VW24, Lemma 4].
 * `ProbabilityTheory.IsSEMerging.isIEMerging_comp_readValues`,
@@ -100,6 +102,9 @@ measurable.
 
 ## References
 
+* [MRS+26] W. Ming, A. Ramdas, Y. Shen, R. Wang and I. Waudby-Smith, *Combining e-values using
+  demi-supermartingales*, arXiv:2603.10329v4: Theorem 3.3, (11) (the U-statistics dominate the
+  constant martingale merging functions).
 * [VW24] V. Vovk and R. Wang, *Merging sequential e-values via martingales*, Electron. J.
   Statist. 18 (2024), arXiv:2007.06382v3: Section 2 (sequential e-values, se-merging functions),
   Section 4 (gambling systems, martingale merging functions, Lemma 2, Corollary 1) and Section 6
@@ -246,6 +251,15 @@ theorem measurable_martingaleMerging (hb : ∀ k, Measurable (b k)) :
     Measurable (martingaleMerging b) :=
   Finset.measurable_fun_prod _ fun k _ ↦
     ((hb k).const_sub 1).add ((hb k).mul (measurable_pi_apply k))
+
+/-- **The U-statistics dominate the best constant martingale merging function** [MRS+26,
+Theorem 3.3, (11)]: the supremum over the constant bets `λ ≤ 1` of the martingale merging
+functions is at most the supremum of the U-statistics. -/
+theorem iSup_martingaleMerging_const_le_iSup_uStatistic (e : Fin K → ℝ≥0∞) :
+    ⨆ (l : ℝ≥0∞) (_ : l ≤ 1), martingaleMerging (fun _ _ ↦ l) e ≤ ⨆ k, uStatistic k e :=
+  iSup₂_le fun _ hl ↦ by
+    rw [martingaleMerging_apply]
+    exact prod_one_sub_add_mul_le_iSup_uStatistic hl e
 
 /-- The factor of round `k` of a martingale merging function is the portfolio of `1` and of `e k`
 with the weights `1 - b k e` and `b k e`. -/
