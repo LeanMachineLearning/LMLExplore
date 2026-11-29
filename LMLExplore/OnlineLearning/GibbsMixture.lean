@@ -67,7 +67,8 @@ The definitions take the prior as their first explicit argument and live in the 
 * `gibbs_gibbs`: the composition law `(μ.gibbs L λ).gibbs ℓ λ = μ.gibbs (L + ℓ) λ`.
 * `mixLoss_le_mixLoss_of_le`: the mix loss is nondecreasing in the temperature.
 * `le_mixLoss`, `mixLoss_le_integral`: the mix loss lies between a lower bound of the losses and
-  their mean under the prior.
+  their mean under the prior; `le_mixLoss_of_integral_exp_le` is the lower bound through
+  `∫ exp (-L / λ) dμ`.
 * `mixLoss_le_sub_mul_log_measureReal`: the mix loss exceeds an upper bound `c` of the losses on a
   set `A` by at most `lam * log (1 / μ.real A)`.
 * `integrable_exp_neg_div_of_le`, `integrable_gibbs_of_le`, `integrable_gibbs_of_integrable`:
@@ -242,20 +243,33 @@ lemma mixLoss_le_integral [IsProbabilityMeasure μ] (hlam : 0 < lam)
   simpa [klDiv_self] using
     mixLoss_le_integral_add_mul_toReal_klDiv hlam hexp hL (by simp)
 
+/-- The weight `exp (-L θ / lam)` of an expert decreases with its loss, at a temperature
+`lam ≥ 0`. -/
+private lemma exp_neg_div_le_exp_neg_div {a b : ℝ} (hlam : 0 ≤ lam) (h : a ≤ b) :
+    exp (-b / lam) ≤ exp (-a / lam) :=
+  exp_le_exp.2 (div_le_div_of_nonneg_right (neg_le_neg h) hlam)
+
+/-- The mix loss is at least every `c` with `∫ exp (-L / lam) dμ ≤ exp (-c / lam)`, at a
+temperature `lam > 0`. -/
+lemma le_mixLoss_of_integral_exp_le [NeZero μ] (hlam : 0 < lam)
+    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
+    (h : ∫ θ, exp (-L θ / lam) ∂μ ≤ exp (-c / lam)) :
+    c ≤ μ.mixLoss L lam := by
+  have hlog := log_le_log (integral_exp_pos hexp) h
+  rw [log_exp, le_div_iff₀ hlam] at hlog
+  rw [mixLoss_def]
+  linarith
+
 /-- The mix loss is at least every almost sure lower bound of the losses. -/
 lemma le_mixLoss [IsProbabilityMeasure μ] (hlam : 0 < lam)
     (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
     c ≤ μ.mixLoss L lam := by
-  have hle : ∫ θ, exp (-L θ / lam) ∂μ ≤ exp (-c / lam) := by
-    calc ∫ θ, exp (-L θ / lam) ∂μ ≤ ∫ _, exp (-c / lam) ∂μ := by
-          refine integral_mono_ae hexp (integrable_const _) ?_
-          filter_upwards [hc] with θ hθ
-          exact exp_le_exp.2 (div_le_div_of_nonneg_right (neg_le_neg hθ) hlam.le)
-    _ = exp (-c / lam) := by simp
-  have hlog := log_le_log (integral_exp_pos hexp) hle
-  rw [log_exp, le_div_iff₀ hlam] at hlog
-  rw [mixLoss_def]
-  linarith
+  refine le_mixLoss_of_integral_exp_le hlam hexp ?_
+  calc ∫ θ, exp (-L θ / lam) ∂μ ≤ ∫ _, exp (-c / lam) ∂μ := by
+        refine integral_mono_ae hexp (integrable_const _) ?_
+        filter_upwards [hc] with θ hθ
+        exact exp_neg_div_le_exp_neg_div hlam.le hθ
+  _ = exp (-c / lam) := by simp
 
 /-- **The mix loss exceeds the loss on a set of positive prior mass by at most
 `lam * log (1 / μ.real A)`**: for a temperature `lam > 0` and a measurable set `A` with
@@ -269,7 +283,7 @@ lemma mixLoss_le_sub_mul_log_measureReal [IsFiniteMeasure μ] (hlam : 0 < lam)
   have hA0 : 0 < μ.real A := ENNReal.toReal_pos hμA (measure_ne_top μ A)
   have hle : exp (-c / lam) * μ.real A ≤ ∫ θ, exp (-L θ / lam) ∂μ :=
     (setIntegral_ge_of_const_le_real hA (measure_ne_top μ A)
-      (fun θ hθ ↦ exp_le_exp.2 (div_le_div_of_nonneg_right (neg_le_neg (hLA θ hθ)) hlam.le))
+      (fun θ hθ ↦ exp_neg_div_le_exp_neg_div hlam.le (hLA θ hθ))
       hexp.integrableOn).trans
       (setIntegral_le_integral hexp (ae_of_all _ fun θ ↦ (exp_pos _).le))
   have hlog := log_le_log (mul_pos (exp_pos _) hA0) hle
@@ -374,6 +388,6 @@ lemma integrable_gibbs_of_integrable {F : Type*} [NormedAddCommGroup F] [NormedS
   refine hg.bdd_smul (exp (-c / lam)) (hL.neg.div_const lam).exp.aestronglyMeasurable ?_
   filter_upwards [hc] with θ hθ
   rw [norm_of_nonneg (exp_pos _).le]
-  exact exp_le_exp.2 (div_le_div_of_nonneg_right (neg_le_neg hθ) hlam.le)
+  exact exp_neg_div_le_exp_neg_div hlam.le hθ
 
 end MeasureTheory.Measure

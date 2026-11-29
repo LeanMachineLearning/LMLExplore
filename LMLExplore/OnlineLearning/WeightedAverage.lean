@@ -95,12 +95,8 @@ theorem ExpConcaveOn.apply_integral_le_mixLoss [CompleteSpace E] [IsProbabilityM
   -- `exp (-f / lam)` is concave on `V`, since `f` is `lam⁻¹`-exp-concave there
   have hconc := expConcaveOn_iff.1 (hf.mono (inv_pos.2 hlam).le hα)
   simp only [hdiv] at hconc
-  have hjensen : ∫ x, exp (-f x / lam) ∂P ≤ exp (-f (∫ x, x ∂P) / lam) :=
-    hconc.le_map_integral ((hfc.neg.div_const lam).rexp) hV hPV hP hexp
-  have hlog := log_le_log (integral_exp_pos hexp) hjensen
-  rw [log_exp, le_div_iff₀ hlam] at hlog
-  rw [Measure.mixLoss_def]
-  linarith
+  exact Measure.le_mixLoss_of_integral_exp_le hlam hexp
+    (hconc.le_map_integral ((hfc.neg.div_const lam).rexp) hV hPV hP hexp)
 
 namespace OnlineLearning
 
@@ -250,8 +246,9 @@ lemma run_weightedAverage (c : ℕ → C) (ℓ : ℕ → E → ℝ) (t : ℕ) :
   rw [run_def, play_weightedAverage, Fin.sum_univ_eq_sum_range (fun s ↦ ℓ s) t]
 
 /-- **The plays of the Weighted Average Algorithm are feasible** [Ora, Remark 11.2]: for a prior
-concentrated on a closed convex set `V`, with a finite first moment, and losses bounded below
-under the prior that are a.e.-measurable, every play lies in `V`. -/
+concentrated on a closed convex set `V`, with a finite first moment, a positive temperature
+`lam t`, and losses on the rounds `s < t` that are a.e.-measurable and bounded below under the
+prior, the play of round `t` lies in `V`. -/
 lemma run_weightedAverage_mem [CompleteSpace E] [IsProbabilityMeasure μ] (hVc : Convex ℝ V)
     (hV : IsClosed V) (hμV : ∀ᵐ y ∂μ, y ∈ V) (hμ : Integrable (fun y ↦ y) μ)
     (c : ℕ → C) {ℓ : ℕ → E → ℝ} {t : ℕ} (hlam : 0 < lam t) (hℓm : ∀ s < t, AEMeasurable (ℓ s) μ)
