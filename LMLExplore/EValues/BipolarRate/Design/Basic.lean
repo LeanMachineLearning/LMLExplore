@@ -35,6 +35,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 * `ProbabilityTheory.designLaw μ n`: the law of the table of the design `n` under the instance
   `μ`, the product of `n a` copies of `μ a` for every source `a`.
+* `ProbabilityTheory.designEntryEquiv n`: an enumeration of the `∑ a, n a` entries of the table of
+  the design `n`.
 * `ProbabilityTheory.designValue μ Λ n`: the value of the design `n`, the largest e-power under
   `designLaw μ n` of the null `{designLaw ν n | ν ∈ Λ}`.
 * `ProbabilityTheory.designRate μ Λ`: the rate of the designs,
@@ -125,6 +127,11 @@ lemma designLaw_def (μ : α → Measure 𝓧) (n : α → ℕ) :
 instance [∀ a, IsProbabilityMeasure (μ a)] : IsProbabilityMeasure (designLaw μ n) := by
   rw [designLaw_def]
   infer_instance
+
+/-- An enumeration of the entries of the table of the design `n`: the entry `p` is the
+`designEntryEquiv n p`-th of the `∑ a, n a` entries. -/
+noncomputable def designEntryEquiv (n : α → ℕ) : (Σ a, Fin (n a)) ≃ Fin (∑ a, n a) :=
+  Fintype.equivFinOfCardEq (by simp)
 
 /-- The table of a design under an instance of measures of mass at most `1` has mass at most
 `1`. -/

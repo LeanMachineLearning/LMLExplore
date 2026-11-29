@@ -182,11 +182,9 @@ section Blocks
 variable (r : α → ℕ) [NeZero (∑ a, r a)]
 
 /-- The rounds of the sampling in blocks of shape `r`: the entry `p` of the block `j` is observed
-at round `j * |r| + e p`, for an enumeration `e` of the entries of a block. -/
+at round `j * |r| + designEntryEquiv r p`. -/
 private noncomputable def blockRound : ℕ × (Σ a, Fin (r a)) ≃ ℕ :=
-  (Equiv.prodCongr (Equiv.refl ℕ)
-    (Fintype.equivFinOfCardEq (by simp [Fintype.card_sigma]))).trans
-    (Nat.divModEquiv (∑ a, r a)).symm
+  (Equiv.prodCongr (Equiv.refl ℕ) (designEntryEquiv r)).trans (Nat.divModEquiv (∑ a, r a)).symm
 
 /-- The source observed at round `t` by the sampling in blocks of shape `r`. -/
 private noncomputable def blockSchedule (t : ℕ) : α := ((blockRound r).symm t).2.1
