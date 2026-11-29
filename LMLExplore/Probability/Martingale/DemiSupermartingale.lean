@@ -15,7 +15,7 @@ A demi-supermartingale [NW82; Rao12; MRS+26, Definition 2.1] is a process `M` su
 `g`. The condition involves the process alone, with no filtration: a supermartingale for any
 filtration is one, but a demi-supermartingale need not be a supermartingale even for its natural
 filtration [MRS+26, Example 2.4]. The averaged elementary symmetric polynomials of co-valid
-e-variables are demi-supermartingales and not supermartingales
+e-variables are demi-supermartingales, but need not be supermartingales [MRS+26, Example 2.4]
 (`LMLExplore.EValues.Merging.CoValid`).
 
 Values are in `ℝ≥0∞`, as for `ProbabilityTheory.IsENNSupermartingale`, and the condition is stated
@@ -40,11 +40,14 @@ that the process has not yet reached `c` [MRS+26, Lemma 2.2].
   filtration is a demi-supermartingale.
 * `ProbabilityTheory.isDemiSupermartingale_of_forall_le_const`: it suffices to check the condition
   for bounded `g`.
+* `ProbabilityTheory.IsDemiSupermartingale.setLIntegral_succ_le_of_forall_lt`: the
+  demi-supermartingale condition on the event that the process has not reached `c` yet
+  [MRS+26, Lemma 2.2].
 * `ProbabilityTheory.IsDemiSupermartingale.mul_measure_exists_le_le`,
   `ProbabilityTheory.IsDemiSupermartingale.measure_exists_le_le`: **Ville's inequality**,
   `c * P {∃ n, c ≤ M n} ≤ ∫⁻ M 0 ∂P`.
 * `ProbabilityTheory.IsDemiSupermartingale.mul_measure_le_iSup_le`: the same for the event that
-  the supremum of the process reaches `c` [MRS+26, Lemma 2.3].
+  the supremum of the process reaches `c`, for every level `c`, including `∞` [MRS+26, Lemma 2.3].
 * `ProbabilityTheory.IsDemiSupermartingale.measure_inv_le_iSup_le`: for `∫⁻ M 0 ∂P ≤ 1`, the
   inverse of the supremum of the process is a p-value, `P {α⁻¹ ≤ ⨆ n, M n} ≤ α`.
 
@@ -134,6 +137,44 @@ theorem lintegral_le_lintegral_zero (hM : IsDemiSupermartingale M S) (hP : P ∈
   | zero => exact le_rfl
   | succ n ih => exact (hM.lintegral_succ_le hP n).trans ih
 
+/-- The event that the process reaches `c` by time `n` is measurable. -/
+private theorem measurableSet_exists_le_le (hM : IsDemiSupermartingale M S) (c : ℝ≥0∞) (n : ℕ) :
+    MeasurableSet {ω | ∃ k ≤ n, c ≤ M k ω} := by
+  have : {ω | ∃ k ≤ n, c ≤ M k ω} = ⋃ k, ⋃ (_ : k ≤ n), {ω | c ≤ M k ω} := by ext; simp
+  rw [this]
+  exact .iUnion fun k ↦ .iUnion fun _ ↦ measurableSet_le measurable_const (hM.measurable k)
+
+/-- The event that the process has not reached `c` by time `n` is measurable. -/
+private theorem measurableSet_forall_lt (hM : IsDemiSupermartingale M S) (c : ℝ≥0∞) (n : ℕ) :
+    MeasurableSet {ω | ∀ k ≤ n, M k ω < c} := by
+  have : {ω | ∀ k ≤ n, M k ω < c} = {ω | ∃ k ≤ n, c ≤ M k ω}ᶜ := by ext; simp
+  exact this ▸ (hM.measurableSet_exists_le_le c n).compl
+
+/-- **The demi-supermartingale condition before the process reaches `c`** [MRS+26, Lemma 2.2]: on
+the event that the process has not reached `c` by time `n`, the integral of `M (n + 1)` is at most
+that of `M n`. This is the condition for the antitone indicator of `{y | ∀ j, y j < c}`. -/
+theorem setLIntegral_succ_le_of_forall_lt (hM : IsDemiSupermartingale M S) (hP : P ∈ S)
+    (c : ℝ≥0∞) (n : ℕ) :
+    ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M (n + 1) ω ∂P ≤
+      ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M n ω ∂P := by
+  have hmeas : MeasurableSet {y : Fin (n + 1) → ℝ≥0∞ | ∀ j, y j < c} := by
+    simp only [ofPred_forall]
+    exact .iInter fun j ↦ measurableSet_lt (measurable_pi_apply j) measurable_const
+  have h := hM.lintegral_mul_le P hP n ({y | ∀ j, y j < c}.indicator fun _ ↦ 1)
+    (measurable_const.indicator hmeas) fun y y' hyy' ↦ by
+      simp only [indicator_apply, mem_ofPred_eq]
+      split_ifs with h1 h2
+      exacts [le_rfl, absurd (fun j ↦ (hyy' j).trans_lt (h1 j)) h2, zero_le, le_rfl]
+  have hset : ∀ m, (fun ω ↦ M m ω * {y : Fin (n + 1) → ℝ≥0∞ | ∀ j, y j < c}.indicator
+      (fun _ ↦ 1) fun j ↦ M j ω) = {ω | ∀ k ≤ n, M k ω < c}.indicator (M m) := by
+    intro m
+    ext ω
+    have hiff : (∀ j : Fin (n + 1), M j ω < c) ↔ ∀ k ≤ n, M k ω < c :=
+      ⟨fun h k hk ↦ h ⟨k, Nat.lt_succ_iff.2 hk⟩, fun h j ↦ h j (Nat.lt_succ_iff.1 j.isLt)⟩
+    simp only [indicator_apply, mem_ofPred_eq, hiff, mul_ite, mul_one, mul_zero]
+  rwa [hset, hset, lintegral_indicator (hM.measurableSet_forall_lt c n),
+    lintegral_indicator (hM.measurableSet_forall_lt c n)] at h
+
 /-- **Ville's inequality at a finite horizon, with the value at the horizon.** For a
 demi-supermartingale, `c` times the measure of the event that the process reaches `c` by time `n`,
 plus the expectation of `M n` on the complementary event, is at most `∫⁻ M 0`: this is the bound
@@ -142,13 +183,6 @@ theorem mul_measure_exists_le_add_setLIntegral_le (hM : IsDemiSupermartingale M 
     (c : ℝ≥0∞) (n : ℕ) :
     c * P {ω | ∃ k ≤ n, c ≤ M k ω} + ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M n ω ∂P ≤
       ∫⁻ ω, M 0 ω ∂P := by
-  have hA : ∀ n, MeasurableSet {ω | ∃ k ≤ n, c ≤ M k ω} := fun n ↦ by
-    have : {ω | ∃ k ≤ n, c ≤ M k ω} = ⋃ k, ⋃ (_ : k ≤ n), {ω | c ≤ M k ω} := by ext; simp
-    rw [this]
-    exact .iUnion fun k ↦ .iUnion fun _ ↦ measurableSet_le measurable_const (hM.measurable k)
-  have hB : ∀ n, {ω | ∀ k ≤ n, M k ω < c} = {ω | ∃ k ≤ n, c ≤ M k ω}ᶜ := fun n ↦ by
-    ext ω; simp
-  have hBm : ∀ n, MeasurableSet {ω | ∀ k ≤ n, M k ω < c} := fun n ↦ hB n ▸ (hA n).compl
   induction n with
   | zero =>
     have e1 : {ω | ∃ k ≤ 0, c ≤ M k ω} = {ω | c ≤ M 0 ω} := by ext; simp
@@ -162,7 +196,8 @@ theorem mul_measure_exists_le_add_setLIntegral_le (hM : IsDemiSupermartingale M 
   | succ n ih =>
     -- the event that `c` is first reached at time `n + 1`
     set D := {ω | ∀ k ≤ n, M k ω < c} ∩ {ω | c ≤ M (n + 1) ω}
-    have hD : MeasurableSet D := (hBm n).inter (measurableSet_le measurable_const (hM.measurable _))
+    have hD : MeasurableSet D := (hM.measurableSet_forall_lt c n).inter
+      (measurableSet_le measurable_const (hM.measurable _))
     have hAD : {ω | ∃ k ≤ n + 1, c ≤ M k ω} = {ω | ∃ k ≤ n, c ≤ M k ω} ∪ D := by
       ext ω
       simp only [mem_ofPred_eq, mem_union, mem_inter_iff, D, Nat.le_succ_iff]
@@ -185,25 +220,6 @@ theorem mul_measure_exists_le_add_setLIntegral_le (hM : IsDemiSupermartingale M 
       simp only [mem_ofPred_eq, mem_inter_iff, mem_compl_iff, not_le, Nat.le_succ_iff]
       exact ⟨fun h ↦ ⟨fun k hk ↦ h k (.inl hk), h _ (.inr rfl)⟩,
         fun h k hk ↦ hk.elim (h.1 k) fun hk ↦ hk ▸ h.2⟩
-    -- the demi-supermartingale condition for the indicator that `c` is not reached by time `n`
-    have hdemi : ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M (n + 1) ω ∂P ≤
-        ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M n ω ∂P := by
-      have hmeas : MeasurableSet {y : Fin (n + 1) → ℝ≥0∞ | ∀ j, y j < c} := by
-        simp only [ofPred_forall]
-        exact .iInter fun j ↦ measurableSet_lt (measurable_pi_apply j) measurable_const
-      have h := hM.lintegral_mul_le P hP n ({y | ∀ j, y j < c}.indicator fun _ ↦ 1)
-        (measurable_const.indicator hmeas) fun y y' hyy' ↦ by
-          simp only [indicator_apply, mem_ofPred_eq]
-          split_ifs with h1 h2
-          exacts [le_rfl, absurd (fun j ↦ (hyy' j).trans_lt (h1 j)) h2, zero_le, le_rfl]
-      have hset : ∀ m, (fun ω ↦ M m ω * {y : Fin (n + 1) → ℝ≥0∞ | ∀ j, y j < c}.indicator
-          (fun _ ↦ 1) fun j ↦ M j ω) = {ω | ∀ k ≤ n, M k ω < c}.indicator (M m) := by
-        intro m
-        ext ω
-        have hiff : (∀ j : Fin (n + 1), M j ω < c) ↔ ∀ k ≤ n, M k ω < c :=
-          ⟨fun h k hk ↦ h ⟨k, Nat.lt_succ_iff.2 hk⟩, fun h j ↦ h j (Nat.lt_succ_iff.1 j.isLt)⟩
-        simp only [indicator_apply, mem_ofPred_eq, hiff, mul_ite, mul_one, mul_zero]
-      rwa [hset, hset, lintegral_indicator (hBm n), lintegral_indicator (hBm n)] at h
     calc c * P {ω | ∃ k ≤ n + 1, c ≤ M k ω} + ∫⁻ ω in {ω | ∀ k ≤ n + 1, M k ω < c}, M (n + 1) ω ∂P
         = c * P {ω | ∃ k ≤ n, c ≤ M k ω} +
           (c * P D + ∫⁻ ω in {ω | ∀ k ≤ n + 1, M k ω < c}, M (n + 1) ω ∂P) := by
@@ -218,7 +234,8 @@ theorem mul_measure_exists_le_add_setLIntegral_le (hM : IsDemiSupermartingale M 
           rw [← setLIntegral_const]
           exact setLIntegral_mono (hM.measurable _) fun ω hω ↦ hω.2
       _ ≤ c * P {ω | ∃ k ≤ n, c ≤ M k ω} + ∫⁻ ω in {ω | ∀ k ≤ n, M k ω < c}, M n ω ∂P := by
-          gcongr
+          gcongr 1
+          exact hM.setLIntegral_succ_le_of_forall_lt hP c n
       _ ≤ ∫⁻ ω, M 0 ω ∂P := ih
 
 /-- **Ville's inequality for demi-supermartingales** [MRS+26, Lemma 2.3]: for every level `c`,
@@ -244,25 +261,34 @@ theorem measure_exists_le_le (hM : IsDemiSupermartingale M S) (hP : P ∈ S) {c 
   exact hM.mul_measure_exists_le_le hP c
 
 /-- **Ville's inequality for the supremum of a demi-supermartingale** [MRS+26, Lemma 2.3]: for
-every finite level `c`, `c` times the measure of the event that the supremum of the process is at
-least `c` is at most `∫⁻ M 0`. -/
-theorem mul_measure_le_iSup_le (hM : IsDemiSupermartingale M S) (hP : P ∈ S) {c : ℝ≥0∞}
-    (hc : c ≠ ∞) :
+every level `c`, `c` times the measure of the event that the supremum of the process is at least
+`c` is at most `∫⁻ M 0`. -/
+theorem mul_measure_le_iSup_le (hM : IsDemiSupermartingale M S) (hP : P ∈ S) (c : ℝ≥0∞) :
     c * P {ω | c ≤ ⨆ n, M n ω} ≤ ∫⁻ ω, M 0 ω ∂P := by
-  rcases eq_or_ne c 0 with rfl | hc0
-  · simp
-  -- below `c`, the level `a * c` is reached by the process itself
-  refine ENNReal.le_of_forall_lt_one_mul_le fun a ha ↦ ?_
-  rw [← mul_assoc]
-  refine le_trans ?_ (hM.mul_measure_exists_le_le hP (a * c))
-  gcongr with ω
-  intro hω
-  rcases eq_or_ne a 0 with rfl | ha0
-  · exact ⟨0, by simp⟩
-  have hlt : a * c < ⨆ n, M n ω :=
-    (by simpa using ENNReal.mul_lt_mul_left hc0 hc ha : a * c < c).trans_le hω
-  obtain ⟨n, hn⟩ := lt_iSup_iff.1 hlt
-  exact ⟨n, hn.le⟩
+  have hfin : ∀ c : ℝ≥0∞, c ≠ ∞ → c * P {ω | c ≤ ⨆ n, M n ω} ≤ ∫⁻ ω, M 0 ω ∂P := by
+    intro c hc
+    rcases eq_or_ne c 0 with rfl | hc0
+    · simp
+    -- below `c`, the level `a * c` is reached by the process itself
+    refine ENNReal.le_of_forall_lt_one_mul_le fun a ha ↦ ?_
+    rw [← mul_assoc]
+    refine le_trans ?_ (hM.mul_measure_exists_le_le hP (a * c))
+    gcongr with ω
+    intro hω
+    rcases eq_or_ne a 0 with rfl | ha0
+    · exact ⟨0, by simp⟩
+    have hlt : a * c < ⨆ n, M n ω :=
+      (by simpa using ENNReal.mul_lt_mul_left hc0 hc ha : a * c < c).trans_le hω
+    obtain ⟨n, hn⟩ := lt_iSup_iff.1 hlt
+    exact ⟨n, hn.le⟩
+  rcases eq_or_ne c ∞ with rfl | hc
+  · -- at level `∞`, the bounds at the finite levels `m` apply to the smaller event
+    calc ∞ * P {ω | ∞ ≤ ⨆ n, M n ω} = ⨆ m : ℕ, (m : ℝ≥0∞) * P {ω | ∞ ≤ ⨆ n, M n ω} := by
+          rw [← ENNReal.iSup_mul, ENNReal.iSup_natCast]
+      _ ≤ ∫⁻ ω, M 0 ω ∂P := iSup_le fun m ↦ (mul_le_mul_right (measure_mono fun _ hω ↦
+          mem_ofPred.2 (le_top.trans (mem_ofPred.1 hω))) _).trans
+            (hfin m (ENNReal.natCast_ne_top m))
+  · exact hfin c hc
 
 /-- **The inverse of the supremum of a demi-supermartingale is a p-value**: when
 `∫⁻ M 0 ∂P ≤ 1`, the event that the supremum of the process reaches `α⁻¹` has measure at most `α`,
@@ -270,25 +296,8 @@ for every `α`. -/
 theorem measure_inv_le_iSup_le (hM : IsDemiSupermartingale M S) (hP : P ∈ S)
     (h0 : ∫⁻ ω, M 0 ω ∂P ≤ 1) (α : ℝ≥0∞) :
     P {ω | α⁻¹ ≤ ⨆ n, M n ω} ≤ α := by
-  have hpos : ∀ α : ℝ≥0∞, α ≠ 0 → P {ω | α⁻¹ ≤ ⨆ n, M n ω} ≤ α := by
-    intro α hα
-    rcases eq_or_ne α ∞ with rfl | hαt
-    · exact le_top
-    have h := (hM.mul_measure_le_iSup_le hP (ENNReal.inv_ne_top.2 hα)).trans h0
-    calc P {ω | α⁻¹ ≤ ⨆ n, M n ω} = α * (α⁻¹ * P {ω | α⁻¹ ≤ ⨆ n, M n ω}) := by
-          rw [← mul_assoc, ENNReal.mul_inv_cancel hα hαt, one_mul]
-      _ ≤ α * 1 := by gcongr
-      _ = α := mul_one α
-  rcases eq_or_ne α 0 with rfl | hα
-  · -- at level `∞`, the bounds at the levels `n⁻¹` tend to `0`
-    refine ge_of_tendsto' ENNReal.tendsto_inv_nat_nhds_zero fun n ↦ ?_
-    rcases eq_or_ne n 0 with rfl | hn
-    · simp
-    refine (measure_mono fun ω hω ↦ ?_).trans (hpos _ (ENNReal.inv_ne_zero.2
-      (ENNReal.natCast_ne_top n)))
-    simp only [mem_ofPred_eq, ENNReal.inv_zero, top_le_iff] at hω ⊢
-    simp [hω]
-  · exact hpos α hα
+  rw [← inv_inv α, ENNReal.le_inv_iff_mul_le, inv_inv, mul_comm]
+  exact (hM.mul_measure_le_iSup_le hP α⁻¹).trans h0
 
 end IsDemiSupermartingale
 
