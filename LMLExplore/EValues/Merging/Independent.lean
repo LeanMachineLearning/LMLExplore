@@ -79,6 +79,7 @@ function [VW24, Section 7]; the negative answers are in
   functions for independent e-values; `ProbabilityTheory.isIEMerging_lintegral` and
   `ProbabilityTheory.isPreciseIEMerging_lintegral` give the same for jointly measurable mixtures
   against a measure.
+* `ProbabilityTheory.monotone_uStatistic`: the U-statistics are nondecreasing in the e-values.
 * `ProbabilityTheory.isIEMerging_uStatistic`, `ProbabilityTheory.isPreciseIEMerging_uStatistic`:
   the U-statistics are merging functions for independent e-values, precise up to order `card ι`.
 * `ProbabilityTheory.isAdmissibleIEMerging_uStatistic`,
@@ -414,6 +415,12 @@ theorem uStatistic_eq_zero_of_card_lt {n : ℕ} (h : Fintype.card ι < n) (e : �
 theorem measurable_uStatistic (n : ℕ) : Measurable (uStatistic (ι := ι) n) := by
   simp_rw [funext (uStatistic_apply n)]
   fun_prop
+
+/-- The U-statistics are coordinatewise nondecreasing in the e-values. -/
+theorem monotone_uStatistic (n : ℕ) : Monotone (uStatistic (ι := ι) n) := fun e e' he ↦ by
+  simp_rw [uStatistic_apply]
+  gcongr with s _ i
+  exact he i
 
 /-- The integral of a U-statistic against a product of probability measures is the average, over
 the subsets `s` of `n` coordinates, of the products of the means of the coordinates in `s`. -/
