@@ -86,12 +86,8 @@ theorem mul_exp_neg_le_integral_regret_add_integral_regret
     exact hl.trans (add_nonneg (integral_nonneg fun _ ↦ regret_nonneg)
       (integral_nonneg fun _ ↦ regret_nonneg))
   -- In `ν'`, every arm other than `i` has gap at least `Δ`.
-  have hgap' : ∀ b ≠ i, Δ ≤ gap ν' b := fun b hb ↦ by
-    have h1 := sub_le_gap ν' b i
-    have h2 : (ν b)[id] ≤ ⨆ b, (ν b)[id] :=
-      le_ciSup (f := fun b ↦ (ν b)[id]) (Set.finite_range _).bddAbove b
-    rw [← hνν' b hb] at h1
-    exact (min_le_left _ _).trans (by linarith)
+  have hgap' : ∀ b ≠ i, Δ ≤ gap ν' b := fun b hb ↦
+    (min_le_left _ _).trans (sub_iSup_le_gap (hνν' b hb) i)
   -- The relative entropy between the laws of the histories is at most `T D`.
   have hKL := h.klDiv_map_history_le_ofReal_integral_pullCount_mul h' hνν'
     (ENNReal.ofReal_toReal hD).ge n

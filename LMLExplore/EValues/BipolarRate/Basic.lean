@@ -219,14 +219,11 @@ theorem maxLogGrowth_add_eq_maxEPower_prod (Q₁ : Measure 𝓧) [SigmaFinite Q�
     maxLogGrowth Q₁ S₁ (m + n) =
       maxEPower ((Measure.pi fun _ : Fin m ↦ Q₁).prod (Measure.pi fun _ : Fin n ↦ Q₁))
         ((fun P ↦ (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P)) '' S₁) := by
-  let e : (Fin (m + n) → 𝓧) ≃ᵐ (Fin m → 𝓧) × (Fin n → 𝓧) :=
-    (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) finSumFinEquiv).symm.trans
-      (MeasurableEquiv.sumPiEquivProdPi fun _ ↦ 𝓧)
+  let e := (MeasurableEquiv.piFinAppend 𝓧 m n).symm
   have h_map (P : Measure 𝓧) [SigmaFinite P] :
       (Measure.pi fun _ : Fin (m + n) ↦ P).map e =
         (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P) :=
-    ((measurePreserving_sumPiEquivProdPi fun _ ↦ P).comp
-      ((measurePreserving_piCongrLeft (fun _ ↦ P) finSumFinEquiv).symm _)).map_eq
+    ((measurePreserving_piFinAppend P m n).symm _).map_eq
   have h_null := mapNull_sampleNull_image (f := fun P ↦ P) (I := S₁) (φ := e)
     (g := fun P ↦ (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P))
     fun P hP ↦ have := hS₁ P hP; h_map P

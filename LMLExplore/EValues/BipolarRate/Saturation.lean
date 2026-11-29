@@ -9,9 +9,9 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import Mathlib.Data.EReal.BigOperators
@@ -149,22 +149,9 @@ countable space with measurable singletons, for a null `S₁` of measures of mas
 `n`-fold products of a member `R` of the pointwise closure of `S₁` are in the effective null of the
 `n`-sample null, for every `n`. -/
 theorem pointwiseClosure_subset_iidSaturation [Countable 𝓧] [MeasurableSingletonClass 𝓧]
-    (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) : pointwiseClosure S₁ ⊆ iidSaturation S₁ := by
-  intro R hR
-  have hRfin : IsFiniteMeasure R :=
-    isFiniteMeasure_of_mem_pointwiseClosure hS₁ ENNReal.one_ne_top hR
-  obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have hP (k : ℕ) : IsFiniteMeasure (P k) := ⟨(hS₁ _ (hPS k)).trans_lt ENNReal.one_lt_top⟩
-  refine mem_iidSaturation_iff.2 ⟨hRfin, fun n _ ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩
-  -- the masses of the points of the products converge
-  have hpt (x : Fin n → 𝓧) : Tendsto (fun k ↦ (Measure.pi fun _ : Fin n ↦ P k) {x}) atTop
-      (𝓝 ((Measure.pi fun _ : Fin n ↦ R) {x})) := by
-    simp_rw [Measure.pi_singleton]
-    exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun i _ ↦ hPR (x i))
-      fun i _ ↦ measure_ne_top R _
-  refine (lintegral_le_liminf_of_tendsto_measure_singleton hpt X).trans ?_
-  exact liminf_le_of_frequently_le' (.of_forall fun k ↦
-    hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
+    (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) : pointwiseClosure S₁ ⊆ iidSaturation S₁ :=
+  fun _ hR ↦ mem_iidSaturation_iff.2 ⟨isFiniteMeasure_of_mem_pointwiseClosure hS₁
+    ENNReal.one_ne_top hR, fun _ _ ↦ pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure hS₁ hR⟩
 
 /-! ### Geometric mixtures -/
 

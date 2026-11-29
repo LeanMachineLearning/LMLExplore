@@ -7,6 +7,9 @@ module
 
 public import LMLExplore.Bandits.InstanceDependentLowerBound
 public import LMLExplore.EValues.KLInf
+import LMLExplore.Bandits.BipolarRateLowerBound
+import LMLExplore.Data.EReal.Basic
+import LMLExplore.EValues.BipolarRate.CountablyGenerated
 
 /-!
 # The Lai–Robbins lower bound
@@ -19,14 +22,15 @@ on any bandit of an unstructured class `E = ∏_a M_a`, where `M_a` is a set of 
 `liminf_n E[R_n] / log n ≥ ∑_{a : Δ_a > 0} Δ_a / d_inf(ν_a, μ*, M_a)`, where
 `d_inf(P, m, M) = inf {D(P, Q) : Q ∈ M, mean(Q) > m}`.
 
-The proof compares `ν` with the bandit `ν'` in which the law of a suboptimal arm `a` is replaced by
-a law `Q ∈ M_a` with mean above `μ*`, which makes `a` the unique optimal arm. The divergence
-decomposition bounds the relative entropy between the laws of the histories of the first `n`
-rounds by `E_ν[T_a(n)] D(ν_a, Q)`. The Bretagnolle–Huber inequality, through the two-bandit
-inequality `mul_exp_neg_le_integral_regret_add_integral_regret`, bounds the sum of the regrets
-on `ν` and `ν'` from below by `Δ n exp (-E_ν[T_a(n)] D(ν_a, Q)) / 2`, while consistency bounds
-it from above by `o(n ^ p)` for every `p > 0`. Hence `E_ν[T_a(n)] D(ν_a, Q) ≥ (1 - p) log n`
-eventually.
+The bound on the numbers of pulls is the case of real rewards of the lower bound `1 / d_σ` on the
+pulls of an informative arm by algorithms consistent at each alternative
+(`eventually_mul_log_le_integral_pullCount_of_sigmaBipolarRate`, [EVR26, Note 47, Theorem 1.2]).
+The alternatives to `ν` at an arm `a` are the bandits `ν'` in which the law of `a` is
+replaced by a law `Q ∈ M_a` with mean above `μ*`, which makes `a` the unique optimal arm, so that
+consistency at `ν'` bounds the pulls of the other arms. The constant `d_σ` of these alternatives is
+`d_inf(ν_a, μ*, M_a)`: on `ℝ`, a countably generated space, `d_σ` is the smallest relative
+entropy `klInf` (`ProbabilityTheory.sigmaBipolarRate_eq_klInf`), and `d_inf` is the `klInf` of
+`ν_a` to the laws of `M_a` with mean above `μ*` (`coe_dInf_eq_klInf`).
 
 Asymptotic statements are in eventual form: `liminf_n u_n / log n ≥ C` is
 `∀ c < C, ∀ᶠ n in atTop, c log n ≤ u_n`. The constants are in `ℝ≥0∞`: `d_inf` is `∞` when no law
@@ -47,6 +51,9 @@ integrability assumption.
 
 * `isConsistent_of_eventually_le_mul_log`: an algorithm whose expected regret on every bandit of a
   class is `O(log n)` is consistent over that class.
+* `IsConsistent.eventually_integral_sub_pullCount_le_rpow`: on a bandit of the class at which the
+  other arms have gaps at least `Δ > 0`, a consistent algorithm pulls them `o(n ^ p)` times in
+  expectation for every `p > 0`.
 * `eventually_mul_log_le_integral_pullCount_of_klDiv`: the lower bound on the number of pulls of
   an arm given one alternative bandit `ν'` in the class.
 * `eventually_mul_log_le_integral_pullCount_of_isConsistent`: [LS, Theorem 16.2] for the numbers
@@ -78,6 +85,8 @@ integrability assumption.
   Applied Mathematics, 1985.
 * [BK96] A. N. Burnetas and M. N. Katehakis, *Optimal adaptive policies for sequential allocation
   problems*, Advances in Applied Mathematics, 1996.
+* [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 47,
+  `results/47-regret-constants-one-sided-models.md`, Theorems 1 and 4.
 -/
 
 public section
@@ -176,89 +185,99 @@ end Defs
 variable [Finite α] [StandardBorelSpace α] {alg : Algorithm Unit α ℝ}
   {ν : Kernel α ℝ} [IsMarkovKernel ν]
 
-/-- **Lower bound on the number of pulls from one alternative bandit**, the core of the
-Lai–Robbins lower bound. Let `alg` be consistent over a class containing `ν` and `ν'`, where `ν'`
-agrees with `ν` outside an arm `a` with positive gap in `ν`, and the mean of `ν' a` exceeds every
-mean of `ν`. If `D(ν a, ν' a)` is finite, then `liminf_n E_ν[T_a(n)] / log n ≥ 1 / D(ν a, ν' a)`:
-for every real `c` with `c D(ν a, ν' a) < 1`, eventually `c log n ≤ E_ν[T_a(n)]`. -/
+/-- **Consistency bounds the pulls of the other arms.** If `alg` is consistent over a class
+containing `ν`, and every arm other than `a` has gap at least `Δ > 0` in `ν`, then the arms other
+than `a` are pulled `o(n ^ p)` times in expectation, for every `p > 0`: eventually
+`E_ν[n - T_a(n)] ≤ n ^ p`. -/
+theorem IsConsistent.eventually_integral_sub_pullCount_le_rpow [DecidableEq α]
+    {E : Set (Kernel α ℝ)} (halg : IsConsistent alg E) (hν : ν ∈ E) {a : α} {Δ : ℝ} (hΔ : 0 < Δ)
+    (hgap : ∀ b ≠ a, Δ ≤ gap ν b) {p : ℝ} (hp : 0 < p) :
+    ∀ᶠ n : ℕ in atTop, ∫ ω, ((n : ℝ) - pullCount IT.action a n ω)
+      ∂trajMeasure alg (Environment.bandit ν) ≤ (n : ℝ) ^ p := by
+  filter_upwards [(tendsto_order.1 (halg ν hν p hp)).2 Δ hΔ, eventually_ge_atTop 1] with n hn hn1
+  have hnp : 0 < (n : ℝ) ^ p := rpow_pos_of_pos (by exact_mod_cast hn1) p
+  have hR := mul_sub_integral_pullCount_le_integral_regret
+    (P := trajMeasure alg (Environment.bandit ν)) IT.measurable_action hgap n
+  rw [div_lt_iff₀ hnp] at hn
+  rw [integral_sub (integrable_const _) (integrable_pullCount IT.measurable_action a n)]
+  simp only [integral_const, probReal_univ, one_smul]
+  nlinarith
+
+/-- **Lower bound on the number of pulls from one alternative bandit.** Let `alg` be consistent
+over a class containing `ν'`, where `ν'` agrees with `ν` outside an arm `a` and the mean of
+`ν' a` exceeds every mean of `ν`. If `D(ν a, ν' a)` is finite, then
+`liminf_n E_ν[T_a(n)] / log n ≥ 1 / D(ν a, ν' a)`: for every real `c` with
+`c D(ν a, ν' a) < 1`, eventually `c log n ≤ E_ν[T_a(n)]`. No hypothesis on the algorithm at `ν`
+is needed. -/
 theorem eventually_mul_log_le_integral_pullCount_of_klDiv [DecidableEq α] {E : Set (Kernel α ℝ)}
-    (halg : IsConsistent alg E) {ν' : Kernel α ℝ} [IsMarkovKernel ν'] (hν : ν ∈ E)
-    (hν' : ν' ∈ E) {a : α} (hνν' : ∀ b ≠ a, ν b = ν' b) (ha : 0 < gap ν a)
-    (hmean : (⨆ b, (ν b)[id]) < (ν' a)[id]) (hD : klDiv (ν a) (ν' a) ≠ ∞) {c : ℝ}
-    (hc : c * (klDiv (ν a) (ν' a)).toReal < 1) :
+    (halg : IsConsistent alg E) {ν' : Kernel α ℝ} [IsMarkovKernel ν'] (hν' : ν' ∈ E) {a : α}
+    (hνν' : ∀ b ≠ a, ν b = ν' b) (hmean : (⨆ b, (ν b)[id]) < (ν' a)[id])
+    (hD : klDiv (ν a) (ν' a) ≠ ∞) {c : ℝ} (hc : c * (klDiv (ν a) (ν' a)).toReal < 1) :
     ∀ᶠ n : ℕ in atTop, c * log n ≤
       ∫ ω, (pullCount IT.action a n ω : ℝ) ∂(trajMeasure alg (Environment.bandit ν)) := by
-  set D := (klDiv (ν a) (ν' a)).toReal
-  have hrun := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν)
-  have hrun' := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν')
-  set Δ := min ((ν' a)[id] - ⨆ b, (ν b)[id]) (gap ν a)
-  have hΔ : 0 < Δ := lt_min (sub_pos.mpr hmean) ha
-  -- By consistency, both regrets are eventually at most `Δ n ^ p / 8`, for `p = 1 - c D > 0`.
-  set p := 1 - c * D
-  have hp : 0 < p := sub_pos.mpr hc
-  have hR := (tendsto_order.mp (halg ν hν p hp)).2 (Δ / 8) (by positivity)
-  have hR' := (tendsto_order.mp (halg ν' hν' p hp)).2 (Δ / 8) (by positivity)
-  filter_upwards [hR, hR', eventually_ge_atTop 1] with n hRn hR'n hn
-  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
-  have hnp : 0 < (n : ℝ) ^ p := rpow_pos_of_pos hn0 p
-  rw [div_lt_iff₀ hnp] at hRn hR'n
-  set T := ∫ ω, (pullCount IT.action a n ω : ℝ) ∂(trajMeasure alg (Environment.bandit ν))
-  -- The two-bandit inequality gives `n exp (-T D) < n ^ p / 2`, hence `c D log n + log 2 < T D`.
-  have hexp := mul_exp_neg_le_integral_regret_add_integral_regret hrun hrun' hνν' hD n
-  have h1 : Δ * (n * exp (-(T * D))) < Δ * ((n : ℝ) ^ p / 2) := by linarith
-  have hlog := log_lt_log (by positivity) (lt_of_mul_lt_mul_left h1 hΔ.le)
-  rw [log_mul hn0.ne' (exp_pos _).ne', log_exp, log_div hnp.ne' two_ne_zero,
-    log_rpow hn0] at hlog
-  have hTD : c * D * log n + log 2 < T * D := by linarith
-  -- If `D = 0` this is impossible, and otherwise it gives `c log n < T`.
-  rcases eq_or_lt_of_le (show (0 : ℝ) ≤ D from ENNReal.toReal_nonneg) with h0 | h0
-  · simp only [← h0, mul_zero, zero_mul, zero_add] at hTD
-    exact absurd hTD (not_lt.mpr (log_nonneg one_le_two))
-  · have : c * log n * D < T * D := by linarith [log_pos one_lt_two]
-    exact (lt_of_mul_lt_mul_right this h0.le).le
+  -- the bound with `d_σ` for the single alternative `ν'`, at which `d_σ(ν a, {ν' a}) = D`
+  refine eventually_mul_log_le_integral_pullCount_of_sigmaBipolarRate (Λ := {ν'})
+    (by rintro _ rfl; infer_instance) (by rintro _ rfl b hb; exact (hνν' b hb).symm)
+    (by
+      rintro _ rfl _ p hp
+      exact halg.eventually_integral_sub_pullCount_le_rpow hν' (sub_pos.2 hmean)
+        (fun b hb ↦ sub_iSup_le_gap (hνν' b hb) a) hp) ?_
+  rw [Set.image_singleton, sigmaBipolarRate_singleton, ← EReal.coe_ennreal_toReal hD,
+    ← EReal.coe_mul]
+  exact_mod_cast hc
 
 variable {M : α → Set (Measure ℝ)}
 
-/-- **Lai–Robbins lower bound on the numbers of pulls** [LS, Theorem 16.2]. Let `M a` be a set of
-probability laws on `ℝ` for every arm `a`, and let `alg` be consistent over the unstructured class
-of the bandits `ν` with `ν a ∈ M a` for every arm `a`. For a bandit `ν` of that class and an arm
-`a` with positive gap, `liminf_n E_ν[T_a(n)] / log n ≥ 1 / d_inf(ν a, μ*, M a)`, where `μ*` is the
-largest mean of `ν`: for every real `c < 1 / d_inf(ν a, μ*, M a)`, eventually
-`c log n ≤ E_ν[T_a(n)]`. -/
-theorem eventually_mul_log_le_integral_pullCount_of_isConsistent [DecidableEq α]
-    (hM : ∀ a, ∀ Q ∈ M a, IsProbabilityMeasure Q) (halg : IsConsistent alg {ν | ∀ a, ν a ∈ M a})
-    (hν : ∀ a, ν a ∈ M a) {a : α} (ha : 0 < gap ν a) {c : ℝ}
+/-- **Lai–Robbins lower bound on the numbers of pulls** [LS, Theorem 16.2]. Let `M` be a set of
+laws on `ℝ` for every arm, of which those of the arm `a` are probability laws, and let `alg` be
+consistent over the unstructured class of the bandits `ν'` with `ν' b ∈ M b` for every arm `b`.
+For a bandit `ν` with `ν b ∈ M b` for every arm `b ≠ a`,
+`liminf_n E_ν[T_a(n)] / log n ≥ 1 / d_inf(ν a, μ*, M a)`, where `μ*` is the largest mean of `ν`:
+for every real `c < 1 / d_inf(ν a, μ*, M a)`, eventually `c log n ≤ E_ν[T_a(n)]`. -/
+theorem eventually_mul_log_le_integral_pullCount_of_isConsistent [DecidableEq α] {a : α}
+    (hM : ∀ Q ∈ M a, IsProbabilityMeasure Q) (halg : IsConsistent alg {ν | ∀ a, ν a ∈ M a})
+    (hν : ∀ b ≠ a, ν b ∈ M b) {c : ℝ}
     (hc : ENNReal.ofReal c < (dInf (M a) (ν a) (⨆ b, (ν b)[id]))⁻¹) :
     ∀ᶠ n : ℕ in atTop, c * log n ≤
       ∫ ω, (pullCount IT.action a n ω : ℝ) ∂(trajMeasure alg (Environment.bandit ν)) := by
-  -- An alternative law `Q ∈ M a` with mean above `μ*` and `c D(ν a, Q) < 1`.
-  obtain ⟨Q, hQM, hQmean, hQ⟩ := dInf_lt_iff.mp (ENNReal.lt_inv_iff_lt_inv.mp hc)
-  have hD : klDiv (ν a) Q ≠ ∞ := ne_top_of_lt hQ
-  have hcD : c * (klDiv (ν a) Q).toReal < 1 := by
-    rcases le_or_gt c 0 with hc0 | hc0
-    · nlinarith [ENNReal.toReal_nonneg (a := klDiv (ν a) Q)]
-    · -- `D(ν a, Q) < (ofReal c)⁻¹` is `ofReal c * D(ν a, Q) < 1`, then take `toReal`.
-      have h1 : ENNReal.ofReal c * klDiv (ν a) Q < 1 := by
-        rwa [mul_comm, ← ENNReal.lt_div_iff_mul_lt (by simp [hc0]) (by simp), one_div]
-      simpa [ENNReal.toReal_mul, ENNReal.toReal_ofReal hc0.le] using
-        ENNReal.toReal_lt_of_lt_ofReal (h1.trans_eq ENNReal.ofReal_one.symm)
-  -- The bandit `ν'` in which the law of the arm `a` is replaced by `Q`.
-  have : IsProbabilityMeasure Q := hM a Q hQM
-  have hupd : ∀ b, IsProbabilityMeasure (Function.update (fun b ↦ ν b) a Q b) := fun b ↦ by
+  set μ := ⨆ b, (ν b)[id]
+  -- the alternatives: the bandits that agree with `ν` outside `a`, with a law of `M a` of mean
+  -- above `μ*` at `a`
+  set Λ : Set (Kernel α ℝ) := {ν' | (∀ b ≠ a, ν b = ν' b) ∧ ν' a ∈ M a ∧ μ < (ν' a)[id]}
+  have hΛ : ∀ ν' ∈ Λ, IsMarkovKernel ν' := by
+    rintro ν' ⟨hνν', hQM, -⟩
+    refine ⟨fun b ↦ ?_⟩
     rcases eq_or_ne b a with rfl | hb
-    · rwa [Function.update_self]
-    · rw [Function.update_of_ne hb]
+    · exact hM _ hQM
+    · rw [← hνν' b hb]
       infer_instance
-  set ν' := Kernel.ofFunOfCountable (Function.update (fun b ↦ ν b) a Q)
-  have hν'a : ν' a = Q := by simp [ν']
-  have hν' : ∀ b ≠ a, ν b = ν' b := fun b hb ↦ by simp [ν', Function.update_of_ne hb]
-  have hν'M : ν' ∈ {ν | ∀ a, ν a ∈ M a} := fun b ↦ by
+  have hΛM : ∀ ν' ∈ Λ, ν' ∈ {ν | ∀ a, ν a ∈ M a} := by
+    rintro ν' ⟨hνν', hQM, -⟩ b
     rcases eq_or_ne b a with rfl | hb
-    · rwa [hν'a]
-    · rw [← hν' b hb]
-      exact hν b
-  rw [← hν'a] at hQmean hD hcD
-  exact eventually_mul_log_le_integral_pullCount_of_klDiv halg hν hν'M hν' ha hQmean hD hcD
+    · exact hQM
+    · rw [← hνν' b hb]
+      exact hν b hb
+  -- their laws at the arm `a` are the laws of `M a` of mean above `μ*`
+  have himage : (fun ν' ↦ ν' a) '' Λ = {Q ∈ M a | μ < Q[id]} := by
+    refine Set.Subset.antisymm (by rintro _ ⟨ν', ⟨-, hQM, hQ⟩, rfl⟩; exact ⟨hQM, hQ⟩) ?_
+    rintro Q ⟨hQM, hQ⟩
+    have := hM Q hQM
+    have ha : Kernel.ofFunOfCountable (Function.update (fun b ↦ ν b) a Q) a = Q := by simp
+    refine ⟨_, ⟨fun b hb ↦ ?_, by rwa [ha], by rwa [ha]⟩, ha⟩
+    simp [Function.update_of_ne hb]
+  -- the bound `1 / d_σ` for these alternatives, where `d_σ = klInf` on `ℝ`, a countably
+  -- generated space, and this `klInf` is `d_inf(ν a, μ*, M a)`
+  refine eventually_mul_log_le_integral_pullCount_of_sigmaBipolarRate hΛ
+    (by rintro ν' ⟨hνν', -⟩ b hb; exact (hνν' b hb).symm)
+    (by
+      intro ν' hν' _ p hp
+      have hν'M := hΛM ν' hν'
+      obtain ⟨hνν', -, hQ⟩ := hν'
+      exact halg.eventually_integral_sub_pullCount_le_rpow hν'M (sub_pos.2 hQ)
+        (fun b hb ↦ sub_iSup_le_gap (hνν' b hb) a) hp) ?_
+  rw [himage, sigmaBipolarRate_eq_klInf _ fun Q (hQ : Q ∈ M a ∧ _) ↦ hM Q hQ.1,
+    ← coe_dInf_eq_klInf fun Q hQ ↦ (hM Q hQ).measure_univ.trans measure_univ.symm]
+  exact EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv hc
 
 /-- **Lai–Robbins lower bound** [LS, Theorem 16.2]. Let `M a` be a set of probability laws on `ℝ`
 for every arm `a`, and let `alg` be consistent over the unstructured class of the bandits `ν` with
@@ -277,7 +296,8 @@ theorem eventually_mul_log_le_integral_regret_of_isConsistent [Fintype α]
   exact eventually_le_integral_regret_of_forall_eventually_le_integral_pullCount
     (IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν)).measurable_action
     (.of_forall log_natCast_nonneg) _
-    (fun a ha c hc ↦ eventually_mul_log_le_integral_pullCount_of_isConsistent hM halg hν ha hc) hc
+    (fun a _ c hc ↦ eventually_mul_log_le_integral_pullCount_of_isConsistent (hM a) halg
+      (fun b _ ↦ hν b) hc) hc
 
 /-- If `d_inf(ν a, μ*, M a) = 0` for an arm `a` with positive gap, then the regret of an algorithm
 that is consistent over the unstructured class eventually exceeds every multiple of `log n`: the

@@ -119,9 +119,10 @@ theorem sigmaBipolarRate_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasure Q]
 
 /-- **The rate along countable covers of a countable null**, the case of a countable null of
 [EVR26, Note 47, Theorem 4]: for a countable null `S` of probability measures,
-`d_σ(Q, S) = klInf Q S`, from the cover of `S` by its singletons. The general statement of that
-theorem, on countably generated spaces, is not proved here. The bipolar rate `d(Q, S)` of a
-countable null can be smaller [EVR26, Note 44]. -/
+`d_σ(Q, S) = klInf Q S`, from the cover of `S` by its singletons, on any measurable space. The
+general statement of that theorem, on countably generated spaces, is
+`ProbabilityTheory.sigmaBipolarRate_eq_klInf`. The bipolar rate `d(Q, S)` of a countable null can be
+smaller [EVR26, Note 44]. -/
 theorem sigmaBipolarRate_eq_klInf_of_countable (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hSc : S.Countable) :
     sigmaBipolarRate Q S = klInf Q S := by
