@@ -17,7 +17,9 @@ import LMLExplore.Data.EReal.Inv
 
 ## Main statements
 
-* `ENNReal.log_ofReal_exp`: the logarithm of `exp x` is `x`.
+* `ENNReal.log_ofReal_exp`: the logarithm of `exp x` is `x`; conversely,
+  `ENNReal.ofReal_exp_toReal_log`: a positive finite `x` is `exp (log x)`, with the logarithm in
+  `ℝ`.
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
@@ -60,6 +62,11 @@ namespace ENNReal
 simp rewrites its left-hand side with `ENNReal.log_ofReal` first. -/
 lemma log_ofReal_exp (x : ℝ) : log (ENNReal.ofReal (Real.exp x)) = x := by
   rw [log_ofReal_of_pos (Real.exp_pos x), Real.log_exp]
+
+/-- A positive finite `x` is the exponential of its logarithm, taken in `ℝ`. -/
+lemma ofReal_exp_toReal_log {x : ℝ≥0∞} (h0 : x ≠ 0) (htop : x ≠ ∞) :
+    ENNReal.ofReal (Real.exp (log x).toReal) = x := by
+  rw [← log_eq_iff, log_ofReal_exp, EReal.coe_toReal (by simpa using htop) (by simpa using h0)]
 
 /-- The logarithm of a finite product is the sum of the logarithms. Unlike `Real.log_prod`, this
 needs no hypothesis on the factors: a factor `0` makes both sides `⊥`, since `⊥ + ⊤ = ⊥` in
@@ -150,10 +157,8 @@ lemma le_prod_iff_toReal_log_le_sum {ι : Type*} {s : Finset ι} {x : ι → ℝ
     (hx : ∀ i ∈ s, x i ≠ 0 ∧ x i ≠ ∞) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
     c ≤ ∏ i ∈ s, x i ↔ (log c).toReal ≤ ∑ i ∈ s, (log (x i)).toReal := by
   -- a positive finite `y` is `exp (log y)`, with the logarithm in `ℝ`
-  have hexp {y : ℝ≥0∞} (h0 : y ≠ 0) (htop : y ≠ ∞) :
-      y = ENNReal.ofReal (Real.exp (log y).toReal) := by
-    rw [← log_eq_iff, log_ofReal_exp, EReal.coe_toReal (by simpa using htop) (by simpa using h0)]
-  conv_lhs => rw [Finset.prod_congr rfl fun i hi ↦ hexp (hx i hi).1 (hx i hi).2, hexp hc0 hc]
+  conv_lhs => rw [Finset.prod_congr rfl fun i hi ↦
+    (ofReal_exp_toReal_log (hx i hi).1 (hx i hi).2).symm, ← ofReal_exp_toReal_log hc0 hc]
   rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
     ENNReal.ofReal_le_ofReal_iff (Real.exp_pos _).le, Real.exp_le_exp]
 
