@@ -595,9 +595,9 @@ theorem isDeltaPAC_glrt_expFamilyEvidence_log_mul_rpow_div [Nonempty α] {C : �
       (Environment.bandit (task.ν θ))) :
     task.IsDeltaPAC (task.glrt (expFamilyEvidence ρ T Finset.univ) alg
       (fun n _ ↦ ENNReal.ofReal (log (C * (n : ℝ) ^ p / δ))) rec hrec hstop) δ :=
-  isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le hc (fun θ hθ ↦
+  (isDeltaCorrectOnStop_iff.2 fun θ hθ ↦
     measureReal_histOutputMeasure_glrt_expFamilyEvidence_log_mul_rpow_div_le rec hrec hp hδ hδ1 hC
-      hstop hθ (hμ θ hθ) (hν θ hθ) (hc θ hθ)) h_stops
+      hstop hθ (hμ θ hθ) (hν θ hθ) (hc θ hθ)).isDeltaPAC hc h_stops
 
 end IdentTask
 
@@ -731,8 +731,8 @@ theorem isDeltaPAC_coverGlrt_baiTask {S : Set Θ} (hδ : 0 < δ) (hδ1 : δ ≤ 
         (fun i b n h θ' ↦ expFamilyEvidence ρ T {i, b.val} n h (mean θ'))
         (fun _ _ n _ ↦ unionBoundThreshold 2 (unionBoundLevel 2 (δ / (Fintype.card α - 1 : ℕ))) n)
         rec hrec hstop) δ := by
-  refine IdentTask.isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le
-    (fun θ _ ↦ (Set.toFinite _).measurableSet) (fun θ hθ ↦ ?_)
+  refine (IdentTask.isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_).isDeltaPAC
+    (fun θ _ ↦ (Set.toFinite _).measurableSet)
     fun θ hθ ↦ by simpa only [IdentTask.ν_restrict, ν_baiTask] using h_stops θ hθ
   have hθM : θ ∈ (baiTask ν mean).M := by
     rw [IdentTask.M_restrict] at hθ
@@ -828,8 +828,8 @@ theorem isDeltaPAC_coverGlrt_topMTask {m : ℕ} {S : Set Θ} (hδ : 0 < δ) (hδ
       (fun _ _ n _ ↦
         unionBoundThreshold 2 (unionBoundLevel 2 (δ / ((Fintype.card α - m) * m : ℕ))) n)
       rec hrec hstop) δ := by
-  refine IdentTask.isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le
-    (fun θ _ ↦ (Set.to_countable _).measurableSet) (fun θ hθ ↦ ?_)
+  refine (IdentTask.isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_).isDeltaPAC
+    (fun θ _ ↦ (Set.to_countable _).measurableSet)
     fun θ hθ ↦ by simpa only [IdentTask.ν_restrict, ν_topMTask] using h_stops θ hθ
   have hθM : θ ∈ (topMTask ν mean m).M := by
     rw [IdentTask.M_restrict] at hθ

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.CorrectnessOnStop
+public import LMLExplore.Identification.Correctness.OnStop
 public import LMLExplore.Identification.Task.Basic
 
 /-!
@@ -22,10 +22,10 @@ guarantees.
 So `δ`-PAC implies `δ`-correct, which implies LML's PAC property at level `δ` when the sets of
 correct answers are measurable, which implies `δ`-correct when it stops; and an algorithm
 `δ`-correct when it stops is `δ`-PAC exactly when it stops almost surely on every admissible
-model. At an admissible model with the single correct answer `i`, at which it stops almost surely,
-such an algorithm stops and answers `i` with probability at least `1 - δ`, and at every
-alternative to `i` with probability at most `δ`: the two facts on which the lower bounds on the
-sample complexity rest.
+model, when the sets of correct answers are measurable. At an admissible model with the single
+correct answer `i`, at which it stops almost surely, such an algorithm stops and answers `i` with
+probability at least `1 - δ`, and at every alternative to `i` with probability at most `δ`: the
+two facts on which the lower bounds on the sample complexity rest.
 
 ## Main definitions
 
@@ -79,8 +79,8 @@ variable (task) in
 /-- An identification algorithm is *`δ`-correct when it stops* on a task
 [EVR26, Notes 49 and 55] if on every admissible model `θ`, with probability at most `δ`, it stops
 and outputs an answer that is not correct for `θ` (see `isDeltaCorrectOnStop_iff`). Nothing is
-asked when it does not stop: `IsDeltaCorrect` asks, in addition, that it stop with probability at
-least `1 - δ`. -/
+asked when it does not stop, while `IsDeltaCorrect` bounds by `δ` the probability that it does
+not stop or answers incorrectly. -/
 def IsDeltaCorrectOnStop (A : IdentAlg Unit α 𝓨 ℐ) (δ : ℝ) : Prop :=
   Identification.IsDeltaCorrectOnStop A (fun θ : task.M ↦ Environment.bandit (task.ν θ))
     (fun θ i ↦ i ∉ task.correct θ) δ
@@ -166,7 +166,8 @@ lemma IsDeltaCorrectOnStop.isDeltaPAC (h : task.IsDeltaCorrectOnStop A δ)
     (hc : ∀ θ ∈ task.M, MeasurableSet (task.correct θ))
     (h_stop : ∀ θ ∈ task.M, StopsAS A (Environment.bandit (task.ν θ))) :
     task.IsDeltaPAC A δ :=
-  isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le hc (isDeltaCorrectOnStop_iff.1 h) h_stop
+  isDeltaPAC_iff_isDeltaPAC.2 <| Identification.IsDeltaCorrectOnStop.isDeltaPAC h
+    (fun θ ↦ (hc θ θ.property).compl) fun θ ↦ h_stop θ θ.property
 
 /-- On a task whose sets of correct answers are measurable, an algorithm is `δ`-PAC exactly when
 it is `δ`-correct when it stops and stops almost surely on every admissible model. -/

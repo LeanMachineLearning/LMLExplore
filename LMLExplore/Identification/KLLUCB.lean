@@ -256,8 +256,8 @@ private lemma isDeltaPAC_kllucb_of_measureReal_le {S : Set (α → ProbabilityMe
       (hθ : θ ∈ ((epsTopMTask (lawBandit (α := α)) lawMean m ε).restrict S).M) : θ ∈ S := by
     rw [IdentTask.M_restrict] at hθ
     exact hθ.2
-  refine IdentTask.isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le
-    (fun θ _ ↦ (Set.to_countable _).measurableSet) (fun θ hθ ↦ ?_)
+  refine (IdentTask.isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_).isDeltaPAC
+    (fun θ _ ↦ (Set.to_countable _).measurableSet)
     fun θ hθ ↦ by simpa only [IdentTask.ν_restrict, ν_epsTopMTask] using h_stops θ (hS' θ hθ)
   simpa only [IdentTask.ν_restrict, IdentTask.correct_restrict, ν_epsTopMTask, correct_epsTopMTask,
     ← lawMean_eq_integral_lawBandit] using h_err _ (mem_pi_unitIntervalLaws_iff.1 (hS (hS' θ hθ)))

@@ -45,9 +45,9 @@ stops but need not be `δ`-correct.
 
 The statement and its proof are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
 (commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore. They follow the proof of
-`IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` for `δ`-correct
-algorithms, with the case `δ ≤ 0` deduced from small positive levels.
+LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The bound for `δ`-correct
+algorithms, `IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
+`Identification/LowerBound.lean`, is derived from it.
 
 ## References
 

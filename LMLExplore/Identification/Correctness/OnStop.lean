@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Correctness
+public import LMLExplore.Identification.Correctness.Basic
 
 /-!
 # Identification algorithms that are `δ`-correct when they stop
@@ -85,8 +85,8 @@ namespace LMLExplore.Identification
 /-- `A` is *`δ`-correct when it stops* for the family of environments
 `env : Θ → Environment 𝓞 𝓐 𝓨` and the badness predicate `bad : Θ → 𝓓 → Prop`: for every `θ`, with
 probability at most `δ`, `A` stops in `env θ` and its output is `bad θ` [EVR26, Notes 49 and 55].
-Nothing is asked when `A` does not stop; `IsDeltaCorrect` asks, in addition, that `A` stop with
-probability at least `1 - δ`.
+Nothing is asked when `A` does not stop, while `IsDeltaCorrect` bounds by `δ` the probability
+that `A` does not stop or stops with a bad output.
 See `IsDeltaCorrectOnStop.measureReal_stoppingTime_ne_top_and_bad_of_isRun` for the corresponding
 statement about any run of `A`. -/
 def IsDeltaCorrectOnStop (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (env : Θ → Environment 𝓞 𝓐 𝓨)
@@ -202,10 +202,8 @@ lemma IsDeltaCorrectOnStop.measureReal_stoppingTime_ne_top_and_bad_of_isRun
     (h : IsDeltaCorrectOnStop A env bad δ) (hbad : MeasurableSet {d | bad θ d})
     (hrun : A.IsRun (env θ) O X Y out P) :
     P.real {ω | A.stoppingTime O X Y ω ≠ ⊤ ∧ bad θ (out ω)} ≤ δ := by
-  have h_eq := hrun.hasLaw_stoppedHist_output.measureReal_eq
-    (p := fun q ↦ q.1 ∈ A.stopSet ∧ bad θ q.2)
-    ((measurable_fst A.measurableSet_stopSet).inter (measurable_snd hbad))
-  simp only [IdentAlg.stoppedHist_mem_stopSet_iff] at h_eq
+  have h_eq := hrun.measureReal_stoppingTime_ne_top_and_notMem_eq hbad.compl
+  simp only [Set.mem_compl_iff, Set.mem_ofPred_eq, not_not] at h_eq
   exact h_eq ▸ h θ
 
 /-- For an algorithm `δ`-correct when it stops, in any run in an environment `env θ` in which it
@@ -215,10 +213,8 @@ lemma IsDeltaCorrectOnStop.one_sub_le_measureReal_of_isRun (h : IsDeltaCorrectOn
     (hbad : MeasurableSet {d | bad θ d}) (h_stop : StopsAS A (env θ))
     (hrun : A.IsRun (env θ) O X Y out P) :
     1 - δ ≤ P.real {ω | A.stoppingTime O X Y ω ≠ ⊤ ∧ ¬ bad θ (out ω)} := by
-  have h_eq := hrun.hasLaw_stoppedHist_output.measureReal_eq
-    (p := fun q ↦ q.1 ∈ A.stopSet ∧ ¬ bad θ q.2)
-    ((measurable_fst A.measurableSet_stopSet).inter (measurable_snd hbad.compl))
-  simp only [IdentAlg.stoppedHist_mem_stopSet_iff] at h_eq
+  have h_eq := hrun.measureReal_stoppingTime_ne_top_and_notMem_eq hbad
+  simp only [Set.mem_ofPred_eq] at h_eq
   exact h_eq ▸ h.one_sub_le_measureReal_histOutputMeasure h_stop
 
 end LMLExplore.Identification

@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Analysis.SpecialFunctions.Log.SqrtMulLog
 public import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 public import LMLExplore.Identification.SampleComplexity
+public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.TransportationCost
 public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
@@ -373,9 +374,9 @@ theorem isDeltaPAC_coverGlrt {δ : ℝ} (hc : ∀ θ ∈ task.M, MeasurableSet (
     (h_stops : ∀ θ ∈ task.M,
       StopsAS (coverGlrt alg A Z β rec hrec hstop) (Environment.bandit (task.ν θ))) :
     task.IsDeltaPAC (coverGlrt alg A Z β rec hrec hstop) δ :=
-  isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le hc
-    (fun θ hθ ↦ (measureReal_histOutputMeasure_coverGlrt_le alg A Z β rec hrec hstop
-      (IT.isAlgEnvSeq_trajMeasure alg _) θ (hc θ hθ)).trans (hdev θ hθ)) h_stops
+  (isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ (measureReal_histOutputMeasure_coverGlrt_le alg A Z β
+    rec hrec hstop (IT.isAlgEnvSeq_trajMeasure alg _) θ (hc θ hθ)).trans (hdev θ hθ)).isDeltaPAC
+    hc h_stops
 
 end IdentTask
 
@@ -443,9 +444,9 @@ theorem isDeltaPAC_glrt {δ : ℝ} (hc : ∀ θ ∈ task.M, MeasurableSet (task.
     (h_stops : ∀ θ ∈ task.M,
       StopsAS (task.glrt Z alg β rec hrec hstop) (Environment.bandit (task.ν θ))) :
     task.IsDeltaPAC (task.glrt Z alg β rec hrec hstop) δ :=
-  isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le hc
-    (fun θ hθ ↦ (task.measureReal_histOutputMeasure_glrt_le Z alg β rec hrec hstop
-      (IT.isAlgEnvSeq_trajMeasure alg _) hθ (hc θ hθ)).trans (hdev θ hθ)) h_stops
+  (isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ (task.measureReal_histOutputMeasure_glrt_le Z alg β rec
+    hrec hstop (IT.isAlgEnvSeq_trajMeasure alg _) hθ (hc θ hθ)).trans (hdev θ hθ)).isDeltaPAC
+    hc h_stops
 
 /-! ### Sample complexity of the GLRT -/
 
