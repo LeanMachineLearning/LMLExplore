@@ -13,6 +13,7 @@ public import LMLExplore.Probability.Kernel.CondLaw
 public import Mathlib.Probability.Kernel.CondDistrib
 
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.Probability.Process.Filtration
 import LMLExplore.SequentialLearning.Means
 
 /-!
@@ -64,6 +65,9 @@ the whole trajectory.
   is the integral of `f (past, ·)` against the policy of round `n`.
 * `Learning.IsAlgEnvSeq.measurable_action_filtrationObs_of_lt`: the action of a round `m < n` is
   measurable with respect to the past `h.filtrationObs n` of round `n`.
+* `Learning.IsAlgEnvSeq.measurable_comp_feedback_filtrationAction`: a measurable function of the
+  feedbacks that depends on the feedbacks before round `n` only is measurable with respect to
+  `h.filtrationAction n`.
 * `Learning.IsAlgEnvSeq.setLIntegral_comp_feedback`: on an event of `h.filtrationAction n`, the
   expectation of `g(Y_n)` is that of `∫ g` against the conditional law of `Y_n`, for `g ≥ 0`.
 * `Learning.IsAlgEnvSeq.hasCondLaw_feedback`: given `h.filtrationAction n`, the feedback of round
@@ -205,6 +209,19 @@ lemma IsAlgEnvSeq.measurable_action_filtrationObs_of_lt (h : IsAlgEnvSeq O X Y a
     Measurable[h.filtrationObs n] (X m) :=
   (h.adapted_action m).mono
     ((h.filtration_le_filtrationObs_succ m).trans (h.filtrationObs.mono hmn)) le_rfl
+
+/-- Along a run of an algorithm, a measurable function of the sequence of the feedbacks that
+depends on the feedbacks before round `n` only is measurable with respect to the information
+`h.filtrationAction n` available when the action of round `n` is chosen. -/
+lemma IsAlgEnvSeq.measurable_comp_feedback_filtrationAction {β : Type*} [MeasurableSpace β]
+    (h : IsAlgEnvSeq O X Y alg env P') {n : ℕ} {Z : (ℕ → 𝓨) → β} (hZ : Measurable Z)
+    (hZn : DependsOn Z (Set.Iio n)) :
+    Measurable[h.filtrationAction n] fun ω ↦ Z fun k ↦ Y k ω := by
+  refine (Filtration.measurable_piLT_of_dependsOn hZ hZn).comp ?_
+  rw [measurable_iff_comap_le, Filtration.piLT_eq_comap_initSeg, MeasurableSpace.comap_comp]
+  refine Measurable.comap_le (@Measurable.of_eval _ _ _ (h.filtrationAction n) _ _ fun k ↦ ?_)
+  simp only [Function.comp_apply, initSeg_apply]
+  exact h.measurable_feedback_filtrationAction_of_lt k.isLt
 
 section Feedback
 

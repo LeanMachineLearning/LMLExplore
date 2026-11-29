@@ -1,0 +1,904 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.Identification.Basic
+public import LeanMachineLearning.SequentialLearning.Deterministic
+
+/-!
+# The algorithm that learns the design: construction
+
+For an identification task, a sequence of experts `(j e, S e, g e)`, `e : ℕ`
+(`LMLExplore.Identification.IdentTask.IsExpert`), bets with the bounded functions `g e` of the
+tables `(Σ a, Fin (S e a)) → 𝓨` of the designs `S e`. The algorithm of
+[EVR26, Note 49, Section 3; Note 55, Theorem 5] runs the experts on fresh blocks, learns which of
+them bets best, and stops when the product of the bets on an answer is large. This file
+constructs it, for integer bounds `c e` (`|g e| ≤ c e` in the guarantees), weights `w i` of the
+answers (`∑' i, w i ≤ 1` in the guarantees) and an arm `a₀`.
+
+A *block* of shape `s : α → ℕ` is `s a` pulls of each arm `a`, `∑ a, s a` rounds in the order of
+an enumeration `blockEquiv s` of `Σ a, Fin (s a)`. Round `t = 0, 1, …` of the algorithm occupies
+the window of time `[roundStart t, roundStart (t + 1))`, of length `explLen t + 2 ^ t`, fixed in
+advance:
+
+* *exploration*: the expert `e` is admitted in round `t` if `e + ∑ a, S e a + c e ≤ log₂ t`; each
+  admitted expert has a slot of length `slotLen t = t² log₂ t`, at `roundStart t + e * slotLen t`,
+  in which it reads `t²` fresh blocks of its shape, and the rest of the slot pulls `a₀`;
+* *decision*: at `decisionTime t = roundStart t + explLen t`, the selected expert `sel t` is the
+  admitted expert with the largest `estimate`, the mean of `g e` on its `t²` blocks of round `t`
+  divided by `∑ a, S e a`, the smallest index among ties;
+* *exploitation*: the selected expert reads `⌊2 ^ t / ∑ a, S e a⌋` fresh blocks, each multiplying
+  the product of its answer by `exp (g e)`, and the rest of the window (all of it if no expert is
+  admitted) pulls `a₀`.
+
+The log-wealth `logWealth j i n y` of the answer `i` after `n` rounds is the sum of the values of
+`g e` on the exploitation blocks of the experts of the answer `i` completed by time `n`, and the
+wealth `wealth j i n y` is its exponential, the product `W^i` of [EVR26, Note 49, Section 3]. At
+level `δ`, the algorithm stops when the wealth of an answer `i` of an expert reaches
+`1 / (δ w i)`, and answers the answer of the first expert for which it does. Everything is a
+function of the sequence `y : ℕ → 𝓨` of the feedbacks, and each quantity depends on the
+feedbacks before its time only (`DependsOn`), so that the sampling rule
+`DesignLearning.samplingRule` is a deterministic algorithm. It does not depend on `δ`, nor on the
+answers of the experts and the weights.
+
+## Main definitions
+
+In the namespace `LMLExplore.Identification.DesignLearning`:
+
+* `blockEquiv`, `blockArm`, `readBlock`: the blocks of a shape, the arm pulled at a position of a
+  block, the block read from a time.
+* `roundStart`, `decisionTime`, `roundOf`: the schedule.
+* `admittedSet`, `estimate`, `sel`: the admitted experts of a round, their estimates and the
+  selected expert.
+* `arm`: the arm pulled at time `n`, as a function of the feedbacks.
+* `logWealth`, `wealth`: the log-wealth and the wealth of an answer.
+* `samplingRule`: the sampling rule.
+* `StopRule`, `recRule`: the stopping rule and the recommendation at level `δ`.
+
+In the namespace `LMLExplore.Identification`:
+
+* `designLearning S c g hg a₀ j w δ`: the algorithm at level `δ`, as an identification algorithm.
+
+## Main statements
+
+* `DesignLearning.arm_recordStart_add`, `DesignLearning.arm_decisionTime_add`: the blocks of the
+  exploration and of the exploitation pull the arms of a block of the shape of their expert.
+* `DesignLearning.dependsOn_arm`, `DesignLearning.dependsOn_logWealth`: the arm pulled at time `n`
+  and the log-wealth after `n` rounds depend on the feedbacks before `n` only.
+* `DesignLearning.logWealth_eq_of_mem_block`: inside an exploitation block, the log-wealth is
+  that of the start of the block.
+* `Learning.IsAlgEnvSeq.action_ae_all_eq_arm`: along every run of the sampling rule, the action
+  of round `n` is almost surely `arm n` of the feedbacks.
+* `alg_designLearning`, `mem_stopSet_designLearning`, `output_designLearning`,
+  `stoppingTime_designLearning_le`: the sampling rule, the stopping rule and the output of
+  `designLearning`, and its stopping time.
+
+## Implementation notes
+
+The rounds are windows of time fixed in advance, as in the Lean proof of [EVR26]; the rounds of
+[EVR26, Note 49] have random lengths and estimate from all the records since the admission of the
+expert. The feedbacks of a history of `n` rounds are completed into a sequence by an arbitrary
+observation (`histStream`), on which nothing depends. The statements and proofs are adapted from
+`EValuesResearch/Results/DesignLearningAux.lean` and
+`EValuesResearch/Results/DesignLearningAux2.lean` (commit `ac37ef5`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 49, *Learning the design*, Section 3, and Note 55, *Classes that are
+  not dominated: attaining the rate and `D*` with one procedure*, Theorem 5.
+-/
+
+public section
+
+open MeasureTheory ProbabilityTheory Learning Finset
+open scoped ENNReal
+
+namespace LMLExplore.Identification.DesignLearning
+
+variable {α 𝓨 ℐ : Type*} [Fintype α] {m𝓨 : MeasurableSpace 𝓨}
+
+/-! ### Blocks -/
+
+/-- An enumeration of the entries of a block of shape `s`: the entry `p` of the block is read at
+position `blockEquiv s p` of the block. -/
+noncomputable def blockEquiv (s : α → ℕ) : (Σ a, Fin (s a)) ≃ Fin (∑ a, s a) :=
+  Fintype.equivFinOfCardEq (by simp)
+
+/-- The arm pulled at position `q` of a block of shape `s`, and `a₀` if `q ≥ ∑ a, s a`. -/
+noncomputable def blockArm (a₀ : α) (s : α → ℕ) (q : ℕ) : α :=
+  if hq : q < ∑ a, s a then ((blockEquiv s).symm ⟨q, hq⟩).1 else a₀
+
+/-- The block of shape `s` read from the sequence `y` from time `T` on: its entry `p` is the
+observation at time `T + blockEquiv s p`. -/
+noncomputable def readBlock (s : α → ℕ) (T : ℕ) (y : ℕ → 𝓨) : (Σ a, Fin (s a)) → 𝓨 :=
+  fun p ↦ y (T + blockEquiv s p)
+
+/-- The entry `p` of the block read from time `T` is the observation at time
+`T + blockEquiv s p`. -/
+lemma readBlock_apply (s : α → ℕ) (T : ℕ) (y : ℕ → 𝓨) (p : Σ a, Fin (s a)) :
+    readBlock s T y p = y (T + blockEquiv s p) := (rfl)
+
+/-- The position `q < ∑ a, s a` of a block of shape `s` pulls the arm of the entry read there. -/
+lemma blockArm_of_lt (a₀ : α) (s : α → ℕ) {q : ℕ} (hq : q < ∑ a, s a) :
+    blockArm a₀ s q = ((blockEquiv s).symm ⟨q, hq⟩).1 := by
+  rw [blockArm, dite_eq_left hq]
+
+/-- The entry `p` of a block is read at a position that pulls its arm. -/
+@[simp]
+lemma blockArm_blockEquiv (a₀ : α) (s : α → ℕ) (p : Σ a, Fin (s a)) :
+    blockArm a₀ s (blockEquiv s p) = p.1 := by
+  simp [blockArm_of_lt a₀ s (blockEquiv s p).isLt]
+
+/-- The block read from a time is a measurable function of the sequence. -/
+@[fun_prop]
+lemma measurable_readBlock (s : α → ℕ) (T : ℕ) : Measurable (readBlock (𝓨 := 𝓨) s T) :=
+  measurable_pi_iff.2 fun _ ↦ measurable_pi_apply _
+
+/-- A block read from time `T` depends on the observations before `T + ∑ a, s a` only. -/
+lemma dependsOn_readBlock (s : α → ℕ) (T : ℕ) :
+    DependsOn (readBlock (𝓨 := 𝓨) s T) (Set.Iio (T + ∑ a, s a)) := by
+  intro y y' h
+  funext p
+  exact h _ (by simp only [Set.mem_Iio]; have := (blockEquiv s p).isLt; omega)
+
+/-! ### The schedule -/
+
+/-- The length `t² log₂ t` of the slot of an expert in the exploration of round `t`. -/
+def slotLen (t : ℕ) : ℕ := t ^ 2 * Nat.log 2 t
+
+/-- The length of the exploration of round `t`: `log₂ t + 1` slots. -/
+def explLen (t : ℕ) : ℕ := (Nat.log 2 t + 1) * slotLen t
+
+/-- The length of round `t`: its exploration and an exploitation window of length `2 ^ t`. -/
+def roundLen (t : ℕ) : ℕ := explLen t + 2 ^ t
+
+/-- The time at which round `t` starts. -/
+def roundStart (t : ℕ) : ℕ := ∑ t' ∈ range t, roundLen t'
+
+/-- The time of the decision of round `t`, at the end of its exploration. -/
+def decisionTime (t : ℕ) : ℕ := roundStart t + explLen t
+
+/-- The slot of an expert in round `t` has length `t² log₂ t`. -/
+lemma slotLen_def (t : ℕ) : slotLen t = t ^ 2 * Nat.log 2 t := (rfl)
+
+/-- The exploration of round `t` consists of `log₂ t + 1` slots. -/
+lemma explLen_def (t : ℕ) : explLen t = (Nat.log 2 t + 1) * slotLen t := (rfl)
+
+/-- Round `t` consists of its exploration and an exploitation window of length `2 ^ t`. -/
+lemma roundLen_def (t : ℕ) : roundLen t = explLen t + 2 ^ t := (rfl)
+
+/-- Round `t` starts after the rounds before it. -/
+lemma roundStart_def (t : ℕ) : roundStart t = ∑ t' ∈ range t, roundLen t' := (rfl)
+
+/-- The decision of round `t` is at the end of its exploration. -/
+lemma decisionTime_def (t : ℕ) : decisionTime t = roundStart t + explLen t := (rfl)
+
+/-- Round `0` starts at time `0`. -/
+@[simp]
+lemma roundStart_zero : roundStart 0 = 0 := sum_range_zero _
+
+/-- Round `t + 1` starts at the end of round `t`. -/
+lemma roundStart_succ (t : ℕ) : roundStart (t + 1) = roundStart t + roundLen t :=
+  sum_range_succ _ _
+
+/-- Round `t + 1` starts at the end of the exploitation window of round `t`. -/
+lemma roundStart_succ_eq_decisionTime_add (t : ℕ) :
+    roundStart (t + 1) = decisionTime t + 2 ^ t := by
+  rw [roundStart_succ, roundLen_def, decisionTime_def, add_assoc]
+
+/-- The rounds start at strictly increasing times. -/
+lemma strictMono_roundStart : StrictMono roundStart :=
+  strictMono_nat_of_lt_succ fun t ↦ by
+    rw [roundStart_succ_eq_decisionTime_add, decisionTime_def]
+    have := Nat.one_le_two_pow (n := t)
+    omega
+
+/-- Round `t` starts at time at least `t`. -/
+lemma le_roundStart (t : ℕ) : t ≤ roundStart t :=
+  strictMono_roundStart.le_apply
+
+/-- The decision of a round is after its start. -/
+lemma roundStart_le_decisionTime (t : ℕ) : roundStart t ≤ decisionTime t :=
+  le_add_right le_rfl
+
+/-- The decision of round `t` is before the start of round `t + 1`. -/
+lemma decisionTime_lt_roundStart_succ (t : ℕ) : decisionTime t < roundStart (t + 1) := by
+  rw [roundStart_succ_eq_decisionTime_add]
+  exact Nat.lt_add_of_pos_right (Nat.two_pow_pos t)
+
+/-- Every time is before the start of some round. -/
+lemma exists_lt_roundStart_succ (n : ℕ) : ∃ t, n < roundStart (t + 1) :=
+  ⟨n, (le_roundStart (n + 1)).trans_lt' (Nat.lt_succ_self n)⟩
+
+/-- The round of the time `n`: `roundStart (roundOf n) ≤ n < roundStart (roundOf n + 1)`. -/
+noncomputable def roundOf (n : ℕ) : ℕ := Nat.find (exists_lt_roundStart_succ n)
+
+/-- Every time `n` is before the start of the round after its round. -/
+lemma lt_roundStart_roundOf_succ (n : ℕ) : n < roundStart (roundOf n + 1) :=
+  Nat.find_spec (exists_lt_roundStart_succ n)
+
+/-- The round of the time `n` starts at time at most `n`. -/
+lemma roundStart_roundOf_le (n : ℕ) : roundStart (roundOf n) ≤ n := by
+  rcases Nat.eq_zero_or_pos (roundOf n) with h0 | h0
+  · rw [h0, roundStart_zero]
+    exact Nat.zero_le n
+  have hmin := Nat.find_min (exists_lt_roundStart_succ n) (m := roundOf n - 1) (by
+    rw [roundOf] at h0 ⊢
+    omega)
+  rw [Nat.sub_add_cancel h0] at hmin
+  exact not_lt.1 hmin
+
+/-- The round of the time `n` is `t` iff `n` is in the window of round `t`. -/
+lemma roundOf_eq_iff {n t : ℕ} :
+    roundOf n = t ↔ roundStart t ≤ n ∧ n < roundStart (t + 1) := by
+  refine ⟨fun h ↦ ?_, fun ⟨h1, h2⟩ ↦ le_antisymm (Nat.find_min' _ h2) ?_⟩
+  · subst h
+    exact ⟨roundStart_roundOf_le n, lt_roundStart_roundOf_succ n⟩
+  by_contra hlt
+  have := strictMono_roundStart.monotone (show roundOf n + 1 ≤ t by omega)
+  have := lt_roundStart_roundOf_succ n
+  omega
+
+/-- A time in the window of round `t` is in round `t`. -/
+lemma roundOf_eq_of_le_of_lt {n t : ℕ} (h1 : roundStart t ≤ n) (h2 : n < roundStart (t + 1)) :
+    roundOf n = t :=
+  roundOf_eq_iff.2 ⟨h1, h2⟩
+
+/-! ### Admitted experts and their estimates -/
+
+variable (S : ℕ → α → ℕ) (c : ℕ → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ)
+
+/-- The experts admitted in round `t`: those `e` with `e + ∑ a, S e a + c e ≤ log₂ t`. -/
+def admittedSet (t : ℕ) : Finset ℕ :=
+  (range (Nat.log 2 t + 1)).filter fun e ↦ e + ∑ a, S e a + c e ≤ Nat.log 2 t
+
+/-- The start of the block `b` of the expert `e` in the exploration of round `t`. -/
+def recordStart (t e b : ℕ) : ℕ := roundStart t + e * slotLen t + b * ∑ a, S e a
+
+/-- The estimate of the value of the expert `e` in round `t`: the mean of `g e` on the `t²`
+blocks that it reads in the exploration of round `t`, divided by `∑ a, S e a`. -/
+noncomputable def estimate (t e : ℕ) (y : ℕ → 𝓨) : ℝ :=
+  (∑ b ∈ range (t ^ 2), g e (readBlock (S e) (recordStart S t e b) y)) /
+    ((t ^ 2 * ∑ a, S e a : ℕ) : ℝ)
+
+/-- The block `b` of the expert `e` in round `t` starts in the slot of `e`. -/
+lemma recordStart_def (t e b : ℕ) :
+    recordStart S t e b = roundStart t + e * slotLen t + b * ∑ a, S e a := (rfl)
+
+/-- The estimate of the expert `e` in round `t` is the mean of `g e` on its `t²` blocks of round
+`t`, divided by `∑ a, S e a`. -/
+lemma estimate_def (t e : ℕ) (y : ℕ → 𝓨) :
+    estimate S g t e y = (∑ b ∈ range (t ^ 2), g e (readBlock (S e) (recordStart S t e b) y)) /
+      ((t ^ 2 * ∑ a, S e a : ℕ) : ℝ) := (rfl)
+
+variable {S c} in
+/-- The expert `e` is admitted in round `t` iff `e + ∑ a, S e a + c e ≤ log₂ t`. -/
+lemma mem_admittedSet {t e : ℕ} :
+    e ∈ admittedSet S c t ↔ e + ∑ a, S e a + c e ≤ Nat.log 2 t := by
+  simp only [admittedSet, mem_filter, mem_range, and_iff_right_iff_imp]
+  omega
+
+/-- If some expert is admitted in round `t`, some admitted expert has the largest estimate. -/
+private lemma exists_sel (t : ℕ) (y : ℕ → 𝓨) : ∃ e, (admittedSet S c t).Nonempty →
+    e ∈ admittedSet S c t ∧ ∀ e' ∈ admittedSet S c t, estimate S g t e' y ≤ estimate S g t e y := by
+  by_cases ht : (admittedSet S c t).Nonempty
+  · obtain ⟨e, he, hmax⟩ := exists_max_image (admittedSet S c t) (fun e ↦ estimate S g t e y) ht
+    exact ⟨e, fun _ ↦ ⟨he, hmax⟩⟩
+  · exact ⟨0, fun h ↦ absurd h ht⟩
+
+open Classical in
+/-- The expert selected in round `t`: the smallest admitted expert with the largest estimate, and
+`0` if no expert is admitted. -/
+noncomputable def sel (t : ℕ) (y : ℕ → 𝓨) : ℕ := Nat.find (exists_sel S c g t y)
+
+variable {S c g}
+
+/-- The estimates are measurable functions of the feedbacks. -/
+lemma measurable_estimate (hg : ∀ e, Measurable (g e)) (t e : ℕ) :
+    Measurable (estimate S g t e) :=
+  (Finset.measurable_sum _ fun _ _ ↦ (hg e).comp (measurable_readBlock _ _)).div_const _
+
+/-- In a round with an admitted expert, the selected expert is admitted. -/
+lemma sel_mem_admittedSet {t : ℕ} (ht : (admittedSet S c t).Nonempty) (y : ℕ → 𝓨) :
+    sel S c g t y ∈ admittedSet S c t := by
+  classical
+  exact (Nat.find_spec (exists_sel S c g t y) ht).1
+
+/-- The selected expert has the largest estimate among the admitted experts. -/
+lemma estimate_le_estimate_sel {t e : ℕ} (he : e ∈ admittedSet S c t) (y : ℕ → 𝓨) :
+    estimate S g t e y ≤ estimate S g t (sel S c g t y) y := by
+  classical
+  exact (Nat.find_spec (exists_sel S c g t y) ⟨e, he⟩).2 e he
+
+/-- The selected expert is at most every admitted expert with the largest estimate: ties are
+broken by the smallest index. -/
+lemma sel_le {t e : ℕ} {y : ℕ → 𝓨} (he : e ∈ admittedSet S c t)
+    (hmax : ∀ e' ∈ admittedSet S c t, estimate S g t e' y ≤ estimate S g t e y) :
+    sel S c g t y ≤ e := by
+  classical
+  exact Nat.find_min' _ fun _ ↦ ⟨he, hmax⟩
+
+/-- The selected expert is a measurable function of the feedbacks. -/
+lemma measurable_sel (hg : ∀ e, Measurable (g e)) (t : ℕ) : Measurable (sel S c g t) := by
+  classical
+  refine measurable_find _ fun e ↦ ?_
+  by_cases ht : (admittedSet S c t).Nonempty
+  · by_cases he : e ∈ admittedSet S c t
+    · simp only [ht, he, true_and, forall_const, Set.ofPred_forall]
+      exact .biInter (Set.to_countable _) fun e' _ ↦
+        measurableSet_le (measurable_estimate hg t e') (measurable_estimate hg t e)
+    · simp [ht, he]
+  · simp [ht]
+
+/-- The blocks of round `t` of the admitted experts are read before the decision time. -/
+lemma recordStart_add_lt_decisionTime {t e b q : ℕ} (he : e ∈ admittedSet S c t)
+    (hb : b < t ^ 2) (hq : q < ∑ a, S e a) :
+    recordStart S t e b + q < decisionTime t := by
+  have he' := mem_admittedSet.1 he
+  rw [recordStart_def, decisionTime_def, explLen_def, slotLen_def]
+  have h1 : b * ∑ a, S e a + q < t ^ 2 * Nat.log 2 t := by
+    calc b * ∑ a, S e a + q < (b + 1) * ∑ a, S e a := by rw [add_one_mul]; omega
+    _ ≤ t ^ 2 * Nat.log 2 t := Nat.mul_le_mul (by omega) (by omega)
+  have h2 : (e + 1) * (t ^ 2 * Nat.log 2 t) ≤ (Nat.log 2 t + 1) * (t ^ 2 * Nat.log 2 t) :=
+    Nat.mul_le_mul_right _ (by omega)
+  rw [add_one_mul] at h2
+  omega
+
+/-- The estimate of an admitted expert in round `t` depends on the feedbacks before the decision
+time of round `t` only. -/
+lemma dependsOn_estimate {t e : ℕ} (he : e ∈ admittedSet S c t) :
+    DependsOn (estimate S g t e) (Set.Iio (decisionTime t)) := by
+  intro y y' h
+  simp_rw [estimate_def]
+  congr 1
+  refine sum_congr rfl fun b hb ↦ congrArg (g e) (funext fun p ↦ ?_)
+  exact h _ (recordStart_add_lt_decisionTime he (mem_range.1 hb) (blockEquiv _ p).isLt)
+
+/-- The expert selected in round `t` depends on the feedbacks before the decision time of round
+`t` only. -/
+lemma dependsOn_sel (t : ℕ) : DependsOn (sel S c g t) (Set.Iio (decisionTime t)) := by
+  classical
+  intro y y' h
+  have hP (e : ℕ) : ((admittedSet S c t).Nonempty → e ∈ admittedSet S c t ∧
+        ∀ e' ∈ admittedSet S c t, estimate S g t e' y ≤ estimate S g t e y) ↔
+      ((admittedSet S c t).Nonempty → e ∈ admittedSet S c t ∧
+        ∀ e' ∈ admittedSet S c t, estimate S g t e' y' ≤ estimate S g t e y') :=
+    imp_congr_right fun _ ↦ and_congr_right fun he ↦ forall₂_congr fun e' he' ↦ by
+      rw [dependsOn_estimate he h, dependsOn_estimate he' h]
+  simp only [sel]
+  exact Nat.find_congr' fun {e} ↦ hP e
+
+/-! ### The arms -/
+
+variable (S c) in
+/-- The number of blocks that the expert `e` reads in the exploitation of round `t`. -/
+def exploitCount (t e : ℕ) : ℕ := 2 ^ t / ∑ a, S e a
+
+/-- The expert `e` reads `⌊2 ^ t / ∑ a, S e a⌋` blocks in the exploitation of round `t`. -/
+lemma exploitCount_def (t e : ℕ) : exploitCount S t e = 2 ^ t / ∑ a, S e a := (rfl)
+
+/-- The exploitation blocks of round `t` fit in its exploitation window. -/
+lemma exploitCount_mul_le (t e : ℕ) : exploitCount S t e * ∑ a, S e a ≤ 2 ^ t :=
+  Nat.div_mul_le_self _ _
+
+/-- An expert that reads a block in the exploitation of some round has a nonempty shape. -/
+lemma pos_of_lt_exploitCount {t e k : ℕ} (hk : k < exploitCount S t e) : 0 < ∑ a, S e a := by
+  by_contra h0
+  rw [exploitCount_def, Nat.eq_zero_of_not_pos h0, Nat.div_zero] at hk
+  exact Nat.not_lt_zero k hk
+
+/-- The times of the exploitation block `k` of the expert `e` in round `t` are in round `t`. -/
+lemma roundOf_eq_of_mem_exploit {t e k n : ℕ} (hk : k < exploitCount S t e)
+    (h1 : decisionTime t + k * ∑ a, S e a ≤ n) (h2 : n < decisionTime t + (k + 1) * ∑ a, S e a) :
+    roundOf n = t := by
+  refine roundOf_eq_of_le_of_lt ((roundStart_le_decisionTime t).trans (le_trans le_self_add h1)) ?_
+  rw [roundStart_succ_eq_decisionTime_add]
+  have := exploitCount_mul_le (S := S) t e
+  have := Nat.mul_le_mul_right (∑ a, S e a) (show k + 1 ≤ exploitCount S t e from hk)
+  omega
+
+variable (S c) in
+/-- The arm pulled at time `n` if the expert selected in the round of `n` is `e`: in the
+exploration, the arm of the current position of the current slot (or `a₀` in the padding); in the
+exploitation, the arm of the current position of the blocks of `e` (or `a₀` in the padding). -/
+private noncomputable def armOf (a₀ : α) (n e : ℕ) : α :=
+  if n - roundStart (roundOf n) < explLen (roundOf n) then
+    if (n - roundStart (roundOf n)) / slotLen (roundOf n) ∈ admittedSet S c (roundOf n) ∧
+        (n - roundStart (roundOf n)) % slotLen (roundOf n) <
+          roundOf n ^ 2 * ∑ a, S ((n - roundStart (roundOf n)) / slotLen (roundOf n)) a then
+      blockArm a₀ (S ((n - roundStart (roundOf n)) / slotLen (roundOf n)))
+        ((n - roundStart (roundOf n)) % slotLen (roundOf n) %
+          ∑ a, S ((n - roundStart (roundOf n)) / slotLen (roundOf n)) a)
+    else a₀
+  else if (admittedSet S c (roundOf n)).Nonempty ∧
+      n - roundStart (roundOf n) - explLen (roundOf n) < exploitCount S (roundOf n) e * ∑ a, S e a
+    then blockArm a₀ (S e) ((n - roundStart (roundOf n) - explLen (roundOf n)) % ∑ a, S e a)
+  else a₀
+
+variable (S c g) in
+/-- The arm pulled at time `n` by the algorithm, on the sequence of feedbacks `y`. -/
+noncomputable def arm (a₀ : α) (n : ℕ) (y : ℕ → 𝓨) : α := armOf S c a₀ n (sel S c g (roundOf n) y)
+
+/-- Before the decision of its round, the arm pulled does not depend on the selected expert. -/
+private lemma armOf_eq_of_lt_decisionTime (a₀ : α) {n : ℕ} (hn : n < decisionTime (roundOf n))
+    (e e' : ℕ) : armOf S c a₀ n e = armOf S c a₀ n e' := by
+  have : n - roundStart (roundOf n) < explLen (roundOf n) := by
+    have := roundStart_roundOf_le n
+    rw [decisionTime_def] at hn
+    omega
+  rw [armOf, armOf, ite_eq_left this, ite_eq_left this]
+
+/-- The arm pulled at time `n` is a measurable function of the feedbacks. -/
+lemma measurable_arm [MeasurableSpace α] (hg : ∀ e, Measurable (g e)) (a₀ : α) (n : ℕ) :
+    Measurable (arm S c g a₀ n) :=
+  (measurable_from_nat (f := armOf S c a₀ n)).comp (measurable_sel hg _)
+
+/-- The arm pulled at time `n` depends on the feedbacks before `n` only. -/
+lemma dependsOn_arm (a₀ : α) (n : ℕ) : DependsOn (arm S c g a₀ n) (Set.Iio n) := by
+  intro y y' h
+  rw [arm, arm]
+  by_cases hn : n < decisionTime (roundOf n)
+  · exact armOf_eq_of_lt_decisionTime a₀ hn _ _
+  · rw [dependsOn_sel (roundOf n) fun i hi ↦ h i (by simp only [Set.mem_Iio] at hi ⊢; omega)]
+
+/-- In the exploration of round `t`, the position `q` of the block `b` of the admitted expert `e`
+pulls the arm of the position `q` of a block of shape `S e`. -/
+lemma arm_recordStart_add (a₀ : α) {t e b q : ℕ} (he : e ∈ admittedSet S c t) (hb : b < t ^ 2)
+    (hq : q < ∑ a, S e a) (y : ℕ → 𝓨) :
+    arm S c g a₀ (recordStart S t e b + q) y = blockArm a₀ (S e) q := by
+  have hlt := recordStart_add_lt_decisionTime he hb hq
+  have hround : roundOf (recordStart S t e b + q) = t :=
+    roundOf_eq_of_le_of_lt (by rw [recordStart_def]; omega)
+      (hlt.trans (decisionTime_lt_roundStart_succ t))
+  have he' := mem_admittedSet.1 he
+  have hr : b * ∑ a, S e a + q < slotLen t := by
+    rw [slotLen_def]
+    calc b * ∑ a, S e a + q < (b + 1) * ∑ a, S e a := by rw [add_one_mul]; omega
+    _ ≤ t ^ 2 * Nat.log 2 t := Nat.mul_le_mul (by omega) (by omega)
+  have hL : 0 < slotLen t := by omega
+  have hp : recordStart S t e b + q - roundStart t = b * ∑ a, S e a + q + e * slotLen t := by
+    rw [recordStart_def]
+    omega
+  have hdiv : (recordStart S t e b + q - roundStart t) / slotLen t = e := by
+    rw [hp, Nat.add_mul_div_right _ _ hL, Nat.div_eq_of_lt hr, zero_add]
+  have hmod : (recordStart S t e b + q - roundStart t) % slotLen t = b * ∑ a, S e a + q := by
+    rw [hp, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr]
+  have hexpl : recordStart S t e b + q - roundStart t < explLen t := by
+    rw [decisionTime_def] at hlt
+    rw [recordStart_def] at hlt ⊢
+    omega
+  have hlt' : b * ∑ a, S e a + q < t ^ 2 * ∑ a, S e a := by
+    calc b * ∑ a, S e a + q < (b + 1) * ∑ a, S e a := by rw [add_one_mul]; omega
+    _ ≤ t ^ 2 * ∑ a, S e a := Nat.mul_le_mul_right _ (by omega)
+  rw [arm, armOf, hround, ite_eq_left hexpl, hdiv, hmod, ite_eq_left ⟨he, hlt'⟩, add_comm,
+    Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hq]
+
+/-- In the exploitation of round `t`, if the selected expert is `e`, the position `q` of its block
+`k` pulls the arm of the position `q` of a block of shape `S e`. -/
+lemma arm_decisionTime_add (a₀ : α) {t e k q : ℕ} (ht : (admittedSet S c t).Nonempty)
+    {y : ℕ → 𝓨} (hy : sel S c g t y = e) (hk : k < exploitCount S t e)
+    (hq : q < ∑ a, S e a) :
+    arm S c g a₀ (decisionTime t + k * ∑ a, S e a + q) y = blockArm a₀ (S e) q := by
+  have hkq : k * ∑ a, S e a + q < exploitCount S t e * ∑ a, S e a := by
+    calc k * ∑ a, S e a + q < (k + 1) * ∑ a, S e a := by rw [add_one_mul]; omega
+    _ ≤ exploitCount S t e * ∑ a, S e a := Nat.mul_le_mul_right _ hk
+  have hround : roundOf (decisionTime t + k * ∑ a, S e a + q) = t :=
+    roundOf_eq_of_mem_exploit hk (by omega) (by rw [add_one_mul]; omega)
+  have hp : decisionTime t + k * ∑ a, S e a + q - roundStart t =
+      explLen t + (k * ∑ a, S e a + q) := by
+    rw [decisionTime_def]
+    omega
+  rw [arm, armOf, hround, hy, hp, ite_eq_right (by omega), Nat.add_sub_cancel_left,
+    ite_eq_left ⟨ht, hkq⟩, add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hq]
+
+/-! ### The wealth of the answers -/
+
+variable (S) in
+/-- The time `m` is the end of the block `k` of the expert `e` in the exploitation of round `t`,
+for some `k < exploitCount S t e`. -/
+def IsExploitEnd (t e m : ℕ) : Prop :=
+  ∃ k < exploitCount S t e, m = decisionTime t + (k + 1) * ∑ a, S e a
+
+/-- The time `m` is the end of an exploitation block of `e` in round `t` iff
+`m = decisionTime t + (k + 1) * ∑ a, S e a` for some `k < exploitCount S t e`. -/
+lemma isExploitEnd_iff {t e m : ℕ} :
+    IsExploitEnd S t e m ↔ ∃ k < exploitCount S t e, m = decisionTime t + (k + 1) * ∑ a, S e a :=
+  Iff.rfl
+
+/-- An exploitation block does not end before the decision time of its round. -/
+lemma not_isExploitEnd_of_le {t e m : ℕ} (hm : m ≤ decisionTime t) : ¬ IsExploitEnd S t e m := by
+  rintro ⟨k, hk, rfl⟩
+  have := Nat.mul_pos (show 0 < k + 1 by omega) (pos_of_lt_exploitCount hk)
+  omega
+
+variable (S c g) in
+open Classical in
+/-- The increment of the log-wealth of the answer `i` at step `n` if the expert selected in the
+round of `n` is `e`. -/
+private noncomputable def incOf (j : ℕ → ℐ) (i : ℐ) (n e : ℕ) (y : ℕ → 𝓨) : ℝ :=
+  if (admittedSet S c (roundOf n)).Nonempty ∧ j e = i ∧ IsExploitEnd S (roundOf n) e (n + 1) then
+    g e (readBlock (S e) (n + 1 - ∑ a, S e a) y)
+  else 0
+
+variable (S c g) in
+/-- The increment of the log-wealth of the answer `i` at step `n`, from time `n` to `n + 1`: the
+value of `g e` on the block that ends at time `n + 1`, if `n + 1` is the end of an exploitation
+block of the expert `e` selected in the round of `n` and the answer of `e` is `i`, and `0`
+otherwise. -/
+noncomputable def logWealthInc (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) : ℝ :=
+  incOf S c g j i n (sel S c g (roundOf n) y) y
+
+variable (S c g) in
+/-- The log-wealth of the answer `i` after `n` rounds: the sum of the values of the experts of the
+answer `i` on their exploitation blocks completed by time `n`, the logarithm of the product `W^i`
+of [EVR26, Note 49, Section 3]. -/
+noncomputable def logWealth (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) : ℝ :=
+  ∑ k ∈ range n, logWealthInc S c g j i k y
+
+variable (S c g) in
+/-- The wealth of the answer `i` after `n` rounds: the product `W^i` of the bets `exp (g e)` of the
+experts of the answer `i` on their exploitation blocks completed by time `n`. -/
+noncomputable def wealth (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) : ℝ≥0∞ :=
+  ENNReal.ofReal (Real.exp (logWealth S c g j i n y))
+
+open Classical in
+/-- The increment of the log-wealth at step `n` is the value of `g e` on the block that ends at
+time `n + 1` if this is the end of an exploitation block of the expert `e` selected in the round of
+`n` and the answer of `e` is `i`, and `0` otherwise. -/
+lemma logWealthInc_def (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    logWealthInc S c g j i n y =
+      if (admittedSet S c (roundOf n)).Nonempty ∧ j (sel S c g (roundOf n) y) = i ∧
+        IsExploitEnd S (roundOf n) (sel S c g (roundOf n) y) (n + 1) then
+      g (sel S c g (roundOf n) y)
+        (readBlock (S (sel S c g (roundOf n) y)) (n + 1 - ∑ a, S (sel S c g (roundOf n) y) a) y)
+      else 0 := by
+  rw [logWealthInc, incOf]
+
+/-- The log-wealth after `n` rounds is the sum of its increments at the steps before `n`. -/
+lemma logWealth_def (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    logWealth S c g j i n y = ∑ k ∈ range n, logWealthInc S c g j i k y := (rfl)
+
+/-- The wealth is the exponential of the log-wealth. -/
+lemma wealth_def (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    wealth S c g j i n y = ENNReal.ofReal (Real.exp (logWealth S c g j i n y)) := (rfl)
+
+/-- The log-wealth after `0` rounds is `0`. -/
+@[simp]
+lemma logWealth_zero (j : ℕ → ℐ) (i : ℐ) (y : ℕ → 𝓨) : logWealth S c g j i 0 y = 0 :=
+  sum_range_zero _
+
+/-- The log-wealth after `n + 1` rounds adds the increment at step `n`. -/
+lemma logWealth_succ (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    logWealth S c g j i (n + 1) y = logWealth S c g j i n y + logWealthInc S c g j i n y :=
+  sum_range_succ _ _
+
+/-- The wealth after `0` rounds is `1`. -/
+@[simp]
+lemma wealth_zero (j : ℕ → ℐ) (i : ℐ) (y : ℕ → 𝓨) : wealth S c g j i 0 y = 1 := by
+  simp [wealth_def]
+
+/-- The wealth after `n + 1` rounds is the wealth after `n` rounds times the exponential of the
+increment of the log-wealth at step `n`. -/
+lemma wealth_succ (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    wealth S c g j i (n + 1) y =
+      wealth S c g j i n y * ENNReal.ofReal (Real.exp (logWealthInc S c g j i n y)) := by
+  rw [wealth_def, wealth_def, logWealth_succ, Real.exp_add, ENNReal.ofReal_mul (Real.exp_pos _).le]
+
+/-- The wealth is finite. -/
+lemma wealth_ne_top (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) : wealth S c g j i n y ≠ ⊤ :=
+  ENNReal.ofReal_ne_top
+
+/-- If `n + 1` is the end of the exploitation block `k` of the expert `e` selected in round `t`,
+whose answer is `i`, the increment of the log-wealth at step `n` is the value of `g e` on that
+block. -/
+lemma logWealthInc_eq_of_isExploitEnd {j : ℕ → ℐ} {i : ℐ} {t e k n : ℕ} {y : ℕ → 𝓨}
+    (ht : (admittedSet S c t).Nonempty) (hsel : sel S c g t y = e) (hje : j e = i)
+    (hk : k < exploitCount S t e) (hn : n + 1 = decisionTime t + (k + 1) * ∑ a, S e a) :
+    logWealthInc S c g j i n y = g e (readBlock (S e) (decisionTime t + k * ∑ a, S e a) y) := by
+  have := pos_of_lt_exploitCount hk
+  have hround : roundOf n = t :=
+    roundOf_eq_of_mem_exploit hk (by rw [add_one_mul] at hn; omega) (by omega)
+  rw [logWealthInc, incOf, hround, hsel, ite_eq_left ⟨ht, hje, k, hk, hn⟩]
+  congr 2
+  rw [hn, add_one_mul]
+  omega
+
+/-- If `n + 1` is not the end of an exploitation block of the expert `e` selected in the round of
+`n`, or the answer of `e` is not `i`, the increment of the log-wealth of `i` at step `n` is `0`. -/
+lemma logWealthInc_eq_zero {j : ℕ → ℐ} {i : ℐ} {e n : ℕ} {y : ℕ → 𝓨}
+    (hsel : sel S c g (roundOf n) y = e) (h : ¬ (j e = i ∧ IsExploitEnd S (roundOf n) e (n + 1))) :
+    logWealthInc S c g j i n y = 0 := by
+  rw [logWealthInc, incOf, hsel]
+  exact ite_eq_right fun hc ↦ h hc.2
+
+/-- Before the decision time of its round, or in a round with no admitted expert, the log-wealth
+does not change. -/
+lemma logWealthInc_eq_zero_of_not {j : ℕ → ℐ} {i : ℐ} {n : ℕ} (y : ℕ → 𝓨)
+    (h : ¬ ((admittedSet S c (roundOf n)).Nonempty ∧ decisionTime (roundOf n) < n + 1)) :
+    logWealthInc S c g j i n y = 0 := by
+  rw [logWealthInc, incOf]
+  refine ite_eq_right fun hc ↦ h ⟨hc.1, ?_⟩
+  by_contra hle
+  exact not_isExploitEnd_of_le (not_lt.1 hle) hc.2.2
+
+/-- The increment of the log-wealth is a measurable function of the feedbacks. -/
+lemma measurable_logWealthInc (hg : ∀ e, Measurable (g e)) (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    Measurable (logWealthInc S c g j i n) := by
+  have hinc (e : ℕ) : Measurable (incOf S c g j i n e) := by
+    unfold incOf
+    split_ifs
+    exacts [(hg e).comp (measurable_readBlock _ _), measurable_const]
+  exact (measurable_from_prod_countable_left fun e ↦ hinc e : Measurable fun p : (ℕ → 𝓨) × ℕ ↦
+    incOf S c g j i n p.2 p.1).comp (measurable_id.prodMk (measurable_sel hg _))
+
+/-- The log-wealth is a measurable function of the feedbacks. -/
+lemma measurable_logWealth (hg : ∀ e, Measurable (g e)) (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    Measurable (logWealth S c g j i n) :=
+  Finset.measurable_sum _ fun k _ ↦ measurable_logWealthInc hg j i k
+
+/-- The wealth is a measurable function of the feedbacks. -/
+@[fun_prop]
+lemma measurable_wealth (hg : ∀ e, Measurable (g e)) (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    Measurable (wealth S c g j i n) :=
+  ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp (measurable_logWealth hg j i n))
+
+/-- The increment of the log-wealth at step `n` depends on the feedbacks before `n + 1` only. -/
+lemma dependsOn_logWealthInc (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    DependsOn (logWealthInc S c g j i n) (Set.Iio (n + 1)) := by
+  intro y y' h
+  by_cases hn : n + 1 ≤ decisionTime (roundOf n)
+  · rw [logWealthInc_eq_zero_of_not y (by omega), logWealthInc_eq_zero_of_not y' (by omega)]
+  rw [logWealthInc, logWealthInc,
+    dependsOn_sel (roundOf n) fun k hk ↦ h k (by simp only [Set.mem_Iio] at hk ⊢; omega)]
+  set e := sel S c g (roundOf n) y'
+  rw [incOf, incOf]
+  split_ifs with hc
+  · obtain ⟨-, -, k, -, hk⟩ := hc
+    have hle : ∑ a, S e a ≤ n + 1 := by
+      rw [hk]
+      exact (Nat.le_mul_of_pos_left _ (Nat.succ_pos k)).trans (Nat.le_add_left _ _)
+    refine congrArg (g e) (dependsOn_readBlock _ _ fun k hk ↦ h k ?_)
+    simp only [Set.mem_Iio] at hk ⊢
+    omega
+  · rfl
+
+/-- The log-wealth after `n` rounds depends on the feedbacks before `n` only. -/
+lemma dependsOn_logWealth (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    DependsOn (logWealth S c g j i n) (Set.Iio n) := by
+  intro y y' h
+  refine sum_congr rfl fun k hk ↦ dependsOn_logWealthInc j i k fun l hl ↦ h l ?_
+  simp only [mem_range] at hk
+  simp only [Set.mem_Iio] at hl ⊢
+  omega
+
+/-- The wealth after `n` rounds depends on the feedbacks before `n` only. -/
+lemma dependsOn_wealth (j : ℕ → ℐ) (i : ℐ) (n : ℕ) :
+    DependsOn (wealth S c g j i n) (Set.Iio n) := fun _ _ h ↦ by
+  rw [wealth_def, wealth_def, dependsOn_logWealth j i n h]
+
+/-- Strictly inside an exploitation block of the selected expert, the log-wealth does not
+change. -/
+lemma logWealthInc_eq_zero_of_mem_block {j : ℕ → ℐ} {i : ℐ} {t e k n : ℕ} {y : ℕ → 𝓨}
+    (hsel : sel S c g t y = e) (hk : k < exploitCount S t e)
+    (h1 : decisionTime t + k * ∑ a, S e a ≤ n)
+    (h2 : n + 1 < decisionTime t + (k + 1) * ∑ a, S e a) :
+    logWealthInc S c g j i n y = 0 := by
+  have hround : roundOf n = t := roundOf_eq_of_mem_exploit hk h1 (by omega)
+  have hsel' : sel S c g (roundOf n) y = e := by rw [hround]; exact hsel
+  refine logWealthInc_eq_zero hsel' fun ⟨_, k', _, hk'⟩ ↦ ?_
+  rw [hround] at hk'
+  rcases le_or_gt (k' + 1) k with h | h
+  · have := Nat.mul_le_mul_right (∑ a, S e a) h
+    omega
+  · have := Nat.mul_le_mul_right (∑ a, S e a) (show k + 1 ≤ k' + 1 by omega)
+    omega
+
+/-- Inside an exploitation block of the selected expert, the log-wealth is that of the start of
+the block. -/
+lemma logWealth_eq_of_mem_block {j : ℕ → ℐ} {i : ℐ} {t e k n : ℕ} {y : ℕ → 𝓨}
+    (hsel : sel S c g t y = e) (hk : k < exploitCount S t e)
+    (h1 : decisionTime t + k * ∑ a, S e a ≤ n)
+    (h2 : n < decisionTime t + (k + 1) * ∑ a, S e a) :
+    logWealth S c g j i n y = logWealth S c g j i (decisionTime t + k * ∑ a, S e a) y := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h1
+  induction d with
+  | zero => rfl
+  | succ d ih =>
+    rw [← add_assoc, logWealth_succ, ih (by omega) (by omega),
+      logWealthInc_eq_zero_of_mem_block hsel hk (by omega) (by omega), add_zero]
+
+/-! ### The sampling rule -/
+
+/-- The feedbacks of a history of `n` rounds, as a sequence completed after time `n` by an
+arbitrary observation. -/
+noncomputable def histStream [Nonempty 𝓨] {n : ℕ} (h : Hist Unit α 𝓨 n) : ℕ → 𝓨 :=
+  fun i ↦ if hi : i < n then (h ⟨i, hi⟩).2.2 else Classical.arbitrary 𝓨
+
+omit [Fintype α] in
+/-- The sequence of the feedbacks of a history is a measurable function of the history. -/
+lemma measurable_histStream [MeasurableSpace α] [Nonempty 𝓨] (n : ℕ) :
+    Measurable (histStream (α := α) (𝓨 := 𝓨) (n := n)) := by
+  refine measurable_pi_iff.2 fun i ↦ ?_
+  by_cases hi : i < n
+  · simp only [histStream, hi, dite_true]
+    exact measurable_snd.snd.comp (measurable_pi_apply _)
+  · simp only [histStream, hi, dite_false]
+    exact measurable_const
+
+omit [Fintype α] in
+/-- Before time `n`, the sequence of the feedbacks of the history of the first `n` rounds of a run
+is the sequence of the feedbacks of the run. -/
+lemma histStream_history_of_lt [Nonempty 𝓨] {Ω : Type*} (O : ℕ → Ω → Unit) (X : ℕ → Ω → α)
+    (Y : ℕ → Ω → 𝓨) {n i : ℕ} (hi : i < n) (ω : Ω) :
+    histStream (history O X Y n ω) i = Y i ω := by
+  simp [histStream, hi, history_apply]
+
+variable (S c g) in
+/-- **The sampling rule of the algorithm that learns the design**: the deterministic algorithm
+that pulls `arm n` of the feedbacks at round `n`. -/
+noncomputable def samplingRule [MeasurableSpace α] [Nonempty 𝓨] (hg : ∀ e, Measurable (g e))
+    (a₀ : α) : Algorithm Unit α 𝓨 :=
+  Algorithm.deterministic (fun n p ↦ arm S c g a₀ n (histStream p.1))
+    fun n ↦ (measurable_arm hg a₀ n).comp ((measurable_histStream n).comp measurable_fst)
+
+/-- The sampling rule is the deterministic algorithm that pulls `arm n` of the feedbacks of the
+history at round `n`. -/
+lemma samplingRule_def [MeasurableSpace α] [Nonempty 𝓨] (hg : ∀ e, Measurable (g e)) (a₀ : α) :
+    samplingRule S c g hg a₀ = Algorithm.deterministic (fun n p ↦ arm S c g a₀ n (histStream p.1))
+      fun n ↦ (measurable_arm hg a₀ n).comp ((measurable_histStream n).comp measurable_fst) :=
+  (rfl)
+
+/-- The sampling rule is a deterministic algorithm. -/
+instance [MeasurableSpace α] [Nonempty 𝓨] (hg : ∀ e, Measurable (g e)) (a₀ : α) :
+    (samplingRule S c g hg a₀).IsDeterministic :=
+  inferInstanceAs (Algorithm.deterministic _ _).IsDeterministic
+
+/-! ### The stopping rule and the recommendation -/
+
+variable (S c g) in
+/-- The stopping rule of the algorithm at level `δ` after the history `h` of `n` rounds: the
+wealth of the answer `j e` of some expert `e` has reached `1 / (δ w (j e))`. -/
+def StopRule [Nonempty 𝓨] (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ) (n : ℕ) (h : Hist Unit α 𝓨 n) :
+    Prop :=
+  ∃ e, (ENNReal.ofReal δ * w (j e))⁻¹ ≤ wealth S c g j (j e) n (histStream h)
+
+/-- The stopping rule holds iff the wealth of the answer of some expert has reached its
+threshold. -/
+lemma stopRule_iff [Nonempty 𝓨] {j : ℕ → ℐ} {w : ℐ → ℝ≥0∞} {δ : ℝ} {n : ℕ}
+    {h : Hist Unit α 𝓨 n} : StopRule S c g j w δ n h ↔
+      ∃ e, (ENNReal.ofReal δ * w (j e))⁻¹ ≤ wealth S c g j (j e) n (histStream h) := Iff.rfl
+
+/-- The histories at which the stopping rule holds form a measurable set. -/
+lemma measurableSet_stopRule [MeasurableSpace α] [Nonempty 𝓨] (hg : ∀ e, Measurable (g e))
+    (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ) (n : ℕ) :
+    MeasurableSet {h : Hist Unit α 𝓨 n | StopRule S c g j w δ n h} := by
+  simp only [stopRule_iff, Set.ofPred_exists]
+  exact .iUnion fun e ↦ measurableSet_le measurable_const
+    ((measurable_wealth hg j (j e) n).comp (measurable_histStream n))
+
+/-- If the stopping rule holds, some expert has an answer whose wealth has reached its
+threshold. -/
+private lemma exists_imp_stopRule [Nonempty 𝓨] (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ) (n : ℕ)
+    (h : Hist Unit α 𝓨 n) : ∃ e, StopRule S c g j w δ n h →
+      (ENNReal.ofReal δ * w (j e))⁻¹ ≤ wealth S c g j (j e) n (histStream h) := by
+  by_cases hs : StopRule S c g j w δ n h
+  · obtain ⟨e, he⟩ := hs
+    exact ⟨e, fun _ ↦ he⟩
+  · exact ⟨0, fun h' ↦ absurd h' hs⟩
+
+variable (S c g) in
+open Classical in
+/-- The recommendation of the algorithm at level `δ` after the history `h` of `n` rounds: the
+answer of the first expert whose answer has a wealth above its threshold, and the answer of the
+expert `0` if there is none. -/
+noncomputable def recRule [Nonempty 𝓨] (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ) (n : ℕ)
+    (h : Hist Unit α 𝓨 n) : ℐ :=
+  j (Nat.find (exists_imp_stopRule (S := S) (c := c) (g := g) j w δ n h))
+
+/-- When the stopping rule holds, the recommended answer has a wealth above its threshold. -/
+lemma le_wealth_recRule [Nonempty 𝓨] {j : ℕ → ℐ} {w : ℐ → ℝ≥0∞} {δ : ℝ} {n : ℕ}
+    {h : Hist Unit α 𝓨 n} (hstop : StopRule S c g j w δ n h) :
+    (ENNReal.ofReal δ * w (recRule S c g j w δ n h))⁻¹ ≤
+      wealth S c g j (recRule S c g j w δ n h) n (histStream h) := by
+  classical
+  exact Nat.find_spec (exists_imp_stopRule (S := S) (c := c) (g := g) j w δ n h) hstop
+
+/-- The recommendation is a measurable function of the history. -/
+lemma measurable_recRule [MeasurableSpace α] [Nonempty 𝓨] [MeasurableSpace ℐ]
+    (hg : ∀ e, Measurable (g e)) (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ) (n : ℕ) :
+    Measurable (recRule (α := α) S c g j w δ n) := by
+  classical
+  refine (measurable_from_nat (f := j)).comp (measurable_find _ fun e ↦ ?_)
+  exact measurableSet_setOfPred.2 ((measurableSet_setOfPred.1
+    (measurableSet_stopRule hg j w δ n)).imp (measurableSet_setOfPred.1 (measurableSet_le
+      measurable_const ((measurable_wealth hg j (j e) n).comp (measurable_histStream n)))))
+
+end DesignLearning
+
+open DesignLearning
+
+/-! ### The algorithm -/
+
+section Algorithm
+
+variable {α 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] {m𝓨 : MeasurableSpace 𝓨}
+  [MeasurableSpace ℐ] [Nonempty 𝓨] (S : ℕ → α → ℕ) (c : ℕ → ℕ)
+  (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ) (hg : ∀ e, Measurable (g e)) (a₀ : α)
+  (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ)
+
+/-- **The algorithm that learns the design** [EVR26, Note 49, Section 3; Note 55, Theorem 5],
+at level `δ`, for the experts `(j e, S e, g e)` with integer bounds `c e`, the weights `w` of the
+answers and the arm `a₀`: the sampling rule `DesignLearning.samplingRule`, which runs the experts
+on fresh blocks and bets with the expert of largest estimate, the stopping rule
+`DesignLearning.StopRule`, which stops when the wealth of an answer `i` of an expert reaches
+`1 / (δ w i)`, and the recommendation `DesignLearning.recRule`, the answer of the first expert for
+which it does. -/
+noncomputable def designLearning : IdentAlg Unit α 𝓨 ℐ :=
+  ofStop (samplingRule S c g hg a₀) (StopRule S c g j w δ) (measurableSet_stopRule hg j w δ)
+    fun n ↦ Kernel.deterministic (recRule S c g j w δ n) (measurable_recRule hg j w δ n)
+
+/-- `designLearning` is built by `ofStop` from its sampling rule, its stopping rule and its
+recommendation. -/
+lemma designLearning_def : designLearning S c g hg a₀ j w δ =
+    ofStop (samplingRule S c g hg a₀) (StopRule S c g j w δ) (measurableSet_stopRule hg j w δ)
+      (fun n ↦ Kernel.deterministic (recRule S c g j w δ n) (measurable_recRule hg j w δ n)) :=
+  (rfl)
+
+/-- The sampling rule of `designLearning` does not depend on the level, the answers of the experts
+and the weights. -/
+@[simp]
+lemma alg_designLearning : (designLearning S c g hg a₀ j w δ).alg = samplingRule S c g hg a₀ := by
+  rw [designLearning_def, alg_ofStop]
+
+/-- `designLearning` stops after a history iff its stopping rule holds. -/
+@[simp]
+lemma mem_stopSet_designLearning {h : Σ n, Hist Unit α 𝓨 n} :
+    h ∈ (designLearning S c g hg a₀ j w δ).stopSet ↔ StopRule S c g j w δ h.1 h.2 := by
+  rw [designLearning_def, mem_stopSet_ofStop]
+
+/-- `designLearning` outputs its recommendation. -/
+@[simp]
+lemma output_designLearning (h : Σ n, Hist Unit α 𝓨 n) :
+    (designLearning S c g hg a₀ j w δ).output h =
+      Measure.dirac (recRule S c g j w δ h.1 h.2) := by
+  rw [designLearning_def, output_ofStop, Kernel.sigma_apply, Kernel.deterministic_apply]
+
+variable {S c g j w δ} {Ω : Type*} {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+
+/-- `designLearning` has stopped by every time `n` at which the wealth of the answer of some
+expert has reached its threshold, on the feedbacks before `n`. -/
+lemma stoppingTime_designLearning_le {ω : Ω} {n e : ℕ}
+    (h : (ENNReal.ofReal δ * w (j e))⁻¹ ≤ wealth S c g j (j e) n fun k ↦ Y k ω) :
+    (designLearning S c g hg a₀ j w δ).stoppingTime O X Y ω ≤ n := by
+  refine IdentAlg.stoppingTime_le_of_mem_stopSet ((mem_stopSet_designLearning ..).2 ⟨e, ?_⟩)
+  rwa [dependsOn_wealth j (j e) n fun k hk ↦ histStream_history_of_lt O X Y hk ω]
+
+end Algorithm
+
+end LMLExplore.Identification
+
+namespace Learning.IsAlgEnvSeq
+
+open LMLExplore.Identification.DesignLearning
+
+variable {α 𝓨 : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
+  {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] {S : ℕ → α → ℕ} {c : ℕ → ℕ}
+  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {hg : ∀ e, Measurable (g e)} {a₀ : α}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [SFinite P] {O : ℕ → Ω → Unit}
+  {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨}
+
+/-- Along every run of the sampling rule of the algorithm that learns the design, the action of
+every round `n` is almost surely `arm n` of the feedbacks. -/
+lemma action_ae_all_eq_arm (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) env P) :
+    ∀ᵐ ω ∂P, ∀ n, X n ω = arm S c g a₀ n fun k ↦ Y k ω := by
+  filter_upwards [IsAlgEnvSeq.action_ae_all_eq_deterministic h] with ω hω n
+  rw [hω n]
+  exact dependsOn_arm a₀ n fun k hk ↦ histStream_history_of_lt O X Y hk ω
+
+end Learning.IsAlgEnvSeq

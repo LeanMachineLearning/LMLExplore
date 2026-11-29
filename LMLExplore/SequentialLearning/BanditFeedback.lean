@@ -20,7 +20,9 @@ This file studies the feedbacks of a run of an algorithm against a stochastic ba
 round `n` is chosen (an event of `h.filtrationAction n`). Suppose that on `F` the actions of the
 rounds `n, n + 1, …, n + L - 1` are almost surely the predetermined arms `a 0, …, a (L - 1)`.
 Then, conditionally on `F`, the feedbacks of these `L` rounds are independent, the feedback of
-round `n + j` having law `ν (a j)`. The actions may depend on the feedbacks of the block: only
+round `n + j` having law `ν (a j)`. In the same way, a nonnegative function `Z` known at the start
+of the block, with the actions of the block predetermined where `Z ≠ 0`, is independent of the
+feedbacks of the block. The actions may depend on the feedbacks of the block: only
 their values on `F` are fixed. For `L = 1` this is LML's
 `Learning.IsAlgEnvSeq.hasLaw_feedback_cond_bandit`, the law of the feedback of one round given the
 past and the action of that round.
@@ -42,6 +44,9 @@ such as a regret at the realized feedbacks with a pseudo-regret.
   `P(F ∩ {∀ j < L, Y_{n+j} ∈ B j}) = P(F) ∏_{j < L} ν (a j) (B j)`.
 * `Learning.IsAlgEnvSeq.hasLaw_pi_feedback_cond_bandit`: the vector `(Y_{n+j})_{j < L}` has law the
   product measure `Measure.pi fun j ↦ ν (a j)` under `P[|F]`.
+* `Learning.IsAlgEnvSeq.lintegral_mul_comp_feedback_bandit`: for `Z ≥ 0` known when the action of
+  round `n` is chosen, with the actions of the block predetermined where `Z ≠ 0`,
+  `∫ Z G(Y_n, …, Y_{n+L-1}) = ∫ Z * ∫ G d(⊗_j ν (a j))`.
 * `Learning.IsAlgEnvSeq.condExp_comp_action_feedback_bandit`: the conditional expectation of
   `g (A n, Y n)` given the past and the action of round `n` is `∫ y, g (A n, y) ∂(ν (A n))`.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit`: for `g k` with values in
@@ -127,6 +132,71 @@ theorem IsAlgEnvSeq.hasLaw_pi_feedback_cond_bandit [IsFiniteMeasure P]
   hasLaw_pi_cond_of_measure_inter_forall_mem (Z := fun ω (j : Fin L) ↦ Y (n + j) ω)
     (Measurable.of_eval fun j ↦ h.measurable_feedback (n + j)) hPF (measure_ne_top P F)
     fun _ hB ↦ h.measure_inter_forall_feedback_mem_bandit hF ha hB
+
+/-- **Functions of the feedbacks of a block of rounds with predetermined actions.** Along a run
+against the stochastic bandit `Environment.bandit ν`, let `Z ≥ 0` be known when the action of
+round `n` is chosen, such that wherever `Z ≠ 0` the actions of the rounds `n + j`, `j < L`, are
+almost surely `a j`. Then for every measurable `G ≥ 0` of the feedbacks of these rounds,
+`∫ Z G(Y_n, …, Y_{n+L-1}) = ∫ Z * ∫ G d(⊗_j ν (a j))`. -/
+theorem IsAlgEnvSeq.lintegral_mul_comp_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {n L : ℕ} {Z : Ω → ℝ≥0∞}
+    (hZ : Measurable[h.filtrationAction n] Z) {a : Fin L → 𝓐}
+    (ha : ∀ j : Fin L, ∀ᵐ ω ∂P, Z ω ≠ 0 → A (n + j) ω = a j) {G : (Fin L → 𝓨) → ℝ≥0∞}
+    (hG : Measurable G) :
+    ∫⁻ ω, Z ω * G (fun j ↦ Y (n + j) ω) ∂P =
+      (∫⁻ ω, Z ω ∂P) * ∫⁻ x, G x ∂(Measure.pi fun j ↦ ν (a j)) := by
+  have hle := h.filtrationAction.le n
+  have hGY : Measurable fun ω ↦ G (fun j : Fin L ↦ Y (n + j) ω) :=
+    hG.comp (Measurable.of_eval fun j ↦ h.measurable_feedback (n + j))
+  -- the indicator of an event on which the actions are predetermined
+  have key {F : Set Ω} (hF : MeasurableSet[h.filtrationAction n] F)
+      (hFa : ∀ j : Fin L, ∀ᵐ ω ∂P, ω ∈ F → A (n + j) ω = a j) :
+      ∫⁻ ω in F, G (fun j ↦ Y (n + j) ω) ∂P =
+        P F * ∫⁻ x, G x ∂(Measure.pi fun j ↦ ν (a j)) := by
+    rcases eq_or_ne (P F) 0 with hF0 | hF0
+    · rw [Measure.restrict_eq_zero.2 hF0, lintegral_zero_measure, hF0, zero_mul]
+    rw [← (h.hasLaw_pi_feedback_cond_bandit hF hF0 hFa).lintegral_comp hG.aemeasurable,
+      ProbabilityTheory.cond, lintegral_smul_measure, smul_eq_mul, ← mul_assoc,
+      ENNReal.mul_inv_cancel hF0 (measure_ne_top P F), one_mul]
+  revert ha
+  refine Measurable.ennreal_induction (mα := h.filtrationAction n) (motive := fun Z ↦
+    (∀ j : Fin L, ∀ᵐ ω ∂P, Z ω ≠ 0 → A (n + j) ω = a j) →
+      ∫⁻ ω, Z ω * G (fun j ↦ Y (n + j) ω) ∂P =
+        (∫⁻ ω, Z ω ∂P) * ∫⁻ x, G x ∂(Measure.pi fun j ↦ ν (a j))) ?_ ?_ ?_ hZ
+  · -- an indicator: the constant times `key`
+    intro c F hF hFa
+    rcases eq_or_ne c 0 with rfl | hc
+    · simp only [Set.indicator_zero, zero_mul, lintegral_zero]
+    have hFa' (j : Fin L) : ∀ᵐ ω ∂P, ω ∈ F → A (n + j) ω = a j := by
+      filter_upwards [hFa j] with ω hω hωF
+      exact hω (by simpa [Set.indicator_of_mem hωF] using hc)
+    have hind : (fun ω ↦ F.indicator (fun _ ↦ c) ω * G fun j ↦ Y (n + j) ω) =
+        F.indicator fun ω ↦ c * G fun j ↦ Y (n + j) ω := by
+      funext ω
+      by_cases hω : ω ∈ F <;> simp [hω]
+    rw [hind, lintegral_indicator (hle _ hF), lintegral_indicator_const (hle _ hF),
+      lintegral_const_mul _ hGY, key hF hFa', mul_assoc]
+  · -- a sum: both sides are additive
+    intro f₁ f₂ _ hf₁ hf₂ h₁ h₂ hfa
+    have hfa₁ (j : Fin L) : ∀ᵐ ω ∂P, f₁ ω ≠ 0 → A (n + j) ω = a j := by
+      filter_upwards [hfa j] with ω hω h0 using hω (by simp [h0])
+    have hfa₂ (j : Fin L) : ∀ᵐ ω ∂P, f₂ ω ≠ 0 → A (n + j) ω = a j := by
+      filter_upwards [hfa j] with ω hω h0 using hω (by simp [h0])
+    simp only [Pi.add_apply, add_mul]
+    rw [lintegral_add_left (f := fun ω ↦ f₁ ω * G fun j ↦ Y (n + j) ω)
+        ((hf₁.mono hle le_rfl).mul hGY), lintegral_add_left (hf₁.mono hle le_rfl), h₁ hfa₁,
+      h₂ hfa₂, add_mul]
+  · -- a monotone limit: monotone convergence on both sides
+    intro f hf hmono hf' hfa
+    have hfa' (k : ℕ) (j : Fin L) : ∀ᵐ ω ∂P, f k ω ≠ 0 → A (n + j) ω = a j := by
+      filter_upwards [hfa j] with ω hω h0
+      exact hω fun h0' ↦ h0 (le_antisymm ((le_iSup (fun k ↦ f k ω) k).trans h0'.le) zero_le)
+    simp_rw [ENNReal.iSup_mul]
+    rw [lintegral_iSup (f := fun k ω ↦ f k ω * G fun j ↦ Y (n + j) ω)
+        (fun k ↦ ((hf k).mono hle le_rfl).mul hGY)
+        fun k k' hkk' ω ↦ mul_le_mul_left (hmono hkk' ω) _,
+      lintegral_iSup (fun k ↦ (hf k).mono hle le_rfl) hmono, ENNReal.iSup_mul]
+    exact iSup_congr fun k ↦ hf' k (hfa' k)
 
 /-! ### Concentration around the conditional means -/
 
