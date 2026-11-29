@@ -55,7 +55,8 @@ theorem designRate_le_answerValue (θ : Θ) (i : ℐ) :
   refine (designRate_le_iSup_weightedKLInf ?_).trans_eq ?_
   · rintro _ ⟨θ', -, rfl⟩ a
     infer_instance
-  · simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def, ENNReal.ofReal]
+  · simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def,
+      ENNReal.ofNNReal_toNNReal]
 
 /-- **The rate of the designs is at most the inverse of the characteristic time.** For a correct
 answer `i` of the model `θ`, the rate of the designs against the laws of the arms at the

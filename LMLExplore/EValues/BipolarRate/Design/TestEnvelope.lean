@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
-import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.InformationTheory.KullbackLeibler.Pi
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
@@ -198,6 +197,15 @@ theorem testEnvelope_le_weightedKLInf (G : α → Set (𝓧 → ℝ)) (μ : α �
     (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) : testEnvelope G μ Λ x ≤ weightedKLInf μ Λ x :=
   iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun hV ↦
     iInf₂_le μ hV.mem_testBox
+
+/-- Every box `V` around `μ` whose test functions are in the `G a` bounds the envelope from below:
+`⨅ κ ∈ V, Ψ_x(κ) ≤ Ψ^G_x(μ)`. -/
+lemma iInf_weightedKLInf_le_testEnvelope (hFG : ∀ a, ↑(F a) ⊆ G a)
+    (hV : IsTestBoxAround F q ε μ) :
+    ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x ≤ testEnvelope G μ Λ x := by
+  rw [testEnvelope_def]
+  exact le_iSup_of_le F <| le_iSup_of_le q <| le_iSup_of_le ε <| le_iSup_of_le hFG <|
+    le_iSup_of_le hV le_rfl
 
 /-- To bound the envelope `Ψ^G_x(μ)` from above by a nonnegative `b`, it suffices to bound
 `⨅ κ ∈ V, Ψ_x(κ)` by `b` for every box `V` around `μ` whose test functions are in the `G a`. -/

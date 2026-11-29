@@ -109,7 +109,7 @@ theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Me
       weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
   (designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ fun r _ ↦
     bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r).trans
-      (by simp only [weightedKLInf_def, ENNReal.ofReal])
+      (by simp only [weightedKLInf_def, ENNReal.ofNNReal_toNNReal])
 
 /-- **The growth of the designs on a finite alphabet is the entropy bound.** On a finite type,
 with any σ-algebra, the growth of the designs proportional to `x : α → ℝ≥0` is

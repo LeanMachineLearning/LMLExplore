@@ -68,7 +68,8 @@ theorem designRate_eq_answerValue_of_finite [Finite 𝓨] (θ : Θ) (i : ℐ) :
   rw [designRate_eq_iSup_weightedKLInf_of_finite _ (by
     rintro _ ⟨θ', -, rfl⟩ a
     infer_instance)]
-  simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def, ENNReal.ofReal]
+  simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def,
+    ENNReal.ofNNReal_toNNReal]
 
 /-- **`D* = 1 / T*` on a finite alphabet.** If the observations take finitely many values, then
 for a model `θ` with the single correct answer `i`, the rate of the designs against the laws of
