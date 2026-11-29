@@ -38,9 +38,8 @@ for the rate `D*` of the designs (`ProbabilityTheory.designRate`) [EVR26, Note 5
 The equality `Ψ^G_x(μ) = Ψ_x(μ)` is a lower semicontinuity of `Ψ_x` at `μ` for the topology of the
 test functions; under it `D(x) = Ψ_x(μ)`, and under it at the allocations with rational
 coordinates `D* = ⨆ w ∈ Δ, Ψ_w(μ)`. The upper bounds are the entropy bounds
-`ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv` and
-`ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`, whose right-hand sides are `Ψ_x(μ)` and
-`⨆ w ∈ Δ, Ψ_w(μ)` unfolded (`ProbabilityTheory.weightedKLInf_def`).
+`ProbabilityTheory.designGrowth_le_weightedKLInf` and
+`ProbabilityTheory.designRate_le_iSup_weightedKLInf`.
 
 The lower bound is a Sanov-type argument on the tables of the designs. For a box `V` and a design
 `n`, the event `A_n(V)` that the empirical measures of the rows of the table satisfy the
@@ -52,7 +51,6 @@ the designs proportional to `x`.
 
 ## Main definitions
 
-* `ProbabilityTheory.weightedKLInf κ Λ x`: `Ψ_x(κ) = ⨅ ν ∈ Λ, ∑ a, x a * KL(κ a, ν a)`.
 * `ProbabilityTheory.testBox F q ε`: the box of the test functions `F a`, centres `q a g` and
   radius `ε`.
 * `ProbabilityTheory.IsTestBoxAround F q ε μ`: that box is around the instance `μ`.
@@ -172,43 +170,11 @@ lemma measurableSet_testBoxEvent [Countable α] (hFm : ∀ a, ∀ g ∈ F a, Mea
   have := hFm a g hg
   fun_prop
 
-/-! ### The weighted smallest relative entropy and its envelope -/
+/-! ### The envelope of the weighted smallest relative entropy -/
 
 section Envelope
 
 variable [Fintype α]
-
-/-- The weighted smallest relative entropy `Ψ_x(κ) = ⨅ ν ∈ Λ, ∑ a, x a * KL(κ a, ν a)` from the
-instance `κ` to the set of instances `Λ`, with the weights `x : α → ℝ≥0` and `0 * ∞ = 0`
-[EVR26, Note 55, Section 2]. At the laws of the arms at a model of an identification task, against
-the laws of the arms at the alternatives to an answer, and with `x a = (w a).toNNReal`, it is the
-cost `LMLExplore.Identification.IdentTask.altCost` of the alternatives at the allocation `w`. -/
-noncomputable def weightedKLInf (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) :
-    ℝ≥0∞ :=
-  ⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a)
-
-/-- The definition of `Ψ_x(κ)`, for use outside this file. -/
-lemma weightedKLInf_def (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) :
-    weightedKLInf κ Λ x = ⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a) :=
-  (rfl)
-
-/-- `Ψ_x(κ)` is at most the weighted sum of the relative entropies to any instance of `Λ`. -/
-lemma weightedKLInf_le_sum (hν : ν ∈ Λ) :
-    weightedKLInf κ Λ x ≤ ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a) :=
-  iInf₂_le ν hν
-
-/-- `Ψ_x(κ)` is monotone in the weights. -/
-lemma weightedKLInf_mono (h : x ≤ y) : weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
-  iInf₂_mono fun _ _ ↦ Finset.sum_le_sum fun a _ ↦ by gcongr; exact h a
-
-/-- `Ψ_x(κ)` is positively homogeneous in the weights. -/
-lemma weightedKLInf_smul {t : ℝ≥0} (ht : t ≠ 0) (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
-    (x : α → ℝ≥0) : weightedKLInf κ Λ (t • x) = t * weightedKLInf κ Λ x := by
-  simp only [weightedKLInf, Pi.smul_apply, smul_eq_mul, ENNReal.coe_mul, mul_assoc,
-    ← Finset.mul_sum]
-  rw [ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top]
-  exact iInf_congr fun ν ↦
-    (ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top).symm
 
 /-- The envelope `Ψ^G_x(μ) = ⨆ (V around μ), ⨅ κ ∈ V, Ψ_x(κ)` of `Ψ_x` at the instance `μ`, over
 the boxes `V` around `μ` whose test functions of every source `a` are in `G a`
@@ -496,7 +462,7 @@ theorem designGrowth_eq_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilityMe
     (hGΛ : ∀ ν ∈ Λ, ∀ a, ∀ g ∈ G a, Integrable g (ν a))
     (h : testEnvelope G μ Λ x = weightedKLInf μ Λ x) :
     designGrowth μ Λ x = weightedKLInf μ Λ x :=
-  le_antisymm (designGrowth_le_iInf_sum_mul_klDiv hΛ x)
+  le_antisymm (designGrowth_le_weightedKLInf hΛ x)
     (h ▸ testEnvelope_le_designGrowth hΛ hGm hGΛ x)
 
 end Growth
@@ -566,7 +532,7 @@ theorem designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilit
       testEnvelope G μ Λ (fun a ↦ (w a).toNNReal) = weightedKLInf μ Λ (fun a ↦ (w a).toNNReal)) :
     designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
       weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) := by
-  refine le_antisymm (designRate_le_iSup_iInf_sum_mul_klDiv hΛ) ?_
+  refine le_antisymm (designRate_le_iSup_weightedKLInf hΛ) ?_
   have hD0 := designRate_nonneg μ Λ
   rw [← EReal.coe_toENNReal hD0, EReal.coe_ennreal_le_coe_ennreal_iff]
   refine (iSup_weightedKLInf_le_iSup_rat μ Λ).trans (iSup₂_le fun w hw ↦ iSup_le fun hwq ↦ ?_)

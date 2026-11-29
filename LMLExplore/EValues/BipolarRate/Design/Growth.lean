@@ -26,7 +26,7 @@ source. `ProbabilityTheory.integral_truncLog_le_designGrowth` proves it for a ro
 bounded number of observations, and `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth` for an
 algorithm and the hitting time of a stopping rule. The growth refines
 the rate of the designs: `G x ≤ D* * ∑ a, x a` with `D* = designRate μ Λ`, and it is also at most
-the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
+the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`).
 
 ## Main definitions
 
@@ -45,8 +45,8 @@ the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
 * `ProbabilityTheory.designGrowth_le_designRate_of_sum_eq_one`: `G x ≤ D*` when `∑ a, x a = 1`,
   also when `Λ` is empty.
-* `ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv`: the entropy bound
-  `G x ≤ ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
+* `ProbabilityTheory.designGrowth_le_weightedKLInf`: the entropy bound
+  `G x ≤ Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_le_mul_bipolarRate_of_forall_ne`: if the instances of `Λ`
   differ from `μ` at the source `a` only, `G x ≤ x a * d`, with `d` the bipolar rate of `μ a`
   against the laws of the source `a` in `Λ`. This is the bound that turns the Wald inequality
@@ -268,12 +268,12 @@ theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (�
   simp
 
 /-- **The entropy bound.** The growth of the designs proportional to `x` is at most the infimum
-over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)` [EVR26, Note 41, Section 2]. -/
-theorem designGrowth_le_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)]
+`Ψ_x(μ)` over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)`
+[EVR26, Note 41, Section 2]. -/
+theorem designGrowth_le_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (x : α → ℝ≥0) :
-    designGrowth μ Λ x ≤
-      ((⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
-  simp only [EReal.coe_ennreal_iInf]
+    designGrowth μ Λ x ≤ (weightedKLInf μ Λ x : EReal) := by
+  simp only [weightedKLInf_def, EReal.coe_ennreal_iInf]
   refine le_iInf₂ fun ν hν ↦ ?_
   have := hΛ ν hν
   exact designGrowth_le_sum_mul_of_forall_designValue_le

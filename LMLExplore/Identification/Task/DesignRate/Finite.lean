@@ -20,7 +20,7 @@ characteristic time of [GK16] when `i` is correct
 `LMLExplore.Identification.IdentTask.designRate_le_inv_charTime`). When the observations take
 finitely many values, these bounds are equalities, the second when `i` is the single correct
 answer [EVR26, Note 41, Proposition 5]: the rate of the designs is then the entropy constant
-(`ProbabilityTheory.designRate_eq_iSup_iInf_sum_mul_klDiv_of_finite`), which is `D(θ, ¬i)`. So on
+(`ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_finite`), which is `D(θ, ¬i)`. So on
 a finite alphabet the lower bound `kl(δ, 1 - δ) ≤ D* E_θ[τ]` of
 `LMLExplore.Identification.IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime`
 is the bound `T*(θ) kl(δ, 1 - δ) ≤ E_θ[τ]` of [GK16, Theorem 1].
@@ -65,10 +65,10 @@ laws of the arms at the alternatives to the answer `i` is the value
 theorem designRate_eq_answerValue_of_finite [Finite 𝓨] (θ : Θ) (i : ℐ) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
       (task.answerValue θ i : EReal) := by
-  rw [designRate_eq_iSup_iInf_sum_mul_klDiv_of_finite _ (by
+  rw [designRate_eq_iSup_weightedKLInf_of_finite _ (by
     rintro _ ⟨θ', -, rfl⟩ a
     infer_instance)]
-  simp_rw [iInf_image, answerValue_def, altCost_def, cost_def]
+  simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def, ENNReal.ofReal]
 
 /-- **`D* = 1 / T*` on a finite alphabet.** If the observations take finitely many values, then
 for a model `θ` with the single correct answer `i`, the rate of the designs against the laws of

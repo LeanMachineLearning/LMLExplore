@@ -39,6 +39,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
   `designLaw μ n` of the null `{designLaw ν n | ν ∈ Λ}`.
 * `ProbabilityTheory.designRate μ Λ`: the rate of the designs,
   `⨆ n, designValue μ Λ n / ∑ a, n a`.
+* `ProbabilityTheory.weightedKLInf μ Λ x`: the weighted smallest relative entropy
+  `Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, for weights `x : α → ℝ≥0`.
 
 * `ProbabilityTheory.designBlockEquiv r m`: `m` tables of the design `r`, as one table of the
   design `m • r`.
@@ -50,13 +52,13 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
   `∑ a, n a * klDiv (μ a) (ν a)`.
-* `ProbabilityTheory.designValue_le_iInf_sum_mul_klDiv`: the entropy bound
-  `designValue μ Λ n ≤ ⨅ ν ∈ Λ, ∑ a, n a * klDiv (μ a) (ν a)`.
+* `ProbabilityTheory.designValue_le_weightedKLInf`: the entropy bound
+  `designValue μ Λ n ≤ Ψ_n(μ) = ⨅ ν ∈ Λ, ∑ a, n a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designRate_le_iSup_iInf_of_forall_designValue_le`: if the value of every
   design `n ≠ 0` is at most `⨅ s ∈ S, ∑ a, n a * k s a`, the rate of the designs is at most
   `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a` over the probability vectors `w`.
-* `ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`: the entropy bound on the rate,
-  `designRate μ Λ ≤ ⨆ w, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the probability vectors `w`.
+* `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: the entropy bound on the rate,
+  `designRate μ Λ ≤ ⨆ w, Ψ_w(μ)` over the probability vectors `w`.
 * `ProbabilityTheory.measurePreserving_designBlockEquiv`: `m` independent tables of the design `r`
   have the law of the table of the design `m • r`.
 * `ProbabilityTheory.maxLogGrowth_designLaw`: `m` independent tables of the design `r` are the
@@ -82,18 +84,21 @@ The definitions and proofs are adapted from the draft `notes/lean-wip/SeveralArm
 paper project `RemyDegenne/evalues_research`, changed to `maxEPower` and `maxLogGrowth`. The rate
 of the designs from the bipolar rates of the tables
 (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`) is adapted from
-`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) of the same project.
+`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) of the same project, and the
+weighted smallest relative entropy `ProbabilityTheory.weightedKLInf` from
+`EValuesResearch/Results/DesignTestFunctions.lean` (same commit).
 
 ## References
 
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
-  `results/41-several-arms-bipolar-rate.md`, Sections 1, 2, 5 and 7.
+  `results/41-several-arms-bipolar-rate.md`, Sections 1, 2, 5 and 7; Note 55, *Classes that are
+  not dominated: attaining the rate and `D*` with one procedure*, Section 2.
 -/
 
 public section
 
 open MeasureTheory InformationTheory
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -293,14 +298,57 @@ lemma designValue_le_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)] (hν : �
   _ = ((∑ a, (n a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
     rw [maxEPower_singleton_eq_klDiv, klDiv_designLaw]
 
+/-! ### The weighted smallest relative entropy -/
+
+section WeightedKLInf
+
+variable {κ : α → Measure 𝓧} {x y : α → ℝ≥0}
+
+/-- The weighted smallest relative entropy `Ψ_x(κ) = ⨅ ν ∈ Λ, ∑ a, x a * KL(κ a, ν a)` from the
+instance `κ` to the set of instances `Λ`, with the weights `x : α → ℝ≥0` and `0 * ∞ = 0`
+[EVR26, Note 55, Section 2]. It is the entropy bound on the value of a design
+(`ProbabilityTheory.designValue_le_weightedKLInf`) and on the growth of the designs
+(`ProbabilityTheory.designGrowth_le_weightedKLInf`). At the laws of the arms at a model of an
+identification task, against the laws of the arms at the alternatives to an answer, and with
+`x a = (w a).toNNReal`, it is the cost `LMLExplore.Identification.IdentTask.altCost` of the
+alternatives at the allocation `w`. -/
+noncomputable def weightedKLInf (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) :
+    ℝ≥0∞ :=
+  ⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a)
+
+/-- The definition of `Ψ_x(κ)`. -/
+lemma weightedKLInf_def (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) :
+    weightedKLInf κ Λ x = ⨅ ν ∈ Λ, ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a) :=
+  (rfl)
+
+/-- `Ψ_x(κ)` is at most the weighted sum of the relative entropies to any instance of `Λ`. -/
+lemma weightedKLInf_le_sum (hν : ν ∈ Λ) :
+    weightedKLInf κ Λ x ≤ ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a) :=
+  iInf₂_le ν hν
+
+/-- `Ψ_x(κ)` is monotone in the weights. -/
+lemma weightedKLInf_mono (h : x ≤ y) : weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
+  iInf₂_mono fun _ _ ↦ Finset.sum_le_sum fun a _ ↦ by gcongr; exact h a
+
+/-- `Ψ_x(κ)` is positively homogeneous in the weights. -/
+lemma weightedKLInf_smul {t : ℝ≥0} (ht : t ≠ 0) (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
+    (x : α → ℝ≥0) : weightedKLInf κ Λ (t • x) = t * weightedKLInf κ Λ x := by
+  simp only [weightedKLInf, Pi.smul_apply, smul_eq_mul, ENNReal.coe_mul, mul_assoc,
+    ← Finset.mul_sum]
+  rw [ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top]
+  exact iInf_congr fun ν ↦
+    (ENNReal.mul_iInf_of_ne (ENNReal.coe_ne_zero.2 ht) ENNReal.coe_ne_top).symm
+
+end WeightedKLInf
+
 /-- **The entropy bound.** The value of a design is at most the infimum over the instances `ν` of
 `Λ` of the sum of the relative entropies of its observations,
-`designValue μ Λ n ≤ ⨅ ν ∈ Λ, ∑ a, n a * klDiv (μ a) (ν a)` [EVR26, Note 41, Section 2]. -/
-theorem designValue_le_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)]
+`designValue μ Λ n ≤ Ψ_n(μ) = ⨅ ν ∈ Λ, ∑ a, n a * klDiv (μ a) (ν a)`
+[EVR26, Note 41, Section 2]. -/
+theorem designValue_le_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (n : α → ℕ) :
-    designValue μ Λ n ≤
-      ((⨅ ν ∈ Λ, ∑ a, (n a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
-  simp only [EReal.coe_ennreal_iInf]
+    designValue μ Λ n ≤ (weightedKLInf μ Λ (fun a ↦ (n a : ℝ≥0)) : EReal) := by
+  simp only [weightedKLInf_def, ENNReal.coe_natCast, EReal.coe_ennreal_iInf]
   refine le_iInf₂ fun ν hν ↦ ?_
   have := hΛ ν hν
   exact designValue_le_sum_mul_klDiv hν n
@@ -340,13 +388,15 @@ theorem designRate_le_iSup_iInf_of_forall_designValue_le {ι : Type*} {S : Set �
 /-- **The entropy bound on the rate of the designs.** The rate of the designs is at most the
 supremum over the probability vectors `w` of `⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`: the
 rate is at most the inverse `1 / T*(μ)` of the characteristic time of Garivier and Kaufmann, with
-the alternatives `Λ` [EVR26, Note 41, Corollary 2]. -/
-theorem designRate_le_iSup_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)]
+the alternatives `Λ` [EVR26, Note 41, Corollary 2]. The weights of `w` enter `Ψ_w(μ)` as
+`(w a).toNNReal`, so that `((w a).toNNReal : ℝ≥0∞)` is `ENNReal.ofReal (w a)`. -/
+theorem designRate_le_iSup_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
-    designRate μ Λ ≤ ((⨆ w ∈ LMLExplore.simplex α, ⨅ ν ∈ Λ,
-      ∑ a, ENNReal.ofReal (w a) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) :=
+    designRate μ Λ ≤ ((⨆ w ∈ LMLExplore.simplex α,
+      weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
   designRate_le_iSup_iInf_of_forall_designValue_le fun n _ ↦
-    designValue_le_iInf_sum_mul_klDiv hΛ n
+    (designValue_le_weightedKLInf hΛ n).trans_eq (by simp only [weightedKLInf_def,
+      ENNReal.coe_natCast])
 
 /-! ### Blocks of observations and the bipolar rate -/
 

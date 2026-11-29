@@ -52,10 +52,10 @@ value `D(θ, ¬i) = sup_w inf_{λ ∈ ¬i} ∑ a, w a KL(ν_a(θ), ν_a(λ))` of
 theorem designRate_le_answerValue (θ : Θ) (i : ℐ) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) ≤
       (task.answerValue θ i : EReal) := by
-  refine (designRate_le_iSup_iInf_sum_mul_klDiv ?_).trans_eq ?_
+  refine (designRate_le_iSup_weightedKLInf ?_).trans_eq ?_
   · rintro _ ⟨θ', -, rfl⟩ a
     infer_instance
-  · simp_rw [iInf_image, answerValue_def, altCost_def, cost_def]
+  · simp_rw [weightedKLInf_def, iInf_image, answerValue_def, altCost_def, cost_def, ENNReal.ofReal]
 
 /-- **The rate of the designs is at most the inverse of the characteristic time.** For a correct
 answer `i` of the model `θ`, the rate of the designs against the laws of the arms at the
