@@ -9,7 +9,6 @@ public import LMLExplore.Identification.Task.Expert.Basic
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 import LMLExplore.EValues.BipolarRate.Design.TotalVariation
 import LMLExplore.Identification.Task.Expert.Countable
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Experts that determine `D*` at the models separable in total variation
