@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
+public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
 import Mathlib.MeasureTheory.Measure.AEMeasurable
@@ -19,6 +20,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 
 * `ProbabilityTheory.cond_smul`: conditioning a measure on a set does not change when the measure
   is multiplied by a constant `c ∉ {0, ∞}`.
+* `MeasureTheory.Integrable.cond`: a function integrable under a measure is integrable under that
+  measure conditioned on any set.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
   measure conditioned on the preimage of that set.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
@@ -51,6 +54,15 @@ lemma cond_map {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω} {f :
     (μ.map f)[|s] = (μ[|f ⁻¹' s]).map f := by
   rw [cond, cond, Measure.map_smul _ (hf.mono_measure Measure.restrict_le_self),
     Measure.restrict_map_of_aemeasurable hf hs, Measure.map_apply_of_aemeasurable hf hs]
+
+/-- A function integrable under `μ` is integrable under `μ` conditioned on any set `s`: the
+conditioned measure is `0` or `(μ s)⁻¹ • μ.restrict s` with `(μ s)⁻¹ ≠ ∞`. -/
+lemma _root_.MeasureTheory.Integrable.cond {E : Type*} [NormedAddCommGroup E] {μ : Measure Ω}
+    {f : Ω → E} (hf : Integrable f μ) (s : Set Ω) : Integrable f μ[|s] := by
+  rcases eq_or_ne (μ s) 0 with h | h
+  · rw [cond_eq_zero_of_meas_eq_zero h]
+    exact integrable_zero_measure
+  · exact hf.restrict.smul_measure (ENNReal.inv_ne_top.2 h)
 
 /-- **Product law under a conditioned measure.** Let `Z` be a measurable random vector indexed by a
 finite type and `F` an event of finite positive probability. If for every measurable box `B` the
