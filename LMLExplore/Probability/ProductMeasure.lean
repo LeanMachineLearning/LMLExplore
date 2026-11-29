@@ -409,8 +409,7 @@ theorem lintegral_infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure 
   exact lintegral_prod_symm _ (hf.comp measurable_update').aemeasurable
 
 /-- The integral of a function of the coordinates in a set `s`, of any cardinality, under a product
-of probability measures only depends on the factors of these coordinates: it is the integral,
-under the product over `s`, of the function extended by fixed values off `s`. -/
+of probability measures only depends on the factors of these coordinates. -/
 theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (X i)}
     [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (μ' i)] {s : Set ι}
     (h : ∀ i ∈ s, μ i = μ' i) {f : (Π i, X i) → ℝ≥0∞} (hf : Measurable f)
