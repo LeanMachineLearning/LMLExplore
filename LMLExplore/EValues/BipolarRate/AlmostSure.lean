@@ -34,7 +34,8 @@ whole trajectory.
   a mixture over block lengths; the weights of `1, 2, …` add up to at most `1`
   (`ProbabilityTheory.sum_coverWeight_le_one`,
   `ProbabilityTheory.tsum_ofReal_coverWeight_succ_le_one`,
-  `ProbabilityTheory.tsum_ofReal_coverWeight_le_one`).
+  `ProbabilityTheory.tsum_ofReal_coverWeight_le_one`), and their logarithm is `o(n)`
+  (`ProbabilityTheory.tendsto_log_coverWeight_div_atTop`).
 
 ## Main statements
 
@@ -87,7 +88,7 @@ public section
 
 open MeasureTheory Filter
 open TauCeti.Probability (shift measurable_shift_iterate)
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -153,6 +154,24 @@ has weight `0`. -/
 lemma tsum_ofReal_coverWeight_le_one : ∑' k : ℕ, ENNReal.ofReal (coverWeight k) ≤ 1 := by
   rw [tsum_eq_zero_add' CompleteLattice.summable]
   simpa using tsum_ofReal_coverWeight_succ_le_one
+
+/-- The logarithm of the weight `coverWeight n = 1 / (n (n + 1))` is `o(n)`. -/
+lemma tendsto_log_coverWeight_div_atTop :
+    Tendsto (fun n : ℕ ↦ Real.log (coverWeight n) / n) atTop (𝓝 0) := by
+  have h1 : Tendsto (fun n : ℕ ↦ Real.log n / n) atTop (𝓝 0) := by
+    refine ((Real.tendsto_pow_log_div_mul_add_atTop 1 0 1 one_ne_zero).comp
+      tendsto_natCast_atTop_atTop).congr fun n ↦ ?_
+    simp
+  have h2 : Tendsto (fun n : ℕ ↦ Real.log ((n : ℝ) + 1) / n) atTop (𝓝 0) := by
+    refine ((Real.tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
+      (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)).congr fun n ↦ ?_
+    simp
+  have h := (h1.add h2).neg
+  rw [add_zero, neg_zero] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  rw [coverWeight_def, one_div, Real.log_inv, Real.log_mul (Nat.cast_ne_zero.2 hn) (by positivity)]
+  ring
 
 /-- The logarithm of the inverse weight of a block is at most `ε` times its length, for long
 blocks. -/
