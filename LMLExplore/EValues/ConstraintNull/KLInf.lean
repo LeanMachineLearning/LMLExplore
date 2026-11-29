@@ -56,6 +56,13 @@ logarithm of an e-variable, which Statlib's numeraire [LRR25] attains, and split
 * `ProbabilityTheory.klInf_constraintNull_eq_maxEPower`: the smallest relative entropy to the null
   is its largest e-power.
 * `ProbabilityTheory.klInf_constraintNull_eq_iSup_eintegral_log`: **the dual formula**.
+* `ProbabilityTheory.integrable_posLog_of_klInf_constraintNull_ne_top`: a finite
+  `klInf Q (constraintNull Φ)` gives the `Q`-integrability of `log⁺ |f|` for every `f ∈ Φ`, since
+  a member of the null at finite relative entropy integrates `f`
+  (`ProbabilityTheory.integrable_posLog_of_klIntegral_ne_top`) [EVR26, Note 20, Corollary].
+* `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_klInf_ne_top`,
+  `ProbabilityTheory.klInf_constraintNull_eq_iSup_eintegral_log_of_klInf_ne_top`: the dual formula
+  holds whenever `klInf` is finite, with no integrability assumption.
 
 ## References
 
@@ -449,5 +456,40 @@ theorem klInf_constraintNull_eq_iSup_eintegral_log (hg : ∀ i, Measurable (g i)
         ∫ᵉ x, ENNReal.log (ENNReal.ofReal (1 + ∑ i, (π i : ℝ) * g i x)) ∂Q := by
   rw [klInf_constraintNull_eq_maxEPower hg Q hQ,
     maxEPower_constraintNull_eq_iSup_eintegral_log hg Q]
+
+/-! ### When the smallest relative entropy is finite -/
+
+/-- **A finite smallest relative entropy needs logarithmic integrability**: for a finite measure
+`Q`, if `klInf Q (constraintNull Φ)` is finite, then `log⁺ |f|` is `Q`-integrable for every
+constraint `f ∈ Φ` [EVR26, Note 20, Corollary]. -/
+theorem integrable_posLog_of_klInf_constraintNull_ne_top {Φ : Set (𝓧 → ℝ)} {f : 𝓧 → ℝ}
+    [IsFiniteMeasure Q] (hf : f ∈ Φ) (hQ : klInf Q (constraintNull Φ) ≠ ⊤) :
+    Integrable (fun x ↦ Real.posLog (f x)) Q := by
+  obtain ⟨P, hP, hQP⟩ := klInf_lt_top_iff.1 hQ.lt_top
+  have := isProbabilityMeasure_of_mem_constraintNull hP
+  exact integrable_posLog_of_klIntegral_ne_top (integrable_of_mem_constraintNull hP hf) hQP.ne
+
+/-- **The smallest relative entropy is the largest e-power whenever it is finite**: for finitely
+many measurable constraints `g i` and a probability measure `Q`, if
+`klInf Q (constraintNull (range g))` is finite, then it is the largest e-power of the null under
+`Q`, with no integrability assumption [EVR26, Note 20, Corollary]. -/
+theorem klInf_constraintNull_eq_maxEPower_of_klInf_ne_top {κ : Type*} [Finite κ]
+    {g : κ → 𝓧 → ℝ} (hg : ∀ i, Measurable (g i)) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hQ : klInf Q (constraintNull (range g)) ≠ ⊤) :
+    klInf Q (constraintNull (range g)) = maxEPower Q (constraintNull (range g)) :=
+  klInf_constraintNull_eq_maxEPower hg Q fun i ↦
+    integrable_posLog_of_klInf_constraintNull_ne_top (mem_range_self i) hQ
+
+/-- **The dual formula holds whenever the smallest relative entropy is finite**: for finitely many
+measurable constraints `g i` and a probability measure `Q`, if `klInf Q (constraintNull (range g))`
+is finite, then it is the supremum of the expected logarithms under `Q` of the bets
+`1 + ∑ i, π i * g i`, with no integrability assumption [EVR26, Note 20, Corollary]. -/
+theorem klInf_constraintNull_eq_iSup_eintegral_log_of_klInf_ne_top (hg : ∀ i, Measurable (g i))
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : klInf Q (constraintNull (range g)) ≠ ⊤) :
+    klInf Q (constraintNull (range g)) =
+      ⨆ π ∈ constraintBets g,
+        ∫ᵉ x, ENNReal.log (ENNReal.ofReal (1 + ∑ i, (π i : ℝ) * g i x)) ∂Q :=
+  klInf_constraintNull_eq_iSup_eintegral_log hg Q fun i ↦
+    integrable_posLog_of_klInf_constraintNull_ne_top (mem_range_self i) hQ
 
 end ProbabilityTheory
