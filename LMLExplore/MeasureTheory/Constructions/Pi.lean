@@ -76,12 +76,18 @@ The product of `n` copies of the product of `k` copies of a σ-finite measure is
 blocks one after the other. The equivalence and its measure preservation are adapted from
 `blockEquiv` and `map_blockEquiv_pi` of `EValuesResearch/Results/PartitionRate.lean`, used in
 `EValuesResearch/Results/Envelopes.lean` (both at commit `83205cb`), in the paper project
-`RemyDegenne/evalues_research`, where the measures are probability measures.
+`RemyDegenne/evalues_research`, where the measures are probability measures. Likewise, the product
+of the products of `m` and of `n` copies of a σ-finite measure is the product of `m + n` copies,
+through the measurable equivalence `MeasurableEquiv.piFinAppend` that concatenates two tuples
+(`Fin.appendEquiv`); it replaces the splitting `RateComplements.blockSplit` of
+`EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the same paper project.
 
 ## Main definitions
 
 * `MeasurableEquiv.piFinProdFin X n k`: `n` blocks of `k` terms of `X` as one tuple of `n * k`
   terms.
+* `MeasurableEquiv.piFinAppend X m n`: a tuple of `m` terms followed by a tuple of `n` terms of
+  `X`, as one tuple of `m + n` terms.
 
 ## Main statements
 
@@ -122,6 +128,8 @@ blocks one after the other. The equivalence and its measure preservation are ada
   measurable maps `φ i` to finite types.
 * `MeasureTheory.measurePreserving_piFinProdFin`: `MeasurableEquiv.piFinProdFin` carries the
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
+* `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
+  of the products of `m` and of `n` copies of `μ` to the product of `m + n` copies.
 * `MeasureTheory.setLIntegral_eq_ite_of_ae_prefix`, `MeasureTheory.measure_eq_ite_of_ae_prefix`:
   under a measure that agrees almost surely with `ω` on the first `k` coordinates, the integral
   over, and the measure of, a set that only depends on these coordinates.
@@ -485,6 +493,47 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
   rw [MeasurableEquiv.map_apply, hpre, Measure.pi_pi]
   simp_rw [Measure.pi_pi]
   rw [← Fintype.prod_prod_type', ← finProdFinEquiv.prod_comp]
+
+/-- A tuple of `m` terms followed by a tuple of `n` terms, as one tuple of `m + n` terms:
+`Fin.appendEquiv` as a measurable equivalence. -/
+def _root_.MeasurableEquiv.piFinAppend (X : Type*) [MeasurableSpace X] (m n : ℕ) :
+    (Fin m → X) × (Fin n → X) ≃ᵐ (Fin (m + n) → X) where
+  toEquiv := Fin.appendEquiv m n
+  measurable_toFun := by
+    refine measurable_pi_iff.2 fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
+      simp only [Fin.appendEquiv_apply, Fin.append_left, Fin.append_right] <;> fun_prop
+  measurable_invFun := by
+    simp only [Fin.appendEquiv, Equiv.coe_fn_symm_mk]
+    fun_prop
+
+@[simp]
+lemma _root_.MeasurableEquiv.piFinAppend_apply {X : Type*} [MeasurableSpace X] {m n : ℕ}
+    (p : (Fin m → X) × (Fin n → X)) :
+    MeasurableEquiv.piFinAppend X m n p = Fin.append p.1 p.2 :=
+  (rfl)
+
+@[simp]
+lemma _root_.MeasurableEquiv.piFinAppend_symm_apply {X : Type*} [MeasurableSpace X] {m n : ℕ}
+    (x : Fin (m + n) → X) :
+    (MeasurableEquiv.piFinAppend X m n).symm x =
+      (fun i ↦ x (Fin.castAdd n i), fun i ↦ x (Fin.natAdd m i)) :=
+  (rfl)
+
+/-- `m` independent terms of law `μ` followed by `n` independent terms of law `μ` are `m + n`
+independent terms of law `μ`: `MeasurableEquiv.piFinAppend` carries the product of the products
+of `m` and of `n` copies of a σ-finite measure `μ` to the product of `m + n` copies. -/
+lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [SigmaFinite μ] (m n : ℕ) :
+    MeasurePreserving (MeasurableEquiv.piFinAppend X m n)
+      ((Measure.pi fun _ : Fin m ↦ μ).prod (Measure.pi fun _ : Fin n ↦ μ))
+      (Measure.pi fun _ ↦ μ) := by
+  refine ⟨(MeasurableEquiv.piFinAppend X m n).measurable, (Measure.pi_eq fun s hs ↦ ?_).symm⟩
+  have hpre : MeasurableEquiv.piFinAppend X m n ⁻¹' Set.univ.pi s =
+      (Set.univ.pi fun i ↦ s (Fin.castAdd n i)) ×ˢ Set.univ.pi fun i ↦ s (Fin.natAdd m i) := by
+    ext p
+    simp [Fin.forall_fin_add]
+  rw [MeasurableEquiv.map_apply, hpre, Measure.prod_prod]
+  simp only [Measure.pi_pi, Fin.prod_univ_add]
 
 variable {β : Type*} [MeasurableSpace β] {μ : Measure (ℕ → β)} {k : ℕ} {ω : ℕ → β}
   {s : Set (ℕ → β)}
