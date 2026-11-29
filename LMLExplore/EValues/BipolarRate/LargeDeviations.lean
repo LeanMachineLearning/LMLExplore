@@ -231,8 +231,8 @@ theorem nbhdUpperProb_le_exp (hT : ∀ P ∈ T, IsProbabilityMeasure P) (hg : �
     rw [EReal.coe_div, EReal.coe_natCast, EReal.div_lt_iff (by exact_mod_cast hm')
       (EReal.natCast_ne_top m), mul_comm]
     exact hb
-  have h := ofReal_exp_mul_measure_pi_le_one hg hC hbm (P := P) (a := fun i ↦ ∫ x, g i x ∂Q)
-    (ε := δ) (fun R hR hRg ↦ ?_) hm
+  have h := ofReal_exp_mul_measure_pi_le_one hg hC (P := P) (a := fun i ↦ ∫ x, g i x ∂Q)
+    (ε := δ) (c := b / m) (fun R hR hRg ↦ ?_) m
   · rw [show (m : ℝ) * (b / m) = b by field_simp] at h
     calc (b : EReal) = ENNReal.log (ENNReal.ofReal (Real.exp b)) := (ENNReal.log_ofReal_exp b).symm
     _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=

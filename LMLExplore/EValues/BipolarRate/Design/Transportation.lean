@@ -30,8 +30,8 @@ It is the Wald inequality with a design `𝔼_μ[log Y] ≤ designGrowth μ Λ (
 `designGrowth μ Λ` the growth of the designs proportional to a vector
 (`Bandits.ArrayModel.eintegral_log_le_designGrowth`), followed by the entropy bound
 `designGrowth μ Λ x ≤ ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`
-(`ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv`). On a finite space of observations the
-two bounds are equal (`ProbabilityTheory.designGrowth_eq_iInf_sum_mul_klDiv_of_finite`); on an
+(`ProbabilityTheory.designGrowth_le_weightedKLInf`). On a finite space of observations the
+two bounds are equal (`ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`); on an
 infinite one the bound by `designGrowth μ Λ` can be strictly smaller [EVR26, Note 41].
 
 ## Main statements
