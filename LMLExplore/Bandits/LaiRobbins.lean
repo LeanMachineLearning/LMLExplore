@@ -8,7 +8,7 @@ module
 public import LMLExplore.Bandits.InstanceDependentLowerBound
 public import LMLExplore.EValues.KLInf
 import LMLExplore.Bandits.BipolarRateLowerBound
-import LMLExplore.Data.EReal.Operations
+import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.CountablyGenerated
 
 /-!
@@ -277,7 +277,7 @@ theorem eventually_mul_log_le_integral_pullCount_of_isConsistent [DecidableEq α
         (fun b hb ↦ sub_iSup_le_gap (hνν' b hb) a) hp) ?_
   rw [himage, sigmaBipolarRate_eq_klInf _ fun Q (hQ : Q ∈ M a ∧ _) ↦ hM Q hQ.1,
     ← coe_dInf_eq_klInf fun Q hQ ↦ (hM Q hQ).measure_univ.trans measure_univ.symm]
-  exact EReal.coe_mul_coe_lt_one_of_ofReal_lt_inv hc
+  exact EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv hc
 
 /-- **Lai–Robbins lower bound** [LS, Theorem 16.2]. Let `M a` be a set of probability laws on `ℝ`
 for every arm `a`, and let `alg` be consistent over the unstructured class of the bandits `ν` with

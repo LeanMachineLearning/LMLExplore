@@ -56,7 +56,7 @@ sub-σ-algebra does not increase the bipolar rate (`ProbabilityTheory.bipolarRat
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
-  by AI agents: Note 47, *Regret constants for one-sided models*, Theorem 4′.
+  by AI agents: Note 47, *Regret constants for one-sided models*, Theorems 4 and 4′.
 -/
 
 public section

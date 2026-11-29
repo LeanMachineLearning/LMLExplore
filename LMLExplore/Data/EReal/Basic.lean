@@ -14,7 +14,7 @@ public import Mathlib.Basic.ENNReal.BigOperators
 
 Real numbers and values in `ℝ≥0∞` are compared in `EReal`: the bounds of a large deviation
 principle compare real exponents `r` with values of a rate function in `ℝ≥0∞`, and a bound on the
-time to reach a level compares real rates with an extended real rate. This file collects three
+time to reach a level compares real rates with an extended real rate. This file collects four
 such comparisons.
 
 * A real `r` below a finite sum `∑ a ∈ s, f a` of values in `ℝ≥0∞` splits into reals `g a` below
@@ -25,6 +25,8 @@ such comparisons.
 * The inverse `L.toENNReal⁻¹` of an extended real `L` is the infimum of the inverses `c⁻¹` of the
   reals `0 < c < L`. A bound `1 / c` on a time to reach a level, proved for every rate `c` below
   `L`, gives the bound `1 / L`.
+* A bound `c < 1 / x` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in `EReal`. This
+  turns a bound on the inverse of a rate into a bound on the rate.
 
 ## Main statements
 
@@ -38,6 +40,8 @@ such comparisons.
 * `EReal.coe_ennreal_ofReal_mul_lt_coe_iff`: `w * c < r ↔ c < r / w` for `w > 0`.
 * `EReal.le_inv_toENNReal_iff`: `x ≤ L.toENNReal⁻¹` if and only if `x ≤ c⁻¹` for every real
   `0 < c < L`.
+* `EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv`: if `ENNReal.ofReal c < x⁻¹` for a real `c`
+  and `x : ℝ≥0∞`, then `c x < 1` in `EReal`.
 -/
 
 public section
@@ -160,5 +164,17 @@ lemma le_inv_toENNReal_iff {x : ℝ≥0∞} {L : EReal} :
   refine (h c hc hcL').not_gt ?_
   rw [ENNReal.ofReal_inv_of_pos hc]
   exact ENNReal.inv_lt_iff_inv_lt.1 hxc
+
+/-- A bound `ENNReal.ofReal c < x⁻¹` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in
+`EReal`. The converse fails for `c ≤ 0` and `x = ∞`. -/
+theorem coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv {c : ℝ} {x : ℝ≥0∞}
+    (h : ENNReal.ofReal c < x⁻¹) : (c : EReal) * x < 1 := by
+  rcases le_or_gt c 0 with hc | hc
+  · exact (mul_nonpos_iff.2 (.inr ⟨EReal.coe_nonpos.2 hc, coe_ennreal_nonneg x⟩)).trans_lt
+      zero_lt_one
+  have h1 : ENNReal.ofReal c * x < 1 := by
+    rwa [← ENNReal.lt_div_iff_mul_lt (.inr ENNReal.ofReal_ne_top) (.inr (by simp [hc])), one_div]
+  rw [← max_eq_left hc.le, ← coe_ennreal_ofReal, ← coe_ennreal_mul, ← coe_ennreal_one]
+  exact coe_ennreal_lt_coe_ennreal_iff.2 h1
 
 end EReal
