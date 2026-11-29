@@ -135,11 +135,7 @@ theorem designGrowth_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → 
     exact hq.le
   set r : α → ℕ := proportionalDesign x 0 q
   have hr_ge (a : α) : (q : ℝ≥0∞) * x a ≤ r a := by
-    by_cases hx : x a = 0
-    · simp [hx]
-    · have := le_proportionalDesign (ε := 0) (m := q) hx
-      rw [add_zero] at this
-      exact_mod_cast this
+    exact_mod_cast mul_le_proportionalDesign x 0 q a
   -- the bipolar rate of the tables of `r` exceeds `q ℓ`
   have hbr : ((q * ℓ : ℝ) : EReal) <
       bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by

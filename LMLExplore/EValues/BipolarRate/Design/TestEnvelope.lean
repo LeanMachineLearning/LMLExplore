@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
+import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.InformationTheory.KullbackLeibler.Pi
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
@@ -401,16 +402,10 @@ lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → M
     (x : α → ℝ≥0) (η : ℝ≥0) (m : ℕ) :
     (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x ≤
       ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) := by
-  rcases eq_or_ne m 0 with rfl | hm
-  · simp
-  refine le_iInf₂ fun κ hκ ↦ ?_
-  calc (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x
-  _ ≤ m * weightedKLInf κ Λ x := by
-    gcongr
-    exact iInf₂_le κ hκ
-  _ = weightedKLInf κ Λ ((m : ℝ≥0) • x) := by
-    rw [weightedKLInf_smul (Nat.cast_ne_zero.2 hm), ENNReal.coe_natCast]
-  _ ≤ _ := weightedKLInf_mono fun a ↦ mul_le_proportionalDesign x η m a
+  refine le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans ?_
+  rw [weightedKLInf_def, weightedKLInf_def]
+  exact ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul fun a ↦ by
+    exact_mod_cast mul_le_proportionalDesign x η m a
 
 /-- The lower bound on the growth of the designs for one box: if the box `testBox F q ε` of
 measurable test functions, integrable under the instances of `Λ`, is around `μ`, then
