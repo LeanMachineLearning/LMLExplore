@@ -27,14 +27,13 @@ Every basic neighbourhood of `volume` contains a member of the null
 (`ProbabilityTheory.exists_coset_mixture_forall_abs_integral_sub_le`), so the upper probability
 under the null that the empirical measure of `m` single observations lies in a given basic
 neighbourhood of `volume` tends to one: it does not decay. The bipolar rate is `log (1 / ε)`
-(`ProbabilityTheory.bipolarRate_coset_mixtures`), which is positive for `ε < 1`.
+(`ProbabilityTheory.bipolarRate_coset_mixtures`), which is positive for `ε < 1`
+(`ProbabilityTheory.bipolarRate_coset_mixtures_pos`).
 
 ## Main statements
 
 * `ProbabilityTheory.tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one`: for the coset null,
   the upper probability of every basic neighbourhood of Lebesgue measure tends to one.
-* `ProbabilityTheory.bipolarRate_coset_mixtures_pos`: for `ε < 1`, the bipolar rate of the coset
-  null at Lebesgue measure is positive.
 
 ## Implementation notes
 
@@ -67,7 +66,8 @@ Note 19]. For `ε ≤ 1`, finitely many bounded measurable functions `g i` on th
 uniform on a finite coset `x₀ + (1 / N) ℤ`, that the empirical averages of the `g i` over `m`
 observations are within `δ` of their integrals under Lebesgue measure tends to one, although the
 bipolar rate of the null at Lebesgue measure is `log (1 / ε)`
-(`ProbabilityTheory.bipolarRate_coset_mixtures`). -/
+(`ProbabilityTheory.bipolarRate_coset_mixtures`), positive for `ε < 1`
+(`ProbabilityTheory.bipolarRate_coset_mixtures_pos`). -/
 theorem tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one (hε : ε ≤ 1) {k : ℕ}
     {g : Fin k → UnitAddCircle → ℝ} (hg : ∀ i, Measurable (g i))
     (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C) {δ : ℝ} (hδ : 0 < δ) :
@@ -79,14 +79,5 @@ theorem tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one (hε : ε ≤ 1) {k 
   exact tendsto_nbhdUpperProb_atTop_nhds_one
     (fun _ hP' ↦ (isProbabilityMeasure_of_mem_coset_mixtures hε hP').measure_univ.le) hP hg hgb
     (half_lt_self hδ) hPg
-
-/-- **The bipolar rate of the coset null is positive** [EVR26, Note 19]: for `ε < 1`, the bipolar
-rate at Lebesgue measure on the circle of the null of the mixtures `(1 - ε) U + ε volume`, with
-`U` uniform on a finite coset `x₀ + (1 / N) ℤ`, is positive. It is `log (1 / ε)`
-(`ProbabilityTheory.bipolarRate_coset_mixtures`), infinite for `ε = 0`. -/
-theorem bipolarRate_coset_mixtures_pos (hε : ε < 1) :
-    0 < bipolarRate volume {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
-      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)} := by
-  rwa [bipolarRate_coset_mixtures hε.le, ENNReal.zero_lt_log_iff, ENNReal.one_lt_inv]
 
 end ProbabilityTheory
