@@ -207,6 +207,15 @@ lemma isProbabilityMeasure_coset_mixture (hε : ε ≤ 1) (x₀ : UnitAddCircle)
   have := isProbabilityMeasure_uniformOn (UnitAddCircle.finite_coset x₀ N) ⟨x₀, by simp⟩
   exact ⟨by simp [tsub_add_cancel_of_le hε]⟩
 
+/-- The members of the coset null `{(1 - ε) U + ε volume}`, with `U` uniform on a coset
+`x₀ + (1 / N) ℤ` of the circle, are probability measures. -/
+lemma isProbabilityMeasure_of_mem_coset_mixtures (hε : ε ≤ 1) {P : Measure UnitAddCircle}
+    (hP : P ∈ {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)}) :
+    IsProbabilityMeasure P := by
+  obtain ⟨x₀, N, rfl⟩ := hP
+  exact isProbabilityMeasure_coset_mixture hε x₀ N
+
 /-- For `N = 1`, the coset `x₀ + ℤ` of the circle is the point `x₀`. -/
 private lemma uniformOn_coset_one (x₀ : UnitAddCircle) :
     uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples ((((1 : ℕ) : ℝ)⁻¹ : ℝ) : UnitAddCircle)} =
@@ -231,9 +240,8 @@ theorem maxLogGrowth_one_coset_mixtures_eq_zero (hε : ε ≤ 1) :
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume |
       (x₀ : UnitAddCircle) (N : ℕ)} 1 = 0 := by
   rw [maxLogGrowth_one]
-  refine maxEPower_eq_zero_of_mem_effectiveSet (by
-    rintro _ ⟨x, N, rfl⟩
-    exact (isProbabilityMeasure_coset_mixture hε x N).measure_univ.le) fun X hX ↦ ?_
+  refine maxEPower_eq_zero_of_mem_effectiveSet (fun P hP ↦
+    (isProbabilityMeasure_of_mem_coset_mixtures hε hP).measure_univ.le) fun X hX ↦ ?_
   set c := ∫⁻ x, X x ∂(volume : Measure UnitAddCircle)
   -- Lebesgue measure is the average over `x` of the members `(1 - ε) δ_x + ε volume`
   have hx (x : UnitAddCircle) : (1 - ε) * X x + ε * c ≤ 1 := by
@@ -273,9 +281,8 @@ theorem bipolarRate_coset_mixtures (hε : ε ≤ 1) :
       (x₀ : UnitAddCircle) (N : ℕ)} = ENNReal.log ε⁻¹ := by
   set S := {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)}
-  have hS : ∀ P ∈ S, IsProbabilityMeasure P := by
-    rintro _ ⟨x₀, N, rfl⟩
-    exact isProbabilityMeasure_coset_mixture hε x₀ N
+  have hS : ∀ P ∈ S, IsProbabilityMeasure P := fun P hP ↦
+    isProbabilityMeasure_of_mem_coset_mixtures hε hP
   have hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle := by
     rintro _ ⟨x₀, N, rfl⟩
     refine ⟨{x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}, ?_,

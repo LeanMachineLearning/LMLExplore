@@ -9,9 +9,9 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Probability.UniformOn
 public import Mathlib.Topology.ContinuousMap.Bounded.Basic
 import LMLExplore.Analysis.Normed.Group.AddCircle
-import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.Set
+import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Order.Group.Lattice
 import TauCeti.MeasureTheory.Measure.Haar.UnitAddTorus
 
@@ -35,6 +35,8 @@ is a contraction of `L¹`.
 * `UnitAddCircle.uniformOn_coset_add_intCast_div`: it depends only on the coset.
 * `UnitAddCircle.exists_forall_abs_integral_uniformOn_coset_sub_le`: for a bounded continuous
   function, the coset averages tend to the integral against Lebesgue measure, uniformly in `x₀`.
+* `UnitAddCircle.integral_integral_uniformOn_coset`: the average over the base points of the
+  coset averages of an integrable function is its integral.
 * `UnitAddCircle.integral_abs_integral_uniformOn_coset_le`: the coset averages are a contraction
   of `L¹`.
 -/
@@ -140,6 +142,27 @@ theorem uniformOn_coset_add_intCast_div (x₀ : UnitAddCircle) (N : ℕ) (m : �
   rw [sub_add_eq_sub_sub, sub_eq_add_neg (x - x₀)]
   exact AddSubgroup.add_mem_cancel_right _ (neg_mem hc)
 
+/-- For `N ≠ 0`, the average of an integrable function on the coset `x₀ + (1 / N) ℤ` of the circle
+is an integrable function of the base point `x₀`. -/
+theorem integrable_integral_uniformOn_coset {f : UnitAddCircle → ℝ}
+    (hf : Integrable f volume) {N : ℕ} (hN : N ≠ 0) :
+    Integrable (fun x₀ ↦ ∫ x, f x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}) (volume : Measure UnitAddCircle) := by
+  simp_rw [integral_uniformOn_coset _ _ hN]
+  exact (integrable_finsetSum _ fun j _ ↦ hf.comp_add_right _).const_mul _
+
+/-- For `N ≠ 0`, the average over the base points `x₀` of the averages of an integrable function
+`f` on the cosets `x₀ + (1 / N) ℤ` of the circle is the integral of `f`: each shift of `f` has the
+same integral. -/
+theorem integral_integral_uniformOn_coset {f : UnitAddCircle → ℝ}
+    (hf : Integrable f volume) {N : ℕ} (hN : N ≠ 0) :
+    ∫ x₀, ∫ x, f x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} = ∫ x, f x := by
+  simp_rw [integral_uniformOn_coset _ _ hN]
+  rw [integral_const_mul, integral_finsetSum _ fun j _ ↦ hf.comp_add_right _]
+  simp_rw [integral_add_right_eq_self f]
+  simp [hN]
+
 /-- **Uniform Riemann sums on the cosets of the circle.** For a bounded continuous function `h`
 on the circle and `η > 0`, for every large `N` the average of `h` on every coset `x₀ + (1 / N) ℤ`
 is within `η` of its integral against Lebesgue measure. -/
@@ -157,20 +180,9 @@ theorem exists_forall_abs_integral_uniformOn_coset_sub_le (h : UnitAddCircle →
     rw [div_lt_iff₀ hδ] at h1
     rw [div_lt_iff₀ (by positivity)]
     nlinarith
-  have hint (c : UnitAddCircle) : Integrable (fun y ↦ h (y + c)) (volume : Measure UnitAddCircle) :=
-    .of_bound (h.continuous.comp (continuous_id.add continuous_const)).aestronglyMeasurable ‖h‖
-      (.of_forall fun y ↦ h.norm_coe_le_norm _)
   -- the average over the base points of the coset averages is the integral
-  have hTint : Integrable (fun y ↦ ∫ x, h x ∂uniformOn {x | x - y ∈ AddSubgroup.zmultiples
-      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}) (volume : Measure UnitAddCircle) := by
-    simp_rw [integral_uniformOn_coset _ _ hN0.ne']
-    exact (integrable_finsetSum _ fun j _ ↦ hint _).const_mul _
-  have hmean : ∫ y, (∫ x, h x ∂uniformOn {x | x - y ∈ AddSubgroup.zmultiples
-      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}) = ∫ x, h x := by
-    simp_rw [integral_uniformOn_coset _ _ hN0.ne']
-    rw [integral_const_mul, integral_finsetSum _ fun j _ ↦ hint _]
-    simp_rw [integral_add_right_eq_self (fun x ↦ h x)]
-    simp [hN'.ne']
+  have hTint := integrable_integral_uniformOn_coset (h.integrable volume) hN0.ne'
+  have hmean := integral_integral_uniformOn_coset (h.integrable volume) hN0.ne'
   -- two coset averages are within `η`
   have hpt (y : UnitAddCircle) :
       ‖∫ x, h x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} -
@@ -210,40 +222,20 @@ theorem exists_forall_abs_integral_uniformOn_coset_sub_le (h : UnitAddCircle →
     norm_integral_le_of_norm_le_const (.of_forall hpt)
   _ = η := by rw [probReal_univ, mul_one]
 
-/-- For `N ≠ 0`, the average of a bounded measurable function on the coset `x₀ + (1 / N) ℤ` of the
-circle is an integrable function of the base point `x₀`. -/
-theorem integrable_integral_uniformOn_coset {f : UnitAddCircle → ℝ} (hf : Measurable f)
-    {C : ℝ} (hC : ∀ x, |f x| ≤ C) {N : ℕ} (hN : N ≠ 0) :
-    Integrable (fun x₀ ↦ ∫ x, f x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
-      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}) (volume : Measure UnitAddCircle) := by
-  simp_rw [integral_uniformOn_coset _ _ hN]
-  exact (integrable_finsetSum _ fun j _ ↦
-    LMLExplore.integrable_of_abs_le (hf.comp (measurable_add_const _)) (fun y ↦ hC _) _).const_mul _
-
-/-- **The coset averages are a contraction of `L¹`**: for `N ≠ 0` and a bounded measurable `f`,
-the integral over the base points `x₀` of the absolute value of the average of `f` on the coset
+/-- **The coset averages are a contraction of `L¹`**: for `N ≠ 0` and an integrable `f`, the
+integral over the base points `x₀` of the absolute value of the average of `f` on the coset
 `x₀ + (1 / N) ℤ` of the circle is at most the integral of `|f|`. -/
-theorem integral_abs_integral_uniformOn_coset_le {f : UnitAddCircle → ℝ} (hf : Measurable f)
-    {C : ℝ} (hC : ∀ x, |f x| ≤ C) {N : ℕ} (hN : N ≠ 0) :
+theorem integral_abs_integral_uniformOn_coset_le {f : UnitAddCircle → ℝ}
+    (hf : Integrable f volume) {N : ℕ} (hN : N ≠ 0) :
     ∫ x₀, |∫ x, f x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}| ≤ ∫ x, ‖f x‖ := by
-  have hN' : (0 : ℝ) < N := Nat.cast_pos.2 (Nat.pos_of_ne_zero hN)
-  have hint (c : UnitAddCircle) :
-      Integrable (fun y ↦ |f (y + c)|) (volume : Measure UnitAddCircle) :=
-    LMLExplore.integrable_of_abs_le (hf.comp (measurable_add_const _)).abs
-      (fun y ↦ by rw [abs_abs]; exact hC _) _
   calc ∫ x₀, |∫ x, f x ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
         (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}|
-  _ ≤ ∫ x₀, (N : ℝ)⁻¹ * ∑ j ∈ Finset.range N,
-      |f (x₀ + (((j : ℝ) / (N : ℝ) : ℝ) : UnitAddCircle))| := by
-    refine integral_mono (integrable_integral_uniformOn_coset hf hC hN).abs
-      ((integrable_finsetSum _ fun j _ ↦ hint _).const_mul _) fun x₀ ↦ ?_
-    rw [integral_uniformOn_coset _ _ hN, abs_mul, abs_inv, Nat.abs_cast]
-    gcongr
-    exact Finset.abs_sum_le_sum_abs _ _
+  _ ≤ ∫ x₀, ∫ x, |f x| ∂uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+        (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} :=
+    integral_mono (integrable_integral_uniformOn_coset hf hN).abs
+      (integrable_integral_uniformOn_coset hf.abs hN) fun _ ↦ abs_integral_le_integral_abs
   _ = ∫ x, ‖f x‖ := by
-    rw [integral_const_mul, integral_finsetSum _ fun j _ ↦ hint _]
-    simp_rw [integral_add_right_eq_self (fun x ↦ |f x|)]
-    simp [hN'.ne', Real.norm_eq_abs]
+    simp_rw [integral_integral_uniformOn_coset hf.abs hN, Real.norm_eq_abs]
 
 end UnitAddCircle

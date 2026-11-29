@@ -67,7 +67,7 @@ A basic neighbourhood of `Q` meets the finite-support null at the mixture of `Q`
 `Q` by a measurable map with finite range along which the statistics of the neighbourhood move by
 less than its tolerance
 (`MeasureTheory.exists_measurable_finite_range_forall_abs_integral_map_sub_le`).
-For the coset null, the average `T_N f (x₀)` of a bounded measurable `f` on the coset
+For the coset null, the average `T_N f (x₀)` of an integrable `f` on the coset
 `x₀ + (1 / N) ℤ` is a contraction of `L¹(volume)` in `f`
 (`UnitAddCircle.integral_abs_integral_uniformOn_coset_le`), and tends to `∫ f` uniformly in `x₀`
 for a continuous `f` (`UnitAddCircle.exists_forall_abs_integral_uniformOn_coset_sub_le`); with
@@ -111,27 +111,20 @@ theorem tauEnvelope_klInf_finitelySupported_mixtures_eq_zero [MeasurableSingleto
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hε : ε ≤ 1) :
     tauEnvelope (fun R ↦ klInf R {(1 - ε) • F + ε • Q | (F : Measure 𝓧)
       (_ : IsProbabilityMeasure F) (_ : ∃ s : Set 𝓧, s.Finite ∧ F sᶜ = 0)}) Q = 0 := by
-  set S := {(1 - ε) • F + ε • Q | (F : Measure 𝓧) (_ : IsProbabilityMeasure F)
-    (_ : ∃ s : Set 𝓧, s.Finite ∧ F sᶜ = 0)}
-  have hS : ∀ P ∈ S, IsProbabilityMeasure P := fun P hP ↦
-    isProbabilityMeasure_of_mem_finitelySupported_mixtures hε hP
-  refine le_antisymm (tauEnvelope_le_iff.2 fun k g hg hgb δ hδ ↦ ?_)
-    ((maxEPower_nonneg Q fun P hP ↦ (hS P hP).measure_univ.le).trans
-      (maxEPower_le_tauEnvelope_klInf Q S hS))
+  refine tauEnvelope_klInf_eq_zero_of_forall_exists_mem Q _
+    (fun _ hP ↦ isProbabilityMeasure_of_mem_finitelySupported_mixtures hε hP)
+    fun k g hg hgb δ hδ ↦ ?_
   -- the image of `Q` by a map with finite range along which the `g i` move by less than `δ`
   obtain ⟨s, hs, hsf, hsg⟩ :=
     exists_measurable_finite_range_forall_abs_integral_map_sub_le hg hgb hδ Q
   have hF : Q.map s (Set.range s)ᶜ = 0 := by
     rw [Measure.map_apply hs hsf.measurableSet.compl, Set.preimage_compl, Set.preimage_range,
       Set.compl_univ, measure_empty]
-  have hP : (1 - ε) • Q.map s + ε • Q ∈ S := ⟨Q.map s, inferInstance, ⟨_, hsf, hF⟩, rfl⟩
-  have := hS _ hP
-  refine (tauNbhdInf_le this fun i ↦ ?_).trans ((klInf_le_klIntegral hP).trans ?_)
-  · obtain ⟨C, hC⟩ := hgb i
-    exact LMLExplore.abs_integral_mixture_sub_le hε (LMLExplore.integrable_of_abs_le (hg i) hC _)
-      (LMLExplore.integrable_of_abs_le (hg i) hC _)
-      ((hsg i).trans_eq (by rw [probReal_univ, mul_one]))
-  · rw [klIntegral_eq_klDiv rfl, klDiv_self, EReal.coe_ennreal_zero]
+  refine ⟨_, ⟨Q.map s, inferInstance, ⟨_, hsf, hF⟩, rfl⟩, fun i ↦ ?_⟩
+  obtain ⟨C, hC⟩ := hgb i
+  exact LMLExplore.abs_integral_mixture_sub_le hε (LMLExplore.integrable_of_abs_le (hg i) hC _)
+    (LMLExplore.integrable_of_abs_le (hg i) hC _)
+    ((hsg i).trans_eq (by rw [probReal_univ, mul_one]))
 
 /-- **The Donsker–Varadhan bound against the finite-support null.** For `t ≥ 0` and a
 probability measure `R` whose atoms all lie in a set `C`, the smallest relative entropy from `R`
@@ -289,14 +282,6 @@ private lemma coset_mixtures_subset_finitelySupported_mixtures (ε : ℝ≥0∞)
   exact ⟨_, isProbabilityMeasure_uniformOn hfin ⟨x₀, by simp⟩,
     ⟨_, hfin, (uniformOn_eq_zero_iff hfin).2 (Set.inter_compl_self _)⟩, rfl⟩
 
-/-- The members of the coset null are probability measures. -/
-private lemma isProbabilityMeasure_of_mem_coset_mixtures (hε : ε ≤ 1) {P : Measure UnitAddCircle}
-    (hP : P ∈ {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
-      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)}) :
-    IsProbabilityMeasure P := by
-  obtain ⟨x₀, N, rfl⟩ := hP
-  exact isProbabilityMeasure_coset_mixture hε x₀ N
-
 /-- **Every basic neighbourhood of Lebesgue measure meets the coset null** [EVR26, Note 19]. For
 `ε ≤ 1`, finitely many bounded measurable functions `g i` on the circle and `δ > 0`, some mixture
 `P = (1 - ε) U + ε volume`, with `U` uniform on a finite coset `x₀ + (1 / N) ℤ`, has
@@ -325,20 +310,16 @@ theorem exists_coset_mixture_forall_abs_integral_sub_le (hε : ε ≤ 1) {k : �
   -- a coset where every `g i - h i` has a small average
   set F : UnitAddCircle → ℝ := fun x₀ ↦ ∑ i, |∫ x, (g i x - h i x) ∂uniformOn
     {x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}| with hF_def
-  have hgh_meas (i : Fin k) : Measurable fun x ↦ g i x - h i x :=
-    (hg i).sub (h i).continuous.measurable
-  have hgh_bdd (i : Fin k) (x : UnitAddCircle) : |g i x - h i x| ≤ C i + ‖h i‖ :=
-    (abs_sub _ _).trans (add_le_add (hC i x) ((Real.norm_eq_abs _).symm.trans_le
-      ((h i).norm_coe_le_norm x)))
+  have hgh (i : Fin k) : Integrable (fun x ↦ g i x - h i x) (volume : Measure UnitAddCircle) :=
+    (hgi i).sub ((h i).integrable _)
   have hFint (i : Fin k) :=
-    (UnitAddCircle.integrable_integral_uniformOn_coset (hgh_meas i) (hgh_bdd i) hN.ne').abs
+    (UnitAddCircle.integrable_integral_uniformOn_coset (hgh i) hN.ne').abs
   have hFle : ∫ x₀, F x₀ ≤ δ / 4 := by
     rw [hF_def, integral_finsetSum _ fun i _ ↦ hFint i]
     calc ∑ i, ∫ x₀, |∫ x, (g i x - h i x) ∂uniformOn
           {x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}|
     _ ≤ ∑ _i : Fin k, η := Finset.sum_le_sum fun i _ ↦
-        (UnitAddCircle.integral_abs_integral_uniformOn_coset_le (hgh_meas i) (hgh_bdd i)
-          hN.ne').trans (hh i)
+        (UnitAddCircle.integral_abs_integral_uniformOn_coset_le (hgh i) hN.ne').trans (hh i)
     _ = k * η := by simp
     _ ≤ δ / 4 := by
       rw [hη_def]
@@ -375,15 +356,10 @@ neighbourhood sense for `ε < 1`, although the bipolar rate equals it
 theorem tauEnvelope_klInf_coset_mixtures_eq_zero (hε : ε ≤ 1) :
     tauEnvelope (fun R ↦ klInf R {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)})
-      volume = 0 := by
-  have hS := fun P hP ↦ isProbabilityMeasure_of_mem_coset_mixtures (P := P) hε hP
-  refine le_antisymm (tauEnvelope_le_iff.2 fun k g hg hgb δ hδ ↦ ?_)
-    ((maxEPower_nonneg _ fun P hP ↦ (hS P hP).measure_univ.le).trans
-      (maxEPower_le_tauEnvelope_klInf _ _ hS))
-  obtain ⟨P, hP, hPg⟩ := exists_coset_mixture_forall_abs_integral_sub_le hε hg hgb hδ
-  have := hS P hP
-  refine (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans ?_)
-  rw [klIntegral_eq_klDiv rfl, klDiv_self, EReal.coe_ennreal_zero]
+      volume = 0 :=
+  tauEnvelope_klInf_eq_zero_of_forall_exists_mem _ _
+    (fun _ hP ↦ isProbabilityMeasure_of_mem_coset_mixtures hε hP)
+    fun _ _ hg hgb _ hδ ↦ exists_coset_mixture_forall_abs_integral_sub_le hε hg hgb hδ
 
 /-- **The sequential envelope of the coset null is `log (1 / ε)`** [EVR26, Note 19]: the
 smallest relative entropy to the coset null is lower semicontinuous at Lebesgue measure in the
