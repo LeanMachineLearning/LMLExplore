@@ -49,6 +49,9 @@ admissible model with a single correct answer at which the sequence determines `
   of the answer `j` is at most `D*(θ, ¬j)` at every model `θ`.
 * `LMLExplore.Identification.IdentTask.IsExpert.expertValue_nonpos`: the value of an expert of the
   answer `j` is at most `0` at the alternatives to `j`.
+* `LMLExplore.Identification.IdentTask.isExpert_toReal_log`: the logarithm of an e-variable of one
+  table against the alternatives to `j`, bounded below by a positive constant and above by a
+  finite one, is an expert of the answer `j`.
 * `LMLExplore.Identification.IdentTask.determinesDesignRate_iff_forall_lt`: a sequence of experts
   determines `D*` at `θ` for `i` exactly when every real below `D*(θ, ¬i)` is below the value at
   `θ` of one of its experts of the answer `i`.
@@ -75,6 +78,7 @@ the model itself, a form of Jensen's inequality.
 public section
 
 open MeasureTheory ProbabilityTheory InformationTheory
+open scoped ENNReal
 
 namespace LMLExplore.Identification.IdentTask
 
@@ -195,6 +199,37 @@ theorem isExpert_zero (task : IdentTask α Θ ℐ 𝓨) (j : ℐ) (hS : S ≠ 0)
   measurable := measurable_const
   bounded := ⟨0, fun _ ↦ by simp⟩
   lintegral_exp_le_one θ _ := by simp
+
+/-- **The logarithm of a bounded e-variable is an expert.** Let `X` be an e-variable of the tables
+of a design `S ≠ 0` for the laws of the tables at the alternatives to the answer `j`, with
+`δ ≤ X ≤ C` for constants `δ ≠ 0` and `C ≠ ∞`. Then `(j, S, log X)` is an expert, with the
+logarithm taken in `ℝ`. -/
+theorem isExpert_toReal_log {X : ((Σ a, Fin (S a)) → 𝓨) → ℝ≥0∞} (hS : S ≠ 0)
+    (hX : IsEVar X ((fun ν ↦ designLaw ν S) '' ((fun θ' a ↦ task.ν θ' a) '' task.alt j)))
+    {δ C : ℝ≥0∞} (hδ : δ ≠ 0) (hC : C ≠ ∞) (hδX : ∀ y, δ ≤ X y) (hXC : ∀ y, X y ≤ C) :
+    task.IsExpert j S fun y ↦ (ENNReal.log (X y)).toReal where
+  shape_ne_zero := hS
+  measurable := measurable_ereal_toReal.comp (ENNReal.measurable_log.comp hX.measurable)
+  bounded := by
+    refine ⟨|(ENNReal.log δ).toReal| + |(ENNReal.log C).toReal|, fun y ↦ ?_⟩
+    have hX0 : X y ≠ 0 := (lt_of_lt_of_le (pos_iff_ne_zero.2 hδ) (hδX y)).ne'
+    have hXtop : X y ≠ ∞ := ((hXC y).trans_lt hC.lt_top).ne
+    -- `log δ ≤ log X ≤ log C`, all finite
+    have h1 := EReal.toReal_le_toReal (ENNReal.log_monotone (hδX y)) (by simpa using hδ)
+      (by simpa using hXtop)
+    have h2 := EReal.toReal_le_toReal (ENNReal.log_monotone (hXC y)) (by simpa using hX0)
+      (by simpa using hC)
+    rw [abs_le]
+    constructor <;> linarith [neg_abs_le (ENNReal.log δ).toReal,
+      le_abs_self (ENNReal.log C).toReal, abs_nonneg (ENNReal.log δ).toReal,
+      abs_nonneg (ENNReal.log C).toReal]
+  lintegral_exp_le_one θ hθ := by
+    have h (y : (Σ a, Fin (S a)) → 𝓨) : ENNReal.ofReal (Real.exp (ENNReal.log (X y)).toReal) =
+        X y :=
+      ENNReal.ofReal_exp_toReal_log (lt_of_lt_of_le (pos_iff_ne_zero.2 hδ) (hδX y)).ne'
+        ((hXC y).trans_lt hC.lt_top).ne
+    simp_rw [h]
+    exact hX.lintegral_le_one ⟨_, ⟨θ, hθ, rfl⟩, rfl⟩
 
 /-- The value of the function `0` is `0` at every model. -/
 @[simp]

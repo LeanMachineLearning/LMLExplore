@@ -69,7 +69,11 @@ the designs proportional to `x`.
 * `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent`: the e-variable
   `1/2 + (1/2) e^c 𝟙_A` of the event of a box on the table of a design, from
   `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator`.
-* `ProbabilityTheory.tendsto_designLaw_testBoxEvent`: the law of large numbers on the tables.
+* `ProbabilityTheory.tendsto_designLaw_testBoxEvent`: the law of large numbers on the tables;
+  `ProbabilityTheory.tendsto_designLaw_testBoxEvent_proportionalDesign`: along the designs
+  proportional to a vector.
+* `ProbabilityTheory.IsTestBoxAround.exists_rat`: a box around `μ` contains a box around `μ` with
+  rational centres and radius.
 
 ## Implementation notes
 
@@ -141,6 +145,36 @@ structure IsTestBoxAround (F : α → Finset (𝓧 → ℝ)) (q : α → (𝓧 �
 lemma IsTestBoxAround.mem_testBox (hV : IsTestBoxAround F q ε μ) : μ ∈ testBox F q ε :=
   fun a ↦ ⟨hV.isProbabilityMeasure a, fun _ hg ↦ ⟨hV.integrable hg, (hV.abs_sub_lt hg).le⟩⟩
 
+/-- **Boxes with rational centres and radius.** A box around `μ` contains a box around `μ` with
+the same test functions, rational centres and a rational radius. -/
+theorem IsTestBoxAround.exists_rat [Finite α] (hV : IsTestBoxAround F q ε μ) :
+    ∃ (r : α → (𝓧 → ℝ) → ℚ) (δ : ℚ), IsTestBoxAround F (fun a g ↦ r a g) δ μ ∧
+      testBox F (fun a g ↦ r a g) δ ⊆ testBox F q ε := by
+  -- a positive rational radius `δ` below half the slack of every inequality of the box at `μ`
+  have hev : ∀ᶠ δ in 𝓝[>] (0 : ℝ), ∀ a, ∀ g ∈ F a, 2 * δ < ε - |∫ y, g y ∂(μ a) - q a g| := by
+    have h : Tendsto (fun δ : ℝ ↦ 2 * δ) (𝓝[>] 0) (𝓝 0) := by
+      simpa using tendsto_nhdsWithin_of_tendsto_nhds ((continuous_const_mul (2 : ℝ)).tendsto 0)
+    exact eventually_all.2 fun a ↦ (eventually_all_finset _).2 fun g hg ↦
+      h.eventually (gt_mem_nhds (sub_pos.2 (hV.abs_sub_lt hg)))
+  obtain ⟨u, hu, hus⟩ := mem_nhdsGT_iff_exists_Ioo_subset.1 hev
+  obtain ⟨δ, hδ0, hδu⟩ := exists_rat_btwn hu
+  have hδ := hus ⟨hδ0, hδu⟩
+  -- rational centres within `δ` of the integrals under `μ`
+  have hr (a : α) (g : 𝓧 → ℝ) : ∃ r : ℚ, |∫ y, g y ∂(μ a) - r| < δ := by
+    obtain ⟨r, hr1, hr2⟩ := exists_rat_btwn
+      (by linarith : ∫ y, g y ∂(μ a) - δ < ∫ y, g y ∂(μ a) + δ)
+    exact ⟨r, abs_sub_lt_iff.2 ⟨by linarith, by linarith⟩⟩
+  choose r hr using hr
+  refine ⟨r, δ, ⟨hV.isProbabilityMeasure, hV.integrable, fun a g _ ↦ hr a g⟩, fun κ hκ ↦ ?_⟩
+  rw [ProbabilityTheory.mem_testBox] at hκ ⊢
+  refine fun a ↦ ⟨(hκ a).1, fun g hg ↦ ⟨((hκ a).2 g hg).1, ?_⟩⟩
+  -- the triangle inequality through the integral under `μ`
+  have h1 := ((hκ a).2 g hg).2
+  have h2 := abs_sub_le (∫ y, g y ∂(κ a)) (r a g) (∫ y, g y ∂(μ a))
+  have h3 := abs_sub_le (∫ y, g y ∂(κ a)) (∫ y, g y ∂(μ a)) (q a g)
+  rw [abs_sub_comm (r a g : ℝ)] at h2
+  linarith [hr a g, hδ a g hg]
+
 /-- The event of the table of the design `n` that, for every source `a` that `n` observes, the
 empirical averages of the test functions `g ∈ F a` on the row of `a` are within `ε` of the centres
 `q a g`: the empirical measures of the rows satisfy the inequalities of the box
@@ -206,6 +240,14 @@ lemma iInf_weightedKLInf_le_testEnvelope (hFG : ∀ a, ↑(F a) ⊆ G a)
   rw [testEnvelope_def]
   exact le_iSup_of_le F <| le_iSup_of_le q <| le_iSup_of_le ε <| le_iSup_of_le hFG <|
     le_iSup_of_le hV le_rfl
+
+/-- A value is below the envelope `Ψ^G_x(μ)` exactly when it is below `⨅ κ ∈ V, Ψ_x(κ)` for some box
+`V` around `μ` whose test functions are in the `G a`. -/
+lemma lt_testEnvelope_iff {b : ℝ≥0∞} :
+    b < testEnvelope G μ Λ x ↔ ∃ (F : α → Finset (𝓧 → ℝ)) (q : α → (𝓧 → ℝ) → ℝ) (ε : ℝ),
+      (∀ a, ↑(F a) ⊆ G a) ∧ IsTestBoxAround F q ε μ ∧
+        b < ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x := by
+  simp only [testEnvelope_def, lt_iSup_iff, exists_prop]
 
 /-- To bound the envelope `Ψ^G_x(μ)` from above by a nonnegative `b`, it suffices to bound
 `⨅ κ ∈ V, Ψ_x(κ)` by `b` for every box `V` around `μ` whose test functions are in the `G a`. -/
@@ -370,6 +412,16 @@ section Growth
 
 variable [Fintype α]
 
+/-- **The law of large numbers along the designs proportional to `x`.** If the box `testBox F q ε`
+of measurable test functions is around the instance `μ`, the probability under `μ` of the event of
+the box on the table of the design proportional to `x` with `m` observations tends to `1`. -/
+theorem tendsto_designLaw_testBoxEvent_proportionalDesign (hFm : ∀ a, ∀ g ∈ F a, Measurable g)
+    (hV : IsTestBoxAround F q ε μ) (x : α → ℝ≥0) (η : ℝ≥0) :
+    Tendsto (fun m ↦ designLaw μ (proportionalDesign x η m)
+      (testBoxEvent F q ε (proportionalDesign x η m))) atTop (𝓝 1) :=
+  tendsto_designLaw_testBoxEvent hFm hV fun a ↦ if hx : x a = 0 then
+    .inl fun _ ↦ proportionalDesign_of_eq_zero hx else .inr (tendsto_proportionalDesign_atTop hx η)
+
 /-- The cost of a set `V` of instances for the design proportional to `x` with `m` observations is
 at least `m` times its cost at `x`: `Ψ` is monotone and positively homogeneous in the weights. -/
 lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → Measure 𝓧))
@@ -379,6 +431,17 @@ lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → M
   le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans
     (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by
       exact_mod_cast mul_le_proportionalDesign x η m a)
+
+/-- If the cost of a set `V` of instances at `x` is at least `ℓ`, then its cost for the design
+proportional to `x` with `m` observations is at least `m ℓ`. -/
+lemma ofReal_mul_le_iInf_weightedKLInf_proportionalDesign {V Λ : Set (α → Measure 𝓧)}
+    {x : α → ℝ≥0} {ℓ : ℝ} (h : ENNReal.ofReal ℓ ≤ ⨅ κ ∈ V, weightedKLInf κ Λ x) (η : ℝ≥0)
+    (m : ℕ) :
+    ENNReal.ofReal (m * ℓ) ≤
+      ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) := by
+  rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  exact (mul_le_mul_right h _).trans
+    (natCast_mul_iInf_weightedKLInf_le_proportionalDesign V Λ x η m)
 
 /-- The lower bound on the growth of the designs for one box: if the box `testBox F q ε` of
 measurable test functions, integrable under the instances of `Λ`, is around `μ`, then
@@ -415,9 +478,8 @@ private lemma iInf_weightedKLInf_le_designGrowth
   -- for the large designs
   have hlim : Tendsto (fun m ↦ (designLaw μ (N m)).real (testBoxEvent F q ε (N m))) atTop
       (𝓝 1) :=
-    (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp (tendsto_designLaw_testBoxEvent hFm hV
-      fun a ↦ if hx : x a = 0 then .inl fun _ ↦ proportionalDesign_of_eq_zero hx
-        else .inr (tendsto_proportionalDesign_atTop hx η))
+    (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp
+      (tendsto_designLaw_testBoxEvent_proportionalDesign hFm hV x η)
   obtain ⟨M, hM⟩ := eventually_atTop.1 (hlim.eventually (lt_mem_nhds ((div_lt_one hℓ'0).2 hℓℓ')))
   refine ⟨M * ℓ + Real.log 2, fun m _ ↦ ?_⟩
   rcases lt_or_ge m M with hmM | hmM
@@ -428,12 +490,8 @@ private lemma iInf_weightedKLInf_le_designGrowth
       (m : ℝ) * ℓ - (M * ℓ + Real.log 2) ≤ 0)
   -- the e-variable of the event of the box, at the level `m ℓ'`
   have hc : ENNReal.ofReal (m * ℓ') ≤
-      ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) := by
-    calc ENNReal.ofReal (m * ℓ')
-    _ = m * ENNReal.ofReal ℓ' := by
-      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
-    _ ≤ m * L := by gcongr
-    _ ≤ _ := natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x η m
+      ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) :=
+    ofReal_mul_le_iInf_weightedKLInf_proportionalDesign hℓ'L.le η m
   have h := (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (designLaw μ (N m))
     (measurableSet_testBoxEvent hFm (N m)) (m * ℓ')).trans
     ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩
