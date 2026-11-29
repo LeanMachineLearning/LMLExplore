@@ -7,10 +7,7 @@ module
 
 public import LMLExplore.Identification.Task.Expert.Basic
 public import Mathlib.MeasureTheory.MeasurableSpace.CountablyGenerated
-import LMLExplore.EValues.BipolarRate.Universal
-import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
-import Mathlib.MeasureTheory.Measure.WithDensityFinite
-import TauCeti.MeasureTheory.Measure.PiWithDensity
+import LMLExplore.Identification.Task.Expert.Separable
 
 /-!
 # Experts that determine `D*` at every dominated model
@@ -25,16 +22,14 @@ Lemma 1]. Run with these experts, the algorithm of [EVR26, Note 49] attains `D*`
 admissible dominated model with a single correct answer [EVR26, Note 49, Theorem 3]; that algorithm
 is not constructed in this file.
 
-For an answer `i` and a design `s ≠ 0`, the laws of the table of `s` at the alternatives to `i`
-form a null for i.i.d. tables, and at a model whose laws of the arms are dominated by the measures
-`ρ a` the law of the table of `s` is dominated by the finite measure
-`designLaw (fun a ↦ (ρ a).toFinite) s`. Countably many bounded bets on `m` tables of `s` have
-normalized means of supremum the bipolar rate of the table of `s` at every such model
-(`ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate`), and a bet on `m` tables of `s` is
-a function of one table of the design `m • s` (`ProbabilityTheory.designBlockEquiv`), hence an
-expert of shape `m • s`. The rate of the designs is the supremum over `s` of the bipolar rate of
-the table of `s` per observation (`ProbabilityTheory.designRate_eq_iSup_bipolarRate`), so these
-experts, for all answers and all designs, determine `D*`.
+The theorem is the case of the dominated models of
+`LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate_of_isTVSeparable`: one
+sequence of experts determines `D*` at every model of a set `M'`, for every answer, when for every
+arm the laws of the arm at the models of `M'` form a set separable in total variation, on any
+observation space and with no domination. On a countably generated space, the finite measures
+dominated by the s-finite measure `ρ a` form a set separable in total variation
+(`MeasureTheory.isTVSeparable_setOf_absolutelyContinuous`), and so does its subset of the laws of
+the arm `a` at the dominated models (`MeasureTheory.IsTVSeparable.mono`).
 
 ## Main statements
 
@@ -44,9 +39,10 @@ experts, for all answers and all designs, determine `D*`.
 
 ## Implementation notes
 
-The statement and proof are adapted from `EValuesResearch/Results/DesignExpertsExist.lean`
-(commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore.
+The statement is adapted from `EValuesResearch/Results/DesignExpertsExist.lean` (commit `cb8238f`)
+in the paper project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The
+domination and the countably generated space enter the proof only through the separability in
+total variation of the laws of each arm at the dominated models.
 
 ## References
 
@@ -59,7 +55,7 @@ LMLExplore.
 
 public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory
 
 namespace LMLExplore.Identification.IdentTask
 
@@ -76,52 +72,12 @@ theorem exists_isExpert_determinesDesignRate_of_absolutelyContinuous [Nonempty �
     ∃ (j : ℕ → ℐ) (S : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ),
       (∀ e, task.IsExpert (j e) (S e) (g e)) ∧
         ∀ θ, (∀ a, task.ν θ a ≪ ρ a) → ∀ i, task.DeterminesDesignRate j S g θ i := by
-  -- the block bets for the tables of each design `s` against the alternatives to each answer `i`
-  have key (i : ℐ) (s : α → ℕ) := by
-    have : SFinite (designLaw (fun a ↦ (ρ a).toFinite) s) := by
-      rw [designLaw_def]
-      infer_instance
-    exact exists_iSup_integral_div_eq_bipolarRate
-      (task.designLaw_univ_le_one_of_mem_image (task.alt i) s)
-      (designLaw (fun a ↦ (ρ a).toFinite) s)
-  choose len h hlen hhm hhb hhe hrate using key
-  -- the bet `h i s l` on `len i s l` tables of `s`, as a function of one table of `len i s l • s`
-  let G (i : ℐ) (s : α → ℕ) (l : ℕ) : ((Σ a, Fin ((len i s l • s) a)) → 𝓨) → ℝ :=
-    fun y ↦ h i s l ((designBlockEquiv s (len i s l)).symm y)
-  have hmp (θ : Θ) (i : ℐ) (s : α → ℕ) (l : ℕ) :=
-    (measurePreserving_designBlockEquiv (fun a ↦ task.ν θ a) s (len i s l)).symm
-      (designBlockEquiv s (len i s l))
-  have hG (i : ℐ) (s : α → ℕ) (hs : s ≠ 0) (l : ℕ) : task.IsExpert i (len i s l • s) (G i s l) := by
-    refine ⟨smul_ne_zero (Nat.one_le_iff_ne_zero.1 (hlen i s l)) hs,
-      (hhm i s l).comp (MeasurableEquiv.measurable _), (hhb i s l).imp fun c hc y ↦ hc _,
-      fun θ' hθ' ↦ ?_⟩
-    refine ((hmp θ' i s l).lintegral_comp_emb (MeasurableEquiv.measurableEmbedding _)
-      (fun x ↦ ENNReal.ofReal (Real.exp (h i s l x)))).trans_le ?_
-    exact (hhe i s l).lintegral_le_one (pi_mem_sampleNull ⟨_, ⟨θ', hθ', rfl⟩, rfl⟩)
-  -- the value of that expert at `θ` is the normalized mean of the bet, per observation of `s`
-  have hvalue (θ : Θ) (i : ℐ) (s : α → ℕ) (l : ℕ) : task.expertValue (len i s l • s) (G i s l) θ =
-      (∫ x, h i s l x ∂Measure.pi fun _ : Fin (len i s l) ↦ designLaw (fun a ↦ task.ν θ a) s) /
-        len i s l / (∑ a, s a : ℕ) := by
-    rw [expertValue_def, (hmp θ i s l).integral_comp' (h i s l), div_div]
-    simp [Finset.mul_sum]
-  obtain ⟨j, S, g, hg, hrange⟩ := exists_isExpert_range_eq_insert (Classical.arbitrary ℐ)
-    (fun k : ℐ × {s : α → ℕ // s ≠ 0} × ℕ ↦ hG k.1 k.2.1.val k.2.1.property k.2.2)
-  refine ⟨j, S, g, hg, fun θ hθ i ↦ (task.determinesDesignRate_iff_forall_lt hg).2 fun t ht ↦ ?_⟩
-  -- a design `s ≠ 0` whose tables have a bipolar rate above `t |s|`
-  obtain ⟨s, hs, hts⟩ := exists_ne_zero_mul_lt_bipolarRate_of_lt_designRate _
-    (task.isProbabilityMeasure_of_mem_image _) ht
-  -- the laws of the tables at `θ` are dominated, so the block bets reach the bipolar rate
-  have hac : designLaw (fun a ↦ task.ν θ a) s ≪ designLaw (fun a ↦ (ρ a).toFinite) s := by
-    rw [designLaw_def, designLaw_def]
-    exact Measure.AbsolutelyContinuous.pi fun p ↦ (hθ p.1).trans (absolutelyContinuous_toFinite _)
-  rw [← hrate i s _ hac] at hts
-  obtain ⟨l, hl⟩ := lt_iSup_iff.1 hts
-  rw [EReal.coe_lt_coe_iff] at hl
-  obtain ⟨e, hje, he⟩ :=
-    exists_eq_expertValue_of_range_eq_insert hrange ((i, ⟨s, hs⟩, l) : ℐ × _ × ℕ)
-  refine ⟨e, hje, ?_⟩
-  have hN : (0 : ℝ) < ∑ a, s a := by exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 hs)
-  rw [he, hvalue, lt_div_iff₀ (by exact_mod_cast hN), mul_comm]
-  exact_mod_cast hl
+  -- the laws of the arm `a` at the dominated models are finite measures dominated by `ρ a`
+  have hsep (a : α) : IsTVSeparable ((fun θ ↦ task.ν θ a) '' {θ | ∀ b, task.ν θ b ≪ ρ b}) := by
+    refine (isTVSeparable_setOf_absolutelyContinuous (ρ a)).mono ?_
+    rintro _ ⟨θ, hθ, rfl⟩
+    exact Set.mem_ofPred.2 ⟨inferInstance, Set.mem_ofPred.1 hθ a⟩
+  obtain ⟨j, S, g, hg, h⟩ := task.exists_isExpert_determinesDesignRate_of_isTVSeparable hsep
+  exact ⟨j, S, g, hg, fun θ hθ ↦ h θ (Set.mem_ofPred.2 hθ)⟩
 
 end LMLExplore.Identification.IdentTask
