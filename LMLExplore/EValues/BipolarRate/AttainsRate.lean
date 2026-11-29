@@ -563,7 +563,7 @@ private lemma bipolarRate_le_iSup_integral_truncBet_div (Q : Measure 𝓧) [IsPr
   have h := le_iSup_integral_of_ae_eventually_le (c := Real.log 2)
     (f := fun i ω ↦ truncBet M i (initSeg (i + 1) ω) / ((i + 1 : ℕ) : ℝ))
     (fun i ↦ (integrable_truncBet_initSeg Q (hM _ i.succ_ne_zero)).div_const _)
-    neg_log_two_le_truncBet_initSeg_div
+    (fun i ↦ ae_of_all _ (neg_log_two_le_truncBet_initSeg_div i))
     (hlim.mono fun ω hω ↦ eventually_le_truncBet_initSeg_div htt' (ht'.trans_le hω))
   have hint (i : ℕ) := integral_truncBet_initSeg Q (hM _ i.succ_ne_zero)
   simpa only [integral_div, hint] using h
