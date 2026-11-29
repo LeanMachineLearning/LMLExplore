@@ -96,14 +96,20 @@ private instance (Q : Measure ℕ) (j : ℕ) : IsFiniteMeasure (gapLaw Q j) := b
   exact ENNReal.add_lt_top.2 ⟨ENNReal.mul_lt_top (by simp) (measure_lt_top _ _),
     ENNReal.mul_lt_top (by simp) (measure_lt_top _ _)⟩
 
+/-- If `Q` is finite and charges the complement of the point `j`, the law
+`P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` is a probability measure. -/
+theorem isProbabilityMeasure_cond_dirac_mixture [IsFiniteMeasure Q] {j : ℕ} (hQj : Q {j}ᶜ ≠ 0) :
+    IsProbabilityMeasure ((2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) := by
+  have := cond_isProbabilityMeasure hQj
+  refine ⟨?_⟩
+  simp only [add_apply, smul_apply, measure_univ, smul_eq_mul, mul_one]
+  exact ENNReal.inv_two_add_inv_two
+
 /-- If `Q` is finite and charges every point, the law `P_j` is a probability measure. -/
 private lemma isProbabilityMeasure_gapLaw [IsFiniteMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) (j : ℕ) :
-    IsProbabilityMeasure (gapLaw Q j) := by
-  have := cond_isProbabilityMeasure (μ := Q) (s := {j}ᶜ)
-    fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
-  refine ⟨?_⟩
-  simp only [gapLaw, add_apply, smul_apply, measure_univ, smul_eq_mul, mul_one]
-  exact ENNReal.inv_two_add_inv_two
+    IsProbabilityMeasure (gapLaw Q j) :=
+  -- `gapLaw Q j` is the law `P_j` by definition
+  isProbabilityMeasure_cond_dirac_mixture fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
 
 /-- The law `P_j` does not charge the point `j`. -/
 private lemma gapLaw_singleton_self (Q : Measure ℕ) (j : ℕ) : gapLaw Q j {j} = 0 := by
