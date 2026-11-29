@@ -76,7 +76,7 @@ LMLExplore.
 public section
 
 open MeasureTheory Set Filter
-open scoped ENNReal NNReal
+open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
@@ -116,6 +116,40 @@ private lemma eintegral_log_ofReal_one_add_sum_mul_le_integral [IsFiniteMeasure 
     Real.log (1 + ∑ i, |g i x|)) ((integrable_const _).add hQ)]
   exact eintegral_mono fun x ↦ log_ofReal_one_add_sum_mul_le ρ fun i ↦ g i x
 
+/-- **Fatou's lemma for the expected logarithms of bets**: along convergent weights
+`ρ n → ρ₀` of bounded total weight `∑ i, |ρ n i| ≤ C`, the limit superior of the expected
+logarithms of `(1 + ∑ i, ρ n i * g i)⁺` under a finite measure that integrates
+`log (1 + ∑ i, |g i|)` is at most the expected logarithm at `ρ₀`. -/
+private lemma limsup_eintegral_log_ofReal_one_add_sum_mul_le (hg : ∀ i, Measurable (g i))
+    [IsFiniteMeasure Q] (hQ : Integrable (fun x ↦ Real.log (1 + ∑ i, |g i x|)) Q)
+    {ρ : ℕ → ι → ℝ} {ρ₀ : ι → ℝ} {C : ℝ} (hC : ∀ n, ∑ i, |ρ n i| ≤ C)
+    (hlim : Tendsto ρ atTop (𝓝 ρ₀)) :
+    limsup (fun n ↦ ∫ᵉ x, ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ n i * g i x)) ∂Q) atTop ≤
+      ∫ᵉ x, ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ₀ i * g i x)) ∂Q := by
+  -- an integrable bound on the positive parts, uniform in `n`
+  set G : 𝓧 → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (Real.log (1 + C) + Real.log (1 + ∑ i, |g i x|))
+  have hG : ∫⁻ x, G x ∂Q ≠ ⊤ := ((integrable_const _).add hQ).lintegral_lt_top.ne
+  have hbound (n : ℕ) (x : 𝓧) :
+      (ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ n i * g i x))).toENNReal ≤ G x := by
+    have h : ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ n i * g i x)) ≤
+        ((Real.log (1 + C) + Real.log (1 + ∑ i, |g i x|) : ℝ) : EReal) := by
+      refine (log_ofReal_one_add_sum_mul_le (ρ n) fun i ↦ g i x).trans ?_
+      rw [EReal.coe_le_coe_iff]
+      have := hC n
+      gcongr
+    exact (EReal.toENNReal_le_toENNReal h).trans_eq (EReal.real_coe_toENNReal _)
+  -- Fatou's lemma, and the pointwise continuity in the weights
+  refine (limsup_eintegral_le (μ := Q)
+    (f := fun n x ↦ ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ n i * g i x)))
+    (fun n ↦ by fun_prop) (fun n ↦ ae_of_all _ (hbound n)) hG (.inl ?_)).trans_eq
+    (eintegral_congr fun x ↦ Tendsto.limsup_eq ?_)
+  · refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.2 hG)
+      (limsup_le_iSup.trans (iSup_le fun n ↦ ?_))
+    exact EReal.coe_ennreal_le_coe_ennreal_iff.2 (lintegral_mono (hbound n))
+  · have hc : Continuous fun ρ : ι → ℝ ↦ ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ i * g i x)) :=
+      ENNReal.continuous_log.comp (ENNReal.continuous_ofReal.comp (by fun_prop))
+    exact (hc.tendsto ρ₀).comp hlim
+
 /-- **No bet has an infinite expected logarithm**: for almost everywhere measurable constraints
 `g i` and a finite measure `Q` under which every `log⁺ |g i|` is integrable, the expected
 logarithm of `(1 + ∑ i, ρ i * g i)⁺` is less than `⊤`, for all real weights `ρ`
@@ -130,10 +164,8 @@ theorem eintegral_log_ofReal_one_add_sum_mul_lt_top (hg : ∀ i, AEMeasurable (g
 
 /-- **A bet with the largest expected logarithm**, on a set without arbitrage: when a set `Y`
 without arbitrage carries the null and a finite measure `Q` that integrates
-`log (1 + ∑ i, |g i|)`, some bet has the largest expected logarithm under `Q` among all bets.
-Every bet agrees on `Y` with a bet with nonredundant weights [LRR26, Lemma 3.2], which form a
-compact set [LRR26, Lemma 7.2]. By Fatou's lemma, the limit of a convergent maximizing sequence
-of such weights is a maximizer [EVR26, Note 20]. -/
+`log (1 + ∑ i, |g i|)`, some bet has the largest expected logarithm under `Q` among all bets
+[EVR26, Note 20]. -/
 theorem exists_mem_constraintBets_forall_eintegral_log_le_of_noArbitrageOn
     (hg : ∀ i, Measurable (g i)) (hY : NoArbitrageOn g Y)
     (hYμ : ∀ μ ∈ constraintNull (range g), μ Yᶜ = 0) [IsFiniteMeasure Q] (hQY : Q Yᶜ = 0)
@@ -170,30 +202,10 @@ theorem exists_mem_constraintBets_forall_eintegral_log_le_of_noArbitrageOn
   obtain ⟨ρ₀, hρ₀K, φ, hφ, hlim⟩ := hK.tendsto_subseq hρK
   -- by Fatou's lemma, the supremum is at most the expected logarithm at the limit
   have hsup : sSup (F '' K) ≤ F ρ₀ := by
-    set G : 𝓧 → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (Real.log (1 + C) + Real.log (1 + ∑ i, |g i x|))
-    have hG : ∫⁻ x, G x ∂Q ≠ ⊤ := ((integrable_const _).add hQ).lintegral_lt_top.ne
-    have hbound (n : ℕ) (x : 𝓧) :
-        (ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ (φ n) i * g i x))).toENNReal ≤ G x := by
-      have h : ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ (φ n) i * g i x)) ≤
-          ((Real.log (1 + C) + Real.log (1 + ∑ i, |g i x|) : ℝ) : EReal) := by
-        refine (log_ofReal_one_add_sum_mul_le (ρ (φ n)) fun i ↦ g i x).trans ?_
-        rw [EReal.coe_le_coe_iff]
-        have := hC (mem_image_of_mem _ (hρK (φ n)))
-        gcongr
-      exact (EReal.toENNReal_le_toENNReal h).trans_eq (EReal.real_coe_toENNReal _)
-    have hfatou := limsup_eintegral_le (μ := Q)
-      (f := fun n x ↦ ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ (φ n) i * g i x)))
-      (fun n ↦ by fun_prop) (fun n ↦ ae_of_all _ (hbound n)) hG (.inl ?_)
-    · have hl : (fun n ↦ ∫ᵉ x, ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ (φ n) i * g i x)) ∂Q) =
-          u ∘ φ := funext fun n ↦ hρu (φ n)
-      rw [hl, (hu.comp hφ.tendsto_atTop).limsup_eq] at hfatou
-      refine hfatou.trans_eq (eintegral_congr fun x ↦ Tendsto.limsup_eq ?_)
-      have hc : Continuous fun ρ : ι → ℝ ↦ ENNReal.log (ENNReal.ofReal (1 + ∑ i, ρ i * g i x)) :=
-        ENNReal.continuous_log.comp (ENNReal.continuous_ofReal.comp (by fun_prop))
-      exact (hc.tendsto ρ₀).comp hlim
-    · refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.2 hG)
-        (limsup_le_iSup.trans (iSup_le fun n ↦ ?_))
-      exact EReal.coe_ennreal_le_coe_ennreal_iff.2 (lintegral_mono (hbound n))
+    rw [← (hu.comp hφ.tendsto_atTop).limsup_eq]
+    refine (limsup_congr (.of_forall fun n ↦ (hρu (φ n)).symm)).trans_le ?_
+    exact limsup_eintegral_log_ofReal_one_add_sum_mul_le hg hQ
+      (fun n ↦ hC (mem_image_of_mem _ (hρK (φ n)))) hlim
   -- the limit gives a bet, with the largest expected logarithm
   have hρ₀ : ∀ i, 0 ≤ ρ₀ i := (mem_nonredundantWeights_iff.1 hρ₀K.1).1
   refine ⟨fun i ↦ (ρ₀ i).toNNReal, toNNReal_mem_constraintBets hYμ hρ₀ hρ₀K.2,
@@ -242,10 +254,8 @@ theorem exists_mem_constraintBets_eintegral_log_eq_klInf (hg : ∀ i, Measurable
 /-! ### Without absolute continuity: infinite values, not attained -/
 
 /-- **The supremum of the expected logarithms of the bets is `⊤`** when the finite measure `Q` is
-not absolutely continuous with respect to the null of measurable constraints: a nonnegative
-combination of the constraints that is nonnegative almost surely under the null and under `Q` is
-then positive on a set of positive `Q`-measure, and its multiples are bets with unbounded expected
-logarithms. No integrability of the constraints is needed [EVR26, Note 20]. -/
+not absolutely continuous with respect to the null of measurable constraints. No integrability
+of the constraints is needed [EVR26, Note 20]. -/
 theorem iSup_eintegral_log_ofReal_one_add_eq_top_of_not_absolutelyContinuousSet
     (hg : ∀ i, Measurable (g i)) [IsFiniteMeasure Q]
     (hac : ¬ Q.AbsolutelyContinuousSet (constraintNull (range g))) :
