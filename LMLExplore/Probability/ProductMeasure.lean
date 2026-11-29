@@ -419,13 +419,9 @@ theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (
   have (i : ι) : Nonempty (X i) := nonempty_of_isProbabilityMeasure (μ i)
   -- extend a point of `Π i : s, X i` by fixed values off `s`
   let x₀ : Π i, X i := fun i ↦ Classical.arbitrary (X i)
-  let ext : (Π i : s, X i) → Π i, X i := fun y i ↦ if h : i ∈ s then y ⟨i, h⟩ else x₀ i
-  have hext : Measurable ext := by
-    refine Measurable.of_eval fun i ↦ ?_
-    by_cases h : i ∈ s
-    · simpa [ext, h] using measurable_pi_apply (⟨i, h⟩ : s)
-    · simp only [ext, h, dite_false]
-      exact measurable_const
+  let ext : (Π i : s, X i) → Π i, X i := fun y ↦
+    (Equiv.piEquivPiSubtypeProd (· ∈ s) X).symm (y, fun i ↦ x₀ i)
+  have hext : Measurable ext := by fun_prop
   have hfg (ω : Π i, X i) : f ω = (f ∘ ext) (s.domRestrict ω) :=
     hfs fun i hi ↦ by simp [ext, hi, Set.domRestrict]
   have hr : Measurable (s.domRestrict (π := X)) := s.measurable_restrict
