@@ -40,6 +40,8 @@ truncations from above and under combinations of measures
   truncations `min f n` of a real function tend to `𝔼 f⁺ - 𝔼 f⁻` in `ℝ≥0∞`, also when `f⁺` or
   `f⁻` has an infinite mean. Wald's bound on first passage times applies to the truncated
   increments of a random walk whose positive steps need not be integrable.
+* `MeasureTheory.Integrable.tendsto_integral_min`: the means of the truncations `min f n` of an
+  integrable real function tend to its mean, under any measure.
 * `MeasureTheory.posPart_integral_le_integral_posPart`: the positive part of an integral is at
   most the integral of the positive part.
 * `MeasureTheory.integral_posPart_sub_posPart_le`: under a probability measure,
@@ -333,6 +335,21 @@ theorem tendsto_ofReal_integral_min [IsFiniteMeasure μ] {f : Ω → ℝ} (hf : 
     (ae_of_all _ fun ω ↦ tendsto_const_nhds.congr' ?_)
   filter_upwards [eventually_ge_atTop ⌈f ω⌉₊] with n hn
   rw [min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))]
+
+/-- **Monotone convergence for truncations from above, for an integrable function.** The means of
+the truncations `min f n` of an integrable real function `f` tend to the mean of `f`. -/
+theorem Integrable.tendsto_integral_min {f : Ω → ℝ} (hf : Integrable f μ) :
+    Tendsto (fun n : ℕ ↦ ∫ ω, min (f ω) n ∂μ) atTop (𝓝 (∫ ω, f ω ∂μ)) := by
+  refine integral_tendsto_of_tendsto_of_monotone (fun n ↦ hf.mono
+      (hf.aemeasurable.min aemeasurable_const).aestronglyMeasurable (ae_of_all _ fun ω ↦ ?_)) hf
+    (ae_of_all _ fun ω n n' h ↦ min_le_min_left _ (mod_cast h))
+    (ae_of_all _ fun ω ↦ tendsto_nhds_of_eventually_eq ?_)
+  · -- `|min (f ω) n| ≤ |f ω|`, as `n ≥ 0`
+    rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_le]
+    exact ⟨le_min (neg_abs_le _) ((neg_nonpos.2 (abs_nonneg _)).trans n.cast_nonneg),
+      (min_le_left _ _).trans (le_abs_self _)⟩
+  · filter_upwards [eventually_ge_atTop ⌈f ω⌉₊] with n hn
+    exact min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))
 
 end Truncation
 
