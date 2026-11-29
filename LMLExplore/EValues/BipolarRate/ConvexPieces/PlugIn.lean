@@ -14,7 +14,6 @@ import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.ConvexPieces.Basic
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Moments.SubGaussian.Bounded
 import LMLExplore.Probability.Process.LevelCrossing
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
