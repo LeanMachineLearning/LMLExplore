@@ -77,10 +77,7 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
   coordinate.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
-  finitely many coordinates only depends on the factors of these coordinates.
-* `MeasureTheory.Measure.infinitePi_apply_eq_of_dependsOn`: two products of probability measures
-  that agree on the coordinates in `T` give the same mass to every measurable set that depends on
-  the coordinates in `T` only.
+  the coordinates in a set only depends on the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -411,56 +408,33 @@ theorem lintegral_infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure 
   rw [infinitePi_update, lintegral_map hf measurable_update']
   exact lintegral_prod_symm _ (hf.comp measurable_update').aemeasurable
 
-/-- The integral of a function of finitely many coordinates under a product of probability
-measures only depends on the factors of these coordinates. -/
+/-- The integral of a function of the coordinates in a set `s`, of any cardinality, under a product
+of probability measures only depends on the factors of these coordinates: it is the integral,
+under the product over `s`, of the function extended by fixed values off `s`. -/
 theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (X i)}
-    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (μ' i)] {s : Finset ι}
+    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (μ' i)] {s : Set ι}
     (h : ∀ i ∈ s, μ i = μ' i) {f : (Π i, X i) → ℝ≥0∞} (hf : Measurable f)
     (hfs : DependsOn f s) :
     ∫⁻ ω, f ω ∂infinitePi μ = ∫⁻ ω, f ω ∂infinitePi μ' := by
   classical
-  rcases isEmpty_or_nonempty (Π i, X i) with hX | ⟨⟨x₀⟩⟩
-  · simp [lintegral_of_isEmpty]
-  set g : (Π i : s, X i) → ℝ≥0∞ := fun y ↦ f (Function.updateFinset x₀ s y)
-  have hfg (ω : Π i, X i) : f ω = g (s.restrict ω) :=
-    hfs fun i hi ↦ by simp [Function.updateFinset, Finset.mem_coe.1 hi]
-  have hg : Measurable g := hf.comp measurable_updateFinset
-  simp_rw [hfg]
-  rw [lintegral_restrict_infinitePi μ hg, lintegral_restrict_infinitePi μ' hg]
-  congr 2
-  exact funext fun i ↦ h i i.property
-
-/-- **Products that agree on the coordinates of a set.** Two products of probability measures
-that agree on the coordinates in `T` give the same mass to a measurable set that depends on the
-coordinates in `T` only: both are the mass, under the product over `T`, of its trace on these
-coordinates. With Mathlib's `MeasurableSet.eq_preimage_restrict_countable`, it applies to every
-measurable set of the product: a measurable set depends on countably many coordinates. -/
-theorem infinitePi_apply_eq_of_dependsOn {μ ν : (i : ι) → Measure (X i)}
-    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)] {T : Set ι}
-    (hμν : ∀ i ∈ T, μ i = ν i) {s : Set (Π i, X i)} (hs : MeasurableSet s)
-    (hsT : DependsOn (· ∈ s) T) :
-    infinitePi μ s = infinitePi ν s := by
-  classical
   have (i : ι) : Nonempty (X i) := nonempty_of_isProbabilityMeasure (μ i)
-  -- extend a point of `Π i : T, X i` by fixed values off `T`
+  -- extend a point of `Π i : s, X i` by fixed values off `s`
   let x₀ : Π i, X i := fun i ↦ Classical.arbitrary (X i)
-  let ext : (Π i : T, X i) → Π i, X i := fun y i ↦ if h : i ∈ T then y ⟨i, h⟩ else x₀ i
+  let ext : (Π i : s, X i) → Π i, X i := fun y i ↦ if h : i ∈ s then y ⟨i, h⟩ else x₀ i
   have hext : Measurable ext := by
     refine Measurable.of_eval fun i ↦ ?_
-    by_cases h : i ∈ T
-    · simpa [ext, h] using measurable_pi_apply (⟨i, h⟩ : T)
+    by_cases h : i ∈ s
+    · simpa [ext, h] using measurable_pi_apply (⟨i, h⟩ : s)
     · simp only [ext, h, dite_false]
       exact measurable_const
-  -- `s` is the preimage by the restriction to `T` of its trace
-  have hs' : s = T.domRestrict ⁻¹' (ext ⁻¹' s) := by
-    ext x
-    simp only [Set.mem_preimage]
-    exact (hsT fun i hi ↦ by simp [ext, hi, Set.domRestrict]).to_iff
-  have hB : MeasurableSet (ext ⁻¹' s) := hext hs
-  have hr : Measurable (T.domRestrict (π := X)) := T.measurable_restrict
-  have hT : (fun i : T ↦ μ i) = fun i : T ↦ ν i := funext fun i ↦ hμν i i.property
-  rw [hs', ← map_apply hr hB, ← map_apply hr hB, infinitePi_map_restrict',
-    infinitePi_map_restrict', hT]
+  have hfg (ω : Π i, X i) : f ω = (f ∘ ext) (s.domRestrict ω) :=
+    hfs fun i hi ↦ by simp [ext, hi, Set.domRestrict]
+  have hr : Measurable (s.domRestrict (π := X)) := s.measurable_restrict
+  simp_rw [hfg]
+  rw [← lintegral_map (hf.comp hext) hr, ← lintegral_map (hf.comp hext) hr,
+    infinitePi_map_restrict', infinitePi_map_restrict']
+  congr 2
+  exact funext fun i ↦ h i i.property
 
 end Update
 
