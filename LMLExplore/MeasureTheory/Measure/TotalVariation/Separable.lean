@@ -97,11 +97,11 @@ lemma _root_.Set.Countable.isTVSeparable (h : 𝒬.Countable) (hfin : ∀ Q ∈ 
     IsTVSeparable 𝒬 :=
   ⟨𝒬, subset_rfl, h, fun Q hQ _ hε ↦ ⟨Q, hQ, by have := hfin Q hQ; rwa [etvDist_self]⟩⟩
 
-/-- **A subset of a separable set is separable.** For each member `R` of a countable dense subset
-and each `n`, keep one member of the subset at distance less than `n⁻¹` of `R`, when there is
-one. -/
+/-- **A subset of a separable set is separable.** -/
 lemma IsTVSeparable.mono (h : IsTVSeparable 𝒬) (h𝒬' : 𝒬' ⊆ 𝒬) : IsTVSeparable 𝒬' := by
   classical
+  -- for each member `R` of a countable dense subset and each `n`, keep one member of `𝒬'` at
+  -- distance less than `n⁻¹` of `R`, when there is one
   obtain ⟨D, hD𝒬, hDc, hdense⟩ := h
   have : Countable D := hDc.to_subtype
   -- a member of `𝒬'` near `R`, at precision `n⁻¹`, when there is one
@@ -125,9 +125,8 @@ lemma IsTVSeparable.mono (h : IsTVSeparable 𝒬) (h𝒬' : 𝒬' ⊆ 𝒬) : Is
       _ = ε := ENNReal.add_halves ε
 
 /-- **Separability implies domination.** A nonempty set of probability measures that is separable
-in total variation is dominated by one probability measure: the mixture `∑ k, 2⁻¹ ^ (k + 1) • R k`
-of a dense sequence `R`. A set of mass zero for the mixture has mass zero for each `R k`, hence
-mass less than every `ε > 0` for every member of the set, by `Q s ≤ R k s + etvDist Q (R k)`. -/
+in total variation is dominated by one probability measure, for instance by the mixture
+`∑ k, 2⁻¹ ^ (k + 1) • R k` of a dense sequence `R` of its members. -/
 theorem IsTVSeparable.exists_isProbabilityMeasure_absolutelyContinuous (h : IsTVSeparable 𝒬)
     (hprob : ∀ Q ∈ 𝒬, IsProbabilityMeasure Q) (hne : 𝒬.Nonempty) :
     ∃ ρ : Measure X, IsProbabilityMeasure ρ ∧ ∀ Q ∈ 𝒬, Q ≪ ρ := by
@@ -148,20 +147,20 @@ theorem IsTVSeparable.exists_isProbabilityMeasure_absolutelyContinuous (h : IsTV
     have hR0 (k : ℕ) : R k s = 0 := by
       rw [Measure.sum_apply _ hs, tsum_eq_zero_iff] at hρs
       simpa [smul_apply, hcoef k] using hρs k
-    -- `Q s` is less than every `ε > 0`
+    -- `Q s` is less than every `ε > 0`, by `Q s ≤ R k s + etvDist Q (R k)` for `R k` close to `Q`
     refine nonpos_iff_eq_zero.1 (le_of_forall_gt fun ε hε ↦ ?_)
     obtain ⟨_, ⟨k, rfl⟩, hk⟩ := hdense Q hQ ε hε
     calc Q s ≤ R k s + etvDist Q (R k) := measure_le_add_etvDist Q (R k) hs
       _ < ε := by rwa [hR0 k, zero_add]
 
 /-- **On a countably generated space, domination implies separability.** The finite measures
-dominated by an s-finite measure `ρ` form a set separable in total variation. Their densities with
-respect to the finite measure `ρ.toFinite`, equivalent to `ρ`, lie in `L¹`, which is separable on
-a countably generated space; and the total variation distance of two of them is the `L¹` distance
-of their densities. -/
+dominated by an s-finite measure `ρ` form a set separable in total variation. -/
 theorem isTVSeparable_setOf_absolutelyContinuous [MeasurableSpace.CountablyGenerated X]
     (ρ : Measure X) [SFinite ρ] :
     IsTVSeparable {Q : Measure X | IsFiniteMeasure Q ∧ Q ≪ ρ} := by
+  -- The densities of the members with respect to the finite measure `ρ.toFinite`, equivalent to
+  -- `ρ`, lie in `L¹`, which is separable on a countably generated space; and the total variation
+  -- distance of two members is the `L¹` distance of their densities.
   set ν := ρ.toFinite
   set 𝒬 := {Q : Measure X | IsFiniteMeasure Q ∧ Q ≪ ρ}
   by_cases hne : 𝒬.Nonempty
