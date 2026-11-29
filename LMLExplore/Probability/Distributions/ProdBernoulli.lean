@@ -33,6 +33,8 @@ parameters (Statlib's `klDiv_pi`). Under `prodBernoulli θ`, the likelihood rati
 
 ## Main statements
 
+* `ProbabilityTheory.isProbabilityMeasure_of_mem_image_prodBernoulli`: the laws of coins with
+  parameters in a set are probability measures.
 * `ProbabilityTheory.prodBernoulli_singleton`,
   `ProbabilityTheory.measureReal_prodBernoulli_singleton`: the mass of a point, for `θ` in
   `[0, 1] ^ ι`, and its real value.
@@ -76,6 +78,12 @@ theorem prodBernoulli_def (θ : ι → ℝ) :
 
 instance (θ : ι → ℝ) : IsProbabilityMeasure (prodBernoulli θ) := by
   rw [prodBernoulli_def]
+  infer_instance
+
+/-- Every law of coins with parameters in a set `C` is a probability measure. -/
+theorem isProbabilityMeasure_of_mem_image_prodBernoulli {C : Set (ι → ℝ)} :
+    ∀ P ∈ prodBernoulli '' C, IsProbabilityMeasure P := by
+  rintro _ ⟨θ, -, rfl⟩
   infer_instance
 
 /-- Clamping the parameters to `[0, 1]` does not change `prodBernoulli`. -/

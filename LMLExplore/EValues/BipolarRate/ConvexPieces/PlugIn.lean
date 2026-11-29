@@ -13,8 +13,8 @@ public import Mathlib.Probability.Process.HittingTime
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.ConvexPieces.Basic
 import LMLExplore.EValues.BipolarRate.StoppingTime
+import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
-import LMLExplore.Probability.Moments.SubGaussian.Bounded
 import LMLExplore.Probability.Process.LevelCrossing
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 
@@ -66,7 +66,8 @@ three terms:
   eventually at least `-ε n` for every `ε > 0`: given the past, its terms have the nonnegative mean
   `KL(P_ψ ‖ P_{lam j (ψhat k)}) - KL(P_ψ ‖ P_{lam j ψ})`, by the minimality of `lam j ψ`; the
   projections of the estimates near `ψ` stay in a cube `[δ, 1 - δ] ^ ι`, where the terms are
-  bounded, and exponential test supermartingales with Ville's inequality bound their sum below.
+  bounded, and exponential test supermartingales with Ville's inequality bound their sum below
+  (`ProbabilityTheory.ae_forall_eventually_neg_mul_le_sum_of_abs_le`).
 No continuity of the projections and no closedness of the pieces are needed.
 
 ## Main definitions
@@ -377,31 +378,13 @@ private lemma exists_forall_eventually_mem_Icc_lam {C : Set (ι → ℝ)} {lam :
     (by linarith)
   linarith [min_le_left δ₁ b]
 
-/-- **A sum is bounded below by a bounded exponential product.** For `s > 0`, if the product over
-`k < n` of `exp (-s x k - s² L² / 2)` is less than `N`, then the sum of the `x k` over `k < n` is
-at least `-log N / s - n s L²`. -/
-private lemma neg_log_div_sub_le_sum_of_prod_lt {s L : ℝ} (hs : 0 < s) {x : ℕ → ℝ} {n N : ℕ}
-    (h : ∏ k ∈ Finset.range n, ENNReal.ofReal (Real.exp (-s * x k - s ^ 2 * L ^ 2 / 2)) < N) :
-    -(Real.log N) / s - n * (s * L ^ 2) ≤ ∑ k ∈ Finset.range n, x k := by
-  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum] at h
-  have hN0 : (0 : ℝ) < N := by
-    have h0 : (0 : ℝ≥0∞) < N := lt_of_le_of_lt zero_le h
-    exact_mod_cast h0
-  rw [← ENNReal.ofReal_natCast, ENNReal.ofReal_lt_ofReal_iff hN0] at h
-  have h' := (Real.lt_log_iff_exp_lt hN0).2 h
-  rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
-    ← Finset.mul_sum] at h'
-  have : -(Real.log N) / s ≤ ∑ k ∈ Finset.range n, x k + n * (s * L ^ 2) := by
-    rw [div_le_iff₀ hs]
-    nlinarith [mul_nonneg (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
-      (mul_nonneg (sq_nonneg s) (sq_nonneg L))]
-  linarith
-
 /-- **The plug-in projections lose nothing to first order.** For predictable estimates `ψhat k`
 tending to `ψ` almost surely under the i.i.d. law of `prodBernoulli ψ`, the sums over `k < n` of
 `log P_{lam ψ} {ω k} - log P_{lam (ψhat k)} {ω k}` are eventually at least `-ε n` for every
 `ε > 0`, almost surely: given the past, each term has the nonnegative mean
-`KL(P_ψ ‖ P_{lam (ψhat k)}) - KL(P_ψ ‖ P_{lam ψ})`, and the terms are eventually bounded. -/
+`KL(P_ψ ‖ P_{lam (ψhat k)}) - KL(P_ψ ‖ P_{lam ψ})`, and the terms are eventually those of the
+projections truncated to a cube `[δ, 1 - δ] ^ ι`, which are bounded, so that
+`ProbabilityTheory.ae_forall_eventually_neg_mul_le_sum_of_abs_le` applies to them. -/
 private lemma ae_forall_eventually_neg_mul_le_sum_log_sub {C : Set (ι → ℝ)}
     {lam : (ι → ℝ) → ι → ℝ}
     (hlam01 : ∀ φ ∈ univ.pi (fun _ : ι ↦ Ioo (0 : ℝ) 1), lam φ ∈ univ.pi fun _ ↦ Ioo 0 1)
@@ -447,13 +430,7 @@ private lemma ae_forall_eventually_neg_mul_le_sum_log_sub {C : Set (ι → ℝ)}
     rw [← Real.log_pow]
     exact Real.log_le_log (by positivity)
       (pow_card_le_measureReal_prodBernoulli_singleton hδ0.le hθ x)
-  have hcardδ : 0 ≤ (Fintype.card ι : ℝ) * -Real.log δ := by
-    rcases isEmpty_or_nonempty ι with h | ⟨⟨i⟩⟩
-    · simp
-    · exact mul_nonneg (Nat.cast_nonneg _) (neg_nonneg.2 (Real.log_nonpos hδ0.le
-        (by linarith [(hηδ i).1, (hηδ i).2])))
-  set L : ℝ := (Fintype.card ι : ℝ) * -Real.log δ + 1
-  have hL1 : 1 ≤ L := by linarith
+  set L : ℝ := (Fintype.card ι : ℝ) * -Real.log δ
   set D' : (ι → ℝ) → (ι → Bool) → ℝ := fun φ x ↦ Real.log ((prodBernoulli η).real {x}) -
     Real.log ((prodBernoulli (θ' φ)).real {x}) with hD'
   have hD'L (φ : ι → ℝ) (x : ι → Bool) : |D' φ x| ≤ L := by
@@ -486,31 +463,10 @@ private lemma ae_forall_eventually_neg_mul_le_sum_log_sub {C : Set (ι → ℝ)}
   have hmean' (φ : ι → ℝ) (hφ : φ ∈ univ.pi fun _ ↦ Ioo 0 1) : 0 ≤ ∫ x, D' φ x ∂P := by
     rw [integral_fintype Integrable.of_finite]
     simpa only [smul_eq_mul] using hmean φ hφ
-  -- the exponential test supermartingales, for `s m = 1 / ((m + 1) L)`
-  set sm : ℕ → ℝ := fun m ↦ 1 / ((m + 1) * L) with hsm
-  have hsm0 (m : ℕ) : 0 < sm m := by
-    simp only [hsm]
-    positivity
-  set g : ℕ → ℕ → (ℕ → ι → Bool) → (ι → Bool) → ℝ≥0∞ := fun m k ω y ↦
-    ENNReal.ofReal (Real.exp (-sm m * D' (ψhat k ω) y - sm m ^ 2 * L ^ 2 / 2)) with hg
-  have hW (m : ℕ) : IsTestSupermartingale (fun n ω ↦ ∏ k ∈ Finset.range n, g m k ω (ω k))
-      Filtration.piLT {Measure.infinitePi fun _ : ℕ ↦ P} := by
-    -- given the past, the factor is an e-variable by Hoeffding's lemma
-    refine (isTestSupermartingale_prod_sequentialNull (S₁ := fun _ _ ↦ {P}) (r := g m)
-      (fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self)
-      (hψhat.measurable_uncurry_comp_piLT_of_countable fun φ y ↦
-        ENNReal.ofReal (Real.exp (-sm m * D' φ y - sm m ^ 2 * L ^ 2 / 2))) fun k ω ↦
-        ⟨measurable_of_countable _, fun ν hν ↦ ?_⟩).anti_set (singleton_subset_iff.2
-          (infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl))
-    rw [mem_singleton_iff.1 hν]
-    exact lintegral_ofReal_exp_neg_mul_sub_le_one (measurable_of_countable _).aemeasurable
-      (.of_forall fun y ↦ abs_le.1 (hD'L _ y)) (hmean' _ (hψhat01 k ω)) (hsm0 m).le
-  -- Ville's inequality: almost surely, each of them is bounded
-  have hbdd : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ P), ∀ m, ∃ N : ℕ, ∀ n,
-      ∏ k ∈ Finset.range n, g m k ω (ω k) < N :=
-    ae_all_iff.2 fun m ↦ IsEProcess.ae_exists_forall_lt_natCast
-      ((hW m).isEProcess (by rintro _ rfl; infer_instance)) (mem_singleton _)
-  filter_upwards [hcons, hbdd] with ω hc hb ε hε
+  -- the truncated sums are eventually at least `-ε n`
+  have hconc := ae_forall_eventually_neg_mul_le_sum_of_abs_le P hψhat hD'L
+    fun k ω ↦ hmean' _ (hψhat01 k ω)
+  filter_upwards [hcons, hconc] with ω hc hb ε hε
   -- eventually the projection is in the cube, and is not replaced
   have hgoodk : ∀ᶠ k in atTop, θ' (ψhat k ω) = lam (ψhat k ω) := by
     filter_upwards [hc.eventually hev] with k hk
@@ -519,19 +475,6 @@ private lemma ae_forall_eventually_neg_mul_le_sum_log_sub {C : Set (ι → ℝ)}
     · rfl
     · exact absurd (hk (hψhat01 k ω)) h
   obtain ⟨k₀, hk₀⟩ := eventually_atTop.1 hgoodk
-  obtain ⟨m, hm⟩ := exists_nat_gt (2 * L / ε)
-  obtain ⟨N, hN⟩ := hb m
-  set s := sm m with hs
-  have hs0 := hsm0 m
-  have hsL2 : s * L ^ 2 ≤ ε / 2 := by
-    have hm1 : 2 * L < ε * (m + 1) := by
-      have := (div_lt_iff₀ hε).1 hm
-      nlinarith
-    have : s * L ^ 2 = L / (m + 1) := by
-      simp only [hs, hsm]
-      field_simp
-    rw [this, div_le_iff₀ (by positivity)]
-    nlinarith
   set Dk : ℕ → ℝ := fun k ↦ Real.log ((prodBernoulli (lam ψ)).real {ω k}) -
     Real.log ((prodBernoulli (lam (ψhat k ω))).real {ω k}) with hDkdef
   have hDk (k : ℕ) (hk : k₀ ≤ k) : Dk k - D' (ψhat k ω) (ω k) = 0 := by
@@ -547,24 +490,19 @@ private lemma ae_forall_eventually_neg_mul_le_sum_log_sub {C : Set (ι → ℝ)}
       _ ≤ _ := by
           rw [← Finset.sum_neg_distrib]
           exact Finset.sum_le_sum fun k _ ↦ neg_abs_le _
-  -- the truncated sum, from the bound on the exponential process
-  have hlower (n : ℕ) : -(Real.log N) / s - n * (s * L ^ 2) ≤
-      ∑ k ∈ Finset.range n, D' (ψhat k ω) (ω k) :=
-    neg_log_div_sub_le_sum_of_prod_lt hs0 (by simpa only [hg, ← hs] using hN n)
-  obtain ⟨n₀, hn₀⟩ : ∃ n₀ : ℕ, 2 * (Real.log N / s + R₀) / ε ≤ n₀ := exists_nat_ge _
-  filter_upwards [eventually_ge_atTop n₀] with n hn
-  have hn' : 2 * (Real.log N / s + R₀) ≤ ε * n :=
-    (div_le_iff₀' hε).1 (hn₀.trans (by exact_mod_cast hn))
+  obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 (hb (ε / 2) (by positivity))
+  obtain ⟨n₁, hn₁⟩ : ∃ n₁ : ℕ, 2 * R₀ / ε ≤ n₁ := exists_nat_ge _
+  filter_upwards [eventually_ge_atTop (max n₀ n₁)] with n hn
+  have hn' : 2 * R₀ ≤ ε * n :=
+    (div_le_iff₀' hε).1 (hn₁.trans (by exact_mod_cast le_of_max_le_right hn))
   have hsplit : ∑ k ∈ Finset.range n, Dk k = ∑ k ∈ Finset.range n, D' (ψhat k ω) (ω k) +
       ∑ k ∈ Finset.range n, (Dk k - D' (ψhat k ω) (ω k)) := by
     rw [← Finset.sum_add_distrib]
     exact Finset.sum_congr rfl fun k _ ↦ by ring
-  have hnL := mul_le_mul_of_nonneg_left hsL2 (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
-  have h1 := hlower n
+  have h1 := hn₀ n (le_of_max_le_left hn)
   have h2 := hdiff n
-  have hneg : -(Real.log N) / s = -(Real.log N / s) := by ring
   rw [hsplit]
-  nlinarith
+  linarith
 
 /-- **With a consistent estimate, the plug-in intersection–union process grows at the rate
 `KL_inf`, almost surely** [EVR26, Note 32, Statement 4]. Under the hypotheses of
@@ -591,9 +529,8 @@ theorem ae_tendsto_log_minPlugInLikelihoodRatio_div [Finite κ] {C : κ → Set 
   classical
   have := Fintype.ofFinite κ
   set K := klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j) with hK
-  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P := by
-    rintro _ ⟨θ, -, rfl⟩
-    infer_instance
+  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
+    isProbabilityMeasure_of_mem_image_prodBernoulli
   -- the upper bound of every e-process, at the bipolar rate, which is `KL_inf`
   have hup := IsEProcess.ae_limsup_log_div_le_bipolarRate (prodBernoulli ψ) hS
     ((isEProcess_minPlugInLikelihoodRatio hC hC01 hlam01 hlam hmin hψhat hψhat01).anti_set
@@ -700,9 +637,8 @@ theorem ae_tendsto_hittingAfter_minPlugInLikelihoodRatio_div_log [Finite κ]
           ENat.toENNReal (hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0 ω) /
             (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
         (𝓝 (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal⁻¹) := by
-  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P := by
-    rintro _ ⟨θ, -, rfl⟩
-    infer_instance
+  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
+    isProbabilityMeasure_of_mem_image_prodBernoulli
   have hlow := ae_inv_toENNReal_bipolarRate_le_liminf_div_log (prodBernoulli ψ) hS
     (τ := fun α ↦ hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0) one_pos
     (fun α _ ↦ (isLevelStoppingTime_hittingAfter_minPlugInLikelihoodRatio hC hC01 hlam01 hlam

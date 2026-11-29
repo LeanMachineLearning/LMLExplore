@@ -528,7 +528,8 @@ theorem iidNull_prodBernoulli_iUnion_subset :
   intro μ hμ
   obtain ⟨_, ⟨θ, hθ, rfl⟩, rfl⟩ := mem_iidNull.1 hμ
   obtain ⟨j, hj⟩ := mem_iUnion.1 hθ
-  exact mem_iUnion.2 ⟨j, iidNull_subset_sequentialNull (by rintro _ ⟨θ, -, rfl⟩; infer_instance)
+  exact mem_iUnion.2 ⟨j, iidNull_subset_sequentialNull
+    isProbabilityMeasure_of_mem_image_prodBernoulli
     (infinitePi_mem_iidNull (mem_image_of_mem _ hj))⟩
 
 /-- **The sequential intersection–union test has level `α`** [EVR26, Note 32, Statement 2].
@@ -593,8 +594,8 @@ theorem bipolarRate_prodBernoulli_iUnion_eq_klInf [Finite κ] (hC : ∀ j, Conve
     (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j)) :
     bipolarRate (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j) =
       klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j) := by
-  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P := by
-    rintro _ ⟨θ, -, rfl⟩; infer_instance
+  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
+    isProbabilityMeasure_of_mem_image_prodBernoulli
   refine le_antisymm (bipolarRate_le_klInf _ hS) ?_
   have hE := (isEProcess_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη hmin).anti_set
     iidNull_prodBernoulli_iUnion_subset
@@ -635,7 +636,7 @@ theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log 
         fun j ↦ prodBernoulli (η j)) (Ici α⁻¹) 0 ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ) := by
     have h := toENNReal_log_inv_div_bipolarRate_le_lintegral (prodBernoulli ψ)
-      (S₁ := prodBernoulli '' ⋃ j, C j) (by rintro _ ⟨θ, -, rfl⟩; infer_instance)
+      (S₁ := prodBernoulli '' ⋃ j, C j) isProbabilityMeasure_of_mem_image_prodBernoulli
       ((isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
         hmin α).anti_set iidNull_prodBernoulli_iUnion_subset)
     rwa [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ hη01 hη hmin] at h
