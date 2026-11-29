@@ -163,6 +163,39 @@ lemma nbhdUpperProb_eq_upperExp_indicator (hg : ∀ i, Measurable (g i)) :
   · rw [lintegral_indicator_one hA, nbhdUpperProb_def]
     exact le_biSup (fun μ : Measure (Fin m → Ω) ↦ μ _) hμ
 
+/-- **A change-of-measure bound on the upper probability.** For a member `P` of the null and a
+probability measure `R` with `KL(R ‖ P) < ∞` under whose `m`-fold product the event has positive
+probability `r`, `log (1 / π m) ≤ (m KL(R ‖ P) + 1) / r`. -/
+lemma log_inv_nbhdUpperProb_le_of_klDiv_ne_top {P R : Measure Ω} [IsProbabilityMeasure P]
+    [IsProbabilityMeasure R] (hP : P ∈ T) (hRP : klDiv R P ≠ ⊤)
+    (hRA : 0 < (Measure.pi fun _ : Fin m ↦ R).real
+      {x | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ}) :
+    ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹ ≤
+      (((m * (klDiv R P).toReal + 1) / (Measure.pi fun _ : Fin m ↦ R).real
+        {x | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ} : ℝ) : EReal) := by
+  set A := {x : Fin m → Ω | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ}
+  have hpi : klDiv (Measure.pi fun _ : Fin m ↦ R) (Measure.pi fun _ : Fin m ↦ P) =
+      ENNReal.ofReal (m * (klDiv R P).toReal) := by
+    rw [klDiv_pi_const, Fintype.card_fin, ENNReal.ofReal_mul (Nat.cast_nonneg _),
+      ENNReal.ofReal_natCast, ENNReal.ofReal_toReal hRP]
+  have hpi' : klDiv (Measure.pi fun _ : Fin m ↦ R) (Measure.pi fun _ : Fin m ↦ P) ≠ ⊤ := by
+    rw [hpi]
+    exact ENNReal.ofReal_ne_top
+  -- the member `P` charges the event
+  have hA0 : (Measure.pi fun _ : Fin m ↦ P) A ≠ 0 := fun h0 ↦ by
+    rw [measureReal_def, (klDiv_ne_top_iff.1 hpi').1 h0, ENNReal.toReal_zero] at hRA
+    exact lt_irrefl _ hRA
+  -- the change of measure: `R ^ m (A) log (1 / P ^ m (A)) ≤ m KL(R ‖ P) + 1`
+  have h := log_inv_measureReal_le_toReal_klDiv_add_one_div hpi' hRA
+  rw [hpi, ENNReal.toReal_ofReal (mul_nonneg (Nat.cast_nonneg _) ENNReal.toReal_nonneg)] at h
+  calc ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹
+  _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
+    ENNReal.log_le_log (ENNReal.inv_le_inv.2 (measure_pi_le_nbhdUpperProb hP))
+  _ = ((Real.log ((Measure.pi fun _ : Fin m ↦ P).real A)⁻¹ : ℝ) : EReal) := by
+    rw [ENNReal.log_inv, ENNReal.log_pos_real hA0 (measure_ne_top _ _), Real.log_inv,
+      EReal.coe_neg, measureReal_def]
+  _ ≤ _ := EReal.coe_le_coe_iff.2 h
+
 /-! ### The lower exponent -/
 
 /-- **The upper probability decays at least at the rate of the neighbourhood** [EVR26, Note 15].
@@ -299,39 +332,12 @@ theorem limsup_log_inv_nbhdUpperProb_div_le_tauNbhdInf (hT : ∀ P ∈ T, IsProb
       hRA.eventually (lt_mem_nhds (show (2⁻¹ : ℝ) < 1 by norm_num))] with m hm ham
     have hm' : (0 : ℝ) < m := by exact_mod_cast hm
     have hapos : 0 < a m := lt_trans (by norm_num) ham
-    set A := {x : Fin m → Ω | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ}
-    have haA : (Measure.pi fun _ : Fin m ↦ R).real A = a m := rfl
-    have hpi : klDiv (Measure.pi fun _ : Fin m ↦ R) (Measure.pi fun _ : Fin m ↦ P) =
-        ENNReal.ofReal (m * K) := by
-      rw [klDiv_pi_const, Fintype.card_fin, ENNReal.ofReal_mul (Nat.cast_nonneg _),
-        ENNReal.ofReal_natCast, hK, ENNReal.ofReal_toReal htop]
-    -- the members of the null charge the event
-    have hac : (Measure.pi fun _ : Fin m ↦ R) ≪ Measure.pi fun _ : Fin m ↦ P :=
-      (klDiv_ne_top_iff.1 (by rw [hpi]; exact ENNReal.ofReal_ne_top)).1
-    have hA0 : (Measure.pi fun _ : Fin m ↦ P) A ≠ 0 := fun h0 ↦ by
-      rw [← haA, measureReal_def, hac h0, ENNReal.toReal_zero] at hapos
-      exact lt_irrefl _ hapos
-    set p := (Measure.pi fun _ : Fin m ↦ P).real A with hp
-    -- the change of measure: `R ^ m (A) log (1 / p) ≤ m K + 1`
-    have hlogp : Real.log p⁻¹ ≤ (m * K + 1) / a m := by
-      have h := log_inv_measureReal_le_toReal_klDiv_add_one_div (s := A)
-        (by rw [hpi]; exact ENNReal.ofReal_ne_top) (haA ▸ hapos)
-      rwa [hpi, ENNReal.toReal_ofReal (by positivity), haA] at h
-    -- the upper probability is at least that of `P ^ m`
-    have hlogπ : ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹ ≤ ((Real.log p⁻¹ : ℝ) : EReal) := by
-      calc ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹
-      _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
-        ENNReal.log_le_log (ENNReal.inv_le_inv.2 (measure_pi_le_nbhdUpperProb hP))
-      _ = ((Real.log p⁻¹ : ℝ) : EReal) := by
-        rw [ENNReal.log_inv, ENNReal.log_pos_real hA0 (measure_ne_top _ _), Real.log_inv,
-          EReal.coe_neg, hp, measureReal_def]
     have hm0 : (m : ℝ) ≠ 0 := hm'.ne'
     have ha0 : a m ≠ 0 := hapos.ne'
     calc ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹ / m
-    _ ≤ ((Real.log p⁻¹ : ℝ) : EReal) / m :=
-      EReal.div_le_div_right_of_nonneg (by positivity) hlogπ
     _ ≤ (((m * K + 1) / a m : ℝ) : EReal) / m :=
-      EReal.div_le_div_right_of_nonneg (by positivity) (EReal.coe_le_coe_iff.2 hlogp)
+      EReal.div_le_div_right_of_nonneg (by positivity)
+        (log_inv_nbhdUpperProb_le_of_klDiv_ne_top hP htop hapos)
     _ = (((K + 1 / m) / a m : ℝ) : EReal) := by
       rw [← EReal.coe_natCast, ← EReal.coe_div]
       congr 1
