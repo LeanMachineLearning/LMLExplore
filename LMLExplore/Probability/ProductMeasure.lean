@@ -77,7 +77,7 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
   coordinate.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
-  finitely many coordinates only depends on the factors of these coordinates.
+  the coordinates in a set only depends on the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -408,22 +408,26 @@ theorem lintegral_infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure 
   rw [infinitePi_update, lintegral_map hf measurable_update']
   exact lintegral_prod_symm _ (hf.comp measurable_update').aemeasurable
 
-/-- The integral of a function of finitely many coordinates under a product of probability
-measures only depends on the factors of these coordinates. -/
+/-- The integral of a function of the coordinates in a set `s`, of any cardinality, under a product
+of probability measures only depends on the factors of these coordinates. -/
 theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (X i)}
-    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (μ' i)] {s : Finset ι}
+    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (μ' i)] {s : Set ι}
     (h : ∀ i ∈ s, μ i = μ' i) {f : (Π i, X i) → ℝ≥0∞} (hf : Measurable f)
     (hfs : DependsOn f s) :
     ∫⁻ ω, f ω ∂infinitePi μ = ∫⁻ ω, f ω ∂infinitePi μ' := by
   classical
-  rcases isEmpty_or_nonempty (Π i, X i) with hX | ⟨⟨x₀⟩⟩
-  · simp [lintegral_of_isEmpty]
-  set g : (Π i : s, X i) → ℝ≥0∞ := fun y ↦ f (Function.updateFinset x₀ s y)
-  have hfg (ω : Π i, X i) : f ω = g (s.restrict ω) :=
-    hfs fun i hi ↦ by simp [Function.updateFinset, Finset.mem_coe.1 hi]
-  have hg : Measurable g := hf.comp measurable_updateFinset
+  have (i : ι) : Nonempty (X i) := nonempty_of_isProbabilityMeasure (μ i)
+  -- extend a point of `Π i : s, X i` by fixed values off `s`
+  let x₀ : Π i, X i := fun i ↦ Classical.arbitrary (X i)
+  let ext : (Π i : s, X i) → Π i, X i := fun y ↦
+    (Equiv.piEquivPiSubtypeProd (· ∈ s) X).symm (y, fun i ↦ x₀ i)
+  have hext : Measurable ext := by fun_prop
+  have hfg (ω : Π i, X i) : f ω = (f ∘ ext) (s.domRestrict ω) :=
+    hfs fun i hi ↦ by simp [ext, hi, Set.domRestrict]
+  have hr : Measurable (s.domRestrict (π := X)) := s.measurable_restrict
   simp_rw [hfg]
-  rw [lintegral_restrict_infinitePi μ hg, lintegral_restrict_infinitePi μ' hg]
+  rw [← lintegral_map (hf.comp hext) hr, ← lintegral_map (hf.comp hext) hr,
+    infinitePi_map_restrict', infinitePi_map_restrict']
   congr 2
   exact funext fun i ↦ h i i.property
 
