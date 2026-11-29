@@ -95,7 +95,7 @@ theorem eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] (κ : Kernel α 𝓧) [
         ∂arrayMeasure κ) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (eintegral_log_le_designGrowth κ hΛ hτ hY hτY hYΛ hτκ).trans
     ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
-      (isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
+      (Kernel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 
 end Bandits.ArrayModel
 
@@ -132,6 +132,6 @@ theorem IsAlgEnvSeq.eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] [DecidableE
         : ℝ≥0∞) ∂P) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (h.eintegral_log_le_designGrowth hΛ hS hG hGΛ hτ).trans
     ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
-      (Bandits.ArrayModel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
+      (Kernel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 
 end Learning

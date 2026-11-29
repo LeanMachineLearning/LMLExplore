@@ -253,6 +253,16 @@ theorem designGrowth_toNNReal_le_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure
     gcongr
     exact ENNReal.coe_toNNReal_le_self
 
+omit [Fintype α] in
+/-- The instances `(fun ν a ↦ ν a) '' Λ` of a set `Λ` of Markov kernels are probability measures,
+as the entropy bounds and `designGrowth_mono` ask of the instances. -/
+lemma Kernel.isProbabilityMeasure_of_mem_image {mα : MeasurableSpace α} {Λ : Set (Kernel α 𝓧)}
+    (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) :
+    ∀ ν ∈ (fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ, ∀ a, IsProbabilityMeasure (ν a) := by
+  rintro _ ⟨ν, hν, rfl⟩ a
+  have := hΛ ν hν
+  infer_instance
+
 /-- The growth of the designs is nonnegative against instances of measures of mass at most
 `1`. -/
 lemma designGrowth_nonneg (μ : α → Measure 𝓧) (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1)
