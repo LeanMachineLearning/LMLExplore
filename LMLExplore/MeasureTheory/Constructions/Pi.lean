@@ -98,6 +98,9 @@ in the same paper project.
 
 * `MeasureTheory.Measure.pi_singleton_eq_ofReal_prod`: the mass of a point under a product of
   finite measures is `ENNReal.ofReal (∏ i, (μ i).real {x i})`.
+* `MeasureTheory.Measure.tendsto_pi_singleton`: if the masses `P k i {x i}` of the coordinates of
+  a point tend to those under finite measures `μ i`, the masses `Measure.pi (P k) {x}` tend to
+  `Measure.pi μ {x}`.
 * `MeasureTheory.Measure.pi_mono`: if `μ i ≤ ν i` for every `i`, with every `ν i` finite, then
   `Measure.pi μ ≤ Measure.pi ν`.
 * `MeasureTheory.Measure.withDensity_prod_le_pi`: if `(μ i).withDensity (f i) ≤ ν i` for every
@@ -173,6 +176,17 @@ lemma pi_singleton_eq_ofReal_prod (μ : ∀ i, Measure (Ω i)) [∀ i, IsFiniteM
     (x : ∀ i, Ω i) : Measure.pi μ {x} = ENNReal.ofReal (∏ i, (μ i).real {x i}) := by
   rw [Measure.pi_singleton, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ measureReal_nonneg]
   simp
+
+open Filter Topology in
+/-- If, along a filter, the masses of the coordinates of a point `x` under the factors `P k i`
+converge to those under finite measures `μ i`, the masses of `x` under the products
+`Measure.pi (P k)` converge to its mass under `Measure.pi μ`. -/
+lemma tendsto_pi_singleton {γ : Type*} {l : Filter γ} {P : γ → ∀ i, Measure (Ω i)}
+    [∀ k i, SigmaFinite (P k i)] {μ : ∀ i, Measure (Ω i)} [∀ i, IsFiniteMeasure (μ i)]
+    (x : ∀ i, Ω i) (h : ∀ i, Tendsto (fun k ↦ P k i {x i}) l (𝓝 (μ i {x i}))) :
+    Tendsto (fun k ↦ Measure.pi (P k) {x}) l (𝓝 (Measure.pi μ {x})) := by
+  simp_rw [Measure.pi_singleton]
+  exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun i _ ↦ h i) fun i _ ↦ measure_ne_top _ _
 
 /-- **Monotonicity of the product measure.** The product of finite measures is monotone in its
 factors: if `μ i ≤ ν i` for every `i`, then `Measure.pi μ ≤ Measure.pi ν`. -/

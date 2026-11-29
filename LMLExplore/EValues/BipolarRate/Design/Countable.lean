@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.BipolarRate.Countable
+import LMLExplore.MeasureTheory.Constructions.Pi
 import TauCeti.Data.EReal.Operations
 
 /-!
@@ -182,9 +183,8 @@ private lemma designLaw_mem_pointwiseClosure [Countable 𝓧] [∀ a, IsFiniteMe
   have (k : ℕ) (a : α) : SigmaFinite (ν' k a) := hΛ _ (hν' k) a
   refine mem_pointwiseClosure_iff_exists_seq.2
     ⟨fun k ↦ designLaw (ν' k) r, fun k ↦ ⟨ν' k, hν' k, rfl⟩, fun y ↦ ?_⟩
-  simp_rw [designLaw_def, Measure.pi_singleton]
-  exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun p _ ↦ hlim p.1 (y p))
-    fun p _ ↦ measure_ne_top _ _
+  simp_rw [designLaw_def]
+  exact Measure.tendsto_pi_singleton y fun p ↦ hlim p.1 (y p)
 
 /-- On a countable space with measurable singletons, for a set `Λ` of instances of measures of
 mass at most a finite `c`, every member of the pointwise closure of the tables of a design under
@@ -212,8 +212,8 @@ private lemma exists_mem_instancePointwiseClosure_designLaw_eq [Countable 𝓧]
   -- under `ν`
   refine ⟨ν, hνmem, Measure.ext_of_singleton fun y ↦ tendsto_nhds_unique ?_
     ((hlim y).comp hφ.tendsto_atTop)⟩
-  simp_rw [Function.comp_def, ← hν'P, designLaw_def, Measure.pi_singleton]
-  refine ENNReal.tendsto_finsetProd_of_ne_top _ (fun p _ ↦ ?_) fun p _ ↦ measure_ne_top _ _
+  simp_rw [Function.comp_def, ← hν'P, designLaw_def]
+  refine Measure.tendsto_pi_singleton y fun p ↦ ?_
   rw [hνm]
   exact tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hm p.1) (y p)
 

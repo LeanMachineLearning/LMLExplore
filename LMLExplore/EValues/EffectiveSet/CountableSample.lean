@@ -97,10 +97,8 @@ theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P �
   refine mem_effectiveSet_iff.2 fun X hX ↦ ?_
   -- the masses of the points of the products converge
   have hpt (x : Fin n → 𝓧) : Tendsto (fun k ↦ (Measure.pi fun _ : Fin n ↦ P k) {x}) atTop
-      (𝓝 ((Measure.pi fun _ : Fin n ↦ R) {x})) := by
-    simp_rw [Measure.pi_singleton]
-    exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun i _ ↦ hPR (x i))
-      fun i _ ↦ measure_ne_top R _
+      (𝓝 ((Measure.pi fun _ : Fin n ↦ R) {x})) :=
+    Measure.tendsto_pi_singleton x fun i ↦ hPR (x i)
   refine (lintegral_le_liminf_of_tendsto_measure_singleton hpt X).trans ?_
   exact liminf_le_of_frequently_le' (.of_forall fun k ↦
     hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
