@@ -116,9 +116,12 @@ truncated from above at a level where its mean loses little
 increments bounded above, which the time mixture follows up to `δ` per block and a constant, and
 Wald's bound on first passage times (`ProbabilityTheory.lintegral_hittingAfter_sum_seqBlock_le`)
 gives `limsup 𝔼[τ α] / log (1/α) ≤ 1 / c`. The truncation lets the members of the family be
-integrable at the alternatives rather than bounded. The proof follows that of
-`ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log` for the dominated alternatives,
-with the time mixture in place of the mixture over the number of blocks.
+integrable at the alternatives rather than bounded. The proof follows the proof of the tests for
+the dominated alternatives in `EValuesResearch/Results/UniversalTests.lean` (commit `83205cb`) in
+the paper project, with the time mixture in place of the mixture over the numbers of blocks there;
+the tests for the dominated alternatives,
+`ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log`, are its case of the class of
+the probability measures dominated by an s-finite measure.
 
 The limits in time are in `EReal`. The class `𝒬` is a set of measures; the conditions bear on its
 probability measures only. The statements, and the proof of `2 → 3`, are adapted from
@@ -463,11 +466,9 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
   · rw [ENat.toENNReal_eq_top.2 hNt,
       ENNReal.mul_top (by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hlen))]
     exact le_top
-  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1 hNt
+  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hNt
   have hmem := hittingAfter_mem_set_of_ne_top hNt
-  rw [← hN, ← hk, Set.mem_Ici] at hmem
-  -- `hmem` is stated at `(k : WithTop ℕ).untopA`, which is `k` by definition
-  replace hmem : L + A ≤ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω) := hmem
+  rw [← hN, hk, Set.mem_Ici, WithTop.untopA_natCast] at hmem
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
@@ -498,7 +499,7 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
   _ ≤ ENat.toENNReal ((k * len i : ℕ) : ℕ∞) := ENat.toENNReal_le.2 hle
   _ = len i * ENat.toENNReal N := by
     have h2 : ENat.toENNReal N = k := by
-      rw [← hk]
+      rw [hk]
       exact ENat.toENNReal_coe k
     rw [h2, ENat.toENNReal_coe]
     push_cast
@@ -639,19 +640,9 @@ theorem exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup
     exact tendsto_of_le_liminf_of_limsup_le hωl
       (limsup_toENNReal_hittingAfter_div_log_le hωg.liminf_eq.ge)
   refine tendsto_of_le_liminf_of_limsup_le ?_ ?_
-  · -- Step 2: in expectation, from below, for every test of level `α`
-    refine le_liminf_of_le (by isBoundedDefault) ?_
-    filter_upwards [Ioo_mem_nhdsGT (zero_lt_one : (0 : ℝ≥0∞) < 1)] with α ⟨hα0, hα1⟩
-    have h := toENNReal_log_inv_div_bipolarRate_le_lintegral Q hS₁
-      (hE.isLevelStoppingTime_hittingAfter α)
-    set B := (ENNReal.log α⁻¹).toENNReal
-    have hB0 : B ≠ 0 :=
-      EReal.toENNReal_ne_zero_iff.2 (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
-    have hBtop : B ≠ ⊤ := by simpa [B] using hα0.ne'
-    calc (bipolarRate Q S₁).toENNReal⁻¹
-    _ = B / (bipolarRate Q S₁).toENNReal / B := by
-      rw [div_eq_mul_inv B, mul_comm B, ENNReal.mul_div_cancel_right hB0 hBtop]
-    _ ≤ _ := ENNReal.div_le_div_right h B
+  · -- Step 2: in expectation, from below, for every family of tests of level `α`
+    exact inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log Q hS₁ zero_lt_one
+      fun α _ ↦ hE.isLevelStoppingTime_hittingAfter α
   · -- Step 3: in expectation, from above, for every rate `c` below the bipolar rate, by one
     -- member of the family
     refine EReal.le_inv_toENNReal_iff.2 fun c hc hcd ↦ ?_

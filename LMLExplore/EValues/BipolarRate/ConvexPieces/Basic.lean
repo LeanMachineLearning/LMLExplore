@@ -629,30 +629,14 @@ theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log 
       ⨅ j, klDiv (prodBernoulli ψ) (prodBernoulli (η j)) := by
     rw [klInf_prodBernoulli_iUnion ψ hη hmin, EReal.toENNReal_coe]
   rw [← hK] at hup
-  set K := (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal
   -- the lower bound: at the bipolar rate, which is `KL_inf`
-  have hlow (α : ℝ≥0∞) : (ENNReal.log α⁻¹).toENNReal / K ≤
-      ∫⁻ ω, ENat.toENNReal (hittingAfter (minLikelihoodRatio (prodBernoulli ψ)
-        fun j ↦ prodBernoulli (η j)) (Ici α⁻¹) 0 ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ) := by
-    have h := toENNReal_log_inv_div_bipolarRate_le_lintegral (prodBernoulli ψ)
-      (S₁ := prodBernoulli '' ⋃ j, C j) isProbabilityMeasure_of_mem_image_prodBernoulli
-      ((isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
-        hmin α).anti_set iidNull_prodBernoulli_iUnion_subset)
-    rwa [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ hη01 hη hmin] at h
-  refine tendsto_of_le_liminf_of_limsup_le ?_ hup
-  refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩
-  set l := (ENNReal.log α⁻¹).toENNReal
-  have hl0 : l ≠ 0 := (EReal.toENNReal_pos_iff.2
-    (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))).ne'
-  have hltop : l ≠ ∞ := by
-    simp only [l, ne_eq, EReal.toENNReal_eq_top_iff]
-    simpa using hα0.ne'
-  calc K⁻¹ = l / K / l := by
-        rw [div_eq_mul_inv, div_eq_mul_inv, mul_right_comm, ENNReal.mul_inv_cancel hl0 hltop,
-          one_mul]
-    _ ≤ _ := by gcongr; exact hlow α
+  have hlow := inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (prodBernoulli ψ)
+    (S₁ := prodBernoulli '' ⋃ j, C j) isProbabilityMeasure_of_mem_image_prodBernoulli
+    zero_lt_one fun α _ ↦
+      (isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
+        hmin α).anti_set iidNull_prodBernoulli_iUnion_subset
+  rw [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ hη01 hη hmin] at hlow
+  exact tendsto_of_le_liminf_of_limsup_le hlow hup
 
 end Coins
 
