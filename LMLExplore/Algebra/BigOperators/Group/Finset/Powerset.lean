@@ -46,8 +46,8 @@ theorem prod_powersetCard_prod_sdiff (s : Finset α) (n : ℕ) (f : Finset α �
     exact ⟨⟨insert_subset hp.2.1 hp.1.1, by rw [card_insert_of_notMem hp.2.2, hp.1.2]⟩,
       mem_insert_self _ _⟩
   · simp only [mem_sigma, mem_powersetCard, mem_sdiff] at hp ⊢
-    refine ⟨⟨(erase_subset _ _).trans hp.1.1, by rw [card_erase_of_mem hp.2, hp.1.2]; rfl⟩,
-      hp.1.1 hp.2, notMem_erase _ _⟩
+    refine ⟨⟨(erase_subset _ _).trans hp.1.1,
+      by rw [card_erase_of_mem hp.2, hp.1.2, Nat.add_sub_cancel]⟩, hp.1.1 hp.2, notMem_erase _ _⟩
   · simp only [mem_sigma, mem_sdiff] at hp
     simp [erase_insert hp.2.2]
   · simp only [mem_sigma] at hp

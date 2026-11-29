@@ -93,7 +93,7 @@ theorem IsENNSupermartingale.isDemiSupermartingale {ℱ : MeasureTheory.Filtrati
   have hf : Measurable[ℱ n] fun ω (j : Fin (n + 1)) ↦ M j ω :=
     @measurable_pi_iff Ω (Fin (n + 1)) (fun _ ↦ ℝ≥0∞) (ℱ n) _ _ |>.2 fun j ↦
       (hM.adapted j).mono (ℱ.mono (Nat.lt_succ_iff.1 j.isLt)) le_rfl
-  have hY : Measurable[ℱ n] fun ω ↦ g fun j : Fin (n + 1) ↦ M j ω := fun s hs ↦ hf (hg hs)
+  have hY : Measurable[ℱ n] fun ω ↦ g fun j : Fin (n + 1) ↦ M j ω := hg.comp hf
   simpa only [mul_comm (M _ _)] using lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le
     (ℱ.le n) (hM.measurable (n + 1)).aemeasurable (hM.measurable n).aemeasurable
     (fun s hs ↦ hM.setLIntegral_succ_le P hP n s hs) hY
