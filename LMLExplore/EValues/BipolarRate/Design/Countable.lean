@@ -56,9 +56,6 @@ alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq
   measurable singletons, the members of `Λ^v` have masses at most a bound on those of `Λ`, and
   `ProbabilityTheory.isFiniteMeasure_of_mem_instancePointwiseClosure`: for a finite bound, they
   are instances of finite measures.
-* `ProbabilityTheory.klIntegral_designLaw`: the divergence between the tables of a design under an
-  instance of probability measures and an instance of finite measures is
-  `∑ a, n a * klIntegral (μ a) (ν a)`.
 * `ProbabilityTheory.pointwiseClosure_image_designLaw`: on a countable space with measurable
   singletons, the pointwise closure of the tables under the members of `Λ` is the set of the
   tables under the members of `Λ^v`.
@@ -75,8 +72,7 @@ alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq
 The divergence of the note is written as the series `∑ x, μ a {x} log (μ a {x} / ν a {x})`; the
 statements here use `klIntegral` instead. The statements and proofs are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
-`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the additivity of the
-divergence between tables derived from the tensorization `ProbabilityTheory.klIntegral_pi`.
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
 ## References
 
@@ -125,6 +121,13 @@ theorem instancePointwiseClosure_mono (h : Λ ⊆ Λ') :
     instancePointwiseClosure Λ ⊆ instancePointwiseClosure Λ' :=
   fun _ hν ↦ closure_mono (image_mono h) hν
 
+/-- The pointwise closure of the empty set of instances is empty. -/
+@[simp]
+theorem instancePointwiseClosure_empty :
+    instancePointwiseClosure (∅ : Set (α → Measure 𝓧)) = ∅ := by
+  ext ν
+  simp [mem_instancePointwiseClosure_iff]
+
 /-- With countably many sources and a countable space, the pointwise closure of `Λ` is the set of
 the instances whose masses of points are the limits of those of a sequence of members of `Λ`. -/
 theorem mem_instancePointwiseClosure_iff_exists_seq [Countable α] [Countable 𝓧] :
@@ -169,14 +172,6 @@ theorem isFiniteMeasure_of_mem_instancePointwiseClosure [Countable 𝓧]
 /-! ### The tables of the designs -/
 
 variable [Fintype α]
-
-/-- The divergence `klIntegral` between the tables of a design under an instance of probability
-measures and an instance of finite measures is `∑ a, n a * klIntegral (μ a) (ν a)`. -/
-theorem klIntegral_designLaw (μ ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    [∀ a, IsFiniteMeasure (ν a)] (n : α → ℕ) :
-    klIntegral (designLaw μ n) (designLaw ν n) = ∑ a, (n a : EReal) * klIntegral (μ a) (ν a) := by
-  rw [designLaw_def, designLaw_def, klIntegral_pi, Fintype.sum_sigma]
-  simp [EReal.nsmul_eq_mul]
 
 /-- On a countable space, the table of a design under a member of the pointwise closure of `Λ` is
 in the pointwise closure of the tables under the members of `Λ`. -/

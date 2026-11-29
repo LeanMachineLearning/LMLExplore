@@ -34,7 +34,9 @@ mean of independent samples of the law of `X`.
 Restricting every factor of a product of copies of `μ` to a set `B` of finite positive measure
 gives the product of the conditional measures `μ[|B]`, scaled by `μ(B)` to the number of factors.
 
-The product of copies of a multiple `s • ν` is `s ^ card ι` times the product of copies of `ν`.
+The product of the multiples `c i • μ i` is `∏ i, c i` times the product of the `μ i`; in
+particular the product of copies of a multiple `s • ν` is `s ^ card ι` times the product of copies
+of `ν`.
 The product of finite mixtures `∑ k, w i k • μ i k` of measures is the mixture, over the choices
 `σ` of one component for each coordinate, of the products `Measure.pi fun i ↦ μ i (σ i)`, with
 weights `∏ i, w i (σ i)`; in particular the product of copies of a finite mixture
@@ -95,6 +97,8 @@ blocks one after the other. The equivalence and its measure preservation are ada
   `(Measure.pi μ).map (fun y ↦ f fun i ↦ X i (y i)) = (Measure.pi fun i ↦ (μ i).map (X i)).map f`.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
+* `MeasureTheory.Measure.pi_smul`:
+  `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
@@ -202,6 +206,15 @@ lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {�
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
     ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
+
+/-- The product of the multiples `c i • μ i` of σ-finite measures is `∏ i, c i` times the
+product of the `μ i`, when the multiples are σ-finite. -/
+lemma pi_smul (c : ι → ℝ≥0∞) (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)]
+    [∀ i, SigmaFinite (c i • μ i)] :
+    Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ := by
+  refine Measure.pi_eq fun s _ ↦ ?_
+  rw [smul_apply, Measure.pi_pi, smul_eq_mul, ← Finset.prod_mul_distrib]
+  simp
 
 /-- The product of copies of a multiple `s • ν` of a σ-finite measure is `s ^ card ι` times the
 product of copies of `ν`. -/

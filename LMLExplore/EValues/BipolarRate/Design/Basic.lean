@@ -48,6 +48,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
   `∑ a, n a * klDiv (μ a) (ν a)`.
+* `ProbabilityTheory.klIntegral_designLaw`: the divergence between the tables of a design under an
+  instance of probability measures and an instance of finite measures is
+  `∑ a, n a * klIntegral (μ a) (ν a)`.
 * `ProbabilityTheory.designValue_le_iInf_sum_mul_klDiv`: the entropy bound
   `designValue μ Λ n ≤ ⨅ ν ∈ Λ, ∑ a, n a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designRate_le_iSup_iInf_of_forall_designValue_le`: if the value of every
@@ -80,7 +83,9 @@ The definitions and proofs are adapted from the draft `notes/lean-wip/SeveralArm
 paper project `RemyDegenne/evalues_research`, changed to `maxEPower` and `maxLogGrowth`. The rate
 of the designs from the bipolar rates of the tables
 (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`) is adapted from
-`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) of the same project.
+`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) of the same project, and so is
+the additivity of `klIntegral` between the tables (`ProbabilityTheory.klIntegral_designLaw`), here
+derived from the tensorization `ProbabilityTheory.klIntegral_pi`.
 
 ## References
 
@@ -267,6 +272,14 @@ theorem klDiv_designLaw (μ ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasu
     klDiv (designLaw μ n) (designLaw ν n) = ∑ a, (n a : ℝ≥0∞) * klDiv (μ a) (ν a) := by
   rw [designLaw_def, designLaw_def, klDiv_pi, Fintype.sum_sigma]
   simp
+
+/-- The divergence `klIntegral` between the tables of a design under an instance of probability
+measures and an instance of finite measures is `∑ a, n a * klIntegral (μ a) (ν a)`. -/
+theorem klIntegral_designLaw (μ ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
+    [∀ a, IsFiniteMeasure (ν a)] (n : α → ℕ) :
+    klIntegral (designLaw μ n) (designLaw ν n) = ∑ a, (n a : EReal) * klIntegral (μ a) (ν a) := by
+  rw [designLaw_def, designLaw_def, klIntegral_pi, Fintype.sum_sigma]
+  simp [EReal.nsmul_eq_mul]
 
 /-- The value of a design is at most the sum of the relative entropies of its observations from
 `μ` to any instance `ν` of `Λ`, `designValue μ Λ n ≤ ∑ a, n a * klDiv (μ a) (ν a)`: this is the

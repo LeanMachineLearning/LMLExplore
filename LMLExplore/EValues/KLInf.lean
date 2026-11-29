@@ -13,6 +13,7 @@ public import Statlib.EValues.RIPr
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.Divergence.KullbackLeibler.CondKL
@@ -382,10 +383,10 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
     ⟨by simp [P, c, ENNReal.inv_mul_cancel (hc0 i) (hc i)]⟩
   have hνP (i : ι) : ν i = c i • P i := by
     simp only [P, smul_smul, ENNReal.mul_inv_cancel (hc0 i) (hc i), one_smul]
+  have (i : ι) : IsFiniteMeasure (c i • P i) := by rw [← hνP i]; infer_instance
   have hpi : Measure.pi ν = (∏ i, c i) • Measure.pi P := by
-    refine Measure.pi_eq fun s _ ↦ ?_
-    rw [smul_apply, Measure.pi_pi, smul_eq_mul, ← Finset.prod_mul_distrib]
-    exact Finset.prod_congr rfl fun i _ ↦ by rw [← smul_eq_mul, ← smul_apply, ← hνP i]
+    rw [← Measure.pi_smul]
+    exact congrArg Measure.pi (funext hνP)
   -- `klIntegral (μ i) (c i • P i) = klDiv (μ i) (P i) - log (c i)`, also for the products
   have hlog : -Real.log (∏ i, c i).toReal = ∑ i, -Real.log (c i).toReal := by
     rw [ENNReal.toReal_prod, Real.log_prod fun i _ ↦ ENNReal.toReal_ne_zero.2 ⟨hc0 i, hc i⟩,
