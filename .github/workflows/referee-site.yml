@@ -12,8 +12,11 @@ name: Referee site
 #            trust-ledger), and builds the site with referee-site, against the previous recorded
 #            build and with the evidence store LeanMachineLearning/LMLExplore-evidence and the
 #            stores it imports (LML's, Mathlib probability's), with the literature page beside it
-#            (https://leanmachinelearning.org/LMLExplore/literature/) and the pages of the papers built
-#            on LMLExplore (https://leanmachinelearning.org/LMLExplore/papers/, scripts/papers/);
+#            (https://leanmachinelearning.org/LMLExplore/literature/), the pages of the papers built
+#            on LMLExplore (https://leanmachinelearning.org/LMLExplore/papers/, scripts/papers/), and
+#            the library as plain files for agents: llms.txt, the map of the library
+#            (https://leanmachinelearning.org/LMLExplore/map/) and the declaration index
+#            (scripts/index/);
 #   deploy   deploys the site to GitHub Pages;
 #   prune    deletes the dataset releases nobody needs any more.
 #
@@ -259,6 +262,19 @@ jobs:
             --roadmaps "$RUNNER_TEMP/LMLRoadmaps" \
             --roadmaps-commit "$(git -C "$RUNNER_TEMP/LMLRoadmaps" rev-parse HEAD)" \
             "${papers[@]}" --summary "$GITHUB_STEP_SUMMARY"
+
+      # The library as plain files, for agents and for readers without the referee site's
+      # application (scripts/index/): llms.txt, the map of the library (map/, also as a page), one
+      # Markdown page per module (api/) and declarations.jsonl, from the dataset and the sources of
+      # this commit. A failure leaves them out without stopping the site.
+      - name: Add the library map and the declaration index
+        continue-on-error: true
+        env:
+          DATASET: ${{ runner.temp }}/dataset
+          SITE: ${{ steps.referee.outputs.site }}
+        run: |
+          set -euo pipefail
+          python3 scripts/index/index.py --dataset "$DATASET" --out "$SITE" --summary "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

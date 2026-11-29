@@ -264,7 +264,7 @@ theorem lintegral_sum_mul_prod_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbab
     hg_le N 0 (zero_add N) P₀ hP₀
   simp only [Nat.Ico_zero_eq_range] at h0
   -- the integrand only depends on the first `N` observations, which have the same laws
-  refine le_of_eq_of_le (Measure.lintegral_infinitePi_congr_of_dependsOn (s := range N)
+  refine le_of_eq_of_le (Measure.lintegral_infinitePi_congr_of_dependsOn (s := ↑(range N))
     (fun i hi ↦ ?_) ?_ fun ω ω' h ↦ sum_congr rfl fun k hk ↦ ?_) h0
   · simp [mem_range.1 hi]
   · exact Finset.measurable_fun_sum _ fun k _ ↦ (hg k).mul

@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Convex.Basic
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Measure.Sum
+public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
 # σ-convex sets of measures
@@ -32,6 +33,8 @@ hypothesis is σ-convex.
   `MeasureTheory.IsSigmaConvex.sigmaConvexHull_subset`: the countable mixtures of members of `𝒞`
   form the smallest σ-convex set that contains `𝒞`.
 * `MeasureTheory.convexHull_subset_sigmaConvexHull`: the finite mixtures are countable mixtures.
+* `MeasureTheory.isProbabilityMeasure_of_mem_sigmaConvexHull`: the countable mixtures of
+  probability measures are probability measures.
 
 ## References
 
@@ -136,5 +139,14 @@ theorem IsSigmaConvex.sigmaConvexHull_subset {𝒞 𝒟 : Set (Measure Ω)} (h�
 theorem convexHull_subset_sigmaConvexHull {𝒞 : Set (Measure Ω)} :
     convexHull ℝ≥0∞ 𝒞 ⊆ sigmaConvexHull 𝒞 :=
   convexHull_min subset_sigmaConvexHull isSigmaConvex_sigmaConvexHull.convex
+
+/-- The countable mixtures of probability measures are probability measures. -/
+theorem isProbabilityMeasure_of_mem_sigmaConvexHull {𝒞 : Set (Measure Ω)}
+    (h𝒞 : ∀ P ∈ 𝒞, IsProbabilityMeasure P) {ν : Measure Ω} (hν : ν ∈ sigmaConvexHull 𝒞) :
+    IsProbabilityMeasure ν := by
+  obtain ⟨w, Qs, hw, hQs, rfl⟩ := mem_sigmaConvexHull_iff.1 hν
+  constructor
+  rw [Measure.sum_apply _ MeasurableSet.univ]
+  simp [fun i ↦ (h𝒞 _ (hQs i)).measure_univ, hw]
 
 end MeasureTheory

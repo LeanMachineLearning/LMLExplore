@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Semicontinuity
 public import LMLExplore.MeasureTheory.Measure.TauEnvelope
+import LMLExplore.EValues.BipolarRate.Game
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import TauCeti.InformationTheory.KullbackLeibler.Variational
@@ -52,6 +53,8 @@ and `Φ_n(R ^ n) = n Φ(R)` (`ProbabilityTheory.klInf_pi_sampleNull`).
 * `ProbabilityTheory.maxEPower_le_tauEnvelope_klInf`,
   `ProbabilityTheory.tauEnvelope_klInf_le_bipolarRate`: `a 1 ≤ Φ^τ(Q) ≤ d`
   [EVR26, Note 15, Theorem (3)].
+* `ProbabilityTheory.tauEnvelope_klInf_eq_zero_of_forall_exists_mem`: `Φ^τ(Q) = 0` when the null
+  meets every basic neighbourhood of `Q`.
 * `ProbabilityTheory.bipolarRate_le_seqTauEnvelope`: `d ≤ Φ^{τ,seq}(Q)` [EVR26, Note 19,
   Theorem (4)].
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_klInf_le_tauEnvelope`,
@@ -113,22 +116,16 @@ theorem maxEPower_le_tauEnvelope_klInf (Q : Measure 𝓧) [IsProbabilityMeasure 
     have hint : Integrable f R := LMLExplore.integrable_of_abs_le hfm hfN R
     have hexp : Integrable (fun x ↦ Real.exp (f x)) P :=
       LMLExplore.integrable_exp_of_abs_le hfm hfN P
-    -- `∫ exp f ∂P ≤ 1`, so its logarithm is nonpositive
-    have hZ1 : ∫ x, Real.exp (f x) ∂P ≤ 1 := by
-      have h := hfP P hP
-      rw [← ofReal_integral_eq_lintegral_ofReal hexp (.of_forall fun x ↦ (Real.exp_pos _).le)]
-        at h
-      exact ENNReal.ofReal_le_one.1 h
-    have hlog : Real.log (∫ x, Real.exp (f x) ∂P) ≤ 0 :=
-      Real.log_nonpos (integral_nonneg fun x ↦ (Real.exp_pos _).le) hZ1
+    -- `exp f` has mean at most one under `P`, so the bet `exp f` pays at least `∫ f ∂R`
+    have hpay := integral_le_betPayoff R hfm.aemeasurable (hfP P hP)
     have hRf0 := abs_le.1 (hRf 0)
     -- the Donsker–Varadhan inequality for `f`
     have hDV := TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv (μ := R) (ν := P) hint hexp
+    rw [← betPayoff_def] at hDV
     rw [klIntegral_eq_klDiv (by simp)]
     calc (c : EReal)
-    _ ≤ ((∫ x, f x ∂R - Real.log (∫ x, Real.exp (f x) ∂P) : ℝ) : EReal) :=
-      EReal.coe_le_coe_iff.2 (by linarith)
-    _ ≤ ((ENNReal.ofReal (∫ x, f x ∂R - Real.log (∫ x, Real.exp (f x) ∂P)) : ℝ≥0∞) : EReal) := by
+    _ ≤ (betPayoff R P f : EReal) := EReal.coe_le_coe_iff.2 (by linarith)
+    _ ≤ ((ENNReal.ofReal (betPayoff R P f) : ℝ≥0∞) : EReal) := by
       rw [EReal.coe_ennreal_ofReal]
       exact EReal.coe_le_coe_iff.2 (le_max_left _ _)
     _ ≤ (klDiv R P : EReal) := EReal.coe_ennreal_le_coe_ennreal_iff.2 hDV
@@ -155,6 +152,24 @@ theorem tauEnvelope_klInf_le_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasur
     tauEnvelope (fun R ↦ klInf R S) Q ≤ bipolarRate Q S :=
   tauEnvelope_le_iff.2 fun _ _ hg hgb _ hε ↦
     le_bipolarRate_of_forall_le_klInf Q S hS hε hg hgb fun _ hR hRg ↦ tauNbhdInf_le hR hRg
+
+/-- **The envelope vanishes when the null meets every neighbourhood.** For a null of probability
+measures that contains a member of every basic neighbourhood of `Q`, the neighbourhood envelope at
+`Q` of the smallest relative entropy to the null is `0`: on each basic neighbourhood, the smallest
+relative entropy vanishes at that member, and the envelope is at least the nonnegative largest
+e-power (`ProbabilityTheory.maxEPower_le_tauEnvelope_klInf`). -/
+theorem tauEnvelope_klInf_eq_zero_of_forall_exists_mem (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (h : ∀ (k : ℕ) (g : Fin k → 𝓧 → ℝ), (∀ i, Measurable (g i)) → (∀ i, ∃ C, ∀ x, |g i x| ≤ C) →
+      ∀ δ, 0 < δ → ∃ P ∈ S, ∀ i, |∫ x, g i x ∂P - ∫ x, g i x ∂Q| ≤ δ) :
+    tauEnvelope (fun R ↦ klInf R S) Q = 0 := by
+  refine le_antisymm (tauEnvelope_le_iff.2 fun k g hg hgb δ hδ ↦ ?_)
+    ((maxEPower_nonneg Q fun P hP ↦ (hS P hP).measure_univ.le).trans
+      (maxEPower_le_tauEnvelope_klInf Q S hS))
+  obtain ⟨P, hP, hPg⟩ := h k g hg hgb δ hδ
+  have := hS P hP
+  refine (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans ?_)
+  rw [klIntegral_eq_klDiv rfl, klDiv_self, EReal.coe_ennreal_zero]
 
 /-- **The envelope of `n` observations is at most `n` times the rate** [EVR26, Note 15,
 Theorem (1)]. For a null of probability measures and `n ≠ 0`, the neighbourhood envelope, at

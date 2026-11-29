@@ -16,6 +16,17 @@ human-written roadmaps and checked by adversarial AI review. It builds on
 - **[TauCetiReview](https://github.com/TauCetiProject/TauCetiReview)**: the review rubrics and
   the engine that runs them.
 
+## Finding your way around
+
+- [The map of the library](https://leanmachinelearning.org/LMLExplore/map/): each module, by
+  area, with its summary and its main declarations.
+- [The referee site](https://leanmachinelearning.org/LMLExplore/): every declaration, searchable,
+  with the claims of the library, what they rest on and their reviews.
+- For agents, [`llms.txt`](https://leanmachinelearning.org/LMLExplore/llms.txt) lists the same
+  library as plain files: the map in Markdown, one page per module with the signatures of its
+  declarations, and `declarations.jsonl` to search with `grep` or `jq`
+  ([`scripts/index/`](scripts/index/README.md)).
+
 ## Relationship to LML and Tau Ceti
 
 LMLExplore never proposes material to its dependencies. LML's maintainers pick, by hand, what

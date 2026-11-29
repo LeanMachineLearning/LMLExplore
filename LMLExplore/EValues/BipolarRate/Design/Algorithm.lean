@@ -170,15 +170,6 @@ private lemma eintegral_log_le_of_forall_integral_truncLog_mix_le (μ : α → M
     exact_mod_cast hk
   rw [Set.indicator_of_mem (s := {ω | τ ω ≤ k}) hle]
 
-omit [DecidableEq α] [Nonempty α] [StandardBorelSpace α] in
-/-- The instances of a set of Markov kernels are probability measures. -/
-private lemma isProbabilityMeasure_of_mem_image {Λ : Set (Kernel α 𝓧)}
-    (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) :
-    ∀ ν ∈ (fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ, ∀ a, IsProbabilityMeasure (ν a) := by
-  rintro _ ⟨ν, hν, rfl⟩ a
-  have := hΛ ν hν
-  infer_instance
-
 /-- The Wald inequality with a design in the array model, for any bound `B` on the growth of the
 designs at the expected numbers of observations of each source by the times `min τ k`. -/
 private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α] (κ : Kernel α 𝓧)
@@ -191,7 +182,7 @@ private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α] (κ : Kern
         ∂arrayMeasure κ).toNNReal) ≤ B) :
     ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤ B := by
   simp only [arrayMeasure_eq_arrayLaw] at hYΛ hτκ h ⊢
-  have hΛ' := isProbabilityMeasure_of_mem_image hΛ
+  have hΛ' := Kernel.isProbabilityMeasure_of_mem_image hΛ
   have hYΛ' : ∀ ν ∈ (fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ,
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayLaw volume ν ≤ 1 := by
     rintro _ ⟨ν, hν, rfl⟩
@@ -274,7 +265,7 @@ theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧) [IsMark
   have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top
     ((measurable_of_countable (β := ℕ∞) fun t : WithTop ℕ ↦ t).comp hτ).aemeasurable hτκ
   refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hτY hYΛ hτμ fun k ↦
-    designGrowth_mono (isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
+    designGrowth_mono (Kernel.isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
   refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦ ?_))
     (lintegral_mono_ae ?_)

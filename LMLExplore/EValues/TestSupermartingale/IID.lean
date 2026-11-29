@@ -12,6 +12,7 @@ public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.EValues.TestSupermartingale.SequentialNull
+import LMLExplore.Probability.Moments.SubGaussian.Bounded
 
 /-!
 # Products of i.i.d. copies of an e-variable
@@ -32,6 +33,14 @@ these e-processes bounds the probability that the product `seqBlockProd m V k` o
 of `m` observations over the first `k` blocks ever reaches a level `c` by `c⁻¹`, when `V` has
 expectation at most `1` under the `m`-fold product of `P`.
 
+On a countable alphabet, let the increment of round `k` be `D (u k ω) (ω k)`, with `u` adapted to
+`Filtration.piLT`, so that the function `D (u k ω)` is chosen from the past, bounded, and of
+nonnegative mean under `P`. Under the i.i.d. law of `P`, the products over `k < n` of
+`exp (-s D (u k ω) (ω k) - s ^ 2 L ^ 2 / 2)` are test supermartingales by Hoeffding's lemma
+(`LMLExplore.lintegral_ofReal_exp_neg_mul_sub_le_one`), so they are almost surely bounded by
+Ville's inequality, and the sums of the increments are eventually at least `-ε n` for every
+`ε > 0`, almost surely.
+
 ## Main statements
 
 * `ProbabilityTheory.IsEVar.isTestSupermartingale_prod_piLT`: the products of copies of an
@@ -39,6 +48,8 @@ expectation at most `1` under the `m`-fold product of `P`.
 * `ProbabilityTheory.IsEVar.isEProcess_prod_piLT`: they form an e-process for the i.i.d. null.
 * `ProbabilityTheory.measure_exists_le_seqBlockProd_le`: Ville's inequality for products over
   blocks.
+* `ProbabilityTheory.ae_forall_eventually_neg_mul_le_sum_of_abs_le`: predictable bounded
+  increments of nonnegative mean have sums eventually at least `-ε n`, almost surely.
 
 ## Implementation notes
 
@@ -51,7 +62,7 @@ when it reaches `c`; here it is Ville's inequality for the e-process
 
 public section
 
-open MeasureTheory
+open MeasureTheory Filter
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -103,5 +114,95 @@ theorem measure_exists_le_seqBlockProd_le (P : Measure 𝓧) [IsProbabilityMeasu
       (Finset.measurable_prod _ fun i _ ↦ hV.comp (measurable_pi_apply _))
   rw [hset, hblocks.measure_preimage hmeas.nullMeasurableSet]
   exact hE.measure_exists_le_le (infinitePi_mem_iidNull rfl) c
+
+/-- **A sum is bounded below by a bounded exponential product.** For `s > 0`, if the product over
+`k < n` of `exp (-s x k - s² L² / 2)` is less than `N`, then the sum of the `x k` over `k < n` is
+at least `-log N / s - n s L²`. -/
+private lemma neg_log_div_sub_le_sum_of_prod_lt {s L : ℝ} (hs : 0 < s) {x : ℕ → ℝ} {n N : ℕ}
+    (h : ∏ k ∈ Finset.range n, ENNReal.ofReal (Real.exp (-s * x k - s ^ 2 * L ^ 2 / 2)) < N) :
+    -(Real.log N) / s - n * (s * L ^ 2) ≤ ∑ k ∈ Finset.range n, x k := by
+  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum] at h
+  have hN0 : (0 : ℝ) < N := by
+    have h0 : (0 : ℝ≥0∞) < N := lt_of_le_of_lt zero_le h
+    exact_mod_cast h0
+  rw [← ENNReal.ofReal_natCast, ENNReal.ofReal_lt_ofReal_iff hN0] at h
+  have h' := (Real.lt_log_iff_exp_lt hN0).2 h
+  rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+    ← Finset.mul_sum] at h'
+  have : -(Real.log N) / s ≤ ∑ k ∈ Finset.range n, x k + n * (s * L ^ 2) := by
+    rw [div_le_iff₀ hs]
+    nlinarith [mul_nonneg (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
+      (mul_nonneg (sq_nonneg s) (sq_nonneg L))]
+  linarith
+
+/-- **Predictable bounded increments of nonnegative mean have sums eventually at least `-ε n`.**
+On a countable alphabet with measurable singletons, let `u` be a process adapted to
+`Filtration.piLT`, and `D` a function bounded by `L` such that the increment `D (u k ω)` of round
+`k`, chosen from the past, has a nonnegative mean under `P` for every `k` and `ω`. Then, under the
+i.i.d. law of `P`, almost surely, for every `ε > 0`, the sums `∑ k < n, D (u k ω) (ω k)` are
+eventually at least `-ε n`. The exponential products `∏ k < n, exp (-s D (u k ω) (ω k) - s² L² / 2)`
+are test supermartingales by Hoeffding's lemma, hence almost surely bounded by Ville's
+inequality. -/
+theorem ae_forall_eventually_neg_mul_le_sum_of_abs_le [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    {β : Type*} [MeasurableSpace β] [MeasurableSingletonClass β] (P : Measure 𝓧)
+    [IsProbabilityMeasure P] {u : ℕ → (ℕ → 𝓧) → β}
+    (hu : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) u) {D : β → 𝓧 → ℝ} {L : ℝ}
+    (hDL : ∀ b x, |D b x| ≤ L) (hmean : ∀ k ω, 0 ≤ ∫ x, D (u k ω) x ∂P) :
+    ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ P), ∀ ε : ℝ, 0 < ε →
+      ∀ᶠ n in atTop, -ε * n ≤ ∑ k ∈ Finset.range n, D (u k ω) (ω k) := by
+  -- a bound at least `1`
+  obtain ⟨L, hL1, hDL⟩ : ∃ L' : ℝ, 1 ≤ L' ∧ ∀ b x, |D b x| ≤ L' :=
+    ⟨max L 1, le_max_right _ _, fun b x ↦ (hDL b x).trans (le_max_left _ _)⟩
+  -- the exponential test supermartingales, for `s m = 1 / ((m + 1) L)`
+  set sm : ℕ → ℝ := fun m ↦ 1 / ((m + 1) * L) with hsm
+  have hsm0 (m : ℕ) : 0 < sm m := by
+    simp only [hsm]
+    positivity
+  set g : ℕ → ℕ → (ℕ → 𝓧) → 𝓧 → ℝ≥0∞ := fun m k ω y ↦
+    ENNReal.ofReal (Real.exp (-sm m * D (u k ω) y - sm m ^ 2 * L ^ 2 / 2)) with hg
+  have hW (m : ℕ) : IsTestSupermartingale (fun n ω ↦ ∏ k ∈ Finset.range n, g m k ω (ω k))
+      Filtration.piLT {Measure.infinitePi fun _ : ℕ ↦ P} := by
+    -- given the past, the factor is an e-variable by Hoeffding's lemma
+    refine (isTestSupermartingale_prod_sequentialNull (S₁ := fun _ _ ↦ {P}) (r := g m)
+      (fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self)
+      (hu.measurable_uncurry_comp_piLT_of_countable fun b y ↦
+        ENNReal.ofReal (Real.exp (-sm m * D b y - sm m ^ 2 * L ^ 2 / 2))) fun k ω ↦
+        ⟨measurable_of_countable _, fun ν hν ↦ ?_⟩).anti_set (Set.singleton_subset_iff.2
+          (infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl))
+    rw [Set.mem_singleton_iff.1 hν]
+    exact LMLExplore.lintegral_ofReal_exp_neg_mul_sub_le_one
+      (measurable_of_countable _).aemeasurable (.of_forall fun y ↦ abs_le.1 (hDL _ y))
+      (hmean k ω) (hsm0 m).le
+  -- Ville's inequality: almost surely, each of them is bounded
+  have hbdd : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ P), ∀ m, ∃ N : ℕ, ∀ n,
+      ∏ k ∈ Finset.range n, g m k ω (ω k) < N :=
+    ae_all_iff.2 fun m ↦ IsEProcess.ae_exists_forall_lt_natCast
+      ((hW m).isEProcess (by rintro _ rfl; infer_instance)) (Set.mem_singleton _)
+  filter_upwards [hbdd] with ω hb ε hε
+  obtain ⟨m, hm⟩ := exists_nat_gt (2 * L / ε)
+  obtain ⟨N, hN⟩ := hb m
+  set s := sm m with hs
+  have hs0 := hsm0 m
+  have hsL2 : s * L ^ 2 ≤ ε / 2 := by
+    have hm1 : 2 * L < ε * (m + 1) := by
+      have := (div_lt_iff₀ hε).1 hm
+      nlinarith
+    have : s * L ^ 2 = L / (m + 1) := by
+      simp only [hs, hsm]
+      field_simp
+    rw [this, div_le_iff₀ (by positivity)]
+    nlinarith
+  -- the sum, from the bound on the exponential process
+  have hlower (n : ℕ) : -(Real.log N) / s - n * (s * L ^ 2) ≤
+      ∑ k ∈ Finset.range n, D (u k ω) (ω k) :=
+    neg_log_div_sub_le_sum_of_prod_lt hs0 (by simpa only [hg, ← hs] using hN n)
+  obtain ⟨n₀, hn₀⟩ : ∃ n₀ : ℕ, 2 * (Real.log N / s) / ε ≤ n₀ := exists_nat_ge _
+  filter_upwards [eventually_ge_atTop n₀] with n hn
+  have hn' : 2 * (Real.log N / s) ≤ ε * n :=
+    (div_le_iff₀' hε).1 (hn₀.trans (by exact_mod_cast hn))
+  have hnL := mul_le_mul_of_nonneg_left hsL2 (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
+  have h1 := hlower n
+  have hneg : -(Real.log N) / s = -(Real.log N / s) := by ring
+  nlinarith
 
 end ProbabilityTheory
