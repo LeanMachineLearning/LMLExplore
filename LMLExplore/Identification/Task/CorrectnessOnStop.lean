@@ -114,7 +114,7 @@ lemma IsDeltaCorrectOnStop.restrict (h : task.IsDeltaCorrectOnStop A δ) (S : Se
     (task.restrict S).IsDeltaCorrectOnStop A δ :=
   isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ by
     rw [M_restrict] at hθ
-    simpa using isDeltaCorrectOnStop_iff.1 h θ hθ.1
+    simpa only [ν_restrict, correct_restrict] using isDeltaCorrectOnStop_iff.1 h θ hθ.1
 
 /-- An algorithm `δ`-correct when it stops on a task is `δ`-correct when it stops on its pullback
 along every map of models. -/
@@ -122,7 +122,7 @@ lemma IsDeltaCorrectOnStop.comap (h : task.IsDeltaCorrectOnStop A δ) (f : Θ' �
     (task.comap f).IsDeltaCorrectOnStop A δ :=
   isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ by
     rw [M_comap] at hθ
-    simpa using isDeltaCorrectOnStop_iff.1 h (f θ) hθ
+    simpa only [ν_comap, correct_comap] using isDeltaCorrectOnStop_iff.1 h (f θ) hθ
 
 /-- If every admissible model of `task` is the image of a model under `f`, an algorithm is
 `δ`-correct when it stops on the pullback along `f` iff it is on `task`. -/
@@ -130,7 +130,7 @@ lemma isDeltaCorrectOnStop_comap_iff {f : Θ' → Θ} (hf : task.M ⊆ Set.range
     (task.comap f).IsDeltaCorrectOnStop A δ ↔ task.IsDeltaCorrectOnStop A δ := by
   refine ⟨fun h ↦ isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_, fun h ↦ h.comap f⟩
   obtain ⟨θ', rfl⟩ := hf hθ
-  simpa using isDeltaCorrectOnStop_iff.1 h θ' (by rwa [M_comap])
+  simpa only [ν_comap, correct_comap] using isDeltaCorrectOnStop_iff.1 h θ' (by rwa [M_comap])
 
 /-! ### Comparison with the other guarantees -/
 

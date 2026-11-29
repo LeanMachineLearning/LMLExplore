@@ -43,8 +43,8 @@ output, and it comes with its statements about every run of the algorithm.
   `LMLExplore.Identification.IsDeltaCorrectOnStop.isDeltaPAC`,
   `LMLExplore.Identification.isDeltaPAC_iff_isDeltaCorrectOnStop`: an algorithm `δ`-correct when
   it stops that stops almost surely in every environment is `δ`-correct, and `δ`-PAC for a
-  measurable badness predicate; a `δ`-PAC algorithm is exactly one that is `δ`-correct when it
-  stops and stops almost surely in every environment.
+  measurable badness predicate; for a measurable badness predicate, a `δ`-PAC algorithm is
+  exactly one that is `δ`-correct when it stops and stops almost surely in every environment.
 * `LMLExplore.Identification.StopsAS.measureReal_notMem_stopSet_or_eq`: if `A` stops almost
   surely, not stopping does not contribute to the probability of an event of the output.
 * `LMLExplore.Identification.IsDeltaCorrectOnStop.one_sub_le_measureReal_histOutputMeasure`: an
