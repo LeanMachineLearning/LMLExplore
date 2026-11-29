@@ -45,8 +45,9 @@ optimal against all the alternatives dominated by `ρ` at once: a countable fami
 laws with a density with respect to a given σ-finite measure, or all laws on a countable space.
 Nothing is assumed on the null beyond its members being probability measures.
 
-The tests that threshold this e-process are at the rate too. The first time `τ α` at which `E`
-reaches `α⁻¹` is a sequential test of level `α`
+The tests that threshold a second such e-process, built from the same countable family of block
+bets (the first step below) as a mixture over the numbers of blocks, are at the rate too. The
+first time `τ α` at which it reaches `α⁻¹` is a sequential test of level `α`
 (`ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter`), and for every probability
 measure `Q₁ ≪ ρ`, under the i.i.d. law of `Q₁`, `τ α / log (1/α)` tends to
 `1 / bipolarRate Q₁ S₁` as `α → 0`, almost surely and in expectation. No sequential test of level
