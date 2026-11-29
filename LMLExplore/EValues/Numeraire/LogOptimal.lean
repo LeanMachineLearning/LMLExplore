@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.KLInf
+import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
@@ -59,13 +60,12 @@ namespace ProbabilityTheory
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {S : Set (Measure Ω)}
   {X N : Ω → ℝ≥0∞}
 
-/-- **An e-variable with the expected logarithm of a numeraire is that numeraire.** For a finite
-measure `Q` and any null `S`, an e-variable `X` whose expected logarithm under `Q` is at least
-that of a numeraire `N`, when the latter is finite, is `Q`-almost surely equal to `N`. The
-numeraire gives `∫⁻ X / N ∂Q ≤ Q univ`, and `log t ≤ t - 1`, strict for `t ≠ 1`, applied to
-`t = X / N`, forces `X / N = 1` almost surely. Statlib's `IsNumeraire.eintegral_log_le` is the
-converse inequality. For a null of measures of mass at most one, the expected logarithm of a
-numeraire is never `⊥` (`IsNumeraire.eintegral_log_ne_bot`). -/
+/-- **An e-variable with the expected logarithm of a numeraire is almost surely that
+numeraire.** For a finite measure `Q` and any null `S`, an e-variable `X` whose expected logarithm
+under `Q` is at least that of a numeraire `N`, when the latter is finite, is `Q`-almost surely
+equal to `N`. Statlib's `IsNumeraire.eintegral_log_le` is the converse inequality. For a null of
+measures of mass at most one, the expected logarithm of a numeraire is never `⊥`
+(`IsNumeraire.eintegral_log_ne_bot`). -/
 theorem IsNumeraire.ae_eq_of_eintegral_log_le [IsFiniteMeasure Q] (hN : IsNumeraire N S Q)
     (hX : IsEVar X S) (h : ∫ᵉ ω, ENNReal.log (N ω) ∂Q ≤ ∫ᵉ ω, ENNReal.log (X ω) ∂Q)
     (hN_bot : ∫ᵉ ω, ENNReal.log (N ω) ∂Q ≠ ⊥) (h_top : ∫ᵉ ω, ENNReal.log (N ω) ∂Q ≠ ⊤) :
@@ -96,17 +96,13 @@ theorem IsNumeraire.ae_eq_of_eintegral_log_le [IsFiniteMeasure Q] (hN : IsNumera
   have hr_int : ∫ ω, r ω ∂Q ≤ Q.real univ := by
     rw [integral_toReal hr_meas.aemeasurable (ae_lt_top hr_meas hr_ne_top)]
     exact ENNReal.toReal_mono (measure_ne_top Q univ) hr_le
-  -- almost surely, `X` and `N` are positive and finite
-  have h_ae : ∀ᵐ ω ∂Q, X ω ≠ 0 ∧ X ω ≠ ∞ ∧ N ω ≠ 0 ∧ N ω ≠ ∞ := by
-    filter_upwards [ae_ne_bot_of_eintegral_ne_bot hX_meas.aemeasurable hX_bot,
-      ae_ne_top_of_eintegral_ne_top hX_meas.aemeasurable (eintegrable_of_eintegral_ne_bot hX_bot)
-        hX_top, ae_ne_bot_of_eintegral_ne_bot hN_meas.aemeasurable hN_bot,
-      ae_ne_top_of_eintegral_ne_top hN_meas.aemeasurable (eintegrable_of_eintegral_ne_bot hN_bot)
-        h_top] with ω h1 h2 h3 h4
-    exact ⟨by simpa using h1, by simpa using h2, by simpa using h3, by simpa using h4⟩
+  -- almost surely, `X` and `N` are positive and finite, and
   -- `log (X / N) ≤ X / N - 1`, with equality only where `X = N`
   have h_pt : ∀ᵐ ω ∂Q, 0 ≤ r ω - 1 - (f ω - g ω) ∧ (r ω - 1 - (f ω - g ω) = 0 → X ω = N ω) := by
-    filter_upwards [h_ae] with ω ⟨hX0, hXt, hN0, hNt⟩
+    filter_upwards [ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top
+        hX.measurable.aemeasurable hX_bot hX_top,
+      ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top
+        hN.measurable.aemeasurable hN_bot h_top] with ω ⟨hX0, hXt⟩ ⟨hN0, hNt⟩
     have ha : 0 < (X ω).toReal := ENNReal.toReal_pos hX0 hXt
     have hb : 0 < (N ω).toReal := ENNReal.toReal_pos hN0 hNt
     have hr_eq : r ω = (X ω).toReal / (N ω).toReal := ENNReal.toReal_div _ _
@@ -122,15 +118,14 @@ theorem IsNumeraire.ae_eq_of_eintegral_log_le [IsFiniteMeasure Q] (hN : IsNumera
     linarith [Real.log_lt_sub_one_of_pos hr_pos hr1]
   -- the nonnegative gap has a nonpositive mean, hence vanishes almost surely
   have h_nonneg : 0 ≤ᵐ[Q] fun ω ↦ r ω - 1 - (f ω - g ω) := h_pt.mono fun ω h ↦ h.1
-  have h_int : Integrable (fun ω ↦ r ω - 1 - (f ω - g ω)) Q :=
-    (hr.sub (integrable_const 1)).sub (hf.sub hg)
+  have hr_sub : Integrable (fun ω ↦ r ω - 1) Q := hr.sub (integrable_const 1)
+  have hfg_sub : Integrable (fun ω ↦ f ω - g ω) Q := hf.sub hg
+  have h_int : Integrable (fun ω ↦ r ω - 1 - (f ω - g ω)) Q := hr_sub.sub hfg_sub
   have h_zero : ∫ ω, r ω - 1 - (f ω - g ω) ∂Q = 0 := by
-    refine le_antisymm ?_ (integral_nonneg_of_ae h_nonneg)
-    rw [integral_sub (f := fun ω ↦ r ω - 1) (g := fun ω ↦ f ω - g ω)
-        (hr.sub (integrable_const 1)) (hf.sub hg),
-      integral_sub (f := r) hr (integrable_const 1), integral_sub hf hg, hfg, integral_const,
-      smul_eq_mul, mul_one, sub_self, sub_zero]
-    linarith
+    have h_val : ∫ ω, r ω - 1 - (f ω - g ω) ∂Q
+        = ∫ ω, r ω ∂Q - Q.real univ - (∫ ω, f ω ∂Q - ∫ ω, g ω ∂Q) := by
+      simp [integral_sub hr_sub hfg_sub, integral_sub hr (integrable_const 1), integral_sub hf hg]
+    exact le_antisymm (by linarith) (integral_nonneg_of_ae h_nonneg)
   filter_upwards [(integral_eq_zero_iff_of_nonneg_ae h_nonneg h_int).1 h_zero, h_pt]
     with ω h0 h
   exact h.2 h0
