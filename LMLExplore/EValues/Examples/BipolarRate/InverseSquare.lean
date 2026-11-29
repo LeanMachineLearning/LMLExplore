@@ -9,8 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Probability.Distributions.Geometric
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
-import LMLExplore.MeasureTheory.Function.SimpleFunc
-import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.PSeries
 import Mathlib.Analysis.Real.Pi.Bounds

@@ -9,7 +9,7 @@ public import LMLExplore.EValues.Examples.BipolarRate.Circle
 public import LMLExplore.MeasureTheory.Measure.TauEnvelope
 import LMLExplore.EValues.BipolarRate.Envelope
 import LMLExplore.EValues.Examples.BipolarRate.FiniteSupport
-import LMLExplore.MeasureTheory.Function.SimpleFunc
+import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
 import LMLExplore.MeasureTheory.Group.AddCircle
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.MeasureTheory.Function.ContinuousMapDense

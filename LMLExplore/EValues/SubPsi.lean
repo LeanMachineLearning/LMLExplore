@@ -15,7 +15,7 @@ public import LMLExplore.Probability.Martingale.KLChernoff
 public import LMLExplore.Probability.Martingale.MGFBound
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
-import LMLExplore.MeasureTheory.Function.SimpleFuncDense
+import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
 import LMLExplore.Analysis.SpecialFunctions.Log.ERealExp
 import LMLExplore.Data.EReal.Basic
 
