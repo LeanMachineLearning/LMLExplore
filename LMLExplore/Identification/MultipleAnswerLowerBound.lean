@@ -175,7 +175,7 @@ theorem IsDeltaCorrect.histOutputMeasure_le_add [Countable α] (hA : task.IsDelt
         gcongr
         have h_alt := hq hθ'
         rw [hφ_def, ← histOutputMeasure_stop_le_eq]
-        have h_le := hA.measureReal_histOutputMeasure_le h_alt
+        have h_le := hA.isDeltaCorrectOnStop.measureReal_histOutputMeasure_le h_alt
         refine (measure_mono (s := {p : (Σ n : ℕ, Hist Unit α 𝓨 n) × ℐ |
           p.1 ∈ A.stopSet ∧ p.1.1 ≤ T ∧ p.2 = i}) (t := {p | p.1 ∈ A.stopSet ∧ p.2 = i})
           fun p hp ↦ ⟨hp.1, hp.2.2⟩).trans ?_

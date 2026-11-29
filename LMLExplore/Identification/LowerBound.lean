@@ -184,7 +184,7 @@ theorem IsDeltaCorrect.klBer_le_sum_lintegral_pullCount_mul_klDiv
     (klBer_measureReal_histOutputMeasure_le A _ _ hstop (A.measurableSet_mem_stopSet_and_eq i))
   -- The event "stop and answer `i`" has probability at least `1 - δ` under `θ` and at most `δ`
   -- under `θ'`.
-  have h_le := hA.measureReal_histOutputMeasure_le hθ'
+  have h_le := hA.isDeltaCorrectOnStop.measureReal_histOutputMeasure_le hθ'
   calc klBer δ (1 - δ) = klBer (1 - δ) δ := by rw [← klBer_one_sub_one_sub, sub_sub_cancel]
     _ ≤ _ := klBer_le_klBer h_le (by linarith)
         (hA.one_sub_le_measureReal_histOutputMeasure hθ hi)
