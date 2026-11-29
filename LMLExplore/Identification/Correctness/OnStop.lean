@@ -130,8 +130,10 @@ lemma IsPAC.isDeltaCorrectOnStop (h : A.IsPAC env bad δ) : IsDeltaCorrectOnStop
   calc (histOutputMeasure A (env θ)).real {p | p.1 ∈ A.stopSet ∧ bad θ p.2}
   _ ≤ (histOutputMeasure A (env θ)).real (Prod.snd ⁻¹' {d | bad θ d}) :=
     measureReal_mono fun _ hp ↦ hp.2
-  _ ≤ _ := ENNReal.toReal_mono (measure_ne_top _ _)
-    (Measure.le_map_apply measurable_snd.aemeasurable _)
+  _ ≤ _ := by
+    rw [measureReal_def, measureReal_def, Measure.snd]
+    exact ENNReal.toReal_mono (measure_ne_top _ _)
+      (Measure.le_map_apply measurable_snd.aemeasurable _)
 
 end Learning.IdentAlg
 
