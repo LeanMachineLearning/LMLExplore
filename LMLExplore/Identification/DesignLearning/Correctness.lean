@@ -25,13 +25,14 @@ model, dominated or not, when the exponential of every expert of an answer `j` h
 `1` under the law of the table of its design at every alternative to `j`, and `∑' i, w i ≤ 1`
 [EVR26, Note 49, Theorem 2; Note 55, Theorem 5]:
 
-* **The blocks are fresh.** Along a run of the sampling rule against a stochastic bandit, the
-  sampling rule pulls the arms of a block of a shape from a time that is known before that time;
-  the block read then is independent of the past, with the law of the table of that design
-  (`Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`).
+* **The blocks are fresh.** Along a run of an algorithm against a stochastic bandit, weighted by
+  a nonnegative function of the past on which the rounds from a time on pull the arms of a block
+  of a shape, the block read from that time has the law of the table of that design
+  (`Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`); the sampling rule commits to the arms of
+  each of its blocks before reading it.
 * **The wealth is a test supermartingale.** Under the laws of the arms at an alternative to `i`,
   each block of an expert of the answer `i` multiplies the wealth of `i` by an e-variable of the
-  block, independent of the past; the wealth is constant inside a block, so that it is a test
+  block, which is fresh; the wealth is constant inside a block, so that it is a test
   supermartingale for its own natural filtration
   (`Learning.IsAlgEnvSeq.isTestSupermartingale_wealth`). It is not one for the filtration of the
   run, which sees the first observations of a block before its end.
@@ -44,8 +45,8 @@ experts do not determine `D*`: it is not `δ`-correct in general.
 
 ## Main statements
 
-* `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`: the blocks read by the sampling rule are
-  fresh.
+* `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`: the blocks whose arms are known in advance
+  are fresh.
 * `Learning.IsAlgEnvSeq.isTestSupermartingale_wealth`: the wealth of an answer is a test
   supermartingale under the laws of the arms at its alternatives.
 * `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_designLearning`: the algorithm is
@@ -79,39 +80,36 @@ variable {α 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSing
   {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] {S : ℕ → α → ℕ} {c : ℕ → ℕ}
   {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {hg : ∀ e, Measurable (g e)} {a₀ : α}
   {ν : Kernel α 𝓨} [IsMarkovKernel ν] {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-  [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+  {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
-/-- **The blocks are fresh** [EVR26, Note 49, Section 3]. Along a run of the sampling rule against
-the stochastic bandit `ν`, let `Z ≥ 0` be a measurable function of the feedbacks before time `T`
-such that, wherever `Z ≠ 0`, the rounds from `T` on pull the arms of a block of shape `s`. Then the
-block read from time `T` is independent of `Z`, with the law `ν^(s)` of the table of the design
-`s`: `∫ Z G(block) = ∫ Z * ∫ G dν^(s)` for every measurable `G ≥ 0`. -/
-theorem lintegral_mul_comp_readBlock
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit ν) P) (T : ℕ)
+omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
+/-- **The blocks are fresh** [EVR26, Note 49, Section 3]. Along a run of an algorithm against the
+stochastic bandit `ν`, let `Z ≥ 0` be a measurable function of the feedbacks before time `T` such
+that, almost surely wherever `Z ≠ 0`, the rounds from `T` on pull the arms of a block of shape
+`s`, the round `T + q` the arm of the entry `(designEntryEquiv s).symm q`. Then, weighted by `Z`,
+the block read from time `T` has the law `ν^(s)` of the table of the design `s`:
+`∫ Z G(block) = ∫ Z * ∫ G dν^(s)` for every measurable `G ≥ 0`. -/
+theorem lintegral_mul_comp_readBlock [IsFiniteMeasure P] {alg : Algorithm Unit α 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit ν) P) (T : ℕ)
     (s : α → ℕ) {Z : (ℕ → 𝓨) → ℝ≥0∞} (hZ : Measurable Z) (hZT : DependsOn Z (Set.Iio T))
-    (harm : ∀ y, Z y ≠ 0 → ∀ q < ∑ a, s a, arm S c g a₀ (T + q) y = blockArm a₀ s q)
+    (ha : ∀ q : Fin (∑ a, s a), ∀ᵐ ω ∂P, Z (fun k ↦ Y k ω) ≠ 0 →
+      X (T + q) ω = ((designEntryEquiv s).symm q).1)
     {G : ((Σ a, Fin (s a)) → 𝓨) → ℝ≥0∞} (hG : Measurable G) :
     ∫⁻ ω, Z (fun k ↦ Y k ω) * G (readBlock s T fun k ↦ Y k ω) ∂P =
       (∫⁻ ω, Z (fun k ↦ Y k ω) ∂P) * ∫⁻ x, G x ∂designLaw (fun a ↦ ν a) s := by
-  -- the block is the feedbacks of the rounds `T + q`, reindexed by `blockEquiv s`
-  set e := MeasurableEquiv.piCongrLeft (fun _ : Σ a, Fin (s a) ↦ 𝓨) (blockEquiv s).symm
+  -- the block is the feedbacks of the rounds `T + q`, reindexed by `designEntryEquiv s`
+  set e := MeasurableEquiv.piCongrLeft (fun _ : Σ a, Fin (s a) ↦ 𝓨) (designEntryEquiv s).symm
   have he (y : ℕ → 𝓨) : readBlock s T y = e fun q : Fin (∑ a, s a) ↦ y (T + q) := by
     funext p
     rw [readBlock_apply, MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_eq_cast]
     simp
   simp_rw [he]
-  have hZ' := h.measurable_comp_feedback_filtrationAction hZ hZT
-  have ha (q : Fin (∑ a, s a)) :
-      ∀ᵐ ω ∂P, Z (fun k ↦ Y k ω) ≠ 0 → X (T + q) ω = blockArm a₀ s q := by
-    filter_upwards [h.action_ae_all_eq_arm] with ω hω hZω
-    rw [hω, harm _ hZω q q.isLt]
-  rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ G (e x)) hZ' ha (hG.comp e.measurable)]
-  congr 1
-  have hμ : (fun q : Fin (∑ a, s a) ↦ ν (blockArm a₀ s q)) =
-      fun q ↦ ν ((blockEquiv s).symm q).1 := funext fun q ↦ by rw [blockArm_of_lt a₀ s q.isLt]
-  rw [hμ, designLaw_def]
-  exact (measurePreserving_piCongrLeft (fun p : Σ a, Fin (s a) ↦ ν p.1)
-    (blockEquiv s).symm).lintegral_comp hG
+  rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ G (e x))
+    (h.measurable_comp_feedback_filtrationAction hZ hZT) ha (hG.comp e.measurable), designLaw_def]
+  exact congrArg _ ((measurePreserving_piCongrLeft (fun p : Σ a, Fin (s a) ↦ ν p.1)
+    (designEntryEquiv s).symm).lintegral_comp hG)
+
+variable [IsProbabilityMeasure P]
 
 /-! ### The wealth is a test supermartingale -/
 
@@ -185,11 +183,13 @@ private lemma lintegral_indicator_wealth_succ_le
     by_cases hyE : y ∈ E
     · rw [Set.indicator_of_mem hyE, Set.indicator_of_mem (hmem.1 hyE), hw T le_rfl]
     · rw [Set.indicator_of_notMem hyE, Set.indicator_of_notMem (mt hmem.2 hyE)]
-  have harm (y : ℕ → 𝓨) (hy : Z y ≠ 0) (q : ℕ) (hq : q < ∑ a, S e a) :
-      arm S c g a₀ (T + q) y = blockArm a₀ (S e) q := by
-    rw [hZ] at hy
-    exact arm_decisionTime_add a₀ ht (mem_inter_sel_iff.1 (Set.mem_of_indicator_ne_zero hy)).2 hm
-      hq
+  have harm (q : Fin (∑ a, S e a)) : ∀ᵐ ω ∂P, Z (fun l ↦ Y l ω) ≠ 0 →
+      X (T + q) ω = ((designEntryEquiv (S e)).symm q).1 := by
+    filter_upwards [h.action_ae_all_eq_arm] with ω hω hZω
+    rw [hZ] at hZω
+    rw [hω, ← blockArm_of_lt a₀ _ q.isLt]
+    exact arm_decisionTime_add a₀ ht (mem_inter_sel_iff.1 (Set.mem_of_indicator_ne_zero hZω)).2
+      hm q.isLt
   have hG : Measurable fun x ↦ ENNReal.ofReal (Real.exp (g e x)) :=
     ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp (hg e))
   -- Step 4: the block is fresh, and the bet on it has mean at most `1`
@@ -230,7 +230,8 @@ private lemma setLIntegral_wealth_succ_le
   swap
   · -- before the decision time, or with no admitted expert, the wealth does not change
     refine (setLIntegral_congr_fun (hY hs'm) fun ω _ ↦ ?_).le
-    rw [wealth_succ, logWealthInc_eq_zero_of_not _ hcase, Real.exp_zero, ENNReal.ofReal_one,
+    rw [wealth_succ, logWealthInc_eq_zero_of_not_nonempty_or_le _
+      (by rwa [not_and_or, not_lt] at hcase), Real.exp_zero, ENNReal.ofReal_one,
       mul_one]
   -- decompose along the expert selected in round `t`
   have hsplit (F : (ℕ → 𝓨) → ℝ≥0∞) (ω : Ω) :
@@ -334,7 +335,7 @@ theorem isDeltaCorrectOnStop_designLearning (task : IdentTask α Θ ℐ 𝓨)
     rintro ω ⟨n, hstop, hrec⟩
     have hle := le_wealth_recRule hstop
     rw [dependsOn_wealth j _ n fun l hl ↦
-      histStream_history_of_lt IT.obs IT.action IT.feedback hl ω] at hle
+      feedbackSeq_history_of_lt IT.obs IT.action IT.feedback hl ω] at hle
     rw [Set.mem_iUnion]
     exact ⟨_, by rw [hEdef, Set.mem_ofPred_eq]; exact ⟨hrec, n, hle⟩⟩
   -- by Ville's inequality, it has probability at most `δ w i`

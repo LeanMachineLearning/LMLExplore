@@ -20,10 +20,11 @@ This file studies the feedbacks of a run of an algorithm against a stochastic ba
 round `n` is chosen (an event of `h.filtrationAction n`). Suppose that on `F` the actions of the
 rounds `n, n + 1, …, n + L - 1` are almost surely the predetermined arms `a 0, …, a (L - 1)`.
 Then, conditionally on `F`, the feedbacks of these `L` rounds are independent, the feedback of
-round `n + j` having law `ν (a j)`. In the same way, a nonnegative function `Z` known at the start
-of the block, with the actions of the block predetermined where `Z ≠ 0`, is independent of the
-feedbacks of the block. The actions may depend on the feedbacks of the block: only
-their values on `F` are fixed. For `L = 1` this is LML's
+round `n + j` having law `ν (a j)`. In the same way, weighted by a nonnegative function `Z` known
+at the start of the block, with the actions of the block predetermined where `Z ≠ 0`, the
+feedbacks of the block have the product law `⊗_j ν (a j)`:
+`∫ Z G(Y_n, …, Y_{n+L-1}) = ∫ Z * ∫ G d(⊗_j ν (a j))`. The actions may depend on the feedbacks of
+the block: only their values on `F` are fixed. For `L = 1` this is LML's
 `Learning.IsAlgEnvSeq.hasLaw_feedback_cond_bandit`, the law of the feedback of one round given the
 past and the action of that round.
 
