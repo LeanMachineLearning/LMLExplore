@@ -333,7 +333,7 @@ private lemma stoppingTime_blockTest [Nonempty 𝓓] (b₀ : (Σ a, Fin (r a)) �
   | coe k =>
     refine IdentAlg.stoppingTime_eq_coe_iff.2 ⟨(key _).2 ⟨k, rfl, hτω⟩, fun j hj hmem ↦ ?_⟩
     obtain ⟨k', hk', hk'τ⟩ := (key j).1 hmem
-    have hkk : k = k' := Option.some.inj (hτω.symm.trans hk'τ)
+    have hkk : k = k' := WithTop.coe_inj.1 (hτω.symm.trans hk'τ)
     exact hj.ne (hkk ▸ hk')
 
 /-- **The level of the test in blocks**: if the test `τ` of the sequence of the blocks is a
