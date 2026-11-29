@@ -29,6 +29,10 @@ of experts by `LMLExplore.Identification.IdentTask.exists_isExpert_range_eq_inse
 
 * `LMLExplore.Identification.IdentTask.exists_isExpert_lt_integral_of_lt_designValue`: bounded
   e-variables suffice in the value of a design.
+* `IdentTask.exists_isExpert_determinesDesignRate_of_forall_lt_designValue`, in the namespace
+  `LMLExplore.Identification`: one sequence of experts determines `D*` at the pairs of a set `T`
+  when a countable family of experts beats every rational level below the value of every design
+  at the pairs of `T`.
 * `LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate_of_countable`: one
   sequence of experts determines `D*` at the pairs of a countable set.
 * `LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate`: one sequence of
@@ -70,6 +74,36 @@ theorem exists_isExpert_lt_integral_of_lt_designValue {θ : Θ} {i : ℐ} {n : �
     (task.designLaw_univ_le_one_of_mem_image _ n) hqX
   exact ⟨f, ⟨hn, hfm, ⟨N, hfN⟩, fun θ' hθ' ↦ hfS _ ⟨_, ⟨θ', hθ', rfl⟩, rfl⟩⟩, hfq⟩
 
+/-- **Experts that beat every level below the value of a design** [EVR26, Note 55, Section 2].
+Let `(jj k, SS k, gg k)` be a countable family of experts and `T` a set of pairs of a model and an
+answer. If for every `(θ, i) ∈ T`, every design `n ≠ 0` and every rational `q` below the value of
+`n` at `θ` against the alternatives to `i`, some expert `(i, n, gg k)` of the family has mean
+`∫ gg k dθ^(n)` above `q`, then some sequence of experts determines `D*` at `θ` for `i` for every
+`(θ, i) ∈ T`. -/
+theorem exists_isExpert_determinesDesignRate_of_forall_lt_designValue [Nonempty α] [Nonempty ℐ]
+    {ι : Type*} [Countable ι] {jj : ι → ℐ} {SS : ι → α → ℕ}
+    {gg : (k : ι) → ((Σ a, Fin (SS k a)) → 𝓨) → ℝ} (hgg : ∀ k, task.IsExpert (jj k) (SS k) (gg k))
+    {T : Set (Θ × ℐ)} (hT : ∀ p ∈ T, ∀ n ≠ 0, ∀ q : ℚ, ((q : ℝ) : EReal) <
+      designValue (fun a ↦ task.ν p.1 a) ((fun θ' a ↦ task.ν θ' a) '' task.alt p.2) n →
+        ∃ k, jj k = p.2 ∧ SS k = n ∧
+          (q : ℝ) < ∫ y, gg k y ∂designLaw (fun a ↦ task.ν p.1 a) (SS k)) :
+    ∃ (j : ℕ → ℐ) (S : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ),
+      (∀ e, task.IsExpert (j e) (S e) (g e)) ∧
+        ∀ p ∈ T, task.DeterminesDesignRate j S g p.1 p.2 := by
+  obtain ⟨j, S, g, hg, hrange⟩ := exists_isExpert_range_eq_insert (Classical.arbitrary ℐ) hgg
+  refine ⟨j, S, g, hg, fun p hp ↦ (task.determinesDesignRate_iff_forall_lt hg).2 fun t ht ↦ ?_⟩
+  -- a design `n ≠ 0` and a rational `q` above `t |n|` and below the value of `n`
+  obtain ⟨n, hn, htn⟩ := (lt_designRate_iff fun ν hν a ↦
+    have := task.isProbabilityMeasure_of_mem_image _ ν hν a; prob_le_one).1 ht
+  obtain ⟨q, htq, hq⟩ := EReal.lt_iff_exists_rat_btwn.1 htn
+  obtain ⟨k, hjk, rfl, hk⟩ := hT p hp n hn q hq
+  have hN : (0 : ℝ) < (∑ a, SS k a : ℕ) := by
+    exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 hn)
+  obtain ⟨e, hje, he⟩ := exists_eq_expertValue_of_range_eq_insert hrange k
+  refine ⟨e, hje.trans hjk, ?_⟩
+  rw [he, expertValue_def, lt_div_iff₀ hN, mul_comm]
+  exact_mod_cast (EReal.coe_lt_coe_iff.1 htq).trans hk
+
 /-- **Experts for countably many models** [EVR26, Note 55, Section 2]. For every countable set `T`
 of pairs of a model and an answer, some sequence of experts determines `D*` at `θ` for `i` for
 every `(θ, i) ∈ T`. The observation space is any measurable space, and the laws of the arms need
@@ -91,19 +125,9 @@ theorem exists_isExpert_determinesDesignRate_of_countable [Nonempty α] [Nonempt
       exact ⟨f, hf, fun _ ↦ hfq⟩
     · exact ⟨0, task.isExpert_zero _ hn, fun h ↦ absurd h hq⟩
   choose G hG hGq using key
-  obtain ⟨j, S, g, hg, hrange⟩ := exists_isExpert_range_eq_insert (Classical.arbitrary ℐ)
+  exact task.exists_isExpert_determinesDesignRate_of_forall_lt_designValue
     (fun k : T × {n : α → ℕ // n ≠ 0} × ℚ ↦ hG k.1.val k.2.1.val k.2.1.property k.2.2)
-  refine ⟨j, S, g, hg, fun p hp ↦ (task.determinesDesignRate_iff_forall_lt hg).2 fun t ht ↦ ?_⟩
-  -- a design `n ≠ 0` whose value exceeds `t |n|`
-  obtain ⟨n, hn, htn⟩ := (lt_designRate_iff fun ν hν a ↦
-    have := task.isProbabilityMeasure_of_mem_image _ ν hν a; prob_le_one).1 ht
-  have hN : (0 : ℝ) < ∑ a, n a := by exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 hn)
-  obtain ⟨q, htq, hq⟩ := EReal.lt_iff_exists_rat_btwn.1 htn
-  obtain ⟨e, hje, he⟩ :=
-    exists_eq_expertValue_of_range_eq_insert hrange ((⟨p, hp⟩, ⟨n, hn⟩, q) : T × _ × ℚ)
-  refine ⟨e, hje, ?_⟩
-  rw [he, expertValue_def, lt_div_iff₀ (by exact_mod_cast hN), mul_comm]
-  exact_mod_cast (EReal.coe_lt_coe_iff.1 htq).trans (hGq _ _ _ _ hq)
+    fun p hp n hn q hq ↦ ⟨(⟨p, hp⟩, ⟨n, hn⟩, q), rfl, rfl, hGq _ _ _ _ hq⟩
 
 /-- **Experts for one model** [EVR26, Note 55, Section 2]. For every model `θ` and every answer
 `i`, some sequence of experts determines `D*` at `θ` for `i`. The observation space is any
