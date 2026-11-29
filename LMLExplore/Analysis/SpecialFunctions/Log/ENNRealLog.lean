@@ -18,6 +18,8 @@ import LMLExplore.Data.EReal.Inv
 ## Main statements
 
 * `ENNReal.log_ofReal_exp`: the logarithm of `exp x` is `x`.
+* `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
+  hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
 * `ENNReal.le_neg_log_div_of_le_ofReal_exp`: for `0 < n`, if `x ≤ exp (-(n r))`, then
   `r ≤ -(log x) / n`.
@@ -43,7 +45,8 @@ import LMLExplore.Data.EReal.Inv
 
 `toENNReal_log_le_div_add` is adapted from the lemma of the same name in
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`, and `log_prod` from the lemma of the same name in
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` of that project.
 -/
 
 public section
@@ -57,6 +60,16 @@ namespace ENNReal
 simp rewrites its left-hand side with `ENNReal.log_ofReal` first. -/
 lemma log_ofReal_exp (x : ℝ) : log (ENNReal.ofReal (Real.exp x)) = x := by
   rw [log_ofReal_of_pos (Real.exp_pos x), Real.log_exp]
+
+/-- The logarithm of a finite product is the sum of the logarithms. Unlike `Real.log_prod`, this
+needs no hypothesis on the factors: a factor `0` makes both sides `⊥`, since `⊥ + ⊤ = ⊥` in
+`EReal`. -/
+lemma log_prod {ι : Type*} (s : Finset ι) (f : ι → ℝ≥0∞) :
+    log (∏ i ∈ s, f i) = ∑ i ∈ s, log (f i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih => rw [Finset.prod_insert hi, Finset.sum_insert hi, log_mul_add, ih]
 
 /-- If `x / y ≤ exp c`, then `log x ≤ log y + c`. -/
 lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}

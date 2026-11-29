@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.Probability.ProductMeasure
+import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
 # Operations on nulls
@@ -42,6 +43,8 @@ unless every factor is a probability measure.
 * `ProbabilityTheory.isEVar_mapNull_id_iff`: the e-variables of the null trimmed to a
   sub-σ-algebra `m`, its image by the identity of `Ω` into `(Ω, m)`, are the `m`-measurable
   e-variables of the null.
+* `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for `S₁`
+  is an e-variable for `sampleNull S₁ n`.
 * `ProbabilityTheory.iidNull_subset_indepNull`: an i.i.d. sequence is an independent sequence.
 * `ProbabilityTheory.isEVar_iidNull_iff`: the e-variables for the i.i.d. null need only be checked
   under the i.i.d. laws of the probability measures of the null.
@@ -59,7 +62,9 @@ unless every factor is a probability measure.
   Statistics 1 (2025), arXiv:2410.23614v6, Definition 1.2.
 
 The definitions follow the prototypes of `notes/book/Suggested.lean` (commit `88fb487`) in the
-paper project `RemyDegenne/evalues_research` (Apache 2.0).
+paper project `RemyDegenne/evalues_research` (Apache 2.0). `IsEVar.prod_sampleNull` is adapted
+from the lemma of the same name in the file
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` of that project.
 -/
 
 public section
@@ -265,6 +270,18 @@ theorem measure_univ_le_one_of_mem_sampleNull (hS₁ : ∀ P ∈ S₁, P univ �
   have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
   rw [Measure.pi_univ]
   exact Finset.prod_le_one fun _ _ ↦ hS₁ P hP
+
+/-- The product `x ↦ ∏ k, E (x k)` of copies of an e-variable `E` for a null `S₁` of σ-finite
+measures is an e-variable for the `n`-sample null `sampleNull S₁ n`: under `P ^ n`, its mean is
+the product of the means of `E` under `P`, by Tonelli's theorem. -/
+theorem IsEVar.prod_sampleNull {E : 𝓧 → ℝ≥0∞} (hS₁ : ∀ P ∈ S₁, SigmaFinite P)
+    (hE : IsEVar E S₁) (n : ℕ) :
+    IsEVar (fun x : Fin n → 𝓧 ↦ ∏ k, E (x k)) (sampleNull S₁ n) where
+  measurable := Finset.measurable_fun_prod _ fun k _ ↦ hE.measurable.comp (measurable_pi_apply k)
+  lintegral_le_one := forall_mem_sampleNull.2 fun P hP ↦ by
+    have := hS₁ P hP
+    rw [TauCeti.lintegral_fintype_prod_eq_prod _ fun _ ↦ hE.measurable]
+    exact Finset.prod_le_one fun _ _ ↦ hE.lintegral_le_one hP
 
 /-- The null of an i.i.d. sequence with law in `S₁`: the laws
 `Measure.infinitePi fun _ : ℕ ↦ P` for `P ∈ S₁`. -/
