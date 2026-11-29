@@ -257,9 +257,10 @@ lemma le_mixLoss [IsProbabilityMeasure μ] (hlam : 0 < lam)
   rw [mixLoss_def]
   linarith
 
-/-- **The mix loss is at most the loss of a set of experts of positive prior mass**: for a
-temperature `lam > 0` and a measurable set `A` with `μ A ≠ 0` on which the losses are at most
-`c`, `μ.mixLoss L lam ≤ c - lam * log (μ.real A)`. For an atom `A = {θ}` of the prior, the mix
+/-- **The mix loss exceeds the loss on a set of positive prior mass by at most
+`lam * log (1 / μ.real A)`**: for a temperature `lam > 0` and a measurable set `A` with
+`μ A ≠ 0` on which the losses are at most `c`, `μ.mixLoss L lam ≤ c - lam * log (μ.real A)`. For
+an atom `A = {θ}` of the prior, the mix
 loss exceeds the loss of the expert `θ` by at most `lam * log (1 / μ.real {θ})`. -/
 lemma mixLoss_le_sub_mul_log_measureReal [IsFiniteMeasure μ] (hlam : 0 < lam)
     (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) {A : Set Θ} (hA : MeasurableSet A)
