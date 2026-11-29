@@ -34,6 +34,11 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
   the output of every run of `A` in `env` is `histOutputMeasure A env`.
 * `Learning.IdentAlg.IsRun.measureReal_stoppingTime_ne_top_and_notMem_eq`: along every run, the
   probability of stopping with an output outside `s` is given by `histOutputMeasure A env`.
+* `Learning.IdentAlg.measurable_indicator_output`, `Learning.IdentAlg.indicator_output_le_one`:
+  the probability of the output `d` after a history, set to `0` outside the stopping rule, is
+  measurable in the history and at most `1`; its expectation under the law of the stopped history
+  is the probability of stopping with the output `d`
+  (`LMLExplore.Identification.lintegral_indicator_output_eq_histOutputMeasure`).
 * `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_le`: an algorithm
   built by `ofStop` with a deterministic output rule `rec` stops with an output outside `s` with
   probability at most that of the event `∃ n, stop n hₙ ∧ rec n hₙ ∉ s`, and
@@ -140,6 +145,20 @@ the output is measurable. -/
 lemma measurableSet_mem_stopSet_and_notMem {s : Set 𝓓} (hs : MeasurableSet s) :
     MeasurableSet {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 ∉ s} :=
   (measurable_fst A.measurableSet_stopSet).inter (measurable_snd hs.compl)
+
+variable (A) in
+/-- The probability `A.output h {d}` that the algorithm outputs `d` after the history `h`, set to
+`0` outside the stopping rule, is measurable in `h`. -/
+lemma measurable_indicator_output [MeasurableSingletonClass 𝓓] (d : 𝓓) :
+    Measurable (A.stopSet.indicator fun h ↦ A.output h {d}) :=
+  (A.output.measurable_coe (measurableSet_singleton d)).indicator A.measurableSet_stopSet
+
+variable (A) in
+/-- The probability `A.output h {d}` that the algorithm outputs `d` after the history `h`, set to
+`0` outside the stopping rule, is at most `1`. -/
+lemma indicator_output_le_one (d : 𝓓) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
+    A.stopSet.indicator (fun h ↦ A.output h {d}) h ≤ 1 :=
+  Set.indicator_apply_le' (fun _ ↦ prob_le_one) fun _ ↦ zero_le_one
 
 /-- Along every run of `A` in `env`, the probability that `A` stops with an output outside `s` is
 the mass that `histOutputMeasure A env` gives to this event. -/

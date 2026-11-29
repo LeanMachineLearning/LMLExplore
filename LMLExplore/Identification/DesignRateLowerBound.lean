@@ -105,23 +105,17 @@ private lemma IsDeltaCorrectOnStop.exists_klBer_le_eintegral_log
   -- the probability `φ h` that `A` stops and answers `i` given the stopped history `h` is a test
   -- of level `δ` against the alternatives to `i`, of power at least `1 - δ` at `θ`
   set φ : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞ := A.stopSet.indicator fun h ↦ A.output h {i}
-  have hφm : Measurable φ :=
-    (A.output.measurable_coe (measurableSet_singleton i)).indicator A.measurableSet_stopSet
-  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 :=
-    Set.indicator_apply_le' (fun _ ↦ prob_le_one) fun _ ↦ zero_le_one
+  have hφm : Measurable φ := A.measurable_indicator_output i
+  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 := A.indicator_output_le_one i h
   have hφθ : ENNReal.ofReal (1 - δ) ≤
-      ∫⁻ h, φ h ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet := by
-    rw [lintegral_indicator_output_eq_histOutputMeasure]
-    exact ENNReal.ofReal_le_of_le_toReal
-      (hA.one_sub_le_measureReal_histOutputMeasure hθ hi hstop)
+      ∫⁻ h, φ h ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet :=
+    hA.ofReal_one_sub_le_lintegral_indicator_output hθ hi hstop
   -- the bet on that test is an e-variable at the stopping time against the alternatives
   refine ⟨testBet δ (1 - δ) φ, hφm.testBet, ?_, ?_⟩
   · rintro _ _ ⟨θ', hθ', rfl⟩
-    refine (setLIntegral_le_lintegral _ _).trans (lintegral_testBet_le_one hφm hφ1
-      ⟨hδ0, by linarith⟩ (by linarith) (by linarith) prob_le_one ?_)
-    rw [lintegral_indicator_output_eq_histOutputMeasure]
-    exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) hδ0.le).2
-      (hA.measureReal_histOutputMeasure_le hθ')
+    exact (setLIntegral_le_lintegral _ _).trans (lintegral_testBet_le_one hφm hφ1
+      ⟨hδ0, by linarith⟩ (by linarith) (by linarith) prob_le_one
+      (hA.lintegral_indicator_output_le hθ'))
   -- `kl(δ, 1 - δ) = kl(1 - δ, δ) ≤ 𝔼_θ[log Y]`, an expectation under the law of the stopped
   -- history, which is that of the history stopped at the stopping time on the trajectory
   calc (klBer δ (1 - δ) : EReal) = klBer (1 - δ) δ := by

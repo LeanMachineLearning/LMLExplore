@@ -137,16 +137,14 @@ private lemma measurable_arrayStop [Countable α] : Measurable (arrayStop A) :=
 private lemma measurable_stopAnswerProb [Countable α] [MeasurableSingletonClass ℐ] :
     Measurable (stopAnswerProb A i k) := by
   rw [stopAnswerProb]
-  exact (((A.output.measurable_coe (measurableSet_singleton i)).indicator
-    A.measurableSet_stopSet).comp (A.measurable_stoppedHist (fun _ ↦ measurable_const)
-      (measurable_action A.alg) (measurable_reward A.alg))).indicator
+  exact ((A.measurable_indicator_output i).comp (A.measurable_stoppedHist
+    (fun _ ↦ measurable_const) (measurable_action A.alg) (measurable_reward A.alg))).indicator
     (measurableSet_le measurable_arrayStop measurable_const)
 
 /-- The probability that the run has stopped by the time `k` and answers `i` is at most `1`. -/
 private lemma stopAnswerProb_le_one (ω : ProbSpace α 𝓨) : stopAnswerProb A i k ω ≤ 1 := by
   rw [stopAnswerProb]
-  exact Set.indicator_apply_le' (fun _ ↦ Set.indicator_apply_le' (fun _ ↦ prob_le_one)
-    fun _ ↦ zero_le_one) fun _ ↦ zero_le_one
+  exact Set.indicator_apply_le' (fun _ ↦ A.indicator_output_le_one i _) fun _ ↦ zero_le_one
 
 /-- The entries read by the run stopped at `min τ k` are determined by these entries. -/
 private lemma dependsOnBelow_stoppedShape :
@@ -197,12 +195,10 @@ private lemma lintegral_roundBet_le_one [Countable α] [MeasurableSingletonClass
       ∂arrayMeasure (task.ν θ') := by
     rw [stopAnswerProb]
     exact lintegral_mono fun ω ↦ Set.indicator_le_self' (fun _ _ ↦ bot_le) ω
-  _ = histOutputMeasure A (Environment.bandit (task.ν θ')) {p | p.1 ∈ A.stopSet ∧ p.2 = i} := by
-    rw [lintegral_comp_arrayStoppedHist _ ((A.output.measurable_coe
-      (measurableSet_singleton i)).indicator A.measurableSet_stopSet),
-      lintegral_indicator_output_eq_histOutputMeasure]
-  _ ≤ ENNReal.ofReal δ := (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) hδ0.le).2
-    (hA.measureReal_histOutputMeasure_le hθ')
+  _ = ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h {i}) h
+      ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ')) A.stopSet :=
+    lintegral_comp_arrayStoppedHist _ (A.measurable_indicator_output i)
+  _ ≤ ENNReal.ofReal δ := hA.lintegral_indicator_output_le hθ'
 
 /-- At an admissible model whose only correct answer is `i`, at which it stops almost surely, an
 algorithm `δ`-correct when it stops has stopped by the time `k` and answers `i` with probability at
@@ -217,11 +213,9 @@ private lemma ofReal_le_lintegral_stopAnswerProb [Countable α] [MeasurableSingl
   have hτk : MeasurableSet {ω | (k : WithTop ℕ) < arrayStop A ω} :=
     measurableSet_lt measurable_const measurable_arrayStop
   -- the algorithm stops and answers `i` with probability at least `1 - δ`
-  have h1 : ENNReal.ofReal (1 - δ) ≤ ∫⁻ ω, f (arrayStoppedHist A ω) ∂P := by
-    rw [lintegral_comp_arrayStoppedHist _ ((A.output.measurable_coe
-      (measurableSet_singleton i)).indicator A.measurableSet_stopSet),
-      lintegral_indicator_output_eq_histOutputMeasure]
-    exact ENNReal.ofReal_le_of_le_toReal (hA.one_sub_le_measureReal_histOutputMeasure hθ hi hstop)
+  have h1 : ENNReal.ofReal (1 - δ) ≤ ∫⁻ ω, f (arrayStoppedHist A ω) ∂P :=
+    (hA.ofReal_one_sub_le_lintegral_indicator_output hθ hi hstop).trans_eq
+      (lintegral_comp_arrayStoppedHist _ (A.measurable_indicator_output i)).symm
   -- and it does so after the time `k` with probability at most `P(τ > k)`
   have h2 : ∫⁻ ω, f (arrayStoppedHist A ω) ∂P ≤
       ∫⁻ ω, stopAnswerProb A i k ω ∂P + P {ω | (k : WithTop ℕ) < arrayStop A ω} := by
@@ -231,10 +225,8 @@ private lemma ofReal_le_lintegral_stopAnswerProb [Countable α] [MeasurableSingl
     by_cases hω : arrayStop A ω ≤ k
     · rw [Set.indicator_of_mem (s := {ω | arrayStop A ω ≤ k}) hω]
       exact le_self_add
-    · have hf1 : f (arrayStoppedHist A ω) ≤ 1 :=
-        Set.indicator_apply_le' (fun _ ↦ prob_le_one) fun _ ↦ zero_le_one
-      rw [Set.indicator_of_mem (s := {ω | (k : WithTop ℕ) < arrayStop A ω}) (not_le.1 hω)]
-      exact hf1.trans le_add_self
+    · rw [Set.indicator_of_mem (s := {ω | (k : WithTop ℕ) < arrayStop A ω}) (not_le.1 hω)]
+      exact (A.indicator_output_le_one i _).trans le_add_self
   rw [ENNReal.ofReal_sub _ measureReal_nonneg, ofReal_measureReal (measure_ne_top _ _),
     tsub_le_iff_right]
   exact h1.trans h2
@@ -288,6 +280,37 @@ private noncomputable def roundExpert (A : IdentAlg Unit α 𝓨 ℐ) (i : ℐ) 
   Real.log (∫⁻ u, restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n
     (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval)).toReal
 
+/-- The bet on `m` restarted runs stopped at `min τ k` lies in `[1/2, 1/2 + a ^ m / 2]`, with
+`a = (1 - δ) / δ` the larger payoff of a run. -/
+private lemma restartBet_roundBet_mem_Icc (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) (m : ℕ) (n : α → ℕ)
+    (ω : ProbSpace α 𝓨) :
+    restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n ω ∈
+      Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m) :=
+  ⟨inv_two_le_restartBet ω, restartBet_le (fun ω ↦ (roundBet_mem_Icc hδ0 hδ ω).2) ω⟩
+
+/-- The upper bound `1/2 + a ^ m / 2` of the bets on `m` restarted runs, with `a = (1 - δ) / δ`,
+is finite. -/
+private lemma restartBound_ne_top (δ : ℝ) (m : ℕ) :
+    2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m ≠ ∞ := by
+  simp [ENNReal.mul_ne_top]
+
+/-- A value `x` of `[1/2, B]`, with `B = 1/2 + a ^ m / 2` the upper bound of the bets on `m`
+restarted runs and `a = (1 - δ) / δ`, has `1/2 ≤ x.toReal`. -/
+private lemma inv_two_le_toReal_of_mem_Icc {m : ℕ} {x : ℝ≥0∞}
+    (hx : x ∈ Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m)) :
+    (2⁻¹ : ℝ) ≤ x.toReal := by
+  simpa using ENNReal.toReal_mono (ne_top_of_le_ne_top (restartBound_ne_top δ m) hx.2) hx.1
+
+/-- A value `x` of `[1/2, B]`, with `B = 1/2 + a ^ m / 2` the upper bound of the bets on `m`
+restarted runs and `a = (1 - δ) / δ`, has its real logarithm in `[log (1/2), log B]`. -/
+private lemma log_toReal_mem_Icc_of_mem_Icc {m : ℕ} {x : ℝ≥0∞}
+    (hx : x ∈ Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m)) :
+    Real.log x.toReal ∈ Set.Icc (Real.log 2⁻¹)
+      (Real.log (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m).toReal) := by
+  have h := inv_two_le_toReal_of_mem_Icc hx
+  exact ⟨Real.log_le_log (by norm_num) h,
+    Real.log_le_log (by linarith) (ENNReal.toReal_mono (restartBound_ne_top δ m) hx.2)⟩
+
 /-- The mean over the seeds of the bet on `m` restarted runs stopped at `min τ k` lies in
 `[1/2, 1/2 + a ^ m / 2]`, with `a = (1 - δ) / δ` the larger payoff of a run. -/
 private lemma lintegral_restartBet_mem_Icc (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) (m : ℕ) (n : α → ℕ)
@@ -298,10 +321,10 @@ private lemma lintegral_restartBet_mem_Icc (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) 
   constructor
   · calc (2⁻¹ : ℝ≥0∞)
     _ = ∫⁻ _u, 2⁻¹ ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval) := by simp
-    _ ≤ _ := lintegral_mono fun u ↦ inv_two_le_restartBet _
+    _ ≤ _ := lintegral_mono fun u ↦ (restartBet_roundBet_mem_Icc hδ0 hδ m n _).1
   · calc _ ≤ ∫⁻ _u, 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
           ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval) :=
-          lintegral_mono fun u ↦ restartBet_le (fun ω ↦ (roundBet_mem_Icc hδ0 hδ ω).2) _
+          lintegral_mono fun u ↦ (restartBet_roundBet_mem_Icc hδ0 hδ m n _).2
     _ = _ := by simp
 
 /-- **The experts of one algorithm.** If `A` is `δ`-correct when it stops, with `δ ∈ (0, 1/2)`,
@@ -314,29 +337,27 @@ private lemma isExpert_roundExpert [Fintype α] [MeasurableSingletonClass ℐ]
   set Pu := Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval)
   set R := restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n
   set B := 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
-  have hB : B ≠ ∞ := by simp [B, ENNReal.mul_ne_top]
+  have hB : B ≠ ∞ := restartBound_ne_top δ m
   have hσm := measurable_stoppedShape A.alg (measurable_arrayStop (A := A)) k
   have hRm : Measurable R := measurable_restartBet hσm measurable_stopAnswerProb.testBet
   have hX (y : (Σ a, Fin (n a)) → 𝓨) := lintegral_restartBet_mem_Icc (A := A) (i := i) (k := k)
     hδ0 hδ.le m n x₀ y
   have hXtop (y : (Σ a, Fin (n a)) → 𝓨) : ∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu ≠ ∞ :=
     ne_top_of_le_ne_top hB (hX y).2
-  have hX0 (y : (Σ a, Fin (n a)) → 𝓨) :
-      (2⁻¹ : ℝ) ≤ (∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu).toReal := by
-    simpa using ENNReal.toReal_mono (hXtop y) (hX y).1
   refine ⟨hn, ?_, ⟨max |Real.log 2⁻¹| |Real.log B.toReal|, fun y ↦ ?_⟩, fun θ' hθ' ↦ ?_⟩
   · have hF : Measurable fun q : ((Σ a, Fin (n a)) → 𝓨) × (ℕ → unitInterval) ↦
         R (q.2, arrayOfTable n x₀ q.1) := hRm.comp (by fun_prop)
     exact hF.lintegral_prod_right'.ennreal_toReal.log
   · rw [roundExpert]
-    exact abs_le_max_abs_abs (Real.log_le_log (by norm_num) (hX0 y))
-      (Real.log_le_log (by linarith [hX0 y]) (ENNReal.toReal_mono hB (hX y).2))
+    exact abs_le_max_abs_abs (log_toReal_mem_Icc_of_mem_Icc (hX y)).1
+      (log_toReal_mem_Icc_of_mem_Icc (hX y)).2
   -- the bet on the table is an e-variable for the alternatives to `i`
   calc ∫⁻ y, ENNReal.ofReal (Real.exp (roundExpert A i δ k m n x₀ y))
       ∂designLaw (fun a ↦ task.ν θ' a) n
   _ = ∫⁻ y, ∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu ∂designLaw (fun a ↦ task.ν θ' a) n := by
     refine lintegral_congr fun y ↦ ?_
-    rw [roundExpert, Real.exp_log (by linarith [hX0 y]), ENNReal.ofReal_toReal (hXtop y)]
+    rw [roundExpert, Real.exp_log (by linarith [inv_two_le_toReal_of_mem_Icc (hX y)]),
+      ENNReal.ofReal_toReal (hXtop y)]
   _ = ∫⁻ ω, R ω ∂arrayLaw volume (fun a ↦ task.ν θ' a) :=
     (lintegral_arrayLaw_eq_lintegral_designLaw _ _ x₀ hRm
       (restartBet_congr dependsOnBelow_stoppedShape dependsOnBelow_roundBet)).symm
@@ -364,15 +385,13 @@ private lemma le_integral_roundExpert [Fintype α] [MeasurableSingletonClass ℐ
   set R := restartBet (stoppedShape A.alg (arrayStop A) k) V m n
   set B := 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
   have h1δ : 0 < 1 - δ := by linarith
-  have hB : B ≠ ∞ := by simp [B, ENNReal.mul_ne_top]
+  have hB : B ≠ ∞ := restartBound_ne_top δ m
   have hσm := measurable_stoppedShape A.alg (measurable_arrayStop (A := A)) k
   have hVm : Measurable V := measurable_stopAnswerProb.testBet
   have hV (ω : ProbSpace α 𝓨) := roundBet_mem_Icc (A := A) (i := i) (k := k) hδ0 hδ.le ω
   have hR (ω : ProbSpace α 𝓨) : R ω ∈ Set.Icc 2⁻¹ B :=
-    ⟨inv_two_le_restartBet ω, restartBet_le (fun ω ↦ (hV ω).2) ω⟩
+    restartBet_roundBet_mem_Icc hδ0 hδ.le m n ω
   have hRtop (ω : ProbSpace α 𝓨) : R ω ≠ ∞ := ne_top_of_le_ne_top hB (hR ω).2
-  have hR0 (ω : ProbSpace α 𝓨) : (2⁻¹ : ℝ) ≤ (R ω).toReal := by
-    simpa using ENNReal.toReal_mono (hRtop ω) (hR ω).1
   -- the expected logarithm of the bet on the restarted runs
   have hc0 : 0 ≤ c := Real.log_nonneg ((one_le_div hδ0).2 (by linarith))
   have hc : max |Real.log (δ / (1 - δ))| |c| = c := by
@@ -384,9 +403,8 @@ private lemma le_integral_roundExpert [Fintype α] [MeasurableSingletonClass ℐ
   -- it is the integral of a bounded real function
   have hlog : Integrable (fun ω ↦ Real.log (R ω).toReal) P :=
     Integrable.of_mem_Icc (Real.log 2⁻¹) (Real.log B.toReal)
-      (measurable_restartBet hσm hVm).ennreal_toReal.log.aemeasurable (ae_of_all _ fun ω ↦
-        ⟨Real.log_le_log (by norm_num) (hR0 ω),
-          Real.log_le_log (by linarith [hR0 ω]) (ENNReal.toReal_mono hB (hR ω).2)⟩)
+      (measurable_restartBet hσm hVm).ennreal_toReal.log.aemeasurable
+      (ae_of_all _ fun ω ↦ log_toReal_mem_Icc_of_mem_Icc (hR ω))
   have heq : ∫ᵉ ω, ENNReal.log (R ω) ∂P = ((∫ ω, Real.log (R ω).toReal ∂P : ℝ) : EReal) := by
     rw [← eintegral_eq_integral hlog]
     exact eintegral_congr fun ω ↦ ENNReal.log_pos_real
@@ -400,9 +418,13 @@ private lemma le_integral_roundExpert [Fintype α] [MeasurableSingletonClass ℐ
     (fun ω ↦ by rw [ENNReal.ofReal_toReal hB]; exact (hR ω).2)
   rw [← arrayMeasure_eq_arrayLaw] at hJ
   have hL := le_integral_truncLog_roundBet (k := k) hA hδ0 hδ hθ hi hstop
-  have hm : (0 : ℝ) ≤ m := Nat.cast_nonneg m
+  -- `m` times the bound on one run, the bound on the restarted runs, then Jensen's inequality
   simp only [roundExpert]
-  nlinarith
+  calc _ ≤ m * ∫ ω, truncLog c (V ω) ∂P - Real.log 2 -
+        m * c * P.real {ω | ¬ (restartShape (stoppedShape A.alg (arrayStop A) k) m ω).2 ≤ n} :=
+      sub_le_sub_right (sub_le_sub_right (mul_le_mul_of_nonneg_left hL (Nat.cast_nonneg m)) _) _
+  _ ≤ ∫ ω, Real.log (R ω).toReal ∂P := hle
+  _ ≤ _ := hJ
 
 /-- The expected numbers of observations of each arm read by the run stopped at `min τ k` sum to
 at most `E_θ[τ]`, if `E_θ[τ] < ∞`. -/
@@ -455,21 +477,23 @@ private lemma exists_lt_expertValue_roundExpert [Fintype α] [MeasurableSingleto
       (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit A.alg _)
   -- Step 1: a time `k` with `2 c P(τ > k) < Δ / 3`: the tail probabilities of `τ` sum to `E[τ]`;
   -- the identity map reads the `WithTop ℕ`-valued `τ` as `ℕ∞`-valued, which typechecks because
-  -- `ℕ∞` is defined as `WithTop ℕ`
-  have h_tail : Tendsto (fun k : ℕ ↦ P {ω | (k : ℕ∞) < arrayStop A ω}) atTop (𝓝 0) :=
-    ENNReal.tendsto_atTop_zero_of_tsum_ne_top (((lintegral_toENNReal_eq_tsum_measure_lt
-      ((measurable_of_countable (β := ℕ∞) fun t : WithTop ℕ ↦ t).comp hτm).aemeasurable).symm.trans
-        hPT).trans_ne hT)
+  -- `ℕ∞` is defined as `WithTop ℕ`, and for the same reason the tail sets of `τ` in `ℕ∞` are its
+  -- tail sets in `WithTop ℕ`
+  have h_tsum : ∑' k : ℕ, P {ω | (k : ℕ∞) < arrayStop A ω} ≠ ∞ :=
+    ((lintegral_toENNReal_eq_tsum_measure_lt ((measurable_of_countable (β := ℕ∞)
+      fun t : WithTop ℕ ↦ t).comp hτm).aemeasurable).symm.trans hPT).trans_ne hT
+  have h_set : (fun k : ℕ ↦ P {ω | (k : ℕ∞) < arrayStop A ω}) =
+      fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω} := rfl
+  have h_tail : Tendsto (fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω}) atTop (𝓝 0) := by
+    rw [← h_set]
+    exact ENNReal.tendsto_atTop_zero_of_tsum_ne_top h_tsum
   obtain ⟨k, hk⟩ := (h_tail.eventually (gt_mem_nhds (ENNReal.ofReal_pos.2
     (by positivity : 0 < Δ / (6 * c))))).exists
   have hk' : 2 * c * P.real {ω | (k : WithTop ℕ) < arrayStop A ω} < Δ / 3 := by
     have h := (ENNReal.toReal_lt_toReal (measure_ne_top _ _) ENNReal.ofReal_ne_top).2 hk
     rw [ENNReal.toReal_ofReal (by positivity), ← measureReal_def] at h
     calc 2 * c * P.real {ω | (k : WithTop ℕ) < arrayStop A ω}
-    _ < 2 * c * (Δ / (6 * c)) := by
-      gcongr
-      -- the casts of `k` to `ℕ∞` and to `WithTop ℕ` agree
-      exact h
+    _ < 2 * c * (Δ / (6 * c)) := by gcongr
     _ = Δ / 3 := by field_simp; ring
   -- Step 2: the margin `ε` of the design and the number `m` of runs
   set ε : ℝ := Δ / (3 * (t * N + 1)) with hε_def
@@ -526,7 +550,7 @@ private lemma exists_lt_expertValue_roundExpert [Fintype α] [MeasurableSingleto
   have h3 : t * ((∑ a, n a : ℕ) : ℝ) ≤ t * (m * T + m * ε * N + N) := by gcongr
   have h4 : m * (t * ε * N) ≤ m * (Δ / 3) := by gcongr
   have h5 : m * Δ = m * κ - m * (t * T) := by rw [hΔ_def]; ring
-  nlinarith
+  linarith
 
 end Round
 
