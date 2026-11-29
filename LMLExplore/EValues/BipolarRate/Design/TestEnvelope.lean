@@ -432,6 +432,17 @@ lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → M
     (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by
       exact_mod_cast mul_le_proportionalDesign x η m a)
 
+/-- If the cost of a set `V` of instances at `x` is at least `ℓ`, then its cost for the design
+proportional to `x` with `m` observations is at least `m ℓ`. -/
+lemma ofReal_mul_le_iInf_weightedKLInf_proportionalDesign {V Λ : Set (α → Measure 𝓧)}
+    {x : α → ℝ≥0} {ℓ : ℝ} (h : ENNReal.ofReal ℓ ≤ ⨅ κ ∈ V, weightedKLInf κ Λ x) (η : ℝ≥0)
+    (m : ℕ) :
+    ENNReal.ofReal (m * ℓ) ≤
+      ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) := by
+  rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  exact (mul_le_mul_right h _).trans
+    (natCast_mul_iInf_weightedKLInf_le_proportionalDesign V Λ x η m)
+
 /-- The lower bound on the growth of the designs for one box: if the box `testBox F q ε` of
 measurable test functions, integrable under the instances of `Λ`, is around `μ`, then
 `⨅ κ ∈ V, Ψ_x(κ) ≤ D(x)` for that box `V`. -/
@@ -479,12 +490,8 @@ private lemma iInf_weightedKLInf_le_designGrowth
       (m : ℝ) * ℓ - (M * ℓ + Real.log 2) ≤ 0)
   -- the e-variable of the event of the box, at the level `m ℓ'`
   have hc : ENNReal.ofReal (m * ℓ') ≤
-      ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) := by
-    calc ENNReal.ofReal (m * ℓ')
-    _ = m * ENNReal.ofReal ℓ' := by
-      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
-    _ ≤ m * L := by gcongr
-    _ ≤ _ := natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x η m
+      ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) :=
+    ofReal_mul_le_iInf_weightedKLInf_proportionalDesign hℓ'L.le η m
   have h := (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (designLaw μ (N m))
     (measurableSet_testBoxEvent hFm (N m)) (m * ℓ')).trans
     ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩

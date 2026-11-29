@@ -346,13 +346,8 @@ theorem exists_isExpert_determinesDesignRate_of_testEnvelope_eq [Nonempty α] [C
   refine ⟨n, hnm, D, r, δ, m * ℓ, hm.trans_le ?_⟩
   have hcost : ENNReal.ofReal ((m * ℓ : ℚ) : ℝ) ≤ ⨅ κ ∈ testBox (ratTestFun D) (ratCentre r) δ,
       weightedKLInf κ Λ (fun a ↦ (n a : ℝ≥0)) := by
-    calc ENNReal.ofReal ((m * ℓ : ℚ) : ℝ)
-    _ = m * ENNReal.ofReal ℓ := by
-      push_cast
-      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
-    _ ≤ m * ⨅ κ ∈ testBox (ratTestFun D) (ratCentre r) δ, weightedKLInf κ Λ x :=
-      mul_le_mul_right hℓV.le _
-    _ ≤ _ := natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x 0 m
+    push_cast
+    exact ofReal_mul_le_iInf_weightedKLInf_proportionalDesign hℓV.le 0 m
   have hval := hEbox i n hnm D r δ (m * ℓ) ⟨μ, hDV.mem_testBox⟩ (by
     push_cast
     exact mul_pos (Nat.cast_pos.2 hm0) (ht0.trans_lt htℓ)) hcost θ
