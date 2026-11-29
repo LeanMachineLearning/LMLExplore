@@ -37,6 +37,8 @@ closedness: the laws `Q(· | ≠ j)` tend to `Q` and are at relative entropy les
 
 ## Main statements
 
+* `ProbabilityTheory.not_absolutelyContinuous_cond_dirac_mixture`: if `Q` charges `j`, it is not
+  absolutely continuous with respect to `P_j`.
 * `ProbabilityTheory.klInf_cond_dirac_mixtures`: the smallest relative entropy from `Q` to the
   null is infinite.
 * `ProbabilityTheory.bipolarRate_cond_dirac_mixtures`: the bipolar rate is `log 2`.
@@ -115,6 +117,13 @@ private lemma isProbabilityMeasure_gapLaw [IsFiniteMeasure Q] (hQ : ∀ x, Q {x}
 private lemma gapLaw_singleton_self (Q : Measure ℕ) (j : ℕ) : gapLaw Q j {j} = 0 := by
   simp [gapLaw, cond_apply (measurableSet_singleton j).compl]
 
+/-- If `Q` charges the point `j`, it is not absolutely continuous with respect to the law
+`P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`. -/
+theorem not_absolutelyContinuous_cond_dirac_mixture {j : ℕ} (hQj : Q {j} ≠ 0) :
+    ¬ Q ≪ (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1) :=
+  -- `gapLaw Q j` is the law `P_j` by definition
+  fun hac ↦ hQj (hac (gapLaw_singleton_self Q j))
+
 /-- For `Q` of mass at most one, half of the restriction of `Q` to the complement of `j` is below
 `P_j`. -/
 private lemma smul_restrict_le_gapLaw [IsZeroOrProbabilityMeasure Q] (j : ℕ) :
@@ -147,10 +156,10 @@ private lemma gapLaw_le_inv_two {j : ℕ} {B : Set ℕ} (hB : j + 1 ∉ B) :
 theorem klInf_cond_dirac_mixtures (hQ : ∀ x, Q {x} ≠ 0) :
     klInf Q (Set.range fun j : ℕ ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = ⊤ := by
-  rw [range_gapLaw, klInf_def]
+  rw [klInf_def]
   refine iInf₂_eq_top.2 ?_
   rintro _ ⟨j, rfl⟩
-  exact klIntegral_of_not_ac fun hac ↦ hQ j (hac (gapLaw_singleton_self Q j))
+  exact klIntegral_of_not_ac (not_absolutelyContinuous_cond_dirac_mixture (hQ j))
 
 /-! ### The bipolar rate is `log 2` -/
 

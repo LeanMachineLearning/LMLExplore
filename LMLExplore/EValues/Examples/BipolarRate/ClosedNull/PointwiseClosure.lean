@@ -29,6 +29,8 @@ pointwise closure of the null [EVR26, Note 43, Example 3].
 
 ## Main statements
 
+* `ProbabilityTheory.tendsto_cond_dirac_mixtures_singleton`: as `j → ∞`, the masses of the points
+  under `P_j` tend to those under `Q / 2`.
 * `ProbabilityTheory.pointwiseClosure_cond_dirac_mixtures`: the pointwise closure of the null is
   the null with `Q / 2` added.
 * `ProbabilityTheory.bipolarRate_cond_dirac_mixtures_eq_klIntegral`: the bipolar rate is
@@ -64,7 +66,7 @@ variable {Q : Measure ℕ}
 
 /-- As `j → ∞`, the mass of `x` under `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` tends to its mass
 under `Q / 2`. -/
-private lemma tendsto_cond_dirac_mixtures_singleton [IsProbabilityMeasure Q] (x : ℕ) :
+theorem tendsto_cond_dirac_mixtures_singleton [IsProbabilityMeasure Q] (x : ℕ) :
     Tendsto (fun j : ℕ ↦ ((2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) {x})
       atTop (𝓝 (((2⁻¹ : ℝ≥0∞) • Q) {x})) := by
   -- the mass of the complement of `j` tends to one

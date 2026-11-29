@@ -8,9 +8,10 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.Data.EReal.BigOperators
+import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.MeasureTheory.Constructions.Pi
-import TauCeti.Data.EReal.Operations
+import LMLExplore.Topology.Separation.Hausdorff
 
 /-!
 # The rate of the designs on a countable alphabet
@@ -53,6 +54,9 @@ alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq
 
 * `ProbabilityTheory.mem_instancePointwiseClosure_iff_exists_seq`: on a countable space, `Λ^v` is
   the set of the limits of the masses of points of sequences of members of `Λ`.
+* `ProbabilityTheory.instancePointwiseClosure_range_of_tendsto`: on a countable space, the
+  pointwise closure of a sequence of instances whose masses of points converge to those of `ν` adds
+  `ν` to the sequence.
 * `ProbabilityTheory.measure_univ_le_of_mem_instancePointwiseClosure`: on a countable space with
   measurable singletons, the members of `Λ^v` have masses at most a bound on those of `Λ`, and
   `ProbabilityTheory.isFiniteMeasure_of_mem_instancePointwiseClosure`: for a finite bound, they
@@ -129,6 +133,17 @@ theorem instancePointwiseClosure_empty :
   ext ν
   simp [mem_instancePointwiseClosure_iff]
 
+/-- On a countable space, the pointwise closure of a set of instances with an instance added is the
+pointwise closure of the set with that instance added. -/
+@[simp]
+theorem instancePointwiseClosure_insert [Countable 𝓧] (ν : α → Measure 𝓧)
+    (Λ : Set (α → Measure 𝓧)) :
+    instancePointwiseClosure (insert ν Λ) = insert ν (instancePointwiseClosure Λ) := by
+  ext ν'
+  simp only [mem_instancePointwiseClosure_iff, insert_eq, image_union, image_singleton,
+    closure_union, closure_singleton, mem_union, mem_singleton_iff, funext_iff,
+    Measure.ext_iff_singleton]
+
 /-- With countably many sources and a countable space, the pointwise closure of `Λ` is the set of
 the instances whose masses of points are the limits of those of a sequence of members of `Λ`. -/
 theorem mem_instancePointwiseClosure_iff_exists_seq [Countable α] [Countable 𝓧] :
@@ -143,6 +158,20 @@ theorem mem_instancePointwiseClosure_iff_exists_seq [Countable α] [Countable �
   · rintro ⟨ν', hν', hlim⟩
     exact ⟨fun k a x ↦ ν' k a {x}, fun k ↦ ⟨ν' k, hν' k, rfl⟩,
       tendsto_pi_nhds.2 fun a ↦ tendsto_pi_nhds.2 (hlim a)⟩
+
+/-- On a countable space, if the masses of the points under every source of the instances `ν' j`
+tend to those under the source of `ν`, the pointwise closure of the sequence `ν'` is the sequence
+with `ν` added. -/
+theorem instancePointwiseClosure_range_of_tendsto [Countable 𝓧] {ν' : ℕ → α → Measure 𝓧}
+    (h : ∀ a x, Tendsto (fun j ↦ ν' j a {x}) atTop (𝓝 (ν a {x}))) :
+    instancePointwiseClosure (range ν') = insert ν (range ν') := by
+  have hu : Tendsto (fun j a x ↦ ν' j a {x}) cofinite (𝓝 fun a x ↦ ν a {x}) := by
+    rw [Nat.cofinite_eq_atTop]
+    exact tendsto_pi_nhds.2 fun a ↦ tendsto_pi_nhds.2 (h a)
+  ext ν₁
+  rw [mem_instancePointwiseClosure_iff, ← range_comp, Function.comp_def,
+    hu.closure_range_of_cofinite]
+  simp only [mem_insert_iff, mem_range, funext_iff, Measure.ext_iff_singleton]
 
 /-- The source `a` of a member of the pointwise closure of `Λ` is in the pointwise closure of the
 laws of the source `a` in `Λ`. -/
@@ -286,14 +315,12 @@ theorem designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable [Nonempty α]
     simp_rw [EReal.coe_ennreal_iInf]
     refine iInf_congr fun ν ↦ iInf_congr fun hν ↦ ?_
     simp_rw [EReal.coe_ennreal_finsetSum, EReal.coe_ennreal_mul, hk ν hν]
-  have : Nonempty (LMLExplore.simplex α) := ⟨⟨_, LMLExplore.uniform_mem_simplex α⟩⟩
   rw [designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ (S := instancePointwiseClosure Λ)
       (k := fun ν a ↦ (klIntegral (μ a) (ν a)).toENNReal) fun r _ ↦ by
         rw [bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable μ hΛ r, hcoe]
         simp_rw [ENNReal.toEReal_natCast],
-    iSup_subtype', iSup_subtype', EReal.coe_ennreal_strictMono.monotone.map_ciSup_of_continuousAt
-      continuous_coe_ennreal_ereal.continuousAt]
-  refine iSup_congr fun w ↦ (hcoe _).trans ?_
-  simp_rw [EReal.coe_ennreal_ofReal, max_eq_left ((LMLExplore.mem_simplex_iff.1 w.property).1 _)]
+    EReal.coe_ennreal_biSup (LMLExplore.simplex_nonempty α)]
+  refine iSup_congr fun w ↦ iSup_congr fun hw ↦ (hcoe _).trans ?_
+  simp_rw [EReal.coe_ennreal_ofReal, max_eq_left ((LMLExplore.mem_simplex_iff.1 hw).1 _)]
 
 end ProbabilityTheory
