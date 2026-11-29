@@ -15,6 +15,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.AlmostSure
+import LMLExplore.EValues.BipolarRate.AttainsRate
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.EProcess.LevelStoppingTime
@@ -72,7 +73,7 @@ the bipolar rate of every probability measure `Q ≪ ρ` as the supremum of thei
 
 ## Implementation notes
 
-The proof of the growth has three steps.
+The growth and the tests share the first step.
 
 * **A countable family that determines the bipolar rate.** For `m` observations and `N : ℕ`,
   consider the measurable functions `f` of `m` observations with `|f| ≤ N` and
@@ -85,6 +86,13 @@ The proof of the growth has three steps.
   Conversely `∫ g ∂Q₁ ^ m` is the expected logarithm of the e-variable `exp g`, at most
   `maxLogGrowth Q₁ S₁ m`, so the supremum of the normalized means is the bipolar rate
   (`ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate`).
+* **The growth.** The time mixture built from such a family in
+  `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup` attains the rate on the
+  class of the probability measures `Q₁ ≪ ρ`.
+
+The tests threshold another e-process built from the same family, the mixture over the numbers of
+blocks.
+
 * **Products over blocks.** For such a `g` on blocks of `m` observations, the product
   `seqBlockProd m (exp ∘ g) k` of `exp g` over the first `k` consecutive blocks is an e-variable
   for the i.i.d. null, as the blocks are independent (`ProbabilityTheory.isEVar_seqBlockProd`),
@@ -96,9 +104,8 @@ The proof of the growth has three steps.
   blocks are observed on, which makes the process nondecreasing, and the sum of all the terms has
   expectation at most `1` under the null, so the value at every stopping time is an e-variable:
   the mixture is a mixture of held bets (`ProbabilityTheory.isEProcess_tsum_ite_le_mul`).
-  The weight of the number of blocks costs `o(n)` in the logarithm, which gives the lower bound
-  on the growth; the upper bound is
-  `ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`.
+  The weight of the number of blocks costs `o(n)` in the logarithm, so this mixture also grows at
+  the rate; the upper bound is `ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`.
 
 The limits of the tests take each bound from a general result, except the last one.
 
@@ -122,10 +129,11 @@ The limits of the tests take each bound from a general result, except the last o
 The statements on the e-process are the theorem of [EVR26, Note 13]
 (`results/13-universal-eprocess.md` there), which states the limits of the tests when
 `0 < bipolarRate Q₁ S₁ < ∞`. The note builds the e-process from the running maxima of the block
-products, passed through an adjuster, and Ville's inequality; the proof here uses the mixture over
-the number of blocks instead, which needs neither. The statement of the growth and its proof are
-adapted from `EValuesResearch/Results/UniversalEProcess.lean` (commit `a1002bc`) in the paper
-project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The statement of the
+products, passed through an adjuster, and Ville's inequality; the proofs here use the time
+mixture and the mixture over the number of blocks instead, which need neither. The statement of
+the growth, and the proof of the growth of the mixture over the number of blocks, are adapted from
+`EValuesResearch/Results/UniversalEProcess.lean` (commit `a1002bc`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The statement of the
 first step, with the supremum and for nulls of measures of mass at most one, and the statement of
 the tests and its proof, are adapted from `EValuesResearch/Results/UniversalTests.lean` (commit
 `83205cb`) in the same project, rewritten on the API of LMLExplore.
@@ -522,10 +530,15 @@ theorem exists_isEProcess_ae_tendsto_log_div_bipolarRate [MeasurableSpace.Counta
         ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
           Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop
             (𝓝 (bipolarRate Q₁ S₁)) := by
-  obtain ⟨len, g, hlen, hgm, hgb, hge, hsup⟩ :=
+  obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ :=
     exists_iSup_integral_div_eq_bipolarRate (fun P hP ↦ (hS₁ P hP).measure_univ.le) ρ
-  exact ⟨blockMixture len g, isEProcess_blockMixture hgm hge, monotone_blockMixture,
-    fun Q₁ _ hQ₁ρ ↦ ae_tendsto_log_blockMixture_div hS₁ hlen hgm hgb hge Q₁ (hsup Q₁ hQ₁ρ)⟩
+  choose C hC using hgb
+  obtain ⟨E, hE, hmono, -, hatt, -⟩ :=
+    exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := {Q | Q ≪ ρ}) hS₁ hge
+      (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
+        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x))
+      fun Q _ hQ ↦ (hsup Q hQ).ge
+  exact ⟨E, hE, hmono, fun Q₁ _ hQ₁ρ ↦ hatt.ae_tendsto Q₁ hQ₁ρ⟩
 
 /-! ### The expected time of the tests -/
 
