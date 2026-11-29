@@ -152,7 +152,7 @@ theorem pointwiseClosure_subset_iidSaturation [Countable 𝓧] [MeasurableSingle
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) : pointwiseClosure S₁ ⊆ iidSaturation S₁ := by
   intro R hR
   have hRfin : IsFiniteMeasure R :=
-    ⟨(measure_univ_le_of_mem_pointwiseClosure hS₁ hR).trans_lt ENNReal.one_lt_top⟩
+    isFiniteMeasure_of_mem_pointwiseClosure hS₁ ENNReal.one_ne_top hR
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
   have hP (k : ℕ) : IsFiniteMeasure (P k) := ⟨(hS₁ _ (hPS k)).trans_lt ENNReal.one_lt_top⟩
   refine mem_iidSaturation_iff.2 ⟨hRfin, fun n _ ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩

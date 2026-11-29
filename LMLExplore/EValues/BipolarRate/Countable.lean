@@ -10,7 +10,6 @@ public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.MeasureTheory.Integral.Bochner.SumMeasure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.MeasurableSpace.Sum
 
 /-!
@@ -191,13 +190,15 @@ private lemma tendsto_stepValue (Q R : Measure 𝓧) [IsProbabilityMeasure Q] [I
 
 /-- **Masses at which every variational expression is at most the rate.** For a probability
 measure `Q₁` and a null `S₁` of probability measures whose bipolar rate is the real number `D`,
-some `r` in the closure of the real masses of points of the members of `S₁` makes the
-variational expression of every collapse at most `D`. It is a common point of the compact sets
-`K (F, n)` of the masses in that closure at which the expressions of the collapse onto `F` are at
-most `D + 1 / (n + 1)`, which are directed and contain the masses of a member of the null. -/
+some `r` in the closure of the real masses of points of the members of `S₁`, with values in
+`[0, 1]`, makes the variational expression of every collapse at most `D`. It is a common point of
+the compact sets `K (F, n)` of the masses in that closure at which the expressions of the collapse
+onto `F` are at most `D + 1 / (n + 1)`, which are directed and contain the masses of a member of
+the null. -/
 private lemma exists_mem_closure_forall_stepValue_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {D : ℝ} (hdD : bipolarRate Q₁ S₁ = D) :
-    ∃ r ∈ closure ((fun P x ↦ P.real {x}) '' S₁), ∀ F h s, stepValue Q₁ F h s r ≤ D := by
+    ∃ r ∈ closure ((fun P x ↦ P.real {x}) '' S₁),
+      (∀ x, r x ∈ Icc 0 1) ∧ ∀ F h s, stepValue Q₁ F h s r ≤ D := by
   classical
   -- the closure of the masses of the points under the members of the null, a compact set
   set C := closure ((fun P x ↦ P.real {x}) '' S₁)
@@ -247,7 +248,8 @@ private lemma exists_mem_closure_forall_stepValue_le (Q₁ : Measure 𝓧) [IsPr
   obtain ⟨r, hr⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed K
     hKanti.directed_ge hKne hKcompact hKclosed
   rw [mem_iInter] at hr
-  refine ⟨r, (hr (∅, 0)).1, fun F h s ↦ le_of_forall_pos_lt_add fun ε hε ↦ ?_⟩
+  refine ⟨r, (hr (∅, 0)).1, fun x ↦ hC01 (hr (∅, 0)).1 x (mem_univ x),
+    fun F h s ↦ le_of_forall_pos_lt_add fun ε hε ↦ ?_⟩
   obtain ⟨n, hn⟩ := exists_nat_one_div_lt hε
   exact (mem_iInter₂.1 (hr (F, n)).2 h s).trans_lt (by linarith)
 
@@ -272,20 +274,15 @@ theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure �
     exact ⟨P, subset_pointwiseClosure hP, hd ▸ le_top⟩
   set D := (bipolarRate Q₁ S₁).toReal
   have hdD : bipolarRate Q₁ S₁ = D := (coe_toReal_bipolarRate hS₁' hd).symm
-  obtain ⟨r, hrC, hrD⟩ := exists_mem_closure_forall_stepValue_le Q₁ hS₁ hdD
+  obtain ⟨r, hrC, hr01, hrD⟩ := exists_mem_closure_forall_stepValue_le Q₁ hS₁ hdD
   -- the measure with the masses `r`
   set R : Measure 𝓧 := Measure.sum fun x ↦ ENNReal.ofReal (r x) • Measure.dirac x
   have hRmem : R ∈ pointwiseClosure S₁ :=
     sum_smul_dirac_mem_pointwiseClosure (fun P hP ↦ have := hS₁ P hP; inferInstance) hrC
   have : IsFiniteMeasure R :=
-    ⟨(measure_univ_le_of_mem_pointwiseClosure hS₁' hRmem).trans_lt ENNReal.one_lt_top⟩
-  have hr0 (x : 𝓧) : 0 ≤ r x := by
-    refine closure_minimal (s := (fun P x ↦ P.real {x}) '' S₁) ?_
-      (isClosed_le continuous_const (continuous_apply x)) hrC
-    rintro _ ⟨P, -, rfl⟩
-    exact measureReal_nonneg
+    isFiniteMeasure_of_mem_pointwiseClosure hS₁' ENNReal.one_ne_top hRmem
   have hRr : (fun x ↦ R.real {x}) = r := funext fun x ↦ by
-    rw [measureReal_def, Measure.sum_smul_dirac_singleton, ENNReal.toReal_ofReal (hr0 x)]
+    rw [measureReal_def, Measure.sum_smul_dirac_singleton, ENNReal.toReal_ofReal (hr01 x).1]
   refine ⟨R, hRmem, ?_⟩
   -- the variational formula for `klIntegral Q₁ R`
   rw [klIntegral_eq_iSup_integral_sub_integral_exp_add, hdD, probReal_univ]

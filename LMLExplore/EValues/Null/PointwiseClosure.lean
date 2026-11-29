@@ -37,6 +37,8 @@ mass less than one.
 * `ProbabilityTheory.measure_univ_le_of_mem_pointwiseClosure`: on a countable space with
   measurable singletons, the members of the pointwise closure of a set of measures of mass at most
   `c` have mass at most `c`.
+* `ProbabilityTheory.isFiniteMeasure_of_mem_pointwiseClosure`: for a finite bound `c`, they are
+  finite measures.
 * `ProbabilityTheory.sum_smul_dirac_mem_pointwiseClosure`: the measure with given real masses of
   points is in the pointwise closure when the masses are in the closure of those of the members.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
@@ -87,6 +89,7 @@ theorem subset_pointwiseClosure : S ⊆ pointwiseClosure S :=
   fun P hP ↦ subset_closure ⟨P, hP, rfl⟩
 
 /-- The pointwise closure is monotone. -/
+@[gcongr]
 theorem pointwiseClosure_mono {T : Set (Measure 𝓧)} (h : S ⊆ T) :
     pointwiseClosure S ⊆ pointwiseClosure T :=
   fun _ hR ↦ closure_mono (image_mono h) hR
@@ -119,6 +122,13 @@ theorem measure_univ_le_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSing
   have h := lintegral_le_liminf_of_tendsto_measure_singleton hPR fun _ ↦ 1
   simp only [lintegral_const, one_mul] at h
   exact h.trans (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
+
+/-- On a countable space with measurable singletons, the members of the pointwise closure of a set
+of measures of mass at most a finite `c` are finite measures. -/
+theorem isFiniteMeasure_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hc : c ≠ ∞) (hR : R ∈ pointwiseClosure S) :
+    IsFiniteMeasure R :=
+  ⟨(measure_univ_le_of_mem_pointwiseClosure hS hR).trans_lt hc.lt_top⟩
 
 /-- On a space with measurable singletons, for a set `S` of finite measures, the measure
 `∑ x, ENNReal.ofReal (r x) • δ_x` with the real masses of points `r` is in the pointwise closure
