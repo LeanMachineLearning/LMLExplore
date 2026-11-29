@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.CountableCover
 public import Mathlib.Probability.Process.PartitionFiltration
 import LMLExplore.EValues.BipolarRate.Finite
 import Statlib.Divergence.FDiv.TrimApprox
@@ -24,8 +24,9 @@ the same holds for every `c` below the relative entropies `klDiv (Q.trim hm) (P.
 restrictions to a countably generated sub-σ-algebra `m`.
 
 Consequently, the supremum over the countable covers `S = ⋃ k, C k` of
-`⨅ k, bipolarRate Q (C k)` is at least the smallest relative entropy between the restrictions to
-any countably generated sub-σ-algebra, and at least `klInf Q S` on a countably generated space.
+`⨅ k, bipolarRate Q (C k)`, the rate `sigmaBipolarRate Q S` along countable covers, is at least
+the smallest relative entropy between the restrictions to any countably generated sub-σ-algebra,
+and it is `klInf Q S` on a countably generated space.
 
 ## Main statements
 
@@ -35,6 +36,9 @@ any countably generated sub-σ-algebra, and at least `klInf Q S` on a countably 
 * `ProbabilityTheory.exists_iUnion_eq_forall_le_bipolarRate_of_lt_klInf`: on a countably
   generated space, every level below `klInf Q S` is below the bipolar rates of the pieces of a
   countable cover of `S`.
+* `ProbabilityTheory.sigmaBipolarRate_eq_klInf`: on a countably generated space, the rate along
+  countable covers is the smallest relative entropy, `sigmaBipolarRate Q S = klInf Q S`
+  [EVR26, Note 47, Theorem 4].
 
 ## Implementation notes
 
@@ -52,7 +56,7 @@ sub-σ-algebra does not increase the bipolar rate (`ProbabilityTheory.bipolarRat
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
-  by AI agents: Note 47, *Regret constants for one-sided models*, Theorem 4′.
+  by AI agents: Note 47, *Regret constants for one-sided models*, Theorems 4 and 4′.
 -/
 
 public section
@@ -113,5 +117,18 @@ theorem exists_iUnion_eq_forall_le_bipolarRate_of_lt_klInf {m𝓧 : MeasurableSp
   rw [trim_eq_self, trim_eq_self, ← EReal.coe_ennreal_lt_coe_ennreal_iff,
     EReal.coe_toENNReal hc0.le, ← klIntegral_eq_klDiv (by simp)]
   exact hc.trans_le (klInf_le_klIntegral hP)
+
+/-- **The rate along countable covers on a countably generated space** [EVR26, Note 47,
+Theorem 4]. On a countably generated measurable space, for a null `S` of probability measures, the
+rate `sigmaBipolarRate Q S` along countable covers of `S` is the smallest relative entropy
+`klInf Q S`. -/
+theorem sigmaBipolarRate_eq_klInf {m𝓧 : MeasurableSpace 𝓧} [CountablyGenerated 𝓧]
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] {S : Set (Measure 𝓧)}
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
+    sigmaBipolarRate Q S = klInf Q S := by
+  refine le_antisymm (sigmaBipolarRate_le_klInf Q hS)
+    (le_of_forall_lt_imp_le_of_dense fun c hc ↦ ?_)
+  obtain ⟨C, hC, hCc⟩ := exists_iUnion_eq_forall_le_bipolarRate_of_lt_klInf Q S hS hc
+  exact (le_iInf hCc).trans (iInf_bipolarRate_le_sigmaBipolarRate hC.ge)
 
 end ProbabilityTheory

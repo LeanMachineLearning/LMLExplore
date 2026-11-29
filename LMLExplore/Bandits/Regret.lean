@@ -45,6 +45,8 @@ for `trajMeasure`, such as lower bounds, apply to every run.
 
 * `LMLExplore.Bandits.sub_le_gap`: the gap of an arm is at least its difference of mean with any
   other arm.
+* `LMLExplore.Bandits.sub_iSup_le_gap`: if two bandits `ν` and `ν'` agree at an arm `b`, the gap of
+  `b` in `ν'` is at least the mean of any arm in `ν'` minus the largest mean of `ν`.
 * `LMLExplore.Bandits.bestArm_eq_of_forall_lt`: an arm whose mean is larger than the means of all
   the other arms is the best arm, `LMLExplore.Bandits.gap_eq_sub_of_forall_lt`: the gap of an arm
   `b` is then `μ_a - μ_b`, and `LMLExplore.Bandits.gap_pos_of_forall_lt`: the other arms have
@@ -101,6 +103,14 @@ theorem sub_le_gap [Finite α] (ν : Kernel α ℝ) (a j : α) :
     (ν j)[id] - (ν a)[id] ≤ gap ν a := by
   rw [gap]
   exact sub_le_sub_right (le_ciSup (f := fun i ↦ (ν i)[id]) (Set.finite_range _).bddAbove j) _
+
+/-- If two bandits `ν` and `ν'` agree at the arm `b`, the gap of `b` in `ν'` is at least the
+difference between the mean of any arm `a` in `ν'` and the largest mean of `ν`. -/
+theorem sub_iSup_le_gap [Finite α] {ν ν' : Kernel α ℝ} {b : α} (hb : ν b = ν' b) (a : α) :
+    (ν' a)[id] - ⨆ c, (ν c)[id] ≤ gap ν' b := by
+  refine (sub_le_sub_left ?_ _).trans (sub_le_gap ν' b a)
+  rw [← hb]
+  exact le_ciSup (f := fun c ↦ (ν c)[id]) (Set.finite_range _).bddAbove b
 
 /-- If the mean of `a` is larger than the means of all the other arms, every other arm has a
 positive gap. -/
