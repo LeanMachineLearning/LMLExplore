@@ -116,6 +116,11 @@ blocks one after the other. The equivalence and its measure preservation are ada
   measurable where the `κ i b` are almost everywhere finite.
 * `MeasureTheory.Measure.aemeasurable_pi_self`: `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere
   measurable for a measure on the measures that charges only finite ones.
+* `MeasureTheory.Measure.measurable_prod_measure_singleton`: the mass `∏ i, μ {x i}` of a point
+  under the product of copies of `μ` is a measurable function of `μ`.
+* `MeasureTheory.Measure.tsum_mul_lintegral_prod_eq`: on a countable space, the integral of `f`
+  against a mixture over `ν` of products of copies of finite measures is
+  `∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν`.
 * `MeasureTheory.Measure.pi_bind_pi`: binding `Measure.pi μ` along
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
@@ -414,6 +419,24 @@ on the measures that charges only finite ones. -/
 lemma aemeasurable_pi_self {α : Type*} [MeasurableSpace α] {ν : Measure (Measure α)}
     (h : ∀ᵐ μ ∂ν, IsFiniteMeasure μ) : AEMeasurable (fun μ ↦ Measure.pi fun _ : ι ↦ μ) ν :=
   aemeasurable_pi (𝓨 := fun _ ↦ α) (κ := fun _ μ ↦ μ) (fun _ ↦ measurable_id) fun _ ↦ h
+
+/-- The mass `∏ i, μ {x i}` of the point `x` under the product of copies of `μ`, as a measurable
+function of the measure `μ`. -/
+lemma measurable_prod_measure_singleton {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] (x : ι → α) : Measurable fun μ : Measure α ↦ ∏ i, μ {x i} :=
+  Finset.measurable_prod _ fun _ _ ↦ measurable_coe (measurableSet_singleton _)
+
+/-- On a countable space with measurable singletons, against a mixture over `ν` of products of
+copies of finite measures, the integral of `f` is the sum over the points `x` of `f x` times the
+mixture `∫⁻ μ, ∏ i, μ {x i} ∂ν` of the masses of `x`. -/
+lemma tsum_mul_lintegral_prod_eq {α : Type*} [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] {ν : Measure (Measure α)} (hν : ∀ᵐ μ ∂ν, IsFiniteMeasure μ)
+    (f : (ι → α) → ℝ≥0∞) :
+    ∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν = ∫⁻ μ, ∫⁻ x, f x ∂(Measure.pi fun _ : ι ↦ μ) ∂ν := by
+  simp_rw [← lintegral_const_mul _ (measurable_prod_measure_singleton _)]
+  rw [← lintegral_tsum fun x ↦ ((measurable_prod_measure_singleton x).const_mul _).aemeasurable]
+  refine lintegral_congr_ae (hν.mono fun μ hμ ↦ ?_)
+  simp_rw [lintegral_countable', Measure.pi_singleton]
 
 /-- **Binding a product measure coordinatewise.** Binding `Measure.pi μ` along the products of
 the finite measures `G i (x i)` gives the product of the binds `(μ i).bind (G i)`: for probability

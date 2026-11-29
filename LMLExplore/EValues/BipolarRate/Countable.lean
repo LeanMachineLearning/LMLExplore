@@ -69,7 +69,10 @@ the variational expressions of all the collapses are at most `d`; the note takes
 subsequence of minimizers instead. The statements and proofs are adapted from
 `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the upper bound through
-the i.i.d. saturation.
+the i.i.d. saturation. The statements of the last section, on the i.i.d. saturation, are adapted
+from `EValuesResearch/Results/Saturation.lean` (commit `83205cb`) in the same paper project;
+`ProbabilityTheory.mem_iidSaturation_iff_mem_pointwiseClosure` is the general form of a step of
+its proof of the example of the weakly closed null on `ℕ`.
 
 ## References
 
@@ -331,20 +334,6 @@ theorem bipolarRate_eq_klInf_iidSaturation (Q₁ : Measure 𝓧) [IsProbabilityM
   refine le_antisymm (bipolarRate_le_klInf_iidSaturation Q₁ hS₁') ?_
   rw [bipolarRate_eq_klInf_pointwiseClosure Q₁ hS₁]
   exact klInf_anti (pointwiseClosure_subset_iidSaturation hS₁')
-
-omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
-/-- For finite measures with `ν univ ≤ μ univ`, a zero divergence `klIntegral μ ν` forces
-`μ = ν`. -/
-private lemma eq_of_klIntegral_eq_zero {μ ν : Measure 𝓧} [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : ν univ ≤ μ univ) (h0 : klIntegral μ ν = 0) : μ = ν := by
-  refine klDiv_eq_zero_iff.1 ?_
-  -- `klDiv μ ν` is the difference of the masses, which is not positive
-  have h1 := coe_klDiv_eq_klIntegral_add_sub (μ := μ) (ν := ν)
-  rw [h0, zero_add, ← EReal.coe_sub] at h1
-  have h2 : (klDiv μ ν : EReal) ≤ 0 := by
-    rw [h1, EReal.coe_nonpos, sub_nonpos]
-    exact ENNReal.toReal_mono (measure_ne_top μ univ) h
-  exact_mod_cast le_antisymm h2 (EReal.coe_ennreal_nonneg _)
 
 /-- **The probability measures of the saturation are those of the pointwise closure.** On a
 countable space with measurable singletons, for a null `S₁` of probability measures, a probability

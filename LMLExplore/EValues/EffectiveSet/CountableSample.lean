@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 import LMLExplore.EValues.EffectiveSet.Dominated
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.MeasureTheory.Measure.LevyProkhorovMetric
 import Mathlib.MeasureTheory.Measure.Prokhorov
@@ -16,14 +17,15 @@ import Mathlib.MeasureTheory.Measure.Prokhorov
 /-!
 # The effective null of a sample on a countable alphabet
 
-Let `𝓧` be a countable space with measurable singletons and `S₁` a null of measures of mass at
-most one on `𝓧`. The pointwise closure of `S₁` (`ProbabilityTheory.pointwiseClosure`) is the set
-of the pointwise limits of the masses of the points of members of `S₁`. For every `n`, the
+Let `𝓧` be a countable space with measurable singletons and `S₁` a nonempty null of measures of
+mass at most one on `𝓧`. The pointwise closure of `S₁` (`ProbabilityTheory.pointwiseClosure`) is
+the set of the pointwise limits of the masses of the points of members of `S₁`. For every `n`, the
 effective null of the `n`-sample null `sampleNull S₁ n` is the set of the measures `μ` on
 `Fin n → 𝓧` below a mixture of products of members of the pointwise closure: for some probability
 measure `π` on the measures of `𝓧` carried by the pointwise closure,
 `μ A ≤ ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂π` for every measurable `A`
-[EVR26, Note 43, Theorem 2].
+[EVR26, Note 43, Theorem 2]. The direction from mixtures to the effective null holds without
+nonemptiness, for a mixing measure of mass at most one.
 
 * **Mixtures are in the effective null.** The products of a member `R` of the pointwise closure
   are in the effective null, by Fatou's lemma for sums: the masses of the points of the products
@@ -54,9 +56,8 @@ measure `π` on the measures of `𝓧` carried by the pointwise closure,
 The mixing measures of the proof of closedness are probability measures on the closure of the
 masses of the points of the members of `S₁`, a closed set of functions `𝓧 → ℝ≥0∞`, and are carried
 to the measures of `𝓧` at the end by the measurable map `z ↦ Measure.count.withDensity z`. The
-first statement is the argument of the proof of
-`ProbabilityTheory.pointwiseClosure_subset_iidSaturation` in
-`LMLExplore.EValues.BipolarRate.Saturation`, stated for every `n`. The statements and proofs are
+first statement, for every `n`, gives `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`
+in `LMLExplore.EValues.BipolarRate.Saturation`. The statements and proofs are
 adapted from `EValuesResearch/Results/Saturation.lean` and
 `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the mixing measures of
@@ -104,24 +105,6 @@ theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P �
   exact liminf_le_of_frequently_le' (.of_forall fun k ↦
     hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
 
-omit [Countable 𝓧] in
-/-- The mass `∏ i, R {y i}` of the point `y` under the `n`-fold product of `R`, as a measurable
-function of the measure `R`. -/
-private lemma measurable_prod_measure_singleton (y : Fin n → 𝓧) :
-    Measurable fun R : Measure 𝓧 ↦ ∏ i, R {y i} :=
-  Finset.measurable_prod _ fun _ _ ↦ Measure.measurable_coe (measurableSet_singleton _)
-
-/-- Against a mixture over `π` of products of finite measures, the integral of `f` is the sum over
-the points `y` of `f y` times the mixture of the masses of `y`. -/
-private lemma tsum_mul_lintegral_prod_eq {π : Measure (Measure 𝓧)}
-    (hπ : ∀ᵐ R ∂π, IsFiniteMeasure R) (f : (Fin n → 𝓧) → ℝ≥0∞) :
-    ∑' y, f y * ∫⁻ R, ∏ i, R {y i} ∂π =
-      ∫⁻ R, ∫⁻ x, f x ∂(Measure.pi fun _ : Fin n ↦ R) ∂π := by
-  simp_rw [← lintegral_const_mul _ (measurable_prod_measure_singleton _)]
-  rw [← lintegral_tsum fun y ↦ ((measurable_prod_measure_singleton y).const_mul _).aemeasurable]
-  refine lintegral_congr_ae (hπ.mono fun R hR ↦ ?_)
-  simp_rw [lintegral_countable', Measure.pi_singleton]
-
 /-- **Mixtures of products of the pointwise closure are in the effective null**, one direction of
 [EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, let `S₁` be a null
 of measures of mass at most one and `π` a measure of mass at most one on the measures of `𝓧`,
@@ -142,7 +125,8 @@ theorem mem_effectiveSet_sampleNull_of_le_lintegral_pi (hS₁ : ∀ P ∈ S₁, 
       gcongr
       refine (hμ {y} (measurableSet_singleton y)).trans_eq (lintegral_congr_ae ?_)
       filter_upwards [hfin] with R hR using Measure.pi_singleton _ y
-    _ = ∫⁻ R, ∫⁻ x, X x ∂(Measure.pi fun _ : Fin n ↦ R) ∂π := tsum_mul_lintegral_prod_eq hfin X
+    _ = ∫⁻ R, ∫⁻ x, X x ∂(Measure.pi fun _ : Fin n ↦ R) ∂π :=
+      Measure.tsum_mul_lintegral_prod_eq hfin X
     _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hπS₁.mono fun R hR ↦ mem_effectiveSet_iff.1
       (pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure hS₁ hR) X hX)
     _ ≤ 1 := by simpa using hπ
@@ -291,10 +275,10 @@ theorem mem_effectiveSet_sampleNull_iff_exists_le_lintegral_pi (hS₁ : ∀ P �
         refine tsum_le_tsum fun y ↦ ?_
         gcongr
         refine (hρμ y).trans_eq ?_
-        rw [lintegral_map (measurable_prod_measure_singleton y) hΦ]
+        rw [lintegral_map (Measure.measurable_prod_measure_singleton y) hΦ]
         simp only [hΦx]
     _ = ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂ρ.map Φ := by
-        rw [tsum_mul_lintegral_prod_eq hfin]
+        rw [Measure.tsum_mul_lintegral_prod_eq hfin]
         simp only [lintegral_indicator_one hA]
 
 end ProbabilityTheory
