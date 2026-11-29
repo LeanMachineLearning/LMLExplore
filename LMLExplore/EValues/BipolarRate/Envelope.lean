@@ -53,6 +53,8 @@ and `Φ_n(R ^ n) = n Φ(R)` (`ProbabilityTheory.klInf_pi_sampleNull`).
 * `ProbabilityTheory.maxEPower_le_tauEnvelope_klInf`,
   `ProbabilityTheory.tauEnvelope_klInf_le_bipolarRate`: `a 1 ≤ Φ^τ(Q) ≤ d`
   [EVR26, Note 15, Theorem (3)].
+* `ProbabilityTheory.tauEnvelope_klInf_eq_zero_of_forall_exists_mem`: `Φ^τ(Q) = 0` when the null
+  meets every basic neighbourhood of `Q`.
 * `ProbabilityTheory.bipolarRate_le_seqTauEnvelope`: `d ≤ Φ^{τ,seq}(Q)` [EVR26, Note 19,
   Theorem (4)].
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_klInf_le_tauEnvelope`,
@@ -150,6 +152,24 @@ theorem tauEnvelope_klInf_le_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasur
     tauEnvelope (fun R ↦ klInf R S) Q ≤ bipolarRate Q S :=
   tauEnvelope_le_iff.2 fun _ _ hg hgb _ hε ↦
     le_bipolarRate_of_forall_le_klInf Q S hS hε hg hgb fun _ hR hRg ↦ tauNbhdInf_le hR hRg
+
+/-- **The envelope vanishes when the null meets every neighbourhood.** For a null of probability
+measures that contains a member of every basic neighbourhood of `Q`, the neighbourhood envelope at
+`Q` of the smallest relative entropy to the null is `0`: on each basic neighbourhood, the smallest
+relative entropy vanishes at that member, and the envelope is at least the nonnegative largest
+e-power (`ProbabilityTheory.maxEPower_le_tauEnvelope_klInf`). -/
+theorem tauEnvelope_klInf_eq_zero_of_forall_exists_mem (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (h : ∀ (k : ℕ) (g : Fin k → 𝓧 → ℝ), (∀ i, Measurable (g i)) → (∀ i, ∃ C, ∀ x, |g i x| ≤ C) →
+      ∀ δ, 0 < δ → ∃ P ∈ S, ∀ i, |∫ x, g i x ∂P - ∫ x, g i x ∂Q| ≤ δ) :
+    tauEnvelope (fun R ↦ klInf R S) Q = 0 := by
+  refine le_antisymm (tauEnvelope_le_iff.2 fun k g hg hgb δ hδ ↦ ?_)
+    ((maxEPower_nonneg Q fun P hP ↦ (hS P hP).measure_univ.le).trans
+      (maxEPower_le_tauEnvelope_klInf Q S hS))
+  obtain ⟨P, hP, hPg⟩ := h k g hg hgb δ hδ
+  have := hS P hP
+  refine (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans ?_)
+  rw [klIntegral_eq_klDiv rfl, klDiv_self, EReal.coe_ennreal_zero]
 
 /-- **The envelope of `n` observations is at most `n` times the rate** [EVR26, Note 15,
 Theorem (1)]. For a null of probability measures and `n ≠ 0`, the neighbourhood envelope, at

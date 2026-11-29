@@ -27,12 +27,20 @@ For a set `s`, the entropy inequality `t μ(s) - (exp t - 1) ν(s) ≤ KL(μ ‖
 (`TauCeti.ofReal_mul_measureReal_sub_le_klDiv`) at `t = log (1 / ν(s))` is a change of measure:
 a set of positive `μ`-probability has `ν`-probability at least `exp (- (KL(μ ‖ ν) + 1) / μ(s))`.
 
+Applied to the logarithm of the likelihood ratio on a finite set `F` of atoms charged by both
+laws, Tau Ceti's real form of the Donsker–Varadhan inequality
+(`TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv`) bounds the relative entropy from below
+by the contribution of these atoms: `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`.
+
 ## Main statements
 
 * `InformationTheory.eintegral_log_le_log_lintegral_add_klDiv`: for `μ ≪ ν`,
   `∫ᵉ log f dμ ≤ log (∫⁻ f dν) + klDiv μ ν`.
 * `InformationTheory.log_inv_measureReal_le_toReal_klDiv_add_one_div`: the change of measure
   `log (1 / ν(s)) ≤ (KL(μ ‖ ν) + 1) / μ(s)` for finite measures with `KL(μ ‖ ν) < ∞`.
+* `InformationTheory.ofReal_sum_mul_log_sub_log_two_le_klDiv`: for probability measures `Q` and
+  `P` and a finite set `F` of points charged by both,
+  `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`.
 
 ## Implementation notes
 
@@ -115,6 +123,70 @@ lemma log_inv_measureReal_le_toReal_klDiv_add_one_div {μ ν : Measure α} [IsFi
   rw [Real.exp_log (inv_pos.2 hp0), ← ENNReal.ofReal_toReal hμν,
     ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg, sub_mul, inv_mul_cancel₀ hp0.ne',
     one_mul] at hent
+  linarith
+
+/-- **The Donsker–Varadhan bound on a finite block of atoms.** For probability measures `Q` and
+`P` on a measurable space with measurable singletons and a finite set `F` of points charged by both,
+`∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`. -/
+theorem ofReal_sum_mul_log_sub_log_two_le_klDiv [MeasurableSingletonClass α]
+    (Q P : Measure α) [IsProbabilityMeasure Q] [IsProbabilityMeasure P] (F : Finset α)
+    (hQ : ∀ j ∈ F, 0 < Q.real {j}) (hP : ∀ j ∈ F, 0 < P.real {j}) :
+    ENNReal.ofReal (∑ j ∈ F, Q.real {j} * Real.log (Q.real {j} / P.real {j}) - Real.log 2) ≤
+      klDiv Q P := by
+  classical
+  set q : α → ℝ := fun j ↦ Q.real {j} with hq_def
+  set p : α → ℝ := fun j ↦ P.real {j} with hp_def
+  -- the logarithm of the likelihood ratio on the points of `F`
+  set f : α → ℝ := fun x ↦ ∑ j ∈ F, ({j} : Set α).indicator (fun _ ↦ Real.log (q j / p j)) x
+    with hf_def
+  have hsingle (c : α → ℝ) (x : α) :
+      ∑ j ∈ F, ({j} : Set α).indicator (fun _ ↦ c j) x = if x ∈ F then c x else 0 := by
+    split_ifs with hx
+    · rw [Finset.sum_eq_single x (fun j _ hj ↦ Set.indicator_of_notMem
+        (by simpa using Ne.symm hj) _) (fun h ↦ absurd hx h)]
+      simp
+    · exact Finset.sum_eq_zero fun j hj ↦ Set.indicator_of_notMem
+        (by rintro rfl; exact hx hj) _
+  have hint_ind (μ : Measure α) [IsFiniteMeasure μ] (c : α → ℝ) :
+      Integrable (fun x ↦ ∑ j ∈ F, ({j} : Set α).indicator (fun _ ↦ c j) x) μ :=
+    integrable_finsetSum _ fun j _ ↦ (integrable_const _).indicator (measurableSet_singleton j)
+  have hexpf (x : α) : Real.exp (f x) =
+      1 + ∑ j ∈ F, ({j} : Set α).indicator (fun _ ↦ q j / p j - 1) x := by
+    simp only [hf_def]
+    rw [hsingle, hsingle]
+    split_ifs with hx
+    · rw [Real.exp_log (div_pos (hQ x hx) (hP x hx))]; ring
+    · simp
+  have hexpi : Integrable (fun x ↦ Real.exp (f x)) P := by
+    simp_rw [hexpf]
+    exact (integrable_const 1).add (hint_ind _ _)
+  have hDV := TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv (μ := Q) (ν := P)
+    (hint_ind _ _) hexpi
+  have hIf : ∫ x, f x ∂Q = ∑ j ∈ F, q j * Real.log (q j / p j) := by
+    rw [hf_def, integral_finsetSum _ fun j _ ↦
+      (integrable_const _).indicator (measurableSet_singleton j)]
+    exact Finset.sum_congr rfl fun j _ ↦ by
+      rw [integral_indicator_const _ (measurableSet_singleton j), smul_eq_mul]
+  have hIe : ∫ x, Real.exp (f x) ∂P ≤ 2 := by
+    simp_rw [hexpf]
+    rw [integral_add (integrable_const 1) (hint_ind _ _), integral_const, probReal_univ,
+      one_smul, integral_finsetSum _ fun j _ ↦
+        (integrable_const _).indicator (measurableSet_singleton j)]
+    have hsum : ∑ j ∈ F, ∫ x, ({j} : Set α).indicator (fun _ ↦ q j / p j - 1) x ∂P
+        ≤ ∑ j ∈ F, Q.real {j} := by
+      refine Finset.sum_le_sum fun j hj ↦ ?_
+      rw [integral_indicator_const _ (measurableSet_singleton j), smul_eq_mul, mul_sub,
+        mul_div_cancel₀ _ (hP j hj).ne', mul_one]
+      linarith [hP j hj]
+    have hF : ∑ j ∈ F, Q.real {j} ≤ 1 := by
+      rw [← measureReal_biUnion_finset (fun i _ j _ hij ↦ Set.disjoint_singleton.2 hij)
+        (fun j _ ↦ measurableSet_singleton j)]
+      exact measureReal_le_one
+    linarith
+  have hIe0 : 0 < ∫ x, Real.exp (f x) ∂P := integral_exp_pos hexpi
+  refine le_trans (ENNReal.ofReal_le_ofReal ?_) hDV
+  rw [hIf]
+  have := Real.log_le_log hIe0 hIe
   linarith
 
 end InformationTheory
