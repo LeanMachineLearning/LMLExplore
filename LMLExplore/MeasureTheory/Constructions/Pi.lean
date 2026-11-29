@@ -34,7 +34,9 @@ mean of independent samples of the law of `X`.
 Restricting every factor of a product of copies of `μ` to a set `B` of finite positive measure
 gives the product of the conditional measures `μ[|B]`, scaled by `μ(B)` to the number of factors.
 
-The product of copies of a multiple `s • ν` is `s ^ card ι` times the product of copies of `ν`.
+The product of the multiples `c i • μ i` is `∏ i, c i` times the product of the `μ i`; in
+particular the product of copies of a multiple `s • ν` is `s ^ card ι` times the product of copies
+of `ν`.
 The product of finite mixtures `∑ k, w i k • μ i k` of measures is the mixture, over the choices
 `σ` of one component for each coordinate, of the products `Measure.pi fun i ↦ μ i (σ i)`, with
 weights `∏ i, w i (σ i)`; in particular the product of copies of a finite mixture
@@ -96,6 +98,9 @@ in the same paper project.
 
 * `MeasureTheory.Measure.pi_singleton_eq_ofReal_prod`: the mass of a point under a product of
   finite measures is `ENNReal.ofReal (∏ i, (μ i).real {x i})`.
+* `MeasureTheory.Measure.tendsto_pi_singleton`: if the masses `P k i {x i}` of the coordinates of
+  a point tend to those under finite measures `μ i`, the masses `Measure.pi (P k) {x}` tend to
+  `Measure.pi μ {x}`.
 * `MeasureTheory.Measure.pi_mono`: if `μ i ≤ ν i` for every `i`, with every `ν i` finite, then
   `Measure.pi μ ≤ Measure.pi ν`.
 * `MeasureTheory.Measure.withDensity_prod_le_pi`: if `(μ i).withDensity (f i) ≤ ν i` for every
@@ -104,6 +109,8 @@ in the same paper project.
   `(Measure.pi μ).map (fun y ↦ f fun i ↦ X i (y i)) = (Measure.pi fun i ↦ (μ i).map (X i)).map f`.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
+* `MeasureTheory.Measure.pi_smul`:
+  `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
@@ -170,6 +177,17 @@ lemma pi_singleton_eq_ofReal_prod (μ : ∀ i, Measure (Ω i)) [∀ i, IsFiniteM
   rw [Measure.pi_singleton, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ measureReal_nonneg]
   simp
 
+open Filter Topology in
+/-- If, along a filter, the masses of the coordinates of a point `x` under the factors `P k i`
+converge to those under finite measures `μ i`, the masses of `x` under the products
+`Measure.pi (P k)` converge to its mass under `Measure.pi μ`. -/
+lemma tendsto_pi_singleton {γ : Type*} {l : Filter γ} {P : γ → ∀ i, Measure (Ω i)}
+    [∀ k i, SigmaFinite (P k i)] {μ : ∀ i, Measure (Ω i)} [∀ i, IsFiniteMeasure (μ i)]
+    (x : ∀ i, Ω i) (h : ∀ i, Tendsto (fun k ↦ P k i {x i}) l (𝓝 (μ i {x i}))) :
+    Tendsto (fun k ↦ Measure.pi (P k) {x}) l (𝓝 (Measure.pi μ {x})) := by
+  simp_rw [Measure.pi_singleton]
+  exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun i _ ↦ h i) fun i _ ↦ measure_ne_top _ _
+
 /-- **Monotonicity of the product measure.** The product of finite measures is monotone in its
 factors: if `μ i ≤ ν i` for every `i`, then `Measure.pi μ ≤ Measure.pi ν`. -/
 @[gcongr]
@@ -223,14 +241,23 @@ lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {�
   rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
     ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
 
+/-- The product of the multiples `c i • μ i` of σ-finite measures is `∏ i, c i` times the
+product of the `μ i`, when the multiples are σ-finite. -/
+lemma pi_smul (c : ι → ℝ≥0∞) (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)]
+    [∀ i, SigmaFinite (c i • μ i)] :
+    Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ := by
+  refine Measure.pi_eq fun s _ ↦ ?_
+  rw [smul_apply, Measure.pi_pi, smul_eq_mul, ← Finset.prod_mul_distrib]
+  simp
+
 /-- The product of copies of a multiple `s • ν` of a σ-finite measure is `s ^ card ι` times the
 product of copies of `ν`. -/
 lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) [SigmaFinite ν]
     (s : ℝ≥0) :
     Measure.pi (fun _ : ι ↦ s • ν) = s ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ ν) := by
-  refine Measure.pi_eq fun A hA ↦ ?_
-  simp only [smul_apply, Measure.pi_pi, Finset.prod_mul_distrib, Finset.prod_const,
-    Finset.card_univ, ENNReal.smul_def, smul_eq_mul, ENNReal.coe_pow]
+  have : SigmaFinite ((s : ℝ≥0∞) • ν) := by rw [← ENNReal.smul_def]; infer_instance
+  simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ (s : ℝ≥0∞)) (fun _ ↦ ν), Finset.prod_const,
+    Finset.card_univ, ENNReal.coe_pow]
 
 /-- **Products of finite mixtures.** The product of the finite mixtures `∑ k, w i k • μ i k` is the
 mixture of the products `Measure.pi fun i ↦ μ i (σ i)` over the choices `σ` of a component for
