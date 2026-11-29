@@ -47,7 +47,8 @@ infinite one the bound by `designGrowth μ Λ` can be strictly smaller [EVR26, N
 The growth of the designs takes a vector of `ℝ≥0`, and the bounds with the growth of the designs
 take the expected numbers of observations through `ENNReal.toNNReal`. That truncation is at most
 the identity, and the entropy bound is monotone in the weights, so the bound with the relative
-entropies holds at the expected numbers of observations themselves, in `ℝ≥0∞`.
+entropies holds at the expected numbers of observations themselves, in `ℝ≥0∞`
+(`ProbabilityTheory.designGrowth_toNNReal_le_iInf_sum_mul_klDiv`).
 
 The statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/AlgorithmGrowth.lean` in the paper
@@ -67,28 +68,6 @@ public section
 
 open MeasureTheory ProbabilityTheory InformationTheory Learning
 open scoped ENNReal
-
-namespace ProbabilityTheory
-
-variable {α 𝓧 : Type*} {mα : MeasurableSpace α} {m𝓧 : MeasurableSpace 𝓧}
-
-/-- The entropy bound on the growth of the designs, for instances given by Markov kernels, at the
-vector of the `ℝ≥0`-truncations of `x : α → ℝ≥0∞`. -/
-private lemma designGrowth_toNNReal_le_iInf_sum_mul_klDiv [Fintype α] (κ : Kernel α 𝓧)
-    [IsMarkovKernel κ] {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) (x : α → ℝ≥0∞) :
-    designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) (fun a ↦ (x a).toNNReal) ≤
-      ((⨅ ν ∈ Λ, ∑ a, x a * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) := by
-  have hΛ' : ∀ ν ∈ (fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ, ∀ a, IsProbabilityMeasure (ν a) := by
-    rintro _ ⟨ν, hν, rfl⟩ a
-    have := hΛ ν hν
-    infer_instance
-  refine (designGrowth_le_iInf_sum_mul_klDiv hΛ' _).trans ?_
-  rw [iInf_image, EReal.coe_ennreal_le_coe_ennreal_iff]
-  exact iInf₂_mono fun ν _ ↦ Finset.sum_le_sum fun a _ ↦ by
-    gcongr
-    exact ENNReal.coe_toNNReal_le_self
-
-end ProbabilityTheory
 
 namespace Bandits.ArrayModel
 
@@ -115,7 +94,8 @@ theorem eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] (κ : Kernel α 𝓧) [
       ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount (action alg) a (τ ω).untopA ω : ℝ≥0∞)
         ∂arrayMeasure κ) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (eintegral_log_le_designGrowth κ hΛ hτ hY hτY hYΛ hτκ).trans
-    (designGrowth_toNNReal_le_iInf_sum_mul_klDiv κ hΛ _)
+    ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
+      (isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 
 end Bandits.ArrayModel
 
@@ -151,6 +131,7 @@ theorem IsAlgEnvSeq.eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] [DecidableE
       ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount A a (hittingAfter (sigmaHistory O A R) S 0 ω).untopA ω
         : ℝ≥0∞) ∂P) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (h.eintegral_log_le_designGrowth hΛ hS hG hGΛ hτ).trans
-    (designGrowth_toNNReal_le_iInf_sum_mul_klDiv κ hΛ _)
+    ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
+      (Bandits.ArrayModel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 
 end Learning

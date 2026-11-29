@@ -42,6 +42,8 @@ the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
 * `ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv`: the entropy bound
   `G x ≤ ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
+* `ProbabilityTheory.designGrowth_toNNReal_le_iInf_sum_mul_klDiv`: the entropy bound at the
+  `ℝ≥0`-truncation of a vector `x` of `ℝ≥0∞`, with the weights `x a` themselves on the right.
 * `ProbabilityTheory.designGrowth_le_mul_bipolarRate_of_forall_ne`: if the instances of `Λ`
   differ from `μ` at the source `a` only, `G x ≤ x a * d`, with `d` the bipolar rate of `μ a`
   against the laws of the source `a` in `Λ`. This is the bound that turns the Wald inequality
@@ -237,6 +239,19 @@ theorem designGrowth_le_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)]
   have := hΛ ν hν
   exact designGrowth_le_sum_mul_of_forall_designValue_le
     (fun n ↦ designValue_le_sum_mul_klDiv hν n) x
+
+/-- **The entropy bound at a vector of `ℝ≥0∞`.** The growth of the designs proportional to the
+`ℝ≥0`-truncation of `x : α → ℝ≥0∞` is at most the infimum over the instances `ν` of `Λ` of
+`∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ⊤ = 0`. -/
+theorem designGrowth_toNNReal_le_iInf_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (x : α → ℝ≥0∞) :
+    designGrowth μ Λ (fun a ↦ (x a).toNNReal) ≤
+      ((⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
+  refine (designGrowth_le_iInf_sum_mul_klDiv hΛ _).trans ?_
+  rw [EReal.coe_ennreal_le_coe_ennreal_iff]
+  exact iInf₂_mono fun ν _ ↦ Finset.sum_le_sum fun a _ ↦ by
+    gcongr
+    exact ENNReal.coe_toNNReal_le_self
 
 /-- The growth of the designs is nonnegative against instances of measures of mass at most
 `1`. -/

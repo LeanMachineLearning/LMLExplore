@@ -172,7 +172,7 @@ private lemma eintegral_log_le_of_forall_integral_truncLog_mix_le (μ : α → M
 
 omit [DecidableEq α] [Nonempty α] [StandardBorelSpace α] in
 /-- The instances of a set of Markov kernels are probability measures. -/
-private lemma isProbabilityMeasure_of_mem_image {Λ : Set (Kernel α 𝓧)}
+lemma isProbabilityMeasure_of_mem_image {Λ : Set (Kernel α 𝓧)}
     (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) :
     ∀ ν ∈ (fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ, ∀ a, IsProbabilityMeasure (ν a) := by
   rintro _ ⟨ν, hν, rfl⟩ a
