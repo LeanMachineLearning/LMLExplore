@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.ConfidenceBound
+public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.RealLaws
 public import LMLExplore.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
@@ -393,8 +394,8 @@ theorem isDeltaPAC_lucbOfRate {S : Set (α → ProbabilityMeasure ℝ)}
       (hθ : θ ∈ ((epsTopMTask (lawBandit (α := α)) lawMean m ε).restrict S).M) : θ ∈ S := by
     rw [IdentTask.M_restrict] at hθ
     exact hθ.2
-  refine IdentTask.isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le
-    (fun θ _ ↦ (Set.to_countable _).measurableSet) (fun θ hθ ↦ ?_)
+  refine (IdentTask.isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_).isDeltaPAC
+    (fun θ _ ↦ (Set.to_countable _).measurableSet)
     fun θ hθ ↦ by simpa only [IdentTask.ν_restrict, ν_epsTopMTask] using h_stops θ (hS' θ hθ)
   have hν (a : α) : HasSubgaussianMGF (fun x ↦ x - (lawBandit θ a)[id]) σ2 (lawBandit θ a) := by
     simpa only [lawMean_eq_integral_lawBandit] using mem_pi_subgaussianLaws_iff.1 (hS (hS' θ hθ)) a

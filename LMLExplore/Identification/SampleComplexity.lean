@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Correctness
+public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.SequentialLearning.Wald
 

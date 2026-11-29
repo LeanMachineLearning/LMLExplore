@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Identification.AsymptoticOptimality
 public import LMLExplore.SequentialLearning.BernoulliDeviation
-public import LMLExplore.Identification.Correctness
+public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.Identification.TrackAndStop
 public import LMLExplore.Identification.Task.BestArm.Basic
 
@@ -317,11 +317,9 @@ theorem isDeltaPAC_glrt_bernoulliBaiTask
     (bernoulliBaiTask α).IsDeltaPAC
       ((bernoulliBaiTask α).glrt ((bernoulliBaiTask α).plugInCost empMean') alg β rec hrec hstop)
       δ :=
-  IdentTask.isDeltaPAC_of_measureReal_mem_stopSet_and_notMem_le
-    (fun _ _ ↦ (Set.toFinite _).measurableSet)
-    (fun _ hμ ↦
-      measureReal_histOutputMeasure_glrt_bernoulliBaiTask_le hδ alg β hβ rec hrec hstop hμ)
-    h_stops
+  (IdentTask.isDeltaCorrectOnStop_iff.2 fun _ hμ ↦
+    measureReal_histOutputMeasure_glrt_bernoulliBaiTask_le hδ alg β hβ rec hrec hstop hμ).isDeltaPAC
+    (fun _ _ ↦ (Set.toFinite _).measurableSet) h_stops
 
 end LMLExplore.Identification
 

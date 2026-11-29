@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Correctness
+public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.SequentialLearning.DivergenceDecomposition
 
