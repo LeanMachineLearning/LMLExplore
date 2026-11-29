@@ -6,9 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Basic
+public import Mathlib.MeasureTheory.Measure.Dirac.Basic
+public import Mathlib.MeasureTheory.Measure.Real
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
-import Mathlib.MeasureTheory.Measure.Dirac.Basic
 import Mathlib.Topology.Sequences
 
 /-!
@@ -20,8 +21,8 @@ is the set of the measures `R` whose masses of points lie in the closure of thos
 of `S`, for the product topology of `𝓧 → ℝ≥0∞`: the pointwise limits of sequences of members of
 `S`. Mass may escape to infinity along such a sequence, but it cannot appear, so the members of
 the pointwise closure of a set of measures of mass at most `c` have mass at most `c`, by Fatou's
-lemma for sums; the pointwise closure of a set of probability measures contains measures of mass
-less than one.
+lemma for sums; the pointwise closure of a set of probability measures can contain measures of
+mass less than one.
 
 ## Main definitions
 
@@ -36,6 +37,8 @@ less than one.
 * `ProbabilityTheory.measure_univ_le_of_mem_pointwiseClosure`: on a countable space with
   measurable singletons, the members of the pointwise closure of a set of measures of mass at most
   `c` have mass at most `c`.
+* `ProbabilityTheory.sum_smul_dirac_mem_pointwiseClosure`: the measure with given real masses of
+  points is in the pointwise closure when the masses are in the closure of those of the members.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
   measures whose masses of points converge to those of `R` adds `R` to the sequence.
 
@@ -83,6 +86,11 @@ theorem mem_pointwiseClosure_iff :
 theorem subset_pointwiseClosure : S ⊆ pointwiseClosure S :=
   fun P hP ↦ subset_closure ⟨P, hP, rfl⟩
 
+/-- The pointwise closure is monotone. -/
+theorem pointwiseClosure_mono {T : Set (Measure 𝓧)} (h : S ⊆ T) :
+    pointwiseClosure S ⊆ pointwiseClosure T :=
+  fun _ hR ↦ closure_mono (image_mono h) hR
+
 /-- The pointwise closure of the empty set is empty. -/
 @[simp]
 theorem pointwiseClosure_empty : pointwiseClosure (∅ : Set (Measure 𝓧)) = ∅ := by
@@ -104,14 +112,29 @@ theorem mem_pointwiseClosure_iff_exists_seq [Countable 𝓧] :
     exact ⟨fun k x ↦ P k {x}, fun k ↦ ⟨P k, hPS k, rfl⟩, tendsto_pi_nhds.2 hlim⟩
 
 /-- On a countable space with measurable singletons, the members of the pointwise closure of a set
-of measures of mass at most `c` have mass at most `c` [EVR26, Note 43, Section 2], by Fatou's
-lemma for measures whose masses of points converge. -/
+of measures of mass at most `c` have mass at most `c` [EVR26, Note 43, Section 2]. -/
 theorem measure_univ_le_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧]
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hR : R ∈ pointwiseClosure S) : R univ ≤ c := by
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
   have h := lintegral_le_liminf_of_tendsto_measure_singleton hPR fun _ ↦ 1
   simp only [lintegral_const, one_mul] at h
   exact h.trans (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
+
+/-- On a space with measurable singletons, for a set `S` of finite measures, the measure
+`∑ x, ENNReal.ofReal (r x) • δ_x` with the real masses of points `r` is in the pointwise closure
+of `S` when `r` is in the closure, in `𝓧 → ℝ`, of the real masses of points of the members of
+`S`. -/
+theorem sum_smul_dirac_mem_pointwiseClosure [MeasurableSingletonClass 𝓧]
+    (hS : ∀ P ∈ S, IsFiniteMeasure P) {r : 𝓧 → ℝ}
+    (hr : r ∈ closure ((fun P x ↦ P.real {x}) '' S)) :
+    Measure.sum (fun x ↦ ENNReal.ofReal (r x) • Measure.dirac x) ∈ pointwiseClosure S := by
+  rw [mem_pointwiseClosure_iff]
+  simp_rw [Measure.sum_smul_dirac_singleton]
+  refine map_mem_closure (f := fun (r : 𝓧 → ℝ) x ↦ ENNReal.ofReal (r x))
+    (continuous_pi fun x ↦ ENNReal.continuous_ofReal.comp (continuous_apply x)) hr ?_
+  rintro _ ⟨P, hP, rfl⟩
+  have := hS P hP
+  exact ⟨P, hP, funext fun x ↦ (ofReal_measureReal (measure_ne_top P _)).symm⟩
 
 /-- On a countable space, if the masses of the points under the measures `P j` tend to those under
 `R`, the pointwise closure of the sequence `P` is the sequence with `R` added. -/
@@ -126,10 +149,9 @@ theorem pointwiseClosure_range_of_tendsto [Countable 𝓧]
       hu.isCompact_insert_range.isClosed) (insert_subset ?_ subset_closure)
     exact mem_closure_of_tendsto hu (.of_forall fun j ↦ mem_range_self j)
   ext μ
-  change M μ ∈ closure (M '' range P) ↔ _
-  rw [hcl, mem_insert_iff, mem_insert_iff, mem_range, mem_range]
-  have hM {ν ν' : Measure 𝓧} : M ν = M ν' ↔ ν = ν' :=
+  rw [mem_pointwiseClosure_iff, hcl, mem_insert_iff, mem_insert_iff, mem_range, mem_range]
+  have hM {ν ν' : Measure 𝓧} : (fun x ↦ ν {x}) = (fun x ↦ ν' {x}) ↔ ν = ν' :=
     ⟨fun h ↦ Measure.ext_of_singleton fun x ↦ congrFun h x, fun h ↦ h ▸ rfl⟩
-  simp only [Function.comp_apply, hM, eq_comm (a := μ)]
+  simp only [M, Function.comp_apply, hM, eq_comm (a := μ)]
 
 end ProbabilityTheory

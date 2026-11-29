@@ -11,6 +11,7 @@ import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.MeasureTheory.Integral.Bochner.SumMeasure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.MeasurableSpace.Sum
 
 /-!
 # The bipolar rate on a countable alphabet
@@ -24,7 +25,7 @@ Theorem 2]. The members of the pointwise closure have mass at most one, and can 
 than one: mass may escape to infinity. The divergence is Statlib's `klIntegral`, with no
 correction for the mass of `R`. Nothing else is asked of `S₁`, and `d` may be infinite. With the
 probability measures of the pointwise closure only, the statement is false, for the weakly closed
-null on `ℕ` of `LMLExplore.EValues.Examples.BipolarRate.ClosedNull`
+null on `ℕ` of `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`
 (`ProbabilityTheory.bipolarRate_cond_dirac_mixtures_lt_klInf`). It is false with Mathlib's
 `klDiv`, smaller than `klIntegral` by the missing mass `1 - R univ`, too: for that null and its
 alternative `Q`, the smallest divergence to the pointwise closure is attained at `Q / 2`, where
@@ -33,8 +34,8 @@ Section 1].
 
 * **Upper bound.** The `n`-fold products of a member `R` of the pointwise closure are in the
   effective null of the `n`-sample null, by Fatou's lemma for sums, so `R` is in the i.i.d.
-  saturation of `S₁` and `d ≤ klIntegral Q₁ R`
-  (`ProbabilityTheory.bipolarRate_le_klIntegral_of_mem_iidSaturation`).
+  saturation of `S₁` (`ProbabilityTheory.pointwiseClosure_subset_iidSaturation`) and
+  `d ≤ klIntegral Q₁ R` (`ProbabilityTheory.bipolarRate_le_klIntegral_of_mem_iidSaturation`).
 * **Lower bound.** For a finite set `F`, collapse the complement of `F` to one point. Collapsing
   does not increase the bipolar rate (`ProbabilityTheory.bipolarRate_map_le`), and on the finite
   image the bipolar rate is the smallest relative entropy
@@ -49,8 +50,6 @@ Section 1].
 
 ## Main statements
 
-* `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space, the pointwise
-  closure of a null of measures of mass at most one lies in its i.i.d. saturation.
 * `ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure`: the bipolar rate is the smallest
   divergence from the alternative to the pointwise closure of the null [EVR26, Note 43,
   Theorem 2].
@@ -59,14 +58,15 @@ Section 1].
 
 ## Implementation notes
 
-On a countable space, `klIntegral Q₁ R` is the series `∑' x, Q₁ {x} * log (Q₁ {x} / R {x})`,
-the form in which [EVR26, Note 43] states the result; this formula is neither proved nor used
-here. The lower bound takes, by compactness, one limit `r` of masses of
-members of the null at which the variational expressions of all the collapses are at most `d`;
-the note takes a convergent subsequence of minimizers instead. The statements and proofs are
-adapted from `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper
-project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the upper bound
-through the i.i.d. saturation.
+[EVR26, Note 43] states the result with the divergence written informally as the series
+`∑ x, Q₁ {x} log (Q₁ {x} / R {x})`, read as `+∞` when `R {x} = 0 < Q₁ {x}` for some `x`; the
+statements here use `klIntegral Q₁ R` instead, and the series form is neither proved nor used.
+The lower bound takes, by compactness, one limit `r` of masses of members of the null at which
+the variational expressions of all the collapses are at most `d`; the note takes a convergent
+subsequence of minimizers instead. The statements and proofs are adapted from
+`EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the upper bound through
+the i.i.d. saturation.
 
 ## References
 
@@ -86,38 +86,29 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [Countable 𝓧] [MeasurableSingletonClass 𝓧]
   {S₁ : Set (Measure 𝓧)}
 
-/-! ### The upper bound -/
-
-/-- **The pointwise closure lies in the i.i.d. saturation** [EVR26, Note 43, Theorem 2]. On a
-countable space with measurable singletons, for a null `S₁` of measures of mass at most one, the
-`n`-fold products of a member `R` of the pointwise closure of `S₁` are in the effective null of the
-`n`-sample null, for every `n`. If the masses of the points under `P k ∈ S₁` tend to those under
-`R`, so do those of their `n`-fold products, and Fatou's lemma for sums bounds the expectation of
-an `n`-sample e-variable under `R ^ n` by its limit inferior under `P k ^ n`, at most one. -/
-theorem pointwiseClosure_subset_iidSaturation (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
-    pointwiseClosure S₁ ⊆ iidSaturation S₁ := by
-  intro R hR
-  have hRfin : IsFiniteMeasure R :=
-    ⟨(measure_univ_le_of_mem_pointwiseClosure hS₁ hR).trans_lt ENNReal.one_lt_top⟩
-  obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have hP (k : ℕ) : IsFiniteMeasure (P k) := ⟨(hS₁ _ (hPS k)).trans_lt ENNReal.one_lt_top⟩
-  refine mem_iidSaturation_iff.2 ⟨hRfin, fun n _ ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩
-  -- the masses of the points of the products converge
-  have hpt (x : Fin n → 𝓧) : Tendsto (fun k ↦ (Measure.pi fun _ : Fin n ↦ P k) {x}) atTop
-      (𝓝 ((Measure.pi fun _ : Fin n ↦ R) {x})) := by
-    simp_rw [Measure.pi_singleton]
-    exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun i _ ↦ hPR (x i))
-      fun i _ ↦ measure_ne_top R _
-  refine (lintegral_le_liminf_of_tendsto_measure_singleton hpt X).trans ?_
-  exact liminf_le_of_frequently_le' (.of_forall fun k ↦
-    hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
-
 /-! ### Collapsing a countable alphabet onto a finite set -/
 
 /-- The collapse of `𝓧` onto a finite set `F` and one more point, which receives the complement
 of `F`. -/
 private def collapse [DecidableEq 𝓧] (F : Finset 𝓧) (x : 𝓧) : F ⊕ Unit :=
   if h : x ∈ F then .inl ⟨x, h⟩ else .inr ()
+
+omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
+/-- The collapse sends only `x` to the point `x` of `F`. -/
+private lemma collapse_preimage_inl [DecidableEq 𝓧] (F : Finset 𝓧) (x : F) :
+    collapse F ⁻¹' {Sum.inl x} = {(x : 𝓧)} := by
+  ext y
+  by_cases hy : y ∈ F
+  · simp [collapse, hy, Subtype.ext_iff, eq_comm]
+  · simp only [collapse, hy, dite_false, mem_preimage, mem_singleton_iff, reduceCtorEq, false_iff]
+    exact fun h ↦ hy (h ▸ x.property)
+
+omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
+/-- The collapse sends the complement of `F` to the extra point. -/
+private lemma collapse_preimage_inr [DecidableEq 𝓧] (F : Finset 𝓧) :
+    collapse F ⁻¹' {Sum.inr ()} = (F : Set 𝓧)ᶜ := by
+  ext y
+  by_cases hy : y ∈ F <;> simp [collapse, hy]
 
 /-- The variational expression `∫ g dQ - ∫ exp g dP + 1` at the step function `g` equal to `h` on
 a finite set `F` and to `s` off `F`, for a probability measure `P` whose masses of the points of
@@ -154,29 +145,17 @@ private lemma stepValue_le_klIntegral_map_collapse [DecidableEq 𝓧] (Q P : Mea
     (stepValue Q F h s (fun x ↦ P.real {x}) : EReal) ≤
       klIntegral (Q.map (collapse F)) (P.map (collapse F)) := by
   have hφ : Measurable (collapse F) := measurable_of_countable _
-  have : MeasurableSingletonClass (F ⊕ Unit) :=
-    ⟨by rintro (x | u) <;> simp [← image_singleton]⟩
   -- the integral of a function on the collapse, under the collapse of a probability measure
   have hint (μ : Measure 𝓧) [IsProbabilityMeasure μ] (a : 𝓧 → ℝ) (b : ℝ) :
       ∫ y, Sum.elim (fun x : F ↦ a x) (fun _ ↦ b) y ∂(μ.map (collapse F)) =
         b + ∑ x ∈ F, μ.real {x} * (a x - b) := by
-    have hinl (x : F) : collapse F ⁻¹' {Sum.inl x} = {(x : 𝓧)} := by
-      ext y
-      by_cases hy : y ∈ F
-      · simp [collapse, hy, Subtype.ext_iff, eq_comm]
-      · simp only [collapse, hy, dite_false, mem_preimage, mem_singleton_iff, reduceCtorEq,
-          false_iff]
-        exact fun h ↦ hy (h ▸ x.property)
-    have hinr : collapse F ⁻¹' {Sum.inr ()} = (F : Set 𝓧)ᶜ := by
-      ext y
-      by_cases hy : y ∈ F <;> simp [collapse, hy]
-    rw [integral_fintype (.of_finite), Fintype.sum_sum_type, Fintype.univ_punit,
-      Finset.sum_singleton, map_measureReal_apply hφ (measurableSet_singleton _), hinr,
-      probReal_compl_eq_one_sub (Finset.measurableSet F), ← sum_measureReal_singleton]
-    simp_rw [map_measureReal_apply hφ (measurableSet_singleton _), hinl]
-    simp only [Sum.elim_inl, Sum.elim_inr]
-    rw [Finset.sum_coe_sort F (fun x ↦ μ.real {x} • a x)]
-    simp only [smul_eq_mul, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul]
+    rw [integral_fintype .of_finite]
+    simp only [Fintype.sum_sum_type, Fintype.univ_punit,
+      Finset.sum_singleton, map_measureReal_apply hφ (measurableSet_singleton _),
+      collapse_preimage_inl, collapse_preimage_inr, probReal_compl_eq_one_sub F.measurableSet,
+      Sum.elim_inl, Sum.elim_inr, smul_eq_mul, ← sum_measureReal_singleton,
+      Finset.sum_coe_sort F (fun x ↦ μ.real {x} * a x), mul_sub, Finset.sum_sub_distrib,
+      ← Finset.sum_mul]
     ring
   have h1 := integral_sub_integral_exp_add_le_klIntegral (μ := Q.map (collapse F))
     (ν := P.map (collapse F)) (f := Sum.elim (fun x : F ↦ h x) fun _ ↦ s) (.of_finite)
@@ -210,28 +189,16 @@ private lemma tendsto_stepValue (Q R : Measure 𝓧) [IsProbabilityMeasure Q] [I
   rw [e]
   exact ((tendsto_const_nhds.add hQ).sub (tendsto_const_nhds.add hR)).add_const 1
 
-/-! ### The bipolar rate on a countable alphabet -/
-
-/-- **The smallest divergence to the pointwise closure is attained at the bipolar rate**
-[EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, for a probability
-measure `Q₁` and a nonempty null `S₁` of probability measures, some member `R` of the pointwise
-closure of `S₁` has `klIntegral Q₁ R` equal to the bipolar rate. The measure `R` has mass at most
-one, and can have mass less than one. -/
-theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hne : S₁.Nonempty) :
-    ∃ R ∈ pointwiseClosure S₁, bipolarRate Q₁ S₁ = klIntegral Q₁ R := by
+/-- **Masses at which every variational expression is at most the rate.** For a probability
+measure `Q₁` and a null `S₁` of probability measures whose bipolar rate is the real number `D`,
+some `r` in the closure of the real masses of points of the members of `S₁` makes the
+variational expression of every collapse at most `D`. It is a common point of the compact sets
+`K (F, n)` of the masses in that closure at which the expressions of the collapse onto `F` are at
+most `D + 1 / (n + 1)`, which are directed and contain the masses of a member of the null. -/
+private lemma exists_mem_closure_forall_stepValue_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {D : ℝ} (hdD : bipolarRate Q₁ S₁ = D) :
+    ∃ r ∈ closure ((fun P x ↦ P.real {x}) '' S₁), ∀ F h s, stepValue Q₁ F h s r ≤ D := by
   classical
-  have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
-  -- the bipolar rate is at most the divergence to every member of the pointwise closure
-  suffices ∃ R ∈ pointwiseClosure S₁, klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ by
-    obtain ⟨R, hR, hle⟩ := this
-    exact ⟨R, hR, le_antisymm (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
-      (pointwiseClosure_subset_iidSaturation hS₁' hR)) hle⟩
-  rcases eq_or_ne (bipolarRate Q₁ S₁) ⊤ with hd | hd
-  · obtain ⟨P, hP⟩ := hne
-    exact ⟨P, subset_pointwiseClosure hP, hd ▸ le_top⟩
-  set D := (bipolarRate Q₁ S₁).toReal
-  have hdD : bipolarRate Q₁ S₁ = D := (coe_toReal_bipolarRate hS₁' hd).symm
   -- the closure of the masses of the points under the members of the null, a compact set
   set C := closure ((fun P x ↦ P.real {x}) '' S₁)
   have hC01 : C ⊆ univ.pi fun _ : 𝓧 ↦ Icc (0 : ℝ) 1 := by
@@ -280,27 +247,45 @@ theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure �
   obtain ⟨r, hr⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed K
     hKanti.directed_ge hKne hKcompact hKclosed
   rw [mem_iInter] at hr
-  have hrC : r ∈ C := (hr (∅, 0)).1
-  have hr0 (x : 𝓧) : 0 ≤ r x := (hC01 hrC x (mem_univ x)).1
-  have hrD (F : Finset 𝓧) (h : 𝓧 → ℝ) (s : ℝ) : stepValue Q₁ F h s r ≤ D := by
-    refine le_of_forall_pos_lt_add fun ε hε ↦ ?_
-    obtain ⟨n, hn⟩ := exists_nat_one_div_lt hε
-    exact (mem_iInter₂.1 (hr (F, n)).2 h s).trans_lt (by linarith)
+  refine ⟨r, (hr (∅, 0)).1, fun F h s ↦ le_of_forall_pos_lt_add fun ε hε ↦ ?_⟩
+  obtain ⟨n, hn⟩ := exists_nat_one_div_lt hε
+  exact (mem_iInter₂.1 (hr (F, n)).2 h s).trans_lt (by linarith)
+
+/-! ### The bipolar rate on a countable alphabet -/
+
+/-- **The smallest divergence to the pointwise closure is attained at the bipolar rate**
+[EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, for a probability
+measure `Q₁` and a nonempty null `S₁` of probability measures, some member `R` of the pointwise
+closure of `S₁` has `klIntegral Q₁ R` equal to the bipolar rate. The measure `R` has mass at most
+one, and can have mass less than one. -/
+theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hne : S₁.Nonempty) :
+    ∃ R ∈ pointwiseClosure S₁, bipolarRate Q₁ S₁ = klIntegral Q₁ R := by
+  have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
+  -- the bipolar rate is at most the divergence to every member of the pointwise closure
+  suffices ∃ R ∈ pointwiseClosure S₁, klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ by
+    obtain ⟨R, hR, hle⟩ := this
+    exact ⟨R, hR, le_antisymm (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
+      (pointwiseClosure_subset_iidSaturation hS₁' hR)) hle⟩
+  rcases eq_or_ne (bipolarRate Q₁ S₁) ⊤ with hd | hd
+  · obtain ⟨P, hP⟩ := hne
+    exact ⟨P, subset_pointwiseClosure hP, hd ▸ le_top⟩
+  set D := (bipolarRate Q₁ S₁).toReal
+  have hdD : bipolarRate Q₁ S₁ = D := (coe_toReal_bipolarRate hS₁' hd).symm
+  obtain ⟨r, hrC, hrD⟩ := exists_mem_closure_forall_stepValue_le Q₁ hS₁ hdD
   -- the measure with the masses `r`
   set R : Measure 𝓧 := Measure.sum fun x ↦ ENNReal.ofReal (r x) • Measure.dirac x
-  have hRx (x : 𝓧) : R {x} = ENNReal.ofReal (r x) := Measure.sum_smul_dirac_singleton
-  have hRmem : R ∈ pointwiseClosure S₁ := by
-    rw [mem_pointwiseClosure_iff, show (fun x ↦ R {x}) = fun x ↦ ENNReal.ofReal (r x) from
-      funext hRx]
-    refine map_mem_closure (f := fun (r : 𝓧 → ℝ) x ↦ ENNReal.ofReal (r x))
-      (continuous_pi fun x ↦ ENNReal.continuous_ofReal.comp (continuous_apply x)) hrC ?_
-    rintro _ ⟨P, hP, rfl⟩
-    have := hS₁ P hP
-    exact ⟨P, hP, funext fun x ↦ (ofReal_measureReal (measure_ne_top P _)).symm⟩
+  have hRmem : R ∈ pointwiseClosure S₁ :=
+    sum_smul_dirac_mem_pointwiseClosure (fun P hP ↦ have := hS₁ P hP; inferInstance) hrC
   have : IsFiniteMeasure R :=
     ⟨(measure_univ_le_of_mem_pointwiseClosure hS₁' hRmem).trans_lt ENNReal.one_lt_top⟩
+  have hr0 (x : 𝓧) : 0 ≤ r x := by
+    refine closure_minimal (s := (fun P x ↦ P.real {x}) '' S₁) ?_
+      (isClosed_le continuous_const (continuous_apply x)) hrC
+    rintro _ ⟨P, -, rfl⟩
+    exact measureReal_nonneg
   have hRr : (fun x ↦ R.real {x}) = r := funext fun x ↦ by
-    rw [measureReal_def, hRx, ENNReal.toReal_ofReal (hr0 x)]
+    rw [measureReal_def, Measure.sum_smul_dirac_singleton, ENNReal.toReal_ofReal (hr0 x)]
   refine ⟨R, hRmem, ?_⟩
   -- the variational formula for `klIntegral Q₁ R`
   rw [klIntegral_eq_iSup_integral_sub_integral_exp_add, hdD, probReal_univ]

@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
-import LMLExplore.EValues.Examples.BipolarRate.ClosedNull
+import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
 
 /-!
 # The pointwise closure of the weakly closed null on `ℕ`
@@ -17,7 +17,7 @@ Let `Q` be a probability measure on `ℕ` and, for `j : ℕ`, let
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`. When `Q` charges every point, the bipolar rate of `Q`
 against the i.i.d. null of the laws `P_j` is `log 2`, while the smallest relative entropy from `Q`
 to the null is infinite, and the null is weakly closed
-(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull`).
+(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`).
 
 As `j → ∞`, the masses of the points under `P_j` tend to those under `Q / 2`: half of the mass
 escapes to infinity with `δ_{j + 1}`. So the pointwise closure of the null is the null with `Q / 2`
@@ -43,7 +43,7 @@ The statements and proofs are adapted from `EValuesResearch/Results/CountableAlp
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore. The source states them for the law `Q {x} = 2 ^ (-(x + 1))` only, with the laws
 `P_j` for `j ≥ 1`; they are stated here for every `Q`, for the null of
-`LMLExplore.EValues.Examples.BipolarRate.ClosedNull`.
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`.
 
 ## References
 
