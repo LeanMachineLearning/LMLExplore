@@ -45,8 +45,6 @@ output, and it comes with its statements about every run of the algorithm.
   it stops that stops almost surely in every environment is `δ`-correct, and `δ`-PAC for a
   measurable badness predicate; for a measurable badness predicate, a `δ`-PAC algorithm is
   exactly one that is `δ`-correct when it stops and stops almost surely in every environment.
-* `LMLExplore.Identification.StopsAS.measureReal_notMem_stopSet_or_eq`: if `A` stops almost
-  surely, not stopping does not contribute to the probability of an event of the output.
 * `LMLExplore.Identification.IsDeltaCorrectOnStop.one_sub_le_measureReal_histOutputMeasure`: an
   algorithm `δ`-correct when it stops that stops almost surely in `env θ` stops there with an
   output that is not `bad θ` with probability at least `1 - δ`.
@@ -148,19 +146,6 @@ lemma IsDeltaCorrect.isDeltaCorrectOnStop (h : IsDeltaCorrect A env bad δ) :
 lemma IsDeltaPAC.isDeltaCorrectOnStop (h : IsDeltaPAC A env bad δ) :
     IsDeltaCorrectOnStop A env bad δ :=
   h.isPAC.isDeltaCorrectOnStop
-
-/-- If `A` stops almost surely in `env`, not stopping does not contribute to the probability of
-an event of the output: the probability that `A` does not stop or its output satisfies `b` is the
-probability that it stops with an output that satisfies `b`. -/
-lemma StopsAS.measureReal_notMem_stopSet_or_eq {env : Environment 𝓞 𝓐 𝓨} (h : StopsAS A env)
-    (b : 𝓓 → Prop) :
-    (histOutputMeasure A env).real {p | p.1 ∉ A.stopSet ∨ b p.2} =
-      (histOutputMeasure A env).real {p | p.1 ∈ A.stopSet ∧ b p.2} := by
-  have h_ae : ∀ᵐ p ∂histOutputMeasure A env, p.1 ∈ A.stopSet :=
-    ae_of_ae_map measurable_fst.aemeasurable <| by
-      rw [← Measure.fst, fst_histOutputMeasure]
-      exact stopsAS_iff.1 h
-  exact measureReal_congr <| Filter.eventuallyEqSet_iff.2 <| h_ae.mono fun p hp ↦ by simp [hp]
 
 /-- An algorithm `δ`-correct when it stops that stops almost surely in every environment of the
 family is `δ`-correct. -/

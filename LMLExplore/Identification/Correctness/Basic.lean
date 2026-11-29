@@ -42,6 +42,8 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
 * `LMLExplore.Identification.stopsAS_iff_ae_stoppingTime_ne_top`: `A` stops almost surely iff its
   stopping time is almost surely finite along any algorithm-environment sequence of its sampling
   rule.
+* `LMLExplore.Identification.StopsAS.measureReal_notMem_stopSet_or_eq`: if `A` stops almost
+  surely, not stopping does not contribute to the probability of an event of the output.
 * `LMLExplore.Identification.IsDeltaPAC.isDeltaCorrect`,
   `LMLExplore.Identification.IsDeltaCorrect.isPAC`: `δ`-PAC implies `δ`-correct, which implies PAC
   at level `δ`.
@@ -278,6 +280,18 @@ lemma StopsAS.measureReal_stoppingTime_eq_top (hA : StopsAS A env)
   rw [ae_iff] at h_ae
   simp only [ne_eq, not_not] at h_ae
   simp [measureReal_def, h_ae]
+
+/-- If `A` stops almost surely in `env`, not stopping does not contribute to the probability of
+an event of the output: the probability that `A` does not stop or its output satisfies `b` is the
+probability that it stops with an output that satisfies `b`. -/
+lemma StopsAS.measureReal_notMem_stopSet_or_eq (h : StopsAS A env) (b : 𝓓 → Prop) :
+    (histOutputMeasure A env).real {p | p.1 ∉ A.stopSet ∨ b p.2} =
+      (histOutputMeasure A env).real {p | p.1 ∈ A.stopSet ∧ b p.2} := by
+  have h_ae : ∀ᵐ p ∂histOutputMeasure A env, p.1 ∈ A.stopSet :=
+    ae_of_ae_map measurable_fst.aemeasurable <| by
+      rw [← Measure.fst, fst_histOutputMeasure]
+      exact stopsAS_iff.1 h
+  exact measureReal_congr <| Filter.eventuallyEqSet_iff.2 <| h_ae.mono fun p hp ↦ by simp [hp]
 
 end StopsAS
 
