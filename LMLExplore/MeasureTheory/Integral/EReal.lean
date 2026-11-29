@@ -48,6 +48,8 @@ The extended integral of a finite sum is the sum of the extended integrals when 
 * `MeasureTheory.exists_integrable_truncLog_lt_integral`: if the extended integral of `log f`
   exceeds a real `a`, and the negative part of `log f` has a finite mean, then so does the integral
   of the truncated logarithm `ENNReal.truncLog c f` for some level `c`.
+* `MeasureTheory.ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top`: if the extended integral
+  of `log f` is finite, then `f` is almost everywhere positive and finite.
 -/
 
 public section
@@ -216,5 +218,17 @@ theorem exists_integrable_truncLog_lt_integral {Ω : Type*} [MeasurableSpace Ω]
     rw [ENNReal.coe_truncLog hx0, EReal.coe_natCast]
   rw [heq, eintegral_eq_integral hi] at hc
   exact_mod_cast hc
+
+/-- **A finite expected logarithm.** If the extended integral of `log f` is neither `⊥` nor `⊤`,
+then `f` is almost everywhere positive and finite. -/
+theorem ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {f : Ω → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (h_bot : ∫ᵉ x, ENNReal.log (f x) ∂μ ≠ ⊥) (h_top : ∫ᵉ x, ENNReal.log (f x) ∂μ ≠ ⊤) :
+    ∀ᵐ x ∂μ, f x ≠ 0 ∧ f x ≠ ∞ := by
+  have hf_log : AEMeasurable (fun x ↦ ENNReal.log (f x)) μ := by fun_prop
+  filter_upwards [ae_ne_bot_of_eintegral_ne_bot hf_log h_bot,
+    ae_ne_top_of_eintegral_ne_top hf_log (eintegrable_of_eintegral_ne_bot h_bot) h_top]
+    with x h1 h2
+  exact ⟨by simpa using h1, by simpa using h2⟩
 
 end MeasureTheory
