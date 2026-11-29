@@ -10,6 +10,7 @@ public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
+import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -62,6 +63,14 @@ measurable: it is almost everywhere equal under `P`, hence under `Q`, to a measu
 The statement and its proof are adapted from the Lean library `EValuesResearch` of the paper
 project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26, Note 20].
 
+Multiplying the reference measure by a constant `c ∈ (0, ∞)` shifts `klIntegral` by
+`-log c * μ univ` (`ProbabilityTheory.klIntegral_smul_right`). Writing finite measures as multiples
+of probability measures, this turns Statlib's tensorization of `klDiv` (`klDiv_pi`) into the
+tensorization of `klIntegral` for products of probability measures against products of finite
+measures (`ProbabilityTheory.klIntegral_pi`), with no correction for the masses. The scaling is
+adapted from `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) of the same project,
+where the tensorization is proved for the tables of a design on a countable space.
+
 ## Main definitions
 
 * `ProbabilityTheory.klInf Q S`: the smallest relative entropy `klIntegral Q P` over `P ∈ S`.
@@ -77,6 +86,11 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   `ProbabilityTheory.maxEPower_nonneg`: nonnegativity when the members of the null have mass at
   most that of `Q` (at most one, for `maxEPower`).
 * `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map.
+* `ProbabilityTheory.klIntegral_smul_right`: for `c ∈ (0, ∞)`,
+  `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`.
+* `ProbabilityTheory.klIntegral_pi`: the tensorization
+  `klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`, for probability
+  measures `μ i` and finite measures `ν i`.
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
   `klIntegral`, on finite measures, and `ProbabilityTheory.klIntegral_anti_right`: the
   antitonicity of `klIntegral` in its second argument.
@@ -143,6 +157,31 @@ theorem integrable_llr_of_klIntegral_ne_top (h : klIntegral μ ν ≠ ⊤) :
     Integrable (llr μ ν) μ := by
   by_contra h_int
   exact h (klIntegral_of_not_integrable h_int)
+
+/-- `klIntegral μ ν` is a real number or `⊤`, never `⊥`. -/
+theorem klIntegral_ne_bot (μ ν : Measure Ω) : klIntegral μ ν ≠ ⊥ := by
+  by_cases h : μ ≪ ν ∧ Integrable (llr μ ν) μ
+  · rw [klIntegral_of_ac_of_integrable h.1 h.2]
+    exact EReal.coe_ne_bot _
+  · rw [not_and_or] at h
+    rcases h with h | h
+    · rw [klIntegral_of_not_ac h]
+      exact top_ne_bot
+    · rw [klIntegral_of_not_integrable h]
+      exact top_ne_bot
+
+/-- The divergence from a σ-finite measure to itself is `0`. -/
+@[simp]
+theorem klIntegral_self (μ : Measure Ω) [SigmaFinite μ] : klIntegral μ μ = 0 := by
+  have h := llr_self μ
+  rw [klIntegral_of_ac_of_integrable Measure.AbsolutelyContinuous.rfl
+    ((integrable_congr h).2 (integrable_zero _ _ _)), integral_congr_ae h]
+  simp
+
+/-- The divergence from a nonzero measure to the zero measure is `⊤`. -/
+@[simp]
+theorem klIntegral_zero_right [NeZero μ] : klIntegral μ 0 = ⊤ :=
+  klIntegral_of_not_ac fun h ↦ NeZero.ne μ (Measure.absolutelyContinuous_zero_iff.1 h)
 
 section KLIntegral
 
@@ -291,7 +330,78 @@ theorem klIntegral_anti_right {ν' : Measure Ω} [IsFiniteMeasure ν'] (h : ν �
     (LMLExplore.integrable_exp_of_abs_le hf hC _)
   linarith
 
+omit [IsFiniteMeasure ν] in
+/-- Multiplying the reference measure by a constant `c ∈ (0, ∞)` subtracts `log c * μ univ` from
+the divergence: `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`. -/
+theorem klIntegral_smul_right [SigmaFinite ν] {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
+    klIntegral μ (c • ν) = klIntegral μ ν - ((Real.log c.toReal * μ.real univ : ℝ) : EReal) := by
+  by_cases h_ac : μ ≪ ν
+  swap
+  · rw [klIntegral_of_not_ac h_ac, klIntegral_of_not_ac fun h ↦ h_ac
+      (h.trans Measure.smul_absolutelyContinuous), EReal.top_sub_coe]
+  have h_eq := llr_smul_right h_ac c hc0 hc
+  by_cases h_int : Integrable (llr μ ν) μ
+  · have h_int' : Integrable (llr μ (c • ν)) μ :=
+      (integrable_congr h_eq).2 (h_int.sub (integrable_const _))
+    rw [klIntegral_of_ac_of_integrable (h_ac.trans (Measure.absolutelyContinuous_smul hc0)) h_int',
+      klIntegral_of_ac_of_integrable h_ac h_int, integral_congr_ae h_eq,
+      integral_sub h_int (integrable_const _)]
+    simp [mul_comm]
+  · -- the log-likelihood ratios differ by a constant, so neither is integrable
+    have h_int' : ¬ Integrable (llr μ (c • ν)) μ := fun h ↦ h_int <|
+      (((integrable_congr h_eq).1 h).add (integrable_const (Real.log c.toReal))).congr
+        (ae_of_all _ fun x ↦ sub_add_cancel _ _)
+    rw [klIntegral_of_not_integrable h_int', klIntegral_of_not_integrable h_int,
+      EReal.top_sub_coe]
+
 end KLIntegral
+
+/-- **Tensorization of `klIntegral`.** For probability measures `μ i` and finite measures `ν i`
+indexed by a finite type, the divergence between the products is the sum of the divergences,
+`klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`. -/
+theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, MeasurableSpace (X i)}
+    (μ ν : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsFiniteMeasure (ν i)] :
+    klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i) := by
+  classical
+  by_cases h0 : ∃ i, ν i = 0
+  · -- a factor `ν i` is zero, and both sides are `⊤`
+    obtain ⟨i, hi⟩ := h0
+    have hpi : Measure.pi ν = 0 := by
+      rw [← Measure.measure_univ_eq_zero, Measure.pi_univ]
+      exact Finset.prod_eq_zero (Finset.mem_univ i) (by simp [hi])
+    rw [hpi, klIntegral_zero_right, ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi,
+      klIntegral_zero_right, EReal.top_add_of_ne_bot]
+    exact EReal.sum_ne_bot.2 fun j _ ↦ klIntegral_ne_bot _ _
+  simp only [not_exists] at h0
+  -- write `ν i = c i • P i` with a probability measure `P i`
+  set c : ι → ℝ≥0∞ := fun i ↦ ν i univ
+  have hc0 (i : ι) : c i ≠ 0 := by simpa [c] using h0 i
+  have hc (i : ι) : c i ≠ ∞ := measure_ne_top _ _
+  set P : ∀ i, Measure (X i) := fun i ↦ (c i)⁻¹ • ν i
+  have hP (i : ι) : IsProbabilityMeasure (P i) :=
+    ⟨by simp [P, c, ENNReal.inv_mul_cancel (hc0 i) (hc i)]⟩
+  have hνP (i : ι) : ν i = c i • P i := by
+    simp only [P, smul_smul, ENNReal.mul_inv_cancel (hc0 i) (hc i), one_smul]
+  have hpi : Measure.pi ν = (∏ i, c i) • Measure.pi P := by
+    refine Measure.pi_eq fun s _ ↦ ?_
+    rw [smul_apply, Measure.pi_pi, smul_eq_mul, ← Finset.prod_mul_distrib]
+    exact Finset.prod_congr rfl fun i _ ↦ by rw [← smul_eq_mul, ← smul_apply, ← hνP i]
+  -- `klIntegral (μ i) (c i • P i) = klDiv (μ i) (P i) - log (c i)`, also for the products
+  have hlog : -Real.log (∏ i, c i).toReal = ∑ i, -Real.log (c i).toReal := by
+    rw [ENNReal.toReal_prod, Real.log_prod fun i _ ↦ ENNReal.toReal_ne_zero.2 ⟨hc0 i, hc i⟩,
+      Finset.sum_neg_distrib]
+  calc klIntegral (Measure.pi μ) (Measure.pi ν)
+  _ = klIntegral (Measure.pi μ) (Measure.pi P) - ((Real.log (∏ i, c i).toReal : ℝ) : EReal) := by
+    rw [hpi, klIntegral_smul_right (Finset.prod_ne_zero_iff.2 fun i _ ↦ hc0 i)
+      (ENNReal.prod_ne_top fun i _ ↦ hc i), probReal_univ, mul_one]
+  _ = ((klDiv (Measure.pi μ) (Measure.pi P) : ℝ≥0∞) : EReal) +
+      ((∑ i, -Real.log (c i).toReal : ℝ) : EReal) := by
+    rw [klIntegral_eq_klDiv (by simp), sub_eq_add_neg, ← EReal.coe_neg, hlog]
+  _ = ∑ i, (((klDiv (μ i) (P i) : ℝ≥0∞) : EReal) + ((-Real.log (c i).toReal : ℝ) : EReal)) := by
+    rw [klDiv_pi, Finset.sum_add_distrib, EReal.coe_finsetSum, EReal.coe_ennreal_finsetSum]
+  _ = ∑ i, klIntegral (μ i) (ν i) := Finset.sum_congr rfl fun i _ ↦ by
+    rw [hνP i, klIntegral_smul_right (hc0 i) (hc i), klIntegral_eq_klDiv (by simp), sub_eq_add_neg]
+    simp
 
 /-! ### The smallest relative entropy to a null -/
 
@@ -691,14 +801,8 @@ theorem integrable_posLog_of_klIntegral_ne_top {f : Ω → ℝ} [IsFiniteMeasure
 `-log c * Q univ`. -/
 theorem klIntegral_smul_right_self [IsFiniteMeasure Q] {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
     klIntegral Q (c • Q) = ((-Real.log c.toReal * Q.real univ : ℝ) : EReal) := by
-  have h_ac : Q ≪ c • Q := Measure.absolutelyContinuous_smul hc0
-  have h_eq : llr Q (c • Q) =ᵐ[Q] fun _ ↦ -Real.log c.toReal := by
-    filter_upwards [llr_smul_right Measure.AbsolutelyContinuous.rfl c hc0 hc, llr_self Q]
-      with x hx hx0
-    rw [hx, hx0, Pi.zero_apply, zero_sub]
-  have h_int : Integrable (llr Q (c • Q)) Q := (integrable_congr h_eq).2 (integrable_const _)
-  rw [klIntegral_of_ac_of_integrable h_ac h_int, integral_congr_ae h_eq, integral_const,
-    smul_eq_mul, mul_comm]
+  rw [klIntegral_smul_right hc0 hc, klIntegral_self, zero_sub]
+  rw [← EReal.coe_neg, neg_mul]
 
 /-- With `klDiv` in place of `klIntegral`, weak duality fails on measures of mass less than one:
 for a probability measure `Q` and `0 < c < 1`, `klDiv Q (c • Q) = -log c + c - 1` is smaller than

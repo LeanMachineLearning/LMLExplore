@@ -231,12 +231,9 @@ theorem klIntegral_withDensity_prod_rpow (Q : Measure 𝓧) [IsFiniteMeasure Q] 
   have hG : IsFiniteMeasure (ρ.withDensity g) :=
     isFiniteMeasure_withDensity_prod_rpow t hs hw hw0 hfin
   -- the terms of the mixture of the divergences are not `⊥`
-  have hlow (i : ι) (hi : i ∈ t) : (w i : EReal) * klIntegral Q (ρ.withDensity (s i)) ≠ ⊥ := by
-    have := hfin i hi
-    have hk : klIntegral Q (ρ.withDensity (s i)) ≠ ⊥ :=
-      ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) measureReal_univ_sub_le_klIntegral
-    exact (EReal.mul_ne_bot _ _).2 ⟨.inl (EReal.coe_ne_bot _), .inr hk, .inl (EReal.coe_ne_top _),
-      .inl (EReal.coe_nonneg.2 (hw0 i hi))⟩
+  have hlow (i : ι) (hi : i ∈ t) : (w i : EReal) * klIntegral Q (ρ.withDensity (s i)) ≠ ⊥ :=
+    (EReal.mul_ne_bot _ _).2 ⟨.inl (EReal.coe_ne_bot _), .inr (klIntegral_ne_bot _ _),
+      .inl (EReal.coe_ne_top _), .inl (EReal.coe_nonneg.2 (hw0 i hi))⟩
   have hs_ne (i : ι) (hi : i ∈ t) : ∀ᵐ x ∂ρ.withDensity (s i), s i x ≠ 0 :=
     (ae_withDensity_iff' (hs i hi)).2 (ae_of_all _ fun _ h ↦ h)
   have hac := absolutelyContinuous_withDensity_prod_rpow_iff t hs hw hw0 (ν := Q)

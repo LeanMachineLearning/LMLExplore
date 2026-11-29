@@ -168,8 +168,7 @@ theorem tauEnvelope_klInf_eq_zero_of_forall_exists_mem (Q : Measure 𝓧) [IsPro
       (maxEPower_le_tauEnvelope_klInf Q S hS))
   obtain ⟨P, hP, hPg⟩ := h k g hg hgb δ hδ
   have := hS P hP
-  refine (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans ?_)
-  rw [klIntegral_eq_klDiv rfl, klDiv_self, EReal.coe_ennreal_zero]
+  exact (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans (klIntegral_self P).le)
 
 /-- **The envelope of `n` observations is at most `n` times the rate** [EVR26, Note 15,
 Theorem (1)]. For a null of probability measures and `n ≠ 0`, the neighbourhood envelope, at
