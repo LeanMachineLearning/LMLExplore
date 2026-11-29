@@ -80,7 +80,10 @@ blocks one after the other. The equivalence and its measure preservation are ada
 of the products of `m` and of `n` copies of a σ-finite measure is the product of `m + n` copies,
 through the measurable equivalence `MeasurableEquiv.piFinAppend` that concatenates two tuples
 (`Fin.appendEquiv`); it replaces the splitting `RateComplements.blockSplit` of
-`EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the same paper project.
+`EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the same paper project. The
+images under one map of the consecutive blocks of `L * n` independent terms are `L` independent
+variables; this is adapted from `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`)
+in the same paper project.
 
 ## Main definitions
 
@@ -130,6 +133,10 @@ through the measurable equivalence `MeasurableEquiv.piFinAppend` that concatenat
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
 * `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
   of the products of `m` and of `n` copies of `μ` to the product of `m + n` copies.
+* `MeasureTheory.measure_piFinAppend_image_prod`: the product of `m + n` copies of `μ` gives to the
+  concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
+* `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
+  terms among `L * n` independent terms of law `μ` are `L` independent variables.
 * `MeasureTheory.setLIntegral_eq_ite_of_ae_prefix`, `MeasureTheory.measure_eq_ite_of_ae_prefix`:
   under a measure that agrees almost surely with `ω` on the first `k` coordinates, the integral
   over, and the measure of, a set that only depends on these coordinates.
@@ -527,13 +534,48 @@ lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measur
     MeasurePreserving (MeasurableEquiv.piFinAppend X m n)
       ((Measure.pi fun _ : Fin m ↦ μ).prod (Measure.pi fun _ : Fin n ↦ μ))
       (Measure.pi fun _ ↦ μ) := by
-  refine ⟨(MeasurableEquiv.piFinAppend X m n).measurable, (Measure.pi_eq fun s hs ↦ ?_).symm⟩
-  have hpre : MeasurableEquiv.piFinAppend X m n ⁻¹' Set.univ.pi s =
-      (Set.univ.pi fun i ↦ s (Fin.castAdd n i)) ×ˢ Set.univ.pi fun i ↦ s (Fin.natAdd m i) := by
-    ext p
-    simp [Fin.forall_fin_add]
-  rw [MeasurableEquiv.map_apply, hpre, Measure.prod_prod]
-  simp only [Measure.pi_pi, Fin.prod_univ_add]
+  -- `Fin.append` is the reindexing along `finSumFinEquiv` of the tuple on `Fin m ⊕ Fin n`
+  have h : ⇑(MeasurableEquiv.piFinAppend X m n) =
+      MeasurableEquiv.piCongrLeft (fun _ ↦ X) finSumFinEquiv ∘
+        (MeasurableEquiv.sumPiEquivProdPi fun _ ↦ X).symm := by
+    ext ⟨p₁, p₂⟩ i
+    simp only [Function.comp_apply, MeasurableEquiv.piFinAppend_apply,
+      MeasurableEquiv.coe_sumPiEquivProdPi_symm, MeasurableEquiv.coe_piCongrLeft]
+    refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i
+    · rw [Fin.append_left, ← finSumFinEquiv_apply_left, Equiv.piCongrLeft_sumInl]
+    · rw [Fin.append_right, ← finSumFinEquiv_apply_right, Equiv.piCongrLeft_sumInr]
+  rw [h]
+  exact (measurePreserving_piCongrLeft (fun _ ↦ μ) finSumFinEquiv).comp
+    (measurePreserving_sumPiEquivProdPi_symm fun _ ↦ μ)
+
+/-- The product of `m + n` copies of a σ-finite measure `μ` gives to the set of the concatenations
+of a point of `A` and of a point of `B` the product of the masses of `A` and `B`, for all sets `A`
+and `B`. -/
+lemma measure_piFinAppend_image_prod {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [SigmaFinite μ] {m n : ℕ} (A : Set (Fin m → X)) (B : Set (Fin n → X)) :
+    Measure.pi (fun _ : Fin (m + n) ↦ μ) (MeasurableEquiv.piFinAppend X m n '' (A ×ˢ B)) =
+      Measure.pi (fun _ : Fin m ↦ μ) A * Measure.pi (fun _ : Fin n ↦ μ) B := by
+  rw [MeasurableEquiv.image_eq_preimage_symm, ← Measure.prod_prod]
+  exact (measurePreserving_piFinAppend μ m n).symm.measure_preimage_equiv _
+
+/-- For `L * n = K`, the images under `f` of the `L` consecutive blocks of `n` terms, among `K`
+independent terms of law `μ`, are `L` independent variables with the image law of `n` terms. -/
+lemma map_pi_finProdFin_blocks {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [IsFiniteMeasure μ] {L n K : ℕ} (hK : L * n = K) {Y : Type*} [MeasurableSpace Y]
+    {f : (Fin n → X) → Y} (hf : Measurable f) :
+    (Measure.pi fun _ : Fin K ↦ μ).map
+        (fun x l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r)))) =
+      Measure.pi fun _ : Fin L ↦ (Measure.pi fun _ : Fin n ↦ μ).map f := by
+  subst hK
+  have h : (fun (x : Fin (L * n) → X) (l : Fin L) ↦
+      f fun r ↦ x (Fin.cast rfl (finProdFinEquiv (l, r)))) =
+      (fun y l ↦ f (y l)) ∘ (MeasurableEquiv.piFinProdFin X L n).symm := by
+    funext x l
+    refine congrArg f (funext fun r ↦ ?_)
+    rw [MeasurableEquiv.piFinProdFin_symm_apply, Fin.cast_eq_self]
+  rw [h, ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    (measurePreserving_piFinProdFin μ L n).symm.map_eq]
+  exact Measure.pi_map_pi fun _ ↦ hf.aemeasurable
 
 variable {β : Type*} [MeasurableSpace β] {μ : Measure (ℕ → β)} {k : ℕ} {ω : ℕ → β}
   {s : Set (ℕ → β)}

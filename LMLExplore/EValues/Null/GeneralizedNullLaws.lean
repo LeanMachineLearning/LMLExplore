@@ -28,7 +28,7 @@ closed set of a product of copies of `[0, ∞]`.
 For a null of probability measures:
 
 * each block of a generalized null law vanishes on `∅` and is additive on the measurable sets: it
-  is an additive content on the measurable sets (`ProbabilityTheory.blockContent`), the roadmap's
+  is an additive content on the measurable sets (`ProbabilityTheory.blockContent`), that is, a
   finitely additive measure, of mass one and with values at most one;
 * each block is symmetric under the permutations of the coordinates;
 * the family is a product on rectangles: the block of `a + b` observations gives to the set of the
@@ -57,9 +57,10 @@ For a null of probability measures:
   of the blocks of every member of `S₁` contains every generalized null law.
 * `ProbabilityTheory.isCompact_generalizedNullLaws`: the generalized null laws form a compact set.
 * `ProbabilityTheory.apply_univ_of_mem_generalizedNullLaws`,
-  `ProbabilityTheory.apply_le_one_of_mem_generalizedNullLaws`: for a null of probability measures,
+  `ProbabilityTheory.apply_le_one_of_mem_generalizedNullLaws`,
+  `ProbabilityTheory.apply_ne_top_of_mem_generalizedNullLaws`: for a null of probability measures,
   each block has mass one, and for a null of measures of mass at most one, its values are at most
-  one.
+  one, hence finite.
 * `ProbabilityTheory.apply_preimage_comp_perm_of_mem_generalizedNullLaws`: for a null of σ-finite
   measures, each block is symmetric under the permutations of the coordinates.
 * `ProbabilityTheory.apply_piFinAppend_image_prod_of_mem_generalizedNullLaws`: for a null of
@@ -86,7 +87,7 @@ For a null of probability measures:
 The blocks are indexed by `k` with `k + 1` observations, as in `ProbabilityTheory.bipolarRate_def`,
 so that a block is never empty; the block of `j + 1 + (k + 1)` observations is the one of index
 `j + 1 + k`. The generalized null laws are families of functions of all the sets of the blocks,
-with the product topology of `ℝ≥0∞`-valued functions (Conventions of the roadmap): only their
+with the product topology of `ℝ≥0∞`-valued functions: only their
 values on measurable sets enter the contents and the divergences.
 
 A condition on finitely many values of a family that defines a closed set, and that holds for the
@@ -97,10 +98,10 @@ continuous where the factors are finite. A measure below a block is below the li
 of the blocks of members of the null, and the effective null is closed under such limits
 (`ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`). For the superadditivity, the product
 of two finite partitions of the first `j + 1` and of the last `k + 1` observations of a block is a
-finite partition of the block, on which the cell masses of `ν` are the product of the cell masses
-on the two partitions, and the relative entropy of products is the sum
-(`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma (`EReal.tendsto_div_iSup_of_superadditive`)
-gives the limit.
+finite partition of the block (`ProbabilityTheory.finPartitionProd`), on which the cell masses of
+`ν` are the product of the cell masses on the two partitions, and the relative entropy of products
+is the sum (`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma
+(`EReal.tendsto_div_iSup_of_superadditive`) gives the limit.
 
 The statements and proofs are adapted from `EValuesResearch/Results/Saturation.lean` and
 `EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the paper project
@@ -110,7 +111,7 @@ proved here.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
 -/
@@ -209,8 +210,8 @@ theorem apply_union_of_mem_generalizedNullLaws (hν : ν ∈ generalizedNullLaws
       exact measure_union hst ht) hν
 
 /-- The block of `k + 1` observations of a generalized null law `ν`, as an additive content on the
-measurable sets of `Fin (k + 1) → 𝓧` (a finitely additive measure, in the Conventions of the
-roadmap): the set function `ν k`. For a null of probability measures, it has mass one
+measurable sets of `Fin (k + 1) → 𝓧` (a finitely additive measure): the set function `ν k`. For
+a null of probability measures, it has mass one
 (`ProbabilityTheory.apply_univ_of_mem_generalizedNullLaws`). -/
 noncomputable def blockContent (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) :
     AddContent ℝ≥0∞ {s : Set (Fin (k + 1) → 𝓧) | MeasurableSet s} :=
@@ -235,6 +236,11 @@ theorem apply_le_one_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, P univ 
         measure_mono (subset_univ A)
     _ = P univ ^ (k + 1) := by simp [Measure.pi_univ]
     _ ≤ 1 := pow_le_one₀ (by positivity) (hS₁ P hP)
+
+/-- The values of a generalized null law of a null of measures of mass at most one are finite. -/
+theorem apply_ne_top_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+    (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) (A : Set (Fin (k + 1) → 𝓧)) : ν k A ≠ ∞ :=
+  ((apply_le_one_of_mem_generalizedNullLaws hS₁ hν k A).trans_lt ENNReal.one_lt_top).ne
 
 /-- **The blocks of a generalized null law of a null of probability measures have mass one.** -/
 theorem apply_univ_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
@@ -290,9 +296,8 @@ theorem apply_piFinAppend_image_prod_of_mem_generalizedNullLaws (hS₁ : ∀ P �
   have hB := apply_le_one_of_mem_generalizedNullLaws hS₁ (blockLaws_mem_generalizedNullLaws hP) k B
   rw [blockLaws_apply] at hA hB
   simp only [mem_ofPred_eq, blockLaws_apply, min_eq_left hA, min_eq_left hB]
-  rw [e.image_eq_preimage_symm, ← Measure.prod_prod]
   -- `Fin (j + 1 + k + 1)` is `Fin (j + 1 + (k + 1))` by definition of the addition
-  exact (measurePreserving_piFinAppend P (j + 1) (k + 1)).symm.measure_preimage_equiv _
+  exact measure_piFinAppend_image_prod P A B
 
 /-- **The generalized null laws of a null of probability measures are consistent**: the first
 `k + 1` observations of the block of `k + 2` observations have the law of the block of `k + 1`
@@ -322,8 +327,7 @@ theorem isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws
     IsFiniteMeasure (countablyAdditivePart (ν k)) := by
   have h := isFiniteMeasure_countablyAdditivePart (m := blockContent hν k) (by
     rw [coe_blockContent]
-    exact ((apply_le_one_of_mem_generalizedNullLaws hS₁ hν k univ).trans_lt
-      ENNReal.one_lt_top).ne)
+    exact apply_ne_top_of_mem_generalizedNullLaws hS₁ hν k univ)
   rwa [coe_blockContent] at h
 
 /-- **A measure below a block of a generalized null law is in the effective null of the sample
@@ -368,8 +372,7 @@ theorem partitionDivergence_eq_klIntegral_countablyAdditivePart_of_mem_generaliz
     partitionDivergence R (ν k) = klIntegral R (countablyAdditivePart (ν k)) := by
   have h := partitionDivergence_eq_klIntegral_countablyAdditivePart R (m := blockContent hν k) (by
     rw [coe_blockContent]
-    exact ((apply_le_one_of_mem_generalizedNullLaws hS₁ hν k univ).trans_lt
-      ENNReal.one_lt_top).ne)
+    exact apply_ne_top_of_mem_generalizedNullLaws hS₁ hν k univ)
   rwa [coe_blockContent] at h
 
 /-! ### Cell masses -/
@@ -404,77 +407,32 @@ theorem lowerSemicontinuousOn_klIntegral_cellMeasure_generalizedNullLaws
     LowerSemicontinuousOn (fun ν : (k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞ ↦
       klIntegral (R.map f) (cellMeasure (ν k) f)) (generalizedNullLaws S₁) :=
   (lowerSemicontinuousOn_klIntegral_cellMeasure R f).comp (continuous_apply k).continuousOn
-    fun _ hν _ ↦ ((apply_le_one_of_mem_generalizedNullLaws hS₁ hν _ _).trans_lt
-      ENNReal.one_lt_top).ne
+    fun _ hν _ ↦ apply_ne_top_of_mem_generalizedNullLaws hS₁ hν _ _
 
 /-! ### The divergence is superadditive in the number of observations -/
-
-/-- The product of a finite partition `f₁` of the first `j + 1` observations and a finite
-partition `f₂` of the last `k + 1` observations of a block of `j + 1 + k + 1` observations, as a
-finite partition of the block into `m₁ * m₂` cells. -/
-private def pairCell {j k m₁ m₂ : ℕ} (f₁ : (Fin (j + 1) → 𝓧) → Fin m₁)
-    (f₂ : (Fin (k + 1) → 𝓧) → Fin m₂) (x : Fin (j + 1 + k + 1) → 𝓧) : Fin (m₁ * m₂) :=
-  finProdFinEquiv (f₁ fun i ↦ x (Fin.castAdd (k + 1) i), f₂ fun i ↦ x (Fin.natAdd (j + 1) i))
-
-/-- The product of two finite measurable partitions is measurable. -/
-private lemma measurable_pairCell {j k m₁ m₂ : ℕ} {f₁ : (Fin (j + 1) → 𝓧) → Fin m₁}
-    {f₂ : (Fin (k + 1) → 𝓧) → Fin m₂} (hf₁ : Measurable f₁) (hf₂ : Measurable f₂) :
-    Measurable (pairCell f₁ f₂) :=
-  (measurable_of_countable _).comp ((hf₁.comp (by fun_prop)).prodMk (hf₂.comp (by fun_prop)))
-
-/-- The cells of the product partition are the products of the cells. -/
-private lemma pairCell_preimage_singleton {j k m₁ m₂ : ℕ} (f₁ : (Fin (j + 1) → 𝓧) → Fin m₁)
-    (f₂ : (Fin (k + 1) → 𝓧) → Fin m₂) (a : Fin m₁) (b : Fin m₂) :
-    pairCell f₁ f₂ ⁻¹' {finProdFinEquiv (a, b)} =
-      MeasurableEquiv.piFinAppend 𝓧 (j + 1) (k + 1) '' ((f₁ ⁻¹' {a}) ×ˢ (f₂ ⁻¹' {b})) := by
-  ext x
-  rw [MeasurableEquiv.image_eq_preimage_symm]
-  simp [pairCell, Prod.ext_iff]
-
-/-- The cell masses of a family that is a product on the rectangles of cells, on the product
-partition, are the product of the cell masses. -/
-private lemma cellMeasure_pairCell {j k m₁ m₂ : ℕ} {f₁ : (Fin (j + 1) → 𝓧) → Fin m₁}
-    {f₂ : (Fin (k + 1) → 𝓧) → Fin m₂}
-    (hν : ∀ a b, ν (j + 1 + k)
-      (MeasurableEquiv.piFinAppend 𝓧 (j + 1) (k + 1) '' ((f₁ ⁻¹' {a}) ×ˢ (f₂ ⁻¹' {b}))) =
-        ν j (f₁ ⁻¹' {a}) * ν k (f₂ ⁻¹' {b})) :
-    cellMeasure (ν (j + 1 + k)) (pairCell f₁ f₂) =
-      ((cellMeasure (ν j) f₁).prod (cellMeasure (ν k) f₂)).map finProdFinEquiv := by
-  refine Measure.ext_of_singleton fun c ↦ ?_
-  obtain ⟨⟨a, b⟩, rfl⟩ := finProdFinEquiv.surjective c
-  have hpre : (finProdFinEquiv ⁻¹' {finProdFinEquiv (a, b)} : Set (Fin m₁ × Fin m₂)) =
-      {a} ×ˢ {b} := by
-    ext p
-    simp [Prod.ext_iff]
-  rw [Measure.map_apply (measurable_of_countable _) (measurableSet_singleton _), hpre,
-    Measure.prod_prod]
-  simp only [cellMeasure_apply_singleton]
-  rw [pairCell_preimage_singleton, hν]
 
 /-- **The divergence on a product partition is additive**: from `Q₁ ^ (j + 1 + k + 1)` to a
 generalized null law, on the product of two finite partitions of the first `j + 1` and of the last
 `k + 1` observations, it is the sum of the divergences on the two partitions. -/
-private lemma klIntegral_pairCell (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+private lemma klIntegral_finPartitionProd (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hν : ν ∈ generalizedNullLaws S₁) (j k : ℕ)
     {m₁ m₂ : ℕ} {f₁ : (Fin (j + 1) → 𝓧) → Fin m₁} {f₂ : (Fin (k + 1) → 𝓧) → Fin m₂}
     (hf₁ : Measurable f₁) (hf₂ : Measurable f₂) :
-    klIntegral ((Measure.pi fun _ : Fin (j + 1 + k + 1) ↦ Q₁).map (pairCell f₁ f₂))
-        (cellMeasure (ν (j + 1 + k)) (pairCell f₁ f₂)) =
+    klIntegral ((Measure.pi fun _ : Fin (j + 1 + (k + 1)) ↦ Q₁).map (finPartitionProd f₁ f₂))
+        (cellMeasure (ν (j + 1 + k)) (finPartitionProd (a := j + 1) (b := k + 1) f₁ f₂)) =
       klIntegral ((Measure.pi fun _ : Fin (j + 1) ↦ Q₁).map f₁) (cellMeasure (ν j) f₁) +
         klIntegral ((Measure.pi fun _ : Fin (k + 1) ↦ Q₁).map f₂) (cellMeasure (ν k) f₂) := by
   have := isProbabilityMeasure_cellMeasure_of_mem_generalizedNullLaws hS₁ hν j hf₁
   have := isProbabilityMeasure_cellMeasure_of_mem_generalizedNullLaws hS₁ hν k hf₂
-  -- the laws of the blocks of `Q₁` are a generalized null law of `{Q₁}`, hence a product
-  have hQ := blockLaws_mem_generalizedNullLaws (S₁ := {Q₁}) (mem_singleton Q₁)
-  have hQmap : (Measure.pi fun _ : Fin (j + 1 + k + 1) ↦ Q₁).map (pairCell f₁ f₂) =
+  have hQmap : (Measure.pi fun _ : Fin (j + 1 + (k + 1)) ↦ Q₁).map (finPartitionProd f₁ f₂) =
       (((Measure.pi fun _ : Fin (j + 1) ↦ Q₁).map f₁).prod
         ((Measure.pi fun _ : Fin (k + 1) ↦ Q₁).map f₂)).map finProdFinEquiv := by
-    rw [← cellMeasure_blockLaws Q₁ _ (measurable_pairCell hf₁ hf₂).aemeasurable,
-      cellMeasure_pairCell fun a b ↦ apply_piFinAppend_image_prod_of_mem_generalizedNullLaws
-        (by simp) hQ j k _ _,
-      cellMeasure_blockLaws Q₁ j hf₁.aemeasurable, cellMeasure_blockLaws Q₁ k hf₂.aemeasurable]
-  rw [hQmap, cellMeasure_pairCell fun a b ↦ apply_piFinAppend_image_prod_of_mem_generalizedNullLaws
-    (fun P hP ↦ (hS₁ P hP).measure_univ.le) hν j k _ _]
+    rw [← cellMeasure_eq_map _ (measurable_finPartitionProd hf₁ hf₂).aemeasurable,
+      cellMeasure_finPartitionProd fun a b ↦ measure_piFinAppend_image_prod Q₁ _ _,
+      cellMeasure_eq_map _ hf₁.aemeasurable, cellMeasure_eq_map _ hf₂.aemeasurable]
+  rw [hQmap, cellMeasure_finPartitionProd fun a b ↦
+    apply_piFinAppend_image_prod_of_mem_generalizedNullLaws (fun P hP ↦ (hS₁ P hP).measure_univ.le)
+      hν j k _ _]
   simp only [klIntegral_eq_klDiv (measure_univ.trans measure_univ.symm)]
   rw [klDiv_map_measurableEmbedding _ _ ⟨finProdFinEquiv.injective, measurable_of_countable _,
     fun _ _ ↦ .of_discrete⟩, klDiv_prod_two, EReal.coe_ennreal_add]
@@ -495,8 +453,9 @@ theorem partitionDivergence_add_le_of_mem_generalizedNullLaws (Q₁ : Measure �
   obtain ⟨m₁, f₁, hf₁, ha⟩ := ha
   obtain ⟨m₂, f₂, hf₂, hb⟩ := hb
   calc a + b ≤ _ := add_le_add ha.le hb.le
-    _ = _ := (klIntegral_pairCell Q₁ hS₁ hν j k hf₁ hf₂).symm
-    _ ≤ _ := klIntegral_le_partitionDivergence _ (measurable_pairCell hf₁ hf₂)
+    _ = _ := (klIntegral_finPartitionProd Q₁ hS₁ hν j k hf₁ hf₂).symm
+    -- `Fin (j + 1 + k + 1)` is `Fin (j + 1 + (k + 1))` by definition of the addition
+    _ ≤ _ := klIntegral_le_partitionDivergence _ (measurable_finPartitionProd hf₁ hf₂)
 
 /-- **The divergence rate to a generalized null law is a limit** [EVR26, Note 43, Theorem 4, last
 sentence]: for a probability measure `Q₁`, a null of probability measures and a generalized null

@@ -9,15 +9,24 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 public import Statlib.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
+import LMLExplore.MeasureTheory.Constructions.Pi
+import Statlib.Divergence.KullbackLeibler.CondKL
 
 /-!
-# Superadditivity of the relative entropy over the marginals of a product
+# The relative entropy over the marginals and the blocks of a product
 
 The relative entropy from a law to a product law is at least the sum of the relative entropies of
 its marginals to the factors. For two factors, this is the value of Statlib's
 `maxUtility_fst_add_maxUtility_snd_le` for singleton nulls, where the maximal expected logarithm
 of an e-variable is the relative entropy (`maxUtility_singleton_eq_klDiv`); for finitely many
 factors, it follows by induction on the number of coordinates, after enumerating them.
+
+Between i.i.d. laws, the relative entropy of the images of `L` consecutive blocks of `n`
+observations under one map is `L` times the relative entropy of the image of one block, and so is
+at most the relative entropy of the images under any finer map. This is adapted from the proof of
+[EVR26, Note 43, Theorem 4] in `EValuesResearch/Results/Saturation.lean` and
+`EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
+`RemyDegenne/evalues_research`.
 
 ## Main statements
 
@@ -26,11 +35,21 @@ factors, it follows by induction on the number of coordinates, after enumerating
 * `InformationTheory.sum_klDiv_map_eval_le`: the relative entropy from a law on a finite product
   `∀ i, 𝓧 i` to a product law `Measure.pi P` is at least the sum of the relative entropies of its
   marginals to the factors `P i`.
+* `InformationTheory.mul_klDiv_map_le_klDiv_map`: between i.i.d. laws, `L` times the relative
+  entropy of the image of a block of `n` observations under `f` is at most the relative entropy of
+  the image of `L * n` observations under a map that determines `f` on each of the `L` blocks.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory
+open scoped ENNReal
 
 namespace InformationTheory
 
@@ -108,5 +127,29 @@ lemma sum_klDiv_map_eval_le {ι : Type*} [Fintype ι] {𝓧 : ι → Type*}
     simp_rw [hmarg]
   _ ≤ klDiv ν (Measure.pi fun a ↦ P (e a)) := sum_klDiv_map_eval_le_fin _ ν
   _ = klDiv μ (Measure.pi P) := hKL
+
+/-- For `L * n = K`, if a measurable map `G` of `K` observations determines, through a measurable
+map `c`, the images under `f` of the `L` consecutive blocks of `n` observations, then between the
+i.i.d. laws of two probability measures `Q` and `P`, the relative entropy of the images under `G`
+is at least `L` times the relative entropy of the images under `f` of `n` observations. -/
+lemma mul_klDiv_map_le_klDiv_map (Q P : Measure 𝓧) [IsProbabilityMeasure Q]
+    [IsProbabilityMeasure P] {L n K : ℕ} (hK : L * n = K) {f : (Fin n → 𝓧) → 𝓨}
+    (hf : Measurable f) {𝓩 : Type*} [MeasurableSpace 𝓩] {G : (Fin K → 𝓧) → 𝓩} (hG : Measurable G)
+    {c : 𝓩 → Fin L → 𝓨} (hc_meas : Measurable c)
+    (hc : ∀ x, c (G x) = fun l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r)))) :
+    (L : ℝ≥0∞) * klDiv ((Measure.pi fun _ : Fin n ↦ Q).map f)
+        ((Measure.pi fun _ : Fin n ↦ P).map f) ≤
+      klDiv ((Measure.pi fun _ : Fin K ↦ Q).map G) ((Measure.pi fun _ : Fin K ↦ P).map G) := by
+  have h (μ : Measure 𝓧) [IsProbabilityMeasure μ] :
+      ((Measure.pi fun _ : Fin K ↦ μ).map G).map c =
+        Measure.pi fun _ : Fin L ↦ (Measure.pi fun _ : Fin n ↦ μ).map f := by
+    have hcG : c ∘ G = fun x l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r))) := funext hc
+    rw [Measure.map_map hc_meas hG, hcG, map_pi_finProdFin_blocks μ hK hf]
+  calc (L : ℝ≥0∞) * klDiv ((Measure.pi fun _ : Fin n ↦ Q).map f)
+        ((Measure.pi fun _ : Fin n ↦ P).map f)
+      = klDiv (((Measure.pi fun _ : Fin K ↦ Q).map G).map c)
+          (((Measure.pi fun _ : Fin K ↦ P).map G).map c) := by
+        rw [h Q, h P, klDiv_pi_const, Fintype.card_fin]
+    _ ≤ _ := klDiv_map_le _ _ hc_meas
 
 end InformationTheory

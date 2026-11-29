@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.Constructions.Pi
 public import LMLExplore.MeasureTheory.Measure.AddContent.YosidaHewitt
 public import Mathlib.Topology.Instances.EReal.Lemmas
 public import Mathlib.Topology.Semicontinuity.Defs
@@ -46,12 +47,17 @@ convergence on every set, where the cells have finite masses: by the variational
   the masses of a set function `ν`.
 * `ProbabilityTheory.partitionDivergence R ν`: the divergence `H(R | ν)` from a measure to a set
   function.
+* `ProbabilityTheory.finPartitionProd f₁ f₂`: the product of a finite partition of the first `a`
+  terms and a finite partition of the last `b` terms of a tuple of `a + b` terms.
 
 ## Main statements
 
 * `ProbabilityTheory.map_le_cellMeasure`, `ProbabilityTheory.cellMeasure_eq_map`: the image of a
   measure below `ν` is below the cell measure of `ν`, and the cell measure of a measure is its
   image.
+* `ProbabilityTheory.cellMeasure_finPartitionProd`: on the product of two finite partitions, the
+  cell measure of a set function that is a product on the concatenations of the cells is the
+  product of the cell measures.
 * `ProbabilityTheory.partitionDivergence_nonneg`: `H(R | ν)` is nonnegative when `ν` has mass at
   most that of `R`.
 * `ProbabilityTheory.lowerSemicontinuousOn_klIntegral_cellMeasure`: the divergence on one finite
@@ -72,7 +78,9 @@ to finite ones; the inequality `H(R | m) ≤ klIntegral R m_c` and the lower sem
 partition, which replaces the continuity of the divergence in the cell masses used there, are
 proved here. `ProbabilityTheory.partitionDivergence_nonneg` is adapted from
 `RateComplements.partitionDivergence_nonneg` of `EValuesResearch/Results/RateComplements.lean`
-(same commit).
+(same commit). The product partition
+`ProbabilityTheory.finPartitionProd` and its cell measure are adapted from `pairCell` of the same
+file.
 
 ## References
 
@@ -150,6 +158,67 @@ theorem cellMeasure_eq_map (μ : Measure Ω) {f : Ω → Fin k} (hf : AEMeasurab
   Measure.ext_of_singleton fun j ↦ by
     rw [cellMeasure_apply_singleton,
       Measure.map_apply_of_aemeasurable hf (measurableSet_singleton j)]
+
+/-! ### The product of two finite partitions of the halves of a tuple -/
+
+section FinPartitionProd
+
+variable {X : Type*} {a b m₁ m₂ : ℕ}
+
+/-- The product of a finite partition `f₁` of the first `a` terms and a finite partition `f₂` of
+the last `b` terms of a tuple of `a + b` terms of `X`, as a finite partition of the tuples into
+`m₁ * m₂` cells. -/
+def finPartitionProd (f₁ : (Fin a → X) → Fin m₁) (f₂ : (Fin b → X) → Fin m₂)
+    (x : Fin (a + b) → X) : Fin (m₁ * m₂) :=
+  finProdFinEquiv (f₁ fun i ↦ x (Fin.castAdd b i), f₂ fun i ↦ x (Fin.natAdd a i))
+
+/-- The value of the product partition on a tuple: the cell of its first `a` terms and the cell of
+its last `b` terms. -/
+theorem finPartitionProd_apply (f₁ : (Fin a → X) → Fin m₁) (f₂ : (Fin b → X) → Fin m₂)
+    (x : Fin (a + b) → X) :
+    finPartitionProd f₁ f₂ x =
+      finProdFinEquiv (f₁ fun i ↦ x (Fin.castAdd b i), f₂ fun i ↦ x (Fin.natAdd a i)) :=
+  (rfl)
+
+/-- The product of two finite measurable partitions is measurable. -/
+theorem measurable_finPartitionProd [MeasurableSpace X] {f₁ : (Fin a → X) → Fin m₁}
+    {f₂ : (Fin b → X) → Fin m₂} (hf₁ : Measurable f₁) (hf₂ : Measurable f₂) :
+    Measurable (finPartitionProd f₁ f₂) := by
+  simp_rw [funext (finPartitionProd_apply f₁ f₂)]
+  exact (measurable_of_countable _).comp ((hf₁.comp (by fun_prop)).prodMk (hf₂.comp (by fun_prop)))
+
+/-- The cells of the product partition are the concatenations of the cells of the two
+partitions. -/
+theorem finPartitionProd_preimage_singleton [MeasurableSpace X] (f₁ : (Fin a → X) → Fin m₁)
+    (f₂ : (Fin b → X) → Fin m₂) (i : Fin m₁) (j : Fin m₂) :
+    finPartitionProd f₁ f₂ ⁻¹' {finProdFinEquiv (i, j)} =
+      MeasurableEquiv.piFinAppend X a b '' ((f₁ ⁻¹' {i}) ×ˢ (f₂ ⁻¹' {j})) := by
+  ext x
+  rw [MeasurableEquiv.image_eq_preimage_symm]
+  simp [finPartitionProd_apply, Prod.ext_iff]
+
+/-- The cell measure of a set function `μ` on the product partition is the product of the cell
+measures of `μ₁` and `μ₂` on the two partitions, when `μ` is the product of `μ₁` and `μ₂` on the
+concatenations of their cells. -/
+theorem cellMeasure_finPartitionProd [MeasurableSpace X] {f₁ : (Fin a → X) → Fin m₁}
+    {f₂ : (Fin b → X) → Fin m₂} {μ : Set (Fin (a + b) → X) → ℝ≥0∞} {μ₁ : Set (Fin a → X) → ℝ≥0∞}
+    {μ₂ : Set (Fin b → X) → ℝ≥0∞}
+    (h : ∀ i j, μ (MeasurableEquiv.piFinAppend X a b '' ((f₁ ⁻¹' {i}) ×ˢ (f₂ ⁻¹' {j}))) =
+      μ₁ (f₁ ⁻¹' {i}) * μ₂ (f₂ ⁻¹' {j})) :
+    cellMeasure μ (finPartitionProd f₁ f₂) =
+      ((cellMeasure μ₁ f₁).prod (cellMeasure μ₂ f₂)).map finProdFinEquiv := by
+  refine Measure.ext_of_singleton fun c ↦ ?_
+  obtain ⟨⟨i, j⟩, rfl⟩ := finProdFinEquiv.surjective c
+  have hpre : (finProdFinEquiv ⁻¹' {finProdFinEquiv (i, j)} : Set (Fin m₁ × Fin m₂)) =
+      {i} ×ˢ {j} := by
+    ext p
+    simp [Prod.ext_iff]
+  rw [Measure.map_apply (measurable_of_countable _) (measurableSet_singleton _), hpre,
+    Measure.prod_prod]
+  simp only [cellMeasure_apply_singleton]
+  rw [finPartitionProd_preimage_singleton, h]
+
+end FinPartitionProd
 
 /-! ### The divergence from a measure to a set function -/
 

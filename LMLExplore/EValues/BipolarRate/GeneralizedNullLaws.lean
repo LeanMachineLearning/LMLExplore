@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.Null.GeneralizedNullLaws
 import LMLExplore.EValues.BipolarRate.Partition
-import Statlib.Divergence.KullbackLeibler.CondKL
+import LMLExplore.InformationTheory.KullbackLeibler.Pi
 
 /-!
 # The bipolar rate through the generalized null laws
@@ -55,7 +55,8 @@ of the same theorem.
   member of `S₁`: take a common multiple `K + 1` of the block lengths and the common refinement
   of the products of the partitions over the blocks of `K + 1` observations, on which the
   partition formula gives a member at `(K + 1) (d + ε)`, and the relative entropy on a product
-  over `L` blocks is `L` times the relative entropy on one block. By the compactness of the
+  over `L` blocks is `L` times the relative entropy on one block
+  (`InformationTheory.mul_klDiv_map_le_klDiv_map`). By the compactness of the
   generalized null laws, one `ν` meets all the conditions, so that
   `H(Q₁ ^ (k + 1) | ν k) ≤ (k + 1) d` for every `k`.
 
@@ -70,7 +71,7 @@ and the closedness of the conditions through lower semicontinuity.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
 -/
@@ -112,50 +113,6 @@ theorem bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws (
     (maxLogGrowth_le_partitionDivergence_of_mem_generalizedNullLaws Q₁ hS₁ hν k)
 
 /-! ### A generalized null law at the bipolar rate -/
-
-/-- For `L * n = K`, the images under `f` of the `L` consecutive blocks of `n` observations, among
-`K` independent observations of law `P`, are `L` independent variables with the image law of `n`
-observations. -/
-private lemma map_pi_blocks (P : Measure 𝓧) [IsProbabilityMeasure P] {L n K : ℕ}
-    (hK : L * n = K) {m : ℕ} {f : (Fin n → 𝓧) → Fin m} (hf : Measurable f) :
-    (Measure.pi fun _ : Fin K ↦ P).map
-        (fun x l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r)))) =
-      Measure.pi fun _ : Fin L ↦ (Measure.pi fun _ : Fin n ↦ P).map f := by
-  subst hK
-  have h : (fun (x : Fin (L * n) → 𝓧) (l : Fin L) ↦
-      f fun r ↦ x (Fin.cast rfl (finProdFinEquiv (l, r)))) =
-      (fun y l ↦ f (y l)) ∘ (MeasurableEquiv.piFinProdFin 𝓧 L n).symm := by
-    funext x l
-    congr 1
-    funext r
-    simp
-  rw [h, ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    (measurePreserving_piFinProdFin P L n).symm.map_eq]
-  exact Measure.pi_map_pi fun _ ↦ hf.aemeasurable
-
-/-- For `L * n = K`, if a finite measurable partition `G` of the blocks of `K` observations refines
-the product, over the `L` consecutive blocks of `n` observations, of a finite measurable partition
-`f` of the blocks of `n` observations, then the relative entropy on `G` is at least `L` times the
-relative entropy on `f`. -/
-private lemma mul_klDiv_map_le_klDiv_map (Q P : Measure 𝓧) [IsProbabilityMeasure Q]
-    [IsProbabilityMeasure P] {L n K : ℕ} (hK : L * n = K) {m : ℕ} {f : (Fin n → 𝓧) → Fin m}
-    (hf : Measurable f) {m' : ℕ} {G : (Fin K → 𝓧) → Fin m'} (hG : Measurable G)
-    (c : Fin m' → Fin L → Fin m)
-    (hc : ∀ x, c (G x) = fun l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r)))) :
-    (L : ℝ≥0∞) * klDiv ((Measure.pi fun _ : Fin n ↦ Q).map f)
-        ((Measure.pi fun _ : Fin n ↦ P).map f) ≤
-      klDiv ((Measure.pi fun _ : Fin K ↦ Q).map G) ((Measure.pi fun _ : Fin K ↦ P).map G) := by
-  have h (μ : Measure 𝓧) [IsProbabilityMeasure μ] :
-      ((Measure.pi fun _ : Fin K ↦ μ).map G).map c =
-        Measure.pi fun _ : Fin L ↦ (Measure.pi fun _ : Fin n ↦ μ).map f := by
-    have hcG : c ∘ G = fun x l ↦ f fun r ↦ x (Fin.cast hK (finProdFinEquiv (l, r))) := funext hc
-    rw [Measure.map_map (measurable_of_countable c) hG, hcG, map_pi_blocks μ hK hf]
-  calc (L : ℝ≥0∞) * klDiv ((Measure.pi fun _ : Fin n ↦ Q).map f)
-        ((Measure.pi fun _ : Fin n ↦ P).map f)
-      = klDiv (((Measure.pi fun _ : Fin K ↦ Q).map G).map c)
-          (((Measure.pi fun _ : Fin K ↦ P).map G).map c) := by
-        rw [h Q, h P, klDiv_pi_const, Fintype.card_fin]
-    _ ≤ _ := klDiv_map_le _ _ (measurable_of_countable c)
 
 /-- **One member of the null for finitely many partitions** [EVR26, Note 43, proof of Theorem 4].
 For a probability measure `Q₁`, a null of probability measures with a finite bipolar rate `d`,
@@ -209,8 +166,8 @@ private lemma exists_forall_klDiv_map_le (Q₁ : Measure 𝓧) [IsProbabilityMea
   refine ⟨P, hPS, fun i hi ↦ ?_⟩
   have hL0 : (K + 1) / (k i + 1) ≠ 0 :=
     (Nat.div_pos (Nat.le_of_dvd K.succ_pos (hdvd i hi)) (k i).succ_pos).ne'
-  have hle := mul_klDiv_map_le_klDiv_map Q₁ P (hL i hi) (hf i) hG (fun b ↦ (e.symm b) ⟨i, hi⟩)
-    fun x ↦ by simp [G, g]
+  have hle := mul_klDiv_map_le_klDiv_map Q₁ P (hL i hi) (hf i) hG
+    (c := fun b ↦ (e.symm b) ⟨i, hi⟩) (measurable_of_countable _) fun x ↦ by simp [G, g]
   refine (ENNReal.mul_le_mul_iff_right (by exact_mod_cast hL0) (by simp)).1
     (hle.trans (hPlt.le.trans_eq ?_))
   rw [← mul_assoc, ← Nat.cast_mul, hL i hi]
