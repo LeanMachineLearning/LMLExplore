@@ -6,10 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.InformationTheory.KullbackLeibler.Pi
+import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
-import LMLExplore.Probability.LargeDeviations.EmpiricalAverage.Integrable
 
 /-!
 # The growth of the designs from boxes of test functions
@@ -39,7 +38,8 @@ The equality `Ψ^G_x(μ) = Ψ_x(μ)` is a lower semicontinuity of `Ψ_x` at `μ`
 test functions; under it `D(x) = Ψ_x(μ)`, and under it at the allocations with rational
 coordinates `D* = ⨆ w ∈ Δ, Ψ_w(μ)`. The upper bounds are the entropy bounds
 `ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv` and
-`ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`.
+`ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`, whose right-hand sides are `Ψ_x(μ)` and
+`⨆ w ∈ Δ, Ψ_w(μ)` unfolded (`ProbabilityTheory.weightedKLInf_def`).
 
 The lower bound is a Sanov-type argument on the tables of the designs. For a box `V` and a design
 `n`, the event `A_n(V)` that the empirical measures of the rows of the table satisfy the
@@ -61,17 +61,16 @@ the designs proportional to `x`.
 
 ## Main statements
 
-* `ProbabilityTheory.testEnvelope_le_designGrowth`,
-  `ProbabilityTheory.designGrowth_le_weightedKLInf`: `Ψ^G_x(μ) ≤ D(x) ≤ Ψ_x(μ)`.
-* `ProbabilityTheory.iSup_testEnvelope_le_designRate`,
-  `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D* ≤ ⨆ w ∈ Δ, Ψ_w(μ)`.
+* `ProbabilityTheory.testEnvelope_le_designGrowth`: `Ψ^G_x(μ) ≤ D(x)`.
+* `ProbabilityTheory.iSup_testEnvelope_le_designRate`: `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D*`.
 * `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_testEnvelope_eq`,
   `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq`: the equality cases.
 * `ProbabilityTheory.ofReal_exp_mul_designLaw_testBoxEvent_le_one`: the Sanov-type bound on the
   table of a design [Csi84]; the bound for one source is
   `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_integrable`.
 * `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent`: the e-variable
-  `1/2 + (1/2) e^c 𝟙_A` of the event of a box on the table of a design.
+  `1/2 + (1/2) e^c 𝟙_A` of the event of a box on the table of a design, from
+  `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator`.
 * `ProbabilityTheory.tendsto_designLaw_testBoxEvent`: the law of large numbers on the tables.
 
 ## Implementation notes
@@ -120,6 +119,7 @@ variable {m𝓧 : MeasurableSpace 𝓧} {μ κ ν : α → Measure 𝓧}
 
 /-- The instances of a box are the instances of probability measures that satisfy its
 inequalities. -/
+@[simp]
 lemma mem_testBox :
     κ ∈ testBox F q ε ↔ ∀ a, IsProbabilityMeasure (κ a) ∧
       ∀ g ∈ F a, Integrable g (κ a) ∧ |∫ y, g y ∂(κ a) - q a g| ≤ ε :=
@@ -152,6 +152,7 @@ def testBoxEvent (F : α → Finset (𝓧 → ℝ)) (q : α → (𝓧 → ℝ) �
   {y | ∀ a, n a ≠ 0 → ∀ g ∈ F a, |(∑ i : Fin (n a), g (y ⟨a, i⟩)) / n a - q a g| ≤ ε}
 
 /-- The tables in the event of a box are those whose rows satisfy the inequalities of the box. -/
+@[simp]
 lemma mem_testBoxEvent {n : α → ℕ} {y : (Σ a, Fin (n a)) → 𝓧} :
     y ∈ testBoxEvent F q ε n ↔
       ∀ a, n a ≠ 0 → ∀ g ∈ F a, |(∑ i : Fin (n a), g (y ⟨a, i⟩)) / n a - q a g| ≤ ε :=
@@ -231,19 +232,18 @@ theorem testEnvelope_le_weightedKLInf (G : α → Set (𝓧 → ℝ)) (μ : α �
   iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun _ ↦ iSup_le fun hV ↦
     iInf₂_le μ hV.mem_testBox
 
+/-- To bound the envelope `Ψ^G_x(μ)` from above by a nonnegative `b`, it suffices to bound
+`⨅ κ ∈ V, Ψ_x(κ)` by `b` for every box `V` around `μ` whose test functions are in the `G a`. -/
+lemma testEnvelope_le_of_forall {b : EReal} (hb : 0 ≤ b)
+    (h : ∀ (F : α → Finset (𝓧 → ℝ)) (q : α → (𝓧 → ℝ) → ℝ) (ε : ℝ), (∀ a, ↑(F a) ⊆ G a) →
+      IsTestBoxAround F q ε μ → ((⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x : ℝ≥0∞) : EReal) ≤ b) :
+    (testEnvelope G μ Λ x : EReal) ≤ b := by
+  rw [← EReal.coe_toENNReal hb, EReal.coe_ennreal_le_coe_ennreal_iff, testEnvelope_def]
+  refine iSup_le fun F ↦ iSup_le fun q ↦ iSup_le fun ε ↦ iSup_le fun hFG ↦ iSup_le fun hV ↦ ?_
+  rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal hb]
+  exact h F q ε hFG hV
+
 end Envelope
-
-/-! ### The rows of a table -/
-
-/-- The row of the source `a` of the table of a design `n` has the law of `n a` independent
-observations of `μ a`. -/
-lemma measurePreserving_designLaw_row [Fintype α] (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (n : α → ℕ) (a : α) :
-    MeasurePreserving (fun y : (Σ a, Fin (n a)) → 𝓧 ↦ fun i : Fin (n a) ↦ y ⟨a, i⟩)
-      (designLaw μ n) (Measure.pi fun _ : Fin (n a) ↦ μ a) := by
-  refine ⟨by fun_prop, ?_⟩
-  rw [designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
-  exact Measure.map_infinitePi_infinitePi_of_inj sigma_mk_injective
 
 /-! ### The Sanov-type bound on a table -/
 
@@ -275,7 +275,7 @@ theorem ofReal_exp_mul_designLaw_testBoxEvent_le_one [Fintype α]
       exact (measurePreserving_eval (fun p : Σ a, Fin (n a) ↦ ν p.1) ⟨a, i⟩
         ).integrable_comp_of_integrable (hFν a g hg)
     exact (integrable_map_measure ((hFm a g hg).comp (measurable_pi_apply i)).aestronglyMeasurable
-      (hrow a).aemeasurable).2 (h1.restrict.smul_measure (ENNReal.inv_ne_top.2 h0))
+      (hrow a).aemeasurable).2 (h1.cond A)
   -- the instance `R`: the average of the marginals of each observed row, a point of the box
   -- for the other sources
   obtain ⟨κ₀, hκ₀⟩ := hne
@@ -288,7 +288,7 @@ theorem ofReal_exp_mul_designLaw_testBoxEvent_le_one [Fintype α]
     simp only [R, hna, ↓reduceIte]
     refine ⟨isProbabilityMeasure_sum_smul_map_eval hna _, fun g hg ↦
       ⟨integrable_sum_smul_map_eval _ (hFm a g hg) (hint a hg),
-        abs_integral_sum_smul_map_eval_sub_le_of_integrable _ (hFm a g hg) (hint a hg) ?_⟩⟩
+        abs_integral_sum_smul_map_eval_sub_le _ (hFm a g hg) (hint a hg) ?_⟩⟩
     have hms : MeasurableSet {x : Fin (n a) → 𝓧 | |(∑ j, g (x j)) / (n a) - q a g| ≤ ε} := by
       have := hFm a g hg
       exact measurableSet_le (by fun_prop) measurable_const
@@ -367,57 +367,6 @@ theorem tendsto_designLaw_testBoxEvent [Fintype α] (hFm : ∀ a, ∀ g ∈ F a,
   rw [prob_compl_eq_one_sub (measurableSet_testBoxEvent hFm (N m)),
     ENNReal.sub_sub_cancel ENNReal.one_ne_top prob_le_one]
 
-/-! ### The e-variable of an event -/
-
-section EVariable
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω}
-
-/-- **The e-variable of an event.** If `e^t P(A) ≤ 1` for every member `P` of a null `S` of
-measures of mass at most `1`, then `1/2 + (1/2) e^t 𝟙_A` is an e-variable for `S`. -/
-lemma isEVar_inv_two_add_inv_two_mul_indicator {S : Set (Measure Ω)}
-    (hS : ∀ P ∈ S, P Set.univ ≤ 1) {A : Set Ω} (hA : MeasurableSet A) {t : ℝ}
-    (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * P A ≤ 1) :
-    IsEVar (fun ω ↦ 2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω) S := by
-  refine ⟨measurable_const.add (measurable_const.mul (measurable_const.indicator hA)),
-    fun P hPS ↦ ?_⟩
-  calc ∫⁻ ω, 2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω ∂P
-  _ = 2⁻¹ * P Set.univ + 2⁻¹ * (ENNReal.ofReal (Real.exp t) * P A) := by
-    simp [lintegral_add_right _ ((measurable_const.indicator hA).const_mul _),
-      lintegral_const_mul _ (measurable_const.indicator hA), lintegral_indicator_const hA]
-  _ ≤ 2⁻¹ * 1 + 2⁻¹ * 1 := by gcongr; exacts [hS P hPS, hP P hPS]
-  _ = 1 := by rw [mul_one, ENNReal.inv_two_add_inv_two]
-
-/-- The expected logarithm of `1/2 + (1/2) e^t 𝟙_A` under a probability measure `Q` is at least
-`t Q(A) - log 2`. -/
-lemma sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (Q : Measure Ω)
-    [IsProbabilityMeasure Q] {A : Set Ω} (hA : MeasurableSet A) (t : ℝ) :
-    ((t * Q.real A - Real.log 2 : ℝ) : EReal) ≤
-      ∫ᵉ ω, ENNReal.log (2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω) ∂Q := by
-  set g : Ω → ℝ := fun ω ↦ A.indicator (fun _ ↦ t) ω - Real.log 2
-  have hg (ω : Ω) : ENNReal.ofReal (Real.exp (g ω)) ≤
-      2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω := by
-    by_cases hω : ω ∈ A
-    · simp only [g, Set.indicator_of_mem hω]
-      rw [Real.exp_sub, Real.exp_log two_pos, ENNReal.ofReal_div_of_pos two_pos,
-        ENNReal.ofReal_ofNat, div_eq_mul_inv, mul_comm]
-      exact le_add_self
-    · simp only [g, Set.indicator_of_notMem hω, zero_sub, Real.exp_neg, Real.exp_log two_pos,
-        mul_zero, add_zero]
-      rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  have hgi : Integrable g Q := ((integrable_const t).indicator hA).sub (integrable_const _)
-  calc ((t * Q.real A - Real.log 2 : ℝ) : EReal)
-  _ = ∫ᵉ ω, (g ω : EReal) ∂Q := by
-    rw [eintegral_eq_integral hgi]
-    simp [g, integral_sub ((integrable_const t).indicator hA) (integrable_const _),
-      integral_indicator_const _ hA, mul_comm]
-  _ ≤ _ := eintegral_mono fun ω ↦ by
-    calc (g ω : EReal)
-    _ = ENNReal.log (ENNReal.ofReal (Real.exp (g ω))) := by rw [ENNReal.log_ofReal_exp]
-    _ ≤ _ := ENNReal.log_monotone (hg ω)
-
-end EVariable
-
 /-- **The e-variable of a box on the table of a design** [EVR26, Note 55, Proposition 8]. Let
 the box `V = testBox F q ε` be nonempty, with measurable test functions integrable under the
 instances of `Λ`, instances of probability measures. For a design `n` and a real `c` at most the
@@ -440,28 +389,28 @@ theorem isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent [Fintype α]
     refine ofReal_exp_mul_designLaw_testBoxEvent_le_one hFm (hFΛ ν hν) hne fun κ hκ ↦ ?_
     exact (hc.trans (iInf₂_le κ hκ)).trans ((weightedKLInf_le_sum hν).trans_eq (by simp))
 
-/-! ### The designs proportional to a vector -/
-
-/-- The design proportional to `x` observes every source `a` at least `m x a` times. -/
-lemma mul_le_proportionalDesign (x : α → ℝ≥0) (η : ℝ≥0) (m : ℕ) (a : α) :
-    (m : ℝ≥0) * x a ≤ proportionalDesign x η m a := by
-  by_cases hx : x a = 0
-  · simp [hx]
-  exact le_trans (mul_le_mul_right (le_add_of_nonneg_right zero_le) _) (le_proportionalDesign hx)
-
-/-- The designs proportional to `x` observe a source `a` with `x a ≠ 0` infinitely often in the
-limit. -/
-lemma tendsto_proportionalDesign_atTop {a : α} (hx : x a ≠ 0) (η : ℝ≥0) :
-    Tendsto (fun m ↦ proportionalDesign x η m a) atTop atTop := by
-  refine tendsto_natCast_atTop_iff.1 (tendsto_atTop_mono (fun m ↦ ?_)
-    (tendsto_natCast_atTop_atTop.atTop_mul_const (pos_iff_ne_zero.2 hx)))
-  exact_mod_cast mul_le_proportionalDesign x η m a
-
 /-! ### The lower bound on the growth of the designs -/
 
 section Growth
 
 variable [Fintype α]
+
+/-- The cost of a set `V` of instances for the design proportional to `x` with `m` observations is
+at least `m` times its cost at `x`: `Ψ` is monotone and positively homogeneous in the weights. -/
+lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → Measure 𝓧))
+    (x : α → ℝ≥0) (η : ℝ≥0) (m : ℕ) :
+    (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x ≤
+      ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) := by
+  rcases eq_or_ne m 0 with rfl | hm
+  · simp
+  refine le_iInf₂ fun κ hκ ↦ ?_
+  calc (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x
+  _ ≤ m * weightedKLInf κ Λ x := by
+    gcongr
+    exact iInf₂_le κ hκ
+  _ = weightedKLInf κ Λ ((m : ℝ≥0) • x) := by
+    rw [weightedKLInf_smul (Nat.cast_ne_zero.2 hm), ENNReal.coe_natCast]
+  _ ≤ _ := weightedKLInf_mono fun a ↦ mul_le_proportionalDesign x η m a
 
 /-- The lower bound on the growth of the designs for one box: if the box `testBox F q ε` of
 measurable test functions, integrable under the instances of `Λ`, is around `μ`, then
@@ -502,7 +451,7 @@ private lemma iInf_weightedKLInf_le_designGrowth
       fun a ↦ if hx : x a = 0 then .inl fun _ ↦ proportionalDesign_of_eq_zero hx
         else .inr (tendsto_proportionalDesign_atTop hx η))
   obtain ⟨M, hM⟩ := eventually_atTop.1 (hlim.eventually (lt_mem_nhds ((div_lt_one hℓ'0).2 hℓℓ')))
-  refine ⟨M * ℓ + Real.log 2, fun m hm ↦ ?_⟩
+  refine ⟨M * ℓ + Real.log 2, fun m _ ↦ ?_⟩
   rcases lt_or_ge m M with hmM | hmM
   · -- the first designs: the value is nonnegative
     refine le_trans ?_ (designValue_nonneg μ hΛ1 _)
@@ -512,17 +461,11 @@ private lemma iInf_weightedKLInf_le_designGrowth
   -- the e-variable of the event of the box, at the level `m ℓ'`
   have hc : ENNReal.ofReal (m * ℓ') ≤
       ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) := by
-    refine le_iInf₂ fun κ hκ ↦ ?_
     calc ENNReal.ofReal (m * ℓ')
-    _ = ((m : ℝ≥0) : ℝ≥0∞) * ENNReal.ofReal ℓ' := by
-      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast, ENNReal.coe_natCast]
-    _ ≤ (m : ℝ≥0) * weightedKLInf κ Λ x := by
-      gcongr
-      exact hℓ'L.le.trans (iInf₂_le κ hκ)
-    _ = weightedKLInf κ Λ ((m : ℝ≥0) • x) :=
-      (weightedKLInf_smul (Nat.cast_ne_zero.2 (Nat.pos_iff_ne_zero.1 hm)) κ Λ x).symm
-    _ ≤ weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) :=
-      weightedKLInf_mono fun a ↦ mul_le_proportionalDesign x η m a
+    _ = m * ENNReal.ofReal ℓ' := by
+      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+    _ ≤ m * L := by gcongr
+    _ ≤ _ := natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x η m
   have h := (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (designLaw μ (N m))
     (measurableSet_testBoxEvent hFm (N m)) (m * ℓ')).trans
     ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩
@@ -545,20 +488,10 @@ makes `μ` an instance of probability measures under which its test functions ar
 theorem testEnvelope_le_designGrowth (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     (hGm : ∀ a, ∀ g ∈ G a, Measurable g) (hGΛ : ∀ ν ∈ Λ, ∀ a, ∀ g ∈ G a, Integrable g (ν a))
     (x : α → ℝ≥0) :
-    (testEnvelope G μ Λ x : EReal) ≤ designGrowth μ Λ x := by
-  have hD0 := designGrowth_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) x
-  rw [← EReal.coe_toENNReal hD0, EReal.coe_ennreal_le_coe_ennreal_iff]
-  refine iSup_le fun F ↦ iSup_le fun q ↦ iSup_le fun ε ↦ iSup_le fun hFG ↦ iSup_le fun hV ↦ ?_
-  rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal hD0]
-  exact iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
-    (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV x
-
-/-- **The upper bound on the growth of the designs**: `D(x) ≤ Ψ_x(μ)`. This is the entropy bound
-`ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv`, written with `weightedKLInf`. -/
-theorem designGrowth_le_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (x : α → ℝ≥0) :
-    designGrowth μ Λ x ≤ weightedKLInf μ Λ x :=
-  designGrowth_le_iInf_sum_mul_klDiv hΛ x
+    (testEnvelope G μ Λ x : EReal) ≤ designGrowth μ Λ x :=
+  testEnvelope_le_of_forall (designGrowth_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) x)
+    fun _ _ _ hFG hV ↦ iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
+      (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV x
 
 /-- **The growth of the designs in the equality case** [EVR26, Note 55, Proposition 8]: if the
 test functions are measurable and integrable under the instances of `Λ` and
@@ -568,28 +501,8 @@ theorem designGrowth_eq_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilityMe
     (hGΛ : ∀ ν ∈ Λ, ∀ a, ∀ g ∈ G a, Integrable g (ν a))
     (h : testEnvelope G μ Λ x = weightedKLInf μ Λ x) :
     designGrowth μ Λ x = weightedKLInf μ Λ x :=
-  le_antisymm (designGrowth_le_weightedKLInf hΛ x) (h ▸ testEnvelope_le_designGrowth hΛ hGm hGΛ x)
-
-/-- For weights `x` of sum `1`, the growth of the designs proportional to `x` is at most the rate
-of the designs, also when `Λ` is empty. -/
-theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (μ a)]
-    (hx : ∑ a, x a = 1) : designGrowth μ Λ x ≤ designRate μ Λ := by
-  rcases Λ.eq_empty_or_nonempty with rfl | hΛ
-  · -- against no instance, the rate of the designs is infinite
-    have : Nonempty α := by
-      by_contra h
-      rw [not_nonempty_iff] at h
-      simp at hx
-    refine le_top.trans (le_of_eq ?_)
-    have h1 : designValue μ ∅ (fun _ ↦ 1) = ⊤ := by
-      rw [designValue_def, Set.image_empty, maxEPower_empty]
-    have h2 := designValue_div_le_designRate μ ∅ (fun _ ↦ 1)
-    rw [h1, EReal.top_div_of_pos_ne_top (by simpa using Fintype.card_pos)
-      (EReal.natCast_ne_top _)] at h2
-    exact (top_le_iff.1 h2).symm
-  refine (designGrowth_le_designRate_mul hΛ x).trans_eq ?_
-  rw [← NNReal.coe_sum, hx]
-  simp
+  le_antisymm (designGrowth_le_iInf_sum_mul_klDiv hΛ x)
+    (h ▸ testEnvelope_le_designGrowth hΛ hGm hGΛ x)
 
 end Growth
 
@@ -598,43 +511,6 @@ end Growth
 section Rate
 
 variable [Fintype α]
-
-/-- Every allocation `w` of the simplex is, up to a factor `t < 1`, below an allocation of the
-simplex with rational coordinates. -/
-lemma exists_rat_mem_simplex_mul_le {w : α → ℝ} (hw : w ∈ LMLExplore.simplex α) {t : ℝ}
-    (ht : t < 1) : ∃ w' ∈ LMLExplore.simplex α,
-      (∀ a, w' a ∈ Set.range ((↑) : ℚ → ℝ)) ∧ ∀ a, t * w a ≤ w' a := by
-  classical
-  obtain ⟨hw0, hw1⟩ := LMLExplore.mem_simplex_iff.1 hw
-  have hne : Nonempty α := by
-    by_contra h
-    rw [not_nonempty_iff] at h
-    simp at hw1
-  obtain ⟨a₀⟩ := hne
-  -- rational coordinates `r a` between `max (t w a) 0` and `w a`
-  have hr (a : α) : ∃ r : ℚ, t * w a ≤ r ∧ (r : ℝ) ≤ w a ∧ 0 ≤ (r : ℝ) := by
-    rcases (hw0 a).eq_or_lt with h | h
-    · exact ⟨0, by simp [← h], by simp [← h], by simp⟩
-    obtain ⟨r, hr1, hr2⟩ := exists_rat_btwn (max_lt (mul_lt_of_lt_one_left h ht) h)
-    exact ⟨r, (le_max_left _ _).trans hr1.le, hr2.le, (le_max_right _ _).trans hr1.le⟩
-  choose r hr using hr
-  set s : ℚ := ∑ a, r a
-  have hs : (s : ℝ) ≤ 1 := by
-    rw [← hw1]
-    push_cast [s]
-    exact Finset.sum_le_sum fun a _ ↦ (hr a).2.1
-  -- the missing mass `1 - s` goes to the source `a₀`
-  refine ⟨fun a ↦ (r a : ℝ) + if a = a₀ then 1 - (s : ℝ) else 0,
-    LMLExplore.mem_simplex_iff.2 ⟨fun a ↦ ?_, ?_⟩, fun a ↦ ?_, fun a ↦ ?_⟩
-  · have := (hr a).2.2
-    split_ifs <;> linarith
-  · simp only [Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-    push_cast [s]
-    ring
-  · exact ⟨r a + if a = a₀ then 1 - s else 0, by dsimp only; split_ifs <;> push_cast <;> ring⟩
-  · have := (hr a).1
-    dsimp only
-    split_ifs <;> linarith
 
 /-- The supremum of `Ψ_w(κ)` over the simplex is its supremum over the allocations with rational
 coordinates, since `w ↦ Ψ_w(κ)` is monotone and positively homogeneous. -/
@@ -654,7 +530,7 @@ theorem iSup_weightedKLInf_le_iSup_rat (κ : α → Measure 𝓧) (Λ : Set (α 
   have : (𝓝[<] (1 : ℝ≥0)).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, zero_lt_one⟩
   refine le_of_tendsto h_tendsto ?_
   filter_upwards [Ioo_mem_nhdsLT (zero_lt_one : (0 : ℝ≥0) < 1)] with t ht
-  obtain ⟨w', hw', hw'q, hw'le⟩ := exists_rat_mem_simplex_mul_le hw (t := t)
+  obtain ⟨w', hw', hw'q, hw'le⟩ := LMLExplore.exists_rat_mem_simplex_mul_le hw (t := t)
     (by exact_mod_cast ht.2)
   calc (t : ℝ≥0∞) * weightedKLInf κ Λ (fun a ↦ (w a).toNNReal)
   _ = weightedKLInf κ Λ (t • fun a ↦ (w a).toNNReal) := (weightedKLInf_smul ht.1.ne' _ _ _).symm
@@ -679,22 +555,11 @@ theorem iSup_testEnvelope_le_designRate (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabili
     rw [← NNReal.coe_inj, NNReal.coe_sum, NNReal.coe_one,
       ← (LMLExplore.mem_simplex_iff.1 hw).2]
     exact Finset.sum_congr rfl fun a _ ↦ Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 a)
-  have hD0 := designRate_nonneg μ Λ
-  rw [← EReal.coe_toENNReal hD0, EReal.coe_ennreal_le_coe_ennreal_iff, testEnvelope_def]
-  refine iSup_le fun F ↦ iSup_le fun q ↦ iSup_le fun ε ↦ iSup_le fun hFG ↦ iSup_le fun hV ↦ ?_
+  refine testEnvelope_le_of_forall (designRate_nonneg μ Λ) fun _ _ _ hFG hV ↦ ?_
   have := hV.isProbabilityMeasure
-  rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal hD0]
-  refine le_trans ?_ (designGrowth_le_designRate_of_sum_eq_one hw1)
-  exact iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
-    (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV _
-
-/-- **The upper bound on the rate of the designs**: `D* ≤ ⨆ w ∈ Δ, Ψ_w(μ)`. This is the entropy
-bound `ProbabilityTheory.designRate_le_iSup_iInf_sum_mul_klDiv`, written with `weightedKLInf`. -/
-theorem designRate_le_iSup_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
-    designRate μ Λ ≤ ((⨆ w ∈ LMLExplore.simplex α,
-      weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
-  designRate_le_iSup_iInf_sum_mul_klDiv hΛ
+  exact (iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
+    (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV _).trans
+    (designGrowth_le_designRate_of_sum_eq_one hw1)
 
 /-- **The rate of the designs in the equality case** [EVR26, Note 55, Proposition 8]: if the test
 functions are measurable and integrable under the instances of `Λ` and `Ψ^G_w(μ) = Ψ_w(μ)` for
@@ -706,7 +571,7 @@ theorem designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilit
       testEnvelope G μ Λ (fun a ↦ (w a).toNNReal) = weightedKLInf μ Λ (fun a ↦ (w a).toNNReal)) :
     designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
       weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) := by
-  refine le_antisymm (designRate_le_iSup_weightedKLInf hΛ) ?_
+  refine le_antisymm (designRate_le_iSup_iInf_sum_mul_klDiv hΛ) ?_
   have hD0 := designRate_nonneg μ Λ
   rw [← EReal.coe_toENNReal hD0, EReal.coe_ennreal_le_coe_ennreal_iff]
   refine (iSup_weightedKLInf_le_iSup_rat μ Λ).trans (iSup₂_le fun w hw ↦ iSup_le fun hwq ↦ ?_)

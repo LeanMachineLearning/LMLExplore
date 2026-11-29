@@ -39,7 +39,12 @@ the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
   `ε > 0`, the value of the design `⌈m (x + ε 𝟙_{supp x})⌉` is at least `m ℓ` up to a constant.
 * `ProbabilityTheory.designGrowth_le_sum_mul_of_forall_designValue_le`: if the value of every
   design `n` is at most `∑ a, n a * w a`, then `G x ≤ ∑ a, x a * w a`.
+* `ProbabilityTheory.mul_le_proportionalDesign`,
+  `ProbabilityTheory.tendsto_proportionalDesign_atTop`: the design proportional to `x` observes `a`
+  at least `m x a` times, and infinitely often in the limit when `x a ≠ 0`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
+* `ProbabilityTheory.designGrowth_le_designRate_of_sum_eq_one`: `G x ≤ D*` when `∑ a, x a = 1`,
+  also when `Λ` is empty.
 * `ProbabilityTheory.designGrowth_le_iInf_sum_mul_klDiv`: the entropy bound
   `G x ≤ ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_le_mul_bipolarRate_of_forall_ne`: if the instances of `Λ`
@@ -87,6 +92,21 @@ lemma le_proportionalDesign {a : α} (h : x a ≠ 0) :
     (m : ℝ≥0) * (x a + ε) ≤ proportionalDesign x ε m a := by
   rw [proportionalDesign_of_ne_zero h]
   exact Nat.le_ceil _
+
+/-- The design proportional to `x` observes every source `a` at least `m x a` times. -/
+lemma mul_le_proportionalDesign (x : α → ℝ≥0) (ε : ℝ≥0) (m : ℕ) (a : α) :
+    (m : ℝ≥0) * x a ≤ proportionalDesign x ε m a := by
+  by_cases hx : x a = 0
+  · simp [hx]
+  exact le_trans (mul_le_mul_right (le_add_of_nonneg_right zero_le) _) (le_proportionalDesign hx)
+
+/-- The designs proportional to `x` observe a source `a` with `x a ≠ 0` infinitely often in the
+limit. -/
+lemma tendsto_proportionalDesign_atTop {a : α} (hx : x a ≠ 0) (ε : ℝ≥0) :
+    Tendsto (fun m ↦ proportionalDesign x ε m a) atTop atTop := by
+  refine tendsto_natCast_atTop_iff.1 (tendsto_atTop_mono (fun m ↦ ?_)
+    (tendsto_natCast_atTop_atTop.atTop_mul_const (pos_iff_ne_zero.2 hx)))
+  exact_mod_cast mul_le_proportionalDesign x ε m a
 
 /-- The design proportional to `x` observes a source `a` at most `m (x a + ε) + 1` times. -/
 lemma proportionalDesign_le (x : α → ℝ≥0) (ε : ℝ≥0) (m : ℕ) (a : α) :
@@ -225,6 +245,27 @@ theorem designGrowth_le_designRate_mul (hΛ : Λ.Nonempty) (x : α → ℝ≥0) 
   rcases eq_or_ne n 0 with rfl | hn
   · simp [designValue_zero μ hΛ]
   · exact_mod_cast designValue_le_mul_designRate μ Λ hn
+
+/-- For weights `x` of sum `1`, the growth of the designs proportional to `x` is at most the rate
+of the designs, also when `Λ` is empty. -/
+theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (μ a)]
+    (hx : ∑ a, x a = 1) : designGrowth μ Λ x ≤ designRate μ Λ := by
+  rcases Λ.eq_empty_or_nonempty with rfl | hΛ
+  · -- against no instance, the rate of the designs is infinite
+    have : Nonempty α := by
+      by_contra h
+      rw [not_nonempty_iff] at h
+      simp at hx
+    refine le_top.trans (le_of_eq ?_)
+    have h1 : designValue μ ∅ (fun _ ↦ 1) = ⊤ := by
+      rw [designValue_def, Set.image_empty, maxEPower_empty]
+    have h2 := designValue_div_le_designRate μ ∅ (fun _ ↦ 1)
+    rw [h1, EReal.top_div_of_pos_ne_top (by simpa using Fintype.card_pos)
+      (EReal.natCast_ne_top _)] at h2
+    exact (top_le_iff.1 h2).symm
+  refine (designGrowth_le_designRate_mul hΛ x).trans_eq ?_
+  rw [← NNReal.coe_sum, hx]
+  simp
 
 /-- **The entropy bound.** The growth of the designs proportional to `x` is at most the infimum
 over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)` [EVR26, Note 41, Section 2]. -/

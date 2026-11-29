@@ -101,6 +101,8 @@ supported distributions, not a subset of `α → ℝ`.
   weights with support in a set form a convex set.
 * `LMLExplore.convex_setOf_mem_simplex_apply_eq`, `LMLExplore.isCompact_setOf_mem_simplex_apply_eq`:
   the vectors of the simplex with a prescribed entry `w a = β` form a convex compact set.
+* `LMLExplore.exists_rat_mem_simplex_mul_le`: every vector `w` of the simplex is, up to a factor
+  `t < 1`, below a vector of the simplex with rational entries.
 -/
 
 public section
@@ -587,5 +589,42 @@ lemma sq_sum_abs_lt_sum_sq_div (hu : u ≠ 0) (hw : w ∈ simplex α)
   · rw [eq_div_iff (sum_abs_ne_zero hu)]
     linarith [pow_eq_zero_iff two_ne_zero |>.1 ha]
   · rw [ha, hwu a ha, abs_zero, zero_div]
+
+/-- Every allocation `w` of the simplex is, up to a factor `t < 1`, below an allocation of the
+simplex with rational coordinates. -/
+lemma exists_rat_mem_simplex_mul_le {w : α → ℝ} (hw : w ∈ simplex α) {t : ℝ}
+    (ht : t < 1) : ∃ w' ∈ simplex α,
+      (∀ a, w' a ∈ Set.range ((↑) : ℚ → ℝ)) ∧ ∀ a, t * w a ≤ w' a := by
+  classical
+  obtain ⟨hw0, hw1⟩ := mem_simplex_iff.1 hw
+  have hne : Nonempty α := by
+    by_contra h
+    rw [not_nonempty_iff] at h
+    simp at hw1
+  obtain ⟨a₀⟩ := hne
+  -- rational coordinates `r a` between `max (t w a) 0` and `w a`
+  have hr (a : α) : ∃ r : ℚ, t * w a ≤ r ∧ (r : ℝ) ≤ w a ∧ 0 ≤ (r : ℝ) := by
+    rcases (hw0 a).eq_or_lt with h | h
+    · exact ⟨0, by simp [← h], by simp [← h], by simp⟩
+    obtain ⟨r, hr1, hr2⟩ := exists_rat_btwn (max_lt (mul_lt_of_lt_one_left h ht) h)
+    exact ⟨r, (le_max_left _ _).trans hr1.le, hr2.le, (le_max_right _ _).trans hr1.le⟩
+  choose r hr using hr
+  set s : ℚ := ∑ a, r a
+  have hs : (s : ℝ) ≤ 1 := by
+    rw [← hw1]
+    push_cast [s]
+    exact Finset.sum_le_sum fun a _ ↦ (hr a).2.1
+  -- the missing mass `1 - s` goes to the source `a₀`
+  refine ⟨fun a ↦ (r a : ℝ) + if a = a₀ then 1 - (s : ℝ) else 0,
+    mem_simplex_iff.2 ⟨fun a ↦ ?_, ?_⟩, fun a ↦ ?_, fun a ↦ ?_⟩
+  · have := (hr a).2.2
+    split_ifs <;> linarith
+  · simp only [Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+    push_cast [s]
+    ring
+  · exact ⟨r a + if a = a₀ then 1 - s else 0, by dsimp only; split_ifs <;> push_cast <;> ring⟩
+  · have := (hr a).1
+    dsimp only
+    split_ifs <;> linarith
 
 end LMLExplore

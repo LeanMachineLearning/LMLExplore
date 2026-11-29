@@ -94,12 +94,12 @@ theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasu
   · -- the e-variable `1/2 + (1/2) exp ((n + 1) c') 1_A`, with the law of large numbers under `Q`
     have hsan (P : Measure 𝓧) (hP : P ∈ S) :=
       have := hS P hP
-      ofReal_exp_mul_measure_pi_le_one hfm hC hc0'.le
+      ofReal_exp_mul_measure_pi_le_one hfm hC
         (fun R hR hRf ↦ by
           rw [← EReal.coe_ennreal_le_coe_ennreal_iff, hcE,
             ← klIntegral_eq_klDiv (μ := R) (ν := P) (by simp)]
           exact (hc.le.trans (h R hR hRf)).trans (klInf_le_klIntegral hP))
-        (m := n + 1) n.succ_ne_zero
+        (n + 1)
     refine le_trans ?_ (le_maxLogGrowth_of_ofReal_exp_mul_le_one Q hS
       (measurableSet_setOf_forall_abs_sum_div_sub_le hfm _ ε (n + 1)) hsan)
     have h := one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le hfL hε n.succ_ne_zero

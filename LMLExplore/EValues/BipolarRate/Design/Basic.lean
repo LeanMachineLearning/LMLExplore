@@ -45,6 +45,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 ## Main statements
 
+* `ProbabilityTheory.measurePreserving_designLaw_row`: the row of a source `a` in the table of a
+  design `n` has the law of `n a` independent observations of `μ a`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
   `∑ a, n a * klDiv (μ a) (ν a)`.
@@ -139,6 +141,16 @@ lemma map_designLaw_comp_sigmaMap [∀ a, IsProbabilityMeasure (ν a)] (h : n �
   rw [designLaw_def, designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
   exact Measure.map_infinitePi_infinitePi_of_inj
     (Function.injective_id.sigma_map fun a ↦ Fin.castLE_injective (h a))
+
+/-- The row of the source `a` of the table of a design `n` has the law of `n a` independent
+observations of `μ a`. -/
+lemma measurePreserving_designLaw_row (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (n : α → ℕ) (a : α) :
+    MeasurePreserving (fun y : (Σ a, Fin (n a)) → 𝓧 ↦ fun i : Fin (n a) ↦ y ⟨a, i⟩)
+      (designLaw μ n) (Measure.pi fun _ : Fin (n a) ↦ μ a) := by
+  refine ⟨by fun_prop, ?_⟩
+  rw [designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
+  exact Measure.map_infinitePi_infinitePi_of_inj sigma_mk_injective
 
 /-! ### The value of a design -/
 
