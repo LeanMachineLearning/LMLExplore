@@ -221,9 +221,9 @@ product of copies of `ν`. -/
 lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) [SigmaFinite ν]
     (s : ℝ≥0) :
     Measure.pi (fun _ : ι ↦ s • ν) = s ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ ν) := by
-  refine Measure.pi_eq fun A hA ↦ ?_
-  simp only [smul_apply, Measure.pi_pi, Finset.prod_mul_distrib, Finset.prod_const,
-    Finset.card_univ, ENNReal.smul_def, smul_eq_mul, ENNReal.coe_pow]
+  have : SigmaFinite ((s : ℝ≥0∞) • ν) := by rw [← ENNReal.smul_def]; infer_instance
+  simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ (s : ℝ≥0∞)) (fun _ ↦ ν), Finset.prod_const,
+    Finset.card_univ, ENNReal.coe_pow]
 
 /-- **Products of finite mixtures.** The product of the finite mixtures `∑ k, w i k • μ i k` is the
 mixture of the products `Measure.pi fun i ↦ μ i (σ i)` over the choices `σ` of a component for
