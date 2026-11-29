@@ -410,7 +410,7 @@ lemma roundOf_eq_of_mem_exploit {t e k n : ℕ} (hk : k < exploitCount S t e)
   refine roundOf_eq_of_le_of_lt ((roundStart_le_decisionTime t).trans (le_trans le_self_add h1)) ?_
   rw [roundStart_succ_eq_decisionTime_add]
   have := exploitCount_mul_le (S := S) t e
-  have := Nat.mul_le_mul_right (∑ a, S e a) (show k + 1 ≤ exploitCount S t e from hk)
+  have := Nat.mul_le_mul_right (∑ a, S e a) (Nat.add_one_le_iff.2 hk)
   omega
 
 variable (S c) in
