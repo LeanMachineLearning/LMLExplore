@@ -33,7 +33,9 @@ of evidence against the laws `𝒫 = {ν a | ν ∈ Λ}` of the arm `a` under th
 
 These hold on every observation space, while the bound `1 / klInf` of Lai and Robbins and of
 Burnetas and Katehakis needs more structure: `d ≤ d_σ ≤ klInf`, and both inequalities can be
-strict [EVR26, Notes 44 and 47].
+strict [EVR26, Notes 44 and 47]. On a countably generated space, `d_σ = klInf`
+(`ProbabilityTheory.sigmaBipolarRate_eq_klInf`): for real rewards, the bound `1 / d_σ` then gives
+the Lai–Robbins bound `LMLExplore.Bandits.eventually_mul_log_le_integral_pullCount_of_isConsistent`.
 
 Asymptotic statements are in eventual form, as in `Bandits/LaiRobbins.lean`:
 `liminf_n u_n / log n ≥ 1 / d` is `∀ c, c * d < 1 → ∀ᶠ n in atTop, c log n ≤ u_n`, with the
