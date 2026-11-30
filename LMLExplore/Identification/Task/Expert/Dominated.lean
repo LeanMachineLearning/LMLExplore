@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.Expert.Basic
-public import Mathlib.MeasureTheory.MeasurableSpace.CountablyGenerated
+public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 import LMLExplore.Identification.Task.Expert.Separable
 
 /-!
@@ -28,11 +28,14 @@ sequence of experts determines `D*` at every model of a set `M'`, for every answ
 arm the laws of the arm at the models of `M'` form a set separable in total variation, on any
 observation space and with no domination. On a countably generated space, the finite measures
 dominated by the s-finite measure `ρ a` form a set separable in total variation
-(`MeasureTheory.isTVSeparable_setOf_absolutelyContinuous`), and so does its subset of the laws of
-the arm `a` at the dominated models (`MeasureTheory.IsTVSeparable.mono`).
+(`MeasureTheory.isTVSeparable_setOf_absolutelyContinuous`), and so do the laws of the arm `a` at the
+dominated models, which are among them.
 
 ## Main statements
 
+* `IdentTask.isTVSeparable_image_setOf_absolutelyContinuous`, in the namespace
+  `LMLExplore.Identification`: for every arm, the laws of the arm at the dominated models form a set
+  separable in total variation.
 * `IdentTask.exists_isExpert_determinesDesignRate_of_absolutelyContinuous`, in the namespace
   `LMLExplore.Identification`: one sequence of experts determines `D*` at every dominated model,
   for every answer.
@@ -59,25 +62,31 @@ open MeasureTheory
 
 namespace LMLExplore.Identification.IdentTask
 
-variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
+variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
   (task : IdentTask α Θ ℐ 𝓨)
+
+/-- On a countably generated observation space, with an s-finite measure `ρ b` for every arm `b`,
+the laws of each arm `a` at the models `θ` whose laws of the arms are dominated, `task.ν θ b ≪ ρ b`
+for every arm `b`, form a set separable in total variation. -/
+lemma isTVSeparable_image_setOf_absolutelyContinuous [MeasurableSpace.CountablyGenerated 𝓨]
+    (ρ : α → Measure 𝓨) [∀ b, SFinite (ρ b)] (a : α) :
+    IsTVSeparable ((fun θ ↦ task.ν θ a) '' {θ | ∀ b, task.ν θ b ≪ ρ b}) := by
+  refine (isTVSeparable_setOf_absolutelyContinuous (ρ a)).mono ?_
+  rintro _ ⟨θ, hθ, rfl⟩
+  exact Set.mem_ofPred.2 ⟨inferInstance, Set.mem_ofPred.1 hθ a⟩
 
 /-- **Experts for the dominated models** [EVR26, Note 55, Lemma 6; Note 49, Lemma 1]. Let the
 observation space be countably generated and `ρ a` an s-finite measure for every arm `a`. Some
 sequence of experts determines `D*` at every model `θ`, admissible or not, whose laws of the arms
 are dominated, `task.ν θ a ≪ ρ a` for every arm `a`, for every answer `i`. -/
-theorem exists_isExpert_determinesDesignRate_of_absolutelyContinuous [Nonempty α] [Countable ℐ]
-    [Nonempty ℐ] [MeasurableSpace.CountablyGenerated 𝓨] (ρ : α → Measure 𝓨)
+theorem exists_isExpert_determinesDesignRate_of_absolutelyContinuous [Fintype α] [Nonempty α]
+    [Countable ℐ] [Nonempty ℐ] [MeasurableSpace.CountablyGenerated 𝓨] (ρ : α → Measure 𝓨)
     [∀ a, SFinite (ρ a)] :
     ∃ (j : ℕ → ℐ) (S : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ),
       (∀ e, task.IsExpert (j e) (S e) (g e)) ∧
         ∀ θ, (∀ a, task.ν θ a ≪ ρ a) → ∀ i, task.DeterminesDesignRate j S g θ i := by
-  -- the laws of the arm `a` at the dominated models are finite measures dominated by `ρ a`
-  have hsep (a : α) : IsTVSeparable ((fun θ ↦ task.ν θ a) '' {θ | ∀ b, task.ν θ b ≪ ρ b}) := by
-    refine (isTVSeparable_setOf_absolutelyContinuous (ρ a)).mono ?_
-    rintro _ ⟨θ, hθ, rfl⟩
-    exact Set.mem_ofPred.2 ⟨inferInstance, Set.mem_ofPred.1 hθ a⟩
-  obtain ⟨j, S, g, hg, h⟩ := task.exists_isExpert_determinesDesignRate_of_isTVSeparable hsep
+  obtain ⟨j, S, g, hg, h⟩ := task.exists_isExpert_determinesDesignRate_of_isTVSeparable
+    (task.isTVSeparable_image_setOf_absolutelyContinuous ρ)
   exact ⟨j, S, g, hg, fun θ hθ ↦ h θ (Set.mem_ofPred.2 hθ)⟩
 
 end LMLExplore.Identification.IdentTask
