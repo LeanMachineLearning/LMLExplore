@@ -10,6 +10,7 @@ public import LMLExplore.Topology.Semicontinuity.Berge
 public import LMLExplore.Topology.Semicontinuity.Hemicontinuity
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 public import Mathlib.Topology.UniformSpace.HeineCantor
+import LMLExplore.Topology.Semicontinuity.ENNReal
 
 /-!
 # Continuity of the value of the pure exploration game
@@ -197,9 +198,7 @@ theorem lowerSemicontinuousWithinAt_altCost_of_forall_mem_simplex
     simp [NNReal.smul_def, hpos.le, mul_div_cancel₀ _ hpos.ne', abs_of_nonneg (hw a)]
   rw [hwv]
   simp only [task.altCost_smul hc, ENNReal.smul_def, smul_eq_mul]
-  exact (ENNReal.continuous_const_mul ENNReal.coe_ne_top).continuousAt
-    |>.comp_lowerSemicontinuousWithinAt (h _ (abs_div_sum_abs_mem_simplex hw0))
-    fun _ _ hxy ↦ mul_le_mul_right hxy _
+  exact (h _ (abs_div_sum_abs_mem_simplex hw0)).ennreal_const_mul ENNReal.coe_ne_top
 
 /-- Upper semicontinuity of the cost of a set of alternatives for real divergences
 `KL(ν_a(θ), ν_a(θ')) = k a θ θ'`, continuous in `θ ∈ s` for every `θ' ∈ A`. -/

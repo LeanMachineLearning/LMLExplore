@@ -76,9 +76,7 @@ theorem designRate_le_answerValue (θ : Θ) (i : ℐ) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) ≤
       (task.answerValue θ i : EReal) := by
   rw [← task.iSup_weightedKLInf_eq_answerValue θ i]
-  refine designRate_le_iSup_weightedKLInf ?_
-  rintro _ ⟨θ', -, rfl⟩ a
-  infer_instance
+  exact designRate_le_iSup_weightedKLInf (task.isProbabilityMeasure_of_mem_image _)
 
 /-- **The rate of the designs is at most the inverse of the characteristic time.** For a correct
 answer `i` of the model `θ`, the rate of the designs against the laws of the arms at the

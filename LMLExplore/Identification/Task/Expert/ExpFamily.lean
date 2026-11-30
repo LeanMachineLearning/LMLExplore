@@ -15,11 +15,12 @@ import LMLExplore.Identification.Task.Expert.TestFunction
 # Experts that determine `D*` in exponential families
 
 For an identification task, write `D*(θ, ¬i)` for the rate of the designs of the laws of the arms
-at the model `θ` against the laws of the arms at the alternatives to the answer `i`. Let the task be
-on vectors of means of per-arm exponential families: for every arm `a`, `S a` is a set of means of
-the exponential family of a measure `ρ a` and a measurable statistic `T a`, the law of the arm `a`
-at a vector of means `μ ∈ ∏ a, S a` is the member of mean `μ a` of that family, and the alternatives
-to all the answers are vectors of means in `∏ a, S a`.
+at the model `θ` against the laws of the arms at the alternatives to the answer `i`. Let the task
+have countably many answers, at least one, and finitely many arms, at least one, and be on vectors
+of means of per-arm exponential families: for every arm `a`, `S a` is a set of means of the
+exponential family of a measure `ρ a` and a measurable statistic `T a`, the law of the arm `a` at a
+vector of means `μ ∈ ∏ a, S a` is the member of mean `μ a` of that family, and the alternatives to
+all the answers are vectors of means in `∏ a, S a`.
 
 One sequence of experts, depending on the task and the statistics only, determines `D*` at every
 vector of means `θ` for the answer `i` such that every `S a` is a neighbourhood of `θ a` and
@@ -90,7 +91,7 @@ private lemma exists_isExpert_determinesDesignRate_expFamily_of_testEnvelope_eq 
         task.DeterminesDesignRate j N g θ i :=
   task.exists_isExpert_determinesDesignRate_of_testEnvelope_eq (fun _ ↦ countable_singleton _)
     (by simpa using hT)
-    fun j θ hθ _ _ hg ↦ integrable_of_mem_singleton_expFamily hS hν (h_alt j θ hθ) hg
+    fun j θ hθ ↦ by simpa using integrable_statistic_expFamily hS hν (h_alt j θ hθ)
 
 /-- **Experts for exponential families**, generalizing [EVR26, Note 55, Corollary 10] to every task.
 For a task with countably many answers on per-arm exponential families with measurable statistics,

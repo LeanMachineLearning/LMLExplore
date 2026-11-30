@@ -17,6 +17,8 @@ principle by a positive weight uses the first, and rescaling a p-to-e calibrator
 
 ## Main statements
 
+* `LowerSemicontinuousWithinAt.ennreal_const_mul`: if `f` is lower semicontinuous at `y` within `s`
+  and `c ≠ ∞`, then so is `y ↦ c * f y`.
 * `LowerSemicontinuous.ennreal_const_mul`: if `f` is lower semicontinuous and `c ≠ ∞`, then
   `y ↦ c * f y` is lower semicontinuous.
 * `UpperSemicontinuous.ennreal_const_mul`: if `f` is upper semicontinuous and `c ≠ ∞`, then
@@ -29,11 +31,20 @@ open scoped ENNReal
 
 variable {Y : Type*} [TopologicalSpace Y] {f : Y → ℝ≥0∞}
 
+/-- A finite multiple `y ↦ c * f y` of a function `f` to `ℝ≥0∞` that is lower semicontinuous at `y`
+within `s` is lower semicontinuous at `y` within `s`. -/
+theorem LowerSemicontinuousWithinAt.ennreal_const_mul {s : Set Y} {y : Y}
+    (hf : LowerSemicontinuousWithinAt f s y) {c : ℝ≥0∞} (hc : c ≠ ∞) :
+    LowerSemicontinuousWithinAt (fun y ↦ c * f y) s y :=
+  (ENNReal.continuous_const_mul hc).continuousAt.comp_lowerSemicontinuousWithinAt hf
+    fun _ _ h ↦ by dsimp only; gcongr
+
 /-- A finite multiple `y ↦ c * f y` of a lower semicontinuous function `f` to `ℝ≥0∞` is lower
 semicontinuous. -/
 theorem LowerSemicontinuous.ennreal_const_mul (hf : LowerSemicontinuous f) {c : ℝ≥0∞}
     (hc : c ≠ ∞) : LowerSemicontinuous fun y ↦ c * f y :=
-  (ENNReal.continuous_const_mul hc).comp_lowerSemicontinuous hf fun _ _ h ↦ by dsimp only; gcongr
+  lowerSemicontinuousOn_univ_iff.1 fun y _ ↦
+    (hf.lowerSemicontinuousWithinAt Set.univ y).ennreal_const_mul hc
 
 /-- A finite multiple `y ↦ c * f y` of an upper semicontinuous function `f` to `ℝ≥0∞` is upper
 semicontinuous. -/

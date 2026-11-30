@@ -64,8 +64,9 @@ under which `X` is integrable with mean `x` to a probability measure `P` is at l
   and lower semicontinuous.
 * `LMLExplore.mul_integral_le_cgf`: Jensen's inequality `t E[X] ≤ cgf X P t`.
 * `LMLExplore.rateFunction_integral`: the rate function vanishes at the mean.
-* `LMLExplore.rateFunction_integral_le_klDiv`: the rate function of `X` under `P` at the mean of `X`
-  under a probability measure `Q` is at most the relative entropy `KL(Q, P)`.
+* `LMLExplore.rateFunction_integral_le_klDiv`: for `P` a probability measure or zero, the rate
+  function of `X` under `P` at the mean of `X` under a probability measure `Q` under which `X` is
+  integrable is at most the relative entropy `KL(Q, P)`.
 * `LMLExplore.rateFunction_eq_iSup_nonneg`, `LMLExplore.rateFunction_eq_iSup_nonpos`: above the
   mean it is the supremum over the nonnegative parameters, below the mean over the nonpositive
   ones.
@@ -304,9 +305,10 @@ theorem rateFunction_integral [IsProbabilityMeasure P] (hX : Integrable X P) :
   refine le_antisymm ((rateFunction_le_iff).2 fun t ht ↦ ?_) zero_le
   rw [ofReal_mul_sub_cgf_eq_zero_of_integral_le hX ht (by simp)]
 
-/-- **The rate function at the mean of a law is at most its relative entropy.** For a probability
-measure `Q` under which `X` is integrable, the rate function `I` of `X` under `P` satisfies
-`I(E_Q[X]) ≤ KL(Q, P)`, whether or not `Q` is absolutely continuous with respect to `P`. -/
+/-- **The rate function at the mean of a law is at most its relative entropy.** For `P` a
+probability measure or zero, and a probability measure `Q` under which `X` is integrable, the rate
+function `I` of `X` under `P` satisfies `I(E_Q[X]) ≤ KL(Q, P)`, whether or not `Q` is absolutely
+continuous with respect to `P`. -/
 theorem rateFunction_integral_le_klDiv [IsZeroOrProbabilityMeasure P] {Q : Measure Ω}
     [IsProbabilityMeasure Q] (hX : Integrable X Q) : rateFunction X P Q[X] ≤ klDiv Q P := by
   rcases eq_zero_or_isProbabilityMeasure P with rfl | _

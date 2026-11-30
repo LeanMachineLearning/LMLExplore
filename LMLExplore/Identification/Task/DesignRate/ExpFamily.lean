@@ -61,6 +61,7 @@ In the namespace `LMLExplore.Identification.IdentTask`:
   `D* = 1 / T*(θ)` when `i` is the single correct answer of `θ`.
 * `testEnvelope_eq_weightedKLInf_expFamily_of_unbounded`,
   `designGrowth_eq_iInf_sum_mul_expFamilyDiv_of_unbounded`,
+  `designRate_eq_answerValue_expFamily_of_unbounded`,
   `designRate_eq_inv_charTime_expFamily_of_unbounded`: the same at every vector of means, for
   divergences unbounded on each side of every mean.
 
@@ -97,14 +98,13 @@ variable {α ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpa
   {task : IdentTask α (α → ℝ) ℐ 𝓨} {ρ : α → Measure 𝓨} {T : α → 𝓨 → ℝ} {S : α → Set ℝ}
   {θ w : α → ℝ} {i : ℐ} {x : α → ℝ≥0}
 
-/-- For arms in exponential families in the mean parametrization, the statistic of an arm, its only
-test function, is integrable under the law of the arm. -/
-lemma integrable_of_mem_singleton_expFamily (hS : ∀ a, S a ⊆ (ρ a).expFamilyMeans (T a))
+/-- For arms in exponential families in the mean parametrization, the statistic of an arm is
+integrable under the law of the arm at every vector of means in `∏ a, S a`. -/
+lemma integrable_statistic_expFamily (hS : ∀ a, S a ⊆ (ρ a).expFamilyMeans (T a))
     (hν : ∀ μ : α → ℝ, (∀ a, μ a ∈ S a) →
       ∀ a, task.ν μ a = (ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a)))
-    (hθ : ∀ a, θ a ∈ S a) {a : α} {g : 𝓨 → ℝ} (hg : g ∈ ({T a} : Set (𝓨 → ℝ))) :
-    Integrable g (task.ν θ a) := by
-  rw [mem_singleton_iff.1 hg, hν θ hθ a]
+    (hθ : ∀ a, θ a ∈ S a) (a : α) : Integrable (T a) (task.ν θ a) := by
+  rw [hν θ hθ a]
   exact Measure.integrable_expFamily
     (Measure.natParam_mem_interior_integrableExpSet (hS a (hθ a)))
 
@@ -166,7 +166,8 @@ theorem testEnvelope_eq_weightedKLInf_expFamily
   refine ⟨fun a ↦ {T a}, fun a _ ↦ θ a, δ / 2, fun a ↦ by simp,
     ⟨fun a ↦ inferInstance, fun a g hg ↦ ?_, fun a g hg ↦ ?_⟩,
     hbb'.trans_le (le_iInf₂ fun κ hκ ↦ ?_)⟩
-  · exact integrable_of_mem_singleton_expFamily hS hν hθS (by simpa using hg)
+  · rw [Finset.mem_singleton.1 hg]
+    exact integrable_statistic_expFamily hS hν hθS a
   · rw [Finset.mem_singleton.1 hg, hν θ hθS a,
       Measure.integral_expFamily_natParam (hS a (hθS a)), sub_self, abs_zero]
     exact half_pos hδ
@@ -228,16 +229,15 @@ private lemma designGrowth_eq_iInf_sum_mul_expFamilyDiv_of_testEnvelope_eq
       ((⨅ θ' ∈ task.alt i, ∑ a, (x a : ℝ≥0∞) *
         ENNReal.ofReal ((ρ a).expFamilyDiv (T a) (θ a) (θ' a)) : ℝ≥0∞) : EReal) := by
   simp only [Real.toNNReal_coe] at hx
-  rw [designGrowth_eq_weightedKLInf_of_testEnvelope_eq (G := fun a ↦ {T a}) ?_ (by simpa using hT)
-    ?_ hx, weightedKLInf_def, iInf_image]
+  rw [designGrowth_eq_weightedKLInf_of_testEnvelope_eq (G := fun a ↦ {T a})
+    (task.isProbabilityMeasure_of_mem_image _) (by simpa using hT) ?_ hx,
+    weightedKLInf_def, iInf_image]
   · congr 1
     refine iInf_congr fun θ' ↦ iInf_congr fun hθ' ↦ Finset.sum_congr rfl fun a _ ↦ ?_
     simp only [hν θ hθ, hν θ' (h_alt θ' hθ'),
       Measure.klDiv_expFamily_natParam (hS a (hθ a)) (hS a (h_alt θ' hθ' a))]
-  · rintro _ ⟨θ', -, rfl⟩ a
-    infer_instance
-  · rintro _ ⟨θ', hθ', rfl⟩ a g hg
-    exact integrable_of_mem_singleton_expFamily hS hν (h_alt θ' hθ') hg
+  · rintro _ ⟨θ', hθ', rfl⟩
+    simpa using integrable_statistic_expFamily hS hν (h_alt θ' hθ')
 
 /-- **The growth of the designs in exponential families**, generalizing [EVR26, Note 55,
 Corollary 10] to every task. For a task on per-arm exponential families with measurable statistics,
@@ -299,7 +299,7 @@ theorem designRate_eq_answerValue_expFamily (hT : ∀ a, Measurable (T a))
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
       (task.answerValue θ i : EReal) :=
   task.designRate_eq_answerValue_of_testEnvelope_eq (G := fun a ↦ {T a}) (by simpa using hT)
-    (fun θ' hθ' _ _ hg ↦ integrable_of_mem_singleton_expFamily hS hν (h_alt θ' hθ') hg)
+    (fun θ' hθ' ↦ by simpa using integrable_statistic_expFamily hS hν (h_alt θ' hθ'))
     fun w hw hwq ↦ testEnvelope_eq_weightedKLInf_expFamily hS hν h_alt hθ (h w hw hwq)
 
 /-- **`D* = 1 / T*` in exponential families**, generalizing [EVR26, Note 55, Corollary 10] to every
@@ -321,6 +321,28 @@ theorem designRate_eq_inv_charTime_expFamily (hi : task.correct θ = {i})
   rw [designRate_eq_answerValue_expFamily hT hS hν h_alt hθ h, task.charTime_eq_inv_answerValue hi,
     inv_inv]
 
+/-- **The rate of the designs in exponential families with unbounded divergences is the value of the
+game.** For a task on per-arm exponential families with measurable statistics whose divergences
+`d_a(y, z)` are unbounded as `z` moves away from `y` on either side within the means, let the
+alternatives to `i` be vectors of means. Then, at the laws of the arms at every vector of means `θ`,
+the rate of the designs against the alternatives to `i` is the value `D(θ, ¬i)` of the pure
+exploration game. -/
+theorem designRate_eq_answerValue_expFamily_of_unbounded (hT : ∀ a, Measurable (T a))
+    (hν : ∀ μ : α → ℝ, (∀ a, μ a ∈ (ρ a).expFamilyMeans (T a)) →
+      ∀ a, task.ν μ a = (ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a)))
+    (h_lt : ∀ a, ∀ y ∈ (ρ a).expFamilyMeans (T a), ∀ r : ℝ,
+      ∃ z ∈ (ρ a).expFamilyMeans (T a), z < y ∧ r < (ρ a).expFamilyDiv (T a) y z)
+    (h_gt : ∀ a, ∀ y ∈ (ρ a).expFamilyMeans (T a), ∀ r : ℝ,
+      ∃ z ∈ (ρ a).expFamilyMeans (T a), y < z ∧ r < (ρ a).expFamilyDiv (T a) y z)
+    (h_alt : ∀ θ' ∈ task.alt i, ∀ a, θ' a ∈ (ρ a).expFamilyMeans (T a))
+    (hθ : ∀ a, θ a ∈ (ρ a).expFamilyMeans (T a)) :
+    designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
+      (task.answerValue θ i : EReal) :=
+  task.designRate_eq_answerValue_of_testEnvelope_eq (G := fun a ↦ {T a}) (by simpa using hT)
+    (fun θ' hθ' ↦ by
+      simpa using integrable_statistic_expFamily (fun _ ↦ subset_rfl) hν (h_alt θ' hθ'))
+    fun w _ _ ↦ testEnvelope_eq_weightedKLInf_expFamily_of_unbounded hν h_lt h_gt h_alt hθ w
+
 /-- **`D* = 1 / T*` in exponential families with unbounded divergences.** For a task on per-arm
 exponential families with measurable statistics whose divergences `d_a(y, z)` are unbounded as `z`
 moves away from `y` on either side within the means, let `i` be the single correct answer of a
@@ -338,10 +360,8 @@ theorem designRate_eq_inv_charTime_expFamily_of_unbounded (hi : task.correct θ 
     (h_alt : ∀ θ' ∈ task.alt i, ∀ a, θ' a ∈ (ρ a).expFamilyMeans (T a))
     (hθ : ∀ a, θ a ∈ (ρ a).expFamilyMeans (T a)) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
-      ((task.charTime θ)⁻¹ : ℝ≥0∞) :=
-  task.designRate_eq_inv_charTime_of_testEnvelope_eq (G := fun a ↦ {T a}) hi (by simpa using hT)
-    (fun θ' hθ' _ _ hg ↦
-      integrable_of_mem_singleton_expFamily (fun _ ↦ subset_rfl) hν (h_alt θ' hθ') hg)
-    fun w _ _ ↦ testEnvelope_eq_weightedKLInf_expFamily_of_unbounded hν h_lt h_gt h_alt hθ w
+      ((task.charTime θ)⁻¹ : ℝ≥0∞) := by
+  rw [designRate_eq_answerValue_expFamily_of_unbounded hT hν h_lt h_gt h_alt hθ,
+    task.charTime_eq_inv_answerValue hi, inv_inv]
 
 end LMLExplore.Identification.IdentTask
