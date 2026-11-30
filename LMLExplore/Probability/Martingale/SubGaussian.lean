@@ -44,7 +44,7 @@ under the MOSS algorithm drops below its mean. It holds in particular for indepe
   `c`-sub-Gaussian variables, which is [LS, Theorem 9.2] with variance proxy `c`.
 * `LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun`: Hoeffding's maximal inequality
   `P(∃ n ≤ N, ε ≤ ∑ k < n, (E[X k] - X k)) ≤ exp (-2 ε ^ 2 / (N (u - l) ^ 2))` for independent
-  variables with values in `[l, u]` and `ε ≥ 0`.
+  a.e. measurable variables almost surely with values in `[l, u]` and `ε ≥ 0`.
 * `LMLExplore.measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF`: the
   peeling bound
   `P(∃ s ≥ 1, μ̂_s + √(4 c / s * log⁺ (1 / (s δ))) + Δ ≤ 0) ≤ 12 c δ / Δ ^ 2` for `δ, Δ > 0`.
@@ -185,8 +185,8 @@ theorem measure_exists_le_sum_le_of_iIndepFun {X : ℕ → Ω → ℝ} (h_indep 
     fun _ _ _ hY hsubG ↦ measure_exists_le_sum_le_of_hasCondSubgaussianMGF hY hsubG hε N
 
 omit [StandardBorelSpace Ω] in
-/-- **Hoeffding's maximal inequality**: if `X 0, X 1, …` are independent with values in `[l, u]`,
-then for `ε ≥ 0` and every horizon `N`,
+/-- **Hoeffding's maximal inequality**: if `X 0, X 1, …` are independent, a.e. measurable and almost
+surely with values in `[l, u]`, then for `ε ≥ 0` and every horizon `N`,
 `P(∃ n ≤ N, ε ≤ ∑ k < n, (E[X k] - X k)) ≤ exp (-2 ε ^ 2 / (N (u - l) ^ 2))`. -/
 theorem measure_exists_le_sum_integral_sub_le_of_iIndepFun {X : ℕ → Ω → ℝ}
     (h_indep : iIndepFun X μ) (hXm : ∀ n, AEMeasurable (X n) μ) {l u : ℝ}

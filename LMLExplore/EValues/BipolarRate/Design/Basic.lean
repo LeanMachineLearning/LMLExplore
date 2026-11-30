@@ -52,7 +52,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.measurePreserving_designLaw_row`: the row of a source `a` in the table of a
   design `n` has the law of `n a` independent observations of `μ a`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
-* `ProbabilityTheory.designRate_empty`: the rate of the designs against no instance is `⊤`.
+* `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
+  family of sources with probability measures `μ a` is `⊤`.
 * `ProbabilityTheory.exists_lt_designRate_one_lt_mul`: for `b > 1 / D*`, there is a real `D` with
   `0 ≤ D < D*` and `1 < D b`.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
@@ -245,7 +246,8 @@ lemma designValue_div_le_designRate (μ : α → Measure 𝓧) (Λ : Set (α →
     (n : α → ℕ) : designValue μ Λ n / ((∑ a, n a : ℕ) : EReal) ≤ designRate μ Λ :=
   le_iSup (fun n : α → ℕ ↦ designValue μ Λ n / ((∑ a, n a : ℕ) : EReal)) n
 
-/-- Against no instance, the rate of the designs is infinite. -/
+/-- Against no instance, the rate of the designs of a nonempty family of sources with probability
+measures `μ a` is `⊤`. -/
 @[simp]
 theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] :
     designRate μ ∅ = ⊤ := by

@@ -116,8 +116,8 @@ theorem expertValue_def (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) → �
     task.expertValue S g θ = (∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S) / (∑ a, S a : ℕ) :=
   (rfl)
 
-/-- The value of `g` at `θ`, times the number `∑ a, S a` of observations of the table, is the mean
-of `g` under the law of the table at `θ`. -/
+/-- For a shape `S ≠ 0`, the value of `g` at `θ`, times the number `∑ a, S a` of observations of the
+table, is the mean of `g` under the law of the table at `θ`. -/
 theorem sum_mul_expertValue {S : α → ℕ} (hS : S ≠ 0) (g : ((Σ a, Fin (S a)) → 𝓨) → ℝ) (θ : Θ) :
     (∑ a, S a : ℕ) * task.expertValue S g θ = ∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S := by
   have hN : 0 < ∑ a, S a := Fintype.sum_pos (pos_iff_ne_zero.2 hS)

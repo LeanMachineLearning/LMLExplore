@@ -42,7 +42,7 @@ summability.
 
 * `DesignLearning.exploitSum S c g t k y`: the sum of the values of the selected expert of round `t`
   on its first `k` exploitation blocks.
-* `DesignLearning.IsGoodRound task S c g θ η t y`: round `t` is good.
+* `DesignLearning.IsGoodRound S c g task θ η t y`: round `t` is good.
 
 ## Main statements
 
@@ -196,8 +196,8 @@ variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableS
 /-! ### The deviations of a round -/
 
 omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
-/-- The mean of the value of an expert on one of i.i.d. blocks is its value at `θ` times the size of
-the block. -/
+/-- The mean of the value of an expert `e` with `S e ≠ 0` on one of i.i.d. blocks is its value at
+`θ` times the size of the block. -/
 private lemma integral_infinitePi_designLaw {e : ℕ} (hge : Measurable (g e)) (hS : S e ≠ 0)
     (l : ℕ) : ∫ z : ℕ → _, g e (z l) ∂Measure.infinitePi
         (fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e)) =
