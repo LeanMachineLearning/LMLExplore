@@ -124,13 +124,6 @@ structure DeterminesDesignRate (j : ℕ → ℐ) (S : ℕ → α → ℕ)
   iSup_eq : ⨆ (e : ℕ) (_ : j e = i), (task.expertValue (S e) (g e) θ : EReal) =
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)
 
-omit [Fintype α] in
-/-- The laws of the arms at the models of a set `s` are probability measures. -/
-theorem isProbabilityMeasure_of_mem_image (s : Set Θ) :
-    ∀ ν ∈ (fun θ' a ↦ task.ν θ' a) '' s, ∀ a, IsProbabilityMeasure (ν a) := by
-  rintro _ ⟨θ', -, rfl⟩ a
-  infer_instance
-
 /-- The laws of the tables of a design `n` at the models of a set `s` have mass at most `1`. -/
 theorem designLaw_univ_le_one_of_mem_image (s : Set Θ) (n : α → ℕ) :
     ∀ P ∈ (fun ν ↦ designLaw ν n) '' ((fun θ' a ↦ task.ν θ' a) '' s), P Set.univ ≤ 1 := by

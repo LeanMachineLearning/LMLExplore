@@ -108,6 +108,12 @@ variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measurable
 
 instance (θ : Θ) : IsMarkovKernel (task.ν θ) := task.isMarkovKernel_ν θ
 
+/-- The laws of the arms at the models of a set `s` are probability measures. -/
+theorem isProbabilityMeasure_of_mem_image (s : Set Θ) :
+    ∀ ν ∈ (fun θ' a ↦ task.ν θ' a) '' s, ∀ a, IsProbabilityMeasure (ν a) := by
+  rintro _ ⟨θ', -, rfl⟩ a
+  infer_instance
+
 /-! ### Alternatives and answer sets -/
 
 /-- The alternatives `¬i` to the answer `i`: the admissible models for which `i` is not a correct

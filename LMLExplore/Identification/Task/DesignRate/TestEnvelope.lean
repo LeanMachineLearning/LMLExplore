@@ -74,9 +74,8 @@ theorem designRate_eq_answerValue_of_testEnvelope_eq (hGm : ∀ a, ∀ g ∈ G a
           (fun a ↦ (w a).toNNReal)) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
       (task.answerValue θ i : EReal) := by
-  rw [designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq (by
-    rintro _ ⟨θ', -, rfl⟩ a
-    infer_instance) hGm (by
+  rw [designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq
+    (task.isProbabilityMeasure_of_mem_image _) hGm (by
     rintro _ ⟨θ', hθ', rfl⟩ a g hg
     exact hGi θ' hθ' a g hg) h, task.iSup_weightedKLInf_eq_answerValue θ i]
 

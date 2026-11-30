@@ -66,9 +66,8 @@ laws of the arms at the alternatives to the answer `i` is the value
 theorem designRate_eq_answerValue_of_finite [Finite 𝓨] (θ : Θ) (i : ℐ) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) =
       (task.answerValue θ i : EReal) := by
-  rw [designRate_eq_iSup_weightedKLInf_of_finite _ (by
-    rintro _ ⟨θ', -, rfl⟩ a
-    infer_instance), task.iSup_weightedKLInf_eq_answerValue θ i]
+  rw [designRate_eq_iSup_weightedKLInf_of_finite _ (task.isProbabilityMeasure_of_mem_image _),
+    task.iSup_weightedKLInf_eq_answerValue θ i]
 
 /-- **`D* = 1 / T*` on a finite alphabet.** If the observations take finitely many values, then
 for a model `θ` with the single correct answer `i`, the rate of the designs against the laws of

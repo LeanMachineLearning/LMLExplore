@@ -43,6 +43,9 @@ monotone on each side of `μ`, it makes `dbar` continuous on (closure of the mea
   `μ` at a mean `x` is `d(x, μ)`.
 * `LMLExplore.rateFunction_eq_ofReal_expFamilyDiv`: the rate function of `T` under a probability
   measure `ρ` itself, at a mean `x`, is the divergence `d(x, ψ'(0))` to the mean of `ρ`.
+* `MeasureTheory.Measure.klDiv_expFamily_natParam_integral_le_klDiv`: among the probability measures
+  under which `T` is integrable with a given mean of the family, the member of that mean minimizes
+  the relative entropy to every member `ρ_η`.
 * `MeasureTheory.Measure.expFamilyRate_eq_ofReal_expFamilyDiv`: `dbar = d` on the means.
 * `MeasureTheory.Measure.expFamilyRate_eq_iSup`: `dbar(x, μ)` as a supremum over the natural
   parameters of `ρ`.
@@ -78,7 +81,18 @@ monotone on each side of `μ`, it makes `dbar` continuous on (closure of the mea
 The last statement is adapted from the formalization Degenne2023Existence
 (`github.com/RemyDegenne/Degenne2023Existence`, file
 `Degenne2023Existence/ForLMLExplore/Probability/Distributions/ExponentialFamily/RateFunction.lean`,
-commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0).
+commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0). The theorem
+`klDiv_expFamily_natParam_integral_le_klDiv` is adapted from the lemma
+`ofReal_expFamilyDiv_le_klDiv` of `EValuesResearch/Results/DesignExpFamily.lean` (commit `cb8238f`)
+in the paper project `RemyDegenne/evalues_research`, a step of [EVR26, Note 55, Corollary 10], with
+every natural parameter and a proof through the rate function.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
+  with one procedure*, Corollary 10.
 -/
 
 public section
@@ -141,7 +155,22 @@ open LMLExplore Filter
 
 open scoped Topology
 
-variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {x μ q : ℝ}
+variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {η x μ q : ℝ}
+
+/-! ### The relative entropy from a law to a member of the family -/
+
+/-- **The member of a given mean minimizes the relative entropy to a member.** For a probability
+measure `Q` under which the statistic `T` is integrable, with a mean of the family as mean, and a
+member `ρ_η` of the family, the relative entropy from `Q` to `ρ_η` is at least that from the member
+of the mean of `T` under `Q`. When `ρ_η` is the member of mean `μ`, the latter is the divergence
+`d(∫ T dQ, μ)` (`klDiv_expFamily_natParam`). -/
+theorem klDiv_expFamily_natParam_integral_le_klDiv {Q : Measure 𝓧} [IsProbabilityMeasure Q]
+    (hT : Integrable T Q) (hQ : ∫ y, T y ∂Q ∈ ρ.expFamilyMeans T)
+    (hη : η ∈ integrableExpSet T ρ) :
+    klDiv (ρ.expFamily T (ρ.natParam T (∫ y, T y ∂Q))) (ρ.expFamily T η) ≤
+      klDiv Q (ρ.expFamily T η) := by
+  rw [← rateFunction_expFamily hη hQ]
+  exact rateFunction_integral_le_klDiv hT
 
 /-! ### The divergence extended to every level -/
 

@@ -10,6 +10,7 @@ public import LMLExplore.Topology.Semicontinuity.Berge
 public import LMLExplore.Topology.Semicontinuity.Hemicontinuity
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 public import Mathlib.Topology.UniformSpace.HeineCantor
+import LMLExplore.Topology.Semicontinuity.ENNReal
 
 /-!
 # Continuity of the value of the pure exploration game
@@ -67,6 +68,9 @@ the optimal allocations at nearby models converge to it.
 * `IdentTask.upperSemicontinuousOn_biInf_cost`, `IdentTask.upperSemicontinuous_altCost`,
   `IdentTask.measurable_altCost`: upper semicontinuity, and measurability, of the cost of a set of
   alternatives in the model and the allocation.
+* `IdentTask.lowerSemicontinuousWithinAt_altCost_of_forall_mem_simplex`: if the cost of the
+  alternatives is lower semicontinuous in the model for every allocation of the simplex, then it
+  is for every vector of nonnegative weights.
 * `IdentTask.continuousOn_biInf_cost_of_isCompact`, `IdentTask.continuousOn_altCost_of_isCompact`:
   joint continuity of the cost of alternatives contained in a compact set [DK19, Lemma 24].
 * `IdentTask.continuousOn_biInf_cost_pi`, `IdentTask.continuousOn_altCost_pi`: joint continuity of
@@ -174,6 +178,27 @@ theorem measurable_altCost [MeasurableSpace Θ] [OpensMeasurableSpace (Θ × (α
     (h_top : ∀ θ' ∈ task.alt i, ∀ θ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞) :
     Measurable fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i :=
   (task.upperSemicontinuous_altCost h h_top).measurable
+
+/-- **Lower semicontinuity of the cost of the alternatives beyond the simplex.** If
+`θ' ↦ D(θ', v, ¬i)` is lower semicontinuous at `θ` within `s` for every allocation `v` of the
+simplex, then `θ' ↦ D(θ', w, ¬i)` is lower semicontinuous at `θ` within `s` for every vector `w` of
+nonnegative weights. -/
+theorem lowerSemicontinuousWithinAt_altCost_of_forall_mem_simplex
+    (h : ∀ v ∈ simplex α, LowerSemicontinuousWithinAt (fun θ' ↦ task.altCost θ' v i) s θ)
+    (hw : 0 ≤ w) : LowerSemicontinuousWithinAt (fun θ' ↦ task.altCost θ' w i) s θ := by
+  rcases eq_or_ne w 0 with rfl | hw0
+  · -- the cost at `w = 0` does not depend on the model
+    simpa only [altCost_def, cost_zero] using lowerSemicontinuousWithinAt_const
+  -- otherwise `w = c • v`, with `c` the sum of `w` and `v = |w| / c` in the simplex
+  have hpos : 0 < ∑ a, |w a| :=
+    (Finset.sum_nonneg fun a _ ↦ abs_nonneg (w a)).lt_of_ne' (sum_abs_ne_zero hw0)
+  have hc : (∑ a, |w a|).toNNReal ≠ 0 := (Real.toNNReal_pos.2 hpos).ne'
+  have hwv : w = (∑ a, |w a|).toNNReal • fun a ↦ |w a| / ∑ b, |w b| := by
+    ext a
+    simp [NNReal.smul_def, hpos.le, mul_div_cancel₀ _ hpos.ne', abs_of_nonneg (hw a)]
+  rw [hwv]
+  simp only [task.altCost_smul hc, ENNReal.smul_def, smul_eq_mul]
+  exact (h _ (abs_div_sum_abs_mem_simplex hw0)).ennreal_const_mul ENNReal.coe_ne_top
 
 /-- Upper semicontinuity of the cost of a set of alternatives for real divergences
 `KL(ν_a(θ), ν_a(θ')) = k a θ θ'`, continuous in `θ ∈ s` for every `θ' ∈ A`. -/

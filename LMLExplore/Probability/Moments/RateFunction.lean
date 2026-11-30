@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Convex.Integral
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Moments.Basic
 public import Mathlib.Probability.Moments.IntegrableExpMul
@@ -14,6 +15,7 @@ public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Probability.Moments.IntegrableExpMul
 public import LMLExplore.Probability.Moments.MGF.Dominated
 public import TauCeti.Analysis.Convex.Conjugate
+import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
 # The Cramér rate function
@@ -35,6 +37,8 @@ The rate function is convex and lower semicontinuous. For a probability measure 
 mean only the nonnegative parameters matter, below it only the nonpositive ones. If `X ≤ x`
 almost surely, then `I(x) = -log P(X = x)`, which is `+∞` when `P(X = x) = 0`: the rate function is
 infinite beyond the essential supremum of `X`, and symmetrically below its essential infimum.
+By the Donsker–Varadhan inequality, the relative entropy `KL(Q, P)` from a probability measure `Q`
+under which `X` is integrable with mean `x` to a probability measure `P` is at least `I(x)`.
 
 ## Main definitions
 
@@ -60,6 +64,9 @@ infinite beyond the essential supremum of `X`, and symmetrically below its essen
   and lower semicontinuous.
 * `LMLExplore.mul_integral_le_cgf`: Jensen's inequality `t E[X] ≤ cgf X P t`.
 * `LMLExplore.rateFunction_integral`: the rate function vanishes at the mean.
+* `LMLExplore.rateFunction_integral_le_klDiv`: for `P` a probability measure or zero, the rate
+  function of `X` under `P` at the mean of `X` under a probability measure `Q` under which `X` is
+  integrable is at most the relative entropy `KL(Q, P)`.
 * `LMLExplore.rateFunction_eq_iSup_nonneg`, `LMLExplore.rateFunction_eq_iSup_nonpos`: above the
   mean it is the supremum over the nonnegative parameters, below the mean over the nonpositive
   ones.
@@ -83,7 +90,7 @@ infinite beyond the essential supremum of `X`, and symmetrically below its essen
 
 public section
 
-open MeasureTheory ProbabilityTheory Real Set Filter
+open MeasureTheory ProbabilityTheory InformationTheory Real Set Filter
 
 open scoped ENNReal NNReal Topology
 
@@ -297,6 +304,20 @@ theorem rateFunction_integral [IsProbabilityMeasure P] (hX : Integrable X P) :
     rateFunction X P P[X] = 0 := by
   refine le_antisymm ((rateFunction_le_iff).2 fun t ht ↦ ?_) zero_le
   rw [ofReal_mul_sub_cgf_eq_zero_of_integral_le hX ht (by simp)]
+
+/-- **The rate function at the mean of a law is at most its relative entropy.** For `P` a
+probability measure or zero, and a probability measure `Q` under which `X` is integrable, the rate
+function `I` of `X` under `P` satisfies `I(E_Q[X]) ≤ KL(Q, P)`, whether or not `Q` is absolutely
+continuous with respect to `P`. -/
+theorem rateFunction_integral_le_klDiv [IsZeroOrProbabilityMeasure P] {Q : Measure Ω}
+    [IsProbabilityMeasure Q] (hX : Integrable X Q) : rateFunction X P Q[X] ≤ klDiv Q P := by
+  rcases eq_zero_or_isProbabilityMeasure P with rfl | _
+  · simp
+  refine rateFunction_le_iff.2 fun t ht ↦ ?_
+  -- the Donsker–Varadhan inequality for the function `t X`
+  rw [cgf, mgf, ← integral_const_mul]
+  exact TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv (hX.const_mul t)
+    (integrable_of_mem_integrableExpSet ht)
 
 /-- Above the mean, the rate function is the supremum over the nonnegative parameters. -/
 theorem rateFunction_eq_iSup_nonneg [IsProbabilityMeasure P] (hX : Integrable X P)
