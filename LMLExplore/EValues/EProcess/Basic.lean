@@ -91,8 +91,10 @@ e-processes, so that thresholding an e-process at `α⁻¹` is a level-`α` sequ
   `ProbabilityTheory.IsEProcess.exists_isTestMartingale_ae_le`: an e-process is dominated by a
   test supermartingale and by a test martingale with initial expectation `1` under each member of
   the null.
-* `ProbabilityTheory.IsEProcess.isEVar_stoppedValueLimsup`: the value of an e-process at every
-  stopping time with values in `WithTop ℕ` is an e-variable.
+* `ProbabilityTheory.IsEProcess.isEVar_stoppedValueLimsup`,
+  `ProbabilityTheory.IsEProcess.isEVar_stoppedValueLimsup_singleton`: the value of an e-process at
+  every stopping time with values in `WithTop ℕ` is an e-variable, for the null and for each of its
+  probability measures.
 * `ProbabilityTheory.IsEProcess.measure_exists_le_le`,
   `ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
   `ProbabilityTheory.IsEProcess.measure_inv_le_stoppedValueLimsup_le`: Ville's inequality for
@@ -464,6 +466,15 @@ theorem IsEProcess.isEVar_stoppedValueLimsup (hS : ∀ P ∈ S, IsProbabilityMea
       have h := ((isEProcess_tfae hS hE.adapted).out 1 3).1 hE
       exact h τ hτ P hP⟩
 
+/-- The value at every stopping time with values in `WithTop ℕ` of an e-process is an e-variable
+for each simple null `{P}` with `P` a probability measure of the null, with the value
+`stoppedValueLimsup E τ`, the `limsup` of `E`, where the stopping time is infinite. -/
+theorem IsEProcess.isEVar_stoppedValueLimsup_singleton (hE : IsEProcess E ℱ S) (hP : P ∈ S)
+    [IsProbabilityMeasure P] {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) :
+    IsEVar (stoppedValueLimsup E τ) {P} :=
+  (hE.anti_set (singleton_subset_iff.2 hP)).isEVar_stoppedValueLimsup
+    (fun _ hQ ↦ by rw [mem_singleton_iff.1 hQ]; infer_instance) hτ
+
 /-- **Ville's inequality for e-processes**, at level `α` [RW, Fact 7.6]. Under every probability
 measure of the null, the sequential test that rejects as soon as an e-process reaches `α⁻¹` has
 type I error at most `α`, uniformly over time. -/
@@ -497,7 +508,6 @@ the stopping time is infinite. -/
 theorem IsEProcess.measure_inv_le_stoppedValueLimsup_le (hE : IsEProcess E ℱ S) (hP : P ∈ S)
     [IsProbabilityMeasure P] {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (α : ℝ≥0∞) :
     P {ω | α⁻¹ ≤ stoppedValueLimsup E τ ω} ≤ α :=
-  ((hE.anti_set (singleton_subset_iff.2 hP)).isEVar_stoppedValueLimsup
-    (fun _ hQ ↦ (mem_singleton_iff.1 hQ) ▸ ‹_›) hτ).measure_inv_le_le (mem_singleton P) α
+  (hE.isEVar_stoppedValueLimsup_singleton hP hτ).measure_inv_le_le (mem_singleton P) α
 
 end ProbabilityTheory

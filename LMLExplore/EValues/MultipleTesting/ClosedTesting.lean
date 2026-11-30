@@ -327,8 +327,8 @@ theorem isFamilyWiseValid_adjustedEValue_stoppedValueLimsup
     IsFamilyWiseValid (adjustedEValue fun S ↦ stoppedValueLimsup (e S) τ) H :=
   isFamilyWiseValid_adjustedEValue
     (fun S hS ↦ measurable_stoppedValueLimsup (he S hS).measurable hτ.measurable')
-    fun P _ hN ↦ ((isEProcess_singleton_trueNulls he P hN).isEVar_stoppedValueLimsup
-      (fun _ hQ ↦ (Set.mem_singleton_iff.1 hQ) ▸ ‹_›) hτ).lintegral_le_one (Set.mem_singleton P)
+    fun P _ hN ↦ ((isEProcess_singleton_trueNulls he P hN).isEVar_stoppedValueLimsup_singleton
+      (Set.mem_singleton P) hτ).lintegral_le_one (Set.mem_singleton P)
 
 /-- **Uniform control in time of the family-wise error rate** [HL25, Theorem 2.5]: for
 e-processes `e S` for the intersections of the nulls of the nonempty sets `S`, in a common
