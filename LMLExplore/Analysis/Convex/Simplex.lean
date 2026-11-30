@@ -95,6 +95,8 @@ supported distributions, not a subset of `α → ℝ`.
   vector `u`, the vector `|u| / ‖u‖₁` lies in the simplex, and it is the unique minimizer of
   `w ↦ ∑ a, u a² / w a` on the vectors of the simplex that are positive where `u` does not
   vanish, with minimum `‖u‖₁²`.
+* `LMLExplore.exists_mem_simplex_eq_smul_toNNReal`: a nonzero vector of nonnegative reals is a
+  nonzero multiple of a vector of the simplex.
 * `LMLExplore.iSup_simplex_ofReal_dotProduct`: the supremum of `w ↦ w ⬝ᵥ y` over the simplex is
   the supremum of the entries of `y`, in `ℝ≥0∞`.
 * `LMLExplore.convex_setOf_nonneg_support_subset_sum_eq_one`: the finitely supported probability
@@ -554,6 +556,15 @@ lemma abs_div_sum_abs_mem_simplex (hu : u ≠ 0) :
     (fun a ↦ |u a| / ∑ b, |u b|) ∈ simplex α := by
   refine ⟨fun a ↦ div_nonneg (abs_nonneg _) (Finset.sum_nonneg fun b _ ↦ abs_nonneg _), ?_⟩
   rw [← Finset.sum_div, div_self (sum_abs_ne_zero hu)]
+
+/-- A nonzero vector `x` of nonnegative reals is a nonzero multiple of a vector of the simplex. -/
+lemma exists_mem_simplex_eq_smul_toNNReal {x : α → NNReal} (hx : x ≠ 0) :
+    ∃ w ∈ simplex α, ∃ t : NNReal, t ≠ 0 ∧ x = t • fun a ↦ (w a).toNNReal := by
+  have ht : ∑ a, x a ≠ 0 := fun h ↦ hx <| by simpa [funext_iff] using h
+  refine ⟨fun a ↦ (x a / ∑ b, x b : NNReal), mem_simplex_iff.2 ⟨fun a ↦ by positivity, ?_⟩,
+    ∑ a, x a, ht, funext fun a ↦ ?_⟩
+  · rw [← NNReal.coe_sum, ← Finset.sum_div, div_self ht, NNReal.coe_one]
+  · rw [Pi.smul_apply, smul_eq_mul, Real.toNNReal_coe, mul_div_cancel₀ _ ht]
 
 /-- The identity `∑ a, (|u a| - ‖u‖₁ w a)² / w a = ∑ a, u a² / w a - ‖u‖₁²` for a vector `w` of the
 simplex that is positive where `u` does not vanish: its left-hand side is nonnegative and, for
