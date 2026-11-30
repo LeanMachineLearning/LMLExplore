@@ -261,15 +261,10 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
   -- from the time `G` on, the product is infinite, at every rate
   have hlim := limsup_lintegral_hittingAfter_div_log_le
     (E := fun n ω ↦ ∏ k ∈ Finset.range n, X k ω) (Q := μ) (L := ⊤)
-    fun c _ _ ↦ ⟨fun ω ↦ (G ω).untopA, ne_top_of_le_ne_top hGint (lintegral_mono fun ω ↦ ?_), ?_⟩
+    fun c _ _ ↦ ⟨fun ω ↦ (G ω).untopA, ne_top_of_le_ne_top hGint (lintegral_mono fun ω ↦
+      WithTop.natCast_untopA_le_toENNReal (G ω)), ?_⟩
   · rw [EReal.toENNReal_top, ENNReal.inv_top] at hlim
     exact tendsto_of_le_liminf_of_limsup_le bot_le hlim
-  · by_cases hG : G ω = ⊤
-    · exact le_top.trans_eq (by rw [hG]; exact ENat.toENNReal_top.symm)
-    obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hG
-    dsimp only
-    rw [hn, WithTop.untopA_natCast]
-    exact (ENat.toENNReal_coe n).ge
   · filter_upwards [hGfin, hX0] with ω hG hω0 k hk
     -- some factor before `G ω` is infinite, and the others are nonzero
     have hmem : (1 : ℝ) ≤ ∑ j ∈ Finset.range (G ω).untopA, z (X j ω) :=

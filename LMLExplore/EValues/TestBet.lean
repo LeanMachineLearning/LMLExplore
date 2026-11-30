@@ -42,10 +42,18 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
   `∫⁻ φ ∂P ≤ p`, the bet on `φ ≤ 1` has expectation at most `1`, for `0 < p ≤ q ≤ 1` and `p < 1`.
 * `ProbabilityTheory.IsTest.isEVar_testBet`: the bet on a test of level `p` for a null of
   measures of mass at most `1` is an e-variable for that null.
-* `ProbabilityTheory.klBer_le_eintegral_log_testBet`: under a probability measure `Q` with
-  `q ≤ ∫⁻ φ ∂Q`, the expected logarithm of the bet on `φ ≤ 1` is at least `kl(q, p)`.
+* `ProbabilityTheory.mul_log_add_mul_log_le_eintegral_log_testBet`,
+  `ProbabilityTheory.klBer_le_eintegral_log_testBet`: under a probability measure `Q` with
+  `r ≤ ∫⁻ φ ∂Q`, the expected logarithm of the bet on `φ ≤ 1` is at least
+  `r log (q / p) + (1 - r) log ((1 - q) / (1 - p))`, which is `kl(q, p)` for `r = q`.
 * `ProbabilityTheory.IsTest.klBer_le_maxEPower`: if `φ` is a test of level `p` for `S` and of power
   at least `q` under `Q`, then `kl(q, p)` is at most the largest e-power of `S` under `Q`.
+
+## Implementation notes
+
+`ProbabilityTheory.testBet_mem_Icc` is adapted from `testBet_mem` in
+`EValuesResearch/Results/DesignExpertsIff.lean` (commit `cb8238f`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of this file.
 
 ## References
 
@@ -181,13 +189,26 @@ private lemma testBet_payoffs_mix (hp : 0 < p) (hpq : p ≤ q) (hq : q < 1) {f :
     (sub_nonneg.2 hf1) (by ring)
   simpa only [smul_eq_mul, mul_comm f, mul_comm (1 - f)] using h
 
-/-- **The expected logarithm of the bet on a test.** Under a probability measure `Q` with
-`q ≤ ∫⁻ φ ∂Q`, the expected logarithm of the bet on `φ ≤ 1` is at least the binary relative entropy
-`kl(q, p)`, for `0 < p ≤ q < 1`. -/
-theorem klBer_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
-    (hφ : Measurable φ) (hφ1 : ∀ ω, φ ω ≤ 1) (hp : 0 < p) (hpq : p ≤ q) (hq : q < 1)
-    (hQφ : ENNReal.ofReal q ≤ ∫⁻ ω, φ ω ∂Q) :
-    (klBer q p : EReal) ≤ ∫ᵉ ω, ENNReal.log (testBet p q φ ω) ∂Q := by
+/-- Where `φ ≤ 1`, the bet on `φ` lies between its two payoffs `(1 - q) / (1 - p)` and `q / p`,
+for `0 < p ≤ q ≤ 1` and `p < 1`. -/
+lemma testBet_mem_Icc (hp : p ∈ Ioo 0 1) (hpq : p ≤ q) (hq : q ≤ 1) {ω : Ω} (hφ1 : φ ω ≤ 1) :
+    testBet p q φ ω ∈ Icc (ENNReal.ofReal ((1 - q) / (1 - p))) (ENNReal.ofReal (q / p)) := by
+  obtain ⟨hb0, hb1, ha1, -⟩ := testBet_payoffs hp hpq hq
+  have hf0 : 0 ≤ (φ ω).toReal := ENNReal.toReal_nonneg
+  have hf1 : (φ ω).toReal ≤ 1 := ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hφ1)
+  rw [testBet_eq_ofReal hφ1 (hb0.trans (hb1.trans ha1)) hb0]
+  exact ⟨ENNReal.ofReal_le_ofReal (by nlinarith [hb1.trans ha1]),
+    ENNReal.ofReal_le_ofReal (by nlinarith [hb1.trans ha1])⟩
+
+/-- **The expected logarithm of the bet on a test of given power.** Under a probability measure
+`Q` with `r ≤ ∫⁻ φ ∂Q`, the expected logarithm of the bet on `φ ≤ 1` is at least
+`r log (q / p) + (1 - r) log ((1 - q) / (1 - p))`, for `0 < p ≤ q < 1`. For `r = q` this is the
+binary relative entropy `kl(q, p)` (`ProbabilityTheory.klBer_le_eintegral_log_testBet`). -/
+theorem mul_log_add_mul_log_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
+    (hφ : Measurable φ) (hφ1 : ∀ ω, φ ω ≤ 1) (hp : 0 < p) (hpq : p ≤ q) (hq : q < 1) {r : ℝ}
+    (hQφ : ENNReal.ofReal r ≤ ∫⁻ ω, φ ω ∂Q) :
+    ((r * Real.log (q / p) + (1 - r) * Real.log ((1 - q) / (1 - p)) : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (testBet p q φ ω) ∂Q := by
   have hp' : p ∈ Ioo 0 1 := ⟨hp, hpq.trans_lt hq⟩
   obtain ⟨hb0, hb1, ha1, -⟩ := testBet_payoffs hp' hpq hq.le
   set a := q / p
@@ -209,11 +230,11 @@ theorem klBer_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
       (ae_of_all _ fun ω ↦ ⟨Real.log_le_log hb (hg ω).1, Real.log_le_log (hg0 ω) (hg ω).2.1⟩)
   have hf_int : Integrable f Q :=
     Integrable.of_mem_Icc 0 1 hfm.aemeasurable (ae_of_all _ fun ω ↦ ⟨hf0 ω, hf1 ω⟩)
-  -- the power `F = ∫ f ∂Q` of the test is at least `q`
+  -- the power `F = ∫ f ∂Q` of the test is at least `r`
   set F := ∫ ω, f ω ∂Q
   have hFeq : F = (∫⁻ ω, φ ω ∂Q).toReal :=
     integral_toReal hφ.aemeasurable (ae_of_all _ fun ω ↦ (hφ1 ω).trans_lt ENNReal.one_lt_top)
-  have hF : q ≤ F := by
+  have hF : r ≤ F := by
     rw [hFeq]
     exact (ENNReal.ofReal_le_iff_le_toReal (ne_top_of_le_ne_top ENNReal.one_ne_top
       ((lintegral_mono hφ1).trans_eq (by simp)))).1 hQφ
@@ -226,18 +247,27 @@ theorem klBer_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
     rw [this, integral_add (integrable_const _) (hf_int.mul_const _), integral_const,
       integral_mul_const, probReal_univ, one_smul]
     ring
+  simp_rw [hbet, ENNReal.log_ofReal_of_pos (hg0 _)]
+  rw [eintegral_eq_integral hlog_int, EReal.coe_le_coe_iff]
+  -- `r L₁ + (1 - r) L₀ ≤ F L₁ + (1 - F) L₀ ≤ ∫ log g ∂Q`, since `F ≥ r` and `L₀ ≤ L₁`
+  refine le_trans ?_ (hmean.symm.trans_le (integral_mono ((hf_int.mul_const L₁).add
+    (((integrable_const 1).sub hf_int).mul_const L₀)) hlog_int fun ω ↦ (hg ω).2.2))
+  nlinarith [mul_nonneg (sub_nonneg.2 hF) (sub_nonneg.2 hL)]
+
+/-- **The expected logarithm of the bet on a test.** Under a probability measure `Q` with
+`q ≤ ∫⁻ φ ∂Q`, the expected logarithm of the bet on `φ ≤ 1` is at least the binary relative entropy
+`kl(q, p)`, for `0 < p ≤ q < 1`. -/
+theorem klBer_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
+    (hφ : Measurable φ) (hφ1 : ∀ ω, φ ω ≤ 1) (hp : 0 < p) (hpq : p ≤ q) (hq : q < 1)
+    (hQφ : ENNReal.ofReal q ≤ ∫⁻ ω, φ ω ∂Q) :
+    (klBer q p : EReal) ≤ ∫ᵉ ω, ENNReal.log (testBet p q φ ω) ∂Q := by
+  have hp' : p ∈ Ioo 0 1 := ⟨hp, hpq.trans_lt hq⟩
   have hpq' : p ∈ Icc 0 1 := ⟨hp.le, hp'.2.le⟩
   have hq' : q ∈ Icc 0 1 := ⟨hp.le.trans hpq, hq.le⟩
-  simp_rw [hbet, ENNReal.log_ofReal_of_pos (hg0 _)]
-  rw [eintegral_eq_integral hlog_int, klBer_eq_ofReal_klBerReal hq' hpq' (klBer_ne_top hp'),
-    EReal.coe_ennreal_ofReal, EReal.coe_le_coe_iff]
-  -- `kl(q, p) = q L₁ + (1 - q) L₀ ≤ F L₁ + (1 - F) L₀ ≤ ∫ log g ∂Q`, since `F ≥ q` and `L₀ ≤ L₁`
-  have h : InformationTheory.klBerReal q p ≤ ∫ ω, Real.log (g ω) ∂Q := by
-    refine le_trans ?_ (hmean.symm.trans_le (integral_mono ((hf_int.mul_const L₁).add
-      (((integrable_const 1).sub hf_int).mul_const L₀)) hlog_int fun ω ↦ (hg ω).2.2))
-    rw [InformationTheory.klBerReal_apply]
-    nlinarith [mul_nonneg (sub_nonneg.2 hF) (sub_nonneg.2 hL)]
-  exact max_le h ((klBerReal_nonneg_of_klBer_ne_top hq' hpq' (klBer_ne_top hp')).trans h)
+  rw [klBer_eq_ofReal_klBerReal hq' hpq' (klBer_ne_top hp'), EReal.coe_ennreal_ofReal,
+    max_eq_left (klBerReal_nonneg_of_klBer_ne_top hq' hpq' (klBer_ne_top hp')),
+    InformationTheory.klBerReal_apply]
+  exact mul_log_add_mul_log_le_eintegral_log_testBet hφ hφ1 hp hpq hq hQφ
 
 /-- **The binary relative entropy is a lower bound on the largest e-power.** If `φ` is a test of
 level `p` for a null `S` of measures of mass at most `1`, of power at least `q` under a

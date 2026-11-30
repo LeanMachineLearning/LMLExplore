@@ -46,6 +46,10 @@ two facts on which the lower bounds on the sample complexity rest.
   `IdentTask.IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le`: an algorithm `δ`-correct when
   it stops stops and answers `i` with probability at least `1 - δ` on a model whose only correct
   answer is `i`, if it stops almost surely there, and at most `δ` on every alternative to `i`.
+* `IdentTask.IsDeltaCorrectOnStop.ofReal_one_sub_le_lintegral_indicator_output`,
+  `IdentTask.IsDeltaCorrectOnStop.lintegral_indicator_output_le`: the same bounds on the
+  expectation, under the law of the stopped history, of the probability `A.output h {i}` of the
+  answer `i`, set to `0` outside the stopping rule.
 * `IdentTask.IsDeltaCorrectOnStop.measureReal_stoppingTime_ne_top_and_notMem_of_isRun`,
   `IdentTask.IsDeltaCorrectOnStop.one_sub_le_measureReal_of_isRun`: the properties for every run.
 * `IdentTask.IsDeltaCorrectOnStop.mono`, `IdentTask.IsDeltaCorrectOnStop.restrict`,
@@ -188,6 +192,17 @@ lemma IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le (h : task.IsDeltaCor
   (isDeltaCorrectOnStop_iff.1 h θ (task.mem_alt_iff.1 hθ).1).trans' <|
     measureReal_mono fun p hp ↦ ⟨hp.1, hp.2 ▸ (task.mem_alt_iff.1 hθ).2⟩
 
+/-- On every alternative to the answer `i`, the probability `A.output x {i}` that an algorithm
+`δ`-correct when it stops answers `i` after the stopped history `x`, set to `0` outside the
+stopping rule, has expectation at most `δ` under the law of the stopped history. -/
+lemma IsDeltaCorrectOnStop.lintegral_indicator_output_le [MeasurableSingletonClass ℐ]
+    (h : task.IsDeltaCorrectOnStop A δ) (hθ : θ ∈ task.alt i) :
+    ∫⁻ x, A.stopSet.indicator (fun x ↦ A.output x {i}) x
+      ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet ≤ ENNReal.ofReal δ := by
+  have hle := h.measureReal_histOutputMeasure_le hθ
+  rw [lintegral_indicator_output_eq_histOutputMeasure]
+  exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) (measureReal_nonneg.trans hle)).2 hle
+
 /-- If `i` is the only correct answer of an admissible model `θ` on which it stops almost surely,
 an algorithm `δ`-correct when it stops stops and answers `i` on `θ` with probability at least
 `1 - δ`. -/
@@ -198,6 +213,18 @@ lemma IsDeltaCorrectOnStop.one_sub_le_measureReal_histOutputMeasure
       {p | p.1 ∈ A.stopSet ∧ p.2 = i} := by
   simpa [hi] using Identification.IsDeltaCorrectOnStop.one_sub_le_measureReal_histOutputMeasure
     (θ := ⟨θ, hθ⟩) h h_stop
+
+/-- If `i` is the only correct answer of an admissible model `θ` on which it stops almost surely,
+the probability `A.output x {i}` that an algorithm `δ`-correct when it stops answers `i` after the
+stopped history `x`, set to `0` outside the stopping rule, has expectation at least `1 - δ` under
+the law of the stopped history on `θ`. -/
+lemma IsDeltaCorrectOnStop.ofReal_one_sub_le_lintegral_indicator_output
+    [MeasurableSingletonClass ℐ] (h : task.IsDeltaCorrectOnStop A δ) (hθ : θ ∈ task.M)
+    (hi : task.correct θ = {i}) (h_stop : StopsAS A (Environment.bandit (task.ν θ))) :
+    ENNReal.ofReal (1 - δ) ≤ ∫⁻ x, A.stopSet.indicator (fun x ↦ A.output x {i}) x
+      ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet := by
+  rw [lintegral_indicator_output_eq_histOutputMeasure]
+  exact ENNReal.ofReal_le_of_le_toReal (h.one_sub_le_measureReal_histOutputMeasure hθ hi h_stop)
 
 /-! ### Runs -/
 
