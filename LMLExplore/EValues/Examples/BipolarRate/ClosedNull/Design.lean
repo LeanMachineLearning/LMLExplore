@@ -15,16 +15,21 @@ import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure
 import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 
 /-!
-# Two sources with the weakly closed null: the rate of the designs below the entropy constant
+# One and two sources with the weakly closed null: the rate of the designs
 
 Let `Q` be a probability measure on `ℕ` that charges every point and, for `j : ℕ`, let
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`, so that the bipolar rate of `Q` against the i.i.d. null of
 the laws `P_j` is `log 2` while `KL(Q, P_j) = ∞` for every `j`
-(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`). Add a second source, with laws on
-`ℕ`: for probability measures `R₁` and `R₂` on `ℕ`, the instance is `μ = (Q, R₁)` and the set of
-instances is `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. Only the second source distinguishes `μ` from
-`(Q, R₂)`, and only the first one distinguishes it from the instances `(P_j, R₁)`
-[EVR26, Note 41, Example 6′].
+(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`).
+
+With one source, of law `Q` for the instance and of the laws `P_j` for the set of instances, the
+rate of the designs is the bipolar rate `D* = log 2`, and the entropy constant is infinite
+[EVR26, Note 41, Example 6].
+
+Add a second source, with laws on `ℕ`: for probability measures `R₁` and `R₂` on `ℕ`, the instance
+is `μ = (Q, R₁)` and the set of instances is `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. Only the second
+source distinguishes `μ` from `(Q, R₂)`, and only the first one distinguishes it from the instances
+`(P_j, R₁)` [EVR26, Note 41, Example 6′].
 
 * The entropy constant `⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`, over the weights
   `w = (w₁, w₂)`, is `k = KL(R₁, R₂)`: for `w₁ > 0` the instances `(P_j, R₁)` are at infinite
@@ -45,6 +50,9 @@ not the rate of the designs [EVR26, Note 41, Example 6′].
 
 In these statements `Q` charges every point, unless stated otherwise.
 
+* `ProbabilityTheory.designRate_cond_dirac_mixtures` and
+  `ProbabilityTheory.iSup_weightedKLInf_cond_dirac_mixtures`: with one source, the rate of the
+  designs is `log 2`, for a probability measure `Q`, and the entropy constant is infinite.
 * `ProbabilityTheory.iSup_weightedKLInf_closedNullTwoSources`: the entropy constant is
   `KL(R₁, R₂)`, for σ-finite measures `Q` and `R₁`.
 * `ProbabilityTheory.instancePointwiseClosure_closedNullTwoSources`: the pointwise closure of `Λ`
@@ -72,7 +80,7 @@ closure of `Λ` adds the instance `(Q / 2, R₁)`, the limit of the instances `(
 [EVR26, Note 41, Example 6′] takes `Q {x} = 2 ^ (-(x + 1))`, the laws `P_j` for `j ≥ 1` and the
 Bernoulli laws, and proves the upper bound on `D*`; here `Q` is any law that charges every point,
 the null is the one of `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`, and the second
-source has any two laws on `ℕ`. The statements and proofs are adapted from
+source has any two laws on `ℕ`. The statements and proofs for two sources are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
@@ -83,7 +91,7 @@ source has any two laws on `ℕ`. The statements and proofs are adapted from
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
-  Example 6′ and Section 8.
+  Examples 6 and 6′ and Section 8.
 -/
 
 public section
@@ -234,6 +242,39 @@ theorem designRate_closedNullTwoSources_lt_iSup_weightedKLInf [IsProbabilityMeas
     EReal.coe_ennreal_lt_coe_ennreal_iff]
   rw [ENNReal.inv_lt_iff_inv_lt, add_comm]
   exact ENNReal.lt_add_right (ENNReal.inv_ne_top.2 (klDiv_eq_zero_iff.not.2 hR)) (by simp)
+
+/-! ### One source -/
+
+section OneSource
+
+variable {α : Type*} [Unique α]
+
+/-- **The rate of the designs of one source** [EVR26, Note 41, Example 6]. If `Q` is a probability
+measure on `ℕ` that charges every point, the rate of the designs of the instance with one source of
+law `Q` against the instances of laws `P_j`, `j : ℕ`, is `log 2`. -/
+theorem designRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) :
+    designRate (fun _ : α ↦ Q) (range fun (j : ℕ) (_ : α) ↦
+      (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = (Real.log 2 : ℝ) := by
+  have hQc (j : ℕ) : Q {j}ᶜ ≠ 0 := fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
+  rw [designRate_unique, ← range_comp]
+  · exact bipolarRate_cond_dirac_mixtures hQ
+  · rintro _ ⟨j, rfl⟩ a
+    have := isProbabilityMeasure_cond_dirac_mixture (hQc j)
+    exact prob_le_one
+
+/-- **The entropy constant of one source** [EVR26, Note 41, Example 6]. If `Q` charges every point,
+the entropy constant of the instance with one source of law `Q` against the instances of laws `P_j`,
+`j : ℕ`, is infinite. -/
+theorem iSup_weightedKLInf_cond_dirac_mixtures (hQ : ∀ x, Q {x} ≠ 0) :
+    ⨆ w ∈ LMLExplore.simplex α, weightedKLInf (fun _ : α ↦ Q) (range fun (j : ℕ) (_ : α) ↦
+      (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1))
+        (fun a ↦ (w a).toNNReal) = ⊤ := by
+  refine eq_top_iff.2 (le_iSup₂_of_le (fun _ ↦ 1) (LMLExplore.mem_simplex_iff.2 ?_) ?_)
+  · simp
+  · rw [weightedKLInf_def, iInf_range]
+    simp [klDiv_of_not_ac (not_absolutelyContinuous_cond_dirac_mixture (hQ _))]
+
+end OneSource
 
 /-! ### The Bernoulli laws `Ber(1/2)` and `Ber(1/5)` -/
 
