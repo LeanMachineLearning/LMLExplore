@@ -6,9 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.DesignLearning.Growth
-public import LMLExplore.Identification.LowerBound
+public import LMLExplore.Identification.SampleComplexity
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Identification.Correctness.Basic
+import LMLExplore.Identification.DesignRateLowerBound
 
 /-!
 # The algorithm that learns the design attains `D*` wherever its experts determine it

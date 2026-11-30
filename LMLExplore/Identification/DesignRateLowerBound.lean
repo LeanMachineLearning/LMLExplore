@@ -29,9 +29,10 @@ stopping time is at least `kl(δ, 1 - δ) / D*` [EVR26, Note 41, Corollary 2; No
 
 In `ℝ≥0∞`, `kl(δ, 1 - δ) / D* ≤ E_θ[τ]` whether or not `i` has an alternative and `A` stops almost
 surely at `θ`. For a family of algorithms `A δ` that are `δ`-correct when they stop for all small
-`δ`, this gives `c log (1 / δ) ≤ E_θ[τ_δ]` for small `δ` and every `c < 1 / D*`. Where `D* = 0`, an
-algorithm `δ`-correct when it stops with `δ < 1 / 2` does not stop almost surely
-[EVR26, Note 49, remark after Theorem 3].
+`δ`, this gives `c log (1 / δ) ≤ E_θ[τ_δ]` for small `δ` and every `c < 1 / D*`, that is
+`1 / D* ≤ liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`: if such algorithms attain a constant `c` at `θ`,
+then `D* ≥ 1 / c` [EVR26, Note 41]. Where `D* = 0`, an algorithm `δ`-correct when it stops with
+`δ < 1 / 2` does not stop almost surely [EVR26, Note 49, remark after Theorem 3].
 
 If the stopping time has a finite mean at `θ`, then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where `N τ` is
 the vector of the numbers of pulls of the arms before the stopping time and `G` is the growth of
@@ -65,6 +66,11 @@ learns the design [EVR26, Note 49], which is `δ`-correct when it stops but need
   `δ`-correct when it stops with `δ < 1 / 2` does not stop almost surely.
 * `IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop`: for
   algorithms `δ`-correct when they stop and `c < 1 / D*`, `c log (1 / δ) ≤ E_θ[τ_δ]` for small `δ`.
+* `IdentTask.inv_toENNReal_designRate_le_liminf_expectedStoppingTime_div_log`: for algorithms
+  `δ`-correct when they stop, `1 / D* ≤ liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`.
+* `IdentTask.inv_le_designRate_of_forall_frequently_expectedStoppingTime_le`: for algorithms
+  `δ`-correct when they stop, if for every `c' > c`, `E_θ[τ_δ] ≤ c' log (1 / δ)` for arbitrarily
+  small `δ`, then `1 / c ≤ D*`.
 * `IdentTask.IsDeltaCorrectOnStop.klBer_le_designGrowth`: the lower bound
   `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, with `G` the growth of the designs, for an algorithm `δ`-correct
   when it stops whose stopping time has a finite mean.
@@ -77,7 +83,9 @@ and its proof from `EValuesResearch/Results/DesignWaldGrowth.lean` in the same p
 top of its commit `fa943a5` [EVR26, Note 41, Corollary 2]. Both are rewritten on the API of
 LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The asymptotic lower bound is
 adapted from a proof in `EValuesResearch/Results/DesignLearning.lean` (commit `cb8238f`) in the same
-project. The bounds with `D* E_θ[τ]` and with `G (E_θ[N τ])` share the bet and the reduction to
+project, and the bound `1 / c ≤ D*` from `EValuesResearch/Results/DesignTesting.lean` (commit
+`cb8238f`) in the same project, with the limit superior replaced by a bound for arbitrarily small
+`δ`. The bounds with `D* E_θ[τ]` and with `G (E_θ[N τ])` share the bet and the reduction to
 positive levels (private lemmas). The bound for `δ`-correct algorithms,
 `IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
 `Identification/LowerBound.lean`, is derived from the first one.
@@ -275,6 +283,41 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnSto
   _ ≤ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) :=
     mul_ofReal_log_le_of_mul_klBer_le le_rfl fun hδ ↦ (mul_le_mul_left hc'.le _).trans
       ((mul_comm _ _).trans_le (hAδ.klBer_div_designRate_le_expectedStoppingTime hδ hθ hi))
+
+open Filter Topology in
+/-- **Asymptotic lower bound on the sample complexity with the rate of the designs, for algorithms
+`δ`-correct when they stop**, as a limit inferior; a consequence of [EVR26, Note 41, Corollary 2].
+Let `A δ` be `δ`-correct when it stops for all small enough `δ > 0`, let `i` be the only correct
+answer of the admissible model `θ`, and let `D*` be the rate of the designs of the laws of the arms
+at `θ` against those at the alternatives to `i`. Then
+`1 / D* ≤ liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)` in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`. -/
+theorem inv_toENNReal_designRate_le_liminf_expectedStoppingTime_div_log
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) :
+    (designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)).toENNReal⁻¹ ≤
+      liminf (fun δ ↦ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) /
+        ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) :=
+  le_liminf_expectedStoppingTime_div_log fun _ hc ↦
+    eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop hA hθ hi hc
+
+open Filter Topology in
+/-- **The rate of the designs from algorithms that attain a constant** [EVR26, Note 41]. Let `A δ`
+be `δ`-correct when it stops for all small enough `δ > 0`, let `i` be the only correct answer of the
+admissible model `θ`, and let `D*` be the rate of the designs of the laws of the arms at `θ` against
+those at the alternatives to `i`. If for every `c' > c`, `E_θ[τ_δ] ≤ c' log (1 / δ)` for
+arbitrarily small `δ > 0`, then `1 / c ≤ D*`, with `1 / 0 = ∞` and `1 / ∞ = 0`. -/
+theorem inv_le_designRate_of_forall_frequently_expectedStoppingTime_le
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) {c : ℝ≥0∞}
+    (hc : ∀ c' : ℝ≥0, c < c' → ∃ᶠ δ in 𝓝[>] 0,
+      expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) ≤
+        c' * ENNReal.ofReal (Real.log (1 / δ))) :
+    ((c⁻¹ : ℝ≥0∞) : EReal) ≤
+      designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) := by
+  rw [← EReal.coe_toENNReal (designRate_nonneg _ _), EReal.coe_ennreal_le_coe_ennreal_iff,
+    ENNReal.inv_le_iff_inv_le]
+  exact (inv_toENNReal_designRate_le_liminf_expectedStoppingTime_div_log hA hθ hi).trans
+    (liminf_expectedStoppingTime_div_log_le hc)
 
 /-- **Lower bound on the expected numbers of pulls with the growth of the designs, for algorithms
 `δ`-correct when they stop** [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when it stops
