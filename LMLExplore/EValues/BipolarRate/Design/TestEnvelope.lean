@@ -249,6 +249,13 @@ lemma lt_testEnvelope_iff {b : ℝ≥0∞} :
         b < ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x := by
   simp only [testEnvelope_def, lt_iSup_iff, exists_prop]
 
+/-- The envelope `Ψ^G_x(μ)` is antitone in the set of instances. -/
+@[gcongr]
+lemma testEnvelope_anti {Λ' : Set (α → Measure 𝓧)} (h : Λ ⊆ Λ') :
+    testEnvelope G μ Λ' x ≤ testEnvelope G μ Λ x := by
+  simp only [testEnvelope_def]
+  gcongr
+
 /-- To bound the envelope `Ψ^G_x(μ)` from above by a nonnegative `b`, it suffices to bound
 `⨅ κ ∈ V, Ψ_x(κ)` by `b` for every box `V` around `μ` whose test functions are in the `G a`. -/
 lemma testEnvelope_le_of_forall {b : EReal} (hb : 0 ≤ b)
