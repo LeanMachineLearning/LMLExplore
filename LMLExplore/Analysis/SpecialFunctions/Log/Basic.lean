@@ -59,6 +59,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   confidence levels in union bounds over `n` events.
 * `Real.eventually_log_le_mul_of_isBigO`: if `r n = O(n ^ p)`, then `log (r n) ≤ ε n` for all
   large `n`, for every `ε > 0`.
+* `Real.tendsto_log_one_div_nhdsGT_zero`: `log (1 / x) → ∞` as `x → 0⁺`.
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
@@ -483,6 +484,10 @@ theorem eventually_log_le_mul_of_isBigO {r : ℕ → ℝ} {p : ℝ}
   _ = log C + p * log n := by rw [log_mul hC.ne' (rpow_pos_of_pos hn' p).ne', log_rpow hn']
   _ ≤ ε * n := (le_abs_self _).trans hgn
 
+/-- `log (1 / x) → ∞` as `x → 0⁺`. -/
+theorem tendsto_log_one_div_nhdsGT_zero : Tendsto (fun x ↦ log (1 / x)) (𝓝[>] 0) atTop := by
+  simpa only [one_div, Function.comp_def] using tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
+
 /-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**
 (the counting step of the asymptotic sample complexity of the GLRT, [GK16, proof of Theorem 14]).
 Let `1 < κ c`, and let `f T ≤ ε T` eventually for every `ε > 0`. For every round `T₀` and every
@@ -502,8 +507,7 @@ lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0}
   have hηc : 0 < (c : ℝ) - η⁻¹ := sub_pos.2 (inv_lt_of_inv_lt₀ hc hcη)
   obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hf ((κ - η) / 2) (by linarith))
   set M := max (max T₀ T₁) 1
-  have hL : Tendsto (fun δ : ℝ ↦ log (1 / δ)) (𝓝[>] 0) atTop := by
-    simpa only [one_div, Function.comp_def] using tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
+  have hL := tendsto_log_one_div_nhdsGT_zero
   filter_upwards [hL.eventually_ge_atTop ((M + 1 + S.toReal) / (c - η⁻¹)),
     hL.eventually_ge_atTop 0] with δ hLδ hL0
   set L := log (1 / δ)

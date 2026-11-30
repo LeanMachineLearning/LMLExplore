@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.Analysis.Real.Sqrt
 
 /-!
 # Geometric-type series
@@ -14,7 +15,8 @@ Mathlib computes the sum of the series `∑ n, n * r ^ n` for `‖r‖ < 1`
 (`hasSum_coe_mul_geometric_of_norm_lt_one`). We record the resulting bound on its partial sums
 for a nonnegative real ratio. We also sum the series `∑ n, r ^ (n / m)`, in which each power of
 `r` is repeated `m` times: it bounds sums of quantities that decay geometrically along blocks of
-length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n / m)`.
+length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n / m)`. For `r > 1` and
+`m ≥ 2`, a polynomial times `r ^ (n / m)` is negligible compared to `r ^ n`.
 
 ## Main statements
 
@@ -22,6 +24,8 @@ length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n /
   `∑ j ∈ range n, j * r ^ j ≤ r / (1 - r) ^ 2`.
 * `LMLExplore.hasSum_pow_div_of_lt_one`: for `0 ≤ r < 1` and `m ≠ 0`,
   `∑ n, r ^ (n / m) = m / (1 - r)`.
+* `LMLExplore.isLittleO_pow_mul_pow_div_const_pow`: for `r > 1` and `m ≥ 2`,
+  `n ^ k * r ^ (n / m) = o(r ^ n)`.
 * `LMLExplore.summable_pow_of_tendsto_pow_atTop_nhds_zero`: in a complete normed ring, the
   geometric series `∑ n, a ^ n` converges when the powers of `a` tend to `0`.
 * `LMLExplore.hasSum_neg_pow_smul_pow_succ`, `LMLExplore.tsum_neg_pow_smul_pow_succ`: in a normed
@@ -62,6 +66,22 @@ theorem hasSum_pow_div_of_lt_one {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) {m : �
       zero_add]
   rw [div_eq_inv_mul]
   exact (Nat.divModEquiv m).symm.hasSum_iff.1 (hprod.congr_fun fun p ↦ (he p).symm)
+
+/-- A polynomial times the powers `r ^ (n / m)` along blocks of length `m ≥ 2` is negligible
+compared to the powers `r ^ n` of a ratio `r > 1`. -/
+theorem isLittleO_pow_mul_pow_div_const_pow {r : ℝ} (hr : 1 < r) (k : ℕ) {m : ℕ} (hm : 2 ≤ m) :
+    (fun n : ℕ ↦ (n : ℝ) ^ k * r ^ (n / m)) =o[atTop] fun n ↦ r ^ n := by
+  have hr0 : 0 ≤ r := zero_le_one.trans hr.le
+  -- `n ^ k = o(√r ^ n)` and `r ^ (n / m) ≤ √r ^ n`
+  have hpow : (fun n : ℕ ↦ r ^ (n / m)) =O[atTop] fun n ↦ √r ^ n := by
+    refine .of_norm_le fun n ↦ ?_
+    rw [Real.norm_of_nonneg (by positivity)]
+    calc r ^ (n / m) = √r ^ (2 * (n / m)) := by rw [pow_mul, Real.sq_sqrt hr0]
+    _ ≤ √r ^ n := pow_le_pow_right₀ (Real.one_le_sqrt.2 hr.le)
+        ((Nat.mul_le_mul_right _ hm).trans (Nat.mul_div_le n m))
+  refine ((isLittleO_pow_const_const_pow_of_one_lt (R := ℝ) k
+    (Real.lt_sqrt_of_sq_lt (by simpa using hr))).mul_isBigO hpow).congr_right fun n ↦ ?_
+  rw [← mul_pow, Real.mul_self_sqrt hr0]
 
 /-- In a complete normed ring, the geometric series `∑ n, a ^ n` converges as soon as the powers
 of `a` tend to `0`, even if `‖a‖ ≥ 1`. -/

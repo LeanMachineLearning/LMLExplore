@@ -65,6 +65,8 @@ In the namespace `LMLExplore.Identification`:
 
 ## Main statements
 
+* `DesignLearning.two_pow_le_roundStart_add_one`, `DesignLearning.roundStart_le`: round `t` starts
+  between the times `2 ^ t - 1` and `(t + 1) ^ 5 * 2 ^ t`.
 * `DesignLearning.arm_recordStart_add`, `DesignLearning.arm_decisionTime_add`: the blocks of the
   exploration and of the exploitation pull the arms of a block of the shape of their expert.
 * `DesignLearning.dependsOn_arm`, `DesignLearning.dependsOn_logWealth`: the arm pulled at time `n`
@@ -84,8 +86,9 @@ The rounds are windows of time fixed in advance, as in the Lean proof of [EVR26]
 expert. The feedbacks of a history of `n` rounds are completed into a sequence by an arbitrary
 feedback (`Learning.Hist.feedbackSeq`), on which nothing depends. The statements and proofs are
 adapted from `EValuesResearch/Results/DesignLearningAux.lean` and
-`EValuesResearch/Results/DesignLearningAux2.lean` (commit `ac37ef5`) in the paper project
-`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
+`EValuesResearch/Results/DesignLearningAux2.lean` (commit `ac37ef5`) and, for the bounds on the
+schedule, from `EValuesResearch/Results/DesignLearningAux4.lean` (commit `cb8238f`), in the paper
+project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
 ## References
 
@@ -230,21 +233,67 @@ lemma roundStart_roundOf_le (n : ℕ) : roundStart (roundOf n) ≤ n := by
   rw [Nat.sub_add_cancel h0] at hmin
   exact not_lt.1 hmin
 
-/-- The round of the time `n` is `t` iff `n` is in the window of round `t`. -/
-lemma roundOf_eq_iff {n t : ℕ} :
-    roundOf n = t ↔ roundStart t ≤ n ∧ n < roundStart (t + 1) := by
-  refine ⟨fun h ↦ ?_, fun ⟨h1, h2⟩ ↦ le_antisymm (Nat.find_min' _ h2) ?_⟩
-  · subst h
-    exact ⟨roundStart_roundOf_le n, lt_roundStart_roundOf_succ n⟩
+/-- The round of the time `n` is at least `t` iff round `t` starts at time at most `n`. -/
+lemma le_roundOf_iff {n t : ℕ} : t ≤ roundOf n ↔ roundStart t ≤ n := by
+  refine ⟨fun h ↦ (strictMono_roundStart.monotone h).trans (roundStart_roundOf_le n), fun h ↦ ?_⟩
   by_contra hlt
   have := strictMono_roundStart.monotone (show roundOf n + 1 ≤ t by omega)
   have := lt_roundStart_roundOf_succ n
   omega
 
+/-- The round of the time `n` is at most `t` iff `n` is before the start of round `t + 1`. -/
+lemma roundOf_le_iff {n t : ℕ} : roundOf n ≤ t ↔ n < roundStart (t + 1) := by
+  rw [← Nat.lt_add_one_iff, ← not_le, le_roundOf_iff, not_le]
+
+/-- The round of the time `n` is `t` iff `n` is in the window of round `t`. -/
+lemma roundOf_eq_iff {n t : ℕ} :
+    roundOf n = t ↔ roundStart t ≤ n ∧ n < roundStart (t + 1) := by
+  rw [le_antisymm_iff, roundOf_le_iff, le_roundOf_iff, and_comm]
+
+/-- The round of the time `n` tends to infinity with `n`. -/
+lemma tendsto_roundOf_atTop : Filter.Tendsto roundOf Filter.atTop Filter.atTop :=
+  Filter.tendsto_atTop.2 fun t ↦
+    (Filter.eventually_ge_atTop (roundStart t)).mono fun _ ↦ le_roundOf_iff.2
+
 /-- A time in the window of round `t` is in round `t`. -/
 lemma roundOf_eq_of_le_of_lt {n t : ℕ} (h1 : roundStart t ≤ n) (h2 : n < roundStart (t + 1)) :
     roundOf n = t :=
   roundOf_eq_iff.2 ⟨h1, h2⟩
+
+/-- The exploration of round `t` has length at most `(t + 1) ^ 4`. -/
+lemma explLen_le (t : ℕ) : explLen t ≤ (t + 1) ^ 4 := by
+  have hL : Nat.log 2 t ≤ t := Nat.log_le_self 2 t
+  calc explLen t = (Nat.log 2 t + 1) * (t ^ 2 * Nat.log 2 t) := by rw [explLen_def, slotLen_def]
+  _ ≤ (t + 1) * ((t + 1) ^ 2 * (t + 1)) := by gcongr <;> omega
+  _ = (t + 1) ^ 4 := by ring
+
+/-- The rounds before round `T` consist of their explorations and of `2 ^ T - 1` rounds of
+exploitation. -/
+lemma roundStart_add_one (T : ℕ) : roundStart T + 1 = ∑ t ∈ range T, explLen t + 2 ^ T := by
+  induction T with
+  | zero => simp
+  | succ T ih =>
+    rw [roundStart_succ, roundLen_def, sum_range_succ, pow_succ]
+    omega
+
+/-- Round `T` starts at time at least `2 ^ T - 1`. -/
+lemma two_pow_le_roundStart_add_one (T : ℕ) : 2 ^ T ≤ roundStart T + 1 := by
+  rw [roundStart_add_one]
+  exact Nat.le_add_left _ _
+
+/-- Round `T` starts at time at most `(T + 1) ^ 5 * 2 ^ T`. -/
+lemma roundStart_le (T : ℕ) : roundStart T ≤ (T + 1) ^ 5 * 2 ^ T := by
+  have hexpl : ∑ t ∈ range T, explLen t ≤ T * (T + 1) ^ 4 :=
+    (sum_le_card_nsmul _ _ ((T + 1) ^ 4) fun t ht ↦ (explLen_le t).trans
+      (Nat.pow_le_pow_left (by have := mem_range.1 ht; omega) 4)).trans_eq
+        (by rw [card_range, smul_eq_mul])
+  calc roundStart T ≤ T * (T + 1) ^ 4 + 2 ^ T := by
+        have := roundStart_add_one T
+        omega
+  _ ≤ T * (T + 1) ^ 4 * 2 ^ T + (T + 1) ^ 4 * 2 ^ T :=
+        Nat.add_le_add (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos T))
+          (Nat.le_mul_of_pos_left _ (by positivity))
+  _ = (T + 1) ^ 5 * 2 ^ T := by ring
 
 /-! ### Admitted experts and their estimates -/
 
@@ -280,6 +329,17 @@ lemma mem_admittedSet {t e : ℕ} :
     e ∈ admittedSet S c t ↔ e + ∑ a, S e a + c e ≤ Nat.log 2 t := by
   simp only [admittedSet, mem_filter, mem_range, and_iff_right_iff_imp]
   omega
+
+variable {S c} in
+/-- The index, the size and the bound of an expert admitted in round `t` are at most `log₂ t`. -/
+lemma le_log_of_mem_admittedSet {t e : ℕ} (he : e ∈ admittedSet S c t) :
+    e ≤ Nat.log 2 t ∧ ∑ a, S e a ≤ Nat.log 2 t ∧ c e ≤ Nat.log 2 t := by
+  have := mem_admittedSet.1 he
+  omega
+
+/-- At most `log₂ t + 1` experts are admitted in round `t`. -/
+lemma card_admittedSet_le (t : ℕ) : #(admittedSet S c t) ≤ Nat.log 2 t + 1 :=
+  (card_filter_le _ _).trans_eq (card_range _)
 
 /-- If some expert is admitted in round `t`, some admitted expert has the largest estimate. -/
 private lemma exists_sel (t : ℕ) (y : ℕ → 𝓨) : ∃ e, (admittedSet S c t).Nonempty →
@@ -396,6 +456,11 @@ lemma exploitCount_def (t e : ℕ) : exploitCount S t e = 2 ^ t / ∑ a, S e a :
 /-- The exploitation blocks of round `t` fit in its exploitation window. -/
 lemma exploitCount_mul_le (t e : ℕ) : exploitCount S t e * ∑ a, S e a ≤ 2 ^ t :=
   Nat.div_mul_le_self _ _
+
+/-- An expert reads at most `2 ^ t` blocks in the exploitation of round `t`. -/
+lemma exploitCount_le_two_pow (t e : ℕ) : exploitCount S t e ≤ 2 ^ t := by
+  rw [exploitCount_def]
+  exact Nat.div_le_self _ _
 
 /-- An expert that reads a block in the exploitation of some round has a nonempty shape. -/
 lemma pos_of_lt_exploitCount {t e k : ℕ} (hk : k < exploitCount S t e) : 0 < ∑ a, S e a := by
