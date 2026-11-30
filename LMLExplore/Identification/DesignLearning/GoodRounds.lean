@@ -19,11 +19,11 @@ Along a run of the sampling rule of the algorithm that learns the design
 (`LMLExplore.Identification.DesignLearning.samplingRule`) against the laws of the arms at a model
 `θ` of an identification task, round `t` is *good* for the tolerance `η`
 (`DesignLearning.IsGoodRound`) if the estimates of all the admitted experts are within `η` of their
-values at `θ` (`LMLExplore.Identification.IdentTask.expertValue`), and the sums of the values of
-the selected expert on its first exploitation blocks are never below their means by more than
-`η 2 ^ t` [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. The bounds on the probabilities of the
-bad rounds assume that `|g e| ≤ c e` for every expert and that `η ≥ 0`, with `η > 0` for their
-summability.
+values at `θ` (`LMLExplore.Identification.IdentTask.expertValue`), and, if some expert is admitted,
+the sums of the values of the selected expert on its first exploitation blocks are never below their
+means by more than `η 2 ^ t` [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. The bounds on the
+probabilities of the bad rounds assume that `|g e| ≤ c e` for every expert and that `η ≥ 0`, with
+`η > 0` for their summability.
 
 * **The records.** The `t²` blocks that an admitted expert reads in the exploration of round `t`
   are i.i.d., so that by Hoeffding's inequality its estimate is more than `η` away from its value
@@ -121,8 +121,8 @@ structure IsGoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ
   /-- The estimates of the admitted experts are within `η` of their values. -/
   abs_estimate_sub_le : ∀ e ∈ admittedSet S c t,
     |estimate S g t e y - task.expertValue (S e) (g e) θ| ≤ η
-  /-- No sum of the values of the selected expert on its first exploitation blocks is below its
-  mean by more than `η 2 ^ t`. -/
+  /-- If some expert is admitted, no sum of the values of the selected expert on its first
+  exploitation blocks is below its mean by more than `η 2 ^ t`. -/
   sub_le_exploitSum : (admittedSet S c t).Nonempty → ∀ k ≤ exploitCount S t (sel S c g t y),
     k * (∑ a, S (sel S c g t y) a : ℕ) *
       task.expertValue (S (sel S c g t y)) (g (sel S c g t y)) θ - η * 2 ^ t ≤
@@ -130,8 +130,8 @@ structure IsGoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ
 
 /-! ### The bounds on the probabilities of the bad rounds -/
 
-/-- The bounds on the probabilities of the bad rounds are summable against the lengths of the
-windows. -/
+/-- For `η > 0`, the bounds on the probabilities of the bad rounds are summable against the lengths
+of the windows. -/
 private lemma summable_bound_mul_roundStart {η : ℝ} (hη : 0 < η) :
     Summable fun t : ℕ ↦ (2 * (Nat.log 2 t + 1) *
       Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2)) +

@@ -22,14 +22,19 @@ determine `D* = D*(θ, ¬i)` [EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and
 * if `D* > 0`, it stops almost surely for every `δ > 0`;
 * along every run of its sampling rule, almost surely, for every `b > 1 / D*`,
   `τ_δ ≤ b log (1/δ)` for all small `δ`;
-* if `∑' i, w i ≤ 1`, then `E_θ[τ_δ] / log (1/δ) → 1 / D*` in `ℝ≥0∞` as `δ → 0`, with `1/∞ = 0`
-  and `1/0 = ∞`: the upper half comes from the growth of the log-wealth of `i`, at least `D n` for
-  every `D < D*`, and the lower half from the lower bound for algorithms `δ`-correct when they stop
+* if there are countably many answers and `∑' i, w i ≤ 1`, then `E_θ[τ_δ] / log (1/δ) → 1 / D*` in
+  `ℝ≥0∞` as `δ → 0`, with `1/∞ = 0` and `1/0 = ∞`: the upper half comes from the growth of the
+  log-wealth of `i`, at least `D n` for every `D < D*`, and the lower half from the lower bound for
+  algorithms `δ`-correct when they stop
   (`IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop`).
 
-On a task whose admissible models all have a single correct answer of weight `w i ≠ 0` at which the
-experts determine a positive `D*`, the algorithm is therefore `δ`-PAC for every `δ > 0`, if
-`∑' i, w i ≤ 1`.
+On a task with countably many answers whose admissible models all have a single correct answer of
+weight `w i ≠ 0` at which the experts determine a positive `D*`, the algorithm is therefore `δ`-PAC
+for every `δ > 0`, if `∑' i, w i ≤ 1`.
+
+Throughout, there are finitely many arms and the functions `g e` are measurable. Countably many
+answers, with measurable singletons, are assumed only for the limit and for the `δ`-PAC statement,
+not for the almost sure stopping and the almost sure bound.
 
 ## Main statements
 
@@ -37,9 +42,10 @@ experts determine a positive `D*`, the algorithm is therefore `δ`-PAC for every
 * `LMLExplore.Identification.IdentTask.ae_eventually_stoppingTime_designLearning_le`: almost
   surely, `τ_δ ≤ b log (1/δ)` for small `δ`, for every `b > 1 / D*`.
 * `LMLExplore.Identification.IdentTask.tendsto_expectedStoppingTime_designLearning_div_log`:
-  `E_θ[τ_δ] / log (1/δ) → 1 / D*`.
-* `LMLExplore.Identification.IdentTask.isDeltaPAC_designLearning`: the algorithm is `δ`-PAC on the
-  tasks at whose admissible models the experts determine a positive `D*`.
+  `E_θ[τ_δ] / log (1/δ) → 1 / D*`, for countably many answers and `∑' i, w i ≤ 1`.
+* `LMLExplore.Identification.IdentTask.isDeltaPAC_designLearning`: if `∑' i, w i ≤ 1`, the algorithm
+  is `δ`-PAC on the tasks with countably many answers at whose admissible models, each with a single
+  correct answer of nonzero weight, the experts determine a positive `D*`.
 
 ## Implementation notes
 
@@ -132,11 +138,11 @@ theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : Measura
 variable [MeasurableSingletonClass ℐ] [Countable ℐ]
 
 /-- **The algorithm that learns the design attains `D*` wherever its experts determine it**
-[EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and 3]. For a sequence of experts with
-`|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, at an admissible model `θ` with the single correct
-answer `i` of weight `w i ≠ 0` at which the experts determine `D*`, the expected stopping times of
-`designLearning` satisfy `E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0⁺`, in `ℝ≥0∞` with `1/∞ = 0` and
-`1/0 = ∞`. -/
+[EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and 3]. On an identification task with countably
+many answers, for a sequence of experts with `|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, at an
+admissible model `θ` with the single correct answer `i` of weight `w i ≠ 0` at which the experts
+determine `D*`, the expected stopping times of `designLearning` satisfy
+`E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0⁺`, in `ℝ≥0∞` with `1/∞ = 0` and `1/0 = ∞`. -/
 theorem tendsto_expectedStoppingTime_designLearning_div_log
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e)
     (hw : ∑' i, w i ≤ 1) (hw0 : w i ≠ 0) (hθ : θ ∈ task.M) (hi : task.correct θ = {i})
@@ -175,10 +181,10 @@ theorem tendsto_expectedStoppingTime_designLearning_div_log
       simpa only [hE, Set.compl_ofPred, not_le] using hNb
 
 /-- **The algorithm that learns the design is `δ`-PAC** on the tasks at whose admissible models
-the experts determine a positive `D*` [EVR26, Note 55, Theorem 5]. For a sequence of experts with
-`|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, if every admissible model has a single correct
-answer, of nonzero weight, at which the experts determine `D* > 0`, then `designLearning` is
-`δ`-PAC for every `δ > 0`. -/
+the experts determine a positive `D*` [EVR26, Note 55, Theorem 5]. On an identification task with
+countably many answers, for a sequence of experts with `|g e| ≤ c e` and weights with
+`∑' i, w i ≤ 1`, if every admissible model has a single correct answer, of nonzero weight, at which
+the experts determine `D* > 0`, then `designLearning` is `δ`-PAC for every `δ > 0`. -/
 theorem isDeltaPAC_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
     (hc : ∀ e y, |g e y| ≤ c e) (hw : ∑' i, w i ≤ 1)
     (hdet : ∀ θ ∈ task.M, ∃ i, task.correct θ = {i} ∧ w i ≠ 0 ∧
