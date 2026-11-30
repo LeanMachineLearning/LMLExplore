@@ -569,20 +569,6 @@ theorem designRate_eq_iSup_bipolarRate (μ : α → Measure 𝓧) [∀ a, IsProb
     exact (EReal.div_natCast_le_iff (Fintype.sum_pos (pos_iff_ne_zero.2 hr))).2
       (bipolarRate_designLaw_le μ hΛ hr)
 
-/-- If a real `t` is below the rate of the designs, the tables of some design `r` that is not
-empty have a bipolar rate against the tables of the instances of `Λ` above `t` times the number of
-observations of `r`. -/
-theorem exists_ne_zero_mul_lt_bipolarRate_of_lt_designRate [Nonempty α] (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {t : ℝ}
-    (ht : (t : EReal) < designRate μ Λ) :
-    ∃ r : α → ℕ, r ≠ 0 ∧ (((∑ a, r a : ℕ) * t : ℝ) : EReal) <
-      bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by
-  rw [designRate_eq_iSup_bipolarRate μ hΛ] at ht
-  refine exists_ne_zero_mul_lt_of_lt_iSup_div (bipolarRate_nonneg _ ?_) ht
-  rintro _ ⟨ν, hν, rfl⟩
-  have := hΛ ν hν
-  exact prob_le_one
-
 /-- **The rate of the designs from the bipolar rates of the tables.** If the bipolar rate of the
 tables of every design `r ≠ 0` is `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs
 `k s : α → ℝ≥0∞`, then the rate of the designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` over the
