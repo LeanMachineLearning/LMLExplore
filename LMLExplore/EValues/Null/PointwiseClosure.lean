@@ -11,6 +11,7 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.Real
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.Topology.Separation.Hausdorff
 import Mathlib.Topology.Sequences
 
 /-!
@@ -162,17 +163,11 @@ theorem sum_smul_dirac_mem_pointwiseClosure [MeasurableSingletonClass 𝓧]
 theorem pointwiseClosure_range_of_tendsto [Countable 𝓧]
     {P : ℕ → Measure 𝓧} (h : ∀ x, Tendsto (fun j ↦ P j {x}) atTop (𝓝 (R {x}))) :
     pointwiseClosure (range P) = insert R (range P) := by
-  set M : Measure 𝓧 → 𝓧 → ℝ≥0∞ := fun μ x ↦ μ {x}
-  have hu : Tendsto (M ∘ P) atTop (𝓝 (M R)) := tendsto_pi_nhds.2 h
-  have hcl : closure (M '' range P) = insert (M R) (range (M ∘ P)) := by
-    rw [← range_comp]
-    refine subset_antisymm (closure_minimal (subset_insert _ _)
-      hu.isCompact_insert_range.isClosed) (insert_subset ?_ subset_closure)
-    exact mem_closure_of_tendsto hu (.of_forall fun j ↦ mem_range_self j)
+  have hu : Tendsto (fun j x ↦ P j {x}) cofinite (𝓝 fun x ↦ R {x}) := by
+    rw [Nat.cofinite_eq_atTop]
+    exact tendsto_pi_nhds.2 h
   ext μ
-  rw [mem_pointwiseClosure_iff, hcl, mem_insert_iff, mem_insert_iff, mem_range, mem_range]
-  have hM {ν ν' : Measure 𝓧} : (fun x ↦ ν {x}) = (fun x ↦ ν' {x}) ↔ ν = ν' :=
-    ⟨fun h ↦ Measure.ext_of_singleton fun x ↦ congrFun h x, fun h ↦ h ▸ rfl⟩
-  simp only [M, Function.comp_apply, hM, eq_comm (a := μ)]
+  rw [mem_pointwiseClosure_iff, ← range_comp, Function.comp_def, hu.closure_range_of_cofinite]
+  simp only [mem_insert_iff, mem_range, funext_iff, Measure.ext_iff_singleton]
 
 end ProbabilityTheory
