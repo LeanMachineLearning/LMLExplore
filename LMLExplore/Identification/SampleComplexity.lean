@@ -51,6 +51,17 @@ time of an identification algorithm.
 * `LMLExplore.Identification.mul_one_sub_le_expectedStoppingTime`: Markov's inequality
   `(T + 1) (1 - P(τ ≤ T)) ≤ 𝔼[τ]`, with `P(τ ≤ T)` the probability that the algorithm stops after
   at most `T` rounds.
+* `LMLExplore.Identification.limsup_expectedStoppingTime_div_log_le`,
+  `LMLExplore.Identification.liminf_expectedStoppingTime_div_log_le`: if `𝔼[τ_δ] ≤ c log (1 / δ)`
+  for every `c > x`, for all small enough `δ > 0`, respectively for arbitrarily small `δ > 0`, then
+  `limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ x`, respectively with the limit inferior.
+* `LMLExplore.Identification.le_liminf_expectedStoppingTime_div_log`: if
+  `c log (1 / δ) ≤ 𝔼[τ_δ]` for all small enough `δ > 0`, for every `c < x`, then
+  `x ≤ liminf_{δ → 0} 𝔼[τ_δ] / log (1 / δ)`.
+* `LMLExplore.Identification.tendsto_expectedStoppingTime_div_log_of_forall_eventually`: if
+  `c log (1 / δ) ≤ 𝔼[τ_δ]` for all small enough `δ > 0` for every `c < x`, and
+  `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0` for every `c > x`, then
+  `𝔼[τ_δ] / log (1 / δ) → x`.
 * `Learning.IdentAlg.lintegral_stoppingTime_eq_sum_lintegral_pullCount`,
   `LMLExplore.Identification.expectedStoppingTime_eq_sum_lintegral_pullCount`: Wald's identity
   `𝔼[τ] = ∑ a, 𝔼[N_a(τ)]` at the stopping time `τ` of an identification algorithm that stops
@@ -78,7 +89,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Learning Finset
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 variable {𝓞 𝓐 𝓨 𝓓 Ω : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 : MeasurableSpace 𝓐}
   {m𝓨 : MeasurableSpace 𝓨} {m𝓓 : MeasurableSpace 𝓓} {mΩ : MeasurableSpace Ω}
@@ -205,6 +216,73 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
   _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂trajMeasure A.alg env :=
       mul_meas_ge_le_lintegral₀ (Measurable.of_discrete.comp hτ).aemeasurable _
   _ = expectedStoppingTime A env := (expectedStoppingTime_def A env).symm
+
+end LMLExplore.Identification
+
+/-! ### The asymptotic sample complexity -/
+
+namespace LMLExplore.Identification
+
+section Asymptotic
+
+open Filter Topology
+
+variable {A : ℝ → IdentAlg 𝓞 𝓐 𝓨 𝓓} {x : ℝ≥0∞}
+
+/-- **Upper bound on the asymptotic sample complexity.** If, for every `c > x`, the algorithms
+`A δ` satisfy `𝔼[τ_δ] ≤ c log (1 / δ)` in the environment `env` for all small enough `δ > 0`, then
+`limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ x`. -/
+theorem limsup_expectedStoppingTime_div_log_le
+    (h_upper : ∀ c : ℝ≥0, x < c → ∀ᶠ δ in 𝓝[>] 0,
+      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ))) :
+    limsup (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
+      (𝓝[>] 0) ≤ x := by
+  refine (limsup_le_iff' (by isBoundedDefault) (by isBoundedDefault)).2 fun y hy ↦ ?_
+  obtain ⟨c, hxc, hcy⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hy
+  filter_upwards [h_upper c hxc] with δ hδ
+  exact (ENNReal.div_le_of_le_mul hδ).trans hcy.le
+
+/-- If, for every `c > x`, the algorithms `A δ` satisfy `𝔼[τ_δ] ≤ c log (1 / δ)` in the environment
+`env` for arbitrarily small `δ > 0`, then `liminf_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ x`. -/
+theorem liminf_expectedStoppingTime_div_log_le
+    (h_upper : ∀ c : ℝ≥0, x < c → ∃ᶠ δ in 𝓝[>] 0,
+      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ))) :
+    liminf (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
+      (𝓝[>] 0) ≤ x := by
+  refine le_of_forall_gt_imp_ge_of_dense fun y hy ↦ ?_
+  obtain ⟨c, hxc, hcy⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hy
+  exact (liminf_le_of_frequently_le' ((h_upper c hxc).mono fun _ ↦
+    ENNReal.div_le_of_le_mul)).trans hcy.le
+
+/-- **Lower bound on the asymptotic sample complexity.** If, for every `c < x`, the algorithms
+`A δ` satisfy `c log (1 / δ) ≤ 𝔼[τ_δ]` in the environment `env` for all small enough `δ > 0`, then
+`x ≤ liminf_{δ → 0} 𝔼[τ_δ] / log (1 / δ)`. -/
+theorem le_liminf_expectedStoppingTime_div_log
+    (h_lower : ∀ c : ℝ≥0, (c : ℝ≥0∞) < x → ∀ᶠ δ in 𝓝[>] 0,
+      c * ENNReal.ofReal (Real.log (1 / δ)) ≤ expectedStoppingTime (A δ) env) :
+    x ≤ liminf (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
+      (𝓝[>] 0) := by
+  refine ENNReal.le_of_forall_nnreal_lt fun c hc ↦ le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [h_lower c hc, Ioo_mem_nhdsGT one_pos] with δ hδE hδ
+  have hL : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
+  exact (ENNReal.le_div_iff_mul_le (.inl (ENNReal.ofReal_pos.2 hL).ne')
+    (.inl ENNReal.ofReal_ne_top)).2 hδE
+
+/-- **Asymptotic sample complexity from matching bounds.** If, for every `c < x`,
+`c log (1 / δ) ≤ 𝔼[τ_δ]` for all small enough `δ > 0`, and, for every `c > x`,
+`𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`, then `𝔼[τ_δ] / log (1 / δ) → x` as
+`δ → 0⁺`. -/
+theorem tendsto_expectedStoppingTime_div_log_of_forall_eventually
+    (h_lower : ∀ c : ℝ≥0, (c : ℝ≥0∞) < x → ∀ᶠ δ in 𝓝[>] 0,
+      c * ENNReal.ofReal (Real.log (1 / δ)) ≤ expectedStoppingTime (A δ) env)
+    (h_upper : ∀ c : ℝ≥0, x < c → ∀ᶠ δ in 𝓝[>] 0,
+      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ))) :
+    Tendsto (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
+      (𝓝[>] 0) (𝓝 x) :=
+  tendsto_of_le_liminf_of_limsup_le (le_liminf_expectedStoppingTime_div_log h_lower)
+    (limsup_expectedStoppingTime_div_log_le h_upper)
+
+end Asymptotic
 
 end LMLExplore.Identification
 

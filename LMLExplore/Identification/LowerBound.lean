@@ -78,12 +78,6 @@ not unique, with C-tracking [DK19, Theorem 7]
 * `IdentTask.IsDeltaCorrect.charTime_mul_ofReal_log_le_expectedStoppingTime`: the lower bound
   `T*(θ) log (1 / (c δ)) ≤ E_θ[τ]` for `c ≥ 2.4`; for `c = 4` it is the form of
   [LS, Theorem 33.5].
-* `LMLExplore.Identification.limsup_expectedStoppingTime_div_log_le`: if
-  `E[τ_δ] ≤ c log (1 / δ)` for small `δ`, for every `c > x`, then
-  `limsup_{δ → 0} E[τ_δ] / log (1 / δ) ≤ x`.
-* `LMLExplore.Identification.tendsto_expectedStoppingTime_div_log_of_forall_eventually`: if
-  `c log (1 / δ) ≤ E[τ_δ]` for small `δ` for every `c < x`, and `E[τ_δ] ≤ c log (1 / δ)` for
-  small `δ` for every `c > x`, then `E[τ_δ] / log (1 / δ) → x`.
 
 ## References
 
@@ -116,49 +110,6 @@ lemma expectedPullProportion_mem_simplex {𝓞 𝓓 : Type*} {m𝓞 : Measurable
     (h0 : expectedStoppingTime A env ≠ 0) (h : expectedStoppingTime A env ≠ ∞) :
     expectedPullProportion A env ∈ simplex α :=
   mem_simplex_iff.2 ⟨expectedPullProportion_nonneg A env, sum_expectedPullProportion h0 h⟩
-
-open Filter Topology in
-omit [Fintype α] [DecidableEq α] [MeasurableSingletonClass α] in
-/-- **Upper bound on the asymptotic sample complexity.** If, for every `c > x`, the algorithms
-`A δ` satisfy `E[τ_δ] ≤ c log (1 / δ)` in the environment `env` for all small enough `δ`, then
-`limsup_{δ → 0} E[τ_δ] / log (1 / δ) ≤ x`. -/
-theorem limsup_expectedStoppingTime_div_log_le {𝓞 𝓓 : Type*} {m𝓞 : MeasurableSpace 𝓞}
-    {m𝓓 : MeasurableSpace 𝓓} {A : ℝ → IdentAlg 𝓞 α 𝓨 𝓓} {env : Environment 𝓞 α 𝓨} {x : ℝ≥0∞}
-    (h_upper : ∀ c : ℝ≥0, x < c → ∀ᶠ δ in 𝓝[>] 0,
-      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ))) :
-    limsup (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
-      (𝓝[>] 0) ≤ x := by
-  refine (limsup_le_iff' (by isBoundedDefault) (by isBoundedDefault)).2 fun y hy ↦ ?_
-  obtain ⟨c, hxc, hcy⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hy
-  filter_upwards [h_upper c hxc] with δ hδ
-  exact (ENNReal.div_le_of_le_mul hδ).trans hcy.le
-
-open Filter Topology in
-omit [Fintype α] [DecidableEq α] [MeasurableSingletonClass α] in
-/-- **Asymptotic sample complexity from matching bounds.** If, for every `c < x`,
-`c log (1 / δ) ≤ E[τ_δ]` for all small enough `δ`, and, for every `c > x`,
-`E[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, then `E[τ_δ] / log (1 / δ) → x` as
-`δ → 0`. -/
-theorem tendsto_expectedStoppingTime_div_log_of_forall_eventually {𝓞 𝓓 : Type*}
-    {m𝓞 : MeasurableSpace 𝓞} {m𝓓 : MeasurableSpace 𝓓} {A : ℝ → IdentAlg 𝓞 α 𝓨 𝓓}
-    {env : Environment 𝓞 α 𝓨} {x : ℝ≥0∞}
-    (h_lower : ∀ c : ℝ≥0, (c : ℝ≥0∞) < x → ∀ᶠ δ in 𝓝[>] 0,
-      c * ENNReal.ofReal (Real.log (1 / δ)) ≤ expectedStoppingTime (A δ) env)
-    (h_upper : ∀ c : ℝ≥0, x < c → ∀ᶠ δ in 𝓝[>] 0,
-      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ))) :
-    Tendsto (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
-      (𝓝[>] 0) (𝓝 x) := by
-  have hL : ∀ᶠ δ in 𝓝[>] 0, 0 < Real.log (1 / δ) := by
-    filter_upwards [Ioo_mem_nhdsGT one_pos] with δ hδ
-    exact Real.log_pos (one_lt_one_div hδ.1 hδ.2)
-  refine tendsto_order.2 ⟨fun a ha ↦ ?_, fun a ha ↦ ?_⟩
-  · -- Below `x`: the lower bound.
-    obtain ⟨c, hac, hc⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 ha
-    filter_upwards [h_lower c hc, hL] with δ hδ hLδ
-    exact hac.trans_le ((ENNReal.le_div_iff_mul_le (Or.inl (ENNReal.ofReal_pos.2 hLδ).ne')
-      (Or.inl ENNReal.ofReal_ne_top)).2 hδ)
-  · -- Above `x`: the upper bound.
-    exact eventually_lt_of_limsup_lt ((limsup_expectedStoppingTime_div_log_le h_upper).trans_lt ha)
 
 namespace IdentTask
 
