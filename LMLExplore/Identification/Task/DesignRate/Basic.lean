@@ -22,6 +22,9 @@ This file compares it with the characteristic time `T*(θ)` of Garivier and Kauf
 
 ## Main statements
 
+* `LMLExplore.Identification.IdentTask.weightedKLInf_toNNReal_eq_altCost`: `Ψ_w` at the laws of the
+  arms at `θ`, against the laws of the arms at the alternatives to `i`, is the cost `D(θ, w, ¬i)` of
+  the alternatives.
 * `LMLExplore.Identification.IdentTask.iSup_weightedKLInf_eq_answerValue`: the entropy constant
   `⨆ w ∈ Δ, Ψ_w` at the laws of the arms at `θ`, against the laws of the arms at the alternatives
   to `i`, is the value `D(θ, ¬i)` of the pure exploration game.
@@ -49,15 +52,21 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
   (task : IdentTask α Θ ℐ 𝓨) {θ : Θ} {i : ℐ}
 
 /-- At the laws of the arms at the model `θ`, against the laws of the arms at the alternatives to
+the answer `i`, `Ψ_w = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` is the cost `D(θ, w, ¬i)` of the
+alternatives at `w`, a negative weight counting as `0`. -/
+theorem weightedKLInf_toNNReal_eq_altCost (θ : Θ) (w : α → ℝ) (i : ℐ) :
+    weightedKLInf (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)
+      (fun a ↦ (w a).toNNReal) = task.altCost θ w i := by
+  rw [weightedKLInf_def, iInf_image, altCost_def]
+  simp_rw [cost_def, ENNReal.ofNNReal_toNNReal]
+
+/-- At the laws of the arms at the model `θ`, against the laws of the arms at the alternatives to
 the answer `i`, the supremum over the simplex of `Ψ_w = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` is
 the value `D(θ, ¬i)` of the pure exploration game. -/
 theorem iSup_weightedKLInf_eq_answerValue (θ : Θ) (i : ℐ) :
     ⨆ w ∈ LMLExplore.simplex α, weightedKLInf (fun a ↦ task.ν θ a)
       ((fun θ' a ↦ task.ν θ' a) '' task.alt i) (fun a ↦ (w a).toNNReal) = task.answerValue θ i := by
-  rw [answerValue_def]
-  refine iSup_congr fun w ↦ iSup_congr fun _ ↦ ?_
-  rw [weightedKLInf_def, iInf_image, altCost_def]
-  simp_rw [cost_def, ENNReal.ofNNReal_toNNReal]
+  simp_rw [weightedKLInf_toNNReal_eq_altCost, answerValue_def]
 
 /-- **The rate of the designs is at most the value of the game.** At the model `θ`, the rate of
 the designs against the laws of the arms at the alternatives to the answer `i` is at most the

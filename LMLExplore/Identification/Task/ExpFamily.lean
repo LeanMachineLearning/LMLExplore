@@ -276,8 +276,8 @@ theorem isDivergenceOn_expFamilyDiv {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧
 of two vectors of means is the divergence `d` of the families:
 `KL(ν_c(μ'), ν_c(μ)) = d_c(μ' c, μ c)`. This is the hypothesis on the arm laws of the bounds on
 transportation costs of this file, for the divergences `isDivergenceOn_expFamilyDiv`. -/
-theorem klDiv_eq_ofReal_expFamilyDiv {α : Type*} {mα : MeasurableSpace α} {ρ : α → Measure ℝ}
-    {T : α → ℝ → ℝ} {ν : (α → ℝ) → Kernel α ℝ}
+theorem klDiv_eq_ofReal_expFamilyDiv {α 𝓧 : Type*} {mα : MeasurableSpace α}
+    {m𝓧 : MeasurableSpace 𝓧} {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {ν : (α → ℝ) → Kernel α 𝓧}
     (hν : ∀ μ : α → ℝ, (∀ a, μ a ∈ (ρ a).expFamilyMeans (T a)) →
       ∀ a, ν μ a = (ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a)))
     (μ : α → ℝ) (hμ : ∀ c, μ c ∈ (ρ c).expFamilyMeans (T c))
