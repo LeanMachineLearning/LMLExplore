@@ -14,29 +14,31 @@ import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 # The algorithm that learns the design: growth of the wealth of the correct answer
 
 Along a run of the sampling rule of the algorithm that learns the design
-(`LMLExplore.Identification.DesignLearning.samplingRule`), let the expert `e₀` have a value above
-`D + 7 η` at the model `θ`, with `D ≥ 0` and `η > 0`, and let the experts of the answers other than
-`i` have nonpositive values. In a good round `t` (`DesignLearning.GoodRound`) whose admitted experts
-include `e₀`, the selected expert has the answer `i` and a value at least that of `e₀` minus `2 η`,
-and its exploitation adds about `2 ^ t` times this value to the log-wealth of `i`. The rounds before
-half the round of `n` lose at most a negligible part of it. So for every large `n`, if the rounds
-from half the round of `n` to the round of `n` are good, the log-wealth of `i` after `n` rounds is
-at least `D n` [EVR26, Note 49, Theorem 3, proof, Steps 3 and 4]. With the summable bounds on the
-bad rounds, `∑ n, P(logWealth i n < D n) < ∞`.
+(`LMLExplore.Identification.DesignLearning.samplingRule`), with `|g e| ≤ c e` for every expert (a
+standing assumption below), let the expert `e₀` have a value above `D + 7 η` at the model `θ`, with
+`D ≥ 0` and `η > 0`, and let the experts of the answers other than `i` have nonpositive values. In a
+good round `t` (`DesignLearning.IsGoodRound`) whose admitted experts include `e₀`, the selected
+expert has the answer `i` and a value at least that of `e₀` minus `2 η`, and its exploitation adds
+about `2 ^ t` times this value to the log-wealth of `i`. The rounds before half the round of `n`
+lose at most a negligible part of it. So for every large `n`, if the rounds from half the round of
+`n` to the round of `n` are good, the log-wealth of `i` after `n` rounds is at least `D n`
+[EVR26, Note 49, Theorem 3, proof, Steps 3 and 4]. With the summable bounds on the bad rounds,
+`∑ n, P(logWealth i n < D n) < ∞`.
 
 At an admissible model `θ` with the single correct answer `i` at which the experts determine `D*`,
 this holds for every `0 ≤ D < D*`: the values of the experts of the answer `i` approach `D*`, and
 the experts of the other answers have nonpositive values at `θ`, an alternative to their answers. So
-almost surely `D n ≤ logWealth i n` eventually, for every `D < D*` (Borel–Cantelli).
+if `D* > 0`, almost surely `D n ≤ logWealth i n` eventually, for every `D < D*` (Borel–Cantelli).
 
 ## Main statements
 
-* `LMLExplore.Identification.DesignLearning.eventually_le_logWealth_of_goodRound`: the log-wealth
+* `LMLExplore.Identification.DesignLearning.eventually_le_logWealth_of_isGoodRound`: the log-wealth
   grows on a window of good rounds.
 * `Learning.IsAlgEnvSeq.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue`,
   `Learning.IsAlgEnvSeq.tsum_measure_logWealth_lt_ne_top`: the probabilities of a slow growth are
   summable.
-* `Learning.IsAlgEnvSeq.ae_eventually_le_logWealth`: almost sure growth at every rate below `D*`.
+* `Learning.IsAlgEnvSeq.ae_eventually_le_logWealth`: almost sure growth at every rate below `D*`,
+  if `D* > 0`.
 
 ## Implementation notes
 
@@ -142,7 +144,8 @@ private lemma logWealth_sub_logWealth_roundStart [DecidableEq ℐ] {t n : ℕ} (
     · rw [ite_eq_right hcond, ite_eq_right hcond, logWealthInc_def, hround,
         ite_eq_right fun h ↦ hcond ⟨h.1, h.2.1⟩, add_zero]
 
-/-- In any round, the log-wealth loses at most `log₂ t 2 ^ t`. -/
+/-- With `|g e| ≤ c e` for every expert, the log-wealth loses at most `log₂ t 2 ^ t` in any
+round `t`. -/
 private lemma neg_le_logWealth_sub (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (h1 : roundStart t ≤ n)
     (h2 : n ≤ roundStart (t + 1)) (y : ℕ → 𝓨) : -(Nat.log 2 t * 2 ^ t : ℝ) ≤
       logWealth S c g j i n y - logWealth S c g j i (roundStart t) y := by
@@ -151,15 +154,16 @@ private lemma neg_le_logWealth_sub (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (
   split_ifs with hcond
   swap
   · exact neg_nonpos.2 (by positivity)
-  refine neg_le_of_abs_le ((abs_exploitSum_le (hc _) _).trans ?_)
+  refine neg_le_of_abs_le ((abs_exploitSum_le (abs_le_log_of_mem_admittedSet (hc _)
+    (sel_mem_admittedSet hcond.1 y)) _).trans ?_)
   have hk : completedBlocks S t (sel S c g t y) n ≤ 2 ^ t :=
     (min_le_left _ _).trans (exploitCount_le_two_pow t _)
-  have hce := (le_log_of_mem_admittedSet (sel_mem_admittedSet (g := g) hcond.1 y)).2.2
   rw [mul_comm]
   gcongr
   exact_mod_cast hk
 
-/-- The rounds before round `t` lose at most `t 2 ^ t` in total. -/
+/-- With `|g e| ≤ c e` for every expert, the rounds before round `t` lose at most `t 2 ^ t` in
+total. -/
 private lemma neg_le_logWealth_roundStart (hc : ∀ e y, |g e y| ≤ c e) (t : ℕ) (y : ℕ → 𝓨) :
     -(t * 2 ^ t : ℝ) ≤ logWealth S c g j i (roundStart t) y := by
   induction t with
@@ -182,10 +186,10 @@ variable [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
 `e₀` is admitted in round `t`, the round is good, and the experts of the answers other than `i`
 have nonpositive values, then by the time `n` of round `t` the log-wealth of `i` has gained at least
 `(n - decisionTime t - log₂ t) w - η 2 ^ t`, for `0 < w ≤ v₀ - 2 η` with `v₀` the value of `e₀`. -/
-private lemma le_logWealth_sub_of_goodRound {e₀ t n : ℕ} (he₀ : e₀ ∈ admittedSet S c t)
+private lemma le_logWealth_sub_of_isGoodRound {e₀ t n : ℕ} (he₀ : e₀ ∈ admittedSet S c t)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) {η w : ℝ} (hw0 : 0 < w)
     (hw : w ≤ task.expertValue (S e₀) (g e₀) θ - 2 * η) {y : ℕ → 𝓨}
-    (hgood : GoodRound S c g task θ η t y) (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1)) :
+    (hgood : IsGoodRound S c g task θ η t y) (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1)) :
     ((n : ℝ) - decisionTime t - Nat.log 2 t) * w - η * 2 ^ t ≤
       logWealth S c g j i n y - logWealth S c g j i (roundStart t) y := by
   classical
@@ -219,16 +223,17 @@ private lemma le_logWealth_sub_of_goodRound {e₀ t n : ℕ} (he₀ : e₀ ∈ a
     linarith
   gcongr
 
-/-- **The gain of a window of good rounds** [EVR26, Note 49, Theorem 3, proof, Step 4]. If the
-rounds from `p` to the round `t` of the time `n` are good and admit the expert `e₀`, and the experts
-of the answers other than `i` have nonpositive values, then the log-wealth of `i` after `n` rounds
-is at least `(n - roundStart p - ∑ u ≤ t, (explLen u + log₂ u)) w - η 2 ^ (t + 1) - p 2 ^ p`, for
+/-- **The gain of a window of good rounds** [EVR26, Note 49, Theorem 3, proof, Step 4]. If
+`|g e| ≤ c e` for every expert, the rounds from `p ≤ t` to the round `t` of the time `n` are good
+for the tolerance `η > 0` and admit the expert `e₀`, and the experts of the answers other than `i`
+have nonpositive values, then the log-wealth of `i` after `n` rounds is at least
+`(n - roundStart p - ∑ u ≤ t, (explLen u + log₂ u)) w - η 2 ^ (t + 1) - p 2 ^ p`, for
 `0 < w ≤ v₀ - 2 η` with `v₀` the value of `e₀`. -/
-private lemma le_logWealth_of_goodRound_of_Icc (hc : ∀ e y, |g e y| ≤ c e) {e₀ p t n : ℕ}
+private lemma le_logWealth_of_isGoodRound_of_Icc (hc : ∀ e y, |g e y| ≤ c e) {e₀ p t n : ℕ}
     (hpt : p ≤ t) (he₀ : ∀ u ∈ Icc p t, e₀ ∈ admittedSet S c u)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) {η w : ℝ} (hη : 0 < η)
     (hw0 : 0 < w) (hw : w ≤ task.expertValue (S e₀) (g e₀) θ - 2 * η) {y : ℕ → 𝓨}
-    (hgood : ∀ u ∈ Icc p t, GoodRound S c g task θ η u y)
+    (hgood : ∀ u ∈ Icc p t, IsGoodRound S c g task θ η u y)
     (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1)) :
     ((n : ℝ) - roundStart p - (∑ u ∈ range (t + 1), (explLen u + Nat.log 2 u) : ℕ)) * w -
       η * 2 ^ (t + 1) - p * 2 ^ p ≤ logWealth S c g j i n y := by
@@ -237,7 +242,7 @@ private lemma le_logWealth_of_goodRound_of_Icc (hc : ∀ e y, |g e y| ≤ c e) {
       ((m : ℝ) - roundStart u) * w - (explLen u + Nat.log 2 u : ℕ) * w - η * 2 ^ u ≤
         logWealth S c g j i m y - logWealth S c g j i (roundStart u) y := by
     refine le_trans (le_of_eq ?_)
-      (le_logWealth_sub_of_goodRound (he₀ u hu) hwrong hw0 hw (hgood u hu) hm1 hm2)
+      (le_logWealth_sub_of_isGoodRound (he₀ u hu) hwrong hw0 hw (hgood u hu) hm1 hm2)
     rw [decisionTime_def]
     push_cast
     ring
@@ -295,16 +300,16 @@ private lemma sum_explLen_add_log_le (t : ℕ) :
   ring
 
 /-- **The log-wealth grows on a window of good rounds** [EVR26, Note 49, Theorem 3, proof,
-Steps 3 and 4]. Let the expert `e₀` have a value above `D + 7 η` at `θ`, with `D ≥ 0` and `η > 0`,
-and let the experts of the answers other than `i` have nonpositive values. Then for every large
-enough `n`, if the rounds from half the round of `n` to the round of `n` are good, the log-wealth
-of `i` after `n` rounds is at least `D n`. -/
-theorem eventually_le_logWealth_of_goodRound [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
-    (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D η : ℝ} (hD : 0 ≤ D) (hη : 0 < η)
+Steps 3 and 4]. With `|g e| ≤ c e` for every expert, let the expert `e₀` have a value above
+`D + 7 η` at `θ`, with `D ≥ 0` and `η > 0`, and let the experts of the answers other than `i` have
+nonpositive values. Then for every large enough `n`, if the rounds from half the round of `n` to the
+round of `n` are good, the log-wealth of `i` after `n` rounds is at least `D n`. -/
+theorem eventually_le_logWealth_of_isGoodRound [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨}
+    {θ : Θ} (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D η : ℝ} (hD : 0 ≤ D) (hη : 0 < η)
     (hv : D + 7 * η < task.expertValue (S e₀) (g e₀) θ)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
     ∀ᶠ n in atTop, ∀ y : ℕ → 𝓨,
-      (∀ t ∈ Icc (roundOf n / 2) (roundOf n), GoodRound S c g task θ η t y) →
+      (∀ t ∈ Icc (roundOf n / 2) (roundOf n), IsGoodRound S c g task θ η t y) →
         D * n ≤ logWealth S c g j i n y := by
   set w := task.expertValue (S e₀) (g e₀) θ - 2 * η with hw
   have hw0 : 0 < w := by linarith
@@ -318,7 +323,7 @@ theorem eventually_le_logWealth_of_goodRound [MeasurableSpace α] {task : IdentT
   -- the expert `e₀` is admitted in the rounds of the window
   have hadm (u : ℕ) (hu : u ∈ Icc p t) : e₀ ∈ admittedSet S c u :=
     mem_admittedSet.2 (Nat.le_log_of_pow_le one_lt_two (by have := (mem_Icc.1 hu).1; omega))
-  have hW := le_logWealth_of_goodRound_of_Icc hc hpt hadm hwrong hη hw0 hw.le hgood
+  have hW := le_logWealth_of_isGoodRound_of_Icc hc hpt hadm hwrong hη hw0 hw.le hgood
     (roundStart_roundOf_le n) (lt_roundStart_roundOf_succ n).le
   -- the lost terms are at most `(3 w + 1) (t + 1) ^ 5 2 ^ p ≤ η 2 ^ t`
   have h2p : (1 : ℝ) ≤ 2 ^ p := one_le_pow₀ one_le_two
@@ -359,27 +364,26 @@ variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableS
 
 /-- **The probabilities of a slow growth are summable** [EVR26, Note 49, Theorem 3, proof,
 Step 4]. Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e`
-and `S e ≠ 0` for every expert, let the value of the expert `e₀` at `θ` be above `D ≥ 0`, and let
-the experts of the answers other than `i` have nonpositive values. Then
-`∑ n, P(logWealth i n < D n) < ∞`. -/
+for every expert, let the value of the expert `e₀` at `θ` be above `D ≥ 0`, and let the experts of
+the answers other than `i` have nonpositive values. Then `∑ n, P(logWealth i n < D n) < ∞`. -/
 theorem tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
-    (hc : ∀ e y, |g e y| ≤ c e) (hS : ∀ e, S e ≠ 0) {e₀ : ℕ} {D : ℝ} (hD : 0 ≤ D)
+    (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D : ℝ} (hD : 0 ≤ D)
     (hv : D < task.expertValue (S e₀) (g e₀) θ)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
     ∑' n, P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
   set η := (task.expertValue (S e₀) (g e₀) θ - D) / 8
   have hη : 0 < η := by simp only [η]; linarith
-  obtain ⟨n₁, hn₁⟩ := eventually_atTop.1 (eventually_le_logWealth_of_goodRound (j := j) (i := i)
+  obtain ⟨n₁, hn₁⟩ := eventually_atTop.1 (eventually_le_logWealth_of_isGoodRound (j := j) (i := i)
     (c := c) hc hD hη (e₀ := e₀) (by simp only [η]; linarith) hwrong)
-  set p : ℕ → ℝ≥0∞ := fun t ↦ P {ω | ¬ GoodRound S c g task θ η t fun k ↦ Y k ω} with hp
+  set p : ℕ → ℝ≥0∞ := fun t ↦ P {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} with hp
   set f : ℕ → ℝ≥0∞ := fun n ↦ ∑' t, if roundOf n ≤ 2 * t + 1 then p t else 0
   -- Step 1: for `n ≥ n₁`, a slow growth needs a bad round in the window of `n`
   have hle (n : ℕ) (hn : n₁ ≤ n) :
       P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≤ f n := by
     have hsub : {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ⊆
         ⋃ t ∈ Icc (roundOf n / 2) (roundOf n),
-          {ω | ¬ GoodRound S c g task θ η t fun k ↦ Y k ω} := by
+          {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} := by
       intro ω hω
       by_contra hgood
       simp only [Set.mem_iUnion, Set.mem_ofPred_eq, not_exists, not_not] at hω hgood
@@ -393,7 +397,7 @@ theorem tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
   -- Step 2: a round is in the windows of at most `roundStart (2 t + 2)` times
   have hf : ∑' n, f n ≠ ∞ := by
     refine ne_top_of_le_ne_top
-      (h.tsum_measure_not_goodRound_mul_roundStart_ne_top hc hS hη) ?_
+      (h.tsum_measure_not_isGoodRound_mul_roundStart_ne_top hc hη) ?_
     rw [tsum_comm]
     refine tsum_le_tsum fun t ↦ ?_
     simp_rw [roundOf_le_iff]
@@ -420,8 +424,8 @@ theorem tsum_measure_logWealth_lt_ne_top
     (hD : (D : EReal) < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
     ∑' n, P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
   obtain ⟨e₀, -, hv⟩ := (IdentTask.determinesDesignRate_iff_forall_lt hj).1 hdet D hD
-  exact h.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue hc (fun e ↦ (hj e).shape_ne_zero)
-    hD0 hv fun e he ↦ (hj e).expertValue_nonpos (task.mem_alt_iff.2 ⟨hθ, by rw [hi]; exact he⟩)
+  exact h.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue hc hD0 hv
+    fun e he ↦ (hj e).expertValue_nonpos (task.mem_alt_iff.2 ⟨hθ, by rw [hi]; exact he⟩)
 
 /-- **Almost sure growth of the log-wealth of the correct answer** [EVR26, Note 49, Theorem 3,
 item 1]. Along a run of the sampling rule of a sequence of experts with `|g e| ≤ c e`, against the

@@ -43,7 +43,6 @@ the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`Probabilit
   `ProbabilityTheory.tendsto_proportionalDesign_atTop`: the design proportional to `x` observes `a`
   at least `m x a` times, and infinitely often in the limit when `x a ≠ 0`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
-* `ProbabilityTheory.designRate_empty`: the rate of the designs against no instance is `⊤`.
 * `ProbabilityTheory.designGrowth_le_designRate_of_sum_eq_one`: `G x ≤ D*` when `∑ a, x a = 1`,
   also when `Λ` is empty.
 * `ProbabilityTheory.designGrowth_le_weightedKLInf`: the entropy bound
@@ -248,13 +247,6 @@ theorem designGrowth_le_designRate_mul (hΛ : Λ.Nonempty) (x : α → ℝ≥0) 
   rcases eq_or_ne n 0 with rfl | hn
   · simp [designValue_zero μ hΛ]
   · exact_mod_cast designValue_le_mul_designRate μ Λ hn
-
-/-- Against no instance, the rate of the designs is infinite. -/
-theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] :
-    designRate μ ∅ = ⊤ := by
-  refine top_le_iff.1 (le_trans (le_of_eq ?_) (designValue_div_le_designRate μ ∅ fun _ ↦ 1))
-  rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
-    (by simpa using Fintype.card_pos) (EReal.natCast_ne_top _)]
 
 /-- For weights `x` of sum `1`, the growth of the designs proportional to `x` is at most the rate
 of the designs, also when `Λ` is empty. -/

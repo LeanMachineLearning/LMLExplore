@@ -76,8 +76,8 @@ In the namespace `LMLExplore.Identification`:
 * `Learning.IsAlgEnvSeq.action_ae_all_eq_arm`: along every run of the sampling rule, the action
   of round `n` is almost surely `arm n` of the feedbacks.
 * `alg_designLearning`, `mem_stopSet_designLearning`, `output_designLearning`,
-  `stoppingTime_designLearning_le`: the sampling rule, the stopping rule and the output of
-  `designLearning`, and its stopping time.
+  `stoppingTime_designLearning_le`, `stoppingTime_designLearning_le_of_le_logWealth`: the sampling
+  rule, the stopping rule and the output of `designLearning`, and its stopping time.
 
 ## Implementation notes
 
@@ -336,6 +336,12 @@ lemma le_log_of_mem_admittedSet {t e : ℕ} (he : e ∈ admittedSet S c t) :
     e ≤ Nat.log 2 t ∧ ∑ a, S e a ≤ Nat.log 2 t ∧ c e ≤ Nat.log 2 t := by
   have := mem_admittedSet.1 he
   omega
+
+variable {S c g} in
+/-- The function of an expert admitted in round `t` is bounded by `log₂ t`, if `|g e| ≤ c e`. -/
+lemma abs_le_log_of_mem_admittedSet {t e : ℕ} (hc : ∀ x, |g e x| ≤ c e)
+    (he : e ∈ admittedSet S c t) (x : (Σ a, Fin (S e a)) → 𝓨) : |g e x| ≤ Nat.log 2 t :=
+  (hc x).trans (by exact_mod_cast (le_log_of_mem_admittedSet he).2.2)
 
 /-- At most `log₂ t + 1` experts are admitted in round `t`. -/
 lemma card_admittedSet_le (t : ℕ) : #(admittedSet S c t) ≤ Nat.log 2 t + 1 :=
@@ -932,6 +938,25 @@ lemma stoppingTime_designLearning_le {ω : Ω} {n e : ℕ}
     (designLearning S c g hg a₀ j w δ).stoppingTime O X Y ω ≤ n := by
   refine IdentAlg.stoppingTime_le_of_mem_stopSet ((mem_stopSet_designLearning ..).2 ⟨e, ?_⟩)
   rwa [dependsOn_wealth j (j e) n fun k hk ↦ feedbackSeq_history_of_lt O X Y hk ω]
+
+/-- At level `δ > 0`, `designLearning` has stopped by every time `n` at which the log-wealth of an
+answer `i` of an expert, of weight `w i ≠ 0`, is at least `log (1 / δ) + log (1 / w i)`. -/
+lemma stoppingTime_designLearning_le_of_le_logWealth (hδ : 0 < δ) {i : ℐ}
+    (hi : i ∈ Set.range j) (hw0 : w i ≠ 0) {ω : Ω} {n : ℕ}
+    (h : Real.log (1 / δ) + Real.log (1 / (w i).toReal) ≤
+      logWealth S c g j i n fun k ↦ Y k ω) :
+    (designLearning S c g hg a₀ j w δ).stoppingTime O X Y ω ≤ n := by
+  obtain ⟨e, rfl⟩ := hi
+  refine stoppingTime_designLearning_le hg a₀ (e := e) ?_
+  rcases eq_or_ne (w (j e)) ∞ with hwt | hwt
+  · -- with an infinite weight, the threshold is `0`
+    rw [hwt, ENNReal.mul_top (ENNReal.ofReal_pos.2 hδ).ne', ENNReal.inv_top]
+    exact zero_le
+  have hw : 0 < (w (j e)).toReal := ENNReal.toReal_pos hw0 hwt
+  rw [wealth_def, ← ENNReal.ofReal_toReal hwt, ← ENNReal.ofReal_mul hδ.le,
+    ← ENNReal.ofReal_inv_of_pos (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ((Real.log_le_iff_le_exp (by positivity)).1 (le_trans ?_ h))
+  rw [mul_inv, Real.log_mul (inv_ne_zero hδ.ne') (inv_ne_zero hw.ne'), one_div, one_div]
 
 end Algorithm
 

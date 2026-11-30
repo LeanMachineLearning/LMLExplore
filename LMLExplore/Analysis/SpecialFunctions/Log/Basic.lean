@@ -63,6 +63,8 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
+* `Real.eventually_exists_add_le_mul_and_forall_add_le_mul`: its form in `ℝ` with a constant, for
+  all small enough `δ`, `log (1 / δ) + K ≤ κ T` from a round `N ≤ c log (1 / δ)` on.
 * `Real.sum_div_max_one_le_three_mul_log`: the logarithmic sum bound. If `0 ≤ u k ≤ max 1 (U k)`
   for every `k < n`, where `U k = ∑_{i < k} u i`, then
   `∑_{k < n} u k / max 1 (U k) ≤ 3 log (U n + 1)`. It is the logarithmic counterpart of the
@@ -539,6 +541,20 @@ lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0}
       nlinarith
     _ = κ * T := by
       rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+
+/-- **The crossing time of the thresholds `log (1 / δ) + K` by a statistic growing like `κ T`**: for
+`1 < κ c`, a round `T₀` and a finite `S`, for all small enough `δ > 0` there is a round `N ≥ T₀`
+with `N + S ≤ c log (1 / δ)` from which on `log (1 / δ) + K ≤ κ T`. -/
+lemma eventually_exists_add_le_mul_and_forall_add_le_mul {κ c : ℝ≥0} (hκc : 1 < κ * c) (K : ℝ)
+    (T₀ : ℕ) {S : ℝ≥0∞} (hS : S ≠ ∞) :
+    ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧
+      ∀ T : ℕ, N ≤ T → log (1 / δ) + K ≤ κ * T := by
+  filter_upwards [eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul hκc (f := fun _ ↦ K)
+    (fun ε hε ↦ (tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop K) T₀ hS]
+    with δ ⟨N, hN, hNc, hNlt⟩
+  refine ⟨N, hN, hNc, fun T hT ↦ (ENNReal.ofReal_le_ofReal_iff (by positivity)).1 ?_⟩
+  rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+  exact (hNlt T hT).le
 
 /-- `log (1 + y / x) = log (x + y) - log x` for `x ≠ 0` and `x + y ≠ 0`. -/
 theorem log_one_add_div {x y : ℝ} (hx : x ≠ 0) (hxy : x + y ≠ 0) :

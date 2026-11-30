@@ -11,7 +11,6 @@ import LeanMachineLearning.SequentialLearning.Deterministic
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
-import LMLExplore.EValues.BipolarRate.Design.Growth
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.Identification.Basic
 import LMLExplore.SequentialLearning.Algorithms.OfSeq

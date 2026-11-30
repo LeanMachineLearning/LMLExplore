@@ -18,10 +18,12 @@ import Mathlib.Analysis.SpecificLimits.Normed
 Along a run of the sampling rule of the algorithm that learns the design
 (`LMLExplore.Identification.DesignLearning.samplingRule`) against the laws of the arms at a model
 `θ` of an identification task, round `t` is *good* for the tolerance `η`
-(`DesignLearning.GoodRound`) if the estimates of all the admitted experts are within `η` of their
+(`DesignLearning.IsGoodRound`) if the estimates of all the admitted experts are within `η` of their
 values at `θ` (`LMLExplore.Identification.IdentTask.expertValue`), and the sums of the values of
 the selected expert on its first exploitation blocks are never below their means by more than
-`η 2 ^ t` [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2].
+`η 2 ^ t` [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. The bounds on the probabilities of the
+bad rounds assume that `|g e| ≤ c e` for every expert and that `η ≥ 0`, with `η > 0` for their
+summability.
 
 * **The records.** The `t²` blocks that an admitted expert reads in the exploration of round `t`
   are i.i.d., so that by Hoeffding's inequality its estimate is more than `η` away from its value
@@ -40,16 +42,16 @@ the selected expert on its first exploitation blocks are never below their means
 
 * `DesignLearning.exploitSum S c g t k y`: the sum of the values of the selected expert of round `t`
   on its first `k` exploitation blocks.
-* `DesignLearning.GoodRound task S c g θ η t y`: round `t` is good.
+* `DesignLearning.IsGoodRound task S c g θ η t y`: round `t` is good.
 
 ## Main statements
 
 * `Learning.IsAlgEnvSeq.measure_lt_abs_estimate_sub_le`: Hoeffding's inequality for the records.
 * `Learning.IsAlgEnvSeq.measure_sel_eq_and_exploitSum_lt_le`: the maximal inequality for the
   exploitation.
-* `Learning.IsAlgEnvSeq.measure_not_goodRound_le`: the bound on the probability of a bad round.
-* `Learning.IsAlgEnvSeq.tsum_measure_not_goodRound_mul_roundStart_ne_top`: the probabilities of the
-  bad rounds are summable against the lengths of the windows.
+* `Learning.IsAlgEnvSeq.measure_not_isGoodRound_le`: the bound on the probability of a bad round.
+* `Learning.IsAlgEnvSeq.tsum_measure_not_isGoodRound_mul_roundStart_ne_top`: the probabilities of
+  the bad rounds are summable against the lengths of the windows, for `η > 0`.
 
 ## Implementation notes
 
@@ -114,7 +116,7 @@ lemma abs_exploitSum_le {t : ℕ} {y : ℕ → 𝓨} {C : ℝ} (hC : ∀ x, |g (
 variable (S c g) in
 /-- Round `t` is *good* for the tolerance `η` at the sequence of feedbacks `y` under the model `θ`
 [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. -/
-structure GoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ : Θ) (η : ℝ) (t : ℕ)
+structure IsGoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ : Θ) (η : ℝ) (t : ℕ)
     (y : ℕ → 𝓨) : Prop where
   /-- The estimates of the admitted experts are within `η` of their values. -/
   abs_estimate_sub_le : ∀ e ∈ admittedSet S c t,
@@ -203,26 +205,80 @@ private lemma integral_infinitePi_designLaw {e : ℕ} (hge : Measurable (g e)) (
   rw [task.sum_mul_expertValue hS]
   exact (measurePreserving_eval_infinitePi _ l).hasLaw.integral_comp hge.aestronglyMeasurable
 
+omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
+/-- Hoeffding's inequality for an expert `e` with `S e ≠ 0` and `|g e| ≤ C`: the mean of its values
+on `m` i.i.d. blocks, per observation, is at least `η ≥ 0` away from its value at `θ` with
+probability at most `2 exp (-m η² / (2 C²))`. -/
+private lemma infinitePi_designLaw_mul_le_abs_sum_sub_le {e : ℕ} (hge : Measurable (g e))
+    (hS : S e ≠ 0) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {η : ℝ} (hη : 0 ≤ η) (m : ℕ) :
+    Measure.infinitePi (fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e))
+        {z | η * (m * (∑ a, S e a : ℕ)) ≤ |∑ b ∈ range m,
+          (g e (z b) - (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ)|} ≤
+      ENNReal.ofReal (2 * Real.exp (-(m * η ^ 2) / (2 * C ^ 2))) := by
+  set Q := Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e)
+  set N := ∑ a, S e a
+  have hN : 0 < N := Fintype.sum_pos (pos_iff_ne_zero.2 hS)
+  have hdev := LMLExplore.measureReal_le_abs_sum_sub_integral_le (μ := Q)
+    (iIndepFun_infinitePi fun _ ↦ hge) (s := range m) (l := fun _ ↦ -C) (u := fun _ ↦ C)
+    (fun b _ ↦ (hge.comp (measurable_pi_apply b)).aemeasurable)
+    (fun b _ ↦ ae_of_all _ fun z ↦ abs_le.1 (hC (z b))) (by positivity : 0 ≤ η * (m * N))
+  simp only [Q, integral_infinitePi_designLaw hge hS] at hdev
+  rw [← ofReal_measureReal]
+  refine ENNReal.ofReal_le_ofReal (hdev.trans ?_)
+  have hexp : 2 * (η * (m * N)) ^ 2 / ∑ _b ∈ range m, (C - -C) ^ 2 =
+      m * η ^ 2 * N ^ 2 / (2 * C ^ 2) := by
+    rcases eq_or_ne C 0 with rfl | hC0
+    · simp
+    rcases eq_or_ne m 0 with rfl | hm
+    · simp
+    rw [sum_const, card_range, nsmul_eq_mul]
+    field_simp
+    ring
+  rw [hexp, neg_div]
+  gcongr 2 * Real.exp (-(?_ / _))
+  exact le_mul_of_one_le_right (by positivity) (one_le_pow₀ (by exact_mod_cast hN))
+
+omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
+/-- Hoeffding's maximal inequality for an expert `e` with `S e ≠ 0` and `|g e| ≤ C`: the probability
+that for some `k ≤ n` the sum of its values on the first `k` of i.i.d. blocks is below its mean at
+`θ` by at least `x ≥ 0` is at most `exp (-x² / (2 n C²))`. -/
+private lemma infinitePi_designLaw_exists_le_sum_sub_le {e : ℕ} (hge : Measurable (g e))
+    (hS : S e ≠ 0) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {x : ℝ} (hx : 0 ≤ x) (n : ℕ) :
+    Measure.infinitePi (fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e))
+        {z | ∃ k ≤ n, x ≤ ∑ l ∈ range k,
+          ((∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - g e (z l))} ≤
+      ENNReal.ofReal (Real.exp (-x ^ 2 / (2 * n * C ^ 2))) := by
+  set Q := Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e)
+  have hmax := LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun (μ := Q)
+    (iIndepFun_infinitePi fun _ ↦ hge) (l := -C) (u := C)
+    (fun b ↦ (hge.comp (measurable_pi_apply b)).aemeasurable)
+    (fun b ↦ ae_of_all _ fun z ↦ abs_le.1 (hC (z b))) hx n
+  simp only [Q, integral_infinitePi_designLaw hge hS] at hmax
+  refine hmax.trans_eq ?_
+  rw [show n * (C - -C) ^ 2 = 2 * (2 * n * C ^ 2) by ring, mul_div_mul_left _ _ two_ne_zero,
+    neg_div]
+
 /-- **Hoeffding's inequality for the records** [EVR26, Note 49, Theorem 3, proof, Step 1]. Along
 a run of the sampling rule against the laws of the arms at `θ`, the estimate of an admitted expert
-`e` with `S e ≠ 0` and `|g e| ≤ C` in round `t` is more than `η ≥ 0` away from its value at `θ`
-with probability at most `2 exp (-t² η² / (2 C²))`. -/
+`e` with `|g e| ≤ C` in round `t` is more than `η ≥ 0` away from its value at `θ` with probability
+at most `2 exp (-t² η² / (2 C²))`. -/
 theorem measure_lt_abs_estimate_sub_le
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
-    {t e : ℕ} (he : e ∈ admittedSet S c t) (hS : S e ≠ 0) {C : ℝ} (hC : ∀ x, |g e x| ≤ C)
-    {η : ℝ} (hη : 0 ≤ η) :
+    {t e : ℕ} (he : e ∈ admittedSet S c t) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {η : ℝ} (hη : 0 ≤ η) :
     P {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} ≤
       ENNReal.ofReal (2 * Real.exp (-(t ^ 2 * η ^ 2) / (2 * C ^ 2))) := by
-  set Q := Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e)
+  rcases eq_or_ne (S e) 0 with hS | hS
+  · -- for an empty shape, the estimate and the value are `0`
+    simp [estimate_def, IdentTask.expertValue_def, hS, hη.not_gt]
   set N := ∑ a, S e a with hNdef
   have hN : 0 < N := Fintype.sum_pos (pos_iff_ne_zero.2 hS)
   have ht : 0 < t := Nat.pos_of_ne_zero fun ht ↦ by
     have := (le_log_of_mem_admittedSet he).2.1
     rw [ht, Nat.log_zero_right] at this
     omega
-  have hcard : (0 : ℝ) < (t ^ 2 * N : ℕ) := by positivity
+  have hcard : (0 : ℝ) < (t ^ 2 : ℕ) * N := by positivity
   -- Step 1: the event is a deviation of the centered sum of the records
-  set B : Set (ℕ → (Σ a, Fin (S e a)) → 𝓨) := {z | η * (t ^ 2 * N : ℕ) ≤
+  set B : Set (ℕ → (Σ a, Fin (S e a)) → 𝓨) := {z | η * ((t ^ 2 : ℕ) * N) ≤
     |∑ b ∈ range (t ^ 2), (g e (z b) - N * task.expertValue (S e) (g e) θ)|} with hBdef
   have hB : MeasurableSet B := measurableSet_le measurable_const
     (Finset.measurable_sum _ fun b _ ↦ ((hg e).comp (measurable_pi_apply b)).sub_const _).norm
@@ -233,40 +289,21 @@ theorem measure_lt_abs_estimate_sub_le
     rw [Set.mem_ofPred_eq] at hω
     have heq : ∑ b ∈ range (t ^ 2), (g e (readBlock (S e) (recordStart S t e b) fun k ↦ Y k ω) -
         N * task.expertValue (S e) (g e) θ) = (estimate S g t e (fun k ↦ Y k ω) -
-          task.expertValue (S e) (g e) θ) * (t ^ 2 * N : ℕ) := by
-      rw [estimate_def, sub_mul, div_mul_cancel₀ _ hcard.ne', sum_sub_distrib]
+          task.expertValue (S e) (g e) θ) * ((t ^ 2 : ℕ) * N) := by
+      rw [estimate_def, ← hNdef, Nat.cast_mul, sub_mul, div_mul_cancel₀ _ hcard.ne',
+        sum_sub_distrib]
       simp only [sum_const, card_range, nsmul_eq_mul]
-      push_cast
       ring
     simp only [Set.mem_univ, true_and, Set.mem_ofPred_eq, hBdef, hNdef, ← recordStart_def]
     rw [← hNdef, heq, abs_mul, abs_of_pos hcard]
     exact mul_le_mul_of_nonneg_right hω.le hcard.le
-  -- Step 2: Hoeffding's inequality for i.i.d. blocks
-  have hBle : Q B ≤ ENNReal.ofReal (2 * Real.exp (-(t ^ 2 * η ^ 2) / (2 * C ^ 2))) := by
-    have hdev := LMLExplore.measureReal_le_abs_sum_sub_integral_le (μ := Q)
-      (iIndepFun_infinitePi fun _ ↦ hg e) (s := range (t ^ 2)) (l := fun _ ↦ -C) (u := fun _ ↦ C)
-      (fun b _ ↦ ((hg e).comp (measurable_pi_apply b)).aemeasurable)
-      (fun b _ ↦ ae_of_all _ fun z ↦ abs_le.1 (hC (z b)))
-      (by positivity : 0 ≤ η * (t ^ 2 * N : ℕ))
-    simp only [Q, integral_infinitePi_designLaw (hg e) hS] at hdev
-    rw [← ofReal_measureReal]
-    refine ENNReal.ofReal_le_ofReal (hdev.trans ?_)
-    have hexp : 2 * (η * (t ^ 2 * N : ℕ)) ^ 2 / ∑ _b ∈ range (t ^ 2), (C - -C) ^ 2 =
-        t ^ 2 * η ^ 2 * N ^ 2 / (2 * C ^ 2) := by
-      rcases eq_or_ne C 0 with rfl | hC0
-      · simp
-      · rw [sum_const, card_range, nsmul_eq_mul]
-        push_cast
-        field_simp
-        ring
-    rw [hexp, neg_div]
-    gcongr 2 * Real.exp (-(?_ / _))
-    exact le_mul_of_one_le_right (by positivity) (one_le_pow₀ (by exact_mod_cast hN))
-  -- Step 3: the records are i.i.d.
+  -- Step 2: the records are i.i.d., and Hoeffding's inequality applies
   refine (measure_mono hsub).trans ?_
   rw [h.measure_mem_and_seq_readBlock_mem (m := t ^ 2) _ _ .univ
     (fun _ _ _ ↦ by simp only [Set.mem_univ]) (fun l hl q ↦ ?_) hB fun z z' hz ↦ ?_]
-  · exact (mul_le_of_le_one_left' prob_le_one).trans hBle
+  · refine (mul_le_of_le_one_left' prob_le_one).trans
+      ((infinitePi_designLaw_mul_le_abs_sum_sub_le (hg e) hS hC hη (t ^ 2)).trans_eq ?_)
+    rw [Nat.cast_pow]
   · filter_upwards [h.action_ae_all_eq_arm] with ω hω _
     rw [hω, ← recordStart_def, arm_recordStart_add a₀ he hl q.isLt, blockArm_of_lt a₀ _ q.isLt]
   · simp only [hBdef, Set.mem_ofPred_eq]
@@ -274,20 +311,22 @@ theorem measure_lt_abs_estimate_sub_le
 
 /-- **Hoeffding's maximal inequality for the exploitation** [EVR26, Note 49, Theorem 3, proof,
 Step 2]. Along a run of the sampling rule against the laws of the arms at `θ`, in a round `t` with
-an admitted expert, let `e` be an expert with `S e ≠ 0` and `|g e| ≤ C`. The probability that `e`
-is selected in round `t` and that the sum of its values on its first `k` exploitation blocks is
-below its mean at `θ` by more than `x ≥ 0` for some `k` is at most the probability that `e` is
-selected times `exp (-x² / (2 * 2 ^ t * C²))`. -/
+an admitted expert, let `e` be an expert with `|g e| ≤ C`. The probability that `e` is selected in
+round `t` and that the sum of its values on its first `k` exploitation blocks is below its mean at
+`θ` by more than `x ≥ 0` for some `k` is at most the probability that `e` is selected times
+`exp (-x² / (2 * 2 ^ t * C²))`. -/
 theorem measure_sel_eq_and_exploitSum_lt_le
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
-    {t e : ℕ} (ht : (admittedSet S c t).Nonempty) (hS : S e ≠ 0) {C : ℝ}
-    (hC : ∀ x, |g e x| ≤ C) {x : ℝ} (hx : 0 ≤ x) :
+    {t e : ℕ} (ht : (admittedSet S c t).Nonempty) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {x : ℝ}
+    (hx : 0 ≤ x) :
     P {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
         exploitSum S c g t k (fun k ↦ Y k ω) <
           k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - x} ≤
       P {ω | sel S c g t (fun k ↦ Y k ω) = e} *
         ENNReal.ofReal (Real.exp (-x ^ 2 / (2 * 2 ^ t * C ^ 2))) := by
-  set Q := Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ task.ν θ a) (S e)
+  rcases eq_or_ne (S e) 0 with hS | hS
+  · -- an expert with an empty shape reads no exploitation block
+    simp [exploitCount_def, hS, hx.not_gt]
   set μe : ℝ := (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ
   -- Step 1: the event is that some sum of the centered values of `e` is at least `x`
   set B : Set (ℕ → (Σ a, Fin (S e a)) → 𝓨) :=
@@ -306,27 +345,19 @@ theorem measure_sel_eq_and_exploitSum_lt_le
     simp only [Set.mem_preimage, Set.mem_singleton_iff, Set.mem_ofPred_eq, hBdef,
       sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
     exact ⟨hωe, k, hk, by linarith⟩
-  -- Step 2: the maximal inequality for i.i.d. blocks
-  have hBle : Q B ≤ ENNReal.ofReal (Real.exp (-x ^ 2 / (2 * 2 ^ t * C ^ 2))) := by
-    have hmax := LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun (μ := Q)
-      (iIndepFun_infinitePi fun _ ↦ hg e) (l := -C) (u := C)
-      (fun b ↦ ((hg e).comp (measurable_pi_apply b)).aemeasurable)
-      (fun b ↦ ae_of_all _ fun z ↦ abs_le.1 (hC (z b))) hx (2 ^ t)
-    simp only [Q, integral_infinitePi_designLaw (hg e) hS] at hmax
-    refine (measure_mono fun z hz ↦ ?_).trans (hmax.trans_eq ?_)
-    · obtain ⟨k, hk, hkx⟩ := hz
-      exact ⟨k, hk.trans (exploitCount_le_two_pow t e), hkx⟩
-    · congr 2
-      push_cast
-      rw [show 2 ^ t * (C - -C) ^ 2 = 2 * (2 * 2 ^ t * C ^ 2) by ring,
-        mul_div_mul_left _ _ two_ne_zero, neg_div]
-  -- Step 3: on the event that `e` is selected, its exploitation blocks are i.i.d.
+  -- Step 2: on the event that `e` is selected, its exploitation blocks are i.i.d., and the maximal
+  -- inequality applies to the first `2 ^ t`
   refine (measure_mono hsub).trans ?_
   rw [h.measure_mem_and_seq_readBlock_mem (m := exploitCount S t e) (decisionTime t) (S e)
     (measurable_sel hg t (measurableSet_singleton e)) (fun y y' hyy' ↦ ?_) (fun l hl q ↦ ?_) hB
     fun z z' hz ↦ ?_]
   · simp only [Set.mem_preimage, Set.mem_singleton_iff]
     gcongr
+    refine (measure_mono fun z hz ↦ ?_).trans
+      ((infinitePi_designLaw_exists_le_sum_sub_le (hg e) hS hC hx (2 ^ t)).trans_eq ?_)
+    · obtain ⟨k, hk, hkx⟩ := hz
+      exact ⟨k, hk.trans (exploitCount_le_two_pow t e), hkx⟩
+    · rw [Nat.cast_pow, Nat.cast_ofNat]
   · simp only [Set.mem_preimage, dependsOn_sel t hyy']
   · filter_upwards [h.action_ae_all_eq_arm] with ω hω hωe
     rw [hω, arm_decisionTime_add a₀ ht (Set.mem_singleton_iff.1 hωe) hl q.isLt,
@@ -337,82 +368,101 @@ theorem measure_sel_eq_and_exploitSum_lt_le
 
 /-! ### The bad rounds are summable -/
 
-/-- **The probability of a bad round** [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. Along a
-run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` and `S e ≠ 0` for
-every expert, round `t` is bad for the tolerance `η ≥ 0` with probability at most
-`2 (log₂ t + 1) exp (-t² η² / (2 log₂² t)) + exp (-η² 2 ^ t / (2 log₂² t))`. -/
-theorem measure_not_goodRound_le
+/-- Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for
+every expert, the estimate of some admitted expert in round `t` is more than `η ≥ 0` away from its
+value at `θ` with probability at most `2 (log₂ t + 1) exp (-t² η² / (2 log₂² t))`. -/
+private lemma measure_biUnion_lt_abs_estimate_sub_le
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
-    (hc : ∀ e y, |g e y| ≤ c e) (hS : ∀ e, S e ≠ 0) {η : ℝ} (hη : 0 ≤ η) (t : ℕ) :
-    P {ω | ¬ GoodRound S c g task θ η t fun k ↦ Y k ω} ≤ ENNReal.ofReal
+    (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) (t : ℕ) :
+    P (⋃ e ∈ admittedSet S c t,
+        {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|}) ≤
+      ENNReal.ofReal (2 * (Nat.log 2 t + 1) *
+        Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2))) := by
+  set b := Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2))
+  have hcard : (#(admittedSet S c t) : ℝ≥0∞) ≤ ENNReal.ofReal (Nat.log 2 t + 1) := by
+    rw [← ENNReal.ofReal_natCast]
+    exact ENNReal.ofReal_le_ofReal (by exact_mod_cast card_admittedSet_le S c t)
+  calc P (⋃ e ∈ admittedSet S c t,
+        {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|})
+  _ ≤ ∑ e ∈ admittedSet S c t,
+        P {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} :=
+      measure_biUnion_finset_le _ _
+  _ ≤ ∑ _e ∈ admittedSet S c t, ENNReal.ofReal (2 * b) := sum_le_sum fun e he ↦
+      h.measure_lt_abs_estimate_sub_le he (abs_le_log_of_mem_admittedSet (hc e) he) hη
+  _ = #(admittedSet S c t) * ENNReal.ofReal (2 * b) := by rw [sum_const, nsmul_eq_mul]
+  _ ≤ ENNReal.ofReal (Nat.log 2 t + 1) * ENNReal.ofReal (2 * b) := by gcongr
+  _ = ENNReal.ofReal (2 * (Nat.log 2 t + 1) * b) := by
+      rw [← ENNReal.ofReal_mul (by positivity)]
+      ring_nf
+
+/-- Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for
+every expert, in a round `t` with an admitted expert, some sum of the values of the selected expert
+on its first exploitation blocks is below its mean at `θ` by more than `η 2 ^ t`, for `η ≥ 0`, with
+probability at most `exp (-η² 2 ^ t / (2 log₂² t))`. -/
+private lemma measure_biUnion_exploitSum_lt_le
+    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) {t : ℕ} (ht : (admittedSet S c t).Nonempty) :
+    P (⋃ e ∈ admittedSet S c t, {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
+        exploitSum S c g t k (fun k ↦ Y k ω) <
+          k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - η * 2 ^ t}) ≤
+      ENNReal.ofReal (Real.exp (-(η ^ 2 * 2 ^ t) / (2 * (Nat.log 2 t : ℝ) ^ 2))) := by
+  set b := Real.exp (-(η ^ 2 * 2 ^ t) / (2 * (Nat.log 2 t : ℝ) ^ 2))
+  have hdisj : (admittedSet S c t : Set ℕ).PairwiseDisjoint
+      fun e ↦ {ω : Ω | sel S c g t (fun k ↦ Y k ω) = e} :=
+    fun e _ e' _ hee' ↦ Set.disjoint_left.2 fun ω h1 h2 ↦ hee' (h1.symm.trans h2)
+  have hY : Measurable fun ω k ↦ Y k ω := Measurable.of_eval fun k ↦ h.measurable_feedback k
+  refine (measure_biUnion_finset_le _ _).trans ?_
+  calc ∑ e ∈ admittedSet S c t, P {ω | sel S c g t (fun k ↦ Y k ω) = e ∧
+        ∃ k ≤ exploitCount S t e, exploitSum S c g t k (fun k ↦ Y k ω) <
+          k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - η * 2 ^ t}
+  _ ≤ ∑ e ∈ admittedSet S c t, P {ω | sel S c g t (fun k ↦ Y k ω) = e} * ENNReal.ofReal b := by
+      refine sum_le_sum fun e he ↦ (h.measure_sel_eq_and_exploitSum_lt_le ht
+        (abs_le_log_of_mem_admittedSet (hc e) he) (by positivity)).trans_eq ?_
+      congr 3
+      field_simp
+  _ = P (⋃ e ∈ admittedSet S c t, {ω | sel S c g t (fun k ↦ Y k ω) = e}) * ENNReal.ofReal b := by
+      rw [← sum_mul, measure_biUnion_finset hdisj fun e _ ↦
+        (measurable_sel hg t).comp hY (measurableSet_singleton e)]
+  _ ≤ ENNReal.ofReal b := mul_le_of_le_one_left' prob_le_one
+
+/-- **The probability of a bad round** [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. Along a
+run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for every expert,
+round `t` is bad for the tolerance `η ≥ 0` with probability at most
+`2 (log₂ t + 1) exp (-t² η² / (2 log₂² t)) + exp (-η² 2 ^ t / (2 log₂² t))`. -/
+theorem measure_not_isGoodRound_le
+    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) (t : ℕ) :
+    P {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} ≤ ENNReal.ofReal
       (2 * (Nat.log 2 t + 1) * Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2)) +
         Real.exp (-(η ^ 2 * 2 ^ t) / (2 * (Nat.log 2 t : ℝ) ^ 2))) := by
-  set A := admittedSet S c t with hA_def
-  rcases A.eq_empty_or_nonempty with hA | hA
+  rcases (admittedSet S c t).eq_empty_or_nonempty with hA | hA
   · -- with no admitted expert, every round is good
-    have hgood (y : ℕ → 𝓨) : GoodRound S c g task θ η t y :=
-      ⟨fun e he ↦ by simp [← hA_def, hA] at he, fun h ↦ by simp [← hA_def, hA] at h⟩
+    have hgood (y : ℕ → 𝓨) : IsGoodRound S c g task θ η t y :=
+      ⟨fun e he ↦ by simp [hA] at he, fun h ↦ by simp [hA] at h⟩
     simp [hgood]
-  have hC {e : ℕ} (he : e ∈ A) (x : (Σ a, Fin (S e a)) → 𝓨) : |g e x| ≤ (Nat.log 2 t : ℕ) :=
-    (hc e x).trans (by exact_mod_cast (le_log_of_mem_admittedSet he).2.2)
-  set b₁ := Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2))
-  set b₂ := Real.exp (-(η ^ 2 * 2 ^ t) / (2 * (Nat.log 2 t : ℝ) ^ 2))
-  -- Step 1: a bad round has a bad estimate or a bad exploitation
-  set R : ℕ → Set Ω := fun e ↦
-    {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} with hR_def
-  set H : ℕ → Set Ω := fun e ↦ {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
-    exploitSum S c g t k (fun k ↦ Y k ω) <
-      k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - η * 2 ^ t} with hH_def
-  have hsub : {ω | ¬ GoodRound S c g task θ η t fun k ↦ Y k ω} ⊆ (⋃ e ∈ A, R e) ∪ ⋃ e ∈ A, H e := by
-    intro ω hω
-    rw [Set.mem_ofPred_eq] at hω
-    by_contra hω'
-    simp only [hR_def, hH_def, Set.mem_union, Set.mem_iUnion, Set.mem_ofPred_eq, exists_prop,
-      not_or, not_exists, not_and, not_lt] at hω'
-    exact hω ⟨hω'.1, fun ht ↦ hω'.2 _ (sel_mem_admittedSet ht _) rfl⟩
-  -- Step 2: the estimates, by Hoeffding's inequality for the records
-  have hR : P (⋃ e ∈ A, R e) ≤ ENNReal.ofReal (2 * (Nat.log 2 t + 1) * b₁) := by
-    have hcard : (#A : ℝ≥0∞) ≤ ENNReal.ofReal (Nat.log 2 t + 1) := by
-      rw [← ENNReal.ofReal_natCast]
-      exact ENNReal.ofReal_le_ofReal (by exact_mod_cast card_admittedSet_le S c t)
-    calc P (⋃ e ∈ A, R e) ≤ ∑ e ∈ A, P (R e) := measure_biUnion_finset_le _ _
-    _ ≤ ∑ _e ∈ A, ENNReal.ofReal (2 * b₁) := sum_le_sum fun e he ↦
-        h.measure_lt_abs_estimate_sub_le he (hS e) (hC he) hη
-    _ = #A * ENNReal.ofReal (2 * b₁) := by rw [sum_const, nsmul_eq_mul]
-    _ ≤ ENNReal.ofReal (Nat.log 2 t + 1) * ENNReal.ofReal (2 * b₁) := by gcongr
-    _ = ENNReal.ofReal (2 * (Nat.log 2 t + 1) * b₁) := by
-        rw [← ENNReal.ofReal_mul (by positivity)]
-        ring_nf
-  -- Step 3: the exploitation, by the maximal inequality
-  have hH : P (⋃ e ∈ A, H e) ≤ ENNReal.ofReal b₂ := by
-    have hdisj : (A : Set ℕ).PairwiseDisjoint fun e ↦ {ω : Ω | sel S c g t (fun k ↦ Y k ω) = e} :=
-      fun e _ e' _ hee' ↦ Set.disjoint_left.2 fun ω h1 h2 ↦ hee' (h1.symm.trans h2)
-    have hY : Measurable fun ω k ↦ Y k ω := Measurable.of_eval fun k ↦ h.measurable_feedback k
-    calc P (⋃ e ∈ A, H e) ≤ ∑ e ∈ A, P (H e) := measure_biUnion_finset_le _ _
-    _ ≤ ∑ e ∈ A, P {ω | sel S c g t (fun k ↦ Y k ω) = e} * ENNReal.ofReal b₂ := by
-        refine sum_le_sum fun e he ↦ (h.measure_sel_eq_and_exploitSum_lt_le hA (hS e) (hC he)
-          (by positivity)).trans_eq ?_
-        congr 3
-        field_simp
-    _ = P (⋃ e ∈ A, {ω | sel S c g t (fun k ↦ Y k ω) = e}) * ENNReal.ofReal b₂ := by
-        rw [← sum_mul, measure_biUnion_finset hdisj fun e _ ↦
-          (measurable_sel hg t).comp hY (measurableSet_singleton e)]
-    _ ≤ ENNReal.ofReal b₂ := mul_le_of_le_one_left' prob_le_one
-  refine (measure_mono hsub).trans ((measure_union_le _ _).trans ((add_le_add hR hH).trans_eq ?_))
   rw [ENNReal.ofReal_add (by positivity) (by positivity)]
+  -- a bad round has a bad estimate or a bad exploitation
+  refine (measure_mono fun ω hω ↦ ?_).trans ((measure_union_le _ _).trans (add_le_add
+    (h.measure_biUnion_lt_abs_estimate_sub_le hc hη t)
+    (h.measure_biUnion_exploitSum_lt_le hc hη hA)))
+  rw [Set.mem_ofPred_eq] at hω
+  by_contra hω'
+  simp only [Set.mem_union, Set.mem_iUnion, Set.mem_ofPred_eq, exists_prop, not_or, not_exists,
+    not_and, not_lt] at hω'
+  exact hω ⟨hω'.1, fun ht ↦ hω'.2 _ (sel_mem_admittedSet ht _) rfl⟩
 
 /-- **The bad rounds are summable against the lengths of the windows** [EVR26, Note 49, Theorem 3,
 proof, Step 4]. Along a run of the sampling rule against the laws of the arms at `θ`, with
-`|g e| ≤ c e` and `S e ≠ 0` for every expert, `∑ t, P(round t is bad) * roundStart (2 t + 2) < ∞`
-for every tolerance `η > 0`. -/
-theorem tsum_measure_not_goodRound_mul_roundStart_ne_top
+`|g e| ≤ c e` for every expert, `∑ t, P(round t is bad) * roundStart (2 t + 2) < ∞` for every
+tolerance `η > 0`. -/
+theorem tsum_measure_not_isGoodRound_mul_roundStart_ne_top
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
-    (hc : ∀ e y, |g e y| ≤ c e) (hS : ∀ e, S e ≠ 0) {η : ℝ} (hη : 0 < η) :
-    ∑' t, P {ω | ¬ GoodRound S c g task θ η t fun k ↦ Y k ω} * roundStart (2 * t + 2) ≠ ∞ := by
+    (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 < η) :
+    ∑' t, P {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} * roundStart (2 * t + 2) ≠ ∞ := by
   refine ne_top_of_le_ne_top (summable_bound_mul_roundStart hη).tsum_ofReal_ne_top
     (tsum_le_tsum fun t ↦ ?_)
   rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast]
   gcongr
-  exact h.measure_not_goodRound_le hc hS hη.le t
+  exact h.measure_not_isGoodRound_le hc hη.le t
 
 end Learning.IsAlgEnvSeq

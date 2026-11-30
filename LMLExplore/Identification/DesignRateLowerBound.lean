@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.TestBet
@@ -25,6 +26,12 @@ stop. Let `θ` be an admissible model with the single correct answer `i` and an 
 which `A` stops almost surely. Then `kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*` is the rate of the
 designs of the laws of the arms at `θ` against those at the alternatives to `i`: the expected
 stopping time is at least `kl(δ, 1 - δ) / D*` [EVR26, Note 41, Corollary 2; Note 55].
+
+In `ℝ≥0∞`, `kl(δ, 1 - δ) / D* ≤ E_θ[τ]` whether or not `i` has an alternative and `A` stops almost
+surely at `θ`. For a family of algorithms `A δ` that are `δ`-correct when they stop for all small
+`δ`, this gives `c log (1 / δ) ≤ E_θ[τ_δ]` for small `δ` and every `c < 1 / D*`. Where `D* = 0`, an
+algorithm `δ`-correct when it stops with `δ < 1 / 2` does not stop almost surely
+[EVR26, Note 49, remark after Theorem 3].
 
 If the stopping time has a finite mean at `θ`, then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where `N τ` is
 the vector of the numbers of pulls of the arms before the stopping time and `G` is the growth of
@@ -52,6 +59,12 @@ learns the design [EVR26, Note 49], which is `δ`-correct when it stops but need
 
 * `IdentTask.IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime`: the lower bound
   `kl(δ, 1 - δ) ≤ D* E_θ[τ]` for an algorithm `δ`-correct when it stops.
+* `IdentTask.IsDeltaCorrectOnStop.klBer_div_designRate_le_expectedStoppingTime`: the lower bound
+  `kl(δ, 1 - δ) / D* ≤ E_θ[τ]` in `ℝ≥0∞`, with neither an alternative nor almost sure stopping.
+* `IdentTask.IsDeltaCorrectOnStop.not_stopsAS_of_designRate_eq_zero`: where `D* = 0`, an algorithm
+  `δ`-correct when it stops with `δ < 1 / 2` does not stop almost surely.
+* `IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop`: for
+  algorithms `δ`-correct when they stop and `c < 1 / D*`, `c log (1 / δ) ≤ E_θ[τ_δ]` for small `δ`.
 * `IdentTask.IsDeltaCorrectOnStop.klBer_le_designGrowth`: the lower bound
   `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, with `G` the growth of the designs, for an algorithm `δ`-correct
   when it stops whose stopping time has a finite mean.
@@ -62,8 +75,10 @@ The bound with `D*` and its proof are adapted from `EValuesResearch/Results/Desi
 (commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, and the bound with `G`
 and its proof from `EValuesResearch/Results/DesignWaldGrowth.lean` in the same project, written on
 top of its commit `fa943a5` [EVR26, Note 41, Corollary 2]. Both are rewritten on the API of
-LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The two bounds share the bet
-and the reduction to positive levels (private lemmas). The bound for `δ`-correct algorithms,
+LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The asymptotic lower bound is
+adapted from a proof in `EValuesResearch/Results/DesignLearning.lean` (commit `cb8238f`) in the same
+project. The bounds with `D* E_θ[τ]` and with `G (E_θ[N τ])` share the bet and the reduction to
+positive levels (private lemmas). The bound for `δ`-correct algorithms,
 `IdentTask.IsDeltaCorrect.klBer_le_designRate_mul_expectedStoppingTime` in
 `Identification/LowerBound.lean`, is derived from the first one.
 
@@ -78,7 +93,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Learning
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace LMLExplore.Identification.IdentTask
 
@@ -183,6 +198,89 @@ theorem IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime
     (by rintro _ ⟨θ', -, rfl⟩; infer_instance) (h_alt.image _) A.measurableSet_stopSet hYm hYalt
     hτ).trans_eq ?_)
   rw [Set.image_image, expectedStoppingTime_def, IdentAlg.stoppingTime_def]
+
+/-- **Lower bound on the sample complexity with the rate of the designs, for algorithms
+`δ`-correct when they stop**, in `ℝ≥0∞` [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when
+it stops with `δ ≤ 1 / 2` and let `i` be the only correct answer of the admissible model `θ`. Then
+`kl(δ, 1 - δ) / D* ≤ E_θ[τ]`, where `D*` is the rate of the designs of the laws of the arms at `θ`
+against those at the alternatives to `i`. In contrast to
+`IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime`, neither an alternative to `i`
+nor almost sure stopping at `θ` is assumed: without an alternative, `D* = ∞` and the bound is `0`,
+and if `A` does not stop almost surely, then `E_θ[τ] = ∞`. -/
+theorem IsDeltaCorrectOnStop.klBer_div_designRate_le_expectedStoppingTime
+    (hA : task.IsDeltaCorrectOnStop A δ) (hδ : δ ≤ 1 / 2) (hθ : θ ∈ task.M)
+    (hi : task.correct θ = {i}) :
+    klBer δ (1 - δ) / (designRate (fun a ↦ task.ν θ a)
+        ((fun θ' a ↦ task.ν θ' a) '' task.alt i)).toENNReal ≤
+      expectedStoppingTime A (Environment.bandit (task.ν θ)) := by
+  rcases eq_or_ne (expectedStoppingTime A (Environment.bandit (task.ν θ))) ∞ with hE | hE
+  · rw [hE]
+    exact le_top
+  have : Nonempty α := nonempty_of_isProbabilityMeasure (A.alg.policyZero ())
+  rcases (task.alt i).eq_empty_or_nonempty with halt | halt
+  · rw [halt, Set.image_empty, designRate_empty, EReal.toENNReal_top, ENNReal.div_top]
+    exact zero_le
+  have h := hA.klBer_le_designRate_mul_expectedStoppingTime hδ hθ hi halt
+    (.of_expectedStoppingTime_ne_top hE)
+  rw [← EReal.coe_toENNReal (designRate_nonneg _ _), ← EReal.coe_ennreal_mul,
+    EReal.coe_ennreal_le_coe_ennreal_iff] at h
+  exact ENNReal.div_le_of_le_mul' h
+
+/-- **An algorithm `δ`-correct when it stops does not stop almost surely where `D* = 0`**
+[EVR26, Note 49, remark after Theorem 3]. Let `A` be `δ`-correct when it stops with `δ < 1 / 2` and
+let `i` be the only correct answer of the admissible model `θ`. If the rate of the designs `D*` of
+the laws of the arms at `θ` against those at the alternatives to `i` is `0`, then `A` does not stop
+almost surely at `θ`. -/
+theorem IsDeltaCorrectOnStop.not_stopsAS_of_designRate_eq_zero
+    (hA : task.IsDeltaCorrectOnStop A δ) (hδ : δ < 1 / 2) (hθ : θ ∈ task.M)
+    (hi : task.correct θ = {i})
+    (h0 : designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) = 0) :
+    ¬ StopsAS A (Environment.bandit (task.ν θ)) := by
+  intro hstop
+  have : Nonempty α := nonempty_of_isProbabilityMeasure (A.alg.policyZero ())
+  have halt : (task.alt i).Nonempty := by
+    refine Set.ne_empty_iff_nonempty.1 fun h ↦ ?_
+    rw [h, Set.image_empty, designRate_empty] at h0
+    exact EReal.top_ne_zero h0
+  have h := hA.klBer_le_designRate_mul_expectedStoppingTime hδ.le hθ hi halt hstop
+  rw [h0, zero_mul, ← EReal.coe_ennreal_zero, EReal.coe_ennreal_le_coe_ennreal_iff,
+    nonpos_iff_eq_zero] at h
+  by_cases hδ0 : δ ∈ Set.Ioo 0 1
+  · have := (klBer_eq_zero_iff ⟨hδ0.1.le, hδ0.2.le⟩ ⟨by linarith [hδ0.2], by linarith [hδ0.1]⟩).1 h
+    linarith
+  · exact ENNReal.top_ne_zero ((klBer_one_sub_right_eq_top hδ0).symm.trans h)
+
+open Filter Topology in
+/-- **Asymptotic lower bound on the sample complexity with the rate of the designs, for algorithms
+`δ`-correct when they stop**, a consequence of [EVR26, Note 41, Corollary 2]. Let `A δ` be
+`δ`-correct when it stops for all small enough `δ > 0`, let `i` be the only correct answer of the
+admissible model `θ`, and let `D*` be the rate of the designs of the laws of the arms at `θ`
+against those at the alternatives to `i`. Then for every `c < 1 / D*`,
+`c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ > 0`. -/
+theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) {c : ℝ≥0}
+    (hc : c < (designRate (fun a ↦ task.ν θ a)
+      ((fun θ' a ↦ task.ν θ' a) '' task.alt i)).toENNReal⁻¹) :
+    ∀ᶠ δ in 𝓝[>] 0, c * ENNReal.ofReal (Real.log (1 / δ)) ≤
+      expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) := by
+  obtain ⟨c', hcc', hc'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
+  have hcc : (c : ℝ) < c' := by exact_mod_cast hcc'
+  filter_upwards [hA, self_mem_nhdsWithin, Real.tendsto_log_one_div_nhdsGT_zero.eventually_ge_atTop
+    (c' * Real.log 2.4 / (c' - c))] with δ hAδ hδ0 hLδ
+  rw [Set.mem_Ioi] at hδ0
+  -- `c log (1 / δ) ≤ c' (log (1 / δ) - log 2.4)` for small `δ`
+  have hlog : (c : ℝ) * Real.log (1 / δ) ≤ c' * Real.log (1 / (2.4 * δ)) := by
+    rw [div_le_iff₀ (sub_pos.2 hcc)] at hLδ
+    rw [mul_comm 2.4, ← div_div, Real.log_div (one_div_pos.2 hδ0).ne' (by norm_num)]
+    linarith
+  calc (c : ℝ≥0∞) * ENNReal.ofReal (Real.log (1 / δ))
+  _ ≤ c' * ENNReal.ofReal (Real.log (1 / (2.4 * δ))) := by
+    simp only [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul NNReal.zero_le_coe]
+    exact ENNReal.ofReal_le_ofReal hlog
+  _ ≤ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) :=
+    mul_ofReal_log_le_of_mul_klBer_le le_rfl fun hδ ↦ (mul_le_mul_left hc'.le _).trans
+      ((mul_comm _ _).trans_le (hAδ.klBer_div_designRate_le_expectedStoppingTime hδ hθ hi))
 
 /-- **Lower bound on the expected numbers of pulls with the growth of the designs, for algorithms
 `δ`-correct when they stop** [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when it stops

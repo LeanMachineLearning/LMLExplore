@@ -8,7 +8,6 @@ module
 public import LMLExplore.Identification.DesignLearning.Growth
 public import LMLExplore.Identification.LowerBound
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
-import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Identification.Correctness.Basic
 
 /-!
@@ -68,54 +67,9 @@ variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] {m𝓨 : Mea
   [MeasurableSpace ℐ] {S : ℕ → α → ℕ} {c : ℕ → ℕ} {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ}
   {hg : ∀ e, Measurable (g e)} {a₀ : α} {j : ℕ → ℐ} {w : ℐ → ℝ≥0∞} {i : ℐ}
 
-/-- At level `δ > 0`, `designLearning` has stopped by every time `n` at which the log-wealth of an
-answer `i` of an expert, of weight `w i ≠ 0`, is at least `log (1 / δ) + log (1 / w i)`. -/
-theorem stoppingTime_designLearning_le_of_le_logWealth {Ω : Type*} {O : ℕ → Ω → Unit}
-    {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {δ : ℝ} (hδ : 0 < δ) (hi : i ∈ Set.range j) (hw0 : w i ≠ 0)
-    {ω : Ω} {n : ℕ} (h : Real.log (1 / δ) + Real.log (1 / (w i).toReal) ≤
-      logWealth S c g j i n fun k ↦ Y k ω) :
-    (designLearning S c g hg a₀ j w δ).stoppingTime O X Y ω ≤ n := by
-  obtain ⟨e, rfl⟩ := hi
-  refine stoppingTime_designLearning_le hg a₀ (e := e) ?_
-  rcases eq_or_ne (w (j e)) ∞ with hwt | hwt
-  · -- with an infinite weight, the threshold is `0`
-    rw [hwt, ENNReal.mul_top (ENNReal.ofReal_pos.2 hδ).ne', ENNReal.inv_top]
-    exact zero_le
-  have hw : 0 < (w (j e)).toReal := ENNReal.toReal_pos hw0 hwt
-  rw [wealth_def, ← ENNReal.ofReal_toReal hwt, ← ENNReal.ofReal_mul hδ.le,
-    ← ENNReal.ofReal_inv_of_pos (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ((Real.log_le_iff_le_exp (by positivity)).1 (le_trans ?_ h))
-  rw [mul_inv, Real.log_mul (inv_ne_zero hδ.ne') (inv_ne_zero hw.ne'), one_div, one_div]
-
 namespace IdentTask
 
 variable {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
-
-omit [MeasurableSpace α] [Nonempty 𝓨] in
-/-- For `b > 1 / D*` with `D*` a rate of the designs, some real `D` with `0 ≤ D < D*` has
-`1 < D b`. -/
-private lemma exists_lt_designRate_one_lt_mul {μ : α → Measure 𝓨} {Λ : Set (α → Measure 𝓨)}
-    {b : ℝ≥0} (hb : (designRate μ Λ).toENNReal⁻¹ < b) :
-    ∃ D : ℝ≥0, ((D : ℝ) : EReal) < designRate μ Λ ∧ 1 < D * b := by
-  obtain ⟨D, hD, hDb⟩ := ENNReal.exists_nnreal_lt_one_lt_mul_of_inv_lt hb
-  refine ⟨D, ?_, hDb⟩
-  rw [← EReal.coe_toENNReal (designRate_nonneg μ Λ), ← EReal.coe_nnreal_eq_coe_real]
-  exact EReal.coe_ennreal_lt_coe_ennreal_iff.2 hD
-
-/-- **The crossing time of the thresholds `log (1 / δ) + K` by a statistic growing like `D T`**: for
-`D b > 1`, a round `n₀` and a finite `C`, for all small enough `δ` there is a round `N ≥ n₀` with
-`N + C ≤ b log (1 / δ)` from which on `log (1 / δ) + K ≤ D T`. -/
-private lemma eventually_exists_add_le_mul_and_forall_le_mul {D b : ℝ≥0} (hDb : 1 < D * b) (K : ℝ)
-    (n₀ : ℕ) {C : ℝ≥0∞} (hC : C ≠ ∞) : ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ n₀,
-      N + C ≤ b * ENNReal.ofReal (Real.log (1 / δ)) ∧
-        ∀ T : ℕ, N ≤ T → Real.log (1 / δ) + K ≤ D * T := by
-  filter_upwards [Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul hDb
-    (f := fun _ ↦ K) (fun ε hε ↦
-      (tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop K) n₀ hC]
-    with δ ⟨N, hN, hNb, hNlt⟩
-  refine ⟨N, hN, hNb, fun T hT ↦ (ENNReal.ofReal_le_ofReal_iff (by positivity)).1 ?_⟩
-  rw [ENNReal.ofReal_mul D.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
-  exact (hNlt T hT).le
 
 variable [MeasurableSingletonClass α]
 
@@ -141,7 +95,8 @@ theorem stopsAS_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
     ((tendsto_natCast_atTop_atTop.const_mul_atTop hD0').eventually_ge_atTop
       (Real.log (1 / δ) + Real.log (1 / (w i).toReal)))).exists
   exact ne_top_of_le_ne_top (WithTop.natCast_ne_top n)
-    (stoppingTime_designLearning_le_of_le_logWealth hδ (hdet.mem_range hpos) hw0 (hDn.trans hn))
+    (stoppingTime_designLearning_le_of_le_logWealth hg a₀ hδ (hdet.mem_range hpos) hw0
+      (hDn.trans hn))
 
 /-- **Almost surely, `τ_δ ≤ b log (1/δ)` for small `δ`** [EVR26, Note 55, Theorem 5; Note 49,
 Theorem 3]. For a sequence of experts with `|g e| ≤ c e`, at an admissible model `θ` with the
@@ -165,11 +120,11 @@ theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : Measura
   filter_upwards [h.ae_eventually_le_logWealth hj hc hθ hi hdet hpos] with ω hω b hb
   obtain ⟨D, hD, hDb⟩ := exists_lt_designRate_one_lt_mul hb
   obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 (hω D hD)
-  filter_upwards [self_mem_nhdsWithin, eventually_exists_add_le_mul_and_forall_le_mul hDb
+  filter_upwards [self_mem_nhdsWithin, Real.eventually_exists_add_le_mul_and_forall_add_le_mul hDb
     (Real.log (1 / (w i).toReal)) n₀ ENNReal.zero_ne_top] with δ hδ0 ⟨N, hN, hNb, hND⟩
   -- the log-wealth of `i` has reached its threshold after `N ≤ b log (1 / δ)` rounds
   have hle : (designLearning S c g hg a₀ j w δ).stoppingTime O X Y ω ≤ N :=
-    stoppingTime_designLearning_le_of_le_logWealth hδ0 (hdet.mem_range hpos) hw0
+    stoppingTime_designLearning_le_of_le_logWealth hg a₀ hδ0 (hdet.mem_range hpos) hw0
       ((hND N le_rfl).trans (hn₀ N hN))
   rw [add_zero] at hNb
   exact (ENat.toENNReal_le_natCast.2 hle).trans hNb
@@ -205,15 +160,15 @@ theorem tendsto_expectedStoppingTime_designLearning_div_log
     (Environment.bandit (task.ν θ))
   set P := trajMeasure (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ))
   have hsum := hseq.tsum_measure_logWealth_lt_ne_top hj hc hθ hi hdet D.coe_nonneg hD
-  filter_upwards [self_mem_nhdsWithin, eventually_exists_add_le_mul_and_forall_le_mul hDb
+  filter_upwards [self_mem_nhdsWithin, Real.eventually_exists_add_le_mul_and_forall_add_le_mul hDb
     (Real.log (1 / (w i).toReal)) 0 hsum] with δ hδ0 ⟨N, _, hNb, hND⟩
   set E : ℕ → Set (ℕ → Round Unit α 𝓨) :=
     fun T ↦ {ω | D * T ≤ logWealth S c g j i T fun k ↦ IT.feedback k ω} with hE
   calc expectedStoppingTime (designLearning S c g hg a₀ j w δ) (Environment.bandit (task.ν θ))
   _ ≤ N + ∑' T, P (E (T + N))ᶜ :=
       expectedStoppingTime_le_add_tsum_measure_compl (by rw [alg_designLearning]; exact hseq)
-        fun T hT ω hω ↦ stoppingTime_designLearning_le_of_le_logWealth hδ0 (hdet.mem_range hpos)
-          hw0 ((hND T hT).trans hω)
+        fun T hT ω hω ↦ stoppingTime_designLearning_le_of_le_logWealth hg a₀ hδ0
+          (hdet.mem_range hpos) hw0 ((hND T hT).trans hω)
   _ ≤ N + ∑' T, P (E T)ᶜ :=
       add_le_add le_rfl (tsum_comp_le_tsum_of_injective (add_left_injective N) fun T ↦ P (E T)ᶜ)
   _ ≤ b * ENNReal.ofReal (Real.log (1 / δ)) := by
