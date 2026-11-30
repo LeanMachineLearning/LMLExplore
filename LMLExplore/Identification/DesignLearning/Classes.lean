@@ -10,6 +10,7 @@ public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.Expert.Basic
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 import LMLExplore.Identification.DesignLearning.Guarantees
+import LMLExplore.Identification.DesignRateLowerBound
 import LMLExplore.Identification.Task.Expert.Dominated
 import LMLExplore.Identification.Task.Expert.OfAlgorithm
 import LMLExplore.Identification.Task.Expert.Separable
@@ -42,7 +43,10 @@ attain `D*` at the admissible models with a single correct answer of the followi
   countably generated observation space [EVR26, Note 55, Lemma 6; Note 49, Theorem 3];
 * a countable set of models, on any observation space [EVR26, Note 55, Section 2].
 
-The second and the third are cases of the first.
+The second and the third are cases of the first. No family of algorithms `δ`-correct when they stop
+does better: for a task with at least one arm, at every admissible model `θ` with a single correct
+answer, `1 / D*` is the smallest `limsup_{δ → 0} E_θ[τ_δ] / log (1/δ)` of such a family
+[EVR26, Note 55, Section 2].
 
 Conversely, let `M'` be a set of admissible models and `A δ` algorithms, `δ`-correct when they stop
 for every small `δ > 0`, such that at every model of `M'` with a single correct answer,
@@ -75,6 +79,9 @@ In the namespace `LMLExplore.Identification.IdentTask`:
   observation space.
 * `exists_identAlg_attainsDesignRate_of_countable`: the same at `θ` for `i`, for the pairs `(θ, i)`
   of a countable set with `θ` admissible and `i` its single correct answer.
+* `isLeast_limsup_expectedStoppingTime_div_log`: for a task with at least one arm, `1 / D*` is the
+  smallest `limsup_{δ → 0} E_θ[τ_δ] / log (1/δ)` of a family of algorithms `δ`-correct when they
+  stop for every `δ ∈ (0, 1)`.
 * `exists_isExpert_determinesDesignRate_iff_exists_identAlg`: for a set `M'` of admissible models,
   some sequence of experts determines `D*` at every model of `M'` with a single correct answer if
   and only if, for some algorithms `δ`-correct when they stop for every `δ ∈ (0, 1/2)`, the expected
@@ -220,6 +227,30 @@ theorem exists_identAlg_attainsDesignRate_of_countable [Nonempty α] [Nonempty �
       rintro _ ⟨θ, -, rfl⟩
       infer_instance
   exact ⟨alg, A, hA, hcorrect, fun p hp hθ ↦ h p.1 (Set.mem_image_of_mem _ hp) hθ p.2⟩
+
+/-- **`1 / D*` is the smallest asymptotic expected stopping time** [EVR26, Note 55, Section 2]. For
+a task with at least one arm and countably many answers, let `θ` be an admissible model with the
+single correct answer `i`, and let `D*` be the rate of the designs of the laws of the arms at `θ`
+against the laws of the arms at the alternatives to `i`. Then `1 / D*`, in `ℝ≥0∞` with `1/∞ = 0` and
+`1/0 = ∞`, is the smallest `limsup_{δ → 0} E_θ[τ_δ] / log (1/δ)` of a family of algorithms
+`δ`-correct when they stop for every `δ ∈ (0, 1)`. The observation space is any measurable space. -/
+theorem isLeast_limsup_expectedStoppingTime_div_log [Nonempty α] {θ : Θ} {i : ℐ}
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) :
+    IsLeast {x | ∃ A : ℝ → IdentAlg Unit α 𝓨 ℐ,
+        (∀ δ ∈ Set.Ioo (0 : ℝ) 1, task.IsDeltaCorrectOnStop (A δ) δ) ∧
+        limsup (fun δ ↦ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) /
+          ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) = x}
+      (designRate (fun a ↦ task.ν θ a)
+        ((fun θ' a ↦ task.ν θ' a) '' task.alt i)).toENNReal⁻¹ := by
+  have : Nonempty ℐ := ⟨i⟩
+  constructor
+  · obtain ⟨-, A, -, hA, h⟩ :=
+      task.exists_identAlg_attainsDesignRate_of_countable (Set.countable_singleton (θ, i))
+    exact ⟨A, fun δ hδ ↦ hA δ hδ.1.le, (h (θ, i) rfl hθ hi).tendsto.limsup_eq⟩
+  · rintro _ ⟨A, hA, rfl⟩
+    exact (inv_toENNReal_designRate_le_liminf_expectedStoppingTime_div_log (by
+      filter_upwards [Ioo_mem_nhdsGT one_pos] with δ hδ using hA δ hδ) hθ hi).trans
+      liminf_le_limsup
 
 /-- **The classes of models on which one family of algorithms attains `D*`** [EVR26, Note 55,
 Theorem 7]. For a set `M'` of admissible models of a task with countably many answers, the following
