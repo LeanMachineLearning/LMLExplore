@@ -14,6 +14,7 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 public import LMLExplore.Order.Basic
 public import LMLExplore.Order.CompleteLattice.Basic
 public import LMLExplore.Algebra.Order.Field.Basic
+import LMLExplore.Data.Fintype.Lattice
 
 /-!
 # The alternatives of best arm identification and the cost of the alternatives
@@ -77,7 +78,8 @@ within a factor `2` of the complexity `H(μ) = ∑ c, 2 σ2 / Δ_c²`, where `Δ
 ## Main statements
 
 * `LMLExplore.Identification.mem_alt_baiTask_iff`: the alternatives to `a` are the vectors with a
-  unique best arm `b ≠ a`.
+  unique best arm `b ≠ a`; `LMLExplore.Identification.alt_baiTask_restrict_subset`: in them, some
+  `b ≠ a` has a mean at least that of `a`.
 * `LMLExplore.Identification.mem_answerSet_baiTask_iff`,
   `LMLExplore.Identification.isOpen_answerSet_baiTask`: the vectors of means for which `a` is
   correct, those with unique best arm `a`, form an open set;
@@ -206,6 +208,15 @@ lemma mem_alt_baiTask_iff :
   · rintro ⟨b, hba, hb⟩
     exact ⟨⟨b, hb⟩, b, hba, (hb a hba.symm).le⟩
 
+/-- In the alternatives to the arm `a` in best arm identification restricted to a set `S` of models,
+some arm `b ≠ a` has a mean at least that of `a`. -/
+lemma alt_baiTask_restrict_subset (S : Set Θ) (a : ι) :
+    ((baiTask ν mean).restrict S).alt a ⊆ {θ | ∃ b ≠ a, mean θ a ≤ mean θ b} ∩ S := by
+  rw [IdentTask.alt_restrict]
+  refine Set.inter_subset_inter_left _ fun θ hθ ↦ ?_
+  obtain ⟨b, hba, hb⟩ := (mem_alt_baiTask_iff ν mean).1 hθ
+  exact ⟨b, hba, (hb a hba.symm).le⟩
+
 /-- The models for which the arm `a` is correct in best arm identification are those with unique
 best arm `a`. -/
 lemma mem_answerSet_baiTask_iff :
@@ -288,13 +299,7 @@ that of `a`, the vector `μ'` lies in the closure of the alternatives to `a` of
 lemma mem_closure_alt_baiTask_restrict (hS : S ∈ 𝓝 μ')
     (hμ' : ∃ b ≠ a, μ' a ≤ μ' b) : μ' ∈ closure (((baiTask ν id).restrict S).alt a) := by
   -- An arm `b ≠ a` with the largest mean.
-  obtain ⟨b, hba, hb⟩ : ∃ b ≠ a, ∀ c, μ' c ≤ μ' b := by
-    obtain ⟨b, hba, hab⟩ := hμ'
-    have : Nonempty α := ⟨a⟩
-    obtain ⟨d, hd⟩ := Finite.exists_max μ'
-    by_cases hda : d = a
-    · exact ⟨b, hba, fun c ↦ (hda ▸ hd c).trans hab⟩
-    · exact ⟨d, hda, hd⟩
+  obtain ⟨b, hba, hb⟩ := Finite.exists_ne_forall_le hμ'
   -- The closure of the answer set of `b` is contained in that of the alternatives to `a`.
   refine closure_mono (fun θ hθ ↦ ?_) (mem_closure_answerSet_baiTask_restrict ν hS hb)
   rw [IdentTask.answerSet_restrict] at hθ
@@ -317,10 +322,8 @@ theorem closure_alt_baiTask_restrict_inter (hS : IsOpen S) (a : α) :
     by_cases hba : b = a
     · simp [hba]
     · simpa [hba] using isClosed_le (continuous_apply a) (continuous_apply b)
-  refine closure_minimal (fun μ'' hμ'' ↦ ?_) h_closed hμ'
-  rw [IdentTask.alt_restrict] at hμ''
-  obtain ⟨b, hba, hb⟩ := (mem_alt_baiTask_iff ν id).1 hμ''.1
-  exact ⟨b, hba, (hb a hba.symm).le⟩
+  exact closure_minimal ((alt_baiTask_restrict_subset ν id S a).trans Set.inter_subset_left)
+    h_closed hμ'
 
 /-- The closure of the alternatives to the arm `a` in best arm identification is the set of the
 vectors of means in which some arm `b ≠ a` has mean at least that of `a`, that is, whose largest
@@ -376,10 +379,8 @@ theorem altCost_baiTask_restrict_eq_iInf (hS : IsOpen S) {μ : α → ℝ} {w : 
     (hc : ContinuousOn ((baiTask ν id).cost w μ) ({μ' | ∃ b ≠ a, μ' a ≤ μ' b} ∩ S)) :
     ((baiTask ν id).restrict S).altCost μ w a =
       ⨅ (b) (_ : b ≠ a) (μ' ∈ S) (_ : μ' a ≤ μ' b), (baiTask ν id).cost w μ μ' := by
-  have h_eq := closure_alt_baiTask_restrict_inter ν hS a
-  have h_alt : ((baiTask ν id).restrict S).alt a ⊆ {μ' | ∃ b ≠ a, μ' a ≤ μ' b} ∩ S := fun μ' hμ' ↦
-    h_eq ▸ ⟨subset_closure hμ', ((baiTask ν id).alt_restrict a ▸ hμ').2⟩
-  rw [IdentTask.altCost_eq_biInf_of_subset_closure _ h_alt (fun μ' hμ' ↦ (h_eq.symm.subset hμ').1)
+  rw [IdentTask.altCost_eq_biInf_of_subset_closure _ (alt_baiTask_restrict_subset ν id S a)
+    (fun μ' hμ' ↦ ((closure_alt_baiTask_restrict_inter ν hS a).symm.subset hμ').1)
     (by rwa [IdentTask.cost_restrict]), IdentTask.cost_restrict]
   simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, iInf_and, iInf_exists]
   -- Bring the arm `b` and the condition `b ≠ a` in front, then swap the two conditions on `μ'`.

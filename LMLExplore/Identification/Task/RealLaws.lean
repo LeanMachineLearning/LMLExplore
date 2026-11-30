@@ -11,6 +11,9 @@ public import LMLExplore.Identification.Task.ProductModel
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import LeanMachineLearning.ForMathlib.Probability.Moments.SubGaussian
+import LMLExplore.MeasureTheory.Measure.FiniteMeasure
+import LMLExplore.MeasureTheory.Measure.Prokhorov
+import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
 
 /-!
 # The model of all bandits with real observations
@@ -52,6 +55,11 @@ equality at the Bernoulli laws [AJG20].
   bandit of a model, the model `a ↦ κ a`.
 * `LMLExplore.Identification.unitIntervalLaws_subset_subgaussianLaws`: laws on `[0, 1]` are
   `1 / 4`-sub-Gaussian (Hoeffding's lemma).
+* `LMLExplore.Identification.isCompact_unitIntervalLaws`,
+  `LMLExplore.Identification.convex_image_toMeasure_unitIntervalLaws`,
+  `LMLExplore.Identification.continuousOn_integral_id_unitIntervalLaws`: the laws on `[0, 1]` form a
+  convex set, compact for the topology of convergence in distribution, on which the mean is
+  continuous.
 * `LMLExplore.Identification.klBer_le_kInfUpper_of_subset_unitIntervalLaws`,
   `LMLExplore.Identification.klBer_le_kInfLower_of_subset_unitIntervalLaws`: for a law `P` on
   `[0, 1]` of mean `μ`, `d(μ, u) ≤ K⁺(P, u)` for `u ≥ μ` and `d(μ, u) ≤ K⁻(P, u)` for `u ≤ μ`, the
@@ -64,6 +72,13 @@ equality at the Bernoulli laws [AJG20].
   `LMLExplore.Identification.gap_lawBandit_bernoulliModel`: a Bernoulli model whose arm `a` has
   the largest success probability is a model of best arm identification with laws on `[0, 1]`,
   with correct answer `a` and gaps `p a - p b`.
+
+## Implementation notes
+
+The compactness of the laws on `[0, 1]` and the continuity of their mean are adapted from
+`EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`) in the paper project
+`RemyDegenne/evalues_research`, as instances of general statements on the measures carried by a
+compact or closed set.
 
 ## References
 
@@ -167,6 +182,10 @@ lemma mem_subgaussianLaws_iff :
     HasSubgaussianMGF.id_map_iff (by fun_prop)]
   exact and_iff_right inferInstance
 
+lemma unitIntervalLaws_def :
+    unitIntervalLaws = {P : ProbabilityMeasure ℝ | ∀ᵐ x ∂(P : Measure ℝ), x ∈ Icc 0 1} :=
+  (rfl)
+
 @[simp]
 lemma mem_unitIntervalLaws_iff : P ∈ unitIntervalLaws ↔ ∀ᵐ x ∂(P : Measure ℝ), x ∈ Icc 0 1 :=
   Iff.rfl
@@ -178,6 +197,35 @@ lemma subgaussianLaws_mono : Monotone subgaussianLaws := fun _ _ h _ hP ↦ by
 /-- **Hoeffding's lemma**: a law on `[0, 1]` is `1 / 4`-sub-Gaussian around its mean. -/
 lemma unitIntervalLaws_subset_subgaussianLaws : unitIntervalLaws ⊆ subgaussianLaws (1 / 4) :=
   fun _ hP ↦ mem_subgaussianLaws_iff.2 (hasSubgaussianMGF_of_mem_Icc_zero_one aemeasurable_id hP)
+
+/-- A law on `[0, 1]` has a finite mean. -/
+lemma integrable_id_of_mem_unitIntervalLaws (hP : P ∈ unitIntervalLaws) :
+    Integrable id (P : Measure ℝ) :=
+  .of_mem_Icc 0 1 aemeasurable_id (mem_unitIntervalLaws_iff.1 hP)
+
+/-- The laws on `[0, 1]` form a compact set for the topology of convergence in distribution. -/
+lemma isCompact_unitIntervalLaws : IsCompact unitIntervalLaws := by
+  rw [unitIntervalLaws_def]
+  exact ProbabilityMeasure.isCompact_setOfPred_ae_mem isCompact_Icc
+
+/-- The laws on `[0, 1]` form a convex set of measures. -/
+lemma convex_image_toMeasure_unitIntervalLaws :
+    Convex ℝ≥0∞ (ProbabilityMeasure.toMeasure '' unitIntervalLaws) := by
+  rintro _ ⟨P, hP, rfl⟩ _ ⟨Q, hQ, rfl⟩ a b - - hab
+  refine ⟨.convexComb hab P Q, ?_, ProbabilityMeasure.toMeasure_convexComb hab P Q⟩
+  rw [mem_unitIntervalLaws_iff] at hP hQ ⊢
+  rw [ProbabilityMeasure.toMeasure_convexComb, ae_add_measure_iff]
+  exact ⟨Measure.ae_smul_measure hP a, Measure.ae_smul_measure hQ b⟩
+
+/-- The mean of a law on `[0, 1]` is continuous in the law, for the topology of convergence in
+distribution. -/
+lemma continuousOn_integral_id_unitIntervalLaws :
+    ContinuousOn (fun P : ProbabilityMeasure ℝ ↦ (P : Measure ℝ)[id]) unitIntervalLaws := by
+  have h := FiniteMeasure.continuousOn_integral_of_continuousOn (Ω := ℝ) (f := id)
+    (isClosed_Icc (a := 0) (b := 1)) continuousOn_id (by simp [Metric.isBounded_Icc])
+  simpa only [Function.comp_def, ProbabilityMeasure.toMeasure_comp_toFiniteMeasure_eq_toMeasure]
+    using h.comp ProbabilityMeasure.toFiniteMeasure_continuous.continuousOn fun P hP ↦ by
+      simpa using hP
 
 /-- The Bernoulli laws `Ber(1, 0, p)` are laws on `[0, 1]`. -/
 lemma bernoulliMeasure_mem_unitIntervalLaws (p : I) :
