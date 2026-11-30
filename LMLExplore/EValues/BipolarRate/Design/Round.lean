@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
 public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.Probability.ProductMeasure.Table
+import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 
 /-!
@@ -224,11 +225,8 @@ theorem integral_log_le_integral_log_lintegral_arrayOfTable (ρ : Measure 𝓤)
       (∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Pu).toReal = ∫ u, F (y, u) ∂Pu :=
     (integral_toReal (hZ.comp (by fun_prop)).aemeasurable
       (ae_of_all _ fun u ↦ (hZtop _).lt_top)).symm
-  have hFb (y : (Σ a, Fin (n a)) → 𝓧) : ∫ u, F (y, u) ∂Pu ∈ Set.Icc b B := by
-    have hi := Integrable.of_mem_Icc b B (hFy y).aemeasurable
-      (ae_of_all Pu fun u ↦ ⟨hZb' _, hZB' _⟩)
-    exact ⟨by simpa using integral_mono (integrable_const b) hi fun u ↦ hZb' _,
-      by simpa using integral_mono hi (integrable_const B) fun u ↦ hZB' _⟩
+  have hFb (y : (Σ a, Fin (n a)) → 𝓧) : ∫ u, F (y, u) ∂Pu ∈ Set.Icc b B :=
+    integral_mem_Icc_of_ae_mem_Icc (hFy y).aemeasurable (ae_of_all _ fun u ↦ ⟨hZb' _, hZB' _⟩)
   rw [h_eq]
   refine integral_mono (Integrable.of_mem_Icc _ _ hFm.log.aemeasurable
     (ae_of_all _ fun q ↦ hlog ⟨hZb' _, hZB' _⟩)).integral_prod_left

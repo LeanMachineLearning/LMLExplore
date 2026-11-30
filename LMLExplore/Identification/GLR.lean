@@ -677,8 +677,6 @@ theorem natCast_mul_div_pow_mul_exp_sub_unionBoundLevel_div_le (k : ℕ) (hδ : 
 negligible compared to `log (1 / δ)`. -/
 theorem isLittleO_unionBoundLevel_sub_log (K : ℕ) :
     (fun δ ↦ unionBoundLevel K δ - log (1 / δ)) =o[𝓝[>] 0] fun δ ↦ log (1 / δ) := by
-  have hL : Tendsto (fun δ : ℝ ↦ log (1 / δ)) (𝓝[>] 0) atTop := by
-    simpa only [one_div, Function.comp_def] using tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
   -- `2 K (1 + log (1 + L)) = o(L)` as `L → ∞`.
   have h_add : (fun L : ℝ ↦ 1 + L) =O[atTop] id :=
     (isLittleO_const_id_atTop (1 : ℝ)).isBigO.add (isBigO_refl _ _)
@@ -687,7 +685,7 @@ theorem isLittleO_unionBoundLevel_sub_log (K : ℕ) :
       h_add
   have h : (fun L : ℝ ↦ 2 * K * (1 + log (1 + L))) =o[atTop] id :=
     ((isLittleO_const_id_atTop (1 : ℝ)).add h_log).const_mul_left _
-  refine (h.comp_tendsto hL).congr_left fun δ ↦ ?_
+  refine (h.comp_tendsto tendsto_log_one_div_nhdsGT_zero).congr_left fun δ ↦ ?_
   simp only [Function.comp_apply, unionBoundLevel_def]
   ring
 

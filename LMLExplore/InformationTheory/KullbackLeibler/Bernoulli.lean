@@ -1109,11 +1109,8 @@ theorem tendsto_klBer_one_sub_right_nhdsGT_zero :
 `c log (1 / p) < d(p, 1 - p)` for all small enough `p > 0`. -/
 theorem eventually_mul_log_one_div_lt_klBerReal {c : ℝ} (hc : c < 1) :
     ∀ᶠ p in 𝓝[>] 0, c * log (1 / p) < klBerReal p (1 - p) := by
-  have h_log : Tendsto (fun p : ℝ ↦ log (1 / p)) (𝓝[>] 0) atTop := by
-    simp_rw [one_div]
-    exact tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
-  filter_upwards [Ioo_mem_nhdsGT one_pos, h_log.eventually_gt_atTop (log 2.4 / (1 - c))]
-    with p hp hlog
+  filter_upwards [Ioo_mem_nhdsGT one_pos,
+    tendsto_log_one_div_nhdsGT_zero.eventually_gt_atTop (log 2.4 / (1 - c))] with p hp hlog
   -- `d(p, 1 - p) ≥ log (1 / p) - log 2.4`
   have h := log_one_div_le_klBerReal le_rfl hp
   rw [mul_comm, ← div_div, Real.log_div (one_div_pos.2 hp.1).ne' (by norm_num)] at h

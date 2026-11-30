@@ -9,6 +9,7 @@ public import LMLExplore.Identification.LowerBound
 public import LMLExplore.Identification.Task.Minimax
 public import LMLExplore.SequentialLearning.HistoryDensity
 public import LMLExplore.SequentialLearning.WeakLaw
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # The lower bound of identification with several correct answers
@@ -283,9 +284,7 @@ private lemma eventually_histOutputMeasure_le_of_mem_correct [Nonempty α]
       ((klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).2).const_mul _
   have hzd (a : α) : ∫ y, z a y ∂task.ν θ a ≤ d := integral_sum_mul_llr_le_of_sum_lt (hqd a)
   -- the horizon `T δ = ⌈c log (1 / δ)⌉` tends to `∞`
-  have hL : Tendsto (fun δ : ℝ ↦ Real.log (1 / δ)) (𝓝[>] 0) atTop := by
-    simpa only [one_div, Function.comp_def] using
-      Real.tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
+  have hL := Real.tendsto_log_one_div_nhdsGT_zero
   have hT : Tendsto (fun δ : ℝ ↦ ⌈c * Real.log (1 / δ)⌉₊) (𝓝[>] 0) atTop :=
     tendsto_nat_ceil_atTop.comp (hL.const_mul_atTop hc)
   -- `e^{(d + ε) T δ} δ ≤ e^{d + ε} δ^{1 - c (d + ε)}` tends to `0`
