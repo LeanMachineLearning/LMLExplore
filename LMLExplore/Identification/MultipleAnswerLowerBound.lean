@@ -5,11 +5,12 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.LowerBound
+public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.Minimax
 public import LMLExplore.SequentialLearning.HistoryDensity
 public import LMLExplore.SequentialLearning.WeakLaw
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Identification.Task.CorrectnessOnStop
 
 /-!
 # The lower bound of identification with several correct answers
