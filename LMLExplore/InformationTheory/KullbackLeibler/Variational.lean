@@ -6,12 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Topology.Semicontinuity.ENNReal
 import Statlib.EValues.RIPr
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
-# The Donsker–Varadhan inequality for the logarithm of a nonnegative function
+# Consequences of the variational formulas of the relative entropy
 
 For probability measures `μ ≪ ν` and a nonnegative function `f`,
 `∫ log f dμ ≤ log ∫ f dν + KL(μ ‖ ν)`, with the expected logarithm in `EReal` and the integral of
@@ -32,6 +34,10 @@ laws, Tau Ceti's real form of the Donsker–Varadhan inequality
 (`TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv`) bounds the relative entropy from below
 by the contribution of these atoms: `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`.
 
+As a supremum of weakly continuous functions, the relative entropy is jointly lower semicontinuous
+for the convergence in distribution (`TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure`), and so
+are the weighted sums of relative entropies of families of probability measures.
+
 ## Main statements
 
 * `InformationTheory.eintegral_log_le_log_lintegral_add_klDiv`: for `μ ≪ ν`,
@@ -41,28 +47,35 @@ by the contribution of these atoms: `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - l
 * `InformationTheory.ofReal_sum_mul_log_sub_log_two_le_klDiv`: for probability measures `Q` and
   `P` and a finite set `F` of points charged by both,
   `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`.
+* `InformationTheory.lowerSemicontinuous_sum_mul_klDiv`: on pseudo-metrizable spaces with their
+  Borel σ-algebras, `(μ, ν) ↦ ∑ i ∈ s, w i * KL(μ i ‖ ν i)` is jointly lower semicontinuous on
+  families of probability measures, for weights `w i : ℝ≥0`.
 
 ## Implementation notes
 
-The statement is adapted from the lemma of the same name in
-`EValuesResearch/Results/Numeraire.lean` (commit `9eee1f2`) of the paper project
+The statement of `eintegral_log_le_log_lintegral_add_klDiv` is adapted from the lemma of the same
+name in `EValuesResearch/Results/Numeraire.lean` (commit `9eee1f2`) of the paper project
 `RemyDegenne/evalues_research`, which assumes `klDiv μ ν ≠ ∞` and a measurable `f` and proves it
 through the density `dμ/dν` for the regret of the mixture numeraires [EVR26, Note 14]; here it
-assumes `μ ≪ ν` and an almost everywhere measurable `f`.
+assumes `μ ≪ ν` and an almost everywhere measurable `f`. The lower semicontinuity
+`lowerSemicontinuous_sum_mul_klDiv` is adapted from a step of
+`EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`) of the same project
+[EVR26, Note 55], for finite sums over any index type and a space for each index.
 
 ## References
 
 * M. D. Donsker and S. R. S. Varadhan, *Asymptotic evaluation of certain Markov process
   expectations for large time. IV*, Comm. Pure Appl. Math. 36 (1983), 183–212.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 14, *Asymptotic log-optimality of the mixture numeraire*.
+  refereed by AI agents: Note 14, *Asymptotic log-optimality of the mixture numeraire*; Note 55,
+  *Classes that are not dominated: attaining the rate and `D*` with one procedure*.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace InformationTheory
 
@@ -188,5 +201,23 @@ theorem ofReal_sum_mul_log_sub_log_two_le_klDiv [MeasurableSingletonClass α]
   rw [hIf]
   have := Real.log_le_log hIe0 hIe
   linarith
+
+/-- **Lower semicontinuity of the weighted relative entropy.** On pseudo-metrizable spaces `𝓧 i`
+with their Borel σ-algebras, for a finite set `s` of indices and weights `w i : ℝ≥0`, the weighted
+relative entropy `∑ i ∈ s, w i * KL(μ i ‖ ν i)` of two families of probability measures is jointly
+lower semicontinuous in `(μ, ν)`, for the product of the topologies of convergence in
+distribution. -/
+theorem lowerSemicontinuous_sum_mul_klDiv {ι : Type*} {𝓧 : ι → Type*}
+    [∀ i, MeasurableSpace (𝓧 i)] [∀ i, TopologicalSpace (𝓧 i)]
+    [∀ i, TopologicalSpace.PseudoMetrizableSpace (𝓧 i)] [∀ i, BorelSpace (𝓧 i)]
+    (s : Finset ι) (w : ι → ℝ≥0) :
+    LowerSemicontinuous
+      fun p : (∀ i, ProbabilityMeasure (𝓧 i)) × (∀ i, ProbabilityMeasure (𝓧 i)) ↦
+        ∑ i ∈ s, (w i : ℝ≥0∞) * klDiv (p.1 i : Measure (𝓧 i)) (p.2 i : Measure (𝓧 i)) :=
+  lowerSemicontinuous_sum fun i _ ↦ LowerSemicontinuous.ennreal_const_mul
+    (TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure.comp
+      (by fun_prop : Continuous
+        fun p : (∀ i, ProbabilityMeasure (𝓧 i)) × (∀ i, ProbabilityMeasure (𝓧 i)) ↦
+          (p.1 i, p.2 i))) ENNReal.coe_ne_top
 
 end InformationTheory

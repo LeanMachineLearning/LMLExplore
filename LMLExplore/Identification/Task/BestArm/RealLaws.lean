@@ -141,7 +141,7 @@ private lemma exists_mixture (hS : Convex ℝ≥0∞ (ProbabilityMeasure.toMeasu
       ((hS_int _ (hθ a)).smul_measure ENNReal.coe_ne_top)
       ((hS_int _ (hθ' (σ a))).smul_measure ENNReal.coe_ne_top)]
     simp [lawMean_def, NNReal.smul_def]
-  · rw [h_eq]
+  · rw [h_eq, Measure.coe_nnreal_smul]
     exact Measure.le_add_right le_rfl
 
 variable [MeasurableSingletonClass α]

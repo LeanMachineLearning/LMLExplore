@@ -8,9 +8,8 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.TestEnvelope
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.Topology.Semicontinuity.Berge
-import LMLExplore.Topology.Semicontinuity.ENNReal
-import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
 # The growth of the designs against instances in a weakly compact set
@@ -55,9 +54,10 @@ vector `w`, then the growth of the designs proportional to `x`
 The statements and proofs are adapted from `EValuesResearch/Results/DesignWeak.lean` (commit
 `cb8238f`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore. The lower semicontinuity of `Ψ_x` for a weakly compact set is that of the infimum over
-a compact set of a jointly lower semicontinuous function, the weighted relative entropy (Tau Ceti's
-`TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure`). The growth and the rate of the designs
-use all the bounded continuous functions as test functions, so they need no separability.
+a compact set of a jointly lower semicontinuous function, the weighted relative entropy
+(`InformationTheory.lowerSemicontinuous_sum_mul_klDiv`). The growth and the rate of
+the designs use all the bounded continuous functions as test functions, so they need no
+separability.
 
 ## References
 
@@ -141,15 +141,6 @@ theorem testEnvelope_eq_weightedKLInf_of_lowerSemicontinuousAt [OpensMeasurableS
 variable [PseudoMetrizableSpace 𝓧] [BorelSpace 𝓧] {μ : α → Measure 𝓧}
   [∀ a, IsProbabilityMeasure (μ a)] {Λ : Set (α → Measure 𝓧)} {K : Set (α → ProbabilityMeasure 𝓧)}
 
-/-- The weighted relative entropy is jointly lower semicontinuous in the two instances. -/
-private lemma lowerSemicontinuous_sum_mul_klDiv (x : α → ℝ≥0) :
-    LowerSemicontinuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
-      ∑ a, (x a : ℝ≥0∞) * klDiv (p.1 a : Measure 𝓧) (p.2 a : Measure 𝓧) :=
-  lowerSemicontinuous_sum fun a _ ↦ LowerSemicontinuous.ennreal_const_mul
-    (TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure.comp
-      (by fun_prop : Continuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
-        (p.1 a, p.2 a))) ENNReal.coe_ne_top
-
 /-- **The weighted relative entropy to a weakly compact set is lower semicontinuous.** On a
 pseudo-metrizable space with its Borel σ-algebra, for a set `K` of instances that is compact for
 the product of the topologies of convergence in distribution,
@@ -159,7 +150,7 @@ theorem lowerSemicontinuous_weightedKLInf_of_isCompact (hK : IsCompact K) (x : �
       weightedKLInf (fun a ↦ (κ a : Measure 𝓧)) ((fun ν a ↦ (ν a : Measure 𝓧)) '' K) x := by
   simp only [weightedKLInf_def, iInf_image]
   exact fun κ ↦ UpperHemicontinuousAt.const.lowerSemicontinuousAt_biInf hK
-    fun ν _ ↦ lowerSemicontinuous_sum_mul_klDiv x (κ, ν)
+    fun ν _ ↦ lowerSemicontinuous_sum_mul_klDiv Finset.univ x (κ, ν)
 
 /-- **The weighted relative entropy to a weakly compact set is positive off the set.** On a
 pseudo-metrizable space with its Borel σ-algebra, let `K` be a set of instances that is compact for
@@ -175,7 +166,7 @@ theorem weightedKLInf_pos_of_isCompact (hK : IsCompact K) {x : α → ℝ≥0}
   · simp
   -- the infimum over the compact set is attained
   obtain ⟨ν, hν, hmin⟩ := LowerSemicontinuousOn.exists_isMinOn hne hK
-    (((lowerSemicontinuous_sum_mul_klDiv x).comp
+    (((lowerSemicontinuous_sum_mul_klDiv Finset.univ x).comp
       (Continuous.prodMk_right μ)).lowerSemicontinuousOn K)
   refine lt_of_lt_of_le ?_ (le_iInf₂ fun ν' hν' ↦ isMinOn_iff.1 hmin ν' hν')
   obtain ⟨a, hxa, hμν⟩ := h ν hν
