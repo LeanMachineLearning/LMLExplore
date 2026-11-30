@@ -66,6 +66,8 @@ supported distributions, not a subset of `α → ℝ`.
   vector of the simplex to the entries of a nonempty finset, in equal parts, stays in the simplex.
 * `LMLExplore.exists_mem_simplex_apply_eq_and_smul_le`: a vector of the simplex with a prescribed
   entry `v_a = β` dominating a multiple `c w` of a vector of the simplex.
+* `LMLExplore.exists_mem_simplex_lt`: on a nonempty type, a nonnegative vector with sum smaller
+  than `1` is smaller in every entry than a vector of the simplex.
 * `LMLExplore.isCompact_simplex`: the simplex is compact.
 * `LMLExplore.exists_mul_le_inv_sum_inv`, `LMLExplore.eq_inv_div_sum_inv_of_le_mul`: for positive
   weights `c`, every vector `w` of the simplex has an entry with
@@ -91,6 +93,8 @@ supported distributions, not a subset of `α → ℝ`.
   `sup_{w ∈ Δ} min_a w a c a = (∑ a, (c a)⁻¹)⁻¹`, in `ℝ≥0∞`.
 * `LMLExplore.iSup_iInf_mul_ofReal_le_inv_sum_inv`: for weights `c ∈ [0, ∞]` on a finite set `s`
   of coordinates, `sup_{w ∈ Δ} min_{j ∈ s} c j w j ≤ (∑_{j ∈ s} (c j)⁻¹)⁻¹`, in `ℝ≥0∞`.
+* `LMLExplore.iSup_iInf_mul_ofReal_eq_inv_sum_inv`: the equality in this bound, on a nonempty
+  type.
 * `LMLExplore.abs_div_sum_abs_mem_simplex`, `LMLExplore.sq_sum_abs_lt_sum_sq_div`: for a nonzero
   vector `u`, the vector `|u| / ‖u‖₁` lies in the simplex, and it is the unique minimizer of
   `w ↦ ∑ a, u a² / w a` on the vectors of the simplex that are positive where `u` does not
@@ -282,6 +286,17 @@ lemma exists_mem_simplex_apply_eq_and_smul_le {w : α → ℝ} (hw : w ∈ simpl
       ← Finset.mul_sum, hw.2, Finset.sum_pi_single', Finset.mem_univ, ite_true]
     ring
   · simp [hv, hab.symm]
+
+/-- A nonnegative vector `v` with `∑ a, v a < 1`, on a nonempty type, is smaller in every entry than
+a vector of the simplex. -/
+lemma exists_mem_simplex_lt [Nonempty α] {v : α → ℝ} (hv : ∀ a, 0 ≤ v a) (h : ∑ a, v a < 1) :
+    ∃ w ∈ simplex α, ∀ a, v a < w a := by
+  -- the missing mass is shared equally between the entries
+  have hε : 0 < (1 - ∑ a, v a) / Fintype.card α :=
+    div_pos (sub_pos.2 h) (Nat.cast_pos.2 Fintype.card_pos)
+  refine ⟨fun a ↦ v a + (1 - ∑ b, v b) / Fintype.card α,
+    mem_simplex_iff.2 ⟨fun a ↦ add_nonneg (hv a) hε.le, ?_⟩, fun a ↦ lt_add_of_pos_right _ hε⟩
+  simp [Finset.sum_add_distrib, mul_div_cancel₀]
 
 variable (α) in
 lemma isCompact_simplex : IsCompact (simplex α) :=
@@ -504,28 +519,10 @@ lemma iInf_ofReal_inv_div_sum_inv_mul [Nonempty α] (hc : ∀ a, 0 < c a) :
   simp_rw [h]
   exact iInf_const
 
-/-- **Maximin of a weighted minimum over the simplex**: for positive weights `c`,
-`max_{w ∈ Δ} min_a w a c a = (∑ a, (c a)⁻¹)⁻¹`, in `ℝ≥0∞`. On a nonempty type the maximum is
-attained at the vector proportional to `c⁻¹` (`iInf_ofReal_inv_div_sum_inv_mul`), and only there
-(`eq_inv_div_sum_inv_of_le_mul`). -/
-lemma iSup_simplex_iInf_ofReal_mul (hc : ∀ a, 0 < c a) :
-    ⨆ w ∈ simplex α, ⨅ a, ENNReal.ofReal (w a * c a) = ENNReal.ofReal (∑ a, (c a)⁻¹)⁻¹ := by
-  rcases isEmpty_or_nonempty α with hα | hα
-  · have h : simplex α = ∅ :=
-      Set.eq_empty_of_forall_notMem fun w hw ↦ by simpa using (mem_simplex_iff.1 hw).2
-    simp [h]
-  refine le_antisymm (iSup₂_le fun w hw ↦ ?_) ?_
-  · obtain ⟨a, ha⟩ := exists_mul_le_inv_sum_inv hw hc
-    exact (iInf_le _ a).trans (ENNReal.ofReal_le_ofReal ha)
-  · exact (iInf_ofReal_inv_div_sum_inv_mul hc).symm.le.trans
-      (le_iSup₂ (f := fun w _ ↦ ⨅ a, ENNReal.ofReal (w a * c a)) _
-        (inv_div_sum_inv_mem_simplex hc))
-
-/-- **Maximin of weighted entries over the simplex**: for weights `c j ∈ [0, ∞]` on a finite set
-`s` of coordinates, every vector `w` of the simplex has
-`min_{j ∈ s} c j w j ≤ (∑_{j ∈ s} (c j)⁻¹)⁻¹`, in `ℝ≥0∞`. For positive finite weights on all the
-coordinates, the bound is attained at the vector proportional to `c⁻¹`
-(`iInf_ofReal_inv_div_sum_inv_mul`). -/
+/-- **Upper bound on the maximin of weighted entries over the simplex**: for weights
+`c j ∈ [0, ∞]` on a finite set `s` of coordinates, every vector `w` of the simplex has
+`min_{j ∈ s} c j w j ≤ (∑_{j ∈ s} (c j)⁻¹)⁻¹`, in `ℝ≥0∞`. On a nonempty type, the supremum over the
+simplex is equal to this bound (`iSup_iInf_mul_ofReal_eq_inv_sum_inv`). -/
 lemma iSup_iInf_mul_ofReal_le_inv_sum_inv (s : Finset α) (c : α → ENNReal) :
     ⨆ w ∈ simplex α, ⨅ j ∈ s, c j * ENNReal.ofReal (w j) ≤ (∑ j ∈ s, (c j)⁻¹)⁻¹ := by
   refine iSup₂_le fun w hw ↦ ENNReal.le_inv_iff_mul_le.2 ?_
@@ -538,6 +535,48 @@ lemma iSup_iInf_mul_ofReal_le_inv_sum_inv (s : Finset α) (c : α → ENNReal) :
           _ ≤ ENNReal.ofReal (w j) := mul_le_of_le_one_right' (ENNReal.mul_inv_le_one _)
     _ ≤ ∑ j, ENNReal.ofReal (w j) := Finset.sum_le_sum_of_subset (Finset.subset_univ s)
     _ = 1 := by rw [← ENNReal.ofReal_sum_of_nonneg fun j _ ↦ hw.1 j, hw.2, ENNReal.ofReal_one]
+
+/-- **Maximin of weighted entries over the simplex**: on a nonempty type, for weights
+`c j ∈ [0, ∞]` on a finite set `s` of coordinates,
+`sup_{w ∈ Δ} min_{j ∈ s} c j w j = (∑_{j ∈ s} (c j)⁻¹)⁻¹`, in `ℝ≥0∞`. -/
+lemma iSup_iInf_mul_ofReal_eq_inv_sum_inv [Nonempty α] (s : Finset α) (c : α → ENNReal) :
+    ⨆ w ∈ simplex α, ⨅ j ∈ s, c j * ENNReal.ofReal (w j) = (∑ j ∈ s, (c j)⁻¹)⁻¹ := by
+  refine (iSup_iInf_mul_ofReal_le_inv_sum_inv s c).antisymm
+    (le_of_forall_lt_imp_le_of_dense fun t ht ↦ ?_)
+  -- for `t` smaller than the right-hand side, `∑ j ∈ s, t / c j < 1`
+  have h : ∑ j ∈ s, t / c j < 1 := by
+    simp_rw [div_eq_mul_inv, ← Finset.mul_sum]
+    exact ENNReal.mul_lt_of_lt_div (by rwa [one_div])
+  have hfin (j : α) (hj : j ∈ s) : t / c j ≠ ⊤ := ENNReal.sum_ne_top.1 h.ne_top j hj
+  -- thus a vector `w` of the simplex has `t / c j < w j` for every `j ∈ s`
+  obtain ⟨w, hw, hwt⟩ := exists_mem_simplex_lt
+    (v := (s : Set α).indicator fun j ↦ (t / c j).toReal)
+    (Set.indicator_nonneg fun _ _ ↦ ENNReal.toReal_nonneg) (by
+      rw [Finset.sum_indicator_subset _ (Finset.subset_univ s), ← ENNReal.toReal_sum hfin]
+      exact ENNReal.toReal_lt_of_lt_ofReal (by simpa using h))
+  refine le_trans (le_iInf₂ fun j hj ↦ ?_)
+    (le_iSup₂ (f := fun (w : α → ℝ) _ ↦ ⨅ j ∈ s, c j * ENNReal.ofReal (w j)) w hw)
+  -- since `w j` is positive, `t ≤ c j * w j`, also for `c j = 0` and `c j = ∞`
+  have hj' : (t / c j).toReal < w j := by simpa [hj] using hwt j
+  have hpos : 0 < w j := ENNReal.toReal_nonneg.trans_lt hj'
+  rw [mul_comm, ← ENNReal.div_le_iff_le_mul (.inr ENNReal.ofReal_ne_top)
+    (.inr (ENNReal.ofReal_pos.2 hpos).ne'), ENNReal.le_ofReal_iff_toReal_le (hfin j hj) hpos.le]
+  exact hj'.le
+
+/-- **Maximin of a weighted minimum over the simplex**: for positive weights `c`,
+`max_{w ∈ Δ} min_a w a c a = (∑ a, (c a)⁻¹)⁻¹`, in `ℝ≥0∞`. On a nonempty type the maximum is
+attained at the vector proportional to `c⁻¹` (`iInf_ofReal_inv_div_sum_inv_mul`), and only there
+(`eq_inv_div_sum_inv_of_le_mul`). -/
+lemma iSup_simplex_iInf_ofReal_mul (hc : ∀ a, 0 < c a) :
+    ⨆ w ∈ simplex α, ⨅ a, ENNReal.ofReal (w a * c a) = ENNReal.ofReal (∑ a, (c a)⁻¹)⁻¹ := by
+  rcases isEmpty_or_nonempty α with hα | hα
+  · have h : simplex α = ∅ :=
+      Set.eq_empty_of_forall_notMem fun w hw ↦ by simpa using (mem_simplex_iff.1 hw).2
+    simp [h]
+  rw [ENNReal.ofReal_inv_of_pos (sum_inv_pos hc),
+    ENNReal.ofReal_sum_of_nonneg fun a _ ↦ (inv_pos.2 (hc a)).le]
+  simpa [ENNReal.ofReal_mul (hc _).le, ENNReal.ofReal_inv_of_pos (hc _), mul_comm] using
+    iSup_iInf_mul_ofReal_eq_inv_sum_inv Finset.univ fun a ↦ ENNReal.ofReal (c a)
 
 /-! ### The vector proportional to `|u|` -/
 

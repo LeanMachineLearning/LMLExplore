@@ -152,30 +152,8 @@ theorem instancePointwiseClosure_closedNullTwoSources (Q R₁ R₂ : Measure ℕ
 private lemma iSup_simplex_min_ofReal_mul (a b : ℝ≥0∞) :
     ⨆ w ∈ LMLExplore.simplex (Fin 2), min (ENNReal.ofReal (w 0) * a) (ENNReal.ofReal (w 1) * b) =
       (a⁻¹ + b⁻¹)⁻¹ := by
-  refine le_antisymm ?_ (le_of_forall_lt_imp_le_of_dense fun t ht ↦ ?_)
-  · simpa [Fin.univ_succ, iInf_or, iInf_inf_eq, mul_comm] using
-      LMLExplore.iSup_iInf_mul_ofReal_le_inv_sum_inv Finset.univ ![a, b]
-  -- weights `w₁ > t / a` and `w₂ > t / b`, which exist since `t / a + t / b < 1`
-  have h : t / a + t / b < 1 := by
-    rw [div_eq_mul_inv, div_eq_mul_inv, ← mul_add]
-    exact ENNReal.mul_lt_of_lt_div (by rwa [one_div])
-  obtain ⟨ha, hb⟩ := ENNReal.add_ne_top.1 h.ne_top
-  have h' : (t / a).toReal + (t / b).toReal < 1 := by
-    rw [← ENNReal.toReal_add ha hb]
-    exact ENNReal.toReal_lt_of_lt_ofReal (by simpa using h)
-  obtain ⟨x, hx, hx1⟩ := exists_between (lt_sub_iff_add_lt.2 h')
-  have hy : (t / b).toReal < 1 - x := by linarith
-  have hx0 : 0 < x := ENNReal.toReal_nonneg.trans_lt hx
-  have hy0 : 0 < 1 - x := ENNReal.toReal_nonneg.trans_lt hy
-  have hw : ![x, 1 - x] ∈ LMLExplore.simplex (Fin 2) :=
-    LMLExplore.mem_simplex_iff.2 ⟨Fin.forall_fin_two.2 ⟨hx0.le, hy0.le⟩, by simp⟩
-  -- a positive weight `z > t / c` has `t ≤ z * c`, also for `c = 0` and `c = ∞`
-  have hle {c : ℝ≥0∞} {z : ℝ} (hc : t / c ≠ ⊤) (hz : 0 < z) (hcz : (t / c).toReal < z) :
-      t ≤ ENNReal.ofReal z * c :=
-    (ENNReal.div_le_iff_le_mul (.inr ENNReal.ofReal_ne_top) (.inr (ENNReal.ofReal_pos.2 hz).ne')).1
-      ((ENNReal.le_ofReal_iff_toReal_le hc hz.le).2 hcz.le)
-  exact (le_min (hle ha hx0 hx) (hle hb hy0 hy)).trans (le_iSup₂ (f := fun w _ ↦
-    min (ENNReal.ofReal (w 0) * a) (ENNReal.ofReal (w 1) * b)) _ hw)
+  simpa [Fin.univ_succ, iInf_or, iInf_inf_eq, mul_comm] using
+    LMLExplore.iSup_iInf_mul_ofReal_eq_inv_sum_inv Finset.univ ![a, b]
 
 /-- **The entropy constant of the two sources** [EVR26, Note 41, Example 6′]. If `Q` and `R₁` are
 σ-finite measures on `ℕ` and `Q` charges every point, the entropy constant
