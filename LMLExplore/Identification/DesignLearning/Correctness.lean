@@ -9,8 +9,10 @@ public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.Identification.DesignLearning.Basic
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Probability.Martingale.TestSupermartingale
+public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Identification.Correctness.Basic
 import LMLExplore.Probability.Martingale.ExactVille
+import LMLExplore.Probability.ProductMeasure
 import LMLExplore.SequentialLearning.BanditFeedback
 
 /-!
@@ -26,10 +28,11 @@ model, dominated or not, when the exponential of every expert of an answer `j` h
 [EVR26, Note 49, Theorem 2; Note 55, Theorem 5]:
 
 * **The blocks are fresh.** Along a run of an algorithm against a stochastic bandit, weighted by
-  a nonnegative function of the past on which the rounds from a time on pull the arms of a block
-  of a shape, the block read from that time has the law of the table of that design
-  (`Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`); the sampling rule commits to the arms of
-  each of its blocks before reading it.
+  a nonnegative function of the past on which the rounds from a time on pull the arms of
+  consecutive blocks of a shape, the blocks read from that time are i.i.d. with the law of the
+  table of that design (`Learning.IsAlgEnvSeq.lintegral_mul_comp_seq_readBlock`, and
+  `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock` for one block); the sampling rule commits to
+  the arms of each of its blocks before reading it.
 * **The wealth is a test supermartingale.** Under the laws of the arms at an alternative to `i`,
   each block of an expert of the answer `i` multiplies the wealth of `i` by an e-variable of the
   block, which is fresh; the wealth is constant inside a block, so that it is a test
@@ -45,8 +48,11 @@ experts do not determine `D*`: it is not `δ`-correct in general.
 
 ## Main statements
 
-* `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`: the blocks whose arms are known in advance
-  are fresh.
+* `Learning.IsAlgEnvSeq.lintegral_mul_comp_seq_readBlock`,
+  `Learning.IsAlgEnvSeq.measure_mem_and_seq_readBlock_mem`: consecutive blocks whose arms are known
+  in advance are i.i.d. and independent of the past.
+* `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`: a block whose arms are known in advance is
+  fresh.
 * `Learning.IsAlgEnvSeq.isTestSupermartingale_wealth`: the wealth of an answer is a test
   supermartingale under the laws of the arms at its alternatives.
 * `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_designLearning`: the algorithm is
@@ -83,6 +89,99 @@ variable {α 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSing
   {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
 omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
+/-- **Consecutive blocks are fresh** [EVR26, Note 49, Section 3]. Along a run of an algorithm
+against the stochastic bandit `ν`, let `Z ≥ 0` be a measurable function of the feedbacks before
+time `T` such that, almost surely wherever `Z ≠ 0`, the rounds from `T` on pull the arms of `m`
+consecutive blocks of shape `s`, the round `T + l ∑ a, s a + q` the arm of the entry
+`(designEntryEquiv s).symm q`. Then, weighted by `Z`, the `m` blocks read from time `T` are i.i.d.
+with the law `ν^(s)` of the table of the design `s`: `∫ Z G(blocks) = ∫ Z * ∫ G d(ν^(s))^⊗ℕ` for
+every measurable `G ≥ 0` of a sequence of blocks that depends on its first `m` terms only. -/
+theorem lintegral_mul_comp_seq_readBlock [IsFiniteMeasure P] {alg : Algorithm Unit α 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit ν) P) (T : ℕ) (s : α → ℕ) {m : ℕ}
+    {Z : (ℕ → 𝓨) → ℝ≥0∞} (hZ : Measurable Z) (hZT : DependsOn Z (Set.Iio T))
+    (ha : ∀ l < m, ∀ q : Fin (∑ a, s a), ∀ᵐ ω ∂P, Z (fun k ↦ Y k ω) ≠ 0 →
+      X (T + l * ∑ a, s a + q) ω = ((designEntryEquiv s).symm q).1)
+    {G : (ℕ → (Σ a, Fin (s a)) → 𝓨) → ℝ≥0∞} (hG : Measurable G) (hGm : DependsOn G (Set.Iio m)) :
+    ∫⁻ ω, Z (fun k ↦ Y k ω) * G (fun l ↦ readBlock s (T + l * ∑ a, s a) fun k ↦ Y k ω) ∂P =
+      (∫⁻ ω, Z (fun k ↦ Y k ω) ∂P) *
+        ∫⁻ x, G x ∂Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ ν a) s := by
+  have : Nonempty ((Σ a, Fin (s a)) → 𝓨) :=
+    nonempty_of_isProbabilityMeasure (designLaw (fun a ↦ ν a) s)
+  obtain ⟨F, hF, rfl⟩ := exists_measurable_eq_comp_initSeg hG hGm
+  -- the `m` blocks are the feedbacks of the rounds `T + q`, `q < m ∑ a, s a`, reindexed by `σ`
+  set σ : Fin m × (Σ a, Fin (s a)) ≃ Fin (m * ∑ a, s a) :=
+    (Equiv.prodCongr (Equiv.refl _) (designEntryEquiv s)).trans finProdFinEquiv
+  have hσ (p : Fin m × (Σ a, Fin (s a))) :
+      (σ p : ℕ) = p.1 * ∑ a, s a + designEntryEquiv s p.2 := by
+    simp [σ, mul_comm, add_comm]
+  set e : (Fin (m * ∑ a, s a) → 𝓨) → Fin m → (Σ a, Fin (s a)) → 𝓨 := fun x l p ↦ x (σ (l, p))
+  have he (y : ℕ → 𝓨) : initSeg m (fun l ↦ readBlock s (T + l * ∑ a, s a) y) =
+      e fun q ↦ y (T + q) := by
+    ext l p
+    simp only [initSeg_apply, readBlock_apply, e, hσ, add_assoc]
+  have hlaw : MeasurePreserving e (Measure.pi fun q ↦ ν (σ.symm q).2.1)
+      (Measure.pi fun _ : Fin m ↦ designLaw (fun a ↦ ν a) s) := by
+    have he' : e = MeasurableEquiv.curry (Fin m) (Σ a, Fin (s a)) 𝓨 ∘ fun x p ↦ x (σ p) := by
+      ext x l p
+      simp only [e, Function.comp_apply, MeasurableEquiv.coe_curry, Function.curry_apply]
+    refine ⟨by fun_prop, ?_⟩
+    rw [he', ← Measure.map_map (MeasurableEquiv.measurable _) (by fun_prop),
+      ← Measure.infinitePi_eq_pi, Measure.map_infinitePi_infinitePi_of_inj σ.injective]
+    simp_rw [Equiv.symm_apply_apply]
+    rw [Measure.infinitePi_map_curry (fun (_ : Fin m) (p : Σ a, Fin (s a)) ↦ ν p.1)]
+    simp_rw [designLaw_def, Measure.infinitePi_eq_pi]
+  simp_rw [Function.comp_apply, he]
+  rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ F (e x))
+    (h.measurable_comp_feedback_filtrationAction hZ hZT) (a := fun q ↦ (σ.symm q).2.1)
+    (fun q ↦ ?_) (hF.comp hlaw.measurable), hlaw.lintegral_comp hF,
+    (measurePreserving_initSeg _ m).lintegral_comp hF]
+  filter_upwards [ha _ (σ.symm q).1.isLt (designEntryEquiv s (σ.symm q).2)] with ω hω hZω
+  rw [← σ.apply_symm_apply q, hσ, σ.symm_apply_apply, ← add_assoc, hω hZω,
+    Equiv.symm_apply_apply]
+
+omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
+/-- **Consecutive blocks are fresh**, for events. Along a run of an algorithm against the stochastic
+bandit `ν`, let `E` be an event of the feedbacks before time `T` on which, almost surely, the
+rounds from `T` on pull the arms of `m` consecutive blocks of shape `s`. Then the probability that
+`E` holds and that the `m` blocks read from time `T` lie in an event `B` of their sequence is the
+probability of `E` times the probability of `B` under the i.i.d. law of the tables of the design
+`s`. -/
+theorem measure_mem_and_seq_readBlock_mem [IsFiniteMeasure P] {alg : Algorithm Unit α 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit ν) P) (T : ℕ) (s : α → ℕ) {m : ℕ}
+    {E : Set (ℕ → 𝓨)} (hE : MeasurableSet E) (hET : DependsOn (· ∈ E) (Set.Iio T))
+    (ha : ∀ l < m, ∀ q : Fin (∑ a, s a), ∀ᵐ ω ∂P, (fun k ↦ Y k ω) ∈ E →
+      X (T + l * ∑ a, s a + q) ω = ((designEntryEquiv s).symm q).1)
+    {B : Set (ℕ → (Σ a, Fin (s a)) → 𝓨)} (hB : MeasurableSet B)
+    (hBm : DependsOn (· ∈ B) (Set.Iio m)) :
+    P {ω | (fun k ↦ Y k ω) ∈ E ∧
+        (fun l ↦ readBlock s (T + l * ∑ a, s a) fun k ↦ Y k ω) ∈ B} =
+      P {ω | (fun k ↦ Y k ω) ∈ E} *
+        Measure.infinitePi (fun _ : ℕ ↦ designLaw (fun a ↦ ν a) s) B := by
+  classical
+  have hY : Measurable fun ω k ↦ Y k ω := Measurable.of_eval fun k ↦ h.measurable_feedback k
+  have hind {F : Set (ℕ → 𝓨)} (hF : MeasurableSet F) :
+      ∫⁻ ω, F.indicator 1 (fun k ↦ Y k ω) ∂P = P {ω | (fun k ↦ Y k ω) ∈ F} := by
+    rw [← lintegral_map (measurable_one.indicator hF) hY, lintegral_indicator_one hF,
+      Measure.map_apply hY hF, Set.preimage]
+  have hblocks : Measurable fun (y : ℕ → 𝓨) l ↦ readBlock s (T + l * ∑ a, s a) y := by fun_prop
+  have h1 := h.lintegral_mul_comp_seq_readBlock T s (m := m) (Z := E.indicator 1)
+    (G := B.indicator 1) (measurable_one.indicator hE)
+    (fun y y' hyy' ↦ by simp only [Set.indicator_apply, hET hyy', Pi.one_apply])
+    (fun l hl q ↦ by
+      filter_upwards [ha l hl q] with ω hω hZ using hω (Set.mem_of_indicator_ne_zero hZ))
+    (measurable_one.indicator hB)
+    fun x x' hxx' ↦ by simp only [Set.indicator_apply, hBm hxx', Pi.one_apply]
+  rw [lintegral_indicator_one hB, hind hE] at h1
+  have hset : {ω | (fun k ↦ Y k ω) ∈ E ∧
+        (fun l ↦ readBlock s (T + l * ∑ a, s a) fun k ↦ Y k ω) ∈ B} =
+      {ω | (fun k ↦ Y k ω) ∈ E ∩ (fun y l ↦ readBlock s (T + l * ∑ a, s a) y) ⁻¹' B} := by
+    simp only [Set.mem_inter_iff, Set.mem_preimage]
+  rw [← h1, hset, ← hind (hE.inter (hblocks hB))]
+  refine lintegral_congr fun ω ↦ ?_
+  simp only [Set.indicator_apply, Set.mem_inter_iff, Set.mem_preimage, Pi.one_apply, ite_and,
+    ite_mul, one_mul, zero_mul]
+
+omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
 /-- **The blocks are fresh** [EVR26, Note 49, Section 3]. Along a run of an algorithm against the
 stochastic bandit `ν`, let `Z ≥ 0` be a measurable function of the feedbacks before time `T` such
 that, almost surely wherever `Z ≠ 0`, the rounds from `T` on pull the arms of a block of shape
@@ -97,17 +196,11 @@ theorem lintegral_mul_comp_readBlock [IsFiniteMeasure P] {alg : Algorithm Unit �
     {G : ((Σ a, Fin (s a)) → 𝓨) → ℝ≥0∞} (hG : Measurable G) :
     ∫⁻ ω, Z (fun k ↦ Y k ω) * G (readBlock s T fun k ↦ Y k ω) ∂P =
       (∫⁻ ω, Z (fun k ↦ Y k ω) ∂P) * ∫⁻ x, G x ∂designLaw (fun a ↦ ν a) s := by
-  -- the block is the feedbacks of the rounds `T + q`, reindexed by `designEntryEquiv s`
-  set e := MeasurableEquiv.piCongrLeft (fun _ : Σ a, Fin (s a) ↦ 𝓨) (designEntryEquiv s).symm
-  have he (y : ℕ → 𝓨) : readBlock s T y = e fun q : Fin (∑ a, s a) ↦ y (T + q) := by
-    funext p
-    rw [readBlock_apply, MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_eq_cast]
-    simp
-  simp_rw [he]
-  rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ G (e x))
-    (h.measurable_comp_feedback_filtrationAction hZ hZT) ha (hG.comp e.measurable), designLaw_def]
-  exact congrArg _ ((measurePreserving_piCongrLeft (fun p : Σ a, Fin (s a) ↦ ν p.1)
-    (designEntryEquiv s).symm).lintegral_comp hG)
+  have h1 := h.lintegral_mul_comp_seq_readBlock T s (m := 1) hZ hZT
+    (by simpa only [Nat.lt_one_iff, forall_eq, zero_mul, add_zero] using ha)
+    (hG.comp (measurable_pi_apply 0)) fun x x' hx ↦ congrArg G (hx 0 (by simp))
+  simp only [Function.comp_apply, zero_mul, add_zero] at h1
+  rw [h1, (measurePreserving_eval_infinitePi _ 0).lintegral_comp hG]
 
 variable [IsProbabilityMeasure P]
 

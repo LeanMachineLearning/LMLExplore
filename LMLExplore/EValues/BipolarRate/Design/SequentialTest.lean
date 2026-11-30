@@ -129,15 +129,7 @@ theorem IsLevelTest.toENNReal_log_inv_div_designRate_le_expectedStoppingTime [Fi
   · exact hE ▸ le_top
   have : Nonempty α := nonempty_of_isProbabilityMeasure (A.alg.policyZero ())
   rcases Λ.eq_empty_or_nonempty with rfl | hΛne
-  · -- against no instance, the rate of the designs is infinite
-    have hD : designRate (fun a ↦ κ a) ∅ = ⊤ := by
-      refine eq_top_iff.2 ((le_of_eq ?_).trans
-        (designValue_div_le_designRate _ _ fun _ ↦ 1))
-      rw [designValue_def, Set.image_empty, maxEPower_empty]
-      refine (EReal.top_div_of_pos_ne_top ?_ (EReal.natCast_ne_top _)).symm
-      have : 0 < ∑ _a : α, 1 := by simpa using Fintype.card_pos
-      exact_mod_cast this
-    rw [Set.image_empty, hD, EReal.toENNReal_top, ENNReal.div_top]
+  · rw [Set.image_empty, designRate_empty, EReal.toENNReal_top, ENNReal.div_top]
     exact zero_le
   have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit κ)
   -- the constant `1/δ` is an e-variable at the stopping time for `Λ`

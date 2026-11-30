@@ -55,6 +55,8 @@ admissible model with a single correct answer at which the sequence determines `
 * `LMLExplore.Identification.IdentTask.determinesDesignRate_iff_forall_lt`: a sequence of experts
   determines `D*` at `θ` for `i` exactly when every real below `D*(θ, ¬i)` is below the value at
   `θ` of one of its experts of the answer `i`.
+* `LMLExplore.Identification.IdentTask.DeterminesDesignRate.mem_range`: if a sequence of experts
+  determines `D* > 0` at `θ` for `i`, some expert of the sequence has the answer `i`.
 * `LMLExplore.Identification.IdentTask.exists_isExpert_range_eq_insert`: a countable family of
   experts, with a zero expert `(i₀, 1, 0)` added, is a sequence of experts with the same answers
   and values.
@@ -114,6 +116,13 @@ theorem expertValue_def (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) → �
     task.expertValue S g θ = (∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S) / (∑ a, S a : ℕ) :=
   (rfl)
 
+/-- For a shape `S ≠ 0`, the value of `g` at `θ`, times the number `∑ a, S a` of observations of the
+table, is the mean of `g` under the law of the table at `θ`. -/
+theorem sum_mul_expertValue {S : α → ℕ} (hS : S ≠ 0) (g : ((Σ a, Fin (S a)) → 𝓨) → ℝ) (θ : Θ) :
+    (∑ a, S a : ℕ) * task.expertValue S g θ = ∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S := by
+  have hN : 0 < ∑ a, S a := Fintype.sum_pos (pos_iff_ne_zero.2 hS)
+  rw [expertValue_def, mul_div_cancel₀ _ (by positivity)]
+
 /-- The sequence of experts `(j e, S e, g e)`, `e : ℕ`, *determines `D*` at the model `θ` for the
 answer `i`*: the values at `θ` of its experts of the answer `i` have supremum the rate of the
 designs of the laws of the arms at `θ` against the laws of the arms at the alternatives to `i`
@@ -170,7 +179,7 @@ theorem IsExpert.expertValue_le_designRate (hg : task.IsExpert j S g) (θ : Θ) 
       designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt j) := by
   have hN : 0 < ∑ a, S a := Fintype.sum_pos (pos_iff_ne_zero.2 hg.shape_ne_zero)
   refine (EReal.coe_le_div_natCast_iff hN).2 ?_ |>.trans (designValue_div_le_designRate _ _ S)
-  rw [expertValue_def, mul_div_cancel₀ _ (by positivity)]
+  rw [task.sum_mul_expertValue hg.shape_ne_zero]
   exact hg.integral_le_designValue θ
 
 /-- **The value of an expert at an alternative is at most `0`** [EVR26, Note 55, Section 2]. At an
@@ -260,6 +269,16 @@ theorem determinesDesignRate_iff_forall_lt (hg : ∀ e, task.IsExpert (j e) (S e
     exact (EReal.coe_le_coe_iff.2 ht.le).trans
       (le_iSup₂_of_le (f := fun e (_ : j e = i) ↦ (task.expertValue (S e) (g e) θ : EReal)) e he
         le_rfl)
+
+/-- If a sequence of experts determines `D* > 0` at `θ` for the answer `i`, some expert of the
+sequence has the answer `i`. -/
+lemma DeterminesDesignRate.mem_range (hdet : task.DeterminesDesignRate j S g θ i)
+    (hpos : 0 < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
+    i ∈ Set.range j := by
+  by_contra h
+  rw [Set.mem_range, not_exists] at h
+  rw [← hdet.iSup_eq] at hpos
+  simp [h] at hpos
 
 /-- **A countable family of experts is a sequence of experts** [EVR26, Note 55, Section 2]. The
 experts `(jj k, SS k, gg k)` of a countable family, possibly empty, together with the zero expert

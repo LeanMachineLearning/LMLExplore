@@ -253,18 +253,11 @@ of the designs, also when `Λ` is empty. -/
 theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (μ a)]
     (hx : ∑ a, x a = 1) : designGrowth μ Λ x ≤ designRate μ Λ := by
   rcases Λ.eq_empty_or_nonempty with rfl | hΛ
-  · -- against no instance, the rate of the designs is infinite
-    have : Nonempty α := by
+  · have : Nonempty α := by
       by_contra h
       rw [not_nonempty_iff] at h
       simp at hx
-    refine le_top.trans (le_of_eq ?_)
-    have h1 : designValue μ ∅ (fun _ ↦ 1) = ⊤ := by
-      rw [designValue_def, Set.image_empty, maxEPower_empty]
-    have h2 := designValue_div_le_designRate μ ∅ (fun _ ↦ 1)
-    rw [h1, EReal.top_div_of_pos_ne_top (by simpa using Fintype.card_pos)
-      (EReal.natCast_ne_top _)] at h2
-    exact (top_le_iff.1 h2).symm
+    exact le_top.trans_eq (designRate_empty μ).symm
   refine (designGrowth_le_designRate_mul hΛ x).trans_eq ?_
   rw [← NNReal.coe_sum, hx]
   simp

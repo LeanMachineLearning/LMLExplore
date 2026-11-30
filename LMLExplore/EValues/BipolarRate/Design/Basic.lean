@@ -52,6 +52,10 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.measurePreserving_designLaw_row`: the row of a source `a` in the table of a
   design `n` has the law of `n a` independent observations of `μ a`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
+* `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
+  family of sources with probability measures `μ a` is `⊤`.
+* `ProbabilityTheory.exists_lt_designRate_one_lt_mul`: for `b > 1 / D*`, there is a real `D` with
+  `0 ≤ D < D*` and `1 < D b`.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
   `∑ a, n a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.klIntegral_designLaw`: the divergence between the tables of a design under an
@@ -241,6 +245,24 @@ lemma designRate_nonneg (μ : α → Measure 𝓧) (Λ : Set (α → Measure �
 lemma designValue_div_le_designRate (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
     (n : α → ℕ) : designValue μ Λ n / ((∑ a, n a : ℕ) : EReal) ≤ designRate μ Λ :=
   le_iSup (fun n : α → ℕ ↦ designValue μ Λ n / ((∑ a, n a : ℕ) : EReal)) n
+
+/-- Against no instance, the rate of the designs of a nonempty family of sources with probability
+measures `μ a` is `⊤`. -/
+@[simp]
+theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] :
+    designRate μ ∅ = ⊤ := by
+  refine top_le_iff.1 (le_trans (le_of_eq ?_) (designValue_div_le_designRate μ ∅ fun _ ↦ 1))
+  rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
+    (by simpa using Fintype.card_pos) (EReal.natCast_ne_top _)]
+
+/-- For `b > 1 / D*` with `D*` the rate of the designs, there is a real `D` with `0 ≤ D < D*` and
+`1 < D b`. -/
+lemma exists_lt_designRate_one_lt_mul {b : ℝ≥0} (hb : (designRate μ Λ).toENNReal⁻¹ < b) :
+    ∃ D : ℝ≥0, ((D : ℝ) : EReal) < designRate μ Λ ∧ 1 < D * b := by
+  obtain ⟨D, hD, hDb⟩ := ENNReal.exists_nnreal_lt_one_lt_mul_of_inv_lt hb
+  refine ⟨D, ?_, hDb⟩
+  rw [← EReal.coe_toENNReal (designRate_nonneg μ Λ), ← EReal.coe_nnreal_eq_coe_real]
+  exact EReal.coe_ennreal_lt_coe_ennreal_iff.2 hD
 
 /-- The value of a design that is not empty is at most its number of observations times the rate
 of the designs. -/
