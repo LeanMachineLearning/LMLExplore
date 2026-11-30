@@ -228,9 +228,8 @@ theorem eintegral_log_le_designRate_mul_lintegral [Fintype α] (κ : Kernel α �
       ∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayLaw volume μ := by
     refine lintegral_mono fun ω ↦ ?_
     simp only [N]
-    rw [← Nat.cast_sum, sum_pullCount, ← ENat.toENNReal_coe]
-    exact ENat.toENNReal_le.2 ((WithTop.natCast_untopA (WithTop.ne_top_of_le_natCast
-      (min_le_right _ _))).trans_le (min_le_left _ _))
+    rw [← Nat.cast_sum, sum_pullCount]
+    exact (WithTop.natCast_untopA_le_toENNReal _).trans (ENat.toENNReal_le.2 (min_le_left _ _))
   have hfin (a : α) : ∫⁻ ω, N a ω ∂arrayLaw volume μ ≠ ⊤ := by
     refine ne_top_of_le_ne_top (ENNReal.natCast_ne_top k) ((lintegral_mono fun ω ↦ ?_).trans_eq
       (lintegral_const (k : ℝ≥0∞)) |>.trans_eq (by simp))
@@ -267,16 +266,11 @@ theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧) [IsMark
   refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hτY hYΛ hτμ fun k ↦
     designGrowth_mono (Kernel.isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
-  refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦ ?_))
+  refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦
+    (Nat.cast_le.2 (pullCount_le a _ ω)).trans (WithTop.natCast_untopA_le_toENNReal (τ ω))))
     (lintegral_mono_ae ?_)
-  · rcases eq_or_ne (τ ω) ⊤ with hω | hω
-    · rw [hω]
-      exact le_top.trans_eq ENat.toENNReal_top.symm
-    obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-    rw [ht, WithTop.untopA_natCast, ← ENat.toENNReal_coe]
-    exact ENat.toENNReal_le.2 (Nat.cast_le.2 (pullCount_le a t ω))
-  · filter_upwards [hτμ] with ω hω
-    exact_mod_cast pullCount_mono a (WithTop.untopA_mono hω (min_le_left _ _)) ω
+  filter_upwards [hτμ] with ω hω
+  exact_mod_cast pullCount_mono a (WithTop.untopA_mono hω (min_le_left _ _)) ω
 
 /-- In the array model, a function `G` of the history stopped at the hitting time of a stopping
 rule `S` which is an e-variable at that time for `Λ`, under the laws of the stopped history, gives

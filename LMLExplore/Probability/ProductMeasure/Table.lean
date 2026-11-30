@@ -187,6 +187,27 @@ lemma measurable_arrayOfTable (n : α → ℕ) (x₀ : ℕ → α → 𝓧) :
   · simp only [arrayOfTable_apply_of_le n x₀ _ h]
     exact measurable_const
 
+/-- A function `f` of a pair, such as the seeds and the table, which depends on the table through
+the first `n a` observations of each source `a` only, has the same value at the table with these
+first observations completed by any default table `x₀`. -/
+lemma apply_arrayOfTable_tableOfArray {S β : Type*} {n : α → ℕ} {f : S × (ℕ → α → 𝓧) → β}
+    (hf : ∀ ω ω' : S × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → f ω = f ω')
+    (x₀ : ℕ → α → 𝓧) (ω : S × (ℕ → α → 𝓧)) :
+    f (ω.1, arrayOfTable n x₀ (tableOfArray n ω.2)) = f ω :=
+  hf _ _ rfl fun _ _ hi ↦ arrayOfTable_tableOfArray_of_lt n x₀ ω.2 hi
+
+/-- The integral of a measurable function of a pair, such as the seeds and the table, over its
+first variable, at the table completed from its first `n a` observations of each source `a`, is
+measurable in these observations. -/
+@[fun_prop]
+lemma _root_.Measurable.lintegral_prodMk_arrayOfTable {S : Type*} {mS : MeasurableSpace S}
+    {f : S × (ℕ → α → 𝓧) → ℝ≥0∞} (hf : Measurable f) (P : Measure S) [SFinite P] (n : α → ℕ)
+    (x₀ : ℕ → α → 𝓧) :
+    Measurable fun y : (Σ a, Fin (n a)) → 𝓧 ↦ ∫⁻ u, f (u, arrayOfTable n x₀ y) ∂P :=
+  (hf.comp (by fun_prop : Measurable fun q : ((Σ a, Fin (n a)) → 𝓧) × S ↦
+    (q.2, arrayOfTable n x₀ q.1))).lintegral_prod_right'
+
 /-- Under the law of the table, a function of the first `n a` observations of each source `a` is
 independent of the table after these observations, which has the same law: the expectation of the
 product is the product of the expectations. -/

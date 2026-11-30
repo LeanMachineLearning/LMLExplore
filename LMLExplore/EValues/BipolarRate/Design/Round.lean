@@ -139,7 +139,7 @@ theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure �
     measurable_snd.prodMk ((measurable_arrayOfTable n x₀).comp measurable_fst)
   have hZ' : Measurable (Z ∘ ext) := hZ.comp hext
   have hZ_eq (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : Z ω = (Z ∘ ext) (π ω) :=
-    hZn _ _ rfl fun a i hi ↦ (arrayOfTable_tableOfArray_of_lt n x₀ ω.2 hi).symm
+    (apply_arrayOfTable_tableOfArray hZn x₀ ω).symm
   -- it is an e-variable for the laws of the table of `n` and of the seeds
   have hS : ∀ P ∈ (fun ν ↦ designLaw ν n) '' Λ, P Set.univ ≤ 1 := by
     rintro _ ⟨ν, hν, rfl⟩
@@ -177,8 +177,7 @@ theorem lintegral_arrayLaw_eq_lintegral_designLaw (ρ : Measure 𝓤) [IsProbabi
   have hF : Measurable F := hZ.comp (by fun_prop)
   calc ∫⁻ ω, Z ω ∂arrayLaw ρ ν
   _ = ∫⁻ ω, F (tableOfArray n ω.2, ω.1) ∂arrayLaw ρ ν :=
-    lintegral_congr fun ω ↦ hZn ω (ω.1, arrayOfTable n x₀ (tableOfArray n ω.2)) rfl
-      fun a i hi ↦ (arrayOfTable_tableOfArray_of_lt n x₀ ω.2 hi).symm
+    lintegral_congr fun ω ↦ (apply_arrayOfTable_tableOfArray hZn x₀ ω).symm
   _ = ∫⁻ q, F q ∂(designLaw ν n).prod (Measure.infinitePi fun _ : ℕ ↦ ρ) := by
     rw [← map_arrayLaw_tableOfArray, lintegral_map hF (by fun_prop)]
   _ = _ := lintegral_prod _ hF.aemeasurable
@@ -213,9 +212,7 @@ theorem integral_log_le_integral_log_lintegral_arrayOfTable (ρ : Measure 𝓤)
   have h_eq : ∫ ω, Real.log (Z ω).toReal ∂arrayLaw ρ ν =
       ∫ y, ∫ u, Real.log (F (y, u)) ∂Pu ∂designLaw ν n := by
     rw [integral_congr_ae (g := fun ω ↦ Real.log (F (tableOfArray n ω.2, ω.1)))
-        (ae_of_all _ fun ω ↦ by
-          rw [hZn ω (ω.1, arrayOfTable n x₀ (tableOfArray n ω.2)) rfl fun a i hi ↦
-            (arrayOfTable_tableOfArray_of_lt n x₀ ω.2 hi).symm]),
+        (ae_of_all _ fun ω ↦ by simp only [F, apply_arrayOfTable_tableOfArray hZn]),
       ← integral_map (f := fun q ↦ Real.log (F q)) (by fun_prop)
         hFm.log.aestronglyMeasurable, map_arrayLaw_tableOfArray,
       integral_prod _ (Integrable.of_mem_Icc _ _ hFm.log.aemeasurable
@@ -235,10 +232,9 @@ theorem integral_log_le_integral_log_lintegral_arrayOfTable (ρ : Measure 𝓤)
   rw [h_eq]
   refine integral_mono (Integrable.of_mem_Icc _ _ hFm.log.aemeasurable
     (ae_of_all _ fun q ↦ hlog ⟨hZb' _, hZB' _⟩)).integral_prod_left
-    (Integrable.of_mem_Icc (Real.log b) (Real.log B) ?_ (ae_of_all _ fun y ↦ ?_)) fun y ↦ ?_
-  · have hZy : Measurable fun q : ((Σ a, Fin (n a)) → 𝓧) × (ℕ → 𝓤) ↦
-        Z (q.2, arrayOfTable n x₀ q.1) := hZ.comp (by fun_prop)
-    exact hZy.lintegral_prod_right'.ennreal_toReal.log.aemeasurable
+    (Integrable.of_mem_Icc (Real.log b) (Real.log B)
+      (hZ.lintegral_prodMk_arrayOfTable Pu n x₀).ennreal_toReal.log.aemeasurable
+      (ae_of_all _ fun y ↦ ?_)) fun y ↦ ?_
   · rw [hmean]
     exact hlog (hFb y)
   rw [hmean]

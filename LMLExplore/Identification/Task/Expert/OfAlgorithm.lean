@@ -344,10 +344,8 @@ private lemma isExpert_roundExpert [Fintype α] [MeasurableSingletonClass ℐ]
     hδ0 hδ.le m n x₀ y
   have hXtop (y : (Σ a, Fin (n a)) → 𝓨) : ∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu ≠ ∞ :=
     ne_top_of_le_ne_top hB (hX y).2
-  refine ⟨hn, ?_, ⟨max |Real.log 2⁻¹| |Real.log B.toReal|, fun y ↦ ?_⟩, fun θ' hθ' ↦ ?_⟩
-  · have hF : Measurable fun q : ((Σ a, Fin (n a)) → 𝓨) × (ℕ → unitInterval) ↦
-        R (q.2, arrayOfTable n x₀ q.1) := hRm.comp (by fun_prop)
-    exact hF.lintegral_prod_right'.ennreal_toReal.log
+  refine ⟨hn, (hRm.lintegral_prodMk_arrayOfTable Pu n x₀).ennreal_toReal.log,
+    ⟨max |Real.log 2⁻¹| |Real.log B.toReal|, fun y ↦ ?_⟩, fun θ' hθ' ↦ ?_⟩
   · rw [roundExpert]
     exact abs_le_max_abs_abs (log_toReal_mem_Icc_of_mem_Icc (hX y)).1
       (log_toReal_mem_Icc_of_mem_Icc (hX y)).2
@@ -445,9 +443,8 @@ private lemma sum_integral_stoppedShape_le [Fintype α]
   refine ENNReal.toReal_mono hT ((lintegral_mono fun ω ↦ ?_).trans_eq
     (IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime
       (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit A.alg _)))
-  rw [ENNReal.ofReal_natCast, ← ENat.toENNReal_coe]
-  exact ENat.toENNReal_le.2 ((WithTop.natCast_untopA (WithTop.ne_top_of_le_natCast
-    (min_le_right _ _))).trans_le (min_le_left _ _))
+  rw [ENNReal.ofReal_natCast]
+  exact (WithTop.natCast_untopA_le_toENNReal _).trans (ENat.toENNReal_le.2 (min_le_left _ _))
 
 /-- **An expert above `t`.** Let `A` be `δ`-correct when it stops, with `δ ∈ (0, 1/2)`, and let
 `θ` be an admissible model whose only correct answer is `i`, with `E_θ[τ] < ∞`. For every `t ≥ 0`

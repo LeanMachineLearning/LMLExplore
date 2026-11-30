@@ -23,6 +23,8 @@ successor `t + 1` of `t : WithTop ℕ`.
 * `ENat.toENNReal_add_one`: `ENat.toENNReal (t + 1) = ENat.toENNReal t + 1` for `t : WithTop ℕ`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
   `ℕ → WithTop ℕ` on finite values.
+* `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
+  `ENat.toENNReal t`, for every `t : WithTop ℕ`.
 * `WithTop.ne_top_of_le_natCast`: an element below the cast of a natural number is finite.
 * `WithTop.exists_eq_natCast_of_ne_top`, `WithTop.exists_eq_natCast_of_forall_ne_top`: a finite
   element of `WithTop ℕ` is the cast of a natural number, and a function with finite values in
@@ -30,6 +32,8 @@ successor `t + 1` of `t : WithTop ℕ`.
 -/
 
 public section
+
+open scoped ENNReal
 
 namespace ENat
 
@@ -60,6 +64,13 @@ theorem untopA_natCast (n : ℕ) : (n : WithTop ℕ).untopA = n := by
 /-- The value `x.untopA` of a finite `x : WithTop ℕ` casts back to `x`. -/
 theorem natCast_untopA {x : WithTop ℕ} (hx : x ≠ ⊤) : (x.untopA : WithTop ℕ) = x := by
   rw [Nat.cast_withTop, untopA_eq_untop hx, coe_untop]
+
+/-- The value `t.untopA` of `t : WithTop ℕ`, cast to `ℝ≥0∞`, is at most `ENat.toENNReal t`. -/
+theorem natCast_untopA_le_toENNReal (t : WithTop ℕ) : (t.untopA : ℝ≥0∞) ≤ ENat.toENNReal t := by
+  rcases eq_or_ne t ⊤ with rfl | ht
+  · exact le_top.trans_eq ENat.toENNReal_top.symm
+  · rw [← ENat.toENNReal_coe]
+    exact ENat.toENNReal_le.2 (natCast_untopA ht).le
 
 /-- An element of `WithTop α` below the cast `(n : WithTop α)` of a natural number is finite. -/
 theorem ne_top_of_le_natCast {α : Type*} [AddMonoidWithOne α] [PartialOrder α] {x : WithTop α}
