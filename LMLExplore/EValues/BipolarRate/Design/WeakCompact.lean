@@ -26,7 +26,8 @@ lower semicontinuous at the instance `μ` of probability measures, then its enve
 the boxes of the test functions around `μ` (`ProbabilityTheory.testEnvelope`) is `Ψ_x(μ)`.
 
 Let now `𝓧` be pseudo-metrizable, with its Borel σ-algebra. If the instances of `Λ` are those of a
-compact set `K` of `α → ProbabilityMeasure 𝓧`, then `Ψ_x` is lower semicontinuous. If they lie in
+compact set `K` of `α → ProbabilityMeasure 𝓧`, then `Ψ_x` is lower semicontinuous, and `Ψ_x(μ)` is
+positive when every instance of `K` differs from `μ` at a source of positive weight. If they lie in
 `K` and `Ψ_x(μ)` is the same for `Λ` and for `K`, then still `Ψ^G_x(μ) = Ψ_x(μ)`
 [EVR26, Note 55, Corollary 9]. So if `Ψ_w(μ)` is the same for `Λ` and for `K` at every probability
 vector `w`, then the growth of the designs proportional to `x`
@@ -39,6 +40,8 @@ vector `w`, then the growth of the designs proportional to `x`
   `Ψ^G_x(μ) = Ψ_x(μ)` where `Ψ_x` is lower semicontinuous at `μ`.
 * `ProbabilityTheory.lowerSemicontinuous_weightedKLInf_of_isCompact`: `Ψ_x` is lower
   semicontinuous for a weakly compact set of instances.
+* `ProbabilityTheory.weightedKLInf_pos_of_isCompact`: `0 < Ψ_x(μ)` for a weakly compact set of
+  instances that all differ from `μ` at a source of positive weight.
 * `ProbabilityTheory.testEnvelope_eq_weightedKLInf_of_isCompact`: `Ψ^G_x(μ) = Ψ_x(μ)` for a set
   of instances in a weakly compact set with the same `Ψ_x(μ)`.
 * `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_isCompact`: `D(x) = Ψ_x(μ)` for a set of
@@ -138,6 +141,15 @@ theorem testEnvelope_eq_weightedKLInf_of_lowerSemicontinuousAt [OpensMeasurableS
 variable [PseudoMetrizableSpace 𝓧] [BorelSpace 𝓧] {μ : α → Measure 𝓧}
   [∀ a, IsProbabilityMeasure (μ a)] {Λ : Set (α → Measure 𝓧)} {K : Set (α → ProbabilityMeasure 𝓧)}
 
+/-- The weighted relative entropy is jointly lower semicontinuous in the two instances. -/
+private lemma lowerSemicontinuous_sum_mul_klDiv (x : α → ℝ≥0) :
+    LowerSemicontinuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
+      ∑ a, (x a : ℝ≥0∞) * klDiv (p.1 a : Measure 𝓧) (p.2 a : Measure 𝓧) :=
+  lowerSemicontinuous_sum fun a _ ↦ LowerSemicontinuous.ennreal_const_mul
+    (TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure.comp
+      (by fun_prop : Continuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
+        (p.1 a, p.2 a))) ENNReal.coe_ne_top
+
 /-- **The weighted relative entropy to a weakly compact set is lower semicontinuous.** On a
 pseudo-metrizable space with its Borel σ-algebra, for a set `K` of instances that is compact for
 the product of the topologies of convergence in distribution,
@@ -145,14 +157,33 @@ the product of the topologies of convergence in distribution,
 theorem lowerSemicontinuous_weightedKLInf_of_isCompact (hK : IsCompact K) (x : α → ℝ≥0) :
     LowerSemicontinuous fun κ : α → ProbabilityMeasure 𝓧 ↦
       weightedKLInf (fun a ↦ (κ a : Measure 𝓧)) ((fun ν a ↦ (ν a : Measure 𝓧)) '' K) x := by
-  have h : LowerSemicontinuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
-      ∑ a, (x a : ℝ≥0∞) * klDiv (p.1 a : Measure 𝓧) (p.2 a : Measure 𝓧) :=
-    lowerSemicontinuous_sum fun a _ ↦ LowerSemicontinuous.ennreal_const_mul
-      (TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure.comp
-        (by fun_prop : Continuous fun p : (α → ProbabilityMeasure 𝓧) × (α → ProbabilityMeasure 𝓧) ↦
-          (p.1 a, p.2 a))) ENNReal.coe_ne_top
   simp only [weightedKLInf_def, iInf_image]
-  exact fun κ ↦ UpperHemicontinuousAt.const.lowerSemicontinuousAt_biInf hK fun ν _ ↦ h (κ, ν)
+  exact fun κ ↦ UpperHemicontinuousAt.const.lowerSemicontinuousAt_biInf hK
+    fun ν _ ↦ lowerSemicontinuous_sum_mul_klDiv x (κ, ν)
+
+/-- **The weighted relative entropy to a weakly compact set is positive off the set.** On a
+pseudo-metrizable space with its Borel σ-algebra, let `K` be a set of instances that is compact for
+the product of the topologies of convergence in distribution. If every instance of `K` differs from
+the instance `μ` of probability measures at a source of positive weight, then
+`0 < ⨅ ν ∈ K, ∑ a, x a * KL(μ a, ν a)`. -/
+theorem weightedKLInf_pos_of_isCompact (hK : IsCompact K) {x : α → ℝ≥0}
+    (h : ∀ ν ∈ K, ∃ a, x a ≠ 0 ∧ μ a ≠ ν a) :
+    0 < weightedKLInf μ ((fun ν a ↦ (ν a : Measure 𝓧)) '' K) x := by
+  obtain ⟨μ, rfl⟩ := exists_eq_coe_probabilityMeasure μ
+  rw [weightedKLInf_def, iInf_image]
+  rcases K.eq_empty_or_nonempty with rfl | hne
+  · simp
+  -- the infimum over the compact set is attained
+  obtain ⟨ν, hν, hmin⟩ := LowerSemicontinuousOn.exists_isMinOn hne hK
+    (((lowerSemicontinuous_sum_mul_klDiv x).comp
+      (Continuous.prodMk_right μ)).lowerSemicontinuousOn K)
+  refine lt_of_lt_of_le ?_ (le_iInf₂ fun ν' hν' ↦ isMinOn_iff.1 hmin ν' hν')
+  obtain ⟨a, hxa, hμν⟩ := h ν hν
+  have hpos : 0 < (x a : ℝ≥0∞) * klDiv (μ a : Measure 𝓧) (ν a : Measure 𝓧) :=
+    pos_iff_ne_zero.2 (mul_ne_zero (ENNReal.coe_ne_zero.2 hxa) (klDiv_eq_zero_iff.not.2 hμν))
+  exact hpos.trans_le (Finset.single_le_sum
+    (f := fun a ↦ (x a : ℝ≥0∞) * klDiv (μ a : Measure 𝓧) (ν a : Measure 𝓧))
+    (fun _ _ ↦ zero_le) (Finset.mem_univ a))
 
 /-- **`Ψ^G_x = Ψ_x` for instances in a weakly compact set** [EVR26, Note 55, Corollary 9]. On a
 pseudo-metrizable space with its Borel σ-algebra, take as test functions of every source bounded

@@ -10,6 +10,7 @@ public import LMLExplore.Identification.Task.Basic
 public import Mathlib.Analysis.Convex.Function
 public import Mathlib.Analysis.Convex.NNReal
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 
 /-!
 # Transportation costs and the characteristic time of an identification task
@@ -48,6 +49,9 @@ treatment, and a negative entry of `w` counts as `0`.
   alternatives.
 * `IdentTask.cost_le_iSup_klDiv`: for an allocation, the transportation cost is at most the
   largest divergence between the arm laws.
+* `IdentTask.cost_le_cost_add_of_smul_le`: if every arm law at `θ''` is at least `c` times that at
+  `θ'`, with `c ≠ 0`, the transportation cost to `θ''` is at most that to `θ'` plus
+  `(∑ a, w a) log (1 / c)`.
 * `IdentTask.iInf_ofReal_mul_cost_le`: every allocation costs at most `(min_a w a)⁻¹` times as
   much as the vector `w`.
 * `IdentTask.exists_pos_mem_simplex_mul_cost_le`: mixing an allocation with the uniform one gives
@@ -83,6 +87,12 @@ treatment, and a negative entry of `w` counts as `0`.
   characteristic time at most that of the task at the image.
 * `IdentTask.altCost_comap_of_alt_subset_range`, `IdentTask.charTime_comap_of_alt_subset_range`:
   these are equalities when the range of `f` contains the alternatives.
+
+## Implementation notes
+
+`IdentTask.cost_le_cost_add_of_smul_le` is adapted from a step of the lemma
+`weightedKLInf_closedAltUnit_eq` of `EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`) in
+the paper project `RemyDegenne/evalues_research`.
 
 ## References
 
@@ -235,6 +245,17 @@ divergence `max_a KL(ν_a(θ), ν_a(θ'))` between the arm laws. -/
 lemma cost_le_iSup_klDiv (hw : w ∈ simplex α) (θ θ' : Θ) :
     task.cost w θ θ' ≤ ⨆ a, klDiv (task.ν θ a) (task.ν θ' a) :=
   sum_ofReal_mul_le_iSup hw _
+
+/-- If every arm law at the model `θ''` is at least `c` times the arm law at the model `θ'`, for
+`c ≠ 0`, then the transportation cost to `θ''` exceeds the transportation cost to `θ'` by at most
+`(∑ a, w a) log (1 / c)`, a negative weight counting as `0`. -/
+lemma cost_le_cost_add_of_smul_le {θ'' : Θ} {c : ℝ≥0} (hc : c ≠ 0)
+    (h : ∀ a, c • task.ν θ' a ≤ task.ν θ'' a) (w : α → ℝ) (θ : Θ) :
+    task.cost w θ θ'' ≤
+      task.cost w θ θ' + (∑ a, ENNReal.ofReal (w a)) * ENNReal.ofReal (Real.log c⁻¹) := by
+  simp only [cost_def, Finset.sum_mul, ← Finset.sum_add_distrib, ← mul_add]
+  gcongr with a
+  simpa using klDiv_le_klDiv_add_log_inv_mul_of_smul_le (μ := task.ν θ a) hc (h a) (by simp)
 
 /-- An allocation that samples an arm `a` pays an infinite transportation cost to a model at
 infinite divergence from `θ` on `a`. -/

@@ -576,10 +576,7 @@ theorem le_altCost_baiTask_productBandit_restrict (θ : α → Θ₀) (w : α �
       ((baiTask (productBandit κ) fun θ c ↦ m c (θ c)).restrict (univ.pi S)).altCost θ w a := by
   rw [IdentTask.altCost_def]
   refine le_iInf₂ fun θ' hθ' ↦ ?_
-  simp only [IdentTask.alt_restrict, mem_inter_iff, IdentTask.mem_alt_iff] at hθ'
-  obtain ⟨⟨-, hθ'a⟩, hθ'S⟩ := hθ'
-  simp only [correct_baiTask, mem_ofPred_eq, not_forall, not_lt, exists_prop] at hθ'a
-  obtain ⟨b, hb, h⟩ := hθ'a
+  obtain ⟨⟨b, hb, h⟩, hθ'S⟩ := alt_baiTask_restrict_subset _ _ _ a hθ'
   exact (iInf₂_le b hb).trans (iInf_le_of_le (m a (θ' a))
     (IdentTask.ofReal_mul_kInfLower_add_ofReal_mul_kInfUpper_le_cost (by simp) hb.symm
       (hθ'S a (mem_univ a)) (hθ'S b (mem_univ b)) le_rfl h))

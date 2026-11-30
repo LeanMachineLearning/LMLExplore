@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Identification.Task.BestArm.Basic
 public import Mathlib.Analysis.InnerProductSpace.Basic
+import LMLExplore.Data.Fintype.Lattice
 
 /-!
 # Transductive best-answer identification
@@ -128,12 +129,8 @@ lemma mem_closure_alt_transductiveTask [Finite ι] (hz : Function.Injective z) {
   -- The answers `k ≠ i` with the largest value at `θ'`.
   set A : Set ι := {k | k ≠ i ∧ ∀ l, ⟪z l, θ'⟫_ℝ ≤ ⟪z k, θ'⟫_ℝ}
   have hA : A.Nonempty := by
-    obtain ⟨j, hji, hj⟩ := h
-    have : Nonempty ι := ⟨i⟩
-    obtain ⟨k, hk⟩ := Finite.exists_max fun k ↦ ⟪z k, θ'⟫_ℝ
-    by_cases hki : k = i
-    · exact ⟨j, hji, fun l ↦ (hk l).trans (hki ▸ hj)⟩
-    · exact ⟨k, hki, hk⟩
+    obtain ⟨k, hki, hk⟩ := Finite.exists_ne_forall_le (f := fun k ↦ ⟪z k, θ'⟫_ℝ) h
+    exact ⟨k, hki, hk⟩
   -- Among them, the answer `j` farthest from `z i`: moving `θ'` along `z j - z i` makes `j` the
   -- unique best answer.
   obtain ⟨j, ⟨hji, hj⟩, hj_far⟩ := Set.exists_max_image A (fun k ↦ ‖z k - z i‖) A.toFinite hA

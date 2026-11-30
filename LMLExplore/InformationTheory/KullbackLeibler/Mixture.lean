@@ -10,18 +10,28 @@ public import LMLExplore.EValues.KLInf
 import LMLExplore.EValues.Utility.Basic
 
 /-!
-# The relative entropy to a mixture with a singular law
+# The relative entropy to a mixture
+
+The relative entropy from a probability measure `μ` to a mixture `ν' = c ν + (1 - c) ρ` of
+probability measures, with `c > 0`, is at most `KL(μ ‖ ν) + log (1 / c)`, whatever `ρ` is. More
+generally this holds, with `log (1 / c)` multiplied by the mass of `μ`, for finite measures such
+that `c • ν ≤ ν'` and the mass of `ν'` is at most that of `ν`. The bound is the monotonicity of the
+relative entropy in the reference measure, on which a multiplicative constant acts by its
+logarithm.
 
 For probability measures `μ` and `ν` with `ν` singular to `μ`, and `ε ≤ 1`, the relative entropy
-from `μ` to the mixture `(1 - ε) ν + ε μ` is `log (1 / ε)`: the density of `μ` with respect to the
-mixture is `1 / ε` on a set that carries `μ` and that `ν` does not charge. The proof uses
-Statlib's variational form of the relative entropy, the maximal expected logarithm of an
-e-variable for the singleton null (`maxUtility_singleton_eq_klDiv`): an e-variable for the mixture
-has integral at most `1 / ε` under `μ`, and `1 / ε` times the indicator of that set is an
-e-variable for the mixture.
+from `μ` to the mixture `(1 - ε) ν + ε μ` is equal to `log (1 / ε)`: the density of `μ` with respect
+to the mixture is `1 / ε` on a set that carries `μ` and that `ν` does not charge. The lower bound
+uses Statlib's variational form of the relative entropy, the maximal expected logarithm of an
+e-variable for the singleton null (`maxUtility_singleton_eq_klDiv`): `1 / ε` times the indicator of
+that set is an e-variable for the mixture.
 
 ## Main statements
 
+* `InformationTheory.klDiv_le_klDiv_add_log_inv_mul_of_smul_le`: for `c • ν ≤ ν'` with `c ≠ 0` and
+  `ν' univ ≤ ν univ`, `klDiv μ ν' ≤ klDiv μ ν + log (1 / c) * μ univ`.
+* `InformationTheory.coe_klDiv_le_log_inv_of_smul_le`: for probability measures `c • μ ≤ ν`,
+  `klDiv μ ν ≤ log (1 / c)`.
 * `InformationTheory.klDiv_mixture_of_mutuallySingular`:
   `klDiv μ ((1 - ε) • ν + ε • μ) = log (1 / ε)` for `ν ⟂ₘ μ`.
 * `InformationTheory.klInf_mixture_of_mutuallySingular`: the smallest relative entropy `klInf`
@@ -29,20 +39,75 @@ e-variable for the mixture.
 
 ## Implementation notes
 
-The statement and its proof are adapted from the helper `klDiv_mixture_eq_log_inv` of
-`EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the paper project
-`RemyDegenne/evalues_research` (same author), with its separating set replaced by the
-hypothesis `ν ⟂ₘ μ`.
+`klDiv_mixture_of_mutuallySingular` and its proof are adapted from the helper
+`klDiv_mixture_eq_log_inv` of `EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the
+paper project `RemyDegenne/evalues_research` (same author), with its separating set replaced by the
+hypothesis `ν ⟂ₘ μ`. `klDiv_le_klDiv_add_log_inv_mul_of_smul_le` is adapted from the helper
+`klDiv_le_klDiv_add_log_of_smul_le` of `EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`)
+in the same project, which is for probability measures on `ℝ`; the proof here uses the monotonicity
+of `klIntegral` in its second argument instead of e-variables.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace InformationTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
+
+/-- **The relative entropy to a measure that dominates a multiple of another.** If the measure `ν'`
+is at least `c • ν`, for `c ≠ 0`, and its mass is at most that of the finite measure `ν`, then
+`klDiv μ ν' ≤ klDiv μ ν + log (1 / c) * μ univ` for every finite measure `μ`, with `0` instead of
+`log (1 / c)` if it is negative. A mixture `ν' = c ν + (1 - c) ρ` of probability measures is an
+example. -/
+theorem klDiv_le_klDiv_add_log_inv_mul_of_smul_le {μ ν ν' : Measure 𝓧} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] {c : ℝ≥0} (hc : c ≠ 0) (h : c • ν ≤ ν') (huniv : ν' Set.univ ≤ ν Set.univ) :
+    klDiv μ ν' ≤ klDiv μ ν + ENNReal.ofReal (Real.log c⁻¹) * μ Set.univ := by
+  have : IsFiniteMeasure ν' := ⟨huniv.trans_lt (measure_lt_top ν Set.univ)⟩
+  have hmass : ν'.real Set.univ ≤ ν.real Set.univ :=
+    ENNReal.toReal_mono (measure_ne_top ν Set.univ) huniv
+  rw [ENNReal.smul_def] at h
+  have hkl := (klIntegral_anti_right h).trans_eq <|
+    klIntegral_smul_right (μ := μ) (ν := ν) (ENNReal.coe_ne_zero.2 hc) ENNReal.coe_ne_top
+  rw [← ofReal_measureReal, ← ENNReal.ofReal_mul' measureReal_nonneg,
+    ← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_add]
+  calc (klDiv μ ν' : EReal)
+  _ = klIntegral μ ν' + ν'.real Set.univ - μ.real Set.univ := coe_klDiv_eq_klIntegral_add_sub
+  _ ≤ klIntegral μ ν - (Real.log c * μ.real Set.univ : ℝ) + ν.real Set.univ - μ.real Set.univ :=
+    EReal.sub_le_sub (add_le_add hkl (EReal.coe_le_coe_iff.2 hmass)) le_rfl
+  _ = klDiv μ ν + (Real.log c⁻¹ * μ.real Set.univ : ℝ) := by
+    rw [coe_klDiv_eq_klIntegral_add_sub, Real.log_inv, neg_mul]
+    simp only [sub_eq_add_neg, ← EReal.coe_neg]
+    ac_rfl
+  _ ≤ klDiv μ ν + (ENNReal.ofReal (Real.log c⁻¹ * μ.real Set.univ) : ℝ≥0∞) := by
+    rw [EReal.coe_ennreal_ofReal]
+    gcongr
+    exact le_max_left _ _
+
+/-- The relative entropy from a probability measure `μ` to a probability measure that is at least
+`c • μ` is at most `log (1 / c)`. The hypothesis forces `c ≤ 1`, and the bound is infinite for
+`c = 0`. -/
+theorem coe_klDiv_le_log_inv_of_smul_le {μ ν : Measure 𝓧} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {c : ℝ≥0∞} (h : c • μ ≤ ν) :
+    (klDiv μ ν : EReal) ≤ ENNReal.log c⁻¹ := by
+  rcases eq_or_ne c 0 with rfl | hc0
+  · simp
+  have hc1 : c ≤ 1 := by simpa using h Set.univ
+  lift c to ℝ≥0 using (hc1.trans_lt ENNReal.one_lt_top).ne
+  rw [ENNReal.coe_ne_zero] at hc0
+  rw [← ENNReal.smul_def] at h
+  have hkl := klDiv_le_klDiv_add_log_inv_mul_of_smul_le (μ := μ) hc0 h (by simp)
+  rw [klDiv_self, zero_add, measure_univ, mul_one] at hkl
+  have hlog : 0 ≤ Real.log (c : ℝ)⁻¹ :=
+    Real.log_nonneg ((one_le_inv₀ (by positivity)).2 (by exact_mod_cast hc1))
+  calc (klDiv μ ν : EReal)
+  _ ≤ (ENNReal.ofReal (Real.log (c : ℝ)⁻¹) : ℝ≥0∞) := EReal.coe_ennreal_le_coe_ennreal_iff.2 hkl
+  _ = (Real.log (c : ℝ)⁻¹ : ℝ) := by rw [EReal.coe_ennreal_ofReal, max_eq_left hlog]
+  _ = ENNReal.log (c : ℝ≥0∞)⁻¹ := by
+    rw [← ENNReal.log_ofReal_of_pos (by positivity), ENNReal.ofReal_inv_of_pos (by positivity),
+      ENNReal.ofReal_coe_nnreal]
 
 /-- The relative entropy from a probability measure `μ` to its mixture `(1 - ε) ν + ε μ` with a
 probability measure `ν` singular to `μ` is `log (1 / ε)`, for `ε ≤ 1`. It is infinite for
@@ -54,31 +119,18 @@ theorem klDiv_mixture_of_mutuallySingular {μ ν : Measure 𝓧} [IsProbabilityM
   have hP : IsProbabilityMeasure P := ⟨by simp [P, tsub_add_cancel_of_le hε]⟩
   set t := hνμ.nullSet
   have ht : MeasurableSet t := hνμ.measurableSet_nullSet
+  refine le_antisymm (coe_klDiv_le_log_inv_of_smul_le (Measure.le_add_left le_rfl)) ?_
+  -- `1 / ε` times the indicator of the set `t` charged by `μ` alone is an e-variable
+  have hX : IsEVar (t.indicator fun _ ↦ ε⁻¹) {P} := by
+    refine ⟨measurable_const.indicator ht, fun P' hP' ↦ ?_⟩
+    rw [Set.mem_singleton_iff.1 hP', lintegral_indicator_const ht]
+    calc ε⁻¹ * P t
+    _ = ε⁻¹ * (ε * μ t) := by simp [P, t, hνμ.measure_nullSet]
+    _ ≤ ε⁻¹ * ε := by gcongr; exact mul_le_of_le_one_right' prob_le_one
+    _ ≤ 1 := ENNReal.inv_mul_le_one ε
   rw [← maxUtility_singleton_eq_klDiv]
-  refine le_antisymm (iSup₂_le fun X hX ↦ ?_) ?_
-  · -- an e-variable for the mixture has integral at most `1 / ε` under `μ`
-    rcases eq_or_ne ε 0 with rfl | hε0
-    · simp
-    have hle : ∫⁻ x, X x ∂μ ≤ ε⁻¹ := by
-      rw [ENNReal.le_inv_iff_mul_le, mul_comm]
-      calc ε * ∫⁻ x, X x ∂μ
-      _ ≤ (1 - ε) * ∫⁻ x, X x ∂ν + ε * ∫⁻ x, X x ∂μ := le_add_self
-      _ = ∫⁻ x, X x ∂P := by simp [P, lintegral_add_measure]
-      _ ≤ 1 := hX.lintegral_le_one rfl
-    calc ∫ᵉ x, (logUtility ∘ X) x ∂μ
-    _ ≤ logUtility (∫⁻ x, X x ∂μ) :=
-      Utility.eintegral_le_map logUtility hX.measurable.aemeasurable
-    _ ≤ ENNReal.log ε⁻¹ := ENNReal.log_monotone hle
-  · -- `1 / ε` times the indicator of the set `t` charged by `μ` alone is an e-variable
-    have hX : IsEVar (t.indicator fun _ ↦ ε⁻¹) {P} := by
-      refine ⟨measurable_const.indicator ht, fun P' hP' ↦ ?_⟩
-      rw [Set.mem_singleton_iff.1 hP', lintegral_indicator_const ht]
-      calc ε⁻¹ * P t
-      _ = ε⁻¹ * (ε * μ t) := by simp [P, t, hνμ.measure_nullSet]
-      _ ≤ ε⁻¹ * ε := by gcongr; exact mul_le_of_le_one_right' prob_le_one
-      _ ≤ 1 := ENNReal.inv_mul_le_one ε
-    exact (logUtility.eintegral_comp_indicator_const hνμ.measure_compl_nullSet ε⁻¹).symm.trans_le
-      (hX.eintegral_le_maxUtility μ logUtility)
+  exact (logUtility.eintegral_comp_indicator_const hνμ.measure_compl_nullSet ε⁻¹).symm.trans_le
+    (hX.eintegral_le_maxUtility μ logUtility)
 
 /-- The smallest relative entropy `klInf` from a probability measure `μ` to a nonempty set of
 mixtures `(1 - ε) ν + ε μ`, each with a probability measure `ν` singular to `μ`, is `log (1 / ε)`,

@@ -5,19 +5,18 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.Probability.ConditionalProbability
-public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 
 /-!
 # The relative entropy from a conditional law
 
 The relative entropy from the law `μ[|A]`, the probability measure `μ` conditioned on the event
-`A`, to `μ` is at most `log (1 / μ A)`. The proof uses Statlib's variational form of the relative
-entropy, the maximal expected logarithm of an e-variable for the singleton null
-(`maxUtility_singleton_eq_klDiv`), and Jensen's inequality: an e-variable for `μ` has integral at
-most `1 / μ A` under `μ[|A]`.
+`A`, to `μ` is at most `log (1 / μ A)`: `μ` is at least `(μ A) • μ[|A]`, the restriction of `μ` to
+`A` (`InformationTheory.coe_klDiv_le_log_inv_of_smul_le`).
 
 ## Main statements
 
@@ -44,19 +43,9 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 lemma klDiv_cond_le {μ : Measure 𝓧} [IsProbabilityMeasure μ] {A : Set 𝓧} (hμA : μ A ≠ 0) :
     ((klDiv (μ[|A]) μ : ℝ≥0∞) : EReal) ≤ ENNReal.log (μ A)⁻¹ := by
   have := cond_isProbabilityMeasure hμA
-  rw [← maxUtility_singleton_eq_klDiv]
-  refine iSup₂_le fun X hX ↦ ?_
-  calc ∫ᵉ x, (logUtility ∘ X) x ∂μ[|A]
-  _ ≤ logUtility (∫⁻ x, X x ∂μ[|A]) :=
-    Utility.eintegral_le_map logUtility hX.measurable.aemeasurable
-  _ ≤ ENNReal.log (μ A)⁻¹ := by
-    refine ENNReal.log_monotone ?_
-    rw [ProbabilityTheory.cond, lintegral_smul_measure, smul_eq_mul]
-    calc (μ A)⁻¹ * ∫⁻ x, X x ∂μ.restrict A
-    _ ≤ (μ A)⁻¹ * 1 := by
-      gcongr
-      exact (setLIntegral_le_lintegral A X).trans (hX.lintegral_le_one rfl)
-    _ = (μ A)⁻¹ := mul_one _
+  refine coe_klDiv_le_log_inv_of_smul_le ?_
+  rw [ProbabilityTheory.cond, smul_smul, ENNReal.mul_inv_cancel hμA (measure_ne_top μ A), one_smul]
+  exact Measure.restrict_le_self
 
 /-- **Csiszár's conditioning step** [Csi84]. If the probability measure `μ` conditioned on an event
 `A` of positive probability is at relative entropy at least `c` from `μ`, then `exp c * μ A ≤ 1`:

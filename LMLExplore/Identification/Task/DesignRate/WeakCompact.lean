@@ -25,7 +25,9 @@ topologies of convergence in distribution. If, at the laws of the arms at `θ`, 
 `Ψ_w = ⨅ λ, ∑ a, w a KL(ν_a(θ), λ a)` are the same for `λ` in `K` and for `λ` the laws at the
 alternatives to `i`, for every allocation `w` with rational coordinates, then these bounds are
 equalities, the second when `i` is the single correct answer of `θ` [EVR26, Note 55, Corollary 9].
-Compact sets of alternatives are the case of `K` the set of their laws.
+Compact sets of alternatives are the case of `K` the set of their laws. For a nonempty set of arms,
+the value `D(θ, ¬i)` is positive when `K` does not contain the instance of the laws of the arms at
+`θ`.
 
 ## Main statements
 
@@ -34,6 +36,8 @@ Compact sets of alternatives are the case of `K` the set of their laws.
   against them is `D(θ, ¬i)`.
 * `LMLExplore.Identification.IdentTask.designRate_eq_inv_charTime_of_isCompact`: if moreover `i`
   is the single correct answer of `θ`, it is `1 / T*(θ)`.
+* `LMLExplore.Identification.IdentTask.answerValue_pos_of_isCompact`: where the alternatives to `i`
+  lie in a weakly compact set that does not contain the laws of the arms at `θ`, `0 < D(θ, ¬i)`.
 
 ## Implementation notes
 
@@ -99,5 +103,26 @@ theorem designRate_eq_inv_charTime_of_isCompact (hi : task.correct θ = {i}) (hK
       ((task.charTime θ)⁻¹ : ℝ≥0∞) := by
   rw [task.designRate_eq_answerValue_of_isCompact hK hΛK hw,
     task.charTime_eq_inv_answerValue hi, inv_inv]
+
+/-- **The value of the game is positive where the alternatives lie in a weakly compact set that
+does not contain the model.** On a pseudo-metrizable observation space with its Borel σ-algebra, for
+a nonempty set of arms, let the laws of the arms at the alternatives to the answer `i` lie in a set
+`K` of instances that is compact for the product of the topologies of convergence in distribution,
+and that does not contain the instance of the laws of the arms at the model `θ`. Then the value
+`D(θ, ¬i)` of the pure exploration game is positive. -/
+theorem answerValue_pos_of_isCompact [Nonempty α] (hK : IsCompact K)
+    (hΛK : (fun θ' a ↦ task.ν θ' a) '' task.alt i ⊆ (fun ν a ↦ (ν a : Measure 𝓨)) '' K)
+    (hθ : (fun a ↦ task.ν θ a) ∉ (fun ν a ↦ (ν a : Measure 𝓨)) '' K) :
+    0 < task.answerValue θ i := by
+  -- the uniform allocation gives a positive weight to every arm
+  have hu : (Fintype.card α : ℝ)⁻¹.toNNReal ≠ 0 := by simp
+  have hpos : 0 < weightedKLInf (fun a ↦ task.ν θ a) ((fun ν a ↦ (ν a : Measure 𝓨)) '' K)
+      (fun _ ↦ (Fintype.card α : ℝ)⁻¹.toNNReal) := by
+    refine weightedKLInf_pos_of_isCompact hK fun ν hν ↦ ?_
+    by_contra! h
+    exact hθ ⟨ν, hν, funext fun a ↦ (h a hu).symm⟩
+  refine (hpos.trans_le (weightedKLInf_anti hΛK)).trans_le ?_
+  rw [task.weightedKLInf_toNNReal_eq_altCost θ (fun _ ↦ (Fintype.card α : ℝ)⁻¹)]
+  exact task.altCost_le_answerValue (LMLExplore.uniform_mem_simplex α)
 
 end LMLExplore.Identification.IdentTask
