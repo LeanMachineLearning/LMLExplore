@@ -8,32 +8,50 @@ module
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.Expert.Basic
+public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 import LMLExplore.Identification.DesignLearning.Guarantees
-import LMLExplore.Identification.Task.Expert.Countable
 import LMLExplore.Identification.Task.Expert.Dominated
 import LMLExplore.Identification.Task.Expert.OfAlgorithm
+import LMLExplore.Identification.Task.Expert.Separable
 
 /-!
 # The classes of models on which one family of algorithms attains `D*`
 
-For an identification task with countably many answers, write `D*(θ, ¬i)` for the rate of the
-designs of the laws of the arms at the model `θ` against the laws of the arms at the alternatives
-to the answer `i` (`ProbabilityTheory.designRate`). For a sequence of experts, the algorithm that
-learns the design (`LMLExplore.Identification.designLearning`), with integer bounds of the experts
-and positive weights of the answers of sum at most `1` chosen once and for all, attains `D*(θ, ¬i)`
-at every admissible model `θ` with the single correct answer `i` at which the experts determine it
-[EVR26, Note 55, Theorem 5]: `E_θ[τ_δ] / log (1/δ) → 1 / D*(θ, ¬i)` as `δ → 0`. With the experts
-that determine `D*` at the dominated models
-(`IdentTask.exists_isExpert_determinesDesignRate_of_absolutelyContinuous`) and at the pairs of a
-countable set (`IdentTask.exists_isExpert_determinesDesignRate_of_countable`), one family of
-algorithms with one sampling rule attains `D*` at every dominated model [EVR26, Note 55, Lemma 6;
-Note 49, Theorem 3], and one attains it at all the models of any countable set [EVR26, Note 55,
-Section 2].
+For an identification task, write `D*(θ, ¬i)` for the rate of the designs of the laws of the arms
+at the model `θ` against the laws of the arms at the alternatives to the answer `i`
+(`ProbabilityTheory.designRate`). Throughout, there are finitely many arms and countably many
+answers, with measurable singletons, and `D*` is attained, or bounds the expected stopping times,
+at admissible models `θ` with a single correct answer `i`, for that answer: there `D*` is
+`D*(θ, ¬i)`.
 
-Conversely, algorithms `δ`-correct when they stop that attain `D*` on a set of models give experts
-that determine it there (`IdentTask.exists_isExpert_determinesDesignRate_of_isDeltaCorrectOnStop`).
-So the sets of models on which some algorithms attain `D*` are those on which some sequence of
-experts determines it [EVR26, Note 55, Theorem 7].
+For a sequence of experts, the algorithm that learns the design
+(`LMLExplore.Identification.designLearning`), with integer bounds of the experts and positive
+weights of the answers of sum at most `1` chosen once and for all, is `δ`-correct when it stops for
+every `δ ≥ 0`, and attains `D*` at every admissible model with a single correct answer at which the
+experts determine `D*` [EVR26, Note 55, Theorem 5]: `E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0`, and
+it stops almost surely for every `δ > 0` if `D* > 0`.
+
+For a task with at least one arm and one answer, the known sequences of experts give families of
+algorithms, each with one sampling rule and `δ`-correct when they stop for every `δ ≥ 0`, that
+attain `D*` at the admissible models with a single correct answer of the following sets:
+
+* a set of models such that, for every arm, the laws of the arm at these models form a set separable
+  in total variation (`MeasureTheory.IsTVSeparable`), on any observation space, with the experts of
+  `IdentTask.exists_isExpert_determinesDesignRate_of_isTVSeparable`;
+* the models `θ` with `task.ν θ a ≪ ρ a` for every arm `a`, for s-finite measures `ρ a` on a
+  countably generated observation space [EVR26, Note 55, Lemma 6; Note 49, Theorem 3];
+* a countable set of models, on any observation space [EVR26, Note 55, Section 2].
+
+The second and the third are cases of the first.
+
+Conversely, let `M'` be a set of admissible models and `A δ` algorithms, `δ`-correct when they stop
+for every small `δ > 0`, such that at every model of `M'` with a single correct answer,
+`E_θ[τ_δ]` is asymptotically at most `log (1/δ) / D*`. Then some sequence of experts determines `D*`
+at these models (`IdentTask.exists_isExpert_determinesDesignRate_of_isDeltaCorrectOnStop`). So for
+every set `M'` of admissible models, some algorithms `δ`-correct when they stop for every
+`δ ∈ (0, 1/2)` have an expected stopping time asymptotically at most `log (1/δ) / D*` at the models
+of `M'` with a single correct answer, if and only if some sequence of experts determines `D*` at
+these models [EVR26, Note 55, Theorem 7].
 
 ## Main definitions
 
@@ -44,15 +62,23 @@ experts determines it [EVR26, Note 55, Theorem 7].
 
 In the namespace `LMLExplore.Identification.IdentTask`:
 
-* `exists_identAlg_attainsDesignRate`: one family of algorithms attains `D*` wherever a given
-  sequence of experts determines it.
-* `exists_identAlg_attainsDesignRate_of_absolutelyContinuous`: one family of algorithms attains
-  `D*` at every dominated model.
-* `exists_identAlg_attainsDesignRate_of_countable`: one family of algorithms attains `D*` at the
-  models of a countable set.
-* `exists_isExpert_determinesDesignRate_iff_exists_identAlg`: some sequence of experts determines
-  `D*` on a set of models if and only if, for some algorithms `δ`-correct when they stop, the
-  expected stopping time is asymptotically at most `log (1/δ) / D*` there.
+* `exists_identAlg_attainsDesignRate`: for every sequence of experts, one family of algorithms,
+  `δ`-correct when they stop for every `δ ≥ 0`, attains `D*` at every admissible model with a single
+  correct answer at which the experts determine it.
+* `exists_identAlg_attainsDesignRate_of_isTVSeparable`: for a task with at least one arm and one
+  answer and a set `M'` of models such that, for every arm, the laws of the arm at the models of
+  `M'` form a set separable in total variation, one family of algorithms, `δ`-correct when they
+  stop for every `δ ≥ 0`, attains `D*` at every admissible model of `M'` with a single correct
+  answer.
+* `exists_identAlg_attainsDesignRate_of_absolutelyContinuous`: the same for the models `θ` with
+  `task.ν θ a ≪ ρ a` for every arm `a`, for s-finite measures `ρ a` on a countably generated
+  observation space.
+* `exists_identAlg_attainsDesignRate_of_countable`: the same at `θ` for `i`, for the pairs `(θ, i)`
+  of a countable set with `θ` admissible and `i` its single correct answer.
+* `exists_isExpert_determinesDesignRate_iff_exists_identAlg`: for a set `M'` of admissible models,
+  some sequence of experts determines `D*` at every model of `M'` with a single correct answer if
+  and only if, for some algorithms `δ`-correct when they stop for every `δ ∈ (0, 1/2)`, the expected
+  stopping time is asymptotically at most `log (1/δ) / D*` at every such model.
 
 ## Implementation notes
 
@@ -62,6 +88,8 @@ The statements and proofs are adapted from `EValuesResearch/Results/DesignLearni
 
 ## References
 
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 49, *Learning the design*, Theorem 3, and Note 55, *Classes that are
@@ -143,6 +171,23 @@ theorem exists_identAlg_attainsDesignRate {j : ℕ → ℐ} {S : ℕ → α → 
         tendsto := tendsto_expectedStoppingTime_designLearning_div_log hj hc hw.le (hw0 i).ne' hθ hi
           hdet }⟩
 
+/-- **One family of algorithms attains `D*` at the models whose laws are separable in total
+variation**, a consequence of [EVR26, Note 55, Theorem 5] for the experts of [Ram26,
+Proposition 3.25(a), for one stream]. For a task with at least one arm and a nonempty countable set
+of answers, let `M'` be a set of models such that, for every arm `a`, the laws of the arm `a` at the
+models of `M'` form a set separable in total variation. There are one sampling rule `alg` and
+identification algorithms `A δ` with that sampling rule, `δ`-correct when they stop for every
+`δ ≥ 0`, which attain `D*` at every admissible model of `M'` with a single correct answer, for that
+answer. The observation space is any measurable space. -/
+theorem exists_identAlg_attainsDesignRate_of_isTVSeparable [Nonempty α] [Nonempty ℐ] {M' : Set Θ}
+    (hM' : ∀ a, IsTVSeparable ((fun θ ↦ task.ν θ a) '' M')) :
+    ∃ (alg : Algorithm Unit α 𝓨) (A : ℝ → IdentAlg Unit α 𝓨 ℐ), (∀ δ, (A δ).alg = alg) ∧
+      (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
+      ∀ θ ∈ M', θ ∈ task.M → ∀ i, task.correct θ = {i} → task.AttainsDesignRate A θ i := by
+  obtain ⟨j, S, g, hj, hdet⟩ := task.exists_isExpert_determinesDesignRate_of_isTVSeparable hM'
+  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
+  exact ⟨alg, A, hA, hcorrect, fun θ hθ hθM i hi ↦ h θ hθM i hi (hdet θ hθ i)⟩
+
 /-- **One family of algorithms attains `D*` at every dominated model** [EVR26, Note 55, Lemma 6 and
 Theorem 5; Note 49, Theorem 3]. On a countably generated observation space, for a task with at
 least one arm and a nonempty countable set of answers, and an s-finite measure `ρ a` for each arm,
@@ -155,9 +200,9 @@ theorem exists_identAlg_attainsDesignRate_of_absolutelyContinuous [Nonempty α] 
       (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
       ∀ θ ∈ task.M, (∀ a, task.ν θ a ≪ ρ a) → ∀ i, task.correct θ = {i} →
         task.AttainsDesignRate A θ i := by
-  obtain ⟨j, S, g, hj, hdet⟩ := task.exists_isExpert_determinesDesignRate_of_absolutelyContinuous ρ
-  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
-  exact ⟨alg, A, hA, hcorrect, fun θ hθ hρ i hi ↦ h θ hθ i hi (hdet θ hρ i)⟩
+  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate_of_isTVSeparable
+    (task.isTVSeparable_image_setOf_absolutelyContinuous ρ)
+  exact ⟨alg, A, hA, hcorrect, fun θ hθ hρ ↦ h θ (Set.mem_ofPred.2 hρ) hθ⟩
 
 /-- **One family of algorithms attains `D*` at the models of a countable set** [EVR26, Note 55,
 Section 2]. For a task with at least one arm and a nonempty countable set of answers, and a
@@ -170,9 +215,11 @@ theorem exists_identAlg_attainsDesignRate_of_countable [Nonempty α] [Nonempty �
     ∃ (alg : Algorithm Unit α 𝓨) (A : ℝ → IdentAlg Unit α 𝓨 ℐ), (∀ δ, (A δ).alg = alg) ∧
       (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
       ∀ p ∈ T, p.1 ∈ task.M → task.correct p.1 = {p.2} → task.AttainsDesignRate A p.1 p.2 := by
-  obtain ⟨j, S, g, hj, hdet⟩ := task.exists_isExpert_determinesDesignRate_of_countable hT
-  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
-  exact ⟨alg, A, hA, hcorrect, fun p hp hθ hi ↦ h p.1 hθ p.2 hi (hdet p hp)⟩
+  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate_of_isTVSeparable
+    (M' := Prod.fst '' T) fun a ↦ ((hT.image _).image _).isTVSeparable <| by
+      rintro _ ⟨θ, -, rfl⟩
+      infer_instance
+  exact ⟨alg, A, hA, hcorrect, fun p hp hθ ↦ h p.1 (Set.mem_image_of_mem _ hp) hθ p.2⟩
 
 /-- **The classes of models on which one family of algorithms attains `D*`** [EVR26, Note 55,
 Theorem 7]. For a set `M'` of admissible models of a task with countably many answers, the following
