@@ -354,6 +354,12 @@ lemma weightedKLInf_le_sum (hν : ν ∈ Λ) :
 lemma weightedKLInf_mono (h : x ≤ y) : weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
   iInf₂_mono fun _ _ ↦ Finset.sum_le_sum fun a _ ↦ by gcongr; exact h a
 
+/-- `Ψ_x(κ)` is antitone in the set of instances. -/
+@[gcongr]
+lemma weightedKLInf_anti {Λ' : Set (α → Measure 𝓧)} (h : Λ ⊆ Λ') :
+    weightedKLInf κ Λ' x ≤ weightedKLInf κ Λ x :=
+  biInf_mono h
+
 /-- `Ψ_x(κ)` is positively homogeneous in the weights. -/
 lemma weightedKLInf_smul {t : ℝ≥0} (ht : t ≠ 0) (κ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
     (x : α → ℝ≥0) : weightedKLInf κ Λ (t • x) = t * weightedKLInf κ Λ x := by

@@ -253,9 +253,8 @@ lemma lt_testEnvelope_iff {b : ℝ≥0∞} :
 @[gcongr]
 lemma testEnvelope_anti {Λ' : Set (α → Measure 𝓧)} (h : Λ ⊆ Λ') :
     testEnvelope G μ Λ' x ≤ testEnvelope G μ Λ x := by
-  simp only [testEnvelope_def, weightedKLInf_def]
-  gcongr with F q ε hFG hV κ hκ ν
-  exact le_iInf fun hν ↦ iInf_le _ (h hν)
+  simp only [testEnvelope_def]
+  gcongr
 
 /-- To bound the envelope `Ψ^G_x(μ)` from above by a nonnegative `b`, it suffices to bound
 `⨅ κ ∈ V, Ψ_x(κ)` by `b` for every box `V` around `μ` whose test functions are in the `G a`. -/

@@ -125,7 +125,11 @@ theorem testEnvelope_eq_weightedKLInf_of_lowerSemicontinuousAt [OpensMeasurableS
     exact (g p.2).integrable _
   refine le_trans (le_iInf₂ fun κ hκ ↦ ?_) (iInf_weightedKLInf_le_testEnvelope (fun a ↦ ?_) hV)
   · rw [mem_testBox] at hκ
-    refine (hIr (x := fun a ↦ ⟨κ a, (hκ a).1⟩) fun p hp ↦ ?_).le
+    have := fun a ↦ (hκ a).1
+    obtain ⟨κ, rfl⟩ := exists_eq_coe_probabilityMeasure κ
+    refine (hIr (x := κ) ?_).le
+    simp only [Set.mem_preimage, Set.mem_pi, Metric.mem_closedBall, Real.dist_eq]
+    intro p hp
     exact ((hκ p.1).2 _ (Finset.mem_image_of_mem _ (hI.mem_toFinset.2 hp))).2.trans (hεr p hp).2
   · intro f hf
     obtain ⟨p, -, rfl⟩ := Finset.mem_image.1 (Finset.mem_coe.1 hf)

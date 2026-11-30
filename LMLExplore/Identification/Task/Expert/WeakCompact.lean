@@ -16,16 +16,16 @@ import LMLExplore.Topology.Bases
 /-!
 # Experts that determine `D*` where the alternatives lie in a weakly compact set
 
-For an identification task, write `D*(θ, ¬i)` for the rate of the designs of the laws of the arms
-at the model `θ` against the laws of the arms at the alternatives to the answer `i`. Let the
-observations live in a separable pseudo-metrizable space `𝓨` with its Borel σ-algebra, and give
-`α → ProbabilityMeasure 𝓨` the product of the topologies of convergence in distribution. One
-sequence of experts, depending on the task only, determines `D*` at every model `θ` for the answer
-`i` such that the laws of the arms at the alternatives to `i` lie in a compact set `K` of
-instances and, at the laws of the arms at `θ`, `Ψ_w = ⨅ λ, ∑ a, w a KL(ν_a(θ), λ a)` is the same
-for `λ` in `K` and for `λ` the laws at the alternatives to `i`, for every allocation `w` with
-rational coordinates [EVR26, Note 55, Corollary 9]. Compact sets of alternatives are the case of
-`K` the set of their laws.
+For an identification task with at least one arm and a nonempty countable set of answers, write
+`D*(θ, ¬i)` for the rate of the designs of the laws of the arms at the model `θ` against the laws
+of the arms at the alternatives to the answer `i`. Let the observations live in a separable
+pseudo-metrizable space `𝓨` with its Borel σ-algebra, and give `α → ProbabilityMeasure 𝓨` the
+product of the topologies of convergence in distribution. One sequence of experts, depending on
+the task only, determines `D*` at every model `θ` for the answer `i` such that the laws of the
+arms at the alternatives to `i` lie in a compact set `K` of instances and, at the laws of the arms
+at `θ`, `Ψ_w = ⨅ λ, ∑ a, w a KL(ν_a(θ), λ a)` is the same for `λ` in `K` and for `λ` the laws at
+the alternatives to `i`, for every allocation `w` with rational coordinates [EVR26, Note 55,
+Corollary 9]. Compact sets of alternatives are the case of `K` the set of their laws.
 
 At such a model `D* = D(θ, ¬i)`, and `D* = 1 / T*(θ)` when `i` is the single correct answer
 (`LMLExplore.Identification.IdentTask.designRate_eq_answerValue_of_isCompact`,
@@ -68,10 +68,11 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} [Topol
   (task : IdentTask α Θ ℐ 𝓨)
 
 /-- **Experts for the models whose alternatives lie in a weakly compact set** [EVR26, Note 55,
-Corollary 9]. On a separable pseudo-metrizable observation space with its Borel σ-algebra, some
-sequence of experts, depending on the task only, determines `D*` at every model `θ` for the answer
-`i` such that the laws of the arms at the alternatives to `i` lie in a set `K` of instances that
-is compact for the product of the topologies of convergence in distribution, with
+Corollary 9]. Let the task have at least one arm and a nonempty countable set of answers. On a
+separable pseudo-metrizable observation space with its Borel σ-algebra, some sequence of experts,
+depending on the task only, determines `D*` at every model `θ` for the answer `i` such that the
+laws of the arms at the alternatives to `i` lie in a set `K` of instances that is compact for the
+product of the topologies of convergence in distribution, with
 `⨅ λ ∈ K, ∑ a, w a KL(ν_a(θ), λ a) = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` for every allocation
 `w` with rational coordinates. -/
 theorem exists_isExpert_determinesDesignRate_of_isCompact [Nonempty α] [Countable ℐ]
