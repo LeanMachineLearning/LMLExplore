@@ -13,6 +13,7 @@ import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure
 import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
 # One and two sources with the weakly closed null: the rate of the designs
@@ -221,9 +222,8 @@ theorem designRate_closedNullTwoSources [IsProbabilityMeasure Q] [IsProbabilityM
     designRate ![Q, R₁] (closedNullTwoSources Q R₁ R₂) =
       (((ENNReal.ofReal (Real.log 2))⁻¹ + (klDiv R₁ R₂)⁻¹)⁻¹ : ℝ≥0∞) := by
   have := isProbabilityMeasure_pair Q R₁
-  have hQc (j : ℕ) : Q {j}ᶜ ≠ 0 := fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
   rw [designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable _ fun _ ↦
-      isProbabilityMeasure_of_mem_closedNullTwoSources hQc,
+      isProbabilityMeasure_of_mem_closedNullTwoSources (measure_compl_singleton_ne_zero hQ),
     iSup_congr fun w ↦ iSup_congr fun hw ↦
       iInf_sum_mul_klIntegral_closedNullTwoSources hQ (LMLExplore.mem_simplex_iff.1 hw).1,
     ← EReal.coe_ennreal_biSup (LMLExplore.simplex_nonempty _), iSup_simplex_min_ofReal_mul]
@@ -255,11 +255,10 @@ law `Q` against the instances of laws `P_j`, `j : ℕ`, is `log 2`. -/
 theorem designRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) :
     designRate (fun _ : α ↦ Q) (range fun (j : ℕ) (_ : α) ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = (Real.log 2 : ℝ) := by
-  have hQc (j : ℕ) : Q {j}ᶜ ≠ 0 := fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
   rw [designRate_unique, ← range_comp]
   · exact bipolarRate_cond_dirac_mixtures hQ
   · rintro _ ⟨j, rfl⟩ a
-    have := isProbabilityMeasure_cond_dirac_mixture (hQc j)
+    have := isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j)
     exact prob_le_one
 
 /-- **The entropy constant of one source** [EVR26, Note 41, Example 6]. If `Q` charges every point,

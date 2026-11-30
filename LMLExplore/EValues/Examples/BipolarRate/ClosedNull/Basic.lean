@@ -11,6 +11,7 @@ public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.EValues.BipolarRate.Semicontinuity
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Interval
+import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Measure.Portmanteau
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
@@ -111,7 +112,7 @@ theorem isProbabilityMeasure_cond_dirac_mixture [IsFiniteMeasure Q] {j : ℕ} (h
 private lemma isProbabilityMeasure_gapLaw [IsFiniteMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) (j : ℕ) :
     IsProbabilityMeasure (gapLaw Q j) :=
   -- `gapLaw Q j` is the law `P_j` by definition
-  isProbabilityMeasure_cond_dirac_mixture fun h ↦ hQ (j + 1) (measure_mono_null (by simp) h)
+  isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j)
 
 /-- The law `P_j` does not charge the point `j`. -/
 private lemma gapLaw_singleton_self (Q : Measure ℕ) (j : ℕ) : gapLaw Q j {j} = 0 := by

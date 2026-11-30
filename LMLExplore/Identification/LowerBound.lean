@@ -78,8 +78,9 @@ not unique, with C-tracking [DK19, Theorem 7]
 * `IdentTask.IsDeltaCorrect.charTime_mul_ofReal_log_le_expectedStoppingTime`: the lower bound
   `T*(θ) log (1 / (c δ)) ≤ E_θ[τ]` for `c ≥ 2.4`; for `c = 4` it is the form of
   [LS, Theorem 33.5].
-* `IdentTask.charTime_lt_liminf_expectedStoppingTime_div_log`: where `D* < 1 / T*(θ)`, for
-  algorithms `δ`-correct when they stop, `T*(θ) < liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`.
+* `IdentTask.charTime_lt_liminf_expectedStoppingTime_div_log_of_designRate_lt`: where
+  `D* < 1 / T*(θ)`, for algorithms `δ`-correct when they stop,
+  `T*(θ) < liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`.
 
 ## References
 
@@ -280,9 +281,9 @@ omit [DecidableEq α] in
 answer of the admissible model `θ`. If the rate of the designs `D*` of the laws of the arms at `θ`
 against those at the alternatives to `i` is smaller than `1 / T*(θ)`, then
 `T*(θ) < liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`. -/
-theorem charTime_lt_liminf_expectedStoppingTime_div_log {A : ℝ → IdentAlg Unit α 𝓨 ℐ}
-    (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ) (hθ : θ ∈ task.M)
-    (hi : task.correct θ = {i})
+theorem charTime_lt_liminf_expectedStoppingTime_div_log_of_designRate_lt
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i})
     (h : designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) <
       ((task.charTime θ)⁻¹ : ℝ≥0∞)) :
     task.charTime θ < liminf (fun δ ↦ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) /
