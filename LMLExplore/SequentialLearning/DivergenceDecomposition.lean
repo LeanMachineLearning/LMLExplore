@@ -491,8 +491,8 @@ omit [MeasurableSpace.CountablyGenerated 𝓞] [MeasurableSpace.CountablyGenerat
 /-- For two environments determined by the same keys, with the same law of the first observation,
 the sum over the first `n + 1` rounds of the divergences between the observation kernels is the sum
 over the first `n` rounds of `KL(ηO k ‖ ηO' k)` at the keys `k` of the rounds. -/
-lemma sum_klDiv_obs (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
-    (h0 : env.obsZero = env'.obsZero) (n : ℕ) (ω : Ω) :
+private lemma sum_klDiv_obs (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero) (n : ℕ) (ω : Ω) :
     ∑ t ∈ range (n + 1), klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) =
       ∑ t ∈ range n,
         klDiv (ηO (keyProcess key O A Y t ω)) (ηO' (keyProcess key O A Y t ω)) := by

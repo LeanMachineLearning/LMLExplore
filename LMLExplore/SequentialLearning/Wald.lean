@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.SequentialLearning.Algorithm
 public import LMLExplore.SequentialLearning.FiniteActions
 public import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
+import LMLExplore.Probability.Process.StoppedValue
 
 /-!
 # Wald's identities for sequential algorithms
@@ -103,12 +104,9 @@ lemma lintegral_sum_add_sum_eq_tsum_pullCount [Countable 𝓐] [MeasurableSingle
     ∫⁻ ω, (∑ s ∈ range (g ω), f (A s ω) + ∑ s ∈ range (g' ω), f' (A s ω)) ∂P =
       ∑' a, ((∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a +
         (∫⁻ ω, (Learning.pullCount A a (g' ω) ω : ℝ≥0∞) ∂P) * f' a) := by
-  have h_uncurry : Measurable fun p : ℕ × Ω ↦ ∑ s ∈ range p.1, f (A s p.2) :=
-    measurable_from_prod_countable_right fun n ↦ by
-      dsimp only
-      exact Finset.measurable_fun_sum _ fun s _ ↦ (measurable_of_countable f).comp (hA s)
   have h_sum : Measurable fun ω ↦ ∑ s ∈ range (g ω), f (A s ω) :=
-    h_uncurry.comp (hg.prodMk measurable_id)
+    measurable_apply_of_countable (u := fun n ω ↦ ∑ s ∈ range n, f (A s ω))
+      (fun n ↦ Finset.measurable_fun_sum _ fun s _ ↦ (measurable_of_countable f).comp (hA s)) hg
   rw [lintegral_add_left h_sum, ← tsum_lintegral_pullCount_mul hA hg,
     ← tsum_lintegral_pullCount_mul hA hg', tsum_add]
 
