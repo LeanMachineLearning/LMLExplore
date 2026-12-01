@@ -39,7 +39,8 @@ exactly the vectors of `LMLExplore.simplex α`, the vectors with nonnegative ent
   of two finitely supported probability measures is contained in the union of their supports.
 * `Convexity.StdSimplex.weights_sum_mul_add_const`, `Convexity.StdSimplex.sum_mul_weights_sum_mul`:
   expectations `w.weights.sum fun x r ↦ r * f x` under a finitely supported probability measure
-  are affine in `f`.
+  are affine in `f`; `Convexity.StdSimplex.weights_sum_mul_mem_Icc`: they lie in `[l, u]` if `f`
+  does on the support.
 * `Convexity.StdSimplex.weights_mem_simplex`, `LMLExplore.simplex_eq_range_weights`: on a finite
   type `α`, the weight vectors of the finitely supported probability measures are exactly the
   vectors of `LMLExplore.simplex α`, so that a vector of the simplex (an allocation of samples to
@@ -139,6 +140,20 @@ theorem sum_mul_weights_sum_mul (w : StdSimplex R X) (s : Finset ι) (c : ι →
   simp only [Finsupp.sum, Finset.mul_sum]
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ mul_left_comm _ _ _
+
+/-- The expectation of a function with values in `[l, u]` on the support lies in `[l, u]`. -/
+theorem weights_sum_mul_mem_Icc [IsOrderedRing R] {w : StdSimplex R X} {f : X → R} {l u : R}
+    (hf : ∀ x ∈ w.weights.support, f x ∈ Set.Icc l u) :
+    (w.weights.sum fun x r ↦ r * f x) ∈ Set.Icc l u := by
+  have hconst : ∀ c : R, (w.weights.sum fun _ r ↦ r * c) = c := fun c ↦ by
+    have h := w.total
+    simp only [Finsupp.sum] at h ⊢
+    rw [← Finset.sum_mul, h, one_mul]
+  constructor
+  · rw [← hconst l]
+    exact Finsupp.sum_le_sum fun x hx ↦ mul_le_mul_of_nonneg_left (hf x hx).1 (w.nonneg x)
+  · rw [← hconst u]
+    exact Finsupp.sum_le_sum fun x hx ↦ mul_le_mul_of_nonneg_left (hf x hx).2 (w.nonneg x)
 
 end Expectation
 

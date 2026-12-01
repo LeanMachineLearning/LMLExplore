@@ -99,6 +99,8 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   `MeasureTheory.Measure.expFamilyDiv_eq_zero_iff`: `d(μ, μ') ≥ 0`, with equality iff
   `μ = μ'`.
 * `MeasureTheory.Measure.continuousOn_expFamilyDiv`: `d` is continuous on the pairs of means.
+* `MeasureTheory.Measure.lipschitzOnWith_expFamilyDiv_left`: `d(·, μ')` is Lipschitz on a segment
+  of means containing `μ'`.
 * `MeasureTheory.Measure.strictConvexOn_expFamilyDiv_left`: `d` is strictly convex in its first
   argument.
 * `MeasureTheory.Measure.strictAntiOn_expFamilyDiv_left`,
@@ -566,6 +568,23 @@ theorem hasDerivAt_expFamilyDiv_right (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (�
   simp_rw [expFamilyDiv_def]
   convert h using 1
   ring
+
+/-- The divergence `d(·, μ')` is Lipschitz on a segment `[a, b]` of means containing `μ'`, with the
+constant `η(b) - η(a)`. -/
+theorem lipschitzOnWith_expFamilyDiv_left (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {a b : ℝ}
+    (ha : a ∈ ρ.expFamilyMeans T) (hb : b ∈ ρ.expFamilyMeans T) (hμ' : μ' ∈ Icc a b) :
+    LipschitzOnWith (Real.toNNReal (ρ.natParam T b - ρ.natParam T a))
+      (fun x ↦ ρ.expFamilyDiv T x μ') (Icc a b) := by
+  have hmem : ∀ {x}, x ∈ Icc a b → x ∈ ρ.expFamilyMeans T := fun hx ↦
+    convex_expFamilyMeans.ordConnected.out ha hb hx
+  have hmono := monotoneOn_natParam (ρ := ρ) (T := T)
+  refine (convex_Icc a b).lipschitzOnWith_of_nnNorm_hasDerivWithin_le (fun x hx ↦
+    (hasDerivAt_expFamilyDiv_left hT (hmem hx) μ').hasDerivWithinAt) fun x hx ↦ ?_
+  rw [← NNReal.coe_le_coe, coe_nnNorm, Real.norm_eq_abs]
+  refine le_trans ?_ (Real.le_coe_toNNReal _)
+  rw [abs_le]
+  constructor <;> linarith [hmono ha (hmem hx) hx.1, hmono (hmem hx) hb hx.2,
+    hmono ha (hmem hμ') hμ'.1, hmono (hmem hμ') hb hμ'.2]
 
 /-- The divergence `d(μ, μ')` is strictly convex in its first argument `μ` on the means of the
 family. -/
