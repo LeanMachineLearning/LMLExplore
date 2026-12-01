@@ -9,7 +9,6 @@ public import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Design
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.TransportationCost
-import LMLExplore.Data.EReal.Basic
 import LMLExplore.Identification.DesignLearning.Classes
 import LMLExplore.Identification.LowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
