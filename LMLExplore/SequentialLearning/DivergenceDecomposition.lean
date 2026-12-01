@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.SequentialLearning.Algorithm
+public import LMLExplore.SequentialLearning.Environments.KeyDetermined
 public import LMLExplore.SequentialLearning.FiniteActions
 public import LMLExplore.SequentialLearning.StoppedHistory
 public import LMLExplore.SequentialLearning.Wald
@@ -14,16 +15,30 @@ public import LeanMachineLearning.SequentialLearning.DivergenceDecomposition
 import LMLExplore.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
-# The divergence decomposition, reindexed by the actions, and the chain rule at a stopping time
+# The divergence decomposition, regrouped by keys, and the chain rule at a stopping time
 
-LML's `IsAlgEnvSeq.klDiv_map_history_bandit` writes the relative entropy between the laws of the
-histories of the first `M` rounds of one algorithm run against two stationary environments with
-reward kernels `κ` and `κ'` as a sum over the rounds: `∑ t < M, E[KL(κ (A t) ‖ κ' (A t))]`. For a
-finite set of actions, this file regroups the sum by the action played, which gives the
-*divergence decomposition* of bandit lower bounds [LS, Lemma 15.1]:
+Run one algorithm against two environments. The relative entropy between the laws of the histories
+of the first `M` rounds is the expected sum over the rounds `t < M` of the divergences between the
+observation kernels and between the feedback kernels of the two environments. If both environments
+are determined by the same countably many keys (`Environment.IsKeyDetermined`), with feedback
+kernels `ηY`, `ηY'` and observation kernels `ηO`, `ηO'` on the keys, and have the same law of the
+first observation, this file regroups the sum by the key of the round:
+`KL = ∑ k, (E[N_k(M - 1)] KL(ηO k ‖ ηO' k) + E[N_k(M)] KL(ηY k ‖ ηY' k))`, where `N_k(n)` is the
+number of rounds before `n` with key `k`. The regrouping is
+`LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount`, one of the Wald identities of
+`LMLExplore/SequentialLearning/Wald.lean`. The key of round `M - 1` determines the law of the
+observation of round `M`, which is not part of the history of the first `M` rounds: this is why
+`N_k(M - 1)` weighs the observations. With the observation of round `M` added to the history, the
+relative entropy is `∑ k, E[N_k(M)] (KL(ηO k ‖ ηO' k) + KL(ηY k ‖ ηY' k))`. The statements about
+one algorithm in two environments and their keys assume countably generated spaces of observations
+and of feedback, and a countable space of keys with measurable singletons.
+
+For two stationary environments with reward kernels `κ` and `κ'` and a finite set of actions, the
+key of a round is its action, the observations carry no information, and the decomposition by keys
+is the *divergence decomposition* of bandit lower bounds [LS, Lemma 15.1]:
 `KL = ∑ a, E[N_a(M)] KL(κ a ‖ κ' a)`, where `N_a(M) = pullCount A a M` is the number of rounds
-before `M` at which `a` was played. The regrouping is `LMLExplore.sum_lintegral_pullCount_mul`,
-one of the Wald identities of `LMLExplore/SequentialLearning/Wald.lean`.
+before `M` at which `a` was played. It regroups by actions the sum over the rounds
+`∑ t < M, E[KL(κ (A t) ‖ κ' (A t))]` of LML's `IsAlgEnvSeq.klDiv_map_history_bandit`.
 
 At a stopping time `τ`, the hitting time of a stopping rule `S`, the chain rule bounds the
 relative entropy between the laws of the histories stopped by `S` under any two
@@ -32,9 +47,10 @@ the divergences of the step of round `t`, on the event that `S` has not stopped 
 rounds under `(alg, env)`. For countably generated spaces and a `τ` that is almost surely finite
 under `(alg, env)`, this series is
 `E[∑ t < τ, KL(stepKernel alg env t (H t) ‖ stepKernel alg' env' t (H t))]`. For one algorithm
-against two stationary environments and an almost surely finite `τ`, it gives
-`KL ≤ ∑ a, E[N_a(τ)] KL(κ a ‖ κ' a)`. This is the change of measure behind the lower bounds of
-bandit identification.
+against two environments determined by the same keys and an almost surely finite `τ`, it gives
+`KL ≤ ∑ k, (E[N_k(τ - 1)] KL(ηO k ‖ ηO' k) + E[N_k(τ)] KL(ηY k ‖ ηY' k))`, and for two stationary
+environments `KL ≤ ∑ a, E[N_a(τ)] KL(κ a ‖ κ' a)`. These are the changes of measure behind the lower
+bounds of reinforcement learning and of bandit identification.
 
 The bound is an equality when `τ` is almost surely finite under both pairs. At a fixed time `M`,
 the divergence between the laws of the histories stopped at `M`, the histories of the first
@@ -44,7 +60,8 @@ assumption. For one algorithm against two stationary environments, the equality 
 
 ## Main statements
 
-* `Learning.IsAlgEnvSeq.klDiv_map_history_eq_sum_pullCount`: the divergence decomposition.
+* `Learning.IsAlgEnvSeq.klDiv_map_history_eq_sum_pullCount`: the divergence decomposition for two
+  stationary environments.
 * `Learning.IsAlgEnvSeq.klDiv_map_history_eq_lintegral_pullCount_mul`: if the reward kernels
   agree outside the action `i`, then `KL = E[N_i(M)] KL(κ i ‖ κ' i)`.
 * `Learning.IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_mul`: if moreover
@@ -61,11 +78,24 @@ assumption. For one algorithm against two stationary environments, the equality 
   `KL ≤ E[∑ t < τ, KL(stepKernel alg env t (H t) ‖ stepKernel alg' env' t (H t))]`, for countably
   generated spaces and an almost surely finite hitting time `τ`, with equality when `τ` is also
   almost surely finite under `(alg', env')`.
-* `Learning.IsAlgEnvSeq.klDiv_restrict_compProd_stepKernel_bandit`: for one algorithm against two
-  stationary environments, the divergence of the step of round `t` on an event of the history of
-  the first `t` rounds is the expected divergence between the reward kernels at the played action
-  on that event.
-* `Learning.klDiv_stoppedHistMeasure_le`: the divergence decomposition at a stopping time,
+* `Learning.IsAlgEnvSeq.klDiv_restrict_compProd_stepKernel`: for one algorithm against two
+  environments, the divergence of the step of round `t` on an event of the history of the first `t`
+  rounds is the expectation on that event of the divergence between the observation kernels plus
+  the divergence between the feedback kernels.
+* `Learning.IsAlgEnvSeq.klDiv_map_history_eq_lintegral_sum`: for one algorithm against two
+  environments, the divergence between the laws of the histories of the first `M` rounds is the
+  expected sum of these divergences over the rounds before `M`.
+* `Learning.Environment.IsKeyDetermined.klDiv_map_history_eq_tsum`,
+  `Learning.Environment.IsKeyDetermined.klDiv_map_history_obs_eq_tsum`: the divergence
+  decomposition by keys, for the history of the first `M` rounds, and with the observation of
+  round `M`.
+* `Learning.Environment.IsKeyDetermined.klDiv_stoppedHistMeasure_le_tsum`,
+  `Learning.Environment.IsKeyDetermined.klDiv_stoppedHistMeasure_le_tsum_mul_add`: the divergence
+  decomposition by keys at an almost surely finite stopping time `τ`, with the counts `N_k(τ - 1)`
+  for the observations, and with the counts `N_k(τ)` for both.
+* `Learning.Environment.IsKeyDetermined.klDiv_stoppedHistMeasure_eq_tsum`: the first of these two
+  bounds is an equality when `τ` is also almost surely finite under the second environment.
+* `Learning.klDiv_stoppedHistMeasure_le`: for two stationary environments, at a stopping time,
   `KL(stoppedHistMeasure alg (Environment.bandit κ) S ‖
     stoppedHistMeasure alg (Environment.bandit κ') S) ≤ ∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)` when the
   hitting time `τ` of `S` is almost surely finite under `κ`.
@@ -82,6 +112,9 @@ assumption. For one algorithm against two stationary environments, the equality 
 * A. Garivier, P. Ménard and G. Stoltz, *Explore first, exploit next: the true shape of regret in
   bandit problems*, Mathematics of Operations Research 44(2) (2019), Section 2, for the chain rule
   at a stopping time.
+* O. D. Domingues, P. Ménard, E. Kaufmann and M. Valko, *Episodic reinforcement learning in finite
+  MDPs: minimax lower bounds revisited*, ALT (2021), arXiv:2010.03531, Lemma 5, for the
+  decomposition by the state-action pairs of a Markov decision process.
 * The proofs of the fixed-horizon statements are adapted from the formalization in the LMLPapers
   project
   (`LMLPapers/LeanMachineLearning/SequentialLearning/DivergenceDecomposition.lean`).
@@ -322,6 +355,318 @@ theorem klDiv_stoppedHistMeasure_eq_lintegral [MeasurableSpace.CountablyGenerate
 
 end ChainRule
 
+section OneAlgorithm
+
+/-! ### One algorithm run against two environments
+
+The two step kernels share the policy of the algorithm, so that the divergence of a round is the
+sum of the divergences of its observation and of its feedback. -/
+
+variable {𝓞 𝓐 𝓨 : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 : MeasurableSpace 𝓐}
+  {m𝓨 : MeasurableSpace 𝓨} [MeasurableSpace.CountablyGenerated 𝓞]
+  [MeasurableSpace.CountablyGenerated 𝓨] {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω}
+  {mΩ' : MeasurableSpace Ω'} {P : Measure Ω} {P' : Measure Ω'}
+  {O : ℕ → Ω → 𝓞} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {O' : ℕ → Ω' → 𝓞}
+  {A' : ℕ → Ω' → 𝓐} {Y' : ℕ → Ω' → 𝓨} {alg : Algorithm 𝓞 𝓐 𝓨} {env env' : Environment 𝓞 𝓐 𝓨}
+
+omit [MeasurableSpace.CountablyGenerated 𝓨] in
+/-- The divergence between the observation kernels of a round, at the history before the round, is
+a measurable function of the outcome. -/
+private lemma measurable_klDiv_obs (h : IsAlgEnvSeq O A Y alg env P) (t : ℕ) :
+    Measurable fun ω ↦
+      klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) :=
+  (measurable_klDiv _ _).comp (h.measurable_history t)
+
+/-- The sum of the divergences between the observation kernels and between the feedback kernels of a
+round is a measurable function of the outcome. -/
+private lemma measurable_klDiv_obs_add_klDiv_feedback (h : IsAlgEnvSeq O A Y alg env P) (t : ℕ) :
+    Measurable fun ω ↦
+      klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) +
+        klDiv (env.feedback t ((history O A Y t ω, O t ω), A t ω))
+          (env'.feedback t ((history O A Y t ω, O t ω), A t ω)) :=
+  (measurable_klDiv_obs h t).add ((measurable_klDiv _ _).comp
+    (((h.measurable_history t).prodMk (h.measurable_obs t)).prodMk (h.measurable_action t)))
+
+/-- The divergence of round `t` of one algorithm run against two environments, with the law of the
+history of the first `t` rounds restricted to a measurable set `s`, is the expectation, on the event
+that this history belongs to `s`, of the sum of the divergence between the observation kernels at
+the history and of the divergence between the feedback kernels at the history, the observation and
+the action. -/
+lemma IsAlgEnvSeq.klDiv_restrict_compProd_stepKernel [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg env P) (env' : Environment 𝓞 𝓐 𝓨) {t : ℕ}
+    {s : Set (Hist 𝓞 𝓐 𝓨 t)} (hs : MeasurableSet s) :
+    klDiv ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg env t)
+        ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg env' t) =
+      ∫⁻ ω in history O A Y t ⁻¹' s,
+        (klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) +
+          klDiv (env.feedback t ((history O A Y t ω, O t ω), A t ω))
+            (env'.feedback t ((history O A Y t ω, O t ω), A t ω))) ∂P := by
+  have hX : Measurable fun ω ↦ ((history O A Y t ω, O t ω), A t ω) :=
+    ((h.measurable_history t).prodMk (h.measurable_obs t)).prodMk (h.measurable_action t)
+  -- The restriction to `s` of the law of the history, followed by the observation and the action
+  -- of round `t`, is the restricted joint law of the history, the observation and the action.
+  have h_joint : (P.map (history O A Y t)).restrict s ⊗ₘ env.obs t ⊗ₘ alg.policy t =
+      (P.map fun ω ↦ ((history O A Y t ω, O t ω), A t ω)).restrict ((s ×ˢ .univ) ×ˢ .univ) := by
+    rw [Measure.compProd_restrict_left _ _ hs, Measure.compProd_restrict_left _ _ (hs.prod .univ),
+      ← (h.hasCondDistrib_obs t).map_eq, ← (h.hasCondDistrib_action t).map_eq]
+  have h_pre : (fun ω ↦ ((history O A Y t ω, O t ω), A t ω)) ⁻¹' ((s ×ˢ .univ) ×ˢ .univ) =
+      history O A Y t ⁻¹' s := by
+    ext; simp
+  -- The chain rule, for the observation, the action, which has the same kernel in both steps, and
+  -- the feedback.
+  have h_chain : klDiv ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg env t)
+        ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg env' t) =
+      condKL (env.obs t) (env'.obs t) ((P.map (history O A Y t)).restrict s) +
+        condKL (env.feedback t) (env'.feedback t)
+          ((P.map fun ω ↦ ((history O A Y t ω, O t ω), A t ω)).restrict
+            ((s ×ˢ .univ) ×ˢ .univ)) := by
+    simp_rw [stepKernel_def, klDiv_compProd_assoc]
+    rw [klDiv_compProd_eq_add, klDiv_compProd_left, h_joint, condKL, condKL]
+  rw [h_chain, condKL_eq_lintegral, condKL_eq_lintegral,
+    lintegral_add_left (measurable_klDiv_obs h t)]
+  congr 1
+  · exact setLIntegral_map hs (measurable_klDiv _ _) (h.measurable_history t)
+  · rw [setLIntegral_map ((hs.prod .univ).prod .univ) (measurable_klDiv _ _) hX, h_pre]
+
+variable [IsProbabilityMeasure P] [IsProbabilityMeasure P']
+
+/-- **Divergence decomposition** for one algorithm run against two environments: the divergence
+between the laws of the histories of the first `M` rounds is the expected sum over the rounds
+`t < M` of the divergence between the observation kernels at the history and of the divergence
+between the feedback kernels at the history, the observation and the action. -/
+lemma IsAlgEnvSeq.klDiv_map_history_eq_lintegral_sum (h : IsAlgEnvSeq O A Y alg env P)
+    (h' : IsAlgEnvSeq O' A' Y' alg env' P') (M : ℕ) :
+    klDiv (P.map (history O A Y M)) (P'.map (history O' A' Y' M)) =
+      ∫⁻ ω, ∑ t ∈ range M,
+        (klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) +
+          klDiv (env.feedback t ((history O A Y t ω, O t ω), A t ω))
+            (env'.feedback t ((history O A Y t ω, O t ω), A t ω))) ∂P := by
+  rw [h.klDiv_map_history_stepKernel h',
+    lintegral_finsetSum _ fun t _ ↦ measurable_klDiv_obs_add_klDiv_feedback h t]
+  refine sum_congr rfl fun t _ ↦ ?_
+  simpa using h.klDiv_restrict_compProd_stepKernel env' (t := t) MeasurableSet.univ
+
+variable {S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)}
+
+/-- For one algorithm run against two environments and a hitting time `τ` of `S` that is almost
+surely finite under the first one, the series of the chain rule at a stopping time is the expected
+sum over the rounds `t < τ` of the divergence between the observation kernels and of the divergence
+between the feedback kernels. -/
+private lemma tsum_klDiv_restrict_compProd_stepKernel_eq_lintegral_add (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+    ∑' t, klDiv
+        (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
+          (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
+        (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
+          (notStoppedSet S t) ⊗ₘ stepKernel alg env' t) =
+      ∫⁻ ω, ∑ t ∈ range (ENat.toNat
+          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)),
+        (klDiv (env.obs t (history IT.obs IT.action IT.feedback t ω))
+            (env'.obs t (history IT.obs IT.action IT.feedback t ω)) +
+          klDiv (env.feedback t ((history IT.obs IT.action IT.feedback t ω, IT.obs t ω),
+              IT.action t ω))
+            (env'.feedback t ((history IT.obs IT.action IT.feedback t ω, IT.obs t ω),
+              IT.action t ω))) ∂(trajMeasure alg env) := by
+  have h := IT.isAlgEnvSeq_trajMeasure alg env
+  exact (tsum_congr fun t ↦ h.klDiv_restrict_compProd_stepKernel env'
+    (measurableSet_notStoppedSet hS t)).trans (tsum_setLIntegral_notStoppedSet IT.measurable_obs
+      IT.measurable_action IT.measurable_feedback hS hτ
+        (measurable_klDiv_obs_add_klDiv_feedback h))
+
+/-! ### Key-determined environments
+
+The observation of round `t + 1` is drawn from the key of round `t`, and the first observation has
+the same law in the two environments. Hence a history of `n` rounds collects the divergences of
+its `n` feedbacks, and the divergences of the observations drawn from the keys of its first `n - 1`
+rounds. The sums over the rounds are regrouped by keys by the Wald identity
+`LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount`. -/
+
+namespace Environment.IsKeyDetermined
+
+variable {𝒦 : Type*} {m𝒦 : MeasurableSpace 𝒦} {key : (n : ℕ) → (Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐 → 𝒦}
+  {ηY ηY' : Kernel 𝒦 𝓨} {ηO ηO' : Kernel 𝒦 𝓞}
+
+omit [MeasurableSpace.CountablyGenerated 𝓞] [MeasurableSpace.CountablyGenerated 𝓨] in
+/-- For two environments determined by the same keys, with the same law of the first observation,
+the sum over the first `n + 1` rounds of the divergences between the observation kernels is the sum
+over the first `n` rounds of `KL(ηO k ‖ ηO' k)` at the keys `k` of the rounds. -/
+lemma sum_klDiv_obs (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
+    (h0 : env.obsZero = env'.obsZero) (n : ℕ) (ω : Ω) :
+    ∑ t ∈ range (n + 1), klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) =
+      ∑ t ∈ range n,
+        klDiv (ηO (keyProcess key O A Y t ω)) (ηO' (keyProcess key O A Y t ω)) := by
+  rw [sum_range_succ', obs_zero, obs_zero, h0, klDiv_self, add_zero]
+  simp only [hk.obs_add_one_history, hk'.obs_add_one_history]
+
+omit [MeasurableSpace.CountablyGenerated 𝓞] [MeasurableSpace.CountablyGenerated 𝓨] in
+/-- For two environments determined by the same keys, with the same law of the first observation,
+the divergences of the first `n` rounds add up to the sum of `KL(ηO k ‖ ηO' k)` over the keys `k` of
+the first `n - 1` rounds and of `KL(ηY k ‖ ηY' k)` over the keys `k` of the first `n` rounds. -/
+private lemma sum_klDiv_obs_add_klDiv_feedback (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero) (n : ℕ) (ω : Ω) :
+    ∑ t ∈ range n, (klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) +
+        klDiv (env.feedback t ((history O A Y t ω, O t ω), A t ω))
+          (env'.feedback t ((history O A Y t ω, O t ω), A t ω))) =
+      ∑ t ∈ range (n - 1),
+          klDiv (ηO (keyProcess key O A Y t ω)) (ηO' (keyProcess key O A Y t ω)) +
+        ∑ t ∈ range n,
+          klDiv (ηY (keyProcess key O A Y t ω)) (ηY' (keyProcess key O A Y t ω)) := by
+  cases n with
+  | zero => simp
+  | succ n =>
+    rw [sum_add_distrib, hk.sum_klDiv_obs hk' h0, Nat.add_sub_cancel]
+    simp only [hk.feedback_history, hk'.feedback_history]
+
+variable [Countable 𝒦] [MeasurableSingletonClass 𝒦] [DecidableEq 𝒦]
+
+/-- **Divergence decomposition by keys.** For one algorithm run against two environments determined
+by the same keys, with the same law of the first observation, the divergence between the laws of the
+histories of the first `M` rounds is
+`∑' k, (E[N_k(M - 1)] KL(ηO k ‖ ηO' k) + E[N_k(M)] KL(ηY k ‖ ηY' k))`, where `N_k(n)` is the number
+of rounds before `n` with key `k`. The observation drawn from the key of round `M - 1` is the one of
+round `M`, which the history of the first `M` rounds does not contain. -/
+theorem klDiv_map_history_eq_tsum (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
+    (h : IsAlgEnvSeq O A Y alg env P) (h' : IsAlgEnvSeq O' A' Y' alg env' P') (M : ℕ) :
+    klDiv (P.map (history O A Y M)) (P'.map (history O' A' Y' M)) =
+      ∑' k, ((∫⁻ ω, (pullCount (keyProcess key O A Y) k (M - 1) ω : ℝ≥0∞) ∂P) *
+          klDiv (ηO k) (ηO' k) +
+        (∫⁻ ω, (pullCount (keyProcess key O A Y) k M ω : ℝ≥0∞) ∂P) *
+          klDiv (ηY k) (ηY' k)) := by
+  rw [h.klDiv_map_history_eq_lintegral_sum h']
+  simp_rw [hk.sum_klDiv_obs_add_klDiv_feedback hk' h0]
+  exact LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount (hk.measurable_keyProcess h)
+    (measurable_const (a := M - 1)) (measurable_const (a := M)) (fun k ↦ klDiv (ηO k) (ηO' k))
+    fun k ↦ klDiv (ηY k) (ηY' k)
+
+/-- **Divergence decomposition by keys**, with the next observation. For one algorithm run against
+two environments determined by the same keys, with the same law of the first observation, the
+divergence between the joint laws of the history of the first `M` rounds and of the observation of
+round `M` is `∑' k, E[N_k(M)] (KL(ηO k ‖ ηO' k) + KL(ηY k ‖ ηY' k))`, where `N_k(M)` is the number
+of rounds before `M` with key `k`. -/
+theorem klDiv_map_history_obs_eq_tsum (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
+    (h : IsAlgEnvSeq O A Y alg env P) (h' : IsAlgEnvSeq O' A' Y' alg env' P') (M : ℕ) :
+    klDiv (P.map fun ω ↦ (history O A Y M ω, O M ω))
+        (P'.map fun ω ↦ (history O' A' Y' M ω, O' M ω)) =
+      ∑' k, (∫⁻ ω, (pullCount (keyProcess key O A Y) k M ω : ℝ≥0∞) ∂P) *
+        (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) := by
+  rw [(h.hasCondDistrib_obs M).map_eq, (h'.hasCondDistrib_obs M).map_eq, klDiv_compProd_eq_add,
+    h.klDiv_map_history_eq_lintegral_sum h', ← condKL, condKL_eq_lintegral,
+    lintegral_map (measurable_klDiv _ _) (h.measurable_history M),
+    ← lintegral_add_right _ (measurable_klDiv_obs h M)]
+  simp_rw [mul_add]
+  rw [← LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount (hk.measurable_keyProcess h)
+    (measurable_const (a := M)) (measurable_const (a := M)) (fun k ↦ klDiv (ηO k) (ηO' k))
+    fun k ↦ klDiv (ηY k) (ηY' k)]
+  refine lintegral_congr fun ω ↦ ?_
+  rw [sum_add_distrib, add_right_comm, ← sum_range_succ, hk.sum_klDiv_obs hk' h0]
+  simp only [hk.feedback_history, hk'.feedback_history]
+
+/-- For two environments determined by the same keys, with the same law of the first observation,
+and a hitting time `τ` of `S` that is almost surely finite under the first one, the series of the
+chain rule at a stopping time is
+`∑' k, (E[N_k(τ - 1)] KL(ηO k ‖ ηO' k) + E[N_k(τ)] KL(ηY k ‖ ηY' k))`. -/
+private lemma tsum_klDiv_restrict_compProd_stepKernel_eq_tsum
+    (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
+    (h0 : env.obsZero = env'.obsZero) (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+    ∑' t, klDiv
+        (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
+          (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
+        (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
+          (notStoppedSet S t) ⊗ₘ stepKernel alg env' t) =
+      ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
+        (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) := by
+  have hτm := measurable_hittingAfter_sigmaHistory (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)
+    IT.measurable_obs IT.measurable_action IT.measurable_feedback hS
+  rw [tsum_klDiv_restrict_compProd_stepKernel_eq_lintegral_add hS hτ]
+  simp_rw [hk.sum_klDiv_obs_add_klDiv_feedback hk' h0]
+  exact LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount
+    (hk.measurable_keyProcess (IT.isAlgEnvSeq_trajMeasure alg env))
+    ((Measurable.of_discrete (f := fun n : WithTop ℕ ↦ ENat.toNat n - 1)).comp hτm)
+    (Measurable.of_discrete.comp hτm) (fun k ↦ klDiv (ηO k) (ηO' k)) fun k ↦ klDiv (ηY k) (ηY' k)
+
+/-- **Divergence decomposition by keys at a stopping time.** Run one algorithm against two
+environments determined by the same keys, with the same law of the first observation. If the hitting
+time `τ` of a measurable stopping rule `S` is almost surely finite under the first environment, the
+divergence between the laws of the history stopped by `S` is at most
+`∑' k, (E[N_k(τ - 1)] KL(ηO k ‖ ηO' k) + E[N_k(τ)] KL(ηY k ‖ ηY' k))`, where `N_k(n)` is the number
+of rounds before `n` with key `k`, and the expectations are under the first environment. -/
+theorem klDiv_stoppedHistMeasure_le_tsum (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
+    (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+    klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) ≤
+      ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
+        (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) :=
+  (Learning.klDiv_stoppedHistMeasure_le_tsum hS).trans_eq
+    (hk.tsum_klDiv_restrict_compProd_stepKernel_eq_tsum hk' h0 hS hτ)
+
+/-- **Divergence decomposition by keys at a stopping time**, with equality. Run one algorithm
+against two environments determined by the same keys, with the same law of the first observation.
+If the hitting time `τ` of a measurable stopping rule `S` is almost surely finite under both
+environments, the divergence between the laws of the history stopped by `S` is
+`∑' k, (E[N_k(τ - 1)] KL(ηO k ‖ ηO' k) + E[N_k(τ)] KL(ηY k ‖ ηY' k))`, where `N_k(n)` is the number
+of rounds before `n` with key `k`, and the expectations are under the first environment. -/
+theorem klDiv_stoppedHistMeasure_eq_tsum (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
+    (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+    (hτ' : ∀ᵐ ω ∂(trajMeasure alg env'),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+    klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) =
+      ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
+        (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+              ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) :=
+  (Learning.klDiv_stoppedHistMeasure_eq_tsum hS hτ hτ').trans
+    (hk.tsum_klDiv_restrict_compProd_stepKernel_eq_tsum hk' h0 hS hτ)
+
+/-- **Divergence decomposition by keys at a stopping time**, with the same counts for the
+observations and for the feedbacks. Run one algorithm against two environments determined by the
+same keys, with the same law of the first observation. If the hitting time `τ` of a measurable
+stopping rule `S` is almost surely finite under the first environment, the divergence between the
+laws of the history stopped by `S` is at most
+`∑' k, E[N_k(τ)] (KL(ηO k ‖ ηO' k) + KL(ηY k ‖ ηY' k))`, where `N_k(τ)` is the number of rounds
+before `τ` with key `k`, and the expectation is under the first environment. -/
+theorem klDiv_stoppedHistMeasure_le_tsum_mul_add (hk : env.IsKeyDetermined key ηY ηO)
+    (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
+    (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+    klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) ≤
+      ∑' k, (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            ℝ≥0∞) ∂(trajMeasure alg env)) * (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) := by
+  refine (hk.klDiv_stoppedHistMeasure_le_tsum hk' h0 hS hτ).trans
+    (tsum_le_tsum fun k ↦ ?_)
+  rw [mul_add]
+  gcongr
+  exact Nat.sub_le _ 1
+
+end Environment.IsKeyDetermined
+
+end OneAlgorithm
+
+section Bandit
+
+/-! ### One algorithm run against two stationary bandits -/
+
 variable {𝓐 𝓨 : Type*} {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : MeasurableSpace 𝓨}
   [Fintype 𝓐] [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] [MeasurableSpace.CountablyGenerated 𝓨]
   {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} {mΩ' : MeasurableSpace Ω'}
@@ -339,13 +684,9 @@ lemma IsAlgEnvSeq.klDiv_map_history_eq_sum_pullCount
     (h' : IsAlgEnvSeq O' A' Y' alg (Environment.bandit κ') P') (M : ℕ) :
     klDiv (P.map (history O A Y M)) (P'.map (history O' A' Y' M)) =
       ∑ a, (∫⁻ ω, (pullCount A a M ω : ℝ≥0∞) ∂P) * klDiv (κ a) (κ' a) := by
-  have hsum : ∑ t ∈ range M, ∫⁻ ω, klDiv (κ (A t ω)) (κ' (A t ω)) ∂P =
-      ∫⁻ ω, ∑ t ∈ range M, klDiv (κ (A t ω)) (κ' (A t ω)) ∂P :=
-    (lintegral_finsetSum _ fun t _ ↦
-      (measurable_klDiv κ κ').comp (h.measurable_action t)).symm
-  rw [h.klDiv_map_history_bandit h' M, hsum]
-  exact (LMLExplore.sum_lintegral_pullCount_mul (g := fun _ ↦ M) h.measurable_action
-    measurable_const fun a ↦ klDiv (κ a) (κ' a)).symm
+  have h_key := (Environment.isKeyDetermined_bandit κ).klDiv_map_history_eq_tsum
+    (Environment.isKeyDetermined_bandit κ') (by rw [obsZero_bandit, obsZero_bandit]) h h' M
+  simpa using h_key
 
 omit [Fintype 𝓐] in
 /-- **Divergence decomposition** for reward kernels `κ` and `κ'` that agree outside the action
@@ -381,73 +722,7 @@ section StoppingTime
 
 /-! ### The divergence decomposition at a stopping time for one algorithm and two bandits -/
 
-omit [Fintype 𝓐] [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] in
-/-- The divergence of round `t` of an algorithm run against two stationary environments with
-reward kernels `κ` and `κ'`, with the law of the history of the first `t` rounds restricted to a
-measurable set `s`, is the expected divergence between the reward kernels at the played action on
-the event that this history belongs to `s`. -/
-lemma IsAlgEnvSeq.klDiv_restrict_compProd_stepKernel_bandit
-    (h : IsAlgEnvSeq O A Y alg (Environment.bandit κ) P) {t : ℕ} {s : Set (Hist Unit 𝓐 𝓨 t)}
-    (hs : MeasurableSet s) :
-    klDiv ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg (Environment.bandit κ) t)
-        ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg (Environment.bandit κ') t) =
-      ∫⁻ ω in history O A Y t ⁻¹' s, klDiv (κ (A t ω)) (κ' (A t ω)) ∂P := by
-  have hX : Measurable fun ω ↦ ((history O A Y t ω, O t ω), A t ω) :=
-    ((h.measurable_history t).prodMk (h.measurable_obs t)).prodMk (h.measurable_action t)
-  -- The restriction to `s` of the law of the history, followed by the observation and the action
-  -- of round `t`, is the restricted joint law of the history, the observation and the action.
-  have h_joint : (P.map (history O A Y t)).restrict s ⊗ₘ Kernel.const _ (Measure.dirac ()) ⊗ₘ
-        alg.policy t =
-      (P.map fun ω ↦ ((history O A Y t ω, O t ω), A t ω)).restrict ((s ×ˢ .univ) ×ˢ .univ) := by
-    rw [Measure.compProd_restrict_left _ _ hs, Measure.compProd_restrict_left _ _ (hs.prod .univ),
-      ← obs_bandit (ν := κ) t, ← (h.hasCondDistrib_obs t).map_eq,
-      ← (h.hasCondDistrib_action t).map_eq]
-  -- Reassociated, the two steps only differ in their feedback kernels.
-  have h_assoc : klDiv
-        ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg (Environment.bandit κ) t)
-        ((P.map (history O A Y t)).restrict s ⊗ₘ stepKernel alg (Environment.bandit κ') t) =
-      klDiv ((P.map fun ω ↦ ((history O A Y t ω, O t ω), A t ω)).restrict
-          ((s ×ˢ .univ) ×ˢ .univ) ⊗ₘ κ.prodMkLeft _)
-        ((P.map fun ω ↦ ((history O A Y t ω, O t ω), A t ω)).restrict
-          ((s ×ˢ .univ) ×ˢ .univ) ⊗ₘ κ'.prodMkLeft _) := by
-    rw [stepKernel_bandit, stepKernel_bandit, klDiv_compProd_assoc, klDiv_compProd_assoc, h_joint]
-  rw [h_assoc, ← condKL, condKL_eq_lintegral,
-    setLIntegral_map ((hs.prod .univ).prod .univ) (measurable_klDiv _ _) hX]
-  have h_pre : (fun ω ↦ ((history O A Y t ω, O t ω), A t ω)) ⁻¹' ((s ×ˢ .univ) ×ˢ .univ) =
-      history O A Y t ⁻¹' s := by
-    ext; simp
-  simp only [h_pre, Kernel.prodMkLeft_apply]
-
 variable {S : Set (Σ n : ℕ, Hist Unit 𝓐 𝓨 n)}
-
-/-- For one algorithm against two stationary environments with reward kernels `κ` and `κ'` and a
-hitting time `τ` of `S` that is almost surely finite under `κ`, the series of the chain rule at a
-stopping time is `∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)`. -/
-private lemma tsum_klDiv_restrict_compProd_stepKernel_bandit_eq_sum (hS : MeasurableSet S)
-    (hτ : ∀ᵐ ω ∂(trajMeasure alg (Environment.bandit κ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
-    ∑' t, klDiv
-        (((trajMeasure alg (Environment.bandit κ)).map
-          (history IT.obs IT.action IT.feedback t)).restrict (notStoppedSet S t) ⊗ₘ
-            stepKernel alg (Environment.bandit κ) t)
-        (((trajMeasure alg (Environment.bandit κ)).map
-          (history IT.obs IT.action IT.feedback t)).restrict (notStoppedSet S t) ⊗ₘ
-            stepKernel alg (Environment.bandit κ') t) =
-      ∑ a, (∫⁻ ω, (pullCount IT.action a
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
-            ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) := by
-  have h := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit κ)
-  have hτm := measurable_hittingAfter_sigmaHistory (𝓞 := Unit) (𝓐 := 𝓐) (𝓨 := 𝓨)
-    IT.measurable_obs IT.measurable_action IT.measurable_feedback hS
-  have hf (t : ℕ) : Measurable fun ω : ℕ → Round Unit 𝓐 𝓨 ↦
-      klDiv (κ (IT.action t ω)) (κ' (IT.action t ω)) :=
-    (measurable_klDiv κ κ').comp (IT.measurable_action t)
-  refine ((tsum_congr fun t ↦ h.klDiv_restrict_compProd_stepKernel_bandit (κ' := κ')
-      (measurableSet_notStoppedSet hS t)).trans
-        (tsum_setLIntegral_notStoppedSet IT.measurable_obs IT.measurable_action
-          IT.measurable_feedback hS hτ hf)).trans ?_
-  exact (LMLExplore.sum_lintegral_pullCount_mul IT.measurable_action
-    (Measurable.of_discrete.comp hτm) fun a ↦ klDiv (κ a) (κ' a)).symm
 
 /-- **Divergence decomposition at a stopping time.** Let `τ` be the hitting time of a measurable
 stopping rule `S` by an algorithm run against a stationary environment with reward kernel `κ`, and
@@ -461,9 +736,10 @@ theorem klDiv_stoppedHistMeasure_le (hS : MeasurableSet S)
         (stoppedHistMeasure alg (Environment.bandit κ') S) ≤
       ∑ a, (∫⁻ ω, (pullCount IT.action a
           (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
-            ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) :=
-  (klDiv_stoppedHistMeasure_le_tsum hS).trans_eq
-    (tsum_klDiv_restrict_compProd_stepKernel_bandit_eq_sum hS hτ)
+            ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) := by
+  have h_key := (Environment.isKeyDetermined_bandit κ).klDiv_stoppedHistMeasure_le_tsum
+    (Environment.isKeyDetermined_bandit κ') (by rw [obsZero_bandit, obsZero_bandit]) hS hτ
+  simpa using h_key
 
 /-- **Divergence decomposition at a stopping time**, with equality. Let `τ` be the hitting time of
 a measurable stopping rule `S` by an algorithm run against two stationary environments with reward
@@ -479,10 +755,13 @@ theorem klDiv_stoppedHistMeasure_eq (hS : MeasurableSet S)
         (stoppedHistMeasure alg (Environment.bandit κ') S) =
       ∑ a, (∫⁻ ω, (pullCount IT.action a
           (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
-            ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) :=
-  (klDiv_stoppedHistMeasure_eq_tsum hS hτ hτ').trans
-    (tsum_klDiv_restrict_compProd_stepKernel_bandit_eq_sum hS hτ)
+            ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) := by
+  have h_key := (Environment.isKeyDetermined_bandit κ).klDiv_stoppedHistMeasure_eq_tsum
+    (Environment.isKeyDetermined_bandit κ') (by rw [obsZero_bandit, obsZero_bandit]) hS hτ hτ'
+  simpa using h_key
 
 end StoppingTime
+
+end Bandit
 
 end Learning

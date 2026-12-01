@@ -33,6 +33,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   round `n`.
 * `sum_natCast_pullCount`: the pull counts of all arms before `K` add up to `K`, cast to an
   additive commutative monoid with one.
+* `tsum_pullCount_mul`: `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f` and
+  any set of actions, finite in LML's `sum_pullCount_mul`.
 * `sum_pullCount'_mul`: `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts and the actions of a
   history.
 * `prod_comp_pullCount`: a product over the rounds of a function of the number of previous pulls
@@ -145,6 +147,15 @@ lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCo
   refine (sum_le_card_nsmul _ _ 1 fun s _ ↦ ?_).trans_eq (by simp)
   rw [sum_ite_eq]
   split_ifs <;> simp
+
+/-- `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f`: a sum over the rounds
+of a function of the arm played, regrouped arm by arm, for any set of arms. For finitely many arms,
+this is LML's `sum_pullCount_mul`. -/
+lemma tsum_pullCount_mul (ω : Ω) (f : α → ℝ≥0∞) (n : ℕ) :
+    ∑' a, (pullCount A a n ω : ℝ≥0∞) * f a = ∑ s ∈ range n, f (A s ω) := by
+  simp_rw [pullCount_eq_sum, Nat.cast_sum, sum_mul, Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
+  rw [Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable]
+  simp [ite_mul, eq_comm (a := A _ ω)]
 
 variable [Fintype α]
 

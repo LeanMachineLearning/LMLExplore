@@ -9,6 +9,7 @@ public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.SequentialLearning.Algorithm
+public import LMLExplore.SequentialLearning.FiniteActions
 public import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
@@ -18,11 +19,12 @@ public import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 through the expected numbers of pulls `N_a(τ)` of the actions, where `N_a(τ)` is the number of
 rounds before `τ` at which the action `a` was played.
 
-For finitely many actions and any measurable random time `τ`, regrouping the rounds by the action
-played gives `𝔼[∑_{t < τ} f(A_t)] = ∑ a, 𝔼[N_a(τ)] f(a)` for `f ≥ 0`, and with `f = 1`, Wald's
-identity for the number of rounds `𝔼[τ] = ∑ a, 𝔼[N_a(τ)]` when `τ` is almost surely finite. These
-hold for every sequence of actions; the divergence decomposition of bandit lower bounds and the
-sample complexity of identification algorithms are built on them.
+For countably many actions and any measurable random time `τ`, regrouping the rounds by the
+action played gives `𝔼[∑_{t < τ} f(A_t)] = ∑ a, 𝔼[N_a(τ)] f(a)` for `f ≥ 0`. For finitely many
+actions and `f = 1`, it is Wald's identity for the number of rounds `𝔼[τ] = ∑ a, 𝔼[N_a(τ)]` when
+`τ` is almost surely finite. These hold for every sequence of actions; the divergence
+decomposition of bandit lower bounds and the sample complexity of identification algorithms are
+built on them.
 
 Let now `A`, `Y` be the actions and feedbacks of an algorithm run against any environment `env`,
 with feedbacks in a separable Banach space such as `ℝ`. For a random time `τ` of finite expectation
@@ -43,8 +45,12 @@ conditional mean `m_n(A_n)` (`Learning.IsAlgEnvSeq.setIntegral_feedback`).
 
 ## Main statements
 
-* `LMLExplore.sum_lintegral_pullCount_mul`: for a measurable random time `g`,
-  `∑ a, 𝔼[N_a(g)] f a = 𝔼[∑ s < g, f (A s)]`.
+* `LMLExplore.tsum_lintegral_pullCount_mul`: for countably many actions and a measurable random
+  time `g`, `∑' a, 𝔼[N_a(g)] f a = 𝔼[∑ s < g, f (A s)]`.
+* `LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount`: the same for two functions and two random
+  times, in a single series.
+* `LMLExplore.sum_lintegral_pullCount_mul`: the form of the first identity for finitely
+  many actions, with a finite sum.
 * `LMLExplore.natCast_pullCount_toNat_le`: `N_a(n) ≤ n` for `n : WithTop ℕ`.
 * `LMLExplore.lintegral_toENNReal_eq_sum_lintegral_pullCount`: Wald's identity
   `𝔼[τ] = ∑ a, 𝔼[N_a(τ)]` for an almost surely finite measurable random time `τ`.
@@ -69,7 +75,44 @@ open scoped ENNReal NNReal
 namespace LMLExplore
 
 variable {𝓐 Ω : Type*} {m𝓐 : MeasurableSpace 𝓐} {mΩ : MeasurableSpace Ω} [DecidableEq 𝓐]
-  [Fintype 𝓐] {P : Measure Ω} {A : ℕ → Ω → 𝓐}
+  {P : Measure Ω} {A : ℕ → Ω → 𝓐}
+
+/-- For a countable action set and a measurable random time `g`, the expected number of rounds
+before `g` at which each action is played, weighted by `f`, is the expected sum of `f` over the
+actions played before `g`: `∑' a, E[N_a(g)] f a = E[∑ s < g, f (A s)]`. -/
+lemma tsum_lintegral_pullCount_mul [Countable 𝓐] [MeasurableSingletonClass 𝓐]
+    (hA : ∀ n, Measurable (A n)) {g : Ω → ℕ} (hg : Measurable g) (f : 𝓐 → ℝ≥0∞) :
+    ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a =
+      ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P := by
+  have hmeas (a : 𝓐) : Measurable fun ω ↦ (Learning.pullCount A a (g ω) ω : ℝ≥0∞) :=
+    (measurable_of_countable _).comp
+      (Learning.measurable_uncurry_pullCount_comp hA measurable_const hg)
+  calc ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a
+      = ∫⁻ ω, ∑' a, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) * f a ∂P := by
+        rw [lintegral_tsum fun a ↦ ((hmeas a).mul_const _).aemeasurable]
+        exact tsum_congr fun a ↦ (lintegral_mul_const _ (hmeas a)).symm
+    _ = ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P :=
+        lintegral_congr fun ω ↦ tsum_pullCount_mul ω f (g ω)
+
+/-- For a countable action set and measurable random times `g` and `g'`, the expectation of the sum
+of `f` over the actions played before `g` plus the sum of `f'` over the actions played before `g'`
+is the single series `∑' a, (E[N_a(g)] f a + E[N_a(g')] f' a)`. -/
+lemma lintegral_sum_add_sum_eq_tsum_pullCount [Countable 𝓐] [MeasurableSingletonClass 𝓐]
+    (hA : ∀ n, Measurable (A n)) {g g' : Ω → ℕ} (hg : Measurable g) (hg' : Measurable g')
+    (f f' : 𝓐 → ℝ≥0∞) :
+    ∫⁻ ω, (∑ s ∈ range (g ω), f (A s ω) + ∑ s ∈ range (g' ω), f' (A s ω)) ∂P =
+      ∑' a, ((∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a +
+        (∫⁻ ω, (Learning.pullCount A a (g' ω) ω : ℝ≥0∞) ∂P) * f' a) := by
+  have h_uncurry : Measurable fun p : ℕ × Ω ↦ ∑ s ∈ range p.1, f (A s p.2) :=
+    measurable_from_prod_countable_right fun n ↦ by
+      dsimp only
+      exact Finset.measurable_fun_sum _ fun s _ ↦ (measurable_of_countable f).comp (hA s)
+  have h_sum : Measurable fun ω ↦ ∑ s ∈ range (g ω), f (A s ω) :=
+    h_uncurry.comp (hg.prodMk measurable_id)
+  rw [lintegral_add_left h_sum, ← tsum_lintegral_pullCount_mul hA hg,
+    ← tsum_lintegral_pullCount_mul hA hg', tsum_add]
+
+variable [Fintype 𝓐]
 
 /-- For a finite action set and a measurable random time `g`, the expected number of rounds
 before `g` at which each action is played, weighted by `f`, is the expected sum of `f` over the
@@ -78,15 +121,7 @@ lemma sum_lintegral_pullCount_mul [MeasurableSingletonClass 𝓐] (hA : ∀ n, M
     {g : Ω → ℕ} (hg : Measurable g) (f : 𝓐 → ℝ≥0∞) :
     ∑ a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a =
       ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P := by
-  have hmeas (a : 𝓐) : Measurable fun ω ↦ (Learning.pullCount A a (g ω) ω : ℝ≥0∞) :=
-    (measurable_of_countable _).comp
-      (Learning.measurable_uncurry_pullCount_comp hA measurable_const hg)
-  calc ∑ a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a
-      = ∫⁻ ω, ∑ a, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) * f a ∂P := by
-        rw [lintegral_finsetSum _ fun a _ ↦ (hmeas a).mul_const _]
-        exact sum_congr rfl fun a _ ↦ (lintegral_mul_const _ (hmeas a)).symm
-    _ = ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P :=
-        lintegral_congr fun ω ↦ Learning.sum_pullCount_mul ω f (g ω)
+  rw [← tsum_lintegral_pullCount_mul hA hg, tsum_fintype]
 
 omit [Fintype 𝓐] in
 /-- The number of pulls of an action before `ENat.toNat n` is at most `n`, for `n : WithTop ℕ`,
