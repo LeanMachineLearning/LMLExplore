@@ -11,12 +11,14 @@ public import Mathlib.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
-# Hölder's inequality with exponents summing to one
+# Hölder's inequality with exponents summing to one, and Jensen's inequality for powers
 
 Mathlib states Hölder's inequality with two exponents `p, q ≥ 0` such that `p + q = 1` for
 lower Lebesgue integrals (`ENNReal.lintegral_mul_norm_pow_le`). We record its form for Bochner
 integrals of nonnegative integrable real functions. Applied to `f = exp F` and `g = exp G`, it is
-the log-convexity of `θ ↦ ∫ exp θ`, hence the convexity of log-partition functions.
+the log-convexity of `θ ↦ ∫ exp θ`, hence the convexity of log-partition functions. Its case of a
+constant second function is Jensen's inequality for `x ↦ x ^ p`, `0 ≤ p ≤ 1`, which we state for
+lower integrals and without measurability.
 
 Mathlib's form with finitely many exponents (`ENNReal.lintegral_prod_norm_pow_le`) bounds the
 integrals against a geometric mixture `μ.withDensity (∏ i ∈ s, f i ^ w i)` of measures with
@@ -32,6 +34,8 @@ vanishes exactly where such a factor does; this is extracted from the proof of
 
 ## Main statements
 
+* `MeasureTheory.lintegral_rpow_le_rpow_lintegral_mul`: for `0 ≤ p ≤ 1`,
+  `∫⁻ f ^ p ≤ (∫⁻ f) ^ p * μ univ ^ (1 - p)`.
 * `MeasureTheory.integral_rpow_mul_rpow_le`: for `f, g ≥ 0` integrable and `p, q ≥ 0` with
   `p + q = 1`, `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`.
 * `MeasureTheory.lintegral_withDensity_prod_rpow_le`: Hölder's inequality for geometric mixtures
@@ -51,6 +55,24 @@ open scoped ENNReal
 namespace MeasureTheory
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ : Measure α}
+
+/-- **Jensen's inequality for `x ↦ x ^ p`**, `0 ≤ p ≤ 1`, in the form of a lower integral: for
+every measure `μ` and function `f : α → ℝ≥0∞`, `∫⁻ f ^ p ≤ (∫⁻ f) ^ p * μ univ ^ (1 - p)`. The
+function `f` need not be measurable. -/
+lemma lintegral_rpow_le_rpow_lintegral_mul (f : α → ℝ≥0∞) {p : ℝ} (hp : 0 ≤ p) (hp1 : p ≤ 1) :
+    ∫⁻ x, f x ^ p ∂μ ≤ (∫⁻ x, f x ∂μ) ^ p * μ Set.univ ^ (1 - p) := by
+  rcases hp.eq_or_lt with rfl | hp0
+  · simp
+  -- a measurable `φ ≤ f ^ p` with the same lower integral, so that `φ ^ p⁻¹ ≤ f`
+  obtain ⟨φ, hφ, hφf, hφe⟩ := exists_measurable_le_lintegral_eq μ fun x ↦ f x ^ p
+  have hφp (x : α) : φ x ^ p⁻¹ ≤ f x := by
+    simpa [← ENNReal.rpow_mul, hp0.ne'] using ENNReal.rpow_le_rpow (hφf x) (inv_nonneg.2 hp)
+  have h := ENNReal.lintegral_mul_norm_pow_le (hφ.pow_const p⁻¹).aemeasurable
+    (aemeasurable_const (μ := μ) (b := 1)) hp (sub_nonneg.2 hp1) (add_sub_cancel p 1)
+  simp only [← ENNReal.rpow_mul, inv_mul_cancel₀ hp0.ne', ENNReal.rpow_one, ENNReal.one_rpow,
+    mul_one, lintegral_one] at h
+  rw [hφe]
+  exact h.trans (by gcongr; exact hφp _)
 
 /-- **Hölder's inequality** for nonnegative integrable real functions, with two exponents `p, q ≥ 0`
 such that `p + q = 1`: `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`. -/

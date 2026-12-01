@@ -10,11 +10,14 @@ public import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
-# The mean of a function with values in an interval, and Jensen's inequality for the square root
-and the exponential
+# The mean of a function with values in an interval, and Jensen's inequality for nonnegative concave
+functions, the square root and the exponential
 
 ## Main statements
 
+* `ConcaveOn.lintegral_ofReal_le_ofReal_map_integral`: Jensen's inequality
+  `∫⁻ g (f x) ∂μ ≤ g (∫ f ∂μ)` for `g` concave, continuous and nonnegative, with no integrability
+  assumption on `g ∘ f`.
 * `MeasureTheory.integral_mem_Icc_of_ae_mem_Icc`: the mean of a function with values in `[l, u]`
   almost everywhere under a probability measure lies in `[l, u]`, by `Convex.integral_mem`.
 * `MeasureTheory.integral_id_mem_Icc_of_ae_mem_Icc`: the mean of a probability measure on `ℝ`
@@ -28,6 +31,40 @@ and the exponential
 -/
 
 public section
+
+open MeasureTheory
+
+/-- **Jensen's inequality for a concave function that is a.e. nonnegative**, in the form of a lower
+integral: for a probability measure `μ`, an integrable `f` with values in a closed set `s` almost
+everywhere, and `g` concave and continuous on `s` with `g ∘ f` a.e.-measurable and a.e.
+nonnegative, `∫⁻ g (f x) ∂μ ≤ g (∫ f ∂μ)`. The function `g ∘ f` is not assumed integrable: this
+is a consequence. -/
+theorem ConcaveOn.lintegral_ofReal_le_ofReal_map_integral {α E : Type*} {mα : MeasurableSpace α}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {μ : Measure α}
+    [IsProbabilityMeasure μ] {s : Set E} {g : E → ℝ} {f : α → E} (hg : ConcaveOn ℝ s g)
+    (hgc : ContinuousOn g s) (hsc : IsClosed s) (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ)
+    (hg0 : ∀ᵐ x ∂μ, 0 ≤ g (f x)) (hgm : AEMeasurable (fun x ↦ g (f x)) μ) :
+    ∫⁻ x, ENNReal.ofReal (g (f x)) ∂μ ≤ ENNReal.ofReal (g (∫ x, f x ∂μ)) := by
+  -- Jensen's inequality for the truncation `min g n`, which is bounded, hence integrable
+  have htrunc (n : ℕ) :
+      ∫⁻ x, ENNReal.ofReal (min (g (f x)) n) ∂μ ≤ ENNReal.ofReal (g (∫ x, f x ∂μ)) := by
+    have hint : Integrable (fun x ↦ min (g (f x)) n) μ :=
+      Integrable.of_mem_Icc 0 n (hgm.min aemeasurable_const) <| hg0.mono fun x hx ↦
+        ⟨le_min hx n.cast_nonneg, min_le_right _ _⟩
+    rw [← ofReal_integral_eq_lintegral_ofReal hint
+      (hg0.mono fun x hx ↦ le_min hx n.cast_nonneg)]
+    refine ENNReal.ofReal_le_ofReal (le_trans ?_ (min_le_left _ (n : ℝ)))
+    exact (hg.inf (concaveOn_const (n : ℝ) hg.1)).le_map_integral
+      (hgc.inf continuousOn_const) hsc hfs hfi hint
+  -- the truncations increase to `g ∘ f`
+  have hsup (x : α) : ENNReal.ofReal (g (f x)) = ⨆ n : ℕ, ENNReal.ofReal (min (g (f x)) n) := by
+    refine le_antisymm ?_ (iSup_le fun n ↦ ENNReal.ofReal_le_ofReal (min_le_left _ _))
+    obtain ⟨n, hn⟩ := exists_nat_ge (g (f x))
+    exact le_iSup_of_le n (by rw [min_eq_left hn])
+  simp_rw [hsup]
+  rw [lintegral_iSup' (fun n ↦ (hgm.min aemeasurable_const).ennreal_ofReal)
+    (Filter.Eventually.of_forall fun x m n hmn ↦ by dsimp only; gcongr)]
+  exact iSup_le htrunc
 
 namespace MeasureTheory
 

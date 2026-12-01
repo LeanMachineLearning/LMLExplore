@@ -5,10 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Analysis.Convex.ExpConcave
-public import LMLExplore.OnlineLearning.GibbsMixture
 public import LMLExplore.OnlineLearning.Learner.Basic
-import Mathlib.Analysis.Convex.Integral
+public import LMLExplore.OnlineLearning.Mixability
 
 /-!
 # The Weighted Average Algorithm
@@ -29,11 +27,9 @@ the mix loss of the cumulative losses at the last temperature [Ora, Theorem 11.3
 The proof, which goes back to [KW99] for a constant temperature, is Jensen's inequality for the
 concave function `exp (-ℓ t / lam t)` at the mean of the Gibbs measure
 (`ExpConcaveOn.apply_integral_le_mixLoss`), which bounds the loss of each round by
-the mix loss of `ℓ t` under the current Gibbs measure; that mix loss is the increment of the mix
-loss of the cumulative losses (`MeasureTheory.Measure.mixLoss_gibbs`), and the mix loss is
-nondecreasing in the temperature (`MeasureTheory.Measure.mixLoss_le_mixLoss_of_le`), so the
-increments telescope. [Ora] derives the bound from an FTRL analysis over distributions
-[Ora, Lemma 11.1]; it is not needed.
+the mix loss of `ℓ t` under the current Gibbs measure; these mix losses telescope over
+nondecreasing temperatures (`MeasureTheory.Measure.sum_le_mixLoss_of_le_mixLoss_gibbs`). [Ora]
+derives the bound from an FTRL analysis over distributions [Ora, Lemma 11.1]; it is not needed.
 
 By the variational formula of the mix loss, the bound gives
 `∑ t < n, ℓ t (x t) ≤ ∫ ∑ t < n, ℓ t dQ + lam (n - 1) * KL(Q, μ)` for every probability measure `Q`
@@ -83,20 +79,17 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace
 
 /-- **Jensen's inequality for exp-concave functions** [Ora, proof of Theorem 11.3]: for a function
 `f` that is `α`-exp-concave and continuous on a closed set `V`, a probability measure `P`
-concentrated on `V` with a finite first moment, and a temperature `lam > 0` with `lam⁻¹ ≤ α`, the
-value of `f` at the mean of `P` is at most the mix loss of `f` under `P` at the temperature `lam`:
-`f (∫ x dP) ≤ -lam * log ∫ exp (-f / lam) dP`. -/
+concentrated on `V` with a finite first moment, under which `f` is a.e.-measurable, and a
+temperature `lam > 0` with `lam⁻¹ ≤ α`, the value of `f` at the mean of `P` is at most the mix loss
+of `f` under `P` at the temperature `lam`: `f (∫ x dP) ≤ -lam * log ∫ exp (-f / lam) dP`. -/
 theorem ExpConcaveOn.apply_integral_le_mixLoss [CompleteSpace E] [IsProbabilityMeasure P]
     (hf : ExpConcaveOn V α f) (hfc : ContinuousOn f V) (hV : IsClosed V) (hPV : ∀ᵐ x ∂P, x ∈ V)
-    (hP : Integrable (fun x ↦ x) P) (hlam : 0 < lam) (hα : lam⁻¹ ≤ α)
-    (hexp : Integrable (fun x ↦ exp (-f x / lam)) P) :
+    (hP : Integrable (fun x ↦ x) P) (hlam : 0 < lam) (hα : lam⁻¹ ≤ α) (hfm : AEMeasurable f P) :
     f (∫ x, x ∂P) ≤ P.mixLoss f lam := by
-  have hdiv (x : E) : -(lam⁻¹ * f x) = -f x / lam := by ring
-  -- `exp (-f / lam)` is concave on `V`, since `f` is `lam⁻¹`-exp-concave there
-  have hconc := expConcaveOn_iff.1 (hf.mono (inv_pos.2 hlam).le hα)
-  simp only [hdiv] at hconc
-  exact Measure.le_mixLoss_of_integral_exp_le hlam hexp
-    (hconc.le_map_integral ((hfc.neg.div_const lam).rexp) hV hPV hP hexp)
+  have hdiv (x : ℝ) : -(lam⁻¹ * x) = -x / lam := by ring
+  have h := (hf.mono (inv_pos.2 hlam).le hα).lintegral_ofReal_exp_neg_mul_le hfc hV hPV hP hfm
+  simp only [hdiv] at h
+  exact ((Measure.lintegral_ofReal_exp_neg_div_le_iff hlam hfm).1 h).2
 
 namespace OnlineLearning
 
@@ -145,40 +138,20 @@ theorem sum_apply_le_mixLoss_of_expConcaveOn [CompleteSpace E] [IsProbabilityMea
     (hx : ∀ t < n, x t = ∫ y, y ∂(μ.gibbs (∑ s ∈ range t, ℓ s) (lam t))) :
     ∑ t ∈ range n, ℓ t (x t) ≤ μ.mixLoss (∑ t ∈ range n, ℓ t) (lam (n - 1)) := by
   have hlam0 (t : ℕ) : 0 < lam t := (inv_pos.2 hα).trans_le (hlam t)
-  have hexp {k : ℕ} (hk : k ≤ n) (j : ℕ) :
-      Integrable (fun y ↦ exp (-(∑ s ∈ range k, ℓ s) y / lam j)) μ :=
-    integrable_exp_neg_sum_range_div hℓm hℓb hk (hlam0 j)
-  -- each round: the loss of the play is at most the increment of the mix loss
-  have hstep (t : ℕ) (ht : t < n) : ℓ t (x t) ≤ μ.mixLoss (∑ s ∈ range (t + 1), ℓ s) (lam t) -
-      μ.mixLoss (∑ s ∈ range t, ℓ s) (lam t) := by
-    set G := μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)
-    have : IsProbabilityMeasure G := Measure.isProbabilityMeasure_gibbs (hexp ht.le t)
-    have hac : G ≪ μ := Measure.gibbs_absolutelyContinuous _ _ _
+  have hac (t : ℕ) : μ.gibbs (∑ s ∈ range t, ℓ s) (lam t) ≪ μ :=
+    Measure.gibbs_absolutelyContinuous _ _ _
+  refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs hlam0 hmono (fun t ht ↦ ?_) fun t ht ↦ ?_
+  · obtain ⟨c, hc⟩ := hℓb t ht
+    exact Measure.integrable_exp_neg_div_of_le ((hℓm t ht).mono_ac (hac t)) (hlam0 t)
+      ((hac t).ae_le hc)
+  -- each round: Jensen's inequality under the Gibbs measure
+  · have := Measure.isProbabilityMeasure_gibbs
+      (integrable_exp_neg_sum_range_div hℓm hℓb ht.le (hlam0 t))
     obtain ⟨c, hc⟩ := exists_le_sum_range hℓb ht.le
-    obtain ⟨c', hc'⟩ := hℓb t ht
-    have hGexp : Integrable (fun y ↦ exp (-ℓ t y / lam t)) G :=
-      Measure.integrable_exp_neg_div_of_le ((hℓm t ht).mono_ac hac) (hlam0 t) (hac.ae_le hc')
-    have hexp' : Integrable (fun y ↦ exp (-(∑ s ∈ range t, ℓ s + ℓ t) y / lam t)) μ := by
-      simpa only [sum_range_succ] using hexp (Nat.succ_le_of_lt ht) t
-    rw [hx t ht, sum_range_succ, ← Measure.mixLoss_gibbs (hexp ht.le t) hexp']
-    refine (hℓ t ht).apply_integral_le_mixLoss (hℓc t ht) hV (hac.ae_le hμV)
-      (Measure.integrable_gibbs_of_integrable hμ (aemeasurable_sum_range hℓm ht.le) (hlam0 t)
-      hc) (hlam0 t) ?_ hGexp
-    exact inv_le_of_inv_le₀ hα (hlam t)
-  -- the increments telescope, the mix loss being nondecreasing in the temperature
-  have h : ∀ m ≤ n, ∑ t ∈ range m, ℓ t (x t) ≤
-      μ.mixLoss (∑ t ∈ range m, ℓ t) (lam (m - 1)) := by
-    intro m hm
-    induction m with
-    | zero => simp
-    | succ m ih =>
-      have hmono' : μ.mixLoss (∑ s ∈ range m, ℓ s) (lam (m - 1)) ≤
-          μ.mixLoss (∑ s ∈ range m, ℓ s) (lam m) :=
-        Measure.mixLoss_le_mixLoss_of_le (hlam0 _) (hmono (Nat.sub_le m 1))
-          (hexp (Nat.le_of_succ_le hm) (m - 1))
-      rw [sum_range_succ, Nat.add_sub_cancel]
-      linarith [ih (Nat.le_of_succ_le hm), hstep m hm]
-  exact h n le_rfl
+    rw [hx t ht]
+    exact (hℓ t ht).apply_integral_le_mixLoss (hℓc t ht) hV ((hac t).ae_le hμV)
+      (Measure.integrable_gibbs_of_integrable hμ (aemeasurable_sum_range hℓm ht.le) (hlam0 t) hc)
+      (hlam0 t) (inv_le_of_inv_le₀ hα (hlam t)) ((hℓm t ht).mono_ac (hac t))
 
 /-- **The regret of the Weighted Average Algorithm against random comparators**
 [Ora, Theorem 11.3, first bound]: under the hypotheses of `sum_apply_le_mixLoss_of_expConcaveOn`,
