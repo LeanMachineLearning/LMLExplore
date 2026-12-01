@@ -78,6 +78,9 @@ not unique, with C-tracking [DK19, Theorem 7]
 * `IdentTask.IsDeltaCorrect.charTime_mul_ofReal_log_le_expectedStoppingTime`: the lower bound
   `T*(θ) log (1 / (c δ)) ≤ E_θ[τ]` for `c ≥ 2.4`; for `c = 4` it is the form of
   [LS, Theorem 33.5].
+* `IdentTask.charTime_lt_liminf_expectedStoppingTime_div_log_of_designRate_lt`: where
+  `D* < 1 / T*(θ)`, for algorithms `δ`-correct when they stop,
+  `T*(θ) < liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`.
 
 ## References
 
@@ -270,6 +273,24 @@ theorem IsDeltaCorrect.charTime_mul_ofReal_log_le_expectedStoppingTime [Nonempty
     task.charTime θ * ENNReal.ofReal (Real.log (1 / (c * δ))) ≤
       expectedStoppingTime A (Environment.bandit (task.ν θ)) :=
   mul_ofReal_log_le_of_mul_klBer_le hc fun hδ ↦ hA.charTime_mul_le_expectedStoppingTime hδ hθ hi
+
+open Filter Topology in
+omit [DecidableEq α] in
+/-- **Where `D* < 1 / T*(θ)`, no algorithms attain the characteristic time** [EVR26, Note 41]. Let
+`A δ` be `δ`-correct when it stops for all small enough `δ > 0`, and let `i` be the only correct
+answer of the admissible model `θ`. If the rate of the designs `D*` of the laws of the arms at `θ`
+against those at the alternatives to `i` is smaller than `1 / T*(θ)`, then
+`T*(θ) < liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ)`. -/
+theorem charTime_lt_liminf_expectedStoppingTime_div_log_of_designRate_lt
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
+    (hθ : θ ∈ task.M) (hi : task.correct θ = {i})
+    (h : designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) <
+      ((task.charTime θ)⁻¹ : ℝ≥0∞)) :
+    task.charTime θ < liminf (fun δ ↦ expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) /
+      ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) := by
+  rw [← EReal.coe_toENNReal (designRate_nonneg _ _), EReal.coe_ennreal_lt_coe_ennreal_iff] at h
+  exact (ENNReal.lt_inv_iff_lt_inv.1 h).trans_le
+    (inv_toENNReal_designRate_le_liminf_expectedStoppingTime_div_log hA hθ hi)
 
 end IdentTask
 

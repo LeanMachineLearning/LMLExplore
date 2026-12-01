@@ -15,7 +15,8 @@ public import Mathlib.MeasureTheory.Measure.Real
 # Measures through their masses on points
 
 Facts about measures read off their masses on points: a measure that charges every point
-dominates every measure; on a countable additive monoid with an antidiagonal (such as `ℕ`), the
+dominates every measure, and, if there are at least two points, charges the complement of each
+point; on a countable additive monoid with an antidiagonal (such as `ℕ`), the
 law of the sum of the coordinates of a measure on pairs gives a point `s` the total mass of the
 pairs with sum `s`; and on a finite type, for a finite measure `ν`, `a ↦ p a / ν{a}` has
 `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with respect to `ν`, of total
@@ -25,6 +26,8 @@ pairs with sum `s`; and on a finite type, for a finite measure `ν`, `a ↦ p a 
 
 * `MeasureTheory.Measure.absolutelyContinuous_of_forall_singleton_pos`: every measure is absolutely
   continuous with respect to a measure that charges every point.
+* `MeasureTheory.measure_compl_singleton_ne_zero`: if there are at least two points, a measure that
+  charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
   `x.1 + x.2` is `∑ x ∈ antidiagonal s, μ {x}`.
 * `MeasureTheory.lintegral_ofReal_div_measureReal_le`,
@@ -59,6 +62,13 @@ theorem map_add_singleton_eq_sum_antidiagonal {M : Type*} [AddMonoid M] [HasAnti
 end MeasureTheory.Measure
 
 namespace MeasureTheory
+
+/-- On a type with at least two points, a measure that charges every point charges the complement of
+each point. -/
+theorem measure_compl_singleton_ne_zero {α : Type*} {_ : MeasurableSpace α} [Nontrivial α]
+    {μ : Measure α} (hμ : ∀ x, μ {x} ≠ 0) (a : α) : μ {a}ᶜ ≠ 0 := by
+  obtain ⟨b, hb⟩ := exists_ne a
+  exact fun h ↦ hμ b (measure_mono_null (by simpa using hb.symm) h)
 
 variable {α : Type*} [MeasurableSpace α] {ν : Measure α} [IsFiniteMeasure ν]
 
