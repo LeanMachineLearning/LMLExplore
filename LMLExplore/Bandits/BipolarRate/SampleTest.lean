@@ -27,7 +27,7 @@ that `a` is the worse arm, and the tests `D t s` control the two kinds of mistak
 The algorithms that bet on the observations of `a` until the product of the bets reaches a level
 (`LMLExplore.Bandits.blockBetAlgorithm`), and those that force a number of pulls of `a` and then
 test the sample of each size against countably many pieces of `Λ`
-(`LMLExplore.Bandits.exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_iInf`),
+(`exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_iInf_bipolarRate`),
 are of this form.
 
 ## Main definitions
@@ -36,8 +36,8 @@ are of this form.
   `b` at round `t` if the observations of `a` so far, padded by `x₀`, lie in `D t s`, with `s` the
   number of pulls of `a`, and plays `a` otherwise.
 * `LMLExplore.Bandits.forcedTest g T`: the test sets that pass at round `t` the samples of size
-  `s ≥ g t` that lie in `T s`, so that the algorithm pulls `a` at least `g t` times before round
-  `t + 1`.
+  `s ≥ g t` that lie in `T s`, so that the algorithm plays `a` at round `t` whenever `a` has been
+  pulled fewer than `g t` times.
 
 ## Main statements
 
@@ -50,10 +50,10 @@ are of this form.
 * `Learning.IsAlgEnvSeq.measure_action_preimage_compl_sampleTestAlgorithm_le`: along a run on the
   bandit `ν`, round `t` plays an arm other than `a` with probability at most the probability that
   a sequence of i.i.d. observations of `ν a` lies in some test set `D t s`.
-* `Learning.IsAlgEnvSeq.lintegral_pullCount_sampleTestAlgorithm_le`: along a run on the bandit
-  `κ` of the algorithm with the test sets `forcedTest g T`, for a monotone `g`, the arm `a` is
-  pulled before round `n` at most `⌈g n⌉₊ + ∑_{s < n} P(x ∉ T s)` times in expectation, for a
-  sequence `x` of i.i.d. observations of `κ a`.
+* `Learning.IsAlgEnvSeq.lintegral_pullCount_sampleTestAlgorithm_forcedTest_le`: along a run on
+  the bandit `κ` of the algorithm with the test sets `forcedTest g T`, for a monotone `g`, the arm
+  `a` is pulled before round `n` at most `⌈g n⌉₊ + ∑_{s < n} P(x ∉ T s)` times in expectation, for
+  a sequence `x` of i.i.d. observations of `κ a`.
 
 ## Implementation notes
 
@@ -111,9 +111,9 @@ private lemma nextAction_sampleTestAlgorithm (a b : α) (x₀ : 𝓧) (D : ℕ �
 
 /-! ### Forced pulls followed by tests -/
 
-/-- The test sets of the algorithms that force `g t` pulls of the informative arm before round `t`
-and then test a sample of size `s` with `T s`: a sample of size `s` passes at round `t` if
-`g t ≤ s` and it lies in `T s`. -/
+/-- The test sets of the algorithms that play the informative arm at round `t` while it has been
+pulled fewer than `g t` times, and then test a sample of size `s` with `T s`: a sample of size `s`
+passes at round `t` if `g t ≤ s` and it lies in `T s`. -/
 def forcedTest (g : ℕ → ℝ) (T : ℕ → Set (ℕ → 𝓧)) (t s : ℕ) : Set (ℕ → 𝓧) :=
   {x | g t ≤ s ∧ x ∈ T s}
 
@@ -236,8 +236,8 @@ measurable set that depends only on the first `s` terms of a sequence. Along a r
 been pulled `s ≥ g t` times and its observations lie in `T s`, and plays `a` otherwise, the
 expected number of pulls of `a` before round `n` is at most `⌈g n⌉₊` plus the sum over `s < n` of
 the probabilities that a sequence of i.i.d. observations of `κ a` fails the test `T s`. -/
-theorem lintegral_pullCount_sampleTestAlgorithm_le [IsProbabilityMeasure P] {κ : Kernel α 𝓧}
-    [IsMarkovKernel κ] {g : ℕ → ℝ} (hg : Monotone g) {T : ℕ → Set (ℕ → 𝓧)}
+theorem lintegral_pullCount_sampleTestAlgorithm_forcedTest_le [IsProbabilityMeasure P]
+    {κ : Kernel α 𝓧} [IsMarkovKernel κ] {g : ℕ → ℝ} (hg : Monotone g) {T : ℕ → Set (ℕ → 𝓧)}
     (hT : ∀ s, MeasurableSet (T s)) (hTdep : ∀ s, DependsOn (· ∈ T s) (Set.Iio s))
     {hD : ∀ t s, MeasurableSet (forcedTest g T t s)}
     (h : IsAlgEnvSeq O A Y (sampleTestAlgorithm a b x₀ (forcedTest g T) hD)

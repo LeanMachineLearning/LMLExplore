@@ -56,7 +56,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `integral_sub_pullCount_le_add_tsum`: if `P(A t ≠ a) ≤ f t` from round `t₀` on, for a summable
   nonnegative `f`, then `n - E[T_a(n)] ≤ t₀ + ∑' t, f t` for every `n`.
 * `lintegral_pullCount_eq_ofReal_integral`: the expected number of pulls is the same whether
-  computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`.
+  computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`;
+  `integral_pullCount_le_toReal`: a finite bound on the first gives a bound on the second.
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
 * `exists_ne_integral_pullCount_le`: for every arm `a₁`, some other arm is pulled at most
   `n / (Fintype.card α - 1)` times in expectation before `n`.
@@ -346,6 +347,14 @@ theorem lintegral_pullCount_eq_ofReal_integral [IsFiniteMeasure P] (hA : ∀ t, 
     .of_bound (by fun_prop) n (ae_of_all _ fun ω ↦ by simpa using pullCount_le a n ω)
   rw [ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun _ ↦ Nat.cast_nonneg _)]
   simp
+
+/-- A finite bound on the expected number of pulls of `a` before `n`, computed as a lower Lebesgue
+integral in `ℝ≥0∞`, bounds the Bochner integral in `ℝ` by its real part. -/
+theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) {a : α}
+    {n : ℕ} {r : ℝ≥0∞} (h : ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ r) (hr : r ≠ ∞) :
+    ∫ ω, (pullCount A a n ω : ℝ) ∂P ≤ r.toReal := by
+  rw [lintegral_pullCount_eq_ofReal_integral hA] at h
+  exact (ENNReal.ofReal_le_iff_le_toReal hr).1 h
 
 /-- The integral of `f` over a measurable set `B` is the sum of its integrals over the
 intersections of `B` with the events that the action of round `n` is `p.1` and that `p.1` was
