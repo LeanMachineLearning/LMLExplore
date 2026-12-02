@@ -9,6 +9,7 @@ public import LMLExplore.OnlineLearning.Portfolio.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
 /-!
 # Cover's universal portfolio
@@ -58,7 +59,9 @@ with real-valued integrals.
 (`Finset.sum_div_sum_le_sup'_div`), and so does
 `portfolioWealth_div_portfolioWealth_universalPortfolio_le`.
 The form `portfolioWealth_le_mul_portfolioWealth_universalPortfolio` with a constant `C` needs no
-assumption on the prior, and it is the form that bounds the regret through the method of types.
+hypothesis on the vanishing of the moments of the prior, unlike
+`portfolioWealth_div_portfolioWealth_universalPortfolio_le`, and it is the form that bounds the
+regret through the method of types.
 
 ## References
 
@@ -104,21 +107,14 @@ lemma universalPortfolio_congr {w' : ℕ → α → ℝ} (h : ∀ s < t, w s = w
   funext a
   simp_rw [universalPortfolio_apply, hW]
 
-/-- A continuous function bounded on the simplex is integrable under a finite prior concentrated
-on the simplex. -/
-private lemma integrable_of_continuous_of_abs_le [IsFiniteMeasure F]
-    (hF : ∀ᵐ u ∂F, u ∈ simplex α) {f : (α → ℝ) → ℝ} (hf : Continuous f) {B : ℝ}
-    (hB : ∀ u ∈ simplex α, |f u| ≤ B) : Integrable f F :=
-  .of_bound hf.aestronglyMeasurable B (hF.mono fun u hu ↦ (Real.norm_eq_abs _).trans_le (hB u hu))
-
 /-- Under a finite prior concentrated on the simplex and on market vectors with nonnegative
 coordinates, the coordinate `a` of the constantly rebalanced portfolios times their wealths is
 integrable. -/
 private lemma integrable_apply_mul_portfolioWealth_const [IsFiniteMeasure F]
     (hF : ∀ᵐ u ∂F, u ∈ simplex α) (hw : ∀ s < t, 0 ≤ w s) (a : α) :
     Integrable (fun u ↦ u a * portfolioWealth w (fun _ ↦ u) t) F := by
-  refine integrable_of_continuous_of_abs_le hF
-    ((continuous_apply a).mul (continuous_portfolioWealth_const w t))
+  refine integrable_of_ae_mem_of_abs_le
+    ((continuous_apply a).mul (continuous_portfolioWealth_const w t)).aestronglyMeasurable hF
     (B := ∏ s ∈ range t, ∑ a, w s a) fun u hu ↦ ?_
   have hW := portfolioWealth_nonneg hw fun _ _ ↦ simplex_subset_nonneg hu
   rw [abs_mul, abs_of_nonneg hW, abs_of_nonneg ((simplex_subset_Icc hu).1 a)]
@@ -129,7 +125,8 @@ private lemma integrable_apply_mul_portfolioWealth_const [IsFiniteMeasure F]
 coordinates, the wealth of the constantly rebalanced portfolios is integrable. -/
 private lemma integrable_portfolioWealth_const [IsFiniteMeasure F] (hF : ∀ᵐ u ∂F, u ∈ simplex α)
     (hw : ∀ s < t, 0 ≤ w s) : Integrable (fun u ↦ portfolioWealth w (fun _ ↦ u) t) F := by
-  refine integrable_of_continuous_of_abs_le hF (continuous_portfolioWealth_const w t)
+  refine integrable_of_ae_mem_of_abs_le (continuous_portfolioWealth_const w t).aestronglyMeasurable
+    hF
     (B := ∏ s ∈ range t, ∑ a, w s a) fun u hu ↦ ?_
   rw [abs_of_nonneg (portfolioWealth_nonneg hw fun _ _ ↦ simplex_subset_nonneg hu)]
   exact portfolioWealth_le_prod_sum hw fun _ _ ↦ hu
@@ -205,14 +202,16 @@ theorem integral_portfolioWealth_const_eq_sum [IsFiniteMeasure F] (hF : ∀ᵐ u
     (w : ℕ → α → ℝ) (n : ℕ) :
     ∫ u, portfolioWealth w (fun _ ↦ u) n ∂F =
       ∑ j : Fin n → α, (∏ t : Fin n, w t (j t)) * ∫ v, ∏ t, v (j t) ∂F := by
+  have hint (j : Fin n → α) : Integrable (fun v : α → ℝ ↦ ∏ t, v (j t)) F :=
+    integrable_of_ae_mem_of_abs_le (by fun_prop : Continuous _).aestronglyMeasurable hF (B := 1)
+      fun v hv ↦ by
+        rw [abs_prod]
+        exact prod_le_one₀ (fun _ _ ↦ abs_nonneg _) fun t _ ↦ by
+          rw [abs_of_nonneg ((simplex_subset_Icc hv).1 (j t))]
+          exact (simplex_subset_Icc hv).2 (j t)
   simp_rw [portfolioWealth_const_eq_sum]
-  rw [integral_finsetSum _ fun j _ ↦ (integrable_of_continuous_of_abs_le hF (by fun_prop)
-    (B := 1) fun v hv ↦ ?_).const_mul _]
-  · simp_rw [integral_const_mul]
-  · rw [abs_prod]
-    exact prod_le_one₀ (fun _ _ ↦ abs_nonneg _) fun t _ ↦ by
-      rw [abs_of_nonneg ((simplex_subset_Icc hv).1 (j t))]
-      exact (simplex_subset_Icc hv).2 (j t)
+  rw [integral_finsetSum _ fun j _ ↦ (hint j).const_mul _]
+  simp_rw [integral_const_mul]
 
 /-- **The wealth of a constantly rebalanced portfolio against that of the universal portfolio**:
 under a probability measure `F` concentrated on the simplex and on market vectors with nonnegative

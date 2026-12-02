@@ -41,10 +41,10 @@ The wealth of a constantly rebalanced portfolio expands into a sum over the sequ
 
 ## Main statements
 
-* `dotProduct_pos_of_mem_simplex`: the gain of a portfolio on a market vector with positive
-  coordinates is positive.
 * `portfolioWealth_nonneg`, `portfolioWealth_le_prod_sum`: the wealth of portfolios in the simplex
   lies between `0` and `∏ t < n, ∑ a, w t a`.
+* `portfolioWealth_pos`: the wealth of portfolios in the simplex on market vectors with positive
+  coordinates is positive.
 * `log_portfolioWealth`, `regret_neg_log_dotProduct`: the logarithm of a positive wealth and the
   regret against a constantly rebalanced portfolio.
 * `portfolioWealth_const_eq_sum`: the wealth of a constantly rebalanced portfolio as a sum over the
@@ -98,16 +98,14 @@ lemma portfolioWealth_nonneg (hw : ∀ t < n, 0 ≤ w t) (hx : ∀ t < n, 0 ≤ 
     0 ≤ portfolioWealth w x n :=
   prod_nonneg fun t ht ↦ dotProduct_nonneg_of_nonneg (hw t (mem_range.1 ht)) (hx t (mem_range.1 ht))
 
-/-- The gain `v ⬝ᵥ y` of a portfolio `y` in the simplex on a market vector `v` with positive
-coordinates is positive. -/
-lemma dotProduct_pos_of_mem_simplex {v y : α → ℝ} (hv : ∀ a, 0 < v a) (hy : y ∈ simplex α) :
-    0 < v ⬝ᵥ y := by
-  rw [dotProduct_comm, dotProduct]
-  exact sum_mul_pos_of_mem_simplex hy hv
+/-- The wealth of portfolios in the simplex on market vectors with positive coordinates is
+positive. -/
+lemma portfolioWealth_pos (hw : ∀ t < n, ∀ a, 0 < w t a) (hx : ∀ t < n, x t ∈ simplex α) :
+    0 < portfolioWealth w x n :=
+  prod_pos fun t ht ↦ dotProduct_pos_of_mem_simplex (hw t (mem_range.1 ht)) (hx t (mem_range.1 ht))
 
 /-- The wealth of portfolios in the simplex on market vectors with nonnegative coordinates is at
-most `∏ t < n, ∑ a, w t a`, the wealth of the investor who would put everything on the best stock
-of each round. -/
+most `∏ t < n, ∑ a, w t a`. -/
 lemma portfolioWealth_le_prod_sum (hw : ∀ t < n, 0 ≤ w t) (hx : ∀ t < n, x t ∈ simplex α) :
     portfolioWealth w x n ≤ ∏ t ∈ range n, ∑ a, w t a := by
   refine prod_le_prod₀ (fun t ht ↦ dotProduct_nonneg_of_nonneg (hw t (mem_range.1 ht))

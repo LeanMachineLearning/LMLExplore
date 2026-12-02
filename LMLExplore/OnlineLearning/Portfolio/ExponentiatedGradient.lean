@@ -102,12 +102,8 @@ theorem log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone (hη : ∀ t,
   have hpos (t : ℕ) (ht : t < n) {y : α → ℝ} (hy : y ∈ simplex α) : 0 < w t ⬝ᵥ y :=
     dotProduct_pos_of_mem_simplex (hw t ht) hy
   have hg (t : ℕ) (ht : t < n) (a : α) : 0 ≤ g t a ∧ g t a ≤ r := by
-    have hle : w t a ≤ r * (w t ⬝ᵥ x t) :=
-      calc w t a = ∑ b, w t a * x t b := by
-            rw [← mul_sum, (mem_simplex_iff.1 (hxS t ht)).2, mul_one]
-        _ ≤ ∑ b, r * w t b * x t b := sum_le_sum fun b _ ↦
-          mul_le_mul_of_nonneg_right (hr t ht a b) ((simplex_subset_Icc (hxS t ht)).1 b)
-        _ = r * (w t ⬝ᵥ x t) := by simp only [dotProduct, mul_sum, mul_assoc]
+    have hle : w t a ≤ (r • w t) ⬝ᵥ x t := le_dotProduct_of_mem_simplex (hr t ht a) (hxS t ht)
+    rw [smul_dotProduct, smul_eq_mul] at hle
     have := div_le_iff₀ (hpos t ht (hxS t ht)) |>.2 hle
     have := div_nonneg (hw t ht a).le (hpos t ht (hxS t ht)).le
     constructor <;> simp only [g] <;> linarith
@@ -115,24 +111,17 @@ theorem log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone (hη : ∀ t,
   have h := softmax_regret_le_of_antitone hη hη_anti (fun t ht a ↦ (hg t ht a).1) hu
   have hsm (t : ℕ) (ht : t ∈ range n) : softmax (-(η t • ∑ s ∈ range t, g s)) = x t :=
     (hxs t (mem_range.1 ht)).symm
-  have hlin : ∑ t ∈ range n, (∑ b, softmax (-(η t • ∑ s ∈ range t, g s)) b * g t b -
-      ∑ b, u b * g t b) = ∑ t ∈ range n, (∑ b, x t b * g t b - ∑ b, u b * g t b) :=
-    sum_congr rfl fun t ht ↦ by rw [hsm t ht]
-  have hstab : ∑ t ∈ range n, η t / 2 * ∑ b, softmax (-(η t • ∑ s ∈ range t, g s)) b * g t b ^ 2 =
-      ∑ t ∈ range n, η t / 2 * ∑ b, x t b * g t b ^ 2 :=
-    sum_congr rfl fun t ht ↦ by rw [hsm t ht]
-  rw [hlin, hstab] at h
   refine le_trans ?_ (h.trans (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_)))
   · -- each round of the regret is at most the linear regret
-    have hW {y : ℕ → α → ℝ} (hy : ∀ t < n, y t ∈ simplex α) : portfolioWealth w y n ≠ 0 := by
-      rw [portfolioWealth_def]
-      exact prod_ne_zero_iff.2 fun t ht ↦ (hpos t (mem_range.1 ht) (hy t (mem_range.1 ht))).ne'
-    rw [log_portfolioWealth (hW fun _ _ ↦ hu), log_portfolioWealth (hW hxS), ← sum_sub_distrib]
-    exact sum_le_sum fun t ht ↦ log_dotProduct_sub_log_dotProduct_le (hw t (mem_range.1 ht))
-      (hxS t (mem_range.1 ht)) hu r
+    rw [log_portfolioWealth (portfolioWealth_pos hw fun _ _ ↦ hu).ne',
+      log_portfolioWealth (portfolioWealth_pos hw hxS).ne', ← sum_sub_distrib]
+    exact sum_le_sum fun t ht ↦ by
+      rw [hsm t ht]
+      exact log_dotProduct_sub_log_dotProduct_le (hw t (mem_range.1 ht)) (hxS t (mem_range.1 ht))
+        hu r
   · -- the local norms are at most `r ^ 2`
     have hxt := hxS t (mem_range.1 ht)
-    rw [mul_div_right_comm]
+    rw [hsm t ht, mul_div_right_comm]
     refine mul_le_mul_of_nonneg_left ?_ (div_nonneg (hη t).le zero_le_two)
     calc ∑ b, x t b * g t b ^ 2 ≤ ∑ b, x t b * r ^ 2 := sum_le_sum fun b _ ↦
           mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (hg t (mem_range.1 ht) b).1

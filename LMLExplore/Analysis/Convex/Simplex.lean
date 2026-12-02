@@ -74,6 +74,9 @@ supported distributions, not a subset of `α → ℝ`.
   `w a c a ≤ (∑ b, (c b)⁻¹)⁻¹`, and the vector proportional to `c⁻¹`
   (`LMLExplore.inv_div_sum_inv_mem_simplex`) is the only one with `w a c a` at least this value
   for all `a`: it is the unique maximizer of `w ↦ min_a w a c a` on the simplex.
+* `LMLExplore.dotProduct_pos_of_mem_simplex`, `LMLExplore.le_dotProduct_of_mem_simplex`: an
+  average `v ⬝ᵥ y` with weights `y` of the simplex is positive if the values `v` are, and at least
+  every lower bound of the values.
 * `LMLExplore.le_sum_ceil_mul_of_mem_simplex`, `LMLExplore.sum_ceil_mul_le_of_mem_simplex`: for
   a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has between `m`
   and `m + k` samples in total, with `k` the cardinality of `α`.
@@ -385,6 +388,20 @@ lemma sum_mul_pos_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a) :
   obtain ⟨a, -, ha⟩ := Finset.exists_ne_zero_of_sum_ne_zero (hw.2.trans_ne one_ne_zero)
   exact Finset.sum_pos' (fun b _ ↦ mul_nonneg (hw.1 b) (hc b).le)
     ⟨a, Finset.mem_univ a, mul_pos ((hw.1 a).lt_of_ne' ha) (hc a)⟩
+
+/-- The pairing `v ⬝ᵥ y` of a vector `v` with positive entries and a vector `y` of the simplex is
+positive. -/
+lemma dotProduct_pos_of_mem_simplex {v y : α → ℝ} (hv : ∀ a, 0 < v a) (hy : y ∈ simplex α) :
+    0 < v ⬝ᵥ y := by
+  rw [dotProduct_comm, dotProduct]
+  exact sum_mul_pos_of_mem_simplex hy hv
+
+/-- An average `v ⬝ᵥ y` with weights `y` of the simplex of values `v` at least `c` is at least
+`c`. -/
+lemma le_dotProduct_of_mem_simplex {v y : α → ℝ} {c : ℝ} (hv : ∀ a, c ≤ v a)
+    (hy : y ∈ simplex α) : c ≤ v ⬝ᵥ y :=
+  calc c = ∑ a, c * y a := by rw [← Finset.mul_sum, hy.2, mul_one]
+    _ ≤ v ⬝ᵥ y := Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_right (hv a) (hy.1 a)
 
 /-- For a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has at least
 `m` samples in total. -/
