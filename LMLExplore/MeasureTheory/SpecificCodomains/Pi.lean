@@ -17,7 +17,7 @@ dot product with a fixed vector commutes with the integral, as every coordinate 
 
 ## Main statements
 
-* `MeasureTheory.integral_dotProduct`: `(∫ x, f x ∂μ) ⬝ᵥ v = ∫ x, f x ⬝ᵥ v ∂μ`.
+* `MeasureTheory.integral_dotProduct`: `∫ x, f x ⬝ᵥ v ∂μ = (∫ x, f x ∂μ) ⬝ᵥ v`.
 -/
 
 public section
@@ -30,10 +30,10 @@ variable {X ι 𝕜 : Type*} {mX : MeasurableSpace X} {μ : Measure X} [Fintype 
 /-- The dot product with a fixed vector commutes with the integral of an integrable function valued
 in `ι → 𝕜`, for a finite type `ι`. -/
 lemma integral_dotProduct (hf : Integrable f μ) (v : ι → 𝕜) :
-    (∫ x, f x ∂μ) ⬝ᵥ v = ∫ x, f x ⬝ᵥ v ∂μ := by
+    ∫ x, f x ⬝ᵥ v ∂μ = (∫ x, f x ∂μ) ⬝ᵥ v := by
   have hfi (i : ι) : Integrable (f · i) μ := hf.eval i
   simp only [dotProduct, eval_integral hfi]
   rw [integral_finsetSum _ fun i _ ↦ (hfi i).mul_const (v i)]
-  exact Finset.sum_congr rfl fun i _ ↦ (integral_mul_const (v i) _).symm
+  exact Finset.sum_congr rfl fun i _ ↦ integral_mul_const (v i) _
 
 end MeasureTheory

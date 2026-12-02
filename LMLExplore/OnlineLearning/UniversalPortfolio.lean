@@ -188,7 +188,7 @@ theorem portfolioWealth_eq_integral [IsProbabilityMeasure F] (hF : ∀ᵐ u ∂F
   | succ n ih =>
     rw [portfolioWealth_succ, ih (fun t ht ↦ hw t (by omega)) (fun t ht ↦ hx t (by omega)),
       hx n (by omega), smul_dotProduct, smul_eq_mul,
-      integral_dotProduct (integrable_portfolioWealth_const_smul hF w n)]
+      ← integral_dotProduct (integrable_portfolioWealth_const_smul hF w n)]
     simp_rw [portfolioWealth_succ, smul_dotProduct, smul_eq_mul]
     rcases eq_or_ne (∫ u, portfolioWealth w (fun _ ↦ u) n ∂F) 0 with h | h
     · -- the wealths after `n` rounds vanish almost surely, and so do those after `n + 1` rounds
@@ -296,13 +296,13 @@ lemma run_universalPortfolio_mem_simplex [IsFiniteMeasure F] (hF : ∀ᵐ u ∂F
   · -- the coordinates are means of nonnegative functions
     intro a
     refine le_of_le_of_eq ?_ (dotProduct_single_one _ a)
-    rw [smul_dotProduct, integral_dotProduct hint, smul_eq_mul]
+    rw [smul_dotProduct, ← integral_dotProduct hint, smul_eq_mul]
     refine mul_nonneg (inv_nonneg.2 (integral_nonneg_of_ae hW)) (integral_nonneg_of_ae ?_)
     filter_upwards [hF, hW] with u hu hWu
     rw [smul_dotProduct, dotProduct_single_one, smul_eq_mul]
     exact mul_nonneg hWu (simplex_subset_nonneg hu a)
   · -- the coordinates of the weighted portfolios sum to the weight
-    rw [← dotProduct_one, smul_dotProduct, integral_dotProduct hint, smul_eq_mul,
+    rw [← dotProduct_one, smul_dotProduct, ← integral_dotProduct hint, smul_eq_mul,
       integral_congr_ae (f := fun u ↦ (portfolioWealth w (fun _ ↦ u) t • u) ⬝ᵥ 1)
         (g := fun u ↦ portfolioWealth w (fun _ ↦ u) t), inv_mul_cancel₀ h]
     filter_upwards [hF] with u hu
