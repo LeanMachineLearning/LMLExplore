@@ -50,8 +50,7 @@ least `g t` times and its observations pass the tests, and plays `a` otherwise, 
   `a` beyond the first `g n` happens at a sample size whose sample fails the tests, so
   `E_κ[N_a(n)]` is at most `g n` plus the expected number of sample sizes that fail. By
   Hoeffding's inequality, the test `k` fails at the sample size `s` with a summable probability
-  (`ProbabilityTheory.measure_sum_seqBlock_lt_le`,
-  `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_ne_top`), and the sample sizes `N k` are chosen
+  (`ProbabilityTheory.tsum_measure_sum_seqBlock_lt_ne_top`), and the sample sizes `N k` are chosen
   so that the total over `k` and `s ≥ N k` is at most `1`
   (`LMLExplore.Bandits.tsum_measure_not_passesBlockTests_le`,
   `ENNReal.exists_tsum_tsum_nat_add_lt`).
