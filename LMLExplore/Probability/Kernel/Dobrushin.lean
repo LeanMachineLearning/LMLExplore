@@ -24,11 +24,14 @@ contraction rate of `κ` in total variation and for the oscillation of functions
 * `tvDist (κ ∘ₘ μ) (κ ∘ₘ ν) ≤ δ(κ) * tvDist μ ν` for finite measures of the same mass;
 * `osc (κ f) ≤ δ(κ) * osc f` for bounded measurable functions, where `osc f = sup f - inf f`.
 
-It is submultiplicative, `δ(η ∘ₖ κ) ≤ δ(η) * δ(κ)`, and the Doeblin minorization `φ ≤ κ x` for
-every `x` gives `δ(κ) ≤ 1 - φ univ`. When the target space is finite, `δ(κ)` is one minus the
-infimum of the overlaps `∑ z, min (κ x {z}) (κ y {z})` of two rows of the transition matrix, so
-that, for a finite source space too, `δ(κ) < 1` exactly when any two states reach a common state
-in one step.
+Consequently, the joint law `μ ⊗ₘ κ` of a point `x` drawn from a probability measure `μ` and of a
+draw from `κ x` is within `2 * δ(κ)` of the product of its marginals.
+
+The Dobrushin coefficient is submultiplicative, `δ(η ∘ₖ κ) ≤ δ(η) * δ(κ)`, and the Doeblin
+minorization `φ ≤ κ x` for every `x` gives `δ(κ) ≤ 1 - φ univ`. When the target space is finite,
+`δ(κ)` is one minus the infimum of the overlaps `∑ z, min (κ x {z}) (κ y {z})` of two rows of the
+transition matrix, so that, for a finite source space too, `δ(κ) < 1` exactly when any two states
+reach a common state in one step.
 
 A Markov kernel `κ : Kernel α α` on a nonempty space with `δ(κ ^ m) < 1` for some `m` has a
 unique invariant probability measure `π`, and `tvDist ((κ ^ n) x) π ≤ 2 * δ(κ ^ m) ^ (n / m)`
@@ -47,6 +50,9 @@ and the span contraction of the Bellman operators of Markov decision processes a
 ## Main statements
 
 * `MeasureTheory.tvDist_comp_right_le_dobrushinCoeff_mul`: the contraction in total variation.
+* `MeasureTheory.tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff`: decoupling, the joint law
+  `μ ⊗ₘ κ` of a probability measure `μ` and a Markov kernel `κ` is within `2 * δ(κ)` of the
+  product `μ.prod (κ ∘ₘ μ)` of its marginals.
 * `ProbabilityTheory.Kernel.orderUnitOsc_integralCLM_le`: the contraction of the oscillation of
   bounded measurable functions, and
   `ProbabilityTheory.Kernel.abs_integral_sub_integral_le_dobrushinCoeff_mul` its pointwise form.
@@ -135,6 +141,13 @@ lemma dobrushinCoeff_le_iff [IsMarkovKernel κ] {c : ℝ} (hc : 0 ≤ c) :
 lemma dobrushinCoeff_le_one [IsMarkovKernel κ] : dobrushinCoeff κ ≤ 1 :=
   dobrushinCoeff_le zero_le_one fun x y ↦ by simpa using tvDist_le_two (μ := κ x) (ν := κ y)
 
+/-- Precomposing a Markov kernel with a measurable map does not increase its Dobrushin
+coefficient. -/
+lemma dobrushinCoeff_comap_le [IsMarkovKernel κ] {f : γ → α} (hf : Measurable f) :
+    dobrushinCoeff (κ.comap f hf) ≤ dobrushinCoeff κ :=
+  dobrushinCoeff_le (dobrushinCoeff_nonneg κ) fun x y ↦ by
+    simpa only [comap_apply] using tvDist_le_two_mul_dobrushinCoeff (κ := κ) (f x) (f y)
+
 /-- The masses that a Markov kernel gives to an event from two starting points differ by at most
 its Dobrushin coefficient. -/
 lemma abs_measureReal_sub_measureReal_le_dobrushinCoeff [IsMarkovKernel κ] (x y : α) {s : Set β}
@@ -205,6 +218,20 @@ theorem tvDist_comp_right_le_two_mul_dobrushinCoeff [IsProbabilityMeasure μ]
   have h := tvDist_le_two (μ := μ) (ν := ν)
   have := tvDist_comp_right_le_dobrushinCoeff_mul (by simp) κ (μ := μ) (ν := ν)
   nlinarith [dobrushinCoeff_nonneg κ]
+
+/-- **Decoupling through a Markov kernel**: for a probability measure `μ` and a Markov kernel `κ`,
+the joint law `μ ⊗ₘ κ` is within `2 * δ(κ)` in total variation of the product
+`μ.prod (κ ∘ₘ μ)` of its marginals. -/
+theorem tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff [IsProbabilityMeasure μ]
+    (κ : Kernel α β) [IsMarkovKernel κ] :
+    tvDist (μ ⊗ₘ κ) (μ.prod (κ ∘ₘ μ)) ≤ 2 * dobrushinCoeff κ := by
+  rw [← Measure.compProd_const]
+  -- each `κ x = κ ∘ₘ dirac x` is within `2 * δ(κ)` of the mixture `κ ∘ₘ μ`
+  have h := tvDist_compProd_right_le (μ := μ) (κ := κ) (η := Kernel.const α (κ ∘ₘ μ))
+    (ε := 2 * dobrushinCoeff κ) (ae_of_all _ fun x ↦ by
+      rw [Kernel.const_apply, ← Measure.dirac_bind κ.measurable x]
+      exact tvDist_comp_right_le_two_mul_dobrushinCoeff κ)
+  simpa using h
 
 end MeasureTheory
 
