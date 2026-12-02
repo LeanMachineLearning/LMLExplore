@@ -11,6 +11,7 @@ public import LMLExplore.SequentialLearning.SumRewards
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Basic
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+import LMLExplore.SequentialLearning.Algorithm
 
 /-!
 # Algorithms that test the observations of one arm
@@ -42,6 +43,13 @@ transferred to every run through the laws of the actions
   `T t`, and `a` otherwise.
 * `LMLExplore.Bandits.ArrayModel.action_ae_all_eq_ite_armTest`: in the array model, the same with
   the first entries of the row of `a` in place of the observations of `a`.
+  `LMLExplore.Bandits.ArrayModel.action_ae_all_eq_ite_armTest_padSeq`: the same for a test that
+  reads the observations of `a` padded into a sequence, through a predicate on the first terms of
+  the row of `a`.
+* `Learning.IsAlgEnvSeq.measure_action_preimage_compl_armTestAlgorithm_le`: along a run on the
+  bandit `ν`, round `t` plays an arm other than `a` with probability at most the probability,
+  under i.i.d. observations of `ν a`, of any measurable set of sequences that contains those whose
+  first terms pass the test `T t`.
 
 ## Implementation notes
 
@@ -146,4 +154,57 @@ theorem action_ae_all_eq_ite_armTest (ν : Kernel α 𝓧) [IsMarkovKernel ν] :
     ν).action_ae_all_eq_ite_armTest] with ω hω n
   rw [hω n, funext (armObs_action_reward _ a n ω)]
 
+open Classical in
+/-- **The run lemma of `armTestAlgorithm` in the array model, for padded tests.** For a test that
+reads the observations of `a`, padded by `x₀` into a sequence, through a measurable predicate
+`P t s` that depends only on the first `s` terms of the sequence: under the array measure of `ν`,
+almost surely, every round `n` plays `b` if the row of `a` satisfies `P n N_a(n)`, with `N_a(n)`
+the number of pulls of `a` before round `n`, and `a` otherwise. -/
+theorem action_ae_all_eq_ite_armTest_padSeq {P : ℕ → ℕ → (ℕ → 𝓧) → Prop}
+    (hP : ∀ t s {x x' : ℕ → 𝓧}, (∀ i < s, x i = x' i) → (P t s x ↔ P t s x'))
+    (hPm : ∀ t s, Measurable (P t s)) (ν : Kernel α 𝓧) [IsMarkovKernel ν] :
+    ∀ᵐ ω ∂arrayMeasure ν, ∀ n,
+      action (armTestAlgorithm a b x₀ (fun t s y ↦ P t s (padSeq x₀ y))
+        fun t s ↦ (hPm t s).comp (measurable_padSeq x₀ s)) n ω =
+      if P n (pullCount (action (armTestAlgorithm a b x₀ (fun t s y ↦ P t s (padSeq x₀ y))
+        fun t s ↦ (hPm t s).comp (measurable_padSeq x₀ s))) a n ω) (fun i ↦ ω.2 i a)
+        then b else a := by
+  filter_upwards [action_ae_all_eq_ite_armTest ν] with ω hω n
+  rw [hω n]
+  exact if_congr (hP _ _ fun i hi ↦ padSeq_of_lt x₀ _ hi) rfl rfl
+
 end LMLExplore.Bandits.ArrayModel
+
+namespace Learning.IsAlgEnvSeq
+
+open LMLExplore LMLExplore.Bandits
+
+variable {α 𝓧 Ω : Type*} [MeasurableSpace α] [DecidableEq α] [Countable α]
+  [StandardBorelSpace α] {m𝓧 : MeasurableSpace 𝓧} {mΩ : MeasurableSpace Ω}
+  {T : (t s : ℕ) → (Fin s → 𝓧) → Prop} {hT : ∀ t s, Measurable (T t s)} {a b : α} {x₀ : 𝓧}
+  {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓧} {P : Measure Ω} [IsProbabilityMeasure P]
+
+/-- **The rounds that do not play the tested arm.** Along a run of `armTestAlgorithm` on the bandit
+`ν`, round `t` plays an arm other than `a` with probability at most the probability, under i.i.d.
+observations of `ν a`, of any measurable set `S` that contains every sequence whose first `s` terms
+pass the test `T t`, for some `s`. -/
+theorem measure_action_preimage_compl_armTestAlgorithm_le {ν : Kernel α 𝓧} [IsMarkovKernel ν]
+    (h : IsAlgEnvSeq O A Y (armTestAlgorithm a b x₀ T hT) (Environment.bandit ν) P) (t : ℕ)
+    {S : Set (ℕ → 𝓧)} (hS : MeasurableSet S) (hTS : ∀ s (x : ℕ → 𝓧), T t s (fun i ↦ x i) → x ∈ S) :
+    P (A t ⁻¹' {a}ᶜ) ≤ Measure.infinitePi (fun _ ↦ ν a) S := by
+  have : Nonempty α := ⟨a⟩
+  have hA := ArrayModel.isAlgEnvSeq_bandit (armTestAlgorithm a b x₀ T hT) ν
+  have hrow := _root_.Bandits.ArrayModel.hasLaw_row_arrayMeasure ν a
+  -- pass to the array model, where the actions are functions of the row of `a`
+  rw [h.measure_action_preimage _ (measurableSet_singleton a).compl,
+    ← hA.measure_action_preimage _ (measurableSet_singleton a).compl, ← hrow.map_eq,
+    Measure.map_apply_of_aemeasurable hrow.aemeasurable hS]
+  refine measure_mono_ae ?_
+  filter_upwards [ArrayModel.action_ae_all_eq_ite_armTest ν] with ω hω hne
+  rw [Set.mem_preimage, hω t] at hne
+  split_ifs at hne with hr
+  · rw [Set.mem_preimage]
+    exact hTS _ _ hr
+  · simp at hne
+
+end Learning.IsAlgEnvSeq

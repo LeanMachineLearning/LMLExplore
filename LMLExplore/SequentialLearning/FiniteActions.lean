@@ -54,6 +54,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `integral_pullCount_eq_sum`: `E[T_a(n)] = ∑_{t < n} P(A t = a)`, and
   `lintegral_pullCount_eq_sum`, its form in `ℝ≥0∞`.
 * `sum_probReal_preimage_compl_eq_sub_integral_pullCount`: `∑_{t < n} P(A t ≠ a) = n - E[T_a(n)]`.
+* `integral_sub_pullCount_le_add_tsum`: if `P(A t ≠ a) ≤ f t` for every `t ≥ t₀`, with `f`
+  nonnegative and summable, then `E[n - T_a(n)] ≤ t₀ + ∑' t, f t` for every `n`.
 * `lintegral_pullCount_eq_ofReal_integral`: the expected number of pulls is the same whether
   computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`.
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
@@ -92,18 +94,6 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
 
-/-- If every round before `n` that plays arm `a` does so after fewer than `L` previous pulls of `a`,
-then `a` is pulled at most `L` times before `n`. -/
-lemma pullCount_le_of_forall_lt_imp {L : ℕ} (h : ∀ t < n, A t ω = a → pullCount A a t ω < L) :
-    pullCount A a n ω ≤ L := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [pullCount_add_one]
-    split_ifs with hn
-    · exact h n n.lt_succ_self hn
-    · simpa using ih fun t ht ↦ h t (ht.trans n.lt_succ_self)
-
 /-- If every round `t < n` that plays arm `a` does so after fewer than `g t` previous pulls of `a`,
 or after a number of previous pulls that satisfies `p`, with `g` monotone, then `a` is pulled at
 most `g n` times plus the number of `s < n` that satisfy `p` before round `n`. -/
@@ -128,6 +118,13 @@ lemma pullCount_le_add_card_filter {g : ℕ → ℕ} (hg : Monotone g) {p : ℕ 
         omega
     · rw [add_zero]
       exact ih.trans (by omega)
+
+/-- If every round before `n` that plays arm `a` does so after fewer than `L` previous pulls of `a`,
+then `a` is pulled at most `L` times before `n`. -/
+lemma pullCount_le_of_forall_lt_imp {L : ℕ} (h : ∀ t < n, A t ω = a → pullCount A a t ω < L) :
+    pullCount A a n ω ≤ L := by
+  simpa using pullCount_le_add_card_filter (g := fun _ ↦ L) (p := fun _ ↦ False) monotone_const
+    fun t ht hta ↦ Or.inl (h t ht hta)
 
 /-- The number of pulls of arm `a` before round `t` depends only on the actions of the rounds before
 `t`. -/
@@ -319,6 +316,30 @@ theorem sum_probReal_preimage_compl_eq_sub_integral_pullCount [IsProbabilityMeas
   rw [integral_pullCount_eq_sum hA]
   simp_rw [Set.preimage_compl, probReal_compl_eq_one_sub (hA _ (measurableSet_singleton a))]
   simp
+
+/-- If every round `t ≥ t₀` plays an arm other than `a` with probability at most `f t`, for a
+nonnegative summable `f`, then the expected number of rounds before `n` that do not play `a` is at
+most `t₀ + ∑' t, f t`, for every `n`. -/
+theorem integral_sub_pullCount_le_add_tsum [IsProbabilityMeasure P] (hA : ∀ t, Measurable (A t))
+    (a : α) {f : ℕ → ℝ} (hf0 : ∀ t, 0 ≤ f t) (hf : Summable f) {t₀ : ℕ}
+    (h : ∀ t, t₀ ≤ t → P.real (A t ⁻¹' {a}ᶜ) ≤ f t) (n : ℕ) :
+    ∫ ω, ((n : ℝ) - pullCount A a n ω) ∂P ≤ t₀ + ∑' t, f t := by
+  rw [integral_sub (integrable_const _) (integrable_pullCount hA a n)]
+  simp only [integral_const, probReal_univ, one_smul]
+  rw [← sum_probReal_preimage_compl_eq_sub_integral_pullCount hA]
+  -- each round before `t₀` contributes at most `1`, and each later round `t` at most `f t`
+  calc ∑ t ∈ range n, P.real (A t ⁻¹' {a}ᶜ)
+      ≤ ∑ t ∈ range n, ((if t < t₀ then (1 : ℝ) else 0) + f t) := by
+        refine sum_le_sum fun t _ ↦ ?_
+        split_ifs with ht
+        · exact measureReal_le_one.trans (le_add_of_nonneg_right (hf0 t))
+        · rw [zero_add]
+          exact h t (not_lt.1 ht)
+    _ ≤ t₀ + ∑' t, f t := by
+        rw [sum_add_distrib, sum_boole]
+        gcongr
+        · exact_mod_cast (card_le_card fun t ht ↦ by simp at ht ⊢; omega).trans_eq (card_range t₀)
+        · exact hf.sum_le_tsum _ fun t _ ↦ hf0 t
 
 /-- The expected number of pulls of `a` before `n` is the same whether computed as a lower Lebesgue
 integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`. -/

@@ -10,7 +10,7 @@ public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
-# Ratios to `n` of near-linear sequences, and the geometric weights `2⁻¹ ^ (n + 1)`
+# Ratios to `n` of near-linear sequences, the geometric weights `2⁻¹ ^ (n + 1)`, and tails of series
 
 A real sequence `u` that stays within a fixed distance `c` of the linear sequence `n ↦ n w`
 satisfies `u n / n → w`. Numbers of pulls of bandit algorithms that track static proportions `w`
@@ -25,6 +25,10 @@ terms among the first `n`.
   first `n` natural numbers satisfies `(n / m) / n → 1 / m` (both sides are `0` when `m = 0`).
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
   they weight a countable mixture, for instance of e-variables.
+* `ENNReal.exists_tsum_tsum_nat_add_lt`: for countably many series `f k` in `ℝ≥0∞` with finite
+  sums and `ε ≠ 0`, there are starting indices `N k` with `∑' k, ∑' s, f k (s + N k) < ε`: a
+  countable family of events, each with a summable sequence of probabilities, considered only from
+  a starting index on, fails a finite expected number of times.
 -/
 
 public section
@@ -73,5 +77,18 @@ namespace ENNReal
 /-- The geometric weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`. -/
 theorem tsum_geometric_two_add_one : ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ (n + 1) = 1 := by
   simp [ENNReal.tsum_geometric_add_one, ENNReal.inv_mul_cancel]
+
+/-- **Tails of countably many series.** For countably many series `f k` in `ℝ≥0∞` with finite sums
+and `ε ≠ 0`, there are starting indices `N k` such that the sum over `k` of the tails
+`∑' s, f k (s + N k)` is less than `ε`. -/
+theorem exists_tsum_tsum_nat_add_lt {ι : Type*} [Countable ι] (f : ι → ℕ → ℝ≥0∞)
+    (hf : ∀ k, ∑' s, f k s ≠ ∞) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
+    ∃ N : ι → ℕ, ∑' k, ∑' s, f k (s + N k) < ε := by
+  -- a positive budget `δ k` for each series, of sum less than `ε`
+  obtain ⟨δ, hδ, hδε⟩ := exists_pos_sum_of_countable' hε ι
+  -- the tail of the series `k` is below `δ k` from some starting index on
+  choose N hN using fun k ↦
+    ((tendsto_sum_nat_add (f k) (hf k)).eventually (gt_mem_nhds (hδ k))).exists
+  exact ⟨N, (tsum_le_tsum fun k ↦ (hN k).le).trans_lt hδε⟩
 
 end ENNReal

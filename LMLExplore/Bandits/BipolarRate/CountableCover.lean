@@ -9,6 +9,8 @@ public import LMLExplore.Bandits.TestAlgorithm
 public import LMLExplore.EValues.BipolarRate.CountableCover
 public import LMLExplore.Probability.ProductMeasure.Blocks
 import Mathlib.Analysis.PSeries
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Basic
 import LMLExplore.Data.EReal.Operations
@@ -16,7 +18,6 @@ import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.SequentialLearning.FiniteActions
-import LMLExplore.Topology.Algebra.InfiniteSum.ENNReal
 
 /-!
 # Algorithms that attain the bipolar rate along countable covers
@@ -49,7 +50,8 @@ least `g t` times and its observations pass the tests, and plays `a` otherwise, 
   `a` beyond the first `g n` happens at a sample size whose sample fails the tests, so
   `E_κ[N_a(n)]` is at most `g n` plus the expected number of sample sizes that fail. By
   Hoeffding's inequality, the test `k` fails at the sample size `s` with a summable probability
-  (`ProbabilityTheory.tsum_measure_sum_seqBlock_lt_ne_top`), and the sample sizes `N k` are chosen
+  (`ProbabilityTheory.measure_sum_seqBlock_lt_le`,
+  `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_ne_top`), and the sample sizes `N k` are chosen
   so that the total over `k` and `s ≥ N k` is at most `1`
   (`LMLExplore.Bandits.tsum_measure_not_passesBlockTests_le`,
   `ENNReal.exists_tsum_tsum_nat_add_lt`).
@@ -92,8 +94,10 @@ truncates the bets to make them bounded. Here the bets of `ProbabilityTheory.exi
 are already bounded, the schedule is given by the sample sizes `N k` from which each test is run,
 chosen from the summability of the probabilities of failure only, and the forced number of pulls is
 `⌈q log (t + 1) / θ⌉`. The bounds are proved in LML's array model, where the observations of `a`
-are the first entries of its row (`LMLExplore.Bandits.ArrayModel.action_ae_all_eq_ite_armTest`),
-and transferred to every run through the laws of the actions.
+are the first entries of its row
+(`LMLExplore.Bandits.ArrayModel.action_ae_all_eq_ite_armTest_padSeq`), and transferred to every run
+through the laws of the actions
+(`Learning.IsAlgEnvSeq.measure_action_preimage_compl_armTestAlgorithm_le`).
 
 ## References
 
@@ -211,23 +215,6 @@ variable {α 𝓧 Ω : Type*} [MeasurableSpace α] [DecidableEq α] [Countable �
   {hv : ∀ k, Measurable (v k)} {N : ℕ → ℕ} {θ : ℝ} {g : ℕ → ℕ} {a b : α} {x₀ : 𝓧}
   {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓧} {P : Measure Ω} [IsProbabilityMeasure P]
 
-open Classical in
-/-- In the array model, almost surely, every round `n` plays `b` if `a` has been pulled at least
-`g n` times and the first `N_a(n)` entries of the row of `a` pass the block tests, and `a`
-otherwise. -/
-private lemma ae_action_eq_ite_row [Nonempty α] (ν : Kernel α 𝓧) [IsMarkovKernel ν] :
-    ∀ᵐ ω ∂Bandits.ArrayModel.arrayMeasure ν, ∀ n,
-      Bandits.ArrayModel.action (blockTestsAlgorithm a b x₀ hv N θ g) n ω =
-        if g n ≤ pullCount (Bandits.ArrayModel.action (blockTestsAlgorithm a b x₀ hv N θ g)) a n ω ∧
-          PassesBlockTests m v N θ
-            (pullCount (Bandits.ArrayModel.action (blockTestsAlgorithm a b x₀ hv N θ g)) a n ω)
-            (fun i ↦ ω.2 i a) then b else a := by
-  rw [blockTestsAlgorithm_def]
-  filter_upwards [ArrayModel.action_ae_all_eq_ite_armTest ν] with ω hω n
-  rw [hω n]
-  exact ite_congr (propext (and_congr_right fun _ ↦
-    passesBlockTests_congr fun i hi ↦ padSeq_of_lt x₀ _ hi)) (fun _ ↦ rfl) fun _ ↦ rfl
-
 /-- **The pulls of the informative arm at `κ`.** For `a ≠ b` and a monotone `g`, along a run of
 `blockTestsAlgorithm` on the bandit `κ`, the expected number of pulls of `a` before round `n` is at
 most `g n` plus the sum over `s < n` of the probabilities that `s` i.i.d. observations of `κ a`
@@ -256,8 +243,13 @@ theorem lintegral_pullCount_blockTestsAlgorithm_le {κ : Kernel α 𝓧} [IsMark
       ≤ ∫⁻ ω, ((g n : ℝ≥0∞) + ∑ s ∈ range n, (E s).indicator 1 ω)
           ∂Bandits.ArrayModel.arrayMeasure κ := by
         refine lintegral_mono_ae ?_
-        filter_upwards [ae_action_eq_ite_row (a := a) (b := b) (x₀ := x₀) (hv := hv) (N := N)
-          (θ := θ) (g := g) κ] with ω hω
+        filter_upwards [ArrayModel.action_ae_all_eq_ite_armTest_padSeq (a := a) (b := b) (x₀ := x₀)
+          (P := fun t s x ↦ g t ≤ s ∧ PassesBlockTests m v N θ s x)
+          (fun _ _ _ _ h ↦ and_congr_right fun _ ↦ passesBlockTests_congr h)
+          (fun _ s ↦ measurable_const.and
+            (measurableSet_setOfPred.1 (measurableSet_passesBlockTests hv s))) κ] with ω hω
+        -- `blockTestsAlgorithm` is `armTestAlgorithm` with this test
+        rw [← blockTestsAlgorithm_def a b x₀ hv N θ g] at hω
         -- every pull of `a` beyond the first `g n` is made at a sample size whose sample fails
         -- the tests
         have hle := pullCount_le_add_card_filter (A := Bandits.ArrayModel.action _) (ω := ω)
@@ -290,9 +282,6 @@ theorem measure_action_preimage_compl_blockTestsAlgorithm_le {ν : Kernel α �
     (hνv : ∫⁻ x, ENNReal.ofReal (exp (v k x)) ∂Measure.pi (fun _ : Fin (m k) ↦ ν a) ≤ 1)
     {t : ℕ} (ht : N k ≤ g t) :
     P (A t ⁻¹' {a}ᶜ) ≤ ENNReal.ofReal (exp (-(g t * θ))) := by
-  have : Nonempty α := ⟨a⟩
-  have hA := ArrayModel.isAlgEnvSeq_bandit (blockTestsAlgorithm a b x₀ hv N θ g) ν
-  have hrow := Bandits.ArrayModel.hasLaw_row_arrayMeasure ν a
   have hV : Measurable fun y ↦ ENNReal.ofReal (exp (v k y)) :=
     ENNReal.measurable_ofReal.comp (measurable_exp.comp (hv k))
   set c := ENNReal.ofReal (exp (g t * θ))
@@ -301,23 +290,20 @@ theorem measure_action_preimage_compl_blockTestsAlgorithm_le {ν : Kernel α �
     simp only [Set.ofPred_exists]
     exact MeasurableSet.iUnion fun j ↦ measurableSet_le measurable_const
       (measurable_seqBlockProd hV j)
-  rw [h.measure_action_preimage _ (measurableSet_singleton a).compl,
-    ← hA.measure_action_preimage _ (measurableSet_singleton a).compl]
-  -- playing another arm needs the product of the bets of the test `k` on the row of `a` to reach
-  -- `c`, which has probability at most `c⁻¹` by Ville's inequality
-  refine (measure_mono_ae ?_).trans ((Measure.map_apply_of_aemeasurable hrow.aemeasurable hS).symm
-    |>.trans_le ?_)
-  · filter_upwards [ae_action_eq_ite_row (a := a) (b := b) (x₀ := x₀) (hv := hv) (N := N)
-      (θ := θ) (g := g) ν] with ω hω hne
-    rw [Set.mem_preimage, hω t] at hne
-    split_ifs at hne with hc
-    · obtain ⟨hgs, hpass⟩ := hc
-      rw [Set.mem_preimage, Set.mem_ofPred_eq]
-      exact ⟨_, (ENNReal.ofReal_le_ofReal (exp_le_exp.2 ((mul_le_mul_of_nonneg_right
-        (Nat.cast_le.2 hgs) hθ).trans (hpass k (ht.trans hgs))))).trans_eq
-        (seqBlockProd_ofReal_exp (v k) _ _).symm⟩
-    · simp at hne
-  · rw [hrow.map_eq, exp_neg, ENNReal.ofReal_inv_of_pos (exp_pos _)]
+  rw [blockTestsAlgorithm_def] at h
+  -- playing another arm needs the product of the bets of the test `k` on the observations of `a`
+  -- to reach `c`, which has probability at most `c⁻¹` by Ville's inequality
+  refine (h.measure_action_preimage_compl_armTestAlgorithm_le t hS fun s x hx ↦ ?_).trans ?_
+  · obtain ⟨hgs, hpass⟩ := hx
+    have hpass' := (passesBlockTests_congr fun i hi ↦ padSeq_of_lt x₀ _ hi).1 hpass
+    -- the sum of `v k` over the blocks among the first `s ≥ g t` terms is at least `g t θ`
+    have hsum : g t * θ ≤ ∑ j ∈ range (s / m k), v k (seqBlock (m k) j x) :=
+      (mul_le_mul_of_nonneg_right (Nat.cast_le.2 hgs) hθ).trans (hpass' k (ht.trans hgs))
+    rw [Set.mem_ofPred_eq]
+    refine ⟨s / m k, ?_⟩
+    rw [seqBlockProd_ofReal_exp]
+    exact ENNReal.ofReal_le_ofReal (exp_le_exp.2 hsum)
+  · rw [exp_neg, ENNReal.ofReal_inv_of_pos (exp_pos _)]
     exact measure_exists_le_seqBlockProd_le (ν a) hV hνv c
 
 end Learning.IsAlgEnvSeq
@@ -352,9 +338,7 @@ theorem exists_integral_pullCount_le_mul_log_and_exists_integral_sub_pullCount_l
   obtain ⟨hSΛ, hθS⟩ := lt_iSup_iff.1 hS
   have hθk (k : ℕ) : (θ : EReal) < bipolarRate (κ a) (S k) := hθS.trans_le (iInf_le _ k)
   have hc0 : 0 < c := by nlinarith
-  set q := (1 + c * θ) / 2 with hq
-  have hq1 : 1 < q := by linarith
-  have hqθ : q < c * θ := by linarith
+  obtain ⟨q, hq1, hqθ⟩ := exists_between hcθ
   -- Step 2: a bounded bet `exp (v k)` on blocks of `m k` observations against each piece `S k`
   choose m hm v hv hvC hvS hmv using fun k ↦ exists_bounded_bet (κ a) (hθk k)
   -- Step 3: the sample sizes `N k` from which the test `k` is run, so that at `κ` the tests fail
@@ -381,11 +365,7 @@ theorem exists_integral_pullCount_le_mul_log_and_exists_integral_sub_pullCount_l
   refine ⟨blockTestsAlgorithm a b x₀ hv N θ g, ?_, fun ν hν _ ↦ ?_⟩
   · -- Step 5: at `κ`, `E[N_a(n)] ≤ g n + 1 ≤ (q / θ) log (n + 1) + 2`, with `q / θ < c`
     have hrc : q / θ < c := (div_lt_iff₀ hθ0).2 hqθ
-    have hlog := ((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop
-      (sub_pos.2 hrc)).eventually_ge_atTop (q / θ * log 2 + 2)
-    filter_upwards [hlog, eventually_ge_atTop 1] with n hn hn1
-    simp only [Function.comp_apply] at hn
-    have hn1' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
+    filter_upwards [eventually_mul_log_add_one_add_lt_mul_log hrc 2] with n hn
     have hle := ((IT.isAlgEnvSeq_trajMeasure (blockTestsAlgorithm a b x₀ hv N θ g)
       (Environment.bandit κ)).lintegral_pullCount_blockTestsAlgorithm_le hab.symm hg n).trans
       (add_le_add le_rfl (hfail n))
@@ -395,13 +375,9 @@ theorem exists_integral_pullCount_le_mul_log_and_exists_integral_sub_pullCount_l
     have hgn : (g n : ℝ) ≤ q / θ * log (n + 1) + 1 := by
       rw [div_mul_eq_mul_div]
       exact (Nat.ceil_lt_add_one (hlog0 n)).le
-    have hlog2 : log (n + 1) ≤ log n + log 2 := by
-      rw [← log_mul (by linarith) two_ne_zero]
-      exact log_le_log (by positivity) (by linarith)
-    have hr0 : 0 ≤ q / θ := div_nonneg (by linarith) hθ0.le
     calc _ ≤ (g n : ℝ) + 1 := hle
-      _ ≤ q / θ * (log n + log 2) + 2 := by nlinarith
-      _ ≤ c * log n := by nlinarith
+      _ ≤ q / θ * log (n + 1) + 2 := by linarith
+      _ ≤ c * log n := hn.le
   · -- Step 6: at `ν ∈ Λ`, with `ν a` in the piece `S k`, every round `t` from the first one with
     -- `N k ≤ g t` on plays another arm with probability at most `(t + 1) ^ (-q)`
     have hνa : ν a ∈ ⋃ k, S k := by
@@ -414,31 +390,17 @@ theorem exists_integral_pullCount_le_mul_log_and_exists_integral_sub_pullCount_l
         ((tendsto_log_atTop.comp (tendsto_atTop_add_const_right _ 1
           tendsto_natCast_atTop_atTop)).const_mul_atTop (by linarith)).atTop_div_const hθ0
       exact eventually_atTop.1 ((tendsto_nat_ceil_atTop.comp hgt).eventually_ge_atTop (N k))
-    have hsum : Summable fun t : ℕ ↦ ((t + 1 : ℝ) ^ q)⁻¹ := by
-      exact_mod_cast (summable_nat_add_iff 1).2 (Real.summable_nat_rpow_inv.2 hq1)
-    refine ⟨t₀ + ∑' t : ℕ, ((t + 1 : ℝ) ^ q)⁻¹, fun n ↦ ?_⟩
-    rw [integral_sub (integrable_const _) (integrable_pullCount IT.measurable_action a n)]
-    simp only [integral_const, probReal_univ, one_smul]
-    rw [← sum_probReal_preimage_compl_eq_sub_integral_pullCount IT.measurable_action]
-    have hround (t : ℕ) : (trajMeasure (blockTestsAlgorithm a b x₀ hv N θ g)
-        (Environment.bandit ν)).real (IT.action t ⁻¹' {a}ᶜ) ≤
-        (if t < t₀ then 1 else 0) + ((t + 1 : ℝ) ^ q)⁻¹ := by
-      split_ifs with ht
-      · exact measureReal_le_one.trans (le_add_of_nonneg_right (by positivity))
-      rw [zero_add, measureReal_def]
-      refine ENNReal.toReal_le_of_le_ofReal (by positivity)
-        (((IT.isAlgEnvSeq_trajMeasure (blockTestsAlgorithm a b x₀ hv N θ g)
-          (Environment.bandit ν)).measure_action_preimage_compl_blockTestsAlgorithm_le hθ0.le hνv
-          (ht₀ t (not_lt.1 ht))).trans (ENNReal.ofReal_le_ofReal ?_))
-      -- `exp (-(g t θ)) ≤ exp (-(q log (t + 1))) = (t + 1) ^ (-q)`
-      rw [rpow_def_of_pos (by positivity), ← exp_neg, mul_comm (log _)]
-      exact exp_le_exp.2 (neg_le_neg (hgq t))
-    calc _ ≤ ∑ t ∈ range n, ((if t < t₀ then (1 : ℝ) else 0) + ((t + 1 : ℝ) ^ q)⁻¹) :=
-          sum_le_sum fun t _ ↦ hround t
-      _ ≤ t₀ + ∑' t : ℕ, ((t + 1 : ℝ) ^ q)⁻¹ := by
-          rw [sum_add_distrib, sum_boole]
-          gcongr
-          · exact_mod_cast (card_le_card fun t ht ↦ by simp at ht ⊢; omega).trans_eq (card_range t₀)
-          · exact hsum.sum_le_tsum _ fun t _ ↦ by positivity
+    refine ⟨t₀ + ∑' t : ℕ, ((t + 1 : ℝ) ^ q)⁻¹, integral_sub_pullCount_le_add_tsum
+      IT.measurable_action a (f := fun t : ℕ ↦ ((t + 1 : ℝ) ^ q)⁻¹) (fun t ↦ by positivity)
+      (by exact_mod_cast (summable_nat_add_iff 1).2 (Real.summable_nat_rpow_inv.2 hq1))
+      (fun t ht ↦ ?_)⟩
+    rw [measureReal_def]
+    refine ENNReal.toReal_le_of_le_ofReal (by positivity)
+      (((IT.isAlgEnvSeq_trajMeasure (blockTestsAlgorithm a b x₀ hv N θ g)
+        (Environment.bandit ν)).measure_action_preimage_compl_blockTestsAlgorithm_le hθ0.le hνv
+        (ht₀ t ht)).trans (ENNReal.ofReal_le_ofReal ?_))
+    -- `exp (-(g t θ)) ≤ exp (-(q log (t + 1))) = (t + 1) ^ (-q)`
+    rw [rpow_def_of_pos (by positivity), ← exp_neg, mul_comm (log _)]
+    exact exp_le_exp.2 (neg_le_neg (hgq t))
 
 end LMLExplore.Bandits
