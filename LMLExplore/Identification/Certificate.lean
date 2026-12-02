@@ -7,9 +7,11 @@ module
 
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.TransportationCost
+public import Statlib.EValues.EVariable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
+import LMLExplore.EValues.EVariable
 import LMLExplore.Identification.Task.DesignRate.Basic
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.HittingTime
@@ -29,7 +31,8 @@ Here the sampling rule `alg` is fixed, a process is a function of the history
 `E ⟨n, h⟩`), and `E` is an *e-process for the alternatives to `i` along `alg`* if it is measurable
 and, at every stopping rule `S` (a measurable set of histories, the algorithm stopping at the
 first history in `S`), its expectation on the event that the rule stops is at most `1` under the
-law of the stopped history at every alternative to `i`
+law of the stopped history at every alternative to `i`: `E` is an e-variable
+(`ProbabilityTheory.IsEVar`) for these laws, restricted to the event that the rule stops
 (`LMLExplore.Identification.IdentTask.IsAltEProcess`).
 
 * **Validity.** Whatever the stopping rule and the output rule, on every admissible model with a
@@ -39,10 +42,11 @@ law of the stopped history at every alternative to `i`
   answer ever reaches `(J - 1) / δ` is at most `δ` (Ville's inequality). The level is valid
   post hoc: at every stopping time, for all levels simultaneously.
 * **The converse in expectation.** No sampling rule makes an e-process grow faster than the
-  pure exploration game allows: at a stopping rule that stops almost surely at the model `θ`,
-  `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]`, where `D(θ, ¬i)` is the value of the game of the answer `i`,
-  at most `1 / T*(θ)` when `i` is correct. So the reported level satisfies
-  `E_θ[log (1 / δ̂)] ≤ E_θ[τ] / T*(θ) + log 2 + 1` at a model with the single correct answer `j`:
+  pure exploration game allows: when the answer `i` has an alternative, at a stopping rule that
+  stops almost surely at the model `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]`, where `D(θ, ¬i)` is the
+  value of the game of the answer `i`, at most `1 / T*(θ)` when `i` is correct. So, with at least
+  two answers, the reported level satisfies `E_θ[log (1 / δ̂)] ≤ E_θ[τ] / T*(θ) + log 2 + 1` at an
+  admissible model with the single correct answer `j`, which has an alternative:
   in expected logarithm, the level certified at the budget `T` is not smaller than
   `exp (-T / T*(θ))` up to a constant factor, the rate of fixed-confidence identification.
 
@@ -60,8 +64,9 @@ In the namespace `LMLExplore.Identification`:
 ## Main statements
 
 * `IdentTask.IsAltEProcess.eintegral_log_le_answerValue_mul`: [EVR26, Note 39, Theorem 2] for an
-  e-process `E` for the alternatives to `i` and an identification algorithm that stops almost
-  surely at `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]` at the stopped history.
+  e-process `E` for the alternatives to an answer `i` that has an alternative, and an
+  identification algorithm that stops almost surely at `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]` at the
+  stopped history.
 * `IdentTask.IsCertificate.setLIntegral_histOutputMeasure_le`: [EVR26, Note 39, Theorem 1 (1)]
   the expectation of `E^î` on the event of stopping with a wrong answer is at most `J - 1`.
 * `IdentTask.IsCertificate.histOutputMeasure_certLevel_le`: [EVR26, Note 39, Theorem 1 (2)] the
@@ -69,8 +74,9 @@ In the namespace `LMLExplore.Identification`:
 * `IdentTask.IsCertificate.measure_exists_le_le`: [EVR26, Note 39, Theorem 1 (3)] along every run
   of the sampling rule, the probability that the e-process of some wrong answer ever reaches
   `(J - 1) / δ` is at most `δ`.
-* `IdentTask.IsCertificate.eintegral_log_inv_certLevel_le`: [EVR26, Note 39, Corollary 2.1] at a
-  model with the single correct answer `j` at which the algorithm stops almost surely,
+* `IdentTask.IsCertificate.eintegral_log_inv_certLevel_le`: [EVR26, Note 39, Corollary 2.1] with
+  at least two answers, at an admissible model with the single correct answer `j`, which has an
+  alternative, at which the algorithm stops almost surely,
   `E_θ[log (1 / δ̂)] ≤ E_θ[τ] / T*(θ) + log 2 + 1`.
 
 ## Implementation notes
@@ -112,38 +118,45 @@ variable (task : IdentTask α Θ ℐ 𝓨) (alg : Algorithm Unit α 𝓨)
 /-! ### E-processes for the alternatives -/
 
 /-- `E` is an **e-process for the alternatives to the answer `i`** along the sampling rule `alg`:
-`E` is a measurable function of the history (its value after `n` rounds at the history `h` is
-`E ⟨n, h⟩`) and, for every stopping rule `S` and every alternative `θ` to `i`, the expectation of
-`E` at the history stopped by `S`, on the event that `S` stops, is at most `1` under the bandit of
-`θ`. -/
-structure IsAltEProcess (i : ℐ) (E : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞) : Prop where
-  measurable : Measurable E
-  setLIntegral_le_one ⦃θ : Θ⦄ (hθ : θ ∈ task.alt i) ⦃S : Set (Σ n, Hist Unit α 𝓨 n)⦄
-    (hS : MeasurableSet S) :
-    ∫⁻ x in S, E x ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S ≤ 1
+`E` is a function of the history (its value after `n` rounds at the history `h` is `E ⟨n, h⟩`)
+and an e-variable for the laws of the history stopped by a stopping rule `S` under the bandit of
+an alternative `θ` to `i`, restricted to the event that `S` stops. -/
+def IsAltEProcess (i : ℐ) (E : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞) : Prop :=
+  IsEVar E {P | ∃ θ ∈ task.alt i, ∃ S, MeasurableSet S ∧
+    (stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S).restrict S = P}
 
-variable {task alg} {i : ℐ} {E F : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞}
+variable {task alg} {i : ℐ} {E : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞}
+
+lemma isAltEProcess_iff : task.IsAltEProcess alg i E ↔ IsEVar E {P | ∃ θ ∈ task.alt i, ∃ S,
+    MeasurableSet S ∧ (stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S).restrict S = P} :=
+  Iff.rfl
+
+lemma IsAltEProcess.measurable (hE : task.IsAltEProcess alg i E) : Measurable E :=
+  (isAltEProcess_iff.1 hE).measurable
+
+/-- An e-process for the alternatives to `i` is an e-variable for the law of the history stopped
+by a stopping rule `S` under the bandit of an alternative `θ` to `i`, restricted to the event that
+`S` stops. -/
+lemma IsAltEProcess.isEVar_restrict (hE : task.IsAltEProcess alg i E) {θ : Θ}
+    (hθ : θ ∈ task.alt i) {S : Set (Σ n, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
+    IsEVar E {(stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S).restrict S} := by
+  refine (isAltEProcess_iff.1 hE).anti_set ?_
+  exact Set.singleton_subset_iff.2 ⟨θ, hθ, S, hS, rfl⟩
+
+/-- For an e-process for the alternatives to `i`, every stopping rule `S` and every alternative `θ`
+to `i`, the expectation of `E` at the history stopped by `S`, on the event that `S` stops, is at
+most `1` under the bandit of `θ`. -/
+lemma IsAltEProcess.setLIntegral_le_one (hE : task.IsAltEProcess alg i E) {θ : Θ}
+    (hθ : θ ∈ task.alt i) {S : Set (Σ n, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
+    ∫⁻ x in S, E x ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S ≤ 1 :=
+  (hE.isEVar_restrict hθ hS).lintegral_le_one (Set.mem_singleton _)
 
 /-- The constant `1` is an e-process for the alternatives to every answer. -/
-lemma isAltEProcess_one : task.IsAltEProcess alg i 1 where
-  measurable := measurable_const
-  setLIntegral_le_one θ _ S _ := by
-    rw [Pi.one_def, setLIntegral_one]
-    exact prob_le_one
-
-/-- A combination `a E + b F` of two e-processes for the alternatives to `i` with `a + b ≤ 1` is
-an e-process for the alternatives to `i`. -/
-lemma IsAltEProcess.const_mul_add_const_mul (hE : task.IsAltEProcess alg i E)
-    (hF : task.IsAltEProcess alg i F) {a b : ℝ≥0∞} (hab : a + b ≤ 1) :
-    task.IsAltEProcess alg i fun x ↦ a * E x + b * F x where
-  measurable := (hE.measurable.const_mul a).add (hF.measurable.const_mul b)
-  setLIntegral_le_one θ hθ S hS := by
-    rw [lintegral_add_left (hE.measurable.const_mul a), lintegral_const_mul _ hE.measurable,
-      lintegral_const_mul _ hF.measurable]
-    calc a * ∫⁻ x in S, E x ∂_ + b * ∫⁻ x in S, F x ∂_ ≤ a * 1 + b * 1 := by
-          gcongr
-          exacts [hE.setLIntegral_le_one hθ hS, hF.setLIntegral_le_one hθ hS]
-    _ ≤ 1 := by rwa [mul_one, mul_one]
+lemma isAltEProcess_one : task.IsAltEProcess alg i 1 := by
+  refine isAltEProcess_iff.2 (isEVar_one ?_)
+  rintro _ ⟨θ, -, S, -, rfl⟩
+  rw [Measure.restrict_apply_univ]
+  exact prob_le_one
 
 section ConverseInExpectation
 
@@ -186,16 +199,13 @@ private lemma IsAltEProcess.eintegral_log_one_add_le (hE : task.IsAltEProcess A.
         ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet ≤
       task.answerValue θ i * (expectedStoppingTime A (Environment.bandit (task.ν θ)) : EReal) +
         Real.log 2 := by
-  -- `(1 + E) / 2` is an e-process for the alternatives to `i`
+  -- `(1 + E) / 2` is an e-process for the alternatives to `i`, a convex combination of `1` and `E`
   have hF : task.IsAltEProcess A.alg i fun x ↦ (1 + E x) / 2 := by
-    have h_eq : (fun x ↦ (1 + E x) / 2) =
-        fun x ↦ 1 / 2 * (1 : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞) x + 1 / 2 * E x := by
+    have h_eq : (fun x ↦ (1 + E x) / 2) = (2⁻¹ : ℝ≥0∞) • 1 + (2⁻¹ : ℝ≥0∞) • E := by
       ext x
-      rw [Pi.one_apply, mul_one, ENNReal.add_div]
-      congr 1
-      rw [one_div, ENNReal.div_eq_inv_mul]
+      simp [ENNReal.div_eq_inv_mul, mul_add]
     rw [h_eq]
-    exact isAltEProcess_one.const_mul_add_const_mul hE (ENNReal.add_halves 1).le
+    exact convex_isEVar _ isAltEProcess_one hE zero_le zero_le ENNReal.inv_two_add_inv_two
   -- `log (1 + E) = log ((1 + E) / 2) + log 2`
   have h_eq (x : Σ n, Hist Unit α 𝓨 n) :
       ENNReal.log (1 + E x) = ENNReal.log ((1 + E x) / 2) + Real.log 2 := by
@@ -376,17 +386,19 @@ theorem IsCertificate.histOutputMeasure_certLevel_le [MeasurableSingletonClass �
       exact zero_le
     have hmeas : Measurable fun p : (Σ n, Hist Unit α 𝓨 n) × ℐ ↦ E p.2 p.1 :=
       measurable_from_prod_countable_left fun i ↦ (hE i).measurable
-    have h := calc c * μ (T δ) = ∫⁻ _ in T δ, c ∂μ := (setLIntegral_const _ _).symm
-      _ ≤ ∫⁻ p in T δ, δ * E p.2 p.1 ∂μ :=
-        setLIntegral_mono (hmeas.const_mul δ) fun p hp ↦ (certLevel_le_iff hδ0 hδ1).1 hp.2.2
-      _ = δ * ∫⁻ p in T δ, E p.2 p.1 ∂μ := lintegral_const_mul δ hmeas
-      _ ≤ δ * c := by
-        gcongr
-        exact (lintegral_mono_set (s := T δ) (t := {p : (Σ n, Hist Unit α 𝓨 n) × ℐ |
-          p.1 ∈ A.stopSet ∧ p.2 ∉ task.correct θ}) fun p hp ↦ ⟨hp.1, hp.2.1⟩).trans
-          (hE.setLIntegral_histOutputMeasure_le hθ hne)
-      _ = c * δ := mul_comm _ _
-    exact (ENNReal.mul_le_mul_iff_right hc (ENNReal.natCast_ne_top _)).1 h
+    set W : Set ((Σ n, Hist Unit α 𝓨 n) × ℐ) := {p | p.1 ∈ A.stopSet ∧ p.2 ∉ task.correct θ}
+    -- on `T δ`, which is contained in `W`, the e-process of the output is at least `c / δ`
+    calc μ (T δ) ≤ μ.restrict W {p | c / δ ≤ E p.2 p.1} :=
+          (measure_mono (t := {p | c / δ ≤ E p.2 p.1} ∩ W) fun p (hp : p ∈ T δ) ↦
+            ⟨ENNReal.div_le_of_le_mul' ((certLevel_le_iff hδ0 hδ1).1 hp.2.2), hp.1, hp.2.1⟩).trans
+            (Measure.le_restrict_apply _ _)
+    _ ≤ (∫⁻ p, E p.2 p.1 ∂μ.restrict W) / (c / δ) :=
+          meas_ge_le_lintegral_div hmeas.aemeasurable (ENNReal.div_pos hc hδ1.ne_top).ne'
+            (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hδ0)
+    _ ≤ c / (c / δ) := by
+          gcongr
+          exact hE.setLIntegral_histOutputMeasure_le hθ hne
+    _ = δ := ENNReal.div_div_cancel hc (ENNReal.natCast_ne_top _)
   rcases eq_or_ne δ 0 with rfl | hδ0
   · -- the event at level `0` is contained in the events at all small positive levels
     refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
@@ -441,21 +453,28 @@ theorem IsCertificate.measure_exists_le_le {alg : Algorithm Unit α 𝓨}
       hi (mem_correct_of_card_sub_one_eq_zero hne hc i)
     rw [hS_empty, measure_empty]
     exact zero_le
-  -- Markov's inequality for the sum of the e-processes of the wrong answers
-  have h_markov : stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S * (c / δ) ≤ c := by
-    calc stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S * (c / δ)
-        = ∫⁻ _ in S, c / δ ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S := by
-          rw [setLIntegral_const, mul_comm]
-    _ ≤ ∫⁻ x in S, ∑ i ∈ s, E i x ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S := by
-          refine setLIntegral_mono (Finset.measurable_sum s fun i _ ↦ (hE i).measurable)
-            fun x ⟨i, hi, hix⟩ ↦ hix.trans ?_
-          exact single_le_sum (f := fun i ↦ E i x) (fun _ _ ↦ zero_le)
-            (mem_filter.2 ⟨mem_univ _, hi⟩)
-    _ ≤ #s := hE.setLIntegral_sum_le hθ hs hS
-    _ ≤ c := Nat.cast_le.2 (card_filter_notMem_correct_le hne)
-  calc stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S ≤ c / (c / δ) :=
-        (ENNReal.le_div_iff_mul_le (.inr hc) (.inr (ENNReal.natCast_ne_top _))).2 h_markov
-  _ = δ := ENNReal.div_div_cancel hc (ENNReal.natCast_ne_top _)
+  have hc_top : c ≠ ⊤ := ENNReal.natCast_ne_top _
+  -- the average `∑ i ∈ s, E i / c` of the e-processes of the wrong answers is an e-variable for
+  -- the law of the history stopped by `S`, restricted to the event that `S` stops
+  set ρ := (stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S).restrict S
+  have hF : IsEVar (fun x ↦ ∑ i ∈ s, c⁻¹ * E i x) {ρ} := by
+    refine isEVar_finsetSum_mul s
+      (fun i hi ↦ (hE i).isEVar_restrict (task.mem_alt_iff.2 ⟨hθ, hs i hi⟩) hS) ?_
+    rw [sum_const, nsmul_eq_mul, ← div_eq_mul_inv]
+    exact ENNReal.div_le_of_le_mul (by
+      rw [one_mul]
+      exact Nat.cast_le.2 (card_filter_notMem_correct_le hne))
+  -- Markov's inequality: on `S`, the average is at least `1 / δ`
+  calc stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S = ρ S :=
+        (Measure.restrict_apply_self _ _).symm
+  _ ≤ ρ {x | δ⁻¹ ≤ ∑ i ∈ s, c⁻¹ * E i x} := by
+        refine measure_mono fun x ⟨i, hi, hix⟩ ↦ ?_
+        calc δ⁻¹ = c⁻¹ * (c / δ) := by
+              rw [div_eq_mul_inv, ← mul_assoc, ENNReal.inv_mul_cancel hc hc_top, one_mul]
+        _ ≤ c⁻¹ * E i x := by gcongr
+        _ ≤ ∑ i ∈ s, c⁻¹ * E i x := single_le_sum (f := fun i ↦ c⁻¹ * E i x)
+              (fun _ _ ↦ zero_le) (mem_filter.2 ⟨mem_univ _, hi⟩)
+  _ ≤ δ := hF.measure_inv_le_le (Set.mem_singleton ρ) δ
 
 /-- At a model with the single correct answer `j` at which `A` stops almost surely, the sum of the
 e-processes of the other answers, divided by `J - 1`, has expectation at most `1` at the stopped
