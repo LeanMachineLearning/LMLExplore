@@ -28,7 +28,8 @@ import LMLExplore.Data.EReal.Inv
 * `ENNReal.neg_log_div_le_of_ofReal_exp_le`: for `0 < n`, if `exp (-(n r)) ≤ x`, then
   `-(log x) / n ≤ r`.
 * `ENNReal.toENNReal_log_le_div_add`: for `0 < r < ∞`, `(log a)⁺ ≤ a / r + (log r)⁺`.
-* `ENNReal.log_le_sub_one`: `log x ≤ x - 1` in `EReal`, for every `x : ℝ≥0∞`.
+* `ENNReal.log_le_sub_one`: `log x ≤ x - 1` in `EReal`, for every `x : ℝ≥0∞`, and
+  `ENNReal.log_one_add_le`: `log (1 + x) ≤ x`.
 * `ENNReal.toENNReal_log_pow`: the positive part of `log (x ^ n)` is `n` times that of `log x`.
 * `ENNReal.mul_log_add_mul_log_le_log`: the concavity of the logarithm on `ℝ≥0∞`,
   `s log x + t log y ≤ log (s x + t y)` for weights `s, t : ℝ≥0` of sum `1`.
@@ -138,6 +139,11 @@ lemma log_le_sub_one (x : ℝ≥0∞) : log x ≤ (x : EReal) - 1 := by
   rw [log_pos_real h0 htop, ← EReal.coe_ennreal_toReal htop, ← EReal.coe_one, ← EReal.coe_sub,
     EReal.coe_le_coe_iff]
   exact Real.log_le_sub_one_of_pos (ENNReal.toReal_pos h0 htop)
+
+/-- `log (1 + x) ≤ x` in `EReal`, for every `x : ℝ≥0∞`. -/
+lemma log_one_add_le (x : ℝ≥0∞) : log (1 + x) ≤ x := by
+  refine (log_le_sub_one (1 + x)).trans_eq ?_
+  rw [EReal.coe_ennreal_add, EReal.coe_ennreal_one, ← EReal.coe_one, EReal.add_sub_cancel_left]
 
 /-- The positive part of `log (x ^ n)` is `n` times the positive part of `log x`. -/
 lemma toENNReal_log_pow (x : ℝ≥0∞) (n : ℕ) : (log (x ^ n)).toENNReal = n * (log x).toENNReal := by
