@@ -1,0 +1,300 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
+public import Mathlib.Probability.Independence.Basic
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
+import LMLExplore.Probability.Moments.Bernstein
+import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen
+import Mathlib.Probability.Moments.Variance
+import TauCeti.Analysis.Real.Sqrt
+
+/-!
+# Least squares over a finite class
+
+Let `(X t, Y t)`, `t ∈ s`, be independent pairs of a covariate `X t` with law `ν` and a response
+`Y t ∈ [0, B]`, with the same regression function `f⋆`: the conditional expectation of `Y t`
+given `X t` is `f⋆ (X t)`. Let `f i`, for `i` in a finite type `ι`, be a class of functions with
+values in `[0, B]`, and `f (k ω)` a least-squares fit, which minimizes the empirical squared loss
+`∑ t ∈ s, (f i (X t) - Y t) ^ 2` over the class. Its excess risk is the squared distance
+`‖f (k ω) - f⋆‖²_{2, ν} = ∫ x, (f (k ω) x - f⋆ x) ^ 2 ∂ν` to the regression function, and with
+probability at least `1 - δ`,
+`‖f (k ω) - f⋆‖²_{2, ν} ≤ 3 ‖f i - f⋆‖²_{2, ν} + 20 B ^ 2 log (2 |ι| / δ) / |s|` for every `i`,
+that is, at most `3 ε_approx + 20 B ^ 2 log (2 |ι| / δ) / |s|` with the approximation error
+`ε_approx = min_i ‖f i - f⋆‖²_{2, ν}` of the class [AJKS, Lemma A.11]. This is the fast rate
+`1 / |s|` of least squares, against the rate `1 / √|s|` of a uniform deviation bound.
+
+The excess loss `z i t = (f i (X t) - Y t) ^ 2 - (f⋆ (X t) - Y t) ^ 2` of the function `f i` on
+the sample `t` has mean `u i = ‖f i - f⋆‖²_{2, ν}`, because the residual `Y t - f⋆ (X t)` is
+orthogonal to the functions of `X t`, and second moment at most `4 B ^ 2 u i`: its variance is
+small where its mean is. Bernstein's inequality
+(`ProbabilityTheory.iIndepFun.measureReal_sqrt_add_le_abs_sum_le_of_abs_le`) therefore bounds the
+deviation of `∑ t ∈ s, z i t` from `|s| u i` by `√(8 B ^ 2 u i |s| L) + 2 B ^ 2 L / 3`, with
+`L = log (2 |ι| / δ)`, for all `i` at once by a union bound. The fit has the smallest empirical
+excess loss, and solving the resulting inequality for its excess risk gives the bound.
+
+The statement requires no boundedness of `f⋆` beyond the one it inherits from `Y t`, and covers
+every least-squares fit, measurable or not. The sample is indexed by a `Finset` of any index
+type: the `n` i.i.d. tuples of `Measure.pi` are the case of `Finset.univ` in `Fin n`.
+
+## Main statements
+
+* `ProbabilityTheory.iIndepFun.measureReal_exists_three_mul_integral_sq_sub_add_lt_le`:
+  [AJKS, Lemma A.11] the excess risk of a least-squares fit over a finite class exceeds
+  `3 ‖f i - f⋆‖²_{2, ν} + 20 B ^ 2 log (2 |ι| / δ) / |s|` for some `i` with probability at most
+  `δ`.
+
+## References
+
+* [AJKS] A. Agarwal, N. Jiang, S. M. Kakade and W. Sun, *Reinforcement Learning: Theory and
+  Algorithms*, working draft of 27 June 2026, Lemma A.11.
+-/
+
+public section
+
+open MeasureTheory ProbabilityTheory Finset Real
+
+variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {m𝓧 : MeasurableSpace 𝓧} {μ : Measure Ω}
+  {ν : Measure 𝓧} {X : Ω → 𝓧} {Y : Ω → ℝ} {g fstar : 𝓧 → ℝ} {B : ℝ}
+
+/-! ### One sample -/
+
+/-- A regression function of a response with values in `[0, B]` takes values in `[0, B]` along
+the covariate, almost surely. -/
+private lemma ae_mem_Icc_comp_of_condExp_ae_eq [IsFiniteMeasure μ] (hX : Measurable X)
+    (hY : AEMeasurable Y μ) (hYB : ∀ᵐ ω ∂μ, Y ω ∈ Set.Icc 0 B)
+    (hreg : μ[Y | m𝓧.comap X] =ᵐ[μ] fstar ∘ X) : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B := by
+  filter_upwards [(convex_Icc 0 B).condExp_mem hX.comap_le (Integrable.of_mem_Icc 0 B hY hYB)
+    isClosed_Icc hYB, hreg] with ω h h'
+  rwa [h'] at h
+
+/-- The squared distance to the regression function, written along the covariate. -/
+private lemma integral_sq_sub_eq (hX : Measurable X) (hν : μ.map X = ν) (hg : Measurable g)
+    (hfstar : Measurable fstar) :
+    ∫ x, (g x - fstar x) ^ 2 ∂ν = ∫ ω, (g (X ω) - fstar (X ω)) ^ 2 ∂μ := by
+  rw [← hν, integral_map hX.aemeasurable (by fun_prop)]
+
+/-- The squared difference of two functions with values in `[0, B]` along the covariate lies in
+`[0, B ^ 2]`, almost surely. -/
+private lemma ae_sq_sub_mem_Icc (hgB : ∀ x, g x ∈ Set.Icc 0 B)
+    (hc : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B) :
+    ∀ᵐ ω ∂μ, (g (X ω) - fstar (X ω)) ^ 2 ∈ Set.Icc 0 (B ^ 2) := by
+  filter_upwards [hc] with ω hω
+  have := hgB (X ω)
+  exact ⟨sq_nonneg _, by nlinarith [this.1, this.2, hω.1, hω.2]⟩
+
+/-- The squared distance between two functions with values in `[0, B]` along the covariate is at
+most `B ^ 2`. -/
+private lemma integral_sq_sub_le [IsProbabilityMeasure μ] (hX : Measurable X) (hν : μ.map X = ν)
+    (hg : Measurable g) (hgB : ∀ x, g x ∈ Set.Icc 0 B) (hfstar : Measurable fstar)
+    (hc : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B) :
+    ∫ x, (g x - fstar x) ^ 2 ∂ν ≤ B ^ 2 := by
+  have h := ae_sq_sub_mem_Icc hgB hc
+  rw [integral_sq_sub_eq hX hν hg hfstar]
+  calc ∫ ω, (g (X ω) - fstar (X ω)) ^ 2 ∂μ ≤ ∫ _, B ^ 2 ∂μ :=
+        integral_mono_ae (.of_mem_Icc 0 (B ^ 2) (by fun_prop) h) (integrable_const _)
+          (h.mono fun _ hω ↦ hω.2)
+    _ = B ^ 2 := by simp
+
+/-- The excess squared loss of `g` over the regression function has mean the squared distance
+`∫ x, (g x - f⋆ x) ^ 2 ∂ν`: the residual `Y - f⋆ X` is orthogonal to the functions of `X`. -/
+private lemma integral_sq_sub_sub_sq_sub [IsFiniteMeasure μ] (hX : Measurable X)
+    (hν : μ.map X = ν) (hY : AEMeasurable Y μ) (hYB : ∀ᵐ ω ∂μ, Y ω ∈ Set.Icc 0 B)
+    (hfstar : Measurable fstar) (hreg : μ[Y | m𝓧.comap X] =ᵐ[μ] fstar ∘ X) (hg : Measurable g)
+    (hgB : ∀ x, g x ∈ Set.Icc 0 B) :
+    ∫ ω, ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ∂μ = ∫ x, (g x - fstar x) ^ 2 ∂ν := by
+  have hm : m𝓧.comap X ≤ mΩ := hX.comap_le
+  have hc := ae_mem_Icc_comp_of_condExp_ae_eq hX hY hYB hreg
+  have hYi : Integrable Y μ := .of_mem_Icc 0 B hY hYB
+  have hci : Integrable (fun ω ↦ fstar (X ω)) μ := .of_mem_Icc 0 B (by fun_prop) hc
+  have hgc : Integrable (fun ω ↦ (g (X ω) - fstar (X ω)) ^ 2) μ :=
+    .of_mem_Icc 0 (B ^ 2) (by fun_prop) (ae_sq_sub_mem_Icc hgB hc)
+  have hprod : Integrable (fun ω ↦ (g (X ω) - fstar (X ω)) * (Y ω - fstar (X ω))) μ := by
+    refine .of_mem_Icc (-B ^ 2) (B ^ 2) (by fun_prop) ?_
+    filter_upwards [hc, hYB] with ω hω hYω
+    have := hgB (X ω)
+    constructor <;> nlinarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2]
+  -- The residual has zero integral over every set of the σ-algebra of the covariate.
+  have hres : ∫ ω, (g (X ω) - fstar (X ω)) * (Y ω - fstar (X ω)) ∂μ = 0 := by
+    refine LMLExplore.integral_mul_eq_zero_of_forall_setIntegral_eq_zero hm (hYi.sub hci)
+      (fun A hA ↦ ?_) ((hg.sub hfstar).comp (comap_measurable X)).aestronglyMeasurable hprod
+    rw [integral_sub hYi.integrableOn hci.integrableOn, ← setIntegral_condExp hm hYi hA,
+      setIntegral_congr_ae (hm A hA) (hreg.mono fun ω h _ ↦ h), sub_eq_zero, Function.comp_def]
+  calc ∫ ω, ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ∂μ
+      = ∫ ω, ((g (X ω) - fstar (X ω)) ^ 2
+          - 2 * ((g (X ω) - fstar (X ω)) * (Y ω - fstar (X ω)))) ∂μ :=
+        integral_congr_ae (.of_forall fun ω ↦ by ring)
+    _ = ∫ x, (g x - fstar x) ^ 2 ∂ν := by
+        rw [integral_sub hgc (hprod.const_mul 2), integral_const_mul, hres, mul_zero, sub_zero,
+          integral_sq_sub_eq hX hν hg hfstar]
+
+/-- The excess squared loss of `g` over the regression function has second moment at most
+`4 B ^ 2` times its mean `∫ x, (g x - f⋆ x) ^ 2 ∂ν`. -/
+private lemma integral_sq_sub_sub_sq_sub_sq_le [IsFiniteMeasure μ] (hX : Measurable X)
+    (hν : μ.map X = ν) (hY : AEMeasurable Y μ) (hYB : ∀ᵐ ω ∂μ, Y ω ∈ Set.Icc 0 B)
+    (hfstar : Measurable fstar) (hc : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B) (hg : Measurable g)
+    (hgB : ∀ x, g x ∈ Set.Icc 0 B) :
+    ∫ ω, ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ^ 2 ∂μ ≤
+      4 * B ^ 2 * ∫ x, (g x - fstar x) ^ 2 ∂ν := by
+  have h := ae_sq_sub_mem_Icc hgB hc
+  rw [integral_sq_sub_eq hX hν hg hfstar, ← integral_const_mul]
+  -- `((g - Y) ^ 2 - (f⋆ - Y) ^ 2) ^ 2 = (g - f⋆) ^ 2 (g + f⋆ - 2 Y) ^ 2`, and
+  -- `|g + f⋆ - 2 Y| ≤ 2 B`.
+  have hle : ∀ᵐ ω ∂μ, ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ^ 2 ≤
+      4 * B ^ 2 * (g (X ω) - fstar (X ω)) ^ 2 := by
+    filter_upwards [hc, hYB] with ω hω hYω
+    have := hgB (X ω)
+    have h2 : (g (X ω) + fstar (X ω) - 2 * Y ω) ^ 2 ≤ (2 * B) ^ 2 :=
+      sq_le_sq' (by linarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2])
+        (by linarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2])
+    calc ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ^ 2
+        = (g (X ω) - fstar (X ω)) ^ 2 * (g (X ω) + fstar (X ω) - 2 * Y ω) ^ 2 := by ring
+      _ ≤ (g (X ω) - fstar (X ω)) ^ 2 * (2 * B) ^ 2 := by gcongr
+      _ = 4 * B ^ 2 * (g (X ω) - fstar (X ω)) ^ 2 := by ring
+  refine integral_mono_ae ?_ ((Integrable.of_mem_Icc 0 (B ^ 2) (by fun_prop) h).const_mul _) hle
+  refine .of_mem_Icc 0 (4 * B ^ 2 * B ^ 2) (by fun_prop) ?_
+  filter_upwards [hle, h] with ω h1 h2
+  exact ⟨sq_nonneg _, h1.trans (mul_le_mul_of_nonneg_left h2.2 (by positivity))⟩
+
+/-- **Bernstein's inequality for the excess losses** of a function `g` with values in `[0, B]`,
+for `B ≠ 0`, over independent samples: the sum of the excess losses
+`(g (X t) - Y t) ^ 2 - (f⋆ (X t) - Y t) ^ 2`, `t ∈ s`, deviates from `|s| u`, with
+`u = ∫ x, (g x - f⋆ x) ^ 2 ∂ν` their mean, by at least `√(8 B ^ 2 u |s| L) + 2 B ^ 2 L / 3` with
+probability at most `2 exp (-L)`. -/
+private lemma measureReal_sqrt_add_le_abs_sum_sq_sub_sub_sq_sub_le {τ : Type*} {X : τ → Ω → 𝓧}
+    {Y : τ → Ω → ℝ} {s : Finset τ} (h_indep : iIndepFun (fun t ω ↦ (X t ω, Y t ω)) μ)
+    (hX : ∀ t ∈ s, Measurable (X t)) (hν : ∀ t ∈ s, μ.map (X t) = ν)
+    (hY : ∀ t ∈ s, AEMeasurable (Y t) μ) (hYB : ∀ t ∈ s, ∀ᵐ ω ∂μ, Y t ω ∈ Set.Icc 0 B)
+    (hfstar : Measurable fstar) (hreg : ∀ t ∈ s, μ[Y t | m𝓧.comap (X t)] =ᵐ[μ] fstar ∘ X t)
+    (hg : Measurable g) (hgB : ∀ x, g x ∈ Set.Icc 0 B) (hB : 0 < B ^ 2) (L : ℝ) :
+    μ.real {ω | √(2 * (4 * B ^ 2 * (∫ x, (g x - fstar x) ^ 2 ∂ν) * #s) * L) + 2 * B ^ 2 * L / 3 ≤
+      |∑ t ∈ s, ((g (X t ω) - Y t ω) ^ 2 - (fstar (X t ω) - Y t ω) ^ 2 -
+        ∫ x, (g x - fstar x) ^ 2 ∂ν)|} ≤ 2 * exp (-L) := by
+  have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
+  set u := ∫ x, (g x - fstar x) ^ 2 ∂ν
+  set z : τ → Ω → ℝ := fun t ω ↦ (g (X t ω) - Y t ω) ^ 2 - (fstar (X t ω) - Y t ω) ^ 2 with hz
+  have hc (t) (ht : t ∈ s) := ae_mem_Icc_comp_of_condExp_ae_eq (hX t ht) (hY t ht) (hYB t ht)
+    (hreg t ht)
+  have hmean (t : τ) (ht : t ∈ s) : ∫ ω, z t ω ∂μ = u :=
+    integral_sq_sub_sub_sq_sub (hX t ht) (hν t ht) (hY t ht) (hYB t ht) hfstar (hreg t ht) hg hgB
+  have hzm (t : τ) (ht : t ∈ s) : AEMeasurable (z t) μ := by
+    have := hX t ht; have := hY t ht; fun_prop
+  have hzB (t : τ) (ht : t ∈ s) : ∀ᵐ ω ∂μ, z t ω ∈ Set.Icc (-B ^ 2) (B ^ 2) := by
+    filter_upwards [hc t ht, hYB t ht] with ω hω hYω
+    have := hgB (X t ω)
+    simp only [hz, Set.mem_Icc]
+    constructor <;> nlinarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2]
+  -- The centred excess losses `z t - u` have mean zero, lie in `[-2 B ^ 2, B ^ 2]` and have
+  -- second moments at most `4 B ^ 2 u`.
+  refine (h_indep.comp (fun _ p ↦ (g p.1 - p.2) ^ 2 - (fstar p.1 - p.2) ^ 2 - u)
+    (fun _ ↦ by fun_prop)).measureReal_sqrt_add_le_abs_sum_le_of_abs_le (b := 2 * B ^ 2)
+    (fun t ht ↦ (hzm t ht).sub_const _) (fun t ht ↦ ?_) (by positivity) (fun t ht ↦ ?_) ?_
+  · simp only [Function.comp_apply]
+    rw [integral_sub (.of_mem_Icc _ _ (hzm t ht) (hzB t ht)) (integrable_const _), hmean t ht]
+    simp
+  · have huB := integral_sq_sub_le (hX t ht) (hν t ht) hg hgB hfstar (hc t ht)
+    have hu0 : 0 ≤ u := integral_nonneg fun _ ↦ sq_nonneg _
+    filter_upwards [hzB t ht] with ω hω
+    simp only [hz, Set.mem_Icc] at hω
+    simp only [Function.comp_apply, abs_le]
+    constructor <;> linarith [hω.1, hω.2]
+  · refine (sum_le_card_nsmul s _ (4 * B ^ 2 * u) fun t ht ↦ ?_).trans_eq
+      (by rw [nsmul_eq_mul]; ring)
+    -- The second moment of `z t - u` is the variance of `z t`, at most its second moment.
+    have hvar := variance_le_expectation_sq (hzm t ht).aestronglyMeasurable
+    rw [variance_eq_integral (hzm t ht), hmean t ht] at hvar
+    refine hvar.trans ?_
+    simpa [hz] using integral_sq_sub_sub_sq_sub_sq_le (hX t ht) (hν t ht) (hY t ht) (hYB t ht)
+      hfstar (hc t ht) hg hgB
+
+/-! ### Least squares over a finite class -/
+
+namespace ProbabilityTheory.iIndepFun
+
+variable {ι τ : Type*} [Fintype ι] {f : ι → 𝓧 → ℝ} {X : τ → Ω → 𝓧} {Y : τ → Ω → ℝ}
+  {s : Finset τ} {k : Ω → ι} {δ : ℝ}
+
+/-- **Least squares over a finite class** [AJKS, Lemma A.11]. Let `(X t, Y t)`, `t ∈ s`, be
+independent pairs, with `X t` measurable of law `ν` and `Y t ∈ [0, B]` almost surely, whose
+conditional expectations `E[Y t | X t]` are `f⋆ (X t)` for a measurable `f⋆`. Let `f i`, for `i` in
+a finite type `ι`, be measurable functions with values in `[0, B]`, and `f (k ω)` minimize the
+empirical squared loss `∑ t ∈ s, (f i (X t ω) - Y t ω) ^ 2` over `i`. Then for `s` nonempty and
+`δ > 0`, the event that some `i` has
+`3 ∫ x, (f i x - f⋆ x) ^ 2 ∂ν + 20 B ^ 2 log (2 |ι| / δ) / |s| < ∫ x, (f (k ω) x - f⋆ x) ^ 2 ∂ν`
+has probability at most `δ`. -/
+theorem measureReal_exists_three_mul_integral_sq_sub_add_lt_le
+    (h_indep : iIndepFun (fun t ω ↦ (X t ω, Y t ω)) μ) (hX : ∀ t ∈ s, Measurable (X t))
+    (hν : ∀ t ∈ s, μ.map (X t) = ν) (hY : ∀ t ∈ s, AEMeasurable (Y t) μ)
+    (hYB : ∀ t ∈ s, ∀ᵐ ω ∂μ, Y t ω ∈ Set.Icc 0 B) (hfstar : Measurable fstar)
+    (hreg : ∀ t ∈ s, μ[Y t | m𝓧.comap (X t)] =ᵐ[μ] fstar ∘ X t) (hf : ∀ i, Measurable (f i))
+    (hfB : ∀ i x, f i x ∈ Set.Icc 0 B)
+    (hk : ∀ ω i, ∑ t ∈ s, (f (k ω) (X t ω) - Y t ω) ^ 2 ≤ ∑ t ∈ s, (f i (X t ω) - Y t ω) ^ 2)
+    (hs : s.Nonempty) (hδ : 0 < δ) :
+    μ.real {ω | ∃ i, 3 * ∫ x, (f i x - fstar x) ^ 2 ∂ν +
+      20 * B ^ 2 * log (2 * Fintype.card ι / δ) / #s < ∫ x, (f (k ω) x - fstar x) ^ 2 ∂ν} ≤ δ := by
+  have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
+  rcases le_or_gt 1 δ with hδ1 | hδ1
+  · exact measureReal_le_one.trans hδ1
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp [hδ.le]
+  obtain ⟨t₀, ht₀⟩ := hs
+  have hc := ae_mem_Icc_comp_of_condExp_ae_eq (hX t₀ ht₀) (hY t₀ ht₀) (hYB t₀ ht₀) (hreg t₀ ht₀)
+  set u : ι → ℝ := fun i ↦ ∫ x, (f i x - fstar x) ^ 2 ∂ν
+  have hu0 (i : ι) : 0 ≤ u i := integral_nonneg fun _ ↦ sq_nonneg _
+  have huB (i : ι) : u i ≤ B ^ 2 :=
+    integral_sq_sub_le (hX t₀ ht₀) (hν t₀ ht₀) (hf i) (hfB i) hfstar hc
+  set K : ℝ := (Fintype.card ι : ℝ)
+  have hK : 1 ≤ K := Nat.one_le_cast.2 Fintype.card_pos
+  set n : ℝ := (#s : ℝ)
+  have hn : 0 < n := Nat.cast_pos.2 (card_pos.2 ⟨t₀, ht₀⟩)
+  set L := log (2 * K / δ)
+  have hL : 0 < L := log_pos (by rw [lt_div_iff₀ hδ]; linarith)
+  rcases (le_trans (hu0 (Classical.arbitrary ι)) (huB _)).lt_or_eq with hB | hB
+  swap
+  · -- For `B ^ 2 = 0`, every excess risk vanishes.
+    have h0 (i : ι) : u i = 0 := le_antisymm (hB ▸ huB i) (hu0 i)
+    have hempty : {ω | ∃ i, 3 * u i + 20 * B ^ 2 * L / n < u (k ω)} = ∅ := by
+      simp [h0, ← hB]
+    rw [hempty, measureReal_empty]
+    exact hδ.le
+  -- Step 1: Bernstein's inequality for the excess losses of each `f i`, at the level
+  -- `2 exp (-L) = δ / K`.
+  set z : ι → τ → Ω → ℝ := fun i t ω ↦ (f i (X t ω) - Y t ω) ^ 2 - (fstar (X t ω) - Y t ω) ^ 2
+    with hz
+  have hdev (i : ι) : μ.real {ω | √(2 * (4 * B ^ 2 * u i * n) * L) + 2 * B ^ 2 * L / 3 ≤
+      |∑ t ∈ s, (z i t ω - u i)|} ≤ δ / K :=
+    (measureReal_sqrt_add_le_abs_sum_sq_sub_sub_sq_sub_le h_indep hX hν hY hYB hfstar hreg
+      (hf i) (hfB i) hB L).trans_eq (by rw [exp_neg, exp_log (by positivity)]; field_simp)
+  -- Step 2: off the union of these events, the least-squares fit has excess risk at most
+  -- `3 u i + 20 B ^ 2 L / n` for every `i`.
+  refine (measureReal_mono fun ω hω ↦ ?_).trans ((measureReal_iUnion_fintype_le fun i ↦
+    {ω | √(2 * (4 * B ^ 2 * u i * n) * L) + 2 * B ^ 2 * L / 3 ≤
+      |∑ t ∈ s, (z i t ω - u i)|}).trans ?_)
+  · obtain ⟨i, hi⟩ := hω
+    simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
+    by_contra! h
+    have hdi := (abs_lt.1 (h i)).2
+    have hdk := (abs_lt.1 (h (k ω))).1
+    simp only [sum_sub_distrib, sum_const, nsmul_eq_mul] at hdi hdk
+    have herm : ∑ t ∈ s, z (k ω) t ω ≤ ∑ t ∈ s, z i t ω := by
+      simp only [hz, sum_sub_distrib]
+      linarith [hk ω i]
+    -- `√(8 B ^ 2 L * n v) ≤ (8 B ^ 2 L + n v) / 2`
+    have hamgm (v : ℝ) (hv : 0 ≤ v) :
+        √(2 * (4 * B ^ 2 * v * n) * L) ≤ (8 * B ^ 2 * L + n * v) / 2 := by
+      rw [show 2 * (4 * B ^ 2 * v * n) * L = 8 * B ^ 2 * L * (n * v) by ring]
+      exact sqrt_mul_le_half_add (by positivity) (by positivity)
+    have hi' : n * (3 * u i) + 20 * B ^ 2 * L < n * u (k ω) := by
+      have := mul_lt_mul_of_pos_left hi hn
+      rwa [mul_add, mul_div_cancel₀ _ hn.ne'] at this
+    linarith [hamgm (u i) (hu0 i), hamgm (u (k ω)) (hu0 _), mul_pos hB hL]
+  · refine (sum_le_sum fun i _ ↦ hdev i).trans_eq ?_
+    rw [sum_const, card_univ, nsmul_eq_mul, mul_div_cancel₀ _ (by positivity)]
+
+end ProbabilityTheory.iIndepFun
+
+end
