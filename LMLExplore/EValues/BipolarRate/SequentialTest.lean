@@ -57,9 +57,6 @@ complete blocks reaches `α⁻¹`.
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
   blocks of `m` observations, with `v` bounded above, of expectation at most `1` under the null
   and with `v` of mean above `m L` under `Q₁ ^ m`.
-* `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under the i.i.d. law of `Q₁`, the
-  expected number of blocks over which the product of such bets reaches `c` is at most
-  `(log c + C) / a`, with `C` an upper bound and `a > 0` the mean of `v`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
   `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`.
@@ -231,30 +228,6 @@ private lemma toENNReal_hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) (V : (F
     exact ENat.toENNReal_le.2 hτ
   _ = ((m * k - 1 + 1 : ℕ) : ℝ≥0∞) := by rw [Nat.cast_add, Nat.cast_one]
   _ = m * k := by rw [Nat.sub_add_cancel hmk, Nat.cast_mul]
-
-/-- **Expected number of blocks of a block test.** Let `v` be a measurable function on `m`
-observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of
-`Q₁`, the first number of blocks of `m` observations over which the product of the bets `exp v`
-reaches `c`, with `log c = b`, has expectation at most `(b + C) / a`. -/
-theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    {m : ℕ} {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
-    (ha : 0 < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) {c : ℝ≥0∞} {b : ℝ}
-    (hcb : ENNReal.log c = b) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-        (Set.Ici c) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
-      ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
-  -- the sums of the values of `v` over blocks
-  set S : ℕ → (ℕ → 𝓧) → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)
-  -- the product of the bets over `k` blocks reaches `c` when the sum of `v` reaches `b`
-  have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-      (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
-    refine hittingAfter_apply_congr fun k _ ↦ ?_
-    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_def,
-      ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
-      ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
-  -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
-  simp_rw [hN]
-  exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
 
 /-- **Expected number of observations of a block test.** Let `v` be a measurable function on `m`
 observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of

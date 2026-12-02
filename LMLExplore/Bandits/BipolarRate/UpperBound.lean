@@ -21,11 +21,11 @@ import LMLExplore.SequentialLearning.FiniteActions
 
 A bandit `κ` with countably many arms and observations in any measurable space `𝓧`, and a set `Λ`
 of alternative bandits. The arm `a` is the informative one: an algorithm with small regret pulls
-it often at `κ`, where it is the worse arm, and rarely at every `ν ∈ Λ`, where it is the better
-arm. If the bandits of `Λ` differ from `κ` at `a` only and the algorithm pulls the other arms
-at most `n ^ p` times in expectation, uniformly over `Λ`, for every `p > 0` and every large `n`,
-then it pulls `a` at least `c log n` times in expectation at `κ` for every `c` with `c d < 1` and
-every large `n`, with `d = bipolarRate (κ a) {ν a | ν ∈ Λ}` the bipolar rate
+it rarely at `κ`, where it is the worse arm, and pulls the other arms rarely at every `ν ∈ Λ`,
+where `a` is the better arm. If the bandits of `Λ` differ from `κ` at `a` only and the algorithm
+pulls the other arms at most `n ^ p` times in expectation, uniformly over `Λ`, for every `p > 0`
+and every large `n`, then it pulls `a` at least `c log n` times in expectation at `κ` for every
+`c` with `c d < 1` and every large `n`, with `d = bipolarRate (κ a) {ν a | ν ∈ Λ}` the bipolar rate
 (`LMLExplore.Bandits.eventually_mul_log_le_integral_pullCount_of_bipolarRate`). This file proves
 that the constant `1 / d` is attained within any factor [EVR26, Note 47, Corollary 3, part 1]:
 for every `c` with `1 < c d` there is an algorithm that pulls `a` at most `c log n` times in
@@ -155,46 +155,29 @@ section Algorithm
 
 variable [DecidableEq α] [MeasurableSingletonClass α]
 
-/-- A history of `n` rounds, extended to a sequence of rounds by the round `r₀`. -/
-private def extendHist (r₀ : Round Unit α 𝓧) {n : ℕ} (h : Hist Unit α 𝓧 n) :
-    ℕ → Round Unit α 𝓧 :=
-  fun s ↦ if hs : s < n then h ⟨s, hs⟩ else r₀
-
-omit [DecidableEq α] [MeasurableSingletonClass α] in
-private lemma measurable_extendHist (r₀ : Round Unit α 𝓧) (n : ℕ) :
-    Measurable (extendHist r₀ (n := n)) := by
-  refine Measurable.of_eval fun s ↦ ?_
-  by_cases hs : s < n
-  · simpa only [extendHist, hs, dite_true] using measurable_pi_apply _
-  · simpa only [extendHist, hs, dite_false] using measurable_const
-
 variable (V) in
 /-- The product of the bets on the first `s` observations `y`, padded by `x₀`, reaches `c`. -/
 private def BlockBetReachesFin (x₀ : 𝓧) (c : ℝ≥0∞) (s : ℕ) (y : Fin s → 𝓧) : Prop :=
-  BlockBetReaches V c s fun i ↦ if hi : i < s then y ⟨i, hi⟩ else x₀
+  BlockBetReaches V c s (padSeq x₀ y)
 
 private lemma measurable_blockBetReachesFin (hV : Measurable V) (x₀ : 𝓧) (c : ℝ≥0∞) (s : ℕ) :
     Measurable (BlockBetReachesFin V x₀ c s) := by
-  have hpad : Measurable fun (y : Fin s → 𝓧) (i : ℕ) ↦ if hi : i < s then y ⟨i, hi⟩ else x₀ := by
-    refine Measurable.of_eval fun i ↦ ?_
-    by_cases hi : i < s
-    · simpa only [hi, dite_true] using measurable_pi_apply _
-    · simpa only [hi, dite_false] using measurable_const
-  exact measurableSet_setOfPred.1 ((measurableSet_blockBetReaches hV c s).preimage hpad)
+  exact measurableSet_setOfPred.1
+    ((measurableSet_blockBetReaches hV c s).preimage (measurable_padSeq x₀ s))
 
 open Classical in
 variable (V) in
 /-- The arm played at round `n` by `blockBetAlgorithm` after the history `h`. -/
 private noncomputable def blockBetAction (a b : α) (x₀ : 𝓧) (c : ℕ → ℝ≥0∞) (n : ℕ)
     (h : Hist Unit α 𝓧 n) : α :=
-  if BlockBetReachesFin V x₀ (c n) (pullCount IT.action a n (extendHist ((), b, x₀) h))
-    (armObs IT.action IT.feedback a n (extendHist ((), b, x₀) h)) then b else a
+  if BlockBetReachesFin V x₀ (c n) (pullCount IT.action a n (padSeq ((), b, x₀) h))
+    (armObs IT.action IT.feedback a n (padSeq ((), b, x₀) h)) then b else a
 
 private lemma measurable_blockBetAction (hV : Measurable V) (a b : α) (x₀ : 𝓧) (c : ℕ → ℝ≥0∞)
     (n : ℕ) : Measurable (blockBetAction V a b x₀ c n) := by
   refine Measurable.ite (measurableSet_setOfPred.2 ?_) measurable_const measurable_const
   exact (measurable_comp_pullCount_armObs IT.measurable_action IT.measurable_feedback
-    (measurable_blockBetReachesFin hV x₀ (c n)) a n).comp (measurable_extendHist _ n)
+    (measurable_blockBetReachesFin hV x₀ (c n)) a n).comp (measurable_padSeq _ n)
 
 /-- **Betting on the informative arm.** The deterministic algorithm that plays `b` at round `t` if
 the product of the bets `V` over the complete blocks of `m` observations of the arm `a` made before
@@ -236,16 +219,15 @@ by `x₀`, reaches `c n`, and `a` otherwise. -/
 theorem action_ae_all_eq_ite_blockBetReaches [IsFiniteMeasure P]
     (h : IsAlgEnvSeq O A Y (blockBetAlgorithm a b x₀ hV c) env P) :
     ∀ᵐ ω ∂P, ∀ n, A n ω = if BlockBetReaches V (c n) (pullCount A a n ω)
-      (fun i ↦ if hi : i < pullCount A a n ω then armObs A Y a n ω ⟨i, hi⟩ else x₀) then b
-      else a := by
+      (padSeq x₀ (armObs A Y a n ω)) then b else a := by
   filter_upwards [h.action_ae_all_eq_nextAction] with ω hω n
   rw [hω n, nextAction_blockBetAlgorithm]
   -- the history extended by `((), b, x₀)` agrees with the run before round `n`
   have hext (s : ℕ) (hs : s < n) :
-      extendHist ((), b, x₀) (history O A Y n ω) s = (O s ω, A s ω, Y s ω) := by
-    simp only [extendHist, hs, dite_true, history_apply]
+      padSeq ((), b, x₀) (history O A Y n ω) s = (O s ω, A s ω, Y s ω) := by
+    rw [padSeq_of_lt _ _ hs, history_apply]
   have hcongr := comp_pullCount_armObs_congr (A := A) (A' := IT.action) (Y := Y)
-    (Y' := IT.feedback) (ω := ω) (ω' := extendHist ((), b, x₀) (history O A Y n ω))
+    (Y' := IT.feedback) (ω := ω) (ω' := padSeq ((), b, x₀) (history O A Y n ω))
     (fun s hs ↦ by rw [IT.action, hext s hs, Round.action_mk])
     (fun s hs ↦ by rw [IT.feedback, hext s hs, Round.feedback_mk])
     (BlockBetReachesFin V x₀ (c n)) a
@@ -269,7 +251,7 @@ private lemma ae_action_eq_ite_row [Nonempty α] (ν : Kernel α 𝓧) [IsMarkov
     ν).action_ae_all_eq_ite_blockBetReaches] with ω hω n
   rw [hω n]
   exact if_congr (blockBetReaches_congr fun i hi ↦ by
-    rw [dite_eq_left hi, Bandits.ArrayModel.armObs_action_reward]) rfl rfl
+    rw [padSeq_of_lt x₀ _ hi, Bandits.ArrayModel.armObs_action_reward]) rfl rfl
 
 /-- **The pulls of the informative arm at `κ`.** For `a ≠ b`, a block length `m ≠ 0` and
 increasing levels, along a run of `blockBetAlgorithm` on the bandit `κ`, the expected number of

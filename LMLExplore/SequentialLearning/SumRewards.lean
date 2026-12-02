@@ -70,9 +70,9 @@ this way.
 * `armObs`: the observations of an arm before a round, in the order of the pulls;
   `armObs_eq_rewardByCount` relates them to LML's rewards by count, and `sum_armObs` to the sum of
   rewards.
-* `pullCount_congr_of_forall_lt` and `comp_pullCount_armObs_congr`: the number of pulls of an arm
-  before round `t`, and every function of it and of the observations of the arm, depend only on
-  the actions and the observations of the rounds before `t`.
+* `comp_pullCount_armObs_congr`: every function of the number of pulls of an arm before round `t`
+  and of the observations of the arm depends only on the actions and the observations of the
+  rounds before `t`.
 * `sum_setLIntegral_action_eq_pullCount_armObs_le`: the weighted form of the first statement, for
   measurable weights `g s y ≥ 0` in place of the indicator of `p`, and
   `sum_measure_action_eq_and_pullCount_armObs_le`, the bound on the expected number of rounds.
@@ -278,15 +278,6 @@ lemma measurable_comp_pullCount_armObs [MeasurableSingletonClass α] {𝓨 β : 
         ((measurable_stepsUntil hA a (i + 1)).enat_toNat.prodMk measurable_id)
   simpa only [Function.comp_def, id, armObs_def] using
     hF.comp ((measurable_pullCount hA a t).prodMk measurable_id)
-
-/-- The number of pulls of arm `a` before round `t` depends only on the actions of the rounds before
-`t`. -/
-lemma pullCount_congr_of_forall_lt {Ω' : Type*} {A' : ℕ → Ω' → α} {ω : Ω} {ω' : Ω'} {t : ℕ}
-    (hA : ∀ s < t, A s ω = A' s ω') (a : α) : pullCount A a t ω = pullCount A' a t ω' := by
-  induction t with
-  | zero => simp
-  | succ t ih =>
-    rw [pullCount_add_one, pullCount_add_one, ih fun s hs ↦ hA s (by omega), hA t (by omega)]
 
 /-- A function of the number of pulls of arm `a` before round `t` and of its observations depends
 only on the actions and the observations of the rounds before `t`. -/
