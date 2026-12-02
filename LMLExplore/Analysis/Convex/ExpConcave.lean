@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Subgradient.Basic
+public import LMLExplore.Analysis.Convex.Integral
 public import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 public import LMLExplore.Analysis.Convex.Strong
 public import LMLExplore.Analysis.Convex.VectorSpan
@@ -58,6 +59,8 @@ Finally, an exp-concave function lies above a quadratic in the direction of its 
 [Ora, Example 7.39]: if `f` is `γ`-exp-concave on `V`, `g` is a subgradient of `f` within `V` at
 `x`, and `γ * |g (y - x)| ≤ 1`, then `f x + g (y - x) + γ / 4 * g (y - x) ^ 2 ≤ f y`. This is the
 curvature that the Online Newton Step exploits, with `γ = min α B⁻¹` when `|g (y - x)| ≤ B`.
+Jensen's inequality for `exp (-(α * f))` is stated for the lower integral, so that the integrability
+of this function is a conclusion; the Weighted Average and Aggregating Algorithms use it.
 
 ## Main definitions
 
@@ -79,6 +82,8 @@ curvature that the Online Newton Step exploits, with `γ = min α B⁻¹` when `
 * `LMLExplore.ExpConcaveOn.add_apply_add_mul_sq_le_of_hasSubgradientWithinAt`,
   `LMLExplore.ExpConcaveOn.add_apply_add_min_mul_sq_le_of_hasSubgradientWithinAt`:
   [Ora, Example 7.39] the quadratic lower bound.
+* `LMLExplore.ExpConcaveOn.lintegral_ofReal_exp_neg_mul_le`: Jensen's inequality
+  `∫⁻ exp (-(α * f x)) dP ≤ exp (-(α * f (∫ x dP)))`.
 
 ## References
 
@@ -88,7 +93,7 @@ curvature that the Online Newton Step exploits, with `γ = min α B⁻¹` when `
 
 public section
 
-open Real Set Filter
+open Real Set Filter MeasureTheory
 open scoped Topology Bregman
 
 namespace LMLExplore
@@ -341,6 +346,19 @@ theorem add_apply_add_min_mul_sq_le_of_hasSubgradientWithinAt (hf : ExpConcaveOn
       rcases hB.eq_or_lt with rfl | hB
       · simp
       · exact inv_mul_le_one_of_le₀ hgB hB.le
+
+/-- **Jensen's inequality for exp-concave functions**, in the form of a lower integral: for a
+function `f` that is `α`-exp-concave and continuous on a closed set `V` of a Banach space, and a
+probability measure `P` concentrated on `V` with a finite first moment under which `f` is
+a.e.-measurable, `∫⁻ exp (-(α * f x)) dP ≤ exp (-(α * f (∫ x dP)))`. -/
+theorem lintegral_ofReal_exp_neg_mul_le [CompleteSpace E] [MeasurableSpace E] {P : Measure E}
+    [IsProbabilityMeasure P] (hf : ExpConcaveOn V α f) (hfc : ContinuousOn f V) (hV : IsClosed V)
+    (hPV : ∀ᵐ x ∂P, x ∈ V) (hP : Integrable (fun x ↦ x) P) (hfm : AEMeasurable f P) :
+    ∫⁻ x, ENNReal.ofReal (exp (-(α * f x))) ∂P ≤
+      ENNReal.ofReal (exp (-(α * f (∫ x, x ∂P)))) :=
+  (expConcaveOn_iff.1 hf).lintegral_ofReal_le_ofReal_map_integral
+    (hfc.const_mul α).neg.rexp hV hPV hP (ae_of_all _ fun _ ↦ (exp_pos _).le)
+    (hfm.const_mul α).neg.exp
 
 end ExpConcaveOn
 

@@ -54,8 +54,10 @@ For nonnegative weights `w`, the mix loss is `MeasureTheory.Measure.mixLoss` of 
 `∑ a, w a • δ_a` at the temperature `η⁻¹` (`mixLoss_eq_mixLoss_weightedMeasure`), and the
 exponential weights are the Gibbs measure of the uniform prior (`weightedMeasure_softmax`). The
 bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping step
-(`mixLoss_softmax`) and the monotonicity of the potential in `η` (`hedgePotential_le_of_le`) are
-derived from these identities and the Gibbs mixtures of `LMLExplore.OnlineLearning.GibbsMixture`.
+(`mixLoss_softmax`), the telescoping of the mix losses over nonincreasing learning rates
+(`sum_mixLoss_softmax_le_of_antitone`) and the monotonicity of the potential in `η`
+(`hedgePotential_le_of_le`) are derived from these identities and the Gibbs mixtures of
+`LMLExplore.OnlineLearning.GibbsMixture`.
 
 ## Main definitions
 
@@ -420,18 +422,18 @@ lemma add_mixLoss_softmax_le_hedgePotential [Nonempty α] {η η' : ℝ} (hη : 
 /-- **The mix losses of exponential weights telescope** [dRvEGK14, Section 2]. For losses `y t`
 and nonincreasing learning rates `η t > 0`, the mix losses of the weights
 `p t = softmax (-(η t • ∑ s < t, y s))` satisfy
-`∑ t < n, mixLoss (η t) (p t) (y t) ≤ hedgePotential (η (n - 1)) (∑ t < n, y t)`: each mix loss is
-an increment of the potential at the current learning rate, and the potential grows when the
-learning rate decreases (`add_mixLoss_softmax_le_hedgePotential`). -/
+`∑ t < n, mixLoss (η t) (p t) (y t) ≤ hedgePotential (η (n - 1)) (∑ t < n, y t)`. -/
 theorem sum_mixLoss_softmax_le_of_antitone [Nonempty α] {η : ℕ → ℝ} (hη : ∀ t, 0 < η t)
     (hη_anti : Antitone η) (y : ℕ → α → ℝ) (n : ℕ) :
     ∑ t ∈ range n, mixLoss (η t) (softmax (-(η t • ∑ s ∈ range t, y s))) (y t) ≤
       hedgePotential (η (n - 1)) (∑ t ∈ range n, y t) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [sum_range_succ, sum_range_succ, Nat.add_sub_cancel]
-    exact add_mixLoss_softmax_le_hedgePotential (hη n) (hη_anti (Nat.sub_le n 1)) ih (y n)
+  let _ : MeasurableSpace α := ⊤
+  have := isProbabilityMeasure_weightedMeasure (uniform_mem_simplex α)
+  rw [hedgePotential_eq_mixLoss_weightedMeasure]
+  refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs (lam := fun t ↦ (η t)⁻¹)
+    (fun t ↦ inv_pos.2 (hη t)) (fun s t hst ↦ inv_anti₀ (hη t) (hη_anti hst))
+    (fun _ _ ↦ Integrable.of_finite) fun t _ ↦ ?_
+  rw [mixLoss_eq_mixLoss_weightedMeasure (softmax_nonneg _), weightedMeasure_softmax]
 
 /-- **Regret of exponential weights with nonincreasing learning rates**, through the mixability
 gaps [dRvEGK14, Section 2; Ora, Section 7.5]. For losses `y t` and nonincreasing learning rates

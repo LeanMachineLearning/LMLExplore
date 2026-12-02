@@ -19,7 +19,8 @@ generating function at `t` is `t x + log E[exp (t (X - x))]`, that is,
 `E[exp (t (X - x))] = exp (cgf X P t - t x)`. If `X ≤ x` almost surely,
 then `E[exp (t (X - x))]` tends to `P(X = x)` as `t → ∞`: the integrand tends to `0` where
 `X < x` and is `1` where `X = x`. This limit gives the value of the Cramér rate function at the
-essential supremum of `X`.
+essential supremum of `X`. Since `integrableExpSet X P` is an interval containing `0` under a
+finite measure, the integrability of `exp (-L / lam')` passes to every temperature `lam ≥ lam' > 0`.
 
 The exponential moments of `X` only depend on its law: the identity under the law `P.map X` has
 the same exponential moments and the same cumulant generating function as `X` under `P`. This
@@ -32,6 +33,8 @@ natural exponential family of the law of `T`.
   then `interior (integrableExpSet X P)` is the whole line.
 * `LMLExplore.integrable_exp_mul_sub_iff`: `exp (t (X - x))` is integrable exactly when
   `exp (t X)` is, and `LMLExplore.integrable_exp_mul_sub`: it is for `t ∈ integrableExpSet X P`.
+* `LMLExplore.integrable_exp_neg_div_mono`: if `exp (-L / lam')` is integrable under a finite
+  measure, so is `exp (-L / lam)` for every `lam ≥ lam' > 0`.
 * `LMLExplore.integral_exp_mul_sub_eq_exp`: for `t ∈ integrableExpSet X P`,
   `E[exp (t (X - x))] = exp (cgf X P t - t x)`.
 * `LMLExplore.cgf_eq_mul_add_log_integral_exp_mul_sub`: for `t ∈ integrableExpSet X P`,
@@ -74,6 +77,17 @@ lemma integrable_exp_mul_sub_iff :
 lemma integrable_exp_mul_sub (ht : t ∈ integrableExpSet X P) (x : ℝ) :
     Integrable (fun ω ↦ exp (t * (X ω - x))) P :=
   integrable_exp_mul_sub_iff.2 ht
+
+/-- If `exp (-L / lam')` is integrable under a finite measure, so is `exp (-L / lam)` at every
+temperature `lam ≥ lam' > 0`. -/
+lemma integrable_exp_neg_div_mono [IsFiniteMeasure P] {L : Ω → ℝ} {lam lam' : ℝ}
+    (hlam' : 0 < lam') (hle : lam' ≤ lam) (hexp : Integrable (fun ω ↦ exp (-L ω / lam')) P) :
+    Integrable (fun ω ↦ exp (-L ω / lam)) P := by
+  -- `lam⁻¹` lies between the multipliers `0` and `lam'⁻¹`
+  have hlam : 0 < lam := hlam'.trans_le hle
+  simpa only [div_eq_inv_mul] using integrable_exp_mul_of_le_of_le
+    (X := fun ω ↦ -L ω) (a := 0) (b := lam'⁻¹) (t := lam⁻¹) (by simp)
+    (by simpa only [div_eq_inv_mul] using hexp) (inv_nonneg.2 hlam.le) (inv_anti₀ hlam' hle)
 
 /-- For `t ∈ integrableExpSet X P`, the shifted exponential moment is
 `E[exp (t (X - x))] = exp (cgf X P t - t x)`. -/

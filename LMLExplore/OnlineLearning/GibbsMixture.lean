@@ -7,10 +7,9 @@ module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.Tilted
-import Mathlib.Analysis.Convex.Integral
-import Mathlib.Analysis.Convex.SpecificFunctions.Pow
+import LMLExplore.MeasureTheory.Integral.MeanInequalities
+import LMLExplore.Probability.Moments.IntegrableExpMul
 import Mathlib.Probability.Moments.Basic
-import Mathlib.Probability.Moments.IntegrableExpMul
 
 /-!
 # Gibbs mixtures over arbitrary priors
@@ -65,10 +64,15 @@ The definitions take the prior as their first explicit argument and live in the 
 * `mixLoss_gibbs`: the telescoping identity
   `(μ.gibbs L λ).mixLoss ℓ λ = μ.mixLoss (L + ℓ) λ - μ.mixLoss L λ`.
 * `gibbs_gibbs`: the composition law `(μ.gibbs L λ).gibbs ℓ λ = μ.gibbs (L + ℓ) λ`.
+* `mixLoss_map`: the mix loss under the image of a prior.
 * `mixLoss_le_mixLoss_of_le`: the mix loss is nondecreasing in the temperature.
+* `sum_le_mixLoss_of_le_mixLoss_gibbs`: the total loss of an algorithm whose loss at each round is
+  at most the mix loss under the current Gibbs measure is at most the mix loss of the cumulative
+  losses at the last temperature, for nondecreasing temperatures.
 * `le_mixLoss`, `mixLoss_le_integral`: the mix loss lies between a lower bound of the losses and
-  their mean under the prior; `le_mixLoss_of_integral_exp_le` is the lower bound through
-  `∫ exp (-L / λ) dμ`.
+  their mean under the prior; `le_mixLoss_iff`, `lintegral_ofReal_exp_neg_div_le_iff` and
+  `lintegral_ofReal_exp_neg_inv_mul_le_iff` characterize the lower bounds of the mix loss through
+  the integral and the lower integral of `exp (-L / λ)`.
 * `mixLoss_le_sub_mul_log_measureReal`: the mix loss exceeds an upper bound `c` of the losses on a
   set `A` by at most `lam * log (1 / μ.real A)`.
 * `integrable_exp_neg_div_of_le`, `integrable_gibbs_of_le`, `integrable_gibbs_of_integrable`:
@@ -84,6 +88,7 @@ The definitions take the prior as their first explicit argument and live in the 
 public section
 
 open Real Set InformationTheory
+open Finset (range sum_range_succ)
 open scoped ENNReal
 
 namespace MeasureTheory.Measure
@@ -145,6 +150,14 @@ lemma gibbs_absolutelyContinuous (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) 
 lemma absolutelyContinuous_gibbs (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
     μ ≪ μ.gibbs L lam :=
   absolutelyContinuous_tilted hexp
+
+/-- Points that lie in a measurable set `S` almost surely under the image of the prior by `g` lie
+in `S` almost surely under the image of each Gibbs measure by `g`. -/
+lemma ae_mem_map_gibbs {Γ : Type*} [MeasurableSpace Γ] {S : Set Γ} (hS : MeasurableSet S)
+    {g : Θ → Γ} (hg : AEMeasurable g μ) (hgS : ∀ᵐ θ ∂μ, g θ ∈ S) (L : Θ → ℝ) (r : ℝ) :
+    ∀ᵐ y ∂(μ.gibbs L r).map g, y ∈ S :=
+  have hac := gibbs_absolutelyContinuous μ L r
+  (ae_map_iff (hg.mono_ac hac) hS).2 (hac.ae_le hgS)
 
 /-- Integrals against the Gibbs measure are integrals against the prior, with the density
 `exp (-L θ / lam) / ∫ exp (-L θ' / lam) ∂μ`. -/
@@ -249,22 +262,47 @@ private lemma exp_neg_div_le_exp_neg_div {a b : ℝ} (hlam : 0 ≤ lam) (h : a �
     exp (-b / lam) ≤ exp (-a / lam) :=
   exp_le_exp.2 (div_le_div_of_nonneg_right (neg_le_neg h) hlam)
 
-/-- The mix loss is at least every `c` with `∫ exp (-L / lam) dμ ≤ exp (-c / lam)`, at a
-temperature `lam > 0`. -/
-lemma le_mixLoss_of_integral_exp_le [NeZero μ] (hlam : 0 < lam)
-    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
-    (h : ∫ θ, exp (-L θ / lam) ∂μ ≤ exp (-c / lam)) :
-    c ≤ μ.mixLoss L lam := by
-  have hlog := log_le_log (integral_exp_pos hexp) h
-  rw [log_exp, le_div_iff₀ hlam] at hlog
-  rw [mixLoss_def]
-  linarith
+/-- At a temperature `lam > 0`, the mix loss is at least `c` exactly when
+`∫ exp (-L / lam) dμ ≤ exp (-c / lam)`. -/
+lemma le_mixLoss_iff [NeZero μ] (hlam : 0 < lam)
+    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
+    c ≤ μ.mixLoss L lam ↔ ∫ θ, exp (-L θ / lam) ∂μ ≤ exp (-c / lam) := by
+  rw [mixLoss_def, ← log_le_iff_le_exp (integral_exp_pos hexp), le_div_iff₀ hlam]
+  constructor <;> intro h <;> linarith
+
+/-- **The mix loss through the lower integral**: at a temperature `lam > 0`, the inequality
+`∫⁻ exp (-L / lam) dμ ≤ exp (-c / lam)` says that `exp (-L / lam)` is integrable and that the mix
+loss is at least `c`. -/
+lemma lintegral_ofReal_exp_neg_div_le_iff [NeZero μ] (hlam : 0 < lam) (hL : AEMeasurable L μ) :
+    ∫⁻ θ, ENNReal.ofReal (exp (-L θ / lam)) ∂μ ≤ ENNReal.ofReal (exp (-c / lam)) ↔
+      Integrable (fun θ ↦ exp (-L θ / lam)) μ ∧ c ≤ μ.mixLoss L lam := by
+  have h0 : 0 ≤ᵐ[μ] fun θ ↦ exp (-L θ / lam) := ae_of_all _ fun θ ↦ (exp_pos _).le
+  have hm : AEStronglyMeasurable (fun θ ↦ exp (-L θ / lam)) μ :=
+    (hL.neg.div_const lam).exp.aestronglyMeasurable
+  have hiff (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
+      ∫⁻ θ, ENNReal.ofReal (exp (-L θ / lam)) ∂μ ≤ ENNReal.ofReal (exp (-c / lam)) ↔
+        c ≤ μ.mixLoss L lam := by
+    rw [le_mixLoss_iff hlam hexp, ← ofReal_integral_eq_lintegral_ofReal hexp h0,
+      ENNReal.ofReal_le_ofReal_iff (exp_pos _).le]
+  refine ⟨fun h ↦ ?_, fun h ↦ (hiff h.1).2 h.2⟩
+  have hexp := (lintegral_ofReal_ne_top_iff_integrable hm h0).1 (ne_top_of_le_ne_top (by simp) h)
+  exact ⟨hexp, (hiff hexp).1 h⟩
+
+/-- **The mix loss through the lower integral, at the rate `lam⁻¹`**: at a temperature `lam > 0`,
+the inequality `∫⁻ exp (-(lam⁻¹ * L)) dμ ≤ exp (-(lam⁻¹ * c))` says that `exp (-L / lam)` is
+integrable and that the mix loss is at least `c`. -/
+lemma lintegral_ofReal_exp_neg_inv_mul_le_iff [NeZero μ] (hlam : 0 < lam) (hL : AEMeasurable L μ) :
+    ∫⁻ θ, ENNReal.ofReal (exp (-(lam⁻¹ * L θ))) ∂μ ≤ ENNReal.ofReal (exp (-(lam⁻¹ * c))) ↔
+      Integrable (fun θ ↦ exp (-L θ / lam)) μ ∧ c ≤ μ.mixLoss L lam := by
+  have hdiv (x : ℝ) : -(lam⁻¹ * x) = -x / lam := by ring
+  simp only [hdiv]
+  exact lintegral_ofReal_exp_neg_div_le_iff hlam hL
 
 /-- The mix loss is at least every almost sure lower bound of the losses. -/
 lemma le_mixLoss [IsProbabilityMeasure μ] (hlam : 0 < lam)
     (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
     c ≤ μ.mixLoss L lam := by
-  refine le_mixLoss_of_integral_exp_le hlam hexp ?_
+  refine (le_mixLoss_iff hlam hexp).2 ?_
   calc ∫ θ, exp (-L θ / lam) ∂μ ≤ ∫ _, exp (-c / lam) ∂μ := by
         refine integral_mono_ae hexp (integrable_const _) ?_
         filter_upwards [hc] with θ hθ
@@ -318,6 +356,22 @@ theorem gibbs_gibbs (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
   simp only [Pi.add_apply]
   ring
 
+/-- The weights of the cumulative losses `L + ℓ` are integrable under the prior exactly when the
+weights of the next losses `ℓ` are integrable under the Gibbs measure of `L`. -/
+lemma integrable_exp_neg_add_div_iff (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
+    Integrable (fun θ ↦ exp (-(L + ℓ) θ / lam)) μ ↔
+      Integrable (fun θ ↦ exp (-ℓ θ / lam)) (μ.gibbs L lam) := by
+  rw [gibbs_def, integrable_tilted_iff hexp]
+  simp only [smul_eq_mul, ← exp_add, Pi.add_apply, neg_add, add_div]
+
+/-- The mix loss under the image of a prior by a map `T` is the mix loss of the losses
+`L (T θ)`. -/
+lemma mixLoss_map {Γ : Type*} [MeasurableSpace Γ] {T : Θ → Γ} {L : Γ → ℝ}
+    (hT : AEMeasurable T μ) (hL : AEMeasurable L (μ.map T)) (lam : ℝ) :
+    (μ.map T).mixLoss L lam = μ.mixLoss (fun θ ↦ L (T θ)) lam := by
+  have hm : AEMeasurable (fun γ ↦ exp (-L γ / lam)) (μ.map T) := (hL.neg.div_const lam).exp
+  rw [mixLoss_def, mixLoss_def, integral_map hT hm.aestronglyMeasurable]
+
 /-! ### Monotonicity in the temperature -/
 
 /-- **The mix loss is nondecreasing in the temperature**: for `0 < lam' ≤ lam`,
@@ -326,29 +380,68 @@ theorem mixLoss_le_mixLoss_of_le [IsProbabilityMeasure μ] (hlam' : 0 < lam') (h
     (hexp : Integrable (fun θ ↦ exp (-L θ / lam')) μ) :
     μ.mixLoss L lam' ≤ μ.mixLoss L lam := by
   have hlam : 0 < lam := hlam'.trans_le hle
-  set p := lam' / lam with hp
-  have hp0 : 0 ≤ p := (div_pos hlam' hlam).le
-  have hp1 : p ≤ 1 := (div_le_one hlam).2 hle
-  have hpow (θ : Θ) : exp (-L θ / lam') ^ p = exp (-L θ / lam) := by
-    rw [← exp_mul, hp]
-    congr 1
+  have hL : AEMeasurable L μ := by
+    have h := (aemeasurable_of_aemeasurable_exp hexp.aemeasurable).mul_const (-lam')
+    refine h.congr (ae_of_all _ fun θ ↦ ?_)
     field_simp
-  -- `exp (-L / lam)` is integrable, `lam⁻¹` lying between the multipliers `0` and `lam'⁻¹`
-  have hexp_lam : Integrable (fun θ ↦ exp (-L θ / lam)) μ := by
-    simpa only [div_eq_inv_mul] using ProbabilityTheory.integrable_exp_mul_of_le_of_le
-      (X := fun θ ↦ -L θ) (a := 0) (b := lam'⁻¹) (t := lam⁻¹) (by simp)
-      (by simpa only [div_eq_inv_mul] using hexp) (inv_nonneg.2 hlam.le) (inv_anti₀ hlam' hle)
-  -- Jensen's inequality for the concave `x ↦ x ^ p`, `p = lam' / lam ≤ 1`
-  have hjensen : ∫ θ, exp (-L θ / lam) ∂μ ≤ (∫ θ, exp (-L θ / lam') ∂μ) ^ p := by
-    simp_rw [← hpow]
-    refine (Real.concaveOn_rpow hp0 hp1).le_map_integral
-      (continuousOn_id.rpow_const fun _ _ ↦ Or.inr hp0) isClosed_Ici
-      (ae_of_all _ fun θ ↦ (exp_pos _).le) hexp ?_
-    simpa only [Function.comp_def, hpow] using hexp_lam
-  have hlog := log_le_log (integral_exp_pos hexp_lam) hjensen
-  rw [log_rpow (integral_exp_pos hexp), hp, div_mul_eq_mul_div, le_div_iff₀ hlam] at hlog
-  rw [mixLoss_def, mixLoss_def]
-  linarith
+  have h := lintegral_ofReal_exp_neg_mul_le_of_le (c := μ.mixLoss L lam') (inv_pos.2 hlam).le
+    (inv_anti₀ hlam' hle) ((lintegral_ofReal_exp_neg_inv_mul_le_iff hlam' hL).2 ⟨hexp, le_rfl⟩)
+  exact ((lintegral_ofReal_exp_neg_inv_mul_le_iff hlam hL).1 h).2
+
+/-! ### Cumulative losses and changing temperatures -/
+
+section Telescoping
+
+variable {ℓ : ℕ → Θ → ℝ} {lam : ℕ → ℝ} {a : ℕ → ℝ} {n : ℕ}
+
+/-- For nondecreasing temperatures `lam t > 0`, if the weights `exp (-ℓ t / lam t)` of the losses of
+each round `t < n` are integrable under the Gibbs measure of the cumulative losses of the rounds
+`s < t` at the temperature `lam t`, then the weights of the cumulative losses of the `n` rounds are
+integrable under the prior at every temperature `r ≥ lam (n - 1)`. -/
+lemma integrable_exp_neg_sum_range_div_of_gibbs [IsFiniteMeasure μ] (hlam : ∀ t, 0 < lam t)
+    (hmono : Monotone lam)
+    (hint : ∀ t < n, Integrable (fun θ ↦ exp (-ℓ t θ / lam t))
+      (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t))) {r : ℝ} (hr : lam (n - 1) ≤ r) :
+    Integrable (fun θ ↦ exp (-(∑ s ∈ range n, ℓ s) θ / r)) μ := by
+  induction n generalizing r with
+  | zero => simp
+  | succ n ih =>
+    rw [sum_range_succ]
+    refine LMLExplore.integrable_exp_neg_div_mono (hlam n) hr ?_
+    exact (integrable_exp_neg_add_div_iff
+      (ih (fun t ht ↦ hint t (ht.trans n.lt_succ_self)) (hmono (Nat.sub_le n 1)))).2
+      (hint n n.lt_succ_self)
+
+/-- **The mix losses telescope over nondecreasing temperatures.** Let the temperatures `lam t > 0`
+be nondecreasing, let the weights `exp (-ℓ t / lam t)` be integrable under the Gibbs measure of the
+cumulative losses of the rounds `s < t` at the temperature `lam t`, and let `a t` be at most the
+mix loss of `ℓ t` under that Gibbs measure, for every `t < n`. Then `∑ t < n, a t` is at most the
+mix loss of the cumulative losses of the `n` rounds under the prior, at the last temperature:
+`∑ t < n, a t ≤ μ.mixLoss (∑ t < n, ℓ t) (lam (n - 1))`. Here `a t` is the loss of an online
+algorithm. -/
+theorem sum_le_mixLoss_of_le_mixLoss_gibbs [IsProbabilityMeasure μ] (hlam : ∀ t, 0 < lam t)
+    (hmono : Monotone lam)
+    (hint : ∀ t < n, Integrable (fun θ ↦ exp (-ℓ t θ / lam t))
+      (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)))
+    (ha : ∀ t < n, a t ≤ (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)).mixLoss (ℓ t) (lam t)) :
+    ∑ t ∈ range n, a t ≤ μ.mixLoss (∑ t ∈ range n, ℓ t) (lam (n - 1)) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hint' (t : ℕ) (ht : t < n) := hint t (ht.trans n.lt_succ_self)
+    have hexp {r : ℝ} (hr : lam (n - 1) ≤ r) :=
+      integrable_exp_neg_sum_range_div_of_gibbs hlam hmono hint' hr
+    have hexpn := hexp (hmono (Nat.sub_le n 1))
+    -- the loss of round `n` is at most the increment of the mix loss at the temperature `lam n`
+    have hstep := ha n n.lt_succ_self
+    rw [mixLoss_gibbs hexpn ((integrable_exp_neg_add_div_iff hexpn).2 (hint n n.lt_succ_self))]
+      at hstep
+    -- the mix loss of the past losses grows from the temperature `lam (n - 1)` to `lam n`
+    have hmix := mixLoss_le_mixLoss_of_le (hlam (n - 1)) (hmono (Nat.sub_le n 1)) (hexp le_rfl)
+    rw [sum_range_succ, sum_range_succ, Nat.add_sub_cancel]
+    linarith [ih hint' fun t ht ↦ ha t (ht.trans n.lt_succ_self)]
+
+end Telescoping
 
 /-! ### Losses bounded below -/
 
