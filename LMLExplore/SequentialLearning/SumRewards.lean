@@ -70,6 +70,9 @@ this way.
 * `armObs`: the observations of an arm before a round, in the order of the pulls;
   `armObs_eq_rewardByCount` relates them to LML's rewards by count, and `sum_armObs` to the sum of
   rewards.
+* `comp_pullCount_armObs_congr`: every function of the number of pulls of an arm before round `t`
+  and of the observations of the arm depends only on the actions and the observations of the
+  rounds before `t`.
 * `sum_setLIntegral_action_eq_pullCount_armObs_le`: the weighted form of the first statement, for
   measurable weights `g s y ≥ 0` in place of the indicator of `p`, and
   `sum_measure_action_eq_and_pullCount_armObs_le`, the bound on the expected number of rounds.
@@ -275,6 +278,38 @@ lemma measurable_comp_pullCount_armObs [MeasurableSingletonClass α] {𝓨 β : 
         ((measurable_stepsUntil hA a (i + 1)).enat_toNat.prodMk measurable_id)
   simpa only [Function.comp_def, id, armObs_def] using
     hF.comp ((measurable_pullCount hA a t).prodMk measurable_id)
+
+/-- A function of the number of pulls of arm `a` before round `t` and of its observations depends
+only on the actions and the observations of the rounds before `t`. -/
+lemma comp_pullCount_armObs_congr {Ω' 𝓨 β : Type*} {A' : ℕ → Ω' → α} {Y : ℕ → Ω → 𝓨}
+    {Y' : ℕ → Ω' → 𝓨} {ω : Ω} {ω' : Ω'} {t : ℕ} (hA : ∀ s < t, A s ω = A' s ω')
+    (hY : ∀ s < t, Y s ω = Y' s ω') (g : (s : ℕ) → (Fin s → 𝓨) → β) (a : α) :
+    g (pullCount A a t ω) (armObs A Y a t ω) = g (pullCount A' a t ω') (armObs A' Y' a t ω') := by
+  have hp := pullCount_congr_of_forall_lt hA a
+  -- the `(i + 1)`-th pull of `a` happens at a round `k i < t`
+  have hlt (i : Fin (pullCount A a t ω)) := stepsUntil_lt_of_lt_pullCount i.isLt
+  have hkt (i : Fin (pullCount A a t ω)) : (stepsUntil A a (i + 1) ω).toNat < t := by
+    rw [← ENat.natCast_lt_natCast, ENat.natCast_toNat (hlt i).ne_top]
+    exact hlt i
+  -- and at the same round in both runs
+  have hk (i : Fin (pullCount A a t ω)) :
+      stepsUntil A' a (i + 1) ω' = (stepsUntil A a (i + 1) ω).toNat := by
+    set k := (stepsUntil A a (i + 1) ω).toNat
+    have hpk (j : ℕ) (hj : j ≤ k + 1) : pullCount A a j ω = pullCount A' a j ω' :=
+      pullCount_congr_of_forall_lt (fun s hs ↦ hA s (by have := hkt i; omega)) a
+    have h := (stepsUntil_eq_iff (A := A) k).1 (ENat.natCast_toNat (hlt i).ne_top).symm
+    refine (stepsUntil_eq_iff k).2 ⟨by rw [← hpk _ le_rfl, h.1], fun j hj ↦ ?_⟩
+    rw [← hpk (j + 1) (by omega)]
+    exact h.2 j hj
+  -- so the observations are read at the same rounds
+  have key : ∀ (s s' : ℕ) (hs : s = s') (y : Fin s → 𝓨) (y' : Fin s' → 𝓨),
+      (∀ i, y i = y' (Fin.cast hs i)) → g s y = g s' y' := by
+    rintro s _ rfl y y' h
+    exact congrArg (g s) (funext fun i ↦ h i)
+  refine key _ _ hp _ _ fun i ↦ ?_
+  rw [armObs_def, armObs_def]
+  simp only [Fin.val_cast, hk i, ENat.toNat_natCast]
+  exact hY _ (hkt i)
 
 variable [Countable α] [MeasurableSingletonClass α]
 
