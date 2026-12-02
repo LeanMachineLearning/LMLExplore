@@ -74,6 +74,8 @@ supported distributions, not a subset of `α → ℝ`.
   `w a c a ≤ (∑ b, (c b)⁻¹)⁻¹`, and the vector proportional to `c⁻¹`
   (`LMLExplore.inv_div_sum_inv_mem_simplex`) is the only one with `w a c a` at least this value
   for all `a`: it is the unique maximizer of `w ↦ min_a w a c a` on the simplex.
+* `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
+  least `1 / k`, with `k` the cardinality of `α`.
 * `LMLExplore.le_sum_ceil_mul_of_mem_simplex`, `LMLExplore.sum_ceil_mul_le_of_mem_simplex`: for
   a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has between `m`
   and `m + k` samples in total, with `k` the cardinality of `α`.
@@ -385,6 +387,13 @@ lemma sum_mul_pos_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a) :
   obtain ⟨a, -, ha⟩ := Finset.exists_ne_zero_of_sum_ne_zero (hw.2.trans_ne one_ne_zero)
   exact Finset.sum_pos' (fun b _ ↦ mul_nonneg (hw.1 b) (hc b).le)
     ⟨a, Finset.mem_univ a, mul_pos ((hw.1 a).lt_of_ne' ha) (hc a)⟩
+
+/-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
+the cardinality of `α`. -/
+lemma one_le_card_mul_of_mem_simplex (hw : w ∈ simplex α) {a : α} (ha : ∀ b, w b ≤ w a) :
+    1 ≤ Fintype.card α * w a := by
+  have h := Finset.sum_le_card_nsmul Finset.univ w (w a) fun b _ ↦ ha b
+  rwa [hw.2, Finset.card_univ, nsmul_eq_mul] at h
 
 /-- For a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has at least
 `m` samples in total. -/
