@@ -326,10 +326,13 @@ lemma monotone_explorationRate {c : ℝ} (hc : 0 ≤ c) : Monotone (explorationR
 /-- The exploration rate with the constant `c` after `n` rounds is at most that with the constant
 `c k` after `s ≥ n ^ (1 / k)` rounds. -/
 lemma explorationRate_le_explorationRate_mul {c k : ℝ} (hc : 0 ≤ c) (hk : 0 < k) {n s : ℕ}
-    (hn : n ≠ 0) (hns : (n : ℝ) ^ k⁻¹ ≤ s) : explorationRate c n ≤ explorationRate (c * k) s := by
-  have hn0 : (0 : ℝ) < n := Nat.cast_pos.2 (Nat.pos_of_ne_zero hn)
-  have hlog := Real.log_le_log (Real.rpow_pos_of_pos hn0 _) hns
-  rw [Real.log_rpow hn0, inv_mul_le_iff₀ hk] at hlog
+    (hns : (n : ℝ) ^ k⁻¹ ≤ s) : explorationRate c n ≤ explorationRate (c * k) s := by
+  have hlog : Real.log n ≤ k * Real.log s := by
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · simpa using mul_nonneg hk.le (Real.log_natCast_nonneg s)
+    have hn0 : (0 : ℝ) < n := Nat.cast_pos.2 hn
+    have h := Real.log_le_log (Real.rpow_pos_of_pos hn0 _) hns
+    rwa [Real.log_rpow hn0, inv_mul_le_iff₀ hk] at h
   rw [explorationRate_def, explorationRate_def, mul_assoc]
   exact Real.monotone_subLogInv (mul_le_mul_of_nonneg_left hlog hc)
 
@@ -440,8 +443,8 @@ theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
   have hσpos : (0 : ℝ) < σ2 := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hσ0)
   have hLpos : (0 : ℝ) < L := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hL0)
   have hrate : ∀ n : ℕ, ∀ s < n, max (Fintype.card α) ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ ≤ s →
-      explorationRate (1 + p) n ≤ explorationRate ((1 + p) * (1 + q)) s := fun n s hs hs₀ ↦
-    explorationRate_le_explorationRate_mul (by linarith) hq0 (by omega)
+      explorationRate (1 + p) n ≤ explorationRate ((1 + p) * (1 + q)) s := fun n s _ hs₀ ↦
+    explorationRate_le_explorationRate_mul (by linarith) hq0
       ((Nat.le_ceil _).trans (by exact_mod_cast (le_max_right _ _).trans hs₀))
   have hconst : 2 / ((3 * (1 + q))⁻¹ * (v ^ 2 / (4 * σ2 * L ^ 2))) =
       24 * (1 + q) * σ2 * L ^ 2 / v ^ 2 := by
