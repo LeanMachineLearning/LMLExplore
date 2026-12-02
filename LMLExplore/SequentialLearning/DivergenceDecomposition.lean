@@ -85,6 +85,8 @@ assumption. For one algorithm against two stationary environments, the equality 
 * `Learning.IsAlgEnvSeq.klDiv_map_history_eq_lintegral_sum`: for one algorithm against two
   environments, the divergence between the laws of the histories of the first `M` rounds is the
   expected sum of these divergences over the rounds before `M`.
+* `Learning.IsAlgEnvSeq.klDiv_map_history_obs_eq_lintegral_sum`: the same with the observation of
+  round `M`, whose divergence adds that of the observation kernels of round `M`.
 * `Learning.Environment.IsKeyDetermined.klDiv_map_history_eq_tsum`,
   `Learning.Environment.IsKeyDetermined.klDiv_map_history_obs_eq_tsum`: the divergence
   decomposition by keys, for the history of the first `M` rounds, and with the observation of
@@ -446,6 +448,27 @@ lemma IsAlgEnvSeq.klDiv_map_history_eq_lintegral_sum (h : IsAlgEnvSeq O A Y alg 
   refine sum_congr rfl fun t _ ↦ ?_
   simpa using h.klDiv_restrict_compProd_stepKernel env' (t := t) MeasurableSet.univ
 
+/-- **Divergence decomposition** for one algorithm run against two environments, with the next
+observation: the divergence between the joint laws of the history of the first `M` rounds and of the
+observation of round `M` is the expected sum over the rounds `t < M` of the divergence between the
+observation kernels and of the divergence between the feedback kernels, plus the divergence between
+the observation kernels of round `M`. -/
+lemma IsAlgEnvSeq.klDiv_map_history_obs_eq_lintegral_sum (h : IsAlgEnvSeq O A Y alg env P)
+    (h' : IsAlgEnvSeq O' A' Y' alg env' P') (M : ℕ) :
+    klDiv (P.map fun ω ↦ (history O A Y M ω, O M ω))
+        (P'.map fun ω ↦ (history O' A' Y' M ω, O' M ω)) =
+      ∫⁻ ω, (∑ t ∈ range M,
+          (klDiv (env.obs t (history O A Y t ω)) (env'.obs t (history O A Y t ω)) +
+            klDiv (env.feedback t ((history O A Y t ω, O t ω), A t ω))
+              (env'.feedback t ((history O A Y t ω, O t ω), A t ω))) +
+        klDiv (env.obs M (history O A Y M ω)) (env'.obs M (history O A Y M ω))) ∂P := by
+  -- The chain rule splits off the observation of round `M`, given the history of the first `M`
+  -- rounds, whose divergence is the expectation of the divergence between the observation kernels.
+  rw [(h.hasCondDistrib_obs M).map_eq, (h'.hasCondDistrib_obs M).map_eq, klDiv_compProd_eq_add,
+    ← condKL, condKL_eq_lintegral, lintegral_map (measurable_klDiv _ _) (h.measurable_history M)]
+  -- The divergence between the laws of the histories is the expected sum over the rounds `t < M`.
+  rw [h.klDiv_map_history_eq_lintegral_sum h', ← lintegral_add_right _ (measurable_klDiv_obs h M)]
+
 variable {S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)}
 
 /-- For one algorithm run against two environments and a hitting time `τ` of `S` that is almost
@@ -552,14 +575,15 @@ theorem klDiv_map_history_obs_eq_tsum (hk : env.IsKeyDetermined key ηY ηO)
         (P'.map fun ω ↦ (history O' A' Y' M ω, O' M ω)) =
       ∑' k, (∫⁻ ω, (pullCount (keyProcess key O A Y) k M ω : ℝ≥0∞) ∂P) *
         (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) := by
-  rw [(h.hasCondDistrib_obs M).map_eq, (h'.hasCondDistrib_obs M).map_eq, klDiv_compProd_eq_add,
-    h.klDiv_map_history_eq_lintegral_sum h', ← condKL, condKL_eq_lintegral,
-    lintegral_map (measurable_klDiv _ _) (h.measurable_history M),
-    ← lintegral_add_right _ (measurable_klDiv_obs h M)]
+  -- Step 1: the chain rule, for any two environments.
+  rw [h.klDiv_map_history_obs_eq_lintegral_sum h']
+  -- Step 2: the Wald identity regroups by keys the sums over the rounds `t < M`.
   simp_rw [mul_add]
   rw [← LMLExplore.lintegral_sum_add_sum_eq_tsum_pullCount (hk.measurable_keyProcess h)
     (measurable_const (a := M)) (measurable_const (a := M)) (fun k ↦ klDiv (ηO k) (ηO' k))
     fun k ↦ klDiv (ηY k) (ηY' k)]
+  -- Step 3: at each outcome, the divergences of the rounds are those of the kernels at the keys;
+  -- the observation of round `t + 1` is drawn from the key of round `t`.
   refine lintegral_congr fun ω ↦ ?_
   rw [sum_add_distrib, add_right_comm, ← sum_range_succ, hk.sum_klDiv_obs hk' h0]
   simp only [hk.feedback_history, hk'.feedback_history]
