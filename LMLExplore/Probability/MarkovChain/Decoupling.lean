@@ -100,11 +100,9 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le (t τ : ℕ) :
       (measurable_shift_iterate _)]
   -- Step 3: decouple, and bound the Dobrushin coefficient of `ρ` by that of `κ ^ τ`
   rw [hjoint, hsnd]
-  refine (tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff ρ).trans ?_
-  have h1 := Kernel.dobrushinCoeff_comp_le κ.markovChainKernel ((κ ^ τ).comap _ hlast)
-  have h2 := Kernel.dobrushinCoeff_comap_le (κ := κ ^ τ) hlast
-  nlinarith [Kernel.dobrushinCoeff_le_one (κ := κ.markovChainKernel),
-    Kernel.dobrushinCoeff_nonneg ((κ ^ τ).comap _ hlast)]
+  exact (tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff ρ).trans
+    (mul_le_mul_of_nonneg_left ((Kernel.dobrushinCoeff_comp_le_right _ _).trans
+      (Kernel.dobrushinCoeff_comap_le hlast)) zero_le_two)
 
 end MeasureTheory.Measure
 

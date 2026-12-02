@@ -253,6 +253,13 @@ theorem dobrushinCoeff_comp_le (η : Kernel β γ) [IsMarkovKernel η] (κ : Ker
   have := tvDist_le_two_mul_dobrushinCoeff (κ := κ) x y
   nlinarith [dobrushinCoeff_nonneg η]
 
+/-- Composing a Markov kernel on the left with a Markov kernel does not increase its Dobrushin
+coefficient: `δ(η ∘ₖ κ) ≤ δ(κ)`. -/
+theorem dobrushinCoeff_comp_le_right (η : Kernel β γ) [IsMarkovKernel η] (κ : Kernel α β)
+    [IsMarkovKernel κ] : dobrushinCoeff (η ∘ₖ κ) ≤ dobrushinCoeff κ :=
+  (dobrushinCoeff_comp_le η κ).trans
+    (mul_le_of_le_one_left (dobrushinCoeff_nonneg κ) dobrushinCoeff_le_one)
+
 /-- The Dobrushin coefficient of a power of a Markov kernel is at most the power of its Dobrushin
 coefficient. -/
 theorem dobrushinCoeff_pow_le (κ : Kernel α α) [IsMarkovKernel κ] (n : ℕ) :
