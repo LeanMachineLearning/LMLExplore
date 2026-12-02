@@ -18,9 +18,7 @@ human-written roadmaps and checked by adversarial AI review. It builds on
 
 ## Finding your way around
 
-- [The map of the library](https://leanmachinelearning.org/LMLExplore/map/): each module, by
-  area, with its summary and its main declarations.
-- [The referee site](https://leanmachinelearning.org/LMLExplore/): every declaration, searchable,
+- [The tour of the library](https://leanmachinelearning.org/library/): every declaration, searchable,
   with the claims of the library, what they rest on and their reviews.
 - For agents, [`llms.txt`](https://leanmachinelearning.org/LMLExplore/llms.txt) lists the same
   library as plain files: the map in Markdown, one page per module with the signatures of its
