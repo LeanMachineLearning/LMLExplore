@@ -244,14 +244,8 @@ theorem IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit [IsProbability
     h.condExp_comp_action_feedback_bandit k (hg k)
       (.of_mem_Icc (a k) (b k) ((hX k).mono (h.filtrationAction.le _) le_rfl).aemeasurable
         (.of_forall fun ω ↦ hgab k _))
-  have hset : {ω | ε ≤ |∑ k ∈ range n,
-        (P[fun ω ↦ g k (A k ω, Y k ω) | h.filtrationAction k] ω - g k (A k ω, Y k ω))|} =ᵐ[P]
-      {ω | ε ≤ |∑ k ∈ range n, (∫ y, g k (A k ω, y) ∂(ν (A k ω)) - g k (A k ω, Y k ω))|} := by
-    filter_upwards [ae_all_iff.2 hce] with ω hω
-    rw [sum_congr rfl fun k _ ↦ congrArg (· - g k (A k ω, Y k ω)) (hω k)]
-  rw [← measureReal_congr hset]
-  exact LMLExplore.measureReal_le_abs_sum_condExp_sub_le hX n
-    (fun k _ ↦ .of_forall fun ω ↦ hgab k _) hε
+  exact LMLExplore.measureReal_le_abs_sum_sub_le_of_condExp_ae_eq hX n
+    (fun k _ ↦ .of_forall fun ω ↦ hgab k _) (fun k _ ↦ hce k) hε
 
 /-- **Azuma–Hoeffding inequality for the feedbacks of a stochastic bandit, with probability
 `1 - δ`.** Along a run against `Environment.bandit ν`, let `g k` be measurable with values in

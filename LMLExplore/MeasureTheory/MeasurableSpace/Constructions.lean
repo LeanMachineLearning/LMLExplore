@@ -16,6 +16,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 ## Main definitions
 
 * `MeasureTheory.initSeg n`: the first `n` terms of a sequence, as a function on `Fin n`.
+* `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
+  `x₀`; `MeasureTheory.initSeg_padSeq` recovers `y`.
 
 ## Main statements
 
@@ -222,25 +224,50 @@ lemma dependsOn_comp_initSeg {β : Type*} {n : ℕ} (g : (Fin n → 𝓧) → β
     DependsOn (g ∘ initSeg n) (Set.Iio n) :=
   fun _ _ h ↦ congrArg g (dependsOn_initSeg n h)
 
+/-- The sequence that extends the tuple `y : Fin n → 𝓧` by the constant `x₀`. -/
+def padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : ℕ → 𝓧 := fun i ↦ if h : i < n then y ⟨i, h⟩ else x₀
+
+/-- The term `i` of `padSeq x₀ y` is `y i` for `i < n`, and `x₀` otherwise. -/
+lemma padSeq_def (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) :
+    padSeq x₀ y = fun i ↦ if h : i < n then y ⟨i, h⟩ else x₀ := (rfl)
+
+/-- The first `n` terms of `padSeq x₀ y` are the entries of `y`. -/
+lemma padSeq_of_lt (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : i < n) :
+    padSeq x₀ y i = y ⟨i, hi⟩ := by
+  simp [padSeq_def, hi]
+
+/-- The terms of `padSeq x₀ y` from index `n` on are `x₀`. -/
+lemma padSeq_of_le (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : n ≤ i) :
+    padSeq x₀ y i = x₀ := by
+  simp [padSeq_def, hi.not_gt]
+
+/-- The term `i : Fin n` of `padSeq x₀ y` is `y i`. -/
+@[simp]
+lemma padSeq_val (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) (i : Fin n) : padSeq x₀ y i = y i :=
+  padSeq_of_lt x₀ y i.isLt
+
+/-- The first `n` terms of `padSeq x₀ y` are `y`. -/
+@[simp]
+lemma initSeg_padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : initSeg n (padSeq x₀ y) = y :=
+  funext fun i ↦ by rw [initSeg_apply, padSeq_val]
+
+/-- Extending a tuple by a constant is measurable. -/
+@[fun_prop]
+lemma measurable_padSeq (x₀ : 𝓧) (n : ℕ) : Measurable (padSeq x₀ (n := n)) := by
+  refine Measurable.of_eval fun i ↦ ?_
+  by_cases hi : i < n
+  · simpa only [padSeq_of_lt x₀ _ hi] using measurable_pi_apply _
+  · simpa only [padSeq_of_le x₀ _ (not_lt.1 hi)] using measurable_const
+
 /-- A measurable function of the first `n` terms of a sequence is a measurable function of the
 initial segment of length `n`. -/
 lemma exists_measurable_eq_comp_initSeg [Nonempty 𝓧] {β : Type*} [MeasurableSpace β]
     {f : (ℕ → 𝓧) → β} {n : ℕ} (hf : Measurable f) (hfn : DependsOn f (Set.Iio n)) :
     ∃ g : (Fin n → 𝓧) → β, Measurable g ∧ f = g ∘ initSeg n := by
-  classical
   -- extend a finite sequence by a constant
   let x₀ : 𝓧 := Classical.arbitrary 𝓧
-  let ext : (Fin n → 𝓧) → ℕ → 𝓧 := fun y i ↦ if h : i < n then y ⟨i, h⟩ else x₀
-  have hext : Measurable ext := by
-    refine Measurable.of_eval fun i ↦ ?_
-    by_cases h : i < n
-    · simp only [ext, h, ↓reduceDIte]
-      exact measurable_pi_apply _
-    · simp only [ext, h, ↓reduceDIte]
-      exact measurable_const
-  refine ⟨f ∘ ext, hf.comp hext, funext fun ω ↦ hfn fun i hi ↦ ?_⟩
-  simp only [Set.mem_Iio] at hi
-  simp [ext, hi]
+  refine ⟨f ∘ padSeq x₀, hf.comp (measurable_padSeq x₀ n), funext fun ω ↦ hfn fun i hi ↦ ?_⟩
+  rw [padSeq_of_lt x₀ _ (Set.mem_Iio.1 hi), initSeg_apply]
 
 end InitSeg
 

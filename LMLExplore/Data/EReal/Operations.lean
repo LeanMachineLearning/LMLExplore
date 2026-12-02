@@ -14,7 +14,8 @@ import Mathlib.Topology.Instances.EReal.Lemmas
 Tau Ceti's `EReal.iSup_sub_coe` lets a real constant subtracted from every term of a family in
 `EReal` be pulled out of the supremum. This file records the same statement for addition, which
 conjugates of translated functions use, and the passage from a nonnegative extended real `d`
-with `c d < x`, for a real `c > 0`, to the real number `d.toReal`. The coercion from `ℝ≥0∞` to
+with `c d < x`, for a real `c > 0`, to the real number `d.toReal`, and from `1 < c d` to a real
+`L > 0` below `d` with `1 < c L`. The coercion from `ℝ≥0∞` to
 `EReal` commutes with nonempty suprema, as Tau Ceti's `EReal.coe_ennreal_iInf` records for infima.
 
 ## Main statements
@@ -25,6 +26,8 @@ with `c d < x`, for a real `c > 0`, to the real number `d.toReal`. The coercion 
   supremum over a nonempty set.
 * `EReal.coe_toReal_eq_and_mul_toReal_lt_of_coe_mul_lt`: if `0 ≤ d` and `c d < x` with a real
   `c > 0` and a real `x`, then `d` is the real `d.toReal ≥ 0`, and `c d.toReal < x`.
+* `EReal.exists_pos_and_one_lt_mul_and_coe_lt_of_one_lt_coe_mul`: if `0 ≤ d` and `1 < c d` with a
+  real `c`, then some real `L > 0` below `d` has `1 < c L`.
 -/
 
 public section
@@ -63,5 +66,22 @@ theorem coe_toReal_eq_and_mul_toReal_lt_of_coe_mul_lt {c x : ℝ} {d : EReal} (h
   refine ⟨hdr, toReal_nonneg hd, ?_⟩
   rw [← hdr, ← coe_mul] at h
   exact_mod_cast h
+
+/-- For a real `c` and an extended real `d ≥ 0` with `1 < c d`, there is a real `L > 0` below `d`
+with `1 < c L`. -/
+theorem exists_pos_and_one_lt_mul_and_coe_lt_of_one_lt_coe_mul {c : ℝ} {d : EReal} (hd : 0 ≤ d)
+    (h : 1 < (c : EReal) * d) : ∃ L : ℝ, 0 < L ∧ 1 < c * L ∧ (L : EReal) < d := by
+  have hc : 0 < c := by
+    by_contra! hc
+    exact h.not_ge ((mul_nonpos_iff.2 (.inr ⟨EReal.coe_nonpos.2 hc, hd⟩)).trans zero_le_one)
+  -- `1 / c < d`, and `L` lies strictly between them
+  have hcd : ((c⁻¹ : ℝ) : EReal) < d := by
+    by_contra! hdc
+    have h' := mul_le_mul_of_nonneg_left hdc (EReal.coe_nonneg.2 hc.le)
+    rw [← coe_mul, mul_inv_cancel₀ hc.ne', coe_one] at h'
+    exact h.not_ge h'
+  obtain ⟨L, hcL, hLd⟩ := lt_iff_exists_real_btwn.1 hcd
+  rw [EReal.coe_lt_coe_iff] at hcL
+  exact ⟨L, (inv_pos.2 hc).trans hcL, (inv_lt_iff_one_lt_mul₀' hc).1 hcL, hLd⟩
 
 end EReal

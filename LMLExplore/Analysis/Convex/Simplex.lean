@@ -17,6 +17,7 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Topology.Instances.Real.Lemmas
+import Mathlib.Data.Finset.CastCard
 
 /-!
 # The probability simplex
@@ -77,6 +78,10 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.dotProduct_pos_of_mem_simplex`, `LMLExplore.le_dotProduct_of_mem_simplex`: an
   average `v ⬝ᵥ y` with weights `y` of the simplex is positive if the values `v` are, and at least
   every lower bound of the values.
+* `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
+  least `1 / k`, with `k` the cardinality of `α`.
+* `LMLExplore.one_le_card_sub_one_mul_of_mem_simplex`: for a vector of the simplex vanishing at
+  `b`, a largest entry among those off `b` is at least `1 / (k - 1)`.
 * `LMLExplore.le_sum_ceil_mul_of_mem_simplex`, `LMLExplore.sum_ceil_mul_le_of_mem_simplex`: for
   a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has between `m`
   and `m + k` samples in total, with `k` the cardinality of `α`.
@@ -402,6 +407,25 @@ lemma le_dotProduct_of_mem_simplex {v y : α → ℝ} {c : ℝ} (hv : ∀ a, c �
     (hy : y ∈ simplex α) : c ≤ v ⬝ᵥ y :=
   calc c = ∑ a, c * y a := by rw [← Finset.mul_sum, hy.2, mul_one]
     _ ≤ v ⬝ᵥ y := Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_right (hv a) (hy.1 a)
+
+/-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
+the cardinality of `α`. -/
+lemma one_le_card_mul_of_mem_simplex (hw : w ∈ simplex α) {a : α} (ha : ∀ b, w b ≤ w a) :
+    1 ≤ Fintype.card α * w a := by
+  have h := Finset.sum_le_card_nsmul Finset.univ w (w a) fun b _ ↦ ha b
+  rwa [hw.2, Finset.card_univ, nsmul_eq_mul] at h
+
+/-- If a vector `w` of the simplex vanishes at `b`, then a largest entry `w a` among the other
+entries is at least `1 / (k - 1)`: `1 ≤ (k - 1) w a`, with `k` the cardinality of `α`. -/
+lemma one_le_card_sub_one_mul_of_mem_simplex (hw : w ∈ simplex α) {a b : α}
+    (hb : w b = 0) (ha : ∀ i ≠ b, w i ≤ w a) :
+    1 ≤ (Fintype.card α - 1) * w a := by
+  classical
+  have h := Finset.sum_le_card_nsmul (Finset.univ.erase b) w (w a)
+    fun i hi ↦ ha i (Finset.ne_of_mem_erase hi)
+  rw [Finset.sum_erase _ hb, nsmul_eq_mul, Finset.cast_card_erase_of_mem (Finset.mem_univ b),
+    Finset.card_univ] at h
+  linarith [hw.2]
 
 /-- For a vector `w` of the simplex, the rounded-up allocation `⌈m w⌉` of `m` samples has at least
 `m` samples in total. -/
