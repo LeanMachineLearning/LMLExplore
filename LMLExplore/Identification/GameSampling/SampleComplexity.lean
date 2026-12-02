@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.GameSampling.Basic
+import LMLExplore.Data.Nat.Cast.Order.Ring
 import LMLExplore.SequentialLearning.Pigeonhole
 
 /-!
@@ -33,8 +34,9 @@ stopping time is at most the first `T₀` from which on this inequality fails pl
 of the deviations of the estimates [DKM19, Lemma 1, Theorem 2].
 
 The assumptions are of two kinds. `IdentTask.IsRegular` is about the model [DKM19, Assumptions 1
-and 2]: the divergences are bounded, Lipschitz and convex in the mean on sets `I a`, and bound
-below the squared distances to the means. `GameSamplingRule.IsOptimistic` is about the algorithm:
+and 2]: the divergences are bounded, Lipschitz and convex in the mean on sets `I a`, and are
+bounded below by the squared distances to the means, divided by `2 σ²`.
+`GameSamplingRule.IsOptimistic` is about the algorithm:
 its estimates, confidence intervals, exploration bonuses and candidate answers.
 
 ## Main definitions
@@ -48,8 +50,10 @@ its estimates, confidence intervals, exploration bonuses and candidate answers.
 
 ## Main statements
 
-* `LMLExplore.Identification.IdentTask.IsRegular.exists_forall_le_add`: the alternatives to an
-  answer whose game has a value at least `v` are separated from the model by `v² / (4 σ² L²)`.
+* `LMLExplore.Identification.IdentTask.IsRegular.exists_forall_le_add`: if the divergences vanish
+  between the means of an admissible model and this model, then the alternatives to an answer
+  whose game has a value at least `v ≥ 0` are separated from the model by `v² / (4 σ² L²)` on the
+  set `I a` of some arm `a`.
 * `GameSamplingRule.IsOptimistic.optimisticGain_le`: the optimistic gains exceed the expected
   divergences at the estimates by at most the confidence widths [DKM19, Lemma 15].
 * `GameSamplingRule.IsOptimistic.mul_card_filter_cand_ne_le`: the number of rounds whose candidate
@@ -160,7 +164,7 @@ lemma IdentTask.IsRegular.le_confidenceWidth {α Θ ℐ 𝓨 : Type*} {mα : Mea
 /-- **Separation of the alternatives** [DKM19, Assumption 3]. Let a regular task have divergences
 that vanish between the mean of an arm of an admissible model and this model, and let the value
 `D(θ, ¬i)` of the game of the answer `i` at the admissible model `θ` be at least `v ≥ 0`. Then every
-alternative `θ'` to `i` is separated from `θ` on some arm `a`: for every mean `y`,
+alternative `θ'` to `i` is separated from `θ` on some arm `a`: for every mean `y ∈ I a`,
 `v² / (4 σ² L²) ≤ d a y θ' + d a y θ`. -/
 lemma IdentTask.IsRegular.exists_forall_le_add {α Θ ℐ 𝓨 : Type*} [Fintype α] [Nonempty α]
     {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨} {task : IdentTask α Θ ℐ 𝓨}
@@ -172,9 +176,12 @@ lemma IdentTask.IsRegular.exists_forall_le_add {α Θ ℐ 𝓨 : Type*} [Fintype
   have hM := task.alt_subset_M i hθ'
   -- some arm `a` has `v ≤ KL(ν_a(θ), ν_a(θ')) ≤ d a (mean θ a) θ'`
   obtain ⟨a, ha⟩ := exists_eq_ciSup_of_finite (f := fun a ↦ klDiv (task.ν θ a) (task.ν θ' a))
+  have hKL : (⨆ a, klDiv (task.ν θ a) (task.ν θ' a)) ≤ ENNReal.ofReal (d a (mean θ a) θ') := by
+    rw [← ha]
+    exact hd.klDiv_le θ hθ θ' hM a
   have hva : v ≤ d a (mean θ a) θ' := by
     refine (ENNReal.ofReal_le_ofReal_iff (hd.nonneg θ' hM a _ (hd.mean_mem θ hθ a))).1 ?_
-    refine (hv.trans ?_).trans ((ha ▸ hd.klDiv_le θ hθ θ' hM a))
+    refine (hv.trans ?_).trans hKL
     rw [task.answerValue_def]
     refine iSup₂_le fun w hw ↦ ?_
     rw [task.altCost_def]
@@ -227,9 +234,8 @@ lemma gameSlack_def (K n : ℕ) (σ2 L : ℝ≥0) (D F : ℝ) :
 lemma gameSlack_nonneg (K n : ℕ) (σ2 L : ℝ≥0) {D F : ℝ} (hD : 0 ≤ D) (hF : 0 ≤ F) :
     0 ≤ gameSlack K n σ2 L D F := by
   have hK : (0 : ℝ) ≤ (K - 1) * K := by
-    rcases Nat.eq_zero_or_pos K with rfl | hK
-    · simp
-    · exact mul_nonneg (sub_nonneg.2 (by exact_mod_cast hK)) (Nat.cast_nonneg _)
+    rw [mul_comm]
+    exact K.cast_mul_cast_sub_one_nonneg
   have h1 := mul_nonneg hK hD
   have h2 := trackingSlack_nonneg K n le_rfl (v := L * √(2 * σ2 * F)) (z := L * √(2 * σ2 * D))
     (by positivity) (by positivity)
@@ -276,7 +282,7 @@ structure IsOptimistic [Fintype α] (G : GameSamplingRule α Θ ℐ 𝓨) (task 
       ∃ θ ∈ task.M, task.correct θ = {G.cand n h} ∧
         ∀ a, pullCount' n h a * G.divergence a (G.est n h a) θ ≤ f n
   /-- The allocation players play allocations. -/
-  alloc_mem : ∀ j t g c, (G.alloc j).play t g c ∈ simplex α
+  alloc_mem_simplex : ∀ j t g c, (G.alloc j).play t g c ∈ simplex α
   /-- The alternative player of an answer that has alternatives plays distributions on them. -/
   alt_support_subset : ∀ j, (task.alt j).Nonempty → ∀ t g c,
     ↑((G.alt j).play t g c).weights.support ⊆ task.alt j
@@ -415,9 +421,14 @@ variable [DecidableEq ℐ] {Ω : Type*} {O : ℕ → Ω → Unit} {A : ℕ → �
   {θ : Θ} {i : ℐ} {n s₀ : ℕ} {x Rk Rl : ℝ}
 
 /-- The weights of the meta-algorithm are allocations. -/
-lemma IsOptimistic.weights_mem (hG : G.IsOptimistic task mean I σ2 f) (n : ℕ)
+lemma IsOptimistic.weights_mem_simplex (hG : G.IsOptimistic task mean I σ2 f) (n : ℕ)
     (h : Hist Unit α 𝓨 n) : G.weights n h ∈ simplex α :=
-  G.weights_mem_simplex hG.alloc_mem n h
+  G.weights_mem_simplex hG.alloc_mem_simplex n h
+
+/-- The weights of the meta-algorithm are nonnegative. -/
+lemma IsOptimistic.weights_nonneg (hG : G.IsOptimistic task mean I σ2 f) (n : ℕ)
+    (h : Hist Unit α 𝓨 n) (a : α) : 0 ≤ G.weights n h a :=
+  (mem_simplex_iff.1 (hG.weights_mem_simplex n h)).1 a
 
 /-- The alternative player of the candidate answer plays a distribution on its alternatives, if it
 has any. -/
@@ -453,7 +464,7 @@ lemma IsOptimistic.sum_gains_le (hG : G.IsOptimistic task mean I σ2 f)
         ∑ b, G.weights s (history O A Y s ω) b *
           confidenceWidth (f n) (L * √(2 * σ2 * f n)) D (pullCount A b s ω)) := by
   refine G.sum_gains_le_sum_sum_mul_add_of_regret O A Y ω j
-    (fun s _ _ ↦ (mem_simplex_iff.1 (hG.weights_mem _ _)).1) (fun s hs hj b ↦ ?_) (hR j).1
+    (fun s _ _ ↦ hG.weights_nonneg _ _) (fun s hs hj b ↦ ?_) (hR j).1
     ((hR j).2 θ' hθ') a
   rw [pullCount_eq_pullCount' (O := O) (R' := Y), gains_def]
   refine hG.optimisticGain_le hd ?_ (hf0 s) (hf (hs.le.trans htn)) b
@@ -473,7 +484,7 @@ private lemma sum_filter_sum_mul_confidenceWidth_le (hG : G.IsOptimistic task me
         trackingSlack (Fintype.card α) n u v z :=
   (sum_le_sum_of_subset_of_nonneg
     ((filter_subset _ _).trans (range_subset_range.2 ht)) fun _ _ _ ↦ sum_nonneg fun b _ ↦
-      mul_nonneg ((mem_simplex_iff.1 (hG.weights_mem _ _)).1 b)
+      mul_nonneg (hG.weights_nonneg _ _ b)
         (confidenceWidth_nonneg hu hv hz _)).trans (hsum u v z hu hv hz)
 
 /-- **The slacks of the rounds of the correct answer** [DKM19, Appendix D.6]: the slack of
@@ -497,7 +508,7 @@ private lemma slack_le_gameSlack (hG : G.IsOptimistic task mean I σ2 f) (hD : 0
   have hN : L * ∑ a, (pullCount A a t ω : ℝ) *
       confidenceWidth 0 √(2 * σ2 * f n) √(2 * σ2 * D) (pullCount A a t ω) ≤
       L * √(2 * σ2 * f n) * √(Fintype.card α * n) := by
-    simp only [natCast_mul_confidenceWidth_zero]
+    simp only [natCast_mul_confidenceWidth_zero_left]
     rw [← mul_sum, ← mul_assoc]
     gcongr
     exact (sum_sqrt_pullCount_le ω t).trans (by gcongr)
@@ -510,6 +521,33 @@ private lemma slack_le_gameSlack (hG : G.IsOptimistic task mean I σ2 f) (hD : 0
     (by positivity) hD
   rw [gameSlack_def, optimismSlack_def]
   linarith
+
+/-- **The slacks of the wrong answers** [DKM19, Appendix D.5]: at most `#ℐ - 1` answers other than
+`i` are the candidates of rounds `s ∈ [s₀, n)`, and the sum over these answers of the regrets
+`Rk + Rl` plus the confidence widths of their rounds `s < n` is at most `(#ℐ - 1) (Rk + Rl)` plus
+`optimismSlack`. -/
+private lemma sum_image_cand_le [Fintype ℐ] (hG : G.IsOptimistic task mean I σ2 f) (hD : 0 ≤ D)
+    (hf0 : 0 ≤ f n)
+    (hsum : ∀ u v z : ℝ, 0 ≤ u → 0 ≤ v → 0 ≤ z → ∑ s ∈ range n, ∑ a,
+      G.weights s (history O A Y s ω) a * confidenceWidth u v z (pullCount A a s ω) ≤
+        trackingSlack (Fintype.card α) n u v z) (hR0 : 0 ≤ Rk + Rl) :
+    ∑ j ∈ {s ∈ range n | s₀ ≤ s ∧ G.cand s (history O A Y s ω) ≠ i}.image
+        (fun s ↦ G.cand s (history O A Y s ω)),
+      (Rk + Rl + ∑ s ∈ range n with G.cand s (history O A Y s ω) = j, ∑ b,
+        G.weights s (history O A Y s ω) b *
+          confidenceWidth (f n) (L * √(2 * σ2 * f n)) D (pullCount A b s ω)) ≤
+      (Fintype.card ℐ - 1) * (Rk + Rl) + optimismSlack (Fintype.card α) n σ2 L D (f n) := by
+  set T := {s ∈ range n | s₀ ≤ s ∧ G.cand s (history O A Y s ω) ≠ i}.image
+    fun s ↦ G.cand s (history O A Y s ω)
+  -- the answer `i` is not in `T`
+  have hcard : (#T : ℝ) ≤ Fintype.card ℐ - 1 := by
+    rw [le_sub_iff_add_le]
+    exact_mod_cast card_lt_univ_of_notMem (x := i) fun h ↦ by
+      obtain ⟨s, hs, hsi⟩ := mem_image.1 h
+      exact (mem_filter.1 hs).2.2 hsi
+  rw [sum_add_distrib, sum_const, nsmul_eq_mul, sum_fiberwise_eq_sum_filter, optimismSlack_def]
+  exact add_le_add (mul_le_mul_of_nonneg_right hcard hR0)
+    (sum_filter_sum_mul_confidenceWidth_le hG hsum le_rfl _ hf0 (by positivity) hD)
 
 /-! The standing assumptions on the trajectory, for a horizon `n`, a burn-in `s₀` and a
 concentration level `x`, are the following. The task is regular, the rule satisfies `IsOptimistic`
@@ -534,80 +572,68 @@ variable (hG : G.IsOptimistic task mean I σ2 f) (hd : task.IsRegular G.divergen
 include hG hd hf0 hf hθ hxn hxf hconc hsum hR0 hR
 
 /-- **The number of rounds of the wrong answers** [DKM19, Appendix D.5]. Under the standing
-assumptions on the trajectory, with `x ≥ 0`, let `i` be the only correct answer of `θ`, let every
-alternative to `i` be separated from `θ` by `ε` on some arm, and at the rounds `s₀ ≤ s < n`, let
-every arm have been pulled and `c f(n) ≤ f(s)` for `c ≥ 0`. Then `c ε / 2` times the number of
-rounds `s ∈ [s₀, n)` whose candidate is not `i` is at most `(#ℐ - 1) (Rk + Rl)` plus twice the slack
+assumptions on the trajectory, let `i` be the only correct answer of `θ`, let every alternative to
+`i` be separated from `θ` by `ε` on some arm, and at the rounds `s₀ ≤ s < n`, let every arm have
+been pulled and `c f(n) ≤ f(s)` for `c ≥ 0`. Then `c ε / 2` times the number of rounds
+`s ∈ [s₀, n)` whose candidate is not `i` is at most `(#ℐ - 1) (Rk + Rl)` plus twice the slack
 `optimismSlack` of the gains. -/
 theorem IsOptimistic.mul_card_filter_cand_ne_le [Fintype ℐ] [Nonempty α]
     (hi : task.correct θ = {i}) {c ε : ℝ} (hc : 0 ≤ c)
     (hsep : ∀ θ' ∈ task.alt i, ∃ a, ∀ y ∈ I a, ε ≤ G.divergence a y θ' + G.divergence a y θ)
-    (hcf : ∀ s < n, s₀ ≤ s → c * f n ≤ f s) (hx0 : 0 ≤ x)
+    (hcf : ∀ s < n, s₀ ≤ s → c * f n ≤ f s)
     (hpos : ∀ s < n, s₀ ≤ s → ∀ a, 0 < pullCount A a s ω) :
     c * (ε / 2) * #{s ∈ range n | s₀ ≤ s ∧ G.cand s (history O A Y s ω) ≠ i} ≤
       (Fintype.card ℐ - 1) * (Rk + Rl) +
         2 * optimismSlack (Fintype.card α) n σ2 L D (f n) := by
   classical
-  rw [optimismSlack_def]
   have hD : 0 ≤ D := hd.bound_nonneg hθ
-  have hw : ∀ s a, 0 ≤ G.weights s (history O A Y s ω) a := fun s ↦
-    (mem_simplex_iff.1 (hG.weights_mem _ _)).1
-  set cand : ℕ → ℐ := fun s ↦ G.cand s (history O A Y s ω)
-  set w : ℕ → α → ℝ := fun s ↦ G.weights s (history O A Y s ω)
-  set C : ℕ → α → ℝ := fun s b ↦
-    confidenceWidth (f n) (L * √(2 * σ2 * f n)) D (pullCount A b s ω)
-  set e : ℕ → α → ℝ := fun s b ↦ confidenceWidth x 0 D (pullCount A b s ω)
-  have he0 : ∀ s b, 0 ≤ e s b := fun s b ↦ confidenceWidth_nonneg hx0 le_rfl hD _
-  have key := task.mul_card_filter_notMem_correct_le hθ (R := range n)
-    (R' := {s ∈ range n | s₀ ≤ s}) (filter_subset _ _) (cand := cand) (w := w)
-    (U := fun s ↦ G.gains s (history O A Y s ω)) (d := G.divergence)
-    (xs := fun s ↦ G.est s (history O A Y s ω))
-    (y := fun j ↦ Rk + Rl + ∑ s ∈ range n with cand s = j, ∑ b, w s b * C s b)
-    (fun j θ' hθ' a ↦ hG.sum_gains_le hd hf0 hf le_rfl hθ' (hR n le_rfl) a)
-    (fun s _ ↦ hw s) (e := e)
-    (fun s hs b ↦ by
-      have h := hconc s (mem_range.1 hs) b
-      simp only [e, pullCount_eq_pullCount' (O := O) (R' := Y)] at h ⊢
-      exact hd.le_confidenceWidth hθ (hG.est_mem _ _ _) h)
-    (fun s _ ↦ he0 s) (fun s _ ↦ hG.gains_nonneg (hf0 s) _) (g := f)
-    (N := fun s a ↦ pullCount A a s ω) (c := c) (ε := ε / 2) hc (fun s _ ↦ hf0 s)
-    (fun s hs t ht ↦ by
-      rw [mem_filter, mem_range] at hs ht
-      exact (mul_le_mul_of_nonneg_left (hf ht.1.le) hc).trans (hcf s hs.1 hs.2))
-    (fun s hs a ↦ by
-      rw [mem_filter, mem_range] at hs
-      exact Nat.cast_pos.2 (hpos s hs.1 hs.2 a))
-    (fun s _ t _ hst a ↦ Nat.cast_le.2 (pullCount_mono a hst ω))
-    (fun s _ a ↦ by
+  set R' := {s ∈ range n | s₀ ≤ s}
+  -- Step 1: at the rounds `s < n`, the divergences at the estimates are at most `f n / N_a`, or `D`
+  have he : ∀ s ∈ range n, ∀ b, G.divergence b (G.est s (history O A Y s ω) b) θ ≤
+      confidenceWidth (f n) 0 D (pullCount A b s ω) := fun s hs b ↦ by
+    have h := (hconc s (mem_range.1 hs) b).trans hxn
+    rw [pullCount_eq_pullCount' (O := O) (R' := Y)] at h ⊢
+    exact hd.le_confidenceWidth hθ (hG.est_mem _ _ _) h
+  -- Step 2: at the rounds `s ∈ [s₀, n)`, the exploration rates are comparable, every arm has been
+  -- pulled, and the gains exceed the exploration bonuses `f s / N_a`
+  have hcf' : ∀ s ∈ R', ∀ t ∈ R', c * f t ≤ f s := fun s hs t ht ↦ by
+    rw [mem_filter, mem_range] at hs ht
+    exact (mul_le_mul_of_nonneg_left (hf ht.1.le) hc).trans (hcf s hs.1 hs.2)
+  have hpos' : ∀ s ∈ R', ∀ a, (0 : ℝ) < pullCount A a s ω := fun s hs a ↦ by
+    rw [mem_filter, mem_range] at hs
+    exact Nat.cast_pos.2 (hpos s hs.1 hs.2 a)
+  have hbonus : ∀ s ∈ R', ∀ a, f s / pullCount A a s ω ≤ G.gains s (history O A Y s ω) a :=
+    fun s _ a ↦ by
       rw [pullCount_eq_pullCount' (O := O) (R' := Y), ← hG.bonus_eq, gains_def]
-      exact G.bonus_le_optimisticGain _ _ _ _)
-    fun s hs hcand ↦ by
-      rw [mem_filter, mem_range] at hs
-      simp only [pullCount_eq_pullCount' (O := O) (R' := Y)] at hconc hpos ⊢
-      exact hG.exists_half_le_div hθ hsep (fun a ↦ (hconc s hs.1 a).trans (hxf s hs.1 hs.2))
-        (hpos s hs.1 hs.2) fun h ↦ hcand (by rw [hi]; exact h)
-  have hset : {s ∈ {s ∈ range n | s₀ ≤ s} | cand s ∉ task.correct θ} =
-      {s ∈ range n | s₀ ≤ s ∧ cand s ≠ i} := by
+      exact G.bonus_le_optimisticGain _ _ _ _
+  -- Step 3: at these rounds, a wrong candidate has an arm with a bonus at least `ε / 2`
+  have hwit : ∀ s ∈ R', G.cand s (history O A Y s ω) ∉ task.correct θ →
+      ∃ a, ε / 2 ≤ f s / pullCount A a s ω := fun s hs hcand ↦ by
+    rw [mem_filter, mem_range] at hs
+    rw [hi, Set.mem_singleton_iff] at hcand
+    simp only [pullCount_eq_pullCount' (O := O) (R' := Y)] at hconc hpos ⊢
+    exact hG.exists_half_le_div hθ hsep (fun a ↦ (hconc s hs.1 a).trans (hxf s hs.1 hs.2))
+      (hpos s hs.1 hs.2) hcand
+  -- Step 4: the saddle-point bound on the rounds of the wrong answers, and the slacks of its sums
+  have key := task.mul_card_filter_notMem_correct_le hθ (R := range n) (R' := R')
+    (filter_subset _ _) (cand := fun s ↦ G.cand s (history O A Y s ω))
+    (w := fun s ↦ G.weights s (history O A Y s ω)) (U := fun s ↦ G.gains s (history O A Y s ω))
+    (d := G.divergence) (xs := fun s ↦ G.est s (history O A Y s ω))
+    (fun j θ' hθ' a ↦ hG.sum_gains_le hd hf0 hf le_rfl hθ' (hR n le_rfl) a)
+    (fun s _ ↦ hG.weights_nonneg _ _) he (fun s _ _ ↦ confidenceWidth_nonneg (hf0 n) le_rfl hD _)
+    (fun s _ ↦ hG.gains_nonneg (hf0 s) _) hc (fun s _ ↦ hf0 s) hcf' hpos'
+    (fun s _ t _ hst a ↦ Nat.cast_le.2 (pullCount_mono a hst ω)) hbonus hwit
+  have hset : {s ∈ R' | G.cand s (history O A Y s ω) ∉ task.correct θ} =
+      {s ∈ range n | s₀ ≤ s ∧ G.cand s (history O A Y s ω) ≠ i} := by
     rw [filter_filter, hi]
     simp
   rw [hset] at key
-  -- there are at most `#ℐ - 1` wrong answers, and their slacks add up over their rounds
-  have hcard : (#({s ∈ range n | s₀ ≤ s ∧ cand s ≠ i}.image cand) : ℝ) ≤ Fintype.card ℐ - 1 := by
-    rw [le_sub_iff_add_le]
-    exact_mod_cast card_lt_univ_of_notMem (x := i) fun h ↦ by
-      obtain ⟨s, hs, hsi⟩ := mem_image.1 h
-      exact (mem_filter.1 hs).2.2 hsi
-  have hyimg : ∑ j ∈ {s ∈ range n | s₀ ≤ s ∧ cand s ≠ i}.image cand,
-      (Rk + Rl + ∑ s ∈ range n with cand s = j, ∑ b, w s b * C s b) ≤
-      (Fintype.card ℐ - 1) * (Rk + Rl) +
-        trackingSlack (Fintype.card α) n (f n) (L * √(2 * σ2 * f n)) D := by
-    rw [sum_add_distrib, sum_const, nsmul_eq_mul, Finset.sum_fiberwise_eq_sum_filter]
-    exact add_le_add (mul_le_mul_of_nonneg_right hcard hR0)
-      (sum_filter_sum_mul_confidenceWidth_le hG hsum le_rfl _ (hf0 n) (by positivity) hD)
-  have hmono := trackingSlack_mono (Fintype.card α) n hxn
+  have hmono := trackingSlack_mono (Fintype.card α) n (le_refl (f n))
     (show (0 : ℝ) ≤ L * √(2 * σ2 * f n) by positivity) (le_refl D)
-  linarith [sum_filter_sum_mul_confidenceWidth_le hG hsum le_rfl
-    (fun s ↦ cand s ∉ task.correct θ) hx0 le_rfl hD]
+  rw [← optimismSlack_def] at hmono
+  linarith [sum_image_cand_le (L := L) (i := i) (s₀ := s₀) hG hD (hf0 n) hsum hR0,
+    sum_filter_sum_mul_confidenceWidth_le hG hsum le_rfl
+      (fun s ↦ G.cand s (history O A Y s ω) ∉ task.correct θ) (hf0 n) le_rfl hD]
 
 omit hR0 in
 /-- **The rounds of the correct answer** [DKM19, Appendix D.6]. Under the standing assumptions on
@@ -641,7 +667,7 @@ theorem IsOptimistic.card_filter_mul_answerValue_le [Nonempty α]
     (S := {s ∈ range t | G.cand s (history O A Y s ω) = i}) (filter_subset _ _)
     (S' := {s ∈ range t | s₀ ≤ s ∧ G.cand s (history O A Y s ω) = i})
     (monotone_filter_right _ fun _ _ h ↦ h.2) (w := fun s ↦ G.weights s (history O A Y s ω))
-    (fun s _ ↦ (mem_simplex_iff.1 (hG.weights_mem _ _)).1) (N := fun a ↦ pullCount A a t ω)
+    (fun s _ ↦ hG.weights_nonneg _ _) (N := fun a ↦ pullCount A a t ω)
     (fun a ↦ Nat.cast_nonneg _) (κ := Fintype.card α - 1) (sub_nonneg.2 hK) (htrack t)
     (d := G.divergence) (fun θ' hθ' ↦ hd.lipschitzOnWith θ' (hM hθ')) (m := mean θ)
     (x := G.est t (history O A Y t ω)) (xs := fun s ↦ G.est s (history O A Y s ω)) (D := D)
@@ -711,8 +737,8 @@ theorem IsOptimistic.card_filter_cand_eq_mul_le [Nonempty α]
 
 omit hxn in
 /-- **The number of rounds without stopping** ([DKM19, Appendix D.7], before solving for `n`). Under
-the standing assumptions on the trajectory, except that `x ≤ f n` is not assumed, with `x ≥ 0`, let
-`i` be the only correct answer of `θ`, let the value `D(θ, ¬i)` of its game be at least `v > 0`, let
+the standing assumptions on the trajectory, except that `x ≤ f n` is not assumed, let `i` be the
+only correct answer of `θ`, let the value `D(θ, ¬i)` of its game be at least `v > 0`, let
 every alternative to `i` be separated from `θ` by `ε > 0` on some arm, let `c f(n) ≤ f(s)` for
 `c > 0` and let every arm have been pulled at the rounds `s₀ ≤ s < n`, and let the counts track the
 weights up to `K - 1`. If at every round `t < n` the generalized likelihood ratio of the candidate
@@ -722,7 +748,7 @@ theorem IsOptimistic.natCast_le [Fintype ℐ] [Nonempty α] (hi : task.correct �
     {c ε v b : ℝ} (hc : 0 < c) (hε : 0 < ε) (hv0 : 0 < v)
     (hv : ENNReal.ofReal v ≤ task.answerValue θ i) (hb0 : 0 ≤ b)
     (hsep : ∀ θ' ∈ task.alt i, ∃ a, ∀ y ∈ I a, ε ≤ G.divergence a y θ' + G.divergence a y θ)
-    (hcf : ∀ s < n, s₀ ≤ s → c * f n ≤ f s) (hx0 : 0 ≤ x)
+    (hcf : ∀ s < n, s₀ ≤ s → c * f n ≤ f s)
     (hpos : ∀ s < n, s₀ ≤ s → ∀ a, 0 < pullCount A a s ω)
     (htrack : ∀ t a, ∑ s ∈ range t, G.weights s (history O A Y s ω) a - (Fintype.card α - 1) ≤
       pullCount A a t ω)
@@ -744,7 +770,7 @@ theorem IsOptimistic.natCast_le [Fintype ℐ] [Nonempty α] (hi : task.correct �
     linarith
   have hxn : x ≤ f n := (hxf s₀ hn le_rfl).trans (hf hn.le)
   have hne := hG.mul_card_filter_cand_ne_le hd hf0 hf hθ hxn hxf hconc hsum hR0 hR hi hc.le hsep
-    hcf hx0 hpos
+    hcf hpos
   have heq := hG.card_filter_cand_eq_mul_le hd hf0 hf hθ hxn hxf hconc hsum hR0 hR hv0.le hv hb0
     htrack fun t ht hti ↦ by simpa only [hti] using hglr t ht
   set X := (Fintype.card ℐ - 1) * (Rk + Rl) + 2 * optimismSlack (Fintype.card α) n σ2 L D (f n)
@@ -788,7 +814,7 @@ meta-algorithm in any environment. Let `i` be the only correct answer of the adm
 let the value `D(θ, ¬i)` of its game be at least `v > 0`, and let every alternative to `i` be
 separated from `θ` by `ε > 0` on some arm. For every horizon `n`, let the thresholds of the rounds
 `t < n` be at most `b n ≥ 0`, let the learners have regrets `Rk n` and `Rl n` up to the round `n`,
-with `0 ≤ Rk n + Rl n`, and let the burn-in `s₀ n ≥ K` and the concentration level `x n ≥ 0` be such
+with `0 ≤ Rk n + Rl n`, and let the burn-in `s₀ n ≥ K` and the concentration level `x n` be such
 that `x n ≤ f s` and `c f(n) ≤ f(s)` at the rounds `s₀ n ≤ s < n`, with `c > 0`. If every `n ≥ T₀`
 exceeds `s₀ n + 1 + (b n + Rk n + Rl n + gameSlack) / v +
 2 / (c ε) ((#ℐ - 1) (Rk n + Rl n) + 2 optimismSlack)`,
@@ -803,7 +829,7 @@ theorem expectedStoppingTime_gameExploration_le
     {b : ℕ → ℝ} (hb0 : ∀ n, 0 ≤ b n) (hβ : ∀ n, ∀ t < n, ∀ h, β t h ≤ ENNReal.ofReal (b n))
     {Rk Rl : ℕ → ℝ} (hR0 : ∀ n, 0 ≤ Rk n + Rl n)
     (hR : ∀ ω n, ∀ t ≤ n, G.HasLearnerRegret task O A Y ω t (Rk n) (Rl n))
-    {c : ℝ} (hc : 0 < c) {x : ℕ → ℝ} (hx0 : ∀ n, 0 ≤ x n) {s₀ : ℕ → ℕ}
+    {c : ℝ} (hc : 0 < c) {x : ℕ → ℝ} {s₀ : ℕ → ℕ}
     (hs₀ : ∀ n, Fintype.card α ≤ s₀ n) (hcf : ∀ n, ∀ s < n, s₀ n ≤ s → c * f n ≤ f s)
     (hxf : ∀ n, ∀ s < n, s₀ n ≤ s → x n ≤ f s) {T₀ : ℕ}
     (hT₀ : ∀ n ≥ T₀, s₀ n + 1 +
@@ -813,9 +839,8 @@ theorem expectedStoppingTime_gameExploration_le
     expectedStoppingTime (task.gameExploration G hw β hcand hstop) env ≤
       T₀ + ∑' n, P {ω | ∃ s < n + T₀, ∃ a, x (n + T₀) <
         pullCount A a s ω * G.divergence a (G.est s (history O A Y s ω) a) θ} := by
-  have hmem : ∀ n h, G.weights n h ∈ simplex α := hG.weights_mem
-  have hw0 : ∀ n h a, 0 ≤ G.weights n h a := fun n h ↦ (mem_simplex_iff.1 (hmem n h)).1
-  have hw1 : ∀ n h, ∑ a, G.weights n h a = 1 := fun n h ↦ (mem_simplex_iff.1 (hmem n h)).2
+  have hw1 : ∀ n h, ∑ a, G.weights n h a = 1 := fun n h ↦
+    (mem_simplex_iff.1 (hG.weights_mem_simplex n h)).2
   -- the event on which the tracking guarantees hold, and the concentration events
   set E₀ : Set Ω := {ω | (∀ n ≥ Fintype.card α, ∀ a, 0 < pullCount A a n ω) ∧
     (∀ n a, ∑ s ∈ range n, G.weights s (history O A Y s ω) a - (Fintype.card α - 1) ≤
@@ -824,9 +849,9 @@ theorem expectedStoppingTime_gameExploration_le
       G.weights s (history O A Y s ω) a * confidenceWidth u v z (pullCount A a s ω) ≤
         trackingSlack (Fintype.card α) n u v z} with hE₀
   have hE₀_ae : ∀ᵐ ω ∂P, ω ∈ E₀ := by
-    filter_upwards [CumulativeTracking.pullCount_pos hseq,
-      CumulativeTracking.sum_sub_le_pullCount hw0 hw1 hseq,
-      CumulativeTracking.sum_sum_mul_confidenceWidth_le hw0 hw1 hseq] with ω h1 h2 h3
+    filter_upwards [CumulativeTracking.pullCount_pos_of_card_le hseq,
+      CumulativeTracking.sum_sub_le_pullCount hG.weights_nonneg hw1 hseq,
+      CumulativeTracking.sum_sum_mul_confidenceWidth_le hG.weights_nonneg hw1 hseq] with ω h1 h2 h3
     exact ⟨h1, h2, h3⟩
   set B : ℕ → Set Ω := fun n ↦ {ω | ∃ s < n, ∃ a, x n <
     pullCount A a s ω * G.divergence a (G.est s (history O A Y s ω) a) θ} with hB
@@ -844,7 +869,7 @@ theorem expectedStoppingTime_gameExploration_le
         (WithTop.coe_le_coe.2 ht.le)
     refine (hT₀ n hn).not_ge (hG.natCast_le hd hf0 hf hθ (hxf n) (fun s hs a ↦ ?_) (hsum n)
       (hR0 n) (hR ω n) hi hc hε hv0 hv (hb0 n) hsep
-      (hcf n) (hx0 n) (fun s _ hs a ↦ hpos s ((hs₀ n).trans hs) a) htrack hglr)
+      (hcf n) (fun s _ hs a ↦ hpos s ((hs₀ n).trans hs) a) htrack hglr)
     by_contra hlt
     exact hωB ⟨s, hs, a, not_le.1 hlt⟩
   · refine add_le_add_right (tsum_le_tsum fun n ↦ measure_mono_ae ?_) _

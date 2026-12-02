@@ -35,7 +35,8 @@ inequality of `Identification/GameSampling/SampleComplexity.lean` fails.
 ## Main statements
 
 * `GameSamplingRule.isOptimistic_clippedRule`: on a regular task, the rule
-  satisfies the assumptions of the sample complexity bound.
+  satisfies the assumptions of the sample complexity bound, if its candidate answers come from the
+  confidence region and its learners play allocations and distributions on the alternatives.
 * `IdentTask.IsSubgaussianExpFamily.isRegular`: tasks with sub-Gaussian
   exponential families are regular.
 * `IdentTask.IsSubgaussianExpFamily.tsum_measure_le`: the probabilities of
@@ -426,8 +427,9 @@ theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
       T₀ + ENNReal.ofReal (2 * Real.exp 1 * Fintype.card α * (2 + 1 / p + 1 / p ^ 2)) := by
   have hdiv : G.divergence = fun a y θ ↦ (ρ a).expFamilyDiv (T a) y (mean θ a) := by
     rw [hG, GameSamplingRule.divergence_clippedRule]
-  have hd : task.IsRegular G.divergence mean (fun a ↦ Set.Icc (lo a) (hi a)) σ2 L D :=
-    hdiv ▸ h.isRegular hσ0 hL hD
+  have hd : task.IsRegular G.divergence mean (fun a ↦ Set.Icc (lo a) (hi a)) σ2 L D := by
+    rw [hdiv]
+    exact h.isRegular hσ0 hL hD
   have hG' : G.IsOptimistic task mean (fun a ↦ Set.Icc (lo a) (hi a)) σ2
       (explorationRate ((1 + p) * (1 + q))) := by
     subst hG
@@ -451,7 +453,7 @@ theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
     (fun θ' hθ' ↦ hd.exists_forall_le_add (fun θ _ a ↦ by
       simp only [hdiv, Measure.expFamilyDiv_self]) hθ
       hv0.le hv hθ') hb0 hβ hR0 hR (c := (3 * (1 + q))⁻¹) (by positivity)
-    (x := explorationRate (1 + p)) (fun n ↦ (explorationRate_pos _ n).le)
+    (x := explorationRate (1 + p))
     (s₀ := fun n ↦ max (Fintype.card α) ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊) (fun n ↦ le_max_left _ _)
     (fun n s hs hs₀ ↦ ?_) hrate (T₀ := T₀) (fun n hn ↦ ?_)).trans (add_le_add_right ?_ _)
   · rw [inv_mul_le_iff₀ (by positivity)]

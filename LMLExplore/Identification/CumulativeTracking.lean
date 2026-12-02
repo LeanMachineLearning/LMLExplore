@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Bandits.IndexAlgorithm
 public import LMLExplore.Identification.Tracking
+import LMLExplore.Data.Nat.Cast.Order.Ring
 
 /-!
 # The cumulative tracking sampling rule
@@ -51,8 +52,8 @@ like `√n`.
 In the namespace `LMLExplore.Identification.CumulativeTracking`, along every run of
 `cumulativeTracking w hw`:
 
-* `pullCount_card_eq_one`, `pullCount_pos`: almost surely, the first `K` rounds pull every arm once,
-  so that every arm has been pulled at the later rounds.
+* `pullCount_card_eq_one`, `pullCount_pos_of_card_le`: almost surely, the first `K` rounds pull
+  every arm once, so that every arm has been pulled at the later rounds.
 * `pullCount_mul_sum_le`: if the targets are nonnegative, then almost surely the arm played at
   round `k` minimizes `N_a(k) / ∑_{s ≤ k} w_a(s)`, in cross-multiplied form.
 * `pullCount_le_sum_add_one`, `sum_sub_le_pullCount`, `abs_pullCount_sub_sum_le`: the guarantees
@@ -189,7 +190,7 @@ lemma confidenceWidth_of_ne_zero (u v z : ℝ) {N : ℕ} (hN : N ≠ 0) :
 
 /-- An arm pulled `N` times, with no term in `1 / N` in its width, contributes
 `N (v / √N) = v √N`. -/
-lemma natCast_mul_confidenceWidth_zero (v z : ℝ) (N : ℕ) :
+lemma natCast_mul_confidenceWidth_zero_left (v z : ℝ) (N : ℕ) :
     N * confidenceWidth 0 v z N = v * √N := by
   rcases eq_or_ne N 0 with rfl | hN
   · simp
@@ -222,10 +223,7 @@ lemma mul_trackingSlack (K n : ℕ) (c u v z : ℝ) :
 @[gcongr]
 lemma trackingSlack_mono (K n : ℕ) {u u' v v' z z' : ℝ} (hu : u ≤ u') (hv : v ≤ v')
     (hz : z ≤ z') : trackingSlack K n u v z ≤ trackingSlack K n u' v' z' := by
-  have hK : (0 : ℝ) ≤ K * (K - 1) := by
-    rcases Nat.eq_zero_or_pos K with rfl | hK
-    · simp
-    · exact mul_nonneg (Nat.cast_nonneg _) (sub_nonneg.2 (by exact_mod_cast hK))
+  have hK : (0 : ℝ) ≤ K * (K - 1) := K.cast_mul_cast_sub_one_nonneg
   have hlog : 0 ≤ Real.log ((n : ℝ) / K + 1) :=
     Real.log_nonneg (le_add_of_nonneg_left (by positivity))
   rw [trackingSlack_def, trackingSlack_def]
@@ -252,10 +250,11 @@ lemma pullCount_card_eq_one (h : IsAlgEnvSeq O A Y (cumulativeTracking w hw) env
 
 /-- Along cumulative tracking, almost surely every arm has been pulled at every round from the
 round `Fintype.card α` on. -/
-lemma pullCount_pos (h : IsAlgEnvSeq O A Y (cumulativeTracking w hw) env P) :
-    ∀ᵐ ω ∂P, ∀ n ≥ Fintype.card α, ∀ a, 0 < pullCount A a n ω := by
-  filter_upwards [pullCount_card_eq_one h] with ω hω n hn a
-  exact (hω a).symm.trans_le (pullCount_mono a hn ω)
+lemma pullCount_pos_of_card_le (h : IsAlgEnvSeq O A Y (cumulativeTracking w hw) env P) :
+    ∀ᵐ ω ∂P, ∀ n, Fintype.card α ≤ n → ∀ a, 0 < pullCount A a n ω := by
+  rw [cumulativeTracking_eq_indexAlgorithm] at h
+  exact Bandits.IndexAlgorithm.pullCount_pos_of_card_le h fun _ _ _ ↦
+    cumulativeTrackingIndex_eq_top_iff
 
 /-- **Tracking step of cumulative tracking.** If the targets are nonnegative, then almost surely,
 the arm played at every round `k` minimizes `N_a(k) / ∑_{s ≤ k} w_a(s)`, in the cross-multiplied
@@ -386,7 +385,7 @@ theorem sum_sum_mul_confidenceWidth_le
       ∑ s ∈ range n, ∑ a, w s (history O A Y s ω) a * confidenceWidth u v z (pullCount A a s ω) ≤
         trackingSlack (Fintype.card α) n u v z := by
   filter_upwards [sum_sum_div_sqrt_pullCount_le hw0 hw1 h, sum_sum_div_pullCount_le hw0 hw1 h,
-    pullCount_pos h] with ω hV hW hpos n u v z hu hv hz
+    pullCount_pos_of_card_le h] with ω hV hW hpos n u v z hu hv hz
   have hZ : ∑ s ∈ range n, ∑ a, w s (history O A Y s ω) a *
       (if pullCount A a s ω = 0 then z else 0) ≤ z * Fintype.card α := by
     -- an arm is not pulled yet only at the first `K` rounds, whose targets sum to one
