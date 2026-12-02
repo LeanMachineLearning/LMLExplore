@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LeanMachineLearning.SequentialLearning.Deterministic
+public import LMLExplore.Bandits.TestAlgorithm
 public import LMLExplore.EValues.BipolarRate.SequentialTest
 public import LMLExplore.SequentialLearning.SumRewards
 import Mathlib.Analysis.PSeries
@@ -57,7 +57,9 @@ observations of `a` made so far (`LMLExplore.Bandits.BlockBetReaches`), and play
 * `LMLExplore.Bandits.BlockBetReaches V c s x`: the product of the bets `V` over some number of
   complete blocks among the first `s` terms of `x` reaches `c`.
 * `LMLExplore.Bandits.blockBetAlgorithm a b x₀ hV c`: the algorithm that plays `b` at round `t` if
-  the product of the bets on the observations of `a` has reached `c t`, and `a` otherwise.
+  the product of the bets on the observations of `a` has reached `c t`, and `a` otherwise; it is
+  the algorithm `LMLExplore.Bandits.armTestAlgorithm` for this test
+  (`LMLExplore.Bandits.blockBetAlgorithm_def`).
 
 ## Main statements
 
@@ -78,14 +80,13 @@ observations of `a` made so far (`LMLExplore.Bandits.BlockBetReaches`), and play
 
 ## Implementation notes
 
-The algorithm is deterministic (`Learning.Algorithm.deterministic`). It reads the observations of
-`a` in a history of `n` rounds with `LMLExplore.armObs`, on the history extended to a sequence of
-rounds by the round `((), b, x₀)`, and pads them by `x₀` into a sequence. In LML's array model
-(`Bandits.ArrayModel`) the observations of `a` are the first entries of the row of `a` in the
-i.i.d. table (`Bandits.ArrayModel.armObs_action_reward`), and the array model is a run of the
-algorithm (`LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit`); the bounds are proved there and
-transferred to every run through the laws of the actions
-(`Learning.IsAlgEnvSeq.measure_action_preimage`).
+The algorithm tests the observations of `a` (`LMLExplore.Bandits.armTestAlgorithm`): it pads them
+by `x₀` into a sequence and checks whether the product of the bets reaches the level. In LML's
+array model (`Bandits.ArrayModel`) the observations of `a` are the first entries of the row of `a`
+in the i.i.d. table (`LMLExplore.Bandits.ArrayModel.action_ae_all_eq_ite_armTest`), and the array
+model is a run of the algorithm (`LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit`); the bounds
+are proved there and transferred to every run through the laws of the actions
+(`Learning.IsAlgEnvSeq.measure_action_preimage`, `Learning.IsAlgEnvSeq.lintegral_pullCount_eq`).
 
 The algorithm is a variant of the algorithm of [EVR26, Note 47, Theorem 2] for the cover `{Λ}`:
 instead of forcing `(1 + ε) log t / θ` pulls of `a` and then testing the sample of each size, it
@@ -155,48 +156,29 @@ section Algorithm
 
 variable [DecidableEq α] [MeasurableSingletonClass α]
 
-variable (V) in
-/-- The product of the bets on the first `s` observations `y`, padded by `x₀`, reaches `c`. -/
-private def BlockBetReachesFin (x₀ : 𝓧) (c : ℝ≥0∞) (s : ℕ) (y : Fin s → 𝓧) : Prop :=
-  BlockBetReaches V c s (padSeq x₀ y)
-
-private lemma measurable_blockBetReachesFin (hV : Measurable V) (x₀ : 𝓧) (c : ℝ≥0∞) (s : ℕ) :
-    Measurable (BlockBetReachesFin V x₀ c s) := by
-  exact measurableSet_setOfPred.1
-    ((measurableSet_blockBetReaches hV c s).preimage (measurable_padSeq x₀ s))
-
-open Classical in
-variable (V) in
-/-- The arm played at round `n` by `blockBetAlgorithm` after the history `h`. -/
-private noncomputable def blockBetAction (a b : α) (x₀ : 𝓧) (c : ℕ → ℝ≥0∞) (n : ℕ)
-    (h : Hist Unit α 𝓧 n) : α :=
-  if BlockBetReachesFin V x₀ (c n) (pullCount IT.action a n (padSeq ((), b, x₀) h))
-    (armObs IT.action IT.feedback a n (padSeq ((), b, x₀) h)) then b else a
-
-private lemma measurable_blockBetAction (hV : Measurable V) (a b : α) (x₀ : 𝓧) (c : ℕ → ℝ≥0∞)
-    (n : ℕ) : Measurable (blockBetAction V a b x₀ c n) := by
-  refine Measurable.ite (measurableSet_setOfPred.2 ?_) measurable_const measurable_const
-  exact (measurable_comp_pullCount_armObs IT.measurable_action IT.measurable_feedback
-    (measurable_blockBetReachesFin hV x₀ (c n)) a n).comp (measurable_padSeq _ n)
-
 /-- **Betting on the informative arm.** The deterministic algorithm that plays `b` at round `t` if
 the product of the bets `V` over the complete blocks of `m` observations of the arm `a` made before
-round `t` has reached `c t`, and plays `a` otherwise. The point `x₀` pads the observations of `a`
-into a sequence; it is never read by the bets. -/
+round `t` has reached `c t`, and plays `a` otherwise: the algorithm `armTestAlgorithm` with this
+test. The point `x₀` pads the observations of `a` into a sequence; it is never read by the bets. -/
 noncomputable def blockBetAlgorithm (a b : α) (x₀ : 𝓧) (hV : Measurable V) (c : ℕ → ℝ≥0∞) :
     Algorithm Unit α 𝓧 :=
-  Algorithm.deterministic (fun n p ↦ blockBetAction V a b x₀ c n p.1)
-    fun n ↦ (measurable_blockBetAction hV a b x₀ c n).comp measurable_fst
+  armTestAlgorithm a b x₀ (fun t s y ↦ BlockBetReaches V (c t) s (padSeq x₀ y)) fun t s ↦
+    measurableSet_setOfPred.1 ((measurableSet_blockBetReaches hV (c t) s).preimage
+      (measurable_padSeq x₀ s))
+
+/-- `blockBetAlgorithm` is the algorithm `armTestAlgorithm` with the test that the product of the
+bets over the observations of `a`, padded by `x₀`, has reached the level of the round. -/
+lemma blockBetAlgorithm_def (a b : α) (x₀ : 𝓧) (hV : Measurable V) (c : ℕ → ℝ≥0∞) :
+    blockBetAlgorithm a b x₀ hV c =
+      armTestAlgorithm a b x₀ (fun t s y ↦ BlockBetReaches V (c t) s (padSeq x₀ y)) fun t s ↦
+        measurableSet_setOfPred.1 ((measurableSet_blockBetReaches hV (c t) s).preimage
+          (measurable_padSeq x₀ s)) :=
+  (rfl)
 
 instance (a b : α) (x₀ : 𝓧) (hV : Measurable V) (c : ℕ → ℝ≥0∞) :
     (blockBetAlgorithm a b x₀ hV c).IsDeterministic := by
-  unfold blockBetAlgorithm
+  rw [blockBetAlgorithm_def]
   infer_instance
-
-private lemma nextAction_blockBetAlgorithm (a b : α) (x₀ : 𝓧) (hV : Measurable V)
-    (c : ℕ → ℝ≥0∞) (n : ℕ) :
-    (blockBetAlgorithm a b x₀ hV c).nextAction n = fun p ↦ blockBetAction V a b x₀ c n p.1 :=
-  nextAction_deterministic (nextA := fun n p ↦ blockBetAction V a b x₀ c n p.1) n
 
 end Algorithm
 
@@ -220,20 +202,8 @@ theorem action_ae_all_eq_ite_blockBetReaches [SFinite P]
     (h : IsAlgEnvSeq O A Y (blockBetAlgorithm a b x₀ hV c) env P) :
     ∀ᵐ ω ∂P, ∀ n, A n ω = if BlockBetReaches V (c n) (pullCount A a n ω)
       (padSeq x₀ (armObs A Y a n ω)) then b else a := by
-  filter_upwards [h.action_ae_all_eq_nextAction] with ω hω n
-  rw [hω n, nextAction_blockBetAlgorithm]
-  -- the history extended by `((), b, x₀)` agrees with the run before round `n`
-  have hext (s : ℕ) (hs : s < n) :
-      padSeq ((), b, x₀) (history O A Y n ω) s = (O s ω, A s ω, Y s ω) := by
-    rw [padSeq_of_lt _ _ hs, history_apply]
-  have hcongr := comp_pullCount_armObs_congr (A := A) (A' := IT.action) (Y := Y)
-    (Y' := IT.feedback) (ω := ω) (ω' := padSeq ((), b, x₀) (history O A Y n ω))
-    (fun s hs ↦ by rw [IT.action, hext s hs, Round.action_mk])
-    (fun s hs ↦ by rw [IT.feedback, hext s hs, Round.feedback_mk])
-    (BlockBetReachesFin V x₀ (c n)) a
-  simp only [blockBetAction]
-  -- the condition of the algorithm, read on the run
-  exact if_congr (by rw [← hcongr, BlockBetReachesFin]) rfl rfl
+  rw [blockBetAlgorithm_def] at h
+  exact h.action_ae_all_eq_ite_armTest
 
 variable [StandardBorelSpace α]
 
@@ -247,11 +217,10 @@ private lemma ae_action_eq_ite_row [Nonempty α] (ν : Kernel α 𝓧) [IsMarkov
         if BlockBetReaches V (c n)
           (pullCount (Bandits.ArrayModel.action (blockBetAlgorithm a b x₀ hV c)) a n ω)
           (fun i ↦ ω.2 i a) then b else a := by
-  filter_upwards [(ArrayModel.isAlgEnvSeq_bandit (blockBetAlgorithm a b x₀ hV c)
-    ν).action_ae_all_eq_ite_blockBetReaches] with ω hω n
+  rw [blockBetAlgorithm_def]
+  filter_upwards [ArrayModel.action_ae_all_eq_ite_armTest ν] with ω hω n
   rw [hω n]
-  exact if_congr (blockBetReaches_congr fun i hi ↦ by
-    rw [padSeq_of_lt x₀ _ hi, Bandits.ArrayModel.armObs_action_reward]) rfl rfl
+  exact if_congr (blockBetReaches_congr fun i hi ↦ padSeq_of_lt x₀ _ hi) rfl rfl
 
 /-- **The pulls of the informative arm at `κ`.** For `a ≠ b`, a block length `m ≠ 0` and
 increasing levels, along a run of `blockBetAlgorithm` on the bandit `κ`, the expected number of
@@ -272,10 +241,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ _ le_rfl)
       (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici).measurable_enat
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
-  rw [lintegral_pullCount_eq_sum h.measurable_action]
-  simp_rw [h.measure_action_preimage _ (measurableSet_singleton a),
-    ← hA.measure_action_preimage _ (measurableSet_singleton a),
-    ← lintegral_pullCount_eq_sum hA.measurable_action, ← hrow.lintegral_comp hKm.aemeasurable]
+  rw [h.lintegral_pullCount_eq, ← hA.lintegral_pullCount_eq, ← hrow.lintegral_comp hKm.aemeasurable]
   rw [← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]
   refine lintegral_mono_ae ?_
   filter_upwards [ae_action_eq_ite_row (a := a) (b := b) (x₀ := x₀) (hV := hV) (c := c) κ]
@@ -367,7 +333,7 @@ theorem exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le [Nont
   -- Step 2: a bet `exp v` on blocks of `m` observations, with `m L < ∫ v` under `κ a`
   obtain ⟨m, hm, v, hv, ⟨C₀, hvC₀⟩, hvP, hmv⟩ := exists_bounded_bet (κ a) hLd
   set C := max C₀ 0
-  have hvC (x : Fin m → 𝓧) : v x ≤ C := (hvC₀ x).trans (le_max_left _ _)
+  have hvC (x : Fin m → 𝓧) : v x ≤ C := ((le_abs_self _).trans (hvC₀ x)).trans (le_max_left _ _)
   set μ := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ κ a
   have hm0 : (0 : ℝ) < m := Nat.cast_pos.2 (Nat.pos_of_ne_zero hm)
   have hμ : 0 < μ := (mul_pos hm0 hL0).trans hmv

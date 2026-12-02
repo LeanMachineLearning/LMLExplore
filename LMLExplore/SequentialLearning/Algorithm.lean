@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.Algorithm
+public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LeanMachineLearning.SequentialLearning.Means
 public import LeanMachineLearning.SequentialLearning.StoppedHistory
 public import LMLExplore.Probability.HasCondDistrib
@@ -14,6 +15,7 @@ public import Mathlib.Probability.Kernel.CondDistrib
 
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Process.Filtration
+import LMLExplore.SequentialLearning.FiniteActions
 import LMLExplore.SequentialLearning.Means
 
 /-!
@@ -92,7 +94,9 @@ the whole trajectory.
   action, and the pair of the two, have the same laws as under the trajectory measure
   `trajMeasure alg env`.
 * `Learning.IsAlgEnvSeq.measure_action_preimage`: along every run, the action of round `n` lies in
-  a measurable set with the same probability as under `trajMeasure alg env`.
+  a measurable set with the same probability as under `trajMeasure alg env`;
+  `Learning.IsAlgEnvSeq.lintegral_pullCount_eq`: the expected number of times an action is played
+  before round `n` is the same as under `trajMeasure alg env`.
 * `Learning.IsAlgEnvSeq.map_restrict_history_succ`: on an event of the history of the first `M`
   rounds, the law of the history of the first `M + 1` rounds is the composition-product of the
   restricted law of the history of the first `M` rounds with the step kernel of round `M`.
@@ -379,6 +383,16 @@ lemma IsAlgEnvSeq.measure_action_preimage (h : IsAlgEnvSeq O A Y alg env P) (n :
     (hs : MeasurableSet s) : P (A n ⁻¹' s) = trajMeasure alg env (IT.action n ⁻¹' s) := by
   rw [← Measure.map_apply (h.measurable_action n) hs, h.map_action,
     Measure.map_apply (IT.measurable_action n) hs]
+
+/-- Along a run of an algorithm, the expected number of times that the action `a` is played before
+round `n` is the same as under the trajectory measure of the algorithm and the environment. -/
+lemma IsAlgEnvSeq.lintegral_pullCount_eq [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐]
+    (h : IsAlgEnvSeq O A Y alg env P) (a : 𝓐) (n : ℕ) :
+    ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P =
+      ∫⁻ ω, (pullCount IT.action a n ω : ℝ≥0∞) ∂trajMeasure alg env := by
+  rw [LMLExplore.lintegral_pullCount_eq_sum h.measurable_action,
+    LMLExplore.lintegral_pullCount_eq_sum IT.measurable_action]
+  simp_rw [h.measure_action_preimage _ (measurableSet_singleton a)]
 
 /-- Along a run of an algorithm, the observation and the action of round `n` have the same joint
 law as under the trajectory measure of the algorithm and the environment. -/

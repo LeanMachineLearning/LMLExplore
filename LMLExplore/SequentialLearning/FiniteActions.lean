@@ -28,7 +28,9 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
 * `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
-  is pulled at most `L` times.
+  is pulled at most `L` times; `pullCount_le_add_card_filter`: an arm that is only played after
+  fewer than `g t` previous pulls, or after a number of previous pulls satisfying `p`, is pulled at
+  most `g n` times plus the number of `s < n` satisfying `p`.
 * `pullCount_congr_of_forall_lt`: the number of pulls of an arm before round `t` depends only on
   the actions of the rounds before `t`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
@@ -101,6 +103,31 @@ lemma pullCount_le_of_forall_lt_imp {L : ℕ} (h : ∀ t < n, A t ω = a → pul
     split_ifs with hn
     · exact h n n.lt_succ_self hn
     · simpa using ih fun t ht ↦ h t (ht.trans n.lt_succ_self)
+
+/-- If every round `t < n` that plays arm `a` does so after fewer than `g t` previous pulls of `a`,
+or after a number of previous pulls that satisfies `p`, with `g` monotone, then `a` is pulled at
+most `g n` times plus the number of `s < n` that satisfy `p` before round `n`. -/
+lemma pullCount_le_add_card_filter {g : ℕ → ℕ} (hg : Monotone g) {p : ℕ → Prop}
+    [DecidablePred p]
+    (h : ∀ t < n, A t ω = a → pullCount A a t ω < g t ∨ p (pullCount A a t ω)) :
+    pullCount A a n ω ≤ g n + #{s ∈ range n | p s} := by
+  -- the stronger bound that counts only the `s` below the number of pulls
+  suffices H : pullCount A a n ω ≤ g n + #{s ∈ range (pullCount A a n ω) | p s} from
+    H.trans (Nat.add_le_add_left (card_le_card (filter_subset_filter _
+      (range_subset_range.2 (pullCount_le a n ω)))) _)
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have ih := ih fun t ht ↦ h t (by omega)
+    have hgn : g n ≤ g (n + 1) := hg (Nat.le_add_right n 1)
+    rw [pullCount_add_one]
+    split_ifs with hn
+    · rcases h n n.lt_succ_self hn with hlt | hp
+      · omega
+      · rw [range_add_one, filter_insert, ite_eq_left hp, card_insert_of_notMem (by simp)]
+        omega
+    · rw [add_zero]
+      exact ih.trans (by omega)
 
 /-- The number of pulls of arm `a` before round `t` depends only on the actions of the rounds before
 `t`. -/
