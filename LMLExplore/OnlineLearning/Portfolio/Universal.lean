@@ -86,7 +86,6 @@ noncomputable def universalPortfolio (F : Measure (α → ℝ)) (w : ℕ → α 
   fun a ↦ (∫ u, u a * portfolioWealth w (fun _ ↦ u) t ∂F) /
     ∫ u, portfolioWealth w (fun _ ↦ u) t ∂F
 
-@[simp]
 lemma universalPortfolio_apply (F : Measure (α → ℝ)) (w : ℕ → α → ℝ) (t : ℕ) (a : α) :
     universalPortfolio F w t a = (∫ u, u a * portfolioWealth w (fun _ ↦ u) t ∂F) /
       ∫ u, portfolioWealth w (fun _ ↦ u) t ∂F := (rfl)
