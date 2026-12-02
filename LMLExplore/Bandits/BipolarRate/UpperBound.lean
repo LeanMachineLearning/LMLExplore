@@ -216,7 +216,7 @@ open Classical in
 /-- **The run lemma of `blockBetAlgorithm`.** Almost surely, every round `n` plays `b` if the
 product of the bets over the complete blocks of the observations of `a` before round `n`, padded
 by `x₀`, reaches `c n`, and `a` otherwise. -/
-theorem action_ae_all_eq_ite_blockBetReaches [IsFiniteMeasure P]
+theorem action_ae_all_eq_ite_blockBetReaches [SFinite P]
     (h : IsAlgEnvSeq O A Y (blockBetAlgorithm a b x₀ hV c) env P) :
     ∀ᵐ ω ∂P, ∀ n, A n ω = if BlockBetReaches V (c n) (pullCount A a n ω)
       (padSeq x₀ (armObs A Y a n ω)) then b else a := by
