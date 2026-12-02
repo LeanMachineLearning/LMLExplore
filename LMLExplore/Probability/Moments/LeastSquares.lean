@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.Probability.Independence.Basic
+import LMLExplore.Algebra.Order.Ring.Abs
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import LMLExplore.Probability.Moments.Bernstein
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen
@@ -61,6 +62,33 @@ open MeasureTheory ProbabilityTheory Finset Real
 variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {m𝓧 : MeasurableSpace 𝓧} {μ : Measure Ω}
   {ν : Measure 𝓧} {X : Ω → 𝓧} {Y : Ω → ℝ} {g fstar : 𝓧 → ℝ} {B : ℝ}
 
+/-! ### Pointwise bounds -/
+
+/-- For `a, b, y ∈ [0, B]`, the difference of squares `(a - y) ^ 2 - (b - y) ^ 2` lies in
+`[-B ^ 2, B ^ 2]`. -/
+private lemma sq_sub_sub_sq_sub_mem_Icc {a b y : ℝ} (ha : a ∈ Set.Icc 0 B) (hb : b ∈ Set.Icc 0 B)
+    (hy : y ∈ Set.Icc 0 B) : (a - y) ^ 2 - (b - y) ^ 2 ∈ Set.Icc (-B ^ 2) (B ^ 2) := by
+  have h1 := sq_sub_mem_Icc_of_mem_Icc ha hy
+  have h2 := sq_sub_mem_Icc_of_mem_Icc hb hy
+  rw [sub_zero] at h1 h2
+  constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
+
+/-- For `a, b, y ∈ [0, B]`, the product `(a - b) * (y - b)` lies in `[-B ^ 2, B ^ 2]`. -/
+private lemma mul_sub_mem_Icc {a b y : ℝ} (ha : a ∈ Set.Icc 0 B) (hb : b ∈ Set.Icc 0 B)
+    (hy : y ∈ Set.Icc 0 B) : (a - b) * (y - b) ∈ Set.Icc (-B ^ 2) (B ^ 2) := by
+  constructor <;> nlinarith [ha.1, ha.2, hb.1, hb.2, hy.1, hy.2]
+
+/-- For `a, b, y ∈ [0, B]`, the square of `(a - y) ^ 2 - (b - y) ^ 2` is at most
+`4 B ^ 2 (a - b) ^ 2`. -/
+private lemma sq_sub_sub_sq_sub_sq_le {a b y : ℝ} (ha : a ∈ Set.Icc 0 B) (hb : b ∈ Set.Icc 0 B)
+    (hy : y ∈ Set.Icc 0 B) : ((a - y) ^ 2 - (b - y) ^ 2) ^ 2 ≤ 4 * B ^ 2 * (a - b) ^ 2 := by
+  -- `((a - y) ^ 2 - (b - y) ^ 2) ^ 2 = (a - b) ^ 2 (a + b - 2 y) ^ 2`, and `|a + b - 2 y| ≤ 2 B`.
+  have h : (a + b - 2 * y) ^ 2 ≤ (2 * B) ^ 2 :=
+    sq_le_sq' (by linarith [ha.1, hb.1, hy.2]) (by linarith [ha.2, hb.2, hy.1])
+  calc ((a - y) ^ 2 - (b - y) ^ 2) ^ 2 = (a - b) ^ 2 * (a + b - 2 * y) ^ 2 := by ring
+    _ ≤ (a - b) ^ 2 * (2 * B) ^ 2 := by gcongr
+    _ = 4 * B ^ 2 * (a - b) ^ 2 := by ring
+
 /-! ### One sample -/
 
 /-- A regression function of a response with values in `[0, B]` takes values in `[0, B]` along
@@ -84,8 +112,7 @@ private lemma ae_sq_sub_mem_Icc (hgB : ∀ x, g x ∈ Set.Icc 0 B)
     (hc : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B) :
     ∀ᵐ ω ∂μ, (g (X ω) - fstar (X ω)) ^ 2 ∈ Set.Icc 0 (B ^ 2) := by
   filter_upwards [hc] with ω hω
-  have := hgB (X ω)
-  exact ⟨sq_nonneg _, by nlinarith [this.1, this.2, hω.1, hω.2]⟩
+  simpa using sq_sub_mem_Icc_of_mem_Icc (hgB (X ω)) hω
 
 /-- The squared distance between two functions with values in `[0, B]` along the covariate is at
 most `B ^ 2`. -/
@@ -116,8 +143,7 @@ private lemma integral_sq_sub_sub_sq_sub [IsFiniteMeasure μ] (hX : Measurable X
   have hprod : Integrable (fun ω ↦ (g (X ω) - fstar (X ω)) * (Y ω - fstar (X ω))) μ := by
     refine .of_mem_Icc (-B ^ 2) (B ^ 2) (by fun_prop) ?_
     filter_upwards [hc, hYB] with ω hω hYω
-    have := hgB (X ω)
-    constructor <;> nlinarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2]
+    exact mul_sub_mem_Icc (hgB (X ω)) hω hYω
   -- The residual has zero integral over every set of the σ-algebra of the covariate.
   have hres : ∫ ω, (g (X ω) - fstar (X ω)) * (Y ω - fstar (X ω)) ∂μ = 0 := by
     refine LMLExplore.integral_mul_eq_zero_of_forall_setIntegral_eq_zero hm (hYi.sub hci)
@@ -142,19 +168,10 @@ private lemma integral_sq_sub_sub_sq_sub_sq_le [IsFiniteMeasure μ] (hX : Measur
       4 * B ^ 2 * ∫ x, (g x - fstar x) ^ 2 ∂ν := by
   have h := ae_sq_sub_mem_Icc hgB hc
   rw [integral_sq_sub_eq hX hν hg hfstar, ← integral_const_mul]
-  -- `((g - Y) ^ 2 - (f⋆ - Y) ^ 2) ^ 2 = (g - f⋆) ^ 2 (g + f⋆ - 2 Y) ^ 2`, and
-  -- `|g + f⋆ - 2 Y| ≤ 2 B`.
   have hle : ∀ᵐ ω ∂μ, ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ^ 2 ≤
       4 * B ^ 2 * (g (X ω) - fstar (X ω)) ^ 2 := by
     filter_upwards [hc, hYB] with ω hω hYω
-    have := hgB (X ω)
-    have h2 : (g (X ω) + fstar (X ω) - 2 * Y ω) ^ 2 ≤ (2 * B) ^ 2 :=
-      sq_le_sq' (by linarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2])
-        (by linarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2])
-    calc ((g (X ω) - Y ω) ^ 2 - (fstar (X ω) - Y ω) ^ 2) ^ 2
-        = (g (X ω) - fstar (X ω)) ^ 2 * (g (X ω) + fstar (X ω) - 2 * Y ω) ^ 2 := by ring
-      _ ≤ (g (X ω) - fstar (X ω)) ^ 2 * (2 * B) ^ 2 := by gcongr
-      _ = 4 * B ^ 2 * (g (X ω) - fstar (X ω)) ^ 2 := by ring
+    exact sq_sub_sub_sq_sub_sq_le (hgB (X ω)) hω hYω
   refine integral_mono_ae ?_ ((Integrable.of_mem_Icc 0 (B ^ 2) (by fun_prop) h).const_mul _) hle
   refine .of_mem_Icc 0 (4 * B ^ 2 * B ^ 2) (by fun_prop) ?_
   filter_upwards [hle, h] with ω h1 h2
@@ -185,9 +202,7 @@ private lemma measureReal_sqrt_add_le_abs_sum_sq_sub_sub_sq_sub_le {τ : Type*} 
     have := hX t ht; have := hY t ht; fun_prop
   have hzB (t : τ) (ht : t ∈ s) : ∀ᵐ ω ∂μ, z t ω ∈ Set.Icc (-B ^ 2) (B ^ 2) := by
     filter_upwards [hc t ht, hYB t ht] with ω hω hYω
-    have := hgB (X t ω)
-    simp only [hz, Set.mem_Icc]
-    constructor <;> nlinarith [this.1, this.2, hω.1, hω.2, hYω.1, hYω.2]
+    exact sq_sub_sub_sq_sub_mem_Icc (hgB (X t ω)) hω hYω
   -- The centred excess losses `z t - u` have mean zero, lie in `[-2 B ^ 2, B ^ 2]` and have
   -- second moments at most `4 B ^ 2 u`.
   refine (h_indep.comp (fun _ p ↦ (g p.1 - p.2) ^ 2 - (fstar p.1 - p.2) ^ 2 - u)
@@ -253,7 +268,7 @@ theorem measureReal_exists_three_mul_integral_sq_sub_add_lt_le
   have hn : 0 < n := Nat.cast_pos.2 (card_pos.2 ⟨t₀, ht₀⟩)
   set L := log (2 * K / δ)
   have hL : 0 < L := log_pos (by rw [lt_div_iff₀ hδ]; linarith)
-  rcases (le_trans (hu0 (Classical.arbitrary ι)) (huB _)).lt_or_eq with hB | hB
+  rcases (sq_nonneg B).lt_or_eq with hB | hB
   swap
   · -- For `B ^ 2 = 0`, every excess risk vanishes.
     have h0 (i : ι) : u i = 0 := le_antisymm (hB ▸ huB i) (hu0 i)
