@@ -133,6 +133,7 @@ theorem weights_sum_mul_add_const (w : StdSimplex R X) (f : X → R) (c : R) :
   simp_rw [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, h, one_mul]
 
 /-- The expectation of a constant `c` is `c`. -/
+@[simp]
 theorem weights_sum_mul_const (w : StdSimplex R X) (c : R) :
     (w.weights.sum fun _ r ↦ r * c) = c := by
   simpa using w.weights_sum_mul_add_const 0 c
