@@ -86,13 +86,12 @@ private lemma isProbabilityMeasure_ite (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProba
   split_ifs
   exacts [inferInstance, hS₁ i _ (hP i)]
 
-/-- Under the product of the alternatives, the one-step numeraires of nulls of probability
-measures are almost surely positive at every observation. -/
-private lemma ae_forall_ne_zero (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilityMeasure P)
+/-- Under the product of the alternatives, the one-step numeraires of nulls of masses at most `1`
+are almost surely positive at every observation. -/
+private lemma ae_forall_ne_zero (hS₁ : ∀ i, ∀ P ∈ S₁ i, P univ ≤ 1)
     [∀ i, IsProbabilityMeasure (Q₁ i)] (hX : ∀ i, IsNumeraire (X i) (S₁ i) (Q₁ i)) :
     ∀ᵐ ω ∂Measure.infinitePi Q₁, ∀ i, X i (ω i) ≠ 0 :=
-  Measure.ae_forall_apply_infinitePi Q₁ fun i ↦
-    (hX i).ae_ne_zero fun P hP ↦ (hS₁ i P hP).measure_univ.le
+  Measure.ae_forall_apply_infinitePi Q₁ fun i ↦ (hX i).ae_ne_zero (hS₁ i)
 
 /-- **One coordinate.** Let `A` and `B` be functions of a sequence, `A` not depending on the
 coordinate `j`, such that `A + B` has integral at most `c` under every product of the
@@ -308,7 +307,7 @@ theorem lintegral_div_prod_le_one (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilit
       ((hX i).measurable.comp (measurable_pi_apply i)).inv)
   have h_ae : (fun ω ↦ F (τ ω) ω / ∏ i ∈ range (τ ω), X i (ω i)) =ᵐ[Measure.infinitePi Q₁]
       fun ω ↦ ∑' k, g k ω * ∏ i ∈ range k, (X i (ω i))⁻¹ := by
-    filter_upwards [ae_forall_ne_zero hS₁ hX] with ω hω
+    filter_upwards [ae_forall_ne_zero (fun i P hP ↦ (hS₁ i P hP).measure_univ.le) hX] with ω hω
     rw [tsum_eq_single (τ ω) fun k hk ↦ by
       simp [g, Ne.symm hk]]
     have hg_τ : g (τ ω) ω = F (τ ω) ω := by simp [g]
@@ -356,7 +355,8 @@ theorem isNumeraireAt_prod (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilityMeasur
       hF hτ hτ_top
   · filter_upwards [Measure.ae_forall_apply_infinitePi Q₁ hX_top] with ω hω
       using ENNReal.prod_ne_top fun i _ ↦ hω i
-  · filter_upwards [ae_forall_ne_zero hS₁ hX] with ω hω using prod_ne_zero_iff.2 fun i _ ↦ hω i
+  · filter_upwards [ae_forall_ne_zero (fun i P hP ↦ (hS₁ i P hP).measure_univ.le) hX] with ω hω
+      using prod_ne_zero_iff.2 fun i _ ↦ hω i
 
 /-- **For the sequential null, the product of one-step numeraires is optimal at every finite
 stopping time** [EVR26, Note 40, Theorem 5]. For the sequential null of the coordinates and
@@ -399,7 +399,7 @@ theorem isNumeraireAt_prod_const (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbability
   have hS₁_le (i : ℕ) : ∀ P ∈ S₁ i, P univ ≤ 1 := fun P hP ↦ (hS₁ i P hP).measure_univ.le
   -- `q i` is the mass of the finite support of the numeraire `X i`
   set q : ℕ → ℝ≥0∞ := fun i ↦ Q₁ i (X i).fsupport with hq
-  have h_ne := ae_forall_ne_zero hS₁ hX
+  have h_ne := ae_forall_ne_zero hS₁_le hX
   -- the product is positive and finite where each factor is
   have h_supp : Measure.infinitePi Q₁ (fun ω ↦ ∏ i ∈ range n, X i (ω i)).fsupport =
       ∏ i ∈ range n, q i := by

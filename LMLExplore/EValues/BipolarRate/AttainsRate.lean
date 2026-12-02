@@ -740,12 +740,12 @@ private lemma measurable_truncBet {i : ℕ} (hM : Measurable (M (i + 1))) :
 /-- The exponential of the truncated bet of an e-variable of `i + 1` observations is an
 e-variable: the mixture of the e-variable `min (M (i + 1)) (exp ((i + 1) ^ 2))` with the
 constant `1` (`ProbabilityTheory.IsEVar.ofReal_one_sub_mul_add_ofReal`). -/
-private lemma isEVar_truncBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {i : ℕ}
+private lemma isEVar_truncBet (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) {i : ℕ}
     (hM : IsEVar (M (i + 1)) (sampleNull S₁ (i + 1))) :
     IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (truncBet M i x))) (sampleNull S₁ (i + 1)) := by
   have h := (hM.mono (hM.measurable.min measurable_const) fun x ↦
     min_le_left _ (ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2)))).ofReal_one_sub_mul_add_ofReal
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) (i + 1))
+    (measure_univ_le_one_of_mem_sampleNull hS₁ (i + 1))
     (ε := 2⁻¹) (by norm_num) (by norm_num)
   have h2 : ENNReal.ofReal 2⁻¹ = 2⁻¹ := by
     rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
@@ -889,16 +889,17 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
   tfae_have 2 → 3 := by
     rintro ⟨M, hM, hlim⟩
     have hMm (i : ℕ) : Measurable (M (i + 1)) := (hM _ i.succ_ne_zero).measurable
+    have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
     refine ⟨fun i ↦ i + 1, truncBet M, fun i ↦ Nat.le_add_left 1 i,
       fun i ↦ measurable_truncBet (hMm i), fun i ↦ ⟨_, abs_truncBet_le i⟩,
-      fun i ↦ isEVar_truncBet hS₁ (hM _ i.succ_ne_zero), fun Q _ hQ ↦
+      fun i ↦ isEVar_truncBet hS₁' (hM _ i.succ_ne_zero), fun Q _ hQ ↦
         le_antisymm (iSup_le fun i ↦ ?_)
           (bipolarRate_le_iSup_integral_truncBet_div Q (fun n hn ↦ (hM n hn).measurable)
             (hlim Q hQ))⟩
     exact integral_div_le_bipolarRate i.succ_ne_zero
       (.of_bound (measurable_truncBet (hMm i)).aestronglyMeasurable _
         (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using abs_truncBet_le i x))
-      (isEVar_truncBet hS₁ (hM _ i.succ_ne_zero))
+      (isEVar_truncBet hS₁' (hM _ i.succ_ne_zero))
   tfae_have 3 → 1 := by
     rintro ⟨len, g, -, hgm, hgb, hge, hsup⟩
     choose C hC using hgb
