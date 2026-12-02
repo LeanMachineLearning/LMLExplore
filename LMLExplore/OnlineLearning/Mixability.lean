@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Analysis.Convex.ExpConcave
 public import LMLExplore.OnlineLearning.GibbsMixture
+import LMLExplore.MeasureTheory.Integral.MeanInequalities
 
 /-!
 # Mixable losses
@@ -141,7 +142,7 @@ at the rate `η` is one at every rate `0 ≤ η' ≤ η`. -/
 theorem IsSubstitutionOn.mono (hs : IsSubstitutionOn S η loss s) (hη' : 0 ≤ η') (hle : η' ≤ η) :
     IsSubstitutionOn S η' loss s :=
   isSubstitutionOn_iff.2 fun _ _ hPS ↦ ⟨hs.apply_mem hPS, fun ω ↦
-    Measure.lintegral_ofReal_exp_neg_mul_le_of_le hη' hle
+    lintegral_ofReal_exp_neg_mul_le_of_le hη' hle
       (hs.lintegral_ofReal_exp_neg_mul_le hPS ω)⟩
 
 /-- **Mixability for smaller rates** [Ora, Proposition 11.8]: an `η`-mixable loss is `η'`-mixable
@@ -150,7 +151,7 @@ theorem MixableOn.mono (h : MixableOn S η loss) (hη' : 0 ≤ η') (hle : η' �
     MixableOn S η' loss := by
   refine mixableOn_iff.2 fun P hP hPS ↦ ?_
   obtain ⟨γ₀, hγ₀, hω⟩ := mixableOn_iff.1 h P hP hPS
-  exact ⟨γ₀, hγ₀, fun ω ↦ Measure.lintegral_ofReal_exp_neg_mul_le_of_le hη' hle (hω ω)⟩
+  exact ⟨γ₀, hγ₀, fun ω ↦ lintegral_ofReal_exp_neg_mul_le_of_le hη' hle (hω ω)⟩
 
 /-- For a loss with a substitution function `s` at the rate `η`, at every temperature `lam > 0` with
 `lam⁻¹ ≤ η`: the weight `exp (-loss γ ω / lam)` is integrable, and the loss of `s P` is at most the

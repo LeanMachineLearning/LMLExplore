@@ -36,6 +36,9 @@ vanishes exactly where such a factor does; this is extracted from the proof of
 
 * `MeasureTheory.lintegral_rpow_le_rpow_lintegral_mul`: for `0 ≤ p ≤ 1`,
   `∫⁻ f ^ p ≤ (∫⁻ f) ^ p * μ univ ^ (1 - p)`.
+* `MeasureTheory.lintegral_ofReal_exp_neg_mul_le_of_le`: its consequence for exponential weights,
+  `∫⁻ exp (-(η * L)) ≤ exp (-(η * c))` implies `∫⁻ exp (-(η' * L)) ≤ exp (-(η' * c))` for
+  `0 ≤ η' ≤ η` under a probability measure.
 * `MeasureTheory.integral_rpow_mul_rpow_le`: for `f, g ≥ 0` integrable and `p, q ≥ 0` with
   `p + q = 1`, `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`.
 * `MeasureTheory.lintegral_withDensity_prod_rpow_le`: Hölder's inequality for geometric mixtures
@@ -73,6 +76,29 @@ lemma lintegral_rpow_le_rpow_lintegral_mul (f : α → ℝ≥0∞) {p : ℝ} (hp
     mul_one, lintegral_one] at h
   rw [hφe]
   exact h.trans (by gcongr; exact hφp _)
+
+/-- **Jensen's inequality for exponential weights at a smaller rate**: for a probability measure
+`μ`, a function `L : α → ℝ` and rates `0 ≤ η' ≤ η`, the bound
+`∫⁻ exp (-(η * L)) dμ ≤ exp (-(η * c))` implies `∫⁻ exp (-(η' * L)) dμ ≤ exp (-(η' * c))`. -/
+lemma lintegral_ofReal_exp_neg_mul_le_of_le [IsProbabilityMeasure μ] {L : α → ℝ} {c η η' : ℝ}
+    (hη' : 0 ≤ η') (hle : η' ≤ η)
+    (h : ∫⁻ x, ENNReal.ofReal (Real.exp (-(η * L x))) ∂μ ≤
+      ENNReal.ofReal (Real.exp (-(η * c)))) :
+    ∫⁻ x, ENNReal.ofReal (Real.exp (-(η' * L x))) ∂μ ≤ ENNReal.ofReal (Real.exp (-(η' * c))) := by
+  rcases hη'.eq_or_lt with rfl | hη'0
+  · simp
+  have hη : 0 < η := hη'0.trans_le hle
+  have hpow (x : ℝ) : ENNReal.ofReal (Real.exp (-(η' * x))) =
+      ENNReal.ofReal (Real.exp (-(η * x))) ^ (η' / η) := by
+    rw [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul]
+    congr 2
+    field_simp
+  simp_rw [hpow]
+  -- Jensen's inequality for `x ↦ x ^ (η' / η)`
+  refine (lintegral_rpow_le_rpow_lintegral_mul _ (by positivity)
+    ((div_le_one hη).2 hle)).trans ?_
+  rw [measure_univ, ENNReal.one_rpow, mul_one]
+  gcongr
 
 /-- **Hölder's inequality** for nonnegative integrable real functions, with two exponents `p, q ≥ 0`
 such that `p + q = 1`: `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`. -/

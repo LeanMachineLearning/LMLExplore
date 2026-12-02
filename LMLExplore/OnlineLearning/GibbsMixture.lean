@@ -8,8 +8,8 @@ module
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.Tilted
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
+import LMLExplore.Probability.Moments.IntegrableExpMul
 import Mathlib.Probability.Moments.Basic
-import Mathlib.Probability.Moments.IntegrableExpMul
 
 /-!
 # Gibbs mixtures over arbitrary priors
@@ -374,38 +374,6 @@ lemma mixLoss_map {Γ : Type*} [MeasurableSpace Γ] {T : Θ → Γ} {L : Γ → 
 
 /-! ### Monotonicity in the temperature -/
 
-/-- The bound `∫⁻ exp (-(α * L)) dμ ≤ exp (-(α * c))` at a rate `α` implies it at every rate
-`0 ≤ β ≤ α`, for a probability measure `μ` and any losses `L`. -/
-lemma lintegral_ofReal_exp_neg_mul_le_of_le [IsProbabilityMeasure μ] {α β : ℝ} (hβ : 0 ≤ β)
-    (hβα : β ≤ α)
-    (h : ∫⁻ θ, ENNReal.ofReal (exp (-(α * L θ))) ∂μ ≤ ENNReal.ofReal (exp (-(α * c)))) :
-    ∫⁻ θ, ENNReal.ofReal (exp (-(β * L θ))) ∂μ ≤ ENNReal.ofReal (exp (-(β * c))) := by
-  rcases hβ.eq_or_lt with rfl | hβ0
-  · simp
-  have hα : 0 < α := hβ0.trans_le hβα
-  have hpow (x : ℝ) : ENNReal.ofReal (exp (-(β * x))) =
-      ENNReal.ofReal (exp (-(α * x))) ^ (β / α) := by
-    rw [ENNReal.ofReal_rpow_of_pos (exp_pos _), ← exp_mul]
-    congr 2
-    field_simp
-  simp_rw [hpow]
-  -- Jensen's inequality for `x ↦ x ^ (β / α)`
-  refine (lintegral_rpow_le_rpow_lintegral_mul _ (by positivity)
-    ((div_le_one hα).2 hβα)).trans ?_
-  rw [measure_univ, ENNReal.one_rpow, mul_one]
-  gcongr
-
-/-- If `exp (-L / lam')` is integrable under a finite prior, so is `exp (-L / lam)` at every
-temperature `lam ≥ lam' > 0`. -/
-lemma integrable_exp_neg_div_mono [IsFiniteMeasure μ] (hlam' : 0 < lam')
-    (hle : lam' ≤ lam) (hexp : Integrable (fun θ ↦ exp (-L θ / lam')) μ) :
-    Integrable (fun θ ↦ exp (-L θ / lam)) μ := by
-  -- `lam⁻¹` lies between the multipliers `0` and `lam'⁻¹`
-  have hlam : 0 < lam := hlam'.trans_le hle
-  simpa only [div_eq_inv_mul] using ProbabilityTheory.integrable_exp_mul_of_le_of_le
-    (X := fun θ ↦ -L θ) (a := 0) (b := lam'⁻¹) (t := lam⁻¹) (by simp)
-    (by simpa only [div_eq_inv_mul] using hexp) (inv_nonneg.2 hlam.le) (inv_anti₀ hlam' hle)
-
 /-- **The mix loss is nondecreasing in the temperature**: for `0 < lam' ≤ lam`,
 `μ.mixLoss L lam' ≤ μ.mixLoss L lam`. -/
 theorem mixLoss_le_mixLoss_of_le [IsProbabilityMeasure μ] (hlam' : 0 < lam') (hle : lam' ≤ lam)
@@ -439,7 +407,7 @@ lemma integrable_exp_neg_sum_range_div_of_gibbs [IsFiniteMeasure μ] (hlam : ∀
   | zero => simp
   | succ n ih =>
     rw [sum_range_succ]
-    refine integrable_exp_neg_div_mono (hlam n) hr ?_
+    refine LMLExplore.integrable_exp_neg_div_mono (hlam n) hr ?_
     exact (integrable_exp_neg_add_div_iff
       (ih (fun t ht ↦ hint t (ht.trans n.lt_succ_self)) (hmono (Nat.sub_le n 1)))).2
       (hint n n.lt_succ_self)
