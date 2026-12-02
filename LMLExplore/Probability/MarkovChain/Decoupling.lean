@@ -88,9 +88,8 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le (t τ : ℕ) :
       rw [add_comm t τ, Function.comp_apply, Prod.map_apply, id_eq, Function.iterate_add_apply]
     have hρ : (κ.markovChainKernel.comap _ hlast).map (shift α)^[τ] = ρ := by
       rw [← Kernel.comap_map_comm _ _ (measurable_shift_iterate τ),
-        Kernel.markovChainKernel_map_shift_iterate]
-      ext w : 1
-      rw [Kernel.comap_apply, Kernel.comp_apply, Kernel.comp_apply, Kernel.comap_apply]
+        Kernel.markovChainKernel_map_shift_iterate, ← Kernel.comp_deterministic_eq_comap,
+        Kernel.comp_assoc, Kernel.comp_deterministic_eq_comap]
     rw [hfun, ← Measure.map_map (measurable_id.prodMap (measurable_shift_iterate τ))
       (hpre.prodMk (measurable_shift_iterate t)),
       markovChainLaw_map_prefix_shift_iterate_eq_compProd, ← Measure.compProd_map
