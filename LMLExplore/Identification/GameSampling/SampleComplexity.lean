@@ -111,7 +111,7 @@ structure IdentTask.IsRegular {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α
   /-- The divergences are nonnegative. -/
   nonneg : ∀ θ ∈ task.M, ∀ a, ∀ y ∈ I a, 0 ≤ d a y θ
   /-- The divergences are at most `D`. -/
-  le : ∀ θ ∈ task.M, ∀ a, ∀ y ∈ I a, d a y θ ≤ D
+  le_bound : ∀ θ ∈ task.M, ∀ a, ∀ y ∈ I a, d a y θ ≤ D
   /-- The divergences are `L`-Lipschitz in the mean. -/
   lipschitzOnWith : ∀ θ ∈ task.M, ∀ a, LipschitzOnWith L (d a · θ) (I a)
   /-- The divergences are convex in the mean. -/
@@ -125,7 +125,7 @@ lemma IdentTask.IsRegular.bound_nonneg {α Θ ℐ 𝓨 : Type*} [Nonempty α] {m
     {I : α → Set ℝ} {σ2 L : ℝ≥0} {D : ℝ} {θ : Θ} (hd : task.IsRegular d mean I σ2 L D)
     (hθ : θ ∈ task.M) : 0 ≤ D :=
   have ⟨a⟩ := ‹Nonempty α›
-  (hd.nonneg θ hθ a _ (hd.mean_mem θ hθ a)).trans (hd.le θ hθ a _ (hd.mean_mem θ hθ a))
+  (hd.nonneg θ hθ a _ (hd.mean_mem θ hθ a)).trans (hd.le_bound θ hθ a _ (hd.mean_mem θ hθ a))
 
 /-- **Concentration of the estimates** [DKM19, Lemma 14]. If the divergence from an estimate `y` of
 the mean of an arm pulled `N` times to an admissible model `θ` is at most `x / N`, then `y` is
@@ -139,7 +139,7 @@ lemma IdentTask.IsRegular.abs_sub_mean_le {α Θ ℐ 𝓨 : Type*} {mα : Measur
   rcases eq_or_ne N 0 with rfl | hN
   · rw [confidenceWidth_zero_right]
     exact Real.abs_le_sqrt ((hd.sq_le θ hθ a y hy).trans
-      (mul_le_mul_of_nonneg_left (hd.le θ hθ a y hy) (by positivity)))
+      (mul_le_mul_of_nonneg_left (hd.le_bound θ hθ a y hy) (by positivity)))
   · have hN0 : (0 : ℝ) < N := Nat.cast_pos.2 (Nat.pos_of_ne_zero hN)
     rw [confidenceWidth_of_ne_zero _ _ _ hN, zero_div, zero_add, ← Real.sqrt_div' _ hN0.le]
     refine Real.abs_le_sqrt ((hd.sq_le θ hθ a y hy).trans ?_)
@@ -156,7 +156,7 @@ lemma IdentTask.IsRegular.le_confidenceWidth {α Θ ℐ 𝓨 : Type*} {mα : Mea
     d a y θ ≤ confidenceWidth x 0 D N := by
   rcases eq_or_ne N 0 with rfl | hN
   · rw [confidenceWidth_zero_right]
-    exact hd.le θ hθ a y hy
+    exact hd.le_bound θ hθ a y hy
   · rw [confidenceWidth_of_ne_zero _ _ _ hN, zero_div, add_zero,
       le_div_iff₀ (Nat.cast_pos.2 (Nat.pos_of_ne_zero hN)), mul_comm]
     exact hx
@@ -334,7 +334,7 @@ lemma IsOptimistic.optimisticGain_le (hG : G.IsOptimistic task mean I σ2 f)
     G.optimisticGain n h q a ≤ (q.weights.sum fun θ r ↦ r * G.divergence a (G.est n h a) θ) +
       confidenceWidth F (L * √(2 * σ2 * F)) D (pullCount' n h a) := by
   have hmem : ∀ y ∈ I a, ∀ θ ∈ q.weights.support, G.divergence a y θ ∈ Set.Icc 0 D :=
-    fun y hy θ hθ ↦ ⟨hd.nonneg θ (hq hθ) a y hy, hd.le θ (hq hθ) a y hy⟩
+    fun y hy θ hθ ↦ ⟨hd.nonneg θ (hq hθ) a y hy, hd.le_bound θ (hq hθ) a y hy⟩
   have hest := StdSimplex.weights_sum_mul_mem_Icc (hmem _ (hG.est_mem n h a))
   have hlo := StdSimplex.weights_sum_mul_mem_Icc (hmem _ (hG.lower_mem n h a))
   have hup := StdSimplex.weights_sum_mul_mem_Icc (hmem _ (hG.upper_mem n h a))
@@ -672,7 +672,7 @@ theorem IsOptimistic.card_filter_mul_answerValue_le [Nonempty α]
     (d := G.divergence) (fun θ' hθ' ↦ hd.lipschitzOnWith θ' (hM hθ')) (m := mean θ)
     (x := G.est t (history O A Y t ω)) (xs := fun s ↦ G.est s (history O A Y s ω)) (D := D)
     (fun θ' hθ' a ↦ hd.nonneg θ' (hM hθ') a _ (hd.mean_mem θ hθ a))
-    (fun θ' hθ' a ↦ hd.le θ' (hM hθ') a _ (hd.mean_mem θ hθ a)) (hd.mean_mem θ hθ)
+    (fun θ' hθ' a ↦ hd.le_bound θ' (hM hθ') a _ (hd.mean_mem θ hθ a)) (hd.mean_mem θ hθ)
     (hG.est_mem t _) (fun s _ ↦ hG.est_mem s _) (hest t htn)
     (fun s hs ↦ hest s ((mem_range.1 (mem_filter.1 hs).1).trans htn))
     (q := fun s ↦ G.altDist s (history O A Y s ω)) (U := fun s ↦ G.gains s (history O A Y s ω))
