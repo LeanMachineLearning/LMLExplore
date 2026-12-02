@@ -30,6 +30,10 @@ A known factor can be pulled out: `∫⁻ Y * X ∂P ≤ ∫⁻ Y ∂P` for ever
 `∑ i, w i * E i` of conditional e-variables with `m`-measurable weights summing to at most `1` is
 a conditional e-variable.
 
+The conditional e-variables given `m` are the e-variables of one null, the conditional laws
+`P[|s]` of the members given the `m`-measurable sets: this is
+`ProbabilityTheory.isCondEVar_iff_isEVar_condNull` in `LMLExplore.EValues.CondEVariable.Null`.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsCondEVar X m S`: `X` is a conditional e-variable given `m` for `S`.
@@ -46,8 +50,6 @@ a conditional e-variable.
 * `ProbabilityTheory.isCondEVar_ofReal_iff_condExp_le`: the same bound on Mathlib's conditional
   expectation `P[Z|m]` of real functions, for `ENNReal.ofReal ∘ Z` with `Z` integrable and
   nonnegative, again for σ-finite restrictions to `m`.
-* `ProbabilityTheory.isCondEVar_bot_iff`: for a null of probability measures, the conditional
-  e-variables given `⊥` are Statlib's e-variables.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
 * `ProbabilityTheory.isCondEVar_sum_mul`, `ProbabilityTheory.isExactCondEVar_sum_mul`:
   portfolios of conditional e-variables.
@@ -210,18 +212,6 @@ theorem isCondEVar_ofReal_iff_condExp_le (hm : m ≤ mΩ) (hS : ∀ P ∈ S, Sig
   -- the two conditional expectations agree, and `ENNReal.ofReal x ≤ 1 ↔ x ≤ 1`
   filter_upwards [condLExp_ofReal m (hZ P hP) (hZ0 P hP)] with ω hω
   simp [hω]
-
-/-- For a null of probability measures, the conditional e-variables given the trivial σ-algebra
-are exactly the e-variables. -/
-theorem isCondEVar_bot_iff (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
-    IsCondEVar X ⊥ S ↔ IsEVar X S := by
-  refine ⟨fun hX ↦ ⟨hX.measurable, fun P hP ↦ ?_⟩, fun hX ↦ ⟨hX.measurable, fun P hP s hs ↦ ?_⟩⟩
-  · have := hS P hP
-    simpa using hX.setLIntegral_le P hP univ MeasurableSet.univ
-  · rcases MeasurableSpace.measurableSet_bot_iff.1 hs with rfl | rfl
-    · simp
-    · have := hS P hP
-      simpa using hX.lintegral_le_one hP
 
 /-- A conditional e-variable given any σ-algebra is an e-variable for a null of measures of mass
 at most one. -/
