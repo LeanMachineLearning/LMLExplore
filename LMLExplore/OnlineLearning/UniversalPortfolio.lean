@@ -34,8 +34,8 @@ the *Kelly markets* `w i = Pi.single (j i) 1`, which are therefore the worst mar
 The universal portfolio is an instance of the Aggregating Algorithm
 (`LMLExplore.OnlineLearning.AggregatingAlgorithm`) with the log loss, the mean as substitution
 function and the temperature `1`, whose Gibbs measure has the density `exp (log wealth) = wealth`
-against the prior (`OnlineLearner.run_aggregating_eq_run_universalPortfolio`), as long as the gains
-of the portfolios are positive almost surely under the prior. The statements of this file are
+against the prior (`OnlineLearner.run_aggregating_id_eq_run_universalPortfolio`), as long as the
+gains of the portfolios are positive almost surely under the prior. The statements of this file are
 proved directly from the definition of the plays, and hold without this positivity.
 
 ## Main definitions
@@ -59,7 +59,7 @@ proved directly from the definition of the plays, and hold without this positivi
 * `OnlineLearner.run_universalPortfolio`, `OnlineLearner.run_universalPortfolio_mem_simplex`,
   `OnlineLearner.portfolioWealth_run_universalPortfolio`: the plays of the learner, which are
   portfolios, and its wealth.
-* `OnlineLearner.run_aggregating_eq_run_universalPortfolio`: the universal portfolio is an
+* `OnlineLearner.run_aggregating_id_eq_run_universalPortfolio`: the universal portfolio is an
   Aggregating Algorithm.
 
 ## Implementation notes
@@ -322,7 +322,7 @@ theorem portfolioWealth_run_universalPortfolio [IsProbabilityMeasure F]
 `t` of the universal portfolio is that of the Aggregating Algorithm with the prior `F`, the experts
 `u` predicting themselves, the log loss `-log ⟨·, w⟩`, the mean as substitution function and the
 temperature `1`. -/
-lemma run_aggregating_eq_run_universalPortfolio (c : ℕ → C)
+lemma run_aggregating_id_eq_run_universalPortfolio (c : ℕ → C)
     (hpos : ∀ᵐ u ∂F, ∀ s < t, 0 < u ⬝ᵥ w s) :
     (aggregating F (fun y v ↦ -log (y ⬝ᵥ v)) (fun P ↦ ∫ y, y ∂P) fun _ ↦ 1).run (fun _ ↦ id) w t =
       (universalPortfolio F).run c w t := by
