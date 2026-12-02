@@ -39,7 +39,7 @@ is assumed of `S₁` or `Q₁`.
 The tests bet on successive blocks of `m` observations. Since `d' < d`, some `m`-sample
 e-variable has an expected logarithm above `m d'` under `Q₁ ^ m`; mixed with a small constant and
 with its logarithm truncated above, it gives a bet `exp v` on `m` observations whose expectation is
-at most `1` under the `m`-fold products of the members of the null, with `v` bounded above and of
+at most `1` under the `m`-fold products of the members of the null, with `v` bounded and of
 mean `a > m d'` under `Q₁ ^ m`. The test `τ α` stops as soon as the product of the bets over the
 complete blocks reaches `α⁻¹`.
 
@@ -55,7 +55,7 @@ complete blocks reaches `α⁻¹`.
 ## Main statements
 
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
-  blocks of `m` observations, with `v` bounded above, of expectation at most `1` under the null
+  blocks of `m` observations, with `v` bounded, of expectation at most `1` under the null
   and with `v` of mean above `m L` under `Q₁ ^ m`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
