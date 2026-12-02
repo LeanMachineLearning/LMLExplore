@@ -575,8 +575,7 @@ theorem lipschitzOnWith_expFamilyDiv_left (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c
     (ha : a ∈ ρ.expFamilyMeans T) (hb : b ∈ ρ.expFamilyMeans T) (hμ' : μ' ∈ Icc a b) :
     LipschitzOnWith (Real.toNNReal (ρ.natParam T b - ρ.natParam T a))
       (fun x ↦ ρ.expFamilyDiv T x μ') (Icc a b) := by
-  have hmem : ∀ {x}, x ∈ Icc a b → x ∈ ρ.expFamilyMeans T := fun hx ↦
-    convex_expFamilyMeans.ordConnected.out ha hb hx
+  have hmem := Icc_subset_expFamilyMeans ha hb
   have hmono := monotoneOn_natParam (ρ := ρ) (T := T)
   refine (convex_Icc a b).lipschitzOnWith_of_nnNorm_hasDerivWithin_le (fun x hx ↦
     (hasDerivAt_expFamilyDiv_left hT (hmem hx) μ').hasDerivWithinAt) fun x hx ↦ ?_

@@ -278,8 +278,8 @@ theorem IsSubgaussianExpFamily.isRegular
     task.IsRegular (fun a y θ ↦ (ρ a).expFamilyDiv (T a) y (mean θ a)) mean
       (fun a ↦ Set.Icc (lo a) (hi a)) σ2 L D := by
   obtain ⟨hT, hlo, hhi, hmean, -, hkl, hσ⟩ := h
-  have hmem : ∀ a, ∀ y ∈ Set.Icc (lo a) (hi a), y ∈ (ρ a).expFamilyMeans (T a) := fun a y hy ↦
-    Measure.convex_expFamilyMeans.ordConnected.out (hlo a) (hhi a) hy
+  have hmem : ∀ a, ∀ y ∈ Set.Icc (lo a) (hi a), y ∈ (ρ a).expFamilyMeans (T a) := fun a ↦
+    Measure.Icc_subset_expFamilyMeans (hlo a) (hhi a)
   have hmm : ∀ θ ∈ task.M, ∀ a, mean θ a ∈ (ρ a).expFamilyMeans (T a) := fun θ hθ a ↦
     hmem a _ (hmean θ hθ a)
   have hlip : ∀ θ ∈ task.M, ∀ a, LipschitzOnWith L
@@ -364,7 +364,7 @@ theorem IsSubgaussianExpFamily.tsum_measure_le
         (ρ a).expFamilyDiv (T a) (max (lo a) (min (hi a) (empMean A Y a s ω))) (mean θ a)} ≤
       ENNReal.ofReal (2 * Real.exp 1 * Fintype.card α * (2 + 1 / p + 1 / p ^ 2)) := by
   have hmem : ∀ a, mean θ a ∈ (ρ a).expFamilyMeans (T a) := fun a ↦
-    Measure.convex_expFamilyMeans.ordConnected.out (h.lo_mem a) (h.hi_mem a) (h.mean_mem θ hθ a)
+    Measure.Icc_subset_expFamilyMeans (h.lo_mem a) (h.hi_mem a) (h.mean_mem θ hθ a)
   refine (tsum_le_tsum fun n ↦ measure_mono fun ω hω ↦ ?_).trans
     (tsum_measure_exists_mem_exists_subLogInv_le_pullCount_mul_expFamilyRate_le hseq univ
       (fun a _ ↦ hmem a) (fun a _ ↦ h.mgfDominatedOn θ hθ a) hp)
@@ -386,7 +386,7 @@ variable [Nonempty α] [Fintype ℐ] [DecidableEq ℐ] {mℐ : MeasurableSpace �
 
 /-- **Non-asymptotic sample complexity of the pure exploration meta-algorithm** [DKM19, Theorem 2],
 for arms dominated by sub-Gaussian exponential families and the clipped rule with the exploration
-rate `f n = h⁻¹((1 + p) (1 + q) log n)`, `p > 0` and `q ≥ 0`. Let `σ2 ≠ 0`, let `L ≠ 0` be at least
+rate `f n = h⁻¹((1 + p) (1 + q) log n)`, `p > 0` and `q > 0`. Let `σ2 ≠ 0`, let `L ≠ 0` be at least
 `η_a(hi a) - η_a(lo a)` for the natural parameters `η_a`, and let `D ≥ L (hi a - lo a)` for every
 arm `a`. Let the candidate answer be the only correct answer of a model of the confidence region
 whenever this region contains an admissible model, let the allocation players play allocations, and
@@ -402,7 +402,7 @@ With `v = D(θ, ¬i)`, the thresholds contribute `b n / D(θ, ¬i) = T*(θ) b n`
 theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
     (h : task.IsSubgaussianExpFamily mean ρ T lo hi σ2) (hσ0 : σ2 ≠ 0) (hL0 : L ≠ 0)
     (hL : ∀ a, (ρ a).natParam (T a) (hi a) - (ρ a).natParam (T a) (lo a) ≤ L)
-    (hD : ∀ a, L * (hi a - lo a) ≤ D) (hp : 0 < p) (hq : 0 ≤ q)
+    (hD : ∀ a, L * (hi a - lo a) ≤ D) (hp : 0 < p) (hq : 0 < q)
     (hG : G = GameSamplingRule.clippedRule (fun a y θ ↦ (ρ a).expFamilyDiv (T a) y (mean θ a))
       lo hi σ2 (explorationRate ((1 + p) * (1 + q))) cand alloc alt)
     (hGcand : ∀ n h, (∃ θ ∈ task.M, ∀ a, pullCount' n h a *
@@ -438,7 +438,7 @@ theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
     subst hG
     exact GameSamplingRule.isOptimistic_clippedRule (h.isRegular hσ0 hL hD)
       (fun a ↦ (h.mean_mem θ hθ a).1.trans (h.mean_mem θ hθ a).2) hGcand halloc halt
-  have hq1 : 1 ≤ 1 + q := le_add_of_nonneg_right hq
+  have hq1 : 1 ≤ 1 + q := le_add_of_nonneg_right hq.le
   have hq0 : 0 < 1 + q := one_pos.trans_le hq1
   have hσpos : (0 : ℝ) < σ2 := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hσ0)
   have hLpos : (0 : ℝ) < L := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hL0)

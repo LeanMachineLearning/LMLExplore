@@ -421,12 +421,11 @@ lemma ofReal_expFamilyDiv_max_min_le {lo hi m : ℝ}
     (hlo : lo ∈ ρ.expFamilyMeans T) (hhi : hi ∈ ρ.expFamilyMeans T) (hm : m ∈ Icc lo hi)
     (y : ℝ) :
     ENNReal.ofReal (ρ.expFamilyDiv T (max lo (min hi y)) m) ≤ ρ.expFamilyRate T y m := by
-  have hmem : ∀ z ∈ Icc lo hi, z ∈ ρ.expFamilyMeans T := fun z hz ↦
-    convex_expFamilyMeans.ordConnected.out hlo hhi hz
+  have hmem := Icc_subset_expFamilyMeans hlo hhi
   have hz : max lo (min hi y) ∈ Icc lo hi :=
     ⟨le_max_left _ _, max_le (hm.1.trans hm.2) (min_le_left _ _)⟩
-  rw [← expFamilyRate_eq_ofReal_expFamilyDiv (hmem _ hz) (hmem _ hm)]
-  refine expFamilyRate_le_expFamilyRate_left_of_mem_uIcc (hmem _ hm) ?_
+  rw [← expFamilyRate_eq_ofReal_expFamilyDiv (hmem hz) (hmem hm)]
+  refine expFamilyRate_le_expFamilyRate_left_of_mem_uIcc (hmem hm) ?_
   rcases le_total m y with h | h
   · rw [uIcc_of_le h]
     exact ⟨le_max_of_le_right (le_min hm.2 h), max_le (hm.1.trans h) (min_le_right _ _)⟩
