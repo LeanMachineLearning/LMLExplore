@@ -48,8 +48,9 @@ proportions `N_a(n) / n`.
 
 With the stopping rule of the generalized likelihood ratio test (`IdentTask.glrt`), a Top Two
 sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topTwo`), which is
-`δ`-correct on every task for thresholds that control the deviations of the evidence at the true
-model, whatever the leader and the challenger (`IdentTask.isDeltaPAC_topTwo`).
+`δ`-PAC on every task for thresholds that control the deviations of the evidence at the true
+model, whatever the leader and the challenger, provided it stops almost surely and the sets of
+correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`).
 
 ## Main definitions
 
@@ -82,7 +83,8 @@ model, whatever the leader and the challenger (`IdentTask.isDeltaPAC_topTwo`).
 * `TopTwoRule.measureReal_le_pullCount_le`: along every run of a Top Two rule, for `i ≠ a`,
   `P(ε + ∑ t < n, ((1 - ℓ_t a) + (1 - β) ℓ_t a c_t a i) ≤ N_i(n)) ≤ 2 exp (-2 ε ^ 2 / n)`.
 * `IdentTask.isDeltaPAC_topTwo`: the Top Two algorithm is `δ`-PAC on every task when the deviation
-  events of the evidence at the true model have probability at most `δ` and it stops almost surely.
+  events of the evidence at the true model have probability at most `δ`, it stops almost surely and
+  the sets of correct answers are measurable.
 
 ## Implementation notes
 
@@ -536,9 +538,9 @@ lemma output_topTwo (h : Σ n, Hist Unit α 𝓨 n) :
   rw [topTwo_def, output_glrt]
 
 /-- **The Top Two algorithm is `δ`-PAC** on every task, whatever the leader and the challenger: if
-on every admissible model `θ` the deviation event `∃ n, thr n hₙ < Z n hₙ θ` has probability at
-most `δ` under the Top Two sampling rule and the Top Two algorithm stops almost surely, then it is
-`δ`-PAC on the task. -/
+on every admissible model `θ` the set of correct answers is measurable, the deviation event
+`∃ n, thr n hₙ < Z n hₙ θ` has probability at most `δ` under the Top Two sampling rule and the
+Top Two algorithm stops almost surely, then it is `δ`-PAC on the task. -/
 theorem isDeltaPAC_topTwo {δ : ℝ} (hc : ∀ θ ∈ task.M, MeasurableSet (task.correct θ))
     (hdev : ∀ θ ∈ task.M, (trajMeasure (R.toAlgorithm hβ) (Environment.bandit (task.ν θ))).real
       {ω | ∃ n, thr n (history IT.obs IT.action IT.feedback n ω) <
