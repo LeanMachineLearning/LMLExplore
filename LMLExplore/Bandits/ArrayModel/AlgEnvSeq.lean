@@ -34,6 +34,8 @@ standard Borel space (which the uniform randomization of the algorithm needs).
 * `LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit`: under `ArrayModel.arrayMeasure ν`, the
   actions and observations of the array model are a run of the algorithm against
   `Environment.bandit ν`.
+* `Learning.IsAlgEnvSeq.lintegral_pullCount_eq_arrayMeasure`: along every run on `ν`, the expected
+  numbers of pulls are those of the array model.
 
 ## Implementation notes
 
@@ -49,6 +51,7 @@ of the history and the source, with law `ν a`; the events `E a m` partition the
 public section
 
 open MeasureTheory ProbabilityTheory Learning Bandits.ArrayModel Function
+open scoped ENNReal
 
 namespace LMLExplore.Bandits.ArrayModel
 
@@ -140,5 +143,19 @@ theorem isAlgEnvSeq_bandit :
   isAlgEnvSeq_bandit_of_hasCondDistrib (measurable_action alg) (measurable_reward alg)
     (hasCondDistrib_action alg ν) fun n ↦ by
       simpa only [hist_eq_history] using hasCondDistrib_reward_hist_action alg ν n
+
+/-- **Expected numbers of pulls in the array model.** Along every run of `alg` on the bandit `ν`,
+the expected number of pulls of `a` before round `n` is the same as in the array model. -/
+theorem _root_.Learning.IsAlgEnvSeq.lintegral_pullCount_eq_arrayMeasure {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓡} {P : Measure Ω}
+    [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (a : 𝓐) (n : ℕ) :
+    ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P =
+      ∫⁻ ω, (pullCount (action alg) a n ω : ℝ≥0∞) ∂arrayMeasure ν := by
+  have hA := isAlgEnvSeq_bandit alg ν
+  rw [lintegral_pullCount_eq_sum h.measurable_action,
+    lintegral_pullCount_eq_sum hA.measurable_action]
+  simp_rw [h.measure_action_preimage _ (measurableSet_singleton a),
+    hA.measure_action_preimage _ (measurableSet_singleton a)]
 
 end LMLExplore.Bandits.ArrayModel

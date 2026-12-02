@@ -14,6 +14,7 @@ public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Probability.Independence.Wald
+import LMLExplore.Probability.Moments.SubGaussian.Bounded
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.Integration
@@ -34,7 +35,8 @@ the blocks is the currying of the reindexing `(j, i) ↦ j * m + i` of the terms
 injective. Under the i.i.d. law `Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the
 blocks are therefore i.i.d. with law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation
 of a product over `k` blocks is the `k`-th power of the expectation of one factor, the strong law
-of large numbers holds along the blocks, and so does Wald's bound on first passage times.
+of large numbers holds along the blocks, and so do Wald's bound on first passage times and
+Hoeffding's bound on the sums over the blocks of a bounded function.
 
 ## Main definitions
 
@@ -43,6 +45,8 @@ of large numbers holds along the blocks, and so does Wald's bound on first passa
 
 ## Main statements
 
+* `MeasureTheory.seqBlockProd_ofReal_exp`: the product of the bets `exp v` over the first `k`
+  blocks is the exponential of the sum of `v` over these blocks.
 * `MeasureTheory.measurePreserving_seqBlock_infinitePi`: the blocks of `m` terms of an independent
   sequence form an independent sequence, of the `m`-fold products of the laws of their terms.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
@@ -58,6 +62,11 @@ of large numbers holds along the blocks, and so does Wald's bound on first passa
   of blocks over which the sum of a function bounded above reaches a level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
   for the number of blocks over which the product of the bets `exp v` reaches a level `c`.
+* `ProbabilityTheory.measure_sum_seqBlock_lt_mul_le`: Hoeffding's bound on the probability that
+  the sum of a bounded `v` over the complete blocks of `m` terms among the first `n` falls below
+  `n θ`, when `m θ` is below the expectation of `v` on one block;
+  `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_mul_ne_top`: these probabilities have a finite
+  sum over `n`.
 
 ## Implementation notes
 
@@ -163,6 +172,14 @@ lemma measurable_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [Measur
   Finset.measurable_prod _ fun j _ ↦ hV.comp (measurable_seqBlock m j)
 
 end Prod
+
+/-- The product of the bets `exp v` over `k` blocks is the exponential of the sum of `v` over
+these blocks. -/
+lemma seqBlockProd_ofReal_exp {m : ℕ} (v : (Fin m → 𝓧) → ℝ) (k : ℕ) (ω : ℕ → 𝓧) :
+    seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) k ω =
+      ENNReal.ofReal (Real.exp (∑ j ∈ Finset.range k, v (seqBlock m j ω))) := by
+  rw [seqBlockProd_def, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le,
+    ← Real.exp_sum]
 
 /-! ### The blocks of an independent sequence -/
 
@@ -285,12 +302,122 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
       (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
     refine hittingAfter_apply_congr fun k _ ↦ ?_
-    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_def,
-      ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
+    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_ofReal_exp,
       ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
+
+/-- **Hoeffding's inequality along blocks.** Let `v` be a measurable function of `m ≠ 0` terms
+with `|v| ≤ B`, `B > 0`, whose mean `μ` under the `m`-fold product of `Q` is at least
+`m (θ + δ)` with `δ > 0`. Under the i.i.d. law of `Q`, for `n ≥ m` with `2 |μ| ≤ n δ`, the sum of
+`v` over the complete blocks of `m` terms among the first `n` is below `n θ` with probability at
+most `2 exp (-n δ² / (8 B²))`. -/
+theorem measure_sum_seqBlock_lt_mul_le (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {B : ℝ} (hB : 0 < B)
+    (hvB : ∀ x, |v x| ≤ B) {θ δ : ℝ} (hδ : 0 < δ)
+    (hθδ : m * (θ + δ) ≤ ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q) {n : ℕ} (hn : m ≤ n)
+    (hnδ : 2 * |∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q| ≤ n * δ) :
+    Measure.infinitePi (fun _ : ℕ ↦ Q)
+        {ω | ∑ j ∈ Finset.range (n / m), v (seqBlock m j ω) < n * θ} ≤
+      ENNReal.ofReal (2 * Real.exp (-(n * δ ^ 2 / (8 * B ^ 2)))) := by
+  set μ := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q
+  set k := n / m
+  have hm0 : (0 : ℝ) < m := Nat.cast_pos.2 (Nat.pos_of_ne_zero hm)
+  -- the number of complete blocks `k` satisfies `n - m < k m ≤ n` and `1 ≤ k ≤ n`
+  have hk1 : (k : ℝ) * m ≤ n := by exact_mod_cast Nat.div_mul_le_self n m
+  have hk2 : (n : ℝ) < k * m + m := by exact_mod_cast Nat.lt_div_mul_add (Nat.pos_of_ne_zero hm)
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast Nat.div_pos hn (Nat.pos_of_ne_zero hm)
+  have hkn : (k : ℝ) ≤ n := (le_mul_of_one_le_right (Nat.cast_nonneg _)
+    (Nat.one_le_cast.2 (Nat.pos_of_ne_zero hm))).trans hk1
+  -- the mean `k μ` of the sum is at least `n θ + n δ / 2`
+  have hkμ : n * θ + n * δ / 2 ≤ k * μ := by
+    have h1 : n * (θ + δ) ≤ n * μ / m := by
+      rw [le_div_iff₀ hm0]
+      nlinarith [Nat.cast_nonneg (α := ℝ) n]
+    rcases le_total 0 μ with hμ | hμ
+    · have : n * μ / m - μ ≤ k * μ := by
+        rw [div_sub' hm0.ne', div_le_iff₀ hm0]
+        nlinarith
+      rw [abs_of_nonneg hμ] at hnδ
+      linarith
+    · have : n * μ / m ≤ k * μ := by
+        rw [div_le_iff₀ hm0]
+        nlinarith
+      rw [abs_of_nonpos hμ] at hnδ
+      linarith
+  have hvB' (x : Fin m → 𝓧) : v x ∈ Set.Icc (-B) B := abs_le.1 (hvB x)
+  have hμj (j : ℕ) : ∫ ω, v (seqBlock m j ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) = μ :=
+    integral_comp_seqBlock (fun _ ↦ Q) m j hv.aestronglyMeasurable
+  -- a sum below `n θ` deviates from its mean by at least `n δ / 2`: Hoeffding's inequality
+  refine (measure_mono fun ω hω ↦ ?_).trans (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _)
+    (by positivity) |>.2 ((LMLExplore.measureReal_le_abs_sum_sub_integral_le
+      (s := Finset.range k) (l := fun _ ↦ -B) (u := fun _ ↦ B)
+      ((iIndepFun_seqBlock (fun _ ↦ Q) m).comp (fun _ ↦ v) fun _ ↦ hv)
+      (fun j _ ↦ (hv.comp (measurable_seqBlock m j)).aemeasurable)
+      (fun j _ ↦ ae_of_all _ fun ω ↦ hvB' _) (by positivity : 0 ≤ n * δ / 2)).trans ?_))
+  · rw [Set.mem_ofPred_eq] at hω ⊢
+    simp only [hμj, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+      Function.comp_apply]
+    rw [abs_sub_comm, le_abs]
+    left
+    linarith
+  · simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) zero_le_two
+    rw [neg_le_neg_iff, sub_neg_eq_add, div_le_div_iff₀ (by positivity) (by positivity)]
+    have : 0 ≤ (n : ℝ) * δ ^ 2 * B ^ 2 * (n - k) := by
+      have := sub_nonneg.2 hkn
+      positivity
+    nlinarith
+
+/-- **Lower deviations along blocks are summable.** Let `v` be a measurable bounded function of
+`m ≠ 0` terms whose mean under the `m`-fold product of `Q` exceeds `m θ`. Under the i.i.d. law of
+`Q`, the probabilities that the sum of `v` over the complete blocks of `m` terms among the first
+`n` is below `n θ` have a finite sum over `n`. -/
+theorem tsum_measure_sum_seqBlock_lt_mul_ne_top (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {B : ℝ}
+    (hvB : ∀ x, |v x| ≤ B) {θ : ℝ} (hθ : m * θ < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q) :
+    ∑' n : ℕ, Measure.infinitePi (fun _ : ℕ ↦ Q)
+      {ω | ∑ j ∈ Finset.range (n / m), v (seqBlock m j ω) < n * θ} ≠ ∞ := by
+  set μ := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q
+  have hm0 : (0 : ℝ) < m := Nat.cast_pos.2 (Nat.pos_of_ne_zero hm)
+  set δ := μ / m - θ
+  have hδ : 0 < δ := sub_pos.2 ((lt_div_iff₀ hm0).2 (by linarith))
+  have hθδ : m * (θ + δ) ≤ μ := by
+    rw [add_sub_cancel, mul_div_cancel₀ _ hm0.ne']
+  -- a positive bound on `|v|`, and the rate `c` of Hoeffding's inequality
+  set B' := |B| + 1
+  have hvB' (x : Fin m → 𝓧) : |v x| ≤ B' :=
+    (hvB x).trans ((le_abs_self B).trans (le_add_of_nonneg_right zero_le_one))
+  set c := δ ^ 2 / (8 * B' ^ 2) with hc
+  -- from the size `N` on, Hoeffding's inequality applies
+  obtain ⟨N, hN⟩ := exists_nat_ge (2 * |μ| / δ + m)
+  set K := 2 * Real.exp (c * N)
+  -- each probability is at most `K exp (-c n)`
+  have hle (n : ℕ) : Measure.infinitePi (fun _ : ℕ ↦ Q)
+      {ω | ∑ j ∈ Finset.range (n / m), v (seqBlock m j ω) < n * θ} ≤
+        ENNReal.ofReal (K * Real.exp (-c) ^ n) := by
+    rw [← Real.exp_mul_natCast]
+    rcases lt_or_ge n N with hnN | hnN
+    · refine prob_le_one.trans (ENNReal.one_le_ofReal.2 ?_)
+      have : (1 : ℝ) ≤ Real.exp (c * N) * Real.exp (-c * n) := by
+        rw [← Real.exp_add]
+        exact Real.one_le_exp (by nlinarith [(Nat.cast_lt (α := ℝ)).2 hnN, (by positivity : 0 ≤ c)])
+      linarith
+    have hnN' : 2 * |μ| / δ + m ≤ n := hN.trans (by exact_mod_cast hnN)
+    refine (measure_sum_seqBlock_lt_mul_le Q hm hv (by positivity) hvB' hδ hθδ
+      (by exact_mod_cast (le_add_of_nonneg_left (by positivity)).trans hnN')
+      ?_).trans (ENNReal.ofReal_le_ofReal ?_)
+    · have := (div_le_iff₀ hδ).1 (le_sub_iff_add_le.2 hnN')
+      nlinarith
+    · have : (1 : ℝ) ≤ Real.exp (c * N) := Real.one_le_exp (by positivity)
+      rw [show (n : ℝ) * δ ^ 2 / (8 * B' ^ 2) = c * n by rw [hc]; ring, neg_mul]
+      nlinarith [Real.exp_pos (-(c * n))]
+  have hsum : Summable fun n : ℕ ↦ K * Real.exp (-c) ^ n := (summable_geometric_of_lt_one
+    (Real.exp_pos _).le (Real.exp_lt_one_iff.2 (neg_lt_zero.2 (by positivity)))).mul_left K
+  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hle)
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun n ↦ by positivity) hsum]
+  exact ENNReal.ofReal_ne_top
 
 section StrongLaw
 
