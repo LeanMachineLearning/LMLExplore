@@ -85,9 +85,12 @@ the whole trajectory.
   expectation of `Y_n` is that of its conditional mean `env.means O A Y (A n) n`.
 * `Learning.IsAlgEnvSeq.measurable_means_filtrationObs`: the means `env.means O A Y a n` of the
   feedbacks of round `n` are measurable with respect to the past `h.filtrationObs n` of round `n`.
-* `Learning.IsAlgEnvSeq.map_obs`, `Learning.IsAlgEnvSeq.map_obs_action`: along every run, the
-  observation of round `n`, and the pair of the observation and the action of round `n`, have the
-  same laws as under the trajectory measure `trajMeasure alg env`.
+* `Learning.IsAlgEnvSeq.map_obs`, `Learning.IsAlgEnvSeq.map_action`,
+  `Learning.IsAlgEnvSeq.map_obs_action`: along every run, the observation of round `n`, its
+  action, and the pair of the two, have the same laws as under the trajectory measure
+  `trajMeasure alg env`.
+* `Learning.IsAlgEnvSeq.measure_action_preimage`: along every run, the action of round `n` lies in
+  a measurable set with the same probability as under `trajMeasure alg env`.
 * `Learning.IsAlgEnvSeq.map_restrict_history_succ`: on an event of the history of the first `M`
   rounds, the law of the history of the first `M + 1` rounds is the composition-product of the
   restricted law of the history of the first `M` rounds with the step kernel of round `M`.
@@ -345,6 +348,20 @@ lemma IsAlgEnvSeq.map_obs (h : IsAlgEnvSeq O A Y alg env P) (n : ℕ) :
     P.map (O n) = (trajMeasure alg env).map (IT.obs n) := by
   rw [← h.map_trajectory, Measure.map_map (IT.measurable_obs n) h.measurable_trajectory]
   simp only [Function.comp_def, trajectory, IT.obs, Round.obs_mk]
+
+/-- Along a run of an algorithm, the action of round `n` has the same law as under the trajectory
+measure of the algorithm and the environment. -/
+lemma IsAlgEnvSeq.map_action (h : IsAlgEnvSeq O A Y alg env P) (n : ℕ) :
+    P.map (A n) = (trajMeasure alg env).map (IT.action n) := by
+  rw [← h.map_trajectory, Measure.map_map (IT.measurable_action n) h.measurable_trajectory]
+  simp only [Function.comp_def, trajectory, IT.action, Round.action_mk]
+
+/-- Along a run of an algorithm, the action of round `n` lies in a measurable set with the same
+probability as under the trajectory measure of the algorithm and the environment. -/
+lemma IsAlgEnvSeq.measure_action_preimage (h : IsAlgEnvSeq O A Y alg env P) (n : ℕ) {s : Set 𝓐}
+    (hs : MeasurableSet s) : P (A n ⁻¹' s) = trajMeasure alg env (IT.action n ⁻¹' s) := by
+  rw [← Measure.map_apply (h.measurable_action n) hs, h.map_action,
+    Measure.map_apply (IT.measurable_action n) hs]
 
 /-- Along a run of an algorithm, the observation and the action of round `n` have the same joint
 law as under the trajectory measure of the algorithm and the environment. -/

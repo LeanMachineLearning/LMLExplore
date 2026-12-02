@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
+public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
@@ -53,6 +54,12 @@ complete blocks reaches `α⁻¹`.
 
 ## Main statements
 
+* `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
+  blocks of `m` observations, with `v` bounded above, of expectation at most `1` under the null
+  and with `v` of mean above `m L` under `Q₁ ^ m`.
+* `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under the i.i.d. law of `Q₁`, the
+  expected number of blocks over which the product of such bets reaches `c` is at most
+  `(log c + C) / a`, with `C` an upper bound and `a > 0` the mean of `v`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
   `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`.
@@ -92,15 +99,15 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 /-- **A bounded bet with a large expected logarithm.** For a real `L` below the bipolar rate there
 are a block length `m ≠ 0` and a measurable `v` on `m` observations, bounded above, such that the
 bet `exp v` has expectation at most `1` under the `m`-fold product of every member of the null
-that is a probability measure, and `v` has expectation above `m L` under `Q₁ ^ m`. The bet is an
-`m`-sample e-variable of expected logarithm above `m L`, mixed with a small constant, with its
-logarithm truncated above. -/
-private lemma exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L : ℝ}
+that is a probability measure, and `v` has expectation above `m L` under `Q₁ ^ m`. -/
+theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L : ℝ}
     (hL : (L : EReal) < bipolarRate Q₁ S₁) :
     ∃ m ≠ 0, ∃ v : (Fin m → 𝓧) → ℝ, Measurable v ∧ (∃ C, ∀ x, v x ≤ C) ∧
       (∀ P ∈ S₁, IsProbabilityMeasure P →
         ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) ∧
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
+  -- the bet is an `m`-sample e-variable of expected logarithm above `m L`, mixed with a small
+  -- constant, with its logarithm truncated above
   rw [bipolarRate_def] at hL
   obtain ⟨k, hk⟩ := lt_iSup_iff.1 hL
   set m := k + 1
@@ -225,12 +232,34 @@ private lemma toENNReal_hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) (V : (F
   _ = ((m * k - 1 + 1 : ℕ) : ℝ≥0∞) := by rw [Nat.cast_add, Nat.cast_one]
   _ = m * k := by rw [Nat.sub_add_cancel hmk, Nat.cast_mul]
 
+/-- **Expected number of blocks of a block test.** Let `v` be a measurable function on `m`
+observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of
+`Q₁`, the first number of blocks of `m` observations over which the product of the bets `exp v`
+reaches `c`, with `log c = b`, has expectation at most `(b + C) / a`. -/
+theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    {m : ℕ} {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
+    (ha : 0 < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) {c : ℝ≥0∞} {b : ℝ}
+    (hcb : ENNReal.log c = b) :
+    ∫⁻ ω, ENat.toENNReal (hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+        (Set.Ici c) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
+      ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
+  -- the sums of the values of `v` over blocks
+  set S : ℕ → (ℕ → 𝓧) → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)
+  -- the product of the bets over `k` blocks reaches `c` when the sum of `v` reaches `b`
+  have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
+    refine hittingAfter_apply_congr fun k _ ↦ ?_
+    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_def,
+      ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
+      ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
+  -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
+  simp_rw [hN]
+  exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
+
 /-- **Expected number of observations of a block test.** Let `v` be a measurable function on `m`
 observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of
 `Q₁`, the test that stops when the product of the bets `exp v` over the complete blocks reaches
-`c = exp b > 1` makes at most `m (b + C) / a` observations in expectation: by Wald's bound, the
-sum of the values of `v` over the blocks reaches `b` after at most `(b + C) / a` blocks in
-expectation. -/
+`c = exp b > 1` makes at most `m (b + C) / a` observations in expectation. -/
 private lemma lintegral_hittingAfter_add_one_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
     (ha : 0 < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) {c : ℝ≥0∞} (hc : 1 < c) {b : ℝ}
@@ -239,27 +268,21 @@ private lemma lintegral_hittingAfter_add_one_le (Q₁ : Measure 𝓧) [IsProbabi
         (fun x ↦ ENNReal.ofReal (Real.exp (v x))) ((n + 1) / m) ω) (Set.Ici c) 0 ω) + 1
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
       m * ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
-  set μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  set V : (Fin m → 𝓧) → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (Real.exp (v x))
-  -- the sums of the values of `v` over blocks
-  set S : ℕ → (ℕ → 𝓧) → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)
-  -- the product of the bets over `k` blocks reaches `c` when the sum of `v` reaches `b`
-  have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m V) (Set.Ici c) 0 ω =
-      hittingAfter S (Set.Ici b) 0 ω := by
-    refine hittingAfter_apply_congr fun k _ ↦ ?_
-    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_def,
-      ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
-      ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
-  -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
-  have hWald := lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m V ((n + 1) / m) ω)
-      (Set.Ici c) 0 ω) + 1 ∂μ
-  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter (seqBlockProd m V) (Set.Ici c) 0 ω) ∂μ :=
-    lintegral_mono fun ω ↦ toENNReal_hittingAfter_add_one_le hm V hc ω
-  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter S (Set.Ici b) 0 ω) ∂μ := by
-    simp_rw [hN]
-    rw [lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]
-  _ ≤ m * ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by gcongr
+  -- the test stops by the end of the block at which the product over the blocks reaches `c`
+  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m
+        (fun x ↦ ENNReal.ofReal (Real.exp (v x))) ((n + 1) / m) ω) (Set.Ici c) 0 ω) + 1
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
+  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter (seqBlockProd m
+        fun x ↦ ENNReal.ofReal (Real.exp (v x))) (Set.Ici c) 0 ω)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
+    lintegral_mono fun ω ↦ toENNReal_hittingAfter_add_one_le hm _ hc ω
+  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter (seqBlockProd m
+        fun x ↦ ENNReal.ofReal (Real.exp (v x))) (Set.Ici c) 0 ω)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
+    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)
+  _ ≤ m * ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
+    gcongr
+    exact lintegral_hittingAfter_seqBlockProd_le Q₁ hv hvC ha hcb
 
 /-- Sequential tests attaining the bipolar rate to first order, for the filtration
 `Filtration.piLE`, where `τ + 1` observations have been made at a time `τ`:

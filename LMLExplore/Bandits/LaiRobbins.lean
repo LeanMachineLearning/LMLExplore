@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Bandits.InstanceDependentLowerBound
 public import LMLExplore.EValues.KLInf
-import LMLExplore.Bandits.BipolarRateLowerBound
+import LMLExplore.Bandits.BipolarRate.LowerBound
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.CountablyGenerated
 

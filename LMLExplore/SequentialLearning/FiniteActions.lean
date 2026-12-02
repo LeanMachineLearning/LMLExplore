@@ -27,6 +27,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   `0, …, pullCount A a n - 1`.
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
+* `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
+  is pulled at most `L` times.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
   to an additive monoid with one.
 * `sum_pullCount_le`: the arms of a finite set have been pulled at most `n` times in total before
@@ -83,6 +85,18 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
   | succ n ih =>
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
+
+/-- If every round before `n` that plays arm `a` does so after fewer than `L` previous pulls of `a`,
+then `a` is pulled at most `L` times before `n`. -/
+lemma pullCount_le_of_forall_lt_imp {L : ℕ} (h : ∀ t < n, A t ω = a → pullCount A a t ω < L) :
+    pullCount A a n ω ≤ L := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pullCount_add_one]
+    split_ifs with hn
+    · exact h n n.lt_succ_self hn
+    · simpa using ih fun t ht ↦ h t (ht.trans n.lt_succ_self)
 
 /-- If arm `a` has been pulled more than `i` times before round `t`, its `(i + 1)`-th pull happens
 at a round before `t`. -/

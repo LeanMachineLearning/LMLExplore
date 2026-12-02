@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.Online.Bandit.ArrayProbSpace
+public import LMLExplore.SequentialLearning.SumRewards
 
 /-!
 # The rows of the array model
@@ -23,6 +24,8 @@ algorithms on finitely many sources specialize to results about i.i.d. sequences
   source `a` has the i.i.d. law of `ν a`.
 * `Bandits.ArrayModel.reward_unique`: with a single source, the observation of round `n` is the
   entry `n` of its row.
+* `Bandits.ArrayModel.armObs_action_reward`: the observations of a source before a round are the
+  first entries of its row.
 -/
 
 public section
@@ -55,5 +58,19 @@ lemma reward_unique [Unique α] [StandardBorelSpace α] (alg : Algorithm Unit α
   rw [reward_eq]
   dsimp only
   rw [Unique.eq_default (action alg n ω), hp]
+
+/-- The observations of the source `a` before round `t` are the first entries of its row: the
+observation number `i` is `ω.2 i a`. -/
+lemma armObs_action_reward [DecidableEq α] [Nonempty α] [StandardBorelSpace α]
+    (alg : Algorithm Unit α 𝓧) (a : α) (t : ℕ) (ω : ProbSpace α 𝓧)
+    (i : Fin (pullCount (action alg) a t ω)) :
+    LMLExplore.armObs (action alg) (reward alg) a t ω i = ω.2 i a := by
+  -- the `(i + 1)`-th pull of `a` happens at a round `k`, after `i` pulls of `a`
+  have hlt := LMLExplore.stepsUntil_lt_of_lt_pullCount i.isLt
+  set k := (stepsUntil (action alg) a (i + 1) ω).toNat with hk_def
+  have hk : stepsUntil (action alg) a (i + 1) ω = k := (ENat.natCast_toNat hlt.ne_top).symm
+  simp only [LMLExplore.armObs_def, reward_eq, ← hk_def,
+    action_eq_of_stepsUntil_eq_coe (Nat.succ_ne_zero _) hk,
+    pullCount_eq_of_stepsUntil_eq_coe (Nat.succ_ne_zero _) hk, Nat.succ_sub_one]
 
 end Bandits.ArrayModel
