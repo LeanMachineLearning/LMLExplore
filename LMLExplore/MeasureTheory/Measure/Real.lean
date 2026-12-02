@@ -12,8 +12,9 @@ public import Mathlib.MeasureTheory.Measure.Real
 
 High-probability statements are proved by bounding the probability of a bad event for each of
 finitely many indices and taking a union bound. This file records that step once: if each of the
-events `s i`, `i : ι` with `ι` finite, has probability at most `δ / card ι`, then with probability
-at least `1 - δ` none of them happens. The events need not be measurable. It also records the
+events `s i`, `i : ι` with `ι` finite, has mass at most `δ / card ι`, then their union has mass at
+most `δ`, and under a probability measure, with probability at least `1 - δ` none of them happens.
+The events need not be measurable. It also records the
 intersection of two high-probability events: if `s` and `t` have probabilities at least `1 - a` and
 `1 - b`, then `s ∩ t` has probability at least `1 - a - b`, and that the masses of the traces in a
 set of the cells of a finite measurable partition sum to the mass of the set. Finally, it records
@@ -26,6 +27,8 @@ almost-everywhere inclusion.
 
 ## Main statements
 
+* `LMLExplore.measureReal_iUnion_le_of_le_div_card`: the union bound over a finite type: events of
+  masses at most `δ / card ι` have a union of mass at most `δ`.
 * `LMLExplore.one_sub_le_measureReal_compl_iUnion`: the union bound over a finite type, with
   confidence `δ / card ι` for each index.
 * `LMLExplore.one_sub_sub_le_measureReal_inter`: two events of probabilities at least `1 - a` and
@@ -55,6 +58,16 @@ namespace LMLExplore
 
 variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
 
+/-- **Union bound**: if each of the finitely many events `s i` has mass at most `δ / card ι`, for
+`δ ≥ 0`, then their union has mass at most `δ`. The events need not be measurable. -/
+lemma measureReal_iUnion_le_of_le_div_card [Fintype ι] {s : ι → Set Ω} {δ : ℝ} (hδ : 0 ≤ δ)
+    (hs : ∀ i, μ.real (s i) ≤ δ / Fintype.card ι) : μ.real (⋃ i, s i) ≤ δ := by
+  refine (measureReal_iUnion_fintype_le s).trans ((Finset.sum_le_sum fun i _ ↦ hs i).trans ?_)
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp [hδ]
+  · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      mul_div_cancel₀ _ (Nat.cast_ne_zero.2 Fintype.card_ne_zero)]
+
 /-- **Union bound**, in high-probability form: if each of the finitely many events `s i` has
 probability at most `δ / card ι`, then with probability at least `1 - δ` none of them happens.
 The events need not be measurable. -/
@@ -64,13 +77,7 @@ lemma one_sub_le_measureReal_compl_iUnion [IsProbabilityMeasure μ] [Fintype ι]
   have h_univ : 1 ≤ μ.real (⋃ i, s i) + μ.real (⋃ i, s i)ᶜ := by
     have h := measureReal_union_le (μ := μ) (⋃ i, s i) (⋃ i, s i)ᶜ
     rwa [union_compl_self, probReal_univ] at h
-  have h_sum : ∑ i, μ.real (s i) ≤ δ := by
-    refine (Finset.sum_le_sum fun i _ ↦ hs i).trans ?_
-    rcases isEmpty_or_nonempty ι with hι | hι
-    · simp [hδ]
-    · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-        mul_div_cancel₀ _ (Nat.cast_ne_zero.2 Fintype.card_ne_zero)]
-  linarith [measureReal_iUnion_fintype_le (μ := μ) s]
+  linarith [measureReal_iUnion_le_of_le_div_card hδ hs]
 
 /-- **Intersection of two high-probability events**: if `s` has probability at least `1 - a` and
 the measurable event `t` has probability at least `1 - b`, then `s ∩ t` has probability at least

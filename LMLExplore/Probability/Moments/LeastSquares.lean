@@ -8,6 +8,8 @@ module
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Algebra.Order.Ring.Abs
+import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import LMLExplore.Probability.Moments.Bernstein
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen
@@ -89,6 +91,22 @@ private lemma sq_sub_sub_sq_sub_sq_le {a b y : ℝ} (ha : a ∈ Set.Icc 0 B) (hb
     _ ≤ (a - b) ^ 2 * (2 * B) ^ 2 := by gcongr
     _ = 4 * B ^ 2 * (a - b) ^ 2 := by ring
 
+/-- If `Z i` and `Z k` deviate from `n u i` and `n u k` by less than
+`√(8 B ^ 2 u n L) + 2 B ^ 2 L / 3`, at `u = u i` and `u = u k` respectively, with `n > 0`,
+`L ≥ 0` and `u i, u k ≥ 0`, and `Z k ≤ Z i`, then `u k ≤ 3 u i + 20 B ^ 2 L / n`. -/
+private lemma le_three_mul_add_of_sub_lt_sqrt_add {ui uk Zi Zk n L : ℝ} (hui : 0 ≤ ui)
+    (huk : 0 ≤ uk) (hn : 0 < n) (hL : 0 ≤ L)
+    (hi : Zi - n * ui < √(2 * (4 * B ^ 2 * ui * n) * L) + 2 * B ^ 2 * L / 3)
+    (hk : -(√(2 * (4 * B ^ 2 * uk * n) * L) + 2 * B ^ 2 * L / 3) < Zk - n * uk)
+    (hZ : Zk ≤ Zi) : uk ≤ 3 * ui + 20 * B ^ 2 * L / n := by
+  -- `√(8 B ^ 2 L * n v) ≤ (8 B ^ 2 L + n v) / 2`
+  have hamgm (v : ℝ) (hv : 0 ≤ v) :
+      √(2 * (4 * B ^ 2 * v * n) * L) ≤ (8 * B ^ 2 * L + n * v) / 2 := by
+    rw [show 2 * (4 * B ^ 2 * v * n) * L = 8 * B ^ 2 * L * (n * v) by ring]
+    exact sqrt_mul_le_half_add (by positivity) (by positivity)
+  rw [← sub_le_iff_le_add', le_div_iff₀ hn]
+  linarith [hamgm ui hui, hamgm uk huk, mul_nonneg (sq_nonneg B) hL]
+
 /-! ### One sample -/
 
 /-- A regression function of a response with values in `[0, B]` takes values in `[0, B]` along
@@ -120,12 +138,8 @@ private lemma integral_sq_sub_le [IsProbabilityMeasure μ] (hX : Measurable X) (
     (hg : Measurable g) (hgB : ∀ x, g x ∈ Set.Icc 0 B) (hfstar : Measurable fstar)
     (hc : ∀ᵐ ω ∂μ, fstar (X ω) ∈ Set.Icc 0 B) :
     ∫ x, (g x - fstar x) ^ 2 ∂ν ≤ B ^ 2 := by
-  have h := ae_sq_sub_mem_Icc hgB hc
   rw [integral_sq_sub_eq hX hν hg hfstar]
-  calc ∫ ω, (g (X ω) - fstar (X ω)) ^ 2 ∂μ ≤ ∫ _, B ^ 2 ∂μ :=
-        integral_mono_ae (.of_mem_Icc 0 (B ^ 2) (by fun_prop) h) (integrable_const _)
-          (h.mono fun _ hω ↦ hω.2)
-    _ = B ^ 2 := by simp
+  exact (integral_mem_Icc_of_ae_mem_Icc (by fun_prop) (ae_sq_sub_mem_Icc hgB hc)).2
 
 /-- The excess squared loss of `g` over the regression function has mean the squared distance
 `∫ x, (g x - f⋆ x) ^ 2 ∂ν`: the residual `Y - f⋆ X` is orthogonal to the functions of `X`. -/
@@ -286,29 +300,18 @@ theorem measureReal_exists_three_mul_integral_sq_sub_add_lt_le
       (hf i) (hfB i) hB L).trans_eq (by rw [exp_neg, exp_log (by positivity)]; field_simp)
   -- Step 2: off the union of these events, the least-squares fit has excess risk at most
   -- `3 u i + 20 B ^ 2 L / n` for every `i`.
-  refine (measureReal_mono fun ω hω ↦ ?_).trans ((measureReal_iUnion_fintype_le fun i ↦
-    {ω | √(2 * (4 * B ^ 2 * u i * n) * L) + 2 * B ^ 2 * L / 3 ≤
-      |∑ t ∈ s, (z i t ω - u i)|}).trans ?_)
-  · obtain ⟨i, hi⟩ := hω
-    simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
-    by_contra! h
-    have hdi := (abs_lt.1 (h i)).2
-    have hdk := (abs_lt.1 (h (k ω))).1
-    simp only [sum_sub_distrib, sum_const, nsmul_eq_mul] at hdi hdk
-    have herm : ∑ t ∈ s, z (k ω) t ω ≤ ∑ t ∈ s, z i t ω := by
-      simp only [hz, sum_sub_distrib]
-      linarith [hk ω i]
-    -- `√(8 B ^ 2 L * n v) ≤ (8 B ^ 2 L + n v) / 2`
-    have hamgm (v : ℝ) (hv : 0 ≤ v) :
-        √(2 * (4 * B ^ 2 * v * n) * L) ≤ (8 * B ^ 2 * L + n * v) / 2 := by
-      rw [show 2 * (4 * B ^ 2 * v * n) * L = 8 * B ^ 2 * L * (n * v) by ring]
-      exact sqrt_mul_le_half_add (by positivity) (by positivity)
-    have hi' : n * (3 * u i) + 20 * B ^ 2 * L < n * u (k ω) := by
-      have := mul_lt_mul_of_pos_left hi hn
-      rwa [mul_add, mul_div_cancel₀ _ hn.ne'] at this
-    linarith [hamgm (u i) (hu0 i), hamgm (u (k ω)) (hu0 _), mul_pos hB hL]
-  · refine (sum_le_sum fun i _ ↦ hdev i).trans_eq ?_
-    rw [sum_const, card_univ, nsmul_eq_mul, mul_div_cancel₀ _ (by positivity)]
+  refine (measureReal_mono fun ω hω ↦ ?_).trans
+    (LMLExplore.measureReal_iUnion_le_of_le_div_card hδ.le hdev)
+  obtain ⟨i, hi⟩ := hω
+  simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
+  by_contra! h
+  have hdi := (abs_lt.1 (h i)).2
+  have hdk := (abs_lt.1 (h (k ω))).1
+  simp only [sum_sub_distrib, sum_const, nsmul_eq_mul] at hdi hdk
+  have herm : ∑ t ∈ s, z (k ω) t ω ≤ ∑ t ∈ s, z i t ω := by
+    simp only [hz, sum_sub_distrib]
+    linarith [hk ω i]
+  exact (le_three_mul_add_of_sub_lt_sqrt_add (hu0 i) (hu0 _) hn hL.le hdi hdk herm).not_gt hi
 
 end ProbabilityTheory.iIndepFun
 
