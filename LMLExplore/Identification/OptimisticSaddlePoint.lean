@@ -153,8 +153,8 @@ theorem sub_sum_weights_mul_le_max {q : StdSimplex ℝ Θ} {ℓ : ℝ → Θ →
 
 /-- **From the rounds to the current statistic** [DKM19, Lemmas 14 and 17]. Let the counts `N`
 track the weights `w` played at the rounds before `n` up to `κ`, and let `g a` (the divergence to
-the arm `a` of an alternative, as a function of the mean) be `L`-Lipschitz on a set `I`
-containing the true means `m`, the current estimates `x` and the estimates `xs s` of the rounds
+the arm `a` of an alternative, as a function of the mean) be `L`-Lipschitz on a set `I a`
+containing the true mean `m a`, the current estimate `x a` and the estimates `xs s a` of the rounds
 `s ∈ S`, nonnegative and at most `D` at the true means. If the estimates are within `r a`, resp.
 `r' s a`, of the true means, then the weighted divergences at the estimates of the rounds `s ∈ S`
 are bounded by the statistic `∑ a, N a g a (x a)` of the current round:
@@ -162,11 +162,11 @@ are bounded by the statistic `∑ a, N a g a (x a)` of the current round:
 L ∑_{s ∈ S} ∑ a, w s a r' s a)`. -/
 theorem sum_sum_mul_le_sum_mul_add {n : ℕ} {S : Finset ℕ} (hS : S ⊆ range n) {w : ℕ → α → ℝ}
     (hw : ∀ s < n, ∀ a, 0 ≤ w s a) {N : α → ℝ} (hN : ∀ a, 0 ≤ N a) {κ : ℝ} (hκ : 0 ≤ κ)
-    (htrack : ∀ a, ∑ s ∈ range n, w s a - κ ≤ N a) {g : α → ℝ → ℝ} {I : Set ℝ} {L : ℝ≥0}
-    (hg : ∀ a, LipschitzOnWith L (g a) I) {m x : α → ℝ} {xs : ℕ → α → ℝ} {D : ℝ}
-    (hg0 : ∀ a, 0 ≤ g a (m a)) (hgD : ∀ a, g a (m a) ≤ D) (hm : ∀ a, m a ∈ I) (hx : ∀ a, x a ∈ I)
-    (hxs : ∀ s ∈ S, ∀ a, xs s a ∈ I) {r : α → ℝ} {r' : ℕ → α → ℝ} (hr : ∀ a, |x a - m a| ≤ r a)
-    (hr' : ∀ s ∈ S, ∀ a, |xs s a - m a| ≤ r' s a) :
+    (htrack : ∀ a, ∑ s ∈ range n, w s a - κ ≤ N a) {g : α → ℝ → ℝ} {I : α → Set ℝ} {L : ℝ≥0}
+    (hg : ∀ a, LipschitzOnWith L (g a) (I a)) {m x : α → ℝ} {xs : ℕ → α → ℝ} {D : ℝ}
+    (hg0 : ∀ a, 0 ≤ g a (m a)) (hgD : ∀ a, g a (m a) ≤ D) (hm : ∀ a, m a ∈ I a)
+    (hx : ∀ a, x a ∈ I a) (hxs : ∀ s ∈ S, ∀ a, xs s a ∈ I a) {r : α → ℝ} {r' : ℕ → α → ℝ}
+    (hr : ∀ a, |x a - m a| ≤ r a) (hr' : ∀ s ∈ S, ∀ a, |xs s a - m a| ≤ r' s a) :
     ∑ s ∈ S, ∑ a, w s a * g a (xs s a) ≤ ∑ a, N a * g a (x a) +
       (L * ∑ a, N a * r a + κ * Fintype.card α * D + L * ∑ s ∈ S, ∑ a, w s a * r' s a) := by
   have hwS : ∀ s ∈ S, ∀ a, 0 ≤ w s a := fun s hs ↦ hw s (Finset.mem_range.1 (hS hs))
@@ -235,9 +235,9 @@ those of the learners of the answer `i`, with the saddle-point inequality of sla
 (`LMLExplore.Identification.sum_le_sum_sum_mul_add_of_regret`) against every alternative to `i`
 for the losses `d b (xs s b) λ` at the estimates `xs s`, and let the gains be optimistic at the
 rounds of `S' ⊆ S` (where the true model `θ` is in the confidence region). Let the counts `N`
-track the weights up to `κ`, and the divergences `d a · λ` be `L`-Lipschitz on a set containing
-the true means `m` and the estimates, nonnegative and at most `D` at the true means. If the
-current estimates `x` and the estimates `xs s` are within `r a` and `r' s a` of the true means,
+track the weights up to `κ`, and the divergences `d a · λ` be `L`-Lipschitz on a set `I a`
+containing the true mean `m a` and the estimates, nonnegative and at most `D` at the true means. If
+the current estimates `x` and the estimates `xs s` are within `r a` and `r' s a` of the true means,
 the statistic of the generalized likelihood ratio of `i` at the current round grows at rate
 `D(θ, ¬i)` on the rounds of `S'`:
 `#S' · D(θ, ¬i) ≤ inf_{λ ∈ ¬i} ∑ a, N a d a (x a) λ + (L ∑ a, N a r a + κ K D +
@@ -245,13 +245,14 @@ L ∑_{s ∈ S} ∑ a, w s a r' s a + y)`. -/
 theorem card_mul_answerValue_le_iInf_add {n : ℕ} {S S' : Finset ℕ} (hS : S ⊆ range n)
     (hS' : S' ⊆ S) {w : ℕ → α → ℝ} (hw : ∀ s < n, ∀ a, 0 ≤ w s a) {N : α → ℝ}
     (hN : ∀ a, 0 ≤ N a) {κ : ℝ} (hκ : 0 ≤ κ) (htrack : ∀ a, ∑ s ∈ range n, w s a - κ ≤ N a)
-    {d : α → ℝ → Θ → ℝ} {I : Set ℝ} {L : ℝ≥0}
-    (hd : ∀ θ' ∈ task.alt i, ∀ a, LipschitzOnWith L (d a · θ') I) {m x : α → ℝ}
+    {d : α → ℝ → Θ → ℝ} {I : α → Set ℝ} {L : ℝ≥0}
+    (hd : ∀ θ' ∈ task.alt i, ∀ a, LipschitzOnWith L (d a · θ') (I a)) {m x : α → ℝ}
     {xs : ℕ → α → ℝ} {D : ℝ} (hd0 : ∀ θ' ∈ task.alt i, ∀ a, 0 ≤ d a (m a) θ')
-    (hdD : ∀ θ' ∈ task.alt i, ∀ a, d a (m a) θ' ≤ D) (hm : ∀ a, m a ∈ I) (hx : ∀ a, x a ∈ I)
-    (hxs : ∀ s ∈ S, ∀ a, xs s a ∈ I) {r : α → ℝ} {r' : ℕ → α → ℝ} (hr : ∀ a, |x a - m a| ≤ r a)
-    (hr' : ∀ s ∈ S, ∀ a, |xs s a - m a| ≤ r' s a) {q : ℕ → StdSimplex ℝ Θ} {U : ℕ → α → ℝ}
-    {y : ℝ} (hq : ∀ s ∈ S', ↑(q s).weights.support ⊆ task.alt i)
+    (hdD : ∀ θ' ∈ task.alt i, ∀ a, d a (m a) θ' ≤ D) (hm : ∀ a, m a ∈ I a)
+    (hx : ∀ a, x a ∈ I a) (hxs : ∀ s ∈ S, ∀ a, xs s a ∈ I a) {r : α → ℝ} {r' : ℕ → α → ℝ}
+    (hr : ∀ a, |x a - m a| ≤ r a) (hr' : ∀ s ∈ S, ∀ a, |xs s a - m a| ≤ r' s a)
+    {q : ℕ → StdSimplex ℝ Θ} {U : ℕ → α → ℝ} {y : ℝ}
+    (hq : ∀ s ∈ S', ↑(q s).weights.support ⊆ task.alt i)
     (hU0 : ∀ s ∈ S, ∀ a, 0 ≤ U s a)
     (hopt : ∀ s ∈ S', ∀ a, ((q s).weights.sum fun θ' r ↦
       ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a)) ≤ ENNReal.ofReal (U s a))
@@ -274,18 +275,18 @@ theorem card_mul_answerValue_le_iInf_add {n : ℕ} {S S' : Finset ℕ} (hS : S �
 omit [Fintype α] in
 /-- **A wrong candidate has an arm with a large exploration bonus** [DKM19, Lemma 18]. Let every
 alternative `λ` to `i` be separated from `μ` on some arm `a`, in the sense that
-`ε ≤ d a y λ + d a y μ` for every mean `y` (implied, for divergences of exponential families, by a
-Chernoff information of at least `ε` between the arms `a` of `λ` and `μ`). If an alternative `μ'`
-to `i` (the model of a wrong candidate answer) and the true model `μ` are both in the confidence
-region `{λ | ∀ a, N a d a (x a) λ ≤ f}` around the estimates `x`, then some arm has
-`ε ≤ 2 f / N a`. -/
+`ε ≤ d a y λ + d a y μ` for every mean `y` of a set `I a` containing the estimate `x a` (implied,
+for divergences of exponential families, by a Chernoff information of at least `ε` between the arms
+`a` of `λ` and `μ`). If an alternative `μ'` to `i` (the model of a wrong candidate answer) and the
+true model `μ` are both in the confidence region `{λ | ∀ a, N a d a (x a) λ ≤ f}` around the
+estimates `x`, then some arm has `ε ≤ 2 f / N a`. -/
 theorem exists_le_two_mul_div_of_mem_alt {d : α → ℝ → Θ → ℝ} {μ μ' : Θ} {ε : ℝ}
-    (hsep : ∀ θ' ∈ task.alt i, ∃ a, ∀ y, ε ≤ d a y θ' + d a y μ) (hμ' : μ' ∈ task.alt i)
-    {N x : α → ℝ} (hN : ∀ a, 0 < N a) {f : ℝ} (hμ'f : ∀ a, N a * d a (x a) μ' ≤ f)
-    (hμf : ∀ a, N a * d a (x a) μ ≤ f) :
+    {I : α → Set ℝ} (hsep : ∀ θ' ∈ task.alt i, ∃ a, ∀ y ∈ I a, ε ≤ d a y θ' + d a y μ)
+    (hμ' : μ' ∈ task.alt i) {N x : α → ℝ} (hx : ∀ a, x a ∈ I a) (hN : ∀ a, 0 < N a) {f : ℝ}
+    (hμ'f : ∀ a, N a * d a (x a) μ' ≤ f) (hμf : ∀ a, N a * d a (x a) μ ≤ f) :
     ∃ a, ε ≤ 2 * (f / N a) := by
   obtain ⟨a, ha⟩ := hsep μ' hμ'
-  refine ⟨a, (ha (x a)).trans ?_⟩
+  refine ⟨a, (ha (x a) (hx a)).trans ?_⟩
   rw [two_mul]
   exact add_le_add ((le_div_iff₀ (hN a)).2 (by rw [mul_comm]; exact hμ'f a))
     ((le_div_iff₀ (hN a)).2 (by rw [mul_comm]; exact hμf a))
