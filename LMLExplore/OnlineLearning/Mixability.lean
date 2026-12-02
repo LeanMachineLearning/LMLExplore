@@ -50,9 +50,9 @@ The definitions state the inequality through the lower integral, as
 `∫⁻ exp (-η loss γ ω) dP(γ) ≤ exp (-η loss γ₀ ω)`. With the logarithm of the Bochner integral, a
 weight `exp (-η loss)` that is not integrable under `P` would count as the mix loss `0`; with the
 lower integral, mixability includes the integrability of the weights under every probability
-measure (`IsSubstitutionOn.integrable_exp_neg_div`), and it is stable under smaller rates with no
-measurability assumption. The two forms agree for measurable losses that are bounded below in the
-prediction (`mixableOn_iff_exists_le_mixLoss`).
+measure for which the loss is a.e.-measurable (`IsSubstitutionOn.integrable_exp_neg_div`), and it
+is stable under smaller rates with no measurability assumption. The two forms agree for measurable
+losses that are bounded below in the prediction (`mixableOn_iff_exists_le_mixLoss`).
 
 Predictions are restricted by a set `S` rather than a subtype, as for exp-concave functions, so
 that the mean of `P` is taken in the ambient space.
@@ -160,10 +160,8 @@ private lemma IsSubstitutionOn.integrable_and_le_mixLoss (hs : IsSubstitutionOn 
     (hm : AEMeasurable (fun γ ↦ loss γ ω) P) :
     Integrable (fun γ ↦ exp (-loss γ ω / lam)) P ∧
       loss (s P) ω ≤ P.mixLoss (fun γ ↦ loss γ ω) lam := by
-  have hdiv (x : ℝ) : -(lam⁻¹ * x) = -x / lam := by ring
-  refine (Measure.lintegral_ofReal_exp_neg_div_le_iff hlam hm).1 ?_
-  simpa only [hdiv] using
-    (hs.mono (inv_pos.2 hlam).le hη).lintegral_ofReal_exp_neg_mul_le hP ω
+  exact (Measure.lintegral_ofReal_exp_neg_inv_mul_le_iff hlam hm).1
+    ((hs.mono (inv_pos.2 hlam).le hη).lintegral_ofReal_exp_neg_mul_le hP ω)
 
 /-- For a loss with a substitution function at the rate `η`, the weight `exp (-loss γ ω / lam)` at
 a temperature `lam > 0` with `lam⁻¹ ≤ η` is integrable under every probability measure concentrated
@@ -191,12 +189,14 @@ theorem mixableOn_iff_exists_le_mixLoss (hη : 0 < η) (hm : ∀ ω, Measurable 
     (hb : ∀ ω, ∃ c, ∀ γ ∈ S, c ≤ loss γ ω) :
     MixableOn S η loss ↔ ∀ P : Measure Γ, IsProbabilityMeasure P → (∀ᵐ γ ∂P, γ ∈ S) →
       ∃ γ₀ ∈ S, ∀ ω, loss γ₀ ω ≤ P.mixLoss (fun γ ↦ loss γ ω) η⁻¹ := by
-  have hdiv (x : ℝ) : -(η * x) = -x / η⁻¹ := by rw [div_inv_eq_mul]; ring
-  simp only [mixableOn_iff, hdiv]
+  simp only [mixableOn_iff]
   refine forall₃_congr fun P hP hPS ↦ exists_congr fun γ₀ ↦ and_congr_right fun _ ↦
     forall_congr' fun ω ↦ ?_
   obtain ⟨c, hc⟩ := hb ω
-  rw [Measure.lintegral_ofReal_exp_neg_div_le_iff (inv_pos.2 hη) (hm ω).aemeasurable]
+  have h := Measure.lintegral_ofReal_exp_neg_inv_mul_le_iff (μ := P) (c := loss γ₀ ω)
+    (inv_pos.2 hη) (hm ω).aemeasurable
+  rw [inv_inv] at h
+  rw [h]
   exact and_iff_right (Measure.integrable_exp_neg_div_of_le (hm ω).aemeasurable (inv_pos.2 hη)
     (hPS.mono hc))
 

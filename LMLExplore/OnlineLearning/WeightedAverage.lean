@@ -5,8 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Analysis.Convex.ExpConcave
+public import LMLExplore.OnlineLearning.GibbsMixture
 public import LMLExplore.OnlineLearning.Learner.Basic
-public import LMLExplore.OnlineLearning.Mixability
 
 /-!
 # The Weighted Average Algorithm
@@ -86,10 +87,8 @@ theorem ExpConcaveOn.apply_integral_le_mixLoss [CompleteSpace E] [IsProbabilityM
     (hf : ExpConcaveOn V α f) (hfc : ContinuousOn f V) (hV : IsClosed V) (hPV : ∀ᵐ x ∂P, x ∈ V)
     (hP : Integrable (fun x ↦ x) P) (hlam : 0 < lam) (hα : lam⁻¹ ≤ α) (hfm : AEMeasurable f P) :
     f (∫ x, x ∂P) ≤ P.mixLoss f lam := by
-  have hdiv (x : ℝ) : -(lam⁻¹ * x) = -x / lam := by ring
-  have h := (hf.mono (inv_pos.2 hlam).le hα).lintegral_ofReal_exp_neg_mul_le hfc hV hPV hP hfm
-  simp only [hdiv] at h
-  exact ((Measure.lintegral_ofReal_exp_neg_div_le_iff hlam hfm).1 h).2
+  exact ((Measure.lintegral_ofReal_exp_neg_inv_mul_le_iff hlam hfm).1
+    ((hf.mono (inv_pos.2 hlam).le hα).lintegral_ofReal_exp_neg_mul_le hfc hV hPV hP hfm)).2
 
 namespace OnlineLearning
 

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.OnlineLearning.ExponentialWeights
+public import LMLExplore.OnlineLearning.Mixability
 public import LMLExplore.OnlineLearning.WeightedAverage
 
 /-!
@@ -72,13 +73,6 @@ variable {Θ Γ Ω : Type*} [MeasurableSpace Θ] [MeasurableSpace Γ] {μ : Meas
   {η : ℝ} {loss : Γ → Ω → ℝ} {s : Measure Γ → Γ} {lam : ℕ → ℝ} {γ : ℕ → Θ → Γ} {ω : ℕ → Ω}
   {x : ℕ → Γ} {n : ℕ}
 
-/-- Predictions that lie in `S` almost surely under the prior lie in `S` almost surely under its
-Gibbs measures. -/
-private lemma ae_mem_map_gibbs (hS : MeasurableSet S) {g : Θ → Γ} (hg : AEMeasurable g μ)
-    (hgS : ∀ᵐ θ ∂μ, g θ ∈ S) (L : Θ → ℝ) (r : ℝ) : ∀ᵐ y ∂(μ.gibbs L r).map g, y ∈ S :=
-  have hac := Measure.gibbs_absolutelyContinuous μ L r
-  (ae_map_iff (hg.mono_ac hac) hS).2 (hac.ae_le hgS)
-
 /-- For predictions of the experts in `S` and a loss with a substitution function at the rate `η`
 on `S`, the weights `exp (-loss (γ t θ) (ω t) / lam t)` of every round `t < n` are integrable under
 the Gibbs measure of the cumulative losses of the rounds `s < t`. -/
@@ -98,8 +92,8 @@ private lemma integrable_exp_neg_loss_div_gibbs [IsProbabilityMeasure μ]
       (Measure.integrable_exp_neg_sum_range_div_of_gibbs hlam0 hmono
         (fun r hr ↦ ih r hr (hr.trans ht)) (hmono (Nat.sub_le t 1)))
     -- the weights are integrable under the distribution of the predictions
-    exact (hs.integrable_exp_neg_div (ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _) (hlam0 t)
-      (inv_le_of_inv_le₀ hη (hlam t)) ((hm t ht).mono_ac
+    exact (hs.integrable_exp_neg_div (Measure.ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _)
+      (hlam0 t) (inv_le_of_inv_le₀ hη (hlam t)) ((hm t ht).mono_ac
       (hac.map_of_aemeasurable (hγ t ht)))).comp_aemeasurable ((hγ t ht).mono_ac hac)
 
 /-- For predictions of the experts in `S` and a loss with a substitution function at the rate `η`
@@ -145,7 +139,7 @@ theorem sum_loss_le_mixLoss_of_isSubstitutionOn [IsProbabilityMeasure μ]
   have : IsProbabilityMeasure G := Measure.isProbabilityMeasure_gibbs
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS hγ hγS hm ht.le (hmono (Nat.sub_le t 1)))
   rw [hx t ht, ← hG, ← Measure.mixLoss_map ((hγ t ht).mono_ac hac) hmG]
-  exact hs.le_mixLoss (ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _) (hlam0 t)
+  exact hs.le_mixLoss (Measure.ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _) (hlam0 t)
     (inv_le_of_inv_le₀ hη (hlam t)) hmG
 
 /-- **The total loss of the Aggregating Algorithm against random experts**
@@ -231,7 +225,7 @@ lemma run_aggregating_mem [IsProbabilityMeasure μ] (hs : IsSubstitutionOn S η 
   have := Measure.isProbabilityMeasure_gibbs
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS (fun r hr ↦ hγ r hr.le)
       (fun r hr ↦ hγS r hr.le) hm le_rfl (hmono (Nat.sub_le t 1)))
-  exact hs.apply_mem (ae_mem_map_gibbs hS (hγ t le_rfl) (hγS t le_rfl) _ _)
+  exact hs.apply_mem (Measure.ae_mem_map_gibbs hS (hγ t le_rfl) (hγS t le_rfl) _ _)
 
 /-- **The Weighted Average Algorithm is an Aggregating Algorithm**: its experts are the points of
 the space, whose predictions are themselves, the outcomes are the loss functions, and the
@@ -260,8 +254,8 @@ lemma run_aggregating_uniform (γ : ℕ → α → Γ) (ω : ℕ → Ω) (t : �
 substitution function at a rate `η > 0` on a measurable set `S`, finitely many experts with
 predictions in `S`, outcomes for which the loss is measurable in the prediction, and nondecreasing
 temperatures with `η⁻¹ ≤ lam t`, the total loss of the Aggregating Algorithm with the uniform prior
-exceeds that of each of the `k` experts by at most `lam (n - 1) * log k`. For the constant
-temperature `η⁻¹`, this is `log k / η`, whatever the horizon. -/
+exceeds that of each expert by at most `lam (n - 1) * log (Fintype.card α)`. For the constant
+temperature `η⁻¹`, this is `log (Fintype.card α) / η`, whatever the horizon. -/
 theorem sum_loss_run_aggregating_uniform_le (hs : IsSubstitutionOn S η loss s) (hη : 0 < η)
     (hlam : ∀ t, η⁻¹ ≤ lam t) (hmono : Monotone lam) (hS : MeasurableSet S)
     (hγS : ∀ t < n, ∀ a, γ t a ∈ S) (hm : ∀ t < n, Measurable fun g ↦ loss g (ω t)) (a : α) :
