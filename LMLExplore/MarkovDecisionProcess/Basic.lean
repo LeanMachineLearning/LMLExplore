@@ -8,9 +8,7 @@ module
 public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 public import LeanMachineLearning.SequentialLearning.Deterministic
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
-public import LMLExplore.Probability.HasCondDistrib
-public import LMLExplore.Probability.Kernel.Composition.KernelLemmas
-public import Mathlib.Probability.Independence.Conditional
+public import LMLExplore.SequentialLearning.Environments.KeyDetermined
 import LMLExplore.Analysis.Convex.Integral
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 
@@ -49,6 +47,11 @@ the dot notation `M.env` when the namespace `Learning` is open.
 
 ## Main statements
 
+* `Learning.MDP.isKeyDetermined_env`: the environment of an MDP is key-determined, the key of a
+  round being its state-action pair. Through
+  `Learning.Environment.IsKeyDetermined.hasCondDistrib_feedback_obs_add_one`, given the history
+  before round `n`, `O n` and `A n`, the pair `(Y n, O (n + 1))` has conditional law
+  `M.R (O n, A n) ⊗ M.P (O n, A n)`.
 * `Learning.MDP.meanReward_mem_Icc_of_ae_mem_Icc`, `Learning.MDP.ae_abs_le_of_ae_mem_Icc`: real
   rewards almost surely in `[c, d]` have a mean in `[c, d]`, and rewards in `[0, C]` are bounded
   by `C` in absolute value.
@@ -64,11 +67,7 @@ For every algorithm-environment sequence `IsAlgEnvSeq O A Y alg (M.env μ) P`:
   `M.R (O n, A n)` given the history before round `n`, `O n` and `A n`;
 * `Learning.MDP.ae_abs_feedback_le`, `Learning.MDP.integral_feedback`: for real rewards bounded
   by `C`, the reward `Y n` is almost surely bounded by `C`, and its expectation is the integral of
-  the mean reward against the law of `(O n, A n)`;
-* `Learning.MDP.hasCondDistrib_feedback_obs_add_one`: given the history before round `n`, `O n`
-  and `A n`, the pair `(Y n, O (n + 1))` has conditional law `M.R (O n, A n) ⊗ M.P (O n, A n)`;
-* `Learning.MDP.condIndepFun_feedback_obs_add_one`: hence `Y n` and `O (n + 1)` are
-  conditionally independent given the history before round `n`, `O n` and `A n`.
+  the mean reward against the law of `(O n, A n)`.
 -/
 
 public section
@@ -276,6 +275,20 @@ lemma measurable_env (M : MDP 𝓢 𝓐 𝓡) : Measurable M.env := by
       ProbabilityMeasure.measurableSet_isProbabilityMeasure (by fun_prop) (by fun_prop)
   | succ n => simp_rw [env_obs_add_one]; fun_prop
 
+/-- The environment of an MDP is key-determined: the key of a round is its state-action pair, the
+reward is drawn from `M.R` and the next state from `M.P`. -/
+lemma isKeyDetermined_env (M : MDP 𝓢 𝓐 𝓡) (μ₀ : Measure 𝓢) :
+    (M.env μ₀).IsKeyDetermined (fun _ p ↦ (p.1.2, p.2)) M.R M.P where
+  measurable_key _ := by fun_prop
+  feedback_apply := env_feedback_apply M μ₀
+  obs_add_one_apply := env_obs_add_one_apply M μ₀
+
+/-- The first state has the same law in the environments of two MDPs started from the same initial
+law. -/
+lemma obsZero_env_congr (M M' : MDP 𝓢 𝓐 𝓡) (μ₀ : Measure 𝓢) :
+    (M.env μ₀).obsZero = (M'.env μ₀).obsZero := by
+  rw [Environment.obsZero_def, Environment.obsZero_def, env_obs_zero, env_obs_zero]
+
 /-! ### Trajectory laws of deterministic stationary policies -/
 
 /-- The law of the trajectory of the deterministic stationary policy `π` started at the
@@ -386,78 +399,6 @@ theorem integral_feedback [IsFiniteMeasure P] {M : MDP 𝓢 𝓐 ℝ} {Y : ℕ �
   simp only [Function.comp_def] at h_eq
   rw [h_eq, Measure.integral_compProd h_int]
   simp_rw [meanReward_def]
-
-/-- The measurable equivalence between `((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) × 𝓡` and the histories of
-`n + 1` rounds, appending the round `(s, a, y)` to a history of `n` rounds. -/
-private def snocEquiv (n : ℕ) : ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) × 𝓡 ≃ᵐ Hist 𝓢 𝓐 𝓡 (n + 1) :=
-  (MeasurableEquiv.prodAssoc.trans MeasurableEquiv.prodAssoc).trans
-    (MeasurableEquiv.finSuccProd (Round 𝓢 𝓐 𝓡) n).symm
-
-omit [Nonempty 𝓢] in
-/-- `snocEquiv n` appends the round `(s, a, y)` to the history `h`. -/
-@[simp]
-private lemma snocEquiv_apply (n : ℕ) (h : Hist 𝓢 𝓐 𝓡 n) (s : 𝓢) (a : 𝓐) (y : 𝓡) :
-    (snocEquiv n : ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) × 𝓡 ≃ᵐ Hist 𝓢 𝓐 𝓡 (n + 1)) (((h, s), a), y) =
-      Fin.snoc (α := fun _ ↦ Round 𝓢 𝓐 𝓡) h (s, a, y) := by
-  simp only [snocEquiv, MeasurableEquiv.trans_apply, MeasurableEquiv.finSuccProd_symm_apply]
-  rfl
-
-/-- In a run in the environment of an MDP, given the history before round `n`, the state `s` and
-the action `a` of round `n`, the pair formed by the reward of round `n` and the state of
-round `n + 1` has conditional law `M.R (s, a) ⊗ M.P (s, a)`: the reward and the next state are
-drawn independently. -/
-lemma hasCondDistrib_feedback_obs_add_one [SFinite P] (h : IsAlgEnvSeq O A Y alg (M.env μ) P)
-    (n : ℕ) :
-    HasCondDistrib (fun ω ↦ (Y n ω, O (n + 1) ω))
-      (fun ω ↦ ((history O A Y n ω, O n ω), A n ω))
-      ((M.R ×ₖ M.P).comap (fun p ↦ (p.1.2, p.2)) (by fun_prop) :
-        Kernel ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) (𝓡 × 𝓢)) P := by
-  have hO := h.measurable_obs
-  have hA := h.measurable_action
-  have hY := h.measurable_feedback
-  -- the next state, given the history of the rounds up to `n` in the form `(((h, s), a), y)`
-  have h_obs : HasCondDistrib (O (n + 1))
-      (fun ω ↦ (((history O A Y n ω, O n ω), A n ω), Y n ω))
-      ((M.P.comap (fun p ↦ (p.1.2, p.2)) (by fun_prop) :
-        Kernel ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) 𝓢).prodMkRight 𝓡) P := by
-    have h_hist : history O A Y (n + 1) =
-        (snocEquiv n : ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) × 𝓡 ≃ᵐ Hist 𝓢 𝓐 𝓡 (n + 1)) ∘
-          fun ω ↦ (((history O A Y n ω, O n ω), A n ω), Y n ω) := by
-      ext ω : 1
-      simp only [history_succ, Function.comp_apply, snocEquiv_apply,
-        MeasurableEquiv.finSuccProd_symm_apply]
-      rw [← Round.mk_obs_action_feedback (step O A Y n ω), obs_step, action_step, feedback_step]
-    have h' := hasCondDistrib_obs_add_one_history h n
-    rw [h_hist, hasCondDistrib_measurableEquiv_comp_right_iff] at h'
-    convert h' using 1
-    ext ⟨⟨⟨h, s⟩, a⟩, y⟩ : 1
-    simp
-  have h_prod := (hasCondDistrib_feedback_history h n).compProd h_obs
-  rwa [Kernel.compProd_prodMkRight_eq_prod, ← Kernel.comap_prod] at h_prod
-
-/-- In a run in the environment of an MDP, the reward of round `n` and the state of round `n + 1`
-are conditionally independent given the history before round `n`, the state and the action of
-round `n`. -/
-lemma condIndepFun_feedback_obs_add_one [IsFiniteMeasure P] [StandardBorelSpace Ω]
-    [StandardBorelSpace 𝓢] [StandardBorelSpace 𝓡] [Nonempty 𝓡]
-    (h : IsAlgEnvSeq O A Y alg (M.env μ) P) (n : ℕ) :
-    Y n ⟂ᵢ[fun ω ↦ ((history O A Y n ω, O n ω), A n ω),
-      ((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n); P]
-      O (n + 1) := by
-  have hO := h.measurable_obs
-  have hA := h.measurable_action
-  have hY := h.measurable_feedback
-  have h_pair := hasCondDistrib_feedback_obs_add_one h n
-  rw [condIndepFun_iff_map_prod_eq_prod_condDistrib_prod_condDistrib (by fun_prop) (by fun_prop)
-    (by fun_prop)]
-  have h_fst := h_pair.fst.condDistrib_ae_eq
-  have h_snd := h_pair.snd.condDistrib_ae_eq
-  simp only [Kernel.comap_prod, Kernel.fst_prod, Kernel.snd_prod] at h_fst h_snd
-  rw [h_pair.map_eq, Measure.compProd_eq_comp_prod]
-  refine Measure.bind_congr_right ?_
-  filter_upwards [h_fst, h_snd] with p h1 h2
-  simp only [Kernel.prod_apply, Kernel.comap_apply] at h1 h2 ⊢
-  rw [h1, h2]
 
 end Runs
 

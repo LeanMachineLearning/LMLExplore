@@ -9,11 +9,19 @@ public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.SequentialLearning.DivergenceDecomposition
 
 /-!
-# Change of measure at a fixed horizon for two stationary bandits
+# Change of measure for one algorithm run against two environments
 
-Run one algorithm for `M` rounds against two stationary environments with reward kernels `κ`
-and `κ'`. If an event of the history of the first `M` rounds has probability at least `1 - δ`
-under `κ` and at most `δ` under `κ'`, then the expected transportation cost
+Run one algorithm until a stopping time `τ`, almost surely finite, against two environments
+determined by the same keys (`Learning.Environment.IsKeyDetermined`), with the same law of the
+first observation. For every event of the stopped history, the binary relative entropy between its
+probabilities in the two environments is at most the expected transportation cost
+`∑ k, E[N_k(τ)] (KL(ηO k ‖ ηO' k) + KL(ηY k ‖ ηY' k))`, where `N_k(τ)` counts the rounds before
+`τ` with key `k`. The spaces of observations and of feedback are countably generated, and the space
+of keys is countable with measurable singletons.
+
+At a fixed horizon, run one algorithm for `M` rounds against two stationary environments with
+reward kernels `κ` and `κ'`. If an event of the history of the first `M` rounds has probability at
+least `1 - δ` under `κ` and at most `δ` under `κ'`, then the expected transportation cost
 `∑ a, E_κ[N_a(M)] KL(κ a ‖ κ' a)` is at least `log (1 / (2.4 δ))`. This follows from the
 divergence decomposition `Learning.IsAlgEnvSeq.klDiv_map_history_eq_sum_pullCount`, the data
 processing inequality `LMLExplore.klBer_measureReal_le_klDiv` and the bound
@@ -21,11 +29,13 @@ processing inequality `LMLExplore.klBer_measureReal_le_klDiv` and the bound
 estimate computed from the history that is `ε`-accurate with probability `1 - δ` under both
 kernels, for two targets more than `2 ε` apart.
 
-The version at the stopping time of an identification algorithm is
+The version for stationary bandits at the stopping time of an identification algorithm is
 `LMLExplore.Identification.klBer_measureReal_histOutputMeasure_le`.
 
 ## Main statements
 
+* `Learning.Environment.IsKeyDetermined.klBer_measureReal_stoppedHistMeasure_le`: the transportation
+  inequality by keys at a stopping time.
 * `Learning.IsAlgEnvSeq.ofReal_log_le_sum_lintegral_pullCount_mul_klDiv`: the change of measure
   for an event of the history.
 * `Learning.IsAlgEnvSeq.ofReal_log_le_sum_lintegral_pullCount_mul_klDiv_of_two_mul_lt`: the
@@ -35,6 +45,9 @@ The version at the stopping time of an identification algorithm is
 
 * E. Kaufmann, O. Cappé and A. Garivier, *On the complexity of best-arm identification in
   multi-armed bandit models*, JMLR 17 (2016), Lemma 1.
+* A. Garivier, P. Ménard and G. Stoltz, *Explore first, exploit next: the true shape of regret in
+  bandit problems*, Mathematics of Operations Research 44(2) (2019), Section 2, for the
+  transportation inequality by data processing.
 -/
 
 public section
@@ -44,6 +57,39 @@ open MeasureTheory ProbabilityTheory InformationTheory LMLExplore
 open scoped ENNReal
 
 namespace Learning
+
+section KeyDetermined
+
+variable {𝓞 𝓐 𝓨 𝒦 : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 : MeasurableSpace 𝓐}
+  {m𝓨 : MeasurableSpace 𝓨} {m𝒦 : MeasurableSpace 𝒦} [MeasurableSpace.CountablyGenerated 𝓞]
+  [MeasurableSpace.CountablyGenerated 𝓨] [Countable 𝒦] [MeasurableSingletonClass 𝒦]
+  [DecidableEq 𝒦] {alg : Algorithm 𝓞 𝓐 𝓨} {env env' : Environment 𝓞 𝓐 𝓨}
+  {key : (n : ℕ) → (Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐 → 𝒦} {ηY ηY' : Kernel 𝒦 𝓨} {ηO ηO' : Kernel 𝒦 𝓞}
+  {S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)}
+
+/-- **Transportation inequality by keys.** Run one algorithm against two environments determined by
+the same keys, with the same law of the first observation. If the hitting time `τ` of a measurable
+stopping rule `S` is almost surely finite under the first environment, then for every measurable set
+`E` of histories, the binary relative entropy between the probabilities, in the two environments,
+that the history stopped by `S` belongs to `E` is at most
+`∑' k, E[N_k(τ)] (KL(ηO k ‖ ηO' k) + KL(ηY k ‖ ηY' k))`, where `N_k(τ)` is the number of rounds
+before `τ` with key `k`, and the expectation is under the first environment. -/
+theorem Environment.IsKeyDetermined.klBer_measureReal_stoppedHistMeasure_le
+    (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
+    (h0 : env.obsZero = env'.obsZero) (hS : MeasurableSet S)
+    (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
+      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+    {E : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)} (hE : MeasurableSet E) :
+    klBer ((stoppedHistMeasure alg env S).real E) ((stoppedHistMeasure alg env' S).real E) ≤
+      ∑' k, (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
+          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            ℝ≥0∞) ∂(trajMeasure alg env)) * (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) :=
+  (klBer_measureReal_le_klDiv hE).trans
+    (hk.klDiv_stoppedHistMeasure_le_tsum_mul_add hk' h0 hS hτ)
+
+end KeyDetermined
+
+section Bandit
 
 variable {𝓐 𝓨 : Type*} {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : MeasurableSpace 𝓨}
   [Fintype 𝓐] [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] [MeasurableSpace.CountablyGenerated 𝓨]
@@ -104,5 +150,7 @@ theorem IsAlgEnvSeq.ofReal_log_le_sum_lintegral_pullCount_mul_klDiv_of_two_mul_l
     _ = 1 - P'.real {ω | |est (history O' A' Y' M ω) - Q'| ≤ ε} :=
         probReal_compl_eq_one_sub (h'.measurable_history M (hmeas Q'))
     _ ≤ δ := by linarith
+
+end Bandit
 
 end Learning
