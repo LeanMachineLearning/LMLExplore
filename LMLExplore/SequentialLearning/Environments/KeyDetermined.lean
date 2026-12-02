@@ -11,6 +11,8 @@ public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 public import Mathlib.Probability.Independence.Conditional
 
+import LMLExplore.SequentialLearning.Algorithm
+
 /-!
 # Key-determined environments
 
@@ -141,21 +143,6 @@ lemma measurable_keyProcess (hk : env.IsKeyDetermined key ηY ηO)
   Learning.measurable_keyProcess hk.measurable_key h.measurable_obs h.measurable_action
     h.measurable_feedback n
 
-/-- The measurable equivalence between `((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨` and the histories of
-`n + 1` rounds, appending the round `(o, a, y)` to a history of `n` rounds. -/
-private def snocEquiv (n : ℕ) : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1) :=
-  (MeasurableEquiv.prodAssoc.trans MeasurableEquiv.prodAssoc).trans
-    (MeasurableEquiv.finSuccProd (Round 𝓞 𝓐 𝓨) n).symm
-
-/-- `snocEquiv n` appends the round `(o, a, y)` to the history `h`. -/
-@[simp]
-private lemma snocEquiv_apply (n : ℕ) (h : Hist 𝓞 𝓐 𝓨 n) (o : 𝓞) (a : 𝓐) (y : 𝓨) :
-    (snocEquiv n : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1)) (((h, o), a), y) =
-      Fin.snoc (α := fun _ ↦ Round 𝓞 𝓐 𝓨) h (o, a, y) := by
-  simp only [snocEquiv, MeasurableEquiv.trans_apply, MeasurableEquiv.finSuccProd_symm_apply]
-  -- The reassociation of `(((h, o), a), y)` is `(h, (o, a, y))` by definition.
-  rfl
-
 /-- In a run in a key-determined environment, given the history before round `n`, the observation
 and the action of round `n`, the pair formed by the feedback of round `n` and the observation of
 round `n + 1` has conditional law `ηY k ⊗ ηO k`, where `k` is the key of round `n`: the feedback
@@ -175,10 +162,10 @@ lemma hasCondDistrib_feedback_obs_add_one [SFinite P] [IsSFiniteKernel ηY] [IsS
       (fun ω ↦ (((history O A Y n ω, O n ω), A n ω), Y n ω))
       ((ηO.comap (key n) (hk.measurable_key n)).prodMkRight 𝓨) P := by
     have h_hist : history O A Y (n + 1) =
-        (snocEquiv n : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1)) ∘
+        (Hist.snocEquiv n : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1)) ∘
           fun ω ↦ (((history O A Y n ω, O n ω), A n ω), Y n ω) := by
       ext ω : 1
-      simp only [history_succ, Function.comp_apply, snocEquiv_apply,
+      simp only [history_succ, Function.comp_apply, Hist.snocEquiv_apply,
         MeasurableEquiv.finSuccProd_symm_apply]
       rw [← Round.mk_obs_action_feedback (step O A Y n ω), obs_step, action_step, feedback_step]
     have h' := h.hasCondDistrib_obs (n + 1)

@@ -47,6 +47,8 @@ the whole trajectory.
   `alg` on the histories in `s n` and that of `alg'` elsewhere.
 * `Learning.Environment.piecewise s hs env env'`: the environment whose kernels at round `n` are
   those of `env` on the histories in `s n` and those of `env'` elsewhere.
+* `Learning.Hist.snocEquiv n`: the measurable equivalence between `((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨`
+  and the histories of `n + 1` rounds, appending a round to a history of `n` rounds.
 * `Learning.Hist.feedbackSeq h`: the feedbacks of a history `h` of `n` rounds as a sequence,
   completed after time `n` by an arbitrary feedback.
 
@@ -170,6 +172,21 @@ lemma init_history (O : ℕ → Ω' → 𝓞) (A : ℕ → Ω' → 𝓐) (Y : �
 `step O A Y`. -/
 lemma history_eq_prefix_step (O : ℕ → Ω' → 𝓞) (A : ℕ → Ω' → 𝓐) (Y : ℕ → Ω' → 𝓨) (n : ℕ) :
     history O A Y n = fun ω (i : Fin n) ↦ step O A Y i ω :=
+  rfl
+
+/-- The measurable equivalence between `((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨` and the histories of
+`n + 1` rounds, appending the round `(o, a, y)` to a history of `n` rounds. -/
+def Hist.snocEquiv (n : ℕ) : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1) :=
+  (MeasurableEquiv.prodAssoc.trans MeasurableEquiv.prodAssoc).trans
+    (MeasurableEquiv.finSuccProd (Round 𝓞 𝓐 𝓨) n).symm
+
+/-- `Hist.snocEquiv n` appends the round `(o, a, y)` to the history `h`. -/
+@[simp]
+lemma Hist.snocEquiv_apply (n : ℕ) (h : Hist 𝓞 𝓐 𝓨 n) (o : 𝓞) (a : 𝓐) (y : 𝓨) :
+    (Hist.snocEquiv n : ((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨 ≃ᵐ Hist 𝓞 𝓐 𝓨 (n + 1)) (((h, o), a), y) =
+      Fin.snoc (α := fun _ ↦ Round 𝓞 𝓐 𝓨) h (o, a, y) := by
+  simp only [Hist.snocEquiv, MeasurableEquiv.trans_apply, MeasurableEquiv.finSuccProd_symm_apply]
+  -- The reassociation of `(((h, o), a), y)` is `(h, (o, a, y))` by definition.
   rfl
 
 /-- The feedbacks of a history of `n` rounds, as a sequence completed after time `n` by an

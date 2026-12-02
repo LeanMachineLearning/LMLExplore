@@ -606,7 +606,7 @@ theorem condExp_feedback_add_mul_obs_add_one [Finite 𝓢] [MeasurableSingletonC
     measurable_snd.fst.add
       (measurable_const.mul (hv'.comp (measurable_fst.prodMk measurable_snd.snd)))
   -- the reward and the next state have conditional law `M.R (s, a) ⊗ M.P (s, a)`
-  have hcd := hasCondDistrib_feedback_obs_add_one h n
+  have hcd := (isKeyDetermined_env M μ).hasCondDistrib_feedback_obs_add_one h n
   have hY_int : Integrable (Y n) P :=
     .of_bound (h.measurable_feedback n).aestronglyMeasurable C (by
       simpa [Real.norm_eq_abs] using ae_abs_feedback_le h hR n)

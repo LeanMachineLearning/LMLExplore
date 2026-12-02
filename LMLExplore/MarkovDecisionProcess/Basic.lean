@@ -48,7 +48,10 @@ the dot notation `M.env` when the namespace `Learning` is open.
 ## Main statements
 
 * `Learning.MDP.isKeyDetermined_env`: the environment of an MDP is key-determined, the key of a
-  round being its state-action pair.
+  round being its state-action pair. Through
+  `Learning.Environment.IsKeyDetermined.hasCondDistrib_feedback_obs_add_one`, given the history
+  before round `n`, `O n` and `A n`, the pair `(Y n, O (n + 1))` has conditional law
+  `M.R (O n, A n) ⊗ M.P (O n, A n)`.
 * `Learning.MDP.meanReward_mem_Icc_of_ae_mem_Icc`, `Learning.MDP.ae_abs_le_of_ae_mem_Icc`: real
   rewards almost surely in `[c, d]` have a mean in `[c, d]`, and rewards in `[0, C]` are bounded
   by `C` in absolute value.
@@ -64,11 +67,7 @@ For every algorithm-environment sequence `IsAlgEnvSeq O A Y alg (M.env μ) P`:
   `M.R (O n, A n)` given the history before round `n`, `O n` and `A n`;
 * `Learning.MDP.ae_abs_feedback_le`, `Learning.MDP.integral_feedback`: for real rewards bounded
   by `C`, the reward `Y n` is almost surely bounded by `C`, and its expectation is the integral of
-  the mean reward against the law of `(O n, A n)`;
-* `Learning.MDP.hasCondDistrib_feedback_obs_add_one`: given the history before round `n`, `O n`
-  and `A n`, the pair `(Y n, O (n + 1))` has conditional law `M.R (O n, A n) ⊗ M.P (O n, A n)`;
-* `Learning.MDP.condIndepFun_feedback_obs_add_one`: hence `Y n` and `O (n + 1)` are
-  conditionally independent given the history before round `n`, `O n` and `A n`.
+  the mean reward against the law of `(O n, A n)`.
 -/
 
 public section
@@ -400,29 +399,6 @@ theorem integral_feedback [IsFiniteMeasure P] {M : MDP 𝓢 𝓐 ℝ} {Y : ℕ �
   simp only [Function.comp_def] at h_eq
   rw [h_eq, Measure.integral_compProd h_int]
   simp_rw [meanReward_def]
-
-/-- In a run in the environment of an MDP, given the history before round `n`, the state `s` and
-the action `a` of round `n`, the pair formed by the reward of round `n` and the state of
-round `n + 1` has conditional law `M.R (s, a) ⊗ M.P (s, a)`: the reward and the next state are
-drawn independently. -/
-lemma hasCondDistrib_feedback_obs_add_one [SFinite P] (h : IsAlgEnvSeq O A Y alg (M.env μ) P)
-    (n : ℕ) :
-    HasCondDistrib (fun ω ↦ (Y n ω, O (n + 1) ω))
-      (fun ω ↦ ((history O A Y n ω, O n ω), A n ω))
-      ((M.R ×ₖ M.P).comap (fun p ↦ (p.1.2, p.2)) (by fun_prop) :
-        Kernel ((Hist 𝓢 𝓐 𝓡 n × 𝓢) × 𝓐) (𝓡 × 𝓢)) P :=
-  (isKeyDetermined_env M μ).hasCondDistrib_feedback_obs_add_one h n
-
-/-- In a run in the environment of an MDP, the reward of round `n` and the state of round `n + 1`
-are conditionally independent given the history before round `n`, the state and the action of
-round `n`. -/
-lemma condIndepFun_feedback_obs_add_one [IsFiniteMeasure P] [StandardBorelSpace Ω]
-    [StandardBorelSpace 𝓢] [StandardBorelSpace 𝓡] [Nonempty 𝓡]
-    (h : IsAlgEnvSeq O A Y alg (M.env μ) P) (n : ℕ) :
-    Y n ⟂ᵢ[fun ω ↦ ((history O A Y n ω, O n ω), A n ω),
-      ((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n); P]
-      O (n + 1) :=
-  (isKeyDetermined_env M μ).condIndepFun_feedback_obs_add_one h n
 
 end Runs
 
