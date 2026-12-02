@@ -49,7 +49,7 @@ proportions `N_a(n) / n`.
 With the stopping rule of the generalized likelihood ratio test (`IdentTask.glrt`), a Top Two
 sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topTwo`), which is
 `δ`-correct on every task for thresholds that control the deviations of the evidence at the true
-model, whatever the leader and the challenger (`IdentTask.isDeltaPAC_glrt`).
+model, whatever the leader and the challenger (`IdentTask.isDeltaPAC_topTwo`).
 
 ## Main definitions
 
@@ -81,6 +81,8 @@ model, whatever the leader and the challenger (`IdentTask.isDeltaPAC_glrt`).
   `P(ε + max β (1 - β) ∑ t < n, (1 - ℓ_t a) ≤ |N_a(n) - n β|) ≤ 2 exp (-2 ε ^ 2 / n)`.
 * `TopTwoRule.measureReal_le_pullCount_le`: along every run of a Top Two rule, for `i ≠ a`,
   `P(ε + ∑ t < n, ((1 - ℓ_t a) + (1 - β) ℓ_t a c_t a i) ≤ N_i(n)) ≤ 2 exp (-2 ε ^ 2 / n)`.
+* `IdentTask.isDeltaPAC_topTwo`: the Top Two algorithm is `δ`-PAC on every task when the deviation
+  events of the evidence at the true model have probability at most `δ` and it stops almost surely.
 
 ## Implementation notes
 
@@ -220,10 +222,7 @@ lemma div_card_mul_le_topTwoWeights {b j : α} (hβ : β ∈ Set.Icc 0 1) (hℓ 
   obtain ⟨hℓ0, -⟩ := mem_simplex_iff.1 hℓ
   have hlb := one_le_card_mul_of_mem_simplex hℓ hb
   -- the largest of the `K - 1` challenger probabilities of `b` is at least `1 / (K - 1)`
-  have hcj : 1 ≤ (Fintype.card α - 1) * c b j := by
-    have h := sum_le_card_nsmul (univ.erase b) (c b) (c b j) fun i hi ↦ hj i (ne_of_mem_erase hi)
-    rwa [sum_erase_eq_sub (mem_univ b), (mem_simplex_iff.1 hcb).2, hbb, sub_zero,
-      card_erase_of_mem (mem_univ b), card_univ, nsmul_eq_mul, Nat.cast_pred Fintype.card_pos] at h
+  have hcj := one_le_card_sub_one_mul_of_mem_simplex hcb hbb hj
   have hK1 : (0 : ℝ) < Fintype.card α - 1 := by
     by_contra hK
     nlinarith [hc b]
@@ -535,6 +534,20 @@ lemma mem_stopSet_topTwo {h : Σ n, Hist Unit α 𝓨 n} :
 lemma output_topTwo (h : Σ n, Hist Unit α 𝓨 n) :
     (task.topTwo Z R hβ thr rec hrec hstop).output h = Measure.dirac (rec h.1 h.2) := by
   rw [topTwo_def, output_glrt]
+
+/-- **The Top Two algorithm is `δ`-PAC** on every task, whatever the leader and the challenger: if
+on every admissible model `θ` the deviation event `∃ n, thr n hₙ < Z n hₙ θ` has probability at
+most `δ` under the Top Two sampling rule and the Top Two algorithm stops almost surely, then it is
+`δ`-PAC on the task. -/
+theorem isDeltaPAC_topTwo {δ : ℝ} (hc : ∀ θ ∈ task.M, MeasurableSet (task.correct θ))
+    (hdev : ∀ θ ∈ task.M, (trajMeasure (R.toAlgorithm hβ) (Environment.bandit (task.ν θ))).real
+      {ω | ∃ n, thr n (history IT.obs IT.action IT.feedback n ω) <
+        Z n (history IT.obs IT.action IT.feedback n ω) θ} ≤ δ)
+    (h_stops : ∀ θ ∈ task.M,
+      StopsAS (task.topTwo Z R hβ thr rec hrec hstop) (Environment.bandit (task.ν θ))) :
+    task.IsDeltaPAC (task.topTwo Z R hβ thr rec hrec hstop) δ := by
+  rw [topTwo_def] at h_stops ⊢
+  exact task.isDeltaPAC_glrt Z (R.toAlgorithm hβ) thr rec hrec hstop hc hdev h_stops
 
 end IdentTask
 

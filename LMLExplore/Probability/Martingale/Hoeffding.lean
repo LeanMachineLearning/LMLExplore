@@ -52,6 +52,9 @@ standard Borel space.
   `P(ε ≤ ∑ k < n, (μ[X k | ℱ k] - X k)) ≤ exp (-2 ε ^ 2 / ∑ k < n, (b k - a k) ^ 2)`.
 * `LMLExplore.measureReal_le_abs_sum_condExp_sub_le`: its two-sided form, with the bound
   `2 exp (-2 ε ^ 2 / ∑ k < n, (b k - a k) ^ 2)`.
+* `LMLExplore.measureReal_le_sum_sub_le_of_condExp_ae_eq` and
+  `LMLExplore.measureReal_le_abs_sum_sub_le_of_condExp_ae_eq`: the same bounds when the conditional
+  means are almost everywhere equal to given processes `M k`.
 
 ## References
 
@@ -278,5 +281,33 @@ theorem measureReal_le_abs_sum_condExp_sub_le (hX : ∀ k, Measurable[ℱ (k + 1
     exact le_abs.1 hω
   · rw [two_mul, ← measureReal_congr hset]
     exact add_le_add (measureReal_le_sum_condExp_sub_le hX n hbound hε) hlow
+
+/-- **Azuma–Hoeffding inequality around given conditional means.** If `X k` is
+`ℱ (k + 1)`-measurable with values in `[a k, b k]` almost everywhere and has conditional mean
+`M k` given `ℱ k`, then for `ε ≥ 0`,
+`P(ε ≤ ∑ k < n, (M k - X k)) ≤ exp (-2 ε ^ 2 / ∑ k < n, (b k - a k) ^ 2)`. -/
+theorem measureReal_le_sum_sub_le_of_condExp_ae_eq {M : ℕ → Ω → ℝ}
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) (n : ℕ)
+    (hbound : ∀ k < n, ∀ᵐ ω ∂μ, X k ω ∈ Set.Icc (a k) (b k))
+    (hM : ∀ k < n, μ[X k | ℱ k] =ᵐ[μ] M k) {ε : ℝ} (hε : 0 ≤ ε) :
+    μ.real {ω | ε ≤ ∑ k ∈ range n, (M k ω - X k ω)} ≤
+      exp (-2 * ε ^ 2 / ∑ k ∈ range n, (b k - a k) ^ 2) := by
+  refine (measureReal_congr ?_).trans_le (measureReal_le_sum_condExp_sub_le hX n hbound hε)
+  filter_upwards [(Filter.eventually_all_finset _).2 fun k hk ↦ hM k (mem_range.1 hk)] with ω hω
+  simp only [sum_congr rfl fun k hk ↦ congrArg (· - X k ω) (hω k hk)]
+
+/-- **Two-sided Azuma–Hoeffding inequality around given conditional means.** If `X k` is
+`ℱ (k + 1)`-measurable with values in `[a k, b k]` almost everywhere and has conditional mean
+`M k` given `ℱ k`, then for `ε ≥ 0`,
+`P(ε ≤ |∑ k < n, (M k - X k)|) ≤ 2 exp (-2 ε ^ 2 / ∑ k < n, (b k - a k) ^ 2)`. -/
+theorem measureReal_le_abs_sum_sub_le_of_condExp_ae_eq {M : ℕ → Ω → ℝ}
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) (n : ℕ)
+    (hbound : ∀ k < n, ∀ᵐ ω ∂μ, X k ω ∈ Set.Icc (a k) (b k))
+    (hM : ∀ k < n, μ[X k | ℱ k] =ᵐ[μ] M k) {ε : ℝ} (hε : 0 ≤ ε) :
+    μ.real {ω | ε ≤ |∑ k ∈ range n, (M k ω - X k ω)|} ≤
+      2 * exp (-2 * ε ^ 2 / ∑ k ∈ range n, (b k - a k) ^ 2) := by
+  refine (measureReal_congr ?_).trans_le (measureReal_le_abs_sum_condExp_sub_le hX n hbound hε)
+  filter_upwards [(Filter.eventually_all_finset _).2 fun k hk ↦ hM k (mem_range.1 hk)] with ω hω
+  simp only [sum_congr rfl fun k hk ↦ congrArg (· - X k ω) (hω k hk)]
 
 end LMLExplore

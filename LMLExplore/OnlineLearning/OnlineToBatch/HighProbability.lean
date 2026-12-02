@@ -129,13 +129,10 @@ theorem measureReal_le_sum_sub_le (hf : Measurable (Function.uncurry f))
     (hε : 0 ≤ ε) :
     μ.real {ω | ε ≤ ∑ t ∈ range n, (F (x t ω) - f (x t ω) (ξ t ω))} ≤
       exp (-2 * ε ^ 2 / n) := by
-  have h := measureReal_le_sum_condExp_sub_le (ℱ := ℱ) (μ := μ)
+  have h := measureReal_le_sum_sub_le_of_condExp_ae_eq (ℱ := ℱ) (μ := μ)
     (X := fun t ω ↦ f (x t ω) (ξ t ω)) (a := fun _ ↦ 0) (b := fun _ ↦ 1)
-    (fun t ↦ measurable_loss hf (hx t) hξ) n (fun t _ ↦ ae_of_all _ fun ω ↦ hf01 _ _) hε
-  simp only [sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul, mul_one] at h
-  refine (measureReal_congr ?_).trans_le h
-  filter_upwards [(Filter.eventually_all_finset _).2 fun t ht ↦ hF t (mem_range.1 ht)] with ω hω
-  simp only [sum_congr rfl fun t ht ↦ congrArg (· - f (x t ω) (ξ t ω)) (hω t ht)]
+    (fun t ↦ measurable_loss hf (hx t) hξ) n (fun t _ ↦ ae_of_all _ fun ω ↦ hf01 _ _) hF hε
+  simpa only [sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul, mul_one] using h
 
 /-- **Two-sided Azuma–Hoeffding bound for the risks of the plays.** For a loss `f` with values in
 `[0, 1]` whose conditional mean at the play `x t` given `ℱ t` is the risk `F (x t)`, and `ε ≥ 0`,
@@ -147,13 +144,10 @@ theorem measureReal_le_abs_sum_sub_le (hf : Measurable (Function.uncurry f))
     (hε : 0 ≤ ε) :
     μ.real {ω | ε ≤ |∑ t ∈ range n, (F (x t ω) - f (x t ω) (ξ t ω))|} ≤
       2 * exp (-2 * ε ^ 2 / n) := by
-  have h := measureReal_le_abs_sum_condExp_sub_le (ℱ := ℱ) (μ := μ)
+  have h := measureReal_le_abs_sum_sub_le_of_condExp_ae_eq (ℱ := ℱ) (μ := μ)
     (X := fun t ω ↦ f (x t ω) (ξ t ω)) (a := fun _ ↦ 0) (b := fun _ ↦ 1)
-    (fun t ↦ measurable_loss hf (hx t) hξ) n (fun t _ ↦ ae_of_all _ fun ω ↦ hf01 _ _) hε
-  simp only [sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul, mul_one] at h
-  refine (measureReal_congr ?_).trans_le h
-  filter_upwards [(Filter.eventually_all_finset _).2 fun t ht ↦ hF t (mem_range.1 ht)] with ω hω
-  simp only [sum_congr rfl fun t ht ↦ congrArg (· - f (x t ω) (ξ t ω)) (hω t ht)]
+    (fun t ↦ measurable_loss hf (hx t) hξ) n (fun t _ ↦ ae_of_all _ fun ω ↦ hf01 _ _) hF hε
+  simpa only [sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul, mul_one] using h
 
 /-- **Online-to-batch with high probability, with no regret bound** [CCG04]. For a loss `f` with
 values in `[0, 1]` whose conditional mean at the play `x t` given `ℱ t` is the risk `F (x t)`,

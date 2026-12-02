@@ -78,17 +78,8 @@ theorem IsAlgEnvSeq.measureReal_le_abs_sum_integral_policy_sub_le [StandardBorel
     h.condExp_comp_action k (hg k).stronglyMeasurable
       (.of_mem_Icc (a k) (b k) ((hX k).mono (h.filtrationObs.le _) le_rfl).aemeasurable
         (.of_forall fun ω ↦ hgab k _))
-  have hset : {ω | ε ≤ |∑ k ∈ range n,
-        (P[fun ω ↦ g k ((history O A Y k ω, O k ω), A k ω) | h.filtrationObs k] ω -
-          g k ((history O A Y k ω, O k ω), A k ω))|} =ᵐ[P]
-      {ω | ε ≤ |∑ k ∈ range n,
-        (∫ x, g k ((history O A Y k ω, O k ω), x) ∂(alg.policy k (history O A Y k ω, O k ω)) -
-          g k ((history O A Y k ω, O k ω), A k ω))|} := by
-    filter_upwards [ae_all_iff.2 hce] with ω hω
-    rw [sum_congr rfl fun k _ ↦ congrArg (· - g k ((history O A Y k ω, O k ω), A k ω)) (hω k)]
-  rw [← measureReal_congr hset]
-  exact LMLExplore.measureReal_le_abs_sum_condExp_sub_le hX n
-    (fun k _ ↦ .of_forall fun ω ↦ hgab k _) hε
+  exact LMLExplore.measureReal_le_abs_sum_sub_le_of_condExp_ae_eq hX n
+    (fun k _ ↦ .of_forall fun ω ↦ hgab k _) (fun k _ ↦ hce k) hε
 
 /-- **Concentration of the pull counts around the cumulative probabilities of playing an arm.**
 Along a run of an algorithm against any environment, for an arm `c`, the number of pulls `N_c(n)`
@@ -110,16 +101,15 @@ theorem IsAlgEnvSeq.measureReal_le_abs_pullCount_sub_sum_policy_le [DecidableEq 
   have h_eq (ω : Ω) : ∑ k ∈ range n,
       (∫ x, g k ((history O A Y k ω, O k ω), x) ∂(alg.policy k (history O A Y k ω, O k ω)) -
         g k ((history O A Y k ω, O k ω), A k ω)) =
-      ∑ k ∈ range n, (alg.policy k (history O A Y k ω, O k ω)).real {c} -
-        (pullCount A c n ω : ℝ) := by
-    rw [sum_sub_distrib, pullCount_eq_sum]
+      -((pullCount A c n ω : ℝ) -
+        ∑ k ∈ range n, (alg.policy k (history O A Y k ω, O k ω)).real {c}) := by
+    rw [neg_sub, sum_sub_distrib, pullCount_eq_sum]
     push_cast
     congr 1
     · exact sum_congr rfl fun k _ ↦ integral_indicator_one (measurableSet_singleton c)
     · exact sum_congr rfl fun k _ ↦ by by_cases hk : A k ω = c <;> simp [g, hk]
   have h_bound := h.measureReal_le_abs_sum_integral_policy_sub_le hg hgab n hε
-  simp only [h_eq, abs_sub_comm, sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul,
-    mul_one] at h_bound
-  exact h_bound
+  simpa only [h_eq, abs_neg, sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul,
+    mul_one] using h_bound
 
 end Learning
