@@ -7,10 +7,11 @@ module
 
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Algebra.Order.Interval.Finset.SuccPred
+import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Order.SuccPred.Int
 
 /-!
-# Suprema of `f x / x` over a dense set, ratios to small thresholds, and telescoping series
+# Suprema of `f x / x` over a dense set, ratios to small thresholds, and series
 
 For `f : ℝ≥0∞ → ℝ≥0∞` monotone on an open interval `Ioo a b`, the supremum of `f x / x` over
 `x ∈ Ioo a b` is already the supremum over the points of any dense set: the value at `x` is
@@ -31,6 +32,11 @@ of `c`: the finite sums over the windows `[a, a + n)` telescope. Bounds on a pro
 over a geometric grid `ρ ^ j`, `j : ℤ`, of increments of a nondecreasing ratio are the main
 instance.
 
+Countably many series `∑' n, f k n` of finite sums can be summed together with a finite total once
+each starts late enough: the tail of the series `k` from `N k` on is at most `2⁻ᵏ`. A sequential
+test that adds the series `k` to its union bound only from the sample size `N k` on is the main
+instance.
+
 ## Main statements
 
 * `ENNReal.biSup_Ioo_div_eq_biSup_inter_of_dense`: for `f` monotone on `Ioo a b` and a dense set
@@ -40,6 +46,9 @@ instance.
   `⨅ i ∈ s, ⨅ (_ : a i ≠ 0), f i / a i = 0`.
 * `ENNReal.tsum_sub_le_iSup`: for `c : ℤ → ℝ≥0∞` nondecreasing,
   `∑' j, (c (j + 1) - c j) ≤ ⨆ j, c j`.
+* `ENNReal.exists_tsum_tsum_ite_le_ne_top`: for countably many series `∑' n, f k n` of finite
+  sums, there are starting indices `N k` such that the series of the sums
+  `∑' k, if N k ≤ n then f k n else 0` is finite.
 -/
 
 public section
@@ -146,5 +155,23 @@ theorem tsum_sub_le_iSup {c : ℤ → ℝ≥0∞} (hc : Monotone c) :
         Finset.sum_le_sum_of_subset hn
     _ = c (-(n : ℤ) + (2 * n : ℕ)) - c (-(n : ℤ)) := hsum _ _
     _ ≤ ⨆ j, c j := tsub_le_self.trans (le_iSup c _)
+
+/-- **Starting countably many finite series late enough.** If each of the series `∑' n, f k n`,
+`k : ℕ`, has a finite sum, then there are indices `N k` such that the terms `f k n` with
+`N k ≤ n`, summed over `k` and then over `n`, have a finite sum. -/
+theorem exists_tsum_tsum_ite_le_ne_top {f : ℕ → ℕ → ℝ≥0∞} (hf : ∀ k, ∑' n, f k n ≠ ∞) :
+    ∃ N : ℕ → ℕ, ∑' n, ∑' k, (if N k ≤ n then f k n else 0) ≠ ∞ := by
+  -- the tail of the series `k` from `N k` on is below `2⁻¹ ^ k`
+  choose N hN using fun k ↦ ((ENNReal.tendsto_sum_nat_add (f k) (hf k)).eventually
+    (gt_mem_nhds (ENNReal.pow_pos (ENNReal.inv_pos.2 (ENNReal.ofNat_ne_top (n := 2))) k))).exists
+  refine ⟨N, ne_top_of_le_ne_top (b := ∑' k : ℕ, (2⁻¹ : ℝ≥0∞) ^ k) ?_ ?_⟩
+  · rw [ENNReal.tsum_geometric]
+    simp
+  rw [tsum_comm]
+  refine tsum_le_tsum fun k ↦ ?_
+  -- the terms before `N k` vanish
+  rw [← CompleteLattice.summable.sum_add_tsum_nat_add' (k := N k),
+    Finset.sum_eq_zero fun i hi ↦ by simp [not_le.2 (Finset.mem_range.1 hi)], zero_add]
+  simpa using (hN k).le
 
 end ENNReal
