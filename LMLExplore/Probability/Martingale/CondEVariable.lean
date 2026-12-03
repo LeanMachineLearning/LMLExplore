@@ -9,8 +9,10 @@ public import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
+public import Mathlib.Probability.Independence.Basic
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
+import Mathlib.Probability.Independence.Integration
 
 /-!
 # Conditional e-variables
@@ -33,6 +35,12 @@ a conditional e-variable.
 The conditional e-variables given `m` are the e-variables of one null, the conditional laws
 `P[|s]` of the members given the `m`-measurable sets: this is
 `ProbabilityTheory.isCondEVar_iff_isEVar_condNull` in `LMLExplore.EValues.CondEVariable.Null`.
+An e-variable that is independent of `m` is a conditional e-variable given `m`.
+
+For factors `X k`, `k ∈ s`, indexed by a finite set of a linear order, each a conditional
+e-variable given a σ-algebra `m k` for which the earlier factors are measurable, the expectation of
+the product is at most the mass of the measure: the factors are sequential e-variables, and their
+partial products a test supermartingale.
 
 ## Main definitions
 
@@ -50,12 +58,22 @@ The conditional e-variables given `m` are the e-variables of one null, the condi
 * `ProbabilityTheory.isCondEVar_ofReal_iff_condExp_le`: the same bound on Mathlib's conditional
   expectation `P[Z|m]` of real functions, for `ENNReal.ofReal ∘ Z` with `Z` integrable and
   nonnegative, again for σ-finite restrictions to `m`.
+* `ProbabilityTheory.IsEVar.isCondEVar_of_indep`: an e-variable independent of `m` is a conditional
+  e-variable given `m`.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
 * `ProbabilityTheory.isCondEVar_sum_mul`, `ProbabilityTheory.isExactCondEVar_sum_mul`:
   portfolios of conditional e-variables.
-* `ProbabilityTheory.lintegral_prod_le_of_isCondEVar`,
-  `ProbabilityTheory.lintegral_prod_eq_of_isExactCondEVar`: the expectation of a finite product of
-  sequential (exact) conditional e-variables is at most (equal to) the mass.
+* `ProbabilityTheory.lintegral_finsetProd_le_of_isCondEVar`,
+  `ProbabilityTheory.lintegral_finsetProd_eq_of_isExactCondEVar`: the expectation of a product of
+  sequential (exact) conditional e-variables over a finite set of a linear order is at most (equal
+  to) the mass; `ProbabilityTheory.lintegral_prod_le_of_isCondEVar` and
+  `ProbabilityTheory.lintegral_prod_eq_of_isExactCondEVar` for a finite linear order.
+
+## Implementation notes
+
+`ProbabilityTheory.IsEVar.isCondEVar_of_indep` and the products over a finite set are adapted from
+`Vovk2021EValues/ForLMLExplore/Probability/Martingale/CondEVariable.lean` in
+`RemyDegenne/Vovk2021EValues` at commit `7edfe3191ce5e7bf5c83cc3b565adda73084a0f8`.
 
 ## References
 
@@ -220,6 +238,23 @@ theorem IsCondEVar.isEVar (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsCondEVar X m 
   ⟨hX.measurable, fun P hP ↦ by
     simpa using (hX.setLIntegral_le P hP univ MeasurableSet.univ).trans (hS P hP)⟩
 
+/-- An e-variable for `S` that is independent of a sub-σ-algebra `m` under every member of `S` is
+a conditional e-variable given `m`. -/
+theorem IsEVar.isCondEVar_of_indep (hm : m ≤ mΩ) (hX : IsEVar X S)
+    (hind : ∀ P ∈ S, Indep (MeasurableSpace.comap X inferInstance) m P) : IsCondEVar X m S := by
+  refine ⟨hX.measurable, fun P hP s hs ↦ ?_⟩
+  -- by independence, `∫⁻ ω in s, X ω ∂P = (∫⁻ ω, X ω ∂P) * P s`
+  rw [← lintegral_indicator (hm s hs)]
+  calc ∫⁻ ω, s.indicator X ω ∂P = ∫⁻ ω, X ω * s.indicator 1 ω ∂P := by
+        congr with ω
+        by_cases hω : ω ∈ s <;> simp [hω]
+    _ = (∫⁻ ω, X ω ∂P) * ∫⁻ ω, s.indicator 1 ω ∂P :=
+        lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
+          hX.measurable.comap_le hm (hind P hP) (comap_measurable X) (measurable_const.indicator hs)
+    _ ≤ P s := by
+        rw [lintegral_indicator_one (hm s hs)]
+        exact mul_le_of_le_one_left' (hX.lintegral_le_one hP)
+
 /-! ### Pulling out a known factor -/
 
 /-- A factor `Y` that is measurable for a sub-σ-algebra `m` can be pulled out of the conditional
@@ -299,47 +334,66 @@ theorem isExactCondEVar_sum_mul [Fintype ι] (hm : m ≤ mΩ) {E : ι → Ω →
 
 /-! ### Finite products -/
 
-/-- The product of the first `n` factors `X j` is measurable for `m ⟨n, _⟩` when every earlier
-factor is: the measurability step of the induction over the number of factors. -/
-private lemma measurable_prod_castLE {K n : ℕ} (hn : n + 1 ≤ K) {m : Fin K → MeasurableSpace Ω}
-    {X : Fin K → Ω → ℝ≥0∞} (hXm : ∀ j k, j < k → Measurable[m k] (X j)) :
-    Measurable[m (Fin.castLE hn (Fin.last n))] fun ω ↦ ∏ k : Fin n, X (Fin.castLE (by omega) k) ω :=
-  Finset.measurable_fun_prod _ fun k _ ↦ hXm _ _ (Fin.lt_def.2 k.isLt)
+/-- **Products of sequential conditional e-variables over a finite set.** For `X k`, `k ∈ s`, with
+`s` a finite set of a linear order, a conditional e-variable given `m k` such that every earlier
+factor `X j`, `j < k` in `s`, is `m k`-measurable, the expectation of the product `∏ k ∈ s, X k`
+under each member of the null is at most its mass. -/
+theorem lintegral_finsetProd_le_of_isCondEVar [LinearOrder ι] {s : Finset ι}
+    {m : ι → MeasurableSpace Ω} (hm : ∀ k ∈ s, m k ≤ mΩ) {X : ι → Ω → ℝ≥0∞}
+    (hX : ∀ k ∈ s, IsCondEVar (X k) (m k) S)
+    (hXm : ∀ j ∈ s, ∀ k ∈ s, j < k → Measurable[m k] (X j)) (hP : P ∈ S) :
+    ∫⁻ ω, ∏ k ∈ s, X k ω ∂P ≤ P univ := by
+  -- induction on `s`, the largest index last: the product of the others is known before it
+  induction s using Finset.induction_on_max with
+  | empty => simp
+  | insert a s ha ih =>
+    have has : s ⊆ insert a s := Finset.subset_insert a s
+    have ha' : a ∈ insert a s := Finset.mem_insert_self a s
+    simp_rw [Finset.prod_insert fun h ↦ lt_irrefl a (ha a h), mul_comm (X a _)]
+    exact ((hX a ha').lintegral_mul_le (hm a ha') hP (Finset.measurable_prod _
+      fun j hj ↦ hXm j (has hj) a ha' (ha j hj))).trans (ih (fun k hk ↦ hm k (has hk))
+        (fun k hk ↦ hX k (has hk)) fun j hj k hk ↦ hXm j (has hj) k (has hk))
 
-/-- **Products of sequential conditional e-variables.** For `X k`, `k : Fin K`, a conditional
-e-variable given `m k` such that every earlier factor `X j`, `j < k`, is `m k`-measurable, the
-expectation of the product `∏ k, X k` under each member of the null is at most its mass. -/
-theorem lintegral_prod_le_of_isCondEVar {K : ℕ} {m : Fin K → MeasurableSpace Ω}
-    (hm : ∀ k, m k ≤ mΩ) {X : Fin K → Ω → ℝ≥0∞} (hX : ∀ k, IsCondEVar (X k) (m k) S)
-    (hXm : ∀ j k, j < k → Measurable[m k] (X j)) (hP : P ∈ S) :
-    ∫⁻ ω, ∏ k, X k ω ∂P ≤ P univ := by
-  -- induction on the number `n` of factors already multiplied, the factors `k < n`
-  suffices h : ∀ n (hn : n ≤ K), ∫⁻ ω, ∏ k : Fin n, X (Fin.castLE hn k) ω ∂P ≤ P univ by
-    simpa using h K le_rfl
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    intro hn
-    simp_rw [Fin.prod_univ_castSucc, Fin.castLE_castSucc]
-    exact ((hX _).lintegral_mul_le (hm _) hP (measurable_prod_castLE hn hXm)).trans (ih _)
+/-- **Products of sequential exact conditional e-variables over a finite set.** For `X k`,
+`k ∈ s`, with `s` a finite set of a linear order, an exact conditional e-variable given `m k` such
+that every earlier factor `X j`, `j < k` in `s`, is `m k`-measurable, the expectation of the
+product `∏ k ∈ s, X k` under each member of the null is its mass. -/
+theorem lintegral_finsetProd_eq_of_isExactCondEVar [LinearOrder ι] {s : Finset ι}
+    {m : ι → MeasurableSpace Ω} (hm : ∀ k ∈ s, m k ≤ mΩ) {X : ι → Ω → ℝ≥0∞}
+    (hX : ∀ k ∈ s, IsExactCondEVar (X k) (m k) S)
+    (hXm : ∀ j ∈ s, ∀ k ∈ s, j < k → Measurable[m k] (X j)) (hP : P ∈ S) :
+    ∫⁻ ω, ∏ k ∈ s, X k ω ∂P = P univ := by
+  induction s using Finset.induction_on_max with
+  | empty => simp
+  | insert a s ha ih =>
+    have has : s ⊆ insert a s := Finset.subset_insert a s
+    have ha' : a ∈ insert a s := Finset.mem_insert_self a s
+    simp_rw [Finset.prod_insert fun h ↦ lt_irrefl a (ha a h), mul_comm (X a _)]
+    exact ((hX a ha').lintegral_mul_eq (hm a ha') hP (Finset.measurable_prod _
+      fun j hj ↦ hXm j (has hj) a ha' (ha j hj))).trans (ih (fun k hk ↦ hm k (has hk))
+        (fun k hk ↦ hX k (has hk)) fun j hj k hk ↦ hXm j (has hj) k (has hk))
 
-/-- **Products of sequential exact conditional e-variables.** For `X k`, `k : Fin K`, an exact
+/-- **Products of sequential conditional e-variables.** For `X k`, `k` in a finite linear order, a
 conditional e-variable given `m k` such that every earlier factor `X j`, `j < k`, is
-`m k`-measurable, the expectation of the product `∏ k, X k` under each member of the null is its
-mass. -/
-theorem lintegral_prod_eq_of_isExactCondEVar {K : ℕ} {m : Fin K → MeasurableSpace Ω}
-    (hm : ∀ k, m k ≤ mΩ) {X : Fin K → Ω → ℝ≥0∞} (hX : ∀ k, IsExactCondEVar (X k) (m k) S)
+`m k`-measurable, the expectation of the product `∏ k, X k` under each member of the null is at
+most its mass. -/
+theorem lintegral_prod_le_of_isCondEVar [Fintype ι] [LinearOrder ι] {m : ι → MeasurableSpace Ω}
+    (hm : ∀ k, m k ≤ mΩ) {X : ι → Ω → ℝ≥0∞} (hX : ∀ k, IsCondEVar (X k) (m k) S)
     (hXm : ∀ j k, j < k → Measurable[m k] (X j)) (hP : P ∈ S) :
-    ∫⁻ ω, ∏ k, X k ω ∂P = P univ := by
-  suffices h : ∀ n (hn : n ≤ K), ∫⁻ ω, ∏ k : Fin n, X (Fin.castLE hn k) ω ∂P = P univ by
-    simpa using h K le_rfl
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    intro hn
-    simp_rw [Fin.prod_univ_castSucc, Fin.castLE_castSucc]
-    exact ((hX _).lintegral_mul_eq (hm _) hP (measurable_prod_castLE hn hXm)).trans (ih _)
+    ∫⁻ ω, ∏ k, X k ω ∂P ≤ P univ :=
+  lintegral_finsetProd_le_of_isCondEVar (fun k _ ↦ hm k) (fun k _ ↦ hX k)
+    (fun j _ k _ ↦ hXm j k) hP
+
+/-- **Products of sequential exact conditional e-variables.** For `X k`, `k` in a finite linear
+order, an exact conditional e-variable given `m k` such that every earlier factor `X j`, `j < k`,
+is `m k`-measurable, the expectation of the product `∏ k, X k` under each member of the null is its
+mass. -/
+theorem lintegral_prod_eq_of_isExactCondEVar [Fintype ι] [LinearOrder ι]
+    {m : ι → MeasurableSpace Ω} (hm : ∀ k, m k ≤ mΩ) {X : ι → Ω → ℝ≥0∞}
+    (hX : ∀ k, IsExactCondEVar (X k) (m k) S) (hXm : ∀ j k, j < k → Measurable[m k] (X j))
+    (hP : P ∈ S) :
+    ∫⁻ ω, ∏ k, X k ω ∂P = P univ :=
+  lintegral_finsetProd_eq_of_isExactCondEVar (fun k _ ↦ hm k) (fun k _ ↦ hX k)
+    (fun j _ k _ ↦ hXm j k) hP
 
 end ProbabilityTheory
