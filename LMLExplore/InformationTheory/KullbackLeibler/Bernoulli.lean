@@ -534,8 +534,13 @@ theorem pow_mul_one_sub_pow_le_div_pow_mul_div_pow {k m n : ℕ} (hkm : k + m = 
     (hu : u ∈ Set.Icc 0 1) :
     u ^ k * (1 - u) ^ m ≤ ((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m := by
   subst hkm
-  simpa [Fin.forall_fin_two, hu.1, hu.2] using Real.prod_rpow_le_prod_div_sum_rpow Finset.univ
-    (x := ![(k : ℝ), m]) (u := ![u, 1 - u])
+  have h := Real.prod_rpow_le_prod_div_sum_rpow Finset.univ (x := ![(k : ℝ), m])
+    (u := ![u, 1 - u]) (by simp [Fin.forall_fin_two]) (by simp [Fin.forall_fin_two, hu.1, hu.2])
+    (by simp)
+  simp only [Fin.prod_univ_two, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_fin_one, rpow_natCast] at h
+  push_cast
+  exact h
 
 /-- The maximum likelihood of a sample of `n = k + m` observations with `k` ones and `m` zeros
 against its probability `1 / 2 ^ n` under a fair coin:

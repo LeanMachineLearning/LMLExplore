@@ -8,9 +8,10 @@ module
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
 public import LMLExplore.Algebra.Order.Antidiag.FinsuppEquiv
-public import LMLExplore.Analysis.MeanInequalities
 public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import TauCeti.Probability.Process.EmpiricalMeasure
+
+import LMLExplore.Analysis.MeanInequalities
 
 /-!
 # The method of types and Sanov's bound

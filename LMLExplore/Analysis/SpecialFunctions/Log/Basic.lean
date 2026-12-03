@@ -55,6 +55,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.add_one_mul_log_sub_le_one`: `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for
   `y ≥ 0`.
 * `Real.log_div_le_log_one_div_add_log`: `log (x / δ) ≤ log (1 / δ) + log x` for `δ ∈ (0, 1]`.
+* `Real.log_sub_log_le_log_of_le_mul`: `log a - log b ≤ log M` for `0 < a ≤ M b` and `M > 0`.
 * `Real.natCeil_log_inv_one_sub_add_one_le`: `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))` for
   `0 ≤ γ < 1`.
 * `Real.mul_exp_neg_log_div_le`: `c exp (-log (x / δ)) ≤ δ / n` for `c n ≤ x`, the count of
@@ -460,6 +461,14 @@ theorem log_div_le_log_one_div_add_log (x : ℝ) {δ : ℝ} (hδ : 0 < δ) (hδ1
     exact log_nonneg (one_le_one_div hδ hδ1)
   · rw [log_div hx hδ.ne', one_div, log_inv]
     linarith
+
+/-- If `0 < a ≤ M b` with `M > 0`, then `log a - log b ≤ log M`. -/
+theorem log_sub_log_le_log_of_le_mul {a b M : ℝ} (ha : 0 < a) (hM : 0 < M) (h : a ≤ M * b) :
+    log a - log b ≤ log M := by
+  have hb : 0 < b := pos_of_mul_pos_right (ha.trans_le h) hM.le
+  have := log_le_log ha h
+  rw [log_mul hM.ne' hb.ne'] at this
+  linarith
 
 /-- For `0 ≤ γ < 1`, `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))`. The left-hand side counts the
 levels `0, …, ⌈log (1 - γ)⁻¹⌉₊` of a recursion run for `log (1 - γ)⁻¹` steps, as in the union

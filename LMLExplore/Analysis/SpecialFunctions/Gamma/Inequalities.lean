@@ -46,9 +46,9 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
   `√π / Γ(n + 1 / 2) * ∏ i ∈ s, Γ(N i + 1 / 2) / √π`.
 * **Lemma A.12 of [Ora]**: for `T ≥ 0` and an integer `d ≥ 2`,
   `log (√π Γ(T + d / 2) / (Γ(d / 2) Γ(T + 1 / 2))) ≤
-  (d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2`, from the two previous
-  bounds; and the form `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)` of the case `d = 2`, for `t ≥ 1`, from the
-  upper half of Wendel's inequality.
+  (d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2`, from Lemma A.11
+  and Batir's bound; and the form `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)` of the case `d = 2`, for
+  `t ≥ 1`, from the upper half of Wendel's inequality.
 
 ## Main statements
 

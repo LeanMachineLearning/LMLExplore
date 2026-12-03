@@ -398,8 +398,9 @@ private lemma prod_le_mul_integral_prod_dirichletMeasurePi_half (hu : u ∈ simp
   have h₁ := (Gamma_pos_of_pos (by positivity : (0 : ℝ) < Fintype.card α / 2)).ne'
   have h₂ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + Fintype.card α / 2)).ne'
   have h₃ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + 1 / 2)).ne'
-  simp only [add_comm (1 / 2 : ℝ)]
-  rw [add_comm (n : ℝ) (Fintype.card α / 2)]
+  -- the moment has the Gamma arguments `1 / 2 + typeCount j a` and `k / 2 + n`
+  rw [add_comm (Fintype.card α / 2 : ℝ) (n : ℝ)]
+  simp_rw [add_comm (1 / 2 : ℝ) ((typeCount j _ : ℕ) : ℝ)]
   field_simp
 
 /-- **The universal portfolio with the Dirichlet prior of parameters `1 / 2`** [Ora, Theorem 10.1].
@@ -443,10 +444,8 @@ theorem log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_
     have : (0 : ℝ) < Fintype.card α := by simp [Fintype.card_pos]
     exact div_pos (mul_pos (sqrt_pos.2 pi_pos) (Gamma_pos_of_pos (by positivity)))
       (mul_pos (Gamma_pos_of_pos (by positivity)) (Gamma_pos_of_pos (by positivity)))
-  have hW : 0 < portfolioWealth w x n := pos_of_mul_pos_right (hpos.trans_le h) hM.le
-  have hlog := log_le_log hpos h
-  rw [log_mul hM.ne' hW.ne'] at hlog
-  linarith [log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le (Nat.cast_nonneg (α := ℝ) n) hα]
+  exact (log_sub_log_le_log_of_le_mul hpos hM h).trans
+    (log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le (Nat.cast_nonneg n) hα)
 
 /-- On every Kelly market `j`, the wealth `∏ i, u (j i)` of a portfolio `u` is at most
 `binom(n + k - 1, k - 1)` times the mean of these wealths under the uniform law on the simplex, the
@@ -529,32 +528,14 @@ theorem log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_
   have h := portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one hw hx hu
   have hC : (0 : ℝ) < (n + k - 1).choose (k - 1) := by
     exact_mod_cast Nat.choose_pos (by omega)
-  have hW : 0 < portfolioWealth w x n := pos_of_mul_pos_right (hpos.trans_le h) hC.le
-  have hlog := log_le_log hpos h
-  rw [log_mul hC.ne' hW.ne'] at hlog
-  rcases hk.eq_or_lt with hk1 | hk1
-  · -- one asset: the bound is `0`
-    have h1 : ((n + k - 1).choose (k - 1) : ℝ) = 1 := by rw [← hk1]; simp
-    have h0 : (k : ℝ) - 1 = 0 := by rw [← hk1]; simp
-    rw [h1, log_one, zero_add] at hlog
-    rw [h0, zero_mul]
-    linarith
-  have hk1' : (0 : ℝ) < k - 1 := by
-    have : (1 : ℝ) < k := by exact_mod_cast hk1
-    linarith
-  have hnk : (0 : ℝ) < n + (k - 1) := by positivity
-  -- `binom(n + k - 1, k - 1) ≤ (e (n + k - 1) / (k - 1)) ^ (k - 1)`
-  have hcast : ((k - 1 : ℕ) : ℝ) = k - 1 := by rw [Nat.cast_sub hk, Nat.cast_one]
-  have hcast' : ((n + k - 1 : ℕ) : ℝ) = n + (k - 1) := by
-    rw [Nat.cast_sub (by omega), Nat.cast_add, Nat.cast_one, add_sub_assoc]
-  have hbin := Nat.choose_le_exp_one_mul_div_pow (n + k - 1) (k - 1)
-  rw [hcast'] at hbin
-  have hlogbin : log ((n + k - 1).choose (k - 1)) ≤
-      ((k : ℝ) - 1) * (1 + log (n / ((k : ℝ) - 1) + 1)) := by
-    refine (log_le_log hC hbin).trans_eq ?_
-    rw [log_pow, hcast, mul_div_assoc, log_mul (exp_pos 1).ne' (by positivity)]
-    rw [log_exp, div_add_one hk1'.ne']
-  linarith
+  refine (log_sub_log_le_log_of_le_mul hpos hC h).trans ?_
+  -- `binom(n + k - 1, k - 1) ≤ (e (1 + n / (k - 1))) ^ (k - 1)`
+  have hbin := Nat.choose_add_le_exp_one_mul_one_add_div_pow n (k - 1)
+  rw [← Nat.add_sub_assoc hk, Nat.cast_sub hk, Nat.cast_one] at hbin
+  refine (log_le_log hC hbin).trans_eq ?_
+  have : (0 : ℝ) ≤ k - 1 := sub_nonneg.2 (Nat.one_le_cast.2 hk)
+  rw [log_pow, Nat.cast_sub hk, Nat.cast_one, log_mul (exp_pos 1).ne' (by positivity), log_exp,
+    add_comm 1 (n / ((k : ℝ) - 1)), add_comm 1 (log _)]
 
 end Dirichlet
 
