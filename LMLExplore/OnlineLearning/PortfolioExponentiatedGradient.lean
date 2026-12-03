@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.OnlineLearning.ExponentialWeights
 public import LMLExplore.OnlineLearning.UniversalPortfolio
+import LMLExplore.Analysis.Real.Sqrt
 
 /-!
 # Exponentiated gradient for portfolio selection
@@ -133,40 +134,39 @@ theorem log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone (hη : ∀ t,
       _ = r ^ 2 := by rw [← sum_mul, (mem_simplex_iff.1 hxt).2, one_mul]
 
 /-- **The regret of exponentiated gradient for portfolio selection with a tuned learning rate**
-[Ora, (10.2)]: for at least two assets, a horizon `n > 0` and market vectors with positive
-coordinates whose ratios are at most `r` in the rounds `t < n`, the portfolios
-`x t = softmax (-(η • ∑ s < t, g s))` with the gradients `g s = fun a ↦ -(w s a / (x s ⬝ᵥ w s))`
-and the learning rate `η = √(2 log k / n) / r` satisfy `log W(u) - log W ≤ r √(2 n log k)` against
-every constantly rebalanced portfolio `u`, where `k` is the number of assets. -/
-theorem log_portfolioWealth_sub_log_portfolioWealth_le_sqrt (hk : 1 < Fintype.card α)
-    (hn : 0 < n) (hw : ∀ t < n, ∀ a, 0 < w t a)
+[Ora, (10.2)]: for market vectors with positive coordinates whose ratios are at most `r` in the
+rounds `t < n`, the portfolios `x t = softmax (-(η • ∑ s < t, g s))` with the gradients
+`g s = fun a ↦ -(w s a / (x s ⬝ᵥ w s))` and the learning rate `η = √(2 log k / n) / r` satisfy
+`log W(u) - log W ≤ r √(2 n log k)` against every constantly rebalanced portfolio `u`, where `k` is
+the number of assets. -/
+theorem log_portfolioWealth_sub_log_portfolioWealth_le_sqrt (hw : ∀ t < n, ∀ a, 0 < w t a)
     (hr : ∀ t < n, ∀ a b, w t a ≤ r * w t b)
     (hx : ∀ t < n, x t = softmax (-((√(2 * log (Fintype.card α) / n) / r) •
       ∑ s ∈ range t, fun a ↦ -(w s a / (x s ⬝ᵥ w s)))))
     {u : α → ℝ} (hu : u ∈ simplex α) :
     log (portfolioWealth w (fun _ ↦ u) n) - log (portfolioWealth w x n) ≤
       r * √(2 * n * log (Fintype.card α)) := by
-  have hL : 0 < log (Fintype.card α) := log_pos (by exact_mod_cast hk)
-  obtain ⟨a⟩ : Nonempty α := Fintype.card_pos_iff.1 (by omega)
+  have := nonempty_of_mem_simplex hu
+  obtain ⟨a⟩ := id this
+  -- for `n = 0`, both wealths are `1`
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [portfolioWealth_zero]
   have hr0 : 0 < r := by nlinarith [hr 0 hn a a, hw 0 hn a]
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hs : 0 < √(2 * log (Fintype.card α) / n) := sqrt_pos.2 (by positivity)
+  rcases le_or_gt (Fintype.card α) 1 with hk | hk
+  · -- for a single asset, every portfolio is `fun _ ↦ 1`, so both wealths are equal
+    have := Fintype.card_le_one_iff_subsingleton.1 hk
+    have hk1 : Fintype.card α = 1 := le_antisymm hk Fintype.card_pos
+    rw [portfolioWealth_congr fun t ht ↦ (eq_one_of_mem_simplex hu).trans
+      (eq_one_of_mem_simplex (hx t ht ▸ softmax_mem_simplex _)).symm, hk1]
+    simp
+  have hs : 0 < √(2 * log (Fintype.card α) / n) :=
+    sqrt_pos.2 (div_pos (mul_pos two_pos (log_pos (by exact_mod_cast hk))) (by exact_mod_cast hn))
   have h := log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone
     (η := fun _ ↦ √(2 * log (Fintype.card α) / n) / r) (fun _ ↦ div_pos hs hr0) antitone_const hw
     hr hx hu
   refine h.trans (le_of_eq ?_)
-  -- with `s = √(2 log k / n)`: `n s ^ 2 = 2 log k` and `s √(2 n log k) = 2 log k`
-  generalize hsdef : √(2 * log (Fintype.card α) / n) = s at hs h ⊢
-  have hsq : n * s ^ 2 = 2 * log (Fintype.card α) := by
-    rw [← hsdef, sq_sqrt (by positivity)]
-    field_simp
-  have hprod : √(2 * n * log (Fintype.card α)) = 2 * log (Fintype.card α) / s := by
-    rw [eq_div_iff hs.ne', ← hsdef, ← sqrt_mul (by positivity),
-      show 2 * n * log (Fintype.card α) * (2 * log (Fintype.card α) / n) =
-        (2 * log (Fintype.card α)) ^ 2 by field_simp, sqrt_sq (by positivity)]
-  rw [hprod]
+  rw [← div_sqrt_add_sqrt_mul_div_two (log (Fintype.card α)) (Nat.cast_nonneg n)]
   simp only [sum_const, card_range, nsmul_eq_mul]
   field_simp
-  linear_combination hsq
 
 end LMLExplore.OnlineLearning
