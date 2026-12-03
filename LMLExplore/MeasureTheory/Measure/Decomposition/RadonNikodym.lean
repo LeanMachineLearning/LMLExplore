@@ -37,6 +37,8 @@ members.
   in the measure, below a finite measure.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
   finite measures is the mixture of the densities.
+* `MeasureTheory.Measure.rnDeriv_smul_add_smul_self`: the density of a mixture `a • ν + b • μ` of
+  finite measures with respect to its component `ν` is `a + b * μ.rnDeriv ν`.
 * `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for an almost everywhere finite
   density `f` and `a < 1`, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`,
   the affinity of order `a` between `μ` and a measure with a density with respect to it.
@@ -45,7 +47,9 @@ members.
 
 `rnDeriv_le_of_le_withDensity` is adapted from the lemma of the same name in
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`. `rnDeriv_smul_add_smul_self` generalizes `rnDeriv_midpoint_left`
+of `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
 -/
 
 public section
@@ -104,6 +108,17 @@ theorem rnDeriv_smul_add_smul [IsFiniteMeasure μ] [IsFiniteMeasure ν]
   filter_upwards [rnDeriv_add (a • μ) (b • ν) ξ, rnDeriv_smul_left μ ξ a,
     rnDeriv_smul_left ν ξ b] with x h1 h2 h3
   rw [h1, Pi.add_apply, h2, h3, Pi.add_apply]
+
+/-- The density of a mixture `a • ν + b • μ` of finite measures with respect to its component `ν`,
+for finite weights `a` and `b`, is `ν`-almost everywhere `a + b * μ.rnDeriv ν`. -/
+theorem rnDeriv_smul_add_smul_self [IsFiniteMeasure μ] [IsFiniteMeasure ν] {a b : ℝ≥0∞}
+    (ha : a ≠ ∞) (hb : b ≠ ∞) :
+    (a • ν + b • μ).rnDeriv ν =ᵐ[ν] fun x ↦ a + b * μ.rnDeriv ν x := by
+  have := ν.smul_finite ha
+  have := μ.smul_finite hb
+  filter_upwards [rnDeriv_add (a • ν) (b • μ) ν, rnDeriv_smul_left_of_ne_top ν ν ha,
+    rnDeriv_smul_left_of_ne_top μ ν hb, rnDeriv_self ν] with x h_add h_left h_right h_self
+  simp [h_add, h_left, h_right, h_self]
 
 /-- For a measure `ν = μ.withDensity f` with an almost everywhere finite density and `a < 1`, the
 integral `∫⁻ (dμ/dν) ^ a dν`, the affinity of order `a` between `μ` and `ν`, is

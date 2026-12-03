@@ -17,6 +17,8 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.div_le_inv_mul_of_le_inv`: if `H ≤ a⁻¹`, then `a / b ≤ (H * b)⁻¹`.
 * `ENNReal.le_of_forall_natCast_mul_le_add_mul`: if `m * a ≤ (m + K) * b` for every positive
   integer `m`, then `a ≤ b`.
+* `ENNReal.two_le_add_inv`, `ENNReal.add_inv_eq_two_iff`: `2 ≤ x + x⁻¹`, with equality exactly at
+  `x = 1`.
 -/
 
 public section
@@ -65,5 +67,38 @@ lemma le_of_forall_natCast_mul_le_add_mul {a b : ℝ≥0∞} (K : ℕ)
   _ = (m + 1 : ℕ) * b + K * b := add_mul _ _ _
   _ ≤ (m + 1 : ℕ) * b + (m + 1 : ℕ) * ε := by gcongr
   _ = (m + 1 : ℕ) * (b + ε) := (mul_add _ _ _).symm
+
+/-- `x + x⁻¹ = 2` exactly when `x = 1`, for `x : ℝ≥0∞`. -/
+lemma add_inv_eq_two_iff {x : ℝ≥0∞} : x + x⁻¹ = 2 ↔ x = 1 := by
+  refine ⟨fun h ↦ ?_, fun h ↦ by rw [h, inv_one, one_add_one_eq_two]⟩
+  have h0 : x ≠ 0 := by rintro rfl; simp at h
+  have htop : x ≠ ∞ := by rintro rfl; simp at h
+  have hx : 0 < x.toReal := ENNReal.toReal_pos h0 htop
+  -- in `ℝ`, `x + x⁻¹ = 2` is `(x - 1) ^ 2 = 0`
+  have h' := congrArg ENNReal.toReal h
+  rw [ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv,
+    ENNReal.toReal_ofNat] at h'
+  have h_sq : (x.toReal - 1) ^ 2 = 0 := by
+    field_simp at h'
+    nlinarith [h']
+  rw [← ENNReal.toReal_eq_one_iff, ← sub_eq_zero]
+  exact pow_eq_zero_iff two_ne_zero |>.mp h_sq
+
+/-- `2 ≤ x + x⁻¹` for every `x : ℝ≥0∞`. -/
+lemma two_le_add_inv (x : ℝ≥0∞) : 2 ≤ x + x⁻¹ := by
+  rcases eq_or_ne x 0 with rfl | h0
+  · simp
+  rcases eq_or_ne x ∞ with rfl | htop
+  · simp
+  have hx : 0 < x.toReal := ENNReal.toReal_pos h0 htop
+  -- in `ℝ`, `x + x⁻¹ - 2 = (x - 1) ^ 2 / x`
+  rw [← ENNReal.toReal_le_toReal (by simp) (by simp [htop, h0]),
+    ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv, ENNReal.toReal_ofNat,
+    ← sub_nonneg]
+  have h_eq : x.toReal + x.toReal⁻¹ - 2 = (x.toReal - 1) ^ 2 / x.toReal := by
+    field_simp
+    ring
+  rw [h_eq]
+  positivity
 
 end ENNReal
