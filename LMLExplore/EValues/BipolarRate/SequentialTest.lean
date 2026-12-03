@@ -105,17 +105,13 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
   -- the bet is an `m`-sample e-variable of expected logarithm above `m L`, mixed with a small
   -- constant, with its logarithm truncated above
-  rw [bipolarRate_def] at hL
-  obtain ⟨k, hk⟩ := lt_iSup_iff.1 hL
-  set m := k + 1
-  refine ⟨m, k.succ_ne_zero, ?_⟩
+  obtain ⟨k, Y, hYe, hYL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate hL
+  refine ⟨k + 1, k.succ_ne_zero, ?_⟩
+  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hYL
+  generalize k + 1 = m at Y hYe hYL ⊢
   set μQ := Measure.pi fun _ : Fin m ↦ Q₁
-  have hk' : ((m * L : ℝ) : EReal) < maxLogGrowth Q₁ S₁ m :=
-    (EReal.coe_lt_div_natCast_iff k.succ_pos).1 hk
-  -- an `m`-sample e-variable `Y` with expected logarithm above a real `L' > m L`
-  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hk'
-  rw [maxLogGrowth_def] at hL'2
-  obtain ⟨Y, hYe, hYL⟩ := lt_maxEPower_iff.1 hL'2
+  -- the `m`-sample e-variable `Y` has expected logarithm above a real `L' > m L`
+  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hYL
   rw [EReal.coe_lt_coe_iff] at hL'1
   -- mixed with a constant, at the cost `θ` in expected logarithm
   set θ := (L' - m * L) / 2 with hθ
@@ -142,7 +138,7 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
       ring
     _ < ∫ᵉ x, ENNReal.log (Y x) ∂μQ + ((-θ : ℝ) : EReal) := by
       rw [EReal.coe_add]
-      exact EReal.add_lt_add_right_coe hYL _
+      exact EReal.add_lt_add_right_coe hL'2 _
     _ = ∫ᵉ x, ENNReal.log (Y x) + ((-θ : ℝ) : EReal) ∂μQ := by
       rw [eintegral_add' (f := fun x ↦ ENNReal.log (Y x)) (g := fun _ ↦ ((-θ : ℝ) : EReal))
         (ENNReal.measurable_log.comp hYe.measurable).aemeasurable aemeasurable_const
