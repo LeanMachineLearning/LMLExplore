@@ -381,22 +381,21 @@ private lemma isLittleO_stoppingSlack (K : ℕ) {q : ℝ} (hq : 0 < q) (σ2 L : 
     (fun n : ℕ ↦ ((max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) : ℝ) + 1 +
       (R n + gameSlack K n σ2 L D (F n)) / v +
       C * (B * R n + 2 * optimismSlack K n σ2 L D (F n))) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
-  have hconst (x : ℝ) : (fun _ : ℕ ↦ x) =o[atTop] fun n : ℕ ↦ (n : ℝ) :=
-    (isLittleO_const_id_atTop x).comp_tendsto tendsto_natCast_atTop_atTop
   -- the burn-in `max K ⌈n ^ (1 / (1 + q))⌉` is at most `K + 1 + n ^ (1 / (1 + q)) = o(n)`
   have hburn : (fun n : ℕ ↦ ((max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) : ℝ)) =o[atTop]
       fun n : ℕ ↦ (n : ℝ) := by
     have hpow : (fun n : ℕ ↦ (n : ℝ) ^ (1 + q)⁻¹) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
       simpa only [Real.rpow_one, Function.comp_def] using (TauCeti.isLittleO_rpow_rpow_atTop
         (inv_lt_one_of_one_lt₀ (lt_add_of_pos_right 1 hq))).comp_tendsto tendsto_natCast_atTop_atTop
-    refine IsBigO.trans_isLittleO ?_ ((hconst (K + 1)).add hpow)
+    refine IsBigO.trans_isLittleO ?_ ((Real.isLittleO_const_natCast (K + 1)).add hpow)
     refine IsBigO.of_bound 1 (Eventually.of_forall fun n ↦ ?_)
     have h0 : 0 ≤ (n : ℝ) ^ (1 + q)⁻¹ := Real.rpow_nonneg n.cast_nonneg _
     rw [one_mul, Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (by positivity)]
     push_cast
     exact max_le (by linarith) (by linarith [Nat.ceil_lt_add_one h0])
-  exact ((hburn.add (hconst 1)).add (((hR.add (isLittleO_gameSlack K σ2 L D hF)).const_mul_left
-      v⁻¹).congr_left fun n ↦ by ring)).add
+  exact ((hburn.add (Real.isLittleO_const_natCast 1)).add
+    (((hR.add (isLittleO_gameSlack K σ2 L D hF)).const_mul_left v⁻¹).congr_left
+      fun n ↦ by ring)).add
     (((hR.const_mul_left B).add
       ((isLittleO_optimismSlack K σ2 L D hF).const_mul_left 2)).const_mul_left C)
 

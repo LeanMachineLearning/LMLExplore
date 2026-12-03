@@ -280,9 +280,7 @@ theorem isLittleO_trackingSlack (K : ℕ) {u v : ℕ → ℝ} (hu : u =o[atTop] 
     refine hv.mul_isBigO ((hconst _).add ?_)
     simp_rw [Real.sqrt_mul K.cast_nonneg, ← mul_assoc]
     exact (isBigO_refl _ _).const_mul_left _
-  have h3 : (fun _ : ℕ ↦ z * K) =o[atTop] fun n : ℕ ↦ (n : ℝ) :=
-    (isLittleO_const_id_atTop _).comp_tendsto tendsto_natCast_atTop_atTop
-  simpa only [trackingSlack_def] using (h1.add h2).add h3
+  simpa only [trackingSlack_def] using (h1.add h2).add (Real.isLittleO_const_natCast (z * K))
 
 /-! ### Run lemmas -/
 

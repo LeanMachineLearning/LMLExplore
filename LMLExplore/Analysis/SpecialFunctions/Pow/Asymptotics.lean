@@ -18,19 +18,21 @@ For `t > 0`, the power `x ↦ x ^ t` maps small positive numbers to small positi
 reparametrizes statements that hold for all small enough `δ > 0`, such as the asymptotic bounds of
 fixed-confidence identification at small confidence levels, by the confidence level `δ ^ t`.
 
-Along the natural numbers, constants and `log n` are `o(√n)`, `√n = o(n)`, and a sequence that is
-`o(n)` has a square root that is `o(√n)`. These are the growth rates of the slacks of the sample
-complexity bounds of sequential algorithms, which must be `o(n)` for asymptotic optimality.
+Along the natural numbers, constants are `o(n)`, constants and `log n` are `o(√n)`, `√n = o(n)`,
+and for a sequence `f n = o(n)` and constants `c` and `d`, `c √(d f n) = o(√n)`. These are the
+growth rates of the slacks of the sample complexity bounds of sequential algorithms, which must be
+`o(n)` for asymptotic optimality.
 
 ## Main statements
 
 * `Real.tendsto_rpow_nhdsGT_zero`: for `t > 0`, `x ^ t → 0⁺` as `x → 0⁺`.
 * `Real.eventually_le_mul_ofReal_log_of_rpow_inv`: bounds `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for
   every `c' > t` and `s > 1` give `f δ ≤ c log (1 / δ)` for every `c > t`.
+* `Real.isLittleO_const_natCast`: constants are `o(n)`.
 * `Real.isLittleO_const_sqrt_natCast`, `Real.isLittleO_log_natCast_sqrt_natCast`: constants and
   `log n` are `o(√n)`.
 * `Real.isLittleO_sqrt_natCast_natCast`: `√n = o(n)`.
-* `Real.isLittleO_sqrt_sqrt_natCast`: if `f n = o(n)`, then `√(f n) = o(√n)`.
+* `Real.isLittleO_mul_sqrt_mul_sqrt_natCast`: if `f n = o(n)`, then `c √(d f n) = o(√n)`.
 -/
 
 public section
@@ -86,6 +88,11 @@ lemma eventually_le_mul_ofReal_log_of_rpow_inv {f : ℝ → ℝ≥0∞} {t : ℝ
 
 /-! ### Powers of the natural numbers at infinity -/
 
+/-- Constants are `o(n)` along the natural numbers. -/
+theorem isLittleO_const_natCast (c : ℝ) :
+    (fun _ : ℕ ↦ c) =o[atTop] fun n : ℕ ↦ (n : ℝ) :=
+  (isLittleO_const_id_atTop c).comp_tendsto tendsto_natCast_atTop_atTop
+
 /-- Constants are `o(√n)` along the natural numbers. -/
 theorem isLittleO_const_sqrt_natCast (c : ℝ) :
     (fun _ : ℕ ↦ c) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
@@ -104,9 +111,10 @@ theorem isLittleO_sqrt_natCast_natCast :
   simpa only [sqrt_eq_rpow, rpow_one, Function.comp_def] using
     (TauCeti.isLittleO_rpow_rpow_atTop one_half_lt_one).comp_tendsto tendsto_natCast_atTop_atTop
 
-/-- If `f n = o(n)` along the natural numbers, then `√(f n) = o(√n)`. -/
-theorem isLittleO_sqrt_sqrt_natCast {f : ℕ → ℝ} (hf : f =o[atTop] fun n : ℕ ↦ (n : ℝ)) :
-    (fun n ↦ √(f n)) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
-  hf.sqrt (Eventually.of_forall fun n ↦ n.cast_nonneg)
+/-- If `f n = o(n)` along the natural numbers, then `c √(d f n) = o(√n)` for all constants `c`
+and `d`. -/
+theorem isLittleO_mul_sqrt_mul_sqrt_natCast {f : ℕ → ℝ} (hf : f =o[atTop] fun n : ℕ ↦ (n : ℝ))
+    (c d : ℝ) : (fun n ↦ c * √(d * f n)) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
+  ((hf.const_mul_left d).sqrt (.of_forall fun n ↦ n.cast_nonneg)).const_mul_left c
 
 end Real

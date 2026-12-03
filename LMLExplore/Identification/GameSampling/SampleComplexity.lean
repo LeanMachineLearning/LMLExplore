@@ -257,16 +257,15 @@ theorem isLittleO_optimismSlack (K : ℕ) (σ2 L : ℝ≥0) (D : ℝ) {F : ℕ �
     (hF : F =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
     (fun n ↦ optimismSlack K n σ2 L D (F n)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
   simpa only [optimismSlack_def] using isLittleO_trackingSlack K hF
-    ((Real.isLittleO_sqrt_sqrt_natCast
-      ((hF.trans Real.isLittleO_sqrt_natCast_natCast).const_mul_left (2 * σ2))).const_mul_left L) D
+    (Real.isLittleO_mul_sqrt_mul_sqrt_natCast (hF.trans Real.isLittleO_sqrt_natCast_natCast) _ _) D
 
 /-- The slack of the generalized likelihood ratio of the correct answer is `o(n)` for exploration
 bonuses `F n / N_a` with `F n = o(√n)`. -/
 theorem isLittleO_gameSlack (K : ℕ) (σ2 L : ℝ≥0) (D : ℝ) {F : ℕ → ℝ}
     (hF : F =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
     (fun n ↦ gameSlack K n σ2 L D (F n)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
-  have hv := (Real.isLittleO_sqrt_sqrt_natCast
-    ((hF.trans Real.isLittleO_sqrt_natCast_natCast).const_mul_left (2 * σ2))).const_mul_left L
+  have hv := Real.isLittleO_mul_sqrt_mul_sqrt_natCast
+    (hF.trans Real.isLittleO_sqrt_natCast_natCast) L (2 * σ2)
   have h1 : (fun n ↦ L * √(2 * σ2 * F n) * √(K * n : ℝ)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
     have hsq : (fun n : ℕ ↦ √(n : ℝ) * (√K * √(n : ℝ))) = fun n : ℕ ↦ √K * (n : ℝ) := by
       ext n
@@ -275,9 +274,7 @@ theorem isLittleO_gameSlack (K : ℕ) (σ2 L : ℝ≥0) (D : ℝ) {F : ℕ → �
     refine (hv.mul_isBigO (isBigO_refl (fun n : ℕ ↦ √K * √(n : ℝ)) atTop)).trans_isBigO ?_
     rw [hsq]
     exact (isBigO_refl _ _).const_mul_left _
-  have h2 : (fun _ : ℕ ↦ ((K : ℝ) - 1) * K * D) =o[atTop] fun n : ℕ ↦ (n : ℝ) :=
-    (isLittleO_const_id_atTop _).comp_tendsto tendsto_natCast_atTop_atTop
-  simpa only [gameSlack_def] using ((h1.add h2).add
+  simpa only [gameSlack_def] using ((h1.add (Real.isLittleO_const_natCast _)).add
     (isLittleO_trackingSlack K (isLittleO_zero _ _) hv _)).add (isLittleO_optimismSlack K σ2 L D hF)
 
 end Asymptotics
