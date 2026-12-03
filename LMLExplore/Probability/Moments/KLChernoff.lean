@@ -309,9 +309,9 @@ private lemma div_eight_le_klBerReal_div_two_min (hm : m ∈ Set.Icc 0 1) :
     -- `d(m / 2, m) ≥ (m / 2) (1 - log 2)` and `log 2 ≤ 3 / 4`
     have hlog : log 2 ≤ 3 / 4 := (log_le_iff_le_exp two_pos).2
       (le_trans (by norm_num) (quadratic_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 4)))
-    have h := mul_log_div_add_sub_le_klBerReal (by linarith [hm.2] : m / 2 ≤ 1)
+    have h := mul_klFun_div_le_klBerReal (by linarith [hm.2] : m / 2 ≤ 1) hm0.ne'
       (by linarith : m < 1)
-    rw [div_div_cancel_left₀ hm0.ne', log_inv] at h
+    rw [div_div_cancel_left₀ hm0.ne', klFun_apply, log_inv] at h
     nlinarith
   · -- Pinsker's inequality: `d(m / 2, 3 / 4) ≥ 2 (3 / 4 - m / 2) ^ 2 ≥ 1 / 8`
     rw [min_eq_right hm34.le]

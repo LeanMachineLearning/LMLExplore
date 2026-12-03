@@ -72,8 +72,6 @@ smallest `q ∈ [0, p]` with `d(p, q) ≤ c`; together they are the confidence b
   inequality `2 (p - q)² ≤ d(p, q)` for `p, q ∈ [0, 1]`.
 * `LMLExplore.klBer_le_ofReal_sq_sub_div`, `LMLExplore.klBerReal_le_sq_sub_div`: the reverse
   bound `d(p, q) ≤ (p - q)² / (q (1 - q))` for `p ∈ [0, 1]` and `q ∈ (0, 1)`.
-* `LMLExplore.mul_log_div_add_sub_le_klBerReal`: the lower bound `p log (p / q) + q - p ≤ d(p, q)`
-  by the relative entropy of the Poisson laws, for `p ≤ 1` and `q < 1`.
 * `LMLExplore.klBerReal_one_div_two_add_le`: the reverse bound near `1 / 2`,
   `d(1 / 2 + x, 1 / 2) ≤ 2 x² + 8 x⁴ / 3` for `8 x² ≤ 1`, matching Pinsker's inequality to second
   order.
@@ -380,20 +378,6 @@ theorem klBer_le_ofReal_sq_sub_div (hp : p ∈ Set.Icc 0 1) (hq : q ∈ Set.Ioo 
     klBer p q ≤ ENNReal.ofReal ((p - q) ^ 2 / (q * (1 - q))) := by
   rw [klBer_eq_ofReal_klBerReal hp (Set.Ioo_subset_Icc_self hq) (klBer_ne_top hq)]
   exact ENNReal.ofReal_le_ofReal (klBerReal_le_sq_sub_div hp hq)
-
-/-- The binary relative entropy is at least the relative entropy of the Poisson laws of means `p`
-and `q`: for `p ≤ 1` and `q < 1`, `p log (p / q) + q - p ≤ klBerReal p q`. -/
-theorem mul_log_div_add_sub_le_klBerReal (hp : p ≤ 1) (hq : q < 1) :
-    p * log (p / q) + (q - p) ≤ klBerReal p q := by
-  rw [klBerReal_apply]
-  gcongr
-  rcases hp.eq_or_lt with rfl | hp
-  · simp [hq.le]
-  -- `log x ≥ 1 - 1 / x` at `x = (1 - p) / (1 - q)`
-  have h := one_sub_inv_le_log_of_pos (x := (1 - p) / (1 - q)) (by bound)
-  rw [inv_div] at h
-  calc q - p = (1 - p) * (1 - (1 - q) / (1 - p)) := by field_simp; ring
-    _ ≤ _ := by gcongr
 
 section NearOneHalf
 
