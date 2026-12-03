@@ -10,7 +10,7 @@ public import LMLExplore.Analysis.Matrix.DesignMatrix
 public import LMLExplore.Analysis.SpecialFunctions.Gaussian.QuadraticForm
 public import LMLExplore.Probability.Martingale.Mixture
 public import LMLExplore.Probability.Martingale.SubGaussian
-public import LMLExplore.Probability.Martingale.Ville
+public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 
 import TauCeti.Analysis.Matrix.EuclideanLin
