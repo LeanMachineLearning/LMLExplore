@@ -6,6 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.OnlineLearning.AggregatingAlgorithm
+public import LMLExplore.Probability.Distributions.Dirichlet
+import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
+import LMLExplore.Data.Nat.Choose.Bounds
+import LMLExplore.InformationTheory.MethodOfTypes
 import LMLExplore.MeasureTheory.Function.LocallyIntegrable
 import LMLExplore.MeasureTheory.SpecificCodomains.Pi
 
@@ -30,6 +34,17 @@ wealths as sums over the sequences `j : Fin n → α` of assets, the ratio of th
 that of the universal portfolio is at most the largest of the ratios
 `∏ i, u (j i) / ∫ ∏ i, y (j i) dF(y)` [Ora, Lemma 10.6]: these are the ratios of the wealths on
 the *Kelly markets* `w i = Pi.single (j i) 1`, which are therefore the worst markets.
+
+For the Dirichlet prior of parameters `1 / 2` and for the uniform prior on the simplex of `k`
+assets, the ratio on a Kelly market is bounded through the method of types: the wealth
+`∏ i, u (j i)` of `u` on the market `j` is at most `∏ a, (N a / n) ^ N a`, where `N a` is the number
+of rounds whose asset is `a` [Ora, Lemma 10.3], and the mean `∫ ∏ i, y (j i) dF(y)` is a moment of
+the Dirichlet law. With the vertex lemma for the Dirichlet prior and the multinomial bound for the
+uniform prior, this gives [Ora, Theorem 10.1]: the wealth of every constantly rebalanced portfolio
+is at most `√π Γ(n + k / 2) / (Γ(k / 2) Γ(n + 1 / 2))`, respectively `binom(n + k - 1, k - 1)`,
+times that of the universal portfolio, and the regret is at most
+`(k - 1) / 2 * log (n / ((k - 1) / 2) + 1) + k / 2 - 1 + log (π / 2) / 2`, respectively
+`(k - 1) * (log (n / (k - 1) + 1) + 1)`.
 
 The universal portfolio is an instance of the Aggregating Algorithm
 (`LMLExplore.OnlineLearning.AggregatingAlgorithm`) with the log loss, the mean as substitution
@@ -56,6 +71,13 @@ proved directly from the definition of the plays, and hold without this positivi
 * `portfolioWealth_const_div_portfolioWealth_le_iSup`: [Ora, Lemma 10.6] the ratio of the wealth of
   a constantly rebalanced portfolio to that of the universal portfolio is at most the largest of the
   ratios of their wealths on the Kelly markets.
+* `portfolioWealth_const_le_mul_portfolioWealth_dirichletMeasurePi_half`,
+  `log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_half`:
+  [Ora, Theorem 10.1] for the Dirichlet prior of parameters `1 / 2`, with `k ≥ 2` assets for the
+  second.
+* `portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one`,
+  `log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_one`:
+  [Ora, Theorem 10.1] for the uniform prior.
 * `OnlineLearner.run_universalPortfolio`, `OnlineLearner.run_universalPortfolio_mem_simplex`,
   `OnlineLearner.portfolioWealth_run_universalPortfolio`: the plays of the learner, which are
   portfolios, and its wealth.
@@ -70,6 +92,11 @@ ambient space. The ratio of [Ora, Lemma 10.6] is over the sequences `j` of asset
 `∫ ∏ i, y (j i) dF(y)` is positive, which holds for the Dirichlet and uniform priors of
 [Ora, Theorem 10.1]; the multiplicative form needs no such assumption. In multiplicative form, the
 mediant inequality [Ora, Lemma 10.5] of the proof of [Ora] becomes `Finset.sum_le_sum`.
+
+The regret of [Ora, Theorem 10.1] is a supremum over the portfolios `u` of
+`log W_n(u) - log W_n` with `log 0 = -∞`. With the real logarithm, the bounds are stated for each
+portfolio `u` of positive wealth `W_n(u)`, and the multiplicative bounds hold for every `u`. The
+uniform prior is the Dirichlet law `LMLExplore.dirichletMeasurePi` of parameters `1`.
 
 ## References
 
@@ -339,5 +366,177 @@ lemma run_aggregating_id_eq_run_universalPortfolio (c : ℕ → C)
   rw [hu, div_eq_inv_mul, smul_smul]
 
 end OnlineLearner
+
+/-! ### The regret of the universal portfolio with Dirichlet priors -/
+
+section Dirichlet
+
+open scoped Nat
+
+/-- On every Kelly market `j`, the wealth `∏ i, u (j i)` of a portfolio `u` is at most
+`√π Γ(n + k / 2) / (Γ(k / 2) Γ(n + 1 / 2))` times the mean of these wealths under the Dirichlet law
+of parameters `1 / 2`, where `k` is the number of assets. -/
+private lemma prod_le_mul_integral_prod_dirichletMeasurePi_half (hu : u ∈ simplex α)
+    (j : Fin n → α) :
+    ∏ i, u (j i) ≤ √π * Gamma (n + Fintype.card α / 2) /
+        (Gamma (Fintype.card α / 2) * Gamma (n + 1 / 2)) *
+      ∫ y, ∏ i, y (j i) ∂dirichletMeasurePi fun _ : α ↦ (1 / 2 : ℝ) := by
+  classical
+  have := nonempty_of_mem_simplex hu
+  have hN : ∑ a, (typeCount j a : ℝ) = n := by rw [← Nat.cast_sum, sum_typeCount]
+  -- the method of types
+  refine (prod_apply_le_prod_typeCount_div_pow (mem_simplex_iff.1 hu).1
+    (mem_simplex_iff.1 hu).2.le j).trans ?_
+  -- the mean of the wealths on the Kelly market `j` is a moment of the Dirichlet law
+  simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
+  rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_half_pos) (typeCount j), hN]
+  simp only [sum_const, card_univ, nsmul_eq_mul, mul_one_div, Gamma_one_half_eq]
+  -- the vertex lemma
+  have hv := prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div univ (typeCount j)
+  rw [sum_typeCount] at hv
+  refine hv.trans (le_of_eq ?_)
+  have h₁ := (Gamma_pos_of_pos (by positivity : (0 : ℝ) < Fintype.card α / 2)).ne'
+  have h₂ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + Fintype.card α / 2)).ne'
+  have h₃ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + 1 / 2)).ne'
+  -- the moment has the Gamma arguments `1 / 2 + typeCount j a` and `k / 2 + n`
+  rw [add_comm (Fintype.card α / 2 : ℝ) (n : ℝ)]
+  simp_rw [add_comm (1 / 2 : ℝ) ((typeCount j _ : ℕ) : ℝ)]
+  field_simp
+
+/-- **The universal portfolio with the Dirichlet prior of parameters `1 / 2`** [Ora, Theorem 10.1].
+Let the market vectors `w t` be nonnegative, and let each portfolio `x t` be the mean of the
+constantly rebalanced portfolios weighted by their wealth after `t` rounds under the Dirichlet law
+of parameters `1 / 2` on `k` assets. Then the wealth of every constantly rebalanced portfolio `u`
+is at most `√π Γ(n + k / 2) / (Γ(k / 2) Γ(n + 1 / 2))` times the wealth of the portfolios `x t`
+after `n` rounds. -/
+theorem portfolioWealth_const_le_mul_portfolioWealth_dirichletMeasurePi_half
+    (hw : ∀ t < n, 0 ≤ w t)
+    (hx : ∀ t < n, x t =
+      (∫ u, portfolioWealth w (fun _ ↦ u) t ∂dirichletMeasurePi fun _ ↦ (1 / 2 : ℝ))⁻¹ •
+        ∫ u, portfolioWealth w (fun _ ↦ u) t • u ∂dirichletMeasurePi fun _ ↦ (1 / 2 : ℝ))
+    (hu : u ∈ simplex α) :
+    portfolioWealth w (fun _ ↦ u) n ≤ √π * Gamma (n + Fintype.card α / 2) /
+      (Gamma (Fintype.card α / 2) * Gamma (n + 1 / 2)) * portfolioWealth w x n := by
+  have := nonempty_of_mem_simplex hu
+  have := isProbabilityMeasure_dirichletMeasurePi (ι := α) fun _ ↦ one_half_pos
+  exact portfolioWealth_const_le_mul_portfolioWealth (ae_mem_simplex_dirichletMeasurePi _) hw hx
+    (prod_le_mul_integral_prod_dirichletMeasurePi_half hu)
+
+/-- **The regret of the universal portfolio with the Dirichlet prior of parameters `1 / 2`**
+[Ora, Theorem 10.1]. Under the hypotheses of
+`portfolioWealth_const_le_mul_portfolioWealth_dirichletMeasurePi_half`, with `k ≥ 2` assets, for
+every constantly rebalanced portfolio `u` of positive wealth,
+`log W_n(u) - log W_n ≤ (k - 1) / 2 * log (n / ((k - 1) / 2) + 1) + k / 2 - 1 + log (π / 2) / 2`,
+where `W_n` is the wealth of the portfolios `x t` after `n` rounds. -/
+theorem log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_half
+    (hα : 2 ≤ Fintype.card α) (hw : ∀ t < n, 0 ≤ w t)
+    (hx : ∀ t < n, x t =
+      (∫ u, portfolioWealth w (fun _ ↦ u) t ∂dirichletMeasurePi fun _ ↦ (1 / 2 : ℝ))⁻¹ •
+        ∫ u, portfolioWealth w (fun _ ↦ u) t • u ∂dirichletMeasurePi fun _ ↦ (1 / 2 : ℝ))
+    (hu : u ∈ simplex α) (hpos : 0 < portfolioWealth w (fun _ ↦ u) n) :
+    log (portfolioWealth w (fun _ ↦ u) n) - log (portfolioWealth w x n) ≤
+      (Fintype.card α - 1) / 2 * log (n / ((Fintype.card α - 1) / 2) + 1) +
+        Fintype.card α / 2 - 1 + log (π / 2) / 2 := by
+  have := nonempty_of_mem_simplex hu
+  have h := portfolioWealth_const_le_mul_portfolioWealth_dirichletMeasurePi_half hw hx hu
+  have hM : 0 < √π * Gamma (n + Fintype.card α / 2) /
+      (Gamma (Fintype.card α / 2) * Gamma (n + 1 / 2)) := by
+    have : (0 : ℝ) < Fintype.card α := by simp [Fintype.card_pos]
+    exact div_pos (mul_pos (sqrt_pos.2 pi_pos) (Gamma_pos_of_pos (by positivity)))
+      (mul_pos (Gamma_pos_of_pos (by positivity)) (Gamma_pos_of_pos (by positivity)))
+  exact (log_sub_log_le_log_of_le_mul hpos hM h).trans
+    (log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le (Nat.cast_nonneg n) hα)
+
+/-- On every Kelly market `j`, the wealth `∏ i, u (j i)` of a portfolio `u` is at most
+`binom(n + k - 1, k - 1)` times the mean of these wealths under the uniform law on the simplex, the
+Dirichlet law of parameters `1`, where `k` is the number of assets. -/
+private lemma prod_le_choose_mul_integral_prod_dirichletMeasurePi_one (hu : u ∈ simplex α)
+    (j : Fin n → α) :
+    ∏ i, u (j i) ≤ ((n + Fintype.card α - 1).choose (Fintype.card α - 1) : ℝ) *
+      ∫ y, ∏ i, y (j i) ∂dirichletMeasurePi fun _ : α ↦ (1 : ℝ) := by
+  classical
+  have := nonempty_of_mem_simplex hu
+  set k := Fintype.card α
+  have hk : 1 ≤ k := Fintype.card_pos
+  -- the method of types
+  refine (prod_apply_le_prod_typeCount_div_pow (mem_simplex_iff.1 hu).1
+    (mem_simplex_iff.1 hu).2.le j).trans ?_
+  -- the mean of the wealths on the Kelly market `j` is a moment of the Dirichlet law, which is
+  -- `(k - 1)! ∏ a, (typeCount j a)! / (n + k - 1)!`
+  simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
+  rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_pos) (typeCount j)]
+  have hG (m : ℕ) : Gamma ((m : ℝ) + 1) = m ! := Gamma_nat_eq_factorial m
+  have hk' : (∑ _a : α, (1 : ℝ)) = ((k - 1 : ℕ) : ℝ) + 1 := by
+    rw [Nat.cast_sub hk]
+    simp [k]
+  have hkn : ((k - 1 : ℕ) : ℝ) + 1 + ∑ a, (typeCount j a : ℝ) = ((n + k - 1 : ℕ) : ℝ) + 1 := by
+    rw [← Nat.cast_sum, sum_typeCount, Nat.cast_sub hk, Nat.cast_sub (by omega)]
+    push_cast
+    ring
+  rw [hk', hkn, hG, hG]
+  simp only [add_comm (1 : ℝ), hG, Gamma_one, div_one]
+  -- the multinomial bound
+  have hm := Nat.prod_div_pow_le_prod_factorial_div (R := ℝ) univ (typeCount j)
+  rw [sum_typeCount] at hm
+  refine hm.trans (le_of_eq ?_)
+  have hc := Nat.choose_mul_factorial_mul_factorial (show k - 1 ≤ n + k - 1 by omega)
+  rw [show n + k - 1 - (k - 1) = n by omega] at hc
+  have hc' : ((n + k - 1).choose (k - 1) : ℝ) * (k - 1)! * n ! = (n + k - 1)! := by
+    exact_mod_cast hc
+  have h₁ : ((n + k - 1)! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
+  have h₂ : (n ! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
+  have h₃ : ((n + k - 1).choose (k - 1) : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.2 (Nat.choose_pos (by omega)).ne'
+  rw [← hc']
+  field_simp
+
+/-- **The universal portfolio with the uniform prior** [Ora, Theorem 10.1]. Let the market vectors
+`w t` be nonnegative, and let each portfolio `x t` be the mean of the constantly rebalanced
+portfolios weighted by their wealth after `t` rounds under the uniform law on the simplex of `k`
+assets, the Dirichlet law of parameters `1`. Then the wealth of every constantly rebalanced
+portfolio `u` is at most `binom(n + k - 1, k - 1)` times the wealth of the portfolios `x t` after
+`n` rounds. -/
+theorem portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one
+    (hw : ∀ t < n, 0 ≤ w t)
+    (hx : ∀ t < n, x t =
+      (∫ u, portfolioWealth w (fun _ ↦ u) t ∂dirichletMeasurePi fun _ ↦ (1 : ℝ))⁻¹ •
+        ∫ u, portfolioWealth w (fun _ ↦ u) t • u ∂dirichletMeasurePi fun _ ↦ (1 : ℝ))
+    (hu : u ∈ simplex α) :
+    portfolioWealth w (fun _ ↦ u) n ≤
+      ((n + Fintype.card α - 1).choose (Fintype.card α - 1) : ℝ) * portfolioWealth w x n := by
+  have := nonempty_of_mem_simplex hu
+  have := isProbabilityMeasure_dirichletMeasurePi (ι := α) fun _ ↦ one_pos
+  exact portfolioWealth_const_le_mul_portfolioWealth (ae_mem_simplex_dirichletMeasurePi _) hw hx
+    (prod_le_choose_mul_integral_prod_dirichletMeasurePi_one hu)
+
+/-- **The regret of the universal portfolio with the uniform prior** [Ora, Theorem 10.1]. Under the
+hypotheses of `portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one`, with
+`k` assets, for every constantly rebalanced portfolio `u` of positive wealth,
+`log W_n(u) - log W_n ≤ (k - 1) * (log (n / (k - 1) + 1) + 1)`, where `W_n` is the wealth of the
+portfolios `x t` after `n` rounds. -/
+theorem log_portfolioWealth_const_sub_log_portfolioWealth_le_dirichletMeasurePi_one
+    (hw : ∀ t < n, 0 ≤ w t)
+    (hx : ∀ t < n, x t =
+      (∫ u, portfolioWealth w (fun _ ↦ u) t ∂dirichletMeasurePi fun _ ↦ (1 : ℝ))⁻¹ •
+        ∫ u, portfolioWealth w (fun _ ↦ u) t • u ∂dirichletMeasurePi fun _ ↦ (1 : ℝ))
+    (hu : u ∈ simplex α) (hpos : 0 < portfolioWealth w (fun _ ↦ u) n) :
+    log (portfolioWealth w (fun _ ↦ u) n) - log (portfolioWealth w x n) ≤
+      (Fintype.card α - 1) * (log (n / (Fintype.card α - 1) + 1) + 1) := by
+  have := nonempty_of_mem_simplex hu
+  set k := Fintype.card α
+  have hk : 1 ≤ k := Fintype.card_pos
+  have h := portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one hw hx hu
+  have hC : (0 : ℝ) < (n + k - 1).choose (k - 1) := by
+    exact_mod_cast Nat.choose_pos (by omega)
+  refine (log_sub_log_le_log_of_le_mul hpos hC h).trans ?_
+  -- `binom(n + k - 1, k - 1) ≤ (e (1 + n / (k - 1))) ^ (k - 1)`
+  have hbin := Nat.choose_add_le_exp_one_mul_one_add_div_pow n (k - 1)
+  rw [← Nat.add_sub_assoc hk, Nat.cast_sub hk, Nat.cast_one] at hbin
+  refine (log_le_log hC hbin).trans_eq ?_
+  have : (0 : ℝ) ≤ k - 1 := sub_nonneg.2 (Nat.one_le_cast.2 hk)
+  rw [log_pow, Nat.cast_sub hk, Nat.cast_one, log_mul (exp_pos 1).ne' (by positivity), log_exp,
+    add_comm 1 (n / ((k : ℝ) - 1)), add_comm 1 (log _)]
+
+end Dirichlet
 
 end LMLExplore.OnlineLearning

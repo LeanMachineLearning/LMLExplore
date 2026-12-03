@@ -17,6 +17,7 @@ public import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.D
 public import TauCeti.InformationTheory.KullbackLeibler.Variational
 import Mathlib.Analysis.Complex.ExponentialBounds
 import LMLExplore.Analysis.Calculus.MeanValue
+import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Statlib.Divergence.KullbackLeibler.Basic
@@ -532,31 +533,14 @@ for every `u ∈ [0, 1]` and `n = k + m`. -/
 theorem pow_mul_one_sub_pow_le_div_pow_mul_div_pow {k m n : ℕ} (hkm : k + m = n) {u : ℝ}
     (hu : u ∈ Set.Icc 0 1) :
     u ^ k * (1 - u) ^ m ≤ ((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · obtain ⟨rfl, rfl⟩ : k = 0 ∧ m = 0 := by omega
-    simp
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hkm' : (k : ℝ) + m = n := by exact_mod_cast hkm
-  have hR := div_pow_mul_div_pow_pos k m hn
-  -- at `u = 0` or `u = 1` the likelihood is `0` unless the sample is constant, where both are `1`
-  rcases hu.1.eq_or_lt with rfl | hu0
-  · rcases Nat.eq_zero_or_pos k with rfl | hk
-    · obtain rfl : m = n := by omega
-      simp [div_self hn'.ne']
-    · simp [zero_pow hk.ne', hR.le]
-  rcases hu.2.eq_or_lt with rfl | hu1
-  · rcases Nat.eq_zero_or_pos m with rfl | hm
-    · obtain rfl : k = n := by omega
-      simp [div_self hn'.ne']
-    · simp [zero_pow hm.ne', hR.le]
-  -- for `u ∈ (0, 1)`, the ratio of the two likelihoods is `exp (n d(k / n, u)) ≥ 1`
-  have hkn : (k : ℝ) / n ∈ Set.Icc 0 1 :=
-    unitInterval.div_mem (Nat.cast_nonneg _) hn'.le (by exact_mod_cast (by omega : k ≤ n))
-  have hq : 0 < u ^ k * (1 - u) ^ m := mul_pos (pow_pos hu0 _) (pow_pos (sub_pos.2 hu1) _)
-  have hlog : 0 ≤ log (((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m / (u ^ k * (1 - u) ^ m)) := by
-    rw [← mul_klBerReal_div_eq_log hkm hn ⟨hu0, hu1⟩]
-    exact mul_nonneg hn'.le (klBerReal_nonneg_of_klBer_ne_top hkn hu (klBer_ne_top ⟨hu0, hu1⟩))
-  rwa [log_nonneg_iff (div_pos hR hq), one_le_div hq] at hlog
+  subst hkm
+  have h := Real.prod_rpow_le_prod_div_sum_rpow Finset.univ (x := ![(k : ℝ), m])
+    (u := ![u, 1 - u]) (by simp [Fin.forall_fin_two]) (by simp [Fin.forall_fin_two, hu.1, hu.2])
+    (by simp)
+  simp only [Fin.prod_univ_two, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_fin_one, rpow_natCast] at h
+  push_cast
+  exact h
 
 /-- The maximum likelihood of a sample of `n = k + m` observations with `k` ones and `m` zeros
 against its probability `1 / 2 ^ n` under a fair coin:

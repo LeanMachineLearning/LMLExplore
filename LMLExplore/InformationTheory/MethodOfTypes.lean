@@ -11,6 +11,8 @@ public import LMLExplore.Algebra.Order.Antidiag.FinsuppEquiv
 public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import TauCeti.Probability.Process.EmpiricalMeasure
 
+import LMLExplore.Analysis.MeanInequalities
+
 /-!
 # The method of types and Sanov's bound
 
@@ -28,6 +30,9 @@ Let `X : Fin n → Ω → α` be independent with law `ν`, and `p̂ₙ` be the 
 
 ## Main statements
 
+* `LMLExplore.prod_apply_le_prod_typeCount_div_pow`: the probability `∏ k, u (x k)` of a sequence
+  under the independent draws from `u` is at most its probability under its type, the case of counts
+  of [Ora, Lemma 10.3].
 * `LMLExplore.card_image_typeCount_le`: there are at most `(n + 1) ^ (m - 1)` types of sequences
   of length `n`, hence at most `(n + 1) ^ m`.
 * `LMLExplore.measure_typeCount_eq_le`: the type class of `x` has probability at most
@@ -44,6 +49,8 @@ Let `X : Fin n → Ω → α` be independent with law `ν`, and `p̂ₙ` be the 
 * [CT] T. M. Cover and J. A. Thomas, *Elements of Information Theory*, 2nd ed., Wiley, 2006.
 * [EV26] A. Essakine and C. Vernade, *Tight sample complexity bounds for entropic best policy
   identification*, COLT 2026, arXiv:2605.13717.
+* [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
+  arXiv:1912.13213v10, 2026.
 
 The method-of-types bounds are adapted from the formalization Essakine2026Tight
 (`github.com/RemyDegenne/Essakine2026Tight`, file
@@ -95,6 +102,19 @@ lemma prod_comp_eq_prod_pow_typeCount [Fintype α] {M : Type*} [CommMonoid M] (f
   rw [← prod_fiberwise' univ x f]
   refine prod_congr rfl fun a _ ↦ ?_
   rw [prod_const, typeCount_def]
+
+/-- **The probability of a sequence is at most that under its type**, the case of counts of
+[Ora, Lemma 10.3]: for
+nonnegative `u` with `∑ a, u a ≤ 1`, the probability `∏ k, u (x k)` of a sequence `x` of length `n`
+under the independent draws from `u` is at most `∏ a, (typeCount x a / n) ^ typeCount x a`, its
+probability under the independent draws from its empirical frequencies. -/
+lemma prod_apply_le_prod_typeCount_div_pow [Fintype α] {u : α → ℝ} (hu : ∀ a, 0 ≤ u a)
+    (hsum : ∑ a, u a ≤ 1) (x : Fin n → α) :
+    ∏ k, u (x k) ≤ ∏ a, ((typeCount x a : ℝ) / n) ^ typeCount x a := by
+  have h := Real.prod_rpow_le_prod_div_sum_rpow univ (x := fun a ↦ (typeCount x a : ℝ))
+    (fun a _ ↦ Nat.cast_nonneg _) (fun a _ ↦ hu a) hsum
+  simp only [rpow_natCast, ← Nat.cast_sum, sum_typeCount] at h
+  rwa [prod_comp_eq_prod_pow_typeCount]
 
 /-- **The number of types**: the sequences of length `n` with letters in a finite type with `m`
 elements have at most `(n + 1) ^ (m - 1)` types. -/

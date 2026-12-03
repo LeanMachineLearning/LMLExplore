@@ -76,7 +76,7 @@ private lemma add_one_pow_mul_sqrt_mul_pow_le (m n : ℕ) (hn : 1 ≤ n) :
     positivity
   rw [← log_le_log_iff hL hR]
   simp (disch := positivity) only [log_mul, log_pow, log_sqrt]
-  have hG := add_one_mul_log_sub_le_one m
+  have hG := add_one_mul_log_sub_le_one (Nat.cast_nonneg (α := ℝ) m)
   have hH := Real.one_le_add_half_mul_log_one_add_inv hn'
   have e : log (1 + (n : ℝ)⁻¹) = log ((n : ℝ) + 1) - log n := by
     rw [inv_eq_one_div, log_one_add_div hn'.ne' (by positivity)]

@@ -13,10 +13,11 @@ public import Mathlib.Data.Nat.Choose.Multinomial
 # Bounds on binomial and multinomial coefficients
 
 Two classical upper bounds on the number of words with prescribed letter counts, and their
-consequences for ascending factorials and maximum likelihoods.
+consequences for binomial coefficients, ascending factorials and maximum likelihoods.
 
 * `Nat.choose_le_exp_one_mul_div_pow`: `n.choose k ≤ (e n / k) ^ k`, from Mathlib's
   `Nat.choose_le_pow_div` and `k ^ k / k! ≤ e ^ k`.
+* `Nat.choose_add_le_exp_one_mul_one_add_div_pow`: `binom(n + k, k) ≤ (e (1 + n / k)) ^ k`.
 * `Nat.ascFactorial_div_factorial_le`: `(m + 1)^{(n)} / n! = binom(m + n, m) ≤ (e (1 + n / m)) ^ m`,
   where `(m + 1)^{(n)} = (m + 1) (m + 2) ⋯ (m + n)` is the ascending factorial.
 * `Nat.multinomial_mul_prod_pow_le_one`: for a probability vector `p` on `s`, the term
@@ -54,18 +55,24 @@ theorem choose_le_exp_one_mul_div_pow (n k : ℕ) :
     _ ≤ ((n : ℝ) / k) ^ k * exp 1 ^ k := by gcongr
     _ = (exp 1 * n / k) ^ k := by rw [← mul_pow, mul_comm, mul_div_assoc]
 
+/-- **Binomial coefficients `binom(n + k, k)` are at most `(e (1 + n / k)) ^ k`.** -/
+theorem choose_add_le_exp_one_mul_one_add_div_pow (n k : ℕ) :
+    ((n + k).choose k : ℝ) ≤ (exp 1 * (1 + n / k)) ^ k := by
+  refine (choose_le_exp_one_mul_div_pow _ _).trans_eq ?_
+  rcases eq_zero_or_pos k with rfl | hk
+  · simp
+  · have : (0 : ℝ) < k := by exact_mod_cast hk
+    push_cast
+    field_simp
+    ring
+
 /-- **Ascending factorials over factorials**: `(m + 1)^{(n)} / n! ≤ (e (1 + n / m)) ^ m`, where
 `(m + 1)^{(n)} = (m + 1) (m + 2) ⋯ (m + n)`. The left-hand side is `binom(m + n, m)`. -/
 theorem ascFactorial_div_factorial_le (m n : ℕ) :
     ((m + 1).ascFactorial n : ℝ) / n ! ≤ (exp 1 * (1 + n / m)) ^ m := by
   rw [ascFactorial_eq_factorial_mul_choose, cast_mul,
-    mul_div_cancel_left₀ _ (cast_ne_zero.2 n.factorial_ne_zero), ← choose_symm_add]
-  refine (choose_le_exp_one_mul_div_pow _ _).trans_eq ?_
-  rcases eq_zero_or_pos m with rfl | hm
-  · simp
-  · have : (0 : ℝ) < m := by exact_mod_cast hm
-    push_cast
-    field_simp
+    mul_div_cancel_left₀ _ (cast_ne_zero.2 n.factorial_ne_zero), add_comm m n, choose_symm_add]
+  exact choose_add_le_exp_one_mul_one_add_div_pow n m
 
 /-- **A multinomial probability is at most one**: for `p` nonnegative on `s` with
 `∑ i ∈ s, p i = 1`, `multinomial s f * ∏ i ∈ s, p i ^ f i ≤ 1`. This term of the multinomial

@@ -52,9 +52,10 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
 * `Real.one_add_mul_log_one_add_sub_sub_mul_log_nonpos`:
   `(1 + t) log (1 + t) - t - t log (1 + t / 2) ≤ 0` for `t ≥ 0`.
-* `Real.add_one_mul_log_sub_le_one`: `(m + 1) log (m + 1) - m log m - log (m + 1 / 2) ≤ 1` for
-  `m : ℕ`.
+* `Real.add_one_mul_log_sub_le_one`: `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for
+  `y ≥ 0`.
 * `Real.log_div_le_log_one_div_add_log`: `log (x / δ) ≤ log (1 / δ) + log x` for `δ ∈ (0, 1]`.
+* `Real.log_sub_log_le_log_of_le_mul`: `log a - log b ≤ log M` for `0 < a ≤ M b` and `M > 0`.
 * `Real.natCeil_log_inv_one_sub_add_one_le`: `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))` for
   `0 ≤ γ < 1`.
 * `Real.mul_exp_neg_log_div_le`: `c exp (-log (x / δ)) ≤ δ / n` for `c n ≤ x`, the count of
@@ -461,6 +462,14 @@ theorem log_div_le_log_one_div_add_log (x : ℝ) {δ : ℝ} (hδ : 0 < δ) (hδ1
   · rw [log_div hx hδ.ne', one_div, log_inv]
     linarith
 
+/-- If `0 < a ≤ M b` with `M > 0`, then `log a - log b ≤ log M`. -/
+theorem log_sub_log_le_log_of_le_mul {a b M : ℝ} (ha : 0 < a) (hM : 0 < M) (h : a ≤ M * b) :
+    log a - log b ≤ log M := by
+  have hb : 0 < b := pos_of_mul_pos_right (ha.trans_le h) hM.le
+  have := log_le_log ha h
+  rw [log_mul hM.ne' hb.ne'] at this
+  linarith
+
 /-- For `0 ≤ γ < 1`, `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))`. The left-hand side counts the
 levels `0, …, ⌈log (1 - γ)⁻¹⌉₊` of a recursion run for `log (1 - γ)⁻¹` steps, as in the union
 bounds of model-based policy evaluation with a generative model. -/
@@ -631,24 +640,22 @@ theorem one_add_mul_log_one_add_sub_sub_mul_log_nonpos {t : ℝ} (ht : 0 ≤ t) 
   have := hanti (Set.mem_Ici.2 le_rfl) (Set.mem_Ici.2 ht) ht
   simpa [hf] using this
 
-/-- `(m + 1) log (m + 1) - m log m - log (m + 1 / 2) ≤ 1` for every `m : ℕ`. -/
-theorem add_one_mul_log_sub_le_one (m : ℕ) :
-    ((m : ℝ) + 1) * log ((m : ℝ) + 1) - m * log m - log ((m : ℝ) + 1 / 2) ≤ 1 := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
+/-- `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for every `y ≥ 0`. -/
+theorem add_one_mul_log_sub_le_one {y : ℝ} (hy : 0 ≤ y) :
+    (y + 1) * log (y + 1) - y * log y - log (y + 1 / 2) ≤ 1 := by
+  rcases hy.eq_or_lt with rfl | hy
   · have : log (1 / 2 : ℝ) = - log 2 := by rw [one_div, log_inv]
-    simp only [CharP.cast_eq_zero, zero_add, one_mul, log_one, zero_mul, sub_zero, this]
+    simp only [zero_add, one_mul, log_one, zero_mul, sub_zero, this]
     linarith [log_two_lt_d9]
-  have hm' : (0 : ℝ) < m := by exact_mod_cast hm
-  have h := one_add_mul_log_one_add_sub_sub_mul_log_nonpos (t := (m : ℝ)⁻¹) (by positivity)
-  have e1 : log (1 + (m : ℝ)⁻¹) = log ((m : ℝ) + 1) - log m := by
-    rw [inv_eq_one_div, log_one_add_div hm'.ne' (by positivity)]
-  have e2 : log (1 + (m : ℝ)⁻¹ / 2) = log ((m : ℝ) + 1 / 2) - log m := by
-    rw [← log_one_add_div hm'.ne' (by positivity), div_div, mul_comm, ← div_div, one_div]
+  have h := one_add_mul_log_one_add_sub_sub_mul_log_nonpos (t := y⁻¹) (by positivity)
+  have e1 : log (1 + y⁻¹) = log (y + 1) - log y := by
+    rw [inv_eq_one_div, log_one_add_div hy.ne' (by positivity)]
+  have e2 : log (1 + y⁻¹ / 2) = log (y + 1 / 2) - log y := by
+    rw [← log_one_add_div hy.ne' (by positivity), div_div, mul_comm, ← div_div, one_div]
   rw [e1, e2] at h
-  have h' := mul_le_mul_of_nonneg_left h hm'.le
-  have : (m : ℝ) * ((1 + (m : ℝ)⁻¹) * (log (↑m + 1) - log ↑m) - (m : ℝ)⁻¹ -
-      (m : ℝ)⁻¹ * (log (↑m + 1 / 2) - log ↑m)) =
-      ((m : ℝ) + 1) * log ((m : ℝ) + 1) - m * log m - log ((m : ℝ) + 1 / 2) - 1 := by
+  have h' := mul_le_mul_of_nonneg_left h hy.le
+  have : y * ((1 + y⁻¹) * (log (y + 1) - log y) - y⁻¹ - y⁻¹ * (log (y + 1 / 2) - log y)) =
+      (y + 1) * log (y + 1) - y * log y - log (y + 1 / 2) - 1 := by
     field_simp
     ring
   rw [this] at h'
