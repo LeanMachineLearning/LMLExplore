@@ -17,6 +17,10 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.div_le_inv_mul_of_le_inv`: if `H ≤ a⁻¹`, then `a / b ≤ (H * b)⁻¹`.
 * `ENNReal.le_of_forall_natCast_mul_le_add_mul`: if `m * a ≤ (m + K) * b` for every positive
   integer `m`, then `a ≤ b`.
+* `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
+  `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
+  means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
+  `z = 2⁻¹ * x + 2⁻¹ * y`, with equality exactly when `x = y`.
 -/
 
 public section
@@ -65,5 +69,55 @@ lemma le_of_forall_natCast_mul_le_add_mul {a b : ℝ≥0∞} (K : ℕ)
   _ = (m + 1 : ℕ) * b + K * b := add_mul _ _ _
   _ ≤ (m + 1 : ℕ) * b + (m + 1 : ℕ) * ε := by gcongr
   _ = (m + 1 : ℕ) * (b + ε) := (mul_add _ _ _).symm
+
+section Midpoint
+
+variable {x y : ℝ≥0∞}
+
+/-- The midpoint `z = 2⁻¹ * x + 2⁻¹ * y` of two positive finite numbers satisfies
+`1 ≤ (z / x) * (z / y)`, with equality only when `x = y`. -/
+private lemma one_le_midpoint_div_mul_midpoint_div_and (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
+    (hy : y ≠ ∞) :
+    1 ≤ (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) ∧
+      ((2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) = 1 → x = y) := by
+  have hxr : 0 < x.toReal := ENNReal.toReal_pos hx0 hx
+  have hyr : 0 < y.toReal := ENNReal.toReal_pos hy0 hy
+  have hz : 2⁻¹ * x + 2⁻¹ * y ≠ ∞ := by finiteness
+  have hprod : (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) ≠ ∞ :=
+    ENNReal.mul_ne_top (ENNReal.div_ne_top hz hx0) (ENNReal.div_ne_top hz hy0)
+  -- the real form of the product is `((x + y) / 2) ^ 2 / (x * y)`
+  have h_real : ((2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y)).toReal =
+      ((x.toReal + y.toReal) / 2) ^ 2 / (x.toReal * y.toReal) := by
+    rw [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_div,
+      ENNReal.toReal_add (by finiteness) (by finiteness), ENNReal.toReal_mul, ENNReal.toReal_mul]
+    simp only [ENNReal.toReal_inv, ENNReal.toReal_ofNat]
+    field_simp
+  constructor
+  · rw [← ENNReal.toReal_le_toReal ENNReal.one_ne_top hprod, h_real, ENNReal.toReal_one,
+      one_le_div (by positivity)]
+    nlinarith [sq_nonneg (x.toReal - y.toReal)]
+  · intro h
+    have h1 := congrArg ENNReal.toReal h
+    rw [h_real, ENNReal.toReal_one, div_eq_one_iff_eq (by positivity)] at h1
+    exact (ENNReal.toReal_eq_toReal_iff' hx hy).1 (by nlinarith [sq_nonneg (x.toReal - y.toReal)])
+
+/-- **The inequality of arithmetic and geometric means** for two positive finite numbers `x` and
+`y`, with their midpoint `z = 2⁻¹ * x + 2⁻¹ * y`: `1 ≤ (z / x) * (z / y)`. -/
+lemma one_le_midpoint_div_mul_midpoint_div (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
+    (hy : y ≠ ∞) :
+    1 ≤ (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) :=
+  (one_le_midpoint_div_mul_midpoint_div_and hx0 hx hy0 hy).1
+
+/-- **The equality case of the inequality of arithmetic and geometric means**: for two positive
+finite numbers `x` and `y`, with their midpoint `z = 2⁻¹ * x + 2⁻¹ * y`,
+`(z / x) * (z / y) = 1` exactly when `x = y`. -/
+lemma midpoint_div_mul_midpoint_div_eq_one_iff (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
+    (hy : y ≠ ∞) :
+    (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) = 1 ↔ x = y := by
+  refine ⟨(one_le_midpoint_div_mul_midpoint_div_and hx0 hx hy0 hy).2, ?_⟩
+  rintro rfl
+  rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul, ENNReal.div_self hx0 hx, mul_one]
+
+end Midpoint
 
 end ENNReal

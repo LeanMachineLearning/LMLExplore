@@ -50,6 +50,11 @@ The extended integral of a finite sum is the sum of the extended integrals when 
   of the truncated logarithm `ENNReal.truncLog c f` for some level `c`.
 * `MeasureTheory.ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top`: if the extended integral
   of `log f` is finite, then `f` is almost everywhere positive and finite.
+* `MeasureTheory.bot_lt_eintegral_of_le`: under a finite measure, the extended integral of a
+  function almost everywhere at least some `b ≠ ⊥` is not `⊥`.
+* `MeasureTheory.setEIntegral_log_eq_eintegral_log_piecewise`: the extended integral of `log f`
+  over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
+  outside `s`.
 -/
 
 public section
@@ -230,5 +235,30 @@ theorem ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top {Ω : Type*} [Measur
     ae_ne_top_of_eintegral_ne_top hf_log (eintegrable_of_eintegral_ne_bot h_bot) h_top]
     with x h1 h2
   exact ⟨by simpa using h1, by simpa using h2⟩
+
+/-- Under a finite measure, the extended integral of a function that is almost everywhere at least
+some `b ≠ ⊥` is not `⊥`. Statlib's `eintegral_lt_top_of_le` is the bound from above. -/
+theorem bot_lt_eintegral_of_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
+    {f : Ω → EReal} {b : EReal} (hf : ∀ᵐ x ∂μ, b ≤ f x) (hb : b ≠ ⊥) :
+    ⊥ < ∫ᵉ x, f x ∂μ := by
+  refine lt_of_lt_of_le ?_ ((eintegral_const b μ).symm.trans_le (eintegral_mono_ae hf))
+  induction b using EReal.rec with
+  | bot => exact absurd rfl hb
+  | coe b =>
+    rw [← EReal.coe_ennreal_toReal (measure_ne_top μ Set.univ), ← EReal.coe_mul]
+    exact EReal.bot_lt_coe _
+  | top => exact EReal.bot_lt_zero.trans_le (EReal.mul_nonneg le_top (EReal.coe_ennreal_nonneg _))
+
+/-- The extended integral of `log f` over a measurable set `s` is the extended integral over the
+whole space of the logarithm of the function equal to `f` on `s` and to `1` outside `s`. -/
+theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {s : Set Ω} [∀ x, Decidable (x ∈ s)] (hs : MeasurableSet s)
+    (f : Ω → ℝ≥0∞) :
+    ∫ᵉ x in s, ENNReal.log (f x) ∂μ = ∫ᵉ x, ENNReal.log (s.piecewise f 1 x) ∂μ := by
+  rw [eintegral_eq_setEIntegral_of_eq_zero (μ := μ) hs (ae_of_all _ fun x hx ↦ by
+    rw [Set.piecewise_eq_of_notMem _ _ _ hx, Pi.one_apply, ENNReal.log_one])]
+  refine eintegral_congr_ae ?_
+  filter_upwards [ae_restrict_mem hs] with x hx
+  rw [Set.piecewise_eq_of_mem _ _ _ hx]
 
 end MeasureTheory
