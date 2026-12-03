@@ -43,6 +43,8 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
   formula for the reflected indices `n - i`.
 * `LMLExplore.two_mul_sum_range_cast_add_one`: `2 * ∑ i < n, (i + 1) = n * (n + 1)` in a
   commutative semiring, Gauss' summation formula for the weights `i + 1`.
+* `LMLExplore.sum_range_sum_Ico_sub_le_nsmul`: summing the windows `[t - τ, t)` of a nonnegative
+  sequence over `t < T` counts each term at most `τ` times.
 * `LMLExplore.apply_sum_range_congr`: a function `f t (∑ s < t, c s)` of the partial sum of `c`
   depends only on the values `c s` for `s < t`.
 
@@ -173,5 +175,29 @@ theorem apply_sum_range_congr {M β : Type*} [AddCommMonoid M] (f : ℕ → M �
     {c c' : ℕ → M} (h : ∀ s < t, c s = c' s) :
     f t (∑ s ∈ range t, c s) = f t (∑ s ∈ range t, c' s) := by
   rw [sum_congr rfl fun s hs ↦ h s (mem_range.1 hs)]
+
+/-- **Sliding windows count each index at most `τ` times**: for a nonnegative sequence `f`,
+`∑_{t < T} ∑_{t - τ ≤ i < t} f i ≤ τ • ∑_{i < T} f i`. -/
+theorem sum_range_sum_Ico_sub_le_nsmul {M : Type*} [AddCommMonoid M] [PartialOrder M]
+    [IsOrderedAddMonoid M] {f : ℕ → M} (hf : ∀ i, 0 ≤ f i) (T τ : ℕ) :
+    ∑ t ∈ range T, ∑ i ∈ Ico (t - τ) t, f i ≤ τ • ∑ i ∈ range T, f i := by
+  calc ∑ t ∈ range T, ∑ i ∈ Ico (t - τ) t, f i
+      = ∑ t ∈ range T, ∑ i ∈ range T, if t - τ ≤ i ∧ i < t then f i else 0 := by
+        refine sum_congr rfl fun t ht ↦ ?_
+        rw [← sum_filter]
+        congr 1
+        ext i
+        simp only [mem_Ico, mem_filter, mem_range]
+        have := mem_range.1 ht
+        omega
+    _ = ∑ i ∈ range T, ∑ t ∈ range T, if t - τ ≤ i ∧ i < t then f i else 0 := sum_comm
+    _ ≤ ∑ i ∈ range T, τ • f i := sum_le_sum fun i _ ↦ by
+        rw [← sum_filter, sum_const]
+        refine nsmul_le_nsmul_left (hf i) ((card_le_card fun t ht ↦ ?_).trans
+          (Nat.card_Ioc i (i + τ)).le |>.trans_eq (by omega))
+        simp only [mem_filter, mem_range] at ht
+        simp only [mem_Ioc]
+        omega
+    _ = τ • ∑ i ∈ range T, f i := sum_nsmul _ _ _
 
 end LMLExplore

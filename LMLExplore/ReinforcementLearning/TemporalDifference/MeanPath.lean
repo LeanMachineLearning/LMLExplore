@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.ReinforcementLearning.TemporalDifference.ProjectedBellman
 public import Mathlib.Analysis.SpecialFunctions.Exp
+import LMLExplore.Analysis.InnerProductSpace.Basic
 import Mathlib.Algebra.Order.Chebyshev
 
 /-!
@@ -37,6 +38,7 @@ for the iterates.
   `(1 - γ)² / 4 ∑_{t < T} ‖⟪φ, θ* - θ t⟫‖²_ν ≤ ‖θ* - θ 0‖² - ‖θ* - θ T‖²`.
 * `LMLExplore.ReinforcementLearning.integral_sq_inner_sub_smul_sum_le`: Jensen's inequality
   `‖⟪φ, θ* - θ_avg⟫‖²_ν ≤ T⁻¹ ∑_{t < T} ‖⟪φ, θ* - θ t⟫‖²_ν` for the average `θ_avg` of `T`
+  parameters, and its version `integral_integral_sq_inner_sub_smul_sum_le` for random
   parameters.
 * `LMLExplore.ReinforcementLearning.integral_sq_inner_sub_average_le`: with step `(1 - γ) / 4`,
   the average `θ_avg` of the first `T` iterates satisfies
@@ -77,8 +79,7 @@ theorem norm_sub_add_smul_meanTDUpdate_sq_le (hP : P.Invariant ν) (hφ : ∀ s,
     calc ‖meanTDUpdate ν φ P r γ θ‖ ^ 2
         ≤ ((1 + γ) * √(∫ s, ⟪φ s, θ' - θ⟫_ℝ ^ 2 ∂ν)) ^ 2 := by gcongr
       _ = (1 + γ) ^ 2 * ∫ s, ⟪φ s, θ' - θ⟫_ℝ ^ 2 ∂ν := by rw [mul_pow, Real.sq_sqrt hD]
-  rw [sub_add_eq_sub_sub, norm_sub_sq_real, real_inner_smul_right, norm_smul, mul_pow,
-    Real.norm_eq_abs, sq_abs]
+  rw [sub_add_eq_sub_sub, norm_sub_smul_sq_real]
   nlinarith [mul_le_mul_of_nonneg_left h₃ hα, mul_le_mul_of_nonneg_left h₄' (sq_nonneg α)]
 
 /-- One step of mean-path TD with step `(1 - γ) / 4` decreases `‖θ* - θ‖²` by at least
@@ -147,6 +148,20 @@ theorem integral_sq_inner_sub_smul_sum_le [IsFiniteMeasure ν] (θ : ℕ → E) 
         exact hjensen s
     _ = (T : ℝ)⁻¹ * ∑ t ∈ range T, ∫ s, ⟪φ s, θ' - θ t⟫_ℝ ^ 2 ∂ν := by
         rw [integral_const_mul, integral_finsetSum _ fun _ _ ↦ Integrable.of_finite]
+
+omit [CompleteSpace E] [IsProbabilityMeasure ν] in
+/-- **Jensen's inequality for the value of a random average**: for `T ≥ 1` random parameters
+`Θ t` whose squared value errors `‖⟪φ, θ* - Θ t⟫‖²_ν` are integrable, the mean squared value error
+of the average `T⁻¹ ∑_{t < T} Θ t` is at most the average of the mean squared value errors. -/
+theorem integral_integral_sq_inner_sub_smul_sum_le [IsFiniteMeasure ν] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {Θ : ℕ → Ω → E} {T : ℕ} (hT : 0 < T)
+    (hΘ : ∀ t < T, Integrable (fun x ↦ ∫ s, ⟪φ s, θ' - Θ t x⟫_ℝ ^ 2 ∂ν) μ) :
+    ∫ x, ∫ s, ⟪φ s, θ' - (T : ℝ)⁻¹ • ∑ t ∈ range T, Θ t x⟫_ℝ ^ 2 ∂ν ∂μ ≤
+      (T : ℝ)⁻¹ * ∑ t ∈ range T, ∫ x, ∫ s, ⟪φ s, θ' - Θ t x⟫_ℝ ^ 2 ∂ν ∂μ := by
+  rw [← integral_finsetSum _ fun t ht ↦ hΘ t (mem_range.1 ht), ← integral_const_mul]
+  exact integral_mono_of_nonneg (ae_of_all _ fun _ ↦ integral_nonneg fun _ ↦ sq_nonneg _)
+    ((integrable_finsetSum _ fun t ht ↦ hΘ t (mem_range.1 ht)).const_mul _)
+    (ae_of_all _ fun x ↦ integral_sq_inner_sub_smul_sum_le (fun t ↦ Θ t x) hT)
 
 /-- **The `1 / T` rate of mean-path TD** [BRS18, Theorem 1 (a)]: if `ν` is invariant, `γ < 1`,
 `‖φ s‖ ≤ 1` and `g θ* = 0`, then the average `θ_avg = T⁻¹ ∑_{t < T} θ t` of the first `T ≥ 1`

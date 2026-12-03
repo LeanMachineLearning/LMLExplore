@@ -12,6 +12,7 @@ public import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Invertible
 import LMLExplore.Probability.Kernel.Operator
 import LMLExplore.Probability.Moments.Variance
 import Mathlib.MeasureTheory.Function.L2Space
+import Mathlib.MeasureTheory.Integral.Prod
 import TauCeti.Analysis.InnerProductSpace.Coercive
 
 /-!
@@ -55,7 +56,9 @@ independence of the features is the invertibility of `Σ_ν`, which holds when
 ## Main statements
 
 * `LMLExplore.ReinforcementLearning.integral_sq_inner_le_norm_sq`: `‖⟪φ, θ⟫‖²_ν ≤ ‖θ‖²` for
-  features with `‖φ s‖ ≤ 1`.
+  features with `‖φ s‖ ≤ 1`, and
+  `LMLExplore.ReinforcementLearning.measurable_integral_sq_inner_sub`: `θ ↦ ‖⟪φ, θ' - θ⟫‖²_ν` is
+  measurable.
 * `LMLExplore.ReinforcementLearning.integral_sub_featureProj_mul_inner_eq_zero`: `f - Π f` is
   `ν`-orthogonal to the features, and
   `LMLExplore.ReinforcementLearning.integral_sq_sub_inner_eq`: the Pythagorean identity
@@ -158,6 +161,15 @@ theorem integral_sq_inner_le_norm_sq [IsProbabilityMeasure ν] (hφ : ∀ s, ‖
         gcongr
         exact (abs_real_inner_le_norm _ _).trans (mul_le_of_le_one_left (norm_nonneg _) (hφ _))
     _ = ‖θ‖ ^ 2 := by simp
+
+omit [IsFiniteMeasure ν] in
+/-- The squared distance `θ ↦ ‖⟪φ, θ' - θ⟫‖²_ν` of the values is measurable. -/
+theorem measurable_integral_sq_inner_sub [SFinite ν] [MeasurableSpace E] [BorelSpace E] (θ' : E) :
+    Measurable fun x : E ↦ ∫ s, ⟪φ s, θ' - x⟫_ℝ ^ 2 ∂ν :=
+  (StronglyMeasurable.integral_prod_right' (f := fun p : E × 𝓢 ↦ ⟪φ p.2, θ' - p.1⟫_ℝ ^ 2)
+    (measurable_from_prod_countable_left fun s ↦
+      (Continuous.measurable (by fun_prop))
+      ).stronglyMeasurable).measurable
 
 end Gram
 
