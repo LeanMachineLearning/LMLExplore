@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.GameSampling.SampleComplexity
 public import LMLExplore.SequentialLearning.ExpFamilyDeviation
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+import TauCeti.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
 # Pure exploration by solving games, for exponential families
@@ -385,8 +386,10 @@ private lemma isLittleO_stoppingSlack (K : ℕ) {q : ℝ} (hq : 0 < q) (σ2 L : 
   -- the burn-in `max K ⌈n ^ (1 / (1 + q))⌉` is at most `K + 1 + n ^ (1 / (1 + q)) = o(n)`
   have hburn : (fun n : ℕ ↦ ((max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) : ℝ)) =o[atTop]
       fun n : ℕ ↦ (n : ℝ) := by
-    refine IsBigO.trans_isLittleO ?_ ((hconst (K + 1)).add
-      (Real.isLittleO_rpow_natCast_natCast (inv_lt_one_of_one_lt₀ (lt_add_of_pos_right 1 hq))))
+    have hpow : (fun n : ℕ ↦ (n : ℝ) ^ (1 + q)⁻¹) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+      simpa only [Real.rpow_one, Function.comp_def] using (TauCeti.isLittleO_rpow_rpow_atTop
+        (inv_lt_one_of_one_lt₀ (lt_add_of_pos_right 1 hq))).comp_tendsto tendsto_natCast_atTop_atTop
+    refine IsBigO.trans_isLittleO ?_ ((hconst (K + 1)).add hpow)
     refine IsBigO.of_bound 1 (Eventually.of_forall fun n ↦ ?_)
     have h0 : 0 ≤ (n : ℝ) ^ (1 + q)⁻¹ := Real.rpow_nonneg n.cast_nonneg _
     rw [one_mul, Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (by positivity)]
