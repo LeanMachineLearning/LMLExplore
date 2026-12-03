@@ -84,6 +84,10 @@ supported distributions, not a subset of `α → ℝ`.
   and `m + k` samples in total, with `k` the cardinality of `α`.
 * `LMLExplore.sq_dotProduct_le_dotProduct_sq_of_mem_simplex`: Jensen's inequality for the square,
   `(w ⬝ᵥ v) ^ 2 ≤ w ⬝ᵥ v ^ 2` for every vector `w` of the simplex.
+* `LMLExplore.dotProduct_mem_Icc_of_mem_simplex`: an average `w ⬝ᵥ v` of values in `[m, M]`
+  with weights `w` of the simplex lies in `[m, M]`.
+* `LMLExplore.dotProduct_self_le_one_of_mem_simplex`: `w ⬝ᵥ w ≤ 1` for every vector `w` of the
+  simplex.
 * `LMLExplore.sum_sqrt_mul_one_sub_le_sqrt`: `∑ a, √(w a) * (1 - w a) ≤ √(k - 1)` for every
   vector `w` of the simplex, with `k` the cardinality of `α`.
 * `LMLExplore.sum_sqrt_le_sqrt_card`: `∑ a, √(w a) ≤ √k` for every vector `w` of the simplex.
@@ -439,6 +443,19 @@ lemma sq_dotProduct_le_dotProduct_sq_of_mem_simplex (hw : w ∈ simplex α) (v :
     (fun a _ ↦ hw.1 a) (fun a _ ↦ mul_nonneg (hw.1 a) (sq_nonneg (v a)))
     (fun a _ ↦ by rw [mul_pow, sq, mul_assoc])
   rwa [hw.2, one_mul] at h
+
+/-- An average `w ⬝ᵥ v` of values `v a ∈ [m, M]` with weights `w` of the simplex lies in
+`[m, M]`. -/
+lemma dotProduct_mem_Icc_of_mem_simplex (hw : w ∈ simplex α) {v : α → ℝ} {m M : ℝ}
+    (hv : ∀ a, v a ∈ Set.Icc m M) : w ⬝ᵥ v ∈ Set.Icc m M := by
+  have h (b : ℝ) : ∑ a, w a * b = b := by rw [← Finset.sum_mul, hw.2, one_mul]
+  exact ⟨(h m).symm.trans_le (Finset.sum_le_sum fun a _ ↦ by gcongr; exacts [hw.1 a, (hv a).1]),
+    (Finset.sum_le_sum fun a _ ↦ by gcongr; exacts [hw.1 a, (hv a).2]).trans_eq (h M)⟩
+
+/-- A vector `w` of the simplex has `w ⬝ᵥ w ≤ 1`. -/
+lemma dotProduct_self_le_one_of_mem_simplex (hw : w ∈ simplex α) : w ⬝ᵥ w ≤ 1 := by
+  simpa [dotProduct, ← sq, hw.2] using
+    Finset.sum_sq_le_sq_sum_of_nonneg (s := Finset.univ) fun a _ ↦ hw.1 a
 
 /-- For every vector `w` of the simplex, `∑ a, √(w a) * (1 - w a) ≤ √(k - 1)`, with `k` the
 cardinality of `α`: by the Cauchy–Schwarz inequality, the square of the sum is at most
