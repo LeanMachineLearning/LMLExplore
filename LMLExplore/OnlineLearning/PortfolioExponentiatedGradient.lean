@@ -61,7 +61,9 @@ lemma log_dotProduct_sub_log_dotProduct_le {v x u : α → ℝ} (hv : ∀ a, 0 <
     (hx : x ∈ simplex α) (hu : u ∈ simplex α) (c : ℝ) :
     log (u ⬝ᵥ v) - log (x ⬝ᵥ v) ≤
       ∑ a, x a * (-(v a / (x ⬝ᵥ v)) + c) - ∑ a, u a * (-(v a / (x ⬝ᵥ v)) + c) := by
-  have hpos {y : α → ℝ} (hy : y ∈ simplex α) : 0 < y ⬝ᵥ v := sum_mul_pos_of_mem_simplex hy hv
+  have hpos {y : α → ℝ} (hy : y ∈ simplex α) : 0 < y ⬝ᵥ v := by
+    rw [dotProduct]
+    exact sum_mul_pos_of_mem_simplex hy hv
   -- the right side is `u ⬝ᵥ v / x ⬝ᵥ v - 1`
   have hsum {y : α → ℝ} (hy : y ∈ simplex α) :
       ∑ a, y a * (-(v a / (x ⬝ᵥ v)) + c) = -(y ⬝ᵥ v / x ⬝ᵥ v) + c := by
@@ -100,8 +102,9 @@ theorem log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone (hη : ∀ t,
   have hxS (t : ℕ) (ht : t < n) : x t ∈ simplex α := by
     rw [hxs t ht]
     exact softmax_mem_simplex _
-  have hpos (t : ℕ) (ht : t < n) {y : α → ℝ} (hy : y ∈ simplex α) : 0 < y ⬝ᵥ w t :=
-    sum_mul_pos_of_mem_simplex hy (hw t ht)
+  have hpos (t : ℕ) (ht : t < n) {y : α → ℝ} (hy : y ∈ simplex α) : 0 < y ⬝ᵥ w t := by
+    rw [dotProduct]
+    exact sum_mul_pos_of_mem_simplex hy (hw t ht)
   have hg (t : ℕ) (ht : t < n) (a : α) : 0 ≤ g t a ∧ g t a ≤ r := by
     have hle : w t a ≤ x t ⬝ᵥ (r • w t) := le_dotProduct_of_mem_simplex (hxS t ht) (hr t ht a)
     rw [dotProduct_smul, smul_eq_mul] at hle

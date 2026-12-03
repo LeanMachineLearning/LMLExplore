@@ -398,7 +398,9 @@ lemma sum_mul_pos_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a) :
 lemma le_dotProduct_of_mem_simplex (hw : w ∈ simplex α) {d : ℝ} (hc : ∀ a, d ≤ c a) :
     d ≤ w ⬝ᵥ c :=
   calc d = ∑ a, w a * d := by rw [← Finset.sum_mul, hw.2, one_mul]
-    _ ≤ w ⬝ᵥ c := Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hc a) (hw.1 a)
+    _ ≤ w ⬝ᵥ c := by
+        rw [dotProduct]
+        exact Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hc a) (hw.1 a)
 
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/
