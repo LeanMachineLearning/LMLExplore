@@ -80,7 +80,8 @@ function [VW24, Section 7]; the negative answers are in
   functions for independent e-values; `ProbabilityTheory.isIEMerging_lintegral` and
   `ProbabilityTheory.isPreciseIEMerging_lintegral` give the same for jointly measurable mixtures
   against a measure.
-* `ProbabilityTheory.monotone_uStatistic`: the U-statistics are nondecreasing in the e-values.
+* `ProbabilityTheory.monotone_uStatistic`, `ProbabilityTheory.uStatistic_comp_equiv`: the
+  U-statistics are nondecreasing in the e-values, and symmetric.
 * `ProbabilityTheory.sum_powersetCard_prod_eq_choose_mul_uStatistic`: the sum of the products over
   the sets of `n` indices is `choose (card ι) n` times the U-statistic of order `n`.
 * `ProbabilityTheory.uStatistic_eq_inv_mul_sum_sum`,
@@ -95,6 +96,12 @@ function [VW24, Section 7]; the negative answers are in
   `ProbabilityTheory.isAdmissibleIEMerging_sum_mul_uStatistic`: the U-statistics of order at most
   `card ι`, the product, and the mixtures of these U-statistics, are admissible merging functions
   for independent e-values [VW21, Section 4].
+
+## Implementation notes
+
+`ProbabilityTheory.uStatistic_comp_equiv` is adapted from `uStatistic_comp_perm` in
+`Vovk2021EValues/ForLMLExplore/EValues/Merging/Sequential.lean` in `RemyDegenne/Vovk2021EValues` at
+commit `d32acdfd1581f7b47e7cbf729bca15a330aff5fb`, from permutations to bijections.
 
 ## References
 
@@ -433,6 +440,14 @@ theorem monotone_uStatistic (n : ℕ) : Monotone (uStatistic (ι := ι) n) := fu
   gcongr with s _ i
   exact he i
 
+/-- **The U-statistics are symmetric**: reindexing the e-values by a bijection `σ` does not change
+them. -/
+@[simp]
+theorem uStatistic_comp_equiv {κ : Type*} [Fintype κ] (n : ℕ) (σ : ι ≃ κ) (e : κ → ℝ≥0∞) :
+    uStatistic n (fun i ↦ e (σ i)) = uStatistic n e := by
+  rw [uStatistic, uStatistic, ← Function.comp_def, ← MvPolynomial.eval_rename,
+    MvPolynomial.rename_esymm, Fintype.card_congr σ]
+
 open Finset in
 /-- The sum of the products over the sets of `n` indices is `choose (card ι) n` times the
 U-statistic of order `n`. -/
@@ -575,15 +590,14 @@ theorem isAdmissibleIEMerging_uStatistic {n : ℕ} (hn : n ≤ Fintype.card ι) 
   (isPreciseIEMerging_uStatistic hn).isAdmissibleIEMerging
 
 /-- **The mixtures of the U-statistics are admissible merging functions for independent
-e-values** [VW21, Section 4]: for weights `w n`, `n ≤ card ι`, summing to `1`, the mixture
-`∑ n, w n * uStatistic n e` is admissible. It includes the product, the arithmetic mean and the
-constant `1`. -/
-theorem isAdmissibleIEMerging_sum_mul_uStatistic {w : Fin (Fintype.card ι + 1) → ℝ≥0∞}
-    (hw : ∑ n, w n = 1) :
+e-values** [VW21, Section 4]: for `d ≤ card ι` and weights `w n`, `n ≤ d`, summing to `1`, the
+mixture `∑ n, w n * uStatistic n e` is admissible. It includes the product, the arithmetic mean
+and the constant `1`. -/
+theorem isAdmissibleIEMerging_sum_mul_uStatistic {d : ℕ} (hd : d ≤ Fintype.card ι)
+    {w : Fin (d + 1) → ℝ≥0∞} (hw : ∑ n, w n = 1) :
     IsAdmissibleIEMerging fun e : ι → ℝ≥0∞ ↦ ∑ n, w n * uStatistic n e := by
-  have h := isPreciseIEMerging_tsum_mul
-    (F := fun (n : Fin (Fintype.card ι + 1)) ↦ uStatistic (ι := ι) n)
-    (by rwa [tsum_fintype]) fun n ↦ isPreciseIEMerging_uStatistic (Nat.lt_succ_iff.1 n.isLt)
+  have h := isPreciseIEMerging_tsum_mul (F := fun (n : Fin (d + 1)) ↦ uStatistic (ι := ι) n)
+    (by rwa [tsum_fintype]) fun n ↦ isPreciseIEMerging_uStatistic (n.is_le.trans hd)
   simp only [tsum_fintype] at h
   exact h.isAdmissibleIEMerging
 

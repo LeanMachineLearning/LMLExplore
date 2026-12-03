@@ -12,7 +12,7 @@ import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Distributions.Bernoulli
 
 /-!
-# Merging sequential e-values, martingale merging functions and reading strategies
+# Merging sequential e-values: martingale merging functions, reading strategies, U-statistics
 
 E-values `e 0, …, e (K - 1)` are sequential when each `e k` is a conditional e-variable given the
 previous ones. Their joint laws are the sequential laws `ProbabilityTheory.sequentialLaws K` on
@@ -48,6 +48,17 @@ for independent e-values is admissible among the se-merging functions. This is t
 [VW24, Corollary 1] in which martingale merging functions are admissible; its converse, that every
 se-merging function is dominated by a martingale merging function [VW24, Theorem 1], is not proved
 here.
+
+The product `∏ i ∈ s, e i` of the e-values of a set `s` of indices is the martingale merging
+function with the bet `1` on the e-values of `s` and `0` on the others, so it is an admissible
+se-merging function. The U-statistics `uStatistic n`, which average these products over the sets
+of `n` indices, and their mixtures with total weight at most `1` are se-merging; the U-statistics
+of order at most `K` and their mixtures with total weight `1` are admissible, as they are
+admissible merging functions for independent e-values [VW21, Section 4]. A symmetric se-merging
+function merges e-values that are sequential in any order, so the mixtures of the U-statistics
+do [VW21, Section 4]. The product also weakly dominates every se-merging function
+[VW21, Section 4], since an se-merging function is a merging function for independent e-values
+(`ProbabilityTheory.IsSEMerging.isIEMerging`, then `ProbabilityTheory.IsIEMerging.le_prod`).
 
 ## Main definitions
 
@@ -88,6 +99,19 @@ here.
   functions for independent e-values.
 * `ProbabilityTheory.IsAdmissibleSEMerging.eq_of_le`: an se-merging function dominating an
   admissible one at finite arguments equals it there.
+* `ProbabilityTheory.isAdmissibleSEMerging_prod_mem`: the product of the e-values of a set of
+  indices is an admissible se-merging function.
+* `ProbabilityTheory.isSEMerging_uStatistic`, `ProbabilityTheory.isSEMerging_sum_mul_uStatistic`:
+  the U-statistics and their mixtures with total weight at most `1` are se-merging functions
+  [VW21, Section 4].
+* `ProbabilityTheory.isAdmissibleSEMerging_uStatistic`,
+  `ProbabilityTheory.isAdmissibleSEMerging_sum_mul_uStatistic`: the U-statistics of order at most
+  `K` and their mixtures with total weight `1` are admissible se-merging functions
+  [VW21, Section 4].
+* `ProbabilityTheory.IsSEMerging.isEVar_comp_of_perm`,
+  `ProbabilityTheory.isEVar_sum_mul_uStatistic_of_perm`: a symmetric se-merging function, in
+  particular a mixture of the U-statistics, merges e-variables that are sequential in the order of
+  a permutation [VW21, Section 4].
 
 ## Implementation notes
 
@@ -100,11 +124,18 @@ gambling systems and reading strategies parametrized by a measurable space with 
 at most `1` (a probability measure for precision), such that the mixture is jointly
 measurable.
 
+The section on products and U-statistics is adapted from
+`Vovk2021EValues/ForLMLExplore/EValues/Merging/Sequential.lean` in `RemyDegenne/Vovk2021EValues` at
+commit `d32acdfd1581f7b47e7cbf729bca15a330aff5fb`.
+
 ## References
 
 * [MRS+26] W. Ming, A. Ramdas, Y. Shen, R. Wang and I. Waudby-Smith, *Combining e-values using
   demi-supermartingales*, arXiv:2603.10329v4: Theorem 3.3, (11) (the U-statistics dominate the
   constant martingale merging functions).
+* [VW21] V. Vovk and R. Wang, *E-values: calibration, combination and applications*, Ann. Statist.
+  49 (2021), arXiv:1912.06116v4: Section 4, "Testing with martingales" (se-merging functions, the
+  U-statistics, the product, sequential e-values in any order).
 * [VW24] V. Vovk and R. Wang, *Merging sequential e-values via martingales*, Electron. J.
   Statist. 18 (2024), arXiv:2007.06382v3: Section 2 (sequential e-values, se-merging functions),
   Section 4 (gambling systems, martingale merging functions, Lemma 2, Corollary 1) and Section 6
@@ -697,5 +728,96 @@ theorem isAdmissibleSEMerging_martingaleMerging {b : Fin K → (Fin K → ℝ≥
     (isSEMerging_martingaleMerging hb hb1)
 
 end Admissible
+
+/-! ### Products and U-statistics -/
+
+section UStatistic
+
+/-- The martingale merging function with the constant bets `1` on the e-values of a set `s` of
+indices and `0` on the others is the product `∏ i ∈ s, e i`. -/
+@[simp]
+theorem martingaleMerging_ite_mem (s : Finset (Fin K)) (e : Fin K → ℝ≥0∞) :
+    martingaleMerging (fun k _ ↦ if k ∈ s then 1 else 0) e = ∏ i ∈ s, e i := by
+  rw [martingaleMerging_apply]
+  calc ∏ k, (1 - (if k ∈ s then 1 else 0) + (if k ∈ s then 1 else 0) * e k)
+      = ∏ k, if k ∈ s then e k else 1 := Finset.prod_congr rfl fun k _ ↦ by split_ifs <;> simp
+    _ = ∏ i ∈ s, e i := by rw [Finset.prod_ite_mem, Finset.univ_inter]
+
+/-- **The product of the e-values of a set of indices is an admissible se-merging function**: it
+is a martingale merging function, with constant bets. For the set of all indices, this is the
+product of the e-values [VW21, Section 4]. -/
+theorem isAdmissibleSEMerging_prod_mem (s : Finset (Fin K)) :
+    IsAdmissibleSEMerging fun e : Fin K → ℝ≥0∞ ↦ ∏ i ∈ s, e i := by
+  simp_rw [← martingaleMerging_ite_mem s]
+  exact isAdmissibleSEMerging_martingaleMerging (fun _ ↦ measurable_const)
+    fun k _ ↦ by split_ifs <;> simp
+
+/-- **The U-statistics are se-merging functions** [VW21, Section 4]. -/
+theorem isSEMerging_uStatistic (n : ℕ) : IsSEMerging (uStatistic (ι := Fin K) n) := by
+  refine isSEMerging_iff_isEVar_mergingNull.2 ?_
+  -- the U-statistic is a mixture, with total weight at most `1`, of products of the e-values
+  convert isEVar_finsetSum_mul (Finset.univ.powersetCard n)
+    (fun s _ ↦ (isAdmissibleSEMerging_prod_mem s).mem)
+    (w := fun _ ↦ ((Fintype.card (Fin K)).choose n : ℝ≥0∞)⁻¹) ?_ using 2 with e
+  · rw [uStatistic_apply, Finset.mul_sum]
+  · rw [Finset.sum_const, Finset.card_powersetCard, Finset.card_univ, nsmul_eq_mul]
+    exact ENNReal.mul_inv_le_one _
+
+/-- **The mixtures of the U-statistics are se-merging functions** [VW21, Section 4]: for weights
+`w n`, `n ≤ d`, with total weight at most `1`, the mixture `∑ n, w n * uStatistic n e` is
+se-merging. -/
+theorem isSEMerging_sum_mul_uStatistic {d : ℕ} {w : Fin (d + 1) → ℝ≥0∞} (hw : ∑ n, w n ≤ 1) :
+    IsSEMerging fun e : Fin K → ℝ≥0∞ ↦ ∑ n, w n * uStatistic n e :=
+  isSEMerging_iff_isEVar_mergingNull.2 <| isEVar_finsetSum_mul
+    (E := fun n : Fin (d + 1) ↦ uStatistic (ι := Fin K) n) Finset.univ
+    (fun n _ ↦ isSEMerging_iff_isEVar_mergingNull.1 (isSEMerging_uStatistic n)) hw
+
+/-- **The U-statistics of order at most `K` are admissible se-merging functions**
+[VW21, Section 4]. Above that order, the U-statistic is `0` (`uStatistic_eq_zero_of_card_lt`). -/
+theorem isAdmissibleSEMerging_uStatistic {n : ℕ} (hn : n ≤ K) :
+    IsAdmissibleSEMerging (uStatistic (ι := Fin K) n) :=
+  (isAdmissibleIEMerging_uStatistic (by simpa using hn)).isAdmissibleSEMerging
+    (isSEMerging_uStatistic n)
+
+/-- **The mixtures of the U-statistics are admissible se-merging functions** [VW21, Section 4]:
+for `d ≤ K` and weights `w n`, `n ≤ d`, summing to `1`, the mixture `∑ n, w n * uStatistic n e`
+is admissible among the se-merging functions. It includes the product, the arithmetic mean and
+the constant `1`. -/
+theorem isAdmissibleSEMerging_sum_mul_uStatistic {d : ℕ} (hd : d ≤ K) {w : Fin (d + 1) → ℝ≥0∞}
+    (hw : ∑ n, w n = 1) :
+    IsAdmissibleSEMerging fun e : Fin K → ℝ≥0∞ ↦ ∑ n, w n * uStatistic n e :=
+  (isAdmissibleIEMerging_sum_mul_uStatistic (by simpa using hd) hw).isAdmissibleSEMerging
+    (isSEMerging_sum_mul_uStatistic hw.le)
+
+/-- **A symmetric se-merging function merges e-variables that are sequential in another order**
+[VW21, Section 4]: if `F` is invariant under the permutation `σ` of its arguments, and the
+e-variables `E (σ 0), …, E (σ (K - 1))` are sequential (for σ-algebras `m k` such that `E (σ k)`
+is a conditional e-variable given `m k` and every earlier `E (σ j)` is `m k`-measurable), then
+`F (E 0, …, E (K - 1))` is an e-variable for every null of probability measures. -/
+theorem IsSEMerging.isEVar_comp_of_perm {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {S : Set (Measure Ω)} {F : (Fin K → ℝ≥0∞) → ℝ≥0∞} (hF : IsSEMerging F)
+    (σ : Equiv.Perm (Fin K)) (hσ : ∀ e, F (fun i ↦ e (σ i)) = F e)
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) {m : Fin K → MeasurableSpace Ω}
+    {E : Fin K → Ω → ℝ≥0∞} (hE : ∀ k, IsCondEVar (E (σ k)) (m k) S)
+    (hEm : ∀ j k, j < k → Measurable[m k] (E (σ j))) :
+    IsEVar (fun ω ↦ F fun k ↦ E k ω) S := by
+  convert hF.isEVar_comp hS hE hEm using 2 with ω
+  exact (hσ fun k ↦ E k ω).symm
+
+/-- **The mixtures of the U-statistics merge e-variables that are sequential in any order**
+[VW21, Section 4]: if the e-variables `E (σ 0), …, E (σ (K - 1))` are sequential for a
+permutation `σ` (as in `ProbabilityTheory.IsSEMerging.isEVar_comp_of_perm`), then
+`∑ n, w n * uStatistic n (E 0, …, E (K - 1))` is an e-variable for weights `w n`, `n ≤ d`, with
+total weight at most `1`, for every null of probability measures. -/
+theorem isEVar_sum_mul_uStatistic_of_perm {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {S : Set (Measure Ω)} {d : ℕ} {w : Fin (d + 1) → ℝ≥0∞} (hw : ∑ n, w n ≤ 1)
+    (σ : Equiv.Perm (Fin K)) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    {m : Fin K → MeasurableSpace Ω} {E : Fin K → Ω → ℝ≥0∞}
+    (hE : ∀ k, IsCondEVar (E (σ k)) (m k) S) (hEm : ∀ j k, j < k → Measurable[m k] (E (σ j))) :
+    IsEVar (fun ω ↦ ∑ n, w n * uStatistic n fun k ↦ E k ω) S :=
+  (isSEMerging_sum_mul_uStatistic hw).isEVar_comp_of_perm σ
+    (fun e ↦ by simp_rw [uStatistic_comp_equiv]) hS hE hEm
+
+end UStatistic
 
 end ProbabilityTheory
