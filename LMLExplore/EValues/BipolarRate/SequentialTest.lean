@@ -39,7 +39,7 @@ is assumed of `S₁` or `Q₁`.
 The tests bet on successive blocks of `m` observations. Since `d' < d`, some `m`-sample
 e-variable has an expected logarithm above `m d'` under `Q₁ ^ m`; mixed with a small constant and
 with its logarithm truncated above, it gives a bet `exp v` on `m` observations whose expectation is
-at most `1` under the `m`-fold products of the members of the null, with `v` bounded above and of
+at most `1` under the `m`-fold products of the members of the null, with `v` bounded and of
 mean `a > m d'` under `Q₁ ^ m`. The test `τ α` stops as soon as the product of the bets over the
 complete blocks reaches `α⁻¹`.
 
@@ -55,7 +55,7 @@ complete blocks reaches `α⁻¹`.
 ## Main statements
 
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
-  blocks of `m` observations, with `v` bounded above, of expectation at most `1` under the null
+  blocks of `m` observations, with `v` bounded, of expectation at most `1` under the null
   and with `v` of mean above `m L` under `Q₁ ^ m`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
@@ -94,28 +94,24 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 /-! ### A bounded bet on a block of observations -/
 
 /-- **A bounded bet with a large expected logarithm.** For a real `L` below the bipolar rate there
-are a block length `m ≠ 0` and a measurable `v` on `m` observations, bounded above, such that the
-bet `exp v` has expectation at most `1` under the `m`-fold product of every member of the null
-that is a probability measure, and `v` has expectation above `m L` under `Q₁ ^ m`. -/
+are a block length `m ≠ 0` and a measurable bounded `v` on `m` observations such that the bet
+`exp v` has expectation at most `1` under the `m`-fold product of every member of the null that is
+a probability measure, and `v` has expectation above `m L` under `Q₁ ^ m`. -/
 theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L : ℝ}
     (hL : (L : EReal) < bipolarRate Q₁ S₁) :
-    ∃ m ≠ 0, ∃ v : (Fin m → 𝓧) → ℝ, Measurable v ∧ (∃ C, ∀ x, v x ≤ C) ∧
+    ∃ m ≠ 0, ∃ v : (Fin m → 𝓧) → ℝ, Measurable v ∧ (∃ C, ∀ x, |v x| ≤ C) ∧
       (∀ P ∈ S₁, IsProbabilityMeasure P →
         ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) ∧
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
   -- the bet is an `m`-sample e-variable of expected logarithm above `m L`, mixed with a small
   -- constant, with its logarithm truncated above
-  rw [bipolarRate_def] at hL
-  obtain ⟨k, hk⟩ := lt_iSup_iff.1 hL
-  set m := k + 1
-  refine ⟨m, k.succ_ne_zero, ?_⟩
+  obtain ⟨k, Y, hYe, hYL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate hL
+  refine ⟨k + 1, k.succ_ne_zero, ?_⟩
+  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hYL
+  generalize k + 1 = m at Y hYe hYL ⊢
   set μQ := Measure.pi fun _ : Fin m ↦ Q₁
-  have hk' : ((m * L : ℝ) : EReal) < maxLogGrowth Q₁ S₁ m :=
-    (EReal.coe_lt_div_natCast_iff k.succ_pos).1 hk
-  -- an `m`-sample e-variable `Y` with expected logarithm above a real `L' > m L`
-  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hk'
-  rw [maxLogGrowth_def] at hL'2
-  obtain ⟨Y, hYe, hYL⟩ := lt_maxEPower_iff.1 hL'2
+  -- the `m`-sample e-variable `Y` has expected logarithm above a real `L' > m L`
+  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hYL
   rw [EReal.coe_lt_coe_iff] at hL'1
   -- mixed with a constant, at the cost `θ` in expected logarithm
   set θ := (L' - m * L) / 2 with hθ
@@ -142,7 +138,7 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
       ring
     _ < ∫ᵉ x, ENNReal.log (Y x) ∂μQ + ((-θ : ℝ) : EReal) := by
       rw [EReal.coe_add]
-      exact EReal.add_lt_add_right_coe hYL _
+      exact EReal.add_lt_add_right_coe hL'2 _
     _ = ∫ᵉ x, ENNReal.log (Y x) + ((-θ : ℝ) : EReal) ∂μQ := by
       rw [eintegral_add' (f := fun x ↦ ENNReal.log (Y x)) (g := fun _ ↦ ((-θ : ℝ) : EReal))
         (ENNReal.measurable_log.comp hYe.measurable).aemeasurable aemeasurable_const
@@ -158,7 +154,17 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
   have hv (x : Fin m → 𝓧) : (v x : EReal) = min (ENNReal.log (W x)) (c : EReal) := by
     rw [ENNReal.coe_truncLog (hW0 x), EReal.coe_natCast]
   have hvm : Measurable v := (ENNReal.measurable_truncLog c).comp hWm
-  refine ⟨v, hvm, ⟨c, fun x ↦ EReal.coe_le_coe_iff.1 ((hv x).trans_le (min_le_right _ _))⟩,
+  -- `v` lies between `log (1 - exp (-θ))` and `c`
+  have hvb (x : Fin m → 𝓧) : v x ∈ Set.Icc (Real.log (1 - Real.exp (-θ))) c := by
+    refine ⟨?_, ?_⟩ <;> rw [← EReal.coe_le_coe_iff, hv x]
+    · refine le_min ?_ ?_
+      · rw [← ENNReal.log_ofReal_of_pos hδ0]
+        exact ENNReal.log_le_log (hWδ x)
+      · exact (EReal.coe_le_coe_iff.2 (Real.log_nonpos hδ0.le
+          (by linarith [Real.exp_pos (-θ)]))).trans (by exact_mod_cast Nat.zero_le c)
+    · rw [EReal.coe_natCast]
+      exact min_le_right _ _
+  refine ⟨v, hvm, ⟨_, fun x ↦ abs_le_max_abs_abs (hvb x).1 (hvb x).2⟩,
     fun P hP hPp ↦ ?_, ?_⟩
   · -- the bet `exp v` is at most `W`, whose expectation under the null is at most `1`
     have hY1 : ∫⁻ x, Y x ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1 := by
@@ -176,17 +182,9 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
     _ = 1 := by
       rw [mul_one, ← ENNReal.ofReal_add (Real.exp_pos _).le hδ0.le, add_sub_cancel,
         ENNReal.ofReal_one]
-  · -- `v` lies between `log (1 - exp (-θ))` and `c`, and its mean exceeds `m L`
-    have hvi : Integrable v μQ := by
-      refine Integrable.of_mem_Icc (Real.log (1 - Real.exp (-θ))) c hvm.aemeasurable
-        (ae_of_all _ fun x ↦ ⟨?_, ?_⟩) <;> rw [← EReal.coe_le_coe_iff, hv x]
-      · refine le_min ?_ ?_
-        · rw [← ENNReal.log_ofReal_of_pos hδ0]
-          exact ENNReal.log_le_log (hWδ x)
-        · exact (EReal.coe_le_coe_iff.2 (Real.log_nonpos hδ0.le
-            (by linarith [Real.exp_pos (-θ)]))).trans (by exact_mod_cast Nat.zero_le c)
-      · rw [EReal.coe_natCast]
-        exact min_le_right _ _
+  · -- the mean of `v` exceeds `m L`
+    have hvi : Integrable v μQ := Integrable.of_mem_Icc (Real.log (1 - Real.exp (-θ))) c
+      hvm.aemeasurable (ae_of_all _ hvb)
     rw [eintegral_congr fun x ↦ (hv x).symm, eintegral_eq_integral hvi,
       EReal.coe_lt_coe_iff] at hc
     exact hc
@@ -270,7 +268,7 @@ private theorem exists_isLevelStoppingTime_limsup_lintegral_div_log_le_piLE (Q�
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ENNReal.ofReal d'⁻¹ := by
   obtain ⟨m, hm, v, hv, ⟨C₀, hvC₀⟩, hvP, hmv⟩ := exists_bounded_bet Q₁ hd'd
   set C := max C₀ 0
-  have hvC (x : Fin m → 𝓧) : v x ≤ C := (hvC₀ x).trans (le_max_left _ _)
+  have hvC (x : Fin m → 𝓧) : v x ≤ C := ((le_abs_self _).trans (hvC₀ x)).trans (le_max_left _ _)
   set μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁)
   set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
   have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv

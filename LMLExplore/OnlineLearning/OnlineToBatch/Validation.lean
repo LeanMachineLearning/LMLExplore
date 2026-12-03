@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.OnlineLearning.OnlineToBatch.HighProbability
+import LMLExplore.MeasureTheory.Measure.Real
 
 /-!
 # Selection on a validation sample
@@ -98,22 +99,19 @@ theorem measureReal_exists_add_sqrt_lt_le (hf : Measurable (Function.uncurry f))
       show -2 * ((m : ℝ) ^ 2 * (L / (2 * m))) / m = -L by field_simp, exp_neg,
       exp_log (by positivity)]
     field_simp
-  refine (measureReal_mono fun ω hω ↦ ?_).trans ((measureReal_iUnion_fintype_le fun i ↦
-    {ω | ε ≤ |∑ t ∈ range m, (F (c i ω) - f (c i ω) (ξ t ω))|}).trans ?_)
-  · -- If every candidate deviates by less than `ε`, the selected candidate is within `2 ε / m`
-    -- of every candidate.
-    obtain ⟨i, hi⟩ := hω
-    simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
-    by_contra! h
-    have hdi := (abs_lt.1 (h i)).1
-    have hdk := (abs_lt.1 (h (k ω))).2
-    simp only [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul] at hdi hdk
-    rw [← hεm] at hi
-    have hi' := mul_lt_mul_of_pos_right hi hm'
-    rw [add_mul, div_mul_cancel₀ _ hm'.ne'] at hi'
-    linarith [hk ω i]
-  · refine (sum_le_sum fun i _ ↦ hdev i).trans_eq ?_
-    rw [sum_const, card_univ, nsmul_eq_mul, mul_div_cancel₀ _ (by positivity)]
+  refine (measureReal_mono fun ω hω ↦ ?_).trans (measureReal_iUnion_le_of_le_div_card hδ.le hdev)
+  -- If every candidate deviates by less than `ε`, the selected candidate is within `2 ε / m` of
+  -- every candidate.
+  obtain ⟨i, hi⟩ := hω
+  simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
+  by_contra! h
+  have hdi := (abs_lt.1 (h i)).1
+  have hdk := (abs_lt.1 (h (k ω))).2
+  simp only [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul] at hdi hdk
+  rw [← hεm] at hi
+  have hi' := mul_lt_mul_of_pos_right hi hm'
+  rw [add_mul, div_mul_cancel₀ _ hm'.ne'] at hi'
+  linarith [hk ω i]
 
 /-- **Selection on a validation sample for independent data** [Ora, Theorem 3.17]. If each
 validation datum `ξ t`, `t < m`, is independent of `ℱ t` with law `ρ`, the loss `f` has values in

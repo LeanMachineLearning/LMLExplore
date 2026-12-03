@@ -14,6 +14,7 @@ public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Probability.Independence.Wald
+import LMLExplore.Probability.Independence.LastExit
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.Integration
@@ -34,7 +35,8 @@ the blocks is the currying of the reindexing `(j, i) ↦ j * m + i` of the terms
 injective. Under the i.i.d. law `Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the
 blocks are therefore i.i.d. with law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation
 of a product over `k` blocks is the `k`-th power of the expectation of one factor, the strong law
-of large numbers holds along the blocks, and so does Wald's bound on first passage times.
+of large numbers holds along the blocks, and so do Wald's bound on first passage times and the
+summability of the lower deviations of the sums over the blocks of a bounded function.
 
 ## Main definitions
 
@@ -43,6 +45,8 @@ of large numbers holds along the blocks, and so does Wald's bound on first passa
 
 ## Main statements
 
+* `MeasureTheory.seqBlockProd_ofReal_exp`: the product of the bets `exp v` over the first `k`
+  blocks is the exponential of the sum of `v` over these blocks.
 * `MeasureTheory.measurePreserving_seqBlock_infinitePi`: the blocks of `m` terms of an independent
   sequence form an independent sequence, of the `m`-fold products of the laws of their terms.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
@@ -58,6 +62,9 @@ of large numbers holds along the blocks, and so does Wald's bound on first passa
   of blocks over which the sum of a function bounded above reaches a level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
   for the number of blocks over which the product of the bets `exp v` reaches a level `c`.
+* `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_mul_ne_top`: the probabilities that the sum of
+  a bounded `v` over the complete blocks of `m` terms among the first `n` falls below `n θ`, when
+  `m θ` is below the expectation of `v` on one block, have a finite sum over `n`.
 
 ## Implementation notes
 
@@ -163,6 +170,14 @@ lemma measurable_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [Measur
   Finset.measurable_prod _ fun j _ ↦ hV.comp (measurable_seqBlock m j)
 
 end Prod
+
+/-- The product of the bets `exp v` over `k` blocks is the exponential of the sum of `v` over
+these blocks. -/
+lemma seqBlockProd_ofReal_exp {m : ℕ} (v : (Fin m → 𝓧) → ℝ) (k : ℕ) (ω : ℕ → 𝓧) :
+    seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) k ω =
+      ENNReal.ofReal (Real.exp (∑ j ∈ Finset.range k, v (seqBlock m j ω))) := by
+  rw [seqBlockProd_def, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le,
+    ← Real.exp_sum]
 
 /-! ### The blocks of an independent sequence -/
 
@@ -285,12 +300,75 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
       (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
     refine hittingAfter_apply_congr fun k _ ↦ ?_
-    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_def,
-      ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
+    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_ofReal_exp,
       ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
+
+/-- **Lower deviations along blocks are summable.** Let `v` be a measurable bounded function of
+`m ≠ 0` terms whose mean under the `m`-fold product of `Q` exceeds `m θ`. Under the i.i.d. law of
+`Q`, the probabilities that the sum of `v` over the complete blocks of `m` terms among the first
+`n` is below `n θ` have a finite sum over `n`. -/
+theorem tsum_measure_sum_seqBlock_lt_mul_ne_top (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {B : ℝ}
+    (hvB : ∀ x, |v x| ≤ B) {θ : ℝ} (hθ : m * θ < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q) :
+    ∑' n : ℕ, Measure.infinitePi (fun _ : ℕ ↦ Q)
+      {ω | ∑ j ∈ Finset.range (n / m), v (seqBlock m j ω) < n * θ} ≠ ∞ := by
+  have : NeZero m := ⟨hm⟩
+  set P := Measure.infinitePi (fun _ : ℕ ↦ Q)
+  set μ := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q
+  -- Step 1: the sums over the blocks are rarely below the line of slope `c`, `m θ < c < μ`
+  set c := (m * θ + μ) / 2 with hc
+  set E : ℕ → Set (ℕ → 𝓧) := fun k ↦ {ω | ∑ j ∈ Finset.range k, v (seqBlock m j ω) < c * k}
+  have hE : ∑' k : ℕ, ((k : ℝ≥0∞) + 1) * P (E k) ≠ ∞ :=
+    tsum_mul_measure_sum_lt_mul_ne_top (X := fun j ω ↦ v (seqBlock m j ω))
+      ((iIndepFun_seqBlock (fun _ ↦ Q) m).comp (fun _ ↦ v) fun _ ↦ hv)
+      (fun j ↦ (hv.comp (measurable_seqBlock m j)).aemeasurable)
+      (fun j ↦ ae_of_all _ fun ω ↦ abs_le.1 (hvB _))
+      (fun j ↦ (integral_comp_seqBlock (fun _ ↦ Q) m j hv.aestronglyMeasurable).ge)
+      (by rw [hc]; linarith : c < μ)
+  -- Step 2: from `K₀` complete blocks on, the line `n θ` is below the line `c (n / m)`
+  obtain ⟨K₀, hK₀⟩ := exists_nat_ge (m * |θ| / (c - m * θ))
+  have hcθ : 0 < c - m * θ := by rw [hc]; linarith
+  set g : ℕ → ℝ≥0∞ := fun k ↦ if k < K₀ then 1 else P (E k)
+  have hle (n : ℕ) : P {ω | ∑ j ∈ Finset.range (n / m), v (seqBlock m j ω) < n * θ} ≤
+      g (n / m) := by
+    by_cases hn : n / m < K₀
+    · simpa [g, hn] using prob_le_one
+    simp only [g, hn, ite_false]
+    refine measure_mono fun ω hω ↦ ?_
+    rw [Set.mem_ofPred_eq] at hω ⊢
+    have hK : m * |θ| ≤ (n / m : ℕ) * (c - m * θ) :=
+      (div_le_iff₀ hcθ).1 (hK₀.trans (by exact_mod_cast not_lt.1 hn))
+    have hmod : ((n % m : ℕ) : ℝ) * θ ≤ m * |θ| :=
+      (le_abs_self _).trans (by
+        rw [abs_mul, Nat.abs_cast]
+        exact mul_le_mul_of_nonneg_right (by exact_mod_cast (Nat.mod_lt n (NeZero.pos m)).le)
+          (abs_nonneg θ))
+    have hn' : (n : ℝ) = m * (n / m : ℕ) + (n % m : ℕ) := by
+      exact_mod_cast (Nat.div_add_mod n m).symm
+    rw [hn'] at hω
+    nlinarith
+  -- Step 3: each number of blocks `k` comes from `m` values of `n`
+  have hg : ∑' n : ℕ, g (n / m) = m * ∑' k, g k := by
+    have h := (Nat.divModEquiv m).tsum_eq (g ∘ Prod.fst)
+    simp only [Function.comp_apply, Nat.divModEquiv_apply] at h
+    rw [h, tsum_prod (f := fun k (_ : Fin m) ↦ g k), ← ENNReal.tsum_mul_left]
+    simp
+  have hgK : ∑' k, g k ≠ ∞ := by
+    have h1 : ∑' k : ℕ, (if k < K₀ then (1 : ℝ≥0∞) else 0) ≠ ∞ := by
+      rw [tsum_eq_sum (s := Finset.range K₀) fun k hk ↦ by simpa using hk]
+      exact ENNReal.sum_ne_top.2 fun k _ ↦ by split_ifs <;> simp
+    refine ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨h1, hE⟩) ?_
+    rw [← tsum_add]
+    refine tsum_le_tsum fun k ↦ ?_
+    by_cases hk : k < K₀
+    · simp [g, hk]
+    · simpa [g, hk] using le_mul_of_one_le_left zero_le le_add_self
+  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hle)
+  rw [hg]
+  exact ENNReal.mul_ne_top (ENNReal.natCast_ne_top m) hgK
 
 section StrongLaw
 
