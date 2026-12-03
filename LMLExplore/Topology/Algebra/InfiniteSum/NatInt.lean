@@ -9,12 +9,15 @@ public import Mathlib.Data.ENat.Basic
 public import Mathlib.Topology.Algebra.InfiniteSum.Basic
 
 /-!
-# Series over the natural numbers below an extended natural number
+# Series over the natural numbers below an extended natural number, and series of `f (n / m)`
 
 ## Main statements
 
 * `LMLExplore.tsum_indicator_natCast_lt_eq_sum_range`: for a finite `n : ℕ∞`, the series of `f`
   restricted to `{t : ℕ | t < n}` is the finite sum `∑ t ∈ range n.toNat, f t`.
+* `HasSum.comp_nat_div`, `HasProd.comp_nat_div`: for `m ≠ 0`, if `∑ k, f k = a` then
+  `∑ n, f (n / m) = m • a` (and `∏ n, f (n / m) = a ^ m`), as each `k` is the number `n / m` of
+  complete blocks of `m` among the first `n` for `m` values of `n`.
 -/
 
 public section
@@ -33,3 +36,22 @@ lemma tsum_indicator_natCast_lt_eq_sum_range {E : Type*} [AddCommMonoid E] [Topo
   exact sum_congr rfl fun t ht ↦ by simp_all [Set.indicator, ENat.natCast_lt_natCast]
 
 end LMLExplore
+
+/-- For `m ≠ 0`, if `∏ k, f k = a` then `∏ n, f (n / m) = a ^ m`: each `k` is `n / m` for `m`
+values of `n`. -/
+@[to_additive HasSum.comp_nat_div /-- For `m ≠ 0`, if `∑ k, f k = a` then
+`∑ n, f (n / m) = m • a`: each `k` is `n / m` for `m` values of `n`. -/]
+theorem HasProd.comp_nat_div {M : Type*} [CommMonoid M] [TopologicalSpace M] [ContinuousMul M]
+    {f : ℕ → M} {a : M} (hf : HasProd f a) {m : ℕ} (hm : m ≠ 0) :
+    HasProd (fun n ↦ f (n / m)) (a ^ m) := by
+  -- split the product along the residue classes `n % m = i`, on each of which it is `∏ k, f k`
+  have hi (i : ℕ) (hi : i < m) : HasProd (fun n ↦ if n % m = i then f (n / m) else 1) a := by
+    have hinj : Function.Injective fun k : ℕ ↦ m * k + i := fun k l h ↦
+      Nat.eq_of_mul_eq_mul_left (Nat.pos_of_ne_zero hm) (Nat.add_right_cancel h)
+    refine (hinj.hasProd_iff fun n hn ↦ ite_eq_right fun h ↦ hn ⟨n / m, ?_⟩).1 ?_
+    · exact h ▸ Nat.div_add_mod n m
+    · convert hf using 1
+      funext k
+      simp [Nat.mul_add_div (Nat.pos_of_ne_zero hm), Nat.div_eq_of_lt hi, Nat.mod_eq_of_lt hi]
+  simpa [Finset.prod_ite_eq, Nat.mod_lt _ (Nat.pos_of_ne_zero hm)] using
+    hasProd_prod (s := Finset.range m) fun i h ↦ hi i (Finset.mem_range.1 h)

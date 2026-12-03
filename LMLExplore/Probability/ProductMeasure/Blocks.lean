@@ -17,6 +17,7 @@ import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.Probability.Independence.Integration
 import TauCeti.Probability.StrongLaw
 
@@ -352,10 +353,7 @@ theorem tsum_measure_sum_seqBlock_lt_mul_ne_top (Q : Measure 𝓧) [IsProbabilit
     nlinarith
   -- Step 3: each number of blocks `k` comes from `m` values of `n`
   have hg : ∑' n : ℕ, g (n / m) = m * ∑' k, g k := by
-    have h := (Nat.divModEquiv m).tsum_eq (g ∘ Prod.fst)
-    simp only [Function.comp_apply, Nat.divModEquiv_apply] at h
-    rw [h, tsum_prod (f := fun k (_ : Fin m) ↦ g k), ← ENNReal.tsum_mul_left]
-    simp
+    rw [(CompleteLattice.summable.hasSum.comp_nat_div hm).tsum_eq, nsmul_eq_mul]
   have hgK : ∑' k, g k ≠ ∞ := by
     have h1 : ∑' k : ℕ, (if k < K₀ then (1 : ℝ≥0∞) else 0) ≠ ∞ := by
       rw [tsum_eq_sum (s := Finset.range K₀) fun k hk ↦ by simpa using hk]
