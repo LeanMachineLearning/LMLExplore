@@ -34,11 +34,14 @@ conditionally bounded increment.
   density `X⁻¹` is integrating `Y / X`.
 * `MeasureTheory.lintegral_withDensity_comm`: integrating `f` against the measure of density `g`
   is integrating `g` against the measure of density `f`.
+* `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
+  `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
+  to `μ`.
 -/
 
 public section
 
-open Set
+open Set Function
 open scoped ENNReal
 
 namespace MeasureTheory
@@ -133,5 +136,20 @@ theorem lintegral_withDensity_comm (hf : AEMeasurable f μ) (hg : AEMeasurable g
     ∫⁻ ω, f ω ∂(μ.withDensity g) = ∫⁻ ω, g ω ∂(μ.withDensity f) := by
   rw [lintegral_withDensity_eq_lintegral_mul₀ hg hf, lintegral_withDensity_eq_lintegral_mul₀ hf hg,
     mul_comm]
+
+/-- For a density `f` finite `μ`-almost everywhere, the measure of density `(f / g)⁻¹` with respect
+to `μ.withDensity f` is the measure of density `g` on the support of `f`, and `0` elsewhere, with
+respect to `μ`. -/
+theorem withDensity_inv_div (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, f ω < ∞)
+    (hfg : AEMeasurable (fun ω ↦ f ω / g ω) μ) :
+    (μ.withDensity f).withDensity (fun ω ↦ (f ω / g ω)⁻¹) =
+      μ.withDensity ((support f).indicator g) := by
+  rw [← withDensity_mul₀ (g := fun ω ↦ (f ω / g ω)⁻¹) hf hfg.inv]
+  refine withDensity_congr_ae ?_
+  filter_upwards [hf_top] with ω hω
+  rcases eq_or_ne (f ω) 0 with h₀ | h₀
+  · simp [h₀]
+  rw [indicator_of_mem h₀, Pi.mul_apply, ENNReal.inv_div (.inr hω.ne) (.inr h₀),
+    ENNReal.mul_div_cancel h₀ hω.ne]
 
 end MeasureTheory
