@@ -25,8 +25,6 @@ finite measure `μ`, and its integral is bounded in absolute value by `‖f‖ *
 * `LMLExplore.boundedMeasurable.abs_integral_le`: `|∫ y, f y ∂μ| ≤ ‖f‖ * μ.real univ`.
 * `LMLExplore.integrable_of_abs_le`, `LMLExplore.abs_integral_le_of_abs_le`: the same statements
   for a function `f : β → ℝ` with `|f| ≤ B`, the second one against a probability measure.
-* `LMLExplore.integrable_of_ae_mem_of_abs_le`: an almost everywhere strongly measurable function
-  bounded on a set of full measure is integrable for every finite measure.
 * `LMLExplore.integrable_exp_of_abs_le`: for a measurable `f : β → ℝ` with `|f| ≤ B`, `exp ∘ f` is
   integrable for every finite measure.
 * `LMLExplore.abs_integral_mixture_sub_le`: mixing a measure `F` with `Q`, with weights `1 - ε`
@@ -53,13 +51,6 @@ measure. -/
 lemma integrable_of_abs_le {f : β → ℝ} {B : ℝ} (hf : Measurable f) (hfB : ∀ x, |f x| ≤ B)
     (μ : Measure β) [IsFiniteMeasure μ] : Integrable f μ :=
   .of_bound hf.aestronglyMeasurable B (.of_forall fun x ↦ (Real.norm_eq_abs _).trans_le (hfB x))
-
-/-- An almost everywhere strongly measurable function bounded by `B` in absolute value on a set
-`s` of full measure is integrable for a finite measure. -/
-lemma integrable_of_ae_mem_of_abs_le {f : β → ℝ} {B : ℝ} {μ : Measure β} [IsFiniteMeasure μ]
-    {s : Set β} (hf : AEStronglyMeasurable f μ) (hs : ∀ᵐ x ∂μ, x ∈ s)
-    (hfB : ∀ x ∈ s, |f x| ≤ B) : Integrable f μ :=
-  .of_bound hf B (hs.mono fun x hx ↦ (Real.norm_eq_abs _).trans_le (hfB x hx))
 
 /-- The exponential of a measurable function bounded by `B` in absolute value is integrable for
 every finite measure. -/

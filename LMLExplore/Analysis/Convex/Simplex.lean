@@ -75,9 +75,8 @@ supported distributions, not a subset of `α → ℝ`.
   `w a c a ≤ (∑ b, (c b)⁻¹)⁻¹`, and the vector proportional to `c⁻¹`
   (`LMLExplore.inv_div_sum_inv_mem_simplex`) is the only one with `w a c a` at least this value
   for all `a`: it is the unique maximizer of `w ↦ min_a w a c a` on the simplex.
-* `LMLExplore.dotProduct_pos_of_mem_simplex`, `LMLExplore.le_dotProduct_of_mem_simplex`: an
-  average `v ⬝ᵥ y` with weights `y` of the simplex is positive if the values `v` are, and at least
-  every lower bound of the values.
+* `LMLExplore.le_dotProduct_of_mem_simplex`: an average `w ⬝ᵥ c` with weights `w` of the simplex
+  is at least every lower bound of the values `c`.
 * `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
   least `1 / k`, with `k` the cardinality of `α`.
 * `LMLExplore.one_le_card_sub_one_mul_of_mem_simplex`: for a vector of the simplex vanishing at
@@ -394,19 +393,12 @@ lemma sum_mul_pos_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a) :
   exact Finset.sum_pos' (fun b _ ↦ mul_nonneg (hw.1 b) (hc b).le)
     ⟨a, Finset.mem_univ a, mul_pos ((hw.1 a).lt_of_ne' ha) (hc a)⟩
 
-/-- The pairing `v ⬝ᵥ y` of a vector `v` with positive entries and a vector `y` of the simplex is
-positive. -/
-lemma dotProduct_pos_of_mem_simplex {v y : α → ℝ} (hv : ∀ a, 0 < v a) (hy : y ∈ simplex α) :
-    0 < v ⬝ᵥ y := by
-  rw [dotProduct_comm, dotProduct]
-  exact sum_mul_pos_of_mem_simplex hy hv
-
-/-- An average `v ⬝ᵥ y` with weights `y` of the simplex of values `v` at least `c` is at least
-`c`. -/
-lemma le_dotProduct_of_mem_simplex {v y : α → ℝ} {c : ℝ} (hv : ∀ a, c ≤ v a)
-    (hy : y ∈ simplex α) : c ≤ v ⬝ᵥ y :=
-  calc c = ∑ a, c * y a := by rw [← Finset.mul_sum, hy.2, mul_one]
-    _ ≤ v ⬝ᵥ y := Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_right (hv a) (hy.1 a)
+/-- An average `w ⬝ᵥ c` with weights `w` of the simplex of values `c` at least `d` is at least
+`d`. -/
+lemma le_dotProduct_of_mem_simplex (hw : w ∈ simplex α) {d : ℝ} (hc : ∀ a, d ≤ c a) :
+    d ≤ w ⬝ᵥ c :=
+  calc d = ∑ a, w a * d := by rw [← Finset.sum_mul, hw.2, one_mul]
+    _ ≤ w ⬝ᵥ c := Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hc a) (hw.1 a)
 
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/
