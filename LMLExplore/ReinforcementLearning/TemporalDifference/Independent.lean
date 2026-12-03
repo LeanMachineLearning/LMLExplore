@@ -13,7 +13,6 @@ import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
 import LMLExplore.MeasureTheory.Function.L2Space
 import LMLExplore.Probability.HasCondDistrib
-import Mathlib.MeasureTheory.Integral.Prod
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.ReinforcementLearning.LearningRate
 
@@ -88,15 +87,6 @@ variable [Finite 𝓢] [MeasurableSingletonClass 𝓢] {ν : Measure 𝓢} [IsPr
   {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsProbabilityMeasure μ]
   {θ : ℕ → Ω → E} {O : ℕ → Ω → 𝓢 × 𝓢} {α : ℕ → ℝ} {θ' : E}
 
-omit [IsProbabilityMeasure ν] in
-/-- The squared distance `θ ↦ ‖⟪φ, θ' - θ⟫‖²_ν` of the values is measurable. -/
-private lemma measurable_integral_sq_inner_sub :
-    Measurable fun x : E ↦ ∫ s, ⟪φ s, θ' - x⟫_ℝ ^ 2 ∂ν :=
-  (StronglyMeasurable.integral_prod_right' (f := fun p : E × 𝓢 ↦ ⟪φ p.2, θ' - p.1⟫_ℝ ^ 2)
-    (measurable_from_prod_countable_left fun s ↦
-      (Continuous.measurable (by fun_prop))
-      ).stronglyMeasurable).measurable
-
 /-- **The iterates of TD(0) have second moments**: along `θ (t + 1) = θ t + α t d (θ t) (O t)`
 with `AEMeasurable` observations, from an initial parameter with `𝔼 ‖θ 0‖² < ∞`, every iterate
 is a.e.-measurable with `𝔼 ‖θ t‖² < ∞`. -/
@@ -152,7 +142,7 @@ private lemma integrable_integral_sq_inner_sub (hφ : ∀ s, ‖φ s‖ ≤ 1) {
     (hX : AEMeasurable X μ) (hX' : MemLp (fun x ↦ ‖X x‖) 2 μ) :
     Integrable (fun x ↦ ∫ s, ⟪φ s, θ' - X x⟫_ℝ ^ 2 ∂ν) μ :=
   (integrable_norm_const_sub_sq hX hX' θ').mono'
-    (measurable_integral_sq_inner_sub.comp_aemeasurable hX).aestronglyMeasurable
+    ((measurable_integral_sq_inner_sub θ').comp_aemeasurable hX).aestronglyMeasurable
     (ae_of_all _ fun x ↦ by
       rw [Real.norm_of_nonneg (integral_nonneg fun _ ↦ sq_nonneg _)]
       exact integral_sq_inner_le_norm_sq hφ _)
@@ -325,13 +315,8 @@ theorem integral_integral_sq_inner_sub_average_le [CompleteSpace E] (hP : P.Inva
   have hmom := aemeasurable_and_memLp_norm hφ hθ hθ₀ hθ₀' (fun t ↦ (hO t).aemeasurable)
   have hD : ∀ t, Integrable (fun x ↦ ∫ s, ⟪φ s, θ' - θ t x⟫_ℝ ^ 2 ∂ν) μ := fun t ↦
     integrable_integral_sq_inner_sub hφ (hmom t).1 (hmom t).2
-  -- Jensen's inequality for the average, pointwise
-  have hJ : ∫ x, ∫ s, ⟪φ s, θ' - (T : ℝ)⁻¹ • ∑ t ∈ range T, θ t x⟫_ℝ ^ 2 ∂ν ∂μ ≤
-      (T : ℝ)⁻¹ * ∑ t ∈ range T, ∫ x, ∫ s, ⟪φ s, θ' - θ t x⟫_ℝ ^ 2 ∂ν ∂μ := by
-    rw [← integral_finsetSum _ fun t _ ↦ hD t, ← integral_const_mul]
-    exact integral_mono_of_nonneg (ae_of_all _ fun _ ↦ integral_nonneg fun _ ↦ sq_nonneg _)
-      ((integrable_finsetSum _ fun t _ ↦ hD t).const_mul _)
-      (ae_of_all _ fun x ↦ integral_sq_inner_sub_smul_sum_le (fun t ↦ θ t x) hTn)
+  -- Jensen's inequality for the average
+  have hJ := integral_integral_sq_inner_sub_smul_sum_le (θ' := θ') hTn fun t _ ↦ hD t
   have hxT : 0 ≤ ∫ x, ‖θ' - θ T x‖ ^ 2 ∂μ := integral_nonneg fun _ ↦ sq_nonneg _
   refine hJ.trans ?_
   set S := ∑ t ∈ range T, ∫ x, ∫ s, ⟪φ s, θ' - θ t x⟫_ℝ ^ 2 ∂ν ∂μ

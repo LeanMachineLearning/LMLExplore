@@ -29,6 +29,11 @@ contracts the squared distance to a zero `θ*` of `g` in expectation, up to the 
 ## Main statements
 
 * `LMLExplore.ReinforcementLearning.tdUpdate_sub`: `d` is affine in the parameter.
+* `LMLExplore.ReinforcementLearning.norm_tdUpdate_sub_le`: `d` is `(1 + γ)`-Lipschitz in the
+  parameter.
+* `LMLExplore.ReinforcementLearning.abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le`: on a ball
+  of radius `B` around the origin, the correlation `θ ↦ ⟪θ - θ', d θ o⟫` is Lipschitz, with
+  constant `3 (c + 2 B)` for rewards bounded by `c`.
 * `LMLExplore.ReinforcementLearning.measurable_add_smul_tdUpdate`: the TD(0) step
   `(θ, o) ↦ θ + a d θ o` is measurable.
 * `LMLExplore.ReinforcementLearning.measurable_tdUpdate_iterate`: the TD(0) iterates are adapted
@@ -97,6 +102,58 @@ theorem norm_tdUpdate_le (hφ : ∀ s, ‖φ s‖ ≤ 1) (θ : E) (o : 𝓢 × �
     _ = |R o| + γ * |⟪φ o.2, θ⟫_ℝ| + |⟪φ o.1, θ⟫_ℝ| := by
         rw [abs_mul, abs_of_nonneg γ.coe_nonneg]
     _ ≤ |R o| + (1 + γ) * ‖θ‖ := by nlinarith [γ.coe_nonneg]
+
+/-- For features with `‖φ s‖ ≤ 1`, the TD(0) direction is `(1 + γ)`-Lipschitz in the parameter:
+`‖d θ o - d θ' o‖ ≤ (1 + γ) ‖θ - θ'‖`. -/
+theorem norm_tdUpdate_sub_le (hφ : ∀ s, ‖φ s‖ ≤ 1) (θ θ' : E) (o : 𝓢 × 𝓢) :
+    ‖tdUpdate φ R γ θ o - tdUpdate φ R γ θ' o‖ ≤ (1 + γ) * ‖θ - θ'‖ := by
+  have h : ∀ s, |⟪φ s, θ - θ'⟫_ℝ| ≤ ‖θ - θ'‖ := fun s ↦
+    (abs_real_inner_le_norm _ _).trans (mul_le_of_le_one_left (norm_nonneg _) (hφ s))
+  rw [tdUpdate_sub, norm_smul, Real.norm_eq_abs]
+  refine (mul_le_of_le_one_right (abs_nonneg _) (hφ _)).trans ?_
+  calc |γ * ⟪φ o.2, θ - θ'⟫_ℝ - ⟪φ o.1, θ - θ'⟫_ℝ|
+      ≤ |γ * ⟪φ o.2, θ - θ'⟫_ℝ| + |⟪φ o.1, θ - θ'⟫_ℝ| := abs_sub _ _
+    _ = γ * |⟪φ o.2, θ - θ'⟫_ℝ| + |⟪φ o.1, θ - θ'⟫_ℝ| := by
+        rw [abs_mul, abs_of_nonneg γ.coe_nonneg]
+    _ ≤ (1 + γ) * ‖θ - θ'‖ := by nlinarith [γ.coe_nonneg, h o.1, h o.2]
+
+/-- For features with `‖φ s‖ ≤ 1`, rewards with `|R o| ≤ c`, `γ ≤ 1` and a parameter in the
+closed ball of radius `B`, the TD(0) direction has norm at most `c + 2 B`. -/
+theorem norm_tdUpdate_le_add_two_mul {c B : ℝ} (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |R o| ≤ c)
+    (hγ : γ ≤ 1) {θ : E} (hθ : ‖θ‖ ≤ B) (o : 𝓢 × 𝓢) :
+    ‖tdUpdate φ R γ θ o‖ ≤ c + 2 * B := by
+  have hγ₁ : (γ : ℝ) ≤ 1 := by exact_mod_cast hγ
+  have h := norm_tdUpdate_le (R := R) (γ := γ) hφ θ o
+  nlinarith [hR o, norm_nonneg θ, γ.coe_nonneg]
+
+/-- **The TD(0) correlation is Lipschitz on a ball**: for features with `‖φ s‖ ≤ 1`, rewards
+with `|R o| ≤ c`, `γ ≤ 1` and parameters `θ₁`, `θ₂` and `θ'` in the closed ball of radius `B`,
+`|⟪θ₁ - θ', d θ₁ o⟫ - ⟪θ₂ - θ', d θ₂ o⟫| ≤ 3 (c + 2 B) ‖θ₁ - θ₂‖`. -/
+theorem abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le {c B : ℝ} (hφ : ∀ s, ‖φ s‖ ≤ 1)
+    (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) {θ₁ θ₂ θ' : E} (h₁ : ‖θ₁‖ ≤ B) (h₂ : ‖θ₂‖ ≤ B)
+    (h' : ‖θ'‖ ≤ B) (o : 𝓢 × 𝓢) :
+    |⟪θ₁ - θ', tdUpdate φ R γ θ₁ o⟫_ℝ - ⟪θ₂ - θ', tdUpdate φ R γ θ₂ o⟫_ℝ| ≤
+      3 * (c + 2 * B) * ‖θ₁ - θ₂‖ := by
+  have hγ₁ : (γ : ℝ) ≤ 1 := by exact_mod_cast hγ
+  have hd := norm_tdUpdate_le_add_two_mul hφ hR hγ h₁ o
+  have hL := norm_tdUpdate_sub_le (R := R) (γ := γ) hφ θ₁ θ₂ o
+  have hc : 0 ≤ c := (abs_nonneg _).trans (hR o)
+  -- `⟪θ₁ - θ', d θ₁⟫ - ⟪θ₂ - θ', d θ₂⟫ = ⟪θ₁ - θ₂, d θ₁⟫ + ⟪θ₂ - θ', d θ₁ - d θ₂⟫`
+  have hsplit : ⟪θ₁ - θ', tdUpdate φ R γ θ₁ o⟫_ℝ - ⟪θ₂ - θ', tdUpdate φ R γ θ₂ o⟫_ℝ =
+      ⟪θ₁ - θ₂, tdUpdate φ R γ θ₁ o⟫_ℝ +
+        ⟪θ₂ - θ', tdUpdate φ R γ θ₁ o - tdUpdate φ R γ θ₂ o⟫_ℝ := by
+    simp only [inner_sub_left, inner_sub_right]
+    ring
+  have hb₁ := abs_real_inner_le_norm (θ₁ - θ₂) (tdUpdate φ R γ θ₁ o)
+  have hb₂ := abs_real_inner_le_norm (θ₂ - θ') (tdUpdate φ R γ θ₁ o - tdUpdate φ R γ θ₂ o)
+  have hθ₂ : ‖θ₂ - θ'‖ ≤ 2 * B := (norm_sub_le _ _).trans (by linarith)
+  have hn := norm_nonneg (θ₁ - θ₂)
+  have hL' : ‖tdUpdate φ R γ θ₁ o - tdUpdate φ R γ θ₂ o‖ ≤ 2 * ‖θ₁ - θ₂‖ :=
+    hL.trans (mul_le_mul_of_nonneg_right (by linarith) hn)
+  have hB : 0 ≤ B := (norm_nonneg _).trans h₁
+  rw [hsplit]
+  refine (abs_add_le _ _).trans ?_
+  nlinarith [mul_le_mul hθ₂ hL' (norm_nonneg _) (by linarith), mul_le_mul_of_nonneg_left hd hn]
 
 /-- The TD(0) step `θ ↦ θ + a d θ o`, as a function of the pair `(θ, o)`, is measurable. -/
 theorem measurable_add_smul_tdUpdate [Countable 𝓢] [MeasurableSingletonClass 𝓢]
