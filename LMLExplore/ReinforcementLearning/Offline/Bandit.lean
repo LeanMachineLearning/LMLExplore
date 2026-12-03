@@ -203,21 +203,19 @@ theorem measureReal_exists_pullCount_ne_zero_and_lt_abs_empMean_sub_le [Fintype 
   exact mul_lt_mul_of_pos_left hω hN'
 
 /-- **Concentration of the count of an arm in an offline dataset** [RZMJR21, Lemma 4]: if the arms
-`A i` are independent and measurable with law `μ`, then the arm `a` is sampled at most
+`A i` are independent with law `μ`, then the arm `a` is sampled at most
 `n μ {a} / 2` times among the first `n` samples with probability at most
 `exp (-(n μ {a} / 8))`. -/
 theorem measureReal_pullCount_le_mul_div_two_le [MeasurableSingletonClass 𝓐] {μ : Measure 𝓐}
-    (hA : ∀ i, Measurable (A i)) (h_indep : iIndepFun A P) (hμ : ∀ i, HasLaw (A i) μ P)
-    (a : 𝓐) (n : ℕ) :
+    (h_indep : iIndepFun A P) (hμ : ∀ i, HasLaw (A i) μ P) (a : 𝓐) (n : ℕ) :
     P.real {ω | (pullCount A a n ω : ℝ) ≤ n * μ.real {a} / 2} ≤ exp (-(n * μ.real {a} / 8)) := by
   have := h_indep.isProbabilityMeasure
   -- the multiplicative Chernoff bound for the indicators of `A i = a`
-  have hX i : Measurable fun ω ↦ ({a} : Set 𝓐).indicator (1 : 𝓐 → ℝ) (A i ω) :=
-    (measurable_one.indicator (measurableSet_singleton a)).comp (hA i)
   have h := measureReal_sum_le_card_mul_div_two_le (m := μ.real {a}) (s := range n)
     (h_indep.comp (fun _ ↦ ({a} : Set 𝓐).indicator 1) fun _ ↦
       measurable_one.indicator (measurableSet_singleton a))
-    (fun i _ ↦ (hX i).aemeasurable)
+    (fun i _ ↦ (measurable_one.indicator (measurableSet_singleton a)).comp_aemeasurable
+      (hμ i).aemeasurable)
     (fun i _ ↦ .of_forall fun ω ↦ by
       by_cases h : A i ω = a <;> simp [h])
     (fun i _ ↦ by
@@ -268,7 +266,7 @@ theorem measureReal_min_lt_integral_sub_integral_lcbArm_le [Fintype 𝓐] [Nonem
     rw [Real.exp_neg, Real.exp_log (by positivity)]
     field_simp)
   -- Step 2: the count of `a` is at most `n μ {a} / 2` with probability at most `δ`
-  have h_count := measureReal_pullCount_le_mul_div_two_le hA
+  have h_count := measureReal_pullCount_le_mul_div_two_le (A := A)
     (h_indep.comp (fun _ p ↦ p.1) fun _ ↦ measurable_fst) hμ a n
   have h_exp : exp (-(n * μ.real {a} / 8)) ≤ δ := by
     rw [← Real.exp_log hδ]
