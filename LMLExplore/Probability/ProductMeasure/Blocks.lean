@@ -17,6 +17,7 @@ import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.Probability.Independence.Integration
 import TauCeti.Probability.StrongLaw
 
@@ -360,7 +361,8 @@ theorem tsum_measure_sum_seqBlock_lt_ne_top (Q : Measure 𝓧) [IsProbabilityMea
         exact Nat.le_add_left _ _
     _ ≤ ∑' s, g (s / m) :=
       tsum_comp_le_tsum_of_injective (add_left_injective _) fun s ↦ g (s / m)
-    _ = m * ∑' J, g J := ENNReal.tsum_comp_nat_div hm g
+    _ = m * ∑' J, g J := by
+      rw [(CompleteLattice.summable.hasSum.comp_nat_div hm).tsum_eq, nsmul_eq_mul]
     _ ≤ m * ∑' J : ℕ, ((J : ℝ≥0∞) + 1) * g J := by
       gcongr with J
       exact le_mul_of_one_le_left' le_add_self

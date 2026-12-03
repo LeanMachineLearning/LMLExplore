@@ -29,8 +29,6 @@ terms among the first `n`.
   sums and `ε ≠ 0`, there are starting indices `N k` with `∑' k, ∑' s, f k (s + N k) < ε`: a
   countable family of events, each with a summable sequence of probabilities, considered only from
   a starting index on, fails a finite expected number of times.
-* `ENNReal.tsum_comp_nat_div`: `∑' n, f (n / m) = m * ∑' k, f k` in `ℝ≥0∞` for `m ≠ 0`, as each
-  `k` is the number `n / m` of complete blocks of `m` among the first `n` for `m` values of `n`.
 -/
 
 public section
@@ -92,18 +90,5 @@ theorem exists_tsum_tsum_nat_add_lt {ι : Type*} [Countable ι] (f : ι → ℕ 
   choose N hN using fun k ↦
     ((tendsto_sum_nat_add (f k) (hf k)).eventually (gt_mem_nhds (hδ k))).exists
   exact ⟨N, (tsum_le_tsum fun k ↦ (hN k).le).trans_lt hδε⟩
-
-/-- For `m ≠ 0`, `∑' n, f (n / m) = m * ∑' k, f k` in `ℝ≥0∞`: each `k` is `n / m` for `m` values
-of `n`. -/
-theorem tsum_comp_nat_div {m : ℕ} (hm : m ≠ 0) (f : ℕ → ℝ≥0∞) :
-    ∑' n, f (n / m) = m * ∑' k, f k := by
-  have := NeZero.mk hm
-  -- reindex by `n ↦ (n / m, n % m)`
-  rw [← (Nat.divModEquiv m).symm.tsum_eq, tsum_prod', ← ENNReal.tsum_mul_left]
-  refine tsum_congr fun k ↦ ?_
-  have hk (i : Fin m) : (k * m + i) / m = k := by
-    rw [add_comm, Nat.add_mul_div_right _ _ (Nat.pos_of_ne_zero hm), Nat.div_eq_of_lt i.isLt,
-      zero_add]
-  simp [hk]
 
 end ENNReal
