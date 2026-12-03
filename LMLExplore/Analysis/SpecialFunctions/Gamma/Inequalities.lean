@@ -10,6 +10,8 @@ public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.Real.Pi.Bounds
+import LMLExplore.Analysis.Convex.Slope
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # Inequalities for the Gamma function
@@ -22,6 +24,14 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
   `x ^ s * Γ(x)`, this is the usual form `(x / (x + s)) ^ (1 - s) ≤ Γ(x + s) / (x ^ s Γ(x)) ≤ 1`.
   Both halves follow from the log-convexity of `Γ` (Mathlib's
   `Real.Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma`) and `Γ(x + 1) = x Γ(x)`.
+* **Shifts of at least `1 / 2`** [Ora, Lemma A.11]: for `x > 0` and `s ≥ 1 / 2`,
+  `Γ(x + s) ≤ (x + s - 1 / 2) ^ s * Γ(x)`. With `z = x + s - 1 / 2`, the slope of `log Γ` on
+  `[x, z]` is at most its slope `log z` on `[z, z + 1]`, and Wendel's inequality gives
+  `Γ(z + 1 / 2) ≤ z ^ (1 / 2) Γ(z)`. [Ora] uses the digamma function instead.
+* **Batir's lower bound at the half-integers** [Ora, Proposition A.10(c)]: for `y = (k + 1) / 2`
+  with `k : ℕ`, `√(2e) (y / e) ^ y ≤ Γ(y + 1 / 2)`. It holds with equality at `y = 1 / 2`, follows
+  from `8 < π e` at `y = 1`, and passes from `y` to `y + 1` by
+  `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1`.
 * **Convexity of `x log x - log Γ(x + 1 / 2)` on `[0, ∞)`** [Ora, Lemma A.13]. Its second
   derivative is `1 / x - ψ'(x + 1 / 2)`, where `ψ'` is the trigamma function. The proof needs no
   digamma function: by the Bohr–Mollerup limit `Real.BohrMollerup.tendsto_log_gamma`, the function
@@ -29,22 +39,34 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
   `1 / x - ∑ m ≤ N, 1 / (x + 1 / 2 + m) ^ 2` is nonnegative because
   `1 / (y + 1 / 2) ^ 2 ≤ 1 / y - 1 / (y + 1)` telescopes. A pointwise limit of convex functions is
   convex.
-* **The vertex lemma for two coordinates** [Ora, Lemma A.13]: for `a, b ≥ 0`, the function
-  `a * log a + b * log b - log Γ(a + 1 / 2) - log Γ(b + 1 / 2)` on the segment `a + b = const` is
-  largest at an endpoint.
-* **Lemma A.12 of [Ora] for `d = 2`**: `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)` for `t ≥ 1`, from the
+* **The vertex lemma** [Ora, Lemma A.13]: for nonnegative `a i`, the sum
+  `∑ i ∈ s, (a i log (a i) - log Γ(a i + 1 / 2))` is largest, among the vectors of the same sum,
+  when all the mass sits on one index. At integer points, this bounds the maximum likelihood
+  `∏ i ∈ s, (N i / n) ^ N i` of counts `N` of sum `n` by
+  `√π / Γ(n + 1 / 2) * ∏ i ∈ s, Γ(N i + 1 / 2) / √π`.
+* **Lemma A.12 of [Ora]**: for `T ≥ 0` and an integer `d ≥ 2`,
+  `log (√π Γ(T + d / 2) / (Γ(d / 2) Γ(T + 1 / 2))) ≤
+  (d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2`, from the two previous
+  bounds; and the form `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)` of the case `d = 2`, for `t ≥ 1`, from the
   upper half of Wendel's inequality.
 
 ## Main statements
 
 * `Real.mul_Gamma_le_rpow_mul_Gamma_add`, `Real.Gamma_add_le_rpow_mul_Gamma`: Wendel's inequality.
+* `Real.Gamma_add_le_add_sub_half_rpow_mul_Gamma`: [Ora, Lemma A.11].
+* `Real.mul_log_sub_add_le_log_Gamma_add_half`: Batir's lower bound at the half-integers.
 * `Real.convexOn_mul_log_sub_log_Gamma_add_half`: the convexity of `x log x - log Γ(x + 1 / 2)`.
-* `Real.mul_log_add_mul_log_sub_log_Gamma_add_half_le`: the vertex lemma for two coordinates.
+* `Real.sum_mul_log_sub_log_Gamma_add_half_le`: the vertex lemma, and
+  `Real.mul_log_add_mul_log_sub_log_Gamma_add_half_le`: its case of two coordinates.
+* `Real.prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div`: the vertex lemma at integer
+  points, in multiplicative form.
+* `Real.log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le`: [Ora, Lemma A.12].
 * `Real.sqrt_pi_mul_Gamma_add_one_le`: [Ora, Lemma A.12] for `d = 2`, and its logarithmic form
   `Real.log_pi_div_two_add_log_Gamma_add_one_sub_log_Gamma_add_half_le`.
 
 ## References
 
+* [Batir08] N. Batir, *Inequalities for the gamma function*, Arch. Math. 91 (2008).
 * [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
   arXiv:1912.13213v10, 2026.
 * J. G. Wendel, *Note on the gamma function*, Amer. Math. Monthly 55 (1948).
@@ -99,7 +121,91 @@ theorem Gamma_add_le_rpow_mul_Gamma (hx : 0 < x) (hs₀ : 0 ≤ s) (hs₁ : s �
     _ = x ^ s * (Gamma x ^ (1 - s) * Gamma x ^ s) := by ring
     _ = x ^ s * Gamma x := by rw [← rpow_add hG, sub_add_cancel, rpow_one]
 
+/-- **The growth of `Γ` over a shift of at least `1 / 2`** [Ora, Lemma A.11]: for `x > 0` and
+`s ≥ 1 / 2`, `Γ(x + s) ≤ (x + s - 1 / 2) ^ s * Γ(x)`. [Ora, Lemma A.11] is the case `x = T + 1 / 2`
+and `s = (d - 1) / 2` for integers `T ≥ 1` and `d ≥ 2`:
+`Γ(T + d / 2) ≤ (T + d / 2 - 1 / 2) ^ ((d - 1) / 2) * Γ(T + 1 / 2)`. -/
+theorem Gamma_add_le_add_sub_half_rpow_mul_Gamma (hx : 0 < x) (hs : 1 / 2 ≤ s) :
+    Gamma (x + s) ≤ (x + s - 1 / 2) ^ s * Gamma x := by
+  set z := x + s - 1 / 2 with hz
+  have hzx : z - x = s - 1 / 2 := by rw [hz]; ring
+  have hz₀ : 0 < z := by linarith
+  have hGz := Gamma_pos_of_pos hz₀
+  have hGx := Gamma_pos_of_pos hx
+  -- by log-convexity, the slope of `log Γ` on `[x, z]` is at most its slope `log z` on `[z, z + 1]`
+  have hslope : log (Gamma z) ≤ log (Gamma x) + (s - 1 / 2) * log z := by
+    rcases (show x ≤ z by linarith).eq_or_lt with h | h
+    · rw [← h, show s - 1 / 2 = 0 by linarith, zero_mul, add_zero]
+    have hm := convexOn_log_Gamma.slope_mono_adjacent (Set.mem_Ioi.2 hx)
+      (Set.mem_Ioi.2 (by linarith : 0 < z + 1)) h (lt_add_one z)
+    simp only [Function.comp_apply, add_sub_cancel_left, div_one, Gamma_add_one hz₀.ne',
+      log_mul hz₀.ne' hGz.ne'] at hm
+    rw [div_le_iff₀ (sub_pos.2 h), hzx] at hm
+    linarith
+  have hΓ : Gamma z ≤ z ^ (s - 1 / 2) * Gamma x := by
+    rw [← log_le_log_iff hGz (by positivity), log_mul (by positivity) hGx.ne', log_rpow hz₀]
+    linarith
+  -- with the upper half of Wendel's inequality, `Γ(z + 1 / 2) ≤ z ^ (1 / 2) Γ(z)`
+  calc Gamma (x + s) = Gamma (z + 1 / 2) := by rw [hz]; ring_nf
+    _ ≤ z ^ (1 / 2 : ℝ) * Gamma z :=
+      Gamma_add_le_rpow_mul_Gamma hz₀ (by norm_num) (by norm_num)
+    _ ≤ z ^ (1 / 2 : ℝ) * (z ^ (s - 1 / 2) * Gamma x) := by gcongr
+    _ = z ^ s * Gamma x := by rw [← mul_assoc, ← rpow_add hz₀, add_sub_cancel]
+
 end Wendel
+
+section Batir
+
+/-- The step of `mul_log_sub_add_le_log_Gamma_add_half`, from `y` to `y + 1`. -/
+private lemma mul_log_sub_add_le_log_Gamma_add_half_succ {y : ℝ} (hy : 0 ≤ y)
+    (h : y * log y - y + (1 + log 2) / 2 ≤ log (Gamma (y + 1 / 2))) :
+    (y + 1) * log (y + 1) - (y + 1) + (1 + log 2) / 2 ≤ log (Gamma (y + 1 + 1 / 2)) := by
+  have hy' : 0 < y + 1 / 2 := by linarith
+  rw [show y + 1 + 1 / 2 = y + 1 / 2 + 1 by ring, Gamma_add_one hy'.ne',
+    log_mul hy'.ne' (Gamma_pos_of_pos hy').ne']
+  linarith [add_one_mul_log_sub_le_one hy]
+
+/-- **Batir's lower bound on `Γ` at the half-integers** [Ora, Proposition A.10(c)]: for every
+`k : ℕ`, with `y = (k + 1) / 2`, `y log y - y + (1 + log 2) / 2 ≤ log Γ(y + 1 / 2)`, that is,
+`√(2e) (y / e) ^ y ≤ Γ(y + 1 / 2)`. [Batir08, Theorem 1.5] proves it for every real `y ≥ 1 / 2`;
+these are the values `Γ(d / 2)` for the integers `d ≥ 2`. -/
+theorem mul_log_sub_add_le_log_Gamma_add_half (k : ℕ) :
+    ((k : ℝ) + 1) / 2 * log (((k : ℝ) + 1) / 2) - ((k : ℝ) + 1) / 2 + (1 + log 2) / 2 ≤
+      log (Gamma (((k : ℝ) + 1) / 2 + 1 / 2)) := by
+  -- induction from `y = 1 / 2` and `y = 1` by steps of `1`
+  suffices h : ∀ k : ℕ, (((k : ℝ) + 1) / 2 * log (((k : ℝ) + 1) / 2) - ((k : ℝ) + 1) / 2 +
+      (1 + log 2) / 2 ≤ log (Gamma (((k : ℝ) + 1) / 2 + 1 / 2))) ∧
+      (((k : ℝ) + 2) / 2 * log (((k : ℝ) + 2) / 2) - ((k : ℝ) + 2) / 2 + (1 + log 2) / 2 ≤
+      log (Gamma (((k : ℝ) + 2) / 2 + 1 / 2))) from (h k).1
+  intro k
+  induction k with
+  | zero =>
+    constructor
+    · -- `y = 1 / 2`: both sides vanish
+      have : log (1 / 2 : ℝ) = -log 2 := by rw [one_div, log_inv]
+      norm_num [this]
+      linarith
+    · -- `y = 1`: `Γ(3 / 2) = √π / 2`, and `8 < π e`
+      have hΓ : Gamma (3 / 2) = √π / 2 := by
+        rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Gamma_add_one (by norm_num),
+          Gamma_one_half_eq]
+        ring
+      have hlog : log (√π / 2) = log π / 2 - log 2 := by
+        rw [log_div (by positivity) two_ne_zero, log_sqrt pi_pos.le]
+      have h8 : log (2 ^ 3) ≤ log π + 1 := by
+        rw [← log_exp 1, ← log_mul pi_pos.ne' (exp_pos 1).ne']
+        refine log_le_log (by norm_num) ?_
+        nlinarith [pi_gt_d2, exp_one_gt_d9]
+      rw [log_pow, Nat.cast_ofNat] at h8
+      norm_num [hΓ, hlog]
+      linarith
+  | succ k ih =>
+    refine ⟨by simpa [add_assoc, one_add_one_eq_two] using ih.2, ?_⟩
+    have h := mul_log_sub_add_le_log_Gamma_add_half_succ (by positivity) ih.1
+    rw [show ((k : ℝ) + 1) / 2 + 1 = (((k + 1 : ℕ) : ℝ) + 2) / 2 by push_cast; ring] at h
+    exact h
+
+end Batir
 
 section Convexity
 
@@ -190,34 +296,70 @@ segment of the pairs with sum `a + b`. Equivalently, with `0 ^ 0 = 1`,
 theorem mul_log_add_mul_log_sub_log_Gamma_add_half_le {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) :
     a * log a + b * log b - log (Gamma (a + 1 / 2)) - log (Gamma (b + 1 / 2)) ≤
       (a + b) * log (a + b) - log (Gamma (a + b + 1 / 2)) - log (Gamma (1 / 2)) := by
-  set f : ℝ → ℝ := fun x ↦ x * log x - log (Gamma (x + 1 / 2))
-  have hf := convexOn_mul_log_sub_log_Gamma_add_half
-  have hab : 0 ≤ a + b := add_nonneg ha hb
-  rcases hab.eq_or_lt with h | hab
-  · obtain rfl : a = 0 := by linarith
-    obtain rfl : b = 0 := by linarith
-    simp
-  -- `a` and `b` are the convex combinations of `a + b` and `0` with weights `a / (a + b)` and
-  -- `b / (a + b)`, in both orders.
-  have h0 : (0 : ℝ) ∈ Set.Ici 0 := le_rfl
-  have hs : a + b ∈ Set.Ici (0 : ℝ) := hab.le
-  have hw : a / (a + b) + b / (a + b) = 1 := by field_simp
-  have hwa := div_nonneg ha hab.le
-  have hwb := div_nonneg hb hab.le
-  have h₁ := hf.2 hs h0 hwa hwb hw
-  have h₂ := hf.2 hs h0 hwb hwa (by linarith)
-  have ea : (a / (a + b)) • (a + b) + (b / (a + b)) • (0 : ℝ) = a := by
-    rw [smul_eq_mul, smul_zero, add_zero, div_mul_cancel₀ _ hab.ne']
-  have eb : (b / (a + b)) • (a + b) + (a / (a + b)) • (0 : ℝ) = b := by
-    rw [smul_eq_mul, smul_zero, add_zero, div_mul_cancel₀ _ hab.ne']
-  rw [ea] at h₁
-  rw [eb] at h₂
-  simp only [smul_eq_mul] at h₁ h₂
-  simp only [zero_add, zero_mul, zero_sub] at h₁ h₂
-  have : (a / (a + b) + b / (a + b)) * ((a + b) * log (a + b) - log (Gamma (a + b + 1 / 2))) +
-      (a / (a + b) + b / (a + b)) * -log (Gamma (1 / 2)) =
-      (a + b) * log (a + b) - log (Gamma (a + b + 1 / 2)) - log (Gamma (1 / 2)) := by
-    rw [hw]; ring
+  have h := convexOn_mul_log_sub_log_Gamma_add_half.map_add_map_le_map_add_map
+    (x := 0) (y := a + b) (Set.mem_Ici.2 le_rfl) (Set.mem_Ici.2 (add_nonneg ha hb)) ha
+    (le_add_of_nonneg_right hb) (zero_add _).symm
+  simp only [zero_add, zero_mul, zero_sub] at h
+  linarith
+
+/-- **The vertex lemma** [Ora, Lemma A.13]: for nonnegative `a i`, the sum
+`∑ i ∈ s, (a i log (a i) - log Γ(a i + 1 / 2))` is at most its value when all the mass
+`∑ i ∈ s, a i` sits on one index, `(∑ i ∈ s, a i) log (∑ i ∈ s, a i) - log Γ(∑ i ∈ s, a i + 1 / 2)
+- (#s - 1) log Γ(1 / 2)`. Equivalently, with `0 ^ 0 = 1`, `∏ i ∈ s, a i ^ a i / Γ(a i + 1 / 2)` is
+largest over `{a ≥ 0, ∑ i ∈ s, a i = T}` at the vertices of this scaled simplex. -/
+theorem sum_mul_log_sub_log_Gamma_add_half_le {ι : Type*} (s : Finset ι) {a : ι → ℝ}
+    (ha : ∀ i ∈ s, 0 ≤ a i) :
+    ∑ i ∈ s, (a i * log (a i) - log (Gamma (a i + 1 / 2))) ≤
+      (∑ i ∈ s, a i) * log (∑ i ∈ s, a i) - log (Gamma (∑ i ∈ s, a i + 1 / 2)) -
+        ((#s : ℝ) - 1) * log (Gamma (1 / 2)) := by
+  have h := convexOn_mul_log_sub_log_Gamma_add_half.sum_map_le_map_sum_add_mul_map_zero s ha
+  simp only [zero_add, zero_mul, zero_sub, mul_neg] at h
+  linarith
+
+/-- **The maximum likelihood of counts against the half-integer Gamma ratios**: for counts `N` on
+`s` with sum `n`, `∏ i ∈ s, (N i / n) ^ N i ≤ √π / Γ(n + 1 / 2) * ∏ i ∈ s, Γ(N i + 1 / 2) / √π`.
+This is the vertex lemma `Real.sum_mul_log_sub_log_Gamma_add_half_le` at integer points, in
+multiplicative form. With `k = #s`, the right-hand side is
+`√π Γ(n + k / 2) / (Γ(k / 2) Γ(n + 1 / 2))` times the moment `∫ ∏ i ∈ s, p i ^ N i` of the
+Dirichlet law of parameters `1 / 2`. -/
+theorem prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div {ι : Type*}
+    (s : Finset ι) (N : ι → ℕ) :
+    ∏ i ∈ s, ((N i : ℝ) / ∑ j ∈ s, N j) ^ N i ≤
+      √π / Gamma (∑ i ∈ s, N i + 1 / 2) * ∏ i ∈ s, Gamma (N i + 1 / 2) / √π := by
+  rw [Nat.cast_sum]
+  set n : ℝ := ∑ j ∈ s, (N j : ℝ) with hn
+  have hn₀ : 0 ≤ n := by positivity
+  have hpi : 0 < √π := sqrt_pos.2 pi_pos
+  have hG (x : ℝ) (hx : 0 ≤ x) : 0 < Gamma (x + 1 / 2) := Gamma_pos_of_pos (by linarith)
+  -- the frequencies `N i / n` are positive where `N i ≠ 0`, so both sides are positive
+  have hpos : ∀ i ∈ s, 0 < N i → 0 < n := fun i hi h ↦ lt_of_lt_of_le (by exact_mod_cast h)
+    (single_le_sum (f := fun j ↦ (N j : ℝ)) (fun j _ ↦ Nat.cast_nonneg (N j)) hi)
+  have hfreq : ∀ i ∈ s, 0 < ((N i : ℝ) / n) ^ N i := fun i hi ↦ by
+    rcases Nat.eq_zero_or_pos (N i) with h | h
+    · simp [h]
+    · exact pow_pos (div_pos (by exact_mod_cast h) (hpos i hi h)) _
+  have hΓ : ∀ i ∈ s, 0 < Gamma (N i + 1 / 2) / √π := fun i _ ↦ div_pos (hG _ (by positivity)) hpi
+  have hL : 0 < ∏ i ∈ s, ((N i : ℝ) / n) ^ N i := prod_pos hfreq
+  have hR : 0 < √π / Gamma (n + 1 / 2) * ∏ i ∈ s, Gamma (N i + 1 / 2) / √π :=
+    mul_pos (div_pos hpi (hG n hn₀)) (prod_pos hΓ)
+  -- `log ((N i / n) ^ N i) = N i log (N i) - N i log n`
+  have hterm : ∀ i ∈ s, log (((N i : ℝ) / n) ^ N i) = N i * log (N i) - N i * log n :=
+    fun i hi ↦ by
+      rcases Nat.eq_zero_or_pos (N i) with h | h
+      · simp [h]
+      · rw [log_pow, log_div (by positivity) (hpos i hi h).ne', mul_sub]
+  have hlogL : log (∏ i ∈ s, ((N i : ℝ) / n) ^ N i) = ∑ i ∈ s, N i * log (N i) - n * log n := by
+    rw [log_prod fun i hi ↦ (hfreq i hi).ne', sum_congr rfl hterm, sum_sub_distrib, ← sum_mul]
+  have hlogR : log (√π / Gamma (n + 1 / 2) * ∏ i ∈ s, Gamma (N i + 1 / 2) / √π) =
+      log √π - log (Gamma (n + 1 / 2)) + (∑ i ∈ s, log (Gamma (N i + 1 / 2)) - #s * log √π) := by
+    rw [log_mul (div_pos hpi (hG n hn₀)).ne' (prod_pos hΓ).ne', log_div hpi.ne' (hG n hn₀).ne',
+      log_prod fun i hi ↦ (hΓ i hi).ne',
+      sum_congr rfl fun i _ ↦ log_div (hG _ (by positivity)).ne' hpi.ne']
+    rw [sum_sub_distrib, sum_const, nsmul_eq_mul]
+  have hvertex := sum_mul_log_sub_log_Gamma_add_half_le s (a := fun i ↦ (N i : ℝ))
+    fun i _ ↦ by positivity
+  simp only [← hn, Gamma_one_half_eq, sum_sub_distrib] at hvertex
+  rw [← log_le_log_iff hL hR, hlogL, hlogR]
   linarith
 
 /-- **[Ora, Lemma A.12] for `d = 2`**: for `t ≥ 1`, `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)`, that is,
@@ -253,6 +395,42 @@ theorem log_pi_div_two_add_log_Gamma_add_one_sub_log_Gamma_add_half_le {t : ℝ}
   rw [log_mul (by positivity) h₁.ne', log_mul (by positivity) h₂.ne',
     log_mul (by positivity) (by positivity), log_exp, log_sqrt pi_pos.le,
     log_sqrt (by linarith)] at h
+  linarith
+
+/-- **[Ora, Lemma A.12]**: for `T ≥ 0` and an integer `d ≥ 2`,
+`log (√π Γ(T + d / 2) / (Γ(d / 2) Γ(T + 1 / 2)))` is at most
+`(d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2`. [Ora] states it for
+integers `T ≥ 1`. -/
+theorem log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le {T : ℝ} (hT : 0 ≤ T) {d : ℕ} (hd : 2 ≤ d) :
+    log (√π * Gamma (T + d / 2) / (Gamma (d / 2) * Gamma (T + 1 / 2))) ≤
+      (d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2 := by
+  set m : ℝ := (d - 1) / 2 with hm
+  have hd' : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hm₀ : 0 < m := by linarith
+  have hTm : 0 < T + m := by linarith
+  have h₁ := Gamma_pos_of_pos (show 0 < T + d / 2 by positivity)
+  have h₂ := Gamma_pos_of_pos (show 0 < (d : ℝ) / 2 by positivity)
+  have h₃ := Gamma_pos_of_pos (show 0 < T + 1 / 2 by positivity)
+  -- `Γ(T + d / 2) ≤ (T + m) ^ m Γ(T + 1 / 2)` [Ora, Lemma A.11]
+  have hA := Gamma_add_le_add_sub_half_rpow_mul_Gamma (show 0 < T + 1 / 2 by positivity)
+    (show 1 / 2 ≤ m by linarith)
+  rw [show T + 1 / 2 + m - 1 / 2 = T + m by ring, show T + 1 / 2 + m = T + d / 2 by rw [hm]; ring]
+    at hA
+  have hA' : log (Gamma (T + d / 2)) ≤ m * log (T + m) + log (Gamma (T + 1 / 2)) := by
+    rw [← log_rpow hTm, ← log_mul (rpow_pos_of_pos hTm _).ne' h₃.ne']
+    exact log_le_log h₁ hA
+  -- `√(2e) (m / e) ^ m ≤ Γ(d / 2)` (Batir)
+  have hB := mul_log_sub_add_le_log_Gamma_add_half (d - 2)
+  rw [show (((d - 2 : ℕ) : ℝ) + 1) / 2 = m by rw [hm, Nat.cast_sub hd]; push_cast; ring,
+    show m + 1 / 2 = d / 2 by rw [hm]; ring] at hB
+  have hL : log (√π * Gamma (T + d / 2) / (Gamma (d / 2) * Gamma (T + 1 / 2))) =
+      log π / 2 + log (Gamma (T + d / 2)) - (log (Gamma (d / 2)) + log (Gamma (T + 1 / 2))) := by
+    rw [log_div (by positivity) (mul_pos h₂ h₃).ne', log_mul (by positivity) h₁.ne',
+      log_mul h₂.ne' h₃.ne', log_sqrt pi_pos.le]
+  have hR : log (T / m + 1) = log (T + m) - log m := by
+    rw [div_add_one hm₀.ne', log_div hTm.ne' hm₀.ne']
+  rw [hL, hR, log_div pi_pos.ne' two_ne_zero]
+  have : (d : ℝ) / 2 = m + 1 / 2 := by rw [hm]; ring
   linarith
 
 end Convexity

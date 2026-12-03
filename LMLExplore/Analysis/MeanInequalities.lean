@@ -20,10 +20,17 @@ weighted geometric mean `(a, b) ↦ a ^ p * b ^ q`, `p + q = 1`, on the nonnegat
 also positively homogeneous, this mean is concave, which is what makes products of powers of
 nonnegative concave functions concave.
 
+The weighted AM-GM inequality also gives the maximum of the likelihood `∏ i, u i ^ x i` of counts
+`x` under the probability vectors `u`, attained at the empirical frequencies `x i / ∑ j, x j`
+[Ora, Lemma 10.3]: this is the bound of the method of types on the probability of a sequence by
+that of its type.
+
 ## Main statements
 
 * `Real.prod_le_sum_div_card_pow`: for `z ≥ 0` on `s`,
   `∏ i ∈ s, z i ≤ ((∑ i ∈ s, z i) / #s) ^ #s`.
+* `Real.prod_rpow_le_prod_div_sum_rpow`: for `x, u ≥ 0` on `s` with `∑ i ∈ s, u i ≤ 1`,
+  `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i` [Ora, Lemma 10.3].
 * `Real.rpow_mul_rpow_add_rpow_mul_rpow_le`: for nonnegative `a₁, a₂, b₁, b₂` and `p, q ≥ 0` with
   `p + q = 1`, `a₁ ^ p * b₁ ^ q + a₂ ^ p * b₂ ^ q ≤ (a₁ + a₂) ^ p * (b₁ + b₂) ^ q`.
 -/
@@ -68,5 +75,48 @@ theorem rpow_mul_rpow_add_rpow_mul_rpow_le {a₁ a₂ b₁ b₂ p q : ℝ} (ha�
     (by simp [Fin.forall_fin_two, rpow_nonneg, ha₁, ha₂])
     (by simp [Fin.forall_fin_two, rpow_nonneg, hb₁, hb₂])
   simpa [Fin.sum_univ_two, rpow_rpow_inv, ha₁, ha₂, hb₁, hb₂, hp.ne', hq.ne'] using h
+
+/-- **The maximum likelihood of counts** [Ora, Lemma 10.3]: for nonnegative `x i` and nonnegative
+`u i` with `∑ i ∈ s, u i ≤ 1`, `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i`, with
+`0 ^ 0 = 1`. -/
+theorem prod_rpow_le_prod_div_sum_rpow {ι : Type*} (s : Finset ι) {x u : ι → ℝ}
+    (hx : ∀ i ∈ s, 0 ≤ x i) (hu : ∀ i ∈ s, 0 ≤ u i) (hsum : ∑ i ∈ s, u i ≤ 1) :
+    ∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i := by
+  obtain ⟨T, hTx⟩ : ∃ T, ∑ j ∈ s, x j = T := ⟨_, rfl⟩
+  rw [hTx]
+  rcases (hTx ▸ sum_nonneg hx : 0 ≤ T).eq_or_lt with hT₀ | hT₀
+  · -- all the exponents vanish
+    have h0 : ∀ i ∈ s, x i = 0 := (sum_eq_zero_iff_of_nonneg hx).1 (hTx.trans hT₀.symm)
+    rw [prod_eq_one fun i hi ↦ by rw [h0 i hi, rpow_zero],
+      prod_eq_one fun i hi ↦ by rw [h0 i hi, rpow_zero]]
+  have hT : T ≠ 0 := hT₀.ne'
+  -- the weighted AM-GM inequality for the weights `x i / T` and the values `z i = T u i / x i`
+  set z : ι → ℝ := fun i ↦ T * u i / x i with hz_def
+  have hz : ∀ i ∈ s, 0 ≤ z i := fun i hi ↦ div_nonneg (mul_nonneg hT₀.le (hu i hi)) (hx i hi)
+  have hAM := geom_mean_le_arith_mean_weighted s (fun i ↦ x i / T) z
+    (fun i hi ↦ div_nonneg (hx i hi) hT₀.le) (by rw [← sum_div, hTx, div_self hT₀.ne']) hz
+  have hle : ∑ i ∈ s, x i / T * z i ≤ 1 := by
+    refine le_trans (sum_le_sum fun i hi ↦ ?_) hsum
+    rcases (hx i hi).eq_or_lt with h | h
+    · simp [← h, hu i hi]
+    · exact le_of_eq (by rw [hz_def]; field_simp)
+  have hprod : ∏ i ∈ s, z i ^ x i ≤ 1 := by
+    have h := rpow_le_one (prod_nonneg fun i hi ↦ rpow_nonneg (hz i hi) _) (hAM.trans hle)
+      hT₀.le
+    rwa [← finsetProd_rpow s _ (fun i hi ↦ rpow_nonneg (hz i hi) _),
+      prod_congr rfl fun i hi ↦ by rw [← rpow_mul (hz i hi), div_mul_cancel₀ _ hT₀.ne']] at h
+  -- `u i ^ x i = z i ^ x i * (x i / T) ^ x i`
+  calc ∏ i ∈ s, u i ^ x i = (∏ i ∈ s, z i ^ x i) * ∏ i ∈ s, (x i / T) ^ x i := by
+        rw [← prod_mul_distrib]
+        refine prod_congr rfl fun i hi ↦ ?_
+        rcases (hx i hi).eq_or_lt with h | h
+        · simp [← h]
+        · rw [← mul_rpow (hz i hi) (div_nonneg (hx i hi) hT₀.le), hz_def]
+          congr 1
+          field_simp
+    _ ≤ 1 * ∏ i ∈ s, (x i / T) ^ x i :=
+        mul_le_mul_of_nonneg_right hprod
+          (prod_nonneg fun i hi ↦ rpow_nonneg (div_nonneg (hx i hi) hT₀.le) _)
+    _ = ∏ i ∈ s, (x i / T) ^ x i := one_mul _
 
 end Real
