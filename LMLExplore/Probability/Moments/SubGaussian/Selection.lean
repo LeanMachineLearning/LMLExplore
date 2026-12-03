@@ -16,9 +16,9 @@ import LMLExplore.Probability.Moments.SubGaussian.Bounded
 Let `(A i, Y i)`, `i ∈ ι`, be independent pairs of a label `A i` and a real sample `Y i`, with a
 finite index type `ι`, such that the conditional law of `Y i` given `A i` is `κ (A i)`. The number
 of samples with label `a` is random, but conditionally on the labels the samples with label `a`
-are independent with law `κ a`. For `κ a` concentrated on `[0, 1]`, Hoeffding's inequality
+are independent with law `κ a`. For `κ a` concentrated on `[l, u]`, Hoeffding's inequality
 therefore applies to them with their random number `N` in place of a fixed sample size: for every
-`L`, the probability that `|∑_{A i = a} (Y i - ∫ y ∂(κ a))| > √(N L / 2)` is at most
+`L`, the probability that `|∑_{A i = a} (Y i - ∫ y ∂(κ a))| > √(N (u - l)² L / 2)` is at most
 `2 exp (-L)`, with no union bound over the possible values of `N`.
 
 This is the deviation bound of the empirical mean of an arm in a dataset of independent
@@ -27,8 +27,9 @@ This is the deviation bound of the empirical mean of an arm in a dataset of inde
 ## Main statements
 
 * `LMLExplore.measureReal_sqrt_lt_abs_sum_filter_sub_integral_le`: for independent pairs with
-  conditional law `κ`, and `κ a` concentrated on `[0, 1]`,
-  `P(√(N L / 2) < |∑_{A i = a} (Y i - ∫ y ∂(κ a))|) ≤ 2 exp (-L)`, where `N = #{i | A i = a}`.
+  conditional law `κ`, and `κ a` concentrated on `[l, u]`,
+  `P(√(N (u - l)² L / 2) < |∑_{A i = a} (Y i - ∫ y ∂(κ a))|) ≤ 2 exp (-L)`, where
+  `N = #{i | A i = a}`.
 
 ## Implementation notes
 
@@ -100,9 +101,9 @@ inequality bounds the deviation of the samples of `S` from their mean `∫ y ∂
 private lemma measureReal_inter_sqrt_lt_abs_sum_sub_integral_le [Finite ι]
     (hA : ∀ i, Measurable (A i))
     (h_indep : iIndepFun (fun i ω ↦ (A i ω, Y i ω)) μ) (hY : ∀ i, HasCondDistrib (Y i) (A i) κ μ)
-    (hκ : ∀ᵐ y ∂(κ a), y ∈ Set.Icc 0 1) {L : ℝ} (hL : 0 ≤ L) (S : Finset ι) :
+    {l u : ℝ} (hκ : ∀ᵐ y ∂(κ a), y ∈ Set.Icc l u) {L : ℝ} (hL : 0 ≤ L) (S : Finset ι) :
     μ.real ((⋂ i, A i ⁻¹' {x | x = a ↔ i ∈ S}) ∩
-        {ω | √(#S * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|}) ≤
+        {ω | √(#S * (u - l) ^ 2 * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|}) ≤
       μ.real (⋂ i, A i ⁻¹' {x | x = a ↔ i ∈ S}) * (2 * exp (-L)) := by
   have := h_indep.isProbabilityMeasure
   set E := ⋂ i, A i ⁻¹' {x | x = a ↔ i ∈ S}
@@ -117,21 +118,36 @@ private lemma measureReal_inter_sqrt_lt_abs_sum_sub_integral_le [Finite ι]
   have := cond_isProbabilityMeasure (s := E) hE0
   obtain ⟨h_indepY, h_law⟩ := iIndepFun_cond_and_map_cond_eq hA h_indep hY hE0
   have hYm i : AEMeasurable (Y i) μ[|E] := (hY i).aemeasurable_snd.mono_ac cond_absolutelyContinuous
-  -- under `μ[|E]`, the samples of `S` lie in `[0, 1]` and have mean `∫ y ∂(κ a)`
-  have hX i (hi : i ∈ S) : ∀ᵐ ω ∂μ[|E], Y i ω ∈ Set.Icc 0 1 :=
+  -- under `μ[|E]`, the samples of `S` lie in `[l, u]` and have mean `∫ y ∂(κ a)`
+  have hX i (hi : i ∈ S) : ∀ᵐ ω ∂μ[|E], Y i ω ∈ Set.Icc l u :=
     ae_of_ae_map (hYm i) (by rwa [h_law i hi])
   have hmean i (hi : i ∈ S) : μ[|E][Y i] = ∫ y, y ∂(κ a) := by
     rw [← h_law i hi]
     exact (integral_map (hYm i) aestronglyMeasurable_id).symm
-  -- Hoeffding's inequality under `μ[|E]`, at the deviation `√(#S L / 2)`
-  have h := measureReal_le_abs_sum_sub_integral_le h_indepY (fun i _ ↦ hYm i)
-    (l := fun _ ↦ 0) (u := fun _ ↦ 1) hX (Real.sqrt_nonneg (#S * L / 2))
-  have hS' : (0 : ℝ) < #S := by exact_mod_cast hS.card_pos
-  rw [Real.sq_sqrt (by positivity)] at h
-  simp only [sub_zero, one_pow, sum_const, nsmul_eq_mul, mul_one] at h
-  rw [show 2 * (#S * L / 2) / #S = L by field_simp] at h
-  have h' : μ[|E].real {ω | √(#S * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} ≤
-      2 * exp (-L) := by
+  have h' : μ[|E].real {ω | √(#S * (u - l) ^ 2 * L / 2) <
+      |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} ≤ 2 * exp (-L) := by
+    rcases eq_or_ne l u with rfl | hlu
+    · -- for `l = u` the samples of `S` equal their mean `l` almost surely, so the event is null
+      obtain ⟨j, hj⟩ := hS
+      have hc : ∫ y, y ∂(κ a) = l := by
+        rw [← hmean j hj, integral_congr_ae ((hX j hj).mono fun ω hω ↦ le_antisymm hω.2 hω.1)]
+        simp
+      have h0 : ∀ᵐ ω ∂μ[|E], ∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a)) = 0 := by
+        filter_upwards [(Filter.eventually_all_finset S).2 hX] with ω hω
+        exact sum_eq_zero fun i hi ↦ by rw [hc, le_antisymm (hω i hi).2 (hω i hi).1, sub_self]
+      refine le_of_eq_of_le ((measureReal_eq_zero_iff).2
+        (measure_mono_null (fun ω hω ↦ ?_) (ae_iff.1 h0))) (by positivity)
+      rw [Set.mem_ofPred_eq] at hω ⊢
+      intro h
+      rw [h, abs_zero] at hω
+      exact (Real.sqrt_nonneg _).not_gt hω
+    -- Hoeffding's inequality under `μ[|E]`, at the deviation `√(#S (u - l)² L / 2)`
+    have h := measureReal_le_abs_sum_sub_integral_le h_indepY (fun i _ ↦ hYm i)
+      (l := fun _ ↦ l) (u := fun _ ↦ u) hX (Real.sqrt_nonneg (#S * (u - l) ^ 2 * L / 2))
+    have hS' : (0 : ℝ) < #S := by exact_mod_cast hS.card_pos
+    have hlu' : u - l ≠ 0 := sub_ne_zero.2 hlu.symm
+    rw [Real.sq_sqrt (by positivity), sum_const, nsmul_eq_mul,
+      show 2 * (#S * (u - l) ^ 2 * L / 2) / (#S * (u - l) ^ 2) = L by field_simp] at h
     refine (measureReal_mono fun ω hω ↦ ?_).trans h
     simp only [Set.mem_ofPred_eq] at hω ⊢
     rw [sum_congr rfl fun i hi ↦ by rw [hmean i hi]]
@@ -143,14 +159,15 @@ private lemma measureReal_inter_sqrt_lt_abs_sum_sub_integral_le [Finite ι]
 
 /-- **Hoeffding's inequality for the samples that carry a label**: let `(A i, Y i)` be
 independent pairs of a label and a real sample, indexed by a finite type, such that `κ` is the
-conditional law of `Y i` given `A i`, and `κ a` is concentrated on `[0, 1]`. Then for every `L`,
+conditional law of `Y i` given `A i`, and `κ a` is concentrated on `[l, u]`. Then for every `L`,
 with `N = #{i | A i = a}` the random number of samples of label `a`,
-`P(√(N L / 2) < |∑_{A i = a} (Y i - ∫ y ∂(κ a))|) ≤ 2 exp (-L)`. -/
+`P(√(N (u - l)² L / 2) < |∑_{A i = a} (Y i - ∫ y ∂(κ a))|) ≤ 2 exp (-L)`. -/
 theorem measureReal_sqrt_lt_abs_sum_filter_sub_integral_le [Fintype ι]
     (hA : ∀ i, Measurable (A i))
     (h_indep : iIndepFun (fun i ω ↦ (A i ω, Y i ω)) μ) (hY : ∀ i, HasCondDistrib (Y i) (A i) κ μ)
-    (hκ : ∀ᵐ y ∂(κ a), y ∈ Set.Icc 0 1) (L : ℝ) :
-    μ.real {ω | √(#{i | A i ω = a} * L / 2) < |∑ i with A i ω = a, (Y i ω - ∫ y, y ∂(κ a))|} ≤
+    {l u : ℝ} (hκ : ∀ᵐ y ∂(κ a), y ∈ Set.Icc l u) (L : ℝ) :
+    μ.real {ω | √(#{i | A i ω = a} * (u - l) ^ 2 * L / 2) <
+        |∑ i with A i ω = a, (Y i ω - ∫ y, y ∂(κ a))|} ≤
       2 * exp (-L) := by
   have := h_indep.isProbabilityMeasure
   rcases lt_or_ge L 0 with hL | hL
@@ -160,10 +177,10 @@ theorem measureReal_sqrt_lt_abs_sum_filter_sub_integral_le [Fintype ι]
   have hE S : MeasurableSet (E S) :=
     .iInter fun i ↦ hA i (measurableSet_setOf_eq_iff_mem S i)
   -- the event is covered by the events `E S ∩ H S`, where `S` is the set of indices of label `a`
-  have h_sub : {ω | √(#{i | A i ω = a} * L / 2) <
+  have h_sub : {ω | √(#{i | A i ω = a} * (u - l) ^ 2 * L / 2) <
       |∑ i with A i ω = a, (Y i ω - ∫ y, y ∂(κ a))|} ⊆
       ⋃ S ∈ (univ : Finset (Finset ι)), E S ∩
-        {ω | √(#S * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} := by
+        {ω | √(#S * (u - l) ^ 2 * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} := by
     intro ω hω
     refine Set.mem_biUnion (mem_coe.2 (mem_univ ({i | A i ω = a} : Finset ι))) ⟨?_, hω⟩
     simp [E]
@@ -178,7 +195,7 @@ theorem measureReal_sqrt_lt_abs_sum_filter_sub_integral_le [Fintype ι]
     rw [← measureReal_biUnion_finset h_disj fun S _ ↦ hE S]
     exact measureReal_le_one
   calc _ ≤ ∑ S, μ.real (E S ∩
-        {ω | √(#S * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|}) :=
+        {ω | √(#S * (u - l) ^ 2 * L / 2) < |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|}) :=
         (measureReal_mono h_sub (measure_ne_top _ _)).trans (measureReal_biUnion_finset_le _ _)
     _ ≤ ∑ S, μ.real (E S) * (2 * exp (-L)) := sum_le_sum fun S _ ↦
         measureReal_inter_sqrt_lt_abs_sum_sub_integral_le hA h_indep hY hκ hL S

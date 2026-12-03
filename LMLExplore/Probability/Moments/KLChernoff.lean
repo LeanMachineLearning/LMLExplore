@@ -73,8 +73,7 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
 * `LMLExplore.measureReal_sum_le_le_exp_klBerReal`: the lower tail
   `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * d(p, m)))` for `0 ≤ p ≤ m < 1`.
 * `LMLExplore.measureReal_sum_le_card_mul_div_two_le`: the multiplicative Chernoff bound
-  `P(∑ i ∈ s, X i ≤ #s * (m / 2)) ≤ exp (-(#s * m / 8))` for `m ≥ 0`, from the lower tail at
-  `p = m / 2`.
+  `P(∑ i ∈ s, X i ≤ #s * (m / 2)) ≤ exp (-(#s * m / 8))`, from the lower tail at `p = m / 2`.
 * `LMLExplore.measureReal_exists_sum_le_and_le_klBerReal_le`: the lower tail for all levels
   `p ∈ [0, m]` with `y ≤ d(p, m)` at once, `P(∃ p, ∑ i ∈ s, X i ≤ #s * p ∧ y ≤ d(p, m))
   ≤ exp (-(#s * y))`.
@@ -321,13 +320,18 @@ private lemma div_eight_le_klBerReal_div_two_min (hm : m ∈ Set.Icc 0 1) :
     nlinarith [hm.2]
 
 /-- **The multiplicative Chernoff bound, lower tail**: for independent random variables
-`X i ∈ [0, 1]` with means at least `m ≥ 0`, the sum falls to half its least mean with probability
+`X i ∈ [0, 1]` with means at least `m`, the sum falls to half its least mean with probability
 `P(∑ i ∈ s, X i ≤ #s * (m / 2)) ≤ exp (-(#s * m / 8))`. -/
 theorem measureReal_sum_le_card_mul_div_two_le {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
     {s : Finset ι} (hXm : ∀ i ∈ s, AEMeasurable (X i) μ)
-    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, m ≤ μ[X i]) (hm : 0 ≤ m) :
+    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, m ≤ μ[X i]) :
     μ.real {ω | ∑ i ∈ s, X i ω ≤ #s * (m / 2)} ≤ exp (-(#s * m / 8)) := by
   have := h_indep.isProbabilityMeasure
+  rcases lt_or_ge m 0 with hm | hm
+  · -- for `m < 0` the bound is at least `1`
+    refine measureReal_le_one.trans (one_le_exp ?_)
+    have : (0 : ℝ) ≤ #s := by positivity
+    nlinarith
   rcases s.eq_empty_or_nonempty with rfl | ⟨i, hi⟩
   · simp
   -- the means are at most `1`, so `m ≤ 1`

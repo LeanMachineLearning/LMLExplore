@@ -27,6 +27,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   `0, …, pullCount A a n - 1`.
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
+* `pullCount_eq_card_filter_fin`: the number of pulls of an arm before round `n` is the number of
+  rounds `i : Fin n` that play it.
 * `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
   is pulled at most `L` times.
 * `pullCount_congr_of_forall_lt`: the number of pulls of an arm before round `t` depends only on
@@ -89,6 +91,12 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
   | succ n ih =>
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
+
+/-- The number of pulls of arm `a` before round `n` is the number of rounds `i : Fin n` that play
+`a`. -/
+lemma pullCount_eq_card_filter_fin :
+    pullCount A a n ω = #(univ.filter fun i : Fin n ↦ A i ω = a) := by
+  rw [pullCount_eq_sum, card_filter, Fin.sum_univ_eq_sum_range (fun i ↦ if A i ω = a then 1 else 0)]
 
 /-- If every round before `n` that plays arm `a` does so after fewer than `L` previous pulls of `a`,
 then `a` is pulled at most `L` times before `n`. -/

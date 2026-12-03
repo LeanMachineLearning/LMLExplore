@@ -11,6 +11,7 @@ public import Mathlib.Probability.HasCondDistrib
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Probability.Moments.KLChernoff
 import LMLExplore.Probability.Moments.SubGaussian.Selection
+import LMLExplore.SequentialLearning.SumRewards
 
 /-!
 # The lower confidence bound algorithm for offline bandits
@@ -160,18 +161,6 @@ lemma integral_sub_integral_lcbArm_le [Fintype 𝓐] [Nonempty 𝓐] {R : Kernel
 
 variable {P : Measure Ω}
 
-/-- The count of arm `a` among the first `n` samples is the number of indices `i : Fin n` with
-`A i = a`. -/
-private lemma pullCount_eq_card_filter_fin :
-    pullCount A a n ω = #(univ.filter fun i : Fin n ↦ A i ω = a) := by
-  rw [pullCount_eq_sum, card_filter, Fin.sum_univ_eq_sum_range (fun i ↦ if A i ω = a then 1 else 0)]
-
-/-- The sum of the rewards of arm `a` among the first `n` samples is their sum over the indices
-`i : Fin n` with `A i = a`. -/
-private lemma sumRewards_eq_sum_filter_fin :
-    sumRewards A Y a n ω = ∑ i ∈ univ.filter (fun i : Fin n ↦ A i ω = a), Y i ω := by
-  rw [sumRewards, sum_filter, Fin.sum_univ_eq_sum_range (fun i ↦ if A i ω = a then Y i ω else 0)]
-
 /-- **Deviation of the empirical means of an offline dataset** [RZMJR21, Lemma 3]: for independent
 pairs `(A i, Y i)` of measurable arms and rewards such that `R` is the conditional law of the
 rewards given the arms, with rewards in `[0, 1]`, the probability that the empirical mean of some
@@ -195,6 +184,7 @@ theorem measureReal_exists_pullCount_ne_zero_and_lt_abs_empMean_sub_le [Fintype 
   have h := measureReal_sqrt_lt_abs_sum_filter_sub_integral_le (A := fun i : Fin n ↦ A i)
     (Y := fun i : Fin n ↦ Y i) (fun i ↦ hA i) (h_indep.precomp Fin.val_injective) (fun i ↦ hY i)
     (hR a) L
+  simp only [sub_zero, one_pow, mul_one] at h
   refine (measureReal_mono fun ω hω ↦ ?_).trans h
   obtain ⟨hN, hω⟩ := hω
   have hN' : (0 : ℝ) < pullCount A a n ω := by positivity
@@ -207,9 +197,8 @@ theorem measureReal_exists_pullCount_ne_zero_and_lt_abs_empMean_sub_le [Fintype 
     field_simp
   have h_sum : ∑ i ∈ univ.filter (fun i : Fin n ↦ A i ω = a), (Y i ω - ∫ y, y ∂(R a)) =
       pullCount A a n ω * (empMean A Y a n ω - (R a)[id]) := by
-    rw [sum_sub_distrib, ← sumRewards_eq_sum_filter_fin, sum_const, ← pullCount_eq_card_filter_fin,
-      sumRewards_eq_pullCount_mul_empMean hN, nsmul_eq_mul, mul_sub]
-    simp only [id_eq]
+    rw [sum_sub_distrib, ← sumRewards_eq_sum_filter_fin, sumRewards_eq_pullCount_mul_empMean hN]
+    simp [pullCount_eq_card_filter_fin, mul_sub]
   rw [h_sqrt, h_sum, abs_mul, Nat.abs_cast]
   exact mul_lt_mul_of_pos_left hω hN'
 
@@ -235,7 +224,6 @@ theorem measureReal_pullCount_le_mul_div_two_le [MeasurableSingletonClass 𝓐] 
       rw [(hμ i).integral_comp
         (measurable_one.indicator (measurableSet_singleton a)).aestronglyMeasurable,
         integral_indicator_one (measurableSet_singleton a)])
-    measureReal_nonneg
   simp only [card_range] at h
   refine le_of_eq_of_le ?_ (h.trans_eq (by ring_nf))
   congr 1
@@ -283,8 +271,10 @@ theorem measureReal_min_lt_integral_sub_integral_lcbArm_le [Fintype 𝓐] [Nonem
   have h_count := measureReal_pullCount_le_mul_div_two_le hA
     (h_indep.comp (fun _ p ↦ p.1) fun _ ↦ measurable_fst) hμ a n
   have h_exp : exp (-(n * μ.real {a} / 8)) ≤ δ := by
-    rw [← Real.exp_log hδ, Real.exp_le_exp, ← neg_le_neg_iff, neg_neg, ← Real.log_inv,
-      ← one_div]
+    rw [← Real.exp_log hδ]
+    gcongr
+    -- `-log δ = log (1 / δ) ≤ n / (8 C) ≤ n μ {a} / 8`
+    rw [← neg_le_neg_iff, ← Real.log_inv, ← one_div]
     nlinarith
   -- Step 3: outside both events, the LCB arm is at most `min (1, 2 √(C L / n))` below `a`
   refine (measureReal_mono fun ω hω ↦ ?_).trans ((measureReal_union_le _ _).trans

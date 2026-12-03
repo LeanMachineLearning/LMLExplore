@@ -246,11 +246,15 @@ lemma HasCondDistrib.map_cond_preimage_singleton [MeasurableSingletonClass 𝓧]
       Measure.restrict_singleton,
       Measure.map_apply_of_aemeasurable h.aemeasurable_fst (measurableSet_singleton x)]
   have h' := h.restrict_preimage (measurableSet_singleton x)
-  -- `P[|s]` is `(P s)⁻¹ • P.restrict s` by definition
-  rw [cond, Measure.map_smul _ h'.aemeasurable_snd,
-    ← Measure.snd_map_prodMk₀ h'.aemeasurable_fst h'.aemeasurable_snd, h'.map_eq,
-    Measure.snd_compProd, h_map, Measure.comp_smul, Measure.dirac_bind κ.measurable, smul_smul,
-    ENNReal.inv_mul_cancel hx hx', one_smul]
+  -- the law of `Y` under `P` restricted to `X = x` is `P (X = x) • κ x`: it is the second
+  -- marginal of the law `(P.restrict (X ⁻¹' {x})).map X ⊗ₘ κ` of `(X, Y)`
+  have h_restrict : (P.restrict (X ⁻¹' {x})).map Y = P (X ⁻¹' {x}) • κ x := by
+    rw [← Measure.snd_map_prodMk₀ h'.aemeasurable_fst h'.aemeasurable_snd, h'.map_eq,
+      Measure.snd_compProd, h_map]
+    rw [Measure.comp_smul, Measure.dirac_bind κ.measurable]
+  -- `P[|s]` is `(P s)⁻¹ • P.restrict s` by definition, and the two factors cancel
+  rw [cond, Measure.map_smul _ h'.aemeasurable_snd, h_restrict]
+  simp [smul_smul, ENNReal.inv_mul_cancel hx hx']
 
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- A conditional distribution under a nonzero measure is an s-finite kernel. -/
