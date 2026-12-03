@@ -177,27 +177,6 @@ private lemma exists_mem_boundedLogEVarSet_lt_integral (Q : Measure 𝓧) [IsPro
   exact ⟨⌈N⌉₊, f, ⟨hfm, fun x ↦ (hfN x).trans (Nat.le_ceil N),
     fun P hP ↦ hfP _ (pi_mem_sampleNull hP)⟩, hcf⟩
 
-/-- An exponent below the bipolar rate is beaten by the expected logarithm of an e-variable of
-some number of observations. -/
-private lemma exists_isEVar_lt_eintegral_of_lt_bipolarRate {Q : Measure 𝓧} {t : ℝ}
-    (ht : (t : EReal) < bipolarRate Q S₁) :
-    ∃ m : ℕ, ∃ E : (Fin (m + 1) → 𝓧) → ℝ≥0∞,
-      IsEVar E (sampleNull S₁ (m + 1)) ∧
-      ((t * (m + 1) : ℝ) : EReal) <
-        ∫ᵉ x, ENNReal.log (E x) ∂Measure.pi (fun _ : Fin (m + 1) ↦ Q) := by
-  rw [bipolarRate_def] at ht
-  obtain ⟨m, hm⟩ := lt_iSup_iff.1 ht
-  have hm0 : (0 : EReal) < ((m + 1 : ℕ) : EReal) := by exact_mod_cast Nat.succ_pos m
-  rw [EReal.lt_div_iff hm0 (EReal.natCast_ne_top _)] at hm
-  rw [maxLogGrowth_def] at hm
-  obtain ⟨E, hEv, hE'⟩ := lt_maxEPower_iff.1 hm
-  refine ⟨m, E, hEv, ?_⟩
-  have h1 : ((t * (m + 1) : ℝ) : EReal) = (t : EReal) * ((m + 1 : ℕ) : EReal) := by
-    rw [EReal.coe_mul]
-    norm_cast
-  rw [h1]
-  exact hE'
-
 /-- **Block bets that determine the bipolar rate.** On a countably generated space, for a null
 `S₁` of measures of mass at most one and an s-finite measure `ρ`, there are bounded measurable
 functions `g i` of blocks of `len i ≥ 1` observations, with `∫ exp (g i) ∂P ^ len i ≤ 1` for every
@@ -228,6 +207,7 @@ theorem exists_iSup_integral_div_eq_bipolarRate [MeasurableSpace.CountablyGenera
   -- every exponent `t` below the bipolar rate is beaten by a member of the family
   refine EReal.ge_of_forall_gt_iff_ge.1 fun t ht ↦ ?_
   obtain ⟨m, E, hE, hEt⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate ht
+  rw [← EReal.coe_natCast, ← EReal.coe_mul] at hEt
   obtain ⟨N, f, hf, hft⟩ := exists_mem_boundedLogEVarSet_lt_integral Q hS₁ hE hEt
   obtain ⟨j, hj⟩ := hdense (m, N) Q inferInstance hQρ f hf _ hft
   refine le_iSup_of_le (e.symm ((m, N), j)) ?_
@@ -239,8 +219,7 @@ theorem exists_iSup_integral_div_eq_bipolarRate [MeasurableSpace.CountablyGenera
   rw [Equiv.apply_symm_apply] at hp
   subst hp
   rw [EReal.coe_le_coe_iff, le_div_iff₀ (by positivity)]
-  push_cast
-  exact hj.le
+  exact_mod_cast hj.le
 
 /-! ### The universal e-process -/
 

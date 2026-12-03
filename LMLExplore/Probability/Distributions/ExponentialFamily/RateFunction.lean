@@ -64,6 +64,10 @@ monotone on each side of `μ`, it makes `dbar` continuous on (closure of the mea
   `MeasureTheory.Measure.antitoneOn_expFamilyRate_left`,
   `MeasureTheory.Measure.lowerSemicontinuous_expFamilyRate_left`: `dbar(·, μ)` is monotone above
   the mean `μ`, antitone below it, and lower semicontinuous.
+* `MeasureTheory.Measure.expFamilyRate_le_expFamilyRate_left_of_mem_uIcc`,
+  `MeasureTheory.Measure.ofReal_expFamilyDiv_max_min_le`: `dbar(z, μ) ≤ dbar(x, μ)` for `z` between
+  the mean `μ` and `x`, in particular for `z` the value of `x` clipped to a segment of means that
+  contains `μ`.
 * `MeasureTheory.Measure.continuousOn_expFamilyRate_left`: `dbar(·, μ)` is continuous on the closure
   of the means.
 * `MeasureTheory.Measure.continuousOn_expFamilyRate`: `dbar` is continuous on
@@ -400,6 +404,34 @@ theorem antitoneOn_expFamilyRate_left (hμ : μ ∈ ρ.expFamilyMeans T) :
     have := isProbabilityMeasure_expFamily (interior_subset hη)
     simpa only [expFamilyRate_def, integral_expFamily_natParam hμ] using
       antitoneOn_rateFunction (integrable_expFamily hη)
+
+/-- The extended divergence to a mean `μ` grows as the level moves away from `μ`: for `z` between
+`μ` and `x`, `dbar(z, μ) ≤ dbar(x, μ)`. -/
+theorem expFamilyRate_le_expFamilyRate_left_of_mem_uIcc (hμ : μ ∈ ρ.expFamilyMeans T) {z : ℝ}
+    (hz : z ∈ uIcc μ x) : ρ.expFamilyRate T z μ ≤ ρ.expFamilyRate T x μ := by
+  rcases le_total μ x with h | h
+  · rw [uIcc_of_le h] at hz
+    exact monotoneOn_expFamilyRate_left hμ hz.1 h hz.2
+  · rw [uIcc_of_ge h] at hz
+    exact antitoneOn_expFamilyRate_left hμ h hz.2 hz.1
+
+/-- For a mean `m ∈ [lo, hi]`, the divergence from the value of `y` clipped to the segment
+`[lo, hi]` of means to `m` is at most the extended divergence from `y` to `m`. -/
+lemma ofReal_expFamilyDiv_max_min_le {lo hi m : ℝ}
+    (hlo : lo ∈ ρ.expFamilyMeans T) (hhi : hi ∈ ρ.expFamilyMeans T) (hm : m ∈ Icc lo hi)
+    (y : ℝ) :
+    ENNReal.ofReal (ρ.expFamilyDiv T (max lo (min hi y)) m) ≤ ρ.expFamilyRate T y m := by
+  have hmem := Icc_subset_expFamilyMeans hlo hhi
+  have hz : max lo (min hi y) ∈ Icc lo hi :=
+    ⟨le_max_left _ _, max_le (hm.1.trans hm.2) (min_le_left _ _)⟩
+  rw [← expFamilyRate_eq_ofReal_expFamilyDiv (hmem hz) (hmem hm)]
+  refine expFamilyRate_le_expFamilyRate_left_of_mem_uIcc (hmem hm) ?_
+  rcases le_total m y with h | h
+  · rw [uIcc_of_le h]
+    exact ⟨le_max_of_le_right (le_min hm.2 h), max_le (hm.1.trans h) (min_le_right _ _)⟩
+  · rw [uIcc_of_ge h]
+    exact ⟨le_max_of_le_right (le_min (h.trans hm.2) le_rfl),
+      max_le hm.1 ((min_le_right _ _).trans h)⟩
 
 /-- The extended divergence `dbar(·, μ)` is lower semicontinuous, as a rate function. -/
 theorem lowerSemicontinuous_expFamilyRate_left (μ : ℝ) :

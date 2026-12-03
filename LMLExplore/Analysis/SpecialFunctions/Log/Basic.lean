@@ -37,8 +37,8 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   `x → ∞`.
 * `Real.eventually_lt_mul_log_of_tendsto_div_log`: if `g n / log n → D` and `D < c`, then
   eventually `g n < c log n`.
-* `Real.eventually_mul_log_add_one_add_lt_mul_log`: for `r < c`, eventually
-  `r log (n + 1) + C < c log n`.
+* `Real.eventually_mul_log_add_one_add_le_mul_log`: for `r < c`, eventually
+  `r log (n + 1) + C ≤ c log n`.
 * `Real.tendsto_div_add_div_log`: if `L n / log n → 1`, then `(L n / D + K) / log n → 1 / D`.
 * `Real.tendsto_add_mul_add_sqrt_add_one_div_log`: if `L n / log n → 1`, then
   `(K + D (L n + √(b L n) + 1)) / log n → D`.
@@ -347,22 +347,21 @@ theorem eventually_lt_mul_log_of_tendsto_div_log {g : ℕ → ℝ} {D c : ℝ}
     (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually_gt_atTop 0] with n hn hlog
   exact (div_lt_iff₀ hlog).mp hn
 
-/-- For `r < c` and every constant `C`, eventually `r log (n + 1) + C < c log n`. -/
-theorem eventually_mul_log_add_one_add_lt_mul_log {r c : ℝ} (hrc : r < c) (C : ℝ) :
-    ∀ᶠ n : ℕ in atTop, r * log (n + 1) + C < c * log n := by
+/-- For `r < c` and every constant `C`, eventually `r log (n + 1) + C ≤ c log n`. -/
+theorem eventually_mul_log_add_one_add_le_mul_log {r c : ℝ} (hrc : r < c) (C : ℝ) :
+    ∀ᶠ n : ℕ in atTop, r * log (n + 1) + C ≤ c * log n := by
   filter_upwards [((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop
-    (sub_pos.2 hrc)).eventually_gt_atTop (|r| * log 2 + C), eventually_ge_atTop 1] with n hn hn1
+    (sub_pos.2 hrc)).eventually_ge_atTop (|r| * log 2 + C), eventually_ge_atTop 1] with n hn hn1
   simp only [Function.comp_apply] at hn
   have hn1' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
-  -- `0 ≤ log (n + 1) - log n ≤ log 2`
-  have h0 : log n ≤ log (n + 1) := log_le_log (by linarith) (by linarith)
-  have h2 : log (n + 1) ≤ log n + log 2 := by
-    rw [← log_mul (by linarith) two_ne_zero]
+  -- `log n ≤ log (n + 1) ≤ log n + log 2`
+  have hlog : log n ≤ log (n + 1) := log_le_log (by positivity) (by linarith)
+  have hlog2 : log (n + 1) ≤ log n + log 2 := by
+    rw [← log_mul (by positivity) two_ne_zero]
     exact log_le_log (by positivity) (by linarith)
-  have hr : r * (log (n + 1) - log n) ≤ |r| * log 2 :=
-    (mul_le_mul_of_nonneg_right (le_abs_self r) (by linarith)).trans
-      (mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg r))
-  nlinarith
+  rcases le_or_gt 0 r with hr | hr
+  · nlinarith [abs_of_nonneg hr]
+  · nlinarith [abs_of_neg hr, log_nonneg (one_le_two : (1 : ℝ) ≤ 2)]
 
 /-- If `L n / log n → 1` as `n → ∞`, then `(L n / D + K) / log n → 1 / D`. Bounds of this shape
 on the expected number of pulls of an arm come from the analysis of KL-UCB [LS, Theorem 10.6] at

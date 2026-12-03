@@ -228,7 +228,7 @@ blocks of the numeraire grow at least at the rate `L'`
 (`exists_ae_eventually_mul_le_log_seqBlockProd_numeraire`), and `T` keeps up with them up to a
 factor `exp (n (L' - L))`. -/
 private lemma ae_eventually_mul_le_log_of_forall_ae_eventually_log_le (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1)
     {T : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hT : ∀ F : ℕ → (ℕ → 𝓧) → ℝ≥0∞, Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) F →
       (∀ n, IsEVar (F n) (iidNull S₁)) →
@@ -238,8 +238,7 @@ private lemma ae_eventually_mul_le_log_of_forall_ae_eventually_log_le (Q₁ : Me
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), ∀ᶠ n : ℕ in atTop,
       ((n * L : ℝ) : EReal) ≤ ENNReal.log (T n ω) := by
   obtain ⟨L', hLL', hL'⟩ := EReal.lt_iff_exists_real_btwn.1 hL
-  obtain ⟨m, -, h1⟩ := exists_ae_eventually_mul_le_log_seqBlockProd_numeraire Q₁
-    (fun P hP ↦ (hS₁ P hP).measure_univ.le) hL'
+  obtain ⟨m, -, h1⟩ := exists_ae_eventually_mul_le_log_seqBlockProd_numeraire Q₁ hS₁ hL'
   set Em := numeraire (Measure.pi fun _ : Fin m ↦ Q₁)
     (sampleNull S₁ m)
   have hEm : Measurable Em := measurable_numeraire _ _
@@ -248,7 +247,7 @@ private lemma ae_eventually_mul_le_log_of_forall_ae_eventually_log_le (Q₁ : Me
     (fun n ↦ Filtration.measurable_piLT_of_dependsOn (measurable_seqBlockProd hEm _)
       ((dependsOn_seqBlockProd Em _).mono (Set.Iio_subset_Iio (Nat.div_mul_le_self n m))))
     (fun n ↦ isEVar_seqBlockProd
-      (isEVar_numeraire_sampleNull Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le) m) _)
+      (isEVar_numeraire_sampleNull Q₁ hS₁ m) _)
     (L' - L) (sub_pos.2 (EReal.coe_lt_coe_iff.1 hLL'))
   filter_upwards [h1, h2] with ω hω1 hω2
   filter_upwards [hω1, hω2] with n hn1 hn2
@@ -264,7 +263,7 @@ The products over blocks of length `m` of the numeraire of the `m`-sample null a
 below the bipolar rate [RR26, Theorem 3.5], almost surely by the strong law of large numbers along
 the blocks. -/
 theorem ae_bipolarRate_le_liminf_log_div_of_forall_ae_eventually_log_le (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1)
     {T : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hT : ∀ F : ℕ → (ℕ → 𝓧) → ℝ≥0∞, Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) F →
       (∀ n, IsEVar (F n) (iidNull S₁)) →
@@ -302,9 +301,10 @@ theorem ae_tendsto_log_numeraire_div_bipolarRate (Q₁ : Measure 𝓧) [IsProbab
       Tendsto (fun n : ℕ ↦ ENNReal.log (numeraire (Measure.pi fun _ : Fin n ↦ Q₁)
         (sampleNull S₁ n) (initSeg n ω)) / (n : EReal)) atTop
         (𝓝 (bipolarRate Q₁ S₁)) := by
+  have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
   filter_upwards [ae_limsup_log_div_le_bipolarRate Q₁ hS₁ fun n ↦
-      isEVar_numeraire_sampleNull Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le) n,
-    ae_bipolarRate_le_liminf_log_div_of_forall_ae_eventually_log_le Q₁ hS₁
+      isEVar_numeraire_sampleNull Q₁ hS₁' n,
+    ae_bipolarRate_le_liminf_log_div_of_forall_ae_eventually_log_le Q₁ hS₁'
       (T := fun n ω ↦ numeraire (Measure.pi fun _ : Fin n ↦ Q₁)
         (sampleNull S₁ n) (initSeg n ω))
       fun _ hF hFe _ hε ↦

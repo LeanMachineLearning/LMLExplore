@@ -51,6 +51,9 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.IsEVar.integral_le_maxLogGrowth`,
   `ProbabilityTheory.integral_div_le_bipolarRate`: a function `f` with `exp f` an `n`-sample
   e-variable has mean at most `maxLogGrowth Q₁ S₁ n`, and normalized mean at most the bipolar rate.
+* `ProbabilityTheory.exists_isEVar_lt_eintegral_of_lt_bipolarRate`: a level `t` below the bipolar
+  rate is beaten by an e-variable of some number `m + 1` of observations, with expected logarithm
+  above `t * (m + 1)`.
 * `ProbabilityTheory.maxLogGrowth_one_le_bipolarRate`: the growth of one observation is at most
   the bipolar rate.
 * `ProbabilityTheory.maxLogGrowth_zero`: for a nonempty null, with no observation, `maxLogGrowth`
@@ -60,6 +63,12 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.maxLogGrowth_map_le`, `ProbabilityTheory.bipolarRate_map_le`,
   `ProbabilityTheory.bipolarRate_trim_le`: data processing, along a measurable map or a
   sub-σ-algebra.
+* `ProbabilityTheory.maxLogGrowth_map_eq_maxEPower_map`: the growth of `n` observations of the
+  images by a measurable map `φ` is the largest e-power of the images of the `n`-sample laws by
+  `φ` applied to each coordinate.
+* `ProbabilityTheory.IsEVar.eintegral_log_le_maxLogGrowth_map`: an `n`-sample e-variable that is a
+  function of the images of the observations by `φ` has expected logarithm at most the growth of
+  the images.
 * `ProbabilityTheory.maxLogGrowth_le_mul_klDiv`, `ProbabilityTheory.bipolarRate_le_klInf`:
   the bipolar rate is at most the smallest relative entropy from `Q₁` to the null
   [RR26, proof of Theorem 4.1].
@@ -175,6 +184,19 @@ lemma bipolarRate_le_iff {c : EReal} :
     fun hc ↦ ?_⟩
   exact iSup_le fun n ↦ (h _ n.succ_ne_zero).2 (hc _ n.succ_ne_zero)
 
+/-- A level `t` below the bipolar rate is beaten by an e-variable of some number `m + 1` of
+observations: its expected logarithm under `Q₁ ^ (m + 1)` exceeds `t * (m + 1)`. -/
+lemma exists_isEVar_lt_eintegral_of_lt_bipolarRate {t : EReal} (ht : t < bipolarRate Q₁ S₁) :
+    ∃ (m : ℕ) (E : (Fin (m + 1) → 𝓧) → ℝ≥0∞), IsEVar E (sampleNull S₁ (m + 1)) ∧
+      t * ((m + 1 : ℕ) : EReal) <
+        ∫ᵉ x, ENNReal.log (E x) ∂Measure.pi (fun _ : Fin (m + 1) ↦ Q₁) := by
+  rw [bipolarRate_def] at ht
+  obtain ⟨m, hm⟩ := lt_iSup_iff.1 ht
+  rw [EReal.lt_div_iff (by exact_mod_cast m.succ_pos) (EReal.natCast_ne_top _),
+    maxLogGrowth_def] at hm
+  obtain ⟨E, hE, hlt⟩ := lt_maxEPower_iff.1 hm
+  exact ⟨m, E, hE, hlt⟩
+
 /-- The maximal expected logarithm of an `n`-sample e-variable is antitone in the null. -/
 @[gcongr]
 lemma maxLogGrowth_anti (h : S₁ ⊆ T₁) : maxLogGrowth Q₁ T₁ n ≤ maxLogGrowth Q₁ S₁ n :=
@@ -286,13 +308,15 @@ lemma bipolarRate_anti (h : S₁ ⊆ T₁) : bipolarRate Q₁ T₁ ≤ bipolarRa
   bipolarRate_le_iff.2 fun _ hn ↦ (maxLogGrowth_anti h).trans
     (maxLogGrowth_le_mul_bipolarRate Q₁ S₁ hn)
 
-/-- **Data processing** for the growth of `n` observations: pushing the alternative and the null
-forward along a measurable map `φ` does not increase `maxLogGrowth`. An `n`-sample e-variable of
-the images, composed with `φ` in each coordinate, is an `n`-sample e-variable with the same
-expected logarithm. -/
-theorem maxLogGrowth_map_le {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ : Measure 𝓧)
-    [IsFiniteMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {φ : 𝓧 → 𝓨} (hφ : Measurable φ)
-    (n : ℕ) : maxLogGrowth (Q₁.map φ) (mapNull φ S₁) n ≤ maxLogGrowth Q₁ S₁ n := by
+/-- The growth of `n` observations of the images by a measurable map `φ` is the largest e-power,
+under the image of `Q₁ ^ n` by `φ` applied to each coordinate, of the images of the `n`-sample
+laws of the null. -/
+theorem maxLogGrowth_map_eq_maxEPower_map {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    (Q₁ : Measure 𝓧) [IsFiniteMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {φ : 𝓧 → 𝓨}
+    (hφ : Measurable φ) (n : ℕ) :
+    maxLogGrowth (Q₁.map φ) (mapNull φ S₁) n =
+      maxEPower ((Measure.pi fun _ : Fin n ↦ Q₁).map fun x i ↦ φ (x i))
+        (mapNull (fun x i ↦ φ (x i)) (sampleNull S₁ n)) := by
   have h_map (P : Measure 𝓧) [IsFiniteMeasure P] :
       (Measure.pi fun _ : Fin n ↦ P).map (fun x i ↦ φ (x i)) =
         Measure.pi fun _ : Fin n ↦ P.map φ :=
@@ -305,8 +329,31 @@ theorem maxLogGrowth_map_le {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ 
       (fun P ↦ Measure.pi fun _ : Fin n ↦ P.map φ) '' S₁ := by
     ext
     simp [mem_mapNull]
-  rw [maxLogGrowth_def, maxLogGrowth_def, ← h_map Q₁, h_sample, ← h_null]
-  exact maxEPower_map_le _ (by fun_prop)
+  rw [maxLogGrowth_def, ← h_map Q₁, h_sample, ← h_null]
+
+/-- **Data processing** for the growth of `n` observations: pushing the alternative and the null
+forward along a measurable map `φ` does not increase `maxLogGrowth`. An `n`-sample e-variable of
+the images, composed with `φ` in each coordinate, is an `n`-sample e-variable with the same
+expected logarithm. -/
+theorem maxLogGrowth_map_le {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ : Measure 𝓧)
+    [IsFiniteMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {φ : 𝓧 → 𝓨} (hφ : Measurable φ)
+    (n : ℕ) : maxLogGrowth (Q₁.map φ) (mapNull φ S₁) n ≤ maxLogGrowth Q₁ S₁ n :=
+  (maxLogGrowth_map_eq_maxEPower_map Q₁ hS₁ hφ n).trans_le (maxEPower_map_le _ (by fun_prop))
+
+/-- **An e-variable that reads images.** An `n`-sample e-variable that is a measurable function
+`E` of the images `φ (x i)` of the observations by a measurable map `φ` is an `n`-sample
+e-variable of the images: its expected logarithm under `Q₁ ^ n` is at most the growth
+`maxLogGrowth (Q₁.map φ) (mapNull φ S₁) n` of the images. -/
+theorem IsEVar.eintegral_log_le_maxLogGrowth_map {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    (Q₁ : Measure 𝓧) [IsFiniteMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {φ : 𝓧 → 𝓨}
+    (hφ : Measurable φ) {E : (Fin n → 𝓨) → ℝ≥0∞} (hEm : Measurable E)
+    (hE : IsEVar (fun x ↦ E fun i ↦ φ (x i)) (sampleNull S₁ n)) :
+    ∫ᵉ x, ENNReal.log (E fun i ↦ φ (x i)) ∂Measure.pi (fun _ : Fin n ↦ Q₁) ≤
+      maxLogGrowth (Q₁.map φ) (mapNull φ S₁) n := by
+  have hΦ : Measurable fun (x : Fin n → 𝓧) i ↦ φ (x i) := by fun_prop
+  rw [maxLogGrowth_map_eq_maxEPower_map Q₁ hS₁ hφ n,
+    ← eintegral_map (f := fun y ↦ ENNReal.log (E y)) (by fun_prop) hΦ]
+  exact ((isEVar_mapNull_iff hΦ hEm).2 hE).eintegral_log_le_maxEPower _
 
 /-- **Data processing** for the bipolar rate: pushing the alternative and the null forward along a
 measurable map does not increase the bipolar rate. -/

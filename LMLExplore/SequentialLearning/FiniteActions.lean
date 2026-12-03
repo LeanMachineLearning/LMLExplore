@@ -28,9 +28,10 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
 * `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
-  is pulled at most `L` times; `pullCount_le_add_card_filter`: an arm that is only played after
-  fewer than `g t` previous pulls, or after a number of previous pulls satisfying `p`, is pulled at
-  most `g n` times plus the number of `s < n` satisfying `p`.
+  is pulled at most `L` times.
+* `pullCount_le_ceil_add_card_filter`: an arm that is only played after fewer than `g t` previous
+  pulls, or after a number `s` of previous pulls with `¬ p s`, is pulled before round `n` at most
+  `⌈g n⌉₊` times plus the number of `s < n` with `¬ p s`.
 * `pullCount_congr_of_forall_lt`: the number of pulls of an arm before round `t` depends only on
   the actions of the rounds before `t`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
@@ -54,10 +55,11 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `integral_pullCount_eq_sum`: `E[T_a(n)] = ∑_{t < n} P(A t = a)`, and
   `lintegral_pullCount_eq_sum`, its form in `ℝ≥0∞`.
 * `sum_probReal_preimage_compl_eq_sub_integral_pullCount`: `∑_{t < n} P(A t ≠ a) = n - E[T_a(n)]`.
-* `integral_sub_pullCount_le_add_tsum`: if `P(A t ≠ a) ≤ f t` for every `t ≥ t₀`, with `f`
-  nonnegative and summable, then `E[n - T_a(n)] ≤ t₀ + ∑' t, f t` for every `n`.
+* `integral_sub_pullCount_le_add_tsum`: if `P(A t ≠ a) ≤ f t` from round `t₀` on, for a summable
+  nonnegative `f`, then `n - E[T_a(n)] ≤ t₀ + ∑' t, f t` for every `n`.
 * `lintegral_pullCount_eq_ofReal_integral`: the expected number of pulls is the same whether
-  computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`.
+  computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`;
+  `integral_pullCount_le_toReal`: a finite bound on the first gives a bound on the second.
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
 * `exists_ne_integral_pullCount_le`: for every arm `a₁`, some other arm is pulled at most
   `n / (Fintype.card α - 1)` times in expectation before `n`.
@@ -94,37 +96,43 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
 
-/-- If every round `t < n` that plays arm `a` does so after fewer than `g t` previous pulls of `a`,
-or after a number of previous pulls that satisfies `p`, with `g` monotone, then `a` is pulled at
-most `g n` times plus the number of `s < n` that satisfy `p` before round `n`. -/
-lemma pullCount_le_add_card_filter {g : ℕ → ℕ} (hg : Monotone g) {p : ℕ → Prop}
-    [DecidablePred p]
-    (h : ∀ t < n, A t ω = a → pullCount A a t ω < g t ∨ p (pullCount A a t ω)) :
-    pullCount A a n ω ≤ g n + #{s ∈ range n | p s} := by
-  -- the stronger bound that counts only the `s` below the number of pulls
-  suffices H : pullCount A a n ω ≤ g n + #{s ∈ range (pullCount A a n ω) | p s} from
-    H.trans (Nat.add_le_add_left (card_le_card (filter_subset_filter _
-      (range_subset_range.2 (pullCount_le a n ω)))) _)
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    have ih := ih fun t ht ↦ h t (by omega)
-    have hgn : g n ≤ g (n + 1) := hg (Nat.le_add_right n 1)
-    rw [pullCount_add_one]
-    split_ifs with hn
-    · rcases h n n.lt_succ_self hn with hlt | hp
-      · omega
-      · rw [range_add_one, filter_insert, ite_eq_left hp, card_insert_of_notMem (by simp)]
-        omega
-    · rw [add_zero]
-      exact ih.trans (by omega)
-
 /-- If every round before `n` that plays arm `a` does so after fewer than `L` previous pulls of `a`,
 then `a` is pulled at most `L` times before `n`. -/
 lemma pullCount_le_of_forall_lt_imp {L : ℕ} (h : ∀ t < n, A t ω = a → pullCount A a t ω < L) :
     pullCount A a n ω ≤ L := by
-  simpa using pullCount_le_add_card_filter (g := fun _ ↦ L) (p := fun _ ↦ False) monotone_const
-    fun t ht hta ↦ Or.inl (h t ht hta)
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pullCount_add_one]
+    split_ifs with hn
+    · exact h n n.lt_succ_self hn
+    · simpa using ih fun t ht ↦ h t (ht.trans n.lt_succ_self)
+
+/-- **Forced pulls and failed tests.** For a monotone `g`, if every round `t < n` that plays arm `a`
+does so after fewer than `g t` previous pulls of `a`, or after a number `s` of previous pulls of
+`a` with `¬ p s`, then `a` is pulled before round `n` at most `⌈g n⌉₊` times plus the number of
+`s < n` with `¬ p s`. -/
+lemma pullCount_le_ceil_add_card_filter {g : ℕ → ℝ} (hg : Monotone g) {p : ℕ → Prop}
+    [DecidablePred p]
+    (h : ∀ t < n, A t ω = a → (pullCount A a t ω : ℝ) < g t ∨ ¬ p (pullCount A a t ω)) :
+    pullCount A a n ω ≤ ⌈g n⌉₊ + #{s ∈ range n | ¬ p s} := by
+  -- the failed tests are counted among the numbers of pulls reached so far
+  suffices pullCount A a n ω ≤ ⌈g n⌉₊ + #{s ∈ range (pullCount A a n ω) | ¬ p s} from
+    this.trans (Nat.add_le_add_left (card_le_card (filter_subset_filter _
+      (range_subset_range.2 (pullCount_le a n ω)))) _)
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have ih := ih fun t ht ↦ h t (ht.trans n.lt_succ_self)
+    have hceil : ⌈g n⌉₊ ≤ ⌈g (n + 1)⌉₊ := Nat.ceil_mono (hg n.le_succ)
+    rw [pullCount_add_one]
+    split_ifs with hn
+    · rcases h n n.lt_succ_self hn with hlt | hp
+      · have := Nat.lt_ceil.2 hlt
+        omega
+      · rw [range_add_one, filter_insert, ite_eq_left hp, card_insert_of_notMem (by simp)]
+        omega
+    · simpa using ih.trans (Nat.add_le_add_right hceil _)
 
 /-- The number of pulls of arm `a` before round `t` depends only on the actions of the rounds before
 `t`. -/
@@ -317,28 +325,28 @@ theorem sum_probReal_preimage_compl_eq_sub_integral_pullCount [IsProbabilityMeas
   simp_rw [Set.preimage_compl, probReal_compl_eq_one_sub (hA _ (measurableSet_singleton a))]
   simp
 
-/-- If every round `t ≥ t₀` plays an arm other than `a` with probability at most `f t`, for a
-nonnegative summable `f`, then the expected number of rounds before `n` that do not play `a` is at
-most `t₀ + ∑' t, f t`, for every `n`. -/
+/-- If from round `t₀` on, round `t` plays another action than `a` with probability at most `f t`,
+for a summable nonnegative `f`, then for every `n` the expected number of rounds before `n` that do
+not play `a` is at most `t₀ + ∑' t, f t`. -/
 theorem integral_sub_pullCount_le_add_tsum [IsProbabilityMeasure P] (hA : ∀ t, Measurable (A t))
-    (a : α) {f : ℕ → ℝ} (hf0 : ∀ t, 0 ≤ f t) (hf : Summable f) {t₀ : ℕ}
+    {a : α} {f : ℕ → ℝ} (hf : Summable f) (hf0 : ∀ t, 0 ≤ f t) {t₀ : ℕ}
     (h : ∀ t, t₀ ≤ t → P.real (A t ⁻¹' {a}ᶜ) ≤ f t) (n : ℕ) :
     ∫ ω, ((n : ℝ) - pullCount A a n ω) ∂P ≤ t₀ + ∑' t, f t := by
   rw [integral_sub (integrable_const _) (integrable_pullCount hA a n)]
   simp only [integral_const, probReal_univ, one_smul]
   rw [← sum_probReal_preimage_compl_eq_sub_integral_pullCount hA]
   -- each round before `t₀` contributes at most `1`, and each later round `t` at most `f t`
+  have hround (t : ℕ) : P.real (A t ⁻¹' {a}ᶜ) ≤ (if t < t₀ then 1 else 0) + f t := by
+    rcases lt_or_ge t t₀ with ht | ht
+    · simpa [ht] using measureReal_le_one.trans (le_add_of_nonneg_right (hf0 t))
+    · simpa [not_lt.2 ht] using h t ht
   calc ∑ t ∈ range n, P.real (A t ⁻¹' {a}ᶜ)
-      ≤ ∑ t ∈ range n, ((if t < t₀ then (1 : ℝ) else 0) + f t) := by
-        refine sum_le_sum fun t _ ↦ ?_
-        split_ifs with ht
-        · exact measureReal_le_one.trans (le_add_of_nonneg_right (hf0 t))
-        · rw [zero_add]
-          exact h t (not_lt.1 ht)
-    _ ≤ t₀ + ∑' t, f t := by
+      _ ≤ ∑ t ∈ range n, ((if t < t₀ then 1 else 0) + f t) := sum_le_sum fun t _ ↦ hround t
+      _ ≤ t₀ + ∑' t, f t := by
         rw [sum_add_distrib, sum_boole]
         gcongr
-        · exact_mod_cast (card_le_card fun t ht ↦ by simp at ht ⊢; omega).trans_eq (card_range t₀)
+        · exact_mod_cast (card_le_card (s := {t ∈ range n | t < t₀}) (t := range t₀)
+            fun t ht ↦ mem_range.2 (mem_filter.1 ht).2).trans (card_range t₀).le
         · exact hf.sum_le_tsum _ fun t _ ↦ hf0 t
 
 /-- The expected number of pulls of `a` before `n` is the same whether computed as a lower Lebesgue
@@ -350,6 +358,14 @@ theorem lintegral_pullCount_eq_ofReal_integral [IsFiniteMeasure P] (hA : ∀ t, 
     .of_bound (by fun_prop) n (ae_of_all _ fun ω ↦ by simpa using pullCount_le a n ω)
   rw [ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun _ ↦ Nat.cast_nonneg _)]
   simp
+
+/-- A finite bound on the expected number of pulls of `a` before `n`, computed as a lower Lebesgue
+integral in `ℝ≥0∞`, bounds the Bochner integral in `ℝ` by its real part. -/
+theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) {a : α}
+    {n : ℕ} {r : ℝ≥0∞} (h : ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ r) (hr : r ≠ ∞) :
+    ∫ ω, (pullCount A a n ω : ℝ) ∂P ≤ r.toReal := by
+  rw [lintegral_pullCount_eq_ofReal_integral hA] at h
+  exact (ENNReal.ofReal_le_iff_le_toReal hr).1 h
 
 /-- The integral of `f` over a measurable set `B` is the sum of its integrals over the
 intersections of `B` with the events that the action of round `n` is `p.1` and that `p.1` was
