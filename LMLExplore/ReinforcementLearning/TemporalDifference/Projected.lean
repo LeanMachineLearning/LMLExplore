@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.ReinforcementLearning.TemporalDifference.TDUpdate
 public import TauCeti.Analysis.Normed.Module.Ball.Retraction
+import LMLExplore.Analysis.InnerProductSpace.Basic
 import LMLExplore.Analysis.Normed.Module.Ball.Retraction
 
 /-!
@@ -142,8 +143,8 @@ theorem norm_projTD_sub_projTD_le (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |
     calc ‖projTD φ R γ B α θ₀ x (t + 1) - projTD φ R γ B α θ₀ x s‖
         ≤ ‖projTD φ R γ B α θ₀ x t - projTD φ R γ B α θ₀ x (t + 1)‖ +
             ‖projTD φ R γ B α θ₀ x t - projTD φ R γ B α θ₀ x s‖ := by
-          rw [← norm_neg (_ - projTD φ R γ B α θ₀ x (t + 1))]
-          exact (norm_add_le _ _).trans_eq' (by rw [neg_sub]; abel_nf)
+          rw [norm_sub_rev (projTD φ R γ B α θ₀ x t)]
+          exact norm_sub_le_norm_sub_add_norm_sub _ _ _
       _ ≤ _ := by linarith
 
 /-- **One step of projected TD(0) towards a point of the ball** [BRS18, (26)]: for `θ*` in the
@@ -157,8 +158,6 @@ theorem norm_sub_projTD_succ_sq_le (hθ' : ‖θ'‖ ≤ B) (t : ℕ) :
   rw [projTD_succ]
   refine (pow_le_pow_left₀ (norm_nonneg _)
     (TauCeti.norm_sub_radialRetraction_le_norm_sub hθ' _) 2).trans_eq ?_
-  rw [← sub_sub, norm_sub_sq_real, real_inner_smul_right, norm_smul, mul_pow, Real.norm_eq_abs,
-    sq_abs]
-  ring
+  rw [← sub_sub, norm_sub_smul_sq_real]
 
 end LMLExplore.ReinforcementLearning

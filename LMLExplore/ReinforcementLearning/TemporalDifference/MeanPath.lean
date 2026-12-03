@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.ReinforcementLearning.TemporalDifference.ProjectedBellman
 public import Mathlib.Analysis.SpecialFunctions.Exp
+import LMLExplore.Analysis.InnerProductSpace.Basic
 import Mathlib.Algebra.Order.Chebyshev
 
 /-!
@@ -78,8 +79,7 @@ theorem norm_sub_add_smul_meanTDUpdate_sq_le (hP : P.Invariant ν) (hφ : ∀ s,
     calc ‖meanTDUpdate ν φ P r γ θ‖ ^ 2
         ≤ ((1 + γ) * √(∫ s, ⟪φ s, θ' - θ⟫_ℝ ^ 2 ∂ν)) ^ 2 := by gcongr
       _ = (1 + γ) ^ 2 * ∫ s, ⟪φ s, θ' - θ⟫_ℝ ^ 2 ∂ν := by rw [mul_pow, Real.sq_sqrt hD]
-  rw [sub_add_eq_sub_sub, norm_sub_sq_real, real_inner_smul_right, norm_smul, mul_pow,
-    Real.norm_eq_abs, sq_abs]
+  rw [sub_add_eq_sub_sub, norm_sub_smul_sq_real]
   nlinarith [mul_le_mul_of_nonneg_left h₃ hα, mul_le_mul_of_nonneg_left h₄' (sq_nonneg α)]
 
 /-- One step of mean-path TD with step `(1 - γ) / 4` decreases `‖θ* - θ‖²` by at least

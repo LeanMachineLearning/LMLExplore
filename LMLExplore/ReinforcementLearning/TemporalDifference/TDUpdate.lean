@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.ReinforcementLearning.TemporalDifference.ProjectedBellman
 public import Mathlib.Probability.Process.Filtration
+import LMLExplore.Analysis.InnerProductSpace.Basic
 import TauCeti.MeasureTheory.Integral.Bind
 
 /-!
@@ -34,14 +35,20 @@ contracts the squared distance to a zero `θ*` of `g` in expectation, up to the 
 * `LMLExplore.ReinforcementLearning.abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le`: on a ball
   of radius `B` around the origin, the correlation `θ ↦ ⟪θ - θ', d θ o⟫` is Lipschitz, with
   constant `3 (c + 2 B)` for rewards bounded by `c`.
-* `LMLExplore.ReinforcementLearning.measurable_add_smul_tdUpdate`: the TD(0) step
-  `(θ, o) ↦ θ + a d θ o` is measurable.
+* `LMLExplore.ReinforcementLearning.abs_inner_sub_tdUpdate_le`: on that ball,
+  `|⟪θ - θ', d θ o⟫| ≤ 2 B (c + 2 B)`.
+* `LMLExplore.ReinforcementLearning.measurable_add_smul_tdUpdate`,
+  `LMLExplore.ReinforcementLearning.measurable_inner_sub_tdUpdate`: the TD(0) step
+  `(θ, o) ↦ θ + a d θ o` and the correlation `(θ, o) ↦ ⟪θ - θ', d θ o⟫` are measurable.
 * `LMLExplore.ReinforcementLearning.measurable_tdUpdate_iterate`: the TD(0) iterates are adapted
   to a filtration to which the initial parameter and the observations are adapted.
 * `LMLExplore.ReinforcementLearning.norm_tdUpdate_le`: `‖d θ o‖ ≤ |R o| + (1 + γ) ‖θ‖` for
   features with `‖φ s‖ ≤ 1`.
 * `LMLExplore.ReinforcementLearning.integral_tdUpdate`: `𝔼 d θ = g θ` for transitions
-  `(s, s') ∼ ν ⊗ₘ P`.
+  `(s, s') ∼ ν ⊗ₘ P`, and `integral_inner_tdUpdate`: `𝔼 ⟪v, d θ⟫ = ⟪v, g θ⟫`.
+* `LMLExplore.ReinforcementLearning.abs_inner_sub_meanTDUpdate_sub_inner_sub_meanTDUpdate_le`: on
+  a ball of radius `B`, the mean-path correlation `θ ↦ ⟪θ - θ', g θ⟫` is Lipschitz, with constant
+  `3 (c + 2 B)`.
 * `LMLExplore.ReinforcementLearning.integral_norm_tdUpdate_sq_le`: the second moment
   `𝔼 ‖d θ‖² ≤ 2 𝔼 ‖d θ'‖² + 8 ‖⟪φ, θ' - θ⟫‖²_ν` [BRS18, Lemma 5].
 * `LMLExplore.ReinforcementLearning.integral_norm_sub_add_smul_tdUpdate_sq_le`: one step from a
@@ -155,12 +162,28 @@ theorem abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le {c B : ℝ} (hφ : ∀ 
   refine (abs_add_le _ _).trans ?_
   nlinarith [mul_le_mul hθ₂ hL' (norm_nonneg _) (by linarith), mul_le_mul_of_nonneg_left hd hn]
 
+/-- For features with `‖φ s‖ ≤ 1`, rewards with `|R o| ≤ c`, `γ ≤ 1` and parameters `θ` and `θ'`
+in the closed ball of radius `B`, `|⟪θ - θ', d θ o⟫| ≤ 2 B (c + 2 B)`. -/
+theorem abs_inner_sub_tdUpdate_le {c B : ℝ} (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |R o| ≤ c)
+    (hγ : γ ≤ 1) {θ θ' : E} (hθ : ‖θ‖ ≤ B) (hθ' : ‖θ'‖ ≤ B) (o : 𝓢 × 𝓢) :
+    |⟪θ - θ', tdUpdate φ R γ θ o⟫_ℝ| ≤ 2 * B * (c + 2 * B) :=
+  (abs_real_inner_le_norm _ _).trans (mul_le_mul ((norm_sub_le _ _).trans (by linarith))
+    (norm_tdUpdate_le_add_two_mul hφ hR hγ hθ o) (norm_nonneg _) (by linarith [norm_nonneg θ]))
+
 /-- The TD(0) step `θ ↦ θ + a d θ o`, as a function of the pair `(θ, o)`, is measurable. -/
 theorem measurable_add_smul_tdUpdate [Countable 𝓢] [MeasurableSingletonClass 𝓢]
     [MeasurableSpace E] [BorelSpace E] (a : ℝ) :
     Measurable fun p : E × (𝓢 × 𝓢) ↦ p.1 + a • tdUpdate φ R γ p.1 p.2 :=
   measurable_from_prod_countable_left fun o ↦
     (continuous_id.add ((continuous_tdUpdate o).const_smul a)).measurable
+
+/-- The correlation `(θ, o) ↦ ⟪θ - θ', d θ o⟫`, as a function of the pair `(θ, o)`, is
+measurable. -/
+theorem measurable_inner_sub_tdUpdate [Countable 𝓢] [MeasurableSingletonClass 𝓢]
+    [MeasurableSpace E] [BorelSpace E] (θ' : E) :
+    Measurable fun q : E × (𝓢 × 𝓢) ↦ ⟪q.1 - θ', tdUpdate φ R γ q.1 q.2⟫_ℝ :=
+  measurable_from_prod_countable_left fun o ↦
+    ((continuous_id.sub continuous_const).inner (continuous_tdUpdate o)).measurable
 
 /-- **The iterates of TD(0) are adapted**: along `θ (t + 1) = θ t + α t d (θ t) (O t)`, the
 iterates are adapted to a filtration `ℱ` for which `θ 0` is `ℱ 0`-measurable and each
@@ -193,6 +216,30 @@ theorem integral_tdUpdate [CompleteSpace E] (θ : E) :
   rw [integral_smul_const, integral_sub Integrable.of_finite Integrable.of_finite,
     integral_add Integrable.of_finite Integrable.of_finite, integral_const_mul]
   simp
+
+/-- The mean correlation of a vector `v` with the TD(0) direction is its correlation with the
+mean-path TD update: for transitions `(s, s') ∼ ν ⊗ₘ P`, `𝔼 ⟪v, d θ (s, s')⟫ = ⟪v, g θ⟫`. -/
+theorem integral_inner_tdUpdate [CompleteSpace E] (v θ : E) :
+    ∫ o, ⟪v, tdUpdate φ R γ θ o⟫_ℝ ∂(ν ⊗ₘ P) =
+      ⟪v, meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ⟫_ℝ := by
+  rw [integral_inner Integrable.of_finite, integral_tdUpdate]
+
+/-- **The mean-path correlation is Lipschitz on a ball**: for features with `‖φ s‖ ≤ 1`, rewards
+with `|R o| ≤ c`, `γ ≤ 1` and parameters `θ₁`, `θ₂` and `θ'` in the closed ball of radius `B`, the
+mean-path TD update `g` for the mean reward `s ↦ ∫ R (s, s') d(P s)` satisfies
+`|⟪θ₁ - θ', g θ₁⟫ - ⟪θ₂ - θ', g θ₂⟫| ≤ 3 (c + 2 B) ‖θ₁ - θ₂‖`. -/
+theorem abs_inner_sub_meanTDUpdate_sub_inner_sub_meanTDUpdate_le [CompleteSpace E] {c B : ℝ}
+    (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) {θ₁ θ₂ θ' : E} (h₁ : ‖θ₁‖ ≤ B)
+    (h₂ : ‖θ₂‖ ≤ B) (h' : ‖θ'‖ ≤ B) :
+    |⟪θ₁ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ₁⟫_ℝ -
+        ⟪θ₂ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ₂⟫_ℝ| ≤
+      3 * (c + 2 * B) * ‖θ₁ - θ₂‖ := by
+  rw [← integral_inner_tdUpdate, ← integral_inner_tdUpdate,
+    ← integral_sub Integrable.of_finite Integrable.of_finite, ← Real.norm_eq_abs]
+  refine (norm_integral_le_of_norm_le_const (C := 3 * (c + 2 * B) * ‖θ₁ - θ₂‖)
+    (ae_of_all _ fun o ↦ ?_)).trans_eq (by simp)
+  rw [Real.norm_eq_abs]
+  exact abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le hφ hR hγ h₁ h₂ h' o
 
 /-- **The second moment of the TD(0) direction** [BRS18, Lemma 5]: if `ν` is invariant, `γ ≤ 1`
 and `‖φ s‖ ≤ 1`, then for transitions `(s, s') ∼ ν ⊗ₘ P` and any parameters `θ` and `θ'`,
@@ -255,19 +302,10 @@ theorem integral_norm_sub_add_smul_tdUpdate_sq_le [CompleteSpace E] (hP : P.Inva
   have h₃ := one_sub_mul_integral_sq_le_inner_meanTDUpdate hP hθ' θ
   have h₅ := integral_norm_tdUpdate_sq_le (R := R) hP hφ hγ θ θ'
   -- expand the square
-  have hexp : ∀ o, ‖θ' - (θ + α • tdUpdate φ R γ θ o)‖ ^ 2 = ‖θ' - θ‖ ^ 2 -
-      2 * α * ⟪θ' - θ, tdUpdate φ R γ θ o⟫_ℝ + α ^ 2 * ‖tdUpdate φ R γ θ o‖ ^ 2 := by
-    intro o
-    rw [sub_add_eq_sub_sub, norm_sub_sq_real, real_inner_smul_right, norm_smul, mul_pow,
-      Real.norm_eq_abs, sq_abs]
-    ring
-  have hinner : ∫ o, ⟪θ' - θ, tdUpdate φ R γ θ o⟫_ℝ ∂(ν ⊗ₘ P) =
-      ⟪θ' - θ, meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ⟫_ℝ := by
-    rw [integral_inner Integrable.of_finite, integral_tdUpdate]
-  simp_rw [hexp]
+  simp_rw [sub_add_eq_sub_sub, norm_sub_smul_sq_real]
   rw [integral_add (Integrable.of_finite) Integrable.of_finite,
     integral_sub (integrable_const _) Integrable.of_finite, integral_const, integral_const_mul,
-    integral_const_mul, hinner]
+    integral_const_mul, integral_inner_tdUpdate]
   simp only [probReal_univ, one_smul]
   nlinarith [mul_le_mul_of_nonneg_left h₃ hα, mul_le_mul_of_nonneg_left h₅ (sq_nonneg α)]
 

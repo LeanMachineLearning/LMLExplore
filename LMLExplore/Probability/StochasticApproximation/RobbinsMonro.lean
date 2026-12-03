@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Martingale.RobbinsSiegmund
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
+import LMLExplore.Analysis.InnerProductSpace.Basic
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 import Mathlib.MeasureTheory.Function.L2Space
 import Mathlib.Analysis.PSeries
@@ -88,8 +89,7 @@ private lemma norm_sub_smul_sq_add_le (u v w : E) (a : ℝ) :
   have hvw : ‖v + w‖ ^ 2 ≤ 2 * ‖v‖ ^ 2 + 2 * ‖w‖ ^ 2 := by
     rw [← mul_add]
     exact (pow_le_pow_left₀ (norm_nonneg _) (norm_add_le v w) 2).trans add_sq_le
-  rw [norm_sub_sq_real, inner_smul_right, inner_add_right, norm_smul, mul_pow, Real.norm_eq_abs,
-    sq_abs]
+  rw [norm_sub_smul_sq_real, inner_add_right]
   nlinarith [sq_nonneg a]
 
 omit [InnerProductSpace ℝ E] [SecondCountableTopology E] [MeasurableSpace E] [BorelSpace E] in

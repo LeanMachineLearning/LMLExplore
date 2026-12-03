@@ -28,19 +28,19 @@ Unlike the case of independent observations, the observation `O t` depends on th
 iterate `θ t`, and the TD(0) direction `d (θ t) (O t)` is a biased estimate of `g (θ t)`. The bias
 is controlled by the mixing of the chain [BRS18, §8.3]: the iterate `τ` steps earlier, `θ (t - τ)`,
 is a function of the past `(X 0, …, X (t - τ))`, which is nearly independent of the future from
-`X t` once the Dobrushin coefficient `δ(P ^ τ)` is small (the β-mixing bound
-`ProbabilityTheory.HasLaw.abs_integral_prefix_processShift_sub_integral_prod_le`), and the
+`X t` once the distance to stationarity `Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2`
+(`ProbabilityTheory.Kernel.distToStationary P ν τ`) is small (the β-mixing bound
+`HasLaw.abs_integral_prefix_processShift_sub_integral_prod_le_mul_distToStationary`), and the
 iterates move by at most `G α i` per step. This gives
-`𝔼 ⟪θ t - θ*, d (θ t) (O t)⟫ ≤ 𝔼 ⟪θ t - θ*, g (θ t)⟫ + 2 G² δ(P ^ τ) + 6 G² ∑_{t - τ ≤ i < t} α i`
+`𝔼 ⟪θ t - θ*, d (θ t) (O t)⟫ ≤ 𝔼 ⟪θ t - θ*, g (θ t)⟫ + 2 G² Δ(τ) + 6 G² ∑_{t - τ ≤ i < t} α i`
 for every `τ`, and with it the three finite-time bounds of [BRS18, Theorem 3], for every `τ` with
-`δ(P ^ τ)` at most the step size (or at most `1 / (ω (T + 1) (1 - γ))` in (c)).
+`Δ(τ)` at most the step size (or at most `1 / (ω (T + 1) (1 - γ))` in (c)).
 
-The source states its uniform mixing assumption as `d(t) ≤ m ρ ^ t` for the distance to
-stationarity `d(t) = sup_x tvDist ((P ^ t) x) ν / 2`, and uses
-`τ_mix(ε) = min {t | m ρ ^ t ≤ ε}`. Since `δ(P ^ t) ≤ 2 d(t)`
-(`ProbabilityTheory.Kernel.dobrushinCoeff_le_two_mul_distToStationary`), every `τ` with
-`2 m ρ ^ τ ≤ ε` satisfies the hypothesis `δ(P ^ τ) ≤ ε` used here, and under the geometric mixing
-`δ(P ^ t) ≤ m ρ ^ t` the mixing time `τ_mix(ε)` of the source itself does.
+The source states its uniform mixing assumption as `Δ(t) ≤ m ρ ^ t` and uses the mixing time
+`τ_mix(ε) = min {t | m ρ ^ t ≤ ε}`. Under that assumption `Δ(τ_mix(ε)) ≤ ε`, so `τ = τ_mix(ε)`
+satisfies the hypothesis `Δ(τ) ≤ ε` of each bound below, as in the source; so does every `τ` with
+`m ρ ^ τ ≤ ε`, and every `τ` at least the mixing time
+`ProbabilityTheory.Kernel.mixingTime P ν ε` (`ProbabilityTheory.Kernel.mixingTime_le_iff`).
 
 ## Main statements
 
@@ -49,19 +49,19 @@ stationarity `d(t) = sup_x tvDist ((P ^ t) x) ν / 2`, and uses
 * `LMLExplore.ReinforcementLearning.integral_norm_sub_projTD_succ_sq_le`: one step of projected
   TD(0) in expectation [BRS18, (27)],
   `𝔼 ‖θ* - θ (t + 1)‖² ≤ 𝔼 ‖θ* - θ t‖² - 2 α t (1 - γ) 𝔼 ‖⟪φ, θ* - θ t⟫‖²_ν + α t² G² + 2 α t b t`,
-  with the bias `b t = 2 G² δ(P ^ τ) + 6 G² ∑_{t - τ ≤ i < t} α i`.
+  with the bias `b t = 2 G² Δ(τ) + 6 G² ∑_{t - τ ≤ i < t} α i`.
 * `LMLExplore.ReinforcementLearning.integral_integral_sq_inner_sub_average_projTD_le`: for the
-  constant step `1 / √T` and `δ(P ^ τ) ≤ 1 / √T`, the average `θ_avg` of the first `T` iterates
+  constant step `1 / √T` and `Δ(τ) ≤ 1 / √T`, the average `θ_avg` of the first `T` iterates
   has `𝔼 ‖⟪φ, θ* - θ_avg⟫‖²_ν ≤ (‖θ* - θ₀‖² + G² (5 + 12 τ)) / (2 √T (1 - γ))`
   [BRS18, Theorem 3 (a)].
 * `LMLExplore.ReinforcementLearning.integral_norm_sub_projTD_sq_le_exp_mul_add`: if
   `ω ‖θ‖² ≤ ‖⟪φ, θ⟫‖²_ν` with `ω > 0`, a constant step `a` with `2 a (1 - γ) ω ≤ 1` and
-  `δ(P ^ τ) ≤ a` gives
+  `Δ(τ) ≤ a` gives
   `𝔼 ‖θ* - θ T‖² ≤ exp (-2 a (1 - γ) ω T) ‖θ* - θ₀‖² + a G² (5 + 12 τ) / (2 (1 - γ) ω)`
   [BRS18, Theorem 3 (b)].
 * `LMLExplore.ReinforcementLearning.integral_integral_sq_inner_sub_average_projTD_le_log` and
   `LMLExplore.ReinforcementLearning.integral_norm_sub_projTD_sq_le_log`: under the same condition,
-  the steps `1 / (ω (t + 1) (1 - γ))` and `δ(P ^ τ) ≤ 1 / (ω (T + 1) (1 - γ))` give
+  the steps `1 / (ω (t + 1) (1 - γ))` and `Δ(τ) ≤ 1 / (ω (T + 1) (1 - γ))` give
   `𝔼 ‖⟪φ, θ* - θ_avg⟫‖²_ν ≤ G² (5 + 12 τ) (1 + log T) / (ω T (1 - γ)²)` [BRS18, Theorem 3 (c)]
   and `𝔼 ‖θ* - θ T‖² ≤ G² (5 + 12 τ) (1 + log T) / (ω² T (1 - γ)²)` [BRS18, Remark 1].
 
@@ -71,7 +71,7 @@ The constants differ from those printed in [BRS18, Theorem 3], `G² (3 + 8 τ)` 
 `G² (3 + 16 τ)` in (c). The proof of its Lemma 12 bounds `‖θ - θ*‖` by `R` for parameters in the
 ball of radius `R`, where only `2 R` holds, and its Lemma 13 bounds `2 k` by `G²` for `k = 2 G R`,
 where only `2 G²` holds. With the correct bounds, the bias term is
-`2 G² δ(P ^ τ) + 6 G² ∑_{t - τ ≤ i < t} α i`, and the three bounds hold with `G² (5 + 12 τ)`.
+`2 G² Δ(τ) + 6 G² ∑_{t - τ ≤ i < t} α i`, and the three bounds hold with `G² (5 + 12 τ)`.
 
 ## References
 
@@ -106,14 +106,6 @@ private lemma integrable_comp_path (hX : HasLaw (fun x n ↦ X n x) (markovChain
     (ae_of_all _ fun x ↦ by simpa only [Real.norm_eq_abs] using hC _)
 
 omit [MeasurableSpace E] [BorelSpace E] in
-/-- The correlation `⟪θ - θ*, g θ⟫` with the mean-path TD update is the mean of the correlation
-`⟪θ - θ*, d θ o⟫` with the TD(0) direction of a transition `o ∼ ν ⊗ₘ P`. -/
-private lemma inner_sub_meanTDUpdate_eq_integral (θ : E) :
-    ⟪θ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ⟫_ℝ =
-      ∫ o, ⟪θ - θ', tdUpdate φ R γ θ o⟫_ℝ ∂(ν ⊗ₘ P) := by
-  rw [integral_inner Integrable.of_finite, integral_tdUpdate]
-
-omit [MeasurableSpace E] [BorelSpace E] in
 /-- **The TD(0) direction of a transition of the stationary chain is unbiased at a fixed
 parameter**: `𝔼 ⟪θ - θ*, d θ (X t, X (t + 1))⟫ = ⟪θ - θ*, g θ⟫`. -/
 private lemma integral_inner_sub_tdUpdate_eq (hP : P.Invariant ν)
@@ -122,43 +114,12 @@ private lemma integral_inner_sub_tdUpdate_eq (hP : P.Invariant ν)
       ⟪θ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ⟫_ℝ := by
   have h := hX.pair_succ_markovChainLaw ν P t
   rw [(hP.pow t).def] at h
-  rw [inner_sub_meanTDUpdate_eq_integral,
+  rw [← integral_inner_tdUpdate,
     ← h.integral_comp Measurable.of_discrete.aestronglyMeasurable, Function.comp_def]
 
-omit [CompleteSpace E] in
-/-- The correlation `(θ, o) ↦ ⟪θ - θ*, d θ o⟫` is measurable. -/
-private lemma measurable_inner_sub_tdUpdate :
-    Measurable fun q : E × (𝓢 × 𝓢) ↦ ⟪q.1 - θ', tdUpdate φ R γ q.1 q.2⟫_ℝ :=
-  measurable_from_prod_countable_left fun o ↦
-    ((continuous_id.sub continuous_const).inner (continuous_tdUpdate o)).measurable
-
-omit [Finite 𝓢] [MeasurableSingletonClass 𝓢] [CompleteSpace E] [MeasurableSpace E]
-  [BorelSpace E] in
-/-- For parameters in the closed ball of radius `B`, `|⟪θ - θ*, d θ o⟫| ≤ 2 B (c + 2 B)`. -/
-private lemma abs_inner_sub_tdUpdate_le (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |R o| ≤ c)
-    (hγ : γ ≤ 1) {θ : E} (hθ : ‖θ‖ ≤ B) (hθ' : ‖θ'‖ ≤ B) (o : 𝓢 × 𝓢) :
-    |⟪θ - θ', tdUpdate φ R γ θ o⟫_ℝ| ≤ 2 * B * (c + 2 * B) :=
-  (abs_real_inner_le_norm _ _).trans (mul_le_mul ((norm_sub_le _ _).trans (by linarith))
-    (norm_tdUpdate_le_add_two_mul hφ hR hγ hθ o) (norm_nonneg _) (by linarith [norm_nonneg θ]))
-
-omit [MeasurableSpace E] [BorelSpace E] in
-/-- **The mean-path correlation is Lipschitz on a ball**: for parameters in the closed ball of
-radius `B`, `⟪θ₁ - θ*, g θ₁⟫ - ⟪θ₂ - θ*, g θ₂⟫ ≤ 3 (c + 2 B) ‖θ₁ - θ₂‖`. -/
-private lemma inner_sub_meanTDUpdate_sub_le (hφ : ∀ s, ‖φ s‖ ≤ 1) (hR : ∀ o, |R o| ≤ c)
-    (hγ : γ ≤ 1) {θ₁ θ₂ : E} (h₁ : ‖θ₁‖ ≤ B) (h₂ : ‖θ₂‖ ≤ B) (hθ' : ‖θ'‖ ≤ B) :
-    ⟪θ₁ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ₁⟫_ℝ -
-        ⟪θ₂ - θ', meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ₂⟫_ℝ ≤
-      3 * (c + 2 * B) * ‖θ₁ - θ₂‖ := by
-  rw [inner_sub_meanTDUpdate_eq_integral, inner_sub_meanTDUpdate_eq_integral,
-    ← integral_sub Integrable.of_finite Integrable.of_finite]
-  calc _ ≤ ∫ _, 3 * (c + 2 * B) * ‖θ₁ - θ₂‖ ∂(ν ⊗ₘ P) :=
-        integral_mono Integrable.of_finite (integrable_const _) fun o ↦ (le_abs_self _).trans
-          (abs_inner_sub_tdUpdate_sub_inner_sub_tdUpdate_le hφ hR hγ h₁ h₂ hθ' o)
-    _ = _ := by simp
-
 /-- **Decoupling the iterate and a later observation**: the iterate `θ s` and the observation
-`τ` steps later, `O (s + τ) = (X (s + τ), X (s + τ + 1))`, correlate up to `2 G² δ(P ^ τ)`:
-`𝔼 ⟪θ s - θ*, d (θ s) (O (s + τ))⟫ ≤ 𝔼 ⟪θ s - θ*, g (θ s)⟫ + 2 (c + 2 B)² δ(P ^ τ)`. -/
+`τ` steps later, `O (s + τ) = (X (s + τ), X (s + τ + 1))`, correlate up to `2 G² Δ(τ)`:
+`𝔼 ⟪θ s - θ*, d (θ s) (O (s + τ))⟫ ≤ 𝔼 ⟪θ s - θ*, g (θ s)⟫ + 2 (c + 2 B)² Δ(τ)`. -/
 private lemma integral_inner_sub_tdUpdate_projTD_add_le (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B) (s τ : ℕ) :
@@ -168,7 +129,7 @@ private lemma integral_inner_sub_tdUpdate_projTD_add_le (hP : P.Invariant ν)
       ∫ x, ⟪projTD φ R γ B α θ₀ (fun n ↦ X n x) s - θ',
         meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ
           (projTD φ R γ B α θ₀ (fun n ↦ X n x) s)⟫_ℝ ∂μ +
-        2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) := by
+        2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ := by
   have : IsProbabilityMeasure μ := hX.isProbabilityMeasure_iff.2 inferInstance
   obtain ⟨x₀⟩ := nonempty_of_isProbabilityMeasure μ
   have hc : 0 ≤ c := (abs_nonneg _).trans (hR (X 0 x₀, X 0 x₀))
@@ -183,7 +144,7 @@ private lemma integral_inner_sub_tdUpdate_projTD_add_le (hP : P.Invariant ν)
   let f : (Fin (s + 1) → 𝓢) × (ℕ → 𝓢) → ℝ := fun p ↦
     ⟪projTD φ R γ B α θ₀ (ext p.1) s - θ', tdUpdate φ R γ (projTD φ R γ B α θ₀ (ext p.1) s)
       (p.2 0, p.2 1)⟫_ℝ
-  have hfm : Measurable f := measurable_inner_sub_tdUpdate.comp
+  have hfm : Measurable f := (measurable_inner_sub_tdUpdate θ').comp
     (((measurable_projTD s).comp (hextm.comp measurable_fst)).prodMk
       (((measurable_pi_apply 0).comp measurable_snd).prodMk
         ((measurable_pi_apply 1).comp measurable_snd)))
@@ -191,7 +152,8 @@ private lemma integral_inner_sub_tdUpdate_projTD_add_le (hP : P.Invariant ν)
     abs_inner_sub_tdUpdate_le hφ hR hγ (norm_projTD_le hθ₀ s) hθ' _
   have hfc (p q) : f p - f q ≤ 4 * B * (c + 2 * B) := by
     linarith [(abs_le.1 (hfb p)).2, (abs_le.1 (hfb q)).1]
-  have key := hX.abs_integral_prefix_processShift_sub_integral_prod_le s τ hfm hfc
+  have key := hX.abs_integral_prefix_processShift_sub_integral_prod_le_mul_distToStationary hP s τ
+    hfm hfc
   -- Step 1: the mean of `f` under the joint law of the past and the future is the left-hand side
   have hjoint : ∫ x, f ((fun i : Fin (s + 1) ↦ X i x), processShift X (s + τ) x) ∂μ =
       ∫ x, ⟪projTD φ R γ B α θ₀ (fun n ↦ X n x) s - θ',
@@ -233,7 +195,7 @@ private lemma integral_inner_sub_tdUpdate_projTD_add_le (hP : P.Invariant ν)
     rw [integral_map hpre hg]
     simp only [hext']
   rw [hjoint, hprod] at key
-  have hδ := Kernel.dobrushinCoeff_nonneg (P ^ τ)
+  have hδ := Kernel.distToStationary_nonneg P ν τ
   nlinarith [(abs_le.1 key).2, mul_le_mul_of_nonneg_right
     (by nlinarith : 4 * B * (c + 2 * B) ≤ 2 * (c + 2 * B) ^ 2) hδ]
 
@@ -247,7 +209,7 @@ private lemma integrable_inner_sub_tdUpdate_projTD
       tdUpdate φ R γ (projTD φ R γ B α θ₀ (fun n ↦ X n x) i) (X t x, X (t + 1) x)⟫_ℝ) μ :=
   integrable_comp_path (f := fun x ↦ ⟪projTD φ R γ B α θ₀ x i - θ',
       tdUpdate φ R γ (projTD φ R γ B α θ₀ x i) (x t, x (t + 1))⟫_ℝ) hX
-    (measurable_inner_sub_tdUpdate.comp ((measurable_projTD i).prodMk
+    ((measurable_inner_sub_tdUpdate θ').comp ((measurable_projTD i).prodMk
       ((measurable_pi_apply t).prodMk (measurable_pi_apply (t + 1)))))
     fun _ ↦ abs_inner_sub_tdUpdate_le hφ hR hγ (norm_projTD_le hθ₀ i) hθ' _
 
@@ -263,7 +225,7 @@ private lemma integrable_inner_sub_meanTDUpdate_projTD
     (C := 2 * B * (c + 2 * B)) hX
     (((continuous_id.sub continuous_const).inner continuous_meanTDUpdate).measurable.comp
       (measurable_projTD i)) fun x ↦ ?_
-  rw [inner_sub_meanTDUpdate_eq_integral, ← Real.norm_eq_abs]
+  rw [← integral_inner_tdUpdate, ← Real.norm_eq_abs]
   refine (norm_integral_le_of_norm_le_const (C := 2 * B * (c + 2 * B))
     (ae_of_all _ fun o ↦ ?_)).trans_eq (by simp)
   rw [Real.norm_eq_abs]
@@ -274,8 +236,9 @@ let `ν` be invariant for `P` and the path of `X` have law `markovChainLaw ν P`
 `‖φ s‖ ≤ 1`, `|R o| ≤ c`, `γ ≤ 1`, and let the initial parameter `θ₀` and `θ*` lie in the closed
 ball of radius `B`. If the steps before `t` are nonnegative, then for every `τ`, the iterates
 `θ t` and the observation `O t = (X t, X (t + 1))` satisfy
-`𝔼 ⟪θ t - θ*, d (θ t) (O t)⟫ ≤ 𝔼 ⟪θ t - θ*, g (θ t)⟫ + 2 G² δ(P ^ τ) + 6 G² ∑_{t - τ ≤ i < t} α i`,
-with `G = c + 2 B`, `g` the mean-path TD update and `δ` the Dobrushin coefficient. -/
+`𝔼 ⟪θ t - θ*, d (θ t) (O t)⟫ ≤ 𝔼 ⟪θ t - θ*, g (θ t)⟫ + 2 G² Δ(τ) + 6 G² ∑_{t - τ ≤ i < t} α i`,
+with `G = c + 2 B`, `g` the mean-path TD update and `Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2` the
+distance to stationarity. -/
 theorem integral_inner_sub_tdUpdate_projTD_le (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B) {t : ℕ}
@@ -285,21 +248,21 @@ theorem integral_inner_sub_tdUpdate_projTD_le (hP : P.Invariant ν)
       ∫ x, ⟪projTD φ R γ B α θ₀ (fun n ↦ X n x) t - θ',
         meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ
           (projTD φ R γ B α θ₀ (fun n ↦ X n x) t)⟫_ℝ ∂μ +
-        2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) +
+        2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ +
         6 * (c + 2 * B) ^ 2 * ∑ i ∈ Ico (t - τ) t, α i := by
   have : IsProbabilityMeasure μ := hX.isProbabilityMeasure_iff.2 inferInstance
   obtain ⟨x₀⟩ := nonempty_of_isProbabilityMeasure μ
   have hc : 0 ≤ c := (abs_nonneg _).trans (hR (X 0 x₀, X 0 x₀))
   have hB : 0 ≤ B := (norm_nonneg _).trans hθ₀
-  have hδ := Kernel.dobrushinCoeff_nonneg (P ^ τ)
-  -- Step 1: the iterate `θ (t - τ)` correlates with `O t` up to `2 G² δ(P ^ τ)`
+  have hδ := Kernel.distToStationary_nonneg P ν τ
+  -- Step 1: the iterate `θ (t - τ)` correlates with `O t` up to `2 G² Δ(τ)`
   have hmid : ∫ x, ⟪projTD φ R γ B α θ₀ (fun n ↦ X n x) (t - τ) - θ',
         tdUpdate φ R γ (projTD φ R γ B α θ₀ (fun n ↦ X n x) (t - τ))
           (X t x, X (t + 1) x)⟫_ℝ ∂μ ≤
       ∫ x, ⟪projTD φ R γ B α θ₀ (fun n ↦ X n x) (t - τ) - θ',
         meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ
           (projTD φ R γ B α θ₀ (fun n ↦ X n x) (t - τ))⟫_ℝ ∂μ +
-        2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) := by
+        2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ := by
     rcases le_or_gt τ t with hτ | hτ
     · obtain ⟨s, rfl⟩ : ∃ s, t = s + τ := ⟨t - τ, by omega⟩
       rw [Nat.add_sub_cancel]
@@ -329,12 +292,11 @@ theorem integral_inner_sub_tdUpdate_projTD_le (hP : P.Invariant ν)
       (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ t)
       (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ (t - τ)) hθ'
       (X t x, X (t + 1) x)
-    have h₂ := inner_sub_meanTDUpdate_sub_le (ν := ν) (P := P) hφ hR hγ
-      (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ (t - τ))
-      (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ t) hθ'
-    rw [norm_sub_rev] at h₂
+    have h₂ := abs_inner_sub_meanTDUpdate_sub_inner_sub_meanTDUpdate_le (ν := ν) (P := P) hφ hR hγ
+      (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ t)
+      (norm_projTD_le (φ := φ) (R := R) (γ := γ) (α := α) (x := fun n ↦ X n x) hθ₀ (t - τ)) hθ'
     have hG : 0 ≤ 3 * (c + 2 * B) := by positivity
-    nlinarith [(abs_le.1 h₁).2, mul_le_mul_of_nonneg_left hd hG]
+    nlinarith [(abs_le.1 h₁).2, (abs_le.1 h₂).1, mul_le_mul_of_nonneg_left hd hG]
   -- Step 3: integrate
   have hFt := integrable_inner_sub_tdUpdate_projTD (α := α) hX hφ hR hγ hθ₀ hθ' t t
   have hHt := integrable_inner_sub_meanTDUpdate_projTD (α := α) hX hφ hR hγ hθ₀ hθ' t
@@ -403,8 +365,8 @@ invariant for `P` and the path of `X` have law `markovChainLaw ν P`. Let `‖φ
 let `θ*` be a zero of the mean-path TD update in that ball. If the steps up to `t` are
 nonnegative, then for every `τ`,
 `𝔼 ‖θ* - θ (t + 1)‖² ≤ 𝔼 ‖θ* - θ t‖² - 2 α t (1 - γ) 𝔼 ‖⟪φ, θ* - θ t⟫‖²_ν + α t² G² + 2 α t b t`,
-with `G = c + 2 B` and the bias `b t = 2 G² δ(P ^ τ) + 6 G² ∑_{t - τ ≤ i < t} α i`, where `δ` is
-the Dobrushin coefficient. -/
+with `G = c + 2 B` and the bias `b t = 2 G² Δ(τ) + 6 G² ∑_{t - τ ≤ i < t} α i`, where
+`Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2` is the distance to stationarity. -/
 theorem integral_norm_sub_projTD_succ_sq_le (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
@@ -415,7 +377,7 @@ theorem integral_norm_sub_projTD_succ_sq_le (hP : P.Invariant ν)
         2 * α t * (1 - γ) *
           ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ +
         α t ^ 2 * (c + 2 * B) ^ 2 +
-        2 * α t * (2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) +
+        2 * α t * (2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ +
           6 * (c + 2 * B) ^ 2 * ∑ i ∈ Ico (t - τ) t, α i) := by
   have : IsProbabilityMeasure μ := hX.isProbabilityMeasure_iff.2 inferInstance
   have hneg (a d : E) : ⟪θ' - a, d⟫_ℝ = -⟪a - θ', d⟫_ℝ := by rw [← inner_neg_left, neg_sub]
@@ -468,19 +430,20 @@ end OneStep
 
 section Constant
 
-/-- With a constant step `a ≥ 0` up to time `t` and `δ(P ^ τ) ≤ a`, one step of projected TD(0)
+/-- With a constant step `a` up to time `t` and `Δ(τ) ≤ a`, one step of projected TD(0)
 satisfies
 `𝔼 ‖θ* - θ (t + 1)‖² ≤ 𝔼 ‖θ* - θ t‖² - 2 a (1 - γ) 𝔼 ‖⟪φ, θ* - θ t⟫‖²_ν + a² G² (5 + 12 τ)`. -/
 private lemma integral_norm_sub_projTD_succ_sq_le_of_const (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {t : ℕ} {a : ℝ}
-    (ha : 0 ≤ a) (hα : ∀ i ≤ t, α i = a) {τ : ℕ} (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ a) :
+    (hα : ∀ i ≤ t, α i = a) {τ : ℕ} (hδ : Kernel.distToStationary P ν τ ≤ a) :
     ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) (t + 1)‖ ^ 2 ∂μ ≤
       ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t‖ ^ 2 ∂μ -
         2 * a * (1 - γ) *
           ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ +
         a ^ 2 * (c + 2 * B) ^ 2 * (5 + 12 * τ) := by
+  have ha : 0 ≤ a := (Kernel.distToStationary_nonneg P ν τ).trans hδ
   have h := integral_norm_sub_projTD_succ_sq_le hP hX hφ hR hγ hθ₀ hθ' hg
     (fun i hi ↦ (hα i hi).symm ▸ ha) τ
   have hS : ∑ i ∈ Ico (t - τ) t, α i ≤ τ * a :=
@@ -492,13 +455,13 @@ private lemma integral_norm_sub_projTD_succ_sq_le_of_const (hP : P.Invariant ν)
   have hG : 0 ≤ a * (c + 2 * B) ^ 2 := by positivity
   nlinarith [mul_le_mul_of_nonneg_left hδ hG, mul_le_mul_of_nonneg_left hS hG]
 
-/-- Summing the steps with a constant step `a ≥ 0` and `δ(P ^ τ) ≤ a`:
+/-- Summing the steps with a constant step `a` and `Δ(τ) ≤ a`:
 `2 a (1 - γ) ∑_{t < T} 𝔼 ‖⟪φ, θ* - θ t⟫‖²_ν ≤ ‖θ* - θ₀‖² - 𝔼 ‖θ* - θ T‖² + T a² G² (5 + 12 τ)`. -/
 private lemma mul_sum_integral_integral_sq_inner_sub_projTD_le (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ ≤ 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {T : ℕ} {a : ℝ}
-    (ha : 0 ≤ a) (hα : ∀ t < T, α t = a) {τ : ℕ} (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ a) :
+    (hα : ∀ t < T, α t = a) {τ : ℕ} (hδ : Kernel.distToStationary P ν τ ≤ a) :
     2 * a * (1 - γ) * ∑ t ∈ range T,
         ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ ≤
       ‖θ' - θ₀‖ ^ 2 - ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) T‖ ^ 2 ∂μ +
@@ -507,7 +470,7 @@ private lemma mul_sum_integral_integral_sq_inner_sub_projTD_le (hP : P.Invariant
   induction T with
   | zero => simp
   | succ T ih =>
-    have h := integral_norm_sub_projTD_succ_sq_le_of_const hP hX hφ hR hγ hθ₀ hθ' hg ha
+    have h := integral_norm_sub_projTD_succ_sq_le_of_const hP hX hφ hR hγ hθ₀ hθ' hg
       (t := T) (fun i hi ↦ hα i (by omega)) hδ
     have ih := ih fun t ht ↦ hα t (by omega)
     rw [sum_range_succ, Nat.cast_succ]
@@ -518,14 +481,14 @@ private lemma mul_sum_integral_integral_sq_inner_sub_projTD_le (hP : P.Invariant
 `markovChainLaw ν P`. Let `‖φ s‖ ≤ 1`, `|R o| ≤ c`, `γ < 1`, let the initial parameter `θ₀` lie
 in the closed ball of radius `B`, and let `θ*` be a zero of the mean-path TD update in that ball.
 For `T ≥ 1`, the constant step `α t = 1 / √T` for `t < T` and every `τ` with
-`δ(P ^ τ) ≤ 1 / √T`, the average `θ_avg = T⁻¹ ∑_{t < T} θ t` satisfies
+`Δ(τ) ≤ 1 / √T`, the average `θ_avg = T⁻¹ ∑_{t < T} θ t` satisfies
 `𝔼 ‖⟪φ, θ* - θ_avg⟫‖²_ν ≤ (‖θ* - θ₀‖² + G² (5 + 12 τ)) / (2 √T (1 - γ))`, with `G = c + 2 B` and
-`δ` the Dobrushin coefficient. -/
+`Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2` the distance to stationarity. -/
 theorem integral_integral_sq_inner_sub_average_projTD_le (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ < 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {T : ℕ} (hT : 0 < T)
-    (hα : ∀ t < T, α t = 1 / √T) {τ : ℕ} (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ 1 / √T) :
+    (hα : ∀ t < T, α t = 1 / √T) {τ : ℕ} (hδ : Kernel.distToStationary P ν τ ≤ 1 / √T) :
     ∫ x, ∫ s, ⟪φ s, θ' - (T : ℝ)⁻¹ • ∑ t ∈ range T,
         projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ ≤
       (‖θ' - θ₀‖ ^ 2 + (c + 2 * B) ^ 2 * (5 + 12 * τ)) / (2 * √T * (1 - γ)) := by
@@ -533,8 +496,7 @@ theorem integral_integral_sq_inner_sub_average_projTD_le (hP : P.Invariant ν)
   have hT' : (0 : ℝ) < T := by exact_mod_cast hT
   have hsT : 0 < √T := Real.sqrt_pos.2 hT'
   have hsT2 : √T ^ 2 = T := Real.sq_sqrt hT'.le
-  have hsum := mul_sum_integral_integral_sq_inner_sub_projTD_le hP hX hφ hR hγ.le hθ₀ hθ' hg
-    (by positivity) hα hδ
+  have hsum := mul_sum_integral_integral_sq_inner_sub_projTD_le hP hX hφ hR hγ.le hθ₀ hθ' hg hα hδ
   have hJ := integral_integral_sq_inner_sub_smul_sum_le (θ' := θ') (μ := μ) hT fun t _ ↦
     integrable_integral_sq_inner_sub_projTD (R := R) (γ := γ) (α := α) hX hφ hθ₀ hθ' t
   have hxT : 0 ≤ ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) T‖ ^ 2 ∂μ :=
@@ -565,21 +527,22 @@ theorem integral_integral_sq_inner_sub_average_projTD_le (hP : P.Invariant ν)
 `markovChainLaw ν P`. Let `‖φ s‖ ≤ 1`, `|R o| ≤ c`, `γ < 1`, let the initial parameter `θ₀` lie
 in the closed ball of radius `B`, and let `θ*` be a zero of the mean-path TD update in that ball.
 If moreover `ω ‖θ‖² ≤ ‖⟪φ, θ⟫‖²_ν` for every `θ`, with `ω > 0`, then a constant step
-`0 ≤ α t = a` for `t < T` with `2 a (1 - γ) ω ≤ 1`, and every `τ` with `δ(P ^ τ) ≤ a`, give
+`α t = a` for `t < T` with `2 a (1 - γ) ω ≤ 1`, and every `τ` with `Δ(τ) ≤ a`, give
 `𝔼 ‖θ* - θ T‖² ≤ exp (-2 a (1 - γ) ω T) ‖θ* - θ₀‖² + a G² (5 + 12 τ) / (2 (1 - γ) ω)`, with
-`G = c + 2 B` and `δ` the Dobrushin coefficient. -/
+`G = c + 2 B` and `Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2` the distance to stationarity. -/
 theorem integral_norm_sub_projTD_sq_le_exp_mul_add (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ < 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {ω : ℝ} (hω₀ : 0 < ω)
-    (hω : ∀ θ, ω * ‖θ‖ ^ 2 ≤ ∫ s, ⟪φ s, θ⟫_ℝ ^ 2 ∂ν) {T : ℕ} {a : ℝ} (ha : 0 ≤ a)
+    (hω : ∀ θ, ω * ‖θ‖ ^ 2 ≤ ∫ s, ⟪φ s, θ⟫_ℝ ^ 2 ∂ν) {T : ℕ} {a : ℝ}
     (ha' : 2 * a * (1 - γ) * ω ≤ 1) (hα : ∀ t < T, α t = a) {τ : ℕ}
-    (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ a) :
+    (hδ : Kernel.distToStationary P ν τ ≤ a) :
     ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) T‖ ^ 2 ∂μ ≤
       Real.exp (-(2 * a * (1 - γ) * ω * T)) * ‖θ' - θ₀‖ ^ 2 +
         a * (c + 2 * B) ^ 2 * (5 + 12 * τ) / (2 * (1 - γ) * ω) := by
   have : IsProbabilityMeasure μ := hX.isProbabilityMeasure_iff.2 inferInstance
   have hγ' : (0 : ℝ) < 1 - γ := sub_pos.2 (by exact_mod_cast hγ)
+  have ha : 0 ≤ a := (Kernel.distToStationary_nonneg P ν τ).trans hδ
   set q := 1 - 2 * a * (1 - γ) * ω with hq
   set b := a * (c + 2 * B) ^ 2 * (5 + 12 * τ) / (2 * (1 - γ) * ω) with hb
   have hq0 : 0 ≤ q := by rw [hq]; linarith
@@ -596,7 +559,7 @@ theorem integral_norm_sub_projTD_sq_le_exp_mul_add (hP : P.Invariant ν)
     | zero => intro; simp [hb0]
     | succ n ih =>
       intro hn
-      have h := integral_norm_sub_projTD_succ_sq_le_of_const hP hX hφ hR hγ.le hθ₀ hθ' hg ha
+      have h := integral_norm_sub_projTD_succ_sq_le_of_const hP hX hφ hR hγ.le hθ₀ hθ' hg
         (t := n) (fun i hi ↦ hα i (by omega)) hδ
       have hD := mul_integral_norm_sub_projTD_sq_le (R := R) (γ := γ) (α := α) hX hφ hθ₀ hθ' hω n
       have hstep : ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) (n + 1)‖ ^ 2 ∂μ ≤
@@ -634,7 +597,7 @@ private lemma mul_integral_norm_sub_projTD_succ_sq_add_le (hP : P.Invariant ν)
     ω * (1 - γ) * (t + 1) * ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) (t + 1)‖ ^ 2 ∂μ +
         (1 - γ) * ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ ≤
       ω * (1 - γ) * t * ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t‖ ^ 2 ∂μ +
-        α t * (c + 2 * B) ^ 2 + 2 * (2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) +
+        α t * (c + 2 * B) ^ 2 + 2 * (2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ +
           6 * (c + 2 * B) ^ 2 * ∑ i ∈ Ico (t - τ) t, α i) := by
   have hγ' : (0 : ℝ) < 1 - γ := sub_pos.2 (by exact_mod_cast hγ)
   have h := integral_norm_sub_projTD_succ_sq_le (α := α) hP hX hφ hR hγ.le hθ₀ hθ' hg
@@ -648,10 +611,10 @@ private lemma mul_integral_norm_sub_projTD_succ_sq_add_le (hP : P.Invariant ν)
         ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) (t + 1)‖ ^ 2 ∂μ ≤
       ω * (1 - γ) * (t + 1) * ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t‖ ^ 2 ∂μ -
         2 * (1 - γ) * ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ +
-        α t * (c + 2 * B) ^ 2 + 2 * (2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) +
+        α t * (c + 2 * B) ^ 2 + 2 * (2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ +
           6 * (c + 2 * B) ^ 2 * ∑ i ∈ Ico (t - τ) t, α i) := by
     refine hmul.trans_eq ?_
-    linear_combination (2 * (2 * (c + 2 * B) ^ 2 * Kernel.dobrushinCoeff (P ^ τ) +
+    linear_combination (2 * (2 * (c + 2 * B) ^ 2 * Kernel.distToStationary P ν τ +
         6 * (c + 2 * B) ^ 2 * ∑ i ∈ Ico (t - τ) t, α i) - 2 * (1 - γ) *
         ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ +
       α t * (c + 2 * B) ^ 2) * e
@@ -667,7 +630,7 @@ private lemma mul_integral_norm_sub_projTD_sq_add_le_log (hP : P.Invariant ν)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {ω : ℝ} (hω₀ : 0 < ω)
     (hω : ∀ θ, ω * ‖θ‖ ^ 2 ≤ ∫ s, ⟪φ s, θ⟫_ℝ ^ 2 ∂ν) {T : ℕ} (hT : 0 < T)
     (hα : ∀ t < T, α t = 1 / (ω * (t + 1) * (1 - γ))) {τ : ℕ}
-    (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ 1 / (ω * (T + 1) * (1 - γ))) :
+    (hδ : Kernel.distToStationary P ν τ ≤ 1 / (ω * (T + 1) * (1 - γ))) :
     ω * (1 - γ) * T * ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) T‖ ^ 2 ∂μ +
         (1 - γ) * ∑ t ∈ range T,
           ∫ x, ∫ s, ⟪φ s, θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ ≤
@@ -675,7 +638,7 @@ private lemma mul_integral_norm_sub_projTD_sq_add_le_log (hP : P.Invariant ν)
   have hγ' : (0 : ℝ) < 1 - γ := sub_pos.2 (by exact_mod_cast hγ)
   have hκ : 0 < ω * (1 - γ) := mul_pos hω₀ hγ'
   set G2 := (c + 2 * B) ^ 2 with hG2
-  set δ := Kernel.dobrushinCoeff (P ^ τ) with hδdef
+  set δ := Kernel.distToStationary P ν τ with hδdef
   set f : ℕ → ℝ := fun t ↦ 1 / (ω * (t + 1) * (1 - γ)) with hf
   have hf0 (t : ℕ) : 0 ≤ f t := by positivity
   -- Step 1: one step, scaled by `1 / α t`, with the steps written as `f`
@@ -728,8 +691,8 @@ private lemma mul_integral_norm_sub_projTD_sq_add_le_log (hP : P.Invariant ν)
   have hG0 : 0 ≤ G2 := sq_nonneg _
   have hκ1 : 0 ≤ 1 / (ω * (1 - γ)) := by positivity
   refine (htel T le_rfl).trans ?_
-  rw [hsum, hfH] at *
   rw [hfH] at hwin
+  rw [hsum, hfH]
   calc _ ≤ G2 * (H / (ω * (1 - γ))) + 4 * G2 * (1 / (ω * (1 - γ))) +
         12 * G2 * (τ * (H / (ω * (1 - γ)))) := by gcongr
     _ = G2 * (H + 4 + 12 * τ * H) / (ω * (1 - γ)) := by field_simp
@@ -744,16 +707,16 @@ private lemma mul_integral_norm_sub_projTD_sq_add_le_log (hP : P.Invariant ν)
 in the closed ball of radius `B`, and let `θ*` be a zero of the mean-path TD update in that ball.
 If moreover `ω ‖θ‖² ≤ ‖⟪φ, θ⟫‖²_ν` for every `θ`, with `ω > 0`, then for `T ≥ 1`, the steps
 `α t = 1 / (ω (t + 1) (1 - γ))` for `t < T` and every `τ` with
-`δ(P ^ τ) ≤ 1 / (ω (T + 1) (1 - γ))`, the average `θ_avg = T⁻¹ ∑_{t < T} θ t` satisfies
+`Δ(τ) ≤ 1 / (ω (T + 1) (1 - γ))`, the average `θ_avg = T⁻¹ ∑_{t < T} θ t` satisfies
 `𝔼 ‖⟪φ, θ* - θ_avg⟫‖²_ν ≤ G² (5 + 12 τ) (1 + log T) / (ω T (1 - γ)²)`, with `G = c + 2 B` and
-`δ` the Dobrushin coefficient. -/
+`Δ(τ) = sup_x tvDist ((P ^ τ) x) ν / 2` the distance to stationarity. -/
 theorem integral_integral_sq_inner_sub_average_projTD_le_log (hP : P.Invariant ν)
     (hX : HasLaw (fun x n ↦ X n x) (markovChainLaw ν P) μ) (hφ : ∀ s, ‖φ s‖ ≤ 1)
     (hR : ∀ o, |R o| ≤ c) (hγ : γ < 1) (hθ₀ : ‖θ₀‖ ≤ B) (hθ' : ‖θ'‖ ≤ B)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {ω : ℝ} (hω₀ : 0 < ω)
     (hω : ∀ θ, ω * ‖θ‖ ^ 2 ≤ ∫ s, ⟪φ s, θ⟫_ℝ ^ 2 ∂ν) {T : ℕ} (hT : 0 < T)
     (hα : ∀ t < T, α t = 1 / (ω * (t + 1) * (1 - γ))) {τ : ℕ}
-    (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ 1 / (ω * (T + 1) * (1 - γ))) :
+    (hδ : Kernel.distToStationary P ν τ ≤ 1 / (ω * (T + 1) * (1 - γ))) :
     ∫ x, ∫ s, ⟪φ s, θ' - (T : ℝ)⁻¹ • ∑ t ∈ range T,
         projTD φ R γ B α θ₀ (fun n ↦ X n x) t⟫_ℝ ^ 2 ∂ν ∂μ ≤
       (c + 2 * B) ^ 2 * (5 + 12 * τ) * (1 + Real.log T) / (ω * T * (1 - γ) ^ 2) := by
@@ -780,7 +743,7 @@ theorem integral_norm_sub_projTD_sq_le_log (hP : P.Invariant ν)
     (hg : meanTDUpdate ν φ P (fun s ↦ ∫ s', R (s, s') ∂(P s)) γ θ' = 0) {ω : ℝ} (hω₀ : 0 < ω)
     (hω : ∀ θ, ω * ‖θ‖ ^ 2 ≤ ∫ s, ⟪φ s, θ⟫_ℝ ^ 2 ∂ν) {T : ℕ} (hT : 0 < T)
     (hα : ∀ t < T, α t = 1 / (ω * (t + 1) * (1 - γ))) {τ : ℕ}
-    (hδ : Kernel.dobrushinCoeff (P ^ τ) ≤ 1 / (ω * (T + 1) * (1 - γ))) :
+    (hδ : Kernel.distToStationary P ν τ ≤ 1 / (ω * (T + 1) * (1 - γ))) :
     ∫ x, ‖θ' - projTD φ R γ B α θ₀ (fun n ↦ X n x) T‖ ^ 2 ∂μ ≤
       (c + 2 * B) ^ 2 * (5 + 12 * τ) * (1 + Real.log T) / (ω ^ 2 * T * (1 - γ) ^ 2) := by
   have hγ' : (0 : ℝ) < 1 - γ := sub_pos.2 (by exact_mod_cast hγ)
