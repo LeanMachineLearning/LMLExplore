@@ -11,7 +11,7 @@ name: Referee site
 #            published already), records the build in the provenance ledger (the branch
 #            trust-ledger), and builds the site with referee-site, against the previous recorded
 #            build and with the evidence store LeanMachineLearning/LMLExplore-evidence and the
-#            store it imports (LML's), with the literature page beside it
+#            stores it imports (LML's, Mathlib's), with the literature page beside it
 #            (https://leanmachinelearning.org/LMLExplore/literature/), the pages of the papers built
 #            on LMLExplore (https://leanmachinelearning.org/LMLExplore/papers/, scripts/papers/), and
 #            the library as plain files for agents: llms.txt, the map of the library
