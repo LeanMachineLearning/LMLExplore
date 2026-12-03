@@ -56,6 +56,8 @@ given the past of a sequence of observations.
   distribution of `Y` given `X` under the restriction of `P` to an event `X ⁻¹' s`.
 * `ProbabilityTheory.HasCondDistrib.ae_mem`: if every conditional law is concentrated on a set,
   then `Y` lies in that set almost surely.
+* `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
+  conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
@@ -232,6 +234,27 @@ lemma HasCondDistrib.ae_mem (h : HasCondDistrib Y X κ P) {t : Set 𝓨} (ht : M
     Measure.ae_compProd_of_ae_ae (ht.preimage measurable_snd) (.of_forall hκ)
   rw [← h.map_eq] at h_ae
   exact ae_of_ae_map h.aemeasurable h_ae
+
+/-- If `κ` is the conditional distribution of `Y` given `X`, then `κ x` is the law of `Y` under
+`P` conditioned on the event `X = x`, for every `x` of positive finite mass. -/
+lemma HasCondDistrib.map_cond_preimage_singleton [MeasurableSingletonClass 𝓧]
+    (h : HasCondDistrib Y X κ P) {x : 𝓧} (hx : P (X ⁻¹' {x}) ≠ 0) (hx' : P (X ⁻¹' {x}) ≠ ∞) :
+    (P[|X ⁻¹' {x}]).map Y = κ x := by
+  -- the law of `X` under `P` restricted to `X = x` is a multiple of the Dirac mass at `x`
+  have h_map : (P.restrict (X ⁻¹' {x})).map X = P (X ⁻¹' {x}) • Measure.dirac x := by
+    rw [← Measure.restrict_map_of_aemeasurable h.aemeasurable_fst (measurableSet_singleton x),
+      Measure.restrict_singleton,
+      Measure.map_apply_of_aemeasurable h.aemeasurable_fst (measurableSet_singleton x)]
+  have h' := h.restrict_preimage (measurableSet_singleton x)
+  -- the law of `Y` under `P` restricted to `X = x` is `P (X = x) • κ x`: it is the second
+  -- marginal of the law `(P.restrict (X ⁻¹' {x})).map X ⊗ₘ κ` of `(X, Y)`
+  have h_restrict : (P.restrict (X ⁻¹' {x})).map Y = P (X ⁻¹' {x}) • κ x := by
+    rw [← Measure.snd_map_prodMk₀ h'.aemeasurable_fst h'.aemeasurable_snd, h'.map_eq,
+      Measure.snd_compProd, h_map]
+    rw [Measure.comp_smul, Measure.dirac_bind κ.measurable]
+  -- `P[|s]` is `(P s)⁻¹ • P.restrict s` by definition, and the two factors cancel
+  rw [cond, Measure.map_smul _ h'.aemeasurable_snd, h_restrict]
+  simp [smul_smul, ENNReal.inv_mul_cancel hx hx']
 
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- A conditional distribution under a nonzero measure is an s-finite kernel. -/

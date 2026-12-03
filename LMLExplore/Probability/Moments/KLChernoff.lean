@@ -72,6 +72,8 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
   `P(#s * (m + ε) ≤ ∑ i ∈ s, X i) ≤ exp (-2 ε² #s)` for `ε ≥ 0`.
 * `LMLExplore.measureReal_sum_le_le_exp_klBerReal`: the lower tail
   `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * d(p, m)))` for `0 ≤ p ≤ m < 1`.
+* `LMLExplore.measureReal_sum_le_card_mul_div_two_le`: the multiplicative Chernoff bound
+  `P(∑ i ∈ s, X i ≤ #s * (m / 2)) ≤ exp (-(#s * m / 8))`, from the lower tail at `p = m / 2`.
 * `LMLExplore.measureReal_exists_sum_le_and_le_klBerReal_le`: the lower tail for all levels
   `p ∈ [0, m]` with `y ≤ d(p, m)` at once, `P(∃ p, ∑ i ∈ s, X i ≤ #s * p ∧ y ≤ d(p, m))
   ≤ exp (-(#s * y))`.
@@ -295,6 +297,53 @@ theorem measureReal_sum_le_le_exp_klBerReal {X : ι → Ω → ℝ} (h_indep : i
       (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid]) hpm.le
     rw [expFamily_natParam_bernoulliMeasure_sigmoid 0 hm']
     exact mgfDominatedOn_Iic_bernoulliMeasure (hXm i hi) (hX i hi) (hmean i hi)
+
+/-- At half the mean, the binary relative entropy below `min m (3 / 4)` is at least `m / 8`, for
+`m ∈ [0, 1]`. -/
+private lemma div_eight_le_klBerReal_div_two_min (hm : m ∈ Set.Icc 0 1) :
+    m / 8 ≤ klBerReal (m / 2) (min m (3 / 4)) := by
+  rcases le_or_gt m (3 / 4) with hm34 | hm34
+  · rw [min_eq_left hm34]
+    rcases hm.1.eq_or_lt with rfl | hm0
+    · simp
+    -- `d(m / 2, m) ≥ (m / 2) (1 - log 2)` and `log 2 ≤ 3 / 4`
+    have hlog : log 2 ≤ 3 / 4 := (log_le_iff_le_exp two_pos).2
+      (le_trans (by norm_num) (quadratic_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 4)))
+    have h := mul_klFun_div_le_klBerReal (by linarith [hm.2] : m / 2 ≤ 1) hm0.ne'
+      (by linarith : m < 1)
+    rw [div_div_cancel_left₀ hm0.ne', klFun_apply, log_inv] at h
+    nlinarith
+  · -- Pinsker's inequality: `d(m / 2, 3 / 4) ≥ 2 (3 / 4 - m / 2) ^ 2 ≥ 1 / 8`
+    rw [min_eq_right hm34.le]
+    have h := two_mul_sq_le_klBerReal (p := m / 2) (q := 3 / 4) ⟨by linarith [hm.1], by
+      linarith [hm.2]⟩ ⟨by norm_num, by norm_num⟩ (klBer_ne_top ⟨by norm_num, by norm_num⟩)
+    nlinarith [hm.2]
+
+/-- **The multiplicative Chernoff bound, lower tail**: for independent random variables
+`X i ∈ [0, 1]` with means at least `m`, the sum falls to half its least mean with probability
+`P(∑ i ∈ s, X i ≤ #s * (m / 2)) ≤ exp (-(#s * m / 8))`. -/
+theorem measureReal_sum_le_card_mul_div_two_le {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
+    {s : Finset ι} (hXm : ∀ i ∈ s, AEMeasurable (X i) μ)
+    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, m ≤ μ[X i]) :
+    μ.real {ω | ∑ i ∈ s, X i ω ≤ #s * (m / 2)} ≤ exp (-(#s * m / 8)) := by
+  have := h_indep.isProbabilityMeasure
+  rcases lt_or_ge m 0 with hm | hm
+  · -- for `m < 0` the bound is at least `1`
+    refine measureReal_le_one.trans (one_le_exp ?_)
+    have : (0 : ℝ) ≤ #s := by positivity
+    nlinarith
+  rcases s.eq_empty_or_nonempty with rfl | ⟨i, hi⟩
+  · simp
+  -- the means are at most `1`, so `m ≤ 1`
+  have hm1 : m ≤ 1 := (hmean i hi).trans (integral_mem_Icc_of_ae_mem_Icc (hXm i hi) (hX i hi)).2
+  -- the lower tail in relative-entropy form at the level `m / 2`, below `min m (3 / 4) < 1`
+  have h := measureReal_sum_le_le_exp_klBerReal (m := min m (3 / 4)) (p := m / 2) h_indep hXm hX
+    (fun j hj ↦ (min_le_left _ _).trans (hmean j hj)) (by norm_num)
+    ⟨by linarith, le_min (by linarith) (by linarith)⟩
+  refine h.trans (exp_le_exp.2 ?_)
+  have := div_eight_le_klBerReal_div_two_min ⟨hm, hm1⟩
+  rw [neg_le_neg_iff, mul_div_assoc]
+  gcongr
 
 /-- **Chernoff bound in relative-entropy form, lower tail, for a set of levels**
 ([LS, (10.3) of Corollary 10.4]): for independent random variables `X i ∈ [0, 1]` with means at
