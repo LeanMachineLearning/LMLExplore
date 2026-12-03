@@ -5,26 +5,37 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 
 /-!
-# Powers near `0` from above
+# Powers near `0` from above, and powers of the natural numbers
 
-A complement to `Mathlib/Analysis/SpecialFunctions/Pow/Asymptotics.lean`: for `t > 0`, the power
-`x ↦ x ^ t` maps small positive numbers to small positive numbers. It reparametrizes statements
-that hold for all small enough `δ > 0`, such as the asymptotic bounds of fixed-confidence
-identification at small confidence levels, by the confidence level `δ ^ t`.
+A complement to `Mathlib/Analysis/SpecialFunctions/Pow/Asymptotics.lean`.
+
+For `t > 0`, the power `x ↦ x ^ t` maps small positive numbers to small positive numbers. It
+reparametrizes statements that hold for all small enough `δ > 0`, such as the asymptotic bounds of
+fixed-confidence identification at small confidence levels, by the confidence level `δ ^ t`.
+
+Along the natural numbers, constants and `log n` are `o(√n)`, `n ^ r = o(n)` for `r < 1`, and a
+sequence that is `o(√n)` has a square root that is `o(√n)`. These are the growth rates of the
+slacks of the sample complexity bounds of sequential algorithms, which must be `o(n)` for
+asymptotic optimality.
 
 ## Main statements
 
 * `Real.tendsto_rpow_nhdsGT_zero`: for `t > 0`, `x ^ t → 0⁺` as `x → 0⁺`.
 * `Real.eventually_le_mul_ofReal_log_of_rpow_inv`: bounds `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for
   every `c' > t` and `s > 1` give `f δ ≤ c log (1 / δ)` for every `c > t`.
+* `Real.isLittleO_const_sqrt_natCast`, `Real.isLittleO_log_natCast_sqrt_natCast`: constants and
+  `log n` are `o(√n)`.
+* `Real.isLittleO_rpow_natCast_natCast`: `n ^ r = o(n)` for `r < 1`.
+* `Real.isLittleO_sqrt_sqrt_natCast`: if `f n = o(√n)`, then `√(f n) = o(√n)`.
 -/
 
 public section
 
-open Filter Set
+open Filter Set Asymptotics
 
 open scoped Topology ENNReal NNReal
 
@@ -72,5 +83,46 @@ lemma eventually_le_mul_ofReal_log_of_rpow_inv {f : ℝ → ℝ≥0∞} {t : ℝ
     rw [h_log, mul_assoc, ENNReal.ofReal_mul c'.coe_nonneg, ENNReal.ofReal_coe_nnreal]
   _ = c * ENNReal.ofReal (log (1 / δ)) := by
     rw [hc_eq, ENNReal.ofReal_mul c.coe_nonneg, ENNReal.ofReal_coe_nnreal]
+
+/-! ### Powers of the natural numbers at infinity -/
+
+/-- Constants are `o(√n)` along the natural numbers. -/
+theorem isLittleO_const_sqrt_natCast (c : ℝ) :
+    (fun _ : ℕ ↦ c) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
+  isLittleO_const_left.2 (.inr (tendsto_norm_atTop_atTop.comp
+    (tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop)))
+
+/-- `log n = o(√n)` along the natural numbers. -/
+theorem isLittleO_log_natCast_sqrt_natCast :
+    (fun n : ℕ ↦ log n) =o[atTop] fun n : ℕ ↦ √(n : ℝ) := by
+  simpa only [sqrt_eq_rpow, one_div, Function.comp_def] using
+    (isLittleO_log_rpow_atTop one_half_pos).comp_tendsto tendsto_natCast_atTop_atTop
+
+/-- `n ^ r = o(n)` along the natural numbers, for `r < 1`. -/
+theorem isLittleO_rpow_natCast_natCast {r : ℝ} (hr : r < 1) :
+    (fun n : ℕ ↦ (n : ℝ) ^ r) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+  refine IsLittleO.of_bound fun ε hε ↦ ?_
+  have ht := ((tendsto_rpow_neg_atTop (sub_pos.2 hr)).comp tendsto_natCast_atTop_atTop).eventually
+    (eventually_le_nhds hε)
+  filter_upwards [ht, eventually_gt_atTop 0] with n hn hn0
+  have hn0' : (0 : ℝ) < n := by exact_mod_cast hn0
+  rw [norm_of_nonneg (rpow_nonneg hn0'.le r), norm_of_nonneg hn0'.le]
+  calc (n : ℝ) ^ r = (n : ℝ) ^ (-(1 - r)) * n := by
+        rw [← rpow_add_one hn0'.ne']
+        ring_nf
+    _ ≤ ε * n := by
+        gcongr
+        exact hn
+
+/-- If `f n = o(√n)` along the natural numbers, then `√(f n) = o(√n)`. -/
+theorem isLittleO_sqrt_sqrt_natCast {f : ℕ → ℝ} (hf : f =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
+    (fun n ↦ √(f n)) =o[atTop] fun n : ℕ ↦ √(n : ℝ) := by
+  have h : (fun n : ℕ ↦ √(n : ℝ)) =O[atTop] fun n : ℕ ↦ (n : ℝ) := by
+    refine IsBigO.of_bound 1 (Eventually.of_forall fun n ↦ ?_)
+    rw [one_mul, norm_of_nonneg (sqrt_nonneg _), norm_of_nonneg n.cast_nonneg]
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · simp
+    · exact sqrt_le_self_iff.2 (.inr (by exact_mod_cast hn))
+  exact (hf.trans_isBigO h).sqrt (Eventually.of_forall fun n ↦ n.cast_nonneg)
 
 end Real

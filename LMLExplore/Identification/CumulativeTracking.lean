@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Bandits.IndexAlgorithm
 public import LMLExplore.Identification.Tracking
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.Data.Nat.Cast.Order.Ring
 
 /-!
@@ -48,6 +49,9 @@ like `√n`.
   arms of the targets times the confidence widths of the arms.
 
 ## Main statements
+
+* `LMLExplore.Identification.isLittleO_trackingSlack`: the bound `trackingSlack K n (u n) (v n) z`
+  is `o(n)` when the widths `u n` and `v n` are `o(√n)`.
 
 In the namespace `LMLExplore.Identification.CumulativeTracking`, along every run of
 `cumulativeTracking w hw`:
@@ -233,6 +237,52 @@ lemma trackingSlack_mono (K n : ℕ) {u u' v v' z z' : ℝ} (hu : u ≤ u') (hv 
 lemma trackingSlack_nonneg (K n : ℕ) {u v z : ℝ} (hu : 0 ≤ u) (hv : 0 ≤ v) (hz : 0 ≤ z) :
     0 ≤ trackingSlack K n u v z := by
   simpa [trackingSlack_def] using trackingSlack_mono K n hu hv hz
+
+open Asymptotics in
+/-- The bound `trackingSlack K n (u n) (v n) z` is `o(n)` when the widths `u n` and `v n` are
+`o(√n)`. -/
+theorem isLittleO_trackingSlack (K : ℕ) {u v : ℕ → ℝ} (hu : u =o[atTop] fun n : ℕ ↦ √(n : ℝ))
+    (hv : v =o[atTop] fun n : ℕ ↦ √(n : ℝ)) (z : ℝ) :
+    (fun n ↦ trackingSlack K n (u n) (v n) z) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+  have hsq : (fun n : ℕ ↦ √(n : ℝ) * √(n : ℝ)) = fun n : ℕ ↦ (n : ℝ) := by
+    ext n
+    exact Real.mul_self_sqrt n.cast_nonneg
+  have hconst (C : ℝ) := (Real.isLittleO_const_sqrt_natCast C).isBigO
+  -- `log (n / K + 1) ≤ 2 √(n / K + 1) ≤ 2 √2 √n`
+  have hlog : (fun n : ℕ ↦ Real.log (n / K + 1)) =O[atTop] fun n : ℕ ↦ √(n : ℝ) := by
+    refine IsBigO.of_bound (2 * √2) ?_
+    filter_upwards [eventually_ge_atTop 1] with n hn
+    have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
+    have hnK : (n : ℝ) / K ≤ n := by
+      rcases Nat.eq_zero_or_pos K with rfl | hK
+      · simp
+      · exact div_le_self n.cast_nonneg (by exact_mod_cast hK)
+    have hx : (1 : ℝ) ≤ n / K + 1 := le_add_of_nonneg_left (by positivity)
+    rw [Real.norm_of_nonneg (Real.log_nonneg hx), Real.norm_of_nonneg (Real.sqrt_nonneg _)]
+    calc Real.log (n / K + 1) ≤ (n / K + 1) ^ (1 / 2 : ℝ) / (1 / 2) :=
+          Real.log_le_rpow_div (by linarith) one_half_pos
+      _ = 2 * √(n / K + 1) := by
+          rw [← Real.sqrt_eq_rpow]
+          ring
+      _ ≤ 2 * √(2 * n) := by
+          gcongr
+          linarith
+      _ = 2 * √2 * √(n : ℝ) := by
+          rw [Real.sqrt_mul zero_le_two]
+          ring
+  have h1 : (fun n ↦ u n * (K * (K - 1) + 3 * K * Real.log (n / K + 1))) =o[atTop]
+      fun n : ℕ ↦ (n : ℝ) := by
+    rw [← hsq]
+    exact hu.mul_isBigO ((hconst _).add (hlog.const_mul_left _))
+  have h2 : (fun n ↦ v n * (K * (K - 1) + (√2 + 1) * √(K * n))) =o[atTop]
+      fun n : ℕ ↦ (n : ℝ) := by
+    rw [← hsq]
+    refine hv.mul_isBigO ((hconst _).add ?_)
+    simp_rw [Real.sqrt_mul K.cast_nonneg, ← mul_assoc]
+    exact (isBigO_refl _ _).const_mul_left _
+  have h3 : (fun _ : ℕ ↦ z * K) =o[atTop] fun n : ℕ ↦ (n : ℝ) :=
+    (isLittleO_const_id_atTop _).comp_tendsto tendsto_natCast_atTop_atTop
+  simpa only [trackingSlack_def] using (h1.add h2).add h3
 
 /-! ### Run lemmas -/
 

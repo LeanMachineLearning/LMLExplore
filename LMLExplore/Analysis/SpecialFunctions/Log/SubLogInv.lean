@@ -39,7 +39,8 @@ several arms; it grows like `x + log x`:
 * `Real.add_log_le_subLogInv`, `Real.subLogInv_le_add_log_add_sqrt`
   [KK21, Proposition 8], `Real.subLogInv_le_add_log_two_mul`: `x + log x ≤ h⁻¹(x)` and
   `h⁻¹(x) ≤ x + log (x + √(2 (x - 1))) ≤ x + log (2 x)` for `x ≥ 1`.
-* `Real.subLogInv_mul_le`: `h⁻¹(k x) ≤ 3 k h⁻¹(x)` for `k ≥ 1`.
+* `Real.subLogInv_le_three_mul_max`, `Real.subLogInv_mul_le`: `h⁻¹(x) ≤ 3 max x 1`, and
+  `h⁻¹(k x) ≤ 3 k h⁻¹(x)` for `k ≥ 1`.
 * `Real.subLogInv_one_add_le_div`, `Real.isLeast_subLogInv_one_add` [KK21, Lemma 28]: for
   `x > 0`, the minimum of `(x - log (1 - q)) / q` over `q ∈ (0, 1)` is `h⁻¹(1 + x)`, attained at
   `q = 1 - 1 / h⁻¹(1 + x)`.
@@ -242,18 +243,26 @@ theorem subLogInv_le_add_log_two_mul {x : ℝ} (hx : 1 ≤ x) : subLogInv x ≤ 
   gcongr
   linarith
 
+/-- `h⁻¹(x) ≤ 3 max x 1` for every real `x`, for `h⁻¹` extended by `1` below `1`. -/
+theorem subLogInv_le_three_mul_max (x : ℝ) : subLogInv x ≤ 3 * max x 1 := by
+  have hm : 1 ≤ max x 1 := le_max_right x 1
+  calc subLogInv x ≤ subLogInv (max x 1) := monotone_subLogInv (le_max_left x 1)
+    _ ≤ max x 1 + log (2 * max x 1) := subLogInv_le_add_log_two_mul hm
+    _ ≤ 3 * max x 1 := by
+        linarith [log_le_sub_one_of_pos (show 0 < 2 * max x 1 by linarith)]
+
 /-- `h⁻¹(k x) ≤ 3 k h⁻¹(x)` for `k ≥ 1` and every real `x`, for `h⁻¹` extended by `1` below `1`. -/
 theorem subLogInv_mul_le {k : ℝ} (hk : 1 ≤ k) (x : ℝ) :
     subLogInv (k * x) ≤ 3 * k * subLogInv x := by
   have hk0 : 0 ≤ k := zero_le_one.trans hk
   have hm : 1 ≤ max x 1 := le_max_right x 1
-  have hkm : 1 ≤ k * max x 1 := one_le_mul_of_one_le_of_one_le hk hm
-  calc subLogInv (k * x) ≤ subLogInv (k * max x 1) :=
-        monotone_subLogInv (mul_le_mul_of_nonneg_left (le_max_left x 1) hk0)
-    _ ≤ k * max x 1 + log (2 * (k * max x 1)) := subLogInv_le_add_log_two_mul hkm
-    _ ≤ 3 * k * max x 1 := by
-        linarith [log_le_sub_one_of_pos (show 0 < 2 * (k * max x 1) by linarith)]
+  calc subLogInv (k * x) ≤ 3 * max (k * x) 1 := subLogInv_le_three_mul_max _
+    _ ≤ 3 * (k * max x 1) := by
+        gcongr
+        exact max_le (mul_le_mul_of_nonneg_left (le_max_left x 1) hk0)
+          (one_le_mul_of_one_le_of_one_le hk hm)
     _ ≤ 3 * k * subLogInv x := by
+        rw [← mul_assoc]
         gcongr
         exact max_le (self_le_subLogInv x) (one_le_subLogInv x)
 
