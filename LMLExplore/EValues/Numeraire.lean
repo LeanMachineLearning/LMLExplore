@@ -100,6 +100,8 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_withDensity_of_mem_convexHull`: an e-variable is a numeraire
   against its tilt of any mixture of members under which it is exact [EVR26, Note 42,
   Theorem 9 (2)].
+* `ProbabilityTheory.IsNumeraire.ae_eq_of_ae_le`: an e-variable that is almost surely at least a
+  numeraire is almost surely equal to it.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
   positive as soon as some positive constant is an e-variable.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_numeraire_add`: **the regret of a numeraire
@@ -656,6 +658,44 @@ theorem isNumeraire_withDensity_of_mem_convexHull (hX : IsEVar X S)
     fun P ⟨hP, hPX⟩ ↦ ⟨by simp [hPX], fun Y hY ↦ (hY.lintegral_le_one hP).trans_eq hPX.symm⟩
   have h := convexHull_min h_sub h_conv hμ
   exact isNumeraire_withDensity hX h.1 h.2
+
+/-! ### E-variables above a numeraire -/
+
+/-- **An e-variable above a numeraire is equal to it.** Let `X` be a numeraire of `S` against `Q`,
+with `Q {0 < X < ∞} < ∞` (for instance `Q` finite). An e-variable `Y` for `S` that is `Q`-almost
+surely at least `X` is `Q`-almost surely equal to `X`; by `IsNumeraireFor.congr`, `Y` is then a
+numeraire too. -/
+theorem IsNumeraire.ae_eq_of_ae_le (hX : IsNumeraire X S Q) (hQ : Q X.fsupport ≠ ∞)
+    {Y : Ω → ℝ≥0∞} (hY : IsEVar Y S) (hXY : X ≤ᵐ[Q] Y) : Y =ᵐ[Q] X := by
+  have hX_meas := hX.measurable
+  have h_fs : MeasurableSet X.fsupport := hX_meas.measurable_fsupport
+  -- `Y / X` is at least `1` on the finite support of `X`; since `∫⁻ Y / X ∂Q ≤ Q X.fsupport`,
+  -- `Y / X` is `Q`-almost surely the indicator of the finite support of `X`
+  have h_le : X.fsupport.indicator 1 ≤ᵐ[Q] fun ω ↦ Y ω / X ω := by
+    filter_upwards [hXY] with ω hω
+    by_cases hω' : ω ∈ X.fsupport
+    · rw [indicator_of_mem hω', Pi.one_apply, ENNReal.le_div_iff_mul_le (.inl hω'.2) (.inl hω'.1),
+        one_mul]
+      exact hω
+    · simp [indicator_of_notMem hω']
+  have h_eq : X.fsupport.indicator 1 =ᵐ[Q] fun ω ↦ Y ω / X ω := by
+    refine ae_eq_of_ae_le_of_lintegral_le h_le (by rwa [lintegral_indicator_one h_fs])
+      (hY.measurable.div hX_meas).aemeasurable ?_
+    rw [lintegral_indicator_one h_fs]
+    exact hX.lintegral_div_le_measure_fsupport hY
+  filter_upwards [h_eq, hXY] with ω hω hXYω
+  by_cases h_top : X ω = ∞
+  · rw [h_top] at hXYω ⊢
+    exact top_le_iff.1 hXYω
+  by_cases h0 : X ω = 0
+  · -- off the finite support, `Y / X = 0` forces `Y = 0`
+    rw [indicator_of_notMem fun h : ω ∈ X.fsupport ↦ h.2 h0, eq_comm, h0,
+      ENNReal.div_eq_zero_iff] at hω
+    rw [h0]
+    exact hω.resolve_right ENNReal.zero_ne_top
+  · -- on the finite support, `Y / X = 1` forces `Y = X`
+    rwa [indicator_of_mem (⟨h_top, h0⟩ : ω ∈ X.fsupport), Pi.one_apply, eq_comm,
+      ENNReal.div_eq_one_iff h0 h_top] at hω
 
 /-! ### Positivity of numeraires -/
 
