@@ -17,6 +17,7 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Topology.Instances.Real.Lemmas
+import Mathlib.Analysis.Convex.Combination
 import Mathlib.Data.Finset.CastCard
 
 /-!
@@ -86,6 +87,10 @@ supported distributions, not a subset of `α → ℝ`.
   and `m + k` samples in total, with `k` the cardinality of `α`.
 * `LMLExplore.sq_dotProduct_le_dotProduct_sq_of_mem_simplex`: Jensen's inequality for the square,
   `(w ⬝ᵥ v) ^ 2 ≤ w ⬝ᵥ v ^ 2` for every vector `w` of the simplex.
+* `LMLExplore.dotProduct_mem_Icc_of_mem_simplex`: an average `w ⬝ᵥ v` of values in `[m, M]`
+  with weights `w` of the simplex lies in `[m, M]`.
+* `LMLExplore.dotProduct_self_le_one_of_mem_simplex`: `w ⬝ᵥ w ≤ 1` for every vector `w` of the
+  simplex.
 * `LMLExplore.sum_sqrt_mul_one_sub_le_sqrt`: `∑ a, √(w a) * (1 - w a) ≤ √(k - 1)` for every
   vector `w` of the simplex, with `k` the cardinality of `α`.
 * `LMLExplore.sum_sqrt_le_sqrt_card`: `∑ a, √(w a) ≤ √k` for every vector `w` of the simplex.
@@ -450,6 +455,18 @@ lemma sq_dotProduct_le_dotProduct_sq_of_mem_simplex (hw : w ∈ simplex α) (v :
     (fun a _ ↦ hw.1 a) (fun a _ ↦ mul_nonneg (hw.1 a) (sq_nonneg (v a)))
     (fun a _ ↦ by rw [mul_pow, sq, mul_assoc])
   rwa [hw.2, one_mul] at h
+
+/-- An average `w ⬝ᵥ v` of values `v a ∈ [m, M]` with weights `w` of the simplex lies in
+`[m, M]`. -/
+lemma dotProduct_mem_Icc_of_mem_simplex (hw : w ∈ simplex α) {v : α → ℝ} {m M : ℝ}
+    (hv : ∀ a, v a ∈ Set.Icc m M) : w ⬝ᵥ v ∈ Set.Icc m M := by
+  simpa [dotProduct, smul_eq_mul, mul_comm] using
+    (convex_Icc m M).sum_mem (t := Finset.univ) (fun a _ ↦ hw.1 a) hw.2 fun a _ ↦ hv a
+
+/-- A vector `w` of the simplex has `w ⬝ᵥ w ≤ 1`. -/
+lemma dotProduct_self_le_one_of_mem_simplex (hw : w ∈ simplex α) : w ⬝ᵥ w ≤ 1 := by
+  simpa [dotProduct, ← sq, hw.2] using
+    Finset.sum_sq_le_sq_sum_of_nonneg (s := Finset.univ) fun a _ ↦ hw.1 a
 
 /-- For every vector `w` of the simplex, `∑ a, √(w a) * (1 - w a) ≤ √(k - 1)`, with `k` the
 cardinality of `α`: by the Cauchy–Schwarz inequality, the square of the sum is at most

@@ -31,9 +31,19 @@ is one, and the default point `x₀` when there is none.
   (`hasRegretBound_ftrl_of_strongConvexOn`) and, in finite dimension, on closed sets that need not
   be bounded (`hasRegretBound_ftrl_of_strongConvexOn_of_isClosed`).
 
+For arbitrary losses on an arbitrary type, the learner `OnlineLearner.regularizedLeader K ψ x₀`
+receives a loss function `ℓ t` as feedback and plays at round `t` a minimizer over `K` of
+`ψ t + ∑ s < t, ℓ s` when there is one, and `x₀` otherwise
+(`run_regularizedLeader_mem_and_isMinOn`, `run_regularizedLeader_of_not_exists`). Minimizers exist
+on nonempty compact sets for continuous objectives
+(`run_regularizedLeader_mem_and_isMinOn_of_isCompact`). Fed surrogate losses that depend on its own
+plays through `OnlineLearner.reduce`, it runs algorithms such as the Online Newton Step.
+
 ## Main definitions
 
 * `LMLExplore.OnlineLearning.OnlineLearner.ftrl K F η x₀`: the FTRL learner.
+* `LMLExplore.OnlineLearning.OnlineLearner.regularizedLeader K ψ x₀`: the FTRL learner for
+  arbitrary losses.
 
 ## Main statements
 
@@ -42,6 +52,9 @@ is one, and the default point `x₀` when there is none.
   `OnlineLearner.hasRegretBound_ftrl_of_strongConvexOn`,
   `OnlineLearner.hasRegretBound_ftrl_of_strongConvexOn_of_isClosed`: the regret guarantees of the
   FTRL learner with a strongly convex potential.
+* `OnlineLearner.run_regularizedLeader_mem_and_isMinOn`,
+  `OnlineLearner.run_regularizedLeader_mem_and_isMinOn_of_isCompact`: the plays of the FTRL learner
+  for arbitrary losses are minimizers of the regularized cumulative loss.
 
 ## References
 
@@ -183,6 +196,68 @@ theorem hasRegretBound_ftrl_of_strongConvexOn_of_isClosed [FiniteDimensional ℝ
   hasRegretBound_ftrl_of_strongConvexOn_of_exists hF hm hη hη_anti fun hK_ne η y t ↦
     let ⟨a, ha⟩ := exists_ftrl_of_strongConvexOn hK hK_ne hF hm hF_lsc η y
     ⟨a t, ha t⟩
+
+section ArbitraryLosses
+
+variable {X : Type*} {K : Set X} {ψ : ℕ → X → ℝ} {x₀ : X}
+
+open Classical in
+/-- The **FTRL learner for arbitrary losses** on `K ⊆ X` with regularizers `ψ` and default play
+`x₀`: its feedback is a loss function `ℓ t : X → ℝ`, and at round `t` it plays a minimizer over `K`
+of the objective `y ↦ ψ t y + ∑ s < t, ℓ s y` when one exists, and `x₀` otherwise. It ignores the
+contexts. Fed the surrogate losses of a reduction (`OnlineLearner.reduce`), it runs FTRL on
+surrogates that depend on its own plays, as the Online Newton Step does. -/
+noncomputable def regularizedLeader (K : Set X) (ψ : ℕ → X → ℝ) (x₀ : X) :
+    OnlineLearner C (X → ℝ) X where
+  play t h _ :=
+    if hx : ∃ x ∈ K, IsMinOn (fun y ↦ ψ t y + ∑ s, (h s).2 y) K x then hx.choose else x₀
+
+open Classical in
+/-- The play of the FTRL learner for arbitrary losses: a minimizer over `K` of the objective of the
+history when one exists, and `x₀` otherwise. -/
+lemma play_regularizedLeader (t : ℕ) (h : Fin t → C × (X → ℝ)) (c : C) :
+    (regularizedLeader K ψ x₀).play t h c =
+      if hx : ∃ x ∈ K, IsMinOn (fun y ↦ ψ t y + ∑ s, (h s).2 y) K x then hx.choose
+      else x₀ := (rfl)
+
+/-- The objective of the FTRL learner for arbitrary losses from the history of a run is the sum of
+the regularizer and of the past losses. -/
+private lemma regularizedLeader_objective_eq (ψ : ℕ → X → ℝ) (ℓ : ℕ → X → ℝ) (c : ℕ → C) (t : ℕ) :
+    (fun y ↦ ψ t y + ∑ s : Fin t, ((fun s : Fin t ↦ (c s, ℓ s)) s).2 y) =
+      fun y ↦ ψ t y + ∑ s ∈ range t, ℓ s y := by
+  funext y
+  rw [Fin.sum_univ_eq_sum_range (fun s ↦ ℓ s y) t]
+
+/-- When the objective `ψ t + ∑ s < t, ℓ s` has a minimizer over `K`, the play of round `t` of the
+FTRL learner for arbitrary losses is a point of `K` that minimizes it. -/
+theorem run_regularizedLeader_mem_and_isMinOn (c : ℕ → C) (ℓ : ℕ → X → ℝ) {t : ℕ}
+    (h : ∃ x ∈ K, IsMinOn (fun y ↦ ψ t y + ∑ s ∈ range t, ℓ s y) K x) :
+    (regularizedLeader K ψ x₀).run c ℓ t ∈ K ∧
+      IsMinOn (fun y ↦ ψ t y + ∑ s ∈ range t, ℓ s y) K ((regularizedLeader K ψ x₀).run c ℓ t) := by
+  rw [← regularizedLeader_objective_eq ψ ℓ c t] at h ⊢
+  simp only [run_def, play_regularizedLeader, h, dite_true]
+  exact h.choose_spec
+
+/-- When the objective `ψ t + ∑ s < t, ℓ s` has no minimizer over `K`, the play of round `t` of the
+FTRL learner for arbitrary losses is the default play `x₀`. -/
+theorem run_regularizedLeader_of_not_exists (c : ℕ → C) (ℓ : ℕ → X → ℝ) {t : ℕ}
+    (h : ¬ ∃ x ∈ K, IsMinOn (fun y ↦ ψ t y + ∑ s ∈ range t, ℓ s y) K x) :
+    (regularizedLeader K ψ x₀).run c ℓ t = x₀ := by
+  rw [← regularizedLeader_objective_eq ψ ℓ c t] at h
+  simp only [run_def, play_regularizedLeader, h, dite_false]
+
+/-- On a nonempty compact set `K` of a topological space, with a regularizer and past losses
+continuous on `K`, the play of round `t` of the FTRL learner for arbitrary losses is a point of `K`
+that minimizes `ψ t + ∑ s < t, ℓ s` over `K`. -/
+theorem run_regularizedLeader_mem_and_isMinOn_of_isCompact [TopologicalSpace X] (hK : IsCompact K)
+    (hK_ne : K.Nonempty) (c : ℕ → C) (ℓ : ℕ → X → ℝ) {t : ℕ} (hψ : ContinuousOn (ψ t) K)
+    (hℓ : ∀ s < t, ContinuousOn (ℓ s) K) :
+    (regularizedLeader K ψ x₀).run c ℓ t ∈ K ∧
+      IsMinOn (fun y ↦ ψ t y + ∑ s ∈ range t, ℓ s y) K ((regularizedLeader K ψ x₀).run c ℓ t) :=
+  run_regularizedLeader_mem_and_isMinOn c ℓ <| hK.exists_isMinOn hK_ne <|
+    hψ.add <| continuousOn_finsetSum _ fun s hs ↦ hℓ s (mem_range.mp hs)
+
+end ArbitraryLosses
 
 end OnlineLearner
 
