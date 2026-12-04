@@ -15,7 +15,8 @@ public import Mathlib.Analysis.SpecificLimits.Basic
 A real sequence `u` that stays within a fixed distance `c` of the linear sequence `n ↦ n w`
 satisfies `u n / n → w`. Numbers of pulls of bandit algorithms that track static proportions `w`
 up to a bounded error have this form, and so does the number `n / m` of complete blocks of `m`
-terms among the first `n`.
+terms among the first `n`. The largest perfect square `Nat.sqrt k ^ 2` below `k` satisfies
+`Nat.sqrt k ^ 2 / k → 1` too, though its distance to `k` is unbounded.
 
 ## Main statements
 
@@ -23,6 +24,7 @@ terms among the first `n`.
   `u n / n → w`.
 * `LMLExplore.tendsto_nat_div_div_atTop`: the number `n / m` of complete blocks of `m` among the
   first `n` natural numbers satisfies `(n / m) / n → 1 / m` (both sides are `0` when `m = 0`).
+* `LMLExplore.tendsto_sqrt_sq_div_atTop`: `Nat.sqrt k ^ 2 / k → 1`.
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
   they weight a countable mixture, for instance of e-variables.
 -/
@@ -65,6 +67,25 @@ theorem tendsto_nat_div_div_atTop {m : ℕ} :
     exact_mod_cast Nat.lt_div_mul_add (Nat.pos_of_ne_zero hm)
   rw [abs_le]
   constructor <;> linarith
+
+/-- The square `Nat.sqrt k ^ 2` of the integer square root of `k`, divided by `k`, tends to `1`:
+`k` lies between `Nat.sqrt k ^ 2` and `(Nat.sqrt k + 1) ^ 2`. -/
+theorem tendsto_sqrt_sq_div_atTop :
+    Tendsto (fun k : ℕ ↦ ((Nat.sqrt k ^ 2 : ℕ) : ℝ) / k) atTop (𝓝 1) := by
+  have hsqrt : Tendsto Nat.sqrt atTop atTop :=
+    tendsto_atTop_atTop.2 fun b ↦ ⟨b ^ 2, fun k hk ↦ Nat.le_sqrt'.2 hk⟩
+  have hlow : Tendsto (fun k : ℕ ↦ ((Nat.sqrt k : ℝ) / (Nat.sqrt k + 1)) ^ 2) atTop (𝓝 1) := by
+    simpa using ((tendsto_natCast_div_add_atTop (1 : ℝ)).comp hsqrt).pow 2
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds ?_ ?_
+  · filter_upwards [eventually_gt_atTop 0] with k hk
+    have hk' : (0 : ℝ) < k := by exact_mod_cast hk
+    have hlt : (k : ℝ) < ((Nat.sqrt k : ℝ) + 1) ^ 2 := by exact_mod_cast Nat.lt_succ_sqrt' k
+    rw [div_pow, div_le_div_iff₀ (by positivity) hk']
+    push_cast
+    nlinarith
+  · filter_upwards [eventually_gt_atTop 0] with k hk
+    rw [div_le_one (by exact_mod_cast hk)]
+    exact_mod_cast Nat.sqrt_le' k
 
 end LMLExplore
 

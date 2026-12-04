@@ -6,8 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.TimeMixture
 public import LMLExplore.EValues.EProcess.Basic
+public import LMLExplore.EValues.Null.PrefixBet
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.Probability.ProductMeasure
@@ -19,15 +22,12 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.StoppingTime
-import LMLExplore.EValues.BipolarRate.TimeMixture
 import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EVariable
-import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
-import LMLExplore.Probability.ProductMeasure.Blocks
 import Mathlib.Algebra.Order.Floor.Semifield
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
@@ -75,14 +75,30 @@ every probability measure `Q ∈ 𝒬`, under the i.i.d. law of `Q`, `τ α / lo
 (`ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`), so these tests are
 first-order optimal at every alternative of the class at once.
 
+The bets of a family (`ProbabilityTheory.familyBet`) serve beyond the rate: as soon as one member
+has a positive mean under `Q`, their time mixture tends to `∞` under the i.i.d. law of `Q`, and the
+bets themselves are below `2` with probabilities of finite sum. These are the steps from bounded
+scores to power-one tests in `LMLExplore.EValues.PowerOne.FiniteBlock`.
+
 ## Main definitions
 
 * `ProbabilityTheory.AttainsBipolarRate E S₁ 𝒬`: the process `E` attains the bipolar rate of the
   null `S₁` on the class `𝒬`; `ProbabilityTheory.attainsBipolarRate_iff` unfolds it, and
   `ProbabilityTheory.AttainsBipolarRate.mono` passes it to smaller classes.
+* `ProbabilityTheory.familyBet len g n`: the bet of `n` observations of a countable family `g` of
+  functions of blocks of `len i` observations, the mixture over `i`, with the weights
+  `2⁻¹ ^ (i + 1)`, of the products of `exp (g i)` over the complete blocks.
 
 ## Main statements
 
+* `ProbabilityTheory.isEVar_familyBet`: the bets of a family whose members exponentiate to
+  e-variables are e-variables for the sample nulls.
+* `ProbabilityTheory.ae_le_liminf_log_familyBet`: almost surely, the bets grow at least at the
+  normalized mean `(∫ g i ∂Q ^ len i) / len i` of each integrable member.
+* `ProbabilityTheory.ae_tendsto_timeMixture_familyBet_top`: the time mixture of the bets tends to
+  `∞` almost surely under the i.i.d. law of `Q` when a member has a positive mean under `Q`.
+* `ProbabilityTheory.tsum_measure_familyBet_lt_two_ne_top`: when a bounded member has a positive
+  mean under `Q`, the probabilities that the bets are below `2` have a finite sum.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
   every alternative of a class on which a countable family of block bets determines the rate.
@@ -187,16 +203,24 @@ end AttainsBipolarRate
 the mixture, with the weights `2⁻¹ ^ (i + 1)`, of the products of `exp (g i)` over the `n / len i`
 complete blocks of `len i` consecutive observations among the `n`, the block `j` being the
 observations `j * len i + l`, `l < len i` (`finProdFinEquiv`). -/
-private noncomputable def familyBet (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ) (n : ℕ)
+noncomputable def familyBet (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ) (n : ℕ)
     (x : Fin n → 𝓧) : ℝ≥0∞ :=
   ∑' i, 2⁻¹ ^ (i + 1) * ∏ j : Fin (n / len i), ENNReal.ofReal (Real.exp (g i fun l ↦
     x (Fin.castLE (Nat.div_mul_le_self n (len i)) (finProdFinEquiv (j, l)))))
 
 variable {len : ℕ → ℕ} {g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ}
 
+/-- The bet of `n` observations of the family, unfolded. -/
+theorem familyBet_def (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ) (n : ℕ)
+    (x : Fin n → 𝓧) :
+    familyBet len g n x = ∑' i, 2⁻¹ ^ (i + 1) * ∏ j : Fin (n / len i),
+      ENNReal.ofReal (Real.exp (g i fun l ↦
+        x (Fin.castLE (Nat.div_mul_le_self n (len i)) (finProdFinEquiv (j, l))))) :=
+  (rfl)
+
 /-- At the first `n` observations of a sequence, the bet of the family is the mixture of the
 products of `exp (g i)` over the first `n / len i` blocks of `len i` observations. -/
-private lemma familyBet_initSeg (n : ℕ) (ω : ℕ → 𝓧) :
+theorem familyBet_initSeg (n : ℕ) (ω : ℕ → 𝓧) :
     familyBet len g n (initSeg n ω) = ∑' i, 2⁻¹ ^ (i + 1) *
       seqBlockProd (len i) (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (n / len i) ω := by
   refine tsum_congr fun i ↦ ?_
@@ -209,17 +233,23 @@ private lemma familyBet_initSeg (n : ℕ) (ω : ℕ → 𝓧) :
     mul_comm]
 
 /-- The bet of the family is measurable if each `exp (g i)` is. -/
-private lemma measurable_familyBet
+theorem measurable_familyBet
     (hg : ∀ i, Measurable fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (n : ℕ) :
     Measurable (familyBet len g n) :=
   Measurable.tsum fun i ↦ (Finset.measurable_prod _ fun _ _ ↦
     (hg i).comp (measurable_pi_iff.2 fun _ ↦ measurable_pi_apply _)).const_mul _
 
-/-- **The bets of the family are e-variables.** For every `n`, the bet of `n` observations of the
-family is an e-variable for the `n`-sample null: at the first `n` observations, it is a mixture of
-products of e-variables over disjoint blocks, an e-variable for the i.i.d. null
-(`ProbabilityTheory.isEVar_seqBlockProd`). -/
-private lemma isEVar_familyBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+/-- The bet of the family is positive. -/
+theorem familyBet_pos (n : ℕ) (x : Fin n → 𝓧) : 0 < familyBet len g n x := by
+  rw [familyBet_def]
+  refine lt_of_lt_of_le ?_ (le_tsum _ 0)
+  refine ENNReal.mul_pos (by simp) (Finset.prod_ne_zero_iff.2 fun j _ ↦ ?_)
+  exact (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne'
+
+/-- **The bets of the family are e-variables.** If `S₁` is a null of probability measures and each
+`exp (g i)` is an e-variable for the `len i`-sample null, then for every `n` the bet of `n`
+observations of the family is an e-variable for the `n`-sample null. -/
+theorem isEVar_familyBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
     (n : ℕ) :
     IsEVar (familyBet len g n) (sampleNull S₁ n) := by
@@ -233,7 +263,7 @@ private lemma isEVar_familyBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
 /-- At the first `n` observations, the bet of the family is at least the exponential of the sum of
 `g i` over the first `n / len i` blocks of `len i` observations minus `(i + 1) log 2`, the
 logarithm of its weight. -/
-private lemma ofReal_exp_sum_sub_le_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
+theorem ofReal_exp_sum_sub_le_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
     ENNReal.ofReal (Real.exp (∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) -
       (i + 1) * Real.log 2)) ≤ familyBet len g n (initSeg n ω) := by
   rw [familyBet_initSeg]
@@ -252,7 +282,7 @@ private lemma ofReal_exp_sum_sub_le_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
 
 /-- At the first `n` observations, the logarithm of the bet of the family is at least the sum of
 `g i` over the first `n / len i` blocks of `len i` observations minus `(i + 1) log 2`. -/
-private lemma le_log_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
+theorem le_log_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
     ((∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) - (i + 1) * Real.log 2 : ℝ) :
       EReal) ≤ ENNReal.log (familyBet len g n (initSeg n ω)) := by
   rw [← ENNReal.log_ofReal_exp]
@@ -260,11 +290,11 @@ private lemma le_log_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
 
 /-! ### The growth of the bets of the family -/
 
-/-- **Growth of the bets of the family, almost surely.** Almost surely under the i.i.d. law of
-`Q`, `(1/n)` times the logarithm of the bet of the family at the first `n` observations has
-`liminf` at least the normalized mean `(∫ g i ∂Q ^ len i) / len i` of each member of the family,
-by the strong law of large numbers along the blocks. -/
-private lemma ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasure Q] (i : ℕ)
+/-- **Growth of the bets of the family, almost surely.** If the member `g i` is integrable under
+`Q ^ len i`, then almost surely under the i.i.d. law of `Q`, `(1/n)` times the logarithm of the bet
+of the family at the first `n` observations has `liminf` at least the normalized mean
+`(∫ g i ∂Q ^ len i) / len i` of that member. -/
+theorem ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasure Q] (i : ℕ)
     (hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
       (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) ≤
@@ -286,6 +316,71 @@ private lemma ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasur
     liminf_le_liminf (Eventually.of_forall fun n ↦ by
       rw [EReal.coe_div, EReal.coe_natCast]
       exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_log_familyBet i n ω))
+
+/-- **The time mixture of the bets tends to `∞`** almost surely under the i.i.d. law of `Q` as
+soon as a member `g i` of the family, on `len i ≥ 1` observations and integrable under `Q ^ len i`,
+has a positive mean. -/
+theorem ae_tendsto_timeMixture_familyBet_top (Q : Measure 𝓧) [IsProbabilityMeasure Q] {i : ℕ}
+    (hlen : 1 ≤ len i) (hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q))
+    (hpos : 0 < ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) :
+    ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+      Tendsto (fun n ↦ timeMixture (familyBet len g) n ω) atTop (𝓝 ∞) := by
+  filter_upwards [ae_le_liminf_log_familyBet Q i hint] with ω hω
+  refine ENNReal.tendsto_nhds_top_of_liminf_log_div_pos (lt_of_lt_of_le ?_
+    (hω.trans (liminf_log_div_le_liminf_log_timeMixture_div _ ω)))
+  exact EReal.coe_pos.2 (div_pos hpos (by exact_mod_cast hlen))
+
+/-- **The bets of the family are rarely small.** If a measurable bounded member `g i` of the
+family, on `len i ≥ 1` observations, has a positive mean under `Q ^ len i`, then under the i.i.d.
+law of `Q` the probabilities that the bet of the family at the first `n` observations is below `2`
+have a finite sum over `n`. -/
+theorem tsum_measure_familyBet_lt_two_ne_top (Q : Measure 𝓧) [IsProbabilityMeasure Q] {i : ℕ}
+    (hlen : 1 ≤ len i) (hg : Measurable (g i)) {B : ℝ} (hgB : ∀ x, |g i x| ≤ B)
+    (hpos : 0 < ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) :
+    ∑' n : ℕ, Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | familyBet len g n (initSeg n ω) < 2} ≠
+      ∞ := by
+  set μ := ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)
+  have hm0 : (0 : ℝ) < len i := by exact_mod_cast hlen
+  -- the sums of `g i` over the blocks are rarely below the line of slope `θ = μ / (2 len i)`
+  set θ := μ / (2 * len i) with hθ
+  have hθ0 : 0 < θ := by positivity
+  have hθμ : len i * θ < μ := by
+    have : len i * θ = μ / 2 := by
+      rw [hθ]
+      field_simp
+    linarith
+  have hsum := tsum_measure_sum_seqBlock_lt_mul_ne_top Q (Nat.one_le_iff_ne_zero.1 hlen) hg hgB
+    hθμ
+  -- beyond `n₀`, `n θ - (i + 1) log 2 ≥ log 2`, so a sum above the line makes the bet at least `2`
+  obtain ⟨n₀, hn₀⟩ := exists_nat_ge ((i + 2) * Real.log 2 / θ)
+  set P := Measure.infinitePi (fun _ : ℕ ↦ Q)
+  have hle (n : ℕ) : P {ω | familyBet len g n (initSeg n ω) < 2} ≤
+      (if n < n₀ then 1 else 0) +
+        P {ω | ∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) < n * θ} := by
+    by_cases hn : n < n₀
+    · simp only [hn, ite_true]
+      exact prob_le_one.trans le_self_add
+    simp only [hn, ite_false, zero_add]
+    refine measure_mono fun ω hω ↦ ?_
+    simp only [Set.mem_ofPred_eq] at hω ⊢
+    by_contra hge
+    rw [not_lt] at hge
+    refine (lt_irrefl (2 : ℝ≥0∞)) (hω.trans_le' ?_)
+    have h2 : (2 : ℝ≥0∞) = ENNReal.ofReal (Real.exp (Real.log 2)) := by
+      rw [Real.exp_log two_pos, ENNReal.ofReal_ofNat]
+    rw [h2]
+    refine le_trans (ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 ?_))
+      (ofReal_exp_sum_sub_le_familyBet i n ω)
+    have hnθ : (i + 2) * Real.log 2 ≤ n * θ := by
+      rw [div_le_iff₀ hθ0] at hn₀
+      exact hn₀.trans (by gcongr; exact_mod_cast not_lt.1 hn)
+    nlinarith
+  have hfin : ∑' n : ℕ, (if n < n₀ then (1 : ℝ≥0∞) else 0) ≠ ∞ := by
+    rw [tsum_eq_sum (s := Finset.range n₀) fun k hk ↦ by simpa using hk]
+    exact ENNReal.sum_ne_top.2 fun k _ ↦ by split_ifs <;> simp
+  refine ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨hfin, hsum⟩) ?_
+  rw [← CompleteLattice.summable.tsum_add CompleteLattice.summable]
+  exact CompleteLattice.summable.tsum_le_tsum hle CompleteLattice.summable
 
 /-- **Growth in expectation of the time mixture of the bets of the family.** Under the i.i.d. law
 of `Q`, `(1/n)` times the expected logarithm of the time mixture of the bets of the family at time

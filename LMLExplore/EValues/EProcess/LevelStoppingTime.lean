@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.SequentialTest
+public import TauCeti.Probability.Process.Filtration.Comp
 import LMLExplore.Probability.Process.Stopping
 
 /-!
@@ -50,6 +51,8 @@ null is a probability measure.
 * `ProbabilityTheory.isLevelStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`,
   such as `Filtration.piLT` and `Filtration.piLE`, `τ + 1` is a level-`α` sequential test for `𝒢`
   exactly when `τ` is one for `ℱ`.
+* `ProbabilityTheory.IsLevelStoppingTime.map`: a sequential test of a filtration sampled along a
+  monotone time map, read on the original clock, is a sequential test of the original filtration.
 * `ProbabilityTheory.isLevelStoppingTime_iff_isSequentialTest`: `τ` is a level-`α` sequential
   test exactly when the process `𝟙{τ ≤ n}` is one in the sense of `IsSequentialTest`.
 * `ProbabilityTheory.isSequentialTest_iff_isLevelStoppingTime_hittingAfter`: a `{0, 1}`-valued
@@ -111,6 +114,20 @@ theorem mono (hτ : IsLevelStoppingTime τ ℱ S α) (hαβ : α ≤ β) : IsLev
 theorem mono_filtration (hτ : IsLevelStoppingTime τ 𝒢 S α) (h𝒢ℱ : 𝒢 ≤ ℱ) :
     IsLevelStoppingTime τ ℱ S α :=
   ⟨fun n ↦ h𝒢ℱ n _ (hτ.isStoppingTime n), hτ.measure_lt_top_le⟩
+
+/-- **A sequential test on a sampled clock.** For a monotone time map `t`, a level-`α` sequential
+test `κ` of the sampled filtration `ℱ.comp ht`, whose time `k` is `ℱ (t k)`, read on the clock of
+`ℱ`, is a level-`α` sequential test of `ℱ`: it rejects on the same event. -/
+theorem map {t : ℕ → ℕ} (ht : Monotone t) {κ : Ω → WithTop ℕ}
+    (hκ : IsLevelStoppingTime κ (ℱ.comp ht) S α) :
+    IsLevelStoppingTime (fun ω ↦ (κ ω).map t) ℱ S α where
+  isStoppingTime := hκ.isStoppingTime.map ht
+  measure_lt_top_le P hP := by
+    have h_eq : {ω | (κ ω).map t < ⊤} = {ω | κ ω < ⊤} := by
+      ext ω
+      simp only [mem_ofPred_eq, lt_top_iff_ne_top, ne_eq, WithTop.map_eq_top_iff]
+    rw [h_eq]
+    exact hκ.measure_lt_top_le P hP
 
 /-- **Bonferroni's correction for sequential tests.** Rejecting as soon as one of two sequential
 tests of levels `α` and `β` rejects is a sequential test of level `α + β`. -/

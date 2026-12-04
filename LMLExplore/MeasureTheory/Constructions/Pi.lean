@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
@@ -72,6 +73,11 @@ a set that only depends on these coordinates is almost surely full or empty acco
 it contains `ω`.
 
 A function of the images of the coordinates under measurable maps to finite types is measurable.
+
+Under a product of probability measures, a function of the coordinates selected by an embedding of
+index types (a permutation, or the first `n` of `n + 1` coordinates) has the integral it has under
+the product of the selected factors, by Tau Ceti's
+`TauCeti.measurePreserving_pi_comp_embedding`.
 
 The product of `n` copies of the product of `k` copies of a σ-finite measure is the product of
 `n * k` copies, through the measurable equivalence `MeasurableEquiv.piFinProdFin` that lists the
@@ -145,6 +151,9 @@ in the same paper project.
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
 * `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
   of the products of `m` and of `n` copies of `μ` to the product of `m + n` copies.
+* `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
+  of the coordinates selected by an embedding `e` has the integral it has under the product of the
+  selected factors.
 * `MeasureTheory.measure_piFinAppend_image_prod`: the product of `m + n` copies of `μ` gives to the
   concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
 * `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
@@ -597,6 +606,15 @@ lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measur
   rw [h]
   exact (measurePreserving_piCongrLeft (fun _ ↦ μ) finSumFinEquiv).comp
     (measurePreserving_sumPiEquivProdPi_symm fun _ ↦ μ)
+
+/-- Under a product of probability measures, the integral of a function of the coordinates selected
+by an embedding `e` of index types is its integral under the product of the selected factors. -/
+theorem integral_pi_comp_embedding {ι κ α E : Type*} [Fintype ι] [Fintype κ] [MeasurableSpace α]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (μ : κ → Measure α) [∀ j, IsProbabilityMeasure (μ j)]
+    (e : ι ↪ κ) {g : (ι → α) → E} (hg : AEStronglyMeasurable g (Measure.pi fun i ↦ μ (e i))) :
+    ∫ x, g (fun i ↦ x (e i)) ∂Measure.pi μ = ∫ x, g x ∂Measure.pi fun i ↦ μ (e i) := by
+  have hmp := TauCeti.measurePreserving_pi_comp_embedding μ e
+  rw [← hmp.map_eq, integral_map hmp.measurable.aemeasurable (hmp.map_eq ▸ hg)]
 
 /-- The product of `m + n` copies of a σ-finite measure `μ` gives to the set of the concatenations
 of a point of `A` and of a point of `B` the product of the masses of `A` and `B`, for all sets `A`
