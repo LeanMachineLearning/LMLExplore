@@ -43,6 +43,9 @@ The extended integral of a finite sum is the sum of the extended integrals when 
 * `MeasureTheory.eintegral_log_le_of_forall_integral_truncLog_le`: under a probability measure, a
   bound `D` on the integrals of the truncated logarithms `ENNReal.truncLog k ((1 - ε) E + ε)`, for
   every level `k` and every `ε ∈ (0, 1)`, is a bound on the extended integral of `log E`.
+* `MeasureTheory.exists_lt_integral_truncLog_of_lt_eintegral_log`: under a probability measure,
+  if the extended integral of `log E` exceeds `a - log (1 - ε)`, then the integral of the truncated
+  logarithm `ENNReal.truncLog k ((1 - ε) E + ε)` exceeds `a` for some level `k`.
 * `MeasureTheory.integral_truncLog_le_of_eventually_eq`: **dominated convergence** for truncated
   logarithms of functions bounded below by `ε > 0`, when they are eventually equal to their limit.
 * `MeasureTheory.exists_integrable_truncLog_lt_integral`: if the extended integral of `log f`
@@ -159,6 +162,22 @@ theorem eintegral_min_log_le_integral_truncLog_sub {Ω : Type*} [MeasurableSpace
     rw [integral_sub hint (integrable_const _), integral_const]
     simp
 
+/-- **The expected logarithm from the truncated logarithms of one mixture.** Under a probability
+measure, if the extended integral of `log E` exceeds `a - log (1 - ε)`, for some `ε ∈ (0, 1)`,
+then for some level `k` the integral of the truncated logarithm `ENNReal.truncLog k` of the
+mixture `(1 - ε) E + ε` exceeds `a`. -/
+theorem exists_lt_integral_truncLog_of_lt_eintegral_log {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} [IsProbabilityMeasure μ] {E : Ω → ℝ≥0∞} (hE : Measurable E) {ε : ℝ}
+    (hε0 : 0 < ε) (hε1 : ε < 1) {a : ℝ}
+    (ha : ((a - Real.log (1 - ε) : ℝ) : EReal) < ∫ᵉ x, ENNReal.log (E x) ∂μ) :
+    ∃ k : ℕ, a < ∫ x, ENNReal.truncLog k (ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε) ∂μ := by
+  by_contra! h
+  refine ha.not_ge (eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hE) fun k ↦
+    (eintegral_min_log_le_integral_truncLog_sub hε0 hε1 k
+      (ENNReal.integrable_truncLog_comp hε0 ((measurable_const.mul hE).add measurable_const)
+        fun _ ↦ le_add_self)).trans ?_)
+  exact EReal.coe_le_coe_iff.2 (by linarith [h k])
+
 /-- **The expected logarithm from the mixtures.** Under a probability measure, if for every level
 `k` and every `ε ∈ (0, 1)` the integral of the truncated logarithm `ENNReal.truncLog k` of the
 mixture `(1 - ε) E + ε` is at most `D`, then the extended integral of `log E` is at most `D`:
@@ -168,12 +187,9 @@ theorem eintegral_log_le_of_forall_integral_truncLog_le {Ω : Type*} [Measurable
     (h : ∀ (k : ℕ) (ε : ℝ), 0 < ε → ε < 1 →
       ∫ x, ENNReal.truncLog k (ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε) ∂μ ≤ D) :
     ∫ᵉ x, ENNReal.log (E x) ∂μ ≤ D :=
-  eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hE) fun k ↦
-    EReal.le_of_forall_le_sub_log_one_sub fun ε hε0 hε1 ↦
-      (eintegral_min_log_le_integral_truncLog_sub hε0 hε1 k
-        (ENNReal.integrable_truncLog_comp hε0 ((measurable_const.mul hE).add measurable_const)
-          fun _ ↦ le_add_self)).trans
-        (EReal.coe_le_coe_iff.2 (by linarith [h k ε hε0 hε1]))
+  EReal.le_of_forall_le_sub_log_one_sub fun ε hε0 hε1 ↦ not_lt.1 fun hlt ↦
+    let ⟨k, hk⟩ := exists_lt_integral_truncLog_of_lt_eintegral_log hE hε0 hε1 hlt
+    (h k ε hε0 hε1).not_gt hk
 
 /-- **Dominated convergence for truncated logarithms.** Let `V k` be measurable functions bounded
 below by `ε > 0` which are, almost everywhere, eventually equal to `W`. Under a finite measure, a

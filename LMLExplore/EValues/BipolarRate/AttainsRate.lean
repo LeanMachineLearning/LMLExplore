@@ -24,7 +24,9 @@ import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EVariable
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
@@ -43,7 +45,8 @@ measure `Q ∈ 𝒬` (`ProbabilityTheory.AttainsBipolarRate`). No e-process for 
 faster at any alternative (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`).
 
 On any measurable space, these classes are characterized by countable families of block bets
-[EVR26, Note 55, Proposition 1]. The following are equivalent:
+[EVR26, Note 55, Proposition 1], and by the growth in expectation, as in conditions (iii) and (iv)
+of [Ram26, Theorem 3.23]. The following are equivalent:
 
 1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
    `𝒬`;
@@ -52,12 +55,18 @@ On any measurable space, these classes are characterized by countable families o
    probability measure `Q ∈ 𝒬`;
 3. countably many bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with
    `exp (g i)` an e-variable for the `len i`-sample null, have
-   `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`.
+   `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`;
+4. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
+   `𝒬`, and `(1/n) 𝔼[log (E n)]` tends to `bipolarRate Q S₁` under the i.i.d. law of every
+   probability measure `Q ∈ 𝒬`;
+5. some `n`-sample e-variables `M n`, `n ≥ 1`, have
+   `bipolarRate Q S₁ ≤ limsup (1/n) 𝔼[log (M n)]` under `Q ^ n` for every probability measure
+   `Q ∈ 𝒬`.
 
 The value at time `n` of an e-process is an `n`-sample e-variable, which gives `1 → 2`. From `2`
 to `3`, the bets `log (1/2 + min (M n) (exp (n ^ 2)) / 2)` of `n` observations are bounded and the
 logarithms of e-variables, and Fatou's lemma turns the almost sure growth of `M n` into the growth
-of their means. From `3` to `1`, a family with only `bipolarRate Q S₁ ≤ ⨆ i, …` (the other
+of their means. From `3` to `4`, a family with only `bipolarRate Q S₁ ≤ ⨆ i, …` (the other
 inequality holds for every such family, `ProbabilityTheory.integral_div_le_bipolarRate`) gives one
 e-process for the i.i.d. null, nondecreasing in time, whose supremum over time is an e-variable for
 the i.i.d. null, and which grows at the rate of every probability measure `Q ∈ 𝒬`, almost surely
@@ -65,7 +74,12 @@ and in expectation. The domination by an s-finite measure in
 `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_bipolarRate`, which is derived from this
 construction, serves only to build such a family
 (`ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate`). Every countable class is one on which
-the rate is attained, with no countable generation and no dominating measure.
+the rate is attained, with no countable generation and no dominating measure. From `4` to `5`,
+take the values of the e-process as `n`-sample e-variables. From `5` to `3`, the bets of `n`
+observations are the logarithms of `(M n + 1) / 2`, truncated above at every level `k ∈ ℕ`: they
+are bounded and the logarithms of e-variables, and their normalized means have supremum at least
+`limsup (1/n) 𝔼[log (M n)]` at every probability measure, in or out of `𝒬`
+(`ProbabilityTheory.exists_limsup_eintegral_log_div_le_iSup_integral_div`).
 
 The tests that threshold the e-process built from a family are at the rate too [EVR26, Notes 13
 and 55]. The first time `τ α` at which it reaches `α⁻¹` is a sequential test of level `α`, and for
@@ -89,7 +103,10 @@ first-order optimal at every alternative of the class at once.
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
-* `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the three equivalent conditions.
+* `ProbabilityTheory.exists_limsup_eintegral_log_div_le_iSup_integral_div`: countably many
+  bounded block bets have normalized means whose supremum bounds the `limsup` of
+  `(1/n) 𝔼[log (M n)]` for `n`-sample e-variables `M n`, at every probability measure.
+* `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the five equivalent conditions.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_countable`: one e-process attains the
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
   at each of its probability measures
@@ -128,7 +145,10 @@ probability measures only. The statements, and the proof of `2 → 3`, are adapt
 `EValuesResearch/Results/UndominatedClasses.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore; there the e-process from a
 family is the mixture of block bets of `EValuesResearch/Results/UniversalTests.lean`, and here it
-is the time mixture.
+is the time mixture. The conditions `4` and `5`, and the proof of `5 → 3`, are adapted from
+`Ramdas2026Complete/Ram2026/Theorem3_23.lean` (`exists_isBoundedBet_growthRate_le_iSup`, commit
+`14042ee`) in the paper project `RemyDegenne/Ramdas2026Complete`, for `n`-sample e-variables and
+the `limsup` in place of an e-process and the `liminf`.
 
 ## References
 
@@ -137,6 +157,8 @@ is the time mixture.
   refereed by AI agents: Note 13, *One e-process at the bipolar rate for every dominated
   alternative*, and Note 55, *Classes that are not dominated: attaining the rate and `D*` with one
   procedure*, Proposition 1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -844,6 +866,84 @@ private lemma bipolarRate_le_iSup_integral_truncBet_div (Q : Measure 𝓧) [IsPr
   have hint (i : ℕ) := integral_truncBet_initSeg Q (hM _ i.succ_ne_zero)
   simpa only [integral_div, hint] using h
 
+/-! ### From expected growth to bounded block bets
+
+The bets of `n + 1` observations are the logarithms of the mixtures `(M (n + 1) + 1) / 2`,
+truncated above at every level `k ∈ ℕ`. Mixing with the constant `1` costs at most `log 2`, which
+vanishes per observation, and the truncation levels recover the expected logarithm of
+`M (n + 1)` by monotone convergence. -/
+
+/-- **Bounded block bets dominate the expected growth** [Ram26, proof of Theorem 3.23,
+(iv) ⇒ (ii)]. Let `M n`, `n ≥ 1`, be `n`-sample e-variables for a null `S₁` of measures of mass at
+most one. There are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with
+`exp (g i)` an e-variable for the `len i`-sample null, such that for every probability measure
+`Q`, the `limsup` of `(1/n) 𝔼[log (M n)]` under `Q ^ n` is at most
+`⨆ i, (∫ g i ∂Q ^ len i) / len i`. -/
+theorem exists_limsup_eintegral_log_div_le_iSup_integral_div (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1)
+    (hM : ∀ n ≠ 0, IsEVar (M n) (sampleNull S₁ n)) :
+    ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+      (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+      (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
+        limsup (fun n : ℕ ↦
+            (∫ᵉ x, ENNReal.log (M n x) ∂Measure.pi (fun _ : Fin n ↦ Q)) / (n : EReal)) atTop ≤
+          ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  -- the bets `truncLog k ((M (n + 1) + 1) / 2)` of `n + 1` observations, indexed by `p = (n, k)`
+  set h : (p : ℕ × ℕ) → (Fin (p.1 + 1) → 𝓧) → ℝ := fun p x ↦
+    ENNReal.truncLog p.2 (ENNReal.ofReal (1 - 2⁻¹) * M (p.1 + 1) x + ENNReal.ofReal 2⁻¹)
+  have hMm (n : ℕ) : Measurable (M (n + 1)) := (hM _ n.succ_ne_zero).measurable
+  refine ⟨fun i ↦ (Nat.unpair i).1 + 1, fun i ↦ h (Nat.unpair i), fun i ↦ Nat.le_add_left 1 _,
+    fun i ↦ (ENNReal.measurable_truncLog _).comp ((measurable_const.mul (hMm _)).add
+      measurable_const), fun i ↦ ⟨_, fun x ↦ ENNReal.abs_truncLog_le (by norm_num) le_add_self⟩,
+    fun i ↦ (hM _ (Nat.succ_ne_zero _)).ofReal_exp_truncLog
+      (measure_univ_le_one_of_mem_sampleNull hS₁ _) (by norm_num) (by norm_num) _, fun Q _ ↦ ?_⟩
+  set T : ℕ × ℕ → EReal := fun p ↦ (((∫ x, h p x ∂Measure.pi (fun _ : Fin (p.1 + 1) ↦ Q)) /
+    (p.1 + 1 : ℕ) : ℝ) : EReal)
+  refine (le_of_forall_lt fun z hz ↦ ?_).trans_eq (Nat.surjective_unpair.iSup_comp T).symm
+  induction z using EReal.rec with
+  | bot => exact (EReal.bot_lt_coe _).trans_le (le_iSup T (0, 0))
+  | top => exact absurd hz (not_lt.2 le_top)
+  | coe y =>
+  -- `y < y' < (1/n) 𝔼[log (M n)]` for infinitely many `n`, among which `n = n' + 1` with
+  -- `log 2 < (y' - y) n`
+  obtain ⟨y', hyy', hy'⟩ := EReal.lt_iff_exists_real_btwn.1 hz
+  rw [EReal.coe_lt_coe_iff] at hyy'
+  obtain ⟨n, hn, hnN⟩ := ((frequently_lt_of_lt_limsup (by isBoundedDefault) hy').and_eventually
+    (eventually_gt_atTop ⌈Real.log 2 / (y' - y)⌉₊)).exists
+  obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := Nat.exists_eq_add_one.2 (by omega)
+  have hlog2 : Real.log 2 < (y' - y) * (n' + 1) := by
+    have h1 : Real.log 2 / (y' - y) < n' + 1 := by
+      exact_mod_cast (Nat.le_ceil (Real.log 2 / (y' - y))).trans_lt (Nat.cast_lt.2 hnN)
+    rwa [div_lt_iff₀ (by linarith), mul_comm] at h1
+  rw [EReal.lt_div_iff (by exact_mod_cast n'.succ_pos) (EReal.natCast_ne_top _)] at hn
+  -- a truncation level `k` at which the bet of `n' + 1` observations has mean above `y (n' + 1)`
+  have hlt : ((y * (n' + 1) - Real.log (1 - 2⁻¹) : ℝ) : EReal) <
+      ∫ᵉ x, ENNReal.log (M (n' + 1) x) ∂Measure.pi (fun _ : Fin (n' + 1) ↦ Q) := by
+    refine lt_of_le_of_lt ?_ hn
+    rw [show (1 : ℝ) - 2⁻¹ = 2⁻¹ by norm_num, Real.log_inv, ← EReal.coe_natCast,
+      ← EReal.coe_mul, EReal.coe_le_coe_iff]
+    push_cast
+    nlinarith
+  obtain ⟨k, hk⟩ := exists_lt_integral_truncLog_of_lt_eintegral_log (hMm n') (by norm_num)
+    (by norm_num) hlt
+  refine lt_of_lt_of_le ?_ (le_iSup T (n', k))
+  exact EReal.coe_lt_coe_iff.2 ((lt_div_iff₀ (by exact_mod_cast n'.succ_pos)).2
+    (by exact_mod_cast hk))
+
+/-- A family of bounded block bets whose normalized means have supremum at least the bipolar rate
+at `Q` determines it: every member has normalized mean at most the rate. -/
+private lemma iSup_integral_div_eq_bipolarRate {len : ℕ → ℕ}
+    {g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ} (hlen : ∀ i, 1 ≤ len i) (hgm : ∀ i, Measurable (g i))
+    (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C)
+    (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hle : bipolarRate Q S₁ ≤
+      ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)) :
+    ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) =
+      bipolarRate Q S₁ :=
+  le_antisymm (iSup_le fun i ↦ integral_div_le_bipolarRate (Nat.one_le_iff_ne_zero.1 (hlen i))
+    (LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _) (hge i)) hle
+
 /-! ### The classes on which the rate is attained -/
 
 /-- **The classes on which one e-process attains the rate** [EVR26, Note 55, Proposition 1]. Let
@@ -857,8 +957,17 @@ The following are equivalent:
    of `(1/n) log (M n (X₁, …, Xₙ))`;
 3. there are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with
    `exp (g i)` an e-variable for the `len i`-sample null, such that
-   `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`.
--/
+   `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`;
+4. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the bipolar
+   rate on `𝒬` and, for every probability measure `Q ∈ 𝒬`, `(1/n) 𝔼[log (E n)]` tends to
+   `bipolarRate Q S₁` under the i.i.d. law of `Q`;
+5. there are `n`-sample e-variables `M n`, `n ≥ 1`, such that for every probability measure
+   `Q ∈ 𝒬`, `bipolarRate Q S₁` is at most the `limsup` of `(1/n) 𝔼[log (M n)]` under `Q ^ n`.
+
+The fourth condition is condition (iii) of [Ram26, Theorem 3.23] without its requirements that
+`E` be at least `1/2` and finite. Condition (iv) there, an e-process with
+`bipolarRate Q S₁ ≤ liminf (1/n) 𝔼[log (E n)]` at every probability measure `Q ∈ 𝒬`, lies between
+the fourth and the fifth. -/
 theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (𝒬 : Set (Measure 𝓧)) :
     List.TFAE [
@@ -875,7 +984,18 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
         (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
         ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
           ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) =
-            bipolarRate Q S₁] := by
+            bipolarRate Q S₁,
+      ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+          AttainsBipolarRate E S₁ 𝒬 ∧
+          ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+            Tendsto (fun n : ℕ ↦
+                (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
+              atTop (𝓝 (bipolarRate Q S₁)),
+      ∃ M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞, (∀ n ≠ 0, IsEVar (M n) (sampleNull S₁ n)) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          bipolarRate Q S₁ ≤ limsup (fun n : ℕ ↦
+            (∫ᵉ x, ENNReal.log (M n x) ∂Measure.pi (fun _ : Fin n ↦ Q)) / (n : EReal)) atTop] := by
   tfae_have 1 → 2 := by
     rintro ⟨E, hE, hatt⟩
     choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
@@ -890,24 +1010,41 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     rintro ⟨M, hM, hlim⟩
     have hMm (i : ℕ) : Measurable (M (i + 1)) := (hM _ i.succ_ne_zero).measurable
     have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
+    have hge (i : ℕ) := isEVar_truncBet hS₁' (hM _ i.succ_ne_zero)
     refine ⟨fun i ↦ i + 1, truncBet M, fun i ↦ Nat.le_add_left 1 i,
-      fun i ↦ measurable_truncBet (hMm i), fun i ↦ ⟨_, abs_truncBet_le i⟩,
-      fun i ↦ isEVar_truncBet hS₁' (hM _ i.succ_ne_zero), fun Q _ hQ ↦
-        le_antisymm (iSup_le fun i ↦ ?_)
+      fun i ↦ measurable_truncBet (hMm i), fun i ↦ ⟨_, abs_truncBet_le i⟩, hge, fun Q _ hQ ↦
+        iSup_integral_div_eq_bipolarRate (fun i ↦ Nat.le_add_left 1 i)
+          (fun i ↦ measurable_truncBet (hMm i)) (fun i ↦ ⟨_, abs_truncBet_le i⟩) hge Q
           (bipolarRate_le_iSup_integral_truncBet_div Q (fun n hn ↦ (hM n hn).measurable)
             (hlim Q hQ))⟩
-    exact integral_div_le_bipolarRate i.succ_ne_zero
-      (.of_bound (measurable_truncBet (hMm i)).aestronglyMeasurable _
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using abs_truncBet_le i x))
-      (isEVar_truncBet hS₁' (hM _ i.succ_ne_zero))
-  tfae_have 3 → 1 := by
+  tfae_have 3 → 4 := by
     rintro ⟨len, g, -, hgm, hgb, hge, hsup⟩
     choose C hC using hgb
-    obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬) hS₁
-      hge (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x))
+    obtain ⟨E, hE, -, -, hatt, hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬)
+      hS₁ hge (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
-    exact ⟨E, hE, hatt⟩
+    exact ⟨E, hE, hatt, hexp⟩
+  tfae_have 4 → 1 := fun ⟨E, hE, hatt, _⟩ ↦ ⟨E, hE, hatt⟩
+  tfae_have 4 → 5 := by
+    rintro ⟨E, hE, -, hexp⟩
+    choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
+    refine ⟨G, fun n _ ↦ hG n, fun Q _ hQ ↦ ?_⟩
+    have h (n : ℕ) : ∫ᵉ x, ENNReal.log (G n x) ∂Measure.pi (fun _ : Fin n ↦ Q) =
+        ∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+      rw [← (measurePreserving_initSeg Q n).map_eq,
+        eintegral_map (f := fun x ↦ ENNReal.log (G n x))
+          (ENNReal.measurable_log.comp (hG n).measurable) (measurable_initSeg n),
+        hEG n]
+      simp only [Function.comp_apply]
+    simp_rw [h]
+    exact (hexp Q hQ).limsup_eq.ge
+  tfae_have 5 → 3 := by
+    rintro ⟨M, hM, hlim⟩
+    obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+      exists_limsup_eintegral_log_div_le_iSup_integral_div
+        (fun P hP ↦ (hS₁ P hP).measure_univ.le) hM
+    exact ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦
+      iSup_integral_div_eq_bipolarRate hlen hgm hgb hge Q ((hlim Q hQ).trans (hle Q))⟩
   tfae_finish
 
 /-! ### Countable classes -/
