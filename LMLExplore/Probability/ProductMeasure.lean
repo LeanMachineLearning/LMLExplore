@@ -539,26 +539,9 @@ lemma setIntegral_comp_eval_succ (μ : (n : ℕ) → Measure (X n))
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :
     ∫ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ) =
       (Measure.infinitePi μ).real s * ∫ x, f x ∂μ (n + 1) := by
-  have hs' : MeasurableSet s := Filtration.le _ n _ hs
-  have h1 : Measurable[Filtration.piLE (X := X) n] (s.indicator (1 : (Π n, X n) → ℝ)) :=
-    Measurable.indicator (m := Filtration.piLE (X := X) n) measurable_const hs
   have hmap := (measurePreserving_eval_infinitePi μ (n + 1)).map_eq
-  have hind : s.indicator (1 : (Π n, X n) → ℝ) ⟂ᵢ[Measure.infinitePi μ] fun ω ↦ ω (n + 1) :=
-    (IndepFun_iff_Indep _ _ _).2 <| indep_of_indep_of_le_left
-      (indep_piLE_comap_eval_succ μ n) h1.comap_le
-  calc ∫ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ)
-      = ∫ ω, id (s.indicator 1 ω) * f (ω (n + 1)) ∂(Measure.infinitePi μ) := by
-        rw [← integral_indicator hs']
-        congr 1 with ω
-        by_cases h : ω ∈ s <;> simp [h]
-    _ = (∫ ω, id (s.indicator 1 ω) ∂(Measure.infinitePi μ)) *
-          ∫ ω, f (ω (n + 1)) ∂(Measure.infinitePi μ) :=
-        hind.integral_fun_comp_mul_comp
-          (h1.mono (Filtration.le _ n) le_rfl).aemeasurable
-          (measurable_pi_apply _).aemeasurable aestronglyMeasurable_id (hmap ▸ hf)
-    _ = (Measure.infinitePi μ).real s * ∫ x, f x ∂μ (n + 1) := by
-        simp only [id_eq]
-        rw [integral_indicator_one hs', ← hmap,
-          integral_map (measurable_pi_apply _).aemeasurable (hmap ▸ hf)]
+  rw [(indep_piLE_comap_eval_succ μ n).setIntegral_eq_mul (Filtration.le _ n)
+    (measurable_pi_apply _).aemeasurable hs (hmap ▸ hf), ← hmap,
+    integral_map (measurable_pi_apply _).aemeasurable (hmap ▸ hf)]
 
 end ProbabilityTheory

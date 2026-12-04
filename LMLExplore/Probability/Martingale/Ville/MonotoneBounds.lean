@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Martingale.Ville.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Topology.Algebra.InfiniteSum.Real
 import Mathlib.Probability.Distributions.Bernoulli
 
 /-!
@@ -38,6 +39,8 @@ time `n`.
 
 * `ProbabilityTheory.hasProd_floorHuggerSurvival`: the product converges to
   `floorHuggerSurvival f g n`.
+* `ProbabilityTheory.floorHuggerSurvival_const`: for a constant lower bound `c` and
+  `g t + c ≠ 0` for `t > n`, `floorHuggerSurvival (fun _ ↦ c) g n = 1`.
 * `ProbabilityTheory.floorHuggerSurvival_eq_mul`: `floorHuggerSurvival f g n` is the factor of
   time `n` times `floorHuggerSurvival f g (n + 1)`; `floorHuggerSurvival_nonneg` and
   `floorHuggerSurvival_le_one`: it lies in `[0, 1]`.
@@ -89,6 +92,13 @@ lemma floorHuggerSurvival_def (f g : ℕ → ℝ) (n : ℕ) :
       ∏' t, (g (t + n + 1) + f (t + n)) / (g (t + n + 1) + f (t + n + 1)) :=
   (rfl)
 
+/-- For a constant lower bound `c`, `floorHuggerSurvival (fun _ ↦ c) g n = 1` as soon as
+`g t + c ≠ 0` for every `t > n`. -/
+theorem floorHuggerSurvival_const (c : ℝ) {g : ℕ → ℝ} {n : ℕ} (hg : ∀ t, n < t → g t + c ≠ 0) :
+    floorHuggerSurvival (fun _ ↦ c) g n = 1 := by
+  rw [floorHuggerSurvival_def]
+  exact (tprod_congr fun t ↦ div_self (hg (t + n + 1) (by omega))).trans tprod_one
+
 /-- For nondecreasing `f` and `g` with `0 < g 0 + f 0`, every `g i + f j` is positive. -/
 private lemma add_pos_of_monotone (hf : Monotone f) (hg : Monotone g) (h0 : 0 < g 0 + f 0)
     (i j : ℕ) : 0 < g i + f j :=
@@ -109,14 +119,9 @@ private lemma factor_le_one (hf : Monotone f) (hg : Monotone g) (h0 : 0 < g 0 + 
 theorem hasProd_floorHuggerSurvival (hf : Monotone f) (hg : Monotone g) (h0 : 0 < g 0 + f 0)
     (n : ℕ) :
     HasProd (fun t ↦ (g (t + n + 1) + f (t + n)) / (g (t + n + 1) + f (t + n + 1)))
-      (floorHuggerSurvival f g n) := by
-  have h : Multipliable fun t ↦ (g (t + n + 1) + f (t + n)) / (g (t + n + 1) + f (t + n + 1)) :=
-    ⟨_, tendsto_atTop_ciInf (prod_anti_set_of_le_one₀ (fun t ↦ factor_nonneg hf hg h0 (t + n))
-      fun t ↦ factor_le_one hf hg h0 (t + n))
-      ⟨0, by
-        rintro _ ⟨s, rfl⟩
-        exact prod_nonneg fun t _ ↦ factor_nonneg hf hg h0 (t + n)⟩⟩
-  exact h.hasProd
+      (floorHuggerSurvival f g n) :=
+  (Real.multipliable_of_nonneg_of_le_one (fun t ↦ factor_nonneg hf hg h0 (t + n))
+    fun t ↦ factor_le_one hf hg h0 (t + n)).hasProd
 
 /-- `floorHuggerSurvival f g n` is nonnegative. -/
 theorem floorHuggerSurvival_nonneg (hf : Monotone f) (hg : Monotone g) (h0 : 0 < g 0 + f 0)
