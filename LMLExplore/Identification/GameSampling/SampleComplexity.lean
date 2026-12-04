@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.GameSampling.Basic
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.Data.Nat.Cast.Order.Ring
 import LMLExplore.SequentialLearning.Pigeonhole
 
@@ -54,6 +55,9 @@ its estimates, confidence intervals, exploration bonuses and candidate answers.
   between the means of an admissible model and this model, then the alternatives to an answer
   whose game has a value at least `v ≥ 0` are separated from the model by `v² / (4 σ² L²)` on the
   set `I a` of some arm `a`.
+* `LMLExplore.Identification.isLittleO_optimismSlack`,
+  `LMLExplore.Identification.isLittleO_gameSlack`: the slacks are `o(n)` for exploration bonuses
+  `F n / N_a` with `F n = o(√n)`.
 * `GameSamplingRule.IsOptimistic.optimisticGain_le`: the optimistic gains exceed the expected
   divergences at the estimates by at most the confidence widths [DKM19, Lemma 15].
 * `GameSamplingRule.IsOptimistic.mul_card_filter_cand_ne_le`: the number of rounds whose candidate
@@ -242,6 +246,38 @@ lemma gameSlack_nonneg (K n : ℕ) (σ2 L : ℝ≥0) {D F : ℝ} (hD : 0 ≤ D) 
   have h3 := optimismSlack_nonneg K n σ2 L hD hF
   rw [gameSlack_def]
   positivity
+
+section Asymptotics
+
+open Filter Asymptotics
+
+/-- The slack of the optimistic gains is `o(n)` for exploration bonuses `F n / N_a` with
+`F n = o(√n)`. -/
+theorem isLittleO_optimismSlack (K : ℕ) (σ2 L : ℝ≥0) (D : ℝ) {F : ℕ → ℝ}
+    (hF : F =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
+    (fun n ↦ optimismSlack K n σ2 L D (F n)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+  simpa only [optimismSlack_def] using isLittleO_trackingSlack K hF
+    (Real.isLittleO_mul_sqrt_mul_sqrt_natCast (hF.trans Real.isLittleO_sqrt_natCast_natCast) _ _) D
+
+/-- The slack of the generalized likelihood ratio of the correct answer is `o(n)` for exploration
+bonuses `F n / N_a` with `F n = o(√n)`. -/
+theorem isLittleO_gameSlack (K : ℕ) (σ2 L : ℝ≥0) (D : ℝ) {F : ℕ → ℝ}
+    (hF : F =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
+    (fun n ↦ gameSlack K n σ2 L D (F n)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+  have hv := Real.isLittleO_mul_sqrt_mul_sqrt_natCast
+    (hF.trans Real.isLittleO_sqrt_natCast_natCast) L (2 * σ2)
+  have h1 : (fun n ↦ L * √(2 * σ2 * F n) * √(K * n : ℝ)) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+    have hsq : (fun n : ℕ ↦ √(n : ℝ) * (√K * √(n : ℝ))) = fun n : ℕ ↦ √K * (n : ℝ) := by
+      ext n
+      rw [mul_left_comm, Real.mul_self_sqrt n.cast_nonneg]
+    simp_rw [Real.sqrt_mul K.cast_nonneg]
+    refine (hv.mul_isBigO (isBigO_refl (fun n : ℕ ↦ √K * √(n : ℝ)) atTop)).trans_isBigO ?_
+    rw [hsq]
+    exact (isBigO_refl _ _).const_mul_left _
+  simpa only [gameSlack_def] using ((h1.add (Real.isLittleO_const_natCast _)).add
+    (isLittleO_trackingSlack K (isLittleO_zero _ _) hv _)).add (isLittleO_optimismSlack K σ2 L D hF)
+
+end Asymptotics
 
 namespace GameSamplingRule
 

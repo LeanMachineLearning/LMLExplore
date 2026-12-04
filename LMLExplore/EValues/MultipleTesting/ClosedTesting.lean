@@ -40,8 +40,10 @@ products of e-values. For statistics that grow when a member of a set is exchang
 larger value, as the means do, the infimum over the sets containing `i` may be restricted to `i`
 together with any set of hypotheses with the smallest values (VW21, Algorithm 1). For products, the
 adjusted e-value of `i` is `E i * ∏ j ≠ i, min (E j) 1`, and the products are family-wise valid
-when the e-variables of the true nulls are independent, as is the output `(∏ j, min (E j) 1) * E i`
-of [VW21, Algorithm 2] [VW21, Theorem 5.1].
+when the e-variables of the true nulls are sequential, each a conditional e-variable given those of
+the earlier true nulls for a linear order on the hypotheses, as is the output
+`(∏ j, min (E j) 1) * E i` of [VW21, Algorithm 2] [VW21, Theorem 5.1]. Independent e-variables are
+sequential for every linear order.
 
 Finally, the discovery e-values `discoveryEValue e R j = ⨅ {e S | #(R \ S) ≤ j}` of [VW23, §6]
 bound the number of true discoveries in every rejection set `R` simultaneously: with probability
@@ -77,13 +79,22 @@ nulls. The adjusted e-value of `i` is the discovery e-value of `{i}` at `0`.
   [HL25, Theorem 2.5].
 * `ProbabilityTheory.adjustedEValue_eq_iInf_of_exchange`,
   `ProbabilityTheory.adjustedEValue_meanECollection`: the reduction of [VW21, Algorithm 1].
-* `ProbabilityTheory.adjustedEValue_prod`, `ProbabilityTheory.isFamilyWiseValid_prod_min_mul`:
-  the adjusted products and [VW21, Algorithm 2, Theorem 5.1].
+* `ProbabilityTheory.adjustedEValue_prod`: the adjusted products [VW21, §5].
+* `ProbabilityTheory.isFamilyWiseValid_prod_min_mul_of_isCondEVar`: the output of Algorithm 2 is
+  family-wise valid for sequential e-variables [VW21, Theorem 5.1].
+* `ProbabilityTheory.isCondEVar_of_iIndepFun_trueNulls`: independent e-variables are sequential.
 * `ProbabilityTheory.discoveryEValue_antitone`, `ProbabilityTheory.discoveryEValue_mono`,
   `ProbabilityTheory.discoveryEValue_add_card_sdiff_le`: [VW23, Proposition 6.3].
 * `ProbabilityTheory.measure_exists_inv_le_discoveryEValue_le`,
   `ProbabilityTheory.IsECollection.measure_exists_inv_le_discoveryEValue_le`: the true-discovery
   bounds of [VW23, §6].
+
+## Implementation notes
+
+`ProbabilityTheory.isCondEVar_of_iIndepFun_trueNulls` and the family-wise validity of the products
+of sequential e-variables are adapted from
+`Vovk2021EValues/ForLMLExplore/EValues/MultipleTesting/ClosedTesting.lean` in
+`RemyDegenne/Vovk2021EValues` at commit `7edfe3191ce5e7bf5c83cc3b565adda73084a0f8`.
 
 ## References
 
@@ -436,37 +447,92 @@ theorem adjustedEValue_prod [DecidableEq ι] (E : ι → Ω → ℝ≥0∞) (k :
             fun _ _ _ ↦ min_le_right _ _
       _ ≤ ∏ j ∈ S.erase k, E j ω := prod_le_prod fun _ _ ↦ min_le_left _ _
 
-/-- **Adjusted products are family-wise valid** [VW21, §5, Theorem 5.1]: if each `E i` is an
+/-- The output `(∏ j, min (E j) 1) * E k` of Algorithm 2 of [VW21] is at most the adjusted
+product `E k * ∏ j ≠ k, min (E j) 1`. -/
+theorem prod_min_mul_le_adjustedEValue_prod (E : ι → Ω → ℝ≥0∞) (k : ι) (ω : Ω) :
+    (∏ j, min (E j ω) 1) * E k ω ≤ adjustedEValue (fun S ω ↦ ∏ i ∈ S, E i ω) k ω := by
+  classical
+  rw [adjustedEValue_prod, mul_comm]
+  exact mul_le_mul' le_rfl
+    (prod_le_prod_of_subset_of_le_one (erase_subset k univ) fun _ _ _ ↦ min_le_right _ _)
+
+/-- **Independent e-variables are sequential**: if each `E i` is an e-variable for `H i` and the
+e-variables of the true nulls of `P` are independent under `P`, then each of them is a conditional
+e-variable under `P` given those of the earlier true nulls. -/
+theorem isCondEVar_of_iIndepFun_trueNulls [LinearOrder ι] (hE : ∀ i, IsEVar (E i) (H i))
+    {P : Measure Ω} (hind : iIndepFun (fun i : trueNulls H P ↦ E i) P) {k : ι}
+    (hk : k ∈ trueNulls H P) :
+    IsCondEVar (E k)
+      (⨆ j ∈ trueNulls H P, ⨆ (_ : j < k), MeasurableSpace.comap (E j) inferInstance) {P} := by
+  have hle (i : trueNulls H P) : MeasurableSpace.comap (E i) inferInstance ≤ mΩ :=
+    (hE i).measurable.comap_le
+  -- `E k` is independent of the e-variables of the true nulls before `k`
+  have h := indep_iSup_of_disjoint hle hind.iIndep
+    (S := {⟨k, hk⟩}) (T := {j | (j : ι) < k}) (by simp)
+  refine ((hE k).anti_set (Set.singleton_subset_iff.2 (mem_trueNulls.1 hk))).isCondEVar_of_indep
+    (iSup₂_le fun j _ ↦ iSup_le fun _ ↦ (hE j).measurable.comap_le) fun Q hQ ↦ ?_
+  rw [Set.mem_singleton_iff.1 hQ]
+  refine indep_of_indep_of_le_right (indep_of_indep_of_le_left h ?_) ?_
+  · exact le_iSup₂_of_le (⟨k, hk⟩ : trueNulls H P) (Set.mem_singleton _) le_rfl
+  · exact iSup₂_le fun j hj ↦ iSup_le fun hjk ↦
+      le_iSup₂_of_le (⟨j, hj⟩ : trueNulls H P) (Set.mem_ofPred.2 hjk) le_rfl
+
+/-- **Adjusted products of sequential e-variables are family-wise valid**
+[VW21, proof of Theorem 5.1]: if, for a linear order on the hypotheses and under every probability
+measure `P`, each `E k` of a true null of `P` is a conditional e-variable given the `E j` of the
+true nulls `j < k`, the adjusted e-values `E k * ∏ j ≠ k, min (E j) 1` are family-wise valid. -/
+theorem isFamilyWiseValid_adjustedEValue_prod_of_isCondEVar [LinearOrder ι]
+    (hE : ∀ i, Measurable (E i))
+    (hseq : ∀ (P : Measure Ω) [IsProbabilityMeasure P], ∀ k ∈ trueNulls H P,
+      IsCondEVar (E k)
+        (⨆ j ∈ trueNulls H P, ⨆ (_ : j < k), MeasurableSpace.comap (E j) inferInstance) {P}) :
+    IsFamilyWiseValid (adjustedEValue fun S ω ↦ ∏ i ∈ S, E i ω) H :=
+  isFamilyWiseValid_adjustedEValue (fun S _ ↦ measurable_prod S fun i _ ↦ hE i) fun P _ _ ↦
+    (lintegral_finsetProd_le_of_isCondEVar
+      (fun _ _ ↦ iSup₂_le fun j _ ↦ iSup_le fun _ ↦ (hE j).comap_le) (hseq P)
+      (fun j hj _ _ hjk ↦ (comap_measurable (E j)).mono
+        (le_iSup₂_of_le j hj (le_iSup_of_le hjk le_rfl)) le_rfl)
+      (Set.mem_singleton P)).trans_eq measure_univ
+
+/-- **The output of [VW21, Algorithm 2] is family-wise valid for sequential e-variables**
+[VW21, Theorem 5.1]: if, for a linear order on the hypotheses and under every probability measure
+`P`, each `E k` of a true null of `P` is a conditional e-variable given the `E j` of the true nulls
+`j < k`, the e-values `E k` multiplied by the product `∏ j, min (E j) 1` of all the e-values below
+one are family-wise valid. -/
+theorem isFamilyWiseValid_prod_min_mul_of_isCondEVar [LinearOrder ι] (hE : ∀ i, Measurable (E i))
+    (hseq : ∀ (P : Measure Ω) [IsProbabilityMeasure P], ∀ k ∈ trueNulls H P,
+      IsCondEVar (E k)
+        (⨆ j ∈ trueNulls H P, ⨆ (_ : j < k), MeasurableSpace.comap (E j) inferInstance) {P}) :
+    IsFamilyWiseValid (fun k ω ↦ (∏ j, min (E j ω) 1) * E k ω) H :=
+  (isFamilyWiseValid_adjustedEValue_prod_of_isCondEVar hE hseq).of_le
+    (fun k ↦ (measurable_prod univ fun j _ ↦ (hE j).min measurable_const).mul (hE k))
+    (prod_min_mul_le_adjustedEValue_prod E)
+
+/-- **Adjusted products of independent e-variables are family-wise valid**: if each `E i` is an
 e-variable for `H i` and, under every probability measure, the e-variables of the true nulls are
 independent, the adjusted e-values `E k * ∏ j ≠ k, min (E j) 1` are family-wise valid. -/
 theorem isFamilyWiseValid_adjustedEValue_prod (hE : ∀ i, IsEVar (E i) (H i))
     (hind : ∀ (P : Measure Ω) [IsProbabilityMeasure P],
       iIndepFun (fun i : trueNulls H P ↦ E i) P) :
     IsFamilyWiseValid (adjustedEValue fun S ω ↦ ∏ i ∈ S, E i ω) H := by
-  refine isFamilyWiseValid_adjustedEValue (fun S _ ↦ measurable_prod S fun i _ ↦ (hE i).measurable)
-    fun P _ _ ↦ ?_
-  -- The expectation of the product of independent e-variables is the product of expectations.
-  calc ∫⁻ ω, ∏ i ∈ trueNulls H P, E i ω ∂P = ∫⁻ ω, ∏ i : trueNulls H P, E i ω ∂P :=
-        lintegral_congr fun ω ↦ (prod_coe_sort (trueNulls H P) fun i ↦ E i ω).symm
-    _ = ∏ i : trueNulls H P, ∫⁻ ω, E i ω ∂P :=
-        lintegral_prod_eq_prod_lintegral_of_indepFun _ _ (hind P) fun i ↦ (hE i).measurable
-    _ ≤ 1 := prod_le_one fun i _ ↦ (hE i).lintegral_le_one (mem_trueNulls.1 i.property)
+  -- independent e-variables are sequential for any linear order on the hypotheses
+  let : LinearOrder ι := LinearOrder.lift' _ (Fintype.equivFin ι).injective
+  exact isFamilyWiseValid_adjustedEValue_prod_of_isCondEVar (fun i ↦ (hE i).measurable)
+    fun P _ _ hk ↦ isCondEVar_of_iIndepFun_trueNulls hE (hind P) hk
 
-/-- **The output of [VW21, Algorithm 2] is family-wise valid** [VW21, Theorem 5.1]: under the
-hypotheses of `isFamilyWiseValid_adjustedEValue_prod`, the e-values `E k` multiplied by the
-product `∏ j, min (E j) 1` of all the e-values below one are family-wise valid. They are at most
-the adjusted products. -/
+/-- **The output of [VW21, Algorithm 2] is family-wise valid for independent e-variables**, a
+special case of [VW21, Theorem 5.1]: if each `E i` is an e-variable for `H i` and, under every
+probability measure, the e-variables of the true nulls are independent, the e-values `E k`
+multiplied by the product `∏ j, min (E j) 1` of all the e-values below one are family-wise
+valid. -/
 theorem isFamilyWiseValid_prod_min_mul (hE : ∀ i, IsEVar (E i) (H i))
     (hind : ∀ (P : Measure Ω) [IsProbabilityMeasure P],
       iIndepFun (fun i : trueNulls H P ↦ E i) P) :
-    IsFamilyWiseValid (fun k ω ↦ (∏ j, min (E j ω) 1) * E k ω) H := by
-  classical
-  refine (isFamilyWiseValid_adjustedEValue_prod hE hind).of_le (fun k ↦
-    (measurable_prod (univ : Finset ι) fun j _ ↦ (hE j).measurable.min measurable_const).mul
-      (hE k).measurable) fun k ω ↦ ?_
-  rw [adjustedEValue_prod, mul_comm]
-  exact mul_le_mul' le_rfl
-    (prod_le_prod_of_subset_of_le_one (erase_subset k univ) fun _ _ _ ↦ min_le_right _ _)
+    IsFamilyWiseValid (fun k ω ↦ (∏ j, min (E j ω) 1) * E k ω) H :=
+  (isFamilyWiseValid_adjustedEValue_prod hE hind).of_le
+    (fun k ↦ (measurable_prod univ fun j _ ↦ (hE j).measurable.min measurable_const).mul
+      (hE k).measurable)
+    (prod_min_mul_le_adjustedEValue_prod E)
 
 end Product
 

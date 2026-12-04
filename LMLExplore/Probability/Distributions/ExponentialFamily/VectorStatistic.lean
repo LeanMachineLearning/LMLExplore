@@ -8,11 +8,11 @@ module
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Basic
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Bregman.Basic
 public import LMLExplore.Analysis.InnerProductSpace.OrthonormalBasis
-public import LMLExplore.MeasureTheory.Integral.MeanInequalities
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.MeasureTheory.Function.L2Space
+import LMLExplore.Probability.Moments.IntegrableExpMul
 
 /-!
 # Exponential families with a vector statistic
@@ -308,23 +308,25 @@ lemma convexOn_vecLogPartition : ConvexOn ℝ (ρ.vecIntegrableExpSet T) (ρ.vec
   refine ⟨convex_vecIntegrableExpSet, fun η₁ hη₁ η₂ hη₂ a b ha hb hab ↦ ?_⟩
   rcases eq_zero_or_neZero ρ with rfl | hρ
   · simp
-  have hZ₁ := integral_exp_pos hη₁
-  have hZ₂ := integral_exp_pos hη₂
-  -- Hölder's inequality `∫ f ^ a g ^ b ≤ (∫ f) ^ a (∫ g) ^ b`, for `f = exp ⟪η₁, T⟫`
-  -- and `g = exp ⟪η₂, T⟫`.
-  have h_holder := integral_rpow_mul_rpow_le (ae_of_all _ fun x ↦ (exp_pos ⟪η₁, T x⟫).le)
-    (ae_of_all _ fun x ↦ (exp_pos ⟪η₂, T x⟫).le) hη₁ hη₂ ha hb hab
-  have h_eq : ∀ x, exp ⟪η₁, T x⟫ ^ a * exp ⟪η₂, T x⟫ ^ b = exp ⟪a • η₁ + b • η₂, T x⟫ := by
-    intro x
-    rw [← exp_mul, ← exp_mul, ← exp_add]
-    simp [inner_add_left, real_inner_smul_left, mul_comm]
-  simp_rw [h_eq] at h_holder
-  simp only [vecLogPartition_def, smul_eq_mul]
-  calc log (∫ x, exp ⟪a • η₁ + b • η₂, T x⟫ ∂ρ)
-  _ ≤ log ((∫ x, exp ⟪η₁, T x⟫ ∂ρ) ^ a * (∫ x, exp ⟪η₂, T x⟫ ∂ρ) ^ b) :=
-    log_le_log (integral_exp_pos (convex_vecIntegrableExpSet hη₁ hη₂ ha hb hab)) h_holder
-  _ = a * log (∫ x, exp ⟪η₁, T x⟫ ∂ρ) + b * log (∫ x, exp ⟪η₂, T x⟫ ∂ρ) := by
-    rw [log_mul (by positivity) (by positivity), log_rpow hZ₁, log_rpow hZ₂]
+  -- Along the line `t ↦ η₁ + t • (η₂ - η₁)`, `ψ - ψ(η₁)` is the cumulant generating function of
+  -- `⟪η₂ - η₁, T⟫` under `ρ_η₁`, which is convex.
+  have := isProbabilityMeasure_vecExpFamily hη₁
+  have h_mem : ∀ t : ℝ, η₁ + t • (η₂ - η₁) ∈ ρ.vecIntegrableExpSet T →
+      t ∈ integrableExpSet (fun x ↦ ⟪η₂ - η₁, T x⟫) (ρ.vecExpFamily T η₁) := fun t ht ↦ by
+    rwa [integrableExpSet_inner_vecExpFamily hη₁, mem_preimage]
+  have h_eq : η₁ + b • (η₂ - η₁) = a • η₁ + b • η₂ := by
+    obtain rfl : a = 1 - b := by linarith
+    module
+  have h₂ : η₁ + (1 : ℝ) • (η₂ - η₁) ∈ ρ.vecIntegrableExpSet T := by simpa using hη₂
+  have hb_mem : η₁ + b • (η₂ - η₁) ∈ ρ.vecIntegrableExpSet T := by
+    rw [h_eq]
+    exact convex_vecIntegrableExpSet hη₁ hη₂ ha hb hab
+  have h := convexOn_cgf.2 (h_mem 0 (by simpa using hη₁)) (h_mem 1 h₂) ha hb hab
+  simp only [smul_eq_mul, mul_zero, mul_one, zero_add, cgf_zero] at h
+  rw [cgf_inner_vecExpFamily hη₁ hb_mem, cgf_inner_vecExpFamily hη₁ h₂, one_smul,
+    add_sub_cancel, h_eq] at h
+  simp only [smul_eq_mul]
+  linear_combination h - ρ.vecLogPartition T η₁ * hab
 
 /-! ### The log-likelihood ratio -/
 

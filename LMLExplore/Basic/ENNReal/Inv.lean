@@ -17,6 +17,8 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.div_le_inv_mul_of_le_inv`: if `H ≤ a⁻¹`, then `a / b ≤ (H * b)⁻¹`.
 * `ENNReal.le_of_forall_natCast_mul_le_add_mul`: if `m * a ≤ (m + K) * b` for every positive
   integer `m`, then `a ≤ b`.
+* `ENNReal.mul_add_tsub_mul_div_tsub_eq_one`: for `a < 1` and `m ≤ 1`,
+  `a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1`.
 -/
 
 public section
@@ -65,5 +67,13 @@ lemma le_of_forall_natCast_mul_le_add_mul {a b : ℝ≥0∞} (K : ℕ)
   _ = (m + 1 : ℕ) * b + K * b := add_mul _ _ _
   _ ≤ (m + 1 : ℕ) * b + (m + 1 : ℕ) * ε := by gcongr
   _ = (m + 1 : ℕ) * (b + ε) := (mul_add _ _ _).symm
+
+/-- For `a < 1` and `m ≤ 1`, the average with weights `a` and `1 - a` of `m` and
+`(1 - a * m) / (1 - a)` is `1`: mixing a law of mean `m` with weight `a` and the Dirac mass at
+`(1 - a * m) / (1 - a)` gives a law of mean `1`. -/
+lemma mul_add_tsub_mul_div_tsub_eq_one {a m : ℝ≥0∞} (ha : a < 1) (hm : m ≤ 1) :
+    a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1 := by
+  rw [ENNReal.mul_div_cancel (tsub_pos_of_lt ha).ne' (ENNReal.sub_ne_top ENNReal.one_ne_top),
+    add_tsub_cancel_of_le (mul_le_one' ha.le hm)]
 
 end ENNReal
