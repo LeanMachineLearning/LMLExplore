@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
-public import LMLExplore.Probability.Martingale.Ville
+public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Moments.MGF.Bound
 
 /-!

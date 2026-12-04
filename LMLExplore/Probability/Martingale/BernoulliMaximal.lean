@@ -6,7 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import LMLExplore.Probability.Martingale.Basic
-public import LMLExplore.Probability.Martingale.Ville
+public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 import LMLExplore.Probability.Moments.KLChernoff

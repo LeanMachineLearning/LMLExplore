@@ -9,7 +9,7 @@ public import LMLExplore.Algebra.BigOperators.Ring.Finset
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 public import LMLExplore.Probability.Martingale.Basic
-public import LMLExplore.Probability.Martingale.Ville
+public import LMLExplore.Probability.Martingale.Ville.Basic
 
 /-!
 # Concentration of implicit-exploration estimates

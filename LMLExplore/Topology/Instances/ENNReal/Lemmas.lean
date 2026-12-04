@@ -11,7 +11,7 @@ import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Order.SuccPred.Int
 
 /-!
-# Suprema of `f x / x` over a dense set, ratios to small thresholds, and series
+# Suprema of `f x / x` over a dense set, ratios to small thresholds, series and limits at `1`
 
 For `f : ℝ≥0∞ → ℝ≥0∞` monotone on an open interval `Ioo a b`, the supremum of `f x / x` over
 `x ∈ Ioo a b` is already the supremum over the points of any dense set: the value at `x` is
@@ -37,6 +37,9 @@ each starts late enough: the tail of the series `k` from `N k` on is at most `2�
 test that adds the series `k` to its union bound only from the sample size `N k` on is the main
 instance.
 
+A bound `a ^ n * x ≤ y` for every `a < 1` gives `x ≤ y`, by letting `a` increase to `1`: a bound
+on `x` from mixtures that keep a weight `a` on each of `n` factors is the main instance.
+
 ## Main statements
 
 * `ENNReal.biSup_Ioo_div_eq_biSup_inter_of_dense`: for `f` monotone on `Ioo a b` and a dense set
@@ -49,6 +52,7 @@ instance.
 * `ENNReal.exists_tsum_tsum_ite_le_ne_top`: for countably many series `∑' n, f k n` of finite
   sums, there are starting indices `N k` such that the series of the sums
   `∑' k, if N k ≤ n then f k n else 0` is finite.
+* `ENNReal.le_of_forall_lt_one_pow_mul_le`: if `a ^ n * x ≤ y` for every `a < 1`, then `x ≤ y`.
 -/
 
 public section
@@ -173,5 +177,14 @@ theorem exists_tsum_tsum_ite_le_ne_top {f : ℕ → ℕ → ℝ≥0∞} (hf : �
   rw [← CompleteLattice.summable.sum_add_tsum_nat_add' (k := N k),
     Finset.sum_eq_zero fun i hi ↦ by simp [not_le.2 (Finset.mem_range.1 hi)], zero_add]
   simpa using (hN k).le
+
+/-- If `a ^ n * x ≤ y` for every `a < 1`, then `x ≤ y`. -/
+theorem le_of_forall_lt_one_pow_mul_le {x y : ℝ≥0∞} (n : ℕ) (h : ∀ a < 1, a ^ n * x ≤ y) :
+    x ≤ y := by
+  have : (𝓝[<] (1 : ℝ≥0∞)).NeBot := ENNReal.nhdsLT_neBot
+  have hlim : Tendsto (fun a : ℝ≥0∞ ↦ a ^ n * x) (𝓝[<] 1) (𝓝 x) := by
+    simpa using ENNReal.Tendsto.mul_const
+      (((ENNReal.continuous_pow n).tendsto 1).mono_left nhdsWithin_le_nhds) (.inl (by simp))
+  exact le_of_tendsto hlim (eventually_nhdsWithin_of_forall h)
 
 end ENNReal
