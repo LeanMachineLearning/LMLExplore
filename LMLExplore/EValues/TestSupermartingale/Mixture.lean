@@ -9,6 +9,8 @@ public import LMLExplore.EValues.TestSupermartingale.LikelihoodRatio
 public import LMLExplore.EValues.TestSupermartingale.Predictor
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
 
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+
 /-!
 # Mixtures of likelihood ratio processes and Bayes factors
 
@@ -229,10 +231,8 @@ theorem mul_posteriorPredictive {k : ℕ} {ω : Ω} (x : 𝓧)
     (∫⁻ θ, ∏ j ∈ range k, q θ j ω (X j ω) ∂π) * posteriorPredictive π q X k ω x =
       ∫⁻ θ, (∏ j ∈ range k, q θ j ω (X j ω)) * q θ k ω x ∂π := by
   rw [posteriorPredictive_def]
-  refine ENNReal.mul_div_cancel' (fun h0 ↦ ?_) fun h ↦ absurd h htop
-  rw [lintegral_eq_zero_iff' hL] at h0
-  rw [lintegral_congr_ae (g := fun _ ↦ 0)
-    (h0.mono fun θ hθ ↦ by simp only [Pi.zero_apply] at hθ; simp [hθ]), lintegral_zero]
+  exact ENNReal.mul_div_cancel' (fun h0 ↦ lintegral_mul_eq_zero_of_lintegral_eq_zero hL h0 _)
+    fun h ↦ absurd h htop
 
 /-- **The chain rule of Bayesian mixtures.** For a probability measure `π`, where the mixtures of
 the likelihood ratios before time `n` are finite, the product of the posterior predictive
