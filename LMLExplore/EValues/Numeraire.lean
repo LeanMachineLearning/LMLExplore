@@ -60,6 +60,13 @@ almost surely positive.
   `P ∈ S` with respect to a σ-finite reference measure, and with `r` the density of a member `R`
   of the effective null with `Q ≪ R`, `q / r` is the numeraire exactly when `∫⁻ p / r ∂Q ≤ 1` for
   every `P ∈ S`.
+* `ProbabilityTheory.isNumeraire_div_of_withDensity_mem_effectiveSet`,
+  `ProbabilityTheory.ripr_withDensity_eq_withDensity_indicator`: **ratios of densities** [LRR25,
+  §5]: for a probability measure `Q = μ.withDensity q`, a null `S` of measures of mass at most one
+  and a member `μ.withDensity r` of the effective null with `r` positive `Q`-almost surely, an
+  e-variable `q / r` is the numeraire, and the reverse information projection has density `r` on
+  the support of `q`. Unlike the dominated criterion, `μ` need not be σ-finite and the members of
+  `S` need not have densities with respect to `μ`.
 * `ProbabilityTheory.isNumeraire_of_lintegral_div_le_one`,
   `ProbabilityTheory.ripr_mem_of_lintegral_div_le_one`: for a null `S` containing every
   probability measure under which each member of a family `𝓔₀` has expectation at most `1`, a
@@ -106,11 +113,18 @@ almost surely positive.
   `RemyDegenne/evalues_research`, and gives the regret of the mixture numeraires in
   `LMLExplore.EValues.BipolarRate.MixtureRegret`.
 
+## Implementation notes
+
+`ProbabilityTheory.isNumeraire_div_of_withDensity_mem_effectiveSet` and
+`ProbabilityTheory.ripr_withDensity_eq_withDensity_indicator` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Density.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `d334d008ac24d7de728ed189cf2796bb280f9945`.
+
 ## References
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 3.3, Theorem 2.6,
-  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2 and Theorem 4.7.
+  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2, Theorem 4.7 and §5.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Theorems 3.20 and 6.15.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and Lean
@@ -364,6 +378,44 @@ theorem isNumeraire_div_rnDeriv_iff [IsProbabilityMeasure Q] [SigmaFinite μ]
     ← lintegral_rnDeriv_mul hQμ
       (by fun_prop : Measurable fun ω ↦ P.rnDeriv μ ω / R.rnDeriv μ ω).aemeasurable]
   simp_rw [div_eq_mul_inv, mul_left_comm (P.rnDeriv μ _)]
+
+/-! ### Ratios of densities against the effective null -/
+
+section Density
+
+variable {q r : Ω → ℝ≥0∞}
+
+/-- **A ratio of densities against a member of the effective null is the numeraire**, the form in
+which [LRR25, §5] identifies numeraires. Let the probability measure `Q = μ.withDensity q` have
+density `q` with respect to a measure `μ`, and let `μ.withDensity r` be a member of the effective
+null of a null `S` of measures of mass at most one, with `r` positive `Q`-almost surely. If
+`q / r` is an e-variable for `S`, it is the numeraire of `S` under `Q`. The measure `μ` need not be
+σ-finite, and the members of `S` need not have densities with respect to `μ`. -/
+theorem isNumeraire_div_of_withDensity_mem_effectiveSet [IsProbabilityMeasure (μ.withDensity q)]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hq : AEMeasurable q μ) (hR : μ.withDensity r ∈ effectiveSet S)
+    (hr : ∀ᵐ ω ∂μ.withDensity q, r ω ≠ 0) (hX : IsEVar (fun ω ↦ q ω / r ω) S) :
+    IsNumeraire (fun ω ↦ q ω / r ω) S (μ.withDensity q) := by
+  -- `q` is finite `μ`-almost everywhere, since `μ.withDensity q` is a finite measure.
+  have hq_top : ∀ᵐ ω ∂μ, q ω < ∞ := ae_lt_top' hq (isFiniteMeasure_withDensity_iff.mp inferInstance)
+  refine isNumeraire_of_withDensity_inv_mem_effectiveSet hS hX ?_ (mem_effectiveSet_of_le hR ?_)
+  · filter_upwards [(withDensity_absolutelyContinuous μ q).ae_le hq_top, hr] with ω h_top h_zero
+    exact ENNReal.div_ne_top h_top.ne h_zero
+  · rw [withDensity_inv_div hq hq_top hX.measurable.aemeasurable]
+    exact withDensity_mono (ae_of_all _ (indicator_le_self _ _))
+
+/-- **The reverse information projection against a ratio of densities** [LRR25, §5]. Under the
+hypotheses of `isNumeraire_div_of_withDensity_mem_effectiveSet`, the reverse information
+projection of `μ.withDensity q` on `S` has density `r` on the support of `q`, and `0` elsewhere,
+with respect to `μ`. -/
+theorem ripr_withDensity_eq_withDensity_indicator [IsProbabilityMeasure (μ.withDensity q)]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hq : AEMeasurable q μ) (hR : μ.withDensity r ∈ effectiveSet S)
+    (hr : ∀ᵐ ω ∂μ.withDensity q, r ω ≠ 0) (hX : IsEVar (fun ω ↦ q ω / r ω) S) :
+    ripr (μ.withDensity q) S = μ.withDensity (q.support.indicator r) := by
+  rw [(isNumeraire_div_of_withDensity_mem_effectiveSet hS hq hR hr hX).ripr_eq hS,
+    withDensity_inv_div hq (ae_lt_top' hq (isFiniteMeasure_withDensity_iff.mp inferInstance))
+      hX.measurable.aemeasurable]
+
+end Density
 
 /-! ### Generated nulls -/
 
