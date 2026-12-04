@@ -11,6 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.Probability.ConditionalProbability
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
@@ -436,9 +437,7 @@ theorem isNumeraire_piecewise_rnDeriv_cond [IsFiniteMeasure Q] [IsProbabilityMea
     ext t ht
     rw [smul_apply, smul_eq_mul, hν, mul_comm, cond_mul_eq_inter' hN.compl (measure_ne_top _ _),
       Measure.restrict_apply ht, inter_comm]
-  have hQν : Q.restrict Nᶜ ≪ ν := by
-    rw [h_restrict]
-    exact Measure.smul_absolutelyContinuous
+  have hQν : Q.restrict Nᶜ ≪ ν := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
   have hνP : ν ≪ P := Measure.smul_absolutelyContinuous.trans hQN
   have hX_ae : X =ᵐ[P] ν.rnDeriv P := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPN] with ω hω
@@ -535,10 +534,7 @@ theorem ripr_singleton_eq_smul_withDensity [IsFiniteMeasure Q] [IsProbabilityMea
     · simp [Measure.restrict_eq_zero.mpr h0]
     have hP_restrict : P.restrict Nᶜ = P :=
       Measure.restrict_eq_self_of_ae_mem (measure_eq_zero_iff_ae_notMem.mp hPN)
-    -- `Q[|Nᶜ]` is `(Q Nᶜ)⁻¹ • Q.restrict Nᶜ` by definition of `ProbabilityTheory.cond`
-    have h_ac : Q.restrict Nᶜ ≪ Q[|Nᶜ] := by
-      rw [cond]
-      exact Measure.absolutelyContinuous_smul (by simp)
+    have h_ac : Q.restrict Nᶜ ≪ Q[|Nᶜ] := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
     have h_smul := Measure.rnDeriv_smul_right_of_ne_top P (Q.restrict Nᶜ) (r := (Q Nᶜ)⁻¹)
       (by simp) (by simpa using h0)
     rw [inv_inv, ← cond] at h_smul
