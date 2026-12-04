@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 
 /-!
@@ -48,6 +49,12 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
   `r log (q / p) + (1 - r) log ((1 - q) / (1 - p))`, which is `kl(q, p)` for `r = q`.
 * `ProbabilityTheory.IsTest.klBer_le_maxEPower`: if `φ` is a test of level `p` for `S` and of power
   at least `q` under `Q`, then `kl(q, p)` is at most the largest e-power of `S` under `Q`.
+* `ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`: an event `A` of probability at
+  most `p` under the null gives countably many bets with bounded logarithms whose expected
+  logarithms have supremum at least the one-sided binary relative entropy `klBer (max (Q A) p) p`
+  under every probability measure `Q` [Ram26, (3.9)].
+* `ProbabilityTheory.klBer_max_le_maxEPower`: so `klBer (max (Q A) p) p` is at most the largest
+  e-power of the null under `Q`.
 
 ## Implementation notes
 
@@ -55,16 +62,25 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
 `EValuesResearch/Results/DesignExpertsIff.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of this file.
 
+The one-sided binary relative entropy `klBer (max q p) p` is `kl(q, p)` when `p ≤ q` and `0`
+otherwise; it is the `kl₊(q, p)` of [Ram26, (3.7)]. The bets of an event, one family for all the
+alternatives, are those of [Ram26, (3.9)]: the bets on the indicator of the event at the rational
+powers in `(p, 1)` when `0 < p < 1`, and the bets `1 + L 𝟙_A`, `L ∈ ℕ`, when `p ≤ 0`. They are
+adapted from `Ramdas2026Complete/Ram2026/BoundedBet.lean` (commit `14042ee`) in the paper project
+`RemyDegenne/Ramdas2026Complete`, rewritten with the bets `testBet`.
+
 ## References
 
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Section 3.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
 
-open MeasureTheory Set LMLExplore
-open scoped ENNReal
+open MeasureTheory Set LMLExplore Filter InformationTheory
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -279,5 +295,184 @@ theorem IsTest.klBer_le_maxEPower {Q : Measure Ω} [IsProbabilityMeasure Q]
     (klBer q p : EReal) ≤ maxEPower Q S :=
   (klBer_le_eintegral_log_testBet hφ.measurable hφ.le_one hp hpq hq hQφ).trans
     ((hφ.isEVar_testBet ⟨hp, hpq.trans_lt hq⟩ hpq hq.le hS).eintegral_log_le_maxEPower Q)
+
+/-! ### The binary bets of an event
+
+An event `A` of probability at most `p` under every member of the null gives countably many bets
+with bounded logarithms, whose expected logarithms approach, under every probability measure `Q`,
+the one-sided binary relative entropy `klBer (max (Q A) p) p`. For `0 < p < 1` they are the bets
+on the indicator of `A` at the rational powers `b ∈ (p, 1)`, which pay `b / p` on `A` and
+`(1 - b) / (1 - p)` off `A`; for `p ≤ 0` the event is null, and they are the bets `1 + L 𝟙_A`,
+`L ∈ ℕ`. -/
+
+section EventBets
+
+variable {A : Set Ω}
+
+/-- The mean of a function equal to `c₁` on a measurable set `A` and to `c₂` off it, under a
+probability measure `Q`, is `Q(A) c₁ + (1 - Q(A)) c₂`. -/
+private lemma integral_piecewise_const [DecidablePred (· ∈ A)] (Q : Measure Ω)
+    [IsProbabilityMeasure Q] (hA : MeasurableSet A) (c₁ c₂ : ℝ) :
+    ∫ ω, A.piecewise (fun _ ↦ c₁) (fun _ ↦ c₂) ω ∂Q = Q.real A * c₁ + (1 - Q.real A) * c₂ := by
+  rw [integral_piecewise hA integrableOn_const integrableOn_const, setIntegral_const,
+    setIntegral_const, probReal_compl_eq_one_sub hA, smul_eq_mul, smul_eq_mul]
+
+/-- For `0 < p < q ≤ 1`, the expected logarithm `q log (b / p) + (1 - q) log ((1 - b) / (1 - p))`
+of the bet at the power `b` exceeds every `y < kl(q, p)` for some rational `b ∈ (p, q)`: it tends
+to `kl(q, p)` as `b` increases to `q`. -/
+private lemma exists_rat_lt_mul_log_add_mul_log {y : ℝ} (hp : 0 < p) (hpq : p < q) (hq : q ≤ 1)
+    (hy : y < klBerReal q p) :
+    ∃ b : ℚ, p < b ∧ (b : ℝ) < q ∧
+      y < q * Real.log (b / p) + (1 - q) * Real.log ((1 - b) / (1 - p)) := by
+  set F : ℝ → ℝ := fun b ↦ q * Real.log (b / p) + (1 - q) * Real.log ((1 - b) / (1 - p))
+  have hF : Tendsto F (𝓝[<] q) (𝓝 (klBerReal q p)) := by
+    have h₁ : ContinuousAt (fun b ↦ q * Real.log (b / p)) q :=
+      continuousAt_const.mul ((continuousAt_id.div_const p).log (div_pos (hp.trans hpq) hp).ne')
+    refine Tendsto.mono_left ?_ nhdsWithin_le_nhds
+    rcases hq.lt_or_eq with hq1 | rfl
+    · -- for `q < 1`, both logarithms are continuous at `q`
+      exact (h₁.add (continuousAt_const.mul (((continuousAt_const.sub continuousAt_id).div_const
+        _).log (div_pos (sub_pos.2 hq1) (sub_pos.2 (hpq.trans hq1))).ne'))).tendsto
+    · -- for `q = 1`, the second term vanishes
+      simpa [F, klBerReal_apply] using h₁.tendsto
+  obtain ⟨l, hlq, hl⟩ := mem_nhdsLT_iff_exists_Ioo_subset.1
+    ((hF.eventually (lt_mem_nhds hy)).and (Ioo_mem_nhdsLT hpq))
+  obtain ⟨b, hlb, hbq⟩ := exists_rat_btwn hlq
+  obtain ⟨hyb, hpb, -⟩ := hl ⟨hlb, hbq⟩
+  exact ⟨b, hpb, hbq, hyb⟩
+
+/-- The binary bets of an event `A` of level `p ≤ 0`, which is null: the bets `1 + L 𝟙_A`,
+`L ∈ ℕ`, through their logarithms. -/
+private lemma exists_isEVar_klBer_max_le_iSup_integral_of_nonpos (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hA : MeasurableSet A) (hp : p ≤ 0) (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p) :
+    ∃ g : ℕ → Ω → ℝ, (∀ k, Measurable (g k)) ∧ (∀ k, ∃ C, ∀ ω, |g k ω| ≤ C) ∧
+      (∀ k, IsEVar (fun ω ↦ ENNReal.ofReal (Real.exp (g k ω))) S) ∧
+      ∀ (Q : Measure Ω) [IsProbabilityMeasure Q],
+        (klBer (max (Q.real A) p) p : EReal) ≤ ⨆ k, ((∫ ω, g k ω ∂Q : ℝ) : EReal) := by
+  classical
+  set g : ℕ → Ω → ℝ := fun L ↦ A.piecewise (fun _ ↦ Real.log (1 + L)) fun _ ↦ 0
+  have hlog (L : ℕ) : 0 ≤ Real.log (1 + L) := Real.log_nonneg (by simp)
+  have hm (L : ℕ) : Measurable (g L) := Measurable.piecewise hA measurable_const measurable_const
+  refine ⟨g, hm, fun L ↦ ⟨Real.log (1 + L), fun ω ↦ ?_⟩, fun L ↦ ⟨by fun_prop, fun P hP ↦ ?_⟩,
+    fun Q _ ↦ ?_⟩
+  · by_cases hω : ω ∈ A <;> simp [g, hω, abs_of_nonneg (hlog L), hlog L]
+  · -- `A` is `P`-null, so the bet is `1` almost everywhere
+    have hPA : P A = 0 := nonpos_iff_eq_zero.1 ((hSA P hP).trans_eq (ENNReal.ofReal_of_nonpos hp))
+    calc ∫⁻ ω, ENNReal.ofReal (Real.exp (g L ω)) ∂P
+    _ = ∫⁻ _, 1 ∂P := lintegral_congr_ae
+          ((measure_eq_zero_iff_ae_notMem.1 hPA).mono fun ω hω ↦ by simp [g, hω])
+    _ ≤ 1 := by simpa using hS P hP
+  -- the mean of the bet `L` is `Q(A) log (1 + L)`
+  have hint (L : ℕ) : ∫ ω, g L ω ∂Q = Q.real A * Real.log (1 + L) := by
+    simp [g, integral_piecewise_const Q hA]
+  rw [max_eq_left (hp.trans measureReal_nonneg)]
+  rcases measureReal_nonneg.eq_or_lt with hq | hq
+  · -- for `Q(A) = 0`, `kl(0, p) = 0`, the mean of the bet `1`
+    rw [← hq, klBer_zero_left (hp.trans_lt one_pos),
+      ENNReal.ofReal_of_nonpos (neg_nonpos.2 (Real.log_nonneg (by linarith)))]
+    exact le_iSup_of_le 0 (by simp [hint, ← hq])
+  · -- for `Q(A) > 0`, the means `Q(A) log (1 + L)` are unbounded
+    refine le_top.trans (top_le_iff.2 ((EReal.eq_top_iff_forall_lt _).2 fun y ↦ ?_))
+    obtain ⟨L, hL⟩ := exists_nat_gt (Real.exp (y / Q.real A))
+    refine lt_of_lt_of_le ?_ (le_iSup_of_le L le_rfl)
+    rw [EReal.coe_lt_coe_iff, hint, ← div_lt_iff₀' hq, Real.lt_log_iff_exp_lt (by positivity)]
+    linarith
+
+/-- The binary bets of an event `A` of level `p > 0`, indexed by the rational powers `b`: the bet
+on the indicator of `A` at the power `b` when `p < b < 1`, through its logarithm, and the bet `1`
+otherwise. -/
+private lemma exists_isEVar_klBer_max_le_iSup_integral_of_pos (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hA : MeasurableSet A) (hp : 0 < p) (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p) :
+    ∃ g : ℚ → Ω → ℝ, (∀ b, Measurable (g b)) ∧ (∀ b, ∃ C, ∀ ω, |g b ω| ≤ C) ∧
+      (∀ b, IsEVar (fun ω ↦ ENNReal.ofReal (Real.exp (g b ω))) S) ∧
+      ∀ (Q : Measure Ω) [IsProbabilityMeasure Q],
+        (klBer (max (Q.real A) p) p : EReal) ≤ ⨆ b, ((∫ ω, g b ω ∂Q : ℝ) : EReal) := by
+  classical
+  set g : ℚ → Ω → ℝ := fun b ↦ if p < b ∧ (b : ℝ) < 1 then
+    A.piecewise (fun _ ↦ Real.log (b / p)) (fun _ ↦ Real.log ((1 - b) / (1 - p))) else 0
+  have hg0 : g 0 = 0 := by simp [g, hp.not_gt]
+  refine ⟨g, fun b ↦ ?_, fun b ↦ ⟨|Real.log (b / p)| + |Real.log ((1 - b) / (1 - p))|,
+    fun ω ↦ ?_⟩, fun b ↦ ?_, fun Q _ ↦ ?_⟩
+  · simp only [g]
+    split_ifs
+    exacts [Measurable.piecewise hA measurable_const measurable_const, measurable_const]
+  · simp only [g]
+    split_ifs
+    · by_cases hω : ω ∈ A <;> simp [hω]
+    · simp only [Pi.zero_apply, abs_zero]
+      positivity
+  · by_cases hb : p < b ∧ (b : ℝ) < 1
+    · -- the bet on the indicator of `A` at the power `b`
+      have hp1 : p ∈ Ioo 0 1 := ⟨hp, hb.1.trans hb.2⟩
+      have heq : (fun ω ↦ ENNReal.ofReal (Real.exp (g b ω))) = testBet p b (A.indicator 1) := by
+        funext ω
+        by_cases hω : ω ∈ A
+        · simp [g, hb, hω, Real.exp_log (div_pos (hp.trans hb.1) hp)]
+        · simp [g, hb, hω, Real.exp_log (div_pos (sub_pos.2 hb.2) (sub_pos.2 hp1.2))]
+      rw [heq]
+      exact (isTest_indicator_iff.2 ⟨hA, hSA⟩).isEVar_testBet hp1 hb.1.le hb.2.le hS
+    · convert isEVar_one_iff.2 hS using 1
+      funext ω
+      simp [g, hb]
+  have hq1 : Q.real A ≤ 1 := measureReal_le_one
+  rcases le_or_gt (Q.real A) p with hqp | hpq
+  · -- for `Q(A) ≤ p`, `kl(p, p) = 0`, the mean of the bet `1`
+    rw [max_eq_right hqp, klBer_self]
+    exact le_iSup_of_le 0 (by simp [hg0])
+  -- for `p < Q(A)`, `kl(Q(A), p)` is finite, and approached by the bets at powers `b → Q(A)⁻`
+  have hp1 : p < 1 := hpq.trans_le hq1
+  have hqI : Q.real A ∈ Icc 0 1 := ⟨measureReal_nonneg, hq1⟩
+  have hpI : p ∈ Icc 0 1 := ⟨hp.le, hp1.le⟩
+  have hfin := klBer_ne_top (p := Q.real A) ⟨hp, hp1⟩
+  rw [max_eq_left hpq.le, klBer_eq_ofReal_klBerReal hqI hpI hfin, EReal.coe_ennreal_ofReal,
+    max_eq_left (klBerReal_nonneg_of_klBer_ne_top hqI hpI hfin)]
+  refine le_iSup_iff.2 fun c hc ↦ ?_
+  induction c using EReal.rec with
+  | bot => exact absurd (hc 0) (by simp [hg0])
+  | top => exact le_top
+  | coe c =>
+    refine EReal.coe_le_coe_iff.2 (le_of_forall_lt fun y hy ↦ ?_)
+    obtain ⟨b, hpb, hbq, hyb⟩ := exists_rat_lt_mul_log_add_mul_log hp hpq hq1 hy
+    have hb : p < b ∧ (b : ℝ) < 1 := ⟨hpb, hbq.trans_le hq1⟩
+    have hgb := EReal.coe_le_coe_iff.1 (hc b)
+    simp only [g, hb, and_self, ite_true, integral_piecewise_const Q hA] at hgb
+    linarith
+
+/-- **The binary bets of an event** [Ram26, (3.9)]. Let `A` be a measurable event of probability
+at most `p` under every member of a null `S` of measures of mass at most one. There are countably
+many bounded measurable functions `g k`, with `exp (g k)` an e-variable for `S`, such that, under
+every probability measure `Q`, the supremum of the means `∫ g k ∂Q` is at least the one-sided
+binary relative entropy `klBer (max (Q A) p) p`: it is `kl(Q(A), p)` when `p ≤ Q(A)`, and `0`
+otherwise. -/
+theorem exists_isEVar_klBer_max_le_iSup_integral (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hA : MeasurableSet A) (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p) :
+    ∃ g : ℕ → Ω → ℝ, (∀ k, Measurable (g k)) ∧ (∀ k, ∃ C, ∀ ω, |g k ω| ≤ C) ∧
+      (∀ k, IsEVar (fun ω ↦ ENNReal.ofReal (Real.exp (g k ω))) S) ∧
+      ∀ (Q : Measure Ω) [IsProbabilityMeasure Q],
+        (klBer (max (Q.real A) p) p : EReal) ≤ ⨆ k, ((∫ ω, g k ω ∂Q : ℝ) : EReal) := by
+  rcases le_or_gt p 0 with hp | hp
+  · exact exists_isEVar_klBer_max_le_iSup_integral_of_nonpos hS hA hp hSA
+  obtain ⟨g, hgm, hgb, hge, hsup⟩ := exists_isEVar_klBer_max_le_iSup_integral_of_pos hS hA hp hSA
+  obtain ⟨e, he⟩ := exists_surjective_nat ℚ
+  refine ⟨fun k ↦ g (e k), fun k ↦ hgm _, fun k ↦ hgb _, fun k ↦ hge _, fun Q _ ↦ ?_⟩
+  rw [he.iSup_comp fun b ↦ ((∫ ω, g b ω ∂Q : ℝ) : EReal)]
+  exact hsup Q
+
+/-- **The one-sided binary relative entropy of an event is a lower bound on the largest e-power.**
+If a measurable event `A` has probability at most `p` under every member of a null `S` of measures
+of mass at most one, then `klBer (max (Q A) p) p` is at most the largest e-power of `S` under every
+probability measure `Q`. -/
+theorem klBer_max_le_maxEPower (hS : ∀ P ∈ S, P univ ≤ 1) (hA : MeasurableSet A)
+    (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p) (Q : Measure Ω) [IsProbabilityMeasure Q] :
+    (klBer (max (Q.real A) p) p : EReal) ≤ maxEPower Q S := by
+  obtain ⟨g, hgm, hgb, hge, hsup⟩ := exists_isEVar_klBer_max_le_iSup_integral hS hA hSA
+  refine (hsup Q).trans (iSup_le fun k ↦ ?_)
+  obtain ⟨C, hC⟩ := hgb k
+  have hint : Integrable (g k) Q := .of_bound (hgm k).aestronglyMeasurable C
+    (ae_of_all _ fun ω ↦ by simpa [Real.norm_eq_abs] using hC ω)
+  rw [← eintegral_eq_integral hint]
+  simpa only [ENNReal.log_ofReal_exp] using (hge k).eintegral_log_le_maxEPower Q
+
+end EventBets
 
 end ProbabilityTheory
