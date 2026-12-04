@@ -11,6 +11,8 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.Probability.ConditionalProbability
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
 # Identifying the numeraire through the effective null
@@ -81,6 +83,12 @@ almost surely positive.
   infinite on a measurable set `N` off which `Q` is absolutely continuous with respect to `P` is
   `Q`-almost surely positive and finite exactly off `N`
   (`ProbabilityTheory.IsNumeraire.ae_mem_fsupport_iff_notMem`).
+* `ProbabilityTheory.ripr_singleton_eq_smul_withDensity`: the reverse information projection of
+  that simple null is `Q Nᶜ • Q.withDensity (P.rnDeriv Q)`, `Q Nᶜ` times the part of `P`
+  absolutely continuous with respect to `Q`. This corrects [LRR25, Corollary 3.15], which states
+  it without the factor `Q Nᶜ`; the two agree when `Q N = 0`. It is adapted
+  from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire.lean` (commit `2a6e989`) of the paper
+  project `RemyDegenne/Larsson2025Numeraire`.
 * `ProbabilityTheory.IsNumeraire.nonempty_of_ae_ne_top`: a null with a numeraire that is almost
   surely finite under a nonzero alternative is not empty.
 * `ProbabilityTheory.isNumeraire_rnDeriv`: for `Q ≪ P`, the likelihood ratio `Q.rnDeriv P` is the
@@ -483,9 +491,7 @@ theorem isNumeraire_piecewise_rnDeriv_cond [IsFiniteMeasure Q] [IsProbabilityMea
     ext t ht
     rw [smul_apply, smul_eq_mul, hν, mul_comm, cond_mul_eq_inter' hN.compl (measure_ne_top _ _),
       Measure.restrict_apply ht, inter_comm]
-  have hQν : Q.restrict Nᶜ ≪ ν := by
-    rw [h_restrict]
-    exact Measure.smul_absolutelyContinuous
+  have hQν : Q.restrict Nᶜ ≪ ν := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
   have hνP : ν ≪ P := Measure.smul_absolutelyContinuous.trans hQN
   have hX_ae : X =ᵐ[P] ν.rnDeriv P := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPN] with ω hω
@@ -553,12 +559,52 @@ theorem isNumeraire_rnDeriv [IsProbabilityMeasure Q] [IsProbabilityMeasure P] (h
   simpa using isNumeraire_piecewise_rnDeriv_cond (Q := Q) MeasurableSet.empty measure_empty
     (by simpa using hQP)
 
+/-- **The reverse information projection of a simple null**, the corrected form of [LRR25,
+Corollary 3.15]. Let `Q` be a finite measure, `P` a probability measure and `N` a measurable
+`P`-null set such that the restriction of `Q` to `Nᶜ` is absolutely continuous with respect to `P`.
+The reverse information projection of `Q` onto `{P}` is `Q Nᶜ` times the part
+`Q.withDensity (P.rnDeriv Q)` of `P` absolutely continuous with respect to `Q`. -/
+theorem ripr_singleton_eq_smul_withDensity [IsFiniteMeasure Q] [IsProbabilityMeasure P]
+    {N : Set Ω} (hN : MeasurableSet N) (hPN : P N = 0) (hQN : Q.restrict Nᶜ ≪ P) :
+    ripr Q {P} = Q Nᶜ • Q.withDensity (P.rnDeriv Q) := by
+  classical
+  have hνP : Q[|Nᶜ] ≪ P := Measure.smul_absolutelyContinuous.trans hQN
+  rw [(isNumeraire_piecewise_rnDeriv_cond hN hPN hQN).ripr_eq (by simp),
+    ← withDensity_smul _ (Measure.measurable_rnDeriv _ _)]
+  refine withDensity_congr_ae ?_
+  -- Step 1: on `N`, both densities vanish `Q`-almost everywhere, since `P N = 0`.
+  have h_N : ∀ᵐ ω ∂Q.restrict N,
+      (N.piecewise (fun _ ↦ ∞) ((Q[|Nᶜ]).rnDeriv P) ω)⁻¹ = (Q Nᶜ • P.rnDeriv Q) ω := by
+    have h_zero : ∫⁻ ω in N, P.rnDeriv Q ω ∂Q = 0 :=
+      le_antisymm ((Measure.setLIntegral_rnDeriv_le N).trans_eq hPN) zero_le
+    rw [setLIntegral_eq_zero_iff hN (Measure.measurable_rnDeriv _ _)] at h_zero
+    filter_upwards [(ae_restrict_iff' hN).mpr h_zero, ae_restrict_mem hN] with ω hω hωN
+    simp [hω, hωN]
+  -- Step 2: off `N`, the inverse of the likelihood ratio of `Q[|Nᶜ]` to `P` is `Q Nᶜ` times the
+  -- density of `P` with respect to `Q`.
+  have h_Nc : ∀ᵐ ω ∂Q.restrict Nᶜ,
+      (N.piecewise (fun _ ↦ ∞) ((Q[|Nᶜ]).rnDeriv P) ω)⁻¹ = (Q Nᶜ • P.rnDeriv Q) ω := by
+    rcases eq_or_ne (Q Nᶜ) 0 with h0 | h0
+    · simp [Measure.restrict_eq_zero.mpr h0]
+    have hP_restrict : P.restrict Nᶜ = P :=
+      Measure.restrict_eq_self_of_ae_mem (measure_eq_zero_iff_ae_notMem.mp hPN)
+    have h_ac : Q.restrict Nᶜ ≪ Q[|Nᶜ] := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
+    have h_smul := Measure.rnDeriv_smul_right_of_ne_top P (Q.restrict Nᶜ) (r := (Q Nᶜ)⁻¹)
+      (by simp) (by simpa using h0)
+    rw [inv_inv, ← cond] at h_smul
+    filter_upwards [ae_restrict_mem hN.compl, h_ac.ae_le (Measure.inv_rnDeriv hνP), h_smul,
+      hP_restrict ▸ Measure.rnDeriv_restrict_restrict P Q hN.compl] with ω hωN h_inv h_smul h_res
+    rw [piecewise_eq_of_notMem _ _ _ hωN, ← Pi.inv_apply, h_inv, h_smul, Pi.smul_apply,
+      Pi.smul_apply, h_res]
+  have h_ae := ae_add_measure_iff.mpr ⟨h_N, h_Nc⟩
+  rwa [Measure.restrict_add_restrict_compl hN] at h_ae
+
 /-- For equivalent probability measures `Q` and `P`, the reverse information projection of `Q`
 onto the simple null `{P}` is `P`. -/
 theorem ripr_singleton_eq [IsProbabilityMeasure Q] [IsProbabilityMeasure P] (hQP : Q ≪ P)
-    (hPQ : P ≪ Q) : ripr Q {P} = P :=
-  ripr_eq_of_isEVar_rnDeriv (by simp) (subset_effectiveSet (mem_singleton P)) hQP hPQ
-    (isNumeraire_rnDeriv hQP).isEVar
+    (hPQ : P ≪ Q) : ripr Q {P} = P := by
+  rw [ripr_singleton_eq_smul_withDensity MeasurableSet.empty measure_empty (by simpa using hQP),
+    compl_empty, measure_univ, one_smul, Measure.withDensity_rnDeriv_eq P Q hPQ]
 
 /-! ### Which e-variables are numeraires -/
 
