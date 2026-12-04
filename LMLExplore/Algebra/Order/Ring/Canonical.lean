@@ -6,37 +6,43 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.Ring.Canonical
-import Mathlib.Tactic.GCongr
 import Mathlib.Tactic.Ring
 
 /-!
-# Correlation with an antitone function in a canonically ordered semiring
+# Rearrangement inequalities in a canonically ordered semiring
 
-For an antitone `φ`, `(a - 1) * (φ a - φ 1) ≤ 0`. In a canonically ordered commutative semiring,
-such as `ℕ`, `ℝ≥0` or `ℝ≥0∞`, this is stated with no subtraction, as
-`a * φ a + φ 1 ≤ a * φ 1 + φ a`.
+In a canonically ordered commutative semiring, such as `ℕ`, `ℝ≥0` or `ℝ≥0∞`, the rearrangement
+inequality `(b - a) * (d - c) ≥ 0` for `a ≤ b` and `c ≤ d` is stated with no subtraction, as
+`a * d + b * c ≤ a * c + b * d`. Mathlib's `mul_add_mul_le_mul_add_mul` needs addition to be
+order-reflecting, which fails in `ℝ≥0∞`. A special case is the correlation with an antitone
+function: `(a - 1) * (φ a - φ 1) ≤ 0` for an antitone `φ`.
 
 ## Main statements
 
+* `CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul`: `a * d + b * c ≤ a * c + b * d` for `a ≤ b`
+  and `c ≤ d`.
 * `mul_add_le_mul_add_of_antitone`: `a * φ a + φ 1 ≤ a * φ 1 + φ a` for an antitone `φ`.
 -/
 
 public section
 
-variable {R : Type*} [CommSemiring R] [LinearOrder R] [IsOrderedRing R] [CanonicallyOrderedAdd R]
+/-- **The rearrangement inequality** `(b - a) * (d - c) ≥ 0` in a canonically ordered commutative
+semiring, written with no subtraction: `a * d + b * c ≤ a * c + b * d` for `a ≤ b` and `c ≤ d`. -/
+theorem CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul {R : Type*} [CommSemiring R]
+    [PartialOrder R] [CanonicallyOrderedAdd R] {a b c d : R} (hab : a ≤ b) (hcd : c ≤ d) :
+    a * d + b * c ≤ a * c + b * d := by
+  obtain ⟨x, rfl⟩ := exists_add_of_le hab
+  obtain ⟨z, rfl⟩ := exists_add_of_le hcd
+  calc a * (c + z) + (a + x) * c = a * c + (a * c + a * z + x * c) := by ring
+    _ ≤ a * c + (a * c + a * z + x * c) + x * z := le_self_add
+    _ = a * c + (a + x) * (c + z) := by ring
+
+variable {R : Type*} [CommSemiring R] [LinearOrder R] [CanonicallyOrderedAdd R]
 
 /-- For an antitone `φ`, `(a - 1) * (φ a - φ 1) ≤ 0`, in the form
 `a * φ a + φ 1 ≤ a * φ 1 + φ a` with no subtraction. -/
 theorem mul_add_le_mul_add_of_antitone {φ : R → R} (hφ : Antitone φ) (a : R) :
     a * φ a + φ 1 ≤ a * φ 1 + φ a := by
   rcases le_total a 1 with ha | ha
-  · obtain ⟨d, hd⟩ := exists_add_of_le (hφ ha)
-    rw [hd]
-    calc a * (φ 1 + d) + φ 1 = a * φ 1 + φ 1 + a * d := by ring
-      _ ≤ a * φ 1 + φ 1 + d := by gcongr; exact mul_le_of_le_one_left zero_le ha
-      _ = a * φ 1 + (φ 1 + d) := by ring
-  · obtain ⟨d, hd⟩ := exists_add_of_le (hφ ha)
-    rw [hd]
-    calc a * φ a + (φ a + d) = a * φ a + φ a + d := by ring
-      _ ≤ a * φ a + φ a + a * d := by gcongr; exact le_mul_of_one_le_left zero_le ha
-      _ = a * (φ a + d) + φ a := by ring
+  · simpa using CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul ha (hφ ha)
+  · simpa [add_comm] using CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul ha (hφ ha)
