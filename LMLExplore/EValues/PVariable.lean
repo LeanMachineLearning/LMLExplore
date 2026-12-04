@@ -26,8 +26,10 @@ tests of level `α` are the functions `α * X` for e-variables `X` with values i
 Markov's inequality and its smoothed form give tests of level `α` from an e-variable, and that a
 p-variable is a family of rejection regions, one of level `α` for every `α`. It also proves that,
 for every null, the inverse `E⁻¹` of an e-variable is a p-variable (the e-to-p calibration, with
-`0⁻¹ = ∞` and no truncation at `1`), and that a p-variable is stochastically
-larger than the uniform law on `[0, 1]`.
+`0⁻¹ = ∞` and no truncation at `1`), that, for a null of measures of mass at most one, a
+measurable function above `t ↦ min 1 t⁻¹` turns every e-variable into a p-variable and that,
+conversely, every function that does so on `[0, 1]` is above `t ↦ min 1 t⁻¹`, and that a
+p-variable is stochastically larger than the uniform law on `[0, 1]`.
 
 ## Main definitions
 
@@ -50,6 +52,14 @@ larger than the uniform law on `[0, 1]`.
   every `α`, the indicator of `{p ≤ α}` is a test of level `α`.
 * `ProbabilityTheory.IsEVar.isPVar_inv`: for every null, the inverse of an e-variable is a
   p-variable.
+* `ProbabilityTheory.IsEVar.isPVar_comp`: for a null of measures of mass at most one and a
+  measurable `f` with `min 1 t⁻¹ ≤ f t` for every `t`, `f ∘ E` is a p-variable for every
+  e-variable `E`.
+* `ProbabilityTheory.min_one_inv_le_of_isPVar_comp`: a function `f` such that `f ∘ E` is a
+  p-variable for every e-variable `E` on `[0, 1]` with the Lebesgue measure satisfies
+  `min 1 t⁻¹ ≤ f t` for every `t`, and `ProbabilityTheory.isPVar_comp_iff_min_one_inv_le`: for a
+  measurable `f`, the two are equivalent: `t ↦ min 1 t⁻¹` is the least function that turns
+  e-variables into p-variables [RW, Proposition 2.4; VW21, Proposition 2.2].
 * `ProbabilityTheory.isExactPVar_ofReal_volume`: the identity of `[0, 1]` under Lebesgue measure is
   an exact p-variable, and `ProbabilityTheory.isExactPVar_ofReal_of_map_eq`: so is every random
   variable uniformly distributed on `[0, 1]` under every member of the null.
@@ -70,11 +80,17 @@ larger than the uniform law on `[0, 1]`.
 ## References
 
 * A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
-  Statistics 1 (2025), arXiv:2410.23614v6: Definition 1.2, Proposition 2.1 and Fact 3.6.
+  Statistics 1 (2025), arXiv:2410.23614v6 [RW]: Definition 1.2, Propositions 2.1 and 2.4 and
+  Fact 3.6.
 * [Su18] W. J. Su, *The FDR-linking theorem*, arXiv:1812.08965.
+* V. Vovk and R. Wang, *E-values: calibration, combination and applications*, Ann. Statist. 49
+  (2021), arXiv:1912.06116v4 [VW21]: Proposition 2.2.
 
 The definition of `IsTest` and the statement of `isTest_iff_isEVar_div` follow the prototype in
 `notes/book/Suggested.lean` (commit `1411a5b`) of the project `RemyDegenne/evalues_research`.
+The e-to-p calibration results are adapted from
+`Vovk2021EValues/ForLMLExplore/EValues/Calibrator.lean` in `RemyDegenne/Vovk2021EValues` at commit
+`8f6e8250c69fb499783f98326b5a6873b32599f0`.
 -/
 
 public section
@@ -411,6 +427,50 @@ theorem isExactPVar_ofReal_of_map_eq {U : Ω → ℝ} (hU : Measurable U)
     (isExactPVar_ofReal_volume.anti_set ?_)
   rintro _ ⟨P, hP, rfl⟩
   exact hU_law P hP
+
+/-! ### E-to-p calibration -/
+
+/-- **E-to-p calibration above `t ↦ min 1 t⁻¹`**: for a null of measures of mass at most one and a
+measurable `f` with `min 1 t⁻¹ ≤ f t` for every `t`, `f ∘ E` is a p-variable for every e-variable
+`E`. With `f t = min 1 t⁻¹`, this is one half of [VW21, Proposition 2.2]. -/
+theorem IsEVar.isPVar_comp (hE : IsEVar E S) (hS : ∀ P ∈ S, P univ ≤ 1) (hf : Measurable f)
+    (hf_le : ∀ t, min 1 t⁻¹ ≤ f t) :
+    IsPVar (f ∘ E) S :=
+  (hE.isPVar_inv.min_one hS).mono (hf.comp hE.measurable)
+    (Filter.Eventually.of_forall fun ω ↦ (min_comm _ _).trans_le (hf_le (E ω)))
+
+/-- **`t ↦ min 1 t⁻¹` is below every e-to-p calibrator**, the other half of
+[VW21, Proposition 2.2] and of [RW, Proposition 2.4]: if `f ∘ E` is a p-variable for every
+e-variable `E` on `[0, 1]` with the Lebesgue measure, then `min 1 t⁻¹ ≤ f t` for every `t`.
+The function `f` need not be antitone, nor measurable. -/
+theorem min_one_inv_le_of_isPVar_comp
+    (hf : ∀ E : ℝ → ℝ≥0∞, IsEVar E {volume.restrict (Icc 0 1)} →
+      IsPVar (f ∘ E) {volume.restrict (Icc 0 1)}) (t : ℝ≥0∞) :
+    min 1 t⁻¹ ≤ f t := by
+  -- the e-variable equal to `t` on `A = {x ≤ t⁻¹}`, a set of measure `min 1 t⁻¹`, and to `0`
+  -- elsewhere: `f ∘ E` is `f t` on `A`, so `min 1 t⁻¹ ≤ P {f ∘ E ≤ f t} ≤ f t`
+  set A : Set ℝ := {x | ENNReal.ofReal x ≤ t⁻¹}
+  have hA : MeasurableSet A := measurableSet_le ENNReal.measurable_ofReal measurable_const
+  have hA_eq : volume.restrict (Icc (0 : ℝ) 1) A = min 1 t⁻¹ := by
+    rw [volume_restrict_Icc_ofReal_le, min_comm]
+  have hE : IsEVar (A.indicator fun _ ↦ t) {volume.restrict (Icc 0 1)} := by
+    refine ⟨measurable_const.indicator hA, fun P hP ↦ ?_⟩
+    rw [mem_singleton_iff.1 hP, lintegral_indicator_const hA, hA_eq]
+    calc t * min 1 t⁻¹ ≤ t * t⁻¹ := by gcongr; exact min_le_right _ _
+      _ ≤ 1 := ENNReal.mul_inv_le_one t
+  calc min 1 t⁻¹ = volume.restrict (Icc (0 : ℝ) 1) A := hA_eq.symm
+    _ ≤ volume.restrict (Icc (0 : ℝ) 1) {x | (f ∘ A.indicator fun _ ↦ t) x ≤ f t} :=
+        measure_mono fun x hx ↦ by simp [indicator_of_mem hx]
+    _ ≤ f t := (hf _ hE).measure_le_le _ (mem_singleton _) _
+
+/-- **The e-to-p calibrators** [RW, Proposition 2.4; VW21, Proposition 2.2], on `[0, 1]` with
+the Lebesgue measure: a measurable `f` turns every e-variable `E` into a p-variable `f ∘ E` exactly
+when `min 1 t⁻¹ ≤ f t` for every `t`: `t ↦ min 1 t⁻¹` is the least such function. -/
+theorem isPVar_comp_iff_min_one_inv_le (hf : Measurable f) :
+    (∀ E : ℝ → ℝ≥0∞, IsEVar E {volume.restrict (Icc 0 1)} →
+      IsPVar (f ∘ E) {volume.restrict (Icc 0 1)}) ↔ ∀ t, min 1 t⁻¹ ≤ f t :=
+  ⟨min_one_inv_le_of_isPVar_comp, fun hf_le _ hE ↦ hE.isPVar_comp
+    (fun _ hP ↦ by simp [mem_singleton_iff.1 hP]) hf hf_le⟩
 
 /-! ### P-variables are stochastically larger than the uniform law -/
 
