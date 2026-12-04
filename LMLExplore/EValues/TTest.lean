@@ -9,6 +9,7 @@ public import LMLExplore.EValues.ScaleFamily
 public import Mathlib.Analysis.Normed.Module.Normalize
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
+import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.Probability.Distributions.Gaussian.Polar
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Distributions.Gaussian.Fernique
@@ -254,12 +255,9 @@ theorem eintegral_log_rnDeriv_normalize_tTestAlt (W : Measure ℝ) [IsProbabilit
   have hac : QM ≪ PM := map_normalize_tTestAlt_absolutelyContinuous W v
   have hr' : Measurable fun m ↦ ENNReal.log (QM.rnDeriv PM m) :=
     (Measure.measurable_rnDeriv _ _).ennreal_log
-  have h_ae : (fun m ↦ (llr QM PM m : EReal)) =ᵐ[QM] fun m ↦ ENNReal.log (QM.rnDeriv PM m) := by
-    filter_upwards [Measure.rnDeriv_pos hac, hac.ae_le (Measure.rnDeriv_lt_top QM PM)]
-      with m h0 htop
-    rw [ENNReal.log_pos_real h0.ne' htop.ne, llr]
   rw [← eintegral_map hr' measurable_normalize, map_normalize_tTestAlt W v hσ,
-    coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp), eintegral_congr_ae h_ae]
+    coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp),
+    eintegral_congr_ae (coe_llr_ae_eq_log_rnDeriv hac)]
 
 /-! ### The reduction to a scale family in log-polar coordinates -/
 
