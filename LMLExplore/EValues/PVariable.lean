@@ -26,10 +26,10 @@ tests of level `α` are the functions `α * X` for e-variables `X` with values i
 Markov's inequality and its smoothed form give tests of level `α` from an e-variable, and that a
 p-variable is a family of rejection regions, one of level `α` for every `α`. It also proves that,
 for every null, the inverse `E⁻¹` of an e-variable is a p-variable (the e-to-p calibration, with
-`0⁻¹ = ∞` and no truncation at `1`), that a measurable function above `t ↦ min 1 t⁻¹` turns
-every e-variable into a p-variable and that, conversely, every function that does so on `[0, 1]`
-is above `t ↦ min 1 t⁻¹`, and that a p-variable is stochastically larger than the uniform law on
-`[0, 1]`.
+`0⁻¹ = ∞` and no truncation at `1`), that, for a null of measures of mass at most one, a
+measurable function above `t ↦ min 1 t⁻¹` turns every e-variable into a p-variable and that,
+conversely, every function that does so on `[0, 1]` is above `t ↦ min 1 t⁻¹`, and that a
+p-variable is stochastically larger than the uniform law on `[0, 1]`.
 
 ## Main definitions
 
