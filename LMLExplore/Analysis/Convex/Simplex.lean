@@ -17,6 +17,7 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Topology.Instances.Real.Lemmas
+import Mathlib.Analysis.Convex.Combination
 import Mathlib.Data.Finset.CastCard
 
 /-!
@@ -448,9 +449,8 @@ lemma sq_dotProduct_le_dotProduct_sq_of_mem_simplex (hw : w ∈ simplex α) (v :
 `[m, M]`. -/
 lemma dotProduct_mem_Icc_of_mem_simplex (hw : w ∈ simplex α) {v : α → ℝ} {m M : ℝ}
     (hv : ∀ a, v a ∈ Set.Icc m M) : w ⬝ᵥ v ∈ Set.Icc m M := by
-  have h (b : ℝ) : ∑ a, w a * b = b := by rw [← Finset.sum_mul, hw.2, one_mul]
-  exact ⟨(h m).symm.trans_le (Finset.sum_le_sum fun a _ ↦ by gcongr; exacts [hw.1 a, (hv a).1]),
-    (Finset.sum_le_sum fun a _ ↦ by gcongr; exacts [hw.1 a, (hv a).2]).trans_eq (h M)⟩
+  simpa [dotProduct, smul_eq_mul, mul_comm] using
+    (convex_Icc m M).sum_mem (t := Finset.univ) (fun a _ ↦ hw.1 a) hw.2 fun a _ ↦ hv a
 
 /-- A vector `w` of the simplex has `w ⬝ᵥ w ≤ 1`. -/
 lemma dotProduct_self_le_one_of_mem_simplex (hw : w ∈ simplex α) : w ⬝ᵥ w ≤ 1 := by
