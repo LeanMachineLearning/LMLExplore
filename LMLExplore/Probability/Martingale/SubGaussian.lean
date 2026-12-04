@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.Probability.Martingale.MGFBound
-public import LMLExplore.Probability.Martingale.Ville
+public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Moments.SubGaussian.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
