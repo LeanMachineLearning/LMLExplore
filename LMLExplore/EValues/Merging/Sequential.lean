@@ -99,7 +99,7 @@ do [VW21, Section 4]. The product also weakly dominates every se-merging functio
   functions for independent e-values.
 * `ProbabilityTheory.IsAdmissibleSEMerging.eq_of_le`: an se-merging function dominating an
   admissible one at finite arguments equals it there.
-* `ProbabilityTheory.isAdmissibleSEMerging_prod_mem`: the product of the e-values of a set of
+* `ProbabilityTheory.isAdmissibleSEMerging_prod`: the product of the e-values of a set of
   indices is an admissible se-merging function.
 * `ProbabilityTheory.isSEMerging_uStatistic`, `ProbabilityTheory.isSEMerging_sum_mul_uStatistic`:
   the U-statistics and their mixtures with total weight at most `1` are se-merging functions
@@ -746,7 +746,7 @@ theorem martingaleMerging_ite_mem (s : Finset (Fin K)) (e : Fin K → ℝ≥0∞
 /-- **The product of the e-values of a set of indices is an admissible se-merging function**: it
 is a martingale merging function, with constant bets. For the set of all indices, this is the
 product of the e-values [VW21, Section 4]. -/
-theorem isAdmissibleSEMerging_prod_mem (s : Finset (Fin K)) :
+theorem isAdmissibleSEMerging_prod (s : Finset (Fin K)) :
     IsAdmissibleSEMerging fun e : Fin K → ℝ≥0∞ ↦ ∏ i ∈ s, e i := by
   simp_rw [← martingaleMerging_ite_mem s]
   exact isAdmissibleSEMerging_martingaleMerging (fun _ ↦ measurable_const)
@@ -757,7 +757,7 @@ theorem isSEMerging_uStatistic (n : ℕ) : IsSEMerging (uStatistic (ι := Fin K)
   refine isSEMerging_iff_isEVar_mergingNull.2 ?_
   -- the U-statistic is a mixture, with total weight at most `1`, of products of the e-values
   convert isEVar_finsetSum_mul (Finset.univ.powersetCard n)
-    (fun s _ ↦ (isAdmissibleSEMerging_prod_mem s).mem)
+    (fun s _ ↦ (isAdmissibleSEMerging_prod s).mem)
     (w := fun _ ↦ ((Fintype.card (Fin K)).choose n : ℝ≥0∞)⁻¹) ?_ using 2 with e
   · rw [uStatistic_apply, Finset.mul_sum]
   · rw [Finset.sum_const, Finset.card_powersetCard, Finset.card_univ, nsmul_eq_mul]
