@@ -5,20 +5,22 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 
 import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
-# Markov's inequality for counts and for nonincreasing functions
+# Markov's inequality for counts, negative powers and nonincreasing functions
 
 If each event of a finite family has probability at most `η`, then by Markov's inequality for the
 number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m`
 of them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
 scaled by `d > 0`, is at most `C` reaches `K` with probability at most `C / (d K)`. A function
 nonincreasing on `[a, b]` is at least `f u` on `[a, u]`, so `(u - a) f u` is at most its integral
-over `[a, b]`.
+over `[a, b]`. A function whose negative power `f ^ p`, `p < 0`, has a finite integral is almost
+everywhere finite in that power, hence almost everywhere nonzero.
 
 ## Main statements
 
@@ -27,6 +29,8 @@ over `[a, b]`.
   at most `c η`.
 * `MeasureTheory.measure_natCast_le_le_of_mul_lintegral_le`: if `d ∫⁻ U ≤ C` and `C ≤ d K ε`
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
+* `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
+  `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
   `(u - a) f u ≤ ∫⁻_{[a, b]} f` for `u ∈ [a, b]`, so that `f u` is at most `∫⁻_{[0, 1]} f / u` on
   `[0, 1]`.
@@ -83,6 +87,13 @@ lemma measure_natCast_le_le_of_mul_lintegral_le {U : Ω → ℝ≥0∞} (hU : AE
     _ = x * ε := by
         rw [ENNReal.ofReal_mul (mul_nonneg hd.le (Nat.cast_nonneg _)),
           ENNReal.ofReal_mul hd.le, ENNReal.ofReal_natCast, ENNReal.ofReal_coe_nnreal]
+
+/-- For `p < 0`, a function `f` whose power `f ^ p` has a finite integral is almost everywhere
+nonzero. -/
+lemma ae_ne_zero_of_lintegral_rpow_ne_top {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P) {p : ℝ}
+    (hp : p < 0) (h : ∫⁻ ω, f ω ^ p ∂P ≠ ∞) : ∀ᵐ ω ∂P, f ω ≠ 0 := by
+  filter_upwards [ae_lt_top' (hf.pow_const p) h] with ω hω hf0
+  simp [hf0, ENNReal.zero_rpow_of_neg hp] at hω
 
 end MeasureTheory
 

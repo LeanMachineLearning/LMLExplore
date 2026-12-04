@@ -11,13 +11,19 @@ import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # The mean of a function with values in an interval, and Jensen's inequality for nonnegative concave
-functions, the square root and the exponential
+functions, strictly convex or concave functions on `ℝ≥0∞`, the square root and the exponential
 
 ## Main statements
 
 * `ConcaveOn.lintegral_ofReal_le_ofReal_map_integral`: Jensen's inequality
   `∫⁻ g (f x) ∂μ ≤ g (∫ f ∂μ)` for `g` concave, continuous and nonnegative, with no integrability
   assumption on `g ∘ f`.
+* `StrictConvexOn.lintegral_comp_mul_add_mul_lt`,
+  `StrictConcaveOn.lt_lintegral_comp_mul_add_mul`: the strict Jensen inequalities
+  `∫⁻ φ (a f + b g) < a ∫⁻ φ ∘ f + b ∫⁻ φ ∘ g` for `φ : ℝ≥0∞ → ℝ≥0∞` measurable and strictly convex,
+  and its reverse for `φ` strictly concave, for functions `f` and `g` with values in the domain of
+  strictness that are not almost everywhere equal, with `∫⁻ φ ∘ f` and `∫⁻ φ ∘ g` finite, and
+  weights `a, b > 0` in `ℝ≥0` of sum `1`.
 * `MeasureTheory.integral_mem_Icc_of_ae_mem_Icc`: the mean of a function with values in `[l, u]`
   almost everywhere under a probability measure lies in `[l, u]`, by `Convex.integral_mem`.
 * `MeasureTheory.integral_id_mem_Icc_of_ae_mem_Icc`: the mean of a probability measure on `ℝ`
@@ -33,6 +39,7 @@ functions, the square root and the exponential
 public section
 
 open MeasureTheory
+open scoped ENNReal NNReal
 
 /-- **Jensen's inequality for a concave function that is a.e. nonnegative**, in the form of a lower
 integral: for a probability measure `μ`, an integrable `f` with values in a closed set `s` almost
@@ -65,6 +72,67 @@ theorem ConcaveOn.lintegral_ofReal_le_ofReal_map_integral {α E : Type*} {mα : 
   rw [lintegral_iSup' (fun n ↦ (hgm.min aemeasurable_const).ennreal_ofReal)
     (Filter.Eventually.of_forall fun x m n hmn ↦ by dsimp only; gcongr)]
   exact iSup_le htrunc
+
+/-- **Strict Jensen's inequality for two functions**, in the form of lower integrals: for `φ`
+measurable and strictly convex on `s ⊆ ℝ≥0∞`, functions `f` and `g` with values in `s` almost
+everywhere that are not almost everywhere equal, with `∫⁻ φ ∘ f` and `∫⁻ φ ∘ g` finite, and weights
+`a, b > 0` with `a + b = 1`, `∫⁻ φ (a f + b g) < a ∫⁻ φ ∘ f + b ∫⁻ φ ∘ g`. -/
+theorem StrictConvexOn.lintegral_comp_mul_add_mul_lt {α : Type*} {mα : MeasurableSpace α}
+    {μ : Measure α} {s : Set ℝ≥0∞} {φ : ℝ≥0∞ → ℝ≥0∞} (hφ : StrictConvexOn ℝ≥0 s φ)
+    (hφm : Measurable φ) {f g : α → ℝ≥0∞} (hf : AEMeasurable f μ) (hg : AEMeasurable g μ)
+    (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hgs : ∀ᵐ x ∂μ, g x ∈ s) (hfg : ¬f =ᵐ[μ] g) {a b : ℝ≥0}
+    (ha : 0 < a) (hb : 0 < b) (hab : a + b = 1) (hf_top : ∫⁻ x, φ (f x) ∂μ ≠ ∞)
+    (hg_top : ∫⁻ x, φ (g x) ∂μ ≠ ∞) :
+    ∫⁻ x, φ (a * f x + b * g x) ∂μ < a * ∫⁻ x, φ (f x) ∂μ + b * ∫⁻ x, φ (g x) ∂μ := by
+  have h_mean : ∫⁻ x, a * φ (f x) + b * φ (g x) ∂μ
+      = a * ∫⁻ x, φ (f x) ∂μ + b * ∫⁻ x, φ (g x) ∂μ := by
+    rw [lintegral_add_left' (by fun_prop),
+      lintegral_const_mul' _ _ ENNReal.coe_ne_top, lintegral_const_mul' _ _ ENNReal.coe_ne_top]
+  have h_le : (fun x ↦ φ (a * f x + b * g x)) ≤ᵐ[μ] fun x ↦ a * φ (f x) + b * φ (g x) := by
+    filter_upwards [hfs, hgs] with x hfx hgx
+    simpa only [ENNReal.smul_def, smul_eq_mul] using hφ.convexOn.2 hfx hgx ha.le hb.le hab
+  have h_freq : ∃ᵐ x ∂μ, φ (a * f x + b * g x) ≠ a * φ (f x) + b * φ (g x) := by
+    refine ((Filter.not_eventually.1 hfg).and_eventually (hfs.and hgs)).mono ?_
+    rintro x ⟨hx, hfx, hgx⟩
+    refine ne_of_lt ?_
+    simpa only [ENNReal.smul_def, smul_eq_mul] using hφ.2 hfx hgx hx ha hb hab
+  have h_top : ∫⁻ x, a * φ (f x) + b * φ (g x) ∂μ ≠ ∞ := by
+    rw [h_mean]
+    exact ENNReal.add_ne_top.2 ⟨ENNReal.mul_ne_top ENNReal.coe_ne_top hf_top,
+      ENNReal.mul_ne_top ENNReal.coe_ne_top hg_top⟩
+  rw [← h_mean]
+  exact lintegral_strict_mono_of_ae_le_of_frequently_ae_lt (by fun_prop)
+    (ne_top_of_le_ne_top h_top (lintegral_mono_ae h_le)) h_le h_freq
+
+/-- **Strict Jensen's inequality for two functions and a concave function**, in the form of lower
+integrals: for `φ` measurable and strictly concave on `s ⊆ ℝ≥0∞`, functions `f` and `g` with
+values in `s` almost everywhere that are not almost everywhere equal, with `∫⁻ φ ∘ f` and
+`∫⁻ φ ∘ g` finite, and weights `a, b > 0` with `a + b = 1`,
+`a ∫⁻ φ ∘ f + b ∫⁻ φ ∘ g < ∫⁻ φ (a f + b g)`. -/
+theorem StrictConcaveOn.lt_lintegral_comp_mul_add_mul {α : Type*} {mα : MeasurableSpace α}
+    {μ : Measure α} {s : Set ℝ≥0∞} {φ : ℝ≥0∞ → ℝ≥0∞} (hφ : StrictConcaveOn ℝ≥0 s φ)
+    (hφm : Measurable φ) {f g : α → ℝ≥0∞} (hf : AEMeasurable f μ) (hg : AEMeasurable g μ)
+    (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hgs : ∀ᵐ x ∂μ, g x ∈ s) (hfg : ¬f =ᵐ[μ] g) {a b : ℝ≥0}
+    (ha : 0 < a) (hb : 0 < b) (hab : a + b = 1) (hf_top : ∫⁻ x, φ (f x) ∂μ ≠ ∞)
+    (hg_top : ∫⁻ x, φ (g x) ∂μ ≠ ∞) :
+    a * ∫⁻ x, φ (f x) ∂μ + b * ∫⁻ x, φ (g x) ∂μ < ∫⁻ x, φ (a * f x + b * g x) ∂μ := by
+  have h_mean : ∫⁻ x, a * φ (f x) + b * φ (g x) ∂μ
+      = a * ∫⁻ x, φ (f x) ∂μ + b * ∫⁻ x, φ (g x) ∂μ := by
+    rw [lintegral_add_left' (by fun_prop),
+      lintegral_const_mul' _ _ ENNReal.coe_ne_top, lintegral_const_mul' _ _ ENNReal.coe_ne_top]
+  have h_le : (fun x ↦ a * φ (f x) + b * φ (g x)) ≤ᵐ[μ] fun x ↦ φ (a * f x + b * g x) := by
+    filter_upwards [hfs, hgs] with x hfx hgx
+    simpa only [ENNReal.smul_def, smul_eq_mul] using hφ.concaveOn.2 hfx hgx ha.le hb.le hab
+  have h_freq : ∃ᵐ x ∂μ, a * φ (f x) + b * φ (g x) ≠ φ (a * f x + b * g x) := by
+    refine ((Filter.not_eventually.1 hfg).and_eventually (hfs.and hgs)).mono ?_
+    rintro x ⟨hx, hfx, hgx⟩
+    refine ne_of_lt ?_
+    simpa only [ENNReal.smul_def, smul_eq_mul] using hφ.2 hfx hgx hx ha hb hab
+  rw [← h_mean]
+  refine lintegral_strict_mono_of_ae_le_of_frequently_ae_lt (by fun_prop) ?_ h_le h_freq
+  rw [h_mean]
+  exact ENNReal.add_ne_top.2 ⟨ENNReal.mul_ne_top ENNReal.coe_ne_top hf_top,
+    ENNReal.mul_ne_top ENNReal.coe_ne_top hg_top⟩
 
 namespace MeasureTheory
 
