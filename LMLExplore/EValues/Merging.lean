@@ -430,7 +430,8 @@ omit [Fintype ι] in
 /-- **Exact e-variables for a merging null are strongly admissible**: an e-variable for the merging
 null of a set `𝒞` of measures on `ι → ℝ≥0∞`, for countable `ι`, such that every point with finite
 coordinates is charged by a member of the null under which its integral is `1`, is a strongly
-admissible e-variable for that null. -/
+admissible e-variable for that null. The hypothesis on the points can only hold for finite `ι`: a
+member of the null that gives a point mass `p > 0` bounds its coordinates by `1 / p`. -/
 theorem IsEVar.isStronglyAdmissibleEVar_mergingNull [Countable ι]
     {𝒞 : Set (Measure (ι → ℝ≥0∞))} (hF : IsEVar F (mergingNull 𝒞))
     (h : ∀ e : ι → ℝ≥0, ∃ μ ∈ mergingNull 𝒞, μ {fun i ↦ (e i : ℝ≥0∞)} ≠ 0 ∧
