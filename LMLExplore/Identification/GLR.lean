@@ -758,15 +758,8 @@ theorem eventually_unionBoundThreshold_unionBoundLevel_le_mul_sqrt (K : ℕ) {p 
   set B : ℝ := (K + A) * log 2 + 2 * K
   have hA : 0 ≤ A := by positivity
   -- `A log n + B = o(√n)`.
-  have h_o : (fun n : ℕ ↦ A * log n + B) =o[atTop] fun n : ℕ ↦ √(n : ℝ) := by
-    have h_log : (fun n : ℕ ↦ log (n : ℝ)) =o[atTop] fun n : ℕ ↦ √(n : ℝ) := by
-      simpa only [Function.comp_def, sqrt_eq_rpow] using
-        (isLittleO_log_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 2)).comp_tendsto
-          tendsto_natCast_atTop_atTop
-    have h_const : (fun _ : ℕ ↦ B) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
-      Asymptotics.isLittleO_const_left.2 (Or.inr (tendsto_norm_atTop_atTop.comp
-        (tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop)))
-    exact (h_log.const_mul_left A).add h_const
+  have h_o : (fun n : ℕ ↦ A * log n + B) =o[atTop] fun n : ℕ ↦ √(n : ℝ) :=
+    (isLittleO_log_natCast_sqrt_natCast.const_mul_left A).add (isLittleO_const_sqrt_natCast B)
   filter_upwards [h_o.bound hε, eventually_ge_atTop 1] with n hn hn1
   have hn1' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
   rw [Real.norm_of_nonneg (sqrt_nonneg _)] at hn

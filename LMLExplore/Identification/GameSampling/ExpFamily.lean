@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Identification.GameSampling.SampleComplexity
 public import LMLExplore.SequentialLearning.ExpFamilyDeviation
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+import TauCeti.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
 # Pure exploration by solving games, for exponential families
@@ -23,6 +25,10 @@ Gaussian ones around the estimates, intersected with the intervals (the second t
 are summable, by the self-normalized deviations of [GC11, Theorem 10; DKM19, Lemmas 5 and 6], so
 that `𝔼[τ] ≤ T₀ + 2 e K (2 + 1 / p + 1 / p²)`, where `T₀` is a round from which on the stopping
 inequality of `Identification/GameSampling/SampleComplexity.lean` fails.
+
+The exploration rate is `O(log n)`, so the slacks of the stopping inequality are `o(n)`. Hence, for
+thresholds `log (1 / δ) + o(n)` and learners whose regrets are `o(n)`, the meta-algorithm is
+asymptotically optimal: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > T*(θ)`.
 
 ## Main definitions
 
@@ -43,6 +49,10 @@ inequality of `Identification/GameSampling/SampleComplexity.lean` fails.
   the deviations of the clipped empirical means sum to at most `2 e K (2 + 1 / p + 1 / p²)`.
 * `IdentTask.IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le`:
   the sample complexity bound.
+* `LMLExplore.Identification.isBigO_explorationRate`: the exploration rate is `O(log n)`.
+* `IdentTask.IsSubgaussianExpFamily.eventually_expectedStoppingTime_gameExploration_le`:
+  asymptotic optimality, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+  `c > T*(θ)`, when the regrets of the learners are `o(n)`.
 
 ## Implementation notes
 
@@ -342,6 +352,53 @@ lemma explorationRate_mul_le (c : ℝ) {k : ℝ} (hk : 1 ≤ k) (n : ℕ) :
   rw [explorationRate_def, explorationRate_def, mul_comm c k, mul_assoc k]
   exact Real.subLogInv_mul_le hk _
 
+open Filter Asymptotics in
+/-- The exploration rate `h⁻¹(c log n)` is `O(log n)`. -/
+theorem isBigO_explorationRate (c : ℝ) :
+    explorationRate c =O[atTop] fun n : ℕ ↦ Real.log n := by
+  refine IsBigO.of_bound (3 * (|c| + 1)) ?_
+  filter_upwards [eventually_ge_atTop 3] with n hn
+  have hlog : 1 ≤ Real.log n := by
+    rw [Real.le_log_iff_exp_le (by positivity)]
+    exact (Real.exp_one_lt_d9.le.trans (by norm_num)).trans (by exact_mod_cast hn : (3 : ℝ) ≤ n)
+  have hc : c * Real.log n ≤ |c| * Real.log n :=
+    mul_le_mul_of_nonneg_right (le_abs_self c) (zero_le_one.trans hlog)
+  have hc0 : 0 ≤ |c| * Real.log n := by positivity
+  rw [Real.norm_of_nonneg (explorationRate_pos c n).le,
+    Real.norm_of_nonneg (zero_le_one.trans hlog), explorationRate_def, mul_assoc]
+  refine (Real.subLogInv_le_three_mul_max _).trans ?_
+  gcongr
+  exact max_le (by linarith) (by nlinarith)
+
+open Filter Asymptotics in
+/-- The slack `max K ⌈n ^ (1 / (1 + q))⌉ + 1 + (R n + gameSlack) / v + C (B R n + 2 optimismSlack)`
+of the stopping inequality of
+`IdentTask.IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le` is `o(n)` when the
+regrets `R n` are `o(n)` and the exploration rate `F n` is `o(√n)`. -/
+private lemma isLittleO_stoppingSlack (K : ℕ) {q : ℝ} (hq : 0 < q) (σ2 L : ℝ≥0) (D v B C : ℝ)
+    {R F : ℕ → ℝ} (hR : R =o[atTop] fun n : ℕ ↦ (n : ℝ))
+    (hF : F =o[atTop] fun n : ℕ ↦ √(n : ℝ)) :
+    (fun n : ℕ ↦ ((max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) : ℝ) + 1 +
+      (R n + gameSlack K n σ2 L D (F n)) / v +
+      C * (B * R n + 2 * optimismSlack K n σ2 L D (F n))) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+  -- the burn-in `max K ⌈n ^ (1 / (1 + q))⌉` is at most `K + 1 + n ^ (1 / (1 + q)) = o(n)`
+  have hburn : (fun n : ℕ ↦ ((max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) : ℝ)) =o[atTop]
+      fun n : ℕ ↦ (n : ℝ) := by
+    have hpow : (fun n : ℕ ↦ (n : ℝ) ^ (1 + q)⁻¹) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+      simpa only [Real.rpow_one, Function.comp_def] using (TauCeti.isLittleO_rpow_rpow_atTop
+        (inv_lt_one_of_one_lt₀ (lt_add_of_pos_right 1 hq))).comp_tendsto tendsto_natCast_atTop_atTop
+    refine IsBigO.trans_isLittleO ?_ ((Real.isLittleO_const_natCast (K + 1)).add hpow)
+    refine IsBigO.of_bound 1 (Eventually.of_forall fun n ↦ ?_)
+    have h0 : 0 ≤ (n : ℝ) ^ (1 + q)⁻¹ := Real.rpow_nonneg n.cast_nonneg _
+    rw [one_mul, Real.norm_of_nonneg (Nat.cast_nonneg _), Real.norm_of_nonneg (by positivity)]
+    push_cast
+    exact max_le (by linarith) (by linarith [Nat.ceil_lt_add_one h0])
+  exact ((hburn.add (Real.isLittleO_const_natCast 1)).add
+    (((hR.add (isLittleO_gameSlack K σ2 L D hF)).const_mul_left v⁻¹).congr_left
+      fun n ↦ by ring)).add
+    (((hR.const_mul_left B).add
+      ((isLittleO_optimismSlack K σ2 L D hF).const_mul_left 2)).const_mul_left C)
+
 /-! ### Theorem 2 for exponential families -/
 
 namespace IdentTask
@@ -381,7 +438,11 @@ variable [Nonempty α] [Fintype ℐ] [DecidableEq ℐ] {mℐ : MeasurableSpace �
   {alloc : ℐ → OnlineLearning.OnlineLearner Unit (α → ℝ) (α → ℝ)}
   {alt : ℐ → OnlineLearning.OnlineLearner (Θ → ℝ) (Θ → ℝ) (StdSimplex ℝ Θ)}
   {G : GameSamplingRule α Θ ℐ ℝ} {hw : ∀ n, Measurable (G.weights n)}
-  {β : (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞} {hcand : ∀ n, Measurable (G.cand n)}
+  {hcand : ∀ n, Measurable (G.cand n)}
+
+section NonAsymptotic
+
+variable {β : (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
   {hstop : ∀ n, MeasurableSet {h | β n h < task.glr G.evidence n h (G.cand n h)}}
 
 /-- **Non-asymptotic sample complexity of the pure exploration meta-algorithm** [DKM19, Theorem 2],
@@ -472,6 +533,124 @@ theorem IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le
       rw [hG, GameSamplingRule.est_clippedRule, empMean_eq_empMean' (O := O)]
     simp only [hest, hdiv]
     exact h.tsum_measure_le hθ hseq hp
+
+end NonAsymptotic
+
+section Asymptotic
+
+open Filter Asymptotics Topology
+
+variable {β : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
+  {hstop : ∀ δ n, MeasurableSet {h | β δ n h < task.glr G.evidence n h (G.cand n h)}}
+
+omit [Fintype ℐ] in
+/-- **Asymptotic optimality of the pure exploration meta-algorithm**, a consequence of
+[DKM19, Theorem 2], for arms dominated by sub-Gaussian exponential families and the clipped
+rule with the exploration rate `f n = h⁻¹((1 + p) (1 + q) log n)`, `p > 0` and `q > 0`, under the
+assumptions of `IdentTask.IsSubgaussianExpFamily.expectedStoppingTime_gameExploration_le`. Let the
+thresholds be at most `log (1 / δ) + g n` at the rounds before `n`, for all small enough `δ`, with
+`g n ≤ ε n` eventually for every `ε > 0`, and let the regrets of the learners up to the round `n`
+be at most `Rk n` and `Rl n`, with `Rk n + Rl n ≤ ε n` eventually for every `ε > 0`. Then at an
+admissible model `θ` with a single correct answer, for every `c > T*(θ)`, `𝔼[τ_δ] ≤ c log (1 / δ)`
+for all small enough `δ > 0`.
+
+When the algorithms are `δ`-correct for all small enough `δ`, the lower bound
+`IdentTask.tendsto_expectedStoppingTime_div_log_of_finite` turns this into
+`𝔼[τ_δ] / log (1 / δ) → T*(θ)` as `δ → 0`. -/
+theorem IsSubgaussianExpFamily.eventually_expectedStoppingTime_gameExploration_le [Finite ℐ]
+    (h : task.IsSubgaussianExpFamily mean ρ T lo hi σ2) (hσ0 : σ2 ≠ 0) (hL0 : L ≠ 0)
+    (hL : ∀ a, (ρ a).natParam (T a) (hi a) - (ρ a).natParam (T a) (lo a) ≤ L)
+    (hD : ∀ a, L * (hi a - lo a) ≤ D) (hp : 0 < p) (hq : 0 < q)
+    (hG : G = GameSamplingRule.clippedRule (fun a y θ ↦ (ρ a).expFamilyDiv (T a) y (mean θ a))
+      lo hi σ2 (explorationRate ((1 + p) * (1 + q))) cand alloc alt)
+    (hGcand : ∀ n h, (∃ θ ∈ task.M, ∀ a, pullCount' n h a *
+        (ρ a).expFamilyDiv (T a) (G.est n h a) (mean θ a) ≤ explorationRate ((1 + p) * (1 + q)) n) →
+      ∃ θ ∈ task.M, task.correct θ = {cand n h} ∧ ∀ a, pullCount' n h a *
+        (ρ a).expFamilyDiv (T a) (G.est n h a) (mean θ a) ≤ explorationRate ((1 + p) * (1 + q)) n)
+    (halloc : ∀ j t g c, (alloc j).play t g c ∈ simplex α)
+    (halt : ∀ j, (task.alt j).Nonempty → ∀ t g c,
+      ↑((alt j).play t g c).weights.support ⊆ task.alt j)
+    (hθ : θ ∈ task.M)
+    (hseq : IsAlgEnvSeq O A Y (cumulativeTracking G.weights hw) (Environment.bandit (task.ν θ)) P)
+    {i : ℐ} (hi' : task.correct θ = {i}) {g : ℕ → ℝ} (hg : ∀ ε > 0, ∀ᶠ n in atTop, g n ≤ ε * n)
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n, ∀ t < n, ∀ h,
+      β δ t h ≤ ENNReal.ofReal (Real.log (1 / δ) + g n))
+    {Rk Rl : ℕ → ℝ} (hRo : ∀ ε > 0, ∀ᶠ n in atTop, Rk n + Rl n ≤ ε * n)
+    (hR : ∀ ω n, ∀ t ≤ n, G.HasLearnerRegret task O A Y ω t (Rk n) (Rl n))
+    {c : ℝ≥0} (hc : task.charTime θ < c) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.gameExploration G hw (β δ) hcand (hstop δ))
+        (Environment.bandit (task.ν θ)) ≤ c * ENNReal.ofReal (Real.log (1 / δ)) := by
+  have := Fintype.ofFinite ℐ
+  -- Step 1: choose `v` with `1 / c < v < D(θ, ¬i)`, so that `1 < v c`.
+  rw [charTime_eq_inv_answerValue _ hi', ENNReal.inv_lt_iff_inv_lt] at hc
+  have hc0 : c ≠ 0 := by
+    rintro rfl
+    simp at hc
+  rw [← ENNReal.coe_inv hc0] at hc
+  obtain ⟨v, hcv, hv⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
+  have hcv : c⁻¹ < v := ENNReal.coe_lt_coe.1 hcv
+  have hvc : 1 < v * c := (inv_lt_iff_one_lt_mul₀ (pos_iff_ne_zero.2 hc0)).1 hcv
+  have hv0 : (0 : ℝ) < v := NNReal.coe_pos.2 (pos_of_gt hcv)
+  -- Step 2: the stopping inequality of `expectedStoppingTime_gameExploration_le` at the round `n`
+  -- is `b n / v + Φ n < n` for the thresholds `b n` and a slack `Φ n = o(n)`.
+  set K := Fintype.card α
+  set F := explorationRate ((1 + p) * (1 + q))
+  set C : ℝ := 24 * (1 + q) * σ2 * L ^ 2 / v ^ 2
+  -- the regret bounds `Rk' = max Rk (-Rl) ≥ Rk` and `Rl` have a nonnegative sum, which is `o(n)`
+  set Rk' : ℕ → ℝ := fun n ↦ max (Rk n) (-Rl n)
+  have hR0 (n : ℕ) : 0 ≤ Rk' n + Rl n := by linarith [le_max_right (Rk n) (-Rl n)]
+  set Φ : ℕ → ℝ := fun n ↦ (max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) + 1 +
+    (Rk' n + Rl n + gameSlack K n σ2 L D (F n)) / v +
+    C * ((Fintype.card ℐ - 1) * (Rk' n + Rl n) + 2 * optimismSlack K n σ2 L D (F n)) with hΦ
+  have hR' : (fun n ↦ Rk' n + Rl n) =o[atTop] fun n : ℕ ↦ (n : ℝ) := by
+    refine IsLittleO.of_bound fun ε hε ↦ ?_
+    filter_upwards [hRo ε hε] with n hn
+    rw [Real.norm_of_nonneg (hR0 n), Real.norm_of_nonneg n.cast_nonneg]
+    have h0 : 0 ≤ ε * n := by positivity
+    linarith [max_le (show Rk n ≤ ε * n - Rl n by linarith)
+      (show -Rl n ≤ ε * n - Rl n by linarith)]
+  have hΦo : Φ =o[atTop] fun n : ℕ ↦ (n : ℝ) := isLittleO_stoppingSlack K hq σ2 L D v _ C hR'
+    ((isBigO_explorationRate _).trans_isLittleO Real.isLittleO_log_natCast_sqrt_natCast)
+  have hf : ∀ ε > 0, ∀ᶠ n in atTop, max 0 (g n) + v * Φ n ≤ ε * n := by
+    intro ε hε
+    filter_upwards [hg (ε / 2) (by positivity),
+      (hΦo.const_mul_left (v : ℝ)).bound (c := ε / 2) (by positivity)] with n hgn hΦn
+    rw [Real.norm_of_nonneg n.cast_nonneg] at hΦn
+    have h0 : 0 ≤ ε / 2 * n := by positivity
+    linarith [le_abs_self (v * Φ n), max_le h0 hgn, Real.norm_eq_abs (v * Φ n)]
+  -- Step 3: for small `δ`, the stopping inequality holds from a round `N` with
+  -- `N + 2 e K (2 + 1 / p + 1 / p²) ≤ c log (1 / δ)` on.
+  filter_upwards [hβ, Ioo_mem_nhdsGT one_pos,
+    Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul hvc hf 0
+      (S := ENNReal.ofReal (2 * Real.exp 1 * K * (2 + 1 / p + 1 / p ^ 2))) ENNReal.ofReal_ne_top]
+    with δ hβδ hδ hδN
+  obtain ⟨N, -, hNc, hN⟩ := hδN
+  have hlog : 0 ≤ Real.log (1 / δ) :=
+    Real.log_nonneg ((one_le_div hδ.1).2 hδ.2.le)
+  refine (h.expectedStoppingTime_gameExploration_le hσ0 hL0 hL hD hp hq hG hGcand halloc halt hθ
+    hseq hi' hv0 (by rw [ENNReal.ofReal_coe_nnreal]; exact hv.le)
+    (b := fun n ↦ max 0 (Real.log (1 / δ) + g n)) (fun n ↦ le_max_left _ _)
+    (fun n t ht h ↦ (hβδ n t ht h).trans (ENNReal.ofReal_le_ofReal (le_max_right _ _)))
+    hR0 (fun ω n t ht ↦ (hR ω n t ht).mono (le_max_left _ _) le_rfl) (T₀ := N)
+    fun n hn ↦ ?_).trans hNc
+  have hn := hN n hn
+  rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul v.coe_nonneg,
+    ENNReal.ofReal_lt_ofReal_iff'] at hn
+  have hb : max 0 (Real.log (1 / δ) + g n) ≤ Real.log (1 / δ) + max 0 (g n) :=
+    max_le (by positivity) (by linarith [le_max_right 0 (g n)])
+  have hdiv : max 0 (Real.log (1 / δ) + g n) / v < n - Φ n := by
+    rw [div_lt_iff₀ hv0]
+    linarith [hn.1]
+  have hsplit : (max K ⌈(n : ℝ) ^ (1 + q)⁻¹⌉₊ : ℕ) + 1 +
+      (max 0 (Real.log (1 / δ) + g n) + (Rk' n + Rl n + gameSlack K n σ2 L D (F n))) / v +
+      C * ((Fintype.card ℐ - 1) * (Rk' n + Rl n) + 2 * optimismSlack K n σ2 L D (F n)) =
+      Φ n + max 0 (Real.log (1 / δ) + g n) / v := by
+    rw [hΦ]
+    ring
+  rw [hsplit]
+  linarith
+
+end Asymptotic
 
 end IdentTask
 
