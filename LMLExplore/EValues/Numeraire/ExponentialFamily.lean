@@ -31,8 +31,10 @@ e-variable is the numeraire (`ProbabilityTheory.isNumeraire_of_ae_eq_rnDeriv`). 
 
 ## Main statements
 
-* `ProbabilityTheory.isEVar_expFamily_image`: for any upper bound `θ₀ ≤ θ₁` of `Θ₀`, the
-  likelihood ratio of `ρ_θ₁` to `ρ_θ₀` is an e-variable for `{ρ_η : η ∈ Θ₀}`.
+* `ProbabilityTheory.isEVar_expFamily_image`: for any upper bound `θ₀ ≤ θ₁` of `Θ₀`, the function
+  `x ↦ exp ((θ₁ - θ₀) T(x) + ψ(θ₀) - ψ(θ₁))` is an e-variable for `{ρ_η : η ∈ Θ₀}`; when `θ₀` is
+  a natural parameter, it is the likelihood ratio of `ρ_θ₁` to `ρ_θ₀`
+  (`MeasureTheory.Measure.rnDeriv_expFamily`).
 * `ProbabilityTheory.isNumeraire_expFamily_image`: when `θ₀` is the greatest element of `Θ₀`, it
   is the numeraire under `ρ_θ₁` [LRR25, §5.5].
 * `ProbabilityTheory.ripr_expFamily_image`: the reverse information projection of `ρ_θ₁` on
@@ -65,9 +67,10 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} {T : 
   {θ₀ θ₁ : ℝ}
 
 /-- For an upper bound `θ₀` of a set `Θ₀` of real parameters and a natural parameter `θ₁ ≥ θ₀`
-of the exponential family of `ρ` and a measurable statistic `T`, the likelihood ratio
-`x ↦ exp ((θ₁ - θ₀) T(x) + ψ(θ₀) - ψ(θ₁))` of `ρ_θ₁` to `ρ_θ₀` is an e-variable for the null
-`{ρ_η : η ∈ Θ₀}`, where `ψ = cgf T ρ`. -/
+of the exponential family of `ρ` and a measurable statistic `T`, the function
+`x ↦ exp ((θ₁ - θ₀) T(x) + ψ(θ₀) - ψ(θ₁))` is an e-variable for the null `{ρ_η : η ∈ Θ₀}`, where
+`ψ = cgf T ρ`. When `θ₀` is a natural parameter, it is the likelihood ratio of `ρ_θ₁` to `ρ_θ₀`
+(`MeasureTheory.Measure.rnDeriv_expFamily`). -/
 theorem isEVar_expFamily_image (hT : Measurable T) (hΘ₀ : θ₀ ∈ upperBounds Θ₀)
     (hθ₁ : θ₁ ∈ integrableExpSet T ρ) (hθ₀θ₁ : θ₀ ≤ θ₁) :
     IsEVar (fun x ↦ ENNReal.ofReal (exp ((θ₁ - θ₀) * T x + cgf T ρ θ₀ - cgf T ρ θ₁)))
@@ -124,16 +127,22 @@ projection of `ρ_θ₁` on `{ρ_η : η ∈ Θ₀}` is `ρ_θ₀`, the member o
 theorem ripr_expFamily_image (hT : Measurable T) (hΘ₀ : IsGreatest Θ₀ θ₀)
     (hθ₀ : θ₀ ∈ integrableExpSet T ρ) (hθ₁ : θ₁ ∈ integrableExpSet T ρ) (hθ₀θ₁ : θ₀ ≤ θ₁) :
     ripr (ρ.expFamily T θ₁) (ρ.expFamily T '' Θ₀) = ρ.expFamily T θ₀ := by
-  have h_ac := Measure.expFamily_absolutelyContinuous_expFamily θ₁ hθ₀
-  rw [(isNumeraire_expFamily_image hT hΘ₀ hθ₀ hθ₁ hθ₀θ₁).ripr_eq
-    (by rintro _ ⟨η, -, rfl⟩; exact prob_le_one)]
-  -- The density `X⁻¹` of the reverse information projection is the likelihood ratio of `ρ_θ₀`
-  -- to `ρ_θ₁`.
-  calc (ρ.expFamily T θ₁).withDensity _
-  _ = (ρ.expFamily T θ₁).withDensity ((ρ.expFamily T θ₀).rnDeriv (ρ.expFamily T θ₁)) :=
-    withDensity_congr_ae (((Measure.rnDeriv_expFamily hθ₀).fun_comp (·⁻¹)).symm.trans
-      (Measure.inv_rnDeriv h_ac))
-  _ = ρ.expFamily T θ₀ := Measure.withDensity_rnDeriv_eq _ _
-    (Measure.expFamily_absolutelyContinuous_expFamily θ₀ hθ₁)
+  have hS : ∀ P ∈ ρ.expFamily T '' Θ₀, P univ ≤ 1 := by
+    rintro _ ⟨η, -, rfl⟩
+    exact prob_le_one
+  rcases eq_zero_or_neZero ρ with rfl | hρ
+  · rw [(isNumeraire_expFamily_image hT hΘ₀ hθ₀ hθ₁ hθ₀θ₁).ripr_eq hS]
+    simp [Measure.expFamily_zero_measure]
+  have := Measure.isProbabilityMeasure_expFamily (T := T) hθ₁
+  refine ripr_eq_of_isEVar_rnDeriv hS (subset_effectiveSet ⟨θ₀, hΘ₀.1, rfl⟩)
+    (Measure.expFamily_absolutelyContinuous_expFamily θ₁ hθ₀)
+    (Measure.expFamily_absolutelyContinuous_expFamily θ₀ hθ₁) ?_
+  -- The likelihood ratio of `ρ_θ₁` to `ρ_θ₀` is quasi-surely the e-variable of
+  -- `isEVar_expFamily_image`, since every `ρ_η` is absolutely continuous with respect to `ρ_θ₁`.
+  refine (isEVar_expFamily_image hT hΘ₀.2 hθ₁ hθ₀θ₁).congr_quasiSure (by fun_prop)
+    (eventuallyEq_quasiSure_iff.2 ?_)
+  rintro _ ⟨η, -, rfl⟩
+  exact (Measure.expFamily_absolutelyContinuous_expFamily η hθ₁).ae_eq
+    (Measure.rnDeriv_expFamily hθ₀).symm
 
 end ProbabilityTheory

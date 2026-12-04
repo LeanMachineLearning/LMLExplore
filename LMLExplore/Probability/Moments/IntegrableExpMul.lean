@@ -53,6 +53,12 @@ natural exponential family of the law of `T`.
 * `LMLExplore.hasDerivAt_integral_pow_mul_exp_of_ae_abs_le`: if `|X| ≤ b` almost surely under a
   finite measure, then the derivative of `t ↦ E[X ^ n exp (t X)]` is
   `t ↦ E[X ^ (n + 1) exp (t X)]`.
+
+## Implementation notes
+
+`ProbabilityTheory.convexOn_cgf` and its proof by Hölder's inequality are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/ExponentialFamily.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`.
 -/
 
 public section
