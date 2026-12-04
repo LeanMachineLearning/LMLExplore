@@ -7,6 +7,7 @@ module
 
 public import Statlib.Divergence.Renyi.Basic
 public import Statlib.EValues.RIPr
+import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
 import LMLExplore.EValues.EffectiveSet.Basic
@@ -79,9 +80,11 @@ utility is `2 ^ (1 - γ) / (1 - γ)`, while `R_{γ⁻¹}(Q, P) = 0` for every no
 * `ProbabilityTheory.ae_eq_of_isMaxOn_powerUtility`: two maximizers of the expected power utility
   over the e-variables, with a finite moment, are almost surely equal.
 * `ProbabilityTheory.lintegral_rnDeriv_withDensity_rpow_neg`,
-  `ProbabilityTheory.ae_eq_rnDeriv_withDensity_rpow_neg`: for the measure `R` with density
-  `c⁻¹ * X ^ (-γ)` with respect to `Q`, `c = ∫⁻ X ^ (1 - γ) ∂Q < ∞`, the affinity
-  `∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q` is `c ^ γ⁻¹`, and `X` is recovered from `R` [LRR25, (6.4)].
+  `ProbabilityTheory.ae_eq_rnDeriv_withDensity_rpow_neg`: for a σ-finite measure `Q`, a measurable
+  `X` with `c = ∫⁻ X ^ (1 - γ) ∂Q < ∞` and the measure `R` with density `c⁻¹ * X ^ (-γ)` with
+  respect to `Q`, the affinity `∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q` is `c ^ γ⁻¹`, and `X` is `Q`-almost
+  surely recovered from `R`. For the numeraire `X`, `R` is the reverse Rényi projection and the
+  second statement is [LRR25, (6.4)].
 * `ProbabilityTheory.IsNumeraireFor.isMaxOn_lintegral_rnDeriv_rpow_one_sub_inv`,
   `ProbabilityTheory.IsNumeraireFor.eq_withDensity_rpow_neg_of_isMaxOn`: the reverse Rényi
   projection maximizes `P ↦ ∫⁻ (dP/dQ) ^ (1 - γ⁻¹) ∂Q` over the effective null, and is the only
@@ -92,8 +95,10 @@ utility is `2 ^ (1 - γ) / (1 - γ)`, while `R_{γ⁻¹}(Q, P) = 0` for every no
 The uniqueness statements and the formula (6.4) are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Utility/Power.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `1421fd8`. Both uniqueness proofs compare the
-objective at the midpoint of two maximizers with the mean of their values, through the strict
-convexity of `x ↦ x ^ (1 - γ)` and the strict concavity of `x ↦ x ^ (1 - γ⁻¹)` on `ℝ≥0∞`.
+objective at the midpoint of two maximizers with the mean of their values, by the strict Jensen
+inequalities `StrictConvexOn.lintegral_comp_mul_add_mul_lt` and
+`StrictConcaveOn.lt_lintegral_comp_mul_add_mul`, for the strictly convex `x ↦ x ^ (1 - γ)` and the
+strictly concave `x ↦ x ^ (1 - γ⁻¹)` on `ℝ≥0∞`.
 
 ## References
 
@@ -364,10 +369,11 @@ lemma IsNumeraireFor.withDensity_rpow_neg_mem_effectiveSet (hS : ∀ P ∈ S, P 
     _ ≤ c⁻¹ * c := by gcongr; exact hY.lintegral_rpow_neg_mul_le hS hZ
     _ ≤ 1 := ENNReal.inv_mul_le_one c
 
-/-- **The affinity of the reverse Rényi projection, under `Q`.** For a σ-finite measure `Q` and a
-measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q`, the measure `R` with density
-`c⁻¹ * X ^ (-γ)` with respect to `Q` has the affinity `∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q = c ^ γ⁻¹`
-[LRR25, Theorem 6.1]. -/
+/-- **The affinity of the measure with density `c⁻¹ * X ^ (-γ)`, under `Q`.** For a σ-finite
+measure `Q` and a measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q`, the measure `R` with
+density `c⁻¹ * X ^ (-γ)` with respect to `Q` has the affinity
+`∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q = c ^ γ⁻¹`. This is a step in the proof of [LRR25, Theorem 6.1]: when
+`X` is the numeraire, `R` is the reverse Rényi projection. -/
 lemma lintegral_rnDeriv_withDensity_rpow_neg [SigmaFinite Q] (hγ : 1 < γ) (hX : Measurable X)
     (hc : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≠ ∞) :
     ∫⁻ ω, (Q.withDensity fun ω ↦ (∫⁻ ω', X ω' ^ (1 - γ) ∂Q)⁻¹ * X ω ^ (-γ)).rnDeriv Q ω ^
@@ -514,33 +520,20 @@ theorem ae_eq_of_isMaxOn_powerUtility (hX : IsEVar X S)
     eintegral_powerUtility_le_eintegral_powerUtility_iff.1 (isMaxOn_iff.1 hmax M hM)
   -- Step 2: by strict convexity, the moment of `M` is below the mean of the two moments
   by_contra h_ne
-  have h_half : (2⁻¹ : ℝ≥0) + 2⁻¹ = 1 := by norm_num
-  have h_le : (fun ω ↦ M ω ^ (1 - γ)) ≤ᵐ[Q]
-      fun ω ↦ 2⁻¹ * X ω ^ (1 - γ) + 2⁻¹ * X' ω ^ (1 - γ) := by
-    refine ae_of_all _ fun ω ↦ ?_
-    simpa [hM_apply, ENNReal.smul_def] using (ENNReal.convexOn_rpow_of_nonpos hp.le).2
-      (mem_univ (X ω)) (mem_univ (X' ω)) zero_le zero_le h_half
-  have h_freq : ∃ᵐ ω ∂Q, M ω ^ (1 - γ) ≠ 2⁻¹ * X ω ^ (1 - γ) + 2⁻¹ * X' ω ^ (1 - γ) := by
-    refine ((Filter.not_eventually.1 h_ne).and_eventually
-      ((ae_ne_zero_of_lintegral_rpow_ne_top hXm.aemeasurable hp hm).and
-        (ae_ne_zero_of_lintegral_rpow_ne_top hX'm.aemeasurable hp (hm'.trans_ne hm)))).mono ?_
-    rintro ω ⟨hω, h0, h0'⟩
-    refine ne_of_lt ?_
-    simpa [hM_apply, ENNReal.smul_def] using (ENNReal.strictConvexOn_rpow_of_neg hp).2 h0 h0' hω
-      (by norm_num : (0 : ℝ≥0) < 2⁻¹) (by norm_num : (0 : ℝ≥0) < 2⁻¹) h_half
-  have h_mean : ∫⁻ ω, 2⁻¹ * X ω ^ (1 - γ) + 2⁻¹ * X' ω ^ (1 - γ) ∂Q
-      = ∫⁻ ω, X ω ^ (1 - γ) ∂Q := by
-    rw [lintegral_add_left (by fun_prop), lintegral_const_mul _ (by fun_prop),
-      lintegral_const_mul _ (by fun_prop), hm', ← add_mul, ENNReal.inv_two_add_inv_two, one_mul]
-  have h_lt := lintegral_strict_mono_of_ae_le_of_frequently_ae_lt (by fun_prop)
-    (ne_top_of_le_ne_top (h_mean ▸ hm) (lintegral_mono_ae h_le)) h_le h_freq
-  rw [h_mean] at h_lt
+  have h_lt := (ENNReal.strictConvexOn_rpow_of_neg hp).lintegral_comp_mul_add_mul_lt
+    (by fun_prop) hXm.aemeasurable hX'm.aemeasurable
+    (ae_ne_zero_of_lintegral_rpow_ne_top hXm.aemeasurable hp hm)
+    (ae_ne_zero_of_lintegral_rpow_ne_top hX'm.aemeasurable hp (hm'.trans_ne hm)) h_ne
+    (a := 2⁻¹) (b := 2⁻¹) (by norm_num) (by norm_num) (by norm_num) hm (hm'.trans_ne hm)
+  rw [ENNReal.coe_inv_two, hm', ← add_mul, ENNReal.inv_two_add_inv_two, one_mul] at h_lt
+  simp only [← hM_apply] at h_lt
   exact (hmM.trans_lt h_lt).false
 
-/-- **The maximizer from the reverse Rényi projection** [LRR25, Theorem 6.1, (6.4)]: for a
-σ-finite measure `Q`, a measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q` and the
-measure `R` with density `c⁻¹ * X ^ (-γ)` with respect to `Q`, `X` is `Q`-almost surely
-`(dR/dQ) ^ (-γ⁻¹) / ∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q`, with `0 ^ (-γ⁻¹) = ∞` where `X = ∞`. -/
+/-- **Recovering `X` from the measure with density `c⁻¹ * X ^ (-γ)`.** For a σ-finite measure
+`Q`, a measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q` and the measure `R` with density
+`c⁻¹ * X ^ (-γ)` with respect to `Q`, `X` is `Q`-almost surely
+`(dR/dQ) ^ (-γ⁻¹) / ∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q`, with `0 ^ (-γ⁻¹) = ∞` where `X = ∞`. When `X` is
+the numeraire, `R` is the reverse Rényi projection and this is [LRR25, (6.4)]. -/
 theorem ae_eq_rnDeriv_withDensity_rpow_neg [SigmaFinite Q] (hγ : 1 < γ) (hX : Measurable X)
     (hc : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≠ ∞) :
     X =ᵐ[Q] fun ω ↦

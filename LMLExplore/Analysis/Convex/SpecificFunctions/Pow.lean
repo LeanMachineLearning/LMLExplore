@@ -190,10 +190,7 @@ theorem strictConvexOn_rpow_of_neg {p : ℝ} (hp : p < 0) :
     (mem_Ioi.2 (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hy'))) (by exact_mod_cast hxy)
     (NNReal.coe_pos.2 ha) (NNReal.coe_pos.2 hb) (by exact_mod_cast hab)
   simp only [smul_eq_mul] at h
-  rw [← coe_mul, ← coe_mul, ← coe_add, ← coe_rpow_of_ne_zero hm, ← coe_rpow_of_ne_zero hx',
-    ← coe_rpow_of_ne_zero hy', ← coe_mul, ← coe_mul, ← coe_add, coe_lt_coe, ← NNReal.coe_lt_coe]
-  push_cast
-  exact h
+  exact_mod_cast h
 
 /-- For `p ∈ (0, 1)`, the function `x ↦ x ^ p` is strictly concave on the finite elements of
 `ℝ≥0∞`, with weights in `ℝ≥0`. -/
@@ -209,9 +206,8 @@ theorem strictConcaveOn_rpow {p : ℝ} (hp₀ : 0 < p) (hp₁ : p < 1) :
   have h := (NNReal.strictConcaveOn_rpow hp₀ hp₁).2 (mem_univ x) (mem_univ y)
     (by exact_mod_cast hxy) ha hb hab
   simp only [smul_def, smul_eq_mul] at h ⊢
-  rw [← coe_mul, ← coe_mul, ← coe_add, ← coe_rpow_of_nonneg _ hp₀.le,
-    ← coe_rpow_of_nonneg _ hp₀.le, ← coe_rpow_of_nonneg _ hp₀.le, ← coe_mul, ← coe_mul,
-    ← coe_add]
+  norm_cast
+  simp only [← coe_rpow_of_nonneg _ hp₀.le]
   exact_mod_cast h
 
 end ENNReal
