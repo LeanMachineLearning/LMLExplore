@@ -136,8 +136,7 @@ theorem IsNumeraire.exists_isAdmissibleEVar_ae_eq (hS : S.Countable)
     (hSfin : ∀ P ∈ S, SFinite P) (hE : IsNumeraire E S Q) (hQ : Q E.fsupport ≠ ∞) :
     ∃ E' : Ω → ℝ≥0∞, IsAdmissibleEVar E' S ∧ E ≤ E' ∧ E' =ᵐ[Q] E ∧ IsNumeraire E' S Q := by
   obtain ⟨E', hE', hEE'⟩ := hE.isEVar.exists_isAdmissibleEVar_le hS hSfin
-  have h_eq : E' =ᵐ[Q] E :=
-    (hE.ae_le_of_eventuallyLE hQ hE'.mem (.of_forall hEE')).antisymm (.of_forall hEE')
+  have h_eq : E' =ᵐ[Q] E := hE.ae_eq_of_ae_le hQ hE'.mem (.of_forall hEE')
   exact ⟨E', hE', hEE', h_eq, hE.congr hE'.mem h_eq⟩
 
 /-! ### Finite nulls -/
