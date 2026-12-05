@@ -8,8 +8,11 @@ module
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.Algebra.Order.Field.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.PowerOne.FiniteBlock
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure
@@ -42,9 +45,9 @@ first `k` observations, at a large time `k`.
 ## Main statements
 
 * `ProbabilityTheory.exists_isLevelStoppingTime_lintegral_le_of_add_le_integral`: a test `φ` of
-  `n ≠ 0` observations with `∫ φ ∂P ^ n ≤ q` on the null gives sequential tests `τ α` of every
-  level `α` with `𝔼 τ α ≤ 4 n / min δ 1 ^ 2 * (1 + log (1/α))`, for `α ∈ (0, 1)`, under the
-  i.i.d. law of every probability measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n` [Ram26, proof of
+  `n ≠ 0` observations with `∫ φ ∂P ^ n ≤ q` on the null and `δ > 0` gives sequential tests `τ α`
+  of every level `α` with `𝔼 τ α ≤ 4 n / min δ 1 ^ 2 * (1 + log (1/α))`, for `α ∈ (0, 1)`, under
+  the i.i.d. law of every probability measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n` [Ram26, proof of
   Proposition 3.10, (i) ⇒ (iii)].
 * `ProbabilityTheory.exists_add_le_integral_of_tendsto_iSup_measure_lt`: a level-`α` sequential
   test, `α < 1`, with `⨆ Q ∈ 𝒬, Q ^ ℕ (k < τ) → 0` gives a test of finitely many observations
@@ -143,7 +146,8 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
   set v : (Fin n → 𝓧) → ℝ := fun x ↦ Real.log (1 + h x / c)
   have hv : Measurable v := Real.measurable_log.comp (measurable_const.add (hh.div_const c))
   have hv1 (x : Fin n → 𝓧) : v x ≤ 1 :=
-    ((le_abs_self _).trans (abs_log_one_add_div_le hc hCc hh1 x)).trans
+    ((le_abs_self _).trans (Real.abs_log_one_add_le_log_two
+      (LMLExplore.abs_div_le_half_of_two_mul_abs_le (by linarith [hh1 x])))).trans
       ((Real.log_le_sub_one_of_pos two_pos).trans (by norm_num))
   obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hn hv hv1
     fun P hP ↦ (isEVar_exp_log_one_add_div hS₁ hh hc hCc hh1 hnull).lintegral_le_one
@@ -189,15 +193,9 @@ theorem exists_add_le_integral_of_tendsto_iSup_measure_lt
   set s := ⨆ Q ∈ 𝒬, Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | (k : WithTop ℕ) < τ ω}
   have hs : s ≠ ⊤ := ne_top_of_lt hk
   -- the rejection event `{τ ≤ k}` is an event `B` of the first `k` observations
-  have hτk := hτ.isStoppingTime.measurableSet_le_natCast k
-  have hτk' : MeasurableSet {ω | τ ω ≤ k} := Filtration.le _ k _ hτk
-  rw [Filtration.piLT_eq_comap_initSeg, MeasurableSpace.measurableSet_comap] at hτk
-  obtain ⟨B, hB, hBτ⟩ := hτk
-  have hRB (R : Measure 𝓧) [IsProbabilityMeasure R] :
-      ∫ x, B.indicator 1 x ∂Measure.pi (fun _ : Fin k ↦ R) =
-        (Measure.infinitePi (fun _ : ℕ ↦ R)).real {ω | τ ω ≤ k} := by
-    rw [integral_indicator_one hB, ← hBτ,
-      (measurePreserving_initSeg R k).measureReal_preimage hB.nullMeasurableSet]
+  obtain ⟨B, hB, hRB, hBP⟩ := exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime hS₁ hτ k
+  have hτk : MeasurableSet {ω | τ ω ≤ k} :=
+    Filtration.le _ k _ (hτ.isStoppingTime.measurableSet_le_natCast k)
   refine ⟨k, hk0, B.indicator 1, α.toReal, 1 - s.toReal - α.toReal,
     measurable_one.indicator hB, fun x ↦ ?_, ?_, fun P hP ↦ ?_, fun Q hQ ↦ ?_⟩
   · by_cases hx : x ∈ B <;> simp [hx]
@@ -206,12 +204,8 @@ theorem exists_add_le_integral_of_tendsto_iSup_measure_lt
     rw [ENNReal.toReal_sub_of_le hα.le ENNReal.one_ne_top, ENNReal.toReal_one] at h1
     linarith
   · -- the size of the event is at most `α`
-    have := hS₁ P hP
-    rw [hRB, measureReal_def]
-    refine ENNReal.toReal_mono hα.ne_top ((measure_mono fun ω hω ↦ ?_).trans
-      (hτ.measure_lt_top_le _ (infinitePi_mem_iidNull hP)))
-    simp only [mem_ofPred_eq] at hω ⊢
-    exact hω.trans_lt (WithTop.natCast_lt_top k)
+    rw [integral_indicator_one hB, measureReal_def]
+    exact ENNReal.toReal_mono hα.ne_top (hBP P hP)
   · -- its power is at least `1 - s`
     have := h𝒬 Q hQ
     have hQs : Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | (k : WithTop ℕ) < τ ω} ≤ s :=
@@ -220,9 +214,9 @@ theorem exists_add_le_integral_of_tendsto_iSup_measure_lt
     have hcompl : {ω | τ ω ≤ k}ᶜ = {ω : ℕ → 𝓧 | (k : WithTop ℕ) < τ ω} := by
       ext ω
       simp
-    have h1 := probReal_compl_eq_one_sub (μ := Measure.infinitePi (fun _ : ℕ ↦ Q)) hτk'
+    have h1 := probReal_compl_eq_one_sub (μ := Measure.infinitePi (fun _ : ℕ ↦ Q)) hτk
     rw [hcompl, measureReal_def] at h1
-    rw [hRB]
+    rw [integral_indicator_one hB, measureReal_def, hRB Q, ← measureReal_def]
     linarith [ENNReal.toReal_mono hs hQs]
 
 /-- **Uniform sequential testability** [Ram26, Proposition 3.10, (i) ⇔ (iii) ⇔ (iv)]. For i.i.d.
@@ -270,19 +264,9 @@ theorem exists_add_le_integral_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
         Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | (k : WithTop ℕ) < τ ω} ≤
           L * ((k : ℝ≥0∞) + 1)⁻¹ := by
       refine iSup₂_le fun Q hQ ↦ ?_
-      have hm : MeasurableSet {ω : ℕ → 𝓧 | (k : WithTop ℕ) < τ ω} :=
-        Filtration.le _ k _ (hτ.isStoppingTime.measurableSet_natCast_lt k)
-      rw [← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by simp)),
-        mul_comm, ← lintegral_indicator_const hm]
-      refine (lintegral_mono fun ω ↦ ?_).trans (hτQ Q hQ)
-      by_cases hω : (k : WithTop ℕ) < τ ω
-      · rw [indicator_of_mem hω]
-        -- `WithTop ℕ` is `ℕ∞`
-        have hk : (k : ℕ∞) + 1 ≤ τ ω := Order.add_one_le_of_lt hω
-        calc (k : ℝ≥0∞) + 1 = ENat.toENNReal ((k : ℕ∞) + 1) := by simp
-        _ ≤ ENat.toENNReal (τ ω) := ENat.toENNReal_le.2 hk
-      · rw [indicator_of_notMem hω]
-        exact zero_le
+      rw [← div_eq_mul_inv]
+      exact (measure_natCast_lt_le_lintegral_toENNReal_div
+        hτ.isStoppingTime.measurable_enat.aemeasurable k).trans (by gcongr; exact hτQ Q hQ)
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le)
       hbound
     have h := ENNReal.Tendsto.const_mul

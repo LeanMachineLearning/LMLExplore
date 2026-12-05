@@ -78,6 +78,9 @@ from `EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/Numer
 [EVR26, Note 01], rewritten on the API of LMLExplore: the tests are Mathlib's hitting times
 `hittingAfter`, their level is Ville's inequality for e-processes, and the bound on their expected
 number of observations is Wald's.
+`ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le` is adapted from
+`ForLMLExplore/EValues/BlockTest.lean` (commit `2f4e03d`) in the paper project
+`RemyDegenne/Ramdas2026Complete`.
 
 ## References
 

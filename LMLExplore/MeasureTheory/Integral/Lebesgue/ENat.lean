@@ -27,6 +27,8 @@ stopped.
   a.e.-measurable `f`.
 * `MeasureTheory.lintegral_toENNReal_le_add_tsum_measure_compl`: if `f ≤ T` on `E T` for every
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
+* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
+  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in `ℕ∞`
   that is infinite on a set of positive measure has infinite integral.
 -/
@@ -64,6 +66,18 @@ lemma lintegral_toENNReal_le_add_tsum_measure_compl [IsZeroOrProbabilityMeasure 
     _ = T₀ := by simp
   · -- From `T₀` on, `f` exceeds `T` only outside `E T`.
     exact fun ω hω hωE ↦ (hE (T + T₀) (Nat.le_add_left _ _) ω hωE).not_gt hω
+
+/-- **Markov's inequality for a function with values in `ℕ∞`**: for an a.e.-measurable `f` and a
+natural number `k`, `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`. -/
+lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k : ℕ) :
+    μ {ω | (k : ℕ∞) < f ω} ≤ (∫⁻ ω, (f ω : ℝ≥0∞) ∂μ) / (k + 1) := by
+  refine (measure_mono fun ω hω ↦ ?_).trans
+    (meas_ge_le_lintegral_div ((measurable_of_countable _).comp_aemeasurable hf) (by positivity)
+      (by simp))
+  rw [Set.mem_ofPred_eq] at hω ⊢
+  -- `k < f ω` gives `k + 1 ≤ f ω` in `ℕ∞`
+  calc (k : ℝ≥0∞) + 1 = ((k + 1 : ℕ∞) : ℝ≥0∞) := by simp
+  _ ≤ f ω := ENat.toENNReal_le.2 (Order.add_one_le_of_lt hω)
 
 /-- An a.e.-measurable function with values in `ℕ∞` that is infinite on a set of positive measure,
 such as a random time that is infinite with positive probability, has infinite integral. -/

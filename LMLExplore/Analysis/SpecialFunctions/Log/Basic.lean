@@ -19,6 +19,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 ## Main statements
 
 * `Real.min_one_le_two_mul_log_one_add`: `min 1 u ≤ 2 log (1 + u)` for `u ≥ 0`.
+* `Real.abs_log_one_add_le_log_two`: `|log (1 + x)| ≤ log 2` for `|x| ≤ 1 / 2`.
 * `Real.sub_sq_le_log_one_add`, `Real.log_one_add_le_sub_sq_div_four`: the quadratic bounds
   `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / 4` for `-1 < x ≤ 1`, which
   linearize logarithmic losses and log-wealths in online learning [Ora, Example 7.39, §13.7].
@@ -146,6 +147,13 @@ theorem min_one_le_two_mul_log_one_add {u : ℝ} (hu : 0 ≤ u) : min 1 u ≤ 2 
         mul_nonneg hu (sub_nonneg.2 hu2)]
     · nlinarith [mul_le_mul_of_nonneg_right (min_le_left 1 u) hpos.le]
   linarith [le_log_one_add_of_nonneg hu]
+
+/-- For `|x| ≤ 1 / 2`, `|log (1 + x)| ≤ log 2`. -/
+theorem abs_log_one_add_le_log_two {x : ℝ} (hx : |x| ≤ 1 / 2) : |log (1 + x)| ≤ log 2 := by
+  have hx' := abs_le.1 hx
+  refine abs_le.2 ⟨?_, log_le_log (by linarith) (by linarith)⟩
+  rw [← log_inv, ← one_div]
+  exact log_le_log (by norm_num) (by linarith)
 
 /-- The derivative of `y ↦ log (1 + y) + p y` at `y > -1`, for `p` with derivative `q` at `y`. -/
 private lemma hasDerivAt_log_one_add_add {p : ℝ → ℝ} {q y : ℝ} (hp : HasDerivAt p q y)
