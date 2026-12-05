@@ -92,6 +92,18 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.tendsto_sub_one_sub_log_atTop`, `Real.tendsto_sub_one_sub_log_nhdsGT_zero`:
   `t - 1 - log t → ∞` as `t → ∞` and as `t → 0⁺`. The divergences of the Poisson and gamma
   families are multiples of this function of a ratio of means.
+* `Real.min_abs_log_sq_div_nine_le_log`: `min (|log t|, (log t)²) / 9 ≤ log ((2 + t + t⁻¹) / 4)`
+  for `t > 0` [LRR25, (4.5)], and `Real.min_abs_log_sub_sq_div_nine_le_log_add_log`, its form at
+  `t = a / b`: `min (|u|, u²) / 9 ≤ log (m / a) + log (m / b)` for `a, b > 0`, with
+  `u = log a - log b` and `m = (a + b) / 2`. Applied to the densities of two measures and of their
+  midpoint, it bounds `∫ min (|u|, u²) / 9 ∂Q` by their description gains under `Q`
+  [LRR25, proof of Corollary 4.10].
+
+## Implementation notes
+
+The two forms of [LRR25, (4.5)] are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`.
 
 ## References
 
@@ -103,6 +115,8 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   active learning for pure exploration in reinforcement learning*, ICML 2021, Lemma 9.
 * [EV26] A. Essakine and C. Vernade, *Tight sample complexity bounds for entropic best policy
   identification*, COLT 2026, arXiv:2605.13717, Lemma 28.
+* [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
 -/
 
 public section
@@ -829,5 +843,51 @@ theorem neg_four_div_three_mul_sq_le_log_one_add_add_log_one_sub {x : ℝ} (hx :
     nlinarith [mul_nonneg (sq_nonneg x) (by linarith : (0 : ℝ) ≤ 1 / 3 - 4 / 3 * x ^ 2)]
   rw [← log_mul (by linarith) (by linarith), show (1 + x) * (1 - x) = 1 - x ^ 2 by ring]
   linarith [one_sub_inv_le_log_of_pos hpos]
+
+/-- **The inequality [LRR25, (4.5)]**: for `t > 0`,
+`min (|log t|, (log t)²) / 9 ≤ log ((2 + t + t⁻¹) / 4)`. -/
+theorem min_abs_log_sq_div_nine_le_log {t : ℝ} (ht : 0 < t) :
+    min |log t| (log t ^ 2) / 9 ≤ log ((2 + t + t⁻¹) / 4) := by
+  -- With `t = eᵘ` and `a = |u|`, `t + t⁻¹ = eᵃ + e⁻ᵃ` and `u² = a²`.
+  obtain ⟨u, rfl⟩ : ∃ u, t = exp u := ⟨log t, (exp_log ht).symm⟩
+  set a := |u| with ha
+  have ha0 : 0 ≤ a := abs_nonneg u
+  have h_sum : exp u + (exp u)⁻¹ = exp a + exp (-a) := by
+    rcases abs_choice u with h | h <;> simp [ha, h, exp_neg, add_comm]
+  rw [log_exp, add_assoc, h_sum, ← sq_abs u]
+  have h_exp := quadratic_le_exp_of_nonneg ha0
+  have h_exp_neg := add_one_le_exp (-a)
+  rcases le_or_gt a 8 with h8 | h8
+  · -- For `a ≤ 8`: `log ((2 + eᵃ + e⁻ᵃ) / 4) ≥ log (1 + a² / 8) ≥ a² / (8 + a²)`.
+    have h1 : 1 + a ^ 2 / 8 ≤ (2 + (exp a + exp (-a))) / 4 := by nlinarith
+    refine le_trans ?_ ((one_sub_inv_le_log_of_pos (by positivity)).trans
+      (log_le_log (by positivity) h1))
+    rw [show 1 - (1 + a ^ 2 / 8)⁻¹ = a ^ 2 / (8 + a ^ 2) by field_simp; ring,
+      div_le_div_iff₀ (by norm_num) (by positivity)]
+    rcases le_or_gt a 1 with h1' | h1'
+    · rw [min_eq_right (by nlinarith)]
+      nlinarith [mul_nonneg (sq_nonneg a) (show 0 ≤ 1 - a ^ 2 by nlinarith)]
+    · rw [min_eq_left (by nlinarith)]
+      nlinarith [mul_nonneg (mul_nonneg ha0 (sub_nonneg.mpr h1'.le)) (sub_nonneg.mpr h8)]
+  · -- For `a > 8`: `log ((2 + eᵃ + e⁻ᵃ) / 4) ≥ log (eᵃ / 4) = a - log 4 ≥ a / 9`.
+    have h1 : exp a / 4 ≤ (2 + (exp a + exp (-a))) / 4 := by linarith [exp_pos (-a)]
+    have h2 := log_le_log (by positivity) h1
+    rw [log_div (exp_pos a).ne' (by norm_num), log_exp] at h2
+    have h4 : log 4 ≤ 3 := by linarith [log_le_sub_one_of_pos (show (0 : ℝ) < 4 by norm_num)]
+    rw [min_eq_left (by nlinarith)]
+    linarith
+
+/-- The inequality [LRR25, (4.5)] at `t = a / b`: for `a, b > 0`, with `m = (a + b) / 2`,
+`min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`. -/
+theorem min_abs_log_sub_sq_div_nine_le_log_add_log {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
+    min |log a - log b| ((log a - log b) ^ 2) / 9 ≤
+      log ((a + b) / 2 / a) + log ((a + b) / 2 / b) := by
+  have h := min_abs_log_sq_div_nine_le_log (div_pos ha hb)
+  rw [log_div ha.ne' hb.ne'] at h
+  refine h.trans_eq ?_
+  rw [← log_mul (by positivity) (by positivity)]
+  congr 1
+  field_simp
+  ring
 
 end Real

@@ -83,9 +83,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   in their linear span.
 * `ProbabilityTheory.indep_piLE_comap_eval_succ`: under a product of probability measures, the
   term `n + 1` is independent of `Filtration.piLE n`.
-* `ProbabilityTheory.setLIntegral_comp_eval_succ`, `ProbabilityTheory.setIntegral_comp_eval_succ`:
-  for an event `s` of `Filtration.piLE n`, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)`
-  under a product of probability measures `μ`, and its real form.
+* `ProbabilityTheory.setLIntegral_comp_eval_succ_infinitePi`,
+  `ProbabilityTheory.setIntegral_comp_eval_succ_infinitePi`: for an event `s` of
+  `Filtration.piLE n`, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)` under a product of
+  probability measures `μ`, and its real form.
 
 ## References
 
@@ -508,7 +509,7 @@ lemma indep_piLE_comap_eval_succ (μ : (n : ℕ) → Measure (X n))
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
 terms of a sequence, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)`. -/
-lemma setLIntegral_comp_eval_succ (μ : (n : ℕ) → Measure (X n))
+lemma setLIntegral_comp_eval_succ_infinitePi (μ : (n : ℕ) → Measure (X n))
     [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → ℝ≥0∞} (hf : Measurable f)
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :
     ∫⁻ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ) =
@@ -533,7 +534,7 @@ lemma setLIntegral_comp_eval_succ (μ : (n : ℕ) → Measure (X n))
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
 terms of a sequence and an almost everywhere strongly measurable `f`,
 `∫ ω in s, f (ω (n + 1)) = (Π μ).real s * ∫ f ∂μ (n + 1)`. -/
-lemma setIntegral_comp_eval_succ (μ : (n : ℕ) → Measure (X n))
+lemma setIntegral_comp_eval_succ_infinitePi (μ : (n : ℕ) → Measure (X n))
     [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → ℝ}
     (hf : AEStronglyMeasurable f (μ (n + 1)))
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :

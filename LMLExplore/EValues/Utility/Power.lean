@@ -7,8 +7,11 @@ module
 
 public import Statlib.Divergence.Renyi.Basic
 public import Statlib.EValues.RIPr
+import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
+import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
@@ -33,6 +36,15 @@ first-order condition of `Y` puts that measure in the effective null. Hence the 
 power utility is `-(γ - 1)⁻¹` times the largest power `γ` of the affinity over the effective null,
 and the largest affinity is attained. With Statlib's `renyiDiv`, the power `γ` of the affinity is
 `Q univ * P univ ^ (γ - 1) * exp ((1 - γ) * R_{γ⁻¹}(Q, P))`.
+
+Both optimizers are unique [LRR25, Theorem 6.1]. The expected power utility is strictly concave,
+so two e-variables that maximize it, with a finite moment, are almost surely equal. By the symmetry
+of the affinity (`MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`), the affinity is also
+`∫⁻ (dP/dQ) ^ (1 - γ⁻¹) ∂Q`, the form of the Rényi divergence `R_{1/γ}(Q ∣ P)` of [LRR25, §6].
+Written so, it is strictly concave in the density `dP/dQ`, and the reverse Rényi projection is the
+only maximizer among the members of the effective null that are absolutely continuous with respect
+to `Q`. The numeraire is recovered from the reverse Rényi projection `R` as
+`(dR/dQ) ^ (-γ⁻¹) / ∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q` [LRR25, (6.4)].
 
 Statlib's `renyiDiv` compares the normalized measures, while the effective null contains measures
 of mass less than `1`, so the factor `P univ ^ (γ - 1)` stays in the formula. For `S = {δ₀ / 2}` on
@@ -65,6 +77,28 @@ utility is `2 ^ (1 - γ) / (1 - γ)`, while `R_{γ⁻¹}(Q, P) = 0` for every no
   `ProbabilityTheory.maxUtility_powerUtility_eq_iSup_renyiDiv`: the maximal expected power utility
   of the e-variables of a null of masses at most `1`, through the affinity or the Rényi divergence
   to the effective null, and the attainment of the supremum [LRR25, Theorem 6.1].
+* `ProbabilityTheory.ae_eq_of_isMaxOn_powerUtility`: two maximizers of the expected power utility
+  over the e-variables, with a finite moment, are almost surely equal.
+* `ProbabilityTheory.lintegral_rnDeriv_withDensity_rpow_neg`,
+  `ProbabilityTheory.ae_eq_rnDeriv_withDensity_rpow_neg`: for a σ-finite measure `Q`, a measurable
+  `X` with `c = ∫⁻ X ^ (1 - γ) ∂Q < ∞` and the measure `R` with density `c⁻¹ * X ^ (-γ)` with
+  respect to `Q`, the affinity `∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q` is `c ^ γ⁻¹`, and `X` is `Q`-almost
+  surely recovered from `R`. For the numeraire `X`, `R` is the reverse Rényi projection and the
+  second statement is [LRR25, (6.4)].
+* `ProbabilityTheory.IsNumeraireFor.isMaxOn_lintegral_rnDeriv_rpow_one_sub_inv`,
+  `ProbabilityTheory.IsNumeraireFor.eq_withDensity_rpow_neg_of_isMaxOn`: the reverse Rényi
+  projection maximizes `P ↦ ∫⁻ (dP/dQ) ^ (1 - γ⁻¹) ∂Q` over the effective null, and is the only
+  maximizer absolutely continuous with respect to `Q`.
+
+## Implementation notes
+
+The uniqueness statements and the formula (6.4) are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Utility/Power.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `1421fd8`. Both uniqueness proofs compare the
+objective at the midpoint of two maximizers with the mean of their values, by the strict Jensen
+inequalities `StrictConvexOn.lintegral_comp_mul_add_mul_lt` and
+`StrictConcaveOn.lt_lintegral_comp_mul_add_mul`, for the strictly convex `x ↦ x ^ (1 - γ)` and the
+strictly concave `x ↦ x ^ (1 - γ⁻¹)` on `ℝ≥0∞`.
 
 ## References
 
@@ -217,7 +251,16 @@ lemma eintegral_powerUtility {Ω : Type*} {mΩ : MeasurableSpace Ω} (Q : Measur
 section MaxUtility
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q P : Measure Ω} {S : Set (Measure Ω)}
-  {X Y Z : Ω → ℝ≥0∞}
+  {X X' Y Z : Ω → ℝ≥0∞}
+
+/-- The expected power utility of `Y` is at most that of `X` exactly when the moment
+`∫⁻ X ^ (1 - γ) ∂Q` is at most `∫⁻ Y ^ (1 - γ) ∂Q`. -/
+lemma eintegral_powerUtility_le_eintegral_powerUtility_iff :
+    ∫ᵉ ω, powerUtility γ hγ (Y ω) ∂Q ≤ ∫ᵉ ω, powerUtility γ hγ (X ω) ∂Q ↔
+      ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≤ ∫⁻ ω, Y ω ^ (1 - γ) ∂Q := by
+  rw [eintegral_powerUtility, eintegral_powerUtility, EReal.neg_le_neg_iff,
+    EReal.coe_ennreal_le_coe_ennreal_iff,
+    ENNReal.mul_le_mul_iff_right (ofReal_inv_sub_one_ne_zero hγ) ENNReal.ofReal_ne_top]
 
 /-- A numeraire `Y` for the power utility among the e-variables of a null of masses at most `1`
 is almost surely positive, since the derivative of the power utility is `∞` at `0`. -/
@@ -238,11 +281,8 @@ theorem rpow_lintegral_rnDeriv_rpow_inv_le (hγ : 1 < γ) (hX : Measurable X)
   have ha1 : γ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hγ
   -- `X` is `Q`-almost surely positive, so `dQ/dP` vanishes `P`-almost surely where `X = 0`
   have hQ0 : Q {ω | X ω = 0} = 0 := by
-    have h := ae_lt_top (hX.pow_const (1 - γ)) hM
-    rw [ae_iff] at h
-    convert h using 2
-    ext ω
-    simp [ENNReal.rpow_eq_top_iff, show 1 - γ < 0 by linarith, show ¬γ < 1 by linarith]
+    simpa using ae_iff.1
+      (ae_ne_zero_of_lintegral_rpow_ne_top hX.aemeasurable (show 1 - γ < 0 by linarith) hM)
   have hq0 : ∀ᵐ ω ∂P, X ω = 0 → Q.rnDeriv P ω = 0 := by
     have h : ∫⁻ ω in {ω | X ω = 0}, Q.rnDeriv P ω ∂P = 0 :=
       le_antisymm ((Measure.setLIntegral_rnDeriv_le _).trans hQ0.le) zero_le
@@ -301,12 +341,8 @@ of a null of masses at most `1` is at most that of the e-variable `1`, which is 
 lemma IsNumeraireFor.lintegral_rpow_le_measure_univ (hS : ∀ P ∈ S, P univ ≤ 1)
     (hY : IsNumeraireFor (powerUtility γ hγ) Y {X | IsEVar X S} Q) :
     ∫⁻ ω, Y ω ^ (1 - γ) ∂Q ≤ Q univ := by
-  have h := hY.eintegral_utility_le (isEVar_one hS) hY.mem.measurable.aemeasurable
-    aemeasurable_const
-  rw [eintegral_powerUtility, eintegral_powerUtility, EReal.neg_le_neg_iff,
-    EReal.coe_ennreal_le_coe_ennreal_iff] at h
-  simpa using (ENNReal.mul_le_mul_iff_right (ofReal_inv_sub_one_ne_zero hγ)
-    ENNReal.ofReal_ne_top).1 h
+  simpa using eintegral_powerUtility_le_eintegral_powerUtility_iff.1 <|
+    hY.eintegral_utility_le (isEVar_one hS) hY.mem.measurable.aemeasurable aemeasurable_const
 
 /-- The moment `∫⁻ Y ^ (1 - γ) ∂Q` of a numeraire `Y` for the power utility among the e-variables
 of a null of masses at most `1` under a finite measure `Q` is finite. -/
@@ -333,6 +369,31 @@ lemma IsNumeraireFor.withDensity_rpow_neg_mem_effectiveSet (hS : ∀ P ∈ S, P 
     _ ≤ c⁻¹ * c := by gcongr; exact hY.lintegral_rpow_neg_mul_le hS hZ
     _ ≤ 1 := ENNReal.inv_mul_le_one c
 
+/-- **The affinity of the measure with density `c⁻¹ * X ^ (-γ)`, under `Q`.** For a σ-finite
+measure `Q` and a measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q`, the measure `R` with
+density `c⁻¹ * X ^ (-γ)` with respect to `Q` has the affinity
+`∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q = c ^ γ⁻¹`. This is a step in the proof of [LRR25, Theorem 6.1]: when
+`X` is the numeraire, `R` is the reverse Rényi projection. -/
+lemma lintegral_rnDeriv_withDensity_rpow_neg [SigmaFinite Q] (hγ : 1 < γ) (hX : Measurable X)
+    (hc : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≠ ∞) :
+    ∫⁻ ω, (Q.withDensity fun ω ↦ (∫⁻ ω', X ω' ^ (1 - γ) ∂Q)⁻¹ * X ω ^ (-γ)).rnDeriv Q ω ^
+      (1 - γ⁻¹) ∂Q = (∫⁻ ω, X ω ^ (1 - γ) ∂Q) ^ γ⁻¹ := by
+  set c := ∫⁻ ω, X ω ^ (1 - γ) ∂Q with hc_def
+  have hγ0 : 0 < γ := by linarith
+  have hβ : 0 ≤ 1 - γ⁻¹ := sub_nonneg.2 (inv_le_one_of_one_le₀ hγ.le)
+  have h_congr : ∫⁻ ω, (Q.withDensity fun ω ↦ c⁻¹ * X ω ^ (-γ)).rnDeriv Q ω ^ (1 - γ⁻¹) ∂Q
+      = ∫⁻ ω, (c⁻¹ * X ω ^ (-γ)) ^ (1 - γ⁻¹) ∂Q :=
+    lintegral_congr_ae ((Measure.rnDeriv_withDensity Q
+      ((hX.pow_const _).const_mul _)).fun_comp (· ^ (1 - γ⁻¹)))
+  rw [h_congr]
+  simp_rw [ENNReal.mul_rpow_of_nonneg _ _ hβ, ← ENNReal.rpow_mul,
+    show -γ * (1 - γ⁻¹) = 1 - γ by field_simp; ring]
+  rw [lintegral_const_mul _ (hX.pow_const _), ← hc_def]
+  rcases eq_or_ne c 0 with hc0 | hc0
+  · rw [hc0, mul_zero, ENNReal.zero_rpow_of_pos (inv_pos.2 hγ0)]
+  rw [ENNReal.inv_rpow, ← ENNReal.rpow_neg, ← ENNReal.rpow_add_one hc0 hc,
+    show -(1 - γ⁻¹) + 1 = γ⁻¹ by ring]
+
 /-- **The reverse Rényi projection attains the dual problem.** For a numeraire `Y` for the power
 utility among the e-variables of a null of masses at most `1`, and the measure `R` with density
 `Y ^ (-γ) / ∫⁻ Y ^ (1 - γ) ∂Q` with respect to `Q`, the power `γ` of the affinity
@@ -343,38 +404,10 @@ lemma IsNumeraireFor.rpow_lintegral_rnDeriv_withDensity_rpow_neg [IsFiniteMeasur
     (∫⁻ ω, Q.rnDeriv (Q.withDensity fun ω ↦ (∫⁻ ω', Y ω' ^ (1 - γ) ∂Q)⁻¹ * Y ω ^ (-γ)) ω ^ γ⁻¹
       ∂(Q.withDensity fun ω ↦ (∫⁻ ω', Y ω' ^ (1 - γ) ∂Q)⁻¹ * Y ω ^ (-γ))) ^ γ
       = ∫⁻ ω, Y ω ^ (1 - γ) ∂Q := by
-  have hYm : Measurable Y := hY.mem.measurable
-  set c := ∫⁻ ω, Y ω ^ (1 - γ) ∂Q
-  have ha1 : γ⁻¹ < 1 := inv_lt_one_of_one_lt₀ hγ
-  rcases eq_or_ne c 0 with hc0 | hc0
-  · -- if `c = 0`, then `Y = ∞` almost surely and the measure is `0`
-    have hR : Q.withDensity (fun ω ↦ c⁻¹ * Y ω ^ (-γ)) = 0 := by
-      rw [← withDensity_zero]
-      refine withDensity_congr_ae ?_
-      filter_upwards [(lintegral_eq_zero_iff (hYm.pow_const _)).1 hc0] with ω hω
-      obtain ⟨hYω, -⟩ : Y ω = ∞ ∧ 1 < γ := by
-        simpa [ENNReal.rpow_eq_zero_iff, show ¬0 < 1 - γ by linarith] using hω
-      simp [hYω, ENNReal.top_rpow_of_neg (show -γ < 0 by linarith)]
-    rw [hR, hc0]
-    simp [ENNReal.zero_rpow_of_pos (show 0 < γ by linarith)]
-  have hctop : c ≠ ∞ := hY.lintegral_rpow_ne_top hS
-  set g : Ω → ℝ≥0∞ := fun ω ↦ c⁻¹ * Y ω ^ (-γ) with hg_def
-  have hg : Measurable g := (hYm.pow_const _).const_mul _
-  -- the affinity of `Q` and `Q.withDensity g` is `∫⁻ g ^ (1 - γ⁻¹) ∂Q`
-  have hg_top : ∀ᵐ ω ∂Q, g ω ≠ ∞ := by
-    filter_upwards [hY.ae_ne_zero_powerUtility hS] with ω hω
-    exact ENNReal.mul_ne_top (ENNReal.inv_ne_top.2 hc0)
-      (by simp [ENNReal.rpow_eq_top_iff, hω, show 0 ≤ γ by linarith])
-  have hH : ∫⁻ ω, Q.rnDeriv (Q.withDensity g) ω ^ γ⁻¹ ∂(Q.withDensity g)
-      = (c⁻¹) ^ (1 - γ⁻¹) * c := by
-    rw [Measure.lintegral_rpow_rnDeriv_withDensity hg.aemeasurable hg_top ha1,
-      ← lintegral_const_mul _ (hYm.pow_const _)]
-    refine lintegral_congr fun ω ↦ ?_
-    rw [hg_def, ENNReal.mul_rpow_of_nonneg _ _ (by linarith), ← ENNReal.rpow_mul,
-      show -γ * (1 - γ⁻¹) = 1 - γ by field_simp; ring]
-  rw [hH, ENNReal.inv_rpow, ← ENNReal.rpow_neg, ← ENNReal.rpow_add_one hc0 hctop,
-    ← ENNReal.rpow_mul,
-    show (-(1 - γ⁻¹) + 1) * γ = 1 by field_simp; ring, ENNReal.rpow_one]
+  have := isFiniteMeasure_of_mem_effectiveSet hS (hY.withDensity_rpow_neg_mem_effectiveSet hS)
+  rw [Measure.lintegral_rpow_rnDeriv_symm (inv_pos.2 (by linarith)) (inv_lt_one_of_one_lt₀ hγ),
+    lintegral_rnDeriv_withDensity_rpow_neg hγ hY.mem.measurable (hY.lintegral_rpow_ne_top hS),
+    ← ENNReal.rpow_mul, inv_mul_cancel₀ (by linarith), ENNReal.rpow_one]
 
 /-- **Strong duality** for the power utility [LRR25, Theorem 6.1]: some e-variable `X` and some
 member `P` of the effective null make the two sides of
@@ -461,6 +494,109 @@ theorem maxUtility_powerUtility_eq_iSup_renyiDiv (hγ : 1 < γ) (hS : ∀ P ∈ 
       ← ENNReal.rpow_mul, ← ENNReal.rpow_mul, ← EReal.exp_mul, inv_mul_cancel₀ hγ0.ne',
       ENNReal.rpow_one, show (1 - γ⁻¹) * γ = γ - 1 by field_simp, h_exp]
   rw [maxUtility_powerUtility hγ hS Q, iSup_congr fun P ↦ iSup_congr (h_aff P)]
+
+/-! ### Uniqueness of the optimizers -/
+
+/-- **Uniqueness of the maximizer of the expected power utility** [LRR25, Theorem 6.1]: two
+e-variables `X` and `X'` for `S` that both maximize the expected power utility under `Q` over the
+e-variables for `S` are `Q`-almost surely equal, if the moment `∫⁻ X ^ (1 - γ) ∂Q` is finite. -/
+theorem ae_eq_of_isMaxOn_powerUtility (hX : IsEVar X S)
+    (hmax : IsMaxOn (fun Y ↦ ∫ᵉ ω, powerUtility γ hγ (Y ω) ∂Q) {Y | IsEVar Y S} X)
+    (hm : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≠ ∞) (hX' : IsEVar X' S)
+    (hmax' : IsMaxOn (fun Y ↦ ∫ᵉ ω, powerUtility γ hγ (Y ω) ∂Q) {Y | IsEVar Y S} X') :
+    X =ᵐ[Q] X' := by
+  have hp : 1 - γ < 0 := by linarith
+  have hXm := hX.measurable
+  have hX'm := hX'.measurable
+  have hm' : ∫⁻ ω, X' ω ^ (1 - γ) ∂Q = ∫⁻ ω, X ω ^ (1 - γ) ∂Q :=
+    le_antisymm (eintegral_powerUtility_le_eintegral_powerUtility_iff.1 (isMaxOn_iff.1 hmax' X hX))
+      (eintegral_powerUtility_le_eintegral_powerUtility_iff.1 (isMaxOn_iff.1 hmax X' hX'))
+  -- Step 1: the midpoint `M` of the two maximizers is an e-variable, so its moment is at least
+  -- that of `X`
+  set M : Ω → ℝ≥0∞ := (2⁻¹ : ℝ≥0∞) • X + (2⁻¹ : ℝ≥0∞) • X' with hM_def
+  have hM_apply (ω : Ω) : M ω = 2⁻¹ * X ω + 2⁻¹ * X' ω := by simp [hM_def]
+  have hM : IsEVar M S := convex_isEVar S hX hX' zero_le zero_le ENNReal.inv_two_add_inv_two
+  have hmM : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≤ ∫⁻ ω, M ω ^ (1 - γ) ∂Q :=
+    eintegral_powerUtility_le_eintegral_powerUtility_iff.1 (isMaxOn_iff.1 hmax M hM)
+  -- Step 2: by strict convexity, the moment of `M` is below the mean of the two moments
+  by_contra h_ne
+  have h_lt := (ENNReal.strictConvexOn_rpow_of_neg hp).lintegral_comp_mul_add_mul_lt
+    (by fun_prop) hXm.aemeasurable hX'm.aemeasurable
+    (ae_ne_zero_of_lintegral_rpow_ne_top hXm.aemeasurable hp hm)
+    (ae_ne_zero_of_lintegral_rpow_ne_top hX'm.aemeasurable hp (hm'.trans_ne hm)) h_ne
+    (a := 2⁻¹) (b := 2⁻¹) (by norm_num) (by norm_num) (by norm_num) hm (hm'.trans_ne hm)
+  rw [ENNReal.coe_inv_two, hm', ← add_mul, ENNReal.inv_two_add_inv_two, one_mul] at h_lt
+  simp only [← hM_apply] at h_lt
+  exact (hmM.trans_lt h_lt).false
+
+/-- **Recovering `X` from the measure with density `c⁻¹ * X ^ (-γ)`.** For a σ-finite measure
+`Q`, a measurable `X` with a finite moment `c = ∫⁻ X ^ (1 - γ) ∂Q` and the measure `R` with density
+`c⁻¹ * X ^ (-γ)` with respect to `Q`, `X` is `Q`-almost surely
+`(dR/dQ) ^ (-γ⁻¹) / ∫⁻ (dR/dQ) ^ (1 - γ⁻¹) ∂Q`, with `0 ^ (-γ⁻¹) = ∞` where `X = ∞`. When `X` is
+the numeraire, `R` is the reverse Rényi projection and this is [LRR25, (6.4)]. -/
+theorem ae_eq_rnDeriv_withDensity_rpow_neg [SigmaFinite Q] (hγ : 1 < γ) (hX : Measurable X)
+    (hc : ∫⁻ ω, X ω ^ (1 - γ) ∂Q ≠ ∞) :
+    X =ᵐ[Q] fun ω ↦
+      (Q.withDensity fun ω ↦ (∫⁻ ω', X ω' ^ (1 - γ) ∂Q)⁻¹ * X ω ^ (-γ)).rnDeriv Q ω ^ (-γ⁻¹) /
+        ∫⁻ ω', (Q.withDensity fun ω ↦ (∫⁻ ω', X ω' ^ (1 - γ) ∂Q)⁻¹ * X ω ^ (-γ)).rnDeriv Q ω' ^
+          (1 - γ⁻¹) ∂Q := by
+  rw [lintegral_rnDeriv_withDensity_rpow_neg hγ hX hc]
+  set c := ∫⁻ ω, X ω ^ (1 - γ) ∂Q with hc_def
+  have hγ0 : 0 < γ := by linarith
+  have hp : 1 - γ < 0 := by linarith
+  have h_rnDeriv := Measure.rnDeriv_withDensity Q ((hX.pow_const (-γ)).const_mul c⁻¹)
+  rcases eq_or_ne c 0 with hc0 | hc0
+  · -- if `c = 0`, then `X = ∞` almost surely and `R = 0`
+    filter_upwards [h_rnDeriv, (lintegral_eq_zero_iff (hX.pow_const (1 - γ))).1 hc0]
+      with ω hω hω0
+    have hX_top : X ω = ∞ := by
+      simpa [ENNReal.rpow_eq_zero_iff, hp, hp.not_gt] using hω0
+    rw [hω, hc0, hX_top, ENNReal.top_rpow_of_neg (by linarith), mul_zero,
+      ENNReal.zero_rpow_of_neg (by simpa using hγ0), ENNReal.zero_rpow_of_pos (inv_pos.2 hγ0),
+      ENNReal.top_div_of_ne_top ENNReal.zero_ne_top]
+  filter_upwards [h_rnDeriv, ae_ne_zero_of_lintegral_rpow_ne_top hX.aemeasurable hp hc]
+    with ω hω hX0
+  rw [hω]
+  have hc_rpow0 : c ^ γ⁻¹ ≠ 0 := by positivity
+  have hc_rpow_top : c ^ γ⁻¹ ≠ ∞ := by simp [ENNReal.rpow_eq_top_iff, hc0, hc]
+  rw [ENNReal.mul_rpow_of_ne_top (ENNReal.inv_ne_top.2 hc0)
+      (by simp [ENNReal.rpow_eq_top_iff, hX0, hγ0.le]), ← ENNReal.rpow_mul,
+    show -γ * -γ⁻¹ = 1 by field_simp, ENNReal.rpow_one, ENNReal.inv_rpow, ← ENNReal.rpow_neg,
+    neg_neg, mul_comm, ENNReal.mul_div_cancel_right hc_rpow0 hc_rpow_top]
+
+/-- **The reverse Rényi projection maximizes the affinity under `Q`** [LRR25, Theorem 6.1]: for a
+numeraire `Y` for the power utility among the e-variables of a null of masses at most `1`, under a
+finite measure `Q`, the measure with density `Y ^ (-γ) / ∫⁻ Y ^ (1 - γ) ∂Q` with respect to `Q`
+maximizes the affinity `P ↦ ∫⁻ (dP/dQ) ^ (1 - γ⁻¹) ∂Q` over the effective null. -/
+theorem IsNumeraireFor.isMaxOn_lintegral_rnDeriv_rpow_one_sub_inv [IsFiniteMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hY : IsNumeraireFor (powerUtility γ hγ) Y {X | IsEVar X S} Q) :
+    IsMaxOn (fun P ↦ ∫⁻ ω, P.rnDeriv Q ω ^ (1 - γ⁻¹) ∂Q) (effectiveSet S)
+      (Q.withDensity fun ω ↦ (∫⁻ ω', Y ω' ^ (1 - γ) ∂Q)⁻¹ * Y ω ^ (-γ)) := by
+  refine isMaxOn_iff.2 fun P hP ↦ ?_
+  have : IsFiniteMeasure P := isFiniteMeasure_of_mem_effectiveSet hS hP
+  have h := rpow_lintegral_rnDeriv_rpow_inv_le (Q := Q) hγ hY.mem.measurable (hP Y hY.mem)
+  rw [Measure.lintegral_rpow_rnDeriv_symm (inv_pos.2 (by linarith)) (inv_lt_one_of_one_lt₀ hγ)]
+    at h
+  rwa [lintegral_rnDeriv_withDensity_rpow_neg hγ hY.mem.measurable (hY.lintegral_rpow_ne_top hS),
+    ← ENNReal.rpow_le_rpow_iff (show 0 < γ by linarith), ← ENNReal.rpow_mul,
+    inv_mul_cancel₀ (by linarith), ENNReal.rpow_one]
+
+/-- **Uniqueness of the reverse Rényi projection** [LRR25, Theorem 6.1]: for a numeraire `Y` for
+the power utility among the e-variables of a null of masses at most `1`, under a finite measure
+`Q`, a member `P` of the effective null, absolutely continuous with respect to `Q`, that maximizes
+the affinity `P ↦ ∫⁻ (dP/dQ) ^ (1 - γ⁻¹) ∂Q` over the effective null is the measure with density
+`Y ^ (-γ) / ∫⁻ Y ^ (1 - γ) ∂Q` with respect to `Q`. -/
+theorem IsNumeraireFor.eq_withDensity_rpow_neg_of_isMaxOn [IsFiniteMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hY : IsNumeraireFor (powerUtility γ hγ) Y {X | IsEVar X S} Q)
+    (hP : P ∈ effectiveSet S) (hPQ : P ≪ Q)
+    (hmax : IsMaxOn (fun P ↦ ∫⁻ ω, P.rnDeriv Q ω ^ (1 - γ⁻¹) ∂Q) (effectiveSet S) P) :
+    P = Q.withDensity fun ω ↦ (∫⁻ ω', Y ω' ^ (1 - γ) ∂Q)⁻¹ * Y ω ^ (-γ) := by
+  have hR := hY.withDensity_rpow_neg_mem_effectiveSet hS
+  have := isFiniteMeasure_of_mem_effectiveSet hS hP
+  have := isFiniteMeasure_of_mem_effectiveSet hS hR
+  exact Measure.eq_of_isMaxOn_lintegral_rpow_rnDeriv convex_effectiveSet
+    (sub_pos.2 (inv_lt_one_of_one_lt₀ hγ)) (sub_lt_self _ (inv_pos.2 (by linarith))) hP hPQ hmax hR
+    (withDensity_absolutelyContinuous _ _) (hY.isMaxOn_lintegral_rnDeriv_rpow_one_sub_inv hS)
 
 end MaxUtility
 

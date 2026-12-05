@@ -60,7 +60,7 @@ nonnegative supermartingale `1 - (g n - M n) / (g n + f n) * floorHuggerSurvival
 [KPL25, Lemma 2.2], which is at least `1` when `g n ≤ M n`. The floor-hugging martingale is built
 from independent coins, the coin of time `0` choosing the starting point and the coin of time
 `n + 1` the jump at time `n + 1`; the coin of time `n + 1` is independent of the first `n + 1`
-coins (`ProbabilityTheory.setIntegral_comp_eval_succ`).
+coins (`ProbabilityTheory.setIntegral_comp_eval_succ_infinitePi`).
 
 ## References
 
@@ -451,7 +451,8 @@ private lemma martingale_floorHugger (hf : Monotone f) (hg : Monotone g) (h0 : 0
         cases ω (n + 1)
         exacts [le_max_right (|φ true|) _, le_max_left _ (|φ false|)]) _).indicator hL
   rw [hsucc, integral_add (hint n).integrableOn hφint.integrableOn, setIntegral_indicator hL,
-    setIntegral_comp_eval_succ (coinLaw f g m) Measurable.of_discrete.aestronglyMeasurable
+    setIntegral_comp_eval_succ_infinitePi (coinLaw f g m)
+      Measurable.of_discrete.aestronglyMeasurable
       (hA.inter (measurableSet_piLE_forall_eq_false n)), hφ, mul_zero, add_zero]
 
 /-- The floor-hugging martingale starts with mean `m`. -/

@@ -20,6 +20,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 
 * `ProbabilityTheory.cond_smul`: conditioning a measure on a set does not change when the measure
   is multiplied by a constant `c ∉ {0, ∞}`.
+* `ProbabilityTheory.restrict_absolutelyContinuous_cond`: the restriction of a measure to a set of
+  finite measure is absolutely continuous with respect to the measure conditioned on that set.
 * `MeasureTheory.Integrable.cond`: a function integrable under a measure is integrable under that
   measure conditioned on any set.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
@@ -46,6 +48,14 @@ lemma cond_smul (μ : Measure Ω) (s : Set Ω) {c : ℝ≥0∞} (hc0 : c ≠ 0) 
   rw [cond, cond, Measure.restrict_smul, smul_apply, smul_eq_mul, smul_smul,
     ENNReal.mul_inv (Or.inl hc0) (Or.inl hc), mul_right_comm, ENNReal.inv_mul_cancel hc0 hc,
     one_mul]
+
+/-- The restriction of `μ` to a set `s` of finite measure is absolutely continuous with respect to
+`μ` conditioned on `s`. -/
+lemma restrict_absolutelyContinuous_cond {μ : Measure Ω} {s : Set Ω} (hs : μ s ≠ ∞) :
+    μ.restrict s ≪ μ[|s] := by
+  -- `μ[|s]` is `(μ s)⁻¹ • μ.restrict s` by definition of `ProbabilityTheory.cond`
+  rw [cond]
+  exact Measure.absolutelyContinuous_smul (ENNReal.inv_ne_zero.mpr hs)
 
 /-- Conditioning the image of `μ` by `f` on a measurable set `s` is the image by `f` of `μ`
 conditioned on the preimage `f ⁻¹' s`. -/

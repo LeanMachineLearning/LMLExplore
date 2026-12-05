@@ -42,6 +42,13 @@ procedure `R` that controls the false discovery rate at a level `α ∉ {0, ∞}
 applied to its universal compound e-values `K * 𝟙{i ∈ R} / (α * max #R 1)` [IWR, Theorem 4.4; RW,
 Theorems 9.18–9.19].
 
+Post-selection e-BH [WR22, §5.1] runs e-BH on the hypotheses of a set `S` alone, chosen in any way
+from the data, at the amended level `α * #S / K`. It is weighted e-BH on `S` for the weights
+`1 / K`, so its rejection set is self-consistent among all `K` hypotheses and it inherits the
+bounds on the false discovery rate of self-consistent procedures, whatever the selection. A
+structured e-BH procedure [WR22, §5.1], which returns some self-consistent set of a prescribed
+class, is covered by these bounds directly.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsCompoundEVar E H`: the statistics `E i` are compound e-variables for the
@@ -78,6 +85,10 @@ Theorems 9.18–9.19].
   the level and the e-values, and commutes with relabelling the hypotheses.
 * `ProbabilityTheory.measurable_eBH`, `ProbabilityTheory.measurable_eBH_id`,
   `ProbabilityTheory.measurable_card_eBH`: e-BH and its number of rejections are measurable.
+* `ProbabilityTheory.map_eBH_subtype_eq_weightedEBH`,
+  `ProbabilityTheory.isSelfConsistent_map_eBH_subtype`: post-selection e-BH is weighted e-BH on
+  the selected hypotheses for the weights `1 / K`, and its rejection set is self-consistent
+  [WR22, §5.1].
 * `ProbabilityTheory.lintegral_iSup_fdp_div_le_of_isSelfConsistent`,
   `ProbabilityTheory.lintegral_fdp_le_of_isSelfConsistent`: the post-hoc and fixed-level bounds
   on the false discovery rate of self-consistent procedures.
@@ -90,10 +101,18 @@ Theorems 9.18–9.19].
 * `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_eBH_le`,
   `ProbabilityTheory.lintegral_fdp_eBH_le_of_isEVar`: false discovery rate control by e-BH
   [WR22, Theorem 2; IWR, Theorem 4.3].
+* `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_map_eBH_subtype_le`,
+  `ProbabilityTheory.lintegral_fdp_map_eBH_subtype_le_of_isEVar`: false discovery rate control by
+  post-selection e-BH with compound e-variables and with e-variables [WR22, §5.1].
 * `ProbabilityTheory.isCompoundEVar_universalEValue`,
   `ProbabilityTheory.forall_lintegral_fdp_le_iff_exists_isCompoundEVar`: the universal compound
   e-values of a procedure that controls the false discovery rate, and the universality of e-BH
   with compound e-variables [IWR, Theorem 4.4; RW, Theorems 9.18–9.19].
+
+## Implementation notes
+
+The statements on post-selection e-BH are adapted from `Wang2022False/WR2022/Section5.lean` in
+`RemyDegenne/Wang2022False` at commit `721db5f33e6cd23334687b2eaa37fb10f37d3c8c`.
 
 ## References
 
@@ -113,6 +132,7 @@ Theorems 9.18–9.19].
 public section
 
 open MeasureTheory Finset
+open Function (Embedding)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -343,6 +363,43 @@ theorem measurable_card_eBH (α : ℝ≥0∞) :
 
 end EBH
 
+/-! ### Post-selection e-BH -/
+
+section PostSelection
+
+/-- **Post-selection e-BH is weighted e-BH** [WR22, §5.1]: e-BH run on the hypotheses of a set `S`
+alone, at the amended level `α * #S / K` with `K` the number of all hypotheses, rejects the
+hypotheses that weighted e-BH on `S` at level `α` rejects for the weights `1 / K`. -/
+theorem map_eBH_subtype_eq_weightedEBH (e : ι → ℝ≥0∞) (α : ℝ≥0∞) (S : Finset ι) :
+    (eBH (fun i : S ↦ e i) (α * #S / Fintype.card ι)).map (Embedding.subtype (· ∈ S)) =
+      weightedEBH (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) e α S := by
+  rcases S.eq_empty_or_nonempty with rfl | ⟨i, hi⟩
+  · simp
+  have hS : (#S : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi)
+  -- The amended level times the weight `1 / #S` of e-BH on `S` is `α / K`.
+  have h (j : S) (_ : j ∈ univ) : α * #S / Fintype.card ι * (Fintype.card S : ℝ≥0∞)⁻¹ =
+      α * (Fintype.card ι : ℝ≥0∞)⁻¹ := by
+    calc α * #S / Fintype.card ι * (Fintype.card S : ℝ≥0∞)⁻¹
+        = α * (Fintype.card ι : ℝ≥0∞)⁻¹ * (#S * (#S : ℝ≥0∞)⁻¹) := by
+          rw [Fintype.card_coe, div_eq_mul_inv]; ring
+      _ = α * (Fintype.card ι : ℝ≥0∞)⁻¹ := by
+          rw [ENNReal.mul_inv_cancel hS (ENNReal.natCast_ne_top _), mul_one]
+  rw [eBH_eq_weightedEBH, weightedEBH_congr h]
+  -- `(fun _ ↦ K⁻¹) ∘ Subtype.val` and `e ∘ Subtype.val` are the weights and e-values on `S`.
+  exact (map_weightedEBH (Embedding.subtype (· ∈ S)) (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) e α
+    univ).trans (by rw [univ_eq_attach, attach_map_val])
+
+/-- **Post-selection e-BH is self-consistent** [WR22, §5.1]: e-BH run on the hypotheses of a set
+`S` alone, at the amended level `α * #S / K` with `K` the number of all hypotheses, rejects a set
+that is self-consistent at level `α` among all `K` hypotheses. -/
+theorem isSelfConsistent_map_eBH_subtype (e : ι → ℝ≥0∞) (α : ℝ≥0∞) (S : Finset ι) :
+    IsSelfConsistent e α
+      ((eBH (fun i : S ↦ e i) (α * #S / Fintype.card ι)).map (Embedding.subtype (· ∈ S))) := by
+  rw [map_eBH_subtype_eq_weightedEBH, isSelfConsistent_iff_isWeightedSelfConsistent]
+  exact isWeightedSelfConsistent_weightedEBH
+
+end PostSelection
+
 /-! ### Compound e-variables -/
 
 section Compound
@@ -522,6 +579,26 @@ theorem lintegral_fdp_eBH_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) (α : �
     (P : Measure Ω) :
     ∫⁻ ω, fdp (trueNulls H P) (eBH (E · ω) α) ∂P ≤ α * #(trueNulls H P) / Fintype.card ι :=
   lintegral_fdp_le_of_isEVar hE (fun _ ↦ isSelfConsistent_eBH) P
+
+/-- **False discovery rate control by post-selection e-BH with compound e-variables**: for any
+selection `S ω` of hypotheses, e-BH run on the compound e-variables of the hypotheses of `S ω`
+alone, at the amended level `α * #(S ω) / K`, has false discovery rate at most `α` under every
+probability measure, whatever the dependence of the statistics and the selection. -/
+theorem IsCompoundEVar.lintegral_fdp_map_eBH_subtype_le (hE : IsCompoundEVar E H) (α : ℝ≥0∞)
+    (S : Ω → Finset ι) (P : Measure Ω) [IsProbabilityMeasure P] :
+    ∫⁻ ω, fdp (trueNulls H P) ((eBH (fun i : S ω ↦ E i ω) (α * #(S ω) / Fintype.card ι)).map
+      (Embedding.subtype (· ∈ S ω))) ∂P ≤ α :=
+  hE.lintegral_fdp_le (fun ω ↦ isSelfConsistent_map_eBH_subtype _ α (S ω)) P
+
+/-- **False discovery rate control by post-selection e-BH with e-variables** [WR22, §5.1]: for any
+selection `S ω` of hypotheses, e-BH run on the e-variables of the hypotheses of `S ω` alone, at the
+amended level `α * #(S ω) / K`, has false discovery rate at most `α * #N / K`, with `N` the true
+nulls, under every measure and whatever the dependence of the e-variables and the selection. -/
+theorem lintegral_fdp_map_eBH_subtype_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) (α : ℝ≥0∞)
+    (S : Ω → Finset ι) (P : Measure Ω) :
+    ∫⁻ ω, fdp (trueNulls H P) ((eBH (fun i : S ω ↦ E i ω) (α * #(S ω) / Fintype.card ι)).map
+      (Embedding.subtype (· ∈ S ω))) ∂P ≤ α * #(trueNulls H P) / Fintype.card ι :=
+  lintegral_fdp_le_of_isEVar hE (fun ω ↦ isSelfConsistent_map_eBH_subtype _ α (S ω)) P
 
 end FDR
 
