@@ -172,7 +172,7 @@ theorem eintegral_min_log_le_integral_truncLog_sub {Ω : Type*} [MeasurableSpace
     rw [integral_sub hint (integrable_const _), integral_const]
     simp
 
-/-- **The expected logarithm from the truncated logarithms of one mixture.** Under a probability
+/-- **A truncation level from the expected logarithm.** Under a probability
 measure, if the extended integral of `log E` exceeds `a - log (1 - ε)`, for some `ε ∈ (0, 1)`,
 then for some level `k` the integral of the truncated logarithm `ENNReal.truncLog k` of the
 mixture `(1 - ε) E + ε` exceeds `a`. -/
