@@ -56,10 +56,12 @@ topology of `𝓧 → ℝ≥0∞` is first countable; the bound on the masses al
 singletons, for the mass of a measure to be the sum of the masses of its points. The definition
 and its first lemmas are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, which formalizes
-[EVR26, Note 43, Theorem 2], rewritten on the API of LMLExplore.
+[DS26, Theorem 4.14], rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
@@ -77,7 +79,7 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S : Set (Measure 𝓧)} 
 
 /-- The pointwise closure of a set `S` of measures: the measures `R` whose masses of points
 `x ↦ R {x}` are in the closure, for the product topology of `𝓧 → ℝ≥0∞`, of the masses of points
-of the members of `S` [EVR26, Note 43, Section 2]. On a countable space it is the set of the
+of the members of `S` [DS26, Theorem 4.14]. On a countable space it is the set of the
 pointwise limits of sequences of members of `S` (`mem_pointwiseClosure_iff_exists_seq`). -/
 def pointwiseClosure (S : Set (Measure 𝓧)) : Set (Measure 𝓧) :=
   {R | (fun x ↦ R {x}) ∈ closure ((fun P x ↦ P {x}) '' S)}

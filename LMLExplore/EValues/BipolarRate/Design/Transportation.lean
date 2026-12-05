@@ -57,6 +57,8 @@ the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [KCG16] E. Kaufmann, O. Cappé and A. Garivier, *On the complexity of best-arm identification in
   multi-armed bandit models*, J. Mach. Learn. Res. 17 (2016), arXiv:1407.4443.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
@@ -75,7 +77,7 @@ variable {α 𝓧 : Type*} [DecidableEq α] [Nonempty α] {mα : MeasurableSpace
   [StandardBorelSpace α] {m𝓧 : MeasurableSpace 𝓧} {alg : Algorithm Unit α 𝓧}
   {τ : ProbSpace α 𝓧 → WithTop ℕ} {Y : ProbSpace α 𝓧 → ℝ≥0∞}
 
-/-- **The transportation lemma for e-variables** [EVR26, Note 41, Section 2], in the array model.
+/-- **The transportation lemma for e-variables** [DS26, Corollary 6.6], in the array model.
 Let `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a set of instances.
 Let `τ` be a stopping time of the run and `Y` a variable known at that time
 (`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
@@ -105,7 +107,7 @@ variable {α 𝓧 Ω : Type*} {mα : MeasurableSpace α} {m𝓧 : MeasurableSpac
   {mΩ : MeasurableSpace Ω} {alg : Algorithm Unit α 𝓧} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
   {R : ℕ → Ω → 𝓧} {P : Measure Ω} {S : Set (Σ n, Hist Unit α 𝓧 n)}
 
-/-- **The transportation lemma for e-variables** [EVR26, Note 41, Section 2], for an algorithm
+/-- **The transportation lemma for e-variables** [DS26, Corollary 6.6], for an algorithm
 and the hitting time `τ` of a stopping rule. Let `alg` be an algorithm on finitely many sources,
 run against the instance `κ` (`IsAlgEnvSeq O A R alg (Environment.bandit κ) P`), and let `Λ` be a
 set of instances. Let `S` be a stopping rule, a set of histories, with hitting time `τ`, and `G` a

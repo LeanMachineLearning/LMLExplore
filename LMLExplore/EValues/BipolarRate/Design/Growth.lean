@@ -19,14 +19,14 @@ proportions, the designs `⌈m (x + ε 𝟙_{supp x})⌉` observe each source of
 
   `G x = ⨅ ε > 0, liminf_{m → ∞} designValue μ Λ ⌈m (x + ε 𝟙_{supp x})⌉ / m`
 
-is the constant of the sharp form of the Wald inequality with a design [EVR26, Note 41,
-Theorem 1]: an e-variable at a stopping time `τ` of finite mean of an algorithm has expected
-logarithm at most `G (𝔼_μ[N τ])`, with `N τ` the vector of the numbers of observations of each
-source. `ProbabilityTheory.integral_truncLog_le_designGrowth` proves it for a round that reads a
-bounded number of observations, and `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth` for an
-algorithm and the hitting time of a stopping rule. The growth refines
-the rate of the designs: `G x ≤ D* * ∑ a, x a` with `D* = designRate μ Λ`, and it is also at most
-the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`).
+is the constant of the sharp form of the Wald inequality with a design [DS26, Theorem 6.3]: an
+e-variable at a stopping time `τ` of finite mean of an algorithm has expected logarithm at most
+`G (𝔼_μ[N τ])`, with `N τ` the vector of the numbers of observations of each source.
+`ProbabilityTheory.integral_truncLog_le_designGrowth` proves it for a round that reads a bounded
+number of observations, and `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth` for an algorithm
+and the hitting time of a stopping rule. The growth refines the rate of the designs:
+`G x ≤ D* * ∑ a, x a` with `D* = designRate μ Λ`, and it is also at most the entropy bound
+`⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`).
 
 ## Main definitions
 
@@ -56,6 +56,8 @@ the entropy bound `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`Probabilit
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Sections 1, 2 and 7.
 -/
@@ -157,7 +159,7 @@ variable [Fintype α]
 
 /-- The growth of the designs proportional to `x : α → ℝ≥0` for the instance `μ` against the set
 of instances `Λ`: `G x = ⨅ ε > 0, liminf_{m → ∞} designValue μ Λ ⌈m (x + ε 𝟙_{supp x})⌉ / m`
-[EVR26, Note 41, Section 1]. -/
+[DS26, Definition 6.1]. -/
 noncomputable def designGrowth (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (x : α → ℝ≥0) :
     EReal :=
   ⨅ (ε : ℝ≥0) (_ : 0 < ε),
@@ -233,7 +235,7 @@ theorem designGrowth_le_sum_mul_of_forall_designValue_le {w : α → ℝ≥0∞}
 
 /-- The growth of the designs proportional to `x` is at most the rate of the designs times the
 number `∑ a, x a` of observations per unit of `m`, `G x ≤ D* * ∑ a, x a`, with `⊤ * 0 = 0`
-[EVR26, Note 41, Section 1]. -/
+[DS26, Proposition 6.2]. -/
 theorem designGrowth_le_designRate_mul (hΛ : Λ.Nonempty) (x : α → ℝ≥0) :
     designGrowth μ Λ x ≤ designRate μ Λ * ((∑ a, (x a : ℝ) : ℝ) : EReal) := by
   have hd := EReal.coe_toENNReal (designRate_nonneg μ Λ)
@@ -264,7 +266,7 @@ theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (�
 
 /-- **The entropy bound.** The growth of the designs proportional to `x` is at most the infimum
 `Ψ_x(μ)` over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)`
-[EVR26, Note 41, Section 2]. -/
+[DS26, Corollary 6.6]. -/
 theorem designGrowth_le_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (x : α → ℝ≥0) :
     designGrowth μ Λ x ≤ (weightedKLInf μ Λ x : EReal) := by

@@ -100,6 +100,8 @@ form follows by comparing `α` with the grid points `exp (-m)`.
 
 * [ARR26] S. Agrawal, A. Ram and A. Ramdas, *On stopping times of power-one sequential tests:
   tight lower and upper bounds*, arXiv:2504.19952v2.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 01,
   `results/01-bipolar-rate.md`.
@@ -202,7 +204,7 @@ rate. The expected number of observations may be infinite, with `∞ * 0 = 0`: i
 is `0`, the expected logarithm is nonpositive at every stopping time. The expected logarithm is
 Statlib's extended integral, which is `⊥` when the positive and negative parts of the logarithm
 have infinite integrals. The null must be nonempty: for the empty null every process is an
-e-process, and at `τ = 0` the right side is `0`. [EVR26, Note 01] -/
+e-process, and at `τ = 0` the right side is `0`. [DS26, Theorem 3.3] -/
 theorem IsEProcess.eintegral_log_stoppedValue_le_mul_bipolarRate (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty) {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
@@ -232,8 +234,8 @@ theorem IsEProcess.eintegral_log_stoppedValue_le_mul_bipolarRate (Q₁ : Measure
 laws of the members of `S₁` and the filtration `Filtration.piLT`, that is, a stopping time `τ`
 with `P^ℕ (τ < ∞) ≤ α` for every `P ∈ S₁`, makes at least `log (1/α) / d` observations in
 expectation under the i.i.d. law of `Q₁`, where `d` is the bipolar rate of `Q₁` against `S₁`:
-`log (1/α) / d ≤ 𝔼[τ]` [EVR26, Note 01]. The left side is in `ℝ≥0∞`, with `log (1/α)` replaced by
-`0` for `α ≥ 1`: if `d = 0` and `α < 1`, the expected number of observations is infinite, if
+`log (1/α) / d ≤ 𝔼[τ]` [DS26, Corollary 3.4]. The left side is in `ℝ≥0∞`, with `log (1/α)` replaced
+by `0` for `α ≥ 1`: if `d = 0` and `α < 1`, the expected number of observations is infinite, if
 `d = ∞` the bound is `0`, and if `α = 0` and `d < ∞` the expected number of observations is
 infinite. Since the bipolar rate is at most the smallest relative entropy from `Q₁` to `S₁`
 (`bipolarRate_le_klInf`), this contains the lower bound `log (1/α) / KL_inf(Q₁, S₁)` [ARR26]. -/

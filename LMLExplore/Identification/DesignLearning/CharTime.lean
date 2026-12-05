@@ -36,10 +36,10 @@ many arms, at least one:
   answer at which the costs of the alternatives are lower semicontinuous, hence at all the
   admissible vectors of means with a single correct answer if the divergences of the families are
   unbounded, and at all the vectors of means with a unique best arm for best arm identification in
-  one family [EVR26, Note 55, Corollary 10]. Nothing is assumed of the optimal allocations;
+  one family [DS26, Corollary 6.21]. Nothing is assumed of the optimal allocations;
 * best arm identification on a class of real laws with finite means that is convex, and compact for
   the topology of convergence in distribution, and on which the mean is continuous, such as the laws
-  on `[0, 1]`, at all the models [EVR26, Note 55, Corollary 9]. There the characteristic time is
+  on `[0, 1]`, at all the models [DS26, Corollary 6.19]. There the characteristic time is
   finite and the algorithms are `δ`-PAC for every `δ > 0`: the lower bound `T*(θ) kl(δ, 1 - δ)` on
   the expected stopping time is attained to first order on a nonparametric class.
 
@@ -73,10 +73,8 @@ has the experts only, for best arm identification in one family.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Theorem 5, Corollaries 9 and 10.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -128,7 +126,7 @@ variable {α ℐ 𝓨 : Type*} [Fintype α] [Nonempty α] [MeasurableSpace α] [
   {T : α → 𝓨 → ℝ} {S : α → Set ℝ}
 
 /-- **One family of algorithms attains the characteristic time in exponential families**,
-generalizing a consequence of [EVR26, Note 55, Theorem 5 and Corollary 10] to every task. For a task
+generalizing a consequence of [DS26, Theorem 6.10, Corollary 6.21] to every task. For a task
 with at least one arm and a nonempty countable set of answers on per-arm exponential families with
 measurable statistics, let the alternatives to every answer be in `∏ a, S a`. There are one sampling
 rule `alg` and identification algorithms `A δ` with that sampling rule, `δ`-correct when they stop
@@ -191,7 +189,7 @@ section BestArm
 variable {α : Type*} [Fintype α] [Nonempty α] [MeasurableSpace α] [MeasurableSingletonClass α]
 
 /-- **One family of algorithms attains the characteristic time of best arm identification in an
-exponential family**, a consequence of [EVR26, Note 55, Theorem 5 and Corollary 10]. In best arm
+exponential family**, a consequence of [DS26, Theorem 6.10, Corollary 6.21]. In best arm
 identification, with at least one arm, on the vectors of means of the exponential family of `ρ` and
 a measurable statistic `T` that is not `ρ`-almost everywhere constant, there are one sampling rule
 `alg` and identification algorithms `A δ` with that sampling rule, `δ`-correct when they stop for
@@ -219,7 +217,7 @@ theorem exists_identAlg_attainsCharTime_baiTask_restrict {𝓨 : Type*} {m𝓨 :
     exact (correct_baiTask_eq_singleton_iff ν id).2 ha
 
 /-- **One family of algorithms attains the characteristic time of best arm identification on a class
-of real laws**, generalizing part of [EVR26, Note 55, Corollary 9]. Let `S` be a class of real laws
+of real laws**, generalizing part of [DS26, Corollary 6.19]. Let `S` be a class of real laws
 with finite means that is convex, and compact for the topology of convergence in distribution, and
 on which the mean is continuous. In best arm identification on the laws of `S`, with at least one
 arm, there are one sampling rule `alg` and identification algorithms `A δ` with that sampling rule,
@@ -256,7 +254,7 @@ theorem exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_lawBandit_restrict
     fun θ hθ ↦ (hT θ hθ).1⟩
 
 /-- **One family of algorithms attains the characteristic time of best arm identification among the
-laws on `[0, 1]`**, part of [EVR26, Note 55, Corollary 9]. In best arm identification on the laws on
+laws on `[0, 1]`**, part of [DS26, Corollary 6.19]. In best arm identification on the laws on
 `[0, 1]`, with at least one arm, there are one sampling rule `alg` and identification algorithms
 `A δ` with that sampling rule, `δ`-PAC for every `δ > 0`, which attain the characteristic time at
 every model. -/

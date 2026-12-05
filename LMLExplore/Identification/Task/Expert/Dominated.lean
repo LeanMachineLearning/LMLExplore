@@ -17,10 +17,9 @@ at the model `θ` against the laws of the arms at the alternatives to the answer
 observation space `𝓨` be countably generated and `ρ a` an s-finite measure for every arm `a`. One
 sequence of experts determines `D*` at every model `θ` whose laws of the arms are dominated,
 `task.ν θ a ≪ ρ a` for every arm `a`, for every answer `i`
-(`LMLExplore.Identification.IdentTask.DeterminesDesignRate`) [EVR26, Note 55, Lemma 6; Note 49,
-Lemma 1]. Run with these experts, the algorithm of [EVR26, Note 49] attains `D*` at every
-admissible dominated model with a single correct answer [EVR26, Note 49, Theorem 3]; that algorithm
-is not constructed in this file.
+(`LMLExplore.Identification.IdentTask.DeterminesDesignRate`) [DS26, Corollary 6.12]. Run with these
+experts, the algorithm of [DS26, Theorem 6.10] attains `D*` at every admissible dominated model with
+a single correct answer [DS26, Theorem 6.10 (2)]; that algorithm is not constructed in this file.
 
 The theorem is the case of the dominated models of
 `LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate_of_isTVSeparable`: one
@@ -49,11 +48,8 @@ total variation of the laws of each arm at the dominated models.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 49, *An identification algorithm that attains `D*` at every
-  instance*, Lemma 1 and Theorem 3, and Note 55, *Classes that are not dominated: attaining the
-  rate and `D*` with one procedure*, Lemma 6.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -75,7 +71,7 @@ lemma isTVSeparable_image_setOf_absolutelyContinuous [MeasurableSpace.CountablyG
   rintro _ ⟨θ, hθ, rfl⟩
   exact Set.mem_ofPred.2 ⟨inferInstance, Set.mem_ofPred.1 hθ a⟩
 
-/-- **Experts for the dominated models** [EVR26, Note 55, Lemma 6; Note 49, Lemma 1]. Let the
+/-- **Experts for the dominated models** [DS26, Corollary 6.12]. Let the
 observation space be countably generated and `ρ a` an s-finite measure for every arm `a`. Some
 sequence of experts determines `D*` at every model `θ`, admissible or not, whose laws of the arms
 are dominated, `task.ν θ a ≪ ρ a` for every arm `a`, for every answer `i`. -/

@@ -29,10 +29,10 @@ an e-variable of one block against the alternatives to `j`. Its *value* at a mod
 observation. It is at most `D*(θ, ¬j)` at every model `θ`, since `exp g` is one of the
 e-variables in the value of the design `S`, and at most `0` at the alternatives to `j`. A sequence
 of experts *determines `D*` at `θ` for the answer `i`* if the values at `θ` of its experts of the
-answer `i` have supremum `D*(θ, ¬i)` [EVR26, Note 55, Definition 4]. An algorithm that runs the
+answer `i` have supremum `D*(θ, ¬i)` [DS26, Section 6.3]. An algorithm that runs the
 experts of a sequence on fresh blocks and bets with the best of them attains `D*` at every
 admissible model with a single correct answer at which the sequence determines `D*`
-[EVR26, Note 55, Theorem 5]; that algorithm is not constructed in this file.
+[DS26, Theorem 6.10]; that algorithm is not constructed in this file.
 
 ## Main definitions
 
@@ -71,6 +71,8 @@ the model itself, a form of Jensen's inequality.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
@@ -89,7 +91,7 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
 
 /-! ### Experts and their values -/
 
-/-- An *expert* for the answer `j` [EVR26, Note 55, Definition 4]: a block shape `S ≠ 0` and a
+/-- An *expert* for the answer `j` [DS26, Section 6.3]: a block shape `S ≠ 0` and a
 bounded measurable function `g` of the tables of the design `S` such that
 `∫ exp g dλ^(S) ≤ 1` for every alternative `λ` to `j`, where `λ^(S)` is the law
 `designLaw (fun a ↦ task.ν λ a) S` of the table at `λ`. -/
@@ -107,7 +109,7 @@ structure IsExpert (j : ℐ) (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) 
 
 /-- The value of the function `g` of the tables of the design `S` at the model `θ`: its mean under
 the law of the table at `θ`, per observation, `∫ g dθ^(S) / |S|` with `|S| = ∑ a, S a`
-[EVR26, Note 55, Definition 4]. -/
+[DS26, Section 6.3]. -/
 noncomputable def expertValue (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) → ℝ) (θ : Θ) : ℝ :=
   (∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S) / (∑ a, S a : ℕ)
 
@@ -126,7 +128,7 @@ theorem sum_mul_expertValue {S : α → ℕ} (hS : S ≠ 0) (g : ((Σ a, Fin (S 
 /-- The sequence of experts `(j e, S e, g e)`, `e : ℕ`, *determines `D*` at the model `θ` for the
 answer `i`*: the values at `θ` of its experts of the answer `i` have supremum the rate of the
 designs of the laws of the arms at `θ` against the laws of the arms at the alternatives to `i`
-[EVR26, Note 55, Definition 4]. -/
+[DS26, Section 6.3]. -/
 structure DeterminesDesignRate (j : ℕ → ℐ) (S : ℕ → α → ℕ)
     (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ) (θ : Θ) (i : ℐ) : Prop where
   /-- The values at `θ` of the experts of the answer `i` have supremum `D*`. -/

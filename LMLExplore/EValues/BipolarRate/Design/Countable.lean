@@ -23,7 +23,7 @@ rate `D* = designRate μ Λ` of the designs is at most the entropy constant
 (`LMLExplore.EValues.BipolarRate.Design.Finite`). On a countable alphabet
 with measurable singletons the rate of the designs is the same supremum with Statlib's divergence
 `klIntegral` in place of `klDiv` and the pointwise closure `Λ^v` of `Λ` in place of `Λ`
-[EVR26, Note 41, Proposition 8]:
+[DS26, Proposition 6.14]:
 
   `D* = ⨆ w ∈ Δ, ⨅ ν ∈ Λ^v, ∑ a, w a * klIntegral (μ a) (ν a)`.
 
@@ -35,7 +35,7 @@ of measures of mass at most one, which `klIntegral` compares with no correction 
 The bipolar rate of the tables of a design `r`, the observations of the design under `μ`, against
 the tables under the instances of `Λ` is the smallest divergence from the table under `μ` to the
 pointwise closure of the tables under `Λ`
-(`ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure`) [EVR26, Note 43, Theorem 2]. That
+(`ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure`) [DS26, Theorem 4.14]. That
 pointwise closure is the set of the tables under the members of `Λ^v`
 (`ProbabilityTheory.pointwiseClosure_image_designLaw`): the masses of the points of a table are
 finite products of masses of points, which converge with them, and conversely a sequence of
@@ -73,14 +73,15 @@ alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq
 
 ## Implementation notes
 
-[EVR26, Note 41, Proposition 8] writes a minimum over `Λ^v`; its attainment is not stated here.
-The divergence of the note is written as the series `∑ x, μ a {x} log (μ a {x} / ν a {x})`; the
-statements here use `klIntegral` instead. The statements and proofs are adapted from
+[DS26, Proposition 6.14] writes a minimum over `Λ^v`; its attainment is not stated here.
+The statements and proofs are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
@@ -288,7 +289,7 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable (μ : α �
       ENNReal.one_ne_top hν
   exact klIntegral_designLaw μ ν r
 
-/-- **The rate of the designs on a countable alphabet** [EVR26, Note 41, Proposition 8]. On a
+/-- **The rate of the designs on a countable alphabet** [DS26, Proposition 6.14]. On a
 countable space with measurable singletons, the rate of the designs of an instance `μ` of
 probability measures against a set `Λ` of instances of probability measures is
 `⨆ w ∈ Δ, ⨅ ν ∈ Λ^v, ∑ a, w a * klIntegral (μ a) (ν a)` over the probability vectors `w` and the

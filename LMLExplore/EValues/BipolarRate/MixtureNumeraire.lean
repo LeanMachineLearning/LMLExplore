@@ -66,7 +66,7 @@ The mixture is `ν.bind fun Q' ↦ Measure.pi fun _ : Fin n ↦ Q'`, with `ν` a
 The statements and proofs are adapted from `EValuesResearch/Results/Numeraire.lean`,
 `EValuesResearch/Results/NumeraireBarronAux.lean` and
 `EValuesResearch/Results/NumeraireTrimAux.lean` (commit `dd4072f`) in the paper project
-`RemyDegenne/evalues_research`, which formalize [EVR26, Note 14, Theorem (2)], rewritten on the
+`RemyDegenne/evalues_research`, which formalize [DS26, Theorem 5.10], rewritten on the
 API of LMLExplore. There the comparison of the mixture numeraire with every sequence of bets is
 proved directly; here it goes through the general subexponential growth of functions of bounded
 mean under the mixtures, in `LMLExplore.Probability.ProductMeasure.MixtureDomination`.
@@ -78,6 +78,8 @@ mean under the mixtures, in `LMLExplore.Probability.ProductMeasure.MixtureDomina
   University of Illinois at Urbana-Champaign, 1988.
 * [BSW99] A. Barron, M. J. Schervish and L. Wasserman, *The consistency of posterior distributions
   in nonparametric problems*, Annals of Statistics 27 (1999), 536–561.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6: Chapter 6.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
@@ -102,7 +104,7 @@ every Kullback–Leibler neighbourhood `{Q' | klDiv Q₁ Q' ≤ ε}` of `Q₁`. 
 e-variables `M n` for the `n`-fold products of the members of `S₁` and every `ε > 0`, almost
 surely under the i.i.d. law of `Q₁`, eventually `log (M n) ≤ log (W n) + n ε` at the first `n`
 observations, where `W n` is Statlib's `numeraire` of the `n`-sample null under the mixture
-`∫ Q' ^ n ν(dQ')` [EVR26, Note 14]. The ratio `M n / W n` has mean at most `ν univ` under the
+`∫ Q' ^ n ν(dQ')` [DS26, Theorem 5.10]. The ratio `M n / W n` has mean at most `ν univ` under the
 mixture, so it is eventually at most `exp (n ε)`, since functions of bounded mean under the
 mixtures grow subexponentially (`ProbabilityTheory.ae_eventually_le_exp_of_lintegral_bind_le`,
 Barron's argument [Bar88], [BSW99]). The members of `S₁` need only have mass at most `1`. -/
@@ -141,7 +143,7 @@ surely.** Let `ν` be a finite measure on the measures on `𝓧` that charges on
 measures and every Kullback–Leibler neighbourhood `{Q' | klDiv Q₁ Q' ≤ ε}`, `ε > 0`, of `Q₁`.
 Almost surely under the i.i.d. law of `Q₁`, the logarithm of the numeraire of the `n`-sample null
 under the mixture `∫ Q' ^ n ν(dQ')`, at the first `n` observations, divided by `n`, tends to
-`bipolarRate Q₁ S₁`, also when the bipolar rate is infinite [EVR26, Note 14]: the asymptotic
+`bipolarRate Q₁ S₁`, also when the bipolar rate is infinite [DS26, Theorem 5.10]: the asymptotic
 log-optimality of the mixture numeraires that [RW, Chapter 6] conjectures, with the rate
 `bipolarRate Q₁ S₁` of [RR26]. The upper bound holds for every sequence of `n`-sample
 e-variables (`ProbabilityTheory.ae_limsup_log_div_le_bipolarRate`), and the lower bound follows

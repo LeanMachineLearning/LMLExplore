@@ -82,6 +82,8 @@ project, rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Theorem 1.
 -/
@@ -492,7 +494,7 @@ private lemma sub_le_designValue_proportionalDesign (ρ : Measure 𝓤) [IsProba
     _ = C * (Fintype.card α * (K : ℝ) ^ 2 / (ε : ℝ) ^ 2) := by field_simp
   linarith
 
-/-- **The Wald inequality with a design, for a bounded round** [EVR26, Note 41, Theorem 1]. Let
+/-- **The Wald inequality with a design, for a bounded round** [DS26, Theorem 6.3]. Let
 `σ` be the shape and `V ≥ δ > 0` the payoff of a round, both determined by the seeds and the
 observations that the round reads, with at most `K` observations of each source. If the payoff
 has expectation at most `1` under every instance of `Λ`, then under the instance `μ` the expected
@@ -511,7 +513,7 @@ theorem integral_truncLog_le_designGrowth (ρ : Measure 𝓤) [IsProbabilityMeas
     sub_le_designValue_proportionalDesign ρ μ hΛ hσm hσ hVm hV hσK h_null hδ hVδ c hm hε⟩
 
 /-- **The Wald inequality with a design, for a bounded round, with the rate of the designs**
-[EVR26, Note 41, Theorem 1]. Under the hypotheses of
+[DS26, Theorem 6.3]. Under the hypotheses of
 `ProbabilityTheory.integral_truncLog_le_designGrowth`, for a nonempty set `Λ` of instances, the
 expected logarithm of the payoff under `μ`, truncated above at `c`, is at most the rate of the
 designs times the expected number of observations that the round reads. The product is in

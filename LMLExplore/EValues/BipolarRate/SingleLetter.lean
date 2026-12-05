@@ -31,12 +31,14 @@ For a weakly compact convex null the hypothesis holds [RR26, Proposition 4.5].
   growth of one observation, then `maxLogGrowth Q₁ S₁ n = n * maxLogGrowth Q₁ S₁ 1` for `n ≠ 0`.
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_klInf_le_maxLogGrowth_one`: if one
   observation attains the smallest relative entropy, the bipolar rate is the smallest relative
-  entropy [EVR26, Note 11, Theorem 9].
+  entropy [DS26, Corollary 4.11].
 * `ProbabilityTheory.maxLogGrowth_eq_mul_of_klInf_le_maxLogGrowth_one`: and then
-  `maxLogGrowth Q₁ S₁ n = n * maxLogGrowth Q₁ S₁ 1` for `n ≠ 0` [EVR26, Note 11, Theorem 9].
+  `maxLogGrowth Q₁ S₁ n = n * maxLogGrowth Q₁ S₁ 1` for `n ≠ 0` [DS26, Corollary 4.11].
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 11, and its
   Lean library `EValuesResearch`, github.com/RemyDegenne/evalues_research, 2026.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
@@ -75,7 +77,7 @@ theorem bipolarRate_eq_maxLogGrowth_one_of_klInf_le (Q₁ : Measure 𝓧)
   bipolarRate_eq_maxLogGrowth_one_of_le ((bipolarRate_le_klInf Q₁ hS₁).trans h)
 
 /-- If one observation attains the smallest relative entropy from `Q₁` to the null, the bipolar
-rate is the smallest relative entropy [EVR26, Note 11, Theorem 9]. -/
+rate is the smallest relative entropy [DS26, Corollary 4.11]. -/
 theorem bipolarRate_eq_klInf_of_klInf_le_maxLogGrowth_one (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (h : klInf Q₁ S₁ ≤ maxLogGrowth Q₁ S₁ 1) :
@@ -85,7 +87,7 @@ theorem bipolarRate_eq_klInf_of_klInf_le_maxLogGrowth_one (Q₁ : Measure 𝓧)
 /-- If one observation attains the smallest relative entropy from `Q₁` to the null, then for
 `n ≠ 0`, `n` observations are worth `n` times one: the maximal expected logarithm of an `n`-sample
 e-variable is `n` times that of a one-observation e-variable. The common value may be infinite
-[EVR26, Note 11, Theorem 9]. -/
+[DS26, Corollary 4.11]. -/
 theorem maxLogGrowth_eq_mul_of_klInf_le_maxLogGrowth_one (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (h : klInf Q₁ S₁ ≤ maxLogGrowth Q₁ S₁ 1) (hn : n ≠ 0) :

@@ -68,6 +68,8 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
   on the clock `Nat.sqrt k ^ 2` does the same [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`: the nine equivalent conditions
   [Ram26, Theorem 3.1].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_scores`: power-one tests from scores
+  indexed by any countable type [Ram26, Theorem 3.1, (vi) ⇒ (ii)].
 
 ## Implementation notes
 
@@ -668,5 +670,37 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
   tfae_have 9 → 2 := fun ⟨t, ht, M, _, _, hM, _, hMQ⟩ α hα ↦
     exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
   tfae_finish
+
+/-- **Power one from countably many scores** [Ram26, Theorem 3.1, (vi) ⇒ (ii)]. Let `h i` be
+measurable bounded functions of `n i` observations, indexed by a countable type, with nonpositive
+means under `P ^ n i` for every `P` of a null `S₁` of probability measures. If every probability
+measure `Q ∈ 𝒬` gives some `h i` a positive mean under `Q ^ n i`, then for every `α ≠ 0` some
+level-`α` sequential test for the i.i.d. null, in the filtration `Filtration.piLT`, is finite
+almost surely under the i.i.d. law of every probability measure of `𝒬`. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_scores {ι : Type*} [Countable ι]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ι → ℕ} {h : (i : ι) → (Fin (n i) → 𝓧) → ℝ}
+    (hh : ∀ i, Measurable (h i)) (hb : ∀ i, ∃ C, ∀ x, |h i x| ≤ C)
+    (hnull : ∀ i, ∀ P ∈ S₁, ∫ x, h i x ∂Measure.pi (fun _ : Fin (n i) ↦ P) ≤ 0)
+    (hQ : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+      ∃ i, 0 < ∫ x, h i x ∂Measure.pi (fun _ : Fin (n i) ↦ Q))
+    {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  have h72 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 7 2
+  refine h72.1 ?_ α hα
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- no score, hence no probability measure in `𝒬`: the zero scores serve
+    refine ⟨fun _ ↦ 0, fun _ _ ↦ 0, fun _ ↦ measurable_const, fun _ ↦ ⟨0, by simp⟩,
+      fun _ _ _ ↦ by simp, fun Q _ hQm ↦ ?_⟩
+    obtain ⟨i, -⟩ := hQ Q hQm
+    exact hι.elim i
+  · -- the scores along a surjection `ℕ → ι`
+    obtain ⟨e, he⟩ := exists_surjective_nat ι
+    refine ⟨fun m ↦ n (e m), fun m ↦ h (e m), fun m ↦ hh (e m), fun m ↦ hb (e m),
+      fun m ↦ hnull (e m), fun Q _ hQm ↦ ?_⟩
+    obtain ⟨i, hi⟩ := hQ Q hQm
+    obtain ⟨m, rfl⟩ := he i
+    exact ⟨m, hi⟩
 
 end ProbabilityTheory

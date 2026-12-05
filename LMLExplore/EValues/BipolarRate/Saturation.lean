@@ -70,7 +70,7 @@ events `F i` are pairwise independent under `Q ^ n`, so that
   finite measures, is solid, and has members of mass at most one when the null has.
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
   singletons, the saturation of a null of measures of mass at most one contains its pointwise
-  closure [EVR26, Note 43, Theorem 2].
+  closure [DS26, Theorem 4.14].
 * `ProbabilityTheory.mem_iidSaturation_range_cond`: a probability measure is in the saturation of
   its conditional laws given pairwise independent events of probabilities bounded away from `0`
   (generalizing the proof of [Ram26, Example 4.21]).
@@ -104,6 +104,8 @@ only.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
@@ -125,8 +127,8 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {P R R' : Measure 𝓧} {
 
 /-- The i.i.d. saturation of a null `S₁`: the finite measures `R` on `𝓧` whose `n`-fold products
 `Measure.pi fun _ : Fin n ↦ R` are in the effective null of the `n`-sample null
-`sampleNull S₁ n`, for every `n ≥ 1` [EVR26, Note 43]: every `n`-sample e-variable for `S₁` has
-expectation at most one under `Measure.pi fun _ : Fin n ↦ R`. -/
+`sampleNull S₁ n`, for every `n ≥ 1` [DS26, Definition 4.13]: every `n`-sample e-variable for `S₁`
+has expectation at most one under `Measure.pi fun _ : Fin n ↦ R`. -/
 noncomputable def iidSaturation (S₁ : Set (Measure 𝓧)) : Set (Measure 𝓧) :=
   {R | IsFiniteMeasure R ∧
     ∀ n ≠ 0, (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S₁ n)}
@@ -164,7 +166,7 @@ theorem measure_univ_le_one_of_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, P univ
     (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ 1))
   simpa [Measure.pi_univ] using h
 
-/-- **The pointwise closure lies in the i.i.d. saturation** [EVR26, Note 43, Theorem 2]. On a
+/-- **The pointwise closure lies in the i.i.d. saturation** [DS26, Theorem 4.14]. On a
 countable space with measurable singletons, for a null `S₁` of measures of mass at most one, the
 `n`-fold products of a member `R` of the pointwise closure of `S₁` are in the effective null of the
 `n`-sample null, for every `n`. -/
