@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.Probability.Process.StoppedLaw
-import LMLExplore.EValues.EffectiveSet.TotalVariation
+import LMLExplore.EValues.EffectiveSet.Basic
 
 /-!
 # E-processes are the e-variables of the stopped null
@@ -152,14 +152,14 @@ constant time `n` is the Dirac mass at `(n, ω)`. -/
 theorem isEVar_stoppedNull_range_dirac_iff {X : ℕ × Ω → ℝ≥0∞} :
     IsEVar X (stoppedNull ℱ (range Measure.dirac)) ↔
       Measurable[ℱ.progressive] X ∧ ∀ x, X x ≤ 1 := by
-  refine isEVar_iff_of_forall_exists_etvDist_dirac_lt
+  refine isEVar_iff_of_forall_dirac_mem_effectiveSet
     (fun _ ↦ measure_univ_le_one_of_mem_stoppedNull (forall_mem_range.2 fun _ ↦ prob_le_one))
-    fun ⟨n, ω⟩ ε hε ↦ ⟨_, stoppedLaw_mem_stoppedNull (mem_range_self ω)
-      (isStoppingTime_natCast (ℱ := ℱ) n) fun _ ↦ WithTop.natCast_ne_top n, ?_⟩
+    fun ⟨n, ω⟩ ↦ subset_effectiveSet ?_
+  have h := stoppedLaw_mem_stoppedNull (mem_range_self (f := Measure.dirac) ω)
+    (isStoppingTime_natCast (ℱ := ℱ) n) fun _ ↦ WithTop.natCast_ne_top n
   -- `Measure.map_dirac'` with the progressive σ-algebra on the stopped paths, passed explicitly.
-  rw [WithTop.untopA_natCast, stoppedLaw_def, @Measure.map_dirac' Ω (ℕ × Ω) mΩ ℱ.progressive _
-    (Filtration.measurable_prodMk_progressive measurable_const) ω, etvDist_self]
-  exact hε
+  rwa [WithTop.untopA_natCast, stoppedLaw_def, @Measure.map_dirac' Ω (ℕ × Ω) mΩ ℱ.progressive _
+    (Filtration.measurable_prodMk_progressive measurable_const) ω] at h
 
 /-- **The e-processes of the null of all Dirac masses** are the adapted processes that are at most
 one everywhere. -/
