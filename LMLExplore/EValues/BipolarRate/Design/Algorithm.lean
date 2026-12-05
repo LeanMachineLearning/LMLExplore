@@ -76,6 +76,8 @@ The proofs are adapted from the draft `notes/lean-wip/SeveralArms.lean` of the p
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Theorem 1.
 -/
@@ -192,7 +194,7 @@ private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α] (κ : Kern
     fun k c ε hε0 hε1 ↦ ?_
   exact (integral_truncLog_mix_le_designGrowth _ hΛ' hτ hY hτY hYΛ' k c hε0 hε1).trans (h k)
 
-/-- **The Wald inequality with a design** [EVR26, Note 41, Theorem 1], in the array model. Let
+/-- **The Wald inequality with a design** [DS26, Theorem 6.3], in the array model. Let
 `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a nonempty set of
 instances. Let `τ` be a stopping time of the run and `Y` a variable known at that time
 (`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
@@ -241,17 +243,17 @@ theorem eintegral_log_le_designRate_mul_lintegral [Fintype α] (κ : Kernel α �
     EReal.coe_ennreal_toReal (ENNReal.sum_ne_top.2 fun a _ ↦ hfin a)]
   exact EReal.coe_ennreal_le_coe_ennreal_iff.2 hsum
 
-/-- **The Wald inequality with a design, with the growth of the designs** [EVR26, Note 41,
-Theorem 1], in the array model. Let `alg` be an algorithm on finitely many sources, `κ` an
-instance and `Λ` a set of instances. Let `τ` be a stopping time of the run and `Y` a variable known
-at that time (`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`:
-`𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ` has a finite mean under `κ`, then
-`𝔼_κ[log Y] ≤ G (𝔼_κ[N τ])`, where `N τ` is the vector of the numbers of observations of each
-source by the time `τ` and `G = designGrowth κ Λ` is the growth of the designs proportional to a
-vector. Since `G x ≤ D* * ∑ a, x a` (`ProbabilityTheory.designGrowth_le_designRate_mul`), this is
-sharper than `Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`, whose hypothesis is
-only that `τ` is almost surely finite. -/
-theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧) [IsMarkovKernel κ]
+/-- **The Wald inequality with a design, with the growth of the designs** [DS26, Theorem 6.3], in
+the array model. Let `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a set
+of instances. Let `τ` be a stopping time of the run and `Y` a variable known at that time
+(`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
+`ν ∈ Λ`. If `τ` has a finite mean under `κ`, then `𝔼_κ[log Y] ≤ G (𝔼_κ[N τ])`, where `N τ` is the
+vector of the numbers of observations of each source by the time `τ` and `G = designGrowth κ Λ` is
+the growth of the designs proportional to a vector. Since `G x ≤ D* * ∑ a, x a`
+(`ProbabilityTheory.designGrowth_le_designRate_mul`), this is sharper than
+`Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`, whose hypothesis is only that `τ` is
+almost surely finite. -/ theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧)
+[IsMarkovKernel κ]
     {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
     (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
@@ -312,7 +314,7 @@ variable {α 𝓧 Ω : Type*} {mα : MeasurableSpace α} {m𝓧 : MeasurableSpac
   {mΩ : MeasurableSpace Ω} {alg : Algorithm Unit α 𝓧} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
   {R : ℕ → Ω → 𝓧} {P : Measure Ω} {S : Set (Σ n, Hist Unit α 𝓧 n)}
 
-/-- **The Wald inequality with a design** [EVR26, Note 41, Theorem 1], for an algorithm and the
+/-- **The Wald inequality with a design** [DS26, Theorem 6.3], for an algorithm and the
 hitting time `τ` of a stopping rule. Let `alg` be an algorithm on finitely many sources, run
 against the instance `κ` (`IsAlgEnvSeq O A R alg (Environment.bandit κ) P`), and let `Λ` be a
 nonempty set of instances. Let `S` be a stopping rule, a set of histories, with hitting time `τ`,
@@ -355,12 +357,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral [Fintype α] [Stan
   exact Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral κ hΛ hΛne hτm hGm hGτ hGΛ'
     hτ'
 
-/-- **The Wald inequality with a design, with the growth of the designs** [EVR26, Note 41,
-Theorem 1], for an algorithm and the hitting time `τ` of a stopping rule. Let `alg` be an
-algorithm on finitely many sources, run against the instance `κ`
-(`IsAlgEnvSeq O A R alg (Environment.bandit κ) P`), and let `Λ` be a set of instances. Let `S` be
-a stopping rule, a set of histories, with hitting time `τ`, and `G` a function of the stopped
-history which is an e-variable at `τ` for `Λ`: under the law
+/-- **The Wald inequality with a design, with the growth of the designs** [DS26, Theorem 6.3], for
+an algorithm and the hitting time `τ` of a stopping rule. Let `alg` be an algorithm on finitely many
+sources, run against the instance `κ` (`IsAlgEnvSeq O A R alg (Environment.bandit κ) P`), and let
+`Λ` be a set of instances. Let `S` be a stopping rule, a set of histories, with hitting time `τ`,
+and `G` a function of the stopped history which is an e-variable at `τ` for `Λ`: under the law
 `stoppedHistMeasure alg (Environment.bandit ν) S` of the stopped history against `ν ∈ Λ`, the
 expectation of `G` on `S` (where the run stops) is at most `1`. If `τ` has a finite mean, then
 `𝔼[log G] ≤ G' (𝔼[N τ])`, where `N τ` is the vector of the numbers of pulls of each source

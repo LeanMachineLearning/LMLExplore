@@ -22,7 +22,7 @@ every measurable space, the bipolar rate `d = bipolarRate Q₁ S₁` is
 
   `d = ⨆ k, ⨆ π, (1 / k) * ⨅ P ∈ S₁, H_π(Q₁ ^ k | P ^ k)`
 
-[EVR26, Note 43, Theorem 4]. Nothing else is asked of `S₁`, and both sides may be infinite. Each
+[DS26, Theorem 4.16]. Nothing else is asked of `S₁`, and both sides may be infinite. Each
 term involves only finitely many masses of cells. The smallest relative entropy `klInf Q₁ S₁` is
 also an upper bound on `d` (`ProbabilityTheory.bipolarRate_le_klInf`), but it can be larger, even
 for a weakly closed null on `ℕ` (`LMLExplore.EValues.Examples.BipolarRate.ClosedNull`).
@@ -41,7 +41,7 @@ for a weakly closed null on `ℕ` (`LMLExplore.EValues.Examples.BipolarRate.Clos
 ## Main statements
 
 * `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`: the bipolar rate as a supremum over the
-  finite measurable partitions of the blocks [EVR26, Note 43, Theorem 4].
+  finite measurable partitions of the blocks [DS26, Theorem 4.16].
 
 ## Implementation notes
 
@@ -54,9 +54,8 @@ from `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the pape
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -83,7 +82,7 @@ private lemma klInf_map_sampleNull (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q
         (isProbabilityMeasure_of_mem_sampleNull hS₁ n) μ hμ
       simp, h_null, iInf_image]
 
-/-- **The bipolar rate through finite partitions of blocks** [EVR26, Note 43, Theorem 4]. On every
+/-- **The bipolar rate through finite partitions of blocks** [DS26, Theorem 4.16]. On every
 measurable space, the bipolar rate of a probability measure `Q₁` against the i.i.d. null of a set
 `S₁` of probability measures is the supremum, over the block lengths `k + 1` and the finite
 measurable partitions of the blocks `Fin (k + 1) → 𝓧`, written as measurable maps `f` to `Fin m`,

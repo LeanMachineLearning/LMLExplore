@@ -29,7 +29,7 @@ For a sequence of experts, the algorithm that learns the design
 (`LMLExplore.Identification.designLearning`), with integer bounds of the experts and positive
 weights of the answers of sum at most `1` chosen once and for all, is `δ`-correct when it stops for
 every `δ ≥ 0`, and attains `D*` at every admissible model with a single correct answer at which the
-experts determine `D*` [EVR26, Note 55, Theorem 5]: `E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0`, and
+experts determine `D*` [DS26, Theorem 6.10]: `E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0`, and
 it stops almost surely for every `δ > 0` if `D* > 0`.
 
 For a task with at least one arm and one answer, the known sequences of experts give families of
@@ -40,7 +40,7 @@ attain `D*` at the admissible models with a single correct answer of the followi
   in total variation (`MeasureTheory.IsTVSeparable`), on any observation space, with the experts of
   `IdentTask.exists_isExpert_determinesDesignRate_of_isTVSeparable`;
 * the models `θ` with `task.ν θ a ≪ ρ a` for every arm `a`, for s-finite measures `ρ a` on a
-  countably generated observation space [EVR26, Note 55, Lemma 6; Note 49, Theorem 3];
+  countably generated observation space [DS26, Corollary 6.12, Theorem 6.10 (2)];
 * a countable set of models, on any observation space [EVR26, Note 55, Section 2].
 
 The second and the third are cases of the first. No family of algorithms `δ`-correct when they stop
@@ -55,7 +55,7 @@ at these models (`IdentTask.exists_isExpert_determinesDesignRate_of_isDeltaCorre
 every set `M'` of admissible models, some algorithms `δ`-correct when they stop for every
 `δ ∈ (0, 1/2)` have an expected stopping time asymptotically at most `log (1/δ) / D*` at the models
 of `M'` with a single correct answer, if and only if some sequence of experts determines `D*` at
-these models [EVR26, Note 55, Theorem 7].
+these models [DS26, Theorem 6.17].
 
 ## Main definitions
 
@@ -95,6 +95,8 @@ The statements and proofs are adapted from `EValuesResearch/Results/DesignLearni
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
@@ -143,7 +145,7 @@ lemma AttainsDesignRate.eventually_expectedStoppingTime_le {A : ℝ → IdentAlg
 variable [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] [Countable ℐ]
 
 /-- **One family of algorithms attains `D*` wherever a sequence of experts determines it**
-[EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and 3]. For every sequence of experts of an
+[DS26, Theorem 6.10]. For every sequence of experts of an
 identification task with countably many answers, there are one sampling rule `alg` and
 identification algorithms `A δ` with that sampling rule, `δ`-correct when they stop for every
 `δ ≥ 0`, which attain `D*` at every admissible model with a single correct answer, for that answer,
@@ -179,7 +181,7 @@ theorem exists_identAlg_attainsDesignRate {j : ℕ → ℐ} {S : ℕ → α → 
           hdet }⟩
 
 /-- **One family of algorithms attains `D*` at the models whose laws are separable in total
-variation**, a consequence of [EVR26, Note 55, Theorem 5] for the experts of [Ram26,
+variation**, a consequence of [DS26, Theorem 6.10] for the experts of [Ram26,
 Proposition 3.25(a), for one stream]. For a task with at least one arm and a nonempty countable set
 of answers, let `M'` be a set of models such that, for every arm `a`, the laws of the arm `a` at the
 models of `M'` form a set separable in total variation. There are one sampling rule `alg` and
@@ -195,13 +197,13 @@ theorem exists_identAlg_attainsDesignRate_of_isTVSeparable [Nonempty α] [Nonemp
   obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
   exact ⟨alg, A, hA, hcorrect, fun θ hθ hθM i hi ↦ h θ hθM i hi (hdet θ hθ i)⟩
 
-/-- **One family of algorithms attains `D*` at every dominated model** [EVR26, Note 55, Lemma 6 and
-Theorem 5; Note 49, Theorem 3]. On a countably generated observation space, for a task with at
-least one arm and a nonempty countable set of answers, and an s-finite measure `ρ a` for each arm,
-there are one sampling rule `alg` and identification algorithms `A δ` with that sampling rule,
-`δ`-correct when they stop for every `δ ≥ 0`, which attain `D*` at every admissible model `θ` with
-`task.ν θ a ≪ ρ a` for every arm and a single correct answer, for that answer. -/
-theorem exists_identAlg_attainsDesignRate_of_absolutelyContinuous [Nonempty α] [Nonempty ℐ]
+/-- **One family of algorithms attains `D*` at every dominated model** [DS26, Corollary 6.13]. On a
+countably generated observation space, for a task with at least one arm and a nonempty countable set
+of answers, and an s-finite measure `ρ a` for each arm, there are one sampling rule `alg` and
+identification algorithms `A δ` with that sampling rule, `δ`-correct when they stop for every
+`δ ≥ 0`, which attain `D*` at every admissible model `θ` with `task.ν θ a ≪ ρ a` for every arm and a
+single correct answer, for that answer. -/ theorem
+exists_identAlg_attainsDesignRate_of_absolutelyContinuous [Nonempty α] [Nonempty ℐ]
     [MeasurableSpace.CountablyGenerated 𝓨] (ρ : α → Measure 𝓨) [∀ a, SFinite (ρ a)] :
     ∃ (alg : Algorithm Unit α 𝓨) (A : ℝ → IdentAlg Unit α 𝓨 ℐ), (∀ δ, (A δ).alg = alg) ∧
       (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
@@ -252,9 +254,9 @@ theorem isLeast_limsup_expectedStoppingTime_div_log [Nonempty α] {θ : Θ} {i :
       filter_upwards [Ioo_mem_nhdsGT one_pos] with δ hδ using hA δ hδ) hθ hi).trans
       liminf_le_limsup
 
-/-- **The classes of models on which one family of algorithms attains `D*`** [EVR26, Note 55,
-Theorem 7]. For a set `M'` of admissible models of a task with countably many answers, the following
-are equivalent:
+/-- **The classes of models on which one family of algorithms attains `D*`** [DS26, Theorem 6.17].
+For a set `M'` of admissible models of a task with countably many answers, the following are
+equivalent:
 
 * some sequence of experts determines `D*` at every model of `M'` with a single correct answer, for
   that answer;

@@ -41,7 +41,7 @@ of the designs is `D* = 1 / T*(θ)` at every model `θ` with best arm `i`, and o
 determines it at all the models.
 
 The laws on `[0, 1]` are such a class, for which `0 < D* = 1 / T*(θ) ≤ log 2` at every model, with
-at least two arms [EVR26, Note 55, Corollary 9].
+at least two arms [DS26, Corollary 6.19].
 
 ## Main statements
 
@@ -85,10 +85,8 @@ model of the task, which are in the class, at the same cost
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 9.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
 -/
@@ -267,7 +265,7 @@ theorem answerValue_baiTask_lawBandit_restrict_pos (hS : IsCompact S)
 /-! ### The rate of the designs -/
 
 /-- **The rate of the designs for the best arm on a class of real laws**, a generalization of part
-of [EVR26, Note 55, Corollary 9]. Let `S` be a class of real laws with finite means that is convex,
+of [DS26, Corollary 6.19]. Let `S` be a class of real laws with finite means that is convex,
 and compact for the topology of convergence in distribution, and on which the mean is continuous. In
 best arm identification on the laws of `S`, at every model `θ` with best arm `i`, the rate of the
 designs against the alternatives to `i` is the inverse `1 / T*(θ)` of the characteristic time
@@ -290,12 +288,12 @@ theorem designRate_baiTask_lawBandit_restrict_eq_inv_charTime (hS : IsCompact S)
   exact h (image_mono (alt_baiTask_restrict_subset _ _ _ i)) fun w _ _ ↦
     weightedKLInf_setOfPred_exists_lawMean_le_inter_pi_eq_alt hS_conv hS_int ⟨θ, hθ⟩ θ _
 
-/-- **Experts for the best arm on a class of real laws**, a generalization of part of [EVR26, Note
-55, Corollary 9]. Let `S` be a class of real laws with finite means that is convex, and compact for
+/-- **Experts for the best arm on a class of real laws**, a generalization of part of [DS26,
+Corollary 6.19]. Let `S` be a class of real laws with finite means that is convex, and compact for
 the topology of convergence in distribution, and on which the mean is continuous. In best arm
 identification on the laws of `S`, with at least one arm, some sequence of experts determines `D*`
-at every model, for its best arm. -/
-theorem exists_isExpert_determinesDesignRate_baiTask_lawBandit_restrict [Nonempty α]
+at every model, for its best arm. -/ theorem
+exists_isExpert_determinesDesignRate_baiTask_lawBandit_restrict [Nonempty α]
     (hS : IsCompact S)
     (hS_mean : ContinuousOn (fun P : ProbabilityMeasure ℝ ↦ (P : Measure ℝ)[id]) S)
     (hS_conv : Convex ℝ≥0∞ (ProbabilityMeasure.toMeasure '' S))
@@ -317,11 +315,10 @@ theorem exists_isExpert_determinesDesignRate_baiTask_lawBandit_restrict [Nonempt
 
 /-! ### The laws on `[0, 1]` -/
 
-/-- **The rate of the designs for the best arm among the laws on `[0, 1]`**, part of [EVR26,
-Note 55, Corollary 9]. In best arm identification on the laws on `[0, 1]`, at every model `θ` with
-best arm `i`, the rate of the designs against the alternatives to `i` is the inverse `1 / T*(θ)` of
-the characteristic time [GK16]. -/
-theorem designRate_baiTask_unitIntervalLaws_eq_inv_charTime
+/-- **The rate of the designs for the best arm among the laws on `[0, 1]`**, part of [DS26,
+Corollary 6.19]. In best arm identification on the laws on `[0, 1]`, at every model `θ` with best
+arm `i`, the rate of the designs against the alternatives to `i` is the inverse `1 / T*(θ)` of the
+characteristic time [GK16]. -/ theorem designRate_baiTask_unitIntervalLaws_eq_inv_charTime
     (hθ : θ ∈ ((baiTask (lawBandit (α := α)) lawMean).restrict
       (univ.pi fun _ ↦ unitIntervalLaws)).answerSet i) :
     designRate (fun a ↦ (θ a : Measure ℝ)) ((fun θ' a ↦ (θ' a : Measure ℝ)) ''
@@ -334,8 +331,7 @@ theorem designRate_baiTask_unitIntervalLaws_eq_inv_charTime
     (fun _ ↦ integrable_id_of_mem_unitIntervalLaws) hθ
 
 /-- In best arm identification on the laws on `[0, 1]`, at every model `θ` with best arm `i`, the
-rate of the designs against the alternatives to `i` is positive, part of [EVR26, Note 55,
-Corollary 9]. -/
+rate of the designs against the alternatives to `i` is positive, part of [DS26, Corollary 6.19]. -/
 theorem designRate_baiTask_unitIntervalLaws_pos
     (hθ : θ ∈ ((baiTask (lawBandit (α := α)) lawMean).restrict
       (univ.pi fun _ ↦ unitIntervalLaws)).answerSet i) :
@@ -349,7 +345,7 @@ theorem designRate_baiTask_unitIntervalLaws_pos
 
 /-- In best arm identification on the laws on `[0, 1]`, with at least two arms, at every model `θ`
 with best arm `i`, the rate of the designs against the alternatives to `i` is at most `log 2`. That
-it is finite is part of [EVR26, Note 55, Corollary 9]. -/
+it is finite is part of [DS26, Corollary 6.19]. -/
 theorem designRate_baiTask_unitIntervalLaws_le_log_two [Nontrivial α]
     (hθ : θ ∈ ((baiTask (lawBandit (α := α)) lawMean).restrict
       (univ.pi fun _ ↦ unitIntervalLaws)).answerSet i) :
@@ -363,7 +359,7 @@ theorem designRate_baiTask_unitIntervalLaws_le_log_two [Nontrivial α]
       (fun _ ↦ integrable_id_of_mem_unitIntervalLaws) hθ)).trans_eq ?_
   rw [EReal.coe_ennreal_ofReal, max_eq_left (Real.log_nonneg one_le_two)]
 
-/-- **Experts for the best arm among the laws on `[0, 1]`**, part of [EVR26, Note 55, Corollary 9].
+/-- **Experts for the best arm among the laws on `[0, 1]`**, part of [DS26, Corollary 6.19].
 In best arm identification on the laws on `[0, 1]`, with at least one arm, some sequence of experts
 determines `D*` at every model, for its best arm. -/
 theorem exists_isExpert_determinesDesignRate_baiTask_unitIntervalLaws [Nonempty α] :
