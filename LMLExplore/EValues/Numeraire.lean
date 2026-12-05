@@ -514,10 +514,9 @@ theorem isNumeraire_piecewise_rnDeriv_cond [IsFiniteMeasure Q] [IsProbabilityMea
   have hX_ae : X =ᵐ[P] ν.rnDeriv P := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPN] with ω hω
     simp [X, hω]
-  have hX : IsEVar X {P} := ⟨hX_meas, fun μ hμ ↦ by
-    obtain rfl : μ = P := hμ
-    rw [lintegral_congr_ae hX_ae]
-    exact Measure.lintegral_rnDeriv_le.trans prob_le_one⟩
+  have hX : IsEVar X {P} := (isEVar_rnDeriv prob_le_one).congr hX_meas fun _ hμ ↦ by
+    rw [Set.mem_singleton_iff.1 hμ]
+    exact hX_ae.symm
   -- the set where `X` is positive and finite carries all the mass of `Q` off `N`
   have h_fsupport : Q Nᶜ ≤ Q X.fsupport := by
     refine measure_mono_ae ((ae_restrict_iff' hN.compl).mp ?_)
