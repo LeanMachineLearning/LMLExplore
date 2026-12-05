@@ -174,7 +174,7 @@ private lemma lintegral_ofReal_max_sub_one_le (hf : AEMeasurable f Q) (hf_top : 
       (ht0 n) (ht1 n) (h _ ⟨ENNReal.ofReal_pos.mpr (ht0 n), ENNReal.ofReal_lt_one.mpr (ht1 n)⟩))
   _ = B := h_bound.liminf_eq
 
-/-- **The derivative of the expected logarithm along a segment** (proof of [LRR25, Theorem 4.7]).
+/-- **Expected logarithms along a segment bound the mean** (proof of [LRR25, Theorem 4.7]).
 For a probability measure `Q`, an almost everywhere measurable function `f` with
 `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` has `∫⁻ f ∂Q ≤ 1`. -/
 lemma lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q]
