@@ -34,7 +34,7 @@ import Mathlib.Algebra.BigOperators.Intervals
   bound for two independent events.
 * `ENNReal.one_sub_prod_le_sum_one_sub`: `1 - ∏ i ∈ s, m i ≤ ∑ i ∈ s, (1 - m i)`, the union
   bound for independent events of probabilities `1 - m i`.
-* `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `0 < m ≤ n`, the sum of the gaps
+* `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `m ≤ n`, the sum of the gaps
   `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n` telescopes:
   `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`.
 -/
@@ -134,14 +134,14 @@ lemma one_sub_prod_le_sum_one_sub {ι : Type*} (s : Finset ι) (m : ι → ℝ�
     rw [Finset.prod_insert hj, Finset.sum_insert hj]
     exact (one_sub_mul_le_one_sub_add_one_sub _ _).trans (by gcongr)
 
-/-- For `0 < m ≤ n`, the gaps `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n`
+/-- For `m ≤ n`, the gaps `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n`
 telescope: `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`. -/
-lemma sum_Ico_div_mul_add_one_add_div (a : ℝ≥0∞) {m n : ℕ} (hm : m ≠ 0) (hmn : m ≤ n) :
+lemma sum_Ico_div_mul_add_one_add_div (a : ℝ≥0∞) {m n : ℕ} (hmn : m ≤ n) :
     ∑ j ∈ Finset.Ico m n, a / (j * (j + 1)) + a / n = a / m := by
   induction n, hmn using Nat.le_induction with
   | base => simp
   | succ n hmn ih =>
     rw [Finset.sum_Ico_succ_top hmn, add_assoc, Nat.cast_add_one,
-      div_mul_add_one_add_div_add_one a (Nat.cast_ne_zero.2 (by omega)) (natCast_ne_top n), ih]
+      div_mul_add_one_add_div_add_one, ih]
 
 end ENNReal

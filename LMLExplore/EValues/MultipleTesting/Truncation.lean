@@ -154,7 +154,7 @@ theorem eBHTruncation_eq_add_sum (hK : K ≠ 0) (x : ℝ≥0∞) :
     · exact h.trans_le zero_le
     · exact h.trans_le (ENNReal.div_le_div_left (Nat.cast_le.2 ((hiff hj).1 hle)) _)
   rw [hT, ite_eq_left hx, ← sum_filter,
-    ← ENNReal.sum_Ico_div_mul_add_one_add_div _ (by omega) hj₀K, hKK, add_comm]
+    ← ENNReal.sum_Ico_div_mul_add_one_add_div _ hj₀K, hKK, add_comm]
   congr 2
   ext j
   simp only [mem_filter, mem_Ico]
