@@ -34,7 +34,11 @@ The e-BH procedure (`ProbabilityTheory.eBH`) [WR22, (5); RW, Definition 9.8] rej
 hypotheses `i` with `K ≤ α * k* * e i`, for the largest `k* ≤ K` such that at least `k*`
 hypotheses `j` satisfy `K ≤ α * k* * e j`; for a level `α ∉ {0, ∞}` and `k* ≠ 0`, these are the
 hypotheses whose e-values are at least `K / (α * k*)`. It rejects `k*` hypotheses, and it is the
-largest self-consistent set and the union of all of them. Self-consistency and e-BH are the
+largest self-consistent set and the union of all of them. For a level `α ∉ {0, ∞}`, it rejects
+exactly the hypotheses whose e-values are at least its threshold `t = K / (α * max k* 1)`
+(`ProbabilityTheory.eBHThreshold`), the least `t` with `K / α ≤ t * max #{k | t ≤ e k} 1`, so that
+its false discovery proportion for the true nulls `N` is `α / K * ∑ k ∈ N, t * 𝟙{t ≤ e k}`
+[WR22, Proposition 1, (35)]. Self-consistency and e-BH are the
 weighted self-consistency and the weighted e-BH procedure of
 `LMLExplore.EValues.MultipleTesting.WeightedEBH` for the weights `1 / K` on all hypotheses, from
 which their API is derived. Conversely, every measurable rejection
@@ -57,6 +61,7 @@ class, is covered by these bounds directly.
   `α` for the e-values `e`.
 * `ProbabilityTheory.eBH e α`: the rejection set of the e-BH procedure at level `α`.
 * `ProbabilityTheory.universalEValue α R`: the universal compound e-values of a rejection set.
+* `ProbabilityTheory.eBHThreshold e α`: the threshold `K / (α * max k* 1)` of e-BH.
 
 ## Main statements
 
@@ -76,6 +81,11 @@ class, is covered by these bounds directly.
   some nonempty set is self-consistent (`ProbabilityTheory.eBH_nonempty_iff`).
 * `ProbabilityTheory.card_eBH`, `ProbabilityTheory.mem_eBH_iff_le_mul_card`: the number of
   rejections of e-BH, and its threshold form [WR22, Proposition 1].
+* `ProbabilityTheory.mem_eBH_iff_eBHThreshold_le`,
+  `ProbabilityTheory.eBH_eq_filter_eBHThreshold_le`, `ProbabilityTheory.eBHThreshold_mul_max_card`,
+  `ProbabilityTheory.isLeast_eBHThreshold`: for a level `α ∉ {0, ∞}`, e-BH rejects exactly the
+  e-values at least its threshold `t`, which is the least `t` with
+  `K / α ≤ t * max #{k | t ≤ e k} 1`, with equality there [WR22, Proposition 1].
 * `ProbabilityTheory.mem_eBH_iff_one_le_mul`: for one hypothesis, e-BH is the e-test.
 * `ProbabilityTheory.isSelfConsistent_div_iff`, `ProbabilityTheory.eBH_div`: dividing the level
   by `c` is dividing the e-values by `c`.
@@ -84,7 +94,8 @@ class, is covered by these bounds directly.
   `ProbabilityTheory.eBH_comp_equiv_nonempty`: e-BH rejects nothing at level `0`, is monotone in
   the level and the e-values, and commutes with relabelling the hypotheses.
 * `ProbabilityTheory.measurable_eBH`, `ProbabilityTheory.measurable_eBH_id`,
-  `ProbabilityTheory.measurable_card_eBH`: e-BH and its number of rejections are measurable.
+  `ProbabilityTheory.measurable_card_eBH`, `ProbabilityTheory.measurable_eBHThreshold`: e-BH, its
+  number of rejections and its threshold are measurable.
 * `ProbabilityTheory.map_eBH_subtype_eq_weightedEBH`,
   `ProbabilityTheory.isSelfConsistent_map_eBH_subtype`: post-selection e-BH is weighted e-BH on
   the selected hypotheses for the weights `1 / K`, and its rejection set is self-consistent
@@ -101,6 +112,9 @@ class, is covered by these bounds directly.
 * `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_eBH_le`,
   `ProbabilityTheory.lintegral_fdp_eBH_le_of_isEVar`: false discovery rate control by e-BH
   [WR22, Theorem 2; IWR, Theorem 4.3].
+* `ProbabilityTheory.fdp_eBH_eq`, `ProbabilityTheory.lintegral_fdp_eBH_eq`: for a level
+  `α ≠ ∞`, the false discovery proportion and the false discovery rate of e-BH through its
+  threshold [WR22, (35); proof of Theorem 3].
 * `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_map_eBH_subtype_le`,
   `ProbabilityTheory.lintegral_fdp_map_eBH_subtype_le_of_isEVar`: false discovery rate control by
   post-selection e-BH with compound e-variables and with e-variables [WR22, §5.1].
@@ -110,6 +124,10 @@ class, is covered by these bounds directly.
   with compound e-variables [IWR, Theorem 4.4; RW, Theorems 9.18–9.19].
 
 ## Implementation notes
+
+The threshold of e-BH and its lemmas are adapted from
+`Wang2022False/ForLMLExplore/EValues/MultipleTesting/Threshold.lean` in `RemyDegenne/Wang2022False`
+at commit `3bcb78f0d7ca4ace314278c2ec19d1a7eaeaf4f7` (Apache 2.0).
 
 The statements on post-selection e-BH are adapted from `Wang2022False/WR2022/Section5.lean` in
 `RemyDegenne/Wang2022False` at commit `721db5f33e6cd23334687b2eaa37fb10f37d3c8c`.
@@ -200,6 +218,13 @@ theorem IsSelfConsistent.union [DecidableEq ι] (h : IsSelfConsistent e α R)
   isSelfConsistent_iff_isWeightedSelfConsistent.2
     ((isSelfConsistent_iff_isWeightedSelfConsistent.1 h).union
       (isSelfConsistent_iff_isWeightedSelfConsistent.1 h'))
+
+/-- The hypotheses whose e-values are at least `t` form a self-consistent set at level `α` as soon
+as `K ≤ α * #{k | t ≤ e k} * t`. -/
+theorem isSelfConsistent_filter_le {t : ℝ≥0∞}
+    (h : (Fintype.card ι : ℝ≥0∞) ≤ α * #{k | t ≤ e k} * t) :
+    IsSelfConsistent e α {k | t ≤ e k} :=
+  isSelfConsistent_iff.2 fun _ hk ↦ h.trans (mul_le_mul_right (mem_filter.1 hk).2 _)
 
 /-- **The false discovery proportion of a self-consistent set** [WR22, (12)]: for every set `N`
 of hypotheses, `fdp N R ≤ α * ∑ i ∈ N, e i / K`. -/
@@ -360,6 +385,87 @@ theorem measurable_eBH_id (α : ℝ≥0∞) : Measurable fun s : ι → ℝ≥0�
 theorem measurable_card_eBH (α : ℝ≥0∞) :
     Measurable fun s : ι → ℝ≥0∞ ↦ (#(eBH s α) : ℝ≥0∞) :=
   (measurable_of_finite fun R : Finset ι ↦ (#R : ℝ≥0∞)).comp (measurable_eBH_id α)
+
+/-! ### The threshold of e-BH -/
+
+/-- **The threshold of e-BH** at level `α` for the e-values `e`: `K / (α * max k* 1)`, with `K`
+the number of hypotheses and `k*` the number of rejections of e-BH. For a level `α ∉ {0, ∞}`, e-BH
+rejects exactly the hypotheses whose e-values are at least this threshold
+(`mem_eBH_iff_eBHThreshold_le`), and it is the threshold `t_α` of [WR22, (6)], the least `t` such
+that `K / α ≤ t * max #{k | t ≤ e k} 1` (`isLeast_eBHThreshold`). -/
+noncomputable def eBHThreshold (e : ι → ℝ≥0∞) (α : ℝ≥0∞) : ℝ≥0∞ :=
+  Fintype.card ι / (α * max (#(eBH e α) : ℝ≥0∞) 1)
+
+theorem eBHThreshold_def (e : ι → ℝ≥0∞) (α : ℝ≥0∞) :
+    eBHThreshold e α = Fintype.card ι / (α * max (#(eBH e α) : ℝ≥0∞) 1) :=
+  (rfl)
+
+/-- For a level `α ∉ {0, ∞}`, `α` times the threshold of e-BH is `K / max k* 1`, with `k*` the
+number of rejections. -/
+theorem mul_eBHThreshold (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
+    α * eBHThreshold e α = Fintype.card ι / max (#(eBH e α) : ℝ≥0∞) 1 := by
+  rw [eBHThreshold_def, ← mul_div_assoc, ENNReal.mul_div_mul_left _ _ hα₀ hα]
+
+/-- The threshold of e-BH times `max k* 1` is `K / α`: the factor `max k* 1 ∉ {0, ∞}` cancels. -/
+private lemma eBHThreshold_mul_max_card_eBH :
+    eBHThreshold e α * max (#(eBH e α) : ℝ≥0∞) 1 = Fintype.card ι / α := by
+  rw [eBHThreshold_def, ENNReal.mul_comm_div, ← mul_div_assoc,
+    ENNReal.mul_div_mul_right _ _ (by positivity) (by finiteness)]
+
+/-- **The threshold form of e-BH** [WR22, Proposition 1]: for a level `α ∉ {0, ∞}`, e-BH rejects
+`i` exactly when `e i` is at least the threshold `K / (α * max k* 1)`. -/
+theorem mem_eBH_iff_eBHThreshold_le (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
+    i ∈ eBH e α ↔ eBHThreshold e α ≤ e i := by
+  rw [eBHThreshold_def, ENNReal.div_le_iff (by positivity) (by finiteness), mul_comm (e i)]
+  rcases (eBH e α).eq_empty_or_nonempty with h | h
+  · -- With no rejection, `K ≤ α * e i` would make `{i}` self-consistent.
+    refine ⟨fun hi ↦ by simp [h] at hi, fun hle ↦ ?_⟩
+    have hsc : IsSelfConsistent e α {i} := isSelfConsistent_iff.2 fun j hj ↦ by
+      simpa [mem_singleton.1 hj, h] using hle
+    simpa [h] using hsc.subset_eBH (mem_singleton_self i)
+  · rw [max_eq_left (Nat.one_le_cast.2 h.card_pos)]
+    exact mem_eBH_iff_le_mul_card
+
+/-- **e-BH rejects the e-values above its threshold** [WR22, Proposition 1]: for a level
+`α ∉ {0, ∞}`, e-BH rejects the hypotheses whose e-values are at least `K / (α * max k* 1)`. -/
+theorem eBH_eq_filter_eBHThreshold_le (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
+    eBH e α = ({k | eBHThreshold e α ≤ e k} : Finset ι) := by
+  ext k
+  rw [mem_filter, mem_eBH_iff_eBHThreshold_le hα₀ hα, and_iff_right (mem_univ k)]
+
+/-- **The threshold of e-BH balances the number of e-values above it** [WR22, Proposition 1]: for
+a level `α ∉ {0, ∞}`, the threshold `t` of e-BH satisfies `t * max #{k | t ≤ e k} 1 = K / α`. -/
+theorem eBHThreshold_mul_max_card (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
+    eBHThreshold e α * max (#{k | eBHThreshold e α ≤ e k} : ℝ≥0∞) 1 = Fintype.card ι / α := by
+  rw [← eBH_eq_filter_eBHThreshold_le hα₀ hα]
+  exact eBHThreshold_mul_max_card_eBH
+
+/-- **The threshold of e-BH is the least admissible one** [WR22, Proposition 1]: for a level
+`α ∉ {0, ∞}`, the threshold `K / (α * max k* 1)` of e-BH is the least `t` such that
+`K / α ≤ t * max #{k | t ≤ e k} 1`. -/
+theorem isLeast_eBHThreshold (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
+    IsLeast {t | (Fintype.card ι : ℝ≥0∞) / α ≤ t * max (#{k | t ≤ e k} : ℝ≥0∞) 1}
+      (eBHThreshold e α) := by
+  refine ⟨(eBHThreshold_mul_max_card hα₀ hα).ge, fun t ht ↦ ?_⟩
+  rw [Set.mem_ofPred_eq] at ht
+  rw [eBHThreshold_def, ENNReal.div_le_iff (by positivity) (by finiteness)]
+  rcases Nat.eq_zero_or_pos #{k | t ≤ e k} with h0 | hpos
+  · -- No e-value is at least `t`, so `K ≤ t * α`.
+    rw [h0, Nat.cast_zero, max_eq_right zero_le_one, mul_one, ENNReal.div_le_iff hα₀ hα] at ht
+    exact ht.trans (by gcongr; exact le_mul_of_one_le_right' (le_max_right _ _))
+  · -- The e-values at least `t` form a self-consistent set, so there are at most `k*` of them.
+    rw [max_eq_left (Nat.one_le_cast.2 hpos), ENNReal.div_le_iff hα₀ hα] at ht
+    have hle : (Fintype.card ι : ℝ≥0∞) ≤ α * #{k | t ≤ e k} * t := ht.trans_eq (by ring)
+    have hcard : (#{k | t ≤ e k} : ℝ≥0∞) ≤ max (#(eBH e α) : ℝ≥0∞) 1 :=
+      le_max_of_le_left (Nat.cast_le.2 (card_le_card (isSelfConsistent_filter_le hle).subset_eBH))
+    calc (Fintype.card ι : ℝ≥0∞) ≤ α * #{k | t ≤ e k} * t := hle
+      _ ≤ α * max (#(eBH e α) : ℝ≥0∞) 1 * t := by gcongr
+      _ = t * (α * max (#(eBH e α) : ℝ≥0∞) 1) := mul_comm _ _
+
+/-- The threshold of e-BH is measurable in the e-values. -/
+theorem measurable_eBHThreshold (α : ℝ≥0∞) : Measurable fun s : ι → ℝ≥0∞ ↦ eBHThreshold s α := by
+  simp_rw [eBHThreshold_def]
+  exact measurable_const.div (measurable_const.mul ((measurable_card_eBH α).max measurable_const))
 
 end EBH
 
@@ -579,6 +685,45 @@ theorem lintegral_fdp_eBH_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) (α : �
     (P : Measure Ω) :
     ∫⁻ ω, fdp (trueNulls H P) (eBH (E · ω) α) ∂P ≤ α * #(trueNulls H P) / Fintype.card ι :=
   lintegral_fdp_le_of_isEVar hE (fun _ ↦ isSelfConsistent_eBH) P
+
+/-- **The false discovery proportion of e-BH through its threshold** [WR22, (35)]: for a level
+`α ≠ ∞` and the threshold `t = K / (α * max k* 1)` of e-BH, the false discovery proportion
+of e-BH for a set `N` of hypotheses is `α / K * ∑ k ∈ N, t * 𝟙{t ≤ e k}`. -/
+theorem fdp_eBH_eq {e : ι → ℝ≥0∞} (hα : α ≠ ∞) (N : Finset ι) :
+    fdp N (eBH e α) = α / Fintype.card ι * ∑ k ∈ N,
+      if eBHThreshold e α ≤ e k then eBHThreshold e α else 0 := by
+  rcases eq_or_ne α 0 with rfl | hα₀
+  · simp [eBH_zero, fdp_empty_right]
+  rcases isEmpty_or_nonempty ι with hι | ⟨⟨i⟩⟩
+  · simp [Subsingleton.elim N ∅]
+  have hR : eBH e α ∩ N = {k ∈ N | eBHThreshold e α ≤ e k} := by
+    ext k
+    rw [mem_inter, mem_filter, mem_eBH_iff_eBHThreshold_le hα₀ hα, and_comm]
+  -- `α / K * t = (max k* 1)⁻¹`, the weight of each false discovery.
+  have ht : α / Fintype.card ι * eBHThreshold e α = (max (#(eBH e α) : ℝ≥0∞) 1)⁻¹ := by
+    refine ENNReal.eq_inv_of_mul_eq_one_left ?_
+    rw [mul_assoc, eBHThreshold_mul_max_card_eBH,
+      ENNReal.div_mul_div_cancel (natCast_card_ne_zero i) (by finiteness), ENNReal.div_self hα₀ hα]
+  rw [fdp_def, hR, ← sum_filter, sum_const]
+  rw [nsmul_eq_mul, mul_left_comm, ht, div_eq_mul_inv]
+
+/-- **The false discovery rate of e-BH through its threshold** [WR22, proof of Theorem 3]: for
+statistics `E k` with any dependence, almost everywhere measurable for a measure `P`, a level
+`α ≠ ∞` and the threshold `t ω` of e-BH applied to `E · ω`, the expected false discovery
+proportion of e-BH for a set `N` of hypotheses is `α / K * ∑ k ∈ N, 𝔼[t * 𝟙{t ≤ E k}]`. -/
+theorem lintegral_fdp_eBH_eq {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P) (hα : α ≠ ∞)
+    (N : Finset ι) :
+    ∫⁻ ω, fdp N (eBH (E · ω) α) ∂P = α / Fintype.card ι * ∑ k ∈ N,
+      ∫⁻ ω, (if eBHThreshold (E · ω) α ≤ E k ω then eBHThreshold (E · ω) α else 0) ∂P := by
+  -- Each term is a measurable function of the vector of statistics.
+  have hterm (k : ι) : AEMeasurable (fun ω ↦
+      if eBHThreshold (E · ω) α ≤ E k ω then eBHThreshold (E · ω) α else 0) P :=
+    (Measurable.ite (measurableSet_le (measurable_eBHThreshold α) (measurable_pi_apply k))
+      (measurable_eBHThreshold α) measurable_const).comp_aemeasurable
+      (AEMeasurable.of_eval hE)
+  simp_rw [fdp_eBH_eq hα]
+  rw [lintegral_const_mul'' _ (Finset.aemeasurable_fun_sum _ fun k _ ↦ hterm k),
+    lintegral_finsetSum' _ fun k _ ↦ hterm k]
 
 /-- **False discovery rate control by post-selection e-BH with compound e-variables**: for any
 selection `S ω` of hypotheses, e-BH run on the compound e-variables of the hypotheses of `S ω`

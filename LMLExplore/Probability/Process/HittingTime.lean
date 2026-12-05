@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.Process.HittingTime
 public import LMLExplore.Probability.Process.StoppedValue
+import LMLExplore.Data.ENat.Basic
 
 /-!
 # Hitting times of a sequence of events
@@ -42,10 +43,14 @@ occurs.
   from a time `t` on hits it at `t`.
 * `MeasureTheory.hittingAfter_indicator_setOf_le_apply`: a random time `τ` is the first time at
   which the indicators of the events `{τ ≤ i}` equal `1`.
+* `MeasureTheory.hittingAfter_mul_indicator_setOf_le_apply`: a random time `τ` is the first time
+  at which `c * 𝟙{τ ≤ i}` reaches a level `c ≠ 0`.
 * `MeasureTheory.hittingAfter_apply_congr`: two hitting times agree at `ω` when the two processes
   lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
+* `MeasureTheory.toENNReal_hittingAfter_le_mul_of_forall_mem`: a process that has hit its set by
+  time `k m` whenever another one lies in its set at time `k` hits it at most `m` times later.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
   sequence of events is the supremum of the measures of the events read at the bounded stopping
   times [RRLK, Lemma 2].
@@ -138,6 +143,28 @@ theorem hittingAfter_apply_le_of_forall_mem [WellFoundedLT ι] {β β' : Type*} 
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     exact (hittingAfter_le_of_mem hi.1 (h i hi.1 his)).trans (mod_cast hi.2)
 
+/-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If, whenever the process
+`S` lies in `s'` at a time `k`, the process `u` hits `s` after `n` by time `k m`, then the hitting
+time of `s` by `u` after `n` is at most `m` times the hitting time of `s'` by `S` after `0`, as
+extended nonnegative reals. -/
+theorem toENNReal_hittingAfter_le_mul_of_forall_mem {β β' : Type*} {u : ℕ → Ω → β}
+    {S : ℕ → Ω → β'} {s : Set β} {s' : Set β'} {n m : ℕ} {ω : Ω} (hm : m ≠ 0)
+    (h : ∀ k, S k ω ∈ s' → hittingAfter u s n ω ≤ (k * m : ℕ)) :
+    ENat.toENNReal (hittingAfter u s n ω) ≤ m * ENat.toENNReal (hittingAfter S s' 0 ω) := by
+  rcases eq_or_ne (hittingAfter S s' 0 ω) ⊤ with hSt | hSt
+  · rw [ENat.toENNReal_eq_top.2 hSt, ENNReal.mul_top (mod_cast hm)]
+    exact le_top
+  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hSt
+  obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hk.le
+  calc ENat.toENNReal (hittingAfter u s n ω)
+  _ ≤ ENat.toENNReal ((i * m : ℕ) : ℕ∞) := ENat.toENNReal_le.2 (h i his)
+  _ ≤ m * ENat.toENNReal (hittingAfter S s' 0 ω) := by
+    have hk' : ENat.toENNReal (hittingAfter S s' 0 ω) = k := by
+      rw [hk]
+      exact ENat.toENNReal_coe k
+    rw [hk', ENat.toENNReal_coe, mul_comm]
+    exact_mod_cast Nat.mul_le_mul_left m hi.2
+
 /-- **A random time is the first time it has passed.** For `τ : Ω → WithTop ι` with `n ≤ τ ω`, the
 first time after `n` at which the indicator of the event `{τ ≤ i}` equals `1` is `τ ω`. -/
 theorem hittingAfter_indicator_setOf_le_apply [WellFoundedLT ι] {β : Type*} [Zero β] [One β]
@@ -145,6 +172,15 @@ theorem hittingAfter_indicator_setOf_le_apply [WellFoundedLT ι] {β : Type*} [Z
     hittingAfter (fun i : ι ↦ {ω | τ ω ≤ i}.indicator (1 : Ω → β)) {1} n ω = τ ω := by
   refine hittingAfter_apply_eq_of_forall_mem_iff hτ fun i _ ↦ ?_
   by_cases h : τ ω ≤ i <;> simp [h]
+
+/-- **A random time is the first time `c * 𝟙{τ ≤ i}` reaches `c`.** For `τ : Ω → WithTop ι` with
+`n ≤ τ ω` and a level `c ≠ 0`, the first time after `n` at which `c * 𝟙{τ ≤ i}` is at least `c` is
+`τ ω`. -/
+theorem hittingAfter_mul_indicator_setOf_le_apply [WellFoundedLT ι] {τ : Ω → WithTop ι}
+    {c : ℝ≥0∞} (hc : c ≠ 0) {n : ι} {ω : Ω} (hτ : (n : WithTop ι) ≤ τ ω) :
+    hittingAfter (fun (i : ι) ω ↦ c * {ω | τ ω ≤ i}.indicator 1 ω) (Set.Ici c) n ω = τ ω := by
+  refine hittingAfter_apply_eq_of_forall_mem_iff hτ fun i _ ↦ ?_
+  by_cases h : τ ω ≤ i <;> simp [h, hc]
 
 /-- **The events of an adapted sequence read at stopping times**, the form of [RRLK, Lemma 2] for
 one measure and the bounded stopping times. For a sequence of events `A n` adapted to a filtration

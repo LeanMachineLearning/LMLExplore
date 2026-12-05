@@ -92,6 +92,8 @@ the same project, rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
@@ -184,7 +186,7 @@ functions `g i` of blocks of `len i ≥ 1` observations, with `∫ exp (g i) ∂
 probability measure `Q ≪ ρ` the supremum over `i` of the normalized means
 `(∫ g i ∂Q ^ len i) / len i` is the bipolar rate `bipolarRate Q S₁`. Each normalized mean is at
 most the rate by the definition of `maxLogGrowth`; the family, chosen without `Q`, reaches it at
-every `Q ≪ ρ` at once. This is the first step of the proof of the theorem of [EVR26, Note 13]. -/
+every `Q ≪ ρ` at once. This is [DS26, Lemma 5.3]. -/
 theorem exists_iSup_integral_div_eq_bipolarRate [MeasurableSpace.CountablyGenerated 𝓧]
     (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (ρ : Measure 𝓧) [SFinite ρ] :
     ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
@@ -228,9 +230,9 @@ generated space, a null `S₁` of probability measures and an s-finite measure `
 e-process `E` for the i.i.d. laws of the members of `S₁`, in the filtration `Filtration.piLT` of
 the observations, nondecreasing in time, such that for every probability measure `Q₁ ≪ ρ`,
 almost surely under the i.i.d. law of `Q₁`, `(1/n) log (E n)` tends to the bipolar rate
-`bipolarRate Q₁ S₁`; at time `n`, `E n` is a function of the first `n` observations. This is the
-theorem of [EVR26, Note 13]. -/
-theorem exists_isEProcess_ae_tendsto_log_div_bipolarRate [MeasurableSpace.CountablyGenerated 𝓧]
+`bipolarRate Q₁ S₁`; at time `n`, `E n` is a function of the first `n` observations. This is [DS26,
+Theorem 5.5]. -/ theorem exists_isEProcess_ae_tendsto_log_div_bipolarRate
+[MeasurableSpace.CountablyGenerated 𝓧]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (ρ : Measure 𝓧) [SFinite ρ] :
     ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
       IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧ Monotone E ∧
@@ -258,7 +260,7 @@ probability measure `Q₁ ≪ ρ`, under the i.i.d. law of `Q₁`, `τ α / log 
 `1 / bipolarRate Q₁ S₁` as `α → 0`, almost surely and in expectation. No sequential test of level
 `α` makes fewer than `log (1/α) / bipolarRate Q₁ S₁` observations in expectation
 (`toENNReal_log_inv_div_bipolarRate_le_lintegral`), so these tests are first-order optimal at
-every `Q₁ ≪ ρ` at once. This is the theorem of [EVR26, Note 13], which states the limits when
+every `Q₁ ≪ ρ` at once. This is [DS26, Theorem 5.7], which states the limits when
 `0 < bipolarRate Q₁ S₁ < ∞`; in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, they hold at every
 `Q₁ ≪ ρ`. -/
 theorem exists_isEProcess_tendsto_hittingAfter_div_log [MeasurableSpace.CountablyGenerated 𝓧]

@@ -23,7 +23,7 @@ alternatives is continuous in `μ'` at every vector of means `μ` with unique be
 [GK16, Lemma 3]). Hence this task is a case of the results on the designs of the tasks on per-arm
 exponential families (`LMLExplore/Identification/Task/DesignRate/ExpFamily.lean`,
 `LMLExplore/Identification/Task/Expert/ExpFamily.lean`), with no assumption on the divergence `d` of
-the family at the endpoints of the means [EVR26, Note 55, Corollary 10]: at `μ`, against the laws of
+the family at the endpoints of the means [DS26, Corollary 6.21]: at `μ`, against the laws of
 the arms at the alternatives to `a`, the growth of the designs proportional to `x` is
 `⨅ λ ∈ ¬a, ∑ c, x c d(μ c, λ c)`, the rate of the designs is `D* = 1 / T*(μ)`, and one sequence of
 experts determines `D*` at every vector of means with a unique best arm, for that arm. No algorithm
@@ -46,12 +46,10 @@ corollaries of the results for every task on per-arm exponential families.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 10.
 -/
 
 public section
@@ -83,7 +81,7 @@ private lemma lowerSemicontinuousWithinAt_altCost_baiTask_restrict
     fun μ' _ ↦ ⟨mem_univ μ', hv⟩).lowerSemicontinuousWithinAt
 
 /-- **The growth of the designs of best arm identification in an exponential family**, part of
-[EVR26, Note 55, Corollary 10]. In best arm identification on the vectors of means of the
+[DS26, Corollary 6.21]. In best arm identification on the vectors of means of the
 exponential family of `ρ` and a measurable statistic `T` that is not `ρ`-almost everywhere constant,
 let `a` be the unique best arm of a vector of means `μ` of the family. Then the growth of the
 designs proportional to `x`, at the laws of the arms at `μ` and against the laws of the arms at the
@@ -105,13 +103,13 @@ theorem designGrowth_baiTask_restrict_eq_iInf_sum_mul_expFamilyDiv
       fun c ↦ (x c).coe_nonneg)
   simpa only [IdentTask.ν_restrict, ν_baiTask] using h
 
-/-- **`D* = 1 / T*` for best arm identification in an exponential family**, part of [EVR26, Note 55,
-Corollary 10]. In best arm identification on the vectors of means of the exponential family of `ρ`
-and a measurable statistic `T` that is not `ρ`-almost everywhere constant, let `a` be the unique
-best arm of a vector of means `μ` of the family. Then the rate of the designs, at the laws of the
-arms at `μ` and against the laws of the arms at the alternatives to `a`, is the inverse `1 / T*(μ)`
-of the characteristic time [GK16]. -/
-theorem designRate_baiTask_restrict_eq_inv_charTime (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+/-- **`D* = 1 / T*` for best arm identification in an exponential family**, part of [DS26, Corollary
+6.21]. In best arm identification on the vectors of means of the exponential family of `ρ` and a
+measurable statistic `T` that is not `ρ`-almost everywhere constant, let `a` be the unique best arm
+of a vector of means `μ` of the family. Then the rate of the designs, at the laws of the arms at `μ`
+and against the laws of the arms at the alternatives to `a`, is the inverse `1 / T*(μ)` of the
+characteristic time [GK16]. -/ theorem designRate_baiTask_restrict_eq_inv_charTime (hT : ∀ c, ¬ T
+=ᵐ[ρ] fun _ ↦ c)
     (hTm : Measurable T)
     (hν : ∀ μ : α → ℝ, (∀ c, μ c ∈ ρ.expFamilyMeans T) →
       ∀ c, ν μ c = ρ.expFamily T (ρ.natParam T (μ c)))
@@ -130,9 +128,9 @@ theorem designRate_baiTask_restrict_eq_inv_charTime (hT : ∀ c, ¬ T =ᵐ[ρ] f
       (simplex_subset_nonneg hw)
   simpa only [IdentTask.ν_restrict, ν_baiTask] using h
 
-/-- **Experts for best arm identification in an exponential family**, part of [EVR26, Note 55,
-Corollary 10]. In best arm identification on the vectors of means of the exponential family of `ρ`
-and a measurable statistic `T` that is not `ρ`-almost everywhere constant, some sequence of experts
+/-- **Experts for best arm identification in an exponential family**, part of [DS26, Corollary
+6.21]. In best arm identification on the vectors of means of the exponential family of `ρ` and a
+measurable statistic `T` that is not `ρ`-almost everywhere constant, some sequence of experts
 determines `D*` at every vector of means of the family with a unique best arm, for that arm. -/
 theorem exists_isExpert_determinesDesignRate_baiTask_restrict [Nonempty α]
     (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (hTm : Measurable T)

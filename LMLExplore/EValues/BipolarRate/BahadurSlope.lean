@@ -25,7 +25,7 @@ alternative). The observations are the coordinates of `ℕ → 𝓧`, with the i
 `Measure.infinitePi fun _ ↦ P`, and `d = bipolarRate Q₁ S₁`. For p-variables `p n` of the
 `n`-sample nulls `sampleNull S₁ n`, almost surely under the i.i.d. law of `Q₁`,
 `limsup (1/n) log (1 / p n) ≤ d`, with `p n` evaluated at the first `n` observations
-[EVR26, Note 42, Theorem 11]. The bound is attained: the inverses `p* n = (X* n)⁻¹` of the
+[DS26, Theorem 3.9]. The bound is attained: the inverses `p* n = (X* n)⁻¹` of the
 numeraires `X* n` of the `n`-sample nulls under `Q₁ ^ n` are p-variables, and
 `log (1 / p* n) = log (X* n)`, so that `(1/n) log (1 / p* n)` tends to `d` almost surely
 (`ProbabilityTheory.ae_tendsto_log_numeraire_div_bipolarRate`).
@@ -63,7 +63,7 @@ bound.
 The statements and proofs are adapted from the last section of
 `EValuesResearch/Results/FiniteAlphabetRate.lean` and from
 `EValuesResearch/Results/BahadurSlope.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`, which formalize [EVR26, Note 42, Theorem 11], rewritten on the API
+`RemyDegenne/evalues_research`, which formalize [DS26, Theorem 3.9], rewritten on the API
 of LMLExplore; the bound for p-variables is proved here through tests rather than through power
 calibrators.
 
@@ -71,9 +71,8 @@ calibrators.
 
 * [Bah67] R. R. Bahadur, *Rates of convergence of estimates and test statistics*, Ann. Math.
   Statist. 38 (1967), 303–324.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 49 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -88,7 +87,7 @@ variable {𝓧 β : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure �
 /-- **No sequence of p-variables decreases faster than the bipolar rate, almost surely.** For
 p-variables `p n` of the `n`-sample nulls of a set `S₁` of probability measures, almost surely
 under the i.i.d. law of `Q₁`, `p n` evaluated at the first `n` observations has
-`limsup (1/n) log (1 / p n) ≤ bipolarRate Q₁ S₁` [EVR26, Note 42, Theorem 11]. No hypothesis on
+`limsup (1/n) log (1 / p n) ≤ bipolarRate Q₁ S₁` [DS26, Theorem 3.9]. No hypothesis on
 `Q₁` is needed: when it is not a probability measure, its i.i.d. law is zero. -/
 theorem ae_limsup_log_inv_div_le_bipolarRate (Q₁ : Measure 𝓧)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {p : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞}
@@ -123,7 +122,7 @@ theorem ae_limsup_log_inv_div_le_bipolarRate (Q₁ : Measure 𝓧)
 
 /-- The inverse of the numeraire of the `n`-sample null under `Q₁ ^ n` is a p-variable for the
 `n`-sample null, for a null `S₁` of measures of mass at most one
-[EVR26, Note 42, Theorem 11]. -/
+[DS26, Theorem 3.9]. -/
 theorem isPVar_inv_numeraire (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (n : ℕ) :
     IsPVar (fun x ↦ (numeraire (Measure.pi fun _ : Fin n ↦ Q₁) (sampleNull S₁ n) x)⁻¹)
       (sampleNull S₁ n) :=
@@ -134,7 +133,7 @@ observations, with values in a linear order whose topology is order-closed and h
 Lindelöf (for instance `ℝ` or `ℝ≥0∞`), and `L n` the level attained by `T n` against the
 `n`-sample null of a set `S₁` of probability measures, almost surely under the i.i.d. law of `Q₁`,
 `limsup (2/n) log (1 / L n) ≤ 2 * bipolarRate Q₁ S₁`, where `T n` is evaluated at the first `n`
-observations [EVR26, Note 42, Theorem 11]. -/
+observations [DS26, Theorem 3.9]. -/
 theorem ae_limsup_two_mul_log_inv_levelAttained_div_le [LinearOrder β] [TopologicalSpace β]
     [OrderClosedTopology β] [HereditarilyLindelofSpace β] [MeasurableSpace β]
     [OpensMeasurableSpace β] (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
@@ -153,7 +152,7 @@ theorem ae_limsup_two_mul_log_inv_levelAttained_div_le [LinearOrder β] [Topolog
 /-- **The numeraires have twice the bipolar rate as exact slope.** For `L n` the level attained by
 the numeraire of the `n`-sample null of a set `S₁` of probability measures under `Q₁ ^ n`, almost
 surely under the i.i.d. law of `Q₁`, `(2/n) log (1 / L n)` tends to `2 * bipolarRate Q₁ S₁`, also
-when the bipolar rate is infinite [EVR26, Note 42, Theorem 11]. No hypothesis on `Q₁` is needed:
+when the bipolar rate is infinite [DS26, Theorem 3.9]. No hypothesis on `Q₁` is needed:
 when it is not a probability measure, its i.i.d. law is zero. -/
 theorem ae_tendsto_two_mul_log_inv_levelAttained_numeraire_div (Q₁ : Measure 𝓧)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
@@ -187,7 +186,7 @@ theorem ae_tendsto_two_mul_log_inv_levelAttained_numeraire_div (Q₁ : Measure �
 limits `c` of `(2/n) log (1 / L n)` under the i.i.d. law of a probability measure `Q₁`, for
 measurable statistics `T n` of `n` observations with values in `[0, ∞]` and `L n` the level
 attained by `T n` against the `n`-sample null of a set `S₁` of probability measures, the largest
-is `2 * bipolarRate Q₁ S₁`, attained by the numeraires [EVR26, Note 42, Theorem 11]. A statistic
+is `2 * bipolarRate Q₁ S₁`, attained by the numeraires [DS26, Theorem 3.9]. A statistic
 with values in another linear order that embeds in `[0, ∞]`, such as `ℝ`, has the levels attained
 of its composition with the embedding (`ProbabilityTheory.levelAttained_comp`). -/
 theorem isGreatest_exactSlope (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]

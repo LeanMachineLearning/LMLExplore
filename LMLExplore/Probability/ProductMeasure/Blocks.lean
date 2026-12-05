@@ -15,6 +15,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
+import LMLExplore.Probability.Martingale.SubGaussian
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
@@ -36,8 +37,10 @@ the blocks is the currying of the reindexing `(j, i) ↦ j * m + i` of the terms
 injective. Under the i.i.d. law `Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the
 blocks are therefore i.i.d. with law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation
 of a product over `k` blocks is the `k`-th power of the expectation of one factor, the strong law
-of large numbers holds along the blocks, and so do Wald's bound on first passage times and the
-summability of the lower deviations of the sums over the blocks of a bounded function.
+of large numbers holds along the blocks, and so do Hoeffding's inequality, Wald's bound on first
+passage times and the summability of the lower deviations of the sums over the blocks of a bounded
+function. Since the shifts preserve the i.i.d. law, the same holds for the blocks after the first
+`s` terms, for every offset `s`.
 
 ## Main definitions
 
@@ -58,7 +61,11 @@ summability of the lower deviations of the sums over the blocks of a bounded fun
   under an i.i.d. law, it is the `k`-th power of the expectation of one factor.
 * `ProbabilityTheory.strong_law_ae_seqBlock`, `ProbabilityTheory.strong_law_ae_seqBlock_nat_div`:
   the strong law of large numbers along the blocks, averaged over the blocks and over the
-  observations.
+  observations; `ProbabilityTheory.ae_tendsto_sum_seqBlock_shift_iterate_mod_div`: the same along
+  the blocks that end at each time, after the first `n % m` terms.
+* `ProbabilityTheory.integral_sum_seqBlock_shift_iterate`: the expectation of the sum of a function
+  over the first `k` blocks of a shifted i.i.d. sequence.
+* `ProbabilityTheory.measure_sum_seqBlock_sub_ge_le`: Hoeffding's inequality along the blocks.
 * `ProbabilityTheory.lintegral_hittingAfter_sum_seqBlock_le`: Wald's bound on the expected number
   of blocks over which the sum of a function bounded above reaches a level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
@@ -100,6 +107,12 @@ terms. -/
 lemma seqBlock_eq_initSeg_shift_iterate (m j : ℕ) (ω : ℕ → 𝓧) :
     seqBlock m j ω = initSeg m ((shift 𝓧)^[j * m] ω) :=
   funext fun i ↦ by rw [seqBlock_apply, initSeg_apply, shift_iterate_apply, Nat.add_comm]
+
+/-- The block `k` of `m` terms of the sequence shifted by `s` terms is the initial segment of length
+`m` of the sequence shifted by `s + k * m` terms. -/
+lemma seqBlock_shift_iterate (m s k : ℕ) (ω : ℕ → 𝓧) :
+    seqBlock m k ((shift 𝓧)^[s] ω) = initSeg m ((shift 𝓧)^[s + k * m] ω) := by
+  rw [seqBlock_eq_initSeg_shift_iterate, ← Function.iterate_add_apply, Nat.add_comm]
 
 /-- The first block of `m` terms is the initial segment of length `m`. -/
 @[simp]
@@ -163,6 +176,13 @@ lemma dependsOn_seqBlockProd (k : ℕ) :
   have hjk : (j + 1) * m ≤ k * m := Nat.mul_le_mul_right m (Finset.mem_range.1 hj)
   rw [Nat.succ_mul] at hjk
   exact Set.mem_Iio.2 (hi.2.trans_le hjk)
+
+variable (V) in
+/-- The product over the first `k` blocks of `m` terms of the sequence shifted by `s` terms is a
+function of the first `s + k * m` terms. -/
+lemma dependsOn_seqBlockProd_shift_iterate (s k : ℕ) :
+    DependsOn (fun ω ↦ seqBlockProd m V k ((shift 𝓧)^[s] ω)) (Set.Iio (s + k * m)) :=
+  dependsOn_comp_shift_iterate (dependsOn_seqBlockProd V k) s
 
 /-- The product of a measurable function over blocks is measurable. -/
 @[fun_prop]
@@ -406,5 +426,91 @@ theorem strong_law_ae_seqBlock_nat_div (Q : Measure 𝓧) [IsProbabilityMeasure 
   field_simp
 
 end StrongLaw
+
+/-- **The strong law of large numbers along the offsets.** Under the i.i.d. law of `Q`, the sum of
+an integrable function `u` of `m ≥ 1` terms over the `⌊n / m⌋` blocks that end at time `n`, after
+the first `n % m` terms, divided by `n`, tends almost surely to the expectation of `u` under the
+`m`-fold product of `Q` divided by `m`. -/
+theorem ae_tendsto_sum_seqBlock_shift_iterate_mod_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {m : ℕ} (hm : m ≠ 0) {u : (Fin m → 𝓧) → ℝ} (hu : Integrable u (Measure.pi fun _ : Fin m ↦ Q)) :
+    ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+      Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range (n / m), u (seqBlock m i ((shift 𝓧)^[n % m] ω))) /
+        n) atTop (𝓝 ((∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q) / m)) := by
+  have hmpos : 0 < m := Nat.pos_of_ne_zero hm
+  have hae : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ s : Fin m,
+      Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • ∑ i ∈ Finset.range (n / m),
+        u (seqBlock m i ((shift 𝓧)^[s] ω))) atTop
+        (𝓝 ((m : ℝ)⁻¹ • ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q)) := by
+    rw [ae_all_iff]
+    intro s
+    exact (measurePreserving_shift_iterate Q s).quasiMeasurePreserving.ae
+      (strong_law_ae_seqBlock_nat_div Q hu)
+  filter_upwards [hae] with ω hω
+  refine tendsto_iff_forall_eventually_mem.2 fun U hU ↦ ?_
+  have hU' : U ∈ 𝓝 ((m : ℝ)⁻¹ • ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q) := by
+    rwa [smul_eq_mul, ← div_eq_inv_mul]
+  filter_upwards [eventually_all.2 fun s ↦ tendsto_iff_forall_eventually_mem.1 (hω s) U hU']
+    with n hn
+  have h := hn ⟨n % m, Nat.mod_lt n hmpos⟩
+  rwa [smul_eq_mul, ← div_eq_inv_mul] at h
+
+/-! ### Sums over the blocks of a shifted i.i.d. sequence -/
+
+/-- Under the i.i.d. law of `Q`, a function of the block `i` of `m` terms of the sequence shifted
+by `s` terms is integrable when the function is integrable under the `m`-fold product of `Q`. -/
+theorem integrable_comp_seqBlock_shift_iterate (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    {E : Type*} [NormedAddCommGroup E] {u : (Fin m → 𝓧) → E}
+    (hu : Integrable u (Measure.pi fun _ : Fin m ↦ Q)) (i s : ℕ) :
+    Integrable (fun ω ↦ u (seqBlock m i ((shift 𝓧)^[s] ω))) (Measure.infinitePi fun _ : ℕ ↦ Q) :=
+  (measurePreserving_shift_iterate Q s).integrable_comp_of_integrable
+    ((measurePreserving_seqBlock (fun _ ↦ Q) m i).integrable_comp_of_integrable hu)
+
+/-- Under the i.i.d. law of `Q`, the sum of an integrable function `u` of `m` terms over the first
+`k` blocks of the sequence shifted by `s` terms has expectation `k` times the expectation of `u`
+under the `m`-fold product of `Q`. -/
+theorem integral_sum_seqBlock_shift_iterate (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    {u : (Fin m → 𝓧) → ℝ} (hu : Integrable u (Measure.pi fun _ : Fin m ↦ Q)) (k s : ℕ) :
+    ∫ ω, ∑ i ∈ Finset.range k, u (seqBlock m i ((shift 𝓧)^[s] ω))
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) = k * ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q := by
+  have hmp := measurePreserving_shift_iterate Q s
+  rw [integral_finsetSum _ fun i _ ↦ integrable_comp_seqBlock_shift_iterate Q hu i s]
+  have h (i : ℕ) : ∫ ω, u (seqBlock m i ((shift 𝓧)^[s] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
+      ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q := by
+    have hi := (measurePreserving_seqBlock (fun _ ↦ Q) m i).integrable_comp_of_integrable hu
+    calc ∫ ω, u (seqBlock m i ((shift 𝓧)^[s] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+    _ = ∫ ω, u (seqBlock m i ω) ∂Measure.map ((shift 𝓧)^[s])
+          (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
+        (integral_map (f := fun ω ↦ u (seqBlock m i ω)) hmp.measurable.aemeasurable (by
+          rw [hmp.map_eq]
+          exact hi.aestronglyMeasurable)).symm
+    _ = ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q := by
+        rw [hmp.map_eq]
+        exact integral_comp_seqBlock (fun _ ↦ Q) m i hu.aestronglyMeasurable
+  simp [h]
+
+/-- **Hoeffding's inequality along the blocks.** Under the i.i.d. law of `Q`, for a measurable
+function `u` of `m` terms with values in `[a, b]`, the probability that the sum of `u` minus its
+expectation under the `m`-fold product of `Q` over the first `k` blocks of `m` terms is at least
+`t ≥ 0` is at most `exp (-2 t² / (k (b - a)²))`. -/
+theorem measure_sum_seqBlock_sub_ge_le (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    {u : (Fin m → 𝓧) → ℝ} (hu : Measurable u) {a b : ℝ} (hab : ∀ x, u x ∈ Set.Icc a b)
+    (k : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | t ≤ ∑ i ∈ Finset.range k,
+      (u (seqBlock m i ω) - ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q)} ≤
+      ENNReal.ofReal (Real.exp (-(2 * t ^ 2 / (k * (b - a) ^ 2)))) := by
+  -- Hoeffding's maximal inequality for the negated block values `-u (seqBlock m i ·)`, which are
+  -- independent with values in `[-b, -a]`, at the horizon `k`
+  have hX (i : ℕ) : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+      -u (seqBlock m i ω) ∈ Set.Icc (-b) (-a) :=
+    ae_of_all _ fun ω ↦ ⟨neg_le_neg (hab _).2, neg_le_neg (hab _).1⟩
+  have h := LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun
+    ((iIndepFun_seqBlock (fun _ ↦ Q) m).comp (fun _ x ↦ -u x) fun _ ↦ hu.neg)
+    (fun i ↦ (hu.comp (measurable_seqBlock m i)).neg.aemeasurable) hX ht k
+  rw [neg_sub_neg] at h
+  refine (measure_mono fun ω hω ↦ ?_).trans h
+  refine ⟨k, le_rfl, ?_⟩
+  simpa only [Function.comp_apply, integral_neg,
+    integral_comp_seqBlock (fun _ ↦ Q) m _ hu.aestronglyMeasurable, neg_sub_neg,
+    Set.mem_ofPred_eq] using hω
 
 end ProbabilityTheory

@@ -24,7 +24,7 @@ least `kl(q, p)`: a version for e-variables of the data processing inequality
 `kl(Q s, P s) ≤ KL(Q, P)` of `LMLExplore.klBer_measureReal_le_klDiv`, for a composite null.
 
 This is how lower bounds on the sample complexity of identification follow from bounds on
-the expected logarithm of e-variables at a stopping time [EVR26, Note 41, Corollary 2]. For a
+the expected logarithm of e-variables at a stopping time [DS26, Corollary 6.8]. For a
 `δ`-correct algorithm with `δ ≤ 1 / 2`, the probability that the algorithm stops and recommends
 the answer of `μ`, given the history at the stopping time, is a test of level `δ` for the
 alternatives of `μ`, of power at least `1 - δ` under `μ`. It is randomized when the algorithm
@@ -57,8 +57,8 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
 
 ## References
 
-* [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
-  `results/41-several-arms-bipolar-rate.md`, Section 3.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section

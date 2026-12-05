@@ -26,7 +26,7 @@ One sequence of experts, depending on the task and the statistics only, determin
 vector of means `θ` for the answer `i` such that every `S a` is a neighbourhood of `θ a` and
 `θ' ↦ D(θ', w, ¬i)` is lower semicontinuous at `θ` on `∏ a, S a` for every allocation `w` with
 rational coordinates (`LMLExplore.Identification.IdentTask.DeterminesDesignRate`), which generalizes
-[EVR26, Note 55, Corollary 10]. Its experts are those of the boxes of the statistics `T a`, the only
+[DS26, Corollary 6.21]. Its experts are those of the boxes of the statistics `T a`, the only
 test functions (`LMLExplore/Identification/Task/Expert/TestFunction.lean`): at such a `θ` the
 envelope of the statistics is the cost of the alternatives
 (`LMLExplore.Identification.IdentTask.testEnvelope_eq_weightedKLInf_expFamily`). There
@@ -57,10 +57,8 @@ per-arm exponential families.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 10.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -93,7 +91,7 @@ private lemma exists_isExpert_determinesDesignRate_expFamily_of_testEnvelope_eq 
     (by simpa using hT)
     fun j θ hθ ↦ by simpa using integrable_statistic_expFamily hS hν (h_alt j θ hθ)
 
-/-- **Experts for exponential families**, generalizing [EVR26, Note 55, Corollary 10] to every task.
+/-- **Experts for exponential families**, generalizing [DS26, Corollary 6.21] to every task.
 For a task with countably many answers on per-arm exponential families with measurable statistics,
 let the alternatives to every answer be in `∏ a, S a`. Some sequence of experts, depending on the
 task and the statistics only, determines `D*` at every vector of means `θ` for the answer `i` such

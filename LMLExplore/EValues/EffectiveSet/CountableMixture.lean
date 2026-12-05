@@ -28,7 +28,10 @@ Finite mixtures do not suffice [EVR26, Note 48]: on `ℕ`, for `Q` of full suppo
 
 The statement holds for every σ-convex set of measures between `S` and its effective null
 (`ProbabilityTheory.maxEPower_eq_iInf_klIntegral_of_isSigmaConvex`); the σ-convex hull of `S` is
-the smallest one (`ProbabilityTheory.maxEPower_eq_iInf_klIntegral_sigmaConvexHull`).
+the smallest one (`ProbabilityTheory.maxEPower_eq_iInf_klIntegral_sigmaConvexHull`). For a null
+`κ '' Θ₀` given by a kernel on a set of parameters, the Bayes mixtures `κ ∘ₘ W` over the priors
+`W` on `Θ₀` form such a set, which gives the identity `sup_E E_Q [log E] = inf_W D(Q ‖ κ ∘ₘ W)` of
+Grünwald, de Heide and Koolen [GdHK24, Theorem 1, (11)].
 
 ## Main statements
 
@@ -39,6 +42,9 @@ the smallest one (`ProbabilityTheory.maxEPower_eq_iInf_klIntegral_sigmaConvexHul
   [EVR26, Note 48, Theorem 2].
 * `ProbabilityTheory.toENNReal_maxEPower_eq_iInf_klDiv`: on a countable alphabet, with the relative
   entropy `klDiv`.
+* `ProbabilityTheory.maxEPower_image_eq_iInf_klIntegral_comp`: **Bayes mixtures suffice** for a
+  null `κ '' Θ₀` given by a kernel `κ` on a measurable set `Θ₀` of parameters: the largest e-power
+  is the infimum of `klIntegral Q (κ ∘ₘ W)` over the priors `W` on `Θ₀` [GdHK24, Theorem 1, (11)].
 
 ## Implementation notes
 
@@ -61,11 +67,17 @@ the number of bad indices, whose expectation is at most `δ`. So the expected va
 is at most `log ((1 - ε) ^ 2)⁻¹ + log ε⁻¹ * δ`, which tends to `0` with `ε` and `δ`. This
 counting argument replaces the nested sets of the proof of [EVR26, Note 48, Lemma 1].
 
+`ProbabilityTheory.maxEPower_image_eq_iInf_klIntegral_comp` is adapted from
+`Grunwald2024Safe/ForLMLExplore/EValues/EffectiveSet/BayesMixture.lean` in the paper project
+`RemyDegenne/Grunwald2024Safe` at commit `f7623a6`.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 48
   (`results/48-mixtures-in-the-dual.md`), of the paper project
   github.com/RemyDegenne/evalues_research, 2026.
+* [GdHK24] P. Grünwald, R. de Heide and W. M. Koolen, *Safe testing*, J. R. Stat. Soc. Ser. B 86
+  (2024), arXiv:1906.07801v5.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
 -/
@@ -408,6 +420,28 @@ theorem maxEPower_eq_iInf_klIntegral_sigmaConvexHull [IsProbabilityMeasure Q] [S
     maxEPower Q S = ⨅ m ∈ sigmaConvexHull S, klIntegral Q m :=
   maxEPower_eq_iInf_klIntegral_of_isSigmaConvex hSμ hS isSigmaConvex_sigmaConvexHull
     subset_sigmaConvexHull (isSigmaConvex_effectiveSet.sigmaConvexHull_subset subset_effectiveSet)
+
+/-- **Bayes mixtures suffice for the largest e-power**: the identity
+`sup_E E_Q [log E] = inf_W D(Q ‖ κ ∘ₘ W)` of [GdHK24, Theorem 1, (11)]. Let `κ` be a kernel whose
+values on a measurable set `Θ₀` of parameters have mass at most one and are absolutely continuous
+with respect to a σ-finite measure `μ`, and let `Q` be a probability measure. The largest e-power
+of the null `κ '' Θ₀` under `Q` is the infimum of the relative entropy `klIntegral Q (κ ∘ₘ W)` over
+the Bayes mixtures of the priors `W` on `Θ₀`: the probability measures with `W Θ₀ᶜ = 0`. -/
+theorem maxEPower_image_eq_iInf_klIntegral_comp {Θ : Type*} {mΘ : MeasurableSpace Θ}
+    {κ : Kernel Θ Ω} {Θ₀ : Set Θ} [IsProbabilityMeasure Q] [SigmaFinite μ]
+    (hκμ : ∀ θ ∈ Θ₀, κ θ ≪ μ) (hκ : ∀ θ ∈ Θ₀, κ θ univ ≤ 1) (hΘ₀ : MeasurableSet Θ₀) :
+    maxEPower Q (κ '' Θ₀) =
+      ⨅ W ∈ {W : Measure Θ | IsProbabilityMeasure W ∧ W Θ₀ᶜ = 0}, klIntegral Q (κ ∘ₘ W) := by
+  rw [maxEPower_eq_iInf_klIntegral_of_isSigmaConvex (forall_mem_image.2 hκμ)
+    (forall_mem_image.2 hκ)
+    ((isSigmaConvex_setOf_isProbabilityMeasure_measure_eq_zero Θ₀ᶜ).image_comp κ) ?_ ?_,
+    iInf_image]
+  -- the Dirac priors give the members of the null
+  · rintro _ ⟨θ, hθ, rfl⟩
+    refine ⟨Measure.dirac θ, ⟨inferInstance, ?_⟩, Measure.dirac_bind κ.measurable θ⟩
+    simp [Measure.dirac_apply' _ hΘ₀.compl, hθ]
+  · rintro _ ⟨W, ⟨hW, hWΘ₀⟩, rfl⟩
+    exact comp_mem_effectiveSet_image prob_le_one hWΘ₀
 
 open InformationTheory in
 /-- **Countable mixtures suffice for the largest e-power, on a countable alphabet.** On a countable
