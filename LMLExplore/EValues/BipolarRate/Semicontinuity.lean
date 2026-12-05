@@ -47,13 +47,18 @@ such that every probability measure `R` whose integrals of the `f i` are within 
 
 The lower bound is a Sanov-type argument with blocks of length one. The probability under `P ^ m`
 of the event `A` that the empirical averages of the test functions lie in the neighbourhood is at
-most `exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, Csiszár's conditioning
-argument [Csi84]): condition `P ^ m` on that event, and use the superadditivity of the relative
-entropy over the coordinates and its convexity. The mixture `1/2 + (1/2) exp (m c) 1_A` is then an
-`m`-sample e-variable, whose expected logarithm under `Q ^ m` is at least `m c Q ^ m (A) - log 2`
-(`ProbabilityTheory.le_maxLogGrowth_of_ofReal_exp_mul_le_one`); the weak law of large numbers
-under `Q ^ m`, from Chebyshev's inequality, gives `Q ^ m (A) ≥ 1 - D / m` for a constant `D`, so
-this is at least `m c - O(1)`.
+most `exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`, from
+`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, Csiszár's conditioning argument [Csi84]):
+condition `P ^ m` on that event, and use the superadditivity of the relative entropy over the
+coordinates and its convexity. The logarithm of the mixture `1/2 + (1/2) exp (m c) 1_A` is then a
+bounded measurable function whose exponential is an `m`-sample e-variable, and whose integral under
+`Q ^ m` is at least `m c Q ^ m (A) - log 2`
+(`ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`). The weak law of large numbers
+under `Q ^ m`, from Chebyshev's inequality
+(`ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le`), gives
+`Q ^ m (A) ≥ 1 - D / m` for a constant `D`, so this is at least `m c - O(1)`; these steps are
+`ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`. The rate is then at least the
+normalized integral of each bet (`ProbabilityTheory.integral_div_le_bipolarRate`).
 
 ## References
 
