@@ -816,13 +816,13 @@ theorem klBer_max_div_le_bipolarRate (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) 
     (forall_mem_sampleNull.2 hAp) _
 
 /-- **The events of a process at the rate** [Ram26, proof of Theorem 3.23, (iii) ⇒ (i)]. Let
-`G n` be measurable functions of `n` observations such that, almost surely under the i.i.d. law of
-`Q`, `bipolarRate Q S₁` is at most the `liminf` of `(1/n) log (G n)` at the first `n`
-observations. The events `{exp (n r) ≤ G n}` of `n = k + 1` observations, with the levels
+`G n`, `n ≥ 1`, be measurable functions of `n` observations such that, almost surely under the
+i.i.d. law of `Q`, `bipolarRate Q S₁` is at most the `liminf` of `(1/n) log (G n)` at the first
+`n` observations. The events `{exp (n r) ≤ G n}` of `n = k + 1` observations, with the levels
 `exp (-n r)`, for `k ∈ ℕ` and `r ∈ ℚ`, have one-sided binary relative entropies, divided by `n`,
 whose supremum is at least `bipolarRate Q S₁`. -/
 private lemma bipolarRate_le_iSup_klBer_max_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    {G : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞} (hG : ∀ n, Measurable (G n))
+    {G : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞} (hG : ∀ n ≠ 0, Measurable (G n))
     (hlim : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), bipolarRate Q S₁ ≤
       liminf (fun n : ℕ ↦ ENNReal.log (G n (initSeg n ω)) / (n : EReal)) atTop) :
     bipolarRate Q S₁ ≤ ⨆ t : ℕ × ℚ, (klBer (max ((Measure.pi fun _ : Fin (t.1 + 1) ↦ Q).real
@@ -843,7 +843,11 @@ private lemma bipolarRate_le_iSup_klBer_max_div (Q : Measure 𝓧) [IsProbabilit
   -- Step 2: the events `C n = {exp (n r) ≤ G n}` have `Q`-probabilities tending to `1`
   set C : (n : ℕ) → Set (Fin n → 𝓧) :=
     fun n ↦ {x | (ENNReal.ofReal (Real.exp (-((n : ℝ) * r))))⁻¹ ≤ G n x}
-  have hC (n : ℕ) : MeasurableSet (C n) := measurableSet_le measurable_const (hG n)
+  have hC (n : ℕ) : MeasurableSet (C n) := by
+    rcases eq_or_ne n 0 with rfl | hn
+    · -- there is only one sequence of no observation
+      exact Subsingleton.measurableSet
+    exact measurableSet_le measurable_const (hG n hn)
   have hq : Tendsto (fun n ↦ Measure.pi (fun _ : Fin n ↦ Q) (C n)) atTop (𝓝 1) := by
     refine tendsto_measure_pi_one_of_ae_eventually_mem Q hC (hlim.mono fun ω hω ↦ ?_)
     filter_upwards [eventually_lt_of_lt_liminf (hr.trans_le hω), eventually_gt_atTop 0]
@@ -1019,25 +1023,22 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     obtain ⟨C, hC⟩ := hgb i
     exact integral_div_le_bipolarRate (Nat.one_le_iff_ne_zero.1 (hlen i))
       (LMLExplore.integrable_of_abs_le (hgm i) hC _) (hge i)
-  tfae_have 1 → 6 := by
-    -- the events `{exp (n r) ≤ E n}`, `r ∈ ℚ`, of `n ≥ 1` observations
-    rintro ⟨E, hE, hatt⟩
-    choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
+  tfae_have 2 → 6 := by
+    -- the events `{exp (n r) ≤ M n}`, `r ∈ ℚ`, of `n ≥ 1` observations
+    rintro ⟨M, hM, hlim⟩
     obtain ⟨e, he⟩ := exists_surjective_nat (ℕ × ℚ)
     let a (i : ℕ) : ℝ := Real.exp (-((((e i).1 + 1 : ℕ) : ℝ) * (e i).2))
     let A (i : ℕ) : Set (Fin ((e i).1 + 1) → 𝓧) :=
-      {x | (ENNReal.ofReal (a i))⁻¹ ≤ G ((e i).1 + 1) x}
-    have hA (i : ℕ) : MeasurableSet (A i) := measurableSet_le measurable_const (hG _).measurable
+      {x | (ENNReal.ofReal (a i))⁻¹ ≤ M ((e i).1 + 1) x}
+    have hA (i : ℕ) : MeasurableSet (A i) :=
+      measurableSet_le measurable_const (hM _ (Nat.succ_ne_zero _)).measurable
     have hAa (i : ℕ) : ∀ P ∈ S₁,
         Measure.pi (fun _ : Fin ((e i).1 + 1) ↦ P) (A i) ≤ ENNReal.ofReal (a i) :=
-      fun P hP ↦ (hG _).measure_inv_le_le (pi_mem_sampleNull hP) _
+      fun P hP ↦ (hM _ (Nat.succ_ne_zero _)).measure_inv_le_le (pi_mem_sampleNull hP) _
     refine ⟨fun i ↦ (e i).1 + 1, A, a, fun i ↦ Nat.le_add_left 1 _, hA, hAa, fun Q _ hQ ↦ ?_⟩
     refine le_antisymm (iSup_le fun i ↦ klBer_max_div_le_bipolarRate hS₁' (hA i) (hAa i) Q)
-      ((bipolarRate_le_iSup_klBer_max_div Q (fun n ↦ (hG n).measurable) ?_).trans_eq
-        (he.iSup_comp _).symm)
-    filter_upwards [hatt.ae_tendsto Q hQ] with ω hω
-    simp_rw [← Function.comp_apply (f := G _), ← hEG]
-    exact hω.liminf_eq.ge
+      ((bipolarRate_le_iSup_klBer_max_div Q (fun n hn ↦ (hM n hn).measurable)
+        (hlim Q hQ)).trans_eq (he.iSup_comp _).symm)
   tfae_have 6 → 3 := by
     -- the binary bets of the events
     rintro ⟨len, A, a, hlen, hA, hAa, hsup⟩
