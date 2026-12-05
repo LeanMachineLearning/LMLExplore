@@ -51,12 +51,13 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
   `r log (q / p) + (1 - r) log ((1 - q) / (1 - p))`, which is `kl(q, p)` for `r = q`.
 * `ProbabilityTheory.IsTest.klBer_le_maxEPower`: if `φ` is a test of level `p` for `S` and of power
   at least `q` under `Q`, then `kl(q, p)` is at most the largest e-power of `S` under `Q`.
-* `ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`: an event `A` of probability at
-  most `p` under the null gives countably many bets with bounded logarithms whose expected
-  logarithms have supremum at least the one-sided binary relative entropy `klBer (max (Q A) p) p`
-  under every probability measure `Q` [Ram26, (3.9)].
-* `ProbabilityTheory.klBer_max_le_maxEPower`: so `klBer (max (Q A) p) p` is at most the largest
-  e-power of the null under `Q`.
+* `ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`: a measurable event `A` of
+  probability at most `p` under a null of measures of mass at most `1` gives countably many bets
+  with bounded measurable logarithms whose expected logarithms have supremum at least the
+  one-sided binary relative entropy `klBer (max (Q A) p) p` under every probability measure `Q`
+  [Ram26, (3.9)].
+* `ProbabilityTheory.klBer_max_le_maxEPower`: under the same hypotheses, `klBer (max (Q A) p) p`
+  is at most the largest e-power of the null under every probability measure `Q`.
 
 ## Implementation notes
 
@@ -282,9 +283,7 @@ theorem klBer_le_eintegral_log_testBet {Q : Measure Ω} [IsProbabilityMeasure Q]
   have hp' : p ∈ Ioo 0 1 := ⟨hp, hpq.trans_lt hq⟩
   have hpq' : p ∈ Icc 0 1 := ⟨hp.le, hp'.2.le⟩
   have hq' : q ∈ Icc 0 1 := ⟨hp.le.trans hpq, hq.le⟩
-  rw [klBer_eq_ofReal_klBerReal hq' hpq' (klBer_ne_top hp'), EReal.coe_ennreal_ofReal,
-    max_eq_left (klBerReal_nonneg_of_klBer_ne_top hq' hpq' (klBer_ne_top hp')),
-    InformationTheory.klBerReal_apply]
+  rw [coe_klBer_eq_klBerReal hq' hpq' (klBer_ne_top hp'), InformationTheory.klBerReal_apply]
   exact mul_log_add_mul_log_le_eintegral_log_testBet hφ hφ1 hp hpq hq hQφ
 
 /-- **The binary relative entropy is a lower bound on the largest e-power.** If `φ` is a test of
@@ -418,8 +417,7 @@ private lemma exists_isEVar_klBer_max_le_iSup_integral_of_pos (hS : ∀ P ∈ S,
   have hqI : Q.real A ∈ Icc 0 1 := ⟨measureReal_nonneg, hq1⟩
   have hpI : p ∈ Icc 0 1 := ⟨hp.le, hp1.le⟩
   have hfin := klBer_ne_top (p := Q.real A) ⟨hp, hp1⟩
-  rw [max_eq_left hpq.le, klBer_eq_ofReal_klBerReal hqI hpI hfin, EReal.coe_ennreal_ofReal,
-    max_eq_left (klBerReal_nonneg_of_klBer_ne_top hqI hpI hfin)]
+  rw [max_eq_left hpq.le, coe_klBer_eq_klBerReal hqI hpI hfin]
   refine le_iSup_iff.2 fun c hc ↦ ?_
   induction c using EReal.rec with
   | bot => exact absurd (hc 0) (by simp [hg0])

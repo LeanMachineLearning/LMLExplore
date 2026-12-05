@@ -98,9 +98,10 @@ first-order optimal at every alternative of the class at once.
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
-* `ProbabilityTheory.klBer_max_div_le_bipolarRate`: an event of `m` observations has
-  `klBer (max (Q ^ m (A)) a) a / m ≤ bipolarRate Q S₁` for every level `a` bounding its probability
-  under the null [Ram26, (3.8)].
+* `ProbabilityTheory.klBer_max_div_le_bipolarRate`: under a null of measures of mass at most `1`,
+  a measurable event `A` of `m` observations has
+  `klBer (max (Q ^ m (A)) a) a / m ≤ bipolarRate Q S₁` for every probability measure `Q` and every
+  level `a` bounding its probability under the null [Ram26, (3.8)].
 * `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the four equivalent conditions.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_countable`: one e-process attains the
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
@@ -831,10 +832,9 @@ private lemma bipolarRate_le_iSup_klBer_max_div (Q : Measure 𝓧) [IsProbabilit
     filter_upwards [eventually_lt_of_lt_liminf (hr.trans_le hω), eventually_gt_atTop 0]
       with n hn hn0
     -- `r < log (G n) / n` gives `exp (n r) ≤ G n`
-    rw [EReal.coe_lt_div_natCast_iff hn0] at hn
-    rw [Set.mem_ofPred_eq, ← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg,
-      ← ENNReal.log_le_log_iff, ENNReal.log_ofReal_exp]
-    exact hn.le
+    rw [EReal.coe_lt_div_natCast_iff hn0, ← ENNReal.log_ofReal_exp] at hn
+    rw [Set.mem_ofPred_eq, ← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg]
+    exact ENNReal.log_le_log_iff.1 hn.le
   have hq' : Tendsto (fun k : ℕ ↦ (Measure.pi fun _ : Fin (k + 1) ↦ Q).real (C (k + 1))) atTop
       (𝓝 1) := by
     simpa [Function.comp_def, measureReal_def] using
@@ -869,9 +869,8 @@ private lemma bipolarRate_le_iSup_klBer_max_div (Q : Measure 𝓧) [IsProbabilit
   -- the term at `(k, r)` is `klBer (max q a) a / (k + 1)`, by the definitions of `C`, `q` and `a`
   refine hzr₁.trans (lt_of_lt_of_le ?_ (le_iSup_of_le (k, r) le_rfl))
   rw [max_eq_left hak.le, EReal.coe_lt_div_natCast_iff (Nat.succ_pos k),
-    klBer_eq_ofReal_klBerReal hqI (Set.Ioo_subset_Icc_self haI) hfin, EReal.coe_ennreal_ofReal,
-    EReal.coe_lt_coe_iff]
-  exact lt_max_of_lt_left (by linarith)
+    coe_klBer_eq_klBerReal hqI (Set.Ioo_subset_Icc_self haI) hfin, EReal.coe_lt_coe_iff]
+  linarith
 
 /-! ### The classes on which the rate is attained -/
 
@@ -952,15 +951,15 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     rintro ⟨E, hE, hatt⟩
     choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
     obtain ⟨e, he⟩ := exists_surjective_nat (ℕ × ℚ)
-    refine ⟨fun i ↦ (e i).1 + 1,
-      fun i ↦ {x | (ENNReal.ofReal (Real.exp (-((((e i).1 + 1 : ℕ) : ℝ) * (e i).2))))⁻¹ ≤
-        G ((e i).1 + 1) x},
-      fun i ↦ Real.exp (-((((e i).1 + 1 : ℕ) : ℝ) * (e i).2)), fun i ↦ Nat.le_add_left 1 _,
-      fun i ↦ measurableSet_le measurable_const (hG _).measurable,
-      fun i P hP ↦ (hG _).measure_inv_le_le (pi_mem_sampleNull hP) _, fun Q _ hQ ↦ ?_⟩
-    refine le_antisymm (iSup_le fun i ↦ klBer_max_div_le_bipolarRate hS₁'
-      (measurableSet_le measurable_const (hG _).measurable)
-      (fun P hP ↦ (hG _).measure_inv_le_le (pi_mem_sampleNull hP) _) Q)
+    let a (i : ℕ) : ℝ := Real.exp (-((((e i).1 + 1 : ℕ) : ℝ) * (e i).2))
+    let A (i : ℕ) : Set (Fin ((e i).1 + 1) → 𝓧) :=
+      {x | (ENNReal.ofReal (a i))⁻¹ ≤ G ((e i).1 + 1) x}
+    have hA (i : ℕ) : MeasurableSet (A i) := measurableSet_le measurable_const (hG _).measurable
+    have hAa (i : ℕ) : ∀ P ∈ S₁,
+        Measure.pi (fun _ : Fin ((e i).1 + 1) ↦ P) (A i) ≤ ENNReal.ofReal (a i) :=
+      fun P hP ↦ (hG _).measure_inv_le_le (pi_mem_sampleNull hP) _
+    refine ⟨fun i ↦ (e i).1 + 1, A, a, fun i ↦ Nat.le_add_left 1 _, hA, hAa, fun Q _ hQ ↦ ?_⟩
+    refine le_antisymm (iSup_le fun i ↦ klBer_max_div_le_bipolarRate hS₁' (hA i) (hAa i) Q)
       ((bipolarRate_le_iSup_klBer_max_div Q (fun n ↦ (hG n).measurable) ?_).trans_eq
         (he.iSup_comp _).symm)
     filter_upwards [hatt.ae_tendsto Q hQ] with ω hω
