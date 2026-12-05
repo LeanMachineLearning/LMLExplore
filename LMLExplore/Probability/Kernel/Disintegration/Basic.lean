@@ -19,6 +19,8 @@ that statements about measures `ρ` with a conditional kernel `ρCond` apply to 
 
 * `MeasureTheory.Measure.instIsCondKernelProdConst`: `(μ.prod ν).IsCondKernel (Kernel.const α ν)`
   for a probability measure `ν`.
+* `MeasureTheory.Measure.instIsCondKernelMapSwapProdConst`: read with the second coordinate first,
+  `((μ.prod ν).map Prod.swap).IsCondKernel (Kernel.const Ω μ)` for a probability measure `μ`.
 -/
 
 public section
@@ -34,5 +36,12 @@ and a probability measure `ν`. -/
 instance instIsCondKernelProdConst (μ : Measure α) [SFinite μ] (ν : Measure Ω)
     [IsProbabilityMeasure ν] : (μ.prod ν).IsCondKernel (Kernel.const α ν) where
   disintegrate := by rw [fst_prod, compProd_const]
+
+/-- The constant kernel `Kernel.const Ω μ` disintegrates the product `μ.prod ν` of a probability
+measure `μ` and a measure `ν`, read with the second coordinate first. -/
+instance instIsCondKernelMapSwapProdConst (μ : Measure α) [IsProbabilityMeasure μ]
+    (ν : Measure Ω) [SFinite ν] : ((μ.prod ν).map Prod.swap).IsCondKernel (Kernel.const Ω μ) := by
+  rw [prod_swap]
+  exact instIsCondKernelProdConst ν μ
 
 end MeasureTheory.Measure
