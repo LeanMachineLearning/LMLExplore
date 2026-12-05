@@ -135,15 +135,20 @@ theorem lintegral_Ioi_rpow_neg_mul_inv_smul_div {y : E} (hy : y ≠ 0) (f : E �
     rw [← hc_def, smul_smul]
     congr 1
     field_simp
-  have hreal : |c * -(r ^ 2)⁻¹| * ((c * r⁻¹) ^ (-(Module.finrank ℝ E : ℝ)) / (c * r⁻¹)) =
-      c ^ (-(Module.finrank ℝ E : ℝ)) * r ^ (Module.finrank ℝ E - 1) := by
-    rw [hk, Nat.add_sub_cancel, Real.rpow_neg (by positivity), Real.rpow_neg hc.le]
-    norm_cast
-    rw [abs_of_neg (mul_neg_of_pos_of_neg hc (neg_neg_of_pos (by positivity))), mul_pow, inv_pow]
+  -- the Jacobian `‖y‖ / r²` times the weight `σ^(-d) / σ` at `σ = ‖y‖ / r` is `‖y‖^(-d) r^(d-1)`
+  have hfactor : ENNReal.ofReal |c * -(r ^ 2)⁻¹| *
+        ENNReal.ofReal ((c * r⁻¹) ^ (-(Module.finrank ℝ E : ℝ))) / ENNReal.ofReal (c * r⁻¹) =
+      ENNReal.ofReal (c ^ (-(Module.finrank ℝ E : ℝ))) *
+        ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) := by
+    rw [← ENNReal.ofReal_mul (abs_nonneg _), ← ENNReal.ofReal_div_of_pos (by positivity),
+      ← ENNReal.ofReal_mul (by positivity)]
+    congr 1
+    rw [abs_mul, abs_neg, abs_of_pos hc, abs_of_pos (by positivity)]
+    rw [hk, Real.rpow_neg (by positivity), Real.rpow_neg hc.le]
+    simp only [Real.rpow_natCast, Nat.add_sub_cancel, mul_pow, inv_pow]
     field_simp
     ring
-  rw [hy', ← mul_assoc, ← ENNReal.ofReal_mul (by positivity), ← hreal]
-  rw [ENNReal.ofReal_mul (abs_nonneg _), ENNReal.ofReal_div_of_pos (by positivity)]
+  rw [hy', ← mul_assoc (ENNReal.ofReal _), ← hfactor]
   simp only [div_eq_mul_inv]
   ring
 

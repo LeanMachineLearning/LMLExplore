@@ -68,6 +68,8 @@ of positive order of `W` [EVR26, Note 29].
 * `ProbabilityTheory.isEVar_tTestBayesFactor`, `ProbabilityTheory.eintegral_log_tTestBayesFactor`:
   in positive dimension and for a probability measure `W`, the right Haar Bayes factor is an
   e-variable for the null with growth `D` at every scale.
+* `ProbabilityTheory.isEVar_tTestBayesFactor_and_isGreatest_iInf_eintegral_log`: in positive
+  dimension and under a logarithmic moment of `W`, the right Haar Bayes factor is GROW.
 
 ## Implementation notes
 
@@ -772,31 +774,18 @@ theorem measurable_tTestBayesFactor (W : Measure ℝ) [SFinite W] (v : E) :
   rw [tTestBayesFactor_def]
   exact (h W).div (h _)
 
-/-- In positive dimension, the density of the direction under the null, the radial integral
-`∫_0^∞ r^(d-1) p_{0,1}(r x) dr`, is a constant in `(0, ∞)` on the unit sphere. -/
-private lemma exists_ae_lintegral_Ioi_tTestDensity_dirac_zero_eq [Nontrivial E] (v : E) :
-    ∃ M : ℝ≥0∞, M ≠ 0 ∧ M ≠ ∞ ∧ ∀ᵐ x ∂((volume : Measure E).toSphere.map (↑)),
+/-- The density of the direction under the null, the radial integral
+`∫_0^∞ r^(d-1) p_{0,1}(r x) dr`, is almost everywhere on the unit sphere the radial normalizer
+`LMLExplore.gaussianRadialMass E` of the standard Gaussian law. -/
+private lemma ae_lintegral_Ioi_tTestDensity_dirac_zero_eq_gaussianRadialMass (v : E) :
+    ∀ᵐ x ∂((volume : Measure E).toSphere.map (↑)),
       ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
-        tTestDensity (Measure.dirac 0) v 1 (r • x) = M := by
-  set ν : Measure E := (volume : Measure E).toSphere.map (↑)
-  set M : ℝ≥0∞ := ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
-    ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) * Real.exp (-r ^ 2 / 2))
-  have hG0 : ∀ᵐ x ∂ν, ∫⁻ r in Set.Ioi (0 : ℝ),
-      ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
-        tTestDensity (Measure.dirac 0) v 1 (r • x) = M := by
-    refine (ae_map_iff measurable_subtypeVal.aemeasurable
-      (measurableSet_eq_fun (by fun_prop) measurable_const)).mpr (ae_of_all _ fun u ↦ ?_)
-    refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
-    simp [norm_smul, norm_eq_of_mem_sphere u, abs_of_pos (Set.mem_Ioi.mp hr)]
-  -- the law of the direction under the null has mass `1`, which is `M` times the mass of `ν`
-  have hM : M * ν Set.univ = 1 := by
-    have h := congrArg (· Set.univ) (map_normalize_tTestAlt_eq_withDensity (Measure.dirac 0) v)
-    simp only [measure_univ] at h
-    rw [h, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, lintegral_congr_ae hG0,
-      lintegral_const]
-  refine ⟨M, left_ne_zero_of_mul_eq_one hM, fun h ↦ ?_, hG0⟩
-  rw [h, ENNReal.top_mul (right_ne_zero_of_mul_eq_one hM)] at hM
-  exact ENNReal.top_ne_one hM
+        tTestDensity (Measure.dirac 0) v 1 (r • x) = LMLExplore.gaussianRadialMass E := by
+  refine (ae_map_iff measurable_subtypeVal.aemeasurable
+    (measurableSet_eq_fun (by fun_prop) measurable_const)).mpr (ae_of_all _ fun u ↦ ?_)
+  rw [LMLExplore.gaussianRadialMass_def]
+  refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
+  simp [norm_smul, norm_eq_of_mem_sphere u, abs_of_pos (Set.mem_Ioi.mp hr)]
 
 /-- **The right Haar Bayes factor of the t-test is the likelihood ratio of the direction**
 [GdHK24, (29)]. In positive dimension and for a finite measure `W`, for almost every `y`, the
@@ -806,17 +795,22 @@ theorem tTestBayesFactor_ae_eq_rnDeriv_normalize [Nontrivial E] (W : Measure ℝ
     [IsFiniteMeasure W] (v : E) :
     tTestBayesFactor W v =ᵐ[volume] fun y ↦ ((tTestAlt W v 1).map NormedSpace.normalize).rnDeriv
       ((stdGaussian E).map NormedSpace.normalize) (NormedSpace.normalize y) := by
-  -- Step 1: the laws of the direction have densities `G W'` with respect to `ν`, and `G δ₀` is a
-  -- constant `M ∈ (0, ∞)`
+  -- Step 1: the laws of the direction have densities `G W'` with respect to `ν`, and `G δ₀` is
+  -- the constant `M ∈ (0, ∞)`
   set ν : Measure E := (volume : Measure E).toSphere.map (↑)
   set G : Measure ℝ → E → ℝ≥0∞ := fun W' x ↦ ∫⁻ r in Set.Ioi (0 : ℝ),
     ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * tTestDensity W' v 1 (r • x) with hG
-  have hdir : (tTestAlt W v 1).map NormedSpace.normalize = ν.withDensity (G W) :=
-    map_normalize_tTestAlt_eq_withDensity W v
+  set M := LMLExplore.gaussianRadialMass E
+  obtain ⟨hM0, hMtop⟩ := LMLExplore.gaussianRadialMass_ne_zero_ne_top E
+  have hdir : (tTestAlt W v 1).map NormedSpace.normalize = ν.withDensity (G W) := by
+    simp only [hG]
+    exact map_normalize_tTestAlt_eq_withDensity W v
   have hdir0 : (stdGaussian E).map NormedSpace.normalize = ν.withDensity (G (Measure.dirac 0)) := by
+    simp only [hG]
     rw [← map_normalize_tTestAlt_eq_withDensity, tTestAlt_dirac_zero, tTestNull_one]
-  obtain ⟨M, hM0, hMtop, hG0⟩ := exists_ae_lintegral_Ioi_tTestDensity_dirac_zero_eq (E := E) v
-  replace hG0 : ∀ᵐ x ∂ν, G (Measure.dirac 0) x = M := hG0
+  have hG0 : ∀ᵐ x ∂ν, G (Measure.dirac 0) x = M := by
+    simp only [hG]
+    exact ae_lintegral_Ioi_tTestDensity_dirac_zero_eq_gaussianRadialMass v
   have hG_meas (W' : Measure ℝ) [SFinite W'] : Measurable (G W') := by
     simp only [hG]
     fun_prop
@@ -855,6 +849,17 @@ theorem tTestAlt_absolutelyContinuous_volume (W : Measure ℝ) [SFinite W] (v : 
   rw [tTestAlt_eq_withDensity W v hσ]
   exact withDensity_absolutelyContinuous _ _
 
+/-- In positive dimension and for a finite measure `W`, the right Haar Bayes factor is the
+likelihood ratio `dQ^M/dP^M (y / ‖y‖)` of the direction almost everywhere under the alternative
+`tTestAlt W' v σ` at any nonzero scale `σ`, for any s-finite measure `W'`. -/
+theorem tTestBayesFactor_ae_eq_rnDeriv_normalize_tTestAlt [Nontrivial E] (W : Measure ℝ)
+    [IsFiniteMeasure W] (v : E) (W' : Measure ℝ) [SFinite W'] {σ : ℝ} (hσ : σ ≠ 0) :
+    tTestBayesFactor W v =ᵐ[tTestAlt W' v σ] fun y ↦
+      ((tTestAlt W v 1).map NormedSpace.normalize).rnDeriv
+        ((stdGaussian E).map NormedSpace.normalize) (NormedSpace.normalize y) :=
+  (tTestAlt_absolutelyContinuous_volume W' v hσ).ae_le
+    (tTestBayesFactor_ae_eq_rnDeriv_normalize W v)
+
 /-- **The right Haar Bayes factor of the t-test is an e-variable**, as noted after [GdHK24, (29)]:
 in positive dimension, for a probability measure `W` on the effect size, `tTestBayesFactor W v` is
 an e-variable for the Gaussian null `{N(0, σ² I) : σ > 0}`. -/
@@ -863,8 +868,7 @@ theorem isEVar_tTestBayesFactor [Nontrivial E] (W : Measure ℝ) [IsProbabilityM
   refine (isEVar_rnDeriv_normalize_tTestNull W v).congr (measurable_tTestBayesFactor W v) ?_
   rintro _ ⟨σ, hσ, rfl⟩
   rw [← tTestAlt_dirac_zero v]
-  exact (tTestAlt_absolutelyContinuous_volume _ v (Set.mem_Ioi.mp hσ).ne').ae_le
-    (tTestBayesFactor_ae_eq_rnDeriv_normalize W v).symm
+  exact (tTestBayesFactor_ae_eq_rnDeriv_normalize_tTestAlt W v _ (Set.mem_Ioi.mp hσ).ne').symm
 
 /-- **The right Haar Bayes factor of the t-test has growth `D` at every scale.** In positive
 dimension and for a probability measure `W`, the Bayes factor `T` has
@@ -876,8 +880,25 @@ theorem eintegral_log_tTestBayesFactor [Nontrivial E] (W : Measure ℝ) [IsProba
         ((stdGaussian E).map NormedSpace.normalize) : EReal) := by
   rw [← eintegral_log_rnDeriv_normalize_tTestAlt W v hσ]
   refine eintegral_congr_ae ?_
-  filter_upwards [(tTestAlt_absolutelyContinuous_volume W v hσ.ne').ae_le
-    (tTestBayesFactor_ae_eq_rnDeriv_normalize W v)] with y hy
+  filter_upwards [tTestBayesFactor_ae_eq_rnDeriv_normalize_tTestAlt W v W hσ.ne'] with y hy
   rw [hy]
+
+/-- **The right Haar Bayes factor of the t-test is GROW.** In positive dimension, for a probability
+measure `W` with a logarithmic moment `∫ log (1 + |δ|) dW < ∞`, the Bayes factor
+`tTestBayesFactor W v` is an e-variable for the null, and its worst-case growth
+`inf_{σ > 0} E_{Q_σ} [log T]` is the largest worst-case growth of an e-variable for the null. -/
+theorem isEVar_tTestBayesFactor_and_isGreatest_iInf_eintegral_log [Nontrivial E] (W : Measure ℝ)
+    [IsProbabilityMeasure W] (v : E) (hW : Integrable (fun δ ↦ Real.log (1 + |δ|)) W) :
+    IsEVar (tTestBayesFactor W v) (tTestNull E '' Set.Ioi 0) ∧
+      IsGreatest {r | ∃ X, IsEVar X (tTestNull E '' Set.Ioi 0) ∧
+        r = ⨅ σ > 0, ∫ᵉ y, ENNReal.log (X y) ∂(tTestAlt W v σ)}
+        (⨅ σ > 0, ∫ᵉ y, ENNReal.log (tTestBayesFactor W v y) ∂(tTestAlt W v σ)) := by
+  have h : ⨅ σ > 0, ∫ᵉ y, ENNReal.log (tTestBayesFactor W v y) ∂(tTestAlt W v σ) =
+      (klDiv ((tTestAlt W v 1).map NormedSpace.normalize)
+        ((stdGaussian E).map NormedSpace.normalize) : EReal) :=
+    le_antisymm ((iInf₂_le 1 one_pos).trans (eintegral_log_tTestBayesFactor W v one_pos).le)
+      (le_iInf₂ fun σ hσ ↦ (eintegral_log_tTestBayesFactor W v hσ).ge)
+  rw [h]
+  exact ⟨isEVar_tTestBayesFactor W v, isGreatest_iInf_eintegral_log_tTestAlt W v hW⟩
 
 end ProbabilityTheory
