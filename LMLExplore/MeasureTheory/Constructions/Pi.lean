@@ -10,17 +10,19 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
+import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import TauCeti.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.MeasurableSpace.CountablyGenerated
 import TauCeti.MeasureTheory.Integral.Pi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
-# Measures on products: monotonicity, laws of coordinatewise images, restricted factors, mixtures,
-bounds by lines, binds, blocks and fixed prefixes
+# Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
+factors, mixtures, bounds by lines, binds, blocks and fixed prefixes
 
 The mass of a point under a product of finite measures is the product of the real masses of its
 coordinates, as an extended nonnegative real. The product of finite measures is monotone in its
@@ -74,6 +76,14 @@ it contains `ω`.
 
 A function of the images of the coordinates under measurable maps to finite types is measurable.
 
+Countably many measurable sets of finite powers `ι k → α` are determined by countably many
+measurable sets of `α`: two finite measures that agree on these have products of copies that agree
+on the given sets. The indicators of the given sets factor through the images of the coordinates
+under one measurable map to the Cantor space
+(`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`), and the sets of `α` are the
+preimages of a countable generating π-system of the Cantor space. This is the step of [Ram26, proof
+of Corollary 3.6] that reduces finite-block events to events of one observation.
+
 The product of `n` copies of the product of `k` copies of a σ-finite measure is the product of
 `n * k` copies, through the measurable equivalence `MeasurableEquiv.piFinProdFin` that lists the
 blocks one after the other. The equivalence and its measure preservation are adapted from
@@ -113,6 +123,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `i`, then `(Measure.pi μ).withDensity (fun x ↦ ∏ i, f i (x i)) ≤ Measure.pi ν`.
 * `MeasureTheory.Measure.map_pi_comp_eq_map_pi_map`:
   `(Measure.pi μ).map (fun y ↦ f fun i ↦ X i (y i)) = (Measure.pi fun i ↦ (μ i).map (X i)).map f`.
+* `MeasureTheory.Measure.exists_seq_measurableSet_pi_apply_eq`: countably many measurable sets of
+  finite powers of `α` are determined by countably many measurable sets of `α`, for products of
+  copies of finite measures.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
 * `MeasureTheory.Measure.pi_smul`:
@@ -167,6 +180,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 03, *Converse of the power-one theorem for test martingales*,
   Theorem 1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -234,6 +249,48 @@ lemma map_pi_comp_eq_map_pi_map {μ : ∀ i, Measure (Ω i)} {X : ∀ i, Ω i �
   rw [← pi_map_pi hX] at hf ⊢
   rw [AEMeasurable.map_map_of_aemeasurable hf hX']
   rfl
+
+/-- **Countably many sets of one coordinate determine the products on countably many sets.** For
+countably many measurable sets `s k` of finite powers `ι k → α`, there are countably many
+measurable sets `A j` of `α` such that two finite measures that agree on every `A j` have products
+of copies that agree on every `s k`. -/
+theorem exists_seq_measurableSet_pi_apply_eq {α : Type*} [MeasurableSpace α] {κ : Type*}
+    [Countable κ] {ι : κ → Type*} [∀ k, Fintype (ι k)] {s : ∀ k, Set (ι k → α)}
+    (hs : ∀ k, MeasurableSet (s k)) :
+    ∃ A : ℕ → Set α, (∀ j, MeasurableSet (A j)) ∧
+      ∀ (μ ν : Measure α) [IsFiniteMeasure μ] [IsFiniteMeasure ν], (∀ j, μ (A j) = ν (A j)) →
+        ∀ k, Measure.pi (fun _ : ι k ↦ μ) (s k) = Measure.pi (fun _ : ι k ↦ ν) (s k) := by
+  -- the indicators of the `s k` are functions of the images of the coordinates under one map `q`
+  -- to the Cantor space
+  obtain ⟨q, hq, g, hg, hsg⟩ := MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap
+    (f := fun k ↦ (s k).indicator (1 : (ι k → α) → ℝ)) fun k ↦ measurable_one.indicator (hs k)
+  -- the Cantor space has a countable generating π-system containing the whole space
+  obtain ⟨C, hCc, hCπ, hCuniv, hCgen⟩ :=
+    MeasurableSpace.exists_countable_isPiSystem_generateFrom (α := ℕ → Bool)
+  obtain ⟨D, rfl⟩ := hCc.exists_eq_range ⟨_, hCuniv⟩
+  have hD (j : ℕ) : MeasurableSet (D j) := by
+    rw [hCgen]
+    exact MeasurableSpace.measurableSet_generateFrom (Set.mem_range_self j)
+  refine ⟨fun j ↦ q ⁻¹' D j, fun j ↦ hq (hD j), fun μ ν _ _ h k ↦ ?_⟩
+  -- the laws of `q` under `μ` and `ν` agree on the π-system, hence everywhere
+  have hmap : μ.map q = ν.map q := by
+    refine ext_of_generate_finite _ hCgen hCπ ?_ ?_
+    · rintro _ ⟨j, rfl⟩
+      rw [map_apply hq (hD j), map_apply hq (hD j)]
+      exact h j
+    · obtain ⟨j, hj⟩ := hCuniv
+      rw [← hj, map_apply hq (hD j), map_apply hq (hD j)]
+      exact h j
+  -- `s k` is the preimage of a measurable set under the coordinatewise map of `q`
+  have hqk : Measurable fun (x : ι k → α) i ↦ q (x i) :=
+    .of_eval fun i ↦ hq.comp (measurable_pi_apply i)
+  have hsk : s k = (fun (x : ι k → α) i ↦ q (x i)) ⁻¹' (g k ⁻¹' {1}) := by
+    ext x
+    rw [← Set.indicator_eq_one_iff_mem (M₀ := ℝ), hsg k]
+    simp
+  rw [hsk, ← map_apply hqk (hg k (measurableSet_singleton 1)),
+    ← map_apply hqk (hg k (measurableSet_singleton 1)), pi_map_pi fun _ ↦ hq.aemeasurable,
+    pi_map_pi fun _ ↦ hq.aemeasurable, hmap]
 
 open ProbabilityTheory in
 /-- Restricting every factor of a product of copies of `μ` to a set `B` of finite positive measure
