@@ -11,6 +11,7 @@ public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Topology.Compactness.Lindelof
 import LMLExplore.EValues.EffectiveSet.TotalVariation
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Separable
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import Mathlib.Algebra.Order.Chebyshev
 import Mathlib.MeasureTheory.Measure.FiniteMeasurePi
@@ -50,6 +51,9 @@ i.i.d. law of every alternative (and the other conditions of [Ram26, Theorem 3.1
   Proposition 3.14].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_continuous`: [Ram26,
   Proposition 3.15].
+* `ProbabilityTheory.exists_continuous_pi_score_of_continuous_uncurry`: a continuous bounded
+  certificate of two observations, as a function on `Fin n → 𝓧`, as the criterion of
+  Proposition 3.15 asks.
 * `ProbabilityTheory.exists_continuous_symmetric_score_of_isCompact`,
   `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_isCompact`: [Ram26,
   Proposition 3.18].
@@ -109,23 +113,19 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_isLindelof
     ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
-  let : TopologicalSpace (Measure 𝓧) := .generateFrom {U | ∃ (n : ℕ) (h : (Fin n → 𝓧) → ℝ),
-    Measurable h ∧ (∃ C, ∀ x, |h x| ≤ C) ∧
-    (∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0) ∧
-    U = {Q | 0 < ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)}}
-  -- the certificates, and their positivity sets, which are subbasic open sets
+  -- the certificates, and their positivity sets
   let ι := {p : (n : ℕ) × ((Fin n → 𝓧) → ℝ) // Measurable p.snd ∧ (∃ C, ∀ x, |p.snd x| ≤ C) ∧
     ∀ P ∈ S₁, ∫ x, p.snd x ∂Measure.pi (fun _ : Fin p.fst ↦ P) ≤ 0}
   let U : ι → Set (Measure 𝓧) := fun p ↦
     {Q | 0 < ∫ x, p.val.snd x ∂Measure.pi (fun _ : Fin p.val.fst ↦ Q)}
-  have hUo (p : ι) : IsOpen (U p) := by
-    obtain ⟨⟨n, h⟩, hm, hb, hnull⟩ := p
-    exact TopologicalSpace.isOpen_generateFrom_of_mem ⟨n, h, hm, hb, hnull, rfl⟩
   have hcover : 𝒬 ⊆ ⋃ p, U p := fun Q hQ ↦ by
     obtain ⟨n, h, hm, hb, hnull, hQh⟩ := hcert Q hQ
     exact mem_iUnion.2 ⟨⟨⟨n, h⟩, hm, hb, hnull⟩, hQh⟩
-  -- a countable subcover gives countably many certificates
-  obtain ⟨r, hr, hrU⟩ := h𝒬.elim_countable_subcover U hUo hcover
+  -- the positivity sets are subbasic open sets of the topology of `h𝒬`, which the `(_)` takes
+  -- from `h𝒬` by unification: a countable subcover gives countably many certificates
+  obtain ⟨r, hr, hrU⟩ := @IsLindelof.elim_countable_subcover _ (_) _ _ h𝒬 U
+    (fun p ↦ TopologicalSpace.isOpen_generateFrom_of_mem
+      ⟨p.val.fst, p.val.snd, p.property.1, p.property.2.1, p.property.2.2, rfl⟩) hcover
   have : Countable r := hr.to_subtype
   refine exists_isLevelStoppingTime_ae_lt_top_of_scores (ι := r) hS₁
     (fun p ↦ p.val.property.1) (fun p ↦ p.val.property.2.1) (fun p ↦ p.val.property.2.2)
@@ -216,9 +216,13 @@ private lemma abs_sub_sum_mul_le {ι : Type*} (t : Finset ι) {f : ι → 𝓧 �
   rw [abs_mul, sq]
   exact mul_le_mul (hD i x) (hD i y) (abs_nonneg _) ((abs_nonneg _).trans (hD i x))
 
-/-- A continuous bounded certificate `h` of two observations, read on `Fin 2 → 𝓧`. -/
-private lemma exists_continuous_of_continuous_uncurry [TopologicalSpace 𝓧]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {Q : Measure 𝓧} [IsProbabilityMeasure Q]
+/-- **Certificates of two observations as certificates of `n` observations.** Let `S₁` be a set of
+σ-finite measures on a topological space and `Q` a σ-finite measure. If a continuous bounded
+function `h` of two observations has `∫ h ∂(P ⊗ P) ≤ 0` for every `P ∈ S₁` and
+`0 < ∫ h ∂(Q ⊗ Q)`, then for some `n` a continuous bounded function `g` on `Fin n → 𝓧` has
+`∫ g ∂P ^ n ≤ 0` for every `P ∈ S₁` and `0 < ∫ g ∂Q ^ n`. -/
+theorem exists_continuous_pi_score_of_continuous_uncurry [TopologicalSpace 𝓧]
+    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) {Q : Measure 𝓧} [SigmaFinite Q]
     {h : 𝓧 → 𝓧 → ℝ} (hc : Continuous (uncurry h)) (hb : ∃ C, ∀ x y, |h x y| ≤ C)
     (hnull : ∀ P ∈ S₁, ∫ p, h p.1 p.2 ∂(P.prod P) ≤ 0) (hQ : 0 < ∫ p, h p.1 p.2 ∂(Q.prod Q)) :
     ∃ (n : ℕ) (g : (Fin n → 𝓧) → ℝ), Continuous g ∧ (∃ C, ∀ x, |g x| ≤ C) ∧
@@ -226,7 +230,7 @@ private lemma exists_continuous_of_continuous_uncurry [TopologicalSpace 𝓧]
       0 < ∫ x, g x ∂Measure.pi (fun _ : Fin n ↦ Q) := by
   obtain ⟨C, hC⟩ := hb
   -- `x ↦ (x 0, x 1)` carries `R ^ 2` to `R ⊗ R`
-  have hfin (R : Measure 𝓧) [IsProbabilityMeasure R] :
+  have hfin (R : Measure 𝓧) [SigmaFinite R] :
       ∫ x, h (x 0) (x 1) ∂Measure.pi (fun _ : Fin 2 ↦ R) = ∫ p, h p.1 p.2 ∂(R.prod R) :=
     (measurePreserving_finTwoArrow R).integral_comp' (fun p ↦ h p.1 p.2)
   refine ⟨2, fun x ↦ h (x 0) (x 1), hc.comp ((continuous_apply 0).prodMk (continuous_apply 1) :
@@ -313,7 +317,8 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_isCompact [SecondCountableTopolo
   refine exists_isLevelStoppingTime_ae_lt_top_of_continuous hS₁ (fun Q _ hQ ↦ ?_) hα
   obtain ⟨h, hc, hb, -, hnull, hpos⟩ :=
     exists_continuous_symmetric_score_of_isCompact hS₁ hcpt Q (disjoint_left.1 h𝒬 hQ)
-  exact exists_continuous_of_continuous_uncurry hS₁ hc hb hnull hpos
+  exact exists_continuous_pi_score_of_continuous_uncurry
+    (fun P hP ↦ have := hS₁ P hP; inferInstance) hc hb hnull hpos
 
 end TwoObservations
 
@@ -343,13 +348,13 @@ variable [Countable 𝓧] [MeasurableSingletonClass 𝓧]
 /-- On a countable space, a finite set `F₀` carrying all but `ε / 8` of the mass of `Q` sees a
 total-variation distance `ε ≤ tvDist P Q` as `3 ε / 8 < ∑ z ∈ F₀, |P {z} - Q {z}|`. -/
 private lemma lt_sum_abs_of_le_tvDist {P Q : Measure 𝓧} [IsProbabilityMeasure P]
-    [IsProbabilityMeasure Q] {F₀ : Finset 𝓧} {ε : ℝ} (hF₀ : 1 - ε / 8 < Q.real F₀)
+    [IsProbabilityMeasure Q] {F₀ : Finset 𝓧} {ε : ℝ} (hF₀ : Q.real (F₀ : Set 𝓧)ᶜ < ε / 8)
     (hPQ : ε ≤ tvDist P Q) : 3 * ε / 8 < ∑ z ∈ F₀, |P.real {z} - Q.real {z}| := by
   -- the mass of `P` off `F₀` is that of `Q` up to the sum
   have h := tvDist_le_sum_abs_add_measureReal_compl (μ := P) (ν := Q) F₀
   rw [probReal_compl_eq_one_sub F₀.measurableSet, probReal_compl_eq_one_sub F₀.measurableSet,
     ← sum_measureReal_singleton, ← sum_measureReal_singleton] at h
-  rw [← sum_measureReal_singleton] at hF₀
+  rw [probReal_compl_eq_one_sub F₀.measurableSet, ← sum_measureReal_singleton] at hF₀
   have hdiff : ∑ z ∈ F₀, Q.real {z} - ∑ z ∈ F₀, P.real {z} ≤
       ∑ z ∈ F₀, |P.real {z} - Q.real {z}| := by
     rw [← Finset.sum_sub_distrib]
@@ -376,18 +381,7 @@ theorem exists_symmetric_score_of_countable (hS₁ : ∀ P ∈ S₁, IsProbabili
     have := hS₁ P hP
     exact ENNReal.toReal_mono (etvDist_ne_top P Q) ((min_le_left _ _).trans (hε'P P hP))
   -- Step 2: a finite set `F₀` carrying all but `ε / 8` of the mass of `Q`
-  obtain ⟨F₀, hF₀⟩ : ∃ F₀ : Finset 𝓧, 1 - ε / 8 < Q.real F₀ := by
-    have hQ1 : ∑' x, Q {x} = 1 := by
-      simpa using Measure.tsum_indicator_apply_singleton Q univ MeasurableSet.univ
-    have hε1 : ε ≤ 1 := ENNReal.toReal_le_of_le_ofReal zero_le_one
-      ((min_le_right _ _).trans_eq ENNReal.ofReal_one.symm)
-    have hlt : ENNReal.ofReal (1 - ε / 8) < 1 := by
-      rw [ENNReal.ofReal_lt_one]; linarith
-    -- the partial sums of the masses of the points tend to `1`
-    obtain ⟨F₀, hF₀⟩ :=
-      ((hQ1 ▸ CompleteLattice.summable.hasSum).eventually (lt_mem_nhds hlt)).exists
-    rw [sum_measure_singleton] at hF₀
-    exact ⟨F₀, (ENNReal.ofReal_lt_iff_lt_toReal (by linarith) (measure_ne_top _ _)).1 hF₀⟩
+  obtain ⟨F₀, hF₀⟩ := exists_finset_measureReal_compl_lt (ν := Q) (by positivity : 0 < ε / 8)
   -- Step 3: by Cauchy–Schwarz, `η ≤ ∑ z ∈ F₀, (P {z} - Q {z}) ^ 2` on the null
   set η : ℝ := (3 * ε / 8) ^ 2 / (F₀.card + 1)
   have hη : 0 < η := by positivity
@@ -443,8 +437,8 @@ theorem exists_isLevelStoppingTime_ae_lt_top_iff_of_countable
     have : DiscreteTopology 𝓧 := ⟨rfl⟩
     refine exists_isLevelStoppingTime_ae_lt_top_of_continuous hS₁ (fun Q _ hQ ↦ ?_) hα
     obtain ⟨g, -, hb, -, hnull, hpos⟩ := exists_symmetric_score_of_countable hS₁ Q (h Q hQ)
-    exact exists_continuous_of_continuous_uncurry hS₁ (continuous_of_discreteTopology) hb hnull
-      hpos
+    exact exists_continuous_pi_score_of_continuous_uncurry
+      (fun P hP ↦ have := hS₁ P hP; inferInstance) continuous_of_discreteTopology hb hnull hpos
 
 end Countable
 
