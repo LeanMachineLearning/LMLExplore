@@ -13,6 +13,7 @@ public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
 /-!
 # The optimal growth rate of e-variables against an i.i.d. null
@@ -624,11 +625,10 @@ lemma exists_isEVar_exp_and_sub_log_two_le_integral {S : Set (Measure Ω)}
     by_cases hω : ω ∈ A <;> simp [g, hω]
   refine ⟨g, hgm, ⟨_, hgC⟩, ?_, fun Q _ ↦ ?_⟩
   · simpa only [hexp] using isEVar_inv_two_add_inv_two_mul_indicator hS hA hP
-  have hgi : Integrable g Q :=
-    .of_bound hgm.aestronglyMeasurable _ (ae_of_all _ fun ω ↦ by simpa using hgC ω)
   have h := sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator Q hA t
   simp only [← hexp, ENNReal.log_ofReal_exp] at h
-  exact EReal.coe_le_coe_iff.1 (h.trans_eq (eintegral_eq_integral hgi))
+  exact EReal.coe_le_coe_iff.1
+    (h.trans_eq (eintegral_eq_integral (LMLExplore.integrable_of_abs_le hgm hgC Q)))
 
 end EVariable
 

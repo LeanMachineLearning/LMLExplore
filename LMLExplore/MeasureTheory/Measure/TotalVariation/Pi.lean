@@ -40,6 +40,9 @@ total variation converge to the `n`-fold product of `ν`.
 * `MeasureTheory.abs_integral_pi_div_sub_integral_pi_div_le`: the means of a function of `m`
   coordinates bounded by `C` under the `m`-fold products of two probability measures, divided by
   `m`, differ by at most `C` times the distance between the measures.
+* `MeasureTheory.lt_integral_pi_div_of_lt_of_etvDist_lt`: a function of `m` coordinates whose
+  normalized mean under `μ ^ m` exceeds `r'` has normalized mean above `r` under `ν ^ m` for every
+  `ν` near `μ` in total variation, through a third measure, at a distance fixed by `r' - r`.
 
 ## Implementation notes
 
@@ -143,5 +146,31 @@ theorem abs_integral_pi_div_sub_integral_pi_div_le {Y : Type*} {mY : MeasurableS
     exact mul_nonneg ((abs_nonneg _).trans (hC x)) tvDist_nonneg
   · rw [div_le_iff₀ hpos]
     linarith
+
+/-- **Normalized means on a ball in total variation.** Let `f` be a real function of `m`
+coordinates bounded in absolute value by `C`, whose mean under the `m`-fold product of a probability
+measure `μ`, divided by `m`, exceeds `r'`. If `μ` is within `ρ` of a measure `η` in total
+variation, and `C * (ρ + ρ') ≤ r' - r`, then for every probability measure `ν` within `ρ'` of `η`,
+the mean of `f` under the `m`-fold product of `ν`, divided by `m`, exceeds `r`. -/
+theorem lt_integral_pi_div_of_lt_of_etvDist_lt {Y : Type*} {mY : MeasurableSpace Y}
+    {μ ν η : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {m : ℕ}
+    {f : (Fin m → Y) → ℝ} (hfμ : AEStronglyMeasurable f (Measure.pi fun _ ↦ μ))
+    (hfν : AEStronglyMeasurable f (Measure.pi fun _ ↦ ν)) {C : ℝ} (hC : ∀ x, |f x| ≤ C)
+    {r r' ρ ρ' : ℝ} (hμη : etvDist μ η < ENNReal.ofReal ρ) (hνη : etvDist ν η < ENNReal.ofReal ρ')
+    (hr : C * (ρ + ρ') ≤ r' - r) (hμ : r' < (∫ x, f x ∂Measure.pi fun _ ↦ μ) / m) :
+    r < (∫ x, f x ∂Measure.pi fun _ ↦ ν) / m := by
+  obtain ⟨x⟩ := nonempty_of_isProbabilityMeasure (Measure.pi fun _ : Fin m ↦ μ)
+  have hρ : 0 ≤ ρ := ENNReal.ofReal_pos.1 (hμη.trans_le' zero_le) |>.le
+  have hρ' : 0 ≤ ρ' := ENNReal.ofReal_pos.1 (hνη.trans_le' zero_le) |>.le
+  -- the triangle inequality through `η`
+  have hd : etvDist μ ν < ENNReal.ofReal (ρ + ρ') :=
+    calc etvDist μ ν ≤ etvDist μ η + etvDist η ν := etvDist_triangle _ _ _
+    _ < ENNReal.ofReal ρ + ENNReal.ofReal ρ' := by
+      rw [etvDist_comm η]
+      exact ENNReal.add_lt_add hμη hνη
+    _ = ENNReal.ofReal (ρ + ρ') := (ENNReal.ofReal_add hρ hρ').symm
+  have htv : C * tvDist μ ν ≤ C * (ρ + ρ') :=
+    mul_le_mul_of_nonneg_left (ENNReal.toReal_lt_of_lt_ofReal hd).le ((abs_nonneg _).trans (hC x))
+  linarith [(abs_le.1 (abs_integral_pi_div_sub_integral_pi_div_le μ ν hfμ hfν hC)).2]
 
 end MeasureTheory

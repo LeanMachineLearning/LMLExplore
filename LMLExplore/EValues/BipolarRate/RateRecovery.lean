@@ -10,6 +10,7 @@ public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.EValues.BipolarRate.Semicontinuity
 import LMLExplore.EValues.BipolarRate.WeakSemicontinuity
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Separable
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 
@@ -29,8 +30,9 @@ no further condition on the null:
   space;
 * on a separable pseudo-metrizable space whose σ-algebra contains the open sets,
   `R ↦ klInf R S₁` is lower semicontinuous for the topology of weak convergence at every
-  probability measure of `𝒬`; this holds at every probability measure when the members of the null
-  form a weakly compact set. There the rate is `klInf Q S₁`
+  probability measure of `𝒬`; on such a space with its Borel σ-algebra, this holds at every
+  probability measure when the members of the null form a weakly compact set. There the rate is
+  `klInf Q S₁`
   (`ProbabilityTheory.bipolarRate_eq_klInf_of_lowerSemicontinuousAt`), so the e-process grows at
   the smallest relative entropy to the null.
 
@@ -40,14 +42,15 @@ no further condition on the null:
   the rate on every class separable in total variation.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt`: the same
   when `R ↦ klInf R S₁` is weakly lower semicontinuous at every alternative.
-* `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_isCompact`: the same on every class,
-  for a weakly compact null.
+* `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_isCompact`: on a separable
+  pseudo-metrizable space with its Borel σ-algebra, the same on every class, for a weakly compact
+  null.
 
 ## Implementation notes
 
 For a separable class, the expected logarithm of a bounded block bet of `m` observations, divided
 by `m`, moves by at most a constant times the total variation distance between two alternatives
-(`MeasureTheory.abs_integral_pi_div_sub_integral_pi_div_le`). The family is indexed by the
+(`MeasureTheory.lt_integral_pi_div_of_lt_of_etvDist_lt`). The family is indexed by the
 centers of a countable dense set, the radii `1 / (k + 1)` and the rational levels: for each, a bet
 whose normalized expected logarithm exceeds the level on the ball, if there is one. The bets that
 recover the rate at one alternative come from the countable case on its singleton.
@@ -57,10 +60,9 @@ Under weak lower semicontinuity, around each alternative and below each rational
 (`ProbabilityTheory.exists_forall_lt_klInf_of_lowerSemicontinuousAt`), and the weak topology is
 second countable, so countably many boxes of half width cover the alternatives above `c`. The
 event that the empirical averages of `n` observations lie in a box has probability at most
-`exp (- n c)` under the null (the Sanov-type bound
-`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`), and, by the weak law of large
-numbers, probability tending to one under the alternatives of the half box; the bet
-`1/2 + (1/2) exp (n c) 𝟙_A` of that event grows at the rate `c`.
+`exp (- n c)` under the null, and, by the weak law of large numbers, probability tending to one
+under the alternatives of the half box; the bet `1/2 + (1/2) exp (n c) 𝟙_A` of that event grows at
+the rate `c` (`ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`).
 
 The statements and proofs are adapted from `Ramdas2026Complete/Ram2026/Proposition3_25.lean` in the
 paper project `RemyDegenne/Ramdas2026Complete` at commit `2f4e03d`, rewritten on the API of
@@ -116,10 +118,11 @@ theorem exists_isEProcess_attainsBipolarRate_of_isTVSeparable
       simpa [Pi.one_def] using isEVar_one
         (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) 0)
   choose m g hb hgood using hex
-  refine exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable hS₁ (fun p ↦ (hb p).2.2)
-    (fun Q _ _ p ↦ ?_) fun Q _ hQ ↦ le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_
+  refine (exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ (fun p ↦ (hb p).2.2)
+    (fun Q _ _ p ↦ ?_) fun Q _ hQ ↦ le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_).imp
+    fun E ⟨hE, _, _, hatt, _⟩ ↦ ⟨hE, hatt⟩
   · obtain ⟨C, hC⟩ := (hb p).2.1
-    exact .of_bound (hb p).1.aestronglyMeasurable C (ae_of_all _ hC)
+    exact LMLExplore.integrable_of_abs_le (hb p).1 hC _
   -- Step 2: rational levels `x < r < r'` below the rate at `Q`, and a bet `g₁ j` of `len j`
   -- observations that beats `r'` at `Q`, from the countable class `{Q}`
   obtain ⟨r, hxr, hrΓ⟩ := EReal.exists_rat_btwn_of_lt hx
@@ -135,15 +138,10 @@ theorem exists_isEProcess_attainsBipolarRate_of_isTVSeparable
   -- variation; a radius `1 / (k + 1)` with `C * (2 / (k + 1)) < r' - r`
   obtain ⟨C, hC⟩ := hg₁b j
   set C' := max C 0
-  have hlip (Q' : Measure 𝓧) [IsProbabilityMeasure Q'] :
-      |(∫ x, g₁ j x ∂Measure.pi (fun _ : Fin (len j) ↦ Q)) / len j -
-        (∫ x, g₁ j x ∂Measure.pi (fun _ : Fin (len j) ↦ Q')) / len j| ≤ C' * tvDist Q Q' :=
-    abs_integral_pi_div_sub_integral_pi_div_le Q Q' (hg₁m j).aestronglyMeasurable
-      (hg₁m j).aestronglyMeasurable fun x ↦ (hC x).trans (le_max_left _ _)
   obtain ⟨k, hk⟩ := exists_nat_gt (2 * C' / (r' - r))
-  have hk' : C' * (2 * (1 / (k + 1))) < r' - r := by
+  have hk' : C' * (1 / (k + 1) + 1 / (k + 1)) < r' - r := by
     rw [div_lt_iff₀ (sub_pos.2 hrr'')] at hk
-    calc C' * (2 * (1 / (k + 1))) = 2 * C' / (k + 1) := by ring
+    calc C' * (1 / (k + 1) + 1 / (k + 1)) = 2 * C' / (k + 1) := by ring
     _ < r' - r := by
       rw [div_lt_iff₀ (by positivity)]
       nlinarith [le_max_right C 0]
@@ -151,22 +149,10 @@ theorem exists_isEProcess_attainsBipolarRate_of_isTVSeparable
     (ENNReal.ofReal_pos.2 (by positivity))
   -- Step 4: the bet `g₁ j` is good for the center `R`, the radius `1 / (k + 1)` and the level `r`,
   -- so the chosen bet of these parameters beats `r` at `Q`
-  have hgood_j : Good (⟨R, hRD⟩, k, r) (len j) (g₁ j) := by
-    intro Q' _ hQ' hQ'R
-    have hd : etvDist Q Q' < ENNReal.ofReal (2 * (1 / (k + 1))) := by
-      calc etvDist Q Q' ≤ etvDist Q R + etvDist R Q' := etvDist_triangle _ _ _
-      _ < ENNReal.ofReal (1 / (k + 1)) + ENNReal.ofReal (1 / (k + 1)) := by
-        rw [etvDist_comm R]
-        exact ENNReal.add_lt_add hQR hQ'R
-      _ = ENNReal.ofReal (2 * (1 / (k + 1))) := by
-        rw [← ENNReal.ofReal_add (by positivity) (by positivity), two_mul]
-    have htv : tvDist Q Q' < 2 * (1 / (k + 1)) := ENNReal.toReal_lt_of_lt_ofReal hd
-    have h1 := (abs_le.1 (hlip Q')).2
-    have h2 : C' * tvDist Q Q' ≤ C' * (2 * (1 / (k + 1))) :=
-      mul_le_mul_of_nonneg_left htv.le (le_max_right _ _)
-    -- read the level `r` off the parameters
-    simp only
-    linarith
+  have hgood_j : Good (⟨R, hRD⟩, k, r) (len j) (g₁ j) := fun Q' _ _ hQ'R ↦
+    lt_integral_pi_div_of_lt_of_etvDist_lt (hg₁m j).aestronglyMeasurable
+      (hg₁m j).aestronglyMeasurable (fun x ↦ (hC x).trans (le_max_left _ _)) hQR
+      hQ'R hk'.le hj
   have hr := hgood (⟨R, hRD⟩, k, r) ⟨len j, g₁ j, ⟨hg₁m j, hg₁b j, hg₁e j⟩, hgood_j⟩ Q hQ hQR
   exact hxr.le.trans ((EReal.coe_lt_coe_iff.2 hr).le.trans
     (le_iSup_of_le (⟨R, hRD⟩, k, r) le_rfl))
@@ -204,28 +190,18 @@ theorem exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt [Topologic
     fun Q hQ ↦ mem_nhdsWithin_of_mem_nhds ((hopen c Q).mem_nhds fun i ↦ by
       simpa using half_pos (hε c Q hQ))
   have : ∀ c, Countable (T c) := fun c ↦ (hTc c).to_subtype
-  -- Step 2: for a level `c`, a center `Q` and `n + 1` observations, the event `A` that the
-  -- empirical averages lie in the box of `Q` has null probability at most `exp (-(n + 1) c)`;
-  -- the bet `g` of that event
-  set A : (p : (c : ℚ) × T c × ℕ) → Set (Fin (p.2.2 + 1) → 𝓧) := fun p ↦
-    {x | ∀ i, |(∑ j, f p.1 p.2.1 i (x j)) / ((p.2.2 + 1 : ℕ) : ℝ) -
-      ∫ y, f p.1 p.2.1 i y ∂(p.2.1 : Measure 𝓧)| ≤ ε p.1 p.2.1}
-  have hA (p : (c : ℚ) × T c × ℕ) : MeasurableSet (A p) :=
-    measurableSet_setOf_forall_abs_sum_div_sub_le (fun i ↦ (f _ _ i).continuous.measurable) _ _ _
-  have hsan (p : (c : ℚ) × T c × ℕ) : ∀ μ ∈ sampleNull S₁ (p.2.2 + 1),
-      ENNReal.ofReal (Real.exp (((p.2.2 + 1 : ℕ) : ℝ) * p.1)) * μ (A p) ≤ 1 := by
-    refine forall_mem_sampleNull.2 fun P hP ↦ ?_
-    have := hS₁ P hP
-    exact ofReal_exp_mul_measure_pi_le_one_of_le_klInf (fun i ↦ (f _ _ i).continuous.measurable)
-      (fun i x ↦ by simpa [Real.norm_eq_abs] using (f _ _ i).norm_coe_le_norm x) hP
-      (fun R hR hRf ↦ (hbox p.1 p.2.1 (hTI p.1 p.2.1.property) ⟨R, hR⟩ hRf).le) _
-  choose g hgm hgb hge hgmean using fun p ↦ exists_isEVar_exp_and_sub_log_two_le_integral
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) _) (hA p)
-    (hsan p)
-  refine exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable hS₁ hge
-    (fun Q' _ _ p ↦ ?_) fun Q' hQ'P hQ' ↦ ?_
-  · obtain ⟨C, hC⟩ := hgb p
-    exact .of_bound (hgm p).aestronglyMeasurable C (ae_of_all _ hC)
+  -- Step 2: for a level `c` and a center `Q`, the bets `g ⟨c, Q⟩ n` on the event that the
+  -- empirical averages of `n + 1` observations lie in the box of `Q`
+  choose g hgm hgb hge hg using fun p : (c : ℚ) × T c ↦
+    exists_isEVar_exp_and_le_iSup_integral_div (fun i ↦ (f p.1 p.2 i).continuous.measurable)
+      (fun i x ↦ by simpa [Real.norm_eq_abs] using (f p.1 p.2 i).norm_coe_le_norm x) hS₁
+      (fun R hR hRf ↦ (hbox p.1 p.2 (hTI p.1 p.2.property) ⟨R, hR⟩ hRf).le)
+  refine (exists_isEProcess_attainsBipolarRate_of_le_iSup
+    (len := fun p : ((c : ℚ) × T c) × ℕ ↦ p.2 + 1) (g := fun p ↦ g p.1 p.2)
+    hS₁ (fun p ↦ hge p.1 p.2) (fun Q' _ _ p ↦ ?_)
+    fun Q' hQ'P hQ' ↦ ?_).imp fun E ⟨hE, _, _, hatt, _⟩ ↦ ⟨hE, hatt⟩
+  · obtain ⟨C, hC⟩ := hgb p.1 p.2
+    exact LMLExplore.integrable_of_abs_le (hgm p.1 p.2) hC _
   -- Step 3: at an alternative `Q'`, a rational level `c` below `klInf Q' S₁ = bipolarRate Q' S₁`,
   -- and a center `Q` whose box of half width contains `Q'`
   have hΓ : bipolarRate Q' S₁ = klInf Q' S₁ :=
@@ -233,35 +209,11 @@ theorem exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt [Topologic
   refine le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_
   rw [hΓ] at hx
   obtain ⟨c, hxc, hc⟩ := EReal.exists_rat_btwn_of_lt hx
+  -- `⟨Q', hQ'P⟩ ∈ I c` unfolds to the conjunction `Q' ∈ 𝒬 ∧ c < klInf Q' S₁`
   obtain ⟨Q, hQT, hQ'U⟩ := mem_iUnion₂.1 (hcover c (show ⟨Q', hQ'P⟩ ∈ I c from ⟨hQ', hc⟩))
-  -- Step 4: by the weak law of large numbers, `Q'` charges the events with probability tending to
-  -- `1`, so the bets of the center `Q` grow at least at the rate `c` under `Q'`
-  set q : ℕ → ℝ := fun n ↦ (Measure.pi fun _ : Fin (n + 1) ↦ Q').real (A ⟨c, ⟨Q, hQT⟩, n⟩)
-  set D := ∑ i, Var[f c Q i; Q'] / (ε c Q - ε c Q / 2) ^ 2
-  have hq (n : ℕ) : 1 - D / ((n + 1 : ℕ) : ℝ) ≤ q n :=
-    one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le (Q := Q')
-      (fun i ↦ .of_bound (f c Q i).continuous.measurable.aestronglyMeasurable ‖f c Q i‖
-        (ae_of_all _ (f c Q i).norm_coe_le_norm)) (half_lt_self (hε c Q (hTI c hQT)))
-      (fun i ↦ (hQ'U i).le) n.succ_ne_zero
-  have hqt : Tendsto q atTop (𝓝 1) := by
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le ?_ tendsto_const_nhds hq
-      fun n ↦ measureReal_le_one
-    simpa using ((tendsto_const_div_atTop_nhds_zero_nat D).comp (tendsto_add_atTop_nat 1)).const_sub
-      (1 : ℝ)
-  have hL : Tendsto (fun n : ℕ ↦ (c : ℝ) * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ)) atTop
-      (𝓝 (c : ℝ)) := by
-    simpa using (hqt.const_mul (c : ℝ)).sub
-      ((tendsto_const_div_atTop_nhds_zero_nat (Real.log 2)).comp (tendsto_add_atTop_nat 1))
-  have hle (n : ℕ) : (((c : ℝ) * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ) : ℝ) : EReal) ≤
-      ⨆ p : (c : ℚ) × T c × ℕ, (((∫ x, g p x ∂Measure.pi
-        (fun _ : Fin (p.2.2 + 1) ↦ Q')) / ((p.2.2 + 1 : ℕ) : ℝ) : ℝ) : EReal) := by
-    refine le_iSup_of_le ⟨c, ⟨Q, hQT⟩, n⟩ (EReal.coe_le_coe_iff.2 ?_)
-    have hN : (0 : ℝ) < ((n + 1 : ℕ) : ℝ) := by positivity
-    rw [le_div_iff₀ hN]
-    calc ((c : ℝ) * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ)) * ((n + 1 : ℕ) : ℝ)
-    _ = ((n + 1 : ℕ) : ℝ) * c * q n - Real.log 2 := by field_simp
-    _ ≤ _ := hgmean ⟨c, ⟨Q, hQT⟩, n⟩ (Measure.pi fun _ ↦ Q')
-  exact hxc.le.trans (le_of_tendsto' ((continuous_coe_real_ereal.tendsto _).comp hL) hle)
+  -- Step 4: the bets of the center `Q` grow at least at the rate `c` under `Q'`
+  exact hxc.le.trans ((hg ⟨c, ⟨Q, hQT⟩⟩ Q' (half_lt_self (hε c Q (hTI c hQT)))
+    fun i ↦ (hQ'U i).le).trans (iSup_le fun n ↦ le_iSup_of_le ⟨⟨c, ⟨Q, hQT⟩⟩, n⟩ le_rfl))
 
 /-- **Rate recovery against a weakly compact null** [Ram26, Proposition 3.25 (b)]. On a separable
 pseudo-metrizable space with its Borel σ-algebra, if the members of a null `S₁` of probability

@@ -86,9 +86,8 @@ first-order optimal at every alternative of the class at once.
 
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
-  every alternative of a class on which a countable family of block bets determines the rate.
-* `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable`: the same for
-  a family of block bets indexed by any countable type.
+  every alternative of a class on which a family of block bets, indexed by any countable type,
+  determines the rate.
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
@@ -276,7 +275,8 @@ private lemma ae_tendsto_log_timeMixture_familyBet_div (hS₁ : ∀ P ∈ S₁, 
 
 /-- **One e-process at the bipolar rate from a family of block bets** [EVR26, Note 55,
 Proposition 1, last sentence; Note 13]. Let `S₁` be a null of probability measures on any
-measurable space, and `g i` functions of blocks of `len i` observations, with `exp (g i)` an
+measurable space, and `g i`, for `i` in a countable type, functions of blocks of `len i`
+observations, with `exp (g i)` an
 e-variable for the `len i`-sample null, such that for every probability measure `Q` of a class
 `𝒬`, each `g i` is integrable under `Q ^ len i` and
 `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
@@ -292,8 +292,9 @@ The other inequality, `(∫ g i ∂Q ^ len i) / len i ≤ bipolarRate Q S₁`, h
 `len i ≥ 1` (`ProbabilityTheory.integral_div_le_bipolarRate`). Bounded measurable members, as in
 `ProbabilityTheory.exists_attainsBipolarRate_tfae`, are integrable. A member of no observation has
 the value `0` here (division by zero). -/
-theorem exists_isEProcess_attainsBipolarRate_of_le_iSup
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)}
+theorem exists_isEProcess_attainsBipolarRate_of_le_iSup {ι : Type*} [Countable ι] {len : ι → ℕ}
+    {g : (i : ι) → (Fin (len i) → 𝓧) → ℝ} (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    {𝒬 : Set (Measure 𝓧)}
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
     (hgi : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
       ∀ i, Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q))
@@ -307,46 +308,33 @@ theorem exists_isEProcess_attainsBipolarRate_of_le_iSup
         Tendsto (fun n : ℕ ↦
             (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
           atTop (𝓝 (bipolarRate Q S₁)) := by
-  have hG := isEVar_familyBet hS₁ hge
-  have hE := isEProcess_timeMixture hG
-  refine ⟨timeMixture (familyBet len g), hE, monotone_timeMixture _, isEVar_iSup_timeMixture hG,
-    ⟨fun Q _ hQ ↦ ae_tendsto_log_timeMixture_familyBet_div hS₁ hge Q (hgi Q hQ) (hsup Q hQ)⟩,
-    fun Q _ hQ ↦ ?_⟩
-  exact tendsto_of_le_liminf_of_limsup_le ((hsup Q hQ).trans (iSup_le fun i ↦
-    le_liminf_eintegral_log_timeMixture_familyBet Q i (hgi Q hQ i)))
-    (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)
-
-/-- **An e-process from a countable family of block bets.** For a null `S₁` of probability
-measures and functions `g i` of `len i` observations indexed by a countable type, with `exp (g i)`
-an e-variable for the `len i`-sample null, integrable under the alternatives, and
-`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i` at every probability measure `Q ∈ 𝒬`, some
-e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the bipolar rate
-on `𝒬`. -/
-theorem exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable {ι : Type*} [Countable ι]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {len : ι → ℕ}
-    {g : (i : ι) → (Fin (len i) → 𝓧) → ℝ}
-    (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
-    (hgi : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-      ∀ i, Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q))
-    (hsup : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-      bipolarRate Q S₁ ≤
-        ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)) :
-    ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
-      IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
-        AttainsBipolarRate E S₁ 𝒬 := by
   rcases isEmpty_or_nonempty ι with hι | hι
   · -- with no bet, `𝒬` has no probability measure, as the bipolar rate is nonnegative
-    refine ⟨timeMixture fun _ _ ↦ 0, isEProcess_timeMixture fun _ ↦ isEVar_zero,
-      ⟨fun Q _ hQ ↦ absurd (hsup Q hQ) ?_⟩⟩
-    rw [iSup_of_empty, not_le]
-    exact EReal.bot_lt_zero.trans_le (bipolarRate_nonneg Q fun P hP ↦ (hS₁ P hP).measure_univ.le)
+    have h𝒬 (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) : False := by
+      have h := hsup Q hQ
+      rw [iSup_of_empty] at h
+      exact (EReal.bot_lt_zero.trans_le
+        (bipolarRate_nonneg Q fun P hP ↦ (hS₁ P hP).measure_univ.le)).not_ge h
+    have hG (n : ℕ) : IsEVar (fun _ : Fin n → 𝓧 ↦ (0 : ℝ≥0∞)) (sampleNull S₁ n) := isEVar_zero
+    exact ⟨timeMixture fun _ _ ↦ 0, isEProcess_timeMixture hG, monotone_timeMixture _,
+      isEVar_iSup_timeMixture hG, ⟨fun Q _ hQ ↦ (h𝒬 Q hQ).elim⟩, fun Q _ hQ ↦ (h𝒬 Q hQ).elim⟩
+  -- reindex the family by `ℕ`
   obtain ⟨e, he⟩ := exists_surjective_nat ι
-  obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬)
-    (len := fun j ↦ len (e j)) (g := fun j ↦ g (e j)) hS₁ (fun j ↦ hge (e j))
-    (fun Q _ hQ j ↦ hgi Q hQ (e j)) fun Q _ hQ ↦ (hsup Q hQ).trans_eq
-      (he.iSup_comp fun i ↦ (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :
-        EReal)).symm
-  exact ⟨E, hE, hatt⟩
+  have hsup' (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) : bipolarRate Q S₁ ≤
+      ⨆ j, (((∫ x, g (e j) x ∂Measure.pi (fun _ : Fin (len (e j)) ↦ Q)) / len (e j) : ℝ) :
+        EReal) :=
+    (hsup Q hQ).trans_eq (he.iSup_comp fun i ↦
+      (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)).symm
+  have hge' (j : ℕ) := hge (e j)
+  have hG := isEVar_familyBet (len := fun j ↦ len (e j)) (g := fun j ↦ g (e j)) hS₁ hge'
+  have hE := isEProcess_timeMixture hG
+  refine ⟨timeMixture (familyBet (fun j ↦ len (e j)) fun j ↦ g (e j)), hE, monotone_timeMixture _,
+    isEVar_iSup_timeMixture hG, ⟨fun Q _ hQ ↦ ae_tendsto_log_timeMixture_familyBet_div hS₁ hge' Q
+      (fun j ↦ hgi Q hQ (e j)) (hsup' Q hQ)⟩, fun Q _ hQ ↦ ?_⟩
+  exact tendsto_of_le_liminf_of_limsup_le ((hsup' Q hQ).trans (iSup_le fun j ↦
+    le_liminf_eintegral_log_timeMixture_familyBet (len := fun j ↦ len (e j))
+      (g := fun j ↦ g (e j)) Q j (hgi Q hQ (e j))))
+    (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)
 
 /-! ### The tests at the rate -/
 
