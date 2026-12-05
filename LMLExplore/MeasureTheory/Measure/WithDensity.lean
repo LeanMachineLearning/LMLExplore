@@ -46,6 +46,13 @@ formula, where the normalizing constant is the marginal density of the data).
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
+* `MeasureTheory.MeasurePreserving.map_withDensity_comp`: the image under a measure-preserving
+  map `T` of the measure of density `f ∘ T` is the measure of density `f`, and
+  `MeasureTheory.MeasurePreserving.map_withDensity_of_involutive`: for an involution `T`, the
+  image of the measure of density `f` is the measure of density `f ∘ T`.
+* `MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two`: for a measure-preserving
+  involution `T`, the measure of density `(f + f ∘ T) / 2` is the average of the measure of density
+  `f` and its image under `T`.
 * `MeasureTheory.lintegral_mul_lintegral_withDensity_div`: normalizing an almost everywhere
   measurable density `f` by its integral `c`, assumed finite, the integral of `g` against the
   normalized measure, times `c`, is `∫⁻ f * g`. This holds also when `c = 0`.
@@ -190,5 +197,38 @@ theorem lintegral_mul_lintegral_withDensity_div (hf : AEMeasurable f μ)
     (h_fin.mono fun ω hω ↦ ENNReal.div_lt_top hω.ne hc), ← lintegral_const_mul' _ _ hf_fin]
   refine lintegral_congr fun ω ↦ ?_
   rw [Pi.mul_apply, ← mul_assoc, ENNReal.mul_div_cancel hc hf_fin]
+
+/-! ### Images under measure-preserving maps -/
+
+/-- The image under a measure-preserving map `T` from `μ` to `ν` of the measure of density `f ∘ T`
+with respect to `μ` is the measure of density `f` with respect to `ν`. -/
+theorem MeasurePreserving.map_withDensity_comp {β : Type*} {mβ : MeasurableSpace β}
+    {ν : Measure β} {T : Ω → β} (hT : MeasurePreserving T μ ν) {f : β → ℝ≥0∞}
+    (hf : Measurable f) :
+    (μ.withDensity fun ω ↦ f (T ω)).map T = ν.withDensity f := by
+  ext s hs
+  rw [Measure.map_apply hT.measurable hs, withDensity_apply _ (hT.measurable hs),
+    withDensity_apply _ hs]
+  exact hT.setLIntegral_comp_preimage hs hf
+
+/-- For a measure-preserving involution `T` of `μ`, the image under `T` of the measure of density
+`f` with respect to `μ` is the measure of density `f ∘ T`. -/
+theorem MeasurePreserving.map_withDensity_of_involutive {T : Ω → Ω}
+    (hT : MeasurePreserving T μ μ) (hTT : Involutive T) (hf : Measurable f) :
+    (μ.withDensity f).map T = μ.withDensity fun ω ↦ f (T ω) := by
+  have hfT : Measurable fun ω ↦ f (T ω) := hf.comp hT.measurable
+  simpa only [hTT _] using hT.map_withDensity_comp hfT
+
+/-- For a measure-preserving involution `T` of `μ`, the measure of density `(f + f ∘ T) / 2` with
+respect to `μ` is the average of `μ.withDensity f` and its image under `T`. -/
+theorem MeasurePreserving.withDensity_add_comp_div_two {T : Ω → Ω}
+    (hT : MeasurePreserving T μ μ) (hTT : Involutive T) (hf : Measurable f) :
+    μ.withDensity (fun ω ↦ (f ω + f (T ω)) / 2) =
+      (2⁻¹ : ℝ≥0∞) • (μ.withDensity f + (μ.withDensity f).map T) := by
+  have hfT : Measurable fun ω ↦ f (T ω) := hf.comp hT.measurable
+  rw [hT.map_withDensity_of_involutive hTT hf, ← withDensity_add_left hf,
+    ← withDensity_smul _ (hf.add hfT)]
+  congr 1 with ω
+  simp [div_eq_mul_inv, mul_comm]
 
 end MeasureTheory

@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Group.Action
 public import Mathlib.MeasureTheory.Group.LIntegral
 public import Mathlib.MeasureTheory.Measure.Prod
+public import Mathlib.MeasureTheory.Measure.WithDensity
 import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
@@ -38,8 +39,14 @@ e-variables for the invariant laws are described.
   integral of every measurable function [LRR26, Lemma 5.4].
 * `MeasureTheory.orbitAverage_smul`: for a right-invariant `η`, the orbit average is constant on
   the orbits, and `MeasureTheory.orbitAverage_orbitAverage`: averaging twice is averaging once.
+* `MeasureTheory.orbitAverage_mul_of_forall_smul_eq`: a factor constant on the orbits comes out of
+  the orbit average.
 * `MeasureTheory.orbitAverage_ite_div`: the orbit average of the ratio `f / orbitAverage η f`,
-  with `0 / 0 = 1`, is `1` where the orbit average of `f` is finite, and `0` elsewhere.
+  with `0 / 0 = 1`, is `1` where the orbit average of `f` is finite, and `0` elsewhere, and
+  `MeasureTheory.orbitAverage_div_orbitAverage`: with `a / 0 = ∞` for `a ≠ 0`, it is
+  `orbitAverage η f / orbitAverage η f`, at most `1`.
+* `MeasureTheory.ae_withDensity_orbitAverage_ne_zero`: for an invariant measure `μ`, the orbit
+  average of `f` is almost surely positive under `μ.withDensity f`.
 * `MeasureTheory.lintegral_map_smul_const`: the orbit average at `x` is the integral against the
   image `η.map (· • x)` of `η` on the orbit of `x`, an invariant measure when `η` is
   left-invariant (`MeasureTheory.smulInvariantMeasure_map_smul_const`).
@@ -111,6 +118,15 @@ theorem Measurable.orbitAverage [MeasurableSMul₂ G α] [SFinite η] (hf : Meas
   Measurable.lintegral_prod_right' (f := fun p : α × G ↦ f (p.2 • p.1))
     (hf.comp (measurable_smul.comp measurable_swap))
 
+/-- **A factor constant on the orbits comes out of the orbit average**: for `c` with
+`c (g • x) = c x`, the orbit average of `f * c` is `orbitAverage η f * c`. -/
+theorem orbitAverage_mul_of_forall_smul_eq [MeasurableSMul G α] {c : α → ℝ≥0∞}
+    (hf : Measurable f) (hc : ∀ (g : G) x, c (g • x) = c x) :
+    orbitAverage η (fun x ↦ f x * c x) = fun x ↦ orbitAverage η f x * c x := by
+  ext x
+  simp_rw [orbitAverage_apply, hc]
+  exact lintegral_mul_const _ (hf.comp (measurable_smul_const x))
+
 /-- The orbit average at `x` is the integral against the image of `η` on the orbit of `x`. -/
 theorem lintegral_map_smul_const [MeasurableSMul G α] (hf : Measurable f) (x : α) :
     ∫⁻ y, f y ∂(η.map (· • x)) = orbitAverage η f x :=
@@ -178,6 +194,41 @@ theorem orbitAverage_ite_div [MeasurableSpace α] [MeasurableSMul G α] [IsMulRi
   by_cases htop : orbitAverage η f x = ∞
   · simp [htop]
   · simp [htop, ENNReal.div_self h0 htop]
+
+/-- **The orbit average of a ratio to the orbit average**: for a right-invariant `η`, the ratio
+`f / orbitAverage η f`, with `a / 0 = ∞` for `a ≠ 0` and `0 / 0 = 0`, has orbit average
+`orbitAverage η f / orbitAverage η f`: `1` where the orbit average of `f` is positive and finite,
+and `0` elsewhere. -/
+theorem orbitAverage_div_orbitAverage [MeasurableSpace α] [MeasurableSMul G α]
+    [IsMulRightInvariant η] (hf : Measurable f) :
+    orbitAverage η (fun x ↦ f x / orbitAverage η f x) =
+      fun x ↦ orbitAverage η f x / orbitAverage η f x := by
+  simp_rw [div_eq_mul_inv]
+  exact orbitAverage_mul_of_forall_smul_eq hf fun g x ↦ by rw [orbitAverage_smul]
+
+/-- **The orbit average is positive under the measure of density `f`**: for a right-invariant
+s-finite `η ≠ 0` and an invariant s-finite measure `μ`, the orbit average of a measurable `f` is
+positive almost surely under `μ.withDensity f`. -/
+theorem ae_withDensity_orbitAverage_ne_zero [MeasurableSpace α] [MeasurableSMul₂ G α]
+    [IsMulRightInvariant η] [SFinite η] [NeZero η] {μ : Measure α} [SFinite μ]
+    [SMulInvariantMeasure G α μ] (hf : Measurable f) :
+    ∀ᵐ x ∂μ.withDensity f, orbitAverage η f x ≠ 0 := by
+  -- the indicator `c` of the event `{orbitAverage η f = 0}` is constant on the orbits
+  set c := {x | orbitAverage η f x = 0}.indicator (1 : α → ℝ≥0∞) with hc_def
+  have hc : ∀ (g : G) x, c (g • x) = c x := fun g x ↦ by simp [hc_def, indicator_apply]
+  have hfc : Measurable fun x ↦ f x * c x := hf.mul <| measurable_one.indicator <|
+    measurableSet_eq_fun (Measurable.orbitAverage hf) measurable_const
+  -- so `η univ * ∫⁻ f * c ∂μ = ∫⁻ orbitAverage η f * c ∂μ = 0`
+  have h0 : ∫⁻ x, f x * c x ∂μ = 0 := by
+    have hz : ∀ x, orbitAverage η f x * c x = 0 := fun x ↦ by
+      by_cases hx : orbitAverage η f x = 0 <;> simp [hc_def, hx]
+    have h := lintegral_orbitAverage (η := η) (μ := μ) hfc
+    rw [orbitAverage_mul_of_forall_smul_eq hf hc] at h
+    simp only [hz, lintegral_zero] at h
+    exact (mul_eq_zero.1 h.symm).resolve_left (measure_univ_ne_zero.2 (NeZero.ne η))
+  rw [ae_withDensity_iff hf]
+  filter_upwards [(lintegral_eq_zero_iff hfc).1 h0] with x hx hfx h
+  simp [hc_def, h, hfx] at hx
 
 variable [MeasurableSpace α]
 
