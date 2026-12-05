@@ -7,8 +7,10 @@ module
 
 public import Mathlib.MeasureTheory.Measure.WithDensity
 
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+
 /-!
-# Comparing densities on a sub-σ-algebra
+# Measures with density: comparisons on a sub-σ-algebra and normalization
 
 For a sub-σ-algebra `m` and two densities `f g : Ω → ℝ≥0∞`, the inequality
 `∫⁻ ω in s, f ω ∂μ ≤ ∫⁻ ω in s, g ω ∂μ` for every `m`-measurable `s` says that `f` is at most `g`
@@ -18,6 +20,11 @@ two measures with densities to `m`, and it extends from indicators to every `m`-
 `Y : Ω → ℝ≥0∞`: `∫⁻ Y * f ≤ ∫⁻ Y * g`. This is how a known factor is pulled out of a conditional
 expectation in `ℝ≥0∞`, the step behind every bound on a product of a predictable factor and a
 conditionally bounded increment.
+
+The file also collects integration identities against measures with density: exchanging the
+density and the integrand, inverting a density, and normalizing a density by its integral when
+that integral is finite, which holds whether or not that integral vanishes (the form of Bayes'
+formula, where the normalizing constant is the marginal density of the data).
 
 ## Main statements
 
@@ -37,6 +44,15 @@ conditionally bounded increment.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
+* `MeasureTheory.lintegral_mul_lintegral_withDensity_div`: normalizing an almost everywhere
+  measurable density `f` by its integral `c`, assumed finite, the integral of `g` against the
+  normalized measure, times `c`, is `∫⁻ f * g`. This holds also when `c = 0`.
+
+## Implementation notes
+
+`MeasureTheory.lintegral_mul_lintegral_withDensity_div` is adapted from
+`Grunwald2024Safe/ForLMLExplore/Probability/Kernel/Posterior.lean` in
+`RemyDegenne/Grunwald2024Safe` at commit `046a93988376a4016d41d3884eb620bd6a1cb1e5`.
 -/
 
 public section
@@ -151,5 +167,22 @@ theorem withDensity_inv_div (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, 
   · simp [h₀]
   rw [indicator_of_mem h₀, Pi.mul_apply, ENNReal.inv_div (.inr hω.ne) (.inr h₀),
     ENNReal.mul_div_cancel h₀ hω.ne]
+
+/-- Normalizing an almost everywhere measurable density `f` with finite integral
+`c = ∫⁻ f ∂μ` by `c`, the integral of `g` against the normalized measure `μ.withDensity (f / c)`,
+multiplied by `c`, is the integral of `f * g`. This holds also when `c = 0`, where both sides
+vanish. -/
+theorem lintegral_mul_lintegral_withDensity_div (hf : AEMeasurable f μ)
+    (hf_fin : ∫⁻ ω, f ω ∂μ ≠ ∞) :
+    (∫⁻ ω, f ω ∂μ) * ∫⁻ ω, g ω ∂(μ.withDensity fun ω ↦ f ω / ∫⁻ ω', f ω' ∂μ) =
+      ∫⁻ ω, f ω * g ω ∂μ := by
+  set c := ∫⁻ ω, f ω ∂μ
+  rcases eq_or_ne c 0 with hc | hc
+  · rw [hc, zero_mul, lintegral_mul_eq_zero_of_lintegral_eq_zero hf hc]
+  have h_fin : ∀ᵐ ω ∂μ, f ω < ∞ := ae_lt_top' hf hf_fin
+  rw [lintegral_withDensity_eq_lintegral_mul_non_measurable₀ _ (hf.div_const c)
+    (h_fin.mono fun ω hω ↦ ENNReal.div_lt_top hω.ne hc), ← lintegral_const_mul' _ _ hf_fin]
+  refine lintegral_congr fun ω ↦ ?_
+  rw [Pi.mul_apply, ← mul_assoc, ENNReal.mul_div_cancel hc hf_fin]
 
 end MeasureTheory
