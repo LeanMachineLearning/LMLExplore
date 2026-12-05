@@ -37,7 +37,8 @@ The statements are adapted from
 `Grunwald2024Safe/ForLMLExplore/EValues/Numeraire/MonotoneLikelihoodRatio.lean` in
 `RemyDegenne/Grunwald2024Safe` at commit `e8c8a9c4eb2b`, which assumes every `P_i` to be a
 probability measure and `μ` to be σ-finite. The exponential-family case is
-`ProbabilityTheory.isNumeraire_expFamily_image`, proved there through the convexity of the
+`ProbabilityTheory.isNumeraire_expFamily_image` (in
+`LMLExplore.EValues.Numeraire.ExponentialFamily`), proved through the convexity of the
 log-partition function.
 
 ## References

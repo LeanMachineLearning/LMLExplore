@@ -15,12 +15,13 @@ import LMLExplore.Algebra.Order.Ring.Canonical
 # Monotone likelihood ratios and stochastic dominance
 
 A family of densities `p i`, `i : ι`, with respect to a measure `μ` has a *monotone likelihood
-ratio* in a statistic `t : 𝓨 → α` if, for `i < j`, the likelihood ratio `p j / p i` is a
-nondecreasing function of `t`. It is written in the cross-product form
-`p j y * p i y' ≤ p j y' * p i y` whenever `t y ≤ t y'`, which needs no division.
+ratio* in a statistic `t : 𝓨 → α` if, for `i < j`, the cross-product inequality
+`p j y * p i y' ≤ p j y' * p i y` holds whenever `t y ≤ t y'`. Where `p i` is positive and finite,
+this says that the likelihood ratio `p j / p i` is a nondecreasing function of `t`
+(`ProbabilityTheory.HasMonotoneLikelihoodRatio.monovary_div`).
 
 The main consequence is stochastic dominance: if `μ.withDensity p` and `μ.withDensity q` are
-probability measures and the likelihood ratio `q / p` is nondecreasing in `t`, the expectation of
+probability measures and `q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`, the expectation of
 a measurable function `f` that varies monotonically with `t` (`Monovary f t`) is larger under
 `μ.withDensity q`, for `f` with values in `[0, ∞]` and, with the extended integral, in
 `[-∞, ∞]`. The statistic `t` need not be measurable.
@@ -33,7 +34,7 @@ a measurable function `f` that varies monotonically with `t` (`Monovary f t`) is
 ## Main statements
 
 * `ProbabilityTheory.lintegral_mul_mul_lintegral_le_of_monovary`: for densities `p` and `q` of any
-  masses whose likelihood ratio `q / p` is nondecreasing in `t`, and `f` varying monotonically
+  masses with `q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`, and `f` varying monotonically
   with `t`, `(∫⁻ p f) (∫⁻ q) ≤ (∫⁻ q f) (∫⁻ p)`.
 * `ProbabilityTheory.lintegral_withDensity_le_of_monovary`,
   `ProbabilityTheory.lintegral_withDensity_le_of_antivary`,
@@ -42,8 +43,8 @@ a measurable function `f` that varies monotonically with `t` (`Monovary f t`) is
   `[0, ∞]` that vary monotonically or oppositely with `t`, and for functions with values in
   `[-∞, ∞]` that vary monotonically with `t`.
 * `ProbabilityTheory.HasMonotoneLikelihoodRatio.mul_le_mul`: under a monotone likelihood ratio,
-  the likelihood ratio of `p j` to `p i` is nondecreasing in `t` for all `i ≤ j`, the hypothesis of
-  the statements above.
+  the cross-product inequality `p j y * p i y' ≤ p j y' * p i y`, whenever `t y ≤ t y'`, holds for
+  all `i ≤ j`; it is the hypothesis of the statements above.
 * `ProbabilityTheory.HasMonotoneLikelihoodRatio.monovary_div`: the likelihood ratio `p j / p i`,
   `i ≤ j`, varies monotonically with `t` where `p i` is positive and finite.
 * `ProbabilityTheory.hasMonotoneLikelihoodRatio_ofReal_exp`: the densities
@@ -79,8 +80,8 @@ section TwoDensities
 
 variable [LinearOrder α] {p q : 𝓨 → ℝ≥0∞} {t : 𝓨 → α}
 
-/-- The pointwise inequality behind stochastic dominance: if the likelihood ratio `q / p` is
-nondecreasing in `t` and `f` varies monotonically with `t`, then
+/-- The pointwise inequality behind stochastic dominance: if `q y * p y' ≤ q y' * p y` whenever
+`t y ≤ t y'` and `f` varies monotonically with `t`, then
 `p y' f y' q y + p y f y q y' ≤ q y' f y' p y + q y f y p y'`. -/
 private lemma mul_add_mul_le_of_monovary
     (hpq : ∀ ⦃y y'⦄, t y ≤ t y' → q y * p y' ≤ q y' * p y) {f : 𝓨 → ℝ≥0∞} (hf : Monovary f t)
@@ -121,8 +122,8 @@ private lemma lintegral_lintegral_mul_add_mul (hp : AEMeasurable p μ) (hq : AEM
   _ = 2 * ((∫⁻ y, p y * f y ∂μ) * ∫⁻ y, q y ∂μ) := by ring
 
 /-- **Stochastic dominance under a monotone likelihood ratio**, for two densities `p` and `q` with
-respect to `μ` and any masses: if the likelihood ratio `q / p` is nondecreasing in `t`, written
-`q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`, and `f` varies monotonically with `t`, then
+respect to `μ` and any masses: if `q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`, and `f` varies
+monotonically with `t`, then
 `(∫⁻ p f) (∫⁻ q) ≤ (∫⁻ q f) (∫⁻ p)`. -/
 theorem lintegral_mul_mul_lintegral_le_of_monovary (hp : AEMeasurable p μ) (hq : AEMeasurable q μ)
     (hpq : ∀ ⦃y y'⦄, t y ≤ t y' → q y * p y' ≤ q y' * p y) {f : 𝓨 → ℝ≥0∞}
@@ -138,8 +139,8 @@ theorem lintegral_mul_mul_lintegral_le_of_monovary (hp : AEMeasurable p μ) (hq 
 variable [IsProbabilityMeasure (μ.withDensity p)] [IsProbabilityMeasure (μ.withDensity q)]
 
 /-- **Stochastic dominance under a monotone likelihood ratio** [GdHK24, proof of Proposition 3].
-Let `μ.withDensity p` and `μ.withDensity q` be probability measures whose likelihood ratio `q / p`
-is nondecreasing in `t`, written `q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`. The expectation
+Let `μ.withDensity p` and `μ.withDensity q` be probability measures with
+`q y * p y' ≤ q y' * p y` whenever `t y ≤ t y'`. The expectation
 of a measurable `f` with values in `[0, ∞]` that varies monotonically with `t` is at least as large
 under `μ.withDensity q` as under `μ.withDensity p`. -/
 theorem lintegral_withDensity_le_of_monovary (hp : AEMeasurable p μ) (hq : AEMeasurable q μ)
@@ -161,7 +162,7 @@ theorem lintegral_withDensity_le_of_antivary (hp : AEMeasurable p μ) (hq : AEMe
     (hpq : ∀ ⦃y y'⦄, t y ≤ t y' → q y * p y' ≤ q y' * p y) {f : 𝓨 → ℝ≥0∞}
     (hf_meas : AEMeasurable f μ) (hf : Antivary f t) :
     ∫⁻ y, f y ∂μ.withDensity q ≤ ∫⁻ y, f y ∂μ.withDensity p :=
-  -- The likelihood ratio `p / q` is nondecreasing in the reversed statistic `toDual ∘ t`.
+  -- The cross-product hypothesis holds for `q` and `p` in the reversed statistic `toDual ∘ t`.
   lintegral_withDensity_le_of_monovary (t := OrderDual.toDual ∘ t) hq hp
     (fun y y' h ↦ by
       rw [mul_comm (p y), mul_comm (p y')]
@@ -190,8 +191,9 @@ end TwoDensities
 /-! ### Families with a monotone likelihood ratio -/
 
 /-- A family of densities `p i`, `i : ι`, has a *monotone likelihood ratio* in the statistic `t`
-if, for `i < j`, the likelihood ratio `p j / p i` is a nondecreasing function of `t`. It is written
-without divisions: `p j y * p i y' ≤ p j y' * p i y` whenever `t y ≤ t y'`. -/
+if, for `i < j`, `p j y * p i y' ≤ p j y' * p i y` whenever `t y ≤ t y'`. Where `p i` is positive
+and finite, this means that the likelihood ratio `p j / p i` is a nondecreasing function of `t`
+(see `HasMonotoneLikelihoodRatio.monovary_div`). -/
 def HasMonotoneLikelihoodRatio [Preorder ι] [Preorder α] (p : ι → 𝓨 → ℝ≥0∞) (t : 𝓨 → α) :
     Prop :=
   ∀ ⦃i j⦄, i < j → ∀ ⦃y y'⦄, t y ≤ t y' → p j y * p i y' ≤ p j y' * p i y
@@ -207,8 +209,8 @@ namespace HasMonotoneLikelihoodRatio
 
 variable {p : ι → 𝓨 → ℝ≥0∞} {t : 𝓨 → α} {i j : ι}
 
-/-- Under a monotone likelihood ratio, the likelihood ratio `p j / p i` is nondecreasing in `t`
-for all `i ≤ j`, including `i = j`: `p j y * p i y' ≤ p j y' * p i y` whenever `t y ≤ t y'`. -/
+/-- Under a monotone likelihood ratio, for all `i ≤ j`, including `i = j`,
+`p j y * p i y' ≤ p j y' * p i y` whenever `t y ≤ t y'`. -/
 protected theorem mul_le_mul [PartialOrder ι] [Preorder α] (h : HasMonotoneLikelihoodRatio p t)
     (hij : i ≤ j) {y y' : 𝓨} (hyy' : t y ≤ t y') : p j y * p i y' ≤ p j y' * p i y := by
   rcases hij.lt_or_eq with hij | rfl
@@ -224,17 +226,13 @@ theorem comp_strictMono [Preorder ι] [Preorder ι'] [Preorder α]
 
 /-- Under a monotone likelihood ratio, the likelihood ratio `p j / p i`, `i ≤ j`, varies
 monotonically with `t` where `p i` is positive and finite. -/
-theorem monovary_div [PartialOrder ι] [LinearOrder α] (h : HasMonotoneLikelihoodRatio p t)
+theorem monovary_div [PartialOrder ι] [Preorder α] (h : HasMonotoneLikelihoodRatio p t)
     (hij : i ≤ j) (hp_zero : ∀ y, p i y ≠ 0) (hp_top : ∀ y, p i y ≠ ∞) :
     Monovary (fun y ↦ p j y / p i y) t := fun y y' hyy' ↦ by
-  -- Divide `p j y * p i y' ≤ p j y' * p i y` by `p i y * p i y'`.
-  calc p j y / p i y = p j y * p i y' * ((p i y)⁻¹ * (p i y')⁻¹) := by
-        rw [div_eq_mul_inv, mul_comm (p i y)⁻¹, ← mul_assoc, mul_assoc (p j y),
-          ENNReal.mul_inv_cancel (hp_zero y') (hp_top y'), mul_one]
-  _ ≤ p j y' * p i y * ((p i y)⁻¹ * (p i y')⁻¹) := by gcongr ?_ * _; exact h.mul_le_mul hij hyy'.le
-  _ = p j y' / p i y' := by
-        rw [div_eq_mul_inv, ← mul_assoc, mul_assoc (p j y'),
-          ENNReal.mul_inv_cancel (hp_zero y) (hp_top y), mul_one]
+  -- Clear the denominators `p i y` and `p i y'`.
+  rw [ENNReal.div_le_iff (hp_zero y) (hp_top y), ← ENNReal.mul_div_right_comm,
+    ENNReal.le_div_iff_mul_le (.inl (hp_zero y')) (.inl (hp_top y'))]
+  exact h.mul_le_mul hij hyy'.le
 
 end HasMonotoneLikelihoodRatio
 
