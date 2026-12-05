@@ -21,9 +21,10 @@ and, as alternatives, the probability measures that are not point masses [Ram26,
 * Two observations do: the event `{y | y 0 ≠ y 1}` that they differ has probability `0` under
   every point mass and positive probability under every alternative
   (`MeasureTheory.Measure.pi_setOf_ne_ne_zero_iff`). By the finite-block
-  characterization of power-one testing
-  (`ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`), for every level `α ≠ 0` some
-  level-`α` sequential test is finite almost surely under the i.i.d. law of every alternative.
+  characterization of power-one testing, applied to this one event
+  (`ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero`), for every level
+  `α ≠ 0` some level-`α` sequential test is finite almost surely under the i.i.d. law of every
+  alternative.
 
 ## Main statements
 
@@ -65,10 +66,10 @@ theorem lintegral_le_of_isTest_range_dirac {φ : 𝓧 → ℝ≥0∞} {α : ℝ�
     _ = α * Q univ := lintegral_const α
     _ ≤ α := mul_le_of_le_one_right' prob_le_one
 
-/-- **Power one against the laws that are not point masses** [Ram26, Example 3.11]. On a space
-with measurable diagonal, for every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null of
-the point masses is finite almost surely under the i.i.d. law of every probability measure that is
-not a point mass. -/
+/-- **Power one against the laws that are not point masses** (part of [Ram26, Example 3.11]). On
+a space with measurable diagonal, for every `α ≠ 0`, some level-`α` sequential test for the i.i.d.
+null of the point masses is finite almost surely under the i.i.d. law of every probability measure
+that is not a point mass. -/
 theorem exists_isLevelStoppingTime_ae_lt_top_of_ne_dirac [MeasurableEq 𝓧] {α : ℝ≥0∞}
     (hα : α ≠ 0) :
     ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
@@ -78,22 +79,13 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_ne_dirac [MeasurableEq 𝓧] {α
   have hS₁ : ∀ P ∈ range (Measure.dirac : 𝓧 → Measure 𝓧), IsProbabilityMeasure P := by
     rintro _ ⟨x, rfl⟩
     infer_instance
-  have hB : MeasurableSet {y : Fin 2 → 𝓧 | y 0 ≠ y 1} :=
+  -- the event `{y | y 0 ≠ y 1}` of two observations is null for the point masses and charged by
+  -- every other law
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero hS₁
     (measurableSet_eq_fun (measurable_pi_apply 0) (measurable_pi_apply 1)).compl
-  -- the event `{y | y 0 ≠ y 1}` of two observations, null for the point masses, is a certificate
-  -- of every other law
-  have hnull : ⨆ P ∈ range (Measure.dirac : 𝓧 → Measure 𝓧),
-      Measure.pi (fun _ : Fin 2 ↦ P) {y | y 0 ≠ y 1} = 0 := by
-    refine ENNReal.iSup_eq_zero.2 fun P ↦ ENNReal.iSup_eq_zero.2 ?_
-    rintro ⟨x, rfl⟩
-    exact not_not.1 fun h ↦ (Measure.pi_setOf_ne_ne_zero_iff _).1 h x rfl
-  have h52 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁
-    {Q | ∀ x, Q ≠ Measure.dirac x}).out 5 2
-  obtain ⟨τ, hτ, hτQ⟩ := h52.1 ⟨fun _ ↦ 2, fun _ ↦ {y | y 0 ≠ y 1}, fun _ ↦ hB, fun Q _ hQ ↦
-    ⟨0, by
-      beta_reduce
-      rw [hnull]
-      exact pos_iff_ne_zero.2 ((Measure.pi_setOf_ne_ne_zero_iff Q).2 (mem_ofPred.1 hQ))⟩⟩ α hα
-  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (mem_ofPred.2 hQ)⟩
+    (by
+      rintro _ ⟨x, rfl⟩
+      exact not_not.1 fun h ↦ (Measure.pi_setOf_ne_ne_zero_iff _).1 h x rfl) hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q ((Measure.pi_setOf_ne_ne_zero_iff Q).2 hQ)⟩
 
 end ProbabilityTheory
