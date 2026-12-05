@@ -10,7 +10,6 @@ public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import LMLExplore.Probability.Independence.Integration
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
-public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
 import LMLExplore.MeasureTheory.Integral.EReal
 
 /-!
@@ -54,9 +53,6 @@ e-variables are `ℝ≥0∞`-valued.
   e-variable for `{P}`.
 * `ProbabilityTheory.IsEVar.ofReal_one_sub_mul_add_ofReal`: for `ε ∈ [0, 1]`, the mixture
   `(1 - ε) E + ε` of an e-variable with the constant `1` is an e-variable.
-* `ProbabilityTheory.IsEVar.ofReal_exp_truncLog`: the exponential of the truncated logarithm
-  `ENNReal.truncLog c ((1 - ε) E + ε)` of the mixture of an e-variable with the constant `1` is an
-  e-variable.
 * `ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`: an expected
   logarithm `∫ᵉ log E ∂Q > c` of an e-variable is beaten by the mean of a bounded measurable `f`
   with `exp f` an e-variable.
@@ -215,18 +211,6 @@ theorem IsEVar.ofReal_one_sub_mul_add_ofReal (hS : ∀ P ∈ S, P univ ≤ 1) (h
   ext x
   simp
 
-/-- **Truncated logarithms of a mixture.** For a null of measures of mass at most one, an
-e-variable `E`, `ε ∈ (0, 1]` and a level `c`, the exponential of the logarithm, truncated above at
-`c`, of the mixture `(1 - ε) E + ε` is an e-variable. -/
-theorem IsEVar.ofReal_exp_truncLog (hS : ∀ P ∈ S, P univ ≤ 1) (hE : IsEVar E S) {ε : ℝ}
-    (hε0 : 0 < ε) (hε1 : ε ≤ 1) (c : ℝ) :
-    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp
-      (ENNReal.truncLog c (ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε)))) S :=
-  (hE.ofReal_one_sub_mul_add_ofReal hS hε0.le hε1).mono
-    (ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp ((ENNReal.measurable_truncLog c).comp
-      ((measurable_const.mul hE.measurable).add measurable_const))))
-    fun x ↦ ENNReal.ofReal_exp_truncLog_le (by simp [hε0])
-
 /-- **Bounded logarithms of e-variables.** If an e-variable `E` for a null of measures of mass at
 most one has expected logarithm larger than `c` under a probability measure `Q`, then some bounded
 measurable `f`, with `exp f` an e-variable for the null, has mean larger than `c` under `Q`: the
@@ -248,10 +232,14 @@ theorem IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log (Q : Measure Ω)
   -- the logarithm of the mixture `(1 - ε) E + ε`, truncated at a large level `k`
   obtain ⟨k, hk⟩ := exists_lt_integral_truncLog_of_lt_eintegral_log hE.measurable hε0 hε1
     (by rwa [hlogε, sub_sub_cancel])
-  exact ⟨_, _, (ENNReal.measurable_truncLog _).comp
+  refine ⟨_, _, (ENNReal.measurable_truncLog _).comp
       ((measurable_const.mul hE.measurable).add measurable_const),
-    fun x ↦ ENNReal.abs_truncLog_le hε0 le_add_self,
-    fun P hP ↦ (hE.ofReal_exp_truncLog hS hε0 hε1.le k).lintegral_le_one hP, hk⟩
+    fun x ↦ ENNReal.abs_truncLog_le hε0 le_add_self, fun P hP ↦ ?_, hk⟩
+  calc ∫⁻ x, ENNReal.ofReal (Real.exp
+        (ENNReal.truncLog k (ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε))) ∂P
+  _ ≤ ∫⁻ x, ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε ∂P :=
+    lintegral_mono fun x ↦ ENNReal.ofReal_exp_truncLog_le (by simp [hε0])
+  _ ≤ 1 := (hE.ofReal_one_sub_mul_add_ofReal hS hε0.le hε1.le).lintegral_le_one hP
 
 /-! ### E-variables and null sets -/
 
