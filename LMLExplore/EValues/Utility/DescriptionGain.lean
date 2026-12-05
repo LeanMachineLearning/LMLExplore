@@ -468,10 +468,10 @@ private lemma descriptionGain_le_of_forall_mix_le [SigmaFinite μ] [IsFiniteMeas
   have hRn_dens : ∫ᵉ ω, ENNReal.log (Rn.rnDeriv μ ω / q ω) ∂P
       = ∫ᵉ ω, ENNReal.log ((s * q₀ ω + ((1 - s : ℝ≥0) : ℝ≥0∞) * (Qs n).rnDeriv μ ω) / q ω) ∂P := by
     refine eintegral_congr_ae ?_
-    filter_upwards [hPμ.ae_le
-      (Measure.rnDeriv_smul_add_smul (μ := Q₀) (ν := Qs n) (ξ := μ) s (1 - s))] with ω h
-    rw [hsmul, h]
-    simp only [Pi.add_apply, Pi.smul_apply, ENNReal.smul_def, smul_eq_mul, q₀]
+    filter_upwards [hPμ.ae_le (Measure.rnDeriv_smul_add_smul (μ := Q₀) (ν := Qs n) (ξ := μ)
+      ENNReal.coe_ne_top ENNReal.coe_ne_top)] with ω h
+    rw [h]
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, q₀]
   have hgain : (S' : EReal) < descriptionGain μ P Q Rn := by
     rw [descriptionGain_eq_sub hRn_fin, hRn_dens]
     calc (S' : EReal) < ((s * g₀ + (1 - s) * (a + mR) - η : ℝ) : EReal)

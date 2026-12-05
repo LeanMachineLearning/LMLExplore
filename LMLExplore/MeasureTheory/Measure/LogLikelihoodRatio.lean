@@ -5,12 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import TauCeti.InformationTheory.KullbackLeibler.ChangeOfReference
 
 /-!
-# The mean of the absolute value of a log-likelihood ratio, and a change of reference
+# Log-likelihood ratios: mean absolute value, extended logarithm and change of reference
 
 For a σ-finite `μ` and a finite `ν` with `μ ≪ ν` and `llr μ ν` integrable under `μ`, the mean
 under `μ` of `|llr μ ν|` is at most the mean of `llr μ ν` plus twice the mass of `ν`: the
@@ -19,6 +20,10 @@ mean at most the mass of `ν`. For probability measures, the mean of `|llr μ ν
 `(klDiv μ ν).toReal + 2`: a bound on the relative entropy controls the whole log-likelihood
 ratio in `L¹`, not only its mean.
 
+For `μ ≪ ν`, the log-likelihood ratio, as an extended real, is `μ`-almost everywhere the extended
+logarithm `ENNReal.log` of the Radon-Nikodym derivative, which is how expected logarithms of
+likelihood ratios are written in the theory of e-values.
+
 Against a measure `ν.withDensity f` with a density, the log-likelihood ratio of `μ` is that
 against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `TauCeti.llr_add_llr`.
 
@@ -26,6 +31,8 @@ against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `Ta
 
 * `MeasureTheory.integral_abs_llr_le`:
   `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
+* `MeasureTheory.coe_llr_ae_eq_log_rnDeriv`: `llr μ ν = ENNReal.log (μ.rnDeriv ν)` in `EReal`,
+  `μ`-almost everywhere, when `μ ≪ ν`.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
   `μ`-almost everywhere, when `μ ≪ ν.withDensity f`.
 
@@ -76,6 +83,13 @@ theorem integral_abs_llr_le [SigmaFinite μ] [IsFiniteMeasure ν] (hμν : μ �
     rw [Measure.integral_toReal_rnDeriv']
     have : 0 ≤ (ν.singularPart μ).real Set.univ := measureReal_nonneg
     linarith
+
+/-- For `μ ≪ ν`, the log-likelihood ratio `llr μ ν`, as an extended real, is `μ`-almost everywhere
+the extended logarithm of the Radon-Nikodym derivative `μ.rnDeriv ν`. -/
+theorem coe_llr_ae_eq_log_rnDeriv [SigmaFinite μ] [μ.HaveLebesgueDecomposition ν] (hμν : μ ≪ ν) :
+    (fun x ↦ (llr μ ν x : EReal)) =ᵐ[μ] fun x ↦ ENNReal.log (μ.rnDeriv ν x) := by
+  filter_upwards [Measure.rnDeriv_pos hμν, hμν.ae_le (Measure.rnDeriv_lt_top μ ν)] with x h0 htop
+  rw [ENNReal.log_pos_real h0.ne' htop.ne, llr_def]
 
 /-- **The log-likelihood ratio against a measure with a density.** If `μ ≪ ν.withDensity f`,
 then `llr μ (ν.withDensity f) = llr μ ν - log f`, `μ`-almost everywhere: by the chain rule

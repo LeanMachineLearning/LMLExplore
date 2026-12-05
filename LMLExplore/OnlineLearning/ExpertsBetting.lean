@@ -13,6 +13,7 @@ public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Analysis.Normed.Group.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Cond
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import Mathlib.Analysis.Convex.Integral
 import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import TauCeti.InformationTheory.KullbackLeibler.Variational
@@ -124,7 +125,7 @@ instance isProbabilityMeasure_bettingMixture [IsProbabilityMeasure μ] (x : Θ �
   have hZ : 0 < ∫ θ, max (x θ) 0 ∂μ :=
     (integral_nonneg fun θ ↦ le_max_right (x θ) 0).lt_of_ne' h
   constructor
-  rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ,
+  rw [withDensity_apply_univ,
     ← ofReal_integral_eq_lintegral_ofReal ((Integrable.of_integral_ne_zero h).div_const _)
       (Filter.Eventually.of_forall fun θ ↦ div_nonneg (le_max_right (x θ) 0) hZ.le),
     integral_div, div_self h, ENNReal.ofReal_one]

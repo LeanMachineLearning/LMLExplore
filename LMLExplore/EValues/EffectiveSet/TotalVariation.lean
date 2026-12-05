@@ -59,9 +59,11 @@ e-variables of the theorem of Bahadur and Savage [BS56].
 * `ProbabilityTheory.isEVar_pi_iff_of_forall_exists_etvDist_lt`: a null dense in total variation
   has, for every finite number of i.i.d. observations, the e-variables of the null of all laws.
 * `ProbabilityTheory.lintegral_pi_le_of_forall_exists_etvDist_lt`,
+  `ProbabilityTheory.measure_pi_le_iSup_of_forall_exists_etvDist_lt`,
   `ProbabilityTheory.maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt`,
   `ProbabilityTheory.bipolarRate_eq_zero_of_forall_exists_etvDist_lt`: against such a `Q`, tests
-  have no power and evidence does not grow.
+  have no power, no event separates `Q ^ ι` from the products of the null, and evidence does not
+  grow.
 
 ## Implementation notes
 
@@ -259,6 +261,22 @@ theorem lintegral_pi_le_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabi
     ∫⁻ x, φ x ∂(Measure.pi fun _ : ι ↦ Q) ≤ α :=
   (isTest_effectiveSet_iff.2 hφ).lintegral_le _
     (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS hQ)
+
+/-- **No event separates a limit in total variation.** If a probability measure `Q` is a limit in
+total variation of members of a null `S` of probability measures, every measurable event of i.i.d.
+observations has probability under `Q ^ ι` at most the supremum of its probabilities under the
+products `P ^ ι`, `P ∈ S`. -/
+theorem measure_pi_le_iSup_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) {B : Set (ι → 𝓧)} (hB : MeasurableSet B) :
+    Measure.pi (fun _ : ι ↦ Q) B ≤ ⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B := by
+  have hφ : IsTest (B.indicator 1) ((fun P ↦ Measure.pi fun _ : ι ↦ P) '' S)
+      (⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B) := by
+    refine ⟨measurable_one.indicator hB, fun x ↦ indicator_le_self' (fun _ _ ↦ zero_le_one) x,
+      ?_⟩
+    rintro _ ⟨P, hP, rfl⟩
+    rw [lintegral_indicator_one hB]
+    exact le_iSup₂ (f := fun P (_ : P ∈ S) ↦ Measure.pi (fun _ : ι ↦ P) B) P hP
+  simpa [lintegral_indicator_one hB] using lintegral_pi_le_of_forall_exists_etvDist_lt hS hQ hφ
 
 /-- **No growth against a limit in total variation.** If a probability measure `Q` is a limit in
 total variation of members of a null `S` of probability measures, the maximal expected logarithm

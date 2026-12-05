@@ -88,15 +88,13 @@ The last statement is adapted from the formalization Degenne2023Existence
 commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0). The theorem
 `klDiv_expFamily_natParam_integral_le_klDiv` is adapted from the lemma
 `ofReal_expFamilyDiv_le_klDiv` of `EValuesResearch/Results/DesignExpFamily.lean` (commit `cb8238f`)
-in the paper project `RemyDegenne/evalues_research`, a step of [EVR26, Note 55, Corollary 10], with
+in the paper project `RemyDegenne/evalues_research`, a step of [DS26, Corollary 6.21], with
 every natural parameter and a proof through the rate function.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 10.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section

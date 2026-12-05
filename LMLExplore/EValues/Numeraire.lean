@@ -57,6 +57,9 @@ almost surely positive.
   `R` of the effective null equivalent to `Q` whose likelihood ratio `Q.rnDeriv R` is an
   e-variable is the reverse information projection; for a simple null `{P}` with `P` equivalent
   to `Q`, the reverse information projection is `P`.
+* `ProbabilityTheory.IsNumeraire.ripr_eq_of_ae_eq_rnDeriv`: a numeraire that is `Q`-almost surely
+  the likelihood ratio `Q.rnDeriv R` against a measure `R` equivalent to `Q` identifies `R` as the
+  reverse information projection.
 * `ProbabilityTheory.isNumeraire_div_rnDeriv_iff`: **the dominated criterion** [LRR25,
   Theorem 4.7]: for a null `S` of measures of mass at most one, with densities `q` of `Q` and `p` of
   `P ∈ S` with respect to a σ-finite reference measure, and with `r` the density of a member `R`
@@ -355,6 +358,19 @@ theorem isNumeraire_iff_exists_ae_eq_rnDeriv [IsProbabilityMeasure Q]
   exact (hXn.ae_unique (isNumeraire_numeraire Q hS)).trans
     (rnDeriv_ripr hS (hQS.ae_ne_top (isEVar_numeraire Q hS))).symm
 
+/-- For a null `S` of measures of mass at most `1`, a numeraire that is `Q`-almost surely the
+likelihood ratio `Q.rnDeriv R` against a σ-finite measure `R` equivalent to `Q` identifies `R` as
+the reverse information projection of `Q` onto `S`. -/
+theorem IsNumeraire.ripr_eq_of_ae_eq_rnDeriv [IsFiniteMeasure Q] [SigmaFinite R]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsNumeraire X S Q) (hXR : X =ᵐ[Q] Q.rnDeriv R)
+    (hQR : Q ≪ R) (hRQ : R ≪ Q) :
+    ripr Q S = R := by
+  rw [hX.ripr_eq hS]
+  calc Q.withDensity (fun ω ↦ (X ω)⁻¹)
+  _ = Q.withDensity (R.rnDeriv Q) :=
+    withDensity_congr_ae ((hXR.fun_comp (·⁻¹)).trans (Measure.inv_rnDeriv hQR))
+  _ = R := Measure.withDensity_rnDeriv_eq R Q hRQ
+
 /-- For a null `S` of measures of mass at most `1` and a member `R` of the effective null
 equivalent to the probability measure `Q`, if the likelihood ratio `Q.rnDeriv R` is an e-variable,
 then `R` is the reverse information projection of `Q` onto `S`. -/
@@ -362,10 +378,8 @@ theorem ripr_eq_of_isEVar_rnDeriv [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P 
     (hR : R ∈ effectiveSet S) (hQR : Q ≪ R) (hRQ : R ≪ Q) (hX : IsEVar (Q.rnDeriv R) S) :
     ripr Q S = R := by
   have := isFiniteMeasure_of_mem_effectiveSet hS hR
-  rw [(isNumeraire_of_ae_eq_rnDeriv hS hX hR hQR .rfl).ripr_eq hS]
-  calc Q.withDensity (fun ω ↦ (Q.rnDeriv R ω)⁻¹)
-  _ = Q.withDensity (R.rnDeriv Q) := withDensity_congr_ae (Measure.inv_rnDeriv hQR)
-  _ = R := Measure.withDensity_rnDeriv_eq R Q hRQ
+  exact (isNumeraire_of_ae_eq_rnDeriv hS hX hR hQR .rfl).ripr_eq_of_ae_eq_rnDeriv hS .rfl hQR
+    hRQ
 
 /-- **The dominated criterion** [LRR25, Theorem 4.7]. Let `Q` and the members of a null `S` of
 measures of mass at most one be absolutely continuous with respect to a σ-finite measure `μ`, with
@@ -442,7 +456,7 @@ private theorem withDensity_inv_mem_of_lintegral_div_le_one {𝓔₀ : Set (Ω �
     (hX : Measurable X) (h_one : ∫⁻ ω, (X ω)⁻¹ ∂Q = 1)
     (h_le : ∀ Y ∈ 𝓔₀, ∫⁻ ω, Y ω / X ω ∂Q ≤ 1) :
     Q.withDensity (fun ω ↦ (X ω)⁻¹) ∈ S := by
-  refine hS _ ⟨by rwa [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ]⟩ fun Y hY ↦ ?_
+  refine hS _ ⟨by rwa [withDensity_apply_univ]⟩ fun Y hY ↦ ?_
   exact (lintegral_withDensity_inv_eq_lintegral_div hX.aemeasurable
     (h𝓔₀ Y hY).aemeasurable).trans_le (h_le Y hY)
 
@@ -500,10 +514,9 @@ theorem isNumeraire_piecewise_rnDeriv_cond [IsFiniteMeasure Q] [IsProbabilityMea
   have hX_ae : X =ᵐ[P] ν.rnDeriv P := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPN] with ω hω
     simp [X, hω]
-  have hX : IsEVar X {P} := ⟨hX_meas, fun μ hμ ↦ by
-    obtain rfl : μ = P := hμ
-    rw [lintegral_congr_ae hX_ae]
-    exact Measure.lintegral_rnDeriv_le.trans prob_le_one⟩
+  have hX : IsEVar X {P} := (isEVar_rnDeriv prob_le_one).congr hX_meas fun _ hμ ↦ by
+    rw [Set.mem_singleton_iff.1 hμ]
+    exact hX_ae.symm
   -- the set where `X` is positive and finite carries all the mass of `Q` off `N`
   have h_fsupport : Q Nᶜ ≤ Q X.fsupport := by
     refine measure_mono_ae ((ae_restrict_iff' hN.compl).mp ?_)

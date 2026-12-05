@@ -20,6 +20,11 @@ dimension `d`, this file studies the logarithm of the norm `log ‖Z‖` and the
 `Z ↦ c + Z`. These are the log-polar coordinates in which the Gaussian scale family
 `{N(0, σ² I) : σ > 0}` becomes a location family in the log-radius, independent of the direction.
 
+## Main definitions
+
+* `LMLExplore.gaussianRadialMass E`: the radial normalizer `∫_0^∞ r^(d-1) φ(r) dr` of the standard
+  Gaussian law, with `φ` its density as a function of the radius.
+
 ## Main statements
 
 * `LMLExplore.stdGaussian_absolutelyContinuous_volume`,
@@ -29,6 +34,8 @@ dimension `d`, this file studies the logarithm of the norm `log ‖Z‖` and the
 * `LMLExplore.integrable_log_norm_stdGaussian`: `log ‖Z‖` is integrable.
 * `LMLExplore.exists_lintegral_ofReal_neg_log_norm_add_le`: the negative part of `log ‖c + Z‖`
   has an expectation bounded uniformly in the shift `c`.
+* `LMLExplore.gaussianRadialMass_ne_zero_ne_top`: in positive dimension, the radial normalizer is
+  positive and finite.
 * `LMLExplore.exists_map_normalize_add_le`: the law of the direction of `c + Z` is at most
   `K (1 + ‖c‖)^(d - 1)` times the law of the direction of `Z`, for a constant `K` that depends
   only on the dimension.
@@ -41,7 +48,7 @@ independent of the uniform direction). The integrability of `log ‖Z‖` comes 
 `E ‖Z‖^(± 1/2) < ∞` of the chi law. The uniform bound on the negative part uses that the Gaussian
 density is at most its value at the origin, and at least `e^{-1/2}` times that value on the unit
 ball. The bound on the law of the direction of `c + Z` is computed in polar coordinates
-(`TauCeti.lintegral_eq_lintegral_toSphere_lintegral_Ioi`): at a direction `u` its density is
+(`LMLExplore.map_normalize_withDensity`): at a direction `u` its density is
 `∫_0^∞ r^(d-1) φ(r u - c) dr / ∫_0^∞ r^(d-1) φ(r u) dr`, with `φ` the Gaussian density, and
 `‖r u - c‖ ≥ |r - ‖c‖|`.
 
@@ -281,26 +288,30 @@ private lemma map_normalize_add_stdGaussian_apply [Nontrivial E] (c : E) {s : Se
         (∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
           ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
             Real.exp (-‖r • (u : E) - c‖ ^ 2 / 2))) ∂(volume : Measure E).toSphere := by
-  set φ : E → ℝ≥0∞ := fun x ↦ ENNReal.ofReal
-    ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) * Real.exp (-‖x‖ ^ 2 / 2))
-  have hφ : Measurable φ := by fun_prop
-  have hnc : Measurable fun z ↦ NormedSpace.normalize (c + z) := by fun_prop
-  rw [Measure.map_apply hnc hs, stdGaussian_eq_withDensity_norm E, withDensity_apply _ (hnc hs),
-    ← lintegral_indicator (hnc hs),
-    ← lintegral_indicator_normalize_preimage (μ := volume) (f := fun y ↦ φ (y - c))
-      (hφ.comp (measurable_sub_const c)) hs,
-    ← lintegral_add_left_eq_self
-      (fun y ↦ (NormedSpace.normalize ⁻¹' s).indicator (fun y ↦ φ (y - c)) y) c]
-  refine lintegral_congr fun z ↦ ?_
-  classical
-  simp only [Set.indicator_apply, Set.mem_preimage, add_sub_cancel_left, φ]
+  -- the law of `c + Z` has the shifted density `φ (· - c)`, whose direction has a radial density
+  have h : (stdGaussian E).map (fun z ↦ NormedSpace.normalize (c + z)) =
+      ((stdGaussian E).map (· + c)).map NormedSpace.normalize := by
+    rw [Measure.map_map measurable_normalize (measurable_add_const c)]
+    simp_rw [Function.comp_def, add_comm]
+  rw [h, stdGaussian_eq_withDensity_norm E, Measure.map_add_right_withDensity,
+    map_normalize_withDensity (by fun_prop), withDensity_apply _ hs, ← lintegral_indicator hs,
+    (MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet).lintegral_map]
+  refine lintegral_congr fun u ↦ ?_
+  by_cases hu : (u : E) ∈ s <;> simp [hu]
 
 variable (E) in
 /-- The radial normalizer `∫_0^∞ r^(d-1) φ(r) dr` of the standard Gaussian law on `E`, with `φ`
 its density as a function of the radius. -/
-private noncomputable def gaussianRadialMass : ℝ≥0∞ :=
+noncomputable def gaussianRadialMass : ℝ≥0∞ :=
   ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
     ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) * Real.exp (-r ^ 2 / 2))
+
+variable (E) in
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+theorem gaussianRadialMass_def : gaussianRadialMass E =
+    ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
+      ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) * Real.exp (-r ^ 2 / 2)) :=
+  (rfl)
 
 /-- The law of the direction of `Z` in polar coordinates: the mass of the directions in `s` is the
 radial normalizer times the `toSphere` measure of `s`. This is the case `c = 0` of
@@ -313,16 +324,17 @@ private lemma map_normalize_stdGaussian_apply [Nontrivial E] {s : Set E} (hs : M
   rw [h, ← lintegral_const_mul (f := fun u : Metric.sphere (0 : E) 1 ↦ s.indicator 1 (u : E)) _
     ((measurable_one.indicator hs).comp measurable_subtypeVal)]
   refine lintegral_congr fun u ↦ ?_
-  rw [mul_comm, gaussianRadialMass]
+  rw [mul_comm, gaussianRadialMass_def]
   congr 1
   refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
   rw [norm_smul, norm_eq_of_mem_sphere u, Real.norm_of_nonneg (le_of_lt hr), mul_one]
 
 variable (E) in
-/-- The radial normalizer is positive and finite, since it times the total mass of
-`volume.toSphere` is the total mass `1` of the law of the direction of `Z`. -/
-private lemma gaussianRadialMass_ne_zero_ne_top [Nontrivial E] :
+/-- In positive dimension, the radial normalizer of the standard Gaussian law is positive and
+finite. -/
+theorem gaussianRadialMass_ne_zero_ne_top [Nontrivial E] :
     gaussianRadialMass E ≠ 0 ∧ gaussianRadialMass E ≠ ∞ := by
+  -- it times the total mass of `volume.toSphere` is the mass `1` of the law of the direction of `Z`
   have h1 := map_normalize_stdGaussian_apply (E := E) MeasurableSet.univ
   rw [measure_univ] at h1
   have h0 := right_ne_zero_of_mul_eq_one h1.symm

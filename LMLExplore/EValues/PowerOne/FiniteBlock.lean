@@ -68,6 +68,8 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
   on the clock `Nat.sqrt k ^ 2` does the same [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`: the nine equivalent conditions
   [Ram26, Theorem 3.1].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_scores`: power-one tests from scores
+  indexed by any countable type [Ram26, Theorem 3.1, (vi) ⇒ (ii)].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero`: power-one tests
   against every alternative under which one of countably many bounded scores of mean zero under the
   null has a nonzero mean.
@@ -365,34 +367,9 @@ theorem isTestSupermartingale_sqBlockProd (hS₁ : ∀ P ∈ S₁, IsProbability
     · simp
     -- the new block `Nat.sqrt k` starts after the first `Nat.sqrt k ^ 2` observations, which
     -- determine `s` and the product so far, so it is independent of them
-    set J := Nat.sqrt k
-    set F : (ℕ → 𝓧) → ℝ≥0∞ := fun ω ↦ G (2 * J + 1) (initSeg (2 * J + 1) ω)
-    have hF : Measurable F := (hG _).measurable.comp (measurable_initSeg _)
-    have hs' : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)] s :=
-      (Filtration.measurableSet_comp_iff _ _ k).1 hs
-    have hSk : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)] (sqBlockProd G k) :=
-      (Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k)
-    have hind : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)]
-        (s.indicator (sqBlockProd G k)) := hSk.indicator hs'
-    have hsm : MeasurableSet s := Filtration.le _ _ _ hs'
-    calc ∫⁻ ω in s, sqBlockProd G k ω * F ((shift 𝓧)^[J ^ 2] ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-    _ = ∫⁻ ω, s.indicator (sqBlockProd G k) ω * F ((shift 𝓧)^[J ^ 2] ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [← lintegral_indicator hsm]
-      congr 1
-      funext ω
-      by_cases hω : ω ∈ s <;> simp [hω]
-    _ = (∫⁻ ω, s.indicator (sqBlockProd G k) ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
-        ∫⁻ ω, F ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
-      lintegral_mul_comp_shift_iterate P (hind.mono (Filtration.le _ _) le_rfl)
-        hind.dependsOn_of_piLT hF
-    _ ≤ (∫⁻ ω, s.indicator (sqBlockProd G k) ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
-      gcongr
-      rw [(measurePreserving_initSeg P (2 * J + 1)).lintegral_comp (hG _).measurable]
-      exact (hG _).lintegral_le_one (pi_mem_sampleNull hP)
-    _ = ∫⁻ ω in s, sqBlockProd G k ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [mul_one, lintegral_indicator hsm]
+    exact (hG _).setLIntegral_mul_comp_shift_iterate_le hP
+      ((Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k))
+      ((Filtration.measurableSet_comp_iff _ _ k).1 hs)
   lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
     have := hS₁ P hP
     simp
@@ -700,6 +677,38 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
     exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
   tfae_finish
 
+/-- **Power one from countably many scores** [Ram26, Theorem 3.1, (vi) ⇒ (ii)]. Let `h i` be
+measurable bounded functions of `n i` observations, indexed by a countable type, with nonpositive
+means under `P ^ n i` for every `P` of a null `S₁` of probability measures. If every probability
+measure `Q ∈ 𝒬` gives some `h i` a positive mean under `Q ^ n i`, then for every `α ≠ 0` some
+level-`α` sequential test for the i.i.d. null, in the filtration `Filtration.piLT`, is finite
+almost surely under the i.i.d. law of every probability measure of `𝒬`. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_scores {ι : Type*} [Countable ι]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ι → ℕ} {h : (i : ι) → (Fin (n i) → 𝓧) → ℝ}
+    (hh : ∀ i, Measurable (h i)) (hb : ∀ i, ∃ C, ∀ x, |h i x| ≤ C)
+    (hnull : ∀ i, ∀ P ∈ S₁, ∫ x, h i x ∂Measure.pi (fun _ : Fin (n i) ↦ P) ≤ 0)
+    (hQ : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+      ∃ i, 0 < ∫ x, h i x ∂Measure.pi (fun _ : Fin (n i) ↦ Q))
+    {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  have h72 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 7 2
+  refine h72.1 ?_ α hα
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- no score, hence no probability measure in `𝒬`: the zero scores serve
+    refine ⟨fun _ ↦ 0, fun _ _ ↦ 0, fun _ ↦ measurable_const, fun _ ↦ ⟨0, by simp⟩,
+      fun _ _ _ ↦ by simp, fun Q _ hQm ↦ ?_⟩
+    obtain ⟨i, -⟩ := hQ Q hQm
+    exact hι.elim i
+  · -- the scores along a surjection `ℕ → ι`
+    obtain ⟨e, he⟩ := exists_surjective_nat ι
+    refine ⟨fun m ↦ n (e m), fun m ↦ h (e m), fun m ↦ hh (e m), fun m ↦ hb (e m),
+      fun m ↦ hnull (e m), fun Q _ hQm ↦ ?_⟩
+    obtain ⟨i, hi⟩ := hQ Q hQm
+    obtain ⟨m, rfl⟩ := he i
+    exact ⟨m, hi⟩
+
 /-- **Power one from centered scores.** Let `h m` be measurable bounded functions of `n m`
 observations with mean zero under `P ^ n m` for every `P` of a null `S₁` of probability measures.
 For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null, in the filtration
@@ -714,32 +723,21 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         (∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0) →
           ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
-  set 𝒬 := {Q | ∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0} with h𝒬
-  have h72 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 7 2
-  -- condition 7 of the TFAE for the scores `(-1) ^ k * h (k / 2)`: `h m` and `-h m`
-  have h7 : ∃ (n' : ℕ → ℕ) (h' : (k : ℕ) → (Fin (n' k) → 𝓧) → ℝ),
-      (∀ k, Measurable (h' k)) ∧ (∀ k, ∃ C, ∀ x, |h' k x| ≤ C) ∧
-      (∀ k, ∀ P ∈ S₁, ∫ x, h' k x ∂Measure.pi (fun _ : Fin (n' k) ↦ P) ≤ 0) ∧
-      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-        ∃ k, 0 < ∫ x, h' k x ∂Measure.pi (fun _ : Fin (n' k) ↦ Q) := by
-    refine ⟨fun k ↦ n (k / 2), fun k x ↦ (-1) ^ k * h (k / 2) x, fun k ↦ (hh _).const_mul _,
-      fun k ↦ ?_, fun k P hP ↦ by simp [integral_const_mul, hnull _ P hP], fun Q _ hQ ↦ ?_⟩
-    · obtain ⟨C, hC⟩ := hb (k / 2)
-      exact ⟨C, fun x ↦ by simpa [abs_mul] using hC x⟩
-    · rw [h𝒬, Set.mem_ofPred_eq] at hQ
-      obtain ⟨m, hm⟩ := hQ
-      have key (k : ℕ) (hk : k / 2 = m) :
-          ∫ x, h (k / 2) x ∂Measure.pi (fun _ : Fin (n (k / 2)) ↦ Q) =
-            ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) := by
-        rw [hk]
-      rcases hm.lt_or_gt with hlt | hgt
-      · refine ⟨2 * m + 1, ?_⟩
-        rw [integral_const_mul, key _ (by omega)]
-        simpa [pow_succ] using hlt
-      · refine ⟨2 * m, ?_⟩
-        rw [integral_const_mul, key _ (by omega)]
-        simpa using hgt
-  obtain ⟨τ, hτ, hτQ⟩ := h72.1 h7 α hα
-  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [h𝒬, Set.mem_ofPred_eq])⟩
+  -- the scores `h m` and `-h m`, indexed by `(m, b) : ℕ × Bool`
+  refine (exists_isLevelStoppingTime_ae_lt_top_of_scores (ι := ℕ × Bool)
+    (𝒬 := {Q | ∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0}) hS₁
+    (n := fun i ↦ n i.1) (h := fun i x ↦ (if i.2 then 1 else -1) * h i.1 x)
+    (fun i ↦ (hh i.1).const_mul _) (fun i ↦ ?_) (fun i P hP ↦ ?_) (fun Q _ hQ ↦ ?_) hα).imp
+    fun τ hτ ↦ ⟨hτ.1, fun Q _ hQ ↦ hτ.2 Q (by rwa [Set.mem_ofPred_eq])⟩
+  · obtain ⟨m, b⟩ := i
+    obtain ⟨C, hC⟩ := hb m
+    exact ⟨C, fun x ↦ by cases b <;> simpa [abs_mul] using hC x⟩
+  · obtain ⟨m, b⟩ := i
+    cases b <;> simp [integral_neg, hnull m P hP]
+  · rw [Set.mem_ofPred_eq] at hQ
+    obtain ⟨m, hm⟩ := hQ
+    rcases hm.lt_or_gt with hlt | hgt
+    · exact ⟨(m, false), by simpa [integral_neg] using hlt⟩
+    · exact ⟨(m, true), by simpa using hgt⟩
 
 end ProbabilityTheory

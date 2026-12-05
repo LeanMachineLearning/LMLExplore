@@ -18,7 +18,7 @@ Let `designLearning S c g hg a₀ j w δ` be the algorithm that learns the desig
 (`LMLExplore.Identification.designLearning`) for a sequence of experts `(j e, S e, g e)` of an
 identification task with `|g e| ≤ c e`, weights `w` of the answers and an arm `a₀`. At an
 admissible model `θ` with a single correct answer `i` of weight `w i ≠ 0`, at which the experts
-determine `D* = D*(θ, ¬i)` [EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and 3]:
+determine `D* = D*(θ, ¬i)` [DS26, Theorem 6.10]:
 
 * if `D* > 0`, it stops almost surely for every `δ > 0`;
 * along every run of its sampling rule, almost surely, for every `b > 1 / D*`,
@@ -57,10 +57,8 @@ statement.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 49, *Learning the design*, Theorems 2 and 3, and Note 55, *Classes
-  that are not dominated: attaining the rate and `D*` with one procedure*, Theorem 5.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -80,11 +78,11 @@ variable {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
 
 variable [MeasurableSingletonClass α]
 
-/-- **The algorithm that learns the design stops almost surely** [EVR26, Note 55, Theorem 5;
-Note 49, Theorem 3]. For a sequence of experts with `|g e| ≤ c e`, at an admissible model `θ` with
-the single correct answer `i` of weight `w i ≠ 0` at which the experts determine `D* > 0`,
-`designLearning` stops almost surely at every level `δ > 0`. -/
-theorem stopsAS_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
+/-- **The algorithm that learns the design stops almost surely** [DS26, Theorem 6.10 (2)]. For a
+sequence of experts with `|g e| ≤ c e`, at an admissible model `θ` with the single correct answer
+`i` of weight `w i ≠ 0` at which the experts determine `D* > 0`, `designLearning` stops almost
+surely at every level `δ > 0`. -/ theorem stopsAS_designLearning (hj : ∀ e, task.IsExpert (j e) (S
+e) (g e))
     (hc : ∀ e y, |g e y| ≤ c e) (hw0 : w i ≠ 0) (hθ : θ ∈ task.M)
     (hi : task.correct θ = {i}) (hdet : task.DeterminesDesignRate j S g θ i)
     (hpos : 0 < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i))
@@ -105,12 +103,11 @@ theorem stopsAS_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
     (stoppingTime_designLearning_le_of_le_logWealth hg a₀ hδ (hdet.mem_range hpos) hw0
       (hDn.trans hn))
 
-/-- **Almost surely, `τ_δ ≤ b log (1/δ)` for small `δ`** [EVR26, Note 55, Theorem 5; Note 49,
-Theorem 3]. For a sequence of experts with `|g e| ≤ c e`, at an admissible model `θ` with the
-single correct answer `i` of weight `w i ≠ 0` at which the experts determine `D*`, along every run
-of the sampling rule against the laws of the arms at `θ`, almost surely, for every `b > 1 / D*`,
-the stopping times of `designLearning` satisfy `τ_δ ≤ b log (1/δ)` for all small enough `δ > 0`.
-Here `1/∞ = 0` and `1/0 = ∞`. -/
+/-- **Almost surely, `τ_δ ≤ b log (1/δ)` for small `δ`** [DS26, Theorem 6.10 (2)]. For a sequence of
+experts with `|g e| ≤ c e`, at an admissible model `θ` with the single correct answer `i` of weight
+`w i ≠ 0` at which the experts determine `D*`, along every run of the sampling rule against the laws
+of the arms at `θ`, almost surely, for every `b > 1 / D*`, the stopping times of `designLearning`
+satisfy `τ_δ ≤ b log (1/δ)` for all small enough `δ > 0`. Here `1/∞ = 0` and `1/0 = ∞`. -/
 theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : MeasurableSpace Ω}
     {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α}
     {Y : ℕ → Ω → 𝓨}
@@ -139,7 +136,7 @@ theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : Measura
 variable [MeasurableSingletonClass ℐ] [Countable ℐ]
 
 /-- **The algorithm that learns the design attains `D*` wherever its experts determine it**
-[EVR26, Note 55, Theorem 5; Note 49, Theorems 2 and 3]. On an identification task with countably
+[DS26, Theorem 6.10]. On an identification task with countably
 many answers, for a sequence of experts with `|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, at an
 admissible model `θ` with the single correct answer `i` of weight `w i ≠ 0` at which the experts
 determine `D*`, the expected stopping times of `designLearning` satisfy
@@ -182,7 +179,7 @@ theorem tendsto_expectedStoppingTime_designLearning_div_log
       simpa only [hE, Set.compl_ofPred, not_le] using hNb
 
 /-- **The algorithm that learns the design is `δ`-PAC** on the tasks at whose admissible models
-the experts determine a positive `D*` [EVR26, Note 55, Theorem 5]. On an identification task with
+the experts determine a positive `D*` [DS26, Theorem 6.10]. On an identification task with
 countably many answers, for a sequence of experts with `|g e| ≤ c e` and weights with
 `∑' i, w i ≤ 1`, if every admissible model has a single correct answer, of nonzero weight, at which
 the experts determine `D* > 0`, then `designLearning` is `δ`-PAC for every `δ > 0`. -/

@@ -71,10 +71,12 @@ as the Wald inequality and the array model ask; the observation space is any mea
 
 The statements and proofs are adapted from `EValuesResearch/Results/DesignTesting.lean` (commit
 `cb8238f`) in the paper project `RemyDegenne/evalues_research`, where they formalize
-[EVR26, Note 41, Theorem 4], rewritten on the API of LMLExplore.
+[DS26, Theorem 6.9], rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -109,7 +111,7 @@ theorem IsLevelTest.anti_set {A : IdentAlg Unit α 𝓧 𝓓} {Λ Λ' : Set (Ker
     (h : Λ' ⊆ Λ) (hA : A.IsLevelTest Λ δ) : A.IsLevelTest Λ' δ :=
   ⟨fun ν _ hν ↦ hA.measure_stoppingTime_lt_top_le ν (h hν)⟩
 
-/-- **No sampling rule does better than `log (1/δ) / D*`** [EVR26, Note 41, Theorem 4]. A
+/-- **No sampling rule does better than `log (1/δ) / D*`** [DS26, Theorem 6.9]. A
 sequential test of level `δ` of the set `Λ` of instances makes at least `log (1/δ) / D*`
 observations in expectation under the instance `κ`, where `D*` is the rate of the designs of `κ`
 against `Λ`. The left side is in `ℝ≥0∞`, with `log (1/δ)` replaced by `0` for `δ ≥ 1`: if
@@ -376,7 +378,7 @@ private lemma expectedStoppingTime_blockTest [Nonempty 𝓓] [Nonempty α] [Stan
 end Blocks
 
 /-- **Blocks of a near-optimal shape attain `log (1/δ) / D*` to first order**
-[EVR26, Note 41, Theorem 4]. Let `κ` be an instance and `Λ` a set of instances, with rate of the
+[DS26, Theorem 6.9]. Let `κ` be an instance and `Λ` a set of instances, with rate of the
 designs `D*`. For every real `d' > 0` below `D*` there are sequential tests `A δ` of every level
 `δ` of `Λ` whose expected numbers of observations under `κ` satisfy
 `limsup_{δ → 0} 𝔼_κ[τ_δ] / log (1/δ) ≤ 1 / d'`. The tests sample the sources in successive
@@ -426,7 +428,7 @@ theorem exists_isLevelTest_limsup_expectedStoppingTime_div_log_le [StandardBorel
     field_simp
 
 /-- **The smallest expected number of observations of a test is `log (1/δ) / D*`** to first order
-[EVR26, Note 41, Theorem 4]. Let `κ` be an instance and `Λ` a set of instances, with rate of the
+[DS26, Theorem 6.9]. Let `κ` be an instance and `Λ` a set of instances, with rate of the
 designs `D*`. The smallest expected number of observations under `κ` of a sequential test of level
 `δ` of `Λ`, divided by `log (1/δ)`, tends to `1 / D*` as `δ → 0`, in `ℝ≥0∞` with `1 / 0 = ∞` and
 `1 / ∞ = 0`: no sampling rule does better than `log (1/δ) / D*`

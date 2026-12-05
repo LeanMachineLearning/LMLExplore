@@ -9,6 +9,7 @@ public import LMLExplore.EValues.KLInf
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.EValues.Numeraire
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
 # Log-optimal e-variables are numeraires
@@ -29,7 +30,11 @@ too, and its logarithm is `⊥` there.
 
 When the largest e-power `maxEPower Q S = maxUtility Q S logUtility` is finite, an e-variable
 whose expected logarithm attains it is log-optimal, hence `Q`-almost surely Statlib's
-`numeraire Q S`: this is the form of [LRR25, Proposition 2.4] for expected logarithms.
+`numeraire Q S`: this is the form of [LRR25, Proposition 2.4] for expected logarithms. As a
+consequence, when the largest e-power is finite, a measure `R ≪ Q` is the reverse information
+projection if it is in the effective null with `klIntegral Q R ≤ maxEPower Q S`, or if
+`maxEPower Q S ≤ klIntegral Q R` and its likelihood ratio is an e-variable
+[GdHK24, Theorem 1 and Corollary 2].
 
 ## Main statements
 
@@ -48,6 +53,14 @@ whose expected logarithm attains it is log-optimal, hence `Q`-almost surely Stat
 * `ProbabilityTheory.IsEVar.ae_eq_numeraire_of_maxEPower_le`,
   `ProbabilityTheory.IsEVar.isNumeraire_of_maxEPower_le`: an e-variable that attains a finite
   largest e-power is almost surely Statlib's `numeraire`, and is a numeraire.
+* `ProbabilityTheory.ripr_eq_of_klIntegral_le_maxEPower`: **uniqueness of the reverse information
+  projection**: when the largest e-power is finite, a member `R ≪ Q` of the effective null with
+  `klIntegral Q R ≤ maxEPower Q S` is the reverse information projection; the last statement of
+  [GdHK24, Theorem 1] is the case of a Bayes mixture `R`.
+* `ProbabilityTheory.ripr_eq_of_isEVar_div_rnDeriv`: when the largest e-power is finite, a finite
+  measure `R ≪ Q` with `maxEPower Q S ≤ klIntegral Q R` whose likelihood ratio `q / r`, of densities
+  with respect to a σ-finite measure, is an e-variable is the reverse information projection; the
+  first statement of [GdHK24, Corollary 2] is the case of a Bayes mixture `R`.
 
 ## Implementation notes
 
@@ -67,8 +80,18 @@ statements for a finite largest e-power are adapted from
 `RemyDegenne/evalues_research`; they are derived here from the uniqueness of log-optimal
 e-variables.
 
+`ProbabilityTheory.ripr_eq_of_klIntegral_le_maxEPower` and
+`ProbabilityTheory.ripr_eq_of_isEVar_div_rnDeriv` are adapted from
+`Grunwald2024Safe/ForLMLExplore/EValues/Numeraire/Minimizer.lean` in the paper project
+`RemyDegenne/Grunwald2024Safe` at commit `f7623a6`. The first compares the numeraire of `S` with
+the likelihood ratio `dQ/dR`, the numeraire of the simple null `{R}`, for which it is an
+e-variable; the second identifies `q / r` as the numeraire through its expected logarithm
+(`ProbabilityTheory.IsEVar.isNumeraire_of_maxEPower_le`).
+
 ## References
 
+* [GdHK24] P. Grünwald, R. de Heide and W. M. Koolen, *Safe testing*, J. R. Stat. Soc. Ser. B 86
+  (2024), arXiv:1906.07801v5, Theorem 1 and Corollary 2.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Proposition 2.4.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
@@ -84,7 +107,7 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {S : Set (Measure Ω)}
-  {X X' N Y : Ω → ℝ≥0∞}
+  {X X' N Y : Ω → ℝ≥0∞} {R μ : Measure Ω}
 
 /-! ### Log-optimality on the event where an e-variable is finite -/
 
@@ -267,5 +290,67 @@ theorem IsEVar.isNumeraire_of_maxEPower_le [IsFiniteMeasure Q] (hS : ∀ P ∈ S
     (h_top : maxEPower Q S ≠ ⊤) :
     IsNumeraire X S Q :=
   (isNumeraire_numeraire Q hS).congr hX (hX.ae_eq_numeraire_of_maxEPower_le hS h h_top)
+
+/-! ### The reverse information projection as the minimizer of the relative entropy -/
+
+/-- **Uniqueness of the reverse information projection.** Let `S` be a null of measures of mass at
+most `1` and `Q` a probability measure under which the largest e-power of `S` is finite. A member
+`R` of the effective null of `S`, absolutely continuous with respect to `Q`, with
+`klIntegral Q R ≤ maxEPower Q S`, is the reverse information projection of `Q` onto `S`. By the
+duality `ProbabilityTheory.maxEPower_eq_klInf_effectiveSet`, these are the members of the effective
+null, absolutely continuous with respect to `Q`, at which `klIntegral Q ·` attains its infimum
+over the effective null. The last statement of [GdHK24, Theorem 1] is the case of a Bayes mixture
+`R` of the members of `S`, for `Q` of full support. -/
+theorem ripr_eq_of_klIntegral_le_maxEPower [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hR : R ∈ effectiveSet S) (hRQ : R ≪ Q) (h : klIntegral Q R ≤ maxEPower Q S)
+    (h_top : maxEPower Q S ≠ ⊤) :
+    ripr Q S = R := by
+  have : IsFiniteMeasure R := isFiniteMeasure_of_mem_effectiveSet hS hR
+  have hkl : klIntegral Q R ≠ ⊤ := ne_top_of_le_ne_top h_top h
+  have hQR : Q ≪ R := absolutelyContinuous_of_klIntegral_ne_top hkl
+  have hN := isNumeraire_numeraire Q hS
+  -- the likelihood ratio `dQ/dR` is the numeraire of the simple null `{R}`, and the numeraire of
+  -- `S` is an e-variable for `{R}` whose expected logarithm is at least `klIntegral Q R`
+  have hXR : IsNumeraire (Q.rnDeriv R) {R} Q :=
+    isNumeraire_of_ae_eq_rnDeriv (by simpa using measure_univ_le_one_of_mem_effectiveSet hS hR)
+      (isEVar_rnDeriv prob_le_one) (subset_effectiveSet rfl) hQR .rfl
+  have hNR : IsEVar (numeraire Q S) {R} :=
+    ⟨measurable_numeraire Q S, fun P hP ↦ by
+      rw [mem_singleton_iff.mp hP]
+      exact hR _ hN.isEVar⟩
+  have h_log := klIntegral_eq_eintegral_log_rnDeriv hQR
+  refine hN.ripr_eq_of_ae_eq_rnDeriv hS (hXR.ae_eq_of_eintegral_log_le hNR ?_ ?_ ?_) hQR hRQ
+  · rwa [← h_log, ← maxEPower_eq_eintegral_numeraire hS]
+  · rw [← h_log]
+    exact klIntegral_ne_bot Q R
+  · rwa [← h_log]
+
+/-- **A likelihood ratio that is an e-variable identifies the reverse information projection.**
+Let `S` be a null of measures of mass at most `1` and `Q` a probability measure under which the
+largest e-power of `S` is finite. Let `Q` and a finite measure `R ≪ Q` be absolutely continuous
+with respect to a σ-finite measure `μ`, with densities `q` and `r`, and let
+`maxEPower Q S ≤ klIntegral Q R`, which holds when `R` is in the effective null of `S`
+(Statlib's `maxUtility_le_klIntegral_of_mem_effectiveSet`). If the likelihood ratio `q / r` is an
+e-variable for `S`, then `R` is the reverse information projection of `Q` onto `S`.
+The first statement of [GdHK24, Corollary 2] is the case of a Bayes mixture `R`, with `μ`
+absolutely continuous with respect to `Q`. -/
+theorem ripr_eq_of_isEVar_div_rnDeriv [IsProbabilityMeasure Q] [SigmaFinite μ] [IsFiniteMeasure R]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hQμ : Q ≪ μ) (hRμ : R ≪ μ) (hRQ : R ≪ Q)
+    (hX : IsEVar (fun ω ↦ Q.rnDeriv μ ω / R.rnDeriv μ ω) S) (hR : maxEPower Q S ≤ klIntegral Q R)
+    (h_top : maxEPower Q S ≠ ⊤) :
+    ripr Q S = R := by
+  -- `q / r` is `Q`-almost surely finite, so `r` is `Q`-almost surely positive
+  have hQR : Q ≪ R := by
+    refine Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero hQμ ?_
+    filter_upwards [(absolutelyContinuousSet_of_maxEPower_ne_top hS h_top).ae_ne_top hX,
+      Measure.rnDeriv_pos hQμ] with ω h_fin h_pos h_zero
+    rw [h_zero, ENNReal.div_zero h_pos.ne'] at h_fin
+    exact h_fin rfl
+  have h_eq : (fun ω ↦ Q.rnDeriv μ ω / R.rnDeriv μ ω) =ᵐ[Q] Q.rnDeriv R :=
+    hQR.ae_le (Measure.rnDeriv_eq_div' hRμ).symm
+  have h_log : maxEPower Q S ≤ ∫ᵉ ω, ENNReal.log (Q.rnDeriv μ ω / R.rnDeriv μ ω) ∂Q := by
+    rwa [eintegral_congr_ae (h_eq.mono fun ω hω ↦ congrArg ENNReal.log hω),
+      ← klIntegral_eq_eintegral_log_rnDeriv hQR]
+  exact (hX.isNumeraire_of_maxEPower_le hS h_log h_top).ripr_eq_of_ae_eq_rnDeriv hS h_eq hQR hRQ
 
 end ProbabilityTheory

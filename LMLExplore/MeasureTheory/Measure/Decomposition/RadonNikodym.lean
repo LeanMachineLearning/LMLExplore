@@ -38,6 +38,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 ## Main statements
 
+* `MeasureTheory.Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero`: for `μ ≪ ξ`, if the density
+  of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then `μ ≪ ν`.
 * `MeasureTheory.Measure.rnDeriv_eq_div'`: for `ν ≪ ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
 * `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for `ν ≪ ξ` and `ν.rnDeriv ξ ≤ f`
@@ -47,7 +49,9 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 * `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
   in the measure, below a finite measure.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
-  finite measures is the mixture of the densities.
+  finite measures, with finite weights, is the mixture of the densities.
+* `MeasureTheory.Measure.rnDeriv_smul_add_smul_self`: the density of a mixture `a • ν + b • μ` of
+  finite measures with respect to its component `ν` is `a + b * μ.rnDeriv ν`.
 * `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for an almost everywhere finite
   density `f` and `a < 1`, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`,
   the affinity of order `a` between `μ` and a measure with a density with respect to it.
@@ -61,11 +65,14 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 `rnDeriv_le_of_le_withDensity` is adapted from the lemma of the same name in
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
-`RemyDegenne/evalues_research`. `lintegral_rpow_rnDeriv_symm` is the `ℝ≥0∞`-valued form of
-Statlib's `MeasureTheory.integral_rpow_rnDeriv_symm`, with no integrability condition: both sides
-are the integral of `p ^ a q ^ (1 - a)` with respect to `μ + ν`, for the densities `p` and `q` of
-`μ` and `ν` with respect to `μ + ν`. It and `eq_of_isMaxOn_lintegral_rpow_rnDeriv` are adapted
-from `Larsson2025Numeraire/ForLMLExplore/MeasureTheory/Measure/Decomposition/RadonNikodym.lean`
+`RemyDegenne/evalues_research`. `rnDeriv_smul_add_smul_self` generalizes `rnDeriv_midpoint_left`
+of `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`. `lintegral_rpow_rnDeriv_symm` is the
+`ℝ≥0∞`-valued form of Statlib's `MeasureTheory.integral_rpow_rnDeriv_symm`, with no integrability
+condition: both sides are the integral of `p ^ a q ^ (1 - a)` with respect to `μ + ν`, for the
+densities `p` and `q` of `μ` and `ν` with respect to `μ + ν`. It and
+`eq_of_isMaxOn_lintegral_rpow_rnDeriv` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/MeasureTheory/Measure/Decomposition/RadonNikodym.lean`
 and `Larsson2025Numeraire/ForLMLExplore/EValues/Utility/Power.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `1421fd8`. The uniqueness of the maximizer of the
 affinity is the strict concavity of `x ↦ x ^ a` on `[0, ∞)`, at the midpoint of two maximizers,
@@ -79,6 +86,20 @@ open scoped ENNReal NNReal
 namespace MeasureTheory.Measure
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ ν ξ : Measure α}
+
+/-- If `μ ≪ ξ` and the density of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then
+`μ ≪ ν`. -/
+theorem absolutelyContinuous_of_ae_rnDeriv_ne_zero (hμξ : μ ≪ ξ)
+    (h : ∀ᵐ x ∂μ, ν.rnDeriv ξ x ≠ 0) : μ ≪ ν := by
+  refine AbsolutelyContinuous.mk fun s hs hνs ↦ ?_
+  -- the density of `ν` vanishes `ξ`-almost everywhere on the `ν`-null set `s`
+  have h0 : ∫⁻ x in s, ν.rnDeriv ξ x ∂ξ = 0 :=
+    nonpos_iff_eq_zero.mp ((setLIntegral_rnDeriv_le s).trans_eq hνs)
+  rw [lintegral_eq_zero_iff (measurable_rnDeriv ν ξ), Filter.EventuallyEq,
+    ae_restrict_iff' hs] at h0
+  rw [measure_eq_zero_iff_ae_notMem]
+  filter_upwards [hμξ.ae_le h0, h] with x hx hne hxs
+  exact hne (hx hxs)
 
 /-- For a measure `ξ` dominating `ν`, the Radon–Nikodym derivative of `μ` with respect to `ν` is
 `ν`-almost everywhere the ratio of the Radon–Nikodym derivatives of `μ` and `ν` with respect to
@@ -120,14 +141,27 @@ theorem rnDeriv_le_rnDeriv_of_le [SigmaFinite ξ] [IsFiniteMeasure ν] (h : μ �
   exact le_add_self
 
 /-- The density of a mixture is the mixture of the densities: for finite measures `μ` and `ν` and
-weights `a b : ℝ≥0`, the density of `a • μ + b • ν` with respect to `ξ` is `ξ`-almost everywhere
-`a • μ.rnDeriv ξ + b • ν.rnDeriv ξ`. -/
+finite weights `a b : ℝ≥0∞`, the density of `a • μ + b • ν` with respect to `ξ` is `ξ`-almost
+everywhere `a • μ.rnDeriv ξ + b • ν.rnDeriv ξ`. -/
 theorem rnDeriv_smul_add_smul [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    [μ.HaveLebesgueDecomposition ξ] [ν.HaveLebesgueDecomposition ξ] (a b : ℝ≥0) :
+    [μ.HaveLebesgueDecomposition ξ] [ν.HaveLebesgueDecomposition ξ] {a b : ℝ≥0∞} (ha : a ≠ ∞)
+    (hb : b ≠ ∞) :
     (a • μ + b • ν).rnDeriv ξ =ᵐ[ξ] a • μ.rnDeriv ξ + b • ν.rnDeriv ξ := by
+  lift a to ℝ≥0 using ha
+  lift b to ℝ≥0 using hb
+  simp_rw [← ENNReal.smul_def]
   filter_upwards [rnDeriv_add (a • μ) (b • ν) ξ, rnDeriv_smul_left μ ξ a,
     rnDeriv_smul_left ν ξ b] with x h1 h2 h3
   rw [h1, Pi.add_apply, h2, h3, Pi.add_apply]
+
+/-- The density of a mixture `a • ν + b • μ` of finite measures with respect to its component `ν`,
+for finite weights `a` and `b`, is `ν`-almost everywhere `a + b * μ.rnDeriv ν`. -/
+theorem rnDeriv_smul_add_smul_self [IsFiniteMeasure μ] [IsFiniteMeasure ν] {a b : ℝ≥0∞}
+    (ha : a ≠ ∞) (hb : b ≠ ∞) :
+    (a • ν + b • μ).rnDeriv ν =ᵐ[ν] fun x ↦ a + b * μ.rnDeriv ν x := by
+  filter_upwards [rnDeriv_smul_add_smul (μ := ν) (ν := μ) (ξ := ν) ha hb, rnDeriv_self ν]
+    with x h h_self
+  simp [h, h_self]
 
 /-- For a measure `ν = μ.withDensity f` with an almost everywhere finite density and `a < 1`, the
 integral `∫⁻ (dμ/dν) ^ a dν`, the affinity of order `a` between `μ` and `ν`, is
@@ -178,16 +212,14 @@ theorem eq_of_isMaxOn_lintegral_rpow_rnDeriv [IsFiniteMeasure ν] {C : Set (Meas
     (integrable_rpow_rnDeriv_iff_lintegral_ne_top ha₀.le).1
       (integrable_rpow_rnDeriv_of_lt_one ha₀.le ha₁)
   -- Step 1: the midpoint `ρ` of the two maximizers is in `C`, with the midpoint density
-  set ρ : Measure α := (2⁻¹ : ℝ≥0) • μ₁ + (2⁻¹ : ℝ≥0) • μ₂ with hρ_def
-  have hρ : ρ ∈ C := by
-    convert hC hμ₁ hμ₂ zero_le zero_le ENNReal.inv_two_add_inv_two using 2 <;>
-      simp [ENNReal.smul_def]
+  set ρ : Measure α := (2⁻¹ : ℝ≥0∞) • μ₁ + (2⁻¹ : ℝ≥0∞) • μ₂ with hρ_def
+  have hρ : ρ ∈ C := hC hμ₁ hμ₂ zero_le zero_le ENNReal.inv_two_add_inv_two
   have hρ_rnDeriv : ∫⁻ x, ρ.rnDeriv ν x ^ a ∂ν
       = ∫⁻ x, (2⁻¹ * μ₁.rnDeriv ν x + 2⁻¹ * μ₂.rnDeriv ν x) ^ a ∂ν := by
     refine lintegral_congr_ae ?_
-    filter_upwards [rnDeriv_smul_add_smul (μ := μ₁) (ν := μ₂) (ξ := ν) 2⁻¹ 2⁻¹] with x hx
-    rw [hρ_def, hx]
-    simp [ENNReal.smul_def]
+    filter_upwards [rnDeriv_smul_add_smul (μ := μ₁) (ν := μ₂) (ξ := ν)
+      (ENNReal.inv_ne_top.mpr two_ne_zero) (ENNReal.inv_ne_top.mpr two_ne_zero)] with x hx
+    simp [hρ_def, hx]
   -- Step 2: by strict concavity, the affinity of `ρ` exceeds the mean of the two affinities
   by_contra h_ne
   have h_ae_ne : ¬μ₁.rnDeriv ν =ᵐ[ν] μ₂.rnDeriv ν := fun h ↦ h_ne <| by
