@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Analysis.Normed.Module.LogPolar
 public import LMLExplore.EValues.ScaleFamily
 public import LMLExplore.MeasureTheory.Constructions.HaarToSphere
 public import Mathlib.Analysis.Normed.Module.Normalize
@@ -62,6 +63,9 @@ of positive order of `W` [EVR26, Note 29].
   of the direction does not depend on the scale.
 * `ProbabilityTheory.integrable_log_norm_tTestAlt`: under a logarithmic moment of `W`,
   `log ‖Y‖` is integrable under the alternative.
+* `ProbabilityTheory.map_logPolar_tTestNull`, `ProbabilityTheory.map_logPolar_tTestAlt`: in
+  log-polar coordinates, the null and the alternative at scale `σ` are the null and the
+  alternative of a scale family at log-scale `log σ`.
 * `ProbabilityTheory.tTestAlt_eq_withDensity`: at a scale `σ ≠ 0`, the alternative has density
   `tTestDensity W v σ` with respect to the volume.
 * `ProbabilityTheory.tTestBayesFactor_ae_eq_rnDeriv_normalize`: in positive dimension and for a
@@ -75,8 +79,8 @@ of positive order of `W` [EVR26, Note 29].
 ## Implementation notes
 
 The t-test is the scale family of `LMLExplore.EValues.ScaleFamily` in the log-polar coordinates
-`y ↦ (log ‖y‖, y / ‖y‖)`, with left inverse `(u, m) ↦ e^u m`. The log-radius of a standard
-Gaussian vector is independent of its direction
+`LMLExplore.logPolar`, `y ↦ (log ‖y‖, y / ‖y‖)`, with left inverse `(u, m) ↦ e^u m`. The
+log-radius of a standard Gaussian vector is independent of its direction
 (`LMLExplore.map_log_norm_prod_normalize_stdGaussian`), so the null at scale `σ` is
 `scaleNull ν π₀ (log σ)` with `ν` the law of `log ‖Z‖` and `π₀` the law of `Z / ‖Z‖`, and the
 alternative at scale `σ` is `scaleAlt Q (log σ)` with `Q` the law of the log-polar coordinates of
@@ -101,6 +105,10 @@ The density of the alternative and the identity of the Bayes factor are adapted 
 `Grunwald2024Safe/ForLMLExplore/EValues/TTest.lean` and `Grunwald2024Safe/GdHK2024/Equation29.lean`
 in `RemyDegenne/Grunwald2024Safe` at commit `a3646668092d7535ab1a8b66df99b5bd84d01638`.
 
+The public form of the log-polar reduction is adapted from
+`Grunwald2024Safe/ForLMLExplore/EValues/TTest.lean` in `RemyDegenne/Grunwald2024Safe` at commit
+`c163db4`.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 29, and the
@@ -114,7 +122,7 @@ in `RemyDegenne/Grunwald2024Safe` at commit `a3646668092d7535ab1a8b66df99b5bd84d
 
 public section
 
-open MeasureTheory InformationTheory TauCeti
+open MeasureTheory InformationTheory TauCeti LMLExplore
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -293,44 +301,6 @@ theorem eintegral_log_rnDeriv_normalize_tTestAlt (W : Measure ℝ) [IsProbabilit
 
 section LogPolar
 
-/-- Log-polar coordinates `y ↦ (log ‖y‖, y / ‖y‖)`. -/
-private noncomputable def logPolar (y : E) : ℝ × E := (Real.log ‖y‖, NormedSpace.normalize y)
-
-/-- The left inverse `(u, m) ↦ e^u m` of the log-polar coordinates. -/
-private noncomputable def expPolar (x : ℝ × E) : E := Real.exp x.1 • x.2
-
-omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
-private lemma logPolar_eq :
-    (logPolar : E → ℝ × E) = fun y ↦ (Real.log ‖y‖, NormedSpace.normalize y) := rfl
-
-omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
-private lemma expPolar_logPolar (y : E) : expPolar (logPolar y) = y := by
-  rcases eq_or_ne y 0 with rfl | hy
-  · simp [expPolar, logPolar]
-  · rw [expPolar, logPolar, Real.exp_log (norm_pos_iff.mpr hy), NormedSpace.norm_smul_normalize]
-
-omit [FiniteDimensional ℝ E] in
-private lemma measurable_logPolar : Measurable (logPolar : E → ℝ × E) := by
-  unfold logPolar
-  fun_prop
-
-private lemma measurable_expPolar : Measurable (expPolar : ℝ × E → E) := by
-  unfold expPolar
-  fun_prop
-
-omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
-private lemma logPolar_smul {σ : ℝ} (hσ : 0 < σ) {y : E} (hy : y ≠ 0) :
-    logPolar (σ • y) = ((logPolar y).1 + Real.log σ, (logPolar y).2) := by
-  rw [logPolar, logPolar, norm_smul, Real.norm_of_nonneg hσ.le,
-    Real.log_mul hσ.ne' (norm_ne_zero_iff.mpr hy), add_comm, NormedSpace.normalize_smul_of_pos hσ]
-
-/-- The law of the direction under the alternative is the second marginal of its log-polar
-coordinates. -/
-private lemma snd_map_logPolar_tTestAlt (W : Measure ℝ) (v : E) :
-    ((tTestAlt W v 1).map logPolar).snd = (tTestAlt W v 1).map NormedSpace.normalize := by
-  rw [Measure.snd, Measure.map_map measurable_snd measurable_logPolar, logPolar_eq,
-    Function.comp_def]
-
 /-- The log-radius has a first moment under the null. -/
 private lemma integrable_id_map_log_norm_stdGaussian :
     Integrable id ((stdGaussian E).map fun z ↦ Real.log ‖z‖) :=
@@ -340,31 +310,31 @@ private lemma integrable_id_map_log_norm_stdGaussian :
 variable [Nontrivial E]
 
 /-- In log-polar coordinates, the null at scale `σ` is `scaleNull ν π₀ (log σ)`, with `ν` the law
-of `log ‖Z‖` and `π₀` the law of the direction of `Z`. -/
-private lemma map_logPolar_tTestNull {σ : ℝ} (hσ : 0 < σ) :
+of `log ‖Z‖` and `π₀` the law of the direction of a standard Gaussian vector `Z`. -/
+theorem map_logPolar_tTestNull {σ : ℝ} (hσ : 0 < σ) :
     (tTestNull E σ).map logPolar = scaleNull ((stdGaussian E).map fun z ↦ Real.log ‖z‖)
       ((stdGaussian E).map NormedSpace.normalize) (Real.log σ) := by
   have h_ae : (logPolar ∘ (σ • ·)) =ᵐ[stdGaussian E]
       (fun x : ℝ × E ↦ (x.1 + Real.log σ, x.2)) ∘ logPolar := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp (measure_singleton (0 : E))] with z hz
-    exact logPolar_smul hσ hz
+    simp only [Function.comp_apply, logPolar_smul hσ hz, fst_logPolar, snd_logPolar]
   have h_map : (fun x : ℝ × E ↦ (x.1 + Real.log σ, x.2)) = Prod.map (· + Real.log σ) id := by
     ext x <;> simp
   rw [tTestNull_def, Measure.map_map measurable_logPolar (measurable_const_smul σ),
-    Measure.map_congr h_ae, ← Measure.map_map (by fun_prop) measurable_logPolar, logPolar_eq,
+    Measure.map_congr h_ae, ← Measure.map_map (by fun_prop) measurable_logPolar, logPolar_def,
     LMLExplore.map_log_norm_prod_normalize_stdGaussian, scaleNull_def,
     ← Measure.map_id (μ := (stdGaussian E).map NormedSpace.normalize),
     Measure.map_prod_map _ _ (measurable_add_const _) measurable_id, Measure.map_id, h_map]
 
 /-- In log-polar coordinates, the alternative at scale `σ` is `scaleAlt Q (log σ)`, with `Q` the
 image of the alternative at scale `1`. -/
-private lemma map_logPolar_tTestAlt (W : Measure ℝ) (v : E) {σ : ℝ} (hσ : 0 < σ) :
+theorem map_logPolar_tTestAlt (W : Measure ℝ) (v : E) {σ : ℝ} (hσ : 0 < σ) :
     (tTestAlt W v σ).map logPolar = scaleAlt ((tTestAlt W v 1).map logPolar) (Real.log σ) := by
   have h_ae : (logPolar ∘ (σ • ·)) =ᵐ[tTestAlt W v 1]
       (fun x : ℝ × E ↦ (x.1 + Real.log σ, x.2)) ∘ logPolar := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp (tTestAlt_singleton W v one_ne_zero 0)]
       with y hy
-    exact logPolar_smul hσ hy
+    simp only [Function.comp_apply, logPolar_smul hσ hy, fst_logPolar, snd_logPolar]
   rw [tTestAlt_eq_map, Measure.map_map measurable_logPolar (measurable_const_smul σ),
     Measure.map_congr h_ae, ← Measure.map_map (by fun_prop) measurable_logPolar, scaleAlt_def]
 
@@ -466,7 +436,8 @@ private lemma integrable_fst_map_logPolar_tTestAlt (W : Measure ℝ) [IsProbabil
     (hW : Integrable (fun δ ↦ Real.log (1 + |δ|)) W) :
     Integrable Prod.fst ((tTestAlt W v 1).map logPolar) :=
   (integrable_map_measure measurable_fst.aestronglyMeasurable
-    measurable_logPolar.aemeasurable).mpr (integrable_log_norm_tTestAlt W v hW)
+    measurable_logPolar.aemeasurable).mpr
+    (by simpa only [Function.comp_def, fst_logPolar] using integrable_log_norm_tTestAlt W v hW)
 
 /-! ### The GROW bound -/
 
@@ -505,7 +476,7 @@ theorem exists_eintegral_eintegral_log_tTestAlt_le (W : Measure ℝ) [IsProbabil
     (integrable_fst_map_logPolar_tTestAlt W v hW) hε
   refine ⟨ρ, hρ, fun X hX ↦ ?_⟩
   have h' := h _ (isEVar_comp_expPolar hX)
-  rw [snd_map_logPolar_tTestAlt] at h'
+  rw [snd_map_logPolar] at h'
   refine le_of_eq_of_le (eintegral_congr fun t ↦ ?_) h'
   rw [eintegral_log_tTestAlt W v hX.measurable (Real.exp_pos t), Real.log_exp]
 
@@ -527,7 +498,7 @@ theorem iInf_eintegral_log_tTestAlt_le (W : Measure ℝ) [IsProbabilityMeasure W
   have h := iInf_eintegral_log_scaleAlt_le _ _ _
     (integrable_id_map_log_norm_stdGaussian (E := E))
     (integrable_fst_map_logPolar_tTestAlt W v hW) (isEVar_comp_expPolar hX)
-  rw [snd_map_logPolar_tTestAlt] at h
+  rw [snd_map_logPolar] at h
   refine le_trans (le_iInf fun t ↦ ?_) h
   refine (iInf₂_le (Real.exp t) (Real.exp_pos t)).trans_eq ?_
   rw [eintegral_log_tTestAlt W v hX.measurable (Real.exp_pos t), Real.log_exp]
