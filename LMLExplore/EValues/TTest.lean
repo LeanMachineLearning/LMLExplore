@@ -13,8 +13,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.Probability.Distributions.Gaussian.Polar
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Distributions.Gaussian.Fernique
-import Statlib.Divergence.FDiv.Trim
-import Statlib.Divergence.KullbackLeibler.Basic
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.EIntegral
 import TauCeti.Analysis.Normed.Module.Normalize.Measurable
 
@@ -36,10 +34,6 @@ GROW: it maximizes the worst-case growth `inf_{σ > 0} E_{Q_σ} [log X]` among a
 e-variables `X` for the null, with value `D`, as soon as the prior has a logarithmic moment,
 `∫ log (1 + |δ|) dW < ∞`, and that `D` is then finite. [GdHK24, Theorem 2] and [PLdHG24,
 Theorem 2, Corollary 3] assume a moment of positive order of `W` [EVR26, Note 29].
-
-Mixing the alternative over the scale with a prior on `(0, ∞)`, and the null with another, the
-relative entropy between the two mixtures is at least `D`, and under the same logarithmic moment
-`D` is its infimum over the pairs of priors, as in Theorem 2 of [GdHK24].
 
 ## Main definitions
 
@@ -65,13 +59,6 @@ relative entropy between the two mixtures is at least `D`, and under the same lo
 * `ProbabilityTheory.map_logPolar_tTestNull`, `ProbabilityTheory.map_logPolar_tTestAlt`: in
   log-polar coordinates, the null and the alternative at scale `σ` are the null and the
   alternative of a scale family at log-scale `log σ`.
-* `ProbabilityTheory.klDiv_map_normalize_le_klDiv_bind_tTestAlt`: `D` is at most the relative
-  entropy from any mixture over positive scales of the alternative to any mixture of the null.
-* `ProbabilityTheory.exists_klDiv_bind_tTestAlt_le`: under a logarithmic moment of `W`, for every
-  `ε > 0` there is a prior on `(0, ∞)` whose mixtures have relative entropy at most `D + ε`.
-* `ProbabilityTheory.iInf_klDiv_bind_tTestAlt`: under a logarithmic moment of `W`, `D` is the
-  infimum of the relative entropy between the mixtures over the pairs of priors on `(0, ∞)`
-  [GdHK24, Theorem 2, (30)].
 
 ## Implementation notes
 
@@ -92,13 +79,7 @@ alternative has a density bounded by that factor with respect to `W ⊗ P^M`. It
 is at most the expected logarithm of the factor, which is finite under the logarithmic moment,
 and `D` is at most that relative entropy by the data-processing inequality.
 
-The lower bound on the relative entropy between the mixtures over the scale is the
-data-processing inequality along the direction, whose law is the same under every mixture. The
-upper bound reads the mixture over the scale `e^t`, `t ∼ ρ`, in log-polar coordinates, as the
-`ρ`-mixture of the scale family, and takes for `ρ` the Laplace priors of
-`ProbabilityTheory.exists_klDiv_bind_scaleAlt_le`; the log-polar coordinates preserve the relative
-entropy, since they have a measurable left inverse. These statements, the mixtures over the scale
-and the public form of the log-polar reduction are adapted from
+The public form of the log-polar reduction is adapted from
 `Grunwald2024Safe/ForLMLExplore/EValues/TTest.lean` in `RemyDegenne/Grunwald2024Safe` at commit
 `c163db4`.
 
@@ -108,7 +89,7 @@ and the public form of the log-polar reduction are adapted from
   Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research
   (`Results/TTestGrow.lean`, `Results/TTestGrowAux.lean`), 2026.
 * [GdHK24] P. Grünwald, R. de Heide and W. M. Koolen, *Safe testing*, J. R. Stat. Soc. Ser. B 86
-  (2024), arXiv:1906.07801v5.
+  (2024), arXiv:1906.07801.
 * [PLdHG24] M. F. Pérez-Ortiz, T. Lardy, R. de Heide and P. Grünwald, *E-statistics, group
   invariance and anytime-valid testing*, Ann. Statist. 52 (2024).
 -/
@@ -219,35 +200,6 @@ theorem tTestAlt_eq_map (W : Measure ℝ) (v : E) (σ : ℝ) :
   ext p
   simp
 
-/-- The alternative depends measurably on the scale. -/
-@[fun_prop]
-theorem measurable_tTestAlt (W : Measure ℝ) [SFinite W] (v : E) : Measurable (tTestAlt W v) := by
-  refine Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_
-  have hF : Measurable fun q : ℝ × (ℝ × E) ↦ q.1 • (q.2.1 • v + q.2.2) := by fun_prop
-  convert measurable_measure_prodMk_left (ν := W.prod (stdGaussian E)) (hF hs) using 2 with σ
-  rw [tTestAlt_def, Measure.map_apply (by fun_prop) hs, Set.preimage_preimage]
-
-variable (E) in
-/-- The null is the alternative with the effect size `0`, for any mean direction. -/
-theorem tTestNull_eq_tTestAlt : tTestNull E = tTestAlt (Measure.dirac 0) (0 : E) :=
-  funext fun σ ↦ (tTestAlt_dirac_zero 0 σ).symm
-
-variable (E) in
-/-- The null depends measurably on the scale. -/
-@[fun_prop]
-theorem measurable_tTestNull : Measurable (tTestNull E) := by
-  rw [tTestNull_eq_tTestAlt]
-  exact measurable_tTestAlt _ _
-
-instance (W : Measure ℝ) [IsProbabilityMeasure W] (v : E) (Wσ : Measure ℝ)
-    [IsProbabilityMeasure Wσ] : IsProbabilityMeasure (Wσ.bind (tTestAlt W v)) :=
-  ⟨by simp [Measure.bind_apply MeasurableSet.univ (measurable_tTestAlt W v).aemeasurable]⟩
-
-instance (Wσ : Measure ℝ) [IsProbabilityMeasure Wσ] :
-    IsProbabilityMeasure (Wσ.bind (tTestNull E)) := by
-  rw [tTestNull_eq_tTestAlt]
-  infer_instance
-
 /-- The law of the direction is the same under every member of the null. -/
 theorem map_normalize_tTestNull {σ : ℝ} (hσ : 0 < σ) :
     (tTestNull E σ).map NormedSpace.normalize = (stdGaussian E).map NormedSpace.normalize := by
@@ -263,30 +215,6 @@ theorem map_normalize_tTestAlt (W : Measure ℝ) (v : E) {σ : ℝ} (hσ : 0 < �
   congr 1
   ext z
   exact NormedSpace.normalize_smul_of_pos hσ z
-
-/-- The law of the direction under a mixture of the alternative over positive scales is its law
-at scale `1`. -/
-theorem map_normalize_bind_tTestAlt (W : Measure ℝ) [SFinite W] (v : E)
-    {Wσ : Measure ℝ} [IsProbabilityMeasure Wσ] (hWσ : ∀ᵐ σ ∂Wσ, 0 < σ) :
-    (Wσ.bind (tTestAlt W v)).map NormedSpace.normalize =
-      (tTestAlt W v 1).map NormedSpace.normalize := by
-  ext s hs
-  rw [Measure.map_apply measurable_normalize hs,
-    Measure.bind_apply (measurable_normalize hs) (measurable_tTestAlt W v).aemeasurable]
-  have h_ae : ∀ᵐ σ ∂Wσ, tTestAlt W v σ (NormedSpace.normalize ⁻¹' s) =
-      (tTestAlt W v 1).map NormedSpace.normalize s := by
-    filter_upwards [hWσ] with σ hσ
-    rw [← Measure.map_apply measurable_normalize hs, map_normalize_tTestAlt W v hσ]
-  rw [lintegral_congr_ae h_ae, lintegral_const, measure_univ, mul_one]
-
-/-- The law of the direction under a mixture of the null over positive scales is the law of the
-direction of a standard Gaussian vector. -/
-theorem map_normalize_bind_tTestNull {Wσ : Measure ℝ} [IsProbabilityMeasure Wσ]
-    (hWσ : ∀ᵐ σ ∂Wσ, 0 < σ) :
-    (Wσ.bind (tTestNull E)).map NormedSpace.normalize =
-      (stdGaussian E).map NormedSpace.normalize := by
-  rw [tTestNull_eq_tTestAlt, map_normalize_bind_tTestAlt _ _ hWσ, tTestAlt_dirac_zero,
-    tTestNull_one]
 
 /-- The law of the direction under the alternative is absolutely continuous with respect to its
 law under the null. -/
@@ -381,29 +309,6 @@ theorem map_logPolar_tTestAlt (W : Measure ℝ) (v : E) {σ : ℝ} (hσ : 0 < σ
     simp only [Function.comp_apply, logPolar_smul hσ hy, fst_logPolar, snd_logPolar]
   rw [tTestAlt_eq_map, Measure.map_map measurable_logPolar (measurable_const_smul σ),
     Measure.map_congr h_ae, ← Measure.map_map (by fun_prop) measurable_logPolar, scaleAlt_def]
-
-/-- In log-polar coordinates, the mixture of the null over the scale `e^t`, `t ∼ ρ`, is the
-`ρ`-mixture of the nulls of the scale family. -/
-theorem map_logPolar_bind_tTestNull (ρ : Measure ℝ) :
-    ((ρ.map Real.exp).bind (tTestNull E)).map logPolar =
-      ρ.bind (scaleNull ((stdGaussian E).map fun z ↦ Real.log ‖z‖)
-        ((stdGaussian E).map NormedSpace.normalize)) := by
-  rw [Measure.bind_map Real.measurable_exp.aemeasurable (measurable_tTestNull E).aemeasurable,
-    Measure.map_bind (f := fun t ↦ tTestNull E (Real.exp t)) (by fun_prop) (by fun_prop)]
-  congr 1
-  funext t
-  rw [map_logPolar_tTestNull (Real.exp_pos t), Real.log_exp]
-
-/-- In log-polar coordinates, the mixture of the alternative over the scale `e^t`, `t ∼ ρ`, is the
-`ρ`-mixture of the alternatives of the scale family. -/
-theorem map_logPolar_bind_tTestAlt (W : Measure ℝ) [SFinite W] (v : E) (ρ : Measure ℝ) :
-    ((ρ.map Real.exp).bind (tTestAlt W v)).map logPolar =
-      ρ.bind (scaleAlt ((tTestAlt W v 1).map logPolar)) := by
-  rw [Measure.bind_map Real.measurable_exp.aemeasurable (measurable_tTestAlt W v).aemeasurable,
-    Measure.map_bind (f := fun t ↦ tTestAlt W v (Real.exp t)) (by fun_prop) (by fun_prop)]
-  congr 1
-  funext t
-  rw [map_logPolar_tTestAlt W v (Real.exp_pos t), Real.log_exp]
 
 /-- An e-variable for the null of the t-test, read in log-polar coordinates, is an e-variable for
 the null of the scale family. -/
@@ -676,69 +581,5 @@ theorem klDiv_map_normalize_tTestAlt_ne_top (W : Measure ℝ) [IsProbabilityMeas
   have hP_snd : (W.prod PM).map Prod.snd = PM := by simp
   rw [← hR_snd, ← hP_snd]
   exact ne_top_of_le_ne_top h_lt (klDiv_map_le _ _ measurable_snd)
-
-/-! ### The smallest relative entropy between mixtures over the scale -/
-
-/-- **The relative entropy between mixtures over the scale is at least that of the directions.**
-For all priors `W[σ]`, `W'[σ]` on `(0, ∞)`, the relative entropy from the `W[σ]`-mixture of the
-alternative to the `W'[σ]`-mixture of the null is at least the relative entropy
-`D = KL(Q^M ‖ P^M)` of the laws of the direction. One direction of [GdHK24, Theorem 2, (30)]. -/
-theorem klDiv_map_normalize_le_klDiv_bind_tTestAlt (W : Measure ℝ) [IsProbabilityMeasure W]
-    (v : E) {Wσ Wσ' : Measure ℝ} [IsProbabilityMeasure Wσ] [IsProbabilityMeasure Wσ']
-    (hWσ : ∀ᵐ σ ∂Wσ, 0 < σ) (hWσ' : ∀ᵐ σ ∂Wσ', 0 < σ) :
-    klDiv ((tTestAlt W v 1).map NormedSpace.normalize)
-        ((stdGaussian E).map NormedSpace.normalize) ≤
-      klDiv (Wσ.bind (tTestAlt W v)) (Wσ'.bind (tTestNull E)) := by
-  rw [← map_normalize_bind_tTestAlt W v hWσ, ← map_normalize_bind_tTestNull hWσ']
-  exact klDiv_map_le _ _ measurable_normalize
-
-/-- **Mixtures over the scale with relative entropy close to that of the directions.** Let `W` be
-a prior on the effect size with a logarithmic moment. For every `ε > 0` there is a prior `W[σ]` on
-`(0, ∞)` such that the relative entropy from the `W[σ]`-mixture of the alternative to the
-`W[σ]`-mixture of the null is at most `D + ε`, where `D = KL(Q^M ‖ P^M)` is the relative entropy of
-the laws of the direction. One direction of [GdHK24, Theorem 2, (30)]. -/
-theorem exists_klDiv_bind_tTestAlt_le (W : Measure ℝ) [IsProbabilityMeasure W] (v : E)
-    (hW : Integrable (fun δ ↦ Real.log (1 + |δ|)) W) {ε : ℝ} (hε : 0 < ε) :
-    ∃ Wσ : Measure ℝ, IsProbabilityMeasure Wσ ∧ (∀ᵐ σ ∂Wσ, 0 < σ) ∧
-      klDiv (Wσ.bind (tTestAlt W v)) (Wσ.bind (tTestNull E)) ≤
-        klDiv ((tTestAlt W v 1).map NormedSpace.normalize)
-          ((stdGaussian E).map NormedSpace.normalize) + ENNReal.ofReal ε := by
-  rcases subsingleton_or_nontrivial E with hE | hE
-  · -- in dimension zero, the mean direction is `0` and the alternative is the null
-    refine ⟨Measure.dirac 1, inferInstance, (ae_dirac_iff measurableSet_Ioi).mpr one_pos, ?_⟩
-    rw [Measure.dirac_bind (measurable_tTestAlt W v), Measure.dirac_bind (measurable_tTestNull E),
-      Subsingleton.elim v 0, tTestAlt_zero_right, klDiv_self]
-    exact zero_le
-  -- a prior `ρ` on the log-scale for the scale family of the log-polar coordinates
-  obtain ⟨ρ, hρ, h⟩ := exists_klDiv_bind_scaleAlt_le _
-    ((stdGaussian E).map NormedSpace.normalize) _ (integrable_id_map_log_norm_stdGaussian (E := E))
-    (integrable_fst_map_logPolar_tTestAlt W v hW) hε
-  refine ⟨ρ.map Real.exp, inferInstance,
-    (ae_map_iff Real.measurable_exp.aemeasurable measurableSet_Ioi).mpr
-      (ae_of_all _ Real.exp_pos), ?_⟩
-  -- the log-polar coordinates have a measurable left inverse, so they preserve the divergence
-  rw [snd_map_logPolar, ← map_logPolar_bind_tTestAlt, ← map_logPolar_bind_tTestNull,
-    klDiv_eq_fDiv] at h
-  rwa [fDiv_map_eq_of_leftInverse measurable_logPolar measurable_expPolar expPolar_logPolar,
-    ← klDiv_eq_fDiv] at h
-
-/-- **The smallest relative entropy between mixtures of the t-test** [GdHK24, Theorem 2, (30)].
-Let `W` be a prior on the effect size with a logarithmic moment. The infimum, over the pairs of
-priors `W[σ]`, `W'[σ]` on `(0, ∞)`, of the relative entropy from the `W[σ]`-mixture of the
-alternative to the `W'[σ]`-mixture of the null is the relative entropy `D = KL(Q^M ‖ P^M)` of the
-laws of the direction. -/
-theorem iInf_klDiv_bind_tTestAlt (W : Measure ℝ) [IsProbabilityMeasure W] (v : E)
-    (hW : Integrable (fun δ ↦ Real.log (1 + |δ|)) W) :
-    ⨅ Wσ ∈ {Wσ : Measure ℝ | IsProbabilityMeasure Wσ ∧ ∀ᵐ σ ∂Wσ, 0 < σ},
-      ⨅ Wσ' ∈ {Wσ : Measure ℝ | IsProbabilityMeasure Wσ ∧ ∀ᵐ σ ∂Wσ, 0 < σ},
-        klDiv (Wσ.bind (tTestAlt W v)) (Wσ'.bind (tTestNull E)) =
-      klDiv ((tTestAlt W v 1).map NormedSpace.normalize)
-        ((stdGaussian E).map NormedSpace.normalize) := by
-  refine le_antisymm (ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_)
-    (le_iInf₂ fun Wσ ⟨_, hWσ⟩ ↦ le_iInf₂ fun Wσ' ⟨_, hWσ'⟩ ↦
-      klDiv_map_normalize_le_klDiv_bind_tTestAlt W v hWσ hWσ')
-  obtain ⟨Wσ, hWσ, hpos, h⟩ := exists_klDiv_bind_tTestAlt_le W v hW (NNReal.coe_pos.mpr hε)
-  refine (iInf₂_le Wσ ⟨hWσ, hpos⟩).trans ((iInf₂_le Wσ ⟨hWσ, hpos⟩).trans (h.trans_eq ?_))
-  rw [ENNReal.ofReal_coe_nnreal]
 
 end ProbabilityTheory

@@ -100,7 +100,7 @@ theorem measurable_expPolar : Measurable (expPolar : ℝ × F → F) := by
 `NormedSpace.normalize`, the law of the direction. -/
 theorem snd_map_logPolar (μ : Measure F) :
     (μ.map logPolar).snd = μ.map NormedSpace.normalize := by
-  rw [Measure.snd, Measure.map_map measurable_snd measurable_logPolar, logPolar_def,
-    Function.comp_def]
+  rw [logPolar_def]
+  exact Measure.snd_map_prodMk (by fun_prop) TauCeti.measurable_normalize
 
 end LMLExplore
