@@ -23,6 +23,7 @@ public import Mathlib.Basic.ENNReal.Inv
   `a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1`.
 * `ENNReal.one_le_div`: for `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`.
 * `ENNReal.div_mul_add_one_add_div_add_one`: `a / (x * (x + 1)) + a / (x + 1) = a / x`.
+* `ENNReal.div_div_le`: `a / (a / b) ≤ b`, with equality when `a` is positive and finite.
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
   `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
   means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
@@ -131,6 +132,15 @@ lemma div_mul_add_one_add_div_add_one (a x : ℝ≥0∞) :
   rw [← ENNReal.mul_div_mul_left a (x + 1) hx₀ hx, ENNReal.div_add_div_same,
     ← ENNReal.mul_div_mul_left a x (c := x + 1) (by positivity) (by finiteness)]
   congr 1 <;> ring
+
+/-- Dividing `a` by `a / b` gives at most `b`: exactly `b` when `a` is positive and finite, and
+`0` or `b` otherwise. -/
+lemma div_div_le (a b : ℝ≥0∞) : a / (a / b) ≤ b := by
+  rcases eq_or_ne a 0 with rfl | ha₀
+  · simp
+  rcases eq_or_ne a ∞ with rfl | ha
+  · rcases eq_or_ne b ∞ with rfl | hb <;> simp [ENNReal.top_div_of_ne_top, *]
+  rw [ENNReal.div_div_cancel ha₀ ha]
 
 section Midpoint
 
