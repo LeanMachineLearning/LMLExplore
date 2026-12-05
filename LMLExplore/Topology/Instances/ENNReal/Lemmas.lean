@@ -53,6 +53,8 @@ on `x` from mixtures that keep a weight `a` on each of `n` factors is the main i
   sums, there are starting indices `N k` such that the series of the sums
   `∑' k, if N k ≤ n then f k n else 0` is finite.
 * `ENNReal.le_of_forall_lt_one_pow_mul_le`: if `a ^ n * x ≤ y` for every `a < 1`, then `x ≤ y`.
+* `ENNReal.tendsto_prod_range_nhds_top`: a product of nonzero factors that are eventually at least
+  some `c > 1` tends to `∞`.
 -/
 
 public section
@@ -186,5 +188,23 @@ theorem le_of_forall_lt_one_pow_mul_le {x y : ℝ≥0∞} (n : ℕ) (h : ∀ a <
     simpa using ENNReal.Tendsto.mul_const
       (((ENNReal.continuous_pow n).tendsto 1).mono_left nhdsWithin_le_nhds) (.inl (by simp))
   exact le_of_tendsto hlim (eventually_nhdsWithin_of_forall h)
+
+/-- A product of nonzero factors that are eventually at least some `c > 1` tends to `∞`. -/
+theorem tendsto_prod_range_nhds_top {a : ℕ → ℝ≥0∞} {c : ℝ≥0∞} (hc : 1 < c) (ha : ∀ j, a j ≠ 0)
+    (hac : ∀ᶠ j in atTop, c ≤ a j) :
+    Tendsto (fun J ↦ ∏ j ∈ Finset.range J, a j) atTop (𝓝 ∞) := by
+  obtain ⟨j₀, hj₀⟩ := eventually_atTop.1 hac
+  have hp : (∏ j ∈ Finset.range j₀, a j) ≠ 0 := Finset.prod_ne_zero_iff.2 fun j _ ↦ ha j
+  -- beyond `j₀`, the product is at least `(∏ j < j₀, a j) * c ^ (J - j₀)`
+  have hlim : Tendsto (fun J ↦ (∏ j ∈ Finset.range j₀, a j) * c ^ (J - j₀)) atTop (𝓝 ∞) := by
+    have h := ENNReal.Tendsto.const_mul (a := ∏ j ∈ Finset.range j₀, a j)
+      ((ENNReal.tendsto_pow_atTop_nhds_top_iff.2 hc).comp (tendsto_sub_atTop_nat j₀))
+      (.inl ENNReal.top_ne_zero)
+    rwa [ENNReal.mul_top hp] at h
+  refine tendsto_nhds_top_mono hlim ?_
+  filter_upwards [eventually_ge_atTop j₀] with J hJ
+  rw [← Finset.prod_range_mul_prod_Ico a hJ, ← Nat.card_Ico j₀ J, ← Finset.prod_const]
+  gcongr with j hj
+  exact hj₀ j (Finset.mem_Ico.1 hj).1
 
 end ENNReal
