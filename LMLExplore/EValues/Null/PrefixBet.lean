@@ -56,6 +56,9 @@ is adapted to that filtration.
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
   observations with a bet on the next ones is a bet.
+* `ProbabilityTheory.IsEVar.setLIntegral_mul_comp_shift_iterate_le`: staking a function of the
+  first `t` observations on a bet of `n` observations for the `n`-sample null, read on the next
+  `n` observations, does not increase its integral over a set determined by the first `t`.
 * `ProbabilityTheory.isEVar_seqBlockProd`: the product over blocks of a bet on `m` observations,
   for the null `sampleNull S₁ m` of `m`-samples, is a bet for the i.i.d. null.
 * `ProbabilityTheory.isEVar_indicator_restartPayoff`: the payoff of the first `j` restarted rounds,
@@ -108,6 +111,37 @@ theorem IsEVar.mul_comp_shift_iterate {n : ℕ} (hf : IsEVar f (iidNull S₁))
       rw [lintegral_mul_comp_shift_iterate P hf.measurable hfn hg.measurable]
       exact mul_le_one' (hf.lintegral_le_one (infinitePi_mem_iidNull hP))
         (hg.lintegral_le_one (infinitePi_mem_iidNull hP))⟩
+
+/-- **Staking on a fresh block.** For an e-variable `G` of `n` observations for the null
+`sampleNull S₁ n` of `n`-samples and a probability measure `P ∈ S₁`, multiplying a function `f`
+of the first `t` observations by `G` read on the next `n` observations does not increase its
+integral, under the i.i.d. law of `P`, over a set `A` determined by the first `t` observations. -/
+theorem IsEVar.setLIntegral_mul_comp_shift_iterate_le {n t : ℕ} {G : (Fin n → 𝓧) → ℝ≥0∞}
+    (hG : IsEVar G (sampleNull S₁ n)) {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S₁)
+    (hf : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] f) {A : Set (ℕ → 𝓧)}
+    (hA : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] A) :
+    ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
+      ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+  have hind : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] (A.indicator f) :=
+    hf.indicator hA
+  have hAm : MeasurableSet A := Filtration.le _ _ _ hA
+  calc ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
+  _ = ∫⁻ ω, A.indicator f ω * G (initSeg n ((shift 𝓧)^[t] ω))
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+    rw [← lintegral_indicator hAm]
+    congr 1
+    funext ω
+    by_cases hω : ω ∈ A <;> simp [hω]
+  _ = (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
+      ∫⁻ ω, G (initSeg n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
+    lintegral_mul_comp_shift_iterate P (hind.mono (Filtration.le _ _) le_rfl)
+      hind.dependsOn_of_piLT (hG.measurable.comp (measurable_initSeg n))
+  _ ≤ (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
+    gcongr
+    rw [(measurePreserving_initSeg P n).lintegral_comp hG.measurable]
+    exact hG.lintegral_le_one (pi_mem_sampleNull hP)
+  _ = ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+    rw [mul_one, lintegral_indicator hAm]
 
 /-- **Parsing into blocks.** For an e-variable `V` of `m` observations for the null
 `sampleNull S₁ m` of `m`-samples, its product `seqBlockProd m V k` over the first `k` consecutive
