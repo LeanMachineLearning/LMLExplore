@@ -64,6 +64,8 @@ the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -81,7 +83,7 @@ variable {α Θ Θ' ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measur
 
 variable (task) in
 /-- An identification algorithm is *`δ`-correct when it stops* on a task
-[EVR26, Notes 49 and 55] if on every admissible model `θ`, with probability at most `δ`, it stops
+[DS26, Definition 2.13] if on every admissible model `θ`, with probability at most `δ`, it stops
 and outputs an answer that is not correct for `θ` (see `isDeltaCorrectOnStop_iff`). Nothing is
 asked when it does not stop, while `IsDeltaCorrect` bounds by `δ` the probability that it does
 not stop or answers incorrectly. -/

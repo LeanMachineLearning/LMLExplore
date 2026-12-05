@@ -33,7 +33,7 @@ functions are integrable under the instances of `Λ`:
 
   `Ψ^G_x(μ) ≤ D(x) ≤ Ψ_x(μ)`, and so `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D* ≤ ⨆ w ∈ Δ, Ψ_w(μ)`
 
-for the rate `D*` of the designs (`ProbabilityTheory.designRate`) [EVR26, Note 55, Proposition 8].
+for the rate `D*` of the designs (`ProbabilityTheory.designRate`) [DS26, Proposition 6.18].
 The equality `Ψ^G_x(μ) = Ψ_x(μ)` is a lower semicontinuity of `Ψ_x` at `μ` for the topology of the
 test functions; under it `D(x) = Ψ_x(μ)`, and under it at the allocations with rational
 coordinates `D* = ⨆ w ∈ Δ, Ψ_w(μ)`. The upper bounds are the entropy bounds
@@ -90,6 +90,8 @@ not satisfy a constraint.
 
 * [Csi84] I. Csiszár, *Sanov property, generalized I-projection and a conditional limit theorem*,
   Ann. Probab. 12 (1984), 768–793.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
@@ -178,7 +180,7 @@ theorem IsTestBoxAround.exists_rat [Finite α] (hV : IsTestBoxAround F q ε μ) 
 /-- The event of the table of the design `n` that, for every source `a` that `n` observes, the
 empirical averages of the test functions `g ∈ F a` on the row of `a` are within `ε` of the centres
 `q a g`: the empirical measures of the rows satisfy the inequalities of the box
-`testBox F q ε` [EVR26, Note 55, Proposition 8]. -/
+`testBox F q ε` [DS26, Proposition 6.18]. -/
 def testBoxEvent (F : α → Finset (𝓧 → ℝ)) (q : α → (𝓧 → ℝ) → ℝ) (ε : ℝ) (n : α → ℕ) :
     Set ((Σ a, Fin (n a)) → 𝓧) :=
   {y | ∀ a, n a ≠ 0 → ∀ g ∈ F a, |(∑ i : Fin (n a), g (y ⟨a, i⟩)) / n a - q a g| ≤ ε}
@@ -271,7 +273,7 @@ end Envelope
 
 /-! ### The Sanov-type bound on a table -/
 
-/-- **A Sanov-type bound on the table of a design** [Csi84; EVR26, Note 55, Proposition 8]. Let
+/-- **A Sanov-type bound on the table of a design** [Csi84; DS26, Proposition 6.18]. Let
 the test functions `F a` be measurable and integrable under the instance `ν` of probability
 measures, and let the box `testBox F q ε` be nonempty. If every instance `κ` of the box has
 `c ≤ ∑ a, n a * KL(κ a, ν a)`, then the event of the box on the table of the design `n` has
@@ -391,7 +393,7 @@ theorem tendsto_designLaw_testBoxEvent [Fintype α] (hFm : ∀ a, ∀ g ∈ F a,
   rw [prob_compl_eq_one_sub (measurableSet_testBoxEvent hFm (N m)),
     ENNReal.sub_sub_cancel ENNReal.one_ne_top prob_le_one]
 
-/-- **The e-variable of a box on the table of a design** [EVR26, Note 55, Proposition 8]. Let
+/-- **The e-variable of a box on the table of a design** [DS26, Proposition 6.18]. Let
 the box `V = testBox F q ε` be nonempty, with measurable test functions integrable under the
 instances of `Λ`, instances of probability measures. For a design `n` and a real `c` at most the
 cost `⨅ κ ∈ V, Ψ_n(κ)` of the box against `Λ`, the function `1/2 + (1/2) e^c 𝟙_A` of the table of
@@ -514,7 +516,7 @@ private lemma iInf_weightedKLInf_le_designGrowth
   have hMℓ : 0 ≤ (M : ℝ) * ℓ := by positivity
   linarith
 
-/-- **The lower bound on the growth of the designs** [EVR26, Note 55, Proposition 8]. If the test
+/-- **The lower bound on the growth of the designs** [DS26, Proposition 6.18]. If the test
 functions are measurable and integrable under every instance of `Λ`, an instance of probability
 measures, then `Ψ^G_x(μ) ≤ D(x)` for every `x`. Nothing is assumed on `μ`: a box around `μ`
 makes `μ` an instance of probability measures under which its test functions are integrable. -/
@@ -526,7 +528,7 @@ theorem testEnvelope_le_designGrowth (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityM
     fun _ _ _ hFG hV ↦ iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
       (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV x
 
-/-- **The growth of the designs in the equality case** [EVR26, Note 55, Proposition 8]: if the
+/-- **The growth of the designs in the equality case** [DS26, Proposition 6.18]: if the
 test functions are measurable and integrable under the instances of `Λ` and
 `Ψ^G_x(μ) = Ψ_x(μ)`, then `D(x) = Ψ_x(μ)`. -/
 theorem designGrowth_eq_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilityMeasure (μ a)]
@@ -545,7 +547,7 @@ section Rate
 
 variable [Fintype α]
 
-/-- **The lower bound on the rate of the designs** [EVR26, Note 55, Proposition 8]: if the test
+/-- **The lower bound on the rate of the designs** [DS26, Proposition 6.18]: if the test
 functions are measurable and integrable under the instances of `Λ`, then
 `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D*`. -/
 theorem iSup_testEnvelope_le_designRate (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
@@ -563,7 +565,7 @@ theorem iSup_testEnvelope_le_designRate (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabili
     (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV _).trans
     (designGrowth_le_designRate_of_sum_eq_one hw1)
 
-/-- **The rate of the designs in the equality case** [EVR26, Note 55, Proposition 8]: if the test
+/-- **The rate of the designs in the equality case** [DS26, Proposition 6.18]: if the test
 functions are measurable and integrable under the instances of `Λ` and `Ψ^G_w(μ) = Ψ_w(μ)` for
 every allocation `w` of the simplex with rational coordinates, then `D* = ⨆ w ∈ Δ, Ψ_w(μ)`. -/
 theorem designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq [∀ a, IsProbabilityMeasure (μ a)]

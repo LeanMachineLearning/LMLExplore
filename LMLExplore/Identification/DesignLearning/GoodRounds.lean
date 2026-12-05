@@ -21,7 +21,7 @@ Along a run of the sampling rule of the algorithm that learns the design
 (`DesignLearning.IsGoodRound`) if the estimates of all the admitted experts are within `η` of their
 values at `θ` (`LMLExplore.Identification.IdentTask.expertValue`), and, if some expert is admitted,
 the sums of the values of the selected expert on its first exploitation blocks are never below their
-means by more than `η 2 ^ t` [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. The bounds on the
+means by more than `η 2 ^ t` [DS26, proof of Theorem 6.10]. The bounds on the
 probabilities of the bad rounds assume that `|g e| ≤ c e` for every expert and that `η ≥ 0`, with
 `η > 0` for their summability.
 
@@ -63,9 +63,8 @@ inequalities for independent variables.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 49, *Learning the design*, Theorem 3.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -115,7 +114,7 @@ lemma abs_exploitSum_le {t : ℕ} {y : ℕ → 𝓨} {C : ℝ} (hC : ∀ x, |g (
 
 variable (S c g) in
 /-- Round `t` is *good* for the tolerance `η` at the sequence of feedbacks `y` under the model `θ`
-[EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. -/
+[DS26, proof of Theorem 6.10]. -/
 structure IsGoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ : Θ) (η : ℝ) (t : ℕ)
     (y : ℕ → 𝓨) : Prop where
   /-- The estimates of the admitted experts are within `η` of their values. -/
@@ -258,7 +257,7 @@ private lemma infinitePi_designLaw_exists_le_sum_sub_le {e : ℕ} (hge : Measura
   rw [show n * (C - -C) ^ 2 = 2 * (2 * n * C ^ 2) by ring, mul_div_mul_left _ _ two_ne_zero,
     neg_div]
 
-/-- **Hoeffding's inequality for the records** [EVR26, Note 49, Theorem 3, proof, Step 1]. Along
+/-- **Hoeffding's inequality for the records** [DS26, proof of Theorem 6.10]. Along
 a run of the sampling rule against the laws of the arms at `θ`, the estimate of an admitted expert
 `e` with `|g e| ≤ C` in round `t` is more than `η ≥ 0` away from its value at `θ` with probability
 at most `2 exp (-t² η² / (2 C²))`. -/
@@ -309,13 +308,12 @@ theorem measure_lt_abs_estimate_sub_le
   · simp only [hBdef, Set.mem_ofPred_eq]
     rw [sum_congr rfl fun b hb ↦ by rw [hz b (mem_range.1 hb)]]
 
-/-- **Hoeffding's maximal inequality for the exploitation** [EVR26, Note 49, Theorem 3, proof,
-Step 2]. Along a run of the sampling rule against the laws of the arms at `θ`, in a round `t` with
-an admitted expert, let `e` be an expert with `|g e| ≤ C`. The probability that `e` is selected in
-round `t` and that the sum of its values on its first `k` exploitation blocks is below its mean at
-`θ` by more than `x ≥ 0` for some `k` is at most the probability that `e` is selected times
-`exp (-x² / (2 * 2 ^ t * C²))`. -/
-theorem measure_sel_eq_and_exploitSum_lt_le
+/-- **Hoeffding's maximal inequality for the exploitation** [DS26, proof of Theorem 6.10]. Along a
+run of the sampling rule against the laws of the arms at `θ`, in a round `t` with an admitted
+expert, let `e` be an expert with `|g e| ≤ C`. The probability that `e` is selected in round `t` and
+that the sum of its values on its first `k` exploitation blocks is below its mean at `θ` by more
+than `x ≥ 0` for some `k` is at most the probability that `e` is selected times
+`exp (-x² / (2 * 2 ^ t * C²))`. -/ theorem measure_sel_eq_and_exploitSum_lt_le
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
     {t e : ℕ} (ht : (admittedSet S c t).Nonempty) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {x : ℝ}
     (hx : 0 ≤ x) :
@@ -425,7 +423,7 @@ private lemma measure_biUnion_exploitSum_lt_le
         (measurable_sel hg t).comp hY (measurableSet_singleton e)]
   _ ≤ ENNReal.ofReal b := mul_le_of_le_one_left' prob_le_one
 
-/-- **The probability of a bad round** [EVR26, Note 49, Theorem 3, proof, Steps 1 and 2]. Along a
+/-- **The probability of a bad round** [DS26, proof of Theorem 6.10]. Along a
 run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for every expert,
 round `t` is bad for the tolerance `η ≥ 0` with probability at most
 `2 (log₂ t + 1) exp (-t² η² / (2 log₂² t)) + exp (-η² 2 ^ t / (2 log₂² t))`. -/
@@ -451,10 +449,9 @@ theorem measure_not_isGoodRound_le
     not_and, not_lt] at hω'
   exact hω ⟨hω'.1, fun ht ↦ hω'.2 _ (sel_mem_admittedSet ht _) rfl⟩
 
-/-- **The bad rounds are summable against the lengths of the windows** [EVR26, Note 49, Theorem 3,
-proof, Step 4]. Along a run of the sampling rule against the laws of the arms at `θ`, with
-`|g e| ≤ c e` for every expert, `∑ t, P(round t is bad) * roundStart (2 t + 2) < ∞` for every
-tolerance `η > 0`. -/
+/-- **The bad rounds are summable against the lengths of the windows** [DS26, proof of Theorem
+6.10]. Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for
+every expert, `∑ t, P(round t is bad) * roundStart (2 t + 2) < ∞` for every tolerance `η > 0`. -/
 theorem tsum_measure_not_isGoodRound_mul_roundStart_ne_top
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 < η) :

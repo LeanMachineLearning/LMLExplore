@@ -25,12 +25,12 @@ the laws `P_j` is `log 2` while `KL(Q, P_j) = ∞` for every `j`
 
 With one source, of law `Q` for the instance and of the laws `P_j` for the set of instances, the
 rate of the designs is the bipolar rate `D* = log 2`, and the entropy constant is infinite
-[EVR26, Note 41, Example 6].
+[DS26, Example 6.15].
 
 Add a second source, with laws on `ℕ`: for probability measures `R₁` and `R₂` on `ℕ`, the instance
 is `μ = (Q, R₁)` and the set of instances is `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. Only the second
 source distinguishes `μ` from `(Q, R₂)`, and only the first one distinguishes it from the instances
-`(P_j, R₁)` [EVR26, Note 41, Example 6′].
+`(P_j, R₁)` [DS26, Example 6.16].
 
 * The entropy constant `⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`, over the weights
   `w = (w₁, w₂)`, is `k = KL(R₁, R₂)`: for `w₁ > 0` the instances `(P_j, R₁)` are at infinite
@@ -41,7 +41,7 @@ source distinguishes `μ` from `(Q, R₂)`, and only the first one distinguishes
 For the Bernoulli laws `R₁ = Ber(1/2)` and `R₂ = Ber(1/5)` on `{1, 0} ⊆ ℕ`, the entropy constant
 is `kl(1/2, 1/5) = log (5/4) ≈ 0.223`, and the rate of the designs
 `D* = (1 / log 2 + 1 / log (5/4))⁻¹ ≈ 0.169` is smaller: the entropy constant `1 / T*` of [GK16] is
-not the rate of the designs [EVR26, Note 41, Example 6′].
+not the rate of the designs [DS26, Example 6.16].
 
 ## Main definitions
 
@@ -78,7 +78,7 @@ the rate of the designs come from the formula on a countable alphabet
 closure of `Λ` adds the instance `(Q / 2, R₁)`, the limit of the instances `(P_j, R₁)`, and
 `klIntegral Q (Q / 2) = log 2`.
 
-[EVR26, Note 41, Example 6′] takes `Q {x} = 2 ^ (-(x + 1))`, the laws `P_j` for `j ≥ 1` and the
+[DS26, Example 6.16] takes `Q {x} = 2 ^ (-(x + 1))`, the laws `P_j` for `j ≥ 1` and the
 Bernoulli laws, and proves the upper bound on `D*`; here `Q` is any law that charges every point,
 the null is the one of `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`, and the second
 source has any two laws on `ℕ`. The statements and proofs for two sources are adapted from
@@ -87,12 +87,10 @@ source has any two laws on `ℕ`. The statements and proofs for two sources are 
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
-  Examples 6 and 6′ and Section 8.
 -/
 
 public section
@@ -108,7 +106,7 @@ variable {Q R₁ R₂ : Measure ℕ}
 
 /-- The set of instances `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}` with two sources, for
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`: the laws of the first source are those of the weakly closed
-null on `ℕ`, or `Q` when the second source has the law `R₂` [EVR26, Note 41, Example 6′]. -/
+null on `ℕ`, or `Q` when the second source has the law `R₂` [DS26, Example 6.16]. -/
 noncomputable def closedNullTwoSources (Q R₁ R₂ : Measure ℕ) : Set (Fin 2 → Measure ℕ) :=
   insert ![Q, R₂] (range fun j : ℕ ↦
     ![(2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1), R₁])
@@ -164,7 +162,7 @@ private lemma iSup_simplex_min_ofReal_mul (a b : ℝ≥0∞) :
   simpa [Fin.univ_succ, iInf_or, iInf_inf_eq, mul_comm] using
     LMLExplore.iSup_iInf_mul_ofReal_eq_inv_sum_inv Finset.univ ![a, b]
 
-/-- **The entropy constant of the two sources** [EVR26, Note 41, Example 6′]. If `Q` and `R₁` are
+/-- **The entropy constant of the two sources** [DS26, Example 6.16]. If `Q` and `R₁` are
 σ-finite measures on `ℕ` and `Q` charges every point, the entropy constant
 `⨆ w ∈ Δ, Ψ_w(μ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` of the instance `μ = (Q, R₁)`
 against `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}` is `KL(R₁, R₂)`. -/
@@ -213,7 +211,7 @@ private lemma iInf_sum_mul_klIntegral_closedNullTwoSources [IsProbabilityMeasure
       ((w 1 : EReal) * klDiv R₁ R₂) := by
     rw [min_comm (_ * _) (_ * ⊤), ← min_assoc, min_eq_left hle]
 
-/-- **The rate of the designs of the two sources** [EVR26, Note 41, Example 6′]. If `Q` is a
+/-- **The rate of the designs of the two sources** [DS26, Example 6.16]. If `Q` is a
 probability measure on `ℕ` that charges every point and `R₁`, `R₂` are probability measures on `ℕ`,
 the rate of the designs of the instance `μ = (Q, R₁)` against
 `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}` is `(1 / log 2 + 1 / KL(R₁, R₂))⁻¹`, in `[0, ∞]`. -/
@@ -228,7 +226,7 @@ theorem designRate_closedNullTwoSources [IsProbabilityMeasure Q] [IsProbabilityM
       iInf_sum_mul_klIntegral_closedNullTwoSources hQ (LMLExplore.mem_simplex_iff.1 hw).1,
     ← EReal.coe_ennreal_biSup (LMLExplore.simplex_nonempty _), iSup_simplex_min_ofReal_mul]
 
-/-- **The rate of the designs is below the entropy constant** [EVR26, Note 41, Example 6′]. If `Q`
+/-- **The rate of the designs is below the entropy constant** [DS26, Example 6.16]. If `Q`
 is a probability measure on `ℕ` that charges every point and `R₁ ≠ R₂` are probability measures on
 `ℕ`, the rate of the designs of the instance `μ = (Q, R₁)` against
 `Λ = {(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}` is smaller than the entropy constant `⨆ w ∈ Δ, Ψ_w(μ)`: the
@@ -249,7 +247,7 @@ section OneSource
 
 variable {α : Type*} [Unique α]
 
-/-- **The rate of the designs of one source** [EVR26, Note 41, Example 6]. If `Q` is a probability
+/-- **The rate of the designs of one source** [DS26, Example 6.15]. If `Q` is a probability
 measure on `ℕ` that charges every point, the rate of the designs of the instance with one source of
 law `Q` against the instances of laws `P_j`, `j : ℕ`, is `log 2`. -/
 theorem designRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) :
@@ -261,7 +259,7 @@ theorem designRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {
     have := isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j)
     exact prob_le_one
 
-/-- **The entropy constant of one source** [EVR26, Note 41, Example 6]. If `Q` charges every point,
+/-- **The entropy constant of one source** [DS26, Example 6.15]. If `Q` charges every point,
 the entropy constant of the instance with one source of law `Q` against the instances of laws `P_j`,
 `j : ℕ`, is infinite. -/
 theorem iSup_weightedKLInf_cond_dirac_mixtures (hQ : ∀ x, Q {x} ≠ 0) :
@@ -293,7 +291,7 @@ private lemma klBer_inv_two_inv_five :
   rw [h1, h2]
   linarith
 
-/-- **The entropy constant with a Bernoulli source** [EVR26, Note 41, Example 6′]. If `Q` is a
+/-- **The entropy constant with a Bernoulli source** [DS26, Example 6.16]. If `Q` is a
 σ-finite measure on `ℕ` that charges every point, the entropy constant of the instance
 `μ = (Q, Ber(1/2))` against `Λ = {(Q, Ber(1/5))} ∪ {(P_j, Ber(1/2)) | j : ℕ}`, with the Bernoulli
 laws on `{1, 0} ⊆ ℕ`, is `kl(1/2, 1/5) = log (5/4)`. -/
@@ -307,7 +305,7 @@ theorem iSup_weightedKLInf_closedNullTwoSources_bernoulli [SigmaFinite Q]
   rw [iSup_weightedKLInf_closedNullTwoSources hQ, LMLExplore.klDiv_bernoulliMeasure one_ne_zero,
     klBer_inv_two_inv_five]
 
-/-- **The rate of the designs with a Bernoulli source** [EVR26, Note 41, Example 6′]. If `Q` is a
+/-- **The rate of the designs with a Bernoulli source** [DS26, Example 6.16]. If `Q` is a
 probability measure on `ℕ` that charges every point, the rate of the designs of the instance
 `μ = (Q, Ber(1/2))` against `Λ = {(Q, Ber(1/5))} ∪ {(P_j, Ber(1/2)) | j : ℕ}`, with the Bernoulli
 laws on `{1, 0} ⊆ ℕ`, is `(1 / log 2 + 1 / log (5/4))⁻¹`. -/

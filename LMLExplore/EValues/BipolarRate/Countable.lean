@@ -19,17 +19,16 @@ Let `𝓧` be a countable space with measurable singletons, `Q₁` a probability
 alternative) and `S₁` a set of probability measures on `𝓧` (the null). The bipolar rate
 `d = bipolarRate Q₁ S₁` is the smallest divergence `klIntegral Q₁ R` from `Q₁` to the pointwise
 closure of `S₁`, the measures `R` whose masses of points are pointwise limits of those of members
-of `S₁`, and the smallest divergence is attained when `S₁` is nonempty [EVR26, Note 43,
-Theorem 2]. The members of the pointwise closure have mass at most one, and can have mass less
-than one: mass may escape to infinity. The divergence is Statlib's `klIntegral`, with no
-correction for the mass of `R`. Nothing else is asked of `S₁`, and `d` may be infinite. With the
-probability measures of the pointwise closure only, the statement is false, for the weakly closed
-null on `ℕ` of `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`
-(`ProbabilityTheory.bipolarRate_cond_dirac_mixtures_lt_klInf`). It is false with Mathlib's
-`klDiv`, smaller than `klIntegral` by the missing mass `1 - R univ`, too: for that null and its
-alternative `Q`, the smallest divergence to the pointwise closure is attained at `Q / 2`, where
-`klIntegral Q` is the bipolar rate `log 2` and `klDiv Q` is `log 2 - 1 / 2` [EVR26, Note 43,
-Section 1].
+of `S₁`, and the smallest divergence is attained when `S₁` is nonempty [DS26, Theorem 4.14]. The
+members of the pointwise closure have mass at most one, and can have mass less than one: mass may
+escape to infinity. The divergence is Statlib's `klIntegral`, with no correction for the mass of
+`R`. Nothing else is asked of `S₁`, and `d` may be infinite. With the probability measures of the
+pointwise closure only, the statement is false, for the weakly closed null on `ℕ` of
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`
+(`ProbabilityTheory.bipolarRate_cond_dirac_mixtures_lt_klInf`). It is false with Mathlib's `klDiv`,
+smaller than `klIntegral` by the missing mass `1 - R univ`, too: for that null and its alternative
+`Q`, the smallest divergence to the pointwise closure is attained at `Q / 2`, where `klIntegral Q`
+is the bipolar rate `log 2` and `klDiv Q` is `log 2 - 1 / 2` [EVR26, Note 43, Section 1].
 
 * **Upper bound.** The `n`-fold products of a member `R` of the pointwise closure are in the
   effective null of the `n`-sample null, by Fatou's lemma for sums, so `R` is in the i.i.d.
@@ -50,12 +49,11 @@ Section 1].
 ## Main statements
 
 * `ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure`: the bipolar rate is the smallest
-  divergence from the alternative to the pointwise closure of the null [EVR26, Note 43,
-  Theorem 2].
+  divergence from the alternative to the pointwise closure of the null [DS26, Theorem 4.14].
 * `ProbabilityTheory.exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral`: for a nonempty null,
-  the smallest divergence is attained [EVR26, Note 43, Theorem 2].
+  the smallest divergence is attained [DS26, Theorem 4.14].
 * `ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation`: the bipolar rate is the smallest
-  divergence from the alternative to the i.i.d. saturation of the null [EVR26, Note 43, Theorem 2].
+  divergence from the alternative to the i.i.d. saturation of the null [DS26, Theorem 4.14].
 * `ProbabilityTheory.mem_iidSaturation_iff_mem_pointwiseClosure`: a probability measure is in the
   i.i.d. saturation of the null exactly when it is in its pointwise closure.
 
@@ -76,6 +74,8 @@ its proof of the example of the weakly closed null on `ℕ`.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
@@ -263,7 +263,7 @@ private lemma exists_mem_closure_forall_stepValue_le (Q₁ : Measure 𝓧) [IsPr
 /-! ### The bipolar rate on a countable alphabet -/
 
 /-- **The smallest divergence to the pointwise closure is attained at the bipolar rate**
-[EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, for a probability
+[DS26, Theorem 4.14]. On a countable space with measurable singletons, for a probability
 measure `Q₁` and a nonempty null `S₁` of probability measures, some member `R` of the pointwise
 closure of `S₁` has `klIntegral Q₁ R` equal to the bipolar rate. The measure `R` has mass at most
 one, and can have mass less than one. -/
@@ -305,7 +305,7 @@ theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure �
   have h := le_of_tendsto' htend hs
   simpa using h
 
-/-- **The bipolar rate on a countable alphabet** [EVR26, Note 43, Theorem 2]. On a countable space
+/-- **The bipolar rate on a countable alphabet** [DS26, Theorem 4.14]. On a countable space
 with measurable singletons, the bipolar rate of a probability measure `Q₁` against the i.i.d. null
 generated by a set `S₁` of probability measures is the smallest divergence `klIntegral Q₁ R` from
 `Q₁` to the pointwise closure of `S₁`, whose members are measures of mass at most one. Nothing
@@ -324,7 +324,7 @@ theorem bipolarRate_eq_klInf_pointwiseClosure (Q₁ : Measure 𝓧) [IsProbabili
 /-! ### The i.i.d. saturation on a countable alphabet -/
 
 /-- **The bipolar rate on a countable alphabet is the smallest divergence to the saturation**
-[EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, the bipolar rate of
+[DS26, Theorem 4.14]. On a countable space with measurable singletons, the bipolar rate of
 a probability measure `Q₁` against the i.i.d. null generated by a set `S₁` of probability measures
 is the smallest divergence `klIntegral Q₁ R` from `Q₁` to the i.i.d. saturation of `S₁`. -/
 theorem bipolarRate_eq_klInf_iidSaturation (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]

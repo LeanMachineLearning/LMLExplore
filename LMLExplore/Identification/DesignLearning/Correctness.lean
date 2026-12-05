@@ -25,7 +25,7 @@ blocks, reaches `1 / (δ w i)` [EVR26, Note 49, Section 3]. This file proves tha
 `δ`-correct when it stops on every identification task with countably many answers, at every
 model, dominated or not, when the exponential of every expert of an answer `j` has mean at most
 `1` under the law of the table of its design at every alternative to `j`, and `∑' i, w i ≤ 1`
-[EVR26, Note 49, Theorem 2; Note 55, Theorem 5]:
+[DS26, Theorem 6.10 (1)]:
 
 * **The blocks are fresh.** Along a run of an algorithm against a stochastic bandit, weighted by
   a nonnegative function of the past on which the rounds from a time on pull the arms of
@@ -68,6 +68,8 @@ LMLExplore: the freshness of the blocks comes from
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 49, *Learning the design*, Section 3 and Theorem 2, and Note 55,
@@ -346,7 +348,7 @@ private lemma setLIntegral_wealth_succ_le
     lintegral_finsetSum _ fun e _ ↦ hm _ (measurable_wealth hg j i _) e]
   exact Finset.sum_le_sum fun e _ ↦ lintegral_indicator_wealth_succ_le h hexp hcase.1 hs'm hs'
 
-/-- **The wealth of an answer is a test supermartingale** [EVR26, Note 49, Theorem 2, proof].
+/-- **The wealth of an answer is a test supermartingale** [DS26, proof of Theorem 6.10].
 Along a run of the sampling rule against the stochastic bandit `ν`, if the exponential of every
 expert of the answer `i` has mean at most `1` under the law of the table of its design at `ν`, the
 wealth of `i` is a test supermartingale for its natural filtration: each block of an expert of
@@ -375,7 +377,7 @@ theorem isTestSupermartingale_wealth
     simp only [Set.mem_ofPred_eq]
     rw [funext fun l : Set.Iic k ↦ hyy' l l.property]
 
-/-- **Ville's inequality for the wealth of an answer** [EVR26, Note 49, Theorem 2, proof]. Along a
+/-- **Ville's inequality for the wealth of an answer** [DS26, proof of Theorem 6.10]. Along a
 run of the sampling rule against the stochastic bandit `ν`, if the exponential of every expert of
 the answer `i` has mean at most `1` under the law of the table of its design at `ν`, the wealth of
 `i` ever reaches `ε⁻¹` with probability at most `ε`. -/
@@ -401,7 +403,7 @@ variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableS
   {hg : ∀ e, Measurable (g e)} {a₀ : α} {j : ℕ → ℐ} {w : ℐ → ℝ≥0∞}
 
 /-- **The algorithm that learns the design is `δ`-correct when it stops**
-[EVR26, Note 49, Theorem 2; Note 55, Theorem 5]. On an identification task with countably many
+[DS26, Theorem 6.10 (1)]. On an identification task with countably many
 answers, if the exponential of every expert `(j e, S e, g e)` has mean at most `1` under the law
 of the table of its design at every alternative to its answer `j e`, and the weights of the
 answers have sum at most `1`, then for every `δ ≥ 0` the algorithm `designLearning` at level `δ`

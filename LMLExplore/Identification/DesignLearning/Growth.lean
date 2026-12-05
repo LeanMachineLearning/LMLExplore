@@ -22,7 +22,7 @@ expert has the answer `i` and a value at least that of `e₀` minus `2 η`, and 
 about `2 ^ t` times this value to the log-wealth of `i`. The rounds before half the round of `n`
 lose at most a negligible part of it. So for every large `n`, if the rounds from half the round of
 `n` to the round of `n` are good, the log-wealth of `i` after `n` rounds is at least `D n`
-[EVR26, Note 49, Theorem 3, proof, Steps 3 and 4]. With the summable bounds on the bad rounds,
+[DS26, proof of Theorem 6.10]. With the summable bounds on the bad rounds,
 `∑ n, P(logWealth i n < D n) < ∞`.
 
 At an admissible model `θ` with the single correct answer `i` at which the experts determine `D*`,
@@ -49,9 +49,8 @@ experts of the wrong answers come from `IdentTask.IsExpert.expertValue_nonpos`.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 49, *Learning the design*, Theorem 3.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -182,7 +181,7 @@ section Good
 
 variable [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
 
-/-- **The gain of a good round** [EVR26, Note 49, Theorem 3, proof, Steps 1 to 3]. If the expert
+/-- **The gain of a good round** [DS26, proof of Theorem 6.10]. If the expert
 `e₀` is admitted in round `t`, the round is good, and the experts of the answers other than `i`
 have nonpositive values, then by the time `n` of round `t` the log-wealth of `i` has gained at least
 `(n - decisionTime t - log₂ t) w - η 2 ^ t`, for `0 < w ≤ v₀ - 2 η` with `v₀` the value of `e₀`. -/
@@ -223,7 +222,7 @@ private lemma le_logWealth_sub_of_isGoodRound {e₀ t n : ℕ} (he₀ : e₀ ∈
     linarith
   gcongr
 
-/-- **The gain of a window of good rounds** [EVR26, Note 49, Theorem 3, proof, Step 4]. If
+/-- **The gain of a window of good rounds** [DS26, proof of Theorem 6.10]. If
 `|g e| ≤ c e` for every expert, the rounds from `p ≤ t` to the round `t` of the time `n` are good
 for the tolerance `η > 0` and admit the expert `e₀`, and the experts of the answers other than `i`
 have nonpositive values, then the log-wealth of `i` after `n` rounds is at least
@@ -299,12 +298,12 @@ private lemma sum_explLen_add_log_le (t : ℕ) :
   rw [card_range, smul_eq_mul]
   ring
 
-/-- **The log-wealth grows on a window of good rounds** [EVR26, Note 49, Theorem 3, proof,
-Steps 3 and 4]. With `|g e| ≤ c e` for every expert, let the expert `e₀` have a value above
-`D + 7 η` at `θ`, with `D ≥ 0` and `η > 0`, and let the experts of the answers other than `i` have
-nonpositive values. Then for every large enough `n`, if the rounds from half the round of `n` to the
-round of `n` are good, the log-wealth of `i` after `n` rounds is at least `D n`. -/
-theorem eventually_le_logWealth_of_isGoodRound [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨}
+/-- **The log-wealth grows on a window of good rounds** [DS26, proof of Theorem 6.10]. With
+`|g e| ≤ c e` for every expert, let the expert `e₀` have a value above `D + 7 η` at `θ`, with
+`D ≥ 0` and `η > 0`, and let the experts of the answers other than `i` have nonpositive values. Then
+for every large enough `n`, if the rounds from half the round of `n` to the round of `n` are good,
+the log-wealth of `i` after `n` rounds is at least `D n`. -/ theorem
+eventually_le_logWealth_of_isGoodRound [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨}
     {θ : Θ} (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D η : ℝ} (hD : 0 ≤ D) (hη : 0 < η)
     (hv : D + 7 * η < task.expertValue (S e₀) (g e₀) θ)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
@@ -362,11 +361,11 @@ variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableS
   {j : ℕ → ℐ} {i : ℐ} {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {Ω : Type*} {mΩ : MeasurableSpace Ω}
   {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
-/-- **The probabilities of a slow growth are summable** [EVR26, Note 49, Theorem 3, proof,
-Step 4]. Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e`
-for every expert, let the value of the expert `e₀` at `θ` be above `D ≥ 0`, and let the experts of
-the answers other than `i` have nonpositive values. Then `∑ n, P(logWealth i n < D n) < ∞`. -/
-theorem tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
+/-- **The probabilities of a slow growth are summable** [DS26, proof of Theorem 6.10]. Along a run
+of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for every expert, let
+the value of the expert `e₀` at `θ` be above `D ≥ 0`, and let the experts of the answers other than
+`i` have nonpositive values. Then `∑ n, P(logWealth i n < D n) < ∞`. -/ theorem
+tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D : ℝ} (hD : 0 ≤ D)
     (hv : D < task.expertValue (S e₀) (g e₀) θ)
@@ -413,7 +412,7 @@ theorem tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
 /-! ### At a model at which the experts determine `D*` -/
 
 /-- **The log-wealth of the correct answer grows at the rate of the designs**
-[EVR26, Note 49, Theorem 3, proof, Steps 1 to 4]. Along a run of the sampling rule of a sequence
+[DS26, proof of Theorem 6.10]. Along a run of the sampling rule of a sequence
 of experts with `|g e| ≤ c e`, against the laws of the arms at an admissible model `θ` with the
 single correct answer `i` at which the experts determine `D*`, for every `0 ≤ D < D*`, the
 probabilities that the log-wealth of `i` after `n` rounds is below `D n` have a finite sum. -/
@@ -427,11 +426,11 @@ theorem tsum_measure_logWealth_lt_ne_top
   exact h.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue hc hD0 hv
     fun e he ↦ (hj e).expertValue_nonpos (task.mem_alt_iff.2 ⟨hθ, by rw [hi]; exact he⟩)
 
-/-- **Almost sure growth of the log-wealth of the correct answer** [EVR26, Note 49, Theorem 3,
-item 1]. Along a run of the sampling rule of a sequence of experts with `|g e| ≤ c e`, against the
-laws of the arms at an admissible model `θ` with the single correct answer `i` at which the experts
-determine `D* > 0`, almost surely, for every `D < D*`, eventually `D n ≤ logWealth i n`. -/
-theorem ae_eventually_le_logWealth
+/-- **Almost sure growth of the log-wealth of the correct answer** [DS26, proof of Theorem 6.10].
+Along a run of the sampling rule of a sequence of experts with `|g e| ≤ c e`, against the laws of
+the arms at an admissible model `θ` with the single correct answer `i` at which the experts
+determine `D* > 0`, almost surely, for every `D < D*`, eventually `D n ≤ logWealth i n`. -/ theorem
+ae_eventually_le_logWealth
     (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e) (hθ : θ ∈ task.M)
     (hi : task.correct θ = {i}) (hdet : task.DeterminesDesignRate j S g θ i)

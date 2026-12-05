@@ -25,7 +25,7 @@ proportions of pulls `w`, an allocation, and taking the infimum over the alterna
 `E_θ[τ] ≥ T*(θ) kl(δ, 1 - δ)` of Garivier and Kaufmann (2016) on the sample complexity.
 
 That lower bound is derived here from a sharper one, with the rate of the designs `D*` in place of
-`1 / T*(θ)` [EVR26, Note 41, Corollary 2]. Given the history at the stopping time, the probability
+`1 / T*(θ)` [DS26, Corollary 6.8]. Given the history at the stopping time, the probability
 that the algorithm stops and answers `i` is a test of level `δ` for the alternatives to `i`, of
 power at least `1 - δ` at `θ`, and the bet on it (`ProbabilityTheory.testBet`) is an e-variable at
 the stopping time whose expected logarithm at `θ` is at least `kl(1 - δ, δ) = kl(δ, 1 - δ)`. The
@@ -84,6 +84,8 @@ not unique, with C-tracking [DK19, Theorem 7]
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Section 3.
 * [DK19] R. Degenne and W. M. Koolen, *Pure exploration with multiple correct answers*,
@@ -213,11 +215,11 @@ theorem IsDeltaCorrect.klBer_le_lintegral_pullCount_mul_of_altCost_le_restrict
     (by rw [M_restrict]; exact ⟨hθ, hθS⟩) (by rwa [correct_restrict]) (by simpa using h) h_alt
 
 omit [DecidableEq α] in
-/-- **Lower bound on the sample complexity with the rate of the designs** [EVR26, Note 41,
-Corollary 2]. Let `A` be `δ`-correct with `δ ≤ 1 / 2`, let `i` be the only correct answer of the
-admissible model `θ`, and suppose that `i` has an alternative and that `A` stops almost surely on
-`θ`. Then `kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*` is the rate of the designs of the laws of the arms
-at `θ` against those at the alternatives to `i`: `E_θ[τ] ≥ kl(δ, 1 - δ) / D*`.
+/-- **Lower bound on the sample complexity with the rate of the designs** [DS26, Corollary 6.8]. Let
+`A` be `δ`-correct with `δ ≤ 1 / 2`, let `i` be the only correct answer of the admissible model `θ`,
+and suppose that `i` has an alternative and that `A` stops almost surely on `θ`. Then
+`kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*` is the rate of the designs of the laws of the arms at `θ`
+against those at the alternatives to `i`: `E_θ[τ] ≥ kl(δ, 1 - δ) / D*`.
 
 A `δ`-correct algorithm is `δ`-correct when it stops, so this is the case of
 `IdentTask.IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime`. The product is in
