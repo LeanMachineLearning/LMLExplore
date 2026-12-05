@@ -68,6 +68,8 @@ statements.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
@@ -153,7 +155,7 @@ private lemma gapLaw_le_inv_two {j : ℕ} {B : Set ℕ} (hB : j + 1 ∉ B) :
 
 /-- If `Q` charges every point, the smallest relative entropy from `Q` to the null of the laws
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` is infinite, since `P_j` does not charge `j`
-[EVR26, Note 42, Section 1]. -/
+[DS26, Counterexample 4.17]. -/
 theorem klInf_cond_dirac_mixtures (hQ : ∀ x, Q {x} ≠ 0) :
     klInf Q (Set.range fun j : ℕ ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = ⊤ := by
@@ -342,7 +344,7 @@ private lemma log_two_le_bipolarRate [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x}
 /-- If `Q` is a probability measure on `ℕ` that charges every point, the bipolar rate of `Q`
 against the null of the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` is `log 2`, while the
 smallest relative entropy from `Q` to the null is infinite (`klInf_cond_dirac_mixtures`)
-[EVR26, Note 42, Section 1]. -/
+[DS26, Counterexample 4.17]. -/
 theorem bipolarRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) :
     bipolarRate Q (Set.range fun j : ℕ ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = (Real.log 2 : ℝ) := by
@@ -352,7 +354,7 @@ theorem bipolarRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q 
 /-! ### The null is weakly closed -/
 
 /-- For every measure `Q` on `ℕ`, the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` form a closed set
-for the topology of weak convergence of probability measures on `ℕ` [EVR26, Note 42, Section 1]:
+for the topology of weak convergence of probability measures on `ℕ` [DS26, Counterexample 4.17]:
 `P_j` gives mass at most `1 / 2` to the numbers up to `K` when `j ≥ K`. -/
 theorem isClosed_cond_dirac_mixtures (Q : Measure ℕ) :
     IsClosed {μ : ProbabilityMeasure ℕ | (μ : Measure ℕ) ∈ Set.range fun j : ℕ ↦

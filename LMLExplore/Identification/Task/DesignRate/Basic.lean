@@ -18,7 +18,7 @@ constant `D*` of the Wald inequality with a design, which bounds the expected lo
 e-variable at a stopping time of an algorithm that samples the arms adaptively [EVR26, Note 41].
 This file compares it with the characteristic time `T*(θ)` of Garivier and Kaufmann:
 `D* ≤ D(θ, ¬i) ≤ 1 / T*(θ)`, so that a lower bound on the sample complexity with the constant
-`1 / D*` is at least the bound `T*(θ) kl(δ, 1 - δ)` [EVR26, Note 41, Corollary 2; GK16].
+`1 / D*` is at least the bound `T*(θ) kl(δ, 1 - δ)` [DS26, Corollary 6.8; GK16].
 
 ## Main statements
 
@@ -35,6 +35,8 @@ This file compares it with the characteristic time `T*(θ)` of Garivier and Kauf
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Section 3.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,

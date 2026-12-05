@@ -27,12 +27,12 @@ let `M'` be a set of admissible models such that
 the single correct answer `i`. If the task has countably many answers, one sequence of experts
 determines `D*` at every model of `M'` with a single correct answer, for that answer
 (`LMLExplore.Identification.IdentTask.DeterminesDesignRate`): this is one direction of
-[EVR26, Note 55, Theorem 7]. The other direction is that the algorithm that runs a sequence of
-experts on fresh blocks attains `D*` wherever its experts determine it [EVR26, Note 55, Theorem 5];
+[DS26, Theorem 6.17]. The other direction is that the algorithm that runs a sequence of
+experts on fresh blocks attains `D*` wherever its experts determine it [DS26, Theorem 6.10];
 together, they characterize the classes of models on which one family of algorithms attains `D*`.
 
 The experts are built from the runs of the algorithms, as in the proof of the Wald inequality with
-a design [EVR26, Note 41, Theorem 1]. For an answer `j` and a level `δ`, the run of `A δ` stopped at
+a design [DS26, Theorem 6.3]. For an answer `j` and a level `δ`, the run of `A δ` stopped at
 `min τ k` pays the bet on the event that it has stopped by the time `k` and answers `j`
 (`ProbabilityTheory.testBet`): `(1 - δ) / δ` on that event and `δ / (1 - δ)` off it, averaged over
 the randomized answer. It is an e-variable for the alternatives to `j`, at which `A δ` stops and
@@ -55,7 +55,7 @@ the design with high probability, and the values of these experts exceed every `
 * `IdentTask.exists_isExpert_determinesDesignRate_of_isDeltaCorrectOnStop`, in the namespace
   `LMLExplore.Identification`: algorithms `δ`-correct when they stop whose expected stopping times
   are asymptotically at most `log (1 / δ) / D*` on `M'` give a sequence of experts that determines
-  `D*` on `M'` [EVR26, Note 55, one direction of Theorem 7].
+  `D*` on `M'` [DS26, one direction of Theorem 6.17].
 
 ## Implementation notes
 
@@ -73,6 +73,8 @@ The statements and proofs are adapted from `EValuesResearch/Results/DesignExpert
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
@@ -583,16 +585,16 @@ private lemma eventually_mul_toReal_lt_klBerReal {A : ℝ → IdentAlg Unit α �
   _ = t / t₁ * Real.log (1 / δ) := by ring
   _ < _ := hkl
 
-/-- **Algorithms at the rate give experts that determine `D*`** [EVR26, Note 55, one direction of
-Theorem 7]. Let the task have finitely many arms with measurable singletons and countably many
-answers with measurable singletons, and let `A δ` be identification algorithms that are
-`δ`-correct when they stop for all small enough `δ > 0`. Let `M'` be a set of admissible models
-such that, at every `θ ∈ M'` with the single correct answer `i`, for every `c > 1 / D*(θ, ¬i)`,
-with `1 / ∞ = 0`, `E_θ[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`, the eventual form of
+/-- **Algorithms at the rate give experts that determine `D*`** [DS26, one direction of Theorem
+6.17]. Let the task have finitely many arms with measurable singletons and countably many answers
+with measurable singletons, and let `A δ` be identification algorithms that are `δ`-correct when
+they stop for all small enough `δ > 0`. Let `M'` be a set of admissible models such that, at every
+`θ ∈ M'` with the single correct answer `i`, for every `c > 1 / D*(θ, ¬i)`, with `1 / ∞ = 0`,
+`E_θ[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`, the eventual form of
 `limsup_{δ → 0} E_θ[τ_δ] / log (1 / δ) ≤ 1 / D*(θ, ¬i)`. Then some sequence of experts determines
 `D*` at every model of `M'` with a single correct answer, for that answer. The observation space is
-any measurable space. -/
-theorem exists_isExpert_determinesDesignRate_of_isDeltaCorrectOnStop [Fintype α]
+any measurable space. -/ theorem exists_isExpert_determinesDesignRate_of_isDeltaCorrectOnStop
+[Fintype α]
     [MeasurableSingletonClass α] [Countable ℐ] [MeasurableSingletonClass ℐ]
     (task : IdentTask α Θ ℐ 𝓨) {M' : Set Θ} (hM' : M' ⊆ task.M) (A : ℝ → IdentAlg Unit α 𝓨 ℐ)
     (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)

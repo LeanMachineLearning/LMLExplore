@@ -13,6 +13,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EVariable
+import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # The bets of a countable family of block bets
@@ -187,13 +188,7 @@ theorem ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasure Q] (
     rw [sub_zero, smul_eq_mul, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, smul_eq_mul, div_eq_inv_mul, mul_sub]
-  calc (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ liminf (fun n : ℕ ↦ ENNReal.log (familyBet len g n (initSeg n ω)) / (n : EReal)) atTop :=
-    liminf_le_liminf (Eventually.of_forall fun n ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_log_familyBet i n ω))
+  exact EReal.le_liminf_div_natCast_of_le hlim (.of_forall fun n ↦ le_log_familyBet i n ω)
 
 /-- **The time mixture of the bets tends to `∞`** almost surely under the i.i.d. law of `Q` as
 soon as a member `g i` of the family, on `len i ≥ 1` observations and integrable under `Q ^ len i`,

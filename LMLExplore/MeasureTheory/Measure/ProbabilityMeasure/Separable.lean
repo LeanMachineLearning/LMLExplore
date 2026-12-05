@@ -51,7 +51,7 @@ standard Borel space.
 The statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/ProbabilityMeasure/Separable.lean` (commit
 `cb8238f`) in the paper project `RemyDegenne/evalues_research`, which proves the separability
-that [EVR26, Note 55, Corollary 9] uses, rewritten on the API of LMLExplore: the cells are the
+that [DS26, Corollary 6.19] uses, rewritten on the API of LMLExplore: the cells are the
 balls around the terms of `d` made disjoint, whose masses outside finitely many balls are bounded
 by Tau Ceti's `MeasureTheory.Measure.tendsto_measure_compl_biUnion_lt_ball`.
 
@@ -60,12 +60,10 @@ not as Tau Ceti's, so that both modules can be imported together.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [Par67] K. R. Parthasarathy, *Probability Measures on Metric Spaces*, Academic Press, 1967,
   Chapter II, Section 6.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 9.
 -/
 
 public section

@@ -34,11 +34,11 @@ every `S a` is a neighbourhood of `θ a` and `θ' ↦ D(θ', w, ¬i)` is lower s
 `y`, since the member of mean `y a` minimizes the relative entropy to each member of the family
 among the laws under which `T a` has mean `y a`
 (`MeasureTheory.Measure.klDiv_expFamily_natParam_integral_le_klDiv`). By the bounds `Ψ^T ≤ D ≤ Ψ`
-on the growth `D` of the designs [EVR26, Note 55, Proposition 8], the growth of the designs
+on the growth `D` of the designs [DS26, Proposition 6.18], the growth of the designs
 proportional to `x` is then `D(x) = ⨅ λ ∈ ¬i, ∑ a, x a d_a(θ a, λ a)`, and the rate of the designs
 is `D* = D(θ, ¬i)`, which is `1 / T*(θ)` when `i` is the single correct answer of `θ`. The
-statistics may be unbounded, and no algorithm is involved. This generalizes [EVR26, Note 55,
-Corollary 10], on best arm identification in one exponential family, which is the case of
+statistics may be unbounded, and no algorithm is involved. This generalizes [DS26, Corollary 6.21],
+on best arm identification in one exponential family, which is the case of
 `LMLExplore/Identification/Task/BestArm/DesignRate.lean`.
 
 When every `S a` is the set of all the means of the family and the divergence `d_a(y, z)` is
@@ -79,12 +79,10 @@ holds at every vector of nonnegative weights as soon as it holds at the allocati
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Proposition 8 and Corollary 10.
 -/
 
 public section
@@ -112,13 +110,12 @@ variable [Fintype α]
 
 /-! ### The envelope of the statistics -/
 
-/-- **The cost of the alternatives at the means of an instance**, a step of [EVR26, Note 55, proof
-of Corollary 10]. For a task on per-arm exponential families, let the alternatives to `i` be in
+/-- **The cost of the alternatives at the means of an instance**, a step of [DS26, proof of
+Corollary 6.21]. For a task on per-arm exponential families, let the alternatives to `i` be in
 `∏ a, S a`, and let `κ` be an instance of probability measures under which the statistics are
 integrable, with means `y a = ∫ T a dκ a` in `S a`. Then the cost `D(y, w, ¬i)` of the alternatives
-at the model `y` is at most `⨅ λ ∈ ¬i, ∑ a, w a KL(κ a, ν_a(λ))`, a negative weight counting
-as `0`. -/
-theorem altCost_integral_le_weightedKLInf_expFamily
+at the model `y` is at most `⨅ λ ∈ ¬i, ∑ a, w a KL(κ a, ν_a(λ))`, a negative weight counting as
+`0`. -/ theorem altCost_integral_le_weightedKLInf_expFamily
     (hS : ∀ a, S a ⊆ (ρ a).expFamilyMeans (T a))
     (hν : ∀ μ : α → ℝ, (∀ a, μ a ∈ S a) →
       ∀ a, task.ν μ a = (ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a)))
@@ -137,7 +134,7 @@ theorem altCost_integral_le_weightedKLInf_expFamily
     (interior_subset (Measure.natParam_mem_interior_integrableExpSet (hS a (hθ'S a))))
 
 /-- **The envelope of the statistics of exponential families**, for every task: best arm
-identification in one family is a step of [EVR26, Note 55, proof of Corollary 10]. For a task on
+identification in one family is a step of [DS26, proof of Corollary 6.21]. For a task on
 per-arm exponential families, let the alternatives to `i` be in `∏ a, S a`, let `θ` be a vector of
 means such that `S a` is a neighbourhood of `θ a` for every arm `a`, and let `θ' ↦ D(θ', w, ¬i)` be
 lower semicontinuous at `θ` on `∏ a, S a`. Then, at the laws of the arms at `θ` and against the laws
@@ -239,14 +236,14 @@ private lemma designGrowth_eq_iInf_sum_mul_expFamilyDiv_of_testEnvelope_eq
   · rintro _ ⟨θ', hθ', rfl⟩
     simpa using integrable_statistic_expFamily hS hν (h_alt θ' hθ')
 
-/-- **The growth of the designs in exponential families**, generalizing [EVR26, Note 55,
-Corollary 10] to every task. For a task on per-arm exponential families with measurable statistics,
-let the alternatives to `i` be in `∏ a, S a`, let `θ` be a vector of means such that `S a` is a
+/-- **The growth of the designs in exponential families**, generalizing [DS26, Corollary 6.21] to
+every task. For a task on per-arm exponential families with measurable statistics, let the
+alternatives to `i` be in `∏ a, S a`, let `θ` be a vector of means such that `S a` is a
 neighbourhood of `θ a` for every arm `a`, and let `θ' ↦ D(θ', x, ¬i)` be lower semicontinuous at `θ`
 on `∏ a, S a`. Then the growth of the designs proportional to `x`, at the laws of the arms at `θ`
 and against the laws of the arms at the alternatives to `i`, is
-`⨅ λ ∈ ¬i, ∑ a, x a d_a(θ a, λ a)`. -/
-theorem designGrowth_eq_iInf_sum_mul_expFamilyDiv (hT : ∀ a, Measurable (T a))
+`⨅ λ ∈ ¬i, ∑ a, x a d_a(θ a, λ a)`. -/ theorem designGrowth_eq_iInf_sum_mul_expFamilyDiv (hT : ∀ a,
+Measurable (T a))
     (hS : ∀ a, S a ⊆ (ρ a).expFamilyMeans (T a))
     (hν : ∀ μ : α → ℝ, (∀ a, μ a ∈ S a) →
       ∀ a, task.ν μ a = (ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a)))
@@ -283,7 +280,7 @@ theorem designGrowth_eq_iInf_sum_mul_expFamilyDiv_of_unbounded (hT : ∀ a, Meas
 /-! ### The rate of the designs -/
 
 /-- **The rate of the designs in exponential families is the value of the game**, generalizing
-[EVR26, Note 55, Corollary 10] to every task. For a task on per-arm exponential families with
+[DS26, Corollary 6.21] to every task. For a task on per-arm exponential families with
 measurable statistics, let the alternatives to `i` be in `∏ a, S a`, let `θ` be a vector of means
 such that `S a` is a neighbourhood of `θ a` for every arm `a`, and let `θ' ↦ D(θ', w, ¬i)` be lower
 semicontinuous at `θ` on `∏ a, S a` for every allocation `w` with rational coordinates. Then, at the
@@ -302,7 +299,7 @@ theorem designRate_eq_answerValue_expFamily (hT : ∀ a, Measurable (T a))
     (fun θ' hθ' ↦ by simpa using integrable_statistic_expFamily hS hν (h_alt θ' hθ'))
     fun w hw hwq ↦ testEnvelope_eq_weightedKLInf_expFamily hS hν h_alt hθ (h w hw hwq)
 
-/-- **`D* = 1 / T*` in exponential families**, generalizing [EVR26, Note 55, Corollary 10] to every
+/-- **`D* = 1 / T*` in exponential families**, generalizing [DS26, Corollary 6.21] to every
 task. For a task on per-arm exponential families with measurable statistics, let `i` be the single
 correct answer of a vector of means `θ` such that `S a` is a neighbourhood of `θ a` for every arm
 `a`, let the alternatives to `i` be in `∏ a, S a`, and let `θ' ↦ D(θ', w, ¬i)` be lower
