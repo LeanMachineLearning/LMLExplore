@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.Blockwise
-public import LMLExplore.EValues.Null.PrefixBet
+public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import TauCeti.Probability.Process.Filtration.Comp
@@ -878,13 +878,13 @@ lemma ae_tendsto_log_expBlockMixture (Q : Measure 𝓧) [IsProbabilityMeasure Q]
   rw [← expBlockMixture_def] at h0
   exact tendsto_of_le_liminf_of_limsup_le (max_le h0 (iSup_le hl)) hu
 
-/-- **The growth rate of the mixture, in expectation** [Ram26, Lemma 3.22, (3.10)]. For measurable
-bets `exp (v j)` on `m j ≥ 1` observations, with `|v j| ≤ B j`, under the i.i.d. law of every
-probability measure `Q`, `(1/n) 𝔼 log E_n` has `liminf` at least
+/-- **The growth rate of the mixture, in expectation** [Ram26, Lemma 3.22, (3.10)]. For bets
+`exp (v j)` on `m j ≥ 1` observations, under the i.i.d. law of a probability measure `Q` for which
+every `v j` is integrable under `Q ^ m j`, `(1/n) 𝔼 log E_n` has `liminf` at least
 `r(Q) = max (0, sup_j (∫ v j ∂Q ^ m j) / m j)`. -/
 lemma le_liminf_eintegral_log_expBlockMixture_of_forall (Q : Measure 𝓧)
-    [IsProbabilityMeasure Q] (hm : ∀ j, m j ≠ 0) (hvm : ∀ j, Measurable (v j))
-    (hvB : ∀ j x, |v j x| ≤ B j) :
+    [IsProbabilityMeasure Q] (hm : ∀ j, m j ≠ 0)
+    (hint : ∀ j, Integrable (v j) (Measure.pi fun _ : Fin (m j) ↦ Q)) :
     max 0 (⨆ j, (((∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j : ℝ) : EReal)) ≤
       liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (expBlockMixture m v B n ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop := by
@@ -892,8 +892,7 @@ lemma le_liminf_eintegral_log_expBlockMixture_of_forall (Q : Measure 𝓧)
     (G := fun j x ↦ ENNReal.ofReal (Real.exp (v j x)))
     (w := fun j ↦ ENNReal.ofReal (blockMixtureWeight B j)) (Measure.infinitePi fun _ : ℕ ↦ Q)
   rw [← expBlockMixture_def] at h0
-  exact max_le h0 (iSup_le fun j ↦ le_liminf_eintegral_log_expBlockMixture B Q (hm j)
-    (LMLExplore.integrable_of_abs_le (hvm j) (hvB j) _))
+  exact max_le h0 (iSup_le fun j ↦ le_liminf_eintegral_log_expBlockMixture B Q (hm j) (hint j))
 
 end Rate
 
