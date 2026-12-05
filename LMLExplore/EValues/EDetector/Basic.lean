@@ -54,9 +54,9 @@ stopping horizon `σ`: `c * P {T ≤ σ, T < ∞} ≤ 𝔼_P σ`.
 
 ## Main statements
 
-* `ProbabilityTheory.lintegral_stoppedValueLimsup_le_of_bounded`,
-  `ProbabilityTheory.IsEDetector.of_lintegral_le`: the bound of an e-detector at the bounded
-  stopping times gives it at every stopping time [Ram26, Lemma 4.2].
+* `ProbabilityTheory.IsEDetector.of_lintegral_le`: the bound of an e-detector at the bounded
+  stopping times gives it at every stopping time [Ram26, Lemma 4.2], through
+  `MeasureTheory.lintegral_stoppedValueLimsup_le_of_bounded`.
 * `ProbabilityTheory.IsEDetector.lintegral_stoppedValueLimsup_le`: the bound of an e-detector at
   every stopping time with values in `WithTop ℕ`.
 * `ProbabilityTheory.IsEDetector.mul_measure_hittingAfter_le_lintegral`: the first time `T` an
@@ -87,11 +87,12 @@ most `1` given `ℱ j` at every stopping time. Only its values from time `j` on 
 Shiryaev–Roberts and CUSUM processes, so `ProbabilityTheory.IsEProcessFrom` constrains only the
 stopping times `τ ≥ j`, and its value at time `j` need not be `1`.
 
-`ProbabilityTheory.lintegral_stoppedValueLimsup_le_of_bounded`,
 `ProbabilityTheory.IsEDetector.of_lintegral_le` and
-`ProbabilityTheory.IsEDetector.mul_measure_hittingAfter_le_lintegral` are adapted from
-`Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean` in `RemyDegenne/Ramdas2026Complete`
-at commit `ed1af87c3ae391e09d9ada4de0975748bf890269`.
+`ProbabilityTheory.IsEDetector.mul_measure_hittingAfter_le_lintegral` are adapted from the
+declarations of the same names in `Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean`.
+The form of [Ram26, Lemma 4.2] in `ProbabilityTheory.IsEDetector.of_lintegral_le` is adapted from
+`lemma_4_2` in `Ramdas2026Complete/Ram2026/Lemma4_2.lean`. Both files are in
+`RemyDegenne/Ramdas2026Complete`, at commit `ed1af87c3ae391e09d9ada4de0975748bf890269`.
 
 ## References
 
@@ -122,37 +123,6 @@ structure IsEDetector (M : ℕ → Ω → ℝ≥0∞) (ℱ : Filtration ℕ mΩ)
   adapted : Adapted ℱ M
   lintegral_le : ∀ τ : Ω → WithTop ℕ, IsStoppingTime ℱ τ → (∀ ω, τ ω ≠ ⊤) →
     ∀ P ∈ S, ∫⁻ ω, stoppedValue M τ ω ∂P ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P
-
-/-- **Bounded stopping times suffice** [Ram26, Lemma 4.2], with the `limsup` of the process in place
-of its `liminf` where the time is infinite. If a process `M` of measurable functions has
-expectation at most `𝔼 σ` at every bounded stopping time `σ`, then its expectation at every
-stopping time `τ`, with the value `stoppedValueLimsup M τ` where `τ` is infinite, is at most
-`𝔼 τ`. -/
-theorem lintegral_stoppedValueLimsup_le_of_bounded (hM : ∀ n, Measurable (M n))
-    (h : ∀ σ : Ω → WithTop ℕ, IsStoppingTime ℱ σ → (∃ N : ℕ, ∀ ω, σ ω ≤ N) →
-      ∫⁻ ω, stoppedValue M σ ω ∂P ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P)
-    {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) :
-    ∫⁻ ω, stoppedValueLimsup M τ ω ∂P ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
-  by_cases htop : P {ω | τ ω = ⊤} = 0
-  · -- `τ` is almost surely finite: the bound at the truncations `min τ N`, and Fatou's lemma
-    have hN (N : ℕ) : ∫⁻ ω, stoppedValue M (fun ω ↦ min (τ ω) N) ω ∂P ≤
-        ∫⁻ ω, ENat.toENNReal (τ ω) ∂P :=
-      (h _ (hτ.min_natCast N) ⟨N, fun _ ↦ min_le_right _ _⟩).trans
-        (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_left _ _))
-    refine lintegral_le_of_tendsto_of_eventually_le (l := atTop)
-      (f := fun (N : ℕ) ↦ stoppedValue M (fun ω ↦ min (τ ω) N))
-      (fun N ↦ (measurable_stoppedValue_of_countable hM
-        (hτ.min_natCast N).measurable').aemeasurable) ?_ (.of_forall hN)
-    filter_upwards [measure_eq_zero_iff_ae_notMem.1 htop] with ω hω
-    have hk : ((τ ω).untopA : WithTop ℕ) = τ ω := WithTop.natCast_untopA hω
-    rw [stoppedValueLimsup_of_eq_natCast hk.symm]
-    refine tendsto_const_nhds.congr' ?_
-    -- from `N ≥ τ ω` on, the truncation `min τ N` is `τ`
-    filter_upwards [eventually_ge_atTop (τ ω).untopA] with N hkN
-    rw [stoppedValue, min_eq_left (by rw [← hk]; exact Nat.cast_le.2 hkN)]
-  · -- `τ` is infinite with positive probability, so its expectation is infinite
-    rw [lintegral_toENNReal_eq_top_of_measure_ne_zero hτ.measurable_enat.aemeasurable htop]
-    exact le_top
 
 namespace IsEDetector
 
@@ -217,10 +187,8 @@ theorem mul_measure_hittingAfter_le_lintegral (hM : IsEDetector M ℱ S) (hP : P
   set T := hittingAfter M (Ici c) n
   have hT : IsStoppingTime ℱ T := hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   set A := {ω | T ω ≤ σ ω ∧ T ω < ⊤}
-  -- `A` is the preimage under `(T, σ)` of a set of pairs of times, all of which are measurable
-  have hA : MeasurableSet A := (hT.measurable_enat.prodMk hσ.measurable_enat)
-    (.of_discrete (s := {p : ℕ∞ × ℕ∞ | p.1 ≤ p.2 ∧ p.1 < ⊤}))
-  calc c * P A = ∫⁻ ω, A.indicator (fun _ ↦ c) ω ∂P := (lintegral_indicator_const hA c).symm
+  calc c * P A = ∫⁻ ω, A.indicator (fun _ ↦ c) ω ∂P :=
+        (lintegral_indicator_const (hT.measurableSet_le_and_lt_top hσ) c).symm
     _ ≤ ∫⁻ ω, stoppedValueLimsup M (fun ω ↦ min (T ω) (σ ω)) ω ∂P := by
       refine lintegral_mono fun ω ↦ ?_
       by_cases hω : ω ∈ A
@@ -244,11 +212,8 @@ theorem inv_mul_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈
   have hτ : IsStoppingTime ℱ (hittingAfter M (Ici α⁻¹) 0) :=
     hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   -- the threshold rule at the horizon `σ = τ`
-  refine mul_measure_univ_le_lintegral_toENNReal hτ.measurable_enat.aemeasurable
-    (le_of_eq_of_le ?_ (hM.mul_measure_hittingAfter_le_lintegral hP α⁻¹ 0 hτ))
-  congr 2
-  ext ω
-  exact ⟨fun h ↦ ⟨le_rfl, lt_top_iff_ne_top.2 h⟩, fun h ↦ h.2.ne⟩
+  exact mul_measure_univ_le_lintegral_toENNReal_of_le_self hτ.measurable_enat.aemeasurable
+    (hM.mul_measure_hittingAfter_le_lintegral hP α⁻¹ 0 hτ)
 
 /-- **Average run length** [SRR24, Theorem 2.4]. The first time at which an e-detector reaches
 `α⁻¹` has expectation at least `α⁻¹` under every pre-change probability measure. -/

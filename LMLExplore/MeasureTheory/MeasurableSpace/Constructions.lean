@@ -19,8 +19,9 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
   `x₀`; `MeasureTheory.initSeg_padSeq` recovers `y`.
 * `MeasureTheory.appendSeq x y`: the sequence that starts with a tuple `x : Fin k → 𝓧` and
-  continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x` and
-  `MeasureTheory.appendSeq_add` reads `y` from index `k` on.
+  continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x`,
+  `MeasureTheory.appendSeq_add` reads `y` from index `k` on, and
+  `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its first `k` terms and the rest.
 
 ## Main statements
 
@@ -293,13 +294,22 @@ lemma appendSeq_add {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (i : ℕ) 
   rw [appendSeq_of_le x y (Nat.le_add_right k i), Nat.add_sub_cancel_left]
 
 /-- A sequence that starts with an empty tuple is the sequence it continues with. -/
-lemma appendSeq_left_nil {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (hk : k = 0) : appendSeq x y = y :=
-  funext fun i ↦ by rw [appendSeq_of_le x y (hk ▸ Nat.zero_le i), hk, Nat.sub_zero]
+@[simp]
+lemma appendSeq_left_nil (x : Fin 0 → 𝓧) (y : ℕ → 𝓧) : appendSeq x y = y :=
+  funext fun i ↦ by rw [appendSeq_of_le x y (Nat.zero_le i), Nat.sub_zero]
 
 /-- The first `k` terms of `appendSeq x y` are `x`. -/
 @[simp]
 lemma initSeg_appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) : initSeg k (appendSeq x y) = x :=
   funext fun i ↦ by rw [initSeg_apply, appendSeq_val]
+
+/-- A sequence is its first `k` terms followed by its terms from index `k` on. -/
+@[simp]
+lemma appendSeq_initSeg (k : ℕ) (ω : ℕ → 𝓧) : appendSeq (initSeg k ω) (fun i ↦ ω (k + i)) = ω :=
+  funext fun i ↦ by
+    rcases lt_or_ge i k with hi | hi
+    · rw [appendSeq_of_lt _ _ hi, initSeg_apply]
+    · rw [appendSeq_of_le _ _ hi, Nat.add_sub_cancel' hi]
 
 /-- Continuing a tuple by a constant sequence is extending it by that constant. -/
 lemma appendSeq_const (x₀ : 𝓧) {k : ℕ} (x : Fin k → 𝓧) :

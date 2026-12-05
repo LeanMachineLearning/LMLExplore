@@ -54,6 +54,8 @@ robust average run length of [Ram26, Definition 4.1].
 
 ## Main statements
 
+* `ProbabilityTheory.IsOptionallyARLValid.mul_measure_univ_le_lintegral`: an optional-horizon valid
+  alarm at scale `γ` has expectation at least `γ * P univ` under every member `P` of the null.
 * `ProbabilityTheory.IsOptionallyARLValid.isFixedHorizonARLValid`: optional-horizon validity
   implies fixed-horizon validity, for a null of probability measures.
 * `ProbabilityTheory.IsEDetector.isOptionallyARLValid_hittingAfter`: the threshold rule of an
@@ -185,20 +187,22 @@ theorem IsFixedHorizonARLValid.anti_set (hSS' : S ⊆ S') (hT : IsFixedHorizonAR
   ⟨hT.isAlarm, hT.le_robustARL.trans (robustARL_anti_set hSS'), fun n P hP ↦
     hT.mul_measure_le n P (hSS' hP)⟩
 
+/-- An optional-horizon ARL-valid alarm at scale `γ` has expectation at least `γ * P univ` under
+every member `P` of the null. -/
+theorem IsOptionallyARLValid.mul_measure_univ_le_lintegral (hT : IsOptionallyARLValid T ℱ S γ)
+    (hP : P ∈ S) : γ * P univ ≤ ∫⁻ ω, ENat.toENNReal (T ω) ∂P :=
+  -- the validity bound at the horizon `σ = T`
+  mul_measure_univ_le_lintegral_toENNReal_of_le_self
+    hT.isAlarm.isStoppingTime.measurable_enat.aemeasurable
+    (hT.mul_measure_le T hT.isAlarm.isStoppingTime P hP)
+
 /-- An optional-horizon ARL-valid alarm at scale `γ` has robust average run length at least `γ`
 over a null of probability measures. -/
 theorem IsOptionallyARLValid.le_robustARL (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hT : IsOptionallyARLValid T ℱ S γ) : γ ≤ robustARL T S := by
-  refine le_robustARL_iff.2 fun P hP ↦ ?_
-  have := hS P hP
-  -- the validity bound at the horizon `σ = T`
-  have h := mul_measure_univ_le_lintegral_toENNReal
-    hT.isAlarm.isStoppingTime.measurable_enat.aemeasurable (c := γ) (le_of_eq_of_le ?_
-      (hT.mul_measure_le T hT.isAlarm.isStoppingTime P hP))
-  · rwa [measure_univ, mul_one] at h
-  congr 2
-  ext ω
-  exact ⟨fun h ↦ ⟨le_rfl, lt_top_iff_ne_top.2 h⟩, fun h ↦ h.2.ne⟩
+    (hT : IsOptionallyARLValid T ℱ S γ) : γ ≤ robustARL T S :=
+  le_robustARL_iff.2 fun P hP ↦ by
+    have := hS P hP
+    simpa using hT.mul_measure_univ_le_lintegral hP
 
 /-- **Optional-horizon validity implies fixed-horizon validity** [Ram26, §4.1], for a null of
 probability measures. -/
@@ -234,8 +238,6 @@ theorem IsOptionallyARLValid.isEDetector_mul_indicator (hT : IsOptionallyARLVali
   -- `τ'` is finite, so it is the cast of a time `τ` with values in `ℕ`
   obtain ⟨τ, rfl⟩ := WithTop.exists_eq_natCast_of_forall_ne_top hτ_top
   set A := {ω | T ω ≤ τ ω ∧ T ω < ⊤}
-  have hA : MeasurableSet A := (hT.isAlarm.isStoppingTime.measurable_enat.prodMk
-    hτ'.measurable_enat) (.of_discrete (s := {p : ℕ∞ × ℕ∞ | p.1 ≤ p.2 ∧ p.1 < ⊤}))
   -- at the finite time `τ`, the process is `γ` on `A` and `0` elsewhere
   have hval (ω : Ω) : γ * {ω' | T ω' ≤ τ ω}.indicator 1 ω = A.indicator (fun _ ↦ γ) ω := by
     by_cases hTτ : T ω ≤ τ ω
@@ -243,7 +245,7 @@ theorem IsOptionallyARLValid.isEDetector_mul_indicator (hT : IsOptionallyARLVali
         ⟨hTτ, hTτ.trans_lt (WithTop.natCast_lt_top _)⟩, Pi.one_apply, mul_one]
     · rw [indicator_of_notMem hTτ, indicator_of_notMem (s := A) fun h ↦ hTτ h.1, mul_zero]
   simp only [stoppedValue_natCast, hval]
-  rw [lintegral_indicator_const hA]
+  rw [lintegral_indicator_const (hT.isAlarm.isStoppingTime.measurableSet_le_and_lt_top hτ')]
   exact hT.mul_measure_le _ hτ' P hP
 
 /-- **Optional-horizon validity is e-detector representability** [Ram26, Proposition 4.5]. At a
@@ -315,7 +317,7 @@ theorem lintegral_le_lordenDelay (hP₁ : P₁ ∈ S₁) :
   have h0 : (fun x : Fin 0 → 𝓧 ↦ ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - ((0 : ℕ) : ℝ≥0∞))
       ∂Measure.infinitePi fun _ : ℕ ↦ Q) =
       fun _ ↦ ∫⁻ ω, ENat.toENNReal (A ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q :=
-    funext fun x ↦ by simp [appendSeq_left_nil x _ rfl]
+    funext fun x ↦ by simp
   refine le_of_eq_of_le ?_ (lordenDelay_le_iff.1 le_rfl P₁ hP₁ 0)
   rw [h0, Measure.pi_of_empty, essSup_const']
 
