@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.EBH
+import LMLExplore.Basic.ENNReal.BigOperators
 
 /-!
 # The truncation of e-values to the grid of e-BH
@@ -103,12 +104,6 @@ theorem monotone_eBHTruncation (K : ℕ) : Monotone (eBHTruncation K) := fun x _
 theorem measurable_eBHTruncation (K : ℕ) : Measurable (eBHTruncation K) :=
   (monotone_eBHTruncation K).measurable
 
-/-- The grid points `K / j`, `1 ≤ j ≤ K`, are at least `1`. -/
-private lemma one_le_div_of_le {j : ℕ} (hj : 1 ≤ j) (hjK : j ≤ K) : 1 ≤ (K : ℝ≥0∞) / j := by
-  rw [ENNReal.le_div_iff_mul_le (Or.inl (Nat.cast_ne_zero.2 (by omega)))
-    (Or.inl (ENNReal.natCast_ne_top _)), one_mul]
-  exact Nat.cast_le.2 hjK
-
 /-- The truncation is `0` or a grid point `K / j` with `1 ≤ j ≤ K` and `K / j ≤ x`. -/
 private lemma eBHTruncation_eq_zero_or (K : ℕ) (x : ℝ≥0∞) :
     eBHTruncation K x = 0 ∨
@@ -122,7 +117,8 @@ private lemma eBHTruncation_eq_zero_or (K : ℕ) (x : ℝ≥0∞) :
 theorem eBHTruncation_of_lt_one (hx : x < 1) : eBHTruncation K x = 0 := by
   rcases eBHTruncation_eq_zero_or K x with h | ⟨j, hj, hjK, hle, -⟩
   · exact h
-  · exact absurd ((one_le_div_of_le hj hjK).trans hle) (not_le.2 hx)
+  · exact absurd (((ENNReal.one_le_div (Nat.cast_ne_zero.2 (by omega)) (by finiteness)).2
+      (Nat.cast_le.2 hjK)).trans hle) (not_le.2 hx)
 
 /-- For no hypothesis, the truncation is `0`. -/
 @[simp]
@@ -133,25 +129,6 @@ theorem eBHTruncation_zero_left (x : ℝ≥0∞) : eBHTruncation 0 x = 0 := by
 
 /-! ### The layer-cake formula -/
 
-/-- The consecutive grid points `K / j` and `K / (j + 1)` differ by `K / (j * (j + 1))`. -/
-private lemma div_mul_add_div_succ (K : ℕ) {j : ℕ} (hj : 1 ≤ j) :
-    (K : ℝ≥0∞) / (j * (j + 1)) + K / (j + 1) = K / j := by
-  have hj0 : (j : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (by omega)
-  have hj1 : (j : ℝ≥0∞) + 1 ≠ 0 := by positivity
-  rw [← ENNReal.mul_div_mul_left (K : ℝ≥0∞) ((j : ℝ≥0∞) + 1) hj0 (ENNReal.natCast_ne_top _),
-    ENNReal.div_add_div_same, ← ENNReal.mul_div_mul_left (K : ℝ≥0∞) (j : ℝ≥0∞) hj1
-      (by finiteness)]
-  congr 1 <;> ring
-
-/-- The gaps between the grid points `K / j` for `a ≤ j < b` telescope. -/
-private lemma sum_Ico_div_mul_add_div (K : ℕ) {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) :
-    ∑ j ∈ Ico a b, (K : ℝ≥0∞) / (j * (j + 1)) + K / b = K / a := by
-  induction b, hab using Nat.le_induction with
-  | base => simp
-  | succ b hab ih =>
-    rw [sum_Ico_succ_top hab, add_assoc, Nat.cast_add_one, div_mul_add_div_succ K (ha.trans hab),
-      ih]
-
 /-- **The layer-cake formula for the truncation** [WR22, proof of Proposition 4]: for `K ≠ 0`,
 `T x = 𝟙{1 ≤ x} + ∑_{j=1}^{K-1} K / (j * (j + 1)) * 𝟙{K / j ≤ x}`. -/
 theorem eBHTruncation_eq_add_sum (hK : K ≠ 0) (x : ℝ≥0∞) :
@@ -159,8 +136,9 @@ theorem eBHTruncation_eq_add_sum (hK : K ≠ 0) (x : ℝ≥0∞) :
       ∑ j ∈ Ico 1 K, if (K : ℝ≥0∞) / j ≤ x then (K : ℝ≥0∞) / (j * (j + 1)) else 0 := by
   rcases lt_or_ge x 1 with hx | hx
   · rw [eBHTruncation_of_lt_one hx, ite_eq_right (not_le.2 hx), zero_add, eq_comm]
-    refine sum_eq_zero fun j hj ↦ ite_eq_right fun h ↦ ?_
-    exact not_le.2 hx ((one_le_div_of_le (mem_Ico.1 hj).1 (mem_Ico.1 hj).2.le).trans h)
+    refine sum_eq_zero fun j hj ↦ ite_eq_right fun h ↦ not_le.2 hx (le_trans ?_ h)
+    rw [ENNReal.one_le_div (Nat.cast_ne_zero.2 (by grind)) (by finiteness), Nat.cast_le]
+    exact (mem_Ico.1 hj).2.le
   have hKK : (K : ℝ≥0∞) / K = 1 := ENNReal.div_self (Nat.cast_ne_zero.2 hK) (by finiteness)
   -- `j₀` is the least `j ≥ 1` with `K / j ≤ x`, and `T x = K / j₀`.
   have hex : ∃ j : ℕ, 1 ≤ j ∧ (K : ℝ≥0∞) / j ≤ x := ⟨K, by omega, hKK.trans_le hx⟩
@@ -175,7 +153,8 @@ theorem eBHTruncation_eq_add_sum (hK : K ≠ 0) (x : ℝ≥0∞) :
     rcases eBHTruncation_eq_zero_or K x with h | ⟨j, hj, -, hle, h⟩
     · exact h.trans_le zero_le
     · exact h.trans_le (ENNReal.div_le_div_left (Nat.cast_le.2 ((hiff hj).1 hle)) _)
-  rw [hT, ite_eq_left hx, ← sum_filter, ← sum_Ico_div_mul_add_div K hj₀1 hj₀K, hKK, add_comm]
+  rw [hT, ite_eq_left hx, ← sum_filter,
+    ← ENNReal.sum_Ico_div_mul_add_one_add_div _ (by omega) hj₀K, hKK, add_comm]
   congr 2
   ext j
   simp only [mem_filter, mem_Ico]

@@ -19,6 +19,9 @@ public import Mathlib.Basic.ENNReal.Inv
   integer `m`, then `a ≤ b`.
 * `ENNReal.mul_add_tsub_mul_div_tsub_eq_one`: for `a < 1` and `m ≤ 1`,
   `a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1`.
+* `ENNReal.one_le_div`: for `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`.
+* `ENNReal.div_mul_add_one_add_div_add_one`: for `x ∉ {0, ∞}`,
+  `a / (x * (x + 1)) + a / (x + 1) = a / x`.
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
   `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
   means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
@@ -82,6 +85,17 @@ lemma mul_add_tsub_mul_div_tsub_eq_one {a m : ℝ≥0∞} (ha : a < 1) (hm : m �
     a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1 := by
   rw [ENNReal.mul_div_cancel (tsub_pos_of_lt ha).ne' (ENNReal.sub_ne_top ENNReal.one_ne_top),
     add_tsub_cancel_of_le (mul_le_one' ha.le hm)]
+
+/-- For `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`. -/
+protected lemma one_le_div {a b : ℝ≥0∞} (hb₀ : b ≠ 0) (hb : b ≠ ∞) : 1 ≤ a / b ↔ b ≤ a := by
+  rw [ENNReal.le_div_iff_mul_le (Or.inl hb₀) (Or.inl hb), one_mul]
+
+/-- For `x ∉ {0, ∞}`, the quotients of `a` by `x` and by `x + 1` differ by `a / (x * (x + 1))`. -/
+lemma div_mul_add_one_add_div_add_one (a : ℝ≥0∞) {x : ℝ≥0∞} (hx₀ : x ≠ 0) (hx : x ≠ ∞) :
+    a / (x * (x + 1)) + a / (x + 1) = a / x := by
+  rw [← ENNReal.mul_div_mul_left a (x + 1) hx₀ hx, ENNReal.div_add_div_same,
+    ← ENNReal.mul_div_mul_left a x (c := x + 1) (by positivity) (by finiteness)]
+  congr 1 <;> ring
 
 section Midpoint
 

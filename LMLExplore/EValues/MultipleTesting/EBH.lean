@@ -113,8 +113,8 @@ class, is covered by these bounds directly.
   `ProbabilityTheory.lintegral_fdp_eBH_le_of_isEVar`: false discovery rate control by e-BH
   [WR22, Theorem 2; IWR, Theorem 4.3].
 * `ProbabilityTheory.fdp_eBH_eq`, `ProbabilityTheory.lintegral_fdp_eBH_eq`: for a level
-  `α ∉ {0, ∞}`, the false discovery proportion and the false discovery rate of e-BH through its
-  threshold [WR22, (35), Theorem 3].
+  `α ≠ ∞`, the false discovery proportion and the false discovery rate of e-BH through its
+  threshold [WR22, (35); proof of Theorem 3].
 * `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_map_eBH_subtype_le`,
   `ProbabilityTheory.lintegral_fdp_map_eBH_subtype_le_of_isEVar`: false discovery rate control by
   post-selection e-BH with compound e-variables and with e-variables [WR22, §5.1].
@@ -406,6 +406,12 @@ theorem mul_eBHThreshold (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
     α * eBHThreshold e α = Fintype.card ι / max (#(eBH e α) : ℝ≥0∞) 1 := by
   rw [eBHThreshold_def, ← mul_div_assoc, ENNReal.mul_div_mul_left _ _ hα₀ hα]
 
+/-- The threshold of e-BH times `max k* 1` is `K / α`: the factor `max k* 1 ∉ {0, ∞}` cancels. -/
+private lemma eBHThreshold_mul_max_card_eBH :
+    eBHThreshold e α * max (#(eBH e α) : ℝ≥0∞) 1 = Fintype.card ι / α := by
+  rw [eBHThreshold_def, ENNReal.mul_comm_div, ← mul_div_assoc,
+    ENNReal.mul_div_mul_right _ _ (by positivity) (by finiteness)]
+
 /-- **The threshold form of e-BH** [WR22, Proposition 1]: for a level `α ∉ {0, ∞}`, e-BH rejects
 `i` exactly when `e i` is at least the threshold `K / (α * max k* 1)`. -/
 theorem mem_eBH_iff_eBHThreshold_le (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
@@ -431,9 +437,8 @@ theorem eBH_eq_filter_eBHThreshold_le (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
 a level `α ∉ {0, ∞}`, the threshold `t` of e-BH satisfies `t * max #{k | t ≤ e k} 1 = K / α`. -/
 theorem eBHThreshold_mul_max_card (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
     eBHThreshold e α * max (#{k | eBHThreshold e α ≤ e k} : ℝ≥0∞) 1 = Fintype.card ι / α := by
-  rw [← eBH_eq_filter_eBHThreshold_le hα₀ hα, eBHThreshold_def, div_eq_mul_inv,
-    ENNReal.mul_inv (Or.inl hα₀) (Or.inl hα), mul_assoc, mul_assoc,
-    ENNReal.inv_mul_cancel (by positivity) (by finiteness), mul_one, div_eq_mul_inv]
+  rw [← eBH_eq_filter_eBHThreshold_le hα₀ hα]
+  exact eBHThreshold_mul_max_card_eBH
 
 /-- **The threshold of e-BH is the least admissible one** [WR22, Proposition 1]: for a level
 `α ∉ {0, ∞}`, the threshold `K / (α * max k* 1)` of e-BH is the least `t` such that
@@ -682,11 +687,13 @@ theorem lintegral_fdp_eBH_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) (α : �
   lintegral_fdp_le_of_isEVar hE (fun _ ↦ isSelfConsistent_eBH) P
 
 /-- **The false discovery proportion of e-BH through its threshold** [WR22, (35)]: for a level
-`α ∉ {0, ∞}` and the threshold `t = K / (α * max k* 1)` of e-BH, the false discovery proportion
+`α ≠ ∞` and the threshold `t = K / (α * max k* 1)` of e-BH, the false discovery proportion
 of e-BH for a set `N` of hypotheses is `α / K * ∑ k ∈ N, t * 𝟙{t ≤ e k}`. -/
-theorem fdp_eBH_eq {e : ι → ℝ≥0∞} (hα₀ : α ≠ 0) (hα : α ≠ ∞) (N : Finset ι) :
+theorem fdp_eBH_eq {e : ι → ℝ≥0∞} (hα : α ≠ ∞) (N : Finset ι) :
     fdp N (eBH e α) = α / Fintype.card ι * ∑ k ∈ N,
       if eBHThreshold e α ≤ e k then eBHThreshold e α else 0 := by
+  rcases eq_or_ne α 0 with rfl | hα₀
+  · simp [eBH_zero, fdp_empty_right]
   rcases isEmpty_or_nonempty ι with hι | ⟨⟨i⟩⟩
   · simp [Subsingleton.elim N ∅]
   have hR : eBH e α ∩ N = {k ∈ N | eBHThreshold e α ≤ e k} := by
@@ -694,18 +701,18 @@ theorem fdp_eBH_eq {e : ι → ℝ≥0∞} (hα₀ : α ≠ 0) (hα : α ≠ ∞
     rw [mem_inter, mem_filter, mem_eBH_iff_eBHThreshold_le hα₀ hα, and_comm]
   -- `α / K * t = (max k* 1)⁻¹`, the weight of each false discovery.
   have ht : α / Fintype.card ι * eBHThreshold e α = (max (#(eBH e α) : ℝ≥0∞) 1)⁻¹ := by
-    rw [div_eq_mul_inv, mul_right_comm, mul_eBHThreshold hα₀ hα, div_eq_mul_inv, mul_right_comm,
-      ENNReal.mul_inv_cancel (natCast_card_ne_zero i) (by finiteness), one_mul]
-  rw [sum_ite, sum_const_zero, add_zero, sum_const, nsmul_eq_mul, fdp_def, hR, div_eq_mul_inv,
-    ← ht]
-  ring
+    refine ENNReal.eq_inv_of_mul_eq_one_left ?_
+    rw [mul_assoc, eBHThreshold_mul_max_card_eBH,
+      ENNReal.div_mul_div_cancel (natCast_card_ne_zero i) (by finiteness), ENNReal.div_self hα₀ hα]
+  rw [fdp_def, hR, ← sum_filter, sum_const]
+  rw [nsmul_eq_mul, mul_left_comm, ht, div_eq_mul_inv]
 
-/-- **The false discovery rate of e-BH through its threshold** [WR22, Theorem 3]: for statistics
-`E k` with any dependence, almost everywhere measurable for a measure `P`, a level `α ∉ {0, ∞}`
-and the threshold `t ω` of e-BH applied to `E · ω`, the expected false discovery proportion of
-e-BH for a set `N` of hypotheses is `α / K * ∑ k ∈ N, 𝔼[t * 𝟙{t ≤ E k}]`. -/
-theorem lintegral_fdp_eBH_eq {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P) (hα₀ : α ≠ 0)
-    (hα : α ≠ ∞) (N : Finset ι) :
+/-- **The false discovery rate of e-BH through its threshold** [WR22, proof of Theorem 3]: for
+statistics `E k` with any dependence, almost everywhere measurable for a measure `P`, a level
+`α ≠ ∞` and the threshold `t ω` of e-BH applied to `E · ω`, the expected false discovery
+proportion of e-BH for a set `N` of hypotheses is `α / K * ∑ k ∈ N, 𝔼[t * 𝟙{t ≤ E k}]`. -/
+theorem lintegral_fdp_eBH_eq {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P) (hα : α ≠ ∞)
+    (N : Finset ι) :
     ∫⁻ ω, fdp N (eBH (E · ω) α) ∂P = α / Fintype.card ι * ∑ k ∈ N,
       ∫⁻ ω, (if eBHThreshold (E · ω) α ≤ E k ω then eBHThreshold (E · ω) α else 0) ∂P := by
   -- Each term is a measurable function of the vector of statistics.
@@ -714,7 +721,7 @@ theorem lintegral_fdp_eBH_eq {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P)
     (Measurable.ite (measurableSet_le (measurable_eBHThreshold α) (measurable_pi_apply k))
       (measurable_eBHThreshold α) measurable_const).comp_aemeasurable
       (AEMeasurable.of_eval hE)
-  simp_rw [fdp_eBH_eq hα₀ hα]
+  simp_rw [fdp_eBH_eq hα]
   rw [lintegral_const_mul'' _ (Finset.aemeasurable_fun_sum _ fun k _ ↦ hterm k),
     lintegral_finsetSum' _ fun k _ ↦ hterm k]
 
