@@ -93,6 +93,10 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_withDensity_of_mem_convexHull`: an e-variable is a numeraire
   against its tilt of any mixture of members under which it is exact [EVR26, Note 42,
   Theorem 9 (2)].
+* `ProbabilityTheory.IsNumeraire.restrict_ne_top`: a numeraire under a finite measure `Q` is a
+  numeraire under the restriction of `Q` to the event where it is finite. It is adapted from
+  `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean` in the paper project
+  `RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
   positive as soon as some positive constant is an e-variable.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_numeraire_add`: **the regret of a numeraire
@@ -527,6 +531,16 @@ theorem isNumeraire_withDensity (hX : IsEVar X S) (hXμ : ∫⁻ ω, X ω ∂μ 
     lintegral_withDensity_eq_lintegral_mul _ hX_meas (hY.measurable.div hX_meas)
   rw [h_fsupp, h_eq]
   exact (lintegral_mono fun ω ↦ ENNReal.mul_div_le).trans (h Y hY)
+
+/-- A numeraire under a finite measure `Q` is a numeraire under the restriction of `Q` to the
+event where it is finite. -/
+theorem IsNumeraire.restrict_ne_top [IsFiniteMeasure Q] (hX : IsNumeraire X S Q) :
+    IsNumeraire X S (Q.restrict {ω | X ω ≠ ∞}) := by
+  have h_fs : Q.restrict {ω | X ω ≠ ∞} X.fsupport = Q X.fsupport := by
+    rw [Measure.restrict_apply hX.isEVar.measurable_fsupport, inter_eq_left.mpr inter_subset_left]
+  refine isNumeraire_of_lintegral_div_le hX.isEVar (measure_ne_top _ _) fun Y hY ↦ ?_
+  rw [h_fs]
+  exact (setLIntegral_le_lintegral _ _).trans (hX.lintegral_div_le_measure_fsupport hY)
 
 /-- **An e-variable exact under a member of the effective null is a numeraire** [EVR26, Note 42,
 Theorem 7]. If `μ` is in the effective null of `S` and the e-variable `X` has `∫⁻ X ∂μ = 1`, then

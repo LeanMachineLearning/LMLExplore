@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.KLInf
 import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.EValues.Numeraire
 import LMLExplore.MeasureTheory.Integral.EReal
 
 /-!
@@ -17,14 +18,14 @@ when `∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y`
 the ratio of any e-variable to `X` is nonpositive on the event where `X` is finite. Statlib's
 `IsNumeraire.eintegral_log_div_nonpos` states this over the whole space, which says little when
 `X` is infinite with positive probability, since `Y / X` vanishes there. This file proves that,
-for a null of measures of mass at most one, the `Q`-almost surely positive log-optimal
-e-variables are exactly the numeraires [LRR25, Proposition 2.4]. Nothing is assumed on the
+for a null of measures of mass at most one, the log-optimal e-variables are exactly the
+numeraires [LRR25, Proposition 2.4]. Nothing is assumed on the
 expected logarithm of `X`, which may be infinite, and `X` may be infinite with positive
 `Q`-probability.
 
 The restriction to `{X ≠ ∞}` replaces the convention `∞ / ∞ = 1` of [LRR25, (1.1)]: with the
-division of `ℝ≥0∞`, the ratio `Y / X` vanishes where `X` is infinite, and its logarithm is `⊥`
-there unless `Y` is infinite too.
+division of `ℝ≥0∞`, the ratio `Y / X` vanishes where `X` is infinite, even where `Y` is infinite
+too, and its logarithm is `⊥` there.
 
 When the largest e-power `maxEPower Q S = maxUtility Q S logUtility` is finite, an e-variable
 whose expected logarithm attains it is log-optimal, hence `Q`-almost surely Statlib's
@@ -35,10 +36,12 @@ whose expected logarithm attains it is log-optimal, hence `Q`-almost surely Stat
 * `ProbabilityTheory.IsNumeraire.setEIntegral_log_div_nonpos`: a numeraire is log-optimal.
 * `ProbabilityTheory.ae_eq_of_setEIntegral_log_div_nonpos`: for any null, two `Q`-almost surely
   positive log-optimal e-variables are `Q`-almost surely equal.
+* `ProbabilityTheory.ae_ne_zero_of_setEIntegral_log_div_nonpos`: for a null of measures of mass
+  at most one, a log-optimal e-variable is `Q`-almost surely positive.
 * `ProbabilityTheory.isNumeraire_of_setEIntegral_log_div_nonpos`,
   `ProbabilityTheory.isNumeraire_iff_setEIntegral_log_div_nonpos`: **for a null of measures of
-  mass at most one, a `Q`-almost surely positive e-variable is a numeraire exactly when it is
-  log-optimal** [LRR25, Proposition 2.4].
+  mass at most one, an e-variable is a numeraire exactly when it is log-optimal**
+  [LRR25, Proposition 2.4].
 * `ProbabilityTheory.IsNumeraire.ae_eq_of_eintegral_log_le`: for any null, an e-variable whose
   expected logarithm is at least the finite expected logarithm of a numeraire is almost surely
   equal to it.
@@ -84,16 +87,6 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {S : Set (Meas
   {X X' N Y : Ω → ℝ≥0∞}
 
 /-! ### Log-optimality on the event where an e-variable is finite -/
-
-/-- A numeraire under a finite measure `Q` is a numeraire under the restriction of `Q` to the
-event where it is finite. -/
-theorem IsNumeraire.restrict_ne_top [IsFiniteMeasure Q] (hX : IsNumeraire X S Q) :
-    IsNumeraire X S (Q.restrict {ω | X ω ≠ ∞}) := by
-  have h_fs : Q.restrict {ω | X ω ≠ ∞} X.fsupport = Q X.fsupport := by
-    rw [Measure.restrict_apply hX.isEVar.measurable_fsupport, inter_eq_left.mpr inter_subset_left]
-  refine isNumeraire_of_lintegral_div_le hX.isEVar (measure_ne_top _ _) fun Y hY ↦ ?_
-  rw [h_fs]
-  exact (setLIntegral_le_lintegral _ _).trans (hX.lintegral_div_le_measure_fsupport hY)
 
 /-- **Numeraires are log-optimal**, one direction of [LRR25, Proposition 2.4]. For a finite
 measure `Q` and any null, the expected logarithm of the ratio of an e-variable `Y` to a
@@ -169,36 +162,58 @@ theorem ae_eq_of_setEIntegral_log_div_nonpos [IsFiniteMeasure Q] (hX : IsEVar X 
       (eintegrable_of_eintegral_ne_bot hv_bot) (.inr (ne_top_of_le_ne_top (by simp) hv))
       (.inl (ne_top_of_le_ne_top (by simp) hu))]
     exact add_nonpos hu hv
-  have h_meas : Measurable fun ω ↦ (ENNReal.log (u ω * v ω)).toENNReal :=
-    (hu_meas.mul hv_meas).ennreal_log.ereal_toENNReal
-  rw [eintegral_eq_lintegral_of_nonneg_ae h_nonneg, ← EReal.coe_ennreal_zero,
-    EReal.coe_ennreal_le_coe_ennreal_iff, nonpos_iff_eq_zero, lintegral_eq_zero_iff h_meas]
-    at h_int
-  filter_upwards [h_int, h_pt] with ω h0 hω
-  refine hω.2 (le_antisymm ?_ hω.1)
-  simpa [EReal.toENNReal_eq_zero_iff, ← ENNReal.log_one, ENNReal.log_le_log_iff] using h0
+  filter_upwards [ae_eq_zero_of_eintegral_nonpos (hu_meas.mul hv_meas).ennreal_log.aemeasurable
+    h_nonneg h_int, h_pt] with ω h0 hω
+  exact hω.2 (ENNReal.log_eq_one_iff.1 h0)
+
+/-- **Log-optimal e-variables are almost surely positive.** For a finite measure `Q` and a null
+`S` of measures of mass at most one, an e-variable `X` with
+`∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y` is `Q`-almost surely positive. -/
+theorem ae_ne_zero_of_setEIntegral_log_div_nonpos [IsFiniteMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsEVar X S)
+    (h : ∀ Y, IsEVar Y S → ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Y ω / X ω) ∂Q ≤ 0) :
+    ∀ᵐ ω ∂Q, X ω ≠ 0 := by
+  -- the e-variable `Y = 2⁻¹ + 2⁻¹ X` has `Y / X ≥ 2⁻¹` on `{X ≠ ∞}`, and `Y / X = ∞` where `X = 0`
+  set Y : Ω → ℝ≥0∞ := fun ω ↦ 2⁻¹ * 1 + 2⁻¹ * X ω with hY_def
+  have hY : IsEVar Y S :=
+    convex_isEVar S (isEVar_one hS) hX (by norm_num) (by norm_num) ENNReal.inv_two_add_inv_two
+  have hs : MeasurableSet {ω | X ω ≠ ∞} := (measurableSet_singleton ∞).compl.preimage hX.measurable
+  have hY_ge : ∀ᵐ ω ∂Q.restrict {ω | X ω ≠ ∞}, ENNReal.log 2⁻¹ ≤ ENNReal.log (Y ω / X ω) := by
+    filter_upwards [ae_restrict_mem hs] with ω hω
+    rw [ENNReal.log_le_log_iff]
+    by_cases h0 : X ω = 0
+    · simp [hY_def, h0, ENNReal.div_zero]
+    · calc (2 : ℝ≥0∞)⁻¹ = 2⁻¹ * X ω / X ω := by
+            rw [mul_div_assoc, ENNReal.div_self h0 hω, mul_one]
+        _ ≤ Y ω / X ω := by gcongr; exact le_add_self
+  have h_ae := ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top
+    (hY.measurable.div hX.measurable).aemeasurable (bot_lt_eintegral_of_le hY_ge (by simp)).ne'
+    (ne_top_of_le_ne_top EReal.zero_ne_top (h Y hY))
+  filter_upwards [(ae_restrict_iff' hs).1 h_ae] with ω hω h0
+  exact (hω (by simp [h0])).2 (by simp [hY_def, h0, ENNReal.div_zero])
 
 /-- **Log-optimal e-variables are numeraires**, the converse direction of
 [LRR25, Proposition 2.4]. For a finite measure `Q` and a null `S` of measures of mass at most one,
-a `Q`-almost surely positive e-variable `X` with
-`∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y` is a numeraire. -/
+an e-variable `X` with `∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y` is a
+numeraire. -/
 theorem isNumeraire_of_setEIntegral_log_div_nonpos [IsFiniteMeasure Q]
-    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsEVar X S) (hX0 : ∀ᵐ ω ∂Q, X ω ≠ 0)
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsEVar X S)
     (h : ∀ Y, IsEVar Y S → ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Y ω / X ω) ∂Q ≤ 0) :
     IsNumeraire X S Q := by
   have hN := isNumeraire_numeraire Q hS
-  exact hN.congr hX <| ae_eq_of_setEIntegral_log_div_nonpos hX hN.isEVar hX0 (hN.ae_ne_zero hS) h
+  exact hN.congr hX <| ae_eq_of_setEIntegral_log_div_nonpos hX hN.isEVar
+    (ae_ne_zero_of_setEIntegral_log_div_nonpos hS hX h) (hN.ae_ne_zero hS) h
     fun _ hY ↦ hN.setEIntegral_log_div_nonpos hY
 
 /-- **Numeraires are the log-optimal e-variables** [LRR25, Proposition 2.4]. For a finite measure
-`Q` and a null `S` of measures of mass at most one, a `Q`-almost surely positive e-variable `X` is
-a numeraire exactly when `∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y`. -/
+`Q` and a null `S` of measures of mass at most one, an e-variable `X` is a numeraire exactly when
+`∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y`. -/
 theorem isNumeraire_iff_setEIntegral_log_div_nonpos [IsFiniteMeasure Q]
-    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsEVar X S) (hX0 : ∀ᵐ ω ∂Q, X ω ≠ 0) :
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsEVar X S) :
     IsNumeraire X S Q ↔
       ∀ Y, IsEVar Y S → ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Y ω / X ω) ∂Q ≤ 0 :=
   ⟨fun hN _ hY ↦ hN.setEIntegral_log_div_nonpos hY,
-    isNumeraire_of_setEIntegral_log_div_nonpos hS hX hX0⟩
+    isNumeraire_of_setEIntegral_log_div_nonpos hS hX⟩
 
 /-! ### A finite largest e-power -/
 

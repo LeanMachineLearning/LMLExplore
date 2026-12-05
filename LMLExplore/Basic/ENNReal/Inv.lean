@@ -22,7 +22,10 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
   `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
   means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
-  `z = 2⁻¹ * x + 2⁻¹ * y`, with equality exactly when `x = y`.
+  `z = 2⁻¹ * x + 2⁻¹ * y`, with equality exactly when `x = y`. These two lemmas and their private
+  helper are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean`
+  in the paper project `RemyDegenne/Larsson2025Numeraire` at commit
+  `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
 -/
 
 public section
@@ -98,9 +101,8 @@ private lemma one_le_midpoint_div_mul_midpoint_div_and (hx0 : x ≠ 0) (hx : x �
   -- the real form of the product is `((x + y) / 2) ^ 2 / (x * y)`
   have h_real : ((2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y)).toReal =
       ((x.toReal + y.toReal) / 2) ^ 2 / (x.toReal * y.toReal) := by
-    rw [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_div,
-      ENNReal.toReal_add (by finiteness) (by finiteness), ENNReal.toReal_mul, ENNReal.toReal_mul]
-    simp only [ENNReal.toReal_inv, ENNReal.toReal_ofNat]
+    simp [ENNReal.toReal_div, ENNReal.toReal_add (by finiteness : 2⁻¹ * x ≠ ∞)
+      (by finiteness : 2⁻¹ * y ≠ ∞)]
     field_simp
   constructor
   · rw [← ENNReal.toReal_le_toReal ENNReal.one_ne_top hprod, h_real, ENNReal.toReal_one,
