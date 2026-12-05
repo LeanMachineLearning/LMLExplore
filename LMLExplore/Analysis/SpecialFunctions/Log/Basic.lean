@@ -63,6 +63,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.eventually_log_le_mul_of_isBigO`: if `r n = O(n ^ p)`, then `log (r n) ≤ ε n` for all
   large `n`, for every `ε > 0`.
 * `Real.tendsto_log_one_div_nhdsGT_zero`: `log (1 / x) → ∞` as `x → 0⁺`.
+* `Real.tendsto_log_natCast_add_one_div_natCast`: `log (n + 1) / n → 0` as `n → ∞`.
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
@@ -539,6 +540,13 @@ theorem eventually_log_le_mul_of_isBigO {r : ℕ → ℝ} {p : ℝ}
 /-- `log (1 / x) → ∞` as `x → 0⁺`. -/
 theorem tendsto_log_one_div_nhdsGT_zero : Tendsto (fun x ↦ log (1 / x)) (𝓝[>] 0) atTop := by
   simpa only [one_div, Function.comp_def] using tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
+
+/-- `log (n + 1) / n → 0` as `n → ∞`. -/
+theorem tendsto_log_natCast_add_one_div_natCast :
+    Tendsto (fun n : ℕ ↦ log ((n : ℝ) + 1) / n) atTop (𝓝 0) := by
+  refine ((tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
+    (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)).congr fun n ↦ ?_
+  simp
 
 /-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**
 (the counting step of the asymptotic sample complexity of the GLRT, [GK16, proof of Theorem 14]).
