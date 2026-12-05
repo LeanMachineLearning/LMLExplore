@@ -31,7 +31,11 @@ the same sums, and also of the sums with the realized rewards `Y n` in place of 
 depend on the run only through the laws of the state-action pairs `(S n, A n)`; for instance the
 value is `∑' n, γ ^ n * ∫ r d law (S n, A n)`. For a Markov policy `π`, these laws are the
 marginals `stateMarginal (fun _ ↦ M.P) π μ n ⊗ₘ π n`, which gives the value and the return of
-`π` in closed form.
+`π` in closed form. Since every algorithm has the state-action marginals of a Markov policy, for a
+nonempty standard Borel action space, Markov policies achieve every value and every return of an
+algorithm, and the suprema of these criteria over the Markov algorithms (`Algorithm.IsMarkov`)
+are their suprema over all algorithms. The Cesàro average of the expected rewards of the first
+`N` rounds is the return `M.runReturn 1 N 0 alg μ` divided by `N`, so the same holds for it.
 
 With rewards bounded by `C` and `γ < 1`, the value of every algorithm, and the optimal value, are
 bounded by `C / (1 - γ)` in absolute value.
@@ -56,6 +60,13 @@ For every run `IsAlgEnvSeq S A Y alg (M.env μ) P` with rewards bounded by `C`, 
 Moreover:
 * `Learning.MDP.runValue_markov`, `Learning.MDP.runReturn_markov`: the value and the return of a
   Markov policy `π`, in terms of its state marginals `stateMarginal (fun _ ↦ M.P) π μ n`;
+* `Learning.MDP.runValue_markov_condDistrib`, `Learning.MDP.runReturn_markov_condDistrib`: for
+  a nonempty standard Borel action space, the Markov policy playing at round `n` the conditional
+  law `condDistrib (A n) (S n) P` of the action given the state along a run of `alg` has the
+  value and the return of `alg` [P, Theorem 5.5.3];
+* `Learning.MDP.iSup_runValue_isMarkov`, `Learning.MDP.iSup_runReturn_isMarkov`: the supremum of
+  the values, and of the returns, over the Markov algorithms is their supremum over all
+  algorithms;
 * `Learning.MDP.abs_runValue_le`, `Learning.MDP.abs_optValue_le`: the bound `C / (1 - γ)`;
 * `Learning.MDP.abs_runReturn_le`: the bound `(∑ n < N, γ ^ n) * C + γ ^ N * B` on the `N`-step
   return;
@@ -65,7 +76,7 @@ Moreover:
 ## References
 
 * [P] M. L. Puterman, *Markov Decision Processes: Discrete Stochastic Dynamic Programming*,
-  Wiley, 1994, §4.1 and §5.1.
+  Wiley, 1994, §4.1, §5.1 and §5.5.
 -/
 
 public section
@@ -328,10 +339,11 @@ end Markov
 
 section OptValue
 
-/-- The discounted values of the algorithms started at `s` are bounded above, by `C / (1 - γ)`
+/-- The discounted values of the algorithms started from `μ` are bounded above, by `C / (1 - γ)`
 for rewards bounded by `C`. -/
-private lemma bddAbove_runValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
-    BddAbove (Set.range fun alg : Algorithm 𝓢 𝓐 ℝ ↦ M.runValue γ alg (Measure.dirac s)) :=
+private lemma bddAbove_runValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (μ : Measure 𝓢) :
+    BddAbove (Set.range fun alg : Algorithm 𝓢 𝓐 ℝ ↦ M.runValue γ alg μ) :=
   ⟨C / (1 - γ), Set.forall_mem_range.2 fun alg ↦
     (le_abs_self _).trans (abs_runValue_le hγ hR alg _)⟩
 
@@ -340,7 +352,7 @@ most the optimal value at `s`. -/
 theorem runValue_le_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (alg : Algorithm 𝓢 𝓐 ℝ) (s : 𝓢) :
     M.runValue γ alg (Measure.dirac s) ≤ M.optValue γ s :=
-  le_ciSup (bddAbove_runValue hγ hR s) alg
+  le_ciSup (bddAbove_runValue hγ hR (.dirac s)) alg
 
 variable [Nonempty 𝓐]
 
@@ -351,7 +363,7 @@ theorem optValue_le_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤
   -- the algorithm playing a fixed action shows that there are algorithms
   have : Nonempty (Algorithm 𝓢 𝓐 ℝ) :=
     ⟨policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const⟩
-  ciSup_le_iff (bddAbove_runValue hγ hR s)
+  ciSup_le_iff (bddAbove_runValue hγ hR (.dirac s))
 
 /-- With rewards bounded by `C` and `γ < 1`, the optimal value is bounded by `C / (1 - γ)` in
 absolute value. -/
@@ -388,5 +400,83 @@ theorem abs_optQValue_sub_mul_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x �
     _ = (1 + γ) * C / (1 - γ) := by ring
 
 end OptValue
+
+/-! ### Reduction to Markov policies -/
+
+section Reduction
+
+variable [StandardBorelSpace 𝓐] [Nonempty 𝓐] {Ω : Type*} {mΩ : MeasurableSpace Ω}
+  {P : Measure Ω} [IsProbabilityMeasure P] {S : ℕ → Ω → 𝓢} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → ℝ}
+  {alg : Algorithm 𝓢 𝓐 ℝ} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
+
+/-- **Reduction to Markov policies** for the discounted value [P, Theorem 5.5.3]. Let `S`, `A`
+be the states and actions of a run of an algorithm `alg` in `M.env μ`, from a probability measure
+`μ` and with a nonempty standard Borel action space. With bounded rewards and `γ < 1`, the Markov
+policy playing at round `n` the conditional law `condDistrib (A n) (S n) P` of the action given
+the state has the discounted value of `alg`. -/
+theorem runValue_markov_condDistrib (h : IsAlgEnvSeq S A Y alg (M.env μ) P) (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
+    M.runValue γ (Algorithm.markov fun n ↦ condDistrib (A n) (S n) P) μ = M.runValue γ alg μ := by
+  have h' := IT.isAlgEnvSeq_trajMeasure
+    (Algorithm.markov fun n ↦ condDistrib (A n) (S n) P) (M.env μ)
+  rw [runValue_eq_tsum h' hγ hR, runValue_eq_tsum h hγ hR]
+  simp_rw [(hasLaw_obs_action_markov_condDistrib h h' _).map_eq]
+
+/-- **Reduction to Markov policies** for the `N`-step return [P, Theorem 5.5.3]. Let `S`, `A` be
+the states and actions of a run of an algorithm `alg` in `M.env μ`, from a probability measure `μ`
+and with a nonempty standard Borel action space. With bounded rewards and a bounded measurable
+terminal reward `u`, the Markov policy playing at round `n` the conditional law
+`condDistrib (A n) (S n) P` of the action given the state has the `N`-step return of `alg` with
+discount `γ`. -/
+theorem runReturn_markov_condDistrib (h : IsAlgEnvSeq S A Y alg (M.env μ) P)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu_meas : Measurable u) (hu : ∀ s, |u s| ≤ B) :
+    M.runReturn γ N u (Algorithm.markov fun n ↦ condDistrib (A n) (S n) P) μ =
+      M.runReturn γ N u alg μ := by
+  have h' := IT.isAlgEnvSeq_trajMeasure
+    (Algorithm.markov fun n ↦ condDistrib (A n) (S n) P) (M.env μ)
+  rw [runReturn_eq_sum h' hR hu_meas hu, runReturn_eq_sum h hR hu_meas hu,
+    (hasLaw_obs_markov_condDistrib h h' N).map_eq]
+  simp_rw [(hasLaw_obs_action_markov_condDistrib h h' _).map_eq]
+
+omit [Nonempty 𝓢] [StandardBorelSpace 𝓐] [IsProbabilityMeasure μ] in
+/-- A criterion `F` of the algorithms, bounded above, such that every algorithm is matched or
+beaten by a Markov algorithm, has the same supremum over the Markov algorithms as over all
+algorithms. -/
+private lemma iSup_isMarkov_eq_iSup {F : Algorithm 𝓢 𝓐 ℝ → ℝ} (hF : BddAbove (Set.range F))
+    (h : ∀ alg, ∃ alg' : {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov}, F alg ≤ F alg') :
+    ⨆ alg : {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov}, F alg = ⨆ alg, F alg := by
+  -- the Markov algorithm playing a fixed action shows that there are Markov algorithms
+  have : Nonempty {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov} :=
+    ⟨⟨Algorithm.markov fun _ ↦ Kernel.const 𝓢 (Measure.dirac (Classical.arbitrary 𝓐)),
+      inferInstance⟩⟩
+  have : Nonempty (Algorithm 𝓢 𝓐 ℝ) := ⟨(Classical.arbitrary {alg // alg.IsMarkov}).val⟩
+  exact le_antisymm (ciSup_mono_of_forall_exists hF fun alg ↦ ⟨alg.val, le_rfl⟩)
+    (ciSup_mono_of_forall_exists (hF.mono (Set.range_comp_subset_range _ _)) h)
+
+variable (μ) in
+/-- With bounded rewards, `γ < 1` and a nonempty standard Borel action space, the supremum of the
+discounted values from a probability measure `μ` over the Markov algorithms is their supremum over
+all algorithms (a consequence of [P, Theorem 5.5.3]). -/
+theorem iSup_runValue_isMarkov (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
+    ⨆ alg : {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov}, M.runValue γ alg μ =
+      ⨆ alg : Algorithm 𝓢 𝓐 ℝ, M.runValue γ alg μ :=
+  iSup_isMarkov_eq_iSup (bddAbove_runValue hγ hR μ) fun alg ↦ ⟨⟨Algorithm.markov _, inferInstance⟩,
+    (runValue_markov_condDistrib (IT.isAlgEnvSeq_trajMeasure alg (M.env μ)) hγ hR).ge⟩
+
+variable (μ) in
+/-- With bounded rewards, a bounded measurable terminal reward `u` and a nonempty standard Borel
+action space, the supremum of the `N`-step returns with discount `γ` from a probability measure `μ`
+over the Markov algorithms is their supremum over all algorithms (a consequence of
+[P, Theorem 5.5.3]). -/
+theorem iSup_runReturn_isMarkov (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu_meas : Measurable u)
+    (hu : ∀ s, |u s| ≤ B) :
+    ⨆ alg : {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov}, M.runReturn γ N u alg μ =
+      ⨆ alg : Algorithm 𝓢 𝓐 ℝ, M.runReturn γ N u alg μ :=
+  iSup_isMarkov_eq_iSup ⟨_, Set.forall_mem_range.2 fun alg ↦
+      (le_abs_self _).trans (abs_runReturn_le hR hu alg μ)⟩
+    fun alg ↦ ⟨⟨Algorithm.markov _, inferInstance⟩,
+      (runReturn_markov_condDistrib (IT.isAlgEnvSeq_trajMeasure alg (M.env μ)) hR hu_meas hu).ge⟩
+
+end Reduction
 
 end Learning.MDP
