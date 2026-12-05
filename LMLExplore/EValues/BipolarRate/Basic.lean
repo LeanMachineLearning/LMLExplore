@@ -380,6 +380,13 @@ lemma bipolarRate_empty (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] : bipo
   eq_top_iff.2 (le_of_eq_of_le (by simp [maxLogGrowth_def, sampleNull_empty])
     (maxLogGrowth_one_le_bipolarRate Q₁ ∅))
 
+/-- A null against which the bipolar rate of a probability measure is finite is nonempty. -/
+lemma nonempty_of_bipolarRate_ne_top [IsProbabilityMeasure Q₁] (hd : bipolarRate Q₁ S₁ ≠ ⊤) :
+    S₁.Nonempty :=
+  Set.ne_empty_iff_nonempty.1 <| by
+    rintro rfl
+    exact hd (bipolarRate_empty Q₁)
+
 /-- **Fekete's lemma** for the maximal expected logarithm of e-variables for an i.i.d. null:
 `maxLogGrowth Q₁ S₁ n / n` tends to its supremum, the bipolar rate [RR26, Lemma 3.2]. The limit
 may be `⊤`. -/

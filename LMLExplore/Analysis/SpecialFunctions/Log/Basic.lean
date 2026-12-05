@@ -107,12 +107,18 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   `u = log a - log b` and `m = (a + b) / 2`. Applied to the densities of two measures and of their
   midpoint, it bounds `∫ min (|u|, u²) / 9 ∂Q` by their description gains under `Q`
   [LRR25, proof of Corollary 4.10].
+* `Real.le_add_mul_log_sub_mul_log_of_forall_le`: if `L + log ((1 - ρ) / ρ) + m log ρ ≤ D` for
+  every `ρ ∈ (0, 1)` and `m ≥ 1`, then `L ≤ D + m log m - (m - 1) log (m - 1)`: the optimization
+  over `ρ` of the bounds of [Ram26, proof of Proposition 4.7].
 
 ## Implementation notes
 
 The two forms of [LRR25, (4.5)] are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in
-`RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`.
+`RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`, and
+`Real.le_add_mul_log_sub_mul_log_of_forall_le` from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 
 `Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
 from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
@@ -130,6 +136,8 @@ from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
   identification*, COLT 2026, arXiv:2605.13717, Lemma 28.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -987,5 +995,33 @@ theorem min_abs_log_sub_sq_div_nine_le_log_add_log {a b : ℝ} (ha : 0 < a) (hb 
   congr 1
   field_simp
   ring
+
+/-- If `L + log ((1 - ρ) / ρ) + m log ρ ≤ D` for every `ρ ∈ (0, 1)`, for some `m ≥ 1`, then
+`L ≤ D + (m log m - (m - 1) log (m - 1))`, with `0 log 0 = 0`: the supremum of
+`log ((1 - ρ) / ρ) + m log ρ` over `ρ ∈ (0, 1)` is `(m - 1) log (m - 1) - m log m`. -/
+theorem le_add_mul_log_sub_mul_log_of_forall_le {L D m : ℝ} (hm : 1 ≤ m)
+    (h : ∀ ρ : ℝ, 0 < ρ → ρ < 1 → L + log ((1 - ρ) / ρ) + m * log ρ ≤ D) :
+    L ≤ D + (m * log m - (m - 1) * log (m - 1)) := by
+  rcases hm.lt_or_eq with hm | rfl
+  · -- at `ρ = (m - 1) / m`, `(1 - ρ) / ρ = 1 / (m - 1)`
+    have hm0 : 0 < m - 1 := by linarith
+    have h1 := h ((m - 1) / m) (div_pos hm0 (by linarith))
+      ((div_lt_one (by linarith)).2 (by linarith))
+    have e : (1 - (m - 1) / m) / ((m - 1) / m) = (m - 1)⁻¹ := by
+      field_simp
+      ring
+    rw [e, log_inv, log_div hm0.ne' (by linarith)] at h1
+    linarith
+  · -- for `m = 1`, let `ρ → 0`
+    have hlim : Tendsto (fun ρ : ℝ ↦ L + log (1 - ρ)) (𝓝[>] 0) (𝓝 L) := by
+      have hc : ContinuousAt (fun ρ : ℝ ↦ L + log (1 - ρ)) 0 :=
+        continuousAt_const.add ((continuousAt_const.sub continuousAt_id).log (by norm_num))
+      simpa using hc.tendsto.mono_left nhdsWithin_le_nhds
+    have hle : ∀ᶠ ρ in 𝓝[>] (0 : ℝ), L + log (1 - ρ) ≤ D := by
+      filter_upwards [Ioo_mem_nhdsGT one_pos] with ρ ⟨hρ0, hρ1⟩
+      have h1 := h ρ hρ0 hρ1
+      rw [log_div (by linarith) hρ0.ne', one_mul] at h1
+      linarith
+    simpa using le_of_tendsto hlim hle
 
 end Real
