@@ -24,6 +24,16 @@ public import Mathlib.MeasureTheory.Measure.Prod
 * `MeasureTheory.Measure.prod_apply_ne_zero_iff`,
   `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: a product measure charges a measurable set
   exactly when the set of points whose slice of it is charged is charged.
+* `MeasureTheory.Measure.prod_compl_diagonal_eq_lintegral`: on a space with measurable diagonal,
+  `μ.prod ν (diagonal α)ᶜ = ∫⁻ x, ν {x}ᶜ ∂μ`, the probability that two independent draws differ.
+* `MeasureTheory.Measure.prod_self_compl_diagonal_ne_zero_iff`: two independent draws from a
+  probability measure differ with positive probability exactly when it is not a point mass.
+
+## Implementation notes
+
+The two lemmas on the diagonal are adapted from `pi_ne_eq_lintegral` and
+`lintegral_compl_singleton_pos` in `Ramdas2026Complete/Ram2026/Example3_11.lean` (commit
+`e49f1dd`) of the paper project `RemyDegenne/Ramdas2026Complete`.
 -/
 
 public section
@@ -79,5 +89,32 @@ lemma prod_apply_ne_zero_iff_symm {μ : Measure α} {ν : Measure β} [SFinite �
     μ.prod ν s ≠ 0 ↔ ν (Function.support fun y ↦ μ ((fun x ↦ (x, y)) ⁻¹' s)) ≠ 0 := by
   rw [← pos_iff_ne_zero, ← pos_iff_ne_zero, prod_apply_symm hs,
     lintegral_pos_iff_support (measurable_measure_prodMk_right hs)]
+
+/-- On a space with measurable diagonal, the product measure of the complement of the diagonal is
+`∫⁻ x, ν {x}ᶜ ∂μ`: for probability measures, the probability that independent draws from `μ` and
+`ν` differ. -/
+lemma prod_compl_diagonal_eq_lintegral [MeasurableEq α] (μ ν : Measure α) [SFinite ν] :
+    μ.prod ν (diagonal α)ᶜ = ∫⁻ x, ν {x}ᶜ ∂μ := by
+  rw [prod_apply measurableSet_diagonal.compl]
+  refine lintegral_congr fun x ↦ congrArg ν ?_
+  ext y
+  simp [eq_comm]
+
+/-- On a space with measurable diagonal, two independent draws from a probability measure `μ`
+differ with positive probability exactly when `μ` is not a point mass. -/
+lemma prod_self_compl_diagonal_ne_zero_iff [MeasurableEq α] {μ : Measure α}
+    [IsProbabilityMeasure μ] : μ.prod μ (diagonal α)ᶜ ≠ 0 ↔ ∀ x, μ ≠ dirac x := by
+  refine ⟨fun h x hx ↦ h ?_, fun h h0 ↦ ?_⟩
+  · rw [hx, dirac_prod_dirac, dirac_apply' _ measurableSet_diagonal.compl]
+    simp
+  -- a point `x` with `μ {x}ᶜ = 0`, so that `μ` is the point mass at `x`
+  obtain ⟨x, hx⟩ := ((measure_prod_null measurableSet_diagonal.compl).1 h0).exists
+  have hx' : μ {x}ᶜ = 0 := by
+    convert hx using 2
+    ext y
+    simp [eq_comm]
+  refine h x ?_
+  rw [← restrict_eq_self_of_ae_mem (μ := μ) (s := {x}) (mem_ae_iff.2 hx'), restrict_singleton,
+    (prob_compl_eq_zero_iff (measurableSet_singleton x)).1 hx', one_smul]
 
 end MeasureTheory.Measure
