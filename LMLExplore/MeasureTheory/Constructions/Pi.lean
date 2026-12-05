@@ -278,8 +278,8 @@ theorem exists_seq_measurableSet_pi_apply_eq {α : Type*} [MeasurableSpace α] {
     .of_eval fun i ↦ hq.comp (measurable_pi_apply i)
   have hsk : s k = (fun (x : ι k → α) i ↦ q (x i)) ⁻¹' (g k ⁻¹' {1}) := by
     ext x
-    rw [Set.mem_preimage, Set.mem_preimage, Set.mem_singleton_iff,
-      ← Set.indicator_eq_one_iff_mem (M₀ := ℝ), hsg k, Function.comp_apply]
+    rw [← Set.indicator_eq_one_iff_mem (M₀ := ℝ), hsg k]
+    simp
   rw [hsk, ← map_apply hqk (hg k (measurableSet_singleton 1)),
     ← map_apply hqk (hg k (measurableSet_singleton 1)), pi_map_pi fun _ ↦ hq.aemeasurable,
     pi_map_pi fun _ ↦ hq.aemeasurable, hmap]

@@ -33,6 +33,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   `log y ≤ (8 / 5) log (4 M)`. It bounds the logarithm in the self-bounding inequality
   `Real.le_of_le_sqrt_mul_add`.
 * `Real.monotone_log_two_mul_mul_add_one`: `n ↦ log (2 n (n + 1))` is monotone on `ℕ`.
+* `Real.add_two_le_two_mul_add_two_mul_log_two_div`: `δ + 2 ≤ 2 δ + 2 log (2 / δ)` for `δ > 0`.
 * `Real.log_natCast_mul_add_one_le`: `log (k m (k m + 1)) ≤ δ k + 2 log m + 2 δ + 2 log (2 / δ)`
   for natural numbers `k, m` and `δ > 0`.
 * `Real.tendsto_log_one_add_mul_log_sq_div_log_atTop`: `log (1 + x log² x) / log x → 1` as
@@ -256,17 +257,21 @@ theorem monotone_log_two_mul_mul_add_one : Monotone fun n : ℕ ↦ log (2 * n *
     have hnm' : (n : ℝ) ≤ m := Nat.cast_le.2 hnm
     exact log_le_log (by positivity) (by gcongr)
 
+/-- For `δ > 0`, `δ + 2 ≤ 2 δ + 2 log (2 / δ)`, that is, `log (2 / δ) ≥ 1 - δ / 2`. -/
+theorem add_two_le_two_mul_add_two_mul_log_two_div {δ : ℝ} (hδ : 0 < δ) :
+    δ + 2 ≤ 2 * δ + 2 * log (2 / δ) := by
+  -- `log x ≥ 1 - 1 / x` at `x = 2 / δ`
+  have h := one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
+  rw [inv_div] at h
+  linarith
+
 /-- For natural numbers `k, m` and `δ > 0`, `log (k m (k m + 1))` is at most
 `δ k + 2 log m + 2 δ + 2 log (2 / δ)`: the logarithm grows sublinearly in the number `k` of
 blocks of `m` terms. -/
 theorem log_natCast_mul_add_one_le (k m : ℕ) {δ : ℝ} (hδ : 0 < δ) :
     log (((k * m : ℕ) : ℝ) * ((k * m : ℕ) + 1)) ≤
       δ * k + (2 * log m + (2 * δ + 2 * log (2 / δ))) := by
-  -- `2 δ + 2 log (2 / δ) ≥ δ + 2`, from `log x ≥ 1 - 1 / x`
-  have h0 : δ + 2 ≤ 2 * δ + 2 * log (2 / δ) := by
-    have h := one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
-    rw [inv_div] at h
-    linarith
+  have h0 := add_two_le_two_mul_add_two_mul_log_two_div hδ
   have hδk : 0 ≤ δ * k := by positivity
   have hlogm := log_natCast_nonneg m
   rcases Nat.eq_zero_or_pos (k * m) with hkm | hkm

@@ -808,12 +808,10 @@ theorem exists_isLevelStoppingTime_ae_lt_top_singleton_tfae (P₀ : Measure 𝓧
       have h2 : (2 * j + 1) / 2 = j := by omega
       refine ⟨2 * j + 1, ?_⟩
       simp only [h1, h2, ↓reduceIte]
-      have hsum (R : Measure 𝓧) [IsProbabilityMeasure R] : R (A j) + R (A j)ᶜ = 1 := by
-        rw [measure_add_measure_compl (hA j), measure_univ]
       refine lt_of_add_lt_add_left (a := Q (A j)) ?_
       calc Q (A j) + P₀ (A j)ᶜ < P₀ (A j) + P₀ (A j)ᶜ :=
             ENNReal.add_lt_add_right (measure_ne_top _ _) hlt
-      _ = Q (A j) + Q (A j)ᶜ := by rw [hsum, hsum]
+      _ = Q (A j) + Q (A j)ᶜ := by rw [prob_add_prob_compl (hA j), prob_add_prob_compl (hA j)]
     · have h1 : 2 * j % 2 = 0 := by omega
       have h2 : 2 * j / 2 = j := by omega
       refine ⟨2 * j, ?_⟩

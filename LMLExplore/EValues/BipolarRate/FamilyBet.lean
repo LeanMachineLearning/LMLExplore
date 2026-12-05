@@ -58,9 +58,6 @@ bipolar rate in `LMLExplore.EValues.BipolarRate.AttainsRate`, the last ones the 
 * `ProbabilityTheory.tsum_measure_familyBet_lt_two_ne_top`: when a measurable bounded member on
   `len i ≥ 1` observations has a positive mean under `Q ^ len i`, the probabilities that the bets
   are below `2` have a finite sum.
-* `ProbabilityTheory.toENNReal_hittingAfter_timeMixture_familyBet_le`: the time at which the time
-  mixture reaches `α⁻¹` is at most `len i` times the time at which the walk of the values of a
-  function `v ≤ g i - δ` on the blocks reaches a level.
 * `ProbabilityTheory.lintegral_hittingAfter_timeMixture_familyBet_le`: Wald's bound on the expected
   time at which the time mixture reaches `α⁻¹`.
 * `ProbabilityTheory.exists_lintegral_hittingAfter_timeMixture_familyBet_le`: that expected time
@@ -75,8 +72,7 @@ The definition of `ProbabilityTheory.familyBet` and its lemmas up to
 `ProbabilityTheory.familyBet_pos`, `ProbabilityTheory.ae_tendsto_timeMixture_familyBet_top` and
 `ProbabilityTheory.tsum_measure_familyBet_lt_two_ne_top` are adapted from
 `ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` (commit `0297fce`) in the paper project
-`RemyDegenne/Ramdas2026Complete`. The pathwise bound on the time at which the time mixture reaches
-a level comes from `LMLExplore.EValues.BipolarRate.AttainsRate`, where it was private;
+`RemyDegenne/Ramdas2026Complete`.
 `ProbabilityTheory.exists_lintegral_hittingAfter_timeMixture_familyBet_le` is adapted from
 `ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` (commit `8f331f5`) in the same paper project.
 
@@ -288,7 +284,7 @@ with `v ≤ g i - δ`, and `L ≥ 0` with `log (1/α) ≤ L`. The first time at 
 the bets of the family reaches `α⁻¹` is at most `len i` times the first time at which the sum of
 the values of `v` over the blocks of `len i` observations reaches `L + A`, for the constant
 `A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`. -/
-theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
+private theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
     (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ} (hv : ∀ x, v x ≤ g i x - δ) {α : ℝ≥0∞} {L : ℝ}
     (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) (ω : ℕ → 𝓧) :
     ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω) ≤
@@ -310,9 +306,7 @@ theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ 
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
     have h2 : 0 ≤ Real.log (len i) := Real.log_nonneg (by exact_mod_cast hlen)
-    have h3 := Real.one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
-    rw [inv_div] at h3
-    linarith
+    linarith [Real.add_two_le_two_mul_add_two_mul_log_two_div hδ]
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
   have hk1 : 1 ≤ k := by
     rcases Nat.eq_zero_or_pos k with rfl | hk0
@@ -407,10 +401,8 @@ theorem exists_lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧
           ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
         ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
   -- `g i` has a positive integral, so it is integrable
-  have hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q) := by
-    by_contra h
-    rw [integral_undef h] at hpos
-    exact lt_irrefl _ hpos
+  have hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q) :=
+    Integrable.of_integral_ne_zero hpos.ne'
   -- the walk of the values of `g i - δ` on the blocks, for half the mean `δ`, has drift `δ`
   set δ := (∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / 2 with hδ
   have hδ0 : 0 < δ := half_pos hpos
