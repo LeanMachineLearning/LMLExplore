@@ -9,10 +9,10 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.PowerOne.BlockHull
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.SetFunction
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.Analysis.Convex.Simplex
 import LMLExplore.EValues.PowerOne.FiniteBlock
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Layercake
-import Mathlib.Analysis.Convex.StdSimplex
 import Mathlib.Topology.Sion
 
 /-!
@@ -166,7 +166,7 @@ a test. -/
 private lemma ofReal_le_iSup_of_le_sum (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (h𝒜 : ∀ Q ∈ 𝒜, IsProbabilityMeasure Q) (hS₁_ne : S₁.Nonempty) {ι : Type*} [Fintype ι]
     {A : ι → Set (Fin n → 𝓧)} (hA : ∀ i, MeasurableSet (A i)) {l : ι → ℝ}
-    (hl : (∀ i, 0 ≤ l i) ∧ ∑ i, l i = 1) {d : ℝ}
+    (hl : l ∈ LMLExplore.simplex ι) {d : ℝ}
     (hd : ∀ P ∈ S₁, ∀ Q ∈ 𝒜, d ≤ ∑ i, l i * ((Measure.pi (fun _ : Fin n ↦ Q) (A i)).toReal -
       (Measure.pi (fun _ : Fin n ↦ P) (A i)).toReal)) :
     ENNReal.ofReal d ≤ ⨆ (φ : (Fin n → 𝓧) → ℝ≥0∞) (_ : Measurable φ) (_ : φ ≤ 1),
@@ -175,21 +175,22 @@ private lemma ofReal_le_iSup_of_le_sum (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
   rcases le_or_gt d 0 with hd0 | hd0
   · simp [ENNReal.ofReal_of_nonpos hd0]
   obtain ⟨P₀, hP₀⟩ := hS₁_ne
+  obtain ⟨hl0, hl1⟩ := LMLExplore.mem_simplex_iff.1 hl
   set ψ : (Fin n → 𝓧) → ℝ≥0∞ := fun x ↦ ∑ i, ENNReal.ofReal (l i) * (A i).indicator 1 x
   have hψm : Measurable ψ :=
     Finset.measurable_sum _ fun i _ ↦ (measurable_one.indicator (hA i)).const_mul _
   have hψ1 : ψ ≤ 1 := fun x ↦ calc
     ψ x ≤ ∑ i, ENNReal.ofReal (l i) := Finset.sum_le_sum fun i _ ↦
         mul_le_of_le_one_right zero_le (by by_cases hx : x ∈ A i <;> simp [hx])
-    _ = 1 := by rw [← ENNReal.ofReal_sum_of_nonneg fun i _ ↦ hl.1 i, hl.2, ENNReal.ofReal_one]
+    _ = 1 := by rw [← ENNReal.ofReal_sum_of_nonneg fun i _ ↦ hl0 i, hl1, ENNReal.ofReal_one]
   -- the integral of the test is the weighted sum of the real values
   have hint (R : Measure 𝓧) [IsProbabilityMeasure R] : ∫⁻ x, ψ x ∂Measure.pi (fun _ : Fin n ↦ R) =
       ENNReal.ofReal (∑ i, l i * (Measure.pi (fun _ : Fin n ↦ R) (A i)).toReal) := by
     rw [lintegral_finsetSum _ fun i _ ↦ (measurable_one.indicator (hA i)).const_mul _,
-      ENNReal.ofReal_sum_of_nonneg fun i _ ↦ mul_nonneg (hl.1 i) ENNReal.toReal_nonneg]
+      ENNReal.ofReal_sum_of_nonneg fun i _ ↦ mul_nonneg (hl0 i) ENNReal.toReal_nonneg]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     rw [lintegral_const_mul _ (measurable_one.indicator (hA i)), lintegral_indicator_one (hA i),
-      ENNReal.ofReal_mul (hl.1 i), ENNReal.ofReal_toReal (measure_ne_top _ _)]
+      ENNReal.ofReal_mul (hl0 i), ENNReal.ofReal_toReal (measure_ne_top _ _)]
   have hb : (⨆ P ∈ S₁, ∫⁻ x, ψ x ∂Measure.pi fun _ : Fin n ↦ P) ≠ ∞ :=
     ne_top_of_le_ne_top ENNReal.one_ne_top (iSup₂_le fun P hP ↦
       (lintegral_mono hψ1).trans (by have := hS₁ P hP; simp))
@@ -198,7 +199,7 @@ private lemma ofReal_le_iSup_of_le_sum (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     have := hS₁ P hP
     have := h𝒜 Q hQ
     rw [hint, hint, ← ENNReal.ofReal_add hd0.le
-      (Finset.sum_nonneg fun i _ ↦ mul_nonneg (hl.1 i) ENNReal.toReal_nonneg)]
+      (Finset.sum_nonneg fun i _ ↦ mul_nonneg (hl0 i) ENNReal.toReal_nonneg)]
     refine ENNReal.ofReal_le_ofReal ?_
     have := hd P hP Q hQ
     simp only [mul_sub, Finset.sum_sub_distrib] at this
@@ -224,28 +225,18 @@ private lemma exists_mem_closure_convexHull_le_sum (hS₁ : ∀ P ∈ S₁, IsPr
     ∃ z ∈ closure (convexHull ℝ
         ((fun R i ↦ (Measure.pi (fun _ : Fin n ↦ R) (A i)).toReal) '' S₁)) ×ˢ
       closure (convexHull ℝ ((fun R i ↦ (Measure.pi (fun _ : Fin n ↦ R) (A i)).toReal) '' 𝒜)),
-    ∃ l : ι → ℝ, ((∀ i, 0 ≤ l i) ∧ ∑ i, l i = 1) ∧ ∀ P ∈ S₁, ∀ Q ∈ 𝒜, ∀ i,
+    ∃ l ∈ LMLExplore.simplex ι, ∀ P ∈ S₁, ∀ Q ∈ 𝒜, ∀ i,
       z.2 i - z.1 i ≤ ∑ j, l j * ((Measure.pi (fun _ : Fin n ↦ Q) (A j)).toReal -
         (Measure.pi (fun _ : Fin n ↦ P) (A j)).toReal) := by
   classical
   obtain ⟨P₀, hP₀⟩ := hS₁_ne
   obtain ⟨Q₀, hQ₀⟩ := h𝒜_ne
-  obtain ⟨i₀⟩ := ‹Nonempty ι›
   set T : Measure 𝓧 → ι → ℝ := fun R i ↦ (Measure.pi (fun _ : Fin n ↦ R) (A i)).toReal
   set X := closure (convexHull ℝ (T '' S₁)) ×ˢ closure (convexHull ℝ (T '' 𝒜))
   have hTX : ∀ P ∈ S₁, ∀ Q ∈ 𝒜, (T P, T Q) ∈ X := fun P hP Q hQ ↦
     ⟨subset_closure (subset_convexHull ℝ _ (mem_image_of_mem _ hP)),
       subset_closure (subset_convexHull ℝ _ (mem_image_of_mem _ hQ))⟩
   have hXc : Convex ℝ X := (convex_convexHull ℝ _).closure.prod (convex_convexHull ℝ _).closure
-  -- the simplex of the weights, the convex hull of the basis vectors
-  set Y := convexHull ℝ (range fun i : ι ↦ (Pi.single i 1 : ι → ℝ))
-  have hsingle (i : ι) : Pi.single i 1 ∈ Y := subset_convexHull ℝ _ (mem_range_self i)
-  have hYw : Y ⊆ {l | (∀ i, 0 ≤ l i) ∧ ∑ i, l i = 1} := by
-    refine convexHull_min ?_ fun l hl m hm a b ha hb hab ↦ ⟨fun i ↦ add_nonneg
-      (mul_nonneg ha (hl.1 i)) (mul_nonneg hb (hm.1 i)), ?_⟩
-    · rintro _ ⟨i, rfl⟩
-      exact ⟨fun j ↦ by by_cases h : j = i <;> simp [h], by simp⟩
-    · simp [Finset.sum_add_distrib, ← Finset.mul_sum, hl.2, hm.2, hab]
   -- the payoff `∑ i, l i * (z.2 i - z.1 i)` is linear in each variable
   set Φ : (ι → ℝ) × (ι → ℝ) → (ι → ℝ) → ℝ := fun z l ↦ ∑ i, l i * (z.2 i - z.1 i)
   have hlinx (l : ι → ℝ) : ∃ L : ((ι → ℝ) × (ι → ℝ)) →ₗ[ℝ] ℝ, ⇑L = fun z ↦ Φ z l :=
@@ -260,15 +251,15 @@ private lemma exists_mem_closure_convexHull_le_sum (hS₁ : ∀ P ∈ S₁, IsPr
       obtain ⟨L, hL⟩ := hlinx l
       rw [← hL]
       exact (L.convexOn hXc).quasiconvexOn)
-    (convex_convexHull ℝ _) ⟨_, hsingle i₀⟩ ((finite_range _).isCompact_convexHull (𝕜 := ℝ))
+    (LMLExplore.convex_simplex ι) (LMLExplore.simplex_nonempty ι) (LMLExplore.isCompact_simplex ι)
     (fun z _ ↦ (by fun_prop : Continuous fun l ↦ Φ z l).upperSemicontinuous.upperSemicontinuousOn _)
     (fun z _ ↦ by
       obtain ⟨L, hL⟩ := hlinl z
       rw [← hL]
-      exact (L.concaveOn (convex_convexHull ℝ _)).quasiconcaveOn)
+      exact (L.concaveOn (LMLExplore.convex_simplex ι)).quasiconcaveOn)
   -- the saddle point inequality at the basis vector of `i` and at `(T P, T Q)`
-  exact ⟨z, hz, l, hYw hl, fun P hP Q hQ i ↦ by
-    simpa [Φ, Pi.single_apply] using hsad _ (hTX P hP Q hQ) _ (hsingle i)⟩
+  exact ⟨z, hz, l, hl, fun P hP Q hQ i ↦ by
+    simpa [Φ, Pi.single_apply] using hsad _ (hTX P hP Q hQ) _ (LMLExplore.single_mem_simplex i)⟩
 
 /-- **The finite step of the attainment** [Ram26, proof of Proposition 3.8]: for finitely many
 measurable sets `A i`, a member `μ` of the block hull of the null and a member `ν` of the block hull
@@ -294,14 +285,10 @@ private lemma exists_mem_blockHull_forall_apply_le_add (hS₁ : ∀ P ∈ S₁, 
   refine ⟨μ, hμ, ν, hν, fun i ↦ ?_⟩
   -- Step 3: the difference on `A i` is at most the gap of the test `∑ j, l j 𝟙_{A j}`
   have hd := ofReal_le_iSup_of_le_sum hS₁ h𝒜 hS₁_ne hA hl fun P hP Q hQ ↦ hsad P hP Q hQ i
-  have hval {ρ : Set (Fin n → 𝓧) → ℝ≥0∞} {S : Set (Measure 𝓧)}
-      (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hρ : ρ ∈ blockHull S n) :
-      ρ (A i) = ENNReal.ofReal (ρ (A i)).toReal :=
-    (ENNReal.ofReal_toReal ((apply_le_one_of_mem_blockHull hS hρ _).trans_lt
-      ENNReal.one_lt_top).ne).symm
   have hνi : (ν (A i)).toReal = z.2 i := congrFun hνz i
   have hμi : (μ (A i)).toReal = z.1 i := congrFun hμz i
-  rw [hval h𝒜 hν, hval hS₁ hμ, hνi, hμi]
+  rw [← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull h𝒜 hν _),
+    ← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull hS₁ hμ _), hνi, hμi]
   calc ENNReal.ofReal (z.2 i) = ENNReal.ofReal (z.1 i + (z.2 i - z.1 i)) := by
         congr 1
         ring
