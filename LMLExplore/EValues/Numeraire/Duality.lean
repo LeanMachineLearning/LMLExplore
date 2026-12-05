@@ -33,8 +33,9 @@ as the limit of members of the null whose relative entropies from `Q` approach t
 * `ProbabilityTheory.lintegral_rnDeriv_ripr_le_one`: for `Q` absolutely continuous with respect
   to `S`, every member `P` of the effective null has `∫⁻ dP/dP* ∂Q ≤ 1`, with `P*` the reverse
   information projection (one direction of [LRR25, Theorem 3.6]).
-* `ProbabilityTheory.eq_ripr_of_lintegral_rnDeriv_ripr_le_one`: a member `R` of the effective null
-  equivalent to `Q` with `∫⁻ dP*/dR ∂Q ≤ 1` is the reverse information projection `P*`.
+* `ProbabilityTheory.eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one`: a member `R` of the
+  effective null equivalent to `Q` with `∫⁻ dP*/dR ∂Q ≤ 1` is the reverse information projection
+  `P*`.
 * `ProbabilityTheory.tfae_eq_ripr`: **the dual characterizations of the reverse information
   projection** [LRR25, Theorem 3.6].
 * `ProbabilityTheory.tfae_eq_ripr_of_dominated`: **the reverse information projection with a
@@ -44,9 +45,9 @@ as the limit of members of the null whose relative entropies from `Q` approach t
 ## Implementation notes
 
 As in the paper, the logarithmic condition gives `∫⁻ dP/dR ∂Q ≤ 1` by letting `t → 0` along
-`(1 - t) R + t P` (`ProbabilityTheory.lintegral_le_one_of_forall_eintegral_log_nonpos`). Applied to
-`P = P*`,
-together with `∫⁻ dR/dP* ∂Q ≤ 1`, this gives `∫ (g + g⁻¹) ∂Q ≤ 2` for `g = dP*/dR`, while
+`(1 - t) R + t P`
+(`ProbabilityTheory.lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos`). Applied to
+`P = P*`, together with `∫⁻ dR/dP* ∂Q ≤ 1`, this gives `∫ (g + g⁻¹) ∂Q ≤ 2` for `g = dP*/dR`, while
 `g + g⁻¹ ≥ 2` with equality only at `g = 1`, so that `R = P*`.
 
 With a reference measure, the logarithmic condition along segments is concave in `p`, so that it
@@ -56,7 +57,7 @@ does not pass from the null to the effective null; it is equivalent to the linea
 This file is adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`. There, `R = P*` is derived from the
 logarithmic condition through the midpoint of `R` and `P*`; here it goes through
-`∫⁻ dP/dR ∂Q ≤ 1` and `eq_ripr_of_lintegral_rnDeriv_ripr_le_one`.
+`∫⁻ dP/dR ∂Q ≤ 1` and `eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one`.
 
 ## References
 
@@ -101,7 +102,7 @@ lemma lintegral_rnDeriv_ripr_le_one [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P uni
 /-- Let `S` be a null of measures of mass at most one and `R` a member of the effective null
 equivalent to the probability measure `Q`. If `∫⁻ dP*/dR ∂Q ≤ 1` for the reverse information
 projection `P*`, then `R = P*`. -/
-lemma eq_ripr_of_lintegral_rnDeriv_ripr_le_one [IsProbabilityMeasure Q]
+lemma eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, P univ ≤ 1) (hR : R ∈ effectiveSet S) (hRQ : R ≪ Q) (hQR : Q ≪ R)
     (h : ∫⁻ ω, (ripr Q S).rnDeriv R ω ∂Q ≤ 1) :
     R = ripr Q S := by
@@ -147,13 +148,14 @@ lemma tfae_eq_ripr [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     rintro rfl P hP
     exact lintegral_rnDeriv_ripr_le_one hS hQS hP
   tfae_have 2 → 1 := fun h ↦
-    eq_ripr_of_lintegral_rnDeriv_ripr_le_one hS hR hRQ hQR (h _ (ripr_mem_effectiveSet Q hS))
+    eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one hS hR hRQ hQR (h _ (ripr_mem_effectiveSet Q hS))
   tfae_have 2 → 3 := fun h P hP ↦
     eintegral_log_nonpos_of_lintegral_le_one (by fun_prop) (h P hP)
   -- the density of `(1 - t) R + t P` with respect to `R` is `1 - t + t dP/dR`
   tfae_have 3 → 2 := fun h P hP ↦ by
     have := isFiniteMeasure_of_mem_effectiveSet hS hP
-    refine lintegral_le_one_of_forall_eintegral_log_nonpos (by fun_prop) fun t ht ↦ ?_
+    refine lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos (by fun_prop)
+      fun t ht ↦ ?_
     refine (eintegral_congr_ae ?_).trans_le
       (h _ (convex_effectiveSet hR hP zero_le zero_le (tsub_add_cancel_of_le ht.2.le)))
     filter_upwards [hQR.ae_le (Measure.rnDeriv_smul_add_smul_self (μ := P) (ν := R)
@@ -210,7 +212,7 @@ lemma tfae_eq_ripr_of_dominated [IsProbabilityMeasure Q] [SigmaFinite μ]
       filter_upwards [hQR.ae_le (Measure.rnDeriv_pos hRμ)] with ω hω using hω.ne'
     have hr_top : ∀ᵐ ω ∂Q, R.rnDeriv μ ω ≠ ∞ := hQμ.ae_le (Measure.rnDeriv_ne_top R μ)
     refine forall₂_congr fun P hP ↦ ?_
-    rw [lintegral_le_one_iff_forall_eintegral_log_nonpos (by fun_prop)]
+    rw [lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos (by fun_prop)]
     refine forall₂_congr fun t ht ↦ ?_
     rw [eintegral_congr_ae ?_]
     filter_upwards [hr_pos, hr_top] with ω h0 htop

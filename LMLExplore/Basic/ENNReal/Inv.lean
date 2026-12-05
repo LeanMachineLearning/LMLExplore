@@ -70,21 +70,13 @@ lemma le_of_forall_natCast_mul_le_add_mul {a b : ℝ≥0∞} (K : ℕ)
   _ ≤ (m + 1 : ℕ) * b + (m + 1 : ℕ) * ε := by gcongr
   _ = (m + 1 : ℕ) * (b + ε) := (mul_add _ _ _).symm
 
-/-- `x + x⁻¹ = 2` exactly when `x = 1`, for `x : ℝ≥0∞`. -/
-lemma add_inv_eq_two_iff {x : ℝ≥0∞} : x + x⁻¹ = 2 ↔ x = 1 := by
-  refine ⟨fun h ↦ ?_, fun h ↦ by rw [h, inv_one, one_add_one_eq_two]⟩
-  have h0 : x ≠ 0 := by rintro rfl; simp at h
-  have htop : x ≠ ∞ := by rintro rfl; simp at h
+/-- In `ℝ`, `x + x⁻¹ - 2 = (x - 1) ^ 2 / x`, for `x ≠ 0, ∞`. -/
+private lemma toReal_add_inv_sub_two {x : ℝ≥0∞} (h0 : x ≠ 0) (htop : x ≠ ∞) :
+    (x + x⁻¹).toReal - 2 = (x.toReal - 1) ^ 2 / x.toReal := by
   have hx : 0 < x.toReal := ENNReal.toReal_pos h0 htop
-  -- in `ℝ`, `x + x⁻¹ = 2` is `(x - 1) ^ 2 = 0`
-  have h' := congrArg ENNReal.toReal h
-  rw [ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv,
-    ENNReal.toReal_ofNat] at h'
-  have h_sq : (x.toReal - 1) ^ 2 = 0 := by
-    field_simp at h'
-    nlinarith [h']
-  rw [← ENNReal.toReal_eq_one_iff, ← sub_eq_zero]
-  exact pow_eq_zero_iff two_ne_zero |>.mp h_sq
+  rw [ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv]
+  field_simp
+  ring
 
 /-- `2 ≤ x + x⁻¹` for every `x : ℝ≥0∞`. -/
 lemma two_le_add_inv (x : ℝ≥0∞) : 2 ≤ x + x⁻¹ := by
@@ -92,16 +84,21 @@ lemma two_le_add_inv (x : ℝ≥0∞) : 2 ≤ x + x⁻¹ := by
   · simp
   rcases eq_or_ne x ∞ with rfl | htop
   · simp
-  have hx : 0 < x.toReal := ENNReal.toReal_pos h0 htop
-  -- in `ℝ`, `x + x⁻¹ - 2 = (x - 1) ^ 2 / x`
-  rw [← ENNReal.toReal_le_toReal (by simp) (by simp [htop, h0]),
-    ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv, ENNReal.toReal_ofNat,
-    ← sub_nonneg]
-  have h_eq : x.toReal + x.toReal⁻¹ - 2 = (x.toReal - 1) ^ 2 / x.toReal := by
-    field_simp
-    ring
-  rw [h_eq]
+  rw [← ENNReal.toReal_le_toReal (by simp) (by simp [htop, h0]), ENNReal.toReal_ofNat,
+    ← sub_nonneg, toReal_add_inv_sub_two h0 htop]
   positivity
+
+/-- `x + x⁻¹ = 2` exactly when `x = 1`, for `x : ℝ≥0∞`. -/
+lemma add_inv_eq_two_iff {x : ℝ≥0∞} : x + x⁻¹ = 2 ↔ x = 1 := by
+  refine ⟨fun h ↦ ?_, fun h ↦ by rw [h, inv_one, one_add_one_eq_two]⟩
+  have h0 : x ≠ 0 := by rintro rfl; simp at h
+  have htop : x ≠ ∞ := by rintro rfl; simp at h
+  -- in `ℝ`, `(x - 1) ^ 2 / x = 0`
+  have h' := toReal_add_inv_sub_two h0 htop
+  rw [h, ENNReal.toReal_ofNat, sub_self] at h'
+  have hx : x.toReal = 1 := by
+    simpa [(ENNReal.toReal_pos h0 htop).ne', sub_eq_zero] using h'.symm
+  exact (ENNReal.toReal_eq_one_iff x).mp hx
 
 /-- For `a < 1` and `m ≤ 1`, the average with weights `a` and `1 - a` of `m` and
 `(1 - a * m) / (1 - a)` is `1`: mixing a law of mean `m` with weight `a` and the Dirac mass at

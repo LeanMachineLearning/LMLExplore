@@ -7,6 +7,7 @@ module
 
 public import Statlib.EValues.Utility.Log
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Basic.ENNReal.Real
 
 /-!
 # Expected logarithms of nonnegative functions with mean at most one
@@ -30,10 +31,9 @@ from a logarithmic condition, which is concave in the alternative measure, to th
   logarithm**: `∫⁻ f ∂Q ≤ 1` implies `∫ log f ∂Q ≤ 0`.
 * `ProbabilityTheory.ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos`: under a finite measure,
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
-* `ProbabilityTheory.lintegral_ofReal_max_sub_one_le`: an almost everywhere finite `f` with
-  `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` has `∫ (f - 1)⁺ ∂Q ≤ ∫ (1 - f)⁺ ∂Q`.
-* `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_nonpos`: `∫⁻ f ∂Q ≤ 1` exactly
-  when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` (proof of [LRR25, Theorem 4.7]).
+* `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
+  `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` (proof of
+  [LRR25, Theorem 4.7]).
 
 ## Implementation notes
 
@@ -87,15 +87,19 @@ lemma ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos [IsFiniteMeasure Q]
   filter_upwards [ae_lt_top' (by fun_prop) h_pos] with ω hω h_top
   simp [h_top, ENNReal.mul_top ht0] at hω
 
-private lemma one_sub_add_mul_ofReal {t x : ℝ} (ht : 0 ≤ t) (ht1 : t ≤ 1) (hx : 0 ≤ x) :
-    1 - ENNReal.ofReal t + ENNReal.ofReal t * ENNReal.ofReal x =
-      ENNReal.ofReal (1 - t + t * x) := by
-  rw [ENNReal.ofReal_add (by linarith) (by positivity), ENNReal.ofReal_mul ht,
-    ENNReal.ofReal_sub _ ht, ENNReal.ofReal_one]
+/-- For `t ∈ [0, 1)` and a finite `x`, `log (1 - t + t x)` in `ℝ≥0∞` is the real logarithm. -/
+private lemma log_one_sub_ofReal_add_ofReal_mul {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t < 1) {x : ℝ≥0∞}
+    (hx : x ≠ ∞) :
+    ENNReal.log (1 - ENNReal.ofReal t + ENNReal.ofReal t * x) =
+      (Real.log (1 - t + t * x.toReal) : EReal) := by
+  rw [← ENNReal.ofReal_toReal hx,
+    ENNReal.one_sub_ofReal_add_ofReal_mul_ofReal ht0 ht1.le ENNReal.toReal_nonneg,
+    ENNReal.log_ofReal_of_pos (by nlinarith [x.toReal_nonneg]),
+    ENNReal.toReal_ofReal ENNReal.toReal_nonneg]
 
 /-- An almost everywhere finite function `f` with `∫ log (1 - t + t f) ∂Q ≤ 0` for some
 `t ∈ (0, 1)` has `∫ (f - 1)⁺ / (1 + t (f - 1)⁺) ∂Q ≤ (1 - t)⁻¹ ∫ (1 - f)⁺ ∂Q`. -/
-lemma lintegral_ofReal_max_sub_one_div_le (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞)
+private lemma lintegral_ofReal_max_sub_one_div_le (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     (h : ∫ᵉ ω, ENNReal.log (1 - ENNReal.ofReal t + ENNReal.ofReal t * f ω) ∂Q ≤ 0) :
     ∫⁻ ω, ENNReal.ofReal (max ((f ω).toReal - 1) 0 / (1 + t * max ((f ω).toReal - 1) 0)) ∂Q ≤
@@ -107,25 +111,25 @@ lemma lintegral_ofReal_max_sub_one_div_le (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞
       ∫⁻ ω, (ENNReal.log (1 - ENNReal.ofReal t + ENNReal.ofReal t * f ω)).toENNReal ∂Q := by
     refine lintegral_mono_ae ?_
     filter_upwards [hf_top] with ω hω
-    rw [← ENNReal.ofReal_toReal hω, one_sub_add_mul_ofReal ht0.le ht1.le ENNReal.toReal_nonneg,
-      ENNReal.log_ofReal_of_pos (by nlinarith [(f ω).toReal_nonneg]), EReal.real_coe_toENNReal,
-      ← ENNReal.ofReal_mul ht0.le, ← mul_div_assoc, ENNReal.toReal_ofReal ENNReal.toReal_nonneg]
-    refine (ENNReal.ofReal_le_ofReal (Real.mul_max_sub_one_div_le_max_log ht0.le)).trans_eq ?_
-    rw [ENNReal.ofReal_max, ENNReal.ofReal_zero, max_eq_left zero_le]
+    rw [log_one_sub_ofReal_add_ofReal_mul ht0.le ht1 hω, EReal.real_coe_toENNReal,
+      ← ENNReal.ofReal_mul ht0.le, ← mul_div_assoc]
+    exact (ENNReal.ofReal_le_ofReal (Real.mul_max_sub_one_div_le_max_log ht0.le)).trans_eq
+      (by simp)
   -- the negative part of the logarithm is below `t` times the right integrand
   have h_rhs : ∫⁻ ω, (-ENNReal.log (1 - ENNReal.ofReal t + ENNReal.ofReal t * f ω)).toENNReal ∂Q
       ≤ ∫⁻ ω, ENNReal.ofReal t *
         (ENNReal.ofReal (max (1 - (f ω).toReal) 0) * (ENNReal.ofReal (1 - t))⁻¹) ∂Q := by
     refine lintegral_mono_ae ?_
     filter_upwards [hf_top] with ω hω
-    rw [← ENNReal.ofReal_toReal hω, one_sub_add_mul_ofReal ht0.le ht1.le ENNReal.toReal_nonneg,
-      ENNReal.log_ofReal_of_pos (by nlinarith [(f ω).toReal_nonneg]), ← EReal.coe_neg,
-      EReal.real_coe_toENNReal, ← ENNReal.ofReal_inv_of_pos h1t,
-      ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul ht0.le, ← mul_assoc,
-      ← div_eq_mul_inv, ENNReal.toReal_ofReal ENNReal.toReal_nonneg]
-    refine le_trans (le_of_eq ?_) (ENNReal.ofReal_le_ofReal
-      (Real.max_neg_log_le_mul_max_one_sub_div ht0.le ENNReal.toReal_nonneg ht1))
-    rw [ENNReal.ofReal_max, ENNReal.ofReal_zero, max_eq_left zero_le]
+    calc (-ENNReal.log (1 - ENNReal.ofReal t + ENNReal.ofReal t * f ω)).toENNReal
+    _ = ENNReal.ofReal (max (-Real.log (1 - t + t * (f ω).toReal)) 0) := by
+      rw [log_one_sub_ofReal_add_ofReal_mul ht0.le ht1 hω, ← EReal.coe_neg,
+        EReal.real_coe_toENNReal]
+      simp
+    _ ≤ ENNReal.ofReal (t * max (1 - (f ω).toReal) 0 / (1 - t)) := ENNReal.ofReal_le_ofReal
+      (Real.max_neg_log_le_mul_max_one_sub_div ht0.le ENNReal.toReal_nonneg ht1)
+    _ = _ := by
+      rw [mul_div_assoc, ENNReal.ofReal_mul ht0.le, ENNReal.ofReal_div_of_pos h1t, div_eq_mul_inv]
   have h_le := (h_lhs.trans (eintegral_nonpos_iff_lintegral_le.mp h)).trans h_rhs
   rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
     lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
@@ -135,7 +139,7 @@ lemma lintegral_ofReal_max_sub_one_div_le (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞
 
 /-- An almost everywhere finite function `f` with `∫ log (1 - t + t f) ∂Q ≤ 0` for every
 `t ∈ (0, 1)` has `∫ (f - 1)⁺ ∂Q ≤ ∫ (1 - f)⁺ ∂Q`. -/
-lemma lintegral_ofReal_max_sub_one_le (hf : AEMeasurable f Q) (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞)
+private lemma lintegral_ofReal_max_sub_one_le (hf : AEMeasurable f Q) (hf_top : ∀ᵐ ω ∂Q, f ω ≠ ∞)
     (h : ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0) :
     ∫⁻ ω, ENNReal.ofReal (max ((f ω).toReal - 1) 0) ∂Q ≤
       ∫⁻ ω, ENNReal.ofReal (max (1 - (f ω).toReal) 0) ∂Q := by
@@ -173,7 +177,7 @@ lemma lintegral_ofReal_max_sub_one_le (hf : AEMeasurable f Q) (hf_top : ∀ᵐ �
 /-- **The derivative of the expected logarithm along a segment** (proof of [LRR25, Theorem 4.7]).
 For a probability measure `Q`, an almost everywhere measurable function `f` with
 `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` has `∫⁻ f ∂Q ≤ 1`. -/
-lemma lintegral_le_one_of_forall_eintegral_log_nonpos [IsProbabilityMeasure Q]
+lemma lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q]
     (hf : AEMeasurable f Q)
     (h : ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0) :
     ∫⁻ ω, f ω ∂Q ≤ 1 := by
@@ -196,13 +200,14 @@ lemma lintegral_le_one_of_forall_eintegral_log_nonpos [IsProbabilityMeasure Q]
   -- Step 3: `x + (1 - x)⁺ = 1 + (x - 1)⁺`, integrated.
   have h_pt (ω : Ω) : ENNReal.ofReal (x ω) + ENNReal.ofReal (max (1 - x ω) 0) =
       1 + ENNReal.ofReal (max (x ω - 1) 0) := by
-    rcases le_or_gt (x ω) 1 with h1 | h1
-    · rw [max_eq_left (sub_nonneg.mpr h1), max_eq_right (sub_nonpos.mpr h1),
-        ← ENNReal.ofReal_add (hx0 ω) (sub_nonneg.mpr h1)]
-      simp
-    · rw [max_eq_right (sub_nonpos.mpr h1.le), max_eq_left (sub_nonneg.mpr h1.le),
-        ← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one (sub_nonneg.mpr h1.le)]
-      simp
+    rw [← ENNReal.ofReal_add (hx0 ω) (le_max_right _ _), ← ENNReal.ofReal_one,
+      ← ENNReal.ofReal_add zero_le_one (le_max_right _ _)]
+    congr 1
+    rcases le_total (x ω) 1 with h1 | h1
+    · rw [max_eq_left (by linarith), max_eq_right (by linarith)]
+      ring
+    · rw [max_eq_right (by linarith), max_eq_left (by linarith)]
+      ring
   have h_int : ∫⁻ ω, f ω ∂Q + B = 1 + ∫⁻ ω, ENNReal.ofReal (max (x ω - 1) 0) ∂Q := by
     rw [lintegral_congr_ae (g := fun ω ↦ ENNReal.ofReal (x ω)) ?_, hB_def,
       ← lintegral_add_left' (by fun_prop), lintegral_congr h_pt,
@@ -225,10 +230,10 @@ lemma eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q] (hf : AEMeas
 
 /-- For a probability measure `Q`, `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for
 every `t ∈ (0, 1)` (proof of [LRR25, Theorem 4.7]). -/
-lemma lintegral_le_one_iff_forall_eintegral_log_nonpos [IsProbabilityMeasure Q]
+lemma lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q]
     (hf : AEMeasurable f Q) :
     ∫⁻ ω, f ω ∂Q ≤ 1 ↔ ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0 :=
   ⟨fun h _ ht ↦ eintegral_log_one_sub_add_mul_nonpos hf h ht.2.le,
-    lintegral_le_one_of_forall_eintegral_log_nonpos hf⟩
+    lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos hf⟩
 
 end ProbabilityTheory
