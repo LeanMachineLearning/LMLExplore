@@ -55,7 +55,7 @@ theorem continuous_of_continuous_coe_of_tendsto {Y : Type*} [TopologicalSpace Y]
 
 /-- If `f → a` and `g → b` in `EReal`, and `(a, b)` is neither `(⊤, ⊥)` nor `(⊥, ⊤)`, then
 `f + g → a + b`. -/
-theorem Tendsto.add {α : Type*} {l : Filter α} {f g : α → EReal} {a b : EReal}
+protected theorem Tendsto.add {α : Type*} {l : Filter α} {f g : α → EReal} {a b : EReal}
     (hf : Tendsto f l (𝓝 a)) (hg : Tendsto g l (𝓝 b)) (h₁ : a ≠ ⊤ ∨ b ≠ ⊥)
     (h₂ : a ≠ ⊥ ∨ b ≠ ⊤) : Tendsto (fun x ↦ f x + g x) l (𝓝 (a + b)) :=
   (continuousAt_add h₁ h₂).tendsto.comp (hf.prodMk_nhds hg)
