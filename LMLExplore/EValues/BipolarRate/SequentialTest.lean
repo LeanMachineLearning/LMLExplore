@@ -57,10 +57,11 @@ complete blocks reaches `α⁻¹`.
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
   blocks of `m` observations, with `v` bounded, of expectation at most `1` under the null
   and with `v` of mean above `m L` under `Q₁ ^ m`.
-* `ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le`: for a given bet `exp v` on
-  blocks of `m ≠ 0` observations, with `v ≤ C`, sequential tests `τ α` of every level `α` with
-  `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)` under the i.i.d. law of every probability measure
-  under which `v` has mean `a > 0`.
+* `ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le`: for a null of probability
+  measures and a bet `exp v` on blocks of `m ≠ 0` observations, with `v ≤ C` measurable and of
+  expectation at most `1` under the `m`-fold products of the members of the null, sequential tests
+  `τ α` of every level `α` with, for `α ∈ (0, 1)`, `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`
+  under the i.i.d. law of every probability measure under which `v` has mean `a > 0`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
   `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`.
@@ -263,13 +264,13 @@ private lemma lintegral_hittingAfter_add_one_le (Q₁ : Measure 𝓧) [IsProbabi
     exact lintegral_hittingAfter_seqBlockProd_le Q₁ hv hvC ha hcb
 
 /-- **Block tests with an expected number of observations bounded under every alternative.**
-Let `v` be a measurable function on blocks of `m ≠ 0` observations, bounded above by `C`, such that
-the bet `exp v` has expectation at most `1` under `P ^ m` for every member `P` of the null. There
-are sequential tests `τ α` of every level `α` for the i.i.d. laws of the members of the null such
-that, for `α ∈ (0, 1)`, `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)` under the i.i.d. law of every
-probability measure `Q₁` under which `v` has mean `a > 0`. The tests do not depend on `Q₁`: they
-stop at the end of the first complete block where the product of the bets over the blocks reaches
-`α⁻¹`. -/
+Let the members of the null be probability measures, and let `v` be a measurable function on
+blocks of `m ≠ 0` observations, bounded above by `C`, such that the bet `exp v` has expectation at
+most `1` under `P ^ m` for every member `P` of the null. There are sequential tests `τ α` of every
+level `α` for the i.i.d. laws of the members of the null such that, for `α ∈ (0, 1)`,
+`𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)` under the i.i.d. law of every probability measure `Q₁`
+under which `v` has mean `a > 0`. The tests do not depend on `Q₁`: they stop at the end of the
+first complete block where the product of the bets over the blocks reaches `α⁻¹`. -/
 theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
     (hvP : ∀ P ∈ S₁,
