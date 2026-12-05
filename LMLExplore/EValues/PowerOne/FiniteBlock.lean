@@ -81,6 +81,11 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
   [Ram26, Theorem 3.1].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_scores`: power-one tests from scores
   indexed by any countable type [Ram26, Theorem 3.1, (vi) ⇒ (ii)].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero`: power one against the
+  laws that charge one event of `n` observations that no member of the null charges.
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero`: power one against
+  the laws that charge a set no member of the null charges (a generalization of the first half of
+  [Ram26, Example 3.21]).
 * `ProbabilityTheory.exists_isLevelStoppingTime_lintegral_le_of_ae_lt_top`: under the nine
   conditions, level-`α` tests with expected numbers of observations at most `A + log (1/α) * B`
   [Ram26, Corollary 3.2].
@@ -112,7 +117,9 @@ The statements and proofs are adapted from `ForLMLExplore/EValues/PowerOne/Finit
 `8f331f5`), in the paper project `RemyDegenne/Ramdas2026Complete`. The proof of Corollary 3.6
 there goes through rectangles with countably many sides and the π-λ theorem; here it goes through
 the factorization of countably many functions through Boolean coordinates
-(`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`).
+(`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`). The power-one statements
+from one event of a few observations are adapted from `Ramdas2026Complete/Ram2026/Example3_11.lean`
+and `Ramdas2026Complete/Ram2026/Example3_21.lean` (commit `e49f1dd`) in the same paper project.
 
 ## References
 
@@ -738,6 +745,47 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_scores {ι : Type*} [Countable �
     obtain ⟨i, hi⟩ := hQ Q hQm
     obtain ⟨m, rfl⟩ := he i
     exact ⟨m, hi⟩
+
+/-- **Power one from one event that the null does not charge.** Let `S₁` be a null of probability
+measures and `B` a measurable event of `n` observations with `P ^ n (B) = 0` for every `P ∈ S₁`.
+For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null is finite almost surely under
+the i.i.d. law of every probability measure `Q` with `Q ^ n (B) ≠ 0`. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ} {B : Set (Fin n → 𝓧)} (hB : MeasurableSet B)
+    (hB₀ : ∀ P ∈ S₁, Measure.pi (fun _ : Fin n ↦ P) B = 0) {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Measure.pi (fun _ : Fin n ↦ Q) B ≠ 0 →
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  -- the constant family of the event `B` is a certificate (condition 5) of every such `Q`
+  have hnull : ⨆ P ∈ S₁, Measure.pi (fun _ : Fin n ↦ P) B = 0 :=
+    ENNReal.iSup_eq_zero.2 fun P ↦ ENNReal.iSup_eq_zero.2 (hB₀ P)
+  have h52 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁
+    {Q | Measure.pi (fun _ : Fin n ↦ Q) B ≠ 0}).out 5 2
+  obtain ⟨τ, hτ, hτQ⟩ := h52.1 ⟨fun _ ↦ n, fun _ ↦ B, fun _ ↦ hB, fun Q _ hQ ↦
+    ⟨0, by
+      beta_reduce
+      rw [hnull]
+      exact pos_iff_ne_zero.2 (mem_ofPred.1 hQ)⟩⟩ α hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (mem_ofPred.2 hQ)⟩
+
+/-- **Power one against the laws that charge a set the null does not charge** (a generalization
+of the first half of [Ram26, Example 3.21]). Let `S₁` be a null of probability measures and `A` a
+measurable set with `P A = 0` for every `P ∈ S₁`. For every `α ≠ 0`, some level-`α` sequential
+test for the i.i.d. null is finite almost surely under the i.i.d. law of every probability measure
+`Q` with `Q A ≠ 0`. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {A : Set 𝓧} (hA : MeasurableSet A)
+    (hA₀ : ∀ P ∈ S₁, P A = 0) {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q A ≠ 0 →
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  -- the event that the first of one observation lies in `A` has probability `P A` under `P`
+  have hpi (P : Measure 𝓧) [IsProbabilityMeasure P] :
+      Measure.pi (fun _ : Fin 1 ↦ P) (Function.eval 0 ⁻¹' A) = P A :=
+    (measurePreserving_eval (fun _ : Fin 1 ↦ P) 0).measure_preimage hA.nullMeasurableSet
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero hS₁
+    (measurable_pi_apply 0 hA) (fun P hP ↦ by have := hS₁ P hP; rw [hpi, hA₀ P hP]) hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [hpi])⟩
 
 /-- **Logarithmic expected sample size** [Ram26, Corollary 3.2]. Let `S₁` be a null of
 probability measures and `𝒬` a set of measures on a measurable space `𝓧`, with i.i.d. observations
