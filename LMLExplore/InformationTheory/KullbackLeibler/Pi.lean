@@ -24,7 +24,7 @@ factors, it follows by induction on the number of coordinates, after enumerating
 Between i.i.d. laws, the relative entropy of the images of `L` consecutive blocks of `n`
 observations under one map is `L` times the relative entropy of the image of one block, and so is
 at most the relative entropy of the images under any finer map. This is adapted from the proof of
-[EVR26, Note 43, Theorem 4] in `EValuesResearch/Results/Saturation.lean` and
+[DS26, Theorem 4.16] in `EValuesResearch/Results/Saturation.lean` and
 `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`.
 
@@ -41,9 +41,8 @@ at most the relative entropy of the images under any finer map. This is adapted 
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section

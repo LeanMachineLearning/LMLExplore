@@ -22,7 +22,7 @@ rate of `Q` against the i.i.d. null of the laws `P_j` is `log 2`
 (`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`). Consider identification tasks with
 countably many answers, and an admissible model `θ` with a single correct answer, such that the laws
 of the arms at `θ` and at the alternatives to its answer are one of the following
-[EVR26, Note 41, Examples 6 and 6′]:
+[DS26, Examples 6.15 and 6.16]:
 
 * one arm, of law `Q` at `θ`, and of the laws `P_j` at the alternatives. Then the characteristic
   time is `T*(θ) = 0`;
@@ -52,6 +52,8 @@ as above:
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
@@ -84,7 +86,7 @@ private lemma isProbabilityMeasure_of_eq_const (hν : (fun a ↦ task.ν θ a) =
   infer_instance
 
 omit [MeasurableSpace ℐ] [MeasurableSingletonClass ℐ] in
-/-- **The characteristic time is zero** [EVR26, Note 41, Example 6]. In a task with one arm, let `θ`
+/-- **The characteristic time is zero** [DS26, Example 6.15]. In a task with one arm, let `θ`
 be a model with the single correct answer `i`, at which the law of the arm is `Q`, which charges
 every point, and let the laws of the arm at the alternatives to `i` be the laws `P_j`, `j : ℕ`. Then
 `T*(θ) = 0`. -/
@@ -96,7 +98,7 @@ theorem charTime_eq_zero_of_cond_dirac_mixtures (hi : task.correct θ = {i}) (hQ
   rw [task.charTime_eq_inv_answerValue hi, ← task.iSup_weightedKLInf_eq_answerValue, hν, h_alt,
     iSup_weightedKLInf_cond_dirac_mixtures hQ, ENNReal.inv_top]
 
-/-- **No algorithms attain the characteristic time of one arm** [EVR26, Note 41, Example 6]. In a
+/-- **No algorithms attain the characteristic time of one arm** [DS26, Example 6.15]. In a
 task with one arm, let `θ` be an admissible model with the single correct answer `i`, at which the
 law of the arm is `Q`, which charges every point, and let the laws of the arm at the alternatives to
 `i` be the laws `P_j`, `j : ℕ`. For algorithms `A δ` that are `δ`-correct when they stop for all
@@ -162,7 +164,7 @@ private lemma isProbabilityMeasure_right_of_image_alt_eq
   exact (isProbabilityMeasure_of_eq_pair h).2
 
 omit [MeasurableSpace ℐ] [MeasurableSingletonClass ℐ] in
-/-- **The characteristic time of the two arms** [EVR26, Note 41, Example 6′]. In a task with two
+/-- **The characteristic time of the two arms** [DS26, Example 6.16]. In a task with two
 arms, let `θ` be a model with the single correct answer `i`, at which the laws of the arms are
 `(Q, R₁)`, where `Q` charges every point, and let the laws of the arms at the alternatives to `i` be
 `{(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. Then `T*(θ) = 1 / KL(R₁, R₂)`. -/
@@ -174,7 +176,7 @@ theorem charTime_eq_inv_klDiv_of_closedNullTwoSources (hi : task.correct θ = {i
   rw [task.charTime_eq_inv_answerValue hi, ← task.iSup_weightedKLInf_eq_answerValue, hν, h_alt,
     iSup_weightedKLInf_closedNullTwoSources hQ]
 
-/-- **No algorithms attain the characteristic time of the two arms** [EVR26, Note 41, Example 6′].
+/-- **No algorithms attain the characteristic time of the two arms** [DS26, Example 6.16].
 In a task with two arms, let `θ` be an admissible model with the single correct answer `i`, at which
 the laws of the arms are `(Q, R₁)`, where `Q` charges every point, and let the laws of the arms at
 the alternatives to `i` be `{(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`, for a measure `R₂ ≠ R₁`. For

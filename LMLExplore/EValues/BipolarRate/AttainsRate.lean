@@ -48,8 +48,8 @@ measure `Q ∈ 𝒬` (`ProbabilityTheory.AttainsBipolarRate`). No e-process for 
 faster at any alternative (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`).
 
 On any measurable space, these classes are characterized by countable families of block bets
-[EVR26, Note 55, Proposition 1], and by the growth of one e-process in expectation [Ram26,
-Theorem 3.23]. The following are equivalent:
+[DS26, Proposition 5.2], and by the growth of one e-process in expectation [Ram26, Theorem 3.23].
+The following are equivalent:
 
 1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
    `𝒬`;
@@ -173,6 +173,8 @@ bounded bets in the logarithmic form of condition `3`.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 13, *One e-process at the bipolar rate for every dominated
@@ -191,7 +193,7 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- **Attaining the bipolar rate on a class** [EVR26, Note 55, Section 1]. The process `E`,
+/-- **Attaining the bipolar rate on a class** [DS26, Definition 5.1]. The process `E`,
 indexed by the time `n` and the sequence `ω` of observations, attains the bipolar rate of the null
 `S₁` on the class `𝒬` if, for every probability measure `Q ∈ 𝒬`, almost surely under the i.i.d.
 law of `Q`, `(1/n) log (E n ω)` tends to `bipolarRate Q S₁`. The notes ask it of e-processes for
@@ -308,14 +310,13 @@ private lemma ae_tendsto_log_timeMixture_familyBet_div (hS₁ : ∀ P ∈ S₁, 
 
 /-! ### One e-process from a family of block bets -/
 
-/-- **One e-process at the bipolar rate from a family of block bets** [EVR26, Note 55,
-Proposition 1, last sentence; Note 13]. Let `S₁` be a null of probability measures on any
-measurable space, and `g i` functions of blocks of `len i` observations, with `exp (g i)` an
-e-variable for the `len i`-sample null, such that for every probability measure `Q` of a class
-`𝒬`, each `g i` is integrable under `Q ^ len i` and
-`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
-null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, such
-that:
+/-- **One e-process at the bipolar rate from a family of block bets** [DS26, Proposition 5.2, last
+sentence; Theorem 5.7]. Let `S₁` be a null of probability measures on any measurable space, and
+`g i` functions of blocks of `len i` observations, with `exp (g i)` an e-variable for the
+`len i`-sample null, such that for every probability measure `Q` of a class `𝒬`, each `g i` is
+integrable under `Q ^ len i` and `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one
+e-process `E` for the i.i.d. null, in the filtration `Filtration.piLT` of the observations and
+nondecreasing in time, such that:
 
 * its supremum `⨆ n, E n` over time is an e-variable for the i.i.d. null;
 * `E` attains the bipolar rate on `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
@@ -504,17 +505,17 @@ private lemma limsup_lintegral_hittingAfter_timeMixture_familyBet_div_log_le (Q�
     rw [div_le_iff₀ ha0, inv_mul_eq_div, le_div_iff₀ hc]
     linarith
 
-/-- **One test for every alternative of a class** [EVR26, Note 55, Proposition 1, last sentence;
-Note 13]. Let `S₁` be a null of probability measures on any measurable space, and `g i` functions
-of blocks of `len i` observations, with `exp (g i)` an e-variable for the `len i`-sample null,
-such that for every probability measure `Q` of a class `𝒬`, each `g i` is integrable under
-`Q ^ len i` and `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E`
-for the i.i.d. null, in the filtration `Filtration.piLT` of the observations and nondecreasing in
-time, whose tests are at the rate of every alternative of `𝒬`: for every probability measure
-`Q ∈ 𝒬`, under the i.i.d. law of `Q`, the first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at
-which `E` reaches `α⁻¹` has `τ α / log (1/α)` tending to `1 / bipolarRate Q S₁` as `α → 0`, almost
-surely and in expectation. The limits are in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, so they
-hold also where the bipolar rate is `0` or `∞`.
+/-- **One test for every alternative of a class** [DS26, Proposition 5.2, last sentence]. Let `S₁`
+be a null of probability measures on any measurable space, and `g i` functions of blocks of `len i`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that for every
+probability measure `Q` of a class `𝒬`, each `g i` is integrable under `Q ^ len i` and
+`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
+null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, whose tests
+are at the rate of every alternative of `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
+law of `Q`, the first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at which `E` reaches `α⁻¹` has
+`τ α / log (1/α)` tending to `1 / bipolarRate Q S₁` as `α → 0`, almost surely and in expectation.
+The limits are in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, so they hold also where the bipolar rate
+is `0` or `∞`.
 
 As the hitting times of an e-process, the `τ α` are sequential tests of level `α`
 (`ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter`), and no sequential test of level
@@ -765,7 +766,7 @@ private lemma bipolarRate_le_iSup_integral_truncBet_div (Q : Measure 𝓧) [IsPr
 
 /-! ### The classes on which the rate is attained -/
 
-/-- **The classes on which one e-process attains the rate** [EVR26, Note 55, Proposition 1]. Let
+/-- **The classes on which one e-process attains the rate** [DS26, Proposition 5.2]. Let
 `S₁` be a null of probability measures on any measurable space and `𝒬` a class of alternatives.
 The following are equivalent:
 

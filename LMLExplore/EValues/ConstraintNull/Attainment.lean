@@ -66,6 +66,8 @@ LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -241,7 +243,7 @@ theorem exists_mem_constraintBets_eintegral_log_eq_iSup (hg : ∀ i, Measurable 
 /-- **A bet attains the smallest relative entropy to the null** when `Q` is absolutely continuous
 with respect to the null, for measurable constraints `g i` and a probability measure `Q` under
 which every `log⁺ |g i|` is integrable: the supremum of the dual formula
-`klInf_constraintNull_eq_iSup_eintegral_log` is attained [EVR26, Note 20]. -/
+`klInf_constraintNull_eq_iSup_eintegral_log` is attained [DS26, Theorem 4.10]. -/
 theorem exists_mem_constraintBets_eintegral_log_eq_klInf (hg : ∀ i, Measurable (g i))
     [IsProbabilityMeasure Q] (hQ : ∀ i, Integrable (fun x ↦ Real.posLog (g i x)) Q)
     (hac : Q.AbsolutelyContinuousSet (constraintNull (range g))) :
@@ -275,7 +277,7 @@ theorem iSup_eintegral_log_ofReal_one_add_eq_top_of_not_absolutelyContinuousSet
 measure `Q` is not absolutely continuous with respect to the null, for measurable constraints
 `g i` under which every `log⁺ |g i|` is `Q`-integrable: the supremum is `⊤`, and every bet, and
 more generally every combination `1 + ∑ i, ρ i * g i` with real weights, has a smaller expected
-logarithm [EVR26, Note 20]. -/
+logarithm [DS26, Theorem 4.10]. -/
 theorem eintegral_log_ofReal_one_add_lt_iSup_of_not_absolutelyContinuousSet
     (hg : ∀ i, Measurable (g i)) [IsFiniteMeasure Q]
     (hQ : ∀ i, Integrable (fun x ↦ Real.posLog (g i x)) Q)
@@ -319,7 +321,7 @@ theorem maxEPower_constraintNull_lt_top_iff {κ : Type*} [Finite κ] {g : κ →
 /-- **The smallest relative entropy to the null is finite exactly under absolute continuity**:
 for measurable constraints `g i` and a probability measure `Q` under which every `log⁺ |g i|` is
 integrable, the smallest relative entropy from `Q` to the null is finite exactly when `Q` is
-absolutely continuous with respect to the null [EVR26, Note 20]. -/
+absolutely continuous with respect to the null [DS26, Theorem 4.10]. -/
 theorem klInf_constraintNull_lt_top_iff {κ : Type*} [Finite κ] {g : κ → 𝓧 → ℝ}
     (hg : ∀ i, Measurable (g i)) [IsProbabilityMeasure Q]
     (hQ : ∀ i, Integrable (fun x ↦ Real.posLog (g i x)) Q) :
