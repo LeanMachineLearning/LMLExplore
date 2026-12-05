@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.MeasurableSpace.Instances
 public import Mathlib.Probability.Process.Stopping
 public import LMLExplore.Data.ENat.Basic
+public import TauCeti.Probability.Process.Filtration.Comp
 import Mathlib.MeasureTheory.Function.FactorsThrough
 
 /-!
@@ -24,6 +25,12 @@ A process that is adapted, in the sense of measurability, to a filtration indexe
 order stays adapted when it is stopped at a stopping time; Mathlib states this for strongly adapted
 processes. Finally, two stopping times can be glued along an event known at an earlier stopping
 time, which is how a statistician switches between two stopping rules after seeing the data.
+
+For a strictly increasing sequence `t` of block ends, a process `E` of the reduced filtration
+`ℱ.comp ht.monotone` (Tau Ceti's `MeasureTheory.Filtration.comp`), whose time `k` is `ℱ (t k)`, is
+lifted to `ℱ` by setting it to `0` off the block ends: `Function.extend t E 0`. The index of the
+first block end at or after a stopping time of `ℱ` is a stopping time of the reduced filtration, at
+which the process dominates its lift.
 
 ## Main statements
 
@@ -49,6 +56,10 @@ time, which is how a statistician switches between two stopping rules after seei
   filtration indexed by `ℕ` is a stopping time.
 * `MeasureTheory.IsStoppingTime.piecewise_of_stoppingTime_le`: two stopping times at least a
   stopping time `ρ`, glued along a set of the σ-algebra at `ρ`, form a stopping time.
+* `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
+  adapted.
+* `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
+  end after a stopping time, at which a nonnegative process dominates its lift.
 -/
 
 public section
@@ -265,5 +276,72 @@ theorem IsStoppingTime.piecewise_of_stoppingTime_le (hτ_st : IsStoppingTime �
   exact ((hs.2 n).inter (hτ_st n)).union ((hs.compl.2 n).inter (hη_st n))
 
 end Piecewise
+
+/-! ### Lifting a process from the block ends -/
+
+section Extend
+
+open scoped ENNReal
+
+variable {ℱ : Filtration ℕ mΩ} {t : ℕ → ℕ}
+
+/-- **Lifting an adapted process from the block ends.** For a strictly increasing sequence `t` of
+block ends and a process `E` adapted to the reduced filtration `ℱ.comp ht.monotone`, whose time `k`
+is `ℱ (t k)`, the lifted process `Function.extend t E 0`, equal to `E k` at the time `t k` and to
+`0` at every other time, is adapted to `ℱ`. -/
+theorem Adapted.extend {β : Type*} [MeasurableSpace β] [Zero β] {E : ℕ → Ω → β}
+    (ht : StrictMono t) (hE : Adapted (ℱ.comp ht.monotone) E) :
+    Adapted ℱ (Function.extend t E 0) := fun j ↦ by
+  by_cases hj : ∃ k, t k = j
+  · obtain ⟨k, rfl⟩ := hj
+    rw [ht.injective.extend_apply]
+    exact (Filtration.measurable_comp_iff ℱ ht.monotone k).1 (hE k)
+  · rw [Function.extend_apply' _ _ _ hj]
+    exact measurable_const
+
+/-- **The first block end after a stopping time.** For a strictly increasing sequence `t` of block
+ends and a stopping time `τ` of `ℱ` that is finite everywhere, there is a stopping time `κ ≤ τ` of
+the reduced filtration `ℱ.comp ht.monotone`, whose time `k` is `ℱ (t k)`, such that every process
+`E` with values in `ℝ≥0∞` is at `κ` at least its lift `Function.extend t E 0` at `τ`. -/
+theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : StrictMono t)
+    {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (hτ_top : ∀ ω, τ ω ≠ ⊤) :
+    ∃ κ : Ω → WithTop ℕ, IsStoppingTime (ℱ.comp ht.monotone) κ ∧ (∀ ω, κ ω ≤ τ ω) ∧
+      ∀ (E : ℕ → Ω → ℝ≥0∞) (ω : Ω),
+        stoppedValue (Function.extend t E 0) τ ω ≤ stoppedValue E κ ω := by
+  -- `κ ω` is the index of the first block end at or after `τ ω`
+  have hτ_le (ω : Ω) : τ ω ≤ t (τ ω).untopA :=
+    (WithTop.natCast_untopA (hτ_top ω)).symm.trans_le (by exact_mod_cast ht.id_le _)
+  have hex (ω : Ω) : ∃ k, τ ω ≤ t k := ⟨_, hτ_le ω⟩
+  classical
+  set κ : Ω → WithTop ℕ := fun ω ↦ Nat.find (hex ω) with hκ_def
+  have hκ_le (ω : Ω) (k : ℕ) : κ ω ≤ k ↔ τ ω ≤ t k := by
+    rw [hκ_def, Nat.cast_le, Nat.find_le_iff]
+    exact ⟨fun ⟨m, hmk, hm⟩ ↦ hm.trans (Nat.cast_le.2 (ht.monotone hmk)), fun h ↦ ⟨k, le_rfl, h⟩⟩
+  refine ⟨κ, fun k ↦ ?_, fun ω ↦ ?_, fun E ω ↦ ?_⟩
+  · -- `{κ ≤ k}` is `{τ ≤ t k}`, an event of `ℱ (t k)`
+    have h_eq : {ω | κ ω ≤ WithTop.some k} = {ω | τ ω ≤ t k} := by
+      ext ω
+      rw [Set.mem_ofPred_eq, Set.mem_ofPred_eq, ← Nat.cast_withTop]
+      exact hκ_le ω k
+    rw [h_eq]
+    exact (Filtration.measurableSet_comp_iff ℱ ht.monotone k).2
+      (hτ.measurableSet_le_natCast (t k))
+  · -- `τ ω = n` is at most the block end `t n`
+    calc κ ω ≤ (τ ω).untopA := (hκ_le ω _).2 (hτ_le ω)
+      _ = τ ω := WithTop.natCast_untopA (hτ_top ω)
+  · simp only [stoppedValue]
+    by_cases hj : ∃ k, t k = (τ ω).untopA
+    · obtain ⟨k, hk⟩ := hj
+      have hτk : τ ω = t k := by rw [hk, WithTop.natCast_untopA (hτ_top ω)]
+      have hκk : Nat.find (hex ω) = k := by
+        have h := hτk.symm.trans_le (Nat.find_spec (hex ω))
+        rw [Nat.cast_le, ht.le_iff_le] at h
+        exact le_antisymm (Nat.find_min' _ hτk.le) h
+      rw [← hk, ht.injective.extend_apply, hκ_def]
+      simp [hκk]
+    · rw [Function.extend_apply' _ _ _ hj]
+      exact zero_le
+
+end Extend
 
 end MeasureTheory

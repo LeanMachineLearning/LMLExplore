@@ -52,6 +52,8 @@ by Wald's bound along the blocks of the offset `0`.
 
 ## Main definitions
 
+* `ProbabilityTheory.restartBlockProd m G s`: the product of a bet `G` on `m` observations over the
+  blocks after the first `s` observations, kept at the block ends and `0` at the other times.
 * `ProbabilityTheory.offsetBlockBet m G`: the offset block bet of a bet `G` on `m` observations.
 * `ProbabilityTheory.cashBlockMixture m G w`: the cash-hedged mixture of the offset block bets of
   the bets `G j` with the weights `w j`.
@@ -62,9 +64,10 @@ by Wald's bound along the blocks of the offset `0`.
 ## Main statements
 
 * `ProbabilityTheory.isTestSupermartingale_seqBlockProd_shift_iterate`,
-  `ProbabilityTheory.isEProcess_offsetBlockBet`, `ProbabilityTheory.isEProcess_cashBlockMixture`:
-  the products over the blocks of an offset, the offset block bets and their cash-hedged mixtures
-  are test supermartingales and e-processes.
+  `ProbabilityTheory.isEProcess_restartBlockProd`, `ProbabilityTheory.isEProcess_offsetBlockBet`,
+  `ProbabilityTheory.isEProcess_cashBlockMixture`: the products over the blocks of an offset, their
+  restarted versions, the offset block bets and their cash-hedged mixtures are test
+  supermartingales and e-processes.
 * `ProbabilityTheory.inv_two_le_cashBlockMixture`: the cash-hedged mixture is at least `1/2`.
 * `ProbabilityTheory.expBlockMixture_ne_top`: the mixture of bounded bets is finite everywhere.
 * `ProbabilityTheory.ae_tendsto_log_expBlockMixture`,
@@ -134,16 +137,41 @@ lemma isTestSupermartingale_seqBlockProd_shift_iterate (hS₁ : ∀ P ∈ S₁, 
     have := hS₁ P hP
     simp
 
-/-- **The lifted product of a bet over the blocks of an offset is an e-process.** For a null `S₁`
-of probability measures, the product of a bet `G` on `m ≥ 1` observations, an e-variable for the
-`m`-sample null, over the first `k` blocks of `m` observations after the first
-`s`, at the time `s + k * m`, and `0` at the times that are not block ends, is an e-process for the
-i.i.d. null in the filtration of the observations. -/
-lemma isEProcess_extend_seqBlockProd_shift_iterate (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+/-- **The restarted product of a bet over the blocks** of `m` observations after the first `j`:
+at the block end `j + k * m`, the product of `G` over the first `k` blocks of `m` observations after
+the first `j`, and `0` at the times that are not block ends. -/
+noncomputable def restartBlockProd (m : ℕ) (G : (Fin m → 𝓧) → ℝ≥0∞) (j : ℕ) :
+    ℕ → (ℕ → 𝓧) → ℝ≥0∞ :=
+  Function.extend (fun k : ℕ ↦ j + k * m) (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[j] ω)) 0
+
+lemma restartBlockProd_def (m : ℕ) (G : (Fin m → 𝓧) → ℝ≥0∞) (j : ℕ) :
+    restartBlockProd m G j =
+      Function.extend (fun k : ℕ ↦ j + k * m)
+        (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[j] ω)) 0 :=
+  (rfl)
+
+/-- At the block end `j + k * m`, the restarted product is the product of the bet over the first
+`k` blocks after the first `j` observations. -/
+@[simp]
+lemma restartBlockProd_add_mul {m : ℕ} (hm : m ≠ 0) (G : (Fin m → 𝓧) → ℝ≥0∞) (j k : ℕ)
+    (ω : ℕ → 𝓧) :
+    restartBlockProd m G j (j + k * m) ω = seqBlockProd m G k ((shift 𝓧)^[j] ω) :=
+  congrFun (((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add j).injective
+    |>.extend_apply _ 0 k) ω
+
+/-- Off the block ends `j + k * m`, the restarted product is `0`. -/
+lemma restartBlockProd_eq_zero {m : ℕ} (G : (Fin m → 𝓧) → ℝ≥0∞) {j n : ℕ}
+    (hn : ¬∃ k, j + k * m = n) : restartBlockProd m G j n = 0 := by
+  rw [restartBlockProd_def, Function.extend_apply' _ _ _ hn, Pi.zero_apply]
+
+/-- **The restarted product of a bet over the blocks is an e-process.** For a null `S₁` of
+probability measures and a bet `G` on `m ≥ 1` observations, an e-variable for the `m`-sample null,
+the restarted product of `G` over the blocks of `m` observations after the first `s` is an
+e-process for the i.i.d. null in the filtration of the observations. -/
+lemma isEProcess_restartBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) (s : ℕ) :
-    IsEProcess (Function.extend (fun k : ℕ ↦ s + k * m)
-      (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) 0)
-      (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
+    IsEProcess (restartBlockProd m G s) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
+  rw [restartBlockProd_def]
   refine IsEProcess.extend ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add s) ?_
   refine (isTestSupermartingale_seqBlockProd_shift_iterate hS₁ hm hG s).isEProcess ?_
   refine forall_mem_iidNull.2 fun P hP ↦ ?_
@@ -165,27 +193,22 @@ lemma offsetBlockBet_def (m : ℕ) (G : (Fin m → 𝓧) → ℝ≥0∞) (n : �
     offsetBlockBet m G n ω = (m : ℝ≥0∞)⁻¹ * seqBlockProd m G (n / m) ((shift 𝓧)^[n % m] ω) :=
   (rfl)
 
-/-- The offset block bet is the average over the offsets `s < m` of the lifted products of the bet
-over the blocks after the first `s` observations. -/
+/-- The offset block bet is the average over the offsets `s < m` of the restarted products of the
+bet over the blocks after the first `s` observations. -/
 lemma offsetBlockBet_eq_sum {m : ℕ} (hm : m ≠ 0) (G : (Fin m → 𝓧) → ℝ≥0∞) (n : ℕ)
     (ω : ℕ → 𝓧) :
-    offsetBlockBet m G n ω = ∑ s : Fin m, (m : ℝ≥0∞)⁻¹ *
-      Function.extend (fun k : ℕ ↦ (s : ℕ) + k * m)
-        (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) 0 n ω := by
+    offsetBlockBet m G n ω = ∑ s : Fin m, (m : ℝ≥0∞)⁻¹ * restartBlockProd m G s n ω := by
   have hmpos : 0 < m := Nat.pos_of_ne_zero hm
   rw [offsetBlockBet_def, Finset.sum_eq_single (⟨n % m, Nat.mod_lt n hmpos⟩ : Fin m)]
-  · congr 1
-    have h : n % m + n / m * m = n := by
+  · have h : n % m + n / m * m = n := by
       rw [Nat.mul_comm]
       exact Nat.mod_add_div n m
-    have h' : Function.extend (fun k : ℕ ↦ n % m + k * m)
-        (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[n % m] ω)) 0 (n % m + n / m * m) =
-          fun ω ↦ seqBlockProd m G (n / m) ((shift 𝓧)^[n % m] ω) :=
-      ((strictMono_mul_right_of_pos hmpos).const_add (n % m)).injective.extend_apply _ 0 (n / m)
+    have h' := restartBlockProd_add_mul hm G (n % m) (n / m) ω
     rw [h] at h'
-    exact (congrFun h' ω).symm
+    -- the offset `⟨n % m, _⟩ : Fin m` coerces to `n % m` by definition
+    exact congrArg _ h'.symm
   · intro s _ hs
-    rw [Function.extend_apply', Pi.zero_apply, Pi.zero_apply, mul_zero]
+    rw [restartBlockProd_eq_zero, Pi.zero_apply, mul_zero]
     rintro ⟨k, hk⟩
     have h : (s : ℕ) = n % m := by
       rw [← hk, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt s.isLt]
@@ -199,13 +222,12 @@ lemma isEProcess_offsetBlockBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) :
     IsEProcess (offsetBlockBet m G) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   have h := isEProcess_tsum_mul (ι := Fin m)
-    (fun s ↦ isEProcess_extend_seqBlockProd_shift_iterate hS₁ hm hG s)
+    (fun s ↦ isEProcess_restartBlockProd hS₁ hm hG s)
     (w := fun _ ↦ (m : ℝ≥0∞)⁻¹) (by
       rw [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
         ENNReal.mul_inv_cancel (by exact_mod_cast hm) (ENNReal.natCast_ne_top m)])
   have heq : offsetBlockBet m G = fun n ω ↦ ∑' s : Fin m, (m : ℝ≥0∞)⁻¹ *
-      Function.extend (fun k : ℕ ↦ (s : ℕ) + k * m)
-        (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) 0 n ω := by
+      restartBlockProd m G s n ω := by
     funext n ω
     rw [offsetBlockBet_eq_sum hm, tsum_fintype]
   rw [heq]
