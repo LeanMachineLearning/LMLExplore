@@ -18,6 +18,7 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Analysis.PSeries
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
@@ -738,40 +739,23 @@ lemma toENNReal_hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm :
     refine Real.log_pos ?_
     rw [one_lt_div (by positivity)]
     nlinarith
-  set K := hittingAfter (fun k ω ↦ ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω))
-    (Set.Ici h) 0 ω with hK
-  rcases eq_or_ne K ⊤ with hKt | hKt
-  · rw [ENat.toENNReal_eq_top.2 hKt, ENNReal.mul_top (by exact_mod_cast hm)]
-    exact le_top
-  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hKt
-  have hmem := hittingAfter_mem_set_of_ne_top hKt
-  rw [← hK, hk, Set.mem_Ici, WithTop.untopA_natCast] at hmem
+  refine toENNReal_hittingAfter_le_mul_of_forall_mem hm fun k hmem ↦ ?_
+  rw [Set.mem_Ici] at hmem
   have hk1 : k ≠ 0 := by
     rintro rfl
     rw [Finset.range_zero, Finset.sum_empty] at hmem
     linarith
-  have hle : hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ω ≤
-      (k * m j : ℕ) := by
-    refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
-    rw [Set.mem_Ici]
-    refine le_trans ?_ (ofReal_le_expBlockMixture B j (k * m j) ω)
-    rw [Nat.mul_mod_left, Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm), Function.iterate_zero,
-      id, ← ENNReal.ofReal_inv_of_pos hα0]
-    refine ENNReal.ofReal_le_ofReal ?_
-    calc α⁻¹ = w / (2 * m j) * Real.exp h := by
-          rw [Real.exp_log (by positivity)]
-          field_simp
-    _ ≤ w / (2 * m j) * Real.exp (∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) := by
-          gcongr
-  calc ENat.toENNReal (hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ω)
-  _ ≤ ENat.toENNReal ((k * m j : ℕ) : ℕ∞) := ENat.toENNReal_le.2 hle
-  _ = m j * ENat.toENNReal K := by
-      have h2 : ENat.toENNReal K = k := by
-        rw [hk]
-        exact ENat.toENNReal_coe k
-      rw [h2, ENat.toENNReal_coe]
-      push_cast
-      ring
+  refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
+  rw [Set.mem_Ici]
+  refine le_trans ?_ (ofReal_le_expBlockMixture B j (k * m j) ω)
+  rw [Nat.mul_mod_left, Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm), Function.iterate_zero,
+    id, ← ENNReal.ofReal_inv_of_pos hα0]
+  refine ENNReal.ofReal_le_ofReal ?_
+  calc α⁻¹ = w / (2 * m j) * Real.exp h := by
+        rw [Real.exp_log (by positivity)]
+        field_simp
+  _ ≤ w / (2 * m j) * Real.exp (∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) := by
+        gcongr
 
 /-- **The expected sample size of the threshold tests of the mixture** [Ram26, (3.11)]. Let `v j`
 be a measurable member of the family on `m j ≥ 1` observations, bounded from above, with a positive

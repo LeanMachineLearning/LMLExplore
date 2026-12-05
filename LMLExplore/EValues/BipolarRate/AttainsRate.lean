@@ -27,6 +27,7 @@ import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -356,15 +357,6 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
         (Set.Ici (L + ((i + 1) * Real.log 2 +
           (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
   set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
-  set N := hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-    (Set.Ici (L + A)) 0 ω with hN
-  rcases eq_or_ne N ⊤ with hNt | hNt
-  · rw [ENat.toENNReal_eq_top.2 hNt,
-      ENNReal.mul_top (by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hlen))]
-    exact le_top
-  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hNt
-  have hmem := hittingAfter_mem_set_of_ne_top hNt
-  rw [← hN, hk, Set.mem_Ici, WithTop.untopA_natCast] at hmem
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
@@ -372,6 +364,9 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
     have h3 := Real.one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
     rw [inv_div] at h3
     linarith
+  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
+    fun k hmem ↦ ?_
+  rw [Set.mem_Ici] at hmem
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
   have hk1 : 1 ≤ k := by
     rcases Nat.eq_zero_or_pos k with rfl | hk0
@@ -383,23 +378,12 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
     linarith
   -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
-  have hle : hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω ≤
-      (k * len i : ℕ) := by
-    refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
-    rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
-    refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
-      (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
-    rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
-    linarith [log_natCast_mul_add_one_le hlen hδ hk1]
-  calc ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
-  _ ≤ ENat.toENNReal ((k * len i : ℕ) : ℕ∞) := ENat.toENNReal_le.2 hle
-  _ = len i * ENat.toENNReal N := by
-    have h2 : ENat.toENNReal N = k := by
-      rw [hk]
-      exact ENat.toENNReal_coe k
-    rw [h2, ENat.toENNReal_coe]
-    push_cast
-    ring
+  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
+  refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
+    (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
+  rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
+  linarith [log_natCast_mul_add_one_le hlen hδ hk1]
 
 /-- **The expected time of the tests, from one member of the family.** Let `g i` be a measurable
 member of the family on `len i ≥ 1` observations, integrable under `Q₁ ^ len i`, with
