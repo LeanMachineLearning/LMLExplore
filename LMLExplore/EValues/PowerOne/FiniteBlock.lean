@@ -68,6 +68,9 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
   on the clock `Nat.sqrt k ^ 2` does the same [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`: the nine equivalent conditions
   [Ram26, Theorem 3.1].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero`: power-one tests
+  against every alternative under which one of countably many bounded scores of mean zero under the
+  null has a nonzero mean.
 
 ## Implementation notes
 
@@ -693,5 +696,47 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
   tfae_have 9 → 2 := fun ⟨t, ht, M, _, _, hM, _, hMQ⟩ α hα ↦
     exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
   tfae_finish
+
+/-- **Power one from centered scores.** Let `h m` be measurable bounded functions of `n m`
+observations with mean zero under `P ^ n m` for every `P` of a null `S₁` of probability measures.
+For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null, in the filtration
+`Filtration.piLT`, is finite almost surely under the i.i.d. law of every probability measure `Q`
+under which some `h m` has a nonzero mean. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ → ℕ} {h : (m : ℕ) → (Fin (n m) → 𝓧) → ℝ}
+    (hh : ∀ m, Measurable (h m)) (hb : ∀ m, ∃ C, ∀ x, |h m x| ≤ C)
+    (hnull : ∀ m, ∀ P ∈ S₁, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ P) = 0)
+    {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
+        (∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0) →
+          ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  set 𝒬 := {Q | ∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0} with h𝒬
+  have h72 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 7 2
+  -- condition 7 of the TFAE for the scores `(-1) ^ k * h (k / 2)`: `h m` and `-h m`
+  have h7 : ∃ (n' : ℕ → ℕ) (h' : (k : ℕ) → (Fin (n' k) → 𝓧) → ℝ),
+      (∀ k, Measurable (h' k)) ∧ (∀ k, ∃ C, ∀ x, |h' k x| ≤ C) ∧
+      (∀ k, ∀ P ∈ S₁, ∫ x, h' k x ∂Measure.pi (fun _ : Fin (n' k) ↦ P) ≤ 0) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ∃ k, 0 < ∫ x, h' k x ∂Measure.pi (fun _ : Fin (n' k) ↦ Q) := by
+    refine ⟨fun k ↦ n (k / 2), fun k x ↦ (-1) ^ k * h (k / 2) x, fun k ↦ (hh _).const_mul _,
+      fun k ↦ ?_, fun k P hP ↦ by simp [integral_const_mul, hnull _ P hP], fun Q _ hQ ↦ ?_⟩
+    · obtain ⟨C, hC⟩ := hb (k / 2)
+      exact ⟨C, fun x ↦ by simpa [abs_mul] using hC x⟩
+    · rw [h𝒬, Set.mem_ofPred_eq] at hQ
+      obtain ⟨m, hm⟩ := hQ
+      have key (k : ℕ) (hk : k / 2 = m) :
+          ∫ x, h (k / 2) x ∂Measure.pi (fun _ : Fin (n (k / 2)) ↦ Q) =
+            ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) := by
+        rw [hk]
+      rcases hm.lt_or_gt with hlt | hgt
+      · refine ⟨2 * m + 1, ?_⟩
+        rw [integral_const_mul, key _ (by omega)]
+        simpa [pow_succ] using hlt
+      · refine ⟨2 * m, ?_⟩
+        rw [integral_const_mul, key _ (by omega)]
+        simpa using hgt
+  obtain ⟨τ, hτ, hτQ⟩ := h72.1 h7 α hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [h𝒬, Set.mem_ofPred_eq])⟩
 
 end ProbabilityTheory

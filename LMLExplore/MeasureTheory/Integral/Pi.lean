@@ -26,7 +26,9 @@ selected by an embedding of index types (a permutation, or the first `n` of `n +
 its integral under the product of the selected factors, by Tau Ceti's
 `TauCeti.measurePreserving_pi_comp_embedding`. In particular, averaging a bounded measurable
 function over the permutations of the coordinates gives a symmetric function with the same
-integral under every product of copies of one probability measure.
+integral under every product of copies of one probability measure. Under two copies of a probability
+measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
+`2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`, twice the covariance of `f` and `g`.
 
 ## Main statements
 
@@ -42,6 +44,9 @@ integral under every product of copies of one probability measure.
 * `MeasureTheory.exists_symmetric_integral_pi_eq`: a measurable function of finitely many
   coordinates bounded by `C` has a measurable symmetric version bounded by `C` with the same
   integral under every product of copies of one probability measure.
+* `MeasureTheory.integral_sub_mul_sub_pi_fin_two`: the mean of
+  `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` under two copies of `μ` is
+  `2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`.
 -/
 
 public section
@@ -137,5 +142,29 @@ theorem exists_symmetric_integral_pi_eq {ι : Type*} [Fintype ι]
     rw [integral_const_mul, integral_finsetSum _ fun σ _ ↦ hint σ]
     simp_rw [hσ]
     rw [hsum, inv_mul_cancel_left₀ hc.ne']
+
+/-- **Covariance from two independent copies.** Under the product of two copies of a probability
+measure `μ`, the integral of `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` is
+`2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`, for integrable `f`, `g` and `f * g`. -/
+theorem integral_sub_mul_sub_pi_fin_two (μ : Measure α) [IsProbabilityMeasure μ] {f g : α → ℝ}
+    (hf : Integrable f μ) (hg : Integrable g μ) (hfg : Integrable (fun x ↦ f x * g x) μ) :
+    ∫ x, (f (x 0) - f (x 1)) * (g (x 0) - g (x 1)) ∂Measure.pi (fun _ : Fin 2 ↦ μ) =
+      2 * (∫ x, f x * g x ∂μ - (∫ x, f x ∂μ) * ∫ x, g x ∂μ) := by
+  -- the two coordinates are the two factors of `μ.prod μ`
+  rw [← (measurePreserving_finTwoArrow μ).symm.integral_comp']
+  simp only [MeasurableEquiv.finTwoArrow_symm_apply, Fin.cons_zero, Fin.cons_one]
+  have hexp (a b : α) : (f a - f b) * (g a - g b) =
+      (f a * g a + f b * g b) - (f a * g b + g a * f b) := by ring
+  simp_rw [hexp]
+  rw [integral_sub, integral_add, integral_add, integral_fun_fst (fun x ↦ f x * g x),
+    integral_fun_snd (fun x ↦ f x * g x), integral_prod_mul f g, integral_prod_mul g f]
+  · simp only [probReal_univ, one_smul]
+    ring
+  · exact hf.mul_prod hg
+  · exact hg.mul_prod hf
+  · exact hfg.comp_fst μ
+  · exact hfg.comp_snd μ
+  · exact (hfg.comp_fst μ).add (hfg.comp_snd μ)
+  · exact (hf.mul_prod hg).add (hg.mul_prod hf)
 
 end MeasureTheory
