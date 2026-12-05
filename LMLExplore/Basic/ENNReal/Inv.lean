@@ -17,6 +17,8 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.div_le_inv_mul_of_le_inv`: if `H ≤ a⁻¹`, then `a / b ≤ (H * b)⁻¹`.
 * `ENNReal.le_of_forall_natCast_mul_le_add_mul`: if `m * a ≤ (m + K) * b` for every positive
   integer `m`, then `a ≤ b`.
+* `ENNReal.two_le_add_inv`, `ENNReal.add_inv_eq_two_iff`: `2 ≤ x + x⁻¹`, with equality exactly at
+  `x = 1`.
 * `ENNReal.mul_add_tsub_mul_div_tsub_eq_one`: for `a < 1` and `m ≤ 1`,
   `a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1`.
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
@@ -74,6 +76,36 @@ lemma le_of_forall_natCast_mul_le_add_mul {a b : ℝ≥0∞} (K : ℕ)
   _ = (m + 1 : ℕ) * b + K * b := add_mul _ _ _
   _ ≤ (m + 1 : ℕ) * b + (m + 1 : ℕ) * ε := by gcongr
   _ = (m + 1 : ℕ) * (b + ε) := (mul_add _ _ _).symm
+
+/-- In `ℝ`, `x + x⁻¹ - 2 = (x - 1) ^ 2 / x`, for `x ≠ 0, ∞`. -/
+private lemma toReal_add_inv_sub_two {x : ℝ≥0∞} (h0 : x ≠ 0) (htop : x ≠ ∞) :
+    (x + x⁻¹).toReal - 2 = (x.toReal - 1) ^ 2 / x.toReal := by
+  have hx : 0 < x.toReal := ENNReal.toReal_pos h0 htop
+  rw [ENNReal.toReal_add htop (ENNReal.inv_ne_top.mpr h0), ENNReal.toReal_inv]
+  field_simp
+  ring
+
+/-- `2 ≤ x + x⁻¹` for every `x : ℝ≥0∞`. -/
+lemma two_le_add_inv (x : ℝ≥0∞) : 2 ≤ x + x⁻¹ := by
+  rcases eq_or_ne x 0 with rfl | h0
+  · simp
+  rcases eq_or_ne x ∞ with rfl | htop
+  · simp
+  rw [← ENNReal.toReal_le_toReal (by simp) (by simp [htop, h0]), ENNReal.toReal_ofNat,
+    ← sub_nonneg, toReal_add_inv_sub_two h0 htop]
+  positivity
+
+/-- `x + x⁻¹ = 2` exactly when `x = 1`, for `x : ℝ≥0∞`. -/
+lemma add_inv_eq_two_iff {x : ℝ≥0∞} : x + x⁻¹ = 2 ↔ x = 1 := by
+  refine ⟨fun h ↦ ?_, fun h ↦ by rw [h, inv_one, one_add_one_eq_two]⟩
+  have h0 : x ≠ 0 := by rintro rfl; simp at h
+  have htop : x ≠ ∞ := by rintro rfl; simp at h
+  -- in `ℝ`, `(x - 1) ^ 2 / x = 0`
+  have h' := toReal_add_inv_sub_two h0 htop
+  rw [h, ENNReal.toReal_ofNat, sub_self] at h'
+  have hx : x.toReal = 1 := by
+    simpa [(ENNReal.toReal_pos h0 htop).ne', sub_eq_zero] using h'.symm
+  exact (ENNReal.toReal_eq_one_iff x).mp hx
 
 /-- For `a < 1` and `m ≤ 1`, the average with weights `a` and `1 - a` of `m` and
 `(1 - a * m) / (1 - a)` is `1`: mixing a law of mean `m` with weight `a` and the Dirac mass at
