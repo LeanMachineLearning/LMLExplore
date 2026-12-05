@@ -134,8 +134,7 @@ theorem IsTestMartingale.exists_trim_piLE_eq_withDensity [∀ n, StandardBorelSp
   have hR (n : ℕ) : IsProbabilityMeasure (R n) := by
     refine ⟨?_⟩
     rw [Measure.map_apply (Preorder.measurable_frestrictLe n) MeasurableSet.univ, preimage_univ,
-      withDensity_apply _ MeasurableSet.univ, setLIntegral_univ,
-      hM.lintegral_eq (mem_singleton P) 0 n, h0]
+      withDensity_apply_univ, hM.lintegral_eq (mem_singleton P) 0 n, h0]
   -- They are consistent because `M` is a martingale.
   have hRcons (n : ℕ) : (R (n + 1)).map (Preorder.frestrictLe₂ n.le_succ) = R n := by
     ext A hA

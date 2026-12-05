@@ -15,7 +15,7 @@ public import LeanMachineLearning.SequentialLearning.Deterministic
 For an identification task, a sequence of experts `(j e, S e, g e)`, `e : ℕ`
 (`LMLExplore.Identification.IdentTask.IsExpert`), bets with the functions `g e` of the
 tables `(Σ a, Fin (S e a)) → 𝓨` of the designs `S e`. The algorithm of
-[EVR26, Note 49, Section 3; Note 55, Theorem 5] runs the experts on fresh blocks, learns which of
+[DS26, Theorem 6.10] runs the experts on fresh blocks, learns which of
 them bets best, and stops when the product of the bets on an answer is large. This file
 constructs it, for integer bounds `c e` (`|g e| ≤ c e` in the guarantees), weights `w i` of the
 answers (`∑' i, w i ≤ 1` in the guarantees) and an arm `a₀`.
@@ -92,6 +92,8 @@ project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 49, *Learning the design*, Section 3, and Note 55, *Classes that are
@@ -892,7 +894,7 @@ variable {α 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] {m𝓨 : Measur
   (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ) (hg : ∀ e, Measurable (g e)) (a₀ : α)
   (j : ℕ → ℐ) (w : ℐ → ℝ≥0∞) (δ : ℝ)
 
-/-- **The algorithm that learns the design** [EVR26, Note 49, Section 3; Note 55, Theorem 5],
+/-- **The algorithm that learns the design** [DS26, Theorem 6.10],
 at level `δ`, for the experts `(j e, S e, g e)` with integer bounds `c e`, the weights `w` of the
 answers and the arm `a₀`: the sampling rule `DesignLearning.samplingRule`, which runs the experts
 on fresh blocks and bets with the expert of largest estimate, the stopping rule

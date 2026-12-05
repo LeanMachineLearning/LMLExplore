@@ -59,6 +59,8 @@ in place of a probability measure.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -124,7 +126,7 @@ under `Q` at least, hence equal to, the smallest relative entropy
 `klInf Q (constraintNull (range g))`, when this is finite, the numeraire of the null of `n` i.i.d.
 observations under `Q ^ n` is `Q ^ n`-almost surely equal to the product
 `x ↦ ∏ k, (1 + ∑ i, π i * g i (x k))⁺` of `n` copies of the bet, for every `n`
-[EVR26, Note 11, Theorem 9; Note 20]. When every `log⁺ |g i|` is `Q`-integrable, the hypothesis
+[DS26, Corollary 4.11]. When every `log⁺ |g i|` is `Q`-integrable, the hypothesis
 says that the bet attains the supremum of the dual formula
 `klInf_constraintNull_eq_iSup_eintegral_log`. -/
 theorem numeraire_sampleNull_constraintNull_ae_eq_prod (hg : ∀ i, Measurable (g i))

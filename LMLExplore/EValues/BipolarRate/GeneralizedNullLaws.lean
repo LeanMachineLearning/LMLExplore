@@ -25,7 +25,7 @@ measurable partitions from the law of `k + 1` observations of `Q₁` to the bloc
   `d = ⨅ ν, ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`
 
 over the generalized null laws, and the infimum is attained when `S₁` is nonempty: the rate is
-the smallest divergence rate from `Q₁` to a generalized null law [EVR26, Note 43, Theorem 4]. The
+the smallest divergence rate from `Q₁` to a generalized null law [DS26, Theorem 4.16]. The
 partition formula `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map` is the other expression
 of the same theorem.
 
@@ -49,7 +49,7 @@ with `ProbabilityTheory.iidSaturation` the i.i.d. saturation of the null
   `ProbabilityTheory.exists_mem_generalizedNullLaws_bipolarRate_eq`: for a nonempty null of
   probability measures, there is a generalized null law at the bipolar rate.
 * `ProbabilityTheory.bipolarRate_eq_iInf_generalizedNullLaws`: the bipolar rate is the smallest
-  divergence rate to a generalized null law [EVR26, Note 43, Theorem 4].
+  divergence rate to a generalized null law [DS26, Theorem 4.16].
 * `ProbabilityTheory.iInf_klIntegral_countablyAdditivePart_le_bipolarRate`: for a null of
   probability measures, the infimum over the generalized null laws `ν` of
   `klIntegral Q₁ (ν 0)_c` is at most `d`.
@@ -95,12 +95,14 @@ A finite measurable partition into `m` cells, some possibly empty, is a measurab
 as in `ProbabilityTheory.partitionDivergence`. The statements and proofs are adapted from
 `EValuesResearch/Results/Saturation.lean` and `EValuesResearch/Results/SaturationAux.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, which formalize
-[EVR26, Note 43, Theorem 4 and Corollary 5], rewritten on the API of LMLExplore; the bound
+[DS26, Theorem 4.16; EVR26, Note 43, Corollary 5], rewritten on the API of LMLExplore; the bound
 `maxLogGrowth Q₁ S₁ (k + 1) ≤ H(Q₁ ^ (k + 1) | ν k)` now goes through the countably additive part,
 and the closedness of the conditions through lower semicontinuity.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -119,7 +121,7 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 /-! ### The bipolar rate is at most the divergence rate to a generalized null law -/
 
 /-- **The growth of `k + 1` observations is at most the divergence to a block of a generalized null
-law** [EVR26, Note 43, proof of Theorem 4]: for a probability measure `Q₁`, a null of measures of
+law** [DS26, proof of Theorem 4.16]: for a probability measure `Q₁`, a null of measures of
 mass at most one and a generalized null law `ν`,
 `maxLogGrowth Q₁ S₁ (k + 1) ≤ H(Q₁ ^ (k + 1) | ν k)`. -/
 theorem maxLogGrowth_le_partitionDivergence_of_mem_generalizedNullLaws (Q₁ : Measure 𝓧)
@@ -132,7 +134,7 @@ theorem maxLogGrowth_le_partitionDivergence_of_mem_generalizedNullLaws (Q₁ : M
   exact klInf_le_klIntegral (countablyAdditivePart_mem_effectiveSet_sampleNull hν k)
 
 /-- **The bipolar rate is at most the divergence rate to every generalized null law**
-[EVR26, Note 43, proof of Theorem 4]: for a probability measure `Q₁` and a null of measures of mass
+[DS26, proof of Theorem 4.16]: for a probability measure `Q₁` and a null of measures of mass
 at most one, `d ≤ ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)` for every generalized null law `ν`. -/
 theorem bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hν : ν ∈ generalizedNullLaws S₁) :
@@ -144,7 +146,7 @@ theorem bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws (
 
 /-! ### A generalized null law at the bipolar rate -/
 
-/-- **One member of the null for finitely many partitions** [EVR26, Note 43, proof of Theorem 4].
+/-- **One member of the null for finitely many partitions** [DS26, proof of Theorem 4.16].
 For a probability measure `Q₁`, a null of probability measures with a finite bipolar rate `d`,
 finitely many measurable maps `f i` of the blocks of `k i + 1` observations to finite sets and
 `δ ≠ 0`, there is a member `P` of the null whose relative entropy on the partition `f i` is at most
@@ -202,7 +204,7 @@ private lemma exists_forall_klDiv_map_le (Q₁ : Measure 𝓧) [IsProbabilityMea
     (hle.trans (hPlt.le.trans_eq ?_))
   rw [← mul_assoc, ← Nat.cast_mul, hL i hi]
 
-/-- **A generalized null law at the bipolar rate** [EVR26, Note 43, proof of Theorem 4]: for a
+/-- **A generalized null law at the bipolar rate** [DS26, proof of Theorem 4.16]: for a
 probability measure `Q₁` and a nonempty null `S₁` of probability measures, there is a generalized
 null law `ν` with `H(Q₁ ^ (k + 1) | ν k) ≤ (k + 1) d` for every `k`, with `d` the bipolar rate. -/
 theorem exists_mem_generalizedNullLaws_forall_partitionDivergence_le (Q₁ : Measure 𝓧)
@@ -263,7 +265,7 @@ theorem exists_mem_generalizedNullLaws_forall_partitionDivergence_le (Q₁ : Mea
   simp only [mem_preimage, mem_Iic, F, c] at h
   rwa [klIntegral_eq_klDiv (by simp), EReal.coe_ennreal_le_coe_ennreal_iff] at h
 
-/-- **The infimum over the generalized null laws is attained** [EVR26, Note 43, Theorem 4]: for a
+/-- **The infimum over the generalized null laws is attained** [DS26, Theorem 4.16]: for a
 probability measure `Q₁` and a nonempty null `S₁` of probability measures, there is a generalized
 null law `ν` with `d = ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`. -/
 theorem exists_mem_generalizedNullLaws_bipolarRate_eq (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
@@ -276,7 +278,7 @@ theorem exists_mem_generalizedNullLaws_bipolarRate_eq (Q₁ : Measure 𝓧) [IsP
   rw [EReal.div_le_iff_le_mul (by exact_mod_cast k.succ_pos) (EReal.natCast_ne_top _)]
   exact hle k
 
-/-- **The bipolar rate through the generalized null laws** [EVR26, Note 43, Theorem 4]: on every
+/-- **The bipolar rate through the generalized null laws** [DS26, Theorem 4.16]: on every
 measurable space, for a probability measure `Q₁` and a null `S₁` of probability measures, the
 bipolar rate is the smallest divergence rate from `Q₁` to a generalized null law,
 `d = ⨅ ν, ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`. -/

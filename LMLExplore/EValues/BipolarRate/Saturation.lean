@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import Mathlib.Data.EReal.BigOperators
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
@@ -58,7 +59,7 @@ largest e-power under a probability measure vanishes exactly on the effective nu
   finite measures, is solid, and has members of mass at most one when the null has.
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
   singletons, the saturation of a null of measures of mass at most one contains its pointwise
-  closure [EVR26, Note 43, Theorem 2].
+  closure [DS26, Theorem 4.14].
 * `ProbabilityTheory.withDensity_prod_rpow_mem_iidSaturation`: the saturation is closed under
   geometric mixtures.
 * `ProbabilityTheory.klIntegral_withDensity_prod_rpow`: `klIntegral Q` is affine along geometric
@@ -86,6 +87,8 @@ API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
@@ -105,8 +108,8 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {P R R' : Measure 𝓧} {
 
 /-- The i.i.d. saturation of a null `S₁`: the finite measures `R` on `𝓧` whose `n`-fold products
 `Measure.pi fun _ : Fin n ↦ R` are in the effective null of the `n`-sample null
-`sampleNull S₁ n`, for every `n ≥ 1` [EVR26, Note 43]: every `n`-sample e-variable for `S₁` has
-expectation at most one under `Measure.pi fun _ : Fin n ↦ R`. -/
+`sampleNull S₁ n`, for every `n ≥ 1` [DS26, Definition 4.13]: every `n`-sample e-variable for `S₁`
+has expectation at most one under `Measure.pi fun _ : Fin n ↦ R`. -/
 noncomputable def iidSaturation (S₁ : Set (Measure 𝓧)) : Set (Measure 𝓧) :=
   {R | IsFiniteMeasure R ∧
     ∀ n ≠ 0, (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S₁ n)}
@@ -144,7 +147,7 @@ theorem measure_univ_le_one_of_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, P univ
     (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ 1))
   simpa [Measure.pi_univ] using h
 
-/-- **The pointwise closure lies in the i.i.d. saturation** [EVR26, Note 43, Theorem 2]. On a
+/-- **The pointwise closure lies in the i.i.d. saturation** [DS26, Theorem 4.14]. On a
 countable space with measurable singletons, for a null `S₁` of measures of mass at most one, the
 `n`-fold products of a member `R` of the pointwise closure of `S₁` are in the effective null of the
 `n`-sample null, for every `n`. -/
@@ -245,7 +248,7 @@ theorem klIntegral_withDensity_prod_rpow (Q : Measure 𝓧) [IsFiniteMeasure Q] 
     by_cases hwi : 0 < w i
     · have := hfin i hi
       have htop : ∀ᵐ x ∂ρ, s i x < ∞ := ae_lt_top' (hs i hi) (by
-        rw [← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ]
+        rw [← withDensity_apply_univ]
         exact measure_ne_top _ _)
       filter_upwards [(hQT i hi hwi).ae_le (hs_ne i hi), hQρ.ae_le htop,
         llr_withDensity_ae_eq (hs i hi) (hQT i hi hwi)] with x h1 h2 h3 _ using ⟨h1, h2.ne, h3⟩

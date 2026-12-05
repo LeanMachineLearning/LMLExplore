@@ -89,6 +89,11 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 * `Real.neg_four_div_three_mul_sq_le_log_one_add_add_log_one_sub`:
   `-(4 / 3) x² ≤ log (1 + x) + log (1 - x)` for `|x| ≤ 1 / 2`. With the previous bound, it gives
   the expected logarithm of the two-valued variable `1 ± x`.
+* `Real.mul_max_sub_one_div_le_max_log`, `Real.max_neg_log_le_mul_max_one_sub_div`: bounds on the
+  positive and negative parts of `log (1 - t + t x)` by `t (x - 1)⁺ / (1 + t (x - 1)⁺)` and
+  `t (1 - x)⁺ / (1 - t)`, for `x ≥ 0` and `t ∈ [0, 1)`, from `1 - 1 / y ≤ log y ≤ y - 1`. As
+  `t → 0`, they compare the derivative of an expected logarithm along a segment with the
+  positive and negative parts of `x - 1`.
 * `Real.tendsto_sub_one_sub_log_atTop`, `Real.tendsto_sub_one_sub_log_nhdsGT_zero`:
   `t - 1 - log t → ∞` as `t → ∞` and as `t → 0⁺`. The divergences of the Poisson and gamma
   families are multiples of this function of a ratio of means.
@@ -104,6 +109,10 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 The two forms of [LRR25, (4.5)] are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`.
+
+`Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
+from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
 
 ## References
 
@@ -843,6 +852,40 @@ theorem neg_four_div_three_mul_sq_le_log_one_add_add_log_one_sub {x : ℝ} (hx :
     nlinarith [mul_nonneg (sq_nonneg x) (by linarith : (0 : ℝ) ≤ 1 / 3 - 4 / 3 * x ^ 2)]
   rw [← log_mul (by linarith) (by linarith), show (1 + x) * (1 - x) = 1 - x ^ 2 by ring]
   linarith [one_sub_inv_le_log_of_pos hpos]
+
+/-- The positive part of `log (1 - t + t x)` is at least `t (x - 1)⁺ / (1 + t (x - 1)⁺)`, for
+`t ≥ 0`. -/
+theorem mul_max_sub_one_div_le_max_log {t x : ℝ} (ht : 0 ≤ t) :
+    t * max (x - 1) 0 / (1 + t * max (x - 1) 0) ≤ max (log (1 - t + t * x)) 0 := by
+  rcases le_or_gt x 1 with h | h
+  · simp [max_eq_right (sub_nonpos.mpr h)]
+  rw [max_eq_left (sub_pos.mpr h).le]
+  have hy : 0 < 1 + t * (x - 1) := by positivity
+  -- `1 - 1 / y ≤ log y` for `y = 1 + t (x - 1)`
+  refine le_max_of_le_left (le_of_eq_of_le ?_ (one_sub_inv_le_log_of_pos hy) |>.trans_eq ?_)
+  · field_simp
+    ring
+  · congr 1
+    ring
+
+/-- The negative part of `log (1 - t + t x)` is at most `t (1 - x)⁺ / (1 - t)`, for `x ≥ 0` and
+`t ∈ [0, 1)`. -/
+theorem max_neg_log_le_mul_max_one_sub_div {t x : ℝ} (ht : 0 ≤ t) (hx : 0 ≤ x) (ht1 : t < 1) :
+    max (-log (1 - t + t * x)) 0 ≤ t * max (1 - x) 0 / (1 - t) := by
+  have h1t : 0 < 1 - t := by linarith
+  rcases le_or_gt 1 x with h | h
+  · rw [max_eq_right (sub_nonpos.mpr h)]
+    simp only [mul_zero, zero_div, max_le_iff, le_refl, and_true, neg_nonpos]
+    exact log_nonneg (by nlinarith)
+  rw [max_eq_left (sub_pos.mpr h).le]
+  have hy0 : 0 < 1 - t + t * x := by nlinarith
+  refine max_le ?_ (by positivity)
+  -- `-log y = log y⁻¹ ≤ y⁻¹ - 1` for `y = 1 - t + t x ≥ 1 - t`
+  have := log_le_sub_one_of_pos (inv_pos.mpr hy0)
+  rw [log_inv] at this
+  refine this.trans ?_
+  rw [inv_eq_one_div, div_sub_one hy0.ne', div_le_div_iff₀ hy0 h1t]
+  nlinarith [mul_nonneg (mul_nonneg ht (sub_pos.mpr h).le) (mul_nonneg ht hx)]
 
 /-- **The inequality [LRR25, (4.5)]**: for `t > 0`,
 `min (|log t|, (log t)²) / 9 ≤ log ((2 + t + t⁻¹) / 4)`. -/

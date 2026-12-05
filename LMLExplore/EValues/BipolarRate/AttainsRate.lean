@@ -25,10 +25,13 @@ import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EVariable
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Algebra.Order.Floor.Semifield
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
@@ -44,7 +47,7 @@ measure `Q ∈ 𝒬` (`ProbabilityTheory.AttainsBipolarRate`). No e-process for 
 faster at any alternative (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`).
 
 On any measurable space, these classes are characterized by countable families of block bets
-[EVR26, Note 55, Proposition 1]. The following are equivalent:
+[DS26, Proposition 5.2]. The following are equivalent:
 
 1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
    `𝒬`;
@@ -76,6 +79,12 @@ every probability measure `Q ∈ 𝒬`, under the i.i.d. law of `Q`, `τ α / lo
 (`ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`), so these tests are
 first-order optimal at every alternative of the class at once.
 
+Since `bipolarRate Q S₁ ≤ klInf Q S₁` (`ProbabilityTheory.bipolarRate_le_klInf`) and no e-process
+for the i.i.d. null grows faster than the bipolar rate, one e-process has `(1/n) log (E n)` tending
+to the smallest relative entropy `klInf Q S₁` from `Q` to the null at every probability measure
+`Q ∈ 𝒬` exactly when the two rates agree on `𝒬` and the bipolar rate is attained on `𝒬` [Ram26,
+Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)] → klInf Q S₁` too.
+
 ## Main definitions
 
 * `ProbabilityTheory.AttainsBipolarRate E S₁ 𝒬`: the process `E` attains the bipolar rate of the
@@ -95,6 +104,10 @@ first-order optimal at every alternative of the class at once.
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
   at each of its probability measures
   (`ProbabilityTheory.ae_tendsto_log_timeMixture_numeraire_sum_dirac_div_bipolarRate`).
+* `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae`: one e-process for the
+  i.i.d. null has `(1/n) log (E n) → klInf Q S₁` almost surely at every alternative of `𝒬`, or
+  almost surely and in expectation, exactly when `bipolarRate Q S₁ = klInf Q S₁` on `𝒬` and some
+  e-process attains the bipolar rate on `𝒬` [Ram26, Corollary 3.26].
 
 ## Implementation notes
 
@@ -132,13 +145,25 @@ probability measures only. The statements, and the proof of `2 → 3`, are adapt
 family is the mixture of block bets of `EValuesResearch/Results/UniversalTests.lean`, and here it
 is the time mixture.
 
+[Ram26, Corollary 3.26] states the last condition of
+`ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae` with a countable family of
+bets recovering the rate, which `ProbabilityTheory.exists_attainsBipolarRate_tfae` shows
+equivalent to attaining the bipolar rate.
+`ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae` and its proof are adapted from
+`Ramdas2026Complete/Ram2026/Corollary3_26.lean` (commit `14042ee`) in the paper project
+`RemyDegenne/Ramdas2026Complete`, rewritten on the API of this file.
+
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 13, *One e-process at the bipolar rate for every dominated
   alternative*, and Note 55, *Classes that are not dominated: attaining the rate and `D*` with one
   procedure*, Proposition 1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -150,7 +175,7 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- **Attaining the bipolar rate on a class** [EVR26, Note 55, Section 1]. The process `E`,
+/-- **Attaining the bipolar rate on a class** [DS26, Definition 5.1]. The process `E`,
 indexed by the time `n` and the sequence `ω` of observations, attains the bipolar rate of the null
 `S₁` on the class `𝒬` if, for every probability measure `Q ∈ 𝒬`, almost surely under the i.i.d.
 law of `Q`, `(1/n) log (E n ω)` tends to `bipolarRate Q S₁`. The notes ask it of e-processes for
@@ -245,12 +270,7 @@ private lemma le_liminf_eintegral_log_timeMixture_familyBet (Q : Measure 𝓧)
     rw [zero_add, sub_zero, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, add_div, sub_div, div_mul_eq_mul_div]
-  calc ((μ / m : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ _ := liminf_le_liminf ((eventually_ne_atTop 0).mono fun n hn ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (hle n hn))
+  exact EReal.le_liminf_div_natCast_of_le hlim ((eventually_ne_atTop 0).mono hle)
 
 /-- **Growth of the time mixture of the bets of the family, almost surely.** If the members of the
 family are integrable under the products of `Q` and the supremum of their normalized means is at
@@ -272,14 +292,13 @@ private lemma ae_tendsto_log_timeMixture_familyBet_div (hS₁ : ∀ P ∈ S₁, 
 
 /-! ### One e-process from a family of block bets -/
 
-/-- **One e-process at the bipolar rate from a family of block bets** [EVR26, Note 55,
-Proposition 1, last sentence; Note 13]. Let `S₁` be a null of probability measures on any
-measurable space, and `g i` functions of blocks of `len i` observations, with `exp (g i)` an
-e-variable for the `len i`-sample null, such that for every probability measure `Q` of a class
-`𝒬`, each `g i` is integrable under `Q ^ len i` and
-`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
-null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, such
-that:
+/-- **One e-process at the bipolar rate from a family of block bets** [DS26, Proposition 5.2, last
+sentence; Theorem 5.7]. Let `S₁` be a null of probability measures on any measurable space, and
+`g i` functions of blocks of `len i` observations, with `exp (g i)` an e-variable for the
+`len i`-sample null, such that for every probability measure `Q` of a class `𝒬`, each `g i` is
+integrable under `Q ^ len i` and `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one
+e-process `E` for the i.i.d. null, in the filtration `Filtration.piLT` of the observations and
+nondecreasing in time, such that:
 
 * its supremum `⨆ n, E n` over time is an e-variable for the i.i.d. null;
 * `E` attains the bipolar rate on `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
@@ -360,15 +379,6 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
         (Set.Ici (L + ((i + 1) * Real.log 2 +
           (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
   set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
-  set N := hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-    (Set.Ici (L + A)) 0 ω with hN
-  rcases eq_or_ne N ⊤ with hNt | hNt
-  · rw [ENat.toENNReal_eq_top.2 hNt,
-      ENNReal.mul_top (by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hlen))]
-    exact le_top
-  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hNt
-  have hmem := hittingAfter_mem_set_of_ne_top hNt
-  rw [← hN, hk, Set.mem_Ici, WithTop.untopA_natCast] at hmem
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
@@ -376,6 +386,9 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
     have h3 := Real.one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
     rw [inv_div] at h3
     linarith
+  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
+    fun k hmem ↦ ?_
+  rw [Set.mem_Ici] at hmem
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
   have hk1 : 1 ≤ k := by
     rcases Nat.eq_zero_or_pos k with rfl | hk0
@@ -387,23 +400,12 @@ private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
     linarith
   -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
-  have hle : hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω ≤
-      (k * len i : ℕ) := by
-    refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
-    rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
-    refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
-      (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
-    rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
-    linarith [log_natCast_mul_add_one_le hlen hδ hk1]
-  calc ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
-  _ ≤ ENat.toENNReal ((k * len i : ℕ) : ℕ∞) := ENat.toENNReal_le.2 hle
-  _ = len i * ENat.toENNReal N := by
-    have h2 : ENat.toENNReal N = k := by
-      rw [hk]
-      exact ENat.toENNReal_coe k
-    rw [h2, ENat.toENNReal_coe]
-    push_cast
-    ring
+  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
+  refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
+    (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
+  rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
+  linarith [log_natCast_mul_add_one_le hlen hδ hk1]
 
 /-- **The expected time of the tests, from one member of the family.** Let `g i` be a measurable
 member of the family on `len i ≥ 1` observations, integrable under `Q₁ ^ len i`, with
@@ -485,17 +487,17 @@ private lemma limsup_lintegral_hittingAfter_timeMixture_familyBet_div_log_le (Q�
     rw [div_le_iff₀ ha0, inv_mul_eq_div, le_div_iff₀ hc]
     linarith
 
-/-- **One test for every alternative of a class** [EVR26, Note 55, Proposition 1, last sentence;
-Note 13]. Let `S₁` be a null of probability measures on any measurable space, and `g i` functions
-of blocks of `len i` observations, with `exp (g i)` an e-variable for the `len i`-sample null,
-such that for every probability measure `Q` of a class `𝒬`, each `g i` is integrable under
-`Q ^ len i` and `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E`
-for the i.i.d. null, in the filtration `Filtration.piLT` of the observations and nondecreasing in
-time, whose tests are at the rate of every alternative of `𝒬`: for every probability measure
-`Q ∈ 𝒬`, under the i.i.d. law of `Q`, the first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at
-which `E` reaches `α⁻¹` has `τ α / log (1/α)` tending to `1 / bipolarRate Q S₁` as `α → 0`, almost
-surely and in expectation. The limits are in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, so they
-hold also where the bipolar rate is `0` or `∞`.
+/-- **One test for every alternative of a class** [DS26, Proposition 5.2, last sentence]. Let `S₁`
+be a null of probability measures on any measurable space, and `g i` functions of blocks of `len i`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that for every
+probability measure `Q` of a class `𝒬`, each `g i` is integrable under `Q ^ len i` and
+`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
+null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, whose tests
+are at the rate of every alternative of `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
+law of `Q`, the first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at which `E` reaches `α⁻¹` has
+`τ α / log (1/α)` tending to `1 / bipolarRate Q S₁` as `α → 0`, almost surely and in expectation.
+The limits are in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, so they hold also where the bipolar rate
+is `0` or `∞`.
 
 As the hitting times of an e-process, the `τ α` are sequential tests of level `α`
 (`ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter`), and no sequential test of level
@@ -746,7 +748,7 @@ private lemma bipolarRate_le_iSup_integral_truncBet_div (Q : Measure 𝓧) [IsPr
 
 /-! ### The classes on which the rate is attained -/
 
-/-- **The classes on which one e-process attains the rate** [EVR26, Note 55, Proposition 1]. Let
+/-- **The classes on which one e-process attains the rate** [DS26, Proposition 5.2]. Let
 `S₁` be a null of probability measures on any measurable space and `𝒬` a class of alternatives.
 The following are equivalent:
 
@@ -839,5 +841,69 @@ theorem exists_isEProcess_attainsBipolarRate_of_countable
     ⟨fun Q hQ h𝒬Q ↦ ?_⟩⟩
   obtain ⟨j, rfl⟩ : Q ∈ Set.range f := hf ▸ ⟨h𝒬Q, hQ⟩
   exact ae_tendsto_log_timeMixture_numeraire_sum_dirac_div_bipolarRate hS₁ f j
+
+/-! ### Attaining the smallest relative entropy to the null -/
+
+/-- **One e-process attains the smallest relative entropy to the null** [Ram26, Corollary 3.26].
+For a null `S₁` of probability measures on any measurable space and a class `𝒬` of measures, the
+following are equivalent:
+
+1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT` of the observations,
+   has `(1/n) log (E n)` tending to `klInf Q S₁` almost surely under the i.i.d. law of every
+   probability measure `Q ∈ 𝒬`;
+2. some such e-process has `(1/n) log (E n)` tending to `klInf Q S₁` almost surely and
+   `(1/n) 𝔼[log (E n)]` tending to `klInf Q S₁`, under the i.i.d. law of every probability
+   measure `Q ∈ 𝒬`;
+3. `bipolarRate Q S₁ = klInf Q S₁` for every probability measure `Q ∈ 𝒬`, and some e-process for
+   the i.i.d. null, in the filtration `Filtration.piLT`, attains the bipolar rate on `𝒬`.
+
+[Ram26, Corollary 3.26] is `2 ↔ 3`, with the attainment of the bipolar rate in the form of a
+countable family of bets recovering the rate, one of the equivalent conditions of
+`ProbabilityTheory.exists_attainsBipolarRate_tfae`. -/
+theorem exists_isEProcess_ae_tendsto_log_div_klInf_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (𝒬 : Set (Measure 𝓧)) :
+    List.TFAE [
+      ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+            Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop (𝓝 (klInf Q S₁)),
+      ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          (∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+            Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop (𝓝 (klInf Q S₁))) ∧
+          Tendsto (fun n : ℕ ↦
+              (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
+            atTop (𝓝 (klInf Q S₁)),
+      (∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → bipolarRate Q S₁ = klInf Q S₁) ∧
+        ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+          IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+            AttainsBipolarRate E S₁ 𝒬] := by
+  tfae_have 2 → 1 := fun ⟨E, hE, h⟩ ↦ ⟨E, hE, fun Q _ hQ ↦ (h Q hQ).1⟩
+  tfae_have 1 → 3 := by
+    rintro ⟨E, hE, h⟩
+    -- the e-process grows at most at the bipolar rate, so `klInf Q S₁ ≤ bipolarRate Q S₁`
+    have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
+        bipolarRate Q S₁ = klInf Q S₁ := by
+      refine le_antisymm (bipolarRate_le_klInf Q hS₁) ?_
+      obtain ⟨ω, hω, hle⟩ := ((h Q hQ).and (hE.ae_limsup_log_div_le_bipolarRate Q hS₁)).exists
+      exact hω.limsup_eq.ge.trans hle
+    refine ⟨hrate, E, hE, ⟨fun Q _ hQ ↦ ?_⟩⟩
+    rw [hrate Q hQ]
+    exact h Q hQ
+  tfae_have 3 → 2 := by
+    rintro ⟨hrate, hatt⟩
+    -- a family of block bets at the rate, and the e-process at the rate in both senses built from
+    -- it
+    obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ :=
+      ((exists_attainsBipolarRate_tfae hS₁ 𝒬).out 1 3).1 hatt
+    choose C hC using hgb
+    obtain ⟨E, hE, -, -, hatt', hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ hge
+      (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _) fun Q _ hQ ↦ (hsup Q hQ).ge
+    refine ⟨E, hE, fun Q _ hQ ↦ ?_⟩
+    rw [← hrate Q hQ]
+    exact ⟨hatt'.ae_tendsto Q hQ, hexp Q hQ⟩
+  tfae_finish
 
 end ProbabilityTheory

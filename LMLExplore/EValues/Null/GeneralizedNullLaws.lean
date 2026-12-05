@@ -80,7 +80,7 @@ For a null of probability measures:
 * `ProbabilityTheory.partitionDivergence_add_le_of_mem_generalizedNullLaws`,
   `ProbabilityTheory.tendsto_partitionDivergence_div_of_mem_generalizedNullLaws`: for a null of
   probability measures, the divergence to a generalized null law is superadditive in the number
-  of observations, and the divergence rate is a limit [EVR26, Note 43, Theorem 4, last sentence].
+  of observations, and the divergence rate is a limit [DS26, Theorem 4.16, last sentence].
 
 ## Implementation notes
 
@@ -105,12 +105,14 @@ is the sum (`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma
 
 The statements and proofs are adapted from `EValuesResearch/Results/Saturation.lean` and
 `EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`, which formalize [EVR26, Note 43, Section 3 and Theorem 4],
+`RemyDegenne/evalues_research`, which formalize [DS26, Definition 4.15, Theorem 4.16],
 rewritten on the API of LMLExplore; the symmetry, the consistency and the lower semicontinuity are
 proved here.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -143,7 +145,7 @@ theorem blockLaws_apply (P : Measure 𝓧) (k : ℕ) (A : Set (Fin (k + 1) → �
 /-- The **generalized null laws** of a null `S₁`: the closure of the laws of the blocks
 `blockLaws P` of the members `P` of `S₁`, for the convergence on every set of every block, that is,
 for the product topology on the families of set functions
-`(k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞` [EVR26, Note 43, Section 3]. -/
+`(k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞` [DS26, Definition 4.15]. -/
 noncomputable def generalizedNullLaws (S₁ : Set (Measure 𝓧)) :
     Set ((k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞) :=
   closure (blockLaws '' S₁)
@@ -438,7 +440,7 @@ private lemma klIntegral_finPartitionProd (Q₁ : Measure 𝓧) [IsProbabilityMe
     fun _ _ ↦ .of_discrete⟩, klDiv_prod_two, EReal.coe_ennreal_add]
 
 /-- **The divergence to a generalized null law is superadditive** in the number of observations
-[EVR26, Note 43, Theorem 4, last sentence]: for a probability measure `Q₁`, a null of probability
+[DS26, Theorem 4.16, last sentence]: for a probability measure `Q₁`, a null of probability
 measures and a generalized null law `ν`,
 `H(Q₁ ^ (j + 1) | ν j) + H(Q₁ ^ (k + 1) | ν k) ≤ H(Q₁ ^ (j + 1 + k + 1) | ν (j + 1 + k))`. -/
 theorem partitionDivergence_add_le_of_mem_generalizedNullLaws (Q₁ : Measure 𝓧)
@@ -457,10 +459,10 @@ theorem partitionDivergence_add_le_of_mem_generalizedNullLaws (Q₁ : Measure �
     -- `Fin (j + 1 + k + 1)` is `Fin (j + 1 + (k + 1))` by definition of the addition
     _ ≤ _ := klIntegral_le_partitionDivergence _ (measurable_finPartitionProd hf₁ hf₂)
 
-/-- **The divergence rate to a generalized null law is a limit** [EVR26, Note 43, Theorem 4, last
-sentence]: for a probability measure `Q₁`, a null of probability measures and a generalized null
-law `ν`, `H(Q₁ ^ (k + 1) | ν k) / (k + 1)` tends to its supremum over `k`. -/
-theorem tendsto_partitionDivergence_div_of_mem_generalizedNullLaws (Q₁ : Measure 𝓧)
+/-- **The divergence rate to a generalized null law is a limit** [DS26, Theorem 4.16, last
+sentence]: for a probability measure `Q₁`, a null of probability measures and a generalized null law
+`ν`, `H(Q₁ ^ (k + 1) | ν k) / (k + 1)` tends to its supremum over `k`. -/ theorem
+tendsto_partitionDivergence_div_of_mem_generalizedNullLaws (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hν : ν ∈ generalizedNullLaws S₁) :
     Tendsto (fun k : ℕ ↦ partitionDivergence (Measure.pi fun _ : Fin (k + 1) ↦ Q₁) (ν k) /

@@ -34,6 +34,9 @@ the same e-variables and the same effective null.
 * `ProbabilityTheory.comp_mem_effectiveSet`: the effective null contains every mixture `κ ∘ₘ π` of
   members of the effective null over a measure `π` of mass at most `1`, in particular every
   mixture of members of `S` over a probability measure (with Statlib's `subset_effectiveSet`).
+* `ProbabilityTheory.comp_mem_effectiveSet_image`: for a kernel `κ` and a set `Θ₀` of parameters,
+  the effective null of `κ '' Θ₀` contains the Bayes mixtures `κ ∘ₘ W` over the measures `W` of
+  mass at most `1` that vanish off `Θ₀`.
 * `ProbabilityTheory.convex_effectiveSet`, `ProbabilityTheory.convexHull_subset_effectiveSet`: the
   effective null is convex and contains the convex hull of `S`.
 * `ProbabilityTheory.isSigmaConvex_effectiveSet`: the effective null contains the countable
@@ -67,6 +70,10 @@ The direction of `maxEPower_eq_zero_iff_mem_effectiveSet` from the vanishing to 
 stated, in its contrapositive form and with another proof, in
 `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`; the proof here goes through the reverse information projection.
+
+`ProbabilityTheory.comp_mem_effectiveSet_image` is adapted from
+`Grunwald2024Safe/ForLMLExplore/EValues/EffectiveSet/BayesMixture.lean` in the paper project
+`RemyDegenne/Grunwald2024Safe` at commit `f7623a6`.
 
 ## References
 
@@ -104,6 +111,15 @@ theorem comp_mem_effectiveSet {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Meas
   calc ∫⁻ θ, ∫⁻ ω, X ω ∂κ θ ∂π
   _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ hθ X hX)
   _ ≤ 1 := by simpa using hπ
+
+/-- A Bayes mixture `κ ∘ₘ W` of the null `κ '' Θ₀`, over a measure `W` of mass at most `1` that
+vanishes off `Θ₀`, belongs to the effective null of `κ '' Θ₀`. -/
+theorem comp_mem_effectiveSet_image {Θ : Type*} {mΘ : MeasurableSpace Θ} {κ : Kernel Θ Ω}
+    {Θ₀ : Set Θ} {W : Measure Θ} (hW : W univ ≤ 1) (hWΘ₀ : W Θ₀ᶜ = 0) :
+    κ ∘ₘ W ∈ effectiveSet (κ '' Θ₀) := by
+  refine comp_mem_effectiveSet hW ?_
+  filter_upwards [measure_eq_zero_iff_ae_notMem.mp hWΘ₀] with θ hθ
+  exact subset_effectiveSet (mem_image_of_mem κ (not_notMem.mp hθ))
 
 /-- The effective null is convex, as every polar is. -/
 theorem convex_effectiveSet : Convex ℝ≥0∞ (effectiveSet S) := by

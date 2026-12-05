@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Convex.Basic
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Measure.Sum
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
+public import Mathlib.Probability.Kernel.Composition.MeasureComp
 
 /-!
 # σ-convex sets of measures
@@ -35,6 +36,11 @@ hypothesis is σ-convex.
 * `MeasureTheory.convexHull_subset_sigmaConvexHull`: the finite mixtures are countable mixtures.
 * `MeasureTheory.isProbabilityMeasure_of_mem_sigmaConvexHull`: the countable mixtures of
   probability measures are probability measures.
+* `MeasureTheory.isSigmaConvex_setOf_isProbabilityMeasure_measure_eq_zero`: the probability
+  measures that vanish on a given set form a σ-convex set.
+* `MeasureTheory.IsSigmaConvex.image_comp`: the image of a σ-convex set of measures under the
+  composition `κ ∘ₘ ·` with a kernel is σ-convex. With the previous statement, the Bayes mixtures
+  `κ ∘ₘ W` of a kernel over the priors `W` on a set of parameters form a σ-convex set.
 
 ## References
 
@@ -45,7 +51,7 @@ hypothesis is σ-convex.
 public section
 
 open Set
-open scoped ENNReal
+open scoped ENNReal ProbabilityTheory
 
 namespace MeasureTheory
 
@@ -148,5 +154,25 @@ theorem isProbabilityMeasure_of_mem_sigmaConvexHull {𝒞 : Set (Measure Ω)}
   constructor
   rw [Measure.sum_apply _ MeasurableSet.univ]
   simp [fun i ↦ (h𝒞 _ (hQs i)).measure_univ, hw]
+
+/-! ### Probability measures that vanish on a set, and Bayes mixtures -/
+
+/-- The probability measures that vanish on a set `s` form a σ-convex set. -/
+theorem isSigmaConvex_setOf_isProbabilityMeasure_measure_eq_zero (s : Set Ω) :
+    IsSigmaConvex {W : Measure Ω | IsProbabilityMeasure W ∧ W s = 0} := by
+  intro w Ws hw hWs
+  refine ⟨⟨?_⟩, ?_⟩
+  · simp [(hWs _).1.measure_univ, hw]
+  · simp [Measure.sum_apply_of_countable, (hWs _).2]
+
+/-- The image of a σ-convex set of measures under the composition `κ ∘ₘ ·` with a kernel is
+σ-convex: the composition commutes with countable sums and with scalar multiplication. -/
+theorem IsSigmaConvex.image_comp {Θ : Type*} {mΘ : MeasurableSpace Θ} {𝒲 : Set (Measure Θ)}
+    (h𝒲 : IsSigmaConvex 𝒲) (κ : ProbabilityTheory.Kernel Θ Ω) :
+    IsSigmaConvex ((fun W ↦ κ ∘ₘ W) '' 𝒲) := by
+  intro w Qs hw hQs
+  choose Ws hWs hQs_eq using hQs
+  refine ⟨Measure.sum fun n ↦ w n • Ws n, h𝒲.sum_smul_mem hw hWs, ?_⟩
+  simp only [Measure.bind_sum _ _ κ.aemeasurable, Measure.comp_smul, hQs_eq]
 
 end MeasureTheory

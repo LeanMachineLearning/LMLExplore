@@ -49,6 +49,8 @@ LMLExplore. The source states them for the law `Q {x} = 2 ^ (-(x + 1))` only, wi
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
@@ -105,7 +107,7 @@ theorem pointwiseClosure_cond_dirac_mixtures (Q : Measure ℕ) [IsProbabilityMea
   pointwiseClosure_range_of_tendsto tendsto_cond_dirac_mixtures_singleton
 
 /-- **The bipolar rate is the divergence to the limit that lost half of its mass**
-[EVR26, Note 43, Example 3]. If `Q` is a probability measure on `ℕ` that charges every point, the
+[DS26, Example 6.16]. If `Q` is a probability measure on `ℕ` that charges every point, the
 bipolar rate of `Q` against the null of the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`, which is
 `log 2` (`bipolarRate_cond_dirac_mixtures`), is the divergence `klIntegral Q (Q / 2)` from `Q` to
 the member `Q / 2` of the pointwise closure of the null. -/

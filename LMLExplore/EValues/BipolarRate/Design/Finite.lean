@@ -26,7 +26,7 @@ over the probability vectors `w` (`ProbabilityTheory.designRate_le_iSup_weighted
 which is the inverse `1 / T*` of the characteristic time of [GK16] when `Λ` is the set of the
 alternatives to the single correct answer of a model of an identification task
 (`LMLExplore.Identification.IdentTask.designRate_eq_inv_charTime_of_finite`). On a finite
-alphabet the two constants are equal [EVR26, Note 41, Proposition 5], and the growth
+alphabet the two constants are equal [DS26, Proposition 6.14], and the growth
 `designGrowth μ Λ x` of the designs proportional to `x : α → ℝ≥0` is the entropy bound
 `Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`)
 [EVR26, Note 41, Section 6].
@@ -61,6 +61,8 @@ used. The statements and proofs are adapted from
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
@@ -80,7 +82,7 @@ variable {α 𝓧 : Type*} [Fintype α] {m𝓧 : MeasurableSpace 𝓧} {Λ : Set
 /-- **The bipolar rate of the tables of a design on a finite alphabet.** On a finite type, with
 any σ-algebra, the bipolar rate of the tables of the design `r` against the tables of the
 instances of `Λ` is `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
-[EVR26, Note 41, Proposition 5]. -/
+[DS26, Proposition 6.14]. -/
 theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     (r : α → ℕ) :
@@ -100,7 +102,7 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ 
 /-- **The rate of the designs on a finite alphabet is the entropy constant.** On a finite type,
 with any σ-algebra, the rate of the designs of an instance `μ` against any set `Λ` of instances is
 `⨆ w ∈ Δ, Ψ_w(μ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the probability
-vectors `w`, with `0 * ∞ = 0` [EVR26, Note 41, Proposition 5]. With `Λ` the alternatives to the
+vectors `w`, with `0 * ∞ = 0` [DS26, Proposition 6.14]. With `Λ` the alternatives to the
 single correct answer of a model of an identification task, this is `D* = 1 / T*` [GK16]
 (`LMLExplore.Identification.IdentTask.designRate_eq_inv_charTime_of_finite`). -/
 theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
@@ -114,7 +116,7 @@ theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Me
 /-- **The growth of the designs on a finite alphabet is the entropy bound.** On a finite type,
 with any σ-algebra, the growth of the designs proportional to `x : α → ℝ≥0` is
 `designGrowth μ Λ x = Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
-[EVR26, Note 41, Section 6]. -/
+[DS26, Proposition 6.14]. -/
 theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     (x : α → ℝ≥0) :
