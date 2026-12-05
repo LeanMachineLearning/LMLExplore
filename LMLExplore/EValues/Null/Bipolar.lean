@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.MeasureTheory.Function.SolidConvexHull
 public import Mathlib.MeasureTheory.Measure.WithDensityFinite
+import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # The bipolar theorem on the side of functions
@@ -121,7 +122,7 @@ theorem mem_closedSolidConvexHull_of_isEVar [SFinite μ] (hne : 𝓔.Nonempty)
       (toFinite_absolutelyContinuous μ)⟩
     · rw [hν_eq E (h𝓔 E hE)]
       exact hD E (subset_closedSolidConvexHull hE) (h𝓔 E hE)
-    · rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+    · rw [withDensity_apply_univ]
       exact hg_top.lt_top
   exact (hXg.trans_eq (hν_eq X hX.measurable).symm).not_ge (hX.lintegral_le_one hν)
 

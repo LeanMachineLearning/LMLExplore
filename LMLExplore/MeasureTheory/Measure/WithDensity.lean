@@ -41,6 +41,8 @@ formula, where the normalizing constant is the marginal density of the data).
   density `X⁻¹` is integrating `Y / X`.
 * `MeasureTheory.lintegral_withDensity_comm`: integrating `f` against the measure of density `g`
   is integrating `g` against the measure of density `f`.
+* `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
+  integral of `f`.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
@@ -152,6 +154,10 @@ theorem lintegral_withDensity_comm (hf : AEMeasurable f μ) (hg : AEMeasurable g
     ∫⁻ ω, f ω ∂(μ.withDensity g) = ∫⁻ ω, g ω ∂(μ.withDensity f) := by
   rw [lintegral_withDensity_eq_lintegral_mul₀ hg hf, lintegral_withDensity_eq_lintegral_mul₀ hf hg,
     mul_comm]
+
+/-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
+theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
+  rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
 
 /-- For a density `f` finite `μ`-almost everywhere, the measure of density `(f / g)⁻¹` with respect
 to `μ.withDensity f` is the measure of density `g` on the support of `f`, and `0` elsewhere, with
