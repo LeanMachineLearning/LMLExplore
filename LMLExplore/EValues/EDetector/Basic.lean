@@ -49,6 +49,7 @@ infinity, and the alarm time at `α⁻¹` is such a stopping time.
 * `ProbabilityTheory.IsEProcessFrom E j ℱ S`: `E` is an e-process from time `j`.
 * `ProbabilityTheory.shiryaevRoberts Λ`, `ProbabilityTheory.cusum Λ`: the Shiryaev–Roberts and
   CUSUM processes of a family `Λ` of processes indexed by their starting times.
+* `ProbabilityTheory.calibrateDetector ρ M`: the process `n ↦ (1 - ρ) M n + ρ n`.
 
 ## Main statements
 
@@ -58,9 +59,12 @@ infinity, and the alarm time at `α⁻¹` is such a stopping time.
   `ProbabilityTheory.IsEDetector.inv_le_lintegral_hittingAfter`: the first time an e-detector
   reaches `α⁻¹` has expectation at least `α⁻¹` under every pre-change probability measure
   [SRR24, Theorem 2.4].
-* `ProbabilityTheory.convex_isEDetector`: the e-detectors for a null form a convex set, the case
-  of finite mixtures of [SRR24, Proposition 2.3].
+* `ProbabilityTheory.convex_isEDetector`, `ProbabilityTheory.isEDetector_tsum_mul`: the
+  e-detectors for a null form a convex set, and countable mixtures of e-detectors are e-detectors
+  [SRR24, Proposition 2.3].
 * `ProbabilityTheory.IsEProcessFrom.isEProcess`: an e-process from time `0` is an e-process.
+* `ProbabilityTheory.IsEProcessFrom.extend`: an e-process from time `0` for the filtration
+  sampled at the block ends `t k`, set to `0` off the block ends, is an e-process from time `t 0`.
 * `ProbabilityTheory.IsENNSupermartingale.isEProcessFrom`,
   `ProbabilityTheory.isEProcessFrom_prod_Ico`: a supermartingale under every member of the null
   whose value at time `j` is a conditional e-variable given `ℱ j` is an e-process from time `j`;
@@ -70,6 +74,12 @@ infinity, and the alarm time at `α⁻¹` is such a stopping time.
   [SRR24, Definition 2.6].
 * `ProbabilityTheory.shiryaevRoberts_prod_Ico_succ`, `ProbabilityTheory.cusum_prod_Ico_succ`: the
   recursions of the Shiryaev–Roberts and CUSUM processes of products.
+* `ProbabilityTheory.isEDetector_natCast`, `ProbabilityTheory.IsEDetector.calibrateDetector`: the
+  clock `n ↦ n` is an e-detector, and so is the calibrated process `(1 - ρ) M n + ρ n` of an
+  e-detector `M`, for `ρ ≤ 1` [Ram26, Remark 4.13].
+* `ProbabilityTheory.hittingAfter_calibrateDetector_le_of_le_mul`: the first time from `n` on at
+  which the calibrated process reaches a level `c` is at most every time `t ≥ n` with `c ≤ ρ t`
+  [Ram26, Remark 4.13].
 
 ## Implementation notes
 
@@ -79,11 +89,19 @@ most `1` given `ℱ j` at every stopping time. Only its values from time `j` on 
 Shiryaev–Roberts and CUSUM processes, so `ProbabilityTheory.IsEProcessFrom` constrains only the
 stopping times `τ ≥ j`, and its value at time `j` need not be `1`.
 
+The calibration of an e-detector by the deterministic clock `n ↦ n` is the one of [Ram26,
+Remark 4.13]; the proof of [Ram26, Theorem 4.6] calibrates by an exponential clock, which needs an
+auxiliary randomization. The clock and the calibrated process are adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `9770e47`.
+
 ## References
 
 * [SRR24] J. Shin, A. Ramdas and A. Rinaldo, *E-detectors: a nonparametric framework for
   sequential change detection*, New England J. Statist. Data Sci. 2 (2024), arXiv:2203.03532v4,
   §2.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -219,6 +237,31 @@ theorem convex_isEDetector (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) :
         exacts [hM.lintegral_le τ hτ hτ_top P hP, hN.lintegral_le τ hτ hτ_top P hP]
     _ = ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by rw [← add_mul, hab, one_mul]
 
+/-- **Countable mixtures of e-detectors** [SRR24, Proposition 2.3]. For e-detectors `M i`, `i` in a
+countable type, and weights `w i` with `∑' i, w i ≤ 1`, the mixture `n ↦ ∑' i, w i * M i n` is an
+e-detector. -/
+theorem isEDetector_tsum_mul {ι : Type*} [Countable ι] {M : ι → ℕ → Ω → ℝ≥0∞}
+    (hM : ∀ i, IsEDetector (M i) ℱ S) {w : ι → ℝ≥0∞} (hw : ∑' i, w i ≤ 1) :
+    IsEDetector (fun n ω ↦ ∑' i, w i * M i n ω) ℱ S := by
+  -- `Measurable.tsum` takes the σ-algebra as an anonymous instance, so `ℱ n` is installed as one
+  refine ⟨fun n ↦ letI := ℱ n; Measurable.tsum fun i ↦ ((hM i).adapted n).const_mul (w i),
+    fun τ hτ hτ_top P hP ↦ ?_⟩
+  have hMτ (i : ι) : Measurable (stoppedValue (M i) τ) :=
+    measurable_stoppedValue_of_countable (hM i).measurable hτ.measurable'
+  -- the mixture at `τ` is the mixture of the values at `τ`, by definition of `stoppedValue`
+  have h_eq : stoppedValue (fun n ω ↦ ∑' i, w i * M i n ω) τ =
+      fun ω ↦ ∑' i, w i * stoppedValue (M i) τ ω := rfl
+  calc ∫⁻ ω, stoppedValue (fun n ω ↦ ∑' i, w i * M i n ω) τ ω ∂P
+      = ∑' i, w i * ∫⁻ ω, stoppedValue (M i) τ ω ∂P := by
+        rw [h_eq, lintegral_tsum fun i ↦ ((hMτ i).const_mul (w i)).aemeasurable]
+        exact tsum_congr fun i ↦ lintegral_const_mul _ (hMτ i)
+    _ ≤ ∑' i, w i * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := tsum_le_tsum fun i ↦
+        mul_le_mul_of_nonneg_left ((hM i).lintegral_le τ hτ hτ_top P hP) zero_le
+    _ = (∑' i, w i) * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := ENNReal.tsum_mul_right
+    _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
+        calc _ ≤ 1 * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by gcongr
+          _ = _ := one_mul _
+
 /-! ### E-processes from a time -/
 
 /-- `E : ℕ → Ω → ℝ≥0∞` is an **e-process from time `j`** for the null `S` and the filtration `ℱ`:
@@ -278,6 +321,22 @@ theorem isEProcess (hS : ∀ P ∈ S, P univ ≤ 1) (hE : IsEProcessFrom E 0 ℱ
     simpa using (hE.setLIntegral_le hτ
       (fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)) hP MeasurableSet.univ
       fun ω _ ↦ by simp).trans (hS P hP)
+
+/-- **Lifting a blockwise e-process from time `0`.** For a strictly increasing sequence `t` of
+block ends and an e-process `E` from time `0` for the reduced filtration `ℱ.comp ht.monotone`,
+whose time `k` is `ℱ (t k)`, the lifted process `Function.extend t E 0`, equal to `E k` at the time
+`t k` and to `0` at every other time, is an e-process from time `t 0` for `ℱ`. -/
+theorem extend {t : ℕ → ℕ} (ht : StrictMono t) (hE : IsEProcessFrom E 0 (ℱ.comp ht.monotone) S) :
+    IsEProcessFrom (Function.extend t E 0) (t 0) ℱ S := by
+  have hadapted : Adapted ℱ (Function.extend t E 0) := hE.adapted.extend ht
+  refine ⟨hadapted, fun τ hτ hτ_top _ ↦ ?_⟩
+  -- the index `κ ≤ τ` of the first block end after `τ`
+  obtain ⟨κ, hκ, hκτ, hle⟩ := hτ.exists_isStoppingTime_comp_stoppedValue_extend_le ht hτ_top
+  have h := hE.isCondEVar_stoppedValue κ hκ (fun ω ↦ ne_top_of_le_ne_top (hτ_top ω) (hκτ ω))
+    fun ω ↦ by simp
+  rw [Filtration.comp_apply] at h
+  exact h.mono_ae (measurable_stoppedValue_of_countable (fun _ ↦ hadapted.measurable)
+    hτ.measurable') (.of_forall (hle E))
 
 end IsEProcessFrom
 
@@ -424,5 +483,46 @@ theorem cusum_prod_Ico_succ (F : ℕ → Ω → ℝ≥0∞) (n : ℕ) (ω : Ω) 
     Finset.prod_singleton, max_mul, one_mul, Finset.sup_mul₀, max_comm]
   congr 1
   exact Finset.sup_congr rfl fun j hj ↦ Finset.prod_Ico_succ_top (Finset.mem_range.1 hj).le _
+
+/-! ### The clock and its calibration -/
+
+/-- **The clock is an e-detector**: the process `n ↦ n` is equal to `τ` at every stopping time `τ`
+that is finite everywhere. -/
+theorem isEDetector_natCast : IsEDetector (fun n _ ↦ (n : ℝ≥0∞)) ℱ S := by
+  refine ⟨fun _ ↦ measurable_const, fun τ _ hτ_top P _ ↦ le_of_eq (lintegral_congr fun ω ↦ ?_)⟩
+  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1 (hτ_top ω)
+  simp only [stoppedValue, ← hk, ENat.some_eq_natCast, WithTop.untopA_natCast]
+  exact (ENat.toENNReal_coe k).symm
+
+/-- **The calibrated process** of a process `M` [Ram26, Remark 4.13]: the mixture
+`n ↦ (1 - ρ) M n + ρ n` of `M` with the clock `n ↦ n`. -/
+noncomputable def calibrateDetector (ρ : ℝ≥0∞) (M : ℕ → Ω → ℝ≥0∞) (n : ℕ) (ω : Ω) : ℝ≥0∞ :=
+  (1 - ρ) * M n ω + ρ * n
+
+/-- The value of the calibrated process. -/
+@[simp]
+theorem calibrateDetector_apply (ρ : ℝ≥0∞) (M : ℕ → Ω → ℝ≥0∞) (n : ℕ) (ω : Ω) :
+    calibrateDetector ρ M n ω = (1 - ρ) * M n ω + ρ * n :=
+  (rfl)
+
+/-- **The calibrated e-detector** [Ram26, Remark 4.13]: for `ρ ≤ 1`, the calibrated process
+`n ↦ (1 - ρ) M n + ρ n` of an e-detector `M` is an e-detector. -/
+theorem IsEDetector.calibrateDetector (hM : IsEDetector M ℱ S) {ρ : ℝ≥0∞} (hρ : ρ ≤ 1) :
+    IsEDetector (calibrateDetector ρ M) ℱ S := by
+  have h_eq : ProbabilityTheory.calibrateDetector ρ M =
+      (1 - ρ) • M + ρ • fun (n : ℕ) (_ : Ω) ↦ (n : ℝ≥0∞) := by
+    ext n ω
+    simp
+  rw [h_eq]
+  exact convex_isEDetector ℱ S hM isEDetector_natCast zero_le zero_le (tsub_add_cancel_of_le hρ)
+
+/-- **The clock bounds the alarm time** [Ram26, Remark 4.13]: the first time from `n` on at which
+the calibrated process reaches `c` is at most every time `t ≥ n` with `c ≤ ρ t`. -/
+theorem hittingAfter_calibrateDetector_le_of_le_mul {ρ c : ℝ≥0∞} {n t : ℕ} (hnt : n ≤ t)
+    (hct : c ≤ ρ * t) (ω : Ω) :
+    hittingAfter (calibrateDetector ρ M) (Ici c) n ω ≤ t :=
+  hittingAfter_le_of_mem hnt (by
+    rw [Set.mem_Ici, calibrateDetector_apply]
+    exact hct.trans le_add_self)
 
 end ProbabilityTheory
