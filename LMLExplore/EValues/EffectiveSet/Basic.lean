@@ -51,6 +51,8 @@ the same e-variables and the same effective null.
   (`MeasureTheory.Measure.AbsolutelyContinuousSet`).
 * `ProbabilityTheory.absolutelyContinuous_of_mem_effectiveSet`: if every member of `S` is
   absolutely continuous with respect to `μ`, so is every member of the effective null.
+* `ProbabilityTheory.le_of_mem_effectiveSet`: if every member of `S` is setwise at most a measure
+  `ν`, so is every member of the effective null.
 * `ProbabilityTheory.exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet`: a measure outside the
   effective null of `S` is detected by a bounded e-variable.
 * `ProbabilityTheory.isTest_effectiveSet_iff`: the tests of level `α` for the effective null of
@@ -211,6 +213,15 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
     exact (h P hP).trans le_self_add⟩
   have h_le := hμ _ hY
   rwa [h_div, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
+
+/-- If every member of `S` is setwise at most a measure `ν`, so is every member of the effective
+null of `S`. -/
+theorem le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) (hS : ∀ P ∈ S, P ≤ ν) : μ ≤ ν := by
+  refine Measure.le_iff.2 fun s hs ↦ ?_
+  -- the bound `P s ≤ ν s` on the null is a bound on the integral of the indicator of `s`
+  have h := lintegral_le_of_mem_effectiveSet hμ (measurable_one.indicator hs) (c := ν s)
+    fun P hP ↦ (lintegral_indicator_one hs).trans_le (Measure.le_iff'.1 (hS P hP) s)
+  rwa [lintegral_indicator_one hs] at h
 
 /-- A measure `Q` outside the effective null of a null `S` is detected by a
 bounded e-variable: some e-variable for `S` bounded by an integer `N ≥ 2` has expectation larger
