@@ -57,6 +57,11 @@ complete blocks reaches `α⁻¹`.
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
   blocks of `m` observations, with `v` bounded, of expectation at most `1` under the null
   and with `v` of mean above `m L` under `Q₁ ^ m`.
+* `ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le`: for a null of probability
+  measures and a bet `exp v` on blocks of `m ≠ 0` observations, with `v ≤ C` measurable and of
+  expectation at most `1` under the `m`-fold products of the members of the null, sequential tests
+  `τ α` of every level `α` with, for `α ∈ (0, 1)`, `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`
+  under the i.i.d. law of every probability measure under which `v` has mean `a > 0`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
   `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`.
@@ -74,6 +79,9 @@ from `EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/Numer
 [EVR26, Note 01], rewritten on the API of LMLExplore: the tests are Mathlib's hitting times
 `hittingAfter`, their level is Ville's inequality for e-processes, and the bound on their expected
 number of observations is Wald's.
+`ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le` is adapted from
+`ForLMLExplore/EValues/BlockTest.lean` (commit `2f4e03d`) in the paper project
+`RemyDegenne/Ramdas2026Complete`.
 
 ## References
 
@@ -257,23 +265,26 @@ private lemma lintegral_hittingAfter_add_one_le (Q₁ : Measure 𝓧) [IsProbabi
     gcongr
     exact lintegral_hittingAfter_seqBlockProd_le Q₁ hv hvC ha hcb
 
-/-- Sequential tests attaining the bipolar rate to first order, for the filtration
-`Filtration.piLE`, where `τ + 1` observations have been made at a time `τ`:
-`limsup_{α → 0} 𝔼[τ α + 1] / log (1/α) ≤ 1 / d'`. -/
-private theorem exists_isLevelStoppingTime_limsup_lintegral_div_log_le_piLE (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {d' : ℝ} (hd' : 0 < d')
-    (hd'd : (d' : EReal) < bipolarRate Q₁ S₁) :
+/-- **Block tests with an expected number of observations bounded under every alternative.**
+Let the members of the null be probability measures, and let `v` be a measurable function on
+blocks of `m ≠ 0` observations, bounded above by `C`, such that the bet `exp v` has expectation at
+most `1` under `P ^ m` for every member `P` of the null. There are sequential tests `τ α` of every
+level `α` for the i.i.d. laws of the members of the null such that, for `α ∈ (0, 1)`,
+`𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)` under the i.i.d. law of every probability measure `Q₁`
+under which `v` has mean `a > 0`. The tests do not depend on `Q₁`: they stop at the end of the
+first complete block where the product of the bets over the blocks reaches `α⁻¹`. -/
+theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
+    (hvP : ∀ P ∈ S₁,
+      ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) :
     ∃ τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ,
-      (∀ α, IsLevelStoppingTime (τ α) (Filtration.piLE (X := fun _ : ℕ ↦ 𝓧))
-        (iidNull S₁) α) ∧
-      limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) + 1 ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
-        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ENNReal.ofReal d'⁻¹ := by
-  obtain ⟨m, hm, v, hv, ⟨C₀, hvC₀⟩, hvP, hmv⟩ := exists_bounded_bet Q₁ hd'd
-  set C := max C₀ 0
-  have hvC (x : Fin m → 𝓧) : v x ≤ C := ((le_abs_self _).trans (hvC₀ x)).trans (le_max_left _ _)
-  set μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
-  have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv
+      (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
+      ∀ α, 0 < α → α < 1 → ∀ (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁],
+        0 < ∫ x, v x ∂Measure.pi (fun _ : Fin m ↦ Q₁) →
+        ∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
+          ENNReal.ofReal (m * C / ∫ x, v x ∂Measure.pi (fun _ : Fin m ↦ Q₁)) +
+            (ENNReal.log α⁻¹).toENNReal *
+              ENNReal.ofReal (m / ∫ x, v x ∂Measure.pi (fun _ : Fin m ↦ Q₁)) := by
   set V : (Fin m → 𝓧) → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (Real.exp (v x))
   have hVm : Measurable V := ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp hv)
   -- the product of the bets over the complete blocks among the first `n + 1` observations
@@ -281,38 +292,39 @@ private theorem exists_isLevelStoppingTime_limsup_lintegral_div_log_le_piLE (Q�
   have hE : Adapted (Filtration.piLE (X := fun _ : ℕ ↦ 𝓧)) E := fun n ↦
     Filtration.measurable_piLE_of_dependsOn (measurable_seqBlockProd hVm _)
       ((dependsOn_seqBlockProd V _).mono (Set.Iio_subset_Iio (Nat.div_mul_le_self _ _)))
-  refine ⟨fun α ↦ hittingAfter E (Set.Ici α⁻¹) 0, fun α ↦
-    ⟨hE.isStoppingTime_hittingAfter measurableSet_Ici, ?_⟩, ?_⟩
+  -- the tests for `Filtration.piLE`, where `τ + 1` observations have been made at a time `τ`,
+  -- shifted by one
+  refine ⟨fun α ω ↦ hittingAfter E (Set.Ici α⁻¹) 0 ω + 1, fun α ↦
+    (isLevelStoppingTime_add_one_iff Filtration.piLT_add_one).2
+      ⟨hE.isStoppingTime_hittingAfter measurableSet_Ici, ?_⟩, fun α hα0 hα1 Q₁ _ ha ↦ ?_⟩
   · -- the level, by Ville's inequality
     refine forall_mem_iidNull.2 fun P hP ↦ ?_
     have := hS₁ P hP
     refine (measure_mono fun ω hω ↦ ?_).trans
-      ((measure_exists_le_seqBlockProd_le P hVm (hvP P hP this) α⁻¹).trans_eq (inv_inv α))
+      ((measure_exists_le_seqBlockProd_le P hVm (hvP P hP) α⁻¹).trans_eq (inv_inv α))
     obtain ⟨n, -, hn⟩ := hittingAfter_lt_top_iff.1 hω
     exact ⟨_, hn⟩
-  -- the expected number of observations, for `α ∈ (0, 1)`, is at most
-  -- `m * (b + C) / a = m * C / a + log (1/α) * (m / a)`
-  refine (ENNReal.limsup_div_toENNReal_log_inv_le (K := ENNReal.ofReal (m * C / a))
-    (r := ENNReal.ofReal (m / a)) ENNReal.ofReal_ne_top fun α hα0 hα1 ↦ ?_).trans
-    (ENNReal.ofReal_le_ofReal ?_)
-  · have hlog_top : ENNReal.log α⁻¹ ≠ ⊤ := by simpa using hα0.ne'
-    have hlog_bot : ENNReal.log α⁻¹ ≠ ⊥ := by simpa using hα1.ne_top
-    set b := (ENNReal.log α⁻¹).toReal
-    have hb : (b : EReal) = ENNReal.log α⁻¹ := EReal.coe_toReal hlog_top hlog_bot
-    have hb0 : 0 < b := by
-      rw [← EReal.coe_lt_coe_iff, hb, EReal.coe_zero, ENNReal.zero_lt_log_iff]
-      exact ENNReal.one_lt_inv.2 hα1
-    calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) + 1 ∂μ
-    _ ≤ m * ENNReal.ofReal ((b + C) / a) :=
-      lintegral_hittingAfter_add_one_le Q₁ hm hv hvC ha (ENNReal.one_lt_inv.2 hα1) hb.symm
-    _ = ENNReal.ofReal (m * C / a) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (m / a) := by
-      rw [EReal.toENNReal_of_ne_top hlog_top, ← ENNReal.ofReal_natCast,
-        ← ENNReal.ofReal_mul (Nat.cast_nonneg _), ← ENNReal.ofReal_mul hb0.le,
-        ← ENNReal.ofReal_add (by positivity) (by positivity)]
-      congr 1
-      ring
-  · rw [div_le_iff₀ ha, ← div_eq_inv_mul, le_div_iff₀ hd']
-    linarith
+  -- the expected number of observations is at most `m * (b + C) / a`, `b = log (1/α)`
+  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
+  have hlog_top : ENNReal.log α⁻¹ ≠ ⊤ := by simpa using hα0.ne'
+  have hlog_bot : ENNReal.log α⁻¹ ≠ ⊥ := by simpa using hα1.ne_top
+  set b := (ENNReal.log α⁻¹).toReal
+  have hb : (b : EReal) = ENNReal.log α⁻¹ := EReal.coe_toReal hlog_top hlog_bot
+  have hb0 : 0 ≤ b := by
+    rw [← EReal.coe_le_coe_iff, hb, EReal.coe_zero, ENNReal.zero_le_log_iff]
+    exact (ENNReal.one_lt_inv.2 hα1).le
+  simp only [ENat.toENNReal_add_one]
+  calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) + 1
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
+  _ ≤ m * ENNReal.ofReal ((b + C) / a) :=
+    lintegral_hittingAfter_add_one_le Q₁ hm hv hvC ha (ENNReal.one_lt_inv.2 hα1) hb.symm
+  _ = ENNReal.ofReal (m * C / a + b * (m / a)) := by
+    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
+    congr 1
+    ring
+  _ ≤ ENNReal.ofReal (m * C / a) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (m / a) := by
+    rw [EReal.toENNReal_of_ne_top hlog_top, ← ENNReal.ofReal_mul hb0]
+    exact ENNReal.ofReal_add_le
 
 /-- **Sequential tests attain the bipolar rate to first order.** For every real `d' > 0` below the
 bipolar rate of `Q₁` against `S₁`, there are sequential tests `τ α` of every level `α` for the
@@ -331,11 +343,15 @@ theorem exists_isLevelStoppingTime_limsup_lintegral_div_log_le (Q₁ : Measure �
       (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
       limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ENNReal.ofReal d'⁻¹ := by
-  -- the tests `σ α` for `Filtration.piLE`, shifted by one
-  obtain ⟨σ, hσ, hlim⟩ := exists_isLevelStoppingTime_limsup_lintegral_div_log_le_piLE Q₁ hS₁ hd'
-    hd'd
-  exact ⟨fun α ω ↦ σ α ω + 1,
-    fun α ↦ (isLevelStoppingTime_add_one_iff Filtration.piLT_add_one).2 (hσ α),
-    by simpa only [ENat.toENNReal_add_one] using hlim⟩
+  obtain ⟨m, hm, v, hv, ⟨C, hvC⟩, hvP, hmv⟩ := exists_bounded_bet Q₁ hd'd
+  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
+  have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hm hv
+    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS₁ P hP)
+  -- `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`, and `m / a < 1 / d'`
+  refine ⟨τ, hτ, (ENNReal.limsup_div_toENNReal_log_inv_le ENNReal.ofReal_ne_top
+    fun α hα0 hα1 ↦ hτQ α hα0 hα1 Q₁ ha).trans (ENNReal.ofReal_le_ofReal ?_)⟩
+  rw [div_le_iff₀ ha, ← div_eq_inv_mul, le_div_iff₀ hd']
+  linarith
 
 end ProbabilityTheory

@@ -7,12 +7,15 @@ module
 
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Algebra.Order.Field.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
-truncations from above and under combinations of measures
+truncations from above, of logarithms `log (1 + h / c)` and under combinations of measures
 
 ## Main statements
 
@@ -46,6 +49,9 @@ truncations from above and under combinations of measures
   most the integral of the positive part.
 * `MeasureTheory.integral_posPart_sub_posPart_le`: under a probability measure,
   `𝔼 f⁺ - c⁺ ≤ 𝔼 |f - c|`, the positive part being `1`-Lipschitz.
+* `MeasureTheory.integral_div_sub_sq_le_integral_log_one_add_div`: under a probability measure,
+  for `2 C ≤ c` and a real function `h` with `|h| ≤ C` almost everywhere,
+  `𝔼 h / c - (C / c) ^ 2 ≤ 𝔼 log (1 + h / c)`.
 * `MeasureTheory.ae_of_mem_span`, `MeasureTheory.isFiniteMeasure_of_mem_span`,
   `MeasureTheory.integrable_of_mem_span`: almost everywhere properties, finiteness and
   integrability pass from a set `S` of measures to the finite nonnegative combinations of members
@@ -197,6 +203,35 @@ lemma integral_posPart_sub_posPart_le {f : Ω → ℝ} (hf : Integrable f P) (c 
   refine integral_mono (hf'.sub (integrable_const _)) (hf.sub (integrable_const c)).abs
     fun ω ↦ (le_abs_self _).trans ?_
   simpa [← Real.dist_eq] using lipschitzWith_posPart.dist_le_mul (f ω) c
+
+/-- Under a probability measure, for `2 C ≤ c`, the logarithm of `1 + h / c` of an almost
+everywhere measurable real function `h` with `|h| ≤ C` almost everywhere has mean at least
+`𝔼 h / c - (C / c) ^ 2`. -/
+lemma integral_div_sub_sq_le_integral_log_one_add_div {h : Ω → ℝ} {C c : ℝ}
+    (hh : AEMeasurable h P) (hCc : 2 * C ≤ c) (hhC : ∀ᵐ ω ∂P, |h ω| ≤ C) :
+    (∫ ω, h ω ∂P) / c - (C / c) ^ 2 ≤ ∫ ω, Real.log (1 + h ω / c) ∂P := by
+  have hhint : Integrable h P := .of_bound hh.aestronglyMeasurable C hhC
+  have hhalf : ∀ᵐ ω ∂P, |h ω / c| ≤ 1 / 2 := by
+    filter_upwards [hhC] with ω hω
+    exact LMLExplore.abs_div_le_half_of_two_mul_abs_le (by linarith)
+  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
+  have hpt : ∀ᵐ ω ∂P, h ω / c - (C / c) ^ 2 ≤ Real.log (1 + h ω / c) := by
+    filter_upwards [hhC, hhalf] with ω hω hu
+    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [(abs_le.1 hu).1]))
+    have : (h ω / c) ^ 2 ≤ (C / c) ^ 2 := by
+      rw [div_pow, div_pow]
+      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 hω).1 (abs_le.1 hω).2)
+        (by positivity)
+    linarith
+  have hlint : Integrable (fun ω ↦ Real.log (1 + h ω / c)) P :=
+    .of_bound (Real.measurable_log.comp_aemeasurable
+      (aemeasurable_const.add (hh.div_const c))).aestronglyMeasurable (Real.log 2) <| by
+      filter_upwards [hhalf] with ω hu
+      rw [Real.norm_eq_abs]
+      exact Real.abs_log_one_add_le_log_two hu
+  refine le_of_eq_of_le ?_ (integral_mono_ae (f := fun ω ↦ h ω / c - (C / c) ^ 2)
+    ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
+  rw [integral_sub_const (hhint.div_const c), integral_div]
 
 section Combination
 
