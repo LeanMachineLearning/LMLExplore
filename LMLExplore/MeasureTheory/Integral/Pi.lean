@@ -6,17 +6,27 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.Fintype.Perm
 import Mathlib.MeasureTheory.Measure.Prod
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
-# Lebesgue integrals against product measures
+# Integrals against product measures
 
 An integral against a product of two σ-finite measures indexed by `Fin 2` is an iterated
 integral. Against a product of finitely many σ-finite measures, the integral of a function of the
 images of the coordinates under maps to finite types is a sum over the masses of the fibres.
+
+Under a product of probability measures, the Bochner integral of a function of the coordinates
+selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
+its integral under the product of the selected factors, by Tau Ceti's
+`TauCeti.measurePreserving_pi_comp_embedding`. In particular, averaging a bounded measurable
+function over the permutations of the coordinates gives a symmetric function with the same
+integral under every product of copies of one probability measure.
 
 ## Main statements
 
@@ -26,6 +36,12 @@ images of the coordinates under maps to finite types is a sum over the masses of
   the integrals of `u` and `v`.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
   to finite types, is `∑ k, g k * ∏ i, μ i (φ i ⁻¹' {k i})`.
+* `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
+  of the coordinates selected by an embedding `e` has the integral it has under the product of the
+  selected factors.
+* `MeasureTheory.exists_symmetric_integral_pi_eq`: a measurable function of finitely many
+  coordinates bounded by `C` has a measurable symmetric version bounded by `C` with the same
+  integral under every product of copies of one probability measure.
 -/
 
 public section
@@ -72,5 +88,54 @@ lemma lintegral_pi_comp_eq_sum {ι : Type*} [Fintype ι] [DecidableEq ι] {Ω κ
     ext e
     simp [funext_iff]
   rw [hpre, Measure.pi_pi]
+
+/-- Under a product of probability measures, the integral of a function of the coordinates selected
+by an embedding `e` of index types is its integral under the product of the selected factors. -/
+theorem integral_pi_comp_embedding {ι κ E : Type*} [Fintype ι] [Fintype κ]
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (μ : κ → Measure α) [∀ j, IsProbabilityMeasure (μ j)]
+    (e : ι ↪ κ) {g : (ι → α) → E} (hg : AEStronglyMeasurable g (Measure.pi fun i ↦ μ (e i))) :
+    ∫ x, g (fun i ↦ x (e i)) ∂Measure.pi μ = ∫ x, g x ∂Measure.pi fun i ↦ μ (e i) := by
+  have hmp := TauCeti.measurePreserving_pi_comp_embedding μ e
+  rw [← hmp.map_eq, integral_map hmp.measurable.aemeasurable (hmp.map_eq ▸ hg)]
+
+/-- **The symmetrization of a kernel.** A measurable function `h` of finitely many coordinates
+bounded by `C` has a symmetric measurable version bounded by `C`, its average
+`(1 / card (Perm ι)) ∑ σ, h (x ∘ σ)` over the permutations of the coordinates, with the same
+integral under every product of copies of a probability measure. -/
+theorem exists_symmetric_integral_pi_eq {ι : Type*} [Fintype ι]
+    {h : (ι → α) → ℝ} (hh : Measurable h) {C : ℝ} (hC : ∀ x, |h x| ≤ C) :
+    ∃ h' : (ι → α) → ℝ, Measurable h' ∧ (∀ x, |h' x| ≤ C) ∧
+      (∀ (σ : Equiv.Perm ι) (x : ι → α), h' (x ∘ σ) = h' x) ∧
+      ∀ (R : Measure α) [IsProbabilityMeasure R],
+        ∫ x, h' x ∂Measure.pi (fun _ : ι ↦ R) = ∫ x, h x ∂Measure.pi (fun _ : ι ↦ R) := by
+  classical
+  set c : ℝ := (Fintype.card (Equiv.Perm ι) : ℝ)
+  have hc : 0 < c := Nat.cast_pos.2 Fintype.card_pos
+  have hperm (σ : Equiv.Perm ι) : Measurable fun x : ι → α ↦ x ∘ σ :=
+    measurable_pi_iff.2 fun i ↦ measurable_pi_apply (σ i)
+  have hsum (b : ℝ) : ∑ _σ : Equiv.Perm ι, b = c * b := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  refine ⟨fun x ↦ c⁻¹ * ∑ σ : Equiv.Perm ι, h (x ∘ σ),
+    (Finset.measurable_sum _ fun σ _ ↦ hh.comp (hperm σ)).const_mul _, fun x ↦ ?_,
+    fun τ x ↦ ?_, fun R _ ↦ ?_⟩
+  · rw [abs_mul, abs_inv, abs_of_pos hc, inv_mul_le_iff₀ hc, ← hsum]
+    exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun σ _ ↦ hC _)
+  · -- `σ ↦ τ * σ` permutes the permutations
+    dsimp only
+    congr 1
+    calc ∑ σ : Equiv.Perm ι, h ((x ∘ τ) ∘ σ)
+    _ = ∑ σ : Equiv.Perm ι, h (x ∘ ⇑(τ * σ)) := by
+      simp only [Equiv.Perm.coe_mul, Function.comp_assoc]
+    _ = ∑ σ : Equiv.Perm ι, h (x ∘ σ) :=
+      Equiv.sum_comp (Equiv.mulLeft τ) (fun σ : Equiv.Perm ι ↦ h (x ∘ ⇑σ))
+  · have hσ (σ : Equiv.Perm ι) : ∫ x, h (x ∘ σ) ∂Measure.pi (fun _ : ι ↦ R) =
+        ∫ x, h x ∂Measure.pi (fun _ : ι ↦ R) :=
+      integral_pi_comp_embedding (fun _ ↦ R) σ.toEmbedding hh.aestronglyMeasurable
+    have hint (σ : Equiv.Perm ι) :
+        Integrable (fun x ↦ h (x ∘ σ)) (Measure.pi fun _ : ι ↦ R) :=
+      Integrable.of_bound (hh.comp (hperm σ)).aestronglyMeasurable C (ae_of_all _ fun x ↦ hC _)
+    rw [integral_const_mul, integral_finsetSum _ fun σ _ ↦ hint σ]
+    simp_rw [hσ]
+    rw [hsum, inv_mul_cancel_left₀ hc.ne']
 
 end MeasureTheory
