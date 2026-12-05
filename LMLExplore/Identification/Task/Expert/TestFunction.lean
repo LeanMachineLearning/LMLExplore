@@ -23,7 +23,7 @@ the arms at the alternatives to `i`, write `Ψ_w = ⨅ λ ∈ ¬i, ∑ a, w a KL
 
 One sequence of experts, depending on the task and the `G a` only, determines `D*` at every model
 `θ` for the answer `i` at which `Ψ^G_w = Ψ_w` for every allocation `w` with rational coordinates
-(`LMLExplore.Identification.IdentTask.DeterminesDesignRate`) [EVR26, Note 55, Proposition 8]. Its
+(`LMLExplore.Identification.IdentTask.DeterminesDesignRate`) [DS26, Proposition 6.18]. Its
 experts are those of the boxes with rational centres and radius: for an answer `j`, a design
 `n ≠ 0`, a nonempty box `V` and a rational level `c > 0` at most the cost
 `⨅ κ ∈ V, ∑ a, n a KL(κ a, λ a)` of `V` against the laws at the alternatives `λ` to `j`, the
@@ -62,10 +62,8 @@ experts of the levels `c = 0` have the value `0`.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Proposition 8.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -138,7 +136,7 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
 
 /-! ### The expert of a box -/
 
-/-- **The expert of a box** [EVR26, Note 55, Proposition 8]. Let the box `V = testBox F q ε` be
+/-- **The expert of a box** [DS26, Proposition 6.18]. Let the box `V = testBox F q ε` be
 nonempty, with measurable test functions integrable under the laws of the arms at the alternatives
 to `j`, let `n ≠ 0` be a design and `c` a real at most the cost `⨅ κ ∈ V, Ψ_n(κ)` of the box
 against these laws. There is an expert `(j, n, g)` whose mean at every model `θ` is at least
@@ -286,7 +284,7 @@ private lemma exists_isExpert_ratTestFun {G : α → Set (𝓨 → ℝ)}
 
 /-! ### The experts of the rational boxes -/
 
-/-- **Experts from countably many test functions** [EVR26, Note 55, Proposition 8]. For every arm
+/-- **Experts from countably many test functions** [DS26, Proposition 6.18]. For every arm
 `a`, let `G a` be a countable set of measurable real functions on the observations, integrable
 under the laws of the arms at every alternative of every answer. Some sequence of experts,
 depending on the task and the `G a` only, determines `D*` at every model `θ` for the answer `i`

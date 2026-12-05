@@ -33,6 +33,8 @@ time, which is how a statistician switches between two stopping rules after seei
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
+* `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
+  event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_exists_eq_add_one`: if moreover `𝒢 0 = ⊥`, a stopping
@@ -118,6 +120,15 @@ theorem IsStoppingTime.min_natCast (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
     IsStoppingTime ℱ fun ω ↦ min (τ ω) n := by
   rw [Nat.cast_withTop]
   exact hτ.min_const n
+
+/-- For stopping times `τ` and `σ` with values in `WithTop ℕ`, the event `{τ ≤ σ, τ < ⊤}` that `τ`
+is finite and comes no later than `σ` is measurable. -/
+theorem IsStoppingTime.measurableSet_le_and_lt_top (hτ : IsStoppingTime ℱ τ) {σ : Ω → WithTop ℕ}
+    (hσ : IsStoppingTime ℱ σ) : MeasurableSet {ω | τ ω ≤ σ ω ∧ τ ω < ⊤} :=
+  -- the preimage under `(τ, σ)` of a set of pairs of times, all of which are measurable for the
+  -- discrete σ-algebra of `ℕ∞`, which is by definition `WithTop ℕ`
+  (hτ.measurable_enat.prodMk hσ.measurable_enat)
+    (.of_discrete (s := {p : ℕ∞ × ℕ∞ | p.1 ≤ p.2 ∧ p.1 < ⊤}))
 
 end NatCast
 

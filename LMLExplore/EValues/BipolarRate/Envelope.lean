@@ -46,17 +46,16 @@ and `Φ_n(R ^ n) = n Φ(R)` (`ProbabilityTheory.klInf_pi_sampleNull`).
 
 * `ProbabilityTheory.maxLogGrowth_le_tauEnvelope`,
   `ProbabilityTheory.tauEnvelope_le_mul_bipolarRate`: `a n ≤ Φ_n^τ(Q ^ n) ≤ n d`
-  [EVR26, Note 15, Theorem (1)].
+  [DS26, Theorem 4.3 (1)].
 * `ProbabilityTheory.bipolarRate_eq_iSup_tauEnvelope_div`,
   `ProbabilityTheory.tendsto_tauEnvelope_div_bipolarRate`: the variational formula
-  `d = sup_n Φ_n^τ(Q ^ n) / n = lim_n Φ_n^τ(Q ^ n) / n` [EVR26, Note 15, Theorem (2)].
+  `d = sup_n Φ_n^τ(Q ^ n) / n = lim_n Φ_n^τ(Q ^ n) / n` [DS26, Theorem 4.3 (2)].
 * `ProbabilityTheory.maxEPower_le_tauEnvelope_klInf`,
   `ProbabilityTheory.tauEnvelope_klInf_le_bipolarRate`: `a 1 ≤ Φ^τ(Q) ≤ d`
-  [EVR26, Note 15, Theorem (3)].
+  [DS26, Theorem 4.3 (3)].
 * `ProbabilityTheory.tauEnvelope_klInf_eq_zero_of_forall_exists_mem`: `Φ^τ(Q) = 0` when the null
   meets every basic neighbourhood of `Q`.
-* `ProbabilityTheory.bipolarRate_le_seqTauEnvelope`: `d ≤ Φ^{τ,seq}(Q)` [EVR26, Note 19,
-  Theorem (4)].
+* `ProbabilityTheory.bipolarRate_le_seqTauEnvelope`: `d ≤ Φ^{τ,seq}(Q)` [DS26, Theorem 4.18].
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_klInf_le_tauEnvelope`,
   `ProbabilityTheory.bipolarRate_eq_klInf_of_forall_exists_forall_le`: the rate is `klInf Q S`
   under lower semicontinuity of `klInf · S` at `Q` [RR26, Theorem 4.1].
@@ -74,6 +73,8 @@ relative entropy from `P ^ n` [EVR26, Note 15].
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
@@ -92,10 +93,10 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
 /-! ### Lower bounds by the expected logarithms of e-variables -/
 
-/-- **One observation: the largest e-power is at most the envelope** [EVR26, Note 15,
-Theorem (3)]. The largest expected logarithm of an e-variable for a null of probability measures
-is at most the neighbourhood envelope at `Q` of the smallest relative entropy to the null. -/
-theorem maxEPower_le_tauEnvelope_klInf (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+/-- **One observation: the largest e-power is at most the envelope** [DS26, Theorem 4.3 (3)]. The
+largest expected logarithm of an e-variable for a null of probability measures is at most the
+neighbourhood envelope at `Q` of the smallest relative entropy to the null. -/ theorem
+maxEPower_le_tauEnvelope_klInf (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
     maxEPower Q S ≤ tauEnvelope (fun R ↦ klInf R S) Q := by
   refine le_of_forall_lt_imp_le_of_dense fun c hc ↦ ?_
@@ -130,7 +131,7 @@ theorem maxEPower_le_tauEnvelope_klInf (Q : Measure 𝓧) [IsProbabilityMeasure 
       exact EReal.coe_le_coe_iff.2 (le_max_left _ _)
     _ ≤ (klDiv R P : EReal) := EReal.coe_ennreal_le_coe_ennreal_iff.2 hDV
 
-/-- **The growth of `n` observations is at most the envelope** [EVR26, Note 15, Theorem (1)]. For
+/-- **The growth of `n` observations is at most the envelope** [DS26, Theorem 4.3 (1)]. For
 a null of probability measures, the largest expected logarithm `maxLogGrowth Q S n` of an
 `n`-sample e-variable is at most the neighbourhood envelope, at `Q ^ n`, of the smallest relative
 entropy to the `n`-sample null. -/
@@ -143,7 +144,7 @@ theorem maxLogGrowth_le_tauEnvelope (Q : Measure 𝓧) [IsProbabilityMeasure Q]
 
 /-! ### Upper bounds by the bipolar rate -/
 
-/-- **One observation: the envelope is at most the rate** [EVR26, Note 15, Theorem (3)]. For a
+/-- **One observation: the envelope is at most the rate** [DS26, Theorem 4.3 (3)]. For a
 null of probability measures, the neighbourhood envelope at `Q` of the smallest relative entropy
 to the null is at most the bipolar rate: on each basic neighbourhood of `Q`, the infimum of
 `klInf · S` is a lower bound on the rate (`le_bipolarRate_of_forall_le_klInf`). -/
@@ -170,9 +171,9 @@ theorem tauEnvelope_klInf_eq_zero_of_forall_exists_mem (Q : Measure 𝓧) [IsPro
   have := hS P hP
   exact (tauNbhdInf_le this hPg).trans ((klInf_le_klIntegral hP).trans (klIntegral_self P).le)
 
-/-- **The envelope of `n` observations is at most `n` times the rate** [EVR26, Note 15,
-Theorem (1)]. For a null of probability measures and `n ≠ 0`, the neighbourhood envelope, at
-`Q ^ n`, of the smallest relative entropy to the `n`-sample null is at most `n * bipolarRate Q S`.
+/-- **The envelope of `n` observations is at most `n` times the rate** [DS26, Theorem 4.3 (1)]. For
+a null of probability measures and `n ≠ 0`, the neighbourhood envelope, at `Q ^ n`, of the smallest
+relative entropy to the `n`-sample null is at most `n * bipolarRate Q S`.
 -/
 theorem tauEnvelope_le_mul_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P) {n : ℕ} (hn : n ≠ 0) :
@@ -183,7 +184,7 @@ theorem tauEnvelope_le_mul_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure 
 
 /-! ### The variational formula -/
 
-/-- **The variational formula for the bipolar rate** [EVR26, Note 15, Theorem (2)]. For a null of
+/-- **The variational formula for the bipolar rate** [DS26, Theorem 4.3 (2)]. For a null of
 probability measures, the bipolar rate is the supremum over `n ≥ 1` of the neighbourhood envelope,
 at `Q ^ n`, of the smallest relative entropy to the `n`-sample null, divided by `n`. -/
 theorem bipolarRate_eq_iSup_tauEnvelope_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
@@ -197,7 +198,7 @@ theorem bipolarRate_eq_iSup_tauEnvelope_div (Q : Measure 𝓧) [IsProbabilityMea
   · exact (EReal.div_le_iff_le_mul (by exact_mod_cast Nat.succ_pos n)
       (EReal.natCast_ne_top _)).2 (tauEnvelope_le_mul_bipolarRate Q S hS n.succ_ne_zero)
 
-/-- **The variational formula as a limit** [EVR26, Note 15, Theorem (2)]. For a null of
+/-- **The variational formula as a limit** [DS26, Theorem 4.3 (2)]. For a null of
 probability measures, the neighbourhood envelopes of the smallest relative entropy to the
 `n`-sample null at `Q ^ n`, divided by `n`, tend to the bipolar rate. -/
 theorem tendsto_tauEnvelope_div_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
@@ -215,7 +216,7 @@ theorem tendsto_tauEnvelope_div_bipolarRate (Q : Measure 𝓧) [IsProbabilityMea
 
 /-! ### The sequential envelope -/
 
-/-- **The sequential envelope bounds the rate** [EVR26, Note 19, Theorem (4)]. For a null of
+/-- **The sequential envelope bounds the rate** [DS26, Theorem 4.18]. For a null of
 probability measures, the bipolar rate is at most the sequential envelope at `Q` of the smallest
 relative entropy to the null. With `tauEnvelope_klInf_le_bipolarRate`,
 `tauEnvelope_le_seqTauEnvelope` and `seqTauEnvelope_le`, this is the chain

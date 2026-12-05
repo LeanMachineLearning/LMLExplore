@@ -32,7 +32,8 @@ which this file shows produce bets again:
 * **restart at a stopping time**: a round of duration `σ`, a stopping time, and payoff `V`, known
   at time `σ`, restarted on the fresh observations each time it ends; the product
   `restartPayoff σ V j` of the payoffs of the first `j` rounds, on the event that they end within
-  the first `N` observations.
+  the first `N` observations; and, for a payoff `c ρ ^ σ`, the average of these products over
+  `j ≤ N`, which pays at least `(N + 1)⁻¹ c ^ (restartCount σ N) ρ ^ N`.
 
 Two more operations produce e-processes, for any filtration and any null. **Holding** a bet from
 the time it is known on, alone or in a countable mixture, turns bets into e-processes
@@ -56,17 +57,26 @@ is adapted to that filtration.
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
   observations with a bet on the next ones is a bet.
+* `ProbabilityTheory.IsEVar.setLIntegral_mul_comp_shift_iterate_le`: staking a function of the
+  first `t` observations on a bet of `n` observations for the `n`-sample null, read on the next
+  `n` observations, does not increase its integral over a set determined by the first `t`.
 * `ProbabilityTheory.isEVar_seqBlockProd`: the product over blocks of a bet on `m` observations,
   for the null `sampleNull S₁ m` of `m`-samples, is a bet for the i.i.d. null.
 * `ProbabilityTheory.isEVar_indicator_restartPayoff`: the payoff of the first `j` restarted rounds,
   on the event that they end within the first `N` observations, is a bet.
+* `ProbabilityTheory.isEVar_restartCount`: for rounds that each pay an e-variable `c ρ ^ σ`, the
+  bet `(n + 1)⁻¹ c ^ N_n ρ ^ n` on the number `N_n` of rounds completed within the first `n`
+  observations.
 
 ## Implementation notes
 
 The restart theorem `ProbabilityTheory.isEVar_indicator_restartPayoff` is adapted from
 `EValuesResearch/Results/BipolarRateAux.lean` (commit `dd4072f`) in the paper project
 `RemyDegenne/evalues_research`, where it is used to prove the Wald inequality at the bipolar rate
-of [EVR26, Note 01].
+of [EVR26, Note 01]. The bet on the completed rounds `ProbabilityTheory.isEVar_restartCount` is
+adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/RestartedAlarm.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `625030a`: restarting an alarm time capped at a constant
+gives such rounds, and this bet is a form of the bet of the proof of Theorem 4.8 of [Ram26].
 
 ## References
 
@@ -74,6 +84,8 @@ of [EVR26, Note 01].
   Definitions 2.3–2.5.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 01,
   `results/01-bipolar-rate.md`.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -108,6 +120,37 @@ theorem IsEVar.mul_comp_shift_iterate {n : ℕ} (hf : IsEVar f (iidNull S₁))
       rw [lintegral_mul_comp_shift_iterate P hf.measurable hfn hg.measurable]
       exact mul_le_one' (hf.lintegral_le_one (infinitePi_mem_iidNull hP))
         (hg.lintegral_le_one (infinitePi_mem_iidNull hP))⟩
+
+/-- **Staking on a fresh block.** For an e-variable `G` of `n` observations for the null
+`sampleNull S₁ n` of `n`-samples and a probability measure `P ∈ S₁`, multiplying a function `f`
+of the first `t` observations by `G` read on the next `n` observations does not increase its
+integral, under the i.i.d. law of `P`, over a set `A` determined by the first `t` observations. -/
+theorem IsEVar.setLIntegral_mul_comp_shift_iterate_le {n t : ℕ} {G : (Fin n → 𝓧) → ℝ≥0∞}
+    (hG : IsEVar G (sampleNull S₁ n)) {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S₁)
+    (hf : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] f) {A : Set (ℕ → 𝓧)}
+    (hA : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] A) :
+    ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
+      ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+  have hind : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] (A.indicator f) :=
+    hf.indicator hA
+  have hAm : MeasurableSet A := Filtration.le _ _ _ hA
+  calc ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
+  _ = ∫⁻ ω, A.indicator f ω * G (initSeg n ((shift 𝓧)^[t] ω))
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+    rw [← lintegral_indicator hAm]
+    congr 1
+    funext ω
+    by_cases hω : ω ∈ A <;> simp [hω]
+  _ = (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
+      ∫⁻ ω, G (initSeg n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
+    lintegral_mul_comp_shift_iterate P (hind.mono (Filtration.le _ _) le_rfl)
+      hind.dependsOn_of_piLT (hG.measurable.comp (measurable_initSeg n))
+  _ ≤ (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
+    gcongr
+    rw [(measurePreserving_initSeg P n).lintegral_comp hG.measurable]
+    exact hG.lintegral_le_one (pi_mem_sampleNull hP)
+  _ = ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+    rw [mul_one, lintegral_indicator hAm]
 
 /-- **Parsing into blocks.** For an e-variable `V` of `m` observations for the null
 `sampleNull S₁ m` of `m`-samples, its product `seqBlockProd m V k` over the first `k` consecutive
@@ -181,5 +224,31 @@ theorem isEVar_indicator_restartPayoff {σ : (ℕ → 𝓧) → ℕ} {V : (ℕ �
         (restartPayoff σ V j)) _ fun t _ ↦ hfm.indicator (hTm (measurableSet_singleton t))]
       exact lintegral_congr fun ω ↦ Finset.sum_range_indicator_setOf_eq _ _ N ω
     _ ≤ 1 := ih N
+
+/-- **The bet on the completed rounds.** Let every round, of duration a stopping time `σ ≥ 1`,
+pay `c ρ ^ σ`, an e-variable for the i.i.d. null, with `ρ ≤ 1`. Then
+`(n + 1)⁻¹ c ^ N_n ρ ^ n`, with `N_n = restartCount σ n` the number of rounds completed within the
+first `n` observations, is an e-variable for the i.i.d. null. It is a function of the first `n`
+observations (`ProbabilityTheory.dependsOn_restartCount`). -/
+theorem isEVar_restartCount {σ : (ℕ → 𝓧) → ℕ} (hσ : DependsOnBefore σ σ) (hσm : Measurable σ)
+    (hσ1 : ∀ ω, 1 ≤ σ ω) {c ρ : ℝ≥0∞} (hρ : ρ ≤ 1)
+    (hV : IsEVar (fun ω ↦ c * ρ ^ σ ω) (iidNull S₁)) (n : ℕ) :
+    IsEVar (fun ω ↦ (n + 1 : ℝ≥0∞)⁻¹ * (c ^ restartCount σ n ω * ρ ^ n)) (iidNull S₁) := by
+  -- the average over `k ≤ n` of the payoffs of the first `k` rounds when they end by time `n`
+  have hmix := isEVar_finsetSum_mul (Finset.range (n + 1)) (w := fun _ ↦ (n + 1 : ℝ≥0∞)⁻¹)
+    (fun k _ ↦ isEVar_indicator_restartPayoff hσ
+      (dependsOnBefore_iff.2 fun _ _ _ h hu ↦ by simp only [dependsOnBefore_iff.1 hσ h hu]) hσm
+      (fun t ↦ hV.mono_ae (hV.measurable.indicator (hσm measurableSet_Iic))
+        (Filter.Eventually.of_forall fun ω ↦ Set.indicator_le_self _ _ ω)) k n)
+    (by simp [ENNReal.mul_inv_cancel])
+  refine hmix.mono_ae ?_ (Filter.Eventually.of_forall fun ω ↦ ?_)
+  · exact ((measurable_from_nat (f := fun t : ℕ ↦ c ^ t)).comp
+      (measurable_restartCount hσm n)).mul_const _ |>.const_mul _
+  -- it is at least its term at the rounds completed by time `n`
+  refine le_trans ?_ (Finset.single_le_sum (fun _ _ ↦ zero_le)
+    (Finset.mem_range.2 (Nat.lt_succ_of_le (restartCount_le (σ := σ) n ω))))
+  rw [Set.indicator_of_mem (restartTime_restartCount_le hσ1 n ω), restartPayoff_const_mul_pow]
+  exact mul_le_mul_right (mul_le_mul_right
+    (pow_le_pow_of_le_one zero_le hρ (restartTime_restartCount_le hσ1 n ω)) _) _
 
 end ProbabilityTheory

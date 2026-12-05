@@ -250,9 +250,8 @@ theorem isLevelStoppingTime_iff_exists_isEProcess (hα : α ≠ ∞) :
   refine ⟨fun hτ ↦ ⟨_, hτ.isEProcess_inv_mul_indicator, ?_⟩, fun ⟨E, hE, hτE⟩ ↦
     hτE ▸ hE.isLevelStoppingTime_hittingAfter α⟩
   -- `α⁻¹ * 𝟙{τ ≤ n}` reaches `α⁻¹` exactly from time `τ` on, since `α⁻¹ ≠ 0`
-  ext1 ω
-  refine (hittingAfter_apply_eq_of_forall_mem_iff (by simp) fun n _ ↦ ?_).symm
-  by_cases h : τ ω ≤ n <;> simp [h, hα]
+  exact funext fun ω ↦
+    (hittingAfter_mul_indicator_setOf_le_apply (ENNReal.inv_ne_zero.2 hα) (by simp)).symm
 
 /-- **Power one from an unbounded e-process.** For a level `α ≠ 0`, the first time an e-process
 reaches `α⁻¹` is a level-`α` sequential test that is finite almost surely under every measure under

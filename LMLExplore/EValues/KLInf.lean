@@ -48,7 +48,7 @@ The tensorization `ProbabilityTheory.klInf_pi_sampleNull` is adapted from the pr
 the same project.
 The partition formula `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`, the upper bound in the
 partition formula for the bipolar rate (`ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`)
-[EVR26, Note 43, Theorem 4], is adapted from `eintegral_log_le_iSup_iInf_klDiv_map` of
+[DS26, Theorem 4.16], is adapted from `eintegral_log_le_iSup_iInf_klDiv_map` of
 `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) of the same project, rewritten on
 the API of LMLExplore: the source bounds the expected logarithm of one e-variable for a null of
 probability measures by the supremum of the smallest relative entropies to the images, and the
@@ -137,6 +137,8 @@ project `RemyDegenne/evalues_research`, stated for finite measures.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 20 and Note 43, *Is the bipolar rate `KL_inf` to the i.i.d.

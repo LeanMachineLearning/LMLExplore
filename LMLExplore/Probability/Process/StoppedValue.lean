@@ -10,6 +10,9 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 public import Mathlib.Probability.Process.Stopping
 public import TauCeti.Probability.Process.StoppedValue
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.Probability.Process.Stopping
 
 /-!
 # The value of a process, and an event, at a possibly infinite time
@@ -66,6 +69,9 @@ occur, where it is infinite [RRLK, Lemma 2]. This event is contained in the unio
 * `MeasureTheory.tendsto_lintegral_stoppedValueLimsup_min`: for an almost everywhere nondecreasing
   `ℝ≥0∞`-valued process, the integrals at the truncated times `min τ N` converge to the integral
   at `τ`.
+* `MeasureTheory.lintegral_stoppedValueLimsup_le_of_bounded`: if a process of measurable
+  `ℝ≥0∞`-valued functions has expectation at most `𝔼 σ` at every bounded stopping time `σ`, then
+  its expectation at every stopping time `τ` is at most `𝔼 τ` [Ram26, Lemma 4.2].
 * `MeasureTheory.tendsto_setLIntegral_inter_le_natCast`: the integrals of a function over
   `s ∩ {τ ≤ N}` increase to its integral over `s ∩ {τ ≠ ⊤}`.
 * `MeasureTheory.measurable_apply_of_countable`: the value `fun ω ↦ u (σ ω) ω` of a process of
@@ -83,8 +89,20 @@ occur, where it is infinite [RRLK, Lemma 2]. This event is contained in the unio
 * `MeasureTheory.measurableSet_stoppedEvent`: it is measurable for measurable events and a
   measurable random time.
 
+## Implementation notes
+
+`MeasureTheory.lintegral_stoppedValueLimsup_le_of_bounded` is adapted from
+`lintegral_liminf_stoppedValue_le_of_bounded` in
+`Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean`, with the statement of
+[Ram26, Lemma 4.2] of `lemma_4_2` in `Ramdas2026Complete/Ram2026/Lemma4_2.lean`, both in
+`RemyDegenne/Ramdas2026Complete` at commit `ed1af87c3ae391e09d9ada4de0975748bf890269`. The value
+at infinity is the `limsup` of the process, where the source has its `liminf`; this gives a
+stronger statement.
+
 ## References
 
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2, §4.
 * [RRLK] A. Ramdas, J. Ruf, M. Larsson and W. M. Koolen, *Admissible anytime-valid sequential
   inference must rely on nonnegative martingales*, arXiv:2009.03167v3, Lemmas 2 and 3.
 * [RLKR23] J. Ruf, M. Larsson, W. M. Koolen and A. Ramdas, *A composite generalization of Ville's
@@ -292,6 +310,38 @@ theorem tendsto_lintegral_stoppedValueLimsup_min {mΩ : MeasurableSpace Ω} {μ 
     refine tendsto_stoppedValueLimsup_min ?_
     rw [(tendsto_atTop_iSup hω).limsup_eq]
     exact tendsto_atTop_iSup hω
+
+/-- **Bounded stopping times suffice** [Ram26, Lemma 4.2], with the `limsup` of the process in place
+of its `liminf` where the time is infinite. If a process `M` of measurable functions has
+expectation at most `𝔼 σ` at every bounded stopping time `σ`, then its expectation at every
+stopping time `τ`, with the value `stoppedValueLimsup M τ` where `τ` is infinite, is at most
+`𝔼 τ`. -/
+theorem lintegral_stoppedValueLimsup_le_of_bounded {mΩ : MeasurableSpace Ω}
+    {ℱ : Filtration ℕ mΩ} {P : Measure Ω} {M : ℕ → Ω → ℝ≥0∞} (hM : ∀ n, Measurable (M n))
+    (h : ∀ σ : Ω → WithTop ℕ, IsStoppingTime ℱ σ → (∃ N : ℕ, ∀ ω, σ ω ≤ N) →
+      ∫⁻ ω, stoppedValue M σ ω ∂P ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P)
+    (hτ : IsStoppingTime ℱ τ) :
+    ∫⁻ ω, stoppedValueLimsup M τ ω ∂P ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
+  by_cases htop : P {ω | τ ω = ⊤} = 0
+  · -- `τ` is almost surely finite: the bound at the truncations `min τ N`, and Fatou's lemma
+    have hN (N : ℕ) : ∫⁻ ω, stoppedValue M (fun ω ↦ min (τ ω) N) ω ∂P ≤
+        ∫⁻ ω, ENat.toENNReal (τ ω) ∂P :=
+      (h _ (hτ.min_natCast N) ⟨N, fun _ ↦ min_le_right _ _⟩).trans
+        (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_left _ _))
+    refine lintegral_le_of_tendsto_of_eventually_le (l := atTop)
+      (f := fun (N : ℕ) ↦ stoppedValue M (fun ω ↦ min (τ ω) N))
+      (fun N ↦ (measurable_stoppedValue_of_countable hM
+        (hτ.min_natCast N).measurable').aemeasurable) ?_ (.of_forall hN)
+    filter_upwards [measure_eq_zero_iff_ae_notMem.1 htop] with ω hω
+    have hk : ((τ ω).untopA : WithTop ℕ) = τ ω := WithTop.natCast_untopA hω
+    rw [stoppedValueLimsup_of_eq_natCast hk.symm]
+    refine tendsto_const_nhds.congr' ?_
+    -- from `N ≥ τ ω` on, the truncation `min τ N` is `τ`
+    filter_upwards [eventually_ge_atTop (τ ω).untopA] with N hkN
+    rw [stoppedValue, min_eq_left (by rw [← hk]; exact Nat.cast_le.2 hkN)]
+  · -- `τ` is infinite with positive probability, so its expectation is infinite
+    rw [lintegral_toENNReal_eq_top_of_measure_ne_zero hτ.measurable_enat.aemeasurable htop]
+    exact le_top
 
 /-- The integrals of `f` over `s ∩ {τ ≤ N}` increase to its integral over `s ∩ {τ ≠ ⊤}`. -/
 theorem tendsto_setLIntegral_inter_le_natCast {mΩ : MeasurableSpace Ω} {μ : Measure Ω}

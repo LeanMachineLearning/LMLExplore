@@ -73,6 +73,8 @@ rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
@@ -291,7 +293,7 @@ theorem ae_bipolarRate_le_liminf_log_div_of_forall_ae_eventually_log_le (Q₁ : 
 /-- **The numeraires grow at the bipolar rate, almost surely.** Almost surely under the i.i.d.
 law of `Q₁`, the logarithm of the numeraire of the `n`-sample null under `Q₁ ^ n`, at the first
 `n` observations, divided by `n`, tends to `bipolarRate Q₁ S₁`, also when the bipolar rate is
-infinite [EVR26, Note 01]. The upper bound holds for every sequence of `n`-sample e-variables
+infinite [DS26, Theorem 3.7]. The upper bound holds for every sequence of `n`-sample e-variables
 (`ProbabilityTheory.ae_limsup_log_div_le_bipolarRate`), and the lower bound follows from the
 comparison with the numeraire and the products of the numeraires over blocks
 [RR26, Theorem 3.5]. -/

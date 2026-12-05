@@ -35,6 +35,12 @@ the products `restartPayoff σ V j` of the payoffs of the first `j` rounds. The 
 determined by the observations before them, and measurable when `σ` is, so they are stopping
 times; the payoffs of the first `j` rounds are known at time `restartTime σ j`.
 
+When every round uses at least one observation, the rounds completed within the first `n`
+observations are the first `restartCount σ n` ones. Under an i.i.d. law, Wald's identity at the
+restart times gives the elementary renewal bound `n + 1 ≤ 𝔼 σ (1 + 𝔼 (restartCount σ n))`, for
+every `n`: a round restarted each time it ends is completed at least about `n / 𝔼 σ` times within
+`n` observations, in expectation.
+
 ## Main definitions
 
 * `ProbabilityTheory.DependsOnBefore σ f`: `f` is determined by the first `σ` observations
@@ -42,6 +48,8 @@ times; the payoffs of the first `j` rounds are known at time `restartTime σ j`.
 * `ProbabilityTheory.restartTime σ j`: the number of observations used by the first `j` rounds of
   duration `σ`, each restarted on the fresh observations at the end of the previous one.
 * `ProbabilityTheory.restartPayoff σ V j`: the product of the payoffs `V` of these `j` rounds.
+* `ProbabilityTheory.restartCount σ n`: the number of these rounds completed within the first `n`
+  observations, nondecreasing in `n` (`ProbabilityTheory.monotone_restartCount`).
 
 ## Main statements
 
@@ -49,12 +57,18 @@ times; the payoffs of the first `j` rounds are known at time `restartTime σ j`.
   filtration `Filtration.piLT` of the observations are the measurable random times determined by
   the observations before them.
 * `ProbabilityTheory.DependsOnBefore.lintegral_indicator_mul_comp_shift_iterate`,
+  `ProbabilityTheory.DependsOnBefore.lintegral_indicator_comp_shift_iterate`,
   `ProbabilityTheory.DependsOnBefore.integral_indicator_comp_shift_iterate`: the strong Markov
   property of an i.i.d. sequence at a stopping time `σ`, on the event `{σ ≤ N}`.
 * `ProbabilityTheory.dependsOnBefore_restartTime`,
   `ProbabilityTheory.dependsOnBefore_restartPayoff`: the restart times are determined by the
   observations before them (with `ProbabilityTheory.measurable_restartTime`, they are stopping
   times), and the payoffs of the first `j` rounds are known at the end of these rounds.
+* `ProbabilityTheory.restartTime_le_iff_le_restartCount`: when every round uses at least one
+  observation, the first `j` rounds end within the first `n` observations exactly when
+  `j ≤ restartCount σ n`.
+* `ProbabilityTheory.natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount`: the
+  elementary renewal bound `n + 1 ≤ 𝔼 σ (1 + 𝔼 (restartCount σ n))` under an i.i.d. law.
 
 ## Implementation notes
 
@@ -63,10 +77,20 @@ The definitions and the restart lemmas are adapted from
 `RemyDegenne/evalues_research`, where they are used to prove the Wald inequality at the bipolar
 rate of [EVR26, Note 01].
 
+The number of completed rounds and the elementary renewal bound are adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/RestartedAlarm.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `625030a`, where they serve the restarted alarm of the
+proof of Theorem 4.8 of [Ram26]. Tau Ceti's renewal theory (`TauCeti.Probability.renewalCountNat`)
+takes i.i.d. increments as given; here the durations of the rounds are a stopping time read on the
+successive fresh observations, and the bound follows from the strong Markov property at the restart
+times, without the law of the durations.
+
 ## References
 
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 01,
   `results/01-bipolar-rate.md`.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -175,6 +199,25 @@ theorem lintegral_indicator_mul_comp_shift_iterate (hσ : DependsOnBefore σ σ)
     (hft t).mul ((hg t).comp (measurable_shift_iterate t))).trans ?_
   exact Finset.sum_congr rfl fun t _ ↦
     lintegral_mul_comp_shift_iterate P (hft t) (hσ.dependsOn_indicator_eq hf t) (hg t)
+
+/-- **The strong Markov property of an i.i.d. sequence at a stopping time**, for a measurable
+function `g` with values in `ℝ≥0∞`. Under an i.i.d. law, on the event that the stopping time `σ`
+is at most `N`, the function `g` of the observations after time `σ` has expectation the measure of
+`{σ ≤ N}` times the expectation of `g`. -/
+theorem lintegral_indicator_comp_shift_iterate (hσ : DependsOnBefore σ σ) (hσm : Measurable σ)
+    (P : Measure 𝓧) [IsProbabilityMeasure P] {g : (ℕ → 𝓧) → ℝ≥0∞} (hg : Measurable g) (N : ℕ) :
+    ∫⁻ ω, {ω | σ ω ≤ N}.indicator (fun ω ↦ g ((shift 𝓧)^[σ ω] ω)) ω
+        ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | σ ω ≤ N} *
+        ∫⁻ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+  have h := hσ.lintegral_indicator_mul_comp_shift_iterate hσm (f := 1)
+    (dependsOnBefore_iff.2 fun _ _ _ _ _ ↦ rfl) measurable_one (g := fun _ ↦ g) (fun _ ↦ hg) P N
+  simp only [Pi.one_apply, one_mul] at h
+  rw [h, ← Finset.sum_mul, ← lintegral_finsetSum (f := fun t ω ↦
+    {ω | σ ω = t}.indicator (1 : (ℕ → 𝓧) → ℝ≥0∞) ω) _ fun t _ ↦
+      measurable_one.indicator (hσm (measurableSet_singleton t))]
+  simp_rw [Finset.sum_range_indicator_setOf_eq]
+  rw [lintegral_indicator_one (s := {ω | σ ω ≤ N}) (hσm measurableSet_Iic)]
 
 /-- **The strong Markov property of an i.i.d. sequence at a stopping time**, for a real
 integrable function `g`. Under an i.i.d. law, on the event that the stopping time `σ` is at most
@@ -332,6 +375,184 @@ lemma dependsOnBefore_restartPayoff (hσ : DependsOnBefore σ σ) (hV : DependsO
     rw [restartPayoff_succ, restartPayoff_succ, dependsOnBefore_restartTime hσ j h (by omega),
       ih (by omega), hV (shift_iterate_eqOn h (restartTime σ j ω)) (by omega)]
 
+/-- The payoff of the first `j` rounds, each paying `c ρ ^ σ`, is `c ^ j ρ ^ (restartTime σ j)`. -/
+@[simp]
+lemma restartPayoff_const_mul_pow (c ρ : ℝ≥0∞) (j : ℕ) (ω : ℕ → 𝓧) :
+    restartPayoff σ (fun ω ↦ c * ρ ^ σ ω) j ω = c ^ j * ρ ^ restartTime σ j ω := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    rw [restartPayoff_succ, restartTime_succ, ih, pow_succ, pow_add]
+    ring
+
 end Restart
+
+/-! ### The number of completed rounds
+
+When every round uses at least one observation, the rounds that end within the first `n`
+observations are the first `restartCount σ n` ones (`restartTime_le_iff_le_restartCount`). Under an
+i.i.d. law, Wald's identity at the restart times gives the elementary renewal bound
+`n + 1 ≤ 𝔼 σ (1 + 𝔼 (restartCount σ n))`: the rounds that start within the first `n` observations
+use more than `n` observations, and each of them uses `𝔼 σ` in expectation. -/
+
+section Count
+
+variable {σ : (ℕ → 𝓧) → ℕ}
+
+variable (σ) in
+/-- The number of restarted rounds of duration `σ` completed within the first `n` observations:
+the number of `k < n` with `restartTime σ (k + 1) ≤ n`. When every round uses at least one
+observation, no round after the `n`-th ends by time `n`, so these are all the completed rounds
+(`ProbabilityTheory.restartTime_le_iff_le_restartCount`). -/
+def restartCount (n : ℕ) (ω : ℕ → 𝓧) : ℕ :=
+  Nat.count (fun k ↦ restartTime σ (k + 1) ω ≤ n) n
+
+/-- The number of completed rounds, by definition. -/
+lemma restartCount_def (n : ℕ) (ω : ℕ → 𝓧) :
+    restartCount σ n ω = Nat.count (fun k ↦ restartTime σ (k + 1) ω ≤ n) n :=
+  (rfl)
+
+/-- No round is completed within no observation. -/
+@[simp]
+lemma restartCount_zero (ω : ℕ → 𝓧) : restartCount σ 0 ω = 0 := by
+  rw [restartCount_def, Nat.count_zero]
+
+/-- At most `n` rounds are completed within the first `n` observations. -/
+lemma restartCount_le (n : ℕ) (ω : ℕ → 𝓧) : restartCount σ n ω ≤ n := by
+  rw [restartCount_def]
+  exact Nat.count_le _
+
+/-- The number of completed rounds grows with the number of observations. -/
+lemma monotone_restartCount (ω : ℕ → 𝓧) : Monotone fun n ↦ restartCount σ n ω := fun n m hnm ↦ by
+  simp only [restartCount_def]
+  exact (Nat.count_monotone _ hnm).trans (Nat.count_mono_left fun _ _ hk ↦ hk.trans hnm)
+
+/-- **The completed rounds.** When every round uses at least one observation, the first `j`
+rounds end within the first `n` observations exactly when `j` is at most the number
+`restartCount σ n` of rounds completed within the first `n` observations. -/
+lemma restartTime_le_iff_le_restartCount (hσ1 : ∀ ω, 1 ≤ σ ω) {j n : ℕ} {ω : ℕ → 𝓧} :
+    restartTime σ j ω ≤ n ↔ j ≤ restartCount σ n ω := by
+  -- `J` is the first round that ends after time `n`; it is at most `n + 1`
+  have h : ∃ j, n < restartTime σ j ω :=
+    ⟨n + 1, Nat.lt_of_lt_of_le (Nat.lt_succ_self n) (le_restartTime hσ1 (n + 1) ω)⟩
+  set J := Nat.find h
+  have hJn : J ≤ n + 1 :=
+    Nat.find_min' h (Nat.lt_of_lt_of_le (Nat.lt_succ_self n) (le_restartTime hσ1 (n + 1) ω))
+  have hJ1 : 1 ≤ J := (Nat.find_pos h).2 (by simp)
+  have hJ (i : ℕ) : restartTime σ i ω ≤ n ↔ i < J :=
+    ⟨fun hi ↦ lt_of_not_ge fun hJi ↦ (Nat.find_spec h).not_ge
+      ((monotone_restartTime σ ω hJi).trans hi), fun hi ↦ not_lt.1 (Nat.find_min h hi)⟩
+  have hcount : restartCount σ n ω = J - 1 := by
+    rw [restartCount_def, Nat.count_eq_card_filter_range, ← Finset.card_range (J - 1)]
+    congr 1
+    ext k
+    simp only [Finset.mem_filter, Finset.mem_range, hJ]
+    omega
+  rw [hJ, hcount]
+  omega
+
+/-- The rounds completed within the first `n` observations end by time `n`. -/
+lemma restartTime_restartCount_le (hσ1 : ∀ ω, 1 ≤ σ ω) (n : ℕ) (ω : ℕ → 𝓧) :
+    restartTime σ (restartCount σ n ω) ω ≤ n :=
+  (restartTime_le_iff_le_restartCount hσ1).2 le_rfl
+
+/-- The round after those completed within the first `n` observations ends after time `n`. -/
+lemma lt_restartTime_restartCount_add_one (hσ1 : ∀ ω, 1 ≤ σ ω) (n : ℕ) (ω : ℕ → 𝓧) :
+    n < restartTime σ (restartCount σ n ω + 1) ω :=
+  not_le.1 fun h ↦ (Nat.lt_succ_self _).not_ge ((restartTime_le_iff_le_restartCount hσ1).1 h)
+
+/-- The number of completed rounds is measurable. -/
+lemma measurable_restartCount (hσm : Measurable σ) (n : ℕ) : Measurable (restartCount σ n) := by
+  have h : restartCount σ n =
+      fun ω ↦ ∑ k ∈ Finset.range n, if restartTime σ (k + 1) ω ≤ n then 1 else 0 :=
+    funext fun ω ↦ (Nat.count_eq_card_filter_range _ n).trans (Finset.card_filter _ _)
+  rw [h]
+  exact Finset.measurable_sum _ fun k _ ↦
+    (measurable_from_nat (f := fun t : ℕ ↦ if t ≤ n then 1 else 0)).comp
+      (measurable_restartTime hσm (k + 1))
+
+/-- The number of rounds completed within the first `n` observations is a function of these
+observations. -/
+lemma dependsOn_restartCount (hσ : DependsOnBefore σ σ) (n : ℕ) :
+    DependsOn (restartCount σ n) (Set.Iio n) := fun ω ω' h ↦ by
+  simp only [restartCount_def, Nat.count_eq_card_filter_range]
+  rw [Finset.filter_congr fun k _ ↦
+    (dependsOnBefore_restartTime hσ (k + 1)).le_iff_of_eqOn fun i hi ↦ h i hi]
+
+/-- The integral of the number of rounds completed within the first `n` observations is the sum
+over `k < n` of the measures of the events that the first `k + 1` rounds end within them. -/
+lemma lintegral_restartCount (hσm : Measurable σ) (μ : Measure (ℕ → 𝓧)) (n : ℕ) :
+    ∫⁻ ω, (restartCount σ n ω : ℝ≥0∞) ∂μ =
+      ∑ k ∈ Finset.range n, μ {ω | restartTime σ (k + 1) ω ≤ n} := by
+  have hm (k : ℕ) : MeasurableSet {ω | restartTime σ (k + 1) ω ≤ n} :=
+    measurable_restartTime hσm (k + 1) measurableSet_Iic
+  have hpt (ω : ℕ → 𝓧) : (restartCount σ n ω : ℝ≥0∞) =
+      ∑ k ∈ Finset.range n, {ω | restartTime σ (k + 1) ω ≤ n}.indicator 1 ω := by
+    rw [restartCount_def, Nat.count_eq_card_filter_range, Finset.natCast_card_filter]
+    simp [Set.indicator_apply]
+  simp_rw [hpt]
+  rw [lintegral_finsetSum _ fun k _ ↦ measurable_one.indicator (hm k)]
+  simp_rw [lintegral_indicator_one (hm _)]
+
+/-- The rounds that start within the first `n` observations, the first `restartCount σ n + 1`
+ones, use more than `n` observations. -/
+private lemma add_one_le_sum_restartTime (hσ1 : ∀ ω, 1 ≤ σ ω) (n : ℕ) (ω : ℕ → 𝓧) :
+    n + 1 ≤ ∑ j ∈ Finset.range (n + 1),
+      if restartTime σ j ω ≤ n then σ ((shift 𝓧)^[restartTime σ j ω] ω) else 0 := by
+  have hN := restartCount_le (σ := σ) n ω
+  have hs : (Finset.range (n + 1)).filter (· ≤ restartCount σ n ω) =
+      Finset.range (restartCount σ n ω + 1) := by
+    ext j
+    simp only [Finset.mem_filter, Finset.mem_range]
+    omega
+  rw [← Finset.sum_filter, Finset.filter_congr fun j _ ↦ restartTime_le_iff_le_restartCount hσ1,
+    hs, ← restartTime_eq_sum]
+  exact lt_restartTime_restartCount_add_one hσ1 n ω
+
+/-- **The elementary renewal bound.** Let the duration `σ ≥ 1` of a round be a stopping time
+(measurable and determined by the observations before it). Under the i.i.d. law of a probability
+measure `Q`, the expected number `𝔼 N_n` of restarted rounds completed within the first `n`
+observations has `n + 1 ≤ 𝔼 σ (1 + 𝔼 N_n)`. -/
+theorem natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount
+    (hσ : DependsOnBefore σ σ) (hσm : Measurable σ) (hσ1 : ∀ ω, 1 ≤ σ ω) (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] (n : ℕ) :
+    (n + 1 : ℝ≥0∞) ≤ (∫⁻ ω, (σ ω : ℝ≥0∞) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) *
+      (1 + ∫⁻ ω, (restartCount σ n ω : ℝ≥0∞) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) := by
+  set μ := Measure.infinitePi (fun _ : ℕ ↦ Q)
+  have hσm' : Measurable fun ω ↦ (σ ω : ℝ≥0∞) := measurable_from_nat.comp hσm
+  have hle (j : ℕ) : MeasurableSet {ω | restartTime σ j ω ≤ n} :=
+    measurable_restartTime hσm j measurableSet_Iic
+  -- the duration of the round `j + 1` on the event that it starts within the first `n`
+  -- observations
+  set F : ℕ → (ℕ → 𝓧) → ℝ≥0∞ := fun j ↦ {ω | restartTime σ j ω ≤ n}.indicator
+    fun ω ↦ (σ ((shift 𝓧)^[restartTime σ j ω] ω) : ℝ≥0∞)
+  -- Step 1: pathwise, these durations sum to more than `n`
+  have hpt (ω : ℕ → 𝓧) : (n + 1 : ℝ≥0∞) ≤ ∑ j ∈ Finset.range (n + 1), F j ω := by
+    have h : ∑ j ∈ Finset.range (n + 1), F j ω = ((∑ j ∈ Finset.range (n + 1),
+        if restartTime σ j ω ≤ n then σ ((shift 𝓧)^[restartTime σ j ω] ω) else 0 : ℕ) : ℝ≥0∞) := by
+      rw [Nat.cast_sum]
+      refine Finset.sum_congr rfl fun j _ ↦ ?_
+      by_cases hj : restartTime σ j ω ≤ n <;> simp [F, hj]
+    rw [h]
+    exact_mod_cast add_one_le_sum_restartTime hσ1 n ω
+  -- Step 2: the round `j + 1` uses fresh observations, so that its expected duration on that
+  -- event is `𝔼 σ` times the probability of the event (Wald's identity)
+  have hF (j : ℕ) : ∫⁻ ω, F j ω ∂μ = μ {ω | restartTime σ j ω ≤ n} * ∫⁻ ω, (σ ω : ℝ≥0∞) ∂μ :=
+    (dependsOnBefore_restartTime hσ j).lintegral_indicator_comp_shift_iterate
+      (measurable_restartTime hσm j) Q hσm' n
+  have hFm (j : ℕ) : Measurable (F j) :=
+    (measurable_apply_of_countable (fun t ↦ hσm'.comp (measurable_shift_iterate t))
+      (measurable_restartTime hσm j)).indicator (hle j)
+  -- Step 3: integrate, the round `1` starting at time `0`
+  calc (n + 1 : ℝ≥0∞) = ∫⁻ _, (n + 1 : ℝ≥0∞) ∂μ := by simp
+  _ ≤ ∫⁻ ω, ∑ j ∈ Finset.range (n + 1), F j ω ∂μ := lintegral_mono hpt
+  _ = (∫⁻ ω, (σ ω : ℝ≥0∞) ∂μ) * ∑ j ∈ Finset.range (n + 1), μ {ω | restartTime σ j ω ≤ n} := by
+    rw [lintegral_finsetSum _ fun j _ ↦ hFm j, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ ↦ (hF j).trans (mul_comm _ _)
+  _ = _ := by
+    rw [lintegral_restartCount hσm, Finset.sum_range_succ', add_comm]
+    simp
+
+end Count
 
 end ProbabilityTheory

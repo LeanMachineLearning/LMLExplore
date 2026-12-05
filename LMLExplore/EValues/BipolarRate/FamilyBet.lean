@@ -9,10 +9,13 @@ public import LMLExplore.EValues.BipolarRate.TimeMixture
 public import LMLExplore.EValues.Null.PrefixBet
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.ProductMeasure.Blocks
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EVariable
+import LMLExplore.Probability.Process.HittingTime
+import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # The bets of a countable family of block bets
@@ -32,8 +35,11 @@ normalized mean `(∫ g i ∂Q ^ len i) / len i` of each member `g i` integrable
 As soon as a member `g i` on `len i ≥ 1` observations is integrable under `Q ^ len i` and has a
 positive mean, the time mixture of the bets tends to `∞` under the i.i.d. law of `Q`; if that member
 is moreover measurable and bounded, the probabilities that the bets are below `2` have a finite
-sum. The first statements build the e-processes at the bipolar rate in
-`LMLExplore.EValues.BipolarRate.AttainsRate`, the last ones the power-one tests in
+sum. Along the blocks of a member `g i` and a function `v ≤ g i - δ` of positive mean, the time
+mixture follows the random walk of the values of `v` up to a constant, so that by Wald's bound on
+first passage times, the first time at which it reaches `α⁻¹` has expectation at most
+`K + log (1/α) * B` for constants `K` and `B`. The first statements build the e-processes at the
+bipolar rate in `LMLExplore.EValues.BipolarRate.AttainsRate`, the last ones the power-one tests in
 `LMLExplore.EValues.PowerOne.FiniteBlock`.
 
 ## Main definitions
@@ -54,6 +60,11 @@ sum. The first statements build the e-processes at the bipolar rate in
 * `ProbabilityTheory.tsum_measure_familyBet_lt_two_ne_top`: when a measurable bounded member on
   `len i ≥ 1` observations has a positive mean under `Q ^ len i`, the probabilities that the bets
   are below `2` have a finite sum.
+* `ProbabilityTheory.lintegral_hittingAfter_timeMixture_familyBet_le`: Wald's bound on the expected
+  time at which the time mixture reaches `α⁻¹`.
+* `ProbabilityTheory.exists_lintegral_hittingAfter_timeMixture_familyBet_le`: that expected time
+  is at most `A + log (1/α) * B` when a measurable member bounded from above has a positive mean
+  [Ram26, proof of Corollary 3.2].
 
 ## Implementation notes
 
@@ -64,6 +75,13 @@ The definition of `ProbabilityTheory.familyBet` and its lemmas up to
 `ProbabilityTheory.tsum_measure_familyBet_lt_two_ne_top` are adapted from
 `ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` (commit `0297fce`) in the paper project
 `RemyDegenne/Ramdas2026Complete`.
+`ProbabilityTheory.exists_lintegral_hittingAfter_timeMixture_familyBet_le` is adapted from
+`ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` (commit `8f331f5`) in the same paper project.
+
+## References
+
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -187,13 +205,7 @@ theorem ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasure Q] (
     rw [sub_zero, smul_eq_mul, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, smul_eq_mul, div_eq_inv_mul, mul_sub]
-  calc (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ liminf (fun n : ℕ ↦ ENNReal.log (familyBet len g n (initSeg n ω)) / (n : EReal)) atTop :=
-    liminf_le_liminf (Eventually.of_forall fun n ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_log_familyBet i n ω))
+  exact EReal.le_liminf_div_natCast_of_le hlim (.of_forall fun n ↦ le_log_familyBet i n ω)
 
 /-- **The time mixture of the bets tends to `∞`** almost surely under the i.i.d. law of `Q` as
 soon as a member `g i` of the family, on `len i ≥ 1` observations and integrable under `Q ^ len i`,
@@ -259,5 +271,124 @@ theorem tsum_measure_familyBet_lt_two_ne_top (Q : Measure 𝓧) [IsProbabilityMe
   refine ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨hfin, hsum⟩) ?_
   rw [← CompleteLattice.summable.tsum_add CompleteLattice.summable]
   exact CompleteLattice.summable.tsum_le_tsum hle CompleteLattice.summable
+
+/-! ### The expected time at which the time mixture reaches a level -/
+
+/-- **The pathwise bound on the time at which the time mixture reaches a level.** Let `g i` be a
+member of the family on `len i ≥ 1` observations, `δ > 0`, `v` a function of `len i` observations
+with `v ≤ g i - δ`, and `L ≥ 0` with `log (1/α) ≤ L`. The first time at which the time mixture of
+the bets of the family reaches `α⁻¹` is at most `len i` times the first time at which the sum of
+the values of `v` over the blocks of `len i` observations reaches `L + A`, for the constant
+`A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`. -/
+private theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
+    (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ} (hv : ∀ x, v x ≤ g i x - δ) {α : ℝ≥0∞} {L : ℝ}
+    (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) (ω : ℕ → 𝓧) :
+    ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω) ≤
+      len i * ENat.toENNReal (hittingAfter
+        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
+        (Set.Ici (L + ((i + 1) * Real.log 2 +
+          (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
+  set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
+  -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
+  have hA : 0 < A := by
+    have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
+    have h2 : 0 ≤ Real.log (len i) := Real.log_nonneg (by exact_mod_cast hlen)
+    linarith [Real.add_two_le_two_mul_add_two_mul_log_two_div hδ]
+  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
+    fun k hmem ↦ ?_
+  rw [Set.mem_Ici] at hmem
+  -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
+  have hk1 : 1 ≤ k := by
+    rcases Nat.eq_zero_or_pos k with rfl | hk0
+    · rw [Finset.range_zero, Finset.sum_empty] at hmem
+      linarith
+    · exact hk0
+  have hsum : L + A + δ * k ≤ ∑ j ∈ Finset.range k, g i (seqBlock (len i) j ω) := by
+    have := Finset.sum_le_sum fun j (_ : j ∈ Finset.range k) ↦ hv (seqBlock (len i) j ω)
+    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
+    linarith
+  -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
+  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
+  refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
+    (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
+  rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
+  linarith [Real.log_natCast_mul_add_one_le k (len i) hδ]
+
+/-- **Wald's bound on the time at which the time mixture reaches a level.** Let `g i` be a member
+of the family on `len i ≥ 1` observations, `δ > 0`, and `v` a measurable function of `len i`
+observations, bounded above by `C`, with `v ≤ g i - δ` and mean at least `a > 0` under `Q ^ len i`.
+Under the i.i.d. law of `Q`, for every `α`, the first time at which the time mixture of the bets of
+the family reaches `α⁻¹` has expectation at most `K + log (1/α) * (len i / a)`, for the constant
+`K = len i * (A + C) / a` with `A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`; there
+`log (1/α)` is replaced by `0` where it is negative, and the constants by their positive parts. -/
+theorem lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ} (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ}
+    (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C) (hvg : ∀ x, v x ≤ g i x - δ) {a : ℝ}
+    (ha : 0 < a) (hva : a ≤ ∫ x, v x ∂Measure.pi fun _ : Fin (len i) ↦ Q) (α : ℝ≥0∞) :
+    ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      ENNReal.ofReal (len i * ((i + 1) * Real.log 2 +
+          (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ))) + C) / a) +
+        (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (len i / a) := by
+  set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
+  have hm0 : (0 : ℝ) < len i := by exact_mod_cast hlen
+  -- at `α = 0` the bound is `∞`
+  rcases eq_or_ne (ENNReal.log α⁻¹).toENNReal ⊤ with htop | htop
+  · rw [htop, ENNReal.top_mul (ENNReal.ofReal_pos.2 (by positivity)).ne', add_top]
+    exact le_top
+  -- `L = log (1/α)`, or `0` where it is negative
+  set L := ((ENNReal.log α⁻¹).toENNReal).toReal with hL
+  have hLα : ENNReal.log α⁻¹ ≤ L := by
+    rw [hL, EReal.coe_ennreal_toReal htop, EReal.coe_toENNReal_eq_max]
+    exact le_max_right _ _
+  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ ≤ ∫⁻ ω, len i * ENat.toENNReal (hittingAfter
+        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
+        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
+    lintegral_mono (toENNReal_hittingAfter_timeMixture_familyBet_le hlen hδ hvg
+      ENNReal.toReal_nonneg hLα)
+  _ = len i * ∫⁻ ω, ENat.toENNReal (hittingAfter
+        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
+        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
+    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top (len i))
+  _ ≤ len i * ENNReal.ofReal ((L + A + C) / a) := by
+    gcongr
+    exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q) hv hvC ha (fun _ ↦ hva) (L + A)
+  _ = ENNReal.ofReal (len i * (A + C) / a + L * (len i / a)) := by
+    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hm0.le]
+    congr 1
+    field_simp
+    ring
+  _ ≤ ENNReal.ofReal (len i * (A + C) / a) +
+      (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (len i / a) := by
+    rw [← ENNReal.ofReal_toReal htop, ← ENNReal.ofReal_mul ENNReal.toReal_nonneg]
+    exact ENNReal.ofReal_add_le
+
+/-- **Logarithmic expected time at which the time mixture reaches a level** [Ram26, proof of
+Corollary 3.2]. Let `g i` be a measurable member of the family on `len i ≥ 1` observations,
+bounded above, with a positive mean under `Q ^ len i`. There are real constants `A` and `B` such
+that, under the i.i.d. law of `Q`, for every `α`, the first time at which the time mixture of the
+bets of the family reaches `α⁻¹` has expectation at most `A + log (1/α) * B`, with `log (1/α)`
+replaced by `0` where it is negative, and `A`, `B` by their positive parts. -/
+theorem exists_lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] {i : ℕ} (hlen : 1 ≤ len i) (hg : Measurable (g i)) {C : ℝ}
+    (hgC : ∀ x, g i x ≤ C) (hpos : 0 < ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) :
+    ∃ A B : ℝ, ∀ α : ℝ≥0∞,
+      ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+          ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+        ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
+  -- `g i` has a positive integral, so it is integrable
+  have hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q) :=
+    Integrable.of_integral_ne_zero hpos.ne'
+  -- the walk of the values of `g i - δ` on the blocks, for half the mean `δ`, has drift `δ`
+  set δ := (∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / 2 with hδ
+  have hδ0 : 0 < δ := half_pos hpos
+  have hva : δ ≤ ∫ x, (g i x - δ) ∂Measure.pi fun _ : Fin (len i) ↦ Q := by
+    rw [integral_sub hint (integrable_const δ), integral_const, probReal_univ, one_smul]
+    linarith
+  exact ⟨_, _, lintegral_hittingAfter_timeMixture_familyBet_le Q hlen hδ0 (hg.sub_const δ)
+    (C := C - δ) (fun x ↦ by linarith [hgC x]) (fun x ↦ le_rfl) hδ0 hva⟩
 
 end ProbabilityTheory

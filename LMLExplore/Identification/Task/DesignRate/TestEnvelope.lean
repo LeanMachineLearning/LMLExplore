@@ -23,7 +23,7 @@ at the laws of the arms at `θ`, and its envelope `Ψ^G_w` on the boxes of the t
 around these laws is at most `Ψ_w` (`ProbabilityTheory.testEnvelope`). If `Ψ^G_w = Ψ_w` at the
 allocations `w` with rational coordinates, a lower semicontinuity of the costs for the topology of
 the test functions, the bounds are equalities, the second when `i` is the single correct answer
-of `θ` [EVR26, Note 55, Proposition 8].
+of `θ` [DS26, Proposition 6.18].
 
 ## Main statements
 
@@ -41,12 +41,10 @@ The statements are adapted from `EValuesResearch/Results/DesignTestFunctions.lea
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Proposition 8.
 -/
 
 public section
@@ -60,7 +58,7 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
   (task : IdentTask α Θ ℐ 𝓨) {θ : Θ} {i : ℐ} {G : α → Set (𝓨 → ℝ)}
 
 /-- **The rate of the designs is the value of the game where the costs are semicontinuous for the
-test functions** [EVR26, Note 55, Proposition 8]. Let the test functions `G a` be measurable and
+test functions** [DS26, Proposition 6.18]. Let the test functions `G a` be measurable and
 integrable under the laws of the arms at the alternatives to the answer `i`. If, at the laws of the
 arms at `θ` and against the laws of the arms at the alternatives to `i`, `Ψ^G_w = Ψ_w` for every
 allocation `w` with rational coordinates, then the rate of the designs against the alternatives to
@@ -80,7 +78,7 @@ theorem designRate_eq_answerValue_of_testEnvelope_eq (hGm : ∀ a, ∀ g ∈ G a
     exact hGi θ' hθ' a g hg) h, task.iSup_weightedKLInf_eq_answerValue θ i]
 
 /-- **`D* = 1 / T*` where the costs are semicontinuous for the test functions**
-[EVR26, Note 55, Proposition 8; GK16]. Let the test functions `G a` be measurable and integrable
+[DS26, Proposition 6.18; GK16]. Let the test functions `G a` be measurable and integrable
 under the laws of the arms at the alternatives to `i`, the single correct answer of the model `θ`.
 If, at the laws of the arms at `θ` and against the laws of the arms at the alternatives to `i`,
 `Ψ^G_w = Ψ_w` for every allocation `w` with rational coordinates, then the rate of the designs
