@@ -6,9 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.AttainsRate
+public import Mathlib.Analysis.Asymptotics.LinearGrowth
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # Attainable rate profiles
@@ -17,11 +17,11 @@ Let `S₁` be a set of probability measures on a measurable space `𝓧` (the nu
 laws `Measure.infinitePi fun _ ↦ Q` on the sequences of observations `ℕ → 𝓧` and the filtration
 `Filtration.piLT`. A *cash-hedged* e-process is an e-process for the i.i.d. null that keeps a cash
 reserve: its values are at least `1/2` (`ProbabilityTheory.IsCashHedged`). The *lower rate* of a
-process `E` at `Q` is the growth rate of its expected logarithm,
-`lowerRate E Q = liminf (1/n) 𝔼_Q[log (E n)]` (`ProbabilityTheory.lowerRate`). A *rate profile*
-`r : Measure 𝓧 → EReal` is *attainable* on a class `𝒬` if one cash-hedged e-process has
-`r Q ≤ lowerRate E Q` at every probability measure `Q ∈ 𝒬`
-(`ProbabilityTheory.IsAttainableProfile`).
+process `E` at `Q` is the lower linear growth rate (`LinearGrowth.linearGrowthInf`) of its
+expected logarithm, `lowerRate E Q = liminf (1/n) 𝔼_Q[log (E n)]`
+(`ProbabilityTheory.lowerRate`). A *rate profile* `r : Measure 𝓧 → EReal` is *attainable* on a
+class `𝒬` if one cash-hedged e-process has `r Q ≤ lowerRate E Q` at every probability measure
+`Q ∈ 𝒬` (`ProbabilityTheory.IsAttainableProfile`).
 
 No e-process grows faster than the bipolar rate `bipolarRate Q S₁`
 (`ProbabilityTheory.IsEProcess.limsup_eintegral_log_div_le_bipolarRate`), and the bipolar rate is
@@ -37,12 +37,12 @@ mixtures of e-processes:
   `𝒬` and no cash-hedged e-process has a positive lower rate on all of `𝒬`, every e-process has a
   nonpositive lower rate at uncountably many of them [Ram26, Proposition 3.27 (ii)];
 * for a nonnegative profile `r`, the best worst-case relative rate
-  `⨆ E, ⨅ Q ∈ 𝒬, lowerRate E Q / r Q` and the best worst-case deficit
-  `⨅ E, ⨆ Q ∈ 𝒬, (r Q - lowerRate E Q)` over the cash-hedged e-processes are attained
-  [Ram26, (3.21)]; if `r` is not attainable, the first is below `1` when `0 < r < ⊤` on `𝒬`, and
-  the second is positive; and if the bipolar rate is not attainable, the lower rate of every
-  e-process is improved everywhere, and strictly at some `Q ∈ 𝒬`, by that of a cash-hedged
-  e-process [Ram26, Proposition 3.27 (iii)].
+  `⨆ E, ⨅ Q, lowerRate E Q / r Q` and the best worst-case deficit
+  `⨅ E, ⨆ Q, (r Q - lowerRate E Q)` over the cash-hedged e-processes, with `Q` ranging over the
+  probability measures of `𝒬`, are attained [Ram26, (3.21)]; if `r` is not attainable, the first
+  is below `1` when `0 < r < ⊤` on `𝒬`, and the second is positive; and if the bipolar rate is
+  not attainable, the lower rate of every e-process is improved everywhere, and strictly at some
+  `Q ∈ 𝒬`, by that of a cash-hedged e-process [Ram26, Proposition 3.27 (iii)].
 
 A cash-hedged e-process has a nonnegative lower rate, so for it a nonpositive lower rate is a
 lower rate `0`, as in [Ram26].
@@ -51,15 +51,16 @@ lower rate `0`, as in [Ram26].
 
 * `ProbabilityTheory.IsCashHedged E S₁`: `E` is an e-process for the i.i.d. null of `S₁`, in the
   filtration `Filtration.piLT`, with values at least `1/2`.
-* `ProbabilityTheory.lowerRate E Q`: the lower growth rate `liminf (1/n) 𝔼_Q[log (E n)]` of the
-  expected logarithm of `E` under the i.i.d. law of `Q`.
+* `ProbabilityTheory.lowerRate E Q`: the lower linear growth rate `liminf (1/n) 𝔼_Q[log (E n)]`
+  of the expected logarithm of `E` under the i.i.d. law of `Q`.
 * `ProbabilityTheory.IsAttainableProfile r S₁ 𝒬`: some cash-hedged e-process has
   `r Q ≤ lowerRate E Q` at every probability measure `Q ∈ 𝒬`.
 
 ## Main statements
 
-* `ProbabilityTheory.lowerRate_le_of_const_mul_le`: a process at least `c * E`, for a constant
-  `0 < c < ∞`, has a lower rate at least that of `E`.
+* `ProbabilityTheory.lowerRate_mono`, `ProbabilityTheory.lowerRate_le_of_const_mul_le`: a process
+  at least `E`, or at least `c * E` for a constant `0 < c < ∞`, has a lower rate at least that
+  of `E`.
 * `ProbabilityTheory.IsEProcess.isCashHedged_inv_two_add_inv_two_mul`,
   `ProbabilityTheory.IsCashHedged.lowerRate_nonneg`: `1/2 + E/2` is cash-hedged for every e-process
   `E`, and the lower rate of a cash-hedged e-process is nonnegative.
@@ -96,10 +97,10 @@ levels `ρ ∈ (ρ*, 1]` and `d ∈ [0, Δ*)` are not formalized.
 The paper closes attainable profiles under countable suprema through the bounded block bets of
 part (i). Here the closure comes directly from the mixture with a cash reserve
 `1/2 + (1/2) ∑ i, w i E i`, with positive weights `w i` of sum at most `1`: its logarithm is at
-least `log (w i / 2) + log (E i)`, and a constant does not change a growth rate
-(`EReal.liminf_add_coe_div_natCast`). The bipolar rate is attained in expectation, on a class on
-which an e-process attains it almost surely, by the e-process built from the family of block bets
-of `ProbabilityTheory.exists_attainsBipolarRate_tfae`
+least `log (w i / 2) + log (E i)`, and a constant does not change a linear growth rate
+(`LinearGrowth.linearGrowthInf_le_of_eventually_le`). The bipolar rate is attained in
+expectation, on a class on which an e-process attains it almost surely, by the e-process built
+from the family of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`
 (`ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`). The statements and proofs
 are adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definitions `growthRate`,
 `IsCashHedged` and `IsAttainableProfile` of `Ramdas2026Complete/Ram2026/Defs.lean` (commit
@@ -155,23 +156,28 @@ theorem isCashHedged_one : IsCashHedged (1 : ℕ → (ℕ → 𝓧) → ℝ≥0�
 /-! ### The lower rate -/
 
 variable (E Q) in
-/-- **The lower rate** of a process `E` at `Q` [Ram26, §3.6]: the lower growth rate
+/-- **The lower rate** of a process `E` at `Q` [Ram26, §3.6]: the lower linear growth rate
 `liminf (1/n) 𝔼_Q[log (E n)]` of its expected logarithm under the i.i.d. law of `Q`. -/
 noncomputable def lowerRate : EReal :=
-  liminf (fun n : ℕ ↦
-    (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop
+  LinearGrowth.linearGrowthInf fun n ↦
+    ∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
 
 variable (E Q) in
-lemma lowerRate_def : lowerRate E Q = liminf (fun n : ℕ ↦
-    (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop :=
+lemma lowerRate_def : lowerRate E Q = LinearGrowth.linearGrowthInf fun n ↦
+    ∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
   (rfl)
 
 variable (E) in
 /-- The lower rate at a measure that is not a probability measure is `0`. -/
 lemma lowerRate_of_not_isProbabilityMeasure (hQ : ¬ IsProbabilityMeasure Q) :
     lowerRate E Q = 0 := by
-  simp [lowerRate_def,
+  simp [lowerRate_def, LinearGrowth.linearGrowthInf_const,
     Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ Q) (i := 0) hQ]
+
+/-- **Monotonicity of the lower rate.** If `E ≤ F` pointwise, the lower rate of `F` is at least
+that of `E`. -/
+theorem lowerRate_mono (hEF : ∀ n ω, E n ω ≤ F n ω) : lowerRate E Q ≤ lowerRate F Q :=
+  LinearGrowth.linearGrowthInf_monotone fun n ↦ eintegral_mono fun ω ↦ ENNReal.log_le_log (hEF n ω)
 
 /-- **The lower rate up to a constant factor.** If `c * E ≤ F` for a constant `0 < c < ∞`, then
 the lower rate of `F` is at least that of `E`, for `E` almost everywhere measurable under the
@@ -182,10 +188,13 @@ theorem lowerRate_le_of_const_mul_le {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c 
   by_cases hQ : IsProbabilityMeasure Q
   swap
   · rw [lowerRate_of_not_isProbabilityMeasure E hQ, lowerRate_of_not_isProbabilityMeasure F hQ]
-  -- `log (F n) ≥ log (E n) + log c`, and a constant does not change the growth rate
-  rw [lowerRate_def, lowerRate_def, ← EReal.liminf_add_coe_div_natCast _ (Real.log c.toReal)]
-  refine liminf_le_liminf (.of_forall fun n ↦ EReal.div_le_div_right_of_nonneg
-    (Nat.cast_nonneg' n) ?_)
+  -- a constant does not change the growth rate, and `log (F n) ≥ log (E n) + log c`
+  rw [lowerRate_def, lowerRate_def]
+  refine (LinearGrowth.linearGrowthInf_le_of_eventually_le
+    (v := fun n ↦ (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) +
+      Real.log c.toReal) (b := ((-Real.log c.toReal : ℝ) : EReal)) (EReal.coe_ne_top _)
+    (.of_forall fun n ↦ ?_)).trans (LinearGrowth.linearGrowthInf_monotone fun n ↦ ?_)
+  · rw [EReal.coe_neg, ← sub_eq_add_neg, EReal.add_sub_cancel_right]
   have hlog : (Real.log c.toReal : EReal) = ENNReal.log c := (ENNReal.log_pos_real hc₀ hc).symm
   calc (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) + Real.log c.toReal
   _ = ∫ᵉ ω, ENNReal.log (E n ω) + Real.log c.toReal ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
@@ -201,7 +210,7 @@ theorem lowerRate_le_of_const_mul_le {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c 
 /-- The constant process `1` has lower rate `0`. -/
 @[simp]
 lemma lowerRate_one : lowerRate (1 : ℕ → (ℕ → 𝓧) → ℝ≥0∞) Q = 0 := by
-  simp [lowerRate_def]
+  simp [lowerRate_def, LinearGrowth.linearGrowthInf_const]
 
 /-- A cash-hedged e-process has a nonnegative lower rate at every measure. -/
 theorem IsCashHedged.lowerRate_nonneg (hE : IsCashHedged E S₁) (Q : Measure 𝓧) :
@@ -281,7 +290,8 @@ theorem AttainsBipolarRate.isAttainableProfile (h : AttainsBipolarRate E S₁ �
   obtain ⟨F, hF, -, -, -, hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ hge
     (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _) fun Q _ hQ ↦ (hsup Q hQ).ge
   exact isAttainableProfile_iff_exists_isEProcess.2
-    ⟨F, hF, fun Q _ hQ ↦ ((lowerRate_def F Q).trans (hexp Q hQ).liminf_eq).ge⟩
+    ⟨F, hF, fun Q _ hQ ↦ by
+      rw [lowerRate_def, LinearGrowth.linearGrowthInf, (hexp Q hQ).liminf_eq]⟩
 
 /-- **Patching countably many alternatives** [Ram26, proof of Proposition 3.27 (ii), (iii)]. For
 an e-process `E` for the i.i.d. null and a countable set `D`, some cash-hedged e-process has a
@@ -339,12 +349,16 @@ theorem not_countable_setOf_lowerRate_nonpos (hS₁ : ∀ P ∈ S₁, IsProbabil
 /-! ### Scalar optima -/
 
 /-- **The best worst-case relative rate is attained** [Ram26, (3.21), Proposition 3.27 (iii)].
-For a nonnegative profile `r` on `𝒬`, some cash-hedged e-process `E` has a worst-case relative
-rate `⨅ Q ∈ 𝒬, lowerRate E Q / r Q` at least that of every cash-hedged e-process. -/
-theorem exists_isCashHedged_forall_iInf_lowerRate_div_le (hr : ∀ Q ∈ 𝒬, 0 ≤ r Q) :
+For a profile `r` nonnegative at the probability measures of `𝒬`, some cash-hedged e-process `E`
+has a worst-case relative rate `⨅ Q, lowerRate E Q / r Q`, over the probability measures
+`Q ∈ 𝒬`, at least that of every cash-hedged e-process. -/
+theorem exists_isCashHedged_forall_iInf_lowerRate_div_le
+    (hr : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → 0 ≤ r Q) :
     ∃ E, IsCashHedged E S₁ ∧ ∀ F, IsCashHedged F S₁ →
-      ⨅ Q ∈ 𝒬, lowerRate F Q / r Q ≤ ⨅ Q ∈ 𝒬, lowerRate E Q / r Q := by
-  set ρ : (ℕ → (ℕ → 𝓧) → ℝ≥0∞) → EReal := fun E ↦ ⨅ Q ∈ 𝒬, lowerRate E Q / r Q
+      ⨅ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, lowerRate F Q / r Q ≤
+        ⨅ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, lowerRate E Q / r Q := by
+  set ρ : (ℕ → (ℕ → 𝓧) → ℝ≥0∞) → EReal := fun E ↦
+    ⨅ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, lowerRate E Q / r Q
   -- mix a sequence of cash-hedged e-processes whose relative rates approach the supremum
   have hne : {E | IsCashHedged E S₁}.Nonempty := ⟨1, isCashHedged_one⟩
   obtain ⟨u, -, hu, huS⟩ := exists_seq_tendsto_sSup (hne.image ρ) (OrderTop.bddAbove _)
@@ -353,28 +367,34 @@ theorem exists_isCashHedged_forall_iInf_lowerRate_div_le (hr : ∀ Q ∈ 𝒬, 0
   refine ⟨F, hF, fun G hG ↦ (le_sSup (mem_image_of_mem ρ hG)).trans
     (le_of_tendsto' hu fun k ↦ ?_)⟩
   rw [← hEu k]
-  exact iInf₂_mono fun Q hQ ↦ EReal.div_le_div_right_of_nonneg (hr Q hQ) (hle k Q)
+  exact iInf₂_mono fun Q hQ ↦ haveI := hQ.2
+    EReal.div_le_div_right_of_nonneg (hr Q hQ.1) (hle k Q)
 
 /-- **The best worst-case relative rate is below `1`** [Ram26, Proposition 3.27 (iii)]. For a
-profile `0 < r < ⊤` on `𝒬` that is not attainable, the worst-case relative rates
-`⨅ Q ∈ 𝒬, lowerRate E Q / r Q` of the cash-hedged e-processes are at most some `c < 1`. -/
-theorem exists_lt_one_forall_iInf_lowerRate_div_le (hr : ∀ Q ∈ 𝒬, 0 < r Q ∧ r Q < ⊤)
+profile `r` with `0 < r < ⊤` at the probability measures of `𝒬` that is not attainable, the
+worst-case relative rates `⨅ Q, lowerRate E Q / r Q`, over the probability measures `Q ∈ 𝒬`, of
+the cash-hedged e-processes are at most some `c < 1`. -/
+theorem exists_lt_one_forall_iInf_lowerRate_div_le
+    (hr : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → 0 < r Q ∧ r Q < ⊤)
     (hna : ¬ IsAttainableProfile r S₁ 𝒬) :
-    ∃ c < 1, ∀ F, IsCashHedged F S₁ → ⨅ Q ∈ 𝒬, lowerRate F Q / r Q ≤ c := by
+    ∃ c < 1, ∀ F, IsCashHedged F S₁ →
+      ⨅ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, lowerRate F Q / r Q ≤ c := by
   obtain ⟨E, hE, hle⟩ := exists_isCashHedged_forall_iInf_lowerRate_div_le (S₁ := S₁)
-    fun Q hQ ↦ (hr Q hQ).1.le
+    fun Q _ hQ ↦ (hr Q hQ).1.le
   refine ⟨_, lt_of_not_ge fun h1 ↦ hna ⟨E, hE, fun Q _ hQ ↦ ?_⟩, hle⟩
   -- a worst-case relative rate `1` would make the profile attainable
-  have h := h1.trans (biInf_le _ hQ)
+  have h := h1.trans (biInf_le _ (mem_sep_iff.2 ⟨hQ, inferInstance⟩))
   rwa [EReal.le_div_iff_mul_le (hr Q hQ).1 (hr Q hQ).2.ne, one_mul] at h
 
 /-- **The best worst-case deficit is attained** [Ram26, (3.21), Proposition 3.27 (iii)]. For a
-profile `r`, some cash-hedged e-process `E` has a worst-case deficit
-`⨆ Q ∈ 𝒬, (r Q - lowerRate E Q)` at most that of every cash-hedged e-process. -/
+profile `r`, some cash-hedged e-process `E` has a worst-case deficit `⨆ Q, (r Q - lowerRate E Q)`,
+over the probability measures `Q ∈ 𝒬`, at most that of every cash-hedged e-process. -/
 theorem exists_isCashHedged_forall_iSup_sub_lowerRate_le :
     ∃ E, IsCashHedged E S₁ ∧ ∀ F, IsCashHedged F S₁ →
-      ⨆ Q ∈ 𝒬, (r Q - lowerRate E Q) ≤ ⨆ Q ∈ 𝒬, (r Q - lowerRate F Q) := by
-  set Δ : (ℕ → (ℕ → 𝓧) → ℝ≥0∞) → EReal := fun E ↦ ⨆ Q ∈ 𝒬, (r Q - lowerRate E Q)
+      ⨆ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, (r Q - lowerRate E Q) ≤
+        ⨆ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, (r Q - lowerRate F Q) := by
+  set Δ : (ℕ → (ℕ → 𝓧) → ℝ≥0∞) → EReal := fun E ↦
+    ⨆ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, (r Q - lowerRate E Q)
   -- mix a sequence of cash-hedged e-processes whose deficits approach the infimum
   have hne : {E | IsCashHedged E S₁}.Nonempty := ⟨1, isCashHedged_one⟩
   obtain ⟨u, -, hu, huS⟩ := exists_seq_tendsto_sInf (hne.image Δ) (OrderBot.bddBelow _)
@@ -386,15 +406,17 @@ theorem exists_isCashHedged_forall_iSup_sub_lowerRate_le :
   exact iSup₂_mono fun Q _ ↦ EReal.sub_le_sub le_rfl (hle k Q)
 
 /-- **The best worst-case deficit is positive** [Ram26, Proposition 3.27 (iii)]. For a profile `r`
-that is not attainable on `𝒬`, the worst-case deficits `⨆ Q ∈ 𝒬, (r Q - lowerRate E Q)` of the
-cash-hedged e-processes are at least some `c > 0`. -/
+that is not attainable on `𝒬`, the worst-case deficits `⨆ Q, (r Q - lowerRate E Q)`, over the
+probability measures `Q ∈ 𝒬`, of the cash-hedged e-processes are at least some `c > 0`. -/
 theorem exists_pos_forall_le_iSup_sub_lowerRate (hna : ¬ IsAttainableProfile r S₁ 𝒬) :
-    ∃ c > 0, ∀ F, IsCashHedged F S₁ → c ≤ ⨆ Q ∈ 𝒬, (r Q - lowerRate F Q) := by
+    ∃ c > 0, ∀ F, IsCashHedged F S₁ →
+      c ≤ ⨆ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, (r Q - lowerRate F Q) := by
   obtain ⟨E, hE, hle⟩ := exists_isCashHedged_forall_iSup_sub_lowerRate_le (S₁ := S₁) (𝒬 := 𝒬)
     (r := r)
   -- a worst-case deficit `0` would make the profile attainable
   exact ⟨_, lt_of_not_ge fun h0 ↦ hna ⟨E, hE, fun Q _ hQ ↦
-    EReal.sub_nonpos.1 ((le_biSup _ hQ).trans h0)⟩, hle⟩
+    EReal.sub_nonpos.1 ((le_biSup (fun Q ↦ r Q - lowerRate E Q)
+      (mem_sep (p := fun Q ↦ IsProbabilityMeasure Q) hQ inferInstance)).trans h0)⟩, hle⟩
 
 /-- **No lower rate is undominated** [Ram26, Proposition 3.27 (iii), last claim]. If the bipolar
 rate is not attainable on `𝒬`, the lower rate of every e-process `E` for the i.i.d. null is
