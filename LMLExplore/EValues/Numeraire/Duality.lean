@@ -23,11 +23,13 @@ projection exactly when `∫⁻ dP/dR ∂Q ≤ 1` for every member `P` of the ef
 when `∫ log (dP/dR) ∂Q ≤ 0` for every such `P` [LRR25, Theorem 3.6]. Here `dP/dR` is
 `P.rnDeriv R`, the density of the part of `P` absolutely continuous with respect to `R`.
 
-Without assuming `Q` equivalent to a member of the effective null, the same conditions
-characterize the reverse information projection once restricted to the event `{X < ∞}`, with `X`
-the numeraire, and once `R` is taken in `Q(X < ∞) • effectiveSet S` [LRR25, Theorem 3.13]: under
-`Q` conditioned on that event, `X` is still the numeraire
-(`ProbabilityTheory.IsNumeraire.cond_ne_top`).
+Without assuming `Q` equivalent to a member of the effective null, and for `Q` only a finite
+measure, let `X` be the numeraire and `A = {X < ∞}`. A measure `R` in `Q(A) • effectiveSet S`,
+absolutely continuous with respect to `Q` and with respect to which the restriction of `Q` to `A`
+is absolutely continuous, is the reverse information projection exactly when
+`∫⁻_A dP/dR ∂Q ≤ 1` for every member `P` of the effective null, and exactly when
+`∫_A log (Q(A) · dP/dR) ∂Q ≤ 0` for every such `P` [LRR25, Theorem 3.13]. Under `Q` conditioned
+on `A`, `X` is still the numeraire (`ProbabilityTheory.IsNumeraire.cond_ne_top`).
 
 With densities with respect to a σ-finite reference measure, the conditions need only be checked
 on the members of the null itself, in the linear form `∫⁻ p / r ∂Q ≤ 1` or in the logarithmic form
@@ -47,8 +49,9 @@ as the limit of members of the null whose relative entropies from `Q` approach t
   projection** [LRR25, Theorem 3.6].
 * `ProbabilityTheory.IsNumeraire.tfae_eq_ripr`: **the dual characterizations of the reverse
   information projection, for any alternative** [LRR25, Theorem 3.13]: for a finite measure `Q`
-  with numeraire `X`, the conditions of `ProbabilityTheory.tfae_eq_ripr` restricted to
-  `{X < ∞}`.
+  with numeraire `X` and `A = {X < ∞}`, a measure `R ∈ Q(A) • effectiveSet S` with `R ≪ Q` and
+  `Q.restrict A ≪ R` is the reverse information projection iff `∫⁻_A dP/dR ∂Q ≤ 1` for every
+  member `P` of the effective null, iff `∫_A log (Q(A) · dP/dR) ∂Q ≤ 0` for every such `P`.
 * `ProbabilityTheory.tfae_eq_ripr_of_dominated`: **the reverse information projection with a
   reference measure** [LRR25, Theorem 4.7]: with densities with respect to a reference measure,
   the dual conditions need only be checked on the members of the null.
