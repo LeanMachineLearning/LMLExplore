@@ -9,6 +9,10 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Data.EReal.Inv
+import LMLExplore.EValues.EVariable
+import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.Probability.HasLaw
 
 /-!
 # E-processes for an i.i.d. null grow at most at the bipolar rate, in expectation
@@ -21,7 +25,9 @@ observations, that is, a function measurable at time `n` of `Filtration.piLT`, w
 most one under the null is an `n`-sample e-variable. So its expected logarithm under the i.i.d. law
 of `Q₁` is at most `maxLogGrowth Q₁ S₁ n`, hence at most `n * bipolarRate Q₁ S₁` for `n ≠ 0`. The
 value at time `n` of an e-process is such a function: no e-process grows faster than the bipolar
-rate, in expectation [RR26, Lemma 3.3].
+rate, in expectation [RR26, Lemma 3.3]. Conversely, countably many bounded block bets, chosen
+independently of the alternative, reach the growth in expectation of an e-process at every
+alternative [Ram26, proof of Theorem 3.23, (iv) ⇒ (ii)].
 
 The first `n` observations are `MeasureTheory.initSeg n`, whose law under an i.i.d. sequence is the
 product law (`MeasureTheory.measurePreserving_initSeg`), and time `n` of `Filtration.piLT` is the
@@ -40,9 +46,25 @@ product law (`MeasureTheory.measurePreserving_initSeg`), and time `n` of `Filtra
   `ProbabilityTheory.IsEProcess.limsup_eintegral_log_div_le_bipolarRate`: the expected logarithm
   of an e-process at a time `n ≠ 0`, divided by the number `n` of observations it has seen, is at
   most the bipolar rate, and so is its `limsup` [RR26, Lemma 3.3].
+* `ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`: bounded
+  measurable `g i` of `len i ≥ 1` observations, with `exp (g i)` e-variables for the
+  `len i`-sample null, whose normalized means `(∫ g i ∂Q ^ len i) / len i` have supremum at least
+  the `liminf` of `(1/n) 𝔼[log (E n)]` under the i.i.d. law of every probability measure `Q`.
+
+## Implementation notes
+
+The bets of `ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`
+are indexed by pairs `(n, k)`: the logarithm of `(1 + E (n + 1)) / 2`, as a function of the first
+`n + 1` observations, truncated at `k`. The mixture with the constant `1` costs `log 2`, which is
+negligible per observation. The statement and its proof are adapted from
+`exists_isBoundedBet_growthRate_le_iSup` of `Ramdas2026Complete/Ram2026/Theorem3_23.lean`
+(commit `9770e47`) in the paper project `RemyDegenne/Ramdas2026Complete`, with the bets in
+logarithmic form.
 
 ## References
 
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 -/
 
@@ -79,9 +101,9 @@ theorem IsEVar.eintegral_log_le_maxLogGrowth (Q₁ : Measure 𝓧) [IsProbabilit
   obtain ⟨G, hGe, rfl⟩ := exists_isEVar_eq_comp_initSeg hS₁ hF hFe
   calc ∫ᵉ ω, ENNReal.log ((G ∘ initSeg n) ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
   _ = ∫ᵉ x, ENNReal.log (G x) ∂Measure.pi (fun _ : Fin n ↦ Q₁) := by
-    rw [← (measurePreserving_initSeg Q₁ n).map_eq,
-      eintegral_map hGe.measurable.ennreal_log (measurable_initSeg n)]
-    simp only [Function.comp_apply]
+    rw [Function.comp_def]
+    exact (measurePreserving_initSeg Q₁ n).hasLaw.eintegral_comp
+      hGe.measurable.ennreal_log.aemeasurable
   _ ≤ maxLogGrowth Q₁ S₁ n := by
     rw [maxLogGrowth_def]
     exact hGe.eintegral_log_le_maxEPower _
@@ -133,5 +155,73 @@ theorem IsEProcess.limsup_eintegral_log_div_le_bipolarRate (Q₁ : Measure 𝓧)
       (n : EReal)) atTop ≤ bipolarRate Q₁ S₁ :=
   limsup_le_of_le (by isBoundedDefault) ((eventually_ne_atTop 0).mono fun _ hn ↦
     hE.eintegral_log_div_le_bipolarRate Q₁ hS₁ hn)
+
+/-! ### Bounded block bets at the growth of an e-process in expectation -/
+
+/-- **Bounded block bets at the growth of an e-process in expectation** [Ram26, proof of
+Theorem 3.23, (iv) ⇒ (ii)]. For an e-process `E` for the i.i.d. null of a null `S₁` of probability
+measures, in the filtration `Filtration.piLT` of the observations, there are bounded measurable
+functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an e-variable for the
+`len i`-sample null, such that for every probability measure `Q`, the `liminf` of
+`(1/n) 𝔼[log (E n)]` under the i.i.d. law of `Q` is at most `⨆ i, (∫ g i ∂Q ^ len i) / len i`. -/
+theorem IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
+    ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+      (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+      (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
+        liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) /
+          (n : EReal)) atTop ≤
+        ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  -- Step 1: `E n` is an `n`-sample e-variable `G n` of the first `n` observations
+  choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
+  have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
+  -- the mixtures `(G n + 1) / 2`, at least `1/2`, are `n`-sample e-variables
+  have hF (n : ℕ) := (hG n).ofReal_one_sub_mul_add_ofReal
+    (measure_univ_le_one_of_mem_sampleNull hS₁' n) (ε := 2⁻¹) (by norm_num) (by norm_num)
+  have hF0 (n : ℕ) (x : Fin n → 𝓧) :
+      ENNReal.ofReal (1 - 2⁻¹) * G n x + ENNReal.ofReal 2⁻¹ ≠ 0 :=
+    ((ENNReal.ofReal_pos.2 (by norm_num)).trans_le le_add_self).ne'
+  -- Step 2: the bets of `n + 1` observations indexed by `p = (n, k)`, the logarithms of the
+  -- mixtures truncated at `k`, enumerated by `Nat.unpair`
+  set h : (p : ℕ × ℕ) → (Fin (p.1 + 1) → 𝓧) → ℝ := fun p x ↦
+    ENNReal.truncLog p.2 (ENNReal.ofReal (1 - 2⁻¹) * G (p.1 + 1) x + ENNReal.ofReal 2⁻¹)
+  have hhm (p : ℕ × ℕ) : Measurable (h p) :=
+    (ENNReal.measurable_truncLog _).comp ((hF _).measurable)
+  refine ⟨fun i ↦ (Nat.unpair i).1 + 1, fun i ↦ h (Nat.unpair i), fun i ↦ Nat.le_add_left 1 _,
+    fun i ↦ hhm _, fun i ↦ ⟨_, fun x ↦ ENNReal.abs_truncLog_le (by norm_num : (0 : ℝ) < 2⁻¹)
+      le_add_self⟩,
+    fun i ↦ (hF _).mono (ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp (hhm _)))
+      fun x ↦ ENNReal.ofReal_exp_truncLog_le (hF0 _ x), fun Q _ ↦ ?_⟩
+  -- Step 3: every real `t` below the `liminf` is below the normalized mean of some bet `(n, k)`
+  set T : ℕ × ℕ → EReal := fun p ↦
+    (((∫ x, h p x ∂Measure.pi (fun _ : Fin (p.1 + 1) ↦ Q)) / ((p.1 + 1 : ℕ) : ℝ) : ℝ) : EReal)
+  refine le_trans ?_ (Nat.surjective_unpair.iSup_comp T).ge
+  refine EReal.ge_of_forall_gt_iff_ge.1 fun t ht ↦ ?_
+  obtain ⟨t', htt', ht'⟩ := EReal.lt_iff_exists_real_btwn.1 ht
+  rw [EReal.coe_lt_coe_iff] at htt'
+  -- a time `n + 1` at which `𝔼[log (E (n + 1))]` exceeds `(n + 1) t'`, with
+  -- `n ≥ log 2 / (t' - t)`
+  obtain ⟨n, hn, hn2⟩ := (((tendsto_add_atTop_nat 1).eventually
+    (eventually_lt_of_lt_liminf ht')).and (eventually_ge_atTop ⌈Real.log 2 / (t' - t)⌉₊)).exists
+  rw [EReal.coe_lt_div_natCast_iff n.succ_pos, hEG, Function.comp_def,
+    (measurePreserving_initSeg Q (n + 1)).hasLaw.eintegral_comp
+      (hG _).measurable.ennreal_log.aemeasurable] at hn
+  have hlt : ((((n + 1 : ℕ) : ℝ) * t - Real.log (1 - 2⁻¹) : ℝ) : EReal) <
+      ∫ᵉ x, ENNReal.log (G (n + 1) x) ∂Measure.pi (fun _ : Fin (n + 1) ↦ Q) := by
+    refine lt_of_le_of_lt (EReal.coe_le_coe_iff.2 ?_) hn
+    have := (Nat.le_ceil (Real.log 2 / (t' - t))).trans (Nat.cast_le.2 hn2)
+    rw [div_le_iff₀ (by linarith)] at this
+    rw [show (1 : ℝ) - 2⁻¹ = 2⁻¹ by norm_num, Real.log_inv]
+    push_cast
+    nlinarith
+  -- a truncation level `k` at which the bet `(n, k)` has mean above `(n + 1) t`
+  obtain ⟨k, hk⟩ := exists_lt_integral_truncLog_of_lt_eintegral_log (hG (n + 1)).measurable
+    (by norm_num : (0 : ℝ) < 2⁻¹) (by norm_num) hlt
+  refine le_trans ?_ (le_iSup T (n, k))
+  rw [EReal.coe_le_coe_iff, le_div_iff₀ (by positivity), mul_comm]
+  -- the integrand of `hk` is the bet `h (n, k)`, by the definition of `h`
+  exact hk.le
 
 end ProbabilityTheory
