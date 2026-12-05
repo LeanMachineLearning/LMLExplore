@@ -25,14 +25,12 @@ Radon-Nikodym derivative of `κ` with respect to the constant kernel of the marg
 `κ ω ≪ κ ∘ₘ π` and countable or countably generated spaces. With densities, neither is needed.
 
 Multiplied by the marginal density, a posterior expectation is a joint integral:
-`p_π x * ∫⁻ ω, g ω ∂(κ†π) x = ∫⁻ ω, p ω x * g ω ∂π`, `μ`-almost everywhere. This is the chain
-rule of Bayesian mixtures: if a second observation `y` has the densities `q ω` given the parameter,
-with `g = fun ω ↦ q ω y`, the marginal density of the first observation times the posterior
-predictive density of the second is the marginal density of the pair. Where `p_π x` is positive
-and finite, the posterior expectation is therefore the ratio `(∫⁻ ω, p ω x * g ω ∂π) / p_π x`,
-the form in which `ProbabilityTheory.posteriorPredictive` defines the posterior predictive
-densities of sequential predictors. The identity is the computation behind the Bayesian updating
-of Bayes factors in [GdHK24, Example 1].
+`p_π x * ∫⁻ ω, g ω ∂(κ†π) x = ∫⁻ ω, p ω x * g ω ∂π`, `μ`-almost everywhere, for every function
+`g` of the parameter. For `κ ∘ₘ π`-almost every `x`, where `p_π x` is positive and finite, the
+posterior expectation is therefore the ratio `(∫⁻ ω, p ω x * g ω ∂π) / p_π x`, the form in which
+`ProbabilityTheory.posteriorPredictive` defines the posterior predictive densities of sequential
+predictors (`ProbabilityTheory.posteriorPredictive_eq_lintegral_posterior` makes the link). The
+identity is the computation behind the Bayesian updating of Bayes factors in [GdHK24, Example 1].
 
 Throughout, the parameter space `Ω` is a nonempty standard Borel space, as Mathlib's posterior
 requires.
@@ -48,6 +46,8 @@ requires.
 * `ProbabilityTheory.lintegral_mul_lintegral_posterior`: for `μ`-almost every `x` and every
   function `g`, `(∫⁻ ω, p ω x ∂π) * ∫⁻ ω, g ω ∂(κ†π) x = ∫⁻ ω, p ω x * g ω ∂π`. It holds also
   where the marginal density vanishes, which is why it is stated `μ`-almost everywhere.
+* `ProbabilityTheory.lintegral_posterior_eq_div`: for `κ ∘ₘ π`-almost every `x` and every
+  function `g`, `∫⁻ ω, g ω ∂(κ†π) x = (∫⁻ ω, p ω x * g ω ∂π) / ∫⁻ ω, p ω x ∂π`.
 
 ## Implementation notes
 
@@ -163,5 +163,20 @@ theorem lintegral_mul_lintegral_posterior [StandardBorelSpace Ω] [Nonempty Ω]
   · rw [h0, zero_mul,
       lintegral_mul_eq_zero_of_lintegral_eq_zero hp.of_uncurry_right.aemeasurable h0]
   · rw [hx h0, lintegral_mul_lintegral_withDensity_div hp.of_uncurry_right.aemeasurable hx_fin]
+
+/-- **Posterior expectations with densities.** If, for `π`-almost every `ω`, the measure `κ ω` of
+the finite kernel `κ` has the density `p ω` with respect to an s-finite measure `μ`, with `p`
+jointly measurable, then for every finite prior `π`, `κ ∘ₘ π`-almost every `x` and every function
+`g`, `∫⁻ ω, g ω ∂(κ†π) x = (∫⁻ ω, p ω x * g ω ∂π) / ∫⁻ ω, p ω x ∂π`. -/
+theorem lintegral_posterior_eq_div [StandardBorelSpace Ω] [Nonempty Ω]
+    [IsFiniteMeasure π] [IsFiniteKernel κ] [SFinite μ]
+    (hp : Measurable (Function.uncurry p)) (hκ : ∀ᵐ ω ∂π, κ ω = μ.withDensity (p ω)) :
+    ∀ᵐ x ∂(κ ∘ₘ π), ∀ g : Ω → ℝ≥0∞,
+      ∫⁻ ω, g ω ∂(κ†π) x = (∫⁻ ω, p ω x * g ω ∂π) / ∫⁻ ω, p ω x ∂π := by
+  have hq : Measurable fun x ↦ ∫⁻ ω, p ω x ∂π := hp.lintegral_prod_left'
+  rw [comp_eq_withDensity_lintegral hp hκ, ae_withDensity_iff hq]
+  filter_upwards [lintegral_mul_lintegral_posterior hp hκ,
+    ae_lintegral_ne_top_of_eq_withDensity hp hκ] with x hx hx_fin h0 g
+  rw [ENNReal.eq_div_iff h0 hx_fin, hx g]
 
 end ProbabilityTheory

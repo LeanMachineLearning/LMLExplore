@@ -8,8 +8,10 @@ module
 public import LMLExplore.EValues.TestSupermartingale.LikelihoodRatio
 public import LMLExplore.EValues.TestSupermartingale.Predictor
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
+public import Mathlib.Probability.Kernel.Posterior
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+import LMLExplore.Probability.Kernel.Posterior
 
 /-!
 # Mixtures of likelihood ratio processes and Bayes factors
@@ -52,6 +54,10 @@ and no dominating measure are assumed.
 * `ProbabilityTheory.prod_posteriorPredictive`,
   `ProbabilityTheory.ae_prod_posteriorPredictive_eq`: the mixture is the likelihood ratio of the
   predictor of the posterior predictive densities.
+* `ProbabilityTheory.posteriorPredictive_eq_lintegral_posterior`: where the likelihood ratios of
+  the past observations are the densities, at a point `y`, of a kernel with densities, the
+  posterior predictive density is the expectation of the densities of the next round under
+  Mathlib's posterior `κ†π` at `y`.
 * `ProbabilityTheory.lintegral_posteriorPredictive`,
   `ProbabilityTheory.lintegral_posteriorPredictive_le`,
   `ProbabilityTheory.lintegral_posteriorPredictive_eq_one`,
@@ -249,6 +255,23 @@ theorem prod_posteriorPredictive [IsProbabilityMeasure π] {n : ℕ} {ω : Ω}
     rw [prod_range_succ, ih (fun k hk ↦ hL k (by omega)) fun k hk ↦ htop k (by omega),
       mul_posteriorPredictive _ (hL n n.lt_succ_self) (htop n n.lt_succ_self)]
     simp_rw [prod_range_succ]
+
+/-- **The posterior predictive density is a posterior expectation.** Let `π` be a finite prior on
+a nonempty standard Borel space, and `η` a finite kernel whose measures have, for `π`-almost every
+`θ`, the densities `p θ` with respect to an s-finite measure `μ`, with `p` jointly measurable. For
+`η ∘ₘ π`-almost every `y`, every round `k` and every `ω` at which the likelihood ratios
+`θ ↦ ∏ j < k, q θ j ω (X j ω)` agree `π`-almost everywhere with `θ ↦ p θ y`, the posterior
+predictive density of round `k` at `x` is the integral of `θ ↦ q θ k ω x` under Mathlib's
+posterior `(η†π) y`. -/
+theorem posteriorPredictive_eq_lintegral_posterior [StandardBorelSpace Θ] [Nonempty Θ]
+    [IsFiniteMeasure π] {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} {η : Kernel Θ 𝓨} [IsFiniteKernel η]
+    {μ : Measure 𝓨} [SFinite μ] {p : Θ → 𝓨 → ℝ≥0∞} (hp : Measurable (Function.uncurry p))
+    (hη : ∀ᵐ θ ∂π, η θ = μ.withDensity (p θ)) :
+    ∀ᵐ y ∂(η ∘ₘ π), ∀ k ω, (fun θ ↦ ∏ j ∈ range k, q θ j ω (X j ω)) =ᵐ[π] (fun θ ↦ p θ y) →
+      ∀ x, posteriorPredictive π q X k ω x = ∫⁻ θ, q θ k ω x ∂(η†π) y := by
+  filter_upwards [lintegral_posterior_eq_div hp hη] with y hy k ω hL x
+  rw [posteriorPredictive_def, hy, lintegral_congr_ae hL,
+    lintegral_congr_ae (hL.mono fun θ hθ ↦ congrArg (· * q θ k ω x) hθ)]
 
 
 variable (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))

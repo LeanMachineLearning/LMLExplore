@@ -22,9 +22,9 @@ expectation in `ℝ≥0∞`, the step behind every bound on a product of a predi
 conditionally bounded increment.
 
 The file also collects integration identities against measures with density: exchanging the
-density and the integrand, inverting a density, and normalizing a density by its integral, which
-holds whether or not that integral vanishes (the form of Bayes' formula, where the normalizing
-constant is the marginal density of the data).
+density and the integrand, inverting a density, and normalizing a density by its integral when
+that integral is finite, which holds whether or not that integral vanishes (the form of Bayes'
+formula, where the normalizing constant is the marginal density of the data).
 
 ## Main statements
 
@@ -44,8 +44,9 @@ constant is the marginal density of the data).
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
-* `MeasureTheory.lintegral_mul_lintegral_withDensity_div`: normalizing a density `f` by its
-  integral `c`, the integral of `g` against the normalized measure, times `c`, is `∫⁻ f * g`.
+* `MeasureTheory.lintegral_mul_lintegral_withDensity_div`: normalizing an almost everywhere
+  measurable density `f` by its integral `c`, assumed finite, the integral of `g` against the
+  normalized measure, times `c`, is `∫⁻ f * g`. This holds also when `c = 0`.
 
 ## Implementation notes
 
@@ -167,9 +168,10 @@ theorem withDensity_inv_div (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, 
   rw [indicator_of_mem h₀, Pi.mul_apply, ENNReal.inv_div (.inr hω.ne) (.inr h₀),
     ENNReal.mul_div_cancel h₀ hω.ne]
 
-/-- Normalizing a density `f` by its integral `c = ∫⁻ f ∂μ`, the integral of `g` against the
-normalized measure `μ.withDensity (f / c)`, multiplied by `c`, is the integral of `f * g`. This
-holds also when `c = 0`, where both sides vanish. -/
+/-- Normalizing an almost everywhere measurable density `f` with finite integral
+`c = ∫⁻ f ∂μ` by `c`, the integral of `g` against the normalized measure `μ.withDensity (f / c)`,
+multiplied by `c`, is the integral of `f * g`. This holds also when `c = 0`, where both sides
+vanish. -/
 theorem lintegral_mul_lintegral_withDensity_div (hf : AEMeasurable f μ)
     (hf_fin : ∫⁻ ω, f ω ∂μ ≠ ∞) :
     (∫⁻ ω, f ω ∂μ) * ∫⁻ ω, g ω ∂(μ.withDensity fun ω ↦ f ω / ∫⁻ ω', f ω' ∂μ) =
