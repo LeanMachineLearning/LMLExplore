@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Order.Monotone.Monovary
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.Order.Ring.Canonical
+import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # Monotone likelihood ratios and stochastic dominance
@@ -148,7 +149,7 @@ theorem lintegral_withDensity_le_of_monovary (hp : AEMeasurable p μ) (hq : AEMe
     (hf_meas : AEMeasurable f μ) (hf : Monovary f t) :
     ∫⁻ y, f y ∂μ.withDensity p ≤ ∫⁻ y, f y ∂μ.withDensity q := by
   have h_one (p : 𝓨 → ℝ≥0∞) [IsProbabilityMeasure (μ.withDensity p)] : ∫⁻ y, p y ∂μ = 1 := by
-    simpa [withDensity_apply _ MeasurableSet.univ] using measure_univ (μ := μ.withDensity p)
+    rw [← withDensity_apply_univ, measure_univ]
   have h := lintegral_mul_mul_lintegral_le_of_monovary hp hq hpq hf_meas hf
   rw [h_one p, h_one q, mul_one, mul_one] at h
   rwa [lintegral_withDensity_eq_lintegral_mul₀ hp hf_meas,

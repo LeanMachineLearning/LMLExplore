@@ -72,8 +72,6 @@ theorem isEVar_div (h : HasMonotoneLikelihoodRatio p t) (hp : ∀ i ∈ s, AEMea
     (hp_zero : ∀ y, p i₀ y ≠ 0) (hp_top : ∀ y, p i₀ y ≠ ∞) :
     IsEVar (fun y ↦ p i₁ y / p i₀ y) ((fun i ↦ μ.withDensity (p i)) '' s) := by
   have h_meas : Measurable fun y ↦ p i₁ y / p i₀ y := hp₁.div hp₀
-  have h_mass (i : ι) : μ.withDensity (p i) univ = ∫⁻ y, p i y ∂μ := by
-    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
   refine ⟨h_meas, ?_⟩
   rintro _ ⟨i, hi, rfl⟩
   -- Stochastic dominance between `μ.withDensity (p i)` and `μ.withDensity (p i₀)`.
@@ -82,13 +80,13 @@ theorem isEVar_div (h : HasMonotoneLikelihoodRatio p t) (hp : ∀ i ∈ s, AEMea
   -- Under `μ.withDensity (p i₀)`, the likelihood ratio has expectation `∫⁻ p i₁ ∂μ ≤ 1`.
   have h_one : ∫⁻ y, p i₀ y * (p i₁ y / p i₀ y) ∂μ = ∫⁻ y, p i₁ y ∂μ :=
     lintegral_congr fun y ↦ ENNReal.mul_div_cancel (hp_zero y) (hp_top y)
-  rw [← h_mass, measure_univ, mul_one, h_one] at h_dom
+  rw [← withDensity_apply_univ (f := p i₀), measure_univ, mul_one, h_one] at h_dom
   rw [lintegral_withDensity_eq_lintegral_mul₀ (hp i hi) h_meas.aemeasurable]
   simp only [Pi.mul_apply]
   calc ∫⁻ y, p i y * (p i₁ y / p i₀ y) ∂μ
   _ ≤ (∫⁻ y, p i₁ y ∂μ) * ∫⁻ y, p i y ∂μ := h_dom
   _ ≤ 1 * 1 := by
-    rw [← h_mass, ← h_mass]
+    rw [← withDensity_apply_univ (f := p i₁), ← withDensity_apply_univ (f := p i)]
     exact mul_le_mul' hp₁_le (hs i hi)
   _ = 1 := mul_one 1
 
