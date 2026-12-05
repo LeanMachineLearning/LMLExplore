@@ -87,6 +87,8 @@ first-order optimal at every alternative of the class at once.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
   every alternative of a class on which a countable family of block bets determines the rate.
+* `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable`: the same for
+  a family of block bets indexed by any countable type.
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
@@ -313,6 +315,38 @@ theorem exists_isEProcess_attainsBipolarRate_of_le_iSup
   exact tendsto_of_le_liminf_of_limsup_le ((hsup Q hQ).trans (iSup_le fun i ↦
     le_liminf_eintegral_log_timeMixture_familyBet Q i (hgi Q hQ i)))
     (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)
+
+/-- **An e-process from a countable family of block bets.** For a null `S₁` of probability
+measures and functions `g i` of `len i` observations indexed by a countable type, with `exp (g i)`
+an e-variable for the `len i`-sample null, integrable under the alternatives, and
+`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i` at every probability measure `Q ∈ 𝒬`, some
+e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the bipolar rate
+on `𝒬`. -/
+theorem exists_isEProcess_attainsBipolarRate_of_le_iSup_of_countable {ι : Type*} [Countable ι]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {len : ι → ℕ}
+    {g : (i : ι) → (Fin (len i) → 𝓧) → ℝ}
+    (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
+    (hgi : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+      ∀ i, Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q))
+    (hsup : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+      bipolarRate Q S₁ ≤
+        ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)) :
+    ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+      IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+        AttainsBipolarRate E S₁ 𝒬 := by
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- with no bet, `𝒬` has no probability measure, as the bipolar rate is nonnegative
+    refine ⟨timeMixture fun _ _ ↦ 0, isEProcess_timeMixture fun _ ↦ isEVar_zero,
+      ⟨fun Q _ hQ ↦ absurd (hsup Q hQ) ?_⟩⟩
+    rw [iSup_of_empty, not_le]
+    exact EReal.bot_lt_zero.trans_le (bipolarRate_nonneg Q fun P hP ↦ (hS₁ P hP).measure_univ.le)
+  obtain ⟨e, he⟩ := exists_surjective_nat ι
+  obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬)
+    (len := fun j ↦ len (e j)) (g := fun j ↦ g (e j)) hS₁ (fun j ↦ hge (e j))
+    (fun Q _ hQ j ↦ hgi Q hQ (e j)) fun Q _ hQ ↦ (hsup Q hQ).trans_eq
+      (he.iSup_comp fun i ↦ (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :
+        EReal)).symm
+  exact ⟨E, hE, hatt⟩
 
 /-! ### The tests at the rate -/
 

@@ -88,6 +88,8 @@ else: no domination, convexity or compactness.
   member `P` of a set of measures of mass at most one, `1/2 + (1/2) e ^ t 1_A` is an e-variable
   for it; `ProbabilityTheory.sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator`: its
   expected logarithm under a probability measure `Q` is at least `t Q (A) - log 2`.
+* `ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`: the same bet as a bounded
+  measurable logarithm `g`, with `exp g` an e-variable and mean at least `t Q (A) - log 2`.
 * `ProbabilityTheory.le_maxLogGrowth_of_ofReal_exp_mul_le_one`: the lower bound on the growth of
   `m` observations given by the e-variable `1/2 + (1/2) e ^ t 1_A`, valid when
   `e ^ t P ^ m (A) ≤ 1` for every member `P` of the null.
@@ -596,6 +598,37 @@ lemma sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (Q : Measur
     calc (g ω : EReal)
     _ = ENNReal.log (ENNReal.ofReal (Real.exp (g ω))) := by rw [ENNReal.log_ofReal_exp]
     _ ≤ _ := ENNReal.log_monotone (hg ω)
+
+/-- **The bounded bet of an event.** If `e^t P(A) ≤ 1` for every member `P` of a set `S` of
+measures of mass at most `1`, there is a bounded measurable function `g`, the logarithm of
+`1/2 + (1/2) e^t 𝟙_A`, such that `exp g` is an e-variable for `S` and the mean of `g` under every
+probability measure `Q` is at least `t Q(A) - log 2`. -/
+lemma exists_isEVar_exp_and_sub_log_two_le_integral {S : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, P Set.univ ≤ 1) {A : Set Ω} (hA : MeasurableSet A) {t : ℝ}
+    (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * P A ≤ 1) :
+    ∃ g : Ω → ℝ, Measurable g ∧ (∃ C, ∀ ω, |g ω| ≤ C) ∧
+      IsEVar (fun ω ↦ ENNReal.ofReal (Real.exp (g ω))) S ∧
+      ∀ (Q : Measure Ω) [IsProbabilityMeasure Q], t * Q.real A - Real.log 2 ≤ ∫ ω, g ω ∂Q := by
+  set g : Ω → ℝ := fun ω ↦ Real.log (2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ Real.exp t) ω)
+  -- `exp g` is the bet `1/2 + (1/2) e^t 𝟙_A`, and `g` takes two values
+  have hexp (ω : Ω) : ENNReal.ofReal (Real.exp (g ω)) =
+      2⁻¹ + 2⁻¹ * A.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω := by
+    by_cases hω : ω ∈ A
+    · simp only [g, Set.indicator_of_mem hω]
+      rw [Real.exp_log (by positivity), ENNReal.ofReal_add (by positivity) (by positivity),
+        ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_inv_of_pos two_pos,
+        ENNReal.ofReal_ofNat]
+    · simp [g, hω, Real.exp_neg, Real.exp_log two_pos, ENNReal.ofReal_inv_of_pos two_pos]
+  have hgm : Measurable g := by fun_prop (disch := exact hA)
+  have hgC (ω : Ω) : |g ω| ≤ |Real.log 2⁻¹| + |Real.log (2⁻¹ + 2⁻¹ * Real.exp t)| := by
+    by_cases hω : ω ∈ A <;> simp [g, hω]
+  refine ⟨g, hgm, ⟨_, hgC⟩, ?_, fun Q _ ↦ ?_⟩
+  · simpa only [hexp] using isEVar_inv_two_add_inv_two_mul_indicator hS hA hP
+  have hgi : Integrable g Q :=
+    .of_bound hgm.aestronglyMeasurable _ (ae_of_all _ fun ω ↦ by simpa using hgC ω)
+  have h := sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator Q hA t
+  simp only [← hexp, ENNReal.log_ofReal_exp] at h
+  exact EReal.coe_le_coe_iff.1 (h.trans_eq (eintegral_eq_integral hgi))
 
 end EVariable
 

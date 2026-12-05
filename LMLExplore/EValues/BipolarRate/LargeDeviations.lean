@@ -225,23 +225,18 @@ theorem nbhdUpperProb_le_exp (hT : ∀ P ∈ T, IsProbabilityMeasure P) (hg : �
   obtain ⟨b, rfl⟩ : ∃ x : ℝ, (x : EReal) = b :=
     ⟨b.toReal, EReal.coe_toReal (ne_top_of_lt hb) (ne_bot_of_gt hb0)⟩
   have hb0' : 0 < b := EReal.coe_pos.1 hb0
-  have hbm : 0 ≤ b / m := div_nonneg hb0'.le hm'.le
   -- the level `b / m` is below the infimum of `klInf · T` over the neighbourhood
   have hbc : ((b / m : ℝ) : EReal) < c := by
     rw [EReal.coe_div, EReal.coe_natCast, EReal.div_lt_iff (by exact_mod_cast hm')
       (EReal.natCast_ne_top m), mul_comm]
     exact hb
-  have h := ofReal_exp_mul_measure_pi_le_one hg hC (P := P) (a := fun i ↦ ∫ x, g i x ∂Q)
-    (ε := δ) (c := b / m) (fun R hR hRg ↦ ?_) m
-  · rw [show (m : ℝ) * (b / m) = b by field_simp] at h
-    calc (b : EReal) = ENNReal.log (ENNReal.ofReal (Real.exp b)) := (ENNReal.log_ofReal_exp b).symm
-    _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
-      ENNReal.log_le_log (ENNReal.le_inv_iff_mul_le.2 h)
-  · -- a law of the neighbourhood is at relative entropy at least `b / m` from `P`
-    have h1 := (hbc.trans_le (tauNbhdInf_le hR hRg)).le.trans (klInf_le_klIntegral hP)
-    rw [klIntegral_eq_klDiv (by simp)] at h1
-    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal, max_eq_left hbm]
-    exact h1
+  -- a law of the neighbourhood is at relative entropy at least `b / m` from the null
+  have h := ofReal_exp_mul_measure_pi_le_one_of_le_klInf hg hC hP (a := fun i ↦ ∫ x, g i x ∂Q)
+    (ε := δ) (fun R hR hRg ↦ (hbc.trans_le (tauNbhdInf_le hR hRg)).le) m
+  rw [show (m : ℝ) * (b / m) = b by field_simp] at h
+  calc (b : EReal) = ENNReal.log (ENNReal.ofReal (Real.exp b)) := (ENNReal.log_ofReal_exp b).symm
+  _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
+    ENNReal.log_le_log (ENNReal.le_inv_iff_mul_le.2 h)
 
 /-- **The lower exponent of the upper probability** [EVR26, Note 15]. For a null `T` of
 probability measures, bounded measurable `g i` and any `δ`, the lower exponent
@@ -276,17 +271,11 @@ theorem tendsto_nbhdUpperProb_atTop_nhds_one (hT : ∀ P ∈ T, P Set.univ ≤ 1
     .of_bound (hg i).aestronglyMeasurable (C i) (.of_forall fun x ↦ (hC i x).trans' (by simp))
   set D := ∑ i, Var[g i; P] / (δ - δ') ^ 2
   have hlow (m : ℕ) (hm : m ≠ 0) : ENNReal.ofReal (1 - D / m) ≤ nbhdUpperProb T Q g δ m := by
-    have h := one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le hgL (sub_pos.2 hδ') hm
-    refine (ENNReal.ofReal_le_ofReal h).trans ?_
+    refine (ENNReal.ofReal_le_ofReal
+      (one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le hgL hδ' hPg hm)).trans
+      ?_
     rw [ofReal_measureReal (by simp)]
-    refine (measure_mono fun x hx ↦ ?_).trans (measure_pi_le_nbhdUpperProb hP)
-    simp only [Set.mem_ofPred_eq] at hx ⊢
-    intro i
-    calc |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q|
-    _ ≤ |(∑ j, g i (x j)) / m - ∫ y, g i y ∂P| + |∫ y, g i y ∂P - ∫ y, g i y ∂Q| :=
-      abs_sub_le _ _ _
-    _ ≤ (δ - δ') + δ' := add_le_add (hx i) (hPg i)
-    _ = δ := by ring
+    exact measure_pi_le_nbhdUpperProb hP
   have hlim : Tendsto (fun m : ℕ ↦ ENNReal.ofReal (1 - D / m)) atTop (𝓝 1) := by
     have h := ((tendsto_const_nhds (x := D)).div_atTop tendsto_natCast_atTop_atTop).const_sub 1
     rw [sub_zero] at h

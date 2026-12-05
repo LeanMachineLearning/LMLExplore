@@ -31,6 +31,9 @@ such that every probability measure `R` whose integrals of the `f i` are within 
 
 ## Main statements
 
+* `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`: the probability under the
+  `m`-fold product of a member of the null of an event of empirical averages on whose laws the
+  smallest relative entropy to the null is at least `c` is at most `exp (- m c)`.
 * `ProbabilityTheory.le_bipolarRate_of_forall_le_klInf`: a level `c` up to which the smallest
   relative entropy to the null is lower semicontinuous at `Q` is a lower bound on the bipolar rate.
 * `ProbabilityTheory.le_bipolarRate_of_forall_abs_measureReal_sub_le`: the same, for the
@@ -64,6 +67,23 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
+/-- **Sanov-type bound under a null.** If every probability measure `R` whose integrals of the
+bounded measurable functions `f i` are within `ε` of the `a i` has `c ≤ klInf R S`, then for every
+probability measure `P ∈ S`, the probability under `P ^ m` that the empirical averages of the `f i`
+are within `ε` of the `a i` is at most `exp (- m c)`. -/
+lemma ofReal_exp_mul_measure_pi_le_one_of_le_klInf {k : ℕ} {f : Fin k → 𝓧 → ℝ}
+    (hf : ∀ i, Measurable (f i)) {C : Fin k → ℝ} (hfC : ∀ i x, |f i x| ≤ C i) {a : Fin k → ℝ}
+    {ε c : ℝ} {S : Set (Measure 𝓧)} {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S)
+    (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
+      (c : EReal) ≤ klInf R S) (m : ℕ) :
+    ENNReal.ofReal (Real.exp (m * c)) *
+      (Measure.pi fun _ : Fin m ↦ P) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε} ≤ 1 :=
+  ofReal_exp_mul_measure_pi_le_one hf hfC (fun R hR hRf ↦ by
+    have h := (hU R hR hRf).trans (klInf_le_klIntegral hP)
+    rw [klIntegral_eq_klDiv (by simp)] at h
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
+    exact max_le h (EReal.coe_ennreal_nonneg _)) m
+
 /-- **A lower bound on the bipolar rate from a neighbourhood of the alternative.** If there are
 finitely many bounded measurable functions `f i` and `ε > 0` such that every probability measure
 `R` whose integrals of the `f i` are within `ε` of those of `Q` is at relative entropy at least `c`
@@ -83,8 +103,6 @@ theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasu
   obtain ⟨c', rfl⟩ : ∃ r : ℝ, (r : EReal) = c' :=
     ⟨c'.toReal, EReal.coe_toReal hc.ne_top (ne_bot_of_gt hc0)⟩
   have hc0' : 0 < c' := by exact_mod_cast hc0
-  have hcE : ((ENNReal.ofReal c' : ℝ≥0∞) : EReal) = c' := by
-    rw [EReal.coe_ennreal_ofReal, max_eq_left hc0'.le]
   choose C hC using hfC
   have hfL (i : Fin k) : MemLp (f i) 2 Q :=
     .of_bound (hfm i).aestronglyMeasurable (C i) (.of_forall fun x ↦ (hC i x).trans' (by simp))
@@ -94,12 +112,8 @@ theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasu
   · -- the e-variable `1/2 + (1/2) exp ((n + 1) c') 1_A`, with the law of large numbers under `Q`
     have hsan (P : Measure 𝓧) (hP : P ∈ S) :=
       have := hS P hP
-      ofReal_exp_mul_measure_pi_le_one hfm hC
-        (fun R hR hRf ↦ by
-          rw [← EReal.coe_ennreal_le_coe_ennreal_iff, hcE,
-            ← klIntegral_eq_klDiv (μ := R) (ν := P) (by simp)]
-          exact (hc.le.trans (h R hR hRf)).trans (klInf_le_klIntegral hP))
-        (n + 1)
+      ofReal_exp_mul_measure_pi_le_one_of_le_klInf hfm hC hP
+        (fun R hR hRf ↦ hc.le.trans (h R hR hRf)) (n + 1)
     refine le_trans ?_ (le_maxLogGrowth_of_ofReal_exp_mul_le_one Q hS
       (measurableSet_setOf_forall_abs_sum_div_sub_le hfm _ ε (n + 1)) hsan)
     have h := one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le hfL hε n.succ_ne_zero
