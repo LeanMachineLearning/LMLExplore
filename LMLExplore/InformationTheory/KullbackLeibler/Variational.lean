@@ -8,6 +8,7 @@ module
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Topology.Semicontinuity.ENNReal
 import Statlib.EValues.RIPr
 import TauCeti.InformationTheory.KullbackLeibler.Variational
@@ -111,13 +112,11 @@ theorem eintegral_log_le_log_lintegral_add_klDiv {μ ν : Measure α} [IsProbabi
   have hKL : ∫ᵉ x, ENNReal.log (g x / c) ∂μ ≤ klDiv μ ν := by
     simpa [logUtility_apply, maxUtility_singleton_eq_klDiv] using
       hX.eintegral_le_maxUtility μ logUtility
-  have hc : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by simp
   calc ∫ᵉ x, ENNReal.log (g x) ∂μ
-  _ = ∫ᵉ x, ENNReal.log (g x / c) + ENNReal.log c ∂μ :=
-    eintegral_congr fun x ↦ by rw [← ENNReal.log_mul_add, ENNReal.div_mul_cancel h0 htop]
-  _ = ∫ᵉ x, ENNReal.log (g x / c) ∂μ + ENNReal.log c := by
-    rw [eintegral_add' (by fun_prop) aemeasurable_const (by simpa [hc] using htop)
-      (by simpa [hc] using h0), hc]
+  _ = ∫ᵉ x, ENNReal.log (c * (g x / c)) ∂μ :=
+    eintegral_congr fun x ↦ by rw [ENNReal.mul_div_cancel h0 htop]
+  _ = ∫ᵉ x, ENNReal.log (g x / c) ∂μ + ENNReal.log c :=
+    eintegral_log_const_mul h0 htop (by fun_prop)
   _ ≤ klDiv μ ν + ENNReal.log c := by gcongr
   _ = ENNReal.log c + klDiv μ ν := add_comm _ _
 
