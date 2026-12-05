@@ -81,7 +81,8 @@ measurable sets of `α`: two finite measures that agree on these have products o
 on the given sets. The indicators of the given sets factor through the images of the coordinates
 under one measurable map to the Cantor space
 (`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`), and the sets of `α` are the
-preimages of a countable generating π-system of the Cantor space. This is the step of [Ram26, proof
+preimages of countably many sets that determine the finite measures on the Cantor space
+(`MeasureTheory.exists_seq_measurableSet_ext`). This is the step of [Ram26, proof
 of Corollary 3.6] that reduces finite-block events to events of one observation.
 
 The product of `n` copies of the product of `k` copies of a σ-finite measure is the product of
@@ -264,23 +265,13 @@ theorem exists_seq_measurableSet_pi_apply_eq {α : Type*} [MeasurableSpace α] {
   -- to the Cantor space
   obtain ⟨q, hq, g, hg, hsg⟩ := MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap
     (f := fun k ↦ (s k).indicator (1 : (ι k → α) → ℝ)) fun k ↦ measurable_one.indicator (hs k)
-  -- the Cantor space has a countable generating π-system containing the whole space
-  obtain ⟨C, hCc, hCπ, hCuniv, hCgen⟩ :=
-    MeasurableSpace.exists_countable_isPiSystem_generateFrom (α := ℕ → Bool)
-  obtain ⟨D, rfl⟩ := hCc.exists_eq_range ⟨_, hCuniv⟩
-  have hD (j : ℕ) : MeasurableSet (D j) := by
-    rw [hCgen]
-    exact MeasurableSpace.measurableSet_generateFrom (Set.mem_range_self j)
+  -- countably many sets `D j` determine the finite measures on the Cantor space
+  obtain ⟨D, hD, hDext⟩ := MeasureTheory.exists_seq_measurableSet_ext (α := ℕ → Bool)
   refine ⟨fun j ↦ q ⁻¹' D j, fun j ↦ hq (hD j), fun μ ν _ _ h k ↦ ?_⟩
-  -- the laws of `q` under `μ` and `ν` agree on the π-system, hence everywhere
-  have hmap : μ.map q = ν.map q := by
-    refine ext_of_generate_finite _ hCgen hCπ ?_ ?_
-    · rintro _ ⟨j, rfl⟩
-      rw [map_apply hq (hD j), map_apply hq (hD j)]
-      exact h j
-    · obtain ⟨j, hj⟩ := hCuniv
-      rw [← hj, map_apply hq (hD j), map_apply hq (hD j)]
-      exact h j
+  -- the laws of `q` under `μ` and `ν` agree on every `D j`, hence everywhere
+  have hmap : μ.map q = ν.map q := hDext _ _ fun j ↦ by
+    rw [map_apply hq (hD j), map_apply hq (hD j)]
+    exact h j
   -- `s k` is the preimage of a measurable set under the coordinatewise map of `q`
   have hqk : Measurable fun (x : ι k → α) i ↦ q (x i) :=
     .of_eval fun i ↦ hq.comp (measurable_pi_apply i)

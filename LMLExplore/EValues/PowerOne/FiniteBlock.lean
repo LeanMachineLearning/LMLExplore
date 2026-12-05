@@ -86,6 +86,9 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero`: power one against
   the laws that charge a set no member of the null charges (a generalization of the first half of
   [Ram26, Example 3.21]).
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero`: power-one tests
+  against every alternative under which one of countably many bounded scores of mean zero under the
+  null has a nonzero mean.
 * `ProbabilityTheory.exists_isLevelStoppingTime_lintegral_le_of_ae_lt_top`: under the nine
   conditions, level-`α` tests with expected numbers of observations at most `A + log (1/α) * B`
   [Ram26, Corollary 3.2].
@@ -120,6 +123,9 @@ the factorization of countably many functions through Boolean coordinates
 (`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`). The power-one statements
 from one event of a few observations are adapted from `Ramdas2026Complete/Ram2026/Example3_11.lean`
 and `Ramdas2026Complete/Ram2026/Example3_21.lean` (commit `e49f1dd`) in the same paper project.
+`exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero` is adapted from
+`hasFiniteBlockCertificates_of_integral_ne_zero` in `Ram2026/Example5_2.lean` (commit `8f331f5`)
+in the same paper project.
 
 ## References
 
@@ -786,6 +792,37 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero
   obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero hS₁
     (measurable_pi_apply 0 hA) (fun P hP ↦ by have := hS₁ P hP; rw [hpi, hA₀ P hP]) hα
   exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [hpi])⟩
+
+/-- **Power one from centered scores.** Let `h m` be measurable bounded functions of `n m`
+observations with mean zero under `P ^ n m` for every `P` of a null `S₁` of probability measures.
+For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null, in the filtration
+`Filtration.piLT`, is finite almost surely under the i.i.d. law of every probability measure `Q`
+under which some `h m` has a nonzero mean. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ → ℕ} {h : (m : ℕ) → (Fin (n m) → 𝓧) → ℝ}
+    (hh : ∀ m, Measurable (h m)) (hb : ∀ m, ∃ C, ∀ x, |h m x| ≤ C)
+    (hnull : ∀ m, ∀ P ∈ S₁, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ P) = 0)
+    {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
+        (∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0) →
+          ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  -- the scores `h m` and `-h m`, indexed by `(m, b) : ℕ × Bool`
+  refine (exists_isLevelStoppingTime_ae_lt_top_of_scores (ι := ℕ × Bool)
+    (𝒬 := {Q | ∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0}) hS₁
+    (n := fun i ↦ n i.1) (h := fun i x ↦ (if i.2 then 1 else -1) * h i.1 x)
+    (fun i ↦ (hh i.1).const_mul _) (fun i ↦ ?_) (fun i P hP ↦ ?_) (fun Q _ hQ ↦ ?_) hα).imp
+    fun τ hτ ↦ ⟨hτ.1, fun Q _ hQ ↦ hτ.2 Q (by rwa [Set.mem_ofPred_eq])⟩
+  · obtain ⟨m, b⟩ := i
+    obtain ⟨C, hC⟩ := hb m
+    exact ⟨C, fun x ↦ by cases b <;> simpa [abs_mul] using hC x⟩
+  · obtain ⟨m, b⟩ := i
+    cases b <;> simp [integral_neg, hnull m P hP]
+  · rw [Set.mem_ofPred_eq] at hQ
+    obtain ⟨m, hm⟩ := hQ
+    rcases hm.lt_or_gt with hlt | hgt
+    · exact ⟨(m, false), by simpa [integral_neg] using hlt⟩
+    · exact ⟨(m, true), by simpa using hgt⟩
 
 /-- **Logarithmic expected sample size** [Ram26, Corollary 3.2]. Let `S₁` be a null of
 probability measures and `𝒬` a set of measures on a measurable space `𝓧`, with i.i.d. observations
