@@ -267,16 +267,9 @@ lemma isEProcess_cashBlockMixture (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure 
     (hG : ∀ j, IsEVar (G j) (sampleNull S₁ (m j))) (hw : ∑' j, w j ≤ 1) :
     IsEProcess (cashBlockMixture m G w) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
       (iidNull S₁) := by
-  have hF := isEProcess_tsum_mul (fun j ↦ isEProcess_offsetBlockBet hS₁ (hm j) (hG j)) hw
-  have h1 := isEProcess_one (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (S := iidNull S₁)
-    (forall_mem_iidNull.2 fun P hP ↦ by have := hS₁ P hP; simp)
-  have h : IsEProcess ((2⁻¹ : ℝ≥0∞) • (1 : ℕ → (ℕ → 𝓧) → ℝ≥0∞) +
-      (2⁻¹ : ℝ≥0∞) • fun n ω ↦ ∑' j, w j * offsetBlockBet (m j) (G j) n ω)
-      (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) :=
-    convex_isEProcess _ _ h1 hF (by simp) (by simp) ENNReal.inv_two_add_inv_two
-  convert h using 1
-  funext n ω
-  simp [cashBlockMixture_def]
+  convert (isEProcess_tsum_mul (fun j ↦ isEProcess_offsetBlockBet hS₁ (hm j) (hG j)) hw
+    ).inv_two_add_inv_two_mul (measure_univ_le_one_of_mem_iidNull S₁) using 1
+  exact funext₂ (cashBlockMixture_def m G w)
 
 /-- The logarithm of the cash-hedged mixture is at least `-log 2`. -/
 lemma neg_log_two_le_log_cashBlockMixture (n : ℕ) (ω : ℕ → 𝓧) :
