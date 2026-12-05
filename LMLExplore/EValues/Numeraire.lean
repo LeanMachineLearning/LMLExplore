@@ -11,6 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.ConditionalProbability
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
@@ -855,13 +856,9 @@ private theorem eintegral_log_le_eintegral_log_numeraire_add_of_lt_one [IsProbab
   -- `Y` is compared with `Yε`, and `Yε ≤ W Zε`
   have hYY : ∫ᵉ x, ENNReal.log (Y x) ∂μ + (Real.log (1 - ε) : EReal) ≤
       ∫ᵉ x, ENNReal.log (Yε x) ∂μ := by
-    have hc : ∫ᵉ _, (Real.log (1 - ε) : EReal) ∂μ = Real.log (1 - ε) := by simp
-    rw [← hc, ← eintegral_add' (f := fun x ↦ ENNReal.log (Y x))
-      (ENNReal.measurable_log.comp hY.measurable).aemeasurable aemeasurable_const
-      (by rw [hc]; exact EReal.coe_ne_top _) (by rw [hc]; exact EReal.coe_ne_bot _)]
-    refine eintegral_mono fun x ↦ ?_
-    rw [← ENNReal.log_ofReal_of_pos (by linarith), add_comm, ← ENNReal.log_mul_add]
-    exact ENNReal.log_le_log le_self_add
+    rw [← ENNReal.log_ofReal_of_pos (by linarith), ← eintegral_log_const_mul
+      (ENNReal.ofReal_pos.2 (by linarith)).ne' ENNReal.ofReal_ne_top hY.measurable.aemeasurable]
+    exact eintegral_mono fun _ ↦ ENNReal.log_le_log le_self_add
   have hYεW : ∫ᵉ x, ENNReal.log (Yε x) ∂μ ≤
       ∫ᵉ x, ENNReal.log (W x) ∂μ + ∫ᵉ x, ENNReal.log (Zε x) ∂μ := by
     refine (eintegral_mono_ae ?_).trans_eq (eintegral_add (by fun_prop) (by fun_prop)
