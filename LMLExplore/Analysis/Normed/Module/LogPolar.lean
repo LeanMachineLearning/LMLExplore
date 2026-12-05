@@ -36,8 +36,7 @@ log-radius, which turns a scale family into a location family in the log-radius.
 ## Implementation notes
 
 Adapted from `Grunwald2024Safe/ForLMLExplore/EValues/TTest.lean` in `RemyDegenne/Grunwald2024Safe`
-at commit `c163db4`, where these maps generalize the private log-polar coordinates of
-`LMLExplore.EValues.TTest`.
+at commit `c163db4`.
 -/
 
 public section
@@ -60,11 +59,20 @@ theorem logPolar_def :
 
 theorem expPolar_def : (expPolar : ℝ × F → F) = fun x ↦ Real.exp x.1 • x.2 := (rfl)
 
+theorem expPolar_apply (x : ℝ × F) : expPolar x = Real.exp x.1 • x.2 := (rfl)
+
+@[simp]
+theorem expPolar_mk (u : ℝ) (m : F) : expPolar (u, m) = Real.exp u • m := (rfl)
+
 @[simp]
 theorem fst_logPolar (y : F) : (logPolar y).1 = Real.log ‖y‖ := (rfl)
 
 @[simp]
 theorem snd_logPolar (y : F) : (logPolar y).2 = NormedSpace.normalize y := (rfl)
+
+@[simp]
+theorem logPolar_zero : logPolar (0 : F) = (0, 0) := by
+  simp [logPolar_def]
 
 /-- `expPolar` is a left inverse of the log-polar coordinates. -/
 @[simp]
