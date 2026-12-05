@@ -804,10 +804,8 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
       (isEVar_truncBet hS₁' (hM _ i.succ_ne_zero))
   tfae_have 3 → 1 := by
     rintro ⟨len, g, -, hgm, hgb, hge, hsup⟩
-    choose C hC using hgb
     obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬) hS₁
-      hge (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x))
+      hge (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
     exact ⟨E, hE, hatt⟩
   tfae_finish

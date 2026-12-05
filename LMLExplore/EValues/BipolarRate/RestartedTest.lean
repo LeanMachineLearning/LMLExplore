@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.AttainsRate
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.ProductMeasure
@@ -24,20 +25,20 @@ observations in expectation under the i.i.d. law of `Q`
 one e-process attains the bipolar rate, the tests that threshold it attain this bound at every
 `Q ∈ 𝒬` at once (`ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`).
 This file proves the converse [Ram26, Proposition 3.24]: if sequential tests `τ α` of every level
-have `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` at every `Q ∈ 𝒬`, for a profile `r > 0`,
-then countably many bounded block bets have `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`.
+have `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` at every `Q ∈ 𝒬`, for a profile `r`, then
+countably many bounded block bets have `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`.
 For `r` the bipolar rate, one e-process then attains the rate on `𝒬`.
 
 The bets restart a test. A sequential test `T ≥ 1` of level `1/k`, capped at a time `M`, is a round
 of random duration; restarted on the fresh observations each time it ends, it completes `N_n`
 rounds within the first `n` observations. For `q ≥ 2` and `ρ = (q - 1) / q`, the bet
 `(n + 1)⁻¹ (k / q) ^ N_n ρ ^ n` is an e-variable for the i.i.d. null as soon as `ρ ^ M ≤ 1 / k`,
-since a round pays `(k / q) ρ ^ T ≤ ρ / q` on the event `T < ∞`, of probability at most `1/k`
-under the null, and `(k / q) ρ ^ M ≤ 1 / q` elsewhere. Under the i.i.d. law of `Q`, the elementary
-renewal bound gives `𝔼 N_n ≥ (n + 1) / μ - 1`, where `μ = 𝔼_Q[T]`, so that the expected logarithm
-of the bet, divided by `n`, tends to at least `log (k / q) / μ + log ρ`. When `μ ≤ log k / b`,
-this is at least `b - b log q / log k - 1 / (q - 1)`, close to `b` for `q` large and then `k`
-large.
+since a round pays at most `(k / q) ρ` on the event `T < ∞`, of probability at most `1/k` under
+the null, which contributes at most `ρ / q` in expectation, and `(k / q) ρ ^ M ≤ 1 / q` elsewhere.
+Under the i.i.d. law of `Q`, the elementary renewal bound gives `𝔼 N_n ≥ (n + 1) / μ - 1`, where
+`μ = 𝔼_Q[T]`, so that the expected logarithm of the bet, divided by `n`, tends to at least
+`log (k / q) / μ + log ρ`. When `μ ≤ log k / b`, this is at least
+`b - b log q / log k - 1 / (q - 1)`, close to `b` for `q` large and then `k` large.
 
 ## Main statements
 
@@ -47,13 +48,13 @@ large.
   of the levels `1/k` give countably many bounded block bets with
   `b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` whenever `𝔼_Q[T k] ≤ log k / b` for all large `k`.
 * `ProbabilityTheory.exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le`: sequential tests
-  with `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` on `𝒬`, for a profile `r > 0`, give
+  with `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` on `𝒬`, for a profile `r`, give
   countably many bounded block bets with `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`
   [Ram26, proofs of Proposition 3.24 and Corollary 3.28].
-* `ProbabilityTheory.exists_attainsBipolarRate_iff_exists_limsup_lintegral_div_log_le`: when the
-  bipolar rate is positive on `𝒬`, one e-process attains it on `𝒬` exactly when sequential tests
-  of every level have `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / bipolarRate Q S₁` at every
-  `Q ∈ 𝒬`: the bound (3.18) of [Ram26, Proposition 3.24] and its converse there.
+* `ProbabilityTheory.exists_attainsBipolarRate_iff_exists_limsup_lintegral_div_log_le`: one
+  e-process attains the bipolar rate on a class `𝒬` exactly when sequential tests of every level
+  have `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / bipolarRate Q S₁` at every `Q ∈ 𝒬`: the bound
+  (3.18) of [Ram26, Proposition 3.24] and its converse there.
 
 ## Implementation notes
 
@@ -183,32 +184,29 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
     rw [← mapNull_initSeg_iidNull hS₁ n, isEVar_mapNull_iff
       (X := fun x ↦ ENNReal.ofReal (Real.exp (F (padSeq a x)))) (measurable_initSeg n)
       (Real.measurable_exp.comp (hFm.comp (measurable_padSeq a n))).ennreal_ofReal]
-    have hc : ENNReal.ofReal ((k : ℝ) / q) * (ENNReal.ofReal ρ * (k : ℝ≥0∞)⁻¹ +
-        ENNReal.ofReal ρ ^ (M₀ + 1)) ≤ 1 := by
-      rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_inv_of_pos hk0, ← ENNReal.ofReal_mul hρ0.le,
-        ← ENNReal.ofReal_pow hρ0.le, ← ENNReal.ofReal_add (by positivity) (by positivity),
-        ← ENNReal.ofReal_mul hkq.le]
-      refine ENNReal.ofReal_le_one.2 ?_
-      -- `(k / q) (ρ / k + ρ ^ M) ≤ (k / q) (ρ / k + 1 / k) = (2 q - 1) / q ^ 2`
+    -- `(k / q) (ρ / k + ρ ^ M) ≤ (k / q) (ρ / k + 1 / k) = (2 q - 1) / q ^ 2 ≤ 1`, in `ℝ`
+    have hc : (k : ℝ) / q * (ρ * (k : ℝ)⁻¹ + ρ ^ (M₀ + 1)) ≤ 1 :=
       calc (k : ℝ) / q * (ρ * (k : ℝ)⁻¹ + ρ ^ (M₀ + 1))
       _ ≤ k / q * (ρ * (k : ℝ)⁻¹ + (k : ℝ)⁻¹) := by gcongr
       _ = (2 * q - 1) / q ^ 2 := by simp only [ρ]; field_simp; ring
       _ ≤ 1 := by rw [div_le_one (by positivity)]; nlinarith
+    replace hc : ENNReal.ofReal ((k : ℝ) / q) * (ENNReal.ofReal ρ * (k : ℝ≥0∞)⁻¹ +
+        ENNReal.ofReal ρ ^ (M₀ + 1)) ≤ 1 := by
+      simpa [ENNReal.ofReal_mul, ENNReal.ofReal_add, ENNReal.ofReal_pow, ENNReal.ofReal_inv_of_pos,
+        hkq.le, hρ0.le, hk0] using ENNReal.ofReal_le_one.2 hc
     convert hT.isEVar_restartCount_toNat_min hT1 (ENNReal.ofReal_le_one.2 hρ1.le)
       (Nat.le_add_left 1 M₀) hc n using 1
     funext ω
     -- `exp F = (k / q) ^ N ρ ^ n / (n + 1)`
     simp only [Function.comp_apply, hpad, F]
-    rw [Real.exp_sub, Real.exp_add, Real.exp_log (by positivity), ← Real.log_pow,
-      ← Real.log_pow, Real.exp_log (by positivity), Real.exp_log (by positivity),
-      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_mul (by positivity),
-      ENNReal.ofReal_pow hkq.le, ENNReal.ofReal_pow hρ0.le, ENNReal.div_eq_inv_mul]
-    norm_cast
+    simp [Real.exp_sub, Real.exp_add, Real.exp_natCast_mul, Real.exp_log, hkq, hρ0,
+      ENNReal.ofReal_div_of_pos, ENNReal.ofReal_mul, ENNReal.ofReal_pow, ENNReal.ofReal_add, hkq.le,
+      hρ0.le, ENNReal.div_eq_inv_mul, add_pos_of_nonneg_of_pos, N, σ]
   -- Step 4: the expected logarithm of the bet, by the renewal bound for the capped test
   have hNi : Integrable (fun ω ↦ (N ω : ℝ)) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
-    .of_bound hNm.aestronglyMeasurable n (ae_of_all _ fun ω ↦ by
-      rw [Real.norm_natCast]
-      exact_mod_cast restartCount_le n ω)
+    LMLExplore.integrable_of_abs_le hNm (B := n) (fun ω ↦ by
+      rw [Nat.abs_cast]
+      exact_mod_cast restartCount_le n ω) _
   rw [← (measurePreserving_initSeg Q n).map_eq, integral_map (f := fun x ↦ F (padSeq a x))
     (measurable_initSeg n).aemeasurable (hFm.comp (measurable_padSeq a n)).aestronglyMeasurable]
   simp only [hpad, F]
@@ -350,14 +348,13 @@ theorem exists_le_iSup_integral_div_of_isLevelStoppingTime
 
 /-- **Bets from sequential tests at a rate profile** [Ram26, proofs of Proposition 3.24 and
 Corollary 3.28]. Let `τ α` be sequential tests of the levels `α ∈ (0, a)` for the i.i.d. null, in
-the filtration `Filtration.piLT`, and let `r` be a profile with `r Q > 0` and
-`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r Q` at every probability measure `Q ∈ 𝒬`. There are
-bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an
-e-variable for the `len i`-sample null, such that `r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for
-every probability measure `Q ∈ 𝒬`. -/
+the filtration `Filtration.piLT`, and let `r` be a profile with
+`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r Q` at every probability measure `Q ∈ 𝒬`, where
+`1 / r Q = ∞` if `r Q ≤ 0`. There are bounded measurable functions `g i` of blocks of `len i ≥ 1`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that
+`r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability measure `Q ∈ 𝒬`. -/
 theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)} {r : Measure 𝓧 → EReal}
-    (hr : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → 0 < r Q)
     {τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ} {a : ℝ≥0∞} (ha : 0 < a)
     (hτ : ∀ α ∈ Ioo 0 a, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α)
     (hlim : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
@@ -392,16 +389,26 @@ theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
     exact (le_max_right K₀ 2).trans (le_max_right k K)
   obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
     exists_le_iSup_integral_div_of_isLevelStoppingTime hS₁ hT hT1
-  refine ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ ?_⟩
-  -- Step 2: every real `b ∈ (0, r Q)` has `𝔼_Q[T k] ≤ log k / b` for all large `k`
+  -- Step 2: the bets, preceded by the zero bet on one observation, of rate `0`
+  have h0 : IsEVar (fun x : Fin 1 → 𝓧 ↦ ENNReal.ofReal (Real.exp 0)) (sampleNull S₁ 1) := by
+    simpa using isEVar_fun_one fun μ hμ ↦
+      (isProbabilityMeasure_of_mem_sampleNull hS₁ 1 μ hμ).measure_univ.le
+  refine ⟨fun i ↦ Nat.casesOn i 1 len,
+    fun i ↦ Nat.casesOn (motive := fun i ↦ (Fin (Nat.casesOn i 1 len) → 𝓧) → ℝ) i (fun _ ↦ 0) g,
+    fun i ↦ Nat.casesOn i le_rfl hlen, fun i ↦ Nat.casesOn i measurable_const hgm,
+    fun i ↦ Nat.casesOn i ⟨0, by simp⟩ hgb, fun i ↦ Nat.casesOn i h0 hge, fun Q _ hQ ↦ ?_⟩
+  rcases le_or_gt (r Q) 0 with hQr | hQr
+  · exact hQr.trans (le_iSup_of_le 0 (by simp))
+  refine le_trans ?_ (iSup_le fun i ↦ le_iSup_of_le (i + 1) le_rfl)
+  -- Step 3: every real `b ∈ (0, r Q)` has `𝔼_Q[T k] ≤ log k / b` for all large `k`
   refine le_of_forall_lt_imp_le_of_dense fun y hy ↦ ?_
-  obtain ⟨b, hyb, hbr⟩ := EReal.lt_iff_exists_real_btwn.1 (max_lt hy (hr Q hQ))
+  obtain ⟨b, hyb, hbr⟩ := EReal.lt_iff_exists_real_btwn.1 (max_lt hy hQr)
   have hb0 : 0 < b := by exact_mod_cast (le_max_right y 0).trans_lt hyb
   refine ((le_max_left y 0).trans hyb.le).trans (hle Q b ?_)
   have hinv : (r Q).toENNReal⁻¹ < ENNReal.ofReal b⁻¹ := by
     rw [ENNReal.ofReal_inv_of_pos hb0]
     refine ENNReal.inv_lt_inv.2 ?_
-    rw [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_toENNReal (hr Q hQ).le,
+    rw [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_toENNReal hQr.le,
       EReal.coe_ennreal_ofReal, max_eq_left hb0.le]
     exact hbr
   -- the levels `k⁻¹` tend to `0` from above
@@ -422,14 +429,12 @@ theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
   rw [div_eq_inv_mul]
 
 /-- **Sequential tests at the bipolar rate**, the bound (3.18) of [Ram26, Proposition 3.24] and its
-converse there. Let `𝒬` be a class on which the bipolar rate is positive at every probability
-measure. One e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the
-bipolar rate on `𝒬` exactly when there are sequential tests `τ α` of every level `α` with
-`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / bipolarRate Q S₁` at every probability measure
-`Q ∈ 𝒬`. -/
+converse there. For every class `𝒬`, one e-process for the i.i.d. null, in the filtration
+`Filtration.piLT`, attains the bipolar rate on `𝒬` exactly when there are sequential tests `τ α`
+of every level `α` with `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / bipolarRate Q S₁` at every
+probability measure `Q ∈ 𝒬`. -/
 theorem exists_attainsBipolarRate_iff_exists_limsup_lintegral_div_log_le
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)}
-    (hpos : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → 0 < bipolarRate Q S₁) :
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)} :
     (∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
         IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
           AttainsBipolarRate E S₁ 𝒬) ↔
@@ -442,22 +447,18 @@ theorem exists_attainsBipolarRate_iff_exists_limsup_lintegral_div_log_le
   · -- the tests that threshold an e-process built from bets at the rate
     intro h
     obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ := ((exists_attainsBipolarRate_tfae hS₁ 𝒬).out 1 3).1 h
-    choose C hC using hgb
     obtain ⟨E, hE, -, hτ⟩ := exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup hS₁ hge
-      (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x))
+      (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
     exact ⟨fun α ↦ hittingAfter E (Ici α⁻¹) 0, hE.isLevelStoppingTime_hittingAfter,
       fun Q _ hQ ↦ (hτ Q hQ).2.limsup_eq.le⟩
   · -- the bets of the restarted tests
     rintro ⟨τ, hτ, hlim⟩
     obtain ⟨len, g, -, hgm, hgb, hge, hle⟩ :=
-      exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le hS₁ hpos zero_lt_one
+      exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le hS₁ zero_lt_one
         (fun α _ ↦ hτ α) hlim
-    choose C hC using hgb
     obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬) hS₁
-      hge (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x)) hle
+      hge (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _) hle
     exact ⟨E, hE, hatt⟩
 
 end ProbabilityTheory

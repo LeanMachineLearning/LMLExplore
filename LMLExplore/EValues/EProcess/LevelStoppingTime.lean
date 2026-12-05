@@ -163,21 +163,10 @@ time `0` is trivial, such as `Filtration.piLT`, a level-`α` sequential test wit
 mass of a member `P` of the null is at least `1` everywhere. -/
 theorem one_le (hτ : IsLevelStoppingTime τ ℱ S α) (hℱ : ℱ 0 = ⊥) {P : Measure Ω} (hP : P ∈ S)
     (hα : α < P univ) (ω : Ω) : 1 ≤ τ ω := by
-  -- the event `τ ≤ 0` is decided at time `0`: it is empty or everything
-  have hm := hτ.isStoppingTime.measurableSet_le_natCast 0
-  rw [hℱ, MeasurableSpace.measurableSet_bot_iff] at hm
-  rcases hm with h | h
-  · have hω : ω ∉ {ω | τ ω ≤ ((0 : ℕ) : WithTop ℕ)} := h ▸ notMem_empty ω
-    simp only [mem_ofPred_eq, not_le] at hω
-    cases h' : τ ω with
-    | top => exact le_top
-    | coe n =>
-      rw [h'] at hω
-      exact WithTop.coe_le_coe.2 (Nat.one_le_iff_ne_zero.2 (WithTop.coe_lt_coe.1 hω).ne')
-  · -- everything would reject with probability `P univ > α`
-    refine absurd ((measure_mono fun ω' _ ↦ ?_).trans (hτ.measure_lt_top_le P hP)) hα.not_ge
-    have hω' : ω' ∈ {ω | τ ω ≤ ((0 : ℕ) : WithTop ℕ)} := h ▸ mem_univ ω'
-    exact lt_of_le_of_lt hω' (WithTop.coe_lt_top 0)
+  refine (hτ.isStoppingTime.eq_zero_or_one_le hℱ).resolve_left (fun h ↦ ?_) ω
+  -- if `τ = 0`, everything rejects, with probability `P univ > α`
+  refine absurd ((measure_mono fun ω' _ ↦ ?_).trans (hτ.measure_lt_top_le P hP)) hα.not_ge
+  simp [h]
 
 end IsLevelStoppingTime
 
