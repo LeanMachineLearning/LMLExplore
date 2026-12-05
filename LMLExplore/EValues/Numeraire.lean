@@ -442,7 +442,7 @@ private theorem withDensity_inv_mem_of_lintegral_div_le_one {𝓔₀ : Set (Ω �
     (hX : Measurable X) (h_one : ∫⁻ ω, (X ω)⁻¹ ∂Q = 1)
     (h_le : ∀ Y ∈ 𝓔₀, ∫⁻ ω, Y ω / X ω ∂Q ≤ 1) :
     Q.withDensity (fun ω ↦ (X ω)⁻¹) ∈ S := by
-  refine hS _ ⟨by rwa [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ]⟩ fun Y hY ↦ ?_
+  refine hS _ ⟨by rwa [withDensity_apply_univ]⟩ fun Y hY ↦ ?_
   exact (lintegral_withDensity_inv_eq_lintegral_div hX.aemeasurable
     (h𝓔₀ Y hY).aemeasurable).trans_le (h_le Y hY)
 

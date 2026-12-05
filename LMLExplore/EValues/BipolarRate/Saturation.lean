@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import Mathlib.Data.EReal.BigOperators
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
@@ -245,7 +246,7 @@ theorem klIntegral_withDensity_prod_rpow (Q : Measure 𝓧) [IsFiniteMeasure Q] 
     by_cases hwi : 0 < w i
     · have := hfin i hi
       have htop : ∀ᵐ x ∂ρ, s i x < ∞ := ae_lt_top' (hs i hi) (by
-        rw [← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ]
+        rw [← withDensity_apply_univ]
         exact measure_ne_top _ _)
       filter_upwards [(hQT i hi hwi).ae_le (hs_ne i hi), hQρ.ae_le htop,
         llr_withDensity_ae_eq (hs i hi) (hQT i hi hwi)] with x h1 h2 h3 _ using ⟨h1, h2.ne, h3⟩
