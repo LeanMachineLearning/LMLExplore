@@ -128,6 +128,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   copies of finite measures.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
+* `MeasureTheory.Measure.pi_cond`:
+  `Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|univ.pi B]`.
 * `MeasureTheory.Measure.pi_smul`:
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ`.
 * `MeasureTheory.Measure.pi_const_smul`:
@@ -305,6 +307,16 @@ lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {�
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
     ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
+
+open ProbabilityTheory in
+/-- The product of the conditional measures `(μ i)[|B i]` on sets `B i` of finite measure is the
+product measure conditioned on the box `univ.pi B`. -/
+lemma pi_cond {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {B : ∀ i, Set (Ω i)}
+    (hB : ∀ i, μ i (B i) ≠ ∞) :
+    Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|Set.univ.pi B] := by
+  refine Measure.pi_eq fun s hs ↦ ?_
+  simp only [cond_apply' (.univ_pi hs), cond_apply' (hs _), ← Set.pi_inter_distrib, Measure.pi_pi,
+    ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hB j), Finset.prod_mul_distrib]
 
 /-- The product of the multiples `c i • μ i` of σ-finite measures is `∏ i, c i` times the
 product of the `μ i`, when the multiples are σ-finite. -/
