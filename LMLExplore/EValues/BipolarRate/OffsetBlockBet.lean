@@ -286,7 +286,7 @@ lemma neg_log_two_le_log_cashBlockMixture (n : ℕ) (ω : ℕ → 𝓧) :
 
 /-- The cash-hedged mixture grows at a nonnegative rate on every sequence of observations:
 `liminf (1/n) log E_n ≥ 0`. -/
-lemma zero_le_liminf_log_cashBlockMixture (ω : ℕ → 𝓧) :
+lemma liminf_log_cashBlockMixture_nonneg (ω : ℕ → 𝓧) :
     0 ≤ liminf (fun n : ℕ ↦ ENNReal.log (cashBlockMixture m G w n ω) / (n : EReal)) atTop := by
   rw [← EReal.coe_zero]
   exact EReal.le_liminf_div_natCast_of_le (r := fun _ ↦ -Real.log 2)
@@ -295,7 +295,7 @@ lemma zero_le_liminf_log_cashBlockMixture (ω : ℕ → 𝓧) :
 
 /-- The expected logarithm of the cash-hedged mixture grows at a nonnegative rate under every
 probability measure: `liminf (1/n) 𝔼 log E_n ≥ 0`. -/
-lemma zero_le_liminf_eintegral_log_cashBlockMixture (P : Measure (ℕ → 𝓧))
+lemma liminf_eintegral_log_cashBlockMixture_nonneg (P : Measure (ℕ → 𝓧))
     [IsProbabilityMeasure P] :
     0 ≤ liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (cashBlockMixture m G w n ω) ∂P) / (n : EReal))
       atTop := by
@@ -847,7 +847,7 @@ lemma ae_tendsto_log_expBlockMixture (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     rw [hr'] at h
     exact EReal.coe_le_coe_iff.1 h
   filter_upwards [hlow, hup] with ω hl hu
-  have h0 := zero_le_liminf_log_cashBlockMixture (m := m)
+  have h0 := liminf_log_cashBlockMixture_nonneg (m := m)
     (G := fun j x ↦ ENNReal.ofReal (Real.exp (v j x)))
     (w := fun j ↦ ENNReal.ofReal (blockMixtureWeight B j)) ω
   rw [← expBlockMixture_def] at h0
@@ -863,7 +863,7 @@ lemma le_liminf_eintegral_log_expBlockMixture_of_forall (Q : Measure 𝓧)
     max 0 (⨆ j, (((∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j : ℝ) : EReal)) ≤
       liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (expBlockMixture m v B n ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop := by
-  have h0 := zero_le_liminf_eintegral_log_cashBlockMixture (m := m)
+  have h0 := liminf_eintegral_log_cashBlockMixture_nonneg (m := m)
     (G := fun j x ↦ ENNReal.ofReal (Real.exp (v j x)))
     (w := fun j ↦ ENNReal.ofReal (blockMixtureWeight B j)) (Measure.infinitePi fun _ : ℕ ↦ Q)
   rw [← expBlockMixture_def] at h0
