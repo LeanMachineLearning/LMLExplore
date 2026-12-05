@@ -8,6 +8,7 @@ module
 public import LMLExplore.MarkovDecisionProcess.Basic
 public import LMLExplore.Probability.Kernel.Composition.Comp
 public import LMLExplore.SequentialLearning.Algorithms.Markov
+import Mathlib.Probability.UniformOn
 
 /-!
 # Markov policies of a Markov decision process and their state-action marginals
@@ -41,6 +42,16 @@ stationary policy `d` is `s ↦ M.P (s, d s)` (`stateKernel_deterministic_apply`
 The deterministic stationary policies `policyAlg π hπ` are Markov policies
 (`policyAlg_eq_markov`).
 
+Conversely, every history-dependent policy has the state-action marginals of a Markov policy. Let
+`O`, `A` be the states and actions of a run of an algorithm in `M.env μ`, from a probability
+measure `μ` and with a nonempty standard Borel action space. The Markov policy playing at round `n`
+the conditional law `condDistrib (A n) (O n) P` of the action given the state has the state
+marginals `stateMarginal (fun _ ↦ M.P) _ μ n = law (O n)`, and all its runs have the laws of
+`O n` and `(O n, A n)`. This
+policy is randomized even when the algorithm is deterministic, and randomization cannot be
+avoided: a deterministic algorithm can have state-action marginals that no deterministic Markov
+policy reproduces (`exists_isDeterministic_forall_exists_map_ne`).
+
 ## Main definitions
 
 * `Learning.MDP.stateKernel M π`: the transition kernel of the states under the stationary policy
@@ -61,10 +72,29 @@ For every run `IsAlgEnvSeq O A Y (Algorithm.markov π) (M.env μ) P` from a prob
   stationary policy, these laws are `(M.stateKernel π ^ n) ∘ₘ μ` and
   `(M.saKernel π ^ n) ∘ₘ (μ ⊗ₘ π)`.
 
+For every run `IsAlgEnvSeq O A Y alg (M.env μ) P` of an algorithm `alg` from a probability measure
+`μ`, with a nonempty standard Borel action space:
+* `Learning.MDP.stateMarginal_condDistrib`: the state marginals of the Markov policy
+  `fun n ↦ condDistrib (A n) (O n) P` are the laws of the states `O n`;
+* `Learning.MDP.hasLaw_obs_markov_condDistrib`,
+  `Learning.MDP.hasLaw_obs_action_markov_condDistrib`: in every run of that Markov policy, the
+  state and the state-action pair of round `n` have the laws of `O n` and `(O n, A n)`
+  [P, Theorem 5.5.1, Corollary 5.5.2].
+
+Moreover, `Learning.MDP.exists_isDeterministic_forall_exists_map_ne`: there are an MDP with two
+states and two actions, an initial law and a deterministic algorithm whose state-action marginals
+no deterministic Markov policy reproduces.
+
+## Implementation notes
+
+Puterman states the reduction to Markov policies for countable state and action spaces and a
+starting state; here the state space is a measurable space, the action space is standard Borel,
+which gives the conditional laws `condDistrib`, and the initial law is a probability measure.
+
 ## References
 
 * [P] M. L. Puterman, *Markov Decision Processes: Discrete Stochastic Dynamic Programming*,
-  Wiley, 1994, Chapter 2.
+  Wiley, 1994, Chapter 2 and §5.5.
 -/
 
 public section
@@ -267,6 +297,55 @@ theorem hasLaw_obs_action_markov (h : IsAlgEnvSeq O A Y (Algorithm.markov π) (M
 
 end Markov
 
+/-! ### Reduction of history-dependent policies to Markov policies -/
+
+section Reduction
+
+variable [StandardBorelSpace 𝓐] [Nonempty 𝓐] {alg : Algorithm 𝓢 𝓐 𝓡}
+
+/-- Let `O`, `A` be the states and actions of a run of an algorithm `alg` in the environment of an
+MDP started from the probability measure `μ`, with a nonempty standard Borel action space. The
+state marginals of the Markov policy playing at
+round `n` the conditional law `condDistrib (A n) (O n) P` of the action given the state are the
+laws of the states `O n` of the run. -/
+theorem stateMarginal_condDistrib (h : IsAlgEnvSeq O A Y alg (M.env μ) P) (n : ℕ) :
+    stateMarginal (fun _ ↦ M.P) (fun n ↦ condDistrib (A n) (O n) P) μ n = P.map (O n) := by
+  induction n with
+  | zero => rw [stateMarginal_zero, (hasLaw_obs_zero h).map_eq]
+  | succ n ih =>
+    rw [stateMarginal_add_one, ih, compProd_map_condDistrib (h.measurable_obs n).aemeasurable
+      (h.measurable_action n).aemeasurable, (hasLaw_obs_add_one h n).map_eq]
+
+variable {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {P' : Measure Ω'} [IsProbabilityMeasure P']
+  {O' : ℕ → Ω' → 𝓢} {A' : ℕ → Ω' → 𝓐} {Y' : ℕ → Ω' → 𝓡}
+
+/-- **Reduction to Markov policies**, for the states. Let `O`, `A` be the states and actions of a
+run of an algorithm `alg` in the environment of an MDP started from the probability measure `μ`,
+with a nonempty standard Borel action space. In every run of the Markov policy playing at round
+`n` the conditional law `condDistrib (A n) (O n) P` of the action given the state, the state of
+round `n` has the law of `O n`. -/
+theorem hasLaw_obs_markov_condDistrib (h : IsAlgEnvSeq O A Y alg (M.env μ) P)
+    (h' : IsAlgEnvSeq O' A' Y' (Algorithm.markov fun n ↦ condDistrib (A n) (O n) P) (M.env μ) P')
+    (n : ℕ) :
+    HasLaw (O' n) (P.map (O n)) P' := by
+  rw [← stateMarginal_condDistrib h]
+  exact hasLaw_obs_markov h' n
+
+/-- **Reduction to Markov policies** [P, Theorem 5.5.1, Corollary 5.5.2]. Let `O`, `A` be the
+states and actions of a run of an algorithm `alg` in the environment of an MDP started from the
+probability measure `μ`, with a nonempty standard Borel action space. In every run of the Markov
+policy playing at round `n` the conditional law `condDistrib (A n) (O n) P` of the action given
+the state, the state-action pair of round `n` has the law of `(O n, A n)`. -/
+theorem hasLaw_obs_action_markov_condDistrib (h : IsAlgEnvSeq O A Y alg (M.env μ) P)
+    (h' : IsAlgEnvSeq O' A' Y' (Algorithm.markov fun n ↦ condDistrib (A n) (O n) P) (M.env μ) P')
+    (n : ℕ) :
+    HasLaw (fun ω ↦ (O' n ω, A' n ω)) (P.map fun ω ↦ (O n ω, A n ω)) P' := by
+  rw [← compProd_map_condDistrib (h.measurable_obs n).aemeasurable
+    (h.measurable_action n).aemeasurable, ← stateMarginal_condDistrib h]
+  exact hasLaw_obs_action_markov h' n
+
+end Reduction
+
 variable {π : Kernel 𝓢 𝓐} [IsMarkovKernel π]
 
 /-- In a run of the stationary policy `π` in the environment of an MDP started from the
@@ -288,5 +367,75 @@ theorem hasLaw_obs_action_markov_const
   exact hasLaw_obs_action_markov h n
 
 end Runs
+
+/-! ### Deterministic Markov policies do not suffice -/
+
+section Example
+
+/-- The action rule of a history-dependent deterministic policy: at round `0` play the current
+state, and at every later round the state of round `0`. -/
+private def firstStateRule : (n : ℕ) → Hist Bool Bool ℝ n × Bool → Bool
+  | 0, p => p.2
+  | _ + 1, p => (p.1 0).obs
+
+private lemma measurable_firstStateRule (n : ℕ) : Measurable (firstStateRule n) := by
+  cases n with
+  | zero => exact measurable_snd
+  | succ n => exact Round.measurable_obs.comp ((measurable_pi_apply 0).comp measurable_fst)
+
+/-- A deterministic history-dependent policy can have state-action marginals that no deterministic
+Markov policy reproduces: there are an MDP with two states and two actions, a probability measure
+`μ` on its states and a deterministic algorithm such that, for every sequence `d` of deterministic
+decision rules, the laws of the runs from `μ` of the Markov policy playing `d n` at round `n` and
+of the algorithm differ in the law of the state-action pair of some round. -/
+theorem exists_isDeterministic_forall_exists_map_ne :
+    ∃ (M : MDP Bool Bool ℝ) (μ : Measure Bool) (_ : IsProbabilityMeasure μ)
+      (alg : Algorithm Bool Bool ℝ), alg.IsDeterministic ∧ ∀ d : ℕ → Bool → Bool, ∃ n,
+        (trajMeasure (Algorithm.markov fun n ↦ Kernel.deterministic (d n) .of_discrete)
+            (M.env μ)).map (fun ω ↦ (IT.obs n ω, IT.action n ω)) ≠
+          (trajMeasure alg (M.env μ)).map (fun ω ↦ (IT.obs n ω, IT.action n ω)) := by
+  -- the MDP whose next state is always `true`, started from the uniform law; the algorithm plays
+  -- at round `1` the state of round `0`, which is uniform, while the state of round `1` is `true`
+  let M : MDP Bool Bool ℝ := ofDet (Kernel.const _ (.dirac true)) (fun _ ↦ 0) measurable_const
+  let μ : Measure Bool := uniformOn .univ
+  let alg : Algorithm Bool Bool ℝ := .deterministic firstStateRule measurable_firstStateRule
+  refine ⟨M, μ, inferInstance, alg, inferInstance, fun d ↦ ⟨1, fun h_eq ↦ ?_⟩⟩
+  -- Step 1: the state-action pair of round `1` of the Markov policy is `(true, d 1 true)`
+  have h' := IT.isAlgEnvSeq_trajMeasure
+    (Algorithm.markov fun n ↦ Kernel.deterministic (d n) .of_discrete) (M.env μ)
+  have h_markov : stateMarginal (fun _ ↦ M.P)
+      (fun n ↦ Kernel.deterministic (d n) .of_discrete) μ 1 = .dirac true := by
+    rw [stateMarginal_add_one, stateMarginal_zero, ofDet_P, Measure.const_comp, measure_univ,
+      one_smul]
+  rw [(hasLaw_obs_action_markov h' 1).map_eq, h_markov, Measure.compProd_deterministic,
+    Measure.map_dirac' .of_discrete] at h_eq
+  -- Step 2: the state-action pair of round `1` of the algorithm is `(true, S 0)`
+  have h := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
+  have h_obs : IT.obs 1 =ᵐ[trajMeasure alg (M.env μ)] fun _ ↦ true := by
+    have h_law := (hasLaw_obs_add_one h 0).map_eq
+    rw [ofDet_P, Measure.const_comp, measure_univ, one_smul] at h_law
+    have h_ae : ∀ᵐ s ∂((trajMeasure alg (M.env μ)).map (IT.obs 1)), s = true := by
+      rw [h_law]
+      exact (ae_dirac_iff .of_discrete).2 rfl
+    exact ae_of_ae_map (h.measurable_obs 1).aemeasurable h_ae
+  have h_action : IT.action 1 =ᵐ[trajMeasure alg (M.env μ)] IT.obs 0 := by
+    filter_upwards [h.action_ae_eq_nextAction 1] with ω hω
+    simp [hω, alg, firstStateRule, history_apply]
+  have h_alg : (trajMeasure alg (M.env μ)).map (fun ω ↦ (IT.obs 1 ω, IT.action 1 ω)) =
+      μ.map fun s ↦ (true, s) := by
+    rw [Measure.map_congr (h_obs.prodMk h_action)]
+    -- the pair `(true, S 0)` is the composition of `s ↦ (true, s)` with `S 0`
+    exact (Measure.map_map .of_discrete (h.measurable_obs 0)).symm.trans
+      (by rw [(hasLaw_obs_zero h).map_eq])
+  -- Step 3: the two laws differ at `(true, !d 1 true)`
+  have h_eval := congrArg (· {(true, !d 1 true)}) (h_eq.trans h_alg)
+  have h_pre : (fun s ↦ (true, s)) ⁻¹' {(true, !d 1 true)} = {!d 1 true} := by
+    ext
+    simp
+  rw [Measure.dirac_apply, Set.indicator_of_notMem (by simp),
+    Measure.map_apply .of_discrete (measurableSet_singleton _), h_pre] at h_eval
+  exact (uniformOn_eq_zero_iff Set.finite_univ).not.2 (by simp) h_eval.symm
+
+end Example
 
 end Learning.MDP

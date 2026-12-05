@@ -33,6 +33,9 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
   `log y ≤ (8 / 5) log (4 M)`. It bounds the logarithm in the self-bounding inequality
   `Real.le_of_le_sqrt_mul_add`.
 * `Real.monotone_log_two_mul_mul_add_one`: `n ↦ log (2 n (n + 1))` is monotone on `ℕ`.
+* `Real.add_two_le_two_mul_add_two_mul_log_two_div`: `δ + 2 ≤ 2 δ + 2 log (2 / δ)` for `δ > 0`.
+* `Real.log_natCast_mul_add_one_le`: `log (k m (k m + 1)) ≤ δ k + 2 log m + 2 δ + 2 log (2 / δ)`
+  for natural numbers `k, m` and `δ > 0`.
 * `Real.tendsto_log_one_add_mul_log_sq_div_log_atTop`: `log (1 + x log² x) / log x → 1` as
   `x → ∞`.
 * `Real.eventually_lt_mul_log_of_tendsto_div_log`: if `g n / log n → D` and `D < c`, then
@@ -262,6 +265,50 @@ theorem monotone_log_two_mul_mul_add_one : Monotone fun n : ℕ ↦ log (2 * n *
   · have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
     have hnm' : (n : ℝ) ≤ m := Nat.cast_le.2 hnm
     exact log_le_log (by positivity) (by gcongr)
+
+/-- For `δ > 0`, `δ + 2 ≤ 2 δ + 2 log (2 / δ)`, that is, `log (2 / δ) ≥ 1 - δ / 2`. -/
+theorem add_two_le_two_mul_add_two_mul_log_two_div {δ : ℝ} (hδ : 0 < δ) :
+    δ + 2 ≤ 2 * δ + 2 * log (2 / δ) := by
+  -- `log x ≥ 1 - 1 / x` at `x = 2 / δ`
+  have h := one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
+  rw [inv_div] at h
+  linarith
+
+/-- For natural numbers `k, m` and `δ > 0`, `log (k m (k m + 1))` is at most
+`δ k + 2 log m + 2 δ + 2 log (2 / δ)`: the logarithm grows sublinearly in the number `k` of
+blocks of `m` terms. -/
+theorem log_natCast_mul_add_one_le (k m : ℕ) {δ : ℝ} (hδ : 0 < δ) :
+    log (((k * m : ℕ) : ℝ) * ((k * m : ℕ) + 1)) ≤
+      δ * k + (2 * log m + (2 * δ + 2 * log (2 / δ))) := by
+  have h0 := add_two_le_two_mul_add_two_mul_log_two_div hδ
+  have hδk : 0 ≤ δ * k := by positivity
+  have hlogm := log_natCast_nonneg m
+  rcases Nat.eq_zero_or_pos (k * m) with hkm | hkm
+  · rw [hkm, Nat.cast_zero, zero_mul, log_zero]
+    linarith
+  have hk : 1 ≤ k := Nat.pos_of_mul_pos_right hkm
+  have hm : 1 ≤ m := Nat.pos_of_mul_pos_left hkm
+  have hm' : (1 : ℝ) ≤ m := by exact_mod_cast hm
+  have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
+  have hkm : (0 : ℝ) < k * m := by positivity
+  push_cast
+  -- both factors `k m` and `k m + 1` are at most `(k + 1) m`
+  have h1 : log (k * m) ≤ log (k + 1) + log m := by
+    rw [← log_mul (by positivity) (by positivity)]
+    exact log_le_log hkm (by nlinarith)
+  have h2 : log (k * m + 1) ≤ log (k + 1) + log m := by
+    rw [← log_mul (by positivity) (by positivity)]
+    exact log_le_log (by positivity) (by nlinarith)
+  -- `log (k + 1) ≤ δ (k + 1) / 2 - 1 + log (2 / δ)`, from `log x ≤ x - 1`
+  have h3 : log (k + 1) ≤ δ * (k + 1) / 2 - 1 + log (2 / δ) := by
+    have hB : log (k + 1) = log (δ * (k + 1) / 2) + log (2 / δ) := by
+      rw [← log_mul (by positivity) (by positivity)]
+      congr 1
+      field_simp
+    rw [hB]
+    linarith [log_le_sub_one_of_pos (by positivity : 0 < δ * (k + 1) / 2)]
+  rw [log_mul hkm.ne' (by positivity)]
+  linarith
 
 /-- `log (1 + x log² x) / log x → 1` as `x → ∞`: the exploration level `log f(x)` of the
 asymptotically optimal UCB and KL-UCB algorithms, with `f(x) = 1 + x log² x`, is asymptotically

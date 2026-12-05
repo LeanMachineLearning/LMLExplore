@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.BipolarRate.FamilyBet
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Pi
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
@@ -46,11 +47,20 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
 `n` observations of this countable family (`ProbabilityTheory.familyBet`):
 
 * their time mixture is an e-process for the i.i.d. null that tends to `∞` under the i.i.d. law
-  of every such `Q` (`ProbabilityTheory.exists_isEProcess_tendsto_top_of_scores`);
+  of every such `Q`, and the first time at which it reaches `α⁻¹` has expectation at most
+  `A + log (1/α) * B` under that law, for constants `A` and `B`
+  (`ProbabilityTheory.exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores`);
 * the product of the bets on the consecutive blocks `[j ^ 2, (j + 1) ^ 2)` of observations
   (`ProbabilityTheory.sqBlockProd`) is a test supermartingale for the filtration sampled at the
   times `Nat.sqrt k ^ 2`, and tends to `∞` under the i.i.d. law of every such `Q`
   (`ProbabilityTheory.exists_isTestSupermartingale_tendsto_top_of_scores`).
+
+The first times at which the time mixture reaches `α⁻¹` are therefore level-`α` power-one tests
+with expected numbers of observations at most `A + log (1/α) * B` [Ram26, Corollary 3.2]. For a
+simple null `{P₀}`, events of one observation suffice [Ram26, Corollary 3.6]: countably many
+finite-block events are determined by countably many events `A j` of one observation
+(`MeasureTheory.Measure.exists_seq_measurableSet_pi_apply_eq`), so that an alternative that
+agreed with `P₀` on every `A j` would not be separated from `P₀`.
 
 ## Main definitions
 
@@ -59,9 +69,10 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
 
 ## Main statements
 
-* `ProbabilityTheory.exists_isEProcess_tendsto_top_of_scores`: one e-process tends to `∞` under
-  every alternative under which one of countably many scores has a positive mean [Ram26, proof of
-  Theorem 3.1, (vi) ⇒ (iii)].
+* `ProbabilityTheory.exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores`: one
+  e-process tends to `∞`, and reaches `α⁻¹` after at most `A + log (1/α) * B` observations in
+  expectation, under every alternative under which one of countably many scores has a positive
+  mean [Ram26, proof of Theorem 3.1, (vi) ⇒ (iii), and proof of Corollary 3.2].
 * `ProbabilityTheory.isTestSupermartingale_sqBlockProd`,
   `ProbabilityTheory.ae_tendsto_sqBlockProd_top`,
   `ProbabilityTheory.exists_isTestSupermartingale_tendsto_top_of_scores`: one test supermartingale
@@ -78,6 +89,12 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero`: power-one tests
   against every alternative under which one of countably many bounded scores of mean zero under the
   null has a nonzero mean.
+* `ProbabilityTheory.exists_isLevelStoppingTime_lintegral_le_of_ae_lt_top`: under the nine
+  conditions, level-`α` tests with expected numbers of observations at most `A + log (1/α) * B`
+  [Ram26, Corollary 3.2].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_singleton_tfae`: for a simple null,
+  power one, countably many separating events of one observation, and the same with strict
+  inequalities, are equivalent [Ram26, Corollary 3.6].
 
 ## Implementation notes
 
@@ -91,12 +108,21 @@ interleaves the blocks of the bets on the times `∑ i, ⌊k / (2 ^ i N i)⌋ N 
 bets of the family on blocks of the growing lengths `2 j + 1` is simpler, and Borel–Cantelli
 replaces the strong law of large numbers.
 
+The paper's Corollary 3.2 states its tests for `α ∈ (0, 1)`; here they are the first times at
+which one e-process reaches `α⁻¹`, and the bound holds at every level `α`, with
+`(log (1/α)).toENNReal` equal to `0` for `α ≥ 1` and to `∞` for `α = 0`. The paper's Corollary 3.6
+also states the condition with the one-observation scores `±(𝟙_{A j} - P₀ (A j))`; the strict
+inequalities `P₀ (A j) < Q (A j)` are the corresponding events.
+
 The statements and proofs are adapted from `ForLMLExplore/EValues/PowerOne/FiniteBlock.lean`,
 `ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` and `Ram2026/Theorem3_1.lean`
-(commit `0297fce`) in the paper project `RemyDegenne/Ramdas2026Complete`; the power-one
-statements from one event of a few observations are adapted from
-`Ramdas2026Complete/Ram2026/Example3_11.lean` and `Ramdas2026Complete/Ram2026/Example3_21.lean`
-(commit `e49f1dd`) in the same paper project.
+(commit `0297fce`), and from `Ram2026/Corollary3_2.lean` and `Ram2026/Corollary3_6.lean` (commit
+`8f331f5`), in the paper project `RemyDegenne/Ramdas2026Complete`. The proof of Corollary 3.6
+there goes through rectangles with countably many sides and the π-λ theorem; here it goes through
+the factorization of countably many functions through Boolean coordinates
+(`MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`). The power-one statements
+from one event of a few observations are adapted from `Ramdas2026Complete/Ram2026/Example3_11.lean`
+and `Ramdas2026Complete/Ram2026/Example3_21.lean` (commit `e49f1dd`) in the same paper project.
 `exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero` is adapted from
 `hasFiniteBlockCertificates_of_integral_ne_zero` in `Ram2026/Example5_2.lean` (commit `8f331f5`)
 in the same paper project.
@@ -266,27 +292,35 @@ private lemma exists_bets_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
 
 /-! ### One e-process from scores -/
 
-/-- **One e-process from countably many scores** [Ram26, proof of Theorem 3.1, (vi) ⇒ (iii)]. Let
-`h m` be measurable bounded functions of `N m` observations with nonpositive means under
-`P ^ N m` for every `P` of a null `S₁` of probability measures. There is one e-process `E` for the
-i.i.d. null, in the filtration `Filtration.piLT` of the observations, that tends to `∞` almost
-surely under the i.i.d. law of every probability measure `Q` under which some `h m` has a positive
-mean. -/
-theorem exists_isEProcess_tendsto_top_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {N : ℕ → ℕ} {h : (m : ℕ) → (Fin (N m) → 𝓧) → ℝ}
+/-- **One e-process from countably many scores** [Ram26, proof of Theorem 3.1, (vi) ⇒ (iii), and
+proof of Corollary 3.2]. Let `h m` be measurable bounded functions of `N m` observations with
+nonpositive means under `P ^ N m` for every `P` of a null `S₁` of probability measures. There is
+one e-process `E` for the i.i.d. null, in the filtration `Filtration.piLT` of the observations,
+such that for every probability measure `Q` under which some `h m` has a positive mean:
+* `E` tends to `∞` almost surely under the i.i.d. law of `Q`;
+* for some real constants `A` and `B` and every `α`, the first time at which `E` reaches `α⁻¹`
+  has expectation at most `A + log (1/α) * B` under the i.i.d. law of `Q`. -/
+theorem exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {N : ℕ → ℕ} {h : (m : ℕ) → (Fin (N m) → 𝓧) → ℝ}
     (hh : ∀ m, Measurable (h m)) (hb : ∀ m, ∃ C, ∀ x, |h m x| ≤ C)
     (hnull : ∀ m, ∀ P ∈ S₁, ∫ x, h m x ∂Measure.pi (fun _ : Fin (N m) ↦ P) ≤ 0) :
     ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
       IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         (∃ m, 0 < ∫ x, h m x ∂Measure.pi (fun _ : Fin (N m) ↦ Q)) →
-          ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun n ↦ E n ω) atTop (𝓝 ∞) := by
+          (∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun n ↦ E n ω) atTop (𝓝 ∞)) ∧
+          ∃ A B : ℝ, ∀ α : ℝ≥0∞,
+            ∫⁻ ω, ENat.toENNReal (hittingAfter E (Ici α⁻¹) 0 ω)
+                ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+              ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hgpos⟩ := exists_bets_of_scores hS₁ hh hb hnull
   refine ⟨timeMixture (familyBet len g), isEProcess_timeMixture (isEVar_familyBet hS₁ hge),
     fun Q _ ⟨m, hm⟩ ↦ ?_⟩
   obtain ⟨i, hipos⟩ := hgpos Q m hm
-  exact ae_tendsto_timeMixture_familyBet_top Q (hlen i)
-    (Integrable.of_bound (hgm i).aestronglyMeasurable (Real.log 2) (ae_of_all _ (hgb i))) hipos
+  exact ⟨ae_tendsto_timeMixture_familyBet_top Q (hlen i)
+      (Integrable.of_bound (hgm i).aestronglyMeasurable (Real.log 2) (ae_of_all _ (hgb i))) hipos,
+    exists_lintegral_hittingAfter_timeMixture_familyBet_le Q (hlen i) (hgm i)
+      (fun x ↦ (le_abs_self _).trans (hgb i x)) hipos⟩
 
 /-! ### One test supermartingale on the clock `Nat.sqrt k ^ 2` -/
 
@@ -661,8 +695,9 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
     let ⟨h, hh⟩ := exists_scores_of_tests hS₁ hφ hφ01 hnull hQ
     ⟨n, h, hh⟩
   tfae_have 7 → 3 := fun ⟨n, h, hh, hb, hnull, hQ⟩ ↦
-    let ⟨E, hE, hEQ⟩ := exists_isEProcess_tendsto_top_of_scores hS₁ hh hb hnull
-    ⟨E, hE, fun Q _ hQm ↦ hEQ Q (hQ Q hQm)⟩
+    let ⟨E, hE, hEQ⟩ :=
+      exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores hS₁ hh hb hnull
+    ⟨E, hE, fun Q _ hQm ↦ (hEQ Q (hQ Q hQm)).1⟩
   tfae_have 7 → 8 := fun ⟨n, h, hh, hb, hnull, hQ⟩ ↦ by
     refine ⟨fun m R ↦ ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ R), fun m ↦ ?_, hnull, hQ⟩
     obtain ⟨C, hC⟩ := hb m
@@ -788,5 +823,102 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
     rcases hm.lt_or_gt with hlt | hgt
     · exact ⟨(m, false), by simpa [integral_neg] using hlt⟩
     · exact ⟨(m, true), by simpa using hgt⟩
+
+/-- **Logarithmic expected sample size** [Ram26, Corollary 3.2]. Let `S₁` be a null of
+probability measures and `𝒬` a set of measures on a measurable space `𝓧`, with i.i.d. observations
+and the filtration `Filtration.piLT`. If, for some `α < 1`, a level-`α` sequential test is finite
+almost surely under the i.i.d. law of every probability measure `Q ∈ 𝒬` (the conditions of
+`ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`), then there are level-`α`
+sequential tests `τ α`, for every `α`, such that for every probability measure `Q ∈ 𝒬`, some real
+constants `A` and `B` bound the expected number of observations of every `τ α` under the i.i.d.
+law of `Q` by `A + log (1/α) * B`. -/
+theorem exists_isLevelStoppingTime_lintegral_le_of_ae_lt_top
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (h : ∃ α : ℝ≥0∞, α < 1 ∧
+      ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤) :
+    ∃ τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ,
+      (∀ α, IsLevelStoppingTime (τ α) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ∃ A B : ℝ, ∀ α : ℝ≥0∞,
+          ∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+            ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
+  obtain ⟨n, h, hh, hb, hnull, hQ⟩ :=
+    ((exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 1 7).1 h
+  obtain ⟨E, hE, hEQ⟩ :=
+    exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores hS₁ hh hb hnull
+  exact ⟨fun α ↦ hittingAfter E (Ici α⁻¹) 0, hE.isLevelStoppingTime_hittingAfter,
+    fun Q _ hQm ↦ (hEQ Q (hQ Q hQm)).2⟩
+
+/-! ### A simple null -/
+
+/-- **Power-one testing against a simple null** [Ram26, Corollary 3.6]. For a probability measure
+`P₀` and a set `𝒬` of measures on a measurable space `𝓧`, with i.i.d. observations and the
+filtration `Filtration.piLT`, the following are equivalent:
+1. for some `α < 1`, a level-`α` sequential test for the i.i.d. null of `P₀` is finite almost
+   surely under the i.i.d. law of every probability measure `Q ∈ 𝒬`;
+2. countably many measurable sets `A j` of `𝓧` have `Q (A j) ≠ P₀ (A j)` for some `j`, for every
+   probability measure `Q ∈ 𝒬`;
+3. countably many measurable sets `A j` of `𝓧` have `P₀ (A j) < Q (A j)` for some `j`, for every
+   probability measure `Q ∈ 𝒬`.
+
+The third condition is the fifth condition of
+`ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae` with events of one observation. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_singleton_tfae (P₀ : Measure 𝓧)
+    [IsProbabilityMeasure P₀] (𝒬 : Set (Measure 𝓧)) :
+    List.TFAE [
+      ∃ α : ℝ≥0∞, α < 1 ∧
+        ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull {P₀}) α ∧
+          ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+            ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤,
+      ∃ A : ℕ → Set 𝓧, (∀ j, MeasurableSet (A j)) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → ∃ j, Q (A j) ≠ P₀ (A j),
+      ∃ A : ℕ → Set 𝓧, (∀ j, MeasurableSet (A j)) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → ∃ j, P₀ (A j) < Q (A j)] := by
+  have hS : ∀ P ∈ ({P₀} : Set (Measure 𝓧)), IsProbabilityMeasure P := by
+    rintro P rfl
+    infer_instance
+  have h15 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS 𝒬).out 1 5
+  simp only [iSup_singleton] at h15
+  tfae_have 1 → 2 := fun h ↦ by
+    -- finite-block events are determined by countably many events of one observation
+    obtain ⟨n, B, hB, hBQ⟩ := h15.1 h
+    obtain ⟨A, hA, hAB⟩ := Measure.exists_seq_measurableSet_pi_apply_eq hB
+    refine ⟨A, hA, fun Q _ hQ ↦ ?_⟩
+    by_contra! hQA
+    obtain ⟨m, hm⟩ := hBQ Q hQ
+    exact hm.ne (hAB Q P₀ hQA m).symm
+  tfae_have 2 → 3 := fun ⟨A, hA, hAQ⟩ ↦ by
+    -- the sets `A j` and their complements, at the even and odd indices
+    refine ⟨fun k ↦ if k % 2 = 0 then A (k / 2) else (A (k / 2))ᶜ, fun k ↦ ?_, fun Q _ hQ ↦ ?_⟩
+    · dsimp only
+      split_ifs
+      exacts [hA _, (hA _).compl]
+    obtain ⟨j, hj⟩ := hAQ Q hQ
+    rcases hj.lt_or_gt with hlt | hgt
+    · -- `Q (A j) < P₀ (A j)`, so `P₀ (A j)ᶜ < Q (A j)ᶜ`, as both pairs sum to `1`
+      have h1 : (2 * j + 1) % 2 ≠ 0 := by omega
+      have h2 : (2 * j + 1) / 2 = j := by omega
+      refine ⟨2 * j + 1, ?_⟩
+      simp only [h1, h2, ↓reduceIte]
+      refine lt_of_add_lt_add_left (a := Q (A j)) ?_
+      calc Q (A j) + P₀ (A j)ᶜ < P₀ (A j) + P₀ (A j)ᶜ :=
+            ENNReal.add_lt_add_right (measure_ne_top _ _) hlt
+      _ = Q (A j) + Q (A j)ᶜ := by rw [prob_add_prob_compl (hA j), prob_add_prob_compl (hA j)]
+    · have h1 : 2 * j % 2 = 0 := by omega
+      have h2 : 2 * j / 2 = j := by omega
+      refine ⟨2 * j, ?_⟩
+      simpa only [h1, h2, ↓reduceIte] using hgt
+  tfae_have 3 → 1 := fun ⟨A, hA, hAQ⟩ ↦ by
+    -- the events `{x | x 0 ∈ A j}` of one observation
+    have hpi (R : Measure 𝓧) [IsProbabilityMeasure R] (j : ℕ) :
+        Measure.pi (fun _ : Fin 1 ↦ R) (Function.eval 0 ⁻¹' A j) = R (A j) :=
+      (measurePreserving_eval (fun _ : Fin 1 ↦ R) 0).measure_preimage (hA j).nullMeasurableSet
+    refine h15.2 ⟨fun _ ↦ 1, fun j ↦ Function.eval 0 ⁻¹' A j,
+      fun j ↦ measurable_pi_apply 0 (hA j), fun Q _ hQ ↦ ?_⟩
+    obtain ⟨j, hj⟩ := hAQ Q hQ
+    exact ⟨j, by rwa [hpi, hpi]⟩
+  tfae_finish
 
 end ProbabilityTheory
