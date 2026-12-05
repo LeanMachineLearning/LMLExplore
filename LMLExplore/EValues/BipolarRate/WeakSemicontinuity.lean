@@ -48,6 +48,9 @@ may be empty and the common value infinite.
 
 ## Main statements
 
+* `ProbabilityTheory.exists_forall_lt_klInf_of_lowerSemicontinuousAt`: under lower
+  semicontinuity at `Q` for the weak topology, every level below `klInf Q S` is exceeded on a box
+  of finitely many bounded continuous functions around `Q`.
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_lowerSemicontinuousAt`: the bipolar rate equals the
   smallest relative entropy under lower semicontinuity at `Q` for the weak topology.
 * `ProbabilityTheory.bipolarRate_eq_klInf_of_seqLowerSemicontinuousAt`: the same under the
@@ -62,14 +65,20 @@ may be empty and the common value infinite.
 
 The statements and proofs are adapted from `EValuesResearch/Results/WeakSemicontinuity.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore. The neighbourhood form is proved by contradiction: if every finite set `F` of bounded
-continuous functions and every tolerance `1 / (n + 1)` admitted a probability measure close to `Q`
-on `F` at relative entropy below `c` from the null, these measures, indexed by the pairs `(F, n)`,
-would converge weakly to `Q`, against the lower semicontinuity at `Q`.
+LMLExplore. The box of `ProbabilityTheory.exists_forall_lt_klInf_of_lowerSemicontinuousAt` is
+found by contradiction: if every finite set `F` of bounded continuous functions and every tolerance
+`1 / (n + 1)` admitted a probability measure close to `Q` on `F` at relative entropy at most `c`
+from the null, these measures, indexed by the pairs `(F, n)`, would converge weakly to `Q`, against
+the lower semicontinuity at `Q`. Its statement, with an open conclusion `c < klInf R S` for the
+boxes of [Ram26, proof of Proposition 3.25 (b)], is adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/BipolarRate/WeakNeighbourhood.lean` in the paper project
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03d`.
 
 ## References
 
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -84,30 +93,28 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} [TopologicalSpace 𝓧] {m𝓧 : MeasurableSpace 𝓧}
 
-/-- **The bipolar rate under weak lower semicontinuity** [RR26, Theorem 4.1]. If the smallest
-relative entropy to a null `S` of probability measures, as a function of
-`R : ProbabilityMeasure 𝓧`, is lower semicontinuous at `Q` for the topology of weak convergence,
-then the bipolar rate of `Q` against `S` equals the smallest relative entropy from `Q` to `S`. The
-space is any topological space whose σ-algebra contains the open sets; the null may be empty and
-the common value infinite. -/
-theorem bipolarRate_eq_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace 𝓧]
-    (Q : ProbabilityMeasure 𝓧) (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (h : LowerSemicontinuousAt (fun R : ProbabilityMeasure 𝓧 ↦ klInf (R : Measure 𝓧) S) Q) :
-    bipolarRate (Q : Measure 𝓧) S = klInf (Q : Measure 𝓧) S := by
+/-- **A weak box on which the smallest relative entropy stays large.** If `R ↦ klInf R S` is
+lower semicontinuous at `Q` for the topology of weak convergence and `c < klInf Q S`, there are
+finitely many bounded continuous functions `f i` and `ε > 0` such that every probability measure
+`R` with `|∫ f i ∂R - ∫ f i ∂Q| ≤ ε` for every `i` has `c < klInf R S`. -/
+theorem exists_forall_lt_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace 𝓧]
+    {Q : ProbabilityMeasure 𝓧} {S : Set (Measure 𝓧)}
+    (h : LowerSemicontinuousAt (fun R : ProbabilityMeasure 𝓧 ↦ klInf (R : Measure 𝓧) S) Q)
+    {c : EReal} (hc : c < klInf (Q : Measure 𝓧) S) :
+    ∃ (k : ℕ) (f : Fin k → 𝓧 →ᵇ ℝ) (ε : ℝ), 0 < ε ∧ ∀ R : ProbabilityMeasure 𝓧,
+      (∀ i, |∫ x, f i x ∂(R : Measure 𝓧) - ∫ x, f i x ∂(Q : Measure 𝓧)| ≤ ε) →
+        c < klInf (R : Measure 𝓧) S := by
   classical
-  refine bipolarRate_eq_klInf_of_forall_exists_forall_le (Q : Measure 𝓧) S hS fun c hc ↦ ?_
   by_contra! hcon
   -- every finite set `F` of bounded continuous functions and every tolerance `1 / (n + 1)` admit
-  -- a probability measure close to `Q` on `F` at relative entropy below `c` from the null
+  -- a probability measure close to `Q` on `F` at relative entropy at most `c` from the null
   have key (F : Finset (𝓧 →ᵇ ℝ)) (n : ℕ) : ∃ R : ProbabilityMeasure 𝓧,
       (∀ g ∈ F, |∫ x, g x ∂(R : Measure 𝓧) - ∫ x, g x ∂(Q : Measure 𝓧)| ≤ 1 / (n + 1)) ∧
-        klInf (R : Measure 𝓧) S < c := by
-    obtain ⟨R, hR, hclose, hlt⟩ := hcon F.card (fun i ↦ F.equivFin.symm i) (1 / (n + 1))
-      Nat.one_div_pos_of_nat (fun i ↦ (F.equivFin.symm i : 𝓧 →ᵇ ℝ).continuous.measurable)
-      fun i ↦ ⟨‖(F.equivFin.symm i : 𝓧 →ᵇ ℝ)‖, fun x ↦ by
-        simpa only [Real.norm_eq_abs] using (F.equivFin.symm i : 𝓧 →ᵇ ℝ).norm_coe_le_norm x⟩
-    exact ⟨⟨R, hR⟩, fun g hg ↦ by simpa using hclose (F.equivFin ⟨g, hg⟩), hlt⟩
-  choose R hRclose hRlt using key
+        klInf (R : Measure 𝓧) S ≤ c := by
+    obtain ⟨R, hclose, hle⟩ := hcon F.card (fun i ↦ F.equivFin.symm i) (1 / (n + 1))
+      Nat.one_div_pos_of_nat
+    exact ⟨R, fun g hg ↦ by simpa using hclose (F.equivFin ⟨g, hg⟩), hle⟩
+  choose R hRclose hRle using key
   -- along the pairs `(F, n)`, these measures converge weakly to `Q`
   have htend : Tendsto (fun p : Finset (𝓧 →ᵇ ℝ) × ℕ ↦ R p.1 p.2) atTop (𝓝 Q) := by
     refine ProbabilityMeasure.tendsto_iff_forall_integral_tendsto.2 fun g ↦
@@ -118,7 +125,23 @@ theorem bipolarRate_eq_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace 𝓧
     gcongr
     exact_mod_cast hp.2
   obtain ⟨p, hp⟩ := (htend.eventually (h c hc)).exists
-  exact lt_asymm hp (hRlt p.1 p.2)
+  exact (hRle p.1 p.2).not_gt hp
+
+/-- **The bipolar rate under weak lower semicontinuity** [RR26, Theorem 4.1]. If the smallest
+relative entropy to a null `S` of probability measures, as a function of
+`R : ProbabilityMeasure 𝓧`, is lower semicontinuous at `Q` for the topology of weak convergence,
+then the bipolar rate of `Q` against `S` equals the smallest relative entropy from `Q` to `S`. The
+space is any topological space whose σ-algebra contains the open sets; the null may be empty and
+the common value infinite. -/
+theorem bipolarRate_eq_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace 𝓧]
+    (Q : ProbabilityMeasure 𝓧) (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (h : LowerSemicontinuousAt (fun R : ProbabilityMeasure 𝓧 ↦ klInf (R : Measure 𝓧) S) Q) :
+    bipolarRate (Q : Measure 𝓧) S = klInf (Q : Measure 𝓧) S := by
+  refine bipolarRate_eq_klInf_of_forall_exists_forall_le (Q : Measure 𝓧) S hS fun c hc ↦ ?_
+  obtain ⟨k, f, ε, hε, hbox⟩ := exists_forall_lt_klInf_of_lowerSemicontinuousAt h hc
+  exact ⟨k, fun i ↦ f i, ε, hε, fun i ↦ (f i).continuous.measurable,
+    fun i ↦ ⟨‖f i‖, fun x ↦ by simpa only [Real.norm_eq_abs] using (f i).norm_coe_le_norm x⟩,
+    fun R hR hRf ↦ (hbox ⟨R, hR⟩ hRf).le⟩
 
 /-- **The bipolar rate under sequential weak lower semicontinuity** [RR26, Theorem 4.1]. If
 `klInf Q S ≤ liminf (klInf (R k) S)` for every sequence of probability measures `R k` that

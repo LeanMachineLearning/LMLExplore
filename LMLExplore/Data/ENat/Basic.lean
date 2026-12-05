@@ -23,6 +23,8 @@ successor `t + 1` of `t : WithTop ℕ`.
 * `ENat.one_le_toNat_min`: the minimum of `t ≥ 1` and `n ≥ 1`, as a natural number, is at
   least `1`.
 * `ENat.toENNReal_add_one`: `ENat.toENNReal (t + 1) = ENat.toENNReal t + 1` for `t : WithTop ℕ`.
+* `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `t.toNat`, both being `0` for
+  `t = ⊤`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
   `ℕ → WithTop ℕ` on finite values.
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
@@ -31,6 +33,12 @@ successor `t + 1` of `t : WithTop ℕ`.
 * `WithTop.exists_eq_natCast_of_ne_top`, `WithTop.exists_eq_natCast_of_forall_ne_top`: a finite
   element of `WithTop ℕ` is the cast of a natural number, and a function with finite values in
   `WithTop ℕ` is the cast of a function with values in `ℕ`.
+
+## Implementation notes
+
+`ENat.toReal_toENNReal` is adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 -/
 
 public section
@@ -59,6 +67,11 @@ values in `WithTop ℕ`: `simp` does not apply `ENat.toENNReal_add` to such term
 theorem toENNReal_add_one (t : WithTop ℕ) :
     ENat.toENNReal (t + 1 : WithTop ℕ) = ENat.toENNReal t + 1 :=
   (ENat.toENNReal_add t 1).trans (by rw [ENat.toENNReal_one])
+
+/-- The real number of `ENat.toENNReal t` is `t.toNat`, both being `0` for `t = ⊤`. -/
+@[simp]
+theorem toReal_toENNReal (t : ℕ∞) : (ENat.toENNReal t).toReal = t.toNat := by
+  cases t using ENat.recTopCoe <;> simp
 
 end ENat
 

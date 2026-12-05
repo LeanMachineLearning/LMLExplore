@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
 /-!
 # A lower bound on the bipolar rate from a neighbourhood of the alternative
@@ -31,6 +32,12 @@ such that every probability measure `R` whose integrals of the `f i` are within 
 
 ## Main statements
 
+* `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`: the probability under the
+  `m`-fold product of a member of the null of an event of empirical averages on whose laws the
+  smallest relative entropy to the null is at least `c` is at most `exp (- m c)`.
+* `ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`: the bets on such an event of
+  empirical averages of `n + 1` observations have normalized means of supremum at least `c` under
+  every probability measure whose integrals lie in a smaller box.
 * `ProbabilityTheory.le_bipolarRate_of_forall_le_klInf`: a level `c` up to which the smallest
   relative entropy to the null is lower semicontinuous at `Q` is a lower bound on the bipolar rate.
 * `ProbabilityTheory.le_bipolarRate_of_forall_abs_measureReal_sub_le`: the same, for the
@@ -40,13 +47,18 @@ such that every probability measure `R` whose integrals of the `f i` are within 
 
 The lower bound is a Sanov-type argument with blocks of length one. The probability under `P ^ m`
 of the event `A` that the empirical averages of the test functions lie in the neighbourhood is at
-most `exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, Csiszár's conditioning
-argument [Csi84]): condition `P ^ m` on that event, and use the superadditivity of the relative
-entropy over the coordinates and its convexity. The mixture `1/2 + (1/2) exp (m c) 1_A` is then an
-`m`-sample e-variable, whose expected logarithm under `Q ^ m` is at least `m c Q ^ m (A) - log 2`
-(`ProbabilityTheory.le_maxLogGrowth_of_ofReal_exp_mul_le_one`); the weak law of large numbers
-under `Q ^ m`, from Chebyshev's inequality, gives `Q ^ m (A) ≥ 1 - D / m` for a constant `D`, so
-this is at least `m c - O(1)`.
+most `exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`, from
+`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, Csiszár's conditioning argument [Csi84]):
+condition `P ^ m` on that event, and use the superadditivity of the relative entropy over the
+coordinates and its convexity. The logarithm of the mixture `1/2 + (1/2) exp (m c) 1_A` is then a
+bounded measurable function whose exponential is an `m`-sample e-variable, and whose integral under
+`Q ^ m` is at least `m c Q ^ m (A) - log 2`
+(`ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`). The weak law of large numbers
+under `Q ^ m`, from Chebyshev's inequality
+(`ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le`), gives
+`Q ^ m (A) ≥ 1 - D / m` for a constant `D`, so this is at least `m c - O(1)`; these steps are
+`ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`. The rate is then at least the
+normalized integral of each bet (`ProbabilityTheory.integral_div_le_bipolarRate`).
 
 ## References
 
@@ -64,6 +76,80 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
+/-- **Sanov-type bound under a null.** If every probability measure `R` whose integrals of the
+bounded measurable functions `f i` are within `ε` of the `a i` has `c ≤ klInf R S`, then for every
+probability measure `P ∈ S`, the probability under `P ^ m` that the empirical averages of the `f i`
+are within `ε` of the `a i` is at most `exp (- m c)`. -/
+lemma ofReal_exp_mul_measure_pi_le_one_of_le_klInf {k : ℕ} {f : Fin k → 𝓧 → ℝ}
+    (hf : ∀ i, Measurable (f i)) {C : Fin k → ℝ} (hfC : ∀ i x, |f i x| ≤ C i) {a : Fin k → ℝ}
+    {ε c : ℝ} {S : Set (Measure 𝓧)} {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S)
+    (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
+      (c : EReal) ≤ klInf R S) (m : ℕ) :
+    ENNReal.ofReal (Real.exp (m * c)) *
+      (Measure.pi fun _ : Fin m ↦ P) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε} ≤ 1 :=
+  ofReal_exp_mul_measure_pi_le_one hf hfC (fun R hR hRf ↦ by
+    have h := (hU R hR hRf).trans (klInf_le_klIntegral hP)
+    rw [klIntegral_eq_klDiv (by simp)] at h
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
+    exact max_le h (EReal.coe_ennreal_nonneg _)) m
+
+/-- **The bets on a box of empirical averages.** Let `S` be a set of probability measures, and
+suppose that every probability measure `R` whose integrals of the bounded measurable functions
+`f i` are within `ε` of the `a i` has `c ≤ klInf R S`. There are bounded measurable functions `g n`
+of `n + 1` observations, with `exp (g n)` an e-variable for the `(n + 1)`-sample null, such that
+`c ≤ ⨆ n, (∫ g n ∂Q ^ (n + 1)) / (n + 1)` for every probability measure `Q` whose integrals of the
+`f i` are within some `δ < ε` of the `a i`. -/
+lemma exists_isEVar_exp_and_le_iSup_integral_div {k : ℕ} {f : Fin k → 𝓧 → ℝ}
+    (hf : ∀ i, Measurable (f i)) {C : Fin k → ℝ} (hfC : ∀ i x, |f i x| ≤ C i) {a : Fin k → ℝ}
+    {ε c : ℝ} {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
+      (c : EReal) ≤ klInf R S) :
+    ∃ g : (n : ℕ) → (Fin (n + 1) → 𝓧) → ℝ, (∀ n, Measurable (g n)) ∧
+      (∀ n, ∃ C, ∀ x, |g n x| ≤ C) ∧
+      (∀ n, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g n x))) (sampleNull S (n + 1))) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] {δ : ℝ}, δ < ε →
+        (∀ i, |∫ x, f i x ∂Q - a i| ≤ δ) →
+        (c : EReal) ≤ ⨆ n, (((∫ x, g n x ∂Measure.pi (fun _ : Fin (n + 1) ↦ Q)) /
+          ((n + 1 : ℕ) : ℝ) : ℝ) : EReal) := by
+  -- Step 1: the event `A n` that the empirical averages of `n + 1` observations lie in the box
+  -- has null probability at most `exp (-(n + 1) c)`; the bet `g n` of that event
+  set A : (n : ℕ) → Set (Fin (n + 1) → 𝓧) := fun n ↦
+    {x | ∀ i, |(∑ j, f i (x j)) / ((n + 1 : ℕ) : ℝ) - a i| ≤ ε}
+  have hsan (n : ℕ) : ∀ μ ∈ sampleNull S (n + 1),
+      ENNReal.ofReal (Real.exp (((n + 1 : ℕ) : ℝ) * c)) * μ (A n) ≤ 1 := by
+    refine forall_mem_sampleNull.2 fun P hP ↦ ?_
+    have := hS P hP
+    exact ofReal_exp_mul_measure_pi_le_one_of_le_klInf hf hfC hP hU _
+  choose g hgm hgb hge hgmean using fun n ↦ exists_isEVar_exp_and_sub_log_two_le_integral
+    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS P hP).measure_univ.le) _)
+    (measurableSet_setOf_forall_abs_sum_div_sub_le hf a ε (n + 1)) (hsan n)
+  refine ⟨g, hgm, hgb, hge, fun Q _ δ hδ hQ ↦ ?_⟩
+  -- Step 2: by the weak law of large numbers, `Q` charges the events with probability tending to
+  -- `1`, so the normalized means of the bets tend to at least `c`
+  set q : ℕ → ℝ := fun n ↦ (Measure.pi fun _ : Fin (n + 1) ↦ Q).real (A n)
+  set D := ∑ i, Var[f i; Q] / (ε - δ) ^ 2
+  have hq (n : ℕ) : 1 - D / ((n + 1 : ℕ) : ℝ) ≤ q n :=
+    one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le
+      (fun i ↦ .of_bound (hf i).aestronglyMeasurable (C i)
+        (.of_forall fun x ↦ (hfC i x).trans' (by simp))) hδ hQ n.succ_ne_zero
+  have hqt : Tendsto q atTop (𝓝 1) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le ?_ tendsto_const_nhds hq
+      fun n ↦ measureReal_le_one
+    simpa using ((tendsto_const_div_atTop_nhds_zero_nat D).comp (tendsto_add_atTop_nat 1)).const_sub
+      (1 : ℝ)
+  have hL : Tendsto (fun n : ℕ ↦ c * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ)) atTop (𝓝 c) := by
+    simpa using (hqt.const_mul c).sub
+      ((tendsto_const_div_atTop_nhds_zero_nat (Real.log 2)).comp (tendsto_add_atTop_nat 1))
+  have hle (n : ℕ) : ((c * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ) : ℝ) : EReal) ≤
+      ⨆ n, (((∫ x, g n x ∂Measure.pi (fun _ : Fin (n + 1) ↦ Q)) / ((n + 1 : ℕ) : ℝ) : ℝ) :
+        EReal) := by
+    refine le_iSup_of_le n (EReal.coe_le_coe_iff.2 ?_)
+    rw [le_div_iff₀ (by positivity)]
+    calc (c * q n - Real.log 2 / ((n + 1 : ℕ) : ℝ)) * ((n + 1 : ℕ) : ℝ)
+    _ = ((n + 1 : ℕ) : ℝ) * c * q n - Real.log 2 := by field_simp
+    _ ≤ _ := hgmean n (Measure.pi fun _ ↦ Q)
+  exact le_of_tendsto' ((continuous_coe_real_ereal.tendsto _).comp hL) hle
+
 /-- **A lower bound on the bipolar rate from a neighbourhood of the alternative.** If there are
 finitely many bounded measurable functions `f i` and `ε > 0` such that every probability measure
 `R` whose integrals of the `f i` are within `ε` of those of `Q` is at relative entropy at least `c`
@@ -78,41 +164,18 @@ theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasu
       (∀ i, |∫ x, f i x ∂R - ∫ x, f i x ∂Q| ≤ ε) → c ≤ klInf R S) :
     c ≤ bipolarRate Q S := by
   refine le_of_forall_lt_imp_le_of_dense fun c' hc ↦ ?_
-  rcases le_or_gt c' 0 with hc0 | hc0
-  · exact hc0.trans (bipolarRate_nonneg Q fun P hP ↦ (hS P hP).measure_univ.le)
-  obtain ⟨c', rfl⟩ : ∃ r : ℝ, (r : EReal) = c' :=
-    ⟨c'.toReal, EReal.coe_toReal hc.ne_top (ne_bot_of_gt hc0)⟩
-  have hc0' : 0 < c' := by exact_mod_cast hc0
-  have hcE : ((ENNReal.ofReal c' : ℝ≥0∞) : EReal) = c' := by
-    rw [EReal.coe_ennreal_ofReal, max_eq_left hc0'.le]
-  choose C hC using hfC
-  have hfL (i : Fin k) : MemLp (f i) 2 Q :=
-    .of_bound (hfm i).aestronglyMeasurable (C i) (.of_forall fun x ↦ (hC i x).trans' (by simp))
-  set D := ∑ i, Var[f i; Q] / ε ^ 2
-  refine le_bipolarRate_of_tendsto (r := fun n ↦ (n + 1) * c' * (1 - D / (n + 1)) - Real.log 2)
-    (fun n ↦ ?_) ?_
-  · -- the e-variable `1/2 + (1/2) exp ((n + 1) c') 1_A`, with the law of large numbers under `Q`
-    have hsan (P : Measure 𝓧) (hP : P ∈ S) :=
-      have := hS P hP
-      ofReal_exp_mul_measure_pi_le_one hfm hC
-        (fun R hR hRf ↦ by
-          rw [← EReal.coe_ennreal_le_coe_ennreal_iff, hcE,
-            ← klIntegral_eq_klDiv (μ := R) (ν := P) (by simp)]
-          exact (hc.le.trans (h R hR hRf)).trans (klInf_le_klIntegral hP))
-        (n + 1)
-    refine le_trans ?_ (le_maxLogGrowth_of_ofReal_exp_mul_le_one Q hS
-      (measurableSet_setOf_forall_abs_sum_div_sub_le hfm _ ε (n + 1)) hsan)
-    have h := one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le hfL hε n.succ_ne_zero
-    refine EReal.coe_le_coe_iff.2 ?_
-    have hn1 : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by push_cast; ring
-    rw [hn1] at h ⊢
-    gcongr
-  · have h0 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)
-    have h1 := (tendsto_const_nhds (x := c')).sub (h0.const_mul (c' * D + Real.log 2))
-    rw [mul_zero, sub_zero] at h1
-    refine h1.congr fun n ↦ ?_
-    field_simp
-    ring
+  induction c' using EReal.rec with
+  | bot => exact bot_le
+  | top => exact absurd hc not_top_lt
+  | coe c' =>
+    -- the bets on the box of the empirical averages, under `Q` itself
+    choose C hC using hfC
+    obtain ⟨g, hgm, hgb, hge, hg⟩ := exists_isEVar_exp_and_le_iSup_integral_div hfm hC hS
+      (a := fun i ↦ ∫ x, f i x ∂Q) fun R hR hRf ↦ hc.le.trans (h R hR hRf)
+    refine (hg Q hε fun i ↦ by simp).trans (iSup_le fun n ↦ ?_)
+    obtain ⟨B, hB⟩ := hgb n
+    exact integral_div_le_bipolarRate n.succ_ne_zero
+      (LMLExplore.integrable_of_abs_le (hgm n) hB _) (hge n)
 
 /-- **A lower bound on the bipolar rate from the masses of finitely many sets.** If there are
 finitely many measurable sets `s i` charged by `Q` and `ε > 0` such that every probability measure
