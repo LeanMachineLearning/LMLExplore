@@ -16,6 +16,7 @@ import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.EProcess.Closure
+import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Analysis.PSeries
@@ -122,44 +123,12 @@ lemma isTestSupermartingale_seqBlockProd_shift_iterate (hS₁ : ∀ P ∈ S₁, 
       (dependsOn_seqBlockProd_shift_iterate G s k))
   setLIntegral_succ_le := forall_mem_iidNull.2 fun P hP k A hA ↦ by
     have := hS₁ P hP
-    set t := s + k * m
-    set F : (ℕ → 𝓧) → ℝ≥0∞ := fun ω ↦ G (initSeg m ω)
-    have hF : Measurable F := hG.measurable.comp (measurable_initSeg _)
-    have hA' : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] A :=
-      (Filtration.measurableSet_comp_iff _ _ k).1 hA
-    have hAm : MeasurableSet A := Filtration.le _ _ _ hA'
-    have hk : Measurable (fun ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) :=
-      (measurable_seqBlockProd hG.measurable k).comp (measurable_shift_iterate s)
-    have hdep : DependsOn (A.indicator fun ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω))
-        (Set.Iio t) := by
-      intro ω ω' h
-      have hAω : ω ∈ A ↔ ω' ∈ A := hA'.dependsOn_of_piLT fun i hi ↦ h i hi
-      have hf := dependsOn_seqBlockProd_shift_iterate G s k h
-      by_cases hω : ω ∈ A
-      · simp only [Set.indicator, hω, hAω.1 hω, ite_true]
-        exact hf
-      · simp [Set.indicator, hω, mt hAω.2 hω]
-    calc ∫⁻ ω in A, seqBlockProd m G (k + 1) ((shift 𝓧)^[s] ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-    _ = ∫⁻ ω, A.indicator (fun ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) ω *
-        F ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [← lintegral_indicator hAm]
-      congr 1
-      funext ω
-      by_cases hω : ω ∈ A
-      · simp [hω, seqBlockProd_succ, seqBlock_shift_iterate, F, t]
-      · simp [hω]
-    _ = (∫⁻ ω, A.indicator (fun ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) ω
-          ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
-        ∫⁻ ω, F ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
-      lintegral_mul_comp_shift_iterate P (hk.indicator hAm) hdep hF
-    _ ≤ (∫⁻ ω, A.indicator (fun ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω)) ω
-          ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
-      gcongr
-      rw [(measurePreserving_initSeg P m).lintegral_comp hG.measurable]
-      exact hG.lintegral_le_one (pi_mem_sampleNull hP)
-    _ = ∫⁻ ω in A, seqBlockProd m G k ((shift 𝓧)^[s] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [mul_one, lintegral_indicator hAm]
+    simp_rw [seqBlockProd_succ, seqBlock_shift_iterate]
+    exact hG.setLIntegral_mul_comp_shift_iterate_le hP
+      (Filtration.measurable_piLT_of_dependsOn
+        ((measurable_seqBlockProd hG.measurable k).comp (measurable_shift_iterate s))
+        (dependsOn_seqBlockProd_shift_iterate G s k))
+      ((Filtration.measurableSet_comp_iff _ _ k).1 hA)
   lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
     have := hS₁ P hP
     simp

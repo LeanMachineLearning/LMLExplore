@@ -359,34 +359,9 @@ theorem isTestSupermartingale_sqBlockProd (hS₁ : ∀ P ∈ S₁, IsProbability
     · simp
     -- the new block `Nat.sqrt k` starts after the first `Nat.sqrt k ^ 2` observations, which
     -- determine `s` and the product so far, so it is independent of them
-    set J := Nat.sqrt k
-    set F : (ℕ → 𝓧) → ℝ≥0∞ := fun ω ↦ G (2 * J + 1) (initSeg (2 * J + 1) ω)
-    have hF : Measurable F := (hG _).measurable.comp (measurable_initSeg _)
-    have hs' : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)] s :=
-      (Filtration.measurableSet_comp_iff _ _ k).1 hs
-    have hSk : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)] (sqBlockProd G k) :=
-      (Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k)
-    have hind : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) (J ^ 2)]
-        (s.indicator (sqBlockProd G k)) := hSk.indicator hs'
-    have hsm : MeasurableSet s := Filtration.le _ _ _ hs'
-    calc ∫⁻ ω in s, sqBlockProd G k ω * F ((shift 𝓧)^[J ^ 2] ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-    _ = ∫⁻ ω, s.indicator (sqBlockProd G k) ω * F ((shift 𝓧)^[J ^ 2] ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [← lintegral_indicator hsm]
-      congr 1
-      funext ω
-      by_cases hω : ω ∈ s <;> simp [hω]
-    _ = (∫⁻ ω, s.indicator (sqBlockProd G k) ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
-        ∫⁻ ω, F ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
-      lintegral_mul_comp_shift_iterate P (hind.mono (Filtration.le _ _) le_rfl)
-        hind.dependsOn_of_piLT hF
-    _ ≤ (∫⁻ ω, s.indicator (sqBlockProd G k) ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
-      gcongr
-      rw [(measurePreserving_initSeg P (2 * J + 1)).lintegral_comp (hG _).measurable]
-      exact (hG _).lintegral_le_one (pi_mem_sampleNull hP)
-    _ = ∫⁻ ω in s, sqBlockProd G k ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-      rw [mul_one, lintegral_indicator hsm]
+    exact (hG _).setLIntegral_mul_comp_shift_iterate_le hP
+      ((Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k))
+      ((Filtration.measurableSet_comp_iff _ _ k).1 hs)
   lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
     have := hS₁ P hP
     simp
