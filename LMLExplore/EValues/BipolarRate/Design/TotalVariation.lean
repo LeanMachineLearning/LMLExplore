@@ -65,9 +65,9 @@ theorem norm_integral_designLaw_sub_le {E : Type*} [NormedAddCommGroup E] [Norme
     (hfν : AEStronglyMeasurable f (designLaw ν n)) {C : ℝ} (hC : ∀ y, ‖f y‖ ≤ C) :
     ‖∫ y, f y ∂designLaw μ n - ∫ y, f y ∂designLaw ν n‖ ≤
       C * ∑ a, n a * tvDist (μ a) (ν a) := by
-  obtain ⟨y⟩ := nonempty_of_isProbabilityMeasure (designLaw μ n)
-  refine (norm_integral_sub_integral_le_mul_tvDist hfμ hfν (ae_of_all _ hC)
-    (ae_of_all _ hC)).trans ?_
-  exact mul_le_mul_of_nonneg_left (tvDist_designLaw_le μ ν n) ((norm_nonneg _).trans (hC y))
+  simp only [designLaw_def] at hfμ hfν ⊢
+  refine (norm_integral_pi_sub_integral_pi_le _ _ hfμ hfν hC).trans_eq ?_
+  rw [Fintype.sum_sigma]
+  simp [Finset.mul_sum]
 
 end ProbabilityTheory
