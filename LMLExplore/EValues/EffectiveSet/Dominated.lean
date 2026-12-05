@@ -28,6 +28,15 @@ the measure with density `X` is in the polar of the densities of `S`, so that th
 effective null are the bipolar of the densities of `S`, and the bipolar theorem of Brannath and
 Schachermayer (`mem_closedSolidConvexHull_iff_isEVar`) describes the bipolar.
 
+An upper envelope of the densities of the members of `S`, a function `f` that is `μ`-almost
+everywhere at least each `dP/dμ`, such as the maximal likelihood `sup_{P ∈ S} dP/dμ`, is also an
+upper envelope of the densities of the members of the effective null [LRR25, Lemma 7.1]: every
+member of `S` is setwise at most `μ.withDensity f`, and so is every member of the effective null
+(`le_of_mem_effectiveSet`). Applied to the reverse information projection `ripr Q S`, which is in
+the effective null when the members of `S` have mass at most one (Statlib's
+`ripr_mem_effectiveSet`), it bounds the density of `ripr Q S` by `f`: this is how [LRR25, §7]
+compares the numeraire with the universal inference e-variable.
+
 For finitely many finite measures the closed solid convex hull of the densities is the set of
 functions below a convex combination of them (`MeasureTheory.closedSolidConvexHull_range`). The
 effective null of a finite null is therefore the set of measures setwise below a convex
@@ -46,6 +55,9 @@ members are probability measures [LRR25, Corollary 4.6].
   `μ`.
 * `ProbabilityTheory.mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull`: **the effective null
   of a dominated null** [LRR25, Lemma 4.5], in terms of Radon–Nikodym derivatives.
+* `ProbabilityTheory.rnDeriv_le_of_mem_effectiveSet`: an upper envelope of the densities of the
+  members of a dominated null is an upper envelope of the densities of the members of its effective
+  null [LRR25, Lemma 7.1].
 * `ProbabilityTheory.mem_effectiveSet_range_iff`: the effective null of finitely many finite
   measures `P i` consists of the measures setwise below some convex combination `∑ i, w i • P i`
   [LRR25, Corollary 4.6].
@@ -53,10 +65,17 @@ members are probability measures [LRR25, Corollary 4.6].
   measures, the probability measures of the effective null are the convex hull of the null
   [LRR25, Corollary 4.6].
 
+## Implementation notes
+
+`ProbabilityTheory.rnDeriv_le_of_mem_effectiveSet` is adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/EffectiveSet/Dominated.lean` in the paper project
+`RemyDegenne/Larsson2025Numeraire` at commit `d4a60a9`. The paper derives it from its Lemma 4.5;
+here it follows from the setwise bound `le_of_mem_effectiveSet`.
+
 ## References
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
-  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 4.5 and Corollary 4.6.
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 4.5, Corollary 4.6 and §7.
 * [BS99] W. Brannath and W. Schachermayer, *A bipolar theorem for `L⁰₊(Ω, F, P)`*, Séminaire de
   Probabilités XXXIII, Lecture Notes in Math. 1709 (1999), Theorem 1.3.
 -/
@@ -139,6 +158,26 @@ theorem mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull [SigmaFinite μ] 
     exact ⟨hνμ, h_iff.1 h⟩
   · rw [← Measure.withDensity_rnDeriv_eq ν μ hνμ]
     exact h_iff.2 h
+
+/-- **Upper envelopes of the densities of the effective null** [LRR25, Lemma 7.1]. Let `S` be a
+null of s-finite measures absolutely continuous with respect to a σ-finite measure `μ`, and let `f`
+be `μ`-almost everywhere at least the density `dP/dμ` of every member `P` of `S`. Then `f` is
+`μ`-almost everywhere at least the density `dν/dμ` of every member `ν` of the effective null of
+`S`. -/
+theorem rnDeriv_le_of_mem_effectiveSet [SigmaFinite μ] (hS : ∀ P ∈ S, P ≪ μ)
+    (hS_fin : ∀ P ∈ S, SFinite P) {f : Ω → ℝ≥0∞} (hf : ∀ P ∈ S, P.rnDeriv μ ≤ᵐ[μ] f)
+    (hν : ν ∈ effectiveSet S) :
+    ν.rnDeriv μ ≤ᵐ[μ] f := by
+  -- every member of `S` is setwise at most `μ.withDensity f`, hence so is `ν`
+  have h_le : μ.withDensity (ν.rnDeriv μ) ≤ μ.withDensity f := by
+    refine (Measure.withDensity_rnDeriv_le ν μ).trans (le_of_mem_effectiveSet hν fun P hP ↦ ?_)
+    have := hS_fin P hP
+    rw [← Measure.withDensity_rnDeriv_eq P μ (hS P hP)]
+    exact withDensity_mono (hf P hP)
+  refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite (Measure.measurable_rnDeriv ν μ)
+    fun s hs _ ↦ ?_
+  rw [← withDensity_apply _ hs, ← withDensity_apply _ hs]
+  exact Measure.le_iff'.1 h_le s
 
 /-- **The effective null of a finite null** [LRR25, Corollary 4.6]. For finitely many finite
 measures `P i`, a measure is in the effective null of `{P i}` exactly when it is setwise below a
