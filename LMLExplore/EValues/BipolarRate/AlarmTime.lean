@@ -57,7 +57,10 @@ logarithm under `Q₁` by `μ d`, which is the bound for `ρ`. With `ρ = e^{-λ
 
 This file is adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
-`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`, and its comparison with the alarm-time
+form of [Ram26, Proposition 4.7] (the bounds at `n ≥ 1` of alarm times, which give the bound at
+`n = 0`, and the expected alarm time in place of the robust Lorden delay) from
+`Ramdas2026Complete/Ram2026/Proposition4_7.lean` in the same repository at the same commit.
 
 ## References
 
@@ -111,9 +114,12 @@ theorem log_add_log_add_mul_log_le_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
       gcongr
       exact setLIntegral_pow_toNat_le_div hTm.aemeasurable hρ1' (hfix P hP)
     _ = 1 := by
-      rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hρ0.le, ← ENNReal.ofReal_mul (by linarith),
-        ← ENNReal.ofReal_div_of_pos (mul_pos (by linarith) hγ), ← ENNReal.ofReal_mul hc.le, hc_def]
-      congr 1
+      -- the real identity `c ρ / ((1 - ρ) γ) = 1`, transferred by `toReal`
+      rw [← ENNReal.toReal_eq_one_iff]
+      simp only [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_ofReal, hc.le, hρ0.le,
+        hγ.le, ENNReal.toReal_sub_of_le, ENNReal.ofReal_le_one, hρ1.le, ne_eq, ENNReal.one_ne_top,
+        not_false_eq_true, ENNReal.toReal_one]
+      rw [hc_def]
       field_simp
   -- Step 2: the Wald inequality bounds its expected logarithm by `μ d`
   have h := eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hT hY hYS hTQ
@@ -190,8 +196,7 @@ theorem log_le_mul_add_mul_log_sub_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
         ((∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal - 1) *
           Real.log ((∫⁻ ω, ENat.toENNReal (T ω)
             ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal - 1)) := by
-  -- the null is nonempty, since the bipolar rate of the empty null is `⊤`
-  have hS₁ne : S₁.Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦ hd (h ▸ bipolarRate_empty Q₁)
+  have hS₁ne := nonempty_of_bipolarRate_ne_top hd
   refine Real.le_add_mul_log_sub_mul_log_of_forall_le
     (one_le_toReal_lintegral_of_measure_le_div Q₁ hS₁ hS₁ne hT hfix hμ) fun ρ hρ0 hρ1 ↦ ?_
   have h := log_add_log_add_mul_log_le_mul_bipolarRate Q₁ hS₁ hS₁ne hγ hT hfix hμ hρ0 hρ1
@@ -216,7 +221,7 @@ theorem log_le_mul_add_log_add_one_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal +
       Real.log (∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal + 1 := by
   set m := (∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal
-  have hS₁ne : S₁.Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦ hd (h ▸ bipolarRate_empty Q₁)
+  have hS₁ne := nonempty_of_bipolarRate_ne_top hd
   have hm : 1 ≤ m := one_le_toReal_lintegral_of_measure_le_div Q₁ hS₁ hS₁ne hT hfix hμ
   have h := log_le_mul_add_mul_log_sub_of_measure_le_div Q₁ hS₁ hγ hT hfix hμ hd
   -- `m log m - (m - 1) log (m - 1) ≤ log (m - 1 / 2) + 1 ≤ log m + 1`
@@ -241,7 +246,7 @@ theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div
         ENNReal.ofReal (Real.log γ)) atTop := by
   by_cases hd : bipolarRate Q₁ S₁ = ⊤
   · simp [hd]
-  have hS₁ne : S₁.Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦ hd (h ▸ bipolarRate_empty Q₁)
+  have hS₁ne := nonempty_of_bipolarRate_ne_top hd
   set d := (bipolarRate Q₁ S₁).toReal
   have hd0 : 0 ≤ d :=
     EReal.toReal_nonneg (bipolarRate_nonneg Q₁ fun P hP ↦ (hS₁ P hP).measure_univ.le)
@@ -284,8 +289,7 @@ theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div
   have hbm : (b : ℝ) * Real.log γ ≤ μT.toReal := by
     have : (d + ε) * ((b : ℝ) * Real.log γ) ≤ (d + ε) * μT.toReal := by nlinarith
     exact le_of_mul_le_mul_left this (by linarith)
-  rw [ENNReal.le_div_iff_mul_le (.inl (ENNReal.ofReal_pos.2 hlog).ne') (.inl ENNReal.ofReal_ne_top),
-    ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul b.coe_nonneg, ← ENNReal.ofReal_toReal hμ]
-  exact ENNReal.ofReal_le_ofReal hbm
+  rw [ENNReal.le_div_iff_mul_le (.inl (ENNReal.ofReal_pos.2 hlog).ne') (.inl ENNReal.ofReal_ne_top)]
+  simpa [ENNReal.ofReal_mul, hμ] using ENNReal.ofReal_le_ofReal hbm
 
 end ProbabilityTheory

@@ -41,8 +41,6 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.setLIntegral_pow_toNat_le_div`: if `μ {f ≤ t} ≤ t / γ` for every `t`, then
   `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`.
 
-## References
-
 ## Implementation notes
 
 `MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`

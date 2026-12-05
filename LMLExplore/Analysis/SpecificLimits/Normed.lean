@@ -136,8 +136,12 @@ theorem tsum_coe_mul_geometric (r : ℝ≥0∞) : ∑' n : ℕ, (n : ℝ≥0∞)
     simp_rw [h]
     rw [← ofReal_tsum_of_nonneg (fun n ↦ by positivity)
       (hasSum_coe_mul_geometric_of_norm_lt_one hnorm).summable,
-      tsum_coe_mul_geometric_of_norm_lt_one hnorm, ofReal_div_of_pos (by nlinarith),
-      ofReal_pow (by linarith), ofReal_sub _ toReal_nonneg, ofReal_one, ← hrr]
+      tsum_coe_mul_geometric_of_norm_lt_one hnorm]
+    -- the real identity, transferred by `toReal`
+    rw [← toReal_eq_toReal_iff' ofReal_ne_top
+      (div_ne_top (hr.trans one_lt_top).ne (pow_ne_zero _ (tsub_pos_of_lt hr).ne'))]
+    simp [toReal_ofReal (by positivity : 0 ≤ r.toReal / (1 - r.toReal) ^ 2),
+      toReal_sub_of_le hr.le one_ne_top]
   · -- for `r ≥ 1`, the terms of index `n + 1` are at least `1`
     rw [tsub_eq_zero_of_le hr, zero_pow two_ne_zero, div_zero (zero_lt_one.trans_le hr).ne',
       eq_top_iff]
