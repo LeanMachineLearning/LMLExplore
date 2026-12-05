@@ -28,6 +28,7 @@ import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Algebra.Order.Floor.Semifield
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
@@ -279,13 +280,7 @@ private lemma ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasur
     rw [sub_zero, smul_eq_mul, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, smul_eq_mul, div_eq_inv_mul, mul_sub]
-  calc (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ liminf (fun n : ℕ ↦ ENNReal.log (familyBet len g n (initSeg n ω)) / (n : EReal)) atTop :=
-    liminf_le_liminf (Eventually.of_forall fun n ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_log_familyBet i n ω))
+  exact EReal.le_liminf_div_natCast_of_le hlim (.of_forall fun n ↦ le_log_familyBet i n ω)
 
 /-- **Growth in expectation of the time mixture of the bets of the family.** Under the i.i.d. law
 of `Q`, `(1/n)` times the expected logarithm of the time mixture of the bets of the family at time
@@ -345,12 +340,7 @@ private lemma le_liminf_eintegral_log_timeMixture_familyBet (Q : Measure 𝓧)
     rw [zero_add, sub_zero, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, add_div, sub_div, div_mul_eq_mul_div]
-  calc ((μ / m : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ _ := liminf_le_liminf ((eventually_ne_atTop 0).mono fun n hn ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (hle n hn))
+  exact EReal.le_liminf_div_natCast_of_le hlim ((eventually_ne_atTop 0).mono hle)
 
 /-- **Growth of the time mixture of the bets of the family, almost surely.** If the members of the
 family are integrable under the products of `Q` and the supremum of their normalized means is at
