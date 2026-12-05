@@ -15,11 +15,11 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
+import LMLExplore.Probability.Martingale.SubGaussian
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.Probability.Independence.Integration
-import Mathlib.Probability.Moments.SubGaussian
 import TauCeti.Probability.StrongLaw
 
 /-!
@@ -497,28 +497,20 @@ theorem measure_sum_seqBlock_sub_ge_le (Q : Measure 𝓧) [IsProbabilityMeasure 
     (k : ℕ) {t : ℝ} (ht : 0 ≤ t) :
     Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | t ≤ ∑ i ∈ Finset.range k,
       (u (seqBlock m i ω) - ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q)} ≤
-      ENNReal.ofReal (Real.exp (-2 * t ^ 2 / (k * (b - a) ^ 2))) := by
-  set P := Measure.infinitePi (fun _ : ℕ ↦ Q)
-  have hY (i : ℕ) : HasSubgaussianMGF (fun ω ↦ u (seqBlock m i ω) -
-      ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q) ((‖b - a‖₊ / 2) ^ 2) P := by
-    have h := hasSubgaussianMGF_of_mem_Icc (μ := P) (X := fun ω ↦ u (seqBlock m i ω))
-      (hu.comp (measurable_seqBlock m i)).aemeasurable (ae_of_all _ fun ω ↦ hab _)
-    rwa [integral_comp_seqBlock (fun _ ↦ Q) m i hu.aestronglyMeasurable] at h
-  have hind : iIndepFun (fun i ω ↦ u (seqBlock m i ω) -
-      ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q) P :=
-    (iIndepFun_seqBlock (fun _ ↦ Q) m).comp (fun _ x ↦ u x - ∫ x, u x ∂Measure.pi fun _ ↦ Q)
-      fun _ ↦ hu.sub_const _
-  have h := HasSubgaussianMGF.measure_sum_range_ge_le_of_iIndepFun hind (n := k)
-    (fun i _ ↦ hY i) ht
-  have hc : -t ^ 2 / (2 * k * (((‖b - a‖₊ / 2) ^ 2 : NNReal) : ℝ)) =
-      -2 * t ^ 2 / (k * (b - a) ^ 2) := by
-    simp only [NNReal.coe_pow, NNReal.coe_div, NNReal.coe_ofNat, coe_nnNorm, Real.norm_eq_abs,
-      div_pow, sq_abs]
-    rw [show 2 * (k : ℝ) * ((b - a) ^ 2 / 2 ^ 2) = k * (b - a) ^ 2 / 2 by ring,
-      div_div_eq_mul_div]
-    ring
-  rw [hc] at h
-  rw [← ofReal_measureReal]
-  exact ENNReal.ofReal_le_ofReal h
+      ENNReal.ofReal (Real.exp (-(2 * t ^ 2 / (k * (b - a) ^ 2)))) := by
+  -- Hoeffding's maximal inequality for the negated block values `-u (seqBlock m i ·)`, which are
+  -- independent with values in `[-b, -a]`, at the horizon `k`
+  have hX (i : ℕ) : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+      -u (seqBlock m i ω) ∈ Set.Icc (-b) (-a) :=
+    ae_of_all _ fun ω ↦ ⟨neg_le_neg (hab _).2, neg_le_neg (hab _).1⟩
+  have h := LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun
+    ((iIndepFun_seqBlock (fun _ ↦ Q) m).comp (fun _ x ↦ -u x) fun _ ↦ hu.neg)
+    (fun i ↦ (hu.comp (measurable_seqBlock m i)).neg.aemeasurable) hX ht k
+  rw [neg_sub_neg] at h
+  refine (measure_mono fun ω hω ↦ ?_).trans h
+  refine ⟨k, le_rfl, ?_⟩
+  simpa only [Function.comp_apply, integral_neg,
+    integral_comp_seqBlock (fun _ ↦ Q) m _ hu.aestronglyMeasurable, neg_sub_neg,
+    Set.mem_ofPred_eq] using hω
 
 end ProbabilityTheory

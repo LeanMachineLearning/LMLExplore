@@ -563,6 +563,34 @@ lemma le_liminf_eintegral_log_expBlockMixture (B : ℕ → ℝ) (Q : Measure �
   rw [← hval n, ← eintegral_eq_integral (hcsum n)]
   exact eintegral_mono fun ω ↦ le_log_expBlockMixture B hm n ω
 
+/-- The real inequality behind the choice `N_j = ⌈2^j B_j^6⌉`: for `0 < k ≤ n`, `B > 0`, `ε > 0`
+and `2^j B⁶ ≤ n`, the Hoeffding bound `exp (-2 (n ε)² / (k (B - (-B))²))` for `k` blocks with values
+in `[-B, B]` is at most `48 / ε⁶ (1 / n²) 2^{-j}`. -/
+private lemma exp_hoeffding_le_of_two_pow_mul_le {n k B ε : ℝ} {j : ℕ} (hk : 0 < k)
+    (hkn : k ≤ n) (hB : 0 < B) (hε : 0 < ε) (hn : 2 ^ j * B ^ 6 ≤ n) :
+    Real.exp (-(2 * (n * ε) ^ 2 / (k * (B - -B) ^ 2))) ≤ 48 / ε ^ 6 * (1 / n ^ 2) * 2⁻¹ ^ j := by
+  have hnpos : 0 < n := hk.trans_le hkn
+  set y := n * ε ^ 2 / (2 * B ^ 2)
+  have hy : 0 < y := by positivity
+  calc Real.exp (-(2 * (n * ε) ^ 2 / (k * (B - -B) ^ 2)))
+  _ ≤ Real.exp (-y) := by
+      -- `y ≤ (n ε)² / (2 k B²)` since `k ≤ n`
+      refine Real.exp_le_exp.2 ?_
+      rw [neg_le_neg_iff, div_le_div_iff₀ (by positivity) (mul_pos hk (pow_pos (by linarith) 2))]
+      have : 0 ≤ n * ε ^ 2 * (2 * B ^ 2) := by positivity
+      nlinarith
+  _ ≤ 6 / y ^ 3 := by simpa [Nat.factorial] using Real.exp_neg_le_factorial_div_pow hy 3
+  _ = 48 * B ^ 6 / (ε ^ 6 * n ^ 3) := by
+      simp only [y]
+      field_simp
+      ring
+  _ ≤ 48 / ε ^ 6 * (1 / n ^ 2) * 2⁻¹ ^ j := by
+      rw [inv_pow, div_le_iff₀ (by positivity)]
+      have h2 : (0 : ℝ) < 2 ^ j := by positivity
+      field_simp
+      have := mul_le_mul_of_nonneg_left hn (by positivity : (0 : ℝ) ≤ 48 * n ^ 2)
+      nlinarith
+
 /-- **The probability that the bet `j` is large at time `n`** [Ram26, proof of Lemma 3.22]. Under
 the i.i.d. law of `Q`, the probability that `n > N_j` and the sum of `v j - μ_j` over the blocks of
 `m j` observations that end at `n` is at least `n ε` is at most `48 / ε⁶ (1 / n²) 2^{-j}`, which
@@ -576,6 +604,7 @@ private lemma measure_lt_ceil_and_sum_ge_le (Q : Measure 𝓧) [IsProbabilityMea
       ENNReal.ofReal (48 / ε ^ 6 * (1 / (n : ℝ) ^ 2)) * 2⁻¹ ^ j := by
   set N := ⌈2 ^ j * B j ^ 6⌉₊
   set μ := ∫ x, v j x ∂Measure.pi fun _ : Fin (m j) ↦ Q
+  -- Step 1: the event is empty when `n ≤ N_j`, or when there is no complete block
   by_cases hn : N < n
   swap
   · simp [hn]
@@ -590,6 +619,8 @@ private lemma measure_lt_ceil_and_sum_ge_le (Q : Measure 𝓧) [IsProbabilityMea
       exact fun _ ↦ mul_pos hnpos hε
     rw [hempty, measure_empty]
     exact zero_le
+  -- Step 2: drop the offset by invariance of the i.i.d. law under the shift, apply Hoeffding's
+  -- inequality along the `k` blocks, and bound the result using `2^j B_j^6 ≤ N_j < n`
   have hmp := measurePreserving_shift_iterate Q (n % m j)
   have hmeas : MeasurableSet {ω : ℕ → 𝓧 | n * ε ≤ ∑ i ∈ Finset.range k,
       (v j (seqBlock (m j) i ω) - μ)} :=
@@ -603,40 +634,15 @@ private lemma measure_lt_ceil_and_sum_ge_le (Q : Measure 𝓧) [IsProbabilityMea
   _ = Measure.infinitePi (fun _ : ℕ ↦ Q)
         {ω | n * ε ≤ ∑ i ∈ Finset.range k, (v j (seqBlock (m j) i ω) - μ)} :=
       hmp.measure_preimage hmeas.nullMeasurableSet
-  _ ≤ ENNReal.ofReal (Real.exp (-2 * (n * ε) ^ 2 / (k * (B j - -B j) ^ 2))) :=
+  _ ≤ ENNReal.ofReal (Real.exp (-(2 * (n * ε) ^ 2 / (k * (B j - -B j) ^ 2)))) :=
       measure_sum_seqBlock_sub_ge_le Q hvm (fun x ↦ Set.mem_Icc.2 (abs_le.1 (hvB x))) k
         (by positivity)
   _ ≤ ENNReal.ofReal (48 / ε ^ 6 * (1 / (n : ℝ) ^ 2)) * 2⁻¹ ^ j := by
       rw [show (2⁻¹ : ℝ≥0∞) ^ j = ENNReal.ofReal (2⁻¹ ^ j) by simp [ENNReal.inv_pow],
         ← ENNReal.ofReal_mul (by positivity)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have hn' : (2 : ℝ) ^ j * B j ^ 6 ≤ n := (Nat.le_ceil _).trans (Nat.cast_le.2 hn.le)
-      have hk' : (k : ℝ) ≤ n := by exact_mod_cast Nat.div_le_self n (m j)
-      have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast hk
-      have hB0 : 0 < B j := zero_lt_one.trans_le hB
-      have hexp : -2 * (n * ε) ^ 2 / (k * (B j - -B j) ^ 2) =
-          -(n * ε) ^ 2 / (2 * k * B j ^ 2) := by
-        ring
-      rw [hexp]
-      set y := n * ε ^ 2 / (2 * B j ^ 2)
-      have hy : 0 < y := by positivity
-      calc Real.exp (-(n * ε) ^ 2 / (2 * k * B j ^ 2))
-      _ ≤ Real.exp (-y) := by
-          refine Real.exp_le_exp.2 ?_
-          rw [neg_div, neg_le_neg_iff, div_le_div_iff₀ (by positivity) (by positivity)]
-          have : 0 ≤ n * ε ^ 2 * (2 * B j ^ 2) := by positivity
-          nlinarith
-      _ ≤ 6 / y ^ 3 := by simpa [Nat.factorial] using Real.exp_neg_le_factorial_div_pow hy 3
-      _ = 48 * B j ^ 6 / (ε ^ 6 * n ^ 3) := by
-          simp only [y]
-          field_simp
-          ring
-      _ ≤ 48 / ε ^ 6 * (1 / (n : ℝ) ^ 2) * 2⁻¹ ^ j := by
-          rw [inv_pow, div_le_iff₀ (by positivity)]
-          have h2 : (0 : ℝ) < 2 ^ j := by positivity
-          field_simp
-          have := mul_le_mul_of_nonneg_left hn' (by positivity : (0 : ℝ) ≤ 48 * n ^ 2)
-          nlinarith
+      exact ENNReal.ofReal_le_ofReal (exp_hoeffding_le_of_two_pow_mul_le
+        (by exact_mod_cast hk) (by exact_mod_cast Nat.div_le_self n (m j))
+        (zero_lt_one.trans_le hB) hε ((Nat.le_ceil _).trans (Nat.cast_le.2 hn.le)))
 
 /-- At a time `n` at which, if `n > N_j`, the sum of `v j` minus `μ` over the blocks of `m j ≥ 1`
 observations that end at `n` is below `n ε`, the weighted offset block bet `j` of bets with
