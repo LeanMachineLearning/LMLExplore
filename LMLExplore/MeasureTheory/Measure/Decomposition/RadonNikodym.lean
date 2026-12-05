@@ -38,6 +38,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 ## Main statements
 
+* `MeasureTheory.Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero`: for `μ ≪ ξ`, if the density
+  of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then `μ ≪ ν`.
 * `MeasureTheory.Measure.rnDeriv_eq_div'`: for `ν ≪ ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
 * `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for `ν ≪ ξ` and `ν.rnDeriv ξ ≤ f`
@@ -84,6 +86,20 @@ open scoped ENNReal NNReal
 namespace MeasureTheory.Measure
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ ν ξ : Measure α}
+
+/-- If `μ ≪ ξ` and the density of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then
+`μ ≪ ν`. -/
+theorem absolutelyContinuous_of_ae_rnDeriv_ne_zero (hμξ : μ ≪ ξ)
+    (h : ∀ᵐ x ∂μ, ν.rnDeriv ξ x ≠ 0) : μ ≪ ν := by
+  refine AbsolutelyContinuous.mk fun s hs hνs ↦ ?_
+  -- the density of `ν` vanishes `ξ`-almost everywhere on the `ν`-null set `s`
+  have h0 : ∫⁻ x in s, ν.rnDeriv ξ x ∂ξ = 0 :=
+    nonpos_iff_eq_zero.mp ((setLIntegral_rnDeriv_le s).trans_eq hνs)
+  rw [lintegral_eq_zero_iff (measurable_rnDeriv ν ξ), Filter.EventuallyEq,
+    ae_restrict_iff' hs] at h0
+  rw [measure_eq_zero_iff_ae_notMem]
+  filter_upwards [hμξ.ae_le h0, h] with x hx hne hxs
+  exact hne (hx hxs)
 
 /-- For a measure `ξ` dominating `ν`, the Radon–Nikodym derivative of `μ` with respect to `ν` is
 `ν`-almost everywhere the ratio of the Radon–Nikodym derivatives of `μ` and `ν` with respect to
