@@ -87,6 +87,9 @@ replaces the strong law of large numbers.
 The statements and proofs are adapted from `ForLMLExplore/EValues/PowerOne/FiniteBlock.lean`,
 `ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` and `Ram2026/Theorem3_1.lean`
 (commit `0297fce`) in the paper project `RemyDegenne/Ramdas2026Complete`.
+`exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero` is adapted from
+`hasFiniteBlockCertificates_of_integral_ne_zero` in `Ram2026/Example5_2.lean` (commit `8f331f5`)
+in the same paper project.
 
 ## References
 

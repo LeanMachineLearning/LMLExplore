@@ -29,10 +29,10 @@ are pulled back from the Cantor space along one map. This is Tau Ceti's
 countably many functions at once. It replaces an arbitrary measurable space by a countably
 generated one before any measure enters.
 
-On a countably generated space, countably many measurable sets determine the finite measures: the
-members of a countable generating π-system containing the whole space (Tau Ceti's
-`MeasurableSpace.exists_countable_isPiSystem_generateFrom`), by the uniqueness of the extension
-from a π-system.
+A countably generated space has a sequence of measurable sets whose range is a π-system containing
+the whole space and generating the σ-algebra (an enumeration of Tau Ceti's
+`MeasurableSpace.exists_countable_isPiSystem_generateFrom`). These countably many sets determine
+the finite measures, by the uniqueness of the extension from a π-system.
 
 ## Main statements
 
@@ -40,6 +40,8 @@ from a π-system.
   spaces is countably generated.
 * `MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`: countably many measurable
   functions on powers of `α` factor through Boolean coordinates of each coordinate.
+* `MeasurableSpace.exists_seq_isPiSystem_generateFrom`: a countably generated space has a sequence
+  of measurable sets whose range is a π-system containing `univ` and generating the σ-algebra.
 * `MeasureTheory.exists_seq_measurableSet_ext`: countably many measurable sets determine the
   finite measures on a countably generated space.
 
@@ -47,7 +49,9 @@ from a π-system.
 
 The factorization through Boolean coordinates is adapted from
 `EValuesResearch/Results/NumeraireTrimAux.lean` (commit `dd4072f`) in the paper project
-`RemyDegenne/evalues_research`, rewritten on the API of Mathlib and Tau Ceti.
+`RemyDegenne/evalues_research`, rewritten on the API of Mathlib and Tau Ceti. The countable
+generating π-system and the determining sets are adapted from the proof of `example_5_1` in
+`Ram2026/Example5_1.lean` (commit `8f331f5`) in the paper project `RemyDegenne/Ramdas2026Complete`.
 -/
 
 public section
@@ -116,6 +120,18 @@ theorem exists_measurable_forall_eq_measurable_comp_piMap {κ : Type*} [Countabl
   choose g hg hfg using fun k ↦ (measurable_iff_comap_le.2 (hle k)).exists_eq_measurable_comp
   exact ⟨g, hg, hfg⟩
 
+/-- **A countable generating π-system, enumerated.** A countably generated measurable space has a
+sequence `A n` of measurable sets whose range is a π-system that contains `univ` and generates the
+σ-algebra. -/
+theorem exists_seq_isPiSystem_generateFrom {α : Type*} [MeasurableSpace α] [CountablyGenerated α] :
+    ∃ A : ℕ → Set α, (∀ n, MeasurableSet (A n)) ∧ IsPiSystem (Set.range A) ∧
+      Set.univ ∈ Set.range A ∧ ‹MeasurableSpace α› = generateFrom (Set.range A) := by
+  obtain ⟨C, hCc, hCpi, hCuniv, hgen⟩ := exists_countable_isPiSystem_generateFrom (α := α)
+  obtain ⟨A, rfl⟩ := hCc.exists_eq_range ⟨_, hCuniv⟩
+  refine ⟨A, fun n ↦ ?_, hCpi, hCuniv, hgen⟩
+  rw [hgen]
+  exact measurableSet_generateFrom (Set.mem_range_self n)
+
 end MeasurableSpace
 
 namespace MeasureTheory
@@ -127,16 +143,11 @@ theorem exists_seq_measurableSet_ext {α : Type*} [MeasurableSpace α]
     [MeasurableSpace.CountablyGenerated α] :
     ∃ A : ℕ → Set α, (∀ n, MeasurableSet (A n)) ∧
       ∀ (μ ν : Measure α) [IsFiniteMeasure μ], (∀ n, μ (A n) = ν (A n)) → μ = ν := by
-  obtain ⟨C, hCc, hCpi, hCuniv, hgen⟩ := MeasurableSpace.exists_countable_isPiSystem_generateFrom
+  obtain ⟨A, hA, hApi, ⟨n, hn⟩, hgen⟩ := MeasurableSpace.exists_seq_isPiSystem_generateFrom
     (α := α)
-  obtain ⟨A, rfl⟩ := hCc.exists_eq_range ⟨_, hCuniv⟩
-  have hA (n : ℕ) : MeasurableSet (A n) := by
-    rw [hgen]
-    exact MeasurableSpace.measurableSet_generateFrom (Set.mem_range_self n)
-  refine ⟨A, hA, fun μ ν _ h ↦ ext_of_generate_finite _ hgen hCpi ?_ ?_⟩
+  refine ⟨A, hA, fun μ ν _ h ↦ ext_of_generate_finite _ hgen hApi ?_ ?_⟩
   · rintro _ ⟨n, rfl⟩
     exact h n
-  · obtain ⟨n, hn⟩ := hCuniv
-    rw [← hn, h n]
+  · rw [← hn, h n]
 
 end MeasureTheory
