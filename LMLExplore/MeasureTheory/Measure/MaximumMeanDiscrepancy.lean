@@ -15,14 +15,15 @@ import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 For a function `k : 𝓧 → 𝓧 → ℝ` (a kernel, in the sense of kernel methods) and a measure `Q` on
 `𝓧`, the kernel centered at `Q` is
 `k_Q x y = k x y - ∫ k x z dQ(z) - ∫ k z y dQ(z) + ∫∫ k z z' dQ(z) dQ(z')`, and the squared
-maximum mean discrepancy between `P` and `Q` is its mean `MMD²(P, Q) = ∫ k_Q dP^{⊗2}`. For a
-bounded measurable symmetric positive definite kernel, `MMD²(P, Q)` is the squared distance between
-the kernel mean embeddings of `P` and `Q` [GBRSS12].
+maximum mean discrepancy between `P` and `Q` is its mean `MMD²(P, Q) = ∫ k_Q dP^{⊗2}`. For
+probability measures `P` and `Q` and a bounded measurable symmetric positive definite kernel,
+`MMD²(P, Q)` is the squared distance between the kernel mean embeddings of `P` and `Q` [GBRSS12].
 
-When `k` is bounded and measurable and `Q` is a probability measure, `k_Q` has mean zero under
-`Q ⊗ Q`, so that `MMD²(Q, Q) = 0`, and `∫ (c - k_Q) d(P ⊗ P) = c - MMD²(P, Q)` for every probability
-measure `P`. Hence, if `Q` is at a positive maximum mean discrepancy `r` from every law of a null
-`S`, then `r ^ 2 - k_Q` is a certificate of `Q` against `S` of two observations: a bounded
+When `k` is bounded and measurable and `P` and `Q` are probability measures,
+`MMD²(P, Q) = ∫ k d(P ⊗ P) - ∫ k d(P ⊗ Q) - ∫ k d(Q ⊗ P) + ∫ k d(Q ⊗ Q)`, so that
+`MMD²(Q, Q) = 0`, and `∫ (c - k_Q) d(P ⊗ P) = c - MMD²(P, Q)`. Hence, if the maximum mean
+discrepancy from `Q` to the laws of a null `S` has a positive infimum `r`, then `r ^ 2 - k_Q` is a
+certificate of `Q` against `S` of two observations: a bounded
 measurable function with nonpositive mean under `P ⊗ P` for every `P ∈ S` and positive mean under
 `Q ⊗ Q`. Such certificates of single alternatives are the input of the assembly criteria of
 sequential testing with power one [Ram26, Section 3].
@@ -40,6 +41,8 @@ sequential testing with power one [Ram26, Section 3].
 * `MeasureTheory.continuous_centeredKernel`: the centered kernel of a measurable, bounded and
   continuous kernel on a first-countable space is continuous; the continuity part of [Ram26,
   Lemma 3.16].
+* `MeasureTheory.mmdSq_eq`: the squared maximum mean discrepancy between probability measures is
+  `∫ k d(P ⊗ P) - ∫ k d(P ⊗ Q) - ∫ k d(Q ⊗ P) + ∫ k d(Q ⊗ Q)`, for a measurable bounded kernel.
 * `MeasureTheory.mmdSq_self`: `MMD²(Q, Q) = 0`.
 * `MeasureTheory.integral_sub_centeredKernel`: `∫ (c - k_Q) d(P ⊗ P) = c - MMD²(P, Q)`.
 * `MeasureTheory.integral_sq_iInf_sub_centeredKernel_nonpos_and_pos`: the certificate inequalities
@@ -91,15 +94,24 @@ noncomputable def mmdSq (k : 𝓧 → 𝓧 → ℝ) (P Q : Measure 𝓧) : ℝ :
 lemma mmdSq_def (k : 𝓧 → 𝓧 → ℝ) (P Q : Measure 𝓧) :
     mmdSq k P Q = ∫ p, centeredKernel k Q p.1 p.2 ∂(P.prod P) := (rfl)
 
+/-- The integral of a measurable kernel in its second argument against an s-finite measure is
+measurable in the first argument. -/
+private lemma measurable_integral_left [SFinite Q] (hk : Measurable (uncurry k)) :
+    Measurable fun x ↦ ∫ z, k x z ∂Q :=
+  hk.stronglyMeasurable.integral_prod_right.measurable
+
+/-- The integral of a measurable kernel in its first argument against an s-finite measure is
+measurable in the second argument. -/
+private lemma measurable_integral_right [SFinite Q] (hk : Measurable (uncurry k)) :
+    Measurable fun y ↦ ∫ z, k z y ∂Q :=
+  hk.stronglyMeasurable.integral_prod_left.measurable
+
 /-- The kernel centered at an s-finite measure of a measurable kernel is measurable. -/
 lemma measurable_centeredKernel [SFinite Q] (hk : Measurable (uncurry k)) :
     Measurable (uncurry (centeredKernel k Q)) := by
-  have h1 : Measurable fun x ↦ ∫ z, k x z ∂Q :=
-    hk.stronglyMeasurable.integral_prod_right.measurable
-  have h2 : Measurable fun y ↦ ∫ z, k z y ∂Q :=
-    hk.stronglyMeasurable.integral_prod_left.measurable
   simp_rw [uncurry_def, centeredKernel_def]
-  exact ((hk.sub (h1.comp measurable_fst)).sub (h2.comp measurable_snd)).add_const _
+  exact ((hk.sub ((measurable_integral_left hk).comp measurable_fst)).sub
+    ((measurable_integral_right hk).comp measurable_snd)).add_const _
 
 /-- The kernel centered at a probability measure of a kernel bounded by `C` in absolute value is
 bounded by `4 * C` in absolute value. -/
@@ -144,33 +156,39 @@ lemma integrable_centeredKernel [IsFiniteMeasure P] [IsProbabilityMeasure Q]
   LMLExplore.integrable_of_abs_le (measurable_centeredKernel hk)
     (fun p ↦ abs_centeredKernel_le hC p.1 p.2) _
 
+/-- The squared maximum mean discrepancy between probability measures `P` and `Q`, for a measurable
+bounded kernel `k`, is `∫ k d(P ⊗ P) - ∫ k d(P ⊗ Q) - ∫ k d(Q ⊗ P) + ∫ k d(Q ⊗ Q)`. -/
+lemma mmdSq_eq [IsProbabilityMeasure P] [IsProbabilityMeasure Q] (hk : Measurable (uncurry k))
+    (hC : ∀ x y, |k x y| ≤ C) :
+    mmdSq k P Q = ∫ p, k p.1 p.2 ∂(P.prod P) - ∫ p, k p.1 p.2 ∂(P.prod Q) -
+      ∫ p, k p.1 p.2 ∂(Q.prod P) + ∫ p, k p.1 p.2 ∂(Q.prod Q) := by
+  have hki (μ : Measure (𝓧 × 𝓧)) [IsFiniteMeasure μ] : Integrable (fun p ↦ k p.1 p.2) μ :=
+    LMLExplore.integrable_of_abs_le hk (fun p ↦ hC p.1 p.2) μ
+  have hi1 : Integrable (fun p : 𝓧 × 𝓧 ↦ ∫ z, k p.1 z ∂Q) (P.prod P) :=
+    LMLExplore.integrable_of_abs_le ((measurable_integral_left hk).comp measurable_fst)
+      (fun p ↦ LMLExplore.abs_integral_le_of_abs_le (hC p.1)) _
+  have hi2 : Integrable (fun p : 𝓧 × 𝓧 ↦ ∫ z, k z p.2 ∂Q) (P.prod P) :=
+    LMLExplore.integrable_of_abs_le ((measurable_integral_right hk).comp measurable_snd)
+      (fun p ↦ LMLExplore.abs_integral_le_of_abs_le fun z ↦ hC z p.2) _
+  -- the two partial means of `k` integrate to the means of `k` under the mixed products
+  have h1 : ∫ p, ∫ z, k p.1 z ∂Q ∂(P.prod P) = ∫ p, k p.1 p.2 ∂(P.prod Q) := by
+    rw [integral_fun_fst (fun x ↦ ∫ z, k x z ∂Q), integral_prod _ (hki (P.prod Q))]
+    simp
+  have h2 : ∫ p, ∫ z, k z p.2 ∂Q ∂(P.prod P) = ∫ p, k p.1 p.2 ∂(Q.prod P) := by
+    rw [integral_fun_snd (fun y ↦ ∫ z, k z y ∂Q), integral_prod_symm _ (hki (Q.prod P))]
+    simp
+  simp only [mmdSq_def, centeredKernel_def]
+  rw [integral_add ?_ (integrable_const _), integral_sub ?_ hi2, integral_sub (hki _) hi1, h1, h2]
+  · simp
+  · exact (hki _).sub hi1
+  · exact ((hki _).sub hi1).sub hi2
+
 /-- The squared maximum mean discrepancy of a probability measure to itself, for a measurable
 bounded kernel, is zero: the centered kernel has mean zero. -/
 lemma mmdSq_self [IsProbabilityMeasure Q] (hk : Measurable (uncurry k))
     (hC : ∀ x y, |k x y| ≤ C) : mmdSq k Q Q = 0 := by
-  have hki : Integrable (fun p : 𝓧 × 𝓧 ↦ k p.1 p.2) (Q.prod Q) :=
-    LMLExplore.integrable_of_abs_le hk (fun p ↦ hC p.1 p.2) _
-  have hi1 : Integrable (fun p : 𝓧 × 𝓧 ↦ ∫ z, k p.1 z ∂Q) (Q.prod Q) :=
-    LMLExplore.integrable_of_abs_le
-      (hk.stronglyMeasurable.integral_prod_right.measurable.comp measurable_fst)
-      (fun p ↦ LMLExplore.abs_integral_le_of_abs_le (hC p.1)) _
-  have hi2 : Integrable (fun p : 𝓧 × 𝓧 ↦ ∫ z, k z p.2 ∂Q) (Q.prod Q) :=
-    LMLExplore.integrable_of_abs_le
-      (hk.stronglyMeasurable.integral_prod_left.measurable.comp measurable_snd)
-      (fun p ↦ LMLExplore.abs_integral_le_of_abs_le fun z ↦ hC z p.2) _
-  -- the two partial means of `k` have the mean of `k` under `Q ⊗ Q` as their own mean
-  have h1 : ∫ p, ∫ z, k p.1 z ∂Q ∂(Q.prod Q) = ∫ p, k p.1 p.2 ∂(Q.prod Q) := by
-    rw [integral_fun_fst (fun x ↦ ∫ z, k x z ∂Q), integral_prod _ hki]
-    simp
-  have h2 : ∫ p, ∫ z, k z p.2 ∂Q ∂(Q.prod Q) = ∫ p, k p.1 p.2 ∂(Q.prod Q) := by
-    rw [integral_fun_snd (fun y ↦ ∫ z, k z y ∂Q), integral_prod_symm _ hki]
-    simp
-  simp only [mmdSq_def, centeredKernel_def]
-  rw [integral_add (f := fun p : 𝓧 × 𝓧 ↦ k p.1 p.2 - ∫ z, k p.1 z ∂Q - ∫ z, k z p.2 ∂Q)
-      ((hki.sub hi1).sub hi2) (integrable_const _),
-    integral_sub (f := fun p : 𝓧 × 𝓧 ↦ k p.1 p.2 - ∫ z, k p.1 z ∂Q) (hki.sub hi1) hi2,
-    integral_sub hki hi1, h1, h2]
-  simp
+  rw [mmdSq_eq hk hC]
+  ring
 
 /-- The mean under `P ⊗ P` of `c - k_Q`, for probability measures `P` and `Q` and a measurable
 bounded kernel `k`, is `c - MMD²(P, Q)`. -/
