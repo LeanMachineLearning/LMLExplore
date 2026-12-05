@@ -44,7 +44,7 @@ sequential testing with power one [Ram26, Section 3].
 * `MeasureTheory.mmdSq_eq`: the squared maximum mean discrepancy between probability measures is
   `∫ k d(P ⊗ P) - ∫ k d(P ⊗ Q) - ∫ k d(Q ⊗ P) + ∫ k d(Q ⊗ Q)`, for a measurable bounded kernel.
 * `MeasureTheory.mmdSq_self`: `MMD²(Q, Q) = 0`.
-* `MeasureTheory.integral_sub_centeredKernel`: `∫ (c - k_Q) d(P ⊗ P) = c - MMD²(P, Q)`.
+* `MeasureTheory.integral_const_sub_centeredKernel`: `∫ (c - k_Q) d(P ⊗ P) = c - MMD²(P, Q)`.
 * `MeasureTheory.integral_sq_iInf_sub_centeredKernel_nonpos_and_pos`: the certificate inequalities
   of [Ram26, Lemma 3.16], for the two-observation certificate `r ^ 2 - k_Q`.
 
@@ -192,7 +192,7 @@ lemma mmdSq_self [IsProbabilityMeasure Q] (hk : Measurable (uncurry k))
 
 /-- The mean under `P ⊗ P` of `c - k_Q`, for probability measures `P` and `Q` and a measurable
 bounded kernel `k`, is `c - MMD²(P, Q)`. -/
-lemma integral_sub_centeredKernel [IsProbabilityMeasure P] [IsProbabilityMeasure Q]
+lemma integral_const_sub_centeredKernel [IsProbabilityMeasure P] [IsProbabilityMeasure Q]
     (hk : Measurable (uncurry k)) (hC : ∀ x y, |k x y| ≤ C) (c : ℝ) :
     ∫ p, (c - centeredKernel k Q p.1 p.2) ∂(P.prod P) = c - mmdSq k P Q := by
   rw [integral_sub (integrable_const c) (integrable_centeredKernel hk hC), integral_const,
@@ -218,9 +218,9 @@ theorem integral_sq_iInf_sub_centeredKernel_nonpos_and_pos {S : Set (Measure �
     have hsq : r ^ 2 ≤ mmdSq k P Q := by
       rw [← Real.sq_sqrt (Real.sqrt_pos.1 (hr.trans_le hle)).le]
       gcongr
-    rw [integral_sub_centeredKernel hk hC]
+    rw [integral_const_sub_centeredKernel hk hC]
     linarith
-  · rw [integral_sub_centeredKernel hk hC, mmdSq_self hk hC, sub_zero]
+  · rw [integral_const_sub_centeredKernel hk hC, mmdSq_self hk hC, sub_zero]
     positivity
 
 end MeasureTheory
