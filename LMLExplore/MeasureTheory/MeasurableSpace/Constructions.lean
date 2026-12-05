@@ -18,6 +18,9 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `MeasureTheory.initSeg n`: the first `n` terms of a sequence, as a function on `Fin n`.
 * `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
   `x₀`; `MeasureTheory.initSeg_padSeq` recovers `y`.
+* `MeasureTheory.appendSeq x y`: the sequence that starts with a tuple `x : Fin k → 𝓧` and
+  continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x` and
+  `MeasureTheory.appendSeq_add` reads `y` from index `k` on.
 
 ## Main statements
 
@@ -258,6 +261,62 @@ lemma measurable_padSeq (x₀ : 𝓧) (n : ℕ) : Measurable (padSeq x₀ (n := 
   by_cases hi : i < n
   · simpa only [padSeq_of_lt x₀ _ hi] using measurable_pi_apply _
   · simpa only [padSeq_of_le x₀ _ (not_lt.1 hi)] using measurable_const
+
+/-- The sequence that starts with the tuple `x : Fin k → 𝓧` and continues with the sequence `y`:
+its term `i` is `x i` for `i < k` and `y (i - k)` otherwise. -/
+def appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) : ℕ → 𝓧 :=
+  fun i ↦ if h : i < k then x ⟨i, h⟩ else y (i - k)
+
+/-- The term `i` of `appendSeq x y` is `x i` for `i < k`, and `y (i - k)` otherwise. -/
+lemma appendSeq_def {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
+    appendSeq x y = fun i ↦ if h : i < k then x ⟨i, h⟩ else y (i - k) := (rfl)
+
+/-- The first `k` terms of `appendSeq x y` are the entries of `x`. -/
+lemma appendSeq_of_lt {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) {i : ℕ} (hi : i < k) :
+    appendSeq x y i = x ⟨i, hi⟩ := by
+  simp [appendSeq_def, hi]
+
+/-- The terms of `appendSeq x y` from index `k` on are those of `y`, shifted by `k`. -/
+lemma appendSeq_of_le {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) {i : ℕ} (hi : k ≤ i) :
+    appendSeq x y i = y (i - k) := by
+  simp [appendSeq_def, hi.not_gt]
+
+/-- The term `i : Fin k` of `appendSeq x y` is `x i`. -/
+@[simp]
+lemma appendSeq_val {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (i : Fin k) : appendSeq x y i = x i :=
+  appendSeq_of_lt x y i.isLt
+
+/-- The term `k + i` of `appendSeq x y` is `y i`. -/
+@[simp]
+lemma appendSeq_add {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (i : ℕ) :
+    appendSeq x y (k + i) = y i := by
+  rw [appendSeq_of_le x y (Nat.le_add_right k i), Nat.add_sub_cancel_left]
+
+/-- A sequence that starts with an empty tuple is the sequence it continues with. -/
+lemma appendSeq_left_nil {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (hk : k = 0) : appendSeq x y = y :=
+  funext fun i ↦ by rw [appendSeq_of_le x y (hk ▸ Nat.zero_le i), hk, Nat.sub_zero]
+
+/-- The first `k` terms of `appendSeq x y` are `x`. -/
+@[simp]
+lemma initSeg_appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) : initSeg k (appendSeq x y) = x :=
+  funext fun i ↦ by rw [initSeg_apply, appendSeq_val]
+
+/-- Continuing a tuple by a constant sequence is extending it by that constant. -/
+lemma appendSeq_const (x₀ : 𝓧) {k : ℕ} (x : Fin k → 𝓧) :
+    appendSeq x (fun _ ↦ x₀) = padSeq x₀ x := by
+  rw [appendSeq_def, padSeq_def]
+
+/-- A sequence that starts with a tuple and continues with a sequence is a measurable function of
+the pair. -/
+@[fun_prop]
+lemma measurable_appendSeq (k : ℕ) :
+    Measurable fun p : (Fin k → 𝓧) × (ℕ → 𝓧) ↦ appendSeq p.1 p.2 := by
+  refine Measurable.of_eval fun i ↦ ?_
+  by_cases hi : i < k
+  · simp only [appendSeq_of_lt _ _ hi]
+    fun_prop
+  · simp only [appendSeq_of_le _ _ (not_lt.1 hi)]
+    fun_prop
 
 /-- A measurable function of the first `n` terms of a sequence is a measurable function of the
 initial segment of length `n`. -/

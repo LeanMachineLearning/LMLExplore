@@ -42,6 +42,8 @@ occurs.
   from a time `t` on hits it at `t`.
 * `MeasureTheory.hittingAfter_indicator_setOf_le_apply`: a random time `τ` is the first time at
   which the indicators of the events `{τ ≤ i}` equal `1`.
+* `MeasureTheory.hittingAfter_mul_indicator_setOf_le_apply`: a random time `τ` is the first time
+  at which `c * 𝟙{τ ≤ i}` reaches a level `c ≠ 0`.
 * `MeasureTheory.hittingAfter_apply_congr`: two hitting times agree at `ω` when the two processes
   lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
@@ -145,6 +147,15 @@ theorem hittingAfter_indicator_setOf_le_apply [WellFoundedLT ι] {β : Type*} [Z
     hittingAfter (fun i : ι ↦ {ω | τ ω ≤ i}.indicator (1 : Ω → β)) {1} n ω = τ ω := by
   refine hittingAfter_apply_eq_of_forall_mem_iff hτ fun i _ ↦ ?_
   by_cases h : τ ω ≤ i <;> simp [h]
+
+/-- **A random time is the first time `c * 𝟙{τ ≤ i}` reaches `c`.** For `τ : Ω → WithTop ι` with
+`n ≤ τ ω` and a level `c ≠ 0`, the first time after `n` at which `c * 𝟙{τ ≤ i}` is at least `c` is
+`τ ω`. -/
+theorem hittingAfter_mul_indicator_setOf_le_apply [WellFoundedLT ι] {τ : Ω → WithTop ι}
+    {c : ℝ≥0∞} (hc : c ≠ 0) {n : ι} {ω : Ω} (hτ : (n : WithTop ι) ≤ τ ω) :
+    hittingAfter (fun (i : ι) ω ↦ c * {ω | τ ω ≤ i}.indicator 1 ω) (Set.Ici c) n ω = τ ω := by
+  refine hittingAfter_apply_eq_of_forall_mem_iff hτ fun i _ ↦ ?_
+  by_cases h : τ ω ≤ i <;> simp [h, hc]
 
 /-- **The events of an adapted sequence read at stopping times**, the form of [RRLK, Lemma 2] for
 one measure and the bounded stopping times. For a sequence of events `A n` adapted to a filtration

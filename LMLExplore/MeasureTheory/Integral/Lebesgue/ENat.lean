@@ -29,6 +29,8 @@ stopped.
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in `ℕ∞`
   that is infinite on a set of positive measure has infinite integral.
+* `MeasureTheory.mul_measure_univ_le_lintegral_toENNReal`: a lower bound `c * μ {f ≠ ⊤}` on the
+  integral of a function with values in `ℕ∞` gives the lower bound `c * μ univ`.
 -/
 
 public section
@@ -71,6 +73,19 @@ lemma lintegral_toENNReal_eq_top_of_measure_ne_zero (hf : AEMeasurable f μ)
     (h : μ {ω | f ω = ⊤} ≠ 0) : ∫⁻ ω, (f ω : ℝ≥0∞) ∂μ = ∞ :=
   lintegral_eq_top_of_measure_eq_top_ne_zero ((measurable_of_countable _).comp_aemeasurable hf)
     (by simpa using h)
+
+/-- If `c` times the measure of the set where an a.e.-measurable function with values in `ℕ∞` is
+finite is at most its integral, then `c` times the total mass is at most its integral. -/
+lemma mul_measure_univ_le_lintegral_toENNReal {c : ℝ≥0∞} (hf : AEMeasurable f μ)
+    (h : c * μ {ω | f ω ≠ ⊤} ≤ ∫⁻ ω, (f ω : ℝ≥0∞) ∂μ) : c * μ Set.univ ≤ ∫⁻ ω, (f ω : ℝ≥0∞) ∂μ := by
+  by_cases htop : μ {ω | f ω = ⊤} = 0
+  · -- `f` is finite almost everywhere, so the set where it is finite has full measure
+    have hfull : μ {ω | f ω ≠ ⊤} = μ Set.univ :=
+      measure_congr (ae_eq_univ.2 (by simpa [Set.compl_ofPred] using htop))
+    rwa [← hfull]
+  · -- `f` is infinite on a set of positive measure, so its integral is infinite
+    rw [lintegral_toENNReal_eq_top_of_measure_ne_zero hf htop]
+    exact le_top
 
 /-- An a.e.-measurable function with values in `ℕ∞` with finite integral, such as a random time
 with finite mean, is almost everywhere finite. -/
