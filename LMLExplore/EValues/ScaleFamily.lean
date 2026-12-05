@@ -9,6 +9,7 @@ public import LMLExplore.EValues.KLInf
 public import Mathlib.MeasureTheory.Group.Convolution
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.MeasureTheory.Group.Convolution
+import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.Probability.Distributions.Laplace
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.ChainRule
@@ -440,14 +441,10 @@ theorem eintegral_log_rnDeriv_snd_scaleAlt (π₀ : Measure M) [IsProbabilityMea
     ∫ᵉ x, ENNReal.log (Q.snd.rnDeriv π₀ x.2) ∂(scaleAlt Q t) = (klDiv Q.snd π₀ : EReal) := by
   have hr' : Measurable fun m ↦ ENNReal.log (Q.snd.rnDeriv π₀ m) :=
     (Measure.measurable_rnDeriv _ _).ennreal_log
-  have h_ae : (fun m ↦ (llr Q.snd π₀ m : EReal)) =ᵐ[Q.snd]
-      fun m ↦ ENNReal.log (Q.snd.rnDeriv π₀ m) := by
-    filter_upwards [Measure.rnDeriv_pos hac, hac.ae_le (Measure.rnDeriv_lt_top Q.snd π₀)]
-      with m h0 htop
-    rw [ENNReal.log_pos_real h0.ne' htop.ne, llr]
   have h := eintegral_map (μ := scaleAlt Q t) hr' measurable_snd
   rw [← Measure.snd, snd_scaleAlt] at h
-  rw [← h, coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp), eintegral_congr_ae h_ae]
+  rw [← h, coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp),
+    eintegral_congr_ae (coe_llr_ae_eq_log_rnDeriv hac)]
 
 /-- **The likelihood ratio of the direction is GROW.** If the log-radius has a first moment under
 `ν` and under `Q`, and `Q.snd ≪ π₀`, then `D = KL(Q.snd ‖ π₀)` is the largest worst-case expected

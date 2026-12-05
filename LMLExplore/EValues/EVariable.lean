@@ -46,8 +46,9 @@ e-variables are `ℝ≥0∞`-valued.
   (`ProbabilityTheory.quasiSure`), among measurable functions.
 * `ProbabilityTheory.IsExactEVar.integral_toReal_sub_one_eq_zero`: under a probability measure of
   the null, the gain `E - 1` of an exact e-variable has expectation `0`.
-* `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood ratio `Q.rnDeriv P` of a probability
-  measure `Q ≪ P` is an exact e-variable for `{P}`.
+* `ProbabilityTheory.isEVar_rnDeriv`, `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood
+  ratio `Q.rnDeriv P` is an e-variable for `{P}` when `Q` has mass at most one, and an exact
+  e-variable when `Q ≪ P` is a probability measure.
 * `ProbabilityTheory.isEVar_div_singleton`: on a countable space, the likelihood ratio
   `x ↦ Q {x} / P {x}` against a probability measure `P` that charges every point is an
   e-variable for `{P}`.
@@ -176,6 +177,13 @@ theorem IsExactEVar.integral_toReal_sub_one_eq_zero (hE : IsExactEVar E S) (hP :
     (integrable_const 1), integral_toReal hE.measurable.aemeasurable (ae_lt_top hE.measurable hfin),
     hE.lintegral_eq_one hP]
   simp
+
+/-- A likelihood ratio `Q.rnDeriv P` of a measure `Q` of mass at most one is an e-variable for the
+simple null `{P}`. -/
+theorem isEVar_rnDeriv {Q : Measure Ω} (hQ : Q Set.univ ≤ 1) : IsEVar (Q.rnDeriv P) {P} :=
+  ⟨Measure.measurable_rnDeriv Q P, fun _ h ↦ by
+    rw [Set.mem_singleton_iff.1 h]
+    exact Measure.lintegral_rnDeriv_le.trans hQ⟩
 
 /-- A likelihood ratio `Q.rnDeriv P` of a probability measure `Q ≪ P` is an exact e-variable for
 the simple null `{P}`. -/

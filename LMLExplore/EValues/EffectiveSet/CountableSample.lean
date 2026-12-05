@@ -24,7 +24,7 @@ effective null of the `n`-sample null `sampleNull S₁ n` is the set of the meas
 `Fin n → 𝓧` below a mixture of products of members of the pointwise closure: for some probability
 measure `π` on the measures of `𝓧` carried by the pointwise closure,
 `μ A ≤ ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂π` for every measurable `A`
-[EVR26, Note 43, Theorem 2]. The direction from mixtures to the effective null holds without
+[DS26, Theorem 4.14]. The direction from mixtures to the effective null holds without
 nonemptiness, for a mixing measure of mass at most one.
 
 * **Mixtures are in the effective null.** The products of a member `R` of the pointwise closure
@@ -49,7 +49,7 @@ nonemptiness, for a mixing measure of mass at most one.
   products of members of the pointwise closure, over a measure of mass at most one, is in the
   effective null of the sample null.
 * `ProbabilityTheory.mem_effectiveSet_sampleNull_iff_exists_le_lintegral_pi`: **the effective null
-  of a sample on a countable alphabet** [EVR26, Note 43, Theorem 2].
+  of a sample on a countable alphabet** [DS26, Theorem 4.14].
 
 ## Implementation notes
 
@@ -66,10 +66,8 @@ of mass at most one instead of probability measures.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
-  Theorem 2.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -84,11 +82,11 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [Countable 𝓧] [Measura
 
 /-! ### Mixtures of products of members of the pointwise closure -/
 
-/-- **The products of the pointwise closure are in the effective null** [EVR26, Note 43, proof of
-Theorem 2]. On a countable space with measurable singletons, for a null `S₁` of measures of mass
-at most one and a member `R` of the pointwise closure of `S₁`, the `n`-fold product of `R` is in
-the effective null of the `n`-sample null, for every `n`. -/
-theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+/-- **The products of the pointwise closure are in the effective null** [DS26, proof of Theorem
+4.14]. On a countable space with measurable singletons, for a null `S₁` of measures of mass at most
+one and a member `R` of the pointwise closure of `S₁`, the `n`-fold product of `R` is in the
+effective null of the `n`-sample null, for every `n`. -/ theorem
+pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     (hR : R ∈ pointwiseClosure S₁) :
     (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S₁ n) := by
   have : IsFiniteMeasure R := isFiniteMeasure_of_mem_pointwiseClosure hS₁ ENNReal.one_ne_top hR
@@ -104,7 +102,7 @@ theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P �
     hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
 
 /-- **Mixtures of products of the pointwise closure are in the effective null**, one direction of
-[EVR26, Note 43, Theorem 2]. On a countable space with measurable singletons, let `S₁` be a null
+[DS26, Theorem 4.14]. On a countable space with measurable singletons, let `S₁` be a null
 of measures of mass at most one and `π` a measure of mass at most one on the measures of `𝓧`,
 carried by the pointwise closure of `S₁`. A measure `μ` on `Fin n → 𝓧` with
 `μ A ≤ ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂π` for every measurable `A` is in the effective
@@ -217,7 +215,7 @@ private lemma isAESeqClosed_productMixtures (hS₁ : ∀ P ∈ S₁, P univ ≤ 
   exact ⟨ρl, hρl, fun y ↦ le_of_tendsto_of_tendsto'
     ((Measure.ae_count_iff.1 hfg y).comp hφ.tendsto_atTop) (hlim y) fun j ↦ hfρ (φ j) y⟩
 
-/-- **The effective null of a sample on a countable alphabet** [EVR26, Note 43, Theorem 2]. On a
+/-- **The effective null of a sample on a countable alphabet** [DS26, Theorem 4.14]. On a
 countable space with measurable singletons, let `S₁` be a nonempty null of measures of mass at
 most one. For every `n`, a measure `μ` on `Fin n → 𝓧` is in the effective null of the `n`-sample
 null exactly when, for some probability measure `π` on the measures of `𝓧` carried by the

@@ -53,7 +53,8 @@ increases with the argument: `x ↦ (exp x - 1 - x) / x ^ 2` is monotone on `[0,
 [BLM13, proof of Theorem 2.9], the one-step bound behind the inequalities of Bennett, Bernstein
 and Freedman. Tau Ceti's `Real.exp_le_one_add_add_sq_div_of_le`, which gives
 `exp x - 1 - x ≤ x ^ 2 / (2 (1 - x / 3))` for `0 ≤ x < 3`, turns these into Bernstein's form,
-which inverts in closed form at Chernoff's choice of parameter.
+which inverts in closed form at Chernoff's choice of parameter. Each term `y ^ n / n!` of the
+series also bounds the decay of the exponential: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
 
 By the convexity of the exponential, a sum of exponentials is at least its number of terms times
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
@@ -93,6 +94,7 @@ contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
   sub-gamma bound, `L ≤ t (√(2 v L) + b L / 3) - v (exp (t b) - 1 - t b) / b ^ 2` for some `t > 0`.
 * `Real.exp_neg_le_one_sub_add_sq`: `exp (-x) ≤ 1 - x + x ^ 2` for `x ≥ -1`.
+* `Real.exp_neg_le_factorial_div_pow`: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
 * `Real.prod_one_add_le_exp_tsum`: `∏ i ∈ s, (1 + f i) ≤ exp (∑' i, f i)` for summable `f ≥ 0`.
 * `Real.prod_one_sub_le_exp_neg_sum`: `∏ i ∈ s, (1 - x i) ≤ exp (-∑ i ∈ s, x i)` for `x ≤ 1`
   on `s`.
@@ -394,6 +396,12 @@ theorem exp_neg_le_one_sub_add_sq {x : ℝ} (hx : -1 ≤ x) : exp (-x) ≤ 1 - x
   simp only [one_mul, one_pow, div_one] at h
   have he : exp 1 - 1 - 1 ≤ 1 := by linarith [exp_one_lt_three]
   nlinarith [sq_nonneg x]
+
+/-- For `y > 0`, `exp (-y) ≤ n! / y ^ n`. -/
+theorem exp_neg_le_factorial_div_pow {y : ℝ} (hy : 0 < y) (n : ℕ) :
+    exp (-y) ≤ n.factorial / y ^ n := by
+  rw [exp_neg, ← inv_div]
+  exact inv_anti₀ (by positivity) (pow_div_factorial_le_exp y hy.le n)
 
 /-- **Jensen's inequality for the exponential** with uniform weights: a sum of exponentials is at
 least its number of terms times the exponential of the mean of the exponents. -/

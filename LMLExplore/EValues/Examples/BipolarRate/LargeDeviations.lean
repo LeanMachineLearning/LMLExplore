@@ -20,7 +20,7 @@ supremum of its exponents per observation over the block lengths and the basic n
 the bipolar rate
 (`ProbabilityTheory.iSup_liminf_log_inv_nbhdUpperProb_sampleNull_div_eq_bipolarRate`).
 
-The blocks cannot be replaced by single observations [EVR26, Note 19]. On the circle
+The blocks cannot be replaced by single observations [DS26, Theorem 4.19 (1)]. On the circle
 `UnitAddCircle`, at Lebesgue measure `volume`, and for `ε ≤ 1`, take the coset null of the
 mixtures `(1 - ε) U + ε volume`, with `U` the uniform law on a finite coset `x₀ + (1 / N) ℤ`.
 Every basic neighbourhood of `volume` contains a member of the null
@@ -46,9 +46,8 @@ circle.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -60,15 +59,15 @@ namespace ProbabilityTheory
 
 variable {ε : ℝ≥0∞}
 
-/-- **For the coset null, the upper probability of a basic neighbourhood tends to one** [EVR26,
-Note 19]. For `ε ≤ 1`, finitely many bounded measurable functions `g i` on the circle and
+/-- **For the coset null, the upper probability of a basic neighbourhood tends to one** [DS26,
+Theorem 4.19 (1)]. For `ε ≤ 1`, finitely many bounded measurable functions `g i` on the circle and
 `δ > 0`, the upper probability, under the null of the mixtures `(1 - ε) U + ε volume` with `U`
 uniform on a finite coset `x₀ + (1 / N) ℤ`, that the empirical averages of the `g i` over `m`
 observations are within `δ` of their integrals under Lebesgue measure tends to one, although the
 bipolar rate of the null at Lebesgue measure is `log (1 / ε)`
 (`ProbabilityTheory.bipolarRate_coset_mixtures`), positive for `ε < 1`
-(`ProbabilityTheory.bipolarRate_coset_mixtures_pos`). -/
-theorem tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one (hε : ε ≤ 1) {k : ℕ}
+(`ProbabilityTheory.bipolarRate_coset_mixtures_pos`). -/ theorem
+tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one (hε : ε ≤ 1) {k : ℕ}
     {g : Fin k → UnitAddCircle → ℝ} (hg : ∀ i, Measurable (g i))
     (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C) {δ : ℝ} (hδ : 0 < δ) :
     Tendsto (nbhdUpperProb {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples

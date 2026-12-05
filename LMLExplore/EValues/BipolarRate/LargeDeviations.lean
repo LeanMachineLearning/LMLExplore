@@ -47,8 +47,9 @@ The exponent of the empirical measure of single observations can be smaller than
 member of the null lies in a smaller neighbourhood of `Q`, then `π m` tends to one
 (`ProbabilityTheory.tendsto_nbhdUpperProb_atTop_nhds_one`). The members of the null of the mixtures
 `(1 - ε) U + ε volume` on the circle, with `U` uniform on a finite coset, meet every basic
-neighbourhood of Lebesgue measure [EVR26, Note 19], which is not proved here, while its bipolar
-rate is `log (1 / ε)` (`ProbabilityTheory.bipolarRate_coset_mixtures`), positive for `ε < 1`.
+neighbourhood of Lebesgue measure [DS26, Theorem 4.19 (1)], which is not proved here, while its
+bipolar rate is `log (1 / ε)` (`ProbabilityTheory.bipolarRate_coset_mixtures`), positive for
+`ε < 1`.
 
 ## Main definitions
 
@@ -93,6 +94,8 @@ envelope.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.

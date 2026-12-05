@@ -68,6 +68,7 @@ KINDS = {
     "algorithm": "algorithm", "section": "section", "chapter": "chapter", "note": "note",
     "appendix": "appendix", "equation": "equation", "fact": "fact", "claim": "claim",
     "assumption": "assumption", "problem": "problem", "table": "table", "figure": "figure",
+    "counterexample": "counterexample",
 }
 PLURALS = {"corollaries": "corollary", "appendices": "appendix"}
 #: Places in a work rather than results: cited by the roadmaps, they count in no coverage.
@@ -178,8 +179,8 @@ def label(kind: str, number: str) -> str:
 
 #: The order of the kinds of results on the page.
 KIND_ORDER = ["definition", "theorem", "proposition", "lemma", "corollary", "fact", "claim", "assumption",
-              "algorithm", "example", "exercise", "problem", "remark", "note", "table", "figure", "section",
-              "chapter", "appendix", "equation"]
+              "algorithm", "example", "counterexample", "exercise", "problem", "remark", "note", "table",
+              "figure", "section", "chapter", "appendix", "equation"]
 
 
 def sort_key(lab: str) -> tuple:

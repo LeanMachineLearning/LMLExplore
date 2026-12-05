@@ -28,7 +28,7 @@ Let now `𝓧` be pseudo-metrizable, with its Borel σ-algebra. If the instances
 compact set `K` of `α → ProbabilityMeasure 𝓧`, then `Ψ_x` is lower semicontinuous, and `Ψ_x(μ)` is
 positive when every instance of `K` differs from `μ` at a source of positive weight. If they lie in
 `K` and `Ψ_x(μ)` is the same for `Λ` and for `K`, then still `Ψ^G_x(μ) = Ψ_x(μ)`
-[EVR26, Note 55, Corollary 9]. So if `Ψ_w(μ)` is the same for `Λ` and for `K` at every probability
+[DS26, Corollary 6.19]. So if `Ψ_w(μ)` is the same for `Λ` and for `K` at every probability
 vector `w`, then the growth of the designs proportional to `x`
 (`ProbabilityTheory.designGrowth`) is `D(x) = Ψ_x(μ)` for every `x`, and the rate of the designs
 (`ProbabilityTheory.designRate`) is `D* = ⨆ w ∈ Δ, Ψ_w(μ)`.
@@ -61,10 +61,8 @@ separability.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 9.
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 -/
 
 public section
@@ -176,7 +174,7 @@ theorem weightedKLInf_pos_of_isCompact (hK : IsCompact K) {x : α → ℝ≥0}
     (f := fun a ↦ (x a : ℝ≥0∞) * klDiv (μ a : Measure 𝓧) (ν a : Measure 𝓧))
     (fun _ _ ↦ zero_le) (Finset.mem_univ a))
 
-/-- **`Ψ^G_x = Ψ_x` for instances in a weakly compact set** [EVR26, Note 55, Corollary 9]. On a
+/-- **`Ψ^G_x = Ψ_x` for instances in a weakly compact set** [DS26, Corollary 6.19]. On a
 pseudo-metrizable space with its Borel σ-algebra, take as test functions of every source bounded
 continuous functions `g i` whose integrals induce the topology of convergence in distribution. Let
 the instances of `Λ` lie in a compact set `K` of `α → ProbabilityMeasure 𝓧`, and at the instance
@@ -193,12 +191,12 @@ theorem testEnvelope_eq_weightedKLInf_of_isCompact {ι : Type*} {g : ι → 𝓧
     (lowerSemicontinuous_weightedKLInf_of_isCompact hK x μ)]
   exact testEnvelope_anti hΛK
 
-/-- **The growth of the designs against instances in a weakly compact set** [EVR26, Note 55,
-Corollary 9]. On a pseudo-metrizable space with its Borel σ-algebra, let the instances of `Λ` lie
-in a compact set `K` of `α → ProbabilityMeasure 𝓧`, and at the instance `μ` of probability
-measures let `Ψ_w(μ)` be the same for `K` and for `Λ` at every probability vector `w`. Then the
-growth of the designs proportional to `x` is `Ψ_x(μ)` for every `x`. -/
-theorem designGrowth_eq_weightedKLInf_of_isCompact (hK : IsCompact K)
+/-- **The growth of the designs against instances in a weakly compact set** [DS26, Corollary 6.19].
+On a pseudo-metrizable space with its Borel σ-algebra, let the instances of `Λ` lie in a compact set
+`K` of `α → ProbabilityMeasure 𝓧`, and at the instance `μ` of probability measures let `Ψ_w(μ)` be
+the same for `K` and for `Λ` at every probability vector `w`. Then the growth of the designs
+proportional to `x` is `Ψ_x(μ)` for every `x`. -/ theorem designGrowth_eq_weightedKLInf_of_isCompact
+(hK : IsCompact K)
     (hΛK : Λ ⊆ (fun ν a ↦ (ν a : Measure 𝓧)) '' K)
     (hw : ∀ w ∈ LMLExplore.simplex α,
       weightedKLInf μ ((fun ν a ↦ (ν a : Measure 𝓧)) '' K) (fun a ↦ (w a).toNNReal) =
@@ -219,12 +217,11 @@ theorem designGrowth_eq_weightedKLInf_of_isCompact (hK : IsCompact K)
     obtain ⟨w, hw_mem, t, ht, rfl⟩ := LMLExplore.exists_mem_simplex_eq_smul_toNNReal hx0
     rw [weightedKLInf_smul ht, weightedKLInf_smul ht, hw w hw_mem]
 
-/-- **The rate of the designs against instances in a weakly compact set** [EVR26, Note 55,
-Corollary 9]. On a pseudo-metrizable space with its Borel σ-algebra, let the instances of `Λ` lie
-in a compact set `K` of `α → ProbabilityMeasure 𝓧`, and at the instance `μ` of probability
-measures let `Ψ_w(μ)` be the same for `K` and for `Λ` at every probability vector `w` with
-rational coordinates. Then `D* = ⨆ w ∈ Δ, Ψ_w(μ)`. -/
-theorem designRate_eq_iSup_weightedKLInf_of_isCompact (hK : IsCompact K)
+/-- **The rate of the designs against instances in a weakly compact set** [DS26, Corollary 6.19]. On
+a pseudo-metrizable space with its Borel σ-algebra, let the instances of `Λ` lie in a compact set
+`K` of `α → ProbabilityMeasure 𝓧`, and at the instance `μ` of probability measures let `Ψ_w(μ)` be
+the same for `K` and for `Λ` at every probability vector `w` with rational coordinates. Then
+`D* = ⨆ w ∈ Δ, Ψ_w(μ)`. -/ theorem designRate_eq_iSup_weightedKLInf_of_isCompact (hK : IsCompact K)
     (hΛK : Λ ⊆ (fun ν a ↦ (ν a : Measure 𝓧)) '' K)
     (hw : ∀ w ∈ LMLExplore.simplex α, (∀ a, w a ∈ Set.range ((↑) : ℚ → ℝ)) →
       weightedKLInf μ ((fun ν a ↦ (ν a : Measure 𝓧)) '' K) (fun a ↦ (w a).toNNReal) =

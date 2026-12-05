@@ -76,6 +76,8 @@ formalizes [EVR26, Note 01], rewritten on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [WSJ26] I. Waudby-Smith, R. Sandoval and M. I. Jordan, *Instance-log-optimality of
   portfolio-based e-processes and their sequential hypothesis tests*, arXiv:2504.02818v2.
@@ -770,7 +772,7 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
 /-- **No sequence of `n`-sample e-variables grows faster than the bipolar rate, almost surely.**
 For every sequence of `n`-sample e-variables `M n` for the i.i.d. laws of the members of `S₁`,
 almost surely under the i.i.d. law of `Q₁`, `M n` evaluated at the first `n` observations has
-`limsup (1/n) log (M n) ≤ bipolarRate Q₁ S₁` [EVR26, Note 01]. -/
+`limsup (1/n) log (M n) ≤ bipolarRate Q₁ S₁` [DS26, Theorem 3.6]. -/
 theorem ae_limsup_log_div_le_bipolarRate (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞}
     (hM : ∀ n, IsEVar (M n) (sampleNull S₁ n)) :

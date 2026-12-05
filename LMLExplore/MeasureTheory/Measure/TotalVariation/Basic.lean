@@ -71,6 +71,10 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
 * `MeasureTheory.tvDist_eq_measureReal_univ_add_sub_two_mul_sum_min`,
   `MeasureTheory.tvDist_div_two_eq_one_sub_sum_min`: on a finite type, the overlap form
   `tvDist μ ν = μ univ + ν univ - 2 * ∑ x, min (μ {x}) (ν {x})`;
+  `MeasureTheory.etvDist_le_sum_enorm_add_measure_compl`,
+  `MeasureTheory.tvDist_le_sum_abs_add_measureReal_compl`: on a countable type, the bound of
+  `etvDist μ ν` and `tvDist μ ν` by the masses of the points of a finite set `s` and of its
+  complement;
   `MeasureTheory.tendsto_tvDist_of_tendsto_measureReal_singleton`: on a finite type, convergence
   of the masses of all points implies convergence in total variation.
 * `MeasureTheory.tvDist_add_smul_add_smul`: `tvDist (ξ + t • μ) (ξ + t • ν) = t * tvDist μ ν`.
@@ -375,6 +379,45 @@ theorem tvDist_div_two_eq_one_sub_sum_min [Fintype 𝓧] [MeasurableSingletonCla
     tvDist μ ν / 2 = 1 - ∑ x, min (μ.real {x}) (ν.real {x}) := by
   rw [tvDist_eq_measureReal_univ_add_sub_two_mul_sum_min, probReal_univ, probReal_univ]
   ring
+
+/-- **Extended total variation on a countable space, split along a finite set**: for finite
+measures `μ` and `ν` on a countable space with measurable singletons and a finite set `s`,
+`etvDist μ ν` is at most `∑ x ∈ s, ‖μ {x} - ν {x}‖ₑ` plus the masses of the complement of `s` under
+`μ` and `ν`. -/
+theorem etvDist_le_sum_enorm_add_measure_compl [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν] (s : Finset 𝓧) :
+    etvDist μ ν ≤ ∑ x ∈ s, ‖μ.real {x} - ν.real {x}‖ₑ + μ (s : Set 𝓧)ᶜ + ν (s : Set 𝓧)ᶜ := by
+  -- `etvDist μ ν` is a sum over the points, split along `s`
+  have hsum : ∑' x, (s : Set 𝓧).indicator (fun x ↦ ‖μ.real {x} - ν.real {x}‖ₑ) x =
+      ∑ x ∈ s, ‖μ.real {x} - ν.real {x}‖ₑ := by
+    rw [tsum_eq_sum (s := s) fun x hx ↦ by simp [hx]]
+    exact Finset.sum_congr rfl fun x hx ↦ by simp [hx]
+  rw [etvDist_eq_tsum_enorm_singleton, ← hsum,
+    ← Measure.tsum_indicator_apply_singleton μ _ s.measurableSet.compl,
+    ← Measure.tsum_indicator_apply_singleton ν _ s.measurableSet.compl, ← tsum_add,
+    ← tsum_add]
+  refine tsum_le_tsum fun x ↦ ?_
+  by_cases hx : x ∈ (s : Set 𝓧)
+  · simp [hx]
+  · rw [indicator_of_notMem hx, indicator_of_mem (mem_compl hx),
+      indicator_of_mem (mem_compl hx), zero_add]
+    calc ‖μ.real {x} - ν.real {x}‖ₑ ≤ ‖μ.real {x}‖ₑ + ‖ν.real {x}‖ₑ := eNorm_sub_le
+      _ = μ {x} + ν {x} := by
+        rw [Real.eNorm_eq_ofReal measureReal_nonneg, Real.eNorm_eq_ofReal measureReal_nonneg,
+          ofReal_measureReal, ofReal_measureReal]
+
+/-- **Total variation on a countable space, split along a finite set**: for finite measures `μ`
+and `ν` on a countable space with measurable singletons and a finite set `s`, `tvDist μ ν` is at
+most `∑ x ∈ s, |μ {x} - ν {x}|` plus the masses of the complement of `s` under `μ` and `ν`. -/
+theorem tvDist_le_sum_abs_add_measureReal_compl [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν] (s : Finset 𝓧) :
+    tvDist μ ν ≤ ∑ x ∈ s, |μ.real {x} - ν.real {x}| + μ.real (s : Set 𝓧)ᶜ +
+      ν.real (s : Set 𝓧)ᶜ := by
+  have hS : ∑ x ∈ s, ‖μ.real {x} - ν.real {x}‖ₑ ≠ ∞ :=
+    ENNReal.sum_ne_top.2 fun _ _ ↦ eNorm_ne_top
+  rw [tvDist]
+  simpa [ENNReal.toReal_add, ENNReal.toReal_sum, hS, measureReal_def] using
+    ENNReal.toReal_mono (by simp [hS]) (etvDist_le_sum_enorm_add_measure_compl (μ := μ) (ν := ν) s)
 
 /-- **Convergence in total variation on a finite type**: on a finite type with measurable
 singletons, finite measures `ρ i` converge to the finite measure `ν` in total variation along a

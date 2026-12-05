@@ -87,6 +87,8 @@ statements, and states the comparison of the two nulls as a list of equalities f
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -103,8 +105,8 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ε : ℝ≥0∞}
 
 /-! ### The finite-support null -/
 
-/-- **The neighbourhood envelope of the finite-support null is zero** [EVR26, Note 19]: for every
-probability measure `Q` on a measurable space with measurable singletons and `ε ≤ 1`, the
+/-- **The neighbourhood envelope of the finite-support null is zero** [DS26, Counterexample 4.20]:
+for every probability measure `Q` on a measurable space with measurable singletons and `ε ≤ 1`, the
 neighbourhood envelope at `Q` of the smallest relative entropy to the null of the mixtures
 `(1 - ε) F + ε Q`, with `F` carried by a finite set, is `0`. -/
 theorem tauEnvelope_klInf_finitelySupported_mixtures_eq_zero [MeasurableSingletonClass 𝓧]
@@ -206,9 +208,9 @@ private lemma tendsto_sub_log_mul_exp_add {e : ℝ} (he : 0 < e) (he1 : e ≤ 1)
     simpa using (Real.tendsto_exp_neg_atTop_nhds_zero.const_mul (1 - e)).const_add e
   exact ((Real.continuousAt_log he.ne').tendsto.comp h1).neg
 
-/-- **The sequential envelope of the finite-support null is `log (1 / ε)`** [EVR26, Note 19].
-For a probability measure `Q` without atoms on a measurable space with measurable singletons and
-`ε ≤ 1`, the sequential envelope at `Q` of the smallest relative entropy to the null of the
+/-- **The sequential envelope of the finite-support null is `log (1 / ε)`** [DS26, Counterexample
+4.20]. For a probability measure `Q` without atoms on a measurable space with measurable singletons
+and `ε ≤ 1`, the sequential envelope at `Q` of the smallest relative entropy to the null of the
 mixtures `(1 - ε) F + ε Q`, with `F` carried by a finite set, is `log (1 / ε)`, the smallest
 relative entropy itself (`ProbabilityTheory.klInf_finitelySupported_mixtures`): it is lower
 semicontinuous at `Q` in the sequential sense, while the bipolar rate is `0`
@@ -282,7 +284,7 @@ private lemma coset_mixtures_subset_finitelySupported_mixtures (ε : ℝ≥0∞)
   exact ⟨_, isProbabilityMeasure_uniformOn hfin ⟨x₀, by simp⟩,
     ⟨_, hfin, (uniformOn_eq_zero_iff hfin).2 (Set.inter_compl_self _)⟩, rfl⟩
 
-/-- **Every basic neighbourhood of Lebesgue measure meets the coset null** [EVR26, Note 19]. For
+/-- **Every basic neighbourhood of Lebesgue measure meets the coset null** [DS26, Theorem 4.19]. For
 `ε ≤ 1`, finitely many bounded measurable functions `g i` on the circle and `δ > 0`, some mixture
 `P = (1 - ε) U + ε volume`, with `U` uniform on a finite coset `x₀ + (1 / N) ℤ`, has
 `|∫ g i ∂P - ∫ g i ∂volume| ≤ δ` for every `i`. -/
@@ -349,7 +351,7 @@ theorem exists_coset_mixture_forall_abs_integral_sub_le (hε : ε ≤ 1) {k : �
   have := abs_sub_le (∫ x, h i x ∂U) (∫ x, h i x) (∫ x, g i x)
   linarith [h2 i]
 
-/-- **The neighbourhood envelope of the coset null is zero** [EVR26, Note 19]: the smallest
+/-- **The neighbourhood envelope of the coset null is zero** [DS26, Theorem 4.19]: the smallest
 relative entropy to the coset null is not lower semicontinuous at Lebesgue measure in the
 neighbourhood sense for `ε < 1`, although the bipolar rate equals it
 (`ProbabilityTheory.bipolarRate_coset_mixtures`, `ProbabilityTheory.klInf_coset_mixtures`). -/
@@ -361,7 +363,7 @@ theorem tauEnvelope_klInf_coset_mixtures_eq_zero (hε : ε ≤ 1) :
     (fun _ hP ↦ isProbabilityMeasure_of_mem_coset_mixtures hε hP)
     fun _ _ hg hgb _ hδ ↦ exists_coset_mixture_forall_abs_integral_sub_le hε hg hgb hδ
 
-/-- **The sequential envelope of the coset null is `log (1 / ε)`** [EVR26, Note 19]: the
+/-- **The sequential envelope of the coset null is `log (1 / ε)`** [DS26, Theorem 4.19]: the
 smallest relative entropy to the coset null is lower semicontinuous at Lebesgue measure in the
 sequential sense. -/
 theorem seqTauEnvelope_klInf_coset_mixtures (hε : ε ≤ 1) :
@@ -375,8 +377,8 @@ theorem seqTauEnvelope_klInf_coset_mixtures (hε : ε ≤ 1) :
 
 /-! ### The rate is not a function of the single-letter envelopes -/
 
-/-- **No single-letter formula for the bipolar rate** [EVR26, Note 19]. On the circle, the bipolar
-rate at Lebesgue measure of a null of probability measures is not a function of the largest
+/-- **No single-letter formula for the bipolar rate** [DS26, Corollary 4.21]. On the circle, the
+bipolar rate at Lebesgue measure of a null of probability measures is not a function of the largest
 e-power `a 1`, of the neighbourhood and sequential envelopes of the smallest relative entropy and
 of the smallest relative entropy itself. For `ε < 1`, the coset null and the finite-support null
 have the same `a 1` (zero), the same envelopes (`0` and `log (1 / ε)`) and the same smallest
