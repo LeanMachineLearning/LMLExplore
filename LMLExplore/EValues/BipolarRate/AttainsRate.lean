@@ -144,7 +144,8 @@ is the time mixture.
 [Ram26, Corollary 3.26] states the last condition of
 `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae` with a countable family of
 bets recovering the rate, which `ProbabilityTheory.exists_attainsBipolarRate_tfae` shows
-equivalent to attaining the bipolar rate. That theorem is adapted from
+equivalent to attaining the bipolar rate.
+`ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae` and its proof are adapted from
 `Ramdas2026Complete/Ram2026/Corollary3_26.lean` (commit `14042ee`) in the paper project
 `RemyDegenne/Ramdas2026Complete`, rewritten on the API of this file.
 
