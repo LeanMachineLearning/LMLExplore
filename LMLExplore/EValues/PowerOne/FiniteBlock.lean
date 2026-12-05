@@ -59,6 +59,10 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
 
 ## Main statements
 
+* `ProbabilityTheory.isEVar_exp_log_one_add_div`,
+  `ProbabilityTheory.integral_div_sub_sq_le_integral_log_one_add_div`: for `2 C ≤ c`, the bet
+  `1 + h / c` of a measurable score `h` bounded by `C` is an e-variable for the sample null, and
+  its logarithm has mean at least `μ / c - (C / c) ^ 2` under `Q ^ n`, where `h` has mean `μ`.
 * `ProbabilityTheory.exists_isEProcess_tendsto_top_of_scores`: one e-process tends to `∞` under
   every alternative under which one of countably many scores has a positive mean [Ram26, proof of
   Theorem 3.1, (vi) ⇒ (iii)].
@@ -105,51 +109,82 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 
 section Score
 
-variable {n : ℕ} {h : (Fin n → 𝓧) → ℝ} {C : ℝ}
+variable {n : ℕ} {h : (Fin n → 𝓧) → ℝ} {C c : ℝ}
 
-/-- The ratio `h / (2 C (k + 1))` of a score bounded by `C > 0` is at most `1/2` in absolute
+/-- For `2 C ≤ c`, the ratio `h / c` of a score bounded by `C` is at most `1/2` in absolute
 value. -/
-private lemma abs_div_le_half (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C) (k : ℕ) (x : Fin n → 𝓧) :
-    |h x / (2 * C * (k + 1))| ≤ 1 / 2 := by
-  rw [abs_div, abs_of_pos (by positivity : 0 < 2 * C * ((k : ℝ) + 1)),
-    div_le_iff₀ (by positivity)]
-  have : C ≤ C * (k + 1) := le_mul_of_one_le_right hC.le (by linarith [k.cast_nonneg (α := ℝ)])
+private lemma abs_div_le_half (hc : 0 < c) (hCc : 2 * C ≤ c) (hhC : ∀ x, |h x| ≤ C)
+    (x : Fin n → 𝓧) : |h x / c| ≤ 1 / 2 := by
+  rw [abs_div, abs_of_pos hc, div_le_iff₀ hc]
   linarith [hhC x]
 
-/-- The bet `log (1 + h / (2 C (k + 1)))` of a score bounded by `C > 0` is at most `log 2` in
+/-- For `2 C ≤ c`, the bet `log (1 + h / c)` of a score bounded by `C` is at most `log 2` in
 absolute value. -/
-private lemma abs_log_one_add_div_le (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C) (k : ℕ)
-    (x : Fin n → 𝓧) : |Real.log (1 + h x / (2 * C * (k + 1)))| ≤ Real.log 2 := by
-  have hu := abs_le.1 (abs_div_le_half hC hhC k x)
+theorem abs_log_one_add_div_le (hc : 0 < c) (hCc : 2 * C ≤ c) (hhC : ∀ x, |h x| ≤ C)
+    (x : Fin n → 𝓧) : |Real.log (1 + h x / c)| ≤ Real.log 2 := by
+  have hu := abs_le.1 (abs_div_le_half hc hCc hhC x)
   refine abs_le.2 ⟨?_, Real.log_le_log (by linarith) (by linarith)⟩
   rw [← Real.log_inv, ← one_div]
   exact Real.log_le_log (by norm_num) (by linarith)
 
-/-- The bet `1 + h / (2 C (k + 1))` of a score `h` bounded by `C > 0`, with nonpositive means under
-the null, is an e-variable for the `n`-sample null. -/
-private lemma isEVar_exp_log_one_add_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (hh : Measurable h) (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C)
-    (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0) (k : ℕ) :
-    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (Real.log (1 + h x / (2 * C * (k + 1))))))
-      (sampleNull S₁ n) where
+/-- For `2 C ≤ c`, the bet `1 + h / c` of a measurable score `h` bounded by `C`, with nonpositive
+means under the null, is an e-variable for the `n`-sample null. -/
+theorem isEVar_exp_log_one_add_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hh : Measurable h) (hc : 0 < c) (hCc : 2 * C ≤ c) (hhC : ∀ x, |h x| ≤ C)
+    (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0) :
+    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (Real.log (1 + h x / c)))) (sampleNull S₁ n) where
   measurable := by fun_prop
   lintegral_le_one := forall_mem_sampleNull.2 fun P hP ↦ by
     have := hS₁ P hP
-    have hpos (x : Fin n → 𝓧) : 0 < 1 + h x / (2 * C * (k + 1)) := by
-      linarith [(abs_le.1 (abs_div_le_half hC hhC k x)).1]
+    have hpos (x : Fin n → 𝓧) : 0 < 1 + h x / c := by
+      linarith [(abs_le.1 (abs_div_le_half hc hCc hhC x)).1]
     simp_rw [Real.exp_log (hpos _)]
     have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ P) :=
       Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
-    have hint : Integrable (fun x ↦ 1 + h x / (2 * C * (k + 1))) (Measure.pi fun _ : Fin n ↦ P) :=
+    have hint : Integrable (fun x ↦ 1 + h x / c) (Measure.pi fun _ : Fin n ↦ P) :=
       (integrable_const 1).add (hhint.div_const _)
     rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun x ↦ (hpos x).le),
       ← ENNReal.ofReal_one]
     refine ENNReal.ofReal_le_ofReal ?_
     rw [integral_add (integrable_const _) (hhint.div_const _), integral_const, probReal_univ,
       one_smul, integral_div]
-    have : (∫ x, h x ∂Measure.pi fun _ : Fin n ↦ P) / (2 * C * (k + 1)) ≤ 0 :=
-      div_nonpos_of_nonpos_of_nonneg (hnull P hP) (by positivity)
+    have : (∫ x, h x ∂Measure.pi fun _ : Fin n ↦ P) / c ≤ 0 :=
+      div_nonpos_of_nonpos_of_nonneg (hnull P hP) hc.le
     linarith
+
+/-- For `2 C ≤ c`, the bet `log (1 + h / c)` of a measurable score `h` bounded by `C` has mean at
+least `μ / c - (C / c) ^ 2` under `Q ^ n`, where `μ` is the mean of `h` under `Q ^ n`. -/
+theorem integral_div_sub_sq_le_integral_log_one_add_div (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] (hh : Measurable h) (hc : 0 < c) (hCc : 2 * C ≤ c)
+    (hhC : ∀ x, |h x| ≤ C) :
+    (∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)) / c - (C / c) ^ 2 ≤
+      ∫ x, Real.log (1 + h x / c) ∂Measure.pi (fun _ : Fin n ↦ Q) := by
+  have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ Q) :=
+    Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
+  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
+  have hpt (x : Fin n → 𝓧) : h x / c - (C / c) ^ 2 ≤ Real.log (1 + h x / c) := by
+    have hu := abs_le.1 (abs_div_le_half hc hCc hhC x)
+    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [hu.1]))
+    have : (h x / c) ^ 2 ≤ (C / c) ^ 2 := by
+      rw [div_pow, div_pow]
+      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 (hhC x)).1 (abs_le.1 (hhC x)).2)
+        (by positivity)
+    linarith
+  have hlint : Integrable (fun x ↦ Real.log (1 + h x / c)) (Measure.pi fun _ : Fin n ↦ Q) :=
+    Integrable.of_bound
+      (Real.measurable_log.comp (measurable_const.add (hh.div_const c))).aestronglyMeasurable
+      (Real.log 2) (ae_of_all _ fun x ↦ by
+      rw [Real.norm_eq_abs]
+      exact abs_log_one_add_div_le hc hCc hhC x)
+  refine le_of_eq_of_le ?_ (integral_mono (f := fun x ↦ h x / c - (C / c) ^ 2)
+    ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
+  rw [integral_sub (hhint.div_const c) (integrable_const _), integral_const, probReal_univ,
+    one_smul, integral_div]
+
+/-- The scales `2 C (k + 1)` of a bound `C > 0` are positive and at least `2 C`. -/
+private lemma pos_and_two_mul_le_two_mul_mul_add_one (hC : 0 < C) (k : ℕ) :
+    0 < 2 * C * (k + 1) ∧ 2 * C ≤ 2 * C * (k + 1) :=
+  ⟨by positivity, le_mul_of_one_le_right (by positivity) (by linarith [k.cast_nonneg (α := ℝ)])⟩
 
 /-- If a score `h` bounded by `C > 0` has a positive mean under `Q ^ n`, so has the bet
 `log (1 + h / (2 C (k + 1)))` for some `k`. -/
@@ -162,28 +197,8 @@ private lemma exists_integral_log_one_add_div_pos (Q : Measure 𝓧) [IsProbabil
   obtain ⟨k, hk⟩ := exists_nat_gt (C / μ)
   refine ⟨k, ?_⟩
   set c := 2 * C * ((k : ℝ) + 1)
-  have hc : 0 < c := by positivity
-  have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
-  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
-  have hpt (x : Fin n → 𝓧) : h x / c - (C / c) ^ 2 ≤ Real.log (1 + h x / c) := by
-    have hu := abs_le.1 (abs_div_le_half hC hhC k x)
-    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [hu.1]))
-    have : (h x / c) ^ 2 ≤ (C / c) ^ 2 := by
-      rw [div_pow, div_pow]
-      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 (hhC x)).1 (abs_le.1 (hhC x)).2)
-        (by positivity)
-    linarith
-  have hlint : Integrable (fun x ↦ Real.log (1 + h x / c)) (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound
-      (Real.measurable_log.comp (measurable_const.add (hh.div_const c))).aestronglyMeasurable
-      (Real.log 2) (ae_of_all _ fun x ↦ by
-      rw [Real.norm_eq_abs]
-      exact abs_log_one_add_div_le hC hhC k x)
-  refine lt_of_lt_of_le ?_ (integral_mono (f := fun x ↦ h x / c - (C / c) ^ 2)
-    ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
-  rw [integral_sub (hhint.div_const c) (integrable_const _), integral_const, probReal_univ,
-    one_smul, integral_div]
+  obtain ⟨hc, hCc⟩ := pos_and_two_mul_le_two_mul_mul_add_one hC k
+  refine lt_of_lt_of_le ?_ (integral_div_sub_sq_le_integral_log_one_add_div Q hh hc hCc hhC)
   -- `μ / c - C ^ 2 / c ^ 2 = (μ - C / (2 (k + 1))) / c > 0`
   have hCk : C / ((k : ℝ) + 1) < μ := by
     rw [div_lt_iff₀ (by positivity)]
@@ -231,12 +246,14 @@ private lemma exists_bets_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
       fun m R _ ↦
         integral_pi_comp_embedding (fun _ ↦ R) Fin.castSuccEmb (hh m).aestronglyMeasurable⟩
   -- Step 2: the index `i` codes the score `(Nat.unpair i).1` and the scale `(Nat.unpair i).2`
+  have hc (i : ℕ) :=
+    pos_and_two_mul_le_two_mul_mul_add_one (hC'pos (Nat.unpair i).1) (Nat.unpair i).2
   refine ⟨fun i ↦ N' (Nat.unpair i).1 + 1, fun i x ↦ Real.log (1 + h' (Nat.unpair i).1 x /
       (2 * C' (Nat.unpair i).1 * ((Nat.unpair i).2 + 1))), fun i ↦ Nat.le_add_left 1 _,
     fun i ↦ by have := hh' (Nat.unpair i).1; fun_prop,
-    fun i x ↦ abs_log_one_add_div_le (hC'pos _) (hC' _) _ x,
-    fun i ↦ isEVar_exp_log_one_add_div hS₁ (hh' _) (hC'pos _) (hC' _)
-      (fun P hP ↦ by have := hS₁ P hP; rw [hint]; exact hnull _ P hP) _, ?_⟩
+    fun i x ↦ abs_log_one_add_div_le (hc i).1 (hc i).2 (hC' _) x,
+    fun i ↦ isEVar_exp_log_one_add_div hS₁ (hh' _) (hc i).1 (hc i).2 (hC' _)
+      (fun P hP ↦ by have := hS₁ P hP; rw [hint]; exact hnull _ P hP), ?_⟩
   intro Q _ m hm
   obtain ⟨k, hk⟩ := exists_integral_log_one_add_div_pos Q (hh' m) (hC'pos m) (hC' m)
     (by rwa [hint])
