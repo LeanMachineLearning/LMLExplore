@@ -10,8 +10,8 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecificLimits.Basic
-import LMLExplore.EValues.BipolarRate.AttainsRate
-import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.EValues.BipolarRate.FamilyBet
+import LMLExplore.MeasureTheory.Integral.Pi
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -81,9 +81,9 @@ interleaves the blocks of the bets on the times `∑ i, ⌊k / (2 ^ i N i)⌋ N 
 bets of the family on blocks of the growing lengths `2 j + 1` is simpler, and Borel–Cantelli
 replaces the strong law of large numbers.
 
-The statements and proofs are adapted from `ForLMLExplore/EValues/PowerOne/FiniteBlock.lean` and
-`Ram2026/Theorem3_1.lean` (commit `0297fce`) in the paper project
-`RemyDegenne/Ramdas2026Complete`.
+The statements and proofs are adapted from `ForLMLExplore/EValues/PowerOne/FiniteBlock.lean`,
+`ForLMLExplore/EValues/BipolarRate/FamilyBet.lean` and `Ram2026/Theorem3_1.lean`
+(commit `0297fce`) in the paper project `RemyDegenne/Ramdas2026Complete`.
 
 ## References
 
@@ -413,11 +413,10 @@ theorem ae_tendsto_sqBlockProd_top (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     exact tsum_comp_le_tsum_of_injective (f := fun j ↦ 2 * j + 1)
       (fun a b hab ↦ by simp only at hab; omega)
       (fun n ↦ Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | G n (initSeg n ω) < 2})
-  have hsqrt : Tendsto Nat.sqrt atTop atTop :=
-    tendsto_atTop_atTop.2 fun b ↦ ⟨b ^ 2, fun k hk ↦ Nat.le_sqrt'.2 hk⟩
   filter_upwards [ae_eventually_notMem hsum'] with ω hω
   simp_rw [sqBlockProd_def]
-  refine (ENNReal.tendsto_prod_range_nhds_top ENNReal.one_lt_two (fun j ↦ hG0 _ _) ?_).comp hsqrt
+  refine (ENNReal.tendsto_prod_range_nhds_top ENNReal.one_lt_two (fun j ↦ hG0 _ _) ?_).comp
+    Nat.tendsto_sqrt_atTop
   filter_upwards [hω] with j hj
   simpa [s] using hj
 
@@ -479,8 +478,9 @@ private lemma exists_measurableSet_lt_of_isLevelStoppingTime
   -- under the i.i.d. law of `Q`, the probability of `{τ ≤ m + 1}` tends to that of `{τ < ⊤}`,
   -- which is `1 > α`
   have hmono : Monotone fun m : ℕ ↦ {ω : ℕ → 𝓧 | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} :=
-    fun a b hab ω (hω : τ ω ≤ _) ↦ (show τ ω ≤ ((b + 1 : ℕ) : WithTop ℕ) from
-      hω.trans (by exact_mod_cast Nat.add_le_add_right hab 1))
+    fun a b hab ω hω ↦ by
+      simp only [mem_ofPred_eq] at hω ⊢
+      exact hω.trans (by exact_mod_cast Nat.add_le_add_right hab 1)
   have hU : ⋃ m : ℕ, {ω : ℕ → 𝓧 | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} = {ω | τ ω < ⊤} := by
     ext ω
     simp only [mem_iUnion, mem_ofPred_eq]
@@ -559,45 +559,6 @@ private lemma exists_scores_of_tests (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasu
     linarith [hnull m P hP]
   · obtain ⟨m, hm⟩ := hQ Q hQm
     exact ⟨m, by rw [hsub m Q]; linarith⟩
-
-/-- **The symmetrization of a kernel** [Ram26, proof of Theorem 3.1, (vi) ⇒ (vii)]. A measurable
-function `h` of `n` observations bounded by `C` has a symmetric measurable version bounded by `C`,
-its average `(1 / n!) ∑ σ, h (x ∘ σ)` over the permutations of the observations, with the same
-integral under every product of copies of a probability measure. -/
-private lemma exists_symmetric_kernel {n : ℕ} {h : (Fin n → 𝓧) → ℝ} (hh : Measurable h) {C : ℝ}
-    (hC : ∀ x, |h x| ≤ C) :
-    ∃ h' : (Fin n → 𝓧) → ℝ, Measurable h' ∧ (∀ x, |h' x| ≤ C) ∧
-      (∀ (σ : Equiv.Perm (Fin n)) (x : Fin n → 𝓧), h' (x ∘ σ) = h' x) ∧
-      ∀ (R : Measure 𝓧) [IsProbabilityMeasure R],
-        ∫ x, h' x ∂Measure.pi (fun _ : Fin n ↦ R) = ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ R) := by
-  set c : ℝ := (Fintype.card (Equiv.Perm (Fin n)) : ℝ)
-  have hc : 0 < c := Nat.cast_pos.2 Fintype.card_pos
-  have hperm (σ : Equiv.Perm (Fin n)) : Measurable fun x : Fin n → 𝓧 ↦ x ∘ σ :=
-    measurable_pi_iff.2 fun i ↦ measurable_pi_apply (σ i)
-  have hsum (b : ℝ) : ∑ _σ : Equiv.Perm (Fin n), b = c * b := by
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  refine ⟨fun x ↦ c⁻¹ * ∑ σ : Equiv.Perm (Fin n), h (x ∘ σ),
-    (Finset.measurable_sum _ fun σ _ ↦ hh.comp (hperm σ)).const_mul _, fun x ↦ ?_,
-    fun τ x ↦ ?_, fun R _ ↦ ?_⟩
-  · rw [abs_mul, abs_inv, abs_of_pos hc, inv_mul_le_iff₀ hc, ← hsum]
-    exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun σ _ ↦ hC _)
-  · -- `σ ↦ τ * σ` permutes the permutations
-    dsimp only
-    congr 1
-    calc ∑ σ : Equiv.Perm (Fin n), h ((x ∘ τ) ∘ σ)
-    _ = ∑ σ : Equiv.Perm (Fin n), h (x ∘ ⇑(τ * σ)) := by
-      simp only [Equiv.Perm.coe_mul, Function.comp_assoc]
-    _ = ∑ σ : Equiv.Perm (Fin n), h (x ∘ σ) :=
-      Equiv.sum_comp (Equiv.mulLeft τ) (fun σ : Equiv.Perm (Fin n) ↦ h (x ∘ ⇑σ))
-  · have hσ (σ : Equiv.Perm (Fin n)) : ∫ x, h (x ∘ σ) ∂Measure.pi (fun _ : Fin n ↦ R) =
-        ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ R) :=
-      integral_pi_comp_embedding (fun _ ↦ R) σ.toEmbedding hh.aestronglyMeasurable
-    have hint (σ : Equiv.Perm (Fin n)) :
-        Integrable (fun x ↦ h (x ∘ σ)) (Measure.pi fun _ : Fin n ↦ R) :=
-      Integrable.of_bound (hh.comp (hperm σ)).aestronglyMeasurable C (ae_of_all _ fun x ↦ hC _)
-    rw [integral_const_mul, integral_finsetSum _ fun σ _ ↦ hint σ]
-    simp_rw [hσ]
-    rw [hsum, inv_mul_cancel_left₀ hc.ne']
 
 /-- **Ville's inequality on a sampled clock** [Ram26, proof of Theorem 3.1, (viii) ⇒ (ii)]. A test
 supermartingale for the i.i.d. null and the filtration sampled along a monotone clock `t` gives,
@@ -714,7 +675,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
   tfae_have 7 → 8 := fun ⟨n, h, hh, hb, hnull, hQ⟩ ↦ by
     refine ⟨fun m R ↦ ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ R), fun m ↦ ?_, hnull, hQ⟩
     obtain ⟨C, hC⟩ := hb m
-    obtain ⟨h', hh'm, hh'C, hh'σ, hh'R⟩ := exists_symmetric_kernel (hh m) hC
+    obtain ⟨h', hh'm, hh'C, hh'σ, hh'R⟩ := exists_symmetric_integral_pi_eq (hh m) hC
     exact ⟨n m, h', hh'm, ⟨C, hh'C⟩, hh'σ, fun R _ ↦ (hh'R R).symm⟩
   tfae_have 8 → 7 := fun ⟨F, hF, hFP, hFQ⟩ ↦ by
     choose k h hh hb _ hR using hF

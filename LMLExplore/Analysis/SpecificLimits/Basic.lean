@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Group.Continuity
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Analysis.SpecificLimits.Basic
+import LMLExplore.Data.Nat.Sqrt
 
 /-!
 # Ratios to `n` of near-linear sequences, and the geometric weights `2⁻¹ ^ (n + 1)`
@@ -72,10 +73,8 @@ theorem tendsto_nat_div_div_atTop {m : ℕ} :
 `k` lies between `Nat.sqrt k ^ 2` and `(Nat.sqrt k + 1) ^ 2`. -/
 theorem tendsto_sqrt_sq_div_atTop :
     Tendsto (fun k : ℕ ↦ ((Nat.sqrt k ^ 2 : ℕ) : ℝ) / k) atTop (𝓝 1) := by
-  have hsqrt : Tendsto Nat.sqrt atTop atTop :=
-    tendsto_atTop_atTop.2 fun b ↦ ⟨b ^ 2, fun k hk ↦ Nat.le_sqrt'.2 hk⟩
   have hlow : Tendsto (fun k : ℕ ↦ ((Nat.sqrt k : ℝ) / (Nat.sqrt k + 1)) ^ 2) atTop (𝓝 1) := by
-    simpa using ((tendsto_natCast_div_add_atTop (1 : ℝ)).comp hsqrt).pow 2
+    simpa using ((tendsto_natCast_div_add_atTop (1 : ℝ)).comp Nat.tendsto_sqrt_atTop).pow 2
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlow tendsto_const_nhds ?_ ?_
   · filter_upwards [eventually_gt_atTop 0] with k hk
     have hk' : (0 : ℝ) < k := by exact_mod_cast hk
