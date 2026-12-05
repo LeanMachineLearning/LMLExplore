@@ -91,8 +91,8 @@ theorem bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero (ν : Measure 𝓨)
     intro j k hjk
     have h := (iIndepFun_infinitePi (P := fun _ : ℕ ↦ uniformOn (univ : Set Bool))
       (X := fun _ (b : Bool) ↦ b) fun _ ↦ measurable_id).indepFun hjk
-    rw [indepSet_iff_measure_inter_eq_mul (hFm j) (hFm k) (ν.prod B), hF, hF, ← preimage_inter,
-      hsnd, hsnd, hsnd]
+    rw [indepSet_iff_measure_inter_eq_mul (hFm j) (hFm k) (ν.prod B)]
+    simp only [hF, ← preimage_inter, hsnd]
     exact indepFun_iff_measure_inter_preimage_eq_mul.1 h _ _ (measurableSet_singleton true)
       (measurableSet_singleton true)
   have hS : ∀ P ∈ range fun k : ℕ ↦ (ν.prod B)[|{x | x.2 k = true}], P univ ≤ 1 := by

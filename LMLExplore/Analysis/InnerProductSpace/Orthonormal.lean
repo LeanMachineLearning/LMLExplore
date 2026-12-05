@@ -42,14 +42,13 @@ theorem summable_norm_inner_sq_of_pairwise_inner_eq_zero {v : ι → E}
   let w : K → E := fun i ↦ ((‖v i‖⁻¹ : ℝ) : 𝕜) • v i
   have hw : Orthonormal 𝕜 w := by
     refine ⟨fun i ↦ ?_, fun i j hij ↦ ?_⟩
-    · rw [norm_smul, RCLike.norm_ofReal, abs_inv, abs_norm, inv_mul_cancel₀ (hK0 i)]
+    · simp [w, norm_smul, hK0 i]
     · simp only [w, inner_smul_left, inner_smul_right, hv (Subtype.coe_injective.ne hij),
         mul_zero]
   have hK : Summable fun i : K ↦ ‖⟪v i, x⟫_𝕜‖ ^ 2 := by
     refine (hw.inner_products_summable x).of_nonneg_of_le (fun _ ↦ by positivity) fun i ↦ ?_
     have h : ‖⟪v i, x⟫_𝕜‖ = ‖v i‖ * ‖⟪w i, x⟫_𝕜‖ := by
-      rw [inner_smul_left, norm_mul, RCLike.norm_conj, RCLike.norm_ofReal, abs_inv, abs_norm,
-        mul_inv_cancel_left₀ (hK0 i)]
+      simp [w, inner_smul_left, hK0 i]
     rw [h, mul_pow]
     exact mul_le_of_le_one_left (by positivity) (pow_le_one₀ (norm_nonneg _) (hv1 i))
   -- the inner products with the vectors of norm zero vanish

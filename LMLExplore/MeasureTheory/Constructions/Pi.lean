@@ -250,9 +250,8 @@ lemma pi_cond {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {B : ∀ 
     (hB : ∀ i, μ i (B i) ≠ ∞) :
     Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|Set.univ.pi B] := by
   refine Measure.pi_eq fun s hs ↦ ?_
-  rw [cond_apply' (.univ_pi hs), ← Set.pi_inter_distrib, Measure.pi_pi, Measure.pi_pi,
-    ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hB j), ← Finset.prod_mul_distrib]
-  exact Finset.prod_congr rfl fun i _ ↦ (cond_apply' (hs i) _).symm
+  simp only [cond_apply' (.univ_pi hs), cond_apply' (hs _), ← Set.pi_inter_distrib, Measure.pi_pi,
+    ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hB j), Finset.prod_mul_distrib]
 
 /-- The product of the multiples `c i • μ i` of σ-finite measures is `∏ i, c i` times the
 product of the `μ i`, when the multiples are σ-finite. -/

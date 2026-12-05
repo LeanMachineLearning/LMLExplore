@@ -55,9 +55,8 @@ A probability measure `Q` is in the saturation of its conditional laws `Q[|F i]`
 pairwise independent events `F i`, for `i` in an infinite type, whose probabilities are bounded
 away from `0`, as in the proof of [Ram26, Example 4.21]: the products `E i` of `n` copies of the
 events `F i` are pairwise independent under `Q ^ n`, so that
-`Q ^ n (A ∩ E i) - Q ^ n (A) Q ^ n (E i) → 0` for every measurable `A`
-(`ProbabilityTheory.tendsto_measureReal_inter_sub_mul_of_pairwise`), and the products
-`Q[|F i] ^ n = (Q ^ n)[|E i]` converge setwise to `Q ^ n`.
+the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
+(`ProbabilityTheory.tendsto_cond_apply_of_pairwise`), and these are the products `Q[|F i] ^ n`.
 
 ## Main definitions
 
@@ -195,40 +194,13 @@ theorem mem_iidSaturation_range_cond {ι : Type*} [Infinite ι] (Q : Measure �
     refine (indepSet_iff_measure_inter_eq_mul (hE i) (hE j) μ).2 ?_
     simp only [hμE, μ, E, ← pi_inter_distrib, Measure.pi_pi, (hindep hij).measure_inter_eq_mul,
       Finset.prod_const, Finset.card_univ, Fintype.card_fin, mul_pow]
-  -- Step 2: `Q[|F i] ^ n (A) = μ (E i)⁻¹ * μ (A ∩ E i)`
-  have hcond (i : ι) {A : Set (Fin n → 𝓧)} (hA : MeasurableSet A) :
-      (Measure.pi fun _ : Fin n ↦ Q[|F i]) A = (μ (E i))⁻¹ * μ (A ∩ E i) := by
-    rw [Measure.pi_cond fun _ ↦ measure_ne_top Q (F i), cond_apply' hA, inter_comm]
-  -- Step 3: `μ (E i) ≥ c ^ n` for all but finitely many `i`
-  obtain ⟨i₀, hi₀⟩ := hcF.exists
-  have hb : 0 < c.toReal ^ n :=
-    pow_pos (ENNReal.toReal_pos hc (ne_top_of_le_ne_top (measure_ne_top Q _) hi₀)) n
-  have hp (i : ι) (hi : c ≤ Q (F i)) : c.toReal ^ n ≤ μ.real (E i) := by
-    rw [measureReal_def, hμE, ENNReal.toReal_pow]
-    exact pow_le_pow_left₀ ENNReal.toReal_nonneg (ENNReal.toReal_mono (measure_ne_top _ _) hi) n
-  -- Step 4: the conditional laws converge setwise to `μ`
+  -- Step 2: the conditional laws `Q[|F i] ^ n = μ[|E i]` converge setwise to `μ`
   refine mem_effectiveSet_of_tendsto (l := cofinite)
     (μs := fun i ↦ Measure.pi fun _ : Fin n ↦ Q[|F i])
     (.of_forall fun i ↦ subset_effectiveSet (pi_mem_sampleNull (mem_range_self i))) fun A hA ↦ ?_
-  have h0 : Tendsto (fun i ↦ (μ.real (A ∩ E i) - μ.real A * μ.real (E i)) / μ.real (E i))
-      cofinite (𝓝 0) := by
-    have hd := (tendsto_measureReal_inter_sub_mul_of_pairwise hE hindepE hA).norm.div_const
-      (c.toReal ^ n)
-    rw [norm_zero, zero_div] at hd
-    refine squeeze_zero_norm' (hcF.mono fun i hi ↦ ?_) hd
-    rw [norm_div, Real.norm_of_nonneg measureReal_nonneg]
-    exact div_le_div_of_nonneg_left (norm_nonneg _) hb (hp i hi)
-  have h1 := ENNReal.tendsto_ofReal (h0.const_add (μ.real A))
-  rw [add_zero, ofReal_measureReal] at h1
-  refine h1.congr' (hcF.mono fun i hi ↦ ?_)
-  have hpos := hb.trans_le (hp i hi)
-  have hx : μ.real A + (μ.real (A ∩ E i) - μ.real A * μ.real (E i)) / μ.real (E i) =
-      μ.real (A ∩ E i) / μ.real (E i) := by
-    field_simp
-    ring
-  dsimp only
-  rw [hx, ENNReal.ofReal_div_of_pos hpos, ofReal_measureReal, ofReal_measureReal,
-    hcond i hA, div_eq_mul_inv, mul_comm]
+  simp_rw [Measure.pi_cond fun _ ↦ measure_ne_top Q _]
+  exact tendsto_cond_apply_of_pairwise hE hindepE hA (pow_ne_zero n hc)
+    (hcF.mono fun i hi ↦ by rw [hμE]; exact pow_le_pow_left' hi n)
 
 /-! ### Geometric mixtures -/
 
