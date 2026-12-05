@@ -14,6 +14,7 @@ import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.Divergence.KullbackLeibler.CondKL
@@ -97,8 +98,11 @@ where the tensorization is proved for the tables of a design on a countable spac
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
   `klIntegral`, on finite measures, and `ProbabilityTheory.klIntegral_anti_right`: the
   antitonicity of `klIntegral` in its second argument.
+* `ProbabilityTheory.klIntegral_eq_eintegral_log_rnDeriv`: for finite measures with `μ ≪ ν`,
+  `klIntegral μ ν` is the expected logarithm of the likelihood ratio `μ.rnDeriv ν` under `μ`.
 * `ProbabilityTheory.absolutelyContinuousSet_of_klInf_ne_top`: a finite `klInf Q S` gives
-  `Q.AbsolutelyContinuousSet S`.
+  `Q.AbsolutelyContinuousSet S`, and so does a finite `maxEPower Q S`, for a null of measures of
+  mass at most one (`ProbabilityTheory.absolutelyContinuousSet_of_maxEPower_ne_top`).
 * `ProbabilityTheory.klInf_eq_iInf_klDiv`: for a null whose members have the mass of `Q`, `klInf`
   is the smallest `klDiv`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
@@ -210,6 +214,13 @@ theorem klIntegral_eq_eintegral_llr (h_ac : μ ≪ ν) :
   simpa using (integrable_toReal_iff_eintegral_ne_bot_and_ne_top
     (f := fun x ↦ (llr μ ν x : EReal)) (by fun_prop) (ae_of_all _ fun _ ↦ EReal.coe_ne_bot _)
     (ae_of_all _ fun _ ↦ EReal.coe_ne_top _)).mpr ⟨eintegral_llr_ne_bot h_ac, h_ne_top⟩
+
+/-- For finite measures with `μ ≪ ν`, `klIntegral μ ν` is the expected logarithm under `μ` of the
+likelihood ratio `μ.rnDeriv ν`. -/
+theorem klIntegral_eq_eintegral_log_rnDeriv (h_ac : μ ≪ ν) :
+    klIntegral μ ν = ∫ᵉ x, ENNReal.log (μ.rnDeriv ν x) ∂μ := by
+  rw [klIntegral_eq_eintegral_llr h_ac]
+  exact eintegral_congr_ae (coe_llr_ae_eq_log_rnDeriv h_ac)
 
 /-- `klIntegral` is Mathlib's `klDiv` corrected by the masses:
 `klDiv μ ν = klIntegral μ ν + ν univ - μ univ`. No absolute continuity or integrability is needed:
@@ -581,6 +592,25 @@ theorem maxEPower_le_klInf [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ �
     maxEPower Q S ≤ klInf Q S :=
   (maxEPower_eq_klInf_effectiveSet hS).trans_le (klInf_anti subset_effectiveSet)
 
+/-- If the largest e-power of a null `S` of measures of mass at most one under `Q` is finite, then
+`Q` is absolutely continuous with respect to `S`: every measurable set that is null for every
+member of `S` is `Q`-null. -/
+theorem absolutelyContinuousSet_of_maxEPower_ne_top (hS : ∀ P ∈ S, P univ ≤ 1)
+    (h : maxEPower Q S ≠ ⊤) : Q.AbsolutelyContinuousSet S := by
+  refine Measure.absolutelyContinuousSet_iff.mpr fun s hs hSs ↦ ?_
+  by_contra hQs
+  -- an e-variable equal to `∞` on `s` and to `1` elsewhere has an infinite expected logarithm
+  classical
+  have hX : IsEVar (s.piecewise (fun _ ↦ ∞) 1) S :=
+    (isEVar_one hS).congr (measurable_const.piecewise hs measurable_const) fun P hP ↦ by
+      filter_upwards [measure_eq_zero_iff_ae_notMem.mp (hSs P hP)] with x hx
+      simp [hx]
+  refine h (top_le_iff.mp (le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower Q)))
+  rw [eintegral_eq_lintegral_of_nonneg fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],
+    lintegral_congr (g := s.indicator fun _ ↦ ∞) fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],
+    lintegral_indicator_const hs]
+  simp [ENNReal.top_mul hQs]
+
 /-- **The simple null**: the largest e-power of `{P}` is `klIntegral Q P`, for a measure `P` of
 mass at most one. If `Q ≪ P`, the likelihood ratio `dQ/dP` is an e-variable that attains it;
 otherwise an e-variable equal to `∞` on a `P`-null set charged by `Q` has infinite expected
@@ -591,33 +621,12 @@ theorem maxEPower_singleton [IsProbabilityMeasure Q] (hP : P univ ≤ 1) :
   refine le_antisymm ((maxEPower_le_klInf (by simpa using hP)).trans_eq klInf_singleton) ?_
   have : IsFiniteMeasure P := ⟨hP.trans_lt ENNReal.one_lt_top⟩
   by_cases h_ac : Q ≪ P
-  · have hX : IsEVar (Q.rnDeriv P) {P} := ⟨by fun_prop, fun μ hμ ↦ by
-      obtain rfl : μ = P := hμ
-      exact Measure.lintegral_rnDeriv_le.trans_eq measure_univ⟩
-    refine le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower Q)
-    rw [klIntegral_eq_eintegral_llr h_ac]
-    refine eintegral_congr_ae ?_
-    filter_upwards [Measure.rnDeriv_pos h_ac, h_ac.ae_le (Measure.rnDeriv_lt_top Q P)]
-      with x h_pos h_lt_top
-    rw [ENNReal.log_pos_real h_pos.ne' h_lt_top.ne, llr]
-  -- an e-variable equal to `∞` on a `P`-null set charged by `Q`, and to `1` elsewhere
-  obtain ⟨s, hs, hPs, hQs⟩ : ∃ s, MeasurableSet s ∧ P s = 0 ∧ Q s ≠ 0 := by
-    by_contra! h
-    exact h_ac (Measure.AbsolutelyContinuous.mk fun s hs hPs ↦ h s hs hPs)
-  classical
-  have hX : IsEVar (fun x ↦ if x ∈ s then ∞ else 1) {P} :=
-    ⟨Measurable.ite hs measurable_const measurable_const, fun μ hμ ↦ by
-      obtain rfl : μ = P := hμ
-      rw [lintegral_congr_ae (g := fun _ ↦ 1)]
-      · simpa using hP
-      filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPs] with x hx
-      simp [hx]⟩
-  rw [klIntegral_of_not_ac h_ac]
-  refine le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower Q)
-  rw [eintegral_eq_lintegral_of_nonneg fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],
-    lintegral_congr (g := s.indicator fun _ ↦ ∞) fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],
-    lintegral_indicator_const hs]
-  simp [ENNReal.top_mul hQs]
+  · exact le_of_eq_of_le (klIntegral_eq_eintegral_log_rnDeriv h_ac)
+      ((isEVar_rnDeriv prob_le_one).eintegral_log_le_maxEPower Q)
+  rw [klIntegral_of_not_ac h_ac, top_le_iff]
+  by_contra h_top
+  exact h_ac (Measure.absolutelyContinuousSet_singleton_iff.mp
+    (absolutelyContinuousSet_of_maxEPower_ne_top (by simpa using hP) h_top))
 
 /-- **The simple null**, for probability measures: the largest e-power of `{P}` is the relative
 entropy `klDiv Q P`. This is Statlib's `maxUtility_singleton_eq_klDiv`. -/

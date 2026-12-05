@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Basic.ENNReal.Real
+import Mathlib.Basic.ENNReal.Operations
 
 /-!
 # Extended nonnegative reals of real numbers
@@ -16,6 +17,8 @@ public import Mathlib.Basic.ENNReal.Real
   `0 ≤ N < b`, then `ofReal (θ / b) < I`.
 * `ENNReal.ofReal_neg_min_of_nonneg`: truncating a real from above at a level `c ≥ 0` does not
   change its negative part.
+* `ENNReal.one_sub_ofReal_add_ofReal_mul_ofReal`: `1 - t + t x` commutes with `ENNReal.ofReal`
+  for `t ∈ [0, 1]` and `x ≥ 0`.
 -/
 
 public section
@@ -41,5 +44,13 @@ theorem ofReal_div_lt_of_ofReal_le_ofReal_mul {N θ b : ℝ} {I : ℝ≥0∞} (h
 theorem ofReal_neg_min_of_nonneg {c : ℝ} (hc : 0 ≤ c) (x : ℝ) :
     ENNReal.ofReal (-min x c) = ENNReal.ofReal (-x) := by
   rw [← max_neg_neg, ENNReal.ofReal_max, ENNReal.ofReal_of_nonpos (neg_nonpos.2 hc), max_zero]
+
+/-- The point `1 - t + t x` of the segment from `1` to `x` commutes with `ENNReal.ofReal`, for
+`t ∈ [0, 1]` and `x ≥ 0`. -/
+theorem one_sub_ofReal_add_ofReal_mul_ofReal {t x : ℝ} (ht : 0 ≤ t) (ht1 : t ≤ 1) (hx : 0 ≤ x) :
+    1 - ENNReal.ofReal t + ENNReal.ofReal t * ENNReal.ofReal x =
+      ENNReal.ofReal (1 - t + t * x) := by
+  rw [ENNReal.ofReal_add (by linarith) (by positivity), ENNReal.ofReal_mul ht,
+    ENNReal.ofReal_sub _ ht, ENNReal.ofReal_one]
 
 end ENNReal

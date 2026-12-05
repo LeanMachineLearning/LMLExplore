@@ -14,6 +14,8 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EVariable
+import LMLExplore.Probability.Process.HittingTime
+import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # The bets of a countable family of block bets
@@ -203,13 +205,7 @@ theorem ae_le_liminf_log_familyBet (Q : Measure 𝓧) [IsProbabilityMeasure Q] (
     rw [sub_zero, smul_eq_mul, ← div_eq_inv_mul] at h
     refine h.congr fun n ↦ ?_
     simp only [r, smul_eq_mul, div_eq_inv_mul, mul_sub]
-  calc (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)
-  _ = liminf (fun n : ℕ ↦ ((r n / n : ℝ) : EReal)) atTop :=
-        ((continuous_coe_real_ereal.tendsto _).comp hlim).liminf_eq.symm
-  _ ≤ liminf (fun n : ℕ ↦ ENNReal.log (familyBet len g n (initSeg n ω)) / (n : EReal)) atTop :=
-    liminf_le_liminf (Eventually.of_forall fun n ↦ by
-      rw [EReal.coe_div, EReal.coe_natCast]
-      exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_log_familyBet i n ω))
+  exact EReal.le_liminf_div_natCast_of_le hlim (.of_forall fun n ↦ le_log_familyBet i n ω)
 
 /-- **The time mixture of the bets tends to `∞`** almost surely under the i.i.d. law of `Q` as
 soon as a member `g i` of the family, on `len i ≥ 1` observations and integrable under `Q ^ len i`,
@@ -293,20 +289,14 @@ private theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen 
         (Set.Ici (L + ((i + 1) * Real.log 2 +
           (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
   set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
-  set N := hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-    (Set.Ici (L + A)) 0 ω with hN
-  rcases eq_or_ne N ⊤ with hNt | hNt
-  · rw [ENat.toENNReal_eq_top.2 hNt,
-      ENNReal.mul_top (by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hlen))]
-    exact le_top
-  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hNt
-  have hmem := hittingAfter_mem_set_of_ne_top hNt
-  rw [← hN, hk, Set.mem_Ici, WithTop.untopA_natCast] at hmem
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
     have h2 : 0 ≤ Real.log (len i) := Real.log_nonneg (by exact_mod_cast hlen)
     linarith [Real.add_two_le_two_mul_add_two_mul_log_two_div hδ]
+  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
+    fun k hmem ↦ ?_
+  rw [Set.mem_Ici] at hmem
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
   have hk1 : 1 ≤ k := by
     rcases Nat.eq_zero_or_pos k with rfl | hk0
@@ -318,23 +308,12 @@ private theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen 
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
     linarith
   -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
-  have hle : hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω ≤
-      (k * len i : ℕ) := by
-    refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
-    rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
-    refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
-      (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
-    rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
-    linarith [Real.log_natCast_mul_add_one_le k (len i) hδ]
-  calc ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
-  _ ≤ ENat.toENNReal ((k * len i : ℕ) : ℕ∞) := ENat.toENNReal_le.2 hle
-  _ = len i * ENat.toENNReal N := by
-    have h2 : ENat.toENNReal N = k := by
-      rw [hk]
-      exact ENat.toENNReal_coe k
-    rw [h2, ENat.toENNReal_coe]
-    push_cast
-    ring
+  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
+  refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
+    (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
+  rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
+  linarith [Real.log_natCast_mul_add_one_le k (len i) hδ]
 
 /-- **Wald's bound on the time at which the time mixture reaches a level.** Let `g i` be a member
 of the family on `len i ≥ 1` observations, `δ > 0`, and `v` a measurable function of `len i`
