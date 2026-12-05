@@ -9,7 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.MeasureTheory.Integral.Layercake
 
 /-!
-# Expectation of a random variable with a power tail
+# Layer cake bounds: power tails and finitely many levels
 
 By the layer cake formula, the expectation of the positive part of a real random variable `f` is
 `E[f⁺] = ∫_0^∞ P(x < f) dx`. If `P(x < f) ≤ c x ^ p` for every level `x > b > 0`, with `p < -1`,
@@ -20,6 +20,12 @@ For a quadratic tail `P(x < f) ≤ a / x ²` and the level `b = √a`, this give
 proof of [LS, Theorem 9.1] uses this to bound the expected amount by which the index of an optimal
 arm under the MOSS algorithm falls below its mean.
 
+A discrete form of the layer cake formula bounds the integral of a function `g ≤ 1` by finitely
+many events: for `k : ℕ`, the levels `{j < k g}`, `j < k`, have total measure between `k ∫⁻ g ∂μ`
+and `k ∫⁻ g ∂μ + μ univ`, since at least `k g x` and at most `k g x + 1` of the numbers `j < k` lie
+below `k g x`. This replaces a test by finitely many events, up to an error `1 / k`, for set
+functions on which only the values on finitely many sets are controlled.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_Ioi_measure_lt_le_of_le_rpow`: if `P(x < f) ≤ c x ^ p` for every
@@ -27,6 +33,9 @@ arm under the MOSS algorithm falls below its mean.
   `∫⁻ x in Ioi 0, P {ω | x < f ω} ≤ ofReal (b - c b ^ (p + 1) / (p + 1))`.
 * `MeasureTheory.lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le`: if
   `P(x < f) ≤ a / x ^ 2` for every `x > 0`, then `∫⁻ ω, ofReal (f ω) ∂P ≤ ofReal (2 √a)`.
+* `MeasureTheory.mul_lintegral_le_sum_measure_lt`,
+  `MeasureTheory.sum_measure_lt_le_mul_lintegral_add`: for an almost everywhere measurable `g ≤ 1`,
+  `k ∫⁻ g ∂μ ≤ ∑ j < k, μ {j < k g} ≤ k ∫⁻ g ∂μ + μ univ`.
 
 ## References
 
@@ -103,5 +112,69 @@ theorem lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf : AEMeasurable f P
     field_simp
     rw [sq_sqrt ha.le]
     ring
+
+/-! ### A discrete layer cake bound -/
+
+section Discrete
+
+open scoped NNReal
+
+variable {α : Type*} {mα : MeasurableSpace α} {μ : Measure α} {g : α → ℝ≥0∞}
+
+/-- At most `⌈y⌉ ≤ y + 1` natural numbers lie below `y`. -/
+private lemma card_filter_natCast_lt_le_add_one (k : ℕ) (y : ℝ≥0∞) :
+    (((Finset.range k).filter fun j : ℕ ↦ (j : ℝ≥0∞) < y).card : ℝ≥0∞) ≤ y + 1 := by
+  rcases eq_or_ne y ∞ with rfl | hy
+  · simp
+  lift y to ℝ≥0 using hy
+  have hsub : (Finset.range k).filter (fun j : ℕ ↦ (j : ℝ≥0∞) < y) ⊆ Finset.range ⌈y⌉₊ :=
+    fun j hj ↦ Finset.mem_range.2 (Nat.lt_ceil.2 (by exact_mod_cast (Finset.mem_filter.1 hj).2))
+  calc (((Finset.range k).filter fun j : ℕ ↦ (j : ℝ≥0∞) < y).card : ℝ≥0∞)
+      ≤ (⌈y⌉₊ : ℝ≥0) := by simpa using Finset.card_le_card hsub
+    _ ≤ y + 1 := by exact_mod_cast (Nat.ceil_lt_add_one zero_le).le
+
+/-- At least `⌈y⌉ ≥ y` natural numbers below `k` lie below `y ≤ k`. -/
+private lemma le_card_filter_natCast_lt {k : ℕ} {y : ℝ≥0∞} (hy : y ≤ k) :
+    y ≤ ((Finset.range k).filter fun j : ℕ ↦ (j : ℝ≥0∞) < y).card := by
+  lift y to ℝ≥0 using ne_top_of_le_ne_top (ENNReal.natCast_ne_top k) hy
+  have hyk : y ≤ k := by exact_mod_cast hy
+  have hsub : Finset.range ⌈y⌉₊ ⊆ (Finset.range k).filter (fun j : ℕ ↦ (j : ℝ≥0∞) < y) :=
+    fun j hj ↦ Finset.mem_filter.2 ⟨Finset.mem_range.2 ((Finset.mem_range.1 hj).trans_le
+      (Nat.ceil_le.2 hyk)), by exact_mod_cast Nat.lt_ceil.1 (Finset.mem_range.1 hj)⟩
+  calc (y : ℝ≥0∞) ≤ (⌈y⌉₊ : ℝ≥0) := by exact_mod_cast Nat.le_ceil y
+    _ ≤ ((Finset.range k).filter fun j : ℕ ↦ (j : ℝ≥0∞) < y).card := by
+        simpa using Finset.card_le_card hsub
+
+/-- The levels `{j < k g}`, `j < k`, of a measurable function `g` have total measure
+`∫⁻ #{j < k | j < k g} ∂μ`. -/
+private lemma sum_measure_lt_eq_lintegral (hg : AEMeasurable g μ) (k : ℕ) :
+    ∑ j ∈ Finset.range k, μ {x | (j : ℝ≥0∞) < k * g x} =
+      ∫⁻ x, (((Finset.range k).filter fun j : ℕ ↦ (j : ℝ≥0∞) < k * g x).card : ℝ≥0∞) ∂μ := by
+  have hA (j : ℕ) : NullMeasurableSet {x | (j : ℝ≥0∞) < k * g x} μ :=
+    nullMeasurableSet_lt aemeasurable_const (hg.const_mul _)
+  calc ∑ j ∈ Finset.range k, μ {x | (j : ℝ≥0∞) < k * g x}
+      = ∑ j ∈ Finset.range k, ∫⁻ x, {x | (j : ℝ≥0∞) < k * g x}.indicator 1 x ∂μ := by
+        simp_rw [lintegral_indicator_one₀ (hA _)]
+    _ = ∫⁻ x, ∑ j ∈ Finset.range k, {x | (j : ℝ≥0∞) < k * g x}.indicator 1 x ∂μ :=
+        (lintegral_finsetSum' _ fun j _ ↦ aemeasurable_one.indicator₀ (hA j)).symm
+    _ = _ := by simp [Set.indicator_apply]
+
+/-- **A discrete layer cake bound from below.** For an almost everywhere measurable `g ≤ 1` and
+`k : ℕ`, the levels `{j < k g}`, `j < k`, have total measure at least `k ∫⁻ g ∂μ`. -/
+theorem mul_lintegral_le_sum_measure_lt (hg : AEMeasurable g μ) (hg1 : g ≤ 1) (k : ℕ) :
+    k * ∫⁻ x, g x ∂μ ≤ ∑ j ∈ Finset.range k, μ {x | (j : ℝ≥0∞) < k * g x} := by
+  rw [sum_measure_lt_eq_lintegral hg, ← lintegral_const_mul'' _ hg]
+  exact lintegral_mono fun x ↦ le_card_filter_natCast_lt
+    (mul_le_of_le_one_right zero_le (hg1 x))
+
+/-- **A discrete layer cake bound from above.** For an almost everywhere measurable `g` and
+`k : ℕ`, the levels `{j < k g}`, `j < k`, have total measure at most `k ∫⁻ g ∂μ + μ univ`. -/
+theorem sum_measure_lt_le_mul_lintegral_add (hg : AEMeasurable g μ) (k : ℕ) :
+    ∑ j ∈ Finset.range k, μ {x | (j : ℝ≥0∞) < k * g x} ≤ k * ∫⁻ x, g x ∂μ + μ univ := by
+  rw [sum_measure_lt_eq_lintegral hg, ← lintegral_const_mul'' _ hg, ← lintegral_one,
+    ← lintegral_add_right _ measurable_const]
+  exact lintegral_mono fun x ↦ card_filter_natCast_lt_le_add_one k _
+
+end Discrete
 
 end MeasureTheory
