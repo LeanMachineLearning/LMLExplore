@@ -16,7 +16,8 @@ public import Mathlib.MeasureTheory.Measure.Real
 
 Facts about measures read off their masses on points: a measure that charges every point
 dominates every measure, and, if there are at least two points, charges the complement of each
-point; on a countable additive monoid with an antidiagonal (such as `ℕ`), the
+point; on a countable space, a finite measure puts arbitrarily small mass off some finite set; on a
+countable additive monoid with an antidiagonal (such as `ℕ`), the
 law of the sum of the coordinates of a measure on pairs gives a point `s` the total mass of the
 pairs with sum `s`; and on a finite type, for a finite measure `ν`, `a ↦ p a / ν{a}` has
 `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with respect to `ν`, of total
@@ -30,6 +31,8 @@ pairs with sum `s`; and on a finite type, for a finite measure `ν`, `a ↦ p a 
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
   `x.1 + x.2` is `∑ x ∈ antidiagonal s, μ {x}`.
+* `MeasureTheory.exists_finset_measureReal_compl_lt`: on a countable space, a finite measure puts
+  arbitrarily small mass off some finite set.
 * `MeasureTheory.lintegral_ofReal_div_measureReal_le`,
   `MeasureTheory.lintegral_ofReal_div_measureReal_eq`: for a nonnegative vector `p`,
   `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, with equality if `ν` charges every point.
@@ -79,6 +82,19 @@ theorem ofReal_div_measureReal_mul {a : α} (ha : ν {a} ≠ 0) (x : ℝ) :
   have h0 : ν.real {a} ≠ 0 := (measureReal_ne_zero_iff (measure_ne_top _ _)).2 ha
   rw [← ofReal_measureReal (measure_ne_top _ _), ← ENNReal.ofReal_mul' measureReal_nonneg,
     div_mul_cancel₀ x h0]
+
+/-- On a countable space with measurable singletons, a finite measure `ν` gives the complement of
+some finite set a mass less than any `δ > 0`. -/
+theorem exists_finset_measureReal_compl_lt [Countable α] [MeasurableSingletonClass α] {δ : ℝ}
+    (hδ : 0 < δ) : ∃ s : Finset α, ν.real (s : Set α)ᶜ < δ := by
+  -- the masses `ν s` of the finite sets, partial sums of the masses of the points, tend to `ν univ`
+  have hsum : ∑' x, ν {x} = ν univ := by
+    simpa using Measure.tsum_indicator_apply_singleton ν univ MeasurableSet.univ
+  have h := (ENNReal.tendsto_toReal (measure_ne_top ν univ)).comp
+    (hsum ▸ CompleteLattice.summable.hasSum)
+  obtain ⟨s, hs⟩ := (h.eventually (lt_mem_nhds (sub_lt_self _ hδ))).exists
+  simp only [Function.comp_apply, sum_measure_singleton, ← measureReal_def] at hs
+  exact ⟨s, by rw [measureReal_compl s.measurableSet]; linarith⟩
 
 variable [Fintype α] [MeasurableSingletonClass α]
 
