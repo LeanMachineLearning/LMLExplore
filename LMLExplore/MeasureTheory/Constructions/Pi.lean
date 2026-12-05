@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
+import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
@@ -87,6 +88,11 @@ images under one map of the consecutive blocks of `L * n` independent terms are 
 variables; this is adapted from `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`)
 in the same paper project.
 
+On a space with measurable diagonal, two independent observations of a probability measure differ
+with positive probability exactly when it is not a point mass; this is adapted from
+`Ramdas2026Complete/Ram2026/Example3_11.lean` (commit `e49f1dd`) in the paper project
+`RemyDegenne/Ramdas2026Complete`.
+
 ## Main definitions
 
 * `MeasurableEquiv.piFinProdFin X n k`: `n` blocks of `k` terms of `X` as one tuple of `n * k`
@@ -137,6 +143,8 @@ in the same paper project.
 * `MeasureTheory.Measure.tsum_mul_lintegral_prod_eq`: on a countable space, the integral of `f`
   against a mixture over `ν` of products of copies of finite measures is
   `∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν`.
+* `MeasureTheory.Measure.pi_setOf_ne_ne_zero_iff`: two independent observations of a probability
+  measure differ with positive probability exactly when it is not a point mass.
 * `MeasureTheory.Measure.pi_bind_pi`: binding `Measure.pi μ` along
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
@@ -495,6 +503,19 @@ lemma pi_bind_pi {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)]
   rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun i x ↦ G i x (s i))
     fun i ↦ (measurable_coe (hs i)).comp (hG i)]
   exact Finset.prod_congr rfl fun i _ ↦ (bind_apply (hs i) (hG i).aemeasurable).symm
+
+/-- On a space with measurable diagonal, two independent observations of a probability measure
+`μ` differ with positive probability exactly when `μ` is not a point mass. -/
+lemma pi_setOf_ne_ne_zero_iff {α : Type*} {mα : MeasurableSpace α} [MeasurableEq α]
+    (μ : Measure α) [IsProbabilityMeasure μ] :
+    Measure.pi (fun _ : Fin 2 ↦ μ) {y | y 0 ≠ y 1} ≠ 0 ↔ ∀ x, μ ≠ dirac x := by
+  -- `{y | y 0 ≠ y 1}` is the preimage of the complement of the diagonal under `y ↦ (y 0, y 1)`
+  have hB : {y : Fin 2 → α | y 0 ≠ y 1} = MeasurableEquiv.finTwoArrow ⁻¹' (Set.diagonal α)ᶜ := by
+    ext y
+    simp [MeasurableEquiv.finTwoArrow]
+  rw [hB, (measurePreserving_finTwoArrow μ).measure_preimage
+    measurableSet_diagonal.compl.nullMeasurableSet]
+  exact prod_self_compl_diagonal_ne_zero_iff
 
 end MeasureTheory.Measure
 
