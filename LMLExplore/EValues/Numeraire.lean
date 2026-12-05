@@ -13,6 +13,8 @@ public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.EValues.Numeraire.LogOptimal
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.Probability.ConditionalProbability
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
 # Identifying the numeraire through the effective null
@@ -73,6 +75,13 @@ almost surely positive.
   `P ∈ S` with respect to a σ-finite reference measure, and with `r` the density of a member `R`
   of the effective null with `Q ≪ R`, `q / r` is the numeraire exactly when `∫⁻ p / r ∂Q ≤ 1` for
   every `P ∈ S`.
+* `ProbabilityTheory.isNumeraire_div_of_withDensity_mem_effectiveSet`,
+  `ProbabilityTheory.ripr_withDensity_eq_withDensity_indicator`: **ratios of densities** [LRR25,
+  §5]: for a probability measure `Q = μ.withDensity q`, a null `S` of measures of mass at most one
+  and a member `μ.withDensity r` of the effective null with `r` positive `Q`-almost surely, an
+  e-variable `q / r` is the numeraire, and the reverse information projection has density `r` on
+  the support of `q`. Unlike the dominated criterion, `μ` need not be σ-finite and the members of
+  `S` need not have densities with respect to `μ`.
 * `ProbabilityTheory.isNumeraire_of_lintegral_div_le_one`,
   `ProbabilityTheory.ripr_mem_of_lintegral_div_le_one`: for a null `S` containing every
   probability measure under which each member of a family `𝓔₀` has expectation at most `1`, a
@@ -87,6 +96,12 @@ almost surely positive.
   infinite on a measurable set `N` off which `Q` is absolutely continuous with respect to `P` is
   `Q`-almost surely positive and finite exactly off `N`
   (`ProbabilityTheory.IsNumeraire.ae_mem_fsupport_iff_notMem`).
+* `ProbabilityTheory.ripr_singleton_eq_smul_withDensity`: the reverse information projection of
+  that simple null is `Q Nᶜ • Q.withDensity (P.rnDeriv Q)`, `Q Nᶜ` times the part of `P`
+  absolutely continuous with respect to `Q`. This corrects [LRR25, Corollary 3.15], which states
+  it without the factor `Q Nᶜ`; the two agree when `Q N = 0`. It is adapted
+  from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire.lean` (commit `2a6e989`) of the paper
+  project `RemyDegenne/Larsson2025Numeraire`.
 * `ProbabilityTheory.IsNumeraire.nonempty_of_ae_ne_top`: a null with a numeraire that is almost
   surely finite under a nonzero alternative is not empty.
 * `ProbabilityTheory.isNumeraire_rnDeriv`: for `Q ≪ P`, the likelihood ratio `Q.rnDeriv P` is the
@@ -106,6 +121,8 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_withDensity_of_mem_convexHull`: an e-variable is a numeraire
   against its tilt of any mixture of members under which it is exact [EVR26, Note 42,
   Theorem 9 (2)].
+* `ProbabilityTheory.IsNumeraire.ae_eq_of_ae_le`: an e-variable that is almost surely at least a
+  numeraire is almost surely equal to it.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
   positive as soon as some positive constant is an e-variable.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_numeraire_add`: **the regret of a numeraire
@@ -129,13 +146,18 @@ the likelihood ratio `dQ/dR`, the numeraire of the simple null `{R}`, for which 
 e-variable; the second identifies `q / r` as the numeraire through its expected logarithm
 (`ProbabilityTheory.IsEVar.isNumeraire_of_maxEPower_le`).
 
+`ProbabilityTheory.isNumeraire_div_of_withDensity_mem_effectiveSet` and
+`ProbabilityTheory.ripr_withDensity_eq_withDensity_indicator` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Density.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `d334d008ac24d7de728ed189cf2796bb280f9945`.
+
 ## References
 
 * [GdHK24] P. Grünwald, R. de Heide and W. M. Koolen, *Safe testing*, J. R. Stat. Soc. Ser. B 86
   (2024), arXiv:1906.07801v5, Theorem 1 and Corollary 2.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 3.3, Theorem 2.6,
-  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2 and Theorem 4.7.
+  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2, Theorem 4.7 and §5.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Theorems 3.20 and 6.15.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and Lean
@@ -463,6 +485,44 @@ theorem ripr_eq_of_isEVar_div_rnDeriv [IsProbabilityMeasure Q] [SigmaFinite μ] 
       ← klIntegral_eq_eintegral_log_rnDeriv hQR]
   exact (hX.isNumeraire_of_maxEPower_le hS h_log h_top).ripr_eq_of_ae_eq_rnDeriv hS h_eq hQR hRQ
 
+/-! ### Ratios of densities against the effective null -/
+
+section Density
+
+variable {q r : Ω → ℝ≥0∞}
+
+/-- **A ratio of densities against a member of the effective null is the numeraire**, the form in
+which [LRR25, §5] identifies numeraires. Let the probability measure `Q = μ.withDensity q` have
+density `q` with respect to a measure `μ`, and let `μ.withDensity r` be a member of the effective
+null of a null `S` of measures of mass at most one, with `r` positive `Q`-almost surely. If
+`q / r` is an e-variable for `S`, it is the numeraire of `S` under `Q`. The measure `μ` need not be
+σ-finite, and the members of `S` need not have densities with respect to `μ`. -/
+theorem isNumeraire_div_of_withDensity_mem_effectiveSet [IsProbabilityMeasure (μ.withDensity q)]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hq : AEMeasurable q μ) (hR : μ.withDensity r ∈ effectiveSet S)
+    (hr : ∀ᵐ ω ∂μ.withDensity q, r ω ≠ 0) (hX : IsEVar (fun ω ↦ q ω / r ω) S) :
+    IsNumeraire (fun ω ↦ q ω / r ω) S (μ.withDensity q) := by
+  -- `q` is finite `μ`-almost everywhere, since `μ.withDensity q` is a finite measure.
+  have hq_top : ∀ᵐ ω ∂μ, q ω < ∞ := ae_lt_top' hq (isFiniteMeasure_withDensity_iff.mp inferInstance)
+  refine isNumeraire_of_withDensity_inv_mem_effectiveSet hS hX ?_ (mem_effectiveSet_of_le hR ?_)
+  · filter_upwards [(withDensity_absolutelyContinuous μ q).ae_le hq_top, hr] with ω h_top h_zero
+    exact ENNReal.div_ne_top h_top.ne h_zero
+  · rw [withDensity_inv_div hq hq_top hX.measurable.aemeasurable]
+    exact withDensity_mono (ae_of_all _ (indicator_le_self _ _))
+
+/-- **The reverse information projection against a ratio of densities** [LRR25, §5]. Under the
+hypotheses of `isNumeraire_div_of_withDensity_mem_effectiveSet`, the reverse information
+projection of `μ.withDensity q` on `S` has density `r` on the support of `q`, and `0` elsewhere,
+with respect to `μ`. -/
+theorem ripr_withDensity_eq_withDensity_indicator [IsProbabilityMeasure (μ.withDensity q)]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hq : AEMeasurable q μ) (hR : μ.withDensity r ∈ effectiveSet S)
+    (hr : ∀ᵐ ω ∂μ.withDensity q, r ω ≠ 0) (hX : IsEVar (fun ω ↦ q ω / r ω) S) :
+    ripr (μ.withDensity q) S = μ.withDensity (q.support.indicator r) := by
+  rw [(isNumeraire_div_of_withDensity_mem_effectiveSet hS hq hR hr hX).ripr_eq hS,
+    withDensity_inv_div hq (ae_lt_top' hq (isFiniteMeasure_withDensity_iff.mp inferInstance))
+      hX.measurable.aemeasurable]
+
+end Density
+
 /-! ### Generated nulls -/
 
 /-- For a null containing every probability measure under which each member of `𝓔₀` has
@@ -527,9 +587,7 @@ theorem isNumeraire_piecewise_rnDeriv_cond [IsFiniteMeasure Q] [IsProbabilityMea
     ext t ht
     rw [smul_apply, smul_eq_mul, hν, mul_comm, cond_mul_eq_inter' hN.compl (measure_ne_top _ _),
       Measure.restrict_apply ht, inter_comm]
-  have hQν : Q.restrict Nᶜ ≪ ν := by
-    rw [h_restrict]
-    exact Measure.smul_absolutelyContinuous
+  have hQν : Q.restrict Nᶜ ≪ ν := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
   have hνP : ν ≪ P := Measure.smul_absolutelyContinuous.trans hQN
   have hX_ae : X =ᵐ[P] ν.rnDeriv P := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp hPN] with ω hω
@@ -597,12 +655,52 @@ theorem isNumeraire_rnDeriv [IsProbabilityMeasure Q] [IsProbabilityMeasure P] (h
   simpa using isNumeraire_piecewise_rnDeriv_cond (Q := Q) MeasurableSet.empty measure_empty
     (by simpa using hQP)
 
+/-- **The reverse information projection of a simple null**, the corrected form of [LRR25,
+Corollary 3.15]. Let `Q` be a finite measure, `P` a probability measure and `N` a measurable
+`P`-null set such that the restriction of `Q` to `Nᶜ` is absolutely continuous with respect to `P`.
+The reverse information projection of `Q` onto `{P}` is `Q Nᶜ` times the part
+`Q.withDensity (P.rnDeriv Q)` of `P` absolutely continuous with respect to `Q`. -/
+theorem ripr_singleton_eq_smul_withDensity [IsFiniteMeasure Q] [IsProbabilityMeasure P]
+    {N : Set Ω} (hN : MeasurableSet N) (hPN : P N = 0) (hQN : Q.restrict Nᶜ ≪ P) :
+    ripr Q {P} = Q Nᶜ • Q.withDensity (P.rnDeriv Q) := by
+  classical
+  have hνP : Q[|Nᶜ] ≪ P := Measure.smul_absolutelyContinuous.trans hQN
+  rw [(isNumeraire_piecewise_rnDeriv_cond hN hPN hQN).ripr_eq (by simp),
+    ← withDensity_smul _ (Measure.measurable_rnDeriv _ _)]
+  refine withDensity_congr_ae ?_
+  -- Step 1: on `N`, both densities vanish `Q`-almost everywhere, since `P N = 0`.
+  have h_N : ∀ᵐ ω ∂Q.restrict N,
+      (N.piecewise (fun _ ↦ ∞) ((Q[|Nᶜ]).rnDeriv P) ω)⁻¹ = (Q Nᶜ • P.rnDeriv Q) ω := by
+    have h_zero : ∫⁻ ω in N, P.rnDeriv Q ω ∂Q = 0 :=
+      le_antisymm ((Measure.setLIntegral_rnDeriv_le N).trans_eq hPN) zero_le
+    rw [setLIntegral_eq_zero_iff hN (Measure.measurable_rnDeriv _ _)] at h_zero
+    filter_upwards [(ae_restrict_iff' hN).mpr h_zero, ae_restrict_mem hN] with ω hω hωN
+    simp [hω, hωN]
+  -- Step 2: off `N`, the inverse of the likelihood ratio of `Q[|Nᶜ]` to `P` is `Q Nᶜ` times the
+  -- density of `P` with respect to `Q`.
+  have h_Nc : ∀ᵐ ω ∂Q.restrict Nᶜ,
+      (N.piecewise (fun _ ↦ ∞) ((Q[|Nᶜ]).rnDeriv P) ω)⁻¹ = (Q Nᶜ • P.rnDeriv Q) ω := by
+    rcases eq_or_ne (Q Nᶜ) 0 with h0 | h0
+    · simp [Measure.restrict_eq_zero.mpr h0]
+    have hP_restrict : P.restrict Nᶜ = P :=
+      Measure.restrict_eq_self_of_ae_mem (measure_eq_zero_iff_ae_notMem.mp hPN)
+    have h_ac : Q.restrict Nᶜ ≪ Q[|Nᶜ] := restrict_absolutelyContinuous_cond (measure_ne_top _ _)
+    have h_smul := Measure.rnDeriv_smul_right_of_ne_top P (Q.restrict Nᶜ) (r := (Q Nᶜ)⁻¹)
+      (by simp) (by simpa using h0)
+    rw [inv_inv, ← cond] at h_smul
+    filter_upwards [ae_restrict_mem hN.compl, h_ac.ae_le (Measure.inv_rnDeriv hνP), h_smul,
+      hP_restrict ▸ Measure.rnDeriv_restrict_restrict P Q hN.compl] with ω hωN h_inv h_smul h_res
+    rw [piecewise_eq_of_notMem _ _ _ hωN, ← Pi.inv_apply, h_inv, h_smul, Pi.smul_apply,
+      Pi.smul_apply, h_res]
+  have h_ae := ae_add_measure_iff.mpr ⟨h_N, h_Nc⟩
+  rwa [Measure.restrict_add_restrict_compl hN] at h_ae
+
 /-- For equivalent probability measures `Q` and `P`, the reverse information projection of `Q`
 onto the simple null `{P}` is `P`. -/
 theorem ripr_singleton_eq [IsProbabilityMeasure Q] [IsProbabilityMeasure P] (hQP : Q ≪ P)
-    (hPQ : P ≪ Q) : ripr Q {P} = P :=
-  ripr_eq_of_isEVar_rnDeriv (by simp) (subset_effectiveSet (mem_singleton P)) hQP hPQ
-    (isNumeraire_rnDeriv hQP).isEVar
+    (hPQ : P ≪ Q) : ripr Q {P} = P := by
+  rw [ripr_singleton_eq_smul_withDensity MeasurableSet.empty measure_empty (by simpa using hQP),
+    compl_empty, measure_univ, one_smul, Measure.withDensity_rnDeriv_eq P Q hPQ]
 
 /-! ### Which e-variables are numeraires -/
 
@@ -702,6 +800,44 @@ theorem isNumeraire_withDensity_of_mem_convexHull (hX : IsEVar X S)
     fun P ⟨hP, hPX⟩ ↦ ⟨by simp [hPX], fun Y hY ↦ (hY.lintegral_le_one hP).trans_eq hPX.symm⟩
   have h := convexHull_min h_sub h_conv hμ
   exact isNumeraire_withDensity hX h.1 h.2
+
+/-! ### E-variables above a numeraire -/
+
+/-- **An e-variable above a numeraire is equal to it.** Let `X` be a numeraire of `S` against `Q`,
+with `Q {0 < X < ∞} < ∞` (for instance `Q` finite). An e-variable `Y` for `S` that is `Q`-almost
+surely at least `X` is `Q`-almost surely equal to `X`; by `IsNumeraireFor.congr`, `Y` is then a
+numeraire too. -/
+theorem IsNumeraire.ae_eq_of_ae_le (hX : IsNumeraire X S Q) (hQ : Q X.fsupport ≠ ∞)
+    {Y : Ω → ℝ≥0∞} (hY : IsEVar Y S) (hXY : X ≤ᵐ[Q] Y) : Y =ᵐ[Q] X := by
+  have hX_meas := hX.measurable
+  have h_fs : MeasurableSet X.fsupport := hX_meas.measurable_fsupport
+  -- `Y / X` is at least `1` on the finite support of `X`; since `∫⁻ Y / X ∂Q ≤ Q X.fsupport`,
+  -- `Y / X` is `Q`-almost surely the indicator of the finite support of `X`
+  have h_le : X.fsupport.indicator 1 ≤ᵐ[Q] fun ω ↦ Y ω / X ω := by
+    filter_upwards [hXY] with ω hω
+    by_cases hω' : ω ∈ X.fsupport
+    · rw [indicator_of_mem hω', Pi.one_apply, ENNReal.le_div_iff_mul_le (.inl hω'.2) (.inl hω'.1),
+        one_mul]
+      exact hω
+    · simp [indicator_of_notMem hω']
+  have h_eq : X.fsupport.indicator 1 =ᵐ[Q] fun ω ↦ Y ω / X ω := by
+    refine ae_eq_of_ae_le_of_lintegral_le h_le (by rwa [lintegral_indicator_one h_fs])
+      (hY.measurable.div hX_meas).aemeasurable ?_
+    rw [lintegral_indicator_one h_fs]
+    exact hX.lintegral_div_le_measure_fsupport hY
+  filter_upwards [h_eq, hXY] with ω hω hXYω
+  by_cases h_top : X ω = ∞
+  · rw [h_top] at hXYω ⊢
+    exact top_le_iff.1 hXYω
+  by_cases h0 : X ω = 0
+  · -- off the finite support, `Y / X = 0` forces `Y = 0`
+    rw [indicator_of_notMem fun h : ω ∈ X.fsupport ↦ h.2 h0, eq_comm, h0,
+      ENNReal.div_eq_zero_iff] at hω
+    rw [h0]
+    exact hω.resolve_right ENNReal.zero_ne_top
+  · -- on the finite support, `Y / X = 1` forces `Y = X`
+    rwa [indicator_of_mem (⟨h_top, h0⟩ : ω ∈ X.fsupport), Pi.one_apply, eq_comm,
+      ENNReal.div_eq_one_iff h0 h_top] at hω
 
 /-! ### Positivity of numeraires -/
 
