@@ -26,10 +26,10 @@ the measures on `𝓧` that charges only probability measures (a prior on the al
 alternative `Q₁`: the largest expected logarithm `maxLogGrowth Q₁ S₁ n` of an `n`-sample e-variable
 exceeds the expected logarithm of `W n` under `Q₁ ^ n` by at most
 `log (ν univ / ν B) + n (ν B)⁻¹ ∫_B KL(Q₁ ‖ Q') ν(dQ')`, for every `n` and every set `B` of
-alternatives charged by `ν` [EVR26, Note 14, Theorem (1)]. An atom of `ν` at `Q₁` costs at most
+alternatives charged by `ν` [DS26, Theorem 5.9]. An atom of `ν` at `Q₁` costs at most
 `log (ν univ / ν {Q₁})` at every `n`. When `ν` charges every Kullback–Leibler neighbourhood of `Q₁`,
 the bound on these neighbourhoods gives that `(1/n)` times the expected logarithm of `W n` tends to
-the bipolar rate `bipolarRate Q₁ S₁`, also when it is infinite [EVR26, Note 14, Theorem (2)]: the
+the bipolar rate `bipolarRate Q₁ S₁`, also when it is infinite [DS26, Corollary 5.11]: the
 asymptotic log-optimality in expectation of the mixture numeraires that [RW, Chapter 6]
 conjectures, with the rate of [RR26]. The almost sure form is
 `ProbabilityTheory.ae_tendsto_log_numeraire_bind_div_bipolarRate`.
@@ -46,11 +46,11 @@ its second argument (`InformationTheory.klDiv_bind_le_lintegral`).
 ## Main statements
 
 * `ProbabilityTheory.maxLogGrowth_le_eintegral_log_numeraire_bind_add`: the regret of the
-  mixture numeraire [EVR26, Note 14, Theorem (1)].
+  mixture numeraire [DS26, Theorem 5.9].
 * `ProbabilityTheory.maxLogGrowth_le_eintegral_log_numeraire_bind_add_log`: the regret at an atom
   of the prior.
 * `ProbabilityTheory.tendsto_eintegral_log_numeraire_bind_div_bipolarRate`: the growth in
-  expectation of the mixture numeraires [EVR26, Note 14, Theorem (2)].
+  expectation of the mixture numeraires [DS26, Corollary 5.11].
 
 ## Implementation notes
 
@@ -65,18 +65,16 @@ needs no finiteness of the best expected logarithm.
 The statements and proofs are adapted from `EValuesResearch/Results/Numeraire.lean`,
 `EValuesResearch/Results/UniversalExamples.lean` and
 `EValuesResearch/Results/UniversalExamplesAux.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`, which formalize [EVR26, Note 14, Theorems (1) and (2)], rewritten
+`RemyDegenne/evalues_research`, which formalize [DS26, Theorem 5.9, Corollary 5.11], rewritten
 on the API of LMLExplore.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6: Chapter 6.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 14, *Asymptotic log-optimality of the mixture numeraire*,
-  Theorems (1) and (2).
 -/
 
 public section
@@ -90,7 +88,7 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- **The regret of the mixture numeraire** [EVR26, Note 14, Theorem (1)]. Let `ν` be a finite
+/-- **The regret of the mixture numeraire** [DS26, Theorem 5.9]. Let `ν` be a finite
 measure on the measures on `𝓧` that charges only probability measures, and `B` a set of them with
 `ν B ≠ 0` (an outer measure; `B` need not be measurable) and `∫⁻ Q' in B, klDiv Q₁ Q' ∂ν ≠ ∞`.
 For every `n`, the largest expected logarithm `maxLogGrowth Q₁ S₁ n` of an `n`-sample e-variable
@@ -158,7 +156,7 @@ theorem maxLogGrowth_le_eintegral_log_numeraire_bind_add (Q₁ : Measure 𝓧) [
 on the probability measures has an atom at `Q₁`, then for every `n` the largest expected
 logarithm `maxLogGrowth Q₁ S₁ n` of an `n`-sample e-variable exceeds the expected logarithm of the
 numeraire against the mixture `∫ Q' ^ n ν(dQ')` by at most `log (ν univ / ν {Q₁})`
-[EVR26, Note 14, Theorem (1)]. -/
+[DS26, Theorem 5.9]. -/
 theorem maxLogGrowth_le_eintegral_log_numeraire_bind_add_log (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (ν : Measure (Measure 𝓧))
     [IsFiniteMeasure ν] (hν : ∀ᵐ Q' ∂ν, IsProbabilityMeasure Q') (hQ₁ : ν {Q₁} ≠ 0) (n : ℕ) :
@@ -176,13 +174,12 @@ theorem maxLogGrowth_le_eintegral_log_numeraire_bind_add_log (Q₁ : Measure �
 
 /-! ### The growth in expectation of the mixture numeraires -/
 
-/-- **The mixture numeraires grow at the bipolar rate in expectation** [EVR26, Note 14,
-Theorem (2)]. Let `ν` be a finite measure on the measures on `𝓧` that charges only probability
-measures and every Kullback–Leibler neighbourhood `{Q' | klDiv Q₁ Q' ≤ ε}`, `ε > 0`, of `Q₁`. The
-expected logarithm under `Q₁ ^ n` of the numeraire of the `n`-sample null under the mixture
-`∫ Q' ^ n ν(dQ')`, divided by `n`, tends to `bipolarRate Q₁ S₁`, also when the bipolar rate is
-infinite. The neighbourhoods need not be measurable, and the members of `S₁` need only have mass at
-most `1`. -/
+/-- **The mixture numeraires grow at the bipolar rate in expectation** [DS26, Corollary 5.11]. Let
+`ν` be a finite measure on the measures on `𝓧` that charges only probability measures and every
+Kullback–Leibler neighbourhood `{Q' | klDiv Q₁ Q' ≤ ε}`, `ε > 0`, of `Q₁`. The expected logarithm
+under `Q₁ ^ n` of the numeraire of the `n`-sample null under the mixture `∫ Q' ^ n ν(dQ')`, divided
+by `n`, tends to `bipolarRate Q₁ S₁`, also when the bipolar rate is infinite. The neighbourhoods
+need not be measurable, and the members of `S₁` need only have mass at most `1`. -/
 theorem tendsto_eintegral_log_numeraire_bind_div_bipolarRate (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (ν : Measure (Measure 𝓧))
     [IsFiniteMeasure ν] (hν : ∀ᵐ Q' ∂ν, IsProbabilityMeasure Q')

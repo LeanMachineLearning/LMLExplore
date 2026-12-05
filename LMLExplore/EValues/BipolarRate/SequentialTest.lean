@@ -77,6 +77,8 @@ number of observations is Wald's.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -317,7 +319,7 @@ bipolar rate of `Q₁` against `S₁`, there are sequential tests `τ α` of eve
 i.i.d. laws of the members of the null, stopping times of `Filtration.piLT` with
 `P^ℕ (τ α < ∞) ≤ α` for every member `P` of the null, whose expected numbers of observations
 `𝔼[τ α]` under the i.i.d. law of `Q₁` satisfy `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`
-[EVR26, Note 01]. With the lower bound `log (1/α) / d ≤ 𝔼[τ]` for every test of level `α`, where
+[DS26, Theorem 3.5]. With the lower bound `log (1/α) / d ≤ 𝔼[τ]` for every test of level `α`, where
 `d` is the bipolar rate (`toENNReal_log_inv_div_bipolarRate_le_lintegral`), the optimal expected
 number of observations is `log (1/α) / d` to first order. The tests bet on successive blocks of
 `m` observations and stop when the product of the bets reaches `α⁻¹`. The bipolar rate may be

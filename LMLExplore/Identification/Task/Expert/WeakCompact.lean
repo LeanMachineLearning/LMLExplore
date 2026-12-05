@@ -24,8 +24,8 @@ product of the topologies of convergence in distribution. One sequence of expert
 the task only, determines `D*` at every model `θ` for the answer `i` such that the laws of the
 arms at the alternatives to `i` lie in a compact set `K` of instances and, at the laws of the arms
 at `θ`, `Ψ_w = ⨅ λ, ∑ a, w a KL(ν_a(θ), λ a)` is the same for `λ` in `K` and for `λ` the laws at
-the alternatives to `i`, for every allocation `w` with rational coordinates [EVR26, Note 55,
-Corollary 9]. Compact sets of alternatives are the case of `K` the set of their laws.
+the alternatives to `i`, for every allocation `w` with rational coordinates [DS26, Corollary 6.19].
+Compact sets of alternatives are the case of `K` the set of their laws.
 
 At such a model `D* = D(θ, ¬i)`, and `D* = 1 / T*(θ)` when `i` is the single correct answer
 (`LMLExplore.Identification.IdentTask.designRate_eq_answerValue_of_isCompact`,
@@ -50,6 +50,8 @@ metrizable space.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
@@ -67,15 +69,15 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} [Topol
   [PseudoMetrizableSpace 𝓨] [SeparableSpace 𝓨] [MeasurableSpace 𝓨] [BorelSpace 𝓨]
   (task : IdentTask α Θ ℐ 𝓨)
 
-/-- **Experts for the models whose alternatives lie in a weakly compact set** [EVR26, Note 55,
-Corollary 9]. Let the task have at least one arm and a nonempty countable set of answers. On a
-separable pseudo-metrizable observation space with its Borel σ-algebra, some sequence of experts,
-depending on the task only, determines `D*` at every model `θ` for the answer `i` such that the
-laws of the arms at the alternatives to `i` lie in a set `K` of instances that is compact for the
-product of the topologies of convergence in distribution, with
-`⨅ λ ∈ K, ∑ a, w a KL(ν_a(θ), λ a) = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` for every allocation
-`w` with rational coordinates. -/
-theorem exists_isExpert_determinesDesignRate_of_isCompact [Nonempty α] [Countable ℐ]
+/-- **Experts for the models whose alternatives lie in a weakly compact set** [DS26, Corollary
+6.19]. Let the task have at least one arm and a nonempty countable set of answers. On a separable
+pseudo-metrizable observation space with its Borel σ-algebra, some sequence of experts, depending on
+the task only, determines `D*` at every model `θ` for the answer `i` such that the laws of the arms
+at the alternatives to `i` lie in a set `K` of instances that is compact for the product of the
+topologies of convergence in distribution, with
+`⨅ λ ∈ K, ∑ a, w a KL(ν_a(θ), λ a) = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` for every allocation `w`
+with rational coordinates. -/ theorem exists_isExpert_determinesDesignRate_of_isCompact [Nonempty α]
+[Countable ℐ]
     [Nonempty ℐ] :
     ∃ (j : ℕ → ℐ) (S : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ),
       (∀ e, task.IsExpert (j e) (S e) (g e)) ∧ ∀ (θ : Θ) (i : ℐ)

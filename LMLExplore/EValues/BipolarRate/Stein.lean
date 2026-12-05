@@ -65,7 +65,7 @@ has power `β`, so that `α*_n(β) = ∞` and the quotient is `⊥`.
 * `ProbabilityTheory.limsup_neg_log_minTestSize_div_le_bipolarRate`: the strong converse,
   `limsup -(1/n) log α*_n(β) ≤ d` for `0 < β`.
 * `ProbabilityTheory.tendsto_neg_log_minTestSize_div_bipolarRate`: **the Stein lemma for
-  composite nulls**, `-(1/n) log α*_n(β) → d` for `β ∈ (0, 1)` [EVR26, Note 01].
+  composite nulls**, `-(1/n) log α*_n(β) → d` for `β ∈ (0, 1)` [DS26, Theorem 3.8].
 * `ProbabilityTheory.tendsto_neg_log_minTestSize_div_klDiv`: the Chernoff–Stein lemma, with its
   strong converse, for a simple null `{P₁}`: the limit is `klDiv Q₁ P₁`.
 
@@ -81,6 +81,8 @@ The statements and proofs are adapted from `EValuesResearch/Results/Numeraire.le
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
@@ -258,7 +260,7 @@ theorem limsup_neg_log_minTestSize_div_le_bipolarRate (Q₁ : Measure 𝓧) [IsP
 /-- **A Stein lemma for composite nulls, with strong converse.** For `β ∈ (0, 1)`, the smallest
 size `α*_n(β)` of a test of `n` observations of the i.i.d. null `S₁` with power at least `β`
 against `Q₁ ^ n` has `-(1/n) log α*_n(β)` tending to the bipolar rate, also when it is infinite
-[EVR26, Note 01]. The exponent does not depend on `β`. -/
+[DS26, Theorem 3.8]. The exponent does not depend on `β`. -/
 theorem tendsto_neg_log_minTestSize_div_bipolarRate (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hβ0 : 0 < β) (hβ1 : β < 1) :
     Tendsto (fun n : ℕ ↦ -ENNReal.log (minTestSize (Measure.pi fun _ : Fin n ↦ Q₁)

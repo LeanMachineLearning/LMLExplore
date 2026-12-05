@@ -25,7 +25,7 @@ answer that is not correct with probability at most `δ`, and nothing is asked w
 stop. Let `θ` be an admissible model with the single correct answer `i` and an alternative, at
 which `A` stops almost surely. Then `kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*` is the rate of the
 designs of the laws of the arms at `θ` against those at the alternatives to `i`: the expected
-stopping time is at least `kl(δ, 1 - δ) / D*` [EVR26, Note 41, Corollary 2; Note 55].
+stopping time is at least `kl(δ, 1 - δ) / D*` [DS26, Corollary 6.8].
 
 In `ℝ≥0∞`, `kl(δ, 1 - δ) / D* ≤ E_θ[τ]` whether or not `i` has an alternative and `A` stops almost
 surely at `θ`. For a family of algorithms `A δ` that are `δ`-correct when they stop for all small
@@ -37,7 +37,7 @@ then `D* ≥ 1 / c` [EVR26, Note 41]. Where `D* = 0`, an algorithm `δ`-correct 
 If the stopping time has a finite mean at `θ`, then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where `N τ` is
 the vector of the numbers of pulls of the arms before the stopping time and `G` is the growth of
 the designs proportional to a vector (`ProbabilityTheory.designGrowth`, written D-bar in [EVR26]),
-for the same laws [EVR26, Note 41, Corollary 2]. This bound needs no alternative to `i`. When
+for the same laws [DS26, Corollary 6.8]. This bound needs no alternative to `i`. When
 there is one, it is sharper than the bound with `D*`, since `G x ≤ D* ∑ a, x a`
 (`ProbabilityTheory.designGrowth_le_designRate_mul`), and it depends on the expected number of
 pulls of each arm, not only on their sum.
@@ -80,7 +80,7 @@ learns the design [EVR26, Note 49], which is `δ`-correct when it stops but need
 The bound with `D*` and its proof are adapted from `EValuesResearch/Results/DesignLearningWald.lean`
 (commit `cb8238f`) in the paper project `RemyDegenne/evalues_research`, and the bound with `G`
 and its proof from `EValuesResearch/Results/DesignWaldGrowth.lean` in the same project, written on
-top of its commit `fa943a5` [EVR26, Note 41, Corollary 2]. Both are rewritten on the API of
+top of its commit `fa943a5` [DS26, Corollary 6.8]. Both are rewritten on the API of
 LMLExplore, with the case `δ ≤ 0` deduced from small positive levels. The asymptotic lower bound is
 adapted from a proof in `EValuesResearch/Results/DesignLearning.lean` (commit `cb8238f`) in the same
 project, and the bound `1 / c ≤ D*` from `EValuesResearch/Results/DesignTesting.lean` (commit
@@ -92,6 +92,8 @@ positive levels (private lemmas). The bound for `δ`-correct algorithms,
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents.
@@ -174,7 +176,7 @@ private lemma IsDeltaCorrectOnStop.klBer_le_of_forall_pos {x : EReal}
   _ ≤ x := hx ε hε.1 hε.2 (hA.mono (hδ0.trans hε.1.le))
 
 /-- **Lower bound on the sample complexity with the rate of the designs, for algorithms
-`δ`-correct when they stop** [EVR26, Note 41, Corollary 2; Note 55]. Let `A` be `δ`-correct when
+`δ`-correct when they stop** [DS26, Corollary 6.8]. Let `A` be `δ`-correct when
 it stops with `δ ≤ 1 / 2`, let `i` be the only correct answer of the admissible model `θ`, and
 suppose that `i` has an alternative and that `A` stops almost surely on `θ`. Then
 `kl(δ, 1 - δ) ≤ D* E_θ[τ]`, where `D*` is the rate of the designs of the laws of the arms at `θ`
@@ -202,7 +204,7 @@ theorem IsDeltaCorrectOnStop.klBer_le_designRate_mul_expectedStoppingTime
   rw [Set.image_image, expectedStoppingTime_def, IdentAlg.stoppingTime_def]
 
 /-- **Lower bound on the sample complexity with the rate of the designs, for algorithms
-`δ`-correct when they stop**, in `ℝ≥0∞` [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when
+`δ`-correct when they stop**, in `ℝ≥0∞` [DS26, Corollary 6.8]. Let `A` be `δ`-correct when
 it stops with `δ ≤ 1 / 2` and let `i` be the only correct answer of the admissible model `θ`. Then
 `kl(δ, 1 - δ) / D* ≤ E_θ[τ]`, where `D*` is the rate of the designs of the laws of the arms at `θ`
 against those at the alternatives to `i`. In contrast to
@@ -254,7 +256,7 @@ theorem IsDeltaCorrectOnStop.not_stopsAS_of_designRate_eq_zero
 
 open Filter Topology in
 /-- **Asymptotic lower bound on the sample complexity with the rate of the designs, for algorithms
-`δ`-correct when they stop**, a consequence of [EVR26, Note 41, Corollary 2]. Let `A δ` be
+`δ`-correct when they stop**, a consequence of [DS26, Corollary 6.8]. Let `A δ` be
 `δ`-correct when it stops for all small enough `δ > 0`, let `i` be the only correct answer of the
 admissible model `θ`, and let `D*` be the rate of the designs of the laws of the arms at `θ`
 against those at the alternatives to `i`. Then for every `c < 1 / D*`,
@@ -286,7 +288,7 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnSto
 
 open Filter Topology in
 /-- **Asymptotic lower bound on the sample complexity with the rate of the designs, for algorithms
-`δ`-correct when they stop**, as a limit inferior; a consequence of [EVR26, Note 41, Corollary 2].
+`δ`-correct when they stop**, as a limit inferior; a consequence of [DS26, Corollary 6.8].
 Let `A δ` be `δ`-correct when it stops for all small enough `δ > 0`, let `i` be the only correct
 answer of the admissible model `θ`, and let `D*` be the rate of the designs of the laws of the arms
 at `θ` against those at the alternatives to `i`. Then
@@ -320,7 +322,7 @@ theorem inv_le_designRate_of_forall_frequently_expectedStoppingTime_le
     (liminf_expectedStoppingTime_div_log_le hc)
 
 /-- **Lower bound on the expected numbers of pulls with the growth of the designs, for algorithms
-`δ`-correct when they stop** [EVR26, Note 41, Corollary 2]. Let `A` be `δ`-correct when it stops
+`δ`-correct when they stop** [DS26, Corollary 6.8]. Let `A` be `δ`-correct when it stops
 with `δ ≤ 1 / 2`, let `i` be the only correct answer of the admissible model `θ`, and suppose that
 the stopping time `τ` of `A` has a finite mean on `θ`. Then `kl(δ, 1 - δ) ≤ G (E_θ[N τ])`, where
 `N_a τ` is the number of pulls of the arm `a` before `τ` and `G` is the growth of the designs

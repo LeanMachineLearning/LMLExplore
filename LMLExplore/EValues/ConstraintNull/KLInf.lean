@@ -59,13 +59,15 @@ logarithm of an e-variable, which Statlib's numeraire [LRR25] attains, and split
 * `ProbabilityTheory.integrable_posLog_of_klInf_constraintNull_ne_top`: a finite
   `klInf Q (constraintNull Φ)` gives the `Q`-integrability of `log⁺ |f|` for every `f ∈ Φ`, since
   a member of the null at finite relative entropy integrates `f`
-  (`ProbabilityTheory.integrable_posLog_of_klIntegral_ne_top`) [EVR26, Note 20, Corollary].
+  (`ProbabilityTheory.integrable_posLog_of_klIntegral_ne_top`) [DS26, Counterexample 4.12].
 * `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_klInf_ne_top`,
   `ProbabilityTheory.klInf_constraintNull_eq_iSup_eintegral_log_of_klInf_ne_top`: the dual formula
   holds whenever `klInf` is finite, with no integrability assumption.
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01–34 and the
   Lean library EValuesResearch, github.com/RemyDegenne/evalues_research (2026).
 * [HT15] J. Honda and A. Takemura, *Non-asymptotic analysis of a new bandit algorithm for
@@ -408,7 +410,7 @@ theorem iSup_eintegral_log_ofReal_one_add_eq_top (hg : ∀ i, Measurable (g i))
 finitely many measurable constraints `g i` and a finite measure `Q`, the largest expected
 logarithm under `Q` of an e-variable for the null is the supremum of the expected logarithms of
 the bets `1 + ∑ i, π i * g i`. The expected logarithm of a bet is `⊥` when the bet vanishes or is
-negative on a set of positive `Q`-measure. This follows [EVR26, Note 20]. -/
+negative on a set of positive `Q`-measure. This follows [DS26, Proposition 4.9]. -/
 theorem maxEPower_constraintNull_eq_iSup_eintegral_log (hg : ∀ i, Measurable (g i))
     (Q : Measure 𝓧) [IsFiniteMeasure Q] :
     maxEPower Q (constraintNull (range g)) =
@@ -427,7 +429,7 @@ theorem maxEPower_constraintNull_eq_iSup_eintegral_log (hg : ∀ i, Measurable (
 /-- **The smallest relative entropy to the null is its largest e-power**, the largest expected
 logarithm of an e-variable: for finitely many measurable constraints `g i` and a probability
 measure `Q` under which every `log⁺ |g i|` is integrable, with no constraint qualification. The
-null may be empty: both sides are then `⊤`. This follows [EVR26, Note 20]. -/
+null may be empty: both sides are then `⊤`. This follows [DS26, Theorem 4.10]. -/
 theorem klInf_constraintNull_eq_maxEPower {κ : Type*} [Finite κ] {g : κ → 𝓧 → ℝ}
     (hg : ∀ i, Measurable (g i)) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hQ : ∀ i, Integrable (fun x ↦ Real.posLog (g i x)) Q) :
@@ -447,7 +449,7 @@ theorem klInf_constraintNull_eq_maxEPower {κ : Type*} [Finite κ] {g : κ → �
 constraints**: for measurable constraints `g i` and a probability measure `Q` under which every
 `log⁺ |g i|` is integrable, the smallest relative entropy from `Q` to the null is the supremum of
 the expected logarithms of the bets `1 + ∑ i, π i * g i`, with no constraint qualification. The
-formulas of [HT15] for one mean constraint are cases of it. This follows [EVR26, Note 20]. -/
+formulas of [HT15] for one mean constraint are cases of it. This follows [DS26, Theorem 4.10]. -/
 theorem klInf_constraintNull_eq_iSup_eintegral_log (hg : ∀ i, Measurable (g i))
     (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hQ : ∀ i, Integrable (fun x ↦ Real.posLog (g i x)) Q) :
@@ -461,7 +463,7 @@ theorem klInf_constraintNull_eq_iSup_eintegral_log (hg : ∀ i, Measurable (g i)
 
 /-- **A finite smallest relative entropy needs logarithmic integrability**: for a finite measure
 `Q`, if `klInf Q (constraintNull Φ)` is finite, then `log⁺ |f|` is `Q`-integrable for every
-constraint `f ∈ Φ` [EVR26, Note 20, Corollary]. -/
+constraint `f ∈ Φ` [DS26, Counterexample 4.12]. -/
 theorem integrable_posLog_of_klInf_constraintNull_ne_top {Φ : Set (𝓧 → ℝ)} {f : 𝓧 → ℝ}
     [IsFiniteMeasure Q] (hf : f ∈ Φ) (hQ : klInf Q (constraintNull Φ) ≠ ⊤) :
     Integrable (fun x ↦ Real.posLog (f x)) Q := by
@@ -472,7 +474,7 @@ theorem integrable_posLog_of_klInf_constraintNull_ne_top {Φ : Set (𝓧 → ℝ
 /-- **The smallest relative entropy is the largest e-power whenever it is finite**: for finitely
 many measurable constraints `g i` and a probability measure `Q`, if
 `klInf Q (constraintNull (range g))` is finite, then it is the largest e-power of the null under
-`Q`, with no integrability assumption [EVR26, Note 20, Corollary]. -/
+`Q`, with no integrability assumption [DS26, Counterexample 4.12]. -/
 theorem klInf_constraintNull_eq_maxEPower_of_klInf_ne_top {κ : Type*} [Finite κ]
     {g : κ → 𝓧 → ℝ} (hg : ∀ i, Measurable (g i)) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hQ : klInf Q (constraintNull (range g)) ≠ ⊤) :

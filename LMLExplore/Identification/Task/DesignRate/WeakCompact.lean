@@ -24,7 +24,7 @@ alternatives to `i` lie in a set `K` of instances that is compact for the produc
 topologies of convergence in distribution. If, at the laws of the arms at `θ`, the costs
 `Ψ_w = ⨅ λ, ∑ a, w a KL(ν_a(θ), λ a)` are the same for `λ` in `K` and for `λ` the laws at the
 alternatives to `i`, for every allocation `w` with rational coordinates, then these bounds are
-equalities, the second when `i` is the single correct answer of `θ` [EVR26, Note 55, Corollary 9].
+equalities, the second when `i` is the single correct answer of `θ` [DS26, Corollary 6.19].
 Compact sets of alternatives are the case of `K` the set of their laws. For a nonempty set of arms,
 the value `D(θ, ¬i)` is positive when `K` does not contain the instance of the laws of the arms at
 `θ`.
@@ -46,12 +46,10 @@ paper project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 55, *Classes that are not dominated: attaining the rate and `D*`
-  with one procedure*, Corollary 9.
 -/
 
 public section
@@ -66,7 +64,7 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} [Topol
   {θ : Θ} {i : ℐ} {K : Set (α → ProbabilityMeasure 𝓨)}
 
 /-- **The rate of the designs is the value of the game where the alternatives lie in a weakly
-compact set** [EVR26, Note 55, Corollary 9]. On a pseudo-metrizable observation space with its
+compact set** [DS26, Corollary 6.19]. On a pseudo-metrizable observation space with its
 Borel σ-algebra, let the laws of the arms at the alternatives to the answer `i` lie in a set `K`
 of instances that is compact for the product of the topologies of convergence in distribution,
 with `⨅ λ ∈ K, ∑ a, w a KL(ν_a(θ), λ a) = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` for every
@@ -84,11 +82,10 @@ theorem designRate_eq_answerValue_of_isCompact (hK : IsCompact K)
   rw [designRate_eq_iSup_weightedKLInf_of_isCompact hK hΛK hw,
     task.iSup_weightedKLInf_eq_answerValue θ i]
 
-/-- **`D* = 1 / T*` where the alternatives lie in a weakly compact set** [EVR26, Note 55,
-Corollary 9; GK16]. On a pseudo-metrizable observation space with its Borel σ-algebra, let the
-laws of the arms at the alternatives to `i`, the single correct answer of the model `θ`, lie in a
-set `K` of instances that is compact for the product of the topologies of convergence in
-distribution, with
+/-- **`D* = 1 / T*` where the alternatives lie in a weakly compact set** [DS26, Corollary 6.19;
+GK16]. On a pseudo-metrizable observation space with its Borel σ-algebra, let the laws of the arms
+at the alternatives to `i`, the single correct answer of the model `θ`, lie in a set `K` of
+instances that is compact for the product of the topologies of convergence in distribution, with
 `⨅ λ ∈ K, ∑ a, w a KL(ν_a(θ), λ a) = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))` for every allocation
 `w` with rational coordinates. Then the rate of the designs against the alternatives to `i` is the
 inverse `1 / T*(θ)` of the characteristic time. -/

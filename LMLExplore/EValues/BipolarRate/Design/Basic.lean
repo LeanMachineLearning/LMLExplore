@@ -105,6 +105,8 @@ entropy `ProbabilityTheory.weightedKLInf` is adapted from
 
 ## References
 
+* [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
+  identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
   `results/41-several-arms-bipolar-rate.md`, Sections 1, 2, 5 and 7; Note 55, *Classes that are
   not dominated: attaining the rate and `D*` with one procedure*, Section 2.
@@ -182,14 +184,14 @@ lemma measurePreserving_designLaw_row (μ : α → Measure 𝓧)
 /-- The value of the design `n` for the instance `μ` against the set of instances `Λ`: the largest
 expected logarithm `∫ᵉ y, log (X y) ∂(designLaw μ n)` of a function `X` of the table of `n` that
 is an e-variable for the laws `designLaw ν n` of that table under the instances `ν` of `Λ`
-[EVR26, Note 41, Section 1]. -/
+[DS26, Definition 6.1]. -/
 noncomputable def designValue (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) (n : α → ℕ) :
     EReal :=
   maxEPower (designLaw μ n) ((fun ν ↦ designLaw ν n) '' Λ)
 
 /-- The rate of the designs for the instance `μ` against the set of instances `Λ`: the supremum
 over the designs `n` of the value of `n` per observation, `designValue μ Λ n / ∑ a, n a`
-[EVR26, Note 41, Section 1]. The empty design contributes `0`, since division by `0` in `EReal`
+[DS26, Definition 6.1]. The empty design contributes `0`, since division by `0` in `EReal`
 gives `0`. -/
 noncomputable def designRate (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) : EReal :=
   ⨆ n : α → ℕ, designValue μ Λ n / ((∑ a, n a : ℕ) : EReal)
@@ -334,7 +336,7 @@ theorem klIntegral_designLaw (μ ν : α → Measure 𝓧) [∀ a, IsProbability
 /-- The value of a design is at most the sum of the relative entropies of its observations from
 `μ` to any instance `ν` of `Λ`, `designValue μ Λ n ≤ ∑ a, n a * klDiv (μ a) (ν a)`: this is the
 value of the design against the simple null `{ν}`, by the tensorization of the relative entropy
-[EVR26, Note 41, Section 2]. -/
+[DS26, Corollary 6.6]. -/
 lemma designValue_le_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)] (hν : ν ∈ Λ)
     [∀ a, IsProbabilityMeasure (ν a)] (n : α → ℕ) :
     designValue μ Λ n ≤ ((∑ a, (n a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
@@ -478,7 +480,7 @@ theorem designRate_le_iSup_iInf_of_forall_designValue_le {ι : Type*} {S : Set �
 /-- **The entropy bound on the rate of the designs.** The rate of the designs is at most the
 supremum over the probability vectors `w` of `⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`: the
 rate is at most the inverse `1 / T*(μ)` of the characteristic time of Garivier and Kaufmann, with
-the alternatives `Λ` [EVR26, Note 41, Corollary 2]. The weights of `w` enter `Ψ_w(μ)` as
+the alternatives `Λ` [DS26, Corollary 6.6]. The weights of `w` enter `Ψ_w(μ)` as
 `(w a).toNNReal`, so that `((w a).toNNReal : ℝ≥0∞)` is `ENNReal.ofReal (w a)`. -/
 theorem designRate_le_iSup_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
@@ -559,7 +561,7 @@ theorem measurePreserving_designBlockEquiv (μ : α → Measure 𝓧) [∀ a, Is
 
 /-- **Blocks.** The table of the design `m • r` is made of `m` independent tables of the design
 `r`, so its value is the largest expected logarithm of an `m`-sample e-variable for the i.i.d.
-null of the laws `designLaw ν r` of the tables of `r`, `ν ∈ Λ` [EVR26, Note 41, Section 1]. -/
+null of the laws `designLaw ν r` of the tables of `r`, `ν ∈ Λ` [DS26, Proposition 6.2]. -/
 theorem maxLogGrowth_designLaw (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (r : α → ℕ) (m : ℕ) :
     maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) m = designValue μ Λ (m • r) := by
@@ -581,7 +583,7 @@ theorem bipolarRate_designLaw_le (μ : α → Measure 𝓧) [∀ a, IsProbabilit
 
 /-- **The rate of the designs and the bipolar rates of blocks.** The rate of the designs is the
 supremum over the designs `r` of the bipolar rate of the tables of `r` against the tables of the
-instances of `Λ`, per observation of `r` [EVR26, Note 41, Section 1]. As in `designRate`, the
+instances of `Λ`, per observation of `r` [DS26, Proposition 6.2]. As in `designRate`, the
 empty design contributes `0`. -/
 theorem designRate_eq_iSup_bipolarRate (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
@@ -657,7 +659,7 @@ theorem designValue_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaF
     mapNull_sampleNull_image fun ν hν ↦ have := hΛ ν hν; h_map ν]
 
 /-- **One source.** With one source, the rate of the designs is the bipolar rate of the law of the
-source against the laws of the source in `Λ` [EVR26, Note 41, Section 1]. -/
+source against the laws of the source in `Λ` [DS26, Proposition 6.2]. -/
 theorem designRate_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) :
     designRate μ Λ = bipolarRate (μ default) ((fun ν ↦ ν default) '' Λ) := by
@@ -740,7 +742,7 @@ theorem designValue_eq_maxLogGrowth_of_forall_ne [∀ b, IsProbabilityMeasure (�
     maxEPower_singleton_eq_klDiv, klDiv_self, EReal.coe_ennreal_zero, add_zero, maxLogGrowth_def]
 
 /-- With one informative source `a`, the value of a design is at most `n a` times the bipolar rate
-of the source `a` against its laws in `Λ` [EVR26, Note 41, Section 7]. -/
+of the source `a` against its laws in `Λ` [DS26, Example 6.16]. -/
 theorem designValue_le_mul_bipolarRate_of_forall_ne [∀ b, IsProbabilityMeasure (μ b)] {a : α}
     (hΛ : ∀ ν ∈ Λ, ν a Set.univ ≤ 1) (hne : Λ.Nonempty)
     (hΛa : ∀ ν ∈ Λ, ∀ b ≠ a, ν b = μ b) (n : α → ℕ) :
