@@ -23,6 +23,7 @@ public import Mathlib.Data.EReal.Inv
   with the real `n * r`. They turn a bound on a normalized exponent into a bound on the exponent.
 * `EReal.div_natCast_le_iff`: for `0 < n`, `y / n ≤ c` if and only if `y ≤ n * c`, for any
   extended real `c`.
+* `EReal.iSup_div_natCast`: for `0 < n`, dividing by `n` commutes with suprema.
 -/
 
 public section
@@ -67,5 +68,12 @@ lemma div_natCast_lt_coe_iff (hn : 0 < n) : y / n < r ↔ y < ((n * r : ℝ) : E
 /-- For `0 < n`, `y / n` is at most `c` if and only if `y` is at most `n * c`. -/
 lemma div_natCast_le_iff (hn : 0 < n) {c : EReal} : y / n ≤ c ↔ y ≤ n * c :=
   div_le_iff_le_mul (by exact_mod_cast hn) (natCast_ne_top n)
+
+/-- For `0 < n`, dividing by `n` commutes with suprema: `(⨆ i, f i) / n = ⨆ i, f i / n`. -/
+lemma iSup_div_natCast {ι : Sort*} (hn : 0 < n) (f : ι → EReal) :
+    (⨆ i, f i) / n = ⨆ i, f i / n :=
+  le_antisymm ((div_natCast_le_iff hn).2 (iSup_le fun i ↦ (div_natCast_le_iff hn).1
+    (le_iSup (fun i ↦ f i / n) i)))
+    (iSup_le fun i ↦ div_le_div_right_of_nonneg (Nat.cast_nonneg' n) (le_iSup f i))
 
 end EReal

@@ -346,11 +346,9 @@ theorem eventually_mul_log_le_integral_pullCount_of_forall_le_rpow
     linarith
   have hkl := klBer_le_integral_pullCount_mul_bipolarRate_of_integral_le hΛ hne hΛa hn hδ hη0
     (by linarith) hΛn hκn
-  rw [← hdr, ← EReal.coe_mul, klBer_eq_ofReal_klBerReal ⟨by linarith, by linarith⟩
-    ⟨hδ.le, hδ1.le⟩ (klBer_ne_top ⟨hδ, hδ1⟩), EReal.coe_ennreal_ofReal,
-    EReal.coe_le_coe_iff] at hkl
-  exact (mul_log_le_of_klBerReal_le hn hC' hr hη0.le (by linarith) hδ1 hηp h3n
-    ((le_max_left _ _).trans hkl)).not_gt hlt
+  rw [← hdr, ← EReal.coe_mul, coe_klBer_eq_klBerReal ⟨by linarith, by linarith⟩
+    ⟨hδ.le, hδ1.le⟩ (klBer_ne_top ⟨hδ, hδ1⟩), EReal.coe_le_coe_iff] at hkl
+  exact (mul_log_le_of_klBerReal_le hn hC' hr hη0.le (by linarith) hδ1 hηp h3n hkl).not_gt hlt
 
 /-- **The lower bound `1 / d` for algorithms consistent uniformly over the alternatives**
 [EVR26, Note 47, Theorem 1.1]. Let the bandits of `Λ` differ from `κ` at the arm `a` only, and
