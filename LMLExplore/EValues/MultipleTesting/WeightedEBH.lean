@@ -40,6 +40,9 @@ procedure of `LMLExplore.EValues.MultipleTesting.EBH` is the case of the weights
   the number of rejections of weighted e-BH, and its threshold form.
 * `ProbabilityTheory.weightedEBH_mono`: weighted e-BH is monotone in the set of hypotheses, the
   level, the weights and the e-values, so online e-BH never retracts a rejection [FXR26, §2].
+* `ProbabilityTheory.weightedEBH_congr`, `ProbabilityTheory.map_weightedEBH`: weighted e-BH
+  depends on the level and the weights only through their products, and commutes with relabelling
+  the hypotheses.
 
 ## References
 
@@ -255,6 +258,21 @@ theorem weightedEBH_mono (hJ : J ⊆ J') (hα : α ≤ α') (hγ : γ ≤ γ') (
     weightedEBH γ e α J ⊆ weightedEBH γ' e' α' J' :=
   (isWeightedSelfConsistent_weightedEBH.mono hα hγ he).subset_weightedEBH
     (weightedEBH_subset.trans hJ)
+
+/-- **Weighted e-BH depends on the level and the weights only through their products** on the
+hypotheses of `J`. -/
+theorem weightedEBH_congr (h : ∀ i ∈ J, α * γ i = α' * γ' i) :
+    weightedEBH γ e α J = weightedEBH γ' e α' J := by
+  have hc (k : ℕ) : {j ∈ J | 1 ≤ α * γ j * k * e j} = {j ∈ J | 1 ≤ α' * γ' j * k * e j} :=
+    filter_congr fun j hj ↦ by rw [h j hj]
+  simp only [weightedEBH_def, hc]
+
+/-- **Weighted e-BH commutes with relabelling the hypotheses**: for an embedding `f : κ ↪ ι`, the
+image under `f` of weighted e-BH on `J` for the weights `γ ∘ f` and the e-values `e ∘ f` is
+weighted e-BH on the image of `J` for the weights `γ` and the e-values `e`. -/
+theorem map_weightedEBH {κ : Type*} (f : κ ↪ ι) (γ e : ι → ℝ≥0∞) (α : ℝ≥0∞) (J : Finset κ) :
+    (weightedEBH (γ ∘ f) (e ∘ f) α J).map f = weightedEBH γ e α (J.map f) := by
+  simp only [weightedEBH_def, filter_map, card_map, Function.comp_apply]
 
 end WeightedEBH
 
