@@ -27,7 +27,10 @@ with a constant `ε ∈ (0, 1)` bounds its logarithm below, at a cost of at most
 The extended integral of a finite sum is the sum of the extended integrals when none of them is
 `⊥`, by induction from Statlib's `eintegral_add`. This lemma is adapted from
 `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`. The lemmas `bot_lt_eintegral_of_le` and
+`setEIntegral_log_eq_eintegral_log_piecewise` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean` in the paper project
+`RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
 
 ## Main statements
 
@@ -53,6 +56,13 @@ The extended integral of a finite sum is the sum of the extended integrals when 
   of the truncated logarithm `ENNReal.truncLog c f` for some level `c`.
 * `MeasureTheory.ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top`: if the extended integral
   of `log f` is finite, then `f` is almost everywhere positive and finite.
+* `MeasureTheory.bot_lt_eintegral_of_le`: under a finite measure, the extended integral of a
+  function almost everywhere at least some `b ≠ ⊥` is not `⊥`.
+* `MeasureTheory.ae_eq_zero_of_eintegral_nonpos`: an almost everywhere nonnegative function with
+  a nonpositive extended integral is almost everywhere zero.
+* `MeasureTheory.setEIntegral_log_eq_eintegral_log_piecewise`: the extended integral of `log f`
+  over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
+  outside `s`.
 -/
 
 public section
@@ -246,5 +256,40 @@ theorem ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top {Ω : Type*} [Measur
     ae_ne_top_of_eintegral_ne_top hf_log (eintegrable_of_eintegral_ne_bot h_bot) h_top]
     with x h1 h2
   exact ⟨by simpa using h1, by simpa using h2⟩
+
+/-- Under a finite measure, the extended integral of a function that is almost everywhere at least
+some `b ≠ ⊥` is not `⊥`. Statlib's `eintegral_lt_top_of_le` is the bound from above. -/
+theorem bot_lt_eintegral_of_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
+    {f : Ω → EReal} {b : EReal} (hf : ∀ᵐ x ∂μ, b ≤ f x) (hb : b ≠ ⊥) :
+    ⊥ < ∫ᵉ x, f x ∂μ := by
+  refine lt_of_lt_of_le ?_ ((eintegral_const b μ).symm.trans_le (eintegral_mono_ae hf))
+  induction b using EReal.rec with
+  | bot => exact absurd rfl hb
+  | coe b =>
+    rw [← EReal.coe_ennreal_toReal (measure_ne_top μ Set.univ), ← EReal.coe_mul]
+    exact EReal.bot_lt_coe _
+  | top => exact EReal.bot_lt_zero.trans_le (EReal.mul_nonneg le_top (EReal.coe_ennreal_nonneg _))
+
+/-- An almost everywhere nonnegative function with a nonpositive extended integral is almost
+everywhere zero. -/
+theorem ae_eq_zero_of_eintegral_nonpos {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    {f : Ω → EReal} (hf_meas : AEMeasurable f μ) (hf : 0 ≤ᵐ[μ] f) (h : ∫ᵉ x, f x ∂μ ≤ 0) :
+    f =ᵐ[μ] 0 := by
+  rw [eintegral_eq_lintegral_of_nonneg_ae hf, ← EReal.coe_ennreal_zero,
+    EReal.coe_ennreal_le_coe_ennreal_iff, nonpos_iff_eq_zero] at h
+  filter_upwards [(lintegral_eq_zero_iff' hf_meas.ereal_toENNReal).1 h, hf] with x hx hx0
+  exact le_antisymm (EReal.toENNReal_eq_zero_iff.1 hx) hx0
+
+/-- The extended integral of `log f` over a measurable set `s` is the extended integral over the
+whole space of the logarithm of the function equal to `f` on `s` and to `1` outside `s`. -/
+theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {s : Set Ω} [∀ x, Decidable (x ∈ s)] (hs : MeasurableSet s)
+    (f : Ω → ℝ≥0∞) :
+    ∫ᵉ x in s, ENNReal.log (f x) ∂μ = ∫ᵉ x, ENNReal.log (s.piecewise f 1 x) ∂μ := by
+  rw [eintegral_eq_setEIntegral_of_eq_zero (μ := μ) hs (ae_of_all _ fun x hx ↦ by
+    rw [Set.piecewise_eq_of_notMem _ _ _ hx, Pi.one_apply, ENNReal.log_one])]
+  refine eintegral_congr_ae ?_
+  filter_upwards [ae_restrict_mem hs] with x hx
+  rw [Set.piecewise_eq_of_mem _ _ _ hx]
 
 end MeasureTheory
