@@ -68,6 +68,8 @@ positive mean under `Q ^ n m` as soon as `h m` has. Two procedures are built fro
   on the clock `Nat.sqrt k ^ 2` does the same [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`: the nine equivalent conditions
   [Ram26, Theorem 3.1].
+* `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero`: power one against
+  the laws that charge a set no member of the null charges.
 
 ## Implementation notes
 
@@ -693,5 +695,37 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
   tfae_have 9 → 2 := fun ⟨t, ht, M, _, _, hM, _, hMQ⟩ α hα ↦
     exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
   tfae_finish
+
+/-- **Power one against the laws that charge a set the null does not charge.** Let `S₁` be a null
+of probability measures and `A` a measurable set with `P A = 0` for every `P ∈ S₁`. For every
+`α ≠ 0`, some level-`α` sequential test for the i.i.d. null is finite almost surely under the
+i.i.d. law of every probability measure `Q` with `Q A ≠ 0`. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {A : Set 𝓧} (hA : MeasurableSet A)
+    (hA₀ : ∀ P ∈ S₁, P A = 0) {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q A ≠ 0 →
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
+  -- the event `{y | y 0 ∈ A}` of one observation has probability `P A` under `P`
+  have hbox : {y : Fin 1 → 𝓧 | y 0 ∈ A} = univ.pi fun _ ↦ A := by
+    ext y
+    simp [Fin.forall_fin_one]
+  have hpi (P : Measure 𝓧) [IsProbabilityMeasure P] :
+      Measure.pi (fun _ : Fin 1 ↦ P) {y | y 0 ∈ A} = P A := by
+    simp [hbox, Measure.pi_pi]
+  have hnull : ⨆ P ∈ S₁, Measure.pi (fun _ : Fin 1 ↦ P) {y | y 0 ∈ A} = 0 := by
+    refine ENNReal.iSup_eq_zero.2 fun P ↦ ENNReal.iSup_eq_zero.2 fun hP ↦ ?_
+    have := hS₁ P hP
+    rw [hpi, hA₀ P hP]
+  have hB : MeasurableSet {y : Fin 1 → 𝓧 | y 0 ∈ A} := by
+    rw [hbox]
+    exact .univ_pi fun _ ↦ hA
+  have h52 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ {Q | Q A ≠ 0}).out 5 2
+  obtain ⟨τ, hτ, hτQ⟩ := h52.1 ⟨fun _ ↦ 1, fun _ ↦ {y | y 0 ∈ A}, fun _ ↦ hB, fun Q _ hQ ↦
+    ⟨0, by
+      beta_reduce
+      rw [hnull, hpi]
+      exact pos_iff_ne_zero.2 (mem_ofPred.1 hQ)⟩⟩ α hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (mem_ofPred.2 hQ)⟩
 
 end ProbabilityTheory
