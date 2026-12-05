@@ -215,28 +215,6 @@ theorem inv_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈ S)
 
 end IsEDetector
 
-/-- The e-detectors for a null form a convex set: a convex combination `a • M + b • N`, with
-`a + b = 1`, of two e-detectors is an e-detector. This is the case of finite mixtures of
-[SRR24, Proposition 2.3]. -/
-theorem convex_isEDetector (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) :
-    Convex ℝ≥0∞ {M : ℕ → Ω → ℝ≥0∞ | IsEDetector M ℱ S} := by
-  intro M hM N hN a b _ _ hab
-  refine ⟨fun n ↦ ((hM.adapted n).const_smul a).add ((hN.adapted n).const_smul b),
-    fun τ hτ hτ_top P hP ↦ ?_⟩
-  have hMτ := measurable_stoppedValue_of_countable hM.measurable hτ.measurable'
-  have hNτ := measurable_stoppedValue_of_countable hN.measurable hτ.measurable'
-  -- the stopped value of `a • M + b • N` is `a • stoppedValue M τ + b • stoppedValue N τ`, by
-  -- definition of `stoppedValue`
-  have h_eq : stoppedValue (a • M + b • N) τ =
-      fun ω ↦ a * stoppedValue M τ ω + b * stoppedValue N τ ω := rfl
-  rw [h_eq, lintegral_add_left (hMτ.const_mul a), lintegral_const_mul a hMτ,
-    lintegral_const_mul b hNτ]
-  calc a * ∫⁻ ω, stoppedValue M τ ω ∂P + b * ∫⁻ ω, stoppedValue N τ ω ∂P
-      ≤ a * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P + b * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
-        gcongr a * ?_ + b * ?_
-        exacts [hM.lintegral_le τ hτ hτ_top P hP, hN.lintegral_le τ hτ hτ_top P hP]
-    _ = ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by rw [← add_mul, hab, one_mul]
-
 /-- **Countable mixtures of e-detectors** [SRR24, Proposition 2.3]. For e-detectors `M i`, `i` in a
 countable type, and weights `w i` with `∑' i, w i ≤ 1`, the mixture `n ↦ ∑' i, w i * M i n` is an
 e-detector. -/
@@ -261,6 +239,21 @@ theorem isEDetector_tsum_mul {ι : Type*} [Countable ι] {M : ι → ℕ → Ω 
     _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
         calc _ ≤ 1 * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by gcongr
           _ = _ := one_mul _
+
+/-- The e-detectors for a null form a convex set: a convex combination `a • M + b • N`, with
+`a + b = 1`, of two e-detectors is an e-detector. This is the case of finite mixtures of
+[SRR24, Proposition 2.3]. -/
+theorem convex_isEDetector (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) :
+    Convex ℝ≥0∞ {M : ℕ → Ω → ℝ≥0∞ | IsEDetector M ℱ S} := by
+  intro M hM N hN a b _ _ hab
+  have h := isEDetector_tsum_mul (ι := Fin 2) (M := ![M, N]) (Fin.forall_fin_two.2 ⟨hM, hN⟩)
+    (w := ![a, b]) (by simp [tsum_fintype, Fin.sum_univ_two, hab])
+  -- `a • M + b • N` is the mixture of `M` and `N` with the weights `a` and `b`
+  have h_eq : a • M + b • N = fun n ω ↦ ∑' i, ![a, b] i * ![M, N] i n ω := by
+    ext n ω
+    simp [tsum_fintype, Fin.sum_univ_two]
+  rw [h_eq]
+  exact h
 
 /-! ### E-processes from a time -/
 

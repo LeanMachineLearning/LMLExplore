@@ -298,9 +298,9 @@ theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : S
       ∀ (E : ℕ → Ω → ℝ≥0∞) (ω : Ω),
         stoppedValue (Function.extend t E 0) τ ω ≤ stoppedValue E κ ω := by
   -- `κ ω` is the index of the first block end at or after `τ ω`
-  have hex (ω : Ω) : ∃ k, τ ω ≤ t k := by
-    obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 (hτ_top ω)
-    exact ⟨n, by rw [← hn, ← Nat.cast_withTop, Nat.cast_le]; exact ht.id_le n⟩
+  have hτ_le (ω : Ω) : τ ω ≤ t (τ ω).untopA :=
+    (WithTop.natCast_untopA (hτ_top ω)).symm.trans_le (by exact_mod_cast ht.id_le _)
+  have hex (ω : Ω) : ∃ k, τ ω ≤ t k := ⟨_, hτ_le ω⟩
   classical
   set κ : Ω → WithTop ℕ := fun ω ↦ Nat.find (hex ω) with hκ_def
   have hκ_le (ω : Ω) (k : ℕ) : κ ω ≤ k ↔ τ ω ≤ t k := by
@@ -316,9 +316,8 @@ theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : S
     exact (Filtration.measurableSet_comp_iff ℱ ht.monotone k).2
       (hτ.measurableSet_le_natCast (t k))
   · -- `τ ω = n` is at most the block end `t n`
-    obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 (hτ_top ω)
-    rw [← hn, ← Nat.cast_withTop, hκ_le, ← hn, ← Nat.cast_withTop, Nat.cast_le]
-    exact ht.id_le n
+    calc κ ω ≤ (τ ω).untopA := (hκ_le ω _).2 (hτ_le ω)
+      _ = τ ω := WithTop.natCast_untopA (hτ_top ω)
   · simp only [stoppedValue]
     by_cases hj : ∃ k, t k = (τ ω).untopA
     · obtain ⟨k, hk⟩ := hj
