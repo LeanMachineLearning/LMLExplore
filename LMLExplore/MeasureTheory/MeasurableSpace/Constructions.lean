@@ -16,12 +16,13 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 ## Main definitions
 
 * `MeasureTheory.initSeg n`: the first `n` terms of a sequence, as a function on `Fin n`.
-* `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
-  `x₀`; `MeasureTheory.initSeg_padSeq` recovers `y`.
 * `MeasureTheory.appendSeq x y`: the sequence that starts with a tuple `x : Fin k → 𝓧` and
   continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x`,
   `MeasureTheory.appendSeq_add` reads `y` from index `k` on, and
   `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its first `k` terms and the rest.
+* `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
+  `x₀`, that is `appendSeq y` of the constant sequence `x₀`; `MeasureTheory.initSeg_padSeq`
+  recovers `y`.
 
 ## Main statements
 
@@ -228,41 +229,6 @@ lemma dependsOn_comp_initSeg {β : Type*} {n : ℕ} (g : (Fin n → 𝓧) → β
     DependsOn (g ∘ initSeg n) (Set.Iio n) :=
   fun _ _ h ↦ congrArg g (dependsOn_initSeg n h)
 
-/-- The sequence that extends the tuple `y : Fin n → 𝓧` by the constant `x₀`. -/
-def padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : ℕ → 𝓧 := fun i ↦ if h : i < n then y ⟨i, h⟩ else x₀
-
-/-- The term `i` of `padSeq x₀ y` is `y i` for `i < n`, and `x₀` otherwise. -/
-lemma padSeq_def (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) :
-    padSeq x₀ y = fun i ↦ if h : i < n then y ⟨i, h⟩ else x₀ := (rfl)
-
-/-- The first `n` terms of `padSeq x₀ y` are the entries of `y`. -/
-lemma padSeq_of_lt (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : i < n) :
-    padSeq x₀ y i = y ⟨i, hi⟩ := by
-  simp [padSeq_def, hi]
-
-/-- The terms of `padSeq x₀ y` from index `n` on are `x₀`. -/
-lemma padSeq_of_le (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : n ≤ i) :
-    padSeq x₀ y i = x₀ := by
-  simp [padSeq_def, hi.not_gt]
-
-/-- The term `i : Fin n` of `padSeq x₀ y` is `y i`. -/
-@[simp]
-lemma padSeq_val (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) (i : Fin n) : padSeq x₀ y i = y i :=
-  padSeq_of_lt x₀ y i.isLt
-
-/-- The first `n` terms of `padSeq x₀ y` are `y`. -/
-@[simp]
-lemma initSeg_padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : initSeg n (padSeq x₀ y) = y :=
-  funext fun i ↦ by rw [initSeg_apply, padSeq_val]
-
-/-- Extending a tuple by a constant is measurable. -/
-@[fun_prop]
-lemma measurable_padSeq (x₀ : 𝓧) (n : ℕ) : Measurable (padSeq x₀ (n := n)) := by
-  refine Measurable.of_eval fun i ↦ ?_
-  by_cases hi : i < n
-  · simpa only [padSeq_of_lt x₀ _ hi] using measurable_pi_apply _
-  · simpa only [padSeq_of_le x₀ _ (not_lt.1 hi)] using measurable_const
-
 /-- The sequence that starts with the tuple `x : Fin k → 𝓧` and continues with the sequence `y`:
 its term `i` is `x i` for `i < k` and `y (i - k)` otherwise. -/
 def appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) : ℕ → 𝓧 :=
@@ -311,11 +277,6 @@ lemma appendSeq_initSeg (k : ℕ) (ω : ℕ → 𝓧) : appendSeq (initSeg k ω)
     · rw [appendSeq_of_lt _ _ hi, initSeg_apply]
     · rw [appendSeq_of_le _ _ hi, Nat.add_sub_cancel' hi]
 
-/-- Continuing a tuple by a constant sequence is extending it by that constant. -/
-lemma appendSeq_const (x₀ : 𝓧) {k : ℕ} (x : Fin k → 𝓧) :
-    appendSeq x (fun _ ↦ x₀) = padSeq x₀ x := by
-  rw [appendSeq_def, padSeq_def]
-
 /-- A sequence that starts with a tuple and continues with a sequence is a measurable function of
 the pair. -/
 @[fun_prop]
@@ -327,6 +288,38 @@ lemma measurable_appendSeq (k : ℕ) :
     fun_prop
   · simp only [appendSeq_of_le _ _ (not_lt.1 hi)]
     fun_prop
+
+/-- The sequence that extends the tuple `y : Fin n → 𝓧` by the constant `x₀`. -/
+def padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : ℕ → 𝓧 := appendSeq y fun _ ↦ x₀
+
+/-- Extending a tuple by a constant is continuing it by the constant sequence. -/
+lemma padSeq_def (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : padSeq x₀ y = appendSeq y fun _ ↦ x₀ := (rfl)
+
+/-- The first `n` terms of `padSeq x₀ y` are the entries of `y`. -/
+lemma padSeq_of_lt (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : i < n) :
+    padSeq x₀ y i = y ⟨i, hi⟩ := by
+  rw [padSeq_def, appendSeq_of_lt y _ hi]
+
+/-- The terms of `padSeq x₀ y` from index `n` on are `x₀`. -/
+lemma padSeq_of_le (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) {i : ℕ} (hi : n ≤ i) :
+    padSeq x₀ y i = x₀ := by
+  rw [padSeq_def, appendSeq_of_le y _ hi]
+
+/-- The term `i : Fin n` of `padSeq x₀ y` is `y i`. -/
+@[simp]
+lemma padSeq_val (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) (i : Fin n) : padSeq x₀ y i = y i :=
+  padSeq_of_lt x₀ y i.isLt
+
+/-- The first `n` terms of `padSeq x₀ y` are `y`. -/
+@[simp]
+lemma initSeg_padSeq (x₀ : 𝓧) {n : ℕ} (y : Fin n → 𝓧) : initSeg n (padSeq x₀ y) = y := by
+  rw [padSeq_def, initSeg_appendSeq]
+
+/-- Extending a tuple by a constant is measurable. -/
+@[fun_prop]
+lemma measurable_padSeq (x₀ : 𝓧) (n : ℕ) : Measurable (padSeq x₀ (n := n)) := by
+  simp_rw [funext (padSeq_def x₀)]
+  exact (measurable_appendSeq n).comp (measurable_id.prodMk (measurable_const (a := fun _ ↦ x₀)))
 
 /-- A measurable function of the first `n` terms of a sequence is a measurable function of the
 initial segment of length `n`. -/
