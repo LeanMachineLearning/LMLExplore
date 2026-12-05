@@ -20,6 +20,7 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.FamilyBet
+import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.BipolarRate.TimeMixture
 import LMLExplore.EValues.EProcess.LevelStoppingTime
@@ -49,8 +50,9 @@ measure `Q ∈ 𝒬` (`ProbabilityTheory.AttainsBipolarRate`). No e-process for 
 faster at any alternative (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`).
 
 On any measurable space, these classes are characterized by countable families of block bets
-[DS26, Proposition 5.2], or of events of finitely many observations, as in condition (i) of
-[Ram26, Theorem 3.23]. The following are equivalent:
+[DS26, Proposition 5.2], by the growth of one e-process in expectation [Ram26, Theorem 3.23], or
+by events of finitely many observations, as in condition (i) of [Ram26, Theorem 3.23]. The
+following are equivalent:
 
 1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
    `𝒬`;
@@ -60,7 +62,12 @@ On any measurable space, these classes are characterized by countable families o
 3. countably many bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with
    `exp (g i)` an e-variable for the `len i`-sample null, have
    `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`;
-4. countably many measurable events `A i` of `len i ≥ 1` observations, of probability at most
+4. some e-process for the i.i.d. null, at least `1/2` and finite everywhere, attains the rate on
+   `𝒬` and has `(1/n) 𝔼[log (E n)]` tending to `bipolarRate Q S₁` under the i.i.d. law of every
+   probability measure `Q ∈ 𝒬`;
+5. some e-process for the i.i.d. null has `bipolarRate Q S₁ ≤ liminf (1/n) 𝔼[log (E n)]` under
+   the i.i.d. law of every probability measure `Q ∈ 𝒬`;
+6. countably many measurable events `A i` of `len i ≥ 1` observations, of probability at most
    `a i` under the `len i`-fold product of every member of `S₁`, have
    `⨆ i, klBer (max (Q ^ len i (A i)) (a i)) (a i) / len i = bipolarRate Q S₁` for every
    probability measure `Q ∈ 𝒬`, condition (i) of [Ram26, Theorem 3.23].
@@ -77,6 +84,12 @@ and in expectation. The domination by an s-finite measure in
 construction, serves only to build such a family
 (`ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate`). Every countable class is one on which
 the rate is attained, with no countable generation and no dominating measure.
+
+From `3` to `4`, the cash-hedged mixture of the offset block bets `exp (g i)`
+(`ProbabilityTheory.expBlockMixture`, [Ram26, Lemma 3.22]) is at least `1/2`, finite everywhere,
+and grows at the rate almost surely and in expectation. From `5` to `3`, the truncated logarithms
+of the mixtures `(1 + E n) / 2` are bounded block bets whose means reach the growth of `E` in
+expectation (`ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`).
 
 The tests that threshold the e-process built from a family are at the rate too [EVR26, Notes 13
 and 55]. The first time `τ α` at which it reaches `α⁻¹` is a sequential test of level `α`, and for
@@ -110,7 +123,8 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
   a measurable event `A` of `m` observations has
   `klBer (max (Q ^ m (A)) a) a / m ≤ bipolarRate Q S₁` for every probability measure `Q` and every
   level `a` bounding its probability under the null [Ram26, (3.8)].
-* `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the four equivalent conditions.
+* `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the six equivalent conditions; the last
+  three are conditions (iii), (iv) and (i) of [Ram26, Theorem 3.23].
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_countable`: one e-process attains the
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
   at each of its probability measures
@@ -134,13 +148,13 @@ least at the rate `(∫ g i ∂Q ^ len i) / len i` of each member. The time mixt
 construction. The members of no observation (`len i = 0`) are allowed in the construction, with
 the value `0` (division by zero); their bets are constants.
 
-The event form `4` uses the one-sided binary relative entropy `klBer (max q a) a`, which is the
-binary relative entropy `kl(q, a)` when `a ≤ q` and `0` otherwise. From `4` to `3`, each event
+The event form `6` uses the one-sided binary relative entropy `klBer (max q a) a`, which is the
+binary relative entropy `kl(q, a)` when `a ≤ q` and `0` otherwise. From `6` to `3`, each event
 gives countably many binary bets whose means approach it
 (`ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`), and no event exceeds the rate
-(`ProbabilityTheory.klBer_max_div_le_bipolarRate`). From `1` to `4`, the events
+(`ProbabilityTheory.klBer_max_div_le_bipolarRate`). From `1` to `6`, the events
 `{exp (n r) ≤ E n}`, `r ∈ ℚ`, have probability at most `exp (-n r)` under the null and tend to be
-sure under `Q` for `r` below the rate, and `kl(q, a) ≥ q log (1 / a) - log 2`. [Ram26] states `4`
+sure under `Q` for `r` below the rate, and `kl(q, a) ≥ q log (1 / a) - log 2`. [Ram26] states `6`
 with the worst-case null probabilities of the events as their levels; here the levels are any
 bounds on these probabilities. This part is adapted from
 `Ramdas2026Complete/Ram2026/BoundedBet.lean` and `Ramdas2026Complete/Ram2026/Theorem3_23.lean` in
@@ -175,7 +189,11 @@ bets recovering the rate, which `ProbabilityTheory.exists_attainsBipolarRate_tfa
 equivalent to attaining the bipolar rate.
 `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae` and its proof are adapted from
 `Ramdas2026Complete/Ram2026/Corollary3_26.lean` (commit `14042ee`) in the paper project
-`RemyDegenne/Ramdas2026Complete`, rewritten on the API of this file.
+`RemyDegenne/Ramdas2026Complete`, rewritten on the API of this file. Conditions `4` and `5` of
+`ProbabilityTheory.exists_attainsBipolarRate_tfae` and the steps `3 → 4` and `5 → 3` are adapted
+from `theorem_3_23` and `lemma_3_22` of `Ramdas2026Complete/Ram2026/Theorem3_23.lean` and
+`Ramdas2026Complete/Ram2026/Lemma3_22.lean` (commit `9770e47`) in the same project, with the
+bounded bets in the logarithmic form of condition `3`.
 
 ## References
 
@@ -885,7 +903,14 @@ The following are equivalent:
 3. there are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with
    `exp (g i)` an e-variable for the `len i`-sample null, such that
    `⨆ i, (∫ g i ∂Q ^ len i) / len i = bipolarRate Q S₁` for every probability measure `Q ∈ 𝒬`;
-4. there are measurable events `A i` of `len i ≥ 1` observations, of probability at most `a i`
+4. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, with values at least
+   `1/2` and finite everywhere, attains the bipolar rate on `𝒬`, and `(1/n) 𝔼[log (E n)]` tends
+   to `bipolarRate Q S₁` under the i.i.d. law of every probability measure `Q ∈ 𝒬`
+   ([Ram26, Theorem 3.23 (iii)]);
+5. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, has `bipolarRate Q S₁`
+   at most the `liminf` of `(1/n) 𝔼[log (E n)]` under the i.i.d. law of every probability measure
+   `Q ∈ 𝒬` ([Ram26, Theorem 3.23 (iv)]);
+6. there are measurable events `A i` of `len i ≥ 1` observations, of probability at most `a i`
    under the `len i`-fold product of every member of `S₁`, such that
    `⨆ i, klBer (max (Q ^ len i (A i)) (a i)) (a i) / len i = bipolarRate Q S₁` for every
    probability measure `Q ∈ 𝒬`, with the one-sided binary relative entropy `klBer (max q a) a`,
@@ -909,6 +934,19 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
         ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
           ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) =
             bipolarRate Q S₁,
+      ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+          (∀ n ω, 2⁻¹ ≤ E n ω) ∧ (∀ n ω, E n ω ≠ ∞) ∧ AttainsBipolarRate E S₁ 𝒬 ∧
+          ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+            Tendsto (fun n : ℕ ↦
+                (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
+              atTop (𝓝 (bipolarRate Q S₁)),
+      ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+          ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+            bipolarRate Q S₁ ≤ liminf (fun n : ℕ ↦
+              (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
+                atTop,
       ∃ (len : ℕ → ℕ) (A : (i : ℕ) → Set (Fin (len i) → 𝓧)) (a : ℕ → ℝ), (∀ i, 1 ≤ len i) ∧
         (∀ i, MeasurableSet (A i)) ∧
         (∀ i, ∀ P ∈ S₁, Measure.pi (fun _ : Fin (len i) ↦ P) (A i) ≤ ENNReal.ofReal (a i)) ∧
@@ -945,7 +983,43 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
       hge (fun Q _ _ i ↦ integrable_of_abs_le (hgm i) (hC i) _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
     exact ⟨E, hE, hatt⟩
-  tfae_have 1 → 4 := by
+  tfae_have 3 → 4 := by
+    rintro ⟨len, g, hlen, hgm, hgb, hge, hsup⟩
+    -- the cash-hedged mixture of the offset block bets `exp (g i)`, with `|g i| ≤ B i`, `B i ≥ 1`
+    choose C hC using hgb
+    have hlen0 (i : ℕ) : len i ≠ 0 := Nat.one_le_iff_ne_zero.1 (hlen i)
+    have hB (i : ℕ) (x : Fin (len i) → 𝓧) : |g i x| ≤ max 1 (C i) :=
+      (hC i x).trans (le_max_right _ _)
+    have hB1 (i : ℕ) : 1 ≤ max 1 (C i) := le_max_left _ _
+    have hE := isEProcess_expBlockMixture hS₁ hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
+    -- its rate `max 0 (⨆ i, (∫ g i ∂Q ^ len i) / len i)` is the bipolar rate on `𝒬`
+    have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
+        max 0 (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :
+          EReal)) = bipolarRate Q S₁ := by
+      rw [hsup Q hQ, max_eq_right (bipolarRate_nonneg Q hS₁')]
+    refine ⟨_, hE, fun n ω ↦ ?_,
+      expBlockMixture_ne_top hlen0 (fun i x ↦ (le_abs_self _).trans (hB i x)) hB1,
+      ⟨fun Q _ hQ ↦ ?_⟩, fun Q _ hQ ↦ tendsto_of_le_liminf_of_limsup_le ?_
+        (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)⟩
+    · rw [expBlockMixture_def]
+      exact inv_two_le_cashBlockMixture n ω
+    · rw [← hrate Q hQ]
+      exact ae_tendsto_log_expBlockMixture Q hlen0 hgm hB hB1
+    · rw [← hrate Q hQ]
+      exact le_liminf_eintegral_log_expBlockMixture_of_forall Q hlen0
+        fun i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hB i) _
+  tfae_have 4 → 1 := fun ⟨E, hE, _, _, hatt, _⟩ ↦ ⟨E, hE, hatt⟩
+  tfae_have 4 → 5 := fun ⟨E, hE, _, _, _, hexp⟩ ↦ ⟨E, hE, fun Q _ hQ ↦ (hexp Q hQ).liminf_eq.ge⟩
+  tfae_have 5 → 3 := by
+    rintro ⟨E, hE, hgrow⟩
+    obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+      hE.exists_liminf_eintegral_log_div_le_iSup_integral_div hS₁
+    refine ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦
+      le_antisymm (iSup_le fun i ↦ ?_) ((hgrow Q hQ).trans (hle Q))⟩
+    obtain ⟨C, hC⟩ := hgb i
+    exact integral_div_le_bipolarRate (Nat.one_le_iff_ne_zero.1 (hlen i))
+      (LMLExplore.integrable_of_abs_le (hgm i) hC _) (hge i)
+  tfae_have 1 → 6 := by
     -- the events `{exp (n r) ≤ E n}`, `r ∈ ℚ`, of `n ≥ 1` observations
     rintro ⟨E, hE, hatt⟩
     choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
@@ -964,7 +1038,7 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     filter_upwards [hatt.ae_tendsto Q hQ] with ω hω
     simp_rw [← Function.comp_apply (f := G _), ← hEG]
     exact hω.liminf_eq.ge
-  tfae_have 4 → 3 := by
+  tfae_have 6 → 3 := by
     -- the binary bets of the events
     rintro ⟨len, A, a, hlen, hA, hAa, hsup⟩
     choose g hgm hgb hge hg using fun i ↦ exists_isEVar_klBer_max_le_iSup_integral
