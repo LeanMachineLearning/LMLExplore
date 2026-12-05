@@ -50,7 +50,7 @@ faster at any alternative (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bi
 
 On any measurable space, these classes are characterized by countable families of block bets
 [DS26, Proposition 5.2], by the growth of one e-process in expectation [Ram26, Theorem 3.23], or
-by events of finitely many observations, as in condition (i) of [Ram26, Theorem 3.23]. The
+by events of finitely many observations, a form of condition (i) of [Ram26, Theorem 3.23]. The
 following are equivalent:
 
 1. some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the rate on
@@ -69,7 +69,8 @@ following are equivalent:
 6. countably many measurable events `A i` of `len i ≥ 1` observations, of probability at most
    `a i` under the `len i`-fold product of every member of `S₁`, have
    `⨆ i, klBer (max (Q ^ len i (A i)) (a i)) (a i) / len i = bipolarRate Q S₁` for every
-   probability measure `Q ∈ 𝒬`, condition (i) of [Ram26, Theorem 3.23].
+   probability measure `Q ∈ 𝒬`, a form of condition (i) of [Ram26, Theorem 3.23] in which the
+   levels are any bounds on the null probabilities.
 
 The value at time `n` of an e-process is an `n`-sample e-variable, which gives `1 → 2`. From `2`
 to `3`, the bets `log (1/2 + min (M n) (exp (n ^ 2)) / 2)` of `n` observations are bounded and the
@@ -119,12 +120,9 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
-* `ProbabilityTheory.klBer_max_div_le_bipolarRate`: under a null of measures of mass at most `1`,
-  a measurable event `A` of `m` observations has
-  `klBer (max (Q ^ m (A)) a) a / m ≤ bipolarRate Q S₁` for every probability measure `Q` and every
-  level `a` bounding its probability under the null [Ram26, (3.8)].
 * `ProbabilityTheory.exists_attainsBipolarRate_tfae`: the six equivalent conditions; the last
-  three are conditions (iii), (iv) and (i) of [Ram26, Theorem 3.23].
+  three are conditions (iii) and (iv) of [Ram26, Theorem 3.23] and a form of its condition (i)
+  in which the levels are any bounds on the null probabilities.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_countable`: one e-process attains the
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
   at each of its probability measures
@@ -152,9 +150,10 @@ The event form `6` uses the one-sided binary relative entropy `klBer (max q a) a
 binary relative entropy `kl(q, a)` when `a ≤ q` and `0` otherwise. From `6` to `3`, each event
 gives countably many binary bets whose means approach it
 (`ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`), and no event exceeds the rate
-(`ProbabilityTheory.klBer_max_div_le_bipolarRate`). From `1` to `6`, the events
-`{exp (n r) ≤ E n}`, `r ∈ ℚ`, have probability at most `exp (-n r)` under the null and tend to be
-sure under `Q` for `r` below the rate, and `kl(q, a) ≥ q log (1 / a) - log 2`. [Ram26] states `6`
+(`ProbabilityTheory.klBer_max_div_le_bipolarRate`). From `2` to `6`, the events
+`{exp (n r) ≤ M n}`, `r ∈ ℚ`, of the `n`-sample e-variables of condition `2` have probability at
+most `exp (-n r)` under the null and tend to be sure under `Q` for `r` below the rate, and
+`kl(q, a) ≥ q log (1 / a) - log 2`. [Ram26] states `6`
 with the worst-case null probabilities of the events as their levels; here the levels are any
 bounds on these probabilities. This part is adapted from
 `Ramdas2026Complete/Ram2026/BoundedBet.lean` and `Ramdas2026Complete/Ram2026/Theorem3_23.lean` in
@@ -720,25 +719,6 @@ the one-sided binary relative entropy `klBer (max (Q ^ n (A)) p) p`. Conversely,
 `{exp (n r) ≤ E n}`, `r ∈ ℚ`, of a process growing at the bipolar rate recover the rate through
 these divergences [Ram26, proof of Theorem 3.23, (iii) ⇒ (i)]. -/
 
-/-- **The rate of an event** [Ram26, (3.8)]. Let `A` be a measurable event of `m` observations
-with probability at most `p` under the `m`-fold product of every member of a null `S₁` of measures
-of mass at most one. Under every probability measure `Q`, the one-sided binary relative entropy
-`klBer (max (Q ^ m (A)) p) p`, divided by `m`, is at most the bipolar rate. -/
-theorem klBer_max_div_le_bipolarRate (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) {m : ℕ}
-    {A : Set (Fin m → 𝓧)} (hA : MeasurableSet A) {p : ℝ}
-    (hAp : ∀ P ∈ S₁, Measure.pi (fun _ : Fin m ↦ P) A ≤ ENNReal.ofReal p)
-    (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
-    (klBer (max ((Measure.pi fun _ : Fin m ↦ Q).real A) p) p : EReal) / m ≤ bipolarRate Q S₁ := by
-  rcases eq_or_ne m 0 with rfl | hm
-  · -- with no observation, the quotient is `0`
-    rw [Nat.cast_zero, EReal.div_zero]
-    exact bipolarRate_nonneg Q hS₁
-  refine (EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' m) ?_).trans
-    (maxLogGrowth_div_le_bipolarRate Q S₁ hm)
-  rw [maxLogGrowth_def]
-  exact klBer_max_le_maxEPower (measure_univ_le_one_of_mem_sampleNull hS₁ m) hA
-    (forall_mem_sampleNull.2 hAp) _
-
 /-- **The events of a process at the rate** [Ram26, proof of Theorem 3.23, (iii) ⇒ (i)]. Let
 `G n`, `n ≥ 1`, be measurable functions of `n` observations such that, almost surely under the
 i.i.d. law of `Q`, `bipolarRate Q S₁` is at most the `liminf` of `(1/n) log (G n)` at the first
@@ -842,8 +822,9 @@ The following are equivalent:
    under the `len i`-fold product of every member of `S₁`, such that
    `⨆ i, klBer (max (Q ^ len i (A i)) (a i)) (a i) / len i = bipolarRate Q S₁` for every
    probability measure `Q ∈ 𝒬`, with the one-sided binary relative entropy `klBer (max q a) a`,
-   which is `kl(q, a)` for `a ≤ q` and `0` otherwise: condition (i) of [Ram26, Theorem 3.23], whose
-   levels are the worst-case null probabilities of the events.
+   which is `kl(q, a)` for `a ≤ q` and `0` otherwise: a form of condition (i) of
+   [Ram26, Theorem 3.23], which takes the worst-case null probabilities as levels; here the levels
+   `a i` are any bounds on them.
 -/
 theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (𝒬 : Set (Measure 𝓧)) :

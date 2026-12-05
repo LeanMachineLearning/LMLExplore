@@ -8,10 +8,12 @@ module
 public import LMLExplore.Analysis.Subadditive
 public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Statlib.Divergence.KullbackLeibler.CondKL
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
@@ -52,6 +54,10 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.IsEVar.integral_le_maxLogGrowth`,
   `ProbabilityTheory.integral_div_le_bipolarRate`: a function `f` with `exp f` an `n`-sample
   e-variable has mean at most `maxLogGrowth Q₁ S₁ n`, and normalized mean at most the bipolar rate.
+* `ProbabilityTheory.klBer_max_div_le_bipolarRate`: under a null of measures of mass at most `1`,
+  a measurable event `A` of `m` observations has
+  `klBer (max (Q ^ m (A)) a) a / m ≤ bipolarRate Q S₁` for every probability measure `Q` and every
+  level `a` bounding its probability under the null [Ram26, (3.8)].
 * `ProbabilityTheory.exists_isEVar_lt_eintegral_of_lt_bipolarRate`: a level `t` below the bipolar
   rate is beaten by an e-variable of some number `m + 1` of observations, with expected logarithm
   above `t * (m + 1)`.
@@ -101,9 +107,16 @@ The block lemmas `ProbabilityTheory.maxLogGrowth_pi_sampleNull` and
 `RemyDegenne/evalues_research`; they serve the comparison of the bipolar rate with the envelopes of
 the smallest relative entropy [EVR26, Note 15].
 
+`ProbabilityTheory.klBer_max_div_le_bipolarRate` is adapted from
+`Ramdas2026Complete/Ram2026/BoundedBet.lean` and `Ramdas2026Complete/Ram2026/Theorem3_23.lean`
+(commit `14042ee`) in the paper project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of
+LMLExplore.
+
 ## References
 
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 15, *When does the bipolar rate equal KL_inf? A variational formula*.
@@ -111,7 +124,7 @@ the smallest relative entropy [EVR26, Note 15].
 
 public section
 
-open MeasureTheory Filter InformationTheory
+open MeasureTheory Filter InformationTheory LMLExplore
 open scoped ENNReal Topology
 
 namespace ProbabilityTheory
@@ -301,6 +314,25 @@ value. -/
 lemma coe_toReal_bipolarRate (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hd : bipolarRate Q₁ S₁ ≠ ⊤) :
     ((bipolarRate Q₁ S₁).toReal : EReal) = bipolarRate Q₁ S₁ :=
   EReal.coe_toReal hd (ne_bot_of_le_ne_bot EReal.zero_ne_bot (bipolarRate_nonneg Q₁ hS₁))
+
+/-- **The rate of an event** [Ram26, (3.8)]. Let `A` be a measurable event of `m` observations
+with probability at most `p` under the `m`-fold product of every member of a null `S₁` of measures
+of mass at most one. Under every probability measure `Q`, the one-sided binary relative entropy
+`klBer (max (Q ^ m (A)) p) p`, divided by `m`, is at most the bipolar rate. -/
+theorem klBer_max_div_le_bipolarRate (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) {m : ℕ}
+    {A : Set (Fin m → 𝓧)} (hA : MeasurableSet A) {p : ℝ}
+    (hAp : ∀ P ∈ S₁, Measure.pi (fun _ : Fin m ↦ P) A ≤ ENNReal.ofReal p)
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
+    (klBer (max ((Measure.pi fun _ : Fin m ↦ Q).real A) p) p : EReal) / m ≤ bipolarRate Q S₁ := by
+  rcases eq_or_ne m 0 with rfl | hm
+  · -- with no observation, the quotient is `0`
+    rw [Nat.cast_zero, EReal.div_zero]
+    exact bipolarRate_nonneg Q hS₁
+  refine (EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' m) ?_).trans
+    (maxLogGrowth_div_le_bipolarRate Q S₁ hm)
+  rw [maxLogGrowth_def]
+  exact klBer_max_le_maxEPower (measure_univ_le_one_of_mem_sampleNull hS₁ m) hA
+    (forall_mem_sampleNull.2 hAp) _
 
 /-- The bipolar rate is antitone in the null. -/
 @[gcongr]
