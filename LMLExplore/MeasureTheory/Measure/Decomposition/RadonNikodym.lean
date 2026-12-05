@@ -8,10 +8,13 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.MeasureTheory.Measure.Sub
+import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.IntegralRPowRNDeriv
 
 /-!
-# Radon–Nikodym derivatives as ratios of densities
+# Radon–Nikodym derivatives as ratios of densities, and affinities
 
 For measures `μ`, `ν` and `ξ` with `ν ≪ ξ`, the Radon–Nikodym derivative `μ.rnDeriv ν` is
 `ν`-almost everywhere the ratio `μ.rnDeriv ξ / ν.rnDeriv ξ` of the densities of `μ` and `ν` with
@@ -24,6 +27,14 @@ Dividing instead by an upper envelope `f` of the density of `ν` can only decrea
 `ν`-almost everywhere at most `μ.rnDeriv ν`. This is the domination behind universal inference,
 where `f` is the maximal likelihood of a composite null, an envelope of the densities of all its
 members.
+
+The affinity of order `a` between `μ` and `ν` is `∫⁻ (dμ/dν) ^ a dν`. For `a < 1` and
+`ν = μ.withDensity f` with `f` almost everywhere finite, it is `∫⁻ f ^ (1 - a) dμ`. For
+`a ∈ (0, 1)` and σ-finite measures it is symmetric, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ (dν/dμ) ^ (1 - a) dμ`,
+and, for a finite `ν`, by the strict concavity of `x ↦ x ^ a`, the map `ρ ↦ ∫⁻ (dρ/dν) ^ a dν` has
+at most one maximizer over a convex set of measures among its finite members absolutely continuous
+with respect to `ν`. This gives the uniqueness of the reverse Rényi projection for the power
+utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 ## Main statements
 
@@ -42,6 +53,11 @@ members.
 * `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for an almost everywhere finite
   density `f` and `a < 1`, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`,
   the affinity of order `a` between `μ` and a measure with a density with respect to it.
+* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`: for `a ∈ (0, 1)`,
+  `∫⁻ (dμ/dν) ^ a dν = ∫⁻ (dν/dμ) ^ (1 - a) dμ`, the symmetry of the affinity.
+* `MeasureTheory.Measure.eq_of_isMaxOn_lintegral_rpow_rnDeriv`: for `a ∈ (0, 1)` and a finite
+  measure `ν`, the affinity `ρ ↦ ∫⁻ (dρ/dν) ^ a dν` has at most one maximizer over a convex set of
+  measures among its finite members absolutely continuous with respect to `ν`.
 
 ## Implementation notes
 
@@ -49,7 +65,16 @@ members.
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
 `RemyDegenne/evalues_research`. `rnDeriv_smul_add_smul_self` generalizes `rnDeriv_midpoint_left`
 of `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
-`RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
+`RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`. `lintegral_rpow_rnDeriv_symm` is the
+`ℝ≥0∞`-valued form of Statlib's `MeasureTheory.integral_rpow_rnDeriv_symm`, with no integrability
+condition: both sides are the integral of `p ^ a q ^ (1 - a)` with respect to `μ + ν`, for the
+densities `p` and `q` of `μ` and `ν` with respect to `μ + ν`. It and
+`eq_of_isMaxOn_lintegral_rpow_rnDeriv` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/MeasureTheory/Measure/Decomposition/RadonNikodym.lean`
+and `Larsson2025Numeraire/ForLMLExplore/EValues/Utility/Power.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `1421fd8`. The uniqueness of the maximizer of the
+affinity is the strict concavity of `x ↦ x ^ a` on `[0, ∞)`, at the midpoint of two maximizers,
+through the strict Jensen inequality `StrictConcaveOn.lt_lintegral_comp_mul_add_mul`.
 -/
 
 public section
@@ -143,5 +168,53 @@ theorem lintegral_rpow_rnDeriv_withDensity [SigmaFinite μ] {f : α → ℝ≥0�
     · rw [h0, zero_mul, ENNReal.zero_rpow_of_pos (by linarith)]
     rw [ENNReal.inv_rpow, ← ENNReal.rpow_neg, sub_eq_neg_add, ENNReal.rpow_add_one h0 hx_top,
       mul_comm]
+
+/-- **Symmetry of the affinity**: for σ-finite measures `μ` and `ν` and `a ∈ (0, 1)`,
+`∫⁻ (dμ/dν) ^ a dν = ∫⁻ (dν/dμ) ^ (1 - a) dμ`. -/
+theorem lintegral_rpow_rnDeriv_symm [SigmaFinite μ] [SigmaFinite ν] {a : ℝ} (ha₀ : 0 < a)
+    (ha₁ : a < 1) :
+    ∫⁻ x, μ.rnDeriv ν x ^ a ∂ν = ∫⁻ x, ν.rnDeriv μ x ^ (1 - a) ∂μ := by
+  rw [← lintegral_rpow_rnDeriv_add_mul_rpow_rnDeriv_add ha₀.le ha₁,
+    ← lintegral_rpow_rnDeriv_add_mul_rpow_rnDeriv_add (μ := ν) (ν := μ) (by linarith)
+      (by linarith), sub_sub_cancel, add_comm ν μ]
+  simp_rw [mul_comm]
+
+/-- **Uniqueness of the maximizer of an affinity.** For `a ∈ (0, 1)` and a finite measure `ν`,
+two finite measures `μ₁` and `μ₂` of a convex set `C`, absolutely continuous with respect to `ν`,
+that both maximize the affinity `ρ ↦ ∫⁻ (dρ/dν) ^ a dν` over `C` are equal. -/
+theorem eq_of_isMaxOn_lintegral_rpow_rnDeriv [IsFiniteMeasure ν] {C : Set (Measure α)}
+    (hC : Convex ℝ≥0∞ C) {a : ℝ} (ha₀ : 0 < a) (ha₁ : a < 1) {μ₁ μ₂ : Measure α}
+    [IsFiniteMeasure μ₁] [IsFiniteMeasure μ₂] (hμ₁ : μ₁ ∈ C) (hμ₁ν : μ₁ ≪ ν)
+    (hmax₁ : IsMaxOn (fun ρ ↦ ∫⁻ x, ρ.rnDeriv ν x ^ a ∂ν) C μ₁) (hμ₂ : μ₂ ∈ C) (hμ₂ν : μ₂ ≪ ν)
+    (hmax₂ : IsMaxOn (fun ρ ↦ ∫⁻ x, ρ.rnDeriv ν x ^ a ∂ν) C μ₂) :
+    μ₁ = μ₂ := by
+  have h_eq : ∫⁻ x, μ₂.rnDeriv ν x ^ a ∂ν = ∫⁻ x, μ₁.rnDeriv ν x ^ a ∂ν :=
+    le_antisymm (isMaxOn_iff.1 hmax₁ μ₂ hμ₂) (isMaxOn_iff.1 hmax₂ μ₁ hμ₁)
+  have h_top : ∫⁻ x, μ₁.rnDeriv ν x ^ a ∂ν ≠ ∞ :=
+    (integrable_rpow_rnDeriv_iff_lintegral_ne_top ha₀.le).1
+      (integrable_rpow_rnDeriv_of_lt_one ha₀.le ha₁)
+  -- Step 1: the midpoint `ρ` of the two maximizers is in `C`, with the midpoint density
+  set ρ : Measure α := (2⁻¹ : ℝ≥0) • μ₁ + (2⁻¹ : ℝ≥0) • μ₂ with hρ_def
+  have hρ : ρ ∈ C := by
+    convert hC hμ₁ hμ₂ zero_le zero_le ENNReal.inv_two_add_inv_two using 2 <;>
+      simp [ENNReal.smul_def]
+  have hρ_rnDeriv : ∫⁻ x, ρ.rnDeriv ν x ^ a ∂ν
+      = ∫⁻ x, (2⁻¹ * μ₁.rnDeriv ν x + 2⁻¹ * μ₂.rnDeriv ν x) ^ a ∂ν := by
+    refine lintegral_congr_ae ?_
+    filter_upwards [rnDeriv_smul_add_smul (μ := μ₁) (ν := μ₂) (ξ := ν) 2⁻¹ 2⁻¹] with x hx
+    rw [hρ_def, hx]
+    simp [ENNReal.smul_def]
+  -- Step 2: by strict concavity, the affinity of `ρ` exceeds the mean of the two affinities
+  by_contra h_ne
+  have h_ae_ne : ¬μ₁.rnDeriv ν =ᵐ[ν] μ₂.rnDeriv ν := fun h ↦ h_ne <| by
+    rw [← withDensity_rnDeriv_eq μ₁ ν hμ₁ν, ← withDensity_rnDeriv_eq μ₂ ν hμ₂ν]
+    exact withDensity_congr_ae h
+  have h_lt := (ENNReal.strictConcaveOn_rpow ha₀ ha₁).lt_lintegral_comp_mul_add_mul
+    (by fun_prop) (by fun_prop) (by fun_prop) ((μ₁.rnDeriv_lt_top ν).mono fun _ h ↦ h.ne)
+    ((μ₂.rnDeriv_lt_top ν).mono fun _ h ↦ h.ne) h_ae_ne (a := 2⁻¹) (b := 2⁻¹) (by norm_num)
+    (by norm_num) (by norm_num) h_top (h_eq ▸ h_top)
+  rw [ENNReal.coe_inv_two, h_eq, ← add_mul, ENNReal.inv_two_add_inv_two, one_mul,
+    ← hρ_rnDeriv] at h_lt
+  exact (h_lt.trans_le (isMaxOn_iff.1 hmax₁ ρ hρ)).false
 
 end MeasureTheory.Measure

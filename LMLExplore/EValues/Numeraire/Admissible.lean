@@ -88,38 +88,12 @@ Let `E` be a numeraire of `S` against `Q`, with `Q {0 < E < ∞} < ∞` (for ins
 e-variable `F` for `S` that is quasi-surely at least `E` is at most `E`, `Q`-almost surely. -/
 theorem IsNumeraire.ae_le_of_eventuallyLE (hE : IsNumeraire E S Q) (hQ : Q E.fsupport ≠ ∞)
     (hF : IsEVar F S) (hEF : E ≤ᶠ[quasiSure S] F) : F ≤ᵐ[Q] E := by
-  have hE_meas := hE.measurable
-  have h_fs : MeasurableSet E.fsupport := hE_meas.measurable_fsupport
-  -- the maximum `G` of `E` and `F` is an e-variable, and `G / E` is at least `1` on the finite
-  -- support of `E`; since `∫⁻ G / E ∂Q ≤ Q E.fsupport`, `G / E` is `Q`-almost surely the
-  -- indicator of the finite support of `E`
+  -- the maximum of `E` and `F` is an e-variable at least `E`, hence `Q`-almost surely equal to `E`
   have hG : IsEVar (fun ω ↦ max (E ω) (F ω)) S :=
-    hF.congr_quasiSure (hE_meas.max hF.measurable) (hEF.mono fun ω hω ↦ (max_eq_right hω).symm)
-  have h_le : E.fsupport.indicator 1 ≤ fun ω ↦ max (E ω) (F ω) / E ω := by
-    intro ω
-    by_cases hω : ω ∈ E.fsupport
-    · rw [indicator_of_mem hω, Pi.one_apply, ENNReal.le_div_iff_mul_le (.inl hω.2) (.inl hω.1),
-        one_mul]
-      exact le_max_left _ _
-    · simp [indicator_of_notMem hω]
-  have h_eq : E.fsupport.indicator 1 =ᵐ[Q] fun ω ↦ max (E ω) (F ω) / E ω := by
-    refine ae_eq_of_ae_le_of_lintegral_le (.of_forall h_le) (by rwa [lintegral_indicator_one h_fs])
-      (hG.measurable.div hE_meas).aemeasurable ?_
-    rw [lintegral_indicator_one h_fs]
-    exact hE.lintegral_div_le_measure_fsupport hG
-  filter_upwards [h_eq] with ω hω
-  by_cases h_top : E ω = ∞
-  · simp [h_top]
-  by_cases h0 : E ω = 0
-  · -- off the finite support, `G / E = 0` forces `G = 0`
-    have hω' : ω ∉ E.fsupport := fun h ↦ h.2 h0
-    rw [indicator_of_notMem hω', eq_comm, h0, ENNReal.div_eq_zero_iff] at hω
-    exact (le_max_right _ _).trans (le_of_eq (hω.resolve_right ENNReal.zero_ne_top)) |>.trans
-      zero_le
-  · -- on the finite support, `G / E = 1` forces `G = E`
-    rw [indicator_of_mem (⟨h_top, h0⟩ : ω ∈ E.fsupport), Pi.one_apply, eq_comm,
-      ENNReal.div_eq_one_iff h0 h_top] at hω
-    exact (le_max_right _ _).trans hω.le
+    hF.congr_quasiSure (hE.measurable.max hF.measurable)
+      (hEF.mono fun ω hω ↦ (max_eq_right hω).symm)
+  filter_upwards [hE.ae_eq_of_ae_le hQ hG (.of_forall fun ω ↦ le_max_left _ _)] with ω hω
+  exact (le_max_right _ _).trans hω.le
 
 /-- **A numeraire against an alternative that dominates the null is admissible** [EVR26, Note 42,
 Theorem 8]. If `E` is a numeraire of `S` against `Q`, with `Q {0 < E < ∞} < ∞` (for instance `Q`
@@ -162,8 +136,7 @@ theorem IsNumeraire.exists_isAdmissibleEVar_ae_eq (hS : S.Countable)
     (hSfin : ∀ P ∈ S, SFinite P) (hE : IsNumeraire E S Q) (hQ : Q E.fsupport ≠ ∞) :
     ∃ E' : Ω → ℝ≥0∞, IsAdmissibleEVar E' S ∧ E ≤ E' ∧ E' =ᵐ[Q] E ∧ IsNumeraire E' S Q := by
   obtain ⟨E', hE', hEE'⟩ := hE.isEVar.exists_isAdmissibleEVar_le hS hSfin
-  have h_eq : E' =ᵐ[Q] E :=
-    (hE.ae_le_of_eventuallyLE hQ hE'.mem (.of_forall hEE')).antisymm (.of_forall hEE')
+  have h_eq : E' =ᵐ[Q] E := hE.ae_eq_of_ae_le hQ hE'.mem (.of_forall hEE')
   exact ⟨E', hE', hEE', h_eq, hE.congr hE'.mem h_eq⟩
 
 /-! ### Finite nulls -/
