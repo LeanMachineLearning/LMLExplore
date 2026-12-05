@@ -91,9 +91,6 @@ else: no domination, convexity or compactness.
   expected logarithm under a probability measure `Q` is at least `t Q (A) - log 2`.
 * `ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`: the same bet as a bounded
   measurable logarithm `g`, with `exp g` an e-variable and mean at least `t Q (A) - log 2`.
-* `ProbabilityTheory.le_maxLogGrowth_of_ofReal_exp_mul_le_one`: the lower bound on the growth of
-  `m` observations given by the e-variable `1/2 + (1/2) e ^ t 1_A`, valid when
-  `e ^ t P ^ m (A) ≤ 1` for every member `P` of the null.
 
 ## Implementation notes
 
@@ -631,21 +628,5 @@ lemma exists_isEVar_exp_and_sub_log_two_le_integral {S : Set (Measure Ω)}
     (h.trans_eq (eintegral_eq_integral (LMLExplore.integrable_of_abs_le hgm hgC Q)))
 
 end EVariable
-
-/-- The e-variable `1/2 + (1/2) e ^ t 1_A` on `m` observations, valid when `e ^ t P ^ m (A) ≤ 1`
-for every member `P` of the null, gives the lower bound `t Q ^ m (A) - log 2` on the growth of `m`
-observations. -/
-lemma le_maxLogGrowth_of_ofReal_exp_mul_le_one (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P) {m : ℕ}
-    {A : Set (Fin m → 𝓧)} (hA : MeasurableSet A) {t : ℝ}
-    (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * (Measure.pi fun _ : Fin m ↦ P) A ≤ 1) :
-    ((t * (Measure.pi fun _ : Fin m ↦ Q).real A - Real.log 2 : ℝ) : EReal) ≤
-      maxLogGrowth Q S m := by
-  have hX := isEVar_inv_two_add_inv_two_mul_indicator (S := sampleNull S m)
-    (forall_mem_sampleNull.2 fun P hPS ↦ have := hS P hPS; prob_le_one) hA
-    (forall_mem_sampleNull.2 hP)
-  rw [maxLogGrowth_def]
-  exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _ hA t).trans
-    (hX.eintegral_log_le_maxEPower _)
 
 end ProbabilityTheory
