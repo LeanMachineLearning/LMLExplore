@@ -231,6 +231,12 @@ theorem gaussianReal_mem_subgaussianNull (σ2 : ℝ≥0) :
     simpa only [sub_zero] using LMLExplore.hasSubgaussianMGF_sub_of_hasLaw_gaussianReal
       (HasLaw.id (μ := gaussianReal 0 σ2))⟩
 
+/-- The centred Gaussian law of variance `σ2` belongs to the one-sided `σ2`-sub-Gaussian null. -/
+@[simp]
+theorem gaussianReal_mem_oneSidedSubgaussianNull (σ2 : ℝ≥0) :
+    gaussianReal 0 σ2 ∈ oneSidedSubgaussianNull σ2 :=
+  subgaussianNull_subset_oneSidedSubgaussianNull σ2 (gaussianReal_mem_subgaussianNull σ2)
+
 /-- **Rational exponents suffice.** A probability measure on the line belongs to the one-sided
 `σ2`-sub-Gaussian null as soon as every exponential `exp (q x - σ2 q ^ 2 / 2)` with a rational
 `q ≥ 0` has mean at most `1`. -/
