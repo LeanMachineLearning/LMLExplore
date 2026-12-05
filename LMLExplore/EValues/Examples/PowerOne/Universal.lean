@@ -89,19 +89,17 @@ theorem exists_isLevelStoppingTime_singleton_ae_lt_top_of_ne
   obtain ⟨A, hA, hext⟩ := exists_seq_measurableSet_ext (α := 𝓧)
   -- the scores `𝟙_{A j} - P₀ (A j)` of one observation, of mean `μ (A j) - P₀ (A j)` under `μ`
   have hmean (μ : Measure 𝓧) [IsProbabilityMeasure μ] (j : ℕ) :
-      ∫ x : Fin 1 → 𝓧, ((A j).indicator (1 : 𝓧 → ℝ) (x 0) - P₀.real (A j))
+      ∫ x : Fin 1 → 𝓧, ((A j).indicator 1 - fun _ ↦ P₀.real (A j) : 𝓧 → ℝ) (x 0)
         ∂Measure.pi (fun _ ↦ μ) = μ.real (A j) - P₀.real (A j) := by
-    rw [integral_comp_eval (μ := fun _ : Fin 1 ↦ μ) (i := 0)
-      (f := fun y ↦ (A j).indicator (1 : 𝓧 → ℝ) y - P₀.real (A j))
-      ((measurable_one.indicator (hA j)).sub measurable_const).aestronglyMeasurable,
-      integral_sub _ (integrable_const _), integral_indicator_one (hA j)]
+    rw [integral_comp_eval_pi_unique, integral_sub' _ (integrable_const _),
+      integral_indicator_one (hA j)]
     · simp
     · exact (integrable_const (1 : ℝ)).indicator (hA j)
   obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
     (S₁ := {P₀}) (fun P hP ↦ by rw [mem_singleton_iff.1 hP]; infer_instance) (n := fun _ ↦ 1)
-    (h := fun j x ↦ (A j).indicator (1 : 𝓧 → ℝ) (x 0) - P₀.real (A j))
-    (fun j ↦ ((measurable_one.indicator (hA j)).comp (measurable_pi_apply 0)).sub
-      measurable_const)
+    (h := fun j x ↦ ((A j).indicator 1 - fun _ ↦ P₀.real (A j) : 𝓧 → ℝ) (x 0))
+    (fun j ↦ ((measurable_one.indicator (hA j)).sub measurable_const).comp
+      (measurable_pi_apply 0))
     (fun j ↦ ⟨1, fun x ↦ abs_sub_le_of_nonneg_of_le (indicator_one_mem_Icc _ _).1
       (indicator_one_mem_Icc _ _).2 measureReal_nonneg measureReal_le_one⟩)
     (fun j P hP ↦ by rw [mem_singleton_iff.1 hP, hmean, sub_self]) hα
@@ -127,23 +125,19 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_map_fst_ne_map_snd
   -- the scores `𝟙_{A j} (x) - 𝟙_{A j} (y)` of one pair `(x, y)`, of mean `R_X (A j) - R_Y (A j)`
   -- under `R`
   have hmean (R : Measure (𝓧 × 𝓧)) [IsProbabilityMeasure R] (j : ℕ) :
-      ∫ z : Fin 1 → 𝓧 × 𝓧, ((Prod.fst ⁻¹' A j).indicator (1 : 𝓧 × 𝓧 → ℝ) (z 0) -
-          (Prod.snd ⁻¹' A j).indicator 1 (z 0)) ∂Measure.pi (fun _ ↦ R) =
+      ∫ z : Fin 1 → 𝓧 × 𝓧, ((Prod.fst ⁻¹' A j).indicator 1 - (Prod.snd ⁻¹' A j).indicator 1 :
+          𝓧 × 𝓧 → ℝ) (z 0) ∂Measure.pi (fun _ ↦ R) =
         (R.map Prod.fst).real (A j) - (R.map Prod.snd).real (A j) := by
-    rw [integral_comp_eval (μ := fun _ : Fin 1 ↦ R) (i := 0)
-      (f := fun w ↦ (Prod.fst ⁻¹' A j).indicator (1 : 𝓧 × 𝓧 → ℝ) w -
-        (Prod.snd ⁻¹' A j).indicator 1 w)
-      ((measurable_one.indicator (h₁ j)).sub
-        (measurable_one.indicator (h₂ j))).aestronglyMeasurable,
-      integral_sub _ _, integral_indicator_one (h₁ j), integral_indicator_one (h₂ j),
-      map_measureReal_apply measurable_fst (hA j), map_measureReal_apply measurable_snd (hA j)]
+    rw [integral_comp_eval_pi_unique, integral_sub' _ _, integral_indicator_one (h₁ j),
+      integral_indicator_one (h₂ j), map_measureReal_apply measurable_fst (hA j),
+      map_measureReal_apply measurable_snd (hA j)]
     · exact (integrable_const (1 : ℝ)).indicator (h₁ j)
     · exact (integrable_const (1 : ℝ)).indicator (h₂ j)
   obtain ⟨τ, hτ, hτR⟩ := exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
     (S₁ := {R | IsProbabilityMeasure R ∧ R.map Prod.fst = R.map Prod.snd}) (fun R hR ↦ hR.1)
     (n := fun _ ↦ 1)
-    (h := fun j z ↦ (Prod.fst ⁻¹' A j).indicator (1 : 𝓧 × 𝓧 → ℝ) (z 0) -
-      (Prod.snd ⁻¹' A j).indicator 1 (z 0))
+    (h := fun j z ↦ ((Prod.fst ⁻¹' A j).indicator 1 - (Prod.snd ⁻¹' A j).indicator 1 :
+      𝓧 × 𝓧 → ℝ) (z 0))
     (fun j ↦ ((measurable_one.indicator (h₁ j)).sub (measurable_one.indicator (h₂ j))).comp
       (measurable_pi_apply 0))
     (fun j ↦ ⟨1, fun z ↦ abs_indicator_one_sub_indicator_one_le _ _ _ _⟩)
