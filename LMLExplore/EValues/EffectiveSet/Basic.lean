@@ -46,6 +46,10 @@ the same e-variables and the same effective null.
   `ProbabilityTheory.mem_effectiveSet_of_tendsto`: the effective null is closed under setwise
   convergence, along any filter, and more generally contains every measure `μ` with
   `μ s ≤ liminf (μs · s)` for every measurable `s`, for a net `μs` eventually in it.
+* `ProbabilityTheory.withDensity_mem_effectiveSet_of_le_liminf`: **Fatou's lemma for the
+  effective null**: for any measure `μ`, a measure whose density with respect to `μ` is almost
+  everywhere at most the limit inferior of the densities of members of the effective null is in
+  the effective null.
 * `ProbabilityTheory.absolutelyContinuousSet_of_mem_effectiveSet`: every member of the effective
   null is absolutely continuous with respect to `S`
   (`MeasureTheory.Measure.AbsolutelyContinuousSet`).
@@ -154,6 +158,24 @@ theorem mem_effectiveSet_of_measure_le_liminf {ι : Type*} {l : Filter ι} [l.Ne
     μ ∈ effectiveSet S := by
   rw [effectiveSet_eq_polarNull] at hμs ⊢
   exact mem_polarNull_of_measure_le_liminf hμs h
+
+/-- **Fatou's lemma for the effective null.** If `P i` is eventually in the effective null along
+a countably generated filter, a measure with density `f` with respect to `μ` is in the effective
+null when `f` is `μ`-almost everywhere at most the limit inferior of the densities `dP i/dμ`. No
+domination or finiteness is needed. -/
+theorem withDensity_mem_effectiveSet_of_le_liminf {ι : Type*} {l : Filter ι} [l.NeBot]
+    [l.IsCountablyGenerated] {P : ι → Measure Ω} (hP : ∀ᶠ i in l, P i ∈ effectiveSet S)
+    {f : Ω → ℝ≥0∞} (hf : f ≤ᵐ[μ] fun ω ↦ liminf (fun i ↦ (P i).rnDeriv μ ω) l) :
+    μ.withDensity f ∈ effectiveSet S := by
+  refine mem_effectiveSet_of_measure_le_liminf hP fun s hs ↦ ?_
+  rw [withDensity_apply _ hs]
+  calc ∫⁻ ω in s, f ω ∂μ
+  _ ≤ ∫⁻ ω in s, liminf (fun i ↦ (P i).rnDeriv μ ω) l ∂μ :=
+    lintegral_mono_ae (ae_restrict_of_ae hf)
+  _ ≤ liminf (fun i ↦ ∫⁻ ω in s, (P i).rnDeriv μ ω ∂μ) l :=
+    lintegral_liminf_le fun i ↦ Measure.measurable_rnDeriv _ _
+  _ ≤ liminf (fun i ↦ P i s) l :=
+    liminf_le_liminf (Eventually.of_forall fun i ↦ Measure.setLIntegral_rnDeriv_le s)
 
 /-- The effective null is closed under setwise convergence, as every polar is: if `μs i s` tends
 to `μ s` along a filter for every measurable set `s`, and `μs i` is eventually in the effective

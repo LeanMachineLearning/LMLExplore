@@ -396,14 +396,15 @@ theorem klIntegral_smul_right [SigmaFinite ν] {c : ℝ≥0∞} (hc0 : c ≠ 0) 
 
 end KLIntegral
 
-/-- **Differences of relative entropies.** For finite measures `Q`, `P` and `P'` with `Q ≪ P`,
-`Q ≪ P'` and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'` with respect to a
+/-- **Differences of relative entropies.** For finite measures `Q`, `P` and `P'` with `Q ≪ P'`
+and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'` with respect to a
 σ-finite measure `μ` that dominates them, the expected logarithm of `p' / p` under `Q` is
 `klIntegral Q P - klIntegral Q P'`. -/
 theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteMeasure Q]
     [IsFiniteMeasure P] [IsFiniteMeasure P'] [SigmaFinite μ] (hPμ : P ≪ μ) (hP'μ : P' ≪ μ)
-    (hQP : Q ≪ P) (hQP' : Q ≪ P') (hKL : klIntegral Q P ≠ ⊤) :
+    (hQP' : Q ≪ P') (hKL : klIntegral Q P ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (P'.rnDeriv μ ω / P.rnDeriv μ ω) ∂Q = klIntegral Q P - klIntegral Q P' := by
+  have hQP : Q ≪ P := absolutelyContinuous_of_klIntegral_ne_top hKL
   have hQμ : Q ≪ μ := hQP.trans hPμ
   have h_bot : ∫ᵉ ω, ENNReal.log (Q.rnDeriv P' ω) ∂Q ≠ ⊥ := by
     rw [← klIntegral_eq_eintegral_log_rnDeriv hQP']

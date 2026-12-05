@@ -25,12 +25,13 @@ bound on the extended integral of `f`.
 For `f = log E` with `E` nonnegative, the truncations are bounded by real integrals: mixing `E`
 with a constant `ε ∈ (0, 1)` bounds its logarithm below, at a cost of at most `- log (1 - ε)`.
 
-Fatou's lemma `∫ liminf f n ≤ liminf ∫ f n` holds for functions bounded below by a common real
-constant under a finite measure; it follows from Statlib's reverse Fatou lemma
+Fatou's lemma `∫ liminf f n ≤ liminf ∫ f n` holds for functions whose negative parts are bounded
+by a common function of finite integral; it follows from Statlib's reverse Fatou lemma
 `limsup_eintegral_le` applied to `-f n`. Integrating the inequality [LRR25, (4.5)] bounds
 `∫ min (|u|, u²)` for `u = log a - log b` by the expected logarithms of `m / a` and `m / b`, with
-`m` the midpoint of `a` and `b`; Larsson, Ramdas and Ruf use it to show that the log-densities of
-a sequence of vanishing description gain are Cauchy in `L¹` [LRR25, proof of Corollary 4.10].
+`m` the midpoint of `a` and `b`; Larsson, Ramdas and Ruf use it to show that the log-densities
+`log p_n` of members of a convex null are Cauchy in `L¹(Q)` when
+`sup_{P'} ∫ log (p' / p_n) dQ → 0` [LRR25, proof of Corollary 4.10].
 
 The extended integral of a finite sum is the sum of the extended integrals when none of them is
 `⊥`, by induction from Statlib's `eintegral_add`. This lemma is adapted from
@@ -77,7 +78,7 @@ at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
   over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
   outside `s`.
 * `MeasureTheory.eintegral_liminf_le`: **Fatou's lemma** for the extended integral of functions
-  bounded below by a common real constant, under a finite measure.
+  whose negative parts are bounded by a common function of finite integral.
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
@@ -316,38 +317,40 @@ theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpac
   rw [Set.piecewise_eq_of_mem _ _ _ hx]
 
 open Filter in
-/-- **Fatou's lemma for the extended integral**: under a finite measure, measurable functions
-`f n` almost everywhere at least a common real constant have
+/-- **Fatou's lemma for the extended integral**: measurable functions `f n` whose negative parts
+are almost everywhere at most a common function `g` with `∫⁻ g < ∞` have
 `∫ liminf f n ≤ liminf ∫ f n`. -/
-theorem eintegral_liminf_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
-    {f : ℕ → Ω → EReal} (hf : ∀ n, Measurable (f n)) {c : ℝ}
-    (hc : ∀ n, ∀ᵐ x ∂μ, (c : EReal) ≤ f n x) :
+theorem eintegral_liminf_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    {f : ℕ → Ω → EReal} (hf : ∀ n, Measurable (f n)) {g : Ω → ℝ≥0∞}
+    (h_bound : ∀ n, EReal.toENNReal ∘ (fun x ↦ -f n x) ≤ᵐ[μ] g) (h_fin : ∫⁻ x, g x ∂μ ≠ ∞) :
     ∫ᵉ x, liminf (fun n ↦ f n x) atTop ∂μ ≤ liminf (fun n ↦ ∫ᵉ x, f n x ∂μ) atTop := by
-  have hc_lim : ∀ᵐ x ∂μ, (c : EReal) ≤ liminf (fun n ↦ f n x) atTop := by
-    filter_upwards [ae_all_iff.2 hc] with x hx
-    exact le_liminf_of_le (by isBoundedDefault) (Eventually.of_forall hx)
-  -- Statlib's reverse Fatou lemma applies to `-f n`, whose positive parts are at most `-c`
-  have h_bound (n : ℕ) :
-      EReal.toENNReal ∘ (fun x ↦ -f n x) ≤ᵐ[μ] fun _ ↦ ENNReal.ofReal (-c) := by
-    filter_upwards [hc n] with x hx
-    rw [Function.comp_apply, ← EReal.real_coe_toENNReal, EReal.coe_neg]
-    exact EReal.toENNReal_le_toENNReal (EReal.neg_le_neg_iff.mpr hx)
-  have h_fin : ∫⁻ _, ENNReal.ofReal (-c) ∂μ ≠ ∞ := by
-    simp [lintegral_const, ENNReal.mul_eq_top]
+  have h_int {φ : Ω → EReal} (hφ : EReal.toENNReal ∘ (fun x ↦ -φ x) ≤ᵐ[μ] g) :
+      EIntegrable φ μ :=
+    .inr (ne_top_of_le_ne_top h_fin (lintegral_mono_ae hφ))
+  -- the negative part of `liminf f n` is also at most `g`
+  have h_lim_bound : EReal.toENNReal ∘ (fun x ↦ -liminf (fun n ↦ f n x) atTop) ≤ᵐ[μ] g := by
+    filter_upwards [ae_all_iff.2 h_bound] with x hx
+    have h : -liminf (fun n ↦ f n x) atTop ≤ (g x : EReal) := by
+      rw [← EReal.limsup_neg]
+      refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
+      calc -f n x ≤ max 0 (-f n x) := le_max_right _ _
+      _ = ((-f n x).toENNReal : EReal) := EReal.coe_toENNReal_eq_max.symm
+      _ ≤ g x := EReal.coe_ennreal_le_coe_ennreal_iff.2 (hx n)
+    rw [Function.comp_apply, ← EReal.toENNReal_coe (x := g x)]
+    exact EReal.toENNReal_le_toENNReal h
+  -- Statlib's reverse Fatou lemma applies to `-f n`
   have h_pos : limsup (fun n ↦ ((∫⁻ x, (-f n x).toENNReal ∂μ : ℝ≥0∞) : EReal)) atTop ≠ ⊤ := by
     refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.mpr h_fin) ?_
     refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
     exact_mod_cast lintegral_mono_ae (h_bound n)
   have h_fatou := limsup_eintegral_le (f := fun n x ↦ -f n x) (fun n ↦ (hf n).neg) h_bound h_fin
     (Or.inl h_pos)
-  have h_int {g : Ω → EReal} (hg : ∀ᵐ x ∂μ, (c : EReal) ≤ g x) : EIntegrable g μ :=
-    eintegrable_of_eintegral_ne_bot (bot_lt_eintegral_of_le hg (EReal.coe_ne_bot c)).ne'
   have h_lim : ∫ᵉ x, limsup (fun n ↦ -f n x) atTop ∂μ =
       -∫ᵉ x, liminf (fun n ↦ f n x) atTop ∂μ := by
-    rw [← eintegral_neg (h_int hc_lim)]
+    rw [← eintegral_neg (h_int h_lim_bound)]
     exact eintegral_congr fun x ↦ EReal.limsup_neg
   have h_neg : (fun n ↦ ∫ᵉ x, -f n x ∂μ) = -fun n ↦ ∫ᵉ x, f n x ∂μ :=
-    funext fun n ↦ eintegral_neg (h_int (hc n))
+    funext fun n ↦ eintegral_neg (h_int (h_bound n))
   rwa [h_lim, h_neg, EReal.limsup_neg, EReal.neg_le_neg_iff] at h_fatou
 
 /-- **The inequality [LRR25, (4.5)] in expectation.** Under a finite measure, for functions `a`

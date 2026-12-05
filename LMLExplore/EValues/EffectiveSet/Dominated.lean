@@ -28,11 +28,6 @@ the measure with density `X` is in the polar of the densities of `S`, so that th
 effective null are the bipolar of the densities of `S`, and the bipolar theorem of Brannath and
 Schachermayer (`mem_closedSolidConvexHull_iff_isEVar`) describes the bipolar.
 
-The effective null is also closed under Fatou's lemma: a measure whose density with respect to `μ`
-is almost everywhere at most the limit inferior of the densities of members of the effective null
-is in the effective null, for any `μ`, by the closure of the effective null under setwise limits
-inferior.
-
 For finitely many finite measures the closed solid convex hull of the densities is the set of
 functions below a convex combination of them (`MeasureTheory.closedSolidConvexHull_range`). The
 effective null of a finite null is therefore the set of measures setwise below a convex
@@ -51,9 +46,6 @@ members are probability measures [LRR25, Corollary 4.6].
   `μ`.
 * `ProbabilityTheory.mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull`: **the effective null
   of a dominated null** [LRR25, Lemma 4.5], in terms of Radon–Nikodym derivatives.
-* `ProbabilityTheory.withDensity_mem_effectiveSet_of_le_liminf`: **Fatou's lemma for the
-  effective null**: a measure whose density is almost everywhere at most the limit inferior of the
-  densities of members of the effective null is in the effective null.
 * `ProbabilityTheory.mem_effectiveSet_range_iff`: the effective null of finitely many finite
   measures `P i` consists of the measures setwise below some convex combination `∑ i, w i • P i`
   [LRR25, Corollary 4.6].
@@ -147,24 +139,6 @@ theorem mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull [SigmaFinite μ] 
     exact ⟨hνμ, h_iff.1 h⟩
   · rw [← Measure.withDensity_rnDeriv_eq ν μ hνμ]
     exact h_iff.2 h
-
-/-- **Fatou's lemma for the effective null.** If `P i` is eventually in the effective null along
-a countably generated filter, a measure with density `f` with respect to `μ` is in the effective
-null when `f` is `μ`-almost everywhere at most the limit inferior of the densities `dP i/dμ`. No
-domination or finiteness is needed. -/
-theorem withDensity_mem_effectiveSet_of_le_liminf {ι : Type*} {l : Filter ι} [l.NeBot]
-    [l.IsCountablyGenerated] {P : ι → Measure Ω} (hP : ∀ᶠ i in l, P i ∈ effectiveSet S)
-    {f : Ω → ℝ≥0∞} (hf : f ≤ᵐ[μ] fun ω ↦ Filter.liminf (fun i ↦ (P i).rnDeriv μ ω) l) :
-    μ.withDensity f ∈ effectiveSet S := by
-  refine mem_effectiveSet_of_measure_le_liminf hP fun s hs ↦ ?_
-  rw [withDensity_apply _ hs]
-  calc ∫⁻ ω in s, f ω ∂μ
-  _ ≤ ∫⁻ ω in s, Filter.liminf (fun i ↦ (P i).rnDeriv μ ω) l ∂μ :=
-    lintegral_mono_ae (ae_restrict_of_ae hf)
-  _ ≤ Filter.liminf (fun i ↦ ∫⁻ ω in s, (P i).rnDeriv μ ω ∂μ) l :=
-    lintegral_liminf_le fun i ↦ Measure.measurable_rnDeriv _ _
-  _ ≤ Filter.liminf (fun i ↦ P i s) l :=
-    Filter.liminf_le_liminf (Filter.Eventually.of_forall fun i ↦ Measure.setLIntegral_rnDeriv_le s)
 
 /-- **The effective null of a finite null** [LRR25, Corollary 4.6]. For finitely many finite
 measures `P i`, a measure is in the effective null of `{P i}` exactly when it is setwise below a

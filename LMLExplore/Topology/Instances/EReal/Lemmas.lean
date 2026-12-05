@@ -8,10 +8,12 @@ module
 public import Mathlib.Topology.Instances.EReal.Lemmas
 
 /-!
-# Continuity of functions on the extended reals, and growth rates
+# Continuity of functions on the extended reals, limits of sums, and growth rates
 
 A function on the extended real line `EReal` is continuous as soon as its restriction to the reals
 is continuous and has limits at `+∞` and `-∞` equal to its values at `⊤` and `⊥`.
+
+The limit of a sum of extended reals is the sum of the limits, unless the limits are `⊤` and `⊥`.
 
 A growth rate `liminf (f n / n)` of extended real numbers is at least the limit `L` of `r n / n`
 for real numbers `r n` that eventually bound `f n` from below.
@@ -19,6 +21,7 @@ for real numbers `r n` that eventually bound `f n` from below.
 ## Main statements
 
 * `EReal.continuous_of_continuous_coe_of_tendsto`: the continuity criterion above.
+* `EReal.Tendsto.add`: the limit of a sum is the sum of the limits, unless they are `⊤` and `⊥`.
 * `EReal.le_liminf_div_natCast_of_le`: the lower bound on growth rates above.
 
 ## References
@@ -49,6 +52,13 @@ theorem continuous_of_continuous_coe_of_tendsto {Y : Type*} [TopologicalSpace Y]
   | top =>
     rw [← continuousWithinAt_compl_self, ContinuousWithinAt, EReal.nhdsWithin_top]
     exact tendsto_map'_iff.2 htop
+
+/-- If `f → a` and `g → b` in `EReal`, and `(a, b)` is neither `(⊤, ⊥)` nor `(⊥, ⊤)`, then
+`f + g → a + b`. -/
+theorem Tendsto.add {α : Type*} {l : Filter α} {f g : α → EReal} {a b : EReal}
+    (hf : Tendsto f l (𝓝 a)) (hg : Tendsto g l (𝓝 b)) (h₁ : a ≠ ⊤ ∨ b ≠ ⊥)
+    (h₂ : a ≠ ⊥ ∨ b ≠ ⊤) : Tendsto (fun x ↦ f x + g x) l (𝓝 (a + b)) :=
+  (continuousAt_add h₁ h₂).tendsto.comp (hf.prodMk_nhds hg)
 
 /-- If `r n / n → L` for real numbers `r n` that are eventually at most `f n`, then
 `L ≤ liminf (f n / n)`. -/

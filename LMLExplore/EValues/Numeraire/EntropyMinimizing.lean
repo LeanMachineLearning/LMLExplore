@@ -8,22 +8,26 @@ module
 public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.Numeraire.Duality
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
-import LMLExplore.EValues.EffectiveSet.Dominated
 import LMLExplore.MeasureTheory.Function.LpSpace.Complete
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # Entropy minimizing sequences and the reverse information projection
 
 Let `S` be a convex null of measures of mass at most one, absolutely continuous with respect to a
 σ-finite reference measure `μ`, and `Q` a probability measure; write `p` for the density of a
-measure `P` with respect to `μ`. Harremoës, Lardy and Grünwald define the reverse information
-projection of `Q` on `S` as the limit of members `P n` of `S` whose description gains
-`sup_{P' ∈ S} ∫ log (p' / p_n) dQ` tend to `0`, and Li as the limit of members whose relative
-entropies `klIntegral Q (P n)` tend to `klInf Q S`, the limits being those of the log-densities in
-`L¹(Q)`. Larsson, Ramdas and Ruf show that both limits exist and are the log-density of Statlib's
-`ProbabilityTheory.ripr Q S`, defined through the numeraire [LRR25, Corollaries 4.10 and 4.11].
+measure `P` with respect to `μ`. In this file the description gain of `P'` over `P` is
+`∫ log (p' / p) dQ`. It is `ProbabilityTheory.descriptionGain μ Q P P'` when `P` and `P'` have
+the same mass, for example for probability measures, and differs from it by `P' Ω - P Ω`
+otherwise. Lardy, Grünwald and Harremoës [LGH24] define the reverse information projection of `Q`
+on `S` as the limit of members `P n` of `S` whose description gains
+`sup_{P' ∈ S} ∫ log (p' / p_n) dQ` tend to `0`, and Li [Li99] as the limit of members whose
+relative entropies `klIntegral Q (P n)` tend to `klInf Q S`, the limits being those of the
+log-densities in `L¹(Q)`. Larsson, Ramdas and Ruf show that both limits exist and are the
+log-density of Statlib's `ProbabilityTheory.ripr Q S`, defined through the numeraire
+[LRR25, Corollaries 4.10 and 4.11].
 So the smallest relative entropy from `Q` to a convex dominated null, when it is finite, is the
 relative entropy to the reverse information projection, which lies in the effective null but need
 not lie in `S`.
@@ -75,6 +79,9 @@ effective null of a dominated null [LRR25, Lemma 4.5]; Fatou's lemma suffices.
 
 ## References
 
+* [LGH24] T. Lardy, P. Grünwald, P. Harremoës, *Reverse information projections and optimal
+  e-statistics*, IEEE Trans. Inform. Theory 70 (2024), arXiv:2306.16646.
+* [Li99] J. Q. Li, *Estimation of mixture models*, PhD thesis, Yale University, 1999.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
 -/
@@ -99,7 +106,7 @@ private lemma tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv [IsProbabilityMeasure 
     (hH0 : Tendsto H atTop (𝓝 0)) :
     Tendsto (fun n : ℕ × ℕ ↦ eLpNorm (fun ω ↦ Real.log ((P n.1).rnDeriv μ ω).toReal -
       Real.log ((P n.2).rnDeriv μ ω).toReal) 1 Q) atTop (𝓝 0) := by
-  have := fun n ↦ (⟨(hS _ (hP n)).trans_lt ENNReal.one_lt_top⟩ : IsFiniteMeasure (P n))
+  have := fun n ↦ isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet (hP n))
   have hQμ : Q ≪ μ := (hQP 0).trans (hSμ _ (hP 0))
   set p : ℕ → Ω → ℝ≥0∞ := fun n ↦ (P n).rnDeriv μ
   set L : ℕ → Ω → ℝ := fun n ω ↦ Real.log (p n ω).toReal
@@ -128,8 +135,8 @@ private lemma tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv [IsProbabilityMeasure 
   -- Step 2: so `∫ min (|u|, u²) dQ → 0`, and `u → 0` in `L¹(Q)`.
   refine tendsto_eLpNorm_one_of_tendsto_lintegral_min_abs_sq (fun _ ↦ by fun_prop) ?_
   have hH2 : Tendsto (fun n : ℕ × ℕ ↦ H n.1 + H n.2) atTop (𝓝 0) := by
-    have h := (EReal.continuousAt_add (p := (0, 0)) (.inr (by simp)) (.inr (by simp))).tendsto.comp
-      ((hH0.comp tendsto_fst).prodMk_nhds (hH0.comp tendsto_snd))
+    have h := EReal.Tendsto.add (hH0.comp tendsto_fst) (hH0.comp tendsto_snd) (.inr (by simp))
+      (.inr (by simp))
     simpa [Function.comp_def, ← prod_atTop_atTop_eq] using h
   have h9 : Tendsto (fun n : ℕ × ℕ ↦ ∫⁻ ω, ENNReal.ofReal
       (min |L n.1 ω - L n.2 ω| ((L n.1 ω - L n.2 ω) ^ 2) / 9) ∂Q) atTop (𝓝 0) := by
@@ -159,8 +166,8 @@ private lemma lintegral_rnDeriv_div_le_one_of_tendsto [IsProbabilityMeasure Q] [
     (hlim : ∀ᵐ ω ∂Q, Tendsto (fun n ↦ (P n).rnDeriv μ ω) atTop (𝓝 (r ω)))
     {P' : Measure Ω} (hP' : P' ∈ S) :
     ∫⁻ ω, P'.rnDeriv μ ω / r ω ∂Q ≤ 1 := by
-  have := fun n ↦ (⟨(hS _ (hP n)).trans_lt ENNReal.one_lt_top⟩ : IsFiniteMeasure (P n))
-  have : IsFiniteMeasure P' := ⟨(hS P' hP').trans_lt ENNReal.one_lt_top⟩
+  have := fun n ↦ isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet (hP n))
+  have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
   have hQμ : Q ≪ μ := (hQP 0).trans (hSμ _ (hP 0))
   refine lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos (by fun_prop)
     fun t ht ↦ ?_
@@ -181,12 +188,17 @@ private lemma lintegral_rnDeriv_div_le_one_of_tendsto [IsProbabilityMeasure Q] [
       hQμ.ae_le (Measure.rnDeriv_ne_top (P n) μ)] with ω hω h0 htop
     rw [hF_def, hω, Pi.add_apply, Pi.smul_apply, Pi.smul_apply, smul_eq_mul, smul_eq_mul,
       ENNReal.add_div, mul_div_assoc, ENNReal.div_self h0.ne' htop, mul_one, mul_div_assoc]
-  -- `F n ≥ log (1 - t)`, and `F n` converges `Q`-almost surely
-  have hc (n : ℕ) : ∀ᵐ ω ∂Q, ((Real.log (1 - t).toReal : ℝ) : EReal) ≤ F n ω := by
+  -- `F n ≥ log (1 - t)`, so that the negative part of `F n` is at most `-log (1 - t)`, and `F n`
+  -- converges `Q`-almost surely
+  have hc (n : ℕ) : EReal.toENNReal ∘ (fun ω ↦ -F n ω) ≤ᵐ[Q]
+      fun _ ↦ ENNReal.ofReal (-Real.log (1 - t).toReal) := by
     refine ae_of_all _ fun ω ↦ ?_
-    rw [← ENNReal.log_ofReal_of_pos (ENNReal.toReal_pos h1t h1t_top),
-      ENNReal.ofReal_toReal h1t_top]
-    exact ENNReal.log_monotone le_self_add
+    have h : ((Real.log (1 - t).toReal : ℝ) : EReal) ≤ F n ω := by
+      rw [← ENNReal.log_ofReal_of_pos (ENNReal.toReal_pos h1t h1t_top),
+        ENNReal.ofReal_toReal h1t_top]
+      exact ENNReal.log_monotone le_self_add
+    rw [Function.comp_apply, ← EReal.real_coe_toENNReal, EReal.coe_neg]
+    exact EReal.toENNReal_le_toENNReal (EReal.neg_le_neg_iff.mpr h)
   have h_tendsto : ∀ᵐ ω ∂Q, Tendsto (fun n ↦ F n ω) atTop
       (𝓝 (ENNReal.log (1 - t + t * (P'.rnDeriv μ ω / r ω)))) := by
     filter_upwards [hlim, hr0, hQμ.ae_le (Measure.rnDeriv_ne_top P' μ)] with ω hω hr0 hp'
@@ -197,7 +209,8 @@ private lemma lintegral_rnDeriv_div_le_one_of_tendsto [IsProbabilityMeasure Q] [
   calc ∫ᵉ ω, ENNReal.log (1 - t + t * (P'.rnDeriv μ ω / r ω)) ∂Q
   _ = ∫ᵉ ω, liminf (fun n ↦ F n ω) atTop ∂Q :=
     eintegral_congr_ae (h_tendsto.mono fun ω hω ↦ hω.liminf_eq.symm)
-  _ ≤ liminf (fun n ↦ ∫ᵉ ω, F n ω ∂Q) atTop := eintegral_liminf_le (fun n ↦ by fun_prop) hc
+  _ ≤ liminf (fun n ↦ ∫ᵉ ω, F n ω ∂Q) atTop :=
+    eintegral_liminf_le (fun n ↦ by fun_prop) hc (by simp [lintegral_const])
   _ ≤ liminf H atTop := liminf_le_liminf (Eventually.of_forall hF_le)
   _ = 0 := hH0.liminf_eq
 
@@ -259,8 +272,9 @@ private lemma rnDeriv_ripr_ae_eq_of_tendsto [IsProbabilityMeasure Q] [SigmaFinit
 /-- **Sequences of vanishing description gain converge to the reverse information projection**
 [LRR25, Corollary 4.10]. Let `S` be a convex null of measures of mass at most one, absolutely
 continuous with respect to a σ-finite measure `μ`, and `Q` a probability measure. Let `P n ∈ S`
-with `Q ≪ P n`, and let `H n → 0` bound their description gains: `∫ log (p' / p_n) dQ ≤ H n` for
-every `P' ∈ S` with `Q ≪ P'`, with `p'` and `p_n` the densities with respect to `μ`. Then
+with `Q ≪ P n`, and let `H n → 0` bound their description gains, without the mass term of
+`ProbabilityTheory.descriptionGain`: `∫ log (p' / p_n) dQ ≤ H n` for every `P' ∈ S` with
+`Q ≪ P'`, with `p'` and `p_n` the densities with respect to `μ`. Then
 `log p_n → log p*` in `L¹(Q)`, with `p*` the density of the reverse information projection
 `ripr Q S`. -/
 theorem tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr [IsProbabilityMeasure Q] [SigmaFinite μ]
@@ -271,7 +285,7 @@ theorem tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr [IsProbabilityMeasure Q
     (hH0 : Tendsto H atTop (𝓝 0)) :
     Tendsto (fun n ↦ eLpNorm (fun ω ↦ Real.log ((P n).rnDeriv μ ω).toReal -
       Real.log ((ripr Q S).rnDeriv μ ω).toReal) 1 Q) atTop (𝓝 0) := by
-  have := fun n ↦ (⟨(hS _ (hP n)).trans_lt ENNReal.one_lt_top⟩ : IsFiniteMeasure (P n))
+  have := fun n ↦ isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet (hP n))
   have hQμ : Q ≪ μ := (hQP 0).trans (hSμ _ (hP 0))
   set L : ℕ → Ω → ℝ := fun n ω ↦ Real.log ((P n).rnDeriv μ ω).toReal with hL_def
   have hL (n : ℕ) : AEStronglyMeasurable (L n) Q := by fun_prop
@@ -300,7 +314,7 @@ theorem tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr [IsProbabilityMeasure Q
 
 /-! ### Entropy minimizing sequences -/
 
-/-- For a member `P` of `S` with `klIntegral Q P < ∞`, `klIntegral Q P` exceeds the relative
+/-- For a member `P'` of `S` with `klIntegral Q P' < ∞`, `klIntegral Q P'` exceeds the relative
 entropy to the reverse information projection by at most the `L¹(Q)` distance between the
 log-densities. -/
 private lemma klIntegral_le_klIntegral_ripr_add_eLpNorm [IsProbabilityMeasure Q] [SigmaFinite μ]
@@ -308,7 +322,7 @@ private lemma klIntegral_le_klIntegral_ripr_add_eLpNorm [IsProbabilityMeasure Q]
     (hKL : klIntegral Q P' ≠ ⊤) :
     klIntegral Q P' ≤ klIntegral Q (ripr Q S) + (eLpNorm (fun ω ↦ Real.log (P'.rnDeriv μ ω).toReal -
       Real.log ((ripr Q S).rnDeriv μ ω).toReal) 1 Q : EReal) := by
-  have : IsFiniteMeasure P' := ⟨(hS P' hP').trans_lt ENNReal.one_lt_top⟩
+  have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
   have := isFiniteMeasure_of_mem_effectiveSet hS (ripr_mem_effectiveSet Q hS)
   have hR : ripr Q S ≪ μ :=
     absolutelyContinuous_of_mem_effectiveSet (ripr_mem_effectiveSet Q hS) hSμ
@@ -328,7 +342,7 @@ private lemma klIntegral_le_klIntegral_ripr_add_eLpNorm [IsProbabilityMeasure Q]
       Real.eNorm_eq_ofReal_abs, EReal.coe_ennreal_ofReal, max_eq_left (abs_nonneg _),
       abs_sub_comm]
     exact_mod_cast le_abs_self _
-  rw [eintegral_log_rnDeriv_div_eq_klIntegral_sub (hSμ P' hP') hR hQP hQR hKL,
+  rw [eintegral_log_rnDeriv_div_eq_klIntegral_sub (hSμ P' hP') hR hQR hKL,
     EReal.sub_le_iff_le_add (.inl (klIntegral_ne_bot _ _)) (.inr (by simp)), add_comm] at h_bd
   exact h_bd
 
@@ -355,15 +369,13 @@ theorem tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral
   refine tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr hS hSμ hconv (fun n ↦ hP (n + N))
     (fun n ↦ absolutelyContinuous_of_klIntegral_ne_top (hKL n))
     (H := fun n ↦ klIntegral Q (P (n + N)) - klInf Q S) (fun n P' hP' hQP' ↦ ?_) ?_
-  · have : IsFiniteMeasure (P (n + N)) := ⟨(hS _ (hP _)).trans_lt ENNReal.one_lt_top⟩
-    have : IsFiniteMeasure P' := ⟨(hS P' hP').trans_lt ENNReal.one_lt_top⟩
-    rw [eintegral_log_rnDeriv_div_eq_klIntegral_sub (hSμ _ (hP _)) (hSμ P' hP')
-      (absolutelyContinuous_of_klIntegral_ne_top (hKL n)) hQP' (hKL n)]
+  · have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet (hP (n + N)))
+    have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
+    rw [eintegral_log_rnDeriv_div_eq_klIntegral_sub (hSμ _ (hP _)) (hSμ P' hP') hQP' (hKL n)]
     exact EReal.sub_le_sub le_rfl (klInf_le_klIntegral hP')
-  · have h := (EReal.continuousAt_add (p := (klInf Q S, -klInf Q S)) (.inl hfin)
-      (.inl hI_bot)).tendsto.comp
-      (((tendsto_add_atTop_iff_nat N).mpr hmin).prodMk_nhds tendsto_const_nhds)
-    simpa only [Function.comp_def, ← sub_eq_add_neg, EReal.sub_self hfin hI_bot] using h
+  · have h := EReal.Tendsto.add ((tendsto_add_atTop_iff_nat N).mpr hmin)
+      (tendsto_const_nhds (x := -klInf Q S)) (.inl hfin) (.inl hI_bot)
+    simpa only [← sub_eq_add_neg, EReal.sub_self hfin hI_bot] using h
 
 /-- **A minimizer of the relative entropy has the density of the reverse information projection**
 (part of [LRR25, Corollary 4.11]). For `S`, `μ` and `Q` as in
@@ -374,7 +386,7 @@ theorem rnDeriv_ae_eq_rnDeriv_ripr_of_klIntegral_eq_klInf [IsProbabilityMeasure 
     (hS : ∀ P ∈ S, P univ ≤ 1) (hSμ : ∀ P ∈ S, P ≪ μ) (hconv : Convex ℝ≥0∞ S)
     (hfin : klInf Q S ≠ ⊤) {P' : Measure Ω} (hP' : P' ∈ S) (hmin : klIntegral Q P' = klInf Q S) :
     P'.rnDeriv μ =ᵐ[Q] (ripr Q S).rnDeriv μ := by
-  have : IsFiniteMeasure P' := ⟨(hS P' hP').trans_lt ENNReal.one_lt_top⟩
+  have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
   have hQP' : Q ≪ P' := absolutelyContinuous_of_klIntegral_ne_top (by rwa [hmin])
   have hQμ : Q ≪ μ := hQP'.trans (hSμ P' hP')
   have hR : ripr Q S ≪ μ :=
@@ -423,10 +435,8 @@ theorem klIntegral_ripr_eq_klInf [IsProbabilityMeasure Q] [SigmaFinite μ]
       (eLpNorm (fun ω ↦ Real.log ((P n).rnDeriv μ ω).toReal -
         Real.log ((ripr Q S).rnDeriv μ ω).toReal) 1 Q : EReal)) hmin ?_
     (eventually_atTop.mpr ⟨N, fun n hn ↦ ?_⟩)
-  · have h := (EReal.continuousAt_add (p := (klIntegral Q (ripr Q S), 0)) (.inr (by simp))
-      (.inr (by simp))).tendsto.comp
-      (tendsto_const_nhds.prodMk_nhds ((continuous_coe_ennreal_ereal.tendsto 0).comp hL))
-    simpa [Function.comp_def] using h
+  · simpa using EReal.Tendsto.add tendsto_const_nhds (EReal.tendsto_coe_ennreal.2 hL)
+      (.inr (by simp)) (.inr (by simp))
   exact klIntegral_le_klIntegral_ripr_add_eLpNorm hS hSμ (hP n) (hN n hn).ne
 
 end ProbabilityTheory
