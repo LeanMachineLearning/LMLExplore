@@ -8,7 +8,7 @@ module
 public import Mathlib.Order.Filter.Cofinite
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
-import LMLExplore.Analysis.InnerProductSpace.Orthonormal
+import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basic
 import Mathlib.MeasureTheory.Function.L2Space
 
 /-!
