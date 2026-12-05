@@ -13,6 +13,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
@@ -70,12 +71,9 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
 
 ## Main statements
 
-* `ProbabilityTheory.isEVar_exp_log_one_add_div`,
-  `ProbabilityTheory.integral_div_sub_sq_le_integral_log_one_add_div`: for `0 < c` and `2 C ≤ c`,
-  the bet `1 + h / c` of a measurable score `h` bounded by `C`, with nonpositive means under the
-  null, is an e-variable for the sample null, and the logarithm of the bet `1 + h / c` of a
-  measurable `h` bounded by `C` has mean at least `μ / c - (C / c) ^ 2` under `Q ^ n`, where `h`
-  has mean `μ`.
+* `ProbabilityTheory.isEVar_exp_log_one_add_div`: for `0 < c` and `2 C ≤ c`, the bet `1 + h / c`
+  of a measurable score `h` bounded by `C`, with nonpositive means under the null, is an
+  e-variable for the sample null.
 * `ProbabilityTheory.exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores`: one
   e-process tends to `∞`, and reaches `α⁻¹` after at most `A + log (1/α) * B` observations in
   expectation, under every alternative under which one of countably many scores has a positive
@@ -179,38 +177,6 @@ theorem isEVar_exp_log_one_add_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure
       div_nonpos_of_nonpos_of_nonneg (hnull P hP) hc.le
     linarith
 
-/-- For `0 < c` and `2 C ≤ c`, the bet `log (1 + h / c)` of a measurable score `h` bounded by `C`
-has mean at least `μ / c - (C / c) ^ 2` under `Q ^ n`, where `μ` is the mean of `h` under
-`Q ^ n`. -/
-theorem integral_div_sub_sq_le_integral_log_one_add_div (Q : Measure 𝓧)
-    [IsProbabilityMeasure Q] (hh : Measurable h) (hc : 0 < c) (hCc : 2 * C ≤ c)
-    (hhC : ∀ x, |h x| ≤ C) :
-    (∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)) / c - (C / c) ^ 2 ≤
-      ∫ x, Real.log (1 + h x / c) ∂Measure.pi (fun _ : Fin n ↦ Q) := by
-  have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
-  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
-  have hpt (x : Fin n → 𝓧) : h x / c - (C / c) ^ 2 ≤ Real.log (1 + h x / c) := by
-    have hu := abs_le.1 (LMLExplore.abs_div_le_half_of_two_mul_abs_le
-      (by linarith [hhC x] : 2 * |h x| ≤ c))
-    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [hu.1]))
-    have : (h x / c) ^ 2 ≤ (C / c) ^ 2 := by
-      rw [div_pow, div_pow]
-      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 (hhC x)).1 (abs_le.1 (hhC x)).2)
-        (by positivity)
-    linarith
-  have hlint : Integrable (fun x ↦ Real.log (1 + h x / c)) (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound
-      (Real.measurable_log.comp (measurable_const.add (hh.div_const c))).aestronglyMeasurable
-      (Real.log 2) (ae_of_all _ fun x ↦ by
-      rw [Real.norm_eq_abs]
-      exact Real.abs_log_one_add_le_log_two
-        (LMLExplore.abs_div_le_half_of_two_mul_abs_le (by linarith [hhC x])))
-  refine le_of_eq_of_le ?_ (integral_mono (f := fun x ↦ h x / c - (C / c) ^ 2)
-    ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
-  rw [integral_sub (hhint.div_const c) (integrable_const _), integral_const, probReal_univ,
-    one_smul, integral_div]
-
 /-- The scales `2 C (k + 1)` of a bound `C > 0` are positive and at least `2 C`. -/
 private lemma pos_and_two_mul_le_two_mul_mul_add_one (hC : 0 < C) (k : ℕ) :
     0 < 2 * C * (k + 1) ∧ 2 * C ≤ 2 * C * (k + 1) :=
@@ -228,7 +194,8 @@ private lemma exists_integral_log_one_add_div_pos (Q : Measure 𝓧) [IsProbabil
   refine ⟨k, ?_⟩
   set c := 2 * C * ((k : ℝ) + 1)
   obtain ⟨hc, hCc⟩ := pos_and_two_mul_le_two_mul_mul_add_one hC k
-  refine lt_of_lt_of_le ?_ (integral_div_sub_sq_le_integral_log_one_add_div Q hh hc hCc hhC)
+  refine lt_of_lt_of_le ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh.aemeasurable
+    hCc (ae_of_all _ hhC))
   -- `μ / c - C ^ 2 / c ^ 2 = (μ - C / (2 (k + 1))) / c > 0`
   have hCk : C / ((k : ℝ) + 1) < μ := by
     rw [div_lt_iff₀ (by positivity)]

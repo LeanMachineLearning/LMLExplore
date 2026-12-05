@@ -12,6 +12,7 @@ import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.PowerOne.FiniteBlock
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.Stopping
@@ -156,7 +157,8 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
   -- under `Q ^ n`, the logarithm of the bet has mean `a ≥ ε (∫ h) / 2 - ε ^ 2 / 4 ≥ ε ^ 2 / 4`
   set a := ∫ x, v x ∂Measure.pi (fun _ : Fin n ↦ Q)
   have ha : ε ^ 2 / 4 ≤ a := by
-    refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div Q hh hc hCc hh1)
+    refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh.aemeasurable hCc
+      (ae_of_all _ hh1))
     rw [hhint Q, div_div_eq_mul_div, one_div_div]
     have : ε ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) - t := by linarith
     nlinarith
