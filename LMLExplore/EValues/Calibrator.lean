@@ -61,7 +61,7 @@ most `p` [VW21, Remark 2.3].
   on `(1, ∞]`.
 * `Antitone.mul_add_tsub_mul_le_setLIntegral` and
   `ProbabilityTheory.IsPToECalibrator.mul_add_tsub_mul_le_one`: an antitone `f` has
-  `a f a + (b - a) f b ≤ ∫₀¹ f` for `a ≤ b ≤ 1`, so a calibrator has `a f a + (b - a) f b ≤ 1`
+  `a f a + (b - a) f b ≤ ∫₀ᵇ f` for `a ≤ b < ∞`, so a calibrator has `a f a + (b - a) f b ≤ 1`
   for all `a, b`.
 * `ProbabilityTheory.IsPToECalibrator.le_inv`: a calibrator is at most `x ↦ x⁻¹`.
 * `ProbabilityTheory.isPToECalibrator_indicator_Iic` and
@@ -151,13 +151,12 @@ theorem isPToECalibrator_iff_isEVar :
     ⟨h_anti, h_zero, hE.lintegral_le_one (mem_singleton _)⟩⟩
   exact hf.isEVar_comp (by simp) isExactPVar_ofReal_volume.toIsPVar
 
-/-- For an antitone `f : ℝ≥0∞ → ℝ≥0∞` and `a ≤ b ≤ 1`, the integral of `f` over `[0, 1]` is at
+/-- For an antitone `f : ℝ≥0∞ → ℝ≥0∞` and `a ≤ b < ∞`, the integral of `f` over `[0, b]` is at
 least `a f a + (b - a) f b`, the integral of the step function equal to `f a` on `[0, a]` and to
 `f b` on `(a, b]`. -/
 theorem _root_.Antitone.mul_add_tsub_mul_le_setLIntegral (hf : Antitone f) {a b : ℝ≥0∞}
-    (hab : a ≤ b) (hb : b ≤ 1) :
-    a * f a + (b - a) * f b ≤ ∫⁻ x in Icc (0 : ℝ) 1, f (ENNReal.ofReal x) := by
-  have hb' : b ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hb
+    (hab : a ≤ b) (hb' : b ≠ ∞) :
+    a * f a + (b - a) * f b ≤ ∫⁻ x in Icc (0 : ℝ) b.toReal, f (ENNReal.ofReal x) := by
   have ha' : a ≠ ∞ := ne_top_of_le_ne_top hb' hab
   have h_meas : Measurable fun x : ℝ ↦ f (ENNReal.ofReal x) :=
     hf.measurable.comp ENNReal.measurable_ofReal
@@ -173,15 +172,16 @@ theorem _root_.Antitone.mul_add_tsub_mul_le_setLIntegral (hf : Antitone f) {a b 
         rw [← Icc_union_Ioc_eq_Icc ENNReal.toReal_nonneg (ENNReal.toReal_mono hb' hab),
           lintegral_union measurableSet_Ioc
             ((Iic_disjoint_Ioc le_rfl).mono_left Icc_subset_Iic_self)]
-    _ ≤ ∫⁻ x in Icc (0 : ℝ) 1, f (ENNReal.ofReal x) :=
-        lintegral_mono_set (Icc_subset_Icc_right
-          (ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hb)))
 
 /-- For a calibrator `f` and all `a, b ∈ [0, ∞]`, `a f a + (b - a) f b ≤ 1`. -/
 theorem IsPToECalibrator.mul_add_tsub_mul_le_one (hf : IsPToECalibrator f) (a b : ℝ≥0∞) :
     a * f a + (b - a) * f b ≤ 1 := by
   have h_le_one {a b : ℝ≥0∞} (hab : a ≤ b) (hb : b ≤ 1) : a * f a + (b - a) * f b ≤ 1 :=
-    (hf.antitone.mul_add_tsub_mul_le_setLIntegral hab hb).trans hf.lintegral_le_one
+    ((hf.antitone.mul_add_tsub_mul_le_setLIntegral hab
+      (ne_top_of_le_ne_top ENNReal.one_ne_top hb)).trans
+      (lintegral_mono_set (Icc_subset_Icc_right
+        (ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hb))))).trans
+      hf.lintegral_le_one
   have h_mul (a : ℝ≥0∞) : a * f a ≤ 1 := by
     rcases le_or_gt a 1 with ha | ha
     · simpa using h_le_one le_rfl ha
