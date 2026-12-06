@@ -194,13 +194,11 @@ private lemma altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq (hv : ∀ a, v
   have h_closure := (innerSL ℝ (-y)).continuous.closure_setOf_lt_eq_of_fderiv_ne_zero (t := 0)
     fun _ _ ↦ by rwa [ContinuousLinearMap.fderiv]
   simp only [innerSL_apply_apply, inner_neg_left, neg_pos, neg_nonneg] at h_closure
-  rw [((halfSpaceTask ν id u).comap h).altCost_eq_biInf_of_subset_closure
-      (s := {θ' | ⟪y, θ'⟫_ℝ ≤ 0})
-      (by rw [hy_alt]; exact Set.ofPred_subset_ofPred.2 fun _ ↦ le_of_lt)
-      (by rw [hy_alt, h_closure])
-      (IdentTask.continuous_cost_gaussianReal_inner hv hν' hw θ).continuousOn,
-    IdentTask.biInf_cost_gaussianReal_inner hv hν' hw (by rw [hyθ]; positivity), hyθ, sub_zero,
-    sq_abs, hyU]
+  -- The cost of a single half-space, indexed by `Unit`.
+  rw [IdentTask.altCost_gaussianReal_inner (ι := Unit) (y := fun _ ↦ y) (c := fun _ ↦ 0) hv hν'
+      hw (by rw [hy_alt, Set.iUnion_const]; exact Set.ofPred_subset_ofPred.2 fun _ ↦ le_of_lt)
+      (by rw [hy_alt, h_closure, Set.iUnion_const]) (fun _ ↦ by rw [hyθ]; positivity),
+    iInf_const, hyθ, sub_zero, sq_abs, hyU]
 
 /-- **The cost of the alternatives in Gaussian half-space identification.** For Gaussian arms with
 variances `v a ≠ 0`, a vector of means `μ` with `u ⬝ᵥ μ ≠ 0`, its correct answer `i` and a
