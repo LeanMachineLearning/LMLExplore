@@ -69,7 +69,8 @@ Moreover:
   algorithms;
 * `Learning.MDP.abs_runValue_le`, `Learning.MDP.abs_optValue_le`: the bound `C / (1 - γ)`;
 * `Learning.MDP.abs_runReturn_le`: the bound `(∑ n < N, γ ^ n) * C + γ ^ N * B` on the `N`-step
-  return;
+  return; `Learning.MDP.abs_runReturn_sub_runReturn_le`: the returns with terminal rewards `u` and
+  `v` differ by at most `γ ^ N * D` when `|u - v| ≤ D`;
 * `Learning.MDP.runValue_le_optValue`, `Learning.MDP.optValue_le_iff`: the optimal value at `s`
   is the least upper bound of the values of the algorithms started at `s`.
 
@@ -300,6 +301,20 @@ theorem runReturn_eq_integral_feedback (h : IsAlgEnvSeq S A Y alg (M.env μ) P)
   simp_rw [integral_const_mul, integral_feedback h hR]
 
 end Runs
+
+/-- With bounded rewards, the `N`-step returns of an algorithm with bounded measurable terminal
+rewards `u` and `v` differ by at most `γ ^ N * D` when `|u - v| ≤ D`. -/
+theorem abs_runReturn_sub_runReturn_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {v : 𝓢 → ℝ}
+    {B' D : ℝ} (hu_meas : Measurable u) (hu : ∀ s, |u s| ≤ B) (hv_meas : Measurable v)
+    (hv : ∀ s, |v s| ≤ B') (huv : ∀ s, |u s - v s| ≤ D) (alg : Algorithm 𝓢 𝓐 ℝ)
+    (μ : Measure 𝓢) :
+    |M.runReturn γ N u alg μ - M.runReturn γ N v alg μ| ≤ (γ : ℝ) ^ N * D := by
+  have h := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
+  rw [runReturn_eq_sum h hR hu_meas hu, runReturn_eq_sum h hR hv_meas hv,
+    add_sub_add_left_eq_sub, ← mul_sub, ← integral_sub (integrable_of_abs_le hu_meas hu _)
+      (integrable_of_abs_le hv_meas hv _), abs_mul, abs_of_nonneg (by positivity)]
+  gcongr
+  exact abs_integral_le_of_abs_le huv
 
 /-! ### Markov policies -/
 
