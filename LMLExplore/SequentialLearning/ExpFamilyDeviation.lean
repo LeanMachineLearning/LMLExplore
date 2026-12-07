@@ -34,7 +34,8 @@ as the empirical means `0` and `1` of Bernoulli rewards. This is the deviation i
 the `δ`-correctness of generalized likelihood ratio stopping rules for exponential families
 [GK16, Proposition 12; LS, Lemma 33.7]. The same holds for the peeled bound of
 `SequentialLearning/RateFunctionDeviation.lean`, whose thresholds grow like `η log₂ t` per arm
-for any `η > 0`, and for the self-normalized deviations of the arms of `S` up to a horizon of
+for any `η > 0`, for the iterated-logarithm deviations of [KK21, Theorem 7], and for the
+self-normalized deviations of the arms of `S` up to a horizon of
 `SequentialLearning/SelfNormalizedDeviation.lean` [DKM19, Lemmas 5 and 6].
 The peeled bound is adapted from the formalization in the Garivier2016Optimal project
 (Rémy Degenne, <https://github.com/RemyDegenne/Garivier2016Optimal>, file
@@ -56,6 +57,10 @@ The peeled bound is adapted from the formalization in the Garivier2016Optimal pr
   peeled form
   `P(∃ t, 2 (#S (η log₂ t + κ_η) + x) ≤ ∑ a ∈ S, N_a(t) dbar_a(μ̂_a(t), μ_a)) ≤
   (x / #S) ^ #S exp (#S - x)` for `η > 0` and `x ≥ #S`, with `κ_η = log (2 / (1 - exp (-η)))`.
+* `LMLExplore.measure_exists_card_mul_calibrationExp_le_sum_pullCount_mul_expFamilyRate_sub_le`
+  [KK21, Theorem 7]: in a run of any algorithm, for a nonempty set `S` and every real `x`,
+  `P(∃ t, #S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [N_a(t) dbar_a(μ̂_a(t), μ_a) - 3 log (1 + log N_a(t))]⁺)`
+  is at most `exp (-x)`, for rewards dominated by members of exponential families.
 * `LMLExplore.measure_exists_mem_exists_le_pullCount_mul_expFamilyRate_le` [DKM19, Lemma 5]: in a
   run of any algorithm, the probability that some arm `a ∈ S` has
   `x ≤ N_a(t) dbar_a(μ̂_a(t), μ_a)` at some round `t ≤ n` is at most
@@ -72,6 +77,8 @@ The peeled bound is adapted from the formalization in the Garivier2016Optimal pr
   COLT 2016, Proposition 12.
 * [DKM19] R. Degenne, W. M. Koolen and P. Ménard, *Non-asymptotic pure exploration by solving
   games*, NeurIPS 2019, Appendix B (Lemmas 5 and 6), arXiv:1906.10431.
+* [KK21] E. Kaufmann and W. M. Koolen, *Mixture martingales revisited with applications to
+  sequential tests and confidence intervals*, JMLR 22 (2021), Theorem 7.
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Lemma 33.7.
 -/
@@ -259,6 +266,35 @@ theorem measure_exists_two_mul_card_mul_add_le_sum_pullCount_mul_expFamilyRate_l
   measure_exists_le_sum_pullCount_mul_expFamilyRate_le_of S hμ hν
     (fun t : ℕ ↦ 2 * (#S * (η * Nat.log 2 t + log (2 / (1 - exp (-η)))) + x)) fun h_int ↦
       measure_exists_two_mul_card_mul_add_le_sum_pullCount_mul_rateFunction_le h S h_int hη hx
+
+/-- **Joint time-uniform deviations of the generalized likelihood ratio statistics along a run
+with iterated-logarithm corrections** [KK21, Theorem 7], for the arms of a nonempty finite set `S`.
+In a run of any algorithm against `Environment.bandit ν`, let the rewards of each arm `a ∈ S` be
+dominated on `Set.univ`, in moment generating function, by the member of mean `μ a` of the
+exponential family `(ρ a, T a)`, with extended divergence `dbar_a`
+(`MeasureTheory.Measure.expFamilyRate`). Then for every real `x`, the probability that at some
+round `t`, the pull counts `N_a(t)` and the empirical means `μ̂_a(t)` satisfy
+`#S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [N_a(t) dbar_a(μ̂_a(t), μ a) - 3 log (1 + log N_a(t))]⁺`, is at most
+`exp (-x)`, with `𝒞^exp` the calibration function `LMLExplore.calibrationExp`. The positive parts
+are those of the truncated subtraction of `ℝ≥0∞`. -/
+theorem measure_exists_card_mul_calibrationExp_le_sum_pullCount_mul_expFamilyRate_sub_le
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
+    {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {μ : α → ℝ} (S : Finset α) (hS : S.Nonempty)
+    (hμ : ∀ a ∈ S, μ a ∈ (ρ a).expFamilyMeans (T a))
+    (hν : ∀ a ∈ S, MGFDominatedOn id (ν a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ) (x : ℝ) :
+    P {ω | ∃ t : ℕ, ENNReal.ofReal (#S * calibrationExp (x / #S)) ≤
+        ∑ a ∈ S, (pullCount A a t ω * (ρ a).expFamilyRate (T a) (empMean A R a t ω) (μ a) -
+          ENNReal.ofReal (3 * log (1 + log (pullCount A a t ω))))} ≤
+      ENNReal.ofReal (exp (-x)) := by
+  -- the rewards are integrable, and the rate function of each arm is at least `dbar_a(·, μ a)`
+  refine le_trans (measure_mono fun ω hω ↦ ?_)
+    (measure_exists_card_mul_calibrationExp_le_sum_pullCount_mul_rateFunction_sub_le h S hS
+      (fun a ha ↦ (hν a ha).integrable_of_mem_expFamilyMeans (hμ a ha)) x)
+  obtain ⟨t, ht⟩ := hω
+  refine ⟨t, ht.trans (sum_le_sum fun a ha ↦ ?_)⟩
+  gcongr
+  exact (hν a ha).expFamilyRate_le_rateFunction _
 
 /-! ### Self-normalized deviations up to a horizon -/
 

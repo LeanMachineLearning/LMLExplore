@@ -62,6 +62,9 @@ project (Rémy Degenne, <https://github.com/RemyDegenne/Garivier2016Optimal>, fi
 * `LMLExplore.measure_exists_gt_and_le_mul_rateFunction_le`,
   `LMLExplore.measure_exists_lt_and_le_mul_rateFunction_le`: [GC11, Theorem 10], the bound
   `e ⌈x log n⌉ exp (-x)`, above and below the mean.
+* `ProbabilityTheory.iIndepFun.exists_filtration_hasCondMGFBound`: for independent variables
+  dominated by `Y`, the filtration of the past variables satisfies the hypotheses of the bounds
+  above, with every variable selected.
 * `ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateFunction_le`: for independent
   variables dominated by `Y`, `P(∃ n ≥ a, m < μ̂_n, r < I(μ̂_n)) ≤ exp (-(a r))`.
 * `ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_le_mul_rateFunction_le`: for
@@ -332,11 +335,12 @@ section Indep
 variable {Z : ℕ → Ω → ℝ}
 
 /-- For independent variables `Z 0, Z 1, …`, each dominated on `Λ`, in moment generating function,
-by `Y`, the filtration of the past variables makes `Z n` measurable at time `n + 1`, and `Z n`,
-independent of the past, has its conditional moment generating function bounded by that of `Y`
-on `Λ`, where it is finite. -/
-private lemma exists_filtration_hasCondMGFBound (h_indep : iIndepFun Z P)
-    (hZm : ∀ i, Measurable (Z i)) {Λ : Set ℝ} (hZ : ∀ i, MGFDominatedOn (Z i) P Y Q Λ) :
+by `Y`, there is a filtration (that of the past variables) for which `Z n` is measurable at time
+`n + 1` and has its conditional moment generating function given time `n` bounded by that of `Y`
+on the parameters of `Λ` where the latter is finite. -/
+theorem _root_.ProbabilityTheory.iIndepFun.exists_filtration_hasCondMGFBound
+    (h_indep : iIndepFun Z P) (hZm : ∀ i, Measurable (Z i)) {Λ : Set ℝ}
+    (hZ : ∀ i, MGFDominatedOn (Z i) P Y Q Λ) :
     ∃ ℱ : Filtration ℕ mΩ, (∀ n, Measurable[ℱ (n + 1)] (Z n)) ∧
       ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (Z n) (cgf Y Q) (Λ ∩ integrableExpSet Y Q) P := by
   -- the filtration of the past variables, of which `Z n` is independent
@@ -357,7 +361,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateF
     P {ω | ∃ n : ℕ, a ≤ n ∧ Q[Y] < (∑ i ∈ range n, Z i ω) / n ∧
       ENNReal.ofReal r < rateFunction Y Q ((∑ i ∈ range n, Z i ω) / n)} ≤
       ENNReal.ofReal (exp (-(a * r))) := by
-  obtain ⟨ℱ, hX, hψ⟩ := exists_filtration_hasCondMGFBound h_indep hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
   -- every variable is selected
   have h := measure_exists_le_sum_and_gt_and_lt_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1) hX hψ
     (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY ha hr
@@ -434,7 +438,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_gt_and_le_mul_rateFunc
     P {ω | ∃ t : ℕ, 1 ≤ t ∧ t ≤ n ∧ Q[Y] < (∑ i ∈ range t, Z i ω) / t ∧
       ENNReal.ofReal x ≤ t * rateFunction Y Q ((∑ i ∈ range t, Z i ω) / t)} ≤
       ENNReal.ofReal (exp 1 * ⌈x * log n⌉₊ * exp (-x)) := by
-  obtain ⟨ℱ, hX, hψ⟩ := exists_filtration_hasCondMGFBound h_indep hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
   -- every variable is selected
   have h := LMLExplore.measure_exists_gt_and_le_mul_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1)
     hX hψ (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY hx hn
@@ -453,7 +457,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_lt_and_le_mul_rateFunc
     P {ω | ∃ t : ℕ, 1 ≤ t ∧ t ≤ n ∧ (∑ i ∈ range t, Z i ω) / t < Q[Y] ∧
       ENNReal.ofReal x ≤ t * rateFunction Y Q ((∑ i ∈ range t, Z i ω) / t)} ≤
       ENNReal.ofReal (exp 1 * ⌈x * log n⌉₊ * exp (-x)) := by
-  obtain ⟨ℱ, hX, hψ⟩ := exists_filtration_hasCondMGFBound h_indep hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
   -- every variable is selected
   have h := LMLExplore.measure_exists_lt_and_le_mul_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1)
     hX hψ (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY hx hn
