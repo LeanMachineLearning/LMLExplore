@@ -188,8 +188,7 @@ theorem measureReal_sum_ge_le_exp_of_le_klBer {X : ι → Ω → ℝ} (h_indep :
   rcases s.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
   · simp
   -- `m ≥ 0`, since it bounds the mean of `X j ∈ [0, 1]`
-  have hm0 : 0 ≤ m :=
-    (integral_nonneg_of_ae ((hX j hj).mono fun _ hω ↦ hω.1)).trans (hmean j hj)
+  have hm0 : 0 ≤ m := (hmean j hj).trans' (integral_mem_Icc_of_ae_mem_Icc (hXm j hj) (hX j hj)).1
   -- the `X i` are dominated on `Set.Ici 0` by `Ber(1, 0, m)`, whose rate function is `d(·, m)`
   -- on `[0, 1]`
   let q : I := ⟨m, hm0, hp.1.trans hp.2⟩
@@ -257,8 +256,7 @@ theorem measureReal_sum_le_le_exp_of_le_klBer {X : ι → Ω → ℝ} (h_indep :
   rcases s.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
   · simp
   -- `m ≤ 1`, since it is below the mean of `X j ∈ [0, 1]`
-  have hm1 : m ≤ 1 := (hmean j hj).trans
-    (integral_le_const (.of_mem_Icc 0 1 (hXm j hj) (hX j hj)) ((hX j hj).mono fun _ hω ↦ hω.2))
+  have hm1 : m ≤ 1 := (hmean j hj).trans (integral_mem_Icc_of_ae_mem_Icc (hXm j hj) (hX j hj)).2
   -- the `X i` are dominated on `Set.Iic 0` by `Ber(1, 0, m)`, whose rate function is `d(·, m)`
   -- on `[0, 1]`
   let q : I := ⟨m, hp.1.trans hp.2, hm1⟩
