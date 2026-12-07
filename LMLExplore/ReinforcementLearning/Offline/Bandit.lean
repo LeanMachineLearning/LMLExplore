@@ -7,14 +7,19 @@ module
 
 public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 public import LeanMachineLearning.SequentialLearning.SumRewards
+public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.HasCondDistrib
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.InformationTheory.KullbackLeibler.BretagnolleHuber
+import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.Moments.KLChernoff
 import LMLExplore.Probability.Moments.SubGaussian.Selection
 import LMLExplore.SequentialLearning.SumRewards
+import Statlib.Divergence.KullbackLeibler.CondKL
 
 /-!
-# The lower confidence bound algorithm for offline bandits
+# Offline bandits: the lower confidence bound algorithm and the minimax lower bound
 
 In an offline bandit problem, the learner does not choose the arms: it receives a dataset of `n`
 independent pairs `(A i, Y i)`, `i < n`, of an arm `A i` drawn from a behavior law `μ` and a reward
@@ -30,6 +35,12 @@ Pessimism makes the output compete with every arm that the behavior law covers: 
 [RZMJR21, (9)]. For an optimal arm `a⋆`, `C = 1 / μ {a⋆}` is the single-policy concentrability
 coefficient of the behavior law. No coverage of the other arms is needed, unlike for the arm of
 largest empirical mean.
+
+Up to the logarithmic factor `L`, no estimator does better when `C ≥ 2` (the case `C ≥ 2` of
+[RZMJR21, Theorem 2]): for
+every estimator, a measurable function of the dataset, some instance with rewards in `[0, 1]` and
+an optimal arm `a⋆` with `1 ≤ C μ {a⋆}` has expected suboptimality at least
+`exp (-1) / 16 * min 1 √(C / n)`.
 
 ## Main definitions
 
@@ -53,6 +64,8 @@ largest empirical mean.
   rewards in `[0, 1]`, `1 ≤ C μ {a}` and `8 C log (1 / δ) ≤ n`, the mean reward of the LCB arm is
   more than `min (1, 2 √(C L / n))` below that of `a` with probability at most `2 δ`
   [RZMJR21, (9)].
+* `LMLExplore.ReinforcementLearning.exists_mul_min_sqrt_le_integral_sub_integral`: the minimax
+  lower bound, the case `C ≥ 2` of [RZMJR21, Theorem 2], with the constant `exp (-1) / 16`.
 
 ## Implementation notes
 
@@ -62,11 +75,23 @@ Hoeffding's inequality for the samples that carry a label,
 union bound over the possible counts. The bound on the count of [RZMJR21, Lemma 4] is the
 multiplicative Chernoff bound `LMLExplore.measureReal_sum_le_card_mul_div_two_le`.
 
+The lower bound is Le Cam's two-point method, as in [RZMJR21, Appendix A.3], with other instances.
+The behavior law puts mass `1 / C` on an arm `a₂` and `1 - 1 / C` on another arm `a₁`, and the
+rewards are Bernoulli. The arm `a₂` has mean `1 / 2 + 2 Δ` in the first instance and `1 / 2` in
+the second, and every other arm has mean `1 / 2 + Δ`, with `Δ = min 1 √(C / n) / 4`. The
+estimator loses `Δ` in the first instance unless it returns `a₂`, and in the second instance when
+it returns `a₂`. The two laws of the dataset differ only through the rewards of `a₂`, and their
+relative entropy is `n / C` times the binary relative entropy `d(1 / 2 + 2 Δ, 1 / 2) ≤ 16 Δ²`,
+at most `1`. The Bretagnolle–Huber inequality `LMLExplore.exp_neg_klDiv_div_two_le` concludes. The
+source's instances have the means `1 / 2 ± Δ` at `a₂` and `1 / 2` elsewhere. Here the second mean
+at `a₂` is `1 / 2`, at which the `χ²` bound `LMLExplore.klBer_le_ofReal_sq_sub_div` reads
+`d(p, 1 / 2) ≤ 4 (p - 1 / 2)²` for every `p ∈ [0, 1]`.
+
 ## References
 
 * [RZMJR21] P. Rashidinejad, B. Zhu, C. Ma, J. Jiao and S. Russell, *Bridging offline
   reinforcement learning and imitation learning: a tale of pessimism*, NeurIPS 2021,
-  arXiv:2103.12021v1, Algorithm 1, (9), Lemmas 3 and 4.
+  arXiv:2103.12021v1, Algorithm 1, (9), Lemmas 3 and 4, Theorem 2.
 -/
 
 public section
@@ -298,5 +323,223 @@ theorem measureReal_min_lt_integral_sub_integral_lcbArm_le [Fintype 𝓐] [Nonem
   refine hω.not_ge (le_min ?_ ?_)
   · linarith [(hmean a).2, (hmean (lcbArm A Y L n ω)).1]
   · linarith
+
+end LMLExplore.ReinforcementLearning
+
+/-! ### The minimax lower bound -/
+
+open InformationTheory
+open scoped ENNReal unitInterval
+
+namespace LMLExplore.ReinforcementLearning
+
+variable {𝓐 : Type*} {m𝓐 : MeasurableSpace 𝓐} [MeasurableSingletonClass 𝓐] {a : 𝓐}
+
+/-- The reward kernel of the instances of the minimax lower bound: the arm `b` has the Bernoulli
+law of mean `θ` on `{0, 1}`, and every other arm the Bernoulli law of mean `m`. -/
+private noncomputable def lowerBoundKernel (b : 𝓐) (θ m : I) : Kernel 𝓐 ℝ :=
+  open Classical in
+  Kernel.piecewise (measurableSet_singleton b) (Kernel.const 𝓐 Ber((1 : ℝ), 0, θ))
+    (Kernel.const 𝓐 Ber((1 : ℝ), 0, m))
+
+private instance (b : 𝓐) (θ m : I) : IsMarkovKernel (lowerBoundKernel b θ m) := by
+  unfold lowerBoundKernel
+  infer_instance
+
+private lemma lowerBoundKernel_apply_self (b : 𝓐) (θ m : I) :
+    lowerBoundKernel b θ m b = Ber((1 : ℝ), 0, θ) := by
+  simp [lowerBoundKernel, Kernel.piecewise_apply]
+
+private lemma lowerBoundKernel_apply_of_ne {b : 𝓐} (θ m : I) (ha : a ≠ b) :
+    lowerBoundKernel b θ m a = Ber((1 : ℝ), 0, m) := by
+  simp [lowerBoundKernel, Kernel.piecewise_apply, ha]
+
+private lemma integral_id_lowerBoundKernel_self (b : 𝓐) (θ m : I) :
+    (lowerBoundKernel b θ m b)[id] = (θ : ℝ) := by
+  simp [lowerBoundKernel_apply_self, integral_bernoulliMeasure]
+
+private lemma integral_id_lowerBoundKernel_of_ne {b : 𝓐} (θ m : I) (ha : a ≠ b) :
+    (lowerBoundKernel b θ m a)[id] = (m : ℝ) := by
+  simp [lowerBoundKernel_apply_of_ne θ m ha, integral_bernoulliMeasure]
+
+private lemma ae_mem_Icc_lowerBoundKernel (b : 𝓐) (θ m : I) (a : 𝓐) :
+    ∀ᵐ y ∂(lowerBoundKernel b θ m a), y ∈ Set.Icc 0 1 := by
+  rcases eq_or_ne a b with rfl | ha
+  · simpa [lowerBoundKernel_apply_self] using ae_mem_uIcc_bernoulliMeasure 1 0 θ
+  · simpa [lowerBoundKernel_apply_of_ne θ m ha] using ae_mem_uIcc_bernoulliMeasure 1 0 m
+
+/-- The relative entropy between the laws of a sample of two instances that differ only at the arm
+`b` is the binary relative entropy of the means of `b` times the mass of `b`. -/
+private lemma klDiv_compProd_lowerBoundKernel (μ : Measure 𝓐) [IsFiniteMeasure μ] (b : 𝓐)
+    (θ θ' m : I) :
+    klDiv (μ ⊗ₘ lowerBoundKernel b θ m) (μ ⊗ₘ lowerBoundKernel b θ' m) = klBer θ θ' * μ {b} := by
+  -- `condKL κ η μ` is by definition `klDiv (μ ⊗ₘ κ) (μ ⊗ₘ η)`
+  have h_eq : klDiv (μ ⊗ₘ lowerBoundKernel b θ m) (μ ⊗ₘ lowerBoundKernel b θ' m) =
+      ∫⁻ a, klDiv (lowerBoundKernel b θ m a) (lowerBoundKernel b θ' m a) ∂μ :=
+    condKL_eq_lintegral
+  have h_ind : (fun a ↦ klDiv (lowerBoundKernel b θ m a) (lowerBoundKernel b θ' m a)) =
+      ({b} : Set 𝓐).indicator fun _ ↦ klBer θ θ' := by
+    ext a
+    rcases eq_or_ne a b with rfl | ha
+    · simp [lowerBoundKernel_apply_self]
+    · simp [lowerBoundKernel_apply_of_ne _ _ ha, ha]
+  rw [h_eq, h_ind, lintegral_indicator_const (measurableSet_singleton b)]
+
+/-- The expected gap between the mean of an arm `c` and the mean of the arm returned by a
+measurable estimator `â`, split on the event that `â` returns `b`. -/
+private lemma integral_sub_integral_lowerBoundKernel {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    (P : Measure Ω) [IsFiniteMeasure P] {â : Ω → 𝓐} (hâ : Measurable â) (b c : 𝓐) (θ m : I) :
+    ∫ ω, ((lowerBoundKernel b θ m c)[id] - (lowerBoundKernel b θ m (â ω))[id]) ∂P =
+      ((lowerBoundKernel b θ m c)[id] - θ) * P.real (â ⁻¹' {b}) +
+        ((lowerBoundKernel b θ m c)[id] - m) * P.real (â ⁻¹' {b})ᶜ := by
+  have hE : MeasurableSet (â ⁻¹' {b}) := hâ (measurableSet_singleton b)
+  have h : (fun ω ↦ (lowerBoundKernel b θ m c)[id] - (lowerBoundKernel b θ m (â ω))[id]) =
+      (â ⁻¹' {b}).indicator (fun _ ↦ (lowerBoundKernel b θ m c)[id] - (θ : ℝ)) +
+        (â ⁻¹' {b})ᶜ.indicator (fun _ ↦ (lowerBoundKernel b θ m c)[id] - (m : ℝ)) := by
+    ext ω
+    rcases eq_or_ne (â ω) b with hω | hω
+    · rw [Pi.add_apply, Set.indicator_of_mem (by simp [hω]),
+        Set.indicator_of_notMem (by simp [hω]), hω, integral_id_lowerBoundKernel_self, add_zero]
+    · rw [Pi.add_apply, Set.indicator_of_notMem (by simpa using hω),
+        Set.indicator_of_mem (by simpa using hω), integral_id_lowerBoundKernel_of_ne _ _ hω,
+        zero_add]
+  rw [h, integral_add' ((integrable_const _).indicator hE)
+      ((integrable_const _).indicator hE.compl),
+    integral_indicator_const _ hE, integral_indicator_const _ hE.compl, smul_eq_mul, smul_eq_mul,
+    mul_comm, mul_comm (P.real _)]
+
+/-- If the mean of the arm `b` is `1 / 2` in the second instance, the relative entropy between the
+laws of `n` independent samples of the two instances is at most `4 n (θ - 1 / 2)² μ {b}`. -/
+private lemma klDiv_pi_lowerBoundKernel_le (μ : Measure 𝓐) [IsProbabilityMeasure μ] (n : ℕ)
+    (b : 𝓐) {θ θ' : I} (m : I) (hθ' : (θ' : ℝ) = 1 / 2) :
+    klDiv (Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel b θ m)
+        (Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel b θ' m) ≤
+      ENNReal.ofReal (n * (4 * (θ - 1 / 2) ^ 2) * μ.real {b}) := by
+  have h_bin : klBer θ θ' ≤ ENNReal.ofReal (4 * (θ - 1 / 2) ^ 2) := by
+    refine (klBer_le_ofReal_sq_sub_div θ.property (by rw [hθ']; constructor <;> norm_num)).trans
+      (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
+    rw [hθ']
+    ring
+  calc _ = n * (klBer θ θ' * μ {b}) := by
+        rw [klDiv_pi_const, Fintype.card_fin, klDiv_compProd_lowerBoundKernel]
+    _ ≤ n * (ENNReal.ofReal (4 * (θ - 1 / 2) ^ 2) * ENNReal.ofReal (μ.real {b})) := by
+        rw [ofReal_measureReal]
+        gcongr
+    _ = _ := by
+        rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_natCast,
+          ← ENNReal.ofReal_mul (by positivity)]
+        congr 1
+        ring
+
+/-- `n min (1, √(C / n))² ≤ C` for `C ≥ 0`. -/
+private lemma natCast_mul_min_one_sqrt_sq_le {C : ℝ} (hC : 0 ≤ C) (n : ℕ) :
+    n * min 1 √(C / n) ^ 2 ≤ C := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simpa using hC
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  calc n * min 1 √(C / n) ^ 2 ≤ n * √(C / n) ^ 2 :=
+        mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) (min_le_right _ _) 2)
+          n.cast_nonneg
+    _ = C := by
+        rw [Real.sq_sqrt (by positivity)]
+        field_simp
+
+/-- **The minimax lower bound for offline bandits**, the case `C ≥ 2` of [RZMJR21, Theorem 2]: with
+at least two arms, let `â` be an estimator, a measurable function of a dataset of `n` pairs of an
+arm and a reward. There is an offline bandit with a behavior law `μ` and a Markov kernel `R` of
+rewards in `[0, 1]`, and an optimal arm `b` covered by the behavior law, `1 ≤ C μ {b}`, such that
+the expected suboptimality `r(b) - r(â)` of the estimator, under the law of `n` independent pairs of
+law `μ ⊗ₘ R`, is at least `exp (-1) / 16 * min 1 √(C / n)`. Up to constants and the logarithmic
+factor `L`, this is the rate `min (1, 2 √(C L / n))` of the guarantee
+`measureReal_min_lt_integral_sub_integral_lcbArm_le` of the lower confidence bound algorithm. -/
+theorem exists_mul_min_sqrt_le_integral_sub_integral [Nontrivial 𝓐] {C : ℝ} (hC : 2 ≤ C)
+    (n : ℕ) {â : (Fin n → 𝓐 × ℝ) → 𝓐} (hâ : Measurable â) :
+    ∃ (μ : Measure 𝓐) (_ : IsProbabilityMeasure μ) (R : Kernel 𝓐 ℝ) (_ : IsMarkovKernel R)
+      (b : 𝓐), (∀ a, ∀ᵐ y ∂(R a), y ∈ Set.Icc 0 1) ∧ (∀ a, (R a)[id] ≤ (R b)[id]) ∧
+      1 ≤ C * μ.real {b} ∧
+      exp (-1) / 16 * min 1 √(C / n) ≤
+        ∫ D, ((R b)[id] - (R (â D))[id]) ∂(Measure.pi fun _ : Fin n ↦ μ ⊗ₘ R) := by
+  obtain ⟨a₁, a₂, h12⟩ := exists_pair_ne 𝓐
+  have hC0 : 0 < C := by linarith
+  -- Step 1: the two instances. The behavior law puts mass `1 / C` on `a₂` and `1 - 1 / C` on
+  -- `a₁`. The arm `a₂` has mean `1 / 2 + 2 Δ` in the first instance and `1 / 2` in the second,
+  -- every other arm has mean `1 / 2 + Δ`, with `Δ = min 1 √(C / n) / 4`.
+  set Δ := min 1 √(C / n) / 4 with hΔ
+  have hΔ0 : 0 ≤ Δ := by positivity
+  have hΔ1 : Δ ≤ 1 / 4 := by linarith [min_le_left 1 √(C / n)]
+  let p : I := ⟨1 / C, by positivity, by rw [div_le_one hC0]; linarith⟩
+  let m : I := ⟨1 / 2 + Δ, by linarith, by linarith⟩
+  let θ₁ : I := ⟨1 / 2 + 2 * Δ, by linarith, by linarith⟩
+  let θ₂ : I := ⟨1 / 2, by norm_num, by norm_num⟩
+  let μ : Measure 𝓐 := Ber(a₂, a₁, p)
+  let P₁ := Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel a₂ θ₁ m
+  let P₂ := Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel a₂ θ₂ m
+  have hμ₂ : μ.real {a₂} = 1 / C := by
+    rw [measureReal_def, bernoulliMeasure_apply_singleton_left h12.symm p,
+      ENNReal.toReal_ofReal p.property.1]
+  have hμ₁ : μ.real {a₁} = 1 - 1 / C := by
+    rw [measureReal_def, bernoulliMeasure_apply_singleton_right h12.symm p,
+      ENNReal.toReal_ofReal (sub_nonneg.2 p.property.2)]
+  have hE : MeasurableSet (â ⁻¹' {a₂}) := hâ (measurableSet_singleton a₂)
+  -- Step 2: the estimator loses `Δ` when it misses `a₂` in the first instance, and when it
+  -- returns `a₂` in the second instance
+  have h_risk₁ : ∫ D, ((lowerBoundKernel a₂ θ₁ m a₂)[id] - (lowerBoundKernel a₂ θ₁ m (â D))[id])
+      ∂P₁ = Δ * P₁.real (â ⁻¹' {a₂})ᶜ := by
+    rw [integral_sub_integral_lowerBoundKernel P₁ hâ, integral_id_lowerBoundKernel_self, sub_self,
+      zero_mul, zero_add]
+    simp only [θ₁, m]
+    ring
+  have h_risk₂ : ∫ D, ((lowerBoundKernel a₂ θ₂ m a₁)[id] - (lowerBoundKernel a₂ θ₂ m (â D))[id])
+      ∂P₂ = Δ * P₂.real (â ⁻¹' {a₂}) := by
+    rw [integral_sub_integral_lowerBoundKernel P₂ hâ, integral_id_lowerBoundKernel_of_ne _ _ h12,
+      sub_self, zero_mul, add_zero]
+    simp only [θ₂, m]
+    ring
+  -- Step 3: the relative entropy between the laws of the datasets is at most `1`
+  have h_kl : klDiv P₁ P₂ ≤ 1 := by
+    refine (klDiv_pi_lowerBoundKernel_le μ n a₂ m rfl).trans (ENNReal.ofReal_le_one.2 ?_)
+    have h_sq : 4 * ((θ₁ : ℝ) - 1 / 2) ^ 2 = min 1 √(C / n) ^ 2 := by
+      simp only [θ₁]
+      rw [hΔ]
+      ring
+    rw [hμ₂, h_sq, mul_one_div, div_le_one hC0]
+    exact natCast_mul_min_one_sqrt_sq_le hC0.le n
+  -- Step 4: by the Bretagnolle–Huber inequality, the two errors sum to at least `exp (-1) / 2`
+  have h_bh : exp (-1) / 2 ≤ P₁.real (â ⁻¹' {a₂})ᶜ + P₂.real (â ⁻¹' {a₂}) := by
+    have h := exp_neg_klDiv_div_two_le (μ := P₁) (ν := P₂) hE.compl
+      (ne_top_of_le_ne_top ENNReal.one_ne_top h_kl)
+    rw [compl_compl] at h
+    refine le_trans ?_ h
+    gcongr
+    exact ENNReal.toReal_le_of_le_ofReal zero_le_one (h_kl.trans_eq ENNReal.ofReal_one.symm)
+  have h_min : exp (-1) / 16 * min 1 √(C / n) = Δ * (exp (-1) / 4) := by
+    rw [hΔ]
+    ring
+  -- Step 5: the instance with the larger error
+  have hm₁ : (m : ℝ) ≤ θ₁ := by simp only [m, θ₁]; linarith
+  have hm₂ : (θ₂ : ℝ) ≤ m := by simp only [m, θ₂]; linarith
+  rcases le_total (P₂.real (â ⁻¹' {a₂})) (P₁.real (â ⁻¹' {a₂})ᶜ) with h | h
+  · refine ⟨μ, inferInstance, lowerBoundKernel a₂ θ₁ m, inferInstance, a₂,
+      ae_mem_Icc_lowerBoundKernel a₂ θ₁ m, fun a ↦ ?_, ?_, ?_⟩
+    · rcases eq_or_ne a a₂ with rfl | ha
+      · exact le_rfl
+      · rw [integral_id_lowerBoundKernel_of_ne _ _ ha, integral_id_lowerBoundKernel_self]
+        exact hm₁
+    · rw [hμ₂, mul_one_div_cancel hC0.ne']
+    · rw [h_risk₁, h_min]
+      gcongr
+      linarith
+  · refine ⟨μ, inferInstance, lowerBoundKernel a₂ θ₂ m, inferInstance, a₁,
+      ae_mem_Icc_lowerBoundKernel a₂ θ₂ m, fun a ↦ ?_, ?_, ?_⟩
+    · rw [integral_id_lowerBoundKernel_of_ne _ _ h12]
+      rcases eq_or_ne a a₂ with rfl | ha
+      · rw [integral_id_lowerBoundKernel_self]
+        exact hm₂
+      · rw [integral_id_lowerBoundKernel_of_ne _ _ ha]
+    · rw [hμ₁, mul_sub, mul_one_div_cancel hC0.ne']
+      linarith
+    · rw [h_risk₂, h_min]
+      gcongr
+      linarith
 
 end LMLExplore.ReinforcementLearning
