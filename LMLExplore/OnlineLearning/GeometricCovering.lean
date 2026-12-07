@@ -108,6 +108,14 @@ lemma coveringInterval_subset_Ico_iff :
   rw [coveringInterval_def,
     Ico_subset_Ico_iff (Nat.mul_lt_mul_of_pos_right (Nat.lt_add_one i) (Nat.two_pow_pos k))]
 
+/-- If the covering intervals of a family of pairs of a level and an index have union `[a, b)`,
+then the covering interval of each pair of the family starts at or after `a` and ends at or
+before `b`. -/
+lemma le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico {S : Finset (ℕ × ℕ)} {p : ℕ × ℕ}
+    (hp : p ∈ S) (h : S.biUnion (fun p ↦ coveringInterval p.1 p.2) = Ico a b) :
+    a ≤ p.2 * 2 ^ p.1 ∧ (p.2 + 1) * 2 ^ p.1 ≤ b :=
+  coveringInterval_subset_Ico_iff.1 ((subset_biUnion_of_mem _ hp).trans h.subset)
+
 /-- Two covering intervals are disjoint when the first one ends before the second one starts. -/
 lemma disjoint_coveringInterval_of_le (h : (i + 1) * 2 ^ k ≤ i' * 2 ^ k') :
     Disjoint (coveringInterval k i) (coveringInterval k' i') := by
@@ -178,7 +186,7 @@ private lemma exists_biUnion_coveringInterval_eq_Ico_add (j : ℕ) :
     obtain ⟨R, h1, h2, h3⟩ := ih (2 ^ j * c + 2 ^ j) (r - 2 ^ j) (by positivity)
       (dvd_add (dvd_mul_right _ _) dvd_rfl) (by omega)
     have hR : ∀ p ∈ R, 2 ^ j * c + 2 ^ j ≤ p.2 * 2 ^ p.1 := fun p hp ↦
-      (coveringInterval_subset_Ico_iff.1 ((subset_biUnion_of_mem _ hp).trans h2.subset)).1
+      (le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico hp h2).1
     have hc : (c + 1) * 2 ^ j = 2 ^ j * c + 2 ^ j := by ring
     refine ⟨insert (j, c) R, ?_, ?_, ?_⟩
     · simp only [mem_insert, forall_eq_or_imp]
@@ -232,7 +240,7 @@ private lemma exists_biUnion_coveringInterval_eq_Ico_sub (j : ℕ) :
     obtain ⟨L, h1, h2, h3⟩ := ih (2 ^ j * d) (r - 2 ^ j) (by omega) (dvd_mul_right _ _)
       (by omega)
     have hL : ∀ p ∈ L, (p.2 + 1) * 2 ^ p.1 ≤ 2 ^ j * d := fun p hp ↦
-      (coveringInterval_subset_Ico_iff.1 ((subset_biUnion_of_mem _ hp).trans h2.subset)).2
+      (le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico hp h2).2
     refine ⟨insert (j, d) L, ?_, ?_, ?_⟩
     · simp only [mem_insert, forall_eq_or_imp]
       exact ⟨⟨hd, j.lt_succ_self⟩, fun p hp ↦ ⟨(h1 p hp).1, (h1 p hp).2.trans j.lt_succ_self⟩⟩
@@ -328,9 +336,9 @@ theorem exists_pairwiseDisjoint_biUnion_coveringInterval_eq_Ico (hs : s ≠ 0) (
     exists_unimodal_biUnion_coveringInterval_eq_Ico hs τ
   rw [mem_Icc] at hm
   have hLm : ∀ p ∈ L, (p.2 + 1) * 2 ^ p.1 ≤ m := fun p hp ↦
-    (coveringInterval_subset_Ico_iff.1 ((subset_biUnion_of_mem _ hp).trans hL.subset)).2
+    (le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico hp hL).2
   have hRm : ∀ p ∈ R, m ≤ p.2 * 2 ^ p.1 := fun p hp ↦
-    (coveringInterval_subset_Ico_iff.1 ((subset_biUnion_of_mem _ hp).trans hR.subset)).1
+    (le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico hp hR).1
   have hU : (L ∪ R).biUnion (fun p ↦ coveringInterval p.1 p.2) = Ico s (s + τ) := by
     rw [union_biUnion, hL, hR, Ico_union_Ico_eq_Ico hm.1 hm.2]
   -- Two distinct covering intervals of the decomposition are one after the other.
@@ -363,11 +371,9 @@ theorem exists_pairwiseDisjoint_biUnion_coveringInterval_eq_Ico (hs : s ≠ 0) (
       have := hRo p' (hC hp'.1) p (hC hp.1) hle' (Ne.symm hne)
       omega
   refine ⟨L ∪ R, fun p hp ↦ ⟨h0 p hp, ?_⟩, fun k ↦ ?_, fun p hp p' hp' hne ↦ ?_, hU⟩
-  · have hsub : coveringInterval p.1 p.2 ⊆ Ico s (s + τ) := by
-      rw [← hU]
-      exact subset_biUnion_of_mem (fun p ↦ coveringInterval p.1 p.2) hp
-    have := card_le_card hsub
-    rwa [card_coveringInterval, Nat.card_Ico, Nat.add_sub_cancel_left] at this
+  · have := le_and_le_of_mem_of_biUnion_coveringInterval_eq_Ico hp hU
+    rw [add_one_mul] at this
+    omega
   · rw [filter_union]
     exact (card_union_le _ _).trans (add_le_add (hone L (Or.inl le_rfl) k)
       (hone R (Or.inr le_rfl) k))
