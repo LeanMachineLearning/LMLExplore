@@ -43,9 +43,11 @@ operator `M.bellmanEval γ (π n)`. This gives
 
 * `Learning.MDP.runReturn_eq_integral_add_sum`: the telescoping identity along every run;
   `Learning.MDP.runReturn_markov_eq_integral_add_sum`: its form for a Markov policy.
-* `Learning.MDP.runReturn_le_integral_of_lookahead_le`: if `lookahead γ (w (n + 1)) (s, a) ≤ w n s`
-  for `n < N`, the `N`-step return of every algorithm with terminal value `w N` is at most
-  `∫ w 0 dμ`; `Learning.MDP.integral_sub_sum_le_runReturn_markov`: if
+* `Learning.MDP.runReturn_le_integral_add_sum_of_lookahead_le`: if
+  `lookahead γ (w (n + 1)) (s, a) ≤ w n s + ε n` for `n < N`, the `N`-step return of every
+  algorithm with terminal value `w N` is at most `∫ w 0 dμ + ∑ n < N, γ ^ n * ε n`;
+  `Learning.MDP.runReturn_le_integral_of_lookahead_le`: its case `ε = 0`;
+  `Learning.MDP.integral_sub_sum_le_runReturn_markov`: if
   `w n - ε n ≤ T_{π n} (w (n + 1))` for `n < N`, the return of the Markov policy `π` is at least
   `∫ w 0 dμ - ∑ n < N, γ ^ n * ε n`.
 * `Learning.MDP.runReturn_markov_eq_integral_foldr`, `Learning.MDP.runReturn_markov_const`:
@@ -113,6 +115,26 @@ theorem runReturn_eq_integral_add_sum {Ω : Type*} {mΩ : MeasurableSpace Ω} {P
   rw [hret, ← ha0, sum_add_distrib, sum_range_sub (fun n ↦ (γ : ℝ) ^ n * a n), pow_zero, one_mul]
   ring
 
+/-- With bounded rewards, if bounded measurable `w n` satisfy
+`r (s, a) + γ * ∫ w (n + 1) dP (s, a) ≤ w n s + ε n` for all `n < N`, `s` and `a`, then the
+`N`-step return with terminal value `w N` of every algorithm from the probability measure `μ` is
+at most `∫ w 0 dμ + ∑ n < N, γ ^ n * ε n`. -/
+theorem runReturn_le_integral_add_sum_of_lookahead_le [IsProbabilityMeasure μ]
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hw : ∀ n, Measurable (w n))
+    (hwK : ∀ n s, |w n s| ≤ K n) {ε : ℕ → ℝ}
+    (hle : ∀ n < N, ∀ p, M.lookahead γ (w (n + 1)) p ≤ w n p.1 + ε n) (alg : Algorithm 𝓢 𝓐 ℝ) :
+    M.runReturn γ N (w N) alg μ ≤ ∫ s, w 0 s ∂μ + ∑ n ∈ range N, (γ : ℝ) ^ n * ε n := by
+  have hrun := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
+  rw [runReturn_eq_integral_add_sum hrun hR hw hwK N]
+  gcongr with n hn
+  have hint := (integrable_lookahead_sub (γ := γ) hR (hw (n + 1)) (hwK (n + 1)) (hw n) (hwK n)
+    ((trajMeasure alg (M.env μ)).map fun ω ↦ (IT.obs n ω, IT.action n ω))).comp_measurable
+    (hrun.measurable_obs_action n)
+  calc _ ≤ ∫ _, ε n ∂(trajMeasure alg (M.env μ)) :=
+        integral_mono hint (integrable_const _) fun ω ↦
+          sub_le_iff_le_add'.2 (hle n (mem_range.1 hn) (IT.obs n ω, IT.action n ω))
+    _ = ε n := by simp
+
 /-- **Comparison with a supersolution family**: with bounded rewards, if bounded measurable `w n`
 satisfy `r (s, a) + γ * ∫ w (n + 1) dP (s, a) ≤ w n s` for all `n < N`, `s` and `a`, then the
 `N`-step return with terminal value `w N` of every algorithm from the probability measure `μ` is
@@ -122,10 +144,8 @@ theorem runReturn_le_integral_of_lookahead_le [IsProbabilityMeasure μ]
     (hwK : ∀ n s, |w n s| ≤ K n) (hle : ∀ n < N, ∀ p, M.lookahead γ (w (n + 1)) p ≤ w n p.1)
     (alg : Algorithm 𝓢 𝓐 ℝ) :
     M.runReturn γ N (w N) alg μ ≤ ∫ s, w 0 s ∂μ := by
-  rw [runReturn_eq_integral_add_sum (IT.isAlgEnvSeq_trajMeasure alg (M.env μ)) hR hw hwK N,
-    add_le_iff_nonpos_right]
-  exact sum_nonpos fun n hn ↦ mul_nonpos_of_nonneg_of_nonpos (by positivity)
-    (integral_nonpos fun _ ↦ sub_nonpos.2 (hle n (mem_range.1 hn) _))
+  simpa using runReturn_le_integral_add_sum_of_lookahead_le (μ := μ) (ε := 0) hR hw hwK
+    (fun n hn p ↦ by simpa using hle n hn p) alg
 
 /-! ### Markov policies -/
 

@@ -95,22 +95,11 @@ theorem runReturn_le_mul_add_of_lookahead_le [IsProbabilityMeasure μ]
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hh : Measurable h) (hhB : ∀ s, |h s| ≤ B)
     (hle : ∀ p, M.lookahead 1 h p ≤ g + h p.1) (alg : Algorithm 𝓢 𝓐 ℝ) (N : ℕ) :
     M.runReturn 1 N 0 alg μ ≤ N * g + 2 * B := by
-  have hrun := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
   -- Step 1: each round of the telescoping identity contributes at most `g`
-  have hterm (n : ℕ) : ∫ ω, (M.lookahead 1 h (IT.obs n ω, IT.action n ω) - h (IT.obs n ω))
-      ∂(trajMeasure alg (M.env μ)) ≤ g := by
-    have hint := (integrable_lookahead_sub (γ := 1) hR hh hhB hh hhB
-      ((trajMeasure alg (M.env μ)).map fun ω ↦ (IT.obs n ω, IT.action n ω))).comp_measurable
-      (hrun.measurable_obs_action n)
-    calc _ ≤ ∫ _, g ∂(trajMeasure alg (M.env μ)) :=
-          integral_mono hint (integrable_const g) fun ω ↦ by
-            simpa using hle (IT.obs n ω, IT.action n ω)
-      _ = g := by simp
-  have h1 : M.runReturn 1 N h alg μ ≤ ∫ s, h s ∂μ + N * g := by
-    rw [runReturn_eq_integral_add_sum (w := fun _ ↦ h) hrun hR (fun _ ↦ hh) (fun _ ↦ hhB) N]
-    gcongr
-    calc _ ≤ ∑ n ∈ range N, g := sum_le_sum fun n _ ↦ by simpa using hterm n
-      _ = N * g := by simp
+  have h1 := runReturn_le_integral_add_sum_of_lookahead_le (μ := μ) (N := N)
+    (w := fun _ ↦ h) (ε := fun _ ↦ g) (γ := 1) hR (fun _ ↦ hh) (fun _ ↦ hhB)
+    (fun _ _ p ↦ by simpa [add_comm] using hle p) alg
+  simp only [NNReal.coe_one, one_pow, one_mul, sum_const, card_range, nsmul_eq_mul] at h1
   -- Step 2: the boundary terms are at most `B` in absolute value
   have h2 := abs_runReturn_sub_runReturn_zero_le (μ := μ) hR hh hhB alg N
   linarith [abs_le.1 h2, abs_le.1 (abs_integral_le_of_abs_le (μ := μ) hhB)]
