@@ -48,6 +48,8 @@ within `ε` of given values `a i`, from both sides.
   square-integrable function `g`, `P ^ m (|(∑ j, g (x j)) / m - mean| > ε) ≤ Var[g] / (m ε ^ 2)`.
 * `ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le`: the weak law of
   large numbers for finitely many square-integrable functions at once.
+* `ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le`: the
+  same around values within `δ' < δ` of the means.
 * `ProbabilityTheory.tendsto_measure_pi_lt_abs_sum_div_sub`: the weak law of large numbers for an
   integrable function.
 
@@ -294,6 +296,23 @@ lemma one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le {k : ℕ} {f : Fin
   have hu : 1 ≤ Qm.real A + Qm.real Aᶜ := by
     simpa using measureReal_union_le (μ := Qm) A Aᶜ
   linarith
+
+/-- **Weak law of large numbers around nearby means.** If the means under `Q` of finitely many
+square-integrable functions `f i` are within `δ'` of the `a i`, with `δ' < δ`, then with
+probability at least `1 - (∑ i, Var[f i; Q] / (δ - δ') ^ 2) / m` under `Q ^ m`, the empirical
+averages of all the `f i` are within `δ` of the `a i`. -/
+lemma one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le {k : ℕ}
+    {f : Fin k → 𝓧 → ℝ} {Q : Measure 𝓧} [IsProbabilityMeasure Q] (hf : ∀ i, MemLp (f i) 2 Q)
+    {a : Fin k → ℝ} {δ δ' : ℝ} (hδ' : δ' < δ) (ha : ∀ i, |∫ y, f i y ∂Q - a i| ≤ δ') {m : ℕ}
+    (hm : m ≠ 0) :
+    1 - (∑ i, Var[f i; Q] / (δ - δ') ^ 2) / m ≤
+      (Measure.pi fun _ : Fin m ↦ Q).real {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ δ} := by
+  refine (one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le hf (sub_pos.2 hδ') hm).trans
+    (measureReal_mono (fun x hx i ↦ ?_))
+  calc |(∑ j, f i (x j)) / m - a i|
+  _ ≤ |(∑ j, f i (x j)) / m - ∫ y, f i y ∂Q| + |∫ y, f i y ∂Q - a i| := abs_sub_le _ _ _
+  _ ≤ (δ - δ') + δ' := add_le_add (hx i) (ha i)
+  _ = δ := by ring
 
 /-- **Weak law of large numbers** for an integrable function, from the strong law: if
 `|∫ g dQ - q| < ε`, the probability under `Q ^ m` that the empirical average of `g` is more than

@@ -13,6 +13,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.EVariable
 import LMLExplore.Identification.Task.DesignRate.Basic
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.SequentialLearning.StoppedHistory
@@ -206,16 +207,15 @@ private lemma IsAltEProcess.eintegral_log_one_add_le (hE : task.IsAltEProcess A.
       simp [ENNReal.div_eq_inv_mul, mul_add]
     rw [h_eq]
     exact convex_isEVar _ isAltEProcess_one hE zero_le zero_le ENNReal.inv_two_add_inv_two
-  -- `log (1 + E) = log ((1 + E) / 2) + log 2`
-  have h_eq (x : Σ n, Hist Unit α 𝓨 n) :
-      ENNReal.log (1 + E x) = ENNReal.log ((1 + E x) / 2) + Real.log 2 := by
-    rw [← ENNReal.log_ofReal_of_pos two_pos, ENNReal.ofReal_ofNat, ← ENNReal.log_mul_add,
-      ENNReal.div_mul_cancel two_ne_zero ENNReal.ofNat_ne_top]
-  simp_rw [h_eq]
-  rw [eintegral_add' (f := fun x ↦ ENNReal.log ((1 + E x) / 2))
-    (g := fun _ ↦ (Real.log 2 : EReal)) (ENNReal.measurable_log.comp hF.measurable).aemeasurable
-    aemeasurable_const (by simp [eintegral_const]) (by simp [eintegral_const]),
-    eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
+  -- `E_θ[log (1 + E)] = E_θ[log ((1 + E) / 2)] + log 2`
+  have h_eq : ∫ᵉ x, ENNReal.log (1 + E x)
+      ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet =
+      ∫ᵉ x, ENNReal.log (2 * ((1 + E x) / 2))
+        ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet := by
+    simp_rw [ENNReal.mul_div_cancel two_ne_zero ENNReal.ofNat_ne_top]
+  have h2 : ENNReal.log 2 = Real.log 2 := by
+    rw [← ENNReal.log_ofReal_of_pos two_pos, ENNReal.ofReal_ofNat]
+  rw [h_eq, eintegral_log_const_mul two_ne_zero ENNReal.ofNat_ne_top hF.measurable.aemeasurable, h2]
   gcongr
   exact hF.eintegral_log_le_answerValue_mul h_alt hstop
 

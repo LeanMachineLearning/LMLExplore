@@ -90,10 +90,14 @@ point `a` for each of them gives a design with the same design operator, hence t
   `⟪v, (∑ i ∈ s, w i • φ i ⊗ φ i) v⟫ = ∑ i ∈ s, w i ⟪φ i, v⟫²`, and
   `LMLExplore.sum_smul_rankOne_apply_of_orthonormal`: for an orthonormal family `φ`, it maps `φ i`
   to `w i • φ i`.
-* `LMLExplore.invNormSq_sum_smul_rankOne_sub_of_orthonormal`,
-  `LMLExplore.invNormSq_sum_smul_rankOne_sub_eq_top_of_orthonormal`: for an orthonormal family `φ`,
-  nonnegative weights `w` and `i ≠ j`, `‖φ i - φ j‖²_{V⁻¹} = 1 / w i + 1 / w j` for
-  `V = ∑ k, w k • φ k ⊗ φ k` when `w i, w j > 0`, and `∞` when `w i = 0` or `w j = 0`.
+* `LMLExplore.invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal`,
+  `LMLExplore.invNormSq_sum_smul_rankOne_sum_smul_eq_top_of_orthonormal`: for an orthonormal family
+  `φ` and nonnegative weights `w`, `‖∑ k, u k • φ k‖²_{V⁻¹} = ∑ k, u k ^ 2 / w k` for
+  `V = ∑ k, w k • φ k ⊗ φ k` when `u` vanishes where `w` does, and `∞` otherwise;
+  `LMLExplore.invNormSq_sum_smul_rankOne_sub_of_orthonormal`,
+  `LMLExplore.invNormSq_sum_smul_rankOne_sub_eq_top_of_orthonormal`: for `i ≠ j`,
+  `‖φ i - φ j‖²_{V⁻¹} = 1 / w i + 1 / w j` when `w i, w j > 0`, and `∞` when `w i = 0` or
+  `w j = 0`.
 * `LMLExplore.sum_mul_inner_ringInverse_sum_smul_rankOne`: for a feature map `φ` and real weights
   `w` with `V = ∑ i ∈ s, w i • φ i ⊗ φ i` invertible, `∑ i ∈ s, w i ⟪φ i, V⁻¹ φ i⟫ = d`. The
   corresponding facts for the design operator are the case of the identity feature map on the
@@ -295,41 +299,71 @@ theorem sum_smul_rankOne_apply_of_orthonormal {ι : Type*} [Fintype ι] {φ : ι
   classical
   simp [sum_apply, orthonormal_iff_ite.1 hφ]
 
+/-- For an orthonormal family `φ`, nonnegative weights `w` and coefficients `u` that vanish where
+`w` does, `‖∑ k, u k • φ k‖²_{V⁻¹} = ∑ k, u k ^ 2 / w k` for `V = ∑ k, w k • φ k ⊗ φ k`. -/
+theorem invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal {ι : Type*} [Fintype ι] {φ : ι → E}
+    (hφ : Orthonormal ℝ φ) {w u : ι → ℝ} (hw : 0 ≤ w) (hwu : ∀ k, w k = 0 → u k = 0) :
+    invNormSq (∑ k, w k • rankOne ℝ (φ k) (φ k) : E →L[ℝ] E) (∑ k, u k • φ k) =
+      ENNReal.ofReal (∑ k, u k ^ 2 / w k) := by
+  classical
+  have hV := (isPositive_sum_smul_rankOne Finset.univ φ fun k _ ↦ hw k).toLinearMap
+  -- `∑ k, u k • φ k` is the image of `z = ∑ k, (u k / w k) • φ k`, and `⟪z, V z⟫ = ∑ k, u k² / w k`
+  have hz : (∑ k, w k • rankOne ℝ (φ k) (φ k)) (∑ k, (u k / w k) • φ k) = ∑ k, u k • φ k := by
+    simp only [map_sum, map_smul, sum_smul_rankOne_apply_of_orthonormal hφ, smul_smul]
+    refine Finset.sum_congr rfl fun k _ ↦ ?_
+    rcases eq_or_ne (w k) 0 with h | h
+    · simp [h, hwu k h]
+    · rw [div_mul_cancel₀ _ h]
+  have h := invNormSq_apply_eq_ofReal_inner hV (∑ k, (u k / w k) • φ k)
+  rw [ContinuousLinearMap.coe_coe, hz] at h
+  rw [h]
+  congr 1
+  simp only [sum_inner, inner_sum, real_inner_smul_left, real_inner_smul_right,
+    orthonormal_iff_ite.1 hφ, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ,
+    ite_true]
+  exact Finset.sum_congr rfl fun k _ ↦ by ring
+
+/-- For an orthonormal family `φ` and weights `w`, `‖∑ k, u k • φ k‖²_{V⁻¹} = ∞` for
+`V = ∑ k, w k • φ k ⊗ φ k` as soon as `w i = 0` and `u i ≠ 0` for some `i`. -/
+theorem invNormSq_sum_smul_rankOne_sum_smul_eq_top_of_orthonormal {ι : Type*} [Fintype ι]
+    {φ : ι → E} (hφ : Orthonormal ℝ φ) {w u : ι → ℝ} {i : ι} (hwi : w i = 0) (hui : u i ≠ 0) :
+    invNormSq (∑ k, w k • rankOne ℝ (φ k) (φ k) : E →L[ℝ] E) (∑ k, u k • φ k) = ∞ := by
+  classical
+  -- `φ i` is in the kernel of `V` and not orthogonal to `∑ k, u k • φ k`.
+  refine invNormSq_eq_top_of_apply_eq_zero (x := φ i)
+    (by rw [ContinuousLinearMap.coe_coe, sum_smul_rankOne_apply_of_orthonormal hφ, hwi, zero_smul])
+    ?_
+  simpa [sum_inner, real_inner_smul_left, orthonormal_iff_ite.1 hφ] using hui
+
 /-- For an orthonormal family `φ`, nonnegative weights `w` and `i ≠ j` with `w i, w j > 0`,
-`‖φ i - φ j‖²_{V⁻¹} = 1 / w i + 1 / w j` for `V = ∑ k, w k • φ k ⊗ φ k`: it is `⟪z, V z⟫` at
-`z = (1 / w i) • φ i - (1 / w j) • φ j`, whose image is `V z = φ i - φ j`. -/
+`‖φ i - φ j‖²_{V⁻¹} = 1 / w i + 1 / w j` for `V = ∑ k, w k • φ k ⊗ φ k`. -/
 theorem invNormSq_sum_smul_rankOne_sub_of_orthonormal {ι : Type*} [Fintype ι] {φ : ι → E}
     (hφ : Orthonormal ℝ φ) {w : ι → ℝ} (hw : 0 ≤ w) {i j : ι} (hij : i ≠ j) (hi : 0 < w i)
     (hj : 0 < w j) :
     invNormSq (∑ k, w k • rankOne ℝ (φ k) (φ k) : E →L[ℝ] E) (φ i - φ j) =
       ENNReal.ofReal (1 / w i + 1 / w j) := by
   classical
-  have hV := (isPositive_sum_smul_rankOne Finset.univ φ fun k _ ↦ hw k).toLinearMap
-  have hz : (∑ k, w k • rankOne ℝ (φ k) (φ k)) ((1 / w i) • φ i - (1 / w j) • φ j) = φ i - φ j := by
-    rw [map_sub, map_smul, map_smul, sum_smul_rankOne_apply_of_orthonormal hφ,
-      sum_smul_rankOne_apply_of_orthonormal hφ, smul_smul, smul_smul, one_div_mul_cancel hi.ne',
-      one_div_mul_cancel hj.ne', one_smul, one_smul]
-  have h := invNormSq_apply_eq_ofReal_inner hV ((1 / w i) • φ i - (1 / w j) • φ j)
-  rw [ContinuousLinearMap.coe_coe, hz] at h
-  rw [h]
-  simp [inner_sub_left, inner_sub_right, real_inner_smul_left, orthonormal_iff_ite.1 hφ, hφ.1,
-    hij, hij.symm]
+  have hsub : φ i - φ j = ∑ k, (Pi.single i 1 - Pi.single j 1 : ι → ℝ) k • φ k := by
+    simp [sub_smul, Finset.sum_sub_distrib, Pi.single_apply]
+  rw [hsub, invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal hφ hw
+    fun k hk ↦ ?_, Fintype.sum_eq_add i j hij fun k ⟨hki, hkj⟩ ↦ by simp [hki, hkj]]
+  · simp [hij, hij.symm]
+  · have hki : k ≠ i := fun h ↦ hi.ne' (h ▸ hk)
+    have hkj : k ≠ j := fun h ↦ hj.ne' (h ▸ hk)
+    simp [hki, hkj]
 
 /-- For an orthonormal family `φ`, weights `w` and `i ≠ j` with `w i = 0` or `w j = 0`,
-`‖φ i - φ j‖²_{V⁻¹} = ∞` for `V = ∑ k, w k • φ k ⊗ φ k`: the vector `φ i` (or `φ j`) is in the
-kernel of `V` and not orthogonal to `φ i - φ j`. -/
+`‖φ i - φ j‖²_{V⁻¹} = ∞` for `V = ∑ k, w k • φ k ⊗ φ k`. -/
 theorem invNormSq_sum_smul_rankOne_sub_eq_top_of_orthonormal {ι : Type*} [Fintype ι] {φ : ι → E}
     (hφ : Orthonormal ℝ φ) {w : ι → ℝ} {i j : ι} (hij : i ≠ j) (h : w i = 0 ∨ w j = 0) :
     invNormSq (∑ k, w k • rankOne ℝ (φ k) (φ k) : E →L[ℝ] E) (φ i - φ j) = ∞ := by
   classical
-  have he := orthonormal_iff_ite.1 hφ
-  rcases h with h | h
-  · exact invNormSq_eq_top_of_apply_eq_zero (x := φ i)
-      (by rw [ContinuousLinearMap.coe_coe, sum_smul_rankOne_apply_of_orthonormal hφ, h, zero_smul])
-      (by simp [inner_sub_left, he, hφ.1, hij.symm])
-  · exact invNormSq_eq_top_of_apply_eq_zero (x := φ j)
-      (by rw [ContinuousLinearMap.coe_coe, sum_smul_rankOne_apply_of_orthonormal hφ, h, zero_smul])
-      (by simp [inner_sub_left, he, hφ.1, hij])
+  -- `φ i - φ j = ∑ k, u k • φ k` with `u = Pi.single i 1 - Pi.single j 1`, and `u k ≠ 0 = w k` at
+  -- `k = i` or `k = j`.
+  obtain ⟨k, hwk, huk⟩ : ∃ k, w k = 0 ∧ (Pi.single i 1 - Pi.single j 1 : ι → ℝ) k ≠ 0 :=
+    h.elim (fun h ↦ ⟨i, h, by simp [hij]⟩) fun h ↦ ⟨j, h, by simp [hij.symm]⟩
+  simpa [sub_smul, Finset.sum_sub_distrib, Pi.single_apply] using
+    invNormSq_sum_smul_rankOne_sum_smul_eq_top_of_orthonormal hφ hwk huk
 
 /-- If `c * v i ≤ w i` for every `i`, then `c • ∑ i, v i • φ i ⊗ φ i ≤ ∑ i, w i • φ i ⊗ φ i` in
 the Loewner order. -/

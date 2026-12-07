@@ -82,6 +82,8 @@ at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
+  `log (c * f)`, for a constant `c ≠ 0, ∞`, is that of `log f` plus `log c`.
 
 ## References
 
@@ -382,5 +384,18 @@ theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace �
   refine eintegral_mono_ae ?_
   filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
   exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
+
+/-- Under a probability measure, the extended integral of `log (c * f)`, for a constant
+`c ≠ 0, ∞`, is the extended integral of `log f` plus `log c`. -/
+theorem eintegral_log_const_mul {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
+    (hf : AEMeasurable f μ) :
+    ∫ᵉ x, ENNReal.log (c * f x) ∂μ = ∫ᵉ x, ENNReal.log (f x) ∂μ + ENNReal.log c := by
+  have hconst : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by
+    rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
+  simp_rw [ENNReal.log_mul_add, add_comm (ENNReal.log c)]
+  rw [eintegral_add' (f := fun x ↦ ENNReal.log (f x)) (g := fun _ ↦ ENNReal.log c)
+    (ENNReal.measurable_log.comp_aemeasurable hf) aemeasurable_const (by simp [hconst, hc])
+    (by simp [hconst, hc₀]), hconst]
 
 end MeasureTheory

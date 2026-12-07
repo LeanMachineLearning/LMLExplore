@@ -13,12 +13,14 @@ public import Statlib.EValues.RIPr
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
+import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
+import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.EIntegral
 import TauCeti.Data.EReal.Operations
 import TauCeti.InformationTheory.KullbackLeibler.Variational
@@ -117,6 +119,9 @@ where the tensorization is proved for the tables of a design on a countable spac
 * `ProbabilityTheory.maxEPower_singleton`: the simple null, `maxEPower Q {P} = klIntegral Q P` for
   `P` of mass at most one, and `ProbabilityTheory.maxEPower_singleton_eq_klDiv`, its value
   `klDiv Q P` for a probability measure `P`.
+* `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
+  expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
+  averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
@@ -672,6 +677,34 @@ entropy `klDiv Q P`. This is Statlib's `maxUtility_singleton_eq_klDiv`. -/
 theorem maxEPower_singleton_eq_klDiv (Q P : Measure Ω) [IsProbabilityMeasure Q]
     [IsProbabilityMeasure P] : maxEPower Q {P} = klDiv Q P :=
   maxUtility_singleton_eq_klDiv Q P
+
+/-- **The mixture method.** Let `P` and `Q` be families of probability measures indexed by `T`,
+almost everywhere measurable for a probability measure `ρ` on `T`. For every e-variable `X` for the
+null `Set.range P`, the expected logarithm of `X` under the alternatives `Q t`, averaged over `ρ`,
+is at most the relative entropy between the `ρ`-mixtures `ρ.bind Q` of the alternatives and
+`ρ.bind P` of the null. -/
+theorem IsEVar.eintegral_eintegral_log_le_klDiv_bind {T : Type*} {mT : MeasurableSpace T}
+    {P Q : T → Measure Ω} [∀ t, IsProbabilityMeasure (P t)] [∀ t, IsProbabilityMeasure (Q t)]
+    {X : Ω → ℝ≥0∞} (hX : IsEVar X (Set.range P)) {ρ : Measure T} [IsProbabilityMeasure ρ]
+    (hP : AEMeasurable P ρ) (hQ : AEMeasurable Q ρ) :
+    ∫ᵉ t, ∫ᵉ x, ENNReal.log (X x) ∂(Q t) ∂ρ ≤ (klDiv (ρ.bind Q) (ρ.bind P) : EReal) := by
+  have := isProbabilityMeasure_bind hQ (ae_of_all _ fun t ↦ inferInstance)
+  have := isProbabilityMeasure_bind hP (ae_of_all _ fun t ↦ inferInstance)
+  by_cases hKL : klDiv (ρ.bind Q) (ρ.bind P) = ∞
+  · rw [hKL, EReal.coe_ennreal_top]
+    exact le_top
+  -- `X` is an e-variable for the mixture of the null
+  have hX1 : ∫⁻ x, X x ∂(ρ.bind P) ≤ 1 := by
+    rw [Measure.lintegral_bind hP hX.measurable.aemeasurable]
+    calc ∫⁻ t, ∫⁻ x, X x ∂(P t) ∂ρ ≤ ∫⁻ _, 1 ∂ρ :=
+          lintegral_mono fun t ↦ hX.lintegral_le_one ⟨t, rfl⟩
+    _ = 1 := by simp
+  -- the iterated integral is the expected logarithm under the mixture of the alternatives
+  rw [← eintegral_bind hQ hX.measurable.ennreal_log.aemeasurable
+    (Or.inl (lintegral_toENNReal_log_ne_top_of_klDiv_ne_top hKL hX.measurable hX1))]
+  calc ∫ᵉ x, ENNReal.log (X x) ∂(ρ.bind Q) ≤ maxEPower (ρ.bind Q) {ρ.bind P} :=
+        IsEVar.eintegral_log_le_maxEPower ⟨hX.measurable, by rintro μ rfl; exact hX1⟩ _
+  _ = klDiv (ρ.bind Q) (ρ.bind P) := maxEPower_singleton_eq_klDiv _ _
 
 /-- **Transfer of e-variables along a domination.** Let `c ≤ 1` be measurable, `Q`-almost
 everywhere positive, with `ν.withDensity c ≤ m`. For every e-variable `E` for `{m}`, `c * E` is an

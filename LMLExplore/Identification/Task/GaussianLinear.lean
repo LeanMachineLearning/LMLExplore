@@ -30,7 +30,7 @@ of half-spaces is the infimum of the costs of the half-spaces [FJJR19, Theorem 1
 When the alternatives to an answer are, up to their closure, a union of half-spaces, this gives
 the cost of the alternatives and the value of the pure exploration game of that answer. Best arm
 identification with arm-dependent variances is the instance of
-`LMLExplore/Identification/Task/BestArm/GaussianLinear.lean`.
+`LMLExplore/Identification/Task/BestArm/Gaussian.lean`.
 
 ## Main statements
 

@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Identification.Task.ExpFamily
 public import LMLExplore.Identification.Task.Classical
+import LMLExplore.Identification.Task.GaussianLinear
+import TauCeti.Analysis.Calculus.FDeriv.LevelSet
 
 /-!
 # The pure exploration game of half-space identification with Gaussian arms
@@ -19,11 +21,15 @@ has a closed form [DK19, Lemma 36]. Write `L = ∑ a, |u a| √(v a)`.
 
 * For a nonnegative allocation `w` that is positive on the arms with `u a ≠ 0`, the cost of the
   alternatives is the squared distance from `μ` to the hyperplane `u ⬝ᵥ λ = 0` in the norm
-  weighted by `w a / v a`, `D(μ, w, ¬i) = (u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`: by the
-  Cauchy–Schwarz inequality, moving `μ` across the hyperplane costs at least this much, and
-  moving it along the direction
-  `u a v a / w a` costs arbitrarily little more. If instead `w a = 0` for some arm with `u a ≠ 0`,
-  the mean of that arm can be moved for free and `D(μ, w, ¬i) = 0`.
+  weighted by `w a / v a`, `D(μ, w, ¬i) = (u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`. This is the cost
+  of a half-space for a linear model with Gaussian observations [FJJR19, Theorem 1]
+  (`LMLExplore.Identification.IdentTask.biInf_cost_gaussianReal_inner`): the model is
+  `EuclideanSpace ℝ α` with the basis vectors `e a` as features, the closure of the alternatives
+  is the half-space of the vectors on the other side of the hyperplane, and its cost is
+  `(u ⬝ᵥ μ)² / (2 ‖∑ a, u a • e a‖²_{V_w⁻¹})` for the diagonal design operator
+  `V_w = ∑ a, (w a / v a) • e a ⊗ e a`, with `‖∑ a, u a • e a‖²_{V_w⁻¹} = ∑ a, u a² v a / w a`.
+  If instead `w a = 0` for some arm with `u a ≠ 0`, then `‖∑ a, u a • e a‖²_{V_w⁻¹} = ∞`: the
+  mean of that arm can be moved for free and `D(μ, w, ¬i) = 0`.
 * Applied to the vector `(u a √(v a))_a`, the inequality `‖x‖₁² ≤ ∑ a, x a² / w a` on the
   allocations of the simplex that are positive where `x a ≠ 0`, with equality, for `x ≠ 0`, exactly
   at `w a = |x a| / ‖x‖₁` (`LMLExplore.sq_sum_abs_lt_sum_sq_div`), gives
@@ -39,9 +45,10 @@ is symmetric (`LMLExplore.Identification.IdentTask.cost_comm_gaussianReal`), and
 `LMLExplore.Identification.staticDifficulty_halfSpaceTask_gaussianReal` deduces it from
 `T*(μ)`.
 
-The Cauchy–Schwarz lower bound `le_cost_halfSpaceTask_gaussianReal` and the bound
-`altCost_halfSpaceTask_gaussianReal_le` obtained by moving along a direction are adapted from the
-formalization Degenne2023Existence (`github.com/RemyDegenne/Degenne2023Existence`, file
+The lower bound `le_cost_halfSpaceTask_gaussianReal`, and the bound
+`altCost_halfSpaceTask_gaussianReal_le` obtained by moving along a direction with its proof, are
+adapted from the formalization Degenne2023Existence
+(`github.com/RemyDegenne/Degenne2023Existence`, file
 `ForLMLExplore/Identification/Task/HalfSpace.lean`, commit
 `76f5b36f9219535e1049ef12f781fb5426a2b835`, by Rémy Degenne, Apache 2.0) of [D23].
 
@@ -49,13 +56,13 @@ formalization Degenne2023Existence (`github.com/RemyDegenne/Degenne2023Existence
 
 * `LMLExplore.Identification.mem_alt_halfSpaceTask_iff`: the alternatives of half-space
   identification.
-* `LMLExplore.Identification.le_cost_halfSpaceTask_gaussianReal`: crossing the hyperplane costs at
-  least `(u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`.
 * `LMLExplore.Identification.altCost_halfSpaceTask_gaussianReal_le`: moving `μ` across the
   hyperplane along a direction `d` with `u ⬝ᵥ d = 1` bounds the cost of the alternatives.
 * `LMLExplore.Identification.altCost_halfSpaceTask_gaussianReal`,
   `LMLExplore.Identification.altCost_halfSpaceTask_gaussianReal_eq_zero`: the cost of the
   alternatives for every nonnegative allocation.
+* `LMLExplore.Identification.le_cost_halfSpaceTask_gaussianReal`: crossing the hyperplane costs at
+  least `(u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`.
 * `LMLExplore.Identification.answerValue_halfSpaceTask_gaussianReal`,
   `LMLExplore.Identification.optAlloc_halfSpaceTask_gaussianReal`,
   `LMLExplore.Identification.charTime_halfSpaceTask_gaussianReal`: the value of the game, the
@@ -67,13 +74,15 @@ formalization Degenne2023Existence (`github.com/RemyDegenne/Degenne2023Existence
   NeurIPS 2019, supplementary material, Appendix H, Lemma 36.
 * [D23] R. Degenne, *On the existence of a complexity in fixed budget bandit identification*,
   COLT 2023, arXiv:2303.09468v2.
+* [FJJR19] T. Fiez, L. Jain, K. Jamieson and L. Ratliff, *Sequential experimental design for
+  transductive linear bandits*, NeurIPS 2019, Theorem 1.
 -/
 
 public section
 
-open MeasureTheory ProbabilityTheory InformationTheory Filter Topology
+open MeasureTheory ProbabilityTheory InformationTheory InnerProductSpace Filter Topology
 
-open scoped ENNReal NNReal
+open scoped ENNReal NNReal InnerProductSpace
 
 namespace LMLExplore.Identification
 
@@ -136,55 +145,60 @@ lemma altCost_halfSpaceTask_gaussianReal_le (hv : ∀ a, v a ≠ 0)
     simpa using hc.continuousAt.tendsto.mono_left (nhdsWithin_le_nhds (a := (1 : ℝ)))
   exact ge_of_tendsto hlim (eventually_nhdsWithin_of_forall key)
 
-/-- **Crossing the hyperplane costs at least the squared distance to it.** For a nonnegative
-allocation `w` that is positive where `u` does not vanish, the transportation cost from `μ` to an
-alternative is at least `(u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`, by the Cauchy–Schwarz inequality
-`(u ⬝ᵥ (μ - μ'))² ≤ (∑ a, u a² v a / w a) ∑ a, w a (μ a - μ' a)² / v a`. -/
-lemma le_cost_halfSpaceTask_gaussianReal (hv : ∀ a, v a ≠ 0)
-    (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hi : i = true ↔ 0 < u ⬝ᵥ μ) (hw : 0 ≤ w)
-    (hwu : ∀ a, w a = 0 → u a = 0) {μ' : α → ℝ} (hμ' : μ' ∈ (halfSpaceTask ν id u).alt i) :
-    ENNReal.ofReal ((u ⬝ᵥ μ) ^ 2 / (2 * ∑ a, u a ^ 2 * v a / w a)) ≤
-      (halfSpaceTask ν id u).cost w μ μ' := by
-  rw [IdentTask.cost_gaussianReal hv (ν_halfSpaceTask_apply hν) hw]
-  refine ENNReal.ofReal_le_ofReal ?_
-  rw [mem_alt_halfSpaceTask_iff, id_eq, hi] at hμ'
-  obtain ⟨hne, hsign⟩ := hμ'
-  -- `μ` and `μ'` are on different sides of the hyperplane.
-  have h_sign : u ⬝ᵥ μ * u ⬝ᵥ μ' ≤ 0 := by
-    rcases hne.lt_or_gt with h | h
-    · have hs : 0 < u ⬝ᵥ μ := by
-        by_contra hs
-        exact hsign (iff_of_false hs h.not_gt)
-      nlinarith
-    · have hs : u ⬝ᵥ μ ≤ 0 := not_lt.1 fun hs ↦ hsign (iff_of_true hs h)
-      nlinarith
-  have h1 : (u ⬝ᵥ μ) ^ 2 ≤ (u ⬝ᵥ (μ - μ')) ^ 2 := by
-    rw [dotProduct_sub]
-    nlinarith
-  have hS : 0 ≤ ∑ a, u a ^ 2 * v a / w a :=
-    Finset.sum_nonneg fun a _ ↦ div_nonneg (mul_nonneg (sq_nonneg _) (v a).property) (hw a)
-  have hG : 0 ≤ ∑ a, w a * (μ a - μ' a) ^ 2 / v a :=
-    Finset.sum_nonneg fun a _ ↦ div_nonneg (mul_nonneg (hw a) (sq_nonneg _)) (v a).property
-  have h2 : (u ⬝ᵥ (μ - μ')) ^ 2 ≤
-      (∑ a, u a ^ 2 * v a / w a) * ∑ a, w a * (μ a - μ' a) ^ 2 / v a := by
-    rw [dotProduct]
-    refine Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul _
-      (fun a _ ↦ div_nonneg (mul_nonneg (sq_nonneg _) (v a).property) (hw a))
-      (fun a _ ↦ div_nonneg (mul_nonneg (hw a) (sq_nonneg _)) (v a).property)
-      fun a _ ↦ ?_
-    rcases eq_or_ne (w a) 0 with h | h
-    · simp [h, hwu a h]
-    · have hva : (v a : ℝ) ≠ 0 := (coe_variance_pos hv a).ne'
-      refine le_of_eq ?_
-      simp only [Pi.sub_apply]
-      field_simp
-  have h_half : ∑ a, w a * (μ a - μ' a) ^ 2 / (2 * v a) =
-      (∑ a, w a * (μ a - μ' a) ^ 2 / v a) / 2 := by
-    rw [Finset.sum_div]
-    exact Finset.sum_congr rfl fun a _ ↦ by ring
-  rw [h_half, mul_comm 2, ← div_div]
-  refine div_le_div_of_nonneg_right ?_ (by positivity)
-  exact div_le_of_le_mul₀ hS hG (by linarith)
+/-- In the unstructured model `EuclideanSpace ℝ α`, with the basis vectors `e a` as features, the
+cost of the alternatives of Gaussian half-space identification is the cost
+`((u ⬝ᵥ μ)² / 2) / ‖∑ a, u a • e a‖²_{V_w⁻¹}` of the half-space beyond the hyperplane
+`u ⬝ᵥ λ = 0`, for the design operator `V_w = ∑ a, (w a / v a) • e a ⊗ e a`. -/
+private lemma altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq (hv : ∀ a, v a ≠ 0)
+    (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμ : u ⬝ᵥ μ ≠ 0)
+    (hi : i = true ↔ 0 < u ⬝ᵥ μ) (hw : 0 ≤ w) :
+    (halfSpaceTask ν id u).altCost μ w i =
+      ENNReal.ofReal ((u ⬝ᵥ μ) ^ 2 / 2) / invNormSq (∑ a, (w a / v a) •
+        rankOne ℝ (EuclideanSpace.basisFun α ℝ a) (EuclideanSpace.basisFun α ℝ a) :
+          EuclideanSpace ℝ α →L[ℝ] EuclideanSpace ℝ α)
+        (∑ a, u a • EuclideanSpace.basisFun α ℝ a) := by
+  -- Transfer to the unstructured model `EuclideanSpace ℝ α`, with the basis vectors as features.
+  set h := EuclideanSpace.equiv α ℝ
+  set e := EuclideanSpace.basisFun α ℝ
+  set U := ∑ a, u a • e a
+  have hU (θ' : EuclideanSpace ℝ α) : ⟪U, θ'⟫_ℝ = u ⬝ᵥ h θ' := by
+    simp [U, e, h, sum_inner, real_inner_smul_left, EuclideanSpace.basisFun_inner, dotProduct]
+  obtain ⟨θ, rfl⟩ := h.surjective μ
+  rw [← (halfSpaceTask ν id u).altCost_comap_of_alt_subset_range (f := h)
+    (by rw [h.surjective.range_eq]; exact Set.subset_univ _)]
+  have hν' : ∀ θ a, ((halfSpaceTask ν id u).comap h).ν θ a = gaussianReal ⟪e a, θ⟫_ℝ (v a) := by
+    intro θ a
+    simp [hν, e, h, EuclideanSpace.basisFun_inner]
+  -- The alternatives are the open half-space `{θ' | ⟪y, θ'⟫ < 0}`, with `y = U` for the answer
+  -- `true` and `y = -U` for the answer `false`, and `⟪y, θ⟫ = |u ⬝ᵥ μ|`.
+  obtain ⟨y, hy_alt, hyθ, hyU⟩ : ∃ y, ((halfSpaceTask ν id u).comap h).alt i =
+      {θ' | ⟪y, θ'⟫_ℝ < 0} ∧ ⟪y, θ⟫_ℝ = |u ⬝ᵥ h θ| ∧
+      ∀ W : EuclideanSpace ℝ α →ₗ[ℝ] EuclideanSpace ℝ α, invNormSq W y = invNormSq W U := by
+    cases i
+    · have hlt : u ⬝ᵥ h θ < 0 := lt_of_le_of_ne (not_lt.1 fun h ↦ by simpa using hi.2 h) hμ
+      refine ⟨-U, ?_, by rw [inner_neg_left, hU, abs_of_neg hlt], fun W ↦ invNormSq_neg W U⟩
+      ext θ'
+      simp only [IdentTask.alt_comap, Set.mem_preimage, mem_alt_halfSpaceTask_iff, id_eq,
+        Set.mem_ofPred_eq, ← hU, inner_neg_left, Bool.false_eq_true, false_iff, not_not,
+        neg_lt_zero]
+      exact ⟨fun h ↦ h.2, fun h ↦ ⟨h.ne', h⟩⟩
+    · have hpos : 0 < u ⬝ᵥ h θ := hi.1 rfl
+      refine ⟨U, ?_, by rw [hU, abs_of_pos hpos], fun _ ↦ rfl⟩
+      ext θ'
+      simp only [IdentTask.alt_comap, Set.mem_preimage, mem_alt_halfSpaceTask_iff, id_eq,
+        Set.mem_ofPred_eq, ← hU, true_iff, not_lt]
+      exact ⟨fun h ↦ lt_of_le_of_ne h.2 h.1, fun h ↦ ⟨h.ne, h.le⟩⟩
+  -- Since `y ≠ 0`, the closure of the alternatives is the closed half-space `{θ' | ⟪y, θ'⟫ ≤ 0}`:
+  -- it is the closure of the strict superlevel set `{θ' | 0 < ⟪-y, θ'⟫}` of a nonzero linear form.
+  have hy : innerSL ℝ (-y) ≠ 0 := fun h0 ↦ hμ (by simpa [hyθ] using congrArg (· θ) h0)
+  have h_closure := (innerSL ℝ (-y)).continuous.closure_setOf_lt_eq_of_fderiv_ne_zero (t := 0)
+    fun _ _ ↦ by rwa [ContinuousLinearMap.fderiv]
+  simp only [innerSL_apply_apply, inner_neg_left, neg_pos, neg_nonneg] at h_closure
+  -- The cost of a single half-space, indexed by `Unit`.
+  rw [IdentTask.altCost_gaussianReal_inner (ι := Unit) (y := fun _ ↦ y) (c := fun _ ↦ 0) hv hν'
+      hw (by rw [hy_alt, Set.iUnion_const]; exact Set.ofPred_subset_ofPred.2 fun _ ↦ le_of_lt)
+      (by rw [hy_alt, h_closure, Set.iUnion_const]) (fun _ ↦ by rw [hyθ]; positivity),
+    iInf_const, hyθ, sub_zero, sq_abs, hyU]
 
 /-- **The cost of the alternatives in Gaussian half-space identification.** For Gaussian arms with
 variances `v a ≠ 0`, a vector of means `μ` with `u ⬝ᵥ μ ≠ 0`, its correct answer `i` and a
@@ -196,35 +210,22 @@ theorem altCost_halfSpaceTask_gaussianReal (hv : ∀ a, v a ≠ 0)
     (hi : i = true ↔ 0 < u ⬝ᵥ μ) (hw : 0 ≤ w) (hwu : ∀ a, w a = 0 → u a = 0) :
     (halfSpaceTask ν id u).altCost μ w i =
       ENNReal.ofReal ((u ⬝ᵥ μ) ^ 2 / (2 * ∑ a, u a ^ 2 * v a / w a)) := by
-  refine le_antisymm ?_ ?_
-  swap
-  · rw [IdentTask.altCost_def]
-    exact le_iInf₂ fun μ' hμ' ↦ le_cost_halfSpaceTask_gaussianReal hv hν hi hw hwu hμ'
   have hva (a : α) : (v a : ℝ) ≠ 0 := (coe_variance_pos hv a).ne'
-  set V := ∑ a, u a ^ 2 * v a / w a with hV
-  have hV0 : V ≠ 0 := by
-    intro h
-    have hu (a : α) : u a = 0 := by
-      have := (Finset.sum_eq_zero_iff_of_nonneg fun a _ ↦
-        div_nonneg (mul_nonneg (sq_nonneg _) (v a).property) (hw a)).1 h a (Finset.mem_univ a)
-      rcases div_eq_zero_iff.1 this with h | h
-      · exact pow_eq_zero_iff two_ne_zero |>.1 ((mul_eq_zero.1 h).resolve_right (hva a))
-      · exact hwu a h
-    exact hμ (by simp [dotProduct, hu])
-  -- Move `μ` along the direction `u a v a / (w a V)`, which satisfies `u ⬝ᵥ d = 1`.
-  have hd : u ⬝ᵥ (fun a ↦ u a * v a / (w a * V)) = 1 := by
-    rw [dotProduct, ← div_self hV0, hV, Finset.sum_div]
-    exact Finset.sum_congr rfl fun a _ ↦ by ring
-  refine (altCost_halfSpaceTask_gaussianReal_le hv hν hμ hi hw hd).trans_eq
-    (congrArg ENNReal.ofReal ?_)
-  have h_term (a : α) : w a * (u a * v a / (w a * V)) ^ 2 / (2 * v a) =
-      u a ^ 2 * v a / w a / (2 * V ^ 2) := by
-    rcases eq_or_ne (w a) 0 with h | h
-    · simp [h, hwu a h]
-    · have := hva a
-      field_simp
-  rw [Finset.sum_congr rfl fun a _ ↦ h_term a, ← Finset.sum_div, ← hV]
-  field_simp
+  have hw' : 0 ≤ fun a ↦ w a / v a := fun a ↦ div_nonneg (hw a) (v a).property
+  -- `‖∑ a, u a • e a‖²_{V_w⁻¹} = ∑ a, u a² v a / w a`, which is positive since `u ≠ 0`.
+  have h_eq : ∑ a, u a ^ 2 / (w a / v a) = ∑ a, u a ^ 2 * v a / w a :=
+    Finset.sum_congr rfl fun a _ ↦ by rw [div_div_eq_mul_div]
+  have hS : 0 < ∑ a, u a ^ 2 * v a / w a := by
+    obtain ⟨a, ha⟩ : ∃ a, u a ≠ 0 := by
+      by_contra! h
+      exact hμ (by simp [dotProduct, h])
+    have hwa : 0 < w a := (hw a).lt_of_ne' fun h ↦ ha (hwu a h)
+    exact Finset.sum_pos' (fun b _ ↦ div_nonneg (mul_nonneg (sq_nonneg _) (v b).property) (hw b))
+      ⟨a, Finset.mem_univ a, div_pos (mul_pos (by positivity) (coe_variance_pos hv a)) hwa⟩
+  rw [altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq hv hν hμ hi hw,
+    invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal (EuclideanSpace.basisFun α ℝ).orthonormal
+      hw' fun a ha ↦ hwu a ((div_eq_zero_iff.1 ha).resolve_right (hva a)),
+    h_eq, ← ENNReal.ofReal_div_of_pos hS, div_div]
 
 /-- **Free alternatives in Gaussian half-space identification.** If an allocation `w ≥ 0` does not
 sample an arm `a` with `u a ≠ 0`, the mean of `a` can be moved across the hyperplane at no cost,
@@ -233,17 +234,22 @@ theorem altCost_halfSpaceTask_gaussianReal_eq_zero (hv : ∀ a, v a ≠ 0)
     (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμ : u ⬝ᵥ μ ≠ 0)
     (hi : i = true ↔ 0 < u ⬝ᵥ μ) (hw : 0 ≤ w) {a : α} (hua : u a ≠ 0) (hwa : w a = 0) :
     (halfSpaceTask ν id u).altCost μ w i = 0 := by
-  classical
-  have hd : u ⬝ᵥ Pi.single a (u a)⁻¹ = 1 := by
-    rw [dotProduct_single, mul_inv_cancel₀ hua]
-  refine le_antisymm ((altCost_halfSpaceTask_gaussianReal_le hv hν hμ hi hw hd).trans_eq ?_)
-    bot_le
-  have h_sum : ∑ b, w b * Pi.single (M := fun _ ↦ ℝ) a (u a)⁻¹ b ^ 2 / (2 * v b) = 0 :=
-    Finset.sum_eq_zero fun b _ ↦ by
-      rcases eq_or_ne b a with rfl | h
-      · simp [hwa]
-      · simp [h]
-  simp [h_sum]
+  rw [altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq hv hν hμ hi hw,
+    invNormSq_sum_smul_rankOne_sum_smul_eq_top_of_orthonormal
+      (EuclideanSpace.basisFun α ℝ).orthonormal (by simp [hwa]) hua, ENNReal.div_top]
+
+/-- **Crossing the hyperplane costs at least the squared distance to it.** For a nonnegative
+allocation `w` that is positive where `u` does not vanish, the transportation cost from `μ` to an
+alternative is at least `(u ⬝ᵥ μ)² / (2 ∑ a, u a² v a / w a)`. -/
+lemma le_cost_halfSpaceTask_gaussianReal (hv : ∀ a, v a ≠ 0)
+    (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hi : i = true ↔ 0 < u ⬝ᵥ μ) (hw : 0 ≤ w)
+    (hwu : ∀ a, w a = 0 → u a = 0) {μ' : α → ℝ} (hμ' : μ' ∈ (halfSpaceTask ν id u).alt i) :
+    ENNReal.ofReal ((u ⬝ᵥ μ) ^ 2 / (2 * ∑ a, u a ^ 2 * v a / w a)) ≤
+      (halfSpaceTask ν id u).cost w μ μ' := by
+  rcases eq_or_ne (u ⬝ᵥ μ) 0 with hμ | hμ
+  · simp [hμ]
+  rw [← altCost_halfSpaceTask_gaussianReal hv hν hμ hi hw hwu]
+  exact IdentTask.altCost_le_cost _ hμ' w
 
 omit [Fintype α] in
 /-- The vector `(|u a| √(v a))_a` is the vector of absolute values of `(u a √(v a))_a`. -/
