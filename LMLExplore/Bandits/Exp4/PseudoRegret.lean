@@ -63,8 +63,10 @@ bounds of this file give those against oblivious adversaries
   the anytime rates.
 * `Exp3.pseudoRegret_eq_advRegret`: against an oblivious table, the pseudo-regret of Exp3 is the
   adversarial regret.
-* `Exp3.pseudoRegret_le`, `Exp3.pseudoRegret_le_sqrt`: the pseudo-regret of Exp3 with a constant
-  learning rate against an adaptive adversary, and [LS, Theorem 11.2].
+* `Exp3.pseudoRegret_le`: the pseudo-regret of Exp3 with nonincreasing learning rates against an
+  adaptive adversary, at most `log k / η (n - 1) + k / 2 ∑_{t < n} η t`.
+* `Exp3.pseudoRegret_le_sqrt`: [LS, Theorem 11.2], for the constant learning rate tuned for the
+  horizon.
 * `Exp3.pseudoRegret_le_two_mul_sqrt`: the pseudo-regret of Exp3 with anytime learning rates
   [BCB12, Theorem 3.1].
 * `Exp3.integral_regret_le`, `Exp3.integral_regret_le_sqrt`,
@@ -598,18 +600,19 @@ theorem pseudoRegret_eq_advRegret
   filter_upwards [Exp4IX.sum_mul_means_ae_eq h (hY t ht) a] with ω hω
   simpa using hω
 
-/-- **Pseudo-regret of Exp3** against an adaptive adversary: along a run of Exp3 with learning rate
-`η > 0` against any environment whose feedbacks of the rounds `t < n` are almost surely in
-`[0, 1]`, the pseudo-regret after `n` rounds is at most `log k / η + η n k / 2`, with `k` the
-number of arms. -/
-theorem pseudoRegret_le {η₀ : ℝ} (h : IsAlgEnvSeq O A Y (exp3 η₀) env P) (hη : 0 < η₀)
-    (hY : ∀ᵐ ω ∂P, ∀ t < n, Y t ω ∈ Set.Icc 0 1) :
-    pseudoRegret env O A Y P n ≤ log (Fintype.card α) / η₀ + η₀ * n * Fintype.card α / 2 := by
+/-- **Pseudo-regret of Exp3** against an adaptive adversary: along a run of Exp3 with nonincreasing
+learning rates `η t > 0` against any environment whose feedbacks of the rounds `t < n` are almost
+surely in `[0, 1]`, the pseudo-regret after `n` rounds is at most
+`log k / η (n - 1) + k / 2 ∑_{t < n} η t`, with `k` the number of arms. -/
+theorem pseudoRegret_le (h : IsAlgEnvSeq O A Y (exp3 η) env P) (hη : ∀ t, 0 < η t)
+    (hη_anti : Antitone η) (hY : ∀ᵐ ω ∂P, ∀ t < n, Y t ω ∈ Set.Icc 0 1) :
+    pseudoRegret env O A Y P n ≤
+      log (Fintype.card α) / η (n - 1) + Fintype.card α / 2 * ∑ t ∈ range n, η t := by
   rw [exp3_def] at h
-  refine (Exp4IX.expertPseudoRegret_le h (fun _ ↦ hη) antitone_const (fun _ ↦ le_rfl) hY).trans_eq'
+  refine (Exp4IX.expertPseudoRegret_le h hη hη_anti (fun _ ↦ le_rfl) hY).trans_eq'
     ?_ |>.trans_eq ?_
   · simp
-  · simp only [Pi.zero_apply, zero_add, sum_const, card_range, nsmul_eq_mul]
+  · simp only [Pi.zero_apply, zero_add, ← Finset.sum_div]
     ring
 
 /-- **Pseudo-regret of Exp3** [LS, Theorem 11.2] against an adaptive adversary: along a run of
@@ -617,22 +620,23 @@ Exp3 with the learning rate `η = √(2 log k / (n k))` tuned for the horizon `n
 environment whose feedbacks of the rounds `t < n` are almost surely in `[0, 1]`, the pseudo-regret
 after `n` rounds is at most `√(2 n k log k)`, with `k` the number of arms. -/
 theorem pseudoRegret_le_sqrt
-    (h : IsAlgEnvSeq O A Y (exp3 √(2 * log (Fintype.card α) / (n * Fintype.card α))) env P)
+    (h : IsAlgEnvSeq O A Y
+      (exp3 fun _ ↦ √(2 * log (Fintype.card α) / (n * Fintype.card α))) env P)
     (hY : ∀ᵐ ω ∂P, ∀ t < n, Y t ω ∈ Set.Icc 0 1) :
     pseudoRegret env O A Y P n ≤ √(2 * n * Fintype.card α * log (Fintype.card α)) := by
   rw [exp3_def] at h
   simpa using Exp4IX.expertPseudoRegret_le_sqrt h hY
 
 /-- **Pseudo-regret of Exp3 with anytime learning rates** [BCB12, Theorem 3.1] against an adaptive
-adversary: along a run of Exp4-IX with the experts `α`, expert `b` advising the Dirac mass at `b`,
-`γ = 0` (Exp3) and the learning rates `η t = √(log k / (k (t + 1)))`, against any environment whose
-feedbacks of the rounds `t < n` are almost surely in `[0, 1]`, the pseudo-regret after `n` rounds
-is at most `2 √(n k log k)`, with `k` the number of arms. -/
+adversary: along a run of Exp3 with the learning rates `η t = √(log k / (k (t + 1)))`, against any
+environment whose feedbacks of the rounds `t < n` are almost surely in `[0, 1]`, the pseudo-regret
+after `n` rounds is at most `2 √(n k log k)`, with `k` the number of arms. -/
 theorem pseudoRegret_le_two_mul_sqrt
-    (h : IsAlgEnvSeq O A Y (exp4IX singleAdvice measurable_singleAdvice
-      (fun t ↦ √(log (Fintype.card α) / (Fintype.card α * (t + 1)))) 0) env P)
+    (h : IsAlgEnvSeq O A Y
+      (exp3 fun t ↦ √(log (Fintype.card α) / (Fintype.card α * (t + 1)))) env P)
     (hY : ∀ᵐ ω ∂P, ∀ t < n, Y t ω ∈ Set.Icc 0 1) :
     pseudoRegret env O A Y P n ≤ 2 * √(n * Fintype.card α * log (Fintype.card α)) := by
+  rw [exp3_def] at h
   simpa using Exp4IX.expertPseudoRegret_le_two_mul_sqrt h hY
 
 /-! ### Stochastic bandits
@@ -646,36 +650,34 @@ section Bandit
 
 variable {ν : Kernel α ℝ} [IsMarkovKernel ν] {O : ℕ → Ω → Unit}
 
-/-- **Regret of Exp3 on stochastic bandits**: along a run of Exp3 with learning rate `η > 0`
-against a stochastic bandit `Environment.bandit ν` whose rewards are almost surely in `[0, 1]`,
-the expected regret after `n` rounds is at most `log k / η + η n k / 2`, with `k` the number of
-arms. -/
-theorem integral_regret_le {η₀ : ℝ} (h : IsAlgEnvSeq O A Y (exp3 η₀) (Environment.bandit ν) P)
-    (hη : 0 < η₀) (hν : ∀ a, ∀ᵐ x ∂(ν a), x ∈ Set.Icc (0 : ℝ) 1) :
+/-- **Regret of Exp3 on stochastic bandits**: along a run of Exp3 with nonincreasing learning rates
+`η t > 0` against a stochastic bandit `Environment.bandit ν` whose rewards are almost surely in
+`[0, 1]`, the expected regret after `n` rounds is at most
+`log k / η (n - 1) + k / 2 ∑_{t < n} η t`, with `k` the number of arms. -/
+theorem integral_regret_le (h : IsAlgEnvSeq O A Y (exp3 η) (Environment.bandit ν) P)
+    (hη : ∀ t, 0 < η t) (hη_anti : Antitone η) (hν : ∀ a, ∀ᵐ x ∂(ν a), x ∈ Set.Icc (0 : ℝ) 1) :
     P[_root_.Bandits.regret ν A n] ≤
-      log (Fintype.card α) / η₀ + η₀ * n * Fintype.card α / 2 :=
-  h.integral_regret_le_of_pseudoRegret_le hν fun hY ↦ pseudoRegret_le h hη hY
+      log (Fintype.card α) / η (n - 1) + Fintype.card α / 2 * ∑ t ∈ range n, η t :=
+  h.integral_regret_le_of_pseudoRegret_le hν fun hY ↦ pseudoRegret_le h hη hη_anti hY
 
 /-- **Regret of Exp3 on stochastic bandits** with the learning rate `η = √(2 log k / (n k))` tuned
 for the horizon `n` [LS, Theorem 11.2]: along a run against a stochastic bandit
 `Environment.bandit ν` whose rewards are almost surely in `[0, 1]`, the expected regret after `n`
 rounds is at most `√(2 n k log k)`, with `k` the number of arms. -/
 theorem integral_regret_le_sqrt
-    (h : IsAlgEnvSeq O A Y (exp3 √(2 * log (Fintype.card α) / (n * Fintype.card α)))
+    (h : IsAlgEnvSeq O A Y (exp3 fun _ ↦ √(2 * log (Fintype.card α) / (n * Fintype.card α)))
       (Environment.bandit ν) P)
     (hν : ∀ a, ∀ᵐ x ∂(ν a), x ∈ Set.Icc (0 : ℝ) 1) :
     P[_root_.Bandits.regret ν A n] ≤ √(2 * n * Fintype.card α * log (Fintype.card α)) :=
   h.integral_regret_le_of_pseudoRegret_le hν fun hY ↦ pseudoRegret_le_sqrt h hY
 
 /-- **Regret of Exp3 with anytime learning rates on stochastic bandits** [BCB12, Theorem 3.1]:
-along a run of Exp4-IX with the experts `α`, expert `b` advising the Dirac mass at `b`, `γ = 0`
-(Exp3) and the learning rates `η t = √(log k / (k (t + 1)))`, against a stochastic bandit
-`Environment.bandit ν` whose rewards are almost surely in `[0, 1]`, the expected regret after `n`
-rounds is at most `2 √(n k log k)` at every horizon `n`, with `k` the number of arms. -/
+along a run of Exp3 with the learning rates `η t = √(log k / (k (t + 1)))`, against a stochastic
+bandit `Environment.bandit ν` whose rewards are almost surely in `[0, 1]`, the expected regret
+after `n` rounds is at most `2 √(n k log k)` at every horizon `n`, with `k` the number of arms. -/
 theorem integral_regret_le_two_mul_sqrt
-    (h : IsAlgEnvSeq O A Y (exp4IX singleAdvice measurable_singleAdvice
-      (fun t ↦ √(log (Fintype.card α) / (Fintype.card α * (t + 1)))) 0)
-      (Environment.bandit ν) P)
+    (h : IsAlgEnvSeq O A Y
+      (exp3 fun t ↦ √(log (Fintype.card α) / (Fintype.card α * (t + 1)))) (Environment.bandit ν) P)
     (hν : ∀ a, ∀ᵐ x ∂(ν a), x ∈ Set.Icc (0 : ℝ) 1) :
     P[_root_.Bandits.regret ν A n] ≤ 2 * √(n * Fintype.card α * log (Fintype.card α)) :=
   h.integral_regret_le_of_pseudoRegret_le hν fun hY ↦ pseudoRegret_le_two_mul_sqrt h hY
