@@ -33,7 +33,7 @@ number of experts, and the constant learning rate `η = √(2 log M / (n k))` gi
 any environment (`LMLExplore/Bandits/Exp4/PseudoRegret.lean`), which against advice and rewards
 fixed in advance is the regret against the best expert (`LMLExplore/Bandits/Exp4/Oblivious.lean`).
 This file defines Exp4 and states in its notation the pathwise bounds of [LS, Lemma 18.2],
-generalized to nonincreasing learning rates.
+generalized to nonincreasing learning rates as in [Ora, Section 7.5; BCB12, proof of Theorem 3.1].
 
 ## Main definitions
 
@@ -44,7 +44,7 @@ generalized to nonincreasing learning rates.
 
 * `exp4_eq_of_subsingleton`: with a single expert, Exp4 does not depend on its learning rates.
 * `Exp4.sum_sub_sum_le`: a generalization of [LS, Lemma 18.2] to nonincreasing learning rates,
-  the pathwise bound
+  as in [Ora, Section 7.5; BCB12, proof of Theorem 3.1], the pathwise bound
   `∑ t < n, (X̂ᴱ t m - ⟨Q t, X̂ᴱ t⟩) ≤
     log M / η (n - 1) + ∑ t < n, η t / 2 * ⟨Q t, (1 - X̂ᴱ t) ^ 2⟩`.
 * `Exp4.sum_dotProduct_lossIwEstimator_sub_le`: the resulting pathwise bound on the estimated
@@ -54,7 +54,11 @@ generalized to nonincreasing learning rates.
 
 * [ACFS02] P. Auer, N. Cesa-Bianchi, Y. Freund and R. E. Schapire, *The nonstochastic multiarmed
   bandit problem*, SIAM J. Comput. 32(1), 2002.
+* [BCB12] S. Bubeck and N. Cesa-Bianchi, *Regret analysis of stochastic and nonstochastic
+  multi-armed bandit problems*, Foundations and Trends in Machine Learning 5(1), 2012.
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
+* [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
+  arXiv:1912.13213v10, 2026.
 -/
 
 public section
@@ -96,10 +100,10 @@ section Pathwise
 variable {Ω : Type*} {n : ℕ} [Nonempty β]
 
 /-- **Pathwise regret of the experts' weights in Exp4**, a generalization of [LS, Lemma 18.2] to
-nonincreasing learning rates. Along every sequence of observations `O`, actions `A` and feedbacks
-`Y ≤ 1` of the rounds `t < n`, with `Q t` the weights of Exp4 on the experts at round `t` and
-`X̂ᴱ t m = O t m ⬝ᵥ X̂ t` the estimated reward of expert `m`, for every expert `m` and
-nonincreasing learning rates `η t > 0`,
+nonincreasing learning rates as in [Ora, Section 7.5; BCB12, proof of Theorem 3.1]. Along every
+sequence of observations `O`, actions `A` and feedbacks `Y ≤ 1` of the rounds `t < n`, with `Q t`
+the weights of Exp4 on the experts at round `t` and `X̂ᴱ t m = O t m ⬝ᵥ X̂ t` the estimated reward
+of expert `m`, for every expert `m` and nonincreasing learning rates `η t > 0`,
 `∑ t < n, (X̂ᴱ t m - ∑ m', Q t m' * X̂ᴱ t m') ≤
   log M / η (n - 1) + ∑ t < n, η t / 2 * ∑ m', Q t m' * (1 - X̂ᴱ t m') ^ 2`,
 with `M` the number of experts. This is the local-norm bound of Exp4-IX for `γ = 0`, since the
