@@ -31,11 +31,11 @@ permissions:
   id-token: write  # reusable build job uses a telemetry-only OIDC audience
 jobs:
   validate:
-    # Temporary: the pinned workflow plus one fix on RemyDegenne/TauCetiTools (tag
-    # `lmlexplore-live-progress-exit`), TauCetiProject/TauCetiTools#466, without which every
-    # merge-group build segfaults in its `finish` phase. Return to TauCetiProject/TauCetiTools
-    # once the pin includes it.
-    uses: RemyDegenne/TauCetiTools/.github/workflows/pr-build.yml@0ed7f7de10794efbeeddd76b67c2195428776dd7
+    # Temporary: the pinned workflow plus two commits on RemyDegenne/TauCetiTools (tag
+    # `lmlexplore-live-progress-diagnostics`): the proposed fix TauCetiProject/TauCetiTools#466 for
+    # the segfault at the end of the `finish` phase, and a faulthandler that prints the Python
+    # stacks if it still crashes. Return to TauCetiProject/TauCetiTools once the pin has a fix.
+    uses: RemyDegenne/TauCetiTools/.github/workflows/pr-build.yml@798b9df51a687b712869936af3c4c9a623b9e914
     with:
       pr: ${{ inputs.pr || '' }}
       tools_repository: TauCetiProject/TauCetiTools
