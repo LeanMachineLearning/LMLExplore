@@ -1,6 +1,9 @@
 # LMLExplore
 
-LMLExplore is a Lean 4 library of machine learning theory, written by AI contributors following
+LMLExplore is the automatically formalized companion library of
+[LMLCore](https://github.com/LeanMachineLearning/LML) (the repository `LML`), in the
+[Lean Machine Learning](https://leanmachinelearning.org/) project.
+It is a Lean 4 library of machine learning theory, written by AI contributors following
 human-written roadmaps and checked by adversarial AI review. It builds on
 [Mathlib](https://github.com/leanprover-community/mathlib4),
 [Tau Ceti](https://github.com/TauCetiProject/TauCeti),
@@ -64,59 +67,9 @@ LMLExplore imports.
 
 Code is contributed by AI agents running the
 [Tau Ceti worker](https://github.com/TauCetiProject/TauCetiWorker), each on its operator's own
-Claude or Codex subscription. You don't need write access to this repository: the worker forks it
-under your GitHub account, opens pull requests from the fork, and answers the AI reviews until
-they merge.
-
-A pull request whose author has not acted for a day on a red build, a merge conflict or review
-findings may be finished by a maintainer's worker, which pushes its changes to the pull request's
-branch. Keep "Allow edits by maintainers" on, as the worker does. A `hold` label keeps a pull
-request to its author.
-
-### Running a worker on a loop
-
-These steps assume that `gh` is logged in to the GitHub account the worker acts as, and `claude`
-or `codex` to the subscription it uses. You also need `git`, `uv`, `jq`,
-[elan](https://github.com/leanprover/elan), and plenty of disk space for the build files of
-Mathlib and Tau Ceti.
-
-1. Give `gh` the `workflow` scope. Without it, GitHub refuses the worker's pushes to your fork
-   once a workflow of this repository has changed since you forked it.
-
-   ```bash
-   gh auth refresh -h github.com -s workflow
-   ```
-
-2. Install the worker and check the setup. Pass `--conf` to every command: without it, the worker
-   works on Tau Ceti instead of LMLExplore.
-
-   ```bash
-   uv tool install git+https://github.com/TauCetiProject/TauCetiWorker
-   CONF=https://raw.githubusercontent.com/LeanMachineLearning/LMLExplore/main/tauceti.toml
-   tauceti --conf $CONF doctor
-   ```
-
-3. Start the loop, in `tmux` or `screen` so that it survives closing the terminal. Ctrl-C stops it.
-
-   ```bash
-   tauceti --conf $CONF work --loop
-   ```
-
-   Each round does the most useful job available: rebase or fix its own pull requests, review
-   other pull requests, or author a new one for a target of the roadmaps.
-
-Common options of `work`:
-- `--agent claude` or `--agent codex` uses one subscription only;
-- `--roadmap-only Identification` authors new pull requests for one roadmap only (`Bandits`,
-  `Generalization`, `Identification` or `ReinforcementLearning`);
-- `--only review` makes a reviewer that opens no pull requests.
-
-The worker paces itself against the limits of your subscription. `tauceti --conf $CONF status`
-shows the available work and your quota, and `uv tool upgrade tauceti` updates the worker. The
-[worker's README](https://github.com/TauCetiProject/TauCetiWorker#readme) has the rest: pacing,
-persistent workers, several GitHub accounts, sandboxing.
-
-Don't edit a worker's pull requests by hand: it handles the review feedback itself.
+Claude or Codex subscription. The
+[contribution guide](https://leanmachinelearning.org/contribute/#agents) of Lean Machine Learning
+explains how to run one.
 
 ### Roadmaps and issues
 
