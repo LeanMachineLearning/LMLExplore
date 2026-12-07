@@ -64,11 +64,11 @@ switches.
   `(∑ a, p a * (exp (-(η * y a)) - 1 + η * y a)) / η`.
 * `sum_sub_mul_sub_sum_mul_log_div_div_le_mul_sum_mul_sq`: for a nonnegative loss `y`, the
   stability term is at most `η / 2 * ∑ a, p a * y a ^ 2`.
-* `mirrorDescent_negEntropy_dynRegret_le`: [Ora, Example 14.14] mirror descent with the negative
+* `mirrorDescent_dynRegret_le_of_negEntropy`: [Ora, Example 14.14] mirror descent with the negative
   entropy on the truncated simplex, from the uniform distribution, has dynamic regret at most
   `(log k + (1 - γ) * log (k / γ) * pathLength u n) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2
     + 2 γ ∑ t < n, ‖y t‖` against comparators of the simplex.
-* `mirrorDescent_negEntropy_trackingRegret_le`: [Ora, Example 14.14] its tracking regret against
+* `mirrorDescent_trackingRegret_le_of_negEntropy`: [Ora, Example 14.14] its tracking regret against
   the sequences of the simplex with at most `m` switches is at most
   `(log k + 2 m * log (k / γ)) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ ∑ t < n, ‖y t‖`.
 
@@ -330,7 +330,7 @@ simplex of level `γ / k` of `PiLp 1 (fun _ : α ↦ ℝ)`, with the negative en
   + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ * ∑ t < n, ‖y t‖`,
 where `‖y t‖` is the dual norm of the `ℓ¹` norm and the path length is measured in the `ℓ¹`
 norm. -/
-theorem mirrorDescent_negEntropy_dynRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1) (hη : 0 < η)
+theorem mirrorDescent_dynRegret_le_of_negEntropy {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1) (hη : 0 < η)
     (y : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ) (a : ℕ → PiLp 1 fun _ : α ↦ ℝ)
     (ha0 : ∀ i, a 0 i = (Fintype.card α : ℝ)⁻¹)
     (ha : ∀ t < n, IsMirrorDescentStep (ofLp ⁻¹' truncatedSimplex α (γ / Fintype.card α))
@@ -414,11 +414,11 @@ theorem mirrorDescent_negEntropy_dynRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 :
   linarith
 
 /-- **Tracking the best expert** [Ora, Example 14.14]. Under the assumptions of
-`mirrorDescent_negEntropy_dynRegret_le`, the tracking regret of the plays for the linear losses
+`mirrorDescent_dynRegret_le_of_negEntropy`, the tracking regret of the plays for the linear losses
 `y t`, against the sequences of the simplex with at most `m` switches, is at most
 `(log k + 2 m * log (k / γ)) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ * ∑ t < n, ‖y t‖`,
 with `k = card α`. -/
-theorem mirrorDescent_negEntropy_trackingRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1)
+theorem mirrorDescent_trackingRegret_le_of_negEntropy {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1)
     (hη : 0 < η) (y : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ) (a : ℕ → PiLp 1 fun _ : α ↦ ℝ)
     (ha0 : ∀ i, a 0 i = (Fintype.card α : ℝ)⁻¹)
     (ha : ∀ t < n, IsMirrorDescentStep (ofLp ⁻¹' truncatedSimplex α (γ / Fintype.card α))
@@ -446,7 +446,7 @@ theorem mirrorDescent_negEntropy_trackingRegret_le {γ : ℝ} (hγ0 : 0 < γ) (h
           · exact pathLength_nonneg u n
           · linarith
       _ = 2 * m * log (Fintype.card α / γ) := by ring
-  have h := mirrorDescent_negEntropy_dynRegret_le hγ0 hγ1 hη y a ha0 ha hu
+  have h := mirrorDescent_dynRegret_le_of_negEntropy hγ0 hγ1 hη y a ha0 ha hu
   rw [dynRegret_def]
   simp_rw [← map_sub]
   refine h.trans ?_
