@@ -26,7 +26,12 @@ selected by an embedding of index types (a permutation, or the first `n` of `n +
 its integral under the product of the selected factors, by Tau Ceti's
 `TauCeti.measurePreserving_pi_comp_embedding`. In particular, averaging a bounded measurable
 function over the permutations of the coordinates gives a symmetric function with the same
-integral under every product of copies of one probability measure.
+integral under every product of copies of one probability measure. Under two copies of a probability
+measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
+`2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`, twice the covariance of `f` and `g`. For the indicators of
+`Prod.fst ⁻¹' A` and `Prod.snd ⁻¹' B` under a probability measure `R` on a product, this is the mean
+`2 * (R (A ×ˢ B) - R_X (A) * R_Y (B))` of the independence score of [Ram26, Example 5.3], where
+`R_X` and `R_Y` are the marginals of `R`.
 
 ## Main statements
 
@@ -42,6 +47,22 @@ integral under every product of copies of one probability measure.
 * `MeasureTheory.exists_symmetric_integral_pi_eq`: a measurable function of finitely many
   coordinates bounded by `C` has a measurable symmetric version bounded by `C` with the same
   integral under every product of copies of one probability measure.
+* `MeasureTheory.integral_sub_mul_sub_pi_fin_two`: the mean of
+  `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` under two copies of `μ` is
+  `2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`.
+* `MeasureTheory.integral_indicator_sub_mul_indicator_sub_pi_fin_two`: the mean of the
+  independence score [Ram26, Example 5.3].
+
+## Implementation notes
+
+`integral_sub_mul_sub_pi_fin_two` and `integral_indicator_sub_mul_indicator_sub_pi_fin_two` are
+adapted from `integral_independenceScore` in `Ram2026/Example5_3.lean` (commit `8f331f5`) in the
+paper project `RemyDegenne/Ramdas2026Complete`.
+
+## References
+
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -137,5 +158,59 @@ theorem exists_symmetric_integral_pi_eq {ι : Type*} [Fintype ι]
     rw [integral_const_mul, integral_finsetSum _ fun σ _ ↦ hint σ]
     simp_rw [hσ]
     rw [hsum, inv_mul_cancel_left₀ hc.ne']
+
+/-- **Covariance from two independent copies.** Under the product of two copies of a probability
+measure `μ`, the integral of `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` is
+`2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`, for integrable `f`, `g` and `f * g`. -/
+theorem integral_sub_mul_sub_pi_fin_two (μ : Measure α) [IsProbabilityMeasure μ] {f g : α → ℝ}
+    (hf : Integrable f μ) (hg : Integrable g μ) (hfg : Integrable (fun x ↦ f x * g x) μ) :
+    ∫ x, (f (x 0) - f (x 1)) * (g (x 0) - g (x 1)) ∂Measure.pi (fun _ : Fin 2 ↦ μ) =
+      2 * (∫ x, f x * g x ∂μ - (∫ x, f x ∂μ) * ∫ x, g x ∂μ) := by
+  -- the two coordinates are the two factors of `μ.prod μ`
+  rw [← (measurePreserving_finTwoArrow μ).symm.integral_comp']
+  simp only [MeasurableEquiv.finTwoArrow_symm_apply, Fin.cons_zero, Fin.cons_one]
+  have hexp (a b : α) : (f a - f b) * (g a - g b) =
+      (f a * g a + f b * g b) - (f a * g b + g a * f b) := by ring
+  simp_rw [hexp]
+  rw [integral_sub, integral_add, integral_add, integral_fun_fst (fun x ↦ f x * g x),
+    integral_fun_snd (fun x ↦ f x * g x), integral_prod_mul f g, integral_prod_mul g f]
+  · simp only [probReal_univ, one_smul]
+    ring
+  · exact hf.mul_prod hg
+  · exact hg.mul_prod hf
+  · exact hfg.comp_fst μ
+  · exact hfg.comp_snd μ
+  · exact (hfg.comp_fst μ).add (hfg.comp_snd μ)
+  · exact (hf.mul_prod hg).add (hg.mul_prod hf)
+
+/-- **The mean of the independence score** [Ram26, Example 5.3]. For a probability measure `R` on
+`𝓧 × 𝓨` and measurable sets `A ⊆ 𝓧` and `B ⊆ 𝓨`, the score
+`(𝟙_A (x₁) - 𝟙_A (x₂)) * (𝟙_B (y₁) - 𝟙_B (y₂))` of two pairs `z₀ = (x₁, y₁)` and `z₁ = (x₂, y₂)`
+has mean `2 * (R (A ×ˢ B) - R_X (A) * R_Y (B))` under `R ⊗ R`, where `R_X` and `R_Y` are the
+marginals of `R`. -/
+theorem integral_indicator_sub_mul_indicator_sub_pi_fin_two {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧]
+    [MeasurableSpace 𝓨] (R : Measure (𝓧 × 𝓨)) [IsProbabilityMeasure R] {A : Set 𝓧} {B : Set 𝓨}
+    (hA : MeasurableSet A) (hB : MeasurableSet B) :
+    ∫ z : Fin 2 → 𝓧 × 𝓨,
+        ((Prod.fst ⁻¹' A).indicator (1 : 𝓧 × 𝓨 → ℝ) (z 0) - (Prod.fst ⁻¹' A).indicator 1 (z 1)) *
+          ((Prod.snd ⁻¹' B).indicator 1 (z 0) - (Prod.snd ⁻¹' B).indicator 1 (z 1))
+        ∂Measure.pi (fun _ ↦ R) =
+      2 * (R.real (A ×ˢ B) - (R.map Prod.fst).real A * (R.map Prod.snd).real B) := by
+  have hfg : (fun w ↦ (Prod.fst ⁻¹' A).indicator (1 : 𝓧 × 𝓨 → ℝ) w *
+      (Prod.snd ⁻¹' B).indicator 1 w) = (A ×ˢ B).indicator 1 := by
+    ext w
+    simp only [Set.prod_eq, Set.inter_indicator_one, Pi.mul_apply]
+  have hfgi : Integrable (fun w ↦ (Prod.fst ⁻¹' A).indicator (1 : 𝓧 × 𝓨 → ℝ) w *
+      (Prod.snd ⁻¹' B).indicator 1 w) R := by
+    rw [hfg]
+    exact (integrable_const (1 : ℝ)).indicator (hA.prod hB)
+  have hfi : Integrable ((Prod.fst ⁻¹' A).indicator (1 : 𝓧 × 𝓨 → ℝ)) R :=
+    (integrable_const (1 : ℝ)).indicator (measurable_fst hA)
+  have hgi : Integrable ((Prod.snd ⁻¹' B).indicator (1 : 𝓧 × 𝓨 → ℝ)) R :=
+    (integrable_const (1 : ℝ)).indicator (measurable_snd hB)
+  rw [integral_sub_mul_sub_pi_fin_two R hfi hgi hfgi, hfg,
+    integral_indicator_one (hA.prod hB), integral_indicator_one (measurable_fst hA),
+    integral_indicator_one (measurable_snd hB), map_measureReal_apply measurable_fst hA,
+    map_measureReal_apply measurable_snd hB]
 
 end MeasureTheory
