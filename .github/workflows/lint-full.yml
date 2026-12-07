@@ -8,7 +8,6 @@ name: Daily full lint
 # to repair; TauCetiWorker's `lint-repair` stage adapts LMLExplore/ until it is green, and it merges
 # through the normal review and merge queue, like the daily Mathlib bump (update.yml). While a
 # repair PR is open, later runs comment the current violations on it instead of opening another.
-# stuck_alerts.py raises a Zulip alert when a repair PR stays open too long.
 
 on:
   schedule:
@@ -76,10 +75,10 @@ jobs:
           fetch-depth: 100
 
       - name: Prepare pinned shared tools
-        uses: TauCetiProject/TauCetiTools/.github/actions/setup@68ca7893e90b82454ab58ba64dca753a05cd2720
+        uses: TauCetiProject/TauCetiTools/.github/actions/setup@2e0beb7b41f27ade7243bb320e0951471713e4b7
         with:
           tools-repository: TauCetiProject/TauCetiTools
-          tools-ref: 68ca7893e90b82454ab58ba64dca753a05cd2720
+          tools-ref: 2e0beb7b41f27ade7243bb320e0951471713e4b7
           project-directory: .
       - name: Import-boundary guard (LMLExplore/ and LMLExplore.lean ⊬ roadmap/review)
         run: |
@@ -121,8 +120,11 @@ jobs:
           ELAN_SHA256: df0b2b3a439961ffcbb3985214365ffe40f49bc871df04dff268c7d8e21ca8b2
           ELAN_VER: v4.2.3
         run: |
-          curl -sSL -H "Accept: application/octet-stream" \
-            "https://github.com/leanprover/elan/releases/download/${ELAN_VER}/elan-x86_64-unknown-linux-gnu.tar.gz" -o elan.tar.gz
+          if ! curl --fail --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 -sSL -H "Accept: application/octet-stream" \
+            "https://github.com/leanprover/elan/releases/download/${ELAN_VER}/elan-x86_64-unknown-linux-gnu.tar.gz?download=1" -o elan.tar.gz; then
+            curl --fail --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 -sSL -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/leanprover/elan/releases/assets/441516216" -o elan.tar.gz
+          fi
           echo "${ELAN_SHA256}  elan.tar.gz" | sha256sum -c -
           tar -xzf elan.tar.gz elan-init
           ./elan-init -y --default-toolchain none
@@ -249,7 +251,8 @@ jobs:
       - name: Open or refresh the lint repair PR
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          # The login the repair PR is opened under: this project's own GitHub App, not Tau Ceti's.
+          # The login the repair PR is opened under: the app of `APP_ID`, Tau Ceti's review bot or the
+          # project's own.
           BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
           REPO: ${{ github.repository }}
           MAIN_SHA: ${{ needs.lint.outputs.sha }}

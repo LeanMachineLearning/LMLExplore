@@ -9,6 +9,8 @@ user theorems. Ownership comes from each module's `constNames`, before the axiom
 uses merged constants. Reserved auxiliaries with no explicit source declaration are exempt.
 
 Every LMLExplore declaration must depend only on `propext`, `Classical.choice`, and `Quot.sound`.
+Every deferred reference in a LMLExplore Verso docstring (a name declared later in its module, see
+`DocReferences`) must resolve.
 This catches `sorry`/`admit`, native-decision axioms, and custom axioms, including private
 ones and dependencies reached through imports. Enumerating sources includes the empty
 root and orphan modules. `--duplicates-only` isolates the ownership fixtures.
@@ -55,13 +57,13 @@ def auditedModules : IO (Array Name) :=
   return #[auditedRoot] ++ (← collectLeanModules (auditedRoot.toString : System.FilePath))
 
 /-- Reader/State monad for the shared axiom-reachability pass: the `Environment` is read-only
-and the `NameMap Bool` memoizes, for every constant visited, whether it transitively depends on
+and the `Std.HashMap Name Bool` memoizes, for every constant visited, whether it transitively depends on
 an axiom outside `allowedAxioms`. The map is threaded across *all* candidates so the shared
 `Mathlib`/`LMLExplore` closure is walked once total, not re-walked per declaration. -/
-abbrev AxiomCacheM := ReaderT Environment (StateM (Lean.NameMap Bool))
+abbrev AxiomCacheM := ReaderT Environment (StateM (Std.HashMap Name Bool))
 
 /-- Does `c` transitively depend on an axiom outside `allowedAxioms`? Memoized in the shared
-`NameMap Bool`. Mirrors `Lean.collectAxioms`' traversal of each declaration's type and value, but
+`Std.HashMap Name Bool`. Mirrors `Lean.collectAxioms`' traversal of each declaration's type and value, but
 (a) shares one cache across every call — the stock `collectAxioms` rebuilds its state and redoes
 per-call setup on each invocation, which is the ~77ms/decl that dominated the audit — and
 (b) collapses the result to a single `Bool`, since the audit only needs "clean or not". A constant
@@ -75,7 +77,7 @@ first bad candidate's traversal therefore reaches a disallowed leaf. The `false`
 in a cyclic declaration cluster, leave other members cached clean and under-count the reported
 offenders, but cannot turn a failing run into a pass. This also holds for a scoped candidate set. -/
 partial def reachesDisallowedAxiom (c : Name) : AxiomCacheM Bool := do
-  if let some res := (← get).find? c then return res
+  if let some res := (← get)[c]? then return res
   modify (·.insert c false)
   let env ← read
   let anyExpr (es : Array Expr) : AxiomCacheM Bool :=
@@ -179,6 +181,28 @@ end AxiomAudit
 
 namespace DuplicateDeclarations
 
+/-- Matchers and their alternative counts, read from each module's own entries. The audit imports
+with `loadExts := false`, which skips extension import hooks, so `isMatcherCore`, and with it
+Lean's reserved-name predicate for `<matcher>.congr_eq_<i>`, sees no imported matcher. -/
+def importedMatchers (env : Environment) : NameMap Nat := Id.run do
+  let mut matchers : NameMap Nat := {}
+  for i in [:env.header.moduleData.size] do
+    for entry in PersistentEnvExtension.getModuleEntries
+        (σ := List Meta.Match.Extension.Entry × Meta.Match.Extension.State)
+        Meta.Match.Extension.extension env i do
+      matchers := matchers.insert entry.name entry.info.numAlts
+  return matchers
+
+/-- Lean's `isMatchCongrEqName?` with its realization bound: `<matcher>.congr_eq_<i>` for
+`1 ≤ i ≤ numAlts`. Lean realizes these on demand in every module that needs one, so two modules
+can each own a copy. -/
+def isMatchCongrEqn (matchers : NameMap Nat) (name : Name) : Bool := Id.run do
+  let .str parent suffix := name | return false
+  let some idx := suffix.dropPrefix? Meta.Match.congrEqnThmSuffixBasePrefix | return false
+  let some idx := idx.toString.toNat? | return false
+  let some numAlts := matchers.find? parent | return false
+  return 0 < idx && idx ≤ numAlts
+
 /-- Inspect the per-module data, not `env.constants`, which has already merged equal theorems.
 All mmap-backed names stay inside `withImportModules`' callback. -/
 def check (env : Environment) (localModules : NameSet) : IO UInt32 := do
@@ -212,9 +236,11 @@ def check (env : Environment) (localModules : NameSet) : IO UInt32 := do
     for (name, _) in declRangeExt.getModuleEntries env i do
       if collisionNames.contains name then
         explicitNames := explicitNames.insert name
+  let matchers := if collisions.isEmpty then {} else importedMatchers env
   let mut bad := 0
   for (name, previous, mod) in collisions do
-    if !explicitNames.contains name && isReservedName env name then continue
+    if !explicitNames.contains name &&
+        (isReservedName env name || isMatchCongrEqn matchers name) then continue
     IO.eprintln s!"duplicate-declarations: {name} is declared in both {previous} and {mod}"
     bad := bad + 1
   if bad != 0 then
@@ -224,7 +250,220 @@ def check (env : Environment) (localModules : NameSet) : IO UInt32 := do
     {modules.size - localModules.size} dependency modules; no duplicate declarations."
   return 0
 
+/-- Heap-owned names, shared by prefix. Nothing in the index refers to a freed module region. -/
+partial def ownName (name : Name) : StateM (Std.HashSet Name) Name := do
+  if let some owned := (← get).get? name then return owned
+  let owned ← match name with
+    | .anonymous => pure .anonymous
+    | .str parent text =>
+      let parent ← ownName parent
+      -- String.toUTF8 allocates a fresh byte array (its runtime representation differs).
+      pure (.str parent (String.fromUTF8! text.toUTF8))
+    | .num parent number => pure (.num (← ownName parent) (toString number).toNat!)
+  modify (·.insert owned)
+  return owned
+
+structure Owner where
+  module : Name
+  localModule : Bool
+  safeDefinition : Bool
+
+structure NameScan where
+  pending : Array Name
+  seen : Std.HashSet Name
+  ownedNames : Std.HashSet Name := {}
+  owners : Std.HashMap Name Owner := {}
+  explicitNames : Std.HashSet Name := {}
+  parents : Std.HashSet Name := {}
+  /-- Alternative counts of matchers that are local or the parent of a local name. -/
+  matchers : NameMap Nat := {}
+  /-- Each colliding name with its earlier and later owner. -/
+  collisions : Array (Name × Name × Name) := #[]
+
+/-- Same exact extension-name lookup, last-entry precedence and typed interpretation as Lean's importer. -/
+def moduleEntries {α β σ : Type} [Inhabited σ]
+    (ext : PersistentEnvExtension α β σ) (data : ModuleData) : Array α :=
+  match data.entries.findRev? (·.1 == ext.name) with
+  | some (_, entries) => unsafe unsafeCast entries
+  | none => #[]
+
+/-- Load one module's parts, without constructing an imported environment. -/
+def readParts (mod : Name) : IO (Array (ModuleData × CompactedRegion)) := do
+  let path ← findOLean mod
+  let first ← readModuleData path
+  if first.1.isModule then
+    let server ← unsafe CompactedRegion.read (α := ModuleData)
+      (OLeanLevel.server.adjustFileName path) #[first.2]
+    let priv ← unsafe CompactedRegion.read (α := ModuleData)
+      (OLeanLevel.private.adjustFileName path) #[first.2, server.2]
+    return #[first, server, priv]
+  else return #[first]
+
+/-- Consume only names, definition kinds and source declaration ranges. -/
+def scanModule (mod : Name) (localModule : Bool) (parts : Array (ModuleData × CompactedRegion))
+    (scan : NameScan) : IO NameScan := do
+  let some (data, _) := parts.back? | throw <| IO.userError s!"missing module data: {mod}"
+  let mut scan := scan
+  for imported in data.imports do
+    if !scan.seen.contains imported.module then
+      let (name, names) := (ownName imported.module).run scan.ownedNames
+      scan := { scan with
+        ownedNames := names
+        seen := scan.seen.insert name
+        pending := scan.pending.push name }
+  for i in [:data.constNames.size] do
+    let name := data.constNames[i]!
+    -- All local modules precede dependencies. Read dependency ConstantInfo only when
+    -- its name can collide locally or supplies a parent for a reserved-name predicate.
+    if !localModule && !scan.owners.contains name && !scan.parents.contains name then continue
+    let (name, names) := (ownName name).run scan.ownedNames
+    scan := { scan with ownedNames := names }
+    if localModule then scan := { scan with parents := scan.parents.insert name.getPrefix }
+    if let some previous := scan.owners[name]? then
+      if previous.module != mod && (localModule || previous.localModule) then
+        scan := { scan with collisions := scan.collisions.push (name, previous.module, mod) }
+      if previous.localModule && !localModule then continue
+    scan := { scan with owners := scan.owners.insert name {
+      module := mod, localModule,
+      safeDefinition := data.constants[i]! matches .defnInfo { safety := .safe, .. } } }
+  for entry in moduleEntries (σ := List Meta.Match.Extension.Entry × Meta.Match.Extension.State)
+      Meta.Match.Extension.extension data do
+    if !localModule && !scan.parents.contains entry.name then continue
+    let (name, names) := (ownName entry.name).run scan.ownedNames
+    scan := { scan with ownedNames := names,
+                        matchers := scan.matchers.insert name entry.info.numAlts }
+  for (name, _) in moduleEntries declRangeExt.toPersistentEnvExtension data do
+    if !localModule && !scan.owners.contains name then continue
+    let (name, names) := (ownName name).run scan.ownedNames
+    scan := { scan with ownedNames := names, explicitNames := scan.explicitNames.insert name }
+  return scan
+
+/-- A small batch overlaps module reads. Task results and all mmap-backed ModuleData references
+are destroyed before returning only owned metadata and region handles to the caller. -/
+@[noinline] def scanBatch (batch : Array Name) (firstLocal : Nat) (scan : NameScan) :
+    IO (NameScan × Array CompactedRegion) := do
+  let reads ← batch.mapM fun mod => IO.asTask (readParts mod)
+  let mut scan := scan
+  let mut regions := #[]
+  for i in [:batch.size] do
+    let parts ← IO.ofExcept reads[i]!.get
+    scan ← scanModule batch[i]! (i < firstLocal) parts scan
+    regions := regions ++ parts.map (·.2)
+  return (scan, regions)
+
+/-- Common reserved-name predicates whose answers depend only on the scanned metadata.
+Use Lean's suffix predicates. Other generated-name cases go through the existing checker.
+A matcher congruence equation is recognised from the scanned matcher entries. For equations we require the exact parent to be a safe definition and exclude matcher names:
+Lean.Meta.declFromEqLikeName then succeeds, and its body is exposed in the non-module audit
+so mkEqLikeNameFor returns this exact name. No dependency axiom summaries are involved. -/
+def commonReservedName (scan : NameScan) (name : Name) : Bool := Id.run do
+  if isMatchCongrEqn scan.matchers name then return true
+  let .str parent suffix := name | return false
+  let some info := scan.owners[parent]? | return false
+  if Meta.isHCongrReservedNameSuffix suffix || suffix == Meta.congrSimpSuffix then return true
+  if Meta.isEqnLikeSuffix suffix && info.safeDefinition then
+    let .str _ base := parent.eraseMacroScopes | return false
+    return !base.startsWith "match_"
+  return false
+
+/-- Scan the metadata of `modules` and their transitive imports without importing them. -/
+def scanAll (modules : Array Name) : IO NameScan := do
+  let mut scan : NameScan := { pending := modules, seen := .ofArray modules }
+  let mut i := 0
+  while i < scan.pending.size do
+    let batch := scan.pending.extract i (i + 4)
+    let (next, regions) ← scanBatch batch (modules.size - i) scan
+    for region in regions.reverse do unsafe region.free
+    scan := next
+    i := i + batch.size
+  return scan
+
+/-- Check declaration ownership after the kernel-checked build. Full audits also validate
+combined-import compatibility. An actual collision or an uncommon generated-name exception uses the existing checker, with
+its existing diagnostics and policy. This adds no new audit failure or persistent cache. -/
+def scanNames (modules : Array Name) : IO Bool := do
+  let scan ← scanAll modules
+  for (name, _) in scan.collisions do
+    if scan.explicitNames.contains name || !commonReservedName scan name then return false
+  IO.println s!"duplicate-declarations: checked {modules.size} LMLExplore modules and \
+    {scan.pending.size - modules.size} dependency modules; no duplicate declarations."
+  return true
+
+/-- Report every collision after the joint import stopped at the first one: Lean's importer
+names only the first incompatible constant, and the checker above never runs. The scan reads the
+same metadata as `scanNames`. A declaration without a source range whose prefix is itself a
+colliding name (a structure's recursors, auxiliaries of a reported theorem) is left to its parent's line. A
+common reserved name such as a lazily generated equation is listed only when nothing else is, so
+the failure always names a collision. Returns the number reported. -/
+def reportImportCollisions (modules : Array Name) : IO Nat := do
+  let scan ← scanAll modules
+  let names : NameSet := scan.collisions.foldl (fun s (name, _) => s.insert name) {}
+  let hasCollidingPrefix (name : Name) : Bool := Id.run do
+    let mut parent := name.getPrefix
+    while !parent.isAnonymous do
+      if names.contains parent then return true
+      parent := parent.getPrefix
+    return false
+  let roots := scan.collisions.filter fun (name, _) =>
+    scan.explicitNames.contains name || !hasCollidingPrefix name
+  let primary := roots.filter fun (name, _) =>
+    scan.explicitNames.contains name || !commonReservedName scan name
+  let reported := if primary.isEmpty then roots else primary
+  for (name, previous, mod) in reported do
+    IO.eprintln s!"duplicate-declarations: {name} is declared in both {previous} and {mod}"
+  if !reported.isEmpty then
+    IO.eprintln "Keep one canonical declaration and import its module from the other files."
+  return reported.size
+
 end DuplicateDeclarations
+
+namespace DocReferences
+
+/-- A deferred check site, described as in `lake lint --builtin-lint`. -/
+def describeSite : Doc.DeferredCheckSite → String
+  | .decl n => s!"the docstring of `{n}`"
+  | .moduleDoc i => s!"module docstring #{i + 1}"
+
+/-- The source line of a deferred check's docstring, when the import carries it. -/
+def siteLine? (mod : Name) : Doc.DeferredCheckSite → CoreM (Option Nat)
+  | .decl n => return (← findDeclarationRanges? n).map (·.range.pos.line)
+  | .moduleDoc i => do
+    let some snippets := getVersoModuleDoc? (← getEnv) mod | return none
+    return snippets[i]?.map (·.declarationRange.pos.line)
+
+/-- Run the deferred checks that LMLExplore's Verso docstrings recorded, such as references to
+declarations later in the same module. Lean elaborates a docstring before those declarations
+exist, so it records the reference instead of resolving it; `lake lint --builtin-lint` would
+resolve it later. This runs the same `Lean.Doc.DeferredCheck.run` on the environment the audit
+has already imported: no second import, and one pass over the recorded checks. Failures are
+rendered inside the callback, like every other imported name. -/
+def check (env : Environment) : IO UInt32 := do
+  let modules := env.allImportedModuleNames
+  let mut recorded := 0
+  for i in [:modules.size] do
+    if AxiomAudit.inAuditedLib modules[i]! then
+      recorded := recorded + (Doc.deferredCheckExt.getModuleEntries env i).size
+  let ctx : Core.Context := { fileName := "<doc-references>", fileMap := default }
+  let report : CoreM Nat := do
+    let failures ← Doc.DeferredCheck.run AxiomAudit.inAuditedLib
+    for (mod, c, msg) in failures do
+      let file := (System.mkFilePath (mod.components.map toString)).withExtension "lean"
+      let line := match ← siteLine? mod c.site with
+        | some l => s!":{l}"
+        | none => ""
+      let context := if c.sourceString.isEmpty then "" else s!" ({c.sourceString})"
+      IO.eprintln s!"{file}{line}: error: in {describeSite c.site}{context}: {← msg.toString}"
+    return failures.size
+  let (failed, _) ← report.toIO ctx { env }
+  if failed == 0 then
+    IO.println s!"doc-references: resolved {recorded} deferred docstring references in LMLExplore \
+      modules."
+    return 0
+  IO.eprintln s!"doc-references: {failed} of {recorded} deferred docstring references do not \
+    resolve. Fix the name, or declare it before the docstring and use an ordinary role."
+  return 1
+
+end DocReferences
 
 namespace ShadowAudit
 
@@ -280,7 +519,10 @@ Byte integrity alone does not establish proof correctness.
 
 `withImportModules` keeps mmap-backed names alive through both checks and frees the
 regions before returning an exit code. Render every imported name inside the callback.
-A failed ownership check stops the axiom scan.
+The ownership, axiom and docstring-reference checks all run and report, and the exit status
+fails if any fails.
+When the import itself fails on an incompatible duplicate, the metadata scan then reports every
+colliding declaration, not only the first; the axiom scan needs that environment, so it does not run.
 -/
 
 /-- Print a phase and write best-effort epoch timestamps to `AUDIT_PHASES_FILE`, if set. -/
@@ -296,7 +538,8 @@ def phase (name : String) : IO Unit := do
         file.putStr s!"{name}\t{timestamp.stdout.trimAscii}\n"
     catch _ => pure ()
 
-/-- Run ownership then axioms, or ownership alone with `--duplicates-only`.
+/-- Run ownership, axioms, then deferred docstring references (all always, failing if any fails),
+or ownership alone with `--duplicates-only`.
 The research-only `--shadow-inventory` prints the complete JSON module inventory and returns 0.
 `--shadow-snapshot` runs full ownership/axiom checks and emits JSON results per owner;
 `--shadow-incremental` does the same with the axiom scope from `AXIOMS_ONLY_MODULES`
@@ -312,13 +555,17 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "usage: audit-driver [--duplicates-only|--shadow-inventory|--shadow-snapshot|--shadow-incremental]"
     return 2
   try
-    phase "audit-import"
+    if args != ["--duplicates-only"] then phase "audit-import"
     initSearchPath (← findSysroot)
     let modules ← AxiomAudit.auditedModules
     if modules.size <= 1 then
       throw <| IO.userError "duplicate-declarations: no LMLExplore source modules found"
     let localModules := modules.foldl (fun s n => s.insert n) ({} : NameSet)
     let only ← AxiomAudit.scope
+    if args == ["--duplicates-only"] then
+      phase "audit-duplicates"
+      if ← DuplicateDeclarations.scanNames modules then return 0
+      phase "audit-import"
     unsafe withImportModules (modules.map fun m => { module := m }) {}
       (fun env => do
         if args == ["--shadow-inventory"] || args == ["--shadow-snapshot"] then
@@ -326,12 +573,24 @@ def main (args : List String) : IO UInt32 := do
         if args == ["--shadow-incremental"] then
           return ← ShadowAudit.snapshot env localModules false only
         phase "audit-duplicates"
-        let status ← DuplicateDeclarations.check env localModules
-        if status != 0 || args == ["--duplicates-only"] then return status
+        let ownership ← DuplicateDeclarations.check env localModules
+        if args == ["--duplicates-only"] then return ownership
+        -- The axiom scan is independent of ownership, so it runs and reports after a collision too.
         phase "audit-axioms"
         let (audited, messages, _) ← Prod.fst <$> Core.CoreM.toIO (AxiomAudit.auditResults only)
           { fileName := "<axioms>", fileMap := default } { env }
-        AxiomAudit.report only audited messages) (trustLevel := 1024)
+        let axioms ← AxiomAudit.report only audited messages
+        -- Docstring references are independent of both, so they run and report regardless.
+        phase "audit-doc-references"
+        let docs ← DocReferences.check env
+        return max (max ownership axioms) docs) (trustLevel := 1024)
   catch e =>
     IO.eprintln s!"audit-driver: {e}"
+    -- `Lean.throwAlreadyImported`. The scan only adds diagnostics; the status stays a failure.
+    if ((toString e).splitOn "environment already contains '").length > 1 then
+      try
+        discard <| DuplicateDeclarations.reportImportCollisions (← AxiomAudit.auditedModules)
+      catch scanError => IO.eprintln s!"audit-driver: {scanError}"
+    if args.isEmpty then
+      IO.eprintln "audit-driver: axioms were not checked: the LMLExplore modules could not be imported."
     return 1

@@ -25,11 +25,11 @@ active_dir = "LMLRoadmaps"
 completed_dir = "Completed"
 
 # Immutable tool versions, selected from each repository's main branch on 2026-10-30
-# (TauCetiReview on 2026-12-05).
+# (TauCetiReview on 2026-12-05, TauCetiTools on 2026-12-06).
 # Discover newer ones with: gh api repos/TauCetiProject/TauCetiTools/commits/main --jq .sha
 [tools.tools]
 repo = "TauCetiProject/TauCetiTools"
-ref = "68ca7893e90b82454ab58ba64dca753a05cd2720"
+ref = "2e0beb7b41f27ade7243bb320e0951471713e4b7"
 [tools.review]
 repo = "TauCetiProject/TauCetiReview"
 ref = "4a15fa65c66f114125f964c0f1c0d0ffdd3aec5a"

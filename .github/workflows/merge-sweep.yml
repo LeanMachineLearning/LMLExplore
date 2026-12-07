@@ -70,7 +70,7 @@ jobs:
     with:
       review_ref: 4a15fa65c66f114125f964c0f1c0d0ffdd3aec5a
       tools_repository: TauCetiProject/TauCetiTools
-      tools_ref: 68ca7893e90b82454ab58ba64dca753a05cd2720
+      tools_ref: 2e0beb7b41f27ade7243bb320e0951471713e4b7
       dry_run: ${{ inputs.dry-run || false }}
       focused: ${{ github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && !inputs.full-scan) }}
     secrets:
