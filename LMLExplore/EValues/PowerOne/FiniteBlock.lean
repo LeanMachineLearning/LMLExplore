@@ -793,13 +793,13 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero
     (measurable_pi_apply 0 hA) (fun P hP ↦ by have := hS₁ P hP; rw [hpi, hA₀ P hP]) hα
   exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [hpi])⟩
 
-/-- **Power one from centered scores.** Let `h m` be measurable bounded functions of `n m`
-observations with mean zero under `P ^ n m` for every `P` of a null `S₁` of probability measures.
-For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null, in the filtration
-`Filtration.piLT`, is finite almost surely under the i.i.d. law of every probability measure `Q`
-under which some `h m` has a nonzero mean. -/
-theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ → ℕ} {h : (m : ℕ) → (Fin (n m) → 𝓧) → ℝ}
+/-- **Power one from centered scores.** Let `h m`, for `m` in a countable type `ι`, be measurable
+bounded functions of `n m` observations with mean zero under `P ^ n m` for every `P` of a null `S₁`
+of probability measures. For every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null, in
+the filtration `Filtration.piLT`, is finite almost surely under the i.i.d. law of every probability
+measure `Q` under which some `h m` has a nonzero mean. -/
+theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero {ι : Type*} [Countable ι]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ι → ℕ} {h : (m : ι) → (Fin (n m) → 𝓧) → ℝ}
     (hh : ∀ m, Measurable (h m)) (hb : ∀ m, ∃ C, ∀ x, |h m x| ≤ C)
     (hnull : ∀ m, ∀ P ∈ S₁, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ P) = 0)
     {α : ℝ≥0∞} (hα : α ≠ 0) :
@@ -807,8 +807,8 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_integral_eq_zero
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         (∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0) →
           ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
-  -- the scores `h m` and `-h m`, indexed by `(m, b) : ℕ × Bool`
-  refine (exists_isLevelStoppingTime_ae_lt_top_of_scores (ι := ℕ × Bool)
+  -- the scores `h m` and `-h m`, indexed by `(m, b) : ι × Bool`
+  refine (exists_isLevelStoppingTime_ae_lt_top_of_scores (ι := ι × Bool)
     (𝒬 := {Q | ∃ m, ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) ≠ 0}) hS₁
     (n := fun i ↦ n i.1) (h := fun i x ↦ (if i.2 then 1 else -1) * h i.1 x)
     (fun i ↦ (hh i.1).const_mul _) (fun i ↦ ?_) (fun i P hP ↦ ?_) (fun Q _ hQ ↦ ?_) hα).imp

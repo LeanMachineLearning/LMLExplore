@@ -20,8 +20,6 @@ import TauCeti.MeasureTheory.Integral.Pi
 An integral against a product of two σ-finite measures indexed by `Fin 2` is an iterated
 integral. Against a product of finitely many σ-finite measures, the integral of a function of the
 images of the coordinates under maps to finite types is a sum over the masses of the fibres.
-Against copies of a measure `μ` indexed by a type with one element, the integral of a function of
-the coordinate is its integral under `μ`.
 
 Under a product of probability measures, the Bochner integral of a function of the coordinates
 selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
@@ -46,8 +44,6 @@ measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
 * `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
   of the coordinates selected by an embedding `e` has the integral it has under the product of the
   selected factors.
-* `MeasureTheory.integral_comp_eval_pi_unique`: `∫ x, f (x i) ∂Measure.pi (fun _ ↦ μ) = ∫ a, f a ∂μ`
-  for an index type with one element.
 * `MeasureTheory.exists_symmetric_integral_pi_eq`: a measurable function of finitely many
   coordinates bounded by `C` has a measurable symmetric version bounded by `C` with the same
   integral under every product of copies of one probability measure.
@@ -122,16 +118,6 @@ theorem integral_pi_comp_embedding {ι κ E : Type*} [Fintype ι] [Fintype κ]
     ∫ x, g (fun i ↦ x (e i)) ∂Measure.pi μ = ∫ x, g x ∂Measure.pi fun i ↦ μ (e i) := by
   have hmp := TauCeti.measurePreserving_pi_comp_embedding μ e
   rw [← hmp.map_eq, integral_map hmp.measurable.aemeasurable (hmp.map_eq ▸ hg)]
-
-/-- Under the product of copies of a measure `μ` indexed by a type with one element, the integral
-of a function of the coordinate `i` is its integral under `μ`. -/
-theorem integral_comp_eval_pi_unique {ι E : Type*} [Fintype ι] [Unique ι] [NormedAddCommGroup E]
-    [NormedSpace ℝ E] (μ : Measure α) (i : ι) (f : α → E) :
-    ∫ x, f (x i) ∂Measure.pi (fun _ : ι ↦ μ) = ∫ a, f a ∂μ := by
-  -- `MeasurableEquiv.funUnique ι α` evaluates at the only index; `ι` has one `Fintype` structure
-  obtain rfl : i = default := Subsingleton.elim _ _
-  obtain rfl : ‹Fintype ι› = Unique.fintype := Subsingleton.elim _ _
-  exact (measurePreserving_funUnique μ ι).integral_comp' f
 
 /-- **The symmetrization of a kernel.** A measurable function `h` of finitely many coordinates
 bounded by `C` has a symmetric measurable version bounded by `C`, its average

@@ -91,7 +91,8 @@ theorem exists_isLevelStoppingTime_singleton_ae_lt_top_of_ne
   have hmean (μ : Measure 𝓧) [IsProbabilityMeasure μ] (j : ℕ) :
       ∫ x : Fin 1 → 𝓧, ((A j).indicator 1 - fun _ ↦ P₀.real (A j) : 𝓧 → ℝ) (x 0)
         ∂Measure.pi (fun _ ↦ μ) = μ.real (A j) - P₀.real (A j) := by
-    rw [integral_comp_eval_pi_unique, integral_sub' _ (integrable_const _),
+    rw [integral_comp_eval (((measurable_one.indicator (hA j)).sub
+        measurable_const).aestronglyMeasurable), integral_sub' _ (integrable_const _),
       integral_indicator_one (hA j)]
     · simp
     · exact (integrable_const (1 : ℝ)).indicator (hA j)
@@ -128,7 +129,9 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_map_fst_ne_map_snd
       ∫ z : Fin 1 → 𝓧 × 𝓧, ((Prod.fst ⁻¹' A j).indicator 1 - (Prod.snd ⁻¹' A j).indicator 1 :
           𝓧 × 𝓧 → ℝ) (z 0) ∂Measure.pi (fun _ ↦ R) =
         (R.map Prod.fst).real (A j) - (R.map Prod.snd).real (A j) := by
-    rw [integral_comp_eval_pi_unique, integral_sub' _ _, integral_indicator_one (h₁ j),
+    rw [integral_comp_eval (((measurable_one.indicator (h₁ j)).sub
+        (measurable_one.indicator (h₂ j))).aestronglyMeasurable), integral_sub' _ _,
+      integral_indicator_one (h₁ j),
       integral_indicator_one (h₂ j), map_measureReal_apply measurable_fst (hA j),
       map_measureReal_apply measurable_snd (hA j)]
     · exact (integrable_const (1 : ℝ)).indicator (h₁ j)
@@ -187,10 +190,9 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_ne_map_fst_prod_map_snd
     (S₁ := {R | ∃ (P : Measure 𝓧) (Q : Measure 𝓨), IsProbabilityMeasure P ∧
       IsProbabilityMeasure Q ∧ R = P.prod Q})
     (by rintro _ ⟨P, Q, _, _, rfl⟩; infer_instance) (n := fun _ ↦ 2)
-    (h := fun m z ↦ ((Prod.fst ⁻¹' A m.unpair.1).indicator (1 : 𝓧 × 𝓨 → ℝ) (z 0) -
-        (Prod.fst ⁻¹' A m.unpair.1).indicator 1 (z 1)) *
-      ((Prod.snd ⁻¹' B m.unpair.2).indicator 1 (z 0) -
-        (Prod.snd ⁻¹' B m.unpair.2).indicator 1 (z 1)))
+    (h := fun m : ℕ × ℕ ↦ fun z ↦ ((Prod.fst ⁻¹' A m.1).indicator (1 : 𝓧 × 𝓨 → ℝ) (z 0) -
+        (Prod.fst ⁻¹' A m.1).indicator 1 (z 1)) *
+      ((Prod.snd ⁻¹' B m.2).indicator 1 (z 0) - (Prod.snd ⁻¹' B m.2).indicator 1 (z 1)))
     (fun m ↦ by fun_prop (disch := measurability))
     (fun m ↦ ⟨1, fun z ↦ by
       rw [abs_mul]
@@ -208,8 +210,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_ne_map_fst_prod_map_snd
     (generateFrom_eq_prod hAgen.symm hBgen.symm ⟨fun _ ↦ univ, fun _ ↦ hAuniv, iUnion_const _⟩
       ⟨fun _ ↦ univ, fun _ ↦ hBuniv, iUnion_const _⟩).symm (hApi.prod hBpi) ?_ (by simp))
   rintro _ ⟨_, ⟨j, rfl⟩, _, ⟨k, rfl⟩, rfl⟩
-  have hjk := h (Nat.pair j k)
-  simp only [Nat.unpair_pair] at hjk
+  have hjk := h (j, k)
   rw [integral_indicator_sub_mul_indicator_sub_pi_fin_two R (hA j) (hB k), mul_eq_zero,
     sub_eq_zero] at hjk
   rw [← measureReal_eq_measureReal_iff, measureReal_prod_prod]
