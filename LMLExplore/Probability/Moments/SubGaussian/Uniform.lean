@@ -108,10 +108,7 @@ theorem one_sub_le_measureReal_forall_abs_sum_div_sub_integral_le (h_indep : iIn
     rwa [Set.mem_ofPred_eq, not_lt] at hω'
   -- the means of `V` and `W` differ by at most `ε`
   have h_int : |∫ y, V y ∂ν - ∫ y, W y ∂ν| ≤ ε := by
-    have hW_int : Integrable W ν :=
-      .of_bound (hNm W hWN).aestronglyMeasurable (max |l| |u|) <| by
-        filter_upwards [hNb W hWN] with y hy
-        exact (Real.norm_eq_abs _).trans_le (abs_le_max_abs_abs hy.1 hy.2)
+    have hW_int : Integrable W ν := .of_mem_Icc l u (hNm W hWN).aemeasurable (hNb W hWN)
     have hVW_int : Integrable (V - W) ν :=
       .of_bound ((h𝒱 V hV).sub (hNm W hWN).aemeasurable).aestronglyMeasurable ε
         (.of_forall fun y ↦ (Real.norm_eq_abs _).trans_le (hVW y))
