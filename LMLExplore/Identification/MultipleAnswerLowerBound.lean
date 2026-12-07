@@ -56,6 +56,13 @@ the relative entropies to the alternatives in the support of `q`.
   supported distribution `q` on the alternatives to `i`, the probability of stopping by `T` with the
   answer `i` is at most `e^γ δ` plus the probability that the weighted log-likelihood ratio exceeds
   `γ` before `T` [DK19, Proposition 18, Lemma 19].
+* `IdentTask.klDiv_ne_top_of_sum_lt`, `IdentTask.sum_sum_mul_llr_le_add`: if
+  `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` on every arm, the models of the support of `q` are at finite
+  divergence from `θ`, and the weighted log-likelihood ratio after `n` rounds is at most `d n` plus
+  centred sums.
+* `IdentTask.eventually_measure_exists_le_lt_sum_sum_mul_llr_le`: then, uniformly over the
+  algorithms, the weighted log-likelihood ratio exceeds `(d + ε) T` before `T` with probability
+  tending to `0`.
 * `IdentTask.IsDeltaCorrect.histOutputMeasure_le_add_sum`: the probability of stopping by `T` is at
   most `δ` plus the sum of these probabilities over the correct answers.
 * `IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite`: **the lower bound with
@@ -224,7 +231,7 @@ theorem IsDeltaCorrect.histOutputMeasure_le_add_sum (hA : task.IsDeltaCorrect A 
 omit [Fintype α] [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
 /-- If a finitely supported distribution `q` of models has `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` on
 the arm `a`, every model of its support is at finite divergence from `θ` on the arm `a`. -/
-private lemma klDiv_ne_top_of_sum_lt {q : StdSimplex ℝ Θ} {a : α} {d : ℝ≥0}
+lemma klDiv_ne_top_of_sum_lt {q : StdSimplex ℝ Θ} {a : α} {d : ℝ≥0}
     (hqd : ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
       klDiv (task.ν θ a) (task.ν θ' a) < d) {θ' : Θ} (hθ' : θ' ∈ q.weights.support) :
     klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞ := by
@@ -257,6 +264,65 @@ private lemma integral_sum_mul_llr_le_of_sum_lt {q : StdSimplex ℝ Θ} {a : α}
   rw [h_eq]
   exact ENNReal.toReal_le_coe_of_le_coe hqd.le
 
+omit [Fintype α] [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
+/-- If a finitely supported distribution `q` of models has `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` on
+every arm `a`, then along every sequence of arms `x` and observations `y`, the weighted
+log-likelihood ratio `∑_{t < n} E_{λ ∼ q}[log (dν_{x_t}(θ) / dν_{x_t}(λ))(y_t)]` is at most `d n`
+plus the sum of the deviations of its terms from their means under `ν_{x_t}(θ)`. -/
+lemma sum_sum_mul_llr_le_add {q : StdSimplex ℝ Θ} {d : ℝ≥0}
+    (hqd : ∀ a, ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
+      klDiv (task.ν θ a) (task.ν θ' a) < d) (x : ℕ → α) (y : ℕ → 𝓨) (n : ℕ) :
+    ∑ t ∈ range n, ∑ θ' ∈ q.weights.support, q.weights θ' *
+        llr (task.ν θ (x t)) (task.ν θ' (x t)) (y t) ≤
+      d * n + ∑ t ∈ range n, (∑ θ' ∈ q.weights.support, q.weights θ' *
+          llr (task.ν θ (x t)) (task.ν θ' (x t)) (y t) -
+        ∫ y', ∑ θ' ∈ q.weights.support, q.weights θ' *
+          llr (task.ν θ (x t)) (task.ν θ' (x t)) y' ∂task.ν θ (x t)) := by
+  have hm : ∑ t ∈ range n, ∫ y', ∑ θ' ∈ q.weights.support, q.weights θ' *
+      llr (task.ν θ (x t)) (task.ν θ' (x t)) y' ∂task.ν θ (x t) ≤ d * n :=
+    calc _ ≤ ∑ t ∈ range n, (d : ℝ) :=
+          Finset.sum_le_sum fun t _ ↦ integral_sum_mul_llr_le_of_sum_lt (hqd (x t))
+    _ = d * n := by rw [sum_const, card_range, nsmul_eq_mul, mul_comm]
+  rw [Finset.sum_sub_distrib]
+  linarith
+
+omit [Fintype α] [MeasurableSingletonClass ℐ] in
+/-- **The log-likelihood ratio towards a mixture grows at most linearly.** If a finitely supported
+distribution `q` of models has `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` on every arm `a`, then for every
+`ε > 0` and `η > 0`, for all large enough horizons `T`, along every run of every algorithm against
+the bandit of `θ`, the probability that the weighted log-likelihood ratio
+`∑_{t < n} E_{λ ∼ q}[log (dν_{A_t}(θ) / dν_{A_t}(λ))(Y_t)]` exceeds `(d + ε) T` for some `n ≤ T` is
+at most `η`. -/
+theorem eventually_measure_exists_le_lt_sum_sum_mul_llr_le [Finite α] {q : StdSimplex ℝ Θ}
+    {d : ℝ≥0}
+    (hqd : ∀ a, ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
+      klDiv (task.ν θ a) (task.ν θ' a) < d) {ε η : ℝ} (hε : 0 < ε) (hη : 0 < η) :
+    ∀ᶠ T : ℕ in atTop, ∀ {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω}
+      [IsProbabilityMeasure P] {alg : Algorithm Unit α 𝓨} {O : ℕ → Ω → Unit} {X : ℕ → Ω → α}
+      {Y : ℕ → Ω → 𝓨}, IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P →
+        P {ω | ∃ n ≤ T, (d + ε) * T < ∑ t ∈ range n, ∑ θ' ∈ q.weights.support,
+          q.weights θ' * llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω)} ≤
+          ENNReal.ofReal η := by
+  -- the weighted log-likelihood ratio of an observation
+  set z : α → 𝓨 → ℝ := fun a y ↦ ∑ θ' ∈ q.weights.support, q.weights θ' *
+    llr (task.ν θ a) (task.ν θ' a) y with hz
+  have hzm : Measurable (Function.uncurry z) :=
+    measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights
+  have hzint (a : α) : Integrable (z a) (task.ν θ a) :=
+    integrable_finsetSum _ fun θ' hθ' ↦
+      ((klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).2).const_mul _
+  -- the weak law bounds the deviations of `z` from its means
+  filter_upwards [eventually_measure_exists_le_mul_lt_sum_sub_integral_le hzm hzint hε hη]
+    with T hT
+  intro Ω _ P _ alg O X Y h
+  refine le_trans (measure_mono ?_) (hT h)
+  rintro ω ⟨n, hnT, hn⟩
+  refine ⟨n, hnT, ?_⟩
+  have hle := sum_sum_mul_llr_le_add hqd (fun t ↦ X t ω) (fun t ↦ Y t ω) n
+  have hnT' : (d : ℝ) * n ≤ d * T := by gcongr
+  simp only [hz]
+  linarith
+
 /-- At a correct answer `i` of `θ` and for `d > D(θ)`, the probability that the `δ`-correct
 algorithm `A δ` stops after at most `⌈c log (1 / δ)⌉` rounds with the answer `i` tends to `0` as
 `δ → 0`, whenever `c d < 1`. -/
@@ -275,15 +341,6 @@ private lemma eventually_histOutputMeasure_le_of_mem_correct [Nonempty α]
   simp only [Finsupp.sum] at hqd
   have hac (θ' : Θ) (hθ' : θ' ∈ q.weights.support) (a : α) : task.ν θ a ≪ task.ν θ' a :=
     (klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).1
-  -- the weighted log-likelihood ratio of an observation, and its means
-  set z : α → 𝓨 → ℝ := fun a y ↦ ∑ θ' ∈ q.weights.support, q.weights θ' *
-    llr (task.ν θ a) (task.ν θ' a) y with hz
-  have hzm : Measurable (Function.uncurry z) :=
-    measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights
-  have hzint (a : α) : Integrable (z a) (task.ν θ a) :=
-    integrable_finsetSum _ fun θ' hθ' ↦
-      ((klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).2).const_mul _
-  have hzd (a : α) : ∫ y, z a y ∂task.ν θ a ≤ d := integral_sum_mul_llr_le_of_sum_lt (hqd a)
   -- the horizon `T δ = ⌈c log (1 / δ)⌉` tends to `∞`
   have hL := Real.tendsto_log_one_div_nhdsGT_zero
   have hT : Tendsto (fun δ : ℝ ↦ ⌈c * Real.log (1 / δ)⌉₊) (𝓝[>] 0) atTop :=
@@ -293,7 +350,7 @@ private lemma eventually_histOutputMeasure_le_of_mem_correct [Nonempty α]
       Real.exp (-((1 - c * (d + ε)) * Real.log (1 / δ)))) (𝓝[>] 0) (𝓝 0) := by
     simpa using (Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp
       (hL.const_mul_atTop (by linarith)))).const_mul (Real.exp (d + ε))
-  filter_upwards [hT.eventually (eventually_measure_exists_le_mul_lt_sum_sub_integral_le hzm hzint
+  filter_upwards [hT.eventually (eventually_measure_exists_le_lt_sum_sum_mul_llr_le hqd
     hε (half_pos hη)), h_exp.eventually (gt_mem_nhds (half_pos hη)),
     Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with δ hwl hδe hδ hAδ
   set T := ⌈c * Real.log (1 / δ)⌉₊ with hT_def
@@ -318,17 +375,7 @@ private lemma eventually_histOutputMeasure_le_of_mem_correct [Nonempty α]
           congr 1
           ring
   · -- the deviation of the log-likelihood ratio, controlled by the weak law
-    refine le_trans (measure_mono ?_)
-      (hwl (IT.isAlgEnvSeq_trajMeasure (A δ).alg (Environment.bandit (task.ν θ))))
-    rintro ω ⟨n, hnT, hn⟩
-    refine ⟨n, hnT, ?_⟩
-    have hm : ∑ t ∈ range n, ∫ y, z (IT.action t ω) y ∂task.ν θ (IT.action t ω) ≤ d * T :=
-      calc _ ≤ ∑ t ∈ range n, (d : ℝ) := Finset.sum_le_sum fun t _ ↦ hzd _
-      _ = d * n := by rw [sum_const, card_range, nsmul_eq_mul, mul_comm]
-      _ ≤ d * T := by gcongr
-    rw [Finset.sum_sub_distrib]
-    simp only [hz] at hm ⊢
-    linarith
+    exact hwl (IT.isAlgEnvSeq_trajMeasure (A δ).alg (Environment.bandit (task.ν θ)))
 
 omit [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
 /-- For `0 < c < T*(θ)`, there are `d > D(θ)` and `ε > 0` with `c (d + ε) < 1`. -/
