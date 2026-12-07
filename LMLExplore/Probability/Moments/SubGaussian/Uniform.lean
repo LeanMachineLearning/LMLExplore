@@ -83,22 +83,17 @@ theorem one_sub_le_measureReal_forall_abs_sum_div_sub_integral_le (h_indep : iIn
   -- the bad event of a function of the cover, of probability at most `δ / #N` by Hoeffding's
   -- inequality
   set bad : N → Set Ω := fun W ↦
-    {ω | r < |(∑ i ∈ s, (((W : β → ℝ) ∘ Y i) ω - μ[(W : β → ℝ) ∘ Y i])) / #s|}
+    {ω | r < |(∑ i ∈ s, (W : β → ℝ) (Y i ω)) / #s - ∫ y, (W : β → ℝ) y ∂ν|}
   have h_bad (W : N) : μ.real (bad W) ≤ δ / Fintype.card N := by
     rw [Fintype.card_coe]
     have hNpos : (0 : ℝ) < #N := by exact_mod_cast card_pos.2 ⟨(W : β → ℝ), W.property⟩
-    have h := (h_indep.comp (fun _ ↦ (W : β → ℝ)) fun _ ↦ hNm W W.property)
-      |>.measureReal_lt_abs_sum_sub_integral_div_le (s := s)
-        (fun i hi ↦ (hNm W W.property).comp_aemeasurable (hY i hi).aemeasurable)
-        (fun i hi ↦ ae_of_ae_map (hY i hi).aemeasurable ((hY i hi).map_eq ▸ hNb W W.property))
-        hs (div_pos hδ hNpos)
+    have h := h_indep.measureReal_lt_abs_sum_div_sub_integral_le hY (hNm W W.property)
+      (hNb W W.property) hs (div_pos hδ hNpos)
     rwa [div_div_eq_mul_div] at h
   refine (LMLExplore.one_sub_le_measureReal_compl_iUnion hδ.le h_bad).trans (measureReal_mono ?_)
   -- outside the bad events, compare each `V ∈ 𝒱` with a function `W` of the cover within `ε`
   intro ω hω V hV
   obtain ⟨W, hWN, hVW⟩ := hN V hV
-  have hW_mean (i : ι) (hi : i ∈ s) : μ[W ∘ Y i] = ∫ y, W y ∂ν :=
-    (hY i hi).integral_comp (hNm W hWN).aestronglyMeasurable
   -- the empirical means of `V` and `W` differ by at most `ε`
   have h_emp : |(∑ i ∈ s, V (Y i ω)) / #s - (∑ i ∈ s, W (Y i ω)) / #s| ≤ ε := by
     rw [← sub_div, ← sum_sub_distrib, abs_div, abs_of_pos hn, div_le_iff₀ hn]
@@ -110,10 +105,7 @@ theorem one_sub_le_measureReal_forall_abs_sum_div_sub_integral_le (h_indep : iIn
   have h_dev : |(∑ i ∈ s, W (Y i ω)) / #s - ∫ y, W y ∂ν| ≤ r := by
     have hω' : ω ∉ bad ⟨W, hWN⟩ := by
       simpa using fun h ↦ hω (Set.mem_iUnion.2 ⟨⟨W, hWN⟩, h⟩)
-    rw [Set.mem_ofPred_eq, not_lt, sum_congr rfl fun i hi ↦ by rw [hW_mean i hi]] at hω'
-    convert hω' using 2
-    simp only [Function.comp_apply, sum_sub_distrib, sum_const, nsmul_eq_mul]
-    field_simp
+    rwa [Set.mem_ofPred_eq, not_lt] at hω'
   -- the means of `V` and `W` differ by at most `ε`
   have h_int : |∫ y, V y ∂ν - ∫ y, W y ∂ν| ≤ ε := by
     have hW_int : Integrable W ν :=
@@ -147,8 +139,6 @@ theorem one_sub_le_measureReal_forall_abs_sum_div_sub_integral_le_of_coveringNum
   have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
   rcases 𝒱.eq_empty_or_nonempty with rfl | ⟨V₀, hV₀⟩
   · simp [hδ.le]
-  rcases le_or_gt 1 δ with hδ1 | hδ1
-  · exact (sub_nonpos.2 hδ1).trans measureReal_nonneg
   -- a minimal `ε`-cover `C ⊆ 𝒱`, of at most `K` elements, and the set `N` of their values
   obtain ⟨C, hC𝒱, hC_fin, hC, hC_card⟩ :=
     Metric.exists_set_encard_eq_coveringNumber (hK.trans_lt (ENat.natCast_lt_top K)).ne

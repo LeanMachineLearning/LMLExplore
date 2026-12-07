@@ -474,36 +474,22 @@ theorem le_streamMeasure_forall_abs_integral_sub_integral_empiricalKernel_le [Fi
     1 - δ ≤ (streamMeasure ν).real {ω | ∀ a,
       |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)| ≤
         (u - l) * √(log (2 * Fintype.card α / δ) / (2 * N))} := by
-  rcases le_or_gt 1 δ with hδ1 | hδ1
-  · exact (sub_nonpos.2 hδ1).trans measureReal_nonneg
   set r := (u - l) * √(log (2 * Fintype.card α / δ) / (2 * N))
   -- the bad event of a key has probability at most `δ / card α`
   set bad : α → Set (ℕ → α → β) :=
     fun a ↦ {ω | r < |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|}
   have h_bad (a : α) : (streamMeasure ν).real (bad a) ≤ δ / Fintype.card α := by
     have hα : (0 : ℝ) < Fintype.card α := by exact_mod_cast Fintype.card_pos_iff.2 ⟨a⟩
-    have hN : (0 : ℝ) < N := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne N)
     -- Hoeffding's inequality for the samples `f (ω i a)`, `i < N`, at the level `δ / card α`
-    have h_law (i : ℕ) := hasLaw_eval_eval_streamMeasure ν i a
-    have h := ((iIndepFun_eval_streamMeasure'' ν a).comp (fun _ ↦ f) fun _ ↦ hf)
-      |>.measureReal_lt_abs_sum_sub_integral_div_le (s := range N)
-        (fun i _ ↦ hf.comp_aemeasurable (h_law i).aemeasurable)
-        (fun i _ ↦ ae_of_ae_map (h_law i).aemeasurable ((h_law i).map_eq ▸ hfb a))
-        (nonempty_range_iff.2 (NeZero.ne N)) (div_pos hδ hα)
+    have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_lt_abs_sum_div_sub_integral_le
+      (s := range N) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a) hf (hfb a)
+      (nonempty_range_iff.2 (NeZero.ne N)) (div_pos hδ hα)
     rw [div_div_eq_mul_div, card_range] at h
     refine (measureReal_mono fun ω hω ↦ ?_).trans h
-    -- the centered mean of the samples is minus the deviation of the empirical mean
-    have h_sum : (∑ i ∈ range N, ((f ∘ fun ω ↦ ω i a) ω -
-        ∫ ω, (f ∘ fun ω ↦ ω i a) ω ∂(streamMeasure ν))) / N =
-        -(∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)) := by
-      simp_rw [(h_law _).integral_comp hf.aestronglyMeasurable,
-        integral_empiricalKernel N ω a hf.stronglyMeasurable]
-      simp only [Function.comp_apply, sum_sub_distrib, sum_const, card_range, nsmul_eq_mul,
-        smul_eq_mul]
-      field_simp
-      ring
-    rw [Set.mem_ofPred_eq] at hω ⊢
-    rwa [h_sum, abs_neg]
+    -- the empirical mean of the samples is the mean of `f` under the empirical kernel
+    rw [Set.mem_ofPred_eq, abs_sub_comm, integral_empiricalKernel N ω a hf.stronglyMeasurable,
+      smul_eq_mul, inv_mul_eq_div] at hω
+    exact hω
   -- a union bound over the keys
   have h_eq : {ω | ∀ a, |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)| ≤ r} =
       (⋃ a, bad a)ᶜ := by

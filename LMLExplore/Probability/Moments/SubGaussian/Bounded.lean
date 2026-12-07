@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.SubGaussian
 
 /-!
@@ -22,8 +23,10 @@ and to their negatives, gives its two-sided form: for independent `c i`-sub-Gaus
 Hoeffding's lemma, it gives the two-sided Hoeffding inequality for bounded variables: for
 independent variables `X i ∈ [l i, u i]`, `i ∈ s`, and `t ≥ 0`,
 `P(t ≤ |∑ i ∈ s, (X i - E[X i])|) ≤ 2 exp (-2 t² / ∑ i ∈ s, (u i - l i)²)`. At a confidence level
-`c > 0`, for variables in a common interval `[l, u]` and `s` nonempty, the mean of the centered
-variables exceeds `(u - l) √(log (2 / c) / (2 #s))` in absolute value with probability at most `c`.
+`c > 0`, for variables in a common interval `[l, u]`, the mean of the centered variables exceeds
+`(u - l) √(log (2 / c) / (2 #s))` in absolute value with probability at most `c`. For variables
+`f (Y i)` with the `Y i` of a common law `ν` and `s` nonempty, it bounds the deviation of the
+empirical mean `(∑ i ∈ s, f (Y i)) / #s` from `∫ f dν`.
 
 ## Main statements
 
@@ -37,6 +40,8 @@ variables exceeds `(u - l) √(log (2 / c) / (2 #s))` in absolute value with pro
   independent bounded variables.
 * `ProbabilityTheory.iIndepFun.measureReal_lt_abs_sum_sub_integral_div_le`: the two-sided
   Hoeffding inequality for independent variables in `[l, u]`, at a confidence level.
+* `ProbabilityTheory.iIndepFun.measureReal_lt_abs_sum_div_sub_integral_le`: the same inequality
+  for the empirical mean of a bounded function of independent, identically distributed samples.
 -/
 
 public section
@@ -139,19 +144,21 @@ variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {X : ι �
   {l u c : ℝ}
 
 /-- **Hoeffding's inequality at a confidence level**: if the `X i` are independent, the `X i`,
-`i ∈ s`, have values in `[l, u]` and `s` is nonempty, then for `c > 0` the mean
+`i ∈ s`, have values in `[l, u]`, then for `c > 0` the mean
 `(∑ i ∈ s, (X i - E[X i])) / #s` of their centered values exceeds
 `(u - l) √(log (2 / c) / (2 #s))` in absolute value with probability at most `c`. -/
 theorem measureReal_lt_abs_sum_sub_integral_div_le (h_indep : iIndepFun X μ)
     (hXm : ∀ i ∈ s, AEMeasurable (X i) μ) (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc l u)
-    (hs : s.Nonempty) (hc : 0 < c) :
+    (hc : 0 < c) :
     μ.real {ω | (u - l) * √(log (2 / c) / (2 * #s)) <
       |(∑ i ∈ s, (X i ω - μ[X i])) / #s|} ≤ c := by
   have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
   rcases le_or_gt 1 c with hc1 | hc1
   · exact measureReal_le_one.trans hc1
-  have hn : (0 : ℝ) < #s := by exact_mod_cast hs.card_pos
-  obtain ⟨j, hj⟩ := hs
+  -- for `s = ∅`, the event is `0 < 0`
+  rcases s.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
+  · simp [hc.le]
+  have hn : (0 : ℝ) < #s := by exact_mod_cast card_pos.2 ⟨j, hj⟩
   have hlu : l ≤ u := by
     obtain ⟨ω, hω⟩ := (hX j hj).exists
     exact hω.1.trans hω.2
@@ -193,5 +200,31 @@ theorem measureReal_lt_abs_sum_sub_integral_div_le (h_indep : iIndepFun X μ)
       simp [h_sum]
     rw [measureReal_def, h_null, ENNReal.toReal_zero]
     exact hc.le
+
+/-- **Hoeffding's inequality at a confidence level, for identically distributed samples**: if the
+`Y i` are independent, the `Y i`, `i ∈ s`, have law `ν`, `s` is nonempty and `f` is a measurable
+function with values in `[l, u]` `ν`-almost everywhere, then for `c > 0` the empirical mean
+`(∑ i ∈ s, f (Y i)) / #s` deviates from `∫ f dν` by more than `(u - l) √(log (2 / c) / (2 #s))`
+with probability at most `c`. -/
+theorem measureReal_lt_abs_sum_div_sub_integral_le {β : Type*} {mβ : MeasurableSpace β}
+    {ν : Measure β} {Y : ι → Ω → β} (h_indep : iIndepFun Y μ) (hY : ∀ i ∈ s, HasLaw (Y i) ν μ)
+    {f : β → ℝ} (hf : Measurable f) (hfb : ∀ᵐ y ∂ν, f y ∈ Set.Icc l u) (hs : s.Nonempty)
+    (hc : 0 < c) :
+    μ.real {ω | (u - l) * √(log (2 / c) / (2 * #s)) <
+      |(∑ i ∈ s, f (Y i ω)) / #s - ∫ y, f y ∂ν|} ≤ c := by
+  have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
+  have hn : (#s : ℝ) ≠ 0 := by exact_mod_cast hs.card_pos.ne'
+  have h := (h_indep.comp (fun _ ↦ f) fun _ ↦ hf).measureReal_lt_abs_sum_sub_integral_div_le
+    (fun i hi ↦ hf.comp_aemeasurable (hY i hi).aemeasurable)
+    (fun i hi ↦ ae_of_ae_map (hY i hi).aemeasurable (by rwa [(hY i hi).map_eq])) hc
+  refine (measureReal_mono fun ω hω ↦ ?_).trans h
+  -- the mean of the centered samples is the deviation of the empirical mean
+  have h_sum : (∑ i ∈ s, ((f ∘ Y i) ω - μ[f ∘ Y i])) / #s =
+      (∑ i ∈ s, f (Y i ω)) / #s - ∫ y, f y ∂ν := by
+    rw [sum_congr rfl fun i hi ↦ by rw [(hY i hi).integral_comp hf.aestronglyMeasurable]]
+    simp only [Function.comp_apply, sum_sub_distrib, sum_const, nsmul_eq_mul]
+    field_simp
+  rw [Set.mem_ofPred_eq] at hω ⊢
+  rwa [h_sum]
 
 end ProbabilityTheory.iIndepFun

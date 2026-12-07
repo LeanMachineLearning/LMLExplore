@@ -127,7 +127,7 @@ private lemma measureReal_inter_sqrt_lt_abs_sum_sub_integral_le [Finite ι]
   have h' : μ[|E].real {ω | √(#S * (u - l) ^ 2 * L / 2) <
       |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} ≤ 2 * exp (-L) := by
     -- Hoeffding's inequality under `μ[|E]` at the level `2 exp (-L)`
-    have h := h_indepY.measureReal_lt_abs_sum_sub_integral_div_le (fun i _ ↦ hYm i) hX hS
+    have h := h_indepY.measureReal_lt_abs_sum_sub_integral_div_le (fun i _ ↦ hYm i) hX
       (c := 2 * exp (-L)) (by positivity)
     rw [div_mul_cancel_left₀ two_ne_zero, ← Real.exp_neg, neg_neg, Real.log_exp] at h
     refine (measureReal_mono fun ω hω ↦ ?_).trans h
