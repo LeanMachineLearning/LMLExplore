@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.Analysis.Convex.Bregman.Basic
 public import LMLExplore.Analysis.Convex.NegEntropy
-public import LMLExplore.Analysis.Normed.Lp.PiLp
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.OnlineLearning.MirrorDescent.Basic
 public import LMLExplore.OnlineLearning.Regret
@@ -93,12 +92,9 @@ theorem mirrorDescent_dynRegret_le_bregDiv_div (hK : Convex ℝ K) (hη : 0 < η
   -- the one-step inequality of round `t` against `u t`
   have h_step (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤
       (y t (a t - a (t + 1)) - bregDiv F (a (t + 1)) (a t) (F' t) / η) +
-        (bregDiv F (u t) (a t) (F' t) - bregDiv F (u t) (a (t + 1)) (F' (t + 1))) / η := by
-    have ht' := mem_range.mp ht
-    have h_one := (ha t ht').apply_sub_le hK hη (hF' t ht') (hu t ht')
-    rw [sub_div, sub_div] at h_one
-    rw [sub_div]
-    linarith
+        (bregDiv F (u t) (a t) (F' t) - bregDiv F (u t) (a (t + 1)) (F' (t + 1))) / η :=
+    (ha t (mem_range.mp ht)).apply_sub_le_sub_bregDiv_div_add hK hη (hF' t (mem_range.mp ht))
+      (hu t (mem_range.mp ht))
   refine (sum_le_sum h_step).trans_eq ?_
   rw [sum_add_distrib, ← sum_div, sum_bregDiv_sub_bregDiv_succ, add_comm]
 
@@ -169,11 +165,14 @@ theorem mirrorDescent_negEntropy_dynRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 :
   set K := ofLp ⁻¹' truncatedSimplex α (γ / k) with hK_def
   set F' : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ :=
     fun t ↦ ∑ i, log (a t i) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) i with hF'_def
+  -- Step 1: the truncated simplex is convex, and the negative entropy is `1`-strongly convex
+  -- on it
   have hK : Convex ℝ K :=
     (convex_truncatedSimplex α _).linear_preimage (WithLp.linearEquiv 1 ℝ (α → ℝ)).toLinearMap
   have hF : StrongConvexOn K 1 fun x ↦ negEntropy (ofLp x) := strongConvexOn_negEntropy.subset
     (Set.preimage_mono (truncatedSimplex_subset_simplex α _)) hK
-  -- the plays stay in the truncated simplex, where their entries lie in `[γ / k, 1]`
+  -- Step 2: the plays stay in the truncated simplex, where the potential has derivatives that
+  -- differ by at most `log (k / γ)` in dual norm
   have ha0_eq : ofLp (a 0) = fun _ ↦ k⁻¹ := funext fun i ↦ by simpa using ha0 i
   have ha0K : a 0 ∈ K := by
     rw [hK_def, Set.mem_preimage, ha0_eq]
@@ -181,30 +180,15 @@ theorem mirrorDescent_negEntropy_dynRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 :
     rw [div_eq_mul_inv]
     exact mul_le_of_le_one_left (by positivity) hγ1
   have h_mem := mem_of_isMirrorDescentStep ha0K ha
-  have h_low (t : ℕ) (ht : t ≤ n) (i : α) : γ / k ≤ a t i :=
-    (mem_truncatedSimplex_iff.mp (h_mem t ht)).2 i
-  have h_le_one (t : ℕ) (ht : t ≤ n) (i : α) : a t i ≤ 1 :=
-    (simplex_subset_Icc (mem_truncatedSimplex_iff.mp (h_mem t ht)).1).2 i
   have hF' (t : ℕ) (ht : t ≤ n) :
       HasFDerivWithinAt (fun x ↦ negEntropy (ofLp x)) (F' t) K (a t) :=
-    (hasFDerivAt_negEntropy fun i ↦ (hγk.trans_le (h_low t ht i)).ne').hasFDerivWithinAt
-  -- the derivatives at the plays differ by at most `log (k / γ)` in dual norm
-  have h_log (x z : ℝ) (hx : γ / k ≤ x) (hx1 : x ≤ 1) (hz : γ / k ≤ z) :
-      log x - log z ≤ log (k / γ) := by
-    refine log_sub_log_le_log_of_le_mul (hγk.trans_le hx) (by positivity) (hx1.trans ?_)
-    calc (1 : ℝ) = k / γ * (γ / k) := by field_simp
-      _ ≤ k / γ * z := by gcongr
+    (hasFDerivAt_negEntropy fun i ↦
+      (hγk.trans_le ((mem_truncatedSimplex_iff.mp (h_mem t ht)).2 i)).ne').hasFDerivWithinAt
   have hQ (t : ℕ) (ht : t < n) : ‖F' t - F' 0‖ ≤ log (k / γ) := by
-    have h_sub : F' t - F' 0 =
-        ∑ i, (log (a t i) - log (a 0 i)) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) i := by
-      simp only [hF'_def, ← sum_sub_distrib]
-      exact sum_congr rfl fun i _ ↦ (sub_smul _ _ _).symm
-    rw [h_sub]
-    refine PiLp.norm_sum_smul_proj_le (log_nonneg ((one_le_div hγ0).mpr (hγ1.trans hk)))
-      fun i ↦ abs_sub_le_iff.mpr ⟨?_, ?_⟩
-    · exact h_log _ _ (h_low t ht.le i) (h_le_one t ht.le i) (h_low 0 n.zero_le i)
-    · exact h_log _ _ (h_low 0 n.zero_le i) (h_le_one 0 n.zero_le i) (h_low t ht.le i)
-  -- the comparators mixed with the uniform distribution lie in the truncated simplex
+    have h := norm_sum_log_smul_proj_sub_sum_log_smul_proj_le hγk (h_mem t ht.le)
+      (h_mem 0 n.zero_le)
+    rwa [inv_div] at h
+  -- Step 3: the comparators mixed with the uniform distribution lie in the truncated simplex
   set c : PiLp 1 (fun _ : α ↦ ℝ) := toLp 1 (fun _ ↦ k⁻¹) with hc_def
   have hc : ofLp c ∈ simplex α := by
     rw [hc_def, ofLp_toLp]
@@ -213,47 +197,26 @@ theorem mirrorDescent_negEntropy_dynRegret_le {γ : ℝ} (hγ0 : 0 < γ) (hγ1 :
   have hv (t : ℕ) (ht : t < n) : v t ∈ K := by
     have h := one_sub_smul_add_smul_uniform_mem_truncatedSimplex (hu t ht) hγ0.le hγ1
     simpa [hK_def, hv_def, hc_def] using h
+  -- Step 4: the dynamic regret against the mixtures [Ora, Theorem 14.2]
   have h := mirrorDescent_dynRegret_le_of_strongConvexOn hF one_pos hη y a F' ha0K ha hF' hQ hv
-  -- the divergence of the last mixture from the uniform distribution is at most `log k`
-  have h_init : bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) ≤ log k := by
-    have hv1 := (mem_truncatedSimplex_iff.mp (hv (n - 1) (by omega))).1
-    have h_lin : F' 0 (v (n - 1) - a 0) = 0 := by
-      have h_apply (w : PiLp 1 fun _ : α ↦ ℝ) : F' 0 w = log k⁻¹ * ∑ i, w i := by
-        simp [hF'_def, ha0, mul_sum]
-      have ha_sum : ∑ i, a 0 i = 1 := by
-        rw [ha0_eq]
-        exact (mem_simplex_iff.1 (uniform_mem_simplex α)).2
-      rw [h_apply]
-      simp only [ofLp_sub, Pi.sub_apply, sum_sub_distrib, (mem_simplex_iff.1 hv1).2, ha_sum,
-        sub_self, mul_zero]
-    rw [bregDiv, h_lin, sub_zero, ha0_eq]
-    have h1 := negEntropy_le_neg_one hv1
-    have h2 := neg_log_card_sub_one_le_negEntropy (uniform_mem_simplex α)
-    linarith
-  -- the path length of the mixtures is `1 - γ` times that of the comparators
+  -- Step 5: the divergence of the last mixture from the uniform distribution is at most `log k`,
+  -- the path length of the mixtures is `1 - γ` times that of the comparators, and the last
+  -- divergence is nonnegative
+  have h_init : bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) ≤ log k :=
+    bregDiv_negEntropy_uniform_le_log_card
+      (mem_truncatedSimplex_iff.mp (hv (n - 1) (by omega))).1 ha0
   have h_path : pathLength v n = (1 - γ) * pathLength u n := by
     simp only [pathLength_def, mul_sum]
     refine sum_congr rfl fun t _ ↦ ?_
     rw [show v (t + 1) - v t = (1 - γ) • (u (t + 1) - u t) by simp only [hv_def]; module,
       norm_smul, Real.norm_of_nonneg (sub_nonneg.mpr hγ1)]
-  -- the last divergence is nonnegative
   have h_last : 0 ≤ bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a n) (F' n) / η :=
     div_nonneg ((hF' n le_rfl).hasSubgradientWithinAt (strongConvexOn_zero.mp
       (hF.mono zero_le_one)) (h_mem n le_rfl) _ (hv (n - 1) (by omega))) hη.le
-  -- replacing `u t` by the mixture `v t` costs at most `2 γ ‖y t‖`
-  have h_mix (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤ y t (a t - v t) + 2 * γ * ‖y t‖ := by
-    have ht' := mem_range.mp ht
-    have h_split : a t - u t = (a t - v t) + γ • (c - u t) := by
-      simp only [hv_def]
-      module
-    have h_norm : ‖c - u t‖ ≤ 2 := (norm_sub_le _ _).trans (by
-      rw [norm_eq_one_of_ofLp_mem_simplex hc, norm_eq_one_of_ofLp_mem_simplex (hu t ht')]
-      norm_num)
-    have h1 : y t (c - u t) ≤ ‖y t‖ * 2 := ((le_abs_self _).trans ((y t).le_opNorm _)).trans
-      (mul_le_mul_of_nonneg_left h_norm (norm_nonneg _))
-    have h2 := mul_le_mul_of_nonneg_left h1 hγ0.le
-    rw [h_split, map_add, map_smul, smul_eq_mul]
-    linarith
+  -- Step 6: replacing `u t` by the mixture `v t` costs at most `2 γ ‖y t‖`
+  have h_mix (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤ y t (a t - v t) + 2 * γ * ‖y t‖ :=
+    apply_sub_le_apply_sub_one_sub_smul_add_smul_add (hu t (mem_range.mp ht)) hc hγ0.le
+  -- Step 7: combine the bounds
   have h_num : (bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) +
       log (k / γ) * pathLength v n) / η ≤
         (log k + (1 - γ) * log (k / γ) * pathLength u n) / η := by
@@ -288,11 +251,9 @@ theorem mirrorDescent_negEntropy_trackingRegret_le {γ : ℝ} (hγ0 : 0 < γ) (h
   refine trackingRegret_le_iff.mpr fun u hu hum ↦ EReal.coe_le_coe_iff.mpr ?_
   -- a sequence of the simplex moves by at most `2` in `ℓ¹` norm at each switch
   have h_path : pathLength u n ≤ m * 2 := by
-    refine (pathLength_le_numSwitches_mul fun t ht ↦ (norm_sub_le _ _).trans ?_).trans
+    refine (pathLength_le_numSwitches_mul fun t ht ↦
+      norm_sub_le_two_of_ofLp_mem_simplex (hu _ ht) (hu t (by omega))).trans
       (mul_le_mul_of_nonneg_right (by exact_mod_cast hum) zero_le_two)
-    rw [norm_eq_one_of_ofLp_mem_simplex (hu _ ht),
-      norm_eq_one_of_ofLp_mem_simplex (hu t (by omega))]
-    norm_num
   have h_mul : (1 - γ) * log (Fintype.card α / γ) * pathLength u n ≤
       2 * m * log (Fintype.card α / γ) := by
     calc (1 - γ) * log (Fintype.card α / γ) * pathLength u n

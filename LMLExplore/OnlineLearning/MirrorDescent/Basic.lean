@@ -59,7 +59,9 @@ of losses, in particular for losses chosen adaptively from the past plays.
   and `apply_sub_sub_bregDiv_div_le_bregDiv_div`: that value is `D_F(a, x) / η`.
 * `IsMirrorDescentStep.mul_apply_sub_le`: the one-step inequality
   `η y (x - u) ≤ D_F(u, a) - D_F(u, x) - D_F(x, a)`, and its form
-  `IsMirrorDescentStep.apply_sub_le` for `η > 0`, which splits `y (a - u)` at `x`.
+  `IsMirrorDescentStep.apply_sub_le` for `η > 0`, which splits `y (a - u)` at `x`;
+  `IsMirrorDescentStep.apply_sub_le_sub_bregDiv_div_add` groups it as the stability term
+  `y (a - x) - D_F(x, a) / η` plus `(D_F(u, a) - D_F(u, x)) / η`.
 * `IsMirrorDescentStep.mul_norm_sub_le`: [Ora, Lemma 6.39] for an `m`-strongly convex potential,
   the step is short, `m * ‖x - a‖ ≤ η * ‖y‖`.
 * `mem_of_isMirrorDescentStep`: plays of mirror descent started in `K` stay in `K`.
@@ -265,6 +267,18 @@ theorem IsMirrorDescentStep.apply_sub_le {y F' G : E →L[ℝ] ℝ} {a x : E}
   rw [h_split, add_le_add_iff_left, le_div_iff₀ hη, mul_comm]
   exact h.mul_apply_sub_le hK hG hu
 
+/-- **One step of mirror descent, as a stability term plus a difference of divergences.** Under
+the assumptions of `IsMirrorDescentStep.mul_apply_sub_le`, if `η > 0`, then for every `u ∈ K`,
+`y (a - u) ≤ (y (a - x) - D_F(x, a) / η) + (D_F(u, a) - D_F(u, x)) / η`. -/
+theorem IsMirrorDescentStep.apply_sub_le_sub_bregDiv_div_add {y F' G : E →L[ℝ] ℝ} {a x : E}
+    (h : IsMirrorDescentStep K F η y a F' x) (hK : Convex ℝ K) (hη : 0 < η)
+    (hG : HasFDerivWithinAt F G K x) (hu : u ∈ K) :
+    y (a - u) ≤ (y (a - x) - bregDiv F x a F' / η) + (bregDiv F u a F' - bregDiv F u x G) / η := by
+  have h_one := h.apply_sub_le hK hη hG hu
+  rw [sub_div, sub_div] at h_one
+  rw [sub_div]
+  linarith
+
 /-- **The step of mirror descent is short** [Ora, Lemma 6.39]. Let `F` be `m`-strongly convex on
 `K`, let `F'` be a subgradient of `F` within `K` at `a ∈ K` (a derivative of `F` within `K` at `a`,
 for convex `F`), let `η ≥ 0`, and let `x` be a mirror descent step on `K` from `a` with `F'`, for
@@ -311,12 +325,9 @@ theorem sum_apply_sub_le_mirrorDescent (hK : Convex ℝ K) {η : ℕ → ℝ} (h
   -- split `a t - u` at `a (t + 1)` and bound the second part by the one-step inequality
   have h_step (t : ℕ) (ht : t ∈ range n) : y t (a t - u) ≤
       (y t (a t - a (t + 1)) - bregDiv F (a (t + 1)) (a t) (F' t) / η t) +
-        (d t - d (t + 1)) / η t := by
-    have ht' := mem_range.mp ht
-    have h_one := (ha t ht').apply_sub_le hK (hη t ht') (hF' t ht') hu
-    rw [sub_div, sub_div] at h_one
-    rw [sub_div]
-    linarith
+        (d t - d (t + 1)) / η t :=
+    (ha t (mem_range.mp ht)).apply_sub_le_sub_bregDiv_div_add hK (hη t (mem_range.mp ht))
+      (hF' t (mem_range.mp ht)) hu
   -- summation by parts of the divergences to `u`
   have h_parts (m : ℕ) : ∑ t ∈ range m, (d t - d (t + 1)) / η t =
       d 0 / η 0 + ∑ t ∈ range (m - 1), ((η (t + 1))⁻¹ - (η t)⁻¹) * d (t + 1) -

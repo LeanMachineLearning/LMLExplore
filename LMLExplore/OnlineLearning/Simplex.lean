@@ -143,10 +143,9 @@ theorem ftrl_regret_le_of_negEntropy {n : ℕ} {η : ℝ} (hη : 0 < η)
   have h := ftrl_regret_le_of_strongConvexOn strongConvexOn_negEntropy one_pos hη y a ha hu
   -- the range of the negative entropy on the simplex is at most `log k`
   have h_range : (negEntropy (ofLp u) - negEntropy (ofLp (a 0))) / η ≤
-      log (Fintype.card α) / η := by
-    refine div_le_div_of_nonneg_right ?_ hη.le
-    linarith [negEntropy_le_neg_one hu,
-      neg_log_card_sub_one_le_negEntropy (ha 0 (Nat.zero_le n)).mem]
+      log (Fintype.card α) / η :=
+    div_le_div_of_nonneg_right
+      (negEntropy_sub_negEntropy_le_log_card hu (ha 0 (Nat.zero_le n)).mem) hη.le
   rw [mul_one] at h
   linarith
 

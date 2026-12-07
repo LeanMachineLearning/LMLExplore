@@ -67,7 +67,8 @@ constant and with nonincreasing learning rates.
 * `exists_isMirrorDescentStep_norm_sq_div_two`: in a Hilbert space, these steps exist on nonempty
   complete convex sets.
 * `inner_sub_sub_norm_sq_div_le`: the stability term of one step of projected online
-  subgradient descent.
+  subgradient descent, and `sum_apply_sub_sub_bregDiv_norm_sq_div_two_le` its sum over `n`
+  rounds.
 * `inner_sub_le_of_isMinOn_norm_sub`: [Ora, Lemmas 2.12 and 2.31] one step of projected online
   subgradient descent.
 * `onlineSubgradientDescent_regret_le_norm_sub_sq_div`: [Ora, Theorem 2.13] the regret with a
@@ -195,6 +196,19 @@ theorem inner_sub_sub_norm_sq_div_le {η : ℝ} (hη : 0 < η) (g a b : E) :
     (one_div_mul_eq_div 2 (‖b - a‖ ^ 2)).le
   rwa [mul_one, innerSL_apply_norm, innerSL_apply_apply] at h
 
+/-- **Stability of projected online subgradient descent over `n` rounds.** For learning rates
+`η t > 0`, `t < n`, the stability terms `⟪g t, a t - a (t + 1)⟫ - D(a (t + 1), a t) / η t`, with
+`D` the Bregman divergence of the potential `‖·‖ ^ 2 / 2`, sum to at most
+`∑ t < n, η t / 2 * ‖g t‖ ^ 2`. -/
+theorem sum_apply_sub_sub_bregDiv_norm_sq_div_two_le {η : ℕ → ℝ} (hη : ∀ t < n, 0 < η t)
+    (g a : ℕ → E) :
+    ∑ t ∈ range n, (innerSL ℝ (g t) (a t - a (t + 1)) -
+      bregDiv (fun b : E ↦ ‖b‖ ^ 2 / 2) (a (t + 1)) (a t) (innerSL ℝ (a t)) / η t) ≤
+        ∑ t ∈ range n, η t / 2 * ‖g t‖ ^ 2 := by
+  refine sum_le_sum fun t ht ↦ ?_
+  rw [bregDiv_norm_sq_div_two, innerSL_apply_apply]
+  exact inner_sub_sub_norm_sq_div_le (hη t (mem_range.mp ht)) (g t) (a t) (a (t + 1))
+
 /-- **One step of projected online subgradient descent** [Ora, Lemmas 2.12 and 2.31]. Let `K` be
 convex, let `η > 0`, and let `x ∈ K` be a point of `K` nearest to the gradient step `a - η • g`.
 Then for every `u ∈ K`,
@@ -238,13 +252,9 @@ theorem onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div (hK : Convex ℝ K
   have h_drift := sum_sub_apply_sub_le_mul_pathLength (J := fun t ↦ innerSL ℝ (a t))
     (fun t ht ↦ by rw [← map_sub, innerSL_apply_norm]; exact hQ t ht) u
   -- the stability term of round `t` is at most `η / 2 * ‖g t‖ ^ 2`
-  have h_stab : ∑ t ∈ range n, (innerSL ℝ (g t) (a t - a (t + 1)) -
-      bregDiv (fun b : E ↦ ‖b‖ ^ 2 / 2) (a (t + 1)) (a t) (innerSL ℝ (a t)) / η) ≤
-        η / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 := by
-    rw [mul_sum]
-    refine sum_le_sum fun t _ ↦ ?_
-    rw [bregDiv_norm_sq_div_two, innerSL_apply_apply]
-    exact inner_sub_sub_norm_sq_div_le hη (g t) (a t) (a (t + 1))
+  have h_stab := sum_apply_sub_sub_bregDiv_norm_sq_div_two_le (n := n) (η := fun _ ↦ η)
+    (fun _ _ ↦ hη) g a
+  simp only [← mul_sum] at h_stab
   rw [bregDiv_norm_sq_div_two, bregDiv_norm_sq_div_two] at h
   have h_num : (‖u (n - 1) - a 0‖ ^ 2 / 2 - ‖u (n - 1) - a n‖ ^ 2 / 2 +
       ∑ t ∈ range (n - 1), (innerSL ℝ (a (t + 1)) - innerSL ℝ (a 0)) (u t - u (t + 1))) / η ≤
@@ -328,12 +338,7 @@ theorem onlineSubgradientDescent_regret_le_of_antitone (hK : Convex ℝ K) {η :
     (fun t ↦ innerSL ℝ (a t)) ha' (fun t _ ↦ (hasFDerivAt_norm_sq_div_two _).hasFDerivWithinAt)
     hn hDu hu
   -- the stability term of round `t` is at most `η t / 2 * ‖g t‖ ^ 2`
-  have h_stab : ∑ t ∈ range n, (innerSL ℝ (g t) (a t - a (t + 1)) -
-      bregDiv (fun b : E ↦ ‖b‖ ^ 2 / 2) (a (t + 1)) (a t) (innerSL ℝ (a t)) / η t) ≤
-        ∑ t ∈ range n, η t / 2 * ‖g t‖ ^ 2 := by
-    refine sum_le_sum fun t _ ↦ ?_
-    rw [bregDiv_norm_sq_div_two, innerSL_apply_apply]
-    exact inner_sub_sub_norm_sq_div_le (hη t) (g t) (a t) (a (t + 1))
+  have h_stab := sum_apply_sub_sub_bregDiv_norm_sq_div_two_le (n := n) (fun t _ ↦ hη t) g a
   rw [bregDiv_norm_sq_div_two] at h
   have h_eq : (D ^ 2 / 2 - ‖u - a n‖ ^ 2 / 2) / η (n - 1) =
       (D ^ 2 - ‖u - a n‖ ^ 2) / (2 * η (n - 1)) := by

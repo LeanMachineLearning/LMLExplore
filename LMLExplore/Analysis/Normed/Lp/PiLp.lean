@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.Analysis.Normed.Operator.Basic
-public import LMLExplore.Analysis.Convex.Simplex
 
 /-!
 # Linear maps on `PiLp p (fun _ : ι ↦ R)` and their values at the basis vectors
@@ -24,7 +23,6 @@ norm.
 * `PiLp.apply_eq_sum_smul_apply_single`: `L x = ∑ i, x i • L (PiLp.single p i 1)`.
 * `PiLp.norm_sum_smul_proj_le`: on `PiLp 1 (fun _ : ι ↦ ℝ)`, `‖∑ i, c i • proj i‖ ≤ C` for every
   `C ≥ 0` with `|c i| ≤ C` for all `i`.
-* `LMLExplore.norm_eq_one_of_ofLp_mem_simplex`: the vectors of the simplex have `ℓ¹` norm `1`.
 -/
 
 public section
@@ -58,14 +56,3 @@ theorem norm_sum_smul_proj_le {c : ι → ℝ} {C : ℝ} (hC : 0 ≤ C) (hc : �
   exact mul_le_mul_of_nonneg_right (hc i) (abs_nonneg _)
 
 end PiLp
-
-namespace LMLExplore
-
-/-- The vectors of the simplex have `ℓ¹` norm `1`. -/
-theorem norm_eq_one_of_ofLp_mem_simplex {ι : Type*} [Fintype ι] {x : PiLp 1 fun _ : ι ↦ ℝ}
-    (hx : ofLp x ∈ simplex ι) : ‖x‖ = 1 := by
-  obtain ⟨hx0, hx1⟩ := mem_simplex_iff.1 hx
-  rw [PiLp.norm_eq_of_L1, ← hx1]
-  exact sum_congr rfl fun i _ ↦ by rw [Real.norm_eq_abs, abs_of_nonneg (hx0 i)]
-
-end LMLExplore
