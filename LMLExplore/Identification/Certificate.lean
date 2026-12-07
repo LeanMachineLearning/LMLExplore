@@ -7,11 +7,13 @@ module
 
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.TransportationCost
+public import LMLExplore.SequentialLearning.HistoryDensity
 public import Statlib.EValues.EVariable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.EVariable
+import LMLExplore.Identification.MultipleAnswerLowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
@@ -50,6 +52,11 @@ law of the stopped history at every alternative to `i`: `E` is an e-variable
   admissible model with the single correct answer `j`, which has an alternative:
   in expected logarithm, the level certified at the budget `T` is not smaller than
   `exp (-T / T*(θ))` up to a constant factor, the rate of fixed-confidence identification.
+* **The converse in probability and almost surely.** For every `c > D(θ, ¬i)`, the probability
+  that an e-process for the alternatives to `i` reaches `e^{c T}` within `T` rounds tends to `0`,
+  uniformly over the sampling rules, the e-processes and the runs. If moreover the log-likelihood
+  ratios between `θ` and the alternatives are square-integrable, almost surely
+  `E_n < e^{c n}` for all large enough `n`, for every `c > D(θ, ¬i)`.
 
 ## Main definitions
 
@@ -68,6 +75,16 @@ In the namespace `LMLExplore.Identification`:
   e-process `E` for the alternatives to an answer `i` that has an alternative, and an
   identification algorithm that stops almost surely at `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]` at the
   stopped history.
+* `IdentTask.IsAltEProcess.measure_exists_le_and_sum_le_le`: the change of measure towards a
+  mixture `q` of alternatives to `i`: the probability that `E` reaches `x` while the weighted
+  log-likelihood ratio between `θ` and `q` is at most `γ` is at most `e^γ / x`.
+* `IdentTask.eventually_measure_exists_le_exp_mul_le`: the converse in probability, the first
+  statement of [EVR26, Note 39, Theorem 3] without its rate: for `c > D(θ, ¬i)` and `η > 0`, for
+  all large enough `T`, every e-process for the alternatives to `i` reaches `e^{c T}` within `T`
+  rounds with probability at most `η`, along every run of every sampling rule.
+* `IdentTask.IsAltEProcess.ae_eventually_lt_exp_mul`: the converse almost surely, the second
+  statement of [EVR26, Note 39, Theorem 3]: under the second-moment condition, almost surely
+  `E_n < e^{c n}` for all large enough `n`, for every `c > D(θ, ¬i)`.
 * `IdentTask.IsCertificate.setLIntegral_histOutputMeasure_le`: [EVR26, Note 39, Theorem 1 (1)]
   the expectation of `E^î` on the event of stopping with a wrong answer is at most `J - 1`.
 * `IdentTask.IsCertificate.histOutputMeasure_certLevel_le`: [EVR26, Note 39, Theorem 1 (2)] the
@@ -94,19 +111,34 @@ with the rate of the designs at most the value of the game
 have a single correct answer; here a model may have several, and validity concerns the answers
 that are not correct.
 
+The converse in probability and almost surely compares `θ` with a mixture `q` of alternatives to
+`i`, given by the minimax theorem (`IdentTask.exists_forall_sum_klDiv_lt_of_answerValue_lt`), at
+which every arm has divergence less than `d < c`; [EVR26, Note 39, Theorem 3] uses instead a finite
+net of single alternatives. The change of measure towards the mixture bounds the probability that
+`E` reaches `e^{c T}` while the weighted log-likelihood ratio is at most `(d + ε) T` by
+`e^{-ε T}`, and the weighted log-likelihood ratio is at most `d n` plus centred sums. These sums are
+`o(T)` in probability by the weak law of large numbers along bandit runs, which needs only the
+finiteness of the divergences, so that the converse in probability holds without the
+second-moment condition of [EVR26, Note 39, Theorem 3]. Almost surely, they are eventually at most
+`ε n` when the log-likelihood ratios are square-integrable
+(`Learning.IsAlgEnvSeq.ae_eventually_sum_sub_integral_le_mul`), and the bounds `e^{-ε n}` are
+summable, so the Borel–Cantelli lemma applies at every round, without the geometric subsequence of
+the note. The second-moment condition is asked of every alternative at finite divergence from `θ`
+on every arm, since the support of the mixture is not known in advance.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents. Note 39, `results/39-certified-fixed-budget-identification.md`,
-  Theorems 1 and 2 and Corollary 2.1.
+  Theorems 1 to 3 and Corollary 2.1.
 -/
 
 public section
 
-open MeasureTheory ProbabilityTheory Learning Finset
+open MeasureTheory ProbabilityTheory InformationTheory Learning Finset Convexity
 
-open scoped ENNReal
+open scoped ENNReal NNReal Topology
 
 namespace LMLExplore.Identification
 
@@ -220,6 +252,251 @@ private lemma IsAltEProcess.eintegral_log_one_add_le (hE : task.IsAltEProcess A.
   exact hF.eintegral_log_le_answerValue_mul h_alt hstop
 
 end ConverseInExpectation
+
+section ConverseInProbability
+
+variable [MeasurableSingletonClass α] {θ : Θ}
+
+/-- **Change of measure for an e-process for the alternatives.** Let `E` be an e-process for the
+alternatives to `i` along the sampling rule `alg`, and let `q` be a finitely supported distribution
+on the alternatives to `i` with `ν_a(θ) ≪ ν_a(λ)` for every arm `a` and every model `λ` of its
+support. Along every run of `alg` against the bandit of `θ`, the probability that at some round `n`
+the e-process is at least `x` while the weighted log-likelihood ratio
+`Λ_n = ∑_{t < n} E_{λ ∼ q}[log (dν_{A_t}(θ) / dν_{A_t}(λ))(Y_t)]` is at most `γ` is at most
+`e^γ / x`. -/
+theorem IsAltEProcess.measure_exists_le_and_sum_le_le [Countable α]
+    (hE : task.IsAltEProcess alg i E)
+    {q : StdSimplex ℝ Θ} (hq : ↑q.weights.support ⊆ task.alt i)
+    (hac : ∀ θ' ∈ q.weights.support, ∀ a, task.ν θ a ≪ task.ν θ' a)
+    {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+    {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P) (x : ℝ≥0∞) (γ : ℝ) :
+    P {ω | ∃ n, x ≤ E ⟨n, history O X Y n ω⟩ ∧ ∑ t ∈ range n, ∑ θ' ∈ q.weights.support,
+      q.weights θ' * llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ γ} ≤
+      ENNReal.ofReal (Real.exp γ) / x := by
+  -- the weighted log-likelihood ratio of a history
+  set Λ : (Σ n, Hist Unit α 𝓨 n) → ℝ := fun x ↦ ∑ t, ∑ θ' ∈ q.weights.support,
+    q.weights θ' * llr (task.ν θ (x.2 t).action) (task.ν θ' (x.2 t).action) (x.2 t).feedback
+    with hΛ_def
+  have hΛ : Measurable Λ := measurable_sigma_sum_round
+    (g := fun a y ↦ ∑ θ' ∈ q.weights.support, q.weights θ' * llr (task.ν θ a) (task.ν θ' a) y)
+    (measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights)
+  -- the stopping rule `S` of the histories at which `E` reaches `x` while `Λ ≤ γ`
+  set S : Set (Σ n, Hist Unit α 𝓨 n) := {x' | x ≤ E x' ∧ Λ x' ≤ γ} with hS_def
+  have hS : MeasurableSet S :=
+    (measurableSet_le measurable_const hE.measurable).inter (measurableSet_le hΛ measurable_const)
+  -- the event is that `S` stops
+  have h_event : {ω | ∃ n, x ≤ E ⟨n, history O X Y n ω⟩ ∧ ∑ t ∈ range n,
+      ∑ θ' ∈ q.weights.support, q.weights θ' * llr (task.ν θ (X t ω)) (task.ν θ' (X t ω))
+        (Y t ω) ≤ γ} = {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, ← lt_top_iff_ne_top, hittingAfter_lt_top_iff, zero_le,
+      true_and, sigmaHistory_apply, hS_def, hΛ_def]
+    refine exists_congr fun n ↦ and_congr_right' ?_
+    rw [← Fin.sum_univ_eq_sum_range (fun t ↦ ∑ θ' ∈ q.weights.support, q.weights θ' *
+      llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω))]
+    simp [history_apply]
+  have h_law : P {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} =
+      ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S := by
+    rw [← setLIntegral_one, ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
+  -- under an alternative of the support of `q`, `S` stops with probability at most `1 / x`, by
+  -- Markov's inequality for the e-process
+  have h_alt (θ' : Θ) (hθ' : θ' ∈ q.weights.support) :
+      ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ')) S ≤ x⁻¹ := by
+    rw [setLIntegral_one, ← Measure.restrict_apply_self]
+    refine (measure_mono fun x' hx' ↦ ?_).trans
+      ((hE.isEVar_restrict (hq hθ') hS).measure_inv_le_le (Set.mem_singleton _) x⁻¹)
+    rw [Set.mem_ofPred_eq, inv_inv]
+    exact hx'.1
+  have hw1 : ∑ θ' ∈ q.weights.support, q.weights θ' = 1 := q.total
+  -- on `S`, the weighted log-likelihood ratio does not exceed `γ`
+  have h_empty : S ∩ {x' | γ < Λ x'} = ∅ :=
+    Set.eq_empty_of_forall_notMem fun x' hx' ↦ not_lt.2 hx'.1.2 hx'.2
+  rw [h_event, h_law]
+  calc ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S
+  _ ≤ ENNReal.ofReal (Real.exp γ) * ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
+          ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ')) S +
+        ∫⁻ _ in S ∩ {x' | γ < Λ x'}, 1
+          ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S :=
+      setLIntegral_stoppedHistMeasure_bandit_le (fun θ' _ ↦ q.nonneg θ') hw1
+        (fun θ' ↦ task.ν θ') hac hS measurable_const γ
+  _ ≤ ENNReal.ofReal (Real.exp γ) * ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
+        x⁻¹ := by
+      rw [h_empty, Measure.restrict_empty, lintegral_zero_measure, add_zero]
+      gcongr with θ' hθ'
+      exact h_alt θ' hθ'
+  _ = ENNReal.ofReal (Real.exp γ) / x := by
+      rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.nonneg θ', hw1,
+        ENNReal.ofReal_one, one_mul, div_eq_mul_inv]
+
+omit [MeasurableSingletonClass α] in
+/-- For `c > D(θ, ¬i)`, there are `d < c` and a finitely supported distribution `q` on the
+alternatives to `i` with `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` on every arm `a`. -/
+private lemma exists_lt_and_forall_sum_klDiv_lt [Fintype α] [Nonempty α] {c : ℝ}
+    (hc : task.answerValue θ i < ENNReal.ofReal c) :
+    ∃ d : ℝ≥0, (d : ℝ) < c ∧ ∃ q : StdSimplex ℝ Θ, ↑q.weights.support ⊆ task.alt i ∧
+      ∀ a, ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
+        klDiv (task.ν θ a) (task.ν θ' a) < d := by
+  obtain ⟨d, hd, hdc⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
+  obtain ⟨q, hq, hqd⟩ := task.exists_forall_sum_klDiv_lt_of_answerValue_lt hd
+  refine ⟨d, ?_, q, hq, by simpa only [Finsupp.sum] using hqd⟩
+  simpa using (ENNReal.lt_ofReal_iff_toReal_lt ENNReal.coe_ne_top).1 hdc
+
+/-- The change of measure `IsAltEProcess.measure_exists_le_and_sum_le_le` at the level
+`x = e^{c T}` and `γ = (d + ε) T`, with `ε = (c - d) / 2`: the bound is `e^{-ε T}`. -/
+private lemma IsAltEProcess.measure_exists_exp_mul_le_and_sum_le_le [Countable α]
+    (hE : task.IsAltEProcess alg i E) {q : StdSimplex ℝ Θ} (hq : ↑q.weights.support ⊆ task.alt i)
+    (hac : ∀ θ' ∈ q.weights.support, ∀ a, task.ν θ a ≪ task.ν θ' a)
+    {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+    {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P) (c d T : ℝ) :
+    P {ω | ∃ n, ENNReal.ofReal (Real.exp (c * T)) ≤ E ⟨n, history O X Y n ω⟩ ∧
+      ∑ t ∈ range n, ∑ θ' ∈ q.weights.support, q.weights θ' *
+        llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ (d + (c - d) / 2) * T} ≤
+      ENNReal.ofReal (Real.exp (-((c - d) / 2 * T))) := by
+  refine (hE.measure_exists_le_and_sum_le_le hq hac h _ _).trans (le_of_eq ?_)
+  rw [← ENNReal.ofReal_div_of_pos (Real.exp_pos _), ← Real.exp_sub]
+  congr 2
+  ring
+
+/-- **The converse in probability**, the first statement of [EVR26, Note 39, Theorem 3] without
+its rate and without its second-moment condition. Let `c > D(θ, ¬i)`, the value of
+the pure exploration game of the answer `i` at the model `θ`. The probability that an e-process for
+the alternatives to `i` reaches `e^{c T}` within `T` rounds tends to `0` as `T → ∞`, uniformly over
+the sampling rules, the e-processes and the runs: for every `η > 0`, for all large enough `T`,
+for every sampling rule `alg`, every e-process `E` for the alternatives to `i` along `alg` and
+every run of `alg` against the bandit of `θ`, the probability that `e^{c T} ≤ E_n` for some
+`n ≤ T` is at most `η`. For a correct answer `i` of `θ`, `D(θ, ¬i) ≤ 1 / T*(θ)`
+(`IdentTask.answerValue_le_gameValue`). -/
+theorem eventually_measure_exists_le_exp_mul_le [Fintype α] {c : ℝ}
+    (hc : task.answerValue θ i < ENNReal.ofReal c) {η : ℝ} (hη : 0 < η) :
+    ∀ᶠ T : ℕ in Filter.atTop, ∀ {alg : Algorithm Unit α 𝓨}
+      {E : (Σ n, Hist Unit α 𝓨 n) → ℝ≥0∞}, task.IsAltEProcess alg i E →
+      ∀ {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P]
+        {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨},
+        IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P →
+          P {ω | ∃ n ≤ T, ENNReal.ofReal (Real.exp (c * T)) ≤ E ⟨n, history O X Y n ω⟩} ≤
+            ENNReal.ofReal η := by
+  -- without arms there is no sampling rule
+  cases isEmpty_or_nonempty α with
+  | inl hα =>
+    refine Filter.Eventually.of_forall fun T alg E _ Ω _ P _ O X Y _ ↦ ?_
+    exact (not_nonempty_iff.2 hα (nonempty_of_isProbabilityMeasure (alg.policyZero ()))).elim
+  | inr hα =>
+  -- Step 1: a mixture `q` of alternatives to `i` at which every arm has divergence less than
+  -- some `d < c`, and the margin `ε = (c - d) / 2`
+  obtain ⟨d, hdc, q, hq, hqd⟩ := exists_lt_and_forall_sum_klDiv_lt hc
+  have hac (θ' : Θ) (hθ' : θ' ∈ q.weights.support) (a : α) : task.ν θ a ≪ task.ν θ' a :=
+    (klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).1
+  have hε : 0 < (c - d) / 2 := by linarith
+  -- Step 2: `e^{-ε T} ≤ η / 2` and the weak law for the log-likelihood ratio, for all large `T`
+  have h_exp : Filter.Tendsto (fun T : ℕ ↦ Real.exp (-((c - d) / 2 * T))) Filter.atTop (𝓝 0) :=
+    Real.tendsto_exp_atBot.comp (Filter.tendsto_neg_atTop_atBot.comp
+      (tendsto_natCast_atTop_atTop.const_mul_atTop hε))
+  filter_upwards [eventually_measure_exists_le_lt_sum_sum_mul_llr_le hqd hε (half_pos hη),
+    h_exp.eventually (gt_mem_nhds (half_pos hη))] with T hdev hexp
+  intro alg E hE Ω _ P _ O X Y h
+  -- Step 3: when `E` reaches `e^{c T}`, either the log-likelihood ratio is at most `(d + ε) T`,
+  -- which has probability at most `e^{-ε T}`, or it exceeds `(d + ε) T` before `T`
+  have h_sub : {ω | ∃ n ≤ T, ENNReal.ofReal (Real.exp (c * T)) ≤ E ⟨n, history O X Y n ω⟩} ⊆
+      {ω | ∃ n, ENNReal.ofReal (Real.exp (c * T)) ≤ E ⟨n, history O X Y n ω⟩ ∧
+        ∑ t ∈ range n, ∑ θ' ∈ q.weights.support, q.weights θ' *
+          llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ (d + (c - d) / 2) * T} ∪
+      {ω | ∃ n ≤ T, (d + (c - d) / 2) * T < ∑ t ∈ range n, ∑ θ' ∈ q.weights.support,
+          q.weights θ' * llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω)} := by
+    rintro ω ⟨n, hnT, hn⟩
+    by_cases hΛ : ∑ t ∈ range n, ∑ θ' ∈ q.weights.support, q.weights θ' *
+        llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ (d + (c - d) / 2) * T
+    · exact Or.inl ⟨n, hn, hΛ⟩
+    · exact Or.inr ⟨n, hnT, not_le.1 hΛ⟩
+  calc P {ω | ∃ n ≤ T, ENNReal.ofReal (Real.exp (c * T)) ≤ E ⟨n, history O X Y n ω⟩}
+  _ ≤ ENNReal.ofReal (η / 2) + ENNReal.ofReal (η / 2) :=
+      (measure_mono h_sub).trans ((measure_union_le _ _).trans (add_le_add
+        ((hE.measure_exists_exp_mul_le_and_sum_le_le hq hac h c d T).trans
+          (ENNReal.ofReal_le_ofReal hexp.le)) (hdev h)))
+  _ = ENNReal.ofReal η := by
+      rw [← ENNReal.ofReal_add (half_pos hη).le (half_pos hη).le, add_halves]
+
+/-- The almost sure converse for one level `c > D(θ, ¬i)`: almost surely `E_n < e^{c n}` for all
+large enough `n`. -/
+private lemma IsAltEProcess.ae_eventually_lt_exp_mul_of_lt [Fintype α]
+    (hE : task.IsAltEProcess alg i E)
+    (hL2 : ∀ θ' ∈ task.alt i, (∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞) →
+      ∀ a, MemLp (llr (task.ν θ a) (task.ν θ' a)) 2 (task.ν θ a))
+    {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+    {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P) {c : ℝ}
+    (hc : task.answerValue θ i < ENNReal.ofReal c) :
+    ∀ᵐ ω ∂P, ∀ᶠ n : ℕ in Filter.atTop,
+      E ⟨n, history O X Y n ω⟩ < ENNReal.ofReal (Real.exp (c * n)) := by
+  have : Nonempty α := nonempty_of_isProbabilityMeasure (alg.policyZero ())
+  -- Step 1: a mixture `q` of alternatives to `i` at which every arm has divergence less than
+  -- some `d < c`, and the margin `ε = (c - d) / 2`
+  obtain ⟨d, hdc, q, hq, hqd⟩ := exists_lt_and_forall_sum_klDiv_lt hc
+  have hkl (θ' : Θ) (hθ' : θ' ∈ q.weights.support) (a : α) :
+      klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞ :=
+    klDiv_ne_top_of_sum_lt (hqd a) hθ'
+  have hac (θ' : Θ) (hθ' : θ' ∈ q.weights.support) (a : α) : task.ν θ a ≪ task.ν θ' a :=
+    (klDiv_ne_top_iff.1 (hkl θ' hθ' a)).1
+  have hε : 0 < (c - d) / 2 := by linarith
+  -- Step 2: the weighted log-likelihood ratio of an observation is square-integrable, so that
+  -- almost surely its deviations are eventually at most `ε n`
+  have hz2 (a : α) : MemLp (fun y ↦ ∑ θ' ∈ q.weights.support, q.weights θ' *
+      llr (task.ν θ a) (task.ν θ' a) y) 2 (task.ν θ a) :=
+    memLp_finsetSum _ fun θ' hθ' ↦ (hL2 θ' (hq hθ') (hkl θ' hθ') a).const_mul _
+  have h_dev := h.ae_eventually_sum_sub_integral_le_mul (z := fun a y ↦
+    ∑ θ' ∈ q.weights.support, q.weights θ' * llr (task.ν θ a) (task.ν θ' a) y)
+    (measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights) hz2 hε
+  -- Step 3: by the Borel–Cantelli lemma, almost surely, for all large `n`, `E` does not reach
+  -- `e^{c n}` while the log-likelihood ratio is at most `(d + ε) n`
+  have h_geom : Summable fun n : ℕ ↦ Real.exp (-((c - d) / 2 * n)) :=
+    (Real.summable_exp_nat_mul_iff.2 (neg_lt_zero.2 hε)).congr fun n ↦ by rw [mul_neg, mul_comm]
+  have hsum : ∑' n : ℕ, P {ω | ∃ m, ENNReal.ofReal (Real.exp (c * n)) ≤
+      E ⟨m, history O X Y m ω⟩ ∧ ∑ t ∈ range m, ∑ θ' ∈ q.weights.support, q.weights θ' *
+        llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ (d + (c - d) / 2) * n} ≠ ∞ := by
+    refine ne_top_of_le_ne_top ?_
+      (tsum_le_tsum fun n ↦ hE.measure_exists_exp_mul_le_and_sum_le_le hq hac h c d n)
+    rw [← ENNReal.ofReal_tsum_of_nonneg (fun n ↦ (Real.exp_pos _).le) h_geom]
+    exact ENNReal.ofReal_ne_top
+  -- Step 4: on these events, `E_n < e^{c n}` for all large `n`
+  filter_upwards [ae_eventually_notMem hsum, h_dev] with ω hB hM
+  filter_upwards [hB, hM] with n hBn hMn
+  by_contra hlt
+  refine hBn ⟨n, not_lt.1 hlt, ?_⟩
+  have hle := sum_sum_mul_llr_le_add hqd (fun t ↦ X t ω) (fun t ↦ Y t ω) n
+  linarith
+
+/-- **The converse almost surely**, the second statement of [EVR26, Note 39, Theorem 3]. Let `E`
+be an e-process for the alternatives to the answer `i` along the sampling rule `alg`, and assume
+that the log-likelihood ratios `log (dν_a(θ) / dν_a(λ))` are square-integrable under `ν_a(θ)` for
+every arm `a` and every alternative `λ` to `i` at finite divergence from `θ` on every arm. Along
+every run of `alg` against the bandit of `θ`, almost surely, for every `c > D(θ, ¬i)`,
+`E_n < e^{c n}` for all large enough `n`; in other words `limsup_n (1 / n) log E_n ≤ D(θ, ¬i)`.
+For a correct answer `i` of `θ`, `D(θ, ¬i) ≤ 1 / T*(θ)` (`IdentTask.answerValue_le_gameValue`). -/
+theorem IsAltEProcess.ae_eventually_lt_exp_mul [Fintype α] (hE : task.IsAltEProcess alg i E)
+    (hL2 : ∀ θ' ∈ task.alt i, (∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞) →
+      ∀ a, MemLp (llr (task.ν θ a) (task.ν θ' a)) 2 (task.ν θ a))
+    {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+    {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+    (h : IsAlgEnvSeq O X Y alg (Environment.bandit (task.ν θ)) P) :
+    ∀ᵐ ω ∂P, ∀ c : ℝ, task.answerValue θ i < ENNReal.ofReal c → ∀ᶠ n : ℕ in Filter.atTop,
+      E ⟨n, history O X Y n ω⟩ < ENNReal.ofReal (Real.exp (c * n)) := by
+  -- the rational levels suffice
+  have h_rat : ∀ᵐ ω ∂P, ∀ r : ℚ, task.answerValue θ i < ENNReal.ofReal r →
+      ∀ᶠ n : ℕ in Filter.atTop, E ⟨n, history O X Y n ω⟩ < ENNReal.ofReal (Real.exp (r * n)) := by
+    rw [ae_all_iff]
+    intro r
+    by_cases hr : task.answerValue θ i < ENNReal.ofReal r
+    · filter_upwards [hE.ae_eventually_lt_exp_mul_of_lt hL2 h hr] with ω hω _ using hω
+    · exact ae_of_all _ fun ω hr' ↦ (hr hr').elim
+  filter_upwards [h_rat] with ω hω c hc
+  obtain ⟨r, -, hvr, hrc⟩ := ENNReal.lt_iff_exists_rat_btwn.1 hc
+  have hrc : (r : ℝ) < c := (ENNReal.ofReal_lt_ofReal_iff'.1 hrc).1
+  filter_upwards [hω r hvr] with n hn
+  exact hn.trans_le (ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2
+    (mul_le_mul_of_nonneg_right hrc.le n.cast_nonneg)))
+
+end ConverseInProbability
 
 /-! ### Certificate systems -/
 
