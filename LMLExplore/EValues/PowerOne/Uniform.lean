@@ -61,12 +61,15 @@ first `k` observations, at a large time `k`.
 [Ram26] states condition 1 as `⨆ P ∈ S₁, ∫ φ ∂P ^ n < ⨅ Q ∈ 𝒬, ∫ φ ∂Q ^ n`; the level `q` and the
 margin `δ` say the same without asking the null and the alternatives to be nonempty. Condition (ii)
 of [Ram26, Proposition 3.10], a positive total-variation distance between the closed convex hulls of
-`{P ^ n | P ∈ S₁}` and `{Q ^ n | Q ∈ 𝒬}`, comes from the fixed-block minimax identity
-[Ram26, Proposition 3.8], which is not formalized here; neither is the closing remark of
-[Ram26, Proposition 3.10] on the exponential decay of the tails of the tests. The paper's tests
-have `τ ≥ 1`, which every level-`α` test, `α < 1`, of a nonempty null has (see
-`EValues/PowerOne/FiniteBlock.lean`). [Ram26] bounds the expected number of observations of the
-block test with Hoeffding's inequality and a sum of tails; Wald's argument is used here instead.
+`{P ^ n | P ∈ S₁}` and `{Q ^ n | Q ∈ 𝒬}`, and its equivalence with condition 1 are in
+`EValues/PowerOne/FixedBlock.lean`, as
+`ProbabilityTheory.exists_add_le_integral_iff_tvDistSets_blockHull_pos`, from the fixed-block
+minimax identity [Ram26, Proposition 3.8], `ProbabilityTheory.iSup_testGap_eq_tvDistSets_blockHull`.
+The closing remark of [Ram26, Proposition 3.10] on the exponential decay of the tails of the tests
+is not formalized. The paper's tests have `τ ≥ 1`, which every level-`α` test, `α < 1`, of a
+nonempty null has (see `EValues/PowerOne/FiniteBlock.lean`). [Ram26] bounds the expected number of
+observations of the block test with Hoeffding's inequality and a sum of tails; Wald's argument is
+used here instead.
 
 The statements and proofs are adapted from `Ram2026/Proposition3_10.lean` and
 `ForLMLExplore/EValues/BlockTest.lean` (commit `2f4e03d`) in the paper project

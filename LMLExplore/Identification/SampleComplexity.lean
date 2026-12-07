@@ -198,23 +198,20 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
     rw [IdentAlg.fst_stoppedHist]
     exact WithTop.coe_le_coe.1 ((WithTop.natCast_untopA hne).trans_le hω)
   have h_compl : 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} ≤
-      trajMeasure A.alg env {ω | (T : ℝ≥0∞) + 1 ≤ ENat.toENNReal (τ ω)} := by
+      trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by
     calc 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T}
     _ ≤ 1 - trajMeasure A.alg env {ω | τ ω ≤ T} := tsub_le_tsub_left h_le 1
     _ = trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ :=
         (prob_compl_eq_one_sub (measurableSet_le hτ measurable_const)).symm
-    _ ≤ _ := by
-        refine measure_mono fun ω hω ↦ ?_
-        simp only [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hω ⊢
-        have h' : ((T + 1 : ℕ) : ℕ∞) ≤ τ ω := ENat.natCast_add_one_le_iff.2 hω
-        calc (T : ℝ≥0∞) + 1 = ENat.toENNReal ((T + 1 : ℕ) : ℕ∞) := by
-              rw [ENat.toENNReal_coe, Nat.cast_add_one]
-        _ ≤ _ := ENat.toENNReal_le.2 h'
   calc ((T : ℝ≥0∞) + 1) * (1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T})
-  _ ≤ ((T : ℝ≥0∞) + 1) * trajMeasure A.alg env {ω | (T : ℝ≥0∞) + 1 ≤ ENat.toENNReal (τ ω)} := by
-      gcongr
-  _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂trajMeasure A.alg env :=
-      mul_meas_ge_le_lintegral₀ (Measurable.of_discrete.comp hτ).aemeasurable _
+  _ ≤ ((T : ℝ≥0∞) + 1) * trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by gcongr
+  _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂trajMeasure A.alg env := by
+      refine ENNReal.mul_le_of_le_div' ((measure_mono fun ω hω ↦ ?_).trans
+        (measure_natCast_lt_le_lintegral_toENNReal_div (measurable_to_countable' (α := ℕ∞)
+          fun n ↦ hτ (measurableSet_singleton (α := WithTop ℕ) n)).aemeasurable T))
+      rw [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hω
+      -- `ℕ∞` is `WithTop ℕ`, with the same order and cast of `T`
+      exact hω
   _ = expectedStoppingTime A env := (expectedStoppingTime_def A env).symm
 
 end LMLExplore.Identification
