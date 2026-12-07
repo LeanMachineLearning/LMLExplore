@@ -9,6 +9,7 @@ public import LMLExplore.EValues.Numeraire
 public import LMLExplore.EValues.Utility.Log
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.Probability.ConditionalProbability
 
 /-!
 # Dual characterizations of the reverse information projection
@@ -21,6 +22,14 @@ optimization: a member `R` of the effective null equivalent to `Q` is the revers
 projection exactly when `∫⁻ dP/dR ∂Q ≤ 1` for every member `P` of the effective null, and exactly
 when `∫ log (dP/dR) ∂Q ≤ 0` for every such `P` [LRR25, Theorem 3.6]. Here `dP/dR` is
 `P.rnDeriv R`, the density of the part of `P` absolutely continuous with respect to `R`.
+
+Without assuming `Q` equivalent to a member of the effective null, and for `Q` only a finite
+measure, let `X` be the numeraire and `A = {X < ∞}`. A measure `R` in `Q(A) • effectiveSet S`,
+absolutely continuous with respect to `Q` and with respect to which the restriction of `Q` to `A`
+is absolutely continuous, is the reverse information projection exactly when
+`∫⁻_A dP/dR ∂Q ≤ 1` for every member `P` of the effective null, and exactly when
+`∫_A log (Q(A) · dP/dR) ∂Q ≤ 0` for every such `P` [LRR25, Theorem 3.13]. Under `Q` conditioned
+on `A`, `X` is still the numeraire (`ProbabilityTheory.IsNumeraire.cond_ne_top`).
 
 With densities with respect to a σ-finite reference measure, the conditions need only be checked
 on the members of the null itself, in the linear form `∫⁻ p / r ∂Q ≤ 1` or in the logarithmic form
@@ -38,6 +47,11 @@ as the limit of members of the null whose relative entropies from `Q` approach t
   `P*`.
 * `ProbabilityTheory.tfae_eq_ripr`: **the dual characterizations of the reverse information
   projection** [LRR25, Theorem 3.6].
+* `ProbabilityTheory.IsNumeraire.tfae_eq_ripr`: **the dual characterizations of the reverse
+  information projection, for any alternative** [LRR25, Theorem 3.13]: for a finite measure `Q`
+  with numeraire `X` and `A = {X < ∞}`, a measure `R ∈ Q(A) • effectiveSet S` with `R ≪ Q` and
+  `Q.restrict A ≪ R` is the reverse information projection iff `∫⁻_A dP/dR ∂Q ≤ 1` for every
+  member `P` of the effective null, iff `∫_A log (Q(A) · dP/dR) ∂Q ≤ 0` for every such `P`.
 * `ProbabilityTheory.tfae_eq_ripr_of_dominated`: **the reverse information projection with a
   reference measure** [LRR25, Theorem 4.7]: with densities with respect to a reference measure,
   the dual conditions need only be checked on the members of the null.
@@ -58,6 +72,9 @@ This file is adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`. There, `R = P*` is derived from the
 logarithmic condition through the midpoint of `R` and `P*`; here it goes through
 `∫⁻ dP/dR ∂Q ≤ 1` and `eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one`.
+`ProbabilityTheory.IsNumeraire.tfae_eq_ripr` is adapted from the same file at commit
+`d4a60a9b6c32b0d4cebc30cbf785ab6d74e772ef`; as in the paper, it reduces to
+`ProbabilityTheory.tfae_eq_ripr` under `Q` conditioned on `{X < ∞}` when `Q(X < ∞) ≠ 0`.
 
 ## References
 
@@ -69,7 +86,7 @@ public section
 
 open MeasureTheory Set
 
-open scoped ENNReal
+open scoped ENNReal Pointwise
 
 namespace ProbabilityTheory
 
@@ -162,6 +179,97 @@ lemma tfae_eq_ripr [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
       (a := 1 - t) (by simp) ht.2.ne_top)] with ω hω
     rw [hω]
   tfae_finish
+
+/-! ### The dual characterizations for any alternative -/
+
+/-- `ProbabilityTheory.IsNumeraire.tfae_eq_ripr` when `Q(X < ∞) ≠ 0`: the three conditions are
+those of `ProbabilityTheory.tfae_eq_ripr` under the probability measure `Q[|X < ∞]`. -/
+private lemma IsNumeraire.tfae_eq_ripr_of_ne_zero [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    {X : Ω → ℝ≥0∞} (hX : IsNumeraire X S Q) (hRQ : R ≪ Q)
+    (hQR : Q.restrict {ω | X ω ≠ ∞} ≪ R) (hRS : R ∈ Q {ω | X ω ≠ ∞} • effectiveSet S)
+    (h0 : Q {ω | X ω ≠ ∞} ≠ 0) :
+    List.TFAE [R = ripr Q S,
+      ∀ P ∈ effectiveSet S, ∫⁻ ω in {ω | X ω ≠ ∞}, P.rnDeriv R ω ∂Q ≤ 1,
+      ∀ P ∈ effectiveSet S,
+        ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Q {ω | X ω ≠ ∞} * P.rnDeriv R ω) ∂Q ≤ 0] := by
+  set A := {ω | X ω ≠ ∞}
+  obtain ⟨R₀, hR₀, rfl⟩ := Set.mem_smul_set.mp hRS
+  have hA_top : Q A ≠ ∞ := measure_ne_top _ _
+  have : IsProbabilityMeasure Q[|A] := cond_isProbabilityMeasure h0
+  have : IsFiniteMeasure R₀ := isFiniteMeasure_of_mem_effectiveSet hS hR₀
+  -- Step 1: `R₀` is equivalent to `Q[|A]`; it lives on `A`, as `X` is an e-variable for it.
+  have hR₀A : R₀.restrict A = R₀ :=
+    Measure.restrict_eq_self_of_ae_mem ((isEVar_effectiveSet_iff.mpr hX.isEVar).ae_ne_top hR₀)
+  have hR₀Q : R₀ ≪ Q[|A] := by
+    rw [← hR₀A]
+    exact (((Measure.absolutelyContinuous_smul h0).trans hRQ).restrict A).trans
+      (restrict_absolutelyContinuous_cond hA_top)
+  have hQR₀ : Q[|A] ≪ R₀ := by
+    -- `Q[|A]` is `(Q A)⁻¹ • Q.restrict A` by definition of `ProbabilityTheory.cond`
+    rw [cond]
+    exact Measure.smul_absolutelyContinuous.trans (hQR.trans Measure.smul_absolutelyContinuous)
+  -- Step 2: the three conditions are those of `tfae_eq_ripr` for `R₀` under `Q[|A]`.
+  have h1 : Q A • R₀ = ripr Q S ↔ R₀ = ripr Q[|A] S := by
+    rw [hX.ripr_cond_ne_top hS]
+    refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+    · rw [← h, smul_smul, ENNReal.inv_mul_cancel h0 hA_top, one_smul]
+    · rw [h, smul_smul, ENNReal.mul_inv_cancel h0 hA_top, one_smul]
+  have h_rnDeriv (P : Measure Ω) (hP : P ∈ effectiveSet S) :
+      P.rnDeriv (Q A • R₀) =ᵐ[Q.restrict A] fun ω ↦ (Q A)⁻¹ * P.rnDeriv R₀ ω := by
+    have : IsFiniteMeasure P := isFiniteMeasure_of_mem_effectiveSet hS hP
+    filter_upwards [(hQR.trans Measure.smul_absolutelyContinuous).ae_le
+      (Measure.rnDeriv_smul_right_of_ne_top P R₀ h0 hA_top)] with ω hω
+    rw [hω, Pi.smul_apply, smul_eq_mul]
+  have h2 (P : Measure Ω) (hP : P ∈ effectiveSet S) :
+      ∫⁻ ω in A, P.rnDeriv (Q A • R₀) ω ∂Q = ∫⁻ ω, P.rnDeriv R₀ ω ∂Q[|A] := by
+    -- `Q[|A]` is `(Q A)⁻¹ • Q.restrict A` by definition of `ProbabilityTheory.cond`
+    rw [lintegral_congr_ae (h_rnDeriv P hP), lintegral_const_mul _ (by fun_prop), cond]
+    simp
+  have h3 (P : Measure Ω) (hP : P ∈ effectiveSet S) :
+      ∫ᵉ ω in A, ENNReal.log (Q A * P.rnDeriv (Q A • R₀) ω) ∂Q ≤ 0 ↔
+        ∫ᵉ ω, ENNReal.log (P.rnDeriv R₀ ω) ∂Q[|A] ≤ 0 := by
+    have h_eq : ∫ᵉ ω in A, ENNReal.log (Q A * P.rnDeriv (Q A • R₀) ω) ∂Q =
+        ∫ᵉ ω in A, ENNReal.log (P.rnDeriv R₀ ω) ∂Q := by
+      refine eintegral_congr_ae ?_
+      filter_upwards [h_rnDeriv P hP] with ω hω
+      rw [hω, ← mul_assoc, ENNReal.mul_inv_cancel h0 hA_top, one_mul]
+    have h_pos : (0 : EReal) < ((Q A)⁻¹ : ℝ≥0∞) :=
+      EReal.coe_ennreal_pos.mpr (ENNReal.inv_pos.mpr hA_top)
+    -- `Q[|A]` is `(Q A)⁻¹ • Q.restrict A` by definition of `ProbabilityTheory.cond`
+    rw [h_eq, cond, eintegral_smul_measure (ENNReal.inv_ne_top.mpr h0), EReal.mul_nonpos_iff]
+    simp [h_pos.le, h_pos.not_ge]
+  -- Step 3: conclude with `tfae_eq_ripr`.
+  rw [h1, forall₂_congr fun P hP ↦ by rw [h2 P hP], forall₂_congr h3]
+  exact tfae_eq_ripr hS hR₀ hR₀Q hQR₀
+
+/-- **The dual characterizations of the reverse information projection, for any alternative**
+[LRR25, Theorem 3.13]. Let `S` be a null of measures of mass at most one, `X` the numeraire under
+a finite measure `Q`, `A = {X < ∞}`, and `R` a measure absolutely continuous with respect to `Q`,
+with respect to which the restriction of `Q` to `A` is absolutely continuous, and that is `Q(A)`
+times a member of the effective null. The following are equivalent: `R` is the reverse
+information projection; `∫⁻_A dP/dR ∂Q ≤ 1` for every member `P` of the effective null;
+`∫_A log (Q(A) dP/dR) ∂Q ≤ 0` for every member `P` of the effective null. Here `dP/dR` is
+`P.rnDeriv R`. The reverse information projection satisfies the hypotheses on `R`
+(`ProbabilityTheory.IsNumeraire.ripr_absolutelyContinuous_restrict`,
+`ProbabilityTheory.IsNumeraire.restrict_absolutelyContinuous_ripr` and
+`ProbabilityTheory.IsNumeraire.ripr_mem_smul_effectiveSet`). -/
+lemma IsNumeraire.tfae_eq_ripr [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    {X : Ω → ℝ≥0∞} (hX : IsNumeraire X S Q) (hRQ : R ≪ Q)
+    (hQR : Q.restrict {ω | X ω ≠ ∞} ≪ R) (hRS : R ∈ Q {ω | X ω ≠ ∞} • effectiveSet S) :
+    List.TFAE [R = ripr Q S,
+      ∀ P ∈ effectiveSet S, ∫⁻ ω in {ω | X ω ≠ ∞}, P.rnDeriv R ω ∂Q ≤ 1,
+      ∀ P ∈ effectiveSet S,
+        ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Q {ω | X ω ≠ ∞} * P.rnDeriv R ω) ∂Q ≤ 0] := by
+  rcases eq_or_ne (Q {ω | X ω ≠ ∞}) 0 with h0 | h0
+  · -- if `Q(X < ∞) = 0`, then `R = 0 = ripr Q S` and the integrals over `{X < ∞}` vanish
+    have h_restrict : Q.restrict {ω | X ω ≠ ∞} = 0 := Measure.restrict_eq_zero.mpr h0
+    obtain ⟨R₀, -, rfl⟩ := Set.mem_smul_set.mp hRS
+    have h1 : Q {ω | X ω ≠ ∞} • R₀ = ripr Q S := by
+      rw [hX.ripr_eq_restrict hS, h_restrict, withDensity_zero_left, h0, zero_smul]
+    tfae_have 1 ↔ 2 := iff_of_true h1 (by simp [h_restrict])
+    tfae_have 1 ↔ 3 := iff_of_true h1 (by simp [h_restrict])
+    tfae_finish
+  · exact hX.tfae_eq_ripr_of_ne_zero hS hRQ hQR hRS h0
 
 /-! ### With a reference measure -/
 

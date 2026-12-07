@@ -122,6 +122,18 @@ almost surely positive.
   numeraire under the restriction of `Q` to the event where it is finite. It is adapted from
   `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean` in the paper project
   `RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
+* `ProbabilityTheory.IsNumeraire.cond_ne_top`, `ProbabilityTheory.IsNumeraire.ripr_cond_ne_top`:
+  **the numeraire on the event where it is finite** (parts of [LRR25, Theorem 3.13]): a numeraire
+  `X` under a finite measure `Q` is a numeraire under `Q` conditioned on `{X < ∞}`, and, for a null
+  of measures of mass at most one, the reverse information projection of that conditioned measure
+  is `ripr Q S / Q(X < ∞)`.
+* `ProbabilityTheory.IsNumeraire.ripr_eq_restrict`,
+  `ProbabilityTheory.IsNumeraire.ripr_absolutelyContinuous_restrict`,
+  `ProbabilityTheory.IsNumeraire.restrict_absolutelyContinuous_ripr`,
+  `ProbabilityTheory.IsNumeraire.ripr_mem_smul_effectiveSet`: for a null of measures of mass at
+  most one, the reverse information projection is the measure of density `X⁻¹` with respect to
+  `Q` restricted to `{X < ∞}`, it is equivalent to that restriction, and it lies in
+  `Q(X < ∞) • effectiveSet S` (parts of [LRR25, Theorem 3.13, (3.6)]).
 * `ProbabilityTheory.IsNumeraire.ae_eq_of_ae_le`: an e-variable that is almost surely at least a
   numeraire is almost surely equal to it.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
@@ -146,6 +158,9 @@ almost surely positive.
 `ProbabilityTheory.isNumeraire_one_iff_mem_effectiveSet` and `ProbabilityTheory.ripr_eq_self_iff`
 are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EffectiveSet.lean` in the
 same paper project at commit `d4a60a9`.
+`ProbabilityTheory.IsNumeraire.cond_ne_top` and the lemmas after it on the reverse information
+projection are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
+the same repository at commit `d4a60a9b6c32b0d4cebc30cbf785ab6d74e772ef`.
 
 ## References
 
@@ -165,7 +180,7 @@ public section
 
 open MeasureTheory Set
 
-open scoped ENNReal Topology
+open scoped ENNReal Topology Pointwise
 
 namespace ProbabilityTheory
 
@@ -680,6 +695,79 @@ theorem IsNumeraire.restrict_ne_top [IsFiniteMeasure Q] (hX : IsNumeraire X S Q)
   refine isNumeraire_of_lintegral_div_le hX.isEVar (measure_ne_top _ _) fun Y hY ↦ ?_
   rw [h_fs]
   exact (setLIntegral_le_lintegral _ _).trans (hX.lintegral_div_le_measure_fsupport hY)
+
+/-- A numeraire under a finite measure `Q` is a numeraire under `Q` conditioned on the event where
+it is finite (part of [LRR25, Theorem 3.13]). -/
+theorem IsNumeraire.cond_ne_top [IsFiniteMeasure Q] (hX : IsNumeraire X S Q) :
+    IsNumeraire X S Q[|{ω | X ω ≠ ∞}] := by
+  rcases eq_or_ne (Q {ω | X ω ≠ ∞}) 0 with h0 | h0
+  · rw [cond_eq_zero_of_meas_eq_zero h0, ← Measure.restrict_eq_zero.mpr h0]
+    exact hX.restrict_ne_top
+  · -- `Q[|A]` is `(Q A)⁻¹ • Q.restrict A` by definition of `ProbabilityTheory.cond`
+    rw [cond]
+    exact IsNumeraireFor.smul hX.restrict_ne_top (ENNReal.inv_ne_top.mpr h0)
+
+/-- For the numeraire `X` of a null of measures of mass at most one under a finite measure `Q`,
+the reverse information projection is the measure of density `X⁻¹` with respect to the
+restriction of `Q` to the event where `X` is finite. -/
+theorem IsNumeraire.ripr_eq_restrict [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hX : IsNumeraire X S Q) :
+    ripr Q S = (Q.restrict {ω | X ω ≠ ∞}).withDensity fun ω ↦ (X ω)⁻¹ := by
+  have hA : MeasurableSet {ω | X ω ≠ ∞} :=
+    (measurableSet_singleton ∞).compl.preimage hX.measurable
+  -- `X⁻¹` vanishes where `X = ∞`, so that it is its own indicator on `{X ≠ ∞}`
+  have h_ind : {ω | X ω ≠ ∞}.indicator (fun ω ↦ (X ω)⁻¹) = fun ω ↦ (X ω)⁻¹ :=
+    indicator_eq_self.mpr fun ω hω ↦ by simpa using hω
+  rw [hX.ripr_eq hS, ← withDensity_indicator hA, h_ind]
+
+/-- For the numeraire `X` of a null of measures of mass at most one under a finite measure `Q`,
+the reverse information projection vanishes where `X = ∞`: it is absolutely continuous with
+respect to the restriction of `Q` to the event `{X < ∞}` (part of [LRR25, Theorem 3.13, (3.6)]). -/
+theorem IsNumeraire.ripr_absolutelyContinuous_restrict [IsFiniteMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsNumeraire X S Q) :
+    ripr Q S ≪ Q.restrict {ω | X ω ≠ ∞} := by
+  rw [hX.ripr_eq_restrict hS]
+  exact withDensity_absolutelyContinuous _ _
+
+/-- For the numeraire `X` of a null of measures of mass at most one under a finite measure `Q`,
+the restriction of `Q` to the event `{X < ∞}` is absolutely continuous with respect to the reverse
+information projection (part of [LRR25, Theorem 3.13, (3.6)]). -/
+theorem IsNumeraire.restrict_absolutelyContinuous_ripr [IsFiniteMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsNumeraire X S Q) :
+    Q.restrict {ω | X ω ≠ ∞} ≪ ripr Q S := by
+  rw [hX.ripr_eq_restrict hS]
+  refine withDensity_absolutelyContinuous' hX.measurable.inv.aemeasurable ?_
+  filter_upwards [ae_restrict_mem ((measurableSet_singleton ∞).compl.preimage hX.measurable)]
+    with ω hω using by simpa using hω
+
+/-- For the numeraire `X` of a null of measures of mass at most one under a finite measure `Q`,
+the reverse information projection is `Q(X < ∞)` times a member of the effective null
+(part of [LRR25, Theorem 3.13, (3.6)]). -/
+theorem IsNumeraire.ripr_mem_smul_effectiveSet [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hX : IsNumeraire X S Q) : ripr Q S ∈ Q {ω | X ω ≠ ∞} • effectiveSet S := by
+  -- `X` is `Q`-almost surely positive, so that `{X < ∞}` is `Q`-almost surely its finite support
+  have h_fs : Q X.fsupport = Q {ω | X ω ≠ ∞} := by
+    refine measure_congr ?_
+    filter_upwards [hX.ae_ne_zero hS] with ω hω
+    simp [hω]
+  have h_mem : (Q {ω | X ω ≠ ∞})⁻¹ • ripr Q S ∈ effectiveSet S := by
+    rw [← h_fs, hX.ripr_eq hS]
+    exact (isNumeraire_iff_smul_withDensity_inv_mem_effectiveSet.mp hX).2
+  have h_eq : Q {ω | X ω ≠ ∞} • ((Q {ω | X ω ≠ ∞})⁻¹ • ripr Q S) = ripr Q S := by
+    rcases eq_or_ne (Q {ω | X ω ≠ ∞}) 0 with h0 | h0
+    · simp [hX.ripr_eq_restrict hS, Measure.restrict_eq_zero.mpr h0]
+    · rw [smul_smul, ENNReal.mul_inv_cancel h0 (measure_ne_top _ _), one_smul]
+  rw [← h_eq]
+  exact smul_mem_smul_set h_mem
+
+/-- For the numeraire `X` of a null of measures of mass at most one under a finite measure `Q`,
+the reverse information projection of `Q` conditioned on the event `{X < ∞}` is that of `Q`
+divided by `Q(X < ∞)` (part of [LRR25, Theorem 3.13]). -/
+theorem IsNumeraire.ripr_cond_ne_top [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hX : IsNumeraire X S Q) :
+    ripr Q[|{ω | X ω ≠ ∞}] S = (Q {ω | X ω ≠ ∞})⁻¹ • ripr Q S := by
+  -- `Q[|A]` is `(Q A)⁻¹ • Q.restrict A` by definition of `ProbabilityTheory.cond`
+  rw [hX.cond_ne_top.ripr_eq hS, hX.ripr_eq_restrict hS, cond, withDensity_smul_measure]
 
 /-- **An e-variable exact under a member of the effective null is a numeraire** [EVR26, Note 42,
 Theorem 7]. If `μ` is in the effective null of `S` and the e-variable `X` has `∫⁻ X ∂μ = 1`, then
