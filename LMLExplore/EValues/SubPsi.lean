@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.Basic
+public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.SubGaussian.SequentialCompleteClass
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Martingale.ExactVille
@@ -92,6 +93,8 @@ line `a + b n`.
   supermartingale for that null.
 * `ProbabilityTheory.oneSidedCondSubgaussianNull_eq_condEVarNull`: the one-sided conditionally
   `1`-sub-Gaussian null is the null of the sub-Gaussian bets.
+* `ProbabilityTheory.oneSidedSubgaussianNull_eq_polarNull_inter`: the one-sided `σ2`-sub-Gaussian
+  null is the set of probability measures under which every sub-Gaussian bet has mean at most `1`.
 * `ProbabilityTheory.isSubPsiProcess_sum_condEVarNull`,
   `ProbabilityTheory.isSubPsiProcess_sum_sum_condExp_sq`: the partial sums are sub-ψ for the null
   of the sub-ψ bets, and sub-Poisson with Freedman's intrinsic time.
@@ -361,6 +364,17 @@ theorem oneSidedCondSubgaussianNull_eq_condEVarNull :
   · obtain ⟨l, hl, rfl⟩ := he
     exact ⟨by fun_prop, fun Q hQ s hs ↦ (mem_singleton_iff.1 hQ) ▸ h k l hl s hs⟩
   · exact (h k _ (exp_mem_subPsiBets (mem_Ici.2 hl))).setLIntegral_le P (mem_singleton P) s hs
+
+/-- **The one-sided sub-Gaussian null is a sub-ψ null**: it is the set of probability measures
+under which every sub-Gaussian bet `x ↦ exp (t x - σ2 t ^ 2 / 2)`, `t ≥ 0`, has mean at most `1`. -/
+theorem oneSidedSubgaussianNull_eq_polarNull_inter (σ2 : ℝ≥0) :
+    oneSidedSubgaussianNull σ2 =
+      polarNull (subPsiBets (fun t ↦ σ2 * t ^ 2 / 2) (Ici 0)) ∩ {μ | IsProbabilityMeasure μ} := by
+  ext μ
+  rw [mem_oneSidedSubgaussianNull_iff, mem_inter_iff, mem_polarNull_iff, mem_ofPred_eq]
+  refine ⟨fun h ↦ ⟨fun e he ↦ ?_, h.1⟩, fun h ↦ ⟨h.2, fun l hl ↦ h.1 _ (exp_mem_subPsiBets hl)⟩⟩
+  obtain ⟨l, hl, rfl⟩ := he
+  exact h.2 l hl
 
 /-! ### Sub-ψ processes -/
 

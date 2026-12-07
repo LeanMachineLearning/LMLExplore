@@ -40,6 +40,10 @@ measure proves the lower bound of Cramér's theorem.
   `deriv (cgf X μ)` is strictly increasing on the interior of `integrableExpSet X μ`.
 * `ProbabilityTheory.iteratedDeriv_two_cgf_id_pos`, `ProbabilityTheory.strictMonoOn_deriv_cgf_id`:
   the versions for a probability measure on `ℝ` which is not a Dirac mass.
+* `ProbabilityTheory.tilted_mul_eq_withDensity_of_mgf_eq_exp`: if `mgf X μ t = exp c`, the tilt
+  `μ.tilted (t * X ·)` has density `exp (t X - c)` with respect to `μ`.
+* `ProbabilityTheory.isProbabilityMeasure_tilted_mul_of_mgf_pos`: if `mgf X μ t` is positive, the
+  tilt `μ.tilted (t * X ·)` is a probability measure.
 * `ProbabilityTheory.tilted_mul_apply_mem_Icc`: if `a ≤ t X ≤ b` on `A`, then
   `μ.tilted (t * X ·) A` lies between `exp (a - cgf X μ t) μ(A)` and `exp (b - cgf X μ t) μ(A)`.
 * `ProbabilityTheory.exp_mul_le_measureReal_abs_sub_deriv_cgf_le`: for `t` in the interior of
@@ -110,6 +114,24 @@ lemma iteratedDeriv_two_cgf_id_pos {ρ : Measure ℝ} [IsProbabilityMeasure ρ]
     (hρ : ∀ c, ρ ≠ Measure.dirac c) (ht : t ∈ interior (integrableExpSet id ρ)) :
     0 < iteratedDeriv 2 (cgf id ρ) t :=
   iteratedDeriv_two_cgf_pos (fun c h ↦ hρ c <| by simpa using (hasLaw_dirac_of_ae_eq h).map_eq) ht
+
+/-! ### The density of an exponential tilt -/
+
+/-- **The density of an exponential tilt.** If the moment generating function of `X` at `t` is
+`exp c`, the tilted measure `μ.tilted (t * X ·)` is the measure of density `exp (t X - c)` with
+respect to `μ`. -/
+lemma tilted_mul_eq_withDensity_of_mgf_eq_exp {c : ℝ} (h : mgf X μ t = exp c) :
+    μ.tilted (t * X ·) = μ.withDensity fun ω ↦ ENNReal.ofReal (exp (t * X ω - c)) := by
+  ext s hs
+  simp_rw [tilted_mul_apply_mgf' hs, withDensity_apply _ hs, h, exp_sub]
+
+/-- An exponential tilt `μ.tilted (t * X ·)` is a probability measure when the moment generating
+function of `X` at `t` is positive. -/
+lemma isProbabilityMeasure_tilted_mul_of_mgf_pos (h : 0 < mgf X μ t) :
+    IsProbabilityMeasure (μ.tilted (t * X ·)) := by
+  -- The moment generating function of the zero measure is `0`.
+  have : NeZero μ := ⟨by rintro rfl; simp at h⟩
+  exact isProbabilityMeasure_tilted (mgf_pos_iff.1 h)
 
 /-! ### Lower bounds on probabilities by exponential tilting -/
 
