@@ -19,7 +19,9 @@ nonnegative sequence: for `f` antitone on `(c, c + ∑_{t < n} a t]` and integra
 `[c, c + ∑_{t < n} a t]`, and `a t ≥ 0`,
 `∑_{t < n} a t f (c + ∑_{s ≤ t} a s) ≤ ∫_c^{c + ∑_{t < n} a t} f`.
 For an antitone `C : ℝ≥0∞ → ℝ≥0∞`, with possibly infinite values, the Lebesgue integral of `C`
-over `(1 / K, 1]` is likewise at most its upper Riemann sum on the grid of mesh `1 / K`.
+over `(1 / K, 1]` is likewise at most its upper Riemann sum on the grid of mesh `1 / K`, and its
+integral over `[0, b]` is at least that of the step function equal to `C a` on `[0, a]` and to
+`C b` on `(a, b]`.
 
 Adaptive learning rates of online learning are of the form `η_t ∝ f (∑_{s ≤ t} a s)`, where
 `a s` is the squared norm of the subgradient of round `s` (as in AdaGrad), and the regret bounds
@@ -43,6 +45,8 @@ The file also compares the sums `∑_{m ≤ i < n} (i + 1) ^ r` with the integra
 * `AntitoneOn.sum_mul_le_integral_of_integrableOn`: the weighted comparison [Ora, Lemma 4.13].
 * `Antitone.setLIntegral_Ioc_le_sum`: for `C : ℝ≥0∞ → ℝ≥0∞` antitone, the integral of `C` over
   `(1 / K, 1]` is at most its upper Riemann sum on the grid of mesh `1 / K`.
+* `Antitone.mul_add_tsub_mul_le_setLIntegral`: for `C : ℝ≥0∞ → ℝ≥0∞` antitone and
+  `a ≤ b < ∞`, the integral of `C` over `[0, b]` is at least `a C a + (b - a) C b`.
 * `Real.sum_div_sqrt_le_two_mul_sqrt`: `∑_{t < n} a t / √(∑_{s ≤ t} a s) ≤ 2 √(∑_{t < n} a t)`
   for `a t ≥ 0`, the case `f x = 1 / √x`.
 * `Real.sum_div_sqrt_add_le_two_mul_sqrt`: the same bound with the denominators
@@ -166,6 +170,28 @@ theorem Antitone.setLIntegral_Ioc_le_sum {C : ℝ≥0∞ → ℝ≥0∞} (hC : A
           show (((K - j : ℕ) : ℝ) + 1) / K - ((K - j : ℕ) : ℝ) / K = (K : ℝ)⁻¹ by
             field_simp; ring,
           ENNReal.ofReal_inv_of_pos hK', ENNReal.ofReal_natCast]
+
+/-- For `C : ℝ≥0∞ → ℝ≥0∞` antitone and `a ≤ b < ∞`, the integral of `C` over `[0, b]` is at
+least `a C a + (b - a) C b`, the integral of the step function equal to `C a` on `[0, a]` and to
+`C b` on `(a, b]`. -/
+theorem Antitone.mul_add_tsub_mul_le_setLIntegral {C : ℝ≥0∞ → ℝ≥0∞} (hC : Antitone C)
+    {a b : ℝ≥0∞} (hab : a ≤ b) (hb' : b ≠ ∞) :
+    a * C a + (b - a) * C b ≤ ∫⁻ x in Icc (0 : ℝ) b.toReal, C (ENNReal.ofReal x) := by
+  have ha' : a ≠ ∞ := ne_top_of_le_ne_top hb' hab
+  have h_meas : Measurable fun x : ℝ ↦ C (ENNReal.ofReal x) :=
+    hC.measurable.comp ENNReal.measurable_ofReal
+  calc a * C a + (b - a) * C b
+      = (∫⁻ _ in Icc (0 : ℝ) a.toReal, C a) + ∫⁻ _ in Ioc a.toReal b.toReal, C b := by
+        simp [← ENNReal.toReal_sub_of_le hab hb', ha', hb', mul_comm]
+    _ ≤ (∫⁻ x in Icc (0 : ℝ) a.toReal, C (ENNReal.ofReal x)) +
+          ∫⁻ x in Ioc a.toReal b.toReal, C (ENNReal.ofReal x) :=
+        add_le_add
+          (setLIntegral_mono h_meas fun x hx ↦ hC (ENNReal.ofReal_le_of_le_toReal hx.2))
+          (setLIntegral_mono h_meas fun x hx ↦ hC (ENNReal.ofReal_le_of_le_toReal hx.2))
+    _ = ∫⁻ x in Icc (0 : ℝ) b.toReal, C (ENNReal.ofReal x) := by
+        rw [← Icc_union_Ioc_eq_Icc ENNReal.toReal_nonneg (ENNReal.toReal_mono hb' hab),
+          lintegral_union measurableSet_Ioc
+            ((Set.Iic_disjoint_Ioc le_rfl).mono_left Set.Icc_subset_Iic_self)]
 
 namespace Real
 
