@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.Null.Bipolar
 import LMLExplore.Analysis.Convex.ENNReal
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.MeasureTheory.Measure.WithDensity
 
@@ -169,15 +170,10 @@ theorem rnDeriv_le_of_mem_effectiveSet [SigmaFinite μ] (hS : ∀ P ∈ S, P ≪
     (hν : ν ∈ effectiveSet S) :
     ν.rnDeriv μ ≤ᵐ[μ] f := by
   -- every member of `S` is setwise at most `μ.withDensity f`, hence so is `ν`
-  have h_le : μ.withDensity (ν.rnDeriv μ) ≤ μ.withDensity f := by
-    refine (Measure.withDensity_rnDeriv_le ν μ).trans (le_of_mem_effectiveSet hν fun P hP ↦ ?_)
-    have := hS_fin P hP
-    rw [← Measure.withDensity_rnDeriv_eq P μ (hS P hP)]
-    exact withDensity_mono (hf P hP)
-  refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite (Measure.measurable_rnDeriv ν μ)
-    fun s hs _ ↦ ?_
-  rw [← withDensity_apply _ hs, ← withDensity_apply _ hs]
-  exact Measure.le_iff'.1 h_le s
+  refine Measure.rnDeriv_le_of_le_withDensity (le_of_mem_effectiveSet hν fun P hP ↦ ?_)
+  have := hS_fin P hP
+  rw [← Measure.withDensity_rnDeriv_eq P μ (hS P hP)]
+  exact withDensity_mono (hf P hP)
 
 /-- **The effective null of a finite null** [LRR25, Corollary 4.6]. For finitely many finite
 measures `P i`, a measure is in the effective null of `{P i}` exactly when it is setwise below a
