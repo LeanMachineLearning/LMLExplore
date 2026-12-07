@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.TransportationCost
+public import LMLExplore.SequentialLearning.MixtureLikelihood
 public import Statlib.EValues.EVariable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
@@ -19,7 +20,7 @@ import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
-# Certificates for identification: validity of the reported level and its converse
+# Certificates for identification: validity, the converse, and mixture certificates
 
 In a bandit identification task, a *certificate system* attaches to each answer `i` an e-process
 `E^i` for the alternatives to `i`, the admissible models for which `i` is not a correct answer
@@ -50,6 +51,10 @@ law of the stopped history at every alternative to `i`: `E` is an e-variable
   admissible model with the single correct answer `j`, which has an alternative:
   in expected logarithm, the level certified at the budget `T` is not smaller than
   `exp (-T / T*(θ))` up to a constant factor, the rate of fixed-confidence identification.
+* **Certificates for exponential families.** When the arms of the alternatives to `i` have laws in
+  exponential families, with vectors of natural parameters in a set `C`, the mixture likelihood
+  under a prior over the maximum likelihood on `C` (`LMLExplore.mixLikRatio`) is an e-process for
+  the alternatives to `i`, whatever the sampling rule.
 
 ## Main definitions
 
@@ -64,6 +69,10 @@ In the namespace `LMLExplore.Identification`:
 
 ## Main statements
 
+* `IdentTask.isAltEProcess_mixLikRatio`: [EVR26, Note 39, Theorem 4 (1)] when the laws of the arms
+  at the alternatives to `i` lie in exponential families, with vectors of natural parameters in a
+  set `C`, the mixture likelihood under a prior over the maximum likelihood on `C` is an e-process
+  for the alternatives to `i` along every sampling rule.
 * `IdentTask.IsAltEProcess.eintegral_log_le_answerValue_mul`: [EVR26, Note 39, Theorem 2] for an
   e-process `E` for the alternatives to an answer `i` that has an alternative, and an
   identification algorithm that stops almost surely at `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]` at the
@@ -99,7 +108,7 @@ that are not correct.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents. Note 39, `results/39-certified-fixed-budget-identification.md`,
-  Theorems 1 and 2 and Corollary 2.1.
+  Theorems 1 and 2, Corollary 2.1 and Theorem 4 (1).
 -/
 
 public section
@@ -158,6 +167,25 @@ lemma isAltEProcess_one : task.IsAltEProcess alg i 1 := by
   rintro _ ⟨θ, -, S, -, rfl⟩
   rw [Measure.restrict_apply_univ]
   exact prob_le_one
+
+/-- **Mixture likelihood over maximum likelihood is an e-process for the alternatives**
+[EVR26, Note 39, Theorem 4 (1)]. Let the arm `a` of every alternative to `i` have its law in the
+exponential family of `ρ a` and `T a`, with a vector of natural parameters in the set `C`, and let
+`π` be a prior of mass at most `1` on the vectors of natural parameters whose coordinates are almost
+surely natural parameters of the families. Then the mixture likelihood under `π` over the maximum
+likelihood on `C` is an e-process for the alternatives to `i` along every sampling rule. -/
+theorem isAltEProcess_mixLikRatio [Countable α] [MeasurableSingletonClass α]
+    {ρ : α → Measure 𝓨} [∀ a, SFinite (ρ a)] {T : α → 𝓨 → ℝ} (hT : ∀ a, Measurable (T a))
+    {C : Set (α → ℝ)}
+    (hν : ∀ θ ∈ task.alt i, ∃ η ∈ C, ∀ a, task.ν θ a = (ρ a).expFamily (T a) (η a))
+    {π : Measure (α → ℝ)} (hπ1 : π Set.univ ≤ 1)
+    (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ integrableExpSet (T a) (ρ a)) :
+    task.IsAltEProcess alg i (mixLikRatio ρ T π C) := by
+  have : IsFiniteMeasure π := ⟨hπ1.trans_lt ENNReal.one_lt_top⟩
+  refine isAltEProcess_iff.2 ⟨measurable_mixLikRatio hT π C, ?_⟩
+  rintro _ ⟨θ, hθ, S, hS, rfl⟩
+  obtain ⟨η, hηC, hνη⟩ := hν θ hθ
+  exact (setLIntegral_stoppedHistMeasure_mixLikRatio_le hT hνη hηC hπ hS).trans hπ1
 
 section ConverseInExpectation
 
