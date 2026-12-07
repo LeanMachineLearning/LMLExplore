@@ -29,7 +29,6 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -108,7 +107,8 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
 
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
-  every alternative of a class on which a countable family of block bets determines the rate.
+  every alternative of a class on which a family of block bets, indexed by any countable type,
+  determines the rate.
 * `ProbabilityTheory.exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup`: the tests of that
   e-process have `τ α / log (1/α) → 1 / bipolarRate Q S₁`, almost surely and in expectation, at
   every alternative `Q` of the class.
@@ -143,8 +143,9 @@ last one: for `0 < c < bipolarRate Q S₁`, some member `g i` has `c * len i < �
 truncated from above at a level where its mean loses little
 (`MeasureTheory.Integrable.tendsto_integral_min`), it gives a random walk on the blocks with
 increments bounded above, which the time mixture follows up to `δ` per block and a constant, and
-Wald's bound on first passage times (`ProbabilityTheory.lintegral_hittingAfter_sum_seqBlock_le`)
-gives `limsup 𝔼[τ α] / log (1/α) ≤ 1 / c`. The truncation lets the members of the family be
+Wald's bound on first passage times
+(`ProbabilityTheory.lintegral_hittingAfter_timeMixture_familyBet_le`) gives
+`limsup 𝔼[τ α] / log (1/α) ≤ 1 / c`. The truncation lets the members of the family be
 integrable at the alternatives rather than bounded. The proof follows the proof of the tests for
 the dominated alternatives in `EValuesResearch/Results/UniversalTests.lean` (commit `83205cb`) in
 the paper project, with the time mixture in place of the mixture over the numbers of blocks there;
@@ -312,11 +313,12 @@ private lemma ae_tendsto_log_timeMixture_familyBet_div (hS₁ : ∀ P ∈ S₁, 
 
 /-- **One e-process at the bipolar rate from a family of block bets** [DS26, Proposition 5.2, last
 sentence; Theorem 5.7]. Let `S₁` be a null of probability measures on any measurable space, and
-`g i` functions of blocks of `len i` observations, with `exp (g i)` an e-variable for the
-`len i`-sample null, such that for every probability measure `Q` of a class `𝒬`, each `g i` is
-integrable under `Q ^ len i` and `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one
-e-process `E` for the i.i.d. null, in the filtration `Filtration.piLT` of the observations and
-nondecreasing in time, such that:
+`g i`, for `i` in a countable type, functions of blocks of `len i` observations, with `exp (g i)`
+an e-variable for the `len i`-sample null, such that for every probability measure `Q` of a class
+`𝒬`, each `g i` is integrable under `Q ^ len i` and
+`bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
+null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, such
+that:
 
 * its supremum `⨆ n, E n` over time is an e-variable for the i.i.d. null;
 * `E` attains the bipolar rate on `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
@@ -327,8 +329,9 @@ The other inequality, `(∫ g i ∂Q ^ len i) / len i ≤ bipolarRate Q S₁`, h
 `len i ≥ 1` (`ProbabilityTheory.integral_div_le_bipolarRate`). Bounded measurable members, as in
 `ProbabilityTheory.exists_attainsBipolarRate_tfae`, are integrable. A member of no observation has
 the value `0` here (division by zero). -/
-theorem exists_isEProcess_attainsBipolarRate_of_le_iSup
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)}
+theorem exists_isEProcess_attainsBipolarRate_of_le_iSup {ι : Type*} [Countable ι] {len : ι → ℕ}
+    {g : (i : ι) → (Fin (len i) → 𝓧) → ℝ} (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    {𝒬 : Set (Measure 𝓧)}
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i)))
     (hgi : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
       ∀ i, Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q))
@@ -342,88 +345,35 @@ theorem exists_isEProcess_attainsBipolarRate_of_le_iSup
         Tendsto (fun n : ℕ ↦
             (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
           atTop (𝓝 (bipolarRate Q S₁)) := by
-  have hG := isEVar_familyBet hS₁ hge
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- with no bet, `𝒬` has no probability measure, as the bipolar rate is nonnegative
+    have h𝒬 (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) : False := by
+      have h := hsup Q hQ
+      rw [iSup_of_empty] at h
+      exact (EReal.bot_lt_zero.trans_le
+        (bipolarRate_nonneg Q fun P hP ↦ (hS₁ P hP).measure_univ.le)).not_ge h
+    have hG (n : ℕ) : IsEVar (fun _ : Fin n → 𝓧 ↦ (0 : ℝ≥0∞)) (sampleNull S₁ n) := isEVar_zero
+    exact ⟨timeMixture fun _ _ ↦ 0, isEProcess_timeMixture hG, monotone_timeMixture _,
+      isEVar_iSup_timeMixture hG, ⟨fun Q _ hQ ↦ (h𝒬 Q hQ).elim⟩, fun Q _ hQ ↦ (h𝒬 Q hQ).elim⟩
+  -- reindex the family by `ℕ`
+  obtain ⟨e, he⟩ := exists_surjective_nat ι
+  have hsup' (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) : bipolarRate Q S₁ ≤
+      ⨆ j, (((∫ x, g (e j) x ∂Measure.pi (fun _ : Fin (len (e j)) ↦ Q)) / len (e j) : ℝ) :
+        EReal) :=
+    (hsup Q hQ).trans_eq (he.iSup_comp fun i ↦
+      (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal)).symm
+  have hge' (j : ℕ) := hge (e j)
+  have hG := isEVar_familyBet (len := fun j ↦ len (e j)) (g := fun j ↦ g (e j)) hS₁ hge'
   have hE := isEProcess_timeMixture hG
-  refine ⟨timeMixture (familyBet len g), hE, monotone_timeMixture _, isEVar_iSup_timeMixture hG,
-    ⟨fun Q _ hQ ↦ ae_tendsto_log_timeMixture_familyBet_div hS₁ hge Q (hgi Q hQ) (hsup Q hQ)⟩,
-    fun Q _ hQ ↦ ?_⟩
-  exact tendsto_of_le_liminf_of_limsup_le ((hsup Q hQ).trans (iSup_le fun i ↦
-    le_liminf_eintegral_log_timeMixture_familyBet Q i (hgi Q hQ i)))
+  refine ⟨timeMixture (familyBet (fun j ↦ len (e j)) fun j ↦ g (e j)), hE, monotone_timeMixture _,
+    isEVar_iSup_timeMixture hG, ⟨fun Q _ hQ ↦ ae_tendsto_log_timeMixture_familyBet_div hS₁ hge' Q
+      (fun j ↦ hgi Q hQ (e j)) (hsup' Q hQ)⟩, fun Q _ hQ ↦ ?_⟩
+  exact tendsto_of_le_liminf_of_limsup_le ((hsup' Q hQ).trans (iSup_le fun j ↦
+    le_liminf_eintegral_log_timeMixture_familyBet (len := fun j ↦ len (e j))
+      (g := fun j ↦ g (e j)) Q j (hgi Q hQ (e j))))
     (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)
 
 /-! ### The tests at the rate -/
-
-/-- At `n = k * m` observations, `k ≥ 1` blocks of `m ≥ 1` observations, the logarithm
-`log (n (n + 1))` of the inverse of the weight of the time mixture is at most
-`δ k + 2 log m + 2 δ + 2 log (2 / δ)`, for every `δ > 0`. -/
-private lemma log_natCast_mul_add_one_le {m : ℕ} (hm : 1 ≤ m) {δ : ℝ} (hδ : 0 < δ) {k : ℕ}
-    (hk : 1 ≤ k) :
-    Real.log (((k * m : ℕ) : ℝ) * ((k * m : ℕ) + 1)) ≤
-      δ * k + (2 * Real.log m + (2 * δ + 2 * Real.log (2 / δ))) := by
-  have hm' : (1 : ℝ) ≤ m := by exact_mod_cast hm
-  have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
-  have hkm : (0 : ℝ) < k * m := by positivity
-  push_cast
-  -- both factors `k m` and `k m + 1` are at most `(k + 1) m`
-  have h1 : Real.log (k * m) ≤ Real.log (k + 1) + Real.log m := by
-    rw [← Real.log_mul (by positivity) (by positivity)]
-    exact Real.log_le_log hkm (by nlinarith)
-  have h2 : Real.log (k * m + 1) ≤ Real.log (k + 1) + Real.log m := by
-    rw [← Real.log_mul (by positivity) (by positivity)]
-    exact Real.log_le_log (by positivity) (by nlinarith)
-  -- `log (k + 1) ≤ δ (k + 1) / 2 - 1 + log (2 / δ)`, from `log x ≤ x - 1`
-  have h3 : Real.log (k + 1) ≤ δ * (k + 1) / 2 - 1 + Real.log (2 / δ) := by
-    have hB : Real.log (k + 1) = Real.log (δ * (k + 1) / 2) + Real.log (2 / δ) := by
-      rw [← Real.log_mul (by positivity) (by positivity)]
-      congr 1
-      field_simp
-    rw [hB]
-    linarith [Real.log_le_sub_one_of_pos (by positivity : 0 < δ * (k + 1) / 2)]
-  rw [Real.log_mul hkm.ne' (by positivity)]
-  linarith
-
-/-- **The pathwise bound on the time of the tests.** Let `g i` be a member of the family on
-`len i ≥ 1` observations, `δ > 0`, `v` a function of `len i` observations with `v ≤ g i - δ`, and
-`L ≥ 0` with `log (1/α) ≤ L`. The first time at which the time mixture of the bets of the family
-reaches `α⁻¹` is at most `len i` times the first time at which the sum of the values of `v` over
-the blocks of `len i` observations reaches `L + A`, for the constant
-`A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`. -/
-private lemma toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
-    (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ} (hv : ∀ x, v x ≤ g i x - δ) {α : ℝ≥0∞} {L : ℝ}
-    (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) (ω : ℕ → 𝓧) :
-    ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω) ≤
-      len i * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-        (Set.Ici (L + ((i + 1) * Real.log 2 +
-          (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
-  set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
-  -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
-  have hA : 0 < A := by
-    have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
-    have h2 : 0 ≤ Real.log (len i) := Real.log_nonneg (by exact_mod_cast hlen)
-    have h3 := Real.one_sub_inv_le_log_of_pos (by positivity : 0 < 2 / δ)
-    rw [inv_div] at h3
-    linarith
-  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
-    fun k hmem ↦ ?_
-  rw [Set.mem_Ici] at hmem
-  -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
-  have hk1 : 1 ≤ k := by
-    rcases Nat.eq_zero_or_pos k with rfl | hk0
-    · rw [Finset.range_zero, Finset.sum_empty] at hmem
-      linarith
-    · exact hk0
-  have hsum : L + A + δ * k ≤ ∑ j ∈ Finset.range k, g i (seqBlock (len i) j ω) := by
-    have := Finset.sum_le_sum fun j (_ : j ∈ Finset.range k) ↦ hv (seqBlock (len i) j ω)
-    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
-    linarith
-  -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
-  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
-  rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
-  refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
-    (log_le_log_timeMixture_add _ (Nat.mul_pos hk1 hlen).ne' ω))))
-  rw [← EReal.coe_sub, EReal.coe_le_coe_iff, Nat.mul_div_cancel k hlen]
-  linarith [log_natCast_mul_add_one_le hlen hδ hk1]
 
 /-- **The expected time of the tests, from one member of the family.** Let `g i` be a measurable
 member of the family on `len i ≥ 1` observations, integrable under `Q₁ ^ len i`, with
@@ -470,40 +420,14 @@ private lemma limsup_lintegral_hittingAfter_timeMixture_familyBet_div_log_le (Q�
     have := min_le_left (g i x) C
     simp only [v]
     linarith
-  -- Step 2: for `α ∈ (0, 1)`, `𝔼[τ α] ≤ m (A + C) / a + log (1/α) / c`, from the pathwise bound
-  -- and Wald's bound on first passage times for the walk of the values of `v` on the blocks
-  refine ENNReal.limsup_div_toENNReal_log_inv_le (K := ENNReal.ofReal (m * (A + C) / a))
-    ENNReal.ofReal_ne_top fun α hα0 hα1 ↦ ?_
-  set L := (ENNReal.log α⁻¹).toReal
-  have hlogtop : ENNReal.log α⁻¹ ≠ ⊤ := by simpa using hα0.ne'
-  have hLL : (ENNReal.log α⁻¹).toENNReal = ENNReal.ofReal L := EReal.toENNReal_of_ne_top hlogtop
-  have hL0 : 0 ≤ L := EReal.toReal_nonneg
-    (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1)).le
-  have hwald := lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁)
-    ((hg.min measurable_const).sub_const δ) hvC ha0 (fun _ ↦ hva) (L + A)
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
-      ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω))
-        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
-    lintegral_mono (toENNReal_hittingAfter_timeMixture_familyBet_le hlen hδ0 hvg hL0
-      (EReal.le_coe_toReal hlogtop))
-  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω))
-        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
-    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)
-  _ ≤ m * ENNReal.ofReal ((L + A + C) / a) := by gcongr
-  _ = ENNReal.ofReal (m * (A + C) / a + L * (m / a)) := by
-    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity)]
-    congr 1
-    field_simp
-    ring
-  _ ≤ ENNReal.ofReal (m * (A + C) / a) + ENNReal.ofReal (L * (m / a)) := ENNReal.ofReal_add_le
-  _ ≤ ENNReal.ofReal (m * (A + C) / a) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
-    rw [hLL, ← ENNReal.ofReal_mul hL0]
-    gcongr
-    rw [div_le_iff₀ ha0, inv_mul_eq_div, le_div_iff₀ hc]
-    linarith
+  -- Step 2: `𝔼[τ α] ≤ K + log (1/α) * (m / a)` by Wald's bound, and `m / a ≤ 1 / c`
+  refine ENNReal.limsup_div_toENNReal_log_inv_le
+    (K := ENNReal.ofReal (m * (A + C) / a)) ENNReal.ofReal_ne_top fun α _ _ ↦
+      (lintegral_hittingAfter_timeMixture_familyBet_le Q₁ hlen hδ0
+        ((hg.min measurable_const).sub_const δ) hvC hvg ha0 hva α).trans ?_
+  gcongr
+  rw [div_le_iff₀ ha0, inv_mul_eq_div, le_div_iff₀ hc]
+  linarith
 
 /-- **One test for every alternative of a class** [DS26, Proposition 5.2, last sentence]. Let `S₁`
 be a null of probability measures on any measurable space, and `g i` functions of blocks of `len i`
@@ -842,10 +766,8 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
       (isEVar_truncBet hS₁' (hM _ i.succ_ne_zero))
   tfae_have 3 → 1 := by
     rintro ⟨len, g, -, hgm, hgb, hge, hsup⟩
-    choose C hC using hgb
     obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬) hS₁
-      hge (fun Q _ _ i ↦ .of_bound (hgm i).aestronglyMeasurable (C i)
-        (ae_of_all _ fun x ↦ by simpa [Real.norm_eq_abs] using hC i x))
+      hge (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
     exact ⟨E, hE, hatt⟩
   tfae_have 3 → 4 := by

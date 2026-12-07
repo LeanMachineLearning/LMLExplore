@@ -53,6 +53,15 @@ the same e-variables and the same effective null.
   absolutely continuous with respect to `μ`, so is every member of the effective null.
 * `ProbabilityTheory.le_of_mem_effectiveSet`: if every member of `S` is setwise at most a measure
   `ν`, so is every member of the effective null.
+* `ProbabilityTheory.IsEVar.le_one_of_dirac_mem_effectiveSet`: an e-variable is at most `1` at
+  every point whose point mass is in the effective null.
+* `ProbabilityTheory.mem_effectiveSet_of_measure_univ_le_one`: if the effective null contains every
+  point mass, it contains every measure of mass at most `1`.
+* `ProbabilityTheory.isEVar_iff_of_forall_dirac_mem_effectiveSet`,
+  `ProbabilityTheory.effectiveSet_eq_setOf_measure_univ_le_one`: if moreover the members of `S`
+  have mass at most `1`, the e-variables are the measurable functions at most `1` and the effective
+  null is the set of all measures of mass at most `1` (the general form of [LRR25, Example 4.4]).
+  No measurable singletons are needed.
 * `ProbabilityTheory.exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet`: a measure outside the
   effective null of `S` is detected by a bounded e-variable.
 * `ProbabilityTheory.isTest_effectiveSet_iff`: the tests of level `α` for the effective null of
@@ -77,10 +86,16 @@ stated, in its contrapositive form and with another proof, in
 `Grunwald2024Safe/ForLMLExplore/EValues/EffectiveSet/BayesMixture.lean` in the paper project
 `RemyDegenne/Grunwald2024Safe` at commit `f7623a6`.
 
+The statements on point masses are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/EffectiveSet/Dirac.lean` in the paper project
+`RemyDegenne/Larsson2025Numeraire` at commit `d4a60a9`, which assumes the point masses in `S`
+rather than in its effective null.
+
 ## References
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
-  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810, Definition 3.1 and Lemma 4.5.
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810, Definition 3.1, Example 4.4 and
+  Lemma 4.5.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Fact 3.6, §6.3.1 and Theorem 6.10.
 -/
@@ -222,6 +237,41 @@ theorem le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) (hS : ∀ P ∈ S, 
   have h := lintegral_le_of_mem_effectiveSet hμ (measurable_one.indicator hs) (c := ν s)
     fun P hP ↦ (lintegral_indicator_one hs).trans_le (Measure.le_iff'.1 (hS P hP) s)
   rwa [lintegral_indicator_one hs] at h
+
+/-! ### Nulls whose effective null contains the point masses -/
+
+/-- An e-variable for `S` is at most `1` at every point whose point mass is in the effective null
+of `S`, in particular at every point whose point mass is in `S`. -/
+theorem IsEVar.le_one_of_dirac_mem_effectiveSet {X : Ω → ℝ≥0∞} (hX : IsEVar X S) {ω : Ω}
+    (hω : Measure.dirac ω ∈ effectiveSet S) : X ω ≤ 1 := by
+  simpa [lintegral_dirac' ω hX.measurable] using mem_effectiveSet_iff.1 hω X hX
+
+/-- If the effective null of `S` contains every point mass (for instance if `S` does), it contains
+every measure of mass at most one. -/
+theorem mem_effectiveSet_of_measure_univ_le_one
+    (hdirac : ∀ ω, Measure.dirac ω ∈ effectiveSet S) (hμ : μ univ ≤ 1) : μ ∈ effectiveSet S := by
+  -- `μ` is the mixture `Kernel.id ∘ₘ μ` of the point masses.
+  rw [← Measure.id_comp (μ := μ)]
+  exact comp_mem_effectiveSet hμ (ae_of_all _ fun ω ↦ by rw [Kernel.id_apply]; exact hdirac ω)
+
+/-- **The e-variables of a null that contains the point masses** (the general form of [LRR25,
+Example 4.4]). If the effective null of a null `S` of measures of mass at most one contains every
+point mass (for instance if `S` does), the e-variables for `S` are the measurable functions at most
+`1` everywhere. -/
+theorem isEVar_iff_of_forall_dirac_mem_effectiveSet (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hdirac : ∀ ω, Measure.dirac ω ∈ effectiveSet S) {X : Ω → ℝ≥0∞} :
+    IsEVar X S ↔ Measurable X ∧ ∀ ω, X ω ≤ 1 :=
+  ⟨fun hX ↦ ⟨hX.measurable, fun ω ↦ hX.le_one_of_dirac_mem_effectiveSet (hdirac ω)⟩,
+    fun h ↦ (isEVar_one hS).mono h.1 h.2⟩
+
+/-- **The effective null of a null that contains the point masses** (the general form of [LRR25,
+Example 4.4]). If the effective null of a null `S` of measures of mass at most one contains every
+point mass (for instance if `S` does), it is the set of all measures of mass at most one. -/
+theorem effectiveSet_eq_setOf_measure_univ_le_one (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hdirac : ∀ ω, Measure.dirac ω ∈ effectiveSet S) :
+    effectiveSet S = {μ | μ univ ≤ 1} :=
+  Set.ext fun _ ↦
+    ⟨measure_univ_le_one_of_mem_effectiveSet hS, mem_effectiveSet_of_measure_univ_le_one hdirac⟩
 
 /-- A measure `Q` outside the effective null of a null `S` is detected by a
 bounded e-variable: some e-variable for `S` bounded by an integer `N ≥ 2` has expectation larger

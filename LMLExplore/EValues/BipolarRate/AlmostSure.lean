@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.Null.PrefixBet
@@ -164,11 +165,7 @@ lemma tendsto_log_coverWeight_div_atTop :
     refine ((Real.tendsto_pow_log_div_mul_add_atTop 1 0 1 one_ne_zero).comp
       tendsto_natCast_atTop_atTop).congr fun n ↦ ?_
     simp
-  have h2 : Tendsto (fun n : ℕ ↦ Real.log ((n : ℝ) + 1) / n) atTop (𝓝 0) := by
-    refine ((Real.tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
-      (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)).congr fun n ↦ ?_
-    simp
-  have h := (h1.add h2).neg
+  have h := (h1.add Real.tendsto_log_natCast_add_one_div_natCast).neg
   rw [add_zero, neg_zero] at h
   refine h.congr' ?_
   filter_upwards [eventually_ne_atTop 0] with n hn

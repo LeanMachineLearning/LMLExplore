@@ -74,6 +74,8 @@ e-processes, so that thresholding an e-process at `α⁻¹` is a level-`α` sequ
 * `ProbabilityTheory.isEProcess_one`, `ProbabilityTheory.convex_isEProcess`: the constant process
   `1` is an e-process for a null of measures of mass at most `1`, and the e-processes for a null
   form a convex set.
+* `ProbabilityTheory.IsEProcess.inv_two_add_inv_two_mul`: keeping half of the wealth in cash,
+  `1/2 + E/2` is an e-process for a null of measures of mass at most `1`.
 * `ProbabilityTheory.isEProcess_ite_eq`: a function measurable at time `n` with expectation at
   most `1` under the null, placed at time `n` and `0` elsewhere, is an e-process.
 * `ProbabilityTheory.IsTestSupermartingale.isEProcess`: a test supermartingale for a null of
@@ -278,6 +280,16 @@ theorem convex_isEProcess (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) :
   exact ⟨fun n ↦ ((hE.adapted n).const_smul a).add ((hF.adapted n).const_smul b),
     fun τ hτ N hτN ↦ convex_isEVar S (hE.isEVar_stoppedValue_of_le hτ hτN)
       (hF.isEVar_stoppedValue_of_le hτ hτN) ha hb hab⟩
+
+/-- **A cash reserve.** For a null of measures of mass at most `1`, keeping half of the wealth in
+cash and betting the other half on an e-process `E`, `1/2 + E/2`, gives an e-process. -/
+theorem IsEProcess.inv_two_add_inv_two_mul (hE : IsEProcess E ℱ S) (hS : ∀ P ∈ S, P univ ≤ 1) :
+    IsEProcess (fun n ω ↦ 2⁻¹ + 2⁻¹ * E n ω) ℱ S := by
+  have h : IsEProcess ((2⁻¹ : ℝ≥0∞) • (1 : ℕ → Ω → ℝ≥0∞) + (2⁻¹ : ℝ≥0∞) • E) ℱ S :=
+    convex_isEProcess ℱ S (isEProcess_one ℱ hS) hE (by simp) (by simp) ENNReal.inv_two_add_inv_two
+  convert h using 1
+  funext n ω
+  simp
 
 /-- **Test supermartingales are e-processes** [RW, Fact 7.5]. By optional stopping, a test
 supermartingale for a null of finite measures has expectation at most `1` at every stopping time,

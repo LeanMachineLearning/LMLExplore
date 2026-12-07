@@ -28,6 +28,14 @@ terms among the first `n`. The largest perfect square `Nat.sqrt k ^ 2` below `k`
 * `LMLExplore.tendsto_sqrt_sq_div_atTop`: `Nat.sqrt k ^ 2 / k → 1`.
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
   they weight a countable mixture, for instance of e-variables.
+* `ENNReal.tsum_indicator_Ici_one_sub_mul_pow`: the tail `∑_{t ≥ s} (1 - r) r ^ t` of the
+  geometric weights `(1 - r) r ^ t` is `r ^ s` in `ℝ≥0∞`, for `r < 1`.
+
+## Implementation notes
+
+`ENNReal.tsum_indicator_Ici_one_sub_mul_pow` is adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 -/
 
 public section
@@ -93,5 +101,20 @@ namespace ENNReal
 /-- The geometric weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`. -/
 theorem tsum_geometric_two_add_one : ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ (n + 1) = 1 := by
   simp [ENNReal.tsum_geometric_add_one, ENNReal.inv_mul_cancel]
+
+/-- The tail `∑_{t ≥ s} (1 - r) r ^ t` of the geometric weights `(1 - r) r ^ t` is `r ^ s`, for
+`r < 1`. -/
+theorem tsum_indicator_Ici_one_sub_mul_pow {r : ℝ≥0∞} (hr : r < 1) (s : ℕ) :
+    ∑' t, (Set.Ici s).indicator (fun t ↦ (1 - r) * r ^ t) t = r ^ s := by
+  rw [← (CompleteLattice.summable (f := fun t ↦ (Set.Ici s).indicator
+    (fun t ↦ (1 - r) * r ^ t) (t + s))).sum_add_tsum_nat_add']
+  have h1 : ∑ i ∈ Finset.range s, (Set.Ici s).indicator (fun t ↦ (1 - r) * r ^ t) i = 0 :=
+    Finset.sum_eq_zero fun i hi ↦ Set.indicator_of_notMem (by simpa using hi) _
+  have h2 (i : ℕ) : (Set.Ici s).indicator (fun t ↦ (1 - r) * r ^ t) (i + s) =
+      (1 - r) * r ^ s * r ^ i := by
+    rw [Set.indicator_of_mem (by simp)]
+    ring
+  simp_rw [h1, h2, zero_add, ENNReal.tsum_mul_left, ENNReal.tsum_geometric]
+  rw [mul_right_comm, ENNReal.mul_inv_cancel (tsub_pos_of_lt hr).ne' (by simp), one_mul]
 
 end ENNReal

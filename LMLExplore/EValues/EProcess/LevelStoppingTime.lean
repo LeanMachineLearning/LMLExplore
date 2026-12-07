@@ -53,6 +53,8 @@ null is a probability measure.
   exactly when `τ` is one for `ℱ`.
 * `ProbabilityTheory.IsLevelStoppingTime.map`: a sequential test of a filtration sampled along a
   monotone time map, read on the original clock, is a sequential test of the original filtration.
+* `ProbabilityTheory.IsLevelStoppingTime.one_le`: for a filtration trivial at time `0`, a
+  sequential test whose level is below the mass of a member of the null is at least `1`.
 * `ProbabilityTheory.isLevelStoppingTime_iff_isSequentialTest`: `τ` is a level-`α` sequential
   test exactly when the process `𝟙{τ ≤ n}` is one in the sense of `IsSequentialTest`.
 * `ProbabilityTheory.isSequentialTest_iff_isLevelStoppingTime_hittingAfter`: a `{0, 1}`-valued
@@ -155,6 +157,16 @@ protected theorem max (hτ : IsLevelStoppingTime τ ℱ S α) (hσ : IsLevelStop
     rcases hP with hP | hP
     · exact (measure_mono (h_sub.trans inter_subset_left)).trans (hτ.measure_lt_top_le P hP)
     · exact (measure_mono (h_sub.trans inter_subset_right)).trans (hσ.measure_lt_top_le P hP)
+
+/-- **A sequential test makes at least one observation.** For a filtration whose σ-algebra at
+time `0` is trivial, such as `Filtration.piLT`, a level-`α` sequential test with `α` below the
+mass of a member `P` of the null is at least `1` everywhere. -/
+theorem one_le (hτ : IsLevelStoppingTime τ ℱ S α) (hℱ : ℱ 0 = ⊥) {P : Measure Ω} (hP : P ∈ S)
+    (hα : α < P univ) (ω : Ω) : 1 ≤ τ ω := by
+  refine (hτ.isStoppingTime.eq_zero_or_one_le hℱ).resolve_left (fun h ↦ ?_) ω
+  -- if `τ = 0`, everything rejects, with probability `P univ > α`
+  refine absurd ((measure_mono fun ω' _ ↦ ?_).trans (hτ.measure_lt_top_le P hP)) hα.not_ge
+  simp [h]
 
 end IsLevelStoppingTime
 
