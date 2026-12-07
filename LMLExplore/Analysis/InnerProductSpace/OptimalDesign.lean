@@ -324,12 +324,12 @@ theorem invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal {ι : Type*} [Fintype
   exact Finset.sum_congr rfl fun k _ ↦ by ring
 
 /-- For an orthonormal family `φ` and weights `w`, `‖∑ k, u k • φ k‖²_{V⁻¹} = ∞` for
-`V = ∑ k, w k • φ k ⊗ φ k` as soon as `w i = 0` and `u i ≠ 0` for some `i`: the vector `φ i` is in
-the kernel of `V` and not orthogonal to `∑ k, u k • φ k`. -/
+`V = ∑ k, w k • φ k ⊗ φ k` as soon as `w i = 0` and `u i ≠ 0` for some `i`. -/
 theorem invNormSq_sum_smul_rankOne_sum_smul_eq_top_of_orthonormal {ι : Type*} [Fintype ι]
     {φ : ι → E} (hφ : Orthonormal ℝ φ) {w u : ι → ℝ} {i : ι} (hwi : w i = 0) (hui : u i ≠ 0) :
     invNormSq (∑ k, w k • rankOne ℝ (φ k) (φ k) : E →L[ℝ] E) (∑ k, u k • φ k) = ∞ := by
   classical
+  -- `φ i` is in the kernel of `V` and not orthogonal to `∑ k, u k • φ k`.
   refine invNormSq_eq_top_of_apply_eq_zero (x := φ i)
     (by rw [ContinuousLinearMap.coe_coe, sum_smul_rankOne_apply_of_orthonormal hφ, hwi, zero_smul])
     ?_
