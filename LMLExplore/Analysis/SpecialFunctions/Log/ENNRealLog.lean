@@ -12,6 +12,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
+import Statlib.ForMathlib.EReal
 
 /-!
 # Bounds on the logarithm of extended nonnegative reals
@@ -50,7 +51,9 @@ import LMLExplore.Data.EReal.Inv
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
-  `0 < liminf (1/n) log (x n)` tends to `∞`.
+  `0 < liminf (1/n) log (x n)` tends to `∞`, and
+  `ENNReal.tendsto_nhds_zero_of_limsup_log_div_neg`: a sequence with
+  `limsup (1/n) log (x n) < 0` tends to `0`.
 
 ## Implementation notes
 
@@ -325,5 +328,18 @@ lemma tendsto_nhds_top_of_liminf_log_div_pos {x : ℕ → ℝ≥0∞}
     rw [← div_lt_iff₀ hc0]
     exact hN.trans_le (by exact_mod_cast hnN)
   exact log_lt_log_iff.1 ((hlogM.trans_lt (EReal.coe_lt_coe_iff.2 hMc)).trans hn)
+
+/-- A sequence whose logarithm decays at a positive rate, `limsup (1/n) log (x n) < 0`, tends to
+`0`. -/
+lemma tendsto_nhds_zero_of_limsup_log_div_neg {x : ℕ → ℝ≥0∞}
+    (hx : limsup (fun n : ℕ ↦ log (x n) / (n : EReal)) atTop < 0) :
+    Tendsto x atTop (𝓝 0) := by
+  -- the inverses grow at a positive rate
+  have hinv : (fun n : ℕ ↦ log (x n)⁻¹ / (n : EReal)) = -fun n : ℕ ↦ log (x n) / (n : EReal) := by
+    ext n
+    rw [log_inv, Pi.neg_apply, EReal.neg_div]
+  have h := tendsto_nhds_top_of_liminf_log_div_pos (x := fun n ↦ (x n)⁻¹)
+    (by rwa [hinv, EReal.liminf_neg, EReal.neg_pos])
+  simpa using h.inv
 
 end ENNReal

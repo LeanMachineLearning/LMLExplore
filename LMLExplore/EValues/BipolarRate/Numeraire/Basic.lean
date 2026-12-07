@@ -12,6 +12,7 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.Order.Filter.CountableInter
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
@@ -104,20 +105,6 @@ private lemma coe_le_of_coe_le_add {a b c : ℝ} {x : EReal} (h : (a : EReal) �
     rw [← EReal.coe_add, EReal.coe_le_coe_iff] at h
     rw [EReal.coe_le_coe_iff]
     linarith
-
-/-! ### The truncated logarithm -/
-
-/-- The sum of the truncated logarithms of nonzero factors over blocks is at most the logarithm of
-their product. -/
-private lemma sum_truncLog_le_log_seqBlockProd {m : ℕ} {V : (Fin m → 𝓧) → ℝ≥0∞} (c : ℝ) (k : ℕ)
-    {ω : ℕ → 𝓧} (h : ∀ j, V (seqBlock m j ω) ≠ 0) :
-    ((∑ j ∈ Finset.range k, ENNReal.truncLog c (V (seqBlock m j ω)) : ℝ) : EReal) ≤
-      ENNReal.log (seqBlockProd m V k ω) := by
-  rw [← ENNReal.log_ofReal_exp
-    (∑ j ∈ Finset.range k, ENNReal.truncLog c (V (seqBlock m j ω))), seqBlockProd_def]
-  refine ENNReal.log_le_log ?_
-  rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
-  exact Finset.prod_le_prod fun j _ ↦ ENNReal.ofReal_exp_truncLog_le (h j)
 
 /-! ### Comparison with the numeraire -/
 
@@ -221,7 +208,8 @@ theorem exists_ae_eventually_mul_le_log_seqBlockProd_numeraire (Q₁ : Measure �
   filter_upwards [hω1.eventually (lt_mem_nhds hlt), eventually_ge_atTop 1] with n hn1 hn
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
   rw [smul_eq_mul, ← div_eq_inv_mul, lt_div_iff₀ hn0] at hn1
-  refine le_trans ?_ (sum_truncLog_le_log_seqBlockProd c (n / m) hω2)
+  rw [seqBlockProd_def]
+  refine le_trans ?_ (ENNReal.sum_truncLog_le_log_prod _ c fun j _ ↦ hω2 j)
   exact EReal.coe_le_coe_iff.2 (by linarith)
 
 /-- The almost sure lower bound for a fixed real `L` below the bipolar rate: almost surely,
@@ -273,19 +261,11 @@ theorem ae_bipolarRate_le_liminf_log_div_of_forall_ae_eventually_log_le (Q₁ : 
         ENNReal.log (F n ω) ≤ ENNReal.log (T n ω) + ((n * ε : ℝ) : EReal)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       bipolarRate Q₁ S₁ ≤ liminf (fun n : ℕ ↦ ENNReal.log (T n ω) / (n : EReal)) atTop := by
-  -- the bound for every rational below the bipolar rate
-  have h (q : ℚ) : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
-      ((q : ℝ) : EReal) < bipolarRate Q₁ S₁ → ∀ᶠ n : ℕ in atTop,
-        ((n * q : ℝ) : EReal) ≤ ENNReal.log (T n ω) := by
-    by_cases hq : ((q : ℝ) : EReal) < bipolarRate Q₁ S₁
-    · filter_upwards [ae_eventually_mul_le_log_of_forall_ae_eventually_log_le Q₁ hS₁ hT hq]
-        with ω hω _ using hω
-    · exact ae_of_all _ fun ω h ↦ absurd h hq
-  filter_upwards [ae_all_iff.2 h] with ω hω
-  refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ ?_
-  obtain ⟨q, haq, hqd⟩ := EReal.lt_iff_exists_rat_btwn.1 ha
-  refine haq.le.trans (le_liminf_of_le (by isBoundedDefault) ?_)
-  filter_upwards [hω q hqd, eventually_ge_atTop 1] with n hn hn1
+  -- the bound at every real below the bipolar rate
+  refine EReal.eventually_le_of_forall_coe_lt fun a ha ↦ ?_
+  filter_upwards [ae_eventually_mul_le_log_of_forall_ae_eventually_log_le Q₁ hS₁ hT ha] with ω hω
+  refine le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [hω, eventually_ge_atTop 1] with n hn hn1
   exact (EReal.coe_le_div_natCast_iff hn1).2 hn
 
 /-! ### The numeraires grow at the bipolar rate -/

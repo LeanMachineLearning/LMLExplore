@@ -33,7 +33,8 @@ from a logarithmic condition, which is concave in the alternative measure, to th
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
 * `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
   `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` (proof of
-  [LRR25, Theorem 4.7]).
+  [LRR25, Theorem 4.7]). Negated, this is [RW, Theorem 3.14, (3.2)] with `λ` restricted to
+  `(0, 1)`: `1 < ∫⁻ f ∂Q` exactly when `0 < ∫ log (1 - t + t f) ∂Q` for some `t ∈ (0, 1)`.
 
 ## Implementation notes
 
@@ -48,6 +49,8 @@ in `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
+* [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
+  Statistics 1 (2025), arXiv:2410.23614v6, Theorem 3.14.
 -/
 
 public section
@@ -229,7 +232,9 @@ lemma eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q] (hf : AEMeas
   _ = 1 := by rw [mul_one, tsub_add_cancel_of_le ht]
 
 /-- For a probability measure `Q`, `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for
-every `t ∈ (0, 1)` (proof of [LRR25, Theorem 4.7]). -/
+every `t ∈ (0, 1)` (proof of [LRR25, Theorem 4.7]). Negated, this is [RW, Theorem 3.14, (3.2)]
+with `λ` restricted to `(0, 1)`: `1 < ∫⁻ f ∂Q` exactly when `0 < ∫ log (1 - t + t f) ∂Q` for some
+`t ∈ (0, 1)`. -/
 lemma lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbabilityMeasure Q]
     (hf : AEMeasurable f Q) :
     ∫⁻ ω, f ω ∂Q ≤ 1 ↔ ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0 :=
