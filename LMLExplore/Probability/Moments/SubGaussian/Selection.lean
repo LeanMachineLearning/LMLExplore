@@ -126,32 +126,20 @@ private lemma measureReal_inter_sqrt_lt_abs_sum_sub_integral_le [Finite ι]
     exact (integral_map (hYm i) aestronglyMeasurable_id).symm
   have h' : μ[|E].real {ω | √(#S * (u - l) ^ 2 * L / 2) <
       |∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a))|} ≤ 2 * exp (-L) := by
-    rcases eq_or_ne l u with rfl | hlu
-    · -- for `l = u` the samples of `S` equal their mean `l` almost surely, so the event is null
-      obtain ⟨j, hj⟩ := hS
-      have hc : ∫ y, y ∂(κ a) = l := by
-        rw [← hmean j hj, integral_congr_ae ((hX j hj).mono fun ω hω ↦ le_antisymm hω.2 hω.1)]
-        simp
-      have h0 : ∀ᵐ ω ∂μ[|E], ∑ i ∈ S, (Y i ω - ∫ y, y ∂(κ a)) = 0 := by
-        filter_upwards [(Filter.eventually_all_finset S).2 hX] with ω hω
-        exact sum_eq_zero fun i hi ↦ by rw [hc, le_antisymm (hω i hi).2 (hω i hi).1, sub_self]
-      refine le_of_eq_of_le ((measureReal_eq_zero_iff).2
-        (measure_mono_null (fun ω hω ↦ ?_) (ae_iff.1 h0))) (by positivity)
-      rw [Set.mem_ofPred_eq] at hω ⊢
-      intro h
-      rw [h, abs_zero] at hω
-      exact (Real.sqrt_nonneg _).not_gt hω
-    -- Hoeffding's inequality under `μ[|E]`, at the deviation `√(#S (u - l)² L / 2)`
-    have h := measureReal_le_abs_sum_sub_integral_le h_indepY (fun i _ ↦ hYm i)
-      (l := fun _ ↦ l) (u := fun _ ↦ u) hX (Real.sqrt_nonneg (#S * (u - l) ^ 2 * L / 2))
-    have hS' : (0 : ℝ) < #S := by exact_mod_cast hS.card_pos
-    have hlu' : u - l ≠ 0 := sub_ne_zero.2 hlu.symm
-    rw [Real.sq_sqrt (by positivity), sum_const, nsmul_eq_mul,
-      show 2 * (#S * (u - l) ^ 2 * L / 2) / (#S * (u - l) ^ 2) = L by field_simp] at h
+    -- Hoeffding's inequality under `μ[|E]` at the level `2 exp (-L)`
+    have h := h_indepY.measureReal_lt_abs_sum_sub_integral_div_le (fun i _ ↦ hYm i) hX hS
+      (c := 2 * exp (-L)) (by positivity)
+    rw [div_mul_cancel_left₀ two_ne_zero, ← Real.exp_neg, neg_neg, Real.log_exp] at h
     refine (measureReal_mono fun ω hω ↦ ?_).trans h
-    simp only [Set.mem_ofPred_eq] at hω ⊢
-    rw [sum_congr rfl fun i hi ↦ by rw [hmean i hi]]
-    exact hω.le
+    have hS' : (0 : ℝ) < #S := by exact_mod_cast hS.card_pos
+    -- its radius, scaled by `#S`, is at most `√(#S (u - l)² L / 2)`
+    have hr : (u - l) * √(L / (2 * #S)) * #S ≤ √(#S * (u - l) ^ 2 * L / 2) := by
+      refine (le_abs_self _).trans (Real.abs_le_sqrt (le_of_eq ?_))
+      rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity)]
+      field_simp
+    rw [Set.mem_ofPred_eq] at hω ⊢
+    rw [sum_congr rfl fun i hi ↦ by rw [hmean i hi], abs_div, abs_of_pos hS', lt_div_iff₀ hS']
+    linarith
   -- `μ (E ∩ H) = μ E * μ[H | E]`
   rw [measureReal_def, ← cond_mul_eq_inter hE, ENNReal.toReal_mul, mul_comm, ← measureReal_def,
     ← measureReal_def]
