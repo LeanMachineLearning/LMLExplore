@@ -164,12 +164,15 @@ private lemma gammaPDF_mul_gaussianPDF_ae_eq (x₀ : ℝ) {γ : ℝ≥0} (hγ : 
   congr 3
   field_simp
 
-/-- **The Cauchy density is a scale mixture of Gaussian densities**: for `γ ≠ 0`, the Cauchy density
-of location `x₀` and scale `γ` is the mixture of the Gaussian densities of mean `x₀` and variance
-`1 / τ` over the Gamma law of shape `1 / 2` and rate `γ ^ 2 / 2` of `τ`. -/
-lemma lintegral_gammaPDF_mul_gaussianPDF_eq_cauchyPDF (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ ≠ 0) (x : ℝ) :
+/-- **The Cauchy density is a scale mixture of Gaussian densities**: the Cauchy density of location
+`x₀` and scale `γ` is the mixture of the Gaussian densities of mean `x₀` and variance `1 / τ` over
+the Gamma law of shape `1 / 2` and rate `γ ^ 2 / 2` of `τ`. -/
+lemma lintegral_gammaPDF_mul_gaussianPDF_eq_cauchyPDF (x₀ : ℝ) (γ : ℝ≥0) (x : ℝ) :
     ∫⁻ τ, gammaPDF (1 / 2) ((γ : ℝ) ^ 2 / 2) τ * gaussianPDF x₀ τ⁻¹.toNNReal x =
       cauchyPDF x₀ γ x := by
+  rcases eq_or_ne γ 0 with rfl | hγ
+  · -- at `γ = 0`, the Gamma density of rate `0` and the Cauchy density both vanish
+    simp [gammaPDF_eq, Real.zero_rpow, cauchyPDF_scale_zero]
   have hc : 0 < ((x - x₀) ^ 2 + (γ : ℝ) ^ 2) / 2 := by positivity
   rw [lintegral_congr_ae (gammaPDF_mul_gaussianPDF_ae_eq x₀ hγ x),
     lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, lintegral_exponentialPDF_eq_one hc,
@@ -197,7 +200,7 @@ lemma cauchyMeasure_eq_comp_gaussianReal (x₀ : ℝ) {γ : ℝ≥0} (hγ : γ �
     withDensity_apply _ hs]
   calc ∫⁻ x in s, cauchyPDF x₀ γ x
   _ = ∫⁻ x in s, ∫⁻ τ, gammaPDF (1 / 2) ((γ : ℝ) ^ 2 / 2) τ * gaussianPDF x₀ τ⁻¹.toNNReal x := by
-    simp_rw [lintegral_gammaPDF_mul_gaussianPDF_eq_cauchyPDF x₀ hγ]
+    simp_rw [lintegral_gammaPDF_mul_gaussianPDF_eq_cauchyPDF x₀ γ]
   _ = ∫⁻ τ, ∫⁻ x in s, gammaPDF (1 / 2) ((γ : ℝ) ^ 2 / 2) τ * gaussianPDF x₀ τ⁻¹.toNNReal x :=
     (lintegral_lintegral_swap hF.aemeasurable).symm
   _ = _ := by
