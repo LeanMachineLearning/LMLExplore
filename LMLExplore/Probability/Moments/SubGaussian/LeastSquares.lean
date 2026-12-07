@@ -13,9 +13,9 @@ public import Mathlib.Probability.Moments.SubGaussian
 
 Let `x 0, …, x (t - 1)` be a fixed design in a finite-dimensional real inner product space, let
 `V_t = ∑_{s < t} x s ⊗ x s` be its Gram operator (`designOp 0 x t`), which may be singular, and
-let the responses follow the linear model `Y s = ⟪θ, x s⟫ + η s` with independent σ²-sub-Gaussian
-noise `η s`. For every nonzero `v` in the span of the design, the unregularized least-squares
-estimate `θ̂_t = V_t⁺ ∑_{s < t} Y s • x s` satisfies [LS, (20.2)]
+let the responses follow the linear model `Y s = ⟪θ, x s⟫ + η s` with independent
+σ²-sub-Gaussian noises `η s`, `s < t`. For every nonzero `v` in the span of the design, the
+unregularized least-squares estimate `θ̂_t = V_t⁺ ∑_{s < t} Y s • x s` satisfies [LS, (20.2)]
 `P(√(2 σ² ‖v‖²_{V_t⁺} log (1 / δ)) ≤ ⟪v, θ̂_t - θ⟫) ≤ δ` for `δ > 0`,
 where `‖v‖²_{V_t⁺} = ⟪v, V_t⁺ v⟫`. Indeed `⟪v, θ̂_t - θ⟫ = ∑_{s < t} ⟪V_t⁺ v, x s⟫ η s` is
 sub-Gaussian with variance proxy `σ² ∑_{s < t} ⟪V_t⁺ v, x s⟫² = σ² ‖v‖²_{V_t⁺}`, and the bound is
@@ -51,16 +51,22 @@ variable {E Ω : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [Finite
 σ²-sub-Gaussian noise, the error `⟪v, θ̂_t - θ⟫` of the unregularized least-squares estimate in a
 direction `v` of the span of the design is sub-Gaussian with variance proxy `σ² ‖v‖²_{V_t⁺}`,
 where `V_t = designOp 0 x t`. -/
-theorem hasSubgaussianMGF_inner_leastSquaresEstimate_sub (h_indep : iIndepFun η P)
+theorem hasSubgaussianMGF_inner_leastSquaresEstimate_sub
+    (h_indep : iIndepFun (fun s : Fin t ↦ η s) P)
     (h_subG : ∀ s < t, HasSubgaussianMGF (η s) σ2 P) (θ : E) {v : E}
     (hv : v ∈ Submodule.span ℝ (x '' Set.Iio t)) :
     HasSubgaussianMGF
       (fun ω ↦ ⟪v, leastSquaresEstimate 0 x (fun s ↦ ⟪θ, x s⟫_ℝ + η s ω) t - θ⟫_ℝ)
       ((⟪v, (designOp 0 x t : E →ₗ[ℝ] E).moorePenroseInverse v⟫_ℝ).toNNReal * σ2) P := by
   set c : ℕ → ℝ := fun s ↦ ⟪(designOp 0 x t : E →ₗ[ℝ] E).moorePenroseInverse v, x s⟫_ℝ
-  have h := HasSubgaussianMGF.sum_of_iIndepFun (s := range t)
+  have h := HasSubgaussianMGF.sum_of_iIndepFun (s := univ)
     (h_indep.comp (fun s r ↦ c s * r) fun s ↦ measurable_const_mul (c s))
-    fun s hs ↦ (h_subG s (mem_range.1 hs)).const_mul (c s)
+    fun s _ ↦ (h_subG s s.isLt).const_mul (c s)
+  -- the sums over `Fin t` are the sums over the rounds `s < t`
+  simp only [Function.comp_apply] at h
+  rw [show (fun ω ↦ ∑ s : Fin t, c s * η s ω) = fun ω ↦ ∑ s ∈ range t, c s * η s ω from
+      funext fun ω ↦ Fin.sum_univ_eq_sum_range (fun s ↦ c s * η s ω) t,
+    Fin.sum_univ_eq_sum_range (fun s ↦ (⟨c s ^ 2, sq_nonneg _⟩ * σ2 : ℝ≥0)) t] at h
   convert h.congr (ae_of_all _ fun ω ↦
     (inner_leastSquaresEstimate_sub_eq_sum θ (fun _ ↦ rfl) hv).symm) using 1
   -- the variance proxy `σ² ∑_{s < t} c s ^ 2` is `σ² ‖v‖²_{V_t⁺}`
@@ -78,7 +84,8 @@ theorem hasSubgaussianMGF_inner_leastSquaresEstimate_sub (h_indep : iIndepFun η
 for every nonzero `v` in the span of the design and `δ > 0`, the unregularized least-squares
 estimate satisfies `P(√(2 σ² ‖v‖²_{V_t⁺} log (1 / δ)) ≤ ⟪v, θ̂_t - θ⟫) ≤ δ`, where
 `V_t = designOp 0 x t` and `‖v‖²_{V_t⁺} = ⟪v, V_t⁺ v⟫`. -/
-theorem measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le (h_indep : iIndepFun η P)
+theorem measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le
+    (h_indep : iIndepFun (fun s : Fin t ↦ η s) P)
     (h_subG : ∀ s < t, HasSubgaussianMGF (η s) σ2 P) (hσ2 : σ2 ≠ 0) (θ : E) {v : E}
     (hv : v ∈ Submodule.span ℝ (x '' Set.Iio t)) (hv0 : v ≠ 0) {δ : ℝ} (hδ : 0 < δ) :
     P.real {ω | √(2 * σ2 * ⟪v, (designOp 0 x t : E →ₗ[ℝ] E).moorePenroseInverse v⟫_ℝ *

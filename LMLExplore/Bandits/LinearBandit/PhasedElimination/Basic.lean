@@ -60,7 +60,9 @@ on the rewards of the rounds `s < n`.
 * `PhasedElimination.nextArm_phaseStart_add`, `PhasedElimination.nextArm_mem_survivors`: the arms
   of a phase are the arms of its schedule, which are survivors.
 * `PhasedElimination.inner_moorePenroseInverse_designOp_schedule_le`: along the schedule of the
-  allocation of a design `w` with scale `c > 0`, `⟪φ b, V'⁺ φ b⟫ ≤ ⟪φ b, V(w)⁺ φ b⟫ / c`; hence
+  allocation of a design `w` with scale `c > 0`, `⟪v, V'⁺ v⟫ ≤ ⟪v, V(w)⁺ v⟫ / c` for `v` in the
+  range of `V(w)`, and `PhasedElimination.mem_span_schedule_of_mem_range`: such a `v` lies in the
+  span of the features of the schedule; hence
   `PhasedElimination.inner_moorePenroseInverse_designOp_phaseArm_le`: the weighted norm
   `⟪φ b, V_ℓ⁺ φ b⟫` of a survivor is at most `d / c_ℓ`, and
   `PhasedElimination.mem_span_phaseArm`: the features of the survivors lie in the span of the
@@ -289,28 +291,27 @@ lemma sum_range_length_schedule {M : Type*} [AddCommMonoid M] (T : α → ℕ) (
   simp [Multiset.count_replicate]
 
 /-- **The weighted norms along a schedule.** Let `c > 0` and `w` a design on the arms such that
-`φ b` lies in the range of the design operator `V` of `w.map φ`. Along the schedule of the
+`v` lies in the range of the design operator `V` of `w.map φ`. Along the schedule of the
 allocation of `w` with scale `c`, which pulls each arm `a` at least `c w(a)` times, the
-unregularized design operator `V'` of the features satisfies
-`⟪φ b, V'⁺ φ b⟫ ≤ ⟪φ b, V⁺ φ b⟫ / c`. -/
+unregularized design operator `V'` of the features satisfies `⟪v, V'⁺ v⟫ ≤ ⟪v, V⁺ v⟫ / c`. -/
 theorem inner_moorePenroseInverse_designOp_schedule_le {c : ℝ} (hc : 0 < c)
-    (w : StdSimplex ℝ α) (a₀ : α) {b : α}
-    (hb : φ b ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E)) :
-    ⟪φ b, (designOp 0 (fun j ↦ φ ((schedule (allocation c w)).getD j a₀))
-        (schedule (allocation c w)).length : E →ₗ[ℝ] E).moorePenroseInverse (φ b)⟫_ℝ ≤
-      ⟪φ b, (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse (φ b)⟫_ℝ / c := by
+    (w : StdSimplex ℝ α) (a₀ : α) {v : E}
+    (hv : v ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E)) :
+    ⟪v, (designOp 0 (fun j ↦ φ ((schedule (allocation c w)).getD j a₀))
+        (schedule (allocation c w)).length : E →ₗ[ℝ] E).moorePenroseInverse v⟫_ℝ ≤
+      ⟪v, (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse v⟫_ℝ / c := by
   set V : E →ₗ[ℝ] E := (designOperator (w.map φ) : E →ₗ[ℝ] E)
-  set u := V.moorePenroseInverse (φ b)
-  -- `φ b = V u = ∑_a w a ⟪φ a, u⟫ φ a`
-  have hVu : V u = φ b := V.isMoorePenroseInverse_moorePenroseInverse.apply_apply_of_mem_range hb
-  have hVu' : ∑ a, (w.weights a * ⟪φ a, u⟫_ℝ) • φ a = φ b := by
+  set u := V.moorePenroseInverse v
+  -- `v = V u = ∑_a w a ⟪φ a, u⟫ φ a`
+  have hVu : V u = v := V.isMoorePenroseInverse_moorePenroseInverse.apply_apply_of_mem_range hv
+  have hVu' : ∑ a, (w.weights a * ⟪φ a, u⟫_ℝ) • φ a = v := by
     rw [← hVu]
     simp [V, designOperator_map, mul_smul]
-  -- the coefficients `w a ⟪φ a, u⟫ / T a` of the positions of the schedule represent `φ b`
+  -- the coefficients `w a ⟪φ a, u⟫ / T a` of the positions of the schedule represent `v`
   set coef : α → ℝ := fun a ↦ w.weights a * ⟪φ a, u⟫_ℝ / allocation c w a
   have hrep : ∑ j ∈ range (schedule (allocation c w)).length,
       coef ((schedule (allocation c w)).getD j a₀) • φ ((schedule (allocation c w)).getD j a₀) =
-        φ b := by
+        v := by
     rw [sum_range_length_schedule _ (fun a ↦ coef a • φ a), ← hVu']
     refine sum_congr rfl fun a _ ↦ ?_
     rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul]
@@ -319,7 +320,7 @@ theorem inner_moorePenroseInverse_designOp_schedule_le {c : ℝ} (hc : 0 < c)
     · congr 1
       simp only [coef]
       field_simp
-  -- its squared norm is at most `⟪u, V u⟫ / c = ⟪φ b, V⁺ φ b⟫ / c`
+  -- its squared norm is at most `⟪u, V u⟫ / c = ⟪v, V⁺ v⟫ / c`
   refine (inner_moorePenroseInverse_designOp_le_sum_sq hrep).trans ?_
   rw [sum_range_length_schedule _ fun a ↦ coef a ^ 2]
   have hterm (a : α) : allocation c w a • coef a ^ 2 ≤ w.weights a * ⟪φ a, u⟫_ℝ ^ 2 / c := by
@@ -340,13 +341,32 @@ theorem inner_moorePenroseInverse_designOp_schedule_le {c : ℝ} (hc : 0 < c)
       _ = w.weights a * ⟪φ a, u⟫_ℝ ^ 2 / c := by ring
   calc ∑ a, allocation c w a • coef a ^ 2 ≤ ∑ a, w.weights a * ⟪φ a, u⟫_ℝ ^ 2 / c :=
         sum_le_sum fun a _ ↦ hterm a
-    _ = ⟪φ b, u⟫_ℝ / c := by
+    _ = ⟪v, u⟫_ℝ / c := by
         rw [← sum_div]
         congr 1
         rw [← hVu', sum_inner]
         refine sum_congr rfl fun a _ ↦ ?_
         rw [real_inner_smul_left]
         ring
+
+/-- Every vector `v` in the range of the design operator of `w.map φ` lies in the span of the
+features of the schedule of the allocation of `w`, whatever the scale `c`: every arm of the support
+of `w` appears in the schedule. -/
+theorem mem_span_schedule_of_mem_range (c : ℝ) (w : StdSimplex ℝ α) (a₀ : α) {v : E}
+    (hv : v ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E)) :
+    v ∈ Submodule.span ℝ ((fun j ↦ φ ((schedule (allocation c w)).getD j a₀)) ''
+      Set.Iio (schedule (allocation c w)).length) := by
+  classical
+  rw [range_designOperator] at hv
+  refine Submodule.span_mono ?_ hv
+  intro u hu
+  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 (Finsupp.mapDomain_support hu)
+  -- the arm `a` of the support of the design appears in the schedule
+  have hmem : a ∈ schedule (allocation c w) := by
+    rw [mem_schedule, Ne, allocation_eq_zero_iff]
+    exact Finsupp.mem_support_iff.1 ha
+  obtain ⟨j, hj, hja⟩ := List.mem_iff_getElem.1 hmem
+  exact ⟨j, Set.mem_Iio.2 hj, by simp only [List.getD_eq_getElem _ _ hj, hja]⟩
 
 end Schedule
 
@@ -368,6 +388,13 @@ lemma width_pos (ℓ : ℕ) : 0 < width ℓ := by
 omit [Fintype α] in
 lemma width_succ (ℓ : ℕ) : width (ℓ + 1) = width ℓ / 2 := by
   rw [width_def, width_def, pow_succ, div_eq_mul_inv]
+
+omit [Fintype α] in
+/-- The widths tend to `0`. -/
+lemma tendsto_width_atTop : Filter.Tendsto width Filter.atTop (nhds 0) := by
+  rw [show width = fun ℓ ↦ (2⁻¹ : ℝ) ^ (ℓ + 1) from funext width_def]
+  exact (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)).comp
+    (Filter.tendsto_add_atTop_nat 1)
 
 /-- The **sample scale** `c_ℓ = 2 σ² d log (k (ℓ + 1) (ℓ + 2) / δ) / ε_ℓ²` of phase `ℓ`, in a
 space of dimension `d` with `k` arms: the allocation of phase `ℓ` pulls each arm of the support of
@@ -466,19 +493,10 @@ lemma phaseArm_mem {ℓ : ℕ} {S : Finset α} (hS : S.Nonempty) {j : ℕ}
 lemma mem_span_phaseArm {ℓ : ℕ} {S : Finset α} (hS : S.Nonempty) {b : α} (hb : b ∈ S) :
     φ b ∈ Submodule.span ℝ
       ((fun j ↦ φ (phaseArm D σ2 δ ℓ S j)) '' Set.Iio (phaseLength D σ2 δ ℓ S)) := by
-  classical
   have hb' := D.mem_range S hS b hb
-  rw [← phaseDesign_of_nonempty hS, range_designOperator] at hb'
-  refine Submodule.span_mono ?_ hb'
-  intro v hv
-  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 (Finsupp.mapDomain_support hv)
-  -- the arm `a` of the support of the design appears in the schedule of the phase
-  have hmem : a ∈ schedule (phaseAllocation D σ2 δ ℓ S) := by
-    rw [mem_schedule, Ne, phaseAllocation_def, allocation_eq_zero_iff]
-    exact Finsupp.mem_support_iff.1 ha
-  obtain ⟨j, hj, hja⟩ := List.mem_iff_getElem.1 hmem
-  refine ⟨j, Set.mem_Iio.2 (by rwa [phaseLength_def]), ?_⟩
-  simp only [phaseArm_def, List.getD_eq_getElem _ _ hj, hja]
+  rw [← phaseDesign_of_nonempty hS] at hb'
+  simpa only [phaseArm_def, phaseLength_def, phaseAllocation_def] using
+    mem_span_schedule_of_mem_range _ _ _ hb'
 
 /-- Summing along the positions of a phase sums over the arms, with the multiplicities of the
 allocation. -/
