@@ -187,10 +187,11 @@ private lemma ae_coe_le_liminf_log_prod_div (hindep : Pairwise fun i j ↦ Indep
   have hslln := strong_law_ae_real (fun k ω ↦ ENNReal.truncLog c (X k ω))
     ((integrable_map_measure hgm.aestronglyMeasurable hX0).1 hci)
     (fun i j hij ↦ (hindep hij).comp hgm hgm) (fun i ↦ (hident i).comp hgm)
-  -- the factors are almost surely nonzero, since the negative part of the logarithm has a finite
-  -- mean
+  -- the factors are almost surely nonzero, since the mean of the logarithm is not `⊥`
   have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ 0 := ae_all_iff.2 fun k ↦ (hident k).symm.ae_snd
-    (measurableSet_singleton 0).compl (ae_ne_zero_of_lintegral_toENNReal_neg_log_ne_top hX0 hneg)
+    (measurableSet_singleton 0).compl
+    ((ae_ne_bot_of_eintegral_ne_bot (by fun_prop) (ne_bot_of_gt ha)).mono fun x hx ↦ by
+      simpa using hx)
   filter_upwards [hslln, hne] with ω hω hω0
   exact (EReal.coe_le_coe_iff.2 hlt.le).trans (EReal.le_liminf_div_natCast_of_le hω
     (.of_forall fun n ↦ ENNReal.sum_truncLog_le_log_prod _ c fun k _ ↦ hω0 k))
