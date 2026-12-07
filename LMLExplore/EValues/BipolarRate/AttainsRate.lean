@@ -757,9 +757,8 @@ private lemma bipolarRate_le_iSup_klBer_max_div (Q : Measure 𝓧) [IsProbabilit
     filter_upwards [eventually_lt_of_lt_liminf (hr.trans_le hω), eventually_gt_atTop 0]
       with n hn hn0
     -- `r < log (G n) / n` gives `exp (n r) ≤ G n`
-    rw [EReal.coe_lt_div_natCast_iff hn0, ← ENNReal.log_ofReal_exp] at hn
-    rw [Set.mem_ofPred_eq, ← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg]
-    exact ENNReal.log_le_log_iff.1 hn.le
+    rw [Set.mem_ofPred_eq]
+    exact ENNReal.inv_ofReal_exp_neg_le_of_lt_log_div hn0 hn
   have hq' : Tendsto (fun k : ℕ ↦ (Measure.pi fun _ : Fin (k + 1) ↦ Q).real (C (k + 1))) atTop
       (𝓝 1) := by
     simpa [Function.comp_def, measureReal_def] using

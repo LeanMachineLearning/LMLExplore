@@ -27,6 +27,8 @@ import LMLExplore.Data.EReal.Inv
   `r ≤ -(log x) / n`.
 * `ENNReal.neg_log_div_le_of_ofReal_exp_le`: for `0 < n`, if `exp (-(n r)) ≤ x`, then
   `-(log x) / n ≤ r`.
+* `ENNReal.inv_ofReal_exp_neg_le_of_lt_log_div`: for `0 < n`, if `r < log x / n`, then
+  `exp (n r) ≤ x`, written `(exp (-(n r)))⁻¹ ≤ x`.
 * `ENNReal.toENNReal_log_le_div_add`: for `0 < r < ∞`, `(log a)⁺ ≤ a / r + (log r)⁺`.
 * `ENNReal.log_le_sub_one`: `log x ≤ x - 1` in `EReal`, for every `x : ℝ≥0∞`, and
   `ENNReal.log_one_add_le`: `log (1 + x) ≤ x`.
@@ -111,6 +113,14 @@ lemma neg_log_div_le_of_ofReal_exp_le {x : ℝ≥0∞} {n : ℕ} {r : ℝ} (hn :
   rw [log_ofReal_exp, EReal.coe_neg] at hlog
   rw [EReal.div_natCast_le_coe_iff hn]
   exact EReal.neg_le_of_neg_le hlog
+
+/-- For `0 < n`, an `x` with `r < log x / n` is at least `exp (n r)`, written
+`(exp (-(n r)))⁻¹`. -/
+lemma inv_ofReal_exp_neg_le_of_lt_log_div {x : ℝ≥0∞} {n : ℕ} {r : ℝ} (hn : 0 < n)
+    (h : (r : EReal) < log x / (n : EReal)) : (ENNReal.ofReal (Real.exp (-(n * r))))⁻¹ ≤ x := by
+  rw [EReal.coe_lt_div_natCast_iff hn, ← log_ofReal_exp] at h
+  rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg]
+  exact log_le_log_iff.1 h.le
 
 /-- For `0 < r < ∞`, the positive part of `log a` is at most `a / r + (log r)⁺`: this is
 `log (a / r) ≤ a / r - 1`. -/
