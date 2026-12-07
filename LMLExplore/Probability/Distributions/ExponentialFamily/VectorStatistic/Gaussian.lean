@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 public import LMLExplore.Probability.Distributions.Gaussian.Real
 public import Mathlib.MeasureTheory.SpecificCodomains.WithLp
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import TauCeti.Probability.Distributions.Tilted
 
 /-!
@@ -174,9 +175,10 @@ theorem vecIntegrableExpSet_gaussianMeanVarStat :
         abs_of_pos (exp_pos _), Pi.add_apply]
       rw [abs_of_pos (by positivity), exp_add, exp_add, mul_neg, ← add_mul]
       refine le_mul_of_one_le_left (exp_pos _).le ?_
-      rcases le_total 0 (η 0 * x) with hx | hx
-      · linarith [one_le_exp hx, exp_pos (-(η 0 * x))]
-      · linarith [one_le_exp (neg_nonneg.2 hx), exp_pos (η 0 * x)]
+      -- `exp a + exp (-a) = 2 cosh a ≥ 2`
+      have h_cosh := Real.one_le_cosh (η 0 * x)
+      rw [Real.cosh_eq] at h_cosh
+      linarith
     rw [integrable_exp_mul_sub_sq_gaussianReal_iff] at h_sq
     push_cast at h_sq
     linarith
@@ -214,8 +216,9 @@ theorem vecExpFamily_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
   have hs : 0 < 1 - 2 * η 1 := by linarith
   rw [Measure.vecExpFamily_def, inner_gaussianMeanVarStat_eq_add,
     ← tilted_tilted (integrable_exp_mul_sq_gaussianReal hη), tilted_mul_sq_gaussianReal hη,
-    TauCeti.Probability.gaussianReal_tilted_mul, Real.coe_toNNReal _ (by positivity), zero_add,
-    div_eq_inv_mul]
+    TauCeti.Probability.gaussianReal_tilted_mul, Real.coe_toNNReal _ (by positivity)]
+  congr 1
+  ring
 
 /-- For `v ≠ 0`, the member of natural parameter `gaussianMeanVarNatParam μ v` of the exponential
 family of `𝒩(0, 1)` with the statistic `x ↦ (x, x²)` is `𝒩(μ, v)`. -/
