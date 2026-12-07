@@ -8,6 +8,8 @@ module
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 public import Mathlib.Topology.Algebra.InfiniteSum.NatInt
 public import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
+import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.Analysis.SpecificLimits.Normed
 
 /-!
 # Lebesgue integral of an `ℕ∞`-valued function
@@ -20,6 +22,11 @@ every `T ≥ T₀` has expectation at most `T₀ + ∑_{T ≥ T₀} μ (E T)ᶜ`
 This is the form in which upper bounds on the expected stopping time of sequential algorithms are
 proved: the events `E T` are good events of the first `T` rounds on which the algorithm must have
 stopped.
+
+The generating function `∫_{f < ∞} r ^ f ∂μ` of `f`, for `r < 1`, is the sum
+`∑ t, (1 - r) r ^ t μ {f ≤ t}` (summation by parts). A random time with `μ {f ≤ t} ≤ t / γ` for
+every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, therefore has
+`∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` [Ram26, proof of Proposition 4.7].
 
 ## Main statements
 
@@ -35,6 +42,21 @@ stopped.
   integral of a function with values in `ℕ∞` gives the lower bound `c * μ univ`, and so does a lower
   bound `c * μ {f ≤ f, f < ⊤}`
   (`MeasureTheory.mul_measure_univ_le_lintegral_toENNReal_of_le_self`).
+* `MeasureTheory.setLIntegral_pow_toNat_eq_tsum`:
+  `∫_{f < ∞} r ^ f ∂μ = ∑ t, (1 - r) r ^ t μ {f ≤ t}` for `r < 1`.
+* `MeasureTheory.setLIntegral_pow_toNat_le_div`: if `μ {f ≤ t} ≤ t / γ` for every `t`, then
+  `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`.
+
+## Implementation notes
+
+`MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
+are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+
+## References
+
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
 
 public section
@@ -118,5 +140,50 @@ lemma ae_ne_top_of_lintegral_toENNReal_ne_top (hf : AEMeasurable f μ)
     (h : ∫⁻ ω, (f ω : ℝ≥0∞) ∂μ ≠ ∞) : ∀ᵐ ω ∂μ, f ω ≠ ⊤ := by
   filter_upwards [ae_lt_top' ((measurable_of_countable _).comp_aemeasurable hf) h] with ω hω
   exact ENat.toENNReal_ne_top.1 hω.ne
+
+/-- **Summation by parts** for the generating function of a function `f` with values in `ℕ∞`: for
+`r < 1`, `∫_{f < ∞} r ^ f ∂μ = ∑ t, (1 - r) r ^ t μ {f ≤ t}`. -/
+lemma setLIntegral_pow_toNat_eq_tsum (hf : AEMeasurable f μ) {r : ℝ≥0∞} (hr : r < 1) :
+    ∫⁻ ω in {ω | f ω ≠ ⊤}, r ^ (f ω).toNat ∂μ = ∑' t : ℕ, (1 - r) * r ^ t * μ {ω | f ω ≤ t} := by
+  have hs : NullMeasurableSet {ω | f ω ≠ ⊤} μ :=
+    hf.nullMeasurableSet_preimage (.of_discrete (s := {t : ℕ∞ | t ≠ ⊤}))
+  have hle (t : ℕ) : NullMeasurableSet {ω | f ω ≤ t} μ :=
+    hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Iic (t : ℕ∞)))
+  -- `r ^ s = ∑_{t ≥ s} (1 - r) r ^ t` for every finite value `s` of `f`
+  have hpt (ω : Ω) : {ω | f ω ≠ ⊤}.indicator (fun ω ↦ r ^ (f ω).toNat) ω =
+      ∑' t : ℕ, {ω | f ω ≤ t}.indicator (fun _ ↦ (1 - r) * r ^ t) ω := by
+    cases h : f ω using ENat.recTopCoe with
+    | top => simp [h]
+    | coe s =>
+      rw [Set.indicator_of_mem (by simp [h]), h, ENat.toNat_natCast,
+        ← ENNReal.tsum_indicator_Ici_one_sub_mul_pow hr s]
+      congr 1 with t
+      by_cases hst : s ≤ t <;> simp [h, hst]
+  rw [← lintegral_indicator₀ hs]
+  simp_rw [hpt]
+  rw [lintegral_tsum fun t ↦ aemeasurable_const.indicator₀ (hle t)]
+  exact tsum_congr fun t ↦ lintegral_indicator_const₀ (hle t) _
+
+/-- **The generating function of an alarm time** [Ram26, proof of Proposition 4.7]: if
+`μ {f ≤ t} ≤ t / γ` for every `t`, then `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`. -/
+lemma setLIntegral_pow_toNat_le_div (hf : AEMeasurable f μ) {r : ℝ≥0∞} (hr : r < 1) {γ : ℝ≥0∞}
+    (hfγ : ∀ t : ℕ, μ {ω | f ω ≤ t} ≤ t / γ) :
+    ∫⁻ ω in {ω | f ω ≠ ⊤}, r ^ (f ω).toNat ∂μ ≤ r / ((1 - r) * γ) := by
+  have h0 : 1 - r ≠ 0 := (tsub_pos_of_lt hr).ne'
+  have htop : 1 - r ≠ ⊤ := ENNReal.sub_ne_top ENNReal.one_ne_top
+  rw [setLIntegral_pow_toNat_eq_tsum hf hr]
+  calc ∑' t : ℕ, (1 - r) * r ^ t * μ {ω | f ω ≤ t}
+  _ ≤ ∑' t : ℕ, (1 - r) * r ^ t * (t / γ) := tsum_le_tsum fun t ↦ by gcongr; exact hfγ t
+  _ = (1 - r) * γ⁻¹ * ∑' t : ℕ, (t : ℝ≥0∞) * r ^ t := by
+    rw [← ENNReal.tsum_mul_left]
+    congr 1 with t
+    rw [div_eq_mul_inv]
+    ring
+  _ = r / ((1 - r) * γ) := by
+    rw [ENNReal.tsum_coe_mul_geometric, div_eq_mul_inv, div_eq_mul_inv, ENNReal.inv_pow,
+      ENNReal.mul_inv (.inl h0) (.inl htop)]
+    calc (1 - r) * γ⁻¹ * (r * ((1 - r)⁻¹ ^ 2))
+    _ = ((1 - r) * (1 - r)⁻¹) * (r * ((1 - r)⁻¹ * γ⁻¹)) := by ring
+    _ = r * ((1 - r)⁻¹ * γ⁻¹) := by rw [ENNReal.mul_inv_cancel h0 htop, one_mul]
 
 end MeasureTheory

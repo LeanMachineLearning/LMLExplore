@@ -15,7 +15,8 @@ import Mathlib.Tactic.Linarith
 For nonnegative `x` and `y` in a linearly ordered semifield, `x y / (x + y)` (half the harmonic
 mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field, an affine
 function `t ↦ A + t * B` that is bounded below on `t ≥ 0` has a nonnegative slope `B`, and
-`g / L ∈ [-1, 1]` when `|g| ≤ L`, and `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`.
+`g / L ∈ [-1, 1]` when `|g| ≤ L`, and `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`. Finally,
+`min (|u|, u²)` controls `|u|` up to any additive constant `η ∈ (0, 1]`.
 
 ## Main statements
 
@@ -24,6 +25,13 @@ function `t ↦ A + t * B` that is bounded below on `t ≥ 0` has a nonnegative 
 * `nonneg_of_forall_lt_add_mul`: if `v < A + t * B` for every `t ≥ 0`, then `0 ≤ B`.
 * `LMLExplore.abs_div_le_one_of_abs_le`: `|g / L| ≤ 1` for `|g| ≤ L`.
 * `LMLExplore.abs_div_le_half_of_two_mul_abs_le`: `|u / c| ≤ 1 / 2` for `2 |u| ≤ c`.
+* `LMLExplore.abs_le_add_min_abs_sq_div`: `|u| ≤ η + min (|u|, u²) / η` for `0 < η ≤ 1`.
+
+## Implementation notes
+
+`LMLExplore.abs_le_add_min_abs_sq_div` is adapted from `Real.abs_le_add_min_abs_sq_div` in
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the paper project
+`RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`), stated there over `ℝ`.
 -/
 
 public section
@@ -69,5 +77,19 @@ theorem abs_div_le_half_of_two_mul_abs_le {K : Type*} [Field K] [LinearOrder K]
   · simp
   rw [div_le_iff₀ hc]
   linarith
+
+/-- For `0 < η ≤ 1`, `|u| ≤ η + min (|u|, u²) / η`: up to an arbitrarily small additive
+constant, `|u|` is controlled by `min (|u|, u²)`. -/
+theorem abs_le_add_min_abs_sq_div {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    {η : K} (hη : 0 < η) (hη1 : η ≤ 1) (u : K) : |u| ≤ η + min |u| (u ^ 2) / η := by
+  have hu := abs_nonneg u
+  rcases le_or_gt |u| η with h | h
+  · have : 0 ≤ min |u| (u ^ 2) / η := div_nonneg (le_min hu (sq_nonneg u)) hη.le
+    linarith
+  -- for `|u| > η`, `|u| ≤ min (|u|, u²) / η` already
+  refine le_add_of_nonneg_of_le hη.le ((le_div_iff₀ hη).2 (le_min ?_ ?_))
+  · exact mul_le_of_le_one_right hu hη1
+  · rw [← sq_abs]
+    nlinarith
 
 end LMLExplore

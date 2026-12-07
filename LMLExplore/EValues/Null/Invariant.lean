@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.EVariable
 public import LMLExplore.MeasureTheory.Group.OrbitAverage
+import LMLExplore.MeasureTheory.Group.Action
+import LMLExplore.MeasureTheory.Measure.WithDensity
 public import TauCeti.MeasureTheory.Group.ErgodicExtreme
 import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
@@ -24,7 +26,11 @@ uniform measure on a finite group, its e-variables are described by the orbit av
   e-variable `1 + f - avg f`, for an `f` with values in `[-1, ∞]` whose orbit average is
   nonpositive [LRR26, Theorem 5.5];
 * for a right-invariant `η` and every measurable `f ≥ 0`, the ratio `f / avg f` with `0 / 0 = 1`
-  is an e-variable, exact when `avg f` is finite everywhere [LRR26, Example 5.7].
+  is an e-variable, exact when `avg f` is finite everywhere [LRR26, Example 5.7], and so is the
+  ratio with `a / 0 = ∞` for `a ≠ 0` and `0 / 0 = 0`;
+* for a right-invariant `η` and a reference measure `ν` invariant under `G`, the measure of density
+  `avg f` with respect to `ν` is invariant; for the Haar probability measure of a compact group, it
+  is the average over the group of the images of the law `ν.withDensity f`.
 
 In `ℝ≥0∞` the function `1 + f` is a function `u ≥ 0` with `avg u ≤ 1`, and `1 + f - avg f` is
 `u + (1 - avg u)`, the form in which the statements are made. For a finite group the orbit
@@ -41,7 +47,11 @@ The exchangeable laws are the case of the permutations of the coordinates
 * `ProbabilityTheory.isExactEVar_invariantMeasures_add_one_sub` and
   `ProbabilityTheory.isEVar_invariantMeasures_iff_exists_le`: [LRR26, Theorem 5.5].
 * `ProbabilityTheory.isEVar_invariantMeasures_ite_div` and
-  `ProbabilityTheory.isExactEVar_invariantMeasures_ite_div`: the normalized functions `f / avg f`.
+  `ProbabilityTheory.isExactEVar_invariantMeasures_ite_div`: the normalized functions `f / avg f`,
+  and `ProbabilityTheory.isEVar_invariantMeasures_div_orbitAverage`: the ratio with `0 / 0 = 0`.
+* `ProbabilityTheory.withDensity_orbitAverage_mem_invariantMeasures`: for a reference measure `ν`
+  invariant under `G` and a law `ν.withDensity f`, the measure of density `avg f` with respect to
+  `ν` is an invariant law.
 * `ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le` and
   `ProbabilityTheory.isExactEVar_invariantMeasures_iff_sum_eq`: for a finite group,
   `∑ g, X (g • x) ≤ #G`, respectively `= #G`, at every point.
@@ -198,6 +208,30 @@ theorem isEVar_invariantMeasures_ite_div [MeasurableMul G] [η.IsMulRightInvaria
     fun x ↦ ?_
   rw [orbitAverage_ite_div (η := η) hf]
   split_ifs <;> simp
+
+/-- **Ratios to the orbit average are e-variables**: for a right-invariant probability measure `η`
+on `G` and a measurable `f ≥ 0`, the ratio `f / avg f`, with `a / 0 = ∞` for `a ≠ 0` and
+`0 / 0 = 0`, is an e-variable for the invariant null. -/
+theorem isEVar_invariantMeasures_div_orbitAverage [MeasurableMul G] [η.IsMulRightInvariant]
+    (hf : Measurable f) :
+    IsEVar (fun x ↦ f x / orbitAverage η f x) (invariantMeasuresOfMeasureUnivEq G Ω 1) := by
+  refine isEVar_invariantMeasures_of_orbitAverage_le_one (η := η)
+    (hf.div (Measurable.orbitAverage hf)) fun x ↦ ?_
+  rw [orbitAverage_div_orbitAverage hf]
+  exact ENNReal.div_self_le_one
+
+/-- **Orbit averages of densities are densities of invariant laws**: for a right-invariant
+probability measure `η` on `G`, an invariant s-finite measure `ν` and a probability measure
+`ν.withDensity f`, the measure of density `avg f` with respect to `ν` belongs to the invariant
+null. -/
+theorem withDensity_orbitAverage_mem_invariantMeasures [MeasurableMul G] [η.IsMulRightInvariant]
+    {ν : Measure Ω} [SFinite ν] [SMulInvariantMeasure G Ω ν]
+    [IsProbabilityMeasure (ν.withDensity f)] (hf : Measurable f) :
+    ν.withDensity (orbitAverage η f) ∈ invariantMeasuresOfMeasureUnivEq G Ω 1 := by
+  refine mem_invariantMeasuresOfMeasureUnivEq_iff.2
+    ⟨smulInvariantMeasure_withDensity (Measurable.orbitAverage hf) (orbitAverage_smul f), ?_⟩
+  rw [withDensity_apply_univ, lintegral_orbitAverage hf, ← withDensity_apply_univ]
+  simp
 
 end OrbitAverage
 

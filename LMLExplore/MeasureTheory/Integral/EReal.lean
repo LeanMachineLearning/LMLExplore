@@ -8,12 +8,13 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
-# Finite sums and monotone convergence for the truncations of an extended integral
+# Finite sums, monotone convergence and Fatou's lemma for the extended integral
 
 Statlib's extended integral `∫ᵉ x, f x ∂μ` of a function `f` with values in `EReal` is the
 difference of the lower Lebesgue integrals of its positive and negative parts. Truncating `f`
@@ -24,13 +25,26 @@ bound on the extended integral of `f`.
 For `f = log E` with `E` nonnegative, the truncations are bounded by real integrals: mixing `E`
 with a constant `ε ∈ (0, 1)` bounds its logarithm below, at a cost of at most `- log (1 - ε)`.
 
+Fatou's lemma `∫ liminf f n ≤ liminf ∫ f n` holds for functions whose negative parts are bounded
+by a common function of finite integral; it follows from Statlib's reverse Fatou lemma
+`limsup_eintegral_le` applied to `-f n`. Integrating the inequality [LRR25, (4.5)] bounds
+`∫ min (|u|, u²)` for `u = log a - log b` by the expected logarithms of `m / a` and `m / b`, with
+`m` the midpoint of `a` and `b`; Larsson, Ramdas and Ruf use it to show that the log-densities
+`log p_n` of members of a convex null are Cauchy in `L¹(Q)` when
+`sup_{P'} ∫ log (p' / p_n) dQ → 0` [LRR25, proof of Corollary 4.10].
+
 The extended integral of a finite sum is the sum of the extended integrals when none of them is
 `⊥`, by induction from Statlib's `eintegral_add`. This lemma is adapted from
 `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`. The lemmas `bot_lt_eintegral_of_le` and
 `setEIntegral_log_eq_eintegral_log_piecewise` are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean` in the paper project
-`RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
+`RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`, and
+`eintegral_liminf_le` from `eintegral_le_liminf_eintegral` in
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the same project
+at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
+`lintegral_min_abs_log_sub_sq_div_nine_le` from the lemma of the same name there, stated for
+`(a + b) / 2` rather than `2⁻¹ * a + 2⁻¹ * b`.
 
 ## Main statements
 
@@ -63,6 +77,18 @@ The extended integral of a finite sum is the sum of the extended integrals when 
 * `MeasureTheory.setEIntegral_log_eq_eintegral_log_piecewise`: the extended integral of `log f`
   over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
   outside `s`.
+* `MeasureTheory.eintegral_liminf_le`: **Fatou's lemma** for the extended integral of functions
+  whose negative parts are bounded by a common function of finite integral.
+* `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
+  expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
+  and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
+  `log (c * f)`, for a constant `c ≠ 0, ∞`, is that of `log f` plus `log c`.
+
+## References
+
+* [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
 -/
 
 public section
@@ -291,5 +317,85 @@ theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpac
   refine eintegral_congr_ae ?_
   filter_upwards [ae_restrict_mem hs] with x hx
   rw [Set.piecewise_eq_of_mem _ _ _ hx]
+
+open Filter in
+/-- **Fatou's lemma for the extended integral**: measurable functions `f n` whose negative parts
+are almost everywhere at most a common function `g` with `∫⁻ g < ∞` have
+`∫ liminf f n ≤ liminf ∫ f n`. -/
+theorem eintegral_liminf_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    {f : ℕ → Ω → EReal} (hf : ∀ n, Measurable (f n)) {g : Ω → ℝ≥0∞}
+    (h_bound : ∀ n, EReal.toENNReal ∘ (fun x ↦ -f n x) ≤ᵐ[μ] g) (h_fin : ∫⁻ x, g x ∂μ ≠ ∞) :
+    ∫ᵉ x, liminf (fun n ↦ f n x) atTop ∂μ ≤ liminf (fun n ↦ ∫ᵉ x, f n x ∂μ) atTop := by
+  have h_int {φ : Ω → EReal} (hφ : EReal.toENNReal ∘ (fun x ↦ -φ x) ≤ᵐ[μ] g) :
+      EIntegrable φ μ :=
+    .inr (ne_top_of_le_ne_top h_fin (lintegral_mono_ae hφ))
+  -- the negative part of `liminf f n` is also at most `g`
+  have h_lim_bound : EReal.toENNReal ∘ (fun x ↦ -liminf (fun n ↦ f n x) atTop) ≤ᵐ[μ] g := by
+    filter_upwards [ae_all_iff.2 h_bound] with x hx
+    have h : -liminf (fun n ↦ f n x) atTop ≤ (g x : EReal) := by
+      rw [← EReal.limsup_neg]
+      refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
+      calc -f n x ≤ max 0 (-f n x) := le_max_right _ _
+      _ = ((-f n x).toENNReal : EReal) := EReal.coe_toENNReal_eq_max.symm
+      _ ≤ g x := EReal.coe_ennreal_le_coe_ennreal_iff.2 (hx n)
+    rw [Function.comp_apply, ← EReal.toENNReal_coe (x := g x)]
+    exact EReal.toENNReal_le_toENNReal h
+  -- Statlib's reverse Fatou lemma applies to `-f n`
+  have h_pos : limsup (fun n ↦ ((∫⁻ x, (-f n x).toENNReal ∂μ : ℝ≥0∞) : EReal)) atTop ≠ ⊤ := by
+    refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.mpr h_fin) ?_
+    refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
+    exact_mod_cast lintegral_mono_ae (h_bound n)
+  have h_fatou := limsup_eintegral_le (f := fun n x ↦ -f n x) (fun n ↦ (hf n).neg) h_bound h_fin
+    (Or.inl h_pos)
+  have h_lim : ∫ᵉ x, limsup (fun n ↦ -f n x) atTop ∂μ =
+      -∫ᵉ x, liminf (fun n ↦ f n x) atTop ∂μ := by
+    rw [← eintegral_neg (h_int h_lim_bound)]
+    exact eintegral_congr fun x ↦ EReal.limsup_neg
+  have h_neg : (fun n ↦ ∫ᵉ x, -f n x ∂μ) = -fun n ↦ ∫ᵉ x, f n x ∂μ :=
+    funext fun n ↦ eintegral_neg (h_int (h_bound n))
+  rwa [h_lim, h_neg, EReal.limsup_neg, EReal.neg_le_neg_iff] at h_fatou
+
+/-- **The inequality [LRR25, (4.5)] in expectation.** Under a finite measure, for functions `a`
+and `b` that are almost everywhere positive and finite, with `u = log a - log b` and
+`m = (a + b) / 2`, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)`. -/
+theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} [IsFiniteMeasure μ] {a b : Ω → ℝ≥0∞} (ha : AEMeasurable a μ)
+    (hb : AEMeasurable b μ) (ha0 : ∀ᵐ x ∂μ, a x ≠ 0) (ha_top : ∀ᵐ x ∂μ, a x ≠ ∞)
+    (hb0 : ∀ᵐ x ∂μ, b x ≠ 0) (hb_top : ∀ᵐ x ∂μ, b x ≠ ∞) :
+    (∫⁻ x, ENNReal.ofReal (min |Real.log (a x).toReal - Real.log (b x).toReal|
+      ((Real.log (a x).toReal - Real.log (b x).toReal) ^ 2) / 9) ∂μ : EReal) ≤
+      ∫ᵉ x, ENNReal.log ((a x + b x) / 2 / a x) ∂μ +
+        ∫ᵉ x, ENNReal.log ((a x + b x) / 2 / b x) ∂μ := by
+  -- both logarithms are at least `log 2⁻¹`, so that their extended integrals are not `⊥`
+  have h_ge {x y : ℝ≥0∞} (hx0 : x ≠ 0) (hx : x ≠ ∞) (hxy : x ≤ y) :
+      ((Real.log 2⁻¹ : ℝ) : EReal) ≤ ENNReal.log (y / 2 / x) := by
+    rw [← ENNReal.log_ofReal_of_pos (by norm_num), ENNReal.log_le_log_iff,
+      ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+    calc (2 : ℝ≥0∞)⁻¹ = x / 2 / x := by
+          rw [ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul, mul_left_comm,
+            ENNReal.inv_mul_cancel hx0 hx, mul_one]
+    _ ≤ y / 2 / x := by gcongr
+  have hA := (bot_lt_eintegral_of_le (ha0.and ha_top |>.mono fun x hx ↦
+    h_ge (y := a x + b x) hx.1 hx.2 le_self_add) (EReal.coe_ne_bot _)).ne'
+  have hB := (bot_lt_eintegral_of_le (hb0.and hb_top |>.mono fun x hx ↦
+    h_ge (y := a x + b x) hx.1 hx.2 le_add_self) (EReal.coe_ne_bot _)).ne'
+  rw [← eintegral_add (by fun_prop) (by fun_prop) (eintegrable_of_eintegral_ne_bot hB) (.inl hA)
+    (.inr hB), ← eintegral_coe_ennreal]
+  refine eintegral_mono_ae ?_
+  filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
+  exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
+
+/-- Under a probability measure, the extended integral of `log (c * f)`, for a constant
+`c ≠ 0, ∞`, is the extended integral of `log f` plus `log c`. -/
+theorem eintegral_log_const_mul {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
+    (hf : AEMeasurable f μ) :
+    ∫ᵉ x, ENNReal.log (c * f x) ∂μ = ∫ᵉ x, ENNReal.log (f x) ∂μ + ENNReal.log c := by
+  have hconst : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by
+    rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
+  simp_rw [ENNReal.log_mul_add, add_comm (ENNReal.log c)]
+  rw [eintegral_add' (f := fun x ↦ ENNReal.log (f x)) (g := fun _ ↦ ENNReal.log c)
+    (ENNReal.measurable_log.comp_aemeasurable hf) aemeasurable_const (by simp [hconst, hc])
+    (by simp [hconst, hc₀]), hconst]
 
 end MeasureTheory

@@ -32,6 +32,8 @@ under translation compares the mixtures of a location family with the prior itse
   `(∫⁻ exp (-b |u|) ∂ν) • ρ ≤ ρ ∗ ν`.
 * `MeasureTheory.Measure.ofReal_mul_exp_smul_le_conv_of_forall_map_add_le`:
   `ν(ℝ) exp (-b ⨍ |u| ∂ν) • ρ ≤ ρ ∗ ν` when `ν` has a first moment, by Jensen's inequality.
+* `MeasureTheory.Measure.ofReal_exp_lintegral_smul_le_conv_of_forall_map_add_le`:
+  `exp (-b E_ν |u|) • ρ ≤ ρ ∗ ν` for a probability measure `ν` with a first moment, or `b = 0`.
 
 ## Implementation notes
 
@@ -115,5 +117,21 @@ theorem ofReal_mul_exp_smul_le_conv_of_forall_map_add_le
   gcongr
   have h := ofReal_measureReal_mul_exp_average_le_lintegral (hν.abs.const_mul b).neg
   rwa [average_neg, average_const_mul] at h
+
+/-- If every translate of `ρ` by `u` is at most `exp (b |u|) • ρ`, then the convolution of `ρ`
+with a probability measure `ν` is at least `exp (-b ∫⁻ ‖u‖ₑ ∂ν) • ρ`, when `ν` has a first moment
+or `b = 0`. -/
+theorem ofReal_exp_lintegral_smul_le_conv_of_forall_map_add_le
+    (hρ : ∀ u, ρ.map (· + u) ≤ ENNReal.ofReal (Real.exp (b * |u|)) • ρ) [SFinite ρ]
+    (ν : Measure ℝ) [IsProbabilityMeasure ν] (hν : b = 0 ∨ ∫⁻ u, ‖u‖ₑ ∂ν ≠ ∞) :
+    ENNReal.ofReal (Real.exp (-(b * (∫⁻ u, ‖u‖ₑ ∂ν).toReal))) • ρ ≤ ρ ∗ ν := by
+  rcases hν with h0 | hA
+  · simpa [h0] using lintegral_smul_le_conv_of_forall_map_add_le hρ ν
+  have h := ofReal_mul_exp_smul_le_conv_of_forall_map_add_le hρ
+    (ν := ν) ⟨aestronglyMeasurable_id, hA.lt_top⟩
+  have h_eq : ∫ u, |u| ∂ν = (∫⁻ u, ‖u‖ₑ ∂ν).toReal := by
+    rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun u ↦ abs_nonneg u) (by fun_prop)]
+    simp_rw [Real.eNorm_eq_ofReal_abs]
+  rwa [probReal_univ, one_mul, average_eq_integral, h_eq] at h
 
 end MeasureTheory.Measure

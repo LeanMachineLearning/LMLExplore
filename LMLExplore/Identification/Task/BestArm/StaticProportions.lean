@@ -12,6 +12,7 @@ public import LMLExplore.Identification.Task.ExpFamily
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 public import LMLExplore.Probability.Distributions.ExponentialFamily.RateFunction
+import LMLExplore.Identification.Task.BestArm.Gaussian
 import TauCeti.Analysis.SpecialFunctions.Sigmoid
 
 /-!

@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.ConstraintNull.Basic
 public import LMLExplore.EValues.EVariable
+import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # The laws invariant under an involution, and their e-variables
@@ -46,8 +48,14 @@ invariant laws are the constraint null of these constraints
 
 ## Main statements
 
+* `ProbabilityTheory.smul_add_map_mem_invariantLaws`: the symmetrization of a law under an
+  involution is invariant.
+* `ProbabilityTheory.withDensity_add_comp_div_two_mem_invariantLaws`: for an involution preserving
+  `ν` and a law `ν.withDensity f`, the measure of density `(f + f ∘ T) / 2` is invariant.
 * `ProbabilityTheory.isEVar_invariantLaws_iff`, `ProbabilityTheory.isExactEVar_invariantLaws_iff`:
   for a measurable involution, the e-variables and the exact e-variables by the symmetrization.
+* `ProbabilityTheory.isEVar_invariantLaws_div_add_comp`: the ratio `f / ((f + f ∘ T) / 2)` of a
+  function to its symmetrization is an e-variable.
 * `ProbabilityTheory.isExactEVar_invariantLaws_ofReal_one_add`: bets on antisymmetric payoffs are
   exact e-variables.
 * `ProbabilityTheory.map_eq_iff_forall_mem_invarianceConstraints_integral_eq_zero`,
@@ -63,7 +71,17 @@ The laws invariant under an involution `T ≠ id` are the invariant laws of the 
 `ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le`. The statements here are proved directly:
 `T` is a map rather than a group action, and the group it generates has order one when `T = id`.
 
+`ProbabilityTheory.smul_add_map_mem_invariantLaws`,
+`ProbabilityTheory.withDensity_add_comp_div_two_mem_invariantLaws` and
+`ProbabilityTheory.isEVar_invariantLaws_div_add_comp`, which serve the numeraire of the invariant
+laws of an involution [LRR25, §5.4], are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Involution.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `98e5f2c17dfcde007e5117c635f041ae1c762c94`.
+
 ## References
+
+* [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, §5.4.
 
 * [SR23] S. Shekhar and A. Ramdas, *Nonparametric two-sample testing by betting*, IEEE Trans. Inf.
   Theory 70 (2024), arXiv:2112.09162: §2 and §5.2.
@@ -98,6 +116,25 @@ theorem isProbabilityMeasure_of_mem_invariantLaws (hν : ν ∈ invariantLaws T)
 theorem map_eq_of_mem_invariantLaws (hν : ν ∈ invariantLaws T) : ν.map T = ν :=
   hν.2
 
+/-- **The symmetrization of a law is invariant**: for a measurable involution `T` and a probability
+measure `ν`, the mixture `(ν + ν.map T) / 2` is a law invariant under `T`. -/
+theorem smul_add_map_mem_invariantLaws [IsProbabilityMeasure ν] (hT : Measurable T)
+    (hTT : Function.Involutive T) : (2⁻¹ : ℝ≥0∞) • (ν + ν.map T) ∈ invariantLaws T := by
+  refine ⟨⟨?_⟩, ?_⟩
+  · simp [Measure.map_apply hT MeasurableSet.univ, ENNReal.inv_two_add_inv_two]
+  · rw [Measure.map_smul _ hT.aemeasurable, Measure.map_add _ _ hT, Measure.map_map hT hT,
+      hTT.comp_self, Measure.map_id, add_comm]
+
+/-- For a measure-preserving involution `T` of `ν` and a probability measure `ν.withDensity f`,
+the measure of density `(f + f ∘ T) / 2` with respect to `ν`, the symmetrization of
+`ν.withDensity f`, is a law invariant under `T`. -/
+theorem withDensity_add_comp_div_two_mem_invariantLaws {f : 𝓧 → ℝ≥0∞}
+    [IsProbabilityMeasure (ν.withDensity f)] (hT : MeasurePreserving T ν ν)
+    (hTT : Function.Involutive T) (hf : Measurable f) :
+    ν.withDensity (fun z ↦ (f z + f (T z)) / 2) ∈ invariantLaws T := by
+  rw [hT.withDensity_add_comp_div_two hTT hf]
+  exact smul_add_map_mem_invariantLaws hT.measurable hTT
+
 /-- Under a law invariant under a measurable `T`, the integral of `X + X ∘ T` is twice that of
 `X`. -/
 theorem lintegral_add_comp_of_mem_invariantLaws (hT : Measurable T) (hX : Measurable X)
@@ -129,14 +166,15 @@ theorem isExactEVar_invariantLaws_of_add_eq (hT : Measurable T) (hX : Measurable
     simp [h]
   exact (ENNReal.mul_right_inj two_ne_zero ENNReal.ofNat_ne_top).1 h2
 
-/-- For a measurable involution `T`, the uniform law on `{z, T z}` is invariant under `T`. -/
-private lemma smul_dirac_add_dirac_mem_invariantLaws (hT : Measurable T)
-    (hTT : Function.Involutive T) (z : 𝓧) :
-    (2⁻¹ : ℝ≥0∞) • (Measure.dirac z + Measure.dirac (T z)) ∈ invariantLaws T := by
-  refine ⟨⟨?_⟩, ?_⟩
-  · simp [ENNReal.inv_two_add_inv_two]
-  · rw [Measure.map_smul _ hT.aemeasurable, Measure.map_add _ _ hT, Measure.map_dirac' hT,
-      Measure.map_dirac' hT, hTT z, add_comm]
+/-- **The ratio of a function to its symmetrization is an e-variable**: for a measurable involution
+`T` and a measurable `f`, the ratio `f / ((f + f ∘ T) / 2)`, with `a / 0 = ∞` for `a ≠ 0`, is an
+e-variable for the laws invariant under `T`. -/
+theorem isEVar_invariantLaws_div_add_comp (hT : Measurable T) (hTT : Function.Involutive T)
+    {f : 𝓧 → ℝ≥0∞} (hf : Measurable f) :
+    IsEVar (fun z ↦ f z / ((f z + f (T z)) / 2)) (invariantLaws T) := by
+  refine isEVar_invariantLaws_of_add_le hT (hf.div ((hf.add (hf.comp hT)).div_const 2)) fun z ↦ ?_
+  rw [hTT z, add_comm (f (T z)), ENNReal.div_add_div_same]
+  exact ENNReal.div_div_le _ _
 
 /-- The integral of a measurable `X` under the uniform law on `{z, T z}`. -/
 private lemma lintegral_smul_dirac_add_dirac (hX : Measurable X) (z : 𝓧) :
@@ -151,8 +189,8 @@ and `X z + X (T z) ≤ 2` at every point. -/
 theorem isEVar_invariantLaws_iff (hT : Measurable T) (hTT : Function.Involutive T) :
     IsEVar X (invariantLaws T) ↔ Measurable X ∧ ∀ z, X z + X (T z) ≤ 2 := by
   refine ⟨fun hX ↦ ⟨hX.measurable, fun z ↦ ?_⟩, fun h ↦ isEVar_invariantLaws_of_add_le hT h.1 h.2⟩
-  have h := hX.lintegral_le_one (smul_dirac_add_dirac_mem_invariantLaws hT hTT z)
-  rwa [lintegral_smul_dirac_add_dirac hX.measurable,
+  have h := hX.lintegral_le_one (smul_add_map_mem_invariantLaws hT hTT (ν := Measure.dirac z))
+  rwa [Measure.map_dirac' hT, lintegral_smul_dirac_add_dirac hX.measurable,
     ENNReal.div_le_iff two_ne_zero ENNReal.ofNat_ne_top, one_mul] at h
 
 /-- **The exact e-variables for the laws invariant under an involution**: for a measurable
@@ -162,8 +200,8 @@ theorem isExactEVar_invariantLaws_iff (hT : Measurable T) (hTT : Function.Involu
     IsExactEVar X (invariantLaws T) ↔ Measurable X ∧ ∀ z, X z + X (T z) = 2 := by
   refine ⟨fun hX ↦ ⟨hX.measurable, fun z ↦ ?_⟩,
     fun h ↦ isExactEVar_invariantLaws_of_add_eq hT h.1 h.2⟩
-  have h := hX.lintegral_eq_one (smul_dirac_add_dirac_mem_invariantLaws hT hTT z)
-  rwa [lintegral_smul_dirac_add_dirac hX.measurable,
+  have h := hX.lintegral_eq_one (smul_add_map_mem_invariantLaws hT hTT (ν := Measure.dirac z))
+  rwa [Measure.map_dirac' hT, lintegral_smul_dirac_add_dirac hX.measurable,
     ENNReal.div_eq_one_iff two_ne_zero ENNReal.ofNat_ne_top] at h
 
 omit [MeasurableSpace 𝓧] in

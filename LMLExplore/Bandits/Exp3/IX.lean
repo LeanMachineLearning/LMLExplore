@@ -20,8 +20,8 @@ estimates of the losses of round `s` are biased by an implicit-exploration param
 and its observed reward `X s`. This is the importance-weighted estimate of the loss `1 - X s`
 for the weights `P s + γ s`. The learning rates `η t` and the implicit-exploration parameters
 `γ t` are sequences fixed in advance; [LS] uses constant sequences, tuned for the horizon. With
-a constant learning rate and `γ = 0` it is Exp3. Both are defined as instances of Exp4-IX
-(`LMLExplore.Bandits.exp4IX`), with the experts `α` that each recommend one arm.
+`γ = 0` it is Exp3. Both are defined as instances of Exp4-IX (`LMLExplore.Bandits.exp4IX`), with
+the experts `α` that each recommend one arm.
 
 Exp3-IX has high-probability regret bounds against every environment whose feedback is in
 `[0, 1]`: an adaptive adversary, which includes oblivious reward tables and stochastic bandits.
@@ -57,7 +57,7 @@ these bounds for an oblivious reward table `x`, where `m t a = x t a` and the ra
 
 ## Main statements
 
-* `exp3IX_eq_exp3`: Exp3-IX with a constant learning rate and `γ = 0` is Exp3.
+* `exp3IX_eq_exp3`: Exp3-IX with `γ = 0` is Exp3, with the same learning rates.
 * `Exp3IX.sum_sub_sum_mul_eq_sum_mul_sum`: [LS, Lemma 12.4], the bias of the loss estimates.
 * `Exp3IX.sum_sub_exp4IXSum_le`: the pathwise bound on the estimated regret of Exp3-IX.
 * `Exp3IX.measure_le_sum_mul_sum_mul_iwEstimator_sub_le`: the concentration of the deviations
@@ -110,8 +110,8 @@ noncomputable def exp3IX (η γ : ℕ → ℝ) : Algorithm 𝓞 α ℝ :=
 lemma exp3IX_def (η γ : ℕ → ℝ) :
     exp3IX (𝓞 := 𝓞) (α := α) η γ = exp4IX singleAdvice measurable_singleAdvice η γ := (rfl)
 
-/-- Exp3-IX with a constant learning rate `η` and `γ = 0` is Exp3. -/
-lemma exp3IX_eq_exp3 (η : ℝ) : exp3IX (𝓞 := 𝓞) (α := α) (fun _ ↦ η) 0 = exp3 η := by
+/-- Exp3-IX with learning rates `η` and `γ = 0` is Exp3 with learning rates `η`. -/
+lemma exp3IX_eq_exp3 (η : ℕ → ℝ) : exp3IX (𝓞 := 𝓞) (α := α) η 0 = exp3 η := by
   rw [exp3IX_def, exp3_def]
 
 end Algorithm

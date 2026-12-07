@@ -134,13 +134,6 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
   have hW0 (x : Fin m → 𝓧) : W x ≠ 0 :=
     (lt_of_lt_of_le (ENNReal.ofReal_pos.2 hδ0) (hWδ x)).ne'
   have hWL : (((m * L + θ) : ℝ) : EReal) < ∫ᵉ x, ENNReal.log (W x) ∂μQ := by
-    have hpt (x : Fin m → 𝓧) : ENNReal.log (Y x) + ((-θ : ℝ) : EReal) ≤ ENNReal.log (W x) := by
-      calc ENNReal.log (Y x) + ((-θ : ℝ) : EReal)
-      _ = ENNReal.log (ENNReal.ofReal (Real.exp (-θ)) * Y x) := by
-        rw [ENNReal.log_mul_add, ENNReal.log_ofReal_exp, add_comm]
-      _ ≤ ENNReal.log (W x) := ENNReal.log_le_log le_self_add
-    have hc : ∫ᵉ _, ((-θ : ℝ) : EReal) ∂μQ = ((-θ : ℝ) : EReal) := by
-      rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
     calc (((m * L + θ) : ℝ) : EReal)
     _ = ((L' + -θ : ℝ) : EReal) := by
       congr 1
@@ -149,11 +142,10 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
     _ < ∫ᵉ x, ENNReal.log (Y x) ∂μQ + ((-θ : ℝ) : EReal) := by
       rw [EReal.coe_add]
       exact EReal.add_lt_add_right_coe hL'2 _
-    _ = ∫ᵉ x, ENNReal.log (Y x) + ((-θ : ℝ) : EReal) ∂μQ := by
-      rw [eintegral_add' (f := fun x ↦ ENNReal.log (Y x)) (g := fun _ ↦ ((-θ : ℝ) : EReal))
-        (ENNReal.measurable_log.comp hYe.measurable).aemeasurable aemeasurable_const
-        (by rw [hc]; exact EReal.coe_ne_top _) (by rw [hc]; exact EReal.coe_ne_bot _), hc]
-    _ ≤ ∫ᵉ x, ENNReal.log (W x) ∂μQ := eintegral_mono hpt
+    _ = ∫ᵉ x, ENNReal.log (ENNReal.ofReal (Real.exp (-θ)) * Y x) ∂μQ := by
+      rw [eintegral_log_const_mul (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne' ENNReal.ofReal_ne_top
+        hYe.measurable.aemeasurable, ENNReal.log_ofReal_exp]
+    _ ≤ ∫ᵉ x, ENNReal.log (W x) ∂μQ := eintegral_mono fun _ ↦ ENNReal.log_le_log le_self_add
   -- and with its logarithm truncated at a level `c` where its mean still exceeds `m L`
   obtain ⟨c, hc⟩ : ∃ c : ℕ, ((m * L : ℝ) : EReal) <
       ∫ᵉ x, min (ENNReal.log (W x)) (c : EReal) ∂μQ := by
