@@ -67,10 +67,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Prepare pinned shared tools
-        uses: TauCetiProject/TauCetiTools/.github/actions/setup@68ca7893e90b82454ab58ba64dca753a05cd2720
+        uses: TauCetiProject/TauCetiTools/.github/actions/setup@2e0beb7b41f27ade7243bb320e0951471713e4b7
         with:
           tools-repository: TauCetiProject/TauCetiTools
-          tools-ref: 68ca7893e90b82454ab58ba64dca753a05cd2720
+          tools-ref: 2e0beb7b41f27ade7243bb320e0951471713e4b7
           project-directory: .
       - name: Abandon stuck PRs and close duplicates
         env:

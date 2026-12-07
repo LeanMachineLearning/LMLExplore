@@ -7,7 +7,10 @@ on:
     types: [completed]
   schedule:
     - cron: '17 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      source_run_id: {description: "Completed original build run", type: string, default: ""}
+      source_attempt: {description: "Original run attempt", type: string, default: "1"}
 
 permissions:
   contents: read
@@ -17,10 +20,12 @@ permissions:
 
 jobs:
   publish:
-    uses: TauCetiProject/TauCetiTools/.github/workflows/retry-ci-status.yml@68ca7893e90b82454ab58ba64dca753a05cd2720
+    uses: TauCetiProject/TauCetiTools/.github/workflows/retry-ci-status.yml@2e0beb7b41f27ade7243bb320e0951471713e4b7
     with:
+      source_run_id: ${{ inputs.source_run_id || '' }}
+      source_attempt: ${{ inputs.source_attempt || '1' }}
       tools_repository: TauCetiProject/TauCetiTools
-      tools_ref: 68ca7893e90b82454ab58ba64dca753a05cd2720
+      tools_ref: 2e0beb7b41f27ade7243bb320e0951471713e4b7
       project_ref: ${{ github.workflow_sha }}
     secrets:
       CI_READ_APP_ID: ${{ secrets.CI_READ_APP_ID }}
