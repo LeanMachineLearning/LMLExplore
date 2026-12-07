@@ -47,6 +47,8 @@ with a strongly convex potential exist on closed sets that need not be bounded.
   convex function is `(m + n)`-strongly convex.
 * `StrongConvexOn.fun_sum`: a finite sum of `m i`-strongly convex functions is
   `(∑ i, m i)`-strongly convex.
+* `UniformConvexOn.subset`, `StrongConvexOn.subset`: uniform and strong convexity pass to convex
+  subsets.
 * `UniformConvexOn.smul`, `StrongConvexOn.smul`: a nonnegative multiple `c • f` of a uniformly
   convex function with modulus `φ` is uniformly convex with modulus `c • φ`; of an `m`-strongly
   convex function, it is `(c * m)`-strongly convex.
@@ -112,7 +114,19 @@ theorem UniformConvexOn.smul {φ : ℝ → ℝ} {c : ℝ} (hc : 0 ≤ c) (hf : U
   simp only [Pi.smul_apply, smul_eq_mul] at h ⊢
   linarith
 
+/-- A uniformly convex function with modulus `φ` on `t` is uniformly convex with modulus `φ` on
+every convex subset `s` of `t`. -/
+theorem UniformConvexOn.subset {t : Set E} {φ : ℝ → ℝ} (hf : UniformConvexOn t φ f) (hst : s ⊆ t)
+    (hs : Convex ℝ s) : UniformConvexOn s φ f :=
+  ⟨hs, fun _ hx _ hy _ _ ha hb hab ↦ hf.2 (hst hx) (hst hy) ha hb hab⟩
+
 namespace StrongConvexOn
+
+/-- An `m`-strongly convex function on `t` is `m`-strongly convex on every convex subset `s`
+of `t`. -/
+theorem subset {t : Set E} (hf : StrongConvexOn t m f) (hst : s ⊆ t) (hs : Convex ℝ s) :
+    StrongConvexOn s m f :=
+  UniformConvexOn.subset hf hst hs
 
 /-- **Sums of strongly convex functions** [Ora, Theorem 4.6]. The sum of an `m`-strongly convex
 function and an `n`-strongly convex function on `s` is `(m + n)`-strongly convex on `s`. -/

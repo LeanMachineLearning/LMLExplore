@@ -10,6 +10,7 @@ public import LMLExplore.Analysis.Normed.Lp.PiLp
 public import LMLExplore.Analysis.Real.Sqrt
 public import LMLExplore.OnlineLearning.ExponentialWeights
 public import LMLExplore.OnlineLearning.FTRL.Basic
+public import LMLExplore.OnlineLearning.MirrorDescent.Dynamic
 
 /-!
 # Online linear optimization on the probability simplex
@@ -38,6 +39,15 @@ nonincreasing learning rates that these stability terms give (`softmax_regret_le
 its relatives) are proved in `LMLExplore.OnlineLearning.ExponentialWeights` from the telescoping of
 the mix losses, which needs neither FTRL nor Bregman divergences.
 
+Mirror descent with the negative entropy tracks the best expert [Ora, Example 14.14], through the
+dynamic regret bound of `LMLExplore.OnlineLearning.MirrorDescent.Dynamic`. The derivative
+`∑ i, log (a t i) • proj i` of the negative entropy is unbounded near the boundary of the simplex.
+Restricting the plays to the truncated simplex of level `γ / card α`, with `γ ∈ (0, 1]`, bounds
+it, and the comparators of the simplex are replaced by their mixtures
+`(1 - γ) • u t + γ • uniform` with the uniform distribution, at a cost of `2 γ ‖y t‖` per round.
+The tracking regret is then logarithmic in the number of experts and linear in the number of
+switches.
+
 ## Main statements
 
 * `negEntropy_sub_sum_mul_eq`: on the simplex, `negEntropy b - ∑ c, b c * v c` is the relative
@@ -54,6 +64,13 @@ the mix losses, which needs neither FTRL nor Bregman divergences.
   `(∑ a, p a * (exp (-(η * y a)) - 1 + η * y a)) / η`.
 * `sum_sub_mul_sub_sum_mul_log_div_div_le_mul_sum_mul_sq`: for a nonnegative loss `y`, the
   stability term is at most `η / 2 * ∑ a, p a * y a ^ 2`.
+* `mirrorDescent_dynRegret_le_of_negEntropy`: [Ora, Example 14.14] mirror descent with the negative
+  entropy on the truncated simplex, from the uniform distribution, has dynamic regret at most
+  `(log k + (1 - γ) * log (k / γ) * pathLength u n) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2
+    + 2 γ ∑ t < n, ‖y t‖` against comparators of the simplex.
+* `mirrorDescent_trackingRegret_le_of_negEntropy`: [Ora, Example 14.14] its tracking regret against
+  the sequences of the simplex with at most `m` switches is at most
+  `(log k + 2 m * log (k / γ)) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ ∑ t < n, ‖y t‖`.
 
 ## References
 
@@ -143,10 +160,9 @@ theorem ftrl_regret_le_of_negEntropy {n : ℕ} {η : ℝ} (hη : 0 < η)
   have h := ftrl_regret_le_of_strongConvexOn strongConvexOn_negEntropy one_pos hη y a ha hu
   -- the range of the negative entropy on the simplex is at most `log k`
   have h_range : (negEntropy (ofLp u) - negEntropy (ofLp (a 0))) / η ≤
-      log (Fintype.card α) / η := by
-    refine div_le_div_of_nonneg_right ?_ hη.le
-    linarith [negEntropy_le_neg_one hu,
-      neg_log_card_sub_one_le_negEntropy (ha 0 (Nat.zero_le n)).mem]
+      log (Fintype.card α) / η :=
+    div_le_div_of_nonneg_right
+      (negEntropy_sub_negEntropy_le_log_card hu (ha 0 (Nat.zero_le n)).mem) hη.le
   rw [mul_one] at h
   linarith
 
@@ -209,12 +225,7 @@ theorem softmax_regret_le_sqrt {n : ℕ} {ℓ : ℕ → α → ℝ}
     simp [y]
   have hy_single (t : ℕ) : (fun c ↦ y t (PiLp.single 1 c 1)) = ℓ t :=
     funext fun c ↦ by simp [y, PiLp.single_apply]
-  have hy (t : ℕ) (ht : t < n) : ‖y t‖ ≤ 1 := by
-    refine ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x ↦ ?_
-    rw [hy_apply, one_mul, PiLp.norm_eq_of_L1, Real.norm_eq_abs]
-    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun b _ ↦ ?_)
-    rw [abs_mul, Real.norm_eq_abs]
-    exact mul_le_of_le_one_left (abs_nonneg _) (hℓ t ht b)
+  have hy (t : ℕ) (ht : t < n) : ‖y t‖ ≤ 1 := PiLp.norm_sum_smul_proj_le zero_le_one (hℓ t ht)
   -- the exponential weights are the plays of FTRL with the negative entropy
   set η := √(2 * log (Fintype.card α) / n)
   have ha (t : ℕ) : IsFTRLPlay (ofLp ⁻¹' simplex α) (fun x ↦ negEntropy (ofLp x)) η y t
@@ -304,5 +315,148 @@ theorem sum_sub_mul_sub_sum_mul_log_div_div_le_mul_sum_mul_sq {p q : α → ℝ}
   calc _ ≤ _ := sum_sub_mul_sub_sum_mul_log_div_div_le hp hq hqp y hη
   _ ≤ (η ^ 2 / 2 * ∑ a, p a * y a ^ 2) / η := div_le_div_of_nonneg_right h_sq hη.le
   _ = _ := h_div
+
+section Tracking
+
+
+variable {η : ℝ} {n : ℕ}
+
+/-- **Dynamic regret of tracking the best expert** [Ora, Example 14.14]. Let `γ ∈ (0, 1]` and
+`η > 0`, and let `k = card α`. Let `a 0` be the uniform distribution and let each `a (t + 1)`, for
+`t < n`, be a mirror descent step with learning rate `η` for the loss `y t`, on the truncated
+simplex of level `γ / k` of `PiLp 1 (fun _ : α ↦ ℝ)`, with the negative entropy and its derivative
+`∑ i, log (a t i) • proj i` at `a t`. Then for comparators `u t` of the simplex, `t < n`,
+`∑ t < n, y t (a t - u t) ≤ (log k + (1 - γ) * log (k / γ) * pathLength u n) / η
+  + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ * ∑ t < n, ‖y t‖`,
+where `‖y t‖` is the dual norm of the `ℓ¹` norm and the path length is measured in the `ℓ¹`
+norm. -/
+theorem mirrorDescent_dynRegret_le_of_negEntropy {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1) (hη : 0 < η)
+    (y : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ) (a : ℕ → PiLp 1 fun _ : α ↦ ℝ)
+    (ha0 : ∀ i, a 0 i = (Fintype.card α : ℝ)⁻¹)
+    (ha : ∀ t < n, IsMirrorDescentStep (ofLp ⁻¹' truncatedSimplex α (γ / Fintype.card α))
+      (fun x ↦ negEntropy (ofLp x)) η (y t) (a t)
+      (∑ i, log (a t i) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) i) (a (t + 1)))
+    {u : ℕ → PiLp 1 fun _ : α ↦ ℝ} (hu : ∀ t < n, ofLp (u t) ∈ simplex α) :
+    ∑ t ∈ range n, y t (a t - u t) ≤
+      (log (Fintype.card α) + (1 - γ) * log (Fintype.card α / γ) * pathLength u n) / η +
+        η / 2 * ∑ t ∈ range n, ‖y t‖ ^ 2 + 2 * γ * ∑ t ∈ range n, ‖y t‖ := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simpa using div_nonneg (log_natCast_nonneg _) hη.le
+  have : Nonempty α := nonempty_of_mem_simplex (hu 0 hn)
+  set k : ℝ := (Fintype.card α : ℝ) with hk_def
+  have hk : 1 ≤ k := Nat.one_le_cast.mpr Fintype.card_pos
+  have hγk : 0 < γ / k := div_pos hγ0 (by linarith)
+  set K := ofLp ⁻¹' truncatedSimplex α (γ / k) with hK_def
+  set F' : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ :=
+    fun t ↦ ∑ i, log (a t i) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) i with hF'_def
+  -- Step 1: the truncated simplex is convex, and the negative entropy is `1`-strongly convex
+  -- on it
+  have hK : Convex ℝ K :=
+    (convex_truncatedSimplex α _).linear_preimage (WithLp.linearEquiv 1 ℝ (α → ℝ)).toLinearMap
+  have hF : StrongConvexOn K 1 fun x ↦ negEntropy (ofLp x) := strongConvexOn_negEntropy.subset
+    (Set.preimage_mono (truncatedSimplex_subset_simplex α _)) hK
+  -- Step 2: the plays stay in the truncated simplex, where the potential has derivatives that
+  -- differ by at most `log (k / γ)` in dual norm
+  have ha0_eq : ofLp (a 0) = fun _ ↦ k⁻¹ := funext fun i ↦ by simpa using ha0 i
+  have ha0K : a 0 ∈ K := by
+    rw [hK_def, Set.mem_preimage, ha0_eq]
+    refine uniform_mem_truncatedSimplex α ?_
+    rw [div_eq_mul_inv]
+    exact mul_le_of_le_one_left (by positivity) hγ1
+  have h_mem := mem_of_isMirrorDescentStep ha0K ha
+  have hF' (t : ℕ) (ht : t ≤ n) :
+      HasFDerivWithinAt (fun x ↦ negEntropy (ofLp x)) (F' t) K (a t) :=
+    (hasFDerivAt_negEntropy fun i ↦
+      (hγk.trans_le ((mem_truncatedSimplex_iff.mp (h_mem t ht)).2 i)).ne').hasFDerivWithinAt
+  have hQ (t : ℕ) (ht : t < n) : ‖F' t - F' 0‖ ≤ log (k / γ) := by
+    have h := norm_sum_log_smul_proj_sub_sum_log_smul_proj_le hγk (h_mem t ht.le)
+      (h_mem 0 n.zero_le)
+    rwa [inv_div] at h
+  -- Step 3: the comparators mixed with the uniform distribution lie in the truncated simplex
+  set c : PiLp 1 (fun _ : α ↦ ℝ) := toLp 1 (fun _ ↦ k⁻¹) with hc_def
+  have hc : ofLp c ∈ simplex α := by
+    rw [hc_def, ofLp_toLp]
+    exact uniform_mem_simplex α
+  set v : ℕ → PiLp 1 (fun _ : α ↦ ℝ) := fun t ↦ (1 - γ) • u t + γ • c with hv_def
+  have hv (t : ℕ) (ht : t < n) : v t ∈ K := by
+    have h := one_sub_smul_add_smul_uniform_mem_truncatedSimplex (hu t ht) hγ0.le hγ1
+    simpa [hK_def, hv_def, hc_def] using h
+  -- Step 4: the dynamic regret against the mixtures [Ora, Theorem 14.2]
+  have h := mirrorDescent_dynRegret_le_of_strongConvexOn hF one_pos hη y a F' ha0K ha hF' hQ hv
+  -- Step 5: the divergence of the last mixture from the uniform distribution is at most `log k`,
+  -- the path length of the mixtures is `1 - γ` times that of the comparators, and the last
+  -- divergence is nonnegative
+  have h_init : bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) ≤ log k :=
+    bregDiv_negEntropy_uniform_le_log_card
+      (mem_truncatedSimplex_iff.mp (hv (n - 1) (by omega))).1 ha0
+  have h_path : pathLength v n = (1 - γ) * pathLength u n := by
+    simp only [pathLength_def, mul_sum]
+    refine sum_congr rfl fun t _ ↦ ?_
+    rw [show v (t + 1) - v t = (1 - γ) • (u (t + 1) - u t) by simp only [hv_def]; module,
+      norm_smul, Real.norm_of_nonneg (sub_nonneg.mpr hγ1)]
+  have h_last : 0 ≤ bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a n) (F' n) / η :=
+    div_nonneg ((hF' n le_rfl).hasSubgradientWithinAt (strongConvexOn_zero.mp
+      (hF.mono zero_le_one)) (h_mem n le_rfl) _ (hv (n - 1) (by omega))) hη.le
+  -- Step 6: replacing `u t` by the mixture `v t` costs at most `2 γ ‖y t‖`
+  have h_mix (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤ y t (a t - v t) + 2 * γ * ‖y t‖ := by
+    have h := (y t).apply_sub_le_apply_sub_one_sub_smul_add_smul_add (a t) (u t) c hγ0.le
+    have h2 := mul_le_mul_of_nonneg_left
+      (norm_sub_le_two_of_ofLp_mem_simplex hc (hu t (mem_range.mp ht)))
+      (mul_nonneg hγ0.le (norm_nonneg (y t)))
+    rw [hv_def]
+    linarith
+  -- Step 7: combine the bounds
+  have h_num : (bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) +
+      log (k / γ) * pathLength v n) / η ≤
+        (log k + (1 - γ) * log (k / γ) * pathLength u n) / η := by
+    refine div_le_div_of_nonneg_right ?_ hη.le
+    rw [h_path, show log (k / γ) * ((1 - γ) * pathLength u n) =
+      (1 - γ) * log (k / γ) * pathLength u n by ring]
+    linarith
+  rw [mul_one] at h
+  have h_sum := sum_le_sum h_mix
+  rw [sum_add_distrib, ← mul_sum] at h_sum
+  linarith
+
+/-- **Tracking the best expert** [Ora, Example 14.14]. Under the assumptions of
+`mirrorDescent_dynRegret_le_of_negEntropy`, the tracking regret of the plays for the linear losses
+`y t`, against the sequences of the simplex with at most `m` switches, is at most
+`(log k + 2 m * log (k / γ)) / η + η / 2 * ∑ t < n, ‖y t‖ ^ 2 + 2 γ * ∑ t < n, ‖y t‖`,
+with `k = card α`. -/
+theorem mirrorDescent_trackingRegret_le_of_negEntropy {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ ≤ 1)
+    (hη : 0 < η) (y : ℕ → PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ) (a : ℕ → PiLp 1 fun _ : α ↦ ℝ)
+    (ha0 : ∀ i, a 0 i = (Fintype.card α : ℝ)⁻¹)
+    (ha : ∀ t < n, IsMirrorDescentStep (ofLp ⁻¹' truncatedSimplex α (γ / Fintype.card α))
+      (fun x ↦ negEntropy (ofLp x)) η (y t) (a t)
+      (∑ i, log (a t i) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) i) (a (t + 1)))
+    (m : ℕ) :
+    trackingRegret (fun t x ↦ y t x) a (ofLp ⁻¹' simplex α) m n ≤
+      (((log (Fintype.card α) + 2 * m * log (Fintype.card α / γ)) / η +
+        η / 2 * ∑ t ∈ range n, ‖y t‖ ^ 2 + 2 * γ * ∑ t ∈ range n, ‖y t‖ : ℝ) : EReal) := by
+  have h_log : 0 ≤ log (Fintype.card α / γ) := by
+    rcases isEmpty_or_nonempty α with hα | hα
+    · simp
+    · exact log_nonneg ((one_le_div hγ0).mpr (hγ1.trans (Nat.one_le_cast.mpr Fintype.card_pos)))
+  refine trackingRegret_le_iff.mpr fun u hu hum ↦ EReal.coe_le_coe_iff.mpr ?_
+  -- a sequence of the simplex moves by at most `2` in `ℓ¹` norm at each switch
+  have h_path : pathLength u n ≤ m * 2 := by
+    refine (pathLength_le_numSwitches_mul fun t ht ↦
+      norm_sub_le_two_of_ofLp_mem_simplex (hu _ ht) (hu t (by omega))).trans
+      (mul_le_mul_of_nonneg_right (by exact_mod_cast hum) zero_le_two)
+  have h_mul : (1 - γ) * log (Fintype.card α / γ) * pathLength u n ≤
+      2 * m * log (Fintype.card α / γ) := by
+    calc (1 - γ) * log (Fintype.card α / γ) * pathLength u n
+        ≤ 1 * log (Fintype.card α / γ) * (m * 2) := by
+          gcongr
+          · exact pathLength_nonneg u n
+          · linarith
+      _ = 2 * m * log (Fintype.card α / γ) := by ring
+  have h := mirrorDescent_dynRegret_le_of_negEntropy hγ0 hγ1 hη y a ha0 ha hu
+  rw [dynRegret_def]
+  simp_rw [← map_sub]
+  refine h.trans ?_
+  gcongr
+
+end Tracking
 
 end LMLExplore.OnlineLearning

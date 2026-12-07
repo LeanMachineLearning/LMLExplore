@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Analysis.Normed.Group.Basic
+public import Mathlib.Analysis.Normed.Operator.Basic
 public import Mathlib.Data.EReal.Basic
 public import Mathlib.Topology.MetricSpace.Bounded
 
@@ -73,6 +74,9 @@ every dynamic regret, in the supremum.
   most `numSwitches u n * D`.
 * `pathLength_le_mul_diam`: a sequence with at most `m` switches in a bounded set `S` has path
   length at most `m * diam S`.
+* `sum_sub_apply_sub_le_mul_pathLength`: for continuous linear maps with `‖J t - J 0‖ ≤ Q`, the
+  drift `∑ t < n - 1, (J (t + 1) - J 0) (u t - u (t + 1))` is at most `Q * pathLength u n`; it
+  bounds the dynamic regret of mirror descent.
 
 ## References
 
@@ -462,6 +466,23 @@ theorem pathLength_le_mul_diam {u : ℕ → E} {S : Set E} {m : ℕ} (hS : Borno
   · rw [← dist_eq_norm]
     exact Metric.dist_le_diam_of_mem hS (hu _ ht) (hu t (by omega))
   · exact mul_le_mul_of_nonneg_right (by exact_mod_cast hm) Metric.diam_nonneg
+
+/-- **The drift of moving comparators.** If the linear maps `J t` satisfy `‖J t - J 0‖ ≤ Q` for
+`t < n`, then `∑ t < n - 1, (J (t + 1) - J 0) (u t - u (t + 1)) ≤ Q * pathLength u n`. -/
+theorem sum_sub_apply_sub_le_mul_pathLength [NormedSpace ℝ E] {J : ℕ → E →L[ℝ] ℝ} {Q : ℝ}
+    (hQ : ∀ t < n, ‖J t - J 0‖ ≤ Q) (u : ℕ → E) :
+    ∑ t ∈ range (n - 1), (J (t + 1) - J 0) (u t - u (t + 1)) ≤ Q * pathLength u n := by
+  rw [pathLength_def, mul_sum]
+  refine sum_le_sum fun t ht ↦ ?_
+  have ht' : t + 1 < n := by
+    have := mem_range.mp ht
+    omega
+  calc (J (t + 1) - J 0) (u t - u (t + 1))
+      ≤ ‖J (t + 1) - J 0‖ * ‖u t - u (t + 1)‖ :=
+        (le_abs_self _).trans ((J (t + 1) - J 0).le_opNorm _)
+    _ ≤ Q * ‖u (t + 1) - u t‖ := by
+      rw [norm_sub_rev (u t)]
+      exact mul_le_mul_of_nonneg_right (hQ _ ht') (norm_nonneg _)
 
 end PathLength
 

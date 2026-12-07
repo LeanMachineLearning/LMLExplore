@@ -11,6 +11,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Group.Indicator
 public import Mathlib.Analysis.Convex.Basic
+public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Basic.ENNReal.BigOperators
 public import Mathlib.Basic.Real.Basic
@@ -34,6 +35,7 @@ supported distributions, not a subset of `α → ℝ`.
 ## Main definitions
 
 * `LMLExplore.simplex α`: the vectors `w : α → ℝ` with nonnegative entries summing to `1`.
+* `LMLExplore.truncatedSimplex α c`: the vectors of the simplex with entries at least `c`.
 
 ## Main statements
 
@@ -53,6 +55,13 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.eq_one_of_mem_simplex`: on a type with at most one element, the simplex is the
   single point `fun _ ↦ 1`.
 * `LMLExplore.convex_simplex`: the simplex is convex.
+* `LMLExplore.convex_truncatedSimplex`, `LMLExplore.isCompact_truncatedSimplex`: the truncated
+  simplex is convex and compact.
+* `LMLExplore.uniform_mem_truncatedSimplex`: the uniform distribution lies in the truncated simplex
+  of every level `c ≤ (card α)⁻¹`.
+* `LMLExplore.one_sub_smul_add_smul_uniform_mem_truncatedSimplex`: for `γ ∈ [0, 1]`, mixing a
+  vector of the simplex with the uniform distribution with weight `γ` gives a vector of the
+  truncated simplex of level `γ / card α`.
 * `LMLExplore.sum_ofReal_mul_le_iSup`: an average `∑ a, w a * x a` of extended nonnegative reals
   with weights `w` of the simplex is at most their supremum.
 * `LMLExplore.sum_mul_toReal_sub_one_nonpos_of_sum_ofReal_mul_le_one`: the real form of a mean
@@ -121,6 +130,9 @@ supported distributions, not a subset of `α → ℝ`.
   the vectors of the simplex with a prescribed entry `w a = β` form a convex compact set.
 * `LMLExplore.exists_rat_mem_simplex_mul_le`: every vector `w` of the simplex is, up to a factor
   `t < 1`, below a vector of the simplex with rational entries.
+* `LMLExplore.norm_eq_one_of_ofLp_mem_simplex`, `LMLExplore.norm_sub_le_two_of_ofLp_mem_simplex`:
+  in `PiLp 1 (fun _ : α ↦ ℝ)`, the vectors of the simplex have norm `1`, and two of them are at
+  distance at most `2`.
 -/
 
 public section
@@ -728,5 +740,95 @@ lemma exists_rat_mem_simplex_mul_le {w : α → ℝ} (hw : w ∈ simplex α) {t 
   · have := (hr a).1
     dsimp only
     split_ifs <;> linarith
+
+section Truncated
+
+variable (α) in
+/-- The **truncated simplex** of level `c`: the vectors of the simplex whose entries are all at
+least `c`. For `c > 0`, its vectors are bounded away from the boundary of the simplex, where the
+negative entropy has no derivative. -/
+def truncatedSimplex (c : ℝ) : Set (α → ℝ) := {w | w ∈ simplex α ∧ ∀ a, c ≤ w a}
+
+@[simp]
+lemma mem_truncatedSimplex_iff {c : ℝ} :
+    w ∈ truncatedSimplex α c ↔ w ∈ simplex α ∧ ∀ a, c ≤ w a := Iff.rfl
+
+variable (α) in
+lemma truncatedSimplex_subset_simplex (c : ℝ) : truncatedSimplex α c ⊆ simplex α :=
+  fun _ hw ↦ hw.1
+
+variable (α) in
+/-- At level `0`, the truncated simplex is the simplex. -/
+@[simp]
+lemma truncatedSimplex_zero : truncatedSimplex α 0 = simplex α :=
+  Set.ext fun _ ↦ ⟨fun hw ↦ hw.1, fun hw ↦ ⟨hw, hw.1⟩⟩
+
+variable (α) in
+lemma convex_truncatedSimplex (c : ℝ) : Convex ℝ (truncatedSimplex α c) := by
+  intro w hw v hv a b ha hb hab
+  refine ⟨convex_simplex α hw.1 hv.1 ha hb hab, fun x ↦ ?_⟩
+  have h := add_le_add (mul_le_mul_of_nonneg_left (hw.2 x) ha)
+    (mul_le_mul_of_nonneg_left (hv.2 x) hb)
+  rw [← add_mul, hab, one_mul] at h
+  simpa using h
+
+variable (α) in
+/-- The truncated simplex shrinks as its level grows. -/
+lemma truncatedSimplex_anti : Antitone (truncatedSimplex α) :=
+  fun _ _ hcc' _ hw ↦ ⟨hw.1, fun a ↦ hcc'.trans (hw.2 a)⟩
+
+variable (α) in
+lemma isClosed_truncatedSimplex (c : ℝ) : IsClosed (truncatedSimplex α c) := by
+  have h : truncatedSimplex α c = simplex α ∩ ⋂ a, {w | c ≤ w a} := by ext; simp
+  rw [h]
+  exact (isClosed_simplex α).inter
+    (isClosed_iInter fun a ↦ isClosed_le continuous_const (continuous_apply a))
+
+variable (α) in
+lemma isCompact_truncatedSimplex (c : ℝ) : IsCompact (truncatedSimplex α c) :=
+  (isCompact_simplex α).of_isClosed_subset (isClosed_truncatedSimplex α c)
+    (truncatedSimplex_subset_simplex α c)
+
+variable (α) in
+/-- The uniform distribution lies in the truncated simplex of every level `c ≤ (card α)⁻¹`. -/
+lemma uniform_mem_truncatedSimplex [Nonempty α] {c : ℝ} (hc : c ≤ (Fintype.card α : ℝ)⁻¹) :
+    (fun _ ↦ (Fintype.card α : ℝ)⁻¹) ∈ truncatedSimplex α c :=
+  ⟨uniform_mem_simplex α, fun _ ↦ hc⟩
+
+/-- **Mixing with the uniform distribution truncates the simplex.** For `w` in the simplex and
+`γ ∈ [0, 1]`, the mixture `(1 - γ) • w + γ • (fun _ ↦ (card α)⁻¹)` lies in the truncated simplex
+of level `γ / card α`. -/
+lemma one_sub_smul_add_smul_uniform_mem_truncatedSimplex (hw : w ∈ simplex α)
+    {γ : ℝ} (hγ0 : 0 ≤ γ) (hγ1 : γ ≤ 1) :
+    (1 - γ) • w + γ • (fun _ ↦ (Fintype.card α : ℝ)⁻¹) ∈
+      truncatedSimplex α (γ / Fintype.card α) := by
+  have := nonempty_of_mem_simplex hw
+  refine ⟨convex_simplex α hw (uniform_mem_simplex α) (sub_nonneg.mpr hγ1) hγ0 (by ring),
+    fun a ↦ ?_⟩
+  have := mul_nonneg (sub_nonneg.mpr hγ1) (hw.1 a)
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, div_eq_mul_inv]
+  linarith
+
+end Truncated
+
+section PiLpOne
+
+open WithLp
+
+/-- The vectors of the simplex have `ℓ¹` norm `1`. -/
+theorem norm_eq_one_of_ofLp_mem_simplex {x : PiLp 1 fun _ : α ↦ ℝ} (hx : ofLp x ∈ simplex α) :
+    ‖x‖ = 1 := by
+  obtain ⟨hx0, hx1⟩ := mem_simplex_iff.1 hx
+  rw [PiLp.norm_eq_of_L1, ← hx1]
+  exact Finset.sum_congr rfl fun i _ ↦ by rw [Real.norm_eq_abs, abs_of_nonneg (hx0 i)]
+
+/-- Two vectors of the simplex are at `ℓ¹` distance at most `2`. -/
+theorem norm_sub_le_two_of_ofLp_mem_simplex {x z : PiLp 1 fun _ : α ↦ ℝ}
+    (hx : ofLp x ∈ simplex α) (hz : ofLp z ∈ simplex α) : ‖x - z‖ ≤ 2 := by
+  refine (norm_sub_le _ _).trans ?_
+  rw [norm_eq_one_of_ofLp_mem_simplex hx, norm_eq_one_of_ofLp_mem_simplex hz]
+  norm_num
+
+end PiLpOne
 
 end LMLExplore

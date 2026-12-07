@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Convex.Simplex
+public import LMLExplore.Analysis.Normed.Lp.PiLp
 public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Bregman.Basic
 public import Mathlib.Analysis.Calculus.FDeriv.Add
@@ -40,6 +41,8 @@ dual norm of the `ℓ¹` norm being the sup norm.
 
 * `LMLExplore.neg_log_card_sub_one_le_negEntropy`, `LMLExplore.negEntropy_le_neg_one`: on the
   simplex, `-log k - 1 ≤ negEntropy x ≤ -1`.
+* `LMLExplore.negEntropy_sub_negEntropy_le_log_card`: on the simplex, the negative entropy varies
+  by at most `log k`.
 * `LMLExplore.strongConvexOn_negEntropy`: the negative entropy is `1`-strongly convex on the
   simplex for the `ℓ¹` norm.
 * `LMLExplore.hasFDerivAt_negEntropy_pi`: at a vector with nonzero coordinates, the derivative of
@@ -53,6 +56,10 @@ dual norm of the `ℓ¹` norm being the sup norm.
 * `LMLExplore.bregDiv_negEntropy_ofLp`: the Bregman divergence on `PiLp p (fun _ : α ↦ ℝ)` is the
   one on `α → ℝ`, whatever `p`; `bregDiv_negEntropy` is the relative entropy form on
   `PiLp p (fun _ : α ↦ ℝ)`.
+* `LMLExplore.bregDiv_negEntropy_uniform_le_log_card`: the Bregman divergence of the negative
+  entropy from the uniform distribution to a point of the simplex is at most `log k`.
+* `LMLExplore.norm_sum_log_smul_proj_sub_sum_log_smul_proj_le`: on the truncated simplex of level
+  `c > 0`, the derivatives of the negative entropy differ by at most `log c⁻¹` in dual norm.
 
 ## Implementation notes
 
@@ -116,6 +123,12 @@ theorem negEntropy_le_neg_one {x : α → ℝ} (hx : x ∈ simplex α) : negEntr
   rw [negEntropy_of_mem_simplex hx, sub_le_iff_le_add, neg_add_cancel]
   exact sum_nonpos fun a _ ↦
     mul_log_nonpos ((mem_simplex_iff.1 hx).1 a) ((simplex_subset_Icc hx).2 a)
+
+/-- On the simplex, the negative entropy varies by at most `log k`, with `k` the cardinality of
+`α`: `negEntropy x - negEntropy z ≤ log k` for `x, z` in the simplex. -/
+theorem negEntropy_sub_negEntropy_le_log_card {x z : α → ℝ} (hx : x ∈ simplex α)
+    (hz : z ∈ simplex α) : negEntropy x - negEntropy z ≤ log (Fintype.card α) := by
+  linarith [negEntropy_le_neg_one hx, neg_log_card_sub_one_le_negEntropy hz]
 
 /-- For `a, b > 0` and `x, y ≥ 0`, with `z = a x + b y`, the convexity defect of `t ↦ t log t - t`
 is the weighted sum of the relative entropy terms of `x` and `y` with respect to `z`. -/
@@ -265,5 +278,63 @@ theorem bregDiv_negEntropy {p : ℝ≥0∞} {x y : PiLp p fun _ : α ↦ ℝ}
       ∑ a, x a * log (x a / y a) := by
   rw [bregDiv_negEntropy_ofLp]
   exact bregDiv_negEntropy_pi hx hy hxy
+
+/-- On the simplex, the **Bregman divergence of the negative entropy from the uniform
+distribution** on `PiLp p (fun _ : α ↦ ℝ)`, for the derivative `h ↦ ∑ a, log (y a) * h a` of
+`hasFDerivAt_negEntropy` at the uniform distribution `y`, is at most `log k`, with `k` the
+cardinality of `α`. -/
+theorem bregDiv_negEntropy_uniform_le_log_card {p : ℝ≥0∞} {x y : PiLp p fun _ : α ↦ ℝ}
+    (hx : ofLp x ∈ simplex α) (hy : ∀ a, y a = (Fintype.card α : ℝ)⁻¹) :
+    bregDiv (fun x : PiLp p (fun _ : α ↦ ℝ) ↦ negEntropy (ofLp x)) x y
+        (∑ a, log (y a) • PiLp.proj (𝕜 := ℝ) p (fun _ : α ↦ ℝ) a) ≤
+      log (Fintype.card α) := by
+  have := nonempty_of_mem_simplex hx
+  have hy_mem : ofLp y ∈ simplex α := by
+    rw [show ofLp y = fun _ ↦ (Fintype.card α : ℝ)⁻¹ from funext hy]
+    exact uniform_mem_simplex α
+  -- the derivative is constant, so it vanishes on the difference of two points of the simplex
+  have h_lin : (∑ a, log (y a) • PiLp.proj (𝕜 := ℝ) p (fun _ : α ↦ ℝ) a) (x - y) = 0 := by
+    have h_apply (w : PiLp p fun _ : α ↦ ℝ) :
+        (∑ a, log (y a) • PiLp.proj (𝕜 := ℝ) p (fun _ : α ↦ ℝ) a) w =
+          log (Fintype.card α : ℝ)⁻¹ * ∑ a, w a := by
+      simp [hy, mul_sum]
+    rw [h_apply]
+    simp only [ofLp_sub, Pi.sub_apply, sum_sub_distrib, (mem_simplex_iff.1 hx).2,
+      (mem_simplex_iff.1 hy_mem).2, sub_self, mul_zero]
+  rw [bregDiv, h_lin, sub_zero]
+  exact negEntropy_sub_negEntropy_le_log_card hx hy_mem
+
+section PiLpOne
+
+/-- **The derivatives of the negative entropy on the truncated simplex are close.** On the
+truncated simplex of level `c > 0` of `PiLp 1 (fun _ : α ↦ ℝ)`, the derivatives
+`∑ a, log (x a) • proj a` of the negative entropy at two points differ by at most `log c⁻¹` in the
+dual norm of the `ℓ¹` norm. -/
+theorem norm_sum_log_smul_proj_sub_sum_log_smul_proj_le {c : ℝ} (hc : 0 < c)
+    {x z : PiLp 1 fun _ : α ↦ ℝ} (hx : ofLp x ∈ truncatedSimplex α c)
+    (hz : ofLp z ∈ truncatedSimplex α c) :
+    ‖∑ a, log (x a) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) a -
+      ∑ a, log (z a) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) a‖ ≤ log c⁻¹ := by
+  -- the entries lie in `[c, 1]`, so their logarithms lie in `[log c, 0]`
+  have h_log {w : PiLp 1 fun _ : α ↦ ℝ} (hw : ofLp w ∈ truncatedSimplex α c) (a : α) :
+      log c ≤ log (w a) ∧ log (w a) ≤ 0 := by
+    obtain ⟨hw1, hw2⟩ := mem_truncatedSimplex_iff.mp hw
+    exact ⟨log_le_log hc (hw2 a),
+      log_nonpos ((mem_simplex_iff.1 hw1).1 a) ((simplex_subset_Icc hw1).2 a)⟩
+  have := nonempty_of_mem_simplex (mem_truncatedSimplex_iff.mp hx).1
+  have h_nonneg : 0 ≤ log c⁻¹ := by
+    rw [log_inv]
+    linarith [h_log hx (Classical.arbitrary α)]
+  have h_sub : ∑ a, log (x a) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) a -
+      ∑ a, log (z a) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) a =
+        ∑ a, (log (x a) - log (z a)) • PiLp.proj (𝕜 := ℝ) 1 (fun _ : α ↦ ℝ) a := by
+    rw [← sum_sub_distrib]
+    exact sum_congr rfl fun a _ ↦ (sub_smul _ _ _).symm
+  rw [h_sub]
+  refine PiLp.norm_sum_smul_proj_le h_nonneg fun a ↦ abs_sub_le_iff.mpr ⟨?_, ?_⟩ <;>
+  · rw [log_inv]
+    linarith [h_log hx a, h_log hz a]
+
+end PiLpOne
 
 end LMLExplore
