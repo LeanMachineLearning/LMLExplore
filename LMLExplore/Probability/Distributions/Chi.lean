@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.MonotoneLikelihoodRatio
 public import Mathlib.Probability.Moments.Basic
 public import TauCeti.Probability.Distributions.Chi.Moments
+import LMLExplore.Probability.Moments.Basic
 
 /-!
 # Total positivity of the chi law
@@ -27,8 +28,10 @@ direction with respect to the uniform law on the sphere is `exp (-δ² ‖v‖²
 
 * `ProbabilityTheory.hasMonotoneLikelihoodRatio_chiPDF`: for every degree `k`, the chi densities
   `chiPDF k s`, indexed by the scale `s`, have a monotone likelihood ratio in the observation.
-* `ProbabilityTheory.ofReal_mgf_chiMeasure`: the moment generating function of the chi law at `a`
-  is the lower Lebesgue integral of `exp (a x)`.
+* `ProbabilityTheory.lintegral_chiMeasure_eq_lintegral_mul`: at positive degree, the lower
+  Lebesgue integral of `g` against the chi law is that of `chiPDF k s * g`.
+* `ProbabilityTheory.mgf_chiMeasure_mul_mgf_le_of_le`: at positive degree, the total positivity of
+  order two of the moment generating function of the chi law in its scale and its argument.
 * `ProbabilityTheory.mgf_chiMeasure_mul_mul_le`: the total positivity of order two of
   `(δ, t) ↦ M (δ t)`, for every degree and scale.
 
@@ -103,30 +106,28 @@ theorem hasMonotoneLikelihoodRatio_chiPDF (k : ℝ) : HasMonotoneLikelihoodRatio
     _ = c * (y' / s₂) ^ (k - 1) * exp (-(y' / s₂) ^ 2 / 2) / s₂ *
           (c * (y / s₁) ^ (k - 1) * exp (-(y / s₁) ^ 2 / 2) / s₁) := by ring
 
-/-- The moment generating function of the chi law at `a` is the lower Lebesgue integral of
-`exp (a x)`, for every degree and scale. -/
-theorem ofReal_mgf_chiMeasure (k s a : ℝ) :
-    ENNReal.ofReal (mgf id (chiMeasure k s) a) =
-      ∫⁻ x, ENNReal.ofReal (exp (a * x)) ∂chiMeasure k s := by
-  rw [mgf]
-  simp only [id_eq]
-  exact ofReal_integral_eq_lintegral_ofReal (integrable_exp_mul_id_chiMeasure k s a)
-    (ae_of_all _ fun x ↦ (exp_pos _).le)
+/-- At positive degree `k`, the lower Lebesgue integral of a measurable `g` against the chi law
+`chiMeasure k s` is the lower Lebesgue integral of `chiPDF k s * g`. -/
+theorem lintegral_chiMeasure_eq_lintegral_mul {k : ℝ} (hk : 0 < k) (s : ℝ) {g : ℝ → ℝ≥0∞}
+    (hg : Measurable g) : ∫⁻ x, g x ∂chiMeasure k s = ∫⁻ x, chiPDF k s x * g x := by
+  rw [chiMeasure_eq_withDensity hk,
+    lintegral_withDensity_eq_lintegral_mul _ (measurable_chiPDF k s) hg]
+  simp only [Pi.mul_apply]
 
-/-- The total positivity of order two of the moment generating function of the chi law in its
-scale and its argument, at positive degree. -/
-private lemma mgf_chiMeasure_mul_mgf_le_of_le {k : ℝ} (hk : 0 < k) {s₁ s₂ δ₁ δ₂ : ℝ}
+/-- **Total positivity of the moment generating function of the chi law in scale and argument.**
+At positive degree `k`, the moment generating functions `M_s` of the chi laws `chiMeasure k s`
+satisfy `M_{s₁} (δ₂) M_{s₂} (δ₁) ≤ M_{s₂} (δ₂) M_{s₁} (δ₁)` for `s₁ ≤ s₂` and `δ₁ ≤ δ₂`. -/
+theorem mgf_chiMeasure_mul_mgf_le_of_le {k : ℝ} (hk : 0 < k) {s₁ s₂ δ₁ δ₂ : ℝ}
     (hs : s₁ ≤ s₂) (hδ : δ₁ ≤ δ₂) :
     mgf id (chiMeasure k s₁) δ₂ * mgf id (chiMeasure k s₂) δ₁ ≤
       mgf id (chiMeasure k s₂) δ₂ * mgf id (chiMeasure k s₁) δ₁ := by
   rw [← ENNReal.ofReal_le_ofReal_iff (mul_nonneg mgf_nonneg mgf_nonneg),
     ENNReal.ofReal_mul mgf_nonneg, ENNReal.ofReal_mul mgf_nonneg]
-  have hdens (s a : ℝ) : ∫⁻ x, ENNReal.ofReal (exp (a * x)) ∂chiMeasure k s =
+  have hdens (s a : ℝ) : ENNReal.ofReal (mgf id (chiMeasure k s) a) =
       ∫⁻ x, chiPDF k s x * ENNReal.ofReal (exp (a * x)) := by
-    rw [chiMeasure_eq_withDensity hk,
-      lintegral_withDensity_eq_lintegral_mul _ (measurable_chiPDF k s) (by fun_prop)]
-    simp only [Pi.mul_apply]
-  simp only [ofReal_mgf_chiMeasure, hdens]
+    rw [ofReal_mgf (X := id) (integrable_exp_mul_id_chiMeasure k s a)]
+    exact lintegral_chiMeasure_eq_lintegral_mul hk s (by fun_prop)
+  simp only [hdens]
   -- the exponential at `δ₂` is the exponential at `δ₁` times one at `δ₂ - δ₁`, nondecreasing
   have hsplit (s y : ℝ) : chiPDF k s y * ENNReal.ofReal (exp (δ₁ * y)) *
       ENNReal.ofReal (exp ((δ₂ - δ₁) * y)) = chiPDF k s y * ENNReal.ofReal (exp (δ₂ * y)) := by
@@ -187,12 +188,9 @@ theorem mgf_chiMeasure_mul_mul_le (k s : ℝ) {δ₁ δ₂ t₁ t₂ : ℝ} (hδ
     simp only [neg_mul_neg] at h
     rwa [mul_comm (M (δ₂ * t₂)), mul_comm (M (δ₂ * t₁))]
   -- when `t₁ ≤ 0 ≤ t₂`, compare the factors, `M` being nondecreasing
-  have hmono {a b : ℝ} (hab : a ≤ b) : M a ≤ M b := by
-    simp only [M, mgf, id_eq]
-    refine integral_mono_ae (integrable_exp_mul_id_chiMeasure k s a)
-      (integrable_exp_mul_id_chiMeasure k s b) ?_
-    filter_upwards [ae_pos_chiMeasure (s := s) hk] with x hx
-    exact exp_le_exp.mpr (mul_le_mul_of_nonneg_right hab hx.le)
+  have hmono {a b : ℝ} (hab : a ≤ b) : M a ≤ M b :=
+    mgf_mono_of_ae_nonneg ((ae_pos_chiMeasure (s := s) hk).mono fun _ hx ↦ hx.le)
+      (integrable_exp_mul_id_chiMeasure k s b) hab
   rw [mul_comm (M (δ₂ * t₂))]
   exact mul_le_mul (hmono (mul_le_mul_of_nonpos_right hδ ht₁))
     (hmono (mul_le_mul_of_nonneg_right hδ ht₂)) mgf_nonneg mgf_nonneg

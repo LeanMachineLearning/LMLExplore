@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Distributions.Chi
 import LMLExplore.MeasureTheory.Constructions.HaarToSphere
 import TauCeti.Probability.Distributions.Uniform.Sphere.Basic
 import TauCeti.Probability.Distributions.Chi.Moments
+import LMLExplore.Probability.Moments.Basic
 
 /-!
 # The radius and the direction of a standard Gaussian vector
@@ -420,6 +421,14 @@ theorem gaussianDirectionDensity_def (c x : E) :
   (rfl)
 
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- Without shift, the density of the direction of a Gaussian vector is `1`. -/
+@[simp]
+theorem gaussianDirectionDensity_zero : gaussianDirectionDensity (0 : E) = 1 := by
+  have := isProbabilityMeasure_chiMeasure (Nat.cast_nonneg (Module.finrank ℝ E)) one_pos
+  funext x
+  simp [gaussianDirectionDensity_def, mgf_zero']
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 /-- The density of the direction of a shifted Gaussian vector is positive. -/
 theorem gaussianDirectionDensity_ne_zero (c x : E) : gaussianDirectionDensity c x ≠ 0 := by
   have := isProbabilityMeasure_chiMeasure (Nat.cast_nonneg (Module.finrank ℝ E)) one_pos
@@ -476,17 +485,13 @@ private lemma setLIntegral_Ioi_gaussian_mul [Nontrivial E] {g : ℝ → ℝ≥0�
     rw [← hκ_def]
     simp only [div_one, hexp, Real.rpow_natCast]
     field_simp
-  have hchi : ∫⁻ r, g r ∂chiMeasure d 1 = ∫⁻ r, chiPDF d 1 r * g r := by
-    rw [chiMeasure_eq_withDensity hd,
-      lintegral_withDensity_eq_lintegral_mul _ (measurable_chiPDF _ _) hg]
-    simp only [Pi.mul_apply]
   have hmass : gaussianRadialMass E = ENNReal.ofReal (C / κ) := by
     have hprob := isProbabilityMeasure_chiMeasure hd.le one_pos
     have h1 := h 1
-    simp only [Pi.one_apply, mul_one] at h1
-    rw [gaussianRadialMass_def, h1, ← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ,
-      ← chiMeasure_eq_withDensity hd, measure_univ, mul_one]
-  rw [hmass, hchi, ← h g]
+    rw [← lintegral_chiMeasure_eq_lintegral_mul hd 1 measurable_one] at h1
+    simp only [Pi.one_apply, mul_one, lintegral_const, measure_univ] at h1
+    rw [gaussianRadialMass_def, h1]
+  rw [hmass, lintegral_chiMeasure_eq_lintegral_mul hd 1 hg, ← h g]
 
 omit [MeasurableSpace E] [BorelSpace E] in
 /-- The radial integral of the density of `c + Z` along a unit vector `u` is the radial
@@ -514,8 +519,10 @@ private lemma setLIntegral_Ioi_gaussian_smul_sub [Nontrivial E] (c : E) {u : E} 
     rw [hreal, ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity)]
     ring
   rw [lintegral_congr hpt, lintegral_mul_const' _ _ ENNReal.ofReal_ne_top,
-    setLIntegral_Ioi_gaussian_mul (by fun_prop), ← ofReal_mgf_chiMeasure,
-    gaussianDirectionDensity_def, ENNReal.ofReal_mul (Real.exp_pos _).le]
+    setLIntegral_Ioi_gaussian_mul (by fun_prop), gaussianDirectionDensity_def,
+    ENNReal.ofReal_mul (Real.exp_pos _).le,
+    ofReal_mgf (X := id) (integrable_exp_mul_id_chiMeasure _ _ _)]
+  simp only [id_eq]
   ring
 
 /-- **The law of the direction of a shifted Gaussian vector.** For a standard Gaussian vector `Z`
@@ -527,10 +534,7 @@ theorem map_normalize_add_stdGaussian (c : E) :
       ((stdGaussian E).map NormedSpace.normalize).withDensity (gaussianDirectionDensity c) := by
   rcases subsingleton_or_nontrivial E with hE | hE
   · -- in dimension zero, `c = 0` and the density is `1`
-    have h1 : gaussianDirectionDensity c = 1 := funext fun x ↦ by
-      simp [gaussianDirectionDensity_def, Subsingleton.elim c 0,
-        Module.finrank_zero_of_subsingleton, mgf_zero']
-    rw [h1, withDensity_one]
+    rw [Subsingleton.elim c 0, gaussianDirectionDensity_zero, withDensity_one]
     congr 1
     exact funext fun z ↦ Subsingleton.elim _ _
   set σ := (volume : Measure E).toSphere
