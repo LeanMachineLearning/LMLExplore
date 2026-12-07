@@ -17,6 +17,7 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import LMLExplore.Topology.Order.LeftRightLim
 import LMLExplore.Topology.Semicontinuity.ENNReal
 import Mathlib.Topology.Order.Monotone
+import LMLExplore.Analysis.SumIntegralComparisons
 import TauCeti.Analysis.SpecialFunctions.Pow.Integral
 
 /-!
@@ -59,10 +60,8 @@ most `p` [VW21, Remark 2.3].
 * `ProbabilityTheory.isPToECalibrator_iff_isEVar_superUniformNull`: the calibrators are the
   antitone e-variables for the super-uniform null `ProbabilityTheory.superUniformNull` that vanish
   on `(1, ∞]`.
-* `Antitone.mul_add_tsub_mul_le_setLIntegral` and
-  `ProbabilityTheory.IsPToECalibrator.mul_add_tsub_mul_le_one`: an antitone `f` has
-  `a f a + (b - a) f b ≤ ∫₀ᵇ f` for `a ≤ b < ∞`, so a calibrator has `a f a + (b - a) f b ≤ 1`
-  for all `a, b`.
+* `ProbabilityTheory.IsPToECalibrator.mul_add_tsub_mul_le_one`: a calibrator has
+  `a f a + (b - a) f b ≤ 1` for all `a, b`.
 * `ProbabilityTheory.IsPToECalibrator.le_inv`: a calibrator is at most `x ↦ x⁻¹`.
 * `ProbabilityTheory.isPToECalibrator_indicator_Iic` and
   `ProbabilityTheory.IsPToECalibrator.eq_indicator_of_eq_inv`: for `p ≤ 1`, `p⁻¹ 𝟙[0, p]` is a
@@ -150,28 +149,6 @@ theorem isPToECalibrator_iff_isEVar :
   refine ⟨fun hf ↦ ⟨hf.antitone, hf.eq_zero_of_one_lt, ?_⟩, fun ⟨h_anti, h_zero, hE⟩ ↦
     ⟨h_anti, h_zero, hE.lintegral_le_one (mem_singleton _)⟩⟩
   exact hf.isEVar_comp (by simp) isExactPVar_ofReal_volume.toIsPVar
-
-/-- For an antitone `f : ℝ≥0∞ → ℝ≥0∞` and `a ≤ b < ∞`, the integral of `f` over `[0, b]` is at
-least `a f a + (b - a) f b`, the integral of the step function equal to `f a` on `[0, a]` and to
-`f b` on `(a, b]`. -/
-theorem _root_.Antitone.mul_add_tsub_mul_le_setLIntegral (hf : Antitone f) {a b : ℝ≥0∞}
-    (hab : a ≤ b) (hb' : b ≠ ∞) :
-    a * f a + (b - a) * f b ≤ ∫⁻ x in Icc (0 : ℝ) b.toReal, f (ENNReal.ofReal x) := by
-  have ha' : a ≠ ∞ := ne_top_of_le_ne_top hb' hab
-  have h_meas : Measurable fun x : ℝ ↦ f (ENNReal.ofReal x) :=
-    hf.measurable.comp ENNReal.measurable_ofReal
-  calc a * f a + (b - a) * f b
-      = (∫⁻ _ in Icc (0 : ℝ) a.toReal, f a) + ∫⁻ _ in Ioc a.toReal b.toReal, f b := by
-        simp [← ENNReal.toReal_sub_of_le hab hb', ha', hb', mul_comm]
-    _ ≤ (∫⁻ x in Icc (0 : ℝ) a.toReal, f (ENNReal.ofReal x)) +
-          ∫⁻ x in Ioc a.toReal b.toReal, f (ENNReal.ofReal x) :=
-        add_le_add
-          (setLIntegral_mono h_meas fun x hx ↦ hf (ENNReal.ofReal_le_of_le_toReal hx.2))
-          (setLIntegral_mono h_meas fun x hx ↦ hf (ENNReal.ofReal_le_of_le_toReal hx.2))
-    _ = ∫⁻ x in Icc (0 : ℝ) b.toReal, f (ENNReal.ofReal x) := by
-        rw [← Icc_union_Ioc_eq_Icc ENNReal.toReal_nonneg (ENNReal.toReal_mono hb' hab),
-          lintegral_union measurableSet_Ioc
-            ((Iic_disjoint_Ioc le_rfl).mono_left Icc_subset_Iic_self)]
 
 /-- For a calibrator `f` and all `a, b ∈ [0, ∞]`, `a f a + (b - a) f b ≤ 1`. -/
 theorem IsPToECalibrator.mul_add_tsub_mul_le_one (hf : IsPToECalibrator f) (a b : ℝ≥0∞) :
