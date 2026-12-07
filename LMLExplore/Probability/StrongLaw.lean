@@ -5,19 +5,38 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Probability.ProductMeasure
 public import Mathlib.Probability.StrongLaw
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegrable
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.Order.Filter.CountableInter
+import LMLExplore.Topology.Instances.EReal.Lemmas
+import Mathlib.MeasureTheory.Integral.Indicator
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.StrongLaw
 
 /-!
-# The strong law with an infinite mean along the coordinates of an infinite product
+# The strong law with an infinite mean, and the growth rate of products of i.i.d. factors
 
 Under `Measure.infinitePi (fun _ : ℕ ↦ μ)`, the coordinates are i.i.d. of law `μ`, so Tau Ceti's
 strong laws `TauCeti.Probability.strong_law_ae_infinitePi` (finite mean) and
 `TauCeti.Probability.strong_law_ae_real_of_lintegral_eq_top` (infinite mean) apply to functions of
 them. Combined, they give that the averages of `ψ + χ` along the coordinates tend to `+∞` when `ψ`
 is integrable and `χ` has a positive part of infinite mean and a negative part of finite mean.
+
+**Products of i.i.d. factors.** For pairwise independent, identically distributed factors
+`X k : Ω → ℝ≥0∞`, the strong law for their logarithms gives the almost sure growth rate of the
+product `∏ k < n, X k`: `(1/n) log (∏ k < n, X k)` tends to the mean `∫ᵉ log (X 0)` of the
+logarithm, Statlib's extended integral, whenever that mean is defined (`EIntegrable`), also when
+it is infinite. The lower bound needs no integrability at all. When the factors are i.i.d.
+e-variables, the product is the wealth of a bettor who reinvests everything at each round, and the
+mean `∫ᵉ log (X 0)` is the e-power of `X 0` [RW, Definition 3.11]. A positive e-power makes the
+product tend to `∞` almost surely, so that the tests `{c < ∏ k < n, X k}` have power tending to
+one, and a negative e-power makes it tend to `0`, with power tending to zero [RW,
+Proposition 3.12].
 
 The file also complements Mathlib's truncations `ProbabilityTheory.truncation f A`, which zero
 out the values of `f` outside `(-A, A]` in the proof of the strong law: an integrable function is
@@ -28,14 +47,43 @@ the limit of its truncations in `L¹`.
 * `ProbabilityTheory.ae_tendsto_average_add_atTop_infinitePi`: if `ψ` is integrable and `χ` is
   measurable, with a negative part of finite mean and a positive part of infinite mean, then
   almost surely the averages of `ψ (x i) + χ (x i)` tend to `+∞`.
+* `ProbabilityTheory.ae_eintegral_log_le_liminf_log_prod_div`: almost surely,
+  `∫ᵉ log (X 0) ≤ liminf (1/n) log (∏ k < n, X k)`, with no integrability assumption.
+* `ProbabilityTheory.ae_limsup_log_prod_div_le_eintegral_log`: almost surely,
+  `limsup (1/n) log (∏ k < n, X k) ≤ ∫ᵉ log (X 0)` when the logarithm of `X 0` is `EIntegrable`.
+* `ProbabilityTheory.ae_tendsto_log_prod_div_eintegral_log`: when the logarithm of `X 0` is
+  `EIntegrable`, almost surely `(1/n) log (∏ k < n, X k) → ∫ᵉ log (X 0)`.
+* `ProbabilityTheory.ae_tendsto_prod_top_of_eintegral_log_pos`,
+  `ProbabilityTheory.tendsto_measure_lt_prod_of_eintegral_log_pos`: if `0 < ∫ᵉ log (X 0)`, the
+  product tends to `∞` almost surely, and `P (c < ∏ k < n, X k) → 1` for every finite `c`
+  [RW, Proposition 3.12].
+* `ProbabilityTheory.ae_tendsto_prod_zero_of_eintegral_log_neg`,
+  `ProbabilityTheory.tendsto_measure_lt_prod_of_eintegral_log_neg`: if `∫ᵉ log (X 0) < 0` and the
+  logarithm of `X 0` is `EIntegrable`, the product tends to `0` almost surely, and
+  `P (c < ∏ k < n, X k) → 0` for every `c ≠ 0` [RW, Proposition 3.12].
 * `ProbabilityTheory.tendsto_integral_abs_sub_truncation`: for an integrable `f`,
   `∫ |f - truncation f A| → 0` as `A → ∞`.
+
+## Implementation notes
+
+The lower bound applies the strong law of large numbers to the logarithm truncated above,
+`ENNReal.truncLog c`, at a level `c` where its mean is close to `∫ᵉ log (X 0)`
+(`MeasureTheory.exists_integrable_truncLog_lt_integral`), which needs no moment beyond the
+finiteness of the mean of the negative part of the logarithm. The upper bound is the lower bound
+for the inverses `(X k)⁻¹`, whose logarithms are `-log (X k)`. Independence is only used through
+the strong law, so pairwise independence suffices, and no measurability of the factors is
+assumed beyond the almost everywhere measurability that their identical distribution carries.
+
+## References
+
+* [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
+  Statistics 1 (2025), arXiv:2410.23614v6, Definition 3.11 and Proposition 3.12.
 -/
 
 public section
 
 open MeasureTheory Filter
-open scoped Topology
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -78,5 +126,193 @@ theorem tendsto_integral_abs_sub_truncation {α : Type*} {m : MeasurableSpace α
     (hf.abs.const_mul 2) (ae_of_all _ fun x ↦ tendsto_const_nhds.congr'
       ((eventually_gt_atTop |f x|).mono fun A hA ↦ by simp [truncation_eq_self hA]))
   simpa using h
+
+/-! ### The growth rate of products of i.i.d. factors -/
+
+section Product
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsProbabilityMeasure μ]
+  {X : ℕ → Ω → ℝ≥0∞}
+
+/-- Almost surely, `liminf (1/n) log (∏ k < n, X k)` is at least a real `a` below the mean
+`∫ᵉ log (X 0)`. -/
+private lemma ae_coe_le_liminf_log_prod_div (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) {a : ℝ}
+    (ha : (a : EReal) < ∫ᵉ x, ENNReal.log (X 0 x) ∂μ) :
+    ∀ᵐ ω ∂μ, (a : EReal) ≤
+      liminf (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, X k ω) / (n : EReal)) atTop := by
+  have hX0 : AEMeasurable (X 0) μ := (hident 0).aemeasurable_fst
+  have hneg : ∫⁻ x, (-ENNReal.log (X 0 x)).toENNReal ∂μ ≠ ∞ :=
+    lintegral_toENNReal_neg_ne_top_of_eintegral_ne_bot (ne_bot_of_gt ha)
+  -- truncate the logarithm on the law `ν` of `X 0`, where the identity is measurable
+  set ν := μ.map (X 0)
+  have : IsProbabilityMeasure ν := (Measure.isProbabilityMeasure_map_iff hX0).2 inferInstance
+  have hnegν : ∫⁻ x, (-ENNReal.log x).toENNReal ∂ν ≠ ∞ := by
+    rwa [lintegral_map' (by fun_prop) hX0]
+  have haν : (a : EReal) < ∫ᵉ x, ENNReal.log x ∂ν := by
+    rwa [eintegral_map' (by fun_prop) hX0]
+  obtain ⟨c, hci, hlt⟩ := exists_integrable_truncLog_lt_integral measurable_id hnegν haν
+  have hgm := ENNReal.measurable_truncLog c
+  simp only [id_eq] at hci hlt
+  rw [integral_map hX0 hgm.aestronglyMeasurable] at hlt
+  -- the strong law for the truncated logarithms of the factors
+  have hslln := strong_law_ae_real (fun k ω ↦ ENNReal.truncLog c (X k ω))
+    ((integrable_map_measure hgm.aestronglyMeasurable hX0).1 hci)
+    (fun i j hij ↦ (hindep hij).comp hgm hgm) (fun i ↦ (hident i).comp hgm)
+  -- the factors are almost surely nonzero, since the negative part of the logarithm has a finite
+  -- mean
+  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ 0 := by
+    have h0 : ∀ᵐ ω ∂μ, X 0 ω ≠ 0 := by
+      filter_upwards [ae_lt_top'
+        (ENNReal.measurable_log.neg.ereal_toENNReal.comp_aemeasurable hX0) hneg] with ω hω h0
+      simp [h0] at hω
+    exact ae_all_iff.2 fun k ↦ (hident k).symm.ae_snd (measurableSet_singleton 0).compl h0
+  filter_upwards [hslln, hne] with ω hω hω0
+  exact (EReal.coe_le_coe_iff.2 hlt.le).trans (EReal.le_liminf_div_natCast_of_le hω
+    (.of_forall fun n ↦ ENNReal.sum_truncLog_le_log_prod _ c fun k _ ↦ hω0 k))
+
+/-- **The growth rate of a product of i.i.d. factors is at least the mean of their logarithm.**
+For pairwise independent, identically distributed `X k : Ω → ℝ≥0∞`, almost surely
+`∫ᵉ log (X 0) ≤ liminf (1/n) log (∏ k < n, X k)`, with Statlib's extended integral on the left.
+No integrability is assumed: when the positive and negative parts of `log (X 0)` both have
+infinite means, the left side is `⊥`. -/
+theorem ae_eintegral_log_le_liminf_log_prod_div
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
+    ∀ᵐ ω ∂μ, ∫ᵉ x, ENNReal.log (X 0 x) ∂μ ≤
+      liminf (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, X k ω) / (n : EReal)) atTop :=
+  EReal.eventually_le_of_forall_coe_lt fun _ ha ↦ ae_coe_le_liminf_log_prod_div hindep hident ha
+
+/-- **The growth rate of a product of i.i.d. factors is at most the mean of their logarithm.**
+For pairwise independent, identically distributed `X k : Ω → ℝ≥0∞` whose logarithm is
+`EIntegrable` (its positive or its negative part has a finite mean), almost surely
+`limsup (1/n) log (∏ k < n, X k) ≤ ∫ᵉ log (X 0)`. -/
+theorem ae_limsup_log_prod_div_le_eintegral_log
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hX : EIntegrable (fun x ↦ ENNReal.log (X 0 x)) μ) :
+    ∀ᵐ ω ∂μ, limsup (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, X k ω) / (n : EReal))
+      atTop ≤ ∫ᵉ x, ENNReal.log (X 0 x) ∂μ := by
+  -- if the positive part of the logarithm has an infinite mean, the mean is `⊤`
+  by_cases hpos : ∫⁻ x, (ENNReal.log (X 0 x)).toENNReal ∂μ = ∞
+  · have hneg : ∫⁻ x, (-ENNReal.log (X 0 x)).toENNReal ∂μ ≠ ∞ := hX.resolve_left (not_not.2 hpos)
+    have htop : ∫ᵉ x, ENNReal.log (X 0 x) ∂μ = ⊤ := by
+      rw [eintegral, hpos, ← ENNReal.coe_toNNReal hneg]
+      exact EReal.top_sub_coe _
+    rw [htop]
+    exact ae_of_all _ fun _ ↦ le_top
+  -- otherwise the factors are almost surely finite
+  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ ∞ := by
+    have h0 : ∀ᵐ ω ∂μ, X 0 ω ≠ ∞ := by
+      filter_upwards [ae_lt_top' (ENNReal.measurable_log.ereal_toENNReal.comp_aemeasurable
+        (hident 0).aemeasurable_fst) hpos] with ω hω h0
+      simp [h0] at hω
+    exact ae_all_iff.2 fun k ↦ (hident k).symm.ae_snd (measurableSet_singleton ∞).compl h0
+  -- and the lower bound for the inverses `(X k)⁻¹`, of logarithms `-log (X k)`, concludes
+  have hinv := ae_eintegral_log_le_liminf_log_prod_div (X := fun k ω ↦ (X k ω)⁻¹)
+    (fun i j hij ↦ (hindep hij).comp measurable_inv measurable_inv)
+    (fun i ↦ (hident i).comp measurable_inv)
+  have hmean : ∫ᵉ x, ENNReal.log (X 0 x)⁻¹ ∂μ = -∫ᵉ x, ENNReal.log (X 0 x) ∂μ := by
+    simp_rw [ENNReal.log_inv]
+    exact eintegral_neg hX
+  filter_upwards [hinv, hne] with ω hω hω'
+  have hseq : (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, (X k ω)⁻¹) / (n : EReal)) =
+      -fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, X k ω) / (n : EReal) := by
+    ext n
+    rw [← ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hω' j), ENNReal.log_inv, Pi.neg_apply,
+      EReal.neg_div]
+  rwa [hmean, hseq, EReal.liminf_neg, EReal.neg_le_neg_iff] at hω
+
+/-- **The strong law for products of i.i.d. factors.** For pairwise independent, identically
+distributed `X k : Ω → ℝ≥0∞` whose logarithm is `EIntegrable`, almost surely
+`(1/n) log (∏ k < n, X k)` tends to `∫ᵉ log (X 0)`, also when this mean is `⊤` or `⊥`. For i.i.d.
+e-variables, this is the growth rate of the product as the e-power of `X 0` [RW, Definition 3.11
+and the remark that precedes Proposition 3.12]. -/
+theorem ae_tendsto_log_prod_div_eintegral_log
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hX : EIntegrable (fun x ↦ ENNReal.log (X 0 x)) μ) :
+    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, X k ω) / (n : EReal)) atTop
+      (𝓝 (∫ᵉ x, ENNReal.log (X 0 x) ∂μ)) := by
+  filter_upwards [ae_eintegral_log_le_liminf_log_prod_div hindep hident,
+    ae_limsup_log_prod_div_le_eintegral_log hindep hident hX] with ω h1 h2
+  exact tendsto_of_le_liminf_of_limsup_le h1 h2
+
+/-- **A positive e-power makes the product tend to `∞`** [RW, Proposition 3.12]. For pairwise
+independent, identically distributed `X k : Ω → ℝ≥0∞` with `0 < ∫ᵉ log (X 0)`, almost surely
+`∏ k < n, X k → ∞`. -/
+theorem ae_tendsto_prod_top_of_eintegral_log_pos
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hpos : 0 < ∫ᵉ x, ENNReal.log (X 0 x) ∂μ) :
+    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ ∏ k ∈ Finset.range n, X k ω) atTop (𝓝 ∞) := by
+  filter_upwards [ae_eintegral_log_le_liminf_log_prod_div hindep hident] with ω hω
+  exact ENNReal.tendsto_nhds_top_of_liminf_log_div_pos (hpos.trans_le hω)
+
+/-- **A negative e-power makes the product tend to `0`** [RW, Proposition 3.12]. For pairwise
+independent, identically distributed `X k : Ω → ℝ≥0∞` whose logarithm is `EIntegrable`, with
+`∫ᵉ log (X 0) < 0`, almost surely `∏ k < n, X k → 0`. -/
+theorem ae_tendsto_prod_zero_of_eintegral_log_neg
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hX : EIntegrable (fun x ↦ ENNReal.log (X 0 x)) μ)
+    (hneg : ∫ᵉ x, ENNReal.log (X 0 x) ∂μ < 0) :
+    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ ∏ k ∈ Finset.range n, X k ω) atTop (𝓝 0) := by
+  filter_upwards [ae_limsup_log_prod_div_le_eintegral_log hindep hident hX] with ω hω
+  exact ENNReal.tendsto_nhds_zero_of_limsup_log_div_neg (hω.trans_lt hneg)
+
+/-- The probabilities of the events `{c < ∏ k < n, X k}` tend to the probability of a measurable
+set `A` when, almost surely, these events eventually contain `ω` exactly when `A` does. The factors
+need only be almost everywhere measurable. -/
+private lemma tendsto_measure_lt_prod_of_ae_eventually (hX : ∀ k, AEMeasurable (X k) μ)
+    {c : ℝ≥0∞} {A : Set Ω} (hA : MeasurableSet A)
+    (h : ∀ᵐ ω ∂μ, ∀ᶠ n in atTop, c < ∏ k ∈ Finset.range n, X k ω ↔ ω ∈ A) :
+    Tendsto (fun n : ℕ ↦ μ {ω | c < ∏ k ∈ Finset.range n, X k ω}) atTop (𝓝 (μ A)) := by
+  -- replace the factors by measurable versions
+  have hY : ∀ᵐ ω ∂μ, ∀ k, X k ω = (hX k).mk (X k) ω := ae_all_iff.2 fun k ↦ (hX k).ae_eq_mk
+  have hset (n : ℕ) : μ {ω | c < ∏ k ∈ Finset.range n, X k ω} =
+      μ {ω | c < ∏ k ∈ Finset.range n, (hX k).mk (X k) ω} := by
+    refine measure_congr (eventuallyEqSet_iff.2 (hY.mono fun ω hω ↦ ?_))
+    simp only [Set.mem_ofPred_eq, hω]
+  simp_rw [hset]
+  refine tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure atTop hA
+    (fun n ↦ measurableSet_lt measurable_const
+      (Finset.measurable_prod _ fun k _ ↦ (hX k).measurable_mk)) ?_
+  filter_upwards [h, hY] with ω hω hωY
+  simpa only [← hωY] using hω
+
+/-- **Consistency of the tests of a product with a positive e-power** [RW, Proposition 3.12]. For
+pairwise independent, identically distributed `X k : Ω → ℝ≥0∞` with `0 < ∫ᵉ log (X 0)`, the
+probability that `∏ k < n, X k` exceeds a finite level `c` tends to `1`. -/
+theorem tendsto_measure_lt_prod_of_eintegral_log_pos
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hpos : 0 < ∫ᵉ x, ENNReal.log (X 0 x) ∂μ) {c : ℝ≥0∞} (hc : c ≠ ∞) :
+    Tendsto (fun n : ℕ ↦ μ {ω | c < ∏ k ∈ Finset.range n, X k ω}) atTop (𝓝 1) := by
+  rw [← measure_univ (μ := μ)]
+  refine tendsto_measure_lt_prod_of_ae_eventually (fun k ↦ (hident k).aemeasurable_fst)
+    MeasurableSet.univ ?_
+  filter_upwards [ae_tendsto_prod_top_of_eintegral_log_pos hindep hident hpos] with ω hω
+  filter_upwards [hω.eventually (lt_mem_nhds hc.lt_top)] with n hn
+  simpa using hn
+
+/-- **The tests of a product with a negative e-power have power tending to `0`** [RW,
+Proposition 3.12]. For pairwise independent, identically distributed `X k : Ω → ℝ≥0∞` whose
+logarithm is `EIntegrable`, with `∫ᵉ log (X 0) < 0`, the probability that `∏ k < n, X k` exceeds
+a level `c ≠ 0` tends to `0`. -/
+theorem tendsto_measure_lt_prod_of_eintegral_log_neg
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hX : EIntegrable (fun x ↦ ENNReal.log (X 0 x)) μ)
+    (hneg : ∫ᵉ x, ENNReal.log (X 0 x) ∂μ < 0) {c : ℝ≥0∞} (hc : c ≠ 0) :
+    Tendsto (fun n : ℕ ↦ μ {ω | c < ∏ k ∈ Finset.range n, X k ω}) atTop (𝓝 0) := by
+  rw [← measure_empty (μ := μ)]
+  refine tendsto_measure_lt_prod_of_ae_eventually (fun k ↦ (hident k).aemeasurable_fst)
+    MeasurableSet.empty ?_
+  filter_upwards [ae_tendsto_prod_zero_of_eintegral_log_neg hindep hident hX hneg] with ω hω
+  filter_upwards [hω.eventually (gt_mem_nhds (pos_iff_ne_zero.2 hc))] with n hn
+  simpa using hn.le
+
+end Product
 
 end ProbabilityTheory

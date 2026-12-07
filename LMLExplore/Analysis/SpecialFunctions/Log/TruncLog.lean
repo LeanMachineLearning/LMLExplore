@@ -8,6 +8,8 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import Mathlib.Data.EReal.BigOperators
 
 /-!
 # The truncated logarithm of an extended nonnegative real
@@ -33,6 +35,8 @@ a measurable function the negative part of whose logarithm has a finite mean.
   function is integrable under a finite measure as soon as the negative part of its logarithm has a
   finite mean.
 * `ENNReal.ofReal_exp_truncLog_le`: `exp (truncLog c x) ≤ x` for `x ≠ 0`.
+* `ENNReal.sum_truncLog_le_log_prod`: the sum of the truncated logarithms of nonzero factors is at
+  most the logarithm of their product.
 * `ENNReal.min_log_le_truncLog_sub`: mixing `x` with a constant `ε` costs at most `- log (1 - ε)`
   in truncated logarithm.
 -/
@@ -106,6 +110,14 @@ lemma abs_truncLog_le_abs_add (c : ℝ) (x : ℝ≥0∞) :
     · rw [min_eq_right h]
       linarith [neg_abs_le c]
   · linarith [min_le_right (Real.log x.toReal) c, le_abs_self c]
+
+/-- The sum of the truncated logarithms of nonzero factors is at most the logarithm of their
+product. -/
+lemma sum_truncLog_le_log_prod {ι : Type*} (s : Finset ι) (c : ℝ) {x : ι → ℝ≥0∞}
+    (h : ∀ i ∈ s, x i ≠ 0) :
+    ((∑ i ∈ s, truncLog c (x i) : ℝ) : EReal) ≤ log (∏ i ∈ s, x i) := by
+  rw [EReal.coe_finsetSum, log_prod]
+  exact Finset.sum_le_sum fun i hi ↦ (coe_truncLog (h i hi)).trans_le (min_le_left _ _)
 
 /-- The truncated logarithm of `x ≥ δ` is at least `min (log δ) c`. -/
 lemma min_log_le_truncLog {c δ : ℝ} (hδ : 0 < δ) {x : ℝ≥0∞} (hx : ENNReal.ofReal δ ≤ x) :
