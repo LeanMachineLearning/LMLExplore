@@ -164,9 +164,9 @@ lemma expectedStoppingTime_le_add_tsum_measure_compl [IsProbabilityMeasure P]
     (hE : ∀ T ≥ T₀, ∀ ω ∈ E T, A.stoppingTime O X Y ω ≤ T) :
     expectedStoppingTime A env ≤ T₀ + ∑' T, P (E (T + T₀))ᶜ := by
   rw [← IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime h]
-  exact lintegral_toENNReal_le_add_tsum_measure_compl (measurable_to_countable' (α := ℕ∞) fun n ↦
-    A.measurable_stoppingTime h.measurable_obs h.measurable_action h.measurable_feedback
-      (measurableSet_singleton (α := WithTop ℕ) n)).aemeasurable hE
+  -- `IsStoppingTime.measurable_enat` reads the `WithTop ℕ`-valued stopping time as `ℕ∞`-valued
+  exact lintegral_toENNReal_le_add_tsum_measure_compl
+    (A.isStoppingTime_stoppingTime h).measurable_enat.aemeasurable hE
 
 /-- The expected stopping time is at least `(T + 1) (1 - P(τ ≤ T))`, where `P(τ ≤ T)` is the
 probability that the algorithm stops after at most `T` rounds. -/
@@ -206,9 +206,10 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
   calc ((T : ℝ≥0∞) + 1) * (1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T})
   _ ≤ ((T : ℝ≥0∞) + 1) * trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by gcongr
   _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂trajMeasure A.alg env := by
+      -- `IsStoppingTime.measurable_enat` reads the `WithTop ℕ`-valued `τ` as `ℕ∞`-valued
       refine ENNReal.mul_le_of_le_div' ((measure_mono fun ω hω ↦ ?_).trans
-        (measure_natCast_lt_le_lintegral_toENNReal_div (measurable_to_countable' (α := ℕ∞)
-          fun n ↦ hτ (measurableSet_singleton (α := WithTop ℕ) n)).aemeasurable T))
+        (measure_natCast_lt_le_lintegral_toENNReal_div
+          (A.isStoppingTime_stoppingTime hseq).measurable_enat.aemeasurable T))
       rw [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hω
       -- `ℕ∞` is `WithTop ℕ`, with the same order and cast of `T`
       exact hω
