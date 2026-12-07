@@ -21,7 +21,7 @@ is integrable and `χ` has a positive part of infinite mean and a negative part 
 
 The file also complements Mathlib's truncations `ProbabilityTheory.truncation f A`, which zero
 out the values of `f` outside `(-A, A]` in the proof of the strong law: an integrable function is
-the limit of its truncations in `L¹`.
+the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-integrable.
 
 ## Main statements
 
@@ -30,6 +30,8 @@ the limit of its truncations in `L¹`.
   almost surely the averages of `ψ (x i) + χ (x i)` tend to `+∞`.
 * `ProbabilityTheory.tendsto_integral_abs_sub_truncation`: for an integrable `f`,
   `∫ |f - truncation f A| → 0` as `A → ∞`.
+* `ProbabilityTheory.integral_abs_sub_truncation_le`: for a square-integrable `f` and `A > 0`,
+  `∫ |f - truncation f A| ≤ (∫ f ^ 2) / A`.
 -/
 
 public section
@@ -78,5 +80,31 @@ theorem tendsto_integral_abs_sub_truncation {α : Type*} {m : MeasurableSpace α
     (hf.abs.const_mul 2) (ae_of_all _ fun x ↦ tendsto_const_nhds.congr'
       ((eventually_gt_atTop |f x|).mono fun A hA ↦ by simp [truncation_eq_self hA]))
   simpa using h
+
+/-- The error of the truncation at a level `A > 0` is at most `f x ^ 2 / A`: it vanishes on
+`(-A, A]`, and elsewhere it is `|f x|`, with `A ≤ |f x|`. -/
+theorem abs_sub_truncation_le_sq_div {α : Type*} (f : α → ℝ) {A : ℝ} (hA : 0 < A) (x : α) :
+    |f x - truncation f A x| ≤ f x ^ 2 / A := by
+  by_cases hx : f x ∈ Set.Ioc (-A) A
+  · rw [truncation, Function.comp_apply, Set.indicator_of_mem hx, id_eq, sub_self, abs_zero]
+    positivity
+  · have hle : A ≤ |f x| := by
+      rw [Set.mem_Ioc, not_and_or, not_lt, not_le] at hx
+      rcases hx with hx | hx
+      · rw [abs_of_neg (by linarith)]
+        linarith
+      · rw [abs_of_pos (by linarith)]
+        exact hx.le
+    rw [truncation, Function.comp_apply, Set.indicator_of_notMem hx, sub_zero, le_div_iff₀ hA,
+      ← sq_abs, sq]
+    exact mul_le_mul_of_nonneg_left hle (abs_nonneg _)
+
+/-- For a square-integrable `f` and a level `A > 0`, `∫ |f - truncation f A| ≤ (∫ f ^ 2) / A`. -/
+theorem integral_abs_sub_truncation_le {α : Type*} {m : MeasurableSpace α} {μ : Measure α}
+    {f : α → ℝ} (hf : MemLp f 2 μ) {A : ℝ} (hA : 0 < A) :
+    ∫ x, |f x - truncation f A x| ∂μ ≤ (∫ x, f x ^ 2 ∂μ) / A := by
+  rw [← integral_div]
+  exact integral_mono_of_nonneg (ae_of_all _ fun x ↦ abs_nonneg _) (hf.integrable_sq.div_const A)
+    (ae_of_all _ fun x ↦ abs_sub_truncation_le_sq_div f hA x)
 
 end ProbabilityTheory

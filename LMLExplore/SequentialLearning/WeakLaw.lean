@@ -12,7 +12,7 @@ import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Probability.StrongLaw
 
 /-!
-# A weak law of large numbers along bandit runs, uniform in the algorithm
+# A weak law of large numbers along bandit runs, uniform in the algorithm, and an almost sure bound
 
 Run any algorithm against a stochastic bandit `ν` with finitely many arms, and let `z a y` be a
 function of the arm and of the observation, integrable under every arm law `ν a`, with means
@@ -30,6 +30,11 @@ time-uniform Hoeffding inequality (from the likelihood ratio supermartingales of
 every run, and Markov's inequality bounds it by `4 / ε ∑_a E_{ν a}|z - z_M|`, which tends to `0`
 as `M → ∞` (`ProbabilityTheory.tendsto_integral_abs_sub_truncation`).
 
+When `z a` is square-integrable, the remainder at the level `M` is at most `∑_a E_{ν a}[z²] / M`.
+Along the horizons `T = 2 ^ k`, with the levels `M = (5 / 4) ^ k`, both terms of the bound are
+summable, and the Borel–Cantelli lemma gives the upper half of a strong law: almost surely, the
+centred sums are eventually at most `ε n`.
+
 For `z` the log-likelihood ratio of `ν` against another bandit, `m a` is the relative entropy of the
 arm `a`, and this is the concentration of the log-likelihood ratio of the history on which the
 lower bound of identification with several correct answers rests [DK19, Lemma 19]; Degenne and
@@ -46,6 +51,8 @@ Koolen assume sub-Gaussian arms and apply the Hoeffding–Azuma inequality direc
   the centred sums before the horizon `T`, for every level of truncation `M`.
 * `LMLExplore.eventually_measure_exists_le_mul_lt_sum_sub_integral_le`: the weak law, uniformly over
   the algorithms and the runs.
+* `Learning.IsAlgEnvSeq.ae_eventually_sum_sub_integral_le_mul`: for square-integrable `z`, almost
+  surely the centred sums are eventually at most `ε n`.
 
 ## References
 
@@ -304,6 +311,87 @@ theorem IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le
         field_simp
         ring
       · exact h.measure_lt_sum_abs_sub_truncation_le hz hint hε hT
+
+omit [Fintype α] in
+/-- **Almost surely, the centred sums are eventually at most `ε n`**, for square-integrable
+functions of the observations. Along a run of any algorithm against the stochastic bandit `ν` with
+finitely many arms, let `z a` be square-integrable under every arm law `ν a`. For every `ε > 0`,
+almost surely `∑_{t < n} (z(A_t, Y_t) - E_{ν(A_t)}[z]) ≤ ε n` for all large enough `n`. -/
+theorem IsAlgEnvSeq.ae_eventually_sum_sub_integral_le_mul [Finite α]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {z : α → 𝓨 → ℝ}
+    (hz : Measurable (Function.uncurry z)) (hz2 : ∀ a, MemLp (z a) 2 (ν a)) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∀ᵐ ω ∂P, ∀ᶠ n : ℕ in atTop,
+      ∑ t ∈ range n, (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω)) ≤ ε * n := by
+  have := Fintype.ofFinite α
+  have hint (a : α) : Integrable (z a) (ν a) := (hz2 a).integrable one_le_two
+  set C : ℝ := ∑ a, ∫ y, z a y ^ 2 ∂ν a with hC
+  have hC0 : 0 ≤ C := Finset.sum_nonneg fun a _ ↦ integral_nonneg fun y ↦ sq_nonneg _
+  -- Step 1: a deviation `ε 2 ^ k / 2` before the horizon `2 ^ k` has probability at most `f k`,
+  -- by the bound of the weak law with the truncation at the level `(5 / 4) ^ k`
+  set D : ℕ → Set Ω := fun k ↦ {ω | ∃ n ≤ 2 ^ k, ε / 2 * ((2 ^ k : ℕ) : ℝ) < ∑ t ∈ range n,
+    (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))} with hD
+  set f : ℕ → ℝ := fun k ↦ 32 / ε ^ 2 * (25 / 32) ^ k + 8 / ε * C * (4 / 5) ^ k with hf
+  have hf0 (k : ℕ) : 0 ≤ f k := by positivity
+  have hD_le (k : ℕ) : P (D k) ≤ ENNReal.ofReal (f k) := by
+    have hM : (0 : ℝ) < (5 / 4) ^ k := by positivity
+    refine (h.measure_exists_le_mul_lt_sum_sub_integral_le hz hint (half_pos hε) hM
+      (2 ^ k)).trans ?_
+    rw [← ENNReal.ofReal_add (exp_pos _).le (mul_nonneg (by positivity)
+      (Finset.sum_nonneg fun a _ ↦ integral_nonneg fun y ↦ abs_nonneg _))]
+    refine ENNReal.ofReal_le_ofReal (add_le_add ?_ ?_)
+    · -- `exp (-x) ≤ 1 / x` at `x = ε ^ 2 / 32 (32 / 25) ^ k`
+      have hx : (ε / 2) ^ 2 * ((2 ^ k : ℕ) : ℝ) / (8 * ((5 / 4) ^ k) ^ 2) =
+          ε ^ 2 / 32 * (32 / 25) ^ k := by
+        have h2 : (2 : ℝ) ^ k = (32 / 25) ^ k * ((5 / 4) ^ 2) ^ k := by
+          rw [← mul_pow]
+          norm_num
+        rw [Nat.cast_pow, Nat.cast_ofNat, ← pow_mul, mul_comm k 2, pow_mul, h2]
+        field_simp
+        ring
+      have hx0 : 0 < ε ^ 2 / 32 * (32 / 25 : ℝ) ^ k := by positivity
+      rw [hx, exp_neg, show (32 / ε ^ 2 * (25 / 32) ^ k : ℝ) = (ε ^ 2 / 32 * (32 / 25) ^ k)⁻¹ by
+        rw [mul_inv, inv_div, ← inv_pow, inv_div]]
+      exact inv_anti₀ hx0 ((le_add_of_nonneg_right zero_le_one).trans (add_one_le_exp _))
+    · -- the remainders of the truncations, bounded by the second moments
+      calc 4 / (ε / 2) * ∑ a, ∫ y, |z a y - truncation (z a) ((5 / 4) ^ k) y| ∂ν a
+      _ ≤ 4 / (ε / 2) * ∑ a, (∫ y, z a y ^ 2 ∂ν a) / (5 / 4) ^ k := by
+          gcongr with a
+          exact integral_abs_sub_truncation_le (hz2 a) hM
+      _ = 8 / ε * C * (4 / 5) ^ k := by
+          rw [← Finset.sum_div, ← hC, div_eq_mul_inv _ ((5 / 4 : ℝ) ^ k), ← inv_pow, inv_div]
+          ring
+  -- Step 2: the bounds are summable, and by the Borel–Cantelli lemma almost surely only finitely
+  -- many deviations occur
+  have hfs : Summable f :=
+    ((summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _).add
+      ((summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _)
+  have hsum : ∑' k, P (D k) ≠ ⊤ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hD_le)
+    rw [← ENNReal.ofReal_tsum_of_nonneg hf0 hfs]
+    exact ENNReal.ofReal_ne_top
+  filter_upwards [ae_eventually_notMem hsum] with ω hω
+  obtain ⟨K, hK⟩ := eventually_atTop.1 hω
+  -- Step 3: for `n ≥ 2`, `n ≤ 2 ^ k ≤ 2 n` with `k = ⌈log₂ n⌉`
+  filter_upwards [eventually_ge_atTop (max 2 (2 ^ K))] with n hn
+  have hn2 : 2 ≤ n := le_of_max_le_left hn
+  set k := Nat.clog 2 n with hk
+  have hnk : n ≤ 2 ^ k := Nat.le_pow_clog one_lt_two n
+  have hkK : K ≤ k := by
+    rw [← Nat.clog_pow 2 K one_lt_two]
+    exact Nat.clog_mono_right 2 (le_of_max_le_right hn)
+  have h2k : 2 ^ k ≤ 2 * n := by
+    have hlt := Nat.pow_pred_clog_lt_self 2 (x := n) (by omega)
+    rw [← hk] at hlt
+    have hk1 : 0 < k := Nat.clog_pos one_lt_two (by omega)
+    rw [← Nat.succ_pred_eq_of_pos hk1, pow_succ']
+    omega
+  have hnot := hK k hkK
+  simp only [hD, Set.mem_ofPred_eq, not_exists, not_and, not_lt] at hnot
+  calc ∑ t ∈ range n, (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))
+  _ ≤ ε / 2 * ((2 ^ k : ℕ) : ℝ) := hnot n hnk
+  _ ≤ ε / 2 * ((2 * n : ℕ) : ℝ) := by gcongr
+  _ = ε * n := by push_cast; ring
 
 end Learning
 
