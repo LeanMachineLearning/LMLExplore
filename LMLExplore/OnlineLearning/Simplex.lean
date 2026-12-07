@@ -209,12 +209,7 @@ theorem softmax_regret_le_sqrt {n : ℕ} {ℓ : ℕ → α → ℝ}
     simp [y]
   have hy_single (t : ℕ) : (fun c ↦ y t (PiLp.single 1 c 1)) = ℓ t :=
     funext fun c ↦ by simp [y, PiLp.single_apply]
-  have hy (t : ℕ) (ht : t < n) : ‖y t‖ ≤ 1 := by
-    refine ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x ↦ ?_
-    rw [hy_apply, one_mul, PiLp.norm_eq_of_L1, Real.norm_eq_abs]
-    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun b _ ↦ ?_)
-    rw [abs_mul, Real.norm_eq_abs]
-    exact mul_le_of_le_one_left (abs_nonneg _) (hℓ t ht b)
+  have hy (t : ℕ) (ht : t < n) : ‖y t‖ ≤ 1 := PiLp.norm_sum_smul_proj_le zero_le_one (hℓ t ht)
   -- the exponential weights are the plays of FTRL with the negative entropy
   set η := √(2 * log (Fintype.card α) / n)
   have ha (t : ℕ) : IsFTRLPlay (ofLp ⁻¹' simplex α) (fun x ↦ negEntropy (ofLp x)) η y t

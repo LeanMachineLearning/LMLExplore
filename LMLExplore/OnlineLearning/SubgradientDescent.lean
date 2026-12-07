@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.Convex.Bregman.Euclidean
 public import LMLExplore.Analysis.Real.Sqrt
 public import LMLExplore.NumberTheory.Harmonic.Bounds
 public import LMLExplore.Analysis.InnerProductSpace.Projection.Minimal
+public import LMLExplore.OnlineLearning.MirrorDescent.Dynamic
 public import LMLExplore.OnlineLearning.MirrorDescent.Learner
 public import LMLExplore.OnlineLearning.Regret
 
@@ -31,6 +32,10 @@ to the gradient step `a t - η t • g t`. Each such step satisfies
 * with a constant learning rate `η`, the regret against `u` is at most
   `(‖u - a 0‖ ^ 2 - ‖u - a n‖ ^ 2) / (2 η) + η / 2 * ∑ t < n, ‖g t‖ ^ 2`, on any convex set, bounded
   or not [Ora, Theorem 2.13];
+* with a constant learning rate `η`, the dynamic regret against comparators `u t ∈ K`, for plays
+  with `‖a t - a 0‖ ≤ Q`, is at most
+  `(‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 Q P) / (2 η) + η / 2 * ∑ t < n, ‖g t‖ ^ 2`,
+  where `P` is the path length of the comparators [Ora, Theorem 14.2, Example 14.3];
 * with nonincreasing learning rates and plays at distance at most `D` from `u`, it is at most
   `(D ^ 2 - ‖u - a n‖ ^ 2) / (2 η (n - 1)) + ∑ t < n, η t / 2 * ‖g t‖ ^ 2`, and the anytime
   learning rate `η t = D / (G √(t + 1))` gives the bound `3 / 2 * D * G * √n` on a set of
@@ -55,7 +60,8 @@ constant and with nonincreasing learning rates.
 ## Main statements
 
 * `sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt`: the regret of losses with subgradients
-  at the plays is at most the regret of the linearized losses.
+  at the plays is at most the regret of the linearized losses, and
+  `dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt` its form for the dynamic regret.
 * `isMirrorDescentStep_norm_sq_div_two_iff`: the mirror descent steps for the potential
   `‖b‖ ^ 2 / 2` and the loss `⟪g, ·⟫` from `a` are the points of `K` nearest to `a - η • g`.
 * `exists_isMirrorDescentStep_norm_sq_div_two`: in a Hilbert space, these steps exist on nonempty
@@ -66,6 +72,11 @@ constant and with nonincreasing learning rates.
   subgradient descent.
 * `onlineSubgradientDescent_regret_le_norm_sub_sq_div`: [Ora, Theorem 2.13] the regret with a
   constant learning rate, with no bound on the diameter.
+* `onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div`: [Ora, Theorem 14.2] the dynamic
+  regret with a constant learning rate, with no bound on the diameter.
+* `onlineSubgradientDescent_dynRegret_le`: [Ora, Example 14.3] its form
+  `(D ^ 2 + 2 D * pathLength u n) / (2 η) + η / 2 * ∑ t < n, ‖g t‖ ^ 2` on a set of diameter at
+  most `D`.
 * `onlineSubgradientDescent_regret_le_of_antitone`: [Ora, Theorem 2.13] the regret with
   nonincreasing learning rates, keeping the last distance `‖u - a n‖`.
 * `onlineSubgradientDescent_regret_le`: its form on a set of diameter at most `D`.
@@ -111,6 +122,21 @@ section NormedSpace
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {K : Set E} {u : E}
 
+/-- **Linearization of convex losses against moving comparators** [Ora, Section 2.3]. If, for
+each `t < n`, `g t` is a subgradient of `f t` within `K` at `a t`, then for comparators `u t ∈ K`,
+`t < n`, the dynamic regret of the losses `f t` is at most that of the linear losses `g t`:
+`dynRegret f a u n ≤ ∑ t < n, g t (a t - u t)`. -/
+theorem dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt (f : ℕ → E → ℝ)
+    (g : ℕ → E →L[ℝ] ℝ) (a : ℕ → E) (hg : ∀ t < n, HasSubgradientWithinAt (f t) (g t) K (a t))
+    {u : ℕ → E} (hu : ∀ t < n, u t ∈ K) :
+    dynRegret f a u n ≤ ∑ t ∈ range n, g t (a t - u t) := by
+  rw [dynRegret_def]
+  refine sum_le_sum fun t ht ↦ ?_
+  have ht' := mem_range.mp ht
+  have := hasSubgradientWithinAt_iff_le.mp (hg t ht') (u t) (hu t ht')
+  rw [map_sub] at this ⊢
+  linarith
+
 /-- **Linearization of convex losses** [Ora, Section 2.3]. If, for each `t < n`, `g t` is a
 subgradient of `f t` within `K` at `a t`, then for every `u ∈ K` the regret of the losses `f t`
 against `u` is at most the regret of the linear losses `g t`:
@@ -119,10 +145,9 @@ theorem sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt (f : ℕ → E → �
     (g : ℕ → E →L[ℝ] ℝ) (a : ℕ → E) (hg : ∀ t < n, HasSubgradientWithinAt (f t) (g t) K (a t))
     (hu : u ∈ K) :
     ∑ t ∈ range n, (f t (a t) - f t u) ≤ ∑ t ∈ range n, g t (a t - u) := by
-  refine sum_le_sum fun t ht ↦ ?_
-  have := hasSubgradientWithinAt_iff_le.mp (hg t (mem_range.mp ht)) u hu
-  rw [map_sub] at this ⊢
-  linarith
+  have h := dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt f g a hg (u := fun _ ↦ u)
+    fun _ _ ↦ hu
+  rwa [dynRegret_def] at h
 
 end NormedSpace
 
@@ -189,6 +214,73 @@ theorem inner_sub_le_of_isMinOn_norm_sub (hK : Convex ℝ K) {η : ℝ} (hη : 0
     field_simp
   linarith
 
+/-- **Dynamic regret of projected online subgradient descent** [Ora, Theorem 14.2]. Let `K` be
+convex and `η > 0`. Let `g t` be a subgradient of the loss `f t` within `K` at `a t`, and let
+`a (t + 1)` be a point of `K` nearest to `a t - η • g t`, for `t < n`, with `‖a t - a 0‖ ≤ Q`.
+Then for comparators `u t ∈ K`, `t < n`,
+`dynRegret f a u n ≤ (‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 Q * pathLength u n) / (2 η)
+  + η / 2 * ∑ t < n, ‖g t‖ ^ 2`.
+No bound on the diameter of `K` is needed. -/
+theorem onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div (hK : Convex ℝ K) {η : ℝ}
+    (hη : 0 < η) (f : ℕ → E → ℝ) (g a : ℕ → E)
+    (hg : ∀ t < n, HasSubgradientWithinAt (f t) (innerSL ℝ (g t)) K (a t))
+    (ha : ∀ t < n, a (t + 1) ∈ K ∧ IsMinOn (fun b ↦ ‖b - (a t - η • g t)‖) K (a (t + 1)))
+    {Q : ℝ} (hQ : ∀ t < n, ‖a t - a 0‖ ≤ Q) {u : ℕ → E} (hu : ∀ t < n, u t ∈ K) :
+    dynRegret f a u n ≤
+      (‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 * Q * pathLength u n) / (2 * η) +
+        η / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 := by
+  refine (dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu).trans ?_
+  -- mirror descent with the potential `‖b‖ ^ 2 / 2`, whose derivative at `a t` is `⟪a t, ·⟫`
+  have h := mirrorDescent_dynRegret_le_bregDiv_div hK hη (fun t ↦ innerSL ℝ (g t)) a
+    (fun t ↦ innerSL ℝ (a t)) (fun t ht ↦ isMirrorDescentStep_norm_sq_div_two_iff.mpr (ha t ht))
+    (fun t _ ↦ (hasFDerivAt_norm_sq_div_two _).hasFDerivWithinAt) hu
+  -- the drift of the comparators
+  have h_drift := sum_sub_apply_sub_le_mul_pathLength (J := fun t ↦ innerSL ℝ (a t))
+    (fun t ht ↦ by rw [← map_sub, innerSL_apply_norm]; exact hQ t ht) u
+  -- the stability term of round `t` is at most `η / 2 * ‖g t‖ ^ 2`
+  have h_stab : ∑ t ∈ range n, (innerSL ℝ (g t) (a t - a (t + 1)) -
+      bregDiv (fun b : E ↦ ‖b‖ ^ 2 / 2) (a (t + 1)) (a t) (innerSL ℝ (a t)) / η) ≤
+        η / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 := by
+    rw [mul_sum]
+    refine sum_le_sum fun t _ ↦ ?_
+    rw [bregDiv_norm_sq_div_two, innerSL_apply_apply]
+    exact inner_sub_sub_norm_sq_div_le hη (g t) (a t) (a (t + 1))
+  rw [bregDiv_norm_sq_div_two, bregDiv_norm_sq_div_two] at h
+  have h_num : (‖u (n - 1) - a 0‖ ^ 2 / 2 - ‖u (n - 1) - a n‖ ^ 2 / 2 +
+      ∑ t ∈ range (n - 1), (innerSL ℝ (a (t + 1)) - innerSL ℝ (a 0)) (u t - u (t + 1))) / η ≤
+        (‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 * Q * pathLength u n) / (2 * η) := by
+    rw [show (‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 * Q * pathLength u n) / (2 * η) =
+      (‖u (n - 1) - a 0‖ ^ 2 / 2 - ‖u (n - 1) - a n‖ ^ 2 / 2 + Q * pathLength u n) / η by
+        field_simp]
+    gcongr
+  linarith
+
+/-- **Dynamic regret of projected online subgradient descent on a bounded set**
+[Ora, Example 14.3], for every learning rate. Let `K` be convex with `‖x - y‖ ≤ D` for
+`x, y ∈ K`, and `η > 0`. Let `g t` be a subgradient of the loss `f t` within `K` at `a t`, let
+`a 0 ∈ K`, and let `a (t + 1)` be a point of `K` nearest to `a t - η • g t`, for `t < n`. Then for
+comparators `u t ∈ K`, `t < n`,
+`dynRegret f a u n ≤ (D ^ 2 + 2 D * pathLength u n) / (2 η) + η / 2 * ∑ t < n, ‖g t‖ ^ 2`. -/
+theorem onlineSubgradientDescent_dynRegret_le (hK : Convex ℝ K) {η : ℝ} (hη : 0 < η) {D : ℝ}
+    (hKD : ∀ x ∈ K, ∀ y ∈ K, ‖x - y‖ ≤ D) (f : ℕ → E → ℝ) (g a : ℕ → E)
+    (hg : ∀ t < n, HasSubgradientWithinAt (f t) (innerSL ℝ (g t)) K (a t)) (ha0 : a 0 ∈ K)
+    (ha : ∀ t < n, a (t + 1) ∈ K ∧ IsMinOn (fun b ↦ ‖b - (a t - η • g t)‖) K (a (t + 1)))
+    {u : ℕ → E} (hu : ∀ t < n, u t ∈ K) :
+    dynRegret f a u n ≤
+      (D ^ 2 + 2 * D * pathLength u n) / (2 * η) + η / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simpa using div_nonneg (sq_nonneg D) (mul_pos two_pos hη).le
+  have h_mem := mem_of_isMirrorDescentStep ha0 fun t ht ↦
+    isMirrorDescentStep_norm_sq_div_two_iff.mpr (ha t ht)
+  have h := onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div hK hη f g a hg ha
+    (fun t ht ↦ hKD _ (h_mem t ht.le) _ ha0) hu
+  have hu0 := hKD _ (hu (n - 1) (by omega)) _ ha0
+  have h_num : ‖u (n - 1) - a 0‖ ^ 2 - ‖u (n - 1) - a n‖ ^ 2 + 2 * D * pathLength u n ≤
+      D ^ 2 + 2 * D * pathLength u n := by
+    have := sq_le_sq' (by linarith [norm_nonneg (u (n - 1) - a 0)]) hu0
+    nlinarith [sq_nonneg ‖u (n - 1) - a n‖]
+  exact h.trans (by gcongr)
+
 /-- **Regret of projected online subgradient descent with a constant learning rate**
 [Ora, Theorem 2.13, second bound]. Let `K` be convex and `η > 0`. Let `g t` be a subgradient of
 the loss `f t` within `K` at `a t`, and let `a (t + 1)` be a point of `K` nearest to
@@ -202,15 +294,13 @@ theorem onlineSubgradientDescent_regret_le_norm_sub_sq_div (hK : Convex ℝ K) {
     (hu : u ∈ K) :
     regret f a u n ≤
       (‖u - a 0‖ ^ 2 - ‖u - a n‖ ^ 2) / (2 * η) + η / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 := by
-  rw [regret_def]
-  refine (sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu).trans ?_
-  -- each round is bounded by its one-step inequality, and the distances to `u` telescope
-  have h_step (t : ℕ) (ht : t ∈ range n) : innerSL ℝ (g t) (a t - u) ≤
-      (‖u - a t‖ ^ 2 - ‖u - a (t + 1)‖ ^ 2) / (2 * η) + η / 2 * ‖g t‖ ^ 2 := by
-    have ht' := mem_range.mp ht
-    simpa using inner_sub_le_of_isMinOn_norm_sub hK hη (ha t ht').1 (ha t ht').2 hu
-  refine (sum_le_sum h_step).trans_eq ?_
-  rw [sum_add_distrib, ← sum_div, sum_range_sub' (fun t ↦ ‖u - a t‖ ^ 2), mul_sum]
+  -- the case of a constant comparator, whose path length is `0`
+  have h := onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div hK hη f g a hg ha
+    (Q := ∑ t ∈ range n, ‖a t - a 0‖)
+    (fun t ht ↦ single_le_sum (f := fun t ↦ ‖a t - a 0‖) (fun _ _ ↦ norm_nonneg _)
+      (mem_range.mpr ht)) (u := fun _ ↦ u)
+    fun _ _ ↦ hu
+  simpa only [dynRegret_const, pathLength_const, mul_zero, add_zero] using h
 
 /-- **Regret of projected online subgradient descent with nonincreasing learning rates**
 [Ora, Theorem 2.13, first bound]. Let `K` be convex and let the learning rates `η t > 0` be
