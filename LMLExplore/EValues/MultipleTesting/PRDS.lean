@@ -75,9 +75,11 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
 * `ProbabilityTheory.isECollection_thresholdECollection`: under PRDS, the threshold statistics of
   measurable nonincreasing thresholds form an e-collection [Goe26, Theorem 8].
 * `ProbabilityTheory.measure_inter_mul_le_of_isUpperSet`: if `P (A ∣ b ≤ W)` is nonincreasing in
-  `b`, then `P (A ∣ W ∈ U)` is nonincreasing in the upper set `U`.
-* `ProbabilityTheory.IsUpperPRDS.measure_inter_mul_le_of_isUpperSet`: PRDS e-values satisfy the
-  PRDS condition for every upper tail event of `E i`, strict ones included.
+  `b`, then `P (A ∣ W ∈ U)` is nondecreasing in the upper set `U` for the inclusion.
+* `ProbabilityTheory.IsUpperPRDS.measure_inter_mul_le_of_isUpperSet`,
+  `ProbabilityTheory.IsUpperPRDS.measure_inter_mul_le_of_monotone`: PRDS e-values satisfy the
+  PRDS condition for every upper tail event of `E i`, strict ones included, and for the events
+  `a ≤ φ (E i)` with `φ` nondecreasing.
 * `ProbabilityTheory.IsUpperPRDS.comp_monotone`, `ProbabilityTheory.isUpperPRDS_inv_iff`,
   `ProbabilityTheory.IsPRDS.isUpperPRDS_comp`: PRDS e-values are invariant under coordinatewise
   nondecreasing transforms, PRDS e-values are the inverses of PRDS p-values, and calibrated PRDS
@@ -88,6 +90,8 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
   `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_biSup_mul`: the lemma of Blanchard and
   Roquain for upper tails [WR22, Lemma 1 (ii)], and its form for thresholds with finitely many
   values.
+* `ProbabilityTheory.iSup_mul_measure_le_sSup_inter_Iic_le_biSup`: rounding a variable `W` down to
+  a finite set `G` of values, `x * P (x ≤ sSup (G ∩ Iic W))` is at most `⨆ g ∈ G, g * P (g ≤ W)`.
 * `ProbabilityTheory.IsUpperPRDS.lintegral_fdp_eBH_le`: the false discovery rate of e-BH applied
   to PRDS e-values [WR22, Theorem 4].
 * `ProbabilityTheory.IsUpperPRDS.lintegral_fdp_eBH_le_of_mul_measure_le`: e-BH applied to PRDS
@@ -452,7 +456,7 @@ end PRDS
 section UpperPRDS
 
 /-- **Conditioning on upper sets**: if `P (A ∣ b ≤ W)` is nonincreasing in `b`, then
-`P (A ∣ W ∈ U)` is nonincreasing in the upper set `U ⊆ ℝ≥0∞` for the inclusion, the events
+`P (A ∣ W ∈ U)` is nondecreasing in the upper set `U ⊆ ℝ≥0∞` for the inclusion, the events
 `W ∈ U` including the strict events `b < W`. It is stated without division. -/
 theorem measure_inter_mul_le_of_isUpperSet {A : Set Ω} {W : Ω → ℝ≥0∞}
     (hAW : ∀ ⦃a b⦄, a ≤ b → P (A ∩ {ω | b ≤ W ω}) * P {ω | a ≤ W ω} ≤
@@ -519,7 +523,7 @@ theorem isUpperPRDS_empty : IsUpperPRDS E P ∅ :=
 
 /-- **PRDS conditions on every upper tail event**: if the e-values `E` are PRDS on `N` and
 `i ∈ N`, then for every measurable lower set `D`, the conditional probability
-`P (E ∈ D ∣ E i ∈ U)` is nonincreasing in the upper set `U ⊆ ℝ≥0∞` for the inclusion, the events
+`P (E ∈ D ∣ E i ∈ U)` is nondecreasing in the upper set `U ⊆ ℝ≥0∞` for the inclusion, the events
 `E i ∈ U` including the strict events `t < E i`. -/
 theorem IsUpperPRDS.measure_inter_mul_le_of_isUpperSet (h : IsUpperPRDS E P N) (hi : i ∈ N)
     {D : Set (ι → ℝ≥0∞)} (hD : MeasurableSet D) (hDl : IsLowerSet D) {U U' : Set ℝ≥0∞}
@@ -528,17 +532,26 @@ theorem IsUpperPRDS.measure_inter_mul_le_of_isUpperSet (h : IsUpperPRDS E P N) (
       P ({ω | (E · ω) ∈ D} ∩ {ω | E i ω ∈ U}) * P {ω | E i ω ∈ U'} :=
   ProbabilityTheory.measure_inter_mul_le_of_isUpperSet (h i hi D hD hDl) hU hU' hUU'
 
+/-- **PRDS conditions on the upper tails of a nondecreasing transform**: if the e-values `E` are
+PRDS on `N` and `i ∈ N`, then for every measurable lower set `D` and every nondecreasing `φ`, the
+conditional probability `P (E ∈ D ∣ a ≤ φ (E i))` is nonincreasing in `a`. -/
+theorem IsUpperPRDS.measure_inter_mul_le_of_monotone (h : IsUpperPRDS E P N) (hi : i ∈ N)
+    {D : Set (ι → ℝ≥0∞)} (hD : MeasurableSet D) (hDl : IsLowerSet D) {φ : ℝ≥0∞ → ℝ≥0∞}
+    (hφ : Monotone φ) {a b : ℝ≥0∞} (hab : a ≤ b) :
+    P ({ω | (E · ω) ∈ D} ∩ {ω | b ≤ φ (E i ω)}) * P {ω | a ≤ φ (E i ω)} ≤
+      P ({ω | (E · ω) ∈ D} ∩ {ω | a ≤ φ (E i ω)}) * P {ω | b ≤ φ (E i ω)} :=
+  h.measure_inter_mul_le_of_isUpperSet hi hD hDl (U := φ ⁻¹' Set.Ici a) (U' := φ ⁻¹' Set.Ici b)
+    ((IsUpperSet.Ici a).preimage hφ) ((IsUpperSet.Ici b).preimage hφ)
+    (Set.preimage_mono (Set.Ici_subset_Ici.2 hab))
+
 /-- **PRDS is invariant under coordinatewise nondecreasing transforms** [WR22, §3]: if the
 e-values `E` are PRDS on `N`, so are `φ j ∘ E j` for nondecreasing `φ j`. -/
 theorem IsUpperPRDS.comp_monotone (h : IsUpperPRDS E P N) {φ : ι → ℝ≥0∞ → ℝ≥0∞}
     (hφ : ∀ j, Monotone (φ j)) : IsUpperPRDS (fun j ω ↦ φ j (E j ω)) P N := by
   intro i hi D hD hDl s t hst
-  exact h.measure_inter_mul_le_of_isUpperSet hi (D := {x | (fun j ↦ φ j (x j)) ∈ D})
+  exact h.measure_inter_mul_le_of_monotone hi (D := {x | (fun j ↦ φ j (x j)) ∈ D})
     ((measurable_pi_iff.2 fun j ↦ (hφ j).measurable.comp (measurable_pi_apply j)) hD)
-    (fun x y hxy hy ↦ hDl (fun j ↦ hφ j (hxy j)) hy)
-    (U := {y | s ≤ φ i y}) (U' := {y | t ≤ φ i y})
-    (fun x y hxy (hx : s ≤ φ i x) ↦ hx.trans (hφ i hxy))
-    (fun x y hxy (hx : t ≤ φ i x) ↦ hx.trans (hφ i hxy)) fun x (hx : t ≤ φ i x) ↦ hst.trans hx
+    (fun x y hxy hy ↦ hDl (fun j ↦ hφ j (hxy j)) hy) (hφ i) hst
 
 /-- The inverses of the vectors of a set `D` form a measurable set when `D` is measurable. -/
 private lemma measurableSet_setOf_inv_mem {D : Set (ι → ℝ≥0∞)} (hD : MeasurableSet D) :
@@ -594,15 +607,12 @@ theorem IsUpperPRDS.lintegral_indicator_le_le_iSup_mul (h : IsUpperPRDS E P N) (
   rw [hset]
   refine ProbabilityTheory.lintegral_indicator_le_le_iSup_mul (hfm.comp (measurable_pi_iff.2 hE))
     (hρ.measurable.comp (hE i)) fun v a b hab ↦ ?_
-  exact h.measure_inter_mul_le_of_isUpperSet hi (D := {x | v ≤ f x})
-    (measurableSet_le measurable_const hfm) (fun x y hyx (hx : v ≤ f x) ↦ hx.trans (hf hyx))
-    (U := {y | a ≤ ρ y}) (U' := {y | b ≤ ρ y})
-    (fun x y hxy (hx : a ≤ ρ x) ↦ hx.trans (hρ hxy))
-    (fun x y hxy (hx : b ≤ ρ x) ↦ hx.trans (hρ hxy)) fun x (hx : b ≤ ρ x) ↦ hab.trans hx
+  exact h.measure_inter_mul_le_of_monotone hi (D := {x | v ≤ f x})
+    (measurableSet_le measurable_const hfm) (fun x y hyx (hx : v ≤ f x) ↦ hx.trans (hf hyx)) hρ hab
 
-/-- Rounding down to a finite set `G`: `x * P (x ≤ sSup (G ∩ Iic W))` is at most
-`⨆ g ∈ G, g * P (g ≤ W)`, with `g` the least point of `G` above `x`. -/
-private lemma iSup_mul_measure_le_sSup_le {W : Ω → ℝ≥0∞} (G : Finset ℝ≥0∞) :
+/-- **Rounding down to a finite set of values**: for a finite set `G` and a variable `W`, the
+supremum over `x` of `x * P (x ≤ sSup (G ∩ Iic W))` is at most `⨆ g ∈ G, g * P (g ≤ W)`. -/
+theorem iSup_mul_measure_le_sSup_inter_Iic_le_biSup {W : Ω → ℝ≥0∞} (G : Finset ℝ≥0∞) :
     ⨆ x, x * P {ω | x ≤ sSup (↑G ∩ Set.Iic (W ω))} ≤ ⨆ g ∈ G, g * P {ω | g ≤ W ω} := by
   refine iSup_le fun x ↦ ?_
   rcases eq_or_ne x 0 with rfl | hx0
@@ -637,7 +647,7 @@ theorem IsUpperPRDS.lintegral_indicator_le_le_biSup_mul (h : IsUpperPRDS E P N) 
     ∫⁻ ω, {ω | f (E · ω) ≤ E i ω}.indicator (fun ω ↦ f (E · ω)) ω ∂P ≤
       ⨆ g ∈ G, g * P {ω | g ≤ E i ω} :=
   (h.lintegral_indicator_le_le_iSup_mul hi hE hf hfm (G := ↑G) hG).trans
-    (iSup_mul_measure_le_sSup_le G)
+    (iSup_mul_measure_le_sSup_inter_Iic_le_biSup G)
 
 end UpperTailPRDS
 
@@ -712,31 +722,6 @@ section BH
 
 variable [Fintype ι] [DecidableEq ι] {E : ι → Ω → ℝ≥0∞} {N : Finset ι} {α : ℝ≥0∞}
 
-/-- At the level `∞`, e-BH rejects only nonzero e-values, so its false discovery rate is at most
-the sum over `N` of the probabilities that the e-values are nonzero. -/
-private lemma lintegral_fdp_eBH_top_le (hE : ∀ k, Measurable (E k)) :
-    ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P ≤ ∑ k ∈ N, P {ω | E k ω ≠ 0} := by
-  have hmeas (k : ι) : MeasurableSet {ω | E k ω ≠ 0} :=
-    (measurableSet_singleton 0).compl.preimage (hE k)
-  calc ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P
-      ≤ ∫⁻ ω, ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω ∂P := lintegral_mono fun ω ↦ by
-        -- Each rejected hypothesis has a nonzero e-value, and `fdp N R ≤ #(R ∩ N)`.
-        have hsub : eBH (E · ω) ⊤ ∩ N ⊆ {k ∈ N | E k ω ≠ 0} := fun k hk ↦ by
-          obtain ⟨hkR, hkN⟩ := mem_inter.1 hk
-          refine mem_filter.2 ⟨hkN, fun h0 ↦ ?_⟩
-          have := mem_eBH_iff_le_mul_card.1 hkR
-          rw [h0, mul_zero, nonpos_iff_eq_zero, Nat.cast_eq_zero] at this
-          exact (Fintype.card_pos_iff.2 ⟨k⟩).ne' this
-        calc fdp N (eBH (E · ω) ⊤) ≤ #(eBH (E · ω) ⊤ ∩ N) := by
-              rw [fdp_def]
-              exact ENNReal.div_le_of_le_mul (le_mul_of_one_le_right' (le_max_right _ _))
-          _ ≤ #{k ∈ N | E k ω ≠ 0} := Nat.cast_le.2 (card_le_card hsub)
-          _ = ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω := by
-              simp [card_filter, Set.indicator_apply]
-    _ = ∑ k ∈ N, P {ω | E k ω ≠ 0} := by
-        rw [lintegral_finsetSum _ fun k _ ↦ measurable_one.indicator (hmeas k)]
-        exact Finset.sum_congr rfl fun k _ ↦ lintegral_indicator_one (hmeas k)
-
 /-- **e-BH applied to PRDS e-values** [WR22, Theorem 4]: if the e-values `E` are PRDS on a set
 `N` of hypotheses, then the false discovery rate of e-BH at level `α`, for the hypotheses of `N`,
 is at most `K⁻¹ * ∑ k ∈ N, max_{1 ≤ j ≤ K} (K / j) * P (K / j ≤ α * E k)`, with `K` the number of
@@ -755,19 +740,19 @@ theorem IsUpperPRDS.lintegral_fdp_eBH_le (h : IsUpperPRDS E P N) (hE : ∀ k, Me
   · simp [eBH_zero, fdp_empty_right]
   rcases eq_or_ne α ∞ with rfl | hα
   · -- At the level `∞`, keep the term `j = 1`, where `K ≤ ∞ * E k` exactly when `E k ≠ 0`.
-    refine (lintegral_fdp_eBH_top_le hE).trans ?_
-    calc ∑ k ∈ N, P {ω | E k ω ≠ 0}
-        = (Fintype.card ι : ℝ≥0∞)⁻¹ * ∑ k ∈ N, (Fintype.card ι / (1 : ℕ) : ℝ≥0∞) *
-            P {ω | (Fintype.card ι / (1 : ℕ) : ℝ≥0∞) ≤ ⊤ * E k ω} := by
-          simp_rw [Nat.cast_one, div_one, ENNReal.top_mul', ← mul_sum, ← mul_assoc,
-            ENNReal.inv_mul_cancel hK0 (ENNReal.natCast_ne_top _), one_mul]
-          refine sum_congr rfl fun k _ ↦ congrArg P (Set.ext fun ω ↦ ?_)
-          by_cases h0 : E k ω = 0 <;> simp [h0, hK0]
+    have hset (k : ι) :
+        {ω | (Fintype.card ι / (1 : ℕ) : ℝ≥0∞) ≤ ⊤ * E k ω} = {ω | E k ω ≠ 0} := by
+      ext ω
+      by_cases h0 : E k ω = 0 <;> simp [h0, hK0]
+    calc ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P ≤ ∑ k ∈ N, P {ω | E k ω ≠ 0} :=
+          lintegral_fdp_eBH_top_le (fun k ↦ (hE k).aemeasurable) N
+      _ = (Fintype.card ι : ℝ≥0∞)⁻¹ * ∑ k ∈ N, Fintype.card ι * P {ω | E k ω ≠ 0} := by
+          rw [← mul_sum, ← mul_assoc, ENNReal.inv_mul_cancel hK0 (ENNReal.natCast_ne_top _),
+            one_mul]
       _ ≤ _ := by
           gcongr with k
-          exact le_iSup₂_of_le (f := fun (j : ℕ) (_ : j ∈ Icc 1 (Fintype.card ι)) ↦
-            (Fintype.card ι / j : ℝ≥0∞) *
-            P {ω | (Fintype.card ι / j : ℝ≥0∞) ≤ ⊤ * E k ω}) 1 hj1 le_rfl
+          refine le_iSup₂_of_le 1 hj1 ?_
+          rw [hset, Nat.cast_one, div_one]
   -- The threshold `t` of e-BH is nonincreasing in the e-values, with values `K / (α * j)`.
   have hG (x : ι → ℝ≥0∞) : eBHThreshold x α ∈
       (Icc 1 (Fintype.card ι)).image fun j : ℕ ↦ (Fintype.card ι : ℝ≥0∞) / (α * j) := by

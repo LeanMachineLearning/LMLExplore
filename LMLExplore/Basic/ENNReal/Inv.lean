@@ -35,8 +35,7 @@ public import Mathlib.Basic.ENNReal.Inv
   in the paper project `RemyDegenne/Larsson2025Numeraire` at commit
   `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
 * `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
-  intervals `Ici (u n)` for an antitone sequence `u`, constant when the set is an interval
-  `Ici a`, and `a + (n + 1)⁻¹` when it is an interval `Ioi a`.
+  intervals `Ici (u n)` for an antitone sequence `u`.
 -/
 
 public section

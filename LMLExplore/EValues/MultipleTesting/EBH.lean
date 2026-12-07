@@ -118,6 +118,8 @@ class, is covered by these bounds directly.
 * `ProbabilityTheory.fdp_eBH_eq`, `ProbabilityTheory.lintegral_fdp_eBH_eq`: for a level
   `α ≠ ∞`, the false discovery proportion and the false discovery rate of e-BH through its
   threshold [WR22, (35); proof of Theorem 3].
+* `ProbabilityTheory.lintegral_fdp_eBH_top_le`: at the level `∞`, the false discovery rate of e-BH
+  is at most the sum over `N` of the probabilities that the statistics are nonzero.
 * `ProbabilityTheory.IsCompoundEVar.lintegral_fdp_map_eBH_subtype_le`,
   `ProbabilityTheory.lintegral_fdp_map_eBH_subtype_le_of_isEVar`: false discovery rate control by
   post-selection e-BH with compound e-variables and with e-variables [WR22, §5.1].
@@ -742,6 +744,35 @@ theorem lintegral_fdp_eBH_eq {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P)
   simp_rw [fdp_eBH_eq hα]
   rw [lintegral_const_mul'' _ (Finset.aemeasurable_fun_sum _ fun k _ ↦ hterm k),
     lintegral_finsetSum' _ fun k _ ↦ hterm k]
+
+/-- **The false discovery rate of e-BH at the level `∞`**: for statistics `E k`, almost
+everywhere measurable for a measure `P`, the false discovery rate of e-BH at the level `∞`, for a
+set `N` of hypotheses, is at most the sum over `N` of the probabilities that the statistics are
+nonzero. -/
+theorem lintegral_fdp_eBH_top_le {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k) P)
+    (N : Finset ι) :
+    ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P ≤ ∑ k ∈ N, P {ω | E k ω ≠ 0} := by
+  have hmeas (k : ι) : NullMeasurableSet {ω | E k ω ≠ 0} P :=
+    (hE k).nullMeasurable (measurableSet_singleton 0).compl
+  calc ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P
+      ≤ ∫⁻ ω, ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω ∂P := lintegral_mono fun ω ↦ by
+        -- Each rejected hypothesis has a nonzero statistic, and `fdp N R ≤ #(R ∩ N)`.
+        have hsub : eBH (E · ω) ⊤ ∩ N ⊆ {k ∈ N | E k ω ≠ 0} := fun k hk ↦ by
+          obtain ⟨hkR, hkN⟩ := mem_inter.1 hk
+          refine mem_filter.2 ⟨hkN, fun h0 ↦ ?_⟩
+          have := mem_eBH_iff_le_mul_card.1 hkR
+          rw [h0, mul_zero, nonpos_iff_eq_zero, Nat.cast_eq_zero] at this
+          exact (Fintype.card_pos_iff.2 ⟨k⟩).ne' this
+        calc fdp N (eBH (E · ω) ⊤) ≤ #(eBH (E · ω) ⊤ ∩ N) := by
+              rw [fdp_def]
+              exact ENNReal.div_le_of_le_mul (le_mul_of_one_le_right' (le_max_right _ _))
+          _ ≤ #{k ∈ N | E k ω ≠ 0} := Nat.cast_le.2 (card_le_card hsub)
+          _ = ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω := by
+              simp [card_filter, Set.indicator_apply]
+    _ = ∑ k ∈ N, P {ω | E k ω ≠ 0} := by
+        rw [lintegral_finsetSum' _ fun k _ ↦
+          AEMeasurable.indicator₀ (f := 1) aemeasurable_one (hmeas k)]
+        exact Finset.sum_congr rfl fun k _ ↦ lintegral_indicator_one₀ (hmeas k)
 
 /-- **False discovery rate control by post-selection e-BH with compound e-variables**: for any
 selection `S ω` of hypotheses, e-BH run on the compound e-variables of the hypotheses of `S ω`
