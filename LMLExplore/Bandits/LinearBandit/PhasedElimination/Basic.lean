@@ -396,14 +396,14 @@ lemma tendsto_width_atTop : Filter.Tendsto width Filter.atTop (nhds 0) := by
   exact (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)).comp
     (Filter.tendsto_add_atTop_nat 1)
 
-/-- The **sample scale** `c_ℓ = 2 σ² d log (k (ℓ + 1) (ℓ + 2) / δ) / ε_ℓ²` of phase `ℓ`, in a
-space of dimension `d` with `k` arms: the allocation of phase `ℓ` pulls each arm of the support of
-the design `w` at least `c_ℓ w(a)` times. -/
-noncomputable def scale (d k : ℕ) (σ2 : ℝ≥0) (δ : ℝ) (ℓ : ℕ) : ℝ :=
+/-- The **sample scale** `c_ℓ = 2 σ² d log (k (ℓ + 1) (ℓ + 2) / δ) / ε_ℓ²` of phase `ℓ`, for a
+real factor `d` (the dimension of the space for phased elimination) and `k` arms: the allocation
+of phase `ℓ` pulls each arm of the support of the design `w` at least `c_ℓ w(a)` times. -/
+noncomputable def scale (d : ℝ) (k : ℕ) (σ2 : ℝ≥0) (δ : ℝ) (ℓ : ℕ) : ℝ :=
   2 * σ2 * d * log (k * ((ℓ + 1) * (ℓ + 2)) / δ) / width ℓ ^ 2
 
 omit [Fintype α] in
-lemma scale_def (d k : ℕ) (σ2 : ℝ≥0) (δ : ℝ) (ℓ : ℕ) :
+lemma scale_def (d : ℝ) (k : ℕ) (σ2 : ℝ≥0) (δ : ℝ) (ℓ : ℕ) :
     scale d k σ2 δ ℓ = 2 * σ2 * d * log (k * ((ℓ + 1) * (ℓ + 2)) / δ) / width ℓ ^ 2 :=
   (rfl)
 

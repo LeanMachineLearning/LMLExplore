@@ -26,13 +26,13 @@ answers, `S_0` being all the answers, and the tolerance `ε_r = 2⁻¹ ^ (r + 1)
 `ρ(S_r) = max_{i, j ∈ S_r} ‖z i - z j‖²_{V⁺}` for its design operator `V` (`RAGE.xyValue`), and
 plays each arm `a` of its support `⌈c_r w(a)⌉` times, where
 `c_r = 2 σ² ρ(S_r) log (K (r + 1) (r + 2) / δ) / ε_r²` and `K` is the number of answers
-(`RAGE.scale`, `RAGE.pulls`). It then computes the least-squares estimate `θ̂_r` of `θ` from the
-observations of the phase only (`RAGE.estimate`) and keeps the answers `i ∈ S_r` with
-`⟪z j - z i, θ̂_r⟫ < ε_r` for every `j ∈ S_r` (`RAGE.elim`). It stops when at most one answer is
-active, and outputs it. The design `w S` is a parameter: an XY-optimal design minimizes `ρ(S)`,
-which governs the sample complexity [FJJR19], while the correctness below holds for every design
-whose XY-value is finite, that is, whose design operator has the differences of the active
-answers in its range.
+(`Bandits.PhasedElimination.scale`, `RAGE.pulls`). It then computes the least-squares estimate
+`θ̂_r` of `θ` from the observations of the phase only (`RAGE.estimate`) and keeps the answers
+`i ∈ S_r` with `⟪z j - z i, θ̂_r⟫ < ε_r` for every `j ∈ S_r` (`RAGE.elim`). It stops when at most
+one answer is active, and outputs it. The design `w S` is a parameter: an XY-optimal design
+minimizes `ρ(S)`, which governs the sample complexity [FJJR19], while the correctness below holds
+for every design whose XY-value is finite, that is, whose design operator has the differences of
+the active answers in its range (`RAGE.xyValue_ne_top_iff`).
 
 **Correctness** (the correctness part of [FJJR19, Theorem 2]). Since the pulls of a phase are
 fixed when it starts, the observations of a phase are independent given the past, and the
@@ -56,8 +56,7 @@ In the namespace `LMLExplore.Identification.RAGE`:
 * `xyValue φ z w S`: the XY-value `max_{i, j ∈ S} ‖z i - z j‖²_{V(w)⁺}` of a design `w`, in
   `ℝ≥0∞`, the G-value (`LMLExplore.gValue`) of the image design on the differences of the answers
   of `S`.
-* `scale`, `pulls`, `feature`: the sample scale `c_r` of a phase, its list of pulls and the
-  features of its rounds.
+* `pulls`, `feature`: the list of pulls of a phase and the features of its rounds.
 * `estimate r S y`: the least-squares estimate of phase `r` with active set `S` from the
   observations `y` of its rounds.
 * `elim`: the elimination maps of RAGE.
@@ -70,6 +69,9 @@ In the namespace `LMLExplore.Identification`:
 
 ## Main statements
 
+* `RAGE.xyValue_le_ofReal_iff`, `RAGE.xyValue_ne_top_iff`: the XY-value is at most `c ≥ 0` iff
+  the differences of the answers lie in the range of the design operator with weighted norms at
+  most `c`, and it is finite iff they lie in that range.
 * `RAGE.mem_activeSet_succ_iff`: the answers kept at the end of phase `r`.
 * `RAGE.mem_activeSet_succ_of_forall_inner_sub_lt`,
   `RAGE.inner_sub_lt_two_mul_width_of_mem_activeSet_succ`: if the estimates of phase `r` in the
@@ -119,8 +121,8 @@ public section
 
 open MeasureTheory ProbabilityTheory Learning Finset Real Convexity Filter Topology
 open LMLExplore.Bandits (histReward measurable_histReward histReward_history)
-open LMLExplore.Bandits.PhasedElimination (width width_pos tendsto_width_atTop allocation schedule
-  mem_span_schedule_of_mem_range inner_moorePenroseInverse_designOp_schedule_le)
+open LMLExplore.Bandits.PhasedElimination (width width_pos tendsto_width_atTop scale scale_def
+  allocation schedule mem_span_schedule_of_mem_range inner_moorePenroseInverse_designOp_schedule_le)
 open scoped ENNReal NNReal InnerProductSpace
 
 namespace LMLExplore.Identification
@@ -146,41 +148,60 @@ lemma xyValue_def (w : StdSimplex ℝ α) (S : Finset ι) :
 
 variable {φ z}
 
+/-- The XY-value of a design is at most `c ≥ 0` iff the difference of every two answers of `S`
+lies in the range of the design operator with weighted norm at most `c`. -/
+lemma xyValue_le_ofReal_iff {w : StdSimplex ℝ α} {S : Finset ι} {c : ℝ} (hc : 0 ≤ c) :
+    xyValue φ z w S ≤ ENNReal.ofReal c ↔ ∀ i ∈ S, ∀ j ∈ S,
+      z i - z j ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E) ∧
+        ⟪z i - z j, (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse (z i - z j)⟫_ℝ ≤
+          c := by
+  simp only [xyValue_def, gValue_le_ofReal_iff hc, Set.forall_mem_image, coe_product,
+    Set.mem_prod, mem_coe, Prod.forall, and_imp]
+  exact ⟨fun h i hi j hj ↦ h i j hi hj, fun h i j hi hj ↦ h i hi j hj⟩
+
+/-- The XY-value of a design is finite iff the difference of every two answers of `S` lies in the
+range of the design operator. -/
+lemma xyValue_ne_top_iff {w : StdSimplex ℝ α} {S : Finset ι} :
+    xyValue φ z w S ≠ ∞ ↔ ∀ i ∈ S, ∀ j ∈ S,
+      z i - z j ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E) := by
+  refine ⟨fun h i hi j hj ↦ mem_range_designOperator_of_gValue_ne_top h
+    ⟨(i, j), mem_coe.2 (mem_product.2 ⟨hi, hj⟩), rfl⟩, fun h ↦ ?_⟩
+  -- the XY-value is at most the sum of the weighted norms of the differences
+  set q : ι × ι → ℝ := fun p ↦ |⟪z p.1 - z p.2,
+    (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse (z p.1 - z p.2)⟫_ℝ|
+  have hle : xyValue φ z w S ≤ ENNReal.ofReal (∑ p ∈ S ×ˢ S, q p) :=
+    (xyValue_le_ofReal_iff (sum_nonneg fun _ _ ↦ abs_nonneg _)).2 fun i hi j hj ↦
+      ⟨h i hi j hj, (le_abs_self _).trans
+        (single_le_sum (f := q) (a := (i, j)) (fun _ _ ↦ abs_nonneg _)
+          (mem_product.2 ⟨hi, hj⟩))⟩
+  exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top hle
+
 /-- For a design of finite XY-value on `S`, the difference of two answers of `S` lies in the range
 of the design operator, and its weighted norm is at most the XY-value. -/
 lemma mem_range_and_inner_le_toReal_xyValue {w : StdSimplex ℝ α} {S : Finset ι}
     (hw : xyValue φ z w S ≠ ∞) {i j : ι} (hi : i ∈ S) (hj : j ∈ S) :
     z i - z j ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E) ∧
       ⟪z i - z j, (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse (z i - z j)⟫_ℝ ≤
-        (xyValue φ z w S).toReal := by
-  have h := (gValue_le_ofReal_iff ENNReal.toReal_nonneg).1
-    (ENNReal.ofReal_toReal hw).ge (z i - z j) ⟨(i, j), mem_coe.2 (mem_product.2 ⟨hi, hj⟩), rfl⟩
-  exact h
+        (xyValue φ z w S).toReal :=
+  (xyValue_le_ofReal_iff ENNReal.toReal_nonneg).1 (ENNReal.ofReal_toReal hw).ge i hi j hj
 
 /-! ### The phases of RAGE -/
 
 variable (φ z) [Fintype ι] (w : Finset ι → StdSimplex ℝ α) (σ2 : ℝ≥0) (δ : ℝ)
 
-/-- The **sample scale** of phase `r` of RAGE with active set `S`:
-`c_r = 2 σ² ρ(S) log (K (r + 1) (r + 2) / δ) / ε_r²`, where `ρ(S)` is the XY-value of the design
-`w S`, `K` the number of answers and `ε_r = 2⁻¹ ^ (r + 1)` the tolerance of the phase. -/
-noncomputable def scale (r : ℕ) (S : Finset ι) : ℝ :=
-  2 * σ2 * (xyValue φ z (w S) S).toReal *
-    log (Fintype.card ι * ((r + 1) * (r + 2)) / δ) / width r ^ 2
-
-lemma scale_def (r : ℕ) (S : Finset ι) : scale φ z w σ2 δ r S =
-    2 * σ2 * (xyValue φ z (w S) S).toReal *
-      log (Fintype.card ι * ((r + 1) * (r + 2)) / δ) / width r ^ 2 := (rfl)
-
 variable [Fintype α]
 
 /-- The **pulls of phase `r`** of RAGE with active set `S`: the arms of the support of the design
-`w S`, each arm `a` repeated `⌈c_r w(a)⌉` times, and at least once. -/
+`w S`, each arm `a` repeated `⌈c_r w(a)⌉` times, and at least once, for the sample scale
+`c_r = 2 σ² ρ(S) log (K (r + 1) (r + 2) / δ) / ε_r²` (`Bandits.PhasedElimination.scale`), where
+`ρ(S)` is the XY-value of the design `w S`, `K` the number of answers and `ε_r = 2⁻¹ ^ (r + 1)` the
+tolerance of the phase. -/
 noncomputable def pulls (r : ℕ) (S : Finset ι) : List α :=
-  schedule (allocation (scale φ z w σ2 δ r S) (w S))
+  schedule (allocation (scale (xyValue φ z (w S) S).toReal (Fintype.card ι) σ2 δ r) (w S))
 
-lemma pulls_def (r : ℕ) (S : Finset ι) :
-    pulls φ z w σ2 δ r S = schedule (allocation (scale φ z w σ2 δ r S) (w S)) := (rfl)
+lemma pulls_def (r : ℕ) (S : Finset ι) : pulls φ z w σ2 δ r S =
+    schedule (allocation (scale (xyValue φ z (w S) S).toReal (Fintype.card ι) σ2 δ r) (w S)) :=
+  (rfl)
 
 variable [Nonempty α]
 
@@ -285,12 +306,13 @@ lemma two_mul_inner_moorePenroseInverse_mul_log_le_width_sq (hw : xyValue φ z (
     simpa only [RCLike.re_to_real] using
       (isPositive_designOperator _).toLinearMap.re_inner_moorePenroseInverse_apply_pos hvr hv0
   have hσ : (0 : ℝ) < σ2 := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hσ2)
-  have hc : 0 < scale φ z w σ2 δ r S := by
+  have hc : 0 < scale (xyValue φ z (w S) S).toReal (Fintype.card ι) σ2 δ r := by
     rw [scale_def]
     positivity
   -- along the pulls, `‖z j - z i‖²_{V⁺} ≤ ρ(S) / c_r`, and `c_r` is chosen so that
   -- `2 σ² (ρ(S) / c_r) log (K (r + 1) (r + 2) / δ) = ε_r²`
-  calc _ ≤ 2 * σ2 * ((xyValue φ z (w S) S).toReal / scale φ z w σ2 δ r S) *
+  calc _ ≤ 2 * σ2 * ((xyValue φ z (w S) S).toReal /
+          scale (xyValue φ z (w S) S).toReal (Fintype.card ι) σ2 δ r) *
         log (Fintype.card ι * ((r + 1) * (r + 2)) / δ) := by
         gcongr
         exact (inner_moorePenroseInverse_designOp_schedule_le hc (w S) (Classical.arbitrary α)
@@ -339,43 +361,17 @@ theorem measureReal_width_le_inner_estimate_sub_le [MeasurableSpace α] {ν : Ke
     rw [one_div_div]
     exact (Real.sqrt_le_sqrt (two_mul_inner_moorePenroseInverse_mul_log_le_width_sq hw hi
       hj)).trans_eq (Real.sqrt_sq (width_pos r).le)
-  -- Step 2: the noises of the observations are independent and σ²-sub-Gaussian
-  set η : ℕ → (Fin L → ℝ) → ℝ := fun s y ↦ if hs : s < L then y ⟨s, hs⟩ - ⟪θ, x s⟫_ℝ else 0
-  have h_indep : iIndepFun (fun s : Fin L ↦ η s)
-      (Measure.pi fun k : Fin L ↦ ν (pulls φ z w σ2 δ r S)[k]) := by
-    have heq : (fun s : Fin L ↦ η s) =
-        fun s y ↦ (fun (s : Fin L) (u : ℝ) ↦ u - ⟪θ, x s⟫_ℝ) s (y s) := by
-      funext s y
-      simp [η, s.isLt]
-    rw [heq]
-    exact iIndepFun_pi (X := fun (s : Fin L) (u : ℝ) ↦ u - ⟪θ, x s⟫_ℝ)
-      (μ := fun k : Fin L ↦ ν (pulls φ z w σ2 δ r S)[k]) fun _ ↦ by fun_prop
-  have h_subG (s : ℕ) (hs : s < L) : HasSubgaussianMGF (η s) σ2
-      (Measure.pi fun k : Fin L ↦ ν (pulls φ z w σ2 δ r S)[k]) := by
-    have hx : x s = φ (pulls φ z w σ2 δ r S)[s] := by
-      simp only [x, feature_def, List.getD_eq_getElem _ _ hs]
-    have h := hν (pulls φ z w σ2 δ r S)[s]
-    have hmap : (Measure.pi fun k : Fin L ↦ ν (pulls φ z w σ2 δ r S)[k]).map
-        (fun y ↦ y ⟨s, hs⟩) = ν (pulls φ z w σ2 δ r S)[s] :=
-      (measurePreserving_eval _ (⟨s, hs⟩ : Fin L)).map_eq
-    rw [← hx, ← hmap] at h
-    have heq : η s = (fun u ↦ u - ⟪x s, θ⟫_ℝ) ∘ fun y ↦ y ⟨s, hs⟩ := by
-      funext y
-      simp [η, hs, real_inner_comm]
-    rw [heq]
-    exact h.of_map (measurable_pi_apply _).aemeasurable
-  -- Step 3: the estimate is the least-squares estimate of the linear model with these noises
-  have hest (y : Fin L → ℝ) : estimate φ z w σ2 δ r S (fun s ↦ if hs : s < L then y ⟨s, hs⟩ else 0)
-      = leastSquaresEstimate 0 x (fun s ↦ ⟪θ, x s⟫_ℝ + η s y) L := by
-    rw [estimate_def]
-    refine leastSquaresEstimate_congr (fun _ _ ↦ rfl) fun s hs ↦ ?_
-    simp [η, L, hs]
+  -- Step 2: the confidence bound of least squares for the independent observations of the phase
   refine le_trans (measureReal_mono fun y hy ↦ ?_)
-    (measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le h_indep h_subG hσ2 θ hspan hv0
-      (div_pos hδ hK))
-  rw [Set.mem_ofPred_eq] at hy ⊢
-  rw [← hest]
-  exact hthr.trans hy
+    (measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le_pi (μ := fun k : Fin L ↦
+      ν (pulls φ z w σ2 δ r S)[k]) (x := x) (fun s ↦ ?_) hσ2 hspan hv0 (div_pos hδ hK))
+  · rw [Set.mem_ofPred_eq] at hy ⊢
+    rw [estimate_def] at hy
+    exact hthr.trans hy
+  · have hx : x s = φ (pulls φ z w σ2 δ r S)[s] := by
+      simp only [x, feature_def, List.getD_eq_getElem _ _ s.isLt, Fin.getElem_fin]
+    rw [hx]
+    exact hν _
 
 /-! ### The elimination argument along a trajectory -/
 
@@ -732,14 +728,11 @@ theorem measureReal_histOutputMeasure_rage_notMem_or_le {ν : Kernel α ℝ} [Is
   simp only [Set.mem_ofPred_eq, not_exists, not_and, not_le] at h_good
   obtain ⟨h_single, h_act⟩ := activeSet_eq_singleton_and_mem_activeSet hR
     fun r hr hir j hj ↦ h_good r (Nat.lt_succ_of_le hr) hir j hj
-  rcases hω with h_never | ⟨n, h_stop, h_wrong⟩
-  · have h_card : ∃ r, #(activeSet univ (pulls φ z w σ2 δ) (elim φ z w σ2 δ)
-        (fun m ↦ sigmaHistory IT.obs IT.action IT.feedback m ω) r) ≤ 1 :=
-      ⟨R + 1, by rw [h_single _ le_rfl, card_singleton]⟩
-    exact h_never _ ((stopRule_congr fun m hm ↦ truncHist_mk_history_of_le hm ω).2
-      (stopRule_phaseStart_finalPhase h_card))
-  · exact h_wrong (out_activeSet_finalPhase_truncHist_eq (out := fun S ↦ roundRobinOn S 0)
-      (fun _ hS ↦ roundRobinOn_mem hS 0) h_stop h_act)
+  obtain ⟨⟨t, h_stop⟩, h_out⟩ := exists_stopRule_and_out_activeSet_finalPhase_truncHist_eq
+    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0)
+    ⟨R + 1, by rw [h_single _ le_rfl, card_singleton]⟩ h_act
+  rcases hω with h_never | ⟨n, h_stop', h_wrong⟩
+  exacts [h_never t h_stop, h_wrong (h_out n h_stop')]
 
 /-- **RAGE is `δ`-correct** for transductive best-answer identification (the correctness part of
 [FJJR19, Theorem 2]). Let

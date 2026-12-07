@@ -29,6 +29,9 @@ span the space: the directions `v` outside the span of the design are not estima
 * `LMLExplore.hasSubgaussianMGF_inner_leastSquaresEstimate_sub`: `⟪v, θ̂_t - θ⟫` is
   sub-Gaussian with variance proxy `σ² ‖v‖²_{V_t⁺}`.
 * `LMLExplore.measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le`: [LS, (20.2)].
+* `LMLExplore.measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le_pi`: the same bound for
+  independent observations `y s`, `s < t`, of σ²-sub-Gaussian laws `μ s` around `⟪x s, θ⟫`, under
+  the product measure `Measure.pi μ`.
 
 ## References
 
@@ -102,5 +105,42 @@ theorem measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le
     simpa using (div_le_one hδ).1 ((log_nonpos_iff (by positivity)).1 hlog)
   · rw [sq_sqrt (by positivity), show -(2 * σ2 * w * log (1 / δ)) / (2 * (w * σ2)) =
       -log (1 / δ) by field_simp, exp_neg, exp_log (by positivity), one_div, inv_inv]
+
+/-- **Fixed-design confidence bound of least squares for independent observations** [LS, (20.2)].
+Let the observations `y s`, `s < t`, be independent with laws `μ s`, under the product measure
+`Measure.pi μ`, each σ²-sub-Gaussian around `⟪x s, θ⟫`, with `σ² ≠ 0`. For every nonzero `v` in the
+span of the design and `δ > 0`, the unregularized least-squares estimate from these observations
+satisfies `P(√(2 σ² ‖v‖²_{V_t⁺} log (1 / δ)) ≤ ⟪v, θ̂_t - θ⟫) ≤ δ`, where `V_t = designOp 0 x t`
+and `‖v‖²_{V_t⁺} = ⟪v, V_t⁺ v⟫`. -/
+theorem measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le_pi {μ : Fin t → Measure ℝ}
+    [∀ s, IsProbabilityMeasure (μ s)] {θ : E}
+    (hμ : ∀ s : Fin t, HasSubgaussianMGF (fun y ↦ y - ⟪x s, θ⟫_ℝ) σ2 (μ s)) (hσ2 : σ2 ≠ 0) {v : E}
+    (hv : v ∈ Submodule.span ℝ (x '' Set.Iio t)) (hv0 : v ≠ 0) {δ : ℝ} (hδ : 0 < δ) :
+    (Measure.pi μ).real {y | √(2 * σ2 * ⟪v, (designOp 0 x t : E →ₗ[ℝ] E).moorePenroseInverse v⟫_ℝ *
+        log (1 / δ)) ≤ ⟪v, leastSquaresEstimate 0 x
+          (fun s ↦ if hs : s < t then y ⟨s, hs⟩ else 0) t - θ⟫_ℝ} ≤ δ := by
+  -- Step 1: the noises `y s - ⟪θ, x s⟫` are independent and σ²-sub-Gaussian
+  set η : ℕ → (Fin t → ℝ) → ℝ := fun s y ↦ if hs : s < t then y ⟨s, hs⟩ - ⟪θ, x s⟫_ℝ else 0
+  have h_indep : iIndepFun (fun s : Fin t ↦ η s) (Measure.pi μ) := by
+    have heq : (fun s : Fin t ↦ η s) =
+        fun s y ↦ (fun (s : Fin t) (u : ℝ) ↦ u - ⟪θ, x s⟫_ℝ) s (y s) := by
+      funext s y
+      simp [η, s.isLt]
+    rw [heq]
+    exact iIndepFun_pi (X := fun (s : Fin t) (u : ℝ) ↦ u - ⟪θ, x s⟫_ℝ) fun _ ↦ by fun_prop
+  have h_subG (s : ℕ) (hs : s < t) : HasSubgaussianMGF (η s) σ2 (Measure.pi μ) := by
+    have h := hμ ⟨s, hs⟩
+    rw [← (measurePreserving_eval μ ⟨s, hs⟩).map_eq] at h
+    have heq : η s = (fun u ↦ u - ⟪x s, θ⟫_ℝ) ∘ fun y ↦ y ⟨s, hs⟩ := by
+      funext y
+      simp [η, hs, real_inner_comm]
+    rw [heq]
+    exact h.of_map (measurable_pi_apply _).aemeasurable
+  -- Step 2: the estimate is the least-squares estimate of the linear model with these noises
+  refine le_trans (measureReal_mono fun y hy ↦ ?_)
+    (measureReal_sqrt_le_inner_leastSquaresEstimate_sub_le h_indep h_subG hσ2 θ hv hv0 hδ)
+  rw [Set.mem_ofPred_eq] at hy ⊢
+  rwa [leastSquaresEstimate_congr (fun _ _ ↦ rfl) fun s hs ↦ (by simp [η, hs] :
+    (if hs : s < t then y ⟨s, hs⟩ else 0) = ⟪θ, x s⟫_ℝ + η s y)] at hy
 
 end LMLExplore
