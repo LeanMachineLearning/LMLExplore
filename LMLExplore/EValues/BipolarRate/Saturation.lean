@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
+public import Mathlib.Probability.ConditionalProbability
+public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.CountableSample
@@ -15,6 +17,7 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
@@ -48,6 +51,13 @@ largest e-power under a probability measure vanishes exactly on the effective nu
 (`maxEPower_eq_zero_iff_mem_effectiveSet`): this is the case of one alternative of
 [RR26, Theorem 3.14], written with the saturation.
 
+A probability measure `Q` is in the saturation of its conditional laws `Q[|F i]` given
+pairwise independent events `F i`, for `i` in an infinite type, whose probabilities are bounded
+away from `0`, as in the proof of [Ram26, Example 4.21]: the products `E i` of `n` copies of the
+events `F i` are pairwise independent under `Q ^ n`, so that
+the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
+(`ProbabilityTheory.tendsto_cond_apply_of_pairwise`), and these are the products `Q[|F i] ^ n`.
+
 ## Main definitions
 
 * `ProbabilityTheory.iidSaturation S₁`: the i.i.d. saturation of the null `S₁`.
@@ -60,6 +70,9 @@ largest e-power under a probability measure vanishes exactly on the effective nu
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
   singletons, the saturation of a null of measures of mass at most one contains its pointwise
   closure [DS26, Theorem 4.14].
+* `ProbabilityTheory.mem_iidSaturation_range_cond`: a probability measure is in the saturation of
+  its conditional laws given pairwise independent events of probabilities bounded away from `0`
+  (generalizing the proof of [Ram26, Example 4.21]).
 * `ProbabilityTheory.withDensity_prod_rpow_mem_iidSaturation`: the saturation is closed under
   geometric mixtures.
 * `ProbabilityTheory.klIntegral_withDensity_prod_rpow`: `klIntegral Q` is affine along geometric
@@ -83,13 +96,18 @@ The statements and proofs are adapted from `EValuesResearch/Results/PartitionRat
 `EValuesResearch/Results/Saturation.lean`, `EValuesResearch/Results/SaturationAux.lean` and
 `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`, which formalize [EVR26, Note 43, Proposition 1], rewritten on the
-API of LMLExplore.
+API of LMLExplore. `ProbabilityTheory.mem_iidSaturation_range_cond` is adapted from the proof of
+`bipolarRate_lawQ_eq_zero` in `Ramdas2026Complete/Ram2026/Example4_21.lean` at commit `9770e47` of
+`RemyDegenne/Ramdas2026Complete` (Apache 2.0), stated there for the laws of [Ram26, Example 4.21]
+only.
 
 ## References
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, Proposition 1.
@@ -155,6 +173,34 @@ theorem pointwiseClosure_subset_iidSaturation [Countable 𝓧] [MeasurableSingle
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) : pointwiseClosure S₁ ⊆ iidSaturation S₁ :=
   fun _ hR ↦ mem_iidSaturation_iff.2 ⟨isFiniteMeasure_of_mem_pointwiseClosure hS₁
     ENNReal.one_ne_top hR, fun _ _ ↦ pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure hS₁ hR⟩
+
+/-- **Conditioning on pairwise independent events leaves the law in the i.i.d. saturation**.
+Let `Q` be a probability measure and `F i`, for `i` in an infinite type, measurable events that
+are pairwise independent under `Q`, with `Q (F i) ≥ c` for some `c ≠ 0` and all but finitely many
+`i`. Then `Q` is in the i.i.d. saturation of the conditional laws `Q[|F i]`. This generalizes the
+setwise limit in the proof of [Ram26, Example 4.21]. -/
+theorem mem_iidSaturation_range_cond {ι : Type*} [Infinite ι] (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] {F : ι → Set 𝓧} (hF : ∀ i, MeasurableSet (F i))
+    (hindep : Pairwise fun i j ↦ IndepSet (F i) (F j) Q) {c : ℝ≥0∞} (hc : c ≠ 0)
+    (hcF : ∀ᶠ i in cofinite, c ≤ Q (F i)) :
+    Q ∈ iidSaturation (range fun i ↦ Q[|F i]) := by
+  refine ⟨inferInstance, fun n _ ↦ ?_⟩
+  set μ := Measure.pi fun _ : Fin n ↦ Q
+  -- Step 1: the `n`-fold products `E i` of the events `F i` are pairwise independent under `μ`
+  set E : ι → Set (Fin n → 𝓧) := fun i ↦ univ.pi fun _ ↦ F i
+  have hE (i : ι) : MeasurableSet (E i) := .univ_pi fun _ ↦ hF i
+  have hμE (i : ι) : μ (E i) = Q (F i) ^ n := by simp [μ, E, Measure.pi_pi]
+  have hindepE : Pairwise fun i j ↦ IndepSet (E i) (E j) μ := fun i j hij ↦ by
+    refine (indepSet_iff_measure_inter_eq_mul (hE i) (hE j) μ).2 ?_
+    simp only [hμE, μ, E, ← pi_inter_distrib, Measure.pi_pi, (hindep hij).measure_inter_eq_mul,
+      Finset.prod_const, Finset.card_univ, Fintype.card_fin, mul_pow]
+  -- Step 2: the conditional laws `Q[|F i] ^ n = μ[|E i]` converge setwise to `μ`
+  refine mem_effectiveSet_of_tendsto (l := cofinite)
+    (μs := fun i ↦ Measure.pi fun _ : Fin n ↦ Q[|F i])
+    (.of_forall fun i ↦ subset_effectiveSet (pi_mem_sampleNull (mem_range_self i))) fun A hA ↦ ?_
+  simp_rw [Measure.pi_cond fun _ ↦ measure_ne_top Q _]
+  exact tendsto_cond_apply_of_pairwise hE hindepE hA (pow_ne_zero n hc)
+    (hcF.mono fun i hi ↦ by rw [hμE]; exact pow_le_pow_left' hi n)
 
 /-! ### Geometric mixtures -/
 

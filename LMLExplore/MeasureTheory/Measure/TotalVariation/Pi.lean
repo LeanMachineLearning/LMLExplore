@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 
 import LMLExplore.Basic.ENNReal.BigOperators
@@ -33,6 +34,15 @@ total variation converge to the `n`-fold product of `ν`.
 * `MeasureTheory.etvDist_pi_const_le_card_mul`: the distance between the `ι`-fold products of two
   probability measures is at most `Fintype.card ι` times the distance between them.
 * `MeasureTheory.tvDist_pi_le_sum`: the real-valued form of `MeasureTheory.etvDist_pi_le_sum`.
+* `MeasureTheory.norm_integral_pi_sub_integral_pi_le`: the means of a function bounded in norm by
+  `C` under two products of probability measures differ by at most `C` times the sum of the
+  distances between the factors.
+* `MeasureTheory.abs_integral_pi_div_sub_integral_pi_div_le`: the means of a function of `m`
+  coordinates bounded by `C` under the `m`-fold products of two probability measures, divided by
+  `m`, differ by at most `C` times the distance between the measures.
+* `MeasureTheory.lt_integral_pi_div_of_lt_of_etvDist_lt`: a function of `m` coordinates whose
+  normalized mean under `μ ^ m` exceeds `r'` has normalized mean above `r` under `ν ^ m` for every
+  `ν` near `μ` in total variation, through a third measure, at a distance fixed by `r' - r`.
 
 ## Implementation notes
 
@@ -103,5 +113,64 @@ theorem tvDist_pi_le_sum (μ ν : ∀ i, Measure (X i)) [∀ i, IsProbabilityMea
   rw [← ENNReal.toReal_sum fun i _ ↦ etvDist_ne_top (μ i) (ν i)]
   exact ENNReal.toReal_mono (ENNReal.sum_ne_top.2 fun i _ ↦ etvDist_ne_top (μ i) (ν i))
     (etvDist_pi_le_sum μ ν)
+
+/-- **Means under products of probability measures are Lipschitz in the factors.** For a function
+`f` bounded in norm by `C`, the means of `f` under the products `Measure.pi μ` and `Measure.pi ν`
+of probability measures differ by at most `C * ∑ i, tvDist (μ i) (ν i)`. -/
+theorem norm_integral_pi_sub_integral_pi_le {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (μ ν : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    [∀ i, IsProbabilityMeasure (ν i)] {f : (∀ i, X i) → E}
+    (hfμ : AEStronglyMeasurable f (Measure.pi μ)) (hfν : AEStronglyMeasurable f (Measure.pi ν))
+    {C : ℝ} (hC : ∀ x, ‖f x‖ ≤ C) :
+    ‖∫ x, f x ∂Measure.pi μ - ∫ x, f x ∂Measure.pi ν‖ ≤ C * ∑ i, tvDist (μ i) (ν i) := by
+  obtain ⟨x⟩ := nonempty_of_isProbabilityMeasure (Measure.pi μ)
+  exact (norm_integral_sub_integral_le_mul_tvDist hfμ hfν (ae_of_all _ hC)
+    (ae_of_all _ hC)).trans
+    (mul_le_mul_of_nonneg_left (tvDist_pi_le_sum μ ν) ((norm_nonneg _).trans (hC x)))
+
+/-- **Normalized means under powers are Lipschitz in total variation.** For a real function `f` of
+`m` coordinates bounded in absolute value by `C`, the means of `f` under the `m`-fold products of
+two probability measures `μ` and `ν`, divided by `m`, differ by at most `C * tvDist μ ν`. -/
+theorem abs_integral_pi_div_sub_integral_pi_div_le {Y : Type*} {mY : MeasurableSpace Y}
+    (μ ν : Measure Y) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {m : ℕ}
+    {f : (Fin m → Y) → ℝ} (hfμ : AEStronglyMeasurable f (Measure.pi fun _ ↦ μ))
+    (hfν : AEStronglyMeasurable f (Measure.pi fun _ ↦ ν)) {C : ℝ} (hC : ∀ x, |f x| ≤ C) :
+    |(∫ x, f x ∂Measure.pi fun _ ↦ μ) / m - (∫ x, f x ∂Measure.pi fun _ ↦ ν) / m| ≤
+      C * tvDist μ ν := by
+  have h := norm_integral_pi_sub_integral_pi_le (fun _ : Fin m ↦ μ) (fun _ ↦ ν) hfμ hfν hC
+  rw [Real.norm_eq_abs, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at h
+  rw [← sub_div, abs_div, Nat.abs_cast]
+  rcases (Nat.cast_nonneg (α := ℝ) m).eq_or_lt with h0 | hpos
+  · obtain ⟨x⟩ := nonempty_of_isProbabilityMeasure (Measure.pi fun _ : Fin m ↦ μ)
+    rw [← h0, div_zero]
+    exact mul_nonneg ((abs_nonneg _).trans (hC x)) tvDist_nonneg
+  · rw [div_le_iff₀ hpos]
+    linarith
+
+/-- **Normalized means on a ball in total variation.** Let `f` be a real function of `m`
+coordinates bounded in absolute value by `C`, whose mean under the `m`-fold product of a probability
+measure `μ`, divided by `m`, exceeds `r'`. If `μ` is within `ρ` of a measure `η` in total
+variation, and `C * (ρ + ρ') ≤ r' - r`, then for every probability measure `ν` within `ρ'` of `η`,
+the mean of `f` under the `m`-fold product of `ν`, divided by `m`, exceeds `r`. -/
+theorem lt_integral_pi_div_of_lt_of_etvDist_lt {Y : Type*} {mY : MeasurableSpace Y}
+    {μ ν η : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {m : ℕ}
+    {f : (Fin m → Y) → ℝ} (hfμ : AEStronglyMeasurable f (Measure.pi fun _ ↦ μ))
+    (hfν : AEStronglyMeasurable f (Measure.pi fun _ ↦ ν)) {C : ℝ} (hC : ∀ x, |f x| ≤ C)
+    {r r' ρ ρ' : ℝ} (hμη : etvDist μ η < ENNReal.ofReal ρ) (hνη : etvDist ν η < ENNReal.ofReal ρ')
+    (hr : C * (ρ + ρ') ≤ r' - r) (hμ : r' < (∫ x, f x ∂Measure.pi fun _ ↦ μ) / m) :
+    r < (∫ x, f x ∂Measure.pi fun _ ↦ ν) / m := by
+  obtain ⟨x⟩ := nonempty_of_isProbabilityMeasure (Measure.pi fun _ : Fin m ↦ μ)
+  have hρ : 0 ≤ ρ := ENNReal.ofReal_pos.1 (hμη.trans_le' zero_le) |>.le
+  have hρ' : 0 ≤ ρ' := ENNReal.ofReal_pos.1 (hνη.trans_le' zero_le) |>.le
+  -- the triangle inequality through `η`
+  have hd : etvDist μ ν < ENNReal.ofReal (ρ + ρ') :=
+    calc etvDist μ ν ≤ etvDist μ η + etvDist η ν := etvDist_triangle _ _ _
+    _ < ENNReal.ofReal ρ + ENNReal.ofReal ρ' := by
+      rw [etvDist_comm η]
+      exact ENNReal.add_lt_add hμη hνη
+    _ = ENNReal.ofReal (ρ + ρ') := (ENNReal.ofReal_add hρ hρ').symm
+  have htv : C * tvDist μ ν ≤ C * (ρ + ρ') :=
+    mul_le_mul_of_nonneg_left (ENNReal.toReal_lt_of_lt_ofReal hd).le ((abs_nonneg _).trans (hC x))
+  linarith [(abs_le.1 (abs_integral_pi_div_sub_integral_pi_div_le μ ν hfμ hfν hC)).2]
 
 end MeasureTheory

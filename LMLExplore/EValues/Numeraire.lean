@@ -11,6 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.ConditionalProbability
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
@@ -57,6 +58,12 @@ almost surely positive.
   `R` of the effective null equivalent to `Q` whose likelihood ratio `Q.rnDeriv R` is an
   e-variable is the reverse information projection; for a simple null `{P}` with `P` equivalent
   to `Q`, the reverse information projection is `P`.
+* `ProbabilityTheory.isNumeraire_one_iff_mem_effectiveSet`, `ProbabilityTheory.ripr_eq_self_iff`:
+  **alternatives in the effective null**: for a null of measures of mass at most one, a
+  probability measure `Q` has the numeraire `1`, and is its own reverse information projection,
+  exactly when it is in the effective null. This is how [LRR25] identifies the reverse
+  information projection in its Examples 4.4 and 4.9, where `Q` is in the effective null but not
+  in the null.
 * `ProbabilityTheory.IsNumeraire.ripr_eq_of_ae_eq_rnDeriv`: a numeraire that is `Q`-almost surely
   the likelihood ratio `Q.rnDeriv R` against a measure `R` equivalent to `Q` identifies `R` as the
   reverse information projection.
@@ -136,12 +143,16 @@ almost surely positive.
 `ProbabilityTheory.ripr_withDensity_eq_withDensity_indicator` are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Density.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `d334d008ac24d7de728ed189cf2796bb280f9945`.
+`ProbabilityTheory.isNumeraire_one_iff_mem_effectiveSet` and `ProbabilityTheory.ripr_eq_self_iff`
+are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EffectiveSet.lean` in the
+same paper project at commit `d4a60a9`.
 
 ## References
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 3.3, Theorem 2.6,
-  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2, Theorem 4.7 and §5.
+  Theorem 3.13, Corollary 3.15, Theorem 4.1, Corollary 4.2, Examples 4.4 and 4.9, Theorem 4.7
+  and §5.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Theorems 3.20 and 6.15.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and Lean
@@ -380,6 +391,21 @@ theorem ripr_eq_of_isEVar_rnDeriv [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P 
   have := isFiniteMeasure_of_mem_effectiveSet hS hR
   exact (isNumeraire_of_ae_eq_rnDeriv hS hX hR hQR .rfl).ripr_eq_of_ae_eq_rnDeriv hS .rfl hQR
     hRQ
+
+/-- **Alternatives in the effective null.** For a null `S` of measures of mass at most `1`, the
+constant `1` is the numeraire of `S` under a probability measure `Q` exactly when `Q` is in the
+effective null of `S`. -/
+theorem isNumeraire_one_iff_mem_effectiveSet [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
+    IsNumeraire 1 S Q ↔ Q ∈ effectiveSet S := by
+  simpa using isNumeraire_iff_withDensity_inv_mem_effectiveSet hS (isEVar_one hS) (by simp)
+
+/-- For a null `S` of measures of mass at most `1`, a probability measure `Q` is its own reverse
+information projection exactly when it is in the effective null of `S`. -/
+theorem ripr_eq_self_iff [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
+    ripr Q S = Q ↔ Q ∈ effectiveSet S := by
+  refine ⟨fun h ↦ by rw [← h]; exact ripr_mem_effectiveSet Q hS, fun hQ ↦ ?_⟩
+  rw [((isNumeraire_one_iff_mem_effectiveSet hS).2 hQ).ripr_eq hS]
+  simp
 
 /-- **The dominated criterion** [LRR25, Theorem 4.7]. Let `Q` and the members of a null `S` of
 measures of mass at most one be absolutely continuous with respect to a σ-finite measure `μ`, with
@@ -855,13 +881,9 @@ private theorem eintegral_log_le_eintegral_log_numeraire_add_of_lt_one [IsProbab
   -- `Y` is compared with `Yε`, and `Yε ≤ W Zε`
   have hYY : ∫ᵉ x, ENNReal.log (Y x) ∂μ + (Real.log (1 - ε) : EReal) ≤
       ∫ᵉ x, ENNReal.log (Yε x) ∂μ := by
-    have hc : ∫ᵉ _, (Real.log (1 - ε) : EReal) ∂μ = Real.log (1 - ε) := by simp
-    rw [← hc, ← eintegral_add' (f := fun x ↦ ENNReal.log (Y x))
-      (ENNReal.measurable_log.comp hY.measurable).aemeasurable aemeasurable_const
-      (by rw [hc]; exact EReal.coe_ne_top _) (by rw [hc]; exact EReal.coe_ne_bot _)]
-    refine eintegral_mono fun x ↦ ?_
-    rw [← ENNReal.log_ofReal_of_pos (by linarith), add_comm, ← ENNReal.log_mul_add]
-    exact ENNReal.log_le_log le_self_add
+    rw [← ENNReal.log_ofReal_of_pos (by linarith), ← eintegral_log_const_mul
+      (ENNReal.ofReal_pos.2 (by linarith)).ne' ENNReal.ofReal_ne_top hY.measurable.aemeasurable]
+    exact eintegral_mono fun _ ↦ ENNReal.log_le_log le_self_add
   have hYεW : ∫ᵉ x, ENNReal.log (Yε x) ∂μ ≤
       ∫ᵉ x, ENNReal.log (W x) ∂μ + ∫ᵉ x, ENNReal.log (Zε x) ∂μ := by
     refine (eintegral_mono_ae ?_).trans_eq (eintegral_add (by fun_prop) (by fun_prop)

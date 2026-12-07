@@ -17,6 +17,7 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import LMLExplore.Topology.Order.LeftRightLim
 import LMLExplore.Topology.Semicontinuity.ENNReal
 import Mathlib.Topology.Order.Monotone
+import LMLExplore.Analysis.SumIntegralComparisons
 import TauCeti.Analysis.SpecialFunctions.Pow.Integral
 
 /-!
@@ -34,6 +35,10 @@ than the uniform law on `[0, 1]`.
 
 A calibrator is admissible when no other calibrator dominates it. The admissible calibrators are
 the upper semicontinuous calibrators with `f 0 = ∞` and `∫₀¹ f = 1` [RW, Proposition 2.5].
+
+A calibrator is at most `x ↦ x⁻¹`, and it equals `p⁻¹` at a point `p ∈ (0, ∞)` only if it is the
+calibrator `p⁻¹ 𝟙[0, p]` on `(0, ∞]`, which bets everything on the event that the p-value is at
+most `p` [VW21, Remark 2.3].
 
 ## Main definitions
 
@@ -55,7 +60,13 @@ the upper semicontinuous calibrators with `f 0 = ∞` and `∫₀¹ f = 1` [RW, 
 * `ProbabilityTheory.isPToECalibrator_iff_isEVar_superUniformNull`: the calibrators are the
   antitone e-variables for the super-uniform null `ProbabilityTheory.superUniformNull` that vanish
   on `(1, ∞]`.
+* `ProbabilityTheory.IsPToECalibrator.mul_add_tsub_mul_le_one`: a calibrator has
+  `a f a + (b - a) f b ≤ 1` for all `a, b`.
 * `ProbabilityTheory.IsPToECalibrator.le_inv`: a calibrator is at most `x ↦ x⁻¹`.
+* `ProbabilityTheory.isPToECalibrator_indicator_Iic` and
+  `ProbabilityTheory.IsPToECalibrator.eq_indicator_of_eq_inv`: for `p ≤ 1`, `p⁻¹ 𝟙[0, p]` is a
+  calibrator, and a calibrator equal to `p⁻¹` at some `p ∈ (0, ∞)` is `p⁻¹ 𝟙[0, p]` on `(0, ∞]`
+  [VW21, Remark 2.3].
 * `indicator_Ici_comp_inv`, `MonotoneOn.measurable_indicator_Ici_one`: the restriction of `A` to
   `[1, ∞]`, read through `x = p⁻¹`, is `p ↦ A p⁻¹` on `[0, 1]`, and it is measurable when `A` is
   monotone on `[1, ∞]`; `ProbabilityTheory.isEVar_indicator_Ici_mapNull_inv_iff`: so the former
@@ -83,7 +94,7 @@ the upper semicontinuous calibrators with `f 0 = ∞` and `∫₀¹ f = 1` [RW, 
 * Y. J. Choe and A. Ramdas, *Combining evidence across filtrations*, arXiv:2402.09698v5, to
   appear in J. R. Stat. Soc. Ser. B [CR26]: §2.4.
 * V. Vovk and R. Wang, *E-values: calibration, combination and applications*, Ann. Statist. 49
-  (2021), arXiv:1912.06116v4 [VW21]: Proposition 2.1.
+  (2021), arXiv:1912.06116v4 [VW21]: Proposition 2.1 and Remark 2.3.
 -/
 
 public section
@@ -139,21 +150,86 @@ theorem isPToECalibrator_iff_isEVar :
     ⟨h_anti, h_zero, hE.lintegral_le_one (mem_singleton _)⟩⟩
   exact hf.isEVar_comp (by simp) isExactPVar_ofReal_volume.toIsPVar
 
-/-- A calibrator is at most `x ↦ x⁻¹`: `x f x ≤ ∫₀ˣ f ≤ 1`. -/
+/-- For a calibrator `f` and all `a, b ∈ [0, ∞]`, `a f a + (b - a) f b ≤ 1`. -/
+theorem IsPToECalibrator.mul_add_tsub_mul_le_one (hf : IsPToECalibrator f) (a b : ℝ≥0∞) :
+    a * f a + (b - a) * f b ≤ 1 := by
+  have h_le_one {a b : ℝ≥0∞} (hab : a ≤ b) (hb : b ≤ 1) : a * f a + (b - a) * f b ≤ 1 :=
+    ((hf.antitone.mul_add_tsub_mul_le_setLIntegral hab
+      (ne_top_of_le_ne_top ENNReal.one_ne_top hb)).trans
+      (lintegral_mono_set (Icc_subset_Icc_right
+        (ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hb))))).trans
+      hf.lintegral_le_one
+  have h_mul (a : ℝ≥0∞) : a * f a ≤ 1 := by
+    rcases le_or_gt a 1 with ha | ha
+    · simpa using h_le_one le_rfl ha
+    · simp [hf.eq_zero_of_one_lt a ha]
+  by_cases hab : a ≤ b ∧ b ≤ 1
+  · exact h_le_one hab.1 hab.2
+  -- otherwise the second term vanishes: either `b - a = 0`, or `1 < b` and `f b = 0`
+  have h_zero : (b - a) * f b = 0 := by
+    rcases le_or_gt a b with hab' | hab'
+    · simp [hf.eq_zero_of_one_lt b (not_le.1 fun hb ↦ hab ⟨hab', hb⟩)]
+    · simp [tsub_eq_zero_of_le hab'.le]
+  simpa [h_zero] using h_mul a
+
+/-- A calibrator is at most `x ↦ x⁻¹`. -/
 theorem IsPToECalibrator.le_inv (hf : IsPToECalibrator f) (x : ℝ≥0∞) : f x ≤ x⁻¹ := by
-  rcases lt_or_ge 1 x with hx | hx
-  · simp [hf.eq_zero_of_one_lt x hx]
-  have hx' : x ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hx
-  rw [ENNReal.le_inv_iff_mul_le]
-  calc f x * x = ∫⁻ _ in Icc (0 : ℝ) x.toReal, f x := by
-        rw [setLIntegral_const, Real.volume_Icc, sub_zero, ENNReal.ofReal_toReal hx']
-    _ ≤ ∫⁻ u in Icc (0 : ℝ) x.toReal, f (ENNReal.ofReal u) :=
-        setLIntegral_mono (hf.measurable.comp ENNReal.measurable_ofReal) fun u hu ↦
-          hf.antitone (ENNReal.ofReal_le_of_le_toReal hu.2)
-    _ ≤ ∫⁻ u in Icc (0 : ℝ) 1, f (ENNReal.ofReal u) :=
-        lintegral_mono_set (Icc_subset_Icc_right
-          (ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hx)))
-    _ ≤ 1 := hf.lintegral_le_one
+  rw [ENNReal.le_inv_iff_mul_le, mul_comm]
+  simpa using hf.mul_add_tsub_mul_le_one x x
+
+/-- For `p ≤ 1`, the function `p⁻¹ 𝟙[0, p]`, which bets everything on the event that the p-value is
+at most `p`, is a calibrator. -/
+theorem isPToECalibrator_indicator_Iic {p : ℝ≥0∞} (hp : p ≤ 1) :
+    IsPToECalibrator ((Iic p).indicator fun _ ↦ p⁻¹) where
+  antitone x y hxy := by
+    by_cases hy : y ≤ p
+    · simp [indicator_of_mem (mem_Iic.2 hy), indicator_of_mem (mem_Iic.2 (hxy.trans hy))]
+    · simp [indicator_of_notMem (show y ∉ Iic p from hy)]
+  eq_zero_of_one_lt x hx := indicator_of_notMem (not_le.2 (hp.trans_lt hx)) _
+  lintegral_le_one := by
+    have hp' : p ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hp
+    have h_pre : (fun x : ℝ ↦ (Iic p).indicator (fun _ ↦ p⁻¹) (ENNReal.ofReal x)) =
+        (Iic p.toReal).indicator fun _ ↦ p⁻¹ := by
+      ext x
+      simp [indicator_apply, ENNReal.ofReal_le_iff_le_toReal hp']
+    rw [h_pre, lintegral_indicator_const measurableSet_Iic,
+      Measure.restrict_apply measurableSet_Iic]
+    calc p⁻¹ * volume (Iic p.toReal ∩ Icc 0 1) ≤ p⁻¹ * volume (Icc 0 p.toReal) := by
+          gcongr
+          exact fun x hx ↦ ⟨hx.2.1, hx.1⟩
+      _ ≤ 1 := by
+          rw [Real.volume_Icc, sub_zero, ENNReal.ofReal_toReal hp']
+          exact ENNReal.inv_mul_le_one p
+
+/-- **Calibrators that attain the bound** [VW21, Remark 2.3]: a calibrator `f` with `f p = p⁻¹` at a
+point `p ∈ (0, ∞)` is `p⁻¹ 𝟙[0, p]` on `(0, ∞]`. Such a `p` is at most `1`, and the calibrator
+`p⁻¹ 𝟙[0, p]` (`isPToECalibrator_indicator_Iic`) bets everything on the event that the p-value is
+at most `p`. -/
+theorem IsPToECalibrator.eq_indicator_of_eq_inv (hf : IsPToECalibrator f) {p : ℝ≥0∞}
+    (hp0 : p ≠ 0) (hp : p ≠ ∞) (hfp : f p = p⁻¹) {x : ℝ≥0∞} (hx : x ≠ 0) :
+    f x = (Iic p).indicator (fun _ ↦ p⁻¹) x := by
+  have hp1 : p ≤ 1 := not_lt.1 fun h ↦
+    hp (ENNReal.inv_eq_zero.1 (hfp ▸ hf.eq_zero_of_one_lt p h))
+  have hpp : p * f p = 1 := by rw [hfp, ENNReal.mul_inv_cancel hp0 hp]
+  rcases le_or_gt x p with hxp | hxp
+  · -- on `(0, p]`, `f x ≥ f p` by antitonicity, and `x f x + (p - x) f p ≤ 1 = p f p` gives
+    -- `x f x ≤ x f p`
+    rw [indicator_of_mem (mem_Iic.2 hxp), ← hfp]
+    refine le_antisymm ?_ (hf.antitone hxp)
+    have hx' : x ≠ ∞ := ne_top_of_le_ne_top hp hxp
+    have h : x * f x + (p - x) * f p ≤ x * f p + (p - x) * f p := by
+      rw [← add_mul, add_tsub_cancel_of_le hxp, hpp]
+      exact hf.mul_add_tsub_mul_le_one x p
+    rw [ENNReal.add_le_add_iff_right (ENNReal.mul_ne_top (ENNReal.sub_ne_top hp)
+      (hfp ▸ ENNReal.inv_ne_top.2 hp0))] at h
+    exact (ENNReal.mul_le_mul_iff_right hx hx').1 h
+  · -- on `(p, ∞]`, `p f p + (x - p) f x ≤ 1 = p f p` forces `(x - p) f x = 0`
+    rw [indicator_of_notMem (not_le.2 hxp)]
+    have h : 1 + (x - p) * f x ≤ 1 + 0 := by
+      rw [add_zero]
+      simpa [hpp] using hf.mul_add_tsub_mul_le_one p x
+    rw [ENNReal.add_le_add_iff_left ENNReal.one_ne_top, nonpos_iff_eq_zero, mul_eq_zero] at h
+    exact h.resolve_left (tsub_pos_of_lt hxp).ne'
 
 /-! ### Calibrators through the inversion `p = x⁻¹` -/
 

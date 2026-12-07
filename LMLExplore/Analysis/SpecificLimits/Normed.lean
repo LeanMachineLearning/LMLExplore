@@ -32,6 +32,13 @@ length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n /
 * `LMLExplore.hasSum_neg_pow_smul_pow_succ`, `LMLExplore.tsum_neg_pow_smul_pow_succ`: in a normed
   algebra with summable geometric series, `∑ n, (-u) ^ n • a ^ (n + 1) = a * (1 + u • a)⁻¹` for
   `‖u‖ * ‖a‖ < 1`.
+* `ENNReal.tsum_coe_mul_geometric`: `∑ n, n * r ^ n = r / (1 - r) ^ 2` in `ℝ≥0∞`, for every `r`.
+
+## Implementation notes
+
+`ENNReal.tsum_coe_mul_geometric` is adapted, for `r < 1`, from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 -/
 
 public section
@@ -111,3 +118,37 @@ theorem tsum_neg_pow_smul_pow_succ {𝕜 R : Type*} [NormedField 𝕜] [NormedRi
   (hasSum_neg_pow_smul_pow_succ h).tsum_eq
 
 end LMLExplore
+
+namespace ENNReal
+
+open scoped ENNReal
+
+/-- `∑ n, n * r ^ n = r / (1 - r) ^ 2` in `ℝ≥0∞`, for every `r`: for `r ≥ 1` both sides are `∞`.
+This is `tsum_coe_mul_geometric_of_norm_lt_one` in `ℝ≥0∞`. -/
+theorem tsum_coe_mul_geometric (r : ℝ≥0∞) : ∑' n : ℕ, (n : ℝ≥0∞) * r ^ n = r / (1 - r) ^ 2 := by
+  rcases lt_or_ge r 1 with hr | hr
+  · -- the real series
+    have hr' : r.toReal < 1 := toReal_lt_of_lt_ofReal (by simpa using hr)
+    have hnorm : ‖r.toReal‖ < 1 := by rwa [Real.norm_of_nonneg toReal_nonneg]
+    have hrr : r = ENNReal.ofReal r.toReal := (ofReal_toReal (hr.trans one_lt_top).ne).symm
+    have h (n : ℕ) : (n : ℝ≥0∞) * r ^ n = ENNReal.ofReal (n * r.toReal ^ n) := by
+      rw [ofReal_mul (by positivity), ofReal_natCast, ofReal_pow toReal_nonneg, ← hrr]
+    simp_rw [h]
+    rw [← ofReal_tsum_of_nonneg (fun n ↦ by positivity)
+      (hasSum_coe_mul_geometric_of_norm_lt_one hnorm).summable,
+      tsum_coe_mul_geometric_of_norm_lt_one hnorm]
+    -- the real identity, transferred by `toReal`
+    rw [← toReal_eq_toReal_iff' ofReal_ne_top
+      (div_ne_top (hr.trans one_lt_top).ne (pow_ne_zero _ (tsub_pos_of_lt hr).ne'))]
+    simp [toReal_ofReal (by positivity : 0 ≤ r.toReal / (1 - r.toReal) ^ 2),
+      toReal_sub_of_le hr.le one_ne_top]
+  · -- for `r ≥ 1`, the terms of index `n + 1` are at least `1`
+    rw [tsub_eq_zero_of_le hr, zero_pow two_ne_zero, div_zero (zero_lt_one.trans_le hr).ne',
+      eq_top_iff]
+    calc ∞ = ∑' _ : ℕ, (1 : ℝ≥0∞) := (tsum_const_eq_top_of_ne_zero one_ne_zero).symm
+    _ ≤ ∑' n : ℕ, ((n + 1 : ℕ) : ℝ≥0∞) * r ^ (n + 1) :=
+      tsum_le_tsum fun n ↦ one_le_mul (by simp) (one_le_pow₀ hr)
+    _ ≤ ∑' n : ℕ, (n : ℝ≥0∞) * r ^ n :=
+      tsum_comp_le_tsum_of_injective (add_left_injective 1) (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n)
+
+end ENNReal
