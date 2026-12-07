@@ -102,6 +102,9 @@ where the tensorization is proved for the tables of a design on a countable spac
   antitonicity of `klIntegral` in its second argument.
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_rnDeriv`: for finite measures with `μ ≪ ν`,
   `klIntegral μ ν` is the expected logarithm of the likelihood ratio `μ.rnDeriv ν` under `μ`.
+* `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: with densities `p` and `p'`
+  with respect to a reference measure, `∫ log (p' / p) dQ = klIntegral Q P - klIntegral Q P'`
+  when `klIntegral Q P` is finite.
 * `ProbabilityTheory.absolutelyContinuousSet_of_klInf_ne_top`: a finite `klInf Q S` gives
   `Q.AbsolutelyContinuousSet S`, and so does a finite `maxEPower Q S`, for a null of measures of
   mass at most one (`ProbabilityTheory.absolutelyContinuousSet_of_maxEPower_ne_top`).
@@ -139,6 +142,9 @@ where the tensorization is proved for the tables of a design on a countable spac
 `ProbabilityTheory.eq_of_klIntegral_eq_zero` is a step of the proof of the example of the weakly
 closed null on `ℕ` in `EValuesResearch/Results/Saturation.lean` (commit `83205cb`) in the paper
 project `RemyDegenne/evalues_research`, stated for finite measures.
+`ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub` is adapted from the lemma of the
+same name in `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the
+paper project `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
 
 ## References
 
@@ -394,6 +400,36 @@ theorem klIntegral_smul_right [SigmaFinite ν] {c : ℝ≥0∞} (hc0 : c ≠ 0) 
       EReal.top_sub_coe]
 
 end KLIntegral
+
+/-- **Differences of relative entropies.** For finite measures `Q`, `P` and `P'` with `Q ≪ P'`
+and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'` with respect to a
+σ-finite measure `μ` that dominates them, the expected logarithm of `p' / p` under `Q` is
+`klIntegral Q P - klIntegral Q P'`. -/
+theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteMeasure Q]
+    [IsFiniteMeasure P] [IsFiniteMeasure P'] [SigmaFinite μ] (hPμ : P ≪ μ) (hP'μ : P' ≪ μ)
+    (hQP' : Q ≪ P') (hKL : klIntegral Q P ≠ ⊤) :
+    ∫ᵉ ω, ENNReal.log (P'.rnDeriv μ ω / P.rnDeriv μ ω) ∂Q = klIntegral Q P - klIntegral Q P' := by
+  have hQP : Q ≪ P := absolutelyContinuous_of_klIntegral_ne_top hKL
+  have hQμ : Q ≪ μ := hQP.trans hPμ
+  have h_bot : ∫ᵉ ω, ENNReal.log (Q.rnDeriv P' ω) ∂Q ≠ ⊥ := by
+    rw [← klIntegral_eq_eintegral_log_rnDeriv hQP']
+    exact klIntegral_ne_bot Q P'
+  rw [klIntegral_eq_eintegral_log_rnDeriv hQP] at hKL ⊢
+  rw [klIntegral_eq_eintegral_log_rnDeriv hQP', ← eintegral_sub (by fun_prop) (by fun_prop)
+    (eintegrable_of_eintegral_ne_bot h_bot) (.inl hKL) (.inr h_bot)]
+  -- `Q`-almost surely, `dQ/dP = q / p` and `dQ/dP' = q / p'` with `q`, `p` and `p'` positive and
+  -- finite, so that both sides are `log p' - log p`
+  refine eintegral_congr_ae ?_
+  filter_upwards [hQP.ae_le (Measure.rnDeriv_eq_div hQμ hPμ),
+    hQP'.ae_le (Measure.rnDeriv_eq_div hQμ hP'μ), Measure.rnDeriv_pos hQμ,
+    hQμ.ae_le (Measure.rnDeriv_ne_top Q μ), hQP.ae_le (Measure.rnDeriv_pos hPμ),
+    hQμ.ae_le (Measure.rnDeriv_ne_top P μ), hQP'.ae_le (Measure.rnDeriv_pos hP'μ),
+    hQμ.ae_le (Measure.rnDeriv_ne_top P' μ)] with ω h1 h2 hq0 hq hp0 hp hp'0 hp'
+  rw [h1, h2, ENNReal.log_div, ENNReal.log_div, ENNReal.log_div,
+    ENNReal.log_pos_real hq0.ne' hq, ENNReal.log_pos_real hp0.ne' hp,
+    ENNReal.log_pos_real hp'0.ne' hp']
+  norm_cast
+  ring
 
 /-- **Tensorization of `klIntegral`.** For probability measures `μ i` and finite measures `ν i`
 indexed by a finite type, the divergence between the products is the sum of the divergences,

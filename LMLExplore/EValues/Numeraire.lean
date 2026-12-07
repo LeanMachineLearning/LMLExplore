@@ -13,6 +13,7 @@ public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.ConditionalProbability
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
@@ -1015,8 +1016,8 @@ theorem eintegral_log_le_eintegral_log_numeraire_add [IsProbabilityMeasure μ] [
   have hlim : Tendsto
       (fun ε ↦ ∫ᵉ x, ENNReal.log (numeraire Q S x) ∂μ + (φ ε : EReal)) (𝓝[>] 0)
       (𝓝 (∫ᵉ x, ENNReal.log (numeraire Q S x) ∂μ + ((Real.log K.toReal + k : ℝ) : EReal))) :=
-    (EReal.continuousAt_add (.inr (EReal.coe_ne_bot _)) (.inr (EReal.coe_ne_top _))).tendsto.comp
-      (tendsto_const_nhds.prodMk_nhds (EReal.tendsto_coe.2 hφ))
+    EReal.Tendsto.add tendsto_const_nhds (EReal.tendsto_coe.2 hφ) (.inr (EReal.coe_ne_bot _))
+      (.inr (EReal.coe_ne_top _))
   have h := ge_of_tendsto hlim (by
     filter_upwards [Ioo_mem_nhdsGT one_pos] with ε hε using
       eintegral_log_le_eintegral_log_numeraire_add_of_lt_one hS hc hRQ hKL hY hε.1 hε.2)

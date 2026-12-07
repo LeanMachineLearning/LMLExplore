@@ -10,6 +10,7 @@ public import Mathlib.Order.Filter.AtTopBot.Defs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.Analysis.MeanInequalities
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
 
 /-!
@@ -33,6 +34,9 @@ import LMLExplore.Data.EReal.Inv
 * `ENNReal.toENNReal_log_pow`: the positive part of `log (x ^ n)` is `n` times that of `log x`.
 * `ENNReal.mul_log_add_mul_log_le_log`: the concavity of the logarithm on `ℝ≥0∞`,
   `s log x + t log y ≤ log (s x + t y)` for weights `s, t : ℝ≥0` of sum `1`.
+* `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log`: the inequality [LRR25, (4.5)] for
+  positive finite `a` and `b`, with `m = (a + b) / 2`,
+  `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`.
 * `ENNReal.le_prod_iff_toReal_log_le_sum`: for positive finite `c` and factors `x i`,
   `c ≤ ∏ i ∈ s, x i` if and only if `log c ≤ ∑ i ∈ s, log (x i)`, in `ℝ`. It turns the first time
   a product reaches a level into the first passage time of a random walk.
@@ -52,6 +56,15 @@ import LMLExplore.Data.EReal.Inv
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
 `RemyDegenne/evalues_research`, and `log_prod` from the lemma of the same name in
 `EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` of that project.
+`ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log` is adapted from
+`ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le` in
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the paper project
+`RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
+
+## References
+
+* [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4.
 -/
 
 public section
@@ -158,6 +171,28 @@ lemma mul_log_add_mul_log_le_log {s t : ℝ≥0} (hst : s + t = 1) (x y : ℝ≥
     ((s : ℝ) : EReal) * log x + ((t : ℝ) : EReal) * log y ≤ log (s * x + t * y) := by
   rw [← log_rpow, ← log_rpow, ← log_mul_add]
   exact log_monotone (geom_mean_le_arith_mean2_weighted s t x y hst)
+
+/-- **The inequality [LRR25, (4.5)]** for positive finite `a` and `b` in `ℝ≥0∞`: with
+`m = (a + b) / 2`, `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`, the
+logarithms on the left being taken in `ℝ`. -/
+lemma ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log {a b : ℝ≥0∞} (ha0 : a ≠ 0) (ha : a ≠ ∞)
+    (hb0 : b ≠ 0) (hb : b ≠ ∞) :
+    (ENNReal.ofReal (min |Real.log a.toReal - Real.log b.toReal|
+      ((Real.log a.toReal - Real.log b.toReal) ^ 2) / 9) : EReal) ≤
+      log ((a + b) / 2 / a) + log ((a + b) / 2 / b) := by
+  have ha' := ENNReal.toReal_pos ha0 ha
+  have hb' := ENNReal.toReal_pos hb0 hb
+  -- `(a + b) / 2 / c` is the image of its real counterpart, for `c = a` and `c = b`
+  have h_mid {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
+      (a + b) / 2 / c = ENNReal.ofReal ((a.toReal + b.toReal) / 2 / c.toReal) := by
+    rw [ENNReal.ofReal_div_of_pos (ENNReal.toReal_pos hc0 hc), ENNReal.ofReal_toReal hc,
+      ENNReal.ofReal_div_of_pos two_pos, ENNReal.ofReal_add ENNReal.toReal_nonneg
+        ENNReal.toReal_nonneg, ENNReal.ofReal_toReal ha, ENNReal.ofReal_toReal hb,
+      ENNReal.ofReal_ofNat]
+  rw [h_mid ha0 ha, h_mid hb0 hb, log_ofReal_of_pos (by positivity),
+    log_ofReal_of_pos (by positivity), EReal.coe_ennreal_ofReal,
+    max_eq_left (by positivity)]
+  exact_mod_cast Real.min_abs_log_sub_sq_div_nine_le_log_add_log ha' hb'
 
 /-- For a positive finite `c` and positive finite factors `x i`, `c ≤ ∏ i ∈ s, x i` if and only if
 `log c ≤ ∑ i ∈ s, log (x i)`, with the logarithms taken in `ℝ`. -/
