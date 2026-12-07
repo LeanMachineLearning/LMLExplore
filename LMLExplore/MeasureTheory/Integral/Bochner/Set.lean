@@ -21,6 +21,8 @@ the probability of the event times the value of the indicator.
   indicators of measurable sets of finite measure is the sum of their real measures.
 * `MeasureTheory.integral_const_add_indicator_const`: under a probability measure `P`, the integral
   of `c + 1_s b` is `c + P(s) • b`.
+* `MeasureTheory.integral_piecewise_const`: under a probability measure `P`, the integral of the
+  function equal to `c₁` on `s` and to `c₂` off `s` is `P(s) • c₁ + (1 - P(s)) • c₂`.
 -/
 
 public section
@@ -44,5 +46,14 @@ lemma integral_const_add_indicator_const {E : Type*} [NormedAddCommGroup E] [Nor
     [CompleteSpace E] [IsProbabilityMeasure μ] (c b : E) {s : Set α} (hs : MeasurableSet s) :
     ∫ a, (c + s.indicator (fun _ ↦ b) a) ∂μ = c + μ.real s • b := by
   simp [integral_add, (integrable_const b).indicator hs, integral_indicator_const _ hs]
+
+/-- Under a probability measure `P`, the integral of the function equal to `c₁` on a measurable set
+`s` and to `c₂` off `s` is `P(s) • c₁ + (1 - P(s)) • c₂`. -/
+lemma integral_piecewise_const {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [IsProbabilityMeasure μ] (c₁ c₂ : E) {s : Set α} [DecidablePred (· ∈ s)]
+    (hs : MeasurableSet s) :
+    ∫ a, s.piecewise (fun _ ↦ c₁) (fun _ ↦ c₂) a ∂μ = μ.real s • c₁ + (1 - μ.real s) • c₂ := by
+  rw [integral_piecewise hs integrableOn_const integrableOn_const, setIntegral_const,
+    setIntegral_const, probReal_compl_eq_one_sub hs]
 
 end MeasureTheory

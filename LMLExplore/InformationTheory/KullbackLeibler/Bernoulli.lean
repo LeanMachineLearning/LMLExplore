@@ -63,8 +63,9 @@ smallest `q ∈ [0, p]` with `d(p, q) ≤ c`; together they are the confidence b
   `d(∫ x ∂μ, ∫ x ∂ν) ≤ KL(μ ‖ ν)` for probability measures `μ`, `ν` on `[0, 1]`.
 * `LMLExplore.klBer_ne_top_iff`: for `p, q ∈ [0, 1]`, `klBer p q` is finite if and only if
   `q = 0 → p = 0` and `q = 1 → p = 1`.
-* `LMLExplore.klBer_eq_ofReal_klBerReal`, `LMLExplore.toReal_klBer`: for `p, q ∈ [0, 1]`, where it
-  is finite, `klBer p q` is given by the closed form `klBerReal p q`.
+* `LMLExplore.klBer_eq_ofReal_klBerReal`, `LMLExplore.toReal_klBer`,
+  `LMLExplore.coe_klBer_eq_klBerReal`: for `p, q ∈ [0, 1]`, where it is finite, `klBer p q` is
+  given by the closed form `klBerReal p q`.
 * `LMLExplore.klBer_eq_zero_iff`: for `p, q ∈ [0, 1]`, `klBer p q = 0` if and only if `p = q`.
   `LMLExplore.klBerReal_eq_zero_iff` is its real-valued form for `q ∈ (0, 1)`.
 * `LMLExplore.klBer_one_sub_one_sub`: `d(1 - p, 1 - q) = d(p, q)`, the `ℝ≥0∞`-valued form of
@@ -337,6 +338,13 @@ theorem klBerReal_nonneg_of_klBer_ne_top (hp : p ∈ Set.Icc 0 1) (hq : q ∈ Se
     (h : klBer p q ≠ ∞) :
     0 ≤ klBerReal p q :=
   (by positivity : (0 : ℝ) ≤ 2 * (p - q) ^ 2).trans (two_mul_sq_le_klBerReal hp hq h)
+
+/-- For `p, q ∈ [0, 1]`, where it is finite, `klBer p q`, as an extended real, is the closed form
+`klBerReal p q`. -/
+theorem coe_klBer_eq_klBerReal (hp : p ∈ Set.Icc 0 1) (hq : q ∈ Set.Icc 0 1)
+    (h : klBer p q ≠ ∞) : (klBer p q : EReal) = klBerReal p q := by
+  rw [klBer_eq_ofReal_klBerReal hp hq h, EReal.coe_ennreal_ofReal,
+    max_eq_left (klBerReal_nonneg_of_klBer_ne_top hp hq h)]
 
 /-- On `[0, 1]`, the binary relative entropy vanishes only on the diagonal. -/
 theorem klBer_eq_zero_iff (hp : p ∈ Set.Icc 0 1) (hq : q ∈ Set.Icc 0 1) :

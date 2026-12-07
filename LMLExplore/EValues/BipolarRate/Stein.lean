@@ -167,9 +167,7 @@ private lemma eventually_minTestSize_le (Q₁ : Measure 𝓧) [IsProbabilityMeas
     filter_upwards [ae_tendsto_log_numeraire_div_bipolarRate Q₁ hS₁] with ω hω
     filter_upwards [hω.eventually (lt_mem_nhds hr), eventually_ge_atTop 1] with n hn hn1
     simp only [C, Set.mem_ofPred_eq]
-    rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg,
-      ← ENNReal.log_le_log_iff, ENNReal.log_ofReal_exp]
-    exact ((EReal.coe_lt_div_natCast_iff hn1).1 hn).le
+    exact ENNReal.inv_ofReal_exp_neg_le_of_lt_log_div hn1 hn
   filter_upwards [(tendsto_order.1 (tendsto_measure_pi_one_of_ae_eventually_mem Q₁ hCm hae)).1 β
     hβ] with n hn
   exact (minTestSize_le (hCm n) hn.le).trans (hnull n)
