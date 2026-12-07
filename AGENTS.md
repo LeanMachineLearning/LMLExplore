@@ -106,7 +106,8 @@ The PR build runs more than `lake build`. Run its checks before you push:
 - `scripts/build.sh` builds the library, after fetching the prebuilt files of Mathlib and Tau
   Ceti; its arguments go to `lake build` (`scripts/build.sh LMLExplore.Bandits.UCB` builds one
   module and its imports). The Mathlib linters run during the build, with warnings as errors.
-- With the Tau Ceti worker installed (`README.md`), one command runs the PR build's checks on the
+- With the Tau Ceti worker installed
+  (`uv tool install git+https://github.com/TauCetiProject/TauCetiWorker`), one command runs the PR build's checks on the
   modules your branch changes: import guards, the build, the axiom audit, the module-system audit,
   the header audit and the environment linters. It takes seconds once the library is built:
   ```bash
