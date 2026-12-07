@@ -33,29 +33,31 @@ bandits of `C` [EVR26, Note 39, Theorem 4 (1)].
 
 ## Main definitions
 
-* `LMLExplore.expFamilyLogLik ρ T η x`: the log-likelihood `ℓ_η` of the history `x`.
-* `LMLExplore.expFamilyObsLikRatio ρ T φ η a y`: the likelihood ratio
+* `LMLExplore.expFamilyLogLikelihood ρ T η x`: the log-likelihood `ℓ_η` of the history `x`.
+* `LMLExplore.expFamilyObsLikelihoodRatio ρ T φ η a y`: the likelihood ratio
   `exp ((φ(a) - η(a)) T_a(y) + ψ_a(η(a)) - ψ_a(φ(a)))` of the observation `y` of the arm `a`
   between the vectors of natural parameters `φ` and `η`.
-* `LMLExplore.mixLikRatio ρ T π C x`: the mixture likelihood under `π` over the maximum likelihood
-  on `C` of the history `x`.
+* `LMLExplore.mixLikelihoodRatio ρ T π C x`: the mixture likelihood under `π` over the maximum
+  likelihood on `C` of the history `x`.
 
 ## Main statements
 
 The measurability statements assume countably many arms, measurable statistics, and s-finite
 reference measures and prior.
 
-* `LMLExplore.expFamilyLogLik_succ`: the log-likelihood of an `(n + 1)`-round history is that of
-  its first `n` rounds plus the log-density of its last observation.
-* `LMLExplore.withDensity_expFamilyObsLikRatio`: for natural parameters, the likelihood ratio of
-  the observations of an arm is the density of the law of parameter `φ a` with respect to the law
-  of parameter `η a`.
-* `LMLExplore.ofReal_exp_expFamilyLogLik_mul_inv`: the likelihood ratio `exp (ℓ_φ - ℓ_η)` of a
-  history is the product of the likelihood ratios of its observations.
-* `LMLExplore.measurable_mixLikRatio`: the statistic is a measurable function of the history.
-* `LMLExplore.mixLikRatio_le`: for `η ∈ C`, it is at most the mixture of the likelihood ratios
-  `∏_{t < n} expFamilyObsLikRatio ρ T φ η a_t y_t` of the history between `φ` and `η`.
-* `LMLExplore.setLIntegral_stoppedHistMeasure_mixLikRatio_le`: against the bandit of natural
+* `LMLExplore.expFamilyLogLikelihood_succ`: the log-likelihood of an `(n + 1)`-round history is
+  that of its first `n` rounds plus the log-density of its last observation.
+* `LMLExplore.withDensity_expFamilyObsLikelihoodRatio`: for natural parameters, the likelihood
+  ratio of the observations of an arm is the density of the law of parameter `φ a` with respect to
+  the law of parameter `η a`.
+* `LMLExplore.ofReal_exp_expFamilyLogLikelihood_mul_inv`: the likelihood ratio `exp (ℓ_φ - ℓ_η)`
+  of a history is the product of the likelihood ratios of its observations.
+* `LMLExplore.measurable_mixLikelihoodRatio`: the statistic is a measurable function of the
+  history.
+* `LMLExplore.mixLikelihoodRatio_le`: for `η ∈ C`, it is at most the mixture of the likelihood
+  ratios `∏_{t < n} expFamilyObsLikelihoodRatio ρ T φ η a_t y_t` of the history between `φ` and
+  `η`.
+* `LMLExplore.setLIntegral_stoppedHistMeasure_mixLikelihoodRatio_le`: against the bandit of natural
   parameters `η ∈ C`, its expectation at the history stopped by any stopping rule, on the event
   that the rule stops, is at most `π(univ)`, for a prior `π` under which the coordinates are
   almost surely natural parameters of the families.
@@ -92,38 +94,39 @@ variable {α 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace �
 the law of natural parameter `η a` in the exponential family of `ρ a` and `T a`, with respect to
 the reference measures `ρ a`: `∑_{t < n} (η(a_t) T_{a_t}(y_t) - ψ_{a_t}(η(a_t)))`, with
 `ψ_a = cgf (T a) (ρ a)`. -/
-noncomputable def expFamilyLogLik (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
+noncomputable def expFamilyLogLikelihood (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
     (x : Σ n : ℕ, Hist Unit α 𝓨 n) : ℝ :=
   ∑ t, (η (x.2 t).action * T (x.2 t).action (x.2 t).feedback -
     cgf (T (x.2 t).action) (ρ (x.2 t).action) (η (x.2 t).action))
 
-lemma expFamilyLogLik_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
+lemma expFamilyLogLikelihood_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
     (x : Σ n : ℕ, Hist Unit α 𝓨 n) :
-    expFamilyLogLik ρ T η x = ∑ t, (η (x.2 t).action * T (x.2 t).action (x.2 t).feedback -
+    expFamilyLogLikelihood ρ T η x = ∑ t, (η (x.2 t).action * T (x.2 t).action (x.2 t).feedback -
       cgf (T (x.2 t).action) (ρ (x.2 t).action) (η (x.2 t).action)) := (rfl)
 
 /-- The log-likelihood of the empty history is `0`. -/
 @[simp]
-lemma expFamilyLogLik_zero (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
-    (h : Hist Unit α 𝓨 0) : expFamilyLogLik ρ T η ⟨0, h⟩ = 0 := by
-  simp [expFamilyLogLik_def]
+lemma expFamilyLogLikelihood_zero (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ)
+    (h : Hist Unit α 𝓨 0) : expFamilyLogLikelihood ρ T η ⟨0, h⟩ = 0 := by
+  simp [expFamilyLogLikelihood_def]
 
 /-- The log-likelihood of an `(n + 1)`-round history is that of its first `n` rounds plus the
 log-density `η(a) T_a(y) - ψ_a(η(a))` of its last observation `y` of the arm `a`. -/
-lemma expFamilyLogLik_succ (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ) (n : ℕ)
+lemma expFamilyLogLikelihood_succ (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ) (n : ℕ)
     (h : Hist Unit α 𝓨 (n + 1)) :
-    expFamilyLogLik ρ T η ⟨n + 1, h⟩ = expFamilyLogLik ρ T η ⟨n, fun i ↦ h i.castSucc⟩ +
+    expFamilyLogLikelihood ρ T η ⟨n + 1, h⟩ =
+      expFamilyLogLikelihood ρ T η ⟨n, fun i ↦ h i.castSucc⟩ +
       (η (h (Fin.last n)).action * T (h (Fin.last n)).action (h (Fin.last n)).feedback -
         cgf (T (h (Fin.last n)).action) (ρ (h (Fin.last n)).action)
           (η (h (Fin.last n)).action)) := by
-  simp only [expFamilyLogLik_def, Fin.sum_univ_castSucc]
+  simp only [expFamilyLogLikelihood_def, Fin.sum_univ_castSucc]
 
 /-- The log-likelihood of a history is a measurable function of the history, for countably many
 arms and measurable statistics. -/
 @[fun_prop]
-lemma measurable_expFamilyLogLik [Countable α] [MeasurableSingletonClass α]
-    (hT : ∀ a, Measurable (T a)) (η : α → ℝ) : Measurable (expFamilyLogLik ρ T η) := by
-  simp_rw [funext (expFamilyLogLik_def ρ T η)]
+lemma measurable_expFamilyLogLikelihood [Countable α] [MeasurableSingletonClass α]
+    (hT : ∀ a, Measurable (T a)) (η : α → ℝ) : Measurable (expFamilyLogLikelihood ρ T η) := by
+  simp_rw [funext (expFamilyLogLikelihood_def ρ T η)]
   exact measurable_sigma_sum_round (g := fun a y ↦ η a * T a y - cgf (T a) (ρ a) (η a))
     (measurable_from_prod_countable_right fun a ↦ by
       simpa only [Function.uncurry_apply_pair] using ((hT a).const_mul (η a)).sub_const _)
@@ -145,22 +148,22 @@ private lemma measurable_logDensity [Countable α] [MeasurableSingletonClass α]
 /-- The **likelihood ratio of an observation** `y` of the arm `a` between the vectors of natural
 parameters `φ` and `η`: `exp ((φ(a) - η(a)) T_a(y) + ψ_a(η(a)) - ψ_a(φ(a)))`, with
 `ψ_a = cgf (T a) (ρ a)`. -/
-noncomputable def expFamilyObsLikRatio (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ) (a : α)
-    (y : 𝓨) : ℝ≥0∞ :=
+noncomputable def expFamilyObsLikelihoodRatio (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ)
+    (a : α) (y : 𝓨) : ℝ≥0∞ :=
   ENNReal.ofReal (Real.exp ((φ a - η a) * T a y + cgf (T a) (ρ a) (η a) - cgf (T a) (ρ a) (φ a)))
 
-lemma expFamilyObsLikRatio_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ) (a : α)
+lemma expFamilyObsLikelihoodRatio_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ) (a : α)
     (y : 𝓨) :
-    expFamilyObsLikRatio ρ T φ η a y = ENNReal.ofReal
+    expFamilyObsLikelihoodRatio ρ T φ η a y = ENNReal.ofReal
       (Real.exp ((φ a - η a) * T a y + cgf (T a) (ρ a) (η a) - cgf (T a) (ρ a) (φ a))) := (rfl)
 
 /-- The likelihood ratio of an observation is jointly measurable in the vector of natural
 parameters `φ`, the arm and the observation, for countably many arms, measurable statistics and
 s-finite reference measures. -/
 @[fun_prop]
-lemma measurable_expFamilyObsLikRatio [Countable α] [MeasurableSingletonClass α]
+lemma measurable_expFamilyObsLikelihoodRatio [Countable α] [MeasurableSingletonClass α]
     [∀ a, SFinite (ρ a)] (hT : ∀ a, Measurable (T a)) (η : α → ℝ) :
-    Measurable fun p : (α → ℝ) × α × 𝓨 ↦ expFamilyObsLikRatio ρ T p.1 η p.2.1 p.2.2 := by
+    Measurable fun p : (α → ℝ) × α × 𝓨 ↦ expFamilyObsLikelihoodRatio ρ T p.1 η p.2.1 p.2.2 := by
   -- it is the exponential of the difference of two log-densities
   have h := measurable_logDensity (ρ := ρ) hT
   have hη : Measurable fun p : (α → ℝ) × α × 𝓨 ↦
@@ -168,50 +171,52 @@ lemma measurable_expFamilyObsLikRatio [Countable α] [MeasurableSingletonClass �
     h.comp (measurable_const.prodMk measurable_snd)
   convert (h.sub hη).exp.ennreal_ofReal using 1
   funext p
-  simp only [expFamilyObsLikRatio_def, Pi.sub_apply]
+  simp only [expFamilyObsLikelihoodRatio_def, Pi.sub_apply]
   congr 2
   ring
 
 /-- For natural parameters `φ a` and `η a`, the likelihood ratio of the observations of the arm `a`
 between `φ` and `η` is the density of the law of natural parameter `φ a` with respect to the law of
 natural parameter `η a`. -/
-lemma withDensity_expFamilyObsLikRatio {φ η : α → ℝ} {a : α}
+lemma withDensity_expFamilyObsLikelihoodRatio {φ η : α → ℝ} {a : α}
     (hφ : φ a ∈ integrableExpSet (T a) (ρ a)) (hη : η a ∈ integrableExpSet (T a) (ρ a)) :
-    ((ρ a).expFamily (T a) (η a)).withDensity (expFamilyObsLikRatio ρ T φ η a) =
+    ((ρ a).expFamily (T a) (η a)).withDensity (expFamilyObsLikelihoodRatio ρ T φ η a) =
       (ρ a).expFamily (T a) (φ a) :=
   Measure.withDensity_expFamily hφ hη
 
 /-- The likelihood ratio `exp (ℓ_φ - ℓ_η)` of a history between the vectors of natural parameters
 `φ` and `η` is the product over the rounds of the likelihood ratios
-`expFamilyObsLikRatio ρ T φ η a_t y_t` of the observations. -/
-lemma ofReal_exp_expFamilyLogLik_mul_inv (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ)
+`expFamilyObsLikelihoodRatio ρ T φ η a_t y_t` of the observations. -/
+lemma ofReal_exp_expFamilyLogLikelihood_mul_inv (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (φ η : α → ℝ)
     (x : Σ n : ℕ, Hist Unit α 𝓨 n) :
-    ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T φ x)) *
-        (ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x)))⁻¹ =
-      ∏ t, expFamilyObsLikRatio ρ T φ η (x.2 t).action (x.2 t).feedback := by
+    ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T φ x)) *
+        (ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x)))⁻¹ =
+      ∏ t, expFamilyObsLikelihoodRatio ρ T φ η (x.2 t).action (x.2 t).feedback := by
   -- both sides are `ofReal (exp _)`, of the difference of the log-likelihoods on the left
-  simp_rw [expFamilyObsLikRatio_def]
+  simp_rw [expFamilyObsLikelihoodRatio_def]
   rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← ENNReal.ofReal_mul (Real.exp_pos _).le,
     ← Real.exp_neg, ← Real.exp_add]
   rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum]
   congr 2
-  rw [expFamilyLogLik_def, expFamilyLogLik_def, ← sub_eq_add_neg, ← Finset.sum_sub_distrib]
+  rw [expFamilyLogLikelihood_def, expFamilyLogLikelihood_def, ← sub_eq_add_neg,
+    ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun t _ ↦ ?_
   ring
 
 /-- The **mixture likelihood over maximum likelihood** of the history `x`, for the prior `π` on
 the vectors of natural parameters and the set `C` of such vectors:
 `(∫ exp ℓ_φ(x) dπ(φ)) / sup_{η ∈ C} exp ℓ_η(x)`, with the log-likelihoods `ℓ` of
-`expFamilyLogLik ρ T`. -/
-noncomputable def mixLikRatio (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (π : Measure (α → ℝ))
+`expFamilyLogLikelihood ρ T`. -/
+noncomputable def mixLikelihoodRatio (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (π : Measure (α → ℝ))
     (C : Set (α → ℝ)) (x : Σ n : ℕ, Hist Unit α 𝓨 n) : ℝ≥0∞ :=
-  (∫⁻ φ, ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T φ x)) ∂π) /
-    ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x))
+  (∫⁻ φ, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T φ x)) ∂π) /
+    ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x))
 
-lemma mixLikRatio_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (π : Measure (α → ℝ))
+lemma mixLikelihoodRatio_def (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (π : Measure (α → ℝ))
     (C : Set (α → ℝ)) (x : Σ n : ℕ, Hist Unit α 𝓨 n) :
-    mixLikRatio ρ T π C x = (∫⁻ φ, ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T φ x)) ∂π) /
-      ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x)) := (rfl)
+    mixLikelihoodRatio ρ T π C x =
+      (∫⁻ φ, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T φ x)) ∂π) /
+        ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x)) := (rfl)
 
 /-- The maximum likelihood on a set `C` of vectors of natural parameters of a history with the
 actions `a` is lower semicontinuous in the statistics `z_t = T_{a_t}(y_t)` of the observations. -/
@@ -224,10 +229,10 @@ private lemma lowerSemicontinuous_iSup_ofReal_exp {n : ℕ} (C : Set (α → ℝ
 
 /-- The maximum likelihood on a set `C` of vectors of natural parameters is a measurable function
 of the history, whatever the set `C`. -/
-private lemma measurable_iSup_ofReal_exp_expFamilyLogLik [Countable α]
+private lemma measurable_iSup_ofReal_exp_expFamilyLogLikelihood [Countable α]
     [MeasurableSingletonClass α] (hT : ∀ a, Measurable (T a)) (C : Set (α → ℝ)) :
     Measurable fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦
-      ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x)) := by
+      ⨆ η ∈ C, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x)) := by
   refine measurable_sigma fun n ↦ ?_
   -- the likelihood depends on the history through its actions and the statistics of its
   -- observations, and it is lower semicontinuous in the statistics
@@ -243,42 +248,42 @@ private lemma measurable_iSup_ofReal_exp_expFamilyLogLik [Countable α]
       (Measurable.of_eval fun t ↦ hTm.comp (measurable_round_action_feedback t))
   convert hF.comp hstat using 1
   funext h
-  simp only [Function.comp_apply, expFamilyLogLik_def]
+  simp only [Function.comp_apply, expFamilyLogLikelihood_def]
 
 /-- The mixture likelihood over maximum likelihood is a measurable function of the history, for
 countably many arms, measurable statistics, s-finite reference measures and an s-finite prior. -/
 @[fun_prop]
-lemma measurable_mixLikRatio [Countable α] [MeasurableSingletonClass α] [∀ a, SFinite (ρ a)]
+lemma measurable_mixLikelihoodRatio [Countable α] [MeasurableSingletonClass α] [∀ a, SFinite (ρ a)]
     (hT : ∀ a, Measurable (T a)) (π : Measure (α → ℝ)) [SFinite π] (C : Set (α → ℝ)) :
-    Measurable (mixLikRatio ρ T π C) := by
-  simp_rw [funext (mixLikRatio_def ρ T π C)]
+    Measurable (mixLikelihoodRatio ρ T π C) := by
+  simp_rw [funext (mixLikelihoodRatio_def ρ T π C)]
   refine Measurable.div (measurable_sigma fun n ↦ ?_)
-    (measurable_iSup_ofReal_exp_expFamilyLogLik hT C)
+    (measurable_iSup_ofReal_exp_expFamilyLogLikelihood hT C)
   -- the likelihood is jointly measurable in the history and the natural parameters
   have h : Measurable fun p : Hist Unit α 𝓨 n × (α → ℝ) ↦
-      ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T p.2 ⟨n, p.1⟩)) := by
+      ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T p.2 ⟨n, p.1⟩)) := by
     have hℓ (t : Fin n) : Measurable fun p : Hist Unit α 𝓨 n × (α → ℝ) ↦
         p.2 (p.1 t).action * T (p.1 t).action (p.1 t).feedback -
           cgf (T (p.1 t).action) (ρ (p.1 t).action) (p.2 (p.1 t).action) :=
       (measurable_logDensity (ρ := ρ) hT).comp
         (measurable_snd.prodMk ((measurable_round_action_feedback t).comp measurable_fst))
-    simp_rw [expFamilyLogLik_def]
+    simp_rw [expFamilyLogLikelihood_def]
     exact (Finset.measurable_sum Finset.univ fun t _ ↦ hℓ t).exp.ennreal_ofReal
   exact h.lintegral_prod_right'
 
 /-- For a vector of natural parameters `η ∈ C`, the mixture likelihood over maximum likelihood is
 at most the mixture under `π` of the likelihood ratios
-`∏_{t < n} expFamilyObsLikRatio ρ T φ η a_t y_t` of the history between `φ` and `η`. -/
-lemma mixLikRatio_le {π : Measure (α → ℝ)} {C : Set (α → ℝ)} {η : α → ℝ} (hη : η ∈ C)
+`∏_{t < n} expFamilyObsLikelihoodRatio ρ T φ η a_t y_t` of the history between `φ` and `η`. -/
+lemma mixLikelihoodRatio_le {π : Measure (α → ℝ)} {C : Set (α → ℝ)} {η : α → ℝ} (hη : η ∈ C)
     (x : Σ n : ℕ, Hist Unit α 𝓨 n) :
-    mixLikRatio ρ T π C x ≤
-      ∫⁻ φ, ∏ t, expFamilyObsLikRatio ρ T φ η (x.2 t).action (x.2 t).feedback ∂π := by
-  have h_ne : (ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x)))⁻¹ ≠ ∞ :=
+    mixLikelihoodRatio ρ T π C x ≤
+      ∫⁻ φ, ∏ t, expFamilyObsLikelihoodRatio ρ T φ η (x.2 t).action (x.2 t).feedback ∂π := by
+  have h_ne : (ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x)))⁻¹ ≠ ∞ :=
     ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne'
-  simp_rw [← ofReal_exp_expFamilyLogLik_mul_inv]
-  rw [lintegral_mul_const' _ _ h_ne, mixLikRatio_def, div_eq_mul_inv]
+  simp_rw [← ofReal_exp_expFamilyLogLikelihood_mul_inv]
+  rw [lintegral_mul_const' _ _ h_ne, mixLikelihoodRatio_def, div_eq_mul_inv]
   gcongr
-  exact le_biSup (fun η ↦ ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x))) hη
+  exact le_biSup (fun η ↦ ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x))) hη
 
 /-- **Expectation of the mixture likelihood over maximum likelihood at a stopping time**, the
 bound in the proof of [EVR26, Note 39, Theorem 4 (1)] for one bandit. Let `ν₀` be the bandit whose
@@ -287,12 +292,13 @@ arm `a` has the law of natural parameter `η a` in the exponential family of `ρ
 are almost surely natural parameters of the families. Then for every algorithm and every stopping
 rule `S`, the expectation of the mixture likelihood under `π` over the maximum likelihood on `C`,
 at the stopped history against `ν₀` and on the event that `S` stops, is at most `π(univ)`. -/
-theorem setLIntegral_stoppedHistMeasure_mixLikRatio_le [Countable α] [MeasurableSingletonClass α]
-    [∀ a, SFinite (ρ a)] (hT : ∀ a, Measurable (T a)) {ν₀ : Kernel α 𝓨} [IsMarkovKernel ν₀]
+theorem setLIntegral_stoppedHistMeasure_mixLikelihoodRatio_le [Countable α]
+    [MeasurableSingletonClass α] [∀ a, SFinite (ρ a)] (hT : ∀ a, Measurable (T a))
+    {ν₀ : Kernel α 𝓨} [IsMarkovKernel ν₀]
     {η : α → ℝ} (hν₀ : ∀ a, ν₀ a = (ρ a).expFamily (T a) (η a)) {C : Set (α → ℝ)} (hη : η ∈ C)
     {π : Measure (α → ℝ)} [SFinite π] (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ integrableExpSet (T a) (ρ a))
     {alg : Algorithm Unit α 𝓨} {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
-    ∫⁻ x in S, mixLikRatio ρ T π C x ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤
+    ∫⁻ x in S, mixLikelihoodRatio ρ T π C x ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤
       π Set.univ := by
   -- the arm laws of `ν₀` are probability measures, so the natural parameters `η a` are those of
   -- the families, which are nonzero
@@ -305,15 +311,15 @@ theorem setLIntegral_stoppedHistMeasure_mixLikRatio_le [Countable α] [Measurabl
   -- for `φ` with natural parameters, the likelihood ratio of an observation between `φ` and `η`
   -- is the density of the bandit of `φ` against `ν₀`
   have hprob : ∀ᵐ φ ∂π, ∀ a,
-      IsProbabilityMeasure ((ν₀ a).withDensity (expFamilyObsLikRatio ρ T φ η a)) := by
+      IsProbabilityMeasure ((ν₀ a).withDensity (expFamilyObsLikelihoodRatio ρ T φ η a)) := by
     filter_upwards [hπ] with φ hφ a
-    rw [hν₀ a, withDensity_expFamilyObsLikRatio (hφ a) (hη_mem a)]
+    rw [hν₀ a, withDensity_expFamilyObsLikelihoodRatio (hφ a) (hη_mem a)]
     exact Measure.isProbabilityMeasure_expFamily (hφ a)
-  calc ∫⁻ x in S, mixLikRatio ρ T π C x ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
-  _ ≤ ∫⁻ x in S, ∫⁻ φ, ∏ t, expFamilyObsLikRatio ρ T φ η (x.2 t).action (x.2 t).feedback ∂π
+  calc ∫⁻ x in S, mixLikelihoodRatio ρ T π C x ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
+  _ ≤ ∫⁻ x in S, ∫⁻ φ, ∏ t, expFamilyObsLikelihoodRatio ρ T φ η (x.2 t).action (x.2 t).feedback ∂π
         ∂stoppedHistMeasure alg (Environment.bandit ν₀) S :=
-      lintegral_mono fun x ↦ mixLikRatio_le hη x
+      lintegral_mono fun x ↦ mixLikelihoodRatio_le hη x
   _ ≤ π Set.univ := setLIntegral_stoppedHistMeasure_lintegral_prod_le
-      (measurable_expFamilyObsLikRatio hT η) hprob hS
+      (measurable_expFamilyObsLikelihoodRatio hT η) hprob hS
 
 end LMLExplore
