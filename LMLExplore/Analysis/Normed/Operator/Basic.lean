@@ -24,6 +24,9 @@ enters the lower bounds of online linear optimization.
 
 * `ContinuousLinearMap.apply_le_opNorm_mul_norm`: `f x ≤ ‖f‖ * ‖x‖` for `f : E →L[ℝ] ℝ`, and
   `ContinuousLinearMap.max_apply_zero_le_opNorm_mul_norm`: the same bound for the positive part.
+* `ContinuousLinearMap.apply_sub_le_apply_sub_one_sub_smul_add_smul_add`: replacing `u` by the
+  mixture `(1 - γ) • u + γ • c`, with `γ ≥ 0`, changes `f (a - u)` by at most
+  `γ * ‖f‖ * ‖c - u‖`.
 * `ContinuousLinearMap.sSup_image_sphere_eq_mul_norm`: the supremum of `f` on the sphere of
   radius `r ≥ 0` about `0` is `r * ‖f‖`.
 * `ContinuousLinearMap.isGreatest_image_sphere`: in a nontrivial proper (for instance
@@ -56,6 +59,17 @@ theorem apply_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : f x ≤ ‖f‖
 the norm of its argument: `max (f x) 0 ≤ ‖f‖ * ‖x‖`. -/
 theorem max_apply_zero_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : max (f x) 0 ≤ ‖f‖ * ‖x‖ :=
   max_le (f.apply_le_opNorm_mul_norm x) (by positivity)
+
+/-- **Mixing a comparator costs little against a linear loss.** For a real continuous linear
+functional `f` and `γ ≥ 0`, replacing `u` by the mixture `(1 - γ) • u + γ • c` changes `f (a - u)`
+by at most `γ * ‖f‖ * ‖c - u‖`:
+`f (a - u) ≤ f (a - ((1 - γ) • u + γ • c)) + γ * ‖f‖ * ‖c - u‖`. -/
+theorem apply_sub_le_apply_sub_one_sub_smul_add_smul_add (f : E →L[ℝ] ℝ) (a u c : E) {γ : ℝ}
+    (hγ : 0 ≤ γ) : f (a - u) ≤ f (a - ((1 - γ) • u + γ • c)) + γ * ‖f‖ * ‖c - u‖ := by
+  have h_split : a - u = (a - ((1 - γ) • u + γ • c)) + γ • (c - u) := by module
+  rw [h_split, map_add, map_smul, smul_eq_mul, mul_assoc]
+  gcongr
+  exact f.apply_le_opNorm_mul_norm _
 
 end Seminormed
 

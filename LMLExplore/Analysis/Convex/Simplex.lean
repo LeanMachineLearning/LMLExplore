@@ -12,7 +12,6 @@ public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Group.Indicator
 public import Mathlib.Analysis.Convex.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
-public import Mathlib.Analysis.Normed.Operator.Basic
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Basic.ENNReal.BigOperators
 public import Mathlib.Basic.Real.Basic
@@ -134,9 +133,6 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.norm_eq_one_of_ofLp_mem_simplex`, `LMLExplore.norm_sub_le_two_of_ofLp_mem_simplex`:
   in `PiLp 1 (fun _ : α ↦ ℝ)`, the vectors of the simplex have norm `1`, and two of them are at
   distance at most `2`.
-* `LMLExplore.apply_sub_le_apply_sub_one_sub_smul_add_smul_add`: replacing a vector `u` of the
-  simplex by its mixture `(1 - γ) • u + γ • c` with a vector `c` of the simplex changes the linear
-  loss `y (a - u)` by at most `2 γ ‖y‖`.
 -/
 
 public section
@@ -832,19 +828,6 @@ theorem norm_sub_le_two_of_ofLp_mem_simplex {x z : PiLp 1 fun _ : α ↦ ℝ}
   refine (norm_sub_le _ _).trans ?_
   rw [norm_eq_one_of_ofLp_mem_simplex hx, norm_eq_one_of_ofLp_mem_simplex hz]
   norm_num
-
-/-- **Mixing a vector of the simplex with another one costs little against a linear loss.** For
-`u, c` in the simplex of `PiLp 1 (fun _ : α ↦ ℝ)` and `γ ≥ 0`, replacing `u` by the mixture
-`(1 - γ) • u + γ • c` changes `y (a - u)` by at most `2 γ ‖y‖`, where `‖y‖` is the dual norm:
-`y (a - u) ≤ y (a - ((1 - γ) • u + γ • c)) + 2 * γ * ‖y‖`. -/
-theorem apply_sub_le_apply_sub_one_sub_smul_add_smul_add {y : PiLp 1 (fun _ : α ↦ ℝ) →L[ℝ] ℝ}
-    {a u c : PiLp 1 fun _ : α ↦ ℝ} (hu : ofLp u ∈ simplex α) (hc : ofLp c ∈ simplex α) {γ : ℝ}
-    (hγ : 0 ≤ γ) : y (a - u) ≤ y (a - ((1 - γ) • u + γ • c)) + 2 * γ * ‖y‖ := by
-  have h_split : a - u = (a - ((1 - γ) • u + γ • c)) + γ • (c - u) := by module
-  have h_le : y (c - u) ≤ ‖y‖ * 2 := ((le_abs_self _).trans ((y).le_opNorm _)).trans
-    (mul_le_mul_of_nonneg_left (norm_sub_le_two_of_ofLp_mem_simplex hc hu) (norm_nonneg _))
-  rw [h_split, map_add, map_smul, smul_eq_mul]
-  nlinarith
 
 end PiLpOne
 

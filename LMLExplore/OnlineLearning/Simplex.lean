@@ -398,8 +398,13 @@ theorem mirrorDescent_dynRegret_le_of_negEntropy {γ : ℝ} (hγ0 : 0 < γ) (hγ
     div_nonneg ((hF' n le_rfl).hasSubgradientWithinAt (strongConvexOn_zero.mp
       (hF.mono zero_le_one)) (h_mem n le_rfl) _ (hv (n - 1) (by omega))) hη.le
   -- Step 6: replacing `u t` by the mixture `v t` costs at most `2 γ ‖y t‖`
-  have h_mix (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤ y t (a t - v t) + 2 * γ * ‖y t‖ :=
-    apply_sub_le_apply_sub_one_sub_smul_add_smul_add (hu t (mem_range.mp ht)) hc hγ0.le
+  have h_mix (t : ℕ) (ht : t ∈ range n) : y t (a t - u t) ≤ y t (a t - v t) + 2 * γ * ‖y t‖ := by
+    have h := (y t).apply_sub_le_apply_sub_one_sub_smul_add_smul_add (a t) (u t) c hγ0.le
+    have h2 := mul_le_mul_of_nonneg_left
+      (norm_sub_le_two_of_ofLp_mem_simplex hc (hu t (mem_range.mp ht)))
+      (mul_nonneg hγ0.le (norm_nonneg (y t)))
+    rw [hv_def]
+    linarith
   -- Step 7: combine the bounds
   have h_num : (bregDiv (fun x ↦ negEntropy (ofLp x)) (v (n - 1)) (a 0) (F' 0) +
       log (k / γ) * pathLength v n) / η ≤
