@@ -70,6 +70,9 @@ at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
   of the truncated logarithm `ENNReal.truncLog c f` for some level `c`.
 * `MeasureTheory.ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top`: if the extended integral
   of `log f` is finite, then `f` is almost everywhere positive and finite.
+* `MeasureTheory.ae_ne_top_of_lintegral_toENNReal_log_ne_top`,
+  `MeasureTheory.ae_ne_zero_of_lintegral_toENNReal_neg_log_ne_top`: if the positive (negative)
+  part of `log f` has a finite mean, then `f` is almost everywhere finite (nonzero).
 * `MeasureTheory.bot_lt_eintegral_of_le`: under a finite measure, the extended integral of a
   function almost everywhere at least some `b ≠ ⊥` is not `⊥`.
 * `MeasureTheory.ae_eq_zero_of_eintegral_nonpos`: an almost everywhere nonnegative function with
@@ -282,6 +285,24 @@ theorem ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top {Ω : Type*} [Measur
     ae_ne_top_of_eintegral_ne_top hf_log (eintegrable_of_eintegral_ne_bot h_bot) h_top]
     with x h1 h2
   exact ⟨by simpa using h1, by simpa using h2⟩
+
+/-- If the positive part of `log f` has a finite mean, then `f` is almost everywhere finite. -/
+theorem ae_ne_top_of_lintegral_toENNReal_log_ne_top {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {f : Ω → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (h : ∫⁻ x, (ENNReal.log (f x)).toENNReal ∂μ ≠ ∞) :
+    ∀ᵐ x ∂μ, f x ≠ ∞ := by
+  filter_upwards [ae_lt_top' (by fun_prop) h] with x hx h_top
+  simp [h_top] at hx
+
+/-- If the negative part of `log f` has a finite mean, then `f` is almost everywhere nonzero. -/
+theorem ae_ne_zero_of_lintegral_toENNReal_neg_log_ne_top {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {f : Ω → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (h : ∫⁻ x, (-ENNReal.log (f x)).toENNReal ∂μ ≠ ∞) :
+    ∀ᵐ x ∂μ, f x ≠ 0 := by
+  -- the logarithm of `(f x)⁻¹` is `-log (f x)`
+  filter_upwards [ae_ne_top_of_lintegral_toENNReal_log_ne_top (f := fun x ↦ (f x)⁻¹) hf.inv
+    (by simpa only [ENNReal.log_inv] using h)] with x hx
+  simpa using hx
 
 /-- Under a finite measure, the extended integral of a function that is almost everywhere at least
 some `b ≠ ⊥` is not `⊥`. Statlib's `eintegral_lt_top_of_le` is the bound from above. -/
