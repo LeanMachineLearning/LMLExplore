@@ -60,8 +60,9 @@ law of the stopped history at every alternative to `i`: `E` is an e-variable
   `E_n < e^{c n}` for all large enough `n`, for every `c > D(θ, ¬i)`.
 * **Certificates for exponential families.** When the arms of the alternatives to `i` have laws in
   exponential families, with vectors of natural parameters in a set `C`, the mixture likelihood
-  under a prior over the maximum likelihood on `C` (`LMLExplore.mixLikRatio`) is an e-process for
-  the alternatives to `i`, whatever the sampling rule.
+  under a prior of mass at most `1` whose coordinates are almost surely natural parameters, over
+  the maximum likelihood on `C` (`LMLExplore.mixLikRatio`), is an e-process for the alternatives
+  to `i`, whatever the sampling rule.
 
 ## Main definitions
 
@@ -78,8 +79,9 @@ In the namespace `LMLExplore.Identification`:
 
 * `IdentTask.isAltEProcess_mixLikRatio`: [EVR26, Note 39, Theorem 4 (1)] when the laws of the arms
   at the alternatives to `i` lie in exponential families, with vectors of natural parameters in a
-  set `C`, the mixture likelihood under a prior over the maximum likelihood on `C` is an e-process
-  for the alternatives to `i` along every sampling rule.
+  set `C`, the mixture likelihood under a prior of mass at most `1` whose coordinates are almost
+  surely natural parameters, over the maximum likelihood on `C`, is an e-process for the
+  alternatives to `i` along every sampling rule.
 * `IdentTask.IsAltEProcess.eintegral_log_le_answerValue_mul`: [EVR26, Note 39, Theorem 2] for an
   e-process `E` for the alternatives to an answer `i` that has an alternative, and an
   identification algorithm that stops almost surely at `θ`, `E_θ[log E] ≤ D(θ, ¬i) E_θ[τ]` at the

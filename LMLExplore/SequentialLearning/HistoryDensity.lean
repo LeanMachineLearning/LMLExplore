@@ -49,9 +49,10 @@ mixtures, which are e-variables at every stopping time.
 
 * `LMLExplore.histLikelihoodRatio_succ`: the recursion `L_{n+1}(h) = L_n(h|_n) · ρ(a_n, y_n)`.
 * `LMLExplore.measurable_histLikelihoodRatio`: its measurability, for countably many arms.
-* `LMLExplore.measurable_prod_round`, `LMLExplore.measurable_sigma_sum_round`,
-  `LMLExplore.measurable_sum_mul_llr`: the measurability of a product and of a sum of a function of
-  the rounds of a history, and of the weighted log-likelihood ratio of an observation.
+* `LMLExplore.measurable_prod_round`, `LMLExplore.measurable_prod_round_param`,
+  `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`: the measurability
+  of a product, also jointly in a parameter, and of a sum of a function of the rounds of a history,
+  and of the weighted log-likelihood ratio of an observation.
 * `Learning.stepKernel_bandit_eq_withDensity`: if `ν a` has the density `g a` with respect to
   `ν₀ a` for every arm, the step kernel of a run against `ν` is the step kernel against `ν₀` with
   the density `g` of the action and the observation of the round.
@@ -156,14 +157,28 @@ lemma histLikelihoodRatio_ne_top (ν ν₀ : Kernel α 𝓨) (n : ℕ) (h : Hist
     histLikelihoodRatio ν ν₀ n h ≠ ∞ :=
   ENNReal.prod_ne_top fun _ _ ↦ armLikelihoodRatio_ne_top ν ν₀ _
 
+/-- The pair of the action and the observation of the round `t` of a history is a measurable
+function of the history. -/
+@[fun_prop]
+lemma measurable_round_action_feedback {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {n : ℕ}
+    (t : Fin n) : Measurable fun h : Hist 𝓞 α 𝓨 n ↦ ((h t).action, (h t).feedback) := by
+  fun_prop
+
+/-- The product `∏_t g_φ(a_t, y_t)` of a function of a parameter `φ`, of the actions and of the
+observations of the rounds of an `n`-round history, jointly measurable in the three, is jointly
+measurable in the history and the parameter. -/
+lemma measurable_prod_round_param {𝓞 Φ : Type*} {m𝓞 : MeasurableSpace 𝓞} {mΦ : MeasurableSpace Φ}
+    {g : Φ → α → 𝓨 → ℝ≥0∞} (hg : Measurable fun p : Φ × α × 𝓨 ↦ g p.1 p.2.1 p.2.2) (n : ℕ) :
+    Measurable fun p : Hist 𝓞 α 𝓨 n × Φ ↦ ∏ t, g p.2 (p.1 t).action (p.1 t).feedback :=
+  Finset.measurable_prod _ fun t _ ↦
+    hg.comp (measurable_snd.prodMk ((measurable_round_action_feedback t).comp measurable_fst))
+
 /-- The product `∏_t g(a_t, y_t)` of a measurable function of the actions and the observations
 of the rounds of an `n`-round history is measurable. -/
 lemma measurable_prod_round {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {g : α → 𝓨 → ℝ≥0∞}
     (hg : Measurable (Function.uncurry g)) (n : ℕ) :
     Measurable fun h : Hist 𝓞 α 𝓨 n ↦ ∏ t, g (h t).action (h t).feedback :=
-  Finset.measurable_prod _ fun t _ ↦ hg.comp (((Round.measurable_action (𝓞 := 𝓞)).comp
-    (measurable_pi_apply t)).prodMk ((Round.measurable_feedback (𝓞 := 𝓞)).comp
-      (measurable_pi_apply t)))
+  Finset.measurable_prod _ fun t _ ↦ hg.comp (measurable_round_action_feedback t)
 
 /-- The likelihood ratio of the history is measurable, for countably many arms. -/
 @[fun_prop]
@@ -182,9 +197,7 @@ lemma measurable_sigma_sum_round {𝓞 M : Type*} {m𝓞 : MeasurableSpace 𝓞}
   measurable_sigma fun n ↦ by
     simpa only [Function.comp_def] using Finset.measurable_sum
       (f := fun t (h : Hist 𝓞 α 𝓨 n) ↦ g (h t).action (h t).feedback) Finset.univ
-      fun t _ ↦ hg.comp (((Round.measurable_action (𝓞 := 𝓞)).comp
-        (measurable_pi_apply t)).prodMk ((Round.measurable_feedback (𝓞 := 𝓞)).comp
-          (measurable_pi_apply t)))
+      fun t _ ↦ hg.comp (measurable_round_action_feedback t)
 
 /-- The weighted log-likelihood ratio `∑_{k ∈ s} w_k log (dν(a) / dκ_k(a))(y)` of an observation
 `y` of the arm `a` is measurable, for countably many arms. -/
@@ -270,8 +283,7 @@ lemma IsAlgEnvSeq.hasLaw_history_withDensity_bandit
         (h.hasCondDistrib_step n).map_eq, (h₀.hasCondDistrib_step n).map_eq, ih, hs,
         Measure.withDensity_compProd_withDensity (measurable_prod_round hg n)
           (g := fun (_ : Hist Unit α 𝓨 n) (r : Round Unit α 𝓨) ↦ g r.action r.feedback)
-          (hg.comp ((Round.measurable_action.comp measurable_snd).prodMk
-            (Round.measurable_feedback.comp measurable_snd))),
+          (hg.comp (by fun_prop)),
         map_equiv_withDensity (by fun_prop)]
       congr 1
       funext x
@@ -324,9 +336,7 @@ theorem setLIntegral_stoppedHistMeasure_lintegral_prod_le {Φ : Type*} {mΦ : Me
   -- the product of the densities is jointly measurable in the history and the parameter
   have hG (n : ℕ) : Measurable fun p : Hist Unit α 𝓨 n × Φ ↦
       ∏ t, g p.2 (p.1 t).action (p.1 t).feedback :=
-    Finset.measurable_prod _ fun t _ ↦ hg.comp (measurable_snd.prodMk
-      ((Round.measurable_action.comp ((measurable_pi_apply t).comp measurable_fst)).prodMk
-        (Round.measurable_feedback.comp ((measurable_pi_apply t).comp measurable_fst))))
+    measurable_prod_round_param hg n
   have hF : Measurable fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦
       ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π :=
     measurable_sigma fun n ↦ (hG n).lintegral_prod_right'

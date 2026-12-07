@@ -42,6 +42,8 @@ bandits of `C` [EVR26, Note 39, Theorem 4 (1)].
 The measurability statements assume countably many arms, measurable statistics, and s-finite
 reference measures and prior.
 
+* `LMLExplore.expFamilyLogLik_succ`: the log-likelihood of an `(n + 1)`-round history is that of
+  its first `n` rounds plus the log-density of its last observation.
 * `LMLExplore.ofReal_exp_expFamilyLogLik_mul_inv`: the likelihood ratio `exp (ℓ_φ - ℓ_η)` of a
   history is the product of the likelihood ratios of its observations.
 * `LMLExplore.measurable_mixLikRatio`: the statistic is a measurable function of the history.
@@ -100,8 +102,19 @@ lemma expFamilyLogLik_zero (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) 
     (h : Hist Unit α 𝓨 0) : expFamilyLogLik ρ T η ⟨0, h⟩ = 0 := by
   simp [expFamilyLogLik_def]
 
+/-- The log-likelihood of an `(n + 1)`-round history is that of its first `n` rounds plus the
+log-density `η(a) T_a(y) - ψ_a(η(a))` of its last observation `y` of the arm `a`. -/
+lemma expFamilyLogLik_succ (ρ : α → Measure 𝓨) (T : α → 𝓨 → ℝ) (η : α → ℝ) (n : ℕ)
+    (h : Hist Unit α 𝓨 (n + 1)) :
+    expFamilyLogLik ρ T η ⟨n + 1, h⟩ = expFamilyLogLik ρ T η ⟨n, fun i ↦ h i.castSucc⟩ +
+      (η (h (Fin.last n)).action * T (h (Fin.last n)).action (h (Fin.last n)).feedback -
+        cgf (T (h (Fin.last n)).action) (ρ (h (Fin.last n)).action)
+          (η (h (Fin.last n)).action)) := by
+  simp only [expFamilyLogLik_def, Fin.sum_univ_castSucc]
+
 /-- The log-likelihood of a history is a measurable function of the history, for countably many
 arms and measurable statistics. -/
+@[fun_prop]
 lemma measurable_expFamilyLogLik [Countable α] [MeasurableSingletonClass α]
     (hT : ∀ a, Measurable (T a)) (η : α → ℝ) : Measurable (expFamilyLogLik ρ T η) := by
   simp_rw [funext (expFamilyLogLik_def ρ T η)]
@@ -183,14 +196,14 @@ private lemma measurable_iSup_ofReal_exp_expFamilyLogLik [Countable α]
   have hstat : Measurable fun h : Hist Unit α 𝓨 n ↦
       ((fun t ↦ (h t).action), fun t ↦ T (h t).action (h t).feedback) :=
     (Measurable.of_eval fun t ↦ Round.measurable_action.comp (measurable_pi_apply t)).prodMk
-      (Measurable.of_eval fun t ↦ hTm.comp ((Round.measurable_action.comp
-        (measurable_pi_apply t)).prodMk (Round.measurable_feedback.comp (measurable_pi_apply t))))
+      (Measurable.of_eval fun t ↦ hTm.comp (measurable_round_action_feedback t))
   convert hF.comp hstat using 1
   funext h
   simp only [Function.comp_apply, expFamilyLogLik_def]
 
 /-- The mixture likelihood over maximum likelihood is a measurable function of the history, for
 countably many arms, measurable statistics, s-finite reference measures and an s-finite prior. -/
+@[fun_prop]
 lemma measurable_mixLikRatio [Countable α] [MeasurableSingletonClass α] [∀ a, SFinite (ρ a)]
     (hT : ∀ a, Measurable (T a)) (π : Measure (α → ℝ)) [SFinite π] (C : Set (α → ℝ)) :
     Measurable (mixLikRatio ρ T π C) := by
@@ -203,9 +216,8 @@ lemma measurable_mixLikRatio [Countable α] [MeasurableSingletonClass α] [∀ a
     have hℓ (t : Fin n) : Measurable fun p : Hist Unit α 𝓨 n × (α → ℝ) ↦
         p.2 (p.1 t).action * T (p.1 t).action (p.1 t).feedback -
           cgf (T (p.1 t).action) (ρ (p.1 t).action) (p.2 (p.1 t).action) :=
-      (measurable_logDensity (ρ := ρ) hT).comp (measurable_snd.prodMk
-        ((Round.measurable_action.comp ((measurable_pi_apply t).comp measurable_fst)).prodMk
-          (Round.measurable_feedback.comp ((measurable_pi_apply t).comp measurable_fst))))
+      (measurable_logDensity (ρ := ρ) hT).comp
+        (measurable_snd.prodMk ((measurable_round_action_feedback t).comp measurable_fst))
     simp_rw [expFamilyLogLik_def]
     exact (Finset.measurable_sum Finset.univ fun t _ ↦ hℓ t).exp.ennreal_ofReal
   exact h.lintegral_prod_right'
@@ -227,13 +239,13 @@ lemma mixLikRatio_le {π : Measure (α → ℝ)} {C : Set (α → ℝ)} {η : α
   gcongr
   exact le_biSup (fun η ↦ ENNReal.ofReal (Real.exp (expFamilyLogLik ρ T η x))) hη
 
-/-- **The mixture likelihood over maximum likelihood is an e-process**, the bandit form of
-[EVR26, Note 39, Theorem 4 (1)]. Let `ν₀` be the bandit whose arm `a` has the law of natural
-parameter `η a` in the exponential family of `ρ a` and `T a`, with `η ∈ C`, and let `π` be an
-s-finite prior on the vectors of natural parameters whose coordinates are almost surely natural
-parameters of the families. Then for every algorithm and every stopping rule `S`, the expectation
-of the mixture likelihood under `π` over the maximum likelihood on `C`, at the stopped history
-against `ν₀` and on the event that `S` stops, is at most `π(univ)`. -/
+/-- **Expectation of the mixture likelihood over maximum likelihood at a stopping time**, the
+bound in the proof of [EVR26, Note 39, Theorem 4 (1)] for one bandit. Let `ν₀` be the bandit whose
+arm `a` has the law of natural parameter `η a` in the exponential family of `ρ a` and `T a`, with
+`η ∈ C`, and let `π` be an s-finite prior on the vectors of natural parameters whose coordinates
+are almost surely natural parameters of the families. Then for every algorithm and every stopping
+rule `S`, the expectation of the mixture likelihood under `π` over the maximum likelihood on `C`,
+at the stopped history against `ν₀` and on the event that `S` stops, is at most `π(univ)`. -/
 theorem setLIntegral_stoppedHistMeasure_mixLikRatio_le [Countable α] [MeasurableSingletonClass α]
     [∀ a, SFinite (ρ a)] (hT : ∀ a, Measurable (T a)) {ν₀ : Kernel α 𝓨} [IsMarkovKernel ν₀]
     {η : α → ℝ} (hν₀ : ∀ a, ν₀ a = (ρ a).expFamily (T a) (η a)) {C : Set (α → ℝ)} (hη : η ∈ C)
