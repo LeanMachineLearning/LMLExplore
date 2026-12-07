@@ -8,6 +8,7 @@ module
 public import LMLExplore.SequentialLearning.LikelihoodRatio
 public import Mathlib.Probability.Moments.SubGaussian
 public import Mathlib.Probability.StrongLaw
+import LMLExplore.Data.Nat.Log
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Probability.StrongLaw
 
@@ -312,6 +313,46 @@ theorem IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le
         ring
       · exact h.measure_lt_sum_abs_sub_truncation_le hz hint hε hT
 
+/-- For square-integrable `z` and `ε > 0`, the probability of a deviation `ε 2 ^ k` of the centred
+sums before the horizon `2 ^ k` is at most
+`8 / ε² (25 / 32) ^ k + 4 / ε ∑_a E_{ν a}[z²] (4 / 5) ^ k`, a summable bound. -/
+private lemma IsAlgEnvSeq.measure_exists_le_two_pow_lt_sum_sub_integral_le
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {z : α → 𝓨 → ℝ}
+    (hz : Measurable (Function.uncurry z)) (hz2 : ∀ a, MemLp (z a) 2 (ν a)) {ε : ℝ}
+    (hε : 0 < ε) (k : ℕ) :
+    P {ω | ∃ n ≤ 2 ^ k, ε * ((2 ^ k : ℕ) : ℝ) < ∑ t ∈ range n,
+      (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))} ≤
+      ENNReal.ofReal (8 / ε ^ 2 * (25 / 32) ^ k +
+        4 / ε * (∑ a, ∫ y, z a y ^ 2 ∂ν a) * (4 / 5) ^ k) := by
+  have hM : (0 : ℝ) < (5 / 4) ^ k := by positivity
+  refine (h.measure_exists_le_mul_lt_sum_sub_integral_le hz
+    (fun a ↦ (hz2 a).integrable one_le_two) hε hM (2 ^ k)).trans ?_
+  rw [← ENNReal.ofReal_add (exp_pos _).le (mul_nonneg (by positivity)
+    (Finset.sum_nonneg fun a _ ↦ integral_nonneg fun y ↦ abs_nonneg _))]
+  refine ENNReal.ofReal_le_ofReal (add_le_add ?_ ?_)
+  · -- `exp (-x) ≤ 1 / x` at `x = ε ^ 2 / 8 (32 / 25) ^ k`
+    have h32 : ((5 / 4 : ℝ) ^ k) ^ 2 * (32 / 25) ^ k = 2 ^ k := by
+      rw [pow_right_comm, ← mul_pow]
+      norm_num
+    have hx0 : 0 < ε ^ 2 / 8 * (32 / 25 : ℝ) ^ k := by positivity
+    have hx : ε ^ 2 * ((2 ^ k : ℕ) : ℝ) / (8 * ((5 / 4) ^ k) ^ 2) = ε ^ 2 / 8 * (32 / 25) ^ k := by
+      push_cast
+      rw [← h32]
+      field_simp
+    have hinv : (ε ^ 2 / 8 * (32 / 25 : ℝ) ^ k)⁻¹ = 8 / ε ^ 2 * (25 / 32) ^ k := by
+      simp only [div_pow]
+      field_simp
+    rw [hx, exp_neg, ← hinv]
+    exact inv_anti₀ hx0 ((le_add_of_nonneg_right zero_le_one).trans (add_one_le_exp _))
+  · -- the remainders of the truncations, bounded by the second moments
+    calc 4 / ε * ∑ a, ∫ y, |z a y - truncation (z a) ((5 / 4) ^ k) y| ∂ν a
+    _ ≤ 4 / ε * ∑ a, (∫ y, z a y ^ 2 ∂ν a) / (5 / 4) ^ k := by
+        gcongr with a
+        exact integral_abs_sub_truncation_le (hz2 a) hM
+    _ = 4 / ε * (∑ a, ∫ y, z a y ^ 2 ∂ν a) * (4 / 5) ^ k := by
+        simp only [← Finset.sum_div, div_pow]
+        field_simp
+
 omit [Fintype α] in
 /-- **Almost surely, the centred sums are eventually at most `ε n`**, for square-integrable
 functions of the observations. Along a run of any algorithm against the stochastic bandit `ν` with
@@ -324,73 +365,33 @@ theorem IsAlgEnvSeq.ae_eventually_sum_sub_integral_le_mul [Finite α]
     ∀ᵐ ω ∂P, ∀ᶠ n : ℕ in atTop,
       ∑ t ∈ range n, (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω)) ≤ ε * n := by
   have := Fintype.ofFinite α
-  have hint (a : α) : Integrable (z a) (ν a) := (hz2 a).integrable one_le_two
-  set C : ℝ := ∑ a, ∫ y, z a y ^ 2 ∂ν a with hC
-  have hC0 : 0 ≤ C := Finset.sum_nonneg fun a _ ↦ integral_nonneg fun y ↦ sq_nonneg _
-  -- Step 1: a deviation `ε 2 ^ k / 2` before the horizon `2 ^ k` has probability at most `f k`,
-  -- by the bound of the weak law with the truncation at the level `(5 / 4) ^ k`
-  set D : ℕ → Set Ω := fun k ↦ {ω | ∃ n ≤ 2 ^ k, ε / 2 * ((2 ^ k : ℕ) : ℝ) < ∑ t ∈ range n,
-    (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))} with hD
-  set f : ℕ → ℝ := fun k ↦ 32 / ε ^ 2 * (25 / 32) ^ k + 8 / ε * C * (4 / 5) ^ k with hf
-  have hf0 (k : ℕ) : 0 ≤ f k := by positivity
-  have hD_le (k : ℕ) : P (D k) ≤ ENNReal.ofReal (f k) := by
-    have hM : (0 : ℝ) < (5 / 4) ^ k := by positivity
-    refine (h.measure_exists_le_mul_lt_sum_sub_integral_le hz hint (half_pos hε) hM
-      (2 ^ k)).trans ?_
-    rw [← ENNReal.ofReal_add (exp_pos _).le (mul_nonneg (by positivity)
-      (Finset.sum_nonneg fun a _ ↦ integral_nonneg fun y ↦ abs_nonneg _))]
-    refine ENNReal.ofReal_le_ofReal (add_le_add ?_ ?_)
-    · -- `exp (-x) ≤ 1 / x` at `x = ε ^ 2 / 32 (32 / 25) ^ k`
-      have hx : (ε / 2) ^ 2 * ((2 ^ k : ℕ) : ℝ) / (8 * ((5 / 4) ^ k) ^ 2) =
-          ε ^ 2 / 32 * (32 / 25) ^ k := by
-        have h2 : (2 : ℝ) ^ k = (32 / 25) ^ k * ((5 / 4) ^ 2) ^ k := by
-          rw [← mul_pow]
-          norm_num
-        rw [Nat.cast_pow, Nat.cast_ofNat, ← pow_mul, mul_comm k 2, pow_mul, h2]
-        field_simp
-        ring
-      have hx0 : 0 < ε ^ 2 / 32 * (32 / 25 : ℝ) ^ k := by positivity
-      rw [hx, exp_neg, show (32 / ε ^ 2 * (25 / 32) ^ k : ℝ) = (ε ^ 2 / 32 * (32 / 25) ^ k)⁻¹ by
-        rw [mul_inv, inv_div, ← inv_pow, inv_div]]
-      exact inv_anti₀ hx0 ((le_add_of_nonneg_right zero_le_one).trans (add_one_le_exp _))
-    · -- the remainders of the truncations, bounded by the second moments
-      calc 4 / (ε / 2) * ∑ a, ∫ y, |z a y - truncation (z a) ((5 / 4) ^ k) y| ∂ν a
-      _ ≤ 4 / (ε / 2) * ∑ a, (∫ y, z a y ^ 2 ∂ν a) / (5 / 4) ^ k := by
-          gcongr with a
-          exact integral_abs_sub_truncation_le (hz2 a) hM
-      _ = 8 / ε * C * (4 / 5) ^ k := by
-          rw [← Finset.sum_div, ← hC, div_eq_mul_inv _ ((5 / 4 : ℝ) ^ k), ← inv_pow, inv_div]
-          ring
-  -- Step 2: the bounds are summable, and by the Borel–Cantelli lemma almost surely only finitely
-  -- many deviations occur
-  have hfs : Summable f :=
+  -- Step 1: the probabilities of the deviations `ε 2 ^ k / 2` before the horizons `2 ^ k` are
+  -- summable, and by the Borel–Cantelli lemma almost surely only finitely many occur
+  have hfs : Summable fun k : ℕ ↦ 8 / (ε / 2) ^ 2 * (25 / 32 : ℝ) ^ k +
+      4 / (ε / 2) * (∑ a, ∫ y, z a y ^ 2 ∂ν a) * (4 / 5) ^ k :=
     ((summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _).add
       ((summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _)
-  have hsum : ∑' k, P (D k) ≠ ⊤ := by
-    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hD_le)
-    rw [← ENNReal.ofReal_tsum_of_nonneg hf0 hfs]
+  have hsum : ∑' k : ℕ, P {ω | ∃ n ≤ 2 ^ k, ε / 2 * ((2 ^ k : ℕ) : ℝ) < ∑ t ∈ range n,
+      (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))} ≠ ⊤ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum fun k ↦
+      h.measure_exists_le_two_pow_lt_sum_sub_integral_le hz hz2 (half_pos hε) k)
+    rw [← ENNReal.ofReal_tsum_of_nonneg (fun k ↦ by positivity) hfs]
     exact ENNReal.ofReal_ne_top
   filter_upwards [ae_eventually_notMem hsum] with ω hω
   obtain ⟨K, hK⟩ := eventually_atTop.1 hω
-  -- Step 3: for `n ≥ 2`, `n ≤ 2 ^ k ≤ 2 n` with `k = ⌈log₂ n⌉`
-  filter_upwards [eventually_ge_atTop (max 2 (2 ^ K))] with n hn
-  have hn2 : 2 ≤ n := le_of_max_le_left hn
-  set k := Nat.clog 2 n with hk
-  have hnk : n ≤ 2 ^ k := Nat.le_pow_clog one_lt_two n
+  -- Step 2: for `n ≥ 2 ^ K`, `n ≤ 2 ^ k ≤ 2 n` with `k = ⌈log₂ n⌉ ≥ K`
+  filter_upwards [eventually_ge_atTop (2 ^ K)] with n hn
+  set k := Nat.clog 2 n
   have hkK : K ≤ k := by
     rw [← Nat.clog_pow 2 K one_lt_two]
-    exact Nat.clog_mono_right 2 (le_of_max_le_right hn)
-  have h2k : 2 ^ k ≤ 2 * n := by
-    have hlt := Nat.pow_pred_clog_lt_self 2 (x := n) (by omega)
-    rw [← hk] at hlt
-    have hk1 : 0 < k := Nat.clog_pos one_lt_two (by omega)
-    rw [← Nat.succ_pred_eq_of_pos hk1, pow_succ']
-    omega
+    exact Nat.clog_mono_right 2 hn
   have hnot := hK k hkK
-  simp only [hD, Set.mem_ofPred_eq, not_exists, not_and, not_lt] at hnot
+  simp only [not_exists, not_and, not_lt] at hnot
   calc ∑ t ∈ range n, (z (A t ω) (Y t ω) - ∫ y, z (A t ω) y ∂ν (A t ω))
-  _ ≤ ε / 2 * ((2 ^ k : ℕ) : ℝ) := hnot n hnk
-  _ ≤ ε / 2 * ((2 * n : ℕ) : ℝ) := by gcongr
+  _ ≤ ε / 2 * ((2 ^ k : ℕ) : ℝ) := hnot n (Nat.le_pow_clog one_lt_two n)
+  _ ≤ ε / 2 * ((2 * n : ℕ) : ℝ) := by
+      gcongr
+      exact Nat.pow_clog_le_mul two_ne_zero ((pow_pos two_pos K).trans_le hn).ne'
   _ = ε * n := by push_cast; ring
 
 end Learning

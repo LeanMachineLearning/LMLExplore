@@ -449,14 +449,8 @@ private lemma IsAltEProcess.ae_eventually_lt_exp_mul_of_lt [Fintype α]
     (measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights) hz2 hε
   -- Step 3: by the Borel–Cantelli lemma, almost surely, for all large `n`, `E` does not reach
   -- `e^{c n}` while the log-likelihood ratio is at most `(d + ε) n`
-  have h_geom : Summable fun n : ℕ ↦ Real.exp (-((c - d) / 2 * n)) := by
-    have h_eq : (fun n : ℕ ↦ Real.exp (-((c - d) / 2 * n))) =
-        fun n : ℕ ↦ Real.exp (-((c - d) / 2)) ^ n := by
-      ext n
-      rw [← Real.exp_natCast_mul]
-      ring_nf
-    rw [h_eq]
-    exact summable_geometric_of_lt_one (Real.exp_pos _).le (Real.exp_lt_one_iff.2 (by linarith))
+  have h_geom : Summable fun n : ℕ ↦ Real.exp (-((c - d) / 2 * n)) :=
+    (Real.summable_exp_nat_mul_iff.2 (neg_lt_zero.2 hε)).congr fun n ↦ by rw [mul_neg, mul_comm]
   have hsum : ∑' n : ℕ, P {ω | ∃ m, ENNReal.ofReal (Real.exp (c * n)) ≤
       E ⟨m, history O X Y m ω⟩ ∧ ∑ t ∈ range m, ∑ θ' ∈ q.weights.support, q.weights θ' *
         llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω) ≤ (d + (c - d) / 2) * n} ≠ ∞ := by
