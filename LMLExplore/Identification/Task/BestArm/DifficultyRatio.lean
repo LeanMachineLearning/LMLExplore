@@ -9,6 +9,7 @@ public import LMLExplore.Identification.DifficultyRatio
 public import LMLExplore.Identification.Task.BestArm.Basic
 public import LMLExplore.Identification.Task.BestArm.StaticProportions
 import LMLExplore.Analysis.PSeries
+import LMLExplore.Identification.Task.BestArm.Gaussian
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.Logic.Equiv.Fin
 import Mathlib.Analysis.Complex.ExponentialBounds

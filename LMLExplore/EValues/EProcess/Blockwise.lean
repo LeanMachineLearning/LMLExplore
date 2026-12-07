@@ -86,46 +86,12 @@ is at most the value of `E` at the index of the first block end after `τ`, a st
 reduced filtration. -/
 theorem IsEProcess.extend (ht : StrictMono t) (hE : IsEProcess E (ℱ.comp ht.monotone) S) :
     IsEProcess (Function.extend t E 0) ℱ S := by
-  refine .of_lintegral_le_one (fun j ↦ ?_) fun τ hτ N hτN P hP ↦ ?_
-  · by_cases hj : ∃ k, t k = j
-    · obtain ⟨k, rfl⟩ := hj
-      rw [ht.injective.extend_apply]
-      exact (Filtration.measurable_comp_iff ℱ ht.monotone k).1 (hE.adapted k)
-    · rw [Function.extend_apply' _ _ _ hj]
-      exact measurable_const
-  -- the index of the first block end after `τ`, at most `N` since `τ ≤ N ≤ t N`
-  have hex (ω : Ω) : ∃ k, τ ω ≤ t k :=
-    ⟨N, (hτN ω).trans (Nat.cast_le.2 (ht.id_le N))⟩
-  classical
-  set κ : Ω → WithTop ℕ := fun ω ↦ Nat.find (hex ω) with hκ_def
-  have hκ_le (ω : Ω) (k : ℕ) : κ ω ≤ k ↔ τ ω ≤ t k := by
-    rw [hκ_def, Nat.cast_le, Nat.find_le_iff]
-    exact ⟨fun ⟨m, hmk, hm⟩ ↦ hm.trans (Nat.cast_le.2 (ht.monotone hmk)), fun h ↦ ⟨k, le_rfl, h⟩⟩
-  have hκ : IsStoppingTime (ℱ.comp ht.monotone) κ := fun k ↦ by
-    have h_eq : {ω | κ ω ≤ WithTop.some k} = {ω | τ ω ≤ t k} := by
-      ext ω
-      rw [Set.mem_ofPred_eq, Set.mem_ofPred_eq, ← Nat.cast_withTop]
-      exact hκ_le ω k
-    rw [h_eq]
-    exact (Filtration.measurableSet_comp_iff ℱ ht.monotone k).2
-      (hτ.measurableSet_le_natCast (t k))
-  have hκN (ω : Ω) : κ ω ≤ N := (hκ_le ω N).2 ((hτN ω).trans (Nat.cast_le.2 (ht.id_le N)))
-  -- the lifted process at `τ` is at most `E` at `κ`
-  refine (lintegral_mono fun ω ↦ ?_).trans
-    ((hE.isEVar_stoppedValue_of_le hκ hκN).lintegral_le_one hP)
-  simp only [stoppedValue]
-  by_cases hj : ∃ k, t k = (τ ω).untopA
-  · obtain ⟨k, hk⟩ := hj
-    have hτk : τ ω = t k := by
-      rw [hk, WithTop.natCast_untopA (WithTop.ne_top_of_le_natCast (hτN ω))]
-    have hκk : Nat.find (hex ω) = k := by
-      have h := hτk.symm.trans_le (Nat.find_spec (hex ω))
-      rw [Nat.cast_le, ht.le_iff_le] at h
-      exact le_antisymm (Nat.find_min' _ hτk.le) h
-    rw [← hk, ht.injective.extend_apply, hκ_def]
-    simp [hκk]
-  · rw [Function.extend_apply' _ _ _ hj]
-    exact zero_le
+  refine .of_lintegral_le_one (hE.adapted.extend ht) fun τ hτ N hτN P hP ↦ ?_
+  -- the index `κ ≤ τ ≤ N` of the first block end after `τ`
+  obtain ⟨κ, hκ, hκτ, hle⟩ := hτ.exists_isStoppingTime_comp_stoppedValue_extend_le ht
+    fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)
+  exact (lintegral_mono (hle E)).trans
+    ((hE.isEVar_stoppedValue_of_le hκ fun ω ↦ (hκτ ω).trans (hτN ω)).lintegral_le_one hP)
 
 /-- **Blockwise e-processes are lifted e-processes.** For a strictly increasing sequence `t` of
 block ends, a process `E` is an e-process for the reduced filtration `ℱ.comp ht.monotone` exactly

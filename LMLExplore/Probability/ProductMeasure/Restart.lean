@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Algebra.BigOperators.Group.Finset.Indicator
 import LMLExplore.Algebra.GroupWithZero.Indicator
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Logic.Function.DependsOn
 import LMLExplore.Probability.Process.StoppedValue
 
@@ -67,8 +68,12 @@ every `n`: a round restarted each time it ends is completed at least about `n / 
 * `ProbabilityTheory.restartTime_le_iff_le_restartCount`: when every round uses at least one
   observation, the first `j` rounds end within the first `n` observations exactly when
   `j ≤ restartCount σ n`.
+* `ProbabilityTheory.measurable_toNat_min_and_dependsOnBefore`: a stopping time capped at a
+  constant is a round, measurable and determined by the observations before it.
 * `ProbabilityTheory.natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount`: the
   elementary renewal bound `n + 1 ≤ 𝔼 σ (1 + 𝔼 (restartCount σ n))` under an i.i.d. law.
+* `ProbabilityTheory.add_one_div_sub_one_le_integral_restartCount_toNat_min`: for a stopping time
+  `T ≥ 1` capped at a constant, `(n + 1) / 𝔼 T - 1 ≤ 𝔼 (restartCount (min T M) n)`.
 
 ## Implementation notes
 
@@ -164,6 +169,18 @@ theorem isStoppingTime_piLT_iff_dependsOnBefore {σ : (ℕ → 𝓧) → ℕ} :
       using 1
     ext ω
     simp
+
+/-- **A stopping time capped at a constant is a round.** For a stopping time `T` of the filtration
+`Filtration.piLT` of the observations, with values in `ℕ∞`, and a constant `M`, the random
+time `min T M`, read in `ℕ`, is measurable and determined by the observations before it. -/
+theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → ℕ∞}
+    (hT : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) T) (M : ℕ) :
+    Measurable (fun ω ↦ ENat.toNat (min (T ω) M)) ∧
+      DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) M)) (fun ω ↦ ENat.toNat (min (T ω) M)) := by
+  refine isStoppingTime_piLT_iff_dependsOnBefore.1 ?_
+  -- `min T M` is finite, so it is the cast of its value in `ℕ`
+  convert hT.min_const M using 2 with ω
+  exact ENat.natCast_toNat_min _ M
 
 /-! ### The strong Markov property at a stopping time -/
 
@@ -552,6 +569,52 @@ theorem natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount
   _ = _ := by
     rw [lintegral_restartCount hσm, Finset.sum_range_succ', add_comm]
     simp
+
+/-- **The renewal bound for a capped stopping time.** Let `T ≥ 1` be a stopping time of
+`Filtration.piLT`, with values in `ℕ∞`, and `M ≥ 1`. Under the i.i.d. law of a probability measure
+`Q` under which `T` has a finite expectation `𝔼 T`, the number `N_n` of rounds of duration
+`min T M`, restarted each time they end, completed within the first `n` observations satisfies
+`(n + 1) / 𝔼 T - 1 ≤ 𝔼 N_n`. -/
+theorem add_one_div_sub_one_le_integral_restartCount_toNat_min {T : (ℕ → 𝓧) → ℕ∞}
+    (hT : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) T) (hT1 : ∀ ω, 1 ≤ T ω)
+    {M : ℕ} (hM : 1 ≤ M) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≠ ⊤) (n : ℕ) :
+    ((n : ℝ) + 1) / (∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)).toReal - 1 ≤
+      ∫ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M)) n ω : ℝ)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT M
+  set μ := ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  set EN := ∫⁻ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M)) n ω : ℝ≥0∞)
+    ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  have hENtop : EN ≠ ⊤ := by
+    refine ne_top_of_le_ne_top (ENNReal.natCast_ne_top n) ?_
+    calc EN ≤ ∫⁻ _, (n : ℝ≥0∞) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
+          lintegral_mono fun ω ↦ by exact_mod_cast restartCount_le n ω
+    _ = n := by simp
+  -- Step 1: the renewal bound for the capped rounds, which are no longer than `T`
+  have h1 : ((n : ℝ≥0∞) + 1) ≤ μ * (1 + EN) := by
+    refine (natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount hσ hσm
+      (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hM) Q n).trans (mul_le_mul' (lintegral_mono
+        fun ω ↦ ?_) le_rfl)
+    rw [← ENat.toENNReal_coe,
+      ENat.natCast_toNat (ne_top_of_le_ne_top (ENat.natCast_ne_top M) (min_le_right _ _))]
+    exact ENat.toENNReal_le.2 (min_le_left _ _)
+  -- Step 2: in `ℝ`, where `𝔼 T > 0`
+  have h2 : (n : ℝ) + 1 ≤ μ.toReal * (1 + EN.toReal) := by
+    have := ENNReal.toReal_mono (ENNReal.mul_ne_top hμ (ENNReal.add_ne_top.2
+      ⟨ENNReal.one_ne_top, hENtop⟩)) h1
+    rwa [ENNReal.toReal_mul, ENNReal.toReal_add ENNReal.one_ne_top hENtop, ENNReal.toReal_one,
+      ENNReal.toReal_add (ENNReal.natCast_ne_top n) ENNReal.one_ne_top, ENNReal.toReal_natCast,
+      ENNReal.toReal_one] at this
+  have hμ0 : 0 < μ.toReal := by
+    by_contra h0
+    rw [le_antisymm (not_lt.1 h0) ENNReal.toReal_nonneg, zero_mul] at h2
+    linarith [n.cast_nonneg (α := ℝ)]
+  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun ω ↦ Nat.cast_nonneg _)
+    (measurable_from_nat.comp (measurable_restartCount hσm n)).aestronglyMeasurable]
+  simp only [ENNReal.ofReal_natCast]
+  rw [div_sub_one hμ0.ne', div_le_iff₀ hμ0]
+  linarith
 
 end Count
 

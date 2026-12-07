@@ -132,14 +132,9 @@ are the measurable functions bounded by `1` everywhere. -/
 theorem isEVar_iff_of_forall_exists_etvDist_dirac_lt (hS : ∀ P ∈ S, P univ ≤ 1)
     (hS_dirac : ∀ x : Ω, ∀ ε > 0, ∃ P ∈ S, etvDist P (Measure.dirac x) < ε)
     {X : Ω → ℝ≥0∞} :
-    IsEVar X S ↔ Measurable X ∧ ∀ x, X x ≤ 1 := by
-  refine ⟨fun hX ↦ ⟨hX.measurable, fun x ↦ ?_⟩, fun h ↦ ⟨h.1, fun P hP ↦ ?_⟩⟩
-  · have hx : Measure.dirac x ∈ effectiveSet S :=
-      mem_effectiveSet_of_forall_exists_mem_etvDist_lt (hS_dirac x)
-    simpa [lintegral_dirac' x hX.measurable] using hx X hX
-  · calc ∫⁻ ω, X ω ∂P ≤ ∫⁻ _, 1 ∂P := lintegral_mono h.2
-    _ = P univ := lintegral_one
-    _ ≤ 1 := hS P hP
+    IsEVar X S ↔ Measurable X ∧ ∀ x, X x ≤ 1 :=
+  isEVar_iff_of_forall_dirac_mem_effectiveSet hS fun x ↦
+    mem_effectiveSet_of_forall_exists_mem_etvDist_lt (hS_dirac x)
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S : Set (Measure 𝓧)}
 

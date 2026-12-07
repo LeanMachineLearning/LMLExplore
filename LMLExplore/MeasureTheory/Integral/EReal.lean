@@ -63,6 +63,8 @@ The extended integral of a finite sum is the sum of the extended integrals when 
 * `MeasureTheory.setEIntegral_log_eq_eintegral_log_piecewise`: the extended integral of `log f`
   over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
   outside `s`.
+* `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
+  `log (c * f)`, for a constant `c ≠ 0, ∞`, is that of `log f` plus `log c`.
 -/
 
 public section
@@ -291,5 +293,18 @@ theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpac
   refine eintegral_congr_ae ?_
   filter_upwards [ae_restrict_mem hs] with x hx
   rw [Set.piecewise_eq_of_mem _ _ _ hx]
+
+/-- Under a probability measure, the extended integral of `log (c * f)`, for a constant
+`c ≠ 0, ∞`, is the extended integral of `log f` plus `log c`. -/
+theorem eintegral_log_const_mul {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
+    (hf : AEMeasurable f μ) :
+    ∫ᵉ x, ENNReal.log (c * f x) ∂μ = ∫ᵉ x, ENNReal.log (f x) ∂μ + ENNReal.log c := by
+  have hconst : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by
+    rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
+  simp_rw [ENNReal.log_mul_add, add_comm (ENNReal.log c)]
+  rw [eintegral_add' (f := fun x ↦ ENNReal.log (f x)) (g := fun _ ↦ ENNReal.log c)
+    (ENNReal.measurable_log.comp_aemeasurable hf) aemeasurable_const (by simp [hconst, hc])
+    (by simp [hconst, hc₀]), hconst]
 
 end MeasureTheory

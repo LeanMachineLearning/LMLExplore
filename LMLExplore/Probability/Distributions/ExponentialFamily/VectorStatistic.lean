@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Basic
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Bregman.Basic
-public import LMLExplore.Analysis.InnerProductSpace.OrthonormalBasis
+public import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basis
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv

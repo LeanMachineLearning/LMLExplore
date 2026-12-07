@@ -298,11 +298,8 @@ lemma tendsto_subgaussianRate_atTop (σ2 : ℝ≥0) (y : ℝ) :
   have h_log : Tendsto (fun u : ℕ ↦ log (u : ℝ) / u) atTop (𝓝 0) := by
     simpa [Function.comp_def] using (tendsto_pow_log_div_mul_add_atTop 1 0 1 one_ne_zero).comp
       tendsto_natCast_atTop_atTop
-  have h_log_succ : Tendsto (fun u : ℕ ↦ log ((u : ℝ) + 1) / u) atTop (𝓝 0) := by
-    simpa [Function.comp_def] using (tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
-      (tendsto_natCast_atTop_atTop.comp (tendsto_add_atTop_nat 1))
   have h_sum := ((tendsto_const_div_atTop_nhds_zero_nat (log 2 + y)).add
-    (h_log.add h_log_succ)).const_mul (2 * (σ2 : ℝ))
+    (h_log.add tendsto_log_natCast_add_one_div_natCast)).const_mul (2 * (σ2 : ℝ))
   rw [add_zero, add_zero, mul_zero] at h_sum
   have h_sqrt := (continuous_sqrt.tendsto 0).comp h_sum
   rw [sqrt_zero] at h_sqrt
