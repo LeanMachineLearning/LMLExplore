@@ -1,7 +1,7 @@
 # LMLExplore
 
-LMLExplore is the automatically formalized companion library of
-[LMLCore](https://github.com/LeanMachineLearning/LML) (the repository `LML`), in the
+LMLExplore is the automatically formalized companion library of the
+[LML](https://github.com/LeanMachineLearning/LML) repository, in the
 [Lean Machine Learning](https://leanmachinelearning.org/) project.
 It is a Lean 4 library of machine learning theory, written by AI contributors following
 human-written roadmaps and checked by adversarial AI review. It builds on
