@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Normed.Module.Normalize
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
+public import LMLExplore.Probability.Distributions.Chi
 import LMLExplore.MeasureTheory.Constructions.HaarToSphere
 import TauCeti.Probability.Distributions.Uniform.Sphere.Basic
 import TauCeti.Probability.Distributions.Chi.Moments
@@ -19,11 +20,17 @@ dimension `d`, this file studies the logarithm of the norm `log ‖Z‖` and the
 `Z / ‖Z‖` (Mathlib's `NormedSpace.normalize`), together with their behaviour under a shift
 `Z ↦ c + Z`. These are the log-polar coordinates in which the Gaussian scale family
 `{N(0, σ² I) : σ > 0}` becomes a location family in the log-radius, independent of the direction.
+The direction of `c + Z` does not change when `c + Z` is scaled, and its law has an explicit
+density with respect to the law of the direction of `Z`, the uniform law on the sphere; along a
+line `c = δ v` these densities have a monotone likelihood ratio in `⟪x, v⟫`, a form of the
+monotone likelihood ratio of the noncentral `t` laws [Kru54].
 
 ## Main definitions
 
 * `LMLExplore.gaussianRadialMass E`: the radial normalizer `∫_0^∞ r^(d-1) φ(r) dr` of the standard
   Gaussian law, with `φ` its density as a function of the radius.
+* `LMLExplore.gaussianDirectionDensity c`: the function `x ↦ exp (-‖c‖² / 2) M (⟪x, c⟫)`, with `M`
+  the moment generating function of the chi law whose degree is the dimension `d`.
 
 ## Main statements
 
@@ -39,6 +46,10 @@ dimension `d`, this file studies the logarithm of the norm `log ‖Z‖` and the
 * `LMLExplore.exists_map_normalize_add_le`: the law of the direction of `c + Z` is at most
   `K (1 + ‖c‖)^(d - 1)` times the law of the direction of `Z`, for a constant `K` that depends
   only on the dimension.
+* `LMLExplore.map_normalize_add_stdGaussian`: the law of the direction of `c + Z` has density
+  `gaussianDirectionDensity c` with respect to the law of the direction of `Z`.
+* `LMLExplore.hasMonotoneLikelihoodRatio_gaussianDirectionDensity`: for `v : E`, the densities
+  `gaussianDirectionDensity (δ • v)`, `δ ∈ ℝ`, have a monotone likelihood ratio in `⟪x, v⟫`.
 
 ## Implementation notes
 
@@ -50,10 +61,16 @@ density is at most its value at the origin, and at least `e^{-1/2}` times that v
 ball. The bound on the law of the direction of `c + Z` is computed in polar coordinates
 (`LMLExplore.map_normalize_withDensity`): at a direction `u` its density is
 `∫_0^∞ r^(d-1) φ(r u - c) dr / ∫_0^∞ r^(d-1) φ(r u) dr`, with `φ` the Gaussian density, and
-`‖r u - c‖ ≥ |r - ‖c‖|`.
+`‖r u - c‖ ≥ |r - ‖c‖|`. For a unit vector `u`, `‖r u - c‖² = r² - 2 r ⟪u, c⟫ + ‖c‖²`, so that
+the same radial integral is `exp (-‖c‖² / 2)` times the moment generating function at `⟪u, c⟫` of
+the chi law, up to the radial normalizer. The monotone likelihood ratio is then the total
+positivity of order two of that moment generating function,
+`ProbabilityTheory.mgf_chiMeasure_mul_mul_le`.
 
 ## References
 
+* [Kru54] W. Kruskal, *The monotonicity of the ratio of two noncentral t density functions*, Ann.
+  Math. Statist. 25 (1954).
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 29, and the
   Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026.
 -/
@@ -61,7 +78,7 @@ ball. The bound on the law of the direction of `c + Z` is computed in polar coor
 public section
 
 open MeasureTheory ProbabilityTheory TauCeti TauCeti.Probability
-open scoped ENNReal
+open scoped ENNReal InnerProductSpace
 
 namespace LMLExplore
 
@@ -385,5 +402,177 @@ theorem exists_map_normalize_add_le : ∃ K : ℝ, 0 < K ∧ ∀ c : E,
         (N0 * ∫⁻ u : Metric.sphere (0 : E) 1, s.indicator 1 (u : E) ∂σ) := by
         rw [ENNReal.ofReal_mul (by positivity), mul_comm (ENNReal.ofReal _)]
         gcongr
+
+/-! ### The law of the direction of a shifted Gaussian vector -/
+
+/-- The density `x ↦ exp (-‖c‖² / 2) M (⟪x, c⟫)` of the law of the direction of `c + Z`, for a
+standard Gaussian vector `Z` on `E`, with respect to the law of the direction of `Z` (see
+`LMLExplore.map_normalize_add_stdGaussian`), where `M` is the moment generating function of the
+chi law whose degree is the dimension of `E`. -/
+noncomputable def gaussianDirectionDensity (c x : E) : ℝ≥0∞ :=
+  ENNReal.ofReal (Real.exp (-‖c‖ ^ 2 / 2) * mgf id (chiMeasure (Module.finrank ℝ E) 1) ⟪x, c⟫_ℝ)
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- The definition of `gaussianDirectionDensity`. -/
+theorem gaussianDirectionDensity_def (c x : E) :
+    gaussianDirectionDensity c x = ENNReal.ofReal
+      (Real.exp (-‖c‖ ^ 2 / 2) * mgf id (chiMeasure (Module.finrank ℝ E) 1) ⟪x, c⟫_ℝ) :=
+  (rfl)
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- The density of the direction of a shifted Gaussian vector is positive. -/
+theorem gaussianDirectionDensity_ne_zero (c x : E) : gaussianDirectionDensity c x ≠ 0 := by
+  have := isProbabilityMeasure_chiMeasure (Nat.cast_nonneg (Module.finrank ℝ E)) one_pos
+  rw [gaussianDirectionDensity_def]
+  exact (ENNReal.ofReal_pos.mpr (mul_pos (Real.exp_pos _)
+    (mgf_pos (integrable_exp_mul_id_chiMeasure _ _ _)))).ne'
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- The density of the direction of a shifted Gaussian vector is finite. -/
+theorem gaussianDirectionDensity_ne_top (c x : E) : gaussianDirectionDensity c x ≠ ∞ := by
+  rw [gaussianDirectionDensity_def]
+  exact ENNReal.ofReal_ne_top
+
+omit [FiniteDimensional ℝ E] in
+/-- The density of the direction of a shifted Gaussian vector is measurable. -/
+@[fun_prop]
+theorem measurable_gaussianDirectionDensity (c : E) : Measurable (gaussianDirectionDensity c) := by
+  have h : Continuous (mgf id (chiMeasure (Module.finrank ℝ E) 1)) :=
+    continuous_mgf fun t ↦ integrable_exp_mul_id_chiMeasure _ _ t
+  rw [show gaussianDirectionDensity c = _ from funext (gaussianDirectionDensity_def c)]
+  exact ENNReal.measurable_ofReal.comp
+    (continuous_const.mul (h.comp (continuous_id.inner continuous_const))).measurable
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- The radial integral of the standard Gaussian density against a function `g` of the radius
+is the radial normalizer times the integral of `g` against the chi law whose degree is the
+dimension. -/
+private lemma setLIntegral_Ioi_gaussian_mul [Nontrivial E] {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
+    ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
+        ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) * Real.exp (-r ^ 2 / 2)) *
+        g r =
+      gaussianRadialMass E * ∫⁻ r, g r ∂chiMeasure (Module.finrank ℝ E) 1 := by
+  set d := Module.finrank ℝ E
+  have hd1 : 1 ≤ d := Module.finrank_pos
+  have hd : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
+  set κ := (2 : ℝ) ^ (1 - (d : ℝ) / 2) / Real.Gamma ((d : ℝ) / 2) with hκ_def
+  have hκ : 0 < κ := div_pos (by positivity) (Real.Gamma_pos_of_pos (by positivity))
+  set C := (2 * Real.pi) ^ (-(d : ℝ) / 2)
+  have hC : 0 < C := by positivity
+  -- on `(0, ∞)`, the Gaussian radial density is `C / κ` times the chi density
+  have h (g : ℝ → ℝ≥0∞) : ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (d - 1)) *
+        ENNReal.ofReal (C * Real.exp (-r ^ 2 / 2)) * g r =
+      ENNReal.ofReal (C / κ) * ∫⁻ r, chiPDF d 1 r * g r := by
+    have hsupp : ∫⁻ r, chiPDF d 1 r * g r = ∫⁻ r in Set.Ioi 0, chiPDF d 1 r * g r :=
+      (setLIntegral_eq_of_support_subset (Function.support_subset_iff'.mpr fun r hr ↦ by
+        rw [chiPDF_of_nonpos (not_lt.mp hr), zero_mul])).symm
+    rw [hsupp, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
+    rw [Set.mem_Ioi] at hr
+    have hexp : ((d : ℝ) - 1) = ((d - 1 : ℕ) : ℝ) := by rw [Nat.cast_sub hd1, Nat.cast_one]
+    rw [chiPDF_of_pos hd one_pos hr, ← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_mul (by positivity)]
+    congr 2
+    rw [← hκ_def]
+    simp only [div_one, hexp, Real.rpow_natCast]
+    field_simp
+  have hchi : ∫⁻ r, g r ∂chiMeasure d 1 = ∫⁻ r, chiPDF d 1 r * g r := by
+    rw [chiMeasure_eq_withDensity hd,
+      lintegral_withDensity_eq_lintegral_mul _ (measurable_chiPDF _ _) hg]
+    simp only [Pi.mul_apply]
+  have hmass : gaussianRadialMass E = ENNReal.ofReal (C / κ) := by
+    have hprob := isProbabilityMeasure_chiMeasure hd.le one_pos
+    have h1 := h 1
+    simp only [Pi.one_apply, mul_one] at h1
+    rw [gaussianRadialMass_def, h1, ← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ,
+      ← chiMeasure_eq_withDensity hd, measure_univ, mul_one]
+  rw [hmass, hchi, ← h g]
+
+omit [MeasurableSpace E] [BorelSpace E] in
+/-- The radial integral of the density of `c + Z` along a unit vector `u` is the radial
+normalizer times `gaussianDirectionDensity c u`. -/
+private lemma setLIntegral_Ioi_gaussian_smul_sub [Nontrivial E] (c : E) {u : E} (hu : ‖u‖ = 1) :
+    ∫⁻ r in Set.Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
+        ENNReal.ofReal ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
+          Real.exp (-‖r • u - c‖ ^ 2 / 2)) =
+      gaussianRadialMass E * gaussianDirectionDensity c u := by
+  set C := (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2)
+  have hC : 0 < C := by positivity
+  -- `‖r u - c‖² = r² - 2 r ⟪u, c⟫ + ‖c‖²` splits the Gaussian density into three factors
+  have hpt (r : ℝ) : ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
+        ENNReal.ofReal (C * Real.exp (-‖r • u - c‖ ^ 2 / 2)) =
+      ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) *
+        ENNReal.ofReal (C * Real.exp (-r ^ 2 / 2)) *
+        ENNReal.ofReal (Real.exp (⟪u, c⟫_ℝ * r)) * ENNReal.ofReal (Real.exp (-‖c‖ ^ 2 / 2)) := by
+    have hn : ‖r • u - c‖ ^ 2 = r ^ 2 - 2 * (r * ⟪u, c⟫_ℝ) + ‖c‖ ^ 2 := by
+      rw [norm_sub_sq_real, norm_smul, real_inner_smul_left, hu, Real.norm_eq_abs, mul_one,
+        sq_abs]
+    have hreal : C * Real.exp (-‖r • u - c‖ ^ 2 / 2) = C * Real.exp (-r ^ 2 / 2) *
+        Real.exp (⟪u, c⟫_ℝ * r) * Real.exp (-‖c‖ ^ 2 / 2) := by
+      rw [hn, mul_assoc C, mul_assoc C, ← Real.exp_add, ← Real.exp_add]
+      ring_nf
+    rw [hreal, ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity)]
+    ring
+  rw [lintegral_congr hpt, lintegral_mul_const' _ _ ENNReal.ofReal_ne_top,
+    setLIntegral_Ioi_gaussian_mul (by fun_prop), ← ofReal_mgf_chiMeasure,
+    gaussianDirectionDensity_def, ENNReal.ofReal_mul (Real.exp_pos _).le]
+  ring
+
+/-- **The law of the direction of a shifted Gaussian vector.** For a standard Gaussian vector `Z`
+on `E` and `c : E`, the law of the direction of `c + Z` has density `gaussianDirectionDensity c`,
+`x ↦ exp (-‖c‖² / 2) M (⟪x, c⟫)`, with respect to the law of the direction of `Z`, where `M` is
+the moment generating function of the chi law whose degree is the dimension of `E`. -/
+theorem map_normalize_add_stdGaussian (c : E) :
+    (stdGaussian E).map (fun z ↦ NormedSpace.normalize (c + z)) =
+      ((stdGaussian E).map NormedSpace.normalize).withDensity (gaussianDirectionDensity c) := by
+  rcases subsingleton_or_nontrivial E with hE | hE
+  · -- in dimension zero, `c = 0` and the density is `1`
+    have h1 : gaussianDirectionDensity c = 1 := funext fun x ↦ by
+      simp [gaussianDirectionDensity_def, Subsingleton.elim c 0,
+        Module.finrank_zero_of_subsingleton, mgf_zero']
+    rw [h1, withDensity_one]
+    congr 1
+    exact funext fun z ↦ Subsingleton.elim _ _
+  set σ := (volume : Measure E).toSphere
+  have hemb := MeasurableEmbedding.subtypeVal
+    (Metric.isClosed_sphere (x := (0 : E)) (ε := 1)).measurableSet
+  -- the law of the direction of `Z` is the radial normalizer times `volume.toSphere`
+  have hdir : (stdGaussian E).map NormedSpace.normalize = gaussianRadialMass E • σ.map (↑) := by
+    ext t ht
+    rw [map_normalize_stdGaussian_apply ht, smul_apply, smul_eq_mul,
+      ← lintegral_indicator_one ht, hemb.lintegral_map]
+  ext s hs
+  rw [map_normalize_add_stdGaussian_apply c hs, withDensity_apply _ hs, hdir,
+    Measure.restrict_smul, lintegral_smul_measure, smul_eq_mul, ← lintegral_indicator hs,
+    hemb.lintegral_map, ← lintegral_const_mul' _ _ (gaussianRadialMass_ne_zero_ne_top E).2]
+  refine lintegral_congr fun u ↦ ?_
+  by_cases hu : (u : E) ∈ s
+  · simp [hu, setLIntegral_Ioi_gaussian_smul_sub c (norm_eq_of_mem_sphere u)]
+  · simp [hu]
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- **The directions of shifted Gaussian vectors have a monotone likelihood ratio.** For `v : E`,
+the densities `gaussianDirectionDensity (δ • v)`, `δ ∈ ℝ`, have a monotone likelihood ratio in
+`x ↦ ⟪x, v⟫`. By `map_normalize_add_stdGaussian`, they are the densities of the laws of the
+direction `Y / ‖Y‖` of `Y ∼ 𝒩(δ v, I)` with respect to the law of the direction of a standard
+Gaussian vector. This is a form of [Kru54], whose noncentral `t` statistic is, for a unit vector
+`v`, an increasing function of `⟪Y / ‖Y‖, v⟫`. -/
+theorem hasMonotoneLikelihoodRatio_gaussianDirectionDensity (v : E) :
+    HasMonotoneLikelihoodRatio (fun δ : ℝ ↦ gaussianDirectionDensity (δ • v))
+      fun x ↦ ⟪x, v⟫_ℝ := by
+  rw [hasMonotoneLikelihoodRatio_iff]
+  intro δ₁ δ₂ hδ y y' hy
+  simp only [gaussianDirectionDensity_def, real_inner_smul_right]
+  set M := mgf id (chiMeasure (Module.finrank ℝ E) 1)
+  rw [← ENNReal.ofReal_mul (mul_nonneg (Real.exp_pos _).le mgf_nonneg),
+    ← ENNReal.ofReal_mul (mul_nonneg (Real.exp_pos _).le mgf_nonneg)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  set e₁ := Real.exp (-‖δ₁ • v‖ ^ 2 / 2)
+  set e₂ := Real.exp (-‖δ₂ • v‖ ^ 2 / 2)
+  calc e₂ * M (δ₂ * ⟪y, v⟫_ℝ) * (e₁ * M (δ₁ * ⟪y', v⟫_ℝ))
+      = e₂ * e₁ * (M (δ₂ * ⟪y, v⟫_ℝ) * M (δ₁ * ⟪y', v⟫_ℝ)) := by ring
+    _ ≤ e₂ * e₁ * (M (δ₂ * ⟪y', v⟫_ℝ) * M (δ₁ * ⟪y, v⟫_ℝ)) :=
+        mul_le_mul_of_nonneg_left (mgf_chiMeasure_mul_mul_le _ _ hδ.le hy) (by positivity)
+    _ = e₂ * M (δ₂ * ⟪y', v⟫_ℝ) * (e₁ * M (δ₁ * ⟪y, v⟫_ℝ)) := by ring
 
 end LMLExplore
