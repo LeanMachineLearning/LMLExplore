@@ -31,7 +31,12 @@ follows.
 
 The density is built from the Radon–Nikodym derivatives of the arms, taken finite
 (`ENNReal.toNNReal`), so that its logarithm is the sum of the log-likelihood ratios `llr` of the
-observations wherever it is positive.
+observations wherever it is positive. The change of measure holds for any densities `g a` of the
+arm laws `ν a` with respect to `ν₀ a`, the density of the history being `∏_{t < n} g(a_t, y_t)`;
+explicit densities, such as those between two members of an exponential family, avoid the
+Radon–Nikodym derivatives. Mixing these densities over a parameter `φ` drawn from a prior `π`,
+for families `g φ` of densities of probability measures, gives the likelihood ratios of Bayesian
+mixtures, which are e-variables at every stopping time.
 
 ## Main definitions
 
@@ -44,15 +49,21 @@ observations wherever it is positive.
 
 * `LMLExplore.histLikelihoodRatio_succ`: the recursion `L_{n+1}(h) = L_n(h|_n) · ρ(a_n, y_n)`.
 * `LMLExplore.measurable_histLikelihoodRatio`: its measurability, for countably many arms.
-* `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`: the measurability
-  of a sum of a function of the rounds of a history, and of the weighted log-likelihood ratio of an
-  observation.
-* `Learning.stepKernel_bandit_eq_withDensity`: the step kernel of a run against `ν` is the step
-  kernel against `ν₀` with the density of the likelihood ratio of the observation of the round.
+* `LMLExplore.measurable_prod_round`, `LMLExplore.measurable_prod_round_param`,
+  `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`: the measurability
+  of a product, also jointly in a parameter, and of a sum of a function of the rounds of a history,
+  and of the weighted log-likelihood ratio of an observation.
+* `Learning.stepKernel_bandit_eq_withDensity`: if `ν a` has the density `g a` with respect to
+  `ν₀ a` for every arm, the step kernel of a run against `ν` is the step kernel against `ν₀` with
+  the density `g` of the action and the observation of the round.
 * `Learning.IsAlgEnvSeq.hasLaw_history_withDensity_bandit`: the law of the history against `ν` is
-  the law of the history against `ν₀` with density `histLikelihoodRatio ν ν₀ n`.
+  the law of the history against `ν₀` with density `∏_{t < n} g(a_t, y_t)`, which is
+  `histLikelihoodRatio ν ν₀ n` for the likelihood ratios of the arms when `ν a ≪ ν₀ a`.
 * `Learning.setLIntegral_stoppedHistMeasure_bandit_eq`: the likelihood ratio identity at a stopping
-  time, `E_ν[f(H_τ); τ < ∞] = E_{ν₀}[L_τ f(H_τ); τ < ∞]`.
+  time, `E_ν[f(H_τ); τ < ∞] = E_{ν₀}[∏_{t < τ} g(a_t, y_t) f(H_τ); τ < ∞]`.
+* `Learning.setLIntegral_stoppedHistMeasure_lintegral_prod_le`: for densities `g φ a` of
+  probability measures with respect to `ν₀ a`, the mixture `∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` has
+  expectation at most `π(univ)` against `ν₀` on the event that the stopping rule stops.
 * `Learning.setLIntegral_stoppedHistMeasure_bandit_le`: the change of measure towards a mixture of
   bandits `κ k` with weights `w k` [DK19, Lemma 19]:
   `E_ν[φ; τ < ∞] ≤ e^γ ∑_k w_k E_{κ k}[φ; τ < ∞] + E_ν[φ; τ < ∞, γ < Λ_τ]`, where `Λ_τ` is the
@@ -118,7 +129,8 @@ lemma withDensity_armLikelihoodRatio (ν ν₀ : Kernel α 𝓨) [IsFiniteKernel
 /-- The likelihood ratio `∏_{t < n} (dν(a_t) / dν₀(a_t))(y_t)` of the observations of the
 `n`-round history `h = (a_t, y_t)_{t < n}` between the stochastic bandits `ν` and `ν₀`. When
 `ν a ≪ ν₀ a` for every arm, it is the density of the law of the history against `ν` with respect
-to its law against `ν₀`, for every algorithm (`IsAlgEnvSeq.hasLaw_history_withDensity_bandit`). -/
+to its law against `ν₀`, for every algorithm (`IsAlgEnvSeq.hasLaw_history_withDensity_bandit` with
+the densities of `withDensity_armLikelihoodRatio`). -/
 noncomputable def histLikelihoodRatio (ν ν₀ : Kernel α 𝓨) (n : ℕ) (h : Hist Unit α 𝓨 n) : ℝ≥0∞ :=
   ∏ i, armLikelihoodRatio ν ν₀ ((h i).action, (h i).feedback)
 
@@ -145,16 +157,36 @@ lemma histLikelihoodRatio_ne_top (ν ν₀ : Kernel α 𝓨) (n : ℕ) (h : Hist
     histLikelihoodRatio ν ν₀ n h ≠ ∞ :=
   ENNReal.prod_ne_top fun _ _ ↦ armLikelihoodRatio_ne_top ν ν₀ _
 
+/-- The pair of the action and the observation of the round `t` of a history is a measurable
+function of the history. -/
+@[fun_prop]
+lemma measurable_round_action_feedback {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {n : ℕ}
+    (t : Fin n) : Measurable fun h : Hist 𝓞 α 𝓨 n ↦ ((h t).action, (h t).feedback) := by
+  fun_prop
+
+/-- The product `∏_t g_φ(a_t, y_t)` of a function of a parameter `φ`, of the actions and of the
+observations of the rounds of an `n`-round history, jointly measurable in the three, is jointly
+measurable in the history and the parameter. -/
+lemma measurable_prod_round_param {𝓞 Φ : Type*} {m𝓞 : MeasurableSpace 𝓞} {mΦ : MeasurableSpace Φ}
+    {g : Φ → α → 𝓨 → ℝ≥0∞} (hg : Measurable fun p : Φ × α × 𝓨 ↦ g p.1 p.2.1 p.2.2) (n : ℕ) :
+    Measurable fun p : Hist 𝓞 α 𝓨 n × Φ ↦ ∏ t, g p.2 (p.1 t).action (p.1 t).feedback :=
+  Finset.measurable_prod _ fun t _ ↦
+    hg.comp (measurable_snd.prodMk ((measurable_round_action_feedback t).comp measurable_fst))
+
+/-- The product `∏_t g(a_t, y_t)` of a measurable function of the actions and the observations
+of the rounds of an `n`-round history is measurable. -/
+lemma measurable_prod_round {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {g : α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable (Function.uncurry g)) (n : ℕ) :
+    Measurable fun h : Hist 𝓞 α 𝓨 n ↦ ∏ t, g (h t).action (h t).feedback :=
+  Finset.measurable_prod _ fun t _ ↦ hg.comp (measurable_round_action_feedback t)
+
 /-- The likelihood ratio of the history is measurable, for countably many arms. -/
 @[fun_prop]
 lemma measurable_histLikelihoodRatio [Countable α] [MeasurableSingletonClass α]
     (ν ν₀ : Kernel α 𝓨) (n : ℕ) : Measurable (histLikelihoodRatio ν ν₀ n) := by
-  rw [show histLikelihoodRatio ν ν₀ n = fun h ↦ ∏ i,
-    armLikelihoodRatio ν ν₀ ((h i).action, (h i).feedback) from
-      funext (histLikelihoodRatio_def ν ν₀ n)]
-  refine Finset.measurable_prod _ fun i _ ↦ (measurable_armLikelihoodRatio ν ν₀).comp ?_
-  exact ((Round.measurable_action).comp (measurable_pi_apply i)).prodMk
-    ((Round.measurable_feedback).comp (measurable_pi_apply i))
+  simp_rw [funext (histLikelihoodRatio_def ν ν₀ n)]
+  exact measurable_prod_round (g := fun a y ↦ armLikelihoodRatio ν ν₀ (a, y))
+    (measurable_armLikelihoodRatio ν ν₀) n
 
 /-- The sum `∑_t g(a_t, y_t)` of a measurable function of the actions and the observations of the
 rounds of a history of variable length is measurable. -/
@@ -165,9 +197,7 @@ lemma measurable_sigma_sum_round {𝓞 M : Type*} {m𝓞 : MeasurableSpace 𝓞}
   measurable_sigma fun n ↦ by
     simpa only [Function.comp_def] using Finset.measurable_sum
       (f := fun t (h : Hist 𝓞 α 𝓨 n) ↦ g (h t).action (h t).feedback) Finset.univ
-      fun t _ ↦ hg.comp (((Round.measurable_action (𝓞 := 𝓞)).comp
-        (measurable_pi_apply t)).prodMk ((Round.measurable_feedback (𝓞 := 𝓞)).comp
-          (measurable_pi_apply t)))
+      fun t _ ↦ hg.comp (measurable_round_action_feedback t)
 
 /-- The weighted log-likelihood ratio `∑_{k ∈ s} w_k log (dν(a) / dκ_k(a))(y)` of an observation
 `y` of the arm `a` is measurable, for countably many arms. -/
@@ -184,40 +214,39 @@ namespace Learning
 open LMLExplore
 
 variable {α 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
-  [Countable α] [MeasurableSingletonClass α] {ν ν₀ : Kernel α 𝓨} [IsMarkovKernel ν]
-  [IsMarkovKernel ν₀] {alg : Algorithm Unit α 𝓨}
+  {ν ν₀ : Kernel α 𝓨} [IsMarkovKernel ν] [IsMarkovKernel ν₀] {alg : Algorithm Unit α 𝓨}
 
-/-- Against `ν₀`, the step kernel of a run against `ν` has the density of the likelihood ratio of
-the observation of the round, when `ν a ≪ ν₀ a` for every arm. -/
-lemma stepKernel_bandit_eq_withDensity (hac : ∀ a, ν a ≪ ν₀ a) (n : ℕ) :
+/-- If every arm law of `ν` has the density `g a` with respect to that of `ν₀`, then against `ν₀`
+the step kernel of a run against `ν` has the density `g` of the action and the observation of the
+round. -/
+lemma stepKernel_bandit_eq_withDensity {g : α → 𝓨 → ℝ≥0∞} (hg : Measurable (Function.uncurry g))
+    (hν : ∀ a, ν a = (ν₀ a).withDensity (g a)) (n : ℕ) :
     stepKernel alg (Environment.bandit ν) n = (stepKernel alg (Environment.bandit ν₀) n).withDensity
-      (fun _ r ↦ armLikelihoodRatio ν ν₀ (r.action, r.feedback)) := by
+      (fun _ r ↦ g r.action r.feedback) := by
   have hρ : Measurable (Function.uncurry fun (p : (Hist Unit α 𝓨 n × Unit) × α) (y : 𝓨) ↦
-      armLikelihoodRatio ν ν₀ (p.2, y)) :=
-    (measurable_armLikelihoodRatio ν ν₀).comp (measurable_fst.snd.prodMk measurable_snd)
-  -- the feedback kernel against `ν` has density the likelihood ratio against `ν₀`
+      g p.2 y) :=
+    hg.comp (measurable_fst.snd.prodMk measurable_snd)
+  -- the feedback kernel against `ν` has density `g` against `ν₀`
   have h_fb : ν.prodMkLeft (Hist Unit α 𝓨 n × Unit) = (ν₀.prodMkLeft _).withDensity
-      (fun p y ↦ armLikelihoodRatio ν ν₀ (p.2, y)) := by
+      (fun p y ↦ g p.2 y) := by
     ext p : 1
     rw [Kernel.withDensity_apply _ hρ, Kernel.prodMkLeft_apply, Kernel.prodMkLeft_apply]
-    exact (withDensity_armLikelihoodRatio ν ν₀ (hac p.2)).symm
+    exact hν p.2
   have : IsMarkovKernel ((ν₀.prodMkLeft (Hist Unit α 𝓨 n × Unit)).withDensity
-      (fun p y ↦ armLikelihoodRatio ν ν₀ (p.2, y))) := by
+      (fun p y ↦ g p.2 y)) := by
     rw [← h_fb]
     infer_instance
   -- the policy is common to both runs
   have h_inner : alg.policy n ⊗ₖ ν.prodMkLeft (Hist Unit α 𝓨 n × Unit) =
-      (alg.policy n ⊗ₖ ν₀.prodMkLeft _).withDensity
-        (fun p ay ↦ armLikelihoodRatio ν ν₀ (ay.1, ay.2)) := by
+      (alg.policy n ⊗ₖ ν₀.prodMkLeft _).withDensity (fun p ay ↦ g ay.1 ay.2) := by
     rw [h_fb, Kernel.compProd_withDensity hρ]
   have : IsMarkovKernel ((alg.policy n ⊗ₖ ν₀.prodMkLeft (Hist Unit α 𝓨 n × Unit)).withDensity
-      (fun p ay ↦ armLikelihoodRatio ν ν₀ (ay.1, ay.2))) := by
+      (fun p ay ↦ g ay.1 ay.2)) := by
     rw [← h_inner]
     infer_instance
   -- `stepKernel alg (Environment.bandit ν₀) n` unfolds to the same composition with `ν₀`
   rw [stepKernel_bandit (ν := ν), h_inner]
-  exact Kernel.compProd_withDensity
-    ((measurable_armLikelihoodRatio ν ν₀).comp (measurable_snd.fst.prodMk measurable_snd.snd))
+  exact Kernel.compProd_withDensity (hg.comp (measurable_snd.fst.prodMk measurable_snd.snd))
 
 variable {Ω Ω₀ : Type*} {mΩ : MeasurableSpace Ω} {mΩ₀ : MeasurableSpace Ω₀}
   {P : Measure Ω} [IsProbabilityMeasure P] {P₀ : Measure Ω₀} [IsProbabilityMeasure P₀]
@@ -225,25 +254,26 @@ variable {Ω Ω₀ : Type*} {mΩ : MeasurableSpace Ω} {mΩ₀ : MeasurableSpace
   {O₀ : ℕ → Ω₀ → Unit} {A₀ : ℕ → Ω₀ → α} {Y₀ : ℕ → Ω₀ → 𝓨}
 
 /-- **Change of measure between two stochastic bandits.** Run the algorithm `alg` against the
-stochastic bandits `ν` and `ν₀`, with `ν a ≪ ν₀ a` for every arm `a`. The law of the history of the
-first `n` rounds against `ν` is the law of that history against `ν₀` with density the likelihood
-ratio `∏_{t < n} (dν(a_t) / dν₀(a_t))(y_t)` of its observations. -/
+stochastic bandits `ν` and `ν₀`, where every arm law `ν a` has the density `g a` with respect to
+`ν₀ a`. The law of the history of the first `n` rounds against `ν` is the law of that history
+against `ν₀` with density `∏_{t < n} g(a_t, y_t)`. With `g` the likelihood ratio of the arms, when
+`ν a ≪ ν₀ a` (`withDensity_armLikelihoodRatio`), this density is `histLikelihoodRatio ν ν₀ n`. -/
 lemma IsAlgEnvSeq.hasLaw_history_withDensity_bandit
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P)
-    (h₀ : IsAlgEnvSeq O₀ A₀ Y₀ alg (Environment.bandit ν₀) P₀) (hac : ∀ a, ν a ≪ ν₀ a)
-    (n : ℕ) : HasLaw (history O A Y n)
-      ((P₀.map (history O₀ A₀ Y₀ n)).withDensity (histLikelihoodRatio ν ν₀ n)) P where
+    (h₀ : IsAlgEnvSeq O₀ A₀ Y₀ alg (Environment.bandit ν₀) P₀) {g : α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable (Function.uncurry g)) (hν : ∀ a, ν a = (ν₀ a).withDensity (g a)) (n : ℕ) :
+    HasLaw (history O A Y n) ((P₀.map (history O₀ A₀ Y₀ n)).withDensity
+      fun h ↦ ∏ t, g (h t).action (h t).feedback) P where
   aemeasurable := (h.measurable_history n).aemeasurable
   map_eq := by
     induction n with
     | zero =>
-      rw [(hasLaw_history_zero O A Y).map_eq, (hasLaw_history_zero O₀ A₀ Y₀).map_eq,
-        show histLikelihoodRatio ν ν₀ 0 = 1 from funext (histLikelihoodRatio_zero ν ν₀),
-        withDensity_one]
+      rw [(hasLaw_history_zero O A Y).map_eq, (hasLaw_history_zero O₀ A₀ Y₀).map_eq]
+      simp
     | succ n ih =>
-      have hs := stepKernel_bandit_eq_withDensity (alg := alg) hac n
+      have hs := stepKernel_bandit_eq_withDensity (alg := alg) hg hν n
       have : IsMarkovKernel ((stepKernel alg (Environment.bandit ν₀) n).withDensity
-          (fun _ r ↦ armLikelihoodRatio ν ν₀ (r.action, r.feedback))) := by
+          (fun _ r ↦ g r.action r.feedback)) := by
         rw [← hs]
         infer_instance
       simp_rw [history_succ]
@@ -251,38 +281,92 @@ lemma IsAlgEnvSeq.hasLaw_history_withDensity_bandit
         ← Measure.map_map (by fun_prop) (h₀.measurable_history n |>.prodMk
           (h₀.measurable_step n)),
         (h.hasCondDistrib_step n).map_eq, (h₀.hasCondDistrib_step n).map_eq, ih, hs,
-        Measure.withDensity_compProd_withDensity (measurable_histLikelihoodRatio ν ν₀ n)
-          (by fun_prop),
+        Measure.withDensity_compProd_withDensity (measurable_prod_round hg n)
+          (g := fun (_ : Hist Unit α 𝓨 n) (r : Round Unit α 𝓨) ↦ g r.action r.feedback)
+          (hg.comp (by fun_prop)),
         map_equiv_withDensity (by fun_prop)]
       congr 1
       funext x
-      simp [histLikelihoodRatio_succ]
+      simp [Fin.prod_univ_castSucc]
 
 omit [IsProbabilityMeasure P] [IsProbabilityMeasure P₀] in
 /-- **The likelihood ratio identity at a stopping time.** Run the algorithm `alg` against the
-stochastic bandits `ν` and `ν₀`, with `ν a ≪ ν₀ a` for every arm `a`, until the stopping rule `S`
-stops. On the stopping rule, the law of the stopped history against `ν` is its law against `ν₀`
-with density the likelihood ratio `∏_{t < τ} (dν(a_t) / dν₀(a_t))(y_t)` of the observations of the
-stopped history: `E_ν[f(H_τ); τ < ∞] = E_{ν₀}[L_τ f(H_τ); τ < ∞]`. -/
-theorem setLIntegral_stoppedHistMeasure_bandit_eq (hac : ∀ a, ν a ≪ ν₀ a)
+stochastic bandits `ν` and `ν₀`, where every arm law `ν a` has the density `g a` with respect to
+`ν₀ a`, until the stopping rule `S` stops. On the stopping rule, the law of the stopped history
+against `ν` is its law against `ν₀` with density `∏_{t < τ} g(a_t, y_t)`:
+`E_ν[f(H_τ); τ < ∞] = E_{ν₀}[∏_{t < τ} g(a_t, y_t) f(H_τ); τ < ∞]`. With `g` the likelihood ratio
+of the arms, when `ν a ≪ ν₀ a` (`withDensity_armLikelihoodRatio`), the density is the likelihood
+ratio `histLikelihoodRatio ν ν₀` of the observations of the stopped history. -/
+theorem setLIntegral_stoppedHistMeasure_bandit_eq {g : α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable (Function.uncurry g)) (hν : ∀ a, ν a = (ν₀ a).withDensity (g a))
     {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S)
     {f : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x in S, f x ∂stoppedHistMeasure alg (Environment.bandit ν) S =
-      ∫⁻ x in S, histLikelihoodRatio ν ν₀ x.1 x.2 * f x
+      ∫⁻ x in S, (∏ t, g (x.2 t).action (x.2 t).feedback) * f x
         ∂stoppedHistMeasure alg (Environment.bandit ν₀) S := by
   have hseq := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν)
   have hseq₀ := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν₀)
-  have hLf : Measurable fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦ histLikelihoodRatio ν ν₀ x.1 x.2 * f x :=
-    (measurable_sigma (f := fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦ histLikelihoodRatio ν ν₀ x.1 x.2)
-      fun n ↦ measurable_histLikelihoodRatio ν ν₀ n).mul hf
   rw [hseq.setLIntegral_stoppedHistMeasure_eq_tsum hS hf,
-    hseq₀.setLIntegral_stoppedHistMeasure_eq_tsum hS hLf]
+    hseq₀.setLIntegral_stoppedHistMeasure_eq_tsum hS
+      (f := fun x ↦ (∏ t, g (x.2 t).action (x.2 t).feedback) * f x)
+      ((measurable_sigma fun n ↦ measurable_prod_round hg n).mul hf)]
   refine tsum_congr fun n ↦ ?_
-  rw [(hseq.hasLaw_history_withDensity_bandit hseq₀ hac n).map_eq,
+  rw [(hseq.hasLaw_history_withDensity_bandit hseq₀ hg hν n).map_eq,
     setLIntegral_withDensity_eq_setLIntegral_mul _ (g := fun x ↦ f ⟨n, x⟩)
-      (measurable_histLikelihoodRatio ν ν₀ n) (hf.comp (measurable_sigmaMk n))
+      (measurable_prod_round hg n) (hf.comp (measurable_sigmaMk n))
       ((measurableSet_notStoppedBeforeSet hS n).inter (measurable_sigmaMk n hS))]
   simp only [Pi.mul_apply]
+
+/-- **Mixtures of likelihood ratios at a stopping time.** Let `g φ a` be, for each parameter `φ`
+outside a `π`-null set, the density with respect to `ν₀ a` of a probability measure on the
+observations of the arm `a`. Run the algorithm `alg` against `ν₀` until the stopping rule `S`
+stops. Then the mixture `∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` of the likelihood ratios of the stopped
+history has expectation at most `π(Φ)` on the event that the rule stops: for a probability measure
+`π`, the mixture is an e-variable for the law of the stopped history against `ν₀`. -/
+theorem setLIntegral_stoppedHistMeasure_lintegral_prod_le {Φ : Type*} {mΦ : MeasurableSpace Φ}
+    {π : Measure Φ} [SFinite π] {g : Φ → α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable fun p : Φ × α × 𝓨 ↦ g p.1 p.2.1 p.2.2)
+    (hprob : ∀ᵐ φ ∂π, ∀ a, IsProbabilityMeasure ((ν₀ a).withDensity (g φ a)))
+    {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
+    ∫⁻ x in S, ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π
+      ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ π Set.univ := by
+  have hseq₀ := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν₀)
+  have hgφ (φ : Φ) : Measurable (Function.uncurry (g φ)) :=
+    hg.comp (measurable_const.prodMk measurable_id)
+  -- the product of the densities is jointly measurable in the history and the parameter
+  have hG (n : ℕ) : Measurable fun p : Hist Unit α 𝓨 n × Φ ↦
+      ∏ t, g p.2 (p.1 t).action (p.1 t).feedback :=
+    measurable_prod_round_param hg n
+  have hF : Measurable fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦
+      ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π :=
+    measurable_sigma fun n ↦ (hG n).lintegral_prod_right'
+  -- for almost every parameter, the likelihood ratio has expectation at most `1`
+  have h_one : ∀ᵐ φ ∂π, ∫⁻ x in S, ∏ t, g φ (x.2 t).action (x.2 t).feedback
+      ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ 1 := by
+    filter_upwards [hprob] with φ hφ
+    have : IsMarkovKernel (ν₀.withDensity (g φ)) :=
+      ⟨fun a ↦ by rw [Kernel.withDensity_apply _ (hgφ φ)]; exact hφ a⟩
+    have h := setLIntegral_stoppedHistMeasure_bandit_eq (alg := alg) (ν := ν₀.withDensity (g φ))
+      (hgφ φ) (fun a ↦ Kernel.withDensity_apply _ (hgφ φ) a) hS (f := 1) measurable_const
+    simp only [Pi.one_apply, mul_one, lintegral_one, Measure.restrict_apply_univ] at h
+    rw [← h]
+    exact prob_le_one
+  calc ∫⁻ x in S, ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π
+        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
+  _ = ∫⁻ φ, ∫⁻ x in S, ∏ t, g φ (x.2 t).action (x.2 t).feedback
+        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ∂π := by
+      -- decompose along the stopping times, where the swap of the integrals is Tonelli's theorem
+      rw [hseq₀.setLIntegral_stoppedHistMeasure_eq_tsum hS hF]
+      have h_eq (φ : Φ) := hseq₀.setLIntegral_stoppedHistMeasure_eq_tsum hS
+        (f := fun x ↦ ∏ t, g φ (x.2 t).action (x.2 t).feedback)
+        (measurable_sigma fun n ↦ measurable_prod_round (hgφ φ) n)
+      simp_rw [h_eq]
+      rw [lintegral_tsum fun n ↦ (Measurable.lintegral_prod_right'
+        (f := fun p : Φ × Hist Unit α 𝓨 n ↦ ∏ t, g p.1 (p.2 t).action (p.2 t).feedback)
+        ((hG n).comp measurable_swap)).aemeasurable]
+      exact tsum_congr fun n ↦ lintegral_lintegral_swap (hG n).aemeasurable
+  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae h_one
+  _ = π Set.univ := lintegral_one
 
 end Learning
 
@@ -410,9 +494,11 @@ theorem setLIntegral_stoppedHistMeasure_bandit_le {ι : Type*} {s : Finset ι} {
       ∫⁻ x in S, (histLikelihoodRatio ν (κ k) x.1 x.2)⁻¹ * φ x
           ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤
         ∫⁻ x in S, φ x ∂stoppedHistMeasure alg (Environment.bandit (κ k)) S := by
-    rw [setLIntegral_stoppedHistMeasure_bandit_eq (hac k hk) hS (hL k)]
+    rw [setLIntegral_stoppedHistMeasure_bandit_eq (g := fun a y ↦ armLikelihoodRatio ν (κ k) (a, y))
+      (measurable_armLikelihoodRatio ν (κ k))
+      (fun a ↦ (withDensity_armLikelihoodRatio ν (κ k) (hac k hk a)).symm) hS (hL k)]
     refine setLIntegral_mono hφ fun x _ ↦ ?_
-    rw [← mul_assoc]
+    rw [← histLikelihoodRatio_def, ← mul_assoc]
     exact mul_le_of_le_one_left' (ENNReal.mul_inv_le_one _)
   calc ∫⁻ x in S, φ x ∂stoppedHistMeasure alg (Environment.bandit ν) S
   _ ≤ ∫⁻ x in S, (ENNReal.ofReal (Real.exp γ) *
