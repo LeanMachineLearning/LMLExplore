@@ -24,6 +24,9 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.one_le_div`: for `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`.
 * `ENNReal.div_mul_add_one_add_div_add_one`: `a / (x * (x + 1)) + a / (x + 1) = a / x`.
 * `ENNReal.div_div_le`: `a / (a / b) ≤ b`, with equality when `a` is positive and finite.
+* `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`: for `a ∉ {0, ∞}`, `a / b ≤ c` exactly
+  when `a / c ≤ b`, and `a / b ≤ a / c` exactly when `c ≤ b`, with no condition on `b` and `c`:
+  the analogues in `ℝ≥0∞` of `div_le_comm₀` and `div_le_div_iff_of_pos_left`.
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
   `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
   means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
@@ -31,6 +34,9 @@ public import Mathlib.Basic.ENNReal.Inv
   helper are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean`
   in the paper project `RemyDegenne/Larsson2025Numeraire` at commit
   `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
+* `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
+  intervals `Ici (u n)` for an antitone sequence `u`, constant when the set is an interval
+  `Ici a`, and `a + (n + 1)⁻¹` when it is an interval `Ioi a`.
 -/
 
 public section
@@ -142,6 +148,15 @@ lemma div_div_le (a b : ℝ≥0∞) : a / (a / b) ≤ b := by
   · rcases eq_or_ne b ∞ with rfl | hb <;> simp [ENNReal.top_div_of_ne_top, *]
   rw [ENNReal.div_div_cancel ha₀ ha]
 
+/-- For `a ∉ {0, ∞}`, `a / b ≤ c` exactly when `a / c ≤ b`. -/
+lemma div_le_comm {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : a / b ≤ c ↔ a / c ≤ b := by
+  rw [← ENNReal.inv_le_inv, ENNReal.inv_div (Or.inr ha) (Or.inr ha₀),
+    ENNReal.le_div_iff_mul_le (Or.inl ha₀) (Or.inl ha), div_eq_mul_inv, mul_comm]
+
+/-- For `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`. -/
+lemma div_le_div_iff_left {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : a / b ≤ a / c ↔ c ≤ b := by
+  rw [div_eq_mul_inv, div_eq_mul_inv, ENNReal.mul_le_mul_iff_right ha₀ ha, ENNReal.inv_le_inv]
+
 section Midpoint
 
 variable {x y : ℝ≥0∞}
@@ -190,5 +205,30 @@ lemma midpoint_div_mul_midpoint_div_eq_one_iff (hx0 : x ≠ 0) (hx : x ≠ ∞) 
   rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul, ENNReal.div_self hx0 hx, mul_one]
 
 end Midpoint
+
+/-- A nonempty upper set of `ℝ≥0∞` is the union of the intervals `Ici (u n)` for an antitone
+sequence `u`. -/
+lemma exists_antitone_eq_iUnion_Ici {U : Set ℝ≥0∞} (hU : IsUpperSet U) (hne : U.Nonempty) :
+    ∃ u : ℕ → ℝ≥0∞, Antitone u ∧ U = ⋃ n, Set.Ici (u n) := by
+  by_cases h : sInf U ∈ U
+  · refine ⟨fun _ ↦ sInf U, antitone_const, Set.ext fun x ↦ ?_⟩
+    simp only [Set.mem_iUnion, Set.mem_Ici, exists_const]
+    exact ⟨fun hx ↦ sInf_le hx, fun hx ↦ hU hx h⟩
+  -- Otherwise `U = Ioi a`, with `a = sInf U < ∞`, and `u n = a + 1 / (n + 1)`.
+  set a := sInf U with ha_def
+  have hlt : ∀ x ∈ U, a < x := fun x hx ↦ (sInf_le hx).lt_of_ne fun hax ↦ h (by rwa [ha_def, hax])
+  obtain ⟨x₀, hx₀⟩ := hne
+  have ha : a ≠ ∞ := (hlt x₀ hx₀).ne_top
+  refine ⟨fun n ↦ a + ((n : ℝ≥0∞) + 1)⁻¹, fun m n hmn ↦ ?_, Set.ext fun x ↦ ?_⟩
+  · dsimp only
+    gcongr
+  simp only [Set.mem_iUnion, Set.mem_Ici]
+  refine ⟨fun hx ↦ ?_, fun ⟨n, hn⟩ ↦ ?_⟩
+  · obtain ⟨n, hn⟩ := ENNReal.exists_inv_nat_lt (tsub_pos_of_lt (hlt x hx)).ne'
+    exact ⟨n, (add_le_add_right (ENNReal.inv_le_inv.2 le_self_add) a).trans
+      (lt_tsub_iff_left.1 hn).le⟩
+  · obtain ⟨y, hy, hya⟩ := sInf_lt_iff.1 (ENNReal.lt_add_right ha (by simp) :
+      a < a + ((n : ℝ≥0∞) + 1)⁻¹)
+    exact hU (hya.le.trans hn) hy
 
 end ENNReal

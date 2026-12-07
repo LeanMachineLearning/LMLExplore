@@ -96,6 +96,9 @@ class, is covered by these bounds directly.
 * `ProbabilityTheory.measurable_eBH`, `ProbabilityTheory.measurable_eBH_id`,
   `ProbabilityTheory.measurable_card_eBH`, `ProbabilityTheory.measurable_eBHThreshold`: e-BH, its
   number of rejections and its threshold are measurable.
+* `ProbabilityTheory.antitone_eBHThreshold`, `ProbabilityTheory.exists_eBHThreshold_eq`: the
+  threshold of e-BH is nonincreasing in the e-values, and is one of the values `K / (α * j)`,
+  `1 ≤ j ≤ K`.
 * `ProbabilityTheory.map_eBH_subtype_eq_weightedEBH`,
   `ProbabilityTheory.isSelfConsistent_map_eBH_subtype`: post-selection e-BH is weighted e-BH on
   the selected hypotheses for the weights `1 / K`, and its rejection set is self-consistent
@@ -466,6 +469,21 @@ theorem isLeast_eBHThreshold (hα₀ : α ≠ 0) (hα : α ≠ ∞) :
 theorem measurable_eBHThreshold (α : ℝ≥0∞) : Measurable fun s : ι → ℝ≥0∞ ↦ eBHThreshold s α := by
   simp_rw [eBHThreshold_def]
   exact measurable_const.div (measurable_const.mul ((measurable_card_eBH α).max measurable_const))
+
+/-- The threshold of e-BH is nonincreasing in the e-values: larger e-values make more rejections,
+hence a lower threshold. -/
+theorem antitone_eBHThreshold (α : ℝ≥0∞) : Antitone fun s : ι → ℝ≥0∞ ↦ eBHThreshold s α :=
+  fun s s' hss' ↦ by
+    simp_rw [eBHThreshold_def]
+    gcongr
+    exact eBH_mono le_rfl hss'
+
+/-- The threshold of e-BH is one of the values `K / (α * j)`, `1 ≤ j ≤ K`, with `K` the number of
+hypotheses. -/
+theorem exists_eBHThreshold_eq [Nonempty ι] (e : ι → ℝ≥0∞) (α : ℝ≥0∞) :
+    ∃ j ∈ Icc 1 (Fintype.card ι), eBHThreshold e α = Fintype.card ι / (α * j) :=
+  ⟨max #(eBH e α) 1, mem_Icc.2 ⟨le_max_right _ _, max_le (card_le_univ _) Fintype.card_pos⟩, by
+    rw [eBHThreshold_def, Nat.mono_cast.map_max, Nat.cast_one]⟩
 
 end EBH
 
