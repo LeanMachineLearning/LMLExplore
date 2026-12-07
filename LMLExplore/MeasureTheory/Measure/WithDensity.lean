@@ -62,6 +62,11 @@ formula, where the normalizing constant is the marginal density of the data).
 `MeasureTheory.lintegral_mul_lintegral_withDensity_div` is adapted from
 `Grunwald2024Safe/ForLMLExplore/Probability/Kernel/Posterior.lean` in
 `RemyDegenne/Grunwald2024Safe` at commit `046a93988376a4016d41d3884eb620bd6a1cb1e5`.
+`MeasureTheory.MeasurePreserving.map_withDensity_comp`,
+`MeasureTheory.MeasurePreserving.map_withDensity_of_involutive` and
+`MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two` are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Involution.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `98e5f2c17dfcde007e5117c635f041ae1c762c94`.
 -/
 
 public section

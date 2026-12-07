@@ -71,7 +71,17 @@ The laws invariant under an involution `T ≠ id` are the invariant laws of the 
 `ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le`. The statements here are proved directly:
 `T` is a map rather than a group action, and the group it generates has order one when `T = id`.
 
+`ProbabilityTheory.smul_add_map_mem_invariantLaws`,
+`ProbabilityTheory.withDensity_add_comp_div_two_mem_invariantLaws` and
+`ProbabilityTheory.isEVar_invariantLaws_div_add_comp`, which serve the numeraire of the invariant
+laws of an involution [LRR25, §5.4], are adapted from
+`Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Involution.lean` in
+`RemyDegenne/Larsson2025Numeraire` at commit `98e5f2c17dfcde007e5117c635f041ae1c762c94`.
+
 ## References
+
+* [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, §5.4.
 
 * [SR23] S. Shekhar and A. Ramdas, *Nonparametric two-sample testing by betting*, IEEE Trans. Inf.
   Theory 70 (2024), arXiv:2112.09162: §2 and §5.2.
