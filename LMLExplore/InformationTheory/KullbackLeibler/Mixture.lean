@@ -9,6 +9,7 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import LMLExplore.EValues.KLInf
 import LMLExplore.EValues.Utility.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
 # The relative entropy to and from a mixture
@@ -174,12 +175,10 @@ theorem klDiv_mixture_eq_lintegral_klFun {μ ν : Measure 𝓧} [IsFiniteMeasure
   rw [klDiv_eq_lintegral_klFun_of_ac (Measure.smul_absolutelyContinuous.add_left
     (hμν.smul_left _))]
   refine lintegral_congr_ae ?_
-  filter_upwards [Measure.rnDeriv_add' ((1 - ε) • ν) (ε • μ) ν,
-    Measure.rnDeriv_smul_left_of_ne_top' ν ν h1ε, Measure.rnDeriv_smul_left_of_ne_top' μ ν hε_top,
-    Measure.rnDeriv_self ν, μ.rnDeriv_lt_top ν] with x h₁ h₂ h₃ h₄ h₅
-  rw [h₁, Pi.add_apply, h₂, h₃, Pi.smul_apply, Pi.smul_apply, h₄, smul_eq_mul, smul_eq_mul,
-    mul_one, ENNReal.toReal_add h1ε (ENNReal.mul_ne_top hε_top h₅.ne), ENNReal.toReal_mul,
-    ENNReal.toReal_sub_of_le hε ENNReal.one_ne_top, ENNReal.toReal_one]
+  filter_upwards [Measure.rnDeriv_smul_add_smul_self (μ := μ) (ν := ν) h1ε hε_top,
+    μ.rnDeriv_lt_top ν] with x h h_lt
+  rw [h, ENNReal.toReal_add h1ε (ENNReal.mul_ne_top hε_top h_lt.ne)]
+  simp [ENNReal.toReal_sub_of_le hε ENNReal.one_ne_top]
 
 /-- **The divergence from a mixture to one of its components is `o(ε)`.** For finite measures
 with `klDiv μ ν ≠ ∞`, the relative entropy from the mixture `(1 - ε) • ν + ε • μ` to `ν`, divided

@@ -58,10 +58,12 @@ lemma klFun_sub_add_mul_le {a t : ℝ} (ha : 0 ≤ a) (ht₀ : 0 ≤ t) (ht₁ :
 quotient by `t` tends to `0`. -/
 lemma tendsto_klFun_sub_add_mul_div (a : ℝ) :
     Tendsto (fun t ↦ klFun (1 - t + t * a) / t) (𝓝[>] 0) (𝓝 0) := by
-  have h₁ : HasDerivAt klFun (log 1) (1 + id (0 : ℝ) * (a - 1)) := by
-    simpa using hasDerivAt_klFun one_ne_zero
-  have h := h₁.comp (0 : ℝ) (((hasDerivAt_id (0 : ℝ)).mul_const (a - 1)).const_add 1)
-  have heq (t : ℝ) : 1 - t + t * a = 1 + t * (a - 1) := by ring
-  simpa [Function.comp_def, klFun_one, div_eq_inv_mul, heq] using h.tendsto_slope_zero_right
+  -- the derivative at `0` of `t ↦ klFun (1 - t + t a)` is `log 1 * (a - 1) = 0`
+  have hg : HasDerivAt (fun t : ℝ ↦ 1 - t + t * a) (-1 + 1 * a) 0 :=
+    ((hasDerivAt_id' 0).const_sub 1).add ((hasDerivAt_id' 0).mul_const a)
+  have h := (hasDerivAt_klFun one_ne_zero).comp_of_eq 0 hg (by simp)
+  rw [log_one, zero_mul] at h
+  refine h.tendsto_slope_zero_right.congr fun t ↦ ?_
+  simp [klFun_one, div_eq_inv_mul]
 
 end InformationTheory

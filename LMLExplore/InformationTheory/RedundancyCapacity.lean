@@ -17,8 +17,9 @@ parameters is the largest mutual information `mutualInfo (W ⊗ₘ κ)` over the
 `s`; the minimax redundancy is the smallest worst-case relative entropy
 `⨅ ξ, ⨆ θ ∈ s, klDiv (κ θ) ξ` from the `κ θ` to a measure `ξ` of mass at most one, the regret of
 coding, or of betting, with `ξ` against an unknown member of the model. The redundancy–capacity
-theorem says that the two agree when a prior attains the capacity, and that its Bayes marginal
-attains the minimax redundancy.
+theorem says that the two agree when a prior attains the capacity and every `κ θ` with `θ ∈ s` is
+at finite relative entropy from its Bayes marginal, and that this Bayes marginal then attains the
+minimax redundancy.
 
 The bridge is the compensation identity: the average relative entropy from the `κ θ` to `ξ` is the
 mutual information plus the relative entropy from `κ ∘ₘ W` to `ξ` (Statlib's
@@ -27,8 +28,8 @@ as an integral). It gives the maximin bound `mutualInfo (W ⊗ₘ κ) ≤ ⨆ θ
 every prior and every `ξ`. Conversely, at a prior `W` attaining the capacity, moving `W` a little
 towards a point mass `δ θ₀` and comparing with the compensation identity at `ξ = κ ∘ₘ W` shows that
 `klDiv (κ θ₀) (κ ∘ₘ W)` is at most the capacity, since the relative entropy from the perturbed Bayes
-marginal to `κ ∘ₘ W` is of second order (`InformationTheory.tendsto_klDiv_mixture_div`). This
-needs no minimax theorem.
+marginal to `κ ∘ₘ W` is `o(ε)` (`InformationTheory.tendsto_klDiv_mixture_div`): it does not
+contribute at first order. This needs no minimax theorem.
 
 Throughout, `Θ` is countable or `𝓨` is countably generated
 (`MeasurableSpace.CountableOrCountablyGenerated Θ 𝓨`), so that the relative entropy between
@@ -42,6 +43,10 @@ measures on `Θ × 𝓨` built from kernels is the average of the relative entro
 * `ProbabilityTheory.lintegral_klDiv_eq_mutualInfo_add`: the compensation identity
   `∫⁻ θ, klDiv (κ θ) ξ ∂W = mutualInfo (W ⊗ₘ κ) + klDiv (κ ∘ₘ W) ξ`.
 * `ProbabilityTheory.mutualInfo_compProd_le_iSup_klDiv`: the maximin bound.
+* `ProbabilityTheory.klDiv_comp_le_mutualInfo_add_klDiv_mixture_div`: the perturbation inequality,
+  at a prior attaining the capacity, `klDiv (κ θ₀) (κ ∘ₘ W)` is at most the capacity plus `1 / ε`
+  times the relative entropy from `(1 - ε) • (κ ∘ₘ W) + ε • κ θ₀` to `κ ∘ₘ W`, for `θ₀ ∈ s` and
+  `ε ∈ (0, 1]`.
 * `ProbabilityTheory.klDiv_comp_le_mutualInfo_of_forall_mutualInfo_le`: at a prior attaining the
   capacity, every `κ θ₀` with `θ₀ ∈ s` at finite relative entropy from the Bayes marginal is at
   relative entropy at most the capacity from it.
@@ -98,6 +103,51 @@ theorem mutualInfo_compProd_le_iSup_klDiv {s : Set Θ} {W : Measure Θ} [IsProba
         exact le_iSup₂ (f := fun θ (_ : θ ∈ s) ↦ klDiv (κ θ) ξ) θ (by simpa using hθ)
     _ = ⨆ θ ∈ s, klDiv (κ θ) ξ := by simp
 
+/-- **The perturbation inequality.** If a probability measure `W` carried by a measurable set `s`
+maximizes the mutual information with a Markov kernel `κ` among the probability measures carried
+by `s`, then for every `θ₀ ∈ s` and every `ε ∈ (0, 1]`, the relative entropy from `κ θ₀` to the
+Bayes marginal `κ ∘ₘ W` is at most the mutual information of `W` and `κ` plus `1 / ε` times the
+relative entropy from the mixture `(1 - ε) • (κ ∘ₘ W) + ε • κ θ₀` to `κ ∘ₘ W`. -/
+theorem klDiv_comp_le_mutualInfo_add_klDiv_mixture_div {s : Set Θ} (hs : MeasurableSet s)
+    {W : Measure Θ} [IsProbabilityMeasure W] (hW : W sᶜ = 0)
+    (h_cap : ∀ W' : Measure Θ, IsProbabilityMeasure W' → W' sᶜ = 0 →
+      mutualInfo (W' ⊗ₘ κ) ≤ mutualInfo (W ⊗ₘ κ))
+    {θ₀ : Θ} (hθ₀ : θ₀ ∈ s) {ε : ℝ≥0∞} (hε₀ : ε ≠ 0) (hε₁ : ε ≤ 1) :
+    klDiv (κ θ₀) (κ ∘ₘ W) ≤
+      mutualInfo (W ⊗ₘ κ) + klDiv ((1 - ε) • (κ ∘ₘ W) + ε • κ θ₀) (κ ∘ₘ W) / ε := by
+  have hεtop : ε ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hε₁
+  have hmeas : Measurable fun θ ↦ klDiv (κ θ) (κ ∘ₘ W) := by
+    simpa using measurable_klDiv κ (Kernel.const Θ (κ ∘ₘ W))
+  -- Step 1: the prior `Wε = (1 - ε) W + ε δ_θ₀` is carried by `s`, with Bayes marginal the mixture
+  set Wε := (1 - ε) • W + ε • Measure.dirac θ₀
+  have : IsProbabilityMeasure Wε := ⟨by simp [Wε, tsub_add_cancel_of_le hε₁]⟩
+  have hWε : Wε sᶜ = 0 := by simp [Wε, hW, Measure.dirac_apply' _ hs.compl, hθ₀]
+  have hcomp : κ ∘ₘ Wε = (1 - ε) • (κ ∘ₘ W) + ε • κ θ₀ := by
+    rw [Measure.comp_add, Measure.comp_smul, Measure.comp_smul, Measure.dirac_bind κ.measurable]
+  -- Step 2: the compensation identity at `Wε` and `ξ = κ ∘ₘ W`, and the maximality of `W`
+  have hid := lintegral_klDiv_eq_mutualInfo_add (κ := κ) Wε (κ ∘ₘ W)
+  rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure,
+    lintegral_dirac' _ hmeas, ← mutualInfo_compProd_eq_lintegral_klDiv, hcomp, smul_eq_mul,
+    smul_eq_mul] at hid
+  set C := mutualInfo (W ⊗ₘ κ)
+  set D := klDiv (κ θ₀) (κ ∘ₘ W)
+  set K := klDiv ((1 - ε) • (κ ∘ₘ W) + ε • κ θ₀) (κ ∘ₘ W)
+  rcases eq_or_ne C ∞ with hC | hC
+  · simp [hC]
+  have hC' : (1 - ε) * C + ε * C = C := by
+    rw [← add_mul, tsub_add_cancel_of_le hε₁, one_mul]
+  have hle : (1 - ε) * C + ε * D ≤ (1 - ε) * C + (ε * C + K) := by
+    rw [← add_assoc, hC', hid]
+    gcongr
+    exact h_cap Wε this hWε
+  -- Step 3: cancel `(1 - ε) C` and divide by `ε`
+  calc D = ε⁻¹ * (ε * D) := by rw [← mul_assoc, ENNReal.inv_mul_cancel hε₀ hεtop, one_mul]
+    _ ≤ ε⁻¹ * (ε * C + K) := by
+      gcongr
+      exact (ENNReal.add_le_add_iff_left (ENNReal.mul_ne_top (by finiteness) hC)).1 hle
+    _ = C + K / ε := by
+      rw [mul_add, ← mul_assoc, ENNReal.inv_mul_cancel hε₀ hεtop, one_mul, ENNReal.div_eq_inv_mul]
+
 /-- If a probability measure `W` carried by a measurable set `s` maximizes the mutual information
 with a Markov kernel `κ` among the probability measures carried by `s`, then for every `θ₀ ∈ s`
 at finite relative entropy from `κ θ₀` to the Bayes marginal `κ ∘ₘ W`, that relative entropy is at
@@ -108,45 +158,13 @@ theorem klDiv_comp_le_mutualInfo_of_forall_mutualInfo_le {s : Set Θ} (hs : Meas
       mutualInfo (W' ⊗ₘ κ) ≤ mutualInfo (W ⊗ₘ κ))
     {θ₀ : Θ} (hθ₀ : θ₀ ∈ s) (h_fin : klDiv (κ θ₀) (κ ∘ₘ W) ≠ ∞) :
     klDiv (κ θ₀) (κ ∘ₘ W) ≤ mutualInfo (W ⊗ₘ κ) := by
-  set C := mutualInfo (W ⊗ₘ κ)
-  set D := klDiv (κ θ₀) (κ ∘ₘ W)
-  rcases eq_or_ne C ∞ with hC | hC
-  · simp [hC]
-  have hmeas : Measurable fun θ ↦ klDiv (κ θ) (κ ∘ₘ W) := by
-    simpa using measurable_klDiv κ (Kernel.const Θ (κ ∘ₘ W))
-  -- Step 1: along the priors `(1 - ε) W + ε δ_θ₀`, the compensation identity with `ξ = κ ∘ₘ W`
-  -- and the maximality of `W` give `D ≤ C + K ε / ε`, with `K ε` the divergence from
-  -- `(1 - ε) κ ∘ₘ W + ε κ θ₀` to `κ ∘ₘ W`
-  have key {ε : ℝ≥0∞} (hε : ε ∈ Ioo 0 1) :
-      D ≤ C + klDiv ((1 - ε) • (κ ∘ₘ W) + ε • κ θ₀) (κ ∘ₘ W) / ε := by
-    set Wε := (1 - ε) • W + ε • Measure.dirac θ₀
-    have : IsProbabilityMeasure Wε := ⟨by simp [Wε, tsub_add_cancel_of_le hε.2.le]⟩
-    have hWε : Wε sᶜ = 0 := by simp [Wε, hW, Measure.dirac_apply' _ hs.compl, hθ₀]
-    have hcomp : κ ∘ₘ Wε = (1 - ε) • (κ ∘ₘ W) + ε • κ θ₀ := by
-      rw [Measure.comp_add, Measure.comp_smul, Measure.comp_smul, Measure.dirac_bind κ.measurable]
-    have hid := lintegral_klDiv_eq_mutualInfo_add (κ := κ) Wε (κ ∘ₘ W)
-    rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure,
-      lintegral_dirac' _ hmeas, ← mutualInfo_compProd_eq_lintegral_klDiv, hcomp] at hid
-    set K := klDiv ((1 - ε) • (κ ∘ₘ W) + ε • κ θ₀) (κ ∘ₘ W)
-    have hC' : (1 - ε) * C + ε * C = C := by
-      rw [← add_mul, tsub_add_cancel_of_le hε.2.le, one_mul]
-    have hle : (1 - ε) * C + ε * D ≤ (1 - ε) * C + (ε * C + K) := by
-      rw [← add_assoc, hC']
-      exact hid ▸ add_le_add_left (h_cap Wε this hWε) K
-    have hε0 : ε ≠ 0 := hε.1.ne'
-    have hεtop : ε ≠ ∞ := hε.2.ne_top
-    calc D = ε⁻¹ * (ε * D) := by rw [← mul_assoc, ENNReal.inv_mul_cancel hε0 hεtop, one_mul]
-      _ ≤ ε⁻¹ * (ε * C + K) := by
-        gcongr
-        exact (ENNReal.add_le_add_iff_left (ENNReal.mul_ne_top (by finiteness) hC)).1 hle
-      _ = C + K / ε := by
-        rw [mul_add, ← mul_assoc, ENNReal.inv_mul_cancel hε0 hεtop, one_mul, ENNReal.div_eq_inv_mul]
-  -- Step 2: the divergence of the mixture to `κ ∘ₘ W` is `o(ε)`, so `D ≤ C`
-  have hlim := (tendsto_klDiv_mixture_div h_fin).const_add C
+  -- the divergence of the mixture to `κ ∘ₘ W` is `o(ε)`, so the perturbation inequality gives the
+  -- bound in the limit `ε → 0⁺`
+  have hlim := (tendsto_klDiv_mixture_div h_fin).const_add (mutualInfo (W ⊗ₘ κ))
   rw [add_zero] at hlim
   refine ge_of_tendsto hlim ?_
   filter_upwards [Ioo_mem_nhdsGT (zero_lt_one' ℝ≥0∞)] with ε hε
-  exact key hε
+  exact klDiv_comp_le_mutualInfo_add_klDiv_mixture_div hs hW h_cap hθ₀ hε.1.ne' hε.2.le
 
 /-- If a probability measure `W` carried by a measurable set `s` attains the capacity, the
 largest mutual information with a Markov kernel `κ` among the probability measures carried by `s`,
