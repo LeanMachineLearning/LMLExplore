@@ -398,15 +398,12 @@ private lemma integral_sub_integral_lowerBoundKernel {Ω : Type*} {mΩ : Measura
         (â ⁻¹' {b})ᶜ.indicator (fun _ ↦ (lowerBoundKernel b θ m c)[id] - (m : ℝ)) := by
     ext ω
     rcases eq_or_ne (â ω) b with hω | hω
-    · rw [Pi.add_apply, Set.indicator_of_mem (by simp [hω]),
-        Set.indicator_of_notMem (by simp [hω]), hω, integral_id_lowerBoundKernel_self, add_zero]
-    · rw [Pi.add_apply, Set.indicator_of_notMem (by simpa using hω),
-        Set.indicator_of_mem (by simpa using hω), integral_id_lowerBoundKernel_of_ne _ _ hω,
-        zero_add]
+    · simpa [hω] using integral_id_lowerBoundKernel_self b θ m
+    · simpa [hω] using integral_id_lowerBoundKernel_of_ne θ m hω
   rw [h, integral_add' ((integrable_const _).indicator hE)
-      ((integrable_const _).indicator hE.compl),
-    integral_indicator_const _ hE, integral_indicator_const _ hE.compl, smul_eq_mul, smul_eq_mul,
-    mul_comm, mul_comm (P.real _)]
+      ((integrable_const _).indicator hE.compl)]
+  simp only [integral_indicator_const _ hE, integral_indicator_const _ hE.compl, smul_eq_mul]
+  ring
 
 /-- If the mean of the arm `b` is `1 / 2` in the second instance, the relative entropy between the
 laws of `n` independent samples of the two instances is at most `4 n (θ - 1 / 2)² μ {b}`. -/
