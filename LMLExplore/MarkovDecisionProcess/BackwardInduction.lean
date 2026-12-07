@@ -269,8 +269,6 @@ theorem iSup_runReturn_eq_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| 
   have hle (alg : Algorithm 𝓢 𝓐 ℝ) : M.runReturn γ N u alg (Measure.dirac s) ≤
       (M.bellman γ)^[N] u s :=
     hint ▸ runReturn_le_integral_bellman_iterate hR hu huB alg
-  have : Nonempty (Algorithm 𝓢 𝓐 ℝ) :=
-    ⟨policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const⟩
   refine le_antisymm (ciSup_le hle) (le_of_forall_pos_le_add fun ε hε ↦ ?_)
   -- the Markov policy playing `δ`-greedy policies is `(∑ n < N, γ ^ n) * δ`-optimal
   set c : ℝ := ∑ n ∈ range N, (γ : ℝ) ^ n

@@ -81,12 +81,10 @@ variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableS
 /-! ### Upper bounds on the gains of all algorithms -/
 
 /-- With bounded rewards and `|h| ≤ B`, the undiscounted `N`-step returns of `alg` with terminal
-rewards `h` and `0` differ by at most `B`, and `∫ h dμ` is at most `B` in absolute value. -/
-private lemma abs_runReturn_sub_runReturn_zero_le [IsProbabilityMeasure μ]
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hh : Measurable h) (hhB : ∀ s, |h s| ≤ B)
-    (alg : Algorithm 𝓢 𝓐 ℝ) (N : ℕ) :
-    |M.runReturn 1 N h alg μ - M.runReturn 1 N 0 alg μ| ≤ B ∧ |∫ s, h s ∂μ| ≤ B := by
-  refine ⟨?_, abs_integral_le_of_abs_le hhB⟩
+rewards `h` and `0` differ by at most `B`. -/
+private lemma abs_runReturn_sub_runReturn_zero_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hh : Measurable h) (hhB : ∀ s, |h s| ≤ B) (alg : Algorithm 𝓢 𝓐 ℝ) (N : ℕ) :
+    |M.runReturn 1 N h alg μ - M.runReturn 1 N 0 alg μ| ≤ B := by
   simpa using abs_runReturn_sub_runReturn_le (γ := 1) (N := N) (v := 0) (B' := 0) hR hh hhB
     measurable_zero (by simp) (by simpa using hhB) alg μ
 
@@ -114,8 +112,8 @@ theorem runReturn_le_mul_add_of_lookahead_le [IsProbabilityMeasure μ]
     calc _ ≤ ∑ n ∈ range N, g := sum_le_sum fun n _ ↦ by simpa using hterm n
       _ = N * g := by simp
   -- Step 2: the boundary terms are at most `B` in absolute value
-  obtain ⟨h2, h3⟩ := abs_runReturn_sub_runReturn_zero_le (μ := μ) (alg := alg) (N := N) hR hh hhB
-  linarith [abs_le.1 h2, abs_le.1 h3]
+  have h2 := abs_runReturn_sub_runReturn_zero_le (μ := μ) hR hh hhB alg N
+  linarith [abs_le.1 h2, abs_le.1 (abs_integral_le_of_abs_le (μ := μ) hhB)]
 
 /-- With bounded rewards, if `r (s, a) + ∫ h dP (s, a) ≤ g + h s` for all `s` and `a`, where `h` is
 bounded and measurable, then the upper gain of every algorithm from the probability measure `μ`
@@ -125,14 +123,6 @@ theorem upperGain_le_of_lookahead_le [IsProbabilityMeasure μ] (hR : ∀ p, ∀�
     (alg : Algorithm 𝓢 𝓐 ℝ) :
     M.upperGain alg μ ≤ g :=
   upperGain_le_of_runReturn_le hR (runReturn_le_mul_add_of_lookahead_le hR hh hhB hle alg)
-
-omit [Nonempty 𝓢] in
-/-- The bound `T h ≤ g + h` on the undiscounted optimality operator `T` gives the bound
-`r (s, a) + ∫ h dP (s, a) ≤ g + h s` at every action. -/
-private lemma lookahead_le_of_bellman_le [Nonempty 𝓐] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
-    (hhB : ∀ s, |h s| ≤ B) (hle : ∀ s, M.bellman 1 h s ≤ g + h s) (p : 𝓢 × 𝓐) :
-    M.lookahead 1 h p ≤ g + h p.1 :=
-  (bellman_le_iff (bddAbove_range_lookahead hR hhB p.1)).1 (hle p.1) p.2
 
 /-- **Upper bound on the optimal gain** [P, Theorem 8.4.1 (a)]: with bounded rewards, if a bounded
 measurable `h` satisfies `T h ≤ g + h`, where `T` is the undiscounted optimality operator, then
@@ -163,9 +153,8 @@ theorem mul_sub_le_runReturn_markov_of_le_bellmanEval [IsProbabilityMeasure μ]
   simp only [NNReal.coe_one, one_pow, one_mul, sum_const, card_range, nsmul_eq_mul, mul_neg,
     sub_neg_eq_add] at h1
   -- Step 2: the boundary terms are at most `B` in absolute value
-  obtain ⟨h2, h3⟩ := abs_runReturn_sub_runReturn_zero_le
-    (μ := μ) (alg := Algorithm.markov fun _ ↦ π) (N := N) hR hh hhB
-  linarith [abs_le.1 h2, abs_le.1 h3]
+  have h2 := abs_runReturn_sub_runReturn_zero_le (μ := μ) hR hh hhB (Algorithm.markov fun _ ↦ π) N
+  linarith [abs_le.1 h2, abs_le.1 (abs_integral_le_of_abs_le (μ := μ) hhB)]
 
 /-- **Lower bound on the gain of a stationary policy**: with bounded rewards, if `g + h ≤ T_π h`,
 where `T_π` is the undiscounted evaluation operator of the stationary policy `π` and `h` is bounded

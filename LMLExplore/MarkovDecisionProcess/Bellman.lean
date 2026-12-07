@@ -216,6 +216,13 @@ lemma bellman_le_iff [Nonempty 𝓐] {s : 𝓢} {c : ℝ}
   rw [bellman_def]
   exact ciSup_le_iff hv
 
+/-- With rewards bounded by `C` and `|v| ≤ B`, a bound `T v ≤ w` on the optimality operator `T`
+bounds the lookahead at every action: `r (s, a) + γ * ∫ v dP (s, a) ≤ w s`. -/
+lemma lookahead_le_of_bellman_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hvB : ∀ s, |v s| ≤ B)
+    (hle : ∀ s, M.bellman γ v s ≤ w s) (p : 𝓢 × 𝓐) :
+    M.lookahead γ v p ≤ w p.1 :=
+  (lookahead_le_bellman (bddAbove_range_lookahead hR hvB p.1) p.2).trans (hle p.1)
+
 /-- **Support inequality** [P, Proposition 6.4.3]: if the action `a` is greedy for `v` at the
 state `s`, then `T u s - u s ≥ T v s - v s + (γ P_a (u - v) s - (u s - v s))`, where `T` is the
 Bellman optimality operator and `P_a (u - v) s = ∫ (u - v) dP (s, a)`. In other words,

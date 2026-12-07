@@ -153,27 +153,33 @@ theorem lowerGain_le_upperGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg
   liminf_le_limsup (isBoundedUnder_le_runReturn_div hR alg μ)
     (isBoundedUnder_ge_runReturn_div hR alg μ)
 
+/-- With rewards bounded by `C`, the lower gain is at least `-C`. -/
+private lemma neg_le_lowerGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
+    (μ : Measure 𝓢) :
+    -C ≤ M.lowerGain alg μ :=
+  le_liminf_of_le (isBoundedUnder_le_runReturn_div hR alg μ).isCoboundedUnder_ge
+    ((eventually_abs_runReturn_div_le hR alg μ).mono fun _ h ↦ (abs_le.1 h).1)
+
+/-- With rewards bounded by `C`, the upper gain is at most `C`. -/
+private lemma upperGain_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
+    (μ : Measure 𝓢) :
+    M.upperGain alg μ ≤ C :=
+  limsup_le_of_le (isBoundedUnder_ge_runReturn_div hR alg μ).isCoboundedUnder_le
+    ((eventually_abs_runReturn_div_le hR alg μ).mono fun _ h ↦ (abs_le.1 h).2)
+
 /-- With rewards bounded by `C`, the lower gain is bounded by `C` in absolute value. -/
 theorem abs_lowerGain_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
     (μ : Measure 𝓢) :
-    |M.lowerGain alg μ| ≤ C := by
-  have h := eventually_abs_runReturn_div_le hR alg μ
-  refine abs_le.2 ⟨le_liminf_of_le (isBoundedUnder_le_runReturn_div hR alg μ).isCoboundedUnder_ge
-    (h.mono fun _ h ↦ (abs_le.1 h).1), ?_⟩
-  exact (lowerGain_le_upperGain hR alg μ).trans
-    (limsup_le_of_le (isBoundedUnder_ge_runReturn_div hR alg μ).isCoboundedUnder_le
-      (h.mono fun _ h ↦ (abs_le.1 h).2))
+    |M.lowerGain alg μ| ≤ C :=
+  abs_le.2 ⟨neg_le_lowerGain hR alg μ,
+    (lowerGain_le_upperGain hR alg μ).trans (upperGain_le hR alg μ)⟩
 
 /-- With rewards bounded by `C`, the upper gain is bounded by `C` in absolute value. -/
 theorem abs_upperGain_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
     (μ : Measure 𝓢) :
-    |M.upperGain alg μ| ≤ C := by
-  have h := eventually_abs_runReturn_div_le hR alg μ
-  refine abs_le.2 ⟨?_, limsup_le_of_le
-    (isBoundedUnder_ge_runReturn_div hR alg μ).isCoboundedUnder_le
-    (h.mono fun _ h ↦ (abs_le.1 h).2)⟩
-  exact (le_liminf_of_le (isBoundedUnder_le_runReturn_div hR alg μ).isCoboundedUnder_ge
-    (h.mono fun _ h ↦ (abs_le.1 h).1)).trans (lowerGain_le_upperGain hR alg μ)
+    |M.upperGain alg μ| ≤ C :=
+  abs_le.2 ⟨(neg_le_lowerGain hR alg μ).trans (lowerGain_le_upperGain hR alg μ),
+    upperGain_le hR alg μ⟩
 
 /-! ### Gains from bounds on the returns -/
 
@@ -223,40 +229,45 @@ theorem upperGain_eq_of_tendsto
 
 section OptGain
 
+/-- With rewards bounded by `C`, the lower gains of the algorithms started at `s` are bounded
+above. -/
+private lemma bddAbove_range_lowerGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
+    BddAbove (Set.range fun alg : Algorithm 𝓢 𝓐 ℝ ↦ M.lowerGain alg (Measure.dirac s)) :=
+  ⟨C, Set.forall_mem_range.2 fun alg ↦ (abs_le.1 (abs_lowerGain_le hR alg _)).2⟩
+
+/-- With rewards bounded by `C`, the upper gains of the algorithms started at `s` are bounded
+above. -/
+private lemma bddAbove_range_upperGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
+    BddAbove (Set.range fun alg : Algorithm 𝓢 𝓐 ℝ ↦ M.upperGain alg (Measure.dirac s)) :=
+  ⟨C, Set.forall_mem_range.2 fun alg ↦ upperGain_le hR alg _⟩
+
 /-- With bounded rewards, the lower gain of every algorithm started at `s` is at most the optimal
 lower gain at `s`. -/
 theorem lowerGain_le_optLowerGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
     (s : 𝓢) :
     M.lowerGain alg (Measure.dirac s) ≤ M.optLowerGain s :=
-  le_ciSup ⟨C, Set.forall_mem_range.2 fun alg ↦ (abs_le.1 (abs_lowerGain_le hR alg _)).2⟩ alg
+  le_ciSup (bddAbove_range_lowerGain hR s) alg
 
 /-- With bounded rewards, the upper gain of every algorithm started at `s` is at most the optimal
 upper gain at `s`. -/
 theorem upperGain_le_optUpperGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (alg : Algorithm 𝓢 𝓐 ℝ)
     (s : 𝓢) :
     M.upperGain alg (Measure.dirac s) ≤ M.optUpperGain s :=
-  le_ciSup ⟨C, Set.forall_mem_range.2 fun alg ↦ (abs_le.1 (abs_upperGain_le hR alg _)).2⟩ alg
+  le_ciSup (bddAbove_range_upperGain hR s) alg
 
 variable [Nonempty 𝓐]
-
-omit [Nonempty 𝓢] in
-/-- The algorithm playing a fixed action shows that there are algorithms. -/
-private lemma nonempty_algorithm : Nonempty (Algorithm 𝓢 𝓐 ℝ) :=
-  ⟨policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const⟩
 
 /-- With bounded rewards, the optimal lower gain at `s` is at most `c` if and only if the lower
 gain of every algorithm started at `s` is at most `c`. -/
 theorem optLowerGain_le_iff (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {s : 𝓢} {c : ℝ} :
     M.optLowerGain s ≤ c ↔ ∀ alg : Algorithm 𝓢 𝓐 ℝ, M.lowerGain alg (Measure.dirac s) ≤ c :=
-  have := nonempty_algorithm (𝓢 := 𝓢) (𝓐 := 𝓐)
-  ciSup_le_iff ⟨C, Set.forall_mem_range.2 fun alg ↦ (abs_le.1 (abs_lowerGain_le hR alg _)).2⟩
+  ciSup_le_iff (bddAbove_range_lowerGain hR s)
 
 /-- With bounded rewards, the optimal upper gain at `s` is at most `c` if and only if the upper
 gain of every algorithm started at `s` is at most `c`. -/
 theorem optUpperGain_le_iff (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {s : 𝓢} {c : ℝ} :
     M.optUpperGain s ≤ c ↔ ∀ alg : Algorithm 𝓢 𝓐 ℝ, M.upperGain alg (Measure.dirac s) ≤ c :=
-  have := nonempty_algorithm (𝓢 := 𝓢) (𝓐 := 𝓐)
-  ciSup_le_iff ⟨C, Set.forall_mem_range.2 fun alg ↦ (abs_le.1 (abs_upperGain_le hR alg _)).2⟩
+  ciSup_le_iff (bddAbove_range_upperGain hR s)
 
 /-- With bounded rewards, the optimal lower gain is at most the optimal upper gain. -/
 theorem optLowerGain_le_optUpperGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
@@ -267,19 +278,18 @@ theorem optLowerGain_le_optUpperGain (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C
 /-- With rewards bounded by `C`, the optimal lower gain is bounded by `C` in absolute value. -/
 theorem abs_optLowerGain_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
     |M.optLowerGain s| ≤ C := by
-  -- the algorithm playing a fixed action is a witness for the lower bound
-  let alg : Algorithm 𝓢 𝓐 ℝ := policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const
+  -- an arbitrary algorithm is a witness for the lower bound
+  let alg : Algorithm 𝓢 𝓐 ℝ := Classical.arbitrary _
   refine abs_le.2 ⟨?_, (optLowerGain_le_iff hR).2 fun alg ↦
     (abs_le.1 (abs_lowerGain_le hR alg _)).2⟩
-  exact (abs_le.1 (abs_lowerGain_le hR alg _)).1.trans (lowerGain_le_optLowerGain hR alg s)
+  exact (neg_le_lowerGain hR alg _).trans (lowerGain_le_optLowerGain hR alg s)
 
 /-- With rewards bounded by `C`, the optimal upper gain is bounded by `C` in absolute value. -/
 theorem abs_optUpperGain_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
     |M.optUpperGain s| ≤ C := by
-  -- the algorithm playing a fixed action is a witness for the lower bound
-  let alg : Algorithm 𝓢 𝓐 ℝ := policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const
-  refine abs_le.2 ⟨?_, (optUpperGain_le_iff hR).2 fun alg ↦
-    (abs_le.1 (abs_upperGain_le hR alg _)).2⟩
+  -- an arbitrary algorithm is a witness for the lower bound
+  let alg : Algorithm 𝓢 𝓐 ℝ := Classical.arbitrary _
+  refine abs_le.2 ⟨?_, (optUpperGain_le_iff hR).2 (upperGain_le hR · _)⟩
   exact (abs_le.1 (abs_upperGain_le hR alg _)).1.trans (upperGain_le_optUpperGain hR alg s)
 
 end OptGain

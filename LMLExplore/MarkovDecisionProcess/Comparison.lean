@@ -242,8 +242,7 @@ theorem optValue_le_of_bellman_le [Nonempty 𝓐] (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
     (hle : M.bellman γ v ≤ v) :
     M.optValue γ ≤ v :=
-  optValue_le_of_lookahead_le hγ hR hv hvB fun p ↦
-    (bellman_le_iff (bddAbove_range_lookahead hR hvB p.1)).1 (hle p.1) p.2
+  optValue_le_of_lookahead_le hγ hR hv hvB (lookahead_le_of_bellman_le hR hvB hle)
 
 end Supersolution
 
