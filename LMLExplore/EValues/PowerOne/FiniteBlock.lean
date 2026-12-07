@@ -8,10 +8,12 @@ module
 public import LMLExplore.Data.Nat.Sqrt
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.Martingale.TestSupermartingale
+import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
@@ -69,6 +71,9 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
 
 ## Main statements
 
+* `ProbabilityTheory.isEVar_exp_log_one_add_div`: for `0 < c` and `2 C ≤ c`, the bet `1 + h / c`
+  of a measurable score `h` bounded by `C`, with nonpositive means under the null, is an
+  e-variable for the sample null.
 * `ProbabilityTheory.exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores`: one
   e-process tends to `∞`, and reaches `α⁻¹` after at most `A + log (1/α) * B` observations in
   expectation, under every alternative under which one of countably many scores has a positive
@@ -77,6 +82,9 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
   `ProbabilityTheory.ae_tendsto_sqBlockProd_top`,
   `ProbabilityTheory.exists_isTestSupermartingale_tendsto_top_of_scores`: one test supermartingale
   on the clock `Nat.sqrt k ^ 2` does the same [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)].
+* `ProbabilityTheory.exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime`: the rejection
+  event `{τ ≤ k}` of a level-`α` sequential test is the event of a measurable set `B` of the first
+  `k` observations, with `P ^ k (B) ≤ α` for every `P ∈ S₁`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_tfae`: the nine equivalent conditions
   [Ram26, Theorem 3.1].
 * `ProbabilityTheory.exists_isLevelStoppingTime_ae_lt_top_of_scores`: power-one tests from scores
@@ -147,51 +155,38 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 
 section Score
 
-variable {n : ℕ} {h : (Fin n → 𝓧) → ℝ} {C : ℝ}
+variable {n : ℕ} {h : (Fin n → 𝓧) → ℝ} {C c : ℝ}
 
-/-- The ratio `h / (2 C (k + 1))` of a score bounded by `C > 0` is at most `1/2` in absolute
-value. -/
-private lemma abs_div_le_half (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C) (k : ℕ) (x : Fin n → 𝓧) :
-    |h x / (2 * C * (k + 1))| ≤ 1 / 2 := by
-  rw [abs_div, abs_of_pos (by positivity : 0 < 2 * C * ((k : ℝ) + 1)),
-    div_le_iff₀ (by positivity)]
-  have : C ≤ C * (k + 1) := le_mul_of_one_le_right hC.le (by linarith [k.cast_nonneg (α := ℝ)])
-  linarith [hhC x]
-
-/-- The bet `log (1 + h / (2 C (k + 1)))` of a score bounded by `C > 0` is at most `log 2` in
-absolute value. -/
-private lemma abs_log_one_add_div_le (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C) (k : ℕ)
-    (x : Fin n → 𝓧) : |Real.log (1 + h x / (2 * C * (k + 1)))| ≤ Real.log 2 := by
-  have hu := abs_le.1 (abs_div_le_half hC hhC k x)
-  refine abs_le.2 ⟨?_, Real.log_le_log (by linarith) (by linarith)⟩
-  rw [← Real.log_inv, ← one_div]
-  exact Real.log_le_log (by norm_num) (by linarith)
-
-/-- The bet `1 + h / (2 C (k + 1))` of a score `h` bounded by `C > 0`, with nonpositive means under
-the null, is an e-variable for the `n`-sample null. -/
-private lemma isEVar_exp_log_one_add_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (hh : Measurable h) (hC : 0 < C) (hhC : ∀ x, |h x| ≤ C)
-    (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0) (k : ℕ) :
-    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (Real.log (1 + h x / (2 * C * (k + 1))))))
-      (sampleNull S₁ n) where
+/-- For `0 < c` and `2 C ≤ c`, the bet `1 + h / c` of a measurable score `h` bounded by `C`, with
+nonpositive means under the null, is an e-variable for the `n`-sample null. -/
+theorem isEVar_exp_log_one_add_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hh : Measurable h) (hc : 0 < c) (hCc : 2 * C ≤ c) (hhC : ∀ x, |h x| ≤ C)
+    (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0) :
+    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (Real.log (1 + h x / c)))) (sampleNull S₁ n) where
   measurable := by fun_prop
   lintegral_le_one := forall_mem_sampleNull.2 fun P hP ↦ by
     have := hS₁ P hP
-    have hpos (x : Fin n → 𝓧) : 0 < 1 + h x / (2 * C * (k + 1)) := by
-      linarith [(abs_le.1 (abs_div_le_half hC hhC k x)).1]
+    have hpos (x : Fin n → 𝓧) : 0 < 1 + h x / c := by
+      linarith [(abs_le.1 (LMLExplore.abs_div_le_half_of_two_mul_abs_le
+        (by linarith [hhC x] : 2 * |h x| ≤ c))).1]
     simp_rw [Real.exp_log (hpos _)]
     have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ P) :=
       Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
-    have hint : Integrable (fun x ↦ 1 + h x / (2 * C * (k + 1))) (Measure.pi fun _ : Fin n ↦ P) :=
+    have hint : Integrable (fun x ↦ 1 + h x / c) (Measure.pi fun _ : Fin n ↦ P) :=
       (integrable_const 1).add (hhint.div_const _)
     rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun x ↦ (hpos x).le),
       ← ENNReal.ofReal_one]
     refine ENNReal.ofReal_le_ofReal ?_
     rw [integral_add (integrable_const _) (hhint.div_const _), integral_const, probReal_univ,
       one_smul, integral_div]
-    have : (∫ x, h x ∂Measure.pi fun _ : Fin n ↦ P) / (2 * C * (k + 1)) ≤ 0 :=
-      div_nonpos_of_nonpos_of_nonneg (hnull P hP) (by positivity)
+    have : (∫ x, h x ∂Measure.pi fun _ : Fin n ↦ P) / c ≤ 0 :=
+      div_nonpos_of_nonpos_of_nonneg (hnull P hP) hc.le
     linarith
+
+/-- The scales `2 C (k + 1)` of a bound `C > 0` are positive and at least `2 C`. -/
+private lemma pos_and_two_mul_le_two_mul_mul_add_one (hC : 0 < C) (k : ℕ) :
+    0 < 2 * C * (k + 1) ∧ 2 * C ≤ 2 * C * (k + 1) :=
+  ⟨by positivity, le_mul_of_one_le_right (by positivity) (by linarith [k.cast_nonneg (α := ℝ)])⟩
 
 /-- If a score `h` bounded by `C > 0` has a positive mean under `Q ^ n`, so has the bet
 `log (1 + h / (2 C (k + 1)))` for some `k`. -/
@@ -204,28 +199,9 @@ private lemma exists_integral_log_one_add_div_pos (Q : Measure 𝓧) [IsProbabil
   obtain ⟨k, hk⟩ := exists_nat_gt (C / μ)
   refine ⟨k, ?_⟩
   set c := 2 * C * ((k : ℝ) + 1)
-  have hc : 0 < c := by positivity
-  have hhint : Integrable h (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound hh.aestronglyMeasurable C (ae_of_all _ hhC)
-  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
-  have hpt (x : Fin n → 𝓧) : h x / c - (C / c) ^ 2 ≤ Real.log (1 + h x / c) := by
-    have hu := abs_le.1 (abs_div_le_half hC hhC k x)
-    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [hu.1]))
-    have : (h x / c) ^ 2 ≤ (C / c) ^ 2 := by
-      rw [div_pow, div_pow]
-      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 (hhC x)).1 (abs_le.1 (hhC x)).2)
-        (by positivity)
-    linarith
-  have hlint : Integrable (fun x ↦ Real.log (1 + h x / c)) (Measure.pi fun _ : Fin n ↦ Q) :=
-    Integrable.of_bound
-      (Real.measurable_log.comp (measurable_const.add (hh.div_const c))).aestronglyMeasurable
-      (Real.log 2) (ae_of_all _ fun x ↦ by
-      rw [Real.norm_eq_abs]
-      exact abs_log_one_add_div_le hC hhC k x)
-  refine lt_of_lt_of_le ?_ (integral_mono (f := fun x ↦ h x / c - (C / c) ^ 2)
-    ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
-  rw [integral_sub (hhint.div_const c) (integrable_const _), integral_const, probReal_univ,
-    one_smul, integral_div]
+  obtain ⟨hc, hCc⟩ := pos_and_two_mul_le_two_mul_mul_add_one hC k
+  refine lt_of_lt_of_le ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh.aemeasurable
+    hCc (ae_of_all _ hhC))
   -- `μ / c - C ^ 2 / c ^ 2 = (μ - C / (2 (k + 1))) / c > 0`
   have hCk : C / ((k : ℝ) + 1) < μ := by
     rw [div_lt_iff₀ (by positivity)]
@@ -273,12 +249,15 @@ private lemma exists_bets_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
       fun m R _ ↦
         integral_pi_comp_embedding (fun _ ↦ R) Fin.castSuccEmb (hh m).aestronglyMeasurable⟩
   -- Step 2: the index `i` codes the score `(Nat.unpair i).1` and the scale `(Nat.unpair i).2`
+  have hc (i : ℕ) :=
+    pos_and_two_mul_le_two_mul_mul_add_one (hC'pos (Nat.unpair i).1) (Nat.unpair i).2
   refine ⟨fun i ↦ N' (Nat.unpair i).1 + 1, fun i x ↦ Real.log (1 + h' (Nat.unpair i).1 x /
       (2 * C' (Nat.unpair i).1 * ((Nat.unpair i).2 + 1))), fun i ↦ Nat.le_add_left 1 _,
     fun i ↦ by have := hh' (Nat.unpair i).1; fun_prop,
-    fun i x ↦ abs_log_one_add_div_le (hC'pos _) (hC' _) _ x,
-    fun i ↦ isEVar_exp_log_one_add_div hS₁ (hh' _) (hC'pos _) (hC' _)
-      (fun P hP ↦ by have := hS₁ P hP; rw [hint]; exact hnull _ P hP) _, ?_⟩
+    fun i x ↦ Real.abs_log_one_add_le_log_two (LMLExplore.abs_div_le_half_of_two_mul_abs_le
+      (by linarith [(hc i).2, hC' (Nat.unpair i).1 x])),
+    fun i ↦ isEVar_exp_log_one_add_div hS₁ (hh' _) (hc i).1 (hc i).2 (hC' _)
+      (fun P hP ↦ by have := hS₁ P hP; rw [hint]; exact hnull _ P hP), ?_⟩
   intro Q _ m hm
   obtain ⟨k, hk⟩ := exists_integral_log_one_add_div_pos Q (hh' m) (hC'pos m) (hC' m)
     (by rwa [hint])
@@ -475,6 +454,30 @@ theorem exists_isTestSupermartingale_tendsto_top_of_scores
 
 /-! ### The finite-block characterization of power-one testing -/
 
+/-- **The rejection event of a sequential test is a finite-block event.** For a level-`α`
+sequential test `τ` for the i.i.d. null and a time `k`, there is a measurable event `B` of `k`
+observations with `R ^ k (B) = R ^ ℕ (τ ≤ k)` for every probability measure `R`, and with
+`P ^ k (B) ≤ α` for every `P ∈ S₁`. -/
+theorem exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {α : ℝ≥0∞} {τ : (ℕ → 𝓧) → WithTop ℕ}
+    (hτ : IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α) (k : ℕ) :
+    ∃ B : Set (Fin k → 𝓧), MeasurableSet B ∧
+      (∀ (R : Measure 𝓧) [IsProbabilityMeasure R], Measure.pi (fun _ : Fin k ↦ R) B =
+        Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ k}) ∧
+      ∀ P ∈ S₁, Measure.pi (fun _ : Fin k ↦ P) B ≤ α := by
+  have h := hτ.isStoppingTime.measurableSet_le_natCast k
+  rw [Filtration.piLT_eq_comap_initSeg] at h
+  obtain ⟨B, hB, hBτ⟩ := MeasurableSpace.measurableSet_comap.1 h
+  have hRB (R : Measure 𝓧) [IsProbabilityMeasure R] :
+      Measure.pi (fun _ : Fin k ↦ R) B = Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ k} := by
+    rw [← hBτ, (measurePreserving_initSeg R k).measure_preimage hB.nullMeasurableSet]
+  refine ⟨B, hB, hRB, fun P hP ↦ ?_⟩
+  have := hS₁ P hP
+  rw [hRB]
+  refine (measure_mono fun ω hω ↦ ?_).trans (hτ.measure_lt_top_le _ (infinitePi_mem_iidNull hP))
+  simp only [mem_ofPred_eq] at hω ⊢
+  exact hω.trans_lt (WithTop.natCast_lt_top _)
+
 /-- **The rejection events of a power-one test are finite-block events** [Ram26, proof of
 Theorem 3.1, (i) ⇒ (iv)]. For a level-`α` sequential test `τ`, `α < 1`, finite almost surely under
 the i.i.d. law of every alternative, the events `B m` of the first `m + 1` observations with
@@ -488,17 +491,8 @@ private lemma exists_measurableSet_lt_of_isLevelStoppingTime
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         ∃ m, ⨆ P ∈ S₁, Measure.pi (fun _ : Fin (n m) ↦ P) (B m) <
           Measure.pi (fun _ : Fin (n m) ↦ Q) (B m) := by
-  have hB (m : ℕ) : ∃ B : Set (Fin (m + 1) → 𝓧), MeasurableSet B ∧
-      initSeg (m + 1) ⁻¹' B = {ω | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} := by
-    have h := hτ.isStoppingTime (m + 1)
-    rw [Filtration.piLT_eq_comap_initSeg] at h
-    exact MeasurableSpace.measurableSet_comap.1 h
-  choose B hBm hBτ using hB
-  have hRB (R : Measure 𝓧) [IsProbabilityMeasure R] (m : ℕ) :
-      Measure.pi (fun _ : Fin (m + 1) ↦ R) (B m) =
-        Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} := by
-    rw [← hBτ m, (measurePreserving_initSeg R (m + 1)).measure_preimage
-      (hBm m).nullMeasurableSet]
+  choose B hBm hRB hBP using fun m ↦
+    exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime hS₁ hτ (m + 1)
   refine ⟨fun m ↦ m + 1, B, hBm, fun Q _ hQ ↦ ?_⟩
   -- under the i.i.d. law of `Q`, the probability of `{τ ≤ m + 1}` tends to that of `{τ < ⊤}`,
   -- which is `1 > α`
@@ -517,12 +511,7 @@ private lemma exists_measurableSet_lt_of_isLevelStoppingTime
   have hlim := tendsto_measure_iUnion_atTop (μ := Measure.infinitePi (fun _ : ℕ ↦ Q)) hmono
   rw [hU, hone] at hlim
   obtain ⟨m, hm⟩ := (hlim.eventually (lt_mem_nhds hα)).exists
-  refine ⟨m, lt_of_le_of_lt (iSup₂_le fun P hP ↦ ?_) (by rwa [hRB])⟩
-  have := hS₁ P hP
-  rw [hRB]
-  refine (measure_mono fun ω hω ↦ ?_).trans (hτ.measure_lt_top_le _ (infinitePi_mem_iidNull hP))
-  simp only [mem_ofPred_eq] at hω ⊢
-  exact hω.trans_lt (WithTop.natCast_lt_top _)
+  exact ⟨m, lt_of_le_of_lt (iSup₂_le (hBP m)) (by rwa [hRB])⟩
 
 /-- **Tests from finite-block events** [Ram26, proof of Theorem 3.1, (iv) ⇒ (v)]. The indicators of
 events `B m` of `n m` observations, at the declared levels `⨆ P ∈ S₁, P ^ n m (B m)`, are tests

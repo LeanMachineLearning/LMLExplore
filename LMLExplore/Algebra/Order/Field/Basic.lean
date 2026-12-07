@@ -15,8 +15,8 @@ import Mathlib.Tactic.Linarith
 For nonnegative `x` and `y` in a linearly ordered semifield, `x y / (x + y)` (half the harmonic
 mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field, an affine
 function `t ↦ A + t * B` that is bounded below on `t ≥ 0` has a nonnegative slope `B`, and
-`g / L ∈ [-1, 1]` when `|g| ≤ L`. Finally, `min (|u|, u²)` controls `|u|` up to any additive
-constant `η ∈ (0, 1]`.
+`g / L ∈ [-1, 1]` when `|g| ≤ L`, and `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`. Finally,
+`min (|u|, u²)` controls `|u|` up to any additive constant `η ∈ (0, 1]`.
 
 ## Main statements
 
@@ -24,6 +24,7 @@ constant `η ∈ (0, 1]`.
 * `mul_div_add_le_right`: `x y / (x + y) ≤ y` for `0 ≤ x` and `0 ≤ y`.
 * `nonneg_of_forall_lt_add_mul`: if `v < A + t * B` for every `t ≥ 0`, then `0 ≤ B`.
 * `LMLExplore.abs_div_le_one_of_abs_le`: `|g / L| ≤ 1` for `|g| ≤ L`.
+* `LMLExplore.abs_div_le_half_of_two_mul_abs_le`: `|u / c| ≤ 1 / 2` for `2 |u| ≤ c`.
 * `LMLExplore.abs_le_add_min_abs_sq_div`: `|u| ≤ η + min (|u|, u²) / η` for `0 < η ≤ 1`.
 
 ## Implementation notes
@@ -65,6 +66,17 @@ theorem abs_div_le_one_of_abs_le {K : Type*} [Field K] [LinearOrder K] [IsStrict
     {g L : K} (hg : |g| ≤ L) : |g / L| ≤ 1 := by
   rw [abs_div]
   exact div_le_one_of_le₀ (hg.trans (le_abs_self L)) (abs_nonneg L)
+
+/-- If `2 |u| ≤ c`, then `u / c` lies in `[-1/2, 1/2]`. No sign condition on `c` is needed: the
+hypothesis forces `0 ≤ c`, and `u / 0 = 0`. -/
+theorem abs_div_le_half_of_two_mul_abs_le {K : Type*} [Field K] [LinearOrder K]
+    [IsStrictOrderedRing K] {u c : K} (h : 2 * |u| ≤ c) : |u / c| ≤ 1 / 2 := by
+  have hc : 0 ≤ c := (mul_nonneg zero_le_two (abs_nonneg u)).trans h
+  rw [abs_div, abs_of_nonneg hc]
+  rcases hc.eq_or_lt with rfl | hc
+  · simp
+  rw [div_le_iff₀ hc]
+  linarith
 
 /-- For `0 < η ≤ 1`, `|u| ≤ η + min (|u|, u²) / η`: up to an arbitrarily small additive
 constant, `|u|` is controlled by `min (|u|, u²)`. -/
