@@ -212,56 +212,6 @@ theorem measureReal_le_abs_integral_sub_integral_empiricalKernel_le (ν : Kernel
     exact mul_le_mul_of_nonneg_left hω hN'.le
   · rw [show 2 * (N * t) ^ 2 = N * (2 * N * t ^ 2) by ring, mul_div_mul_left _ _ hN'.ne']
 
-/-- For `0 < δ < 1` and `m ≥ 1`, the mean of `f` over the first `N` samples of the key `a`
-deviates from its mean under `ν a` by more than `(u - l) √(log (2 m / δ) / (2 N))` with
-probability at most `δ / m`: by Hoeffding's inequality, or, when `l = u`, because both means are
-almost surely equal to `l`. -/
-private lemma measureReal_lt_abs_integral_sub_integral_empiricalKernel_le (ν : Kernel α β)
-    [IsMarkovKernel ν] {f : β → ℝ} (hf : Measurable f) {l u : ℝ} {a : α}
-    (hfb : ∀ᵐ y ∂(ν a), f y ∈ Set.Icc l u) (N : ℕ) [NeZero N] {δ m : ℝ} (hδ : 0 < δ)
-    (hδ1 : δ < 1) (hm : 1 ≤ m) :
-    (streamMeasure ν).real {ω | (u - l) * √(log (2 * m / δ) / (2 * N)) <
-      |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|} ≤ δ / m := by
-  have hN : (0 : ℝ) < N := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne N)
-  have hlu : l ≤ u := by
-    obtain ⟨y, hy⟩ := hfb.exists
-    exact hy.1.trans hy.2
-  rcases hlu.lt_or_eq with hlu | rfl
-  · -- Hoeffding's inequality at the radius `r`, where `2 N r² / (u - l)² = log (2 m / δ)`
-    have hlog : 0 ≤ log (2 * m / δ) / (2 * N) := by
-      refine div_nonneg (log_nonneg ?_) (by positivity)
-      rw [le_div_iff₀ hδ]
-      linarith
-    have hr : 2 * N * ((u - l) * √(log (2 * m / δ) / (2 * N))) ^ 2 / (u - l) ^ 2 =
-        log (2 * m / δ) := by
-      rw [mul_pow, sq_sqrt hlog]
-      field_simp [(sub_pos.2 hlu).ne']
-    refine le_trans (measureReal_mono fun ω (hω : _ < _) ↦ hω.le)
-      ((measureReal_le_abs_integral_sub_integral_empiricalKernel_le ν hf hfb N
-        (mul_nonneg (sub_pos.2 hlu).le (sqrt_nonneg _))).trans_eq ?_)
-    rw [hr, exp_neg, exp_log (by positivity)]
-    field_simp
-  · -- for `l = u`, the samples are almost surely equal to `l`, and so are both means
-    have h_const : f =ᵐ[ν a] fun _ ↦ l := by
-      filter_upwards [hfb] with y hy
-      exact le_antisymm hy.2 hy.1
-    have h_mean : ∫ y, f y ∂(ν a) = l := by
-      rw [integral_congr_ae h_const]
-      simp
-    have h_ae : ∀ᵐ ω ∂(streamMeasure ν), ∀ i, f (ω i a) = l := by
-      refine ae_all_iff.2 fun i ↦ ?_
-      have h_law := hasLaw_eval_eval_streamMeasure ν i a
-      filter_upwards [ae_of_ae_map h_law.aemeasurable (h_law.map_eq ▸ hfb)] with ω hω
-      exact le_antisymm hω.2 hω.1
-    have h_null : streamMeasure ν {ω | (l - l) * √(log (2 * m / δ) / (2 * N)) <
-        |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|} = 0 := by
-      refine measure_eq_zero_iff_ae_notMem.2 ?_
-      filter_upwards [h_ae] with ω hω
-      simp [integral_empiricalKernel N ω a hf.stronglyMeasurable, h_mean, hω,
-        inv_mul_cancel_left₀ hN.ne']
-    rw [measureReal_def, h_null, ENNReal.toReal_zero]
-    positivity
-
 /-- The variance of a measurable function `f` under the empirical kernel is the biased sample
 variance `N⁻¹ ∑_{i < N} (f (ω i a) - f̂) ^ 2` of its values at the first `N` samples of the key
 `a`, with `f̂ = N⁻¹ ∑_{j < N} f (ω j a)` their mean. -/
@@ -524,15 +474,22 @@ theorem le_streamMeasure_forall_abs_integral_sub_integral_empiricalKernel_le [Fi
     1 - δ ≤ (streamMeasure ν).real {ω | ∀ a,
       |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)| ≤
         (u - l) * √(log (2 * Fintype.card α / δ) / (2 * N))} := by
-  rcases le_or_gt 1 δ with hδ1 | hδ1
-  · exact (sub_nonpos.2 hδ1).trans measureReal_nonneg
   set r := (u - l) * √(log (2 * Fintype.card α / δ) / (2 * N))
   -- the bad event of a key has probability at most `δ / card α`
   set bad : α → Set (ℕ → α → β) :=
     fun a ↦ {ω | r < |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|}
-  have h_bad (a : α) : (streamMeasure ν).real (bad a) ≤ δ / Fintype.card α :=
-    measureReal_lt_abs_integral_sub_integral_empiricalKernel_le ν hf (hfb a) N hδ hδ1
-      (by exact_mod_cast Fintype.card_pos_iff.2 ⟨a⟩)
+  have h_bad (a : α) : (streamMeasure ν).real (bad a) ≤ δ / Fintype.card α := by
+    have hα : (0 : ℝ) < Fintype.card α := by exact_mod_cast Fintype.card_pos_iff.2 ⟨a⟩
+    -- Hoeffding's inequality for the samples `f (ω i a)`, `i < N`, at the level `δ / card α`
+    have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_lt_abs_sum_div_sub_integral_le
+      (s := range N) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a) hf (hfb a)
+      (nonempty_range_iff.2 (NeZero.ne N)) (div_pos hδ hα)
+    rw [div_div_eq_mul_div, card_range] at h
+    refine (measureReal_mono fun ω hω ↦ ?_).trans h
+    -- the empirical mean of the samples is the mean of `f` under the empirical kernel
+    rw [Set.mem_ofPred_eq, abs_sub_comm, integral_empiricalKernel N ω a hf.stronglyMeasurable,
+      smul_eq_mul, inv_mul_eq_div] at hω
+    exact hω
   -- a union bound over the keys
   have h_eq : {ω | ∀ a, |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)| ≤ r} =
       (⋃ a, bad a)ᶜ := by
