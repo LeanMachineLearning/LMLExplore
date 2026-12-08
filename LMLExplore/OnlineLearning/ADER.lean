@@ -146,8 +146,7 @@ private lemma exists_lt_div_two_mul_add_le (hn : 0 < n) (hD : 0 < D) (hL : 0 < L
       push_cast at this
       linarith
     refine lt_of_pow_lt_pow_left₀ 2 (by positivity) ?_
-    rw [hq, mul_pow, ← pow_mul, mul_comm N 2, pow_mul]
-    norm_num
+    rw [hq, mul_pow, ← pow_mul, mul_comm N 2, pow_mul, show (2 : ℝ) ^ 2 = 4 by norm_num]
     exact hA.trans_lt (mul_lt_mul_of_pos_right hN' (by positivity))
   obtain ⟨i, hi1, hi2⟩ := exists_nat_pow_near ((one_le_div hD).2 hDq) one_lt_two
   rw [le_div_iff₀ hD] at hi1
@@ -226,7 +225,7 @@ theorem ader_dynRegret_le (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ V, �
     have h4 : (4 + 8 * n : ℝ) ≤ 4 ^ N :=
       calc (4 + 8 * n : ℝ) = √(4 + 8 * n) ^ 2 := (sq_sqrt (by positivity)).symm
         _ ≤ (2 ^ ⌈y⌉₊) ^ 2 := by gcongr
-        _ ≤ (2 ^ N) ^ 2 := by gcongr <;> [exact one_le_two; omega]
+        _ ≤ (2 ^ N) ^ 2 := by gcongr ?_ ^ 2; exact pow_le_pow_right₀ one_le_two (by omega)
         _ = 4 ^ N := by rw [← pow_mul, mul_comm, pow_mul]; norm_num
     exact_mod_cast (by linarith : (2 * n : ℝ) ≤ 4 ^ N)
   -- Step 2: a rate of the grid is within a factor `2` of the best rate
@@ -255,6 +254,6 @@ theorem ader_dynRegret_le (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ V, �
     linarith [Nat.ceil_lt_add_one hy0.le]
   have h_mono : √(n * log N / 2) ≤ √(n * log (2 + y) / 2) := by
     gcongr
-  nlinarith [mul_le_mul_of_nonneg_left h_mono (by positivity : 0 ≤ L * D)]
+  linarith [mul_le_mul_of_nonneg_left h_mono (by positivity : 0 ≤ L * D)]
 
 end LMLExplore.OnlineLearning
