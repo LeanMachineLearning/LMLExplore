@@ -41,9 +41,11 @@ family, where the rate function of `T` under `ρ_η(μ)` is `d(·, μ)`
 These bounds control the deviations of the empirical means of the arms of a bandit whose reward
 distributions are dominated by members of an exponential family. For Bernoulli laws, `d` is the
 binary relative entropy (`LMLExplore.expFamilyDiv_bernoulliMeasure_sigmoid`), and random variables
-with values in `[0, 1]` are dominated by Bernoulli laws, which gives the bounds
-`LMLExplore.measureReal_sum_ge_le_exp_klBerReal` and
-`LMLExplore.measureReal_sum_le_le_exp_klBerReal`.
+with values in `[0, 1]` are dominated by Bernoulli laws. The corresponding bounds, at every mean in
+`[0, 1]` including the endpoints of the open interval of means of the family, are
+`LMLExplore.measureReal_sum_ge_le_exp_of_le_klBer` and
+`LMLExplore.measureReal_sum_le_le_exp_of_le_klBer`, through the rate function of the Bernoulli
+law.
 
 The same bounds control the upper confidence level `U(μ̂, c)` of the family
 (`MeasureTheory.Measure.expFamilyUpper`), the index of KL-UCB, at the empirical mean `μ̂`. It

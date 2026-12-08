@@ -11,7 +11,6 @@ public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Bernoulli
-public import LMLExplore.Probability.Distributions.ExponentialFamily.Chernoff
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import TauCeti.Probability.Distributions.Bernoulli.Basic
 import LMLExplore.Algebra.Order.BigOperators.Expect
@@ -24,19 +23,20 @@ import LMLExplore.Probability.Martingale.RateFunction
 
 For independent random variables `X i ∈ [0, 1]` whose means are at most `m`, the probability that
 their sum over a finite set `s` exceeds `#s * p`, for `p ∈ [m, 1]`, is at most
-`exp (-#s * d(p, m))`, where `d = klBerReal` is the binary relative entropy. Symmetrically, if the
-means are at least `m`, the probability that the sum is at most `#s * p`, for `p ∈ [0, m]`, is at
-most `exp (-#s * d(p, m))`. This is the Chernoff bound of the Bernoulli law, which dominates the
+`exp (-#s * d(p, m))`, where `d` is the binary relative entropy. Symmetrically, if the means are
+at least `m`, the probability that the sum is at most `#s * p`, for `p ∈ [0, m]`, is at most
+`exp (-#s * d(p, m))`. This is the Chernoff bound of the Bernoulli law, which dominates the
 `[0, 1]`-valued case: by convexity of `exp`, `E[exp (t X)] ≤ 1 - m + m exp t` for `t ≥ 0`, so
 that `X` is dominated by `Ber((1 : ℝ), 0, m)` on `Set.Ici 0` (`LMLExplore.MGFDominatedOn`), and
-symmetrically on `Set.Iic 0` when its mean is at least `m`. The Bernoulli laws form an exponential
-family whose divergence is `d`, and for `p, m ∈ (0, 1)` both bounds are the Cramér–Chernoff bounds
-under domination by an exponential family
-(`ProbabilityTheory.iIndepFun.measureReal_sum_ge_le_exp_expFamilyDiv`). At the boundary levels
-`p = 1` (upper tail) and `p = 0` (lower tail), the bounds `m ^ #s` and `(1 - m) ^ #s` follow from
-Markov's inequality, since the sum reaches `#s` (resp. `0`) only if every `X i` is `1`
-(resp. `0`). By Pinsker's
-inequality `d(p, m) ≥ 2 (p - m)²`, these bounds are sharper than Hoeffding's inequality.
+symmetrically on `Set.Iic 0` when its mean is at least `m`. The rate function of
+`Ber((1 : ℝ), 0, m)` at a level `p ∈ [0, 1]` is `d(p, m)` (`rateFunction_id_bernoulliMeasure`), so
+both bounds are Cramér–Chernoff bounds with the rate function
+(`ProbabilityTheory.iIndepFun.measureReal_sum_ge_le_exp_of_le_rateFunction`). They hold at every
+mean `m`, with `d = klBer` valued in `ℝ≥0∞`, in the form
+`P(#s * p ≤ ∑ i ∈ s, X i) ≤ exp (-#s * r)` for every real `r ≤ d(p, m)`: at the boundary means
+`m = 0` (upper tail) and `m = 1` (lower tail), `d(p, m) = ∞` away from `p = m`. Where `d(p, m)` is
+finite, it is the real closed form `klBerReal p m`. By Pinsker's inequality
+`d(p, m) ≥ 2 (p - m)²`, these bounds are sharper than Hoeffding's inequality.
 
 The lower tail controls the upper confidence level `U(μ̂, c)` of the KL-UCB algorithm at the
 empirical mean `μ̂ = (∑ i ∈ s, X i) / #s`: for a level `q < 1` with `q ≤ m`, `U(μ̂, L / #s) ≤ q`
@@ -66,10 +66,16 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
   `LMLExplore.mgfDominatedOn_Iic_bernoulliMeasure`: a random variable with values in `[0, 1]` and
   mean at most (resp. at least) `q` is dominated by `Ber((1 : ℝ), 0, q)` on `Set.Ici 0` (resp.
   `Set.Iic 0`).
+* `LMLExplore.measureReal_sum_ge_le_exp_of_le_klBer`: [LS, Lemma 10.3], upper tail, at every
+  mean `m`: `P(#s * p ≤ ∑ i ∈ s, X i) ≤ exp (-(#s * r))` for `m ≤ p ≤ 1` and every real `r` with
+  `ofReal r ≤ klBer p m`.
 * `LMLExplore.measureReal_sum_ge_le_exp_klBerReal`: the upper tail
   `P(#s * p ≤ ∑ i ∈ s, X i) ≤ exp (-(#s * d(p, m)))` for `0 < m ≤ p ≤ 1`.
 * `LMLExplore.measureReal_card_mul_add_le_sum_le`: Hoeffding's inequality
   `P(#s * (m + ε) ≤ ∑ i ∈ s, X i) ≤ exp (-2 ε² #s)` for `ε ≥ 0`.
+* `LMLExplore.measureReal_sum_le_le_exp_of_le_klBer`: [LS, Lemma 10.3], lower tail, at every
+  mean `m`: `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * r))` for `0 ≤ p ≤ m` and every real `r` with
+  `ofReal r ≤ klBer p m`.
 * `LMLExplore.measureReal_sum_le_le_exp_klBerReal`: the lower tail
   `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * d(p, m)))` for `0 ≤ p ≤ m < 1`.
 * `LMLExplore.measureReal_sum_le_card_mul_div_two_le`: the multiplicative Chernoff bound
@@ -168,39 +174,29 @@ theorem mgfDominatedOn_Iic_bernoulliMeasure [IsProbabilityMeasure μ] {X : Ω �
     have := mul_le_mul_of_nonpos_right hmean (sub_nonpos.2 (exp_le_one_iff.2 ht))
     linarith [mgf_le_one_sub_integral_add_integral_mul_exp hXm hX t]
 
-/-- For independent random variables `X i ∈ [0, 1]` with means at most `m`, the sum
-`∑ i ∈ s, X i` reaches `#s` with probability at most `m ^ #s`: it does so only if every `X i` is
-`1`, which has probability at most `m` by Markov's inequality. -/
-private lemma measureReal_card_le_sum_le_pow {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
+/-- **Chernoff bound in relative-entropy form, upper tail, at every mean** ([LS, Lemma 10.3 and
+Note 10.3.1]): for independent random variables `X i ∈ [0, 1]` with means at most `m`, a level
+`p ∈ [m, 1]` and every real `r` with `r ≤ d(p, m)`, where `d = klBer` is the binary relative
+entropy with values in `ℝ≥0∞`, `P(#s * p ≤ ∑ i ∈ s, X i) ≤ exp (-(#s * r))`. At the mean `m = 0`
+and a level `p > 0`, `d(p, m) = ∞` and the bound holds for every `r`. -/
+theorem measureReal_sum_ge_le_exp_of_le_klBer {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
     {s : Finset ι} (hXm : ∀ i ∈ s, AEMeasurable (X i) μ)
-    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, μ[X i] ≤ m) :
-    μ.real {ω | (#s : ℝ) ≤ ∑ i ∈ s, X i ω} ≤ m ^ #s := by
+    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, μ[X i] ≤ m)
+    (hp : p ∈ Set.Icc m 1) {r : ℝ} (hr : ENNReal.ofReal r ≤ klBer p m) :
+    μ.real {ω | #s * p ≤ ∑ i ∈ s, X i ω} ≤ exp (-(#s * r)) := by
   have := h_indep.isProbabilityMeasure
-  have hX' : ∀ᵐ ω ∂μ, ∀ i ∈ s, X i ω ∈ Set.Icc 0 1 := (eventually_all_finset s).2 hX
-  -- the sum reaches `#s` only if every `X i` is at least `1`
-  have h_sub : {ω | (#s : ℝ) ≤ ∑ i ∈ s, X i ω} ≤ᵐ[μ] ⋂ i ∈ s, X i ⁻¹' Set.Ici 1 := by
-    filter_upwards [hX'] with ω hω h_sum
-    simp only [Set.mem_iInter, Set.mem_preimage, Set.mem_Ici]
-    intro i hi
-    by_contra! h
-    have h_lt : ∑ j ∈ s, X j ω < ∑ _j ∈ s, (1 : ℝ) :=
-      Finset.sum_lt_sum (fun j hj ↦ (hω j hj).2) ⟨i, hi, h⟩
-    simp only [sum_const, nsmul_eq_mul, mul_one] at h_lt
-    linarith
-  calc μ.real {ω | (#s : ℝ) ≤ ∑ i ∈ s, X i ω}
-  _ ≤ μ.real (⋂ i ∈ s, X i ⁻¹' Set.Ici 1) :=
-    ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono_ae h_sub)
-  _ = ∏ i ∈ s, μ.real (X i ⁻¹' Set.Ici 1) := by
-    simp only [measureReal_def,
-      h_indep.measure_inter_preimage_eq_mul s (fun _ _ ↦ measurableSet_Ici), ENNReal.toReal_prod]
-  _ ≤ ∏ _i ∈ s, m := by
-    refine prod_le_prod₀ (fun _ _ ↦ measureReal_nonneg) fun i hi ↦ ?_
-    have h_int : Integrable (X i) μ := .of_mem_Icc 0 1 (hXm i hi) (hX i hi)
-    have h_markov := mul_meas_ge_le_integral_of_nonneg
-      ((hX i hi).mono fun _ hω ↦ hω.1) h_int 1
-    rw [one_mul] at h_markov
-    exact h_markov.trans (hmean i hi)
-  _ = m ^ #s := prod_const _
+  rcases s.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
+  · simp
+  -- `m ≥ 0`, since it bounds the mean of `X j ∈ [0, 1]`
+  have hm0 : 0 ≤ m := (hmean j hj).trans' (integral_mem_Icc_of_ae_mem_Icc (hXm j hj) (hX j hj)).1
+  -- the `X i` are dominated on `Set.Ici 0` by `Ber(1, 0, m)`, whose rate function is `d(·, m)`
+  -- on `[0, 1]`
+  let q : I := ⟨m, hm0, hp.1.trans hp.2⟩
+  refine h_indep.measureReal_sum_ge_le_exp_of_le_rateFunction
+    (fun i hi ↦ mgfDominatedOn_Ici_bernoulliMeasure (q := q) (hXm i hi) (hX i hi) (hmean i hi))
+    (integrable_bernoulliMeasure (1 : ℝ) 0 q id) ?_ ?_
+  · simpa [TauCeti.Probability.integral_id_bernoulliMeasure] using hp.1
+  · rwa [rateFunction_id_bernoulliMeasure q ⟨hm0.trans hp.1, hp.2⟩]
 
 /-- **Chernoff bound in relative-entropy form, upper tail** ([LS, Lemma 10.3 and Note 10.3.1]):
 for independent random variables `X i ∈ [0, 1]` with means at most `m > 0`, and `p ∈ [m, 1]`,
@@ -210,24 +206,13 @@ theorem measureReal_sum_ge_le_exp_klBerReal {X : ι → Ω → ℝ} (h_indep : i
     (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, μ[X i] ≤ m) (hm : 0 < m)
     (hp : p ∈ Set.Icc m 1) :
     μ.real {ω | #s * p ≤ ∑ i ∈ s, X i ω} ≤ exp (-(#s * klBerReal p m)) := by
-  have := h_indep.isProbabilityMeasure
-  rcases hp.1.eq_or_lt with rfl | hmp
-  · simp
-  have hm1 : m < 1 := hmp.trans_le hp.2
-  rcases hp.2.eq_or_lt with rfl | hp1
-  · -- `p = 1`: the sum reaches `#s` with probability at most `m ^ #s = exp (-(#s * d(1, m)))`
-    rw [mul_one, klBerReal_one_left, mul_neg, neg_neg, exp_natCast_mul, exp_log hm]
-    exact measureReal_card_le_sum_le_pow h_indep hXm hX hmean
-  · -- `m < p < 1`: the `X i` are dominated on `Set.Ici 0` by `Ber(1, 0, m)`, the member of mean
-    -- `m` of the exponential family of `Ber(1, 0, 1/2)`, whose divergence is `d`
-    have hm' : m ∈ Set.Ioo 0 1 := ⟨hm, hm1⟩
-    have hp' : p ∈ Set.Ioo 0 1 := ⟨hm.trans hmp, hp1⟩
-    rw [← expFamilyDiv_bernoulliMeasure_sigmoid 0 hp' hm']
-    refine h_indep.measureReal_sum_ge_le_exp_expFamilyDiv (fun i hi ↦ ?_)
-      (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid])
-      (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid]) hmp.le
-    rw [expFamily_natParam_bernoulliMeasure_sigmoid 0 hm']
-    exact mgfDominatedOn_Ici_bernoulliMeasure (hXm i hi) (hX i hi) (hmean i hi)
+  -- for `m > 0`, `d(p, m)` is finite and equal to `klBerReal p m`
+  have hp' : p ∈ Set.Icc 0 1 := ⟨hm.le.trans hp.1, hp.2⟩
+  have hm' : m ∈ Set.Icc 0 1 := ⟨hm.le, hp.1.trans hp.2⟩
+  have h_fin : klBer p m ≠ ⊤ := (klBer_ne_top_iff hp' hm').2
+    ⟨fun h ↦ absurd h hm.ne', fun h ↦ le_antisymm hp.2 (h.ge.trans hp.1)⟩
+  exact measureReal_sum_ge_le_exp_of_le_klBer h_indep hXm hX hmean hp
+    (klBer_eq_ofReal_klBerReal hp' hm' h_fin).ge
 
 /-- **Hoeffding's inequality** for independent random variables `X i ∈ [0, 1]` with means at
 most `m`: for `ε ≥ 0`, `P(#s * (m + ε) ≤ ∑ i ∈ s, X i) ≤ exp (-2 ε² #s)`. -/
@@ -257,6 +242,30 @@ theorem measureReal_card_mul_add_le_sum_le {X : ι → Ω → ℝ} (h_indep : iI
     norm_num
     ring
 
+/-- **Chernoff bound in relative-entropy form, lower tail, at every mean** ([LS, Lemma 10.3 and
+Note 10.3.1]): for independent random variables `X i ∈ [0, 1]` with means at least `m`, a level
+`p ∈ [0, m]` and every real `r` with `r ≤ d(p, m)`, where `d = klBer` is the binary relative
+entropy with values in `ℝ≥0∞`, `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * r))`. At the mean `m = 1`
+and a level `p < 1`, `d(p, m) = ∞` and the bound holds for every `r`. -/
+theorem measureReal_sum_le_le_exp_of_le_klBer {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
+    {s : Finset ι} (hXm : ∀ i ∈ s, AEMeasurable (X i) μ)
+    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, m ≤ μ[X i])
+    (hp : p ∈ Set.Icc 0 m) {r : ℝ} (hr : ENNReal.ofReal r ≤ klBer p m) :
+    μ.real {ω | ∑ i ∈ s, X i ω ≤ #s * p} ≤ exp (-(#s * r)) := by
+  have := h_indep.isProbabilityMeasure
+  rcases s.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
+  · simp
+  -- `m ≤ 1`, since it is below the mean of `X j ∈ [0, 1]`
+  have hm1 : m ≤ 1 := (hmean j hj).trans (integral_mem_Icc_of_ae_mem_Icc (hXm j hj) (hX j hj)).2
+  -- the `X i` are dominated on `Set.Iic 0` by `Ber(1, 0, m)`, whose rate function is `d(·, m)`
+  -- on `[0, 1]`
+  let q : I := ⟨m, hp.1.trans hp.2, hm1⟩
+  refine h_indep.measureReal_sum_le_le_exp_of_le_rateFunction
+    (fun i hi ↦ mgfDominatedOn_Iic_bernoulliMeasure (q := q) (hXm i hi) (hX i hi) (hmean i hi))
+    (integrable_bernoulliMeasure (1 : ℝ) 0 q id) ?_ ?_
+  · simpa [TauCeti.Probability.integral_id_bernoulliMeasure] using hp.2
+  · rwa [rateFunction_id_bernoulliMeasure q ⟨hp.1, hp.2.trans hm1⟩]
+
 /-- **Chernoff bound in relative-entropy form, lower tail** ([LS, Lemma 10.3 and Note 10.3.1]):
 for independent random variables `X i ∈ [0, 1]` with means at least `m < 1`, and `p ∈ [0, m]`,
 `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * d(p, m)))`. -/
@@ -265,38 +274,13 @@ theorem measureReal_sum_le_le_exp_klBerReal {X : ι → Ω → ℝ} (h_indep : i
     (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, m ≤ μ[X i]) (hm : m < 1)
     (hp : p ∈ Set.Icc 0 m) :
     μ.real {ω | ∑ i ∈ s, X i ω ≤ #s * p} ≤ exp (-(#s * klBerReal p m)) := by
-  have := h_indep.isProbabilityMeasure
-  rcases hp.2.eq_or_lt with rfl | hpm
-  · simp
-  have hm0 : 0 < m := hp.1.trans_lt hpm
-  rcases hp.1.eq_or_lt with rfl | hp0
-  · -- `p = 0`: the sum vanishes only if every `1 - X i` is `1`, which has probability at most
-    -- `(1 - m) ^ #s = exp (-(#s * d(0, m)))`
-    have h := measureReal_card_le_sum_le_pow (X := fun i ω ↦ 1 - X i ω) (m := 1 - m)
-      (h_indep.comp (fun _ x ↦ 1 - x) fun _ ↦ measurable_const.sub measurable_id)
-      (fun i hi ↦ aemeasurable_const.sub (hXm i hi))
-      (fun i hi ↦ by
-        filter_upwards [hX i hi] with ω hω using ⟨sub_nonneg.2 hω.2, sub_le_self _ hω.1⟩)
-      (fun i hi ↦ by
-        simp [integral_sub (integrable_const 1) (.of_mem_Icc 0 1 (hXm i hi) (hX i hi))]
-        linarith [hmean i hi])
-    rw [← klBerReal_one_sub, sub_zero, klBerReal_one_left, mul_neg, neg_neg, exp_natCast_mul,
-      exp_log (sub_pos.2 hm)]
-    refine le_of_eq_of_le ?_ h
-    congr 1
-    ext ω
-    simp only [Set.mem_ofPred_eq, mul_zero, sum_sub_distrib, sum_const, nsmul_eq_mul, mul_one]
-    constructor <;> intro h <;> linarith
-  · -- `0 < p < m`: the `X i` are dominated on `Set.Iic 0` by `Ber(1, 0, m)`, the member of mean
-    -- `m` of the exponential family of `Ber(1, 0, 1/2)`, whose divergence is `d`
-    have hm' : m ∈ Set.Ioo 0 1 := ⟨hm0, hm⟩
-    have hp' : p ∈ Set.Ioo 0 1 := ⟨hp0, hpm.trans hm⟩
-    rw [← expFamilyDiv_bernoulliMeasure_sigmoid 0 hp' hm']
-    refine h_indep.measureReal_sum_le_le_exp_expFamilyDiv (fun i hi ↦ ?_)
-      (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid])
-      (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid]) hpm.le
-    rw [expFamily_natParam_bernoulliMeasure_sigmoid 0 hm']
-    exact mgfDominatedOn_Iic_bernoulliMeasure (hXm i hi) (hX i hi) (hmean i hi)
+  -- for `m < 1`, `d(p, m)` is finite and equal to `klBerReal p m`
+  have hp' : p ∈ Set.Icc 0 1 := ⟨hp.1, hp.2.trans hm.le⟩
+  have hm' : m ∈ Set.Icc 0 1 := ⟨hp.1.trans hp.2, hm.le⟩
+  have h_fin : klBer p m ≠ ⊤ := (klBer_ne_top_iff hp' hm').2
+    ⟨fun h ↦ le_antisymm (hp.2.trans h.le) hp.1, fun h ↦ absurd h hm.ne⟩
+  exact measureReal_sum_le_le_exp_of_le_klBer h_indep hXm hX hmean hp
+    (klBer_eq_ofReal_klBerReal hp' hm' h_fin).ge
 
 /-- At half the mean, the binary relative entropy below `min m (3 / 4)` is at least `m / 8`, for
 `m ∈ [0, 1]`. -/
