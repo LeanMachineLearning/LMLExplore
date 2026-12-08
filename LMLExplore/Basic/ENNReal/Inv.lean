@@ -24,8 +24,8 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.one_le_div`: for `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`.
 * `ENNReal.div_mul_add_one_add_div_add_one`: `a / (x * (x + 1)) + a / (x + 1) = a / x`.
 * `ENNReal.div_div_le`: `a / (a / b) ≤ b`, with equality when `a` is positive and finite.
-* `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`: for `a ∉ {0, ∞}`, `a / b ≤ c` exactly
-  when `a / c ≤ b`, and `a / b ≤ a / c` exactly when `c ≤ b`, with no condition on `b` and `c`:
+* `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`: `a / b ≤ c` exactly when `a / c ≤ b`,
+  and, for `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`, with no condition on `b` and `c`:
   the analogues in `ℝ≥0∞` of `div_le_comm₀` and `div_le_div_iff_of_pos_left`.
 * `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
   `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
@@ -147,8 +147,13 @@ lemma div_div_le (a b : ℝ≥0∞) : a / (a / b) ≤ b := by
   · rcases eq_or_ne b ∞ with rfl | hb <;> simp [ENNReal.top_div_of_ne_top, *]
   rw [ENNReal.div_div_cancel ha₀ ha]
 
-/-- For `a ∉ {0, ∞}`, `a / b ≤ c` exactly when `a / c ≤ b`. -/
-lemma div_le_comm {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : a / b ≤ c ↔ a / c ≤ b := by
+/-- `a / b ≤ c` exactly when `a / c ≤ b`. -/
+lemma div_le_comm {a b c : ℝ≥0∞} : a / b ≤ c ↔ a / c ≤ b := by
+  rcases eq_or_ne a 0 with rfl | ha₀
+  · simp
+  rcases eq_or_ne a ∞ with rfl | ha
+  · simp only [ENNReal.top_div]
+    split_ifs <;> simp [*]
   rw [← ENNReal.inv_le_inv, ENNReal.inv_div (Or.inr ha) (Or.inr ha₀),
     ENNReal.le_div_iff_mul_le (Or.inl ha₀) (Or.inl ha), div_eq_mul_inv, mul_comm]
 

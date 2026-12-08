@@ -328,7 +328,7 @@ theorem lintegral_indicator_le_le_iSup_mul (hV : Measurable V) (hW : Measurable 
   have hU : IsPVar (fun ω ↦ c' / W ω) {P} := by
     refine ⟨hW.const_div c', ?_⟩
     rintro _ rfl s
-    simp_rw [ENNReal.div_le_comm hc0 hc]
+    simp_rw [ENNReal.div_le_comm]
     rcases eq_or_ne s ∞ with rfl | hs
     · exact le_top
     rcases eq_or_ne s 0 with rfl | hs0
@@ -343,7 +343,7 @@ theorem lintegral_indicator_le_le_iSup_mul (hV : Measurable V) (hW : Measurable 
   -- The lemma of Blanchard and Roquain for the p-variable `c' / W` and the variable `c' / V`.
   have h := hU.lintegral_indicator_le_inv_le_one (V := fun ω ↦ c' / V ω) (hV.const_div c')
     fun t s s' hss' ↦ by
-      simp_rw [ENNReal.div_le_comm hc0 hc]
+      simp_rw [ENNReal.div_le_comm]
       exact hVW _ (ENNReal.div_le_div_left hss' c')
   have heq (ω : Ω) : {ω | c' / W ω ≤ c' / V ω}.indicator (fun ω ↦ (c' / V ω)⁻¹) ω =
       {ω | V ω ≤ W ω}.indicator V ω * c'⁻¹ := by
