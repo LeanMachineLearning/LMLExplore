@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.EBH
 import LMLExplore.Basic.ENNReal.Inv
-import LMLExplore.EValues.MultipleTesting.Simes
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
