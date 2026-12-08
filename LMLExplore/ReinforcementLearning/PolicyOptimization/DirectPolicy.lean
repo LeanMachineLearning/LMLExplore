@@ -30,6 +30,8 @@ of stationary policies are defined.
   are the weighted sums `∑ a, p s a • f a`.
 * `LMLExplore.ReinforcementLearning.measureReal_directPolicy_singleton`: the probability of the
   action `a` at the state `s` is `p s a`.
+* `LMLExplore.ReinforcementLearning.directPolicy_measureReal_singleton`: conversely, every
+  stationary policy is the direct policy of its action probabilities.
 
 ## References
 
@@ -81,5 +83,13 @@ action `a` at `s` is `p s a`. -/
 lemma measureReal_directPolicy_singleton {p : 𝓢 → 𝓐 → ℝ} {s : 𝓢} (hp : ∀ a, 0 ≤ p s a)
     (a : 𝓐) : (directPolicy p s).real {a} = p s a := by
   rw [directPolicy_apply, measureReal_weightedMeasure_singleton hp]
+
+/-- Every stationary policy on finitely many actions is directly parametrized: a finite kernel
+`π` is the direct policy of its action probabilities `p s a = π (a | s)`. -/
+lemma directPolicy_measureReal_singleton (π : Kernel 𝓢 𝓐) [IsFiniteKernel π] :
+    directPolicy (fun s a ↦ (π s).real {a}) = π := by
+  ext s : 1
+  refine Measure.ext_of_singleton fun a ↦ ?_
+  rw [directPolicy_apply, weightedMeasure_singleton, ofReal_measureReal]
 
 end LMLExplore.ReinforcementLearning
