@@ -171,23 +171,6 @@ private lemma exists_lt_div_two_mul_add_le (hn : 0 < n) (hD : 0 < D) (hL : 0 < L
   rw [h_eq, sqrt_mul (Nat.cast_nonneg n), ← hq_def, div_le_iff₀ (by positivity)]
   nlinarith [mul_le_mul_of_nonneg_left hkey (by positivity : 0 ≤ L * s)]
 
-/-- **The tuned learning rate of exponential weights.** For `K > 0` and `n > 0`, the
-learning rate `η = √(8 K / n) / (L D)` gives `K / η + η n (L D) ^ 2 / 8 = L D √(n K / 2)`. -/
-private lemma div_add_mul_div_eq_of_sqrt {K L D : ℝ} (hK : 0 < K) (hn : 0 < n) :
-    K / (√(8 * K / n) / (L * D)) + √(8 * K / n) / (L * D) * n * (L * D) ^ 2 / 8 =
-      L * D * √(n * K / 2) := by
-  set θ := √(8 * K / n)
-  have hθ : 0 < θ := sqrt_pos.2 (by positivity)
-  have hK_eq : K = θ ^ 2 * n / 8 := by
-    rw [sq_sqrt (by positivity)]
-    field_simp
-  have hsq : √(n * K / 2) = n * θ / 4 := by
-    rw [show (n : ℝ) * K / 2 = (n * θ / 4) ^ 2 by rw [hK_eq]; ring]
-    exact sqrt_sq (by positivity)
-  rw [hsq, hK_eq]
-  field_simp
-  ring
-
 /-- **Dynamic regret of ADER** [Zha+18], [Ora, Theorem 14.4]. Let `V` be convex with
 `‖x - y‖ ≤ D` for `x, y ∈ V`, with `D > 0`, and let `g t` be a subgradient of the loss `ℓ t` within
 `V` at `x t` with `‖g t‖ ≤ L`, for `t < n`, with `L > 0`. Let `N = ⌈log₂ √(4 + 8 n)⌉ + 1`. Let the
@@ -246,14 +229,19 @@ theorem ader_dynRegret_le (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ V, �
   have h := ader_dynRegret_le_add hV hVD ℓ g hgL (ηb := fun i : Fin N ↦ D * 2 ^ (i : ℕ) / (L * √n))
     (fun _ ↦ by positivity) xs hxs0 hxs (η := √(8 * log N / n) / (L * D))
     (div_pos (sqrt_pos.2 (by positivity)) (by positivity)) x hx hg hu ⟨i, hi⟩
-  rw [Fintype.card_fin, div_add_mul_div_eq_of_sqrt hK hn] at h
+  -- the meta rate is `√(2 log N / b)` for `b = n (L D) ^ 2 / 4`, which balances the two terms
+  have h_tune := div_sqrt_add_sqrt_mul_div_two (log N) (b := n * (L * D) ^ 2 / 4) (by positivity)
+  rw [show 2 * log N / (n * (L * D) ^ 2 / 4) = 8 * log N / n / (L * D) ^ 2 by field_simp; ring,
+    show 2 * (n * (L * D) ^ 2 / 4) * log N = (L * D) ^ 2 * (n * log N / 2) by ring,
+    sqrt_div' _ (sq_nonneg _), sqrt_mul (sq_nonneg _), sqrt_sq (mul_pos hL hD).le] at h_tune
+  rw [Fintype.card_fin, show √(8 * log N / n) / (L * D) * n * (L * D) ^ 2 / 8 =
+    √(8 * log N / n) / (L * D) * (n * (L * D) ^ 2 / 4) / 2 by ring, h_tune] at h
   -- Step 4: `N ≤ 2 + y`
   have hNle : (N : ℝ) ≤ 2 + y := by
     rw [hN]
     push_cast
     linarith [Nat.ceil_lt_add_one hy0.le]
-  have h_mono : √(n * log N / 2) ≤ √(n * log (2 + y) / 2) := by
-    gcongr
+  have h_mono : √(n * log N / 2) ≤ √(n * log (2 + y) / 2) := by gcongr
   linarith [mul_le_mul_of_nonneg_left h_mono (by positivity : 0 ≤ L * D)]
 
 end LMLExplore.OnlineLearning
