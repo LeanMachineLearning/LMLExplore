@@ -99,8 +99,7 @@ theorem hasFDerivWithinAt_integral_value_directPolicy [Fintype 𝓢] (hγ : γ <
     · simpa [κ, hp] using isMarkovKernel_directPolicy fun s ↦ hp s trivial
     · simpa [κ, hp] using inferInstanceAs (IsMarkovKernel π)
   have hκΔ {p : 𝓢 → 𝓐 → ℝ} (hp : p ∈ Δ) : κ p = directPolicy p := by simp [κ, hp]
-  have hπΔ : (fun s a ↦ (π s).real {a}) ∈ Δ := fun s _ ↦
-    mem_simplex_measureReal_singleton (π s)
+  have hπΔ : (fun s a ↦ (π s).real {a}) ∈ Δ := measureReal_singleton_mem_pi_simplex π
   have hκπ : κ (fun s a ↦ (π s).real {a}) = π := by
     rw [hκΔ hπΔ, directPolicy_measureReal_singleton]
   -- on `Δ`, the action probabilities of `κ p` are the coordinates of `p`
@@ -134,11 +133,10 @@ theorem apply_sub_eq_inv_mul_integral_integral_advantage (hγ : γ < 1)
   have := Fintype.ofFinite 𝓢
   have := isMarkovKernel_directPolicy fun s ↦ hq s trivial
   have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ π) (μ := μ) hγ
-  have hπΔ : (fun s a ↦ (π s).real {a}) ∈ Set.univ.pi fun _ : 𝓢 ↦ simplex 𝓐 := fun s _ ↦
-    mem_simplex_measureReal_singleton (π s)
   -- `q - p_π` is tangent to the product of simplices, where all the derivatives agree
   have h_tan := mem_tangentConeAt_of_segment_subset
-    ((convex_pi fun _ _ ↦ convex_simplex 𝓐).segment_subset hπΔ hq)
+    ((convex_pi fun _ _ ↦ convex_simplex 𝓐).segment_subset
+      (measureReal_singleton_mem_pi_simplex π) hq)
   rw [hL.unique_on (hasFDerivWithinAt_integral_value_directPolicy hγ hR) h_tan,
     smul_apply, ContinuousLinearMap.integral_apply Integrable.of_finite,
     smul_eq_mul]
@@ -165,7 +163,7 @@ theorem iSup_apply_sub_eq_inv_mul_integral_iSup_advantage (hγ : γ < 1)
   have : Nonempty 𝓐 := (π (Classical.arbitrary 𝓢)).nonempty_of_neZero
   have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ π) (μ := μ) hγ
   have : Nonempty (Set.univ.pi fun _ : 𝓢 ↦ simplex 𝓐) :=
-    ⟨⟨_, fun s _ ↦ mem_simplex_measureReal_singleton (π s)⟩⟩
+    ⟨⟨_, measureReal_singleton_mem_pi_simplex π⟩⟩
   -- every direction is at most the greedy advantage
   have hle (q : Set.univ.pi fun _ : 𝓢 ↦ simplex 𝓐) : L (q - fun s a ↦ (π s).real {a}) ≤
       (1 - γ : ℝ)⁻¹ * ∫ s, ⨆ a, M.advantage γ π (s, a)
