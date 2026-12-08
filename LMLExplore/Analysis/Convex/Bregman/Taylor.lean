@@ -178,9 +178,10 @@ theorem Convex.exists_measurable_mem_segment_bregDiv_eq [MeasurableSpace E] [Bor
   set F : (s ×ˢ s : Set (E × E)) → ℝ → ℝ := fun p t ↦
     |D_[f](p.val.1, p.val.2, f' p.val.2) - f'' (ℓ p t) (p.val.1 - p.val.2) (p.val.1 - p.val.2) / 2|
     with hF
-  have hFc : Continuous (Function.uncurry F) :=
-    continuous_abs_bregDiv_sub_projIcc hs (fun z hz ↦ (hf z hz).continuousWithinAt)
-      (fun z hz ↦ (hf' z hz).continuousWithinAt) hf''
+  have hFc : Continuous (Function.uncurry F) := by
+    simpa only [hF, hℓ, Function.uncurry_def] using
+      continuous_abs_bregDiv_sub_projIcc hs (fun z hz ↦ (hf z hz).continuousWithinAt)
+        (fun z hz ↦ (hf' z hz).continuousWithinAt) hf''
   have hFnn (p : (s ×ˢ s : Set (E × E))) (t : ℝ) : 0 ≤ F p t := by
     simp only [hF]
     positivity
