@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.OnlineLearning.ExponentialWeights
 public import LMLExplore.OnlineLearning.Learner.Basic
-public import LMLExplore.Probability.Moments.SubGaussian.Simplex
 
 /-!
 # AdaHedge
@@ -49,8 +48,6 @@ pure exploration games of [DKM19, Lemma 3].
 
 ## Main statements
 
-* `sum_mul_le_mixLoss_add`: `⟨w, ℓ⟩ - η (hi - lo) ^ 2 / 8 ≤ mixLoss η w ℓ` for losses in
-  `[lo, hi]`.
 * `adaHedge_mem_simplex`: AdaHedge plays probability vectors.
 * `adaHedge_congr`: the weights of AdaHedge at round `t` depend only on the losses before `t`.
 * `adaHedge_regret_le_two_mul_adaHedgeGap`: the regret of AdaHedge is at most `2 Δ_n`.
@@ -77,16 +74,6 @@ open Finset Real
 namespace LMLExplore.OnlineLearning
 
 variable {α : Type*} [Fintype α]
-
-/-! ### The mix loss of bounded losses -/
-
-/-- The mix loss is at least `⟨w, ℓ⟩ - η (hi - lo) ^ 2 / 8` for losses in `[lo, hi]`, by Hoeffding's
-lemma. -/
-lemma sum_mul_le_mixLoss_add {w : α → ℝ} (hw : w ∈ simplex α) {η : ℝ} (hη : 0 < η)
-    {ℓ : α → ℝ} {lo hi : ℝ} (hℓ : ∀ a, ℓ a ∈ Set.Icc lo hi) :
-    ∑ a, w a * ℓ a ≤ mixLoss η w ℓ + η * (hi - lo) ^ 2 / 8 := by
-  rw [← sub_le_iff_le_add, le_mixLoss_iff hη]
-  exact (log_sum_mul_exp_le hw hℓ (-η)).trans_eq (by ring)
 
 /-! ### Follow the leader -/
 
