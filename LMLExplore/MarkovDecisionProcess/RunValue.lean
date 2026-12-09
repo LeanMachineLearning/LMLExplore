@@ -69,7 +69,8 @@ Moreover:
   algorithms;
 * `Learning.MDP.abs_runValue_le`, `Learning.MDP.abs_optValue_le`: the bound `C / (1 - γ)`;
 * `Learning.MDP.abs_runReturn_le`: the bound `(∑ n < N, γ ^ n) * C + γ ^ N * B` on the `N`-step
-  return;
+  return; `Learning.MDP.abs_runReturn_sub_runReturn_le`: the returns with terminal rewards `u` and
+  `v` differ by at most `γ ^ N * D` when `|u - v| ≤ D`;
 * `Learning.MDP.runValue_le_optValue`, `Learning.MDP.optValue_le_iff`: the optimal value at `s`
   is the least upper bound of the values of the algorithms started at `s`.
 
@@ -301,6 +302,21 @@ theorem runReturn_eq_integral_feedback (h : IsAlgEnvSeq S A Y alg (M.env μ) P)
 
 end Runs
 
+/-- With bounded rewards, the `N`-step returns of an algorithm with bounded measurable terminal
+rewards `u` and `v` differ by at most `γ ^ N * D` when `|u - v| ≤ D`. -/
+theorem abs_runReturn_sub_runReturn_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {v : 𝓢 → ℝ}
+    {B' D : ℝ} (hu_meas : Measurable u) (hu : ∀ s, |u s| ≤ B) (hv_meas : Measurable v)
+    (hv : ∀ s, |v s| ≤ B') (huv : ∀ s, |u s - v s| ≤ D) (alg : Algorithm 𝓢 𝓐 ℝ)
+    (μ : Measure 𝓢) :
+    |M.runReturn γ N u alg μ - M.runReturn γ N v alg μ| ≤ (γ : ℝ) ^ N * D := by
+  have h := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
+  rw [runReturn_eq_sum h hR hu_meas hu, runReturn_eq_sum h hR hv_meas hv, add_sub_add_left_eq_sub,
+    ← mul_sub, ← integral_sub (integrable_of_abs_le hu_meas hu _)
+      (integrable_of_abs_le hv_meas hv _)]
+  simp only [abs_mul, abs_pow, NNReal.abs_eq]
+  gcongr
+  exact abs_integral_le_of_abs_le huv
+
 /-! ### Markov policies -/
 
 section Markov
@@ -360,9 +376,6 @@ variable [Nonempty 𝓐]
 discounted value of every algorithm started at `s` is at most `c`. -/
 theorem optValue_le_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {s : 𝓢} {c : ℝ} :
     M.optValue γ s ≤ c ↔ ∀ alg : Algorithm 𝓢 𝓐 ℝ, M.runValue γ alg (Measure.dirac s) ≤ c :=
-  -- the algorithm playing a fixed action shows that there are algorithms
-  have : Nonempty (Algorithm 𝓢 𝓐 ℝ) :=
-    ⟨policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const⟩
   ciSup_le_iff (bddAbove_runValue hγ hR (.dirac s))
 
 /-- With rewards bounded by `C` and `γ < 1`, the optimal value is bounded by `C / (1 - γ)` in
@@ -449,7 +462,6 @@ private lemma iSup_isMarkov_eq_iSup {F : Algorithm 𝓢 𝓐 ℝ → ℝ} (hF : 
   have : Nonempty {alg : Algorithm 𝓢 𝓐 ℝ // alg.IsMarkov} :=
     ⟨⟨Algorithm.markov fun _ ↦ Kernel.const 𝓢 (Measure.dirac (Classical.arbitrary 𝓐)),
       inferInstance⟩⟩
-  have : Nonempty (Algorithm 𝓢 𝓐 ℝ) := ⟨(Classical.arbitrary {alg // alg.IsMarkov}).val⟩
   exact le_antisymm (ciSup_mono_of_forall_exists hF fun alg ↦ ⟨alg.val, le_rfl⟩)
     (ciSup_mono_of_forall_exists (hF.mono (Set.range_comp_subset_range _ _)) h)
 

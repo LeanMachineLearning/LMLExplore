@@ -39,7 +39,8 @@ the dot notation `M.env` when the namespace `Learning` is open.
 
 * `MDP 𝓢 𝓐 𝓡`: a Markov decision process.
 * `Learning.MDP.env M μ₀`: the environment of `M` started from the initial law `μ₀`.
-* `Learning.MDP.policyAlg π hπ`: the algorithm playing the deterministic stationary policy `π`.
+* `Learning.MDP.policyAlg π hπ`: the algorithm playing the deterministic stationary policy `π`;
+  it shows that there are algorithms when there are actions.
 * `Learning.MDP.policyMeasure M π hπ s`: the law of the trajectory of `π` started at `s`.
 * `Learning.MDP.stateLaw M π hπ s`: the law of the state-action trajectory of `π` from `s`.
 * `Learning.MDP.meanReward R p`: the mean reward of the state-action pair `p`.
@@ -187,6 +188,11 @@ instance (π : 𝓢 → 𝓐) (hπ : Measurable π) :
     (policyAlg π hπ : Algorithm 𝓢 𝓐 𝓡).IsDeterministic := by
   unfold policyAlg
   infer_instance
+
+/-- With a nonempty action space there are algorithms: for instance the one playing a fixed
+action. -/
+instance [Nonempty 𝓐] : Nonempty (Algorithm 𝓢 𝓐 𝓡) :=
+  ⟨policyAlg (fun _ ↦ Classical.arbitrary 𝓐) measurable_const⟩
 
 /-! ### The environment of an MDP -/
 
