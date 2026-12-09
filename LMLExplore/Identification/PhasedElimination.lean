@@ -709,6 +709,16 @@ lemma out_activeSet_finalPhase_truncHist_eq (hout : ∀ S : Finset ℐ, S.Nonemp
   rw [activeSet_finalPhase_truncHist_eq hstop]
   exact card_le_one.1 (card_activeSet_finalPhase_le ⟨r, hcard⟩) _ (hout _ ⟨i, hi _⟩) i (hi _)
 
+omit [MeasurableSpace 𝓞] [MeasurableSpace α] [MeasurableSpace 𝓨] [Nonempty α] [Countable ℐ]
+  [MeasurableSpace ℐ] in
+/-- Along a trajectory on which some phase has at most one active answer, phased elimination stops
+at some round. -/
+lemma exists_stopRule_truncHist_of_card_activeSet_le_one
+    (hcard : ∃ r, #(activeSet S₀ pulls elim (fun m ↦ sigmaHistory O X Y m ω) r) ≤ 1) :
+    ∃ t, StopRule S₀ pulls elim (fun m ↦ truncHist m ⟨t, history O X Y t ω⟩) t :=
+  ⟨_, (stopRule_congr fun _ hm ↦ truncHist_mk_history_of_le hm ω).2
+    (stopRule_phaseStart_finalPhase hcard)⟩
+
 section Survival
 
 variable [MeasurableSingletonClass ℐ] {P : Measure Ω} [IsProbabilityMeasure P]

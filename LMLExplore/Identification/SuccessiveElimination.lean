@@ -596,18 +596,14 @@ theorem measureReal_histOutputMeasure_successiveEliminationOfRate_notMem_or_le (
   have hmem := fun n b (hb : pullCount IT.action b n ω ≠ 0) ↦
     (mem_and_le_of_abs_empMean_sub_le (O := IT.obs) h_good hb).1
   have h_act := mem_activeSet_of_forall_le hX ha' hmem
-  rcases hω with h_never | ⟨n, h_stop, h_wrong⟩
-  · have h_single := activeSet_eq_singleton hX ha' hmem
-      (fun _ _ hb ↦ (mem_and_le_of_abs_empMean_sub_le (O := IT.obs) h_good hb).2) hu0
-      (w := fun u ↦ 2 * β u) fun b hb ↦ by linarith [hu b hb]
-    have h_card : ∃ r, #(activeSet univ pulls
-        (elim (lowerBound fun u _ ↦ β u) (upperBound fun u _ ↦ β u))
-        (fun m ↦ sigmaHistory IT.obs IT.action IT.feedback m ω) r) ≤ 1 :=
-      ⟨_, by rw [h_single, card_singleton]⟩
-    exact h_never _ ((stopRule_congr fun m hm ↦ truncHist_mk_history_of_le hm ω).2
-      (stopRule_phaseStart_finalPhase h_card))
-  · exact h_wrong (out_activeSet_finalPhase_truncHist_eq (out := fun S ↦ roundRobinOn S 0)
-      (fun _ hS ↦ roundRobinOn_mem hS 0) h_stop h_act)
+  have h_single := activeSet_eq_singleton hX ha' hmem
+    (fun _ _ hb ↦ (mem_and_le_of_abs_empMean_sub_le (O := IT.obs) h_good hb).2) hu0
+    (w := fun u ↦ 2 * β u) fun b hb ↦ by linarith [hu b hb]
+  obtain ⟨t, h_stop⟩ := exists_stopRule_truncHist_of_card_activeSet_le_one
+    ⟨_, by rw [h_single, card_singleton]⟩
+  rcases hω with h_never | ⟨n, h_stop', h_wrong⟩
+  exacts [h_never t h_stop, h_wrong (out_activeSet_finalPhase_truncHist_eq
+    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0) h_stop' h_act)]
 
 /-- **Successive elimination is `δ`-correct** for best arm identification with σ²-sub-Gaussian
 arms [EMM02, Theorem 3; EMM06, Theorem 8]. For `σ² ≠ 0` and `0 < δ ≤ K`, on every bandit whose

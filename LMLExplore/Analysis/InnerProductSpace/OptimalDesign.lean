@@ -1093,6 +1093,17 @@ theorem mem_range_designOperator_of_gValue_ne_top {𝒜 : Set E} {w : StdSimplex
   rw [gValue_def]
   exact le_iSup₂_of_le a ha (by simp [hna])
 
+/-- On a finite set `𝒜`, a design has finite G-value iff `𝒜` lies in the range of its design
+operator. -/
+theorem gValue_ne_top_iff {𝒜 : Set E} (h𝒜 : 𝒜.Finite) {w : StdSimplex ℝ E} :
+    gValue 𝒜 w ≠ ∞ ↔ 𝒜 ⊆ LinearMap.range (designOperator w : E →ₗ[ℝ] E) := by
+  refine ⟨fun h _ ha ↦ mem_range_designOperator_of_gValue_ne_top h ha, fun h ↦ ?_⟩
+  -- the G-value is at most the sum of the absolute weighted norms of the points of `𝒜`
+  set q : E → ℝ := fun a ↦ |⟪a, (designOperator w : E →ₗ[ℝ] E).moorePenroseInverse a⟫_ℝ|
+  exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top ((gValue_le_ofReal_iff
+    (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _)).2 fun a ha ↦ ⟨h ha, (le_abs_self _).trans
+      (Finset.single_le_sum (f := q) (fun _ _ ↦ abs_nonneg _) (h𝒜.mem_toFinset.2 ha))⟩)
+
 /-- If `𝒜` spans `E`, a design of finite G-value on `𝒜` has an invertible design operator. -/
 theorem isUnit_designOperator_of_gValue_ne_top {𝒜 : Set E} (hspan : Submodule.span ℝ 𝒜 = ⊤)
     {w : StdSimplex ℝ E} (h : gValue 𝒜 w ≠ ∞) : IsUnit (designOperator w) := by
