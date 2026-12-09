@@ -11,6 +11,7 @@ public import LMLExplore.Analysis.InnerProductSpace.PiL2
 public import LMLExplore.Analysis.InnerProductSpace.Ridge
 public import Mathlib.Algebra.Order.Star.Real
 
+import TauCeti.Analysis.InnerProductSpace.PiL2
 import TauCeti.Analysis.Matrix.EuclideanLin
 
 /-!
@@ -190,7 +191,7 @@ theorem det_designMatrix_le (hV₀ : V₀.PosSemidef) (x : ℕ → ι → ℝ) (
       ((V₀.trace + ∑ s ∈ range t, x s ⬝ᵥ x s) / Fintype.card ι) ^ Fintype.card ι := by
   have h := det_designOp_le (isPositive_toEuclideanCLM_iff.2 hV₀) (fun s ↦ toLp 2 (x s)) t
   simp_rw [← toEuclideanCLM_designMatrix, det_toEuclideanCLM, trace_toEuclideanCLM,
-    EuclideanSpace.norm_toLp_sq, finrank_euclideanSpace] at h
+    ← EuclideanSpace.dotProduct_ofLp_self, finrank_euclideanSpace] at h
   exact h
 
 /-- The determinant bound of [LS, Lemma 19.4]: for a positive definite regularizer `V₀`, if
