@@ -164,17 +164,9 @@ range of the design operator. -/
 lemma xyValue_ne_top_iff {w : StdSimplex ℝ α} {S : Finset ι} :
     xyValue φ z w S ≠ ∞ ↔ ∀ i ∈ S, ∀ j ∈ S,
       z i - z j ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E) := by
-  refine ⟨fun h i hi j hj ↦ mem_range_designOperator_of_gValue_ne_top h
-    ⟨(i, j), mem_coe.2 (mem_product.2 ⟨hi, hj⟩), rfl⟩, fun h ↦ ?_⟩
-  -- the XY-value is at most the sum of the weighted norms of the differences
-  set q : ι × ι → ℝ := fun p ↦ |⟪z p.1 - z p.2,
-    (designOperator (w.map φ) : E →ₗ[ℝ] E).moorePenroseInverse (z p.1 - z p.2)⟫_ℝ|
-  have hle : xyValue φ z w S ≤ ENNReal.ofReal (∑ p ∈ S ×ˢ S, q p) :=
-    (xyValue_le_ofReal_iff (sum_nonneg fun _ _ ↦ abs_nonneg _)).2 fun i hi j hj ↦
-      ⟨h i hi j hj, (le_abs_self _).trans
-        (single_le_sum (f := q) (a := (i, j)) (fun _ _ ↦ abs_nonneg _)
-          (mem_product.2 ⟨hi, hj⟩))⟩
-  exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top hle
+  rw [xyValue_def, gValue_ne_top_iff ((S ×ˢ S).finite_toSet.image _), Set.image_subset_iff,
+    coe_product, Set.prod_subset_iff]
+  simp only [Set.mem_preimage, SetLike.mem_coe]
 
 /-- For a design of finite XY-value on `S`, the difference of two answers of `S` lies in the range
 of the design operator, and its weighted norm is at most the XY-value. -/
@@ -252,6 +244,11 @@ noncomputable def elim (r : ℕ) (S : Finset ι) (h : Σ m, Hist Unit α ℝ m) 
   {i ∈ S | ∀ j ∈ S, ⟪z j - z i, estimate φ z w σ2 δ r S
     (fun s ↦ histReward h.2 (h.1 - (pulls φ z w σ2 δ r S).length + s))⟫_ℝ < width r}
 
+open Classical in
+lemma elim_def (r : ℕ) (S : Finset ι) (h : Σ m, Hist Unit α ℝ m) :
+    elim φ z w σ2 δ r S h = {i ∈ S | ∀ j ∈ S, ⟪z j - z i, estimate φ z w σ2 δ r S
+      (fun s ↦ histReward h.2 (h.1 - (pulls φ z w σ2 δ r S).length + s))⟫_ℝ < width r} := (rfl)
+
 variable {φ z w σ2 δ} {r : ℕ} {S : Finset ι} {h : Σ m, Hist Unit α ℝ m} {i : ι}
 
 @[simp]
@@ -259,7 +256,7 @@ lemma mem_elim_iff : i ∈ elim φ z w σ2 δ r S h ↔ i ∈ S ∧ ∀ j ∈ S,
     estimate φ z w σ2 δ r S
       (fun s ↦ histReward h.2 (h.1 - (pulls φ z w σ2 δ r S).length + s))⟫_ℝ < width r := by
   classical
-  rw [elim, mem_filter]
+  rw [elim_def, mem_filter]
 
 lemma elim_subset : elim φ z w σ2 δ r S h ⊆ S := fun _ hi ↦ (mem_elim_iff.1 hi).1
 
@@ -728,11 +725,11 @@ theorem measureReal_histOutputMeasure_rage_notMem_or_le {ν : Kernel α ℝ} [Is
   simp only [Set.mem_ofPred_eq, not_exists, not_and, not_le] at h_good
   obtain ⟨h_single, h_act⟩ := activeSet_eq_singleton_and_mem_activeSet hR
     fun r hr hir j hj ↦ h_good r (Nat.lt_succ_of_le hr) hir j hj
-  obtain ⟨⟨t, h_stop⟩, h_out⟩ := exists_stopRule_and_out_activeSet_finalPhase_truncHist_eq
-    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0)
-    ⟨R + 1, by rw [h_single _ le_rfl, card_singleton]⟩ h_act
+  obtain ⟨t, h_stop⟩ := exists_stopRule_truncHist_of_card_activeSet_le_one
+    ⟨R + 1, by rw [h_single _ le_rfl, card_singleton]⟩
   rcases hω with h_never | ⟨n, h_stop', h_wrong⟩
-  exacts [h_never t h_stop, h_wrong (h_out n h_stop')]
+  exacts [h_never t h_stop, h_wrong (out_activeSet_finalPhase_truncHist_eq
+    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0) h_stop' h_act)]
 
 /-- **RAGE is `δ`-correct** for transductive best-answer identification (the correctness part of
 [FJJR19, Theorem 2]). Let

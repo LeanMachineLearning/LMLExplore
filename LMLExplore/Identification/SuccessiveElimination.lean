@@ -599,11 +599,11 @@ theorem measureReal_histOutputMeasure_successiveEliminationOfRate_notMem_or_le (
   have h_single := activeSet_eq_singleton hX ha' hmem
     (fun _ _ hb ↦ (mem_and_le_of_abs_empMean_sub_le (O := IT.obs) h_good hb).2) hu0
     (w := fun u ↦ 2 * β u) fun b hb ↦ by linarith [hu b hb]
-  obtain ⟨⟨t, h_stop⟩, h_out⟩ := exists_stopRule_and_out_activeSet_finalPhase_truncHist_eq
-    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0)
-    ⟨_, by rw [h_single, card_singleton]⟩ h_act
+  obtain ⟨t, h_stop⟩ := exists_stopRule_truncHist_of_card_activeSet_le_one
+    ⟨_, by rw [h_single, card_singleton]⟩
   rcases hω with h_never | ⟨n, h_stop', h_wrong⟩
-  exacts [h_never t h_stop, h_wrong (h_out n h_stop')]
+  exacts [h_never t h_stop, h_wrong (out_activeSet_finalPhase_truncHist_eq
+    (out := fun S ↦ roundRobinOn S 0) (fun _ hS ↦ roundRobinOn_mem hS 0) h_stop' h_act)]
 
 /-- **Successive elimination is `δ`-correct** for best arm identification with σ²-sub-Gaussian
 arms [EMM02, Theorem 3; EMM06, Theorem 8]. For `σ² ≠ 0` and `0 < δ ≤ K`, on every bandit whose
