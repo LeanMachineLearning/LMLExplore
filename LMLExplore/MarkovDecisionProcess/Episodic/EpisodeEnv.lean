@@ -8,7 +8,11 @@ module
 public import LMLExplore.MarkovDecisionProcess.Episodic.Policy
 public import LeanMachineLearning.SequentialLearning.IdentificationAlg
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
+public import Mathlib.InformationTheory.KullbackLeibler.Basic
 import LMLExplore.MeasureTheory.Measure.Prod
+import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
+import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
+import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
 # Episodes as rounds
@@ -31,6 +35,15 @@ conditional law `∫ P_h(· | s_h, a) dπ_h(a | s_h)` given the states `s_0, …
 (`hasCondDistrib_statesLaw`). This comes from the same property along every run of `π`
 (`hasCondDistrib_obs_fst_add_one_states`). Under `M.episodeLaw H μ π`, the expected sum of the
 rewards is the value `∫ V^π_0 dμ` of `π` (`integral_sum_episodeLaw`).
+
+The conditional laws of the next states give the chain rule for the relative entropy between the
+state laws of two episodic MDPs `M` and `M'` played with the same policy from the same initial
+law: it is the sum over the steps `h < H` of the expected relative entropy between the next-state
+laws `M.stateKernel π h` and `M'.stateKernel π h` at the state of the step `h`
+(`klDiv_statesLaw_eq_sum`), and for an `H`-step policy `π` the sum of the expected relative
+entropies between `P_h(s_h, π_h(s_h))` and `P'_h(s_h, π_h(s_h))` (`klDiv_statesKernel_eq_sum`).
+This is the episode term of the divergence decomposition of runs of episodes, behind the lower
+bounds of episodic reinforcement learning.
 
 For a finite state space and a countable action space, the `H`-step policies form a countable
 discrete type. The episode-level environments are then the stationary environments, without
@@ -81,6 +94,14 @@ lemmas instead of the source's iterated Markov property along an episode.
 * `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw_zero`,
   `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_statesLaw`: the law of the first state and
   the conditional law of each next state under `M.statesLaw H μ π`.
+* `Learning.MDP.Episodic.EpisodicMDP.statesLaw_zero`,
+  `Learning.MDP.Episodic.EpisodicMDP.map_init_statesLaw`,
+  `Learning.MDP.Episodic.EpisodicMDP.map_finSuccProd_statesLaw`: an episode of horizon `0` is its
+  initial state; the states of the first `H + 1` steps of an episode of horizon `H + 1` form an
+  episode of horizon `H`, followed by a state drawn from `M.stateKernel π H`.
+* `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesLaw_eq_sum`,
+  `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesKernel_eq_sum`: the chain rule for the relative
+  entropy between the state laws of an episode in two episodic MDPs.
 * `Learning.MDP.Episodic.EpisodicMDP.integral_sum_episodeLaw`: the expected return of an episode
   is the value `∫ V^π_0 dμ`.
 * `Learning.MDP.Episodic.EpisodicMDP.map_fst_episodeKernel`: forgetting the rewards maps the
@@ -100,7 +121,7 @@ lemmas instead of the source's iterated Markov property along an episode.
 
 public section
 
-open MeasureTheory ProbabilityTheory Learning Finset
+open MeasureTheory ProbabilityTheory InformationTheory Learning Finset
 
 namespace Learning.MDP.Episodic
 
@@ -261,6 +282,15 @@ lemma map_fst_episodeLaw : (M.episodeLaw H μ π).map Prod.fst = M.statesLaw H �
 
 variable {M H μ π}
 
+/-- The states of the first `H + 1` steps of an episode of horizon `H + 1` have the law of the
+states of an episode of horizon `H`. -/
+@[simp]
+lemma map_init_statesLaw : (M.statesLaw (H + 1) μ π).map Fin.init = M.statesLaw H μ π := by
+  rw [statesLaw, statesLaw, Measure.map_map (g := Fin.init)
+    (Measurable.of_eval fun _ ↦ measurable_pi_apply _) (measurable_episodeStates _)]
+  -- the state of the step `i.castSucc` is that of the step `i`, since `(i.castSucc : ℕ) = i`
+  rfl
+
 /-- Along every run of the Markov policy `π` in the augmented MDP started from `μ` at the step
 `0`, the states of the rounds `0, …, H` have law `M.statesLaw H μ π`. -/
 lemma hasLaw_statesLaw {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
@@ -297,6 +327,19 @@ lemma hasLaw_statesLaw_zero : HasLaw (fun τ ↦ τ 0) μ (M.statesLaw H μ π) 
   exact HasLaw.comp_of_hasLaw_comp (measurable_pi_apply 0).aemeasurable (hasLaw_statesLaw h)
     .id h0
 
+/-- An episode of horizon `0` is its initial state, of law `μ`. -/
+@[simp]
+lemma statesLaw_zero : M.statesLaw 0 μ π = μ.map fun s _ ↦ s := by
+  have hτ : (fun τ : Fin 1 → 𝓢 ↦ τ) = (fun s _ ↦ s) ∘ fun τ ↦ τ 0 := by
+    funext τ i
+    rw [Function.comp_apply, Fin.fin_one_eq_zero i]
+  calc M.statesLaw 0 μ π = (M.statesLaw 0 μ π).map ((fun s _ ↦ s) ∘ fun τ ↦ τ 0) := by
+        rw [← hτ, Measure.map_id']
+    _ = μ.map fun s _ ↦ s := by
+        rw [← Measure.map_map (g := fun s (_ : Fin 1) ↦ s) (f := fun τ : Fin 1 → 𝓢 ↦ τ 0)
+          (Measurable.of_eval fun _ ↦ measurable_id) (measurable_pi_apply 0),
+          hasLaw_statesLaw_zero.map_eq]
+
 /-- **Markov property of the states of an episode**: under the law of the state sequence of an
 episode of the Markov policy `π`, the state of the step `h + 1` has conditional law
 `∫ P_h(· | s_h, a) dπ_h(a | s_h)` given the states `s_0, …, s_h`. -/
@@ -314,6 +357,63 @@ theorem hasCondDistrib_statesLaw (h : Fin H) :
   exact hc.of_comp_hasLaw (hasLaw_statesLaw h')
     (Measurable.of_eval fun _ ↦ measurable_pi_apply _).aemeasurable
     (measurable_pi_apply _).aemeasurable
+
+/-- The state sequence of an episode of horizon `H + 1`, split into its first `H + 1` states and
+its last state, has the law of an episode of horizon `H` followed by a state drawn from
+`M.stateKernel π H` at the state of the step `H`. -/
+lemma map_finSuccProd_statesLaw :
+    (M.statesLaw (H + 1) μ π).map (MeasurableEquiv.finSuccProd 𝓢 (H + 1)) =
+      M.statesLaw H μ π ⊗ₘ
+        (M.stateKernel π H).comap (fun τ ↦ τ (Fin.last H)) (measurable_pi_apply _) := by
+  have hc := (hasCondDistrib_statesLaw (M := M) (H := H + 1) (μ := μ) (π := π)
+    (Fin.last H)).map_eq
+  simp only [Fin.val_last, ← stateKernel_def] at hc
+  have hf : (fun τ : Fin (H + 1 + 1) → 𝓢 ↦ ((fun i : Fin (H + 1) ↦
+      τ (Fin.castLE (Nat.succ_le_succ (Fin.last H).isLt.le) i)), τ (Fin.last H).succ)) =
+      MeasurableEquiv.finSuccProd 𝓢 (H + 1) := by
+    funext τ
+    rw [MeasurableEquiv.finSuccProd_apply, Fin.succ_last]
+    -- `Fin.castLE _ i` and `i.castSucc` are the same element of `Fin (H + 1 + 1)`
+    rfl
+  rw [← hf]
+  -- the states before the last step are read by `Fin.castLE`, which is `Fin.init` by definition
+  exact hc.trans (congrArg (· ⊗ₘ _) (by rw [← map_init_statesLaw (H := H)]; rfl))
+
+/-- **Chain rule for the state laws of an episode**: for two episodic MDPs `M` and `M'` with a
+countably generated state space, played with the same Markov policy `π` from the same initial
+law `μ`, the relative entropy between the laws of the state sequences of an episode of horizon `H`
+is the sum over the steps `h < H` of the expected relative entropy between the next-state laws
+`M.stateKernel π h` and `M'.stateKernel π h` at the state of the step `h`, the expectation being
+under the episode law of `M`. -/
+theorem klDiv_statesLaw_eq_sum [MeasurableSpace.CountablyGenerated 𝓢]
+    (M' : EpisodicMDP 𝓢 𝓐) :
+    klDiv (M.statesLaw H μ π) (M'.statesLaw H μ π) =
+      ∑ h : Fin H, ∫⁻ τ, klDiv (M.stateKernel π h (τ h.castSucc))
+        (M'.stateKernel π h (τ h.castSucc)) ∂(M.statesLaw H μ π) := by
+  induction H with
+  | zero =>
+    -- an episode of horizon `0` is its initial state, of law `μ` under both MDPs
+    rw [statesLaw_zero, statesLaw_zero, klDiv_self, Finset.univ_eq_empty, Finset.sum_empty]
+  | succ H ih =>
+    have hinit : Measurable (Fin.init : (Fin (H + 1 + 1) → 𝓢) → Fin (H + 1) → 𝓢) :=
+      Measurable.of_eval fun _ ↦ measurable_pi_apply _
+    have hm (κ η : Kernel 𝓢 𝓢) [IsFiniteKernel κ] [IsFiniteKernel η] (i : Fin (H + 1)) :
+        Measurable fun τ : Fin (H + 1) → 𝓢 ↦ klDiv (κ (τ i)) (η (τ i)) :=
+      (Kernel.measurable_klDiv κ η).comp (measurable_pi_apply i)
+    -- the state of the last step has the law `stateKernel π H` at the previous state, under `M`
+    -- and under `M'`, given the states before it
+    rw [← klDiv_map_measurableEquiv _ _ (MeasurableEquiv.finSuccProd 𝓢 (H + 1)),
+      map_finSuccProd_statesLaw, map_finSuccProd_statesLaw,
+      TauCeti.klDiv_compProd_eq_add_lintegral, ih, Fin.sum_univ_castSucc,
+      ← map_init_statesLaw (H := H)]
+    -- both sides integrate the same functions of the states, read through `Fin.init`
+    simp only [Kernel.comap_apply]
+    congr 1
+    · refine Finset.sum_congr rfl fun h _ ↦ ?_
+      rw [lintegral_map (hm _ _ _) hinit]
+      simp [Fin.init_def]
+    · rw [lintegral_map (hm _ _ _) hinit]
+      simp [Fin.init_def]
 
 /-- **The expected return of an episode** is the value `∫ V^π_0 dμ` of the Markov policy `π`,
 for rewards bounded by `C`. -/
@@ -389,6 +489,19 @@ lemma hasLaw_episodeKernel_zero [IsProbabilityMeasure μ] (π : Policy 𝓢 𝓐
   have h := M.hasLaw_statesKernel_zero H μ π
   rw [← map_fst_episodeKernel, Kernel.map_apply _ measurable_fst] at h
   exact h.comp ⟨measurable_fst.aemeasurable, rfl⟩
+
+/-- **Chain rule for the episode laws of an `H`-step policy**: for two episodic MDPs `M` and `M'`,
+the relative entropy between the laws of the state sequences of an episode of the `H`-step
+policy `π` from the initial law `μ` is
+`∑_{h < H} E_M[KL(P_h(s_h, π_h(s_h)) ‖ P'_h(s_h, π_h(s_h)))]`, the expectation being under the
+episode law of `M`. -/
+theorem klDiv_statesKernel_eq_sum [IsProbabilityMeasure μ] (M' : EpisodicMDP 𝓢 𝓐)
+    (π : Policy 𝓢 𝓐 H) :
+    klDiv (M.statesKernel H μ π) (M'.statesKernel H μ π) =
+      ∑ h : Fin H, ∫⁻ τ, klDiv (M.trans h (τ h.castSucc, π h (τ h.castSucc)))
+        (M'.trans h (τ h.castSucc, π h (τ h.castSucc))) ∂(M.statesKernel H μ π) := by
+  simp only [statesKernel_apply, klDiv_statesLaw_eq_sum, Policy.toKernel_def,
+    stateKernel_deterministic_apply, Policy.extend_fin]
 
 /-- The episode-level environment of the episodic MDP `M` with horizon `H` and initial law `μ`,
 in which the learner observes the state sequences only, the rewards being known: at each round,
