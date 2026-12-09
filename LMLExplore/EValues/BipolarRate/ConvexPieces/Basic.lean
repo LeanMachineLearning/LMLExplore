@@ -455,27 +455,10 @@ theorem isEVar_prodBernoulli_div_prodBernoulli {C : Set (ι → ℝ)} (hC : Conv
     IsEVar (fun x ↦ prodBernoulli ψ {x} / prodBernoulli η {x}) (prodBernoulli '' C) := by
   refine ⟨measurable_of_countable _, ?_⟩
   rintro _ ⟨θ, hθ, rfl⟩
-  have hθ01 := hC01 hθ
-  rw [← prodBernoulli_projIcc ψ, lintegral_prodBernoulli_div_prodBernoulli
-    (fun i _ ↦ (projIcc 0 1 zero_le_one (ψ i)).property) hη01 hθ01]
-  set ψ' : ι → ℝ := fun i ↦ (projIcc 0 1 zero_le_one (ψ i) : ℝ)
-  have hfoc := sum_mul_div_le_zero_of_isMinOn hC hC01 ψ hη01 hη hθ hmin
-  -- each factor is `1 + u i`, with `∑ i, u i ≤ 0`
-  have hfac (i : ι) : ψ' i / η i * θ i + (1 - ψ' i) / (1 - η i) * (1 - θ i) =
-      1 + (θ i - η i) * (ψ' i - η i) / (η i * (1 - η i)) := by
-    have h := hη01 i (mem_univ i)
-    have h0 : η i ≠ 0 := h.1.ne'
-    have h1 : 1 - η i ≠ 0 := (sub_pos.2 h.2).ne'
-    field_simp
-    ring
-  calc ∏ i, ENNReal.ofReal (ψ' i / η i * θ i + (1 - ψ' i) / (1 - η i) * (1 - θ i))
-      ≤ ∏ i, ENNReal.ofReal (Real.exp ((θ i - η i) * (ψ' i - η i) / (η i * (1 - η i)))) :=
-        Finset.prod_le_prod fun i _ ↦ ENNReal.ofReal_le_ofReal (by
-          rw [hfac i, add_comm]
-          exact Real.add_one_le_exp _)
-    _ = ENNReal.ofReal (Real.exp (∑ i, (θ i - η i) * (ψ' i - η i) / (η i * (1 - η i)))) := by
-        rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos _).le]
-    _ ≤ 1 := ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 hfoc)
+  rw [← prodBernoulli_projIcc ψ]
+  exact lintegral_prodBernoulli_div_prodBernoulli_le_one
+    (fun i _ ↦ (projIcc 0 1 zero_le_one (ψ i)).property) hη01 (hC01 hθ)
+    (sum_mul_div_le_zero_of_isMinOn hC hC01 ψ hη01 hη hθ hmin)
 
 /-- **The likelihood ratio process against the projection on a convex piece is a test
 supermartingale** [EVR26, Note 32, Statement 2]. Under the hypotheses of

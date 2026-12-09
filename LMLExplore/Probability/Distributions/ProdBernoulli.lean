@@ -48,7 +48,8 @@ parameters (Statlib's `klDiv_pi`). Under `prodBernoulli θ`, the likelihood rati
   entropies of the parameters; `ProbabilityTheory.toReal_klDiv_prodBernoulli`: its real value, for
   `θ` in `(0, 1) ^ ι`.
 * `ProbabilityTheory.lintegral_prodBernoulli_div_prodBernoulli`: the expectation of a likelihood
-  ratio of coins.
+  ratio of coins, and `ProbabilityTheory.lintegral_prodBernoulli_div_prodBernoulli_le_one`: a
+  condition under which it is at most one.
 
 ## Implementation notes
 
@@ -257,5 +258,32 @@ theorem lintegral_prodBernoulli_div_prodBernoulli {ψ η θ : ι → ℝ}
   -- the sum over the points of the products is the product of the sums over the coins
   congr 1
   rw [Finset.prod_congr rfl fun i _ ↦ hb i, Finset.prod_univ_sum, Fintype.piFinset_univ]
+
+/-- **A likelihood ratio of coins with expectation at most one.** Let `ψ` and `θ` be in the
+closed cube and `η` in the open cube. If `∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) ≤ 0`,
+then under `prodBernoulli θ` the likelihood ratio of `prodBernoulli ψ` against `prodBernoulli η`
+has expectation at most one. -/
+theorem lintegral_prodBernoulli_div_prodBernoulli_le_one {ψ η θ : ι → ℝ}
+    (hψ : ψ ∈ univ.pi fun _ ↦ Icc 0 1) (hη : η ∈ univ.pi fun _ ↦ Ioo 0 1)
+    (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1)
+    (h : ∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) ≤ 0) :
+    ∫⁻ x, prodBernoulli ψ {x} / prodBernoulli η {x} ∂prodBernoulli θ ≤ 1 := by
+  rw [lintegral_prodBernoulli_div_prodBernoulli hψ hη hθ]
+  -- each factor is `1 + u i ≤ exp (u i)`, with `u i` the `i`-th term of the sum
+  have hfac (i : ι) : ψ i / η i * θ i + (1 - ψ i) / (1 - η i) * (1 - θ i) =
+      1 + (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) := by
+    have h := hη i (mem_univ i)
+    have h0 : η i ≠ 0 := h.1.ne'
+    have h1 : 1 - η i ≠ 0 := (sub_pos.2 h.2).ne'
+    field_simp
+    ring
+  calc ∏ i, ENNReal.ofReal (ψ i / η i * θ i + (1 - ψ i) / (1 - η i) * (1 - θ i))
+      ≤ ∏ i, ENNReal.ofReal (Real.exp ((θ i - η i) * (ψ i - η i) / (η i * (1 - η i)))) :=
+        Finset.prod_le_prod fun i _ ↦ ENNReal.ofReal_le_ofReal (by
+          rw [hfac i, add_comm]
+          exact Real.add_one_le_exp _)
+    _ = ENNReal.ofReal (Real.exp (∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)))) := by
+        rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos _).le]
+    _ ≤ 1 := ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 h)
 
 end ProbabilityTheory
