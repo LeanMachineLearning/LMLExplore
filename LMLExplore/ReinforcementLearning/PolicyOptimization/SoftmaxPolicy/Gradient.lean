@@ -9,6 +9,7 @@ public import LMLExplore.ReinforcementLearning.PolicyOptimization.PolicyGradient
 public import LMLExplore.ReinforcementLearning.PolicyOptimization.SoftmaxPolicy.Basic
 
 import LMLExplore.Analysis.Real.Sqrt
+import LMLExplore.MeasureTheory.Measure.Real
 
 /-!
 # The gradient of the value of softmax policies
@@ -41,8 +42,8 @@ written through the partial derivatives, as `√(∑ s, ∑ a, (∂V / ∂θ s a
   `V` at `θ` is `u ↦ (1 - γ)⁻¹ * ∑ s, ∑ a, d {s} * π_θ (a | s) * A^{π_θ} (s, a) * u s a`.
 * `LMLExplore.ReinforcementLearning.fderiv_integral_value_softmaxPolicy_single`: the softmax
   policy gradient [MXSS20, Lemma 1].
-* `LMLExplore.ReinforcementLearning.iInf_softmax_mul_integral_value_sub_le`: the non-uniform
-  Łojasiewicz inequality [MXSS20, Lemma 8].
+* `LMLExplore.ReinforcementLearning.iInf_softmax_mul_integral_value_sub_integral_value_le`: the
+  non-uniform Łojasiewicz inequality [MXSS20, Lemma 8].
 
 ## Implementation notes
 
@@ -134,7 +135,7 @@ probability measure on the states and `D` a bound on the mismatch coefficient, i
 the softmax policy `π_θ` from `μ`. Then the Euclidean norm
 `‖∇V(θ)‖₂ = √(∑ s, ∑ a, (∂V / ∂θ s a) ^ 2)` of the gradient of `V(θ') = ∫ v^{π_θ'} dμ` satisfies
 `(min_s π_θ (σ s | s)) * (∫ v^σ dρ - ∫ v^{π_θ} dρ) ≤ D * √|𝓢| * ‖∇V(θ)‖₂`. -/
-theorem iInf_softmax_mul_integral_value_sub_le (hγ : γ < 1)
+theorem iInf_softmax_mul_integral_value_sub_integral_value_le (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (θ : 𝓢 → 𝓐 → ℝ) (σ : 𝓢 → 𝓐) {ρ : Measure 𝓢}
     [IsProbabilityMeasure ρ] {D : ℝ≥0}
     (hD : (M.occupancy γ (Algorithm.markov fun _ ↦ Kernel.deterministic σ .of_discrete) ρ).fst ≤
@@ -159,12 +160,7 @@ theorem iInf_softmax_mul_integral_value_sub_le (hγ : γ < 1)
       ∫ s, M.value γ (softmaxPolicy θ) s ∂ρ = (1 - γ : ℝ)⁻¹ * ∑ s, dσ.real {s} * A s := by
     rw [integral_value_sub_integral_value hγ hR, integral_fintype .of_finite]
     simp [A, dσ, Kernel.deterministic_apply]
-  -- Step 2: the mismatch coefficient moves the weights from `dσ` to `d`
-  have hD' (s : 𝓢) : dσ.real {s} ≤ D * d.real {s} := by
-    have := ENNReal.toReal_mono
-      (by simpa using ENNReal.mul_ne_top ENNReal.coe_ne_top (measure_ne_top d {s})) (hD {s})
-    simpa [measureReal_def] using this
-  -- Step 3: the weights `d {s} * π_θ (σ s | s) * |A s| / (1 - γ)` are the partial derivatives
+  -- Step 2: the weights `d {s} * π_θ (σ s | s) * |A s| / (1 - γ)` are the partial derivatives
   have hg (s : 𝓢) : c * ((1 - γ : ℝ)⁻¹ * (d.real {s} * |A s|)) ≤ |g s (σ s)| := by
     simp only [g]
     rw [fderiv_integral_value_softmaxPolicy_single hγ hR θ s (σ s), abs_mul,
@@ -172,26 +168,24 @@ theorem iInf_softmax_mul_integral_value_sub_le (hγ : γ < 1)
     have := mul_le_mul_of_nonneg_right (hc s)
       (mul_nonneg h1γ.le (mul_nonneg (measureReal_nonneg (μ := d) (s := {s})) (abs_nonneg (A s))))
     linarith [this]
-  -- Step 4: Cauchy–Schwarz over the states, then the partial derivatives in the actions `σ s`
-  have hCS : ∑ s, |g s (σ s)| ≤ √(Fintype.card 𝓢) * √(∑ s, ∑ a, g s a ^ 2) := by
-    simp_rw [← Real.sqrt_sq_eq_abs, ← Real.sqrt_mul (Nat.cast_nonneg _)]
-    refine (Real.sum_sqrt_le_sqrt_card_mul_sum fun s _ ↦ sq_nonneg _).trans
-      (Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun s _ ↦ ?_) (by simp)))
-    exact Finset.single_le_sum (f := fun a ↦ g s a ^ 2) (fun a _ ↦ sq_nonneg _)
-      (Finset.mem_univ (σ s))
   calc c * (∫ s, M.value γ (Kernel.deterministic σ .of_discrete) s ∂ρ -
         ∫ s, M.value γ (softmaxPolicy θ) s ∂ρ)
       ≤ c * ((1 - γ : ℝ)⁻¹ * ∑ s, D * d.real {s} * |A s|) := by
+        -- Step 3: the mismatch coefficient moves the weights from `dσ` to `d`
         rw [hPD]
         refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
           (Finset.sum_le_sum fun s _ ↦ ?_) h1γ.le) hc0
         exact (mul_le_mul_of_nonneg_left (le_abs_self _) measureReal_nonneg).trans
-          (mul_le_mul_of_nonneg_right (hD' s) (abs_nonneg _))
+          (mul_le_mul_of_nonneg_right (measureReal_le_mul_measureReal_of_le_smul hD)
+            (abs_nonneg _))
     _ = D * ∑ s, c * ((1 - γ : ℝ)⁻¹ * (d.real {s} * |A s|)) := by
         simp only [Finset.mul_sum]
         exact Finset.sum_congr rfl fun s _ ↦ by ring
     _ ≤ D * ∑ s, |g s (σ s)| := by gcongr with s; exact hg s
-    _ ≤ D * (√(Fintype.card 𝓢) * √(∑ s, ∑ a, g s a ^ 2)) := by gcongr
+    _ ≤ D * (√(Fintype.card 𝓢) * √(∑ s, ∑ a, g s a ^ 2)) := by
+        -- Step 4: Cauchy–Schwarz over the states, then the partial derivatives at the actions `σ s`
+        gcongr
+        exact Real.sum_abs_le_sqrt_card_mul_sqrt_sum_sum_sq _ g σ
     _ = _ := by ring
 
 end LMLExplore.ReinforcementLearning
