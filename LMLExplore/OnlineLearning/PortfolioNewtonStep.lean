@@ -10,6 +10,7 @@ public import LMLExplore.OnlineLearning.FTRL.OnlineNewtonStep
 public import LMLExplore.OnlineLearning.Learner.Operations
 public import LMLExplore.OnlineLearning.UniversalPortfolio
 import LMLExplore.Analysis.InnerProductSpace.PiL2
+import TauCeti.Analysis.InnerProductSpace.PiL2
 
 /-!
 # Portfolio selection with the Online Newton Step
@@ -207,7 +208,7 @@ theorem regret_neg_log_dotProduct_le_onlineNewtonStep {c C lam μ : ℝ}
   have h_obj (t : ℕ) (y : EuclideanSpace ℝ α) : lam / 2 * ‖y‖ ^ 2 +
       ∑ s ∈ range t, (⟪gE s, y⟫ + μ / 2 * ⟪gE s, y - xE s⟫ ^ 2) =
       lam / 2 * (ofLp y ⬝ᵥ ofLp y) + ∑ s ∈ range t, portfolioSurrogate μ (x s) (w s) (ofLp y) := by
-    rw [← EuclideanSpace.norm_toLp_sq (ofLp y), toLp_ofLp]
+    rw [EuclideanSpace.dotProduct_ofLp_self]
     simp only [hgE, inner_toLp_neg_inv_smul, hxE, ofLp_sub, portfolioSurrogate_def,
       sub_dotProduct, neg_div, neg_sq]
   have hmin' : ∀ t ≤ n, IsMinOn (fun y ↦ lam / 2 * ‖y‖ ^ 2 +
@@ -226,7 +227,7 @@ theorem regret_neg_log_dotProduct_le_onlineNewtonStep {c C lam μ : ℝ}
   refine h.trans ?_
   -- Step 4: `‖u‖ ^ 2 ≤ 1` on the simplex, and `L ^ 2 = k (C / c) ^ 2`
   have hu_sq : ‖(toLp 2 u : EuclideanSpace ℝ α)‖ ^ 2 ≤ 1 := by
-    rw [EuclideanSpace.norm_toLp_sq]
+    rw [← EuclideanSpace.dotProduct_ofLp_self, ofLp_toLp]
     exact dotProduct_self_le_one_of_mem_simplex hu
   have hk : (0 : ℝ) < Fintype.card α := Nat.cast_pos.mpr Fintype.card_pos
   have h_arg : μ * n * (√(Fintype.card α) * (C / c)) ^ 2 / (lam * Fintype.card α) =

@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Calculus.Deriv.Inv
 public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
+import TauCeti.Analysis.Real.Sqrt
 import TauCeti.Analysis.SpecialFunctions.Sqrt
 
 /-!
@@ -113,9 +114,8 @@ theorem div_sqrt_add_sqrt_mul_div_two (a : ℝ) {b : ℝ} (hb : 0 ≤ b) :
 /-- The inequality between the geometric and arithmetic means of `x` and `x + 1`:
 `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`. -/
 theorem sqrt_mul_sqrt_add_one_le {x : ℝ} (hx : 0 ≤ x) : √x * √(x + 1) ≤ x + 1 / 2 := by
-  have ha := sq_sqrt (show 0 ≤ x + 1 by linarith)
-  have hb := sq_sqrt hx
-  nlinarith [sq_nonneg (√(x + 1) - √x)]
+  rw [← sqrt_mul hx]
+  linarith [sqrt_mul_le_half_add hx (by linarith : 0 ≤ x + 1)]
 
 /-- A lower bound on the increments of the square root: `1 / (2 √(x + 1)) ≤ √(x + 1) - √x` for
 `x ≥ 0`. -/

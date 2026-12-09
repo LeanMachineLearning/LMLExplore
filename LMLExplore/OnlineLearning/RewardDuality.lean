@@ -36,7 +36,7 @@ inequality at `θ = -∑ t < n, y t`. The converse needs `φ = φ⋆⋆`, which 
 theorem `TauCeti.fenchelConjugate_flip_fenchelConjugate_eq`: `φ` has a convex epigraph, is lower
 semicontinuous and never takes the value `⊥`, and the pairing represents every continuous linear
 functional on `F`. For the dual of a normed space, the last condition is reflexivity, which holds
-in finite dimension (`NormedSpace.surjective_inclusionInDoubleDual`).
+in finite dimension (`TauCeti.surjective_inclusionInDoubleDual_of_finiteDimensional`).
 
 ## Main statements
 
@@ -108,10 +108,10 @@ end Pairing
 
 /-- **The regret–reward duality for losses in the dual of a normed space** [Ora, Theorem 13.5].
 Let `E` be a reflexive real normed space (for instance a finite-dimensional one,
-`NormedSpace.surjective_inclusionInDoubleDual`), and let `φ` on the dual `E →L[ℝ] ℝ` have a convex
-epigraph, be lower semicontinuous and never take the value `⊥`. Then the regret
-`∑ t < n, y t (x t - u)` is at most the conjugate `φ⋆ u = ⨆ θ, (θ u - φ θ)` for every `u` if and
-only if the reward `-∑ t < n, y t (x t)` is at least `φ (-∑ t < n, y t)`. -/
+`TauCeti.surjective_inclusionInDoubleDual_of_finiteDimensional`), and let `φ` on the dual
+`E →L[ℝ] ℝ` have a convex epigraph, be lower semicontinuous and never take the value `⊥`. Then
+the regret `∑ t < n, y t (x t - u)` is at most the conjugate `φ⋆ u = ⨆ θ, (θ u - φ θ)` for every
+`u` if and only if the reward `-∑ t < n, y t (x t)` is at least `φ (-∑ t < n, y t)`. -/
 theorem forall_sum_apply_sub_le_fenchelConjugate_topDualPairing_iff {E : Type*}
     [NormedAddCommGroup E] [NormedSpace ℝ E]
     (hE : Function.Surjective (NormedSpace.inclusionInDoubleDual ℝ E))

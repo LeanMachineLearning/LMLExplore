@@ -11,9 +11,9 @@ public import Mathlib.LinearAlgebra.Matrix.Gershgorin
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 public import Mathlib.Topology.Algebra.Polynomial
 public import Mathlib.Topology.Order.IntermediateValue
-public import LMLExplore.LinearAlgebra.Matrix.Polynomial
 public import LMLExplore.LinearAlgebra.Matrix.Stochastic
 import TauCeti.LinearAlgebra.Matrix.Charpoly.Reverse
+import TauCeti.LinearAlgebra.Matrix.Polynomial
 
 /-!
 # The resolvent `(1 - a • M)⁻¹` as a rational function of `a`
@@ -117,9 +117,13 @@ theorem natDegree_charmatrixRev_apply_le (i j : n) : (M.charmatrixRev i j).natDe
 /-- The entries of the adjugate of `1 - X • M` have degree at most `card n - 1`. -/
 theorem natDegree_adjugate_charmatrixRev_apply_le (i j : n) :
     (M.charmatrixRev.adjugate i j).natDegree ≤ Fintype.card n - 1 := by
-  rw [adjugate_apply]
-  refine (natDegree_det_le_sum (d := fun k ↦ if k = j then 0 else 1) fun k l ↦ ?_).trans ?_
-  · rcases eq_or_ne k j with rfl | hk
+  -- the `j`-th row of the matrix of `adjugate_apply` is constant, its other rows have degree `1`:
+  -- bound the degree of the determinant of its transpose column by column
+  rw [adjugate_apply, ← det_transpose]
+  refine (natDegree_det_le_of_natDegree_le _ (fun k ↦ if k = j then 0 else 1)
+    fun l k ↦ ?_).trans ?_
+  · rw [transpose_apply]
+    rcases eq_or_ne k j with rfl | hk
     · rw [updateRow_self, Pi.single_apply]
       split_ifs <;> simp
     · simpa [updateRow_ne hk, hk] using M.natDegree_charmatrixRev_apply_le k l
