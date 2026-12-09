@@ -6,10 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.MeanInequalities
+import Mathlib.Analysis.Convex.Jensen
+import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import TauCeti.Analysis.MeanInequalities
 
 /-!
-# The inequality of arithmetic and geometric means, product form, and two-term Hölder
+# AM-GM in product form, two-term Hölder, and power means of exponent at most one
 
 Mathlib states the AM-GM inequality with real powers, as
 `(∏ i ∈ s, z i ^ w i) ^ (∑ i ∈ s, w i)⁻¹ ≤ (∑ i ∈ s, w i * z i) / ∑ i ∈ s, w i`
@@ -22,6 +24,11 @@ case of two factors of Tau Ceti's `Real.prod_rpow_add_prod_rpow_le_prod_add_rpow
 also positively homogeneous, this mean is concave, which is what makes products of powers of
 nonnegative concave functions concave.
 
+For an exponent `p ∈ [0, 1]`, the function `x ↦ x ^ p` is concave on `[0, ∞)`, so the mean of the
+`p`-th powers of finitely many nonnegative numbers is at most the `p`-th power of their mean
+(Mathlib proves the reverse inequality for `p ≥ 1`, `Real.rpow_arith_mean_le_arith_mean_rpow`).
+We record its unweighted form, which bounds a sum of `p`-th powers of numbers of given sum.
+
 The weighted AM-GM inequality also gives the maximum of the likelihood `∏ i, u i ^ x i` of counts
 `x` under the probability vectors `u`, attained at the empirical frequencies `x i / ∑ j, x j`
 [Ora, Lemma 10.3]: this is the bound of the method of types on the probability of a sequence by
@@ -33,6 +40,8 @@ that of its type.
   `∏ i ∈ s, z i ≤ ((∑ i ∈ s, z i) / #s) ^ #s`.
 * `Real.prod_rpow_le_prod_div_sum_rpow`: for `x, u ≥ 0` on `s` with `∑ i ∈ s, u i ≤ 1`,
   `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i` [Ora, Lemma 10.3].
+* `Real.sum_rpow_le_card_rpow_mul_rpow_sum`: the power mean inequality for an exponent
+  `p ∈ [0, 1]`, `∑ i ∈ s, f i ^ p ≤ #s ^ (1 - p) * (∑ i ∈ s, f i) ^ p` for `f ≥ 0` on `s`.
 * `Real.rpow_mul_rpow_add_rpow_mul_rpow_le`: for nonnegative `a₁, a₂, b₁, b₂` and `p, q ≥ 0` with
   `p + q = 1`, `a₁ ^ p * b₁ ^ q + a₂ ^ p * b₂ ^ q ≤ (a₁ + a₂) ^ p * (b₁ + b₂) ^ q`.
 
@@ -75,6 +84,23 @@ theorem rpow_mul_rpow_add_rpow_mul_rpow_le {a₁ a₂ b₁ b₂ p q : ℝ} (ha�
     prod_rpow_add_prod_rpow_le_prod_add_rpow univ (w := ![p, q]) (a := ![a₁, b₁])
       (b := ![a₂, b₂]) (by simp [Fin.forall_fin_two, hp, hq]) (by simp [hpq])
       (by simp [Fin.forall_fin_two, ha₁, hb₁]) (by simp [Fin.forall_fin_two, ha₂, hb₂])
+
+/-- **The power mean inequality** for an exponent `p ∈ [0, 1]`, unweighted: for `f ≥ 0` on `s`,
+`∑ i ∈ s, f i ^ p ≤ #s ^ (1 - p) * (∑ i ∈ s, f i) ^ p`. -/
+theorem sum_rpow_le_card_rpow_mul_rpow_sum {ι : Type*} (s : Finset ι) {f : ι → ℝ}
+    (hf : ∀ i ∈ s, 0 ≤ f i) {p : ℝ} (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) :
+    ∑ i ∈ s, f i ^ p ≤ (#s : ℝ) ^ (1 - p) * (∑ i ∈ s, f i) ^ p := by
+  rcases s.eq_empty_or_nonempty with rfl | hs
+  · simp only [sum_empty]
+    positivity
+  have hK : (0 : ℝ) < #s := mod_cast hs.card_pos
+  -- Jensen's inequality for the concave function `x ↦ x ^ p` and the uniform weights `1 / #s`
+  have h := (concaveOn_rpow hp₀ hp₁).le_map_sum (t := s) (w := fun _ ↦ (#s : ℝ)⁻¹) (p := f)
+    (fun _ _ ↦ by positivity) (by simp [hK.ne']) fun i hi ↦ Set.mem_Ici.mpr (hf i hi)
+  simp only [smul_eq_mul, ← mul_sum] at h
+  rw [mul_rpow (by positivity) (sum_nonneg hf), inv_rpow hK.le, inv_mul_le_iff₀ hK] at h
+  refine h.trans_eq ?_
+  rw [rpow_sub hK, rpow_one, div_eq_mul_inv, mul_assoc]
 
 /-- **The maximum likelihood of counts** [Ora, Lemma 10.3]: for nonnegative `x i` and nonnegative
 `u i` with `∑ i ∈ s, u i ≤ 1`, `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i`, with

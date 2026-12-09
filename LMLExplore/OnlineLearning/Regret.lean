@@ -9,8 +9,11 @@ public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Analysis.Normed.Group.Basic
 public import Mathlib.Analysis.Normed.Operator.Basic
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Data.EReal.Basic
 public import Mathlib.Topology.MetricSpace.Bounded
+import LMLExplore.Analysis.MeanInequalities
+import Mathlib.Order.Interval.Set.Monotone
 
 /-!
 # Regret notions of online learning
@@ -41,6 +44,13 @@ needed, and every statement holds for losses chosen adaptively from the past pla
   the sequences of comparators in `U` that switch at most `m` times within the horizon
   [Ora, Definition 14.13]. The number of switches of a sequence `u` within the horizon `n` is
   `numSwitches u n`.
+  A sequence with `m` switches is constant on `m + 1` consecutive intervals
+  (`exists_eq_on_consecutive_Ico_numSwitches`), so its dynamic regret is the sum of `m + 1`
+  interval regrets. When the regret on every interval of `τ` rounds is at most `c * τ ^ p + d`,
+  with `c ≥ 0` and `p ∈ [0, 1]`, the concavity of `τ ↦ τ ^ p` bounds this sum by
+  `c * (m + 1) ^ (1 - p) * n ^ p + d * (m + 1)`: a bound on the strongly adaptive regret gives a
+  bound on the tracking regret (`trackingRegret_le_of_stronglyAdaptiveRegret_le`)
+  [DGS15], [Ora, Theorem 14.15].
 * The **path length** `pathLength u n = ∑ t < n - 1, ‖u (t + 1) - u t‖` of a sequence of
   comparators in a normed group [Ora, Section 14.1]. A sequence with at most `m` switches in a
   bounded set `S` has path length at most `m * diam S` (`pathLength_le_mul_diam`), so that dynamic
@@ -70,6 +80,16 @@ every dynamic regret, in the supremum.
   intervals is the sum of the interval regrets.
 * `dynRegret_eq_sum_intervalRegret`: the dynamic regret against a sequence that is constant on each
   of consecutive intervals is the sum of the interval regrets.
+* `exists_eq_on_consecutive_Ico_numSwitches`: a sequence is constant on each of
+  `numSwitches u n + 1` consecutive nonempty intervals covering the horizon `n ≠ 0`.
+* `dynRegret_le_of_intervalRegret_le`, `dynRegret_le_numSwitches_of_intervalRegret_le`
+  [Ora, Theorem 14.15]: if the regret on every nonempty interval of `τ` rounds is at most
+  `c * τ ^ p + d`, then the dynamic regret against a sequence of comparators constant on `K`
+  consecutive intervals covering the horizon `n` is at most `c * K ^ (1 - p) * n ^ p + d * K`.
+* `trackingRegret_le_of_stronglyAdaptiveRegret_le` [Ora, Theorem 14.15]: if the strongly adaptive
+  regret on the intervals of `τ` rounds is at most `c * τ ^ p + d`, with `c, d ≥ 0`, then the
+  tracking regret with at most `m` switches is at most
+  `c * (m + 1) ^ (1 - p) * n ^ p + d * (m + 1)`.
 * `pathLength_le_numSwitches_mul`: a sequence whose steps have norm at most `D` has path length at
   most `numSwitches u n * D`.
 * `pathLength_le_mul_diam`: a sequence with at most `m` switches in a bounded set `S` has path
@@ -80,6 +100,8 @@ every dynamic regret, in the supremum.
 
 ## References
 
+* [DGS15] A. Daniely, A. Gonen and S. Shalev-Shwartz, *Strongly adaptive online learning*,
+  ICML 2015.
 * [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
   arXiv:1912.13213v10, 2026.
 -/
@@ -407,6 +429,127 @@ lemma trackingRegret_mono_set {U V : Set α} (hUV : U ⊆ V) (m : ℕ) :
     trackingRegret ℓ x U m n ≤ trackingRegret ℓ x V m n :=
   trackingRegret_le_iff.mpr fun _ hu hum ↦
     dynRegret_le_trackingRegret (fun t ht ↦ hUV (hu t ht)) hum
+
+/-- A sequence `u` is constant on each of `numSwitches u n + 1` consecutive nonempty intervals of
+rounds covering the horizon `n ≠ 0`: there are rounds
+`0 = b 0 < b 1 < ⋯ < b (numSwitches u n + 1) = n` with `u t = u (b k)` for `t ∈ [b k, b (k + 1))`.
+-/
+theorem exists_eq_on_consecutive_Ico_numSwitches (u : ℕ → α) (hn : n ≠ 0) :
+    ∃ b : ℕ → ℕ, b 0 = 0 ∧ b (numSwitches u n + 1) = n ∧ ∀ k < numSwitches u n + 1,
+      b k < b (k + 1) ∧ ∀ t ∈ Ico (b k) (b (k + 1)), u t = u (b k) := by
+  classical
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero hn
+  clear hn
+  induction n with
+  | zero =>
+    refine ⟨fun k ↦ min k 1, rfl, by simp, fun k hk ↦ ?_⟩
+    obtain rfl : k = 0 := by simpa using hk
+    refine ⟨by simp, fun t ht ↦ ?_⟩
+    obtain rfl : t = 0 := by simpa using ht
+    simp
+  | succ n ih =>
+    obtain ⟨b, hb0, hbK, hb⟩ := ih
+    set K := numSwitches u (n + 1) with hK
+    by_cases hsw : u (n + 1) = u n
+    · -- no switch at the last round: the last interval grows by one round
+      have hK' : numSwitches u (n + 1 + 1) = K := by simp [hK, numSwitches_succ, hsw]
+      refine ⟨Function.update b (K + 1) (n + 2), by simp [hb0], by simp [hK'], fun k hk ↦ ?_⟩
+      rw [hK'] at hk
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hk with hk | rfl
+      · simpa [Function.update_of_ne (show k ≠ K + 1 by omega),
+          Function.update_of_ne (show k + 1 ≠ K + 1 by omega)] using hb k (by omega)
+      · obtain ⟨hlt, hconst⟩ := hb K (by omega)
+        rw [hbK] at hlt hconst
+        simp only [Function.update_of_ne (show K ≠ K + 1 by omega), Function.update_self]
+        refine ⟨by omega, fun t ht ↦ ?_⟩
+        rw [mem_Ico] at ht
+        rcases (show t < n + 1 ∨ t = n + 1 by omega) with ht' | rfl
+        · exact hconst t (mem_Ico.mpr ⟨ht.1, ht'⟩)
+        · rw [hsw]
+          exact hconst n (mem_Ico.mpr ⟨by omega, by omega⟩)
+    · -- a switch at the last round: a new interval of one round starts
+      have hK' : numSwitches u (n + 1 + 1) = K + 1 := by simp [hK, numSwitches_succ, hsw]
+      refine ⟨Function.update b (K + 2) (n + 2), by simp [hb0], by simp [hK'], fun k hk ↦ ?_⟩
+      rw [hK'] at hk
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hk with hk | rfl
+      · simpa [Function.update_of_ne (show k ≠ K + 2 by omega),
+          Function.update_of_ne (show k + 1 ≠ K + 2 by omega)] using hb k hk
+      · simp only [Function.update_of_ne (show K + 1 ≠ K + 2 by omega), Function.update_self, hbK]
+        refine ⟨by omega, fun t ht ↦ ?_⟩
+        obtain rfl : t = n + 1 := by rw [mem_Ico] at ht; omega
+        rfl
+
+/-- **From interval regrets to the dynamic regret** [DGS15], [Ora, Theorem 14.15]. Let the rounds
+`[0, b K)` be split into `K` consecutive nonempty intervals `[b k, b (k + 1))`, and let the
+comparators `u` be equal to `v k ∈ U` on the `k`-th interval. If the regret on every nonempty
+interval of `τ` rounds within the horizon `b K` against every comparator of `U` is at most
+`c * τ ^ p + d`, for `c ≥ 0` and `p ∈ [0, 1]`, then the dynamic regret against `u` is at most
+`c * K ^ (1 - p) * (b K) ^ p + d * K`. -/
+theorem dynRegret_le_of_intervalRegret_le {U : Set α} {u v : ℕ → α} {b : ℕ → ℕ} {K : ℕ}
+    {c d p : ℝ} (hc : 0 ≤ c) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) (hb0 : b 0 = 0)
+    (hb : ∀ k < K, b k < b (k + 1)) (hu : ∀ k < K, ∀ t ∈ Ico (b k) (b (k + 1)), u t = v k)
+    (hv : ∀ k < K, v k ∈ U)
+    (h : ∀ s τ, 0 < τ → s + τ ≤ b K → ∀ w ∈ U, intervalRegret ℓ x w s τ ≤ c * τ ^ p + d) :
+    dynRegret ℓ x u (b K) ≤ c * K ^ (1 - p) * (b K : ℝ) ^ p + d * K := by
+  have hmono : StrictMonoOn b (Set.Iic K) := strictMonoOn_Iic_of_lt_succ hb
+  have hle : ∀ k < K, b (k + 1) ≤ b K := fun k hk ↦
+    hmono.monotoneOn (Set.mem_Iic.mpr (by omega)) Set.self_mem_Iic (by omega)
+  rw [dynRegret_eq_sum_intervalRegret hb0 (fun k hk ↦ (hb k hk).le) hu]
+  -- Step 1: bound the regret on each interval
+  refine (sum_le_sum fun k hk ↦ h (b k) (b (k + 1) - b k) (by have := hb k (mem_range.mp hk); omega)
+    (by have := hb k (mem_range.mp hk); have := hle k (mem_range.mp hk); omega) (v k)
+    (hv k (mem_range.mp hk))).trans ?_
+  -- Step 2: the power mean inequality, since the lengths of the intervals sum to `b K`
+  have hsum : ∑ k ∈ range K, ((b (k + 1) - b k : ℕ) : ℝ) = b K := by
+    rw [sum_congr rfl fun k hk ↦ Nat.cast_sub (hb k (mem_range.mp hk)).le,
+      sum_range_sub (fun k ↦ (b k : ℝ)), hb0, Nat.cast_zero, sub_zero]
+  have hpow := Real.sum_rpow_le_card_rpow_mul_rpow_sum (range K)
+    (f := fun k ↦ ((b (k + 1) - b k : ℕ) : ℝ)) (fun _ _ ↦ Nat.cast_nonneg _) hp₀ hp₁
+  rw [card_range, hsum] at hpow
+  rw [sum_add_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul, mul_comm (K : ℝ) d,
+    mul_assoc]
+  gcongr
+
+/-- **From interval regrets to the dynamic regret, by switches** [Ora, Theorem 14.15]. If the
+regret on every nonempty interval of `τ` rounds within the horizon `n ≠ 0` against every comparator
+of `U` is at most `c * τ ^ p + d`, for `c ≥ 0` and `p ∈ [0, 1]`, then the dynamic regret against a
+sequence `u` of comparators in `U` is at most `c * K ^ (1 - p) * n ^ p + d * K`, where
+`K = numSwitches u n + 1` is the number of intervals on which `u` is constant. -/
+theorem dynRegret_le_numSwitches_of_intervalRegret_le {U : Set α} {u : ℕ → α} {c d p : ℝ}
+    (hc : 0 ≤ c) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1) (hn : n ≠ 0) (hu : ∀ t < n, u t ∈ U)
+    (h : ∀ s τ, 0 < τ → s + τ ≤ n → ∀ w ∈ U, intervalRegret ℓ x w s τ ≤ c * τ ^ p + d) :
+    dynRegret ℓ x u n ≤
+      c * (numSwitches u n + 1 : ℝ) ^ (1 - p) * (n : ℝ) ^ p + d * (numSwitches u n + 1) := by
+  obtain ⟨b, hb0, hbK, hb⟩ := exists_eq_on_consecutive_Ico_numSwitches u hn
+  have hbn : ∀ k < numSwitches u n + 1, b k < n := fun k hk ↦
+    ((strictMonoOn_Iic_of_lt_succ fun k hk ↦ (hb k hk).1) (Set.mem_Iic.mpr hk.le)
+      Set.self_mem_Iic hk).trans_eq hbK
+  have := dynRegret_le_of_intervalRegret_le (ℓ := ℓ) (x := x) (U := U) (v := fun k ↦ u (b k)) hc
+    hp₀ hp₁ hb0 (fun k hk ↦ (hb k hk).1) (fun k hk ↦ (hb k hk).2) (fun k hk ↦ hu _ (hbn k hk))
+    fun s τ hτ hsτ ↦ h s τ hτ (hsτ.trans_eq hbK)
+  rw [hbK] at this
+  exact_mod_cast this
+
+/-- **From strongly adaptive regret to tracking regret** [DGS15], [Ora, Theorem 14.15]. If the
+strongly adaptive regret on the intervals of `τ` rounds within the horizon `n` against the
+comparators of `U` is at most `c * τ ^ p + d` for every `τ ∈ [1, n]`, with `c, d ≥ 0` and
+`p ∈ [0, 1]`, then the tracking regret against the sequences of comparators in `U` with at most `m`
+switches is at most `c * (m + 1) ^ (1 - p) * n ^ p + d * (m + 1)`. -/
+theorem trackingRegret_le_of_stronglyAdaptiveRegret_le {U : Set α} {c d p : ℝ} (hc : 0 ≤ c)
+    (hd : 0 ≤ d) (hp₀ : 0 ≤ p) (hp₁ : p ≤ 1)
+    (h : ∀ τ, 0 < τ → τ ≤ n → stronglyAdaptiveRegret ℓ x U τ n ≤ ((c * τ ^ p + d : ℝ) : EReal))
+    (m : ℕ) :
+    trackingRegret ℓ x U m n ≤
+      ((c * (m + 1 : ℝ) ^ (1 - p) * (n : ℝ) ^ p + d * (m + 1) : ℝ) : EReal) := by
+  refine trackingRegret_le_iff.mpr fun u hu hm ↦ EReal.coe_le_coe_iff.mpr ?_
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp only [dynRegret_zero]
+    positivity
+  refine (dynRegret_le_numSwitches_of_intervalRegret_le hc hp₀ hp₁ hn hu fun s τ hτ hsτ w hw ↦
+    EReal.coe_le_coe_iff.mp ((intervalRegret_le_stronglyAdaptiveRegret hsτ hw).trans
+      (h τ hτ (by omega)))).trans ?_
+  have hm' : (numSwitches u n : ℝ) ≤ m := mod_cast hm
+  gcongr
 
 end Tracking
 
