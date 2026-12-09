@@ -9,8 +9,9 @@ public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Probability.LargeDeviations.Chernoff
-public import LMLExplore.Probability.Martingale.RateFunction
+public import LMLExplore.Probability.Martingale.IteratedLogarithm
 public import LMLExplore.Probability.Moments.ExponentialTail
+public import LMLExplore.SequentialLearning.CalibrationExp
 public import LMLExplore.SequentialLearning.SumRewards
 
 /-!
@@ -52,6 +53,23 @@ The peeled bounds are adapted from the formalization in the Garivier2016Optimal 
 (Rémy Degenne, <https://github.com/RemyDegenne/Garivier2016Optimal>, file
 `Garivier2016Optimal/ForLMLExplore/SequentialLearning/RateFunctionDeviation.lean`).
 
+Kaufmann and Koolen [KK21, Theorem 7] replace the union bound over the numbers of rewards by an
+iterated-logarithm correction, `3 log (1 + log N_a(t))` per arm, and calibrate the joint threshold
+by the function `𝒞^exp` of `SequentialLearning/CalibrationExp.lean`: for a nonempty set `S` and
+every real `x`,
+`P(∃ t, #S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [N_a(t) I_a(μ̂_a(t)) - 3 log (1 + log N_a(t))]⁺) ≤ exp (-x)`,
+with `𝒞^exp(x) = x + O(log (1 + x))`. In the stream model, the per-arm bound of [KK21, Lemma 13]
+(`ProbabilityTheory.iIndepFun.measure_exists_add_three_mul_log_le_mul_rateFunction_le`) says that,
+for `c ∈ (1, 3/2]` and `C = 2 ζ(2) / log² c`, the variable
+`sup_s [s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C` has an exponential tail
+(`LMLExplore.streamMeasure_exists_le_toReal_div_sub_log_le`). These variables are
+independent across the arms, so the Chernoff bound at `t = λ c` for sums of variables with
+exponential tails (`LMLExplore.measure_exists_card_mul_add_le_sum_le_exp_mul_inv_one_sub_pow`)
+bounds the joint deviation by `exp (-x)` at the tuning `ξ = c - 1`, `λ` that attains `𝒞^exp(x / #S)`
+(`LMLExplore.isLeast_calibrationExp`), and the joint transfer to runs gives the bound along the
+run. Kaufmann and Koolen argue with mixture supermartingales along the run; the independence of
+the arms in the stream model gives the same bound.
+
 For rewards dominated by exponential families, the rate function of each arm is at least the
 extended divergence of its family, and `SequentialLearning/ExpFamilyDeviation.lean` deduces the
 same bound for the generalized likelihood ratio statistic of the empirical means. For
@@ -80,6 +98,18 @@ same bounds for that statistic.
   run of any algorithm,
   `P(∃ t, 2 (#S (η log₂ t + κ_η) + x) ≤ ∑ a ∈ S, N_a(t) I_a(μ̂_a(t))) ≤ (x / #S) ^ #S exp (#S - x)`
   for `x ≥ #S`.
+* `LMLExplore.streamMeasure_exists_add_three_mul_log_le_mul_rateFunction_le`: [KK21, Lemma 13] for
+  one arm, in the stream model: for `c ∈ (1, 3/2]` and every real `x`,
+  `P(∃ s ≥ 1, x + c log (2 ζ(2) / log² c) + 3 log (1 + log s) ≤ s I_a(μ̂_s)) ≤ exp (-x / c)`.
+* `LMLExplore.streamMeasure_exists_le_toReal_div_sub_log_le`: for one arm, in the stream model,
+  `c ∈ (1, 3/2]`, `C = 2 ζ(2) / log² c` and `y ≥ 0`,
+  `P(∃ s, y ≤ [s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C) ≤ exp (-y)`.
+* `LMLExplore.streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub_le`:
+  [KK21, Theorem 7] for the arms of a nonempty set `S` and all the vectors of numbers of rewards,
+  in the stream model.
+* `LMLExplore.measure_exists_card_mul_calibrationExp_le_sum_pullCount_mul_rateFunction_sub_le`:
+  [KK21, Theorem 7] along a run of any algorithm, for every real `x`,
+  `P(∃ t, #S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [N_a(t) I_a(μ̂_a(t)) - 3 log (1 + log N_a(t))]⁺) ≤ exp (-x)`.
 
 ## References
 
@@ -87,6 +117,8 @@ same bounds for that statistic.
   beyond*, COLT 2011, Theorem 10, for the peeling.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, Proposition 12.
+* [KK21] E. Kaufmann and W. M. Koolen, *Mixture martingales revisited with applications to
+  sequential tests and confidence intervals*, JMLR 22 (2021), Lemma 13 and Theorem 7.
 
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Lemmas 33.7 and 33.8 and Proposition 33.9.
@@ -205,6 +237,74 @@ private lemma streamMeasure_exists_mul_rateFunction_eq_top {a : α} (hν : Integ
   rw [hω]
   exact le_top
 
+/-- In the reward stream model, if the rewards of the arm `a` are integrable, then almost surely
+the statistic `s I_a(μ̂_s) - r s` of the first `s` rewards, with the truncated subtraction of
+`ℝ≥0∞`, is finite for every `s`. -/
+private lemma streamMeasure_exists_mul_rateFunction_sub_eq_top {a : α} (hν : Integrable id (ν a))
+    (r : ℕ → ℝ≥0∞) :
+    streamMeasure ν {ω | ∃ s : ℕ,
+      (s : ℝ≥0∞) * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) - r s = ∞} = 0 := by
+  refine measure_mono_null ?_ (streamMeasure_exists_mul_rateFunction_eq_top hν)
+  rintro ω ⟨s, hs⟩
+  exact ⟨s, (ENNReal.sub_eq_top_iff.1 hs).1⟩
+
+/-- **Joint time-uniform deviations of statistics of the reward sequences**, in the reward stream
+model, for the arms of a finite set `S`. Let `F a f s` be a measurable `ℝ≥0∞`-valued statistic of
+the first `s` rewards `f` of the arm `a`, almost surely finite for all `s` and all `a ∈ S`, let
+`c > 0` and `d` be real, and suppose that for each arm `a ∈ S` and `y ≥ 0`, the probability that
+`g s + y ≤ F a s / c - d` for some number `s` of rewards is at most `exp (-y)`. If `B` bounds the
+probability that `#S g (∑ a, n a) + x ≤ ∑ a, T a (n a)` for some `n` for all independent real
+processes `T a`, `a ∈ S`, with these tails, then the probability that
+`c (#S g n + x + #S d) ≤ ∑ a ∈ S, F a (s a)` for some numbers of rewards `s : α → ℕ`, with
+`n = ∑ a ∈ S, s a`, is at most `B`. -/
+private lemma streamMeasure_exists_mul_card_mul_add_le_sum_of (S : Finset α)
+    {F : α → (ℕ → ℝ) → ℕ → ℝ≥0∞} (hFm : ∀ a s, Measurable fun f ↦ F a f s)
+    (hF_top : ∀ a ∈ S, streamMeasure ν {ω | ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞} = 0)
+    {g : ℕ → ℝ} {c : ℝ} (hc : 0 < c) (d x : ℝ) {B : ℝ≥0∞}
+    (h_one : ∀ a ∈ S, ∀ y, 0 ≤ y →
+      streamMeasure ν {ω | ∃ s : ℕ, g s + y ≤ (F a (fun i ↦ ω i a) s).toReal / c - d} ≤
+        ENNReal.ofReal (exp (-y)))
+    (h_bound : ∀ T : S → ℕ → (ℕ → α → ℝ) → ℝ,
+      iIndepFun (fun a ω n ↦ T a n ω) (streamMeasure ν) → (∀ a n, Measurable (T a n)) →
+      (∀ a y, 0 ≤ y → streamMeasure ν {ω | ∃ n, g n + y ≤ T a n ω} ≤ ENNReal.ofReal (exp (-y))) →
+      streamMeasure ν {ω | ∃ n : S → ℕ, #S * g (∑ a, n a) + x ≤ ∑ a, T a (n a) ω} ≤ B) :
+    streamMeasure ν {ω | ∃ s : α → ℕ, ENNReal.ofReal (c * (#S * g (∑ a ∈ S, s a) + x + #S * d)) ≤
+        ∑ a ∈ S, F a (fun i ↦ ω i a) (s a)} ≤ B := by
+  -- the rescalings `G a s = F a s / c - d` of the statistics of the arms of `S` are functions of
+  -- their independent reward sequences
+  set G : S → ℕ → (ℕ → α → ℝ) → ℝ := fun a s ω ↦ (F a (fun i ↦ ω i a) s).toReal / c - d
+    with hG_def
+  have h_indep : iIndepFun (fun (a : S) ω s ↦ G a s ω) (streamMeasure ν) :=
+    ((iIndepFun_arm_streamMeasure ν).comp (fun a f s ↦ (F a f s).toReal / c - d)
+      fun a ↦ Measurable.of_eval fun s ↦
+        ((hFm a s).ennreal_toReal.div_const c).sub_const _).precomp Subtype.val_injective
+  have h_real := h_bound G h_indep
+    (fun a s ↦ (((hFm a s).comp (by fun_prop)).ennreal_toReal.div_const c).sub_const _)
+    fun a ↦ h_one a a.property
+  -- outside a null set the statistics are finite, and the event is that of the `G a`
+  have h_top : streamMeasure ν {ω | ∃ a ∈ S, ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞} = 0 :=
+    measure_mono_null (t := ⋃ a : S, {ω | ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞})
+      (fun _ ⟨a, ha, hω⟩ ↦ Set.mem_iUnion.2 ⟨⟨a, ha⟩, hω⟩)
+      (measure_iUnion_null fun a ↦ hF_top a a.property)
+  refine le_trans (measure_mono fun ω hω ↦ ?_) ((measure_union_le _ _).trans
+    ((add_le_add h_real h_top.le).trans_eq (add_zero _)))
+  obtain ⟨s, hs⟩ := hω
+  by_cases hω : ∃ a ∈ S, ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞
+  · exact Or.inr hω
+  push Not at hω
+  refine Or.inl ⟨fun a ↦ s a, ?_⟩
+  have h_sum : ∑ a ∈ S, F a (fun i ↦ ω i a) (s a) ≠ ∞ :=
+    ENNReal.sum_ne_top.2 fun a ha ↦ hω a ha (s a)
+  have h := (ENNReal.ofReal_le_iff_le_toReal h_sum).1 hs
+  rw [ENNReal.toReal_sum fun a ha ↦ hω a ha (s a)] at h
+  simp only [hG_def]
+  rw [Finset.sum_coe_sort S s,
+    Finset.sum_coe_sort S fun a ↦ (F a (fun i ↦ ω i a) (s a)).toReal / c - d, sum_sub_distrib,
+    ← sum_div]
+  simp only [sum_const, nsmul_eq_mul]
+  rw [le_sub_iff_add_le, le_div_iff₀ hc]
+  linarith
+
 /-- **Joint time-uniform deviations of the empirical means above a monotone threshold**, in the
 reward stream model, for the arms of a finite set `S`. Let the rewards of each arm `a ∈ S` be
 integrable, with rate function `I_a`, let `g` be monotone and `c > 0`, and suppose that for each
@@ -220,49 +320,21 @@ private lemma streamMeasure_exists_mul_card_mul_add_le_sum_mul_rateFunction_le_o
     streamMeasure ν {ω | ∃ s : α → ℕ, ENNReal.ofReal (c * (#S * g (∑ a ∈ S, s a) + x)) ≤
         ∑ a ∈ S, s a * rateFunction id (ν a) ((∑ i ∈ range (s a), ω i a) / s a)} ≤
       ENNReal.ofReal ((x / #S) ^ #S * exp (#S - x)) := by
-  -- the statistic `s I_a(μ̂_s)` of the first `s` rewards `f` of the arm `a`
-  set F : α → (ℕ → ℝ) → ℕ → ℝ≥0∞ :=
-    fun a f s ↦ s * rateFunction id (ν a) ((∑ i ∈ range s, f i) / s) with hF
-  have hFm (a : α) (s : ℕ) : Measurable fun f : ℕ → ℝ ↦ F a f s :=
-    measurable_const.mul ((lowerSemicontinuous_rateFunction _ _).measurable.comp (by fun_prop))
-  -- the real statistics of the arms of `S`, divided by `c`, are functions of their independent
-  -- reward sequences
-  have h_indep : iIndepFun
-      (fun (a : S) (ω : ℕ → α → ℝ) (s : ℕ) ↦ (F a (fun i ↦ ω i a) s).toReal / c)
-      (streamMeasure ν) :=
-    ((iIndepFun_arm_streamMeasure ν).comp (fun a f s ↦ (F a f s).toReal / c)
-      fun a ↦ Measurable.of_eval fun s ↦ (hFm a s).ennreal_toReal.div_const c).precomp
-      Subtype.val_injective
-  have hS (a : S) (y : ℝ) (hy : 0 ≤ y) : streamMeasure ν
-      {ω | ∃ s : ℕ, g s + y ≤ (F a (fun i ↦ ω i a) s).toReal / c} ≤
-        ENNReal.ofReal (exp (-y)) := by
-    refine le_trans (measure_mono fun ω hω ↦ ?_) (h_one a a.property y hy)
-    obtain ⟨s, hs⟩ := hω
-    exact ⟨s, ENNReal.ofReal_le_of_le_toReal ((le_div_iff₀' hc).1 hs)⟩
-  have h_real := measure_exists_card_mul_add_le_sum_le (P := streamMeasure ν)
-    (S := fun (a : S) s ω ↦ (F a (fun i ↦ ω i a) s).toReal / c) (g := g) h_indep
-    (fun a s ↦ ((hFm a s).comp (by fun_prop)).ennreal_toReal.div_const c) hg hS
-    (x := x) (by rwa [Fintype.card_coe])
-  rw [Fintype.card_coe] at h_real
-  -- outside a null set the statistics are finite, and the event is that of the real statistics
-  have h_top : streamMeasure ν {ω | ∃ a ∈ S, ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞} = 0 := by
-    refine measure_mono_null (t := ⋃ a : S, {ω | ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞})
-      (fun ω ⟨a, ha, hω⟩ ↦ Set.mem_iUnion.2 ⟨⟨a, ha⟩, hω⟩) ?_
-    exact measure_iUnion_null fun a ↦ streamMeasure_exists_mul_rateFunction_eq_top (hν a a.property)
-  refine le_trans (measure_mono fun ω hω ↦ ?_) ((measure_union_le _ _).trans
-    ((add_le_add h_real h_top.le).trans_eq (add_zero _)))
-  obtain ⟨s, hs⟩ := hω
-  by_cases hω : ∃ a ∈ S, ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞
-  · exact Or.inr hω
-  push Not at hω
-  refine Or.inl ⟨fun a ↦ s a, ?_⟩
-  have h_sum : ∑ a ∈ S, F a (fun i ↦ ω i a) (s a) ≠ ∞ :=
-    ENNReal.sum_ne_top.2 fun a ha ↦ hω a ha (s a)
-  have h := (ENNReal.ofReal_le_iff_le_toReal h_sum).1 hs
-  rw [ENNReal.toReal_sum fun a ha ↦ hω a ha (s a)] at h
-  rw [Finset.sum_coe_sort S s,
-    Finset.sum_coe_sort S fun a ↦ (F a (fun i ↦ ω i a) (s a)).toReal / c, ← Finset.sum_div]
-  exact (le_div_iff₀' hc).2 h
+  -- the statistics `s I_a(μ̂_s)` of the arms, with no shift
+  have h := streamMeasure_exists_mul_card_mul_add_le_sum_of (ν := ν) S
+    (F := fun a f s ↦ s * rateFunction id (ν a) ((∑ i ∈ range s, f i) / s)) (g := g)
+    (fun a s ↦ measurable_const.mul ((lowerSemicontinuous_rateFunction _ _).measurable.comp
+      (by fun_prop)))
+    (fun a ha ↦ streamMeasure_exists_mul_rateFunction_eq_top (hν a ha)) hc 0 x
+    (fun a ha y hy ↦ by
+      refine le_trans (measure_mono fun ω hω ↦ ?_) (h_one a ha y hy)
+      obtain ⟨s, hs⟩ := hω
+      rw [sub_zero] at hs
+      exact ⟨s, ENNReal.ofReal_le_of_le_toReal ((le_div_iff₀' hc).1 hs)⟩)
+    fun T hT hTm hTS ↦ by
+      simpa only [Fintype.card_coe] using
+        measure_exists_card_mul_add_le_sum_le hT hTm hg hTS (x := x) (by rwa [Fintype.card_coe])
+  simpa only [mul_zero, add_zero] using h
 
 /-- **Joint time-uniform deviations of the empirical means, measured by the rate functions**, in
 the reward stream model, for the arms of a finite set `S`. If the rewards of each arm `a ∈ S` are
@@ -314,6 +386,127 @@ theorem streamMeasure_exists_card_mul_log_add_le_sum_mul_rateFunction_le_univ [F
   have h := streamMeasure_exists_card_mul_log_add_le_sum_mul_rateFunction_le univ
     (fun a _ ↦ hν a) (x := x) (by rwa [card_univ])
   rwa [card_univ] at h
+
+/-- **Time-uniform deviations of the empirical mean of one arm with an iterated-logarithm
+correction** [KK21, Lemma 13], in the reward stream model. If the rewards of the arm `a` are
+integrable, with rate function `I_a`, then for `c ∈ (1, 3/2]` and every real `x`, the probability
+that `x + c log (2 ζ(2) / log² c) + 3 log (1 + log s) ≤ s I_a(μ̂_s)` for some number `s ≥ 1` of
+rewards is at most `exp (-x / c)`, where `2 ζ(2) = π² / 3`. -/
+theorem streamMeasure_exists_add_three_mul_log_le_mul_rateFunction_le [Countable α] {a : α}
+    (hν : Integrable id (ν a)) {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) (x : ℝ) :
+    streamMeasure ν {ω | ∃ s : ℕ, 1 ≤ s ∧ ENNReal.ofReal (x + c * log (π ^ 2 / 3 / log c ^ 2) +
+        3 * log (1 + log s)) ≤ s * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s)} ≤
+      ENNReal.ofReal (exp (-(x / c))) :=
+  (iIndepFun_eval_streamMeasure'' ν a).measure_exists_add_three_mul_log_le_mul_rateFunction_le
+    (fun i ↦ by fun_prop) (fun i ↦ (identDistrib_eval_eval_id_streamMeasure ν i a).mgfDominatedOn)
+    hν hc hc'
+
+/-- **Exponential tail of the iterated-logarithm statistic of one arm**, the form of
+[KK21, Lemma 13] used in the proof of [KK21, Theorem 7], in the reward stream model. If the rewards
+of the arm `a` are integrable, with rate function `I_a`, then for `c ∈ (1, 3/2]`,
+`C = 2 ζ(2) / log² c = π² / (3 log² c)` and `y ≥ 0`, the probability that
+`y ≤ [s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C` for some number `s` of rewards is at most
+`exp (-y)`. The positive part is that of the truncated subtraction of `ℝ≥0∞`. -/
+theorem streamMeasure_exists_le_toReal_div_sub_log_le [Countable α] {a : α}
+    (hν : Integrable id (ν a)) {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) {y : ℝ} (hy : 0 ≤ y) :
+    streamMeasure ν {ω | ∃ s : ℕ, y ≤ ((s : ℝ≥0∞) *
+        rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) -
+          ENNReal.ofReal (3 * log (1 + log s))).toReal / c - log (π ^ 2 / 3 / log c ^ 2)} ≤
+      ENNReal.ofReal (exp (-y)) := by
+  have hc0 : 0 < c := by linarith
+  set C := π ^ 2 / 3 / log c ^ 2 with hC_def
+  have hC : 0 < log C := log_pos (one_lt_pi_sq_div_three_div_log_sq hc hc')
+  refine le_trans (measure_mono fun ω ⟨s, hs⟩ ↦ ?_)
+    ((streamMeasure_exists_add_three_mul_log_le_mul_rateFunction_le hν hc hc' (c * y)).trans_eq
+      (by rw [mul_div_cancel_left₀ y hc0.ne']))
+  set V := (s : ℝ≥0∞) * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) with hV
+  have hv : c * (y + log C) ≤ (V - ENNReal.ofReal (3 * log (1 + log s))).toReal := by
+    rw [le_sub_iff_add_le, le_div_iff₀ hc0] at hs
+    linarith
+  have hv0 : 0 < c * (y + log C) := by positivity
+  -- the subtraction is positive, so the statistic exceeds the logarithmic correction
+  have hlt : ENNReal.ofReal (3 * log (1 + log s)) < V :=
+    tsub_pos_iff_lt.1 (ENNReal.toReal_pos_iff.1 (hv0.trans_le hv)).1
+  have hs1 : 1 ≤ s := by
+    rcases Nat.eq_zero_or_pos s with rfl | h
+    · simp [hV] at hlt
+    · exact h
+  have hL : 0 ≤ 3 * log (1 + log s) := by
+    have : 0 ≤ log (s : ℝ) := log_nonneg (by exact_mod_cast hs1)
+    have : 0 ≤ log (1 + log (s : ℝ)) := log_nonneg (by linarith)
+    linarith
+  refine ⟨s, hs1, ?_⟩
+  rw [show c * y + c * log C + 3 * log (1 + log s) = c * (y + log C) + 3 * log (1 + log s) by
+    ring, ENNReal.ofReal_add hv0.le hL]
+  exact (add_le_add (ENNReal.ofReal_le_of_le_toReal hv) le_rfl).trans_eq
+    (tsub_add_cancel_of_le hlt.le)
+
+/-- The Chernoff bound `exp (-(t x')) (1 - t)⁻¹ ^ k` for the threshold
+`x' = k 𝒞^exp(x / k) / c - k log C`, at the tuning `c = 1 + ξ`, `t = λ c` that attains
+`𝒞^exp(x / k) = (x / k - log (1 - λ c)) / λ + c log C`, is `exp (-x)`. -/
+private lemma exp_neg_mul_mul_inv_one_sub_pow_eq_exp_neg {k : ℕ} {x c C l : ℝ} (hk : k ≠ 0)
+    (hc : 0 < c) (hl : 0 < l) (hlc : l * c < 1)
+    (h_eq : calibrationExp (x / k) = (x / k - log (1 - l * c)) / l + c * log C) :
+    exp (-(l * c * (k * calibrationExp (x / k) / c - k * log C))) * (1 - l * c)⁻¹ ^ k =
+      exp (-x) := by
+  have h1 : 0 < 1 - l * c := by linarith
+  have h_mul : l * c * (k * calibrationExp (x / k) / c - k * log C) = x - k * log (1 - l * c) := by
+    rw [h_eq]
+    field_simp
+    ring
+  rw [h_mul, neg_sub, exp_sub, exp_natCast_mul, exp_log h1, inv_pow, exp_neg]
+  field_simp
+
+/-- **Joint time-uniform deviations of the empirical means with iterated-logarithm corrections**
+[KK21, Theorem 7], in the reward stream model, for the arms of a nonempty finite set `S`. If the
+rewards of each arm `a ∈ S` are integrable, with rate function `I_a`, then for every real `x`, the
+probability that
+`#S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [s a I_a((∑ i < s a, X_i a) / s a) - 3 log (1 + log (s a))]⁺`
+for some numbers of rewards `s : α → ℕ` is at most `exp (-x)`, with `𝒞^exp` the calibration
+function `LMLExplore.calibrationExp`. The positive parts are those of the truncated subtraction of
+`ℝ≥0∞`. -/
+theorem streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub_le [Countable α]
+    (S : Finset α) (hS : S.Nonempty) (hν : ∀ a ∈ S, Integrable id (ν a)) (x : ℝ) :
+    streamMeasure ν {ω | ∃ s : α → ℕ, ENNReal.ofReal (#S * calibrationExp (x / #S)) ≤
+        ∑ a ∈ S, (s a * rateFunction id (ν a) ((∑ i ∈ range (s a), ω i a) / s a) -
+          ENNReal.ofReal (3 * log (1 + log (s a))))} ≤ ENNReal.ofReal (exp (-x)) := by
+  -- for `x ≤ 0` the bound is at least `1`
+  rcases le_or_gt x 0 with hx | hx
+  · exact prob_le_one.trans (by rw [ENNReal.one_le_ofReal]; exact one_le_exp (by linarith))
+  have hk : (0 : ℝ) < #S := mod_cast hS.card_pos
+  -- Step 1: the tuning `ξ`, `λ` at which `𝒞^exp(x / #S)` is attained, with `c = 1 + ξ`,
+  -- `C = 2 ζ(2) / log² c` and `t = λ c`
+  obtain ⟨ξ, ⟨hξ0, hξ⟩, l, ⟨hl0, hl⟩, h_eq⟩ := (isLeast_calibrationExp (div_pos hx hk)).1
+  set c := 1 + ξ with hc_def
+  have hc : 1 < c := by linarith
+  have hc' : c ≤ 3 / 2 := by linarith
+  have hc0 : 0 < c := by linarith
+  set C := π ^ 2 / 3 / log c ^ 2 with hC_def
+  have hlc : l * c < 1 :=
+    (mul_lt_mul_of_pos_right hl hc0).trans_eq (inv_mul_cancel₀ hc0.ne')
+  -- Step 2: the Chernoff bound at `t = λ c` for the statistics
+  -- `[s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C` of the arms, which have exponential tails
+  have h := streamMeasure_exists_mul_card_mul_add_le_sum_of (ν := ν) S
+    (F := fun a f s ↦ s * rateFunction id (ν a) ((∑ i ∈ range s, f i) / s) -
+      ENNReal.ofReal (3 * log (1 + log s)))
+    (fun a s ↦ (measurable_const.mul ((lowerSemicontinuous_rateFunction _ _).measurable.comp
+      (by fun_prop))).sub measurable_const)
+    (fun a ha ↦ streamMeasure_exists_mul_rateFunction_sub_eq_top (hν a ha) _) hc0 (log C)
+    (#S * calibrationExp (x / #S) / c - #S * log C) (g := fun _ ↦ 0)
+    (B := ENNReal.ofReal (exp (-x)))
+    (fun a ha y hy ↦ by
+      simpa only [zero_add] using streamMeasure_exists_le_toReal_div_sub_log_le (hν a ha) hc hc' hy)
+    fun T hT hTm hTS ↦ by
+      simpa only [Fintype.card_coe,
+        exp_neg_mul_mul_inv_one_sub_pow_eq_exp_neg hS.card_pos.ne' hc0 hl0 hlc h_eq] using
+        measure_exists_card_mul_add_le_sum_le_exp_mul_inv_one_sub_pow hT hTm monotone_const hTS
+          (by positivity) hlc (#S * calibrationExp (x / #S) / c - #S * log C)
+  -- Step 3: the threshold of the rescaled statistics is `#S 𝒞^exp(x / #S)`
+  have h_thr : c * (#S * 0 + (#S * calibrationExp (x / #S) / c - #S * log C) + #S * log C) =
+      #S * calibrationExp (x / #S) := by
+    field_simp
+    ring
+  simpa only [h_thr] using h
 
 /-! ### Runs of an algorithm -/
 
@@ -403,5 +596,29 @@ theorem measure_exists_card_mul_log_add_le_sum_pullCount_mul_rateFunction_le_uni
   have h_dev := measure_exists_card_mul_log_add_le_sum_pullCount_mul_rateFunction_le h univ
     (fun a _ ↦ hν a) (x := x) (by rwa [card_univ])
   rwa [card_univ] at h_dev
+
+/-- **Joint time-uniform deviations of the empirical means along a run with iterated-logarithm
+corrections** [KK21, Theorem 7], for the arms of a nonempty finite set `S`. In a run of any
+algorithm against `Environment.bandit ν`, if the rewards of each arm `a ∈ S` are integrable, with
+rate function `I_a`, then for every real `x`, the probability that at some round `t`, the pull
+counts `N_a(t)` and the empirical means `μ̂_a(t)` satisfy
+`#S 𝒞^exp(x / #S) ≤ ∑ a ∈ S, [N_a(t) I_a(μ̂_a(t)) - 3 log (1 + log N_a(t))]⁺`, is at most
+`exp (-x)`, with `𝒞^exp` the calibration function `LMLExplore.calibrationExp`. The positive parts
+are those of the truncated subtraction of `ℝ≥0∞`. -/
+theorem measure_exists_card_mul_calibrationExp_le_sum_pullCount_mul_rateFunction_sub_le
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (S : Finset α) (hS : S.Nonempty)
+    (hν : ∀ a ∈ S, Integrable id (ν a)) (x : ℝ) :
+    P {ω | ∃ t : ℕ, ENNReal.ofReal (#S * calibrationExp (x / #S)) ≤
+        ∑ a ∈ S, (pullCount A a t ω * rateFunction id (ν a) (empMean A R a t ω) -
+          ENNReal.ofReal (3 * log (1 + log (pullCount A a t ω))))} ≤
+      ENNReal.ofReal (exp (-x)) := by
+  refine le_trans (measure_mono fun ω hω ↦ ?_)
+    ((measure_exists_pullCount_sumRewards_pi_le h fun s y ↦
+      ENNReal.ofReal (#S * calibrationExp (x / #S)) ≤
+        ∑ a ∈ S, (s a * rateFunction id (ν a) (y a / s a) -
+          ENNReal.ofReal (3 * log (1 + log (s a))))).trans
+      (streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub_le S hS hν x))
+  obtain ⟨t, ht⟩ := hω
+  exact ⟨t, by simpa only [empMean] using ht⟩
 
 end LMLExplore

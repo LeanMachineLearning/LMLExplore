@@ -39,16 +39,25 @@ is that round.
 * `LMLExplore.lintegral_exp_mul_le_inv_one_sub`, `LMLExplore.integrable_exp_mul_of_measure_le`,
   `LMLExplore.mgf_le_inv_one_sub`: a random variable with an exponential tail has
   `E[exp (t X)] ≤ 1 / (1 - t)` for `0 ≤ t < 1`.
+* `LMLExplore.measure_le_sum_le_exp_mul_inv_one_sub_pow`: for independent random variables
+  `X i`, `i ∈ s`, with exponential tails, `0 ≤ t < 1` and every real `x`,
+  `P(x ≤ ∑ i ∈ s, X i) ≤ exp (-(t x)) (1 - t)⁻¹ ^ #s`, the Chernoff bound at `t`.
 * `LMLExplore.measure_le_sum_le_div_pow_mul_exp`: for independent random variables `X i`,
   `i ∈ s`, with exponential tails and `x ≥ #s`,
-  `P(x ≤ ∑ i ∈ s, X i) ≤ (x / #s) ^ #s exp (#s - x)` [LS, Exercise 5.16].
+  `P(x ≤ ∑ i ∈ s, X i) ≤ (x / #s) ^ #s exp (#s - x)` [LS, Exercise 5.16], the Chernoff bound
+  at `t = 1 - #s / x`.
 * `LMLExplore.measure_iUnion_log_two_mul_mul_add_one_add_le`: the union bound over the number of
   samples of [LS, Lemma 33.8].
 * `LMLExplore.measure_exists_card_mul_add_le_sum_le`: [LS, Proposition 33.9], the maximal form
-  over all indices `n : ι → ℕ`.
+  over all indices `n : ι → ℕ`, and
+  `LMLExplore.measure_exists_card_mul_add_le_sum_le_exp_mul_inv_one_sub_pow`, its form with the
+  Chernoff bound at any `t ∈ [0, 1)`, with which Kaufmann and Koolen tune their joint deviation
+  inequality [KK21, Theorem 7].
 
 ## References
 
+* [KK21] E. Kaufmann and W. M. Koolen, *Mixture martingales revisited with applications to
+  sequential tests and confidence intervals*, JMLR 22 (2021), Theorem 7.
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Exercise 5.16, Lemma 33.8 and Proposition 33.9.
 -/
@@ -164,6 +173,39 @@ theorem measure_iUnion_log_two_mul_mul_add_one_add_le {E : ℕ → ℝ → Set �
 
 /-! ### Sums of independent random variables with exponential tails -/
 
+/-- **Chernoff bound for a sum of independent variables with exponential tails.** Let `X i`,
+`i ∈ s`, be independent random variables with `P(y ≤ X i) ≤ exp (-y)` for every `y ≥ 0`. Then for
+`0 ≤ t < 1` and every real `x`, `P(x ≤ ∑ i ∈ s, X i) ≤ exp (-(t x)) (1 - t)⁻¹ ^ #s`, the Chernoff
+bound at `t` for a sum of `#s` independent standard exponential variables. -/
+theorem measure_le_sum_le_exp_mul_inv_one_sub_pow {X : ι → Ω → ℝ} (h_indep : iIndepFun X P)
+    (hXm : ∀ i, Measurable (X i)) {s : Finset ι}
+    (hX : ∀ i ∈ s, ∀ y, 0 ≤ y → P {ω | y ≤ X i ω} ≤ ENNReal.ofReal (exp (-y))) (ht0 : 0 ≤ t)
+    (ht1 : t < 1) (x : ℝ) :
+    P {ω | x ≤ ∑ i ∈ s, X i ω} ≤ ENNReal.ofReal (exp (-(t * x)) * (1 - t)⁻¹ ^ #s) := by
+  have h_int : ∀ i ∈ s, Integrable (fun ω ↦ exp (t * X i ω)) P := fun i hi ↦
+    integrable_exp_mul_of_measure_le (hXm i).aemeasurable (hX i hi) ht0 ht1
+  rw [← ofReal_measureReal]
+  refine ENNReal.ofReal_le_ofReal ?_
+  calc P.real {ω | x ≤ ∑ i ∈ s, X i ω}
+  _ ≤ exp (-t * x) * mgf (∑ i ∈ s, X i) P t := by
+    simpa only [Finset.sum_apply] using
+      measure_ge_le_exp_mul_mgf x ht0 (h_indep.integrable_exp_mul_sum hXm h_int)
+  _ = exp (-t * x) * ∏ i ∈ s, mgf (X i) P t := by rw [h_indep.mgf_sum hXm]
+  _ ≤ exp (-t * x) * ∏ _ ∈ s, (1 - t)⁻¹ := by
+    gcongr with i hi
+    · exact fun i _ ↦ mgf_nonneg
+    · exact mgf_le_inv_one_sub (hXm i).aemeasurable (hX i hi) ht0 ht1
+  _ = exp (-(t * x)) * (1 - t)⁻¹ ^ #s := by rw [prod_const, neg_mul]
+
+/-- The Chernoff bound `exp (-(t x)) (1 - t)⁻¹ ^ k` at `t = 1 - k / x` is
+`(x / k) ^ k exp (k - x)`, for `x ≠ 0`. -/
+private lemma exp_neg_mul_mul_inv_one_sub_pow_eq {k : ℕ} {x : ℝ} (hx : x ≠ 0) :
+    exp (-((1 - k / x) * x)) * (1 - (1 - k / x))⁻¹ ^ k = (x / k) ^ k * exp (k - x) := by
+  rw [mul_comm (exp _), sub_sub_cancel, inv_div]
+  congr 2
+  field_simp
+  ring
+
 /-- **Tail of a sum of independent variables with exponential tails** [LS, Exercise 5.16]. Let
 `X i`, `i ∈ s`, be independent random variables with `P(y ≤ X i) ≤ exp (-y)` for every `y ≥ 0`.
 Then for `x ≥ #s`, `P(x ≤ ∑ i ∈ s, X i) ≤ (x / #s) ^ #s exp (#s - x)`, the Chernoff bound for a
@@ -185,41 +227,26 @@ theorem measure_le_sum_le_div_pow_mul_exp {X : ι → Ω → ℝ} (h_indep : iIn
   have hk : (0 : ℝ) < #s := mod_cast hs.card_pos
   have hx0 : 0 < x := hk.trans_le hx
   -- the Chernoff bound at `t = 1 - #s / x`
-  set t := 1 - #s / x with ht
-  have ht0 : 0 ≤ t := sub_nonneg.2 ((div_le_one hx0).2 hx)
-  have ht1 : t < 1 := sub_lt_self _ (div_pos hk hx0)
-  have h_int : ∀ i ∈ s, Integrable (fun ω ↦ exp (t * X i ω)) P := fun i hi ↦
-    integrable_exp_mul_of_measure_le (hXm i).aemeasurable (hX i hi) ht0 ht1
-  rw [← ofReal_measureReal]
-  refine ENNReal.ofReal_le_ofReal ?_
-  calc P.real {ω | x ≤ ∑ i ∈ s, X i ω}
-  _ ≤ exp (-t * x) * mgf (∑ i ∈ s, X i) P t := by
-    simpa only [Finset.sum_apply] using
-      measure_ge_le_exp_mul_mgf x ht0 (h_indep.integrable_exp_mul_sum hXm h_int)
-  _ = exp (-t * x) * ∏ i ∈ s, mgf (X i) P t := by rw [h_indep.mgf_sum hXm]
-  _ ≤ exp (-t * x) * ∏ _ ∈ s, (1 - t)⁻¹ := by
-    gcongr with i hi
-    · exact fun i _ ↦ mgf_nonneg
-    · exact mgf_le_inv_one_sub (hXm i).aemeasurable (hX i hi) ht0 ht1
-  _ = (x / #s) ^ #s * exp (#s - x) := by
-    rw [prod_const, mul_comm (exp _), ht, sub_sub_cancel, inv_div]
-    congr 2
-    field_simp
-    ring
+  refine (measure_le_sum_le_exp_mul_inv_one_sub_pow h_indep hXm hX
+    (sub_nonneg.2 ((div_le_one hx0).2 hx)) (sub_lt_self _ (div_pos hk hx0)) x).trans_eq ?_
+  rw [exp_neg_mul_mul_inv_one_sub_pow_eq hx0.ne']
 
-/-- **Union-bound deviations of independent processes over all indices** [LS, Proposition 33.9].
-Let `S i`, `i ∈ ι`, be independent real processes indexed by `ℕ`, with `k = card ι`, and let `g`
-be monotone. Suppose that for each `i` and `y ≥ 0`, the probability that `g n + y ≤ S i n` for
-some `n` is at most `exp (-y)`. Then for `x ≥ k`, the probability that
-`k g(∑ i, n i) + x ≤ ∑ i, S i (n i)` for some indices `n : ι → ℕ` is at most
-`(x / k) ^ k exp (k - x)`. -/
-theorem measure_exists_card_mul_add_le_sum_le [Fintype ι] {S : ι → ℕ → Ω → ℝ}
+omit [IsProbabilityMeasure P] in
+/-- **Maximal form of a tail bound for independent processes.** Let `S i`, `i ∈ ι`, be
+independent real processes indexed by `ℕ`, with `k = card ι`, and let `g` be monotone, such that
+for each `i` and `y ≥ 0`, the probability that `g n + y ≤ S i n` for some `n` is at most
+`exp (-y)`. If `B` bounds `P(x ≤ ∑ i, M i)` for all independent random variables `M i` with
+exponential tails, then `B` bounds the probability that `k g(∑ i, n i) + x ≤ ∑ i, S i (n i)` for
+some indices `n : ι → ℕ`. -/
+private lemma measure_exists_card_mul_add_le_sum_le_of [Fintype ι] {S : ι → ℕ → Ω → ℝ}
     (h_indep : iIndepFun (fun i ω n ↦ S i n ω) P) (hSm : ∀ i n, Measurable (S i n))
     {g : ℕ → ℝ} (hg : Monotone g)
     (hS : ∀ i y, 0 ≤ y → P {ω | ∃ n, g n + y ≤ S i n ω} ≤ ENNReal.ofReal (exp (-y)))
-    {x : ℝ} (hx : Fintype.card ι ≤ x) :
-    P {ω | ∃ n : ι → ℕ, Fintype.card ι * g (∑ i, n i) + x ≤ ∑ i, S i (n i) ω} ≤
-      ENNReal.ofReal ((x / Fintype.card ι) ^ Fintype.card ι * exp (Fintype.card ι - x)) := by
+    {x : ℝ} {B : ℝ≥0∞}
+    (hB : ∀ M : ι → Ω → ℝ, iIndepFun M P → (∀ i, Measurable (M i)) →
+      (∀ i ∈ (univ : Finset ι), ∀ y, 0 ≤ y → P {ω | y ≤ M i ω} ≤ ENNReal.ofReal (exp (-y))) →
+      P {ω | x ≤ ∑ i, M i ω} ≤ B) :
+    P {ω | ∃ n : ι → ℕ, Fintype.card ι * g (∑ i, n i) + x ≤ ∑ i, S i (n i) ω} ≤ B := by
   -- the largest excess `S i n - g n` of the process `i` over the indices `n ≤ N`
   let sup (N : ℕ) (f : ℕ → ℝ) : ℝ := (range (N + 1)).sup' nonempty_range_add_one fun n ↦ f n - g n
   have h_sup (N : ℕ) : Measurable (sup N) :=
@@ -249,8 +276,7 @@ theorem measure_exists_card_mul_add_le_sum_le [Fintype ι] {S : ι → ℕ → �
       (mem_univ i), hn⟩, fun ⟨_, n, _, hn⟩ ↦ ⟨n, hn⟩⟩
   rw [hE, hE_mono.measure_iUnion]
   refine iSup_le fun N ↦ (measure_mono (t := {ω | x ≤ ∑ i, M N i ω}) ?_).trans
-    (measure_le_sum_le_div_pow_mul_exp (hM_indep N) (hMm N) (fun i _ ↦ hM N i)
-      (by rwa [card_univ]))
+    (hB (M N) (hM_indep N) (hMm N) fun i _ ↦ hM N i)
   rintro ω ⟨n, hnN, hω⟩
   -- on the event, `∑ i, S i (n i) ≤ ∑ i, M N i + k g(∑ i, n i)`, hence `x ≤ ∑ i, M N i`
   have h1 : ∑ i, (S i (n i) ω - g (n i)) ≤ ∑ i, M N i ω := sum_le_sum fun i _ ↦
@@ -261,5 +287,37 @@ theorem measure_exists_card_mul_add_le_sum_le [Fintype ι] {S : ι → ℕ → �
   rw [sum_const, card_univ, nsmul_eq_mul] at h2
   rw [Set.mem_ofPred_eq]
   linarith
+
+/-- **Union-bound deviations of independent processes over all indices** [LS, Proposition 33.9].
+Let `S i`, `i ∈ ι`, be independent real processes indexed by `ℕ`, with `k = card ι`, and let `g`
+be monotone. Suppose that for each `i` and `y ≥ 0`, the probability that `g n + y ≤ S i n` for
+some `n` is at most `exp (-y)`. Then for `x ≥ k`, the probability that
+`k g(∑ i, n i) + x ≤ ∑ i, S i (n i)` for some indices `n : ι → ℕ` is at most
+`(x / k) ^ k exp (k - x)`. -/
+theorem measure_exists_card_mul_add_le_sum_le [Fintype ι] {S : ι → ℕ → Ω → ℝ}
+    (h_indep : iIndepFun (fun i ω n ↦ S i n ω) P) (hSm : ∀ i n, Measurable (S i n))
+    {g : ℕ → ℝ} (hg : Monotone g)
+    (hS : ∀ i y, 0 ≤ y → P {ω | ∃ n, g n + y ≤ S i n ω} ≤ ENNReal.ofReal (exp (-y)))
+    {x : ℝ} (hx : Fintype.card ι ≤ x) :
+    P {ω | ∃ n : ι → ℕ, Fintype.card ι * g (∑ i, n i) + x ≤ ∑ i, S i (n i) ω} ≤
+      ENNReal.ofReal ((x / Fintype.card ι) ^ Fintype.card ι * exp (Fintype.card ι - x)) :=
+  measure_exists_card_mul_add_le_sum_le_of h_indep hSm hg hS fun _ hM hMm hMt ↦
+    measure_le_sum_le_div_pow_mul_exp hM hMm hMt (by rwa [card_univ])
+
+/-- **Chernoff bound for independent processes over all indices.** Let `S i`, `i ∈ ι`, be
+independent real processes indexed by `ℕ`, with `k = card ι`, and let `g` be monotone. Suppose
+that for each `i` and `y ≥ 0`, the probability that `g n + y ≤ S i n` for some `n` is at most
+`exp (-y)`. Then for `0 ≤ t < 1` and every real `x`, the probability that
+`k g(∑ i, n i) + x ≤ ∑ i, S i (n i)` for some indices `n : ι → ℕ` is at most
+`exp (-(t x)) (1 - t)⁻¹ ^ k`. -/
+theorem measure_exists_card_mul_add_le_sum_le_exp_mul_inv_one_sub_pow [Fintype ι]
+    {S : ι → ℕ → Ω → ℝ} (h_indep : iIndepFun (fun i ω n ↦ S i n ω) P)
+    (hSm : ∀ i n, Measurable (S i n)) {g : ℕ → ℝ} (hg : Monotone g)
+    (hS : ∀ i y, 0 ≤ y → P {ω | ∃ n, g n + y ≤ S i n ω} ≤ ENNReal.ofReal (exp (-y)))
+    (ht0 : 0 ≤ t) (ht1 : t < 1) (x : ℝ) :
+    P {ω | ∃ n : ι → ℕ, Fintype.card ι * g (∑ i, n i) + x ≤ ∑ i, S i (n i) ω} ≤
+      ENNReal.ofReal (exp (-(t * x)) * (1 - t)⁻¹ ^ Fintype.card ι) :=
+  measure_exists_card_mul_add_le_sum_le_of h_indep hSm hg hS fun _ hM hMm hMt ↦
+    (measure_le_sum_le_exp_mul_inv_one_sub_pow hM hMm hMt ht0 ht1 x).trans_eq (by rw [card_univ])
 
 end LMLExplore

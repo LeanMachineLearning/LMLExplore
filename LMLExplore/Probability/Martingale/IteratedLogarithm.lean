@@ -56,6 +56,9 @@ the slices gives the same probability. Minimizing the threshold over `c` gives [
   and `LMLExplore.measure_exists_gt_and_add_three_mul_log_le_mul_rateFunction_le`,
   `LMLExplore.measure_exists_lt_and_add_three_mul_log_le_mul_rateFunction_le` with `ζ(2)` for one
   side of the mean.
+* `ProbabilityTheory.iIndepFun.measure_exists_add_three_mul_log_le_mul_rateFunction_le`: the
+  bound of [KK21, Lemma 13] for the means `μ̂_n` of the first `n` of independent variables
+  dominated by `Y`, every variable being selected.
 * `LMLExplore.measure_exists_two_mul_minMulSubLogLog_add_le_mul_rateFunction_le`
   [KK21, Corollary 31]: for every real `x`,
   `P(∃ t, 1 ≤ N t, 2 H_{3/2}((x + log (2 ζ(2))) / 2) + 3 log (1 + log N t) ≤ N t I(μ̂ t)) ≤ e^{-x}`,
@@ -115,6 +118,15 @@ private lemma mul_log_le_mul_log_add_three_mul_log {c κ N : ℝ} (hc : 1 < c) (
   have h0 : 0 ≤ log (1 + log N) := log_nonneg (by linarith)
   push_cast
   rcases le_total (log (log c + log N)) 0 with h | h <;> nlinarith
+
+/-- The constant `C(c) = 2 ζ(2) / log² c = π² / (3 log² c)` of [KK21, Lemma 13] exceeds `1` for
+`c ∈ (1, 3/2]`. -/
+theorem one_lt_pi_sq_div_three_div_log_sq {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) :
+    1 < π ^ 2 / 3 / log c ^ 2 := by
+  have hl0 : 0 < log c := log_pos hc
+  have hl : log c ≤ 1 / 2 := (log_le_sub_one_of_pos (by linarith)).trans (by linarith)
+  rw [one_lt_div (by positivity)]
+  nlinarith [two_le_pi]
 
 variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
   [IsProbabilityMeasure P] {mΩ' : MeasurableSpace Ω'} {Q : Measure Ω'} [IsProbabilityMeasure Q]
@@ -458,5 +470,34 @@ theorem measure_exists_two_mul_minMulSubLogLog_add_le_mul_rateFunction_le
           rateFunction Y Q ((∑ k ∈ range t, w k ω * X k ω) / ∑ k ∈ range t, w k ω)})
     (by positivity) fun _ _ hc hc' ↦
       measure_exists_add_three_mul_log_le_mul_rateFunction_le hX hψ hw hw01 hY hc hc'
+
+/-! ### Independent variables -/
+
+section Indep
+
+variable {Z : ℕ → Ω → ℝ}
+
+/-- **Time-uniform deviations of the means of independent variables with an iterated-logarithm
+correction** [KK21, Lemma 13]. Let `Z 0, Z 1, …` be independent, each dominated on `Set.univ`, in
+moment generating function, by the integrable `Y` (for instance, each with the law of `Y`), with
+rate function `I`, and let `μ̂_n` be the mean of the first `n` of them. For `c ∈ (1, 3/2]` and
+every real `x`, the probability that
+`x + c log (2 ζ(2) / log² c) + 3 log (1 + log n) ≤ n I(μ̂_n)` for some `n ≥ 1` is at most
+`exp (-x / c)`, where `2 ζ(2) = π² / 3`. -/
+theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_add_three_mul_log_le_mul_rateFunction_le
+    (h_indep : iIndepFun Z P) (hZm : ∀ i, Measurable (Z i))
+    (hZ : ∀ i, MGFDominatedOn (Z i) P Y Q Set.univ) (hY : Integrable Y Q) (hc : 1 < c)
+    (hc' : c ≤ 3 / 2) :
+    P {ω | ∃ n : ℕ, 1 ≤ n ∧ ENNReal.ofReal (x + c * log (π ^ 2 / 3 / log c ^ 2) +
+        3 * log (1 + log n)) ≤ n * rateFunction Y Q ((∑ i ∈ range n, Z i ω) / n)} ≤
+      ENNReal.ofReal (exp (-(x / c))) := by
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
+  -- every variable is selected
+  have h := LMLExplore.measure_exists_add_three_mul_log_le_mul_rateFunction_le (ℱ := ℱ)
+    (w := fun _ _ ↦ 1) (x := x) hX (fun n ↦ by simpa only [Set.univ_inter] using hψ n)
+    (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY hc hc'
+  simpa using h
+
+end Indep
 
 end LMLExplore
