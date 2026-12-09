@@ -119,6 +119,15 @@ private lemma mul_log_le_mul_log_add_three_mul_log {c κ N : ℝ} (hc : 1 < c) (
   push_cast
   rcases le_total (log (log c + log N)) 0 with h | h <;> nlinarith
 
+/-- The constant `C(c) = 2 ζ(2) / log² c = π² / (3 log² c)` of [KK21, Lemma 13] exceeds `1` for
+`c ∈ (1, 3/2]`. -/
+theorem one_lt_pi_sq_div_three_div_log_sq {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) :
+    1 < π ^ 2 / 3 / log c ^ 2 := by
+  have hl0 : 0 < log c := log_pos hc
+  have hl : log c ≤ 1 / 2 := (log_le_sub_one_of_pos (by linarith)).trans (by linarith)
+  rw [one_lt_div (by positivity)]
+  nlinarith [two_le_pi]
+
 variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
   [IsProbabilityMeasure P] {mΩ' : MeasurableSpace Ω'} {Q : Measure Ω'} [IsProbabilityMeasure Q]
   {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {Y : Ω' → ℝ} {c κ x : ℝ}
