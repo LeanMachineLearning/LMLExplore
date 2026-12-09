@@ -195,8 +195,9 @@ theorem upperGain_le_of_runReturn_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C
   refine limsup_le_limsup ?_ (isBoundedUnder_ge_runReturn_div hR alg μ).isCoboundedUnder_le
     hlim.isBoundedUnder_le
   filter_upwards [eventually_gt_atTop 0] with N hN
-  rw [div_le_iff₀ (by exact_mod_cast hN), add_mul, div_mul_cancel₀ _ (by positivity), mul_comm]
-  exact h N
+  rw [div_le_iff₀ (by exact_mod_cast hN)]
+  field_simp
+  linarith [h N]
 
 /-- With bounded rewards, if the `N`-step returns of `alg` from `μ` are at least `N * g - c` for
 every `N`, then the lower gain of `alg` from `μ` is at least `g`. -/
@@ -210,8 +211,9 @@ theorem le_lowerGain_of_le_runReturn (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C
   refine liminf_le_liminf ?_ hlim.isBoundedUnder_ge
     (isBoundedUnder_le_runReturn_div hR alg μ).isCoboundedUnder_ge
   filter_upwards [eventually_gt_atTop 0] with N hN
-  rw [le_div_iff₀ (by exact_mod_cast hN), sub_mul, div_mul_cancel₀ _ (by positivity), mul_comm]
-  exact h N
+  rw [le_div_iff₀ (by exact_mod_cast hN)]
+  field_simp
+  linarith [h N]
 
 /-- When the average expected rewards of `alg` from `μ` converge to `g`, the lower gain is `g`. -/
 theorem lowerGain_eq_of_tendsto

@@ -40,6 +40,8 @@ is at most `N * g + 2 * sup |h|`.
   `Learning.MDP.upperGain_le_of_lookahead_le`: if `r (s, a) + ∫ h dP (s, a) ≤ g + h s` for all `s`
   and `a`, the `N`-step return of every algorithm is at most `N * g + 2 * B`, for `|h| ≤ B`, and its
   upper gain is at most `g`.
+* `Learning.MDP.upperGain_le_of_bellman_le`: if `T h ≤ g + h`, the upper gain of every algorithm
+  is at most `g`.
 * `Learning.MDP.optUpperGain_le_of_bellman_le`: if `T h ≤ g + h`, then `g*₊ ≤ g`
   [P, Theorem 8.4.1 (a)].
 * `Learning.MDP.mul_sub_le_runReturn_markov_of_le_bellmanEval`,
@@ -113,14 +115,22 @@ theorem upperGain_le_of_lookahead_le [IsProbabilityMeasure μ] (hR : ∀ p, ∀�
     M.upperGain alg μ ≤ g :=
   upperGain_le_of_runReturn_le hR (runReturn_le_mul_add_of_lookahead_le hR hh hhB hle alg)
 
+/-- With bounded rewards, if a bounded measurable `h` satisfies `T h ≤ g + h`, where `T` is the
+undiscounted optimality operator, then the upper gain of every algorithm from the probability
+measure `μ` is at most `g`. -/
+theorem upperGain_le_of_bellman_le [IsProbabilityMeasure μ] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hh : Measurable h) (hhB : ∀ s, |h s| ≤ B) (hle : ∀ s, M.bellman 1 h s ≤ g + h s)
+    (alg : Algorithm 𝓢 𝓐 ℝ) :
+    M.upperGain alg μ ≤ g :=
+  upperGain_le_of_lookahead_le hR hh hhB (lookahead_le_of_bellman_le hR hhB hle) alg
+
 /-- **Upper bound on the optimal gain** [P, Theorem 8.4.1 (a)]: with bounded rewards, if a bounded
 measurable `h` satisfies `T h ≤ g + h`, where `T` is the undiscounted optimality operator, then
 the optimal upper gain is at most `g` at every state. -/
 theorem optUpperGain_le_of_bellman_le [Nonempty 𝓐] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hh : Measurable h) (hhB : ∀ s, |h s| ≤ B) (hle : ∀ s, M.bellman 1 h s ≤ g + h s) (s : 𝓢) :
     M.optUpperGain s ≤ g :=
-  (optUpperGain_le_iff hR).2 fun alg ↦
-    upperGain_le_of_lookahead_le hR hh hhB (lookahead_le_of_bellman_le hR hhB hle) alg
+  (optUpperGain_le_iff hR).2 fun alg ↦ upperGain_le_of_bellman_le hR hh hhB hle alg
 
 /-! ### Lower bounds on the gains of stationary policies -/
 
@@ -221,8 +231,8 @@ theorem lowerGain_greedy_of_bellman_eq (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤
     M.lowerGain
       (Algorithm.markov fun _ ↦ Kernel.deterministic (M.greedy 1 h) (measurable_greedy hh)) μ =
       g :=
-  le_antisymm ((lowerGain_le_upperGain hR _ μ).trans (upperGain_le_of_lookahead_le hR hh hhB
-      (lookahead_le_of_bellman_le hR hhB fun s ↦ (heq s).le) _))
+  le_antisymm ((lowerGain_le_upperGain hR _ μ).trans
+      (upperGain_le_of_bellman_le hR hh hhB (fun s ↦ (heq s).le) _))
     (le_lowerGain_greedy hR hh hhB fun s ↦ (heq s).ge)
 
 /-- With bounded rewards and finitely many actions, if a bounded measurable `h` solves the
@@ -234,8 +244,7 @@ theorem upperGain_greedy_of_bellman_eq (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤
     M.upperGain
       (Algorithm.markov fun _ ↦ Kernel.deterministic (M.greedy 1 h) (measurable_greedy hh)) μ =
       g :=
-  le_antisymm (upperGain_le_of_lookahead_le hR hh hhB
-      (lookahead_le_of_bellman_le hR hhB fun s ↦ (heq s).le) _)
+  le_antisymm (upperGain_le_of_bellman_le hR hh hhB (fun s ↦ (heq s).le) _)
     ((le_lowerGain_greedy hR hh hhB fun s ↦ (heq s).ge).trans (lowerGain_le_upperGain hR _ μ))
 
 /-- **Average optimality of the greedy policy** [P, Theorem 8.4.4]: with bounded rewards and
@@ -247,8 +256,7 @@ theorem upperGain_le_lowerGain_greedy (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ 
     (hhB : ∀ s, |h s| ≤ B) (heq : ∀ s, M.bellman 1 h s = g + h s) (alg : Algorithm 𝓢 𝓐 ℝ) :
     M.upperGain alg μ ≤ M.lowerGain
       (Algorithm.markov fun _ ↦ Kernel.deterministic (M.greedy 1 h) (measurable_greedy hh)) μ :=
-  (upperGain_le_of_lookahead_le hR hh hhB
-      (lookahead_le_of_bellman_le hR hhB fun s ↦ (heq s).le) alg).trans_eq
+  (upperGain_le_of_bellman_le hR hh hhB (fun s ↦ (heq s).le) alg).trans_eq
     (lowerGain_greedy_of_bellman_eq hR hh hhB heq).symm
 
 end Equation
