@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
+import LMLExplore.EValues.Null.Basic
 
 /-!
 # The closed convex hull of the laws of a block of observations
@@ -16,9 +17,10 @@ For a set `S` of measures on `𝓧` and a number `n` of observations, the laws `
 independent observations of law `P ∈ S` are set functions on `Fin n → 𝓧`. Their **block hull**
 `ProbabilityTheory.blockHull S n` is the closure of their convex hull among the set functions
 `Set (Fin n → 𝓧) → ℝ≥0∞`, for the product topology, that is, for the convergence on every set
-[Ram26, Section 3.1]. It is compact, as a closed subset of a product of copies of `[0, ∞]`. For a
-set of probability measures, its members are finitely additive probability measures on the
-measurable sets, in general not countably additive.
+[Ram26, Section 3.1]. It is compact, as a closed subset of a product of copies of `[0, ∞]`. Its
+members vanish on `∅` and are additive on the measurable sets: they are finitely additive measures
+on the measurable sets, in general not countably additive. For a set of probability measures, they
+have mass one.
 
 Every closed convex set of set functions that contains the laws `P ^ n`, `P ∈ S`, contains the block
 hull. In particular the members of the block hull obey every bound
@@ -45,13 +47,17 @@ identity of `EValues/PowerOne/FixedBlock.lean`.
   `ProbabilityTheory.le_sum_apply_of_mem_blockHull`, `ProbabilityTheory.apply_le_of_mem_blockHull`,
   `ProbabilityTheory.le_apply_of_mem_blockHull`: bounds on values and on finite sums of values pass
   from the laws `P ^ n` to the block hull.
+* `ProbabilityTheory.apply_empty_of_mem_blockHull`,
+  `ProbabilityTheory.apply_union_of_mem_blockHull`: the members of the block hull vanish on `∅` and
+  are additive on the measurable sets.
 * `ProbabilityTheory.apply_le_one_of_mem_blockHull`,
   `ProbabilityTheory.apply_ne_top_of_mem_blockHull`,
-  `ProbabilityTheory.apply_univ_of_mem_blockHull`: for a set of probability measures, the members
-  of the block hull have values at most one, finite values and mass one.
-* `ProbabilityTheory.closure_convexHull_subset_image_blockHull`: for a set of probability measures,
-  on finitely many sets, the closed convex hull of the real values of the laws `P ^ n` consists of
-  real values of members of the block hull.
+  `ProbabilityTheory.apply_univ_of_mem_blockHull`: for a set of measures of mass at most one, the
+  members of the block hull have values at most one, hence finite, and for a set of probability
+  measures, they have mass one.
+* `ProbabilityTheory.closure_convexHull_subset_image_blockHull`: for a set of measures of mass at
+  most one, on finitely many sets, the closed convex hull of the real values of the laws `P ^ n`
+  consists of real values of members of the block hull.
 
 ## Implementation notes
 
@@ -161,26 +167,42 @@ theorem le_apply_of_mem_blockHull (s : Set (Fin n → 𝓧)) {c : ℝ≥0∞}
   simpa using le_sum_apply_of_mem_blockHull (Finset.univ : Finset Unit) (fun _ ↦ s)
     (by simpa using h) hμ
 
-/-- For a set of probability measures, the members of the block hull have values at most one. -/
-theorem apply_le_one_of_mem_blockHull (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hμ : μ ∈ blockHull S n) (s : Set (Fin n → 𝓧)) : μ s ≤ 1 :=
-  apply_le_of_mem_blockHull s (fun P hP ↦ by have := hS P hP; exact prob_le_one) hμ
+/-- The members of the block hull vanish on the empty set. -/
+theorem apply_empty_of_mem_blockHull (hμ : μ ∈ blockHull S n) : μ ∅ = 0 :=
+  nonpos_iff_eq_zero.1 (apply_le_of_mem_blockHull ∅ (fun _ _ ↦ measure_empty.le) hμ)
 
-/-- For a set of probability measures, the members of the block hull have finite values. -/
-theorem apply_ne_top_of_mem_blockHull (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hμ : μ ∈ blockHull S n) (s : Set (Fin n → 𝓧)) : μ s ≠ ∞ :=
+/-- The members of the block hull are additive on the measurable sets:
+`μ (s ∪ t) = μ s + μ t` for disjoint `s` and `t`, with `t` measurable. -/
+theorem apply_union_of_mem_blockHull (hμ : μ ∈ blockHull S n) {s t : Set (Fin n → 𝓧)}
+    (ht : MeasurableSet t) (hst : Disjoint s t) : μ (s ∪ t) = μ s + μ t := by
+  refine blockHull_subset_of_isClosed (C := {f | f (s ∪ t) = f s + f t}) ?_
+    (isClosed_eq (by fun_prop) (by fun_prop)) (fun _ _ ↦ measure_union hst ht) hμ
+  -- the condition is the equalizer of two `ℝ≥0∞`-linear maps
+  let π := LinearMap.proj (R := ℝ≥0∞) (φ := fun _ : Set (Fin n → 𝓧) ↦ ℝ≥0∞)
+  exact (LinearMap.eqLocus (π (s ∪ t)) (π s + π t)).convex
+
+/-- For a set of measures of mass at most one, the members of the block hull have values at most
+one. -/
+theorem apply_le_one_of_mem_blockHull (hS : ∀ P ∈ S, P univ ≤ 1) (hμ : μ ∈ blockHull S n)
+    (s : Set (Fin n → 𝓧)) : μ s ≤ 1 :=
+  apply_le_of_mem_blockHull s (fun _ hP ↦ (measure_mono (subset_univ s)).trans
+    (measure_univ_le_one_of_mem_sampleNull hS n _ (pi_mem_sampleNull hP))) hμ
+
+/-- For a set of measures of mass at most one, the members of the block hull have finite values. -/
+theorem apply_ne_top_of_mem_blockHull (hS : ∀ P ∈ S, P univ ≤ 1) (hμ : μ ∈ blockHull S n)
+    (s : Set (Fin n → 𝓧)) : μ s ≠ ∞ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top (apply_le_one_of_mem_blockHull hS hμ s)
 
 /-- For a set of probability measures, the members of the block hull have mass one. -/
 theorem apply_univ_of_mem_blockHull (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hμ : μ ∈ blockHull S n) : μ univ = 1 :=
-  le_antisymm (apply_le_one_of_mem_blockHull hS hμ univ)
+  le_antisymm (apply_le_one_of_mem_blockHull (fun P hP ↦ (hS P hP).measure_univ.le) hμ univ)
     (le_apply_of_mem_blockHull univ (fun P hP ↦ by have := hS P hP; simp) hμ)
 
-/-- **Real values on finitely many sets.** For a set `S` of probability measures and sets `A i`,
-the closed convex hull of the real values `i ↦ (P ^ n (A i)).toReal`, `P ∈ S`, consists of the real
-values `i ↦ (μ (A i)).toReal` of members `μ` of the block hull of `S`. -/
-theorem closure_convexHull_subset_image_blockHull (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+/-- **Real values on finitely many sets.** For a set `S` of measures of mass at most one and sets
+`A i`, the closed convex hull of the real values `i ↦ (P ^ n (A i)).toReal`, `P ∈ S`, consists of
+the real values `i ↦ (μ (A i)).toReal` of members `μ` of the block hull of `S`. -/
+theorem closure_convexHull_subset_image_blockHull (hS : ∀ P ∈ S, P univ ≤ 1)
     {ι : Type*} (A : ι → Set (Fin n → 𝓧)) :
     closure (convexHull ℝ ((fun P i ↦ (Measure.pi (fun _ : Fin n ↦ P) (A i)).toReal) '' S)) ⊆
       (fun μ i ↦ (μ (A i)).toReal) '' blockHull S n := by

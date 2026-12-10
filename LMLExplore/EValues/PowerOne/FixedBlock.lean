@@ -280,15 +280,17 @@ private lemma exists_mem_blockHull_forall_apply_le_add (hS₁ : ∀ P ∈ S₁, 
   -- Step 1: a saddle point of Sion's minimax theorem on the real values on the sets `A i`
   obtain ⟨z, hz, l, hl, hsad⟩ := exists_mem_closure_convexHull_le_sum hS₁ h𝒜 hS₁_ne h𝒜_ne A
   -- Step 2: lift it to the block hulls
-  obtain ⟨μ, hμ, hμz⟩ := closure_convexHull_subset_image_blockHull hS₁ A hz.1
-  obtain ⟨ν, hν, hνz⟩ := closure_convexHull_subset_image_blockHull h𝒜 A hz.2
+  have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
+  have h𝒜' : ∀ Q ∈ 𝒜, Q univ ≤ 1 := fun Q hQ ↦ (h𝒜 Q hQ).measure_univ.le
+  obtain ⟨μ, hμ, hμz⟩ := closure_convexHull_subset_image_blockHull hS₁' A hz.1
+  obtain ⟨ν, hν, hνz⟩ := closure_convexHull_subset_image_blockHull h𝒜' A hz.2
   refine ⟨μ, hμ, ν, hν, fun i ↦ ?_⟩
   -- Step 3: the difference on `A i` is at most the gap of the test `∑ j, l j 𝟙_{A j}`
   have hd := ofReal_le_iSup_of_le_sum hS₁ h𝒜 hS₁_ne hA hl fun P hP Q hQ ↦ hsad P hP Q hQ i
   have hνi : (ν (A i)).toReal = z.2 i := congrFun hνz i
   have hμi : (μ (A i)).toReal = z.1 i := congrFun hμz i
-  rw [← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull h𝒜 hν _),
-    ← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull hS₁ hμ _), hνi, hμi]
+  rw [← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull h𝒜' hν _),
+    ← ENNReal.ofReal_toReal (apply_ne_top_of_mem_blockHull hS₁' hμ _), hνi, hμi]
   calc ENNReal.ofReal (z.2 i) = ENNReal.ofReal (z.1 i + (z.2 i - z.1 i)) := by
         congr 1
         ring
