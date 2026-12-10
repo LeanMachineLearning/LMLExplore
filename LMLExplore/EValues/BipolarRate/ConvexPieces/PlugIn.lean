@@ -12,6 +12,7 @@ public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Probability.Process.HittingTime
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.ConvexPieces.Basic
+import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
@@ -54,8 +55,8 @@ tend to `ψ` almost surely under the i.i.d. law of `prodBernoulli ψ`. Then almo
 union of the pieces, and the first time `τ α` that `M` reaches `α⁻¹` has
 `τ α / log (1/α) → 1 / KL_inf` as `α → 0`, with `1 / 0 = ∞`. The upper bound
 `limsup (1/n) log (M n) ≤ KL_inf` holds for every e-process for the i.i.d. null, at the bipolar
-rate (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`), which is `KL_inf` for a
-union of convex pieces (`ProbabilityTheory.bipolarRate_prodBernoulli_iUnion_eq_klInf`). For the
+rate (`ProbabilityTheory.IsEProcess.ae_limsup_log_div_le_bipolarRate`), which is `KL_inf` on the
+finite alphabet of the coins (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`). For the
 lower bound, the logarithm of the plug-in likelihood ratio against the piece `j` is the sum of
 three terms:
 * the oracle term `∑ k < n, log (P_ψ {X k} / P_{lam j ψ} {X k})`, which grows like
@@ -535,8 +536,7 @@ theorem ae_tendsto_log_minPlugInLikelihoodRatio_div [Finite κ] {C : κ → Set 
   have hup := IsEProcess.ae_limsup_log_div_le_bipolarRate (prodBernoulli ψ) hS
     ((isEProcess_minPlugInLikelihoodRatio hC hC01 hlam01 hlam hmin hψhat hψhat01).anti_set
       iidNull_prodBernoulli_iUnion_subset)
-  rw [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ (fun j ↦ hlam01 j ψ hψ)
-    (fun j ↦ hlam j ψ hψ) fun j ↦ hmin j ψ hψ] at hup
+  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hup
   -- the lower bound
   have hlow : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ),
       K ≤ liminf (fun n : ℕ ↦ ENNReal.log (minPlugInLikelihoodRatio ψhat lam n ω) / (n : EReal))
@@ -645,8 +645,7 @@ theorem ae_tendsto_hittingAfter_minPlugInLikelihoodRatio_div_log [Finite κ]
       hmin hψhat hψhat01 α).anti_set iidNull_prodBernoulli_iUnion_subset)
     (fun ω α _ α' _ hαα' ↦ hittingAfter_anti _ _
       (Ici_subset_Ici.2 (ENNReal.inv_le_inv.2 hαα')) ω)
-  rw [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ (fun j ↦ hlam01 j ψ hψ)
-    (fun j ↦ hlam j ψ hψ) fun j ↦ hmin j ψ hψ] at hlow
+  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hlow
   filter_upwards [ae_tendsto_log_minPlugInLikelihoodRatio_div hC hC01 hlam01 hlam hmin hψhat
     hψhat01 hψ hcons, hlow] with ω h1 h2
   exact tendsto_of_le_liminf_of_limsup_le h2
