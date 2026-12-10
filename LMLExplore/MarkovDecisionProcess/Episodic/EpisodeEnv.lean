@@ -9,6 +9,7 @@ public import LMLExplore.MarkovDecisionProcess.Episodic.Policy
 public import LeanMachineLearning.SequentialLearning.IdentificationAlg
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.Measure.Prod
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
@@ -286,8 +287,8 @@ variable {M H μ π}
 states of an episode of horizon `H`. -/
 @[simp]
 lemma map_init_statesLaw : (M.statesLaw (H + 1) μ π).map Fin.init = M.statesLaw H μ π := by
-  rw [statesLaw, statesLaw, Measure.map_map (g := Fin.init)
-    (Measurable.of_eval fun _ ↦ measurable_pi_apply _) (measurable_episodeStates _)]
+  rw [statesLaw, statesLaw, Measure.map_map (g := Fin.init) measurable_finInit
+    (measurable_episodeStates _)]
   -- the state of the step `i.castSucc` is that of the step `i`, since `(i.castSucc : ℕ) = i`
   rfl
 
@@ -395,8 +396,6 @@ theorem klDiv_statesLaw_eq_sum [MeasurableSpace.CountablyGenerated 𝓢]
     -- an episode of horizon `0` is its initial state, of law `μ` under both MDPs
     rw [statesLaw_zero, statesLaw_zero, klDiv_self, Finset.univ_eq_empty, Finset.sum_empty]
   | succ H ih =>
-    have hinit : Measurable (Fin.init : (Fin (H + 1 + 1) → 𝓢) → Fin (H + 1) → 𝓢) :=
-      Measurable.of_eval fun _ ↦ measurable_pi_apply _
     have hm (κ η : Kernel 𝓢 𝓢) [IsFiniteKernel κ] [IsFiniteKernel η] (i : Fin (H + 1)) :
         Measurable fun τ : Fin (H + 1) → 𝓢 ↦ klDiv (κ (τ i)) (η (τ i)) :=
       (Kernel.measurable_klDiv κ η).comp (measurable_pi_apply i)
@@ -410,9 +409,9 @@ theorem klDiv_statesLaw_eq_sum [MeasurableSpace.CountablyGenerated 𝓢]
     simp only [Kernel.comap_apply]
     congr 1
     · refine Finset.sum_congr rfl fun h _ ↦ ?_
-      rw [lintegral_map (hm _ _ _) hinit]
+      rw [lintegral_map (hm _ _ _) measurable_finInit]
       simp [Fin.init_def]
-    · rw [lintegral_map (hm _ _ _) hinit]
+    · rw [lintegral_map (hm _ _ _) measurable_finInit]
       simp [Fin.init_def]
 
 /-- **The expected return of an episode** is the value `∫ V^π_0 dμ` of the Markov policy `π`,
