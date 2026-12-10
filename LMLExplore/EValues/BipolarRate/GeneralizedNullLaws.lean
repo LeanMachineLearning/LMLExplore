@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.Null.GeneralizedNullLaws
 import LMLExplore.EValues.BipolarRate.Partition
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Pi
 
 /-!

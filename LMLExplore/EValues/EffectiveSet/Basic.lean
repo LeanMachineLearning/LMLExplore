@@ -11,6 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 
 /-!
 # The effective null
@@ -227,12 +228,6 @@ member of the effective null of `S`. -/
 theorem absolutelyContinuous_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S)
     (hS : ∀ P ∈ S, P ≪ ν) : μ ≪ ν :=
   (absolutelyContinuousSet_of_mem_effectiveSet hμ).absolutelyContinuous hS
-
-/-- The truncation `min X c` of an e-variable `X` for `S` at any level `c` is an e-variable for
-`S`. -/
-theorem IsEVar.min_const {X : Ω → ℝ≥0∞} (hX : IsEVar X S) (c : ℝ≥0∞) :
-    IsEVar (fun ω ↦ min (X ω) c) S :=
-  hX.mono (hX.measurable.min measurable_const) fun _ ↦ min_le_left _ _
 
 /-- **Bounds on the null hold on the effective null.** If every member of `S` gives an integral
 at most `c` to a measurable function `φ`, so does every member of the effective null of `S`. -/

@@ -235,13 +235,6 @@ theorem isNumeraire_of_smul_withDensity_inv_le [IsFiniteMeasure Q] (hX : IsEVar 
 
 /-! ### Almost surely finite e-variables -/
 
-/-- The finite support of a `Q`-almost surely positive and finite function has full measure under
-`Q`. -/
-theorem measure_fsupport_eq_measure_univ (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞)
-    (hX₀ : ∀ᵐ ω ∂Q, X ω ≠ 0) : Q X.fsupport = Q univ :=
-  measure_congr <| ae_eq_univ.mpr <| mem_ae_iff.mp <| by
-    filter_upwards [hX_top, hX₀] with ω h_top h_zero using ⟨h_top, h_zero⟩
-
 /-- **A null with an almost surely finite numeraire is not empty.** For the empty null, `∞` is an
 e-variable, so a numeraire is almost surely infinite under a nonzero alternative `Q`. -/
 theorem IsNumeraire.nonempty_of_ae_ne_top [NeZero Q] (hX : IsNumeraire X S Q)
