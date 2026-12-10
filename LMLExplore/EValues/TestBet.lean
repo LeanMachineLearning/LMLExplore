@@ -12,6 +12,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
+import Statlib.ForMathlib.MeasureTheory.Measure.Trim
 
 /-!
 # The bet on a test, and the binary relative entropy as a lower bound on the e-power
@@ -56,8 +57,13 @@ least `kl(1 - δ, δ) = kl(δ, 1 - δ)` under `μ`.
   with bounded measurable logarithms whose expected logarithms have supremum at least the
   one-sided binary relative entropy `klBer (max (Q A) p) p` under every probability measure `Q`
   [Ram26, (3.9)].
-* `ProbabilityTheory.klBer_max_le_maxEPower`: under the same hypotheses, `klBer (max (Q A) p) p`
-  is at most the largest e-power of the null under every probability measure `Q`.
+* `ProbabilityTheory.klBer_max_le_of_forall_isEVar_eintegral_log_le`: under the same hypotheses,
+  with `A` measurable for a sub-σ-algebra `m`, `klBer (max (Q A) p) p` is at most every bound on
+  the expected logarithms under a probability measure `Q` of the `m`-measurable e-variables for
+  the null.
+* `ProbabilityTheory.klBer_max_le_maxEPower`: under the hypotheses of
+  `ProbabilityTheory.exists_isEVar_klBer_max_le_iSup_integral`, `klBer (max (Q A) p) p` is at most
+  the largest e-power of the null under every probability measure `Q`.
 
 ## Implementation notes
 
@@ -450,18 +456,43 @@ theorem exists_isEVar_klBer_max_le_iSup_integral (hS : ∀ P ∈ S, P univ ≤ 1
   rw [he.iSup_comp fun b ↦ ((∫ ω, g b ω ∂Q : ℝ) : EReal)]
   exact hsup Q
 
+/-- **The one-sided binary relative entropy of an event on a sub-σ-algebra.** Let `m ≤ mΩ` be a
+sub-σ-algebra and `A` an `m`-measurable event of probability at most `p` under every member of a
+null `S` of measures of mass at most one. If the expected logarithm under a probability measure `Q`
+of every `m`-measurable e-variable for `S` is at most `K`, then `klBer (max (Q A) p) p ≤ K`. -/
+theorem klBer_max_le_of_forall_isEVar_eintegral_log_le {m : MeasurableSpace Ω} (hm : m ≤ mΩ)
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hA : MeasurableSet[m] A) (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p)
+    (Q : Measure[mΩ] Ω) [IsProbabilityMeasure Q] {K : EReal}
+    (hK : ∀ Y, IsEVar Y S → Measurable[m] Y → ∫ᵉ ω, ENNReal.log (Y ω) ∂Q ≤ K) :
+    (klBer (max (Q.real A) p) p : EReal) ≤ K := by
+  -- the binary bets of `A` on `(Ω, m)`, for the null of the restrictions to `m` of the members
+  -- of `S`, under the restriction of `Q` to `m`
+  have hid : Measurable[mΩ, m] id := measurable_id'' hm
+  obtain ⟨g, hgm, hgb, hge, hsup⟩ := exists_isEVar_klBer_max_le_iSup_integral (mΩ := m)
+    (measure_univ_le_one_of_mem_mapNull (φ := id) hS) hA
+    fun _ hν ↦ by
+      obtain ⟨P, hP, rfl⟩ := mem_mapNull.1 hν
+      rw [Measure.map_apply hid hA, preimage_id]
+      exact hSA P hP
+  have h := hsup (Q.trim hm)
+  rw [measureReal_def, trim_measurableSet_eq hm hA, ← measureReal_def] at h
+  refine h.trans (iSup_le fun k ↦ ?_)
+  obtain ⟨C, hC⟩ := hgb k
+  obtain ⟨hgS, hgm'⟩ := (isEVar_mapNull_id_iff hm).1 (hge k)
+  rw [← integral_trim hm (hgm k).stronglyMeasurable,
+    ← eintegral_eq_integral (integrable_of_integrable_trim hm
+      (integrable_of_abs_le (hgm k) hC (Q.trim hm)))]
+  simpa only [ENNReal.log_ofReal_exp] using hK _ hgS hgm'
+
 /-- **The one-sided binary relative entropy of an event is a lower bound on the largest e-power.**
 If a measurable event `A` has probability at most `p` under every member of a null `S` of measures
 of mass at most one, then `klBer (max (Q A) p) p` is at most the largest e-power of `S` under every
 probability measure `Q`. -/
 theorem klBer_max_le_maxEPower (hS : ∀ P ∈ S, P univ ≤ 1) (hA : MeasurableSet A)
     (hSA : ∀ P ∈ S, P A ≤ ENNReal.ofReal p) (Q : Measure Ω) [IsProbabilityMeasure Q] :
-    (klBer (max (Q.real A) p) p : EReal) ≤ maxEPower Q S := by
-  obtain ⟨g, hgm, hgb, hge, hsup⟩ := exists_isEVar_klBer_max_le_iSup_integral hS hA hSA
-  refine (hsup Q).trans (iSup_le fun k ↦ ?_)
-  obtain ⟨C, hC⟩ := hgb k
-  rw [← eintegral_eq_integral (integrable_of_abs_le (hgm k) hC Q)]
-  simpa only [ENNReal.log_ofReal_exp] using (hge k).eintegral_log_le_maxEPower Q
+    (klBer (max (Q.real A) p) p : EReal) ≤ maxEPower Q S :=
+  klBer_max_le_of_forall_isEVar_eintegral_log_le le_rfl hS hA hSA Q
+    fun _ hY _ ↦ hY.eintegral_log_le_maxEPower Q
 
 end EventBets
 
