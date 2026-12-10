@@ -8,12 +8,12 @@ module
 public import LMLExplore.EValues.BipolarRate.AlmostSure
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
-import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.MixtureNumeraire
 import LMLExplore.EValues.EProcess.Closure
+import Mathlib.Analysis.Asymptotics.LinearGrowth
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 
 /-!
@@ -219,33 +219,28 @@ observations: the weights `1 / (n (n + 1))` cost `log (n (n + 1)) = o(n)`. -/
 theorem liminf_log_div_le_liminf_log_timeMixture_div (ω : ℕ → 𝓧) :
     liminf (fun n : ℕ ↦ ENNReal.log (G n (initSeg n ω)) / (n : EReal)) atTop ≤
       liminf (fun n : ℕ ↦ ENNReal.log (timeMixture G n ω) / (n : EReal)) atTop := by
-  -- `n (n + 1) = O(n ^ 2)`, so `log (n (n + 1)) ≤ n δ` eventually, for every `δ > 0`
-  have hO : (fun n : ℕ ↦ (n : ℝ) * (n + 1)) =O[atTop] fun n : ℕ ↦ (n : ℝ) ^ (2 : ℝ) := by
-    refine Asymptotics.IsBigO.of_bound 2 ?_
-    filter_upwards [eventually_ge_atTop 1] with n hn
-    have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    rw [Real.rpow_two, Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
-    nlinarith
-  refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ ?_
-  obtain ⟨c, hac, hc⟩ := EReal.lt_iff_exists_real_btwn.1 ha
-  obtain ⟨b, hab, hbc⟩ := EReal.lt_iff_exists_real_btwn.1 hac
-  rw [EReal.coe_lt_coe_iff] at hbc
-  refine hab.le.trans (le_liminf_of_le (by isBoundedDefault) ?_)
-  filter_upwards [eventually_lt_of_lt_liminf hc (by isBoundedDefault),
-    Real.eventually_log_le_mul_of_isBigO hO (sub_pos.2 hbc), eventually_gt_atTop 0]
-    with n hn hlog hn0
-  rw [EReal.coe_lt_div_natCast_iff hn0] at hn
-  rw [EReal.coe_le_div_natCast_iff hn0]
-  -- `n c < log (G n) ≤ log (M n) + log (n (n + 1)) ≤ log (M n) + (c - b) n`
-  have h := (hn.trans_le (log_le_log_timeMixture_add G hn0.ne' ω)).trans_le
-    (add_le_add le_rfl (EReal.coe_le_coe_iff.2 hlog))
-  generalize ENNReal.log (timeMixture G n ω) = y at h ⊢
-  induction y using EReal.rec with
-  | bot => simp at h
-  | top => exact le_top
-  | coe y =>
-    rw [← EReal.coe_add, EReal.coe_lt_coe_iff] at h
-    exact EReal.coe_le_coe_iff.2 (by nlinarith)
+  -- the weights cost `log (n (n + 1)) = -log (coverWeight n)`, of upper linear growth `0`
+  set c : ℕ → EReal := fun n ↦ ((Real.log ((n : ℝ) * (n + 1)) : ℝ) : EReal)
+  have hc : LinearGrowth.linearGrowthSup c = 0 := by
+    have h : Tendsto (fun n : ℕ ↦ Real.log ((n : ℝ) * (n + 1)) / n) atTop (𝓝 0) := by
+      have hw := tendsto_log_coverWeight_div_atTop.neg
+      rw [neg_zero] at hw
+      refine hw.congr fun n ↦ ?_
+      rw [coverWeight_def, one_div, Real.log_inv]
+      ring
+    -- `LinearGrowth.linearGrowthSup c` is `limsup (c n / n)`
+    refine ((EReal.tendsto_coe.2 h).congr fun n ↦ ?_).limsup_eq
+    rw [EReal.coe_div, EReal.coe_natCast]
+  -- the `liminf (u n / n)` are the lower linear growths `LinearGrowth.linearGrowthInf u`
+  calc LinearGrowth.linearGrowthInf fun n ↦ ENNReal.log (G n (initSeg n ω))
+  _ ≤ LinearGrowth.linearGrowthInf ((fun n ↦ ENNReal.log (timeMixture G n ω)) + c) :=
+      LinearGrowth.linearGrowthInf_eventually_monotone
+        ((eventually_ne_atTop 0).mono fun n hn ↦ log_le_log_timeMixture_add G hn ω)
+  _ ≤ LinearGrowth.linearGrowthInf (fun n ↦ ENNReal.log (timeMixture G n ω)) +
+        LinearGrowth.linearGrowthSup c :=
+      LinearGrowth.linearGrowthInf_add_le' (by simp [hc]) (by simp [hc])
+  _ = LinearGrowth.linearGrowthInf fun n ↦ ENNReal.log (timeMixture G n ω) := by
+      rw [hc, add_zero]
 
 /-- **The time mixture keeps the bipolar rate of its bets.** Let `G n` be e-variables for the
 `n`-sample nulls of a set `S₁` of probability measures such that, almost surely under the i.i.d.

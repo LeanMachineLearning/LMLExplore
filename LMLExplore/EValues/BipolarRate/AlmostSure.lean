@@ -176,19 +176,14 @@ lemma tendsto_log_coverWeight_div_atTop :
 blocks. -/
 private lemma exists_log_inv_coverWeight_le {ε : ℝ} (hε : 0 < ε) :
     ∃ k₀ : ℕ, 1 ≤ k₀ ∧ ∀ k : ℕ, k₀ ≤ k → Real.log ((k : ℝ) * (k + 1)) ≤ ε * k := by
-  obtain ⟨x₀, hx₀⟩ := eventually_atTop.1
-    (Real.isLittleO_log_id_atTop.bound (c := ε / 4) (by positivity))
-  obtain ⟨k₀, hk₀⟩ := exists_nat_ge (max x₀ 1)
-  refine ⟨k₀, by exact_mod_cast (le_max_right _ _).trans hk₀, fun k hk ↦ ?_⟩
-  have hk' : (k₀ : ℝ) ≤ k := by exact_mod_cast hk
-  have hk1 : (1 : ℝ) ≤ k := (le_max_right _ _).trans (hk₀.trans hk')
-  have hb := hx₀ ((k : ℝ) + 1) (by linarith [le_max_left x₀ 1])
-  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Real.log_nonneg (by linarith)), id,
-    abs_of_nonneg (by linarith)] at hb
-  calc Real.log ((k : ℝ) * (k + 1))
-  _ ≤ Real.log (((k : ℝ) + 1) ^ 2) := Real.log_le_log (by positivity) (by nlinarith)
-  _ = 2 * Real.log ((k : ℝ) + 1) := by rw [Real.log_pow]; push_cast; ring
-  _ ≤ ε * k := by nlinarith
+  -- eventually `-ε < log (coverWeight k) / k = -log (k (k + 1)) / k`
+  obtain ⟨k₀, hk₀⟩ := eventually_atTop.1
+    ((tendsto_order.1 tendsto_log_coverWeight_div_atTop).1 (-ε) (neg_lt_zero.2 hε))
+  refine ⟨k₀ + 1, Nat.le_add_left 1 k₀, fun k hk ↦ ?_⟩
+  have h := hk₀ k (Nat.le_of_succ_le hk)
+  rw [lt_div_iff₀ (by exact_mod_cast Nat.zero_lt_of_lt hk), coverWeight_def, one_div,
+    Real.log_inv] at h
+  linarith
 
 variable {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
