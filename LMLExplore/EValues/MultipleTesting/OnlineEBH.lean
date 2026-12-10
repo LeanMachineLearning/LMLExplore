@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.ClosedEBH
 public import LMLExplore.EValues.MultipleTesting.DynamicEClosure
+import LMLExplore.EValues.EProcess.Closure
 
 /-!
 # Online e-BH, e-LOND and stopped e-BH
@@ -354,17 +355,12 @@ variable {M : ι → ℕ → Ω → ℝ≥0∞} {α : ℝ≥0∞}
 e-process for the intersection of their nulls. -/
 theorem isEProcess_meanECollection {S : Finset ι} (hM : ∀ i ∈ S, IsEProcess (M i) ℱ (H i)) :
     IsEProcess (fun t ↦ meanECollection (M · t) S) ℱ (⋂ i ∈ S, H i) := by
-  refine ⟨fun t ↦ ?_, fun τ hτ N hτN ↦ ?_⟩
-  · have h : meanECollection (M · t) S = fun ω ↦ (∑ i ∈ S, M i t ω) / #S :=
-      funext (meanECollection_def _ S)
-    rw [h]
-    exact (Finset.measurable_sum S fun i hi ↦ (hM i hi).adapted t).div_const _
-  · have h : stoppedValue (fun t ↦ meanECollection (M · t) S) τ =
-        meanECollection (fun i ↦ stoppedValue (M i) τ) S := by
-      ext ω
-      simp only [stoppedValue, meanECollection_def]
-    rw [h]
-    exact isEVar_meanECollection fun i hi ↦ (hM i hi).isEVar_stoppedValue_of_le hτ hτN
+  -- the mean is the mixture of the `M i`, `i ∈ S`, with the weights `1 / #S`
+  convert isEProcess_tsum_mul (ι := S) (w := fun _ ↦ (#S : ℝ≥0∞)⁻¹)
+    (fun i ↦ (hM i i.property).anti_set (Set.biInter_subset_of_mem i.property))
+    (by simp [ENNReal.mul_inv_le_one]) using 3 with t ω
+  rw [meanECollection_def, Finset.tsum_subtype S fun i ↦ _ * M i t ω, ← mul_sum,
+    ENNReal.div_eq_inv_mul]
 
 /-- The means of e-processes for the hypotheses, in a common filtration, form a dynamic
 intersection e-process collection. -/
