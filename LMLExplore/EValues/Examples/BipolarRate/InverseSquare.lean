@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Probability.Distributions.Geometric
+import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
 import Mathlib.Analysis.Complex.ExponentialBounds
@@ -97,16 +98,13 @@ theorem exists_klDiv_ne_top_forall_abs_integral_sub_le
     exists_measurable_finite_range_forall_abs_integral_map_sub_le hg hgb hε μ
   refine ⟨μ.map s, inferInstance, fun i ↦ (hsg i).trans_eq (by rw [probReal_univ, mul_one]), ?_⟩
   -- `ν` charges every point, and the image of `μ` is carried by the finite range of `s`
-  refine klDiv_ne_top (Measure.AbsolutelyContinuous.mk fun A _ hA ↦ ?_) ?_
-  · rw [Set.eq_empty_of_forall_notMem fun x hx ↦
-      hν x (measure_mono_null (Set.singleton_subset_iff.2 hx) hA), measure_empty]
-  · refine (integrable_map_measure (measurable_llr _ _).aestronglyMeasurable
-      hs.aemeasurable).2 ?_
-    refine .of_bound ((measurable_llr _ _).comp hs).aestronglyMeasurable
-      (∑ y ∈ hsf.toFinset, |llr (μ.map s) ν y|) (.of_forall fun x ↦ ?_)
-    rw [Function.comp_apply, Real.norm_eq_abs]
-    exact Finset.single_le_sum (f := fun y ↦ |llr (μ.map s) ν y|) (fun _ _ ↦ abs_nonneg _)
-      (hsf.mem_toFinset.2 ⟨x, rfl⟩)
+  refine klDiv_ne_top (Measure.absolutelyContinuous_of_measure_singleton_ne_zero hν) ?_
+  refine (integrable_map_measure (measurable_llr _ _).aestronglyMeasurable hs.aemeasurable).2 ?_
+  refine .of_bound ((measurable_llr _ _).comp hs).aestronglyMeasurable
+    (∑ y ∈ hsf.toFinset, |llr (μ.map s) ν y|) (.of_forall fun x ↦ ?_)
+  rw [Function.comp_apply, Real.norm_eq_abs]
+  exact Finset.single_le_sum (f := fun y ↦ |llr (μ.map s) ν y|) (fun _ _ ↦ abs_nonneg _)
+    (hsf.mem_toFinset.2 ⟨x, rfl⟩)
 
 /-- **Every basic neighbourhood of `Q ^ n` contains a law at finite relative entropy from
 `P ^ n`** when `P` is a σ-finite measure that charges every point [EVR26, Note 15]: for a
