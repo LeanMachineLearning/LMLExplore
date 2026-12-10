@@ -18,10 +18,8 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Analysis.PSeries
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # Offset block bets and their cash-hedged mixture
@@ -524,29 +522,9 @@ lemma le_liminf_eintegral_log_expBlockMixture (B : ℕ → ℝ) (Q : Measure �
     (hint : Integrable (v j) (Measure.pi fun _ : Fin (m j) ↦ Q)) :
     (((∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j : ℝ) : EReal) ≤
       liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (expBlockMixture m v B n ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop := by
-  set μ := ∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)
-  set c := Real.log (blockMixtureWeight B j / (2 * m j))
-  have hsum (n : ℕ) : Integrable (fun ω ↦ ∑ i ∈ Finset.range (n / m j),
-      v j (seqBlock (m j) i ((shift 𝓧)^[n % m j] ω))) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
-    integrable_finsetSum _ fun i _ ↦ integrable_comp_seqBlock_shift_iterate Q hint i _
-  have hcsum (n : ℕ) : Integrable (fun ω ↦ c + ∑ i ∈ Finset.range (n / m j),
-      v j (seqBlock (m j) i ((shift 𝓧)^[n % m j] ω))) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
-    (integrable_const c).add (hsum n)
-  have hval (n : ℕ) : ∫ ω, (c + ∑ i ∈ Finset.range (n / m j),
-      v j (seqBlock (m j) i ((shift 𝓧)^[n % m j] ω))) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
-        c + (n / m j : ℕ) * μ := by
-    rw [integral_add (integrable_const c) (hsum n), integral_const, probReal_univ, one_smul,
-      integral_sum_seqBlock_shift_iterate Q hint]
-  have hlim : Tendsto (fun n : ℕ ↦ (c + (n / m j : ℕ) * μ) / n) atTop (𝓝 (μ / m j)) := by
-    have h := (tendsto_const_div_atTop_nhds_zero_nat c).add
-      ((LMLExplore.tendsto_nat_div_div_atTop (m := m j)).mul_const μ)
-    rw [zero_add, inv_mul_eq_div] at h
-    refine h.congr fun n ↦ ?_
-    rw [add_div, div_mul_eq_mul_div]
-  refine EReal.le_liminf_div_natCast_of_le hlim (.of_forall fun n ↦ ?_)
-  rw [← hval n, ← eintegral_eq_integral (hcsum n)]
-  exact eintegral_mono fun ω ↦ le_log_expBlockMixture B hm n ω
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop :=
+  le_liminf_eintegral_div_of_le_sum_seqBlock Q hint (tendsto_const_div_atTop_nhds_zero_nat _)
+    (.of_forall fun n ↦ ae_of_all _ fun ω ↦ le_log_expBlockMixture B hm n ω)
 
 /-- The real inequality behind the choice `N_j = ⌈2^j B_j^6⌉`: for `0 < k ≤ n`, `B > 0`, `ε > 0`
 and `2^j B⁶ ≤ n`, the Hoeffding bound `exp (-2 (n ε)² / (k (B - (-B))²))` for `k` blocks with values
@@ -731,17 +709,16 @@ section HittingTime
 
 variable {m : ℕ → ℕ} {v : (j : ℕ) → (Fin (m j) → 𝓧) → ℝ} {B : ℕ → ℝ}
 
-/-- **The tests of the mixture stop before the sums over the blocks reach a level.** On every
-sequence of observations, for a bet `j` on `m j ≥ 1` observations with `B j ≥ 0`, and
-`α ∈ (0, 1)`, the first time `n ≥ 1` at which the mixture reaches `1/α` is at most `m j` times the
-first number of blocks of `m j` observations over which the sum of `v j` reaches
-`log (2 m j / (α w_j))`, for the weight `w_j` of the bet `j`. -/
-lemma toENNReal_hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm : m j ≠ 0) {α : ℝ}
-    (hα0 : 0 < α) (hα1 : α < 1) (ω : ℕ → 𝓧) :
-    ENat.toENNReal (hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ω) ≤
-      m j * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω))
-        (Set.Ici (Real.log (2 * m j / (α * blockMixtureWeight B j)))) 0 ω) := by
+/-- **The tests of the mixture stop once the sums over the blocks reach a level.** On every sequence
+of observations, for a bet `j` on `m j ≥ 1` observations with `B j ≥ 0`, and `α ∈ (0, 1)`, if the
+sum of `v j` over the first `k` blocks of `m j` observations reaches `log (2 m j / (α w_j))`, for
+the weight `w_j` of the bet `j`, then the first time `n ≥ 1` at which the mixture reaches `1/α` is
+at most `k m j`. -/
+lemma hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm : m j ≠ 0) {α : ℝ}
+    (hα0 : 0 < α) (hα1 : α < 1) {k : ℕ} {ω : ℕ → 𝓧}
+    (hk : Real.log (2 * m j / (α * blockMixtureWeight B j)) ≤
+      ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) :
+    hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ω ≤ (k * m j : ℕ) := by
   set w := blockMixtureWeight B j
   set h := Real.log (2 * m j / (α * w))
   have hw0 : 0 < w := blockMixtureWeight_pos B j
@@ -754,12 +731,9 @@ lemma toENNReal_hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm :
     refine Real.log_pos ?_
     rw [one_lt_div (by positivity)]
     nlinarith
-  refine toENNReal_hittingAfter_le_mul_of_forall_mem hm fun k hmem ↦ ?_
-  rw [Set.mem_Ici] at hmem
-  have hk1 : k ≠ 0 := by
-    rintro rfl
-    rw [Finset.range_zero, Finset.sum_empty] at hmem
-    linarith
+  -- the walk starts at `0 < h`, so it reaches `h` after at least one block
+  have hk1 : k ≠ 0 :=
+    Finset.nonempty_range_iff.1 (Finset.nonempty_of_sum_ne_zero (hh.trans_le hk).ne')
   refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
   rw [Set.mem_Ici]
   refine le_trans ?_ (ofReal_le_expBlockMixture B j (k * m j) ω)
@@ -785,26 +759,12 @@ lemma lintegral_hittingAfter_expBlockMixture_le (Q : Measure 𝓧) [IsProbabilit
         ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
       ENNReal.ofReal (m j / (∫ x, v j x ∂Measure.pi fun _ : Fin (m j) ↦ Q) *
         (Real.log (2 * m j / (α * blockMixtureWeight B j)) + max 0 (⨆ x, v j x))) := by
-  set μ := ∫ x, v j x ∂Measure.pi fun _ : Fin (m j) ↦ Q
-  set h := Real.log (2 * m j / (α * blockMixtureWeight B j))
-  set C := max 0 (⨆ x, v j x)
-  have hvC (x : Fin (m j) → 𝓧) : v j x ≤ C := (le_ciSup hbdd x).trans (le_max_right _ _)
-  have hwald := lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q) hvm hvC hpos (fun _ ↦ le_rfl) h
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹)
-        1 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  _ ≤ ∫⁻ ω, m j * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) (Set.Ici h) 0 ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-      lintegral_mono (toENNReal_hittingAfter_expBlockMixture_le hB hm hα0 hα1)
-  _ = m j * ∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) (Set.Ici h) 0 ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-      lintegral_const_mul' _ _ (ENNReal.natCast_ne_top _)
-  _ ≤ m j * ENNReal.ofReal ((h + C) / μ) := by gcongr
-  _ = ENNReal.ofReal (m j / μ * (h + C)) := by
-      rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity)]
-      congr 1
-      field_simp
+  have hvC (x : Fin (m j) → 𝓧) : v j x ≤ max 0 (⨆ x, v j x) :=
+    (le_ciSup hbdd x).trans (le_max_right _ _)
+  refine (lintegral_toENNReal_le_of_le_sum_seqBlock (fun _ ↦ Q) hm hvm hvC hpos (fun _ ↦ le_rfl)
+    fun k ω hk ↦ hittingAfter_expBlockMixture_le hB hm hα0 hα1 hk).trans_eq ?_
+  congr 1
+  ring
 
 end HittingTime
 

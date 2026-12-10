@@ -14,7 +14,6 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EVariable
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
@@ -274,35 +273,27 @@ theorem tsum_measure_familyBet_lt_two_ne_top (Q : Measure 𝓧) [IsProbabilityMe
 
 /-! ### The expected time at which the time mixture reaches a level -/
 
-/-- **The pathwise bound on the time at which the time mixture reaches a level.** Let `g i` be a
-member of the family on `len i ≥ 1` observations, `δ > 0`, `v` a function of `len i` observations
-with `v ≤ g i - δ`, and `L ≥ 0` with `log (1/α) ≤ L`. The first time at which the time mixture of
-the bets of the family reaches `α⁻¹` is at most `len i` times the first time at which the sum of
-the values of `v` over the blocks of `len i` observations reaches `L + A`, for the constant
-`A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`. -/
-private theorem toENNReal_hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
+/-- **The time mixture reaches `α⁻¹` once the walk of the values of `v` reaches `L + A`.** Let
+`g i` be a member of the family on `len i ≥ 1` observations, `δ > 0`, `v` a function of `len i`
+observations with `v ≤ g i - δ`, and `L ≥ 0` with `log (1/α) ≤ L`. If the sum of the values of `v`
+over the first `k` blocks of `len i` observations reaches `L + A`, for the constant
+`A = (i + 1) log 2 + 2 log (len i) + 2 δ + 2 log (2 / δ)`, then the time mixture of the bets of the
+family reaches `α⁻¹` by the time `k len i`. -/
+private theorem hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ}
     (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ} (hv : ∀ x, v x ≤ g i x - δ) {α : ℝ≥0∞} {L : ℝ}
-    (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) (ω : ℕ → 𝓧) :
-    ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω) ≤
-      len i * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-        (Set.Ici (L + ((i + 1) * Real.log 2 +
-          (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))))) 0 ω) := by
+    (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) {k : ℕ} {ω : ℕ → 𝓧}
+    (hk : L + ((i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))) ≤
+      ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω)) :
+    hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω ≤ (k * len i : ℕ) := by
   set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
     have h1 : 0 < ((i : ℝ) + 1) * Real.log 2 := by positivity
     have h2 : 0 ≤ Real.log (len i) := Real.log_nonneg (by exact_mod_cast hlen)
     linarith [Real.add_two_le_two_mul_add_two_mul_log_two_div hδ]
-  refine toENNReal_hittingAfter_le_mul_of_forall_mem (Nat.one_le_iff_ne_zero.1 hlen)
-    fun k hmem ↦ ?_
-  rw [Set.mem_Ici] at hmem
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
-  have hk1 : 1 ≤ k := by
-    rcases Nat.eq_zero_or_pos k with rfl | hk0
-    · rw [Finset.range_zero, Finset.sum_empty] at hmem
-      linarith
-    · exact hk0
+  have hk1 : 1 ≤ k := Nat.one_le_iff_ne_zero.2 (Finset.nonempty_range_iff.1
+    (Finset.nonempty_of_sum_ne_zero ((add_pos_of_nonneg_of_pos hL0 hA).trans_le hk).ne'))
   have hsum : L + A + δ * k ≤ ∑ j ∈ Finset.range k, g i (seqBlock (len i) j ω) := by
     have := Finset.sum_le_sum fun j (_ : j ∈ Finset.range k) ↦ hv (seqBlock (len i) j ω)
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
@@ -342,24 +333,15 @@ theorem lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧) [IsPr
   have hLα : ENNReal.log α⁻¹ ≤ L := by
     rw [hL, EReal.coe_ennreal_toReal htop, EReal.coe_toENNReal_eq_max]
     exact le_max_right _ _
+  -- the time mixture reaches `α⁻¹` once the walk of the values of `v` reaches `L + A`
   calc ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  _ ≤ ∫⁻ ω, len i * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-    lintegral_mono (toENNReal_hittingAfter_timeMixture_familyBet_le hlen hδ hvg
-      ENNReal.toReal_nonneg hLα)
-  _ = len i * ∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω))
-        (Set.Ici (L + A)) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top (len i))
-  _ ≤ len i * ENNReal.ofReal ((L + A + C) / a) := by
-    gcongr
-    exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q) hv hvC ha (fun _ ↦ hva) (L + A)
+  _ ≤ ENNReal.ofReal (len i * (L + A + C) / a) :=
+    lintegral_toENNReal_le_of_le_sum_seqBlock (fun _ ↦ Q) (Nat.one_le_iff_ne_zero.1 hlen) hv hvC
+      ha (fun _ ↦ hva) fun k ω hk ↦
+        hittingAfter_timeMixture_familyBet_le hlen hδ hvg ENNReal.toReal_nonneg hLα hk
   _ = ENNReal.ofReal (len i * (A + C) / a + L * (len i / a)) := by
-    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hm0.le]
     congr 1
-    field_simp
     ring
   _ ≤ ENNReal.ofReal (len i * (A + C) / a) +
       (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (len i / a) := by
