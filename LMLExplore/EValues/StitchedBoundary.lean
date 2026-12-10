@@ -48,8 +48,9 @@ epoch; its value `(r_k + ψ t_k v) / t_k` at every `v` of the epoch is at most `
 * `ProbabilityTheory.IsSubPsiProcess.measure_exists_stitching_mul_log_log_le_le` [HRMS21, (10)]: the
   polynomial stitched boundary, with
   `ℓ(v) = s log log (η v / m) + log (l₀ ζ(s) / (α log^s η))`.
-* `ProbabilityTheory.measure_exists_stitching_le_sum_le_of_mem_oneSidedCondSubgaussianNull`: the
-  stitched boundary for the random walks of the one-sided conditionally sub-Gaussian null.
+* `ProbabilityTheory.measure_exists_stitching_le_sum_le_of_mem_condEVarNull`: the stitched
+  boundary for the random walks of the one-sided conditionally sub-Gaussian null, the null of the
+  bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`.
 
 ## Implementation notes
 
@@ -74,7 +75,7 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {ℱ : Filtration ℕ mΩ} {𝒩 : Set (Measure Ω)}
-  {P : Measure Ω} {S V : ℕ → Ω → ℝ} {ψ : ℝ → ℝ} {Λ : Set ℝ}
+  {P : Measure Ω} {S V X : ℕ → Ω → ℝ} {ψ : ℝ → ℝ} {Λ : Set ℝ}
 
 /-! ### The stitching function -/
 
@@ -373,25 +374,24 @@ theorem measure_exists_stitching_mul_log_log_le_le {l₀ s : ℝ}
 end IsSubPsiProcess
 
 /-- **The stitched boundary for the one-sided conditionally sub-Gaussian null** [HRMS21,
-Theorem 1, `c = 0`]. Under every member of `oneSidedCondSubgaussianNull`, for `0 < α < 1`,
-`η > 1`, `m > 0`, a weight `h` monotone on `[0, ∞)`, positive at `0`, with `∑ k, 1 / h k ≤ 1`,
-and every level `ℓ` at least `log h (log_η (v / m)) + log (1 / α)` at every `v ≥ m`, the
-probability that the random walk `∑ k < n, ω k` ever crosses `n ↦ 𝒮(max n m)` is at most `α`. -/
-theorem measure_exists_stitching_le_sum_le_of_mem_oneSidedCondSubgaussianNull
-    {P : Measure (ℕ → ℝ)} (hP : P ∈ oneSidedCondSubgaussianNull) (hα : 0 < α) (hα1 : α < 1)
+Theorem 1, `c = 0`]. Let each observation `X k` be `ℱ (k + 1)`-measurable. Under every member of
+the null of the bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for `0 < α < 1`, `η > 1`, `m > 0`, a
+weight `h` monotone on `[0, ∞)`, positive at `0`, with `∑ k, 1 / h k ≤ 1`, and every level `ℓ` at
+least `log h (log_η (v / m)) + log (1 / α)` at every `v ≥ m`, the probability that the random
+walk `∑ k < n, X k` ever crosses `n ↦ 𝒮(max n m)` is at most `α`. -/
+theorem measure_exists_stitching_le_sum_le_of_mem_condEVarNull
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
+    (hP : P ∈ condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) (hα : 0 < α) (hα1 : α < 1)
     (hη : 1 < η) (hm : 0 < m) (hh : MonotoneOn h (Ici 0)) (hh0 : 0 < h 0)
     (hhs : ∑' k : ℕ, ENNReal.ofReal (h k)⁻¹ ≤ 1) {ℓ : ℝ → ℝ}
     (hℓ : ∀ v, m ≤ v → log (h (logb η (v / m))) + log (1 / α) ≤ ℓ v) :
-    P {ω | ∃ n : ℕ, stitching η 0 (ℓ (max (n : ℝ) m)) (max (n : ℝ) m) ≤ ∑ k ∈ range n, ω k} ≤
+    P {ω | ∃ n : ℕ, stitching η 0 (ℓ (max (n : ℝ) m)) (max (n : ℝ) m) ≤ ∑ k ∈ range n, X k ω} ≤
       ENNReal.ofReal α := by
-  have := isProbabilityMeasure_of_mem_oneSidedCondSubgaussianNull hP
-  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0)
-    (ℱ := Filtration.piLT) (X := fun k ω ↦ ω k)
-    fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self
-  rw [← oneSidedCondSubgaussianNull_eq_condEVarNull] at hsub
-  have hsub' : IsSubPsiProcess (fun n ω ↦ ∑ k ∈ range n, ω k) (fun n _ ↦ (n : ℝ))
+  have := isProbabilityMeasure_of_mem_condEVarNull hP
+  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0) hX
+  have hsub' : IsSubPsiProcess (fun n ω ↦ ∑ k ∈ range n, X k ω) (fun n _ ↦ (n : ℝ))
       (fun t ↦ t ^ 2 / (2 * (1 - 0 * t))) {t | 0 ≤ t ∧ 0 * t < 1} (ENNReal.ofReal 1)
-      Filtration.piLT oneSidedCondSubgaussianNull := by
+      ℱ (condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) := by
     simpa using hsub.mono_param (Λ' := {t | 0 ≤ t ∧ 0 * t < 1}) fun t ht ↦ ht.1
   exact hsub'.measure_exists_stitching_le_le hP le_rfl hα hα1 hη hm hh hh0 hhs hℓ
 

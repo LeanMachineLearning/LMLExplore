@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.Null.Polar
-public import LMLExplore.EValues.SubGaussian.SequentialCompleteClass
+public import LMLExplore.EValues.SubGaussian.Null
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Martingale.ExactVille
 public import LMLExplore.Probability.Martingale.Freedman
@@ -48,14 +48,16 @@ Fact 1], the laws with conditionally `c`-sub-Gaussian observations (`ψ t = c t 
 observations in `[a, b]` of conditional mean `m`, centred at `m` (Hoeffding,
 `ψ t = (b - a) ^ 2 t ^ 2 / 8`),
 and with observations in `[0, 1]` of conditional mean at most `q`, for `t ≥ 0`, or at least `q`, for
-`t ≤ 0` (Bernoulli, `ψ t = log (1 - q + q exp t)`). The one-sided conditionally `1`-sub-Gaussian
-null is the case `ψ t = t ^ 2 / 2`, `Λ = [0, ∞)`. Under a fixed finite measure `μ` (the null
-`{μ}`), Freedman's exponential supermartingale makes the partial sums of supermartingale
-differences, square integrable and bounded above by some `b > 0`, sub-Poisson,
-`ψ t = (exp (t b) - 1 - t b) / b ^ 2`, with the sum of the conditional second moments as intrinsic
-time. For the composite null of the laws whose conditional second moments are below a predictable
-bound `v`, the partial sums are sub-Poisson with the intrinsic time `∑ k < n, v k`, which does not
-depend on the law.
+`t ≤ 0` (Bernoulli, `ψ t = log (1 - q + q exp t)`). The one-sided conditionally `σ2`-sub-Gaussian
+null is the case `ψ t = σ2 t ^ 2 / 2`, `Λ = [0, ∞)`: for measurable observations, it is the
+sequential null of the one-sided `σ2`-sub-Gaussian null, the set of probability measures under which
+every observation has a conditional distribution given the past in that null almost surely. Under a
+fixed finite measure `μ` (the null `{μ}`), Freedman's exponential supermartingale makes the partial
+sums of supermartingale differences, square integrable and bounded above by some `b > 0`,
+sub-Poisson, `ψ t = (exp (t b) - 1 - t b) / b ^ 2`, with the sum of the conditional second moments
+as intrinsic time. For the composite null of the laws whose conditional second moments are below a
+predictable bound `v`, the partial sums are sub-Poisson with the intrinsic time `∑ k < n, v k`,
+which does not depend on the law.
 
 Ville's inequality applied to the supermartingales `L` gives the bounds of [HRMS20, Theorem 1(a)],
 conditionally on `ℱ 0`: for a nonnegative intrinsic time, the probability that `S` ever crosses
@@ -75,6 +77,8 @@ line `a + b n`.
 
 ## Main statements
 
+* `ProbabilityTheory.mem_condEVarNull_subPsiBets_iff`: membership in the null of the sub-ψ bets,
+  in the set-integral form.
 * `ProbabilityTheory.isTestSupermartingale_exp_sum_condEVarNull`: the exponential process
   `exp (t ∑ k < n, X k - n ψ t)` is a test supermartingale for the null of the sub-ψ bets.
 * `ProbabilityTheory.mem_condEVarNull_subPsiBets_of_hasCondMGFBound`: a law with conditional
@@ -91,10 +95,11 @@ line `a + b n`.
 * `ProbabilityTheory.isTestSupermartingale_exp_mul_sum_sub_sum_condEVarNull`: the exponential
   process `exp (t ∑ k < n, w k X k - ∑ k < n, ψ (t w k))` with predictable weights is a test
   supermartingale for that null.
-* `ProbabilityTheory.oneSidedCondSubgaussianNull_eq_condEVarNull`: the one-sided conditionally
-  `1`-sub-Gaussian null is the null of the sub-Gaussian bets.
 * `ProbabilityTheory.oneSidedSubgaussianNull_eq_polarNull_inter`: the one-sided `σ2`-sub-Gaussian
   null is the set of probability measures under which every sub-Gaussian bet has mean at most `1`.
+* `ProbabilityTheory.sequentialNull_oneSidedSubgaussianNull_eq_condEVarNull`: for measurable
+  observations, the sequential null of the one-sided `σ2`-sub-Gaussian null is the null of the
+  sub-Gaussian bets.
 * `ProbabilityTheory.isSubPsiProcess_sum_condEVarNull`,
   `ProbabilityTheory.isSubPsiProcess_sum_sum_condExp_sq`: the partial sums are sub-ψ for the null
   of the sub-ψ bets, and sub-Poisson with Freedman's intrinsic time.
@@ -113,8 +118,9 @@ line `a + b n`.
 * `ProbabilityTheory.IsSubPsiProcess.measure_inter_exists_add_mul_le_le`,
   `ProbabilityTheory.IsSubPsiProcess.measure_exists_add_mul_le_le`: **the line-crossing
   inequality** [HRMS20, Theorem 1(a)], `P(∃ n, a + b V n ≤ S n) ≤ l₀ exp (-a D b)`.
-* `ProbabilityTheory.measure_exists_add_mul_le_sum_le_of_mem_oneSidedCondSubgaussianNull`: the
-  line-crossing inequality `exp (-2 a b)` for the one-sided conditionally sub-Gaussian null.
+* `ProbabilityTheory.measure_exists_add_mul_le_sum_le_of_mem_condEVarNull`: the line-crossing
+  inequality `exp (-2 a b)` for the null of the bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`, the one-sided
+  conditionally `1`-sub-Gaussian null.
 
 ## Implementation notes
 
@@ -164,6 +170,21 @@ theorem exp_mem_subPsiBets (ht : t ∈ Λ) :
 @[gcongr]
 theorem subPsiBets_mono (h : Λ ⊆ Λ') : subPsiBets ψ Λ ⊆ subPsiBets ψ Λ' :=
   image_mono h
+
+/-- **Membership in the null of the sub-ψ bets.** For measurable observations, a measure belongs to
+the null of the sub-ψ bets exactly when it is a probability measure under which, for every round
+`k`, every `t ∈ Λ` and every `ℱ k`-measurable set `s`,
+`∫⁻ ω in s, exp (t X k ω - ψ t) ∂P ≤ P s`. -/
+theorem mem_condEVarNull_subPsiBets_iff (hX : ∀ k, Measurable (X k)) :
+    P ∈ condEVarNull (subPsiBets ψ Λ) X ℱ ↔ IsProbabilityMeasure P ∧ ∀ k, ∀ t ∈ Λ, ∀ s,
+      MeasurableSet[ℱ k] s → ∫⁻ ω in s, ENNReal.ofReal (exp (t * X k ω - ψ t)) ∂P ≤ P s := by
+  rw [mem_condEVarNull_iff]
+  refine and_congr_right fun _ ↦ ⟨fun h k t ht ↦ ?_, fun h k e he ↦ ?_⟩
+  · exact (h k _ (exp_mem_subPsiBets ht)).setLIntegral_le P (mem_singleton P)
+  · obtain ⟨t, ht, rfl⟩ := he
+    refine ⟨(((hX k).const_mul t).sub_const _).exp.ennreal_ofReal, ?_⟩
+    rintro _ rfl
+    exact h k t ht
 
 /-- **The exponential supermartingale of the sub-ψ null** [HRMS20, §2.1]. If each observation
 `X k` is `ℱ (k + 1)`-measurable, then for every `t ∈ Λ` the process
@@ -352,19 +373,6 @@ theorem isTestSupermartingale_exp_mul_sum_sub_sum_condEVarNull (hψ : UpperSemic
   · have := isProbabilityMeasure_of_mem_condEVarNull hP
     simp
 
-/-- **The one-sided conditionally sub-Gaussian null is a null of conditional bets**: it is the
-null of the sub-Gaussian bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for the coordinates of
-`ℕ → ℝ` and the filtration `Filtration.piLT` of the strict past. -/
-theorem oneSidedCondSubgaussianNull_eq_condEVarNull :
-    oneSidedCondSubgaussianNull =
-      condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) (fun k ω ↦ ω k) Filtration.piLT := by
-  ext P
-  rw [mem_oneSidedCondSubgaussianNull_iff, mem_condEVarNull_iff]
-  refine and_congr_right fun _ ↦ ⟨fun h k e he ↦ ?_, fun h k l hl s hs ↦ ?_⟩
-  · obtain ⟨l, hl, rfl⟩ := he
-    exact ⟨by fun_prop, fun Q hQ s hs ↦ (mem_singleton_iff.1 hQ) ▸ h k l hl s hs⟩
-  · exact (h k _ (exp_mem_subPsiBets (mem_Ici.2 hl))).setLIntegral_le P (mem_singleton P) s hs
-
 /-- **The one-sided sub-Gaussian null is a sub-ψ null**: it is the set of probability measures
 under which every sub-Gaussian bet `x ↦ exp (t x - σ2 t ^ 2 / 2)`, `t ≥ 0`, has mean at most `1`. -/
 theorem oneSidedSubgaussianNull_eq_polarNull_inter (σ2 : ℝ≥0) :
@@ -375,6 +383,47 @@ theorem oneSidedSubgaussianNull_eq_polarNull_inter (σ2 : ℝ≥0) :
   refine ⟨fun h ↦ ⟨fun e he ↦ ?_, h.1⟩, fun h ↦ ⟨h.2, fun l hl ↦ h.1 _ (exp_mem_subPsiBets hl)⟩⟩
   obtain ⟨l, hl, rfl⟩ := he
   exact h.2 l hl
+
+/-- **The sequential null of the one-sided sub-Gaussian null is a null of conditional bets.** For
+measurable real observations, the probability measures under which, at every round, the observation
+has a conditional distribution given the past that lies in the one-sided `σ2`-sub-Gaussian null
+almost surely are exactly the members of the null of the sub-Gaussian bets
+`x ↦ exp (t x - σ2 t ^ 2 / 2)`, `t ≥ 0`. -/
+theorem sequentialNull_oneSidedSubgaussianNull_eq_condEVarNull (σ2 : ℝ≥0)
+    (hX : ∀ k, Measurable (X k)) :
+    sequentialNull (fun _ _ ↦ oneSidedSubgaussianNull σ2) X ℱ =
+      condEVarNull (subPsiBets (fun t ↦ σ2 * t ^ 2 / 2) (Ici 0)) X ℱ := by
+  have hg (t : ℝ) : Measurable fun x : ℝ ↦ ENNReal.ofReal (exp (t * x - σ2 * t ^ 2 / 2)) := by
+    fun_prop
+  refine Subset.antisymm (sequentialNull_subset_condEVarNull hX fun e he _ _ ↦ ?_) fun P hP ↦ ?_
+  · -- every sub-Gaussian bet is an e-variable for the one-sided sub-Gaussian null
+    obtain ⟨t, ht, rfl⟩ := he
+    exact (isEVar_polarNull (hg t) (exp_mem_subPsiBets ht)).anti_set
+      ((oneSidedSubgaussianNull_eq_polarNull_inter σ2).trans_subset inter_subset_left)
+  have := isProbabilityMeasure_of_mem_condEVarNull hP
+  refine mem_sequentialNull_iff.2 ⟨this, fun k ↦ ?_⟩
+  -- a conditional distribution of `X k` given `ℱ k`; the bound holds almost surely at each
+  -- nonnegative rational, and at every `t ≥ 0` by Fatou's lemma
+  obtain ⟨κ, _, hκ⟩ := exists_isMarkovKernel_hasCondDistrib_id P (ℱ.le k) (hX k).aemeasurable
+  refine ⟨κ, hκ, ?_⟩
+  have hm := ℱ.le k
+  have hae (t : ℝ) (ht : 0 ≤ t) :
+      ∀ᵐ ω ∂P, ∫⁻ x, ENNReal.ofReal (exp (t * x - σ2 * t ^ 2 / 2)) ∂(κ ω) ≤ 1 := by
+    refine ae_le_of_ae_le_trim (hm := hm) (ae_le_of_forall_setLIntegral_le_of_sigmaFinite
+      (μ := P.trim hm) (hg t).lintegral_kernel fun s hs _ ↦ ?_)
+    rw [setLIntegral_trim hm (hg t).lintegral_kernel hs, setLIntegral_const, one_mul,
+      trim_measurableSet_eq hm hs]
+    rw [← hκ.hasCondLaw.setLIntegral_comp hm
+      (g := fun _ x ↦ ENNReal.ofReal (exp (t * x - σ2 * t ^ 2 / 2)))
+      ((hg t).comp measurable_snd) hs]
+    exact ((mem_condEVarNull_subPsiBets_iff hX).1 hP).2 k t ht s hs
+  have hq : ∀ᵐ ω ∂P, ∀ q : ℚ, 0 ≤ (q : ℝ) →
+      ∫⁻ x, ENNReal.ofReal (exp (q * x - σ2 * q ^ 2 / 2)) ∂(κ ω) ≤ 1 :=
+    ae_all_iff.2 fun q ↦ by
+      by_cases hq : 0 ≤ (q : ℝ)
+      · exact (hae q hq).mono fun _ h _ ↦ h
+      · exact .of_forall fun _ h ↦ absurd h hq
+  filter_upwards [hq] with ω hω using mem_oneSidedSubgaussianNull_of_forall_rat hω
 
 /-! ### Sub-ψ processes -/
 
@@ -722,20 +771,19 @@ theorem isSubPsiProcess_sum_sum_of_condExp_sq_le {v : ℕ → Ω → ℝ}
   simp only [mul_sum, ← sum_sub_distrib]
 
 /-- **The line-crossing inequality for the one-sided conditionally sub-Gaussian null**
-[HRMS20, Theorem 1(a)]. Under every member of `oneSidedCondSubgaussianNull`, for an intercept
-`a ≥ 0` and every slope `b`, the probability that the random walk `∑ k < n, ω k` ever crosses the
-line `a + b n` is at most `exp (-2 a b)`. -/
-theorem measure_exists_add_mul_le_sum_le_of_mem_oneSidedCondSubgaussianNull
-    {P : Measure (ℕ → ℝ)} (hP : P ∈ oneSidedCondSubgaussianNull) (ha : 0 ≤ a) (b : ℝ) :
-    P {ω | ∃ n : ℕ, a + b * n ≤ ∑ k ∈ range n, ω k} ≤ ENNReal.ofReal (exp (-(2 * a * b))) := by
-  have := isProbabilityMeasure_of_mem_oneSidedCondSubgaussianNull hP
+[HRMS20, Theorem 1(a)]. Let each observation `X k` be `ℱ (k + 1)`-measurable. Under every member
+of the null of the bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for an intercept `a ≥ 0` and every
+slope `b`, the probability that the random walk `∑ k < n, X k` ever crosses the line `a + b n` is
+at most `exp (-2 a b)`. -/
+theorem measure_exists_add_mul_le_sum_le_of_mem_condEVarNull
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
+    (hP : P ∈ condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) (ha : 0 ≤ a) (b : ℝ) :
+    P {ω | ∃ n : ℕ, a + b * n ≤ ∑ k ∈ range n, X k ω} ≤ ENNReal.ofReal (exp (-(2 * a * b))) := by
+  have := isProbabilityMeasure_of_mem_condEVarNull hP
   rcases lt_or_ge b 0 with hb | hb
   · -- for a negative slope the bound is at least `1`
     exact prob_le_one.trans (ENNReal.one_le_ofReal.2 (one_le_exp (by nlinarith)))
-  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0)
-    (ℱ := Filtration.piLT) (X := fun k ω ↦ ω k)
-    fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self
-  rw [← oneSidedCondSubgaussianNull_eq_condEVarNull] at hsub
+  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0) hX
   have h := hsub.measure_exists_add_mul_le_le hP (fun n ↦ ae_of_all _ fun _ ↦ Nat.cast_nonneg n)
     le_rfl ENNReal.one_ne_top ha b
   rw [decayTransform_sq_div_two, one_mul, ← EReal.coe_ennreal_ofReal_mul ha,
