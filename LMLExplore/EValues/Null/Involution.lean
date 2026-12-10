@@ -66,10 +66,22 @@ invariant laws are the constraint null of these constraints
 
 ## Implementation notes
 
-The laws invariant under an involution `T ≠ id` are the invariant laws of the action of the group
-`{id, T}` of order two, whose e-variables are described for every finite group by
-`ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le`. The statements here are proved directly:
-`T` is a map rather than a group action, and the group it generates has order one when `T = id`.
+The laws invariant under an involution `T` are the invariant laws of the action of `ℤˣ` in which
+`-1` acts by `T`, an action that is not faithful when `T = id`. Its orbit sums
+`∑ u : ℤˣ, X (u • z)` are `X z + X (T z)`, so that the e-variables are a case of their description
+for every finite group, `ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le`. The statements
+here are proved directly nevertheless. The action depends on `T`, so it would be a local instance,
+and its measurability and the equality of its invariant null with `invariantLaws T` would have to
+be proved: this costs more than the direct proofs. Some direct statements are also more general:
+`ProbabilityTheory.isEVar_invariantLaws_of_add_le` and
+`ProbabilityTheory.isExactEVar_invariantLaws_of_add_eq` hold for every measurable `T`, and
+`ProbabilityTheory.withDensity_add_comp_div_two_mem_invariantLaws` for every measure `ν` that `T`
+preserves. The group version of the latter,
+`ProbabilityTheory.withDensity_orbitAverage_mem_invariantMeasures`, stated for a general
+right-invariant probability measure `η` on the group, assumes `ν` s-finite, as it must: for the
+circle group acting on itself, with its Haar probability measure `η` and the counting measure `ν`,
+the indicator of a point is the density of a Dirac mass, and its orbit average is zero. The finite
+sum `(f + f ∘ T) / 2` needs no such hypothesis.
 
 `ProbabilityTheory.smul_add_map_mem_invariantLaws`,
 `ProbabilityTheory.withDensity_add_comp_div_two_mem_invariantLaws` and
