@@ -22,12 +22,13 @@ alternatives. Some e-process for the i.i.d. null, in the filtration `Filtration.
 bipolar rate on `𝒬` (`ProbabilityTheory.AttainsBipolarRate`) exactly when countably many bounded
 block bets recover the rate at every probability measure of `𝒬`
 (`ProbabilityTheory.exists_attainsBipolarRate_tfae`), the *countable rate recovery* of [Ram26].
-LMLExplore proves it for countable classes, and for the classes dominated by an s-finite measure on
-a countably generated space. This file proves it in two more cases [Ram26, Proposition 3.25], with
-no further condition on the null:
+LMLExplore proves it for countable classes
+(`ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_countable`). This file proves it in two
+more cases [Ram26, Proposition 3.25], with no further condition on the null:
 
 * the class `𝒬` is separable in total variation (`MeasureTheory.IsTVSeparable`), on any measurable
-  space;
+  space; on a countably generated space, the finite measures dominated by an s-finite measure form
+  such a class (`MeasureTheory.isTVSeparable_setOf_absolutelyContinuous`);
 * on a separable pseudo-metrizable space whose σ-algebra contains the open sets,
   `R ↦ klInf R S₁` is lower semicontinuous for the topology of weak convergence at every
   probability measure of `𝒬`; on such a space with its Borel σ-algebra, this holds at every
@@ -38,6 +39,9 @@ no further condition on the null:
 
 ## Main statements
 
+* `ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate_of_isTVSeparable`: countably many
+  bounded block bets recover the rate on every class separable in total variation, for a null of
+  measures of mass at most one.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_isTVSeparable`: one e-process attains
   the rate on every class separable in total variation.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt`: the same
@@ -52,8 +56,10 @@ For a separable class, the expected logarithm of a bounded block bet of `m` obse
 by `m`, moves by at most a constant times the total variation distance between two alternatives
 (`MeasureTheory.lt_integral_pi_div_of_lt_of_etvDist_lt`). The family is indexed by the
 centers of a countable dense set, the radii `1 / (k + 1)` and the rational levels: for each, a bet
-whose normalized expected logarithm exceeds the level on the ball, if there is one. The bets that
-recover the rate at one alternative come from the countable case on its singleton.
+whose normalized expected logarithm exceeds the level on the ball, if there is one. At one
+alternative, a bet that beats a level below the rate is the truncated logarithm of an e-variable
+whose expected logarithm beats it
+(`ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`).
 
 Under weak lower semicontinuity, around each alternative and below each rational level `c` under
 `klInf Q S₁`, a box of finitely many bounded continuous functions has `klInf R S₁ > c` on it
@@ -67,8 +73,9 @@ the rate `c` (`ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`).
 The statements and proofs are adapted from `Ramdas2026Complete/Ram2026/Proposition3_25.lean` in the
 paper project `RemyDegenne/Ramdas2026Complete` at commit `2f4e03d`, rewritten on the API of
 LMLExplore: the conclusions are the e-processes of `ProbabilityTheory.AttainsBipolarRate`, built
-by `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`, and the weak condition is
-assumed on any separable pseudo-metrizable space rather than a Polish one.
+by `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`, and for a class separable
+in total variation also the family of block bets, for a null of measures of mass at most one; the
+weak condition is assumed on any separable pseudo-metrizable space rather than a Polish one.
 
 ## References
 
@@ -88,74 +95,97 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 /-! ### Classes separable in total variation -/
 
 /-- **Rate recovery on a class separable in total variation** [Ram26, Proposition 3.25 (a)]. For a
-null `S₁` of probability measures on any measurable space and a class `𝒬` separable in total
-variation, some e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the
-bipolar rate on `𝒬`. -/
-theorem exists_isEProcess_attainsBipolarRate_of_isTVSeparable
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : IsTVSeparable 𝒬) :
-    ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
-      IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
-        AttainsBipolarRate E S₁ 𝒬 := by
-  classical
+null `S₁` of measures of mass at most one on any measurable space and a class `𝒬` separable in
+total variation, there are bounded measurable functions `g i` of blocks of `len i ≥ 1`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that for every
+probability measure `Q ∈ 𝒬` the supremum over `i` of the normalized means
+`(∫ g i ∂Q ^ len i) / len i` is the bipolar rate `bipolarRate Q S₁`. -/
+theorem exists_iSup_integral_div_eq_bipolarRate_of_isTVSeparable
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (h𝒬 : IsTVSeparable 𝒬) :
+    ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+      (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+      (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) =
+          bipolarRate Q S₁ := by
+  -- the centers: a sequence `R` whose range contains a countable subset dense in `𝒬`
   obtain ⟨D, -, hDc, hdense⟩ := isTVSeparable_iff.1 h𝒬
-  have : Countable D := hDc.to_subtype
-  -- the bets of `m` observations: bounded measurable `g` with `exp g` an e-variable
-  set IsBet : (m : ℕ) → ((Fin m → 𝓧) → ℝ) → Prop := fun m g ↦ Measurable g ∧
+  obtain ⟨R, hR⟩ := countable_iff_exists_subset_range.1 hDc
+  -- the bets of `m ≥ 1` observations: bounded measurable `g` with `exp g` an e-variable
+  set IsBet : (m : ℕ) → ((Fin m → 𝓧) → ℝ) → Prop := fun m g ↦ 1 ≤ m ∧ Measurable g ∧
     (∃ C, ∀ x, |g x| ≤ C) ∧ IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g x))) (sampleNull S₁ m)
-  -- a bet is good for the center `R`, the radius `1 / (k + 1)` and the level `r` if its
+  -- a bet is good for the center `R j`, the radius `1 / (k + 1)` and the level `r` if its
   -- normalized expected logarithm exceeds `r` on the ball
-  set Good : D × ℕ × ℚ → (m : ℕ) → ((Fin m → 𝓧) → ℝ) → Prop := fun p m g ↦
+  set Good : ℕ × ℕ × ℚ → (m : ℕ) → ((Fin m → 𝓧) → ℝ) → Prop := fun p m g ↦
     ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-      etvDist Q p.1 < ENNReal.ofReal (1 / (p.2.1 + 1)) →
+      etvDist Q (R p.1) < ENNReal.ofReal (1 / (p.2.1 + 1)) →
         (p.2.2 : ℝ) < (∫ x, g x ∂Measure.pi (fun _ : Fin m ↦ Q)) / m
   -- Step 1: for each center, radius and level, a good bet if there is one
-  have hex (p : D × ℕ × ℚ) : ∃ (m : ℕ) (g : (Fin m → 𝓧) → ℝ), IsBet m g ∧
+  have hex (p : ℕ × ℕ × ℚ) : ∃ (m : ℕ) (g : (Fin m → 𝓧) → ℝ), IsBet m g ∧
       ((∃ (m' : ℕ) (g' : (Fin m' → 𝓧) → ℝ), IsBet m' g' ∧ Good p m' g') → Good p m g) := by
     by_cases h : ∃ (m' : ℕ) (g' : (Fin m' → 𝓧) → ℝ), IsBet m' g' ∧ Good p m' g'
     · obtain ⟨m', g', hb, hg⟩ := h
       exact ⟨m', g', hb, fun _ ↦ hg⟩
-    · refine ⟨0, fun _ ↦ 0, ⟨measurable_const, ⟨0, by simp⟩, ?_⟩, fun h' ↦ (h h').elim⟩
-      simpa [Pi.one_def] using isEVar_one
-        (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) 0)
+    · refine ⟨1, fun _ ↦ 0, ⟨le_rfl, measurable_const, ⟨0, by simp⟩, ?_⟩, fun h' ↦ (h h').elim⟩
+      simpa [Pi.one_def] using isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ 1)
   choose m g hb hgood using hex
-  refine (exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ (fun p ↦ (hb p).2.2)
-    (fun Q _ _ p ↦ ?_) fun Q _ hQ ↦ le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_).imp
-    fun E ⟨hE, _, _, hatt, _⟩ ↦ ⟨hE, hatt⟩
-  · obtain ⟨C, hC⟩ := (hb p).2.1
-    exact LMLExplore.integrable_of_abs_le (hb p).1 hC _
-  -- Step 2: rational levels `x < r < r'` below the rate at `Q`, and a bet `g₁ j` of `len j`
-  -- observations that beats `r'` at `Q`, from the countable class `{Q}`
+  obtain ⟨e, he⟩ := exists_surjective_nat (ℕ × ℕ × ℚ)
+  refine ⟨fun i ↦ m (e i), fun i ↦ g (e i), fun i ↦ (hb _).1, fun i ↦ (hb _).2.1,
+    fun i ↦ (hb _).2.2.1, fun i ↦ (hb _).2.2.2, fun Q _ hQ ↦ le_antisymm ?_ ?_⟩
+  · -- each normalized mean is at most the rate
+    refine iSup_le fun i ↦ integral_div_le_bipolarRate (Nat.one_le_iff_ne_zero.1 (hb _).1) ?_
+      (hb _).2.2.2
+    obtain ⟨C, hC⟩ := (hb (e i)).2.2.1
+    exact LMLExplore.integrable_of_abs_le (hb _).2.1 hC _
+  rw [he.iSup_comp fun p ↦
+    (((∫ x, g p x ∂Measure.pi (fun _ : Fin (m p) ↦ Q)) / m p : ℝ) : EReal)]
+  refine le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_
+  -- Step 2: rational levels `x < r < r'` below the rate at `Q`, and a bounded bet `f` of `n + 1`
+  -- observations whose normalized expected logarithm beats `r'` at `Q`
   obtain ⟨r, hxr, hrΓ⟩ := EReal.exists_rat_btwn_of_lt hx
   obtain ⟨r', hrr', hr'Γ⟩ := EReal.exists_rat_btwn_of_lt hrΓ
-  have h13 := (exists_attainsBipolarRate_tfae hS₁ {Q}).out 1 3
-  obtain ⟨len, g₁, -, hg₁m, hg₁b, hg₁e, hsup₁⟩ :=
-    h13.1 (exists_isEProcess_attainsBipolarRate_of_countable hS₁ (countable_singleton Q))
-  rw [← hsup₁ Q rfl, lt_iSup_iff] at hr'Γ
-  obtain ⟨j, hj⟩ := hr'Γ
-  rw [EReal.coe_lt_coe_iff] at hj
+  obtain ⟨n, E, hE, hEr'⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate hr'Γ
+  rw [← EReal.coe_natCast, ← EReal.coe_mul] at hEr'
+  obtain ⟨N, f, hfm, hfN, hfP, hf⟩ := hE.exists_bounded_lt_integral_of_lt_eintegral_log _
+    (measure_univ_le_one_of_mem_sampleNull hS₁ _) hEr'
+  have hfr' : (r' : ℝ) < (∫ x, f x ∂Measure.pi (fun _ : Fin (n + 1) ↦ Q)) / (n + 1 : ℕ) := by
+    rwa [lt_div_iff₀ (by positivity)]
   have hrr'' : (r : ℝ) < r' := by exact_mod_cast hrr'
-  -- Step 3: its normalized expected logarithm moves by at most `C` times the distance in total
-  -- variation; a radius `1 / (k + 1)` with `C * (2 / (k + 1)) < r' - r`
-  obtain ⟨C, hC⟩ := hg₁b j
-  set C' := max C 0
+  -- Step 3: its normalized expected logarithm moves by at most `N` times the distance in total
+  -- variation; a radius `1 / (k + 1)` with `N * (2 / (k + 1)) < r' - r`
+  set C' := max N 0
   obtain ⟨k, hk⟩ := exists_nat_gt (2 * C' / (r' - r))
   have hk' : C' * (1 / (k + 1) + 1 / (k + 1)) < r' - r := by
     rw [div_lt_iff₀ (sub_pos.2 hrr'')] at hk
     calc C' * (1 / (k + 1) + 1 / (k + 1)) = 2 * C' / (k + 1) := by ring
     _ < r' - r := by
       rw [div_lt_iff₀ (by positivity)]
-      nlinarith [le_max_right C 0]
-  obtain ⟨R, hRD, hQR⟩ := hdense Q hQ (ENNReal.ofReal (1 / (k + 1)))
+      nlinarith [le_max_right N 0]
+  obtain ⟨_, hRD, hQR⟩ := hdense Q hQ (ENNReal.ofReal (1 / (k + 1)))
     (ENNReal.ofReal_pos.2 (by positivity))
-  -- Step 4: the bet `g₁ j` is good for the center `R`, the radius `1 / (k + 1)` and the level `r`,
+  obtain ⟨j, rfl⟩ := hR hRD
+  -- Step 4: the bet `f` is good for the center `R j`, the radius `1 / (k + 1)` and the level `r`,
   -- so the chosen bet of these parameters beats `r` at `Q`
-  have hgood_j : Good (⟨R, hRD⟩, k, r) (len j) (g₁ j) := fun Q' _ _ hQ'R ↦
-    lt_integral_pi_div_of_lt_of_etvDist_lt (hg₁m j).aestronglyMeasurable
-      (hg₁m j).aestronglyMeasurable (fun x ↦ (hC x).trans (le_max_left _ _)) hQR
-      hQ'R hk'.le hj
-  have hr := hgood (⟨R, hRD⟩, k, r) ⟨len j, g₁ j, ⟨hg₁m j, hg₁b j, hg₁e j⟩, hgood_j⟩ Q hQ hQR
-  exact hxr.le.trans ((EReal.coe_lt_coe_iff.2 hr).le.trans
-    (le_iSup_of_le (⟨R, hRD⟩, k, r) le_rfl))
+  have hgood_f : Good (j, k, r) (n + 1) f := fun Q' _ _ hQ'R ↦
+    lt_integral_pi_div_of_lt_of_etvDist_lt hfm.aestronglyMeasurable hfm.aestronglyMeasurable
+      (fun x ↦ (hfN x).trans (le_max_left _ _)) hQR hQ'R hk'.le hfr'
+  have hr := hgood (j, k, r) ⟨n + 1, f, ⟨Nat.le_add_left 1 n, hfm, ⟨N, hfN⟩,
+    ⟨ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp hfm), hfP⟩⟩, hgood_f⟩ Q hQ hQR
+  exact hxr.le.trans ((EReal.coe_lt_coe_iff.2 hr).le.trans (le_iSup_of_le (j, k, r) le_rfl))
+
+/-- **One e-process at the rate on a class separable in total variation.** For a null `S₁` of
+probability measures on any measurable space and a class `𝒬` separable in total variation, some
+e-process for the i.i.d. null, in the filtration `Filtration.piLT`, attains the bipolar rate on
+`𝒬`. This is [Ram26, Proposition 3.25 (a)] in the form of the first of the equivalent conditions of
+`ProbabilityTheory.exists_attainsBipolarRate_tfae`. -/
+theorem exists_isEProcess_attainsBipolarRate_of_isTVSeparable
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : IsTVSeparable 𝒬) :
+    ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+      IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+        AttainsBipolarRate E S₁ 𝒬 :=
+  ((exists_attainsBipolarRate_tfae hS₁ 𝒬).out 3 1).1
+    (exists_iSup_integral_div_eq_bipolarRate_of_isTVSeparable
+      (fun P hP ↦ (hS₁ P hP).measure_univ.le) h𝒬)
 
 /-! ### Weakly lower semicontinuous smallest relative entropy -/
 
