@@ -111,31 +111,19 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 /-! ### The product of a bet over the blocks of an offset -/
 
 /-- **The product of a bet over the blocks of an offset is a test supermartingale.** For a bet `G`
-on `m ≥ 1` observations, an e-variable for the `m`-sample null of a null `S₁` of probability
-measures, the product of `G` over the first `k` blocks of `m` observations after the first `s` is
-a test supermartingale for the i.i.d. null and the filtration of the observations sampled at the
-block ends `s + k * m`. -/
-lemma isTestSupermartingale_seqBlockProd_shift_iterate (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) (s : ℕ) :
+on `m ≥ 1` observations, an e-variable for the `m`-sample null of a null `S₁`, the product of `G`
+over the first `k` blocks of `m` observations after the first `s` is a test supermartingale for the
+i.i.d. null and the filtration of the observations sampled at the block ends `s + k * m`. -/
+lemma isTestSupermartingale_seqBlockProd_shift_iterate {m : ℕ} (hm : m ≠ 0)
+    {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) (s : ℕ) :
     IsTestSupermartingale (fun k ω ↦ seqBlockProd m G k ((shift 𝓧)^[s] ω))
       ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp
         ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add s).monotone)
-      (iidNull S₁) where
-  adapted k := (Filtration.measurable_comp_iff _ _ k).2
-    (Filtration.measurable_piLT_of_dependsOn
-      ((measurable_seqBlockProd hG.measurable k).comp (measurable_shift_iterate s))
-      (dependsOn_seqBlockProd_shift_iterate G s k))
-  setLIntegral_succ_le := forall_mem_iidNull.2 fun P hP k A hA ↦ by
-    have := hS₁ P hP
-    simp_rw [seqBlockProd_succ, seqBlock_shift_iterate]
-    exact hG.setLIntegral_mul_comp_shift_iterate_le hP
-      (Filtration.measurable_piLT_of_dependsOn
-        ((measurable_seqBlockProd hG.measurable k).comp (measurable_shift_iterate s))
-        (dependsOn_seqBlockProd_shift_iterate G s k))
-      ((Filtration.measurableSet_comp_iff _ _ k).1 hA)
-  lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
-    have := hS₁ P hP
-    simp
+      (iidNull S₁) := by
+  simp_rw [seqBlockProd_def, seqBlock_shift_iterate]
+  exact isTestSupermartingale_prod_comp_shift_iterate (t := fun k ↦ s + k * m) (ℓ := fun _ ↦ m)
+    (fun k ↦ (by ring : s + k * m + m = s + (k + 1) * m).le) (fun _ ↦ hG.comp_initSeg)
+    fun _ ↦ dependsOn_comp_initSeg G
 
 /-- **The restarted product of a bet over the blocks** of `m` observations after the first `j`:
 at the block end `j + k * m`, the product of `G` over the first `k` blocks of `m` observations after
@@ -173,7 +161,7 @@ lemma isEProcess_restartBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure 
     IsEProcess (restartBlockProd m G s) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   rw [restartBlockProd_def]
   refine IsEProcess.extend ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add s) ?_
-  exact (isTestSupermartingale_seqBlockProd_shift_iterate hS₁ hm hG s).isEProcess
+  exact (isTestSupermartingale_seqBlockProd_shift_iterate hm hG s).isEProcess
 
 /-! ### The average over the offsets -/
 

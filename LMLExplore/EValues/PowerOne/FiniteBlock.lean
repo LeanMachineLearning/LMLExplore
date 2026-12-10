@@ -358,29 +358,21 @@ theorem adapted_sqBlockProd (hG : ∀ n, Measurable (G n)) :
 
 /-- **The product of the bets on the blocks `[j ^ 2, (j + 1) ^ 2)` is a test supermartingale**
 [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)]. If each `G n` is an e-variable for the `n`-sample
-null of a null `S₁` of probability measures, the product of the bets `G (2 j + 1)` on the blocks
-`[j ^ 2, (j + 1) ^ 2)`, `j < Nat.sqrt k`, is a test supermartingale for the i.i.d. null and the
-filtration of the observations sampled at the clock `Nat.sqrt k ^ 2`. -/
-theorem isTestSupermartingale_sqBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (hG : ∀ n, IsEVar (G n) (sampleNull S₁ n)) :
+null of a null `S₁`, the product of the bets `G (2 j + 1)` on the blocks `[j ^ 2, (j + 1) ^ 2)`,
+`j < Nat.sqrt k`, is a test supermartingale for the i.i.d. null and the filtration of the
+observations sampled at the clock `Nat.sqrt k ^ 2`. -/
+theorem isTestSupermartingale_sqBlockProd (hG : ∀ n, IsEVar (G n) (sampleNull S₁ n)) :
     IsTestSupermartingale (sqBlockProd G)
       ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp (Nat.sqrt_monotone.pow_const 2))
-      (iidNull S₁) where
-  adapted := adapted_sqBlockProd fun n ↦ (hG n).measurable
-  setLIntegral_succ_le := forall_mem_iidNull.2 fun P hP k s hs ↦ by
-    have := hS₁ P hP
-    simp_rw [sqBlockProd_succ k]
-    split_ifs with hk
-    swap
-    · simp
-    -- the new block `Nat.sqrt k` starts after the first `Nat.sqrt k ^ 2` observations, which
-    -- determine `s` and the product so far, so it is independent of them
-    exact (hG _).setLIntegral_mul_comp_shift_iterate_le hP
-      ((Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k))
-      ((Filtration.measurableSet_comp_iff _ _ k).1 hs)
-  lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
-    have := hS₁ P hP
-    simp
+      (iidNull S₁) := by
+  -- the products of the bets over the first `j` blocks, sampled at the times `j = Nat.sqrt k`
+  have h := (isTestSupermartingale_prod_comp_shift_iterate (t := (· ^ 2)) (ℓ := (2 * · + 1))
+    (fun j ↦ (by ring : j ^ 2 + (2 * j + 1) = (j + 1) ^ 2).le)
+    (fun j ↦ (hG (2 * j + 1)).comp_initSeg)
+    fun j ↦ dependsOn_comp_initSeg (G (2 * j + 1))).comp Nat.sqrt_monotone
+  -- the sampled clock `(· ^ 2) ∘ Nat.sqrt` is `fun k ↦ Nat.sqrt k ^ 2`
+  rw [Filtration.comp_comp] at h
+  simpa only [← sqBlockProd_def G] using h
 
 /-- **The product of the bets tends to `∞`** [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)]. Let
 `G n` be nonzero measurable bets of `n` observations such that, under the i.i.d. law of `Q`, the
@@ -432,7 +424,7 @@ theorem exists_isTestSupermartingale_tendsto_top_of_scores
           ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun k ↦ M k ω) atTop (𝓝 ∞) := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hgpos⟩ := exists_bets_of_scores hS₁ hh hb hnull
   refine ⟨sqBlockProd (familyBet len g),
-    isTestSupermartingale_sqBlockProd hS₁ (isEVar_familyBet hS₁ hge), sqBlockProd_zero _,
+    isTestSupermartingale_sqBlockProd (isEVar_familyBet hS₁ hge), sqBlockProd_zero _,
     fun Q _ ⟨m, hm⟩ ↦ ?_⟩
   obtain ⟨i, hipos⟩ := hgpos Q m hm
   exact ae_tendsto_sqBlockProd_top Q (measurable_familyBet fun i ↦ (hge i).measurable)
