@@ -49,6 +49,9 @@ e-variables are `ℝ≥0∞`-valued.
 * `ProbabilityTheory.isEVar_rnDeriv`, `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood
   ratio `Q.rnDeriv P` is an e-variable for `{P}` when `Q` has mass at most one, and an exact
   e-variable when `Q ≪ P` is a probability measure.
+* `ProbabilityTheory.isEVar_rnDeriv_comp`: if a measurable statistic `φ` has the law `P₀` under
+  every member of the null, then the likelihood ratio `Q.rnDeriv P₀ ∘ φ` of the statistic is an
+  e-variable when `Q` has mass at most one.
 * `ProbabilityTheory.isEVar_div_singleton`: on a countable space, the likelihood ratio
   `x ↦ Q {x} / P {x}` against a probability measure `P` that charges every point is an
   e-variable for `{P}`.
@@ -184,6 +187,16 @@ theorem isEVar_rnDeriv {Q : Measure Ω} (hQ : Q Set.univ ≤ 1) : IsEVar (Q.rnDe
   ⟨Measure.measurable_rnDeriv Q P, fun _ h ↦ by
     rw [Set.mem_singleton_iff.1 h]
     exact Measure.lintegral_rnDeriv_le.trans hQ⟩
+
+/-- **The likelihood ratio of a statistic with a common null law.** If a measurable statistic `φ`
+has the law `P₀` under every member of the null `S`, then for a measure `Q` of mass at most one, the
+likelihood ratio `ω ↦ Q.rnDeriv P₀ (φ ω)` of the statistic is an e-variable for `S`. -/
+theorem isEVar_rnDeriv_comp {φ : Ω → 𝓨} (hφ : Measurable φ) {P₀ Q : Measure 𝓨}
+    (hS : ∀ P ∈ S, P.map φ = P₀) (hQ : Q univ ≤ 1) :
+    IsEVar (fun ω ↦ Q.rnDeriv P₀ (φ ω)) S :=
+  ((isEVar_rnDeriv hQ).anti_set (by
+    rintro _ ⟨P, hP, rfl⟩
+    exact mem_singleton_iff.2 (hS P hP))).comp hφ
 
 /-- A likelihood ratio `Q.rnDeriv P` of a probability measure `Q ≪ P` is an exact e-variable for
 the simple null `{P}`. -/
