@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Independence.Integration
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Exact e-variables, Markov's inequality and products of independent e-variables
@@ -347,15 +348,10 @@ theorem IsEVar.measure_inv_le_le (hE : IsEVar E S) (hP : P ∈ S) (α : ℝ≥0�
 `w i` with `∑' i, w i ≤ 1`, the mixture `∑' i, w i * E i` is an e-variable. -/
 theorem isEVar_tsum_mul {ι : Type*} [Countable ι] {E : ι → Ω → ℝ≥0∞} (hE : ∀ i, IsEVar (E i) S)
     {w : ι → ℝ≥0∞} (hw : ∑' i, w i ≤ 1) :
-    IsEVar (fun ω ↦ ∑' i, w i * E i ω) S := by
-  refine ⟨Measurable.tsum fun i ↦ (hE i).measurable.const_mul (w i), fun P hP ↦ ?_⟩
-  rw [lintegral_tsum fun i ↦ ((hE i).measurable.const_mul (w i)).aemeasurable]
-  calc ∑' i, ∫⁻ ω, w i * E i ω ∂P
-  _ = ∑' i, w i * ∫⁻ ω, E i ω ∂P := by simp_rw [lintegral_const_mul _ (hE _).measurable]
-  _ ≤ ∑' i, w i * 1 := by
-    gcongr with i
-    exact (hE i).lintegral_le_one hP
-  _ ≤ 1 := by simpa using hw
+    IsEVar (fun ω ↦ ∑' i, w i * E i ω) S :=
+  ⟨Measurable.tsum fun i ↦ (hE i).measurable.const_mul (w i), fun _ hP ↦
+    lintegral_tsum_mul_le (fun i ↦ (hE i).measurable.aemeasurable)
+      (fun i ↦ (hE i).lintegral_le_one hP) hw⟩
 
 /-- **Finite mixtures of e-variables.** For e-variables `E i`, `i ∈ s`, and weights `w i` with
 `∑ i ∈ s, w i ≤ 1`, the mixture `∑ i ∈ s, w i * E i` is an e-variable. -/
