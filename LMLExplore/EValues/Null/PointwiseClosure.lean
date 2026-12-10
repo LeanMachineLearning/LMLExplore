@@ -8,7 +8,6 @@ module
 public import Mathlib.MeasureTheory.Measure.Basic
 public import Mathlib.MeasureTheory.Measure.Dirac.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
-public import Mathlib.MeasureTheory.Measure.Real
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.Topology.Separation.Hausdorff
@@ -43,8 +42,6 @@ mass less than one.
   finite measures.
 * `ProbabilityTheory.measurableSet_pointwiseClosure`: on a countable space with measurable
   singletons, the pointwise closure is a measurable set of measures.
-* `ProbabilityTheory.sum_smul_dirac_mem_pointwiseClosure`: the measure with given real masses of
-  points is in the pointwise closure when the masses are in the closure of those of the members.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
   measures whose masses of points converge to those of `R` adds `R` to the sequence.
 
@@ -143,22 +140,6 @@ theorem measurableSet_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClas
   -- the preimage of a closed set of `𝓧 → ℝ≥0∞` by the measurable map of the masses of the points
   measurable_pi_iff.2 (fun x ↦ Measure.measurable_coe (measurableSet_singleton x))
     isClosed_closure.measurableSet
-
-/-- On a space with measurable singletons, for a set `S` of finite measures, the measure
-`∑ x, ENNReal.ofReal (r x) • δ_x` with the real masses of points `r` is in the pointwise closure
-of `S` when `r` is in the closure, in `𝓧 → ℝ`, of the real masses of points of the members of
-`S`. -/
-theorem sum_smul_dirac_mem_pointwiseClosure [MeasurableSingletonClass 𝓧]
-    (hS : ∀ P ∈ S, IsFiniteMeasure P) {r : 𝓧 → ℝ}
-    (hr : r ∈ closure ((fun P x ↦ P.real {x}) '' S)) :
-    Measure.sum (fun x ↦ ENNReal.ofReal (r x) • Measure.dirac x) ∈ pointwiseClosure S := by
-  rw [mem_pointwiseClosure_iff]
-  simp_rw [Measure.sum_smul_dirac_singleton]
-  refine map_mem_closure (f := fun (r : 𝓧 → ℝ) x ↦ ENNReal.ofReal (r x))
-    (continuous_pi fun x ↦ ENNReal.continuous_ofReal.comp (continuous_apply x)) hr ?_
-  rintro _ ⟨P, hP, rfl⟩
-  have := hS P hP
-  exact ⟨P, hP, funext fun x ↦ (ofReal_measureReal (measure_ne_top P _)).symm⟩
 
 /-- On a countable space, if the masses of the points under the measures `P j` tend to those under
 `R`, the pointwise closure of the sequence `P` is the sequence with `R` added. -/
