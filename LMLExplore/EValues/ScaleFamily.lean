@@ -9,15 +9,14 @@ public import LMLExplore.EValues.KLInf
 public import Mathlib.MeasureTheory.Group.Convolution
 public import Mathlib.Probability.Kernel.Disintegration.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
+import LMLExplore.InformationTheory.KullbackLeibler.EIntegral
 import LMLExplore.MeasureTheory.Group.Convolution
-import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Distributions.Laplace
 import LMLExplore.Probability.Kernel.Disintegration.Basic
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Kernel.Composition.WithDensity
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.ChainRule
-import Statlib.ForMathlib.InformationTheory.KullbackLeibler.EIntegral
 
 /-!
 # GROW e-variables for a scale family
@@ -99,6 +98,10 @@ translate of `ρ` by `u` is at most `exp (b |u|) • ρ` and `η m ≥ exp (-b E
 Jensen's inequality
 (`MeasureTheory.Measure.ofReal_exp_lintegral_smul_le_conv_of_forall_map_add_le`).
 Only first moments are needed.
+
+The direction has the law `Q₀.snd` under every member of the null and `Q.snd` under every
+alternative, so its likelihood ratio is an e-variable by `ProbabilityTheory.isEVar_rnDeriv_comp`,
+with expected logarithm `D` by `InformationTheory.coe_klDiv_eq_eintegral_log_rnDeriv_comp`.
 
 ## References
 
@@ -524,14 +527,9 @@ theorem iInf_eintegral_log_scaleAlt_le (ν : Measure ℝ) [IsProbabilityMeasure 
 null `Set.range (scaleAlt Q₀)`. -/
 theorem isEVar_rnDeriv_snd_scaleAlt (Q₀ : Measure (ℝ × M)) (Q : Measure (ℝ × M))
     [IsProbabilityMeasure Q] :
-    IsEVar (fun x ↦ Q.snd.rnDeriv Q₀.snd x.2) (Set.range (scaleAlt Q₀)) := by
-  have hr : Measurable fun x : ℝ × M ↦ Q.snd.rnDeriv Q₀.snd x.2 :=
-    (Measure.measurable_rnDeriv _ _).comp measurable_snd
-  refine ⟨hr, ?_⟩
-  rintro μ ⟨t, rfl⟩
-  rw [← lintegral_map (μ := scaleAlt Q₀ t) (Measure.measurable_rnDeriv Q.snd Q₀.snd)
-    measurable_snd, ← Measure.snd, snd_scaleAlt]
-  exact Measure.lintegral_rnDeriv_le.trans_eq (by simp)
+    IsEVar (fun x ↦ Q.snd.rnDeriv Q₀.snd x.2) (Set.range (scaleAlt Q₀)) :=
+  isEVar_rnDeriv_comp measurable_snd (by rintro _ ⟨t, rfl⟩; rw [← Measure.snd, snd_scaleAlt])
+    prob_le_one
 
 /-- The likelihood ratio `T (u, m) = dQ.snd/dπ₀ (m)` of the direction is an e-variable for the
 product null. -/
@@ -544,13 +542,9 @@ theorem isEVar_rnDeriv_snd_scaleNull (ν : Measure ℝ) [IsProbabilityMeasure ν
 expected logarithm `D = KL(Q.snd ‖ π₀)` under every alternative. [EVR26, Note 29] -/
 theorem eintegral_log_rnDeriv_snd_scaleAlt (π₀ : Measure M) [IsProbabilityMeasure π₀]
     (Q : Measure (ℝ × M)) [IsProbabilityMeasure Q] (hac : Q.snd ≪ π₀) (t : ℝ) :
-    ∫ᵉ x, ENNReal.log (Q.snd.rnDeriv π₀ x.2) ∂(scaleAlt Q t) = (klDiv Q.snd π₀ : EReal) := by
-  have hr' : Measurable fun m ↦ ENNReal.log (Q.snd.rnDeriv π₀ m) :=
-    (Measure.measurable_rnDeriv _ _).ennreal_log
-  have h := eintegral_map (μ := scaleAlt Q t) hr' measurable_snd
-  rw [← Measure.snd, snd_scaleAlt] at h
-  rw [← h, coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp),
-    eintegral_congr_ae (coe_llr_ae_eq_log_rnDeriv hac)]
+    ∫ᵉ x, ENNReal.log (Q.snd.rnDeriv π₀ x.2) ∂(scaleAlt Q t) = (klDiv Q.snd π₀ : EReal) :=
+  (coe_klDiv_eq_eintegral_log_rnDeriv_comp measurable_snd.aemeasurable
+    (by rw [← Measure.snd, snd_scaleAlt]) hac (by simp)).symm
 
 /-- **The likelihood ratio of the direction is GROW.** Let `Q₀` be a probability measure of
 (log-radius, direction) and `κ₀` a Markov kernel that gives the conditional law of the log-radius
