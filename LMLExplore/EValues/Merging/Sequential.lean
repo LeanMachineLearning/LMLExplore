@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.Merging.Independent
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.Distributions.Bernoulli
@@ -689,9 +688,7 @@ it there. -/
 theorem IsAdmissibleSEMerging.eq_of_le (hF : IsAdmissibleSEMerging F) (hG : IsSEMerging G)
     (hFG : ∀ e : Fin K → ℝ≥0, F (fun i ↦ e i) ≤ G (fun i ↦ e i)) (e : Fin K → ℝ≥0) :
     G (fun i ↦ e i) = F (fun i ↦ e i) :=
-  (Filter.eventuallyLE_principal_range_iff.1
-    ((isAdmissibleSEMerging_iff_isAdmissible.1 hF).eventuallyLE hG
-      (Filter.eventuallyLE_principal_range_iff.2 hFG)) e).antisymm (hFG e)
+  (isAdmissibleSEMerging_iff_isAdmissible.1 hF).eq_of_le_principal_range hG hFG e
 
 /-- **An se-merging function that is admissible among the merging functions for independent
 e-values is an admissible se-merging function**: an se-merging function dominating it is a merging

@@ -13,7 +13,6 @@ public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
 import LMLExplore.Algebra.BigOperators.Group.Finset.Powerset
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Constructions.Pi
-import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import TauCeti.MeasureTheory.Integral.Pi
@@ -340,9 +339,7 @@ arguments is equal to it there. -/
 theorem IsAdmissibleIEMerging.eq_of_le (hF : IsAdmissibleIEMerging F) (hG : IsIEMerging G)
     (hFG : ∀ e : ι → ℝ≥0, F (fun i ↦ e i) ≤ G (fun i ↦ e i)) (e : ι → ℝ≥0) :
     G (fun i ↦ e i) = F (fun i ↦ e i) :=
-  (Filter.eventuallyLE_principal_range_iff.1
-    ((isAdmissibleIEMerging_iff_isAdmissible.1 hF).eventuallyLE hG
-      (Filter.eventuallyLE_principal_range_iff.2 hFG)) e).antisymm (hFG e)
+  (isAdmissibleIEMerging_iff_isAdmissible.1 hF).eq_of_le_principal_range hG hFG e
 
 /-- **Precise merging functions for independent e-values are admissible** [VW21,
 Proposition 4.1]. -/

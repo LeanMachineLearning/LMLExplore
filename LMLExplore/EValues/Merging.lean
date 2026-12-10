@@ -612,9 +612,7 @@ theorem IsAdmissibleEMerging.eq_of_le [Finite ι] {G : (ι → ℝ≥0∞) → �
     (hF : IsAdmissibleEMerging F) (hG : IsEMerging G)
     (hFG : ∀ e : ι → ℝ≥0, F (fun i ↦ e i) ≤ G (fun i ↦ e i)) (e : ι → ℝ≥0) :
     G (fun i ↦ e i) = F (fun i ↦ e i) :=
-  (Filter.eventuallyLE_principal_range_iff.1
-    ((isAdmissibleEMerging_iff_isAdmissible.1 hF).eventuallyLE hG
-      (Filter.eventuallyLE_principal_range_iff.2 hFG)) e).antisymm (hFG e)
+  (isAdmissibleEMerging_iff_isAdmissible.1 hF).eq_of_le_principal_range hG hFG e
 
 /-- **The admissible e-merging functions are the weighted means** [Wan25, Theorem 1; RW,
 Theorem 8.4]: a function is an admissible e-merging function exactly when it is measurable and
