@@ -173,10 +173,7 @@ lemma isEProcess_restartBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure 
     IsEProcess (restartBlockProd m G s) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   rw [restartBlockProd_def]
   refine IsEProcess.extend ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add s) ?_
-  refine (isTestSupermartingale_seqBlockProd_shift_iterate hS₁ hm hG s).isEProcess ?_
-  refine forall_mem_iidNull.2 fun P hP ↦ ?_
-  have := hS₁ P hP
-  infer_instance
+  exact (isTestSupermartingale_seqBlockProd_shift_iterate hS₁ hm hG s).isEProcess
 
 /-! ### The average over the offsets -/
 

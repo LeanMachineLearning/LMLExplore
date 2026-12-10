@@ -514,10 +514,8 @@ theorem isEProcess_minLikelihoodRatio_prodBernoulli [Countable κ] (hC : ∀ j, 
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT) := by
   refine isEProcess_iff_forall_singleton.2 ⟨adapted_minLikelihoodRatio _ _, fun P hP ↦ ?_⟩
   obtain ⟨j, hj⟩ := mem_iUnion.1 hP
-  have hE := ((isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli (hC j) (hC01 j) ψ
-    (hη01 j) (hη j) (hmin j)).isEProcess fun P hP ↦
-      have := isProbabilityMeasure_of_mem_sequentialNull hP; inferInstance).anti_set
-    (singleton_subset_iff.2 hj)
+  have hE := (isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli (hC j) (hC01 j) ψ
+    (hη01 j) (hη j) (hmin j)).isEProcess.anti_set (singleton_subset_iff.2 hj)
   exact hE.mono (adapted_minLikelihoodRatio _ _) fun n ω ↦ minLikelihoodRatio_le _ _ j n ω
 
 /-- The i.i.d. laws of the coins with parameters in a union of pieces are drawn sequentially from

@@ -154,9 +154,9 @@ theorem isLevelStoppingTime_hittingAfter_infinitePi_of_mem_effectiveSet
     IsLevelStoppingTime (hittingAfter M (Ici α⁻¹) 0) Filtration.piLT
       {Measure.infinitePi fun _ : ℕ ↦ Q₁} α :=
   have hQ₁' : Q₁ ∈ effectiveSet S₁ ∩ {P | IsProbabilityMeasure P} := ⟨hQ₁, inferInstance⟩
-  (((isTestSupermartingale_sequentialNull_effectiveSet_of_iidNull hS₁ hpos hM).anti_set
+  ((isTestSupermartingale_sequentialNull_effectiveSet_of_iidNull hS₁ hpos hM).anti_set
     (singleton_subset_iff.2 (infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦
-      hQ₁'))).isEProcess (by rintro _ rfl; infer_instance)).isLevelStoppingTime_hittingAfter α
+      hQ₁'))).isEProcess.isLevelStoppingTime_hittingAfter α
 
 /-- **Test supermartingales see the convex hull of the null** [EVR26, Note 32, Statement 1].
 Let `S₁` be a set of probability measures on `𝓧`, each of which charges every point. A test
@@ -207,8 +207,8 @@ theorem measure_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
     (hR : ∀ᶠ i in l, R i ∈ convexHull ℝ≥0∞ S₁) (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hQ₁ : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (Q₁ {x}))) (α : ℝ≥0∞) :
     Measure.infinitePi (fun _ : ℕ ↦ Q₁) {ω | hittingAfter M (Ici α⁻¹) 0 ω < ⊤} ≤ α :=
-  ((isTestSupermartingale_infinitePi_of_tendsto hS₁ hpos hM hR Q₁ hQ₁).isEProcess
-    (by rintro _ rfl; infer_instance)).isLevelStoppingTime_hittingAfter α |>.measure_lt_top_le _ rfl
+  (isTestSupermartingale_infinitePi_of_tendsto hS₁ hpos hM hR Q₁ hQ₁).isEProcess
+    |>.isLevelStoppingTime_hittingAfter α |>.measure_lt_top_le _ rfl
 
 /-- **The tests of the test supermartingales of a null make at least `log (1/α) / a₁`
 observations** [EVR26, Note 32, Statement 1]. Let `S₁` be a set of probability measures on `𝓧`,
@@ -232,7 +232,6 @@ theorem toENNReal_log_inv_div_maxEPower_le_lintegral_hittingAfter
       ((indepNull_mono (subset_inter subset_effectiveSet fun P hP ↦ hS₁ P hP)).trans
         (indepNull_subset_sequentialNull fun _ hP ↦ hP.2))
   exact toENNReal_log_inv_div_maxEPower_le_lintegral_of_indepNull Q₁ hS₁
-    ((hM'.isEProcess fun P hP ↦ have := isProbabilityMeasure_of_mem_indepNull hS₁ P hP;
-      inferInstance).isLevelStoppingTime_hittingAfter α)
+    (hM'.isEProcess.isLevelStoppingTime_hittingAfter α)
 
 end ProbabilityTheory

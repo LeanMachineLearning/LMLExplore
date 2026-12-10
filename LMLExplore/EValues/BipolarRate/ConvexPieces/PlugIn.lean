@@ -227,10 +227,8 @@ theorem isEProcess_minPlugInLikelihoodRatio {C : κ → Set (ι → ℝ)} (hC : 
   refine isEProcess_iff_forall_singleton.2 ⟨adapted_minPlugInLikelihoodRatio hψhat lam,
     fun P hP ↦ ?_⟩
   obtain ⟨j, hj⟩ := mem_iUnion.1 hP
-  have hE := ((isTestSupermartingale_plugInLikelihoodRatio (hC j) (hC01 j) (hlam01 j) (hlam j)
-    (hmin j) hψhat hψhat01).isEProcess fun P hP ↦
-      have := isProbabilityMeasure_of_mem_sequentialNull hP; inferInstance).anti_set
-    (singleton_subset_iff.2 hj)
+  have hE := (isTestSupermartingale_plugInLikelihoodRatio (hC j) (hC01 j) (hlam01 j) (hlam j)
+    (hmin j) hψhat hψhat01).isEProcess.anti_set (singleton_subset_iff.2 hj)
   exact hE.mono (adapted_minPlugInLikelihoodRatio hψhat lam) fun n ω ↦
     minPlugInLikelihoodRatio_le ψhat lam j n ω
 

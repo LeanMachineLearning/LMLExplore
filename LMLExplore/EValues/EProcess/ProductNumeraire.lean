@@ -375,7 +375,6 @@ theorem isNumeraireAt_prod_sequentialNull (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsPr
   · exact (isTestSupermartingale_prod_sequentialNull (r := fun i _ ↦ X i)
       (fun i ↦ measurable_piLT_apply (Nat.lt_succ_self i))
       (fun i ↦ (hX i).measurable.comp measurable_snd) fun i _ ↦ (hX i).isEVar).isEProcess
-      fun _ hP ↦ have := isProbabilityMeasure_of_mem_sequentialNull hP; inferInstance
 
 /-- **The product of one-step numeraires is optimal at every fixed time**
 [EVR26, Note 40, Proposition 6 (2)], whether the numeraires are finite or not. Let `S₁ i` be

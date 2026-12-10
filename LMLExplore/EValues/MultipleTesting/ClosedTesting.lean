@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.MultipleTesting.ClosedEBH
 public import LMLExplore.EValues.PostHoc
+import LMLExplore.EValues.EProcess.SequentialTest
 public import Mathlib.Probability.Independence.Integration
 
 /-!
@@ -344,10 +345,10 @@ theorem isFamilyWiseValid_adjustedEValue_stoppedValueLimsup
 /-- **Uniform control in time of the family-wise error rate** [HL25, Theorem 2.5]: for
 e-processes `e S` for the intersections of the nulls of the nonempty sets `S`, in a common
 filtration, the probability that the adjusted e-value of some true null ever reaches `α⁻¹` is at
-most `α`, under every probability measure. -/
+most `α`, under every measure. -/
 theorem measure_exists_inv_le_adjustedEValue_le
     (he : ∀ S : Finset ι, S.Nonempty → IsEProcess (e S) ℱ (⋂ i ∈ S, H i)) (P : Measure Ω)
-    [IsProbabilityMeasure P] (α : ℝ≥0∞) :
+    (α : ℝ≥0∞) :
     P {ω | ∃ n, ∃ i ∈ trueNulls H P, α⁻¹ ≤ adjustedEValue (fun S ↦ e S n) i ω} ≤ α := by
   rcases (trueNulls H P).eq_empty_or_nonempty with hN | hN
   · simp [hN]
