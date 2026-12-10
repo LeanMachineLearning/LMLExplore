@@ -48,7 +48,8 @@ over `m` independent points `y` of law `Q`, of the product of the `G (y (σ i))`
 `MeasureTheory.Measure.pi_bind_pi`). So `Q ^ n`, scaled by the fraction
 `m (m - 1) ⋯ (m - n + 1) / m ^ n` of the injective maps, is below an average of members of the
 `n`-sample null, and that fraction tends to `1` as `m → ∞`: `Q ^ n` is in the effective null of
-the `n`-sample null (`ProbabilityTheory.maxEPower_eq_zero_of_mem_effectiveSet`).
+the `n`-sample null
+(`ProbabilityTheory.maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull`).
 
 The instance is [EVR26, Note 19]. Its statements and proofs are adapted from
 `EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the paper project
@@ -201,9 +202,8 @@ theorem maxLogGrowth_finitelySupported_mixtures_eq_zero (Q : Measure 𝓧) [IsPr
     (hε : ε ≤ 1) (n : ℕ) :
     maxLogGrowth Q {(1 - ε) • F + ε • Q | (F : Measure 𝓧) (_ : IsProbabilityMeasure F)
       (_ : ∃ s : Set 𝓧, s.Finite ∧ F sᶜ = 0)} n = 0 := by
-  rw [maxLogGrowth_def]
-  refine maxEPower_eq_zero_of_mem_effectiveSet
-    (measure_univ_le_one_of_mem_sampleNull (measure_univ_mixture_le_one hε) n)
+  refine (maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q
+    (measure_univ_mixture_le_one hε) n).2
       fun E hE ↦ ENNReal.le_of_forall_lt_one_mul_le fun a ha ↦ ?_
   -- the fraction of the injective maps among the maps `Fin n → Fin m` tends to `1`
   obtain ⟨m, ham, hm⟩ := (((ENNReal.tendsto_descFactorial_mul_inv_pow n).eventually

@@ -58,6 +58,9 @@ the same e-variables and the same effective null.
   absolutely continuous with respect to `μ`, so is every member of the effective null.
 * `ProbabilityTheory.le_of_mem_effectiveSet`: if every member of `S` is setwise at most a measure
   `ν`, so is every member of the effective null.
+* `ProbabilityTheory.measure_le_iSup_of_mem_effectiveSet`: every member of the effective null gives
+  a measurable set at most the supremum of its measures under the members of `S` (one inequality
+  of [RR26, Lemma 3.8]).
 * `ProbabilityTheory.IsEVar.le_one_of_dirac_mem_effectiveSet`: an e-variable is at most `1` at
   every point whose point mass is in the effective null.
 * `ProbabilityTheory.mem_effectiveSet_of_measure_univ_le_one`: if the effective null contains every
@@ -101,6 +104,7 @@ rather than in its effective null.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810, Definition 3.1, Example 4.4 and
   Lemma 4.5.
+* [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Fact 3.6, §6.3.1 and Theorem 6.10.
 -/
@@ -253,6 +257,17 @@ theorem le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) (hS : ∀ P ∈ S, 
   -- the bound `P s ≤ ν s` on the null is a bound on the integral of the indicator of `s`
   have h := lintegral_le_of_mem_effectiveSet hμ (measurable_one.indicator hs) (c := ν s)
     fun P hP ↦ (lintegral_indicator_one hs).trans_le (Measure.le_iff'.1 (hS P hP) s)
+  rwa [lintegral_indicator_one hs] at h
+
+/-- **Events under the effective null** (one inequality of [RR26, Lemma 3.8]). Every member of the
+effective null of `S` gives a measurable set at most the supremum of its measures under the
+members of `S`. -/
+theorem measure_le_iSup_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {s : Set Ω}
+    (hs : MeasurableSet s) : μ s ≤ ⨆ P ∈ S, P s := by
+  -- the bound on the null is a bound on the integral of the indicator of `s`
+  have h := lintegral_le_of_mem_effectiveSet hμ (measurable_one.indicator hs)
+    (c := ⨆ P ∈ S, P s) fun P hP ↦
+      (lintegral_indicator_one hs).trans_le (le_iSup₂ (f := fun P (_ : P ∈ S) ↦ P s) P hP)
   rwa [lintegral_indicator_one hs] at h
 
 /-! ### Nulls whose effective null contains the point masses -/
