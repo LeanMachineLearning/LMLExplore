@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.EValues.Null.Basic
+import LMLExplore.MeasureTheory.Measure.TotalVariation.SetFunction
 
 /-!
 # The closed convex hull of the laws of a block of observations
@@ -64,6 +65,13 @@ identity of `EValues/PowerOne/FixedBlock.lean`.
 The definition is adapted from `Ram2026/Defs.lean` (commit `b6ae991`) in the paper project
 `RemyDegenne/Ramdas2026Complete`, where the hull is taken among the functionals on the bounded
 measurable functions; here it is taken among the set functions.
+
+The closed convex conditions on finite sums of values, the upper bounds on values and the real
+values on finitely many sets are the cases of the laws `P ^ n` of the statements for the closure of
+the convex hull of any set of set functions
+(`MeasureTheory.sum_apply_mem_of_mem_closure_convexHull`,
+`MeasureTheory.apply_le_of_mem_closure_convexHull`,
+`MeasureTheory.closure_convexHull_subset_image_closure_convexHull`).
 
 ## References
 
@@ -131,13 +139,9 @@ block hull. -/
 theorem sum_apply_mem_of_mem_blockHull {ι : Type*} (t : Finset ι) (A : ι → Set (Fin n → 𝓧))
     {s : Set ℝ≥0∞} (hs : Convex ℝ≥0∞ s) (hsc : IsClosed s)
     (h : ∀ P ∈ S, ∑ i ∈ t, Measure.pi (fun _ : Fin n ↦ P) (A i) ∈ s)
-    (hμ : μ ∈ blockHull S n) : ∑ i ∈ t, μ (A i) ∈ s := by
-  refine blockHull_subset_of_isClosed (C := {f | ∑ i ∈ t, f (A i) ∈ s}) ?_
-    (hsc.preimage (continuous_finsetSum _ fun i _ ↦ continuous_apply (A i))) h hμ
-  -- the map `f ↦ ∑ i ∈ t, f (A i)` is `ℝ≥0∞`-linear
-  convert hs.linear_preimage
-    (∑ i ∈ t, LinearMap.proj (R := ℝ≥0∞) (φ := fun _ : Set (Fin n → 𝓧) ↦ ℝ≥0∞) (A i))
-  simp
+    (hμ : μ ∈ blockHull S n) : ∑ i ∈ t, μ (A i) ∈ s :=
+  sum_apply_mem_of_mem_closure_convexHull t A hs hsc (forall_mem_image.2 h)
+    ((blockHull_def S n).subset hμ)
 
 /-- **Upper bounds on finite sums pass to the block hull**: if the laws `P ^ n`, `P ∈ S`, have
 `∑ i ∈ t, P ^ n (A i) ≤ c`, then so do the members of the block hull. -/
@@ -156,9 +160,8 @@ theorem le_sum_apply_of_mem_blockHull {ι : Type*} (t : Finset ι) (A : ι → S
 /-- **Upper bounds pass to the block hull**: if the laws `P ^ n`, `P ∈ S`, have `P ^ n s ≤ c`, then
 so do the members of the block hull. -/
 theorem apply_le_of_mem_blockHull (s : Set (Fin n → 𝓧)) {c : ℝ≥0∞}
-    (h : ∀ P ∈ S, Measure.pi (fun _ : Fin n ↦ P) s ≤ c) (hμ : μ ∈ blockHull S n) : μ s ≤ c := by
-  simpa using sum_apply_le_of_mem_blockHull (Finset.univ : Finset Unit) (fun _ ↦ s)
-    (by simpa using h) hμ
+    (h : ∀ P ∈ S, Measure.pi (fun _ : Fin n ↦ P) s ≤ c) (hμ : μ ∈ blockHull S n) : μ s ≤ c :=
+  apply_le_of_mem_closure_convexHull s (forall_mem_image.2 h) ((blockHull_def S n).subset hμ)
 
 /-- **Lower bounds pass to the block hull**: if the laws `P ^ n`, `P ∈ S`, have `c ≤ P ^ n s`, then
 so do the members of the block hull. -/
@@ -206,23 +209,8 @@ theorem closure_convexHull_subset_image_blockHull (hS : ∀ P ∈ S, P univ ≤ 
     {ι : Type*} (A : ι → Set (Fin n → 𝓧)) :
     closure (convexHull ℝ ((fun P i ↦ (Measure.pi (fun _ : Fin n ↦ P) (A i)).toReal) '' S)) ⊆
       (fun μ i ↦ (μ (A i)).toReal) '' blockHull S n := by
-  set L : (Set (Fin n → 𝓧) → ℝ≥0∞) → ι → ℝ := fun μ i ↦ (μ (A i)).toReal
-  set H := convexHull ℝ≥0∞ ((fun P ↦ ⇑(Measure.pi fun _ : Fin n ↦ P)) '' S)
-  have hH : H ⊆ blockHull S n := subset_closure
-  have hcl : IsClosed (L '' blockHull S n) :=
-    ((isCompact_blockHull S n).image_of_continuousOn (continuousOn_pi.2 fun i ↦
-      ENNReal.continuousOn_toReal.comp (continuous_apply (A i)).continuousOn
-        fun μ hμ ↦ apply_ne_top_of_mem_blockHull hS hμ _)).isClosed
-  refine closure_minimal ((convexHull_min ?_ ?_).trans (image_mono hH)) hcl
-  · rintro _ ⟨P, hP, rfl⟩
-    exact ⟨_, subset_convexHull ℝ≥0∞ _ (mem_image_of_mem _ hP), rfl⟩
-  · rintro _ ⟨f, hf, rfl⟩ _ ⟨g, hg, rfl⟩ a b ha hb hab
-    refine ⟨ENNReal.ofReal a • f + ENNReal.ofReal b • g, convex_convexHull ℝ≥0∞ _ hf hg zero_le
-      zero_le (by rw [← ENNReal.ofReal_add ha hb, hab, ENNReal.ofReal_one]), funext fun i ↦ ?_⟩
-    simp only [L, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    rw [ENNReal.toReal_add
-      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (apply_ne_top_of_mem_blockHull hS (hH hf) _))
-      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (apply_ne_top_of_mem_blockHull hS (hH hg) _)),
-      ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb]
+  have h := closure_convexHull_subset_image_closure_convexHull (A := A) ENNReal.one_ne_top
+    (forall_mem_image.2 fun P hP i ↦ apply_le_one_of_mem_blockHull hS (coe_pi_mem_blockHull hP n) _)
+  rwa [image_image, ← blockHull_def] at h
 
 end ProbabilityTheory
