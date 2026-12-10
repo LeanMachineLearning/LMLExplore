@@ -45,8 +45,12 @@ The lower bound is a Sanov-type argument on the tables of the designs. For a box
 inequalities of `V` (`ProbabilityTheory.testBoxEvent`) has probability at most `exp (- c)` under
 every instance of `Λ`, for `c` at most the cost `⨅ κ ∈ V, ∑ a, n a * KL(κ a, ν a)` of the box
 [Csi84], also for unbounded test functions; so `1/2 + (1/2) e^c 𝟙_A` is an e-variable for the
-laws of the table under `Λ`, and the law of large numbers at `μ` gives `P_μ(A_n(V)) → 1` along
-the designs proportional to `x`.
+laws of the table under `Λ`. When `V` is around `μ`, the law of large numbers at `μ` gives
+`P_μ(A_n(V)) → 1` along the designs `n = k • r` made of `k` tables of a design `r`, so the bipolar
+rate of the tables of `r` is at least the cost `⨅ κ ∈ V, Ψ_r(κ)` of the box. The lower bound on the
+growth follows from these bipolar rates
+(`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`), as on a finite
+alphabet.
 
 ## Main definitions
 
@@ -63,6 +67,9 @@ the designs proportional to `x`.
 * `ProbabilityTheory.iSup_testEnvelope_le_designRate`: `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D*`.
 * `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_testEnvelope_eq`,
   `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq`: the equality cases.
+* `ProbabilityTheory.iInf_weightedKLInf_le_bipolarRate_designLaw`: if the test functions of a box
+  `V` around `μ` are measurable and integrable under the instances of `Λ`, the bipolar rate of the
+  tables of a design `r` is at least the cost `⨅ κ ∈ V, Ψ_r(κ)` of `V`.
 * `ProbabilityTheory.ofReal_exp_mul_designLaw_testBoxEvent_le_one`: the Sanov-type bound on the
   table of a design [Csi84]; the bound for one source is
   `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_integrable`.
@@ -415,6 +422,53 @@ theorem isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent [Fintype α]
     refine ofReal_exp_mul_designLaw_testBoxEvent_le_one hFm (hFΛ ν hν) hne fun κ hκ ↦ ?_
     exact (hc.trans (iInf₂_le κ hκ)).trans ((weightedKLInf_le_sum hν).trans_eq (by simp))
 
+/-! ### The bipolar rates of the tables -/
+
+/-- **The bipolar rate of the tables of a design from a box.** If the box `V = testBox F q ε` of
+measurable test functions, integrable under the instances of `Λ`, instances of probability
+measures, is around `μ`, then for every design `r` the bipolar rate of the tables of `r` under `μ`
+against the tables of `r` under the instances of `Λ` is at least the cost `⨅ κ ∈ V, Ψ_r(κ)` of the
+box. -/
+theorem iInf_weightedKLInf_le_bipolarRate_designLaw [Fintype α]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (hFm : ∀ a, ∀ g ∈ F a, Measurable g)
+    (hFΛ : ∀ ν ∈ Λ, ∀ a, ∀ g ∈ F a, Integrable g (ν a)) (hV : IsTestBoxAround F q ε μ)
+    (r : α → ℕ) :
+    ((⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ (fun a ↦ (r a : ℝ≥0)) : ℝ≥0∞) : EReal) ≤
+      bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by
+  have := hV.isProbabilityMeasure
+  -- the law of large numbers on the tables of the designs `(k + 1) • r`, of `k + 1` blocks
+  set p : ℕ → ℝ := fun k ↦ (designLaw μ ((k + 1) • r)).real (testBoxEvent F q ε ((k + 1) • r))
+  have hp : Tendsto p atTop (𝓝 1) := by
+    refine (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp
+      (tendsto_designLaw_testBoxEvent hFm hV fun a ↦ ?_)
+    rcases eq_or_ne (r a) 0 with h | h
+    · exact .inl fun k ↦ by simp [h]
+    refine .inr (tendsto_atTop_mono (fun k ↦ ?_) (tendsto_add_atTop_nat 1))
+    simpa using Nat.le_mul_of_pos_right (k + 1) (Nat.pos_of_ne_zero h)
+  refine EReal.ge_of_forall_gt_iff_ge.1 fun c hc ↦ ?_
+  have hcV : ENNReal.ofReal c ≤ ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ (fun a ↦ (r a : ℝ≥0)) := by
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
+    exact max_le hc.le (EReal.coe_ennreal_nonneg _)
+  -- the bet `1/2 + (1/2) e^((k + 1) c) 𝟙_A` on the event `A` of the box on `k + 1` tables of `r`
+  refine le_bipolarRate_of_tendsto (r := fun k ↦ (k + 1) * c * p k - Real.log 2) (fun k ↦ ?_) ?_
+  · have hcost : ENNReal.ofReal ((k + 1) * c) ≤
+        ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (((k + 1) • r) a : ℝ≥0) := by
+      rw [ENNReal.ofReal_mul (by positivity), ← Nat.cast_succ, ENNReal.ofReal_natCast]
+      refine le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (hcV.trans (iInf₂_le κ hκ)) _).trans
+        (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by simp)
+    rw [maxLogGrowth_designLaw μ hΛ r, designValue_def]
+    exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _
+      (measurableSet_testBoxEvent hFm _) _).trans
+      ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩
+        hcost).eintegral_log_le_maxEPower _)
+  · -- `((k + 1) c p_k - log 2) / (k + 1) = c p_k - log 2 / (k + 1) → c`
+    have h := (hp.const_mul c).sub
+      ((tendsto_const_div_atTop_nhds_zero_nat (Real.log 2)).comp (tendsto_add_atTop_nat 1))
+    rw [mul_one, sub_zero] at h
+    refine h.congr fun k ↦ ?_
+    simp only [Function.comp_apply, Nat.cast_add, Nat.cast_one]
+    field_simp
+
 /-! ### The lower bound on the growth of the designs -/
 
 section Growth
@@ -461,60 +515,12 @@ private lemma iInf_weightedKLInf_le_designGrowth
     (x : α → ℝ≥0) :
     ((⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x : ℝ≥0∞) : EReal) ≤ designGrowth μ Λ x := by
   have := hV.isProbabilityMeasure
-  set L := ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ x
-  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
-  refine le_of_forall_lt_imp_le_of_dense fun b hb ↦ ?_
-  rcases le_or_gt b 0 with hb0 | hb0
-  · exact hb0.trans (designGrowth_nonneg μ hΛ1 x)
-  -- `b` is a positive real `ℓ`, and `ℓ < ℓ' < L` for a real `ℓ'`
-  obtain ⟨ℓ, rfl⟩ : ∃ ℓ : ℝ, (ℓ : EReal) = b :=
-    ⟨b.toReal, EReal.coe_toReal (hb.trans_le le_top).ne (ne_bot_of_gt hb0)⟩
-  have hℓ0 : 0 < ℓ := by exact_mod_cast hb0
-  have hℓL : ENNReal.ofReal ℓ < L := by
-    rw [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_ennreal_ofReal, max_eq_left hℓ0.le]
-    exact hb
-  obtain ⟨b', hb'1, hb'2⟩ := exists_between hℓL
-  have hb'top : b' ≠ ⊤ := (hb'2.trans_le le_top).ne
-  set ℓ' := b'.toReal
-  have hℓℓ' : ℓ < ℓ' := by
-    rw [← ENNReal.ofReal_lt_ofReal_iff_of_nonneg hℓ0.le, ENNReal.ofReal_toReal hb'top]
-    exact hb'1
-  have hℓ'0 : 0 < ℓ' := hℓ0.trans hℓℓ'
-  have hℓ'L : ENNReal.ofReal ℓ' < L := by rwa [ENNReal.ofReal_toReal hb'top]
-  refine le_designGrowth_of_forall_sub_le fun η hη ↦ ?_
-  set N : ℕ → α → ℕ := fun m ↦ proportionalDesign x η m
-  -- the law of large numbers under `μ`: the event of the box has probability above `ℓ / ℓ'`
-  -- for the large designs
-  have hlim : Tendsto (fun m ↦ (designLaw μ (N m)).real (testBoxEvent F q ε (N m))) atTop
-      (𝓝 1) :=
-    (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp
-      (tendsto_designLaw_testBoxEvent_proportionalDesign hFm hV x η)
-  obtain ⟨M, hM⟩ := eventually_atTop.1 (hlim.eventually (lt_mem_nhds ((div_lt_one hℓ'0).2 hℓℓ')))
-  refine ⟨M * ℓ + Real.log 2, fun m _ ↦ ?_⟩
-  rcases lt_or_ge m M with hmM | hmM
-  · -- the first designs: the value is nonnegative
-    refine le_trans ?_ (designValue_nonneg μ hΛ1 _)
-    have : (m : ℝ) * ℓ ≤ M * ℓ := by gcongr
-    exact_mod_cast (by linarith [Real.log_pos (one_lt_two : (1 : ℝ) < 2)] :
-      (m : ℝ) * ℓ - (M * ℓ + Real.log 2) ≤ 0)
-  -- the e-variable of the event of the box, at the level `m ℓ'`
-  have hc : ENNReal.ofReal (m * ℓ') ≤
-      ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (N m a : ℝ≥0) :=
-    ofReal_mul_le_iInf_weightedKLInf_proportionalDesign hℓ'L.le η m
-  have h := (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator (designLaw μ (N m))
-    (measurableSet_testBoxEvent hFm (N m)) (m * ℓ')).trans
-    ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩
-      hc).eintegral_log_le_maxEPower _)
-  rw [← designValue_def] at h
-  refine le_trans (EReal.coe_le_coe_iff.2 ?_) h
-  have hPm := (hM m hmM).le
-  rw [div_le_iff₀ hℓ'0] at hPm
-  have : (m : ℝ) * ℓ ≤ m * ℓ' * (designLaw μ (N m)).real (testBoxEvent F q ε (N m)) := by
-    calc (m : ℝ) * ℓ
-    _ ≤ m * ((designLaw μ (N m)).real (testBoxEvent F q ε (N m)) * ℓ') := by gcongr
-    _ = _ := by ring
-  have hMℓ : 0 ≤ (M : ℝ) * ℓ := by positivity
-  linarith
+  -- `q` times the cost of the box at `x` is at most its cost at the design `⌈q x⌉`, hence at most
+  -- the bipolar rate of the tables of `⌈q x⌉`
+  exact le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw hΛ (.of_forall fun q ↦
+    (EReal.coe_ennreal_le_coe_ennreal_iff.2
+      (natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x 0 q)).trans
+    (iInf_weightedKLInf_le_bipolarRate_designLaw hΛ hFm hFΛ hV _))
 
 /-- **The lower bound on the growth of the designs** [DS26, Proposition 6.18]. If the test
 functions are measurable and integrable under every instance of `Λ`, an instance of probability
