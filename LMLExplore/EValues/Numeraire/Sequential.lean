@@ -17,6 +17,8 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Topology.Order.IntermediateValue
+import TauCeti.MeasureTheory.Measure.AbsolutelyContinuous
+import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 
 /-!
 # The numeraires of the sample sizes, as a process
@@ -65,10 +67,13 @@ versions agree everywhere.
 
 For the null `{P₁, P₂}`, a likelihood ratio of `Q₁ ^ n` against a mixture
 `w P₁ ^ n + (1 - w) P₂ ^ n` that has expectation at most `1` under `P₁ ^ n` and `P₂ ^ n` is the
-numeraire. If `∫⁻ x, P₂ {x} / P₁ {x} ∂Q₁ ≤ 1`, the weight `w = 1` works for every `n`, and the
-numeraires are the products of copies of the likelihood ratio of `Q₁` against `P₁`. If both
-expectations exceed `1`, the intermediate value theorem, applied to the difference of the two
-null expectations of the likelihood ratio, gives a weight `0 < w < 1` for which both are `1`.
+numeraire: the mixture is in the effective null and charges every point, so this is the
+identification of numeraires as likelihood ratios against the effective null,
+`ProbabilityTheory.isNumeraire_of_ae_eq_rnDeriv`. If `∫⁻ x, P₂ {x} / P₁ {x} ∂Q₁ ≤ 1`, the
+weight `w = 1` works for every `n`, and the numeraires are the products of copies of the
+likelihood ratio of `Q₁` against `P₁`. If both expectations exceed `1`, the intermediate value
+theorem, applied to the difference of the two null expectations of the likelihood ratio, gives a
+weight `0 < w < 1` for which both are `1`.
 The e-process property at the stopping times that stop after `k + 1` observations on one sample
 and after `k + 2` otherwise, with `k + 2` the number of points of the space, then forces the
 weights for `k + 1` and `k + 2` observations to give the same mixture of the first `k + 1`
@@ -148,19 +153,9 @@ private lemma isProbabilityMeasure_of_mem_pair {β : Type*} [MeasurableSpace β]
   simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
   rintro μ (rfl | rfl) <;> infer_instance
 
-/-- Dividing by the likelihood ratio `ENNReal.ofReal (q / m)` and multiplying by the mass
-`ENNReal.ofReal q` multiplies by the mixture mass `ENNReal.ofReal m`. -/
-private lemma div_ofReal_div_mul_ofReal (y : ℝ≥0∞) {q m : ℝ} (hq : 0 < q) (hm : 0 < m) :
-    y / ENNReal.ofReal (q / m) * ENNReal.ofReal q = y * ENNReal.ofReal m := by
-  have hq0 : ENNReal.ofReal q ≠ 0 := (ENNReal.ofReal_pos.2 hq).ne'
-  rw [ENNReal.ofReal_div_of_pos hm, div_eq_mul_inv y,
-    ENNReal.inv_div (Or.inr ENNReal.ofReal_ne_top) (Or.inr hq0), mul_assoc,
-    ENNReal.div_mul_cancel hq0 ENNReal.ofReal_ne_top]
-
 /-- **The likelihood ratio against a mixture.** On a finite space, if the likelihood ratio of
 `Q` against the mixture `w P₁ + (1 - w) P₂` has expectation at most `1` under `P₁` and `P₂`, it is
-the numeraire for `{P₁, P₂}`: the expectation under `Q` of the ratio of an e-variable `Y` to it
-is the expectation of `Y` under the mixture. The masses are given as real functions. -/
+the numeraire for `{P₁, P₂}`. The masses are given as real functions. -/
 private lemma isNumeraire_ofReal_div_mix {β : Type*} [MeasurableSpace β]
     [MeasurableSingletonClass β] [Fintype β] {Q P₁ P₂ : Measure β} [IsProbabilityMeasure Q]
     [IsProbabilityMeasure P₁] [IsProbabilityMeasure P₂] {q a b : β → ℝ} (hq : ∀ x, 0 < q x)
@@ -171,8 +166,20 @@ private lemma isNumeraire_ofReal_div_mix {β : Type*} [MeasurableSpace β]
     (hE₂ : ∑ x, b x * (q x / (w * a x + (1 - w) * b x)) ≤ 1) :
     IsNumeraire (fun x ↦ ENNReal.ofReal (q x / (w * a x + (1 - w) * b x))) {P₁, P₂} Q := by
   set m : β → ℝ := fun x ↦ w * a x + (1 - w) * b x with hm_def
-  have hS : ∀ μ ∈ ({P₁, P₂} : Set (Measure β)), IsProbabilityMeasure μ :=
-    isProbabilityMeasure_of_mem_pair
+  -- the ratio is the likelihood ratio of `Q` against the mixture `R`, a member of the effective
+  -- null that charges every point
+  set R : Measure β := ENNReal.ofReal w • P₁ + ENNReal.ofReal (1 - w) • P₂ with hR_def
+  have hR : ∀ x, R {x} = ENNReal.ofReal (m x) := fun x ↦ by
+    simp only [hR_def, add_apply, smul_apply, smul_eq_mul, hP₁, hP₂, hm_def]
+    rw [← ENNReal.ofReal_mul hw0, ← ENNReal.ofReal_mul (by linarith),
+      ← ENNReal.ofReal_add (mul_nonneg hw0 (ha x)) (mul_nonneg (by linarith) (hb x))]
+  have hR0 : ∀ x, R {x} ≠ 0 := fun x ↦ by
+    rw [hR]
+    exact (ENNReal.ofReal_pos.2 (hm x)).ne'
+  have hS : ∀ μ ∈ ({P₁, P₂} : Set (Measure β)), μ Set.univ ≤ 1 := by simp
+  have hRS : R ∈ effectiveSet {P₁, P₂} :=
+    convex_effectiveSet (subset_effectiveSet (by simp)) (subset_effectiveSet (by simp)) zero_le
+      zero_le (by rw [← ENNReal.ofReal_add hw0 (by linarith), add_sub_cancel, ENNReal.ofReal_one])
   have hint : ∀ (c : β → ℝ), (∀ x, 0 ≤ c x) → ∀ (μ : Measure β),
       (∀ x, μ {x} = ENNReal.ofReal (c x)) →
       ∫⁻ x, ENNReal.ofReal (q x / m x) ∂μ = ENNReal.ofReal (∑ x, c x * (q x / m x)) := by
@@ -189,29 +196,11 @@ private lemma isNumeraire_ofReal_div_mix {β : Type*} [MeasurableSpace β]
       exact ENNReal.ofReal_le_one.2 hE₁
     · rw [hint b hb _ hP₂]
       exact ENNReal.ofReal_le_one.2 hE₂
-  rw [isNumeraire_iff]
-  refine ⟨hW, fun Y hY ↦ ?_⟩
-  have hsupp : (fun x ↦ ENNReal.ofReal (q x / m x)).fsupport = Set.univ := by
-    ext x
-    simp only [Function.fsupport, Set.mem_inter_iff, Set.mem_ofPred_eq, Set.mem_univ, iff_true]
-    exact ⟨ENNReal.ofReal_ne_top, (ENNReal.ofReal_pos.2 (div_pos (hq x) (hm x))).ne'⟩
-  have hY₁ : ∫⁻ x, Y x ∂P₁ ≤ 1 := hY.lintegral_le_one (by simp)
-  have hY₂ : ∫⁻ x, Y x ∂P₂ ≤ 1 := hY.lintegral_le_one (by simp)
-  rw [hsupp, measure_univ, lintegral_fintype]
-  calc ∑ x, Y x / ENNReal.ofReal (q x / m x) * Q {x}
-      = ∑ x, (ENNReal.ofReal w * (Y x * P₁ {x}) + ENNReal.ofReal (1 - w) * (Y x * P₂ {x})) := by
-        refine Finset.sum_congr rfl fun x _ ↦ ?_
-        rw [hQ, div_ofReal_div_mul_ofReal _ (hq x) (hm x), hP₁, hP₂,
-          ENNReal.ofReal_add (mul_nonneg hw0 (ha x)) (mul_nonneg (by linarith) (hb x)),
-          ENNReal.ofReal_mul hw0, ENNReal.ofReal_mul (by linarith)]
-        ring
-    _ = ENNReal.ofReal w * ∫⁻ x, Y x ∂P₁ + ENNReal.ofReal (1 - w) * ∫⁻ x, Y x ∂P₂ := by
-        rw [lintegral_fintype, lintegral_fintype, Finset.sum_add_distrib, Finset.mul_sum,
-          Finset.mul_sum]
-    _ ≤ ENNReal.ofReal w * 1 + ENNReal.ofReal (1 - w) * 1 := by gcongr
-    _ = 1 := by
-        rw [mul_one, mul_one, ← ENNReal.ofReal_add hw0 (by linarith), add_sub_cancel,
-          ENNReal.ofReal_one]
+  have := isFiniteMeasure_of_mem_effectiveSet hS hRS
+  refine isNumeraire_of_ae_eq_rnDeriv hS hW hRS
+    (TauCeti.absolutelyContinuous_of_forall_singleton_ne_zero hR0) (.of_forall fun x ↦ ?_)
+  rw [Measure.rnDeriv_eq_measure_singleton_div (hR0 x) (measure_ne_top R _), hQ, hR,
+    ← ENNReal.ofReal_div_of_pos (hm x)]
 
 /-- **Numeraires as likelihood ratios against a mixture.** On a finite space, with `Q` charging
 every point, a numeraire `X` of `n` observations for the `n`-sample null of `{P₁, P₂}` under
