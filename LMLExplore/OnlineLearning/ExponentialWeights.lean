@@ -10,7 +10,11 @@ public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Measure.Weighted
 public import LMLExplore.OnlineLearning.GibbsMixture
 public import Mathlib.Algebra.BigOperators.Field
+public import Mathlib.Analysis.Calculus.FDeriv.Prod
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
+import Mathlib.Analysis.Calculus.Deriv.Inv
+import Mathlib.Analysis.Calculus.FDeriv.Mul
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 
 /-!
@@ -76,6 +80,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   is a softmax; `softmax_add_apply`: the softmax of `v + u` is the update of `softmax v` by
   `exp u`.
 * `measurable_softmax`: `v ↦ softmax v` is measurable.
+* `hasFDerivAt_softmax`: the Jacobian of the softmax is `diag (softmax v) - softmax v (softmax v)ᵀ`:
+  the coordinate `a` has derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`.
 * `sum_mul_exp_neg_sub_one_add_le`: for nonnegative weights `p`, a nonnegative loss `y` and
   `η ≥ 0`, `∑ b, p b * (exp (-(η * y b)) - 1 + η * y b) ≤ η ^ 2 / 2 * ∑ b, p b * y b ^ 2`.
 * `sum_mul_exp_neg_sub_one_add_le_of_neg_one_le`: for nonnegative weights `p` and a loss `y` with
@@ -196,6 +202,29 @@ lemma measurable_softmax : Measurable (softmax (α := α)) := by
   simp_rw [softmax_apply]
   exact (Real.measurable_exp.comp (measurable_pi_apply a)).div
     (Finset.measurable_sum _ fun b _ ↦ Real.measurable_exp.comp (measurable_pi_apply b))
+
+/-- The **Jacobian of the softmax** is `diag (softmax v) - softmax v (softmax v)ᵀ`: the coordinate
+`w ↦ softmax w a` has at `v` the derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`,
+that is `u ↦ softmax v a * (u a - ∑ b, softmax v b * u b)`. -/
+theorem hasFDerivAt_softmax (v : α → ℝ) (a : α) :
+    HasFDerivAt (fun w ↦ softmax w a)
+      (softmax v a • (ContinuousLinearMap.proj a -
+        ∑ b, softmax v b • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : α ↦ ℝ) b)) v := by
+  have : Nonempty α := ⟨a⟩
+  have hS : 0 < ∑ b, exp (v b) := Finset.sum_pos (fun b _ ↦ exp_pos (v b)) univ_nonempty
+  have hsum : HasFDerivAt (fun w : α → ℝ ↦ ∑ b, exp (w b))
+      (∑ b, exp (v b) • ContinuousLinearMap.proj b) v :=
+    HasFDerivAt.fun_sum fun b _ ↦ (hasFDerivAt_apply b v).exp
+  simp_rw [softmax_apply, div_eq_mul_inv]
+  refine ((hasFDerivAt_apply a v).exp.mul
+    ((hasDerivAt_inv hS.ne').comp_hasFDerivAt v hsum)).congr_fderiv ?_
+  ext u
+  simp only [add_apply, smul_apply,
+    sub_apply, FunLike.coe_sum, Finset.sum_apply,
+    ContinuousLinearMap.proj_apply, smul_eq_mul, Function.comp_apply]
+  simp_rw [mul_comm _ (∑ b, exp (v b))⁻¹, mul_assoc, ← Finset.mul_sum]
+  field_simp
+  ring
 
 /-- **Second-order bound under exponential weights.** For nonnegative weights `p`, a nonnegative
 loss `y` and a learning rate `η ≥ 0`,
