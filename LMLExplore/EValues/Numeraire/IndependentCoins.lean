@@ -9,7 +9,7 @@ public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Algebra.BigOperators.Expect
-import Mathlib.Algebra.Order.BigOperators.Expect
+import LMLExplore.Algebra.Order.BigOperators.Expect
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 
 /-!
@@ -70,53 +70,12 @@ namespace ProbabilityTheory
 
 variable {ι : Type*} [Fintype ι] {θ : ι → ℝ} {S : Set (Measure (ι → Bool))}
 
-/-- The average of parameters in the closed cube lies in `[0, 1]`. -/
-private lemma expect_mem_Icc (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1) : 𝔼 i, θ i ∈ Icc (0 : ℝ) 1 := by
-  refine ⟨Finset.expect_nonneg fun i _ ↦ (hθ i (mem_univ i)).1, ?_⟩
-  rcases isEmpty_or_nonempty ι with hι | hι
-  · simp
-  · exact Finset.expect_le Finset.univ_nonempty fun i _ ↦ (hθ i (mem_univ i)).2
-
-/-- If the average of parameters in the closed cube is `0` or `1`, every parameter is equal to
-it. -/
-private lemma eq_const_expect (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1)
-    (h : 𝔼 i, θ i ∉ Ioo (0 : ℝ) 1) : θ = fun _ ↦ 𝔼 i, θ i := by
-  obtain ⟨h0, h1⟩ := expect_mem_Icc hθ
-  rcases h0.eq_or_lt with h0 | h0
-  · -- the parameters are nonnegative with average `0`
-    rw [← h0]
-    exact (Fintype.expect_eq_zero_iff_of_nonneg fun i ↦ (hθ i (mem_univ i)).1).1 h0.symm
-  have h1 : 𝔼 i, θ i = 1 := le_antisymm h1 (not_lt.1 fun h1 ↦ h ⟨h0, h1⟩)
-  have : Nonempty ι := by
-    by_contra hι
-    rw [not_nonempty_iff] at hι
-    simp at h1
-  -- the `1 - θ i` are nonnegative with average `0`
-  have h1' : 𝔼 i, (1 - θ i) = 0 := by
-    rw [Finset.expect_sub_distrib, Fintype.expect_const, h1, sub_self]
-  have := (Fintype.expect_eq_zero_iff_of_nonneg fun i ↦ sub_nonneg.2 (hθ i (mem_univ i)).2).1 h1'
-  rw [h1]
-  funext i
-  linarith [show 1 - θ i = 0 from congrFun this i]
-
-/-- The deviations of parameters from their average sum to `0`. -/
-private lemma sum_sub_expect (θ : ι → ℝ) : ∑ i, (θ i - 𝔼 j, θ j) = 0 := by
-  rw [Finset.sum_sub_distrib, Finset.sum_const, ← Finset.card_smul_expect, sub_self]
-
 /-- The members of a null of laws of i.i.d. coins are probability measures. -/
 private lemma measure_univ_le_one (hS : S ⊆ range fun p : ℝ ↦ prodBernoulli fun _ : ι ↦ p) :
     ∀ P ∈ S, P univ ≤ 1 := by
   intro P hP
   obtain ⟨p, rfl⟩ := hS hP
   exact prob_le_one
-
-/-- The law of independent coins with parameters `θ` in the closed cube is absolutely continuous
-with respect to the law of i.i.d. coins with the average parameter. -/
-theorem prodBernoulli_absolutelyContinuous_expect (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1) :
-    prodBernoulli θ ≪ prodBernoulli fun _ ↦ 𝔼 i, θ i := by
-  by_cases h : 𝔼 i, θ i ∈ Ioo (0 : ℝ) 1
-  · exact prodBernoulli_absolutelyContinuous θ fun _ _ ↦ h
-  · conv_lhs => rw [eq_const_expect hθ h]
 
 /-- **The likelihood ratio against the i.i.d. coins of the average parameter is an e-variable for
 the i.i.d. coins.** For parameters `θ` in the closed cube, the likelihood ratio of
@@ -139,9 +98,9 @@ theorem isEVar_prodBernoulli_div_prodBernoulli_expect (hθ : θ ∈ univ.pi fun 
         = (q - 𝔼 j, θ j) / ((𝔼 j, θ j) * (1 - 𝔼 j, θ j)) * ∑ i, (θ i - 𝔼 j, θ j) := by
           rw [Finset.mul_sum]
           exact Finset.sum_congr rfl fun i _ ↦ by ring
-      _ = 0 := by rw [sum_sub_expect, mul_zero]
+      _ = 0 := by rw [Finset.sum_sub_expect, mul_zero]
   · -- every coin has the average parameter, and the likelihood ratio is at most one
-    rw [← eq_const_expect hθ h]
+    rw [← Fintype.eq_const_expect_of_expect_notMem_Ioo (fun i ↦ hθ i (mem_univ i)) h]
     calc ∫⁻ x, prodBernoulli θ {x} / prodBernoulli θ {x} ∂(prodBernoulli fun _ : ι ↦ p)
         ≤ ∫⁻ _, 1 ∂(prodBernoulli fun _ : ι ↦ p) :=
           lintegral_mono fun _ ↦ ENNReal.div_self_le_one

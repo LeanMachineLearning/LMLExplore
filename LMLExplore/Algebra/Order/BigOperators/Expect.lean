@@ -13,7 +13,8 @@ public import Mathlib.Algebra.Order.BigOperators.Expect
 The mean `(∑ i ∈ s, f i) / #s` of a family over a nonempty finite set `s` lies between any bounds
 of its entries. This is `Finset.le_expect` and `Finset.expect_le` for the average `𝔼 i ∈ s, f i`,
 stated for the quotient of the sum by the cardinality, the form in which the empirical means of
-samples are written.
+samples are written. An average that reaches a bound of the entries forces every entry to equal
+it, and the deviations of the entries from their average sum to `0`.
 
 ## Main statements
 
@@ -22,11 +23,17 @@ samples are written.
 * `Finset.sum_one_sub_div_card`: the mean of the `1 - f i` is `1` minus the mean of the `f i`.
 * `Finset.le_add_of_sum_div_card_le`: an entry within `D` of every entry is at most `D` plus any
   upper bound of the mean.
+* `Finset.eq_of_forall_le_of_expect_le`, `Finset.eq_of_forall_le_of_le_expect`: if every entry is
+  at least `a` and the average is at most `a`, every entry is `a`; and dually for an upper bound.
+* `Finset.eq_expect_of_expect_notMem_Ioo`, `Fintype.eq_const_expect_of_expect_notMem_Ioo`: if the
+  entries lie in `[a, b]` and their average does not lie in `(a, b)`, every entry is equal to the
+  average.
+* `Finset.sum_sub_expect`: the deviations of the entries from their average sum to `0`.
 -/
 
 public section
 
-open scoped BigOperators
+open scoped BigOperators NNRat
 
 namespace Finset
 
@@ -56,4 +63,48 @@ theorem sum_one_sub_div_card {R : Type*} [DivisionRing R] [CharZero R] {s : Fins
   have hs0 : (#s : R) ≠ 0 := Nat.cast_ne_zero.2 hs.card_pos.ne'
   simp only [sum_sub_distrib, sum_const, nsmul_eq_mul, mul_one, sub_div, div_self hs0]
 
+/-- If every entry of a family over a finite set is at least `a` and their average is at most `a`,
+then every entry is `a`. -/
+theorem eq_of_forall_le_of_expect_le {s : Finset ι} {f : ι → K} {a : K} (hf : ∀ i ∈ s, a ≤ f i)
+    (h : 𝔼 i ∈ s, f i ≤ a) {i : ι} (hi : i ∈ s) : f i = a :=
+  le_antisymm (not_lt.1 fun hlt ↦ (lt_expect hf ⟨i, hi, hlt⟩).not_ge h) (hf i hi)
+
+/-- If every entry of a family over a finite set is at most `b` and their average is at least `b`,
+then every entry is `b`. -/
+theorem eq_of_forall_le_of_le_expect {s : Finset ι} {f : ι → K} {b : K} (hf : ∀ i ∈ s, f i ≤ b)
+    (h : b ≤ 𝔼 i ∈ s, f i) {i : ι} (hi : i ∈ s) : f i = b :=
+  le_antisymm (hf i hi) (not_lt.1 fun hlt ↦ (expect_lt hf ⟨i, hi, hlt⟩).not_ge h)
+
+/-- If the entries of a family over a finite set lie in `[a, b]` and their average does not lie in
+`(a, b)`, then every entry is equal to the average. -/
+theorem eq_expect_of_expect_notMem_Ioo {s : Finset ι} {f : ι → K} {a b : K}
+    (hf : ∀ i ∈ s, f i ∈ Set.Icc a b) (h : 𝔼 i ∈ s, f i ∉ Set.Ioo a b) {i : ι} (hi : i ∈ s) :
+    f i = 𝔼 j ∈ s, f j := by
+  have ha := le_expect ⟨i, hi⟩ fun j hj ↦ (hf j hj).1
+  have hb := expect_le ⟨i, hi⟩ fun j hj ↦ (hf j hj).2
+  rcases le_or_gt (𝔼 j ∈ s, f j) a with h' | h'
+  · rw [le_antisymm h' ha]
+    exact eq_of_forall_le_of_expect_le (fun j hj ↦ (hf j hj).1) h' hi
+  · have h' : b ≤ 𝔼 j ∈ s, f j := not_lt.1 fun hlt ↦ h ⟨h', hlt⟩
+    rw [le_antisymm hb h']
+    exact eq_of_forall_le_of_le_expect (fun j hj ↦ (hf j hj).2) h' hi
+
+/-- The deviations of the entries of a family over a finite set from their average sum to `0`. -/
+theorem sum_sub_expect {M : Type*} [AddCommGroup M] [Module ℚ≥0 M] (s : Finset ι) (f : ι → M) :
+    ∑ i ∈ s, (f i - 𝔼 j ∈ s, f j) = 0 := by
+  rw [sum_sub_distrib, sum_const, card_smul_expect, sub_self]
+
 end Finset
+
+namespace Fintype
+
+variable {ι K : Type*} [Fintype ι] [Semifield K] [LinearOrder K] [IsStrictOrderedRing K]
+
+/-- If the entries of a family over a finite type lie in `[a, b]` and their average does not lie in
+`(a, b)`, then the family is constant, equal to its average. -/
+theorem eq_const_expect_of_expect_notMem_Ioo {f : ι → K} {a b : K} (hf : ∀ i, f i ∈ Set.Icc a b)
+    (h : 𝔼 i, f i ∉ Set.Ioo a b) : f = fun _ ↦ 𝔼 i, f i :=
+  funext fun i ↦
+    Finset.eq_expect_of_expect_notMem_Ioo (fun i _ ↦ hf i) h (Finset.mem_univ i)
+
+end Fintype

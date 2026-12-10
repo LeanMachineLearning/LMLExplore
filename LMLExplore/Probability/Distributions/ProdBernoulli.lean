@@ -6,8 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+public import Mathlib.Algebra.BigOperators.Expect
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Bernoulli
+import LMLExplore.Algebra.Order.BigOperators.Expect
 import LMLExplore.MeasureTheory.Measure.Singletons
 import Statlib.Divergence.KullbackLeibler.CondKL
 
@@ -42,7 +44,9 @@ parameters (Statlib's `klDiv_pi`). Under `prodBernoulli θ`, the likelihood rati
   at least `δ ^ card ι` for `θ` in `[δ, 1 - δ] ^ ι`.
 * `ProbabilityTheory.prodBernoulli_singleton_ne_zero`: every point is charged for `θ` in
   `(0, 1) ^ ι`, so that `ProbabilityTheory.prodBernoulli_absolutelyContinuous`: `prodBernoulli θ`
-  then dominates every law of coins; `ProbabilityTheory.exists_pos_forall_le_and_le_one_sub`: the
+  then dominates every law of coins; `ProbabilityTheory.prodBernoulli_absolutelyContinuous_expect`:
+  for `θ` in `[0, 1] ^ ι`, `prodBernoulli θ` is dominated by the i.i.d. coins of the average
+  parameter; `ProbabilityTheory.exists_pos_forall_le_and_le_one_sub`: the
   coordinates of a point of the open cube are bounded away from `0` and `1`.
 * `ProbabilityTheory.klDiv_prodBernoulli`: the relative entropy is the sum of the binary relative
   entropies of the parameters; `ProbabilityTheory.toReal_klDiv_prodBernoulli`: its real value, for
@@ -61,7 +65,7 @@ LMLExplore.
 public section
 
 open MeasureTheory InformationTheory Set
-open scoped ENNReal
+open scoped ENNReal BigOperators
 
 namespace ProbabilityTheory
 
@@ -179,6 +183,15 @@ theorem prodBernoulli_absolutelyContinuous (ψ : ι → ℝ) {θ : ι → ℝ}
     (hθ : θ ∈ univ.pi fun _ ↦ Ioo 0 1) : prodBernoulli ψ ≪ prodBernoulli θ :=
   Measure.absolutelyContinuous_of_forall_singleton_pos fun x ↦
     pos_iff_ne_zero.2 (prodBernoulli_singleton_ne_zero hθ x)
+
+/-- The law of independent coins with parameters `θ` in the closed cube is absolutely continuous
+with respect to the law of i.i.d. coins with the average parameter. -/
+theorem prodBernoulli_absolutelyContinuous_expect {θ : ι → ℝ}
+    (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1) : prodBernoulli θ ≪ prodBernoulli fun _ ↦ 𝔼 i, θ i := by
+  by_cases h : 𝔼 i, θ i ∈ Ioo (0 : ℝ) 1
+  · exact prodBernoulli_absolutelyContinuous θ fun _ _ ↦ h
+  · -- every parameter is equal to the average
+    conv_lhs => rw [Fintype.eq_const_expect_of_expect_notMem_Ioo (fun i ↦ hθ i (mem_univ i)) h]
 
 /-- **The relative entropy between laws of coins** is the sum over the coins of the binary
 relative entropies of their parameters. -/
