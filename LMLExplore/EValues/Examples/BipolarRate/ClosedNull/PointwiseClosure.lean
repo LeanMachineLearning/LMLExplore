@@ -8,24 +8,27 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
+import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
-# The pointwise closure of the weakly closed null on `ℕ`
+# The pointwise closure and the bipolar rate of the weakly closed null on `ℕ`
 
 Let `Q` be a probability measure on `ℕ` and, for `j : ℕ`, let
-`P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`. When `Q` charges every point, the bipolar rate of `Q`
-against the i.i.d. null of the laws `P_j` is `log 2`, while the smallest relative entropy from `Q`
-to the null is infinite, and the null is weakly closed
+`P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`. When `Q` charges every point, the smallest relative
+entropy from `Q` to the i.i.d. null of the laws `P_j` is infinite, and the null is weakly closed
 (`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`).
 
 As `j → ∞`, the masses of the points under `P_j` tend to those under `Q / 2`: half of the mass
 escapes to infinity with `δ_{j + 1}`. So the pointwise closure of the null is the null with `Q / 2`
-added, and the bipolar rate `log 2` is the divergence `klIntegral Q (Q / 2)` to this limit, as
-`ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure` says it must be. The probability measures
-of the pointwise closure are the members of the null, at infinite divergence from `Q`: on a
-countable space, the bipolar rate is not the smallest divergence to the probability measures of the
-pointwise closure of the null [EVR26, Note 43, Example 3].
+added. On a countable space, the bipolar rate is the smallest divergence from the alternative to
+the pointwise closure of the null (`ProbabilityTheory.bipolarRate_eq_klInf_pointwiseClosure`), and
+here it is the divergence `klIntegral Q (Q / 2) = log 2` to this limit, smaller than the smallest
+relative entropy to the null [DS26, Counterexample 4.17]. The probability measures of the pointwise
+closure are the members of the null, at infinite divergence from `Q`: on a countable space, the
+bipolar rate is not the smallest divergence to the probability measures of the pointwise closure of
+the null [EVR26, Note 43, Example 3].
 
 ## Main statements
 
@@ -35,17 +38,23 @@ pointwise closure of the null [EVR26, Note 43, Example 3].
   the null with `Q / 2` added.
 * `ProbabilityTheory.bipolarRate_cond_dirac_mixtures_eq_klIntegral`: the bipolar rate is
   `klIntegral Q (Q / 2)`.
+* `ProbabilityTheory.bipolarRate_cond_dirac_mixtures`: the bipolar rate is `log 2`.
 * `ProbabilityTheory.klInf_setOf_isProbabilityMeasure_pointwiseClosure_cond_dirac_mixtures`: the
   smallest divergence from `Q` to the probability measures of the pointwise closure is infinite.
 * `ProbabilityTheory.bipolarRate_cond_dirac_mixtures_lt_klInf`: it is larger than the bipolar rate.
 
 ## Implementation notes
 
-The statements and proofs are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
-(commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore. The source states them for the law `Q {x} = 2 ^ (-(x + 1))` only, with the laws
-`P_j` for `j ≥ 1`; they are stated here for every `Q`, for the null of
-`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`.
+The statement of `ProbabilityTheory.bipolarRate_cond_dirac_mixtures` is adapted from
+`EValuesResearch/Results/FiniteAlphabetRate.lean` (commit `9eee1f2`), and the other statements
+and their proofs from `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`), in
+the paper project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The sources
+state them for the law `Q {x} = 2 ^ (-(x + 1))` only, with the laws `P_j` for `j ≥ 1`; they are
+stated here for every `Q`, for the null of
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`. The source proves the bipolar rate
+`log 2` directly, from an upper bound on the expectation of the e-variables and the
+Donsker–Varadhan inequality; here it is a consequence of the bipolar rate on a countable alphabet
+[DS26, Theorem 4.14].
 
 ## References
 
@@ -108,15 +117,30 @@ theorem pointwiseClosure_cond_dirac_mixtures (Q : Measure ℕ) [IsProbabilityMea
 
 /-- **The bipolar rate is the divergence to the limit that lost half of its mass**
 [DS26, Example 6.16]. If `Q` is a probability measure on `ℕ` that charges every point, the
-bipolar rate of `Q` against the null of the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`, which is
-`log 2` (`bipolarRate_cond_dirac_mixtures`), is the divergence `klIntegral Q (Q / 2)` from `Q` to
-the member `Q / 2` of the pointwise closure of the null. -/
+bipolar rate of `Q` against the null of the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` is the
+divergence `klIntegral Q (Q / 2)` from `Q` to the member `Q / 2` of the pointwise closure of the
+null. -/
 theorem bipolarRate_cond_dirac_mixtures_eq_klIntegral [IsProbabilityMeasure Q]
     (hQ : ∀ x, Q {x} ≠ 0) :
     bipolarRate Q (Set.range fun j : ℕ ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) =
       klIntegral Q ((2⁻¹ : ℝ≥0∞) • Q) := by
-  rw [bipolarRate_cond_dirac_mixtures hQ, klIntegral_smul_right_self (by simp) (by simp)]
+  -- the smallest divergence to the pointwise closure, whose members other than `Q / 2` are at
+  -- infinite divergence
+  rw [bipolarRate_eq_klInf_pointwiseClosure Q (forall_mem_range.2 fun j ↦
+      isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j)),
+    pointwiseClosure_cond_dirac_mixtures, insert_eq, klInf_union]
+  simp [klInf_cond_dirac_mixtures hQ]
+
+/-- **The bipolar rate of the weakly closed null on `ℕ`** [DS26, Counterexample 4.17]. If `Q` is a
+probability measure on `ℕ` that charges every point, the bipolar rate of `Q` against the null of
+the laws `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2` is `log 2`, while the smallest relative entropy
+from `Q` to the null is infinite (`klInf_cond_dirac_mixtures`). -/
+theorem bipolarRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ x, Q {x} ≠ 0) :
+    bipolarRate Q (Set.range fun j : ℕ ↦
+      (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = (Real.log 2 : ℝ) := by
+  rw [bipolarRate_cond_dirac_mixtures_eq_klIntegral hQ,
+    klIntegral_smul_right_self (by simp) (by simp)]
   simp [Real.log_inv]
 
 /-- **The probability measures of the pointwise closure are at infinite divergence**
