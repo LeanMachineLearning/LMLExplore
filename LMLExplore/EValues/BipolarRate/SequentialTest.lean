@@ -13,11 +13,9 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # Sequential tests whose expected number of observations attains the bipolar rate
@@ -72,8 +70,10 @@ The tests are first built for the filtration `Filtration.piLE`, where `τ + 1` o
 been made at a time `τ`, and shifted by one: `τ + 1` is a stopping time of `Filtration.piLT`
 exactly when `τ` is one of `Filtration.piLE` (`MeasureTheory.isStoppingTime_add_one_iff`).
 
-The monotone convergence of the extended integrals of the truncations `min f k` is
-`MeasureTheory.eintegral_le_of_forall_min_le`. The statements and proofs are adapted
+The bounded bet of `ProbabilityTheory.exists_bounded_bet` is the truncated logarithm of the
+mixture of an e-variable with a constant,
+`ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`, for the probability
+measures of the null. The statements and proofs are adapted
 from `EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/NumeraireAux.lean`
 (commit `dd4072f`) in the paper project `RemyDegenne/evalues_research`, which formalize
 [EVR26, Note 01], rewritten on the API of LMLExplore: the tests are Mathlib's hitting times
@@ -113,83 +113,16 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
       (∀ P ∈ S₁, IsProbabilityMeasure P →
         ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) ∧
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
-  -- the bet is an `m`-sample e-variable of expected logarithm above `m L`, mixed with a small
-  -- constant, with its logarithm truncated above
-  obtain ⟨k, Y, hYe, hYL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate hL
-  refine ⟨k + 1, k.succ_ne_zero, ?_⟩
-  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hYL
-  generalize k + 1 = m at Y hYe hYL ⊢
-  set μQ := Measure.pi fun _ : Fin m ↦ Q₁
-  -- the `m`-sample e-variable `Y` has expected logarithm above a real `L' > m L`
-  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hYL
-  rw [EReal.coe_lt_coe_iff] at hL'1
-  -- mixed with a constant, at the cost `θ` in expected logarithm
-  set θ := (L' - m * L) / 2 with hθ
-  have hθ0 : 0 < θ := by rw [hθ]; linarith
-  have hδ0 : 0 < 1 - Real.exp (-θ) := sub_pos.2 (Real.exp_lt_one_iff.2 (neg_lt_zero.2 hθ0))
-  set W : (Fin m → 𝓧) → ℝ≥0∞ := fun x ↦
-    ENNReal.ofReal (Real.exp (-θ)) * Y x + ENNReal.ofReal (1 - Real.exp (-θ))
-  have hWm : Measurable W := (measurable_const.mul hYe.measurable).add measurable_const
-  have hWδ (x : Fin m → 𝓧) : ENNReal.ofReal (1 - Real.exp (-θ)) ≤ W x := le_add_self
-  have hW0 (x : Fin m → 𝓧) : W x ≠ 0 :=
-    (lt_of_lt_of_le (ENNReal.ofReal_pos.2 hδ0) (hWδ x)).ne'
-  have hWL : (((m * L + θ) : ℝ) : EReal) < ∫ᵉ x, ENNReal.log (W x) ∂μQ := by
-    calc (((m * L + θ) : ℝ) : EReal)
-    _ = ((L' + -θ : ℝ) : EReal) := by
-      congr 1
-      rw [hθ]
-      ring
-    _ < ∫ᵉ x, ENNReal.log (Y x) ∂μQ + ((-θ : ℝ) : EReal) := by
-      rw [EReal.coe_add]
-      exact EReal.add_lt_add_right_coe hL'2 _
-    _ = ∫ᵉ x, ENNReal.log (ENNReal.ofReal (Real.exp (-θ)) * Y x) ∂μQ := by
-      rw [eintegral_log_const_mul (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne' ENNReal.ofReal_ne_top
-        hYe.measurable.aemeasurable, ENNReal.log_ofReal_exp]
-    _ ≤ ∫ᵉ x, ENNReal.log (W x) ∂μQ := eintegral_mono fun _ ↦ ENNReal.log_le_log le_self_add
-  -- and with its logarithm truncated at a level `c` where its mean still exceeds `m L`
-  obtain ⟨c, hc⟩ : ∃ c : ℕ, ((m * L : ℝ) : EReal) <
-      ∫ᵉ x, min (ENNReal.log (W x)) (c : EReal) ∂μQ := by
-    by_contra! h
-    exact (hWL.trans_le (eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hWm)
-      h)).not_ge (EReal.coe_le_coe_iff.2 (by linarith))
-  set v : (Fin m → 𝓧) → ℝ := fun x ↦ ENNReal.truncLog c (W x)
-  have hv (x : Fin m → 𝓧) : (v x : EReal) = min (ENNReal.log (W x)) (c : EReal) := by
-    rw [ENNReal.coe_truncLog (hW0 x), EReal.coe_natCast]
-  have hvm : Measurable v := (ENNReal.measurable_truncLog c).comp hWm
-  -- `v` lies between `log (1 - exp (-θ))` and `c`
-  have hvb (x : Fin m → 𝓧) : v x ∈ Set.Icc (Real.log (1 - Real.exp (-θ))) c := by
-    refine ⟨?_, ?_⟩ <;> rw [← EReal.coe_le_coe_iff, hv x]
-    · refine le_min ?_ ?_
-      · rw [← ENNReal.log_ofReal_of_pos hδ0]
-        exact ENNReal.log_le_log (hWδ x)
-      · exact (EReal.coe_le_coe_iff.2 (Real.log_nonpos hδ0.le
-          (by linarith [Real.exp_pos (-θ)]))).trans (by exact_mod_cast Nat.zero_le c)
-    · rw [EReal.coe_natCast]
-      exact min_le_right _ _
-  refine ⟨v, hvm, ⟨_, fun x ↦ abs_le_max_abs_abs (hvb x).1 (hvb x).2⟩,
-    fun P hP hPp ↦ ?_, ?_⟩
-  · -- the bet `exp v` is at most `W`, whose expectation under the null is at most `1`
-    have hY1 : ∫⁻ x, Y x ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1 := by
-      exact hYe.lintegral_le_one (pi_mem_sampleNull hP)
-    have hexp (x : Fin m → 𝓧) : ENNReal.ofReal (Real.exp (v x)) ≤ W x := by
-      rw [← ENNReal.log_le_log_iff, ENNReal.log_ofReal_exp, hv x]
-      exact min_le_left _ _
-    calc ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P)
-    _ ≤ ∫⁻ x, W x ∂Measure.pi (fun _ : Fin m ↦ P) := lintegral_mono hexp
-    _ = ENNReal.ofReal (Real.exp (-θ)) * ∫⁻ x, Y x ∂Measure.pi (fun _ : Fin m ↦ P) +
-        ENNReal.ofReal (1 - Real.exp (-θ)) := by
-      rw [lintegral_add_right _ measurable_const, lintegral_const_mul _ hYe.measurable,
-        lintegral_const, measure_univ, mul_one]
-    _ ≤ ENNReal.ofReal (Real.exp (-θ)) * 1 + ENNReal.ofReal (1 - Real.exp (-θ)) := by gcongr
-    _ = 1 := by
-      rw [mul_one, ← ENNReal.ofReal_add (Real.exp_pos _).le hδ0.le, add_sub_cancel,
-        ENNReal.ofReal_one]
-  · -- the mean of `v` exceeds `m L`
-    have hvi : Integrable v μQ := Integrable.of_mem_Icc (Real.log (1 - Real.exp (-θ))) c
-      hvm.aemeasurable (ae_of_all _ hvb)
-    rw [eintegral_congr fun x ↦ (hv x).symm, eintegral_eq_integral hvi,
-      EReal.coe_lt_coe_iff] at hc
-    exact hc
+  -- an `m`-sample e-variable for the probability measures of the null with expected logarithm
+  -- above `m L`, mixed with a small constant and with its logarithm truncated above
+  obtain ⟨k, E, hE, hEL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate
+    (hL.trans_le (bipolarRate_anti (Set.inter_subset_left (t := {P | IsProbabilityMeasure P}))))
+  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hEL
+  obtain ⟨C, v, hvm, hvC, hvP, hv⟩ := hE.exists_bounded_lt_integral_of_lt_eintegral_log _
+    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (Set.mem_ofPred.1 hP.2).measure_univ.le) _)
+    hEL
+  exact ⟨k + 1, k.succ_ne_zero, v, hvm, ⟨C, hvC⟩,
+    fun P hP hPp ↦ hvP _ (pi_mem_sampleNull ⟨hP, Set.mem_ofPred.2 hPp⟩), hv⟩
 
 /-! ### The sequential tests -/
 
