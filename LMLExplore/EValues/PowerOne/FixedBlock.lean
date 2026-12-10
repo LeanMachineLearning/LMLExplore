@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.PowerOne.BlockHull
+public import LMLExplore.EValues.Null.BlockHull
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.SetFunction
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Analysis.Convex.Simplex
@@ -24,7 +24,7 @@ function `φ` on `Fin n → 𝓧` with values in `[0, 1]`; its uniform gap is
 `⨅ Q ∈ 𝒜, ∫⁻ φ ∂Q ^ n - ⨆ P ∈ S₁, ∫⁻ φ ∂P ^ n`, by how much its smallest power against `𝒜` exceeds
 its size. The block hulls `blockHull S₁ n` and `blockHull 𝒜 n` are the closures of the convex hulls
 of the laws `P ^ n` and `Q ^ n` among the set functions on `Fin n → 𝓧`, for the convergence on
-every set (`EValues/PowerOne/BlockHull.lean`).
+every set (`EValues/Null/BlockHull.lean`).
 
 The **fixed-block minimax identity** [Ram26, Proposition 3.8]: for a nonempty null and nonempty
 alternatives, the best uniform gap of a test of `n` observations is the total-variation distance

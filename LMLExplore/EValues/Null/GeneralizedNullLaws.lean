@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.PartitionDivergence
-public import LMLExplore.EValues.PowerOne.BlockHull
+public import LMLExplore.EValues.Null.BlockHull
 public import LMLExplore.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.Analysis.Subadditive
