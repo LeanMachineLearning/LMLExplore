@@ -5,7 +5,6 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Data.Fintype.Fin
 public import LMLExplore.EValues.MultipleTesting.EBH
 public import LMLExplore.EValues.MultipleTesting.Rounding.Program
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
@@ -565,32 +564,21 @@ finite e-values, a finite level and `u > 0`, e-BH applied to `x i / u` rejects
 theorem card_eBH_div_eq_ueBHCount (hx : Antitone x) (hx_top : ∀ i, x i ≠ ∞) (hα : α ≠ ∞)
     {u : ℝ} (hu : 0 < u) :
     #(eBH (fun i ↦ x i / ENNReal.ofReal u) α) = ueBHCount (roundingBudget α x) u := by
-  have hy := antitone_roundingBudget hα hx_top hx
-  -- for `1 ≤ k ≤ K`, at least `k` e-values pass the threshold of `k` iff `u ≤ k y_(k)`
-  have key : ∀ k, 0 < k → k ≤ K →
-      (k ≤ #{j | (Fintype.card (Fin K) : ℝ≥0∞) ≤ α * k * (x j / ENNReal.ofReal u)} ↔
-        u ≤ k * rankBudget (roundingBudget α x) k) := by
-    intro k hk0 hkK
-    have hk : (0 : ℝ) < k := by exact_mod_cast hk0
-    simp_rw [Fintype.card_fin, le_mul_div_ofReal_iff hx_top hα hu, ← div_le_iff₀' hk]
-    rw [hy.le_card_filter_le_iff hk0 hkK, rankBudget_of_pos_of_le _ hk0 hkK, div_le_iff₀' hk]
-  rw [card_eBH]
-  refine le_antisymm ?_ ?_
-  · set n := Nat.findGreatest (fun k ↦ k ≤ #{j | (Fintype.card (Fin K) : ℝ≥0∞) ≤
-      α * k * (x j / ENNReal.ofReal u)}) (Fintype.card (Fin K))
-    rcases Nat.eq_zero_or_pos n with hn | hn
-    · rw [hn]
-      exact Nat.zero_le _
-    have hnK : n ≤ K := (Nat.findGreatest_le _).trans_eq (Fintype.card_fin K)
-    exact (le_ueBHCount_iff hn).2 ⟨n, le_rfl, hnK, (key n hn hnK).1 (Nat.findGreatest_spec
-      (P := fun k ↦ k ≤ #{j | (Fintype.card (Fin K) : ℝ≥0∞) ≤
-        α * k * (x j / ENNReal.ofReal u)}) (Nat.zero_le _) (Nat.zero_le _))⟩
-  · rcases Nat.eq_zero_or_pos (ueBHCount (roundingBudget α x) u) with hN | hN
-    · rw [hN]
-      exact Nat.zero_le _
-    obtain ⟨l, hNl, hlK, hl⟩ := (le_ueBHCount_iff hN).1 le_rfl
-    exact hNl.trans (Nat.le_findGreatest (hlK.trans_eq (Fintype.card_fin K).symm)
-      ((key l (by omega) hlK).2 hl))
+  have hxu : Antitone fun i ↦ x i / ENNReal.ofReal u := fun _ _ hij ↦
+    ENNReal.div_le_div_right (hx hij) _
+  refine eq_of_forall_le_iff fun k ↦ ?_
+  rcases Nat.eq_zero_or_pos k with rfl | hk
+  · simp only [zero_le]
+  rw [hxu.le_card_eBH_iff hk, le_ueBHCount_iff hk]
+  simp_rw [le_mul_div_ofReal_iff hx_top hα hu]
+  -- the ranks `j + 1` of the indices `j : Fin K` are the `l` with `1 ≤ l ≤ K`
+  constructor
+  · rintro ⟨j, hkj, hj⟩
+    exact ⟨j + 1, hkj, Nat.add_one_le_of_lt j.isLt, by rwa [rankBudget_succ]⟩
+  · rintro ⟨l, hkl, hlK, hl⟩
+    obtain ⟨m, rfl⟩ : ∃ m, l = m + 1 := ⟨l - 1, by omega⟩
+    refine ⟨⟨m, by omega⟩, hkl, ?_⟩
+    rwa [rankBudget_succ _ ⟨m, by omega⟩] at hl
 
 /-- The expected number of rejections of U-eBH is the mean of `N_U`. -/
 theorem lintegral_card_eBH_div_eq (hx : Antitone x) (hx_top : ∀ i, x i ≠ ∞) (hα : α ≠ ∞) :
