@@ -5,7 +5,6 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Measure.AbsolutelyContinuous
 public import Mathlib.MeasureTheory.Measure.Map
 public import Mathlib.Algebra.Order.Antidiag.Prod
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
@@ -14,19 +13,16 @@ public import Mathlib.MeasureTheory.Measure.Real
 /-!
 # Measures through their masses on points
 
-Facts about measures read off their masses on points: a measure that charges every point
-dominates every measure, and, if there are at least two points, charges the complement of each
-point; on a countable space, a finite measure puts arbitrarily small mass off some finite set; on a
-countable additive monoid with an antidiagonal (such as `ℕ`), the
-law of the sum of the coordinates of a measure on pairs gives a point `s` the total mass of the
-pairs with sum `s`; and on a finite type, for a finite measure `ν`, `a ↦ p a / ν{a}` has
-`ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with respect to `ν`, of total
-`ν`-integral `∑ a, p a`, when `ν` charges every point.
+Facts about measures read off their masses on points: if there are at least two points, a measure
+that charges every point charges the complement of each point; on a countable space, a finite
+measure puts arbitrarily small mass off some finite set; on a countable additive monoid with an
+antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
+point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite measure `ν`,
+`a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
+respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point.
 
 ## Main statements
 
-* `MeasureTheory.Measure.absolutelyContinuous_of_forall_singleton_pos`: every measure is absolutely
-  continuous with respect to a measure that charges every point.
 * `MeasureTheory.measure_compl_singleton_ne_zero`: if there are at least two points, a measure that
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
@@ -43,14 +39,6 @@ public section
 open Set Finset
 
 namespace MeasureTheory.Measure
-
-/-- Every measure is absolutely continuous with respect to a measure that charges every point. -/
-theorem absolutelyContinuous_of_forall_singleton_pos {α : Type*} {_ : MeasurableSpace α}
-    {μ ν : Measure α} (h : ∀ x, 0 < ν {x}) : μ ≪ ν :=
-  AbsolutelyContinuous.mk fun t _ ht ↦ by
-    rcases t.eq_empty_or_nonempty with rfl | ⟨x, hx⟩
-    · exact measure_empty
-    · exact absurd ht ((h x).trans_le (measure_mono (singleton_subset_iff.mpr hx))).ne'
 
 /-- On a countable additive monoid with an antidiagonal, the mass of a point `s` under the law of
 the sum of the coordinates is the sum of the masses of the pairs with sum `s`. -/

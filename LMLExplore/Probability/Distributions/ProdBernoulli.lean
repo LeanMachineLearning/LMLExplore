@@ -8,7 +8,7 @@ module
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Bernoulli
-import LMLExplore.MeasureTheory.Measure.Singletons
+import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import Statlib.Divergence.KullbackLeibler.CondKL
 
 /-!
@@ -176,8 +176,7 @@ theorem exists_pos_forall_le_and_le_one_sub [Finite ι] {θ : ι → ℝ}
 /-- The laws of coins with parameters in the open cube dominate every law of coins. -/
 theorem prodBernoulli_absolutelyContinuous (ψ : ι → ℝ) {θ : ι → ℝ}
     (hθ : θ ∈ univ.pi fun _ ↦ Ioo 0 1) : prodBernoulli ψ ≪ prodBernoulli θ :=
-  Measure.absolutelyContinuous_of_forall_singleton_pos fun x ↦
-    pos_iff_ne_zero.2 (prodBernoulli_singleton_ne_zero hθ x)
+  Measure.absolutelyContinuous_of_measure_singleton_ne_zero (prodBernoulli_singleton_ne_zero hθ)
 
 /-- **The relative entropy between laws of coins** is the sum over the coins of the binary
 relative entropies of their parameters. -/
