@@ -579,14 +579,8 @@ measure. -/
 theorem measure_eBH_iSup_nonempty_le_of_card_eq_three {ι : Type*} [Fintype ι]
     (hι : Fintype.card ι = 3) {H : ι → Set (Measure Ω)} {M : ι → ℕ → Ω → ℝ≥0∞}
     (hM : ∀ i, IsTestSupermartingale (M i) ℱ (H i)) (hP : ∀ i, P ∈ H i) (α : ℝ≥0∞) :
-    P {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} ≤ 3 * α / 2 := by
-  -- relabel the hypotheses by `Fin 3`
-  let σ := (Fintype.equivFinOfCardEq hι).symm
-  have h := measure_eBH_iSup_nonempty_le_fin_three (M := fun k ↦ M (σ k))
-    (fun _ ↦ (hM _).anti_set (Set.singleton_subset_iff.2 (hP _))) α
-  have hset : {ω | (eBH (fun k ↦ ⨆ n, M (σ k) n ω) α).Nonempty} =
-      {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} :=
-    Set.ext fun ω ↦ eBH_comp_equiv_nonempty (e := fun i ↦ ⨆ n, M i n ω) σ
-  rwa [hset] at h
+    P {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} ≤ 3 * α / 2 :=
+  measure_eBH_iSup_nonempty_le_of_card_eq (fun _ hM ↦ measure_eBH_iSup_nonempty_le_fin_three hM α)
+    ((Fintype.card_fin 3).trans hι.symm) hM hP
 
 end ProbabilityTheory
