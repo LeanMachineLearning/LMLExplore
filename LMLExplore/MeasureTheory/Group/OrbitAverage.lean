@@ -29,6 +29,8 @@ e-variables for the invariant laws are described.
 ## Main definitions
 
 * `MeasureTheory.orbitAverage η f`: the average of `f` over the orbits, with weights `η`.
+* `MeasureTheory.symmetrization G μ`: the symmetrization `(∑ g, g_* μ) / #G` of a measure `μ`
+  under a finite group `G`.
 
 ## Main statements
 
@@ -50,6 +52,11 @@ e-variables for the invariant laws are described.
 * `MeasureTheory.lintegral_map_smul_const`: the orbit average at `x` is the integral against the
   image `η.map (· • x)` of `η` on the orbit of `x`, an invariant measure when `η` is
   left-invariant (`MeasureTheory.smulInvariantMeasure_map_smul_const`).
+* `MeasureTheory.lintegral_symmetrization`: for a finite group, the integral of `f` against the
+  symmetrization `(∑ g, g_* μ) / #G` of a measure `μ` is the integral of the average
+  `x ↦ (∑ g, f (g • x)) / #G` of `f` over the orbits against `μ`; the symmetrization is invariant
+  (`MeasureTheory.smulInvariantMeasure_symmetrization`), and an invariant measure is its own
+  symmetrization (`MeasureTheory.symmetrization_eq_self`).
 
 ## References
 
@@ -254,5 +261,67 @@ theorem smulInvariantMeasure_iff_lintegral_orbitAverage [MeasurableSMul₂ G α]
     orbitAverage_comp_smul]
 
 end MulAction
+
+/-! ### The symmetrization of a measure under a finite group -/
+
+section Symmetrization
+
+variable {G α : Type*} [Fintype G] [MeasurableSpace α] {μ : Measure α} {f : α → ℝ≥0∞}
+
+/-- The **symmetrization** of a measure `μ` under a finite group `G`: the average
+`(∑ g, g_* μ) / #G` of its images under the elements of the group. It is the adjoint of the
+average `x ↦ (∑ g, f (g • x)) / #G` of functions over the orbits (`lintegral_symmetrization`). -/
+noncomputable def symmetrization (G : Type*) [Fintype G] [SMul G α] (μ : Measure α) :
+    Measure α :=
+  (Fintype.card G : ℝ≥0∞)⁻¹ • ∑ g : G, μ.map (g • ·)
+
+theorem symmetrization_def [SMul G α] (μ : Measure α) :
+    symmetrization G μ = (Fintype.card G : ℝ≥0∞)⁻¹ • ∑ g : G, μ.map (g • ·) :=
+  (rfl)
+
+/-- The integral against the symmetrization of `μ` is the integral against `μ` of the average
+over the orbits. -/
+theorem lintegral_symmetrization [SMul G α] [MeasurableConstSMul G α] (hf : Measurable f) :
+    ∫⁻ x, f x ∂symmetrization G μ = ∫⁻ x, (∑ g : G, f (g • x)) / Fintype.card G ∂μ := by
+  simp_rw [symmetrization_def, lintegral_smul_measure, lintegral_finsetSum_measure,
+    lintegral_map hf (measurable_const_smul _), ENNReal.div_eq_inv_mul, smul_eq_mul]
+  rw [lintegral_const_mul (f := fun x ↦ ∑ g : G, f (g • x)) _
+      (Finset.measurable_sum _ fun g _ ↦ hf.comp (measurable_const_smul g)),
+    lintegral_finsetSum (f := fun g x ↦ f (g • x)) _ fun g _ ↦ hf.comp (measurable_const_smul g)]
+
+/-- The symmetrization preserves the mass. -/
+@[simp]
+theorem symmetrization_apply_univ [Group G] [MulAction G α] [MeasurableConstSMul G α] :
+    symmetrization G μ univ = μ univ := by
+  rw [← lintegral_one, lintegral_symmetrization (f := fun _ ↦ 1) measurable_const]
+  simp [ENNReal.div_self (Nat.cast_ne_zero.2 Fintype.card_ne_zero) (ENNReal.natCast_ne_top _)]
+
+instance isProbabilityMeasure_symmetrization [Group G] [MulAction G α] [MeasurableConstSMul G α]
+    [IsProbabilityMeasure μ] : IsProbabilityMeasure (symmetrization G μ) :=
+  ⟨by simp⟩
+
+/-- The symmetrization of a measure under a finite group is invariant. -/
+instance smulInvariantMeasure_symmetrization [Group G] [MulAction G α]
+    [MeasurableConstSMul G α] : SMulInvariantMeasure G α (symmetrization G μ) := by
+  refine ⟨fun c s hs ↦ ?_⟩
+  have hpre (g : G) : (g • ·) ⁻¹' ((c • ·) ⁻¹' s) = ((c * g) • ·) ⁻¹' s := by
+    ext x
+    simp [mul_smul]
+  simp only [symmetrization_def, smul_apply, FunLike.coe_sum, Finset.sum_apply,
+    map_apply (measurable_const_smul _) (measurable_const_smul c hs),
+    map_apply (measurable_const_smul _) hs, hpre, smul_eq_mul]
+  congr 1
+  exact Fintype.sum_equiv (Equiv.mulLeft c) _ _ fun _ ↦ rfl
+
+/-- An invariant measure is its own symmetrization. -/
+theorem symmetrization_eq_self [Group G] [MulAction G α] [MeasurableConstSMul G α]
+    [SMulInvariantMeasure G α μ] : symmetrization G μ = μ := by
+  have h (g : G) : μ.map (g • ·) = μ := (measurePreserving_smul g μ).map_eq
+  simp_rw [symmetrization_def, h, Finset.sum_const,
+    Finset.card_univ, ← Nat.cast_smul_eq_nsmul ℝ≥0∞, smul_smul]
+  rw [ENNReal.inv_mul_cancel (Nat.cast_ne_zero.2 Fintype.card_ne_zero)
+    (ENNReal.natCast_ne_top _), one_smul]
+
+end Symmetrization
 
 end MeasureTheory

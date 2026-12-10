@@ -108,7 +108,9 @@ monotonicity assumption.
 * `ProbabilityTheory.isMinimalCompleteClass_add_sum_mul`: the weighted means form a minimal
   complete class of e-merging functions.
 * `ProbabilityTheory.IsEMerging.exists_le_add_mul_sum_div_card`: a symmetric e-merging function is
-  dominated by `λ + (1 - λ) M` for some `λ ∈ [0, 1]` [VW21, Theorem 3.2], and
+  dominated by `λ + (1 - λ) M` for some `λ ∈ [0, 1]` [VW21, Theorem 3.2];
+  `ProbabilityTheory.isEMerging_iff_of_symmetric`: a symmetric measurable function is e-merging
+  exactly when it is so dominated, and
   `ProbabilityTheory.isAdmissibleEMerging_iff_of_symmetric`: the symmetric admissible ones are
   exactly these functions.
 * `ProbabilityTheory.IsEMerging.le_sum_div_card_of_symmetric`: the arithmetic mean essentially
@@ -748,6 +750,36 @@ theorem IsEMerging.exists_le_add_mul_sum_div_card (hF : IsEMerging F)
   simp_rw [Equiv.Perm.sum_apply_div_card]
   rw [← hw, add_tsub_cancel_left]
 
+/-- The weights of `λ + (1 - λ) * (∑ i, e i) / K`, with `(1 - λ) / K` on each of the `K`
+coordinates, sum to `1`. -/
+private lemma add_sum_sub_div_card [Nonempty ι] {lam : ℝ≥0} (hlam : lam ≤ 1) :
+    lam + ∑ _i : ι, (1 - lam) / Fintype.card ι = 1 := by
+  rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+    mul_div_cancel₀ _ (by simp [Fintype.card_ne_zero]), add_tsub_cancel_of_le hlam]
+
+/-- `λ + (1 - λ) * (∑ i, e i) / K` is the weighted mean with the weight `(1 - λ) / K` on each
+coordinate. -/
+private lemma add_sum_sub_div_card_mul (lam : ℝ≥0) (e : ι → ℝ≥0) :
+    (lam : ℝ≥0∞) + ∑ i, (((1 - lam) / Fintype.card ι : ℝ≥0) : ℝ≥0∞) * e i =
+      lam + (1 - lam) * ((∑ i, (e i : ℝ≥0∞)) / Fintype.card ι) := by
+  rw [← coe_add_mul_sum_div_card, mul_sum_div_card_eq_sum_mul, coe_add_sum_mul]
+
+/-- **The symmetric e-merging functions** [VW21, Theorem 3.2]: a function of the e-values,
+symmetric at finite arguments, is an e-merging function exactly when it is measurable and
+dominated, at finite arguments, by `λ + (1 - λ) * (∑ i, e i) / K` for some `λ ∈ [0, 1]`. -/
+theorem isEMerging_iff_of_symmetric
+    (hsymm : ∀ (σ : Equiv.Perm ι) (e : ι → ℝ≥0), F (fun i ↦ e (σ i)) = F (fun i ↦ e i)) :
+    IsEMerging F ↔ Measurable F ∧ ∃ lam ≤ (1 : ℝ≥0), ∀ e : ι → ℝ≥0,
+      F (fun i ↦ e i) ≤ lam + (1 - lam) * ((∑ i, (e i : ℝ≥0∞)) / Fintype.card ι) := by
+  refine ⟨fun hF ↦ ⟨hF.measurable, hF.exists_le_add_mul_sum_div_card hsymm⟩,
+    fun ⟨hF, lam, hlam, hle⟩ ↦ ?_⟩
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- without e-values, the bound is `F ≤ λ ≤ 1`
+    refine isEMerging_iff_exists_le_add_sum_mul.2 ⟨hF, 1, 0, by simp, fun e ↦ (hle e).trans ?_⟩
+    simpa using hlam
+  · exact isEMerging_iff_exists_le_add_sum_mul.2 ⟨hF, lam, fun _ ↦ (1 - lam) / Fintype.card ι,
+      add_sum_sub_div_card hlam, fun e ↦ (hle e).trans_eq (add_sum_sub_div_card_mul lam e).symm⟩
+
 /-- **The admissible symmetric e-merging functions** [VW21, Theorem 3.2]: a function of at least
 one e-value, symmetric at finite arguments, is an admissible e-merging function exactly when it is
 measurable and equal, at finite arguments, to `λ + (1 - λ) * (∑ i, e i) / K` for some
@@ -756,26 +788,16 @@ theorem isAdmissibleEMerging_iff_of_symmetric [Nonempty ι]
     (hsymm : ∀ (σ : Equiv.Perm ι) (e : ι → ℝ≥0), F (fun i ↦ e (σ i)) = F (fun i ↦ e i)) :
     IsAdmissibleEMerging F ↔ Measurable F ∧ ∃ lam ≤ (1 : ℝ≥0), ∀ e : ι → ℝ≥0,
       F (fun i ↦ e i) = lam + (1 - lam) * ((∑ i, (e i : ℝ≥0∞)) / Fintype.card ι) := by
-  have hcard : (Fintype.card ι : ℝ≥0) ≠ 0 := by simp [Fintype.card_ne_zero]
-  have hweights (lam : ℝ≥0) (hlam : lam ≤ 1) :
-      lam + ∑ _i : ι, (1 - lam) / Fintype.card ι = 1 := by
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_div_cancel₀ _ hcard,
-      add_tsub_cancel_of_le hlam]
-  -- `λ + (1 - λ) M` is the weighted mean with the weight `(1 - λ) / K` on each coordinate.
-  have hGe (lam : ℝ≥0) (e : ι → ℝ≥0) :
-      (lam : ℝ≥0∞) + ∑ i, (((1 - lam) / Fintype.card ι : ℝ≥0) : ℝ≥0∞) * e i =
-        lam + (1 - lam) * ((∑ i, (e i : ℝ≥0∞)) / Fintype.card ι) := by
-    rw [← coe_add_mul_sum_div_card, mul_sum_div_card_eq_sum_mul, coe_add_sum_mul]
   constructor
   · intro hF
     obtain ⟨lam, hlam, hle⟩ := hF.isEMerging.exists_le_add_mul_sum_div_card hsymm
     refine ⟨hF.isEMerging.measurable, lam, hlam, fun e ↦ ?_⟩
-    have hG := isEMerging_add_sum_mul (hweights lam hlam).le
-    rw [← hGe]
-    exact (hF.eq_of_le hG (fun e ↦ (hle e).trans_eq (hGe lam e).symm) e).symm
+    have hG := isEMerging_add_sum_mul (add_sum_sub_div_card (ι := ι) hlam).le
+    rw [← add_sum_sub_div_card_mul]
+    exact (hF.eq_of_le hG (fun e ↦ (hle e).trans_eq (add_sum_sub_div_card_mul lam e).symm) e).symm
   · rintro ⟨hF, lam, hlam, heq⟩
     exact isAdmissibleEMerging_iff.2 ⟨hF, lam, fun _ ↦ (1 - lam) / Fintype.card ι,
-      hweights lam hlam, fun e ↦ (heq e).trans (hGe lam e).symm⟩
+      add_sum_sub_div_card hlam, fun e ↦ (heq e).trans (add_sum_sub_div_card_mul lam e).symm⟩
 
 /-- **The arithmetic mean essentially dominates every symmetric e-merging function** [VW21,
 Proposition 3.1; RW, Proposition 8.3]: wherever an e-merging function symmetric at finite
