@@ -231,6 +231,13 @@ theorem isSelfConsistent_filter_le {t : ℝ≥0∞}
     IsSelfConsistent e α {k | t ≤ e k} :=
   isSelfConsistent_iff.2 fun _ hk ↦ h.trans (mul_le_mul_right (mem_filter.1 hk).2 _)
 
+/-- Every member `i` of a self-consistent set `R` has `(#R)⁻¹ ≤ α * (e i / K)`: its contribution
+`1 / #R` to the false discovery proportion of `R` is at most `α * e i / K`. -/
+theorem IsSelfConsistent.inv_card_le (h : IsSelfConsistent e α R) {i : ι} (hi : i ∈ R) :
+    (#R : ℝ≥0∞)⁻¹ ≤ α * (e i / Fintype.card ι) := by
+  simpa only [← ENNReal.div_eq_inv_mul] using
+    (isSelfConsistent_iff_isWeightedSelfConsistent.1 h).inv_card_le hi
+
 /-- **The false discovery proportion of a self-consistent set** [WR22, (12)]: for every set `N`
 of hypotheses, `fdp N R ≤ α * ∑ i ∈ N, e i / K`. -/
 theorem IsSelfConsistent.fdp_le [DecidableEq ι] (h : IsSelfConsistent e α R) (N : Finset ι) :
@@ -755,20 +762,14 @@ theorem lintegral_fdp_eBH_top_le {P : Measure Ω} (hE : ∀ k, AEMeasurable (E k
   have hmeas (k : ι) : NullMeasurableSet {ω | E k ω ≠ 0} P :=
     (hE k).nullMeasurable (measurableSet_singleton 0).compl
   calc ∫⁻ ω, fdp N (eBH (E · ω) ⊤) ∂P
-      ≤ ∫⁻ ω, ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω ∂P := lintegral_mono fun ω ↦ by
-        -- Each rejected hypothesis has a nonzero statistic, and `fdp N R ≤ #(R ∩ N)`.
-        have hsub : eBH (E · ω) ⊤ ∩ N ⊆ {k ∈ N | E k ω ≠ 0} := fun k hk ↦ by
-          obtain ⟨hkR, hkN⟩ := mem_inter.1 hk
-          refine mem_filter.2 ⟨hkN, fun h0 ↦ ?_⟩
-          have := mem_eBH_iff_le_mul_card.1 hkR
-          rw [h0, mul_zero, nonpos_iff_eq_zero, Nat.cast_eq_zero] at this
-          exact (Fintype.card_pos_iff.2 ⟨k⟩).ne' this
-        calc fdp N (eBH (E · ω) ⊤) ≤ #(eBH (E · ω) ⊤ ∩ N) := by
-              rw [fdp_def]
-              exact ENNReal.div_le_of_le_mul (le_mul_of_one_le_right' (le_max_right _ _))
-          _ ≤ #{k ∈ N | E k ω ≠ 0} := Nat.cast_le.2 (card_le_card hsub)
-          _ = ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω := by
-              simp [card_filter, Set.indicator_apply]
+      ≤ ∫⁻ ω, ∑ k ∈ N, {ω | E k ω ≠ 0}.indicator 1 ω ∂P :=
+        lintegral_mono fun ω ↦ fdp_le_sum_of_forall_inv_card_le fun k hk ↦ by
+          -- A rejection `k` has `(#R)⁻¹ ≤ ∞ * (E k ω / K)`, so `E k ω ≠ 0`, and `(#R)⁻¹ ≤ 1`.
+          have hkR := (mem_inter.1 hk).1
+          have hk0 : ω ∈ {ω | E k ω ≠ 0} := Set.mem_ofPred.2 fun h0 ↦ by
+            simpa [h0] using isSelfConsistent_eBH.inv_card_le hkR
+          rw [Set.indicator_of_mem hk0, Pi.one_apply]
+          exact ENNReal.inv_le_one.2 (Nat.one_le_cast.2 (card_pos.2 ⟨k, hkR⟩))
     _ = ∑ k ∈ N, P {ω | E k ω ≠ 0} := by
         rw [lintegral_finsetSum' _ fun k _ ↦
           AEMeasurable.indicator₀ (f := 1) aemeasurable_one (hmeas k)]
