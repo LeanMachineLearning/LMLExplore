@@ -62,6 +62,10 @@ e-variables are `ℝ≥0∞`-valued.
   e-variable; `ProbabilityTheory.isExactEVar_tsum_mul`,
   `ProbabilityTheory.isExactEVar_finsetSum_mul`: a countable or finite mixture of exact
   e-variables, with weights of sum `1`, is an exact e-variable.
+* `ProbabilityTheory.isEVar_lintegral`, `ProbabilityTheory.isExactEVar_lintegral`: for a null of
+  s-finite measures, a mixture `∫⁻ θ, E θ ω ∂π` of a jointly measurable family of e-variables
+  over a measure of mass at most one is an e-variable, and a mixture of exact e-variables over a
+  probability measure is an exact e-variable.
 * `ProbabilityTheory.isEVar_piecewise_top`: the function equal to `∞` on a measurable set null
   for every member of `S`, and to `0` elsewhere, is an e-variable for `S`.
 * `ProbabilityTheory.absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top`: a measure `Q` is
@@ -298,6 +302,8 @@ theorem IsEVar.measure_inv_le_le (hE : IsEVar E S) (hP : P ∈ S) (α : ℝ≥0�
     exact hE.lintegral_le_one hP
   _ = α := by simp
 
+/-! ### Mixtures -/
+
 /-- **Countable mixtures of e-variables.** For a countable family of e-variables `E i` and weights
 `w i` with `∑' i, w i ≤ 1`, the mixture `∑' i, w i * E i` is an e-variable. -/
 theorem isEVar_tsum_mul {ι : Type*} [Countable ι] {E : ι → Ω → ℝ≥0∞} (hE : ∀ i, IsEVar (E i) S)
@@ -341,6 +347,36 @@ theorem isExactEVar_finsetSum_mul {ι : Type*} {E : ι → Ω → ℝ≥0∞} (s
   convert isExactEVar_tsum_mul (fun i : s ↦ hE i i.property) (w := fun i ↦ w i)
     (by rwa [Finset.tsum_subtype s w]) using 2 with ω
   exact (Finset.tsum_subtype s fun i ↦ w i * E i ω).symm
+
+/-- **Integral mixtures of e-variables.** For a null of s-finite measures, a measure `π` of mass
+at most one and a jointly measurable family `E θ` of functions that are e-variables for
+`π`-almost every `θ`, the mixture `∫⁻ θ, E θ ω ∂π` is an e-variable. -/
+theorem isEVar_lintegral {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
+    (hπ : π univ ≤ 1) (hS : ∀ P ∈ S, SFinite P) {E : Θ → Ω → ℝ≥0∞}
+    (hE_meas : Measurable (Function.uncurry E)) (hE : ∀ᵐ θ ∂π, IsEVar (E θ) S) :
+    IsEVar (fun ω ↦ ∫⁻ θ, E θ ω ∂π) S := by
+  have : IsFiniteMeasure π := ⟨hπ.trans_lt ENNReal.one_lt_top⟩
+  refine ⟨hE_meas.lintegral_prod_left', fun P hP ↦ ?_⟩
+  have := hS P hP
+  calc ∫⁻ ω, ∫⁻ θ, E θ ω ∂π ∂P
+  _ = ∫⁻ θ, ∫⁻ ω, E θ ω ∂P ∂π :=
+    lintegral_lintegral_swap (hE_meas.comp measurable_swap).aemeasurable
+  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hE.mono fun _ hθ ↦ hθ.lintegral_le_one hP)
+  _ ≤ 1 := by simpa using hπ
+
+/-- **Integral mixtures of exact e-variables.** For a null of s-finite measures, a probability
+measure `π` and a jointly measurable family `E θ` of functions that are exact e-variables for
+`π`-almost every `θ`, the mixture `∫⁻ θ, E θ ω ∂π` is an exact e-variable. -/
+theorem isExactEVar_lintegral {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
+    [IsProbabilityMeasure π] (hS : ∀ P ∈ S, SFinite P) {E : Θ → Ω → ℝ≥0∞}
+    (hE_meas : Measurable (Function.uncurry E)) (hE : ∀ᵐ θ ∂π, IsExactEVar (E θ) S) :
+    IsExactEVar (fun ω ↦ ∫⁻ θ, E θ ω ∂π) S := by
+  refine ⟨isEVar_lintegral prob_le_one hS hE_meas (hE.mono fun _ hθ ↦ hθ.toIsEVar),
+    fun P hP ↦ ?_⟩
+  have := hS P hP
+  rw [lintegral_lintegral_swap (f := fun ω θ ↦ E θ ω) (hE_meas.comp measurable_swap).aemeasurable,
+    lintegral_congr_ae (hE.mono fun _ hθ ↦ hθ.lintegral_eq_one hP)]
+  simp
 
 /-! ### Products of independent e-variables -/
 

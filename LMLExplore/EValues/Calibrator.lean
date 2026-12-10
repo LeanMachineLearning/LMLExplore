@@ -365,13 +365,13 @@ theorem isPToECalibrator_lintegral {ι : Type*} [MeasurableSpace ι] {π : Measu
   eq_zero_of_one_lt x hx := by
     rw [lintegral_congr_ae (g := 0) (hf.mono fun _ hi ↦ hi.eq_zero_of_one_lt x hx)]
     simp
-  lintegral_le_one := by
-    rw [lintegral_lintegral_swap (f := fun x i ↦ f i (ENNReal.ofReal x))
-      (h_meas.comp (measurable_snd.prodMk
-        (ENNReal.measurable_ofReal.comp measurable_fst))).aemeasurable]
-    calc ∫⁻ i, (∫⁻ x in Icc (0 : ℝ) 1, f i (ENNReal.ofReal x)) ∂π ≤ ∫⁻ _, 1 ∂π :=
-          lintegral_mono_ae (hf.mono fun _ hi ↦ hi.lintegral_le_one)
-      _ = 1 := by simp
+  lintegral_le_one :=
+    -- a mixture of e-variables for the Lebesgue measure on `[0, 1]`
+    (isEVar_lintegral (E := fun i (x : ℝ) ↦ f i (ENNReal.ofReal x)) (by simp)
+      (fun _ h ↦ by rw [mem_singleton_iff.1 h]; infer_instance)
+      (h_meas.comp (measurable_fst.prodMk (ENNReal.measurable_ofReal.comp measurable_snd)))
+      (hf.mono fun _ hi ↦ (isPToECalibrator_iff_isEVar.1 hi).2.2)).lintegral_le_one
+      (mem_singleton _)
 
 /-! ### Admissible calibrators -/
 
