@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.WeightedEBH
-public import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Compound e-variables and the e-BH procedure
@@ -16,19 +15,23 @@ Hypotheses are indexed by a finite type `ι` of cardinality `K`, with nulls
 (`ProbabilityTheory.IsCompoundEVar`) when the expectations of the statistics of the true nulls sum
 to at most `K` under every probability measure [IWR, Definition 2.1; RW, Definition 9.1]:
 e-variables for the hypotheses `H i` are compound e-variables, but a compound e-variable need not
-be an e-variable. The means `S ↦ ∑ i ∈ S, E i / K` of statistics form an e-collection exactly when
-the statistics are compound e-variables [XSF+26, Proposition 24], so that the procedures of this
-file are instances of the e-Closure Principle of `LMLExplore.EValues.MultipleTesting.EClosure`.
+be an e-variable. The means `S ↦ ∑ i ∈ S, E i / K` of statistics, which are the weighted
+e-collection of `LMLExplore.EValues.MultipleTesting.WeightedEBH` for the weights `1 / K`, form an
+e-collection exactly when the statistics are compound e-variables [XSF+26, Proposition 24], so that
+the procedures of this file are instances of the e-Closure Principle of
+`LMLExplore.EValues.MultipleTesting.EClosure`.
 
 A set `R` of hypotheses is self-consistent at level `α` for realized values `e : ι → ℝ≥0∞`
 (`ProbabilityTheory.IsSelfConsistent`) when `K ≤ α * #R * e i` for every `i ∈ R`; for a level
 `α ∉ {0, ∞}`, this says that every rejected e-value is at least `K / (α * #R)` [WR22, §5; RW,
 Definition 9.9]. Every self-consistent
-set belongs to the e-closure of the mean e-collection for the false discovery proportion. Hence
+set belongs to the e-closure of the means for the false discovery proportion. Hence
 every self-consistent rejection procedure has false discovery rate at most
 `α * (∑ i ∈ N, ∫⁻ E i) / K` for the true nulls `N`, so at most `α` for compound e-variables and at
 most `α * #N / K` for e-variables, whatever their dependence; the bound holds post hoc, uniformly
-over the levels [RW, Theorem 9.11; WR22, Proposition 2; IWR, Theorem 4.3].
+over the levels [RW, Theorem 9.11; WR22, Proposition 2; IWR, Theorem 4.3]. These bounds are the
+case of the weights `1 / K` of the bounds on weighted self-consistent procedures of
+`LMLExplore.EValues.MultipleTesting.WeightedEBH`.
 
 The e-BH procedure (`ProbabilityTheory.eBH`) [WR22, (5); RW, Definition 9.8] rejects the
 hypotheses `i` with `K ≤ α * k* * e i`, for the largest `k* ≤ K` such that at least `k*`
@@ -65,14 +68,14 @@ class, is covered by these bounds directly.
 
 ## Main statements
 
-* `ProbabilityTheory.isECollection_sum_div_iff`: the means of statistics form an e-collection
-  exactly when the statistics are compound e-variables [XSF+26, Proposition 24].
+* `ProbabilityTheory.isCompoundEVar_iff_isECollection`: statistics are compound e-variables
+  exactly when their means form an e-collection [XSF+26, Proposition 24].
 * `ProbabilityTheory.IsECollection.isCompoundEVar_of_ae_sum_le`,
   `ProbabilityTheory.sum_universalEValue_le_of_mem_eClosure`: statistics dominated by an
   e-collection are compound e-variables, and the universal compound e-values of a member of an
   e-closure are dominated [XSF+26, Proposition 26].
 * `ProbabilityTheory.IsSelfConsistent.mem_eClosure`: a self-consistent set belongs to the
-  e-closure of the mean e-collection for the false discovery proportion.
+  e-closure of the means for the false discovery proportion.
 * `ProbabilityTheory.isSelfConsistent_iff_isWeightedSelfConsistent`,
   `ProbabilityTheory.eBH_eq_weightedEBH`: self-consistency and e-BH are weighted
   self-consistency and weighted e-BH for the weights `1 / K` [FXR26, §2].
@@ -238,12 +241,12 @@ theorem IsSelfConsistent.fdp_le [DecidableEq ι] (h : IsSelfConsistent e α R) (
   simpa only [← ENNReal.div_eq_inv_mul] using
     (isSelfConsistent_iff_isWeightedSelfConsistent.1 h).fdp_le N
 
-/-- **Self-consistent sets belong to the e-closure** of the mean e-collection
-`S ↦ ∑ i ∈ S, E i / K` for the false discovery proportion. -/
+/-- **Self-consistent sets belong to the e-closure** of the weighted e-collection
+`S ↦ ∑ i ∈ S, E i / K` for the weights `1 / K`, for the false discovery proportion. -/
 theorem IsSelfConsistent.mem_eClosure [DecidableEq ι] {E : ι → Ω → ℝ≥0∞} {ω : Ω}
     (h : IsSelfConsistent (E · ω) α R) :
-    R ∈ eClosure fdp α (fun S ω ↦ ∑ i ∈ S, E i ω / Fintype.card ι) ω :=
-  ProbabilityTheory.mem_eClosure.2 fun S ↦ h.fdp_le S
+    R ∈ eClosure fdp α (weightedECollection (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) E) ω :=
+  (isSelfConsistent_iff_isWeightedSelfConsistent.1 h).mem_eClosure
 
 end SelfConsistent
 
@@ -569,26 +572,28 @@ theorem IsCompoundEVar.of_le (hE : IsCompoundEVar E H) (hE' : ∀ i, Measurable 
   sum_lintegral_le P _ :=
     (sum_le_sum fun i _ ↦ lintegral_mono (hle i)).trans (hE.sum_lintegral_le P)
 
-/-- **Compound e-variables and e-collections** [XSF+26, Proposition 24]: the means
-`S ↦ ∑ i ∈ S, E i / K` of statistics form an e-collection exactly when the statistics are
-compound e-variables. -/
-theorem isECollection_sum_div_iff :
-    IsECollection (fun S ω ↦ ∑ i ∈ S, E i ω / Fintype.card ι) H ↔ IsCompoundEVar E H := by
+/-- **Compound e-variables and e-collections** [XSF+26, Proposition 24]: statistics are
+compound e-variables exactly when their means `S ↦ ∑ i ∈ S, E i / K`, the weighted e-collection
+for the weights `1 / K`, form an e-collection. -/
+theorem isCompoundEVar_iff_isECollection :
+    IsCompoundEVar E H ↔
+      IsECollection (weightedECollection (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) E) H := by
   have hle (hE : ∀ i, Measurable (E i)) (P : Measure Ω) :
-      ∫⁻ ω, ∑ i ∈ trueNulls H P, E i ω / Fintype.card ι ∂P ≤ 1 ↔
+      ∫⁻ ω, weightedECollection (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) E (trueNulls H P) ω ∂P ≤ 1 ↔
         ∑ i ∈ trueNulls H P, ∫⁻ ω, E i ω ∂P ≤ Fintype.card ι := by
-    rw [lintegral_finsetSum_div fun i _ ↦ (hE i).aemeasurable]
+    rw [lintegral_weightedECollection fun i _ ↦ (hE i).aemeasurable, ← mul_sum]
     rcases isEmpty_or_nonempty ι with hι | ⟨⟨i⟩⟩
     · simp [Finset.eq_empty_of_isEmpty (trueNulls H P)]
-    rw [ENNReal.div_le_iff (natCast_card_ne_zero i) (ENNReal.natCast_ne_top _), one_mul]
-  refine ⟨fun h ↦ ?_, fun h ↦ ⟨fun S ↦ Finset.measurable_sum S fun i _ ↦
-    (h.measurable i).div_const _, funext fun _ ↦ sum_empty,
-    fun P _ ↦ (hle h.measurable P).2 (h.sum_lintegral_le P)⟩⟩
+    rw [ENNReal.inv_mul_le_iff (natCast_card_ne_zero i) (ENNReal.natCast_ne_top _), mul_one]
+  refine ⟨fun h ↦ ⟨fun S ↦ measurable_weightedECollection fun i _ ↦ h.measurable i,
+    weightedECollection_empty _ _, fun P _ ↦ (hle h.measurable P).2 (h.sum_lintegral_le P)⟩,
+    fun h ↦ ?_⟩
   -- The statistic of `{i}` is `E i / K`, from which `E i` is recovered.
   have hE (i : ι) : Measurable (E i) := by
-    have := (h.measurable {i}).mul_const (Fintype.card ι : ℝ≥0∞)
-    simp only [sum_singleton] at this
-    simpa [ENNReal.div_mul_cancel (natCast_card_ne_zero i) (ENNReal.natCast_ne_top _)] using this
+    have := (h.measurable {i}).const_mul (Fintype.card ι : ℝ≥0∞)
+    simp only [weightedECollection_def, sum_singleton] at this
+    simpa [← mul_assoc, ENNReal.mul_inv_cancel (natCast_card_ne_zero i)
+      (ENNReal.natCast_ne_top _)] using this
   exact ⟨hE, fun P _ ↦ (hle hE P).1 (h.lintegral_le_one P)⟩
 
 /-- **Statistics dominated by an e-collection are compound e-variables** [XSF+26,
@@ -609,10 +614,11 @@ theorem IsECollection.isCompoundEVar_of_ae_sum_le {e : Finset ι → Ω → ℝ�
           lintegral_const_mul _ (he.measurable _)
       _ ≤ Fintype.card ι := mul_le_of_le_one_right' (he.lintegral_le_one P)
 
-/-- Compound e-variables give the mean e-collection `S ↦ ∑ i ∈ S, E i / K`. -/
+/-- Compound e-variables give the e-collection of their means `S ↦ ∑ i ∈ S, E i / K`, the
+weighted e-collection for the weights `1 / K`. -/
 theorem IsCompoundEVar.isECollection (hE : IsCompoundEVar E H) :
-    IsECollection (fun S ω ↦ ∑ i ∈ S, E i ω / Fintype.card ι) H :=
-  isECollection_sum_div_iff.2 hE
+    IsECollection (weightedECollection (fun _ ↦ (Fintype.card ι : ℝ≥0∞)⁻¹) E) H :=
+  isCompoundEVar_iff_isECollection.1 hE
 
 end Compound
 
@@ -632,8 +638,9 @@ theorem lintegral_iSup_fdp_div_le_of_isSelfConsistent {P : Measure Ω}
     (hE : ∀ i, AEMeasurable (E i) P) {α : κ → ℝ≥0∞} {D : κ → Ω → Finset ι}
     (hD : ∀ k ω, IsSelfConsistent (E · ω) (α k) (D k ω)) (N : Finset ι) :
     ∫⁻ ω, ⨆ k, fdp N (D k ω) / α k ∂P ≤ (∑ i ∈ N, ∫⁻ ω, E i ω ∂P) / Fintype.card ι :=
-  (lintegral_mono fun ω ↦ iSup_le fun k ↦ ENNReal.div_le_of_le_mul' ((hD k ω).fdp_le N)).trans_eq
-    (lintegral_finsetSum_div (fun i _ ↦ hE i) _)
+  (lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent (fun i _ ↦ hE i)
+    fun k ω ↦ isSelfConsistent_iff_isWeightedSelfConsistent.1 (hD k ω)).trans_eq
+    (by rw [← mul_sum, ← ENNReal.div_eq_inv_mul])
 
 /-- **The false discovery rate of a self-consistent procedure** [WR22, Proposition 2; RW,
 Theorem 9.11]: for statistics `E i` almost everywhere measurable for a measure `P`, rejection sets
@@ -641,18 +648,16 @@ Theorem 9.11]: for statistics `E i` almost everywhere measurable for a measure `
 proportion is at most `α * (∑ i ∈ N, ∫⁻ E i) / K`. -/
 theorem lintegral_fdp_le_of_isSelfConsistent {P : Measure Ω} (hE : ∀ i, AEMeasurable (E i) P)
     (hD : ∀ ω, IsSelfConsistent (E · ω) α (D ω)) (N : Finset ι) :
-    ∫⁻ ω, fdp N (D ω) ∂P ≤ α * (∑ i ∈ N, ∫⁻ ω, E i ω ∂P) / Fintype.card ι := by
-  calc ∫⁻ ω, fdp N (D ω) ∂P ≤ ∫⁻ ω, α * ∑ i ∈ N, E i ω / Fintype.card ι ∂P :=
-        lintegral_mono fun ω ↦ (hD ω).fdp_le N
-    _ = α * (∑ i ∈ N, ∫⁻ ω, E i ω ∂P) / Fintype.card ι := by
-        rw [lintegral_const_mul'' _ (Finset.aemeasurable_fun_sum N fun i _ ↦ (hE i).div_const _),
-          lintegral_finsetSum_div fun i _ ↦ hE i, mul_div_assoc]
+    ∫⁻ ω, fdp N (D ω) ∂P ≤ α * (∑ i ∈ N, ∫⁻ ω, E i ω ∂P) / Fintype.card ι :=
+  (lintegral_fdp_le_of_isWeightedSelfConsistent (fun i _ ↦ hE i)
+    fun ω ↦ isSelfConsistent_iff_isWeightedSelfConsistent.1 (hD ω)).trans_eq
+    (by rw [← mul_sum, ← ENNReal.div_eq_inv_mul, mul_div_assoc])
 
 /-- **Post-hoc false discovery rate control with compound e-variables** [RW, Theorem 9.11]: for
 rejection sets `D k ω` self-consistent at levels `α k` for compound e-variables, the expected
 largest ratio of the false discovery proportion of the true nulls to the level is at most one,
-under every probability measure. This is the post-hoc e-Closure Principle for the mean
-e-collection. -/
+under every probability measure. This is the post-hoc e-Closure Principle for the e-collection
+of the means. -/
 theorem IsCompoundEVar.lintegral_iSup_fdp_div_le_one (hE : IsCompoundEVar E H)
     {α : κ → ℝ≥0∞} {D : κ → Ω → Finset ι} (hD : ∀ k ω, IsSelfConsistent (E · ω) (α k) (D k ω))
     (P : Measure Ω) [IsProbabilityMeasure P] :
@@ -664,7 +669,7 @@ theorem IsCompoundEVar.lintegral_iSup_fdp_div_le_one (hE : IsCompoundEVar E H)
 /-- **False discovery rate control with compound e-variables** [RW, Theorem 9.11; IWR,
 Theorem 4.3]: a rejection procedure self-consistent at level `α` for compound e-variables has
 false discovery rate at most `α` under every probability measure, whatever the dependence of the
-statistics. This is the e-Closure Principle for the mean e-collection. -/
+statistics. This is the e-Closure Principle for the e-collection of the means. -/
 theorem IsCompoundEVar.lintegral_fdp_le (hE : IsCompoundEVar E H)
     (hD : ∀ ω, IsSelfConsistent (E · ω) α (D ω)) (P : Measure Ω) [IsProbabilityMeasure P] :
     ∫⁻ ω, fdp (trueNulls H P) (D ω) ∂P ≤ α :=
