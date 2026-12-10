@@ -28,7 +28,7 @@ the exponential weights receive the losses `⟪g t, xs i t⟫` of the descents, 
 By the regret identity of combinations (`sum_apply_sum_smul_sub`), the dynamic regret of ADER is at
 most the regret of the exponential weights against each descent `i` plus the dynamic regret of that
 descent. The first term is at most `log N / η + η n (L D) ^ 2 / 8` for the learning rate `η` of the
-exponential weights (`softmax_regret_le_of_antitone_of_sub_le`), whatever the descent `i`
+exponential weights (`softmax_regret_le_of_sub_le`), whatever the descent `i`
 (`ader_dynRegret_le_add`). Since the path length is at most `(n - 1) D`, the best rate
 `√(D ^ 2 + 2 D P) / (L √n)` lies within a factor `2` of a rate of the grid when `4 ^ N ≥ 2 n`.
 With the grid size `N = ⌈log₂ √(4 + 8 n)⌉ + 1` of [Ora, Theorem 14.4] and the tuned rate
@@ -102,9 +102,8 @@ theorem ader_dynRegret_le_add (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ 
       ∑ t ∈ range n, ⟪g t, ∑ j, p t j • xs j t - u t⟫ :=
     sum_congr rfl fun t ht ↦ by rw [hx t (mem_range.1 ht)]
   -- Step 2: the regret of the exponential weights, for losses of range at most `L * D`
-  have h_meta := softmax_regret_le_of_antitone_of_sub_le (η := fun _ ↦ η) (fun _ ↦ hη)
-    antitone_const (y := fun t k ↦ ⟪g t, xs k t⟫) (b := fun _ ↦ L * D) (n := n)
-    (fun t ht k k' ↦ ?range) (single_mem_simplex i)
+  have h_meta := softmax_regret_le_of_sub_le hη (y := fun t k ↦ ⟪g t, xs k t⟫)
+    (b := fun _ ↦ L * D) (n := n) (fun t ht k k' ↦ ?range) i
   case range =>
     have hmem (j : ι) : xs j t ∈ V := by
       cases t with
@@ -113,8 +112,7 @@ theorem ader_dynRegret_le_add (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ 
     rw [← inner_sub_right]
     exact (real_inner_le_norm _ _).trans (mul_le_mul (hgL t ht) (hVD _ (hmem k) _ (hmem k'))
       (norm_nonneg _) ((norm_nonneg _).trans (hgL t ht)))
-  simp only [Pi.single_apply, boole_mul, sum_ite_eq', mem_univ, ite_true, sum_const, card_range,
-    nsmul_eq_mul] at h_meta
+  simp only [sum_const, card_range, nsmul_eq_mul] at h_meta
   -- Step 3: the dynamic regret of the descent `i`
   have h_base := onlineSubgradientDescent_dynRegret_le hV (hηb i) hVD
     (fun t ↦ innerSL ℝ (g t)) g (xs i) (fun _ _ ↦ hasSubgradientWithinAt_linear _) (hxs0 i)
@@ -126,7 +124,7 @@ theorem ader_dynRegret_le_add (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ 
   have h_base' : ηb i / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 ≤ ηb i / 2 * n * L ^ 2 := by
     rw [mul_assoc]
     exact mul_le_mul_of_nonneg_left h_sq (by linarith [hηb i])
-  have h_eq : η * (L * D) ^ 2 / 8 * n = η * n * (L * D) ^ 2 / 8 := by ring
+  have h_eq : η * (n * ((L * D) ^ 2 / 8)) = η * n * (L * D) ^ 2 / 8 := by ring
   linarith
 
 /-- **The grid of learning rates contains a nearly optimal rate.** If `D ^ 2 ≤ A ≤ (2 n - 1) D ^ 2`

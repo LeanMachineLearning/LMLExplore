@@ -107,8 +107,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   `softmax_regret_le` its case of a constant learning rate.
 * `softmax_regret_le_of_antitone_of_neg_one_le`, `softmax_regret_le_of_neg_one_le`: the local-norm
   bound `∑ t < n, η t * ⟨p t, (y t) ^ 2⟩` for losses with `η t * y t a ≥ -1`.
-* `softmax_regret_le_of_antitone_of_sub_le`: the bound `∑ t < n, η t * b t ^ 2 / 8` for losses
-  whose coordinates differ by at most `b t` at round `t`.
+* `softmax_regret_le_of_antitone_of_sub_le`, `softmax_regret_le_of_sub_le`: the bound
+  `∑ t < n, η t * b t ^ 2 / 8` for losses whose coordinates differ by at most `b t` at round `t`.
 
 ## Implementation notes
 
@@ -588,5 +588,20 @@ theorem softmax_regret_le_of_neg_one_le {η : ℝ} (hη : 0 < η) {y : ℕ → �
   have h := softmax_regret_le_of_antitone_of_neg_one_le (η := fun _ ↦ η) (fun _ ↦ hη)
     antitone_const hy (single_mem_simplex a)
   simpa [Pi.single_apply, mul_sum] using h
+
+/-- **Regret of exponential weights for losses of bounded range** [CBL06, Section 2.2]. For
+losses `y t` whose coordinates differ by at most `b t` at the rounds `t < n` and a learning rate
+`η > 0`, the weights `p t = softmax (-(η • ∑ s < t, y s))` satisfy, against every coordinate `a`,
+`∑ t < n, (⟨p t, y t⟩ - y t a) ≤ log k / η + η * ∑ t < n, b t ^ 2 / 8`,
+with `k` the cardinality of `α`. This is the case of a constant learning rate and a vertex of the
+simplex in `softmax_regret_le_of_antitone_of_sub_le`. -/
+theorem softmax_regret_le_of_sub_le {η : ℝ} (hη : 0 < η) {y : ℕ → α → ℝ} {n : ℕ} {b : ℕ → ℝ}
+    (hy : ∀ t < n, ∀ a a', y t a - y t a' ≤ b t) (a : α) :
+    ∑ t ∈ range n, (∑ a, softmax (-(η • ∑ s ∈ range t, y s)) a * y t a - y t a) ≤
+      log (Fintype.card α) / η + η * ∑ t ∈ range n, b t ^ 2 / 8 := by
+  classical
+  have h := softmax_regret_le_of_antitone_of_sub_le (η := fun _ ↦ η) (fun _ ↦ hη)
+    antitone_const hy (single_mem_simplex a)
+  simpa [Pi.single_apply, mul_sum, mul_div_assoc] using h
 
 end LMLExplore.OnlineLearning
