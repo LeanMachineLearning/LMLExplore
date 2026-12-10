@@ -21,7 +21,8 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 Let `Q` be a probability measure on `ℕ` that charges every point and, for `j : ℕ`, let
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`, so that the bipolar rate of `Q` against the i.i.d. null of
 the laws `P_j` is `log 2` while `KL(Q, P_j) = ∞` for every `j`
-(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`).
+(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`).
 
 With one source, of law `Q` for the instance and of the laws `P_j` for the set of instances, the
 rate of the designs is the bipolar rate `D* = log 2`, and the entropy constant is infinite
