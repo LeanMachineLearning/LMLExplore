@@ -14,7 +14,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Function.FactorsThrough
 import Mathlib.MeasureTheory.Integral.Indicator
-import Mathlib.Probability.Independence.Integration
+import LMLExplore.Probability.Independence.Integration
 import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
@@ -514,22 +514,9 @@ lemma setLIntegral_comp_eval_succ_infinitePi (μ : (n : ℕ) → Measure (X n))
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :
     ∫⁻ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ) =
       (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ (n + 1) := by
-  have hs' : MeasurableSet s := Filtration.le _ n _ hs
-  have h1 : Measurable[Filtration.piLE (X := X) n] (s.indicator (1 : (Π n, X n) → ℝ≥0∞)) :=
-    Measurable.indicator (m := Filtration.piLE (X := X) n) measurable_const hs
-  calc ∫⁻ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ)
-      = ∫⁻ ω, s.indicator 1 ω * f (ω (n + 1)) ∂(Measure.infinitePi μ) := by
-        rw [← lintegral_indicator hs']
-        congr 1 with ω
-        by_cases h : ω ∈ s <;> simp [h]
-    _ = (∫⁻ ω, s.indicator 1 ω ∂(Measure.infinitePi μ)) *
-          ∫⁻ ω, f (ω (n + 1)) ∂(Measure.infinitePi μ) :=
-        lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
-          (Filtration.le _ n) (measurable_pi_apply (n + 1)).comap_le
-          (indep_piLE_comap_eval_succ μ n) h1 (hf.comp (comap_measurable _))
-    _ = (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ (n + 1) := by
-        rw [lintegral_indicator_one hs',
-          (measurePreserving_eval_infinitePi μ (n + 1)).lintegral_comp hf]
+  rw [(indep_piLE_comap_eval_succ μ n).setLIntegral_eq_mul (Filtration.le _ n)
+    (measurable_pi_apply _).aemeasurable hs hf.aemeasurable,
+    (measurePreserving_eval_infinitePi μ (n + 1)).lintegral_comp hf]
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
 terms of a sequence and an almost everywhere strongly measurable `f`,

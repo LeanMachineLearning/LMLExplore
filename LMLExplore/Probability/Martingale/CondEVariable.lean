@@ -12,7 +12,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Independence.Basic
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
-import Mathlib.Probability.Independence.Integration
+import LMLExplore.Probability.Independence.Integration
 
 /-!
 # Conditional e-variables
@@ -243,17 +243,10 @@ a conditional e-variable given `m`. -/
 theorem IsEVar.isCondEVar_of_indep (hm : m ≤ mΩ) (hX : IsEVar X S)
     (hind : ∀ P ∈ S, Indep (MeasurableSpace.comap X inferInstance) m P) : IsCondEVar X m S := by
   refine ⟨hX.measurable, fun P hP s hs ↦ ?_⟩
-  -- by independence, `∫⁻ ω in s, X ω ∂P = (∫⁻ ω, X ω ∂P) * P s`
-  rw [← lintegral_indicator (hm s hs)]
-  calc ∫⁻ ω, s.indicator X ω ∂P = ∫⁻ ω, X ω * s.indicator 1 ω ∂P := by
-        congr with ω
-        by_cases hω : ω ∈ s <;> simp [hω]
-    _ = (∫⁻ ω, X ω ∂P) * ∫⁻ ω, s.indicator 1 ω ∂P :=
-        lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
-          hX.measurable.comap_le hm (hind P hP) (comap_measurable X) (measurable_const.indicator hs)
-    _ ≤ P s := by
-        rw [lintegral_indicator_one (hm s hs)]
-        exact mul_le_of_le_one_left' (hX.lintegral_le_one hP)
+  -- by independence, `∫⁻ ω in s, X ω ∂P = P s * ∫⁻ ω, X ω ∂P`
+  rw [(hind P hP).symm.setLIntegral_eq_mul (f := fun x ↦ x) hm hX.measurable.aemeasurable hs
+    aemeasurable_id']
+  exact mul_le_of_le_one_right' (hX.lintegral_le_one hP)
 
 /-! ### Pulling out a known factor -/
 
