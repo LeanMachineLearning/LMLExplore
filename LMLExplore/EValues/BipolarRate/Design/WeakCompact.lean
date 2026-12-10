@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Design.TestEnvelope
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.Topology.MetricSpace.Pseudo.Pi
 import LMLExplore.Topology.Semicontinuity.Berge
 
 /-!
@@ -67,7 +68,7 @@ separability.
 
 public section
 
-open MeasureTheory InformationTheory Filter TopologicalSpace Topology
+open MeasureTheory InformationTheory TopologicalSpace Topology
 open scoped ENNReal NNReal BoundedContinuousFunction
 
 namespace ProbabilityTheory
@@ -110,15 +111,11 @@ theorem testEnvelope_eq_weightedKLInf_of_lowerSemicontinuousAt [OpensMeasurableS
   have hΦ : IsInducing fun (κ : α → ProbabilityMeasure 𝓧) (p : α × ι) ↦
       ∫ y, g p.2 y ∂(κ p.1 : Measure 𝓧) :=
     Homeomorph.piCurry.symm.isInducing.comp (.piMap fun _ ↦ hg)
-  have hev := h c hc
-  rw [hΦ.nhds_eq_comap, nhds_pi] at hev
-  obtain ⟨⟨I, r⟩, ⟨hI, hr⟩, hIr⟩ :=
-    ((hasBasis_pi fun p : α × ι ↦ Metric.nhds_basis_closedBall).comap _).eventually_iff.1 hev
-  obtain ⟨ε, hε, hεr⟩ := ((eventually_mem_nhdsWithin (a := (0 : ℝ)) (s := Set.Ioi 0)).and
-    ((eventually_all_finite hI).2 fun p hp ↦ Ioc_mem_nhdsGT (hr p hp))).exists
+  obtain ⟨⟨I, ε⟩, hε, hIε⟩ :=
+    (hΦ.basis_nhds (Metric.nhds_basis_pi_closedBall _)).eventually_iff.1 (h c hc)
   -- Step 2: the box of these `g i`, centred at the integrals under `μ`, of radius `ε`, is around
   -- `μ` and `c < Ψ_x` on it
-  set F : α → Finset (𝓧 → ℝ) := fun _ ↦ hI.toFinset.image fun p ↦ (g p.2 : 𝓧 → ℝ)
+  set F : α → Finset (𝓧 → ℝ) := fun _ ↦ I.image fun p ↦ (g p.2 : 𝓧 → ℝ)
   have hV : IsTestBoxAround F (fun a f ↦ ∫ y, f y ∂(μ a : Measure 𝓧)) ε
       (fun a ↦ (μ a : Measure 𝓧)) := by
     refine ⟨inferInstance, fun a f hf ↦ ?_, fun a f _ ↦ by simpa using hε⟩
@@ -128,10 +125,9 @@ theorem testEnvelope_eq_weightedKLInf_of_lowerSemicontinuousAt [OpensMeasurableS
   · rw [mem_testBox] at hκ
     have := fun a ↦ (hκ a).1
     obtain ⟨κ, rfl⟩ := exists_eq_coe_probabilityMeasure κ
-    refine (hIr (x := κ) ?_).le
-    simp only [Set.mem_preimage, Set.mem_pi, Metric.mem_closedBall, Real.dist_eq]
-    intro p hp
-    exact ((hκ p.1).2 _ (Finset.mem_image_of_mem _ (hI.mem_toFinset.2 hp))).2.trans (hεr p hp).2
+    refine (hIε (x := κ) ?_).le
+    simpa [Real.dist_eq] using fun (p : α × ι) (hp : p ∈ I) ↦
+      ((hκ p.1).2 _ (Finset.mem_image_of_mem _ hp)).2
   · intro f hf
     obtain ⟨p, -, rfl⟩ := Finset.mem_image.1 (Finset.mem_coe.1 hf)
     exact Set.mem_range_self p.2

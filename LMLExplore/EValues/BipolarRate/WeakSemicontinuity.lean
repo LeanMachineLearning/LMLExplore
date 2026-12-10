@@ -9,8 +9,10 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.Topology.Semicontinuity.Sequences
 public import Mathlib.MeasureTheory.Measure.LevyProkhorovMetric
 import LMLExplore.EValues.BipolarRate.Envelope
+import LMLExplore.Topology.MetricSpace.Pseudo.Pi
 import LMLExplore.Topology.Semicontinuity.Berge
 import TauCeti.InformationTheory.KullbackLeibler.Variational
+import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Basic
 
 /-!
 # The bipolar rate under weak lower semicontinuity, and for weakly compact nulls
@@ -65,14 +67,14 @@ may be empty and the common value infinite.
 
 The statements and proofs are adapted from `EValuesResearch/Results/WeakSemicontinuity.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-LMLExplore. The box of `ProbabilityTheory.exists_forall_lt_klInf_of_lowerSemicontinuousAt` is
-found by contradiction: if every finite set `F` of bounded continuous functions and every tolerance
-`1 / (n + 1)` admitted a probability measure close to `Q` on `F` at relative entropy at most `c`
-from the null, these measures, indexed by the pairs `(F, n)`, would converge weakly to `Q`, against
-the lower semicontinuity at `Q`. Its statement, with an open conclusion `c < klInf R S` for the
-boxes of [Ram26, proof of Proposition 3.25 (b)], is adapted from
-`Ramdas2026Complete/ForLMLExplore/EValues/BipolarRate/WeakNeighbourhood.lean` in the paper project
-`RemyDegenne/Ramdas2026Complete` at commit `2f4e03d`.
+LMLExplore. The box of `ProbabilityTheory.exists_forall_lt_klInf_of_lowerSemicontinuousAt` is a
+basic neighbourhood of the product topology on `(𝓧 →ᵇ ℝ) → ℝ`
+(`Metric.nhds_basis_pi_closedBall`), pulled back through the integrals of the bounded continuous
+functions, which induce the weak topology (Tau Ceti's
+`MeasureTheory.ProbabilityMeasure.isInducing_integral_boundedContinuousFunction`). Its statement,
+with an open conclusion `c < klInf R S` for the boxes of [Ram26, proof of Proposition 3.25 (b)],
+is adapted from `Ramdas2026Complete/ForLMLExplore/EValues/BipolarRate/WeakNeighbourhood.lean` in
+the paper project `RemyDegenne/Ramdas2026Complete` at commit `2f4e03d`.
 
 ## References
 
@@ -86,7 +88,7 @@ boxes of [Ram26, proof of Proposition 3.25 (b)], is adapted from
 
 public section
 
-open MeasureTheory InformationTheory Filter Set
+open MeasureTheory InformationTheory Set
 open scoped ENNReal Topology BoundedContinuousFunction
 
 namespace ProbabilityTheory
@@ -104,28 +106,13 @@ theorem exists_forall_lt_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace �
     ∃ (k : ℕ) (f : Fin k → 𝓧 →ᵇ ℝ) (ε : ℝ), 0 < ε ∧ ∀ R : ProbabilityMeasure 𝓧,
       (∀ i, |∫ x, f i x ∂(R : Measure 𝓧) - ∫ x, f i x ∂(Q : Measure 𝓧)| ≤ ε) →
         c < klInf (R : Measure 𝓧) S := by
-  classical
-  by_contra! hcon
-  -- every finite set `F` of bounded continuous functions and every tolerance `1 / (n + 1)` admit
-  -- a probability measure close to `Q` on `F` at relative entropy at most `c` from the null
-  have key (F : Finset (𝓧 →ᵇ ℝ)) (n : ℕ) : ∃ R : ProbabilityMeasure 𝓧,
-      (∀ g ∈ F, |∫ x, g x ∂(R : Measure 𝓧) - ∫ x, g x ∂(Q : Measure 𝓧)| ≤ 1 / (n + 1)) ∧
-        klInf (R : Measure 𝓧) S ≤ c := by
-    obtain ⟨R, hclose, hle⟩ := hcon F.card (fun i ↦ F.equivFin.symm i) (1 / (n + 1))
-      Nat.one_div_pos_of_nat
-    exact ⟨R, fun g hg ↦ by simpa using hclose (F.equivFin ⟨g, hg⟩), hle⟩
-  choose R hRclose hRle using key
-  -- along the pairs `(F, n)`, these measures converge weakly to `Q`
-  have htend : Tendsto (fun p : Finset (𝓧 →ᵇ ℝ) × ℕ ↦ R p.1 p.2) atTop (𝓝 Q) := by
-    refine ProbabilityMeasure.tendsto_iff_forall_integral_tendsto.2 fun g ↦
-      Metric.tendsto_nhds.2 fun ε hε ↦ ?_
-    obtain ⟨N, hN⟩ := exists_nat_one_div_lt hε
-    filter_upwards [eventually_ge_atTop (({g}, N) : Finset (𝓧 →ᵇ ℝ) × ℕ)] with p hp
-    refine (hRclose p.1 p.2 g (Finset.singleton_subset_iff.1 hp.1)).trans_lt (lt_of_le_of_lt ?_ hN)
-    gcongr
-    exact_mod_cast hp.2
-  obtain ⟨p, hp⟩ := (htend.eventually (h c hc)).exists
-  exact (hRle p.1 p.2).not_gt hp
+  -- the integrals of the bounded continuous functions induce the weak topology, so the weak
+  -- neighbourhood `{R | c < klInf R S}` of `Q` contains a box of finitely many of them
+  obtain ⟨⟨F, ε⟩, hε, hF⟩ :=
+    (ProbabilityMeasure.isInducing_integral_boundedContinuousFunction.basis_nhds
+      (Metric.nhds_basis_pi_closedBall _)).eventually_iff.1 (h c hc)
+  exact ⟨F.card, fun i ↦ F.equivFin.symm i, ε, hε, fun R hR ↦
+    hF (by simpa [Real.dist_eq] using fun g hg ↦ hR (F.equivFin ⟨g, hg⟩))⟩
 
 /-- **The bipolar rate under weak lower semicontinuity** [RR26, Theorem 4.1]. If the smallest
 relative entropy to a null `S` of probability measures, as a function of
