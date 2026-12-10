@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.MultipleTesting.ClosedEBH
 public import LMLExplore.EValues.PostHoc
 public import Mathlib.Probability.Independence.Integration
+import LMLExplore.Probability.Independence.Basic
 
 /-!
 # Closed testing with e-values
@@ -464,18 +465,15 @@ theorem isCondEVar_of_iIndepFun_trueNulls [LinearOrder ι] (hE : ∀ i, IsEVar (
     (hk : k ∈ trueNulls H P) :
     IsCondEVar (E k)
       (⨆ j ∈ trueNulls H P, ⨆ (_ : j < k), MeasurableSpace.comap (E j) inferInstance) {P} := by
-  have hle (i : trueNulls H P) : MeasurableSpace.comap (E i) inferInstance ≤ mΩ :=
-    (hE i).measurable.comap_le
-  -- `E k` is independent of the e-variables of the true nulls before `k`
-  have h := indep_iSup_of_disjoint hle hind.iIndep
-    (S := {⟨k, hk⟩}) (T := {j | (j : ι) < k}) (by simp)
   refine ((hE k).anti_set (Set.singleton_subset_iff.2 (mem_trueNulls.1 hk))).isCondEVar_of_indep
     (iSup₂_le fun j _ ↦ iSup_le fun _ ↦ (hE j).measurable.comap_le) fun Q hQ ↦ ?_
   rw [Set.mem_singleton_iff.1 hQ]
-  refine indep_of_indep_of_le_right (indep_of_indep_of_le_left h ?_) ?_
-  · exact le_iSup₂_of_le (⟨k, hk⟩ : trueNulls H P) (Set.mem_singleton _) le_rfl
-  · exact iSup₂_le fun j hj ↦ iSup_le fun hjk ↦
-      le_iSup₂_of_le (⟨j, hj⟩ : trueNulls H P) (Set.mem_ofPred.2 hjk) le_rfl
+  -- `E k` is independent of the e-variables of the true nulls before `k`
+  refine indep_of_indep_of_le_right (hind.indep_comap_biSup_comap
+    (fun i : trueNulls H P ↦ (hE i).measurable) (p := fun j ↦ (j : ι) < k) (i := ⟨k, hk⟩)
+    (lt_irrefl k)) ?_
+  exact iSup₂_le fun j hj ↦ iSup_le fun hjk ↦
+    le_iSup₂_of_le (⟨j, hj⟩ : trueNulls H P) hjk le_rfl
 
 /-- **Adjusted products of sequential e-variables are family-wise valid**
 [VW21, proof of Theorem 5.1]: if, for a linear order on the hypotheses and under every probability

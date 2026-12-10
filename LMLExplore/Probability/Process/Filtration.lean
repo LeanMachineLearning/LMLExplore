@@ -10,6 +10,7 @@ public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Stopping
 public import Statlib.ForMathlib.Probability.Process.Filtration
+import LMLExplore.Probability.Independence.Basic
 import Mathlib.MeasureTheory.Function.FactorsThrough
 
 /-!
@@ -108,9 +109,8 @@ theorem measurable_naturalLT (hu : ∀ i, Measurable (u i)) {i j : ι} (hji : j 
 `naturalLT u hu i`. -/
 theorem indep_naturalLT (hu : ∀ i, Measurable (u i)) {μ : Measure Ω} (h_indep : iIndepFun u μ)
     (i : ι) : Indep (MeasurableSpace.comap (u i) inferInstance) (naturalLT u hu i) μ := by
-  have h := indep_iSup_of_disjoint (fun j ↦ (hu j).comap_le)
-    ((iIndepFun_iff_iIndep _ _ _).1 h_indep) (S := {i}) (T := Set.Iio i) (by simp)
-  simpa only [Set.mem_singleton_iff, iSup_iSup_eq_left, Set.mem_Iio, naturalLT_apply] using h
+  rw [naturalLT_apply]
+  exact h_indep.indep_comap_biSup_comap hu (lt_irrefl i)
 
 /-- Under a product measure `Measure.infinitePi P`, the coordinate `ω i` is independent of the
 strict past `naturalLT` of the coordinates at time `i`: each coordinate is drawn independently of

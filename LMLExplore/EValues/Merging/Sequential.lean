@@ -9,6 +9,8 @@ public import LMLExplore.EValues.Merging.Independent
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Order.Filter.Basic
+import LMLExplore.Probability.Independence.Basic
+import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.Distributions.Bernoulli
 
 /-!
@@ -519,27 +521,15 @@ private lemma setLIntegral_map_readValues_pi {k : Fin K} {s : Set (Fin K → ℝ
   rw [hsum, lintegral_finsetSum _ fun j _ ↦ (measurable_pi_apply j).indicator (hB j)]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [setLIntegral_indicator (hB j)]
-  set t := (fun e ↦ readIndex π e k) ⁻¹' {j} ∩ readValues π ⁻¹' s
-  have ht : MeasurableSet t := (hB j).inter
-    (hπ.measurable_readValues ((piLT (X := fun _ : Fin K ↦ ℝ≥0∞)).le k s hs))
-  -- the event `t` is independent of the coordinate `j`
-  have hindep := indep_iSup_of_disjoint (fun i ↦ (measurable_pi_apply i).comap_le)
-    ((iIndepFun_iff_iIndep _ _ _).1 (iIndepFun_pi (μ := ν) (X := fun _ x ↦ x)
-      fun _ ↦ aemeasurable_id)) (disjoint_compl_left (a := ({j} : Set (Fin K))))
-  have hj : Measurable[⨆ i ∈ ({j} : Set (Fin K)),
-      MeasurableSpace.comap (fun e : Fin K → ℝ≥0∞ ↦ e i) inferInstance] fun e ↦ e j :=
-    measurable_biSup_comap (fun i (e : Fin K → ℝ≥0∞) ↦ e i) rfl
-  calc ∫⁻ e in t, e j ∂Measure.pi ν = ∫⁻ e, t.indicator (fun _ ↦ 1) e * e j ∂Measure.pi ν := by
-        rw [← lintegral_indicator ht]
-        refine lintegral_congr fun e ↦ ?_
-        by_cases he : e ∈ t <;> simp [he]
-    _ = Measure.pi ν t * ∫⁻ x, x ∂ν j := by
-        rw [lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
-          (iSup₂_le fun i _ ↦ (measurable_pi_apply i).comap_le)
-          (iSup₂_le fun i _ ↦ (measurable_pi_apply i).comap_le) hindep
-          (measurable_const.indicator (measurableSet_iSup_compl_readIndex hπ hs)) hj,
-          lintegral_indicator_const ht, one_mul,
-          (measurePreserving_eval ν j).lintegral_comp measurable_id']
+  -- the coordinate `j` is independent of the other coordinates, which determine the event that
+  -- `j` is read at step `k` while the values read lie in `s`
+  have hindep := (iIndepFun_pi (μ := ν) (X := fun _ x ↦ x) fun _ ↦
+    aemeasurable_id).indep_comap_biSup_comap measurable_pi_apply
+      (p := (· ∈ ({j}ᶜ : Set (Fin K)))) (Set.notMem_compl_iff.2 (Set.mem_singleton j))
+  rw [hindep.symm.setLIntegral_eq_mul (f := fun x ↦ x)
+    (iSup₂_le fun i _ ↦ (measurable_pi_apply i).comap_le) (measurable_pi_apply j).aemeasurable
+    (measurableSet_iSup_compl_readIndex hπ hs) aemeasurable_id',
+    (measurePreserving_eval ν j).lintegral_comp measurable_id']
 
 /-- The mass of a measurable set `s` under the law of the values read is the sum, over the indices
 `j`, of the masses of the events that `j` is read at step `k` while the values read lie in `s`. -/
