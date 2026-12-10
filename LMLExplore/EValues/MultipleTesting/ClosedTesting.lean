@@ -370,40 +370,27 @@ variable [DecidableEq ι] {β : Type*} [LinearOrder β] {x : ι → β} {k : ι}
   {e : Finset ι → Ω → ℝ≥0∞}
 
 /-- **Adjusted e-values of exchangeable statistics** [VW21, §5, Algorithm 1]: for statistics that
-grow when an element of a set is exchanged for one with a larger value `x`, as symmetric
-statistics nondecreasing in the e-values do, the infimum defining the adjusted e-value of `k` may
-be restricted to the sets `insert k T` where `T` is made of hypotheses other than `k` with the
-smallest values, whatever the order among ties. The proof exchanges the members of a set one at a
-time (`Finset.induction_on_exchange`), as in the proof of
-`ProbabilityTheory.mem_eClosure_of_forall_le` [XSF+26, Lemma 52]. -/
-theorem adjustedEValue_eq_iInf_of_exchange [Finite ι]
-    (he : ∀ S i j, i ∉ S → j ∉ S → x i ≤ x j → e (insert i S) ω ≤ e (insert j S) ω) :
+are exchange-monotone for the values `x`, growing when an element of a set is exchanged for one
+with a larger value, as symmetric statistics nondecreasing in the e-values do, the infimum
+defining the adjusted e-value of `k` may be restricted to the sets `insert k T` where `T` is made
+of hypotheses other than `k` with the smallest values, whatever the order among ties. -/
+theorem adjustedEValue_eq_iInf_of_exchange [Finite ι] (he : ExchangeMonotone (e · ω) x) :
     adjustedEValue e k ω =
       ⨅ (T : Finset ι) (_ : k ∉ T) (_ : ∀ i ∈ T, ∀ j ∉ T, j ≠ k → x i ≤ x j),
         e (insert k T) ω := by
   have := Fintype.ofFinite ι
   refine le_antisymm (le_iInf₂ fun T _ ↦ le_iInf fun _ ↦ adjustedEValue_le (mem_insert_self k T))
     (le_adjustedEValue_iff.2 fun S hS ↦ ?_)
-  -- Compare `S = insert k (S.erase k)` with a set of the same size of smallest values.
+  -- Compare `S` with `k` together with a set of `#S - 1` smallest values other than `k`.
   obtain ⟨T, hTk, hT, hTx⟩ := exists_subset_card_eq_forall_le (fun i ↦ OrderDual.toDual (x i))
     (card_le_card (erase_subset_erase k (subset_univ S)))
   have hkT : k ∉ T := fun h ↦ notMem_erase k univ (hTk h)
   replace hTx : ∀ i ∈ T, ∀ j ∉ T, j ≠ k → x i ≤ x j := fun i hi j hj hjk ↦
     hTx i hi j (mem_sdiff.2 ⟨mem_erase.2 ⟨hjk, mem_univ j⟩, hj⟩)
-  calc ⨅ (T : Finset ι) (_ : k ∉ T) (_ : ∀ i ∈ T, ∀ j ∉ T, j ≠ k → x i ≤ x j), e (insert k T) ω
-      ≤ e (insert k T) ω := iInf₂_le_of_le T hkT (iInf_le _ hTx)
-    _ ≤ e (insert k (S.erase k)) ω := by
-        refine induction_on_exchange (p := fun A ↦ k ∉ A → e (insert k T) ω ≤ e (insert k A) ω)
-          (fun _ ↦ le_rfl) (fun A i j _ hi hiT hjT hjA ih hkA ↦ ?_) _ hT.symm (notMem_erase k S)
-        have hik : i ≠ k := fun h ↦ hkA (h ▸ hi)
-        have hjk : j ≠ k := fun h ↦ hkT (h ▸ hjT)
-        calc e (insert k T) ω ≤ e (insert k (insert j (A.erase i))) ω :=
-              ih (by simp [hjk.symm, hkA])
-          _ = e (insert j (insert k (A.erase i))) ω := by rw [insert_comm]
-          _ ≤ e (insert i (insert k (A.erase i))) ω :=
-              he _ _ _ (by simp [hjk, hjA]) (by simp [hik]) (hTx j hjT i hiT hik)
-          _ = e (insert k A) ω := by rw [insert_comm, insert_erase hi]
-    _ = e S ω := by rw [insert_erase hS]
+  refine iInf₂_le_of_le T hkT (iInf_le_of_le hTx (he.le_of_card_eq ?_ fun i hi j hj ↦ ?_))
+  · rw [card_insert_of_notMem hkT, hT, card_erase_add_one hS]
+  · simp only [mem_sdiff, mem_insert, not_or] at hi hj
+    exact hTx i (hi.1.resolve_left (ne_of_mem_of_not_mem hS hi.2).symm) j hj.2.2 hj.2.1
 
 omit [DecidableEq ι] in
 /-- **The adjusted arithmetic means** [VW21, §5, Algorithm 1]: the adjusted e-value of `k` for the
@@ -414,8 +401,7 @@ theorem adjustedEValue_meanECollection [Finite ι] (E : ι → Ω → ℝ≥0∞
       ⨅ (T : Finset ι) (_ : k ∉ T) (_ : ∀ i ∈ T, ∀ j ∉ T, j ≠ k → E i ω ≤ E j ω),
         (E k ω + ∑ i ∈ T, E i ω) / (#T + 1) := by
   classical
-  rw [adjustedEValue_eq_iInf_of_exchange (x := fun i ↦ E i ω)
-    fun S i j hi hj hij ↦ meanECollection_insert_le_insert hi hj hij]
+  rw [adjustedEValue_eq_iInf_of_exchange (exchangeMonotone_meanECollection E ω)]
   refine iInf_congr fun T ↦ iInf_congr fun hkT ↦ iInf_congr fun _ ↦ ?_
   rw [meanECollection_def, sum_insert hkT, card_insert_of_notMem hkT, Nat.cast_add_one]
 
