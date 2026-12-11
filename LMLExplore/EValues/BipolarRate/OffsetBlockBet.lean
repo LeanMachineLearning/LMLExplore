@@ -27,10 +27,10 @@ import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 # Offset block bets and their cash-hedged mixture
 
 Let `G` be a bet on blocks of `m ≥ 1` observations, an e-variable for the `m`-sample null of a null
-`S₁` of probability measures. Its product over the consecutive blocks of `m` observations after the
-first `s` is a test supermartingale for the filtration of the observations sampled at the block
-ends `s + k m`, and so, kept at the block ends and set to `0` at the other times, an e-process for
-the filtration of the observations (`ProbabilityTheory.IsEProcess.extend`). The average of these
+`S₁`. Its product over the consecutive blocks of `m` observations after the first `s` is a test
+supermartingale for the filtration of the observations sampled at the block ends `s + k m`, and so,
+kept at the block ends and set to `0` at the other times, an e-process for the filtration of the
+observations (`ProbabilityTheory.IsEProcess.extend`). The average of these
 lifted products over the `m` offsets `s < m` is the *offset block bet* of `G` [Ram26, (3.12)]: at
 time `n`, the product of `G` over the `⌊n / m⌋` blocks that end at `n`, divided by `m`. Unlike the
 product over the blocks from the first observation held between the block ends, it is an e-process,
@@ -152,12 +152,12 @@ lemma restartBlockProd_eq_zero {m : ℕ} (G : (Fin m → 𝓧) → ℝ≥0∞) {
     (hn : ¬∃ k, j + k * m = n) : restartBlockProd m G j n = 0 := by
   rw [restartBlockProd_def, Function.extend_apply' _ _ _ hn, Pi.zero_apply]
 
-/-- **The restarted product of a bet over the blocks is an e-process.** For a null `S₁` of
-probability measures and a bet `G` on `m ≥ 1` observations, an e-variable for the `m`-sample null,
-the restarted product of `G` over the blocks of `m` observations after the first `s` is an
-e-process for the i.i.d. null in the filtration of the observations. -/
-lemma isEProcess_restartBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) (s : ℕ) :
+/-- **The restarted product of a bet over the blocks is an e-process.** For a bet `G` on `m ≥ 1`
+observations, an e-variable for the `m`-sample null of a null `S₁`, the restarted product of `G`
+over the blocks of `m` observations after the first `s` is an e-process for the i.i.d. null in the
+filtration of the observations. -/
+lemma isEProcess_restartBlockProd {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞}
+    (hG : IsEVar G (sampleNull S₁ m)) (s : ℕ) :
     IsEProcess (restartBlockProd m G s) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   rw [restartBlockProd_def]
   refine IsEProcess.extend ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add s) ?_
@@ -200,14 +200,14 @@ lemma offsetBlockBet_eq_sum {m : ℕ} (hm : m ≠ 0) (G : (Fin m → 𝓧) → �
     exact hs (Fin.ext h)
   · simp
 
-/-- **The offset block bet is an e-process** for the i.i.d. null of a null `S₁` of probability
-measures, in the filtration of the observations, if `G` is an e-variable for the `m`-sample null,
-`m ≥ 1` [Ram26, proof of Lemma 3.22]. -/
-lemma isEProcess_offsetBlockBet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {m : ℕ} (hm : m ≠ 0)
-    {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) :
+/-- **The offset block bet is an e-process** for the i.i.d. null of a null `S₁`, in the filtration
+of the observations, if `G` is an e-variable for the `m`-sample null, `m ≥ 1` [Ram26, proof of
+Lemma 3.22]. -/
+lemma isEProcess_offsetBlockBet {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞}
+    (hG : IsEVar G (sampleNull S₁ m)) :
     IsEProcess (offsetBlockBet m G) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   have h := isEProcess_tsum_mul (ι := Fin m)
-    (fun s ↦ isEProcess_restartBlockProd hS₁ hm hG s)
+    (fun s ↦ isEProcess_restartBlockProd hm hG s)
     (w := fun _ ↦ (m : ℝ≥0∞)⁻¹) (by
       rw [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
         ENNReal.mul_inv_cancel (by exact_mod_cast hm) (ENNReal.natCast_ne_top m)])
@@ -266,15 +266,14 @@ lemma cashBlockMixture_le_of_forall_le {n : ℕ} {ω : ℕ → 𝓧} {X : ℝ≥
       exact le_mul_of_one_le_right zero_le hX
   _ = X := by rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul]
 
-/-- **The cash-hedged mixture is an e-process** for the i.i.d. null of a null `S₁` of probability
-measures, in the filtration of the observations, if the bets `G j` on `m j ≥ 1` observations are
-e-variables for the sample nulls and the weights have sum at most `1` [Ram26, proof of
-Lemma 3.22]. -/
-lemma isEProcess_cashBlockMixture (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hm : ∀ j, m j ≠ 0)
+/-- **The cash-hedged mixture is an e-process** for the i.i.d. null of a null `S₁`, in the
+filtration of the observations, if the bets `G j` on `m j ≥ 1` observations are e-variables for the
+sample nulls and the weights have sum at most `1` [Ram26, proof of Lemma 3.22]. -/
+lemma isEProcess_cashBlockMixture (hm : ∀ j, m j ≠ 0)
     (hG : ∀ j, IsEVar (G j) (sampleNull S₁ (m j))) (hw : ∑' j, w j ≤ 1) :
     IsEProcess (cashBlockMixture m G w) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
       (iidNull S₁) := by
-  convert (isEProcess_tsum_mul (fun j ↦ isEProcess_offsetBlockBet hS₁ (hm j) (hG j)) hw
+  convert (isEProcess_tsum_mul (fun j ↦ isEProcess_offsetBlockBet (hm j) (hG j)) hw
     ).inv_two_add_inv_two_mul (measure_univ_le_one_of_mem_iidNull S₁) using 1
   exact funext₂ (cashBlockMixture_def m G w)
 
@@ -359,14 +358,14 @@ lemma tsum_ofReal_blockMixtureWeight_le (hB : ∀ j, 0 ≤ B j) :
   simp [ENNReal.inv_pow]
 
 /-- The cash-hedged mixture of the offset block bets `exp (v j)` is an e-process for the i.i.d.
-null of a null `S₁` of probability measures, in the filtration of the observations, if each
-`exp (v j)` is an e-variable for the `m j`-sample null, `m j ≥ 1`, and `B j ≥ 0`. -/
-lemma isEProcess_expBlockMixture (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hm : ∀ j, m j ≠ 0)
+null of a null `S₁`, in the filtration of the observations, if each `exp (v j)` is an e-variable for
+the `m j`-sample null, `m j ≥ 1`, and `B j ≥ 0`. -/
+lemma isEProcess_expBlockMixture (hm : ∀ j, m j ≠ 0)
     (hv : ∀ j, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (v j x))) (sampleNull S₁ (m j)))
     (hB : ∀ j, 0 ≤ B j) :
     IsEProcess (expBlockMixture m v B) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
   rw [expBlockMixture_def]
-  exact isEProcess_cashBlockMixture hS₁ hm hv (tsum_ofReal_blockMixtureWeight_le hB)
+  exact isEProcess_cashBlockMixture hm hv (tsum_ofReal_blockMixtureWeight_le hB)
 
 /-- The offset block bet of `exp v` at time `n` is the exponential of the sum of `v` over the
 blocks that end at `n`, divided by `m`. -/
