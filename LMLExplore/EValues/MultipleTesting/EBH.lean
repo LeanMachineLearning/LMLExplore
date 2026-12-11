@@ -40,7 +40,11 @@ largest self-consistent set and the union of all of them. For a level `α ∉ {0
 exactly the hypotheses whose e-values are at least its threshold `t = K / (α * max k* 1)`
 (`ProbabilityTheory.eBHThreshold`), the least `t` with `K / α ≤ t * max #{k | t ≤ e k} 1`, so that
 its false discovery proportion for the true nulls `N` is `α / K * ∑ k ∈ N, t * 𝟙{t ≤ e k}`
-[WR22, Proposition 1, (35)]. Self-consistency and e-BH are the
+[WR22, Proposition 1, (35)]. Raising a rejected e-value to `∞` does not change the rejection set
+of e-BH (the leave-one-out identity), so that e-BH rejects `i` exactly when `K ≤ α * c * e i`, with
+`c` the number of rejections of e-BH run with `e i` raised to `∞`, which does not depend on `e i`;
+this is how the false discovery rate of the Benjamini–Hochberg procedure is computed for p-values
+independent of one another. Self-consistency and e-BH are the
 weighted self-consistency and the weighted e-BH procedure of
 `LMLExplore.EValues.MultipleTesting.WeightedEBH` for the weights `1 / K` on all hypotheses, from
 which their API is derived. Conversely, every measurable rejection
@@ -91,6 +95,13 @@ class, is covered by these bounds directly.
   `ProbabilityTheory.isLeast_eBHThreshold`: for a level `α ∉ {0, ∞}`, e-BH rejects exactly the
   e-values at least its threshold `t`, which is the least `t` with
   `K / α ≤ t * max #{k | t ≤ e k} 1`, with equality there [WR22, Proposition 1].
+* `ProbabilityTheory.mem_eBH_of_eq_top`, `ProbabilityTheory.eBH_update_top`,
+  `ProbabilityTheory.mem_eBH_iff_le_mul_card_eBH_update_top`,
+  `ProbabilityTheory.ite_mem_eBH_inv_card_eq_update_top`: at a nonzero level, e-BH rejects every
+  infinite e-value; raising a rejected e-value to `∞` does not change the rejection set, the
+  leave-one-out identity; so whether e-BH rejects `i`, and the contribution `𝟙{i ∈ R} / #R` of `i`
+  to its false discovery proportion, are given by the number of rejections of e-BH run with `e i`
+  raised to `∞`.
 * `ProbabilityTheory.mem_eBH_iff_one_le_mul`: for one hypothesis, e-BH is the e-test.
 * `ProbabilityTheory.isSelfConsistent_div_iff`, `ProbabilityTheory.eBH_div`: dividing the level
   by `c` is dividing the e-values by `c`.
@@ -379,6 +390,53 @@ theorem eBH_zero (e : ι → ℝ≥0∞) : eBH e 0 = ∅ :=
 theorem eBH_mono {e' : ι → ℝ≥0∞} {α' : ℝ≥0∞} (hα : α ≤ α') (he : e ≤ e') :
     eBH e α ⊆ eBH e' α' :=
   (isSelfConsistent_eBH.mono hα he).subset_eBH
+
+/-- **e-BH rejects every infinite e-value** at a nonzero level. -/
+theorem mem_eBH_of_eq_top (hα : α ≠ 0) (hi : e i = ∞) : i ∈ eBH e α :=
+  mem_eBH_iff_exists.2 ⟨{i}, isSelfConsistent_iff.2 fun j hj ↦ by
+    simp [mem_singleton.1 hj, hi, ENNReal.mul_top hα], mem_singleton_self i⟩
+
+/-- **The leave-one-out identity of e-BH**: raising a rejected e-value to `∞` does not change the
+e-BH rejection set. -/
+theorem eBH_update_top [DecidableEq ι] (hi : i ∈ eBH e α) :
+    eBH (Function.update e i ∞) α = eBH e α := by
+  have hsub : eBH e α ⊆ eBH (Function.update e i ∞) α :=
+    eBH_mono le_rfl (le_update_iff.2 ⟨le_top, fun _ _ ↦ le_rfl⟩)
+  refine Subset.antisymm (IsSelfConsistent.subset_eBH fun j hj ↦ ?_) hsub
+  rcases eq_or_ne j i with rfl | hji
+  · exact (mem_eBH_iff_le_mul_card.1 hi).trans (by gcongr)
+  · simpa [Function.update_of_ne hji] using isSelfConsistent_eBH j hj
+
+/-- **The leave-one-out form of e-BH**: e-BH rejects `i` exactly when
+`K ≤ α * #(eBH (update e i ∞) α) * e i`, the threshold of e-BH run with the e-value of `i` raised
+to `∞`, which does not depend on `e i`. -/
+theorem mem_eBH_iff_le_mul_card_eBH_update_top [DecidableEq ι] :
+    i ∈ eBH e α ↔
+      (Fintype.card ι : ℝ≥0∞) ≤ α * #(eBH (Function.update e i ∞) α) * e i := by
+  refine ⟨fun hi ↦ by rw [eBH_update_top hi]; exact mem_eBH_iff_le_mul_card.1 hi, fun h ↦ ?_⟩
+  -- Adding `i` to the rejection set with `e i` raised to `∞` gives a self-consistent set.
+  set R := eBH (Function.update e i ∞) α
+  have hR : (#R : ℝ≥0∞) ≤ #(insert i R) := Nat.cast_le.2 (card_le_card (subset_insert i R))
+  refine (IsSelfConsistent.subset_eBH (R := insert i R) fun j hj ↦ ?_) (mem_insert_self i R)
+  rcases eq_or_ne j i with rfl | hji
+  · exact h.trans (by gcongr)
+  · have hjR := (mem_insert.1 hj).resolve_left hji
+    have := isSelfConsistent_eBH j hjR
+    rw [Function.update_of_ne hji] at this
+    exact this.trans (by gcongr)
+
+/-- **The contribution of a hypothesis to the false discovery proportion of e-BH, leave-one-out**:
+`𝟙{i ∈ eBH e α} / #(eBH e α) = 𝟙{K ≤ α * c * e i} / c`, with `c = #(eBH (update e i ∞) α)` the
+number of rejections of e-BH run with the e-value of `i` raised to `∞`, which does not depend on
+`e i`. -/
+theorem ite_mem_eBH_inv_card_eq_update_top [DecidableEq ι] :
+    (if i ∈ eBH e α then (#(eBH e α) : ℝ≥0∞)⁻¹ else 0) =
+      if (Fintype.card ι : ℝ≥0∞) ≤ α * #(eBH (Function.update e i ∞) α) * e i then
+        (#(eBH (Function.update e i ∞) α) : ℝ≥0∞)⁻¹ else 0 := by
+  by_cases hi : i ∈ eBH e α
+  · rw [eBH_update_top hi]
+    simp [hi, mem_eBH_iff_le_mul_card.1 hi]
+  · simp [hi, mt mem_eBH_iff_le_mul_card_eBH_update_top.2 hi]
 
 /-- **e-BH at a divided level** is e-BH applied to the divided e-values. -/
 theorem eBH_div (e : ι → ℝ≥0∞) (α c : ℝ≥0∞) : eBH e (α / c) = eBH (fun i ↦ e i / c) α := by
