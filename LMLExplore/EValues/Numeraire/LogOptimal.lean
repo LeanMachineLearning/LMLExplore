@@ -74,9 +74,12 @@ holds for every such `t` exactly when `∫⁻ Y / X ≤ 1` under the same measur
 the defining inequality of the numeraire. Uniqueness of log-optimal e-variables is then the
 uniqueness of numeraires.
 
-The statements on log-optimality and their proofs are adapted from
+The statements on log-optimality, and the proofs of `IsNumeraire.setEIntegral_log_div_nonpos` and
+`ae_ne_zero_of_setEIntegral_log_div_nonpos`, are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean` in the paper project
-`RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`. The
+`RemyDegenne/Larsson2025Numeraire` at commit `77e709e01f193a2587166f5dfb93ba20dc67b12d`; the proof
+of the converse direction by the first-order condition, and the uniqueness derived from it, are
+new here. The
 statements for a finite largest e-power are adapted from
 `EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` in the paper project
 `RemyDegenne/evalues_research`; they are derived here from the first-order condition.
@@ -120,8 +123,8 @@ theorem IsNumeraire.setEIntegral_log_div_nonpos [IsFiniteMeasure Q] (hX : IsNume
     ∫ᵉ ω in {ω | X ω ≠ ∞}, ENNReal.log (Y ω / X ω) ∂Q ≤ 0 :=
   hX.restrict_ne_top.eintegral_log_div_nonpos hY
 
-/-- **Log-optimal e-variables are numeraires: the first-order condition**, the converse
-direction of [LRR25, Proposition 2.4], for a `Q`-almost surely positive e-variable. For a finite
+/-- **Almost surely positive log-optimal e-variables are numeraires**, the converse direction of
+[LRR25, Proposition 2.4], for a `Q`-almost surely positive e-variable. For a finite
 measure `Q` and any null, a `Q`-almost surely positive e-variable `X` with
 `∫ᵉ ω in {X ≠ ∞}, log (Y / X) ∂Q ≤ 0` for every e-variable `Y` is a numeraire. -/
 theorem isNumeraire_of_ae_ne_zero_of_setEIntegral_log_div_nonpos [IsFiniteMeasure Q]
@@ -137,9 +140,7 @@ theorem isNumeraire_of_ae_ne_zero_of_setEIntegral_log_div_nonpos [IsFiniteMeasur
     rw [← lintegral_indicator hA]
     refine lintegral_congr fun ω ↦ ?_
     by_cases hω : X ω = ∞ <;> simp [hA_def, hω]
-  have h_supp : Q X.fsupport = Q A := measure_congr <| by
-    filter_upwards [hX0] with ω hω
-    simp [hA_def, hω]
+  have h_supp : Q X.fsupport = Q A := measure_fsupport_eq_measure_ne_top hX0
   rw [h_int, h_supp]
   rcases eq_or_ne (Q A) 0 with h0 | h0
   · simp [Measure.restrict_eq_zero.2 h0]

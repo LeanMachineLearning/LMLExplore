@@ -39,6 +39,8 @@ e-variables are `ℝ≥0∞`-valued.
 
 * `Function.mem_fsupport`: a point is in Statlib's finite support `Function.fsupport` of a function
   exactly when the value there is neither `⊤` nor `0`.
+* `ProbabilityTheory.measure_fsupport_eq_measure_ne_top`: the finite support of an almost surely
+  positive function has the measure of the set where it is finite.
 * `ProbabilityTheory.isEVar_iff_lintegral_le_one`, `ProbabilityTheory.isExactEVar_iff`: the
   e-variables and the exact e-variables in terms of `∫⁻`.
 * `ProbabilityTheory.IsEVar.congr_quasiSure`, `ProbabilityTheory.IsEVar.mono_ae`: the set
@@ -106,6 +108,14 @@ namespace ProbabilityTheory
 
 variable {Ω 𝓨 : Type*} {mΩ : MeasurableSpace Ω} {m𝓨 : MeasurableSpace 𝓨}
   {S T : Set (Measure Ω)} {E F : Ω → ℝ≥0∞} {P : Measure Ω}
+
+/-- Under `Q`, the finite support of a `Q`-almost surely positive function has the measure of the
+set where the function is finite. -/
+theorem measure_fsupport_eq_measure_ne_top {Q : Measure Ω} {X : Ω → ℝ≥0∞}
+    (hX₀ : ∀ᵐ ω ∂Q, X ω ≠ 0) : Q X.fsupport = Q {ω | X ω ≠ ∞} :=
+  measure_congr <| by
+    filter_upwards [hX₀] with ω hω
+    simp [hω]
 
 /-- `E` is an e-variable exactly when it is measurable and has expectation at most one under every
 member of the null. -/

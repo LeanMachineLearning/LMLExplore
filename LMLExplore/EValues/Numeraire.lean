@@ -747,10 +747,8 @@ the reverse information projection is `Q(X < ∞)` times a member of the effecti
 theorem IsNumeraire.ripr_mem_smul_effectiveSet [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     (hX : IsNumeraire X S Q) : ripr Q S ∈ Q {ω | X ω ≠ ∞} • effectiveSet S := by
   -- `X` is `Q`-almost surely positive, so that `{X < ∞}` is `Q`-almost surely its finite support
-  have h_fs : Q X.fsupport = Q {ω | X ω ≠ ∞} := by
-    refine measure_congr ?_
-    filter_upwards [hX.ae_ne_zero hS] with ω hω
-    simp [hω]
+  have h_fs : Q X.fsupport = Q {ω | X ω ≠ ∞} :=
+    measure_fsupport_eq_measure_ne_top (hX.ae_ne_zero hS)
   have h_mem : (Q {ω | X ω ≠ ∞})⁻¹ • ripr Q S ∈ effectiveSet S := by
     rw [← h_fs, hX.ripr_eq hS]
     exact (isNumeraire_iff_smul_withDensity_inv_mem_effectiveSet.mp hX).2
