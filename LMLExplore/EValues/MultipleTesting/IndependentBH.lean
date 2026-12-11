@@ -84,8 +84,8 @@ private lemma lintegral_ite_le_mul_inv_eq [IsProbabilityMeasure P] {U : Ω → �
   have hc : c ≠ ∞ := ne_top_of_le_ne_top hK hcK
   have hset : {ω | K ≤ α * c * (U ω)⁻¹} = {ω | U ω ≤ α * c / K} := by
     ext ω
-    rw [Set.mem_ofPred_eq, Set.mem_ofPred_eq,
-      ENNReal.le_mul_inv_iff_le_div (mul_ne_zero hα₀ hc₀)
+    rw [Set.mem_ofPred_eq, Set.mem_ofPred_eq, ← div_eq_mul_inv,
+      ENNReal.le_div_comm (mul_ne_zero hα₀ hc₀)
         (ENNReal.mul_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top hα) hc)]
   have hle : α * c / K ≤ 1 :=
     ENNReal.div_le_of_le_mul (by rw [one_mul]; exact (mul_le_of_le_one_left' hα).trans hcK)
@@ -109,10 +109,8 @@ private lemma lintegral_ite_mem_eBH_inv_eq [IsProbabilityMeasure P] {i : ι}
   -- Step 1: the number of rejections of BH with the p-value of `i` set to `0` is a measurable
   -- function `c` of the other p-values, which is at least `1` and at most `K`.
   set c : ({j // j ≠ i} → ℝ≥0∞) → ℝ≥0∞ :=
-    fun y ↦ #(eBH ((Equiv.funSplitAt i ℝ≥0∞).symm (∞, fun j ↦ (y j)⁻¹)) α)
-  -- `Equiv.funSplitAt i ℝ≥0∞` is `Equiv.piSplitAt i (fun _ ↦ ℝ≥0∞)` by definition.
-  have hc : Measurable c := (measurable_card_eBH α).comp
-    ((measurable_piSplitAt_symm (β := fun _ ↦ ℝ≥0∞) i).comp (by fun_prop))
+    fun y ↦ #(eBH ((Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (y j)⁻¹)) α)
+  have hc : Measurable c := (measurable_card_eBH α).comp (by fun_prop)
   have hc₀ (y) : c y ≠ 0 :=
     Nat.cast_ne_zero.2 (card_ne_zero_of_mem (mem_eBH_of_eq_top hα₀ (i := i) (by simp)))
   have hcK (y) : c y ≤ Fintype.card ι := Nat.cast_le.2 (card_le_univ _)
@@ -125,9 +123,9 @@ private lemma lintegral_ite_mem_eBH_inv_eq [IsProbabilityMeasure P] {i : ι}
       ((measurable_const.mul (hc.comp measurable_snd)).mul measurable_fst.inv))
     (hc.comp measurable_snd).inv measurable_const
   have hupdate (ω : Ω) : Function.update (fun j ↦ (p j ω)⁻¹) i ∞ =
-      (Equiv.funSplitAt i ℝ≥0∞).symm (∞, fun j ↦ (p j ω)⁻¹) := by
+      (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (p j ω)⁻¹) := by
     funext j
-    simp [Function.update_apply, Equiv.funSplitAt_symm_apply]
+    simp [Function.update_apply, Equiv.piSplitAt_symm_apply]
   have hterm (ω : Ω) : (if i ∈ eBH (fun j ↦ (p j ω)⁻¹) α then
       (#(eBH (fun j ↦ (p j ω)⁻¹) α) : ℝ≥0∞)⁻¹ else 0) = f (p i ω, fun j ↦ p j ω) := by
     rw [ite_mem_eBH_inv_card_eq_update_top, hupdate]
@@ -187,11 +185,13 @@ private lemma fdp_eBH_inv_eq_indicator_add_indicator (hα₀ : α ≠ 0) (hα : 
   rw [fdp_eq_sum_ite, sum_singleton, ite_mem_eBH_inv_card_eq_update_top, hupd]
   simp only [Fintype.card_fin, Matrix.cons_val_zero, Set.indicator_apply, Set.mem_Iic]
   by_cases hu : u ≤ α / 2
-  · have hc := ENNReal.le_mul_inv_iff_le_div (b := 2) (c := u) hα₀ hα.ne_top
+  · have hc : 2 ≤ α * u⁻¹ ↔ u ≤ α / 2 := by
+      rw [← div_eq_mul_inv, ENNReal.le_div_comm hα₀ hα.ne_top]
     simp [hu, h1, hc, hu.trans ENNReal.half_le_self, ENNReal.inv_two_add_inv_two]
-  · have hc := ENNReal.le_mul_inv_iff_le_div (b := 2) (c := u) (mul_ne_zero hα₀ two_ne_zero)
-      (ENNReal.mul_ne_top hα.ne_top ENNReal.ofNat_ne_top)
-    rw [ENNReal.mul_div_cancel_right two_ne_zero ENNReal.ofNat_ne_top] at hc
+  · have hc : 2 ≤ α * 2 * u⁻¹ ↔ u ≤ α := by
+      rw [← div_eq_mul_inv, ENNReal.le_div_comm (mul_ne_zero hα₀ two_ne_zero)
+        (ENNReal.mul_ne_top hα.ne_top ENNReal.ofNat_ne_top),
+        ENNReal.mul_div_cancel_right two_ne_zero ENNReal.ofNat_ne_top]
     simp [hu, h2, hc]
 
 /-- **Independence among the true nulls does not suffice** for the false discovery rate of BH:
