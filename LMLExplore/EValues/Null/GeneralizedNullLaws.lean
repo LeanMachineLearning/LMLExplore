@@ -375,7 +375,7 @@ theorem isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws
 /-- On a space with measurable singletons, the countably additive part of the first block of a
 generalized null law, read on `𝓧`, gives to a point `a` the mass that the block gives to the
 constant tuple `fun _ ↦ a`. -/
-theorem map_countablyAdditivePart_singleton_of_mem_generalizedNullLaws
+theorem map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws
     [MeasurableSingletonClass 𝓧] (hν : ν ∈ generalizedNullLaws S₁) (a : 𝓧) :
     (countablyAdditivePart (ν 0)).map (fun x ↦ x 0) {a} = ν 0 {fun _ ↦ a} := by
   have hpre : (fun x : Fin (0 + 1) → 𝓧 ↦ x 0) ⁻¹' {a} = {fun _ ↦ a} := by
@@ -399,7 +399,7 @@ theorem countablyAdditivePart_eq_pi_of_mem_generalizedNullLaws [Countable 𝓧]
   have h := countablyAdditivePart_apply_singleton (blockContent hν k) x
   rw [coe_blockContent] at h
   rw [h, apply_singleton_of_mem_generalizedNullLaws hS₁ hν, Measure.pi_singleton]
-  simp_rw [map_countablyAdditivePart_singleton_of_mem_generalizedNullLaws hν]
+  simp_rw [map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws hν]
 
 /-- **The countably additive part of the first block of a generalized null law is in the pointwise
 closure of the null**: on a space with measurable singletons, for a null of σ-finite measures, the
@@ -409,7 +409,7 @@ theorem map_countablyAdditivePart_mem_pointwiseClosure [MeasurableSingletonClass
     (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hν : ν ∈ generalizedNullLaws S₁) :
     (countablyAdditivePart (ν 0)).map (fun x ↦ x 0) ∈ pointwiseClosure S₁ := by
   rw [mem_pointwiseClosure_iff]
-  simp_rw [map_countablyAdditivePart_singleton_of_mem_generalizedNullLaws hν]
+  simp_rw [map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws hν]
   -- the masses of the constant tuples under the block of one observation depend continuously on
   -- the family, and are the masses of the points for the laws of the blocks of a measure
   rw [generalizedNullLaws_def] at hν

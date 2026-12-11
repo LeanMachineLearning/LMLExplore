@@ -6,11 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Basic
-public import Mathlib.MeasureTheory.Measure.Dirac.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.Topology.Separation.Hausdorff
+import Mathlib.MeasureTheory.Measure.Dirac.Basic
 import Mathlib.Topology.Sequences
 
 /-!
