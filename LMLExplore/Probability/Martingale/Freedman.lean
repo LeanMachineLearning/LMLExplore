@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Function.ConditionalExpectation.Sum
-public import LMLExplore.Probability.Martingale.MGFBound
+public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Base

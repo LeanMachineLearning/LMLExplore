@@ -5,10 +5,10 @@ Authors: Rémy Degenne
 -/
 module
 
-public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
+import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.Probability.Moments.KLChernoff
 
 /-!
@@ -139,7 +139,7 @@ theorem measure_exists_sum_lt_half_mul_sum_sub_le [IsProbabilityMeasure μ] {ℱ
   -- `exp (∑_{i < n} (C i / 2 - X i))` is a nonnegative supermartingale started at `1`
   have hZm : ∀ i, Measurable[ℱ (i + 1)] fun ω ↦ C i ω / 2 - X i ω := fun i ↦
     ((stronglyMeasurable_condExp.mono (ℱ.mono i.le_succ)).measurable.div_const 2).sub (hX i)
-  have hsuper := supermartingale_exp_sum_of_isCondEVar hZm fun i ↦
+  have hsuper := ProbabilityTheory.supermartingale_exp_sum_of_isCondEVar hZm fun i ↦
     ProbabilityTheory.isCondEVar_ofReal_of_condExp_le (ℱ.le i) ((hZm i).mono (ℱ.le _) le_rfl).exp
       (integrable_exp_condExp_div_two_sub (ℱ.le i) (hXm i) (hX01 i))
       (ae_of_all _ fun _ ↦ (exp_pos _).le)

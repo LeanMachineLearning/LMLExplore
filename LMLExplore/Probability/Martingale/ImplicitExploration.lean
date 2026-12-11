@@ -8,8 +8,8 @@ module
 public import LMLExplore.Algebra.BigOperators.Ring.Finset
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
-public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
+import LMLExplore.Probability.Martingale.TestSupermartingale
 
 /-!
 # Concentration of implicit-exploration estimates
@@ -203,7 +203,7 @@ theorem supermartingale_exp_sum_sum_mul_div_one_add_sub [IsFiniteMeasure μ]
     Supermartingale
       (fun n ω ↦ exp (∑ t ∈ range n, ∑ i, w t i ω * (X t i ω / (1 + l t i ω) - y t i ω))) ℱ μ := by
   have hZ := measurable_sum_mul_div_one_add_sub hX hw hl hy
-  refine supermartingale_exp_sum_of_isCondEVar hZ fun n ↦
+  refine ProbabilityTheory.supermartingale_exp_sum_of_isCondEVar hZ fun n ↦
     ⟨((hZ n).mono (ℱ.le _) le_rfl).exp.ennreal_ofReal, ?_⟩
   rintro _ rfl s hs
   -- the one-round bound with the factor `𝟙_s`
