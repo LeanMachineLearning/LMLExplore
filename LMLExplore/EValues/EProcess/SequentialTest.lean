@@ -520,21 +520,10 @@ theorem IsSequentialTest.isAdmissibleSequentialTest_of_forall_exists
 /-- **Thresholding the running maximum of an e-process**: rejecting the null from the first time
 an e-process reaches `α⁻¹` on is a level-`α` sequential test. This is Ville's inequality. -/
 theorem IsEProcess.isSequentialTest_exists_le (hE : IsEProcess E ℱ S) (α : ℝ≥0∞) :
-    IsSequentialTest (fun n ↦ {ω | ∃ k ≤ n, α⁻¹ ≤ E k ω}.indicator 1) ℱ S α where
-  adapted n := by
-    refine measurable_const.indicator ?_
-    have h_eq : {ω | ∃ k ≤ n, α⁻¹ ≤ E k ω} = ⋃ k ∈ Iic n, {ω | α⁻¹ ≤ E k ω} := by
-      ext ω
-      simp
-    rw [h_eq]
-    exact .biUnion (to_countable _) fun k hk ↦ ℱ.mono hk _ (hE.adapted k measurableSet_Ici)
-  eq_zero_or_eq_one n ω := by by_cases h : ∃ k ≤ n, α⁻¹ ≤ E k ω <;> simp [h]
-  measure_exists_eq_one_le P hP := by
-    refine (hE.measure_exists_inv_le_le hP α).trans' (measure_mono fun ω ⟨n, hn⟩ ↦ ?_)
-    by_cases h : ∃ k ≤ n, α⁻¹ ≤ E k ω
-    · obtain ⟨k, -, hk⟩ := h
-      exact ⟨k, hk⟩
-    · simp [h] at hn
+    IsSequentialTest (fun n ↦ {ω | ∃ k ≤ n, α⁻¹ ≤ E k ω}.indicator 1) ℱ S α := by
+  -- thresholding the p-process of the running maximum, `(partialSups E n)⁻¹`, at `α`
+  simpa only [ENNReal.inv_le_iff_inv_le, partialSups_apply, Finset.sup'_apply, Finset.le_sup'_iff,
+    Finset.mem_Iic] using hE.isPProcess_inv_partialSups.isSequentialTest α
 
 /-- **Admissible sequential tests from test supermartingales** [RRLK, Theorem 18 (3) and
 Corollary 29 (3)]. For a test supermartingale `M` for the null `S` and a level `α ≠ ∞`, rejecting
