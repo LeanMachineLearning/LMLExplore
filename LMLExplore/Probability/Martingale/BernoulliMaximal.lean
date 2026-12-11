@@ -5,7 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
-public import LMLExplore.Probability.Martingale.Basic
+public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
@@ -139,9 +139,11 @@ theorem measure_exists_sum_lt_half_mul_sum_sub_le [IsProbabilityMeasure μ] {ℱ
   -- `exp (∑_{i < n} (C i / 2 - X i))` is a nonnegative supermartingale started at `1`
   have hZm : ∀ i, Measurable[ℱ (i + 1)] fun ω ↦ C i ω / 2 - X i ω := fun i ↦
     ((stronglyMeasurable_condExp.mono (ℱ.mono i.le_succ)).measurable.div_const 2).sub (hX i)
-  have hsuper := supermartingale_exp_sum_of_condExp_exp_le_one hZm
-    (fun i ↦ integrable_exp_condExp_div_two_sub (ℱ.le i) (hXm i) (hX01 i)) fun i ↦
-    condExp_exp_condExp_div_two_sub_le_one (ℱ.le i) (hXm i) (hX01 i)
+  have hsuper := supermartingale_exp_sum_of_isCondEVar hZm fun i ↦
+    ProbabilityTheory.isCondEVar_ofReal_of_condExp_le (ℱ.le i) ((hZm i).mono (ℱ.le _) le_rfl).exp
+      (integrable_exp_condExp_div_two_sub (ℱ.le i) (hXm i) (hX01 i))
+      (ae_of_all _ fun _ ↦ (exp_pos _).le)
+      (condExp_exp_condExp_div_two_sub_le_one (ℱ.le i) (hXm i) (hX01 i))
   have hville := hsuper.measure_exists_le_le (fun _ ↦ ae_of_all _ fun _ ↦ (exp_pos _).le)
     (one_div_pos.2 hδ)
   simp only [range_zero, sum_empty, exp_zero, integral_const, probReal_univ, smul_eq_mul,

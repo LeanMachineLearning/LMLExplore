@@ -8,7 +8,7 @@ module
 public import LMLExplore.Algebra.BigOperators.Ring.Finset
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
-public import LMLExplore.Probability.Martingale.Basic
+public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
 
 /-!
@@ -202,10 +202,17 @@ theorem supermartingale_exp_sum_sum_mul_div_one_add_sub [IsFiniteMeasure μ]
     (hmul : ∀ t i j, i ≠ j → ∀ᵐ ω ∂μ, w t i ω * X t i ω * (w t j ω * X t j ω) = 0) :
     Supermartingale
       (fun n ω ↦ exp (∑ t ∈ range n, ∑ i, w t i ω * (X t i ω / (1 + l t i ω) - y t i ω))) ℱ μ := by
-  exact supermartingale_exp_sum_of_lintegral_mul_exp_le
-    (measurable_sum_mul_div_one_add_sub hX hw hl hy) fun n _ hg ↦
-    lintegral_mul_exp_sum_mul_div_one_add_sub_le (ℱ.le n) (hX_int n) (hX_nonneg n) (hXy n)
-      (hw n) (hy n) (hw_nonneg n) (hwl n) (hmul n) hg
+  have hZ := measurable_sum_mul_div_one_add_sub hX hw hl hy
+  refine supermartingale_exp_sum_of_isCondEVar hZ fun n ↦
+    ⟨((hZ n).mono (ℱ.le _) le_rfl).exp.ennreal_ofReal, ?_⟩
+  rintro _ rfl s hs
+  -- the one-round bound with the factor `𝟙_s`
+  have h := lintegral_mul_exp_sum_mul_div_one_add_sub_le (ℱ.le n) (hX_int n) (hX_nonneg n)
+    (hXy n) (hw n) (hy n) (hw_nonneg n) (hwl n) (hmul n) (g := s.indicator 1)
+    (measurable_const.indicator hs)
+  rw [← lintegral_indicator (ℱ.le n _ hs), ← lintegral_indicator_one (ℱ.le n _ hs)]
+  convert h using 3 with ω
+  by_cases hω : ω ∈ s <;> simp [hω]
 
 /-- **Time-uniform concentration of implicit-exploration estimates.** Under the hypotheses of
 `supermartingale_exp_sum_sum_mul_div_one_add_sub`, for every `x : ℝ`, the probability that
