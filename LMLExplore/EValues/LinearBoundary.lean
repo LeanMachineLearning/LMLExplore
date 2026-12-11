@@ -73,8 +73,9 @@ are sub-Poisson, the Freedman-style form is Freedman's inequality in Bennett's f
   Theorem 1(d)]: the two cases of `P(∃ n, m ≤ V n ∧ x + b (V n - m) ≤ S n)`.
 * `ProbabilityTheory.IsSubPsiProcess.measure_exists_le_and_le_le`: the Freedman-style form
   `P(∃ n, V n ≤ m ∧ x ≤ S n) ≤ l₀ exp (-m ψ⋆ (x / m))`.
-* `ProbabilityTheory.measure_exists_add_div_mul_sub_le_sum_le_of_mem_oneSidedCondSubgaussianNull`:
-  (b) for the one-sided conditionally sub-Gaussian null.
+* `ProbabilityTheory.measure_exists_add_div_mul_sub_le_sum_le_of_mem_condEVarNull_subPsiBets`:
+  (b) for the one-sided conditionally sub-Gaussian null, the null of the bets
+  `exp (t x - t ^ 2 / 2)`, `t ≥ 0`.
 * `ProbabilityTheory.measure_exists_sum_condExp_sq_le_and_le_sum_le`: Freedman's inequality in
   Bennett's form, `P(∃ n, W n ≤ m ∧ x ≤ S n) ≤ exp (-(m / b²) h (b x / m))` with
   `h u = (1 + u) log (1 + u) - u` and `W` the sum of the conditional second moments.
@@ -325,20 +326,18 @@ end IsSubPsiProcess
 /-! ### The sub-Gaussian case -/
 
 /-- **The line through a point for the one-sided conditionally sub-Gaussian null**
-[HRMS20, Theorem 1(b)]. Under every member of `oneSidedCondSubgaussianNull`, for `m, x > 0`, the
-probability that the random walk `∑ k < n, ω k` ever crosses the line `x + x / (2 m) (n - m)`
-through the point `(m, x)` is at most `exp (-x ^ 2 / (2 m))`, the Gaussian tail bound at the
-time `m`. Here `ψ t = t ^ 2 / 2` on `[0, ∞)`, with `ψ⋆ u = u ^ 2 / 2` and slope transform
-`s u = u / 2`. -/
-theorem measure_exists_add_div_mul_sub_le_sum_le_of_mem_oneSidedCondSubgaussianNull
-    {P : Measure (ℕ → ℝ)} (hP : P ∈ oneSidedCondSubgaussianNull) (hm : 0 < m) (hx : 0 < x) :
-    P {ω | ∃ n : ℕ, x + x / (2 * m) * (n - m) ≤ ∑ k ∈ range n, ω k} ≤
+[HRMS20, Theorem 1(b)]. Let each observation `X k` be `ℱ (k + 1)`-measurable. Under every member
+of the null of the bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for `m, x > 0`, the probability that
+the random walk `∑ k < n, X k` ever crosses the line `x + x / (2 m) (n - m)` through the point
+`(m, x)` is at most `exp (-x ^ 2 / (2 m))`, the Gaussian tail bound at the time `m`. Here
+`ψ t = t ^ 2 / 2` on `[0, ∞)`, with `ψ⋆ u = u ^ 2 / 2` and slope transform `s u = u / 2`. -/
+theorem measure_exists_add_div_mul_sub_le_sum_le_of_mem_condEVarNull_subPsiBets
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
+    (hP : P ∈ condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) (hm : 0 < m) (hx : 0 < x) :
+    P {ω | ∃ n : ℕ, x + x / (2 * m) * (n - m) ≤ ∑ k ∈ range n, X k ω} ≤
       ENNReal.ofReal (exp (-(x ^ 2 / (2 * m)))) := by
-  have := isProbabilityMeasure_of_mem_oneSidedCondSubgaussianNull hP
-  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0)
-    (ℱ := Filtration.piLT) (X := fun k ω ↦ ω k)
-    fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self
-  rw [← oneSidedCondSubgaussianNull_eq_condEVarNull] at hsub
+  have := isProbabilityMeasure_of_mem_condEVarNull hP
+  have hsub := isSubPsiProcess_sum_condEVarNull (ψ := fun t ↦ t ^ 2 / 2) (Λ := Ici 0) hX
   have ht0 : 0 < x / m := div_pos hx hm
   -- the tangent of `t ^ 2 / 2` at `x / m` has slope `x / m`
   have hu : HasSubgradientWithinAt (fun t : ℝ ↦ t ^ 2 / 2)

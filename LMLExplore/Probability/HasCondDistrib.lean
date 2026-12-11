@@ -72,6 +72,9 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.hasCondDistrib_id_of_measure_inter_preimage`: a kernel `η` from `(Ω, m)`
   with `P (s ∩ X ⁻¹' t) = ∫⁻ ω in s, η ω t ∂P` on rectangles is a conditional distribution of `X`
   given the identity of `Ω` into `(Ω, m)`, that is, given the σ-algebra `m`.
+* `ProbabilityTheory.exists_isMarkovKernel_hasCondDistrib_id`: under a finite measure, every
+  almost everywhere measurable random variable with values in a nonempty standard Borel space has
+  a conditional distribution given a sub-σ-algebra `m`, a Markov kernel from `(Ω, m)`.
 * `ProbabilityTheory.hasCondDistrib_id_const_of_indep`: a random variable independent of `m` has
   its law as constant conditional distribution given `m`.
 * `ProbabilityTheory.HasCondDistrib.id_of_le_comap`: a conditional distribution `η` given a random
@@ -404,6 +407,17 @@ lemma hasCondDistrib_id_of_measure_inter_preimage [IsFiniteMeasure P] (hm : m �
   rw [Measure.map_apply_of_aemeasurable hΦ (hs.prod ht), Measure.compProd_apply_prod hs ht,
     Set.mk_preimage_prod, Set.preimage_id, h s t hs ht,
     setLIntegral_trim hm (η.measurable_coe ht) hs]
+
+variable (P) in
+/-- **Conditional distributions given a σ-algebra exist on a standard Borel space.** For a finite
+measure `P`, a sub-σ-algebra `m` and an almost everywhere measurable `X` with values in a nonempty
+standard Borel space, some Markov kernel from `(Ω, m)` is a conditional distribution of `X` given
+`m`. -/
+lemma exists_isMarkovKernel_hasCondDistrib_id [StandardBorelSpace 𝓧] [Nonempty 𝓧]
+    [IsFiniteMeasure P] (hm : m ≤ mΩ) (hX : AEMeasurable X P) :
+    ∃ κ : Kernel[m] Ω 𝓧, IsMarkovKernel κ ∧ HasCondDistrib (m𝓧 := m) X id κ P :=
+  ⟨_, inferInstance, hasCondDistrib_of_condDistrib_ae_eq (μ := P) (mβ := m) (X := id) (Y := X)
+    ⟨id, measurable_id'' hm, .rfl⟩ hX .rfl⟩
 
 /-- **Independence gives a constant conditional distribution.** If `X` is independent of the
 sub-σ-algebra `m` under a finite measure `P` and has law `ν`, then the constant kernel `ν` is a
