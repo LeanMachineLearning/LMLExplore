@@ -275,6 +275,8 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     -- `simp` reads through
     simp only [hω t, hreach.mono (hc ht.le) hkt, ↓reduceIte] at hta
     exact hab hta.symm
+  -- bring the cast of `k * m` to `WithTop ℕ` to the cast to `ℕ∞` of the left side
+  rw [Nat.cast_withTop, ENat.some_eq_natCast]
   exact Nat.cast_le.2 hle
 
 /-- **The rounds that do not play the informative arm at an alternative.** For a bet of

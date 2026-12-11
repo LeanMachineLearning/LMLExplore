@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.TestSupermartingale.IID
@@ -202,8 +203,7 @@ private lemma hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) {v : (Fin m → �
     hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
       ((n + 1) / m) ω) (Set.Ici c) 0 ω + 1 ≤ (k * m : ℕ) := by
   -- the walk starts at `0 < b`, so it reaches `b` after at least one block
-  have hk0 : k ≠ 0 :=
-    Finset.nonempty_range_iff.1 (Finset.nonempty_of_sum_ne_zero (hb.trans_le hk).ne')
+  have hk0 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hb.trans_le hk).ne'
   have hmk : 1 ≤ k * m := Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk0 hm)
   -- at the time `k m - 1`, the product over the complete blocks is the product over `k` blocks
   have hτ : hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))

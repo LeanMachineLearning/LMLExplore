@@ -12,6 +12,7 @@ public import LMLExplore.Probability.ProductMeasure.Blocks
 public import TauCeti.Probability.Process.Filtration.Comp
 public import Mathlib.Probability.Process.HittingTime
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
@@ -732,8 +733,7 @@ lemma hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm : m j ≠ 0
     rw [one_lt_div (by positivity)]
     nlinarith
   -- the walk starts at `0 < h`, so it reaches `h` after at least one block
-  have hk1 : k ≠ 0 :=
-    Finset.nonempty_range_iff.1 (Finset.nonempty_of_sum_ne_zero (hh.trans_le hk).ne')
+  have hk1 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hh.trans_le hk).ne'
   refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
   rw [Set.mem_Ici]
   refine le_trans ?_ (ofReal_le_expBlockMixture B j (k * m j) ω)
