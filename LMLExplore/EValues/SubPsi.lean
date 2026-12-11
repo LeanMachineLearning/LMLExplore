@@ -128,7 +128,7 @@ line `a + b n`.
 definition here carries only the domination, and each statement assumes what it uses: the
 line-crossing inequalities a nonnegative intrinsic time, their form with the decay transform
 `1 ≤ l₀ < ∞` and, conditionally on `ℱ 0`, a conditioning set of finite measure, and the e-processes
-adapted processes and a null of probability measures.
+adapted processes and a null of measures of mass at most `1`.
 
 ## References
 

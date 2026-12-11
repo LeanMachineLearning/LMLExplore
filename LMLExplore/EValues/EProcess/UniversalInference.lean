@@ -81,12 +81,12 @@ section EProcess
 variable {S : Set (Measure Ω)} {ℓ : ℕ → Ω → ℝ≥0∞}
 
 /-- **Universal inference** [WRB20, Theorem 9; RW, Proposition 7.18]. Let every member `P` of a
-null of probability measures be locally dominated by `μ`, let `Q` be a measure with `Q univ ≤ 1`
+null of finite measures be locally dominated by `μ`, let `Q` be a measure with `Q univ ≤ 1`
 (the law of the alternative, for instance of a sequential predictor), and let `ℓ n` be
 `ℱ n`-measurable and `μ`-almost everywhere at least the density of every member of the null on
 `ℱ n` (for instance a null maximum likelihood). Then the ratio of the density of `Q` with respect
 to `μ` on `ℱ n` to `ℓ n` is an e-process for the null. -/
-theorem isEProcess_rnDeriv_trim_div (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+theorem isEProcess_rnDeriv_trim_div (hS : ∀ P ∈ S, IsFiniteMeasure P)
     [SigmaFiniteFiltration μ ℱ] (hSμ : ∀ P ∈ S, ∀ n, P.trim (ℱ.le n) ≪ μ.trim (ℱ.le n))
     (hQ : Q univ ≤ 1) (hℓ : Adapted ℱ ℓ)
     (hle : ∀ P ∈ S, ∀ n, (P.trim (ℱ.le n)).rnDeriv (μ.trim (ℱ.le n)) ≤ᵐ[μ] ℓ n) :
@@ -107,7 +107,7 @@ theorem isEProcess_rnDeriv_trim_div (hS : ∀ P ∈ S, IsProbabilityMeasure P)
 hypotheses of `ProbabilityTheory.isEProcess_rnDeriv_trim_div`, the inverse of the running maximum
 of the universal inference e-process is a p-process: under every member of the null, the
 probability that it is ever at most `α` is at most `α`. -/
-theorem isPProcess_inv_partialSups_rnDeriv_trim_div (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+theorem isPProcess_inv_partialSups_rnDeriv_trim_div (hS : ∀ P ∈ S, IsFiniteMeasure P)
     [SigmaFiniteFiltration μ ℱ] (hSμ : ∀ P ∈ S, ∀ n, P.trim (ℱ.le n) ≪ μ.trim (ℱ.le n))
     (hQ : Q univ ≤ 1) (hℓ : Adapted ℱ ℓ)
     (hle : ∀ P ∈ S, ∀ n, (P.trim (ℱ.le n)).rnDeriv (μ.trim (ℱ.le n)) ≤ᵐ[μ] ℓ n) :
@@ -118,12 +118,12 @@ theorem isPProcess_inv_partialSups_rnDeriv_trim_div (hS : ∀ P ∈ S, IsProbabi
 end EProcess
 
 /-- **The universal confidence sequence** [WRB20, Theorem 11]. For a family of nulls `S θ` of
-probability measures locally dominated by `μ`, a measure `Q` with `Q univ ≤ 1` and, for each
+finite measures locally dominated by `μ`, a measure `Q` with `Q univ ≤ 1` and, for each
 parameter `θ`, an adapted envelope `ℓ θ n` of the densities of the members of `S θ` on `ℱ n`, the
 parameters whose universal inference e-value is below `α⁻¹` form a confidence sequence at level
 `α`. For a parametric model `S θ = {P θ}`, `ℓ θ n` may be the density of `P θ` itself. -/
 theorem isConfSeq_rnDeriv_trim_div {Θ : Type*} {S : Θ → Set (Measure Ω)}
-    (hS : ∀ θ, ∀ P ∈ S θ, IsProbabilityMeasure P) [SigmaFiniteFiltration μ ℱ]
+    (hS : ∀ θ, ∀ P ∈ S θ, IsFiniteMeasure P) [SigmaFiniteFiltration μ ℱ]
     (hSμ : ∀ θ, ∀ P ∈ S θ, ∀ n, P.trim (ℱ.le n) ≪ μ.trim (ℱ.le n)) (hQ : Q univ ≤ 1)
     {ℓ : Θ → ℕ → Ω → ℝ≥0∞} (hℓ : ∀ θ, Adapted ℱ (ℓ θ))
     (hle : ∀ θ, ∀ P ∈ S θ, ∀ n, (P.trim (ℱ.le n)).rnDeriv (μ.trim (ℱ.le n)) ≤ᵐ[μ] ℓ θ n)
@@ -155,7 +155,8 @@ theorem isEProcess_rnDeriv_trim_div_infinitePi [IsProbabilityMeasure ν]
     IsEProcess (fun n ω ↦ (Q.trim ((piLE (X := fun _ : ℕ ↦ 𝓧)).le n)).rnDeriv
         ((Measure.infinitePi fun _ : ℕ ↦ ν).trim ((piLE (X := fun _ : ℕ ↦ 𝓧)).le n)) ω / ℓ n ω)
       piLE (iidNull S₁) := by
-  refine isEProcess_rnDeriv_trim_div (isProbabilityMeasure_of_mem_iidNull hS₁)
+  refine isEProcess_rnDeriv_trim_div
+    (fun _ hP ↦ have := isProbabilityMeasure_of_mem_iidNull hS₁ _ hP; inferInstance)
     (forall_mem_iidNull.2 fun P hP n ↦ ?_) hQ hℓ (forall_mem_iidNull.2 fun P hP n ↦ ?_)
   · have := hS₁ P hP
     exact absolutelyContinuous_trim_piLE_infinitePi (hS₁ν P hP) n
