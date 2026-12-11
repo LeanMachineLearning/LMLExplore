@@ -453,25 +453,27 @@ theorem isPreciseIEMerging_tsum_mul (hw : ∑' j, w j = 1) (hF : ∀ j, IsPrecis
       (Set.mem_singleton _)⟩
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a measure `ρ` of mass at most `1`, of a jointly measurable
-family of merging functions for independent e-values is one. -/
+family of functions `G a` that are merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     (hρ : ρ Set.univ ≤ 1) {G : A → (ι → ℝ≥0∞) → ℝ≥0∞} (hGm : Measurable (Function.uncurry G))
-    (hG : ∀ a, IsIEMerging (G a)) :
+    (hG : ∀ᵐ a ∂ρ, IsIEMerging (G a)) :
     IsIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
   isIEMerging_iff_isEVar_mergingNull.2 <| isEVar_lintegral hρ
     (fun _ hP ↦ have := isProbabilityMeasure_of_mem_mergingNull hP; inferInstance) hGm
-    (ae_of_all _ fun a ↦ isIEMerging_iff_isEVar_mergingNull.1 (hG a))
+    (hG.mono fun _ h ↦ isIEMerging_iff_isEVar_mergingNull.1 h)
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a probability measure `ρ`, of a jointly measurable family
-of precise merging functions for independent e-values is one. -/
+of functions `G a` that are precise merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isPreciseIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     [IsProbabilityMeasure ρ] {G : A → (ι → ℝ≥0∞) → ℝ≥0∞}
-    (hGm : Measurable (Function.uncurry G)) (hG : ∀ a, IsPreciseIEMerging (G a)) :
+    (hGm : Measurable (Function.uncurry G)) (hG : ∀ᵐ a ∂ρ, IsPreciseIEMerging (G a)) :
     IsPreciseIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
-  ⟨isIEMerging_lintegral prob_le_one hGm fun a ↦ (hG a).toIsIEMerging, fun μ _ hμ ↦
+  ⟨isIEMerging_lintegral prob_le_one hGm (hG.mono fun _ h ↦ h.toIsIEMerging), fun μ _ hμ ↦
     -- a mixture of exact e-variables for the simple null `{Measure.pi μ}`
     (isExactEVar_lintegral (fun _ hP ↦ by rw [Set.mem_singleton_iff.1 hP]; infer_instance) hGm
-      (ae_of_all _ fun a ↦ (hG a).isExactEVar_pi μ hμ)).lintegral_eq_one (Set.mem_singleton _)⟩
+      (hG.mono fun _ h ↦ h.isExactEVar_pi μ hμ)).lintegral_eq_one (Set.mem_singleton _)⟩
 
 end Mixture
 
