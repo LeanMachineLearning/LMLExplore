@@ -6,8 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+public import Mathlib.Algebra.BigOperators.Expect
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Bernoulli
+import LMLExplore.Algebra.Order.BigOperators.Expect
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import Statlib.Divergence.KullbackLeibler.CondKL
 
@@ -42,13 +45,16 @@ parameters (Statlib's `klDiv_pi`). Under `prodBernoulli θ`, the likelihood rati
   at least `δ ^ card ι` for `θ` in `[δ, 1 - δ] ^ ι`.
 * `ProbabilityTheory.prodBernoulli_singleton_ne_zero`: every point is charged for `θ` in
   `(0, 1) ^ ι`, so that `ProbabilityTheory.prodBernoulli_absolutelyContinuous`: `prodBernoulli θ`
-  then dominates every law of coins; `ProbabilityTheory.exists_pos_forall_le_and_le_one_sub`: the
+  then dominates every law of coins; `ProbabilityTheory.prodBernoulli_absolutelyContinuous_expect`:
+  for `θ` in `[0, 1] ^ ι`, `prodBernoulli θ` is dominated by the i.i.d. coins of the average
+  parameter; `ProbabilityTheory.exists_pos_forall_le_and_le_one_sub`: the
   coordinates of a point of the open cube are bounded away from `0` and `1`.
 * `ProbabilityTheory.klDiv_prodBernoulli`: the relative entropy is the sum of the binary relative
   entropies of the parameters; `ProbabilityTheory.toReal_klDiv_prodBernoulli`: its real value, for
   `θ` in `(0, 1) ^ ι`.
 * `ProbabilityTheory.lintegral_prodBernoulli_div_prodBernoulli`: the expectation of a likelihood
-  ratio of coins.
+  ratio of coins, and `ProbabilityTheory.lintegral_prodBernoulli_div_prodBernoulli_le_one`: a
+  condition under which it is at most one.
 
 ## Implementation notes
 
@@ -60,7 +66,7 @@ LMLExplore.
 public section
 
 open MeasureTheory InformationTheory Set
-open scoped ENNReal
+open scoped ENNReal BigOperators
 
 namespace ProbabilityTheory
 
@@ -178,6 +184,16 @@ theorem prodBernoulli_absolutelyContinuous (ψ : ι → ℝ) {θ : ι → ℝ}
     (hθ : θ ∈ univ.pi fun _ ↦ Ioo 0 1) : prodBernoulli ψ ≪ prodBernoulli θ :=
   Measure.absolutelyContinuous_of_measure_singleton_ne_zero (prodBernoulli_singleton_ne_zero hθ)
 
+/-- The law of independent coins with parameters `θ` in the closed cube is absolutely continuous
+with respect to the law of i.i.d. coins with the average parameter. -/
+theorem prodBernoulli_absolutelyContinuous_expect {θ : ι → ℝ}
+    (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1) : prodBernoulli θ ≪ prodBernoulli fun _ ↦ 𝔼 i, θ i := by
+  by_cases h : 𝔼 i, θ i ∈ Ioo (0 : ℝ) 1
+  · exact prodBernoulli_absolutelyContinuous θ fun _ _ ↦ h
+  · -- every parameter is equal to the average, so both laws are `prodBernoulli θ`
+    exact Measure.absolutelyContinuous_of_eq <| congrArg prodBernoulli <|
+      Fintype.eq_const_expect_of_expect_notMem_Ioo (fun i ↦ hθ i (mem_univ i)) h
+
 /-- **The relative entropy between laws of coins** is the sum over the coins of the binary
 relative entropies of their parameters. -/
 theorem klDiv_prodBernoulli (ψ θ : ι → ℝ) :
@@ -256,5 +272,32 @@ theorem lintegral_prodBernoulli_div_prodBernoulli {ψ η θ : ι → ℝ}
   -- the sum over the points of the products is the product of the sums over the coins
   congr 1
   rw [Finset.prod_congr rfl fun i _ ↦ hb i, Finset.prod_univ_sum, Fintype.piFinset_univ]
+
+/-- **A likelihood ratio of coins with expectation at most one.** Let `ψ` and `θ` be in the
+closed cube and `η` in the open cube. If `∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) ≤ 0`,
+then under `prodBernoulli θ` the likelihood ratio of `prodBernoulli ψ` against `prodBernoulli η`
+has expectation at most one. -/
+theorem lintegral_prodBernoulli_div_prodBernoulli_le_one {ψ η θ : ι → ℝ}
+    (hψ : ψ ∈ univ.pi fun _ ↦ Icc 0 1) (hη : η ∈ univ.pi fun _ ↦ Ioo 0 1)
+    (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1)
+    (h : ∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) ≤ 0) :
+    ∫⁻ x, prodBernoulli ψ {x} / prodBernoulli η {x} ∂prodBernoulli θ ≤ 1 := by
+  rw [lintegral_prodBernoulli_div_prodBernoulli hψ hη hθ]
+  -- each factor is `1 + u i ≤ exp (u i)`, with `u i` the `i`-th term of the sum
+  have hfac (i : ι) : ψ i / η i * θ i + (1 - ψ i) / (1 - η i) * (1 - θ i) =
+      1 + (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)) := by
+    have h := hη i (mem_univ i)
+    have h0 : η i ≠ 0 := h.1.ne'
+    have h1 : 1 - η i ≠ 0 := (sub_pos.2 h.2).ne'
+    field_simp
+    ring
+  calc ∏ i, ENNReal.ofReal (ψ i / η i * θ i + (1 - ψ i) / (1 - η i) * (1 - θ i))
+      ≤ ∏ i, ENNReal.ofReal (Real.exp ((θ i - η i) * (ψ i - η i) / (η i * (1 - η i)))) :=
+        Finset.prod_le_prod fun i _ ↦ ENNReal.ofReal_le_ofReal (by
+          rw [hfac i, add_comm]
+          exact Real.add_one_le_exp _)
+    _ = ENNReal.ofReal (Real.exp (∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)))) := by
+        rw [ENNReal.ofReal_exp_sum]
+    _ ≤ 1 := ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 h)
 
 end ProbabilityTheory
