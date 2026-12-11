@@ -182,12 +182,11 @@ theorem gaptron_sum_le_sum_posPart_sq (hη : 0 < η) (hηR : 4 * R ^ 2 * η ≤ 
       ∑ t ∈ range n, (1 - y t * ⟪z t, u⟫)⁺ ^ 2 + ‖u - x 0‖ ^ 2 / (2 * η) :=
   gaptron_sum_le_sum_add (ℓ := fun m y ↦ (1 - y * m)⁺ ^ 2) (s := 2)
     (c := fun t ↦ -2 * y t * (1 - y t * ⟪z t, x t⟫)⁺) hη (by norm_num; linarith) hz hy hy'
-    (fun t ht ↦ selfBoundedOn_univ_posPart_one_sub_mul_sq
-      (by rcases hy t ht with h | h <;> simp [h]))
+    (fun t ht ↦ selfBoundedOn_univ_posPart_one_sub_mul_sq ((abs_eq zero_le_one).mpr (hy t ht)).le)
     (fun _ _ _ ↦ by positivity)
     (fun t _ ↦ by simpa [sub_eq_add_neg] using two_le_posPart_one_sub_sq_add ⟪z t, x t⟫)
     (fun t _ ↦ hasSubgradientWithinAt_posPart_one_sub_mul_sq (y t) ⟪z t, x t⟫)
-    (fun t ht ↦ by rw [hx t ht, sub_eq_add_neg (x t), ← neg_smul]; congr 2; ring) u
+    (fun t ht ↦ (hx t ht).trans (by module)) u
 
 /-- **The Gaptron with the smoothed hinge loss** [Ora, Example 8.6]. Let `y t` and `y' t` be
 labels in `{-1, 1}` and `‖z t‖ ≤ R` for `t < n`, and let `0 < η` with `4 R ^ 2 η ≤ 1`. If
@@ -207,12 +206,11 @@ theorem gaptron_sum_le_sum_smoothedHinge (hη : 0 < η) (hηR : 4 * R ^ 2 * η �
   gaptron_sum_le_sum_add (ℓ := fun m y ↦ smoothedHinge (y * m)) (s := 2)
     (c := fun t ↦ 2 * y t * ((-(y t * ⟪z t, x t⟫))⁺ - (1 - y t * ⟪z t, x t⟫)⁺)) hη
     (by norm_num; linarith) hz hy hy'
-    (fun t ht ↦ selfBoundedOn_univ_smoothedHinge_mul
-      (by rcases hy t ht with h | h <;> simp [h]))
+    (fun t ht ↦ selfBoundedOn_univ_smoothedHinge_mul ((abs_eq zero_le_one).mpr (hy t ht)).le)
     (fun _ _ _ ↦ smoothedHinge_nonneg _)
     (fun t _ ↦ by simpa using two_le_smoothedHinge_add_smoothedHinge_neg ⟪z t, x t⟫)
     (fun t _ ↦ hasSubgradientWithinAt_smoothedHinge_mul (y t) ⟪z t, x t⟫)
-    (fun t ht ↦ by rw [hx t ht, sub_eq_add_neg (x t), ← neg_smul]; congr 2; ring) u
+    (fun t ht ↦ (hx t ht).trans (by module)) u
 
 namespace OnlineLearner
 

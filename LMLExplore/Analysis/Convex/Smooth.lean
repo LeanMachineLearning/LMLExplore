@@ -68,10 +68,14 @@ formalization in the paper project RemyDegenne/Schlisselberg2026Hidden
 * `LMLExplore.norm_sq_le_of_forall_le_add_sq`: for `f` bounded below with
   `f y ≤ f x + d (y - x) + s / 2 * ‖y - x‖ ^ 2` for all `y`,
   `‖d‖ ^ 2 ≤ 2 * s * (f x - ⨅ y, f y)`.
+* `LMLExplore.SmoothOn.le_add_fderiv_add_sq`: the descent lemma in the form
+  `f y ≤ f x + fderiv ℝ f x (y - x) + s / 2 * ‖y - x‖ ^ 2`.
 * `LMLExplore.SmoothOn.norm_fderiv_sq_le`: for `f` `s`-smooth on the whole space and bounded
   below, `‖fderiv ℝ f x‖ ^ 2 ≤ 2 * s * (f x - ⨅ y, f y)`.
 * `LMLExplore.selfBoundedOn_univ_of_forall_le_add_sq`: a function bounded below with such a
   quadratic upper bound at every point is `s`-self-bounded, with no differentiability.
+* `LMLExplore.selfBoundedOn_univ_comp_mul_of_forall_le_add_sq`: for `ψ : ℝ → ℝ` bounded below
+  with such quadratic upper bounds, `w ↦ ψ (y * w)` is `s`-self-bounded for `|y| ≤ 1`.
 * `LMLExplore.SmoothOn.selfBoundedOn_univ`: an `s`-smooth function bounded below is
   `s`-self-bounded.
 * `LMLExplore.SelfBoundedOn.norm_sq_le_of_nonneg`: a nonnegative `s`-self-bounded function has
@@ -211,6 +215,15 @@ theorem bregDiv_le_mul_norm_sub_sq {f : E → ℝ} (hf : SmoothOn V s f) (hV : C
     bregDiv f y x (fderiv ℝ f x) ≤ s / 2 * ‖y - x‖ ^ 2 :=
   (le_abs_self _).trans (hf.norm_bregDiv_le_mul_norm_sub_sq hV hx hy)
 
+/-- **The descent lemma** [Nes18, Lemma 1.2.3]. If `f` is `s`-smooth on a convex set `V`, then for
+`x, y ∈ V`, `f y ≤ f x + fderiv ℝ f x (y - x) + s / 2 * ‖y - x‖ ^ 2`. -/
+theorem le_add_fderiv_add_sq {f : E → ℝ} (hf : SmoothOn V s f) (hV : Convex ℝ V) (hx : x ∈ V)
+    (hy : y ∈ V) : f y ≤ f x + fderiv ℝ f x (y - x) + s / 2 * ‖y - x‖ ^ 2 := by
+  -- unfold the Bregman divergence `D_f(y, x) = f y - f x - fderiv ℝ f x (y - x)`
+  have h := hf.bregDiv_le_mul_norm_sub_sq hV hx hy
+  rw [bregDiv] at h
+  linarith
+
 end SmoothOn
 
 /-- A function is `s`-smooth on the whole space if and only if it is differentiable and its
@@ -256,11 +269,8 @@ every `x`, where `‖fderiv ℝ f x‖` is the dual norm. -/
 theorem SmoothOn.norm_fderiv_sq_le {f : E → ℝ} (hf : SmoothOn univ s f)
     (hbdd : BddBelow (range f)) (x : E) :
     ‖fderiv ℝ f x‖ ^ 2 ≤ 2 * s * (f x - ⨅ y, f y) :=
-  norm_sq_le_of_forall_le_add_sq hbdd fun y ↦ by
-    -- the descent lemma, with the Bregman divergence unfolded
-    have h := hf.bregDiv_le_mul_norm_sub_sq convex_univ (mem_univ x) (mem_univ y)
-    rw [bregDiv] at h
-    linarith
+  norm_sq_le_of_forall_le_add_sq hbdd fun y ↦
+    hf.le_add_fderiv_add_sq convex_univ (mem_univ x) (mem_univ y)
 
 /-- A function `f : E → ℝ` is **`s`-self-bounded within `V`** [Ora, Definition 4.26] if it is
 bounded below on `V` and every subgradient `g` of `f` within `V` at a point `x ∈ V` satisfies
@@ -321,17 +331,32 @@ theorem selfBoundedOn_univ_of_forall_le_add_sq {f : E → ℝ} {f' : E → E →
     rw [hg_eq, image_univ, sInf_range]
     exact norm_sq_le_of_forall_le_add_sq hbdd (hf x)
 
+/-- **Self-bounded functions of a scaled argument.** Let `ψ : ℝ → ℝ` be bounded below and let
+`ψ' a` satisfy `ψ b ≤ ψ a + ψ' a * (b - a) + s / 2 * (b - a) ^ 2` for all `a` and `b`. Then for
+every `y` with `|y| ≤ 1`, the function `w ↦ ψ (y * w)` is `s`-self-bounded within `ℝ`. -/
+theorem selfBoundedOn_univ_comp_mul_of_forall_le_add_sq {ψ ψ' : ℝ → ℝ} {y : ℝ}
+    (hbdd : BddBelow (range ψ))
+    (hψ : ∀ a b, ψ b ≤ ψ a + ψ' a * (b - a) + s / 2 * (b - a) ^ 2) (hy : |y| ≤ 1) :
+    SelfBoundedOn univ s (fun w ↦ ψ (y * w)) := by
+  refine selfBoundedOn_univ_of_forall_le_add_sq
+    (f' := fun m ↦ ContinuousLinearMap.toSpanSingleton ℝ (y * ψ' (y * m)))
+    (hbdd.mono (range_comp_subset_range (y * ·) ψ)) fun m w ↦ ?_
+  have h := hψ (y * m) (y * w)
+  -- `|y| ≤ 1` shrinks the quadratic term
+  have hy2 : s / 2 * (y ^ 2 * (w - m) ^ 2) ≤ s / 2 * (w - m) ^ 2 := by
+    gcongr
+    exact mul_le_of_le_one_left (sq_nonneg _) (sq_le_one_iff_abs_le_one y |>.mpr hy)
+  rw [ContinuousLinearMap.toSpanSingleton_apply, smul_eq_mul, Real.norm_eq_abs, sq_abs]
+  linear_combination h + hy2
+
 /-- **Smooth functions are self-bounded** [Ora, Remark 4.27]. If `f` is `s`-smooth
 on the whole space and bounded below, then it is `s`-self-bounded within the whole space: its only
 subgradient at `x` is its derivative, whose squared norm is at most `2 * s * (f x - ⨅ y, f y)`.
 No convexity is needed. -/
 theorem SmoothOn.selfBoundedOn_univ {f : E → ℝ} (hf : SmoothOn univ s f)
     (hbdd : BddBelow (range f)) : SelfBoundedOn univ s f :=
-  selfBoundedOn_univ_of_forall_le_add_sq (f' := fderiv ℝ f) hbdd fun x y ↦ by
-    -- the descent lemma, with the Bregman divergence unfolded
-    have h := hf.bregDiv_le_mul_norm_sub_sq convex_univ (mem_univ x) (mem_univ y)
-    rw [bregDiv] at h
-    linarith
+  selfBoundedOn_univ_of_forall_le_add_sq (f' := fderiv ℝ f) hbdd fun x y ↦
+    hf.le_add_fderiv_add_sq convex_univ (mem_univ x) (mem_univ y)
 
 end LMLExplore
 

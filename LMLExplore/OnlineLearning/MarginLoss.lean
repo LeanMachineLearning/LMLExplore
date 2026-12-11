@@ -121,14 +121,6 @@ lemma smoothedHinge_le_posPart_sq (v : ℝ) : smoothedHinge v ≤ (1 - v)⁺ ^ 2
   have := sq_nonneg (-v)⁺
   linarith
 
-/-- The smoothed hinge loss is antitone. -/
-lemma antitone_smoothedHinge : Antitone smoothedHinge := by
-  intro a b hab
-  rw [smoothedHinge_eq_posPart_sq_sub_posPart_sq, smoothedHinge_eq_posPart_sq_sub_posPart_sq]
-  rcases le_total 0 (1 - a) with h1 | h1 <;> rcases le_total 0 (-a) with h2 | h2 <;>
-    rcases le_total 0 (1 - b) with h3 | h3 <;> rcases le_total 0 (-b) with h4 | h4 <;>
-    simp only [posPart_eq_self.mpr, posPart_eq_zero.mpr, h1, h2, h3, h4] <;> nlinarith
-
 /-- **The smoothed hinge loss lies above its tangent lines**: for all `a` and `b`,
 `smoothedHinge a + 2 ((-a)⁺ - (1 - a)⁺) (b - a) ≤ smoothedHinge b`, where
 `2 ((-a)⁺ - (1 - a)⁺)` is its slope at `a`. -/
@@ -139,6 +131,14 @@ lemma smoothedHinge_add_mul_sub_le (a b : ℝ) :
     rcases le_total 0 (1 - b) with h3 | h3 <;> rcases le_total 0 (-b) with h4 | h4 <;>
     simp only [posPart_eq_self.mpr, posPart_eq_zero.mpr, h1, h2, h3, h4] <;>
     nlinarith [sq_nonneg (b - a)]
+
+/-- The smoothed hinge loss is antitone. -/
+lemma antitone_smoothedHinge : Antitone smoothedHinge := by
+  intro a b hab
+  -- the tangent line at `b` has the nonpositive slope `2 ((-b)⁺ - (1 - b)⁺)`
+  have h := smoothedHinge_add_mul_sub_le b a
+  have h_slope : (-b)⁺ - (1 - b)⁺ ≤ 0 := sub_nonpos.mpr (posPart_mono (by linarith))
+  nlinarith
 
 /-- **The smoothed hinge loss lies below its tangent parabolas of curvature `2`**: for all `a`
 and `b`, `smoothedHinge b ≤ smoothedHinge a + 2 ((-a)⁺ - (1 - a)⁺) (b - a) + (b - a) ^ 2`. -/
@@ -178,15 +178,12 @@ theorem hasSubgradientWithinAt_posPart_one_sub_mul_sq (y m : ℝ) :
 /-- **The squared hinge loss is `2`-self-bounded.** For a label `y` with `|y| ≤ 1`, the squared
 hinge loss `w ↦ (1 - y * w)⁺ ^ 2` of the score is `2`-self-bounded within `ℝ`. -/
 theorem selfBoundedOn_univ_posPart_one_sub_mul_sq (hy : |y| ≤ 1) :
-    SelfBoundedOn univ 2 (fun w ↦ (1 - y * w)⁺ ^ 2) := by
-  refine selfBoundedOn_univ_of_forall_le_add_sq
-    (f' := fun m ↦ toSpanSingleton ℝ (-2 * y * (1 - y * m)⁺))
-    ⟨0, by rintro _ ⟨w, rfl⟩; positivity⟩ fun m w ↦ ?_
-  have h := Real.posPart_sq_le_posPart_sq_add (1 - y * m) (1 - y * w)
-  have hy2 : y ^ 2 * (w - m) ^ 2 ≤ (w - m) ^ 2 :=
-    mul_le_of_le_one_left (sq_nonneg _) (sq_le_one_iff_abs_le_one y |>.mpr hy)
-  rw [toSpanSingleton_apply, smul_eq_mul, Real.norm_eq_abs, sq_abs, NNReal.coe_ofNat]
-  linear_combination h + hy2
+    SelfBoundedOn univ 2 (fun w ↦ (1 - y * w)⁺ ^ 2) :=
+  selfBoundedOn_univ_comp_mul_of_forall_le_add_sq (ψ := fun v ↦ (1 - v)⁺ ^ 2)
+    (ψ' := fun a ↦ -2 * (1 - a)⁺) ⟨0, by rintro _ ⟨v, rfl⟩; positivity⟩ (fun a b ↦ by
+      have h := Real.posPart_sq_le_posPart_sq_add (1 - a) (1 - b)
+      push_cast
+      linear_combination h) hy
 
 /-- **The subgradients of the smoothed hinge loss.** For a label `y`, the smoothed hinge loss
 `w ↦ smoothedHinge (y * w)` of the score has the subgradient `2 y ((-(y m))⁺ - (1 - y m)⁺)` at
@@ -202,15 +199,12 @@ theorem hasSubgradientWithinAt_smoothedHinge_mul (y m : ℝ) :
 /-- **The smoothed hinge loss is `2`-self-bounded.** For a label `y` with `|y| ≤ 1`, the smoothed
 hinge loss `w ↦ smoothedHinge (y * w)` of the score is `2`-self-bounded within `ℝ`. -/
 theorem selfBoundedOn_univ_smoothedHinge_mul (hy : |y| ≤ 1) :
-    SelfBoundedOn univ 2 (fun w ↦ smoothedHinge (y * w)) := by
-  refine selfBoundedOn_univ_of_forall_le_add_sq
-    (f' := fun m ↦ toSpanSingleton ℝ (2 * y * ((-(y * m))⁺ - (1 - y * m)⁺)))
-    ⟨0, by rintro _ ⟨w, rfl⟩; exact smoothedHinge_nonneg _⟩ fun m w ↦ ?_
-  have h := smoothedHinge_le_add_mul_sub_add_sq (y * m) (y * w)
-  have hy2 : y ^ 2 * (w - m) ^ 2 ≤ (w - m) ^ 2 :=
-    mul_le_of_le_one_left (sq_nonneg _) (sq_le_one_iff_abs_le_one y |>.mpr hy)
-  rw [toSpanSingleton_apply, smul_eq_mul, Real.norm_eq_abs, sq_abs, NNReal.coe_ofNat]
-  linear_combination h + hy2
+    SelfBoundedOn univ 2 (fun w ↦ smoothedHinge (y * w)) :=
+  selfBoundedOn_univ_comp_mul_of_forall_le_add_sq (ψ' := fun a ↦ 2 * ((-a)⁺ - (1 - a)⁺))
+    ⟨0, by rintro _ ⟨v, rfl⟩; exact smoothedHinge_nonneg v⟩ (fun a b ↦ by
+      have h := smoothedHinge_le_add_mul_sub_add_sq a b
+      push_cast
+      linear_combination h) hy
 
 /-- **The hinge loss is not self-bounded.** For no `s` is the hinge loss `m ↦ (1 - m)⁺` of the
 score `s`-self-bounded within `ℝ`. -/
