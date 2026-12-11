@@ -81,8 +81,7 @@ or the ½-Tsallis potential are not differentiable.
 
 ## References
 
-* [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020,
-  Section 26.4.
+* [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
 * [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
   arXiv:1912.13213v10, 2026.
 -/
@@ -168,8 +167,8 @@ theorem exists_ftrl_regret_le_of_localNorm_of_antitone (hK : Convex ℝ K) (hF :
 `z` of a convex set `U` let `F` have derivative `F' z` within `K` and `F'` have derivative `F'' z`
 within `U`. Let the learning rates `η t > 0` be nonincreasing, let `a 0 ∈ K`, and let each
 `a (t + 1)`, for `t < n`, be a mirror descent step on `K` from `a t` with derivative `F' (a t)` and
-learning rate `η t`, for the loss `y t`, with `a t ∈ U` for `t ≤ n`. If `B ≥ 0` bounds the Bregman
-divergences `D_F(u, a t)` for `t < n`, then there are points `z t` of the segments
+learning rate `η t`, for the loss `y t`, with `a t ∈ U` for `t ≤ n`. If `u ∈ K` and `B ≥ 0` bounds
+the Bregman divergences `D_F(u, a t)` for `t < n`, then there are points `z t` of the segments
 `[a t, a (t + 1)]`, for `t < n`, such that for all `c t ≥ 0` with
 `y t (a (t + 1) - a t) ^ 2 ≤ c t * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)` for `t < n`,
 `∑ t < n, y t (a t - u) ≤ B / η (n - 1) + ∑ t < n, η t / 2 * c t`. -/
