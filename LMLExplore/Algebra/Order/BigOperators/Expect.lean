@@ -63,21 +63,33 @@ theorem sum_one_sub_div_card {R : Type*} [DivisionRing R] [CharZero R] {s : Fins
   have hs0 : (#s : R) ≠ 0 := Nat.cast_ne_zero.2 hs.card_pos.ne'
   simp only [sum_sub_distrib, sum_const, nsmul_eq_mul, mul_one, sub_div, div_self hs0]
 
+section OrderedCancelAddCommMonoid
+
+variable {α : Type*} [AddCommMonoid α] [PartialOrder α] [IsOrderedCancelAddMonoid α]
+  [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
+
 /-- If every entry of a family over a finite set is at least `a` and their average is at most `a`,
 then every entry is `a`. -/
-theorem eq_of_forall_le_of_expect_le {s : Finset ι} {f : ι → K} {a : K} (hf : ∀ i ∈ s, a ≤ f i)
+theorem eq_of_forall_le_of_expect_le {s : Finset ι} {f : ι → α} {a : α} (hf : ∀ i ∈ s, a ≤ f i)
     (h : 𝔼 i ∈ s, f i ≤ a) {i : ι} (hi : i ∈ s) : f i = a :=
-  le_antisymm (not_lt.1 fun hlt ↦ (lt_expect hf ⟨i, hi, hlt⟩).not_ge h) (hf i hi)
+  (hf i hi).eq_or_lt.elim Eq.symm fun hlt ↦ ((lt_expect hf ⟨i, hi, hlt⟩).not_ge h).elim
 
 /-- If every entry of a family over a finite set is at most `b` and their average is at least `b`,
 then every entry is `b`. -/
-theorem eq_of_forall_le_of_le_expect {s : Finset ι} {f : ι → K} {b : K} (hf : ∀ i ∈ s, f i ≤ b)
+theorem eq_of_forall_le_of_le_expect {s : Finset ι} {f : ι → α} {b : α} (hf : ∀ i ∈ s, f i ≤ b)
     (h : b ≤ 𝔼 i ∈ s, f i) {i : ι} (hi : i ∈ s) : f i = b :=
-  le_antisymm (hf i hi) (not_lt.1 fun hlt ↦ (expect_lt hf ⟨i, hi, hlt⟩).not_ge h)
+  (hf i hi).eq_or_lt.elim id fun hlt ↦ ((expect_lt hf ⟨i, hi, hlt⟩).not_ge h).elim
+
+end OrderedCancelAddCommMonoid
+
+section LinearOrderedCancelAddCommMonoid
+
+variable {α : Type*} [AddCommMonoid α] [LinearOrder α] [IsOrderedCancelAddMonoid α]
+  [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
 
 /-- If the entries of a family over a finite set lie in `[a, b]` and their average does not lie in
 `(a, b)`, then every entry is equal to the average. -/
-theorem eq_expect_of_expect_notMem_Ioo {s : Finset ι} {f : ι → K} {a b : K}
+theorem eq_expect_of_expect_notMem_Ioo {s : Finset ι} {f : ι → α} {a b : α}
     (hf : ∀ i ∈ s, f i ∈ Set.Icc a b) (h : 𝔼 i ∈ s, f i ∉ Set.Ioo a b) {i : ι} (hi : i ∈ s) :
     f i = 𝔼 j ∈ s, f j := by
   have ha := le_expect ⟨i, hi⟩ fun j hj ↦ (hf j hj).1
@@ -89,6 +101,8 @@ theorem eq_expect_of_expect_notMem_Ioo {s : Finset ι} {f : ι → K} {a b : K}
     rw [le_antisymm hb h']
     exact eq_of_forall_le_of_le_expect (fun j hj ↦ (hf j hj).2) h' hi
 
+end LinearOrderedCancelAddCommMonoid
+
 /-- The deviations of the entries of a family over a finite set from their average sum to `0`. -/
 theorem sum_sub_expect {M : Type*} [AddCommGroup M] [Module ℚ≥0 M] (s : Finset ι) (f : ι → M) :
     ∑ i ∈ s, (f i - 𝔼 j ∈ s, f j) = 0 := by
@@ -98,11 +112,12 @@ end Finset
 
 namespace Fintype
 
-variable {ι K : Type*} [Fintype ι] [Semifield K] [LinearOrder K] [IsStrictOrderedRing K]
+variable {ι α : Type*} [Fintype ι] [AddCommMonoid α] [LinearOrder α] [IsOrderedCancelAddMonoid α]
+  [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
 
 /-- If the entries of a family over a finite type lie in `[a, b]` and their average does not lie in
 `(a, b)`, then the family is constant, equal to its average. -/
-theorem eq_const_expect_of_expect_notMem_Ioo {f : ι → K} {a b : K} (hf : ∀ i, f i ∈ Set.Icc a b)
+theorem eq_const_expect_of_expect_notMem_Ioo {f : ι → α} {a b : α} (hf : ∀ i, f i ∈ Set.Icc a b)
     (h : 𝔼 i, f i ∉ Set.Ioo a b) : f = fun _ ↦ 𝔼 i, f i :=
   funext fun i ↦
     Finset.eq_expect_of_expect_notMem_Ioo (fun i _ ↦ hf i) h (Finset.mem_univ i)
