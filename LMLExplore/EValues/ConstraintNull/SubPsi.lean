@@ -12,7 +12,9 @@ public import Mathlib.Topology.Instances.EReal.Lemmas
 import LMLExplore.Analysis.Convex.Deriv
 import LMLExplore.Analysis.Convex.Quasiconvex
 import LMLExplore.Data.EReal.Basic
+import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Order.CompleteLatticeIntervals
+import LMLExplore.Topology.Compactness.Compact
 import LMLExplore.Topology.Order.OrderClosed
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic
@@ -438,6 +440,34 @@ variable (ψ Λ) in
 private noncomputable def generators : Set (sampleSpace ψ Λ → ℝ) :=
   range fun t : Λ ↦ fun x : sampleSpace ψ Λ ↦ Real.exp (t * x - ψ t) - 1
 
+/-- A law of `finSuppConstraintLaws` of the constraints, through the Dirac masses at its atoms, is a
+finitely supported member of the sub-ψ null, with the same means. -/
+private lemma exists_mem_null_of_mem_finSuppConstraintLaws {q : sampleSpace ψ Λ →₀ ℝ}
+    (hq : q ∈ finSuppConstraintLaws (generators ψ Λ)) :
+    ∃ μ ∈ polarNull (subPsiBets ψ Λ) ∩ {μ | IsProbabilityMeasure μ},
+      (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) ∧
+        ∀ e : ℝ → ℝ≥0∞, ∫⁻ x, e x ∂μ = q.sum fun x a ↦ ENNReal.ofReal a * e x := by
+  obtain ⟨hq0, hq1, hqG⟩ := mem_finSuppConstraintLaws_iff.1 hq
+  set μ : Measure ℝ :=
+    ∑ x : q.support, ENNReal.ofReal (q x) • Measure.dirac ((x : sampleSpace ψ Λ) : ℝ)
+  have hint (e : ℝ → ℝ≥0∞) : ∫⁻ y, e y ∂μ = q.sum fun x a ↦ ENNReal.ofReal a * e x := by
+    rw [LMLExplore.lintegral_sum_smul_dirac, Finsupp.sum, ← Finset.sum_coe_sort q.support]
+  refine ⟨μ, ⟨mem_polarNull_iff.2 fun e he ↦ ?_, LMLExplore.isProbabilityMeasure_sum_smul_dirac
+      (fun x : q.support ↦ hq0 x) ((Finset.sum_coe_sort q.support q).trans hq1) _⟩,
+    ⟨_, LMLExplore.sum_smul_dirac_compl_eq_zero fun x ↦
+      Finset.mem_image_of_mem Subtype.val x.property⟩,
+    hint⟩
+  -- the exponential means are at most `1`, since the constraints have nonpositive means
+  obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_iff.1 he
+  have hg := hqG _ ⟨⟨t, ht⟩, rfl⟩
+  simp only [Finsupp.sum, mul_sub, mul_one, Finset.sum_sub_distrib] at hg hq1
+  rw [hint, Finsupp.sum]
+  calc ∑ x ∈ q.support, ENNReal.ofReal (q x) * ENNReal.ofReal (Real.exp (t * x - ψ t))
+      = ENNReal.ofReal (∑ x ∈ q.support, q x * Real.exp (t * x - ψ t)) := by
+        rw [ENNReal.ofReal_sum_of_nonneg fun x _ ↦ mul_nonneg (hq0 x) (Real.exp_pos _).le]
+        exact Finset.sum_congr rfl fun x _ ↦ (ENNReal.ofReal_mul (hq0 x)).symm
+    _ ≤ 1 := ENNReal.ofReal_le_one.2 (by linarith)
+
 /-- A function whose mean is at most `1` under the finitely supported members of the sub-ψ null
 is, on the sample space, a finitary bet of the constraints. -/
 private lemma mem_finitaryBets_generators {f : ℝ → ℝ≥0∞}
@@ -445,39 +475,9 @@ private lemma mem_finitaryBets_generators {f : ℝ → ℝ≥0∞}
       (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) → ∫⁻ x, f x ∂μ ≤ 1) :
     (fun x : sampleSpace ψ Λ ↦ f x) ∈ finitaryBets (generators ψ Λ) := by
   refine mem_finitaryBets_iff.2 fun q hq ↦ ?_
-  obtain ⟨hq0, hq1, hqG⟩ := mem_finSuppConstraintLaws_iff.1 hq
-  simp only [Finsupp.sum] at hq1 ⊢
-  set μ : Measure ℝ := ∑ x ∈ q.support, ENNReal.ofReal (q x) • Measure.dirac (x : ℝ) with hμ
-  have hint (e : ℝ → ℝ≥0∞) : ∫⁻ y, e y ∂μ = ∑ x ∈ q.support, ENNReal.ofReal (q x) * e x := by
-    rw [hμ, lintegral_finsetSum_measure]
-    simp [lintegral_smul_measure, lintegral_dirac]
-  have hsum (u : sampleSpace ψ Λ → ℝ) (hu : ∀ x, 0 ≤ u x) :
-      ∑ x ∈ q.support, ENNReal.ofReal (q x) * ENNReal.ofReal (u x) =
-        ENNReal.ofReal (∑ x ∈ q.support, q x * u x) := by
-    rw [ENNReal.ofReal_sum_of_nonneg fun x _ ↦ mul_nonneg (hq0 x) (hu x)]
-    exact Finset.sum_congr rfl fun x _ ↦ (ENNReal.ofReal_mul (hq0 x)).symm
-  have hmem : μ ∈ polarNull (subPsiBets ψ Λ) ∩ {μ | IsProbabilityMeasure μ} := by
-    refine ⟨mem_polarNull_iff.2 fun e he ↦ ?_, ⟨?_⟩⟩
-    · obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_iff.1 he
-      have hg := hqG _ ⟨⟨t, ht⟩, rfl⟩
-      simp only [Finsupp.sum] at hg
-      rw [hint, hsum (fun x : sampleSpace ψ Λ ↦ Real.exp (t * x - ψ t)) fun _ ↦ (Real.exp_pos _).le,
-        ENNReal.ofReal_le_one]
-      have : ∑ x ∈ q.support, q x * Real.exp (t * x - ψ t) =
-          ∑ x ∈ q.support, q x * (Real.exp (t * x - ψ t) - 1) + ∑ x ∈ q.support, q x := by
-        rw [← Finset.sum_add_distrib]
-        exact Finset.sum_congr rfl fun x _ ↦ by ring
-      linarith
-    · rw [← lintegral_one, hint]
-      simpa [← ENNReal.ofReal_sum_of_nonneg fun x _ ↦ hq0 x] using hq1
-  have hfin : μ (↑(q.support.image Subtype.val))ᶜ = 0 := by
-    rw [← lintegral_indicator_one (Finset.measurableSet _).compl, hint]
-    refine Finset.sum_eq_zero fun x hx ↦ ?_
-    rw [indicator_of_notMem (by
-      rw [mem_compl_iff, not_not]
-      exact Finset.mem_coe.2 (Finset.mem_image_of_mem _ hx)), mul_zero]
-  have := hf μ hmem ⟨_, hfin⟩
-  rwa [hint] at this
+  obtain ⟨μ, hμ, hfin, hint⟩ := exists_mem_null_of_mem_finSuppConstraintLaws hq
+  rw [← hint]
+  exact hf μ hμ hfin
 
 /-- **A two-point law with exponential means at most `1`.** For `c > 0`, a mass `p` at a point
 `x` with `t x - ψ t ≤ M` on `Λ ⊆ [0, ∞)`, with `p exp M ≤ 1 / 2` and `p exp (c x) ≤ 1 / 2`, and
@@ -770,8 +770,6 @@ private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (h
     (hν : ∀ n : ℕ, -1 ≤ ∫ l, normExp ψ Λ d l (-n) ∂ν) :
     ν {l | (l : EReal) = 0} = 0 ∧
       ∫⁻ l, ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)) ∂ν ≤ 1 := by
-  have : CompactSpace (closure ((↑) '' Λ : Set EReal)) :=
-    isCompact_iff_compactSpace.1 isClosed_closure.isCompact
   have hX (n : ℕ) : (-(n : ℝ)) ∈ sampleSpace ψ Λ :=
     mem_sampleSpace_of_nonpos hΛ0 hψnn (by simp)
   have hcont (n : ℕ) := continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd (hX n)
@@ -835,8 +833,6 @@ private lemma ofReal_one_add_integral_normExp_le (hψ : ConvexOn ℝ Λ ψ) (hψ
     ENNReal.ofReal (1 + ∫ l, normExp ψ Λ d l x ∂ν) ≤
       ∫⁻ l, subPsiExp ψ Λ l x * ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)) ∂ν +
         (1 - ∫⁻ l, ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)) ∂ν) := by
-  have : CompactSpace (closure ((↑) '' Λ : Set EReal)) :=
-    isCompact_iff_compactSpace.1 isClosed_closure.isCompact
   set W : closure ((↑) '' Λ : Set EReal) → ℝ := fun l ↦ 1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)
   have hW0 (l : closure ((↑) '' Λ : Set EReal)) : 0 ≤ W l := by
     have := toReal_subPsiExp_le_one hψ hψc h0 hΛ0 hψnn (x := -1) (by norm_num) l.property
@@ -911,8 +907,6 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
     rw [hψ0]
     exact hψnn t (hsub (Ioo_subset_Ico_self ht))
   -- Step 2: domination by `1 + ∫ normExp d l x ∂ν(l)` [EVR26, Note 56, Theorem 4 (i)]
-  have : CompactSpace (closure ((↑) '' Λ : Set EReal)) :=
-    isCompact_iff_compactSpace.1 isClosed_closure.isCompact
   have hm1 : (-1 : ℝ) ∈ sampleSpace ψ Λ := mem_sampleSpace_of_nonpos hΛ0 hψnn (by norm_num)
   obtain ⟨ν, hνfin, -, hνlow, hνf⟩ := exists_le_one_add_integral_of_mem_finitaryBets
     (G := generators ψ Λ) (T := closure ((↑) '' Λ : Set EReal))

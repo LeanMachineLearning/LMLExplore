@@ -49,6 +49,9 @@ Slater point, `∑ x, p x * s t x ≤ -1` for every `t`. Every finitary bet is t
 * `ProbabilityTheory.sum_ofReal_mul_le_one_of_mem_finitaryBets`: the mean of a finitary bet under
   nonnegative weights on a finite set, of total mass `1`, under which every constraint has a
   nonpositive mean, is at most `1`.
+* `ProbabilityTheory.sum_mul_toReal_le_sum_of_mem_finitaryBets`: under nonnegative weights on a
+  finite set under which every constraint has a nonpositive mean, the mean of a finitary bet that is
+  finite there is at most the total weight.
 * `ProbabilityTheory.ne_top_of_mem_finitaryBets`: a finitary bet is finite at every point charged
   by a law of `finSuppConstraintLaws G`.
 * `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets`: **domination from a compact box**
@@ -158,6 +161,35 @@ theorem sum_ofReal_mul_le_one_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A
   rw [← hqe]
   exact hf q hq
 
+/-- Under nonnegative weights `w` on a finite set `A`, under which every constraint has a
+nonpositive mean, the mean of a finitary bet that is finite on `A` is at most the total weight. -/
+theorem sum_mul_toReal_le_sum_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A : Finset X}
+    {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0)
+    (hfin : ∀ x ∈ A, f x ≠ ⊤) :
+    ∑ x ∈ A, w x * (f x).toReal ≤ ∑ x ∈ A, w x := by
+  rcases (Finset.sum_nonneg hw).eq_or_lt with hW0 | hW0
+  · -- all the weights vanish
+    rw [← hW0]
+    refine (Finset.sum_eq_zero fun x hx ↦ ?_).le
+    rw [(Finset.sum_eq_zero_iff_of_nonneg hw).1 hW0.symm x hx, zero_mul]
+  set W := ∑ x ∈ A, w x
+  -- the normalized weights `w / W` are a law of `finSuppConstraintLaws G`
+  have hle := sum_ofReal_mul_le_one_of_mem_finitaryBets hf (w := fun x ↦ w x / W)
+    (fun x hx ↦ div_nonneg (hw x hx) hW0.le) (by rw [← Finset.sum_div, div_self hW0.ne'])
+    (fun g hg ↦ by
+      simp_rw [div_mul_eq_mul_div, ← Finset.sum_div]
+      exact div_nonpos_of_nonpos_of_nonneg (hwG g hg) hW0.le)
+  have heq : ∑ x ∈ A, w x / W * (f x).toReal =
+      (∑ x ∈ A, ENNReal.ofReal (w x / W) * f x).toReal := by
+    rw [ENNReal.toReal_sum fun x hx ↦ ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hfin x hx)]
+    refine Finset.sum_congr rfl fun x hx ↦ ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (div_nonneg (hw x hx) hW0.le)]
+  have h : ∑ x ∈ A, w x / W * (f x).toReal ≤ 1 := by
+    rw [heq]
+    exact ENNReal.toReal_le_of_le_ofReal zero_le_one (hle.trans ENNReal.ofReal_one.ge)
+  rw [← div_le_one hW0, Finset.sum_div]
+  exact le_of_eq_of_le (Finset.sum_congr rfl fun x _ ↦ by ring) h
+
 /-- A finitary bet is finite at every point charged by a law of `finSuppConstraintLaws G`. -/
 theorem ne_top_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {x : X} {q : X →₀ ℝ}
     (hq : q ∈ finSuppConstraintLaws G) (hqx : 0 < q x) : f x ≠ ⊤ := by
@@ -238,6 +270,19 @@ private lemma isClosed_boxCone
   simp only at h2
   linarith
 
+/-- A linear functional on the functions on a finite set `A ⊆ X` is, at the restrictions of the
+functions on `X`, a weighted sum over `A`, with the weights `φ (Pi.single x 1)`. -/
+private lemma exists_apply_restrict_eq_sum [DecidableEq X] {A : Finset X} (φ : (A → ℝ) →ₗ[ℝ] ℝ) :
+    ∃ w : X → ℝ, (∀ x (hx : x ∈ A), w x = φ (Pi.single ⟨x, hx⟩ 1)) ∧
+      ∀ κ : X → ℝ, φ (fun i : A ↦ κ i) = ∑ x ∈ A, w x * κ x := by
+  refine ⟨fun x ↦ if hx : x ∈ A then φ (Pi.single ⟨x, hx⟩ 1) else 0, fun x hx ↦ by simp [hx],
+    fun κ ↦ ?_⟩
+  rw [LinearMap.pi_apply_eq_sum_univ φ, ← Finset.sum_coe_sort A]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  have hi : (fun j : A ↦ if i = j then (1 : ℝ) else 0) = Pi.single i 1 :=
+    funext fun j ↦ by simp only [Pi.single_apply, @eq_comm _ j i]
+  simp [hi, mul_comm]
+
 /-- **Separation on a finite set.** On a finite set `A ⊇ A₀`, a finitary bet is dominated by
 `1 + κ` for some `κ ∈ K`. -/
 private lemma exists_toReal_le_one_add_on_finset (hGK : G ⊆ K)
@@ -251,65 +296,27 @@ private lemma exists_toReal_le_one_add_on_finset (hGK : G ⊆ K)
     exact ⟨κ, hκ, fun x hx ↦ by linarith [h ⟨x, hx⟩]⟩
   exfalso
   obtain ⟨φ, hφC, hφv⟩ := C.hyperplane_separation_point hv
-  -- the weights of the separating functional at the points of `A`
-  set w : X → ℝ := fun x ↦ if hx : x ∈ A then -φ (Pi.single ⟨x, hx⟩ 1) else 0 with hw
-  have hφsum (v : A → ℝ) : φ v = -∑ x ∈ A, w x * if hx : x ∈ A then v ⟨x, hx⟩ else 0 := by
-    have h := LinearMap.pi_apply_eq_sum_univ (φ : (A → ℝ) →ₗ[ℝ] ℝ) v
-    simp only [ContinuousLinearMap.coe_coe, smul_eq_mul] at h
-    rw [h, ← Finset.sum_coe_sort A, ← Finset.sum_neg_distrib]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    have hi : (fun j : A ↦ if i = j then (1 : ℝ) else 0) = Pi.single i 1 :=
-      funext fun j ↦ by simp only [Pi.single_apply, @eq_comm _ j i]
-    simp [hw, hi, mul_comm]
+  -- the weights `w x = -φ (Pi.single x 1)` of the separating functional at the points of `A`
+  obtain ⟨w, hw, hφsum⟩ := exists_apply_restrict_eq_sum (-(φ : (A → ℝ) →ₗ[ℝ] ℝ))
   have hw0 : ∀ x ∈ A, 0 ≤ w x := fun x hx ↦ by
     have h := hφC (x := -Pi.single ⟨x, hx⟩ 1) ⟨0, K.zero_mem, fun j ↦ by
       simp only [Pi.neg_apply, Pi.zero_apply, neg_nonpos, Pi.single_apply]
       split_ifs <;> norm_num⟩
-    simpa [hw, hx] using h
+    simpa [hw x hx] using h
   -- every member of `K`, hence every constraint, has a nonpositive mean under the weights
   have hwK : ∀ κ ∈ K, ∑ x ∈ A, w x * κ x ≤ 0 := fun κ hκ ↦ by
     have h := hφC (x := fun i : A ↦ κ i) ⟨κ, hκ, fun _ ↦ le_rfl⟩
-    rw [hφsum] at h
-    have : ∑ x ∈ A, w x * (if hx : x ∈ A then κ x else 0) = ∑ x ∈ A, w x * κ x :=
-      Finset.sum_congr rfl fun x hx ↦ by simp [hx]
+    have h' := hφsum κ
+    simp only [LinearMap.neg_apply, ContinuousLinearMap.coe_coe] at h'
     linarith
-  -- and `f - 1` has a positive mean
+  -- and `f - 1` has a positive mean, which the finitary bet rules out
   have hpos : 0 < ∑ x ∈ A, w x * ((f x).toReal - 1) := by
-    rw [hφsum] at hφv
-    have : ∑ x ∈ A, w x * (if hx : x ∈ A then (f x).toReal - 1 else 0) =
-        ∑ x ∈ A, w x * ((f x).toReal - 1) := Finset.sum_congr rfl fun x hx ↦ by simp [hx]
+    have h' := hφsum fun x ↦ (f x).toReal - 1
+    simp only [LinearMap.neg_apply, ContinuousLinearMap.coe_coe] at h'
     linarith
-  set W := ∑ x ∈ A, w x with hW
-  have hW0 : 0 < W := by
-    rcases (Finset.sum_nonneg hw0).lt_or_eq with h | h
-    · exact h
-    · exfalso
-      have h0 := (Finset.sum_eq_zero_iff_of_nonneg hw0).1 h.symm
-      have : ∑ x ∈ A, w x * ((f x).toReal - 1) = 0 :=
-        Finset.sum_eq_zero fun x hx ↦ by rw [h0 x hx, zero_mul]
-      linarith
-  -- the normalized weights are a law of `finSuppConstraintLaws G` under which `f` has mean above
-  -- `1`
-  have hle := sum_ofReal_mul_le_one_of_mem_finitaryBets hf (w := fun x ↦ w x / W)
-    (fun x hx ↦ div_nonneg (hw0 x hx) hW0.le) (by rw [← Finset.sum_div, div_self hW0.ne'])
-    (fun g hg ↦ by
-      simp_rw [div_mul_eq_mul_div, ← Finset.sum_div]
-      exact div_nonpos_of_nonpos_of_nonneg (hwK g (hGK hg)) hW0.le)
-  rw [← ENNReal.ofReal_toReal (a := ∑ x ∈ A, _) (ENNReal.sum_ne_top.2 fun x _ ↦
-      ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hfin x)), ENNReal.toReal_sum fun x _ ↦
-      ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hfin x), ENNReal.ofReal_le_one] at hle
-  simp only [ENNReal.toReal_mul, ENNReal.toReal_ofReal'] at hle
-  have hle' : ∑ x ∈ A, w x * (f x).toReal ≤ W := by
-    have : ∑ x ∈ A, max (w x / W) 0 * (f x).toReal = (∑ x ∈ A, w x * (f x).toReal) / W := by
-      rw [Finset.sum_div]
-      refine Finset.sum_congr rfl fun x hx ↦ ?_
-      rw [max_eq_left (div_nonneg (hw0 x hx) hW0.le)]
-      ring
-    rw [this, div_le_one hW0] at hle
-    exact hle
-  have : ∑ x ∈ A, w x * ((f x).toReal - 1) = ∑ x ∈ A, w x * (f x).toReal - W := by
-    rw [hW, ← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun x _ ↦ by ring
+  have hle := sum_mul_toReal_le_sum_of_mem_finitaryBets hf hw0 (fun g hg ↦ hwK g (hGK hg))
+    fun x _ ↦ hfin x
+  simp only [mul_sub, mul_one, Finset.sum_sub_distrib] at hpos
   linarith
 
 /-- **Domination from a compact box** [EVR26, Note 56, Theorem 2]. Let every point be charged by a
