@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.MultipleTesting.EBH
 public import LMLExplore.Data.Finset.Card
 import LMLExplore.EValues.EVariable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # The closed e-BH procedure
