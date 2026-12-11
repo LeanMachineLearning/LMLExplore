@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Basic
 public import LMLExplore.SequentialLearning.StoppedHistory
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Moments.Basic
 import LMLExplore.SequentialLearning.HistoryDensity
 
@@ -196,7 +197,7 @@ lemma ofReal_exp_expFamilyLogLikelihood_mul_inv (ρ : α → Measure 𝓨) (T : 
   simp_rw [expFamilyObsLikelihoodRatio_def]
   rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← ENNReal.ofReal_mul (Real.exp_pos _).le,
     ← Real.exp_neg, ← Real.exp_add]
-  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum]
+  rw [← ENNReal.ofReal_exp_sum]
   congr 2
   rw [expFamilyLogLikelihood_def, expFamilyLogLikelihood_def, ← sub_eq_add_neg,
     ← Finset.sum_sub_distrib]

@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Martingale.Mixture
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.SequentialLearning.Algorithm
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.TestSupermartingale.Predictor
 import LMLExplore.SequentialLearning.Means
 
@@ -95,8 +96,7 @@ lemma supermartingale_exp_sum_of_lintegral_exp_le_one [IsFiniteMeasure P]
       (ENNReal.inv_ne_top.2 (Measure.measure_univ_ne_zero.2 hP.out))
   convert hM.supermartingale_toReal (Set.mem_singleton P) (by simp) using 1
   ext n ω
-  rw [ENNReal.toReal_prod, Real.exp_sum]
-  exact prod_congr rfl fun k _ ↦ (ENNReal.toReal_ofReal (exp_pos _).le).symm
+  rw [← ENNReal.ofReal_exp_sum, ENNReal.toReal_ofReal (exp_pos _).le]
 
 /-- **Ville's inequality for mixtures of likelihood ratios along a bandit run.** Along a run
 against the stochastic bandit `ν`, let `z l a y` depend measurably on a parameter `l`, with
