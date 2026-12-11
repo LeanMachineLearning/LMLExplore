@@ -69,6 +69,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   large `n`, for every `ε > 0`.
 * `Real.tendsto_log_one_div_nhdsGT_zero`: `log (1 / x) → ∞` as `x → 0⁺`.
 * `Real.tendsto_log_natCast_add_one_div_natCast`: `log (n + 1) / n → 0` as `n → ∞`.
+* `Real.tendsto_log_natCast_mul_add_one_div_natCast`: `log (n (n + 1)) / n → 0` as `n → ∞`.
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
@@ -611,6 +612,17 @@ theorem tendsto_log_natCast_add_one_div_natCast :
   refine ((tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
     (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)).congr fun n ↦ ?_
   simp
+
+/-- `log (n (n + 1)) / n → 0` as `n → ∞`. -/
+theorem tendsto_log_natCast_mul_add_one_div_natCast :
+    Tendsto (fun n : ℕ ↦ log ((n : ℝ) * (n + 1)) / n) atTop (𝓝 0) := by
+  -- `log (n (n + 1)) / n = log n / n + log (n + 1) / n` for `n ≠ 0`
+  have h := ((tendsto_pow_log_div_mul_add_atTop 1 0 1 one_ne_zero).comp
+    tendsto_natCast_atTop_atTop).add tendsto_log_natCast_add_one_div_natCast
+  rw [add_zero] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  simp [log_mul (Nat.cast_ne_zero.2 hn) (Nat.cast_add_one_ne_zero n), add_div]
 
 /-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**
 (the counting step of the asymptotic sample complexity of the GLRT, [GK16, proof of Theorem 14]).

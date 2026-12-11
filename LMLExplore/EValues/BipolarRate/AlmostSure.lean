@@ -116,6 +116,10 @@ lemma coverWeight_nonneg (k : ℕ) : 0 ≤ coverWeight k := by
   unfold coverWeight
   positivity
 
+/-- The logarithm of the weight of a block of `k` observations is `-log (k (k + 1))`. -/
+lemma log_coverWeight (k : ℕ) : Real.log (coverWeight k) = -Real.log ((k : ℝ) * (k + 1)) := by
+  rw [coverWeight_def, one_div, Real.log_inv]
+
 /-- The weights of the blocks of lengths `1, …, n` add up to at most `1`. -/
 lemma sum_coverWeight_le_one (n : ℕ) :
     ∑ j ∈ Finset.range n, coverWeight (j + 1) ≤ 1 := by
@@ -161,34 +165,21 @@ lemma tsum_ofReal_coverWeight_le_one : ∑' k : ℕ, ENNReal.ofReal (coverWeight
 /-- The logarithm of the weight `coverWeight n = 1 / (n (n + 1))` is `o(n)`. -/
 lemma tendsto_log_coverWeight_div_atTop :
     Tendsto (fun n : ℕ ↦ Real.log (coverWeight n) / n) atTop (𝓝 0) := by
-  have h1 : Tendsto (fun n : ℕ ↦ Real.log n / n) atTop (𝓝 0) := by
-    refine ((Real.tendsto_pow_log_div_mul_add_atTop 1 0 1 one_ne_zero).comp
-      tendsto_natCast_atTop_atTop).congr fun n ↦ ?_
-    simp
-  have h := (h1.add Real.tendsto_log_natCast_add_one_div_natCast).neg
-  rw [add_zero, neg_zero] at h
-  refine h.congr' ?_
-  filter_upwards [eventually_ne_atTop 0] with n hn
-  rw [coverWeight_def, one_div, Real.log_inv, Real.log_mul (Nat.cast_ne_zero.2 hn) (by positivity)]
-  ring
+  have h := Real.tendsto_log_natCast_mul_add_one_div_natCast.neg
+  rw [neg_zero] at h
+  exact h.congr fun n ↦ by rw [log_coverWeight, neg_div]
 
 /-- The logarithm of the inverse weight of a block is at most `ε` times its length, for long
 blocks. -/
 private lemma exists_log_inv_coverWeight_le {ε : ℝ} (hε : 0 < ε) :
     ∃ k₀ : ℕ, 1 ≤ k₀ ∧ ∀ k : ℕ, k₀ ≤ k → Real.log ((k : ℝ) * (k + 1)) ≤ ε * k := by
-  obtain ⟨x₀, hx₀⟩ := eventually_atTop.1
-    (Real.isLittleO_log_id_atTop.bound (c := ε / 4) (by positivity))
-  obtain ⟨k₀, hk₀⟩ := exists_nat_ge (max x₀ 1)
-  refine ⟨k₀, by exact_mod_cast (le_max_right _ _).trans hk₀, fun k hk ↦ ?_⟩
-  have hk' : (k₀ : ℝ) ≤ k := by exact_mod_cast hk
-  have hk1 : (1 : ℝ) ≤ k := (le_max_right _ _).trans (hk₀.trans hk')
-  have hb := hx₀ ((k : ℝ) + 1) (by linarith [le_max_left x₀ 1])
-  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Real.log_nonneg (by linarith)), id,
-    abs_of_nonneg (by linarith)] at hb
-  calc Real.log ((k : ℝ) * (k + 1))
-  _ ≤ Real.log (((k : ℝ) + 1) ^ 2) := Real.log_le_log (by positivity) (by nlinarith)
-  _ = 2 * Real.log ((k : ℝ) + 1) := by rw [Real.log_pow]; push_cast; ring
-  _ ≤ ε * k := by nlinarith
+  -- eventually `log (k (k + 1)) / k < ε`
+  obtain ⟨k₀, hk₀⟩ := eventually_atTop.1
+    ((tendsto_order.1 Real.tendsto_log_natCast_mul_add_one_div_natCast).2 ε hε)
+  refine ⟨k₀ + 1, Nat.le_add_left 1 k₀, fun k hk ↦ ?_⟩
+  have h := hk₀ k (Nat.le_of_succ_le hk)
+  rw [div_lt_iff₀ (by exact_mod_cast Nat.zero_lt_of_lt hk)] at h
+  exact h.le
 
 variable {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
@@ -407,7 +398,7 @@ private lemma ofReal_exp_le_coverMixture {L ε : ℝ} (hεL : ε ≤ L) {k₀ K 
       have hR : 2⁻¹ * (coverWeight k * (Real.exp (k * L) * Real.exp B)) =
           Real.exp (-Real.log 2 + -Real.log ((k : ℝ) * (k + 1)) + k * L + B) := by
         have e2 : Real.exp (-Real.log ((k : ℝ) * (k + 1))) = coverWeight k := by
-          rw [Real.exp_neg, Real.exp_log (by positivity), coverWeight, one_div]
+          rw [← log_coverWeight, Real.exp_log (coverWeight_pos hk1)]
         rw [Real.exp_add, Real.exp_add, Real.exp_add, hexp2, e2]
         ring
       have hcast : ((N' + 1 : ℕ) : ℝ) = ((N' + 1 - k : ℕ) : ℝ) + k := by
