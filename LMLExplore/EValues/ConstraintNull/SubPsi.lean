@@ -11,7 +11,9 @@ public import Mathlib.Topology.ExtendFrom
 public import Mathlib.Topology.Instances.EReal.Lemmas
 import LMLExplore.Analysis.Convex.Deriv
 import LMLExplore.Analysis.Convex.Quasiconvex
-import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.Data.EReal.Basic
+import LMLExplore.Order.CompleteLatticeIntervals
+import LMLExplore.Topology.Order.OrderClosed
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic
 import Mathlib.MeasureTheory.Integral.Prod
@@ -112,57 +114,6 @@ theorem subPsiExp_def (l : EReal) (x : ℝ) :
         l :=
   (rfl)
 
-/-- A parameter of `EReal` between two parameters of a convex set `Λ` of the line is in `Λ`. -/
-private lemma mem_image_coe_of_le_of_le (hΛ : Convex ℝ Λ) {a b : ℝ} (ha : a ∈ Λ) (hb : b ∈ Λ)
-    {u : EReal} (hau : (a : EReal) ≤ u) (hub : u ≤ b) : u ∈ ((↑) '' Λ : Set EReal) := by
-  have hu_top : u ≠ ⊤ := ne_top_of_le_ne_top (EReal.coe_ne_top b) hub
-  have hu_bot : u ≠ ⊥ := ne_bot_of_le_ne_bot (EReal.coe_ne_bot a) hau
-  refine ⟨u.toReal, hΛ.ordConnected.out ha hb ⟨?_, ?_⟩, EReal.coe_toReal hu_top hu_bot⟩
-  · rwa [← EReal.coe_le_coe_iff, EReal.coe_toReal hu_top hu_bot]
-  · rwa [← EReal.coe_le_coe_iff, EReal.coe_toReal hu_top hu_bot]
-
-/-- The closure of a set `Λ ⊆ [0, ∞)` in `EReal` lies in `[0, sup Λ]`. -/
-private lemma mem_Icc_of_mem_closure (hΛ0 : Λ ⊆ Ici 0) {l : EReal}
-    (hl : l ∈ closure ((↑) '' Λ)) : l ∈ Icc 0 (sSup ((↑) '' Λ)) := by
-  have hsub : ((↑) '' Λ : Set EReal) ⊆ Icc 0 (sSup ((↑) '' Λ)) := by
-    rintro _ ⟨t, ht, rfl⟩
-    exact ⟨EReal.coe_nonneg.2 (hΛ0 ht), le_sSup ⟨t, ht, rfl⟩⟩
-  exact closure_minimal hsub isClosed_Icc hl
-
-/-- For a convex set `Λ ⊆ [0, ∞)` containing `0`, the only point of the closure of `Λ` in `EReal`
-that is not in `Λ` is the supremum of `Λ`. -/
-private lemma eq_sSup_of_mem_closure (hΛ : Convex ℝ Λ) (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) {l : EReal}
-    (hl : l ∈ closure ((↑) '' Λ)) (hlΛ : l ∉ ((↑) '' Λ : Set EReal)) :
-    l = sSup ((↑) '' Λ) := by
-  obtain ⟨hl0, hle⟩ := mem_Icc_of_mem_closure hΛ0 hl
-  refine hle.antisymm (not_lt.1 fun hlt ↦ hlΛ ?_)
-  obtain ⟨_, ⟨b, hb, rfl⟩, hlb⟩ := lt_sSup_iff.1 hlt
-  exact mem_image_coe_of_le_of_le hΛ h0 hb (by simpa using hl0) hlb.le
-
-/-- When the supremum of a set `Λ` containing `0` is not in `Λ`, it is positive. -/
-private lemma zero_lt_sSup (h0 : 0 ∈ Λ) (he : sSup ((↑) '' Λ) ∉ ((↑) '' Λ : Set EReal)) :
-    (0 : EReal) < sSup ((↑) '' Λ) := by
-  have h0Λ : (0 : EReal) ∈ ((↑) '' Λ : Set EReal) := ⟨0, h0, EReal.coe_zero⟩
-  exact lt_of_le_of_ne (le_sSup h0Λ) (ne_of_mem_of_not_mem h0Λ he)
-
-/-- The parameters of `EReal` between `0` and the supremum of a convex set `Λ` containing `0` are
-in `Λ`. -/
-private lemma Ioo_subset_image_coe (hΛ : Convex ℝ Λ) (h0 : 0 ∈ Λ) :
-    Ioo 0 (sSup ((↑) '' Λ)) ⊆ ((↑) '' Λ : Set EReal) := fun u hu ↦ by
-  obtain ⟨_, ⟨b, hb, rfl⟩, hub⟩ := lt_sSup_iff.1 hu.2
-  exact mem_image_coe_of_le_of_le hΛ h0 hb (by simpa using hu.1.le) hub.le
-
-/-- When the supremum of a convex set `Λ` containing `0` is not in `Λ`, the parameters of `Λ`
-approach it from the left only. -/
-private lemma nhdsWithin_image_coe_sSup (hΛ : Convex ℝ Λ) (h0 : 0 ∈ Λ)
-    (he : sSup ((↑) '' Λ) ∉ ((↑) '' Λ : Set EReal)) :
-    𝓝[(↑) '' Λ] sSup ((↑) '' Λ : Set EReal) = 𝓝[<] sSup ((↑) '' Λ : Set EReal) := by
-  have hsup : ((↑) '' Λ : Set EReal) ⊆ Iio (sSup ((↑) '' Λ)) := fun u hu ↦
-    lt_of_le_of_ne (le_sSup hu) (ne_of_mem_of_not_mem hu he)
-  refine le_antisymm (nhdsWithin_mono _ hsup) ?_
-  rw [← nhdsWithin_Ioo_eq_nhdsLT (zero_lt_sSup h0 he)]
-  exact nhdsWithin_mono _ (Ioo_subset_image_coe hΛ h0)
-
 /-- At a parameter of `Λ`, the exponentials at the parameters of `Λ` tend to the exponential at that
 parameter. -/
 private lemma tendsto_ofReal_exp_coe (hψc : ContinuousOn ψ Λ) (x : ℝ) {t : ℝ} (ht : t ∈ Λ) :
@@ -182,10 +133,12 @@ private lemma exists_tendsto_ofReal_exp_sSup (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 
       (𝓝[(↑) '' Λ] sSup ((↑) '' Λ : Set EReal)) (𝓝 y) := by
   set e := sSup ((↑) '' Λ : Set EReal)
   set F : EReal → ℝ≥0∞ := fun s ↦ ENNReal.ofReal (Real.exp (s.toReal * x - ψ s.toReal))
-  rw [nhdsWithin_image_coe_sSup hψ.1 h0 he]
-  have h0e : (0 : EReal) < e := zero_lt_sSup h0 he
+  have hS := EReal.ordConnected_image_coe hψ.1.ordConnected
+  rw [hS.nhdsWithin_sSup_eq_nhdsLT he]
+  have h0S : (0 : EReal) ∈ ((↑) '' Λ : Set EReal) := ⟨0, h0, EReal.coe_zero⟩
+  have h0e : (0 : EReal) < e := (le_sSup h0S).lt_of_ne (ne_of_mem_of_not_mem h0S he)
   have hmem : ∀ u ∈ Ioo (0 : EReal) e, u.toReal ∈ Λ ∧ (u.toReal : EReal) = u := fun u hu ↦ by
-    obtain ⟨t, ht, rfl⟩ := Ioo_subset_image_coe hψ.1 h0 hu
+    obtain ⟨t, ht, rfl⟩ := hS.Ico_sSup_subset h0S (Ioo_subset_Ico_self hu)
     simpa using ht
   -- the monotonicity of `F` near `e` follows from that of `t ↦ t x - ψ t`
   have hF : ∀ {a b : EReal}, a.toReal * x - ψ a.toReal ≤ b.toReal * x - ψ b.toReal →
@@ -200,7 +153,7 @@ private lemma exists_tendsto_ofReal_exp_sSup (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 
     rw [← EReal.coe_le_coe_iff, (hmem u hu).2, (hmem v hv).2]
     exact huv
   · have hbΛ : (b : EReal) ∈ ((↑) '' Λ : Set EReal) := ⟨b, hb, rfl⟩
-    have hbe : (b : EReal) < e := lt_of_le_of_ne (le_sSup hbΛ) (ne_of_mem_of_not_mem hbΛ he)
+    have hbe : (b : EReal) < e := (le_sSup hbΛ).lt_of_ne (ne_of_mem_of_not_mem hbΛ he)
     have hb0 : (0 : EReal) ≤ b := EReal.coe_nonneg.2 (hΛ0 hb)
     have hmem' : ∀ u ∈ Ioo (b : EReal) e, u ∈ Ioo (0 : EReal) e ∧ b ≤ u.toReal := fun u hu ↦ by
       have hu0 : u ∈ Ioo (0 : EReal) e := ⟨hb0.trans_lt hu.1, hu.2⟩
@@ -225,7 +178,8 @@ private lemma exists_tendsto_ofReal_exp (hψ : ConvexOn ℝ Λ ψ) (hψc : Conti
   by_cases hlΛ : l ∈ ((↑) '' Λ : Set EReal)
   · obtain ⟨t, ht, rfl⟩ := hlΛ
     exact ⟨_, tendsto_ofReal_exp_coe hψc x ht⟩
-  · obtain rfl := eq_sSup_of_mem_closure hψ.1 h0 hΛ0 hl hlΛ
+  · obtain rfl := (EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
+      (by simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩) hl hlΛ
     exact exists_tendsto_ofReal_exp_sSup hψ h0 hΛ0 hlΛ x
 
 /-- At a parameter `t ∈ Λ`, for `ψ` continuous on `Λ`, `subPsiExp ψ Λ t x` is the exponential
@@ -617,38 +571,21 @@ private lemma exists_mem_finSuppConstraintLaws_pos (hΛ0 : Λ ⊆ Ici 0) (hψnn 
 
 /-! ### The normalized generators -/
 
-/-- The right derivative of `ψ` at `0`: the slopes `ψ t / t` tend to some `d ≥ 0` as `t → 0⁺`. -/
-private lemma exists_tendsto_div (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 ∈ Λ) (hψ0 : ψ 0 = 0)
-    (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c : ℝ} (hc : c ∈ Λ) (hc0 : 0 < c) :
-    ∃ d, 0 ≤ d ∧ Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d) := by
-  have hsub : Ico 0 c ⊆ Λ := fun t ht ↦ hψ.1.ordConnected.out h0 hc (Ico_subset_Icc_self ht)
-  have hslope : ∀ t, slope ψ 0 t = ψ t / t := fun t ↦ by
-    rw [slope_def_field, hψ0, sub_zero, sub_zero]
-  have hbdd : BddBelow (slope ψ 0 '' Ioo 0 c) := ⟨0, by
-    rintro _ ⟨t, ht, rfl⟩
-    rw [hslope]
-    exact div_nonneg (hψnn t (hsub (Ioo_subset_Ico_self ht))) ht.1.le⟩
-  have h := (hasDerivWithinAt_iff_tendsto_slope' (lt_irrefl 0)).1
-    (hψ.hasDerivWithinAt_sInf_slope_of_bddBelow hc0 hsub hbdd)
-  have hfun : slope ψ 0 = fun t ↦ ψ t / t := funext hslope
-  rw [hfun] at h
-  refine ⟨_, ge_of_tendsto h ?_, h⟩
-  filter_upwards [Ioo_mem_nhdsGT hc0] with t ht
-  exact div_nonneg (hψnn t (hsub (Ioo_subset_Ico_self ht))) ht.1.le
-
-/-- The normalized generators near `0`: if `ψ t / t → d`, then
-`(exp (t x - ψ t) - 1) / (1 - exp (-t - ψ t)) → (x - d) / (1 + d)` as `t → 0⁺`. -/
-private lemma tendsto_normalized_zero {d : ℝ} (hd : Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d))
-    (hd1 : 1 + d ≠ 0) (x : ℝ) :
+/-- The normalized generators near `0`: if `ψ 0 = 0` and `ψ` has the right derivative `d` at `0`,
+then `(exp (t x - ψ t) - 1) / (1 - exp (-t - ψ t)) → (x - d) / (1 + d)` as `t → 0⁺`. -/
+private lemma tendsto_normalized_zero (hψ0 : ψ 0 = 0) {d : ℝ}
+    (hd : HasDerivWithinAt ψ d (Ioi 0) 0) (hd1 : 1 + d ≠ 0) (x : ℝ) :
     Tendsto (fun t ↦ (Real.exp (t * x - ψ t) - 1) / (1 - Real.exp (t * (-1) - ψ t))) (𝓝[>] 0)
       (𝓝 ((x - d) / (1 + d))) := by
-  have hl : 𝓝[>] (0 : ℝ) ≤ 𝓝[≠] 0 := nhdsWithin_mono _ fun t ht ↦ ne_of_gt ht
   have hne : ∀ᶠ t in 𝓝[>] (0 : ℝ), t ≠ 0 := eventually_nhdsWithin_of_forall fun t ht ↦ ne_of_gt ht
+  -- the slopes at `0` of `t ↦ exp (t y - ψ t)` tend to its right derivative `y - d`
   have hexp (y : ℝ) : Tendsto (fun t ↦ (Real.exp (t * y - ψ t) - 1) / t) (𝓝[>] 0)
       (𝓝 (y - d)) := by
-    refine Real.tendsto_exp_sub_one_div_of_tendsto_div hl ((tendsto_const_nhds.sub hd).congr' ?_)
-    filter_upwards [hne] with t ht
-    field_simp
+    have h := (((hasDerivWithinAt_id (0 : ℝ) (Ioi 0)).mul_const y).sub hd).exp
+    rw [hasDerivWithinAt_iff_tendsto_slope' (lt_irrefl 0)] at h
+    simp only [Pi.sub_apply, id_eq, zero_mul, hψ0, sub_zero, Real.exp_zero, one_mul] at h
+    refine h.congr fun t ↦ ?_
+    simp [slope_def_field, hψ0]
   have h := (hexp x).div (hexp (-1)).neg (by rw [neg_sub, sub_neg_eq_add, add_comm]; exact hd1)
   rw [neg_sub, sub_neg_eq_add, add_comm d] at h
   refine h.congr' ?_
@@ -679,7 +616,8 @@ private lemma exists_pos_le_of_mem_closure (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 �
   by_cases hlΛ : l ∈ ((↑) '' Λ : Set EReal)
   · obtain ⟨b, hb, rfl⟩ := hlΛ
     exact ⟨b, hb, lt_of_le_of_ne (hΛ0 hb) (fun h ↦ hl0 (by rw [← h, EReal.coe_zero])), le_rfl⟩
-  · rw [eq_sSup_of_mem_closure hψ.1 h0 hΛ0 hl hlΛ]
+  · rw [(EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
+      (by simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩) hl hlΛ]
     exact ⟨c, hc, hc0, le_sSup ⟨c, hc, rfl⟩⟩
 
 /-- At a nonzero parameter of the closure, `exp (-l - ψ l) < 1`. -/
@@ -722,7 +660,7 @@ private lemma toReal_subPsiExp_le_one (hψ : ConvexOn ℝ Λ ψ) (hψc : Continu
 of the sample space. -/
 private lemma continuousOn_normExp (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ) (h0 : 0 ∈ Λ)
     (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c : ℝ} (hc : c ∈ Λ) (hc0 : 0 < c) {d : ℝ}
-    (hd0 : 0 ≤ d) (hd : Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d)) {x : ℝ}
+    (hd0 : 0 ≤ d) (hψ0 : ψ 0 = 0) (hd : HasDerivWithinAt ψ d (Ioi 0) 0) {x : ℝ}
     (hx : x ∈ sampleSpace ψ Λ) :
     ContinuousOn (fun l ↦ normExp ψ Λ d l x) (closure ((↑) '' Λ)) := by
   intro l hl
@@ -733,12 +671,14 @@ private lemma continuousOn_normExp (hψ : ConvexOn ℝ Λ ψ) (hψc : Continuous
     have hle : 𝓝[closure ((↑) '' Λ) \ {0}] (0 : EReal) ≤ map (↑) (𝓝[>] (0 : ℝ)) := by
       rw [EReal.isEmbedding_coe.map_nhdsWithin_eq, EReal.image_coe_Ioi, EReal.coe_zero,
         nhdsWithin_Ioo_eq_nhdsGT EReal.zero_lt_top]
-      exact nhdsWithin_mono _ fun l hl ↦
-        lt_of_le_of_ne (mem_Icc_of_mem_closure hΛ0 hl.1).1 (Ne.symm hl.2)
+      have hS0 : IsLeast ((↑) '' Λ : Set EReal) 0 := by
+        simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩
+      exact nhdsWithin_mono _ fun l hl ↦ (closure_minimal (fun _ hx ↦ mem_Ici.2 (hS0.2 hx))
+        isClosed_Ici hl.1).lt_of_ne' hl.2
     refine Tendsto.mono_left ?_ hle
     rw [tendsto_map'_iff]
     simp only [Function.comp_def, normExp_zero]
-    refine (tendsto_normalized_zero hd (by linarith) x).congr' ?_
+    refine (tendsto_normalized_zero hψ0 hd (by linarith) x).congr' ?_
     filter_upwards [Ioo_mem_nhdsGT hc0] with t ht
     have htΛ : t ∈ Λ := hψ.1.ordConnected.out h0 hc (Ioo_subset_Icc_self ht)
     simp only [normExp_of_ne_zero d (by exact_mod_cast ht.1.ne' : (t : EReal) ≠ 0),
@@ -766,10 +706,10 @@ private lemma continuousOn_normExp (hψ : ConvexOn ℝ Λ ψ) (hψc : Continuous
 every point of the sample space. -/
 private lemma continuous_normExp (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ) (h0 : 0 ∈ Λ)
     (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c : ℝ} (hc : c ∈ Λ) (hc0 : 0 < c) {d : ℝ}
-    (hd0 : 0 ≤ d) (hd : Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d)) {x : ℝ}
+    (hd0 : 0 ≤ d) (hψ0 : ψ 0 = 0) (hd : HasDerivWithinAt ψ d (Ioi 0) 0) {x : ℝ}
     (hx : x ∈ sampleSpace ψ Λ) :
     Continuous fun l : closure ((↑) '' Λ : Set EReal) ↦ normExp ψ Λ d l x :=
-  (continuousOn_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd hx).comp_continuous
+  (continuousOn_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd hx).comp_continuous
     continuous_subtypeVal fun l ↦ l.property
 
 /-- Every constraint `exp (t x - ψ t) - 1` is a nonnegative multiple of a normalized generator. -/
@@ -825,7 +765,7 @@ generators at the points `-n` have integrals at least `-1` gives no mass to `0`,
 `∫ 1 / (1 - exp (-l - ψ l)) ∂ν(l) ≤ 1`. -/
 private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ)
     (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c : ℝ} (hc : c ∈ Λ) (hc0 : 0 < c)
-    {d : ℝ} (hd0 : 0 ≤ d) (hd : Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d))
+    {d : ℝ} (hd0 : 0 ≤ d) (hψ0 : ψ 0 = 0) (hd : HasDerivWithinAt ψ d (Ioi 0) 0)
     {ν : Measure (closure ((↑) '' Λ : Set EReal))} [IsFiniteMeasure ν]
     (hν : ∀ n : ℕ, -1 ≤ ∫ l, normExp ψ Λ d l (-n) ∂ν) :
     ν {l | (l : EReal) = 0} = 0 ∧
@@ -834,7 +774,7 @@ private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (h
     isCompact_iff_compactSpace.1 isClosed_closure.isCompact
   have hX (n : ℕ) : (-(n : ℝ)) ∈ sampleSpace ψ Λ :=
     mem_sampleSpace_of_nonpos hΛ0 hψnn (by simp)
-  have hcont (n : ℕ) := continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd (hX n)
+  have hcont (n : ℕ) := continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd (hX n)
   -- the normalized generators are nonpositive at the points `-n`
   have hneg (n : ℕ) (l : closure ((↑) '' Λ : Set EReal)) : normExp ψ Λ d l (-n) ≤ 0 := by
     by_cases hl0 : (l : EReal) = 0
@@ -887,7 +827,7 @@ private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (h
 `∫ exp (l x - ψ l) / w l ∂ν(l) + (1 - ∫ 1 / w ∂ν)`. -/
 private lemma ofReal_one_add_integral_normExp_le (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ)
     (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c : ℝ} (hc : c ∈ Λ) (hc0 : 0 < c)
-    {d : ℝ} (hd0 : 0 ≤ d) (hd : Tendsto (fun t ↦ ψ t / t) (𝓝[>] 0) (𝓝 d))
+    {d : ℝ} (hd0 : 0 ≤ d) (hψ0 : ψ 0 = 0) (hd : HasDerivWithinAt ψ d (Ioi 0) 0)
     {ν : Measure (closure ((↑) '' Λ : Set EReal))} [IsFiniteMeasure ν]
     (hν0 : ν {l | (l : EReal) = 0} = 0)
     (hνw : ∫⁻ l, ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)) ∂ν ≤ 1) {x : ℝ}
@@ -906,7 +846,7 @@ private lemma ofReal_one_add_integral_normExp_le (hψ : ConvexOn ℝ Λ ψ) (hψ
     rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ hW0)]
     exact hνw.trans_lt ENNReal.one_lt_top
   have hSint : Integrable (fun l : closure ((↑) '' Λ : Set EReal) ↦ normExp ψ Λ d l x) ν :=
-    integrableOn_univ.1 ((continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd hx).continuousOn
+    integrableOn_univ.1 ((continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd hx).continuousOn
       |>.integrableOn_compact isCompact_univ)
   -- off `0`, the normalized generator is `(exp (l x - ψ l) - 1) / w l`
   have hae : ∀ᵐ (l : closure ((↑) '' Λ : Set EReal)) ∂ν,
@@ -966,7 +906,10 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
       simp [ht0, hψ0]
     simpa [lintegral_dirac] using hf _ hmem ⟨{x}, by simp⟩
   -- Step 1: the right derivative `d` of `ψ` at `0`
-  obtain ⟨d, hd0, hd⟩ := exists_tendsto_div hψ h0 hψ0 hψnn hc hc0
+  have hsub : Ico 0 c ⊆ Λ := fun t ht ↦ hψ.1.ordConnected.out h0 hc (Ico_subset_Icc_self ht)
+  obtain ⟨d, hd0, hd⟩ := hψ.exists_nonneg_hasDerivWithinAt_Ioi hc0 hsub fun t ht ↦ by
+    rw [hψ0]
+    exact hψnn t (hsub (Ioo_subset_Ico_self ht))
   -- Step 2: domination by `1 + ∫ normExp d l x ∂ν(l)` [EVR26, Note 56, Theorem 4 (i)]
   have : CompactSpace (closure ((↑) '' Λ : Set EReal)) :=
     isCompact_iff_compactSpace.1 isClosed_closure.isCompact
@@ -975,7 +918,7 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
     (G := generators ψ Λ) (T := closure ((↑) '' Λ : Set EReal))
     (s := fun l x ↦ normExp ψ Λ d l x)
     (fun x ↦ exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn one_pos x)
-    (fun x ↦ continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd x.property)
+    (fun x ↦ continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd x.property)
     (exists_smul_normExp hψ hψc h0 hΛ0 hψ0 hψnn hc hc0 d)
     (p := Finsupp.single ⟨-1, hm1⟩ 1)
     (fun x ↦ by rw [Finsupp.single_apply]; split_ifs <;> norm_num)
@@ -985,7 +928,7 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
         normExp_neg_one hψ hψc h0 hΛ0 hψnn hc hc0 hd0 l.property])
     (mem_finitaryBets_generators hf)
   -- Step 3: `ν` has no mass at `0`, and its normalized mass is at most `1`
-  obtain ⟨hν0, hνw⟩ := measure_eq_zero_and_lintegral_le_one hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd
+  obtain ⟨hν0, hνw⟩ := measure_eq_zero_and_lintegral_le_one hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd
     (ν := ν) fun n ↦ hνlow ⟨-n, mem_sampleSpace_of_nonpos hΛ0 hψnn (by simp)⟩
   -- Step 4: the mixing measure `ν / w` completed by a mass at `0`
   set I := ∫⁻ l, ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal)) ∂ν
@@ -1000,8 +943,8 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
   · rw [Measure.map_apply measurable_subtypeVal hC.compl]
     simp
   rw [(MeasurableEmbedding.subtypeVal hC).lintegral_map]
-  refine (hνf ⟨x, hx⟩).trans ((ofReal_one_add_integral_normExp_le hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hd
-    hν0 hνw hx).trans (le_of_eq ?_))
+  refine (hνf ⟨x, hx⟩).trans ((ofReal_one_add_integral_normExp_le hψ hψc h0 hΛ0 hψnn hc hc0 hd0
+    hψ0 hd hν0 hνw hx).trans (le_of_eq ?_))
   simp only [πT, I, lintegral_add_measure, lintegral_withDensity_eq_lintegral_mul _
     (measurable_weight hψ hψc h0 hΛ0).ennreal_ofReal
     (continuous_subPsiExp_subtype hψ hψc h0 hΛ0 x).measurable, lintegral_smul_measure,

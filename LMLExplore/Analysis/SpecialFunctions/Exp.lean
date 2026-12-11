@@ -108,8 +108,6 @@ the form in which products of exponential bets and of likelihood ratios are writ
   independent uniform signs is `cosh ^ n`.
 * `Real.tendsto_mul_sub_sq_div_two_atTop`: the exponent `t x - t ^ 2 / 2` of a sub-Gaussian
   exponential tends to `-∞` as `t → ∞`.
-* `Real.tendsto_exp_sub_one_div_of_tendsto_div`: if `a t / t → L` as `t → 0`, then
-  `(exp (a t) - 1) / t → L`.
 * `ENNReal.ofReal_exp_sum`: `ofReal (exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ofReal (exp (f i))`.
 
 ## References
@@ -475,39 +473,6 @@ theorem tendsto_mul_sub_sq_div_two_atTop (x : ℝ) :
   refine tendsto_atBot_mono' _ ?_ (tendsto_neg_atTop_atBot (G := ℝ))
   filter_upwards [eventually_ge_atTop (2 * (|x| + 1))] with t ht
   nlinarith [abs_nonneg x, le_abs_self x]
-
-open scoped Topology in
-/-- If `a t / t` tends to `L` as `t` tends to `0` along nonzero points, so does
-`(exp (a t) - 1) / t`. -/
-theorem tendsto_exp_sub_one_div_of_tendsto_div {l : Filter ℝ} (hl : l ≤ 𝓝[≠] 0) {a : ℝ → ℝ}
-    {L : ℝ} (ha : Tendsto (fun t ↦ a t / t) l (𝓝 L)) :
-    Tendsto (fun t ↦ (exp (a t) - 1) / t) l (𝓝 L) := by
-  have hne : ∀ᶠ t in l, t ≠ 0 := hl self_mem_nhdsWithin
-  have ht : Tendsto id l (𝓝 0) := hl.trans nhdsWithin_le_nhds
-  -- `a t = t * (a t / t)` tends to `0`
-  have ha0 : Tendsto a l (𝓝 0) := by
-    have := ht.mul ha
-    rw [zero_mul] at this
-    refine this.congr' ?_
-    filter_upwards [hne] with t ht
-    simp [mul_div_cancel₀ _ ht]
-  -- the second-order remainder, divided by `t`, is at most `|a t| * |a t / t|`
-  have hrem : Tendsto (fun t ↦ (exp (a t) - 1 - a t) / t) l (𝓝 0) := by
-    have hbound : Tendsto (fun t ↦ |a t| * |a t / t|) l (𝓝 0) := by
-      have := (continuous_abs.tendsto 0 |>.comp ha0).mul (continuous_abs.tendsto L |>.comp ha)
-      simpa using this
-    refine squeeze_zero_norm' ?_ hbound
-    filter_upwards [hne, ha0.eventually (Metric.closedBall_mem_nhds 0 one_pos)] with t ht hat
-    rw [dist_zero_right, Real.norm_eq_abs] at hat
-    rw [norm_div, Real.norm_eq_abs, abs_div, div_eq_mul_inv]
-    calc |exp (a t) - 1 - a t| * |t|⁻¹ ≤ a t ^ 2 * |t|⁻¹ :=
-          mul_le_mul_of_nonneg_right (abs_exp_sub_one_sub_id_le hat) (by positivity)
-      _ = |a t| * (|a t| / |t|) := by rw [← sq_abs]; ring
-  have h := ha.add hrem
-  rw [add_zero] at h
-  refine h.congr' ?_
-  filter_upwards [hne] with t ht
-  ring
 
 end Real
 

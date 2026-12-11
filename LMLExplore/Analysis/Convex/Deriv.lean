@@ -14,7 +14,8 @@ public import Mathlib.Analysis.Convex.Deriv
 A convex function on `ℝ` has, at each point of its domain from which its slopes to the right are
 bounded below, a right derivative: the infimum of these slopes. Mathlib proves this at interior
 points (`ConvexOn.hasDerivWithinAt_sInf_slope_of_mem_interior`); this file proves it at a left
-endpoint of the domain. Along a segment `[a, b]` of the domain of a convex function `F` on a real
+endpoint of the domain, where the right derivative is nonnegative when the function is at least its
+value at the endpoint. Along a segment `[a, b]` of the domain of a convex function `F` on a real
 vector space, `t ↦ F (a + t • (b - a))` is convex on `[0, 1]`, so that `F` has a one-sided
 directional derivative at `a` towards `b` as soon as its increments from `a` are bounded below by a
 multiple of the step.
@@ -23,6 +24,8 @@ multiple of the step.
 
 * `ConvexOn.hasDerivWithinAt_sInf_slope_of_bddBelow`: a convex function on `[x, b)` whose slopes
   at `x` are bounded below has the right derivative at `x` given by the infimum of the slopes.
+* `ConvexOn.exists_nonneg_hasDerivWithinAt_Ioi`: a convex function on `[x, b)` that is at least
+  `f x` on `(x, b)` has a nonnegative right derivative at `x`.
 * `ConvexOn.comp_lineMap_Icc`: a convex function along a segment of its domain is convex in the
   parameter `t ∈ [0, 1]`.
 * `ConvexOn.exists_le_hasLineDerivWithinAt_segment`: a convex function whose increments from `a`
@@ -47,6 +50,18 @@ theorem ConvexOn.hasDerivWithinAt_sInf_slope_of_bddBelow {S : Set ℝ} {f : ℝ 
   have h : Ioo x b ⊆ {y | y ∈ S ∧ x < y} := fun z hz ↦ ⟨hS ⟨hz.1.le, hz.2⟩, hz.1⟩
   exact ((hf.monotoneOn_slope_gt (hS ⟨le_rfl, hxb⟩)).mono h).tendsto_nhdsWithin_Ioo_right
     (nonempty_Ioo.2 hxb) hbdd
+
+/-- A function convex on a set containing `[x, b)`, with `x < b`, that is at least `f x` on
+`(x, b)`, has a nonnegative right derivative at `x`. -/
+theorem ConvexOn.exists_nonneg_hasDerivWithinAt_Ioi {S : Set ℝ} {f : ℝ → ℝ} {x b : ℝ}
+    (hf : ConvexOn ℝ S f) (hxb : x < b) (hS : Ico x b ⊆ S) (hfx : ∀ y ∈ Ioo x b, f x ≤ f y) :
+    ∃ d, 0 ≤ d ∧ HasDerivWithinAt f d (Ioi x) x := by
+  have h0 : 0 ∈ lowerBounds (slope f x '' Ioo x b) := by
+    rintro _ ⟨y, hy, rfl⟩
+    rw [slope_def_field]
+    exact div_nonneg (sub_nonneg.2 (hfx y hy)) (sub_nonneg.2 hy.1.le)
+  exact ⟨_, le_csInf ((nonempty_Ioo.2 hxb).image _) h0,
+    hf.hasDerivWithinAt_sInf_slope_of_bddBelow hxb hS ⟨0, h0⟩⟩
 
 variable {E : Type*} [AddCommGroup E] [Module ℝ E] {K : Set E} {F : E → ℝ} {a b : E}
 
