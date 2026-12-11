@@ -94,12 +94,10 @@ theorem isEProcess_rnDeriv_trim_div (hS : ∀ P ∈ S, IsProbabilityMeasure P)
   have : IsFiniteMeasure Q := ⟨hQ.trans_lt ENNReal.one_lt_top⟩
   have hE : Adapted ℱ fun n ω ↦ (Q.trim (ℱ.le n)).rnDeriv (μ.trim (ℱ.le n)) ω / ℓ n ω :=
     fun n ↦ (Measure.measurable_rnDeriv _ _).div (hℓ n)
-  refine isEProcess_iff_forall_singleton.2 ⟨hE, fun P hP ↦ ?_⟩
+  refine .of_forall_exists_isTestSupermartingale hE fun P hP ↦ ?_
   have := hS P hP
   -- under `P`, the ratio is dominated by the likelihood ratio process of `Q` against `P`
-  refine (isTestSupermartingale_rnDeriv_trim (P := P) (ℱ := ℱ) hQ).isEProcess.mono_ae hE ?_
-  intro n
-  rw [quasiSure_singleton]
+  refine ⟨_, isTestSupermartingale_rnDeriv_trim (P := P) (ℱ := ℱ) hQ, fun n ↦ ?_⟩
   refine ae_le_of_ae_le_trim (hm := ℱ.le n) (Measure.rnDeriv_div_ae_le_rnDeriv (hSμ P hP n) ?_)
   -- the envelope holds almost surely for `μ` on `ℱ n`
   exact (StronglyMeasurable.ae_le_trim_iff (ℱ.le n)

@@ -360,19 +360,19 @@ theorem isAdmissibleEProcess_singleton_iff [IsProbabilityMeasure P] :
   rw [← lintegral_congr_ae (by simpa only [quasiSure_singleton] using h_eq 0), hM_one]
 
 /-- **An admissible e-process is the largest process below the test supermartingales that
-dominate it.** For a null of probability measures, let `E` be an admissible e-process and, for
-every member `P`, let `M P` be a test supermartingale for `P` that dominates `E` `P`-almost
-surely. Then every adapted process that `M P` dominates `P`-almost surely, for every member `P`,
-is quasi-surely at most `E` at every time. -/
-theorem IsAdmissibleEProcess.eventuallyLE_of_forall_ae_le (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hE : IsAdmissibleEProcess E ℱ S) {M : Measure Ω → ℕ → Ω → ℝ≥0∞}
-    (hM : ∀ P ∈ S, IsTestSupermartingale (M P) ℱ {P}) (hEM : ∀ P ∈ S, ∀ n, E n ≤ᵐ[P] M P n)
-    (hF : Adapted ℱ F) (hFM : ∀ P ∈ S, ∀ n, F n ≤ᵐ[P] M P n) (n : ℕ) :
+dominate it.** Let `E` be an admissible e-process and, for every member `P` of the null, let `M P`
+be a test supermartingale for `P` that dominates `E` `P`-almost surely. Then every adapted process
+that `M P` dominates `P`-almost surely, for every member `P`, is quasi-surely at most `E` at every
+time. -/
+theorem IsAdmissibleEProcess.eventuallyLE_of_forall_ae_le (hE : IsAdmissibleEProcess E ℱ S)
+    {M : Measure Ω → ℕ → Ω → ℝ≥0∞} (hM : ∀ P ∈ S, IsTestSupermartingale (M P) ℱ {P})
+    (hEM : ∀ P ∈ S, ∀ n, E n ≤ᵐ[P] M P n) (hF : Adapted ℱ F)
+    (hFM : ∀ P ∈ S, ∀ n, F n ≤ᵐ[P] M P n) (n : ℕ) :
     F n ≤ᶠ[quasiSure S] E n := by
   -- the maximum of `E` and `F` is an e-process that dominates `E`
   have hG : IsEProcess (fun n ω ↦ max (E n ω) (F n ω)) ℱ S := by
-    refine (isEProcess_iff_forall_exists_isTestSupermartingale hS
-      fun n ↦ (hE.mem.adapted n).max (hF n)).2 fun P hP ↦ ⟨M P, hM P hP, fun n ↦ ?_⟩
+    refine .of_forall_exists_isTestSupermartingale (fun n ↦ (hE.mem.adapted n).max (hF n))
+      fun P hP ↦ ⟨M P, hM P hP, fun n ↦ ?_⟩
     filter_upwards [hEM P hP n, hFM P hP n] with ω h₁ h₂ using max_le h₁ h₂
   filter_upwards [(isAdmissibleEProcess_iff.1 hE).2 _ hG
     (fun n ↦ .of_forall fun ω ↦ le_max_left _ _) n] with ω hω
@@ -397,7 +397,7 @@ theorem IsAdmissibleEProcess.exists_isTestMartingale (hS : ∀ P ∈ S, IsProbab
       exact ⟨M, fun _ ↦ hM⟩
     · exact ⟨0, fun h ↦ absurd h hP⟩
   choose M hM using h
-  exact ⟨M, hM, fun F hF hFM ↦ hE.eventuallyLE_of_forall_ae_le hS
+  exact ⟨M, hM, fun F hF hFM ↦ hE.eventuallyLE_of_forall_ae_le
     (fun P hP ↦ (hM P hP).1.isTestSupermartingale) (fun P hP ↦ (hM P hP).2.2) hF hFM⟩
 
 /-! ### Every e-process is below an admissible one -/

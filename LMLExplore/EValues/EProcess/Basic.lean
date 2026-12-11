@@ -32,13 +32,14 @@ almost surely equal or almost surely smaller, and convex combinations.
 
 The converse holds one member of the null at a time [RRLK, Lemma 6]: an adapted process is an
 e-process exactly when, under every member `P` of the null, it is `P`-almost surely dominated by a
-test supermartingale for `P`, or equivalently by a test martingale for `P`. The test
-supermartingale is the Snell envelope of the process under `P`
-(`ProbabilityTheory.snellEnvelope`), and the test martingale is its martingale part
-(`ProbabilityTheory.IsTestSupermartingale.exists_isTestMartingale_ge`). For a null of probability
-measures, validity at the bounded stopping times is then equivalent to validity at every stopping
-time with the `limsup` of the process where the stopping time is infinite: the definition does not
-depend on the convention at infinity.
+test supermartingale for `P`, or equivalently by a test martingale for `P`. That such a domination
+gives an e-process holds for every null, by the same optional stopping; the other direction is for
+a null of probability measures. The test supermartingale is then the Snell envelope of the process
+under `P` (`ProbabilityTheory.snellEnvelope`), and the test martingale is its martingale part
+(`ProbabilityTheory.IsTestSupermartingale.exists_isTestMartingale_ge`). For such a null, validity
+at the bounded stopping times is also equivalent to validity at every stopping time with the
+`limsup` of the process where the stopping time is infinite: the definition does not depend on the
+convention at infinity.
 Ville's inequality for e-processes, under every member of the null, is the time-uniform validity of
 the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`, in
 `LMLExplore.EValues.EProcess.SequentialTest`).
@@ -85,6 +86,9 @@ the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
   with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
   null of measures of mass at most `1`, a process `E` with `E 0 = 1` is an e-process for `𝒢`
   exactly when its shift `fun n ↦ E (n + 1)` is one for `ℱ`.
+* `ProbabilityTheory.IsEProcess.of_forall_exists_isTestSupermartingale`: for every null, an
+  adapted process that is dominated by a test supermartingale under each member of the null is an
+  e-process.
 * `ProbabilityTheory.isEProcess_tfae`: the characterization of e-processes [RRLK, Lemma 6].
 * `ProbabilityTheory.isEProcess_iff_forall_exists_isTestSupermartingale`,
   `ProbabilityTheory.isEProcess_iff_forall_exists_isTestMartingale`: for a null of probability
@@ -340,6 +344,16 @@ theorem isEProcess_shift_iff (h₀ : 𝒢 0 = ⊥) (h : ∀ n, 𝒢 (n + 1) = �
 end Shift
 
 /-! ### The characterization of e-processes -/
+
+/-- **Domination by test supermartingales gives an e-process**, for every null. An adapted process
+that, under every member `P` of the null, is `P`-almost surely dominated by a test supermartingale
+for `P` is an e-process. The test supermartingale may depend on `P`. -/
+theorem IsEProcess.of_forall_exists_isTestSupermartingale (hE : Adapted ℱ E)
+    (h : ∀ P ∈ S, ∃ M, IsTestSupermartingale M ℱ {P} ∧ ∀ n, E n ≤ᵐ[P] M n) :
+    IsEProcess E ℱ S :=
+  isEProcess_iff_forall_singleton.2 ⟨hE, fun P hP ↦
+    have ⟨_, hM, hEM⟩ := h P hP
+    hM.isEProcess.mono_ae hE fun n ↦ by simpa only [quasiSure_singleton] using hEM n⟩
 
 /-- Under a probability measure `P`, an adapted process with expectation at most `1` at every
 bounded stopping time is `P`-almost surely dominated by a test supermartingale for `P`, its Snell
