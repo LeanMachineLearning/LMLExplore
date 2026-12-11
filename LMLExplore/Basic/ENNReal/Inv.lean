@@ -28,6 +28,7 @@ public import Mathlib.Basic.ENNReal.Inv
   when `a / c ≤ b`, and, for `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b` and `b ≤ a / c`
   exactly when `c ≤ a / b`, with no condition on `b` and `c`: the analogues in `ℝ≥0∞` of
   `div_le_comm₀`, `div_le_div_iff_of_pos_left` and `le_div_comm₀`.
+* `ENNReal.le_mul_inv_iff_le_div`: for `a ∉ {0, ∞}`, `b ≤ a * c⁻¹` exactly when `c ≤ a / b`.
 * `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
   intervals `Ici (u n)` for an antitone sequence `u`.
 -/
@@ -159,6 +160,11 @@ lemma div_le_div_iff_left {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞
 lemma le_div_comm {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : b ≤ a / c ↔ c ≤ a / b := by
   rw [ENNReal.le_div_iff_mul_le (Or.inr ha₀) (Or.inr ha),
     ENNReal.le_div_iff_mul_le (Or.inr ha₀) (Or.inr ha), mul_comm]
+
+/-- For `a ∉ {0, ∞}`, `b ≤ a * c⁻¹` exactly when `c ≤ a / b`. -/
+lemma le_mul_inv_iff_le_div {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) :
+    b ≤ a * c⁻¹ ↔ c ≤ a / b := by
+  rw [← div_eq_mul_inv, ENNReal.le_div_comm ha₀ ha]
 
 /-- A nonempty upper set of `ℝ≥0∞` is the union of the intervals `Ici (u n)` for an antitone
 sequence `u`. -/
