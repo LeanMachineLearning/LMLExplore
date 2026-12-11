@@ -85,8 +85,12 @@ supported distributions, not a subset of `α → ℝ`.
   `w a c a ≤ (∑ b, (c b)⁻¹)⁻¹`, and the vector proportional to `c⁻¹`
   (`LMLExplore.inv_div_sum_inv_mem_simplex`) is the only one with `w a c a` at least this value
   for all `a`: it is the unique maximizer of `w ↦ min_a w a c a` on the simplex.
-* `LMLExplore.le_dotProduct_of_mem_simplex`: an average `w ⬝ᵥ c` with weights `w` of the simplex
-  is at least every lower bound of the values `c`.
+* `LMLExplore.le_dotProduct_of_mem_simplex`, `LMLExplore.dotProduct_le_of_mem_simplex`: an average
+  `w ⬝ᵥ c` with weights `w` of the simplex is at least every lower bound and at most every upper
+  bound of the values `c`.
+* `LMLExplore.forall_mem_simplex_dotProduct_le_iff`,
+  `LMLExplore.forall_mem_simplex_le_dotProduct_iff`: a bound on the averages `w ⬝ᵥ v` over the
+  simplex is a bound on the entries of `v`.
 * `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
   least `1 / k`, with `k` the cardinality of `α`.
 * `LMLExplore.one_le_card_sub_one_mul_of_mem_simplex`: for a vector of the simplex vanishing at
@@ -418,6 +422,28 @@ lemma le_dotProduct_of_mem_simplex (hw : w ∈ simplex α) {d : ℝ} (hc : ∀ a
     _ ≤ w ⬝ᵥ c := by
         rw [dotProduct]
         exact Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hc a) (hw.1 a)
+
+/-- An average `w ⬝ᵥ c` with weights `w` of the simplex of values `c` at most `d` is at most
+`d`. -/
+lemma dotProduct_le_of_mem_simplex (hw : w ∈ simplex α) {d : ℝ} (hc : ∀ a, c a ≤ d) :
+    w ⬝ᵥ c ≤ d := by
+  simpa [dotProduct_neg] using le_dotProduct_of_mem_simplex hw (c := -c) fun a ↦ neg_le_neg (hc a)
+
+/-- The averages `w ⬝ᵥ v` over the simplex are all at most `d` if and only if the entries of `v`
+are: a linear function is bounded above on the simplex by its values at the vertices. -/
+lemma forall_mem_simplex_dotProduct_le_iff {v : α → ℝ} {d : ℝ} :
+    (∀ w ∈ simplex α, w ⬝ᵥ v ≤ d) ↔ ∀ a, v a ≤ d := by
+  classical
+  refine ⟨fun h a ↦ ?_, fun h w hw ↦ dotProduct_le_of_mem_simplex hw h⟩
+  simpa [single_one_dotProduct] using h _ (single_mem_simplex a)
+
+/-- The averages `w ⬝ᵥ v` over the simplex are all at least `d` if and only if the entries of `v`
+are: a linear function is bounded below on the simplex by its values at the vertices. -/
+lemma forall_mem_simplex_le_dotProduct_iff {v : α → ℝ} {d : ℝ} :
+    (∀ w ∈ simplex α, d ≤ w ⬝ᵥ v) ↔ ∀ a, d ≤ v a := by
+  classical
+  refine ⟨fun h a ↦ ?_, fun h w hw ↦ le_dotProduct_of_mem_simplex hw h⟩
+  simpa [single_one_dotProduct] using h _ (single_mem_simplex a)
 
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/
