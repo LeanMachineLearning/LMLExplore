@@ -45,8 +45,9 @@ values of the members of `F`.
   sum of values passes from the set functions of `F` to the closure of their convex hull.
 * `MeasureTheory.sum_apply_le_of_mem_closure_convexHull`,
   `MeasureTheory.le_sum_apply_of_mem_closure_convexHull`,
-  `MeasureTheory.apply_le_of_mem_closure_convexHull`: bounds on finite sums of values, and upper
-  bounds on values, pass from the set functions of `F` to the closure of their convex hull.
+  `MeasureTheory.apply_le_of_mem_closure_convexHull`,
+  `MeasureTheory.le_apply_of_mem_closure_convexHull`: bounds on values and on finite sums of
+  values pass from the set functions of `F` to the closure of their convex hull.
 * `MeasureTheory.closure_convexHull_subset_image_closure_convexHull`: for set functions bounded on
   finitely many sets, the closed convex hull of their real values on these sets consists of real
   values of members of the closure of their convex hull.
@@ -144,6 +145,13 @@ then so do the members of the closure of the convex hull of `F`. -/
 theorem apply_le_of_mem_closure_convexHull (s : Set α) (h : ∀ f ∈ F, f s ≤ c)
     (hμ : μ ∈ closure (convexHull ℝ≥0∞ F)) : μ s ≤ c := by
   simpa using sum_apply_le_of_mem_closure_convexHull (Finset.univ : Finset Unit) (fun _ ↦ s)
+    (by simpa using h) hμ
+
+/-- **Lower bounds pass to the closed convex hull**: if the set functions `f ∈ F` have `c ≤ f s`,
+then so do the members of the closure of the convex hull of `F`. -/
+theorem le_apply_of_mem_closure_convexHull (s : Set α) (h : ∀ f ∈ F, c ≤ f s)
+    (hμ : μ ∈ closure (convexHull ℝ≥0∞ F)) : c ≤ μ s := by
+  simpa using le_sum_apply_of_mem_closure_convexHull (Finset.univ : Finset Unit) (fun _ ↦ s)
     (by simpa using h) hμ
 
 /-- **Real values on finitely many sets.** For a set `F` of set functions bounded by a finite `c` on
