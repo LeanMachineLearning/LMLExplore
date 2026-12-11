@@ -150,12 +150,8 @@ private lemma lintegral_comp_eBH (g : Finset (Fin K) → ℝ≥0∞) :
 `α * s i / K`. -/
 private lemma ite_mem_eBH_inv_le (s : Fin K → ℝ≥0∞) (i : Fin K) :
     (if i ∈ eBH s α then (#(eBH s α) : ℝ≥0∞)⁻¹ else 0) ≤ α * (s i / K) := by
-  have h := isSelfConsistent_eBH.fdp_le (e := s) (α := α) {i}
-  rw [sum_singleton, Fintype.card_fin, fdp_def] at h
   split_ifs with hi
-  · have hpos : (1 : ℝ≥0∞) ≤ #(eBH s α) := Nat.one_le_cast.2 (card_pos.2 ⟨i, hi⟩)
-    rwa [inter_singleton_of_mem hi, card_singleton, Nat.cast_one, max_eq_left hpos,
-      one_div] at h
+  · simpa only [Fintype.card_fin] using isSelfConsistent_eBH.inv_card_le hi
   · exact zero_le
 
 /-- **The law of the rejection set of a rounding scheme is feasible** [EVR26, Note 30, proof of

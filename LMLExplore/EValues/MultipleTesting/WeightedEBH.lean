@@ -29,8 +29,9 @@ procedure of `LMLExplore.EValues.MultipleTesting.EBH` is the case of the weights
 
 ## Main statements
 
-* `ProbabilityTheory.IsWeightedSelfConsistent.fdp_le`: the false discovery proportion of a
-  weighted self-consistent set.
+* `ProbabilityTheory.IsWeightedSelfConsistent.inv_card_le`,
+  `ProbabilityTheory.IsWeightedSelfConsistent.fdp_le`: the contribution `1 / #R` of each rejection
+  to the false discovery proportion of a weighted self-consistent set `R`, and that proportion.
 * `ProbabilityTheory.isEVar_weightedECollection`: for weights of sum at most `1`, the weighted
   e-collection of e-variables is an e-variable for the intersection null.
 * `ProbabilityTheory.isGreatest_weightedEBH`, `ProbabilityTheory.mem_weightedEBH_iff_exists`:
@@ -92,23 +93,21 @@ theorem IsWeightedSelfConsistent.union [DecidableEq ι] (h : IsWeightedSelfConsi
   · exact (h i hi).trans (by gcongr; exact subset_union_left)
   · exact (h' i hi).trans (by gcongr; exact subset_union_right)
 
+/-- Every member `i` of a weighted self-consistent set `R` has `(#R)⁻¹ ≤ α * (γ i * e i)`: its
+contribution `1 / #R` to the false discovery proportion of `R` is at most `α * γ i * e i`. -/
+theorem IsWeightedSelfConsistent.inv_card_le (h : IsWeightedSelfConsistent γ e α R) {i : ι}
+    (hi : i ∈ R) : (#R : ℝ≥0∞)⁻¹ ≤ α * (γ i * e i) := by
+  have hR0 : (#R : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi)
+  rw [ENNReal.inv_le_iff_le_mul (fun _ ↦ hR0) fun h' ↦ absurd h' (ENNReal.natCast_ne_top _)]
+  calc 1 ≤ α * γ i * #R * e i := h i hi
+    _ = #R * (α * (γ i * e i)) := by ring
+
 /-- **The false discovery proportion of a weighted self-consistent set**: for every set `N` of
 hypotheses, `fdp N R ≤ α * ∑ i ∈ N, γ i * e i`. -/
 theorem IsWeightedSelfConsistent.fdp_le [DecidableEq ι] (h : IsWeightedSelfConsistent γ e α R)
     (N : Finset ι) : fdp N R ≤ α * ∑ i ∈ N, γ i * e i := by
-  rcases R.eq_empty_or_nonempty with rfl | ⟨j, hj⟩
-  · simp
-  have hR0 : (#R : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hj)
-  -- Each rejected hypothesis contributes `1 / #R`, at most `α * γ i * e i` by self-consistency.
-  have hi (i : ι) (hi : i ∈ R) : (#R : ℝ≥0∞)⁻¹ ≤ α * (γ i * e i) :=
-    calc (#R : ℝ≥0∞)⁻¹ ≤ (#R : ℝ≥0∞)⁻¹ * (α * γ i * #R * e i) := le_mul_of_one_le_right' (h i hi)
-      _ = (#R : ℝ≥0∞)⁻¹ * #R * (α * (γ i * e i)) := by ring
-      _ = α * (γ i * e i) := by
-          rw [ENNReal.inv_mul_cancel hR0 (ENNReal.natCast_ne_top _), one_mul]
-  calc fdp N R = ∑ _ ∈ R ∩ N, (#R : ℝ≥0∞)⁻¹ := fdp_eq_sum_inv_card N R
-    _ ≤ ∑ i ∈ R ∩ N, α * (γ i * e i) := sum_le_sum fun i hi' ↦ hi i (mem_inter.1 hi').1
-    _ ≤ ∑ i ∈ N, α * (γ i * e i) := sum_le_sum_of_subset inter_subset_right
-    _ = α * ∑ i ∈ N, γ i * e i := (mul_sum ..).symm
+  rw [mul_sum]
+  exact fdp_le_sum_of_forall_inv_card_le fun i hi ↦ h.inv_card_le (mem_inter.1 hi).1
 
 end WeightedSelfConsistent
 

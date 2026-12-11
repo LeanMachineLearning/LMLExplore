@@ -127,6 +127,13 @@ theorem fdp_eq_sum_inv_card (N R : Finset ι) : fdp N R = ∑ _ ∈ R ∩ N, (#R
   rw [fdp_def, max_eq_left (Nat.one_le_cast.2 hR.card_pos), sum_const, nsmul_eq_mul,
     div_eq_mul_inv]
 
+/-- **The false discovery proportion from a bound on each false discovery**: if every rejected
+true null `i ∈ R ∩ N` has `(#R)⁻¹ ≤ g i`, then `fdp N R ≤ ∑ i ∈ N, g i`. -/
+theorem fdp_le_sum_of_forall_inv_card_le {g : ι → ℝ≥0∞}
+    (h : ∀ i ∈ R ∩ N, (#R : ℝ≥0∞)⁻¹ ≤ g i) : fdp N R ≤ ∑ i ∈ N, g i := by
+  rw [fdp_eq_sum_inv_card]
+  exact (sum_le_sum h).trans (sum_le_sum_of_subset inter_subset_right)
+
 @[simp]
 theorem fdp_empty_left (R : Finset ι) : fdp ∅ R = 0 := by
   simp [fdp_def]
