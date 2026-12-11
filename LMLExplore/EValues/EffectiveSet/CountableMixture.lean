@@ -308,9 +308,7 @@ private lemma exists_maxEPower_singleton_le [IsProbabilityMeasure Q] (h𝒞 : Is
               rw [hG_def, mem_ofPred_eq] at hω
               gcongr
         · simp [indicator_of_notMem hω]
-    _ = ∑' k, w k * ∫⁻ ω in s, p k ω ∂μ := by
-        rw [lintegral_tsum fun k ↦ ((hp k).const_mul _).aemeasurable]
-        exact tsum_congr fun k ↦ lintegral_const_mul _ (hp k)
+    _ = ∑' k, w k * ∫⁻ ω in s, p k ω ∂μ := lintegral_tsum_const_mul w fun k ↦ (hp k).aemeasurable
     _ ≤ ∑' k, (w k • m k) s := tsum_le_tsum fun k ↦ by
         rw [smul_apply, smul_eq_mul, ← withDensity_apply _ hs]
         gcongr
