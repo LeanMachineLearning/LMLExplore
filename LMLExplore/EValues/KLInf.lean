@@ -14,6 +14,7 @@ import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
@@ -82,6 +83,9 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   is the smallest `klDiv`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
   observations to the `n`-sample null is `n` times the smallest relative entropy to the null.
+* `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
+  entropy from a probability measure `Q` to a nonempty set of mixtures `(1 - ε) ν + ε Q`, each with
+  a probability measure `ν` singular to `Q`, is `log (1 / ε)`.
 * `ProbabilityTheory.maxEPower_effectiveSet`: a null and its effective null have the same largest
   e-power.
 * `ProbabilityTheory.maxEPower_eq_klInf_effectiveSet`: Statlib's duality,
@@ -217,6 +221,20 @@ theorem klInf_pi_sampleNull (Q : Measure Ω) [IsProbabilityMeasure Q]
   refine iInf_congr fun hP ↦ ?_
   have := hS P hP
   rw [klDiv_pi_const, Fintype.card_fin]
+
+/-- The smallest relative entropy from a probability measure `Q` to a nonempty set of mixtures
+`(1 - ε) ν + ε Q`, each with a probability measure `ν` singular to `Q`, is `log (1 / ε)`, for
+`ε ≤ 1`. -/
+theorem klInf_mixture_of_mutuallySingular [IsProbabilityMeasure Q] {ε : ℝ≥0∞} (hS : S.Nonempty)
+    (h : ∀ P ∈ S, ∃ ν : Measure Ω, IsProbabilityMeasure ν ∧ ν ⟂ₘ Q ∧ P = (1 - ε) • ν + ε • Q)
+    (hε : ε ≤ 1) :
+    klInf Q S = ENNReal.log ε⁻¹ := by
+  have hkl (P : Measure Ω) (hP : P ∈ S) : klIntegral Q P = ENNReal.log ε⁻¹ := by
+    obtain ⟨ν, hν, hνQ, rfl⟩ := h P hP
+    have : IsProbabilityMeasure ((1 - ε) • ν + ε • Q) := ⟨by simp [tsub_add_cancel_of_le hε]⟩
+    rw [klIntegral_eq_klDiv (measure_univ.trans measure_univ.symm),
+      klDiv_mixture_of_mutuallySingular hνQ hε]
+  rw [klInf_def, biInf_congr hkl, biInf_const hS]
 
 /-! ### The largest e-power -/
 
