@@ -718,8 +718,10 @@ self-consistent at level `α` for e-variables has false discovery rate at most `
 theorem lintegral_fdp_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i))
     (hD : ∀ ω, IsSelfConsistent (E · ω) α (D ω)) (P : Measure Ω) :
     ∫⁻ ω, fdp (trueNulls H P) (D ω) ∂P ≤ α * #(trueNulls H P) / Fintype.card ι :=
-  (lintegral_fdp_le_of_isSelfConsistent (fun i _ ↦ (hE i).measurable.aemeasurable) hD).trans
-    (by gcongr; exact sum_lintegral_le_card_trueNulls hE P)
+  (lintegral_fdp_le_of_isWeightedSelfConsistent_of_isEVar (fun i _ ↦ hE i)
+    (fun _ ↦ mem_trueNulls.1) fun ω ↦
+      isSelfConsistent_iff_isWeightedSelfConsistent.1 (hD ω)).trans_eq
+    (by rw [sum_const, nsmul_eq_mul, ← mul_assoc, ← div_eq_mul_inv])
 
 /-- **Post-hoc false discovery rate control with e-variables** [RW, Theorem 9.11]: for rejection
 sets `D k ω` self-consistent at levels `α k` for e-variables, the expected largest ratio of the
@@ -729,9 +731,10 @@ theorem lintegral_iSup_fdp_div_le_of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) {α
     (P : Measure Ω) :
     ∫⁻ ω, ⨆ k, fdp (trueNulls H P) (D k ω) / α k ∂P ≤
       #(trueNulls H P) / Fintype.card ι :=
-  (lintegral_iSup_fdp_div_le_of_isSelfConsistent (fun i _ ↦ (hE i).measurable.aemeasurable)
-    hD).trans
-    (by gcongr; exact sum_lintegral_le_card_trueNulls hE P)
+  (lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent_of_isEVar (fun i _ ↦ hE i)
+    (fun _ ↦ mem_trueNulls.1) fun k ω ↦
+      isSelfConsistent_iff_isWeightedSelfConsistent.1 (hD k ω)).trans_eq
+    (by rw [sum_const, nsmul_eq_mul, ← div_eq_mul_inv])
 
 /-- **False discovery rate control by e-BH with compound e-variables** [IWR, Theorem 4.3; RW,
 Theorem 9.11]. -/

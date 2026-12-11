@@ -26,8 +26,9 @@ Weighted self-consistent sets are the members of the e-closure of the weighted e
 hypotheses, a weighted self-consistent rejection procedure has expected false discovery proportion
 for `N` at most `α * ∑ i ∈ N, γ i * ∫⁻ E i`, whatever the dependence of the statistics
 [FXR26, proof of Proposition 2.1], and the bound holds post hoc, uniformly over the levels. For
-true nulls `N` with e-variables, weighted e-BH thus has false discovery rate at most
-`α * ∑ i ∈ N, γ i` [WR22, §5.2 and after Theorem 3].
+true nulls `N` with e-variables, every weighted self-consistent procedure thus has false
+discovery rate at most `α * ∑ i ∈ N, γ i`, and weighted e-BH in particular [WR22, §5.2 and after
+Theorem 3].
 
 ## Main definitions
 
@@ -39,9 +40,10 @@ true nulls `N` with e-variables, weighted e-BH thus has false discovery rate at 
 
 ## Main statements
 
-* `ProbabilityTheory.IsWeightedSelfConsistent.inv_card_le`,
-  `ProbabilityTheory.IsWeightedSelfConsistent.fdp_le`: the contribution `1 / #R` of each rejection
-  to the false discovery proportion of a weighted self-consistent set `R`, and that proportion.
+* `ProbabilityTheory.isWeightedSelfConsistent_iff_forall_inv_card_le`,
+  `ProbabilityTheory.IsWeightedSelfConsistent.fdp_le`: a set `R` is weighted self-consistent
+  exactly when each rejection `i` contributes `1 / #R ≤ α * γ i * e i` to its false discovery
+  proportion, which is then at most `α * ∑ i ∈ N, γ i * e i` for every set `N`.
 * `ProbabilityTheory.isEVar_weightedECollection`: for weights of sum at most `1`, the weighted
   e-collection of e-variables is an e-variable for the intersection null.
 * `ProbabilityTheory.isGreatest_weightedEBH`, `ProbabilityTheory.mem_weightedEBH_iff_exists`:
@@ -60,6 +62,10 @@ true nulls `N` with e-variables, weighted e-BH thus has false discovery rate at 
   `ProbabilityTheory.lintegral_fdp_le_of_isWeightedSelfConsistent`: the post-hoc and fixed-level
   bounds on the false discovery rate of weighted self-consistent procedures, the second from
   [FXR26, proof of Proposition 2.1].
+* `ProbabilityTheory.lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent_of_isEVar`,
+  `ProbabilityTheory.lintegral_fdp_le_of_isWeightedSelfConsistent_of_isEVar`: post-hoc and
+  fixed-level false discovery rate control with e-variables by weighted self-consistent
+  procedures.
 * `ProbabilityTheory.lintegral_fdp_weightedEBH_le_of_isEVar`: false discovery rate control by
   weighted e-BH with e-variables [WR22, §5.2 and after Theorem 3].
 
@@ -113,14 +119,22 @@ theorem IsWeightedSelfConsistent.union [DecidableEq ι] (h : IsWeightedSelfConsi
   · exact (h i hi).trans (by gcongr; exact subset_union_left)
   · exact (h' i hi).trans (by gcongr; exact subset_union_right)
 
+/-- **Weighted self-consistency through the contributions to the false discovery proportion**: a
+set `R` is weighted self-consistent exactly when every member `i` has
+`(#R)⁻¹ ≤ α * (γ i * e i)`: its contribution `1 / #R` to the false discovery proportion of `R` is
+at most `α * γ i * e i`. -/
+theorem isWeightedSelfConsistent_iff_forall_inv_card_le :
+    IsWeightedSelfConsistent γ e α R ↔ ∀ i ∈ R, (#R : ℝ≥0∞)⁻¹ ≤ α * (γ i * e i) := by
+  refine forall₂_congr fun i hi ↦ ?_
+  have hR0 : (#R : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi)
+  rw [ENNReal.inv_le_iff_le_mul (fun _ ↦ hR0) fun h' ↦ absurd h' (ENNReal.natCast_ne_top _)]
+  ring_nf
+
 /-- Every member `i` of a weighted self-consistent set `R` has `(#R)⁻¹ ≤ α * (γ i * e i)`: its
 contribution `1 / #R` to the false discovery proportion of `R` is at most `α * γ i * e i`. -/
 theorem IsWeightedSelfConsistent.inv_card_le (h : IsWeightedSelfConsistent γ e α R) {i : ι}
-    (hi : i ∈ R) : (#R : ℝ≥0∞)⁻¹ ≤ α * (γ i * e i) := by
-  have hR0 : (#R : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi)
-  rw [ENNReal.inv_le_iff_le_mul (fun _ ↦ hR0) fun h' ↦ absurd h' (ENNReal.natCast_ne_top _)]
-  calc 1 ≤ α * γ i * #R * e i := h i hi
-    _ = #R * (α * (γ i * e i)) := by ring
+    (hi : i ∈ R) : (#R : ℝ≥0∞)⁻¹ ≤ α * (γ i * e i) :=
+  isWeightedSelfConsistent_iff_forall_inv_card_le.1 h i hi
 
 /-- **The false discovery proportion of a weighted self-consistent set**: for every set `N` of
 hypotheses, `fdp N R ≤ α * ∑ i ∈ N, γ i * e i`. -/
@@ -198,16 +212,11 @@ theorem isEVar_weightedECollection (hγ : ∑' i, γ i ≤ 1) (hE : ∀ i ∈ S,
 the weighted self-consistent sets. -/
 theorem mem_eClosure_weightedECollection_iff [DecidableEq ι] {α : ℝ≥0∞} {R : Finset ι} {ω : Ω} :
     R ∈ eClosure fdp α (weightedECollection γ E) ω ↔ IsWeightedSelfConsistent γ (E · ω) α R := by
-  refine ⟨fun h i hi ↦ ?_, fun h ↦ mem_eClosure.2 fun S ↦ ?_⟩
+  refine ⟨fun h ↦ isWeightedSelfConsistent_iff_forall_inv_card_le.2 fun i hi ↦ ?_,
+    fun h ↦ mem_eClosure.2 fun S ↦ ?_⟩
   · -- The statistic of `{i}` bounds the contribution `(#R)⁻¹` of `i` to the false discovery
     -- proportion of `R`.
-    have hi' := mem_eClosure.1 h {i}
-    rw [fdp_eq_sum_inv_card, inter_singleton_of_mem hi, sum_singleton,
-      weightedECollection_singleton, ENNReal.inv_le_iff_le_mul
-        (fun _ ↦ Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi))
-        fun h' ↦ absurd h' (ENNReal.natCast_ne_top _)] at hi'
-    calc 1 ≤ #R * (α * (γ i * E i ω)) := hi'
-      _ = α * γ i * #R * E i ω := by ring
+    simpa [fdp_eq_sum_inv_card, inter_singleton_of_mem hi] using mem_eClosure.1 h {i}
   · rw [weightedECollection_def]
     exact h.fdp_le S
 
@@ -379,19 +388,46 @@ theorem lintegral_fdp_le_of_isWeightedSelfConsistent (hE : ∀ i ∈ N, AEMeasur
     (by rw [lintegral_const_mul'' α (aemeasurable_weightedECollection hE),
       lintegral_weightedECollection hE])
 
+/-- **Post-hoc false discovery rate control with e-variables by weighted self-consistent
+procedures**: for rejection sets `D k ω` weighted self-consistent at levels `α k` for
+the weights `γ` and the values `E · ω` of the statistics, and a set `N` of hypotheses true under a
+measure `P` whose statistics `E i` are e-variables, the expected largest ratio of the false
+discovery proportion to the level is at most `∑ i ∈ N, γ i`, whatever the dependence of the
+statistics. -/
+theorem lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent_of_isEVar
+    {H : ι → Set (Measure Ω)} (hE : ∀ i ∈ N, IsEVar (E i) (H i)) (hN : ∀ i ∈ N, P ∈ H i)
+    {α : κ → ℝ≥0∞} {D : κ → Ω → Finset ι}
+    (hD : ∀ k ω, IsWeightedSelfConsistent γ (E · ω) (α k) (D k ω)) :
+    ∫⁻ ω, ⨆ k, fdp N (D k ω) / α k ∂P ≤ ∑ i ∈ N, γ i :=
+  (lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent
+    (fun i hi ↦ (hE i hi).measurable.aemeasurable) hD).trans
+    (sum_le_sum fun i hi ↦ mul_le_of_le_one_right' ((hE i hi).lintegral_le_one (hN i hi)))
+
+/-- **False discovery rate control with e-variables by weighted self-consistent procedures**
+[FXR26, proof of Proposition 2.1]: for rejection sets `D ω`
+weighted self-consistent at level `α` for the weights `γ` and the values `E · ω` of the
+statistics, and a set `N` of hypotheses true under a measure `P` whose statistics `E i` are
+e-variables, the expected false discovery proportion for `N` is at most `α * ∑ i ∈ N, γ i`,
+whatever the dependence of the statistics. -/
+theorem lintegral_fdp_le_of_isWeightedSelfConsistent_of_isEVar {H : ι → Set (Measure Ω)}
+    (hE : ∀ i ∈ N, IsEVar (E i) (H i)) (hN : ∀ i ∈ N, P ∈ H i)
+    (hD : ∀ ω, IsWeightedSelfConsistent γ (E · ω) α (D ω)) :
+    ∫⁻ ω, fdp N (D ω) ∂P ≤ α * ∑ i ∈ N, γ i :=
+  (lintegral_fdp_le_of_isWeightedSelfConsistent (fun i hi ↦ (hE i hi).measurable.aemeasurable)
+    hD).trans (by
+      gcongr with i hi
+      exact mul_le_of_le_one_right' ((hE i hi).lintegral_le_one (hN i hi)))
+
 /-- **False discovery rate control by weighted e-BH with e-variables** [WR22, §5.2 and after
-Theorem 3; FXR26, proof of Proposition 2.1]: for a set `N` of hypotheses true under a measure `P`
-whose statistics `E i` are e-variables, weighted e-BH on any finite set `J` of hypotheses has
-expected false discovery proportion for `N` at most `α * ∑ i ∈ N, γ i`, whatever the dependence of
-the statistics. -/
+Theorem 3]: for a set `N` of hypotheses true under a measure `P` whose statistics `E i` are
+e-variables, weighted e-BH on any finite set `J` of hypotheses has expected false discovery
+proportion for `N` at most `α * ∑ i ∈ N, γ i`, whatever the dependence of the statistics. -/
 theorem lintegral_fdp_weightedEBH_le_of_isEVar {H : ι → Set (Measure Ω)}
     (hE : ∀ i ∈ N, IsEVar (E i) (H i)) (hN : ∀ i ∈ N, P ∈ H i) (γ : ι → ℝ≥0∞) (α : ℝ≥0∞)
     (J : Finset ι) :
     ∫⁻ ω, fdp N (weightedEBH γ (E · ω) α J) ∂P ≤ α * ∑ i ∈ N, γ i :=
-  (lintegral_fdp_le_of_isWeightedSelfConsistent (fun i hi ↦ (hE i hi).measurable.aemeasurable)
-    fun _ ↦ isWeightedSelfConsistent_weightedEBH).trans
-    (mul_le_mul_right (sum_le_sum fun i hi ↦
-      mul_le_of_le_one_right' ((hE i hi).lintegral_le_one (hN i hi))) α)
+  lintegral_fdp_le_of_isWeightedSelfConsistent_of_isEVar hE hN
+    fun _ ↦ isWeightedSelfConsistent_weightedEBH
 
 end FDR
 
