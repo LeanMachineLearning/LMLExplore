@@ -49,8 +49,8 @@ occurs.
   lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
-* `MeasureTheory.toENNReal_hittingAfter_le_mul_of_forall_mem`: a process that has hit its set by
-  time `k m` whenever another one lies in its set at time `k` hits it at most `m` times later.
+* `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
+  a process lies in its set at time `k` is at most `m` times the hitting time of that set.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
   sequence of events is the supremum of the measures of the events read at the bounded stopping
   times [RRLK, Lemma 2].
@@ -143,23 +143,21 @@ theorem hittingAfter_apply_le_of_forall_mem [WellFoundedLT ι] {β β' : Type*} 
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     exact (hittingAfter_le_of_mem hi.1 (h i hi.1 his)).trans (mod_cast hi.2)
 
-/-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If, whenever the process
-`S` lies in `s'` at a time `k`, the process `u` hits `s` after `n` by time `k m`, then the hitting
-time of `s` by `u` after `n` is at most `m` times the hitting time of `s'` by `S` after `0`, as
-extended nonnegative reals. -/
-theorem toENNReal_hittingAfter_le_mul_of_forall_mem {β β' : Type*} {u : ℕ → Ω → β}
-    {S : ℕ → Ω → β'} {s : Set β} {s' : Set β'} {n m : ℕ} {ω : Ω} (hm : m ≠ 0)
-    (h : ∀ k, S k ω ∈ s' → hittingAfter u s n ω ≤ (k * m : ℕ)) :
-    ENat.toENNReal (hittingAfter u s n ω) ≤ m * ENat.toENNReal (hittingAfter S s' 0 ω) := by
-  rcases eq_or_ne (hittingAfter S s' 0 ω) ⊤ with hSt | hSt
+/-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If a time `t` is at most
+`k m` whenever the process `S` lies in `s` at a time `k`, then `t` is at most `m` times the hitting
+time of `s` by `S` after `0`, as extended nonnegative reals. -/
+theorem toENNReal_le_mul_toENNReal_hittingAfter {β : Type*} {S : ℕ → Ω → β} {s : Set β}
+    {t : WithTop ℕ} {m : ℕ} {ω : Ω} (hm : m ≠ 0) (h : ∀ k, S k ω ∈ s → t ≤ (k * m : ℕ)) :
+    ENat.toENNReal t ≤ m * ENat.toENNReal (hittingAfter S s 0 ω) := by
+  rcases eq_or_ne (hittingAfter S s 0 ω) ⊤ with hSt | hSt
   · rw [ENat.toENNReal_eq_top.2 hSt, ENNReal.mul_top (mod_cast hm)]
     exact le_top
   obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hSt
   obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hk.le
-  calc ENat.toENNReal (hittingAfter u s n ω)
+  calc ENat.toENNReal t
   _ ≤ ENat.toENNReal ((i * m : ℕ) : ℕ∞) := ENat.toENNReal_le.2 (h i his)
-  _ ≤ m * ENat.toENNReal (hittingAfter S s' 0 ω) := by
-    have hk' : ENat.toENNReal (hittingAfter S s' 0 ω) = k := by
+  _ ≤ m * ENat.toENNReal (hittingAfter S s 0 ω) := by
+    have hk' : ENat.toENNReal (hittingAfter S s 0 ω) = k := by
       rw [hk]
       exact ENat.toENNReal_coe k
     rw [hk', ENat.toENNReal_coe, mul_comm]
