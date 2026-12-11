@@ -51,7 +51,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   `𝔼 f⁺ - c⁺ ≤ 𝔼 |f - c|`, the positive part being `1`-Lipschitz.
 * `MeasureTheory.integral_div_sub_sq_le_integral_log_one_add_div`: under a probability measure,
   for `2 C ≤ c` and a real function `h` with `|h| ≤ C` almost everywhere,
-  `𝔼 h / c - (C / c) ^ 2 ≤ 𝔼 log (1 + h / c)`.
+  `𝔼 h / c - (C / c) ^ 2 ≤ 𝔼 log (1 + h / c)`;
+  `MeasureTheory.integral_div_two_mul_le_integral_log_one_add_div`: if moreover
+  `2 C ^ 2 ≤ c 𝔼 h`, then `𝔼 h / (2 c) ≤ 𝔼 log (1 + h / c)`.
 * `MeasureTheory.ae_of_mem_span`, `MeasureTheory.isFiniteMeasure_of_mem_span`,
   `MeasureTheory.integrable_of_mem_span`: almost everywhere properties, finiteness and
   integrability pass from a set `S` of measures to the finite nonnegative combinations of members
@@ -232,6 +234,23 @@ lemma integral_div_sub_sq_le_integral_log_one_add_div {h : Ω → ℝ} {C c : �
   refine le_of_eq_of_le ?_ (integral_mono_ae (f := fun ω ↦ h ω / c - (C / c) ^ 2)
     ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
   rw [integral_sub_const (hhint.div_const c), integral_div]
+
+/-- Under a probability measure, for `2 C ≤ c` and an almost everywhere measurable real function
+`h` with `|h| ≤ C` almost everywhere and `2 C ^ 2 ≤ c 𝔼 h`, the logarithm of `1 + h / c` has mean
+at least `𝔼 h / (2 c)`. -/
+lemma integral_div_two_mul_le_integral_log_one_add_div {h : Ω → ℝ} {C c : ℝ}
+    (hh : AEMeasurable h P) (hCc : 2 * C ≤ c) (hhC : ∀ᵐ ω ∂P, |h ω| ≤ C)
+    (hCh : 2 * C ^ 2 ≤ c * ∫ ω, h ω ∂P) :
+    (∫ ω, h ω ∂P) / (2 * c) ≤ ∫ ω, Real.log (1 + h ω / c) ∂P := by
+  refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh hCc hhC)
+  obtain ⟨ω, hω⟩ := hhC.exists
+  rcases (by linarith [(abs_nonneg (h ω)).trans hω] : 0 ≤ c).eq_or_lt with rfl | hc
+  · simp
+  -- `(C / c) ^ 2 ≤ 𝔼 h / (2 c)` is `2 C ^ 2 ≤ c 𝔼 h`
+  have : (C / c) ^ 2 ≤ (∫ ω, h ω ∂P) / (2 * c) := by
+    rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity)]
+    nlinarith
+  linarith [(by field_simp : (∫ ω, h ω ∂P) / c = 2 * ((∫ ω, h ω ∂P) / (2 * c)))]
 
 section Combination
 
