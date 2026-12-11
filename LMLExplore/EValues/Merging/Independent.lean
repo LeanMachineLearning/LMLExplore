@@ -54,7 +54,8 @@ function [VW24, Section 7]; the negative answers are in
 
 ## Main definitions
 
-* `ProbabilityTheory.productLaws`: the products of probability measures on `ι → α`.
+* `ProbabilityTheory.productLaws`: the products of probability measures on `ι → α`, the null
+  `ProbabilityTheory.piNull` of independent observations with probability laws.
 * `ProbabilityTheory.IsIEMerging F`: `F` is a merging function for independent e-values.
 * `ProbabilityTheory.IsPreciseIEMerging F`: `F` is a precise merging function for independent
   e-values.
@@ -163,21 +164,28 @@ variable {ι α Ω : Type*} [Fintype ι] {mα : MeasurableSpace α} {mΩ : Measu
 
 /-- The **product laws** on `ι → α`: the products `Measure.pi ν` of probability measures `ν i` on
 `α`, the joint laws of independent random variables (`ProbabilityTheory.map_mem_productLaws_iff`).
-Their merging null is the null of the joint laws of independent e-values. -/
-def productLaws : Set (Measure (ι → α)) :=
-  {μ | ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ}
+This is the null `piNull` of independent observations with probability laws. Their merging null is
+the null of the joint laws of independent e-values. -/
+noncomputable def productLaws : Set (Measure (ι → α)) :=
+  piNull fun _ ↦ {P | IsProbabilityMeasure P}
+
+/-- The product laws are the null `piNull` of independent observations with probability laws. -/
+theorem productLaws_def :
+    (productLaws : Set (Measure (ι → α))) = piNull fun _ ↦ {P | IsProbabilityMeasure P} :=
+  (rfl)
 
 @[simp]
 theorem mem_productLaws :
-    μ ∈ productLaws ↔ ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ :=
-  Iff.rfl
+    μ ∈ productLaws ↔
+      ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ := by
+  simp only [productLaws_def, mem_piNull, Set.mem_ofPred_eq]
 
 /-- A product of probability measures is a product law. It has priority over the unfolding
 `ProbabilityTheory.mem_productLaws`, after which `simp` could not close the goal. -/
 @[simp high]
 theorem pi_mem_productLaws (ν : ι → Measure α) [∀ i, IsProbabilityMeasure (ν i)] :
     Measure.pi ν ∈ productLaws :=
-  ⟨ν, inferInstance, rfl⟩
+  mem_productLaws.2 ⟨ν, inferInstance, rfl⟩
 
 /-- **The joint law of independent random variables is a product law**: for a probability measure
 `P`, the joint law of almost everywhere measurable `X i` is a product of laws exactly when the
@@ -185,8 +193,9 @@ theorem pi_mem_productLaws (ν : ι → Measure α) [∀ i, IsProbabilityMeasure
 theorem map_mem_productLaws_iff {P : Measure Ω} [IsProbabilityMeasure P] {X : ι → Ω → α}
     (hX : ∀ i, AEMeasurable (X i) P) :
     P.map (fun ω i ↦ X i ω) ∈ productLaws ↔ iIndepFun X P := by
-  refine ⟨fun ⟨ν, hν, h⟩ ↦ (iIndepFun_iff_map_fun_eq_pi_map hX).2 ?_, fun h ↦ ?_⟩
-  · -- the factors of the product are the laws of the `X i`
+  refine ⟨fun hP ↦ (iIndepFun_iff_map_fun_eq_pi_map hX).2 ?_, fun h ↦ ?_⟩
+  · obtain ⟨ν, hν, h⟩ := mem_productLaws.1 hP
+    -- the factors of the product are the laws of the `X i`
     have hm : AEMeasurable (fun ω i ↦ X i ω) P := AEMeasurable.of_eval hX
     have hmarg (i : ι) : P.map (X i) = ν i := by
       rw [← (measurePreserving_eval ν i).map_eq, h, AEMeasurable.map_map_of_aemeasurable
@@ -235,7 +244,7 @@ theorem isIEMerging_iff_isEVar_mergingNull :
     IsIEMerging F ↔ IsEVar F (mergingNull productLaws) := by
   refine ⟨fun hF ↦ ⟨hF.measurable, fun P hP ↦ ?_⟩, fun hF ↦ ⟨hF.measurable, fun μ _ hμ ↦
     hF.lintegral_le_one ((pi_mem_mergingNull_productLaws_iff μ).2 hμ)⟩⟩
-  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP
+  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP |>.imp_left mem_productLaws.1
   exact hF.lintegral_le_one μ ((pi_mem_mergingNull_productLaws_iff μ).1 hP)
 
 /-- An e-merging function is a merging function for independent e-values. -/
@@ -244,17 +253,21 @@ theorem IsEMerging.isIEMerging (hF : IsEMerging F) : IsIEMerging F :=
 
 /-- **The product merges independent e-values** [VW21, Section 4]: the product of the e-values is a
 merging function for independent e-values. -/
-theorem isIEMerging_prod : IsIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i := by
-  refine ⟨by fun_prop, fun μ _ hμ ↦ ?_⟩
-  rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun _ x ↦ x) fun _ ↦ measurable_id]
-  exact Finset.prod_le_one fun i _ ↦ hμ i
+theorem isIEMerging_prod : IsIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i :=
+  -- the `i`-th coordinate is an e-variable for the null `{μ i}`
+  ⟨by fun_prop, fun μ _ hμ ↦ (IsEVar.pi (S := fun i ↦ {μ i}) (E := fun _ x ↦ x)
+    (fun _ ↦ Set.forall_mem_singleton.2 inferInstance)
+    fun i ↦ ⟨measurable_id, Set.forall_mem_singleton.2 (hμ i)⟩).lintegral_le_one
+      (pi_mem_piNull fun i ↦ Set.mem_singleton (μ i))⟩
 
 /-- **The product is a precise merging function for independent e-values**: its integral against
 a product of laws with mean `1` is `1`. -/
-theorem isPreciseIEMerging_prod : IsPreciseIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i := by
-  refine ⟨isIEMerging_prod, fun μ _ hμ ↦ ?_⟩
-  rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun _ x ↦ x) fun _ ↦ measurable_id]
-  exact Finset.prod_eq_one fun i _ ↦ hμ i
+theorem isPreciseIEMerging_prod : IsPreciseIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i :=
+  -- the `i`-th coordinate is an exact e-variable for the null `{μ i}`
+  ⟨isIEMerging_prod, fun μ _ hμ ↦ (IsExactEVar.pi (S := fun i ↦ {μ i}) (E := fun _ x ↦ x)
+    (fun _ ↦ Set.forall_mem_singleton.2 inferInstance)
+    fun i ↦ .of_lintegral_eq_one measurable_id (Set.forall_mem_singleton.2 (hμ i))).lintegral_eq_one
+      (pi_mem_piNull fun i ↦ Set.mem_singleton (μ i))⟩
 
 /-- A measurable function dominated on finite arguments by a merging function for independent
 e-values is one: the values at infinite arguments are irrelevant, since the coordinates are
@@ -288,7 +301,7 @@ theorem isIEMerging_iff_forall_isEVar {ι : Type u} [Fintype ι] {F : (ι → �
   refine isIEMerging_iff_isEVar_mergingNull.2 <| h (ι → ℝ≥0∞) (mergingNull productLaws)
     (fun _ ↦ isProbabilityMeasure_of_mem_mergingNull) (fun i e ↦ e i)
     (isEVar_eval_mergingNull productLaws) fun P hP ↦ ?_
-  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP
+  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP |>.imp_left mem_productLaws.1
   exact iIndepFun_pi (X := fun _ x ↦ x) fun _ ↦ aemeasurable_id'
 
 end Definition
