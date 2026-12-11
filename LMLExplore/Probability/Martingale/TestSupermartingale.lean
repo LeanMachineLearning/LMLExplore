@@ -31,11 +31,11 @@ conditional e-variables with predictable weights [WSJ26], and betting
 `∏ k, (1 - c k + c k * E k)` with predictable bets `c k ≤ 1` [RW, Definition 7.21; WSR24].
 
 Test supermartingales are closed under the operations a statistician performs on running
-evidence: stopping at a stopping time, taking the minimum of two of them, mixing a measurable
-family over a probability measure for a null of s-finite measures (Tonelli in `ℝ≥0∞`, with no
-integrability hypothesis), and optional continuation, in which the evidence `A τ` gathered up to a
-stopping time `τ` is multiplied by a new supermartingale `B` that equals `1` up to time `τ`
-[RW, Proposition 7.9].
+evidence: stopping at a stopping time, sampling at monotone deterministic times, taking the minimum
+of two of them, mixing a measurable family over a probability measure for a null of s-finite
+measures (Tonelli in `ℝ≥0∞`, with no integrability hypothesis), and optional continuation, in which
+the evidence `A τ` gathered up to a stopping time `τ` is multiplied by a new supermartingale `B`
+that equals `1` up to time `τ` [RW, Proposition 7.9].
 
 ## Main definitions
 
@@ -79,6 +79,8 @@ stopping time `τ` is multiplied by a new supermartingale `B` that equals `1` up
 * `ProbabilityTheory.IsTestSupermartingale.stoppedProcess`,
   `ProbabilityTheory.IsTestMartingale.stoppedProcess`: stopped test (super)martingales, the case
   `B = 1` of optional continuation.
+* `ProbabilityTheory.IsTestSupermartingale.comp`: a test supermartingale sampled at monotone
+  times, for the sampled filtration.
 * `ProbabilityTheory.IsTestSupermartingale.inf`: the minimum of two test supermartingales.
 * `ProbabilityTheory.IsENNSupermartingale.iInf_affine`: the minimum of finitely many affine forms
   of `ℝ≥0∞`-valued supermartingales, with coefficients that are `ℱ n`-measurable at time `n`.
@@ -212,6 +214,13 @@ theorem lintegral_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S) {i j : �
     ∫⁻ ω, M j ω ∂P ≤ ∫⁻ ω, M i ω ∂P := by
   simpa using hM.setLIntegral_le hP hij MeasurableSet.univ
 
+/-- An `ℝ≥0∞`-valued supermartingale sampled at monotone times `τ n` is a supermartingale for the
+filtration sampled at the same times. -/
+theorem comp (hM : IsENNSupermartingale M ℱ S) {τ : ℕ → ℕ} (hτ : Monotone τ) :
+    IsENNSupermartingale (fun n ↦ M (τ n)) (ℱ.comp hτ) S :=
+  ⟨hM.adapted.comp hτ, fun _ hP n _ hs ↦
+    hM.setLIntegral_le hP (hτ n.le_succ) ((Filtration.measurableSet_comp_iff _ _ _).1 hs)⟩
+
 /-- An `ℝ≥0∞`-valued supermartingale with finite initial expectation is almost surely finite at
 every time. -/
 theorem ae_lt_top (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
@@ -281,6 +290,12 @@ theorem lintegral_zero_ne_top (hM : IsTestSupermartingale M ℱ S) (hP : P ∈ S
 theorem lintegral_le_one (hM : IsTestSupermartingale M ℱ S) (hP : P ∈ S) (n : ℕ) :
     ∫⁻ ω, M n ω ∂P ≤ 1 :=
   (hM.lintegral_le hP n.zero_le).trans (hM.lintegral_zero_le P hP)
+
+/-- A test supermartingale sampled at monotone times `τ n` is a test supermartingale for the
+filtration sampled at the same times. -/
+theorem comp (hM : IsTestSupermartingale M ℱ S) {τ : ℕ → ℕ} (hτ : Monotone τ) :
+    IsTestSupermartingale (fun n ↦ M (τ n)) (ℱ.comp hτ) S :=
+  ⟨hM.toIsENNSupermartingale.comp hτ, fun _ hP ↦ hM.lintegral_le_one hP (τ 0)⟩
 
 /-- Every value of a test supermartingale is an e-variable. -/
 theorem isEVar (hM : IsTestSupermartingale M ℱ S) (n : ℕ) : IsEVar (M n) S :=

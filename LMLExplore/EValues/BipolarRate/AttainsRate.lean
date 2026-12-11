@@ -866,7 +866,7 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     have hB (i : ℕ) (x : Fin (len i) → 𝓧) : |g i x| ≤ max 1 (C i) :=
       (hC i x).trans (le_max_right _ _)
     have hB1 (i : ℕ) : 1 ≤ max 1 (C i) := le_max_left _ _
-    have hE := isEProcess_expBlockMixture hS₁ hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
+    have hE := isEProcess_expBlockMixture hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
     -- its rate `max 0 (⨆ i, (∫ g i ∂Q ^ len i) / len i)` is the bipolar rate on `𝒬`
     have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
         max 0 (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :
