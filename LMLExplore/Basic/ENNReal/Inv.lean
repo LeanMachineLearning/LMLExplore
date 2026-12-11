@@ -27,13 +27,6 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`: `a / b ≤ c` exactly when `a / c ≤ b`,
   and, for `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`, with no condition on `b` and `c`:
   the analogues in `ℝ≥0∞` of `div_le_comm₀` and `div_le_div_iff_of_pos_left`.
-* `ENNReal.one_le_midpoint_div_mul_midpoint_div`,
-  `ENNReal.midpoint_div_mul_midpoint_div_eq_one_iff`: the inequality of arithmetic and geometric
-  means for two positive finite numbers `x` and `y`, as `1 ≤ (z / x) * (z / y)` for their midpoint
-  `z = 2⁻¹ * x + 2⁻¹ * y`, with equality exactly when `x = y`. These two lemmas and their private
-  helper are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/LogOptimal.lean`
-  in the paper project `RemyDegenne/Larsson2025Numeraire` at commit
-  `77e709e01f193a2587166f5dfb93ba20dc67b12d`.
 * `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
   intervals `Ici (u n)` for an antitone sequence `u`.
 -/
@@ -160,55 +153,6 @@ lemma div_le_comm {a b c : ℝ≥0∞} : a / b ≤ c ↔ a / c ≤ b := by
 /-- For `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`. -/
 lemma div_le_div_iff_left {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : a / b ≤ a / c ↔ c ≤ b := by
   rw [div_eq_mul_inv, div_eq_mul_inv, ENNReal.mul_le_mul_iff_right ha₀ ha, ENNReal.inv_le_inv]
-
-section Midpoint
-
-variable {x y : ℝ≥0∞}
-
-/-- The midpoint `z = 2⁻¹ * x + 2⁻¹ * y` of two positive finite numbers satisfies
-`1 ≤ (z / x) * (z / y)`, with equality only when `x = y`. -/
-private lemma one_le_midpoint_div_mul_midpoint_div_and (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
-    (hy : y ≠ ∞) :
-    1 ≤ (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) ∧
-      ((2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) = 1 → x = y) := by
-  have hxr : 0 < x.toReal := ENNReal.toReal_pos hx0 hx
-  have hyr : 0 < y.toReal := ENNReal.toReal_pos hy0 hy
-  have hz : 2⁻¹ * x + 2⁻¹ * y ≠ ∞ := by finiteness
-  have hprod : (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) ≠ ∞ :=
-    ENNReal.mul_ne_top (ENNReal.div_ne_top hz hx0) (ENNReal.div_ne_top hz hy0)
-  -- the real form of the product is `((x + y) / 2) ^ 2 / (x * y)`
-  have h_real : ((2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y)).toReal =
-      ((x.toReal + y.toReal) / 2) ^ 2 / (x.toReal * y.toReal) := by
-    simp [ENNReal.toReal_div, ENNReal.toReal_add (by finiteness : 2⁻¹ * x ≠ ∞)
-      (by finiteness : 2⁻¹ * y ≠ ∞)]
-    field_simp
-  constructor
-  · rw [← ENNReal.toReal_le_toReal ENNReal.one_ne_top hprod, h_real, ENNReal.toReal_one,
-      one_le_div (by positivity)]
-    nlinarith [sq_nonneg (x.toReal - y.toReal)]
-  · intro h
-    have h1 := congrArg ENNReal.toReal h
-    rw [h_real, ENNReal.toReal_one, div_eq_one_iff_eq (by positivity)] at h1
-    exact (ENNReal.toReal_eq_toReal_iff' hx hy).1 (by nlinarith [sq_nonneg (x.toReal - y.toReal)])
-
-/-- **The inequality of arithmetic and geometric means** for two positive finite numbers `x` and
-`y`, with their midpoint `z = 2⁻¹ * x + 2⁻¹ * y`: `1 ≤ (z / x) * (z / y)`. -/
-lemma one_le_midpoint_div_mul_midpoint_div (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
-    (hy : y ≠ ∞) :
-    1 ≤ (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) :=
-  (one_le_midpoint_div_mul_midpoint_div_and hx0 hx hy0 hy).1
-
-/-- **The equality case of the inequality of arithmetic and geometric means**: for two positive
-finite numbers `x` and `y`, with their midpoint `z = 2⁻¹ * x + 2⁻¹ * y`,
-`(z / x) * (z / y) = 1` exactly when `x = y`. -/
-lemma midpoint_div_mul_midpoint_div_eq_one_iff (hx0 : x ≠ 0) (hx : x ≠ ∞) (hy0 : y ≠ 0)
-    (hy : y ≠ ∞) :
-    (2⁻¹ * x + 2⁻¹ * y) / x * ((2⁻¹ * x + 2⁻¹ * y) / y) = 1 ↔ x = y := by
-  refine ⟨(one_le_midpoint_div_mul_midpoint_div_and hx0 hx hy0 hy).2, ?_⟩
-  rintro rfl
-  rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul, ENNReal.div_self hx0 hx, mul_one]
-
-end Midpoint
 
 /-- A nonempty upper set of `ℝ≥0∞` is the union of the intervals `Ici (u n)` for an antitone
 sequence `u`. -/
