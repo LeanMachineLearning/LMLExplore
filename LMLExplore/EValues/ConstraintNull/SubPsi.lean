@@ -371,8 +371,8 @@ private lemma lintegral_subPsiExp_eq_lintegral_comap {π : Measure EReal}
   exact (MeasurableEmbedding.subtypeVal hC).lintegral_map _
 
 /-- **Mixtures of the exponentials are e-variables**, one direction of [LRR26, Theorem 4.3 (ii)].
-For a convex `ψ` with `ψ 0 = 0`, continuous on a convex set `Λ ⊆ [0, ∞)` containing `0`, and a
-measure `π` of mass at most `1` carried by the closure of `Λ` in `EReal`, the mixture
+For a convex `ψ`, continuous on a convex set `Λ ⊆ [0, ∞)` containing `0`, and a measure `π` of
+mass at most `1` carried by the closure of `Λ` in `EReal`, the mixture
 `x ↦ ∫ subPsiExp ψ Λ l x ∂π(l)` is an e-variable for the sub-ψ null. -/
 theorem isEVar_lintegral_subPsiExp (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ) (h0 : 0 ∈ Λ)
     (hΛ0 : Λ ⊆ Ici 0) {π : Measure EReal} (hπ : π univ ≤ 1)
