@@ -60,6 +60,16 @@ the designs from below by the bipolar rates of the tables.
   against the laws of the source `a` in `Λ`. This is the bound that turns the Wald inequality
   with a design into a lower bound on the number of observations of the source `a`.
 
+## Implementation notes
+
+The proof of `ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw` is
+adapted from `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. Once `1 ≤ q ε`, the design
+`⌈m (x + ε 𝟙_{supp x})⌉` contains `⌊m / q⌋` tables of the design `⌈q x⌉`
+(`ProbabilityTheory.nsmul_proportionalDesign_le`), and the value of `k` tables of a design,
+divided by `k`, tends to the bipolar rate of the tables (`ProbabilityTheory.maxLogGrowth_designLaw`,
+`ProbabilityTheory.tendsto_maxLogGrowth_div_bipolarRate`).
+
 ## References
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit

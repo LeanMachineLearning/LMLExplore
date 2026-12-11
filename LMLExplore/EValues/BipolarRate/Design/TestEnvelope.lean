@@ -454,8 +454,8 @@ theorem iInf_weightedKLInf_le_bipolarRate_designLaw [Fintype α]
   · have hcost : ENNReal.ofReal ((k + 1) * c) ≤
         ⨅ κ ∈ testBox F q ε, weightedKLInf κ Λ fun a ↦ (((k + 1) • r) a : ℝ≥0) := by
       rw [ENNReal.ofReal_mul (by positivity), ← Nat.cast_succ, ENNReal.ofReal_natCast]
-      refine le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (hcV.trans (iInf₂_le κ hκ)) _).trans
-        (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by simp)
+      exact (mul_le_mul_right hcV _).trans
+        (mul_iInf_weightedKLInf_le_of_forall_mul_le fun a ↦ by simp)
     rw [maxLogGrowth_designLaw μ hΛ r, designValue_def]
     exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _
       (measurableSet_testBoxEvent hFm _) _).trans
@@ -491,9 +491,8 @@ lemma natCast_mul_iInf_weightedKLInf_le_proportionalDesign (V Λ : Set (α → M
     (x : α → ℝ≥0) (η : ℝ≥0) (m : ℕ) :
     (m : ℝ≥0∞) * ⨅ κ ∈ V, weightedKLInf κ Λ x ≤
       ⨅ κ ∈ V, weightedKLInf κ Λ fun a ↦ (proportionalDesign x η m a : ℝ≥0) :=
-  le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans
-    (mul_weightedKLInf_le_of_forall_mul_le fun a ↦ by
-      exact_mod_cast mul_le_proportionalDesign x η m a)
+  mul_iInf_weightedKLInf_le_of_forall_mul_le fun a ↦ by
+    exact_mod_cast mul_le_proportionalDesign x η m a
 
 /-- If the cost of a set `V` of instances at `x` is at least `ℓ`, then its cost for the design
 proportional to `x` with `m` observations is at least `m ℓ`. -/
