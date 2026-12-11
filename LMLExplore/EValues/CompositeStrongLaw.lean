@@ -228,16 +228,10 @@ private theorem exists_isLevelStoppingTime_lt_top_of_not_tendsto_mean_piLE {S : 
       _ ≤ ((q.2 : ℝ) - q.1) * ε q * K q := by gcongr; simp [hK]
       _ = ((q.2 : ℝ) - q.1) * K q * ε q := by ring
   -- the test is the first time `n` at which `stopEvent L K n` occurs
-  have hτ : {ω | hittingAfter (fun n ↦ (stopEvent L K n).indicator fun _ ↦ (1 : ℝ)) {1} 0 ω < ⊤} =
-      ⋃ n, stopEvent L K n := by
-    ext ω
-    simp [hittingAfter_indicator_lt_top_iff]
-  refine ⟨hittingAfter (fun n ↦ (stopEvent L K n).indicator fun _ ↦ (1 : ℝ)) {1} 0,
-    ⟨Adapted.isStoppingTime_hittingAfter
-      (fun n ↦ measurable_const.indicator (measurableSet_stopEvent L K n))
-      (measurableSet_singleton 1), ?_⟩,
-    fun ω hω ↦ hτ.ge (mem_iUnion_stopEvent_of_not_tendsto hω)⟩
-  refine forall_mem_iidNull.2 fun P hPS ↦ ?_
+  refine ⟨_, IsTimeUniform.isLevelStoppingTime_hittingAfter
+      ⟨measurableSet_stopEvent L K, forall_mem_iidNull.2 fun P hPS ↦ ?_⟩,
+    fun ω hω ↦ (hittingAfter_indicator_lt_top_iff _ 0 ω).2 <|
+      (Set.mem_iUnion.1 (mem_iUnion_stopEvent_of_not_tendsto hω)).imp fun _ hn ↦ ⟨zero_le, hn⟩⟩
   have hP₁ := hS P hPS
   set μ := Measure.infinitePi fun _ : ℕ ↦ P
   set m := ∫ y, y ∂P
@@ -258,7 +252,6 @@ private theorem exists_isLevelStoppingTime_lt_top_of_not_tendsto_mean_piLE {S : 
   have hL0 : L ≠ 0 := by
     rw [hL]
     positivity
-  rw [hτ]
   calc μ (⋃ n, stopEvent L K n) ≤ ∑' q, (ε q : ℝ≥0∞) + ((δ / 2 : ℝ≥0) : ℝ≥0∞) :=
         measure_iUnion_stopEvent_le hμ hint hc₀ hL0
           (show L * (δ / 2) = C by rw [hL]; field_simp).ge (fun q ↦ by simp [hK]) hKC
