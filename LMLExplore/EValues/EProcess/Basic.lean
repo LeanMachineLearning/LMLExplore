@@ -77,6 +77,9 @@ the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
   form a convex set.
 * `ProbabilityTheory.IsEProcess.inv_two_add_inv_two_mul`: keeping half of the wealth in cash,
   `1/2 + E/2` is an e-process for a null of measures of mass at most `1`.
+* `ProbabilityTheory.isEProcess_indicator_le`: for a stopping time `σ` and an e-variable `Y` that
+  is measurable for the σ-algebra at `σ`, the bet held from `σ`, `n ↦ Y · 𝟙{σ ≤ n}`, is an
+  e-process.
 * `ProbabilityTheory.isEProcess_ite_eq`: a function measurable at time `n` with expectation at
   most `1` under the null, placed at time `n` and `0` elsewhere, is an e-process.
 * `ProbabilityTheory.IsTestSupermartingale.isEProcess`: a test supermartingale is an e-process
@@ -116,6 +119,8 @@ validity at the stopping times that are finite everywhere is
   Statistics 1 (2025), arXiv:2410.23614.
 * [RRLK] A. Ramdas, J. Ruf, M. Larsson and W. M. Koolen, *Admissible anytime-valid sequential
   inference must rely on nonnegative martingales*, arXiv:2009.03167v3, Lemma 6 and Appendix A.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, the notes and the
+  Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026, Note 40.
 -/
 
 public section
@@ -254,20 +259,35 @@ every filtration. -/
 theorem isEProcess_one (ℱ : Filtration ℕ mΩ) (hS : ∀ P ∈ S, P univ ≤ 1) : IsEProcess 1 ℱ S :=
   ⟨fun _ ↦ measurable_const, fun _ _ _ _ ↦ isEVar_one hS⟩
 
+/-- **A bet held from a stopping time.** For a stopping time `σ` and an e-variable `Y` that is
+measurable for the σ-algebra at `σ`, the process `n ↦ Y · 𝟙{σ ≤ n}` is an e-process. This is one
+step of the proof of [EVR26, Note 40, Proposition 2]. -/
+theorem isEProcess_indicator_le {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) {Y : Ω → ℝ≥0∞}
+    (hY : IsEVar Y S) (hYσ : Measurable[hσ.measurableSpace] Y) :
+    IsEProcess (fun n ↦ {ω | σ ω ≤ n}.indicator Y) ℱ S := by
+  have h_ad : Adapted ℱ fun n ↦ {ω | σ ω ≤ n}.indicator Y := by
+    intro n t ht
+    rw [indicator_preimage, Set.ite]
+    -- the preimage `0 ⁻¹' t` is the constant set `{_ | 0 ∈ t}`
+    exact (((hσ.measurableSet _).1 (hYσ ht)).2 n).union
+      ((MeasurableSet.const (0 ∈ t)).diff (hσ.measurableSet_le_natCast n))
+  exact ⟨h_ad, fun τ hτ _ _ ↦ hY.mono (measurable_stoppedValue_of_countable
+    (fun _ ↦ h_ad.measurable) hτ.measurable') fun ω ↦ indicator_le_self _ _ ω⟩
+
 /-- **A bet placed at a single time.** For a function `f` measurable at time `n` of the filtration
 `ℱ` with expectation at most `1` under every member of the null, the process equal to `f` at time
 `n` and to `0` at every other time is an e-process. -/
 theorem isEProcess_ite_eq {n : ℕ} {f : Ω → ℝ≥0∞} (hf : Measurable[ℱ n] f)
     (hfS : ∀ P ∈ S, ∫⁻ ω, f ω ∂P ≤ 1) :
     IsEProcess (fun k ω ↦ if k = n then f ω else 0) ℱ S := by
-  refine .of_lintegral_le_one (fun k ↦ ?_) fun τ _ _ _ P hP ↦
-    (lintegral_mono fun ω ↦ ?_).trans (hfS P hP)
+  -- the bet held from the constant time `n` dominates it
+  refine (isEProcess_indicator_le (isStoppingTime_const ℱ n) ⟨hf.mono (ℱ.le n) le_rfl, hfS⟩
+    (by rwa [IsStoppingTime.measurableSpace_const])).mono (fun k ↦ ?_) fun k ω ↦ ?_
   · split_ifs with hk
-    · exact hk ▸ hf
+    · subst hk
+      exact hf
     · exact measurable_const
-  · simp only [stoppedValue]
-    split_ifs
-    exacts [le_rfl, zero_le]
+  · split_ifs with hk <;> simp [hk]
 
 /-- The e-processes for a null form a convex set: a convex combination `a • E + b • F`, with
 `a + b = 1`, of two e-processes is an e-process. -/
