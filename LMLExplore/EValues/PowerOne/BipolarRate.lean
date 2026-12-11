@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.PowerOne.FiniteBlock
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Minimax
 
 /-!
 # Power one against one alternative
@@ -33,7 +34,8 @@ tests. The growth `a k` vanishes exactly when `Q ^ k` is in the effective null
 rate vanishes exactly when `Q` is in the i.i.d. saturation of `S₁`
 (`ProbabilityTheory.bipolarRate_eq_zero_iff_mem_iidSaturation`). The last claim of
 [RR26, Theorem 3.14], that `a n > 0` and `Q ^ n` lies outside the effective null for every
-`n ≥ k` once this holds at `k`, is `ProbabilityTheory.monotone_maxLogGrowth`.
+`n ≥ k` once this holds at `k`, is `ProbabilityTheory.monotone_maxLogGrowth` together with
+`ProbabilityTheory.maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull`.
 
 ## Main statements
 
@@ -65,7 +67,7 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 /-- **Power one against one alternative** [RR26, Theorem 3.14]. Let `S₁` be a null of probability
 measures and `Q` a probability measure on a measurable space `𝓧`; the observations are i.i.d.,
 with the filtration `Filtration.piLT`. The following are equivalent:
-1. for every `α ≠ 0`, a level-`α` sequential test for the i.i.d. null is finite almost surely
+1. for every `α ≠ 0`, some level-`α` sequential test for the i.i.d. null is finite almost surely
    under the i.i.d. law of `Q`;
 2. the same for some `α < 1`;
 3. for some `k`, `Q ^ k` is outside the effective null of the `k`-sample null;
@@ -105,21 +107,14 @@ theorem exists_isLevelStoppingTime_ae_lt_top_bipolarRate_tfae
     exact measure_le_iSup_of_mem_effectiveSet hQk (hB m)
   tfae_have 3 → 2 := fun ⟨k, hk⟩ ↦ by
     -- a test of `k` observations with power larger than its level, with real values
-    obtain ⟨α, -, hα1, φ, hφ, hφQ⟩ := (exists_powered_test_iff _).2 hk
-    have hint (μ : Measure (Fin k → 𝓧)) : ∫ x, (φ x).toReal ∂μ = (∫⁻ x, φ x ∂μ).toReal :=
-      integral_toReal hφ.measurable.aemeasurable
-        (ae_of_all _ fun x ↦ (hφ.le_one x).trans_lt ENNReal.one_lt_top)
-    have hαtop : α ≠ ∞ := hα1.ne_top
+    obtain ⟨α, -, -, φ, hφ, hφQ⟩ := (exists_powered_test_iff _).2 hk
+    obtain ⟨ψ, q, δ, hψm, hψ, hδ, hψP, hψQ⟩ := exists_add_le_integral_of_iSup_lt_iInf
+      (S := sampleNull S₁ k) (T := {Measure.pi fun _ : Fin k ↦ Q})
+      (forall_mem_singleton.2 inferInstance) hφ.measurable hφ.le_one
+      (by simpa using (iSup₂_le hφ.lintegral_le).trans_lt hφQ)
     have h16 := (h.out 1 6).2
-    refine h16 ⟨fun _ ↦ k, fun _ x ↦ (φ x).toReal, fun _ ↦ α.toReal,
-      fun _ ↦ hφ.measurable.ennreal_toReal, fun _ x ↦ ⟨ENNReal.toReal_nonneg,
-        ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using hφ.le_one x)⟩,
-      fun _ P hP ↦ ?_, 0, ?_⟩
-    · rw [hint]
-      exact ENNReal.toReal_mono hαtop (hφ.lintegral_le _ (pi_mem_sampleNull hP))
-    · rw [hint]
-      refine (ENNReal.toReal_lt_toReal hαtop (ne_top_of_le_ne_top ENNReal.one_ne_top ?_)).2 hφQ
-      exact (lintegral_mono hφ.le_one).trans (by simp)
+    exact h16 ⟨fun _ ↦ k, fun _ ↦ ψ, fun _ ↦ q, fun _ ↦ hψm, fun _ ↦ hψ,
+      fun _ _ hP ↦ hψP _ (pi_mem_sampleNull hP), 0, (lt_add_of_pos_right q hδ).trans_le (hψQ _ rfl)⟩
   tfae_have 3 → 4 := fun ⟨k, hk⟩ ↦ ⟨k, (maxLogGrowth_nonneg Q hS₁' k).lt_of_ne fun h0 ↦
     hk ((maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q hS₁' k).1 h0.symm)⟩
   tfae_have 4 → 5 := fun ⟨k, hk⟩ ↦ (bipolarRate_nonneg Q hS₁').lt_of_ne fun hd ↦ by
