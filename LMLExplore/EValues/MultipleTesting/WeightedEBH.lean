@@ -21,7 +21,7 @@ procedure applied to the e-values `w i * e i`. The e-BH procedure of
 `LMLExplore.EValues.MultipleTesting.EBH` is the case of the weights `1 / K` on all `K` hypotheses,
 and its API is derived from the one of this file.
 
-Weighted self-consistent sets belong to the e-closure of the weighted e-collection
+Weighted self-consistent sets are the members of the e-closure of the weighted e-collection
 `S ↦ ∑ i ∈ S, γ i * E i` for the false discovery proportion. Hence, for every set `N` of
 hypotheses, a weighted self-consistent rejection procedure has expected false discovery proportion
 for `N` at most `α * ∑ i ∈ N, γ i * ∫⁻ E i`, whatever the dependence of the statistics
@@ -53,8 +53,8 @@ true nulls `N` with e-variables, weighted e-BH thus has false discovery rate at 
 * `ProbabilityTheory.weightedEBH_congr`, `ProbabilityTheory.map_weightedEBH`: weighted e-BH
   depends on the level and the weights only through their products, and commutes with relabelling
   the hypotheses.
-* `ProbabilityTheory.IsWeightedSelfConsistent.mem_eClosure`: a weighted self-consistent set
-  belongs to the e-closure of the weighted e-collection for the false discovery proportion.
+* `ProbabilityTheory.mem_eClosure_weightedECollection_iff`: the e-closure of the weighted
+  e-collection for the false discovery proportion consists of the weighted self-consistent sets.
 * `ProbabilityTheory.lintegral_iSup_fdp_div_le_of_isWeightedSelfConsistent`,
   `ProbabilityTheory.lintegral_fdp_le_of_isWeightedSelfConsistent`: the post-hoc and fixed-level
   bounds on the false discovery rate of weighted self-consistent procedures, the second from
@@ -154,6 +154,11 @@ theorem weightedECollection_empty (γ : ι → ℝ≥0∞) (E : ι → Ω → �
   ext ω
   simp [weightedECollection_def]
 
+@[simp]
+theorem weightedECollection_singleton (γ : ι → ℝ≥0∞) (E : ι → Ω → ℝ≥0∞) (i : ι) (ω : Ω) :
+    weightedECollection γ E {i} ω = γ i * E i ω := by
+  simp [weightedECollection_def]
+
 /-- The weighted e-collection is monotone in the set of hypotheses. -/
 theorem weightedECollection_mono (h : S ⊆ S') :
     weightedECollection γ E S ≤ weightedECollection γ E S' :=
@@ -190,14 +195,29 @@ theorem isEVar_weightedECollection (hγ : ∑' i, γ i ≤ 1) (hE : ∀ i ∈ S,
   exact isEVar_finsetSum_mul S (fun i hi ↦ (hE i hi).anti_set (Set.biInter_subset_of_mem hi))
     ((sum_le_tsum S).trans hγ)
 
+/-- **The e-closure of the weighted e-collection** for the false discovery proportion consists of
+the weighted self-consistent sets. -/
+theorem mem_eClosure_weightedECollection_iff [DecidableEq ι] {α : ℝ≥0∞} {R : Finset ι} {ω : Ω} :
+    R ∈ eClosure fdp α (weightedECollection γ E) ω ↔ IsWeightedSelfConsistent γ (E · ω) α R := by
+  refine ⟨fun h i hi ↦ ?_, fun h ↦ mem_eClosure.2 fun S ↦ ?_⟩
+  · -- The statistic of `{i}` bounds the contribution `(#R)⁻¹` of `i` to the false discovery
+    -- proportion of `R`.
+    have hi' := mem_eClosure.1 h {i}
+    rw [fdp_eq_sum_inv_card, inter_singleton_of_mem hi, sum_singleton,
+      weightedECollection_singleton, ENNReal.inv_le_iff_le_mul
+        (fun _ ↦ Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi))
+        fun h' ↦ absurd h' (ENNReal.natCast_ne_top _)] at hi'
+    calc 1 ≤ #R * (α * (γ i * E i ω)) := hi'
+      _ = α * γ i * #R * E i ω := by ring
+  · rw [weightedECollection_def]
+    exact h.fdp_le S
+
 /-- **Weighted self-consistent sets belong to the e-closure** of the weighted e-collection for
 the false discovery proportion. -/
 theorem IsWeightedSelfConsistent.mem_eClosure [DecidableEq ι] {α : ℝ≥0∞} {R : Finset ι} {ω : Ω}
     (h : IsWeightedSelfConsistent γ (E · ω) α R) :
     R ∈ eClosure fdp α (weightedECollection γ E) ω :=
-  ProbabilityTheory.mem_eClosure.2 fun S ↦ by
-    rw [weightedECollection_def]
-    exact h.fdp_le S
+  mem_eClosure_weightedECollection_iff.2 h
 
 end WeightedECollection
 
