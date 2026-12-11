@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.Numeraire.Duality
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
+import LMLExplore.EValues.Numeraire.LogOptimal
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Function.LpSpace.Complete
 import LMLExplore.MeasureTheory.Integral.EReal
@@ -43,11 +44,11 @@ not lie in `S`.
   **entropy minimizing sequences** converge to the reverse information projection: when
   `klInf Q S < ∞`, `P n ∈ S` and `klIntegral Q (P n) → klInf Q S`, `log p_n → log p*` in `L¹(Q)`
   [LRR25, Corollary 4.11].
+* `ProbabilityTheory.klIntegral_ripr_eq_klInf`: when `klInf Q S` is finite, it is the relative
+  entropy from `Q` to its reverse information projection (part of [LRR25, Corollary 4.11]).
 * `ProbabilityTheory.rnDeriv_ae_eq_rnDeriv_ripr_of_klIntegral_eq_klInf`: a member of `S` at which
   the relative entropy from `Q` attains `klInf Q S < ∞` has, `Q`-almost surely, the density of the
   reverse information projection (part of [LRR25, Corollary 4.11]).
-* `ProbabilityTheory.klIntegral_ripr_eq_klInf`: when `klInf Q S` is finite, it is the relative
-  entropy from `Q` to its reverse information projection (part of [LRR25, Corollary 4.11]).
 
 ## Implementation notes
 
@@ -71,6 +72,12 @@ assumed: it follows from `Q ≪ P n`. For those `P'`, `∫ log (p' / p_n) dQ` is
 `klIntegral Q (P n) - klInf Q S`: this gives Corollary 4.11 from Corollary 4.10. The paper states
 both corollaries for nulls of probability measures and Mathlib's `klDiv`, which agrees with
 Statlib's `klIntegral` there.
+
+By `ProbabilityTheory.klIntegral_ripr_eq_klInf` and Statlib's `maxUtility_eq_klIntegral_ripr`, a
+finite `klInf Q S` is the largest e-power of `S`. A member of `S` at which it is attained is then
+a minimizer of `klIntegral Q ·` over the effective null, whose part absolutely continuous with
+respect to `Q` is the reverse information projection
+(`ProbabilityTheory.ripr_eq_withDensity_rnDeriv_of_klIntegral_le_maxEPower`).
 
 The file is adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in the paper project
@@ -378,33 +385,6 @@ theorem tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral
       (tendsto_const_nhds (x := -klInf Q S)) (.inl hfin) (.inl hI_bot)
     simpa only [← sub_eq_add_neg, EReal.sub_self hfin hI_bot] using h
 
-/-- **A minimizer of the relative entropy has the density of the reverse information projection**
-(part of [LRR25, Corollary 4.11]). For `S`, `μ` and `Q` as in
-`ProbabilityTheory.tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral`, a
-member `P'` of `S` with `klIntegral Q P' = klInf Q S < ∞` has, `Q`-almost surely, the density
-with respect to `μ` of the reverse information projection. -/
-theorem rnDeriv_ae_eq_rnDeriv_ripr_of_klIntegral_eq_klInf [IsProbabilityMeasure Q] [SigmaFinite μ]
-    (hS : ∀ P ∈ S, P univ ≤ 1) (hSμ : ∀ P ∈ S, P ≪ μ) (hconv : Convex ℝ≥0∞ S)
-    (hfin : klInf Q S ≠ ⊤) {P' : Measure Ω} (hP' : P' ∈ S) (hmin : klIntegral Q P' = klInf Q S) :
-    P'.rnDeriv μ =ᵐ[Q] (ripr Q S).rnDeriv μ := by
-  have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
-  have hQP' : Q ≪ P' := absolutelyContinuous_of_klIntegral_ne_top (by rwa [hmin])
-  have hQμ : Q ≪ μ := hQP'.trans (hSμ P' hP')
-  have hR : ripr Q S ≪ μ :=
-    absolutelyContinuous_of_mem_effectiveSet (ripr_mem_effectiveSet Q hS) hSμ
-  -- the constant sequence `P'` minimizes the relative entropy
-  have h := tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral (μ := μ) hS hSμ
-    hconv hfin (fun _ ↦ hP') (by rw [← hmin]; exact tendsto_const_nhds)
-  rw [tendsto_const_nhds_iff, eLpNorm_eq_zero_iff one_ne_zero] at h
-  filter_upwards [h, hQP'.ae_le (Measure.rnDeriv_pos (hSμ P' hP')),
-    hQμ.ae_le (Measure.rnDeriv_ne_top P' μ),
-    (absolutelyContinuous_ripr hS (hQP'.absolutelyContinuousSet hP')).ae_le
-      (Measure.rnDeriv_pos hR), hQμ.ae_le (Measure.rnDeriv_ne_top (ripr Q S) μ)]
-    with ω hω h0 htop h0' htop'
-  rw [Pi.zero_apply, sub_eq_zero] at hω
-  exact (ENNReal.toReal_eq_toReal_iff' htop htop').1 (Real.log_injOn_pos
-    (ENNReal.toReal_pos h0.ne' htop) (ENNReal.toReal_pos h0'.ne' htop') hω)
-
 /-- **The smallest relative entropy is attained at the reverse information projection** (part of
 [LRR25, Corollary 4.11]). For `S`, `μ` and `Q` as in
 `ProbabilityTheory.tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral`, with
@@ -439,5 +419,29 @@ theorem klIntegral_ripr_eq_klInf [IsProbabilityMeasure Q] [SigmaFinite μ]
   · simpa using EReal.Tendsto.add tendsto_const_nhds (EReal.tendsto_coe_ennreal.2 hL)
       (.inr (by simp)) (.inr (by simp))
   exact klIntegral_le_klIntegral_ripr_add_eLpNorm hS hSμ (hP n) (hN n hn).ne
+
+/-- **A minimizer of the relative entropy has the density of the reverse information projection**
+(part of [LRR25, Corollary 4.11]). For `S`, `μ` and `Q` as in
+`ProbabilityTheory.tendsto_eLpNorm_log_rnDeriv_sub_log_rnDeriv_ripr_of_tendsto_klIntegral`, a
+member `P'` of `S` with `klIntegral Q P' = klInf Q S < ∞` has, `Q`-almost surely, the density
+with respect to `μ` of the reverse information projection. -/
+theorem rnDeriv_ae_eq_rnDeriv_ripr_of_klIntegral_eq_klInf [IsProbabilityMeasure Q] [SigmaFinite μ]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hSμ : ∀ P ∈ S, P ≪ μ) (hconv : Convex ℝ≥0∞ S)
+    (hfin : klInf Q S ≠ ⊤) {P' : Measure Ω} (hP' : P' ∈ S) (hmin : klIntegral Q P' = klInf Q S) :
+    P'.rnDeriv μ =ᵐ[Q] (ripr Q S).rnDeriv μ := by
+  have := isFiniteMeasure_of_mem_effectiveSet hS (subset_effectiveSet hP')
+  have hQμ : Q ≪ μ :=
+    (absolutelyContinuous_of_klIntegral_ne_top (by rwa [hmin])).trans (hSμ P' hP')
+  -- the largest e-power is `klInf Q S`, so that `P'` attains it and the reverse information
+  -- projection is the part of `P'` absolutely continuous with respect to `Q`
+  have h_eq : maxEPower Q S = klInf Q S := by
+    rw [maxEPower_def, maxUtility_eq_klIntegral_ripr hS, klIntegral_ripr_eq_klInf hS hSμ hconv hfin]
+  rw [ripr_eq_withDensity_rnDeriv_of_klIntegral_le_maxEPower hS (subset_effectiveSet hP')
+    (hmin.trans h_eq.symm).le (by rwa [h_eq])]
+  -- the density of `Q.withDensity (dP'/dQ)` with respect to `μ` is `dP'/dQ * dQ/dμ = dP'/dμ`
+  filter_upwards [hQμ.ae_le (Measure.rnDeriv_withDensity_left
+    (Measure.measurable_rnDeriv P' Q).aemeasurable (Measure.rnDeriv_ne_top P' Q)),
+    Measure.rnDeriv_mul_rnDeriv' (μ := P') hQμ] with ω h_dens h_chain
+  rw [h_dens, ← h_chain, Pi.mul_apply]
 
 end ProbabilityTheory
