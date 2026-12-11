@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.RandomizedMarkov
+import LMLExplore.EValues.EProcess.SequentialTest
 
 /-!
 # The randomized Ville inequality

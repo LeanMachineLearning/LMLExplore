@@ -11,7 +11,7 @@ public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
-import Mathlib.Probability.Independence.Integration
+import LMLExplore.Probability.Independence.Integration
 import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
@@ -89,16 +89,9 @@ theorem iIndepFun.lintegral_tsum_indicator_lt_eq_mul (hX : iIndepFun X μ)
       fun j ↦ ((hg.comp (hXm j)).indicator (hA' j)).aemeasurable,
     lintegral_enat_eq_tsum μ hA', ← ENNReal.tsum_mul_left]
   refine tsum_congr fun j ↦ ?_
-  have h : ∀ ω, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω =
-      {ω | (j : ℕ∞) < τ ω}.indicator 1 ω * g (X j ω) := fun ω ↦ by
-    by_cases hω : ω ∈ {ω | (j : ℕ∞) < τ ω} <;> simp [hω]
-  simp_rw [h]
   -- the event `{j < τ}` is determined by the past, independent of `X j`
-  rw [lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
-    (f := {ω | (j : ℕ∞) < τ ω}.indicator 1) (g := fun ω ↦ g (X j ω)) (Filtration.le _ j)
-    (hXm j).comap_le (Filtration.indep_naturalLT hXm hX j).symm
-    (measurable_const.indicator (hA j)) (hg.comp (comap_measurable (X j))),
-    lintegral_indicator_one (hA' j), hm j, mul_comm]
+  rw [lintegral_indicator (hA' j), (Filtration.indep_naturalLT hXm hX j).symm.setLIntegral_eq_mul
+    (Filtration.le _ j) (hXm j).aemeasurable (hA j) hg.aemeasurable, hm j, mul_comm]
 
 end Wald
 

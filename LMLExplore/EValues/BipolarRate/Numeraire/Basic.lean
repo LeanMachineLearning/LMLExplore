@@ -67,10 +67,17 @@ The upper bound `limsup (1/n) log (X* n) ≤ d` holds for every sequence of `n`-
 
 The logarithm of the numeraire is truncated above, as a real number, with `ENNReal.truncLog`, at
 a level where its mean still exceeds a given real, by monotone convergence
-(`MeasureTheory.exists_integrable_truncLog_lt_integral`). The statements and proofs are adapted from
-`EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/NumeraireAux.lean` (commit
-`dd4072f`) in the paper project `RemyDegenne/evalues_research`, which formalize [EVR26, Note 01],
-rewritten on the API of LMLExplore.
+(`MeasureTheory.exists_integrable_truncLog_lt_integral`).
+
+`ProbabilityTheory.ae_tendsto_log_numeraire_div_bipolarRate` is the case of the Dirac prior at
+`Q₁` of `ProbabilityTheory.ae_tendsto_log_numeraire_bind_div_bipolarRate`, on the numeraires
+against a mixture of i.i.d. alternatives, whose proof reuses the lower bound of this file and
+replaces the comparison step by Barron's argument.
+
+The statements and proofs are adapted from `EValuesResearch/Results/Numeraire.lean` and
+`EValuesResearch/Results/NumeraireAux.lean` (commit `dd4072f`) in the paper project
+`RemyDegenne/evalues_research`, which formalize [EVR26, Note 01], rewritten on the API of
+LMLExplore.
 
 ## References
 

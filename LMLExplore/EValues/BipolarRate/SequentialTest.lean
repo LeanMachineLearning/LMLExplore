@@ -9,15 +9,13 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # Sequential tests whose expected number of observations attains the bipolar rate
@@ -49,7 +47,8 @@ complete blocks reaches `α⁻¹`.
 * **Expected number of observations.** The test stops at the latest at the end of the block where
   the sum of the values of `v` on the blocks first reaches `log (1/α)`. By Wald's argument for
   increments bounded above by `C`, the expected number of these blocks is at most
-  `(log (1/α) + C) / a` (`ProbabilityTheory.lintegral_hittingAfter_sum_seqBlock_le`), so that
+  `(log (1/α) + C) / a`, so that `𝔼[τ α] ≤ m (log (1/α) + C) / a`
+  (`ProbabilityTheory.lintegral_toENNReal_le_of_le_sum_seqBlock`) and
   `𝔼[τ α] / log (1/α) ≤ (m / a) (1 + C / log (1/α))`, which tends to `m / a < 1 / d'`.
 
 ## Main statements
@@ -72,8 +71,10 @@ The tests are first built for the filtration `Filtration.piLE`, where `τ + 1` o
 been made at a time `τ`, and shifted by one: `τ + 1` is a stopping time of `Filtration.piLT`
 exactly when `τ` is one of `Filtration.piLE` (`MeasureTheory.isStoppingTime_add_one_iff`).
 
-The monotone convergence of the extended integrals of the truncations `min f k` is
-`MeasureTheory.eintegral_le_of_forall_min_le`. The statements and proofs are adapted
+The bounded bet of `ProbabilityTheory.exists_bounded_bet` is the truncated logarithm of the
+mixture of an e-variable with a constant,
+`ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`, for the probability
+measures of the null. The statements and proofs are adapted
 from `EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/NumeraireAux.lean`
 (commit `dd4072f`) in the paper project `RemyDegenne/evalues_research`, which formalize
 [EVR26, Note 01], rewritten on the API of LMLExplore: the tests are Mathlib's hitting times
@@ -113,149 +114,41 @@ theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L 
       (∀ P ∈ S₁, IsProbabilityMeasure P →
         ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) ∧
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
-  -- the bet is an `m`-sample e-variable of expected logarithm above `m L`, mixed with a small
-  -- constant, with its logarithm truncated above
-  obtain ⟨k, Y, hYe, hYL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate hL
-  refine ⟨k + 1, k.succ_ne_zero, ?_⟩
-  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hYL
-  generalize k + 1 = m at Y hYe hYL ⊢
-  set μQ := Measure.pi fun _ : Fin m ↦ Q₁
-  -- the `m`-sample e-variable `Y` has expected logarithm above a real `L' > m L`
-  obtain ⟨L', hL'1, hL'2⟩ := EReal.lt_iff_exists_real_btwn.1 hYL
-  rw [EReal.coe_lt_coe_iff] at hL'1
-  -- mixed with a constant, at the cost `θ` in expected logarithm
-  set θ := (L' - m * L) / 2 with hθ
-  have hθ0 : 0 < θ := by rw [hθ]; linarith
-  have hδ0 : 0 < 1 - Real.exp (-θ) := sub_pos.2 (Real.exp_lt_one_iff.2 (neg_lt_zero.2 hθ0))
-  set W : (Fin m → 𝓧) → ℝ≥0∞ := fun x ↦
-    ENNReal.ofReal (Real.exp (-θ)) * Y x + ENNReal.ofReal (1 - Real.exp (-θ))
-  have hWm : Measurable W := (measurable_const.mul hYe.measurable).add measurable_const
-  have hWδ (x : Fin m → 𝓧) : ENNReal.ofReal (1 - Real.exp (-θ)) ≤ W x := le_add_self
-  have hW0 (x : Fin m → 𝓧) : W x ≠ 0 :=
-    (lt_of_lt_of_le (ENNReal.ofReal_pos.2 hδ0) (hWδ x)).ne'
-  have hWL : (((m * L + θ) : ℝ) : EReal) < ∫ᵉ x, ENNReal.log (W x) ∂μQ := by
-    calc (((m * L + θ) : ℝ) : EReal)
-    _ = ((L' + -θ : ℝ) : EReal) := by
-      congr 1
-      rw [hθ]
-      ring
-    _ < ∫ᵉ x, ENNReal.log (Y x) ∂μQ + ((-θ : ℝ) : EReal) := by
-      rw [EReal.coe_add]
-      exact EReal.add_lt_add_right_coe hL'2 _
-    _ = ∫ᵉ x, ENNReal.log (ENNReal.ofReal (Real.exp (-θ)) * Y x) ∂μQ := by
-      rw [eintegral_log_const_mul (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne' ENNReal.ofReal_ne_top
-        hYe.measurable.aemeasurable, ENNReal.log_ofReal_exp]
-    _ ≤ ∫ᵉ x, ENNReal.log (W x) ∂μQ := eintegral_mono fun _ ↦ ENNReal.log_le_log le_self_add
-  -- and with its logarithm truncated at a level `c` where its mean still exceeds `m L`
-  obtain ⟨c, hc⟩ : ∃ c : ℕ, ((m * L : ℝ) : EReal) <
-      ∫ᵉ x, min (ENNReal.log (W x)) (c : EReal) ∂μQ := by
-    by_contra! h
-    exact (hWL.trans_le (eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hWm)
-      h)).not_ge (EReal.coe_le_coe_iff.2 (by linarith))
-  set v : (Fin m → 𝓧) → ℝ := fun x ↦ ENNReal.truncLog c (W x)
-  have hv (x : Fin m → 𝓧) : (v x : EReal) = min (ENNReal.log (W x)) (c : EReal) := by
-    rw [ENNReal.coe_truncLog (hW0 x), EReal.coe_natCast]
-  have hvm : Measurable v := (ENNReal.measurable_truncLog c).comp hWm
-  -- `v` lies between `log (1 - exp (-θ))` and `c`
-  have hvb (x : Fin m → 𝓧) : v x ∈ Set.Icc (Real.log (1 - Real.exp (-θ))) c := by
-    refine ⟨?_, ?_⟩ <;> rw [← EReal.coe_le_coe_iff, hv x]
-    · refine le_min ?_ ?_
-      · rw [← ENNReal.log_ofReal_of_pos hδ0]
-        exact ENNReal.log_le_log (hWδ x)
-      · exact (EReal.coe_le_coe_iff.2 (Real.log_nonpos hδ0.le
-          (by linarith [Real.exp_pos (-θ)]))).trans (by exact_mod_cast Nat.zero_le c)
-    · rw [EReal.coe_natCast]
-      exact min_le_right _ _
-  refine ⟨v, hvm, ⟨_, fun x ↦ abs_le_max_abs_abs (hvb x).1 (hvb x).2⟩,
-    fun P hP hPp ↦ ?_, ?_⟩
-  · -- the bet `exp v` is at most `W`, whose expectation under the null is at most `1`
-    have hY1 : ∫⁻ x, Y x ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1 := by
-      exact hYe.lintegral_le_one (pi_mem_sampleNull hP)
-    have hexp (x : Fin m → 𝓧) : ENNReal.ofReal (Real.exp (v x)) ≤ W x := by
-      rw [← ENNReal.log_le_log_iff, ENNReal.log_ofReal_exp, hv x]
-      exact min_le_left _ _
-    calc ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P)
-    _ ≤ ∫⁻ x, W x ∂Measure.pi (fun _ : Fin m ↦ P) := lintegral_mono hexp
-    _ = ENNReal.ofReal (Real.exp (-θ)) * ∫⁻ x, Y x ∂Measure.pi (fun _ : Fin m ↦ P) +
-        ENNReal.ofReal (1 - Real.exp (-θ)) := by
-      rw [lintegral_add_right _ measurable_const, lintegral_const_mul _ hYe.measurable,
-        lintegral_const, measure_univ, mul_one]
-    _ ≤ ENNReal.ofReal (Real.exp (-θ)) * 1 + ENNReal.ofReal (1 - Real.exp (-θ)) := by gcongr
-    _ = 1 := by
-      rw [mul_one, ← ENNReal.ofReal_add (Real.exp_pos _).le hδ0.le, add_sub_cancel,
-        ENNReal.ofReal_one]
-  · -- the mean of `v` exceeds `m L`
-    have hvi : Integrable v μQ := Integrable.of_mem_Icc (Real.log (1 - Real.exp (-θ))) c
-      hvm.aemeasurable (ae_of_all _ hvb)
-    rw [eintegral_congr fun x ↦ (hv x).symm, eintegral_eq_integral hvi,
-      EReal.coe_lt_coe_iff] at hc
-    exact hc
+  -- an `m`-sample e-variable for the probability measures of the null with expected logarithm
+  -- above `m L`, mixed with a small constant and with its logarithm truncated above
+  obtain ⟨k, E, hE, hEL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate
+    (hL.trans_le (bipolarRate_anti (Set.inter_subset_left (t := {P | IsProbabilityMeasure P}))))
+  rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hEL
+  obtain ⟨C, v, hvm, hvC, hvP, hv⟩ := hE.exists_bounded_lt_integral_of_lt_eintegral_log _
+    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (Set.mem_ofPred.1 hP.2).measure_univ.le) _)
+    hEL
+  exact ⟨k + 1, k.succ_ne_zero, v, hvm, ⟨C, hvC⟩,
+    fun P hP hPp ↦ hvP _ (pi_mem_sampleNull ⟨hP, Set.mem_ofPred.2 hPp⟩), hv⟩
 
 /-! ### The sequential tests -/
 
-/-- The test that stops when the product of the bets over the complete blocks reaches `c > 1`
-makes at most `m` times as many observations as the number of blocks over which the product of the
-bets first reaches `c`. -/
-private lemma toENNReal_hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) (V : (Fin m → 𝓧) → ℝ≥0∞)
-    {c : ℝ≥0∞} (hc : 1 < c) (ω : ℕ → 𝓧) :
-    ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m V ((n + 1) / m) ω) (Set.Ici c) 0 ω) +
-        1 ≤ m * ENat.toENNReal (hittingAfter (seqBlockProd m V) (Set.Ici c) 0 ω) := by
-  set N : ℕ∞ := hittingAfter (seqBlockProd m V) (Set.Ici c) 0 ω with hN
-  by_cases hNtop : N = ⊤
-  · rw [hNtop, ENat.toENNReal_top, ENNReal.mul_top (by exact_mod_cast hm)]
-    exact le_top
-  obtain ⟨k, hk⟩ := ENat.ne_top_iff_exists.1 hNtop
-  have hck : c ≤ seqBlockProd m V k ω := by
-    have h := hittingAfter_mem_set_of_ne_top (u := seqBlockProd m V) (s := Set.Ici c) (n := 0)
-      (ω := ω) hNtop
-    rwa [← hN, ← hk] at h
-  have hk0 : k ≠ 0 := by
-    rintro rfl
-    exact (hck.trans_eq (seqBlockProd_zero m V ω)).not_gt hc
-  have hmk : 1 ≤ m * k := Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hm hk0)
-  -- at the time `m k - 1`, the product over the complete blocks is the product over `k` blocks
-  have hτ : hittingAfter (fun n ω ↦ seqBlockProd m V ((n + 1) / m) ω) (Set.Ici c) 0 ω ≤
-      WithTop.some (m * k - 1) := by
+/-- The test that stops when the product of the bets `exp v` over the complete blocks reaches `c`,
+with `log c = b > 0`, has made at most `k m` observations once the sum of the values of `v` over
+the first `k` blocks of `m` observations reaches `b`. -/
+private lemma hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} {c : ℝ≥0∞}
+    {b : ℝ} (hb : 0 < b) (hcb : ENNReal.log c = b) {k : ℕ} {ω : ℕ → 𝓧}
+    (hk : b ≤ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) :
+    hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 ω + 1 ≤ (k * m : ℕ) := by
+  -- the walk starts at `0 < b`, so it reaches `b` after at least one block
+  have hk0 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hb.trans_le hk).ne'
+  have hmk : 1 ≤ k * m := Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk0 hm)
+  -- at the time `k m - 1`, the product over the complete blocks is the product over `k` blocks
+  have hτ : hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 ω ≤ (k * m - 1 : ℕ) := by
     refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
-    rw [Set.mem_Ici, Nat.sub_add_cancel hmk, Nat.mul_div_cancel_left k (Nat.pos_of_ne_zero hm)]
-    exact hck
-  rw [← hk, ENat.toENNReal_coe]
-  calc ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m V ((n + 1) / m) ω) (Set.Ici c) 0 ω)
-      + 1
-  _ ≤ ((m * k - 1 : ℕ) : ℝ≥0∞) + 1 := by
-    gcongr
-    rw [← ENat.toENNReal_coe]
-    exact ENat.toENNReal_le.2 hτ
-  _ = ((m * k - 1 + 1 : ℕ) : ℝ≥0∞) := by rw [Nat.cast_add, Nat.cast_one]
-  _ = m * k := by rw [Nat.sub_add_cancel hmk, Nat.cast_mul]
-
-/-- **Expected number of observations of a block test.** Let `v` be a measurable function on `m`
-observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of
-`Q₁`, the test that stops when the product of the bets `exp v` over the complete blocks reaches
-`c = exp b > 1` makes at most `m (b + C) / a` observations in expectation. -/
-private lemma lintegral_hittingAfter_add_one_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
-    (ha : 0 < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) {c : ℝ≥0∞} (hc : 1 < c) {b : ℝ}
-    (hcb : ENNReal.log c = b) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m
-        (fun x ↦ ENNReal.ofReal (Real.exp (v x))) ((n + 1) / m) ω) (Set.Ici c) 0 ω) + 1
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
-      m * ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
-  -- the test stops by the end of the block at which the product over the blocks reaches `c`
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ seqBlockProd m
-        (fun x ↦ ENNReal.ofReal (Real.exp (v x))) ((n + 1) / m) ω) (Set.Ici c) 0 ω) + 1
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter (seqBlockProd m
-        fun x ↦ ENNReal.ofReal (Real.exp (v x))) (Set.Ici c) 0 ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
-    lintegral_mono fun ω ↦ toENNReal_hittingAfter_add_one_le hm _ hc ω
-  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter (seqBlockProd m
-        fun x ↦ ENNReal.ofReal (Real.exp (v x))) (Set.Ici c) 0 ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) :=
-    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)
-  _ ≤ m * ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
-    gcongr
-    exact lintegral_hittingAfter_seqBlockProd_le Q₁ hv hvC ha hcb
+    rw [Set.mem_Ici, Nat.cast_id, Nat.sub_add_cancel hmk,
+      Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)]
+    exact (le_seqBlockProd_ofReal_exp_iff hcb).2 hk
+  calc hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 ω + 1
+  _ ≤ (k * m - 1 : ℕ) + 1 := by gcongr
+  _ = (k * m : ℕ) := by rw [← Nat.cast_add_one, Nat.sub_add_cancel hmk]
 
 /-- **Block tests with an expected number of observations bounded under every alternative.**
 Let the members of the null be probability measures, and let `v` be a measurable function on
@@ -302,20 +195,19 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
   have hlog_bot : ENNReal.log α⁻¹ ≠ ⊥ := by simpa using hα1.ne_top
   set b := (ENNReal.log α⁻¹).toReal
   have hb : (b : EReal) = ENNReal.log α⁻¹ := EReal.coe_toReal hlog_top hlog_bot
-  have hb0 : 0 ≤ b := by
-    rw [← EReal.coe_le_coe_iff, hb, EReal.coe_zero, ENNReal.zero_le_log_iff]
-    exact (ENNReal.one_lt_inv.2 hα1).le
-  simp only [ENat.toENNReal_add_one]
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) + 1
+  have hb0 : 0 < b := by
+    rw [← EReal.coe_lt_coe_iff, hb, EReal.coe_zero, ENNReal.zero_lt_log_iff]
+    exact ENNReal.one_lt_inv.2 hα1
+  calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω + 1 : WithTop ℕ)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  _ ≤ m * ENNReal.ofReal ((b + C) / a) :=
-    lintegral_hittingAfter_add_one_le Q₁ hm hv hvC ha (ENNReal.one_lt_inv.2 hα1) hb.symm
+  _ ≤ ENNReal.ofReal (m * (b + C) / a) :=
+    lintegral_toENNReal_le_of_le_sum_seqBlock (fun _ ↦ Q₁) hm hv hvC ha (fun _ ↦ le_rfl)
+      fun k ω hk ↦ hittingAfter_add_one_le hm hb0 hb.symm hk
   _ = ENNReal.ofReal (m * C / a + b * (m / a)) := by
-    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
     congr 1
     ring
   _ ≤ ENNReal.ofReal (m * C / a) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal (m / a) := by
-    rw [EReal.toENNReal_of_ne_top hlog_top, ← ENNReal.ofReal_mul hb0]
+    rw [EReal.toENNReal_of_ne_top hlog_top, ← ENNReal.ofReal_mul hb0.le]
     exact ENNReal.ofReal_add_le
 
 /-- **Sequential tests attain the bipolar rate to first order.** For every real `d' > 0` below the

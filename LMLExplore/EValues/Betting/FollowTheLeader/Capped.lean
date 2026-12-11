@@ -185,9 +185,7 @@ private lemma ae_limsup_log_prod_div_le_iSup_eintegral_log_one (Q : Measure ℝ�
     (fun k ↦ (((hl k).comp measurable_fst).mul ((measurable_coe_nnreal_real.comp
       measurable_snd).sub_const 1)).const_add 1 |>.ennreal_ofReal)
     fun k ω ↦ isEVar_ofReal_one_add_mul_sub_one (hl1 k ω)
-  have hW := (hM.isEProcess fun P hP ↦
-    have := isProbabilityMeasure_of_mem_sequentialNull hP; inferInstance).anti_set
-      (iidNull_subset_sequentialNull hS)
+  have hW := hM.isEProcess.anti_set (iidNull_subset_sequentialNull hS)
   exact hW.ae_limsup_log_div_le_iSup_eintegral_log Q
 
 /-! ### A capped bet on an e-value is an uncapped bet on an affine image -/

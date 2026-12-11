@@ -8,7 +8,7 @@ module
 public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import LMLExplore.MarkovDecisionProcess.Optimality
 public import LMLExplore.MarkovDecisionProcess.PerformanceDifference
-public import LMLExplore.ReinforcementLearning.PolicyOptimization.SoftmaxPolicy
+public import LMLExplore.ReinforcementLearning.PolicyOptimization.SoftmaxPolicy.Basic
 
 /-!
 # Natural policy gradient

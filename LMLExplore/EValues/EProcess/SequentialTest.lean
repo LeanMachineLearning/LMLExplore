@@ -84,6 +84,11 @@ arbitrary, and p-processes are validated at the bounded stopping times, as e-pro
   `ProbabilityTheory.IsEProcess.isPProcess_inv_partialSups`: for every null, the inverse of an
   e-process and the inverse of its running maximum are p-processes [RRLK, Proposition 12 (1);
   RW, §7.4].
+* `ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
+  `ProbabilityTheory.IsEProcess.measure_exists_le_le`: **Ville's inequality for e-processes**,
+  under every member of the null [RW, Fact 7.6], and
+  `ProbabilityTheory.IsEProcess.ae_exists_forall_lt_natCast`: an e-process is almost surely
+  bounded.
 * `ProbabilityTheory.isSequentialTest_iff_forall_isStoppingTime`: a `{0, 1}`-valued adapted
   process is a level-`α` sequential test exactly when it rejects with probability at most `α` at
   every bounded stopping time [RRLK, §4.1].
@@ -101,10 +106,11 @@ arbitrary, and p-processes are validated at the bounded stopping times, as e-pro
   quasi-surely at most it at every time [RRLK, §4.2].
 * `ProbabilityTheory.IsSequentialTest.isAdmissibleSequentialTest_of_forall_exists`: a sufficient
   condition for the admissibility of a sequential test.
-* `ProbabilityTheory.IsTestSupermartingale.isSequentialTest`,
-  `ProbabilityTheory.IsTestSupermartingale.isAdmissibleSequentialTest`: rejecting from the first
-  time a test supermartingale reaches `α⁻¹` on is a level-`α` sequential test, which is admissible
-  when Ville's inequality is an equality [RRLK, Theorem 18 (3) and Corollary 29 (3)].
+* `ProbabilityTheory.IsEProcess.isSequentialTest_exists_le`: rejecting from the first time an
+  e-process reaches `α⁻¹` on is a level-`α` sequential test, and
+  `ProbabilityTheory.IsTestSupermartingale.isAdmissibleSequentialTest`: for a test
+  supermartingale, it is admissible when Ville's inequality is an equality [RRLK, Theorem 18 (3)
+  and Corollary 29 (3)].
 
 ## References
 
@@ -270,6 +276,28 @@ p-process, by Markov's inequality at each stopping time. -/
 theorem IsEProcess.isPProcess_inv (hE : IsEProcess E ℱ S) :
     IsPProcess (fun n ω ↦ (E n ω)⁻¹) ℱ S :=
   ⟨fun n ↦ (hE.adapted n).inv, fun _ hτ _ hτN ↦ (hE.isEVar_stoppedValue_of_le hτ hτN).isPVar_inv⟩
+
+/-- **Ville's inequality for e-processes**, at level `α` [RW, Fact 7.6]. Under every member of
+the null, the probability that an e-process ever reaches `α⁻¹` is at most `α`. -/
+theorem IsEProcess.measure_exists_inv_le_le (hE : IsEProcess E ℱ S) (hP : P ∈ S) (α : ℝ≥0∞) :
+    P {ω | ∃ n, α⁻¹ ≤ E n ω} ≤ α := by
+  simpa only [ENNReal.inv_le_iff_inv_le] using hE.isPProcess_inv.measure_exists_le_le hP α
+
+/-- **Ville's inequality for e-processes** [RW, Fact 7.6]. Under every member of the null, the
+probability that an e-process ever reaches a level `c` is at most `c⁻¹`. -/
+theorem IsEProcess.measure_exists_le_le (hE : IsEProcess E ℱ S) (hP : P ∈ S) (c : ℝ≥0∞) :
+    P {ω | ∃ n, c ≤ E n ω} ≤ c⁻¹ := by
+  simpa using hE.measure_exists_inv_le_le hP c⁻¹
+
+/-- **An e-process is almost surely bounded.** Under every member of the null, almost surely an
+e-process stays below some natural number. -/
+theorem IsEProcess.ae_exists_forall_lt_natCast (hE : IsEProcess E ℱ S) (hP : P ∈ S) :
+    ∀ᵐ ω ∂P, ∃ N : ℕ, ∀ n, E n ω < N := by
+  rw [ae_iff]
+  refine le_antisymm (ge_of_tendsto' ENNReal.tendsto_inv_nat_nhds_zero fun N ↦ ?_) zero_le
+  refine (measure_mono fun ω hω ↦ ?_).trans (hE.measure_exists_le_le hP N)
+  simp only [mem_ofPred_eq, not_exists, not_forall, not_lt] at hω
+  exact hω N
 
 /-- **The p-process of the running maximum of an e-process** [RRLK, Proposition 12 (1); RW, §7.4].
 The inverse `(partialSups E n)⁻¹` of the running maximum of an e-process is a p-process: the
@@ -489,25 +517,13 @@ theorem IsSequentialTest.isAdmissibleSequentialTest_of_forall_exists
       _ ≤ _ := measure_mono_ae hAB
   exact absurd (hψ.measure_exists_eq_one_le P hP) hlt.not_ge
 
-/-- Rejecting the null from the first time a test supermartingale reaches `α⁻¹` on is a level-`α`
-sequential test: this is Ville's inequality. -/
-theorem IsTestSupermartingale.isSequentialTest (hM : IsTestSupermartingale M ℱ S)
-    (α : ℝ≥0∞) :
-    IsSequentialTest (fun n ↦ {ω | ∃ k ≤ n, α⁻¹ ≤ M k ω}.indicator 1) ℱ S α where
-  adapted n := by
-    refine measurable_const.indicator ?_
-    have h_eq : {ω | ∃ k ≤ n, α⁻¹ ≤ M k ω} = ⋃ k ∈ Iic n, {ω | α⁻¹ ≤ M k ω} := by
-      ext ω
-      simp
-    rw [h_eq]
-    exact .biUnion (to_countable _) fun k hk ↦ ℱ.mono hk _ (hM.adapted k measurableSet_Ici)
-  eq_zero_or_eq_one n ω := by by_cases h : ∃ k ≤ n, α⁻¹ ≤ M k ω <;> simp [h]
-  measure_exists_eq_one_le P hP := by
-    refine (hM.measure_exists_inv_le_le hP α).trans' (measure_mono fun ω ⟨n, hn⟩ ↦ ?_)
-    by_cases h : ∃ k ≤ n, α⁻¹ ≤ M k ω
-    · obtain ⟨k, -, hk⟩ := h
-      exact ⟨k, hk⟩
-    · simp [h] at hn
+/-- **Thresholding the running maximum of an e-process**: rejecting the null from the first time
+an e-process reaches `α⁻¹` on is a level-`α` sequential test. This is Ville's inequality. -/
+theorem IsEProcess.isSequentialTest_exists_le (hE : IsEProcess E ℱ S) (α : ℝ≥0∞) :
+    IsSequentialTest (fun n ↦ {ω | ∃ k ≤ n, α⁻¹ ≤ E k ω}.indicator 1) ℱ S α := by
+  -- thresholding the p-process of the running maximum, `(partialSups E n)⁻¹`, at `α`
+  simpa only [ENNReal.inv_le_iff_inv_le, partialSups_apply, Finset.sup'_apply, Finset.le_sup'_iff,
+    Finset.mem_Iic] using hE.isPProcess_inv_partialSups.isSequentialTest α
 
 /-- **Admissible sequential tests from test supermartingales** [RRLK, Theorem 18 (3) and
 Corollary 29 (3)]. For a test supermartingale `M` for the null `S` and a level `α ≠ ∞`, rejecting
@@ -526,7 +542,7 @@ theorem IsTestSupermartingale.isAdmissibleSequentialTest (hM : IsTestSupermartin
   have h0 (n : ℕ) (ω : Ω) :
       {ω | ∃ k ≤ n, α⁻¹ ≤ M k ω}.indicator (1 : Ω → ℝ≥0∞) ω = 0 ↔ ∀ k ≤ n, M k ω < α⁻¹ := by
     simp [indicator_apply_eq_zero]
-  refine (hM.isSequentialTest α).isAdmissibleSequentialTest_of_forall_exists hα
+  refine (hM.isEProcess.isSequentialTest_exists_le α).isAdmissibleSequentialTest_of_forall_exists hα
     fun n s hs hs0 hP₀ ↦ ?_
   obtain ⟨P, hP, hPs, hPα⟩ := hMα n s hs (fun ω hω ↦ (h0 n ω).1 (hs0 hω)) hP₀
   refine ⟨P, hP, ?_, ?_⟩

@@ -14,6 +14,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.SequentialLearning.FiniteActions
 
@@ -259,31 +260,24 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     (hD := fun t s ↦ measurableSet_blockBetReaches hV (c t) s)
     (fun t s ↦ by simpa only [Set.mem_ofPred_eq] using dependsOn_blockBetReaches (c t) s) κ]
     with ω hω
-  -- once `a` has been pulled `m k` times, with `k` the hitting time of `c n` by the row of `a`,
-  -- the product of the bets has reached every level `c t ≤ c n`, and `a` is no longer played
-  rcases eq_or_ne (hittingAfter (seqBlockProd m V) (Set.Ici (c n)) 0 fun i ↦ ω.2 i a) ⊤
-    with htop | htop
-  · simp only [hK, htop]
-    -- the top of `WithTop ℕ` is the top of `ℕ∞`
-    change _ ≤ (m : ℝ≥0∞) * ENat.toENNReal (⊤ : ℕ∞)
-    rw [ENat.toENNReal_top, ENNReal.mul_top (by exact_mod_cast hm)]
-    exact le_top
-  obtain ⟨k, hk⟩ := ENat.ne_top_iff_exists.1 htop
-  have hreach : BlockBetReaches V (c n) (m * k) fun i ↦ ω.2 i a := by
-    rw [blockBetReaches_iff_hittingAfter_le, ← hk,
-      Nat.mul_div_cancel_left k (Nat.pos_of_ne_zero hm)]
-    -- the two casts of `k` to `ℕ∞` agree by definition
-    exact le_rfl
+  -- once the product of the bets on the row of `a` has reached `c n` after `k` blocks and `a` has
+  -- been pulled `k m` times, the product has reached every level `c t ≤ c n`, and `a` is no longer
+  -- played
+  rw [hK, ← ENat.toENNReal_coe (pullCount _ a n ω)]
+  refine toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ ?_
+  have hreach : BlockBetReaches V (c n) (k * m) fun i ↦ ω.2 i a :=
+    blockBetReaches_iff.2 ⟨k, (Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)).ge, Set.mem_Ici.1 hk⟩
   have hle : pullCount (Bandits.ArrayModel.action (blockBetAlgorithm a b x₀ hV c)) a n ω ≤
-      m * k := pullCount_le_of_forall_lt_imp fun t ht hta ↦ by
+      k * m := pullCount_le_of_forall_lt_imp fun t ht hta ↦ by
     rw [blockBetAlgorithm_def] at hta ⊢
     by_contra! hkt
     -- membership in the test set `{x | BlockBetReaches V (c t) s x}` is `BlockBetReaches`, which
     -- `simp` reads through
     simp only [hω t, hreach.mono (hc ht.le) hkt, ↓reduceIte] at hta
     exact hab hta.symm
-  simp only [hK, ← hk, ENat.toENNReal_coe]
-  exact_mod_cast hle
+  -- bring the cast of `k * m` to `WithTop ℕ` to the cast to `ℕ∞` of the left side
+  rw [Nat.cast_withTop, ENat.some_eq_natCast]
+  exact Nat.cast_le.2 hle
 
 /-- **The rounds that do not play the informative arm at an alternative.** For a bet of
 expectation at most `1` under the `m`-fold product of `ν a`, along a run of `blockBetAlgorithm`

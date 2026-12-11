@@ -12,6 +12,7 @@ import LMLExplore.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 
 /-!
 # Elementary bounds on the real logarithm
@@ -602,7 +603,7 @@ theorem eventually_log_le_mul_of_isBigO {r : ℕ → ℝ} {p : ℝ}
 
 /-- `log (1 / x) → ∞` as `x → 0⁺`. -/
 theorem tendsto_log_one_div_nhdsGT_zero : Tendsto (fun x ↦ log (1 / x)) (𝓝[>] 0) atTop := by
-  simpa only [one_div, Function.comp_def] using tendsto_log_atTop.comp tendsto_inv_nhdsGT_zero
+  simpa using tendsto_log_one_div_sub_atTop 0
 
 /-- `log (n + 1) / n → 0` as `n → ∞`. -/
 theorem tendsto_log_natCast_add_one_div_natCast :

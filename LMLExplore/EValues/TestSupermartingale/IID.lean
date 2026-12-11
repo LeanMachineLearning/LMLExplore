@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.EValues.EProcess.SequentialTest
 import LMLExplore.EValues.TestSupermartingale.SequentialNull
 import LMLExplore.Probability.Moments.SubGaussian.Bounded
 
@@ -88,8 +89,7 @@ null `{P ^ ℕ | P ∈ S}` and `Filtration.piLT`. -/
 theorem IsEVar.isEProcess_prod_piLT (hS : ∀ P ∈ S, IsProbabilityMeasure P) (he : IsEVar e S) :
     IsEProcess (fun n ω ↦ ∏ i : Fin n, e (ω i))
       (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S) :=
-  (he.isTestSupermartingale_prod_piLT hS).isEProcess fun P hP ↦
-    have := isProbabilityMeasure_of_mem_iidNull hS P hP; inferInstance
+  (he.isTestSupermartingale_prod_piLT hS).isEProcess
 
 /-- **Ville's inequality for products over blocks.** If a function `V` of `m` observations has
 expectation at most `1` under the `m`-fold product of `P`, then under the i.i.d. law of `P` the
@@ -177,7 +177,7 @@ theorem ae_forall_eventually_neg_mul_le_sum_of_abs_le [Countable 𝓧] [Measurab
   have hbdd : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ P), ∀ m, ∃ N : ℕ, ∀ n,
       ∏ k ∈ Finset.range n, g m k ω (ω k) < N :=
     ae_all_iff.2 fun m ↦ IsEProcess.ae_exists_forall_lt_natCast
-      ((hW m).isEProcess (by rintro _ rfl; infer_instance)) (Set.mem_singleton _)
+      (hW m).isEProcess (Set.mem_singleton _)
   filter_upwards [hbdd] with ω hb ε hε
   obtain ⟨m, hm⟩ := exists_nat_gt (2 * L / ε)
   obtain ⟨N, hN⟩ := hb m

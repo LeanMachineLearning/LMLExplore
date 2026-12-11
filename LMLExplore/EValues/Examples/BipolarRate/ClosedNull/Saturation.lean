@@ -18,7 +18,8 @@ Let `Q` be a probability measure on `ℕ` and, for `j : ℕ`, let
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`. When `Q` charges every point, the bipolar rate of `Q`
 against the i.i.d. null of the laws `P_j` is `log 2`, while the smallest relative entropy from `Q`
 to the null is infinite, and the null is weakly closed
-(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`).
+(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`).
 
 On a countable space, the bipolar rate is the smallest divergence from the alternative to the
 i.i.d. saturation of the null (`ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation`), whose

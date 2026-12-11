@@ -19,9 +19,10 @@ import LMLExplore.Identification.Task.DesignRate.Basic
 Let `Q` be a probability measure on `ℕ` that charges every point and, for `j : ℕ`, let
 `P_j = Q(· | ≠ j) / 2 + δ_{j + 1} / 2`, so that `KL(Q, P_j) = ∞` for every `j` although the bipolar
 rate of `Q` against the i.i.d. null of the laws `P_j` is `log 2`
-(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`). Consider identification tasks with
-countably many answers, and an admissible model `θ` with a single correct answer, such that the laws
-of the arms at `θ` and at the alternatives to its answer are one of the following
+(`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`). Consider identification
+tasks with countably many answers, and an admissible model `θ` with a single correct answer, such
+that the laws of the arms at `θ` and at the alternatives to its answer are one of the following
 [DS26, Examples 6.15 and 6.16]:
 
 * one arm, of law `Q` at `θ`, and of the laws `P_j` at the alternatives. Then the characteristic

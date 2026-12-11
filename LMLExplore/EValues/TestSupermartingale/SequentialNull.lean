@@ -56,10 +56,10 @@ of e-variables for `N`: the probability measures under which every `e (X k)`, `e
 conditional e-variable given `ℱ k`. A validity statement is made for the largest of these nulls
 for which it holds.
 
-The conditional nulls defined by set integrals are cases of the sequential null: the one-sided
-conditionally sub-Gaussian null is the sequential null of the one-sided sub-Gaussian null
-(`ProbabilityTheory.oneSidedCondSubgaussianNull_eq_sequentialNull`), and the sequential
-constraint null is that of the constraint null, with integrable constraints
+The conditional nulls defined by set integrals are cases of the sequential null: the null of
+conditional bets of the one-sided sub-Gaussian bets is the sequential null of the one-sided
+sub-Gaussian null (`ProbabilityTheory.sequentialNull_oneSidedSubgaussianNull_eq_condEVarNull`),
+and the sequential constraint null is that of the constraint null, with integrable constraints
 (`ProbabilityTheory.sequentialConstraintNull_eq_sequentialNull_inter`).
 
 ## Main definitions
@@ -236,10 +236,10 @@ Then `r ω (X k ω)` is a conditional e-variable given `ℱ k` for the sequentia
 theorem isCondEVar_comp_sequentialNull {r : Ω → 𝓧 → ℝ≥0∞} {k : ℕ} (hX : Measurable (X k))
     (hr : Measurable[(ℱ k).prod m𝓧] (Function.uncurry r)) (hr1 : ∀ ω, IsEVar (r ω) (S₁ k ω)) :
     IsCondEVar (fun ω ↦ r ω (X k ω)) (ℱ k) (sequentialNull S₁ X ℱ) := by
-  refine ⟨hr.comp_prodMk_of_le (ℱ.le k) hX, fun P hP s hs ↦ ?_⟩
+  refine ⟨hr.comp_prodMk_of_le (ℱ.le k) hX, fun P hP ↦ ?_⟩
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull hP k
-  rw [hκ.setLIntegral_comp (ℱ.le k) hr hs, ← setLIntegral_one]
-  exact lintegral_mono_ae (ae_restrict_of_ae (hκS.mono fun ω hω ↦ (hr1 ω).lintegral_le_one hω))
+  exact (hκ.isCondEVar_comp (ℱ.le k) hX hr (hκS.mono fun ω hω ↦
+    (hr1 ω).lintegral_le_one hω)).setLIntegral_le P (mem_singleton P)
 
 /-- **One round against the sequential null, exact case.** Let `X k` be measurable, and let
 `r ω` be an exact e-variable for the one-step null `S₁ k ω` for every `ω`, jointly measurable
@@ -249,10 +249,10 @@ theorem isExactCondEVar_comp_sequentialNull {r : Ω → 𝓧 → ℝ≥0∞} {k 
     (hr : Measurable[(ℱ k).prod m𝓧] (Function.uncurry r))
     (hr1 : ∀ ω, IsExactEVar (r ω) (S₁ k ω)) :
     IsExactCondEVar (fun ω ↦ r ω (X k ω)) (ℱ k) (sequentialNull S₁ X ℱ) := by
-  refine ⟨hr.comp_prodMk_of_le (ℱ.le k) hX, fun P hP s hs ↦ ?_⟩
+  refine ⟨hr.comp_prodMk_of_le (ℱ.le k) hX, fun P hP ↦ ?_⟩
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull hP k
-  rw [hκ.setLIntegral_comp (ℱ.le k) hr hs, ← setLIntegral_one]
-  exact lintegral_congr_ae (ae_restrict_of_ae (hκS.mono fun ω hω ↦ (hr1 ω).lintegral_eq_one hω))
+  exact (hκ.isExactCondEVar_comp (ℱ.le k) hX hr (hκS.mono fun ω hω ↦
+    (hr1 ω).lintegral_eq_one hω)).setLIntegral_eq P (mem_singleton P)
 
 /-- **Products of e-variables chosen from the past are test supermartingales for the sequential
 null** [GdHK24, Proposition 2]. Let `X k` be `ℱ (k + 1)`-measurable, and let `r k ω` be an

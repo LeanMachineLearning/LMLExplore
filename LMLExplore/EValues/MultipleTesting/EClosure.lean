@@ -65,8 +65,8 @@ rejection set [XSF+26, Lemma 4], through a measurable selection of a maximizer.
   Theorem 13].
 * `ProbabilityTheory.mem_eClosure_of_forall_le`: for a loss depending only on the numbers of true
   nulls, of rejections and of rejected true nulls, nondecreasingly in the last, and statistics
-  nondecreasing in the values of the hypotheses, a member of an e-closure may be replaced by any
-  set of the same size of largest values [XSF+26, Lemma 52].
+  exchange-monotone for the values of the hypotheses (`Finset.ExchangeMonotone`), a member of an
+  e-closure may be replaced by any set of the same size of largest values [XSF+26, Lemma 52].
 * `ProbabilityTheory.IsECollection.lintegral_iSup_div_le_one`,
   `ProbabilityTheory.exists_isECollection_of_lintegral_iSup_div_le_one`: the post-hoc
   e-Closure Principle [XSF+26, Theorem 48].
@@ -126,6 +126,13 @@ theorem fdp_eq_sum_inv_card (N R : Finset ι) : fdp N R = ∑ _ ∈ R ∩ N, (#R
   · simp [fdp_def]
   rw [fdp_def, max_eq_left (Nat.one_le_cast.2 hR.card_pos), sum_const, nsmul_eq_mul,
     div_eq_mul_inv]
+
+/-- **The false discovery proportion from a bound on each false discovery**: if every rejected
+true null `i ∈ R ∩ N` has `(#R)⁻¹ ≤ g i`, then `fdp N R ≤ ∑ i ∈ N, g i`. -/
+theorem fdp_le_sum_of_forall_inv_card_le {g : ι → ℝ≥0∞}
+    (h : ∀ i ∈ R ∩ N, (#R : ℝ≥0∞)⁻¹ ≤ g i) : fdp N R ≤ ∑ i ∈ N, g i := by
+  rw [fdp_eq_sum_inv_card]
+  exact (sum_le_sum h).trans (sum_le_sum_of_subset inter_subset_right)
 
 @[simp]
 theorem fdp_empty_left (R : Finset ι) : fdp ∅ R = 0 := by
@@ -266,15 +273,15 @@ theorem eClosure_mono {f' : Finset ι → Finset ι → ℝ≥0∞} {α' : ℝ�
 
 section Ordering
 
-variable [DecidableEq ι] {β : Type*} [LinearOrder β] {x : ι → β} {T : Finset ι}
+variable [DecidableEq ι] {β : Type*} [LE β] {x : ι → β} {T : Finset ι}
 
 /-- One exchange: replacing a rejected hypothesis `i` by an unrejected `j` with a larger value
 keeps a set in the e-closure, for a loss that depends only on the numbers of true nulls, of
-rejections and of rejected true nulls, nondecreasing in the last, and statistics that grow when an
-element of a set is replaced by one with a larger value. -/
+rejections and of rejected true nulls, nondecreasing in the last, and exchange-monotone
+statistics. -/
 private lemma insert_erase_mem_eClosure
     (hf : ∀ N R N' R', #N = #N' → #R = #R' → #(N ∩ R) ≤ #(N' ∩ R') → f N R ≤ f N' R')
-    (he : ∀ S i j, i ∉ S → j ∉ S → x i ≤ x j → e (insert i S) ω ≤ e (insert j S) ω)
+    (he : ExchangeMonotone (e · ω) x)
     (hR : R ∈ eClosure f α e ω) {i j : ι} (hi : i ∈ R) (hj : j ∉ R) (hij : x i ≤ x j) :
     insert j (R.erase i) ∈ eClosure f α e ω := by
   have hR' : #(insert j (R.erase i)) = #R := by
@@ -311,7 +318,7 @@ private lemma insert_erase_mem_eClosure
         _ ≤ α * e (insert i (S.erase j)) ω := mem_eClosure.1 hR _
         _ ≤ α * e (insert j (S.erase j)) ω := by
             gcongr
-            exact he _ _ _ hiS' (notMem_erase j S) hij
+            exact exchangeMonotone_iff.1 he hiS' (notMem_erase j S) hij
         _ = α * e S ω := by rw [insert_erase hjS]
   · -- `S` does not contain `j`: it meets the new set in fewer hypotheses.
     refine (hf _ _ _ _ rfl hR' (card_le_card fun k hk ↦ ?_)).trans (mem_eClosure.1 hR S)
@@ -321,14 +328,15 @@ private lemma insert_erase_mem_eClosure
     · exact ⟨hkS, hkR⟩
 
 /-- **Ordered members of an e-closure** [XSF+26, Lemma 52]. Let the loss `f N R` depend only on
-`#N`, `#R` and `#(N ∩ R)`, nondecreasingly in `#(N ∩ R)`, and let the statistics grow when an
-element of a set is replaced by one with a larger value `x`, as symmetric statistics
-nondecreasing in the values do. If some set `R` belongs to the e-closure, then so does every set
-`T` of the same size made of hypotheses with the largest values, whatever the order among ties.
-For p-values, take for `x` the p-values in the order dual. -/
+`#N`, `#R` and `#(N ∩ R)`, nondecreasingly in `#(N ∩ R)`, and let the statistics be
+exchange-monotone for the values `x`, growing when an element of a set is replaced by one with a
+larger value, as symmetric statistics nondecreasing in the values do. If some set `R` belongs to
+the e-closure, then so does every set `T` of the same size made of hypotheses with the largest
+values, whatever the order among ties. For p-values, take for `x` the p-values in the order
+dual. -/
 theorem mem_eClosure_of_forall_le
     (hf : ∀ N R N' R', #N = #N' → #R = #R' → #(N ∩ R) ≤ #(N' ∩ R') → f N R ≤ f N' R')
-    (he : ∀ S i j, i ∉ S → j ∉ S → x i ≤ x j → e (insert i S) ω ≤ e (insert j S) ω)
+    (he : ExchangeMonotone (e · ω) x)
     (hR : R ∈ eClosure f α e ω) (hT : #T = #R) (hTx : ∀ i ∈ T, ∀ j ∉ T, x j ≤ x i) :
     T ∈ eClosure f α e ω :=
   -- Exchange, one at a time, a member of `R` outside `T` for a member of `T` outside `R`.

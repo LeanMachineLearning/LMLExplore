@@ -5,13 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
+public import LMLExplore.EValues.KLInf
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Probability.Process.HittingTime
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
 import LMLExplore.MeasureTheory.Measure.Real
@@ -59,10 +59,10 @@ the likelihood ratio is an e-variable for the piece, and the product of its valu
 observations is a test supermartingale for the sequential null of the piece. The minimum over
 the pieces is below each of them, so it is an e-process for every law under which the
 observations are drawn sequentially from one piece, in particular for the i.i.d. null. The
-minimal relative entropies to the pieces are attained at the `η j`, so the rate is `KL_inf`, and
-since the expected logarithm of an e-process at time `n` is at most `maxLogGrowth` at `n`
-(`ProbabilityTheory.IsEProcess.eintegral_log_le_maxLogGrowth`), the bipolar rate is `KL_inf`. The
-test of the minimum then attains the lower bound `log (1/α) / d` on expected stopping times
+minimal relative entropies to the pieces are attained at the `η j`, so the minimum grows at the
+rate `KL_inf`. The alphabet `ι → Bool` is finite, so the bipolar rate is `KL_inf` for every null
+(`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`), and the test of the minimum attains the
+lower bound `log (1/α) / d` on expected stopping times
 (`ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`) to first order.
 
 ## Main definitions
@@ -92,9 +92,8 @@ test of the minimum then attains the lower bound `log (1/α) / d` on expected st
   sequential nulls of the pieces, and its test of level `α` has level `α`;
   `ProbabilityTheory.iidNull_prodBernoulli_iUnion_subset`: the i.i.d. null of the union is in the
   union of the sequential nulls of the pieces.
-* `ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div`,
-  `ProbabilityTheory.bipolarRate_prodBernoulli_iUnion_eq_klInf` [EVR26, Note 32, Statement 2]:
-  `(1/n) log` of the minimum tends to `KL_inf` almost surely, and the bipolar rate is `KL_inf`.
+* `ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div`
+  [EVR26, Note 32, Statement 2]: `(1/n) log` of the minimum tends to `KL_inf` almost surely.
 * `ProbabilityTheory.tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log`
   [EVR26, Note 32, Statement 2]: the test makes `(1 + o(1)) log (1/α) / KL_inf` observations in
   expectation as `α → 0`.
@@ -104,7 +103,9 @@ test of the minimum then attains the lower bound `log (1/α) / d` on expected st
 The statements and proofs are adapted from `EValuesResearch/Results/ConvexPieces.lean` (commit
 `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore: the growth of the minimum of likelihood ratios is stated for any laws on a finite
-alphabet, and the bipolar rate is computed from the e-process.
+alphabet. The note derives the equality of the bipolar rate and `KL_inf` from the e-process; here
+it is the equality on every finite alphabet (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`),
+which needs no hypothesis on the pieces.
 
 ## References
 
@@ -497,10 +498,8 @@ theorem isEProcess_minLikelihoodRatio_prodBernoulli [Countable κ] (hC : ∀ j, 
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT) := by
   refine isEProcess_iff_forall_singleton.2 ⟨adapted_minLikelihoodRatio _ _, fun P hP ↦ ?_⟩
   obtain ⟨j, hj⟩ := mem_iUnion.1 hP
-  have hE := ((isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli (hC j) (hC01 j) ψ
-    (hη01 j) (hη j) (hmin j)).isEProcess fun P hP ↦
-      have := isProbabilityMeasure_of_mem_sequentialNull hP; inferInstance).anti_set
-    (singleton_subset_iff.2 hj)
+  have hE := (isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli (hC j) (hC01 j) ψ
+    (hη01 j) (hη j) (hmin j)).isEProcess.anti_set (singleton_subset_iff.2 hj)
   exact hE.mono (adapted_minLikelihoodRatio _ _) fun n ω ↦ minLikelihoodRatio_le _ _ j n ω
 
 /-- The i.i.d. laws of the coins with parameters in a union of pieces are drawn sequentially from
@@ -564,39 +563,12 @@ theorem ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div [Finite κ] (ψ : ι
   exact ae_tendsto_log_minLikelihoodRatio_div _ fun j ↦
     prodBernoulli_absolutelyContinuous ψ (hη01 j)
 
-/-- **The bipolar rate of a union of convex pieces is `KL_inf`** [EVR26, Note 32, Statement 2].
-Under the hypotheses of `isEProcess_minLikelihoodRatio_prodBernoulli`, with finitely many pieces,
-the bipolar rate of `prodBernoulli ψ` against the laws of the coins with parameters in the union
-of the `C j` is the smallest relative entropy `KL_inf` to them. The bipolar rate is at most
-`KL_inf` (`ProbabilityTheory.bipolarRate_le_klInf`); conversely, the expected logarithm of the
-e-process `minLikelihoodRatio` at time `n`, divided by `n`, is at most the bipolar rate
-(`ProbabilityTheory.IsEProcess.eintegral_log_div_le_bipolarRate`) and tends to `KL_inf`. -/
-theorem bipolarRate_prodBernoulli_iUnion_eq_klInf [Finite κ] (hC : ∀ j, Convex ℝ (C j))
-    (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
-    (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
-    (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j)) :
-    bipolarRate (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j) =
-      klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j) := by
-  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
-    isProbabilityMeasure_of_mem_image_prodBernoulli
-  refine le_antisymm (bipolarRate_le_klInf _ hS) ?_
-  have hE := (isEProcess_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη hmin).anti_set
-    iidNull_prodBernoulli_iUnion_subset
-  have hlim := tendsto_eintegral_log_minLikelihoodRatio_div (prodBernoulli ψ)
-    (P := fun j ↦ prodBernoulli (η j)) fun j ↦ prodBernoulli_absolutelyContinuous ψ (hη01 j)
-  rw [← klInf_prodBernoulli_iUnion ψ hη hmin] at hlim
-  exact le_of_tendsto hlim ((eventually_ne_atTop 0).mono fun n hn ↦
-    hE.eintegral_log_div_le_bipolarRate _ hS hn)
-
 /-- **The sequential intersection–union test attains the lower bound on expected stopping times**
 [EVR26, Note 32, Statement 2]. Under the hypotheses of
 `isEProcess_minLikelihoodRatio_prodBernoulli`, with finitely many pieces, the expected number of
 observations of the test that rejects the first time the minimum of the likelihood ratios reaches
 `α⁻¹`, under the i.i.d. law of `prodBernoulli ψ`, divided by `log (1/α)`, tends to `1 / KL_inf`
-as `α → 0`, in `ℝ≥0∞`. If `KL_inf = 0`, the limit is `⊤`. The lower bound holds for every
-sequential test of level `α` (`ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`),
-with `bipolarRate_prodBernoulli_iUnion_eq_klInf`; the upper bound is
-`limsup_lintegral_hittingAfter_minLikelihoodRatio_div_log_le`. -/
+as `α → 0`, in `ℝ≥0∞`. If `KL_inf = 0`, the limit is `⊤`. -/
 theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log [Finite κ]
     (hC : ∀ j, Convex ℝ (C j)) (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
     (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
@@ -612,13 +584,15 @@ theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log 
       ⨅ j, klDiv (prodBernoulli ψ) (prodBernoulli (η j)) := by
     rw [klInf_prodBernoulli_iUnion ψ hη hmin, EReal.toENNReal_coe]
   rw [← hK] at hup
-  -- the lower bound: at the bipolar rate, which is `KL_inf`
-  have hlow := inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (prodBernoulli ψ)
-    (S₁ := prodBernoulli '' ⋃ j, C j) isProbabilityMeasure_of_mem_image_prodBernoulli
+  -- the lower bound, for every sequential test of level `α`, at the bipolar rate, which is
+  -- `KL_inf` on the finite alphabet of the coins
+  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
+    isProbabilityMeasure_of_mem_image_prodBernoulli
+  have hlow := inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (prodBernoulli ψ) hS
     zero_lt_one fun α _ ↦
       (isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
         hmin α).anti_set iidNull_prodBernoulli_iUnion_subset
-  rw [bipolarRate_prodBernoulli_iUnion_eq_klInf hC hC01 ψ hη01 hη hmin] at hlow
+  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hlow
   exact tendsto_of_le_liminf_of_limsup_le hlow hup
 
 end Coins

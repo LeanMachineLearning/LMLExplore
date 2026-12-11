@@ -9,8 +9,13 @@ public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Measure.Weighted
 public import LMLExplore.OnlineLearning.GibbsMixture
+public import LMLExplore.Probability.Moments.SubGaussian.Simplex
 public import Mathlib.Algebra.BigOperators.Field
+public import Mathlib.Analysis.Calculus.FDeriv.Prod
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
+import Mathlib.Analysis.Calculus.Deriv.Inv
+import Mathlib.Analysis.Calculus.FDeriv.Mul
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 
 /-!
@@ -76,6 +81,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   is a softmax; `softmax_add_apply`: the softmax of `v + u` is the update of `softmax v` by
   `exp u`.
 * `measurable_softmax`: `v ↦ softmax v` is measurable.
+* `hasFDerivAt_softmax`: the Jacobian of the softmax is `diag (softmax v) - softmax v (softmax v)ᵀ`:
+  the coordinate `a` has derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`.
 * `sum_mul_exp_neg_sub_one_add_le`: for nonnegative weights `p`, a nonnegative loss `y` and
   `η ≥ 0`, `∑ b, p b * (exp (-(η * y b)) - 1 + η * y b) ≤ η ^ 2 / 2 * ∑ b, p b * y b ^ 2`.
 * `sum_mul_exp_neg_sub_one_add_le_of_neg_one_le`: for nonnegative weights `p` and a loss `y` with
@@ -91,6 +98,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
 * `hedgePotential_le_of_le`: the potential is nonincreasing in the learning rate.
 * `hedgePotential_le_sum_mul`: the potential is at most `⟨u, L⟩ + log k / η` for every probability
   vector `u`.
+* `sum_mul_le_mixLoss_add`: for losses in `[lo, hi]`, the mixability gap is at most
+  `η (hi - lo) ^ 2 / 8`.
 * `sum_mul_sub_mixLoss_le`: the mixability gap is at most
   `(∑ b, p b * (exp (-(η * y b)) - 1 + η * y b)) / η`.
 * `add_mixLoss_softmax_le_hedgePotential`: one step of the telescoping of the mix losses.
@@ -104,6 +113,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   `softmax_regret_le` its case of a constant learning rate.
 * `softmax_regret_le_of_antitone_of_neg_one_le`, `softmax_regret_le_of_neg_one_le`: the local-norm
   bound `∑ t < n, η t * ⟨p t, (y t) ^ 2⟩` for losses with `η t * y t a ≥ -1`.
+* `softmax_regret_le_of_antitone_of_sub_le`, `softmax_regret_le_of_sub_le`: the bound
+  `∑ t < n, η t * b t ^ 2 / 8` for losses whose coordinates differ by at most `b t` at round `t`.
 
 ## Implementation notes
 
@@ -115,6 +126,8 @@ formalization of [SSKM26] in the paper project `RemyDegenne/Schlisselberg2026Hid
 
 * [BCB12] S. Bubeck and N. Cesa-Bianchi, *Regret analysis of stochastic and nonstochastic
   multi-armed bandit problems*, Foundations and Trends in Machine Learning 5(1), 2012.
+* [CBL06] N. Cesa-Bianchi and G. Lugosi, *Prediction, learning, and games*, Cambridge University
+  Press, 2006.
 * [dRvEGK14] S. de Rooij, T. van Erven, P. D. Grünwald and W. M. Koolen, *Follow the leader if you
   can, hedge if you must*, JMLR 15 (2014), Section 2.
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
@@ -196,6 +209,29 @@ lemma measurable_softmax : Measurable (softmax (α := α)) := by
   simp_rw [softmax_apply]
   exact (Real.measurable_exp.comp (measurable_pi_apply a)).div
     (Finset.measurable_sum _ fun b _ ↦ Real.measurable_exp.comp (measurable_pi_apply b))
+
+/-- The **Jacobian of the softmax** is `diag (softmax v) - softmax v (softmax v)ᵀ`: the coordinate
+`w ↦ softmax w a` has at `v` the derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`,
+that is `u ↦ softmax v a * (u a - ∑ b, softmax v b * u b)`. -/
+theorem hasFDerivAt_softmax (v : α → ℝ) (a : α) :
+    HasFDerivAt (fun w ↦ softmax w a)
+      (softmax v a • (ContinuousLinearMap.proj a -
+        ∑ b, softmax v b • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : α ↦ ℝ) b)) v := by
+  have : Nonempty α := ⟨a⟩
+  have hS : 0 < ∑ b, exp (v b) := Finset.sum_pos (fun b _ ↦ exp_pos (v b)) univ_nonempty
+  have hsum : HasFDerivAt (fun w : α → ℝ ↦ ∑ b, exp (w b))
+      (∑ b, exp (v b) • ContinuousLinearMap.proj b) v :=
+    HasFDerivAt.fun_sum fun b _ ↦ (hasFDerivAt_apply b v).exp
+  simp_rw [softmax_apply, div_eq_mul_inv]
+  refine ((hasFDerivAt_apply a v).exp.mul
+    ((hasDerivAt_inv hS.ne').comp_hasFDerivAt v hsum)).congr_fderiv ?_
+  ext u
+  simp only [add_apply, smul_apply,
+    sub_apply, FunLike.coe_sum, Finset.sum_apply,
+    ContinuousLinearMap.proj_apply, smul_eq_mul, Function.comp_apply]
+  simp_rw [mul_comm _ (∑ b, exp (v b))⁻¹, mul_assoc, ← Finset.mul_sum]
+  field_simp
+  ring
 
 /-- **Second-order bound under exponential weights.** For nonnegative weights `p`, a nonnegative
 loss `y` and a learning rate `η ≥ 0`,
@@ -408,6 +444,14 @@ lemma sum_mul_sub_mixLoss_le {w : α → ℝ} (hw : w ∈ simplex α) {η : ℝ}
     mul_div_cancel_left₀ _ hη.ne', add_comm (∑ a, w a * ℓ a)]
   gcongr
 
+/-- The mix loss is at least `⟨w, ℓ⟩ - η (hi - lo) ^ 2 / 8` for losses in `[lo, hi]`, by Hoeffding's
+lemma. -/
+lemma sum_mul_le_mixLoss_add {w : α → ℝ} (hw : w ∈ simplex α) {η : ℝ} (hη : 0 < η)
+    {ℓ : α → ℝ} {lo hi : ℝ} (hℓ : ∀ a, ℓ a ∈ Set.Icc lo hi) :
+    ∑ a, w a * ℓ a ≤ mixLoss η w ℓ + η * (hi - lo) ^ 2 / 8 := by
+  rw [← sub_le_iff_le_add, le_mixLoss_iff hη]
+  exact (log_sum_mul_exp_le hw hℓ (-η)).trans_eq (by ring)
+
 /-! ### Regret of exponential weights -/
 
 /-- **One step of the telescoping of the mix losses.** If `S` is at most the potential of `L` at a
@@ -520,6 +564,28 @@ theorem softmax_regret_le_of_antitone_of_neg_one_le {η : ℕ → ℝ} (hη : �
         sum_mul_exp_neg_sub_one_add_le_of_neg_one_le (softmax_nonneg _) (hy t (mem_range.1 ht))
     _ = _ := by ring
 
+/-- **Regret of exponential weights with nonincreasing learning rates, for losses of bounded
+range** [CBL06, Section 2.2]. For losses `y t` whose coordinates differ by at most `b t` at the
+rounds `t < n` and nonincreasing learning rates `η t > 0`, the weights
+`p t = softmax (-(η t • ∑ s < t, y s))` satisfy, against every point `u` of the simplex,
+`∑ t < n, (⟨p t, y t⟩ - ⟨u, y t⟩) ≤ log k / η (n - 1) + ∑ t < n, η t * b t ^ 2 / 8`,
+with `k` the cardinality of `α` and `⟨p, y⟩ = ∑ a, p a * y a`. No sign condition on the losses is
+needed. -/
+theorem softmax_regret_le_of_antitone_of_sub_le {η : ℕ → ℝ} (hη : ∀ t, 0 < η t)
+    (hη_anti : Antitone η) {y : ℕ → α → ℝ} {n : ℕ} {b : ℕ → ℝ}
+    (hy : ∀ t < n, ∀ a a', y t a - y t a' ≤ b t) {u : α → ℝ} (hu : u ∈ simplex α) :
+    ∑ t ∈ range n, (∑ a, softmax (-(η t • ∑ s ∈ range t, y s)) a * y t a - ∑ a, u a * y t a) ≤
+      log (Fintype.card α) / η (n - 1) + ∑ t ∈ range n, η t * b t ^ 2 / 8 := by
+  have := nonempty_of_mem_simplex hu
+  refine (softmax_regret_le_sum_sub_mixLoss_of_antitone hη hη_anti y n hu).trans
+    (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_))
+  -- the losses of round `t` lie in `[y t a₀, y t a₀ + b t]`, for `a₀` of smallest loss
+  obtain ⟨a₀, ha₀⟩ := Finite.exists_min (y t)
+  have h := sum_mul_le_mixLoss_add (softmax_mem_simplex (-(η t • ∑ s ∈ range t, y s))) (hη t)
+    (lo := y t a₀) (hi := y t a₀ + b t) fun a ↦ ⟨ha₀ a, by linarith [hy t (mem_range.1 ht) a a₀]⟩
+  rw [add_sub_cancel_left] at h
+  linarith
+
 /-- **Regret of exponential weights** with local norms. For losses `y t` that are nonnegative at
 the rounds `t < n` and a learning rate `η > 0`, the weights `p t = softmax (-(η • ∑ s < t, y s))`
 satisfy, against every coordinate `a`,
@@ -551,5 +617,20 @@ theorem softmax_regret_le_of_neg_one_le {η : ℝ} (hη : 0 < η) {y : ℕ → �
   have h := softmax_regret_le_of_antitone_of_neg_one_le (η := fun _ ↦ η) (fun _ ↦ hη)
     antitone_const hy (single_mem_simplex a)
   simpa [Pi.single_apply, mul_sum] using h
+
+/-- **Regret of exponential weights for losses of bounded range** [CBL06, Section 2.2]. For
+losses `y t` whose coordinates differ by at most `b t` at the rounds `t < n` and a learning rate
+`η > 0`, the weights `p t = softmax (-(η • ∑ s < t, y s))` satisfy, against every coordinate `a`,
+`∑ t < n, (⟨p t, y t⟩ - y t a) ≤ log k / η + η * ∑ t < n, b t ^ 2 / 8`,
+with `k` the cardinality of `α`. This is the case of a constant learning rate and a vertex of the
+simplex in `softmax_regret_le_of_antitone_of_sub_le`. -/
+theorem softmax_regret_le_of_sub_le {η : ℝ} (hη : 0 < η) {y : ℕ → α → ℝ} {n : ℕ} {b : ℕ → ℝ}
+    (hy : ∀ t < n, ∀ a a', y t a - y t a' ≤ b t) (a : α) :
+    ∑ t ∈ range n, (∑ a, softmax (-(η • ∑ s ∈ range t, y s)) a * y t a - y t a) ≤
+      log (Fintype.card α) / η + η * ∑ t ∈ range n, b t ^ 2 / 8 := by
+  classical
+  have h := softmax_regret_le_of_antitone_of_sub_le (η := fun _ ↦ η) (fun _ ↦ hη)
+    antitone_const hy (single_mem_simplex a)
+  simpa [Pi.single_apply, mul_sum, mul_div_assoc] using h
 
 end LMLExplore.OnlineLearning

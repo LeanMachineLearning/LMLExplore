@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Calculus.Deriv.Inv
 public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
+import TauCeti.Analysis.Real.Sqrt
 import TauCeti.Analysis.SpecialFunctions.Sqrt
 
 /-!
@@ -48,6 +49,10 @@ import TauCeti.Analysis.SpecialFunctions.Sqrt
 * `Real.sum_sqrt_le_sqrt_card_mul_sum`: `∑_{i ∈ s} √(g i) ≤ √(#s ∑_{i ∈ s} g i)` for `g ≥ 0` on
   `s`, by the Cauchy–Schwarz inequality. It bounds the sum over the arms of the square roots of
   their counts, or of their cumulated proportions, by `√(K n)`.
+* `Real.sum_abs_le_sqrt_card_mul_sqrt_sum_sum_sq`:
+  `∑_{i ∈ s} |g i (σ i)| ≤ √#s √(∑_{i ∈ s} ∑_k g i k ²)` for `g : ι → κ → ℝ`, `σ : ι → κ` and a
+  finite type `κ`. It bounds the sum over the states of the partial derivatives at the actions of
+  a deterministic policy by the Euclidean norm of the gradient.
 * `Real.sum_range_inv_sqrt_add_one_le`: `∑_{j < n} 1 / √(j + 1) ≤ 2 √n`.
 * `Real.sum_range_inv_sqrt_max_one_le`: `∑_{j < n} 1 / √(max 1 j) ≤ 2 √n + 1`, the same sum with
   the index clipped at `1`.
@@ -113,9 +118,8 @@ theorem div_sqrt_add_sqrt_mul_div_two (a : ℝ) {b : ℝ} (hb : 0 ≤ b) :
 /-- The inequality between the geometric and arithmetic means of `x` and `x + 1`:
 `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`. -/
 theorem sqrt_mul_sqrt_add_one_le {x : ℝ} (hx : 0 ≤ x) : √x * √(x + 1) ≤ x + 1 / 2 := by
-  have ha := sq_sqrt (show 0 ≤ x + 1 by linarith)
-  have hb := sq_sqrt hx
-  nlinarith [sq_nonneg (√(x + 1) - √x)]
+  rw [← sqrt_mul hx]
+  linarith [sqrt_mul_le_half_add hx (by linarith : 0 ≤ x + 1)]
 
 /-- A lower bound on the increments of the square root: `1 / (2 √(x + 1)) ≤ √(x + 1) - √x` for
 `x ≥ 0`. -/
@@ -231,6 +235,18 @@ theorem sum_sqrt_le_sqrt_card_mul_sum {ι : Type*} {s : Finset ι} {g : ι → �
   have h := sum_mul_le_sqrt_mul_sqrt s (fun _ ↦ (1 : ℝ)) fun i ↦ √(g i)
   rw [sum_congr rfl fun i hi ↦ sq_sqrt (hg i hi)] at h
   simpa [sqrt_mul (Nat.cast_nonneg _)] using h
+
+open Finset in
+/-- `∑_{i ∈ s} |g i (σ i)| ≤ √#s √(∑_{i ∈ s} ∑_k g i k ²)` for `g : ι → κ → ℝ`, `σ : ι → κ` and a
+finite type `κ`. -/
+theorem sum_abs_le_sqrt_card_mul_sqrt_sum_sum_sq {ι κ : Type*} [Fintype κ] (s : Finset ι)
+    (g : ι → κ → ℝ) (σ : ι → κ) :
+    ∑ i ∈ s, |g i (σ i)| ≤ √(#s : ℝ) * √(∑ i ∈ s, ∑ k, g i k ^ 2) := by
+  -- Cauchy–Schwarz over `s`, then each `g i (σ i) ^ 2` is one term of `∑ k, g i k ^ 2`
+  simp_rw [← sqrt_sq_eq_abs, ← sqrt_mul (Nat.cast_nonneg _)]
+  refine (sum_sqrt_le_sqrt_card_mul_sum fun i _ ↦ sq_nonneg _).trans
+    (sqrt_le_sqrt (mul_le_mul_of_nonneg_left (sum_le_sum fun i _ ↦ ?_) (by simp)))
+  exact single_le_sum (f := fun k ↦ g i k ^ 2) (fun k _ ↦ sq_nonneg _) (mem_univ (σ i))
 
 /-- `∑_{j < n} 1 / √(j + 1) ≤ 2 √n`. -/
 theorem sum_range_inv_sqrt_add_one_le (n : ℕ) :

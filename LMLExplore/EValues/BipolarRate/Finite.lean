@@ -20,7 +20,8 @@ need not dominate `Q`, and `klInf Q S` may be infinite. [RR26, Theorem 4.1] give
 when `klInf Q S` is finite and lower semicontinuous at `Q` for the weak topology, for instance for
 a weakly compact null. So a null and an alternative for which the bipolar rate is smaller than
 `klInf Q S` live on a space with infinitely many measurable sets; for a closed null on `ℕ` with
-such a gap, see `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic`.
+such a gap, see `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
+`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`.
 
 ## Main statements
 

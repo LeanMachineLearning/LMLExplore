@@ -9,6 +9,7 @@ public import LMLExplore.EValues.CondEVariable.Statistic
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.Probability.Kernel.AntidiagonalUniform
 public import Mathlib.Probability.Distributions.Geometric
+import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import LMLExplore.Algebra.BigOperators.NatAntidiagonal
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Distributions.Geometric
@@ -248,7 +249,7 @@ theorem isNumeraire_rnDeriv_antidiagonalUniform_comp {p₁ p₂ : unitInterval}
     obtain ⟨g, hg⟩ := exists_prod_geometricMeasure_self_singleton p
     exact Kernel.antidiagonalUniform_comp_map_add_of_singleton hg
   · rintro _ ⟨p, rfl⟩
-    exact Measure.absolutelyContinuous_of_forall_singleton_pos
-      (map_add_prod_geometricMeasure_singleton_pos h)
+    exact Measure.absolutelyContinuous_of_measure_singleton_ne_zero fun s ↦
+      (map_add_prod_geometricMeasure_singleton_pos h s).ne'
 
 end ProbabilityTheory

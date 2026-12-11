@@ -331,14 +331,12 @@ theorem IsEProcess.isAdmissibleEProcess_of_exists_lintegral_eq (hE : IsEProcess 
 
 /-! ### Admissibility and test martingales -/
 
-/-- **Test martingales with initial expectation one are admissible** [RRLK, Corollary 29]. For a
-null of finite measures, a test martingale for the null whose initial value has expectation `1`
-under every member is an admissible e-process: its expectation is `1` at every time under every
-member. -/
-theorem IsTestMartingale.isAdmissibleEProcess (hS : ∀ P ∈ S, IsFiniteMeasure P)
-    (hE : IsTestMartingale E ℱ S) (h_one : ∀ P ∈ S, ∫⁻ ω, E 0 ω ∂P = 1) :
-    IsAdmissibleEProcess E ℱ S :=
-  (hE.isTestSupermartingale.isEProcess hS).isAdmissibleEProcess_of_exists_lintegral_eq
+/-- **Test martingales with initial expectation one are admissible** [RRLK, Corollary 29]. A test
+martingale for the null whose initial value has expectation `1` under every member is an
+admissible e-process: its expectation is `1` at every time under every member. -/
+theorem IsTestMartingale.isAdmissibleEProcess (hE : IsTestMartingale E ℱ S)
+    (h_one : ∀ P ∈ S, ∫⁻ ω, E 0 ω ∂P = 1) : IsAdmissibleEProcess E ℱ S :=
+  hE.isTestSupermartingale.isEProcess.isAdmissibleEProcess_of_exists_lintegral_eq
     fun n _ _ ⟨P, hP, hPA⟩ ↦ ⟨P, hP, hPA, (hE.lintegral_eq hP 0 n).trans (h_one P hP)⟩
 
 /-- **Admissible e-processes for a simple null** [RRLK, Theorem 18]. For a probability measure
@@ -346,13 +344,12 @@ theorem IsTestMartingale.isAdmissibleEProcess (hS : ∀ P ∈ S, IsFiniteMeasure
 initial value has expectation `1`. -/
 theorem isAdmissibleEProcess_singleton_iff [IsProbabilityMeasure P] :
     IsAdmissibleEProcess E ℱ {P} ↔ IsTestMartingale E ℱ {P} ∧ ∫⁻ ω, E 0 ω ∂P = 1 := by
-  refine ⟨fun hE ↦ ?_, fun ⟨hM, h_one⟩ ↦ hM.isAdmissibleEProcess
-    (fun Q hQ ↦ mem_singleton_iff.1 hQ ▸ inferInstance) fun Q hQ ↦ mem_singleton_iff.1 hQ ▸ h_one⟩
+  refine ⟨fun hE ↦ ?_, fun ⟨hM, h_one⟩ ↦
+    hM.isAdmissibleEProcess fun Q hQ ↦ mem_singleton_iff.1 hQ ▸ h_one⟩
   -- an admissible e-process is a version of a test martingale with initial expectation `1` that
   -- dominates it
   obtain ⟨M, hM, hM_one, hEM⟩ := hE.mem.exists_isTestMartingale_ae_le (mem_singleton P)
-  have hM_eP : IsEProcess M ℱ {P} :=
-    hM.isTestSupermartingale.isEProcess fun Q hQ ↦ mem_singleton_iff.1 hQ ▸ inferInstance
+  have hM_eP : IsEProcess M ℱ {P} := hM.isTestSupermartingale.isEProcess
   -- the test martingale above `E` is below `E`, by admissibility
   have hME := (isAdmissibleEProcess_iff.1 hE).2 M hM_eP fun n ↦ by
     simpa only [quasiSure_singleton] using hEM n

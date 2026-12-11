@@ -11,12 +11,11 @@ public import LMLExplore.MeasureTheory.Constructions.HaarToSphere
 public import Mathlib.Analysis.Normed.Module.Normalize
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
-import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.InformationTheory.KullbackLeibler.EIntegral
 import LMLExplore.Probability.Distributions.Gaussian.Density
 import LMLExplore.Probability.Distributions.Gaussian.Polar
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Distributions.Gaussian.Fernique
-import Statlib.ForMathlib.InformationTheory.KullbackLeibler.EIntegral
 import TauCeti.Analysis.Normed.Module.Normalize.Measurable
 
 /-!
@@ -87,6 +86,10 @@ alternative at scale `σ` is `scaleAlt Q (log σ)` with `Q` the law of the log-p
 `δ v + Z`. The moment condition of the scale family asks for `E |log ‖δ v + Z‖| < ∞`: the
 positive part is at most `log (1 + |δ|) + log (1 + ‖v‖) + ‖Z‖`, and the negative part has an
 expectation bounded uniformly in `δ` (`LMLExplore.exists_lintegral_ofReal_neg_log_norm_add_le`).
+
+The direction has the law `P^M` under every member of the null and `Q^M` under every alternative,
+so its likelihood ratio `T` is an e-variable by `ProbabilityTheory.isEVar_rnDeriv_comp`, with
+expected logarithm `D` by `InformationTheory.coe_klDiv_eq_eintegral_log_rnDeriv_comp`.
 
 The bound `D < ∞` follows the note: the law of the direction of `δ v + Z` is at most
 `K (1 + |δ| ‖v‖)^(d - 1)` times the law of the direction of `Z`
@@ -271,13 +274,9 @@ theorem map_normalize_tTestAlt_absolutelyContinuous (W : Measure ℝ) (v : E) :
 theorem isEVar_rnDeriv_normalize_tTestNull (W : Measure ℝ) [IsProbabilityMeasure W] (v : E) :
     IsEVar (fun y ↦ ((tTestAlt W v 1).map NormedSpace.normalize).rnDeriv
       ((stdGaussian E).map NormedSpace.normalize) (NormedSpace.normalize y))
-      (tTestNull E '' Set.Ioi 0) := by
-  have hr := Measure.measurable_rnDeriv ((tTestAlt W v 1).map NormedSpace.normalize)
-    ((stdGaussian E).map NormedSpace.normalize)
-  refine ⟨hr.comp measurable_normalize, ?_⟩
-  rintro μ ⟨σ, hσ, rfl⟩
-  rw [← lintegral_map hr measurable_normalize, map_normalize_tTestNull hσ]
-  exact Measure.lintegral_rnDeriv_le.trans_eq measure_univ
+      (tTestNull E '' Set.Ioi 0) :=
+  isEVar_rnDeriv_comp measurable_normalize
+    (by rintro _ ⟨σ, hσ, rfl⟩; exact map_normalize_tTestNull (Set.mem_Ioi.mp hσ)) prob_le_one
 
 /-- **The Bayes factor of the t-test has growth `D` at every scale.** The likelihood ratio
 `T = dQ^M/dP^M (Y / ‖Y‖)` of the direction has `E_{Q_σ} [log T] = D = KL(Q^M ‖ P^M)` for every
@@ -287,15 +286,10 @@ theorem eintegral_log_rnDeriv_normalize_tTestAlt (W : Measure ℝ) [IsProbabilit
     ∫ᵉ y, ENNReal.log (((tTestAlt W v 1).map NormedSpace.normalize).rnDeriv
       ((stdGaussian E).map NormedSpace.normalize) (NormedSpace.normalize y)) ∂(tTestAlt W v σ) =
       (klDiv ((tTestAlt W v 1).map NormedSpace.normalize)
-        ((stdGaussian E).map NormedSpace.normalize) : EReal) := by
-  set QM := (tTestAlt W v 1).map NormedSpace.normalize
-  set PM := (stdGaussian E).map NormedSpace.normalize
-  have hac : QM ≪ PM := map_normalize_tTestAlt_absolutelyContinuous W v
-  have hr' : Measurable fun m ↦ ENNReal.log (QM.rnDeriv PM m) :=
-    (Measure.measurable_rnDeriv _ _).ennreal_log
-  rw [← eintegral_map hr' measurable_normalize, map_normalize_tTestAlt W v hσ,
-    coe_klDiv_eq_eintegral_llr_of_measure_eq hac (by simp),
-    eintegral_congr_ae (coe_llr_ae_eq_log_rnDeriv hac)]
+        ((stdGaussian E).map NormedSpace.normalize) : EReal) :=
+  (coe_klDiv_eq_eintegral_log_rnDeriv_comp measurable_normalize.aemeasurable
+    (map_normalize_tTestAlt W v hσ) (map_normalize_tTestAlt_absolutelyContinuous W v)
+    (by simp)).symm
 
 /-! ### The reduction to a scale family in log-polar coordinates -/
 

@@ -39,6 +39,8 @@ e-variables are `ℝ≥0∞`-valued.
 
 * `Function.mem_fsupport`: a point is in Statlib's finite support `Function.fsupport` of a function
   exactly when the value there is neither `⊤` nor `0`.
+* `ProbabilityTheory.measure_fsupport_eq_measure_ne_top`: the finite support of an almost surely
+  positive function has the measure of the set where it is finite.
 * `ProbabilityTheory.isEVar_iff_lintegral_le_one`, `ProbabilityTheory.isExactEVar_iff`: the
   e-variables and the exact e-variables in terms of `∫⁻`.
 * `ProbabilityTheory.IsEVar.congr_quasiSure`, `ProbabilityTheory.IsEVar.mono_ae`: the set
@@ -49,6 +51,9 @@ e-variables are `ℝ≥0∞`-valued.
 * `ProbabilityTheory.isEVar_rnDeriv`, `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood
   ratio `Q.rnDeriv P` is an e-variable for `{P}` when `Q` has mass at most one, and an exact
   e-variable when `Q ≪ P` is a probability measure.
+* `ProbabilityTheory.isEVar_rnDeriv_comp`: if a measurable statistic `φ` has the law `P₀` under
+  every member of the null, then the likelihood ratio `Q.rnDeriv P₀ ∘ φ` of the statistic is an
+  e-variable when `Q` has mass at most one.
 * `ProbabilityTheory.isEVar_div_singleton`: on a countable space, the likelihood ratio
   `x ↦ Q {x} / P {x}` against a probability measure `P` that charges every point is an
   e-variable for `{P}`.
@@ -106,6 +111,14 @@ namespace ProbabilityTheory
 
 variable {Ω 𝓨 : Type*} {mΩ : MeasurableSpace Ω} {m𝓨 : MeasurableSpace 𝓨}
   {S T : Set (Measure Ω)} {E F : Ω → ℝ≥0∞} {P : Measure Ω}
+
+/-- Under `Q`, the finite support of a `Q`-almost surely positive function has the measure of the
+set where the function is finite. -/
+theorem measure_fsupport_eq_measure_ne_top {Q : Measure Ω} {X : Ω → ℝ≥0∞}
+    (hX₀ : ∀ᵐ ω ∂Q, X ω ≠ 0) : Q X.fsupport = Q {ω | X ω ≠ ∞} :=
+  measure_congr <| by
+    filter_upwards [hX₀] with ω hω
+    simp [hω]
 
 /-- `E` is an e-variable exactly when it is measurable and has expectation at most one under every
 member of the null. -/
@@ -184,6 +197,16 @@ theorem isEVar_rnDeriv {Q : Measure Ω} (hQ : Q Set.univ ≤ 1) : IsEVar (Q.rnDe
   ⟨Measure.measurable_rnDeriv Q P, fun _ h ↦ by
     rw [Set.mem_singleton_iff.1 h]
     exact Measure.lintegral_rnDeriv_le.trans hQ⟩
+
+/-- **The likelihood ratio of a statistic with a common null law.** If a measurable statistic `φ`
+has the law `P₀` under every member of the null `S`, then for a measure `Q` of mass at most one, the
+likelihood ratio `ω ↦ Q.rnDeriv P₀ (φ ω)` of the statistic is an e-variable for `S`. -/
+theorem isEVar_rnDeriv_comp {φ : Ω → 𝓨} (hφ : Measurable φ) {P₀ Q : Measure 𝓨}
+    (hS : ∀ P ∈ S, P.map φ = P₀) (hQ : Q univ ≤ 1) :
+    IsEVar (fun ω ↦ Q.rnDeriv P₀ (φ ω)) S :=
+  ((isEVar_rnDeriv hQ).anti_set (by
+    rintro _ ⟨P, hP, rfl⟩
+    exact mem_singleton_iff.2 (hS P hP))).comp hφ
 
 /-- A likelihood ratio `Q.rnDeriv P` of a probability measure `Q ≪ P` is an exact e-variable for
 the simple null `{P}`. -/
