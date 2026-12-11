@@ -110,8 +110,9 @@ private lemma lintegral_ite_mem_eBH_inv_eq [IsProbabilityMeasure P] {i : ι}
   -- function `c` of the other p-values, which is at least `1` and at most `K`.
   set c : ({j // j ≠ i} → ℝ≥0∞) → ℝ≥0∞ :=
     fun y ↦ #(eBH ((Equiv.funSplitAt i ℝ≥0∞).symm (∞, fun j ↦ (y j)⁻¹)) α)
-  have hc : Measurable c :=
-    (measurable_card_eBH α).comp ((measurable_funSplitAt_symm i).comp (by fun_prop))
+  -- `Equiv.funSplitAt i ℝ≥0∞` is `Equiv.piSplitAt i (fun _ ↦ ℝ≥0∞)` by definition.
+  have hc : Measurable c := (measurable_card_eBH α).comp
+    ((measurable_piSplitAt_symm (β := fun _ ↦ ℝ≥0∞) i).comp (by fun_prop))
   have hc₀ (y) : c y ≠ 0 :=
     Nat.cast_ne_zero.2 (card_ne_zero_of_mem (mem_eBH_of_eq_top hα₀ (i := i) (by simp)))
   have hcK (y) : c y ≤ Fintype.card ι := Nat.cast_le.2 (card_le_univ _)

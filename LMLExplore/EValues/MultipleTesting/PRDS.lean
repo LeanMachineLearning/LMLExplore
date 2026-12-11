@@ -423,7 +423,8 @@ theorem isPRDS_of_indepFun [IsFiniteMeasure P] (hp : ∀ j, Measurable (p j))
   intro i hi D hDm hD s t hst
   -- The vector of p-values is `φ (p i, (p j)_{j ≠ i})`, monotone in `p i`.
   set φ := (Equiv.funSplitAt i ℝ≥0∞).symm
-  -- `Equiv.funSplitAt i _ x` is `(x i, fun j ↦ x j)` by definition (`Equiv.funSplitAt_apply`).
+  -- `Equiv.funSplitAt i _ x` is `(x i, fun j ↦ x j)` by definition (`Equiv.funSplitAt_apply`),
+  -- and `Equiv.funSplitAt i ℝ≥0∞` is `Equiv.piSplitAt i (fun _ ↦ ℝ≥0∞)` by definition.
   have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) :=
     (Equiv.funSplitAt i ℝ≥0∞).symm_apply_apply (p · ω)
   have hD' : {ω | (p · ω) ∈ D} = {ω | (p i ω, fun j : {j // j ≠ i} ↦ p j ω) ∈ φ ⁻¹' D} := by
@@ -432,8 +433,9 @@ theorem isPRDS_of_indepFun [IsFiniteMeasure P] (hp : ∀ j, Measurable (p j))
   rw [hD']
   refine (h i hi).measure_inter_mul_le (hp i)
     (measurable_pi_iff.2 fun j : {j // j ≠ i} ↦ hp j).aemeasurable
-    (measurable_funSplitAt_symm i hDm) (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
-  by_cases hj : j = i <;> simp [Equiv.funSplitAt_symm_apply, hj, hxx']
+    (measurable_piSplitAt_symm (β := fun _ ↦ ℝ≥0∞) i hDm)
+    (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
+  by_cases hj : j = i <;> simp [hj, hxx']
 
 /-- **The lemma of Blanchard and Roquain** [Goe26, Theorem 5]: if the p-values `p` are PRDS on a
 set `N` containing `i`, and `p i` is a p-variable for `P`, then for every measurable coordinatewise
