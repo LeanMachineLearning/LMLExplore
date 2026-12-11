@@ -40,12 +40,15 @@ e-variables are `ℝ≥0∞`-valued.
 * `Function.mem_fsupport`: a point is in Statlib's finite support `Function.fsupport` of a function
   exactly when the value there is neither `⊤` nor `0`.
 * `ProbabilityTheory.measure_fsupport_eq_measure_ne_top`: the finite support of an almost surely
-  positive function has the measure of the set where it is finite.
+  positive function has the measure of the set where it is finite, and
+  `ProbabilityTheory.measure_fsupport_eq_measure_univ`: the finite support of a `Q`-almost surely
+  positive and finite function has full measure under `Q`.
 * `ProbabilityTheory.isEVar_iff_lintegral_le_one`, `ProbabilityTheory.isExactEVar_iff`: the
   e-variables and the exact e-variables in terms of `∫⁻`.
 * `ProbabilityTheory.IsEVar.congr_quasiSure`, `ProbabilityTheory.IsEVar.mono_ae`: the set
   of e-variables is closed under quasi-sure equality and solid in the quasi-sure order
-  (`ProbabilityTheory.quasiSure`), among measurable functions.
+  (`ProbabilityTheory.quasiSure`), among measurable functions, and
+  `ProbabilityTheory.IsEVar.min_const`: the truncation `min E c` of an e-variable is an e-variable.
 * `ProbabilityTheory.IsExactEVar.integral_toReal_sub_one_eq_zero`: under a probability measure of
   the null, the gain `E - 1` of an exact e-variable has expectation `0`.
 * `ProbabilityTheory.isEVar_rnDeriv`, `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood
@@ -124,6 +127,13 @@ theorem measure_fsupport_eq_measure_ne_top {Q : Measure Ω} {X : Ω → ℝ≥0�
     filter_upwards [hX₀] with ω hω
     simp [hω]
 
+/-- The finite support of a `Q`-almost surely positive and finite function has full measure under
+`Q`. -/
+theorem measure_fsupport_eq_measure_univ {Q : Measure Ω} {X : Ω → ℝ≥0∞}
+    (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞) (hX₀ : ∀ᵐ ω ∂Q, X ω ≠ 0) : Q X.fsupport = Q univ :=
+  measure_congr <| ae_eq_univ.mpr <| mem_ae_iff.mp <| by
+    filter_upwards [hX_top, hX₀] with ω h_top h_zero using ⟨h_top, h_zero⟩
+
 /-- `E` is an e-variable exactly when it is measurable and has expectation at most one under every
 member of the null. -/
 theorem isEVar_iff_lintegral_le_one :
@@ -168,6 +178,12 @@ theorem IsEVar.mono_ae (hF : IsEVar F S) (hE : Measurable E) (hEF : E ≤ᶠ[qua
     IsEVar E S :=
   ⟨hE, fun _ hP ↦ (lintegral_mono_ae (ae_of_eventually_quasiSure hEF hP)).trans
     (hF.lintegral_le_one hP)⟩
+
+/-- The truncation `min X c` of an e-variable `X` for `S` at any level `c` is an e-variable for
+`S`. -/
+theorem IsEVar.min_const {X : Ω → ℝ≥0∞} (hX : IsEVar X S) (c : ℝ≥0∞) :
+    IsEVar (fun ω ↦ min (X ω) c) S :=
+  hX.mono (hX.measurable.min measurable_const) fun _ ↦ min_le_left _ _
 
 /-- A measurable function quasi-surely equal to an exact e-variable is an exact e-variable. -/
 theorem IsExactEVar.congr (hE : IsExactEVar E S) (hF : Measurable F)

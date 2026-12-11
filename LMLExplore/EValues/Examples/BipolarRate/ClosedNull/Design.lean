@@ -13,6 +13,7 @@ import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure
 import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!

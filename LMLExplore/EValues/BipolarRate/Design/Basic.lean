@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Data.EReal.Operations
 

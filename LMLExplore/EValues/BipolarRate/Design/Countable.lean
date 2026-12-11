@@ -10,6 +10,7 @@ public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.BipolarRate.Countable
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Topology.Separation.Hausdorff
 
