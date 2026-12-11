@@ -9,7 +9,7 @@ public import LMLExplore.Analysis.Convex.Bregman.Taylor
 public import LMLExplore.OnlineLearning.MirrorDescent.Basic
 
 /-!
-# Local-norm regret bounds through the unconstrained step
+# Local-norm regret bounds
 
 The regret bounds of follow the regularized leader and of mirror descent with a potential `F`
 (`LMLExplore.OnlineLearning.FTRL.Basic`, `LMLExplore.OnlineLearning.MirrorDescent.Basic`) are sums
@@ -17,14 +17,24 @@ of stability terms `y (a - b) - D_F(b, a) / η`, where `a` is the play of a roun
 its learning rate and `b` the next play (or the comparator). Strong convexity bounds such a term
 by `η / (2 m) * ‖y‖ ^ 2`, which is useless for losses with a large dual norm, such as the
 importance-weighted estimates of bandit algorithms. The local-norm bounds measure `y` instead
-through the second derivative `F''` of the potential at a point near `a`.
+through the second derivative `F''` of the potential at a point near `a`. This file proves them in
+two forms, which differ in the segment that carries that point.
 
-This file proves the local-norm bound through the **unconstrained step** [Ora, Lemma 6.32 and
-Lemma 7.15, second forms]. Let `F` be convex on a set `D`, and at every point `z` of a convex set
-`U ⊆ D` let `F` have derivative `F' z` within `D` and `F'` have derivative `F'' z` within `U`. Let
-`x ∈ U` be the unconstrained step from `a ∈ U`: the point with `F' x = F' a - η y`. Then `x`
-minimizes `b ↦ η y b + D_F(b, a)` over `D`, so the stability term at every `b ∈ D` is at most its
-value at `x` (`apply_sub_sub_bregDiv_div_le_of_hasFDerivWithinAt`, in
+**Along the segment to the next play** [LS, Theorem 26.13; Ora, Lemma 6.32 and Lemma 7.15, first
+forms]. Taylor's
+theorem along `[a, b]` writes `D_F(b, a)` as `F'' z (b - a) (b - a) / 2` for some `z ∈ [a, b]`
+[LS, Theorem 26.12], so the stability term is at most `η / 2 * c` for every `c ≥ 0` with
+`y (b - a) ^ 2 ≤ c * F'' z (b - a) (b - a)`. Applied with `b` the next play, this bounds the
+regret of FTRL and of mirror descent by the penalty term plus `∑ t, η t / 2 * c t`, for local
+norms `c t` at points `z t ∈ [a t, a (t + 1)]`. The points depend on the plays, not on the losses
+alone.
+
+**Through the unconstrained step** [Ora, Lemma 6.32 and Lemma 7.15, second forms]. Let `F` be
+convex on a set `D`, and at every point `z` of a convex set `U ⊆ D` let `F` have derivative `F' z`
+within `D` and `F'` have derivative `F'' z` within `U`. Let `x ∈ U` be the unconstrained step from
+`a ∈ U`: the point with `F' x = F' a - η y`. Then `x` minimizes `b ↦ η y b + D_F(b, a)` over `D`,
+so the stability term at every `b ∈ D` is at most its value at `x`
+(`apply_sub_sub_bregDiv_div_le_of_hasFDerivWithinAt`, in
 `LMLExplore.OnlineLearning.MirrorDescent.Basic`). Taylor's theorem along the segment `[a, x]` bounds
 the latter by `η / 2 * c` for every `c ≥ 0` with `y (x - a) ^ 2 ≤ c * F'' z (x - a) (x - a)`, at
 some `z ∈ [a, x]`. Any `c` bounding the squared dual local norm of `y` for the quadratic form
@@ -38,8 +48,21 @@ lie, and `D` is the nonnegative orthant, which contains the vertices of the simp
 comparators. For nonnegative losses the unconstrained step of that potential decreases every
 coordinate, so the second derivative on `[a, x]` dominates its value at `a`.
 
+In both forms the second derivative is only needed on a convex set `U` that contains the plays,
+which may exclude the boundary of the feasible set, where potentials such as the negative entropy
+or the ½-Tsallis potential are not differentiable.
+
 ## Main statements
 
+* `exists_mem_segment_succ_apply_sub_sub_bregDiv_div_le`: the local-norm bounds of all rounds
+  along the segments `[a t, a (t + 1)]` between consecutive plays [LS, Theorems 26.12 and 26.13].
+* `exists_ftrl_regret_le_of_localNorm_of_antitone`: for FTRL with nonincreasing learning rates
+  `η t`, there are points `z t ∈ [a t, a (t + 1)]` such that the regret is at most
+  `(F u - F (a 0)) / η n + ∑ t < n, η t / 2 * c t` for all local norms `c t` of the losses at
+  `z t` [Ora, Lemma 7.15, first form].
+* `exists_mirrorDescent_regret_le_of_localNorm_of_antitone`: the same for mirror descent with
+  nonincreasing learning rates and divergences `D_F(u, a t) ≤ B`, with the bound
+  `B / η (n - 1) + ∑ t < n, η t / 2 * c t` [Ora, Lemma 6.32, first form].
 * `exists_mem_segment_apply_sub_sub_bregDiv_div_le_of_hasFDerivWithinAt`: the local-norm bound of
   one round through the unconstrained step [Ora, Lemma 6.32 and Lemma 7.15, second forms].
 * `apply_sub_sub_bregDiv_div_le_of_forall_mem_segment`: the same bound with a bound on the local
@@ -58,6 +81,7 @@ coordinate, so the second derivative on `[a, x]` dominates its value at `a`.
 
 ## References
 
+* [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
 * [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
   arXiv:1912.13213v10, 2026.
 -/
@@ -70,6 +94,110 @@ namespace LMLExplore.OnlineLearning
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {K D U : Set E} {F : E → ℝ}
   {F' : E → E →L[ℝ] ℝ} {F'' : E → E →L[ℝ] E →L[ℝ] ℝ} {n : ℕ} {u : E}
+
+/-! ### Along the segments between consecutive plays -/
+
+/-- **Local-norm bounds of all rounds along the segments between consecutive plays**
+[LS, Theorems 26.12 and 26.13]. Let `F` be convex on `s`, with derivative `F' z` within `s` and
+second derivative `F'' z` within `s` at every `z ∈ s`, and let `a t ∈ s` for `t ≤ n`. There are
+points `z t` of the segments `[a t, a (t + 1)]`, for `t < n`, such that for every `t < n`, every
+`η > 0`, every loss `y` and every `c ≥ 0` with
+`y (a (t + 1) - a t) ^ 2 ≤ c * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)`,
+`y (a t - a (t + 1)) - D_F(a (t + 1), a t) / η ≤ η / 2 * c`. -/
+theorem exists_mem_segment_succ_apply_sub_sub_bregDiv_div_le {s : Set E} (hF : ConvexOn ℝ s F)
+    (hF' : ∀ z ∈ s, HasFDerivWithinAt F (F' z) s z)
+    (hF'' : ∀ z ∈ s, HasFDerivWithinAt F' (F'' z) s z) {a : ℕ → E} (ha : ∀ t ≤ n, a t ∈ s) :
+    ∃ z : ℕ → E, ∀ t < n, z t ∈ segment ℝ (a t) (a (t + 1)) ∧
+      ∀ η, 0 < η → ∀ (y : E →L[ℝ] ℝ) (c : ℝ), 0 ≤ c →
+        y (a (t + 1) - a t) ^ 2 ≤ c * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t) →
+        y (a t - a (t + 1)) - bregDiv F (a (t + 1)) (a t) (F' (a t)) / η ≤ η / 2 * c := by
+  have h (t : ℕ) : ∃ z, t < n → z ∈ segment ℝ (a t) (a (t + 1)) ∧
+      ∀ η, 0 < η → ∀ (y : E →L[ℝ] ℝ) (c : ℝ), 0 ≤ c →
+        y (a (t + 1) - a t) ^ 2 ≤ c * F'' z (a (t + 1) - a t) (a (t + 1) - a t) →
+        y (a t - a (t + 1)) - bregDiv F (a (t + 1)) (a t) (F' (a t)) / η ≤ η / 2 * c := by
+    by_cases ht : t < n
+    · -- Taylor's theorem along `[a (t + 1), a t]`, applied to the loss `-y`
+      obtain ⟨z, hz, h_taylor⟩ :=
+        hF.exists_mem_segment_apply_sub_sub_bregDiv_div_le hF' hF'' (ha (t + 1) ht) (ha t ht.le)
+      refine ⟨z, fun _ ↦ ⟨by rwa [segment_symm], fun η hη y c hc hcy ↦ ?_⟩⟩
+      have h_neg := h_taylor η hη (-y) c hc (by rwa [neg_apply, neg_sq])
+      rwa [neg_apply, ← map_neg, neg_sub] at h_neg
+    · exact ⟨a t, fun h ↦ absurd h ht⟩
+  choose z hz using h
+  exact ⟨z, hz⟩
+
+/-- **Regret of FTRL with local norms along the segments between consecutive plays**
+[Ora, Lemma 7.15, first form]. Let `K` be convex, and let the
+potential `F` be convex on a set `U`, with derivative `F' z` within `K` and second derivative
+`F'' z` within `U` at every `z ∈ U`. Let the learning rates `η t > 0` be nonincreasing, and let
+each `a t`, for `t ≤ n`, be a play of FTRL on `K` with potential `F` and learning rate `η t`
+(`IsFTRLPlay`), with `a t ∈ U`. There are points `z t` of the segments `[a t, a (t + 1)]`, for
+`t < n`, such that for all `c t ≥ 0` with
+`y t (a (t + 1) - a t) ^ 2 ≤ c t * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)` for `t < n`,
+and every `u ∈ K`,
+`∑ t < n, y t (a t - u) ≤ (F u - F (a 0)) / η n + ∑ t < n, η t / 2 * c t`.
+The rate `η n` is that of the play `a n`, which the local norm of the last round involves. For a
+constant learning rate this is the bound of [LS, Theorem 28.5] with its stability terms bounded
+as in [LS, Theorem 26.13]. -/
+theorem exists_ftrl_regret_le_of_localNorm_of_antitone (hK : Convex ℝ K) (hF : ConvexOn ℝ U F)
+    (hF' : ∀ z ∈ U, HasFDerivWithinAt F (F' z) K z)
+    (hF'' : ∀ z ∈ U, HasFDerivWithinAt F' (F'' z) U z)
+    {η : ℕ → ℝ} (hη : ∀ t, 0 < η t) (hη_anti : Antitone η) (y : ℕ → E →L[ℝ] ℝ) (a : ℕ → E)
+    (ha : ∀ t ≤ n, IsFTRLPlay K F (η t) y t (a t)) (haU : ∀ t ≤ n, a t ∈ U) :
+    ∃ z : ℕ → E, (∀ t < n, z t ∈ segment ℝ (a t) (a (t + 1))) ∧
+      ∀ c : ℕ → ℝ, (∀ t < n, 0 ≤ c t) →
+        (∀ t < n, y t (a (t + 1) - a t) ^ 2 ≤
+          c t * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)) →
+        ∀ u ∈ K, ∑ t ∈ range n, y t (a t - u) ≤
+          (F u - F (a 0)) / η n + ∑ t ∈ range n, η t / 2 * c t := by
+  -- Taylor's theorem on `U ∩ K`, which contains the plays and the segments between them
+  obtain ⟨z, hz⟩ := exists_mem_segment_succ_apply_sub_sub_bregDiv_div_le
+    (hF.subset Set.inter_subset_left (hF.1.inter hK))
+    (fun w hw ↦ (hF' w hw.1).mono Set.inter_subset_right)
+    (fun w hw ↦ (hF'' w hw.1).mono Set.inter_subset_left)
+    (fun t ht ↦ ⟨haU t ht, (ha t ht).mem⟩)
+  refine ⟨z, fun t ht ↦ (hz t ht).1, fun c hc hcy u hu ↦ ?_⟩
+  refine (ftrl_regret_le_of_antitone hK hη hη_anti y a ha (fun t ↦ F' (a t))
+    (fun t ht ↦ hF' _ (haU t ht.le)) hu).trans (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_))
+  have ht := mem_range.mp ht
+  exact (hz t ht).2 (η t) (hη t) (y t) (c t) (hc t ht) (hcy t ht)
+
+/-- **Regret of mirror descent with local norms along the segments between consecutive plays**
+[Ora, Lemma 6.32, first form]. Let the potential `F` be convex on `K`, and at every point
+`z` of a convex set `U` let `F` have derivative `F' z` within `K` and `F'` have derivative `F'' z`
+within `U`. Let the learning rates `η t > 0` be nonincreasing, let `a 0 ∈ K`, and let each
+`a (t + 1)`, for `t < n`, be a mirror descent step on `K` from `a t` with derivative `F' (a t)` and
+learning rate `η t`, for the loss `y t`, with `a t ∈ U` for `t ≤ n`. If `u ∈ K` and `B ≥ 0` bounds
+the Bregman divergences `D_F(u, a t)` for `t < n`, then there are points `z t` of the segments
+`[a t, a (t + 1)]`, for `t < n`, such that for all `c t ≥ 0` with
+`y t (a (t + 1) - a t) ^ 2 ≤ c t * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)` for `t < n`,
+`∑ t < n, y t (a t - u) ≤ B / η (n - 1) + ∑ t < n, η t / 2 * c t`. -/
+theorem exists_mirrorDescent_regret_le_of_localNorm_of_antitone (hF : ConvexOn ℝ K F)
+    (hUc : Convex ℝ U) (hF' : ∀ z ∈ U, HasFDerivWithinAt F (F' z) K z)
+    (hF'' : ∀ z ∈ U, HasFDerivWithinAt F' (F'' z) U z)
+    {η : ℕ → ℝ} (hη : ∀ t, 0 < η t) (hη_anti : Antitone η) (y : ℕ → E →L[ℝ] ℝ) (a : ℕ → E)
+    (ha0K : a 0 ∈ K)
+    (ha : ∀ t < n, IsMirrorDescentStep K F (η t) (y t) (a t) (F' (a t)) (a (t + 1)))
+    (haU : ∀ t ≤ n, a t ∈ U) {B : ℝ} (hB : 0 ≤ B)
+    (hBu : ∀ t < n, bregDiv F u (a t) (F' (a t)) ≤ B) (hu : u ∈ K) :
+    ∃ z : ℕ → E, (∀ t < n, z t ∈ segment ℝ (a t) (a (t + 1))) ∧
+      ∀ c : ℕ → ℝ, (∀ t < n, 0 ≤ c t) →
+        (∀ t < n, y t (a (t + 1) - a t) ^ 2 ≤
+          c t * F'' (z t) (a (t + 1) - a t) (a (t + 1) - a t)) →
+        ∑ t ∈ range n, y t (a t - u) ≤ B / η (n - 1) + ∑ t ∈ range n, η t / 2 * c t := by
+  -- Taylor's theorem on `U ∩ K`, which contains the plays and the segments between them
+  obtain ⟨z, hz⟩ := exists_mem_segment_succ_apply_sub_sub_bregDiv_div_le
+    (hF.subset Set.inter_subset_right (hUc.inter hF.1))
+    (fun w hw ↦ (hF' w hw.1).mono Set.inter_subset_right)
+    (fun w hw ↦ (hF'' w hw.1).mono Set.inter_subset_left)
+    (fun t ht ↦ ⟨haU t ht, mem_of_isMirrorDescentStep ha0K ha t ht⟩)
+  refine ⟨z, fun t ht ↦ (hz t ht).1, fun c hc hcy ↦ ?_⟩
+  refine (mirrorDescent_regret_le_of_antitone hF hη hη_anti y a (fun t ↦ F' (a t)) ha0K ha
+    (fun t ht ↦ hF' _ (haU t ht)) hB hBu hu).trans (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_))
+  have ht := mem_range.mp ht
+  exact (hz t ht).2 (η t) (hη t) (y t) (c t) (hc t ht) (hcy t ht)
+
+/-! ### Through the unconstrained steps -/
 
 /-- **Local-norm bound of one round through the unconstrained step** [Ora, Lemma 6.32 and
 Lemma 7.15, second forms]. Let `F` be convex on `D`, and at every point `z` of a convex set
