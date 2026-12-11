@@ -20,6 +20,9 @@ public import TauCeti.Topology.Instances.ENNReal
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
+* `MeasureTheory.lintegral_tsum_const_mul`: the Lebesgue integral of a countable weighted sum
+  `∑' i, w i * f i` of almost everywhere measurable functions is the weighted sum of their
+  integrals.
 * `MeasureTheory.lintegral_tsum_mul_le`: the Lebesgue integral of a countable weighted sum
   `∑' i, w i * f i`, with `∑' i, w i ≤ 1`, is at most every common bound of the integrals of the
   `f i`.
@@ -77,14 +80,21 @@ lemma lintegral_finsetSum_div {f : ι → α → ℝ≥0∞} (hf : ∀ i ∈ s, 
   rw [lintegral_mul_const'' _ (Finset.aemeasurable_fun_sum s hf), lintegral_finsetSum' s hf]
 
 /-- The Lebesgue integral of a countable weighted sum `∑' i, w i * f i` of almost everywhere
+measurable functions is the weighted sum `∑' i, w i * ∫⁻ a, f i a ∂μ` of their integrals. -/
+lemma lintegral_tsum_const_mul [Countable ι] (w : ι → ℝ≥0∞) {f : ι → α → ℝ≥0∞}
+    (hf : ∀ i, AEMeasurable (f i) μ) :
+    ∫⁻ a, ∑' i, w i * f i a ∂μ = ∑' i, w i * ∫⁻ a, f i a ∂μ := by
+  rw [lintegral_tsum fun i ↦ (hf i).const_mul (w i)]
+  exact tsum_congr fun i ↦ lintegral_const_mul'' _ (hf i)
+
+/-- The Lebesgue integral of a countable weighted sum `∑' i, w i * f i` of almost everywhere
 measurable functions, with weights of sum at most `1`, is at most every common bound `c` of the
 integrals of the `f i`. -/
 lemma lintegral_tsum_mul_le [Countable ι] {f : ι → α → ℝ≥0∞} (hf : ∀ i, AEMeasurable (f i) μ)
     {c : ℝ≥0∞} (hfc : ∀ i, ∫⁻ a, f i a ∂μ ≤ c) {w : ι → ℝ≥0∞} (hw : ∑' i, w i ≤ 1) :
     ∫⁻ a, ∑' i, w i * f i a ∂μ ≤ c := by
-  rw [lintegral_tsum fun i ↦ (hf i).const_mul (w i)]
-  calc ∑' i, ∫⁻ a, w i * f i a ∂μ
-  _ = ∑' i, w i * ∫⁻ a, f i a ∂μ := tsum_congr fun i ↦ lintegral_const_mul'' _ (hf i)
+  rw [lintegral_tsum_const_mul w hf]
+  calc ∑' i, w i * ∫⁻ a, f i a ∂μ
   _ ≤ ∑' i, w i * c := by gcongr with i; exact hfc i
   _ = (∑' i, w i) * c := ENNReal.tsum_mul_right
   _ ≤ c := mul_le_of_le_one_left' hw

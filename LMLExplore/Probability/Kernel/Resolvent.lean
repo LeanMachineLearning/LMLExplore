@@ -15,6 +15,7 @@ public import Mathlib.Probability.Kernel.Composition.MeasureComp
 public import Mathlib.Probability.Kernel.WithDensity
 public import Mathlib.Probability.Moments.Variance
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.Analysis.Complex.ExponentialBounds
 import LMLExplore.Probability.Moments.Variance
 
@@ -954,8 +955,7 @@ theorem resolvent_comp (γ : ℝ≥0) (κ : Kernel α α) (μ : Measure α) :
   ext s hs
   rw [bind_apply hs (resolvent γ κ).aemeasurable, Measure.sum_apply _ hs]
   simp_rw [resolvent_apply' _ _ _ hs, smul_apply, smul_eq_mul, bind_apply hs (κ ^ _).aemeasurable]
-  rw [lintegral_tsum fun n ↦ (((κ ^ n).measurable_coe hs).const_mul _).aemeasurable]
-  simp_rw [lintegral_const_mul _ ((κ ^ _).measurable_coe hs)]
+  rw [lintegral_tsum_const_mul _ fun n ↦ ((κ ^ n).measurable_coe hs).aemeasurable]
 
 /-- **The flow equation**: the image `ν = resolvent γ κ ∘ₘ μ` of a measure `μ` by the resolvent
 satisfies `ν = μ + γ • (κ ∘ₘ ν)`. -/

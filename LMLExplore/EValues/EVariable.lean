@@ -368,11 +368,8 @@ theorem isExactEVar_tsum_mul {ι : Type*} [Countable ι] {E : ι → Ω → ℝ�
     (hE : ∀ i, IsExactEVar (E i) S) {w : ι → ℝ≥0∞} (hw : ∑' i, w i = 1) :
     IsExactEVar (fun ω ↦ ∑' i, w i * E i ω) S := by
   refine ⟨isEVar_tsum_mul (fun i ↦ (hE i).toIsEVar) hw.le, fun P hP ↦ ?_⟩
-  rw [lintegral_tsum fun i ↦ ((hE i).measurable.const_mul (w i)).aemeasurable]
-  calc ∑' i, ∫⁻ ω, w i * E i ω ∂P
-  _ = ∑' i, w i := tsum_congr fun i ↦ by
-    rw [lintegral_const_mul _ (hE i).measurable, (hE i).lintegral_eq_one hP, mul_one]
-  _ = 1 := hw
+  rw [lintegral_tsum_const_mul w fun i ↦ (hE i).measurable.aemeasurable]
+  simp [(hE _).lintegral_eq_one hP, hw]
 
 /-- **Finite mixtures of exact e-variables.** For exact e-variables `E i`, `i ∈ s`, and weights
 `w i` with `∑ i ∈ s, w i = 1`, the mixture `∑ i ∈ s, w i * E i` is an exact e-variable. -/
