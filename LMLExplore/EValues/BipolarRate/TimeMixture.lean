@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.AlmostSure
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
@@ -219,17 +220,12 @@ observations: the weights `1 / (n (n + 1))` cost `log (n (n + 1)) = o(n)`. -/
 theorem liminf_log_div_le_liminf_log_timeMixture_div (ω : ℕ → 𝓧) :
     liminf (fun n : ℕ ↦ ENNReal.log (G n (initSeg n ω)) / (n : EReal)) atTop ≤
       liminf (fun n : ℕ ↦ ENNReal.log (timeMixture G n ω) / (n : EReal)) atTop := by
-  -- the weights cost `log (n (n + 1)) = -log (coverWeight n)`, of upper linear growth `0`
+  -- the weights cost `log (n (n + 1))`, of upper linear growth `0`
   set c : ℕ → EReal := fun n ↦ ((Real.log ((n : ℝ) * (n + 1)) : ℝ) : EReal)
   have hc : LinearGrowth.linearGrowthSup c = 0 := by
-    have h : Tendsto (fun n : ℕ ↦ Real.log ((n : ℝ) * (n + 1)) / n) atTop (𝓝 0) := by
-      have hw := tendsto_log_coverWeight_div_atTop.neg
-      rw [neg_zero] at hw
-      refine hw.congr fun n ↦ ?_
-      rw [coverWeight_def, one_div, Real.log_inv]
-      ring
     -- `LinearGrowth.linearGrowthSup c` is `limsup (c n / n)`
-    refine ((EReal.tendsto_coe.2 h).congr fun n ↦ ?_).limsup_eq
+    refine ((EReal.tendsto_coe.2 Real.tendsto_log_natCast_mul_add_one_div_natCast).congr
+      fun n ↦ ?_).limsup_eq
     rw [EReal.coe_div, EReal.coe_natCast]
   -- the `liminf (u n / n)` are the lower linear growths `LinearGrowth.linearGrowthInf u`
   calc LinearGrowth.linearGrowthInf fun n ↦ ENNReal.log (G n (initSeg n ω))

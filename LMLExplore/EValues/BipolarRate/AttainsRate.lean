@@ -276,7 +276,7 @@ private lemma le_liminf_eintegral_log_timeMixture_familyBet (Q : Measure 𝓧)
       ∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) =
         (∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) - (i + 1) * Real.log 2) -
           Real.log ((n : ℝ) * (n + 1)) := by
-    rw [coverWeight_def, one_div, Real.log_inv]
+    rw [log_coverWeight]
     ring
   rw [hcw, EReal.coe_sub]
   exact EReal.sub_le_of_le_add
