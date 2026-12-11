@@ -189,8 +189,9 @@ theorem prodBernoulli_absolutelyContinuous_expect {θ : ι → ℝ}
     (hθ : θ ∈ univ.pi fun _ ↦ Icc 0 1) : prodBernoulli θ ≪ prodBernoulli fun _ ↦ 𝔼 i, θ i := by
   by_cases h : 𝔼 i, θ i ∈ Ioo (0 : ℝ) 1
   · exact prodBernoulli_absolutelyContinuous θ fun _ _ ↦ h
-  · -- every parameter is equal to the average
-    conv_lhs => rw [Fintype.eq_const_expect_of_expect_notMem_Ioo (fun i ↦ hθ i (mem_univ i)) h]
+  · -- every parameter is equal to the average, so both laws are `prodBernoulli θ`
+    exact Measure.absolutelyContinuous_of_eq <| congrArg prodBernoulli <|
+      Fintype.eq_const_expect_of_expect_notMem_Ioo (fun i ↦ hθ i (mem_univ i)) h
 
 /-- **The relative entropy between laws of coins** is the sum over the coins of the binary
 relative entropies of their parameters. -/
