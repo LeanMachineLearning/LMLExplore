@@ -25,8 +25,9 @@ file proves the operations under which e-processes are closed, beyond those of
   e-process for `S ∪ T` exactly when it is one for `S` and for `T`.
 * **Minima.** The minimum of an e-process for `S` and one for `T` is an e-process for `S ∪ T`:
   a statistician who does not know which of two nulls to test can take the smaller evidence.
-* **Mixtures.** A mixture `∫⁻ θ, E θ n ω ∂π`, over a probability measure `π`, of a jointly
-  measurable family of e-processes is an e-process, with no integrability condition.
+* **Mixtures.** For a null of s-finite measures, a mixture `∫⁻ θ, E θ n ω ∂π`, over a measure
+  `π` of mass at most one, of a jointly measurable family of processes that are e-processes for
+  `π`-almost every `θ` is an e-process, with no integrability condition.
 * **Countable mixtures.** A combination `∑' i, w i * E i n ω` of countably many e-processes with
   weights of sum at most `1` is an e-process, for every null.
 * **Mixtures of held bets.** For a countable family of e-variables `E i`, each measurable at a
@@ -58,7 +59,8 @@ stopping time equal to `σ` on an event of that σ-algebra and to `ρ` off it
   a union of nulls.
 * `ProbabilityTheory.IsEProcess.inf`: the minimum of an e-process for `S` and one for `T` is an
   e-process for `S ∪ T`.
-* `ProbabilityTheory.isEProcess_lintegral`: mixtures of e-processes over a probability measure.
+* `ProbabilityTheory.isEProcess_lintegral`: mixtures of e-processes over a measure of mass at most
+  one.
 * `ProbabilityTheory.isEProcess_tsum_mul`: countable mixtures of e-processes.
 * `ProbabilityTheory.isEProcess_tsum_ite_le_mul`: countable mixtures of held bets.
 * `ProbabilityTheory.isEProcess_sum_mul`: time mixtures of e-variables [RW, Proposition 7.23].
@@ -132,14 +134,16 @@ theorem IsEProcess.inf (hE : IsEProcess E ℱ S) (hF : IsEProcess F ℱ T) :
 
 /-! ### Mixtures -/
 
-/-- **Mixtures of e-processes.** For a probability measure `π` and a family `E θ` of e-processes
-for a null of s-finite measures, jointly measurable in `(θ, ω)` for `ℱ n` at every time `n`, the
-mixture `∫⁻ θ, E θ n ω ∂π` is an e-process. No integrability is needed. -/
+/-- **Mixtures of e-processes.** For a null of s-finite measures, a measure `π` of mass at most
+one and a family `E θ` of processes, jointly measurable in `(θ, ω)` for `ℱ n` at every time `n`,
+that are e-processes for `π`-almost every `θ`, the mixture `∫⁻ θ, E θ n ω ∂π` is an e-process. No
+integrability is needed. -/
 theorem isEProcess_lintegral {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
-    [IsProbabilityMeasure π] {E : Θ → ℕ → Ω → ℝ≥0∞} (hS : ∀ P ∈ S, SFinite P)
+    (hπ : π univ ≤ 1) {E : Θ → ℕ → Ω → ℝ≥0∞} (hS : ∀ P ∈ S, SFinite P)
     (hE_meas : ∀ n, Measurable[mΘ.prod (ℱ n)] fun p : Θ × Ω ↦ E p.1 n p.2)
-    (hE : ∀ θ, IsEProcess (E θ) ℱ S) :
+    (hE : ∀ᵐ θ ∂π, IsEProcess (E θ) ℱ S) :
     IsEProcess (fun n ω ↦ ∫⁻ θ, E θ n ω ∂π) ℱ S := by
+  have : IsFiniteMeasure π := ⟨hπ.trans_lt ENNReal.one_lt_top⟩
   refine ⟨adapted_lintegral hE_meas, fun τ hτ N hτN ↦ ?_⟩
   -- the value at `τ` is jointly measurable, since `τ` takes countably many values
   have h_meas : Measurable (Function.uncurry fun θ ↦ stoppedValue (E θ) τ) :=
@@ -148,8 +152,7 @@ theorem isEProcess_lintegral {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measu
       (hτ.measurable'.untopA.comp measurable_snd)
   -- the value of the mixture at `τ` is, by definition of `stoppedValue`, the mixture of the
   -- values at `τ`
-  exact isEVar_lintegral prob_le_one hS h_meas
-    (ae_of_all _ fun θ ↦ (hE θ).isEVar_stoppedValue_of_le hτ hτN)
+  exact isEVar_lintegral hπ hS h_meas (hE.mono fun _ hθ ↦ hθ.isEVar_stoppedValue_of_le hτ hτN)
 
 /-- **Countable mixtures of e-processes.** For e-processes `E i` indexed by a countable type and
 weights `w i` of sum at most `1`, the process `∑' i, w i * E i n ω` is an e-process. Unlike
