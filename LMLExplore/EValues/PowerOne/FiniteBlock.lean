@@ -578,8 +578,7 @@ private lemma exists_scores_of_tests (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasu
 supermartingale for the i.i.d. null and the filtration sampled along a monotone clock `t` gives,
 for every `α ≠ 0`, a level-`α` sequential test with power one against the alternatives under
 whose i.i.d. laws it tends to `∞`. -/
-private lemma exists_isLevelStoppingTime_of_isTestSupermartingale
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {t : ℕ → ℕ} (ht : Monotone t)
+private lemma exists_isLevelStoppingTime_of_isTestSupermartingale {t : ℕ → ℕ} (ht : Monotone t)
     {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hM : IsTestSupermartingale M ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp ht) (iidNull S₁))
     (hMQ : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
@@ -588,7 +587,7 @@ private lemma exists_isLevelStoppingTime_of_isTestSupermartingale
     ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
-  have hE := hM.isEProcess (forall_mem_iidNull.2 fun P hP ↦ by have := hS₁ P hP; infer_instance)
+  have hE := hM.isEProcess
   obtain ⟨κ, hκ, hκQ⟩ := hE.exists_isLevelStoppingTime_ae_lt_top hα
   refine ⟨fun ω ↦ (κ ω).map t, hκ.map ht, fun Q _ hQ ↦ ?_⟩
   filter_upwards [hκQ _ ((hMQ Q hQ).mono fun ω hω ↦
@@ -706,7 +705,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
     exact ⟨_, _, M, Nat.sqrt_le', LMLExplore.tendsto_sqrt_sq_div_atTop, hM, hM0,
       fun Q _ hQm ↦ hMQ Q (hQ Q hQm)⟩
   tfae_have 9 → 2 := fun ⟨t, ht, M, _, _, hM, _, hMQ⟩ α hα ↦
-    exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
+    exists_isLevelStoppingTime_of_isTestSupermartingale ht hM hMQ hα
   tfae_finish
 
 /-- **Power one from countably many scores** [Ram26, Theorem 3.1, (vi) ⇒ (ii)]. Let `h i` be
