@@ -26,9 +26,11 @@ The main construction is the wealth of a gambler who reinvests at every round: a
 product of the factors `F k`, each a conditional e-variable given the past `ℱ k`
 (`ProbabilityTheory.IsCondEVar`). Conversely, every test supermartingale is almost surely such a
 wealth process. It contains the products of sequential e-variables
-[RW, Proposition 7.20; GdHK24, Proposition 2], the wealth of portfolios `∑ i, w k i * E k i` of
-conditional e-variables with predictable weights [WSJ26], and betting
-`∏ k, (1 - c k + c k * E k)` with predictable bets `c k ≤ 1` [RW, Definition 7.21; WSR24].
+[RW, Proposition 7.20; GdHK24, Proposition 2], the exponential `exp (∑ k < n, Z k)` of bets
+`exp (Z k)` (the set-integral form of the exponential supermartingale of [HRMS20, §2.1], with no
+regularity of the conditional laws), the wealth of portfolios `∑ i, w k i * E k i` of conditional
+e-variables with predictable weights [WSJ26], and betting `∏ k, (1 - c k + c k * E k)` with
+predictable bets `c k ≤ 1` [RW, Definition 7.21; WSR24].
 
 Test supermartingales are closed under the operations a statistician performs on running
 evidence: stopping at a stopping time, sampling at monotone deterministic times, taking the minimum
@@ -62,6 +64,10 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
 * `ProbabilityTheory.isTestSupermartingale_mul_prod`, `ProbabilityTheory.isTestMartingale_mul_prod`:
   wealth processes `M₀ * ∏ k < n, F k` of conditional e-variables; without a bound on the initial
   expectation, `ProbabilityTheory.isENNSupermartingale_mul_prod`.
+* `ProbabilityTheory.isENNSupermartingale_exp_sum`,
+  `ProbabilityTheory.supermartingale_exp_sum_of_isCondEVar`: the exponential `exp (∑ k < n, Z k)`
+  of bets `exp (Z k)` that are conditional e-variables is an `ℝ≥0∞`-valued supermartingale, and a
+  real one under a finite measure.
 * `ProbabilityTheory.isTestSupermartingale_portfolio`,
   `ProbabilityTheory.isTestSupermartingale_prod`,
   `ProbabilityTheory.isTestSupermartingale_betting_condEVar` and their martingale versions:
@@ -100,6 +106,8 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
   betting*, J. R. Stat. Soc. Ser. B 86 (2024), arXiv:2010.09686.
 * [WSJ26] I. Waudby-Smith, R. Sandoval and M. I. Jordan, *Instance-log-optimality of
   portfolio-based e-processes and their sequential hypothesis tests*, arXiv:2504.02818.
+* [HRMS20] S. R. Howard, A. Ramdas, J. McAuliffe and J. Sekhon, *Time-uniform Chernoff bounds via
+  nonnegative supermartingales*, Probability Surveys 17 (2020), 257–317.
 -/
 
 public section
@@ -491,6 +499,31 @@ theorem isTestMartingale_mul_prod {M₀ : Ω → ℝ≥0∞} (hM₀ : Measurable
   refine ⟨adapted_mul_prod_range hM₀ hF_meas, by simpa using hM₀_le, fun P hP n s hs ↦ ?_⟩
   simp_rw [prod_range_succ, ← mul_assoc]
   exact (hF n).setLIntegral_mul_eq (ℱ.le n) hP (adapted_mul_prod_range hM₀ hF_meas n) hs
+
+/-- **Exponential supermartingale of conditional bets.** On any measurable space, let each `Z n` be
+`ℱ (n + 1)`-measurable. If, under every member of `S`, each bet `exp (Z n)` is a conditional
+e-variable given `ℱ n`, then `n ↦ exp (∑ k < n, Z k)` is an `ℝ≥0∞`-valued supermartingale under
+every member of `S`. -/
+theorem isENNSupermartingale_exp_sum {Z : ℕ → Ω → ℝ} (hZ : ∀ n, Measurable[ℱ (n + 1)] (Z n))
+    (h : ∀ n, IsCondEVar (fun ω ↦ ENNReal.ofReal (Real.exp (Z n ω))) (ℱ n) S) :
+    IsENNSupermartingale (fun n ω ↦ ENNReal.ofReal (Real.exp (∑ k ∈ range n, Z k ω))) ℱ S := by
+  -- the process is the product of the bets of the rounds before `n`
+  have h_eq : (fun n ω ↦ ENNReal.ofReal (Real.exp (∑ k ∈ range n, Z k ω))) =
+      fun n ω ↦ 1 * ∏ k ∈ range n, ENNReal.ofReal (Real.exp (Z k ω)) := by
+    ext n ω
+    rw [one_mul, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum]
+  rw [h_eq]
+  exact isENNSupermartingale_mul_prod measurable_const (fun n ↦ (hZ n).exp.ennreal_ofReal) h
+
+/-- **Exponential supermartingale of conditional bets, real form.** Let each `Z n` be
+`ℱ (n + 1)`-measurable. If, under the finite measure `P`, each bet `exp (Z n)` is a conditional
+e-variable given `ℱ n`, then `n ↦ exp (∑ k < n, Z k)` is a supermartingale. -/
+theorem supermartingale_exp_sum_of_isCondEVar [IsFiniteMeasure P] {Z : ℕ → Ω → ℝ}
+    (hZ : ∀ n, Measurable[ℱ (n + 1)] (Z n))
+    (h : ∀ n, IsCondEVar (fun ω ↦ ENNReal.ofReal (Real.exp (Z n ω))) (ℱ n) {P}) :
+    Supermartingale (fun n ω ↦ Real.exp (∑ k ∈ range n, Z k ω)) ℱ P := by
+  simpa only [ENNReal.toReal_ofReal (Real.exp_pos _).le] using
+    (isENNSupermartingale_exp_sum hZ h).supermartingale_toReal (mem_singleton P) (by simp)
 
 /-- **Wealth of portfolios** [WSJ26]. For conditional e-variables `E k i` given `ℱ k` that are
 `ℱ (k + 1)`-measurable, and `ℱ k`-measurable portfolios `w k` with `∑ i, w k ω i ≤ 1`, the wealth

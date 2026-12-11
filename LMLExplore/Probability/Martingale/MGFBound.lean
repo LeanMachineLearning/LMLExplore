@@ -19,8 +19,9 @@ from the past. On any measurable space, if under every member of a set of measur
 conditional e-variable given `ℱ n`, the process
 `exp (t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k))`
 is an `ℝ≥0∞`-valued supermartingale under each of them: it is the wealth of the gambler who
-reinvests everything in these bets. This is the set-integral form of the exponential
-supermartingale of [HRMS20, §2.1], with no regularity of the conditional laws.
+reinvests everything in these bets (`ProbabilityTheory.isENNSupermartingale_exp_sum`). This is the
+set-integral form of the exponential supermartingale of [HRMS20, §2.1], with no regularity of the
+conditional laws.
 
 On a standard Borel space, a bound on the conditional moment generating function by `exp ψ` on a
 set of parameters `Λ` given `ℱ n` (`LMLExplore.HasCondMGFBound`) makes every bet at an
@@ -70,9 +71,9 @@ namespace LMLExplore
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
   {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {ψ : ℝ → ℝ} {Λ : Set ℝ} {t : ℝ}
 
-/-- **Exponential supermartingale of conditional bets.** On any measurable space, let `X n` be
-`ℱ (n + 1)`-measurable, the weights `w` adapted and `ψ (t * w n)` `ℱ n`-measurable. If, under
-every member of a set of measures `𝒩`, each bet `exp (t * w n * X n - ψ (t * w n))` is a
+/-- **Exponential supermartingale of weighted conditional bets.** On any measurable space, let
+`X n` be `ℱ (n + 1)`-measurable, the weights `w` adapted and `ψ (t * w n)` `ℱ n`-measurable. If,
+under every member of a set of measures `𝒩`, each bet `exp (t * w n * X n - ψ (t * w n))` is a
 conditional e-variable given `ℱ n`, then
 `n ↦ exp (t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k))` is an `ℝ≥0∞`-valued supermartingale under
 every member of `𝒩`. -/
@@ -83,19 +84,10 @@ theorem isENNSupermartingale_exp_mul_sum_sub_sum {𝒩 : Set (Measure Ω)}
       (fun ω ↦ ENNReal.ofReal (exp (t * w n ω * X n ω - ψ (t * w n ω)))) (ℱ n) 𝒩) :
     IsENNSupermartingale (fun n ω ↦ ENNReal.ofReal (exp (t * ∑ k ∈ range n, w k ω * X k ω
       - ∑ k ∈ range n, ψ (t * w k ω)))) ℱ 𝒩 := by
-  -- the process is the product of the bets of the rounds before `n`
-  have h_eq : (fun n ω ↦ ENNReal.ofReal (exp (t * ∑ k ∈ range n, w k ω * X k ω
-      - ∑ k ∈ range n, ψ (t * w k ω)))) = fun n ω ↦
-      1 * ∏ k ∈ range n, ENNReal.ofReal (exp (t * w k ω * X k ω - ψ (t * w k ω))) := by
-    ext n ω
-    rw [one_mul, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (exp_pos _).le, ← exp_sum,
-      sum_sub_distrib]
-    simp only [mul_sum, mul_assoc]
-  rw [h_eq]
-  refine isENNSupermartingale_mul_prod measurable_const (fun n ↦ ?_) h
-  have hw' : Measurable[ℱ (n + 1)] (w n) := hw.measurable_le (by omega)
-  exact (((hw'.const_mul t).mul (hX n)).sub
-    ((hψw n).mono (ℱ.mono (by omega)) le_rfl)).exp.ennreal_ofReal
+  have hZ (n : ℕ) : Measurable[ℱ (n + 1)] fun ω ↦ t * w n ω * X n ω - ψ (t * w n ω) :=
+    (((hw.measurable_le (by omega)).const_mul t).mul (hX n)).sub
+      ((hψw n).mono (ℱ.mono (by omega)) le_rfl)
+  simpa only [sum_sub_distrib, mul_sum, mul_assoc] using isENNSupermartingale_exp_sum hZ h
 
 /-- **Conditional bounds on the moment generating function give conditional bets.** If `X` is
 measurable with moment generating function conditionally bounded by `exp ψ` on `Λ` given `m`,

@@ -58,6 +58,9 @@ partial products a test supermartingale.
 * `ProbabilityTheory.isCondEVar_ofReal_iff_condExp_le`: the same bound on Mathlib's conditional
   expectation `P[Z|m]` of real functions, for `ENNReal.ofReal ∘ Z` with `Z` integrable and
   nonnegative, again for σ-finite restrictions to `m`.
+* `ProbabilityTheory.isCondEVar_ofReal_of_condExp_le`: for `Z` measurable, integrable and almost
+  surely nonnegative under a finite measure `P`, the bound `P[Z|m] ≤ 1` makes `ENNReal.ofReal ∘ Z`
+  a conditional e-variable given `m` for `{P}`.
 * `ProbabilityTheory.IsEVar.isCondEVar_of_indep`: an e-variable independent of `m` is a conditional
   e-variable given `m`.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
@@ -230,6 +233,15 @@ theorem isCondEVar_ofReal_iff_condExp_le (hm : m ≤ mΩ) (hS : ∀ P ∈ S, Sig
   -- the two conditional expectations agree, and `ENNReal.ofReal x ≤ 1 ↔ x ≤ 1`
   filter_upwards [condLExp_ofReal m (hZ P hP) (hZ0 P hP)] with ω hω
   simp [hω]
+
+/-- Under a finite measure `P`, if a measurable real function `Z` is integrable, almost surely
+nonnegative and `P[Z|m] ≤ 1` almost surely, then `ENNReal.ofReal ∘ Z` is a conditional e-variable
+given `m` under `P`. -/
+theorem isCondEVar_ofReal_of_condExp_le [IsFiniteMeasure P] (hm : m ≤ mΩ) {Z : Ω → ℝ}
+    (hZm : Measurable Z) (hZ : Integrable Z P) (hZ0 : 0 ≤ᵐ[P] Z) (hle : P[Z | m] ≤ᵐ[P] 1) :
+    IsCondEVar (fun ω ↦ ENNReal.ofReal (Z ω)) m {P} :=
+  (isCondEVar_ofReal_iff_condExp_le hm (by rintro _ rfl; infer_instance) (by rintro _ rfl; exact hZ)
+    (by rintro _ rfl; exact hZ0)).2 ⟨hZm.ennreal_ofReal, by rintro _ rfl; exact hle⟩
 
 /-- A conditional e-variable given any σ-algebra is an e-variable for a null of measures of mass
 at most one. -/
