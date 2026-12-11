@@ -48,9 +48,9 @@ epoch; its value `(r_k + ψ t_k v) / t_k` at every `v` of the epoch is at most `
 * `ProbabilityTheory.IsSubPsiProcess.measure_exists_stitching_mul_log_log_le_le` [HRMS21, (10)]: the
   polynomial stitched boundary, with
   `ℓ(v) = s log log (η v / m) + log (l₀ ζ(s) / (α log^s η))`.
-* `ProbabilityTheory.measure_exists_stitching_le_sum_le_of_mem_condEVarNull`: the stitched
-  boundary for the random walks of the one-sided conditionally sub-Gaussian null, the null of the
-  bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`.
+* `ProbabilityTheory.measure_exists_stitching_le_sum_le_of_mem_condEVarNull_subPsiBets`: the
+  stitched boundary for the random walks of the one-sided conditionally sub-Gaussian null, the
+  null of the bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`.
 
 ## Implementation notes
 
@@ -379,7 +379,7 @@ the null of the bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for `0 < α < 1`,
 weight `h` monotone on `[0, ∞)`, positive at `0`, with `∑ k, 1 / h k ≤ 1`, and every level `ℓ` at
 least `log h (log_η (v / m)) + log (1 / α)` at every `v ≥ m`, the probability that the random
 walk `∑ k < n, X k` ever crosses `n ↦ 𝒮(max n m)` is at most `α`. -/
-theorem measure_exists_stitching_le_sum_le_of_mem_condEVarNull
+theorem measure_exists_stitching_le_sum_le_of_mem_condEVarNull_subPsiBets
     (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
     (hP : P ∈ condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) (hα : 0 < α) (hα1 : α < 1)
     (hη : 1 < η) (hm : 0 < m) (hh : MonotoneOn h (Ici 0)) (hh0 : 0 < h 0)

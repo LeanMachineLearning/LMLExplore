@@ -72,8 +72,9 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.hasCondDistrib_id_of_measure_inter_preimage`: a kernel `η` from `(Ω, m)`
   with `P (s ∩ X ⁻¹' t) = ∫⁻ ω in s, η ω t ∂P` on rectangles is a conditional distribution of `X`
   given the identity of `Ω` into `(Ω, m)`, that is, given the σ-algebra `m`.
-* `ProbabilityTheory.exists_isMarkovKernel_hasCondDistrib_id`: on a standard Borel space, every
-  random variable has a conditional distribution given `m`, a Markov kernel from `(Ω, m)`.
+* `ProbabilityTheory.exists_isMarkovKernel_hasCondDistrib_id`: under a finite measure, every
+  almost everywhere measurable random variable with values in a nonempty standard Borel space has
+  a conditional distribution given a sub-σ-algebra `m`, a Markov kernel from `(Ω, m)`.
 * `ProbabilityTheory.hasCondDistrib_id_const_of_indep`: a random variable independent of `m` has
   its law as constant conditional distribution given `m`.
 * `ProbabilityTheory.HasCondDistrib.id_of_le_comap`: a conditional distribution `η` given a random

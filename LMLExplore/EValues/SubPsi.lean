@@ -118,9 +118,9 @@ line `a + b n`.
 * `ProbabilityTheory.IsSubPsiProcess.measure_inter_exists_add_mul_le_le`,
   `ProbabilityTheory.IsSubPsiProcess.measure_exists_add_mul_le_le`: **the line-crossing
   inequality** [HRMS20, Theorem 1(a)], `P(∃ n, a + b V n ≤ S n) ≤ l₀ exp (-a D b)`.
-* `ProbabilityTheory.measure_exists_add_mul_le_sum_le_of_mem_condEVarNull`: the line-crossing
-  inequality `exp (-2 a b)` for the null of the bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`, the one-sided
-  conditionally `1`-sub-Gaussian null.
+* `ProbabilityTheory.measure_exists_add_mul_le_sum_le_of_mem_condEVarNull_subPsiBets`: the
+  line-crossing inequality `exp (-2 a b)` for the null of the bets `exp (t x - t ^ 2 / 2)`, `t ≥ 0`,
+  the one-sided conditionally `1`-sub-Gaussian null.
 
 ## Implementation notes
 
@@ -775,7 +775,7 @@ theorem isSubPsiProcess_sum_sum_of_condExp_sq_le {v : ℕ → Ω → ℝ}
 of the null of the bets `x ↦ exp (t x - t ^ 2 / 2)`, `t ≥ 0`, for an intercept `a ≥ 0` and every
 slope `b`, the probability that the random walk `∑ k < n, X k` ever crosses the line `a + b n` is
 at most `exp (-2 a b)`. -/
-theorem measure_exists_add_mul_le_sum_le_of_mem_condEVarNull
+theorem measure_exists_add_mul_le_sum_le_of_mem_condEVarNull_subPsiBets
     (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
     (hP : P ∈ condEVarNull (subPsiBets (fun t ↦ t ^ 2 / 2) (Ici 0)) X ℱ) (ha : 0 ≤ a) (b : ℝ) :
     P {ω | ∃ n : ℕ, a + b * n ≤ ∑ k ∈ range n, X k ω} ≤ ENNReal.ofReal (exp (-(2 * a * b))) := by
