@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.MeasureTheory.Constructions.Pi
 public import LMLExplore.Probability.LargeDeviations.Cramer
+import LMLExplore.Analysis.SpecialFunctions.Exp
 
 /-!
 # Large deviations of independent coordinates
@@ -76,8 +77,7 @@ section Product
 private lemma ofReal_exp_neg_mul_sum {ι : Type*} (s : Finset ι) (n : ℕ) (g : ι → ℝ) :
     ENNReal.ofReal (Real.exp (-(n * ∑ a ∈ s, g a))) =
       ∏ a ∈ s, ENNReal.ofReal (Real.exp (-(n * g a))) := by
-  rw [← ENNReal.ofReal_prod_of_nonneg fun a _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
-    Finset.mul_sum, Finset.sum_neg_distrib]
+  rw [Finset.mul_sum, ← Finset.sum_neg_distrib, ENNReal.ofReal_exp_sum]
 
 /-- The bound `exp (-(n r))` is antitone in the exponent `r`. -/
 private lemma ofReal_exp_neg_mul_le (n : ℕ) {r r' : ℝ} (h : r ≤ r') :

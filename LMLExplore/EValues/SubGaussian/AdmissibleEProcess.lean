@@ -12,6 +12,7 @@ public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Moments.SubGaussian
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Analysis.Calculus.MeanValue
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.Moments.IntegrableExpMul
@@ -118,7 +119,7 @@ private lemma expProcess_eq_prod (n : ℕ) (ω : ℕ → ℝ) :
     rw [Finset.sum_sub_distrib]
     simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
     ring
-  rw [expProcess, h, Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le,
+  rw [expProcess, h, ENNReal.ofReal_exp_sum,
     ← Fin.prod_univ_eq_prod_range (fun i ↦ ENNReal.ofReal (Real.exp (ω i - 1 / 2)))]
   simp only [expFactor]
 
