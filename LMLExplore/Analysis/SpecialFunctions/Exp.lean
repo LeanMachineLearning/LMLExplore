@@ -67,6 +67,9 @@ Conversely, a product `∏ i ∈ s, (1 - x i)` of factors with `x i ≤ 1` is at
 `exp (-∑ i ∈ s, x i)`, and it is nonnegative. With `x i = η i (1 - γ)`, these bound the
 contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
 
+In `ℝ≥0∞`, the exponential of a finite sum is the product of the exponentials of its terms. This is
+the form in which products of exponential bets and of likelihood ratios are written.
+
 ## Main statements
 
 * `Real.sum_range_exp_neg_mul_le`: `∑_{s < m} exp (-c (s + 1)) ≤ 1 / c` for `c > 0`.
@@ -105,6 +108,7 @@ contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
   independent uniform signs is `cosh ^ n`.
 * `Real.tendsto_mul_sub_sq_div_two_atTop`: the exponent `t x - t ^ 2 / 2` of a sub-Gaussian
   exponential tends to `-∞` as `t → ∞`.
+* `ENNReal.ofReal_exp_sum`: `ofReal (exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ofReal (exp (f i))`.
 
 ## References
 
@@ -471,3 +475,13 @@ theorem tendsto_mul_sub_sq_div_two_atTop (x : ℝ) :
   nlinarith [abs_nonneg x, le_abs_self x]
 
 end Real
+
+namespace ENNReal
+
+/-- The exponential of a finite sum, as an extended nonnegative real, is the product of the
+exponentials of the terms. -/
+theorem ofReal_exp_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ) :
+    ENNReal.ofReal (Real.exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ENNReal.ofReal (Real.exp (f i)) := by
+  rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos (f i)).le]
+
+end ENNReal

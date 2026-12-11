@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.EValues.EProcess.Optimal
 public import LMLExplore.EValues.Null.Basic
-import LMLExplore.Probability.Process.StoppedValue
 
 /-!
 # E-processes that are optimal at a stopping time
@@ -24,7 +23,8 @@ measure, and its value at `τ` is almost surely unique.
 
 For one stopping time `σ` that is finite everywhere, the values at `σ` of the e-processes are
 exactly the e-variables that are measurable for the σ-algebra at `σ`, since `n ↦ Y · 𝟙{σ ≤ n}`
-is an e-process for every such e-variable `Y` [EVR26, Note 40, Proposition 2]. Optimality at `σ`
+is an e-process for every such e-variable `Y` (`ProbabilityTheory.isEProcess_indicator_le`)
+[EVR26, Note 40, Proposition 2]. Optimality at `σ`
 is therefore the optimality of the value at `σ` for the null trimmed to the σ-algebra at `σ`, the
 image `mapNull id S` of the null by the identity of `Ω` into `(Ω, hσ.measurableSpace)`, against
 the trimmed alternative (`isNumeraireAt_iff_isNumeraire_mapNull`): the optimal e-process for one
@@ -45,8 +45,7 @@ stopping time is the numeraire of a null on one σ-algebra.
   time maximizes the expected logarithm at that time.
 * `ProbabilityTheory.IsNumeraireAt.ae_eq`: two e-processes that are optimal at the same measurable
   time are almost surely equal at that time.
-* `ProbabilityTheory.isEProcess_indicator_le`,
-  `ProbabilityTheory.exists_isEProcess_stoppedValue_eq_iff`: the values of the e-processes at a
+* `ProbabilityTheory.exists_isEProcess_stoppedValue_eq_iff`: the values of the e-processes at a
   stopping time `σ` that is finite everywhere are the e-variables that are measurable for the
   σ-algebra at `σ`.
 * `ProbabilityTheory.isNumeraireAt_iff_isNumeraire_mapNull`: optimality at one stopping time that
@@ -170,21 +169,6 @@ theorem IsNumeraireAt.ae_eq_top_of_eq_top (hE : IsNumeraireAt E ℱ S Q τ) (hF 
     (hE.isEProcess.measurable_uncurry (measurableSet_singleton ∞))
 
 /-! ### One stopping time -/
-
-/-- **An e-variable known at a stopping time is the value of an e-process**
-[EVR26, Note 40, Proposition 2]. For a stopping time `σ` and an e-variable `Y` that is measurable
-for the σ-algebra at `σ`, the process `n ↦ Y · 𝟙{σ ≤ n}` is an e-process. Its value at `σ` is `Y`
-where `σ` is finite. -/
-theorem isEProcess_indicator_le (hσ : IsStoppingTime ℱ σ) {Y : Ω → ℝ≥0∞} (hY : IsEVar Y S)
-    (hYσ : Measurable[hσ.measurableSpace] Y) :
-    IsEProcess (fun n ↦ {ω | σ ω ≤ n}.indicator Y) ℱ S := by
-  have h_ad : Adapted ℱ fun n ↦ {ω | σ ω ≤ n}.indicator Y := by
-    intro n t ht
-    rw [indicator_preimage, Set.ite]
-    exact (((hσ.measurableSet _).1 (hYσ ht)).2 n).union
-      ((@measurable_const ℝ≥0∞ Ω _ (ℱ n) 0 t ht).diff (hσ.measurableSet_le_natCast n))
-  exact ⟨h_ad, fun τ hτ _ _ ↦ hY.mono (measurable_stoppedValue_of_countable
-    (fun _ ↦ h_ad.measurable) hτ.measurable') fun ω ↦ indicator_le_self _ _ ω⟩
 
 /-- **The values at a stopping time of the e-processes** [EVR26, Note 40, Proposition 2]. For a
 stopping time `σ` that is finite everywhere, a function is the value `stoppedValue E σ` of an

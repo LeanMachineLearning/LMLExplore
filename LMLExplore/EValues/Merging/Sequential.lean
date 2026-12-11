@@ -623,7 +623,7 @@ theorem isIEMerging_lintegral_martingaleMerging_readValues {A : Type*}
     (hm : Measurable fun p : A × (Fin K → ℝ≥0∞) ↦
       martingaleMerging (b p.fst) (readValues (π p.fst) p.snd)) :
     IsIEMerging fun e ↦ ∫⁻ a, martingaleMerging (b a) (readValues (π a) e) ∂ρ :=
-  isIEMerging_lintegral hρ hm fun a ↦
+  isIEMerging_lintegral hρ hm <| ae_of_all _ fun a ↦
     (isPreciseIEMerging_martingaleMerging_readValues (hb a) (hb1 a) (hπ a)).toIsIEMerging
 
 /-- **Generalized martingale merging functions with initial capital `1` are precise** merging
@@ -639,7 +639,7 @@ theorem isPreciseIEMerging_lintegral_martingaleMerging_readValues {A : Type*}
     (hm : Measurable fun p : A × (Fin K → ℝ≥0∞) ↦
       martingaleMerging (b p.fst) (readValues (π p.fst) p.snd)) :
     IsPreciseIEMerging fun e ↦ ∫⁻ a, martingaleMerging (b a) (readValues (π a) e) ∂ρ :=
-  isPreciseIEMerging_lintegral hm fun a ↦
+  isPreciseIEMerging_lintegral hm <| ae_of_all _ fun a ↦
     isPreciseIEMerging_martingaleMerging_readValues (hb a) (hb1 a) (hπ a)
 
 end Generalized

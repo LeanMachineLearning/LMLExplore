@@ -9,6 +9,7 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import LMLExplore.EValues.KLInf
 import LMLExplore.EValues.Utility.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!

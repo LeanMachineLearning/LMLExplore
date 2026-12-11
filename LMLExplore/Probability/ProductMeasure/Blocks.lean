@@ -211,8 +211,7 @@ these blocks. -/
 lemma seqBlockProd_ofReal_exp {m : ℕ} (v : (Fin m → 𝓧) → ℝ) (k : ℕ) (ω : ℕ → 𝓧) :
     seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) k ω =
       ENNReal.ofReal (Real.exp (∑ j ∈ Finset.range k, v (seqBlock m j ω))) := by
-  rw [seqBlockProd_def, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le,
-    ← Real.exp_sum]
+  rw [seqBlockProd_def, ENNReal.ofReal_exp_sum]
 
 /-- The product of the bets `exp v` over `k` blocks reaches `c` exactly when the sum of `v` over
 these blocks reaches `b = log c`. -/

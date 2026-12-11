@@ -16,11 +16,14 @@ public import Mathlib.Data.Fintype.Perm
 For `w : ι → M` and `j : ι`, the sum `∑ σ : Perm ι, w (σ j)` over all permutations of a finite
 type does not depend on `j`, and `K` times it is `(K!)` times `∑ i, w i`, for `K` the cardinality
 of `ι`. In a semifield of characteristic zero: averaging the `w (σ j)` over the permutations `σ`
-gives the average `(∑ i, w i) / K` of the `w i`. This is how a weighting is symmetrized.
+gives the average `(∑ i, w i) / K` of the `w i`. This is how a weighting is symmetrized. For a
+function `w` of `x : ι → α`, the sum `∑ σ, w (x ∘ σ)` over the orderings of the arguments of `x`
+does not change when the arguments of `x` are permuted.
 
 ## Main statements
 
 * `Equiv.Perm.sum_apply_eq_sum_apply`: `∑ σ, w (σ j) = ∑ σ, w (σ k)`.
+* `Equiv.Perm.sum_comp_mul_left`: `∑ σ, w (x ∘ τ ∘ σ) = ∑ σ, w (x ∘ σ)`.
 * `Equiv.Perm.card_nsmul_sum_apply`: `K • ∑ σ, w (σ j) = card (Perm ι) • ∑ i, w i`.
 * `Equiv.Perm.sum_apply_div_card`: `(∑ σ, w (σ j)) / card (Perm ι) = (∑ i, w i) / K`.
 * `Equiv.Perm.prod_comp_swap`, `Equiv.Perm.sum_comp_swap`:
@@ -38,6 +41,14 @@ theorem sum_apply_eq_sum_apply [AddCommMonoid M] (w : ι → M) (j k : ι) :
     ∑ σ : Perm ι, w (σ j) = ∑ σ : Perm ι, w (σ k) :=
   -- Composing with the swap of `j` and `k` permutes the permutations.
   Fintype.sum_equiv (Equiv.mulRight (Equiv.swap j k)) _ _ fun σ ↦ by simp
+
+/-- Permuting the arguments of `x` by `τ` does not change the sum of `w` over the orderings of the
+arguments of `x`: `∑ σ, w (x ∘ τ ∘ σ) = ∑ σ, w (x ∘ σ)`. -/
+theorem sum_comp_mul_left [AddCommMonoid M] {α : Type*} (w : (ι → α) → M) (x : ι → α)
+    (τ : Perm ι) :
+    ∑ σ : Perm ι, w (fun i ↦ x (τ (σ i))) = ∑ σ : Perm ι, w (fun i ↦ x (σ i)) :=
+  -- `τ (σ i) = (τ * σ) i`, and `σ ↦ τ * σ` permutes the permutations
+  Fintype.sum_equiv (Equiv.mulLeft τ) _ _ fun σ ↦ by simp [mul_apply]
 
 /-- `K` times the sum of `w (σ j)` over all permutations `σ` is the number of permutations times
 `∑ i, w i`, for `K` the cardinality of `ι`. -/

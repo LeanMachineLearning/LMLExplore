@@ -70,6 +70,8 @@ function [VW24, Section 7]; the negative answers are in
   exactly when they are independent.
 * `ProbabilityTheory.isIEMerging_iff_isEVar_mergingNull`: the merging functions for independent
   e-values are the e-variables of the merging null of the product laws.
+* `ProbabilityTheory.IsPreciseIEMerging.isExactEVar_pi`: a precise merging function for
+  independent e-values is an exact e-variable for each product of laws with expectation `1`.
 * `ProbabilityTheory.IsEMerging.isIEMerging`, `ProbabilityTheory.isIEMerging_prod`: e-merging
   functions and the product are merging functions for independent e-values.
 * `ProbabilityTheory.isPreciseIEMerging_prod`: the product is precise.
@@ -246,6 +248,15 @@ theorem isIEMerging_iff_isEVar_mergingNull :
     hF.lintegral_le_one ((pi_mem_mergingNull_productLaws_iff μ).2 hμ)⟩⟩
   obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP |>.imp_left mem_productLaws.1
   exact hF.lintegral_le_one μ ((pi_mem_mergingNull_productLaws_iff μ).1 hP)
+
+/-- A precise merging function for independent e-values is an exact e-variable for the product
+`Measure.pi μ` of probability measures `μ i` on `ℝ≥0∞` with expectation `1`. -/
+theorem IsPreciseIEMerging.isExactEVar_pi (hF : IsPreciseIEMerging F) (μ : ι → Measure ℝ≥0∞)
+    [∀ i, IsProbabilityMeasure (μ i)] (hμ : ∀ i, ∫⁻ x, x ∂μ i = 1) :
+    IsExactEVar F {Measure.pi μ} :=
+  .of_lintegral_eq_one hF.measurable fun _ hP ↦ by
+    rw [Set.mem_singleton_iff.1 hP]
+    exact hF.lintegral_eq_one μ hμ
 
 /-- An e-merging function is a merging function for independent e-values. -/
 theorem IsEMerging.isIEMerging (hF : IsEMerging F) : IsIEMerging F :=
@@ -445,35 +456,34 @@ theorem isIEMerging_tsum_mul (hw : ∑' j, w j ≤ 1) (hF : ∀ j, IsIEMerging (
 /-- A countable mixture `∑' j, w j * F j e`, with total weight `1`, of precise merging functions
 for independent e-values is one. -/
 theorem isPreciseIEMerging_tsum_mul (hw : ∑' j, w j = 1) (hF : ∀ j, IsPreciseIEMerging (F j)) :
-    IsPreciseIEMerging fun e ↦ ∑' j, w j * F j e := by
-  refine ⟨isIEMerging_tsum_mul hw.le fun j ↦ (hF j).toIsIEMerging, fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_tsum fun j ↦ ((hF j).measurable.const_mul _).aemeasurable]
-  simp_rw [lintegral_const_mul _ (hF _).measurable, (hF _).lintegral_eq_one μ hμ, mul_one, hw]
+    IsPreciseIEMerging fun e ↦ ∑' j, w j * F j e :=
+  ⟨isIEMerging_tsum_mul hw.le fun j ↦ (hF j).toIsIEMerging, fun μ _ hμ ↦
+    -- a mixture of exact e-variables for the simple null `{Measure.pi μ}`
+    (isExactEVar_tsum_mul (fun j ↦ (hF j).isExactEVar_pi μ hμ) hw).lintegral_eq_one
+      (Set.mem_singleton _)⟩
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a measure `ρ` of mass at most `1`, of a jointly measurable
-family of merging functions for independent e-values is one. -/
+family of functions `G a` that are merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     (hρ : ρ Set.univ ≤ 1) {G : A → (ι → ℝ≥0∞) → ℝ≥0∞} (hGm : Measurable (Function.uncurry G))
-    (hG : ∀ a, IsIEMerging (G a)) :
-    IsIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ := by
-  -- a measure of mass at most `1` is finite, hence s-finite, so the integrals can be swapped
-  have : IsFiniteMeasure ρ := ⟨hρ.trans_lt ENNReal.one_lt_top⟩
-  refine ⟨hGm.lintegral_prod_left', fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_lintegral_swap (f := fun e a ↦ G a e) (hGm.comp measurable_swap).aemeasurable]
-  calc ∫⁻ a, ∫⁻ e, G a e ∂Measure.pi μ ∂ρ ≤ ∫⁻ _, 1 ∂ρ :=
-        lintegral_mono fun a ↦ (hG a).lintegral_le_one μ hμ
-    _ ≤ 1 := by simpa using hρ
+    (hG : ∀ᵐ a ∂ρ, IsIEMerging (G a)) :
+    IsIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
+  isIEMerging_iff_isEVar_mergingNull.2 <| isEVar_lintegral hρ
+    (fun _ hP ↦ have := isProbabilityMeasure_of_mem_mergingNull hP; inferInstance) hGm
+    (hG.mono fun _ h ↦ isIEMerging_iff_isEVar_mergingNull.1 h)
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a probability measure `ρ`, of a jointly measurable family
-of precise merging functions for independent e-values is one. -/
+of functions `G a` that are precise merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isPreciseIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     [IsProbabilityMeasure ρ] {G : A → (ι → ℝ≥0∞) → ℝ≥0∞}
-    (hGm : Measurable (Function.uncurry G)) (hG : ∀ a, IsPreciseIEMerging (G a)) :
-    IsPreciseIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ := by
-  refine ⟨isIEMerging_lintegral (by simp) hGm fun a ↦ (hG a).toIsIEMerging, fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_lintegral_swap (f := fun e a ↦ G a e) (hGm.comp measurable_swap).aemeasurable]
-  simp_rw [(hG _).lintegral_eq_one μ hμ]
-  simp
+    (hGm : Measurable (Function.uncurry G)) (hG : ∀ᵐ a ∂ρ, IsPreciseIEMerging (G a)) :
+    IsPreciseIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
+  ⟨isIEMerging_lintegral prob_le_one hGm (hG.mono fun _ h ↦ h.toIsIEMerging), fun μ _ hμ ↦
+    -- a mixture of exact e-variables for the simple null `{Measure.pi μ}`
+    (isExactEVar_lintegral (fun _ hP ↦ by rw [Set.mem_singleton_iff.1 hP]; infer_instance) hGm
+      (hG.mono fun _ h ↦ h.isExactEVar_pi μ hμ)).lintegral_eq_one (Set.mem_singleton _)⟩
 
 end Mixture
 

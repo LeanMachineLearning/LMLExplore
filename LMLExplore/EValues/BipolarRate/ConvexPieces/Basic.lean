@@ -11,6 +11,7 @@ public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Probability.Process.HittingTime
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
@@ -178,7 +179,7 @@ theorem log_iInf_prod_measure_div_eq {ι : Type*} [Fintype κ] [Nonempty κ] {μ
   set S : κ → ℝ := fun j ↦ ∑ i ∈ s, Real.log ((μ i).real (t i) / (ν j i).real (t i))
   -- each product of ratios is the exponential of the sum of the logarithms of the real ratios
   have hprod (j : κ) : ∏ i ∈ s, μ i (t i) / ν j i (t i) = ENNReal.ofReal (Real.exp (S j)) := by
-    rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
+    rw [ENNReal.ofReal_exp_sum]
     refine Finset.prod_congr rfl fun i _ ↦ ?_
     rw [Real.exp_log (div_pos (measureReal_pos_of_ne_zero (hμ i))
         (measureReal_pos_of_ne_zero (hν j i))),

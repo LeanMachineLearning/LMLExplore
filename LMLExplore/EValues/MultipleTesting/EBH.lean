@@ -33,7 +33,9 @@ over the levels [RW, Theorem 9.11; WR22, Proposition 2; IWR, Theorem 4.3].
 The e-BH procedure (`ProbabilityTheory.eBH`) [WR22, (5); RW, Definition 9.8] rejects the
 hypotheses `i` with `K ≤ α * k* * e i`, for the largest `k* ≤ K` such that at least `k*`
 hypotheses `j` satisfy `K ≤ α * k* * e j`; for a level `α ∉ {0, ∞}` and `k* ≠ 0`, these are the
-hypotheses whose e-values are at least `K / (α * k*)`. It rejects `k*` hypotheses, and it is the
+hypotheses whose e-values are at least `K / (α * k*)`. It rejects `k*` hypotheses; for e-values
+in nonincreasing order, `k*` is the largest rank `k` such that the `k`-th largest e-value `e[k]`
+satisfies `K ≤ α * k * e[k]`, and `0` when there is none, as in [WR22, (5)]. e-BH is the
 largest self-consistent set and the union of all of them. For a level `α ∉ {0, ∞}`, it rejects
 exactly the hypotheses whose e-values are at least its threshold `t = K / (α * max k* 1)`
 (`ProbabilityTheory.eBHThreshold`), the least `t` with `K / α ≤ t * max #{k | t ≤ e k} 1`, so that
@@ -81,6 +83,9 @@ class, is covered by these bounds directly.
   some nonempty set is self-consistent (`ProbabilityTheory.eBH_nonempty_iff`).
 * `ProbabilityTheory.card_eBH`, `ProbabilityTheory.mem_eBH_iff_le_mul_card`: the number of
   rejections of e-BH, and its threshold form [WR22, Proposition 1].
+* `Antitone.le_card_eBH_iff`: for e-values in nonincreasing order, e-BH rejects at least `k ≥ 1`
+  hypotheses exactly when some rank `l ≥ k` has `K ≤ α * l * e[l]`, the form of e-BH with order
+  statistics [WR22, (5)].
 * `ProbabilityTheory.mem_eBH_iff_eBHThreshold_le`,
   `ProbabilityTheory.eBH_eq_filter_eBHThreshold_le`, `ProbabilityTheory.eBHThreshold_mul_max_card`,
   `ProbabilityTheory.isLeast_eBHThreshold`: for a level `α ∉ {0, ∞}`, e-BH rejects exactly the
@@ -265,8 +270,9 @@ with `K` the number of hypotheses and `k*` the largest `k ≤ K` such that at le
 `j` satisfy `K ≤ α * k * e j`, it rejects the hypotheses `i` with `K ≤ α * k* * e i`. For a level
 `α ∉ {0, ∞}` and `k* ≠ 0`, these are the hypotheses whose e-values are at least `K / (α * k*)`,
 and the condition on `k ≠ 0` is the condition `k * e[k] / K ≥ 1 / α` of [WR22, (5)] on the
-`k`-th largest e-value `e[k]`, written without order statistics. e-BH rejects `k*` hypotheses
-(`card_eBH`). -/
+`k`-th largest e-value `e[k]`, written without order statistics (for e-values in nonincreasing
+order, `Antitone.le_card_eBH_iff` gives `k*` through order statistics). e-BH rejects `k*`
+hypotheses (`card_eBH`). -/
 noncomputable def eBH (e : ι → ℝ≥0∞) (α : ℝ≥0∞) : Finset ι :=
   ({i | (Fintype.card ι : ℝ≥0∞) ≤ α * (Nat.findGreatest
     (fun k ↦ k ≤ #{j | (Fintype.card ι : ℝ≥0∞) ≤ α * k * e j}) (Fintype.card ι) : ℕ) * e i} :
@@ -326,6 +332,30 @@ theorem mem_eBH_iff_le_mul_card :
     i ∈ eBH e α ↔ (Fintype.card ι : ℝ≥0∞) ≤ α * #(eBH e α) * e i := by
   rw [eBH_eq_weightedEBH, mem_weightedEBH_iff_one_le_mul_card, natCast_card_le_iff i]
   exact and_iff_right (mem_univ i)
+
+/-- **The order-statistics form of e-BH** [WR22, (5)]: for e-values `e : Fin K → ℝ≥0∞` in
+nonincreasing order, so that `e j` is the `(j + 1)`-th largest e-value, e-BH rejects at least
+`k ≥ 1` hypotheses exactly when some `j` with `k ≤ j + 1` satisfies `K ≤ α * (j + 1) * e j`.
+That is, the number of rejections of e-BH is the largest rank `j + 1` with
+`K ≤ α * (j + 1) * e j`, or `0` when there is none. -/
+theorem _root_.Antitone.le_card_eBH_iff {K : ℕ} {e : Fin K → ℝ≥0∞} (he : Antitone e) {k : ℕ}
+    (hk : 0 < k) :
+    k ≤ #(eBH e α) ↔ ∃ j : Fin K, k ≤ j + 1 ∧ (K : ℝ≥0∞) ≤ α * (j + 1 : ℕ) * e j := by
+  constructor
+  · -- the largest rejected index `j` has `#(eBH e α) ≤ j + 1`, and passes the threshold of e-BH
+    intro h
+    have hne : (eBH e α).Nonempty := card_pos.1 (hk.trans_le h)
+    have hn : #(eBH e α) ≤ (eBH e α).max' hne + 1 :=
+      (card_le_card fun i hi ↦ mem_Iic.2 (le_max' _ i hi)).trans_eq (Fin.card_Iic _)
+    have hj := mem_eBH_iff_le_mul_card.1 (max'_mem _ hne)
+    rw [Fintype.card_fin] at hj
+    exact ⟨_, h.trans hn, hj.trans (by gcongr)⟩
+  · -- the `j + 1` largest e-values form a self-consistent set
+    rintro ⟨j, hkj, hj⟩
+    have hR : IsSelfConsistent e α (Iic j) := isSelfConsistent_iff.2 fun i hi ↦ by
+      rw [Fin.card_Iic, Fintype.card_fin]
+      exact hj.trans (mul_le_mul_right (he (mem_Iic.1 hi)) _)
+    exact hkj.trans ((Fin.card_Iic j).symm.trans_le (card_le_card hR.subset_eBH))
 
 /-- **e-BH for one hypothesis is the e-test**: it rejects exactly when `1 ≤ α * e i`. For a
 level `α ∉ {0, ∞}`, this says that the e-value is at least `α⁻¹`. -/

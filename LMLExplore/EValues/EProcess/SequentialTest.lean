@@ -75,6 +75,8 @@ arbitrary, and p-processes are validated at the bounded stopping times, as e-pro
   `ProbabilityTheory.isSequentialTest_iff_isTimeUniform`: p-processes and sequential tests are
   instances of time-uniform validity (`ProbabilityTheory.IsTimeUniform`), for the events
   `{p n ≤ α}` at every level `α` and for the events of rejection [RRLK, §4.1 and Lemma 2].
+* `ProbabilityTheory.isSequentialTest_indicator_iff_isTimeUniform`: the indicators of events are a
+  level-`α` sequential test exactly when the events are time-uniformly valid at level `α`.
 * `ProbabilityTheory.IsPProcess.mono_filtration`,
   `ProbabilityTheory.IsSequentialTest.mono_filtration`: p-processes and sequential tests for a
   filtration `𝒢` are ones for every finer filtration [CR26, Theorem 1 and §3.1].
@@ -377,6 +379,16 @@ theorem IsSequentialTest.isTimeUniform (hφ : IsSequentialTest φ ℱ S α) :
     IsTimeUniform (fun n ↦ {ω | φ n ω = 1}) ℱ S α :=
   (isSequentialTest_iff_isTimeUniform.1 hφ).2.2
 
+/-- **The indicators of time-uniformly valid events.** Rejecting the null at the times `n` at which
+an event `A n` occurs is a level-`α` sequential test exactly when the events `A n` are
+time-uniformly valid at level `α`. -/
+theorem isSequentialTest_indicator_iff_isTimeUniform {A : ℕ → Set Ω} :
+    IsSequentialTest (fun n ↦ (A n).indicator 1) ℱ S α ↔ IsTimeUniform A ℱ S α := by
+  simp only [isSequentialTest_iff_isTimeUniform, indicator_eq_one_iff_mem, ofPred_mem_eq]
+  refine ⟨fun h ↦ h.2.2, fun h ↦ ⟨fun n ↦ measurable_const.indicator (h.measurableSet n),
+    fun n ω ↦ ?_, h⟩⟩
+  by_cases hω : ω ∈ A n <;> simp [hω]
+
 /-- A level-`α` sequential test for a filtration `𝒢` is a level-`α` sequential test for every
 finer filtration `ℱ` [CR26, §3.1]: time-uniform validity does not mention the filtration. -/
 theorem IsSequentialTest.mono_filtration (hφ : IsSequentialTest φ 𝒢 S α) (h𝒢ℱ : 𝒢 ≤ ℱ) :
@@ -403,11 +415,8 @@ theorem isSequentialTest_iff_forall_isStoppingTime :
 /-- **Thresholding a p-process** [RRLK, Proposition 11 (1)]. Rejecting the null at the times at
 which a p-process is at most `α` is a level-`α` sequential test. -/
 theorem IsPProcess.isSequentialTest (hp : IsPProcess p ℱ S) (α : ℝ≥0∞) :
-    IsSequentialTest (fun n ↦ {ω | p n ω ≤ α}.indicator 1) ℱ S α where
-  adapted n := measurable_const.indicator (hp.adapted n measurableSet_Iic)
-  eq_zero_or_eq_one n ω := by by_cases h : p n ω ≤ α <;> simp [h]
-  measure_exists_eq_one_le P hP := by
-    simpa [indicator_apply] using hp.measure_exists_le_le hP α
+    IsSequentialTest (fun n ↦ {ω | p n ω ≤ α}.indicator 1) ℱ S α :=
+  isSequentialTest_indicator_iff_isTimeUniform.2 (hp.isTimeUniform α)
 
 /-- **Thresholding an e-process** [RRLK, Proposition 11 (2); RW, Fact 7.6]. Rejecting the null at
 the times at which an e-process is at least `α⁻¹` is a level-`α` sequential test: this is Ville's

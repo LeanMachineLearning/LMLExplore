@@ -165,9 +165,8 @@ theorem ofReal_exp_sum_sub_le_familyBet (i n : ℕ) (ω : ℕ → 𝓧) :
   rw [familyBet_initSeg]
   refine le_of_eq_of_le ?_ (le_tsum (fun i ↦ (2⁻¹ : ℝ≥0∞) ^ (i + 1) *
     seqBlockProd (len i) (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (n / len i) ω) i)
-  rw [seqBlockProd_def, Real.exp_sub, Real.exp_sum,
-    ENNReal.ofReal_div_of_pos (Real.exp_pos _),
-    ENNReal.ofReal_prod_of_nonneg fun j _ ↦ (Real.exp_pos _).le, div_eq_mul_inv, mul_comm]
+  rw [seqBlockProd_ofReal_exp, Real.exp_sub, ENNReal.ofReal_div_of_pos (Real.exp_pos _),
+    ENNReal.div_eq_inv_mul]
   congr 1
   have h : ((i : ℝ) + 1) * Real.log 2 = Real.log (2 ^ (i + 1)) := by
     rw [Real.log_pow]

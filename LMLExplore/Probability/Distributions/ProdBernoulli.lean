@@ -10,6 +10,7 @@ public import Mathlib.Algebra.BigOperators.Expect
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Bernoulli
 import LMLExplore.Algebra.Order.BigOperators.Expect
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import Statlib.Divergence.KullbackLeibler.CondKL
 
@@ -296,7 +297,7 @@ theorem lintegral_prodBernoulli_div_prodBernoulli_le_one {ψ η θ : ι → ℝ}
           rw [hfac i, add_comm]
           exact Real.add_one_le_exp _)
     _ = ENNReal.ofReal (Real.exp (∑ i, (θ i - η i) * (ψ i - η i) / (η i * (1 - η i)))) := by
-        rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos _).le]
+        rw [ENNReal.ofReal_exp_sum]
     _ ≤ 1 := ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 h)
 
 end ProbabilityTheory

@@ -28,7 +28,10 @@ times that are finite everywhere and for the bounded stopping times. The equival
 equality: the largest probability of the union over the null is the largest probability of the
 event read at a stopping time.
 Validity uniformly in time does not mention the filtration, so it passes to every finer filtration,
-and back to a coarser one to which the events are adapted [CR26, Lemma 1].
+and back to a coarser one to which the events are adapted [CR26, Lemma 1]. The unions of two
+time-uniformly valid sequences of events are valid at the sum of their levels (Bonferroni's
+correction), and their intersections at a common level for the union of their nulls (the
+intersection-union principle).
 
 **Expectations** [RRLK, Lemma 3]. For an adapted `ℝ≥0∞`-valued process `E`, the corresponding
 statements about expectations are not equivalent. The largest expectation of `E` read at a random
@@ -56,6 +59,9 @@ bound: for an adjuster `A`, `⨆ n, A (max 1 (E n))` has expectation at most `1`
   random time [RRLK, Lemma 2].
 * `ProbabilityTheory.IsTimeUniform.mono_filtration`, `ProbabilityTheory.isTimeUniform_iff_of_le`:
   monotonicity in the filtration [CR26, Lemma 1].
+* `ProbabilityTheory.IsTimeUniform.union`, `ProbabilityTheory.IsTimeUniform.inter`: Bonferroni's
+  correction, at the sum of the levels for the intersection of the nulls, and the
+  intersection-union principle, at a common level for the union of the nulls.
 * `ProbabilityTheory.IsEProcess.of_lintegral_iSup_le_one`: an adapted process whose supremum has
   expectation at most `1` under every member of the null is an e-process [RRLK, Lemma 3].
 * `ProbabilityTheory.exists_isEProcess_one_lt_lintegral_iSup`: some e-process has a supremum of
@@ -123,6 +129,28 @@ theorem mono (h : IsTimeUniform A ℱ S α) (hB : ∀ n, MeasurableSet[ℱ n] (B
 time-uniformly valid for every finer filtration. -/
 theorem mono_filtration (h : IsTimeUniform A 𝒢 S α) (h𝒢ℱ : 𝒢 ≤ ℱ) : IsTimeUniform A ℱ S α :=
   ⟨fun n ↦ h𝒢ℱ n _ (h.measurableSet n), h.measure_iUnion_le⟩
+
+/-- **Bonferroni's correction.** For events `A n` time-uniformly valid at level `α` for the null
+`S` and events `B n` time-uniformly valid at level `β` for the null `T`, the unions `A n ∪ B n`
+are time-uniformly valid at level `α + β` for the null `S ∩ T`. -/
+theorem union (hA : IsTimeUniform A ℱ S α) (hB : IsTimeUniform B ℱ T β) :
+    IsTimeUniform (fun n ↦ A n ∪ B n) ℱ (S ∩ T) (α + β) := by
+  refine ⟨fun n ↦ (hA.measurableSet n).union (hB.measurableSet n), fun P hP ↦ ?_⟩
+  rw [iUnion_union_distrib]
+  exact (measure_union_le _ _).trans
+    (add_le_add (hA.measure_iUnion_le P hP.1) (hB.measure_iUnion_le P hP.2))
+
+/-- **The intersection-union principle.** For events `A n` time-uniformly valid at level `α` for
+the null `S` and events `B n` time-uniformly valid at level `α` for the null `T`, the
+intersections `A n ∩ B n` are time-uniformly valid at level `α` for the null `S ∪ T`. -/
+theorem inter (hA : IsTimeUniform A ℱ S α) (hB : IsTimeUniform B ℱ T α) :
+    IsTimeUniform (fun n ↦ A n ∩ B n) ℱ (S ∪ T) α := by
+  refine ⟨fun n ↦ (hA.measurableSet n).inter (hB.measurableSet n), fun P hP ↦ ?_⟩
+  rcases hP with hP | hP
+  · exact (measure_mono (iUnion_mono fun _ ↦ inter_subset_left)).trans
+      (hA.measure_iUnion_le P hP)
+  · exact (measure_mono (iUnion_mono fun _ ↦ inter_subset_right)).trans
+      (hB.measure_iUnion_le P hP)
 
 end IsTimeUniform
 

@@ -22,24 +22,27 @@ of observations of sequential tests, and the characterizations of the nulls and 
 against which tests of power one exist, are stated.
 
 This file relates it to the other instruments of anytime-valid inference
-(`ProbabilityTheory.IsSequentialTest`, `ProbabilityTheory.IsPProcess`,
-`ProbabilityTheory.IsEProcess`). A stopping time `τ` is a level-`α` sequential test exactly when
-the adapted `{0, 1}`-valued process `𝟙{τ ≤ n}`, which rejects from time `τ` on, is a level-`α`
-sequential test in the sense of `IsSequentialTest`; conversely the rejection events of a
-`{0, 1}`-valued sequential test `φ` are those of the first time `hittingAfter φ {1} 0` at which it
-rejects, and the first rejection time of `𝟙{τ ≤ n}` is `τ`
-(`MeasureTheory.hittingAfter_indicator_setOf_le_apply`). For every null, the first time an
-e-process reaches `α⁻¹` is a level-`α` sequential test, at every level `α`, `0` included, by
-Ville's inequality for e-processes; for `α ≠ ∞` every level-`α` sequential test is of this
-form, with the e-process `α⁻¹ * 𝟙{τ ≤ n}` [RW, Proposition 7.8]. The
-first time a p-process is at most `α` is a level-`α` sequential test [RRLK, Proposition 11]. The
-minimum of two sequential tests for one null is a sequential test at the sum of their levels, and
-their maximum is a sequential test for the union of their nulls at the common level.
+(`ProbabilityTheory.IsTimeUniform`, `ProbabilityTheory.IsSequentialTest`,
+`ProbabilityTheory.IsPProcess`, `ProbabilityTheory.IsEProcess`). A stopping time `τ` is a
+level-`α` sequential test exactly when the events `{τ ≤ n}` are time-uniformly valid at level `α`,
+and the first time at which one of time-uniformly valid events occurs is a sequential test. So
+`τ` is a level-`α` sequential test exactly when the adapted `{0, 1}`-valued process `𝟙{τ ≤ n}`,
+which rejects from time `τ` on, is a level-`α` sequential test in the sense of
+`IsSequentialTest`; conversely the rejection events of a `{0, 1}`-valued sequential test `φ` are
+those of the first time `hittingAfter φ {1} 0` at which it rejects, and the first rejection time
+of `𝟙{τ ≤ n}` is `τ` (`MeasureTheory.hittingAfter_indicator_setOf_le_apply`). For every null,
+the first time an e-process reaches `α⁻¹` is a level-`α` sequential test, at every level `α`, `0`
+included, by Ville's inequality for e-processes; for `α ≠ ∞` every level-`α` sequential test is of
+this form, with the e-process `α⁻¹ * 𝟙{τ ≤ n}` [RW, Proposition 7.8]. The first time a p-process
+is at most `α` is a level-`α` sequential test [RRLK, Proposition 11]. The minimum of two
+sequential tests for one null is a sequential test at the sum of their levels, and their maximum
+is a sequential test for the union of their nulls at the common level: these are Bonferroni's
+correction and the intersection-union principle for time-uniformly valid events.
 
 The filtration is arbitrary, and the null has no dominating measure. The null is an arbitrary set
-of measures in the definition, its order properties, its correspondence with `IsSequentialTest`
-and the thresholding of p-processes; the results on e-processes assume that every member of the
-null is a probability measure.
+of measures in the definition, its order properties, its correspondence with `IsTimeUniform` and
+`IsSequentialTest` and the thresholding of p-processes; the results on e-processes assume that
+every member of the null is a probability measure.
 
 ## Main definitions
 
@@ -48,6 +51,10 @@ null is a probability measure.
 
 ## Main statements
 
+* `ProbabilityTheory.isLevelStoppingTime_iff_isTimeUniform`: `τ` is a level-`α` sequential test
+  exactly when the events `{τ ≤ n}` are time-uniformly valid at level `α`.
+* `ProbabilityTheory.IsTimeUniform.isLevelStoppingTime_hittingAfter`: the first time at which one
+  of time-uniformly valid events occurs is a sequential test at the same level.
 * `ProbabilityTheory.isLevelStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`,
   such as `Filtration.piLT` and `Filtration.piLE`, `τ + 1` is a level-`α` sequential test for `𝒢`
   exactly when `τ` is one for `ℱ`.
@@ -101,6 +108,40 @@ structure IsLevelStoppingTime (τ : Ω → WithTop ℕ) (ℱ : Filtration ℕ m�
   isStoppingTime : IsStoppingTime ℱ τ
   measure_lt_top_le : ∀ P ∈ S, P {ω | τ ω < ⊤} ≤ α
 
+/-- **A stopping time as time-uniformly valid events.** A random time `τ : Ω → WithTop ℕ` is a
+level-`α` sequential test exactly when the events `{τ ≤ n}` are time-uniformly valid at level
+`α`. -/
+theorem isLevelStoppingTime_iff_isTimeUniform :
+    IsLevelStoppingTime τ ℱ S α ↔ IsTimeUniform (fun n ↦ {ω | τ ω ≤ n}) ℱ S α := by
+  -- one of the events `{τ ≤ n}` occurs exactly where `τ` is finite
+  have h_union : ⋃ n : ℕ, {ω | τ ω ≤ n} = {ω | τ ω < ⊤} := by
+    ext ω
+    cases h : τ ω
+    · simp [h]
+    · simpa [h] using ⟨_, le_rfl⟩
+  refine ⟨fun hτ ↦ ⟨hτ.isStoppingTime.measurableSet_le_natCast, ?_⟩, fun h ↦ ⟨fun n ↦ ?_, ?_⟩⟩
+  · simpa only [h_union] using hτ.measure_lt_top_le
+  · -- `IsStoppingTime` is stated at the coercion `WithTop.some n`, not at the cast
+    simpa only [Nat.cast_withTop] using h.measurableSet n
+  · simpa only [h_union] using h.measure_iUnion_le
+
+/-- The events `{τ ≤ n}` of a level-`α` sequential test `τ` are time-uniformly valid at level
+`α`. -/
+theorem IsLevelStoppingTime.isTimeUniform (hτ : IsLevelStoppingTime τ ℱ S α) :
+    IsTimeUniform (fun n ↦ {ω | τ ω ≤ n}) ℱ S α :=
+  isLevelStoppingTime_iff_isTimeUniform.1 hτ
+
+/-- **The first occurrence of time-uniformly valid events.** For events `A n` time-uniformly valid
+at level `α`, the first time at which one of them occurs, `⊤` where none does, is a level-`α`
+sequential test. -/
+theorem IsTimeUniform.isLevelStoppingTime_hittingAfter {A : ℕ → Set Ω}
+    (h : IsTimeUniform A ℱ S α) :
+    IsLevelStoppingTime (hittingAfter (fun n ↦ (A n).indicator fun _ ↦ (1 : ℝ)) {1} 0) ℱ S α where
+  isStoppingTime := Adapted.isStoppingTime_hittingAfter
+    (fun n ↦ measurable_const.indicator (h.measurableSet n)) (measurableSet_singleton 1)
+  measure_lt_top_le P hP := by
+    simpa [hittingAfter_indicator_lt_top_iff, ofPred_exists] using h.measure_iUnion_le P hP
+
 namespace IsLevelStoppingTime
 
 /-- A level-`α` sequential test for `T` is one for every subset of `T`. -/
@@ -134,29 +175,19 @@ theorem map {t : ℕ → ℕ} (ht : Monotone t) {κ : Ω → WithTop ℕ}
 /-- **Bonferroni's correction for sequential tests.** Rejecting as soon as one of two sequential
 tests of levels `α` and `β` rejects is a sequential test of level `α + β`. -/
 protected theorem min (hτ : IsLevelStoppingTime τ ℱ S α) (hσ : IsLevelStoppingTime σ ℱ S β) :
-    IsLevelStoppingTime (fun ω ↦ min (τ ω) (σ ω)) ℱ S (α + β) where
-  isStoppingTime := hτ.isStoppingTime.min hσ.isStoppingTime
-  measure_lt_top_le P hP := by
-    have h_union : {ω | min (τ ω) (σ ω) < ⊤} = {ω | τ ω < ⊤} ∪ {ω | σ ω < ⊤} := by
-      ext ω
-      simp [min_lt_iff]
-    rw [h_union]
-    exact (measure_union_le _ _).trans
-      (add_le_add (hτ.measure_lt_top_le P hP) (hσ.measure_lt_top_le P hP))
+    IsLevelStoppingTime (fun ω ↦ min (τ ω) (σ ω)) ℱ S (α + β) := by
+  -- the minimum is at most `n` exactly when one of the two tests is
+  simpa only [isLevelStoppingTime_iff_isTimeUniform, min_le_iff, ofPred_or, inter_self] using
+    hτ.isTimeUniform.union hσ.isTimeUniform
 
 /-- **The intersection-union principle for sequential tests.** Rejecting once two level-`α`
 sequential tests, for the nulls `S` and `T`, have both rejected is a level-`α` sequential test for
 the null `S ∪ T`. -/
 protected theorem max (hτ : IsLevelStoppingTime τ ℱ S α) (hσ : IsLevelStoppingTime σ ℱ T α) :
-    IsLevelStoppingTime (fun ω ↦ max (τ ω) (σ ω)) ℱ (S ∪ T) α where
-  isStoppingTime := hτ.isStoppingTime.max hσ.isStoppingTime
-  measure_lt_top_le P hP := by
-    -- both tests reject where their maximum does
-    have h_sub : {ω | max (τ ω) (σ ω) < ⊤} ⊆ {ω | τ ω < ⊤} ∩ {ω | σ ω < ⊤} :=
-      fun ω hω ↦ by simpa using hω
-    rcases hP with hP | hP
-    · exact (measure_mono (h_sub.trans inter_subset_left)).trans (hτ.measure_lt_top_le P hP)
-    · exact (measure_mono (h_sub.trans inter_subset_right)).trans (hσ.measure_lt_top_le P hP)
+    IsLevelStoppingTime (fun ω ↦ max (τ ω) (σ ω)) ℱ (S ∪ T) α := by
+  -- the maximum is at most `n` exactly when both tests are
+  simpa only [isLevelStoppingTime_iff_isTimeUniform, max_le_iff, ofPred_and] using
+    hτ.isTimeUniform.inter hσ.isTimeUniform
 
 /-- **A sequential test makes at least one observation.** For a filtration whose σ-algebra at
 time `0` is trivial, such as `Filtration.piLT`, a level-`α` sequential test with `α` below the
@@ -191,25 +222,8 @@ level-`α` sequential test exactly when the process `𝟙{τ ≤ n}`, which reje
 a level-`α` sequential test in the sense of `ProbabilityTheory.IsSequentialTest`. -/
 theorem isLevelStoppingTime_iff_isSequentialTest :
     IsLevelStoppingTime τ ℱ S α ↔
-      IsSequentialTest (fun n ↦ {ω | τ ω ≤ n}.indicator 1) ℱ S α := by
-  -- the process `𝟙{τ ≤ n}` rejects at some time exactly where `τ` is finite
-  have h_rej : {ω | ∃ n : ℕ, {ω | τ ω ≤ n}.indicator (1 : Ω → ℝ≥0∞) ω = 1} = {ω | τ ω < ⊤} := by
-    ext ω
-    simp only [mem_ofPred_eq]
-    cases h : τ ω
-    · simp [indicator, h]
-    · simpa [indicator, h] using ⟨_, le_rfl⟩
-  refine ⟨fun hτ ↦ ⟨fun n ↦
-    measurable_const.indicator (hτ.isStoppingTime.measurableSet_le_natCast n), fun n ω ↦ ?_,
-    fun P hP ↦ h_rej ▸ hτ.measure_lt_top_le P hP⟩,
-    fun hφ ↦ ⟨fun n ↦ ?_, fun P hP ↦ h_rej ▸ hφ.measure_exists_eq_one_le P hP⟩⟩
-  · by_cases h : τ ω ≤ n <;> simp [h]
-  · -- `{τ ≤ n}` is the event where the `ℱ n`-measurable indicator equals `1`
-    have h_eq : {ω | τ ω ≤ n} = {ω | τ ω ≤ n}.indicator (1 : Ω → ℝ≥0∞) ⁻¹' {1} := by
-      ext ω
-      by_cases h : τ ω ≤ n <;> simp [h]
-    rw [← Nat.cast_withTop, h_eq]
-    exact hφ.adapted n (measurableSet_singleton 1)
+      IsSequentialTest (fun n ↦ {ω | τ ω ≤ n}.indicator 1) ℱ S α :=
+  isLevelStoppingTime_iff_isTimeUniform.trans isSequentialTest_indicator_iff_isTimeUniform.symm
 
 /-- A level-`α` sequential test `τ` gives the adapted level-`α` sequential test `𝟙{τ ≤ n}`. -/
 theorem IsLevelStoppingTime.isSequentialTest (hτ : IsLevelStoppingTime τ ℱ S α) :

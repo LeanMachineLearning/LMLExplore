@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.KLInf
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Utility.Log
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 

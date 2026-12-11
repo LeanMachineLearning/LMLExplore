@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Data.EReal.Operations
 
@@ -67,7 +68,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
   design `n ≠ 0` is at most `⨅ s ∈ S, ∑ a, n a * k s a`, the rate of the designs is at most
   `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a` over the probability vectors `w`.
 * `ProbabilityTheory.mul_weightedKLInf_le_of_forall_mul_le`: `t * Ψ_x(κ) ≤ Ψ_y(κ)` when
-  `t * x ≤ y`.
+  `t * x ≤ y`; `ProbabilityTheory.mul_iInf_weightedKLInf_le_of_forall_mul_le`: the same for the
+  cost `⨅ κ ∈ V, Ψ_x(κ)` of a set `V` of instances.
 * `ProbabilityTheory.iSup_weightedKLInf_le_iSup_rat`: the supremum of `Ψ_w(κ)` over the simplex
   is its supremum over the allocations with rational coordinates.
 * `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: the entropy bound on the rate,
@@ -398,6 +400,14 @@ lemma weightedKLInf_smul {t : ℝ≥0} (ht : t ≠ 0) (κ : α → Measure 𝓧)
 lemma mul_weightedKLInf_le_of_forall_mul_le {t : ℝ≥0∞} (h : ∀ a, t * x a ≤ y a) :
     t * weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
   ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul h
+
+/-- The cost `⨅ κ ∈ V, Ψ_x(κ)` of a set `V` of instances is monotone and positively homogeneous in
+the weights: if `t * x a ≤ y a` for every `a`, then `t * ⨅ κ ∈ V, Ψ_x(κ) ≤ ⨅ κ ∈ V, Ψ_y(κ)`. -/
+lemma mul_iInf_weightedKLInf_le_of_forall_mul_le {V : Set (α → Measure 𝓧)} {t : ℝ≥0∞}
+    (h : ∀ a, t * x a ≤ y a) :
+    t * ⨅ κ ∈ V, weightedKLInf κ Λ x ≤ ⨅ κ ∈ V, weightedKLInf κ Λ y :=
+  le_iInf₂ fun κ hκ ↦ (mul_le_mul_right (iInf₂_le κ hκ) _).trans
+    (mul_weightedKLInf_le_of_forall_mul_le h)
 
 open Filter Topology in
 /-- The supremum of `Ψ_w(κ)` over the simplex is its supremum over the allocations with rational

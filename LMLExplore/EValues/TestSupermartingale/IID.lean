@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.EProcess.SequentialTest
 import LMLExplore.EValues.TestSupermartingale.SequentialNull
 import LMLExplore.Probability.Moments.SubGaussian.Bounded
@@ -121,7 +122,7 @@ at least `-log N / s - n s L²`. -/
 private lemma neg_log_div_sub_le_sum_of_prod_lt {s L : ℝ} (hs : 0 < s) {x : ℕ → ℝ} {n N : ℕ}
     (h : ∏ k ∈ Finset.range n, ENNReal.ofReal (Real.exp (-s * x k - s ^ 2 * L ^ 2 / 2)) < N) :
     -(Real.log N) / s - n * (s * L ^ 2) ≤ ∑ k ∈ Finset.range n, x k := by
-  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum] at h
+  rw [← ENNReal.ofReal_exp_sum] at h
   have hN0 : (0 : ℝ) < N := by
     have h0 : (0 : ℝ≥0∞) < N := lt_of_le_of_lt zero_le h
     exact_mod_cast h0
