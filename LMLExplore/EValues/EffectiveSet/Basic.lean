@@ -362,8 +362,8 @@ theorem maxEPower_eq_zero_of_mem_effectiveSet {P : Measure Ω} [IsProbabilityMea
   exact maxUtility_eq_zero_of_mem (fun _ hμ ↦ measure_univ_le_one_of_mem_effectiveSet hS hμ) hP
 
 /-- For a null of measures of mass at most `1`, the largest e-power under a probability measure
-`Q` vanishes exactly when `Q` is in the effective null of `S`: some e-variable for `S` has a
-positive expected logarithm under every probability measure outside the effective null. -/
+`Q` vanishes exactly when `Q` is in the effective null of `S`: if `Q` is outside the effective
+null, some e-variable for `S` has a positive expected logarithm under `Q`. -/
 theorem maxEPower_eq_zero_iff_mem_effectiveSet [IsProbabilityMeasure Q]
     (hS : ∀ μ ∈ S, μ univ ≤ 1) : maxEPower Q S = 0 ↔ Q ∈ effectiveSet S := by
   refine ⟨fun h ↦ ?_, maxEPower_eq_zero_of_mem_effectiveSet hS⟩
