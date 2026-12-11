@@ -32,6 +32,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   evaluating row `i` of a table `x : ι → α → β` at `a : α` is measurable in the pair `(x, a)`.
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
+* `measurable_funSplitAt_symm`: reassembling a tuple from its entry at `i` and its other entries,
+  the inverse of `Equiv.funSplitAt i β`, is measurable.
 * `MeasureTheory.dependsOn_initSeg`, `MeasureTheory.dependsOn_comp_initSeg`: the initial segment
   `initSeg n`, and any function of it, only depend on the first `n` terms of a sequence.
 * `MeasureTheory.exists_measurable_eq_comp_initSeg`: conversely, a measurable function of the first
@@ -94,6 +96,17 @@ that of the first `n` rounds. -/
 lemma measurable_finInit {n : ℕ} {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] :
     Measurable (Fin.init : ((i : Fin (n + 1)) → β i) → (i : Fin n) → β i.castSucc) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+/-- Reassembling a tuple from its entry at `i` and its other entries, the inverse of
+`Equiv.funSplitAt i β`, is measurable. -/
+@[fun_prop]
+lemma _root_.measurable_funSplitAt_symm {ι β : Type*} [DecidableEq ι] [MeasurableSpace β]
+    (i : ι) : Measurable (Equiv.funSplitAt i β).symm :=
+  measurable_pi_iff.2 fun j ↦ by
+    by_cases hj : j = i
+    · simpa [Equiv.funSplitAt_symm_apply, hj] using measurable_fst
+    · simp only [Equiv.funSplitAt_symm_apply, hj, dite_false]
+      fun_prop
 
 /-- A function of a family of countable variables with measurable singletons that only depends on
 finitely many of them is measurable: it factors through the restriction to these variables, whose

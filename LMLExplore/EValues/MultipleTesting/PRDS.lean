@@ -6,8 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.EBH
-public import LMLExplore.Probability.Independence.Basic
+import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.MeasureTheory.Measure.Basic
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -27,7 +29,8 @@ hypotheses (`ProbabilityTheory.isPRDS_of_monotone`), p-values each of which, for
 independent of the others are PRDS on `N` (`ProbabilityTheory.isPRDS_of_indepFun`), and PRDS passes
 to subsets of hypotheses (`ProbabilityTheory.IsPRDS.mono`). Both sufficient conditions come from
 one inequality between conditional probabilities
-(`ProbabilityTheory.measure_inter_mul_le_of_sdiff_subset`).
+(`MeasureTheory.measure_inter_mul_le_of_sdiff_subset`), the second through its form for an event
+monotone in an independent variable (`ProbabilityTheory.IndepFun.measure_inter_mul_le`).
 
 Under PRDS, a p-variable `p i` with `i ∈ N` earns an e-value against every coordinatewise
 nonincreasing threshold `f`: `𝔼[𝟙{p i ≤ f p} / f p] ≤ 1`, the lemma of Blanchard and Roquain
@@ -70,10 +73,6 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
 
 * `ProbabilityTheory.IsPVar.lintegral_indicator_le_inv_le_one`: the lemma of Blanchard and
   Roquain for a p-variable `U` and a variable `V` that depends positively on it.
-* `ProbabilityTheory.measure_inter_mul_le_of_sdiff_subset`: `P (A ∣ B) ≤ P (A ∣ C)` for
-  measurable `B ⊆ C` such that `C \ B ⊆ A` as soon as `A` meets `B`.
-* `ProbabilityTheory.IndepFun.measure_inter_mul_le`: for `X` independent of `Y` and an event
-  `{(X, Y) ∈ D}` upward closed in `X`, `P ((X, Y) ∈ D ∣ X ≤ s)` is nondecreasing in `s`.
 * `ProbabilityTheory.isPRDS_of_monotone`: nondecreasing functions of one statistic are PRDS.
 * `ProbabilityTheory.isPRDS_of_indepFun`: p-values each independent of the other p-values are
   PRDS.
@@ -311,55 +310,6 @@ theorem IsPVar.lintegral_indicator_le_inv_le_one (hU : IsPVar U {P}) (hV : Measu
         exact (ENNReal.tsum_sub_le_iSup hc).trans (iSup_le fun j ↦ condRatio_le_one)
     _ = ρ := one_mul ρ
 
-/-- **A conditional probability that grows with the conditioning event**: for measurable sets
-`B ⊆ C` such that `C \ B ⊆ A` as soon as `A` meets `B`, `P (A ∣ B) ≤ P (A ∣ C)`, in the
-cross-multiplied form `P (A ∩ B) * P C ≤ P (A ∩ C) * P B`. -/
-theorem measure_inter_mul_le_of_sdiff_subset {A B C : Set Ω} (hBC : B ⊆ C) (hB : MeasurableSet B)
-    (hC : MeasurableSet C) (h : (A ∩ B).Nonempty → C \ B ⊆ A) :
-    P (A ∩ B) * P C ≤ P (A ∩ C) * P B := by
-  rcases (A ∩ B).eq_empty_or_nonempty with hAB | hAB
-  · simp [hAB]
-  have hPC : P C ≤ P B + P (C \ B) := by
-    rw [add_comm]
-    exact (measure_mono (Set.subset_sdiff_union C B)).trans (measure_union_le _ _)
-  have hPAC : P (A ∩ B) + P (C \ B) ≤ P (A ∩ C) := by
-    rw [← measure_union (Set.disjoint_sdiff_right.mono_left Set.inter_subset_right) (hC.diff hB)]
-    exact measure_mono (Set.union_subset (Set.inter_subset_inter_right _ hBC)
-      (Set.subset_inter (h hAB) Set.sdiff_subset))
-  calc P (A ∩ B) * P C ≤ P (A ∩ B) * (P B + P (C \ B)) := by gcongr
-    _ ≤ P (A ∩ B) * P B + P B * P (C \ B) := by
-        rw [mul_add]
-        have : P (A ∩ B) ≤ P B := measure_mono Set.inter_subset_right
-        gcongr
-    _ = (P (A ∩ B) + P (C \ B)) * P B := by ring
-    _ ≤ P (A ∩ C) * P B := by gcongr
-
-/-- **An event that is monotone in an independent variable**: if `X` and `Y` are independent under
-a finite measure and the measurable set `D` of pairs is upward closed in its first coordinate,
-then `P ((X, Y) ∈ D ∣ X ≤ s)` is nondecreasing in `s`, in the cross-multiplied form
-`P ((X, Y) ∈ D, X ≤ s) * P (X ≤ t) ≤ P ((X, Y) ∈ D, X ≤ t) * P (X ≤ s)` for `s ≤ t`. -/
-theorem IndepFun.measure_inter_mul_le [IsFiniteMeasure P] {β : Type*} [MeasurableSpace β]
-    {X : Ω → ℝ≥0∞} {Y : Ω → β} (hXY : IndepFun X Y P) (hX : Measurable X) (hY : Measurable Y)
-    {D : Set (ℝ≥0∞ × β)} (hDm : MeasurableSet D)
-    (hD : ∀ ⦃x x' : ℝ≥0∞⦄ (y : β), x ≤ x' → (x, y) ∈ D → (x', y) ∈ D) ⦃s t : ℝ≥0∞⦄
-    (hst : s ≤ t) :
-    P ({ω | (X ω, Y ω) ∈ D} ∩ {ω | X ω ≤ s}) * P {ω | X ω ≤ t} ≤
-      P ({ω | (X ω, Y ω) ∈ D} ∩ {ω | X ω ≤ t}) * P {ω | X ω ≤ s} := by
-  -- Freezing `Y`, the events are those of `X` alone, for which `{x | (x, Y ω) ∈ D}` is upward
-  -- closed. The event `{(X, Y) ∈ D ∩ {z | z.1 ≤ u}}` is `{(X, Y) ∈ D} ∩ {X ≤ u}` by definition.
-  have h (u : ℝ≥0∞) : P ({ω | (X ω, Y ω) ∈ D} ∩ {ω | X ω ≤ u}) =
-      ∫⁻ ω, P ({ω' | (X ω', Y ω) ∈ D} ∩ {ω' | X ω' ≤ u}) ∂P :=
-    hXY.measure_prodMk_mem_eq_lintegral hX.aemeasurable hY.aemeasurable
-      (hDm.inter (measurableSet_le measurable_fst measurable_const))
-  have hle (u : ℝ≥0∞) : MeasurableSet {ω | X ω ≤ u} := measurableSet_le hX measurable_const
-  rw [h, h, ← lintegral_mul_const' _ _ (measure_ne_top _ _),
-    ← lintegral_mul_const' _ _ (measure_ne_top _ _)]
-  refine lintegral_mono fun ω ↦
-    measure_inter_mul_le_of_sdiff_subset (fun ω' h ↦ h.trans hst) (hle s) (hle t) ?_
-  rintro ⟨ω₀, hω₀D, hω₀s⟩ ω' ⟨-, hω's⟩
-  rw [Set.mem_ofPred_eq] at hω₀s hω's
-  exact hD _ (hω₀s.trans (le_of_not_ge hω's)) hω₀D
-
 end TwoVariables
 
 section UpperTail
@@ -473,21 +423,17 @@ theorem isPRDS_of_indepFun [IsFiniteMeasure P] (hp : ∀ j, Measurable (p j))
   intro i hi D hDm hD s t hst
   -- The vector of p-values is `φ (p i, (p j)_{j ≠ i})`, monotone in `p i`.
   set φ := (Equiv.funSplitAt i ℝ≥0∞).symm
-  have hφ : Measurable φ := measurable_pi_iff.2 fun j ↦ by
-    by_cases hj : j = i
-    · simpa [φ, Equiv.funSplitAt_symm_apply, hj] using measurable_fst
-    · simp only [φ, Equiv.funSplitAt_symm_apply, hj, dite_false]
-      fun_prop
-  have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) := by
-    funext j
-    by_cases hj : j = i <;> simp [φ, Equiv.funSplitAt_symm_apply, hj]
+  -- `Equiv.funSplitAt i _ x` is `(x i, fun j ↦ x j)` by definition (`Equiv.funSplitAt_apply`).
+  have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) :=
+    (Equiv.funSplitAt i ℝ≥0∞).symm_apply_apply (p · ω)
   have hD' : {ω | (p · ω) ∈ D} = {ω | (p i ω, fun j : {j // j ≠ i} ↦ p j ω) ∈ φ ⁻¹' D} := by
     ext ω
     simp only [Set.mem_ofPred_eq, Set.mem_preimage, hpφ]
   rw [hD']
-  refine (h i hi).measure_inter_mul_le (hp i) (measurable_pi_iff.2 fun j ↦ hp j) (hφ hDm)
-    (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
-  by_cases hj : j = i <;> simp [φ, Equiv.funSplitAt_symm_apply, hj, hxx']
+  refine (h i hi).measure_inter_mul_le (hp i)
+    (measurable_pi_iff.2 fun j : {j // j ≠ i} ↦ hp j).aemeasurable
+    (measurable_funSplitAt_symm i hDm) (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
+  by_cases hj : j = i <;> simp [Equiv.funSplitAt_symm_apply, hj, hxx']
 
 /-- **The lemma of Blanchard and Roquain** [Goe26, Theorem 5]: if the p-values `p` are PRDS on a
 set `N` containing `i`, and `p i` is a p-variable for `P`, then for every measurable coordinatewise
