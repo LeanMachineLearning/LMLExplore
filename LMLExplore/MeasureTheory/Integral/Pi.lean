@@ -7,9 +7,9 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.Algebra.BigOperators.Perm
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Data.Fintype.Perm
 import Mathlib.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Integral.Pi
@@ -141,14 +141,8 @@ theorem exists_symmetric_integral_pi_eq {ι : Type*} [Fintype ι]
     fun τ x ↦ ?_, fun R _ ↦ ?_⟩
   · rw [abs_mul, abs_inv, abs_of_pos hc, inv_mul_le_iff₀ hc, ← hsum]
     exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun σ _ ↦ hC _)
-  · -- `σ ↦ τ * σ` permutes the permutations
-    dsimp only
-    congr 1
-    calc ∑ σ : Equiv.Perm ι, h ((x ∘ τ) ∘ σ)
-    _ = ∑ σ : Equiv.Perm ι, h (x ∘ ⇑(τ * σ)) := by
-      simp only [Equiv.Perm.coe_mul, Function.comp_assoc]
-    _ = ∑ σ : Equiv.Perm ι, h (x ∘ σ) :=
-      Equiv.sum_comp (Equiv.mulLeft τ) (fun σ : Equiv.Perm ι ↦ h (x ∘ ⇑σ))
+  · -- permuting `x` permutes the terms of `∑ σ, h (x ∘ σ)`
+    simp only [Function.comp_def, Equiv.Perm.sum_comp_mul_left h x τ]
   · have hσ (σ : Equiv.Perm ι) : ∫ x, h (x ∘ σ) ∂Measure.pi (fun _ : ι ↦ R) =
         ∫ x, h x ∂Measure.pi (fun _ : ι ↦ R) :=
       integral_pi_comp_embedding (fun _ ↦ R) σ.toEmbedding hh.aestronglyMeasurable

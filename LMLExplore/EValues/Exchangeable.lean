@@ -5,11 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.Merging.Exchangeable
 public import LMLExplore.EValues.Null.Invariant
 public import LMLExplore.GroupTheory.GroupAction.DomAct.Basic
 public import LMLExplore.MeasureTheory.Group.DomMulAct
 public import TauCeti.Probability.Exchangeability.Basic
+public import TauCeti.Probability.Exchangeability.Family
 
 /-!
 # E-variables for exchangeability at a fixed sample size
@@ -35,8 +35,15 @@ an e-variable (an exact e-variable) for every probability measure under which th
 exchangeable (`ProbabilityTheory.IsEVar.comp_exchangeableFamily`,
 `ProbabilityTheory.IsExactEVar.comp_exchangeableFamily`).
 
+## Main definitions
+
+* `ProbabilityTheory.exchangeableLaws`: the measures on `ι → α` invariant under the permutations
+  of the coordinates.
+
 ## Main statements
 
+* `ProbabilityTheory.mem_exchangeableLaws_iff_smulInvariantMeasure`: the exchangeable laws are the
+  invariant measures of the action of `(Equiv.Perm ι)ᵈᵐᵃ`.
 * `ProbabilityTheory.isEVar_exchangeableLaws_iff`,
   `ProbabilityTheory.isExactEVar_exchangeableLaws_iff`: the e-variables and the exact
   e-variables by the symmetrization.
@@ -61,6 +68,45 @@ namespace ProbabilityTheory
 
 variable {ι α Ω : Type*} [MeasurableSpace α] {mΩ : MeasurableSpace Ω}
 
+/-! ### The exchangeable laws -/
+
+section ExchangeableLaws
+
+variable {μ : Measure (ι → α)}
+
+/-- The **exchangeable laws** on `ι → α`: the measures invariant under the permutations of the
+coordinates, the joint laws of exchangeable families
+(`TauCeti.Probability.ExchangeableFamily.map_mem_exchangeableLaws`). Their merging null is the null
+of the joint laws of exchangeable e-values. -/
+def exchangeableLaws : Set (Measure (ι → α)) :=
+  {μ | ∀ σ : Equiv.Perm ι, μ.map (fun e i ↦ e (σ i)) = μ}
+
+@[simp]
+theorem mem_exchangeableLaws :
+    μ ∈ exchangeableLaws ↔ ∀ σ : Equiv.Perm ι, μ.map (fun e i ↦ e (σ i)) = μ :=
+  Iff.rfl
+
+/-- The joint law of an exchangeable family of almost everywhere measurable random variables,
+indexed by a countable type, under a finite measure is an exchangeable law. -/
+theorem _root_.TauCeti.Probability.ExchangeableFamily.map_mem_exchangeableLaws [Countable ι]
+    {P : Measure Ω} [IsFiniteMeasure P] {X : ι → Ω → α} (h : ExchangeableFamily P X)
+    (hX : ∀ i, AEMeasurable (X i) P) : P.map (fun ω i ↦ X i ω) ∈ exchangeableLaws := fun σ ↦ by
+  have hσ : Measurable fun (e : ι → α) i ↦ e (σ i) := by fun_prop
+  rw [AEMeasurable.map_map_of_aemeasurable hσ.aemeasurable (AEMeasurable.of_eval hX)]
+  exact h.map_eq_of_injective hX σ.injective Function.injective_id
+
+/-- **The exchangeable laws are the invariant laws** of the action `e ↦ e ∘ σ` of the
+permutations of the coordinates, the action of `(Equiv.Perm ι)ᵈᵐᵃ`. -/
+theorem mem_exchangeableLaws_iff_smulInvariantMeasure :
+    μ ∈ exchangeableLaws ↔ SMulInvariantMeasure (Equiv.Perm ι)ᵈᵐᵃ (ι → α) μ := by
+  have hmap : SMulInvariantMeasure (Equiv.Perm ι)ᵈᵐᵃ (ι → α) μ ↔
+      ∀ c : (Equiv.Perm ι)ᵈᵐᵃ, μ.map (c • ·) = μ :=
+    (smulInvariantMeasure_tfae (Equiv.Perm ι)ᵈᵐᵃ μ).out 1 6
+  rw [hmap, mem_exchangeableLaws, ← DomMulAct.mk.forall_congr_right]
+  simp_rw [DomMulAct.mk_smul, Equiv.Perm.smul_def]
+
+end ExchangeableLaws
+
 /-- **The exchangeable laws as an invariant null**: the probability measures on `ι → α` invariant
 under the action `e ↦ e ∘ σ` of the permutations of the coordinates are the exchangeable
 probability laws. -/
@@ -68,12 +114,8 @@ theorem invariantMeasuresOfMeasureUnivEq_domMulAct_perm :
     invariantMeasuresOfMeasureUnivEq (Equiv.Perm ι)ᵈᵐᵃ (ι → α) 1 =
       exchangeableLaws ∩ {μ : Measure (ι → α) | IsProbabilityMeasure μ} := by
   ext μ
-  have hmap : SMulInvariantMeasure (Equiv.Perm ι)ᵈᵐᵃ (ι → α) μ ↔
-      ∀ c : (Equiv.Perm ι)ᵈᵐᵃ, μ.map (c • ·) = μ :=
-    (smulInvariantMeasure_tfae (Equiv.Perm ι)ᵈᵐᵃ μ).out 1 6
-  rw [mem_invariantMeasuresOfMeasureUnivEq_iff, hmap, Set.mem_inter_iff, mem_exchangeableLaws,
-    Set.mem_ofPred_eq, isProbabilityMeasure_iff, ← DomMulAct.mk.forall_congr_right]
-  simp_rw [DomMulAct.mk_smul, Equiv.Perm.smul_def]
+  rw [mem_invariantMeasuresOfMeasureUnivEq_iff, Set.mem_inter_iff,
+    mem_exchangeableLaws_iff_smulInvariantMeasure, Set.mem_ofPred_eq, isProbabilityMeasure_iff]
 
 section Fintype
 
