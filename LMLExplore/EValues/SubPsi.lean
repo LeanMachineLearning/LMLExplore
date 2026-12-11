@@ -127,7 +127,7 @@ line `a + b n`.
 definition here carries only the domination, and each statement assumes what it uses: the
 line-crossing inequalities a nonnegative intrinsic time, their form with the decay transform
 `1 ≤ l₀ < ∞` and, conditionally on `ℱ 0`, a conditioning set of finite measure, and the e-processes
-adapted processes and a null of probability measures.
+adapted processes and a null of measures of mass at most `1`.
 
 ## References
 
@@ -466,22 +466,24 @@ theorem mono_initial (hl : l₀ ≤ l₁) (h : IsSubPsiProcess S V ψ Λ l₀ �
   obtain ⟨L, hL, hL0, hdom⟩ := h P hP t ht
   exact ⟨L, hL, hL0.mono fun _ hω ↦ hω.trans hl, hdom⟩
 
-/-- **Sub-ψ processes give e-processes.** For a null of probability measures and adapted `S` and
-`V`, the exponential process `l₀⁻¹ exp (t S n - ψ t V n)` of an `l₀`-sub-ψ process is an e-process
-for every `t ∈ Λ`: under each member it is dominated by the test supermartingale `l₀⁻¹ L`. -/
+/-- **Sub-ψ processes give e-processes.** For a null of measures of mass at most `1` and adapted
+`S` and `V`, the exponential process `l₀⁻¹ exp (t S n - ψ t V n)` of an `l₀`-sub-ψ process is an
+e-process for every `t ∈ Λ`. -/
 theorem isEProcess (h : IsSubPsiProcess S V ψ Λ l₀ ℱ 𝒩)
-    (h𝒩 : ∀ P ∈ 𝒩, IsProbabilityMeasure P) (hS : ∀ n, Measurable[ℱ n] (S n))
+    (h𝒩 : ∀ P ∈ 𝒩, P univ ≤ 1) (hS : ∀ n, Measurable[ℱ n] (S n))
     (hV : ∀ n, Measurable[ℱ n] (V n)) (ht : t ∈ Λ) :
     IsEProcess (fun n ω ↦ l₀⁻¹ * ENNReal.ofReal (exp (t * S n ω - ψ t * V n ω))) ℱ 𝒩 := by
-  refine (isEProcess_iff_forall_exists_isTestSupermartingale h𝒩 fun n ↦ ?_).2 fun P hP ↦ ?_
+  refine .of_forall_exists_isTestSupermartingale (fun n ↦ ?_) fun P hP ↦ ?_
   · exact measurable_const.mul (((hS n).const_mul t).sub ((hV n).const_mul _)).exp.ennreal_ofReal
   obtain ⟨L, hL, hL0, hdom⟩ := h P hP t ht
-  have := h𝒩 P hP
+  -- under `P`, the process is dominated by the test supermartingale `l₀⁻¹ L`
   refine ⟨fun n ω ↦ l₀⁻¹ * L n ω, ⟨hL.const_mul l₀⁻¹, fun Q hQ ↦ ?_⟩,
     fun n ↦ (hdom n).mono fun ω hω ↦ mul_le_mul_right hω _⟩
   rw [mem_singleton_iff.1 hQ, lintegral_const_mul _ (hL.measurable 0)]
   calc l₀⁻¹ * ∫⁻ ω, L 0 ω ∂P ≤ l₀⁻¹ * ∫⁻ _, l₀ ∂P := mul_le_mul_right (lintegral_mono_ae hL0) _
-    _ ≤ 1 := by simp
+    _ ≤ 1 := by
+      rw [lintegral_const, ← mul_assoc]
+      exact mul_le_one' (ENNReal.inv_mul_le_one l₀) (h𝒩 P hP)
 
 /-- **Ville's inequality for a sub-ψ process** [HRMS20, §2.3], conditionally on `ℱ 0`: for every
 `t ∈ Λ`, every real `c` and every `ℱ 0`-measurable set `s`, the probability that `s` holds and
