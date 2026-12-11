@@ -17,9 +17,7 @@ be integrated term by term. This is the form in which discounted sums of bounded
 
 Against a finite measure, Fatou's lemma applied to negative parts shows that integrable functions
 bounded above by a constant, converging almost everywhere to a function whose negative part has an
-infinite integral, include one with a negative integral. Applied to `f i + c` for functions
-bounded below by `-c` under a probability measure, it shows that functions almost surely
-eventually at least `t` have integrals of supremum at least `t`.
+infinite integral, include one with a negative integral.
 
 ## Main statements
 
@@ -31,9 +29,6 @@ eventually at least `t` have integrals of supremum at least `t`.
 * `MeasureTheory.exists_integral_neg_of_tendsto`: if integrable functions bounded above by a
   constant converge almost everywhere to a function whose negative part has an infinite integral
   against a finite measure, one of them has a negative integral.
-* `MeasureTheory.le_iSup_integral_of_ae_eventually_le`: if integrable real functions bounded below
-  almost everywhere by a common constant are almost surely eventually at least `t`, the supremum
-  of their integrals under a probability measure is at least `t`.
 -/
 
 public section
@@ -96,43 +91,5 @@ theorem exists_integral_neg_of_tendsto [IsFiniteMeasure μ] {f : ℕ → α → 
   refine ⟨k, (integral_neg_iff_lintegral_ofReal_lt (hf k)).2 (lt_of_le_of_lt ?_ hk)⟩
   rw [← lintegral_const]
   exact lintegral_mono_ae ((hfC k).mono fun a ha ↦ ENNReal.ofReal_le_ofReal ha)
-
-open Filter in
-/-- **Fatou's lemma for functions bounded below.** If integrable real functions `f i`, bounded
-below by a common constant almost everywhere, are almost surely eventually at least `t`, then the
-supremum of their integrals under a probability measure is at least `t`. -/
-theorem le_iSup_integral_of_ae_eventually_le [IsProbabilityMeasure μ] {f : ℕ → α → ℝ} {c t : ℝ}
-    (hfi : ∀ i, Integrable (f i) μ) (hfc : ∀ i, ∀ᵐ a ∂μ, -c ≤ f i a)
-    (hev : ∀ᵐ a ∂μ, ∀ᶠ i in atTop, t ≤ f i a) :
-    (t : EReal) ≤ ⨆ i, ((∫ a, f i a ∂μ : ℝ) : EReal) := by
-  refine EReal.ge_of_forall_gt_iff_ge.1 fun s hs ↦ ?_
-  rw [EReal.coe_lt_coe_iff] at hs
-  rcases lt_or_ge s (-c) with hsc | hsc
-  · -- below the lower bound, every integral is above `s`
-    refine (EReal.coe_le_coe_iff.2 (hsc.le.trans ?_)).trans
-      (le_iSup (fun i ↦ ((∫ a, f i a ∂μ : ℝ) : EReal)) 0)
-    calc -c = ∫ _, -c ∂μ := by simp
-    _ ≤ ∫ a, f 0 a ∂μ := integral_mono_ae (integrable_const _) (hfi 0) (hfc 0)
-  -- Fatou's lemma for the nonnegative functions `f i + c`
-  set u : ℕ → α → ENNReal := fun i a ↦ ENNReal.ofReal (f i a + c)
-  have hu_int (i : ℕ) : ∫⁻ a, u i a ∂μ = ENNReal.ofReal (∫ a, f i a ∂μ + c) := by
-    have h := ofReal_integral_eq_lintegral_ofReal (μ := μ) (f := fun a ↦ f i a + c)
-      ((hfi i).add (integrable_const _))
-      ((hfc i).mono fun a ha ↦ show 0 ≤ f i a + c by linarith)
-    rw [← h, integral_add (hfi i) (integrable_const _), integral_const, probReal_univ, one_smul]
-  have hlow : ENNReal.ofReal (t + c) ≤ ∫⁻ a, liminf (fun i ↦ u i a) atTop ∂μ :=
-    calc ENNReal.ofReal (t + c) = ∫⁻ _, ENNReal.ofReal (t + c) ∂μ := by
-          rw [lintegral_const, measure_univ, mul_one]
-    _ ≤ ∫⁻ a, liminf (fun i ↦ u i a) atTop ∂μ :=
-      lintegral_mono_ae (hev.mono fun a ha ↦ le_liminf_of_le (by isBoundedDefault)
-        (ha.mono fun i hi ↦ ENNReal.ofReal_le_ofReal (by linarith)))
-  have hlt : ENNReal.ofReal (s + c) < liminf (fun i ↦ ∫⁻ a, u i a ∂μ) atTop :=
-    ((ENNReal.ofReal_lt_ofReal_iff (by linarith)).2 (by linarith)).trans_le
-      (hlow.trans (lintegral_liminf_le' fun i ↦
-        ((hfi i).1.aemeasurable.add_const c).ennreal_ofReal))
-  obtain ⟨i, hi⟩ := (eventually_lt_of_lt_liminf hlt).exists
-  rw [hu_int i, ENNReal.ofReal_lt_ofReal_iff'] at hi
-  exact (EReal.coe_le_coe_iff.2 (by linarith [hi.1])).trans
-    (le_iSup (fun i ↦ ((∫ a, f i a ∂μ : ℝ) : EReal)) i)
 
 end MeasureTheory
