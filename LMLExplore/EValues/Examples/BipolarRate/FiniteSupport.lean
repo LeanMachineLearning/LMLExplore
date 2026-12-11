@@ -9,7 +9,6 @@ public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.Analysis.SpecialFunctions.Choose
 import LMLExplore.Data.Fintype.CardEmbedding
 import LMLExplore.EValues.EffectiveSet.Basic
-import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Constructions.Pi
 import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
 
