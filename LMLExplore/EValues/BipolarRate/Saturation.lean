@@ -12,6 +12,7 @@ public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.CountableSample
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities

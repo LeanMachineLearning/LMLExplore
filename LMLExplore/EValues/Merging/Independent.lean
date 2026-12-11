@@ -13,7 +13,6 @@ public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
 import LMLExplore.Algebra.BigOperators.Group.Finset.Powerset
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Constructions.Pi
-import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import TauCeti.MeasureTheory.Integral.Pi
@@ -55,7 +54,8 @@ function [VW24, Section 7]; the negative answers are in
 
 ## Main definitions
 
-* `ProbabilityTheory.productLaws`: the products of probability measures on `ι → α`.
+* `ProbabilityTheory.productLaws`: the products of probability measures on `ι → α`, the null
+  `ProbabilityTheory.piNull` of independent observations with probability laws.
 * `ProbabilityTheory.IsIEMerging F`: `F` is a merging function for independent e-values.
 * `ProbabilityTheory.IsPreciseIEMerging F`: `F` is a precise merging function for independent
   e-values.
@@ -70,6 +70,8 @@ function [VW24, Section 7]; the negative answers are in
   exactly when they are independent.
 * `ProbabilityTheory.isIEMerging_iff_isEVar_mergingNull`: the merging functions for independent
   e-values are the e-variables of the merging null of the product laws.
+* `ProbabilityTheory.IsPreciseIEMerging.isExactEVar_pi`: a precise merging function for
+  independent e-values is an exact e-variable for each product of laws with expectation `1`.
 * `ProbabilityTheory.IsEMerging.isIEMerging`, `ProbabilityTheory.isIEMerging_prod`: e-merging
   functions and the product are merging functions for independent e-values.
 * `ProbabilityTheory.isPreciseIEMerging_prod`: the product is precise.
@@ -164,21 +166,28 @@ variable {ι α Ω : Type*} [Fintype ι] {mα : MeasurableSpace α} {mΩ : Measu
 
 /-- The **product laws** on `ι → α`: the products `Measure.pi ν` of probability measures `ν i` on
 `α`, the joint laws of independent random variables (`ProbabilityTheory.map_mem_productLaws_iff`).
-Their merging null is the null of the joint laws of independent e-values. -/
-def productLaws : Set (Measure (ι → α)) :=
-  {μ | ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ}
+This is the null `piNull` of independent observations with probability laws. Their merging null is
+the null of the joint laws of independent e-values. -/
+noncomputable def productLaws : Set (Measure (ι → α)) :=
+  piNull fun _ ↦ {P | IsProbabilityMeasure P}
+
+/-- The product laws are the null `piNull` of independent observations with probability laws. -/
+theorem productLaws_def :
+    (productLaws : Set (Measure (ι → α))) = piNull fun _ ↦ {P | IsProbabilityMeasure P} :=
+  (rfl)
 
 @[simp]
 theorem mem_productLaws :
-    μ ∈ productLaws ↔ ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ :=
-  Iff.rfl
+    μ ∈ productLaws ↔
+      ∃ ν : ι → Measure α, (∀ i, IsProbabilityMeasure (ν i)) ∧ Measure.pi ν = μ := by
+  simp only [productLaws_def, mem_piNull, Set.mem_ofPred_eq]
 
 /-- A product of probability measures is a product law. It has priority over the unfolding
 `ProbabilityTheory.mem_productLaws`, after which `simp` could not close the goal. -/
 @[simp high]
 theorem pi_mem_productLaws (ν : ι → Measure α) [∀ i, IsProbabilityMeasure (ν i)] :
     Measure.pi ν ∈ productLaws :=
-  ⟨ν, inferInstance, rfl⟩
+  mem_productLaws.2 ⟨ν, inferInstance, rfl⟩
 
 /-- **The joint law of independent random variables is a product law**: for a probability measure
 `P`, the joint law of almost everywhere measurable `X i` is a product of laws exactly when the
@@ -186,8 +195,9 @@ theorem pi_mem_productLaws (ν : ι → Measure α) [∀ i, IsProbabilityMeasure
 theorem map_mem_productLaws_iff {P : Measure Ω} [IsProbabilityMeasure P] {X : ι → Ω → α}
     (hX : ∀ i, AEMeasurable (X i) P) :
     P.map (fun ω i ↦ X i ω) ∈ productLaws ↔ iIndepFun X P := by
-  refine ⟨fun ⟨ν, hν, h⟩ ↦ (iIndepFun_iff_map_fun_eq_pi_map hX).2 ?_, fun h ↦ ?_⟩
-  · -- the factors of the product are the laws of the `X i`
+  refine ⟨fun hP ↦ (iIndepFun_iff_map_fun_eq_pi_map hX).2 ?_, fun h ↦ ?_⟩
+  · obtain ⟨ν, hν, h⟩ := mem_productLaws.1 hP
+    -- the factors of the product are the laws of the `X i`
     have hm : AEMeasurable (fun ω i ↦ X i ω) P := AEMeasurable.of_eval hX
     have hmarg (i : ι) : P.map (X i) = ν i := by
       rw [← (measurePreserving_eval ν i).map_eq, h, AEMeasurable.map_map_of_aemeasurable
@@ -236,8 +246,17 @@ theorem isIEMerging_iff_isEVar_mergingNull :
     IsIEMerging F ↔ IsEVar F (mergingNull productLaws) := by
   refine ⟨fun hF ↦ ⟨hF.measurable, fun P hP ↦ ?_⟩, fun hF ↦ ⟨hF.measurable, fun μ _ hμ ↦
     hF.lintegral_le_one ((pi_mem_mergingNull_productLaws_iff μ).2 hμ)⟩⟩
-  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP
+  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP |>.imp_left mem_productLaws.1
   exact hF.lintegral_le_one μ ((pi_mem_mergingNull_productLaws_iff μ).1 hP)
+
+/-- A precise merging function for independent e-values is an exact e-variable for the product
+`Measure.pi μ` of probability measures `μ i` on `ℝ≥0∞` with expectation `1`. -/
+theorem IsPreciseIEMerging.isExactEVar_pi (hF : IsPreciseIEMerging F) (μ : ι → Measure ℝ≥0∞)
+    [∀ i, IsProbabilityMeasure (μ i)] (hμ : ∀ i, ∫⁻ x, x ∂μ i = 1) :
+    IsExactEVar F {Measure.pi μ} :=
+  .of_lintegral_eq_one hF.measurable fun _ hP ↦ by
+    rw [Set.mem_singleton_iff.1 hP]
+    exact hF.lintegral_eq_one μ hμ
 
 /-- An e-merging function is a merging function for independent e-values. -/
 theorem IsEMerging.isIEMerging (hF : IsEMerging F) : IsIEMerging F :=
@@ -245,17 +264,21 @@ theorem IsEMerging.isIEMerging (hF : IsEMerging F) : IsIEMerging F :=
 
 /-- **The product merges independent e-values** [VW21, Section 4]: the product of the e-values is a
 merging function for independent e-values. -/
-theorem isIEMerging_prod : IsIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i := by
-  refine ⟨by fun_prop, fun μ _ hμ ↦ ?_⟩
-  rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun _ x ↦ x) fun _ ↦ measurable_id]
-  exact Finset.prod_le_one fun i _ ↦ hμ i
+theorem isIEMerging_prod : IsIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i :=
+  -- the `i`-th coordinate is an e-variable for the null `{μ i}`
+  ⟨by fun_prop, fun μ _ hμ ↦ (IsEVar.pi (S := fun i ↦ {μ i}) (E := fun _ x ↦ x)
+    (fun _ ↦ Set.forall_mem_singleton.2 inferInstance)
+    fun i ↦ ⟨measurable_id, Set.forall_mem_singleton.2 (hμ i)⟩).lintegral_le_one
+      (pi_mem_piNull fun i ↦ Set.mem_singleton (μ i))⟩
 
 /-- **The product is a precise merging function for independent e-values**: its integral against
 a product of laws with mean `1` is `1`. -/
-theorem isPreciseIEMerging_prod : IsPreciseIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i := by
-  refine ⟨isIEMerging_prod, fun μ _ hμ ↦ ?_⟩
-  rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun _ x ↦ x) fun _ ↦ measurable_id]
-  exact Finset.prod_eq_one fun i _ ↦ hμ i
+theorem isPreciseIEMerging_prod : IsPreciseIEMerging fun e : ι → ℝ≥0∞ ↦ ∏ i, e i :=
+  -- the `i`-th coordinate is an exact e-variable for the null `{μ i}`
+  ⟨isIEMerging_prod, fun μ _ hμ ↦ (IsExactEVar.pi (S := fun i ↦ {μ i}) (E := fun _ x ↦ x)
+    (fun _ ↦ Set.forall_mem_singleton.2 inferInstance)
+    fun i ↦ .of_lintegral_eq_one measurable_id (Set.forall_mem_singleton.2 (hμ i))).lintegral_eq_one
+      (pi_mem_piNull fun i ↦ Set.mem_singleton (μ i))⟩
 
 /-- A measurable function dominated on finite arguments by a merging function for independent
 e-values is one: the values at infinite arguments are irrelevant, since the coordinates are
@@ -289,7 +312,7 @@ theorem isIEMerging_iff_forall_isEVar {ι : Type u} [Fintype ι] {F : (ι → �
   refine isIEMerging_iff_isEVar_mergingNull.2 <| h (ι → ℝ≥0∞) (mergingNull productLaws)
     (fun _ ↦ isProbabilityMeasure_of_mem_mergingNull) (fun i e ↦ e i)
     (isEVar_eval_mergingNull productLaws) fun P hP ↦ ?_
-  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP
+  obtain ⟨⟨μ, hμ, rfl⟩, -⟩ := mem_mergingNull.1 hP |>.imp_left mem_productLaws.1
   exact iIndepFun_pi (X := fun _ x ↦ x) fun _ ↦ aemeasurable_id'
 
 end Definition
@@ -340,9 +363,7 @@ arguments is equal to it there. -/
 theorem IsAdmissibleIEMerging.eq_of_le (hF : IsAdmissibleIEMerging F) (hG : IsIEMerging G)
     (hFG : ∀ e : ι → ℝ≥0, F (fun i ↦ e i) ≤ G (fun i ↦ e i)) (e : ι → ℝ≥0) :
     G (fun i ↦ e i) = F (fun i ↦ e i) :=
-  (Filter.eventuallyLE_principal_range_iff.1
-    ((isAdmissibleIEMerging_iff_isAdmissible.1 hF).eventuallyLE hG
-      (Filter.eventuallyLE_principal_range_iff.2 hFG)) e).antisymm (hFG e)
+  (isAdmissibleIEMerging_iff_isAdmissible.1 hF).eq_of_le_principal_range hG hFG e
 
 /-- **Precise merging functions for independent e-values are admissible** [VW21,
 Proposition 4.1]. -/
@@ -435,35 +456,34 @@ theorem isIEMerging_tsum_mul (hw : ∑' j, w j ≤ 1) (hF : ∀ j, IsIEMerging (
 /-- A countable mixture `∑' j, w j * F j e`, with total weight `1`, of precise merging functions
 for independent e-values is one. -/
 theorem isPreciseIEMerging_tsum_mul (hw : ∑' j, w j = 1) (hF : ∀ j, IsPreciseIEMerging (F j)) :
-    IsPreciseIEMerging fun e ↦ ∑' j, w j * F j e := by
-  refine ⟨isIEMerging_tsum_mul hw.le fun j ↦ (hF j).toIsIEMerging, fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_tsum fun j ↦ ((hF j).measurable.const_mul _).aemeasurable]
-  simp_rw [lintegral_const_mul _ (hF _).measurable, (hF _).lintegral_eq_one μ hμ, mul_one, hw]
+    IsPreciseIEMerging fun e ↦ ∑' j, w j * F j e :=
+  ⟨isIEMerging_tsum_mul hw.le fun j ↦ (hF j).toIsIEMerging, fun μ _ hμ ↦
+    -- a mixture of exact e-variables for the simple null `{Measure.pi μ}`
+    (isExactEVar_tsum_mul (fun j ↦ (hF j).isExactEVar_pi μ hμ) hw).lintegral_eq_one
+      (Set.mem_singleton _)⟩
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a measure `ρ` of mass at most `1`, of a jointly measurable
-family of merging functions for independent e-values is one. -/
+family of functions `G a` that are merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     (hρ : ρ Set.univ ≤ 1) {G : A → (ι → ℝ≥0∞) → ℝ≥0∞} (hGm : Measurable (Function.uncurry G))
-    (hG : ∀ a, IsIEMerging (G a)) :
-    IsIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ := by
-  -- a measure of mass at most `1` is finite, hence s-finite, so the integrals can be swapped
-  have : IsFiniteMeasure ρ := ⟨hρ.trans_lt ENNReal.one_lt_top⟩
-  refine ⟨hGm.lintegral_prod_left', fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_lintegral_swap (f := fun e a ↦ G a e) (hGm.comp measurable_swap).aemeasurable]
-  calc ∫⁻ a, ∫⁻ e, G a e ∂Measure.pi μ ∂ρ ≤ ∫⁻ _, 1 ∂ρ :=
-        lintegral_mono fun a ↦ (hG a).lintegral_le_one μ hμ
-    _ ≤ 1 := by simpa using hρ
+    (hG : ∀ᵐ a ∂ρ, IsIEMerging (G a)) :
+    IsIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
+  isIEMerging_iff_isEVar_mergingNull.2 <| isEVar_lintegral hρ
+    (fun _ hP ↦ have := isProbabilityMeasure_of_mem_mergingNull hP; inferInstance) hGm
+    (hG.mono fun _ h ↦ isIEMerging_iff_isEVar_mergingNull.1 h)
 
 /-- A mixture `∫⁻ a, G a e ∂ρ`, against a probability measure `ρ`, of a jointly measurable family
-of precise merging functions for independent e-values is one. -/
+of functions `G a` that are precise merging functions for independent e-values for `ρ`-almost
+every `a` is one. -/
 theorem isPreciseIEMerging_lintegral {A : Type*} {mA : MeasurableSpace A} {ρ : Measure A}
     [IsProbabilityMeasure ρ] {G : A → (ι → ℝ≥0∞) → ℝ≥0∞}
-    (hGm : Measurable (Function.uncurry G)) (hG : ∀ a, IsPreciseIEMerging (G a)) :
-    IsPreciseIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ := by
-  refine ⟨isIEMerging_lintegral (by simp) hGm fun a ↦ (hG a).toIsIEMerging, fun μ _ hμ ↦ ?_⟩
-  rw [lintegral_lintegral_swap (f := fun e a ↦ G a e) (hGm.comp measurable_swap).aemeasurable]
-  simp_rw [(hG _).lintegral_eq_one μ hμ]
-  simp
+    (hGm : Measurable (Function.uncurry G)) (hG : ∀ᵐ a ∂ρ, IsPreciseIEMerging (G a)) :
+    IsPreciseIEMerging fun e ↦ ∫⁻ a, G a e ∂ρ :=
+  ⟨isIEMerging_lintegral prob_le_one hGm (hG.mono fun _ h ↦ h.toIsIEMerging), fun μ _ hμ ↦
+    -- a mixture of exact e-variables for the simple null `{Measure.pi μ}`
+    (isExactEVar_lintegral (fun _ hP ↦ by rw [Set.mem_singleton_iff.1 hP]; infer_instance) hGm
+      (hG.mono fun _ h ↦ h.isExactEVar_pi μ hμ)).lintegral_eq_one (Set.mem_singleton _)⟩
 
 end Mixture
 

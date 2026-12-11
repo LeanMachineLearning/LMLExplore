@@ -18,6 +18,8 @@ between nulls, such as `iidNull S₁ ⊆ indepNull S₁`, can be stated and used
 
 * `ProbabilityTheory.mapNull φ S`, the image of a null by a map: the laws of `φ` under the members
   of `S`;
+* `ProbabilityTheory.piNull S`, the null of independent observations indexed by a finite type, the
+  `i`-th with a law in `S i`;
 * `ProbabilityTheory.sampleNull S₁ n`, the null of `n` independent observations with one law in
   `S₁`, on `Fin n → 𝓧`;
 * `ProbabilityTheory.iidNull S₁`, the null of an i.i.d. sequence with law in `S₁`, on `ℕ → 𝓧`;
@@ -27,7 +29,9 @@ between nulls, such as `iidNull S₁ ⊆ indepNull S₁`, can be stated and used
 The product of two nulls is Statlib's `Set.image2 Measure.prod S T`, the form of
 `ProbabilityTheory.IsEVar.prod` and `ProbabilityTheory.maxEPower_prod_eq_add`. Its membership,
 monotonicity and singleton lemmas are Mathlib's `Set.mem_image2`, `Set.image2_subset` and
-`Set.image2_singleton`, and this file adds the masses of its members.
+`Set.image2_singleton`, and this file adds the masses of its members. The null
+`ProbabilityTheory.piNull S` is Statlib's `Measure.pi '' Set.univ.pi S`, the form of
+`ProbabilityTheory.isNumeraire_pi_numeraire`.
 
 For each operation the file gives the membership lemma, monotonicity, the singleton and empty
 cases, and the masses of the members: probability measures when those of the argument are, mass
@@ -43,8 +47,13 @@ unless every factor is a probability measure.
 * `ProbabilityTheory.isEVar_mapNull_id_iff`: the e-variables of the null trimmed to a
   sub-σ-algebra `m`, its image by the identity of `Ω` into `(Ω, m)`, are the `m`-measurable
   e-variables of the null.
-* `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for `S₁`
-  is an e-variable for `sampleNull S₁ n`.
+* `ProbabilityTheory.IsEVar.pi`, `ProbabilityTheory.IsExactEVar.pi`: for nulls of σ-finite
+  measures, the product `x ↦ ∏ i, E i (x i)` of (exact) e-variables for the `S i` is an (exact)
+  e-variable for `piNull S`.
+* `ProbabilityTheory.sampleNull_subset_piNull`: an i.i.d. sample is a family of independent
+  observations.
+* `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for a null
+  `S₁` of σ-finite measures is an e-variable for `sampleNull S₁ n`.
 * `ProbabilityTheory.iidNull_subset_indepNull`: an i.i.d. sequence is an independent sequence.
 * `ProbabilityTheory.isEVar_iidNull_iff`: the e-variables for the i.i.d. null need only be checked
   under the i.i.d. laws of the probability measures of the null.
@@ -200,6 +209,88 @@ theorem measure_univ_le_one_of_mem_image2_prod (hS : ∀ P ∈ S, P univ ≤ 1)
 
 end Prod
 
+/-! ### Finite products of nulls -/
+
+section Pi
+
+variable {ι : Type*} [Fintype ι] {𝓨 : ι → Type*} [∀ i, MeasurableSpace (𝓨 i)]
+  {S T : ∀ i, Set (Measure (𝓨 i))} {P : ∀ i, Measure (𝓨 i)}
+
+/-- The null of independent observations indexed by a finite type, the `i`-th with a law in
+`S i`: the products `Measure.pi P` for `P i ∈ S i`. -/
+noncomputable def piNull (S : ∀ i, Set (Measure (𝓨 i))) : Set (Measure (∀ i, 𝓨 i)) :=
+  Measure.pi '' univ.pi S
+
+/-- The null `piNull S` as the image under `Measure.pi` of the families of members of the `S i`,
+the spelling of Statlib's `isNumeraire_pi_numeraire`. -/
+theorem piNull_def (S : ∀ i, Set (Measure (𝓨 i))) : piNull S = Measure.pi '' univ.pi S :=
+  (rfl)
+
+@[simp]
+theorem mem_piNull {μ : Measure (∀ i, 𝓨 i)} :
+    μ ∈ piNull S ↔ ∃ P : ∀ i, Measure (𝓨 i), (∀ i, P i ∈ S i) ∧ Measure.pi P = μ := by
+  simp only [piNull_def, mem_image, mem_univ_pi]
+
+theorem pi_mem_piNull (hP : ∀ i, P i ∈ S i) : Measure.pi P ∈ piNull S :=
+  mem_image_of_mem _ (mem_univ_pi.2 hP)
+
+/-- A property holds for every member of `piNull S` exactly when it holds for the product
+`Measure.pi P` of every family `P` of members of the `S i`. -/
+theorem forall_mem_piNull {p : Measure (∀ i, 𝓨 i) → Prop} :
+    (∀ μ ∈ piNull S, p μ) ↔ ∀ P : ∀ i, Measure (𝓨 i), (∀ i, P i ∈ S i) → p (Measure.pi P) := by
+  simp only [piNull_def, forall_mem_image, mem_univ_pi]
+
+@[gcongr]
+theorem piNull_mono (hST : ∀ i, S i ⊆ T i) : piNull S ⊆ piNull T :=
+  image_mono (pi_mono fun i _ ↦ hST i)
+
+/-- The null `piNull S` is empty exactly when one of the `S i` is. -/
+@[simp]
+theorem piNull_eq_empty_iff : piNull S = ∅ ↔ ∃ i, S i = ∅ := by
+  simp [piNull_def]
+
+@[simp]
+theorem piNull_singleton (P : ∀ i, Measure (𝓨 i)) : piNull (fun i ↦ {P i}) = {Measure.pi P} := by
+  rw [piNull_def, univ_pi_singleton, image_singleton]
+
+/-- The products of nulls of probability measures are probability measures. -/
+theorem isProbabilityMeasure_of_mem_piNull (hS : ∀ i, ∀ P ∈ S i, IsProbabilityMeasure P) :
+    ∀ μ ∈ piNull S, IsProbabilityMeasure μ :=
+  forall_mem_piNull.2 fun P hP ↦
+    have := fun i ↦ hS i (P i) (hP i)
+    inferInstance
+
+/-- The products of nulls of measures of mass at most one have mass at most one. -/
+theorem measure_univ_le_one_of_mem_piNull (hS : ∀ i, ∀ P ∈ S i, P univ ≤ 1) :
+    ∀ μ ∈ piNull S, μ univ ≤ 1 :=
+  forall_mem_piNull.2 fun P hP ↦ by
+    have (i : ι) : IsFiniteMeasure (P i) := ⟨(hS i (P i) (hP i)).trans_lt ENNReal.one_lt_top⟩
+    rw [Measure.pi_univ]
+    exact Finset.prod_le_one fun i _ ↦ hS i (P i) (hP i)
+
+/-- The product `x ↦ ∏ i, E i (x i)` of e-variables `E i` for nulls `S i` of σ-finite measures is
+an e-variable for the null `piNull S` of their products. -/
+theorem IsEVar.pi {E : ∀ i, 𝓨 i → ℝ≥0∞} (hS : ∀ i, ∀ P ∈ S i, SigmaFinite P)
+    (hE : ∀ i, IsEVar (E i) (S i)) : IsEVar (fun x ↦ ∏ i, E i (x i)) (piNull S) where
+  measurable :=
+    Finset.measurable_fun_prod _ fun i _ ↦ (hE i).measurable.comp (measurable_pi_apply i)
+  lintegral_le_one := forall_mem_piNull.2 fun P hP ↦ by
+    have := fun i ↦ hS i (P i) (hP i)
+    rw [TauCeti.lintegral_fintype_prod_eq_prod _ fun i ↦ (hE i).measurable]
+    exact Finset.prod_le_one fun i _ ↦ (hE i).lintegral_le_one (hP i)
+
+/-- The product `x ↦ ∏ i, E i (x i)` of exact e-variables `E i` for nulls `S i` of σ-finite
+measures is an exact e-variable for the null `piNull S` of their products. -/
+theorem IsExactEVar.pi {E : ∀ i, 𝓨 i → ℝ≥0∞} (hS : ∀ i, ∀ P ∈ S i, SigmaFinite P)
+    (hE : ∀ i, IsExactEVar (E i) (S i)) : IsExactEVar (fun x ↦ ∏ i, E i (x i)) (piNull S) where
+  toIsEVar := IsEVar.pi hS fun i ↦ (hE i).toIsEVar
+  lintegral_eq_one := forall_mem_piNull.2 fun P hP ↦ by
+    have := fun i ↦ hS i (P i) (hP i)
+    rw [TauCeti.lintegral_fintype_prod_eq_prod _ fun i ↦ (hE i).measurable]
+    exact Finset.prod_eq_one fun i _ ↦ (hE i).lintegral_eq_one (hP i)
+
+end Pi
+
 /-! ### Samples, i.i.d. sequences and independent sequences -/
 
 section Sample
@@ -256,32 +347,29 @@ theorem sampleNull_insert (P : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : �
     sampleNull (insert P S₁) n = insert (Measure.pi fun _ : Fin n ↦ P) (sampleNull S₁ n) :=
   image_insert_eq
 
+/-- A sample of `n` i.i.d. observations with law in `S₁` is a family of `n` independent
+observations with laws in `S₁`. -/
+theorem sampleNull_subset_piNull (S₁ : Set (Measure 𝓧)) (n : ℕ) :
+    sampleNull S₁ n ⊆ piNull fun _ : Fin n ↦ S₁ := by
+  rintro _ ⟨P, hP, rfl⟩
+  exact pi_mem_piNull fun _ ↦ hP
+
 /-- The samples of a null of probability measures have probability laws. -/
 theorem isProbabilityMeasure_of_mem_sampleNull (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (n : ℕ) :
-    ∀ μ ∈ sampleNull S₁ n, IsProbabilityMeasure μ := by
-  rintro _ ⟨P, hP, rfl⟩
-  have := hS₁ P hP
-  infer_instance
+    ∀ μ ∈ sampleNull S₁ n, IsProbabilityMeasure μ := fun μ hμ ↦
+  isProbabilityMeasure_of_mem_piNull (fun _ ↦ hS₁) μ (sampleNull_subset_piNull S₁ n hμ)
 
 /-- The samples of a null of measures of mass at most one have laws of mass at most one. -/
 theorem measure_univ_le_one_of_mem_sampleNull (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (n : ℕ) :
-    ∀ μ ∈ sampleNull S₁ n, μ univ ≤ 1 := by
-  rintro _ ⟨P, hP, rfl⟩
-  have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
-  rw [Measure.pi_univ]
-  exact Finset.prod_le_one fun _ _ ↦ hS₁ P hP
+    ∀ μ ∈ sampleNull S₁ n, μ univ ≤ 1 := fun μ hμ ↦
+  measure_univ_le_one_of_mem_piNull (fun _ ↦ hS₁) μ (sampleNull_subset_piNull S₁ n hμ)
 
 /-- The product `x ↦ ∏ k, E (x k)` of copies of an e-variable `E` for a null `S₁` of σ-finite
-measures is an e-variable for the `n`-sample null `sampleNull S₁ n`: under `P ^ n`, its mean is
-the product of the means of `E` under `P`, by Tonelli's theorem. -/
+measures is an e-variable for the `n`-sample null `sampleNull S₁ n`. -/
 theorem IsEVar.prod_sampleNull {E : 𝓧 → ℝ≥0∞} (hS₁ : ∀ P ∈ S₁, SigmaFinite P)
     (hE : IsEVar E S₁) (n : ℕ) :
-    IsEVar (fun x : Fin n → 𝓧 ↦ ∏ k, E (x k)) (sampleNull S₁ n) where
-  measurable := Finset.measurable_fun_prod _ fun k _ ↦ hE.measurable.comp (measurable_pi_apply k)
-  lintegral_le_one := forall_mem_sampleNull.2 fun P hP ↦ by
-    have := hS₁ P hP
-    rw [TauCeti.lintegral_fintype_prod_eq_prod _ fun _ ↦ hE.measurable]
-    exact Finset.prod_le_one fun _ _ ↦ hE.lintegral_le_one hP
+    IsEVar (fun x : Fin n → 𝓧 ↦ ∏ k, E (x k)) (sampleNull S₁ n) :=
+  (IsEVar.pi (fun _ ↦ hS₁) fun _ ↦ hE).anti_set (sampleNull_subset_piNull S₁ n)
 
 /-- The null of an i.i.d. sequence with law in `S₁`: the laws
 `Measure.infinitePi fun _ : ℕ ↦ P` for `P ∈ S₁`. -/

@@ -354,24 +354,24 @@ theorem IsPToECalibrator.const_mul_comp_mul (hf : IsPToECalibrator f) {a : ℝ�
     rw [setLIntegral_const_mul_comp_mul hf.measurable hf.eq_zero_of_one_lt ha]
     exact hf.lintegral_le_one
 
-/-- **Mixtures of calibrators** are calibrators: for a probability measure `π` on the indices and
-a measurable family of functions `f i` that are calibrators for `π`-almost every `i`,
+/-- **Mixtures of calibrators** are calibrators: for a measure `π` of mass at most one on the
+indices and a measurable family of functions `f i` that are calibrators for `π`-almost every `i`,
 `x ↦ ∫⁻ i, f i x ∂π` is a calibrator. -/
 theorem isPToECalibrator_lintegral {ι : Type*} [MeasurableSpace ι] {π : Measure ι}
-    [IsProbabilityMeasure π] {f : ι → ℝ≥0∞ → ℝ≥0∞} (hf : ∀ᵐ i ∂π, IsPToECalibrator (f i))
+    (hπ : π univ ≤ 1) {f : ι → ℝ≥0∞ → ℝ≥0∞} (hf : ∀ᵐ i ∂π, IsPToECalibrator (f i))
     (h_meas : Measurable (Function.uncurry f)) :
     IsPToECalibrator fun x ↦ ∫⁻ i, f i x ∂π where
   antitone _ _ hxy := lintegral_mono_ae (hf.mono fun _ hi ↦ hi.antitone hxy)
   eq_zero_of_one_lt x hx := by
     rw [lintegral_congr_ae (g := 0) (hf.mono fun _ hi ↦ hi.eq_zero_of_one_lt x hx)]
     simp
-  lintegral_le_one := by
-    rw [lintegral_lintegral_swap (f := fun x i ↦ f i (ENNReal.ofReal x))
-      (h_meas.comp (measurable_snd.prodMk
-        (ENNReal.measurable_ofReal.comp measurable_fst))).aemeasurable]
-    calc ∫⁻ i, (∫⁻ x in Icc (0 : ℝ) 1, f i (ENNReal.ofReal x)) ∂π ≤ ∫⁻ _, 1 ∂π :=
-          lintegral_mono_ae (hf.mono fun _ hi ↦ hi.lintegral_le_one)
-      _ = 1 := by simp
+  lintegral_le_one :=
+    -- a mixture of e-variables for the Lebesgue measure on `[0, 1]`
+    (isEVar_lintegral (E := fun i (x : ℝ) ↦ f i (ENNReal.ofReal x)) hπ
+      (fun _ h ↦ by rw [mem_singleton_iff.1 h]; infer_instance)
+      (h_meas.comp (measurable_fst.prodMk (ENNReal.measurable_ofReal.comp measurable_snd)))
+      (hf.mono fun _ hi ↦ (isPToECalibrator_iff_isEVar.1 hi).2.2)).lintegral_le_one
+      (mem_singleton _)
 
 /-! ### Admissible calibrators -/
 
@@ -600,9 +600,8 @@ theorem powMixCalibrator_def (x : ℝ≥0∞) :
 
 /-- The mixture of the power calibrators is a calibrator. -/
 theorem isPToECalibrator_powMixCalibrator : IsPToECalibrator powMixCalibrator := by
-  have : IsProbabilityMeasure (volume.restrict (Ioo (0 : ℝ) 1)) := ⟨by simp⟩
   simp_rw [funext powMixCalibrator_def]
-  refine isPToECalibrator_lintegral ?_ measurable_uncurry_powCalibrator
+  refine isPToECalibrator_lintegral (by simp) ?_ measurable_uncurry_powCalibrator
   filter_upwards [ae_restrict_mem measurableSet_Ioo] with κ hκ
   exact isPToECalibrator_powCalibrator hκ.1 hκ.2.le
 

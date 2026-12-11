@@ -8,6 +8,7 @@ module
 public import Mathlib.Order.Filter.CountableInter
 public import Mathlib.Order.Filter.Germ.Basic
 public import Mathlib.Order.Minimal
+import LMLExplore.Order.Filter.Basic
 
 /-!
 # Admissible elements and complete classes for an eventual order
@@ -38,6 +39,8 @@ property of germs.
 
 ## Main statements
 
+* `Filter.IsAdmissible.eq_of_le_principal_range`: along the principal filter of the range of a
+  map, a bet that dominates an admissible bet on the range is equal to it there.
 * `Filter.IsCompleteClass.exists_eventuallyEq_of_isAdmissible`: every complete class contains a
   version of every admissible bet.
 * `Filter.isMinimalCompleteClass_iff`: a complete class is minimal exactly when its members are
@@ -154,6 +157,14 @@ variable [PartialOrder β]
 theorem IsAdmissible.eventuallyEq (hf : IsAdmissible l 𝓑 f) (hg : g ∈ 𝓑) (hfg : f ≤ᶠ[l] g) :
     g =ᶠ[l] f :=
   (hf.eventuallyLE hg hfg).antisymm hfg
+
+/-- Along the principal filter of the range of `φ`, a bet that dominates an admissible bet at every
+point of the range is equal to it there. -/
+theorem IsAdmissible.eq_of_le_principal_range {γ : Type*} {φ : γ → α}
+    (hf : IsAdmissible (𝓟 (range φ)) 𝓑 f) (hg : g ∈ 𝓑) (hfg : ∀ x, f (φ x) ≤ g (φ x)) (x : γ) :
+    g (φ x) = f (φ x) :=
+  eventuallyEq_principal.1 (hf.eventuallyEq hg (eventuallyLE_principal_range_iff.2 hfg))
+    (mem_range_self x)
 
 /-- **A complete class contains a version of every admissible bet** [LRR26, Lemma 6.2]. -/
 theorem IsCompleteClass.exists_eventuallyEq_of_isAdmissible (h𝓒 : IsCompleteClass l 𝓑 𝓒)

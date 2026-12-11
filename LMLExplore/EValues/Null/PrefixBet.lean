@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.ProductMeasure.Restart
 import LMLExplore.Algebra.BigOperators.Group.Finset.Indicator
@@ -35,6 +36,11 @@ which this file shows produce bets again:
   the first `N` observations; and, for a payoff `c ρ ^ σ`, the average of these products over
   `j ≤ N`, which pays at least `(N + 1)⁻¹ c ^ (restartCount σ N) ρ ^ N`.
 
+A bet read on the observations after the first `t` is moreover a conditional e-variable given the
+first `t` observations, which an i.i.d. law makes independent of the next ones. The products of
+bets read on consecutive blocks of observations are therefore a test supermartingale for the
+filtration `Filtration.piLT` of the observations sampled at the starts of the blocks.
+
 Two more operations produce e-processes, for any filtration and any null. **Holding** a bet from
 the time it is known on, alone or in a countable mixture, turns bets into e-processes
 (`ProbabilityTheory.isEProcess_indicator_le`, `ProbabilityTheory.isEProcess_tsum_ite_le_mul`).
@@ -57,9 +63,10 @@ is adapted to that filtration.
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
   observations with a bet on the next ones is a bet.
-* `ProbabilityTheory.IsEVar.setLIntegral_mul_comp_shift_iterate_le`: staking a function of the
-  first `t` observations on a bet of `n` observations for the `n`-sample null, read on the next
-  `n` observations, does not increase its integral over a set determined by the first `t`.
+* `ProbabilityTheory.IsEVar.isCondEVar_comp_shift_iterate`: a bet read after the first `t`
+  observations is a conditional e-variable given the first `t` observations.
+* `ProbabilityTheory.isTestSupermartingale_prod_comp_shift_iterate`: the products of bets on
+  consecutive blocks of observations form a test supermartingale.
 * `ProbabilityTheory.isEVar_seqBlockProd`: the product over blocks of a bet on `m` observations,
   for the null `sampleNull S₁ m` of `m`-samples, is a bet for the i.i.d. null.
 * `ProbabilityTheory.isEVar_indicator_restartPayoff`: the payoff of the first `j` restarted rounds,
@@ -106,6 +113,21 @@ theorem IsEVar.comp_shift_iterate (hg : IsEVar g (iidNull S₁)) (n : ℕ) :
   (isEVar_mapNull_iff (measurable_shift_iterate n) hg.measurable).1
     (by rwa [mapNull_shift_iterate_iidNull])
 
+/-- **A bet on fresh observations is a conditional e-variable.** An e-variable for the i.i.d. null,
+read on the observations after the first `t`, is a conditional e-variable for the i.i.d. null given
+the first `t` observations, time `t` of the filtration `Filtration.piLT`. -/
+theorem IsEVar.isCondEVar_comp_shift_iterate (hg : IsEVar g (iidNull S₁)) (t : ℕ) :
+    IsCondEVar (fun ω ↦ g ((shift 𝓧)^[t] ω)) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t)
+      (iidNull S₁) := by
+  refine (hg.comp_shift_iterate t).isCondEVar_of_indep (Filtration.le _ t)
+    (forall_mem_iidNull.2 fun P _ ↦ ?_)
+  by_cases hP : IsProbabilityMeasure P
+  · -- under an i.i.d. law, the observations after the first `t` are independent of the first `t`
+    rw [Filtration.piLT_eq_comap_initSeg, ← IndepFun_iff_Indep]
+    exact (indepFun_initSeg_shift_iterate P t).symm.comp hg.measurable measurable_id
+  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hP]
+    exact (Indep_iff _ _ _).2 fun _ _ _ _ ↦ by simp
+
 /-- **Concatenation of bets.** For an e-variable `f` for the i.i.d. null that is a function of the
 first `n` observations and an e-variable `g` for the i.i.d. null, the bet `f` on the first `n`
 observations followed by the bet `g` on the next ones, `ω ↦ f ω * g ((shift 𝓧)^[n] ω)`, is an
@@ -115,42 +137,32 @@ concatenation is a function of the first `n + m` (`MeasureTheory.dependsOn_mul_c
 theorem IsEVar.mul_comp_shift_iterate {n : ℕ} (hf : IsEVar f (iidNull S₁))
     (hfn : DependsOn f (Set.Iio n)) (hg : IsEVar g (iidNull S₁)) :
     IsEVar (fun ω ↦ f ω * g ((shift 𝓧)^[n] ω)) (iidNull S₁) :=
-  isEVar_iidNull_iff.2 ⟨hf.measurable.mul (hg.measurable.comp (measurable_shift_iterate n)),
-    fun P hP _ ↦ by
-      rw [lintegral_mul_comp_shift_iterate P hf.measurable hfn hg.measurable]
-      exact mul_le_one' (hf.lintegral_le_one (infinitePi_mem_iidNull hP))
-        (hg.lintegral_le_one (infinitePi_mem_iidNull hP))⟩
+  ⟨hf.measurable.mul (hg.measurable.comp (measurable_shift_iterate n)), fun _ hμ ↦
+    ((hg.isCondEVar_comp_shift_iterate n).lintegral_mul_le (Filtration.le _ n) hμ
+      (Filtration.measurable_piLT_of_dependsOn hf.measurable hfn)).trans
+      (hf.lintegral_le_one hμ)⟩
 
-/-- **Staking on a fresh block.** For an e-variable `G` of `n` observations for the null
-`sampleNull S₁ n` of `n`-samples and a probability measure `P ∈ S₁`, multiplying a function `f`
-of the first `t` observations by `G` read on the next `n` observations does not increase its
-integral, under the i.i.d. law of `P`, over a set `A` determined by the first `t` observations. -/
-theorem IsEVar.setLIntegral_mul_comp_shift_iterate_le {n t : ℕ} {G : (Fin n → 𝓧) → ℝ≥0∞}
-    (hG : IsEVar G (sampleNull S₁ n)) {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S₁)
-    (hf : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] f) {A : Set (ℕ → 𝓧)}
-    (hA : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] A) :
-    ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
-      ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-  have hind : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] (A.indicator f) :=
-    hf.indicator hA
-  have hAm : MeasurableSet A := Filtration.le _ _ _ hA
-  calc ∫⁻ ω in A, f ω * G (initSeg n ((shift 𝓧)^[t] ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-  _ = ∫⁻ ω, A.indicator f ω * G (initSeg n ((shift 𝓧)^[t] ω))
-      ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-    rw [← lintegral_indicator hAm]
-    congr 1
-    funext ω
-    by_cases hω : ω ∈ A <;> simp [hω]
-  _ = (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
-      ∫⁻ ω, G (initSeg n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
-    lintegral_mul_comp_shift_iterate P (hind.mono (Filtration.le _ _) le_rfl)
-      hind.dependsOn_of_piLT (hG.measurable.comp (measurable_initSeg n))
-  _ ≤ (∫⁻ ω, A.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * 1 := by
-    gcongr
-    rw [(measurePreserving_initSeg P n).lintegral_comp hG.measurable]
-    exact hG.lintegral_le_one (pi_mem_sampleNull hP)
-  _ = ∫⁻ ω in A, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-    rw [mul_one, lintegral_indicator hAm]
+/-- **Bets on consecutive blocks.** Let `g j` be an e-variable for the i.i.d. null that is a
+function of the first `ℓ j` observations, and read it on the block of `ℓ j` observations after the
+first `t j`, with `t j + ℓ j ≤ t (j + 1)`. The products over `j < k` of these bets form a test
+supermartingale for the i.i.d. null and the filtration of the observations sampled at the times
+`t k`. -/
+theorem isTestSupermartingale_prod_comp_shift_iterate {t ℓ : ℕ → ℕ}
+    (hℓ : ∀ j, t j + ℓ j ≤ t (j + 1)) {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hg : ∀ j, IsEVar (g j) (iidNull S₁)) (hgℓ : ∀ j, DependsOn (g j) (Set.Iio (ℓ j))) :
+    IsTestSupermartingale (fun k ω ↦ ∏ j ∈ Finset.range k, g j ((shift 𝓧)^[t j] ω))
+      ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp
+        (monotone_nat_of_le_succ fun j ↦ (Nat.le_add_right _ _).trans (hℓ j)))
+      (iidNull S₁) := by
+  refine isTestSupermartingale_prod (measure_univ_le_one_of_mem_iidNull S₁) (fun j ↦ ?_)
+    fun j ↦ ?_
+  · -- the block `j` ends by the time `t (j + 1)`
+    rw [Filtration.measurable_comp_iff]
+    exact Filtration.measurable_piLT_of_dependsOn
+      ((hg j).measurable.comp (measurable_shift_iterate (t j)))
+      ((dependsOn_comp_shift_iterate (hgℓ j) (t j)).mono (Set.Iio_subset_Iio (hℓ j)))
+  · rw [Filtration.comp_apply]
+    exact (hg j).isCondEVar_comp_shift_iterate (t j)
 
 /-- **Parsing into blocks.** For an e-variable `V` of `m` observations for the null
 `sampleNull S₁ m` of `m`-samples, its product `seqBlockProd m V k` over the first `k` consecutive

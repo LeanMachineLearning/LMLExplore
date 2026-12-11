@@ -30,6 +30,10 @@ three [EVR26, Notes 10 and 18].
 * `ProbabilityTheory.measure_eBH_nonempty_le_of_key`: the potential argument, which bounds the
   probability that e-BH on the running maxima rejects by the initial value of a potential built
   from affine forms satisfying the key inequality.
+* `ProbabilityTheory.measure_eBH_iSup_nonempty_le_of_card_eq`: a bound on the probability that
+  e-BH on the running maxima rejects, valid for every family of test supermartingales for `{P}`
+  indexed by one finite type, holds for the families indexed by any finite type of the same
+  cardinality, for nulls true under `P`.
 * `ProbabilityTheory.measure_eBH_iSup_nonempty_le_of_card_eq_two`: for two hypotheses, e-BH on
   the running maxima rejects with probability at most `4 * α / 3` [EVR26, Note 10, Theorem].
 
@@ -49,6 +53,9 @@ each affine form of a state dominates, at every point, the potential of the stat
 moving to that point. The potential is at least `1` in the winning states, which bounds the
 probability that the flags ever win by the initial expectation of the potential. No optional
 stopping is needed. The key inequality is checked at real points, cell by cell, by `linarith`.
+The potentials are written for hypotheses indexed by `Fin 2` and `Fin 3`; the bounds pass to
+every finite type of that cardinality by
+`ProbabilityTheory.measure_eBH_iSup_nonempty_le_of_card_eq`.
 
 The potential argument uses the rejection event only through `ProbabilityTheory.eBH_nonempty_iff`:
 some nonempty set `R` is self-consistent, `K ≤ α * #R * E i` for every `i ∈ R` with
@@ -417,6 +424,24 @@ end Two
 
 /-! ### The bounds -/
 
+/-- **Relabelling the hypotheses.** Let `κ` and `ι` be finite types of the same cardinality.
+If, for every family of test supermartingales for `{P}` indexed by `κ`, e-BH at level `α` on the
+running maxima makes a rejection with probability at most `c`, then so does e-BH at level `α` on
+the running maxima of test supermartingales `M i`, `i : ι`, for nulls `H i` that are all true
+under `P`. -/
+theorem measure_eBH_iSup_nonempty_le_of_card_eq {κ ι : Type*} [Fintype κ] [Fintype ι]
+    {α c : ℝ≥0∞} (hc : ∀ M : κ → ℕ → Ω → ℝ≥0∞, (∀ k, IsTestSupermartingale (M k) ℱ {P}) →
+      P {ω | (eBH (fun k ↦ ⨆ n, M k n ω) α).Nonempty} ≤ c)
+    (hκι : Fintype.card κ = Fintype.card ι) {H : ι → Set (Measure Ω)} {M : ι → ℕ → Ω → ℝ≥0∞}
+    (hM : ∀ i, IsTestSupermartingale (M i) ℱ (H i)) (hP : ∀ i, P ∈ H i) :
+    P {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} ≤ c := by
+  -- relabel the hypotheses by `σ`; the relabelled e-values `fun k ↦ ⨆ n, M (σ k) n ω` are
+  -- `(fun i ↦ ⨆ n, M i n ω) ∘ σ`
+  let σ : κ ≃ ι := Fintype.equivOfCardEq hκι
+  convert hc (fun k ↦ M (σ k)) (fun _ ↦ (hM _).anti_set (Set.singleton_subset_iff.2 (hP _)))
+    using 4
+  exact (eBH_comp_equiv_nonempty σ).symm
+
 /-- **E-BH on the running maxima of two test supermartingales.** Let `M i` be test
 supermartingales for one filtration and nulls `H i`, for two hypotheses, both true under `P`.
 E-BH at level `α` applied to the running maxima `⨆ n, M i n` makes a rejection with probability
@@ -425,14 +450,8 @@ measure. -/
 theorem measure_eBH_iSup_nonempty_le_of_card_eq_two {ι : Type*} [Fintype ι]
     (hι : Fintype.card ι = 2) {H : ι → Set (Measure Ω)} {M : ι → ℕ → Ω → ℝ≥0∞}
     (hM : ∀ i, IsTestSupermartingale (M i) ℱ (H i)) (hP : ∀ i, P ∈ H i) (α : ℝ≥0∞) :
-    P {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} ≤ 4 * α / 3 := by
-  -- relabel the hypotheses by `Fin 2`
-  let σ := (Fintype.equivFinOfCardEq hι).symm
-  have h := measure_eBH_iSup_nonempty_le_fin_two (M := fun k ↦ M (σ k))
-    (fun _ ↦ (hM _).anti_set (Set.singleton_subset_iff.2 (hP _))) α
-  have hset : {ω | (eBH (fun k ↦ ⨆ n, M (σ k) n ω) α).Nonempty} =
-      {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} :=
-    Set.ext fun ω ↦ eBH_comp_equiv_nonempty (e := fun i ↦ ⨆ n, M i n ω) σ
-  rwa [hset] at h
+    P {ω | (eBH (fun i ↦ ⨆ n, M i n ω) α).Nonempty} ≤ 4 * α / 3 :=
+  measure_eBH_iSup_nonempty_le_of_card_eq (fun _ hM ↦ measure_eBH_iSup_nonempty_le_fin_two hM α)
+    ((Fintype.card_fin 2).trans hι.symm) hM hP
 
 end ProbabilityTheory

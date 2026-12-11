@@ -10,6 +10,7 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.Null.Basic
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.EValues.BipolarRate.SingleLetter
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.EProcess.ProductNumeraire
 import LMLExplore.Probability.Independence.Wald
@@ -138,10 +139,10 @@ theorem toENNReal_log_inv_div_maxEPower_le_lintegral (Q₁ : Measure 𝓧) [IsPr
     (hτ : IsLevelStoppingTime τ Filtration.piLT (iidNull S₁) α) :
     (ENNReal.log α⁻¹).toENNReal / (maxEPower Q₁ S₁).toENNReal ≤
       ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) := by
-  -- `D ≤ d ≤ D`
-  have hd : bipolarRate Q₁ S₁ = maxEPower Q₁ S₁ :=
-    le_antisymm h (maxLogGrowth_one Q₁ S₁ ▸ maxLogGrowth_one_le_bipolarRate Q₁ S₁)
-  exact hd ▸ toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁ hτ
+  -- `D` is the growth of one observation, so `d ≤ D` gives `d = D`
+  rw [← maxLogGrowth_one] at h ⊢
+  rw [← bipolarRate_eq_maxLogGrowth_one_of_le h]
+  exact toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁ hτ
 
 /-! ### The sequential tests of the independent null -/
 

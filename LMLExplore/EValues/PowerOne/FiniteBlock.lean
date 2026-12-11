@@ -195,26 +195,13 @@ private lemma exists_integral_log_one_add_div_pos (Q : Measure 𝓧) [IsProbabil
     (hpos : 0 < ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)) :
     ∃ k : ℕ, 0 < ∫ x, Real.log (1 + h x / (2 * C * (k + 1)))
       ∂Measure.pi (fun _ : Fin n ↦ Q) := by
-  set μ := ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)
-  obtain ⟨k, hk⟩ := exists_nat_gt (C / μ)
-  refine ⟨k, ?_⟩
-  set c := 2 * C * ((k : ℝ) + 1)
+  obtain ⟨k, hk⟩ := exists_nat_gt (C / ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q))
   obtain ⟨hc, hCc⟩ := pos_and_two_mul_le_two_mul_mul_add_one hC k
-  refine lt_of_lt_of_le ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh.aemeasurable
-    hCc (ae_of_all _ hhC))
-  -- `μ / c - C ^ 2 / c ^ 2 = (μ - C / (2 (k + 1))) / c > 0`
-  have hCk : C / ((k : ℝ) + 1) < μ := by
-    rw [div_lt_iff₀ (by positivity)]
-    rw [div_lt_iff₀ hpos] at hk
-    nlinarith
-  have heq : μ / c - (C / c) ^ 2 = (μ - C / (2 * ((k : ℝ) + 1))) / c := by
-    simp only [c]
-    field_simp
-  rw [heq]
-  refine div_pos ?_ hc
-  have : C / (2 * ((k : ℝ) + 1)) ≤ C / ((k : ℝ) + 1) :=
-    div_le_div_of_nonneg_left hC.le (by positivity) (by linarith)
-  linarith
+  refine ⟨k, (div_pos hpos (by positivity)).trans_le
+    (integral_div_two_mul_le_integral_log_one_add_div hh.aemeasurable hCc (ae_of_all _ hhC) ?_)⟩
+  -- `2 C ^ 2 ≤ 2 C (k + 1) 𝔼 h`, as `C < k 𝔼 h`
+  rw [div_lt_iff₀ hpos] at hk
+  nlinarith
 
 end Score
 
@@ -371,29 +358,21 @@ theorem adapted_sqBlockProd (hG : ∀ n, Measurable (G n)) :
 
 /-- **The product of the bets on the blocks `[j ^ 2, (j + 1) ^ 2)` is a test supermartingale**
 [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)]. If each `G n` is an e-variable for the `n`-sample
-null of a null `S₁` of probability measures, the product of the bets `G (2 j + 1)` on the blocks
-`[j ^ 2, (j + 1) ^ 2)`, `j < Nat.sqrt k`, is a test supermartingale for the i.i.d. null and the
-filtration of the observations sampled at the clock `Nat.sqrt k ^ 2`. -/
-theorem isTestSupermartingale_sqBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (hG : ∀ n, IsEVar (G n) (sampleNull S₁ n)) :
+null of a null `S₁`, the product of the bets `G (2 j + 1)` on the blocks `[j ^ 2, (j + 1) ^ 2)`,
+`j < Nat.sqrt k`, is a test supermartingale for the i.i.d. null and the filtration of the
+observations sampled at the clock `Nat.sqrt k ^ 2`. -/
+theorem isTestSupermartingale_sqBlockProd (hG : ∀ n, IsEVar (G n) (sampleNull S₁ n)) :
     IsTestSupermartingale (sqBlockProd G)
       ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp (Nat.sqrt_monotone.pow_const 2))
-      (iidNull S₁) where
-  adapted := adapted_sqBlockProd fun n ↦ (hG n).measurable
-  setLIntegral_succ_le := forall_mem_iidNull.2 fun P hP k s hs ↦ by
-    have := hS₁ P hP
-    simp_rw [sqBlockProd_succ k]
-    split_ifs with hk
-    swap
-    · simp
-    -- the new block `Nat.sqrt k` starts after the first `Nat.sqrt k ^ 2` observations, which
-    -- determine `s` and the product so far, so it is independent of them
-    exact (hG _).setLIntegral_mul_comp_shift_iterate_le hP
-      ((Filtration.measurable_comp_iff _ _ k).1 (adapted_sqBlockProd (fun n ↦ (hG n).measurable) k))
-      ((Filtration.measurableSet_comp_iff _ _ k).1 hs)
-  lintegral_zero_le := forall_mem_iidNull.2 fun P hP ↦ by
-    have := hS₁ P hP
-    simp
+      (iidNull S₁) := by
+  -- the products of the bets over the first `j` blocks, sampled at the times `j = Nat.sqrt k`
+  have h := (isTestSupermartingale_prod_comp_shift_iterate (t := (· ^ 2)) (ℓ := (2 * · + 1))
+    (fun j ↦ (by ring : j ^ 2 + (2 * j + 1) = (j + 1) ^ 2).le)
+    (fun j ↦ (hG (2 * j + 1)).comp_initSeg)
+    fun j ↦ dependsOn_comp_initSeg (G (2 * j + 1))).comp Nat.sqrt_monotone
+  -- the sampled clock `(· ^ 2) ∘ Nat.sqrt` is `fun k ↦ Nat.sqrt k ^ 2`
+  rw [Filtration.comp_comp] at h
+  simpa only [← sqBlockProd_def G] using h
 
 /-- **The product of the bets tends to `∞`** [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)]. Let
 `G n` be nonzero measurable bets of `n` observations such that, under the i.i.d. law of `Q`, the
@@ -445,7 +424,7 @@ theorem exists_isTestSupermartingale_tendsto_top_of_scores
           ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun k ↦ M k ω) atTop (𝓝 ∞) := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hgpos⟩ := exists_bets_of_scores hS₁ hh hb hnull
   refine ⟨sqBlockProd (familyBet len g),
-    isTestSupermartingale_sqBlockProd hS₁ (isEVar_familyBet hS₁ hge), sqBlockProd_zero _,
+    isTestSupermartingale_sqBlockProd (isEVar_familyBet hS₁ hge), sqBlockProd_zero _,
     fun Q _ ⟨m, hm⟩ ↦ ?_⟩
   obtain ⟨i, hipos⟩ := hgpos Q m hm
   exact ae_tendsto_sqBlockProd_top Q (measurable_familyBet fun i ↦ (hge i).measurable)
@@ -557,12 +536,8 @@ private lemma exists_scores_of_tests (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasu
         ∃ m, 0 < ∫ x, h m x ∂Measure.pi (fun _ : Fin (n m) ↦ Q) := by
   have hsub (m : ℕ) (R : Measure 𝓧) [IsProbabilityMeasure R] :
       ∫ x, (φ m x - q m) ∂Measure.pi (fun _ : Fin (n m) ↦ R) =
-        ∫ x, φ m x ∂Measure.pi (fun _ : Fin (n m) ↦ R) - q m := by
-    have hint : Integrable (φ m) (Measure.pi fun _ : Fin (n m) ↦ R) :=
-      Integrable.of_bound (hφ m).aestronglyMeasurable 1 (ae_of_all _ fun x ↦ by
-        rw [Real.norm_eq_abs, abs_of_nonneg (hφ01 m x).1]
-        exact (hφ01 m x).2)
-    rw [integral_sub hint (integrable_const _), integral_const, probReal_univ, one_smul]
+        ∫ x, φ m x ∂Measure.pi (fun _ : Fin (n m) ↦ R) - q m :=
+    integral_sub_const (.of_mem_Icc 0 1 (hφ m).aemeasurable (ae_of_all _ (hφ01 m))) (q m)
   refine ⟨fun m x ↦ φ m x - q m, fun m ↦ (hφ m).sub_const _, fun m ↦ ⟨1 + |q m|, fun x ↦ ?_⟩,
     fun m P hP ↦ ?_, fun Q _ hQm ↦ ?_⟩
   · refine (abs_sub _ _).trans ?_
@@ -578,8 +553,7 @@ private lemma exists_scores_of_tests (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasu
 supermartingale for the i.i.d. null and the filtration sampled along a monotone clock `t` gives,
 for every `α ≠ 0`, a level-`α` sequential test with power one against the alternatives under
 whose i.i.d. laws it tends to `∞`. -/
-private lemma exists_isLevelStoppingTime_of_isTestSupermartingale
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {t : ℕ → ℕ} (ht : Monotone t)
+private lemma exists_isLevelStoppingTime_of_isTestSupermartingale {t : ℕ → ℕ} (ht : Monotone t)
     {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hM : IsTestSupermartingale M ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp ht) (iidNull S₁))
     (hMQ : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
@@ -588,7 +562,7 @@ private lemma exists_isLevelStoppingTime_of_isTestSupermartingale
     ∃ τ, IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
-  have hE := hM.isEProcess (forall_mem_iidNull.2 fun P hP ↦ by have := hS₁ P hP; infer_instance)
+  have hE := hM.isEProcess
   obtain ⟨κ, hκ, hκQ⟩ := hE.exists_isLevelStoppingTime_ae_lt_top hα
   refine ⟨fun ω ↦ (κ ω).map t, hκ.map ht, fun Q _ hQ ↦ ?_⟩
   filter_upwards [hκQ _ ((hMQ Q hQ).mono fun ω hω ↦
@@ -706,7 +680,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_tfae (hS₁ : ∀ P ∈ S₁, IsPro
     exact ⟨_, _, M, Nat.sqrt_le', LMLExplore.tendsto_sqrt_sq_div_atTop, hM, hM0,
       fun Q _ hQm ↦ hMQ Q (hQ Q hQm)⟩
   tfae_have 9 → 2 := fun ⟨t, ht, M, _, _, hM, _, hMQ⟩ α hα ↦
-    exists_isLevelStoppingTime_of_isTestSupermartingale hS₁ ht hM hMQ hα
+    exists_isLevelStoppingTime_of_isTestSupermartingale ht hM hMQ hα
   tfae_finish
 
 /-- **Power one from countably many scores** [Ram26, Theorem 3.1, (vi) ⇒ (ii)]. Let `h i` be

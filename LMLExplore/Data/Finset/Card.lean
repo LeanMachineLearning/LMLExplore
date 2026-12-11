@@ -18,17 +18,24 @@ for best arm identification. Ties are broken arbitrarily, so the set is not uniq
 Comparing a set with such a set of largest values is done by exchanges: `induction_on_exchange`
 proves a property of every set `A` of the size of a set `T` by exchanging, one at a time, a member
 of `A \ T` for a member of `T \ A`.
+
+A function `g` of finite sets is exchange-monotone for the values `x` (`ExchangeMonotone g x`) when
+exchanging a member of a set for an element with a larger value does not decrease `g`, as for
+symmetric functions nondecreasing in the values, such as sums and means of the values. Among the
+sets of a given size, a set of smallest values then minimizes `g`
+(`ExchangeMonotone.le_of_card_eq`).
 -/
 
 public section
 
 namespace Finset
 
-variable {ι β : Type*} [DecidableEq ι] [LinearOrder β]
+variable {ι β γ : Type*} [DecidableEq ι]
 
 /-- For every `j ≤ #s`, the finite set `s` has a subset `t` of size `j` on which `f` is at least
 its values on `s \ t`. -/
-theorem exists_subset_card_eq_forall_le (f : ι → β) {s : Finset ι} {j : ℕ} (hj : j ≤ #s) :
+theorem exists_subset_card_eq_forall_le [LinearOrder β] (f : ι → β) {s : Finset ι} {j : ℕ}
+    (hj : j ≤ #s) :
     ∃ t ⊆ s, #t = j ∧ ∀ b ∈ t, ∀ c ∈ s \ t, f c ≤ f b := by
   induction j with
   | zero => exact ⟨∅, empty_subset _, card_empty, by simp⟩
@@ -70,5 +77,36 @@ theorem induction_on_exchange {T : Finset ι} {p : Finset ι → Prop} (base : p
     refine step A i j hA hi.1 hi.2 hj.1 hj.2 (ih _ ?_ ?_)
     · rw [card_insert_of_notMem fun h ↦ hj.2 (mem_of_mem_erase h), card_erase_add_one hi.1, hA]
     · rw [hset, card_erase_of_mem (mem_sdiff.2 hi), hn, Nat.add_sub_cancel]
+
+section ExchangeMonotone
+
+variable [LE β] {x : ι → β}
+
+/-- A function `g` of finite sets is **exchange-monotone** for the values `x` when exchanging a
+member of a set for an element with a larger value does not decrease `g`:
+`g (insert i S) ≤ g (insert j S)` whenever `i ∉ S`, `j ∉ S` and `x i ≤ x j`. -/
+def ExchangeMonotone [LE γ] (g : Finset ι → γ) (x : ι → β) : Prop :=
+  ∀ ⦃S : Finset ι⦄ ⦃i j : ι⦄, i ∉ S → j ∉ S → x i ≤ x j → g (insert i S) ≤ g (insert j S)
+
+theorem exchangeMonotone_iff [LE γ] {g : Finset ι → γ} : ExchangeMonotone g x ↔
+    ∀ ⦃S : Finset ι⦄ ⦃i j : ι⦄, i ∉ S → j ∉ S → x i ≤ x j → g (insert i S) ≤ g (insert j S) :=
+  Iff.rfl
+
+/-- **A set of smallest values minimizes an exchange-monotone function** among the sets of its
+size: if `#T = #A` and the values `x` on `T \ A` are at most those on `A \ T`, then
+`g T ≤ g A`. -/
+theorem ExchangeMonotone.le_of_card_eq [Preorder γ] {g : Finset ι → γ}
+    (hg : ExchangeMonotone g x) {T A : Finset ι} (hT : #T = #A)
+    (hTx : ∀ i ∈ T \ A, ∀ j ∈ A \ T, x i ≤ x j) : g T ≤ g A := by
+  -- Exchange, one at a time, a member of `A \ T` for a member of `T \ A` with a smaller value;
+  -- the comparison of the values holds for the new set, whose differences with `T` are smaller.
+  refine induction_on_exchange (p := fun A ↦ (∀ i ∈ T \ A, ∀ j ∈ A \ T, x i ≤ x j) → g T ≤ g A)
+    (fun _ ↦ le_rfl) (fun A i j _ hi hiT hjT hjA ih hTx ↦ ?_) A hT.symm hTx
+  calc g T ≤ g (insert j (A.erase i)) := ih fun a ha b hb ↦ hTx a (by grind) b (by grind)
+    _ ≤ g (insert i (A.erase i)) := hg (fun h ↦ hjA (mem_of_mem_erase h)) (notMem_erase i A)
+        (hTx j (mem_sdiff.2 ⟨hjT, hjA⟩) i (mem_sdiff.2 ⟨hi, hiT⟩))
+    _ = g A := by rw [insert_erase hi]
+
+end ExchangeMonotone
 
 end Finset

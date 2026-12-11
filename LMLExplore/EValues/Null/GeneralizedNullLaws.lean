@@ -6,7 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
+public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.EValues.PartitionDivergence
+public import LMLExplore.EValues.Null.BlockHull
 public import LMLExplore.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.Analysis.Subadditive
@@ -23,7 +25,9 @@ independent observations of law `P` (`ProbabilityTheory.blockLaws`). The **gener
 of `S₁` are the closure of the families of the members of `S₁` for the convergence on every set of
 every block, that is, for the product topology on the families of set functions
 `(k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞` [EVR26, Note 43, Section 3]. The closure is compact, as a
-closed set of a product of copies of `[0, ∞]`.
+closed set of a product of copies of `[0, ∞]`. Each block `ν k` of a generalized null law is in the
+block hull `ProbabilityTheory.blockHull S₁ (k + 1)`, the closure of the convex hull of the laws
+`P ^ (k + 1)`, `P ∈ S₁`, so that the properties of the members of the block hull hold for it.
 
 For a null of probability measures:
 
@@ -35,10 +39,14 @@ For a null of probability measures:
   concatenations of a point of `A` (of `a` observations) and of a point of `B` (of `b`
   observations) the product of the masses of `A` and `B`. With `B` the whole space, the family is
   consistent: the first `k + 1` observations of the block of `k + 2` have the law of the block of
-  `k + 1`;
+  `k + 1`. On the points, the block of `k + 1` observations gives to a point the product of the
+  masses that the block of one observation gives to its terms;
 * the countably additive part of each block (`MeasureTheory.countablyAdditivePart`, from the
   Yosida–Hewitt decomposition) is in the effective null of the sample null, and so is every
-  measure below the block on the measurable sets;
+  measure below the block on the measurable sets. With measurable singletons, it agrees with the
+  block on the points: the countably additive part of the block of one observation is in the
+  pointwise closure of the null, and on a countable space the countably additive part of each
+  block is the power of that of the block of one observation;
 * for a probability measure `Q₁`, the divergence `H(Q₁ ^ (k + 1) | ν k)` over finite measurable
   partitions (`ProbabilityTheory.partitionDivergence`) is superadditive in the number of
   observations, so that `H(Q₁ ^ (k + 1) | ν k) / (k + 1)` tends to its supremum.
@@ -56,6 +64,8 @@ For a null of probability measures:
 * `ProbabilityTheory.generalizedNullLaws_subset_of_isClosed`: a closed set that contains the laws
   of the blocks of every member of `S₁` contains every generalized null law.
 * `ProbabilityTheory.isCompact_generalizedNullLaws`: the generalized null laws form a compact set.
+* `ProbabilityTheory.mem_blockHull_of_mem_generalizedNullLaws`: each block of a generalized null
+  law is in the block hull.
 * `ProbabilityTheory.apply_univ_of_mem_generalizedNullLaws`,
   `ProbabilityTheory.apply_le_one_of_mem_generalizedNullLaws`,
   `ProbabilityTheory.apply_ne_top_of_mem_generalizedNullLaws`: for a null of probability measures,
@@ -67,10 +77,19 @@ For a null of probability measures:
   measures of mass at most one, the generalized null laws are products on rectangles.
 * `ProbabilityTheory.apply_preimage_init_of_mem_generalizedNullLaws`: the generalized null laws of a
   null of probability measures are consistent.
+* `ProbabilityTheory.apply_singleton_of_mem_generalizedNullLaws`: for a null of measures of mass at
+  most one, the generalized null laws are products on points.
 * `ProbabilityTheory.mem_effectiveSet_sampleNull_of_le_of_mem_generalizedNullLaws`,
   `ProbabilityTheory.countablyAdditivePart_mem_effectiveSet_sampleNull`: a measure below a block,
   in particular the countably additive part of the block, is in the effective null of the sample
   null.
+* `ProbabilityTheory.map_countablyAdditivePart_mem_pointwiseClosure`: on a space with measurable
+  singletons, for a null of σ-finite measures, the countably additive part of the block of one
+  observation, read on `𝓧`, is in the pointwise closure of the null.
+* `ProbabilityTheory.countablyAdditivePart_eq_pi_of_mem_generalizedNullLaws`: on a countable space
+  with measurable singletons, for a null of measures of mass at most one, the countably additive
+  part of the block of `k + 1` observations is the `(k + 1)`-th power of that of the block of one
+  observation, read on `𝓧`.
 * `partitionDivergence_eq_klIntegral_countablyAdditivePart_of_mem_generalizedNullLaws` (in
   `ProbabilityTheory`): for a null of measures of mass at most one, the divergence to a block is
   `klIntegral` to its countably additive part.
@@ -90,13 +109,17 @@ so that a block is never empty; the block of `j + 1 + (k + 1)` observations is t
 with the product topology of `ℝ≥0∞`-valued functions: only their
 values on measurable sets enter the contents and the divergences.
 
-A condition on finitely many values of a family that defines a closed set, and that holds for the
+The additivity and the masses of the blocks are those of the members of the block hull. A
+condition on finitely many values of a family that defines a closed set, and that holds for the
 laws of the blocks of every member of `S₁`, holds for every generalized null law. This gives the
-additivity, the masses, the symmetry and the cell masses. For the product on rectangles, the
+symmetry and the cell masses. For the product on rectangles, the
 condition `ν (j + 1 + k) (A × B) = min (ν j A) 1 * min (ν k B) 1` is closed, the product being
 continuous where the factors are finite. A measure below a block is below the limits of the laws
 of the blocks of members of the null, and the effective null is closed under such limits
-(`ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`). For the superadditivity, the product
+(`ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`). The countably additive part of a
+block agrees with it on the points (`MeasureTheory.countablyAdditivePart_apply_singleton`), and on
+a countable space a measure is determined by the masses of its points, so that the products on
+points give the powers. For the superadditivity, the product
 of two finite partitions of the first `j + 1` and of the last `k + 1` observations of a block is a
 finite partition of the block (`ProbabilityTheory.finPartitionProd`), on which the cell masses of
 `ν` are the product of the cell masses on the two partitions, and the relative entropy of products
@@ -192,24 +215,17 @@ theorem generalizedNullLaws_empty : generalizedNullLaws (∅ : Set (Measure 𝓧
 theorem generalizedNullLaws_nonempty_iff : (generalizedNullLaws S₁).Nonempty ↔ S₁.Nonempty := by
   simp [generalizedNullLaws_def]
 
+/-- **Each block of a generalized null law is in the block hull**: the block `ν k` of a generalized
+null law of `S₁` is in the closure of the convex hull of the laws `P ^ (k + 1)`, `P ∈ S₁`. -/
+theorem mem_blockHull_of_mem_generalizedNullLaws (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) :
+    ν k ∈ blockHull S₁ (k + 1) := by
+  refine (isClosed_blockHull S₁ (k + 1)).closure_subset
+    (map_mem_closure (continuous_apply k) hν ?_)
+  rintro _ ⟨P, hP, rfl⟩
+  -- the block of index `k` of `blockLaws P` is the set function of `P ^ (k + 1)` by definition
+  exact coe_pi_mem_blockHull hP (k + 1)
+
 /-! ### Additivity and mass -/
-
-/-- A generalized null law vanishes on the empty set of each block. -/
-theorem apply_empty_of_mem_generalizedNullLaws (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) :
-    ν k ∅ = 0 :=
-  generalizedNullLaws_subset_of_isClosed (C := {φ | φ k ∅ = 0})
-    (isClosed_eq (by fun_prop) continuous_const)
-    (fun _ _ ↦ by rw [mem_ofPred_eq, blockLaws_apply, measure_empty]) hν
-
-/-- A generalized null law is additive on the measurable sets of each block:
-`ν k (s ∪ t) = ν k s + ν k t` for disjoint `s` and `t`, with `t` measurable. -/
-theorem apply_union_of_mem_generalizedNullLaws (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ)
-    {s t : Set (Fin (k + 1) → 𝓧)} (ht : MeasurableSet t) (hst : Disjoint s t) :
-    ν k (s ∪ t) = ν k s + ν k t :=
-  generalizedNullLaws_subset_of_isClosed (C := {φ | φ k (s ∪ t) = φ k s + φ k t})
-    (isClosed_eq (by fun_prop) (by fun_prop)) (fun _ _ ↦ by
-      simp only [mem_ofPred_eq, blockLaws_apply]
-      exact measure_union hst ht) hν
 
 /-- The block of `k + 1` observations of a generalized null law `ν`, as an additive content on the
 measurable sets of `Fin (k + 1) → 𝓧` (a finitely additive measure): the set function `ν k`. For
@@ -217,8 +233,9 @@ a null of probability measures, it has mass one
 (`ProbabilityTheory.apply_univ_of_mem_generalizedNullLaws`). -/
 noncomputable def blockContent (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) :
     AddContent ℝ≥0∞ {s : Set (Fin (k + 1) → 𝓧) | MeasurableSet s} :=
-  isSetRing_measurableSet.addContent_of_union (ν k) (apply_empty_of_mem_generalizedNullLaws hν k)
-    fun _ ht hst ↦ apply_union_of_mem_generalizedNullLaws hν k ht hst
+  have hνk := mem_blockHull_of_mem_generalizedNullLaws hν k
+  isSetRing_measurableSet.addContent_of_union (ν k) (apply_empty_of_mem_blockHull hνk)
+    fun _ ht hst ↦ apply_union_of_mem_blockHull hνk ht hst
 
 /-- The additive content of a block of a generalized null law is the block itself. -/
 @[simp]
@@ -229,28 +246,18 @@ theorem coe_blockContent (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) :
 /-- The values of a generalized null law of a null of measures of mass at most one are at most
 one. -/
 theorem apply_le_one_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
-    (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) (A : Set (Fin (k + 1) → 𝓧)) : ν k A ≤ 1 := by
-  refine generalizedNullLaws_subset_of_isClosed (C := {φ | φ k A ≤ 1})
-    (isClosed_le (by fun_prop) continuous_const) (fun P hP ↦ ?_) hν
-  have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
-  rw [mem_ofPred_eq, blockLaws_apply]
-  calc Measure.pi (fun _ : Fin (k + 1) ↦ P) A ≤ Measure.pi (fun _ : Fin (k + 1) ↦ P) univ :=
-        measure_mono (subset_univ A)
-    _ = P univ ^ (k + 1) := by simp [Measure.pi_univ]
-    _ ≤ 1 := pow_le_one₀ (by positivity) (hS₁ P hP)
+    (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) (A : Set (Fin (k + 1) → 𝓧)) : ν k A ≤ 1 :=
+  apply_le_one_of_mem_blockHull hS₁ (mem_blockHull_of_mem_generalizedNullLaws hν k) A
 
 /-- The values of a generalized null law of a null of measures of mass at most one are finite. -/
 theorem apply_ne_top_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) (A : Set (Fin (k + 1) → 𝓧)) : ν k A ≠ ∞ :=
-  ((apply_le_one_of_mem_generalizedNullLaws hS₁ hν k A).trans_lt ENNReal.one_lt_top).ne
+  apply_ne_top_of_mem_blockHull hS₁ (mem_blockHull_of_mem_generalizedNullLaws hν k) A
 
 /-- **The blocks of a generalized null law of a null of probability measures have mass one.** -/
 theorem apply_univ_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) : ν k univ = 1 :=
-  generalizedNullLaws_subset_of_isClosed (C := {φ | φ k univ = 1})
-    (isClosed_eq (by fun_prop) continuous_const) (fun P hP ↦ by
-      have := hS₁ P hP
-      rw [mem_ofPred_eq, blockLaws_apply, measure_univ]) hν
+  apply_univ_of_mem_blockHull hS₁ (mem_blockHull_of_mem_generalizedNullLaws hν k)
 
 /-! ### Symmetry, products and consistency -/
 
@@ -320,6 +327,29 @@ theorem apply_preimage_init_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, 
   -- the block of index `k + 1 + 0` is the block of index `k + 1` by definition of the addition
   rw [← h, hset]
 
+/-- **The generalized null laws of a null of measures of mass at most one are products on points**:
+the block of `k + 1` observations gives to a point `x` the product of the masses that the block of
+one observation gives to the points `x i`. -/
+theorem apply_singleton_of_mem_generalizedNullLaws (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+    (hν : ν ∈ generalizedNullLaws S₁) (k : ℕ) (x : Fin (k + 1) → 𝓧) :
+    ν k {x} = ∏ i, ν 0 {fun _ ↦ x i} := by
+  induction k with
+  | zero =>
+    rw [Fin.prod_univ_one]
+    congr
+    exact funext fun i ↦ by rw [Fin.fin_one_eq_zero i]
+  | succ k ih =>
+    -- `x` is the concatenation of its first `k + 1` terms and of its last term
+    have h := apply_piFinAppend_image_prod_of_mem_generalizedNullLaws hS₁ hν k 0 {Fin.init x}
+      {fun _ ↦ x (Fin.last (k + 1))}
+    have hx : MeasurableEquiv.piFinAppend 𝓧 (k + 1) (0 + 1) ''
+        ({Fin.init x} ×ˢ {fun _ ↦ x (Fin.last (k + 1))}) = {x} := by
+      simp [Fin.append_right_eq_snoc]
+    rw [hx, ih] at h
+    -- the block of index `k + 1 + 0` is the block of index `k + 1` by definition of the addition
+    rw [h, Fin.prod_univ_castSucc fun i ↦ ν 0 {fun _ ↦ x i}]
+    simp only [Fin.init_def]
+
 /-! ### The countably additive parts of the blocks -/
 
 /-- The countably additive part of a block of a generalized null law of a null of measures of mass
@@ -331,6 +361,53 @@ theorem isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws
     rw [coe_blockContent]
     exact apply_ne_top_of_mem_generalizedNullLaws hS₁ hν k univ)
   rwa [coe_blockContent] at h
+
+/-- On a space with measurable singletons, the countably additive part of the first block of a
+generalized null law, read on `𝓧`, gives to a point `a` the mass that the block gives to the
+constant tuple `fun _ ↦ a`. -/
+theorem map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws
+    [MeasurableSingletonClass 𝓧] (hν : ν ∈ generalizedNullLaws S₁) (a : 𝓧) :
+    (countablyAdditivePart (ν 0)).map (fun x ↦ x 0) {a} = ν 0 {fun _ ↦ a} := by
+  have hpre : (fun x : Fin (0 + 1) → 𝓧 ↦ x 0) ⁻¹' {a} = {fun _ ↦ a} := by
+    ext x
+    simp [funext_iff, Fin.forall_fin_one]
+  rw [Measure.map_apply (measurable_pi_apply 0) (measurableSet_singleton a), hpre]
+  simpa using countablyAdditivePart_apply_singleton (blockContent hν 0) fun _ ↦ a
+
+/-- **On a countable space, the countably additive parts of the blocks are powers**: on a countable
+space with measurable singletons, for a null of measures of mass at most one, the countably
+additive part of the block `ν k` of a generalized null law is the `(k + 1)`-th power of the
+countably additive part of `ν 0`, read on `𝓧`. -/
+theorem countablyAdditivePart_eq_pi_of_mem_generalizedNullLaws [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hν : ν ∈ generalizedNullLaws S₁)
+    (k : ℕ) :
+    countablyAdditivePart (ν k) =
+      Measure.pi fun _ : Fin (k + 1) ↦ (countablyAdditivePart (ν 0)).map fun x ↦ x 0 := by
+  have := isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws hS₁ hν 0
+  -- both measures give to a point the product of the masses of its terms
+  refine Measure.ext_iff_singleton.2 fun x ↦ ?_
+  have h := countablyAdditivePart_apply_singleton (blockContent hν k) x
+  rw [coe_blockContent] at h
+  rw [h, apply_singleton_of_mem_generalizedNullLaws hS₁ hν, Measure.pi_singleton]
+  simp_rw [map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws hν]
+
+/-- **The countably additive part of the first block of a generalized null law is in the pointwise
+closure of the null**: on a space with measurable singletons, for a null of σ-finite measures, the
+countably additive part of `ν 0` of a generalized null law `ν`, read on `𝓧`, is in the pointwise
+closure of the null. -/
+theorem map_countablyAdditivePart_mem_pointwiseClosure [MeasurableSingletonClass 𝓧]
+    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hν : ν ∈ generalizedNullLaws S₁) :
+    (countablyAdditivePart (ν 0)).map (fun x ↦ x 0) ∈ pointwiseClosure S₁ := by
+  rw [mem_pointwiseClosure_iff]
+  simp_rw [map_countablyAdditivePart_apply_singleton_of_mem_generalizedNullLaws hν]
+  -- the masses of the constant tuples under the block of one observation depend continuously on
+  -- the family, and are the masses of the points for the laws of the blocks of a measure
+  rw [generalizedNullLaws_def] at hν
+  refine map_mem_closure (f := fun φ : (k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞ ↦
+    fun a ↦ φ 0 {fun _ ↦ a}) (by fun_prop) hν ?_
+  rintro _ ⟨P, hP, rfl⟩
+  have := hS₁ P hP
+  exact ⟨P, hP, funext fun a ↦ by simp⟩
 
 /-- **A measure below a block of a generalized null law is in the effective null of the sample
 null**: if `μ s ≤ ν k s` for every measurable `s`, then `μ` is in the effective null of the

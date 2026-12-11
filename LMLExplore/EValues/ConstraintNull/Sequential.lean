@@ -210,11 +210,8 @@ theorem sequentialConstraintNull_subset_sequentialNull [StandardBorelSpace 𝓧]
   intro P hP
   have := isProbabilityMeasure_of_mem_sequentialConstraintNull hP
   refine mem_sequentialNull_iff.2 ⟨this, fun k ↦ ?_⟩
-  -- Mathlib's `condDistrib` of `X k` given the identity of `Ω` into `(Ω, ℱ k)`
-  obtain ⟨κ, _, hκ⟩ : ∃ κ : Kernel[ℱ k] Ω 𝓧, IsMarkovKernel κ ∧
-      HasCondDistrib (m𝓧 := ℱ k) (X k) id κ P :=
-    ⟨_, inferInstance, hasCondDistrib_of_condDistrib_ae_eq (μ := P) (mβ := ℱ k) (X := id)
-      (Y := X k) ⟨id, measurable_id'' (ℱ.le k), .rfl⟩ (hX k).aemeasurable .rfl⟩
+  -- a conditional distribution of `X k` given `ℱ k`, a Markov kernel from `(Ω, ℱ k)`
+  obtain ⟨κ, _, hκ⟩ := exists_isMarkovKernel_hasCondDistrib_id P (ℱ.le k) (hX k).aemeasurable
   refine ⟨κ, hκ, ?_⟩
   -- for each constraint, the conditional law integrates it with a nonpositive mean
   have h : ∀ f ∈ Φ, ∀ᵐ ω ∂P, Integrable f (κ ω) ∧ ∫ x, f x ∂(κ ω) ≤ 0 := by

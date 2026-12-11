@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
 public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 
 /-!
@@ -406,7 +407,7 @@ theorem le_eintegral_log_restartBet [Finite α] (ρ : Measure 𝓤) [IsProbabili
     · simp only [Set.indicator_of_mem hω]
       refine le_trans ?_ le_add_self
       gcongr
-      rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos _).le]
+      rw [ENNReal.ofReal_exp_sum]
       exact Finset.prod_le_prod fun i _ ↦ ENNReal.ofReal_exp_truncLog_le
         (lt_of_lt_of_le (ENNReal.ofReal_pos.2 hδ) (hVδ _)).ne'
     · simp [Set.indicator_of_notMem hω]

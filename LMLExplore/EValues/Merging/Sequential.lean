@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.Merging.Independent
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Order.Filter.Basic
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.Distributions.Bernoulli
@@ -624,7 +623,7 @@ theorem isIEMerging_lintegral_martingaleMerging_readValues {A : Type*}
     (hm : Measurable fun p : A × (Fin K → ℝ≥0∞) ↦
       martingaleMerging (b p.fst) (readValues (π p.fst) p.snd)) :
     IsIEMerging fun e ↦ ∫⁻ a, martingaleMerging (b a) (readValues (π a) e) ∂ρ :=
-  isIEMerging_lintegral hρ hm fun a ↦
+  isIEMerging_lintegral hρ hm <| ae_of_all _ fun a ↦
     (isPreciseIEMerging_martingaleMerging_readValues (hb a) (hb1 a) (hπ a)).toIsIEMerging
 
 /-- **Generalized martingale merging functions with initial capital `1` are precise** merging
@@ -640,7 +639,7 @@ theorem isPreciseIEMerging_lintegral_martingaleMerging_readValues {A : Type*}
     (hm : Measurable fun p : A × (Fin K → ℝ≥0∞) ↦
       martingaleMerging (b p.fst) (readValues (π p.fst) p.snd)) :
     IsPreciseIEMerging fun e ↦ ∫⁻ a, martingaleMerging (b a) (readValues (π a) e) ∂ρ :=
-  isPreciseIEMerging_lintegral hm fun a ↦
+  isPreciseIEMerging_lintegral hm <| ae_of_all _ fun a ↦
     isPreciseIEMerging_martingaleMerging_readValues (hb a) (hb1 a) (hπ a)
 
 end Generalized
@@ -689,9 +688,7 @@ it there. -/
 theorem IsAdmissibleSEMerging.eq_of_le (hF : IsAdmissibleSEMerging F) (hG : IsSEMerging G)
     (hFG : ∀ e : Fin K → ℝ≥0, F (fun i ↦ e i) ≤ G (fun i ↦ e i)) (e : Fin K → ℝ≥0) :
     G (fun i ↦ e i) = F (fun i ↦ e i) :=
-  (Filter.eventuallyLE_principal_range_iff.1
-    ((isAdmissibleSEMerging_iff_isAdmissible.1 hF).eventuallyLE hG
-      (Filter.eventuallyLE_principal_range_iff.2 hFG)) e).antisymm (hFG e)
+  (isAdmissibleSEMerging_iff_isAdmissible.1 hF).eq_of_le_principal_range hG hFG e
 
 /-- **An se-merging function that is admissible among the merging functions for independent
 e-values is an admissible se-merging function**: an se-merging function dominating it is a merging

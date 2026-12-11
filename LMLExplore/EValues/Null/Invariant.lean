@@ -52,6 +52,9 @@ The exchangeable laws are the case of the permutations of the coordinates
 * `ProbabilityTheory.withDensity_orbitAverage_mem_invariantMeasures`: for a reference measure `ν`
   invariant under `G` and a law `ν.withDensity f`, the measure of density `avg f` with respect to
   `ν` is an invariant law.
+* `ProbabilityTheory.isEVar_inter_smulInvariantMeasure_iff`: for a finite group and a null `S`
+  that contains the symmetrization of each of its members, `X` is an e-variable for the invariant
+  members of `S` exactly when its average over the orbits is an e-variable for `S`.
 * `ProbabilityTheory.isEVar_invariantMeasures_iff_sum_le` and
   `ProbabilityTheory.isExactEVar_invariantMeasures_iff_sum_eq`: for a finite group,
   `∑ g, X (g • x) ≤ #G`, respectively `= #G`, at every point.
@@ -270,6 +273,23 @@ theorem isEVar_invariantMeasures_iff_sum_le :
   have hG := natCast_card_ne_zero (G := G)
   rw [isEVar_invariantMeasures_iff (η := η), hη, Pi.le_def]
   simp_rw [Pi.one_apply, ENNReal.div_le_iff hG (ENNReal.natCast_ne_top _), one_mul]
+
+/-- **E-variables for the invariant members of a symmetric null**: for a finite group `G` and a
+null `S` that contains the symmetrization `(∑ g, g_* μ) / #G` of each of its members, a measurable
+`X` is an e-variable for the invariant members of `S` exactly when its average
+`x ↦ (∑ g, X (g • x)) / #G` over the orbits is an e-variable for `S`. For the null of all
+probability measures, whose e-variables are the measurable functions at most one, this is
+`isEVar_invariantMeasures_iff_sum_le`. -/
+theorem isEVar_inter_smulInvariantMeasure_iff {S : Set (Measure Ω)}
+    (hS : ∀ μ ∈ S, symmetrization G μ ∈ S) (hX : Measurable X) :
+    IsEVar X (S ∩ {μ | SMulInvariantMeasure G Ω μ}) ↔
+      IsEVar (fun x ↦ (∑ g : G, X (g • x)) / Fintype.card G) S := by
+  refine ⟨fun h ↦ ⟨by fun_prop, fun μ hμ ↦ ?_⟩, fun h ↦ ⟨hX, fun μ hμ ↦ ?_⟩⟩
+  · rw [← lintegral_symmetrization hX]
+    exact h.lintegral_le_one ⟨hS μ hμ, smulInvariantMeasure_symmetrization⟩
+  · have := Set.mem_ofPred.1 hμ.2
+    rw [← symmetrization_eq_self (G := G) (μ := μ), lintegral_symmetrization hX]
+    exact h.lintegral_le_one hμ.1
 
 /-- **The exact e-variables for the invariant null of a finite group**: a function is an exact
 e-variable for the laws invariant under a finite group `G` exactly when it is measurable and

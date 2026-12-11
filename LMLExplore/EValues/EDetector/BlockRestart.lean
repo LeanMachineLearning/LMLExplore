@@ -11,7 +11,7 @@ public import LMLExplore.EValues.EDetector.Basic
 /-!
 # The restarted block-bet e-detector
 
-Observations are i.i.d. on a measurable space `𝓧`, under a null `S₁` of probability measures. A
+Observations are i.i.d. on a measurable space `𝓧`, under a null `S₁` of measures. A
 *block bet* is an e-variable `G` for the null `sampleNull S₁ m` of `m ≥ 1` observations. Restarted
 after the first `j` observations, the product of `G` over the consecutive blocks of `m` observations
 is kept at the block ends `j + k m` and set to `0` at the other times: this restarted product
@@ -71,17 +71,16 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
 /-- **The restarted product of a block bet is an e-process from its change time**
-[Ram26, proof of Theorem 4.6]. For a null `S₁` of probability measures and a bet `G` on `m ≥ 1`
-observations, an e-variable for the `m`-sample null, the restarted product of `G` over the blocks of
-`m` observations after the first `j` is an e-process from time `j` for the i.i.d. null in the
-filtration of the observations. -/
-theorem isEProcessFrom_restartBlockProd (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞} (hG : IsEVar G (sampleNull S₁ m)) (j : ℕ) :
+[Ram26, proof of Theorem 4.6]. For a bet `G` on `m ≥ 1` observations, an e-variable for the
+`m`-sample null, the restarted product of `G` over the blocks of `m` observations after the first
+`j` is an e-process from time `j` for the i.i.d. null in the filtration of the observations. -/
+theorem isEProcessFrom_restartBlockProd {m : ℕ} (hm : m ≠ 0) {G : (Fin m → 𝓧) → ℝ≥0∞}
+    (hG : IsEVar G (sampleNull S₁ m)) (j : ℕ) :
     IsEProcessFrom (restartBlockProd m G j) j (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
       (iidNull S₁) := by
   -- the product over the blocks is a test supermartingale for the filtration sampled at the block
   -- ends, and it is `1` at the change time
-  have h := ((isTestSupermartingale_seqBlockProd_shift_iterate hS₁ hm hG j).isEProcessFrom
+  have h := ((isTestSupermartingale_seqBlockProd_shift_iterate hm hG j).isEProcessFrom
     (j := 0) ?_).extend ((strictMono_mul_right_of_pos (Nat.pos_of_ne_zero hm)).const_add j)
   · rw [restartBlockProd_def]
     simpa only [zero_mul, add_zero] using h
@@ -109,16 +108,16 @@ lemma blockRestartDetector_zero (m : ℕ → ℕ) (G : (i : ℕ) → (Fin (m i) 
     (w : ℕ → ℝ≥0∞) (ω : ℕ → 𝓧) : blockRestartDetector m G w 0 ω = 0 := by
   simp [blockRestartDetector_def]
 
-/-- **The restarted block-bet process is an e-detector** [Ram26, proof of Theorem 4.6]: for a null
-`S₁` of probability measures, bets `G i` on `m i ≥ 1` observations that are e-variables for the
-`m i`-sample null, and weights `w i` of sum at most `1`, it is an e-detector for the i.i.d. null in
-the filtration of the observations. -/
-theorem isEDetector_blockRestartDetector (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (hm : ∀ i, m i ≠ 0) (hG : ∀ i, IsEVar (G i) (sampleNull S₁ (m i))) (hw : ∑' i, w i ≤ 1) :
+/-- **The restarted block-bet process is an e-detector** [Ram26, proof of Theorem 4.6]: for bets
+`G i` on `m i ≥ 1` observations that are e-variables for the `m i`-sample null, and weights `w i`
+of sum at most `1`, it is an e-detector for the i.i.d. null in the filtration of the
+observations. -/
+theorem isEDetector_blockRestartDetector (hm : ∀ i, m i ≠ 0)
+    (hG : ∀ i, IsEVar (G i) (sampleNull S₁ (m i))) (hw : ∑' i, w i ≤ 1) :
     IsEDetector (blockRestartDetector m G w) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
       (iidNull S₁) :=
   blockRestartDetector_def m G w ▸ isEDetector_tsum_mul (fun i ↦ isEDetector_shiryaevRoberts
-    fun j ↦ isEProcessFrom_restartBlockProd hS₁ (hm i) (hG i) j) hw
+    fun j ↦ isEProcessFrom_restartBlockProd (hm i) (hG i) j) hw
 
 /-- **The e-detector dominates each bet after each change time** [Ram26, proof of Theorem 4.6]: for
 a bet `G i` on `m i ≥ 1` observations, at the end `j + q * m i` of the block `q ≥ 1` after the

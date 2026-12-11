@@ -9,6 +9,7 @@ public import LMLExplore.Probability.ProductMeasure
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
@@ -260,7 +261,7 @@ lemma exists_lintegral_mul_le_lintegral_bind [MeasurableSpace.CountablyGenerated
     have hρH : ∀ᵐ R ∂π, ENNReal.ofReal (Real.exp (H R)) ≤ ρ R y := by
       filter_upwards [ae_all_iff.2 fun i ↦ (hy i).1] with R hR
       simp only [H, ρ, ℓ]
-      rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
+      rw [ENNReal.ofReal_exp_sum]
       refine Finset.prod_le_prod fun i _ ↦ ?_
       rcases eq_or_ne (r R (y i)) ∞ with htop | htop
       · exact htop ▸ le_top

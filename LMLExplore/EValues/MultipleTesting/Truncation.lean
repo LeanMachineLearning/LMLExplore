@@ -203,12 +203,11 @@ every set `N` of hypotheses, `fdp N R ≤ (∑ k ∈ N, T (α * e k)) / K`. -/
 theorem IsSelfConsistent.fdp_le_sum_eBHTruncation [DecidableEq ι] (h : IsSelfConsistent e α R)
     (N : Finset ι) :
     fdp N R ≤ (∑ k ∈ N, eBHTruncation (Fintype.card ι) (α * e k)) / Fintype.card ι := by
-  rw [fdp_eq_sum_inv_card, ENNReal.sum_div]
-  refine (sum_le_sum fun k hk ↦ ?_).trans (sum_le_sum_of_subset inter_subset_right)
+  rw [ENNReal.sum_div]
+  refine fdp_le_sum_of_forall_inv_card_le fun k hk ↦ ?_
   have : Nonempty ι := ⟨k⟩
   rw [ENNReal.le_div_iff_mul_le (Or.inl (Nat.cast_ne_zero.2 Fintype.card_ne_zero))
-    (Or.inl (by finiteness)),
-    ← ENNReal.div_eq_inv_mul]
+    (Or.inl (by finiteness)), ← ENNReal.div_eq_inv_mul]
   exact h.div_card_le_eBHTruncation (mem_inter.1 hk).1
 
 /-- **The false discovery rate of a self-consistent procedure through the truncation**

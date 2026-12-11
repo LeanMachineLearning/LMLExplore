@@ -117,7 +117,7 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
     Integrable.of_mem_Icc 0 1 hφm.aemeasurable (ae_of_all _ hφ)
   have hφ1 (R : Measure 𝓧) [IsProbabilityMeasure R] :
       ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ R) ≤ 1 :=
-    (integral_mono (hint R) (integrable_const 1) fun x ↦ (hφ x).2).trans (by simp)
+    integral_le_const (hint R) (ae_of_all _ fun x ↦ (hφ x).2)
   -- the score `h = φ - t`, with the level `t = min q 1 ∈ [0, 1]`, is bounded by `1` and has
   -- nonpositive means under the null
   set t := min q 1
@@ -127,12 +127,12 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
   set h : (Fin n → 𝓧) → ℝ := fun x ↦ φ x - t with h_def
   have hh : Measurable h := hφm.sub measurable_const
   have hh1 (x : Fin n → 𝓧) : |h x| ≤ 1 := by
-    rw [h_def, abs_le]
-    exact ⟨by linarith [(hφ x).1], by linarith [(hφ x).2]⟩
+    rw [h_def]
+    exact abs_sub_le_of_nonneg_of_le (hφ x).1 (hφ x).2 ht0 ht1
   have hhint (R : Measure 𝓧) [IsProbabilityMeasure R] :
       ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ R) = ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ R) - t := by
-    rw [integral_sub (hint R) (integrable_const t)]
-    simp
+    rw [h_def]
+    exact integral_sub_const (hint R) t
   have hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0 := fun P hP ↦ by
     have := hS₁ P hP
     rw [hhint P, sub_nonpos]
@@ -157,14 +157,18 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
     fun P hP ↦ (isEVar_exp_log_one_add_div hS₁ hh hc hCc hh1 hnull).lintegral_le_one
       (pi_mem_sampleNull hP)
   refine ⟨τ, hτ, fun α hα0 hα1 Q _ hQ ↦ ?_⟩
-  -- under `Q ^ n`, the logarithm of the bet has mean `a ≥ ε (∫ h) / 2 - ε ^ 2 / 4 ≥ ε ^ 2 / 4`
+  -- under `Q ^ n`, the score has mean at least `ε`, and the logarithm of the bet has mean
+  -- `a ≥ (∫ h) / (2 c) = ε (∫ h) / 4 ≥ ε ^ 2 / 4`
+  have hεh : ε ≤ ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q) := by rw [hhint Q]; linarith
   set a := ∫ x, v x ∂Measure.pi (fun _ : Fin n ↦ Q)
   have ha : ε ^ 2 / 4 ≤ a := by
-    refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh.aemeasurable hCc
-      (ae_of_all _ hh1))
-    rw [hhint Q, div_div_eq_mul_div, one_div_div]
-    have : ε ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) - t := by linarith
-    nlinarith
+    refine le_trans ?_ (integral_div_two_mul_le_integral_log_one_add_div hh.aemeasurable hCc
+      (ae_of_all _ hh1) ?_)
+    -- with `c = 2 / ε`, both goals follow from `ε ≤ ∫ h`
+    all_goals
+      simp only [c]
+      field_simp
+      nlinarith
   have ha0 : 0 < a := (by positivity : 0 < ε ^ 2 / 4).trans_le ha
   have hna : (n : ℝ) / a ≤ 4 * n / ε ^ 2 := by
     rw [div_le_div_iff₀ ha0 (by positivity)]

@@ -14,7 +14,6 @@ public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
@@ -33,9 +32,7 @@ import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Algebra.Order.Floor.Semifield
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # The classes of alternatives on which one e-process attains the bipolar rate
@@ -257,62 +254,33 @@ variable {len : ℕ → ℕ} {g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ}
 /-- **Growth in expectation of the time mixture of the bets of the family.** Under the i.i.d. law
 of `Q`, `(1/n)` times the expected logarithm of the time mixture of the bets of the family at time
 `n` has `liminf` at least the normalized mean `(∫ g i ∂Q ^ len i) / len i` of each member of the
-family. At time `n ≠ 0` the time mixture is at least `coverWeight n` times the bet of `n`
-observations, whose logarithm is at least the sum of `g i` over the `n / len i` blocks minus a
-constant. -/
+family that is integrable under `Q ^ len i`. -/
 private lemma le_liminf_eintegral_log_timeMixture_familyBet (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] (i : ℕ)
     (hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q)) :
     (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) ≤
       liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (timeMixture (familyBet len g) n ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop := by
-  set m := len i
-  set μ := ∫ x, g i x ∂Measure.pi (fun _ : Fin m ↦ Q)
-  have hbint (j : ℕ) : Integrable (fun ω ↦ g i (seqBlock m j ω))
-      (Measure.infinitePi fun _ : ℕ ↦ Q) :=
-    (measurePreserving_seqBlock (fun _ ↦ Q) m j).integrable_comp_of_integrable hint
-  set r : ℕ → ℝ := fun n ↦
-    Real.log (coverWeight n) + (((n / m : ℕ) : ℝ) * μ - (i + 1) * Real.log 2)
-  -- the expected logarithm at time `n ≠ 0` is at least `r n`
-  have hle (n : ℕ) (hn : n ≠ 0) : (r n : EReal) ≤
-      ∫ᵉ ω, ENNReal.log (timeMixture (familyBet len g) n ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-    have hpt (ω : ℕ → 𝓧) : ((Real.log (coverWeight n) +
-        (∑ j ∈ Finset.range (n / m), g i (seqBlock m j ω) - (i + 1) * Real.log 2) : ℝ) : EReal) ≤
-          ENNReal.log (timeMixture (familyBet len g) n ω) := by
-      have hcw : Real.log (coverWeight n) = -Real.log ((n : ℝ) * (n + 1)) := by
-        rw [coverWeight_def, one_div, Real.log_inv]
-      rw [hcw, neg_add_eq_sub, EReal.coe_sub]
-      exact EReal.sub_le_of_le_add
-        ((le_log_familyBet i n ω).trans (log_le_log_timeMixture_add _ hn ω))
-    have hsum : Integrable (fun ω ↦ ∑ j ∈ Finset.range (n / m), g i (seqBlock m j ω))
-        (Measure.infinitePi fun _ : ℕ ↦ Q) := integrable_finsetSum _ fun j _ ↦ hbint j
-    have hsub : Integrable
-        (fun ω ↦ ∑ j ∈ Finset.range (n / m), g i (seqBlock m j ω) - (i + 1) * Real.log 2)
-        (Measure.infinitePi fun _ : ℕ ↦ Q) := hsum.sub (integrable_const _)
-    have hadd : Integrable (fun ω ↦ Real.log (coverWeight n) +
-        (∑ j ∈ Finset.range (n / m), g i (seqBlock m j ω) - (i + 1) * Real.log 2))
-        (Measure.infinitePi fun _ : ℕ ↦ Q) := (integrable_const _).add hsub
-    calc (r n : EReal)
-    _ = ∫ᵉ ω, ((Real.log (coverWeight n) +
-        (∑ j ∈ Finset.range (n / m), g i (seqBlock m j ω) - (i + 1) * Real.log 2) : ℝ) : EReal)
-          ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-      rw [eintegral_eq_integral hadd,
-        integral_add (integrable_const _) hsub,
-        integral_sub hsum (integrable_const _), integral_finsetSum _ fun j _ ↦ hbint j]
-      simp only [integral_comp_seqBlock (fun _ ↦ Q) m _ hint.aestronglyMeasurable,
-        Finset.sum_const, Finset.card_range, nsmul_eq_mul, integral_const, probReal_univ,
-        one_smul, r, μ]
-    _ ≤ _ := eintegral_mono hpt
-  -- `r n / n` tends to `μ / m`
-  have hlim : Tendsto (fun n : ℕ ↦ r n / n) atTop (𝓝 (μ / m)) := by
-    have h := tendsto_log_coverWeight_div_atTop.add
-      (((LMLExplore.tendsto_nat_div_div_atTop (m := m)).mul_const μ).sub
-        (tendsto_const_div_atTop_nhds_zero_nat ((i + 1) * Real.log 2)))
-    rw [zero_add, sub_zero, ← div_eq_inv_mul] at h
-    refine h.congr fun n ↦ ?_
-    simp only [r, add_div, sub_div, div_mul_eq_mul_div]
-  exact EReal.le_liminf_div_natCast_of_le hlim ((eventually_ne_atTop 0).mono hle)
+  -- the logarithm of the time mixture at time `n ≠ 0` is at least the sum of `g i` over the
+  -- `n / len i` blocks plus `c n = log (coverWeight n) - (i + 1) log 2`, and `c n / n → 0`
+  have hc : Tendsto (fun n : ℕ ↦ (Real.log (coverWeight n) - (i + 1) * Real.log 2) / n) atTop
+      (𝓝 0) := by
+    have h := tendsto_log_coverWeight_div_atTop.sub
+      (tendsto_const_div_atTop_nhds_zero_nat ((i + 1) * Real.log 2))
+    rw [sub_zero] at h
+    exact h.congr fun n ↦ (sub_div _ _ _).symm
+  refine le_liminf_eintegral_div_of_le_sum_seqBlock Q hint hc (s := fun _ ↦ 0)
+    ((eventually_ne_atTop 0).mono fun n hn ↦ ae_of_all _ fun ω ↦ ?_)
+  rw [Function.iterate_zero_apply]
+  have hcw : Real.log (coverWeight n) - (i + 1) * Real.log 2 +
+      ∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) =
+        (∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) - (i + 1) * Real.log 2) -
+          Real.log ((n : ℝ) * (n + 1)) := by
+    rw [coverWeight_def, one_div, Real.log_inv]
+    ring
+  rw [hcw, EReal.coe_sub]
+  exact EReal.sub_le_of_le_add
+    ((le_log_familyBet i n ω).trans (log_le_log_timeMixture_add _ hn ω))
 
 /-- **Growth of the time mixture of the bets of the family, almost surely.** If the members of the
 family are integrable under the products of `Q` and the supremum of their normalized means is at
@@ -898,7 +866,7 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     have hB (i : ℕ) (x : Fin (len i) → 𝓧) : |g i x| ≤ max 1 (C i) :=
       (hC i x).trans (le_max_right _ _)
     have hB1 (i : ℕ) : 1 ≤ max 1 (C i) := le_max_left _ _
-    have hE := isEProcess_expBlockMixture hS₁ hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
+    have hE := isEProcess_expBlockMixture hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
     -- its rate `max 0 (⨆ i, (∫ g i ∂Q ^ len i) / len i)` is the bipolar rate on `𝒬`
     have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
         max 0 (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :

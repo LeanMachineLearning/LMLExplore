@@ -10,6 +10,7 @@ public import Mathlib.Order.Filter.AtTopBot.Defs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.Analysis.MeanInequalities
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
 import Statlib.ForMathlib.EReal
@@ -215,8 +216,7 @@ lemma le_prod_iff_toReal_log_le_sum {ι : Type*} {s : Finset ι} {x : ι → ℝ
   -- a positive finite `y` is `exp (log y)`, with the logarithm in `ℝ`
   conv_lhs => rw [Finset.prod_congr rfl fun i hi ↦
     (ofReal_exp_toReal_log (hx i hi).1 (hx i hi).2).symm, ← ofReal_exp_toReal_log hc0 hc]
-  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le, ← Real.exp_sum,
-    ENNReal.ofReal_le_ofReal_iff (Real.exp_pos _).le, Real.exp_le_exp]
+  rw [← ofReal_exp_sum, ENNReal.ofReal_le_ofReal_iff (Real.exp_pos _).le, Real.exp_le_exp]
 
 /-- **A pathwise form of `t + 1 ≤ exp t`.** For nonzero factors `x i` and `c ≥ 0`,
 `c + ∑ i ∈ s, (log (x i))⁻ + 1 ≤ ∑ i ∈ s, (log (x i))⁺ + exp c / ∏ i ∈ s, x i`, with the positive
@@ -247,7 +247,7 @@ lemma ofReal_add_sum_add_one_le_sum_add_div_prod {ι : Type*} {s : Finset ι} {x
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     rw [hlog i hi, ← EReal.coe_neg, EReal.real_coe_toENNReal, hofmax]
   have h3 : ∏ i ∈ s, x i = ENNReal.ofReal (Real.exp (∑ i ∈ s, l i)) := by
-    rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos _).le]
+    rw [ofReal_exp_sum]
     refine Finset.prod_congr rfl fun i hi ↦ ?_
     rw [hl, Real.exp_log (ENNReal.toReal_pos (hx0 i hi) (htop i hi)),
       ENNReal.ofReal_toReal (htop i hi)]

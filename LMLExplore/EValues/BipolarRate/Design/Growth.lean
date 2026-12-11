@@ -26,7 +26,10 @@ e-variable at a stopping time `τ` of finite mean of an algorithm has expected l
 number of observations, and `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth` for an algorithm
 and the hitting time of a stopping rule. The growth refines the rate of the designs:
 `G x ≤ D* * ∑ a, x a` with `D* = designRate μ Λ`, and it is also at most the entropy bound
-`⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`).
+`⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`). From below, it is
+at least `L` as soon as the bipolar rates of the tables of the designs `⌈q x⌉` are at least `q L`,
+just as `ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq` bounds the rate of
+the designs from below by the bipolar rates of the tables.
 
 ## Main definitions
 
@@ -49,10 +52,23 @@ and the hitting time of a stopping rule. The growth refines the rate of the desi
   `G x ≤ Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_toNNReal_le_iInf_sum_mul_klDiv`: the entropy bound at the
   `ℝ≥0`-truncation of a vector `x` of `ℝ≥0∞`, with the weights `x a` themselves on the right.
+* `ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`: for instances of
+  probability measures, `L ≤ G x` as soon as, for every large `q`, the bipolar rate of the tables
+  of the design `⌈q x⌉` is at least `q L`.
 * `ProbabilityTheory.designGrowth_le_mul_bipolarRate_of_forall_ne`: if the instances of `Λ`
   differ from `μ` at the source `a` only, `G x ≤ x a * d`, with `d` the bipolar rate of `μ a`
   against the laws of the source `a` in `Λ`. This is the bound that turns the Wald inequality
   with a design into a lower bound on the number of observations of the source `a`.
+
+## Implementation notes
+
+The proof of `ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw` is
+adapted from `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. Once `1 ≤ q ε`, the design
+`⌈m (x + ε 𝟙_{supp x})⌉` contains `⌊m / q⌋` tables of the design `⌈q x⌉`
+(`ProbabilityTheory.nsmul_proportionalDesign_le`), and the value of `k` tables of a design,
+divided by `k`, tends to the bipolar rate of the tables (`ProbabilityTheory.maxLogGrowth_designLaw`,
+`ProbabilityTheory.tendsto_maxLogGrowth_div_bipolarRate`).
 
 ## References
 
@@ -330,6 +346,71 @@ lemma designGrowth_anti {Λ' : Set (α → Measure 𝓧)} (h : Λ ⊆ Λ') :
     designGrowth μ Λ' x ≤ designGrowth μ Λ x :=
   iInf₂_mono fun _ _ ↦ liminf_le_liminf (.of_forall fun _ ↦ EReal.div_le_div_right_of_nonneg
     (by positivity) (designValue_anti h))
+
+/-- **The growth of the designs from the bipolar rates of the tables.** Let `μ` and the instances
+of `Λ` be instances of probability measures. If, for every large `q`, the bipolar rate of the
+tables of the design `⌈q x⌉` proportional to `x` against the tables of the instances of `Λ` is at
+least `q L`, then `L ≤ designGrowth μ Λ x`. -/
+theorem le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {L : ℝ≥0∞}
+    (h : ∀ᶠ q : ℕ in atTop, ((q * L : ℝ≥0∞) : EReal) ≤
+      bipolarRate (designLaw μ (proportionalDesign x 0 q))
+        ((fun ν ↦ designLaw ν (proportionalDesign x 0 q)) '' Λ)) :
+    (L : EReal) ≤ designGrowth μ Λ x := by
+  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
+  refine EReal.ge_of_forall_gt_iff_ge.1 fun ℓ hℓ ↦ ?_
+  -- Step 1: a nonpositive `ℓ` is below the growth, which is nonnegative
+  rcases le_or_gt ℓ 0 with hℓ0 | hℓ0
+  · exact (EReal.coe_le_coe_iff.2 hℓ0).trans (designGrowth_nonneg μ hΛ1 x)
+  refine le_designGrowth_of_forall_sub_le fun ε hε ↦ ?_
+  -- Step 2: a denominator `q` with `1 / q < ε` at which the bipolar rate of the tables of the
+  -- design `r = ⌈q x⌉` is at least `q L`, so exceeds `q ℓ`
+  obtain ⟨q, hq, hqL⟩ :=
+    ((tendsto_natCast_atTop_atTop.eventually_gt_atTop (ε⁻¹ : ℝ≥0)).and h).exists
+  have hq0 : 0 < q := by exact_mod_cast (inv_pos.2 hε).trans hq
+  have hqε : 1 ≤ (q : ℝ≥0) * ε := by
+    rw [← inv_le_iff_one_le_mul₀ hε]
+    exact hq.le
+  set r : α → ℕ := proportionalDesign x 0 q
+  have hbr : ((q * ℓ : ℝ) : EReal) <
+      bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by
+    have h1 : ENNReal.ofReal ℓ < L := by
+      rwa [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_ennreal_ofReal, max_eq_left hℓ0.le]
+    have h2 : ENNReal.ofReal (q * ℓ) < q * L := by
+      rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast, mul_comm,
+        mul_comm (q : ℝ≥0∞)]
+      exact ENNReal.mul_lt_mul_left (by exact_mod_cast hq0.ne') (ENNReal.natCast_ne_top q) h1
+    refine lt_of_eq_of_lt ?_ ((EReal.coe_ennreal_lt_coe_ennreal_iff.2 h2).trans_le hqL)
+    rw [EReal.coe_ennreal_ofReal, max_eq_left (by positivity)]
+  -- Step 3: eventually `a_k ≥ k q ℓ` for the `k`-sample values `a_k` of the tables of `r`
+  have hΛr : ∀ P ∈ (fun ν ↦ designLaw ν r) '' Λ, P Set.univ ≤ 1 := by
+    rintro _ ⟨ν, hν, rfl⟩
+    exact designLaw_univ_le_one (hΛ1 ν hν) r
+  obtain ⟨k₀, hk₀⟩ := eventually_atTop.1 ((tendsto_maxLogGrowth_div_bipolarRate (designLaw μ r)
+    hΛr).eventually (eventually_gt_nhds hbr))
+  refine ⟨q * (k₀ + 1) * ℓ, fun m hm ↦ ?_⟩
+  rcases lt_or_ge m (q * (k₀ + 1)) with hmk | hmk
+  · -- Step 4: few observations: the value is nonnegative
+    refine le_trans ?_ (designValue_nonneg μ hΛ1 _)
+    have : (m : ℝ) ≤ q * (k₀ + 1) := by exact_mod_cast hmk.le
+    exact EReal.coe_nonpos.2 (by nlinarith)
+  -- Step 5: many observations: the design `⌈m (x + ε 𝟙_{supp x})⌉` contains `k = ⌊m / q⌋`
+  -- tables of `r`
+  set k := m / q with hk_def
+  have hk : k₀ + 1 ≤ k := (Nat.le_div_iff_mul_le hq0).2 (by rw [mul_comm]; exact hmk)
+  have hk0 : 0 < k := by omega
+  have hkq : (k : ℝ≥0) * q ≤ m := by exact_mod_cast Nat.div_mul_le_self m q
+  have hdesign : k • r ≤ proportionalDesign x ε m := nsmul_proportionalDesign_le hqε hkq
+  calc ((m * ℓ - q * (k₀ + 1) * ℓ : ℝ) : EReal) ≤ ((k * (q * ℓ) : ℝ) : EReal) := by
+        rw [EReal.coe_le_coe_iff]
+        have h1 : (m : ℝ) ≤ k * q + q := by exact_mod_cast (Nat.lt_div_mul_add hq0).le
+        have h2 : (q : ℝ) ≤ q * (k₀ + 1) := le_mul_of_one_le_right (Nat.cast_nonneg _)
+          (by linarith [(Nat.cast_nonneg k₀ : (0 : ℝ) ≤ k₀)])
+        nlinarith
+  _ ≤ maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) k :=
+        ((EReal.coe_lt_div_natCast_iff hk0).1 (hk₀ k (by omega))).le
+  _ = designValue μ Λ (k • r) := maxLogGrowth_designLaw μ hΛ r k
+  _ ≤ designValue μ Λ (proportionalDesign x ε m) := designValue_mono hΛ hdesign
 
 /-- **One informative source.** If the instances of `Λ` give every source other than `a` the law
 it has under `μ`, the growth of the designs proportional to `x` is at most `x a` times the bipolar

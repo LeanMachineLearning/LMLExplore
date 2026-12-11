@@ -148,24 +148,6 @@ theorem congr (hC : IsConfSeq C ℱ S α) (hD : ∀ θ n, MeasurableSet[ℱ n] {
     (hCD : ∀ θ n, ∀ᶠ ω in quasiSure (S θ), θ ∈ C n ω ↔ θ ∈ D n ω) : IsConfSeq D ℱ S α :=
   hC.mono_ae hD fun θ n ↦ (hCD θ n).mono fun _ h ↦ h.1
 
-/-- **Intersections of confidence sequences.** The intersection of a confidence sequence at level
-`α` for the nulls `S` and one at level `β` for the nulls `T` is a confidence sequence at level
-`α + β` for the nulls `S θ ∩ T θ`. With `S = T`, two one-sided confidence sequences give a
-two-sided one. -/
-theorem inter (hC : IsConfSeq C ℱ S α) (hD : IsConfSeq D ℱ T β) :
-    IsConfSeq (fun n ω ↦ C n ω ∩ D n ω) ℱ (fun θ ↦ S θ ∩ T θ) (α + β) := by
-  refine ⟨fun θ n ↦ (hC.measurableSet_mem θ n).inter (hD.measurableSet_mem θ n),
-    fun θ P hP ↦ ?_⟩
-  -- the intersection misses `θ` at some time only if one of the two does
-  calc P {ω | ∃ n, θ ∉ C n ω ∩ D n ω}
-      ≤ P ({ω | ∃ n, θ ∉ C n ω} ∪ {ω | ∃ n, θ ∉ D n ω}) := by
-        refine measure_mono fun ω ⟨n, hn⟩ ↦ ?_
-        by_cases h : θ ∈ C n ω
-        · exact Or.inr ⟨n, fun h' ↦ hn ⟨h, h'⟩⟩
-        · exact Or.inl ⟨n, h⟩
-    _ ≤ α + β := (measure_union_le _ _).trans
-        (add_le_add (hC.measure_exists_notMem_le θ P hP.1) (hD.measure_exists_notMem_le θ P hP.2))
-
 end IsConfSeq
 
 /-- **Confidence sequences are time-uniformly valid** [RRLK, §4.3 and Lemma 2]. Random sets form a
@@ -183,6 +165,17 @@ time-uniformly valid at level `α` for the null `S θ`. -/
 theorem IsConfSeq.isTimeUniform (hC : IsConfSeq C ℱ S α) (θ : Θ) :
     IsTimeUniform (fun n ↦ {ω | θ ∉ C n ω}) ℱ (S θ) α :=
   isConfSeq_iff_forall_isTimeUniform.1 hC θ
+
+/-- **Intersections of confidence sequences.** The intersection of a confidence sequence at level
+`α` for the nulls `S` and one at level `β` for the nulls `T` is a confidence sequence at level
+`α + β` for the nulls `S θ ∩ T θ`. With `S = T`, two one-sided confidence sequences give a
+two-sided one. -/
+theorem IsConfSeq.inter (hC : IsConfSeq C ℱ S α) (hD : IsConfSeq D ℱ T β) :
+    IsConfSeq (fun n ω ↦ C n ω ∩ D n ω) ℱ (fun θ ↦ S θ ∩ T θ) (α + β) :=
+  isConfSeq_iff_forall_isTimeUniform.2 fun θ ↦ by
+    -- the intersection misses `θ` exactly when one of the two sets does
+    simpa only [mem_inter_iff, not_and_or, ofPred_or] using
+      (hC.isTimeUniform θ).union (hD.isTimeUniform θ)
 
 /-- The constant confidence sequence `univ`, which contains every parameter, has level `0`. -/
 theorem isConfSeq_univ (ℱ : Filtration ℕ mΩ) (S : Θ → Set (Measure Ω)) :
@@ -295,17 +288,8 @@ theorem isConfSeq_of_isSequentialTest (hφ : ∀ θ, IsSequentialTest (φ θ) �
 times at which a confidence sequence at level `α` misses it is a level-`α` sequential test of the
 null `S θ`. -/
 theorem IsConfSeq.isSequentialTest (hC : IsConfSeq C ℱ S α) (θ : Θ) :
-    IsSequentialTest (fun n ↦ {ω | θ ∉ C n ω}.indicator 1) ℱ (S θ) α where
-  adapted n := measurable_const.indicator (hC.measurableSet_notMem θ n)
-  eq_zero_or_eq_one n ω := by by_cases h : θ ∈ C n ω <;> simp [h]
-  measure_exists_eq_one_le P hP := by
-    -- the test is `1` exactly where `C n` misses `θ`
-    have h_event :
-        {ω | ∃ n, {ω | θ ∉ C n ω}.indicator (1 : Ω → ℝ≥0∞) ω = 1} = {ω | ∃ n, θ ∉ C n ω} := by
-      ext ω
-      refine exists_congr fun n ↦ ?_
-      by_cases h : θ ∈ C n ω <;> simp [h]
-    exact (measure_mono h_event.le).trans (hC.measure_exists_notMem_le θ P hP)
+    IsSequentialTest (fun n ↦ {ω | θ ∉ C n ω}.indicator 1) ℱ (S θ) α :=
+  isSequentialTest_indicator_iff_isTimeUniform.2 (hC.isTimeUniform θ)
 
 /-- **The duality between confidence sequences and sequential tests** [RRLK, Proposition 13].
 Random sets form a confidence sequence at level `α` exactly when they are the sets of parameters

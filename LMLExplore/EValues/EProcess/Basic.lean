@@ -24,8 +24,8 @@ Stopping times take values in `WithTop ℕ`, as in Mathlib. By Fatou's lemma at 
 finite everywhere, and at every stopping time when the value of the process where the time is
 infinite is its `liminf`, for every null. [RW] also allows stopping times that never stop.
 
-Every test supermartingale for a null of finite measures is an e-process, by optional
-stopping (`ProbabilityTheory.IsTestSupermartingale.isEVar_stoppedValueLimsup`), but not
+Every test supermartingale is an e-process, by optional stopping at the bounded stopping times
+(`ProbabilityTheory.IsENNSupermartingale.setLIntegral_stoppedValue_le`), but not
 conversely. This file also proves the closure properties of e-processes that follow from those of
 e-variables at each stopping time: restricting the null, passing to an adapted process that is
 almost surely equal or almost surely smaller, and convex combinations.
@@ -39,8 +39,9 @@ supermartingale is the Snell envelope of the process under `P`
 measures, validity at the bounded stopping times is then equivalent to validity at every stopping
 time with the `limsup` of the process where the stopping time is infinite: the definition does not
 depend on the convention at infinity.
-Through the domination, Ville's inequality for test supermartingales gives Ville's inequality for
-e-processes, so that thresholding an e-process at `α⁻¹` is a level-`α` sequential test.
+Ville's inequality for e-processes, under every member of the null, is the time-uniform validity of
+the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`, in
+`LMLExplore.EValues.EProcess.SequentialTest`).
 
 ## Main definitions
 
@@ -76,10 +77,13 @@ e-processes, so that thresholding an e-process at `α⁻¹` is a level-`α` sequ
   form a convex set.
 * `ProbabilityTheory.IsEProcess.inv_two_add_inv_two_mul`: keeping half of the wealth in cash,
   `1/2 + E/2` is an e-process for a null of measures of mass at most `1`.
+* `ProbabilityTheory.isEProcess_indicator_le`: for a stopping time `σ` and an e-variable `Y` that
+  is measurable for the σ-algebra at `σ`, the bet held from `σ`, `n ↦ Y · 𝟙{σ ≤ n}`, is an
+  e-process.
 * `ProbabilityTheory.isEProcess_ite_eq`: a function measurable at time `n` with expectation at
   most `1` under the null, placed at time `n` and `0` elsewhere, is an e-process.
-* `ProbabilityTheory.IsTestSupermartingale.isEProcess`: a test supermartingale for a null of
-  finite measures is an e-process [RW, Fact 7.5].
+* `ProbabilityTheory.IsTestSupermartingale.isEProcess`: a test supermartingale is an e-process
+  [RW, Fact 7.5].
 * `ProbabilityTheory.IsEProcess.shift`, `ProbabilityTheory.isEProcess_shift_iff`: for filtrations
   with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
   null of measures of mass at most `1`, a process `E` with `E 0 = 1` is an e-process for `𝒢`
@@ -97,12 +101,8 @@ e-processes, so that thresholding an e-process at `α⁻¹` is a level-`α` sequ
   `ProbabilityTheory.IsEProcess.isEVar_stoppedValueLimsup_singleton`: the value of an e-process at
   every stopping time with values in `WithTop ℕ` is an e-variable, for the null and for each of its
   probability measures.
-* `ProbabilityTheory.IsEProcess.measure_exists_le_le`,
-  `ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
-  `ProbabilityTheory.IsEProcess.measure_inv_le_stoppedValueLimsup_le`: Ville's inequality for
-  e-processes, uniformly over time and at a stopping time.
-* `ProbabilityTheory.IsEProcess.ae_exists_forall_lt_natCast`: an e-process is almost surely
-  bounded.
+* `ProbabilityTheory.IsEProcess.measure_inv_le_stoppedValueLimsup_le`: Ville's inequality for
+  e-processes at a stopping time, with the `limsup` of the process where the time is infinite.
 
 ## Implementation notes
 
@@ -119,6 +119,8 @@ validity at the stopping times that are finite everywhere is
   Statistics 1 (2025), arXiv:2410.23614.
 * [RRLK] A. Ramdas, J. Ruf, M. Larsson and W. M. Koolen, *Admissible anytime-valid sequential
   inference must rely on nonnegative martingales*, arXiv:2009.03167v3, Lemma 6 and Appendix A.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, the notes and the
+  Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026, Note 40.
 -/
 
 public section
@@ -257,20 +259,35 @@ every filtration. -/
 theorem isEProcess_one (ℱ : Filtration ℕ mΩ) (hS : ∀ P ∈ S, P univ ≤ 1) : IsEProcess 1 ℱ S :=
   ⟨fun _ ↦ measurable_const, fun _ _ _ _ ↦ isEVar_one hS⟩
 
+/-- **A bet held from a stopping time.** For a stopping time `σ` and an e-variable `Y` that is
+measurable for the σ-algebra at `σ`, the process `n ↦ Y · 𝟙{σ ≤ n}` is an e-process. This is one
+step of the proof of [EVR26, Note 40, Proposition 2]. -/
+theorem isEProcess_indicator_le {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) {Y : Ω → ℝ≥0∞}
+    (hY : IsEVar Y S) (hYσ : Measurable[hσ.measurableSpace] Y) :
+    IsEProcess (fun n ↦ {ω | σ ω ≤ n}.indicator Y) ℱ S := by
+  have h_ad : Adapted ℱ fun n ↦ {ω | σ ω ≤ n}.indicator Y := by
+    intro n t ht
+    rw [indicator_preimage, Set.ite]
+    -- the preimage `0 ⁻¹' t` is the constant set `{_ | 0 ∈ t}`
+    exact (((hσ.measurableSet _).1 (hYσ ht)).2 n).union
+      ((MeasurableSet.const (0 ∈ t)).diff (hσ.measurableSet_le_natCast n))
+  exact ⟨h_ad, fun τ hτ _ _ ↦ hY.mono (measurable_stoppedValue_of_countable
+    (fun _ ↦ h_ad.measurable) hτ.measurable') fun ω ↦ indicator_le_self _ _ ω⟩
+
 /-- **A bet placed at a single time.** For a function `f` measurable at time `n` of the filtration
 `ℱ` with expectation at most `1` under every member of the null, the process equal to `f` at time
 `n` and to `0` at every other time is an e-process. -/
 theorem isEProcess_ite_eq {n : ℕ} {f : Ω → ℝ≥0∞} (hf : Measurable[ℱ n] f)
     (hfS : ∀ P ∈ S, ∫⁻ ω, f ω ∂P ≤ 1) :
     IsEProcess (fun k ω ↦ if k = n then f ω else 0) ℱ S := by
-  refine .of_lintegral_le_one (fun k ↦ ?_) fun τ _ _ _ P hP ↦
-    (lintegral_mono fun ω ↦ ?_).trans (hfS P hP)
+  -- the bet held from the constant time `n` dominates it
+  refine (isEProcess_indicator_le (isStoppingTime_const ℱ n) ⟨hf.mono (ℱ.le n) le_rfl, hfS⟩
+    (by rwa [IsStoppingTime.measurableSpace_const])).mono (fun k ↦ ?_) fun k ω ↦ ?_
   · split_ifs with hk
-    · exact hk ▸ hf
+    · subst hk
+      exact hf
     · exact measurable_const
-  · simp only [stoppedValue]
-    split_ifs
-    exacts [le_rfl, zero_le]
+  · split_ifs with hk <;> simp [hk]
 
 /-- The e-processes for a null form a convex set: a convex combination `a • E + b • F`, with
 `a + b = 1`, of two e-processes is an e-process. -/
@@ -291,14 +308,16 @@ theorem IsEProcess.inv_two_add_inv_two_mul (hE : IsEProcess E ℱ S) (hS : ∀ P
   funext n ω
   simp
 
-/-- **Test supermartingales are e-processes** [RW, Fact 7.5]. By optional stopping, a test
-supermartingale for a null of finite measures has expectation at most `1` at every stopping time,
-so it is an e-process. -/
-theorem IsTestSupermartingale.isEProcess (hS : ∀ P ∈ S, IsFiniteMeasure P)
-    {M : ℕ → Ω → ℝ≥0∞} (hM : IsTestSupermartingale M ℱ S) : IsEProcess M ℱ S :=
-  .of_isEVar_stoppedValue hM.adapted fun τ hτ hτ_top ↦ by
-    simpa [stoppedValueLimsup_of_forall_ne_top _ hτ_top] using
-      hM.isEVar_stoppedValueLimsup hS hτ
+/-- **Test supermartingales are e-processes** [RW, Fact 7.5]: a test supermartingale for any null
+has expectation at most `1` at every bounded stopping time, under every member of the null. -/
+theorem IsTestSupermartingale.isEProcess {M : ℕ → Ω → ℝ≥0∞} (hM : IsTestSupermartingale M ℱ S) :
+    IsEProcess M ℱ S :=
+  -- optional stopping at a bounded stopping time needs no finiteness of the measure
+  .of_lintegral_le_one hM.adapted fun τ hτ N hτN P hP ↦ by
+    have h := hM.setLIntegral_stoppedValue_le hP hτ (j := 0)
+      (fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)) (fun _ ↦ zero_le) MeasurableSet.univ
+    rw [Measure.restrict_univ] at h
+    exact h.trans (hM.lintegral_zero_le P hP)
 
 /-! ### Shifting time by one
 
@@ -486,32 +505,6 @@ theorem IsEProcess.isEVar_stoppedValueLimsup_singleton (hE : IsEProcess E ℱ S)
     IsEVar (stoppedValueLimsup E τ) {P} :=
   (hE.anti_set (singleton_subset_iff.2 hP)).isEVar_stoppedValueLimsup
     (fun _ hQ ↦ by rw [mem_singleton_iff.1 hQ]; infer_instance) hτ
-
-/-- **Ville's inequality for e-processes**, at level `α` [RW, Fact 7.6]. Under every probability
-measure of the null, the sequential test that rejects as soon as an e-process reaches `α⁻¹` has
-type I error at most `α`, uniformly over time. -/
-theorem IsEProcess.measure_exists_inv_le_le (hE : IsEProcess E ℱ S) (hP : P ∈ S)
-    [IsProbabilityMeasure P] (α : ℝ≥0∞) : P {ω | ∃ n, α⁻¹ ≤ E n ω} ≤ α := by
-  obtain ⟨M, hM, hEM⟩ := hE.exists_isTestSupermartingale_ae_le hP
-  refine (measure_mono_ae ?_).trans (hM.measure_exists_inv_le_le (mem_singleton P) α)
-  filter_upwards [ae_all_iff.2 hEM] with ω hω ⟨n, hn⟩ using ⟨n, hn.trans (hω n)⟩
-
-/-- **Ville's inequality for e-processes** [RW, Fact 7.6]. Under every probability measure of the
-null, the probability that an e-process ever reaches a level `c` is at most `c⁻¹`. -/
-theorem IsEProcess.measure_exists_le_le (hE : IsEProcess E ℱ S) (hP : P ∈ S)
-    [IsProbabilityMeasure P] (c : ℝ≥0∞) :
-    P {ω | ∃ n, c ≤ E n ω} ≤ c⁻¹ := by
-  simpa using hE.measure_exists_inv_le_le hP c⁻¹
-
-/-- **An e-process is almost surely bounded.** Under every probability measure of the null, by
-Ville's inequality, almost surely an e-process stays below some natural number. -/
-theorem IsEProcess.ae_exists_forall_lt_natCast (hE : IsEProcess E ℱ S) (hP : P ∈ S)
-    [IsProbabilityMeasure P] : ∀ᵐ ω ∂P, ∃ N : ℕ, ∀ n, E n ω < N := by
-  rw [ae_iff]
-  refine le_antisymm (ge_of_tendsto' ENNReal.tendsto_inv_nat_nhds_zero fun N ↦ ?_) zero_le
-  refine (measure_mono fun ω hω ↦ ?_).trans (hE.measure_exists_le_le hP N)
-  simp only [mem_ofPred_eq, not_exists, not_forall, not_lt] at hω
-  exact hω N
 
 /-- **Ville's inequality for e-processes at a stopping time.** Under every probability measure `P`
 of the null, the probability that an e-process is at least `α⁻¹` at a stopping time with values in

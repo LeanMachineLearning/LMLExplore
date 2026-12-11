@@ -6,10 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
-import LMLExplore.Basic.ENNReal.BigOperators
-import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Finite
-import TauCeti.Data.EReal.Operations
 
 /-!
 # The rate and the growth of the designs on a finite alphabet
@@ -38,7 +35,10 @@ relative entropy (`ProbabilityTheory.klDiv_designLaw`) its bipolar rate is
 `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`. Whenever the bipolar rates of the tables of the designs
 `r ≠ 0` are `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs `k s : α → ℝ≥0∞`, the rate of the
 designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` [EVR26, Note 41, Section 5]
-(`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`).
+(`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`). Whenever the bipolar
+rates of the tables of the designs `⌈q x⌉` proportional to `x` are at least `q L` for every large
+`q`, the growth of the designs proportional to `x` is at least `L`
+(`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`).
 
 ## Main statements
 
@@ -54,8 +54,8 @@ designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` [EVR26, Note 41, Sect
 
 The lower bound on the growth takes the designs `⌈q x⌉` on the support of `x`. Since the bound
 `⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` is monotone and positively homogeneous in `x`
-(`ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul`), no concavity or continuity of the bound in `x` is
-used. The statements and proofs are adapted from
+(`ProbabilityTheory.mul_weightedKLInf_le_of_forall_mul_le`), no concavity or continuity of the
+bound in `x` is used. The statements and proofs are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
@@ -121,71 +121,14 @@ theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measu
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     (x : α → ℝ≥0) :
     designGrowth μ Λ x = (weightedKLInf μ Λ x : EReal) := by
-  refine le_antisymm (designGrowth_le_weightedKLInf hΛ x) ?_
-  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1 := fun ν hν a ↦ by
-    have := hΛ ν hν a
-    exact prob_le_one
-  set g := weightedKLInf μ Λ x with hg
-  refine EReal.ge_of_forall_gt_iff_ge.1 fun ℓ hℓ ↦ ?_
-  -- a nonpositive `ℓ` is below the growth, which is nonnegative
-  rcases le_or_gt ℓ 0 with hℓ0 | hℓ0
-  · exact (EReal.coe_le_coe_iff.2 hℓ0).trans (designGrowth_nonneg μ hΛ1 x)
-  refine le_designGrowth_of_forall_sub_le fun ε hε ↦ ?_
-  -- a denominator `q` with `1 / q < ε`, and the design `r = ⌈q x⌉` on the support of `x`
-  obtain ⟨q, hq⟩ := exists_nat_gt (ε⁻¹ : ℝ≥0)
-  have hq0 : 0 < q := by exact_mod_cast (inv_pos.2 hε).trans hq
-  have hqε : 1 ≤ (q : ℝ≥0) * ε := by
-    rw [← inv_le_iff_one_le_mul₀ hε]
-    exact hq.le
-  set r : α → ℕ := proportionalDesign x 0 q
-  have hr_ge (a : α) : (q : ℝ≥0∞) * x a ≤ r a := by
-    exact_mod_cast mul_le_proportionalDesign x 0 q a
-  -- the bipolar rate of the tables of `r` exceeds `q ℓ`
-  have hbr : ((q * ℓ : ℝ) : EReal) <
-      bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) := by
-    rw [bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r]
-    have h1 : ENNReal.ofReal ℓ < g := by
-      rwa [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_ennreal_ofReal, max_eq_left hℓ0.le]
-    have h2 : (q : ℝ≥0∞) * ENNReal.ofReal ℓ < (q : ℝ≥0∞) * g := by
-      rw [mul_comm, mul_comm (q : ℝ≥0∞)]
-      exact ENNReal.mul_lt_mul_left (by exact_mod_cast hq0.ne') (ENNReal.natCast_ne_top q) h1
-    -- the bound is monotone and positively homogeneous in the proportions
-    have h3 : (q : ℝ≥0∞) * g ≤ ⨅ ν ∈ Λ, ∑ a, (r a : ℝ≥0∞) * klDiv (μ a) (ν a) := by
-      have := mul_weightedKLInf_le_of_forall_mul_le (κ := μ) (Λ := Λ) (t := q) (x := x)
-        (y := fun a ↦ (r a : ℝ≥0)) fun a ↦ by exact_mod_cast hr_ge a
-      rw [hg]
-      simpa only [weightedKLInf_def, ENNReal.coe_natCast] using this
-    have h4 := h2.trans_le h3
-    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)] at h4
-    calc ((q * ℓ : ℝ) : EReal) = ((ENNReal.ofReal (q * ℓ) : ℝ≥0∞) : EReal) := by
-          rw [EReal.coe_ennreal_ofReal, max_eq_left (by positivity)]
-    _ < _ := EReal.coe_ennreal_lt_coe_ennreal_iff.2 h4
-  -- eventually `a_k ≥ k q ℓ` for the `k`-sample values `a_k` of the tables of `r`
-  have hΛr : ∀ P ∈ (fun ν ↦ designLaw ν r) '' Λ, P Set.univ ≤ 1 :=
-    fun _ ⟨ν, hν, h⟩ ↦ h ▸ designLaw_univ_le_one (hΛ1 ν hν) r
-  obtain ⟨k₀, hk₀⟩ := eventually_atTop.1 ((tendsto_maxLogGrowth_div_bipolarRate (designLaw μ r)
-    hΛr).eventually (eventually_gt_nhds hbr))
-  refine ⟨q * (k₀ + 1) * ℓ, fun m hm ↦ ?_⟩
-  rcases lt_or_ge m (q * (k₀ + 1)) with hmk | hmk
-  · -- few observations: the value is nonnegative
-    refine le_trans ?_ (designValue_nonneg μ hΛ1 _)
-    have : (m : ℝ) ≤ q * (k₀ + 1) := by exact_mod_cast hmk.le
-    exact EReal.coe_nonpos.2 (by nlinarith)
-  -- many observations: the design `⌈m (x + ε 𝟙_{supp x})⌉` contains `k = ⌊m / q⌋` tables of `r`
-  set k := m / q with hk_def
-  have hk : k₀ + 1 ≤ k := (Nat.le_div_iff_mul_le hq0).2 (by rw [mul_comm]; exact hmk)
-  have hk0 : 0 < k := by omega
-  have hkq : (k : ℝ≥0) * q ≤ m := by exact_mod_cast Nat.div_mul_le_self m q
-  have hdesign : k • r ≤ proportionalDesign x ε m := nsmul_proportionalDesign_le hqε hkq
-  calc ((m * ℓ - q * (k₀ + 1) * ℓ : ℝ) : EReal) ≤ ((k * (q * ℓ) : ℝ) : EReal) := by
-        rw [EReal.coe_le_coe_iff]
-        have h1 : (m : ℝ) ≤ k * q + q := by exact_mod_cast (Nat.lt_div_mul_add hq0).le
-        have h2 : (q : ℝ) ≤ q * (k₀ + 1) := le_mul_of_one_le_right (Nat.cast_nonneg _)
-          (by linarith [(Nat.cast_nonneg k₀ : (0 : ℝ) ≤ k₀)])
-        nlinarith
-  _ ≤ maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) k :=
-        ((EReal.coe_lt_div_natCast_iff hk0).1 (hk₀ k (by omega))).le
-  _ = designValue μ Λ (k • r) := maxLogGrowth_designLaw μ hΛ r k
-  _ ≤ designValue μ Λ (proportionalDesign x ε m) := designValue_mono hΛ hdesign
+  refine le_antisymm (designGrowth_le_weightedKLInf hΛ x)
+    (le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw hΛ (.of_forall fun q ↦ ?_))
+  rw [bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ,
+    EReal.coe_ennreal_le_coe_ennreal_iff]
+  -- the bound is monotone and positively homogeneous in the proportions
+  simpa only [weightedKLInf_def, ENNReal.coe_natCast] using
+    mul_weightedKLInf_le_of_forall_mul_le (κ := μ) (Λ := Λ) (t := q) (x := x)
+      (y := fun a ↦ (proportionalDesign x 0 q a : ℝ≥0)) fun a ↦ by
+        exact_mod_cast mul_le_proportionalDesign x 0 q a
 
 end ProbabilityTheory

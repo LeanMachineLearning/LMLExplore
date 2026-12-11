@@ -43,6 +43,8 @@ An additive content dominated by a finite measure is countably additive, since i
   null-measurable sets that is dominated by a finite measure is countably additive.
 * `MeasureTheory.countablyAdditivePart_apply_le`, `MeasureTheory.isGreatest_countablyAdditivePart`:
   the countably additive part of an additive content is the largest measure below it.
+* `MeasureTheory.countablyAdditivePart_apply_singleton`: on a space with measurable singletons, it
+  agrees with the content on the points.
 * `MeasureTheory.countablyAdditivePart_mono`, `MeasureTheory.countablyAdditivePart_coe`: the
   countably additive part is monotone, and a measure is its own countably additive part.
 * `MeasureTheory.AddContent.apply_ne_top_of_univ_ne_top`: an additive content of finite mass is
@@ -179,6 +181,22 @@ measure below `m` on the measurable sets. -/
 theorem isGreatest_countablyAdditivePart (m : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s}) :
     IsGreatest {μ : Measure α | ∀ s, MeasurableSet s → μ s ≤ m s} (countablyAdditivePart m) :=
   ⟨fun _ hs ↦ countablyAdditivePart_apply_le m hs, fun _ hμ ↦ le_countablyAdditivePart hμ⟩
+
+/-- **The countably additive part of an additive content agrees with it on the points**, on a space
+with measurable singletons. -/
+@[simp]
+theorem countablyAdditivePart_apply_singleton [MeasurableSingletonClass α]
+    (m : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s}) (x : α) :
+    countablyAdditivePart m {x} = m {x} := by
+  refine le_antisymm (countablyAdditivePart_apply_le m (measurableSet_singleton x)) ?_
+  -- the point mass `m {x} • δ_x` is below `m` on the measurable sets
+  have h : m {x} • Measure.dirac x ≤ countablyAdditivePart m := by
+    refine le_countablyAdditivePart fun s hs ↦ ?_
+    by_cases hx : x ∈ s
+    · simpa [hs, hx] using addContent_mono isSetRing_measurableSet.isSetSemiring
+        (measurableSet_singleton x) hs (singleton_subset_iff.2 hx)
+    · simp [hs, hx]
+  simpa using Measure.le_iff'.1 h {x}
 
 /-- The countably additive part of an additive content of finite mass is a finite measure. -/
 theorem isFiniteMeasure_countablyAdditivePart

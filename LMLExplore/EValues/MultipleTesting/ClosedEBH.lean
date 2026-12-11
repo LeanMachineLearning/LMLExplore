@@ -110,14 +110,14 @@ theorem measurable_meanECollection (hE : ∀ i, Measurable (E i)) (S : Finset ι
     Measurable (meanECollection E S) :=
   (Finset.measurable_sum S fun i _ ↦ hE i).div_const _
 
-/-- The mean e-collection is symmetric and nondecreasing in the e-values: replacing a member of a
-set by a hypothesis with a larger e-value does not decrease the mean. -/
-theorem meanECollection_insert_le_insert [DecidableEq ι] {S : Finset ι} {i j : ι} {ω : Ω}
-    (hi : i ∉ S) (hj : j ∉ S) (hij : E i ω ≤ E j ω) :
-    meanECollection E (insert i S) ω ≤ meanECollection E (insert j S) ω := by
-  rw [meanECollection_def, meanECollection_def, sum_insert hi, sum_insert hj,
-    card_insert_of_notMem hi, card_insert_of_notMem hj]
-  gcongr
+/-- The mean e-collection is exchange-monotone for the e-values: replacing a member of a set by a
+hypothesis with a larger e-value does not decrease the mean. -/
+theorem exchangeMonotone_meanECollection [DecidableEq ι] (E : ι → Ω → ℝ≥0∞) (ω : Ω) :
+    ExchangeMonotone (meanECollection E · ω) (E · ω) :=
+  exchangeMonotone_iff.2 fun S i j hi hj hij ↦ by
+    rw [meanECollection_def, meanECollection_def, sum_insert hi, sum_insert hj,
+      card_insert_of_notMem hi, card_insert_of_notMem hj]
+    gcongr
 
 /-- The mean of e-variables `E i` for the hypotheses `i ∈ S` is an e-variable for the
 intersection of their nulls. -/
@@ -275,7 +275,7 @@ theorem IsMeanConsistent.of_forall_le (h : IsMeanConsistent e α R) (hT : #T = #
   mem_eClosure_meanECollection_iff.1 <|
     mem_eClosure_of_forall_le (Ω := Unit) (e := meanECollection fun i _ ↦ e i) (ω := ())
       (fun _ _ _ _ _ hR hNR ↦ fdp_le_fdp hR hNR)
-      (fun _ _ _ hi hj hij ↦ meanECollection_insert_le_insert hi hj hij)
+      (exchangeMonotone_meanECollection _ ())
       (mem_eClosure_meanECollection_iff.2 h) hT hTe
 
 /-- **Closed e-BH** [XSF+26, §5.1, Lemma 52]: some mean-consistent set has the largest size among

@@ -10,6 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.Probability.ProductMeasure
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
@@ -19,7 +20,9 @@ import LMLExplore.Probability.Martingale.SubGaussian
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Probability.Independence.Integration
+import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.Probability.StrongLaw
 
 /-!
@@ -40,7 +43,9 @@ of a product over `k` blocks is the `k`-th power of the expectation of one facto
 of large numbers holds along the blocks, and so do Hoeffding's inequality, Wald's bound on first
 passage times and the summability of the lower deviations of the sums over the blocks of a bounded
 function. Since the shifts preserve the i.i.d. law, the same holds for the blocks after the first
-`s` terms, for every offset `s`.
+`s` terms, for every offset `s`. A random time that is at most `k m` once the sum of a function
+over the first `k` blocks reaches a level then satisfies Wald's bound, and a process that is at
+least such a sum up to `o(n)` grows in expectation at least at the mean of the function per term.
 
 ## Main definitions
 
@@ -50,7 +55,9 @@ function. Since the shifts preserve the i.i.d. law, the same holds for the block
 ## Main statements
 
 * `MeasureTheory.seqBlockProd_ofReal_exp`: the product of the bets `exp v` over the first `k`
-  blocks is the exponential of the sum of `v` over these blocks.
+  blocks is the exponential of the sum of `v` over these blocks;
+  `MeasureTheory.le_seqBlockProd_ofReal_exp_iff`: it reaches `c` exactly when the sum reaches
+  `log c`.
 * `MeasureTheory.measurePreserving_seqBlock_infinitePi`: the blocks of `m` terms of an independent
   sequence form an independent sequence, of the `m`-fold products of the laws of their terms.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
@@ -64,10 +71,17 @@ function. Since the shifts preserve the i.i.d. law, the same holds for the block
   observations; `ProbabilityTheory.ae_tendsto_sum_seqBlock_shift_iterate_mod_div`: the same along
   the blocks that end at each time, after the first `n % m` terms.
 * `ProbabilityTheory.integral_sum_seqBlock_shift_iterate`: the expectation of the sum of a function
-  over the first `k` blocks of a shifted i.i.d. sequence.
+  over the first `k` blocks of a shifted i.i.d. sequence;
+  `ProbabilityTheory.le_liminf_eintegral_div_of_le_sum_seqBlock`: under an i.i.d. law, a process
+  that is, for all large `n`, almost surely at least the sum of an integrable `u` over the first
+  `n / m` blocks of the sequence shifted by `s n` terms, up to `o(n)`, has
+  `liminf (1/n) 𝔼[X n] ≥ (∫ u) / m`.
 * `ProbabilityTheory.measure_sum_seqBlock_sub_ge_le`: Hoeffding's inequality along the blocks.
 * `ProbabilityTheory.lintegral_hittingAfter_sum_seqBlock_le`: Wald's bound on the expected number
   of blocks over which the sum of a function bounded above reaches a level;
+  `ProbabilityTheory.lintegral_toENNReal_le_of_le_sum_seqBlock`: for `m ≠ 0`, `m` times that bound
+  for a random time that is at most `k m` whenever the sum over the first `k` blocks reaches the
+  level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
   for the number of blocks over which the product of the bets `exp v` reaches a level `c`.
 * `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_mul_ne_top`: the probabilities that the sum of
@@ -197,8 +211,16 @@ these blocks. -/
 lemma seqBlockProd_ofReal_exp {m : ℕ} (v : (Fin m → 𝓧) → ℝ) (k : ℕ) (ω : ℕ → 𝓧) :
     seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) k ω =
       ENNReal.ofReal (Real.exp (∑ j ∈ Finset.range k, v (seqBlock m j ω))) := by
-  rw [seqBlockProd_def, ← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le,
-    ← Real.exp_sum]
+  rw [seqBlockProd_def, ENNReal.ofReal_exp_sum]
+
+/-- The product of the bets `exp v` over `k` blocks reaches `c` exactly when the sum of `v` over
+these blocks reaches `b = log c`. -/
+lemma le_seqBlockProd_ofReal_exp_iff {m : ℕ} {v : (Fin m → 𝓧) → ℝ} {c : ℝ≥0∞} {b : ℝ}
+    (hcb : ENNReal.log c = b) {k : ℕ} {ω : ℕ → 𝓧} :
+    c ≤ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) k ω ↔
+      b ≤ ∑ j ∈ Finset.range k, v (seqBlock m j ω) := by
+  rw [← ENNReal.log_le_log_iff, seqBlockProd_ofReal_exp, ENNReal.log_ofReal_exp, hcb]
+  exact EReal.coe_le_coe_iff
 
 /-! ### The blocks of an independent sequence -/
 
@@ -304,6 +326,35 @@ theorem lintegral_hittingAfter_sum_seqBlock_le (μ : ℕ → Measure 𝓧)
     (fun j ↦ (hva j).trans_eq (integral_comp_seqBlock μ m j hv.aestronglyMeasurable).symm)
     (fun _ ↦ ae_of_all _ fun _ ↦ hvC _) b
 
+/-- **Wald's bound for a random time dominated by the walk along blocks.** Let `v` be a measurable
+function of `m ≠ 0` terms, bounded above by `C`, whose means under the laws
+`Measure.pi fun i ↦ μ (j * m + i)` of the blocks are at least `a > 0`, and let `τ` be a random time
+with `τ ω ≤ k m` whenever the sum of the values of `v` over the first `k` blocks of `m` terms of `ω`
+reaches `b`. Under the product `Measure.infinitePi μ` of probability measures, the expectation of
+`τ` is at most `m (b + C) / a`. -/
+theorem lintegral_toENNReal_le_of_le_sum_seqBlock (μ : ℕ → Measure 𝓧)
+    [∀ i, IsProbabilityMeasure (μ i)] {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ}
+    (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C) {a : ℝ} (ha : 0 < a)
+    (hva : ∀ j, a ≤ ∫ x, v x ∂Measure.pi fun i : Fin m ↦ μ (j * m + i)) {b : ℝ}
+    {τ : (ℕ → 𝓧) → WithTop ℕ}
+    (hτ : ∀ k ω, b ≤ ∑ j ∈ Finset.range k, v (seqBlock m j ω) → τ ω ≤ (k * m : ℕ)) :
+    ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi μ ≤ ENNReal.ofReal (m * (b + C) / a) := by
+  -- `τ` is at most `m` times the number of blocks over which the sum of `v` reaches `b`
+  calc ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi μ
+  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter
+        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
+        ∂Measure.infinitePi μ :=
+    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ hτ k ω hk
+  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter
+        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
+        ∂Measure.infinitePi μ :=
+    lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)
+  _ ≤ m * ENNReal.ofReal ((b + C) / a) := by
+    gcongr
+    exact lintegral_hittingAfter_sum_seqBlock_le μ hv hvC ha hva b
+  _ = ENNReal.ofReal (m * (b + C) / a) := by
+    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _), mul_div_assoc]
+
 /-- **Expected number of blocks of a block test.** Let `v` be a measurable function on `m`
 observations, bounded above by `C`, of mean `a > 0` under `Q₁ ^ m`. Under the i.i.d. law of
 `Q₁`, the first number of blocks of `m` observations over which the product of the bets `exp v`
@@ -321,8 +372,8 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
       (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
     refine hittingAfter_apply_congr fun k _ ↦ ?_
-    rw [Set.mem_Ici, Set.mem_Ici, ← ENNReal.log_le_log_iff, seqBlockProd_ofReal_exp,
-      ENNReal.log_ofReal_exp, hcb, EReal.coe_le_coe_iff]
+    rw [Set.mem_Ici, Set.mem_Ici]
+    exact le_seqBlockProd_ofReal_exp_iff hcb
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
@@ -487,6 +538,44 @@ theorem integral_sum_seqBlock_shift_iterate (Q : Measure 𝓧) [IsProbabilityMea
         rw [hmp.map_eq]
         exact integral_comp_seqBlock (fun _ ↦ Q) m i hu.aestronglyMeasurable
   simp [h]
+
+/-- **Growth in expectation of a process above the walk along the blocks.** Let `u` be a function
+of `m` terms, integrable under the `m`-fold product of `Q`, and let `X n` be functions of the
+sequence with values in `EReal` such that, for all large `n`, almost surely, `X n` is at least
+`c n` plus the sum of `u` over the first `n / m` blocks of `m` terms of the sequence shifted by
+`s n` terms, where `c n / n → 0`. Under the i.i.d. law of `Q`, `(1/n) 𝔼[X n]` has `liminf` at
+least the normalized mean `(∫ u ∂Q ^ m) / m`. -/
+theorem le_liminf_eintegral_div_of_le_sum_seqBlock (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {m : ℕ} {u : (Fin m → 𝓧) → ℝ} (hu : Integrable u (Measure.pi fun _ : Fin m ↦ Q))
+    {c : ℕ → ℝ} (hc : Tendsto (fun n : ℕ ↦ c n / n) atTop (𝓝 0)) {s : ℕ → ℕ}
+    {X : ℕ → (ℕ → 𝓧) → EReal}
+    (hX : ∀ᶠ n in atTop, ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+      ((c n + ∑ i ∈ Finset.range (n / m), u (seqBlock m i ((shift 𝓧)^[s n] ω)) : ℝ) : EReal) ≤
+        X n ω) :
+    (((∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q) / m : ℝ) : EReal) ≤
+      liminf (fun n : ℕ ↦ (∫ᵉ ω, X n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal))
+        atTop := by
+  set μ := ∫ x, u x ∂Measure.pi fun _ : Fin m ↦ Q
+  have hsum (n : ℕ) : Integrable (fun ω ↦ ∑ i ∈ Finset.range (n / m),
+      u (seqBlock m i ((shift 𝓧)^[s n] ω))) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
+    integrable_finsetSum _ fun i _ ↦ integrable_comp_seqBlock_shift_iterate Q hu i _
+  -- the expectation of the lower bound at time `n` is `c n + (n / m) μ`
+  have hval (n : ℕ) : ∫ ω, (c n + ∑ i ∈ Finset.range (n / m),
+      u (seqBlock m i ((shift 𝓧)^[s n] ω))) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
+        c n + (n / m : ℕ) * μ := by
+    rw [integral_add (integrable_const _) (hsum n), integral_sum_seqBlock_shift_iterate Q hu]
+    simp [μ]
+  have hlim : Tendsto (fun n : ℕ ↦ (c n + (n / m : ℕ) * μ) / n) atTop (𝓝 (μ / m)) := by
+    have h := hc.add ((LMLExplore.tendsto_nat_div_div_atTop (m := m)).mul_const μ)
+    rw [zero_add, inv_mul_eq_div] at h
+    refine h.congr fun n ↦ ?_
+    rw [add_div, div_mul_eq_mul_div]
+  refine EReal.le_liminf_div_natCast_of_le hlim (hX.mono fun n hn ↦ ?_)
+  have hcsum : Integrable (fun ω ↦ c n + ∑ i ∈ Finset.range (n / m),
+      u (seqBlock m i ((shift 𝓧)^[s n] ω))) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
+    (integrable_const _).add (hsum n)
+  rw [← hval n, ← eintegral_eq_integral hcsum]
+  exact eintegral_mono_ae hn
 
 /-- **Hoeffding's inequality along the blocks.** Under the i.i.d. law of `Q`, for a measurable
 function `u` of `m` terms with values in `[a, b]`, the probability that the sum of `u` minus its
