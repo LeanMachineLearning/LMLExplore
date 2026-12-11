@@ -227,17 +227,15 @@ mass at `x` plus `γ` times the resolvent from the next state. -/
 theorem dirac_add_resolvent_comp_apply (γ : ℝ≥0) (κ : Kernel α α) (x : α) :
     Measure.dirac x + (γ : ℝ≥0∞) • (resolvent γ κ ∘ₖ κ) x = resolvent γ κ x := by
   ext s hs
-  have h (n : ℕ) : Measurable fun y ↦ (γ : ℝ≥0∞) ^ n * (κ ^ n) y s :=
-    ((κ ^ n).measurable_coe hs).const_mul _
   rw [add_apply, smul_apply, smul_eq_mul, comp_apply' _ _ _ hs,
     resolvent_apply' _ _ _ hs, tsum_eq_zero_add' CompleteLattice.summable]
   simp_rw [resolvent_apply' _ _ _ hs]
-  rw [lintegral_tsum fun n ↦ (h n).aemeasurable, ← ENNReal.tsum_mul_left]
+  rw [lintegral_tsum_const_mul _ fun n ↦ ((κ ^ n).measurable_coe hs).aemeasurable,
+    ← ENNReal.tsum_mul_left]
   congr 1
   · simp [one_def, Kernel.id_apply]
   · refine tsum_congr fun n ↦ ?_
-    rw [lintegral_const_mul _ ((κ ^ n).measurable_coe hs), pow_succ, pow_succ, mul_eq_comp,
-      comp_apply' _ _ _ hs]
+    rw [pow_succ, pow_succ, mul_eq_comp, comp_apply' _ _ _ hs]
     ring
 
 /-- The resolvent identity `R_γ = 1 + γ R_γ κ`, as measures: the resolvent from `x` is the Dirac
