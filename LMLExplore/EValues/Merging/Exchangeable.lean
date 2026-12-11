@@ -79,10 +79,12 @@ number. The proof splits these orderings according to the last prefix whose mean
 event that is invariant under the permutations of that prefix.
 
 The characterization and the non-admissibility have no published source other than
-[EVR26, Note 09]. The statements and proofs are adapted from the formalization in the paper
-project `RemyDegenne/evalues_research` (same author), files
+[EVR26, Note 09]. The statements, and the proofs of the exchangeable Markov inequality and of the
+non-admissibility, are adapted from the formalization in the paper project
+`RemyDegenne/evalues_research` (same author), files
 `EValuesResearch/ForLMLExplore/EValues/ExchangeableMerging.lean` (statements, commit `9c51e1d`) and
-`EValuesResearch/Results/ExchangeableMerging.lean` (proofs, commit `af4950b`).
+`EValuesResearch/Results/ExchangeableMerging.lean` (proofs, commit `af4950b`). The proof of the
+characterization is not: it derives it from [VW21, Theorem 3.2] through the reduction above.
 
 ## References
 
@@ -209,25 +211,33 @@ theorem isExchangeableEMerging_iff_isEMerging_sum_perm_div {F : (ι → ℝ≥0�
     mergingNull_exchangeableLaws]
   exact ⟨fun hF ↦ ⟨hF.measurable, (h hF.measurable).1 hF⟩, fun ⟨hF, hA⟩ ↦ (h hF).2 hA⟩
 
-/-- The symmetrization of a function of finitely many e-values is measurable. -/
-private lemma measurable_sum_perm_div {F : (ι → ℝ≥0∞) → ℝ≥0∞} (hF : Measurable F) :
-    Measurable fun e : ι → ℝ≥0∞ ↦
-      (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞) :=
-  (Finset.measurable_sum _ fun σ _ ↦ hF.comp (by fun_prop)).div_const _
-
 /-- The symmetrization of a measurable function of finitely many e-values, which is symmetric, is an
-e-merging function exactly when it is at most `λ + (1 - λ) * mean` at the points with finite
-coordinates, for some `λ ≤ 1` [VW21, Theorem 3.2]. -/
+e-merging function exactly when it is at most `(1 - l) + l * mean` at the points with finite
+coordinates, for some `l ≤ 1`: a special case of [VW21, Theorem 3.2], with `l = 1 - λ`. -/
 private lemma isEMerging_sum_perm_div_iff {F : (ι → ℝ≥0∞) → ℝ≥0∞} (hF : Measurable F) :
     (IsEMerging fun e ↦
         (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞)) ↔
-      ∃ lam ≤ (1 : ℝ≥0), ∀ e : ι → ℝ≥0,
+      ∃ l : ℝ≥0∞, l ≤ 1 ∧ ∀ e : ι → ℝ≥0,
         (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞) ≤
-          lam + (1 - lam) * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞)) := by
-  rw [isEMerging_iff_of_symmetric fun τ e ↦ congrArg (· / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞))
-    (Fintype.sum_equiv (Equiv.mulLeft τ) (fun σ ↦ F fun i ↦ (e (τ (σ i)) : ℝ≥0∞))
-      (fun σ ↦ F fun i ↦ (e (σ i) : ℝ≥0∞)) fun _ ↦ rfl)]
-  exact and_iff_right (measurable_sum_perm_div hF)
+          (1 - l) + l * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞)) := by
+  rw [isEMerging_iff_of_symmetric fun τ e ↦ by
+      simp only [Equiv.Perm.sum_comp_mul_left F (fun i ↦ (e i : ℝ≥0∞)) τ],
+    and_iff_right (by fun_prop)]
+  -- the bound `λ + (1 - λ) * mean` of [VW21, Theorem 3.2], with `l = 1 - λ`
+  constructor
+  · rintro ⟨lam, hlam, hle⟩
+    refine ⟨((1 - lam : ℝ≥0) : ℝ≥0∞), ENNReal.coe_le_one_iff.2 tsub_le_self, fun e ↦ ?_⟩
+    rw [ENNReal.coe_sub, ENNReal.coe_one,
+      ENNReal.sub_sub_cancel ENNReal.one_ne_top (ENNReal.coe_le_one_iff.2 hlam)]
+    exact hle e
+  · rintro ⟨l, hl, h⟩
+    have hlam : (((1 - l).toNNReal : ℝ≥0) : ℝ≥0∞) = 1 - l :=
+      ENNReal.coe_toNNReal (ENNReal.sub_ne_top ENNReal.one_ne_top)
+    refine ⟨(1 - l).toNNReal, ?_, fun e ↦ ?_⟩
+    · rw [← ENNReal.coe_le_coe, hlam, ENNReal.coe_one]
+      exact tsub_le_self
+    · rw [hlam, ENNReal.sub_sub_cancel ENNReal.one_ne_top hl]
+      exact h e
 
 /-- The symmetrization of a merging function for exchangeable e-values is at most
 `(1 - l) + l * mean` at every point with finite coordinates, for some `l ≤ 1`
@@ -236,15 +246,9 @@ theorem IsExchangeableEMerging.exists_sum_perm_div_le {F : (ι → ℝ≥0∞) �
     (hF : IsExchangeableEMerging F) :
     ∃ l : ℝ≥0∞, l ≤ 1 ∧ ∀ e : ι → ℝ≥0,
       (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞) ≤
-        (1 - l) + l * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞)) := by
-  -- the characterization of the symmetric e-merging functions [VW21, Theorem 3.2], applied to
-  -- the symmetrization, with `l = 1 - λ`
-  obtain ⟨lam, hlam, hle⟩ := (isEMerging_sum_perm_div_iff hF.measurable).1
+        (1 - l) + l * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞)) :=
+  (isEMerging_sum_perm_div_iff hF.measurable).1
     (isExchangeableEMerging_iff_isEMerging_sum_perm_div.1 hF).2
-  refine ⟨((1 - lam : ℝ≥0) : ℝ≥0∞), ENNReal.coe_le_one_iff.2 tsub_le_self, fun e ↦ ?_⟩
-  rw [ENNReal.coe_sub, ENNReal.coe_one,
-    ENNReal.sub_sub_cancel ENNReal.one_ne_top (ENNReal.coe_le_one_iff.2 hlam)]
-  exact hle e
 
 /-- A measurable function whose symmetrization is at most `(1 - l) + l * mean` at every point
 with finite coordinates, for some `l ≤ 1`, is a merging function for exchangeable e-values
@@ -254,16 +258,9 @@ theorem isExchangeableEMerging_of_sum_perm_div_le {F : (ι → ℝ≥0∞) → �
     (h : ∀ e : ι → ℝ≥0,
       (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞) ≤
         (1 - l) + l * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞))) :
-    IsExchangeableEMerging F := by
-  -- with `λ = 1 - l`, the bound is that of [VW21, Theorem 3.2] for the symmetrization
-  have hlam : (((1 - l).toNNReal : ℝ≥0) : ℝ≥0∞) = 1 - l :=
-    ENNReal.coe_toNNReal (ENNReal.sub_ne_top ENNReal.one_ne_top)
-  refine isExchangeableEMerging_iff_isEMerging_sum_perm_div.2 ⟨hF,
-    (isEMerging_sum_perm_div_iff hF).2 ⟨(1 - l).toNNReal, ?_, fun e ↦ ?_⟩⟩
-  · rw [← ENNReal.coe_le_coe, hlam, ENNReal.coe_one]
-    exact tsub_le_self
-  · rw [hlam, ENNReal.sub_sub_cancel ENNReal.one_ne_top hl]
-    exact h e
+    IsExchangeableEMerging F :=
+  isExchangeableEMerging_iff_isEMerging_sum_perm_div.2
+    ⟨hF, (isEMerging_sum_perm_div_iff hF).2 ⟨l, hl, h⟩⟩
 
 /-- **The merging functions for exchangeable e-values** [EVR26, Note 09]: a function of finitely
 many e-values is one exactly when it is measurable and, for some `l ≤ 1`, its symmetrization is at

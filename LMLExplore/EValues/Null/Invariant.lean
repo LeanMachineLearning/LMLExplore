@@ -284,8 +284,7 @@ theorem isEVar_inter_smulInvariantMeasure_iff {S : Set (Measure Ω)}
     (hS : ∀ μ ∈ S, symmetrization G μ ∈ S) (hX : Measurable X) :
     IsEVar X (S ∩ {μ | SMulInvariantMeasure G Ω μ}) ↔
       IsEVar (fun x ↦ (∑ g : G, X (g • x)) / Fintype.card G) S := by
-  refine ⟨fun h ↦ ⟨(Finset.measurable_sum _ fun g _ ↦ hX.comp (measurable_const_smul g)).div_const
-    _, fun μ hμ ↦ ?_⟩, fun h ↦ ⟨hX, fun μ hμ ↦ ?_⟩⟩
+  refine ⟨fun h ↦ ⟨by fun_prop, fun μ hμ ↦ ?_⟩, fun h ↦ ⟨hX, fun μ hμ ↦ ?_⟩⟩
   · rw [← lintegral_symmetrization hX]
     exact h.lintegral_le_one ⟨hS μ hμ, smulInvariantMeasure_symmetrization⟩
   · have := Set.mem_ofPred.1 hμ.2
