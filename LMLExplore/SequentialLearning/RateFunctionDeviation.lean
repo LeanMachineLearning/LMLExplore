@@ -81,6 +81,11 @@ same bounds for that statistic.
 
 * `LMLExplore.streamMeasure_le_mul_rateFunction_le`: for an integrable arm and `s` rewards in the
   stream model, `P(z ≤ s I_a(μ̂_s)) ≤ 2 exp (-z)`.
+* `LMLExplore.streamMeasure_exists_mul_rateFunction_eq_top`: almost surely, the statistic
+  `s I_a(μ̂_s)` of an integrable arm is finite for every number `s` of rewards.
+* `LMLExplore.streamMeasure_exists_mul_card_mul_add_le_sum_of`: a joint deviation bound for
+  `ℝ≥0∞`-valued statistics of the arms of `S` in the stream model, from any bound for independent
+  real processes with exponential tails.
 * `LMLExplore.streamMeasure_exists_log_add_le_mul_rateFunction_le`: [LS, Lemma 33.8] for the rate
   function, in the stream model.
 * `LMLExplore.streamMeasure_exists_card_mul_log_add_le_sum_mul_rateFunction_le`: the joint
@@ -224,7 +229,7 @@ theorem streamMeasure_exists_two_mul_add_le_mul_rateFunction_le [Countable α] {
 
 /-- In the reward stream model, if the rewards of the arm `a` are integrable, then almost surely
 the statistic `s I_a(μ̂_s)` of the first `s` rewards is finite for every `s`. -/
-private lemma streamMeasure_exists_mul_rateFunction_eq_top {a : α} (hν : Integrable id (ν a)) :
+theorem streamMeasure_exists_mul_rateFunction_eq_top {a : α} (hν : Integrable id (ν a)) :
     streamMeasure ν {ω | ∃ s : ℕ,
       (s : ℝ≥0∞) * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) = ∞} = 0 := by
   rw [Set.ofPred_exists]
@@ -257,7 +262,7 @@ probability that `#S g (∑ a, n a) + x ≤ ∑ a, T a (n a)` for some `n` for a
 processes `T a`, `a ∈ S`, with these tails, then the probability that
 `c (#S g n + x + #S d) ≤ ∑ a ∈ S, F a (s a)` for some numbers of rewards `s : α → ℕ`, with
 `n = ∑ a ∈ S, s a`, is at most `B`. -/
-private lemma streamMeasure_exists_mul_card_mul_add_le_sum_of (S : Finset α)
+theorem streamMeasure_exists_mul_card_mul_add_le_sum_of (S : Finset α)
     {F : α → (ℕ → ℝ) → ℕ → ℝ≥0∞} (hFm : ∀ a s, Measurable fun f ↦ F a f s)
     (hF_top : ∀ a ∈ S, streamMeasure ν {ω | ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞} = 0)
     {g : ℕ → ℝ} {c : ℝ} (hc : 0 < c) (d x : ℝ) {B : ℝ≥0∞}
