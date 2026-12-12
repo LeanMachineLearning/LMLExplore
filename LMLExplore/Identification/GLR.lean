@@ -11,6 +11,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.TransportationCost
+public import LMLExplore.SequentialLearning.CalibrationExp
 public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
@@ -73,6 +74,9 @@ time.
   `fun n _ ↦ unionBoundThreshold K x n`.
 * `unionBoundLevel K δ`: the level `x_δ = log (1 / δ) + 2 K (1 + log (1 + log (1 / δ)))` of
   confidence `δ`.
+* `iteratedLogThreshold S x n h`: the threshold `3 ∑ a ∈ S, log (1 + log N_a) + #S 𝒞^exp(x / #S)`
+  of Kaufmann and Koolen for the arms of `S` at the level `x` [KK21, Proposition 15], which reads
+  the history `h` through the pull counts `N_a`.
 
 ## Main statements
 
@@ -132,6 +136,9 @@ time.
   `β_{x_{(n + 1) ^ (-p)}}(n)` of the confidence levels `(n + 1) ^ (-p)` are `o(√n)`.
 * `IdentTask.stopsAS_glrt_unionBoundThreshold`: a GLRT with the thresholds `β_{x_δ}` and a finite
   expected stopping time at arbitrarily small `δ` stops almost surely at every `δ ∈ (0, 1]`.
+* `natCast_mul_exp_neg_log_div_le`: `k exp (-log (k / δ)) ≤ δ`, the level `log (k / δ)` of a
+  union bound over `k` events for tail bounds `exp (-x)`, such as those of the thresholds
+  `iteratedLogThreshold`.
 
 ## References
 
@@ -143,8 +150,8 @@ time.
 * [DKM19] R. Degenne, W. M. Koolen and P. Ménard, *Non-asymptotic pure exploration by solving
   games*, NeurIPS 2019, Theorem 1 and Lemmas 1–2.
 * [KK21] E. Kaufmann and W. M. Koolen, *Mixture martingales revisited with applications to
-  sequential tests and confidence intervals*, JMLR 22 (2021), whose thresholds depend on the pull
-  counts.
+  sequential tests and confidence intervals*, JMLR 22 (2021), Proposition 15, whose thresholds
+  depend on the pull counts.
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Lemma 33.7.
 -/
@@ -826,3 +833,56 @@ lemma stopsAS_glrt_unionBoundThreshold
   exact antitoneOn_unionBoundLevel _ ⟨hδ₀δ.1, hδ₀δ.2.trans hδ1⟩ ⟨hδ, hδ1⟩ hδ₀δ.2
 
 end LMLExplore.Identification.IdentTask
+
+/-! ### Thresholds with iterated-logarithm corrections -/
+
+namespace LMLExplore.Identification
+
+open Real
+
+open scoped Finset
+
+variable {α 𝓨 : Type*} [DecidableEq α]
+
+/-- The GLR stopping threshold of Kaufmann and Koolen for the arms of a set `S` at the level `x`,
+after `n` rounds with history `h` [KK21, Proposition 15]:
+`3 ∑ a ∈ S, log (1 + log N_a) + #S 𝒞^exp(x / #S)`, with the pull counts `N_a` of `h` and the
+calibration function `𝒞^exp` (`LMLExplore.calibrationExp`). The iterated-logarithm corrections
+read the history through the pull counts. Each correction is nonnegative, and is written as a
+separate term of the sum in `ℝ≥0∞`. -/
+noncomputable def iteratedLogThreshold (S : Finset α) (x : ℝ) (n : ℕ) (h : Hist Unit α 𝓨 n) :
+    ℝ≥0∞ :=
+  ∑ a ∈ S, ENNReal.ofReal (3 * log (1 + log (pullCount' n h a))) +
+    ENNReal.ofReal (#S * calibrationExp (x / #S))
+
+lemma iteratedLogThreshold_def (S : Finset α) (x : ℝ) (n : ℕ) (h : Hist Unit α 𝓨 n) :
+    iteratedLogThreshold S x n h =
+      ∑ a ∈ S, ENNReal.ofReal (3 * log (1 + log (pullCount' n h a))) +
+        ENNReal.ofReal (#S * calibrationExp (x / #S)) := (rfl)
+
+/-- The threshold of the empty set of arms is `0`. -/
+@[simp]
+lemma iteratedLogThreshold_empty (x : ℝ) (n : ℕ) (h : Hist Unit α 𝓨 n) :
+    iteratedLogThreshold ∅ x n h = 0 := by
+  simp [iteratedLogThreshold_def]
+
+/-- The threshold is a measurable function of the history. -/
+lemma measurable_iteratedLogThreshold {mα : MeasurableSpace α} [MeasurableSingletonClass α]
+    {m𝓨 : MeasurableSpace 𝓨} (S : Finset α) (x : ℝ) (n : ℕ) :
+    Measurable fun h : Hist Unit α 𝓨 n ↦ iteratedLogThreshold S x n h := by
+  simp_rw [iteratedLogThreshold_def]
+  refine Measurable.add_const (Finset.measurable_sum _ fun a _ ↦ ?_) _
+  exact ENNReal.measurable_ofReal.comp
+    ((measurable_from_nat (f := fun k : ℕ ↦ 3 * log (1 + log k))).comp
+      (measurable_pullCount' n a))
+
+/-- **The level `log (k / δ)` has confidence `δ` for a union bound over `k` events**: for `δ > 0`,
+`k exp (-log (k / δ)) ≤ δ`, including for `k = 0`. -/
+lemma natCast_mul_exp_neg_log_div_le (k : ℕ) {δ : ℝ} (hδ : 0 < δ) :
+    k * exp (-log (k / δ)) ≤ δ := by
+  rcases eq_or_ne k 0 with rfl | hk
+  · simpa using hδ.le
+  simpa using Real.mul_exp_neg_log_div_le (Nat.cast_pos.2 (Nat.pos_of_ne_zero hk)) one_pos hδ
+    (mul_one _).le
+
+end LMLExplore.Identification
