@@ -15,9 +15,13 @@ public import TauCeti.MeasureTheory.Constructions.Polish.Analytic
 A function `f : α → β` from a topological space to an order is *upper semianalytic* if each of
 its strict superlevel sets `{x | c < f x}` is analytic (`MeasureTheory.AnalyticSet`), and *lower
 semianalytic* if each strict sublevel set `{x | f x < c}` is [Cle26c, §2]. Borel functions on a
-Polish space are both, and the classes are closed under the operations of dynamic programming:
-countable suprema, suprema over an analytic set of parameters, precomposition by Borel maps from a
-Polish space. This file defines them, gives that API, and proves the analytic sandwich
+Polish space are both. The classes are closed under operations of dynamic programming. For functions
+into a complete linear order, upper semianalytic functions are closed under countable suprema and
+suprema over an analytic set of parameters in a Hausdorff space, and lower semianalytic functions
+under the corresponding infima. Both classes are closed under precomposition by Borel maps from a
+Polish space into a space where equality is a measurable relation (`MeasurableEq`).
+
+This file defines the two classes, gives that API, and proves the analytic sandwich
 [Cle26c, Lemma 1]: on a Hausdorff space, between an upper semianalytic real or extended real
 function and a larger lower semianalytic one lies a Borel function. With `u = l`, a real or extended
 real function on a Hausdorff space that is both upper and lower semianalytic is Borel, the
@@ -26,7 +30,7 @@ dominating hyperplanes for functions that are only upper semianalytic.
 
 Two facts on analytic sets come first: the image of an analytic set under a Borel map into a
 second-countable space is analytic, and so is its preimage under a Borel map from a Polish space
-into a space where equality is a measurable relation (`MeasurableEq`).
+into a space with `MeasurableEq`.
 
 ## Main definitions
 
@@ -41,8 +45,8 @@ into a space where equality is a measurable relation (`MeasurableEq`).
 * `Measurable.upperSemianalytic`, `Measurable.lowerSemianalytic`: Borel functions on a Polish space
   are semianalytic.
 * `MeasureTheory.UpperSemianalytic.iSup`, `MeasureTheory.UpperSemianalytic.biSup_right`: countable
-  suprema, and suprema over an analytic set of parameters, of upper semianalytic functions are
-  upper semianalytic.
+  suprema, and suprema over an analytic set of parameters in a Hausdorff space, of upper
+  semianalytic functions into a complete linear order are upper semianalytic.
 * `MeasureTheory.UpperSemianalytic.analyticSet_lt`: `{x | g x < f x}` is analytic for `f` upper
   semianalytic and `g` Borel.
 * `MeasureTheory.exists_measurable_ereal_rat_le_le_of_analyticSet`: on a Hausdorff space, for
@@ -373,29 +377,31 @@ lemma LowerSemianalytic.add [T2Space α] {f g : α → ℝ} (hf : LowerSemianaly
     (hg : LowerSemianalytic g) : LowerSemianalytic (f + g) := by
   simpa [neg_add_rev, add_comm] using (hf.neg.add hg.neg).neg
 
-/-- The product of an upper semianalytic real function by a nonnegative Borel function on a Polish
-space is upper semianalytic. -/
-lemma UpperSemianalytic.mul_left_of_nonneg [PolishSpace α] [MeasurableSpace α] [BorelSpace α]
+/-- The product of an upper semianalytic real function by a nonnegative Borel function is upper
+semianalytic. -/
+lemma UpperSemianalytic.mul_left_of_nonneg [MeasurableSpace α] [BorelSpace α]
     {f w : α → ℝ} (hf : UpperSemianalytic f) (hw : Measurable w) (hw₀ : 0 ≤ w) :
     UpperSemianalytic fun x ↦ w x * f x := by
   intro c
-  have h : {x | c < w x * f x} =
-      ({x | c / w x < f x} ∩ {x | 0 < w x}) ∪ {x | w x = 0 ∧ c < 0} := by
+  -- Where `w` vanishes the product is `0`, and the levels `-n` of `f` cover the space.
+  have h : {x | c < w x * f x} = ({x | c / w x < f x} ∩ {x | 0 < w x}) ∪
+      ⋃ n : ℕ, {x | -(n : ℝ) < f x} ∩ {x | w x = 0 ∧ c < 0} := by
     ext x
-    simp only [mem_ofPred_eq, mem_union, mem_inter_iff]
+    simp only [mem_ofPred_eq, mem_union, mem_inter_iff, mem_iUnion, exists_and_right]
+    have hn : ∃ n : ℕ, -(n : ℝ) < f x := (exists_nat_gt (-f x)).imp fun _ ↦ neg_lt.1
     rcases (hw₀ x).lt_or_eq with hx | hx
     · rw [Pi.zero_apply] at hx
       rw [div_lt_iff₀' hx]
       simp [hx, hx.ne']
-    · simp [← hx]
+    · simp [← hx, hn]
   rw [h]
-  refine (((hf.analyticSet_lt (by fun_prop)).inter_measurableSet
-    (hw measurableSet_Ioi))).union (MeasurableSet.analyticSet ?_)
-  exact (hw (measurableSet_singleton 0)).inter (MeasurableSet.const _)
+  exact ((hf.analyticSet_lt (by fun_prop)).inter_measurableSet (hw measurableSet_Ioi)).union <|
+    AnalyticSet.iUnion fun n ↦ (hf.analyticSet _).inter_measurableSet <|
+      (hw (measurableSet_singleton 0)).inter (MeasurableSet.const _)
 
-/-- The product of a lower semianalytic real function by a nonnegative Borel function on a Polish
-space is lower semianalytic. -/
-lemma LowerSemianalytic.mul_left_of_nonneg [PolishSpace α] [MeasurableSpace α] [BorelSpace α]
+/-- The product of a lower semianalytic real function by a nonnegative Borel function is lower
+semianalytic. -/
+lemma LowerSemianalytic.mul_left_of_nonneg [MeasurableSpace α] [BorelSpace α]
     {f w : α → ℝ} (hf : LowerSemianalytic f) (hw : Measurable w) (hw₀ : 0 ≤ w) :
     LowerSemianalytic fun x ↦ w x * f x := by
   simpa [Pi.neg_def] using (hf.neg.mul_left_of_nonneg hw hw₀).neg
@@ -440,13 +446,13 @@ lemma lowerSemianalytic_iff_forall_coe {f : α → EReal} :
   exact EReal.neg_lt_neg_iff.symm
 
 /-- A real function is upper semianalytic exactly when it is so as an extended real function. -/
-@[simp] lemma upperSemianalytic_coe_ereal_iff {f : α → ℝ} :
+@[simp] lemma upperSemianalytic_coe_real_ereal_iff {f : α → ℝ} :
     UpperSemianalytic (fun x ↦ (f x : EReal)) ↔ UpperSemianalytic f := by
   rw [upperSemianalytic_iff_forall_coe, upperSemianalytic_iff]
   simp only [EReal.coe_lt_coe_iff]
 
 /-- A real function is lower semianalytic exactly when it is so as an extended real function. -/
-@[simp] lemma lowerSemianalytic_coe_ereal_iff {f : α → ℝ} :
+@[simp] lemma lowerSemianalytic_coe_real_ereal_iff {f : α → ℝ} :
     LowerSemianalytic (fun x ↦ (f x : EReal)) ↔ LowerSemianalytic f := by
   rw [lowerSemianalytic_iff_forall_coe, lowerSemianalytic_iff]
   simp only [EReal.coe_lt_coe_iff]
@@ -509,8 +515,8 @@ lemma UpperSemianalytic.exists_measurable_between {u l : α → ℝ} (hu : Upper
     (hl : LowerSemianalytic l) (hul : u ≤ l) :
     ∃ f : α → ℝ, Measurable f ∧ u ≤ f ∧ f ≤ l := by
   obtain ⟨F, hF, huF, hFl⟩ :=
-    (upperSemianalytic_coe_ereal_iff.2 hu).exists_measurable_between_ereal
-      (lowerSemianalytic_coe_ereal_iff.2 hl) fun x ↦ EReal.coe_le_coe_iff.2 (hul x)
+    (upperSemianalytic_coe_real_ereal_iff.2 hu).exists_measurable_between_ereal
+      (lowerSemianalytic_coe_real_ereal_iff.2 hl) fun x ↦ EReal.coe_le_coe_iff.2 (hul x)
   -- `F` lies between two real functions, so it is finite.
   have hF_coe (x : α) : ((F x).toReal : EReal) = F x :=
     EReal.coe_toReal (ne_top_of_le_ne_top (EReal.coe_ne_top _) (hFl x))
@@ -530,8 +536,8 @@ lemma UpperSemianalytic.measurable_of_lowerSemianalytic_ereal {f : α → EReal}
 functional form of Souslin's theorem [Cle26c, §3]. -/
 lemma UpperSemianalytic.measurable_of_lowerSemianalytic {f : α → ℝ} (hu : UpperSemianalytic f)
     (hl : LowerSemianalytic f) : Measurable f := by
-  simpa using ((upperSemianalytic_coe_ereal_iff.2 hu).measurable_of_lowerSemianalytic_ereal
-    (lowerSemianalytic_coe_ereal_iff.2 hl)).ereal_toReal
+  simpa using ((upperSemianalytic_coe_real_ereal_iff.2 hu).measurable_of_lowerSemianalytic_ereal
+    (lowerSemianalytic_coe_real_ereal_iff.2 hl)).ereal_toReal
 
 end Sandwich
 
