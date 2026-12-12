@@ -39,15 +39,21 @@ Mathlib's rational `harmonic`.
   `K / (α * j) ≤ byCalibrator K α x` exactly when `x ≤ α * j / (K * ℓ_K)`.
 * `ProbabilityTheory.IsPVar.isEVar_byCalibrator`: the calibrator turns p-variables into
   e-variables, for every null and at every level.
-* `ProbabilityTheory.IsExactPVar.lintegral_byCalibrator_eq_one`: for `K ≠ 0` and `0 < α ≤ ℓ_K`,
-  the calibrated exact p-variables have expectation `1`.
+* `ProbabilityTheory.IsExactPVar.lintegral_byCalibrator_eq_one`: for `0 < α ≤ ℓ_K`, the
+  calibrated exact p-variables have expectation `1`.
 * `ProbabilityTheory.isPToECalibrator_byCalibrator`: for `α ≤ ℓ_K`, `byCalibrator K α` is a p-to-e
   calibrator [RW, Proposition 9.16 (i)].
+* `ProbabilityTheory.isSelfConsistent_byCalibrator_iff`: for `α ≠ ∞`, the sets self-consistent at
+  level `α` for the calibrated p-values are those self-consistent at level `α / ℓ_K` for the inverse
+  p-values.
 * `ProbabilityTheory.eBH_byCalibrator`: for `α ≠ ∞`, e-BH of the calibrated p-values at level `α`
   is the Benjamini–Yekutieli procedure [RW, Proposition 9.16 (ii)].
-* `ProbabilityTheory.lintegral_fdp_eBH_inv_div_harmonic_le`: the Benjamini–Yekutieli procedure has
-  false discovery rate at most `α * #N / K`, with no assumption on the dependence of the
-  p-variables [BY01, Theorem 1.3].
+* `ProbabilityTheory.lintegral_fdp_le_of_isSelfConsistent_inv_div_harmonic`: every rejection
+  procedure self-consistent at level `α / ℓ_K` for the inverse p-values has false discovery rate at
+  most `α * #N / K`, with no assumption on the dependence of the p-variables.
+* `ProbabilityTheory.lintegral_fdp_eBH_inv_div_harmonic_le`: in particular, the
+  Benjamini–Yekutieli procedure has false discovery rate at most `α * #N / K`, with no assumption on
+  the dependence of the p-variables [BY01, Theorem 1.3].
 
 ## Implementation notes
 
@@ -99,9 +105,17 @@ theorem byCalibrator_zero_level (K : ℕ) (x : ℝ≥0∞) : byCalibrator K 0 x 
 theorem byCalibrator_top_level (K : ℕ) (x : ℝ≥0∞) : byCalibrator K ∞ x = 0 := by
   simp [byCalibrator_def]
 
-/-- The calibrated value of the p-value `0` is `K / α`. -/
+/-- The calibrated value of the p-value `0` is `K / α`, at a level `α ≠ 0`. -/
+@[simp]
 theorem byCalibrator_zero_right (K : ℕ) (hα₀ : α ≠ 0) : byCalibrator K α 0 = K / α := by
   simp [byCalibrator_def, ENNReal.div_zero hα₀]
+
+/-- The calibrated value of the p-value `∞` is `0`. -/
+@[simp]
+theorem byCalibrator_top_right (K : ℕ) (α : ℝ≥0∞) : byCalibrator K α ∞ = 0 := by
+  rcases eq_or_ne K 0 with rfl | hK
+  · simp
+  · simp [byCalibrator_def, ENNReal.mul_top (ENNReal.ofReal_harmonic_ne_zero hK)]
 
 /-- The calibrator is antitone: smaller p-values have larger calibrated values. -/
 theorem antitone_byCalibrator (K : ℕ) (α : ℝ≥0∞) : Antitone (byCalibrator K α) := fun x y hxy ↦ by
@@ -218,11 +232,14 @@ theorem IsPVar.isEVar_byCalibrator (hp : IsPVar p S) (K : ℕ) (α : ℝ≥0∞)
   gcongr <;> exact hp.measure_le_le P hP _
 
 /-- **The calibrated exact p-variables have expectation `1`** [RW, proof of Proposition 9.16]: for
-`K ≠ 0` and a level `0 < α ≤ ℓ_K`, the calibrated value of an exact p-variable for a null `S` has
-expectation `1` under every member of `S`. -/
-theorem IsExactPVar.lintegral_byCalibrator_eq_one (hp : IsExactPVar p S) (hP : P ∈ S) (hK : K ≠ 0)
+a level `0 < α ≤ ℓ_K`, the calibrated value of an exact p-variable for a null `S` has expectation
+`1` under every member of `S`. -/
+theorem IsExactPVar.lintegral_byCalibrator_eq_one (hp : IsExactPVar p S) (hP : P ∈ S)
     (hα₀ : α ≠ 0) (hα : α ≤ ENNReal.ofReal (harmonic K)) :
     ∫⁻ ω, byCalibrator K α (p ω) ∂P = 1 := by
+  have hK : K ≠ 0 := by
+    rintro rfl
+    exact hα₀ (by simpa using hα)
   have hle (j : ℕ) (hj : j ∈ Ico 1 K) : α * j / (K * ENNReal.ofReal (harmonic K)) ≤ 1 := by
     refine ENNReal.div_le_of_le_mul ?_
     rw [one_mul, mul_comm (K : ℝ≥0∞)]
@@ -250,6 +267,21 @@ section Procedure
 
 variable [Fintype ι]
 
+/-- **Calibrating the p-values is dividing the level by `ℓ_K`**, for self-consistency: for `K`
+hypotheses and a level `α ≠ ∞`, a set is self-consistent at level `α` for the calibrated p-values
+exactly when it is self-consistent at level `α / ℓ_K` for the inverse p-values. -/
+theorem isSelfConsistent_byCalibrator_iff {p : ι → ℝ≥0∞} {R : Finset ι} (hα : α ≠ ∞) :
+    IsSelfConsistent (fun i ↦ byCalibrator (Fintype.card ι) α (p i)) α R ↔
+      IsSelfConsistent (fun i ↦ (p i)⁻¹)
+        (α / ENNReal.ofReal (harmonic (Fintype.card ι))) R := by
+  rw [isSelfConsistent_div_iff,
+    ← isSelfConsistent_eBHTruncation_mul_div_iff (e := fun i ↦ (p i)⁻¹ / _) hα]
+  congr! 2 with i
+  have : Nonempty ι := ⟨i⟩
+  have hℓ := ENNReal.ofReal_harmonic_ne_zero (Fintype.card_ne_zero (α := ι))
+  rw [byCalibrator_def, ENNReal.div_eq_inv_mul (a := (p i)⁻¹),
+    ← ENNReal.mul_inv (Or.inl hℓ) (Or.inl (by finiteness)), ← div_eq_mul_inv]
+
 /-- **The Benjamini–Yekutieli procedure is e-BH of the calibrated p-values** [RW,
 Proposition 9.16 (ii)]: for `K` hypotheses and a level `α ≠ ∞`, e-BH at level `α` of the calibrated
 p-values is e-BH of the inverse p-values, the procedure of Benjamini and Hochberg, at level
@@ -257,13 +289,26 @@ p-values is e-BH of the inverse p-values, the procedure of Benjamini and Hochber
 theorem eBH_byCalibrator (p : ι → ℝ≥0∞) (hα : α ≠ ∞) :
     eBH (fun i ↦ byCalibrator (Fintype.card ι) α (p i)) α =
       eBH (fun i ↦ (p i)⁻¹) (α / ENNReal.ofReal (harmonic (Fintype.card ι))) := by
-  rw [eBH_div, ← eBH_eBHTruncation_mul_div (fun i ↦ (p i)⁻¹ / _) hα]
-  congr 1
   ext i
-  have : Nonempty ι := ⟨i⟩
-  have hℓ := ENNReal.ofReal_harmonic_ne_zero (Fintype.card_ne_zero (α := ι))
-  rw [byCalibrator_def, ENNReal.div_eq_inv_mul (a := (p i)⁻¹),
-    ← ENNReal.mul_inv (Or.inl hℓ) (Or.inl (by finiteness)), ← div_eq_mul_inv]
+  simp only [mem_eBH_iff_exists, isSelfConsistent_byCalibrator_iff hα]
+
+/-- **The false discovery rate of self-consistent procedures at the corrected level**: for
+p-variables `p i` for the hypotheses `H i`, with no assumption on their dependence, every rejection
+procedure self-consistent at level `α / ℓ_K` for the inverse p-values has false discovery rate at
+most `α * #N / K` under every measure `P`, with `N` the true nulls of `P` and `K` the number of
+hypotheses. -/
+theorem lintegral_fdp_le_of_isSelfConsistent_inv_div_harmonic [DecidableEq ι]
+    {H : ι → Set (Measure Ω)} {p : ι → Ω → ℝ≥0∞} {D : Ω → Finset ι} (hp : ∀ i, IsPVar (p i) (H i))
+    (hD : ∀ ω, IsSelfConsistent (fun i ↦ (p i ω)⁻¹)
+      (α / ENNReal.ofReal (harmonic (Fintype.card ι))) (D ω)) (P : Measure Ω) :
+    ∫⁻ ω, fdp (trueNulls H P) (D ω) ∂P ≤ α * #(trueNulls H P) / Fintype.card ι := by
+  rcases eq_or_ne α ∞ with rfl | hα
+  · -- at the level `∞`, the bound is `∞` unless there are no true nulls
+    rcases (trueNulls H P).eq_empty_or_nonempty with hN | hN
+    · simp [hN]
+    · simp [ENNReal.top_mul (Nat.cast_ne_zero.2 hN.card_ne_zero), ENNReal.top_div_of_ne_top]
+  exact lintegral_fdp_le_of_isEVar (fun i ↦ (hp i).isEVar_byCalibrator _ α)
+    (fun ω ↦ (isSelfConsistent_byCalibrator_iff hα).2 (hD ω)) P
 
 /-- **The false discovery rate of the Benjamini–Yekutieli procedure** [BY01, Theorem 1.3]: for
 p-variables `p i` for the hypotheses `H i`, with no assumption on their dependence, the procedure of
@@ -274,14 +319,8 @@ theorem lintegral_fdp_eBH_inv_div_harmonic_le [DecidableEq ι] {H : ι → Set (
     {p : ι → Ω → ℝ≥0∞} (hp : ∀ i, IsPVar (p i) (H i)) (α : ℝ≥0∞) (P : Measure Ω) :
     ∫⁻ ω, fdp (trueNulls H P)
         (eBH (fun i ↦ (p i ω)⁻¹) (α / ENNReal.ofReal (harmonic (Fintype.card ι)))) ∂P ≤
-      α * #(trueNulls H P) / Fintype.card ι := by
-  rcases eq_or_ne α ∞ with rfl | hα
-  · -- at the level `∞`, the bound is `∞` unless there are no true nulls
-    rcases (trueNulls H P).eq_empty_or_nonempty with hN | hN
-    · simp [hN]
-    · simp [ENNReal.top_mul (Nat.cast_ne_zero.2 hN.card_ne_zero), ENNReal.top_div_of_ne_top]
-  simp_rw [← eBH_byCalibrator _ hα]
-  exact lintegral_fdp_eBH_le_of_isEVar (fun i ↦ (hp i).isEVar_byCalibrator _ α) α P
+      α * #(trueNulls H P) / Fintype.card ι :=
+  lintegral_fdp_le_of_isSelfConsistent_inv_div_harmonic hp (fun _ ↦ isSelfConsistent_eBH) P
 
 end Procedure
 
