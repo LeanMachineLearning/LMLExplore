@@ -56,7 +56,11 @@ and Freedman. At Chernoff's choice of `t`, the exponent `t ε - v ψ_b(t)` with
 `h u = (1 + u) log (1 + u) - u`. Tau Ceti's `Real.exp_le_one_add_add_sq_div_of_le`, which gives
 `exp x - 1 - x ≤ x ^ 2 / (2 (1 - x / 3))` for `0 ≤ x < 3`, turns these into Bernstein's form,
 which inverts in closed form at Chernoff's choice of parameter. Each term `y ^ n / n!` of the
-series also bounds the decay of the exponential: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
+series also bounds the decay of the exponential: `exp (-y) ≤ n! / y ^ n` for `y > 0`. On the
+whole line, the tail `exp x - 1 - x` grows when its argument is stretched by a factor `k ≥ 1`, and
+the exponential lies above its Taylor polynomial `1 + x + x ^ 2 / 2 + x ^ 3 / 6` of degree `3`,
+while on `[-1, 1]` it differs from its Taylor polynomial of degree `2` by at most `|x| ^ 3`; these
+compare the moment generating functions of two-point laws with sub-ψ bounds.
 
 By the convexity of the exponential, a sum of exponentials is at least its number of terms times
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
@@ -94,6 +98,11 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.exp_sub_one_sub_id_div_sq_nonneg`: `0 ≤ (exp x - 1 - x) / y ^ 2`.
 * `Real.monotoneOn_exp_sub_one_sub_id_div_sq`: `x ↦ (exp x - 1 - x) / x ^ 2` is monotone on
   `[0, ∞)`.
+* `Real.exp_sub_one_sub_le_exp_mul_sub_one_sub`: `exp x - 1 - x ≤ exp (k x) - 1 - k x` for
+  `k ≥ 1`.
+* `Real.abs_exp_sub_one_sub_id_sub_sq_div_two_le`: `|exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3` for
+  `|x| ≤ 1`.
+* `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
 * `Real.exp_mul_le_one_add_mul_add_mul_sq`: Bennett's bound
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
@@ -334,6 +343,55 @@ theorem monotoneOn_exp_sub_one_sub_id_div_sq :
     exact exp_sub_one_sub_id_div_sq_nonneg v v
   · refine hasSum_le (fun j ↦ ?_) (hseries u hu') (hseries v (hu'.trans_le huv))
     gcongr
+
+/-- Stretching the argument increases the tail of the exponential after its affine part: for
+`k ≥ 1`, `exp x - 1 - x ≤ exp (k x) - 1 - k x`. -/
+theorem exp_sub_one_sub_le_exp_mul_sub_one_sub {k : ℝ} (hk : 1 ≤ k) (x : ℝ) :
+    exp x - 1 - x ≤ exp (k * x) - 1 - k * x := by
+  -- `exp (k x) = exp x exp ((k - 1) x) ≥ exp x (1 + (k - 1) x)`, and `x (exp x - 1) ≥ 0`
+  have h1 := add_one_le_exp ((k - 1) * x)
+  have h2 : 0 ≤ x * (exp x - 1) := by
+    rcases le_total 0 x with hx | hx
+    · exact mul_nonneg hx (by linarith [add_one_le_exp x])
+    · exact mul_nonneg_of_nonpos_of_nonpos hx (by linarith [exp_le_one_iff.2 hx])
+  have h3 : exp (k * x) = exp x * exp ((k - 1) * x) := by
+    rw [← exp_add]
+    ring_nf
+  rw [h3]
+  nlinarith [mul_nonneg (exp_pos x).le (sub_nonneg.2 h1), mul_nonneg (sub_nonneg.2 hk) h2]
+
+/-- On `[-1, 1]`, the exponential differs from its Taylor polynomial of degree `2` at `0` by at
+most `|x| ^ 3`. -/
+theorem abs_exp_sub_one_sub_id_sub_sq_div_two_le {x : ℝ} (hx : |x| ≤ 1) :
+    |exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3 := by
+  have h := exp_bound hx (n := 3) (by norm_num)
+  norm_num [Finset.sum_range_succ, Nat.factorial] at h
+  rw [show exp x - 1 - x - x ^ 2 / 2 = exp x - (1 + x + x ^ 2 / 2) by ring]
+  exact h.trans (by nlinarith [pow_nonneg (abs_nonneg x) 3])
+
+/-- The exponential lies above its Taylor polynomial of degree `3` at `0`:
+`1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x` for every real `x`. -/
+theorem cubic_le_exp (x : ℝ) : 1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x := by
+  rcases le_total 0 x with hx | hx
+  · have h := sum_le_exp_of_nonneg hx 4
+    norm_num [Finset.sum_range_succ, Nat.factorial] at h
+    linarith
+  -- on `(-∞, 0]`, the difference has the nonpositive derivative `exp y - (1 + y + y ^ 2 / 2)`
+  have hanti : AntitoneOn (fun y ↦ exp y - (1 + y + y ^ 2 / 2 + y ^ 3 / 6)) (Set.Iic 0) := by
+    refine antitoneOn_of_hasDerivWithinAt_nonpos (convex_Iic 0) (by fun_prop)
+      (f' := fun y ↦ exp y - (1 + y + y ^ 2 / 2)) (fun y _ ↦ ?_) fun y hy ↦ ?_
+    · have h := ((hasDerivAt_exp y).sub ((((hasDerivAt_id y).const_add 1).add
+        ((hasDerivAt_pow 2 y).div_const 2)).add ((hasDerivAt_pow 3 y).div_const 6)))
+      convert h.hasDerivWithinAt using 1
+      · ext z
+        simp only [Pi.sub_apply, Pi.add_apply, id]
+      · norm_num
+        ring
+    · rw [interior_Iic] at hy
+      linarith [exp_le_one_add_add_sq_div_two_of_nonpos (Set.mem_Iio.1 hy).le]
+  have h := hanti (Set.mem_Iic.2 hx) (Set.mem_Iic.2 le_rfl) hx
+  norm_num at h
+  linarith
 
 /-- **Inversion of the sub-gamma bound**, Chernoff's choice of parameter in Bernstein's
 inequality [BLM13, Theorem 2.10]: for `b, v, L > 0`, some `t > 0` has
