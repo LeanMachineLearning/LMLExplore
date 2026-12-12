@@ -12,6 +12,7 @@ public import LMLExplore.EValues.Null.BlockHull
 public import LMLExplore.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.Analysis.Subadditive
+import LMLExplore.EValues.EffectiveSet.ConvexHull
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import TauCeti.MeasureTheory.SetAlgebra
@@ -114,16 +115,16 @@ condition on finitely many values of a family that defines a closed set, and tha
 laws of the blocks of every member of `S₁`, holds for every generalized null law. This gives the
 symmetry and the cell masses. For the product on rectangles, the
 condition `ν (j + 1 + k) (A × B) = min (ν j A) 1 * min (ν k B) 1` is closed, the product being
-continuous where the factors are finite. A measure below a block is below the limits of the laws
-of the blocks of members of the null, and the effective null is closed under such limits
-(`ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`). The countably additive part of a
-block agrees with it on the points (`MeasureTheory.countablyAdditivePart_apply_singleton`), and on
-a countable space a measure is determined by the masses of its points, so that the products on
-points give the powers. For the superadditivity, the product
-of two finite partitions of the first `j + 1` and of the last `k + 1` observations of a block is a
-finite partition of the block (`ProbabilityTheory.finPartitionProd`), on which the cell masses of
-`ν` are the product of the cell masses on the two partitions, and the relative entropy of products
-is the sum (`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma
+continuous where the factors are finite. A block is in the block hull, the closed convex hull of
+the sample null, and a measure below a member of the closed convex hull of a null is in its
+effective null (`ProbabilityTheory.mem_effectiveSet_of_le_of_mem_closure_convexHull`). The
+countably additive part of a block agrees with it on the points
+(`MeasureTheory.countablyAdditivePart_apply_singleton`), and on a countable space a measure is
+determined by the masses of its points, so that the products on points give the powers. For the
+superadditivity, the product of two finite partitions of the first `j + 1` and of the last `k + 1`
+observations of a block is a finite partition of the block (`ProbabilityTheory.finPartitionProd`),
+on which the cell masses of `ν` are the product of the cell masses on the two partitions, and the
+relative entropy of products is the sum (`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma
 (`EReal.tendsto_div_iSup_of_superadditive`) gives the limit.
 
 The statements and proofs are adapted from `EValuesResearch/Results/Saturation.lean` and
@@ -416,24 +417,10 @@ theorem mem_effectiveSet_sampleNull_of_le_of_mem_generalizedNullLaws
     (hν : ν ∈ generalizedNullLaws S₁) {k : ℕ} {μ : Measure (Fin (k + 1) → 𝓧)}
     (hμ : ∀ s, MeasurableSet s → μ s ≤ ν k s) :
     μ ∈ effectiveSet (sampleNull S₁ (k + 1)) := by
-  -- `μ` is below the limits of the laws of the blocks of members of the null, along the filter
-  -- of the neighbourhoods of `ν` restricted to these laws
-  set l := comap ((↑) : blockLaws '' S₁ → ((k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞)) (𝓝 ν)
-  have : l.NeBot := mem_closure_iff_comap_neBot.1 hν
-  choose P hP hPeq using fun φ : blockLaws '' S₁ ↦ φ.property
-  refine mem_effectiveSet_of_measure_le_liminf (l := l)
-    (μs := fun φ ↦ Measure.pi fun _ : Fin (k + 1) ↦ P φ)
-    (Eventually.of_forall fun φ ↦ subset_effectiveSet (pi_mem_sampleNull (hP φ)))
-    fun s hs ↦ ?_
-  have htend : Tendsto (fun φ : blockLaws '' S₁ ↦
-      (φ : (k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞) k s) l (𝓝 (ν k s)) :=
-    (((continuous_apply s).comp (continuous_apply k)).tendsto ν).comp tendsto_comap
-  have heq (φ : blockLaws '' S₁) : (Measure.pi fun _ : Fin (k + 1) ↦ P φ) s =
-      (φ : (k : ℕ) → Set (Fin (k + 1) → 𝓧) → ℝ≥0∞) k s := by
-    rw [← hPeq φ, blockLaws_apply]
-  simp_rw [heq]
-  rw [htend.liminf_eq]
-  exact hμ s hs
+  -- the block is in the block hull, the closed convex hull of the sample null
+  have h := mem_blockHull_of_mem_generalizedNullLaws hν k
+  rw [blockHull_def, ← image_image, ← sampleNull_def] at h
+  exact mem_effectiveSet_of_le_of_mem_closure_convexHull h hμ
 
 /-- **The countably additive part of a block of a generalized null law is in the effective null of
 the sample null** [EVR26, Note 43, proof of Corollary 5]. -/
