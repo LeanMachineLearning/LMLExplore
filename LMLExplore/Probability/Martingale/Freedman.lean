@@ -39,7 +39,9 @@ every `ℱ n`-measurable bound `v n` on `E[X n ^ 2 | ℱ n]`. The product of the
 Ville's inequality bounds the probability that it ever exceeds `exp x` by `exp (-x)`, for all
 times simultaneously; in the terms of [HRMS20], `S` is sub-Poisson with scale `b` and variance
 process `W`. Choosing `c = ψ_b(l)` and `l = log (1 + b a / σ²) / b`, at which
-`exp (l b) = 1 + b a / σ²`, gives Freedman's inequality in Bennett's form. Since
+`l a - ψ_b(l) σ² = (σ² / b ^ 2) h (b a / σ²)`
+(`Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`), gives Freedman's inequality in
+Bennett's form. Since
 `h u ≥ u ^ 2 / (2 (1 + u / 3))`
 (`Real.sq_div_two_mul_one_add_div_three_le_one_add_mul_log_one_add_sub`), it implies the
 Bernstein form for `σ² > 0`, and for `σ² = 0` by letting `σ²` decrease to `0`. With `l = η` and
@@ -280,28 +282,16 @@ theorem measure_exists_le_sum_and_sum_condExp_sq_le_le_exp_neg_mul_log [IsProbab
       ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω ≤ σ2} ≤
       ENNReal.ofReal
         (exp (-(σ2 / b ^ 2 * ((1 + b * a / σ2) * log (1 + b * a / σ2) - b * a / σ2)))) := by
-  rcases hσ2.eq_or_lt with rfl | hσ2
-  · simpa using prob_le_one
-  -- the parameter `l = log (1 + u) / b` with `u = b a / σ²`, at which `exp (l b) = 1 + u`, and
-  -- `c = ψ_b(l)`
-  set u := b * a / σ2 with hu_def
-  have hu : 0 ≤ u := by positivity
-  set l := log (1 + u) / b with hl_def
-  have hl : 0 ≤ l := div_nonneg (log_nonneg (by linarith)) hb.le
-  have hexp : exp (l * b) = 1 + u := by
-    rw [hl_def, div_mul_cancel₀ _ hb.ne', exp_log (by linarith)]
+  -- the parameter `l` at which `l a - ψ_b(l) σ²` is Bennett's exponent, and `c = ψ_b(l)`
+  obtain ⟨l, hl, hla⟩ := exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log hb hσ2 ha
+  rw [← hla]
   refine (measure_mono fun ω hω ↦ ?_).trans
-    ((measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le hb hl le_rfl hX hX2 h_mean h_bdd
-      (l * a - (exp (l * b) - 1 - l * b) / b ^ 2 * σ2)).trans_eq ?_)
-  · -- `l a - c σ² ≤ l S n - c W n` when `a ≤ S n` and `W n ≤ σ²`
-    obtain ⟨n, hS, hW⟩ := hω
-    exact ⟨n, sub_le_sub (mul_le_mul_of_nonneg_left hS hl)
-      (mul_le_mul_of_nonneg_left hW (exp_sub_one_sub_id_div_sq_nonneg _ _))⟩
-  · -- `l a - ψ_b(l) σ² = (σ² / b ^ 2) h u`
-    rw [hexp, hl_def, hu_def]
-    congr 3
-    field_simp
-    ring
+    (measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le hb hl le_rfl hX hX2 h_mean h_bdd _)
+  -- `l a - c σ² ≤ l S n - c W n` when `a ≤ S n` and `W n ≤ σ²`
+  obtain ⟨n, hS, hW⟩ := hω
+  refine ⟨n, sub_le_sub (mul_le_mul_of_nonneg_left hS hl) ?_⟩
+  rw [mul_comm σ2]
+  exact mul_le_mul_of_nonneg_left hW (exp_sub_one_sub_id_div_sq_nonneg _ _)
 
 /-- **Freedman's inequality** [Fre75], the martingale analogue of Bernstein's inequality
 [BLM13, Theorem 2.10]. Let `X n` be

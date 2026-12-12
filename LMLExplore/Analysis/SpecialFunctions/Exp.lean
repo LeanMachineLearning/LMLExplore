@@ -51,7 +51,9 @@ increases with the argument: `x ↦ (exp x - 1 - x) / x ^ 2` is monotone on `[0,
 `∑_j x ^ j / (j + 2)!` with nonnegative coefficients. Hence, for `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`
 [BLM13, proof of Theorem 2.9], the one-step bound behind the inequalities of Bennett, Bernstein
-and Freedman. Tau Ceti's `Real.exp_le_one_add_add_sq_div_of_le`, which gives
+and Freedman. At Chernoff's choice of `t`, the exponent `t ε - v ψ_b(t)` with
+`ψ_b(t) = (exp (t b) - 1 - t b) / b ^ 2` equals Bennett's exponent `(v / b ^ 2) h (b ε / v)`, where
+`h u = (1 + u) log (1 + u) - u`. Tau Ceti's `Real.exp_le_one_add_add_sq_div_of_le`, which gives
 `exp x - 1 - x ≤ x ^ 2 / (2 (1 - x / 3))` for `0 ≤ x < 3`, turns these into Bernstein's form,
 which inverts in closed form at Chernoff's choice of parameter. Each term `y ^ n / n!` of the
 series also bounds the decay of the exponential: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
@@ -96,6 +98,9 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
   sub-gamma bound, `L ≤ t (√(2 v L) + b L / 3) - v (exp (t b) - 1 - t b) / b ^ 2` for some `t > 0`.
+* `Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`: Bennett's exponent,
+  `t ε - v (exp (t b) - 1 - t b) / b ^ 2 = (v / b ^ 2) h (b ε / v)` for some `t ≥ 0`, with
+  `h u = (1 + u) log (1 + u) - u`.
 * `Real.exp_neg_le_one_sub_add_sq`: `exp (-x) ≤ 1 - x + x ^ 2` for `x ≥ -1`.
 * `Real.exp_neg_le_factorial_div_pow`: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
 * `Real.prod_one_add_le_exp_tsum`: `∏ i ∈ s, (1 + f i) ≤ exp (∑' i, f i)` for summable `f ≥ 0`.
@@ -365,6 +370,23 @@ theorem exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub {b v L : ℝ} (hb : 0
     field_simp
     linear_combination 3 * hr - 6 * L * hs
   linarith [mul_le_mul_of_nonneg_left hψ hv.le]
+
+/-- **Bennett's exponent**, Chernoff's choice of parameter in Bennett's inequality
+[BLM13, Theorem 2.9]: for `b > 0` and `v, ε ≥ 0`, some `t ≥ 0` has
+`t ε - v ψ_b(t) = (v / b ^ 2) h (b ε / v)`, with `ψ_b(t) = (exp (t b) - 1 - t b) / b ^ 2` and
+`h u = (1 + u) log (1 + u) - u`. For `v = 0` the right-hand side is `0`. -/
+theorem exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log {b v ε : ℝ} (hb : 0 < b)
+    (hv : 0 ≤ v) (hε : 0 ≤ ε) :
+    ∃ t, 0 ≤ t ∧ t * ε - v * ((exp (t * b) - 1 - t * b) / b ^ 2) =
+      v / b ^ 2 * ((1 + b * ε / v) * log (1 + b * ε / v) - b * ε / v) := by
+  rcases hv.eq_or_lt with rfl | hv
+  · exact ⟨0, le_rfl, by simp⟩
+  -- `t = log (1 + u) / b` with `u = b ε / v`, at which `exp (t b) = 1 + u`
+  have hu : 0 ≤ b * ε / v := by positivity
+  refine ⟨log (1 + b * ε / v) / b, div_nonneg (log_nonneg (by linarith)) hb.le, ?_⟩
+  rw [div_mul_cancel₀ _ hb.ne', exp_log (by linarith)]
+  field_simp
+  ring
 
 /-- **Bennett's bound on the exponential.** For `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`. -/
