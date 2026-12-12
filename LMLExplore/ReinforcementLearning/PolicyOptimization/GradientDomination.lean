@@ -40,9 +40,10 @@ greedy advantage, for every stationary policy `σ` and every probability measure
 `∫ v^σ dρ - ∫ v^π dρ ≤ D / (1 - γ) * max_{q ∈ Δ} ∇V(p_π) (q - p_π)`.
 
 For an optimal policy `σ = π*`, the left-hand side is the suboptimality of `π` from `ρ` and the
-smallest such `D` is the mismatch coefficient `‖d^{π*}_ρ / μ‖_∞`. Hence a first-order stationary
-point of `V` on `Δ`, at which no direction of `Δ` increases `V`, is an optimal policy whenever
-`μ` covers the states visited by an optimal policy.
+smallest such `D` is the mismatch coefficient `‖d^{π*}_ρ / μ‖_∞`. Hence if `p_π` is a first-order
+stationary point of `V` on `Δ`, that is, if the maximum on the right-hand side is zero, then
+`∫ v^{π*} dρ ≤ ∫ v^π dρ` for every `ρ` such that `d^{π*}_ρ ≤ D • μ` for some `D`: the policy `π` is
+optimal from each such initial law `ρ`.
 
 ## Main statements
 
