@@ -54,7 +54,8 @@ Here `T` is the Bellman optimality operator `M.bellman γ` and `v*` the optimal 
   `Learning.MDP.optValue_le_of_bellman_le`: a supersolution bounds the value of every algorithm
   and the optimal value [P, Theorem 6.2.2 (a)].
 * `Learning.MDP.runValue_markov_const`: the value of the runs of a stationary policy `π` from `μ`
-  is `∫ v^π dμ`; `Learning.MDP.value_le_optValue`: `v^π ≤ v*`.
+  is `∫ v^π dμ`, and `Learning.MDP.runValue_markov_const_dirac`: from the state `s`, it is `v^π s`;
+  `Learning.MDP.value_le_optValue`: `v^π ≤ v*`.
 * `Learning.MDP.bellmanEval_iterate_succ_sub`, `Learning.MDP.bellmanEval_iterate_eq_add_sum`: the
   increments of the iterates of `T_π` are `T_π^[n + 1] v - T_π^[n] v = (γ P_π) ^ n (T_π v - v)`,
   so `T_π^[n] v = v + ∑ k < n, (γ P_π) ^ k (T_π v - v)`.
@@ -261,13 +262,17 @@ theorem runValue_markov_const {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hγ
     (abs_value_le hγ hR), bellmanEval_value hγ hR]
   simp
 
+/-- With bounded rewards and `γ < 1`, the discounted value of the runs of the stationary policy
+`π` from the state `s` is the value `v^π s`. -/
+theorem runValue_markov_const_dirac (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
+    M.runValue γ (Algorithm.markov fun _ ↦ π) (Measure.dirac s) = M.value γ π s := by
+  rw [runValue_markov_const hγ hR, integral_dirac' _ s (measurable_value hγ hR).stronglyMeasurable]
+
 /-- With bounded rewards and `γ < 1`, the value of every stationary policy is at most the
 optimal value. -/
 theorem value_le_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
-    M.value γ π ≤ M.optValue γ := fun s ↦ by
-  rw [← integral_dirac' _ s (measurable_value hγ hR).stronglyMeasurable,
-    ← runValue_markov_const (π := π) hγ hR]
-  exact runValue_le_optValue hγ hR _ s
+    M.value γ π ≤ M.optValue γ := fun s ↦
+  (runValue_markov_const_dirac hγ hR s).symm.trans_le (runValue_le_optValue hγ hR _ s)
 
 omit [Nonempty 𝓢] in
 /-- With bounded rewards, the increments of the iterates of the evaluation operator `T_π` of a
@@ -336,8 +341,7 @@ theorem value_eq_add_tsum (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| �
       ∫ s', (M.bellmanEval γ π v s' - v s') ∂((M.stateKernel π ^ n) s) := by
   have h := runValue_markov_const_eq_integral_add_tsum (μ := Measure.dirac s) (π := π) hγ hR hv
     hvB
-  rw [runValue_markov_const hγ hR, integral_dirac' _ s (measurable_value hγ hR).stronglyMeasurable,
-    integral_dirac' _ s hv.stronglyMeasurable] at h
+  rw [runValue_markov_const_dirac hγ hR, integral_dirac' _ s hv.stronglyMeasurable] at h
   simpa only [Measure.dirac_bind (Kernel.measurable _)] using h
 
 /-- **Comparison with a subsolution** [P, Theorem 6.2.2 (b)]: with bounded rewards and `γ < 1`,
