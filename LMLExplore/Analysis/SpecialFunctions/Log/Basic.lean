@@ -68,6 +68,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.log_sub_log_le_log_of_le_mul`: `log a - log b ≤ log M` for `0 < a ≤ M b` and `M > 0`.
 * `Real.natCeil_log_inv_one_sub_add_one_le`: `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))` for
   `0 ≤ γ < 1`.
+* `Real.natFloor_log_div_log_div_sub_one_add_one_le_natCeil_mul_log`:
+  `⌊log y / log (δ / (δ - 1))⌋₊ + 1 ≤ ⌈δ log y⌉₊` for `δ > 1` and `y > 1`.
 * `Real.mul_exp_neg_log_div_le`: `c exp (-log (x / δ)) ≤ δ / n` for `c n ≤ x`, the count of
   confidence levels in union bounds over `n` events.
 * `Real.mul_exp_neg_log_div_le_of_nonneg`: `c exp (-log (c / δ)) ≤ δ` for `c ≥ 0` and `δ > 0`,
@@ -577,6 +579,36 @@ theorem natCeil_log_inv_one_sub_add_one_le {γ : ℝ} (hγ₀ : 0 ≤ γ) (hγ :
   rw [log_div (exp_pos 1).ne' hu.ne', log_exp]
   rw [log_inv] at h hy ⊢
   linarith
+
+/-- For `δ > 1` and `y > 1`, `⌊log y / log (δ / (δ - 1))⌋₊ + 1 ≤ ⌈δ log y⌉₊`. The left-hand side
+counts the slices `c ^ k ≤ N < c ^ (k + 1)` of ratio `c = δ / (δ - 1)` that meet `[1, y]`, as in
+the peeling bounds of self-normalized deviations. -/
+theorem natFloor_log_div_log_div_sub_one_add_one_le_natCeil_mul_log {δ y : ℝ} (hδ : 1 < δ)
+    (hy : 1 < y) : ⌊log y / log (δ / (δ - 1))⌋₊ + 1 ≤ ⌈δ * log y⌉₊ := by
+  have hδ0 : 0 < δ := one_pos.trans hδ
+  have hδ1 : 0 < δ - 1 := sub_pos.2 hδ
+  -- `log (δ / (δ - 1)) = -log (1 - 1 / δ) > 1 / δ`
+  have h_logc : 1 / δ < log (δ / (δ - 1)) := by
+    have h_ne : (δ - 1) / δ ≠ 1 := by
+      rw [ne_eq, div_eq_one_iff_eq hδ0.ne']
+      linarith
+    have h := log_lt_sub_one_of_pos (div_pos hδ1 hδ0) h_ne
+    have h_eq : (δ - 1) / δ - 1 = -(1 / δ) := by field_simp; ring
+    rw [show δ / (δ - 1) = ((δ - 1) / δ)⁻¹ from (inv_div _ _).symm, log_inv]
+    linarith
+  have h_logc0 : 0 < log (δ / (δ - 1)) := (one_div_pos.2 hδ0).trans h_logc
+  have h_logy : 0 < log y := log_pos hy
+  -- `log y / log c < δ log y`
+  have h_lt : log y / log (δ / (δ - 1)) < δ * log y := by
+    rw [div_lt_iff₀ h_logc0]
+    have h1 : 1 < δ * log (δ / (δ - 1)) := by
+      calc (1 : ℝ) = δ * (1 / δ) := by field_simp
+      _ < δ * log (δ / (δ - 1)) := mul_lt_mul_of_pos_left h_logc hδ0
+    nlinarith
+  have h_floor := Nat.floor_le (div_nonneg h_logy.le h_logc0.le)
+  have h_ceil := Nat.le_ceil (δ * log y)
+  have h_cast : (⌊log y / log (δ / (δ - 1))⌋₊ : ℝ) < ⌈δ * log y⌉₊ := by linarith
+  exact Nat.cast_lt.1 h_cast
 
 /-- For `c, n, δ > 0` with `c n ≤ x`, `c exp (-log (x / δ)) ≤ δ / n`: if each of `n` bad events
 has probability at most `c exp (-L)` at the confidence level `L = log (x / δ)`, their union has

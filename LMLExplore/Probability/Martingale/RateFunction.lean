@@ -9,6 +9,7 @@ public import LMLExplore.Basic.ENNReal.Real
 public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Moments.RateFunction
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # Self-normalized deviations of selected variables, measured by the rate function
@@ -67,6 +68,8 @@ project (Rémy Degenne, <https://github.com/RemyDegenne/Garivier2016Optimal>, fi
   above, with every variable selected.
 * `ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateFunction_le`: for independent
   variables dominated by `Y`, `P(∃ n ≥ a, m < μ̂_n, r < I(μ̂_n)) ≤ exp (-(a r))`.
+* `ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_lt_rateFunction_le`: the same below the
+  mean, for independent variables dominated by `Y` on the nonpositive parameters.
 * `ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_le_mul_rateFunction_le`: for
   independent variables dominated by `Y`, the two-sided bound
   `P(∃ n, a ≤ n < b, z ≤ n I(μ̂_n)) ≤ 2 exp (-(a z / b))`.
@@ -234,25 +237,9 @@ private lemma measure_le_exp_one_mul_ceil_mul_exp {E : Set Ω} {x : ℝ} {n : �
     _ = exp 1 * ⌈x * log n⌉₊ * exp (-x) := by ring
   have hx0 : 0 < x - 1 := by linarith
   have hc : 1 < x / (x - 1) := (one_lt_div hx0).2 (by linarith)
-  -- `log (x / (x - 1)) = -log (1 - 1 / x) > 1 / x`
-  have hlogc : 1 < x * log (x / (x - 1)) := by
-    have h := log_lt_sub_one_of_pos (div_pos hx0 hx) ((div_lt_one hx).2 (by linarith)).ne
-    rw [← inv_div, log_inv]
-    have h_eq : (x - 1) / x - 1 = -(1 / x) := by
-      field_simp
-      ring
-    rw [h_eq] at h
-    have := mul_lt_mul_of_pos_left h hx
-    rw [mul_neg, mul_one_div_cancel hx.ne'] at this
-    linarith
-  have hL : log n / log (x / (x - 1)) < x * log n := by
-    rw [div_lt_iff₀ (log_pos hc)]
-    nlinarith
   have hD : ((⌊log n / log (x / (x - 1))⌋₊ + 1 : ℕ) : ℝ) ≤ ⌈x * log n⌉₊ := by
-    have h0 : 0 ≤ log n / log (x / (x - 1)) := div_nonneg hlogn.le (log_pos hc).le
-    have h : (⌊log n / log (x / (x - 1))⌋₊ : ℝ) < ⌈x * log n⌉₊ :=
-      (Nat.floor_le h0).trans_lt (hL.trans_le (Nat.le_ceil _))
-    exact_mod_cast Nat.cast_lt.1 h
+    exact_mod_cast natFloor_log_div_log_div_sub_one_add_one_le_natCeil_mul_log hx1
+      (by exact_mod_cast hn : (1 : ℝ) < n)
   refine (hE _ hc).trans ?_
   have hxc : x / (x / (x - 1)) = x - 1 := by
     field_simp
@@ -367,6 +354,30 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateF
     (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY ha hr
   simpa using h
 
+/-- **Time-uniform Chernoff bound for sums of independent variables below the mean, with the rate
+function.** Let `Z 0, Z 1, …` be independent, each dominated on `Set.Iic 0`, in moment generating
+function, by the integrable `Y` (for instance, each with the law of `Y`), with rate function `I`,
+and let `μ̂_n` be the mean of the first `n` of them. For `a > 0` and `r ≥ 0`, the probability that
+`μ̂_n` is below the mean of `Y` with `r < I(μ̂_n)` for some `n ≥ a` is at most `exp (-(a r))`. -/
+theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_lt_rateFunction_le
+    (h_indep : iIndepFun Z P) (hZm : ∀ i, Measurable (Z i))
+    (hZ : ∀ i, MGFDominatedOn (Z i) P Y Q (Iic 0)) (hY : Integrable Y Q) {a r : ℝ} (ha : 0 < a)
+    (hr : 0 ≤ r) :
+    P {ω | ∃ n : ℕ, a ≤ n ∧ (∑ i ∈ range n, Z i ω) / n < Q[Y] ∧
+      ENNReal.ofReal r < rateFunction Y Q ((∑ i ∈ range n, Z i ω) / n)} ≤
+      ENNReal.ofReal (exp (-(a * r))) := by
+  -- the deviations below the mean are those of `-Z` above the mean of `-Y`
+  have h_indep_neg : iIndepFun (fun i ↦ -Z i) P :=
+    h_indep.comp (fun _ x ↦ -x) fun _ ↦ measurable_neg
+  refine le_trans (measure_mono fun ω hω ↦ ?_)
+    (h_indep_neg.measure_exists_le_and_gt_and_lt_rateFunction_le (Y := -Y)
+      (fun i ↦ (hZm i).neg) (fun i ↦ (hZ i).neg.mono (by simp)) hY.neg ha hr)
+  obtain ⟨n, han, hlt, hrate⟩ := hω
+  refine ⟨n, han, ?_, ?_⟩
+  · simp only [Pi.neg_apply, sum_neg_distrib, neg_div, integral_neg]
+    linarith
+  · simpa [neg_div] using hrate
+
 /-- **Two-sided deviations of sums of independent variables on a slice of sample sizes.** Let
 `Z 0, Z 1, …` be independent, each dominated on `Set.univ`, in moment generating function, by the
 integrable `Y` (for instance, each with the law of `Y`), with rate function `I`, and let `μ̂_n` be
@@ -386,12 +397,8 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_le_mul_r
   have hr : 0 ≤ z / b := (div_pos hz hb).le
   have h_pos := h_indep.measure_exists_le_and_gt_and_lt_rateFunction_le hZm
     (fun i ↦ (hZ i).mono (subset_univ _)) hY ha hr
-  -- the deviations below the mean are those of `-Z` above the mean of `-Y`
-  have h_indep_neg : iIndepFun (fun i ↦ -Z i) P :=
-    h_indep.comp (fun _ x ↦ -x) fun _ ↦ measurable_neg
-  have h_neg := h_indep_neg.measure_exists_le_and_gt_and_lt_rateFunction_le (Y := -Y)
-    (fun i ↦ (hZm i).neg) (fun i ↦ ((hZ i).neg.mono (by simp)).mono (subset_univ _)) hY.neg ha
-    hr
+  have h_neg := h_indep.measure_exists_le_and_lt_and_lt_rateFunction_le hZm
+    (fun i ↦ (hZ i).mono (subset_univ _)) hY ha hr
   refine (measure_mono fun ω hω ↦ ?_).trans ((measure_union_le _ _).trans
     ((add_le_add h_pos h_neg).trans_eq ?_))
   · obtain ⟨n, han, hnb, hz_le⟩ := hω
@@ -418,10 +425,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_lt_and_le_mul_r
       rw [← h, rateFunction_integral hY] at hz_le
       simp only [mul_zero, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero] at hz_le
       linarith
-    · refine Or.inr ⟨n, han, ?_, ?_⟩
-      · simp only [Pi.neg_apply, sum_neg_distrib, neg_div, integral_neg]
-        linarith
-      · simpa [neg_div] using h_rate
+    · exact Or.inr ⟨n, han, h, h_rate⟩
   · rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
     ring_nf
 
