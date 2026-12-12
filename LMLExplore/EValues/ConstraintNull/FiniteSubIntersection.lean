@@ -38,7 +38,7 @@ Mathlib's form of the theorem does not need). Suppose that some finite sub-null 
 * when every e-variable of the null is quasi-surely below an upper semicontinuous one, the
   e-variables of the null are the measurable functions quasi-surely below a pointwise limit of
   e-variables of finite sub-nulls;
-* under (C), every point charged by a law of `finSuppConstraintLaws (range g)`, an upper
+* under (C), that every point is charged by a law of `finSuppConstraintLaws (range g)`, an upper
   semicontinuous e-variable `h` that no other finitary bet dominates is the pointwise limit of
   admissible bets `1 + ∑ i ∈ F k, π k i * g i` of finite sub-nulls, nonnegative everywhere.
 
@@ -65,8 +65,8 @@ Mathlib's form of the theorem does not need). Suppose that some finite sub-null 
 
 The closedness rests on Tau Ceti's lower semicontinuity of `μ ↦ ∫⁻ f ∂μ` for a lower
 semicontinuous `f` (`TauCeti.lowerSemicontinuous_lintegral_probabilityMeasure`), through
-`MeasureTheory.ProbabilityMeasure.isClosed_setOfPred_integrable_integral_le` and
-`MeasureTheory.ProbabilityMeasure.upperSemicontinuous_lintegral`. The approximation of the means
+`MeasureTheory.isClosed_setOfPred_integrable_integral_le_probabilityMeasure` and
+`MeasureTheory.upperSemicontinuous_lintegral_probabilityMeasure`. The approximation of the means
 is the finite intersection property in the compact tight finite sub-null, where the null and the
 measures with `∫⁻ f ∂μ ≥ c` are closed and disjoint; this replaces the cluster point argument of
 the source. For the admissible bets, the complete class theorem of finitely many constraints
@@ -108,7 +108,7 @@ theorem isClosed_setOfPred_mem_constraintNull [OpensMeasurableSpace X]
     exact and_iff_right inferInstance
   rw [h]
   exact isClosed_biInter fun g hg ↦
-    ProbabilityMeasure.isClosed_setOfPred_integrable_integral_le (hΦ g hg) (hΦb g hg) 0
+    isClosed_setOfPred_integrable_integral_le_probabilityMeasure (hΦ g hg) (hΦb g hg) 0
 
 /-- **A tight constraint null is compact**: the compactness part of [EVR26, Note 56, Lemma 12],
 for any set of constraints. On a metric space with its Borel σ-algebra, if the constraints are lower
@@ -152,13 +152,13 @@ theorem eventually_forall_mem_constraintNull_image_lintegral_lt
   have hK₀ : IsCompact (K₀ ∩ U) :=
     (isCompact_setOfPred_mem_constraintNull (forall_mem_image.2 fun i _ ↦ hg i)
       (forall_mem_image.2 fun i _ ↦ hgb i) htight).inter_right
-      ((ProbabilityMeasure.upperSemicontinuous_lintegral hf hC hfC).isClosed_preimage c)
+      ((upperSemicontinuous_lintegral_probabilityMeasure hf hC hfC).isClosed_preimage c)
   -- a probability measure that satisfies every constraint has `∫⁻ f < c`
   have hdisj : Disjoint (K₀ ∩ U) (⋂ i, t i) := by
     refine disjoint_left.2 fun μ hμ hμt ↦ (not_le.2 (hc μ ?_)) hμ.2
     exact mem_constraintNull_range_iff.2 ⟨inferInstance, mem_iInter.1 hμt⟩
   obtain ⟨u, hu⟩ := hK₀.elim_finite_subfamily_closed t
-    (fun i ↦ ProbabilityMeasure.isClosed_setOfPred_integrable_integral_le (hg i) (hgb i) 0) hdisj
+    (fun i ↦ isClosed_setOfPred_integrable_integral_le_probabilityMeasure (hg i) (hgb i) 0) hdisj
   refine eventually_atTop.2 ⟨F₀ ∪ u, fun F hF μ hμ ↦ not_le.1 fun hle ↦ ?_⟩
   have := isProbabilityMeasure_of_mem_constraintNull hμ
   have hμK : (⟨μ, this⟩ : ProbabilityMeasure X) ∈ K₀ ∩ U :=

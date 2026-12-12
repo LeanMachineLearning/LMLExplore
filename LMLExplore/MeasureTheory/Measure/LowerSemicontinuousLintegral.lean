@@ -22,9 +22,9 @@ real function bounded below is integrable, with integral at most `a`, form a clo
 
 ## Main statements
 
-* `MeasureTheory.ProbabilityMeasure.upperSemicontinuous_lintegral`: for a bounded upper
+* `MeasureTheory.upperSemicontinuous_lintegral_probabilityMeasure`: for a bounded upper
   semicontinuous `f : Ω → ℝ≥0∞`, the map `μ ↦ ∫⁻ x, f x ∂μ` is upper semicontinuous.
-* `MeasureTheory.ProbabilityMeasure.isClosed_setOfPred_integrable_integral_le`: for a lower
+* `MeasureTheory.isClosed_setOfPred_integrable_integral_le_probabilityMeasure`: for a lower
   semicontinuous `g : Ω → ℝ` bounded below, the probability measures that integrate `g` with
   `∫ x, g x ∂μ ≤ a` form a closed set.
 -/
@@ -34,14 +34,14 @@ public section
 open Set
 open scoped ENNReal
 
-namespace MeasureTheory.ProbabilityMeasure
+namespace MeasureTheory
 
 variable {Ω : Type*} [PseudoMetricSpace Ω] [MeasurableSpace Ω] [OpensMeasurableSpace Ω]
 
 /-- The integral of a bounded upper semicontinuous `f : Ω → ℝ≥0∞` is upper semicontinuous in the
 probability measure, for the topology of convergence in distribution. -/
-theorem upperSemicontinuous_lintegral {f : Ω → ℝ≥0∞} (hf : UpperSemicontinuous f) {C : ℝ≥0∞}
-    (hC : C ≠ ∞) (hfC : ∀ x, f x ≤ C) :
+theorem upperSemicontinuous_lintegral_probabilityMeasure {f : Ω → ℝ≥0∞}
+    (hf : UpperSemicontinuous f) {C : ℝ≥0∞} (hC : C ≠ ∞) (hfC : ∀ x, f x ≤ C) :
     UpperSemicontinuous fun μ : ProbabilityMeasure Ω ↦ ∫⁻ x, f x ∂(μ : Measure Ω) := by
   have hanti : Antitone fun a : ℝ≥0∞ ↦ C - a := fun _ _ h ↦ tsub_le_tsub_left h C
   -- `C - f` is lower semicontinuous, and its integral is `C - ∫⁻ f`
@@ -52,8 +52,8 @@ theorem upperSemicontinuous_lintegral {f : Ω → ℝ≥0∞} (hf : UpperSemicon
     funext μ
     have hle : ∫⁻ x, f x ∂(μ : Measure Ω) ≤ C :=
       (lintegral_mono hfC).trans (by simp)
-    rw [lintegral_sub hf.measurable (ne_top_of_le_ne_top hC hle) (ae_of_all _ hfC),
-      lintegral_const, measure_univ, mul_one, ENNReal.sub_sub_cancel hC hle]
+    rw [lintegral_sub hf.measurable (ne_top_of_le_ne_top hC hle) (ae_of_all _ hfC)]
+    simp [ENNReal.sub_sub_cancel hC hle]
   rw [heq]
   exact (ENNReal.continuous_sub_left hC).comp_lowerSemicontinuous_antitone
     (TauCeti.lowerSemicontinuous_lintegral_probabilityMeasure hg) hanti
@@ -61,8 +61,8 @@ theorem upperSemicontinuous_lintegral {f : Ω → ℝ≥0∞} (hf : UpperSemicon
 /-- For a lower semicontinuous `g : Ω → ℝ` bounded below, the probability measures under which
 `g` is integrable with `∫ x, g x ∂μ ≤ a` form a closed set, for the topology of convergence in
 distribution. -/
-theorem isClosed_setOfPred_integrable_integral_le {g : Ω → ℝ} (hg : LowerSemicontinuous g)
-    (hgb : BddBelow (range g)) (a : ℝ) :
+theorem isClosed_setOfPred_integrable_integral_le_probabilityMeasure {g : Ω → ℝ}
+    (hg : LowerSemicontinuous g) (hgb : BddBelow (range g)) (a : ℝ) :
     IsClosed {μ : ProbabilityMeasure Ω |
       Integrable g (μ : Measure Ω) ∧ ∫ x, g x ∂(μ : Measure Ω) ≤ a} := by
   obtain ⟨c₀, hc₀⟩ := hgb
@@ -101,4 +101,4 @@ theorem isClosed_setOfPred_integrable_integral_le {g : Ω → ℝ} (hg : LowerSe
     (ENNReal.continuous_ofReal.comp_lowerSemicontinuous (hg.add lowerSemicontinuous_const)
       ENNReal.ofReal_mono) _
 
-end MeasureTheory.ProbabilityMeasure
+end MeasureTheory

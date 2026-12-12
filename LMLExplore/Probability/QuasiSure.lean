@@ -5,8 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Measure.Dirac.Def
 public import Mathlib.MeasureTheory.Measure.Filter
 public import Mathlib.Order.Filter.CountableInter
+import Mathlib.MeasureTheory.Measure.Dirac.Basic
 
 /-!
 # The quasi-sure filter and the effective domain of a set of measures
@@ -42,6 +44,8 @@ exactly when it holds on the effective domain.
   is the almost everywhere filter for a simple null.
 * `ProbabilityTheory.countableInterFilter_quasiSure`: the quasi-sure filter is closed under
   countable intersections.
+* `ProbabilityTheory.mem_effectiveDomain_of_sum_smul_dirac_mem`: the points charged by a finitely
+  supported member of the null lie in its effective domain.
 * `ProbabilityTheory.principal_le_quasiSure_iff`: every quasi-sure property holds on a set `Y`
   exactly when `Y` is contained in the effective domain.
 * `ProbabilityTheory.quasiSure_eq_principal_effectiveDomain_iff`: the quasi-sure filter is the
@@ -64,6 +68,7 @@ domain is adapted from `chargedSet` in
 public section
 
 open MeasureTheory Filter Set
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -139,6 +144,15 @@ def effectiveDomain (S : Set (Measure Ω)) : Set Ω :=
 @[simp]
 theorem mem_effectiveDomain_iff {ω : Ω} : ω ∈ effectiveDomain S ↔ ∃ P ∈ S, P {ω} ≠ 0 :=
   Iff.rfl
+
+/-- If a finite combination `∑ k, c k • δ (x k)` of Dirac measures is a member of the null `S`,
+each point `x k` with a nonzero weight `c k` lies in the effective domain of `S`. -/
+theorem mem_effectiveDomain_of_sum_smul_dirac_mem {α : Type*} [Fintype α] {c : α → ℝ≥0∞}
+    {x : α → Ω} (h : ∑ k, c k • Measure.dirac (x k) ∈ S) {k : α} (hk : c k ≠ 0) :
+    x k ∈ effectiveDomain S := by
+  refine mem_effectiveDomain_iff.2 ⟨_, h, fun h0 ↦ hk ?_⟩
+  simp only [sum_apply, Finset.sum_eq_zero_iff] at h0
+  simpa using h0 k (Finset.mem_univ k)
 
 /-- A larger null has a larger effective domain. -/
 @[gcongr]

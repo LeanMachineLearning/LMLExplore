@@ -50,7 +50,7 @@ the last constraint escapes to infinity: the finite sub-nulls are not tight, and
 public section
 
 open MeasureTheory Set Filter Topology LMLExplore
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -139,9 +139,7 @@ theorem constraintNull_range_massEscapeConstraint :
   simp only [mem_constraintNull_range_iff, mem_ofPred_eq]
   refine and_congr_right fun hμ ↦ ?_
   simp only [integrable_massEscapeConstraint, integral_massEscapeConstraint, true_and]
-  have h4 : (1 / 4 : ℝ≥0∞) = ENNReal.ofReal (1 / 4) := by
-    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-    norm_num
+  have h4 : (1 / 4 : ℝ≥0∞) = ENNReal.ofReal (1 / 4) := by norm_num [ENNReal.ofReal_div_of_pos]
   rw [h4, ← ENNReal.ofReal_toReal (measure_ne_top μ {0}),
     ENNReal.ofReal_le_ofReal_iff (by norm_num), ← measureReal_def]
   refine ⟨fun h ↦ ?_, fun h n ↦ by linarith [measureReal_nonneg (μ := μ) (s := Ioi n)]⟩
@@ -151,6 +149,20 @@ theorem constraintNull_range_massEscapeConstraint :
   have := le_of_tendsto' ((tendsto_const_nhds.sub htail).sub tendsto_const_nhds) h
   linarith
 
+/-- An e-variable of the null of the constraints `massEscapeConstraint n`, `n ∈ I`, has a mean at
+most `1` under the law `a * δ 0 + b * δ y`, when these constraints have nonpositive means under
+it. -/
+private lemma IsEVar.mul_apply_zero_add_mul_apply_le_one {E : ℕ → ℝ≥0∞} {I : Set ℕ}
+    (hE : IsEVar E (constraintNull (massEscapeConstraint '' I))) {a b : ℝ≥0} (hab : a + b = 1)
+    {y : ℕ} (h : ∀ n ∈ I, a * (3 / 4) + b * massEscapeConstraint n y ≤ 0) :
+    a * E 0 + b * E y ≤ 1 := by
+  have h1 := sum_ofReal_mul_le_one_of_isEVar (fun _ _ ↦ measurable_from_nat) hE
+    (x := ![0, y]) (w := ![a, b])
+    (mem_simplex_iff.2 ⟨Fin.forall_fin_two.2 ⟨a.coe_nonneg, b.coe_nonneg⟩,
+      by simpa using mod_cast hab⟩)
+    (forall_mem_image.2 fun n hn ↦ by simpa using h n hn)
+  simpa using h1
+
 /-- **`4 * 𝟙{0}` is an admissible e-variable** for the null of the constraints
 `massEscapeConstraint n` [EVR26, Note 56, Counterexample 11]. -/
 theorem isAdmissibleEVar_indicator_massEscapeConstraint :
@@ -159,22 +171,11 @@ theorem isAdmissibleEVar_indicator_massEscapeConstraint :
   -- for `y ≠ 0`, the law `δ 0 / 4 + 3 * δ y / 4` is a member of the null
   have hlaw {E : ℕ → ℝ≥0∞} (hE : IsEVar E (constraintNull (range massEscapeConstraint))) {y : ℕ}
       (hy : y ≠ 0) : 4⁻¹ * E 0 + 3 / 4 * E y ≤ 1 := by
-    have h := sum_ofReal_mul_le_one_of_isEVar (fun _ _ ↦ measurable_from_nat) hE
-      (x := ![0, y]) (w := ![1 / 4, 3 / 4])
-      (mem_simplex_iff.2 ⟨Fin.forall_fin_two.2 ⟨by norm_num, by norm_num⟩,
-        by norm_num [Fin.sum_univ_two]⟩)
-      (by
-        rintro _ ⟨n, rfl⟩
-        simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
-          massEscapeConstraint_zero]
-        linarith [massEscapeConstraint_le_of_ne_zero n hy])
-    have h4 : ENNReal.ofReal (1 / 4) = 4⁻¹ := by
-      rw [one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
-      norm_num
-    have h34 : ENNReal.ofReal (3 / 4) = 3 / 4 := by
-      rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-      norm_num
-    simpa [Fin.sum_univ_two, h4, h34] using h
+    rw [← image_univ] at hE
+    have h := hE.mul_apply_zero_add_mul_apply_le_one (a := 4⁻¹) (b := 3 / 4) (y := y)
+      (by field_simp; norm_num)
+      fun n _ ↦ by push_cast; linarith [massEscapeConstraint_le_of_ne_zero n hy]
+    simpa [ENNReal.coe_div] using h
   have hE : IsEVar (({0} : Set ℕ).indicator fun _ ↦ 4)
       (constraintNull (range massEscapeConstraint)) := by
     refine ⟨measurable_from_nat, fun μ hμ ↦ ?_⟩
@@ -206,21 +207,12 @@ theorem IsEVar.apply_zero_le_of_constraintNull_image_massEscapeConstraint {E : �
     E 0 ≤ 8 / 5 := by
   -- the law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, with `N` the largest index, is in the sub-null
   set N := F.sup id
-  have h := sum_ofReal_mul_le_one_of_isEVar (fun _ _ ↦ measurable_from_nat) hE
-    (x := ![0, N + 1]) (w := ![5 / 8, 3 / 8])
-    (mem_simplex_iff.2 ⟨Fin.forall_fin_two.2 ⟨by norm_num, by norm_num⟩,
-      by norm_num [Fin.sum_univ_two]⟩)
-    (by
-      rintro _ ⟨n, hn, rfl⟩
-      have hnN : n < N + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
-      norm_num [Fin.sum_univ_two, massEscapeConstraint_of_lt hnN])
-  have h58 : ENNReal.ofReal (5 / 8) = (8 / 5)⁻¹ := by
-    rw [ENNReal.ofReal_div_of_pos (by norm_num),
-      ENNReal.inv_div (.inl (by norm_num)) (.inl (by norm_num))]
-    norm_num
-  have h' : (8 / 5 : ℝ≥0∞)⁻¹ * E 0 ≤ 1 := by
-    simpa [Fin.sum_univ_two, h58] using (le_add_right le_rfl).trans h
-  rwa [ENNReal.inv_mul_le_iff (by norm_num) (ENNReal.div_ne_top (by norm_num) (by norm_num)),
-    mul_one] at h'
+  have h := (le_add_right le_rfl).trans
+    (hE.mul_apply_zero_add_mul_apply_le_one (a := 5 / 8) (b := 3 / 8) (y := N + 1)
+      (by field_simp; norm_num) fun n hn ↦ by
+        have hnN : n < N + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
+        norm_num [massEscapeConstraint_of_lt hnN])
+  have h58 : E 0 * (5 / 8) ≤ 1 := by simpa [ENNReal.coe_div, mul_comm] using h
+  simpa [ENNReal.inv_div] using ENNReal.le_inv_iff_mul_le.2 h58
 
 end ProbabilityTheory
