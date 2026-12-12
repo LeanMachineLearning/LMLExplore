@@ -136,7 +136,7 @@ private lemma isLeast_image_coe (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) :
 private lemma eq_sSup_of_mem_closure_image_coe (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 ∈ Λ)
     (hΛ0 : Λ ⊆ Ici 0) {l : EReal} (hl : l ∈ closure ((↑) '' Λ)) (hlΛ : l ∉ ((↑) '' Λ : Set EReal)) :
     l = sSup ((↑) '' Λ) :=
-  (EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
+  (EReal.ordConnected_image_coe hψ.1.ordConnected).eq_csSup_of_mem_closure
     (isLeast_image_coe h0 hΛ0) hl hlΛ
 
 /-- At a parameter of `Λ`, the exponentials at the parameters of `Λ` tend to the exponential at that
@@ -159,11 +159,11 @@ private lemma exists_tendsto_ofReal_exp_sSup (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 
   set e := sSup ((↑) '' Λ : Set EReal)
   set F : EReal → ℝ≥0∞ := fun s ↦ ENNReal.ofReal (Real.exp (s.toReal * x - ψ s.toReal))
   have hS := EReal.ordConnected_image_coe hψ.1.ordConnected
-  rw [hS.nhdsWithin_sSup_eq_nhdsLT he]
   have h0S : (0 : EReal) ∈ ((↑) '' Λ : Set EReal) := ⟨0, h0, EReal.coe_zero⟩
+  rw [hS.nhdsWithin_csSup_eq_nhdsLT ⟨0, h0S⟩ (OrderTop.bddAbove _) he]
   have h0e : (0 : EReal) < e := (le_sSup h0S).lt_of_ne (ne_of_mem_of_not_mem h0S he)
   have hmem : ∀ u ∈ Ioo (0 : EReal) e, u.toReal ∈ Λ ∧ (u.toReal : EReal) = u := fun u hu ↦ by
-    obtain ⟨t, ht, rfl⟩ := hS.Ico_sSup_subset h0S (Ioo_subset_Ico_self hu)
+    obtain ⟨t, ht, rfl⟩ := hS.Ico_csSup_subset h0S (Ioo_subset_Ico_self hu)
     simpa using ht
   -- the monotonicity of `F` near `e` follows from that of `t ↦ t x - ψ t`
   have hF : ∀ {a b : EReal}, a.toReal * x - ψ a.toReal ≤ b.toReal * x - ψ b.toReal →

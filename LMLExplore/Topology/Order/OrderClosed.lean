@@ -18,19 +18,19 @@ set of the maximal indices can only shrink near `x`. This is the upper hemiconti
 correspondence `x ↦ argmax_i g i x`, used for instance for the answers of largest value in a
 game.
 
-Let `s` be an order-connected set of a complete linear order with the order-closed topology. If
-`s` has a least element, the only point of its closure outside `s` can be its supremum, and when
-the supremum is not in `s`, the neighbourhoods of the supremum within `s` are its neighbourhoods on
-the left.
+Let `s` be an order-connected set of a conditionally complete linear order with the order-closed
+topology. If `s` has a least element, the only point of its closure outside `s` can be its
+supremum, and when `s` is nonempty and bounded above and its supremum is not in `s`, the
+neighbourhoods of the supremum within `s` are its neighbourhoods on the left.
 
 ## Main statements
 
 * `LMLExplore.eventually_setOf_forall_le_subset`: near `x` within `s`, the indices at which
   finitely many functions continuous within `s` at `x` are maximal are maximal at `x`.
-* `Set.OrdConnected.eq_sSup_of_mem_closure`: a point of the closure of an order-connected set
+* `Set.OrdConnected.eq_csSup_of_mem_closure`: a point of the closure of an order-connected set
   with a least element that is not in the set is its supremum.
-* `Set.OrdConnected.nhdsWithin_sSup_eq_nhdsLT`: `𝓝[s] (sSup s) = 𝓝[<] (sSup s)` when
-  `sSup s ∉ s`.
+* `Set.OrdConnected.nhdsWithin_csSup_eq_nhdsLT`: `𝓝[s] (sSup s) = 𝓝[<] (sSup s)` for `s`
+  nonempty and bounded above with `sSup s ∉ s`.
 -/
 
 public section
@@ -60,28 +60,30 @@ lemma eventually_setOf_forall_le_subset (hg : ∀ i, ContinuousWithinAt (g i) s 
 
 end LMLExplore
 
-section CompleteLinearOrder
+section ConditionallyCompleteLinearOrder
 
-variable {α : Type*} [CompleteLinearOrder α] [TopologicalSpace α] [OrderClosedTopology α]
-  {s : Set α} {a l : α}
+variable {α : Type*} [ConditionallyCompleteLinearOrder α] [TopologicalSpace α]
+  [OrderClosedTopology α] {s : Set α} {a l : α}
 
 /-- A point of the closure of an order-connected set with a least element that is not in the set
 is the supremum of the set. -/
-theorem Set.OrdConnected.eq_sSup_of_mem_closure (hs : s.OrdConnected) (ha : IsLeast s a)
+theorem Set.OrdConnected.eq_csSup_of_mem_closure (hs : s.OrdConnected) (ha : IsLeast s a)
     (hl : l ∈ closure s) (hls : l ∉ s) : l = sSup s := by
-  have hle : l ≤ sSup s := closure_minimal (fun _ hx ↦ mem_Iic.2 (le_sSup hx)) isClosed_Iic hl
   have hal : a ≤ l := closure_minimal (fun _ hx ↦ mem_Ici.2 (ha.2 hx)) isClosed_Ici hl
-  exact hle.antisymm (not_lt.1 fun hlt ↦ hls (hs.Ico_sSup_subset ha.1 ⟨hal, hlt⟩))
+  -- every point of `s` is below `l`, since otherwise `l ∈ [a, b] ⊆ s`
+  have hlt : ∀ b ∈ s, b < l := fun b hb ↦ not_le.1 fun hlb ↦ hls (hs.out ha.1 hb ⟨hal, hlb⟩)
+  have hbdd : BddAbove s := ⟨l, fun b hb ↦ (hlt b hb).le⟩
+  exact (closure_minimal (fun _ hx ↦ mem_Iic.2 (le_csSup hbdd hx)) isClosed_Iic hl).antisymm
+    (csSup_le ha.nonempty fun b hb ↦ (hlt b hb).le)
 
-/-- At the supremum of an order-connected set that does not contain it, the neighbourhoods within
-the set are the neighbourhoods on the left. -/
-theorem Set.OrdConnected.nhdsWithin_sSup_eq_nhdsLT (hs : s.OrdConnected) (h : sSup s ∉ s) :
-    𝓝[s] (sSup s) = 𝓝[<] (sSup s) := by
-  have hsub : s ⊆ Iio (sSup s) := fun _ hu ↦ (le_sSup hu).lt_of_ne (ne_of_mem_of_not_mem hu h)
-  rcases s.eq_empty_or_nonempty with rfl | ⟨a, ha⟩
-  · simp
+/-- At the supremum of a nonempty order-connected set bounded above that does not contain it, the
+neighbourhoods within the set are the neighbourhoods on the left. -/
+theorem Set.OrdConnected.nhdsWithin_csSup_eq_nhdsLT (hs : s.OrdConnected) (hne : s.Nonempty)
+    (hb : BddAbove s) (h : sSup s ∉ s) : 𝓝[s] (sSup s) = 𝓝[<] (sSup s) := by
+  have hsub : s ⊆ Iio (sSup s) := fun _ hu ↦ (le_csSup hb hu).lt_of_ne (ne_of_mem_of_not_mem hu h)
+  obtain ⟨a, ha⟩ := hne
   refine le_antisymm (nhdsWithin_mono _ hsub) ?_
   rw [← nhdsWithin_Ico_eq_nhdsLT (hsub ha)]
-  exact nhdsWithin_mono _ (hs.Ico_sSup_subset ha)
+  exact nhdsWithin_mono _ (hs.Ico_csSup_subset ha)
 
-end CompleteLinearOrder
+end ConditionallyCompleteLinearOrder
