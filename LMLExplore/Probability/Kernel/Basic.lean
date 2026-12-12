@@ -19,8 +19,8 @@ public import Mathlib.Probability.Kernel.Basic
 * `ProbabilityTheory.Kernel.isMarkovKernel_ofFunOfCountable`: the kernel `Kernel.ofFunOfCountable f`
   of a family of probability measures `f` is a Markov kernel.
 * `ProbabilityTheory.Kernel.exists_isSFiniteKernel_forall_apply_eq`: finitely many s-finite kernels
-  `η i`, `i ∈ s`, glued along the values of a measurable function `Z`, form an s-finite kernel equal
-  to `η (Z a) a` at every `a` with `Z a ∈ s`.
+  `η i`, `i ∈ s`, glued along the values of a measurable function `Z` into a space with measurable
+  singletons, form an s-finite kernel equal to `η (Z a) a` at every `a` with `Z a ∈ s`.
 -/
 
 public section

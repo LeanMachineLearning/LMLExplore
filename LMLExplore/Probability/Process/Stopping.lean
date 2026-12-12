@@ -58,8 +58,9 @@ which the process dominates its lift.
   filtration indexed by `ℕ` is a stopping time.
 * `MeasureTheory.IsStoppingTime.piecewise_of_stoppingTime_le`: two stopping times at least a
   stopping time `ρ`, glued along a set of the σ-algebra at `ρ`, form a stopping time.
-* `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times at least
-  `k`, one for each value of a variable known at time `k`, glue into a stopping time.
+* `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times with
+  values in `[k, N]`, one for each value of a variable known at time `k` in a space with measurable
+  singletons, glue into a stopping time.
 * `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
   adapted.
 * `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
@@ -282,9 +283,10 @@ theorem IsStoppingTime.piecewise_of_stoppingTime_le (hτ_st : IsStoppingTime �
   rw [h_eq]
   exact ((hs.2 n).inter (hτ_st n)).union ((hs.compl.2 n).inter (hη_st n))
 
-/-- **Selecting a stopping time after an observation.** Let `Z` be a variable known at time `k` and
-let `τ y`, for `y` in a finite set `s`, be stopping times with values in `[k, N]`. Then some
-stopping time with values in `[k, N]` is equal to `τ (Z ω) ω` at every `ω` with `Z ω ∈ s`. -/
+/-- **Selecting a stopping time after an observation.** Let `Z` be a variable known at time `k`,
+with values in a space with measurable singletons, and let `τ y`, for `y` in a finite set `s`, be
+stopping times with values in `[k, N]`, where `k ≤ N`. Then some stopping time with values in
+`[k, N]` is equal to `τ (Z ω) ω` at every `ω` with `Z ω ∈ s`. -/
 theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace α]
     [MeasurableSingletonClass α] {Z : Ω → α} {k N : ι} (hZ : Measurable[𝒢 k] Z) (hkN : k ≤ N)
     {s : Finset α} {τ : α → Ω → WithTop ι} (hτ : ∀ y ∈ s, IsStoppingTime 𝒢 (τ y))

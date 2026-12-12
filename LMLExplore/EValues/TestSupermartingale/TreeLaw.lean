@@ -22,6 +22,10 @@ e-processes by products of one-step e-variables needs their validity
 works with all the laws of the sequential null, and [Cle26b, Appendix F] reduces the supremum of the
 means over these laws to laws on finite trees, with supports of bounded cardinality.
 
+The results on the paths and on the conditional laws of a tree law (`IsTreeLaw.ae_forall_lt_eq`,
+`IsTreeLaw.exists_measure_compl_finset_eq_zero` and `IsTreeLaw.mem_sequentialNull`) assume that the
+singletons of `𝓧` are measurable (`[MeasurableSingletonClass 𝓧]`).
+
 ## Main definitions
 
 * `ProbabilityTheory.IsTreeLaw H ν n ω Q`: `Q` is a tree law of `H` after the first `n` terms of
@@ -31,7 +35,8 @@ means over these laws to laws on finite trees, with supports of bounded cardinal
 
 * `ProbabilityTheory.IsTreeLaw.congr_of_forall_lt`: the tree laws after the first `n` terms of `ω`
   only depend on these terms.
-* `ProbabilityTheory.IsTreeLaw.ae_forall_lt_eq`: a tree law agrees almost surely with the history.
+* `ProbabilityTheory.IsTreeLaw.ae_forall_lt_eq`: a tree law continued by a probability measure `ν`
+  agrees almost surely with the history.
 * `ProbabilityTheory.IsTreeLaw.mem_sequentialNull`: for a set `H` of probability measures and
   `ν ∈ H`, the conditional laws of a tree law after a history of length `n` lie in `H` from round
   `n` on. After the empty history, a tree law belongs to the sequential null of `H`.
@@ -101,7 +106,8 @@ lemma IsTreeLaw.congr_of_forall_lt {ω' : ℕ → 𝓧} (h : ∀ i < n, ω i = �
 
 variable [MeasurableSingletonClass 𝓧]
 
-/-- A tree law after the first `n` terms of `ω` agrees almost surely with `ω` before `n`. -/
+/-- On a space with measurable singletons, a tree law after the first `n` terms of `ω`, continued by
+a probability measure `ν`, agrees almost surely with `ω` before `n`. -/
 lemma IsTreeLaw.ae_forall_lt_eq [IsProbabilityMeasure ν] (hQ : IsTreeLaw H ν n ω Q) :
     ∀ᵐ ω' ∂Q, ∀ i < n, ω' i = ω i := by
   induction hQ with
@@ -115,7 +121,8 @@ lemma IsTreeLaw.ae_forall_lt_eq [IsProbabilityMeasure ν] (hQ : IsTreeLaw H ν n
     filter_upwards [ih y hy] with ω' h i hi
     rw [h i (by omega), Function.update_of_ne (by omega)]
 
-/-- A tree law continued by a constant `x` is carried by finitely many sequences. -/
+/-- On a space with measurable singletons, a tree law continued by a constant `x` is carried by
+finitely many sequences. -/
 lemma IsTreeLaw.exists_measure_compl_finset_eq_zero {x : 𝓧}
     (hQ : IsTreeLaw H (Measure.dirac x) n ω Q) : ∃ T : Finset (ℕ → 𝓧), Q (↑T)ᶜ = 0 := by
   classical
@@ -133,9 +140,10 @@ lemma IsTreeLaw.exists_measure_compl_finset_eq_zero {x : 𝓧}
       (Finset.subset_biUnion_of_mem T hy))) (hT y hy), smul_zero]
 
 /-- **Tree laws have conditional laws in the one-step null.** For a set `H` of probability measures
-and `ν ∈ H`, under a tree law of `H` after the first `n` terms of `ω`, every observation from round
-`n` on has a conditional distribution given the strict past that lies in `H` almost surely. For
-`n = 0`, the tree law is a member of the sequential null of `H`. -/
+on a space with measurable singletons and `ν ∈ H`, under a tree law of `H` after the first `n` terms
+of `ω`, every observation from round `n` on has a conditional distribution given the strict past
+that lies in `H` almost surely. For `n = 0`, the tree law is a member of the sequential null of
+`H`. -/
 lemma IsTreeLaw.mem_sequentialNull (hH : ∀ μ ∈ H, IsProbabilityMeasure μ) (hν : ν ∈ H)
     (hQ : IsTreeLaw H ν n ω Q) :
     Q ∈ sequentialNull (fun i _ ↦ {μ | n ≤ i → μ ∈ H}) (fun i ω ↦ ω i) Filtration.piLT := by

@@ -22,6 +22,10 @@ sequential null of `H` is then dominated, at every time `n` and on every path `�
 (`ProbabilityTheory.IsEProcess.exists_le_prod_of_finitary`). Betting with the one-step class, at
 parameters chosen from the past, thus loses nothing.
 
+The envelope below is defined, with its recursion and its universal property, on any measurable
+space `𝓧`. Its bound by the means under the tree laws, and the two domination theorems, assume that
+the singletons of `𝓧` are measurable (`[MeasurableSingletonClass 𝓧]`).
+
 The proof goes through the *finitary envelope* `ProbabilityTheory.finitaryEnvelope H E n ω` of `E`
 after the first `n` terms of `ω`, the finitary version of the envelope of [Cle26b, §4]: the largest
 mean that a gambler can reach by stopping at a bounded time, when every further observation is drawn
@@ -309,10 +313,10 @@ private lemma finitaryEnvelopeWithin_le_iSup_lintegral (hE : ∀ n, DependsOn (E
     simp only [stoppedValue, hσg ω' (hy'.symm ▸ hy)]
     rw [hy']
 
-/-- **Bounding the envelope by means.** Let `ν` be a probability measure and let `E` only depend at
-time `n` on the observations before `n`. If the mean of `E` under every tree law of `H` after the
-first `n` terms of `ω`, continued by `ν`, at every bounded stopping time that is at least `n`, is at
-most `C`, then so is the envelope. -/
+/-- **Bounding the envelope by means.** Let `𝓧` have measurable singletons, let `ν` be a probability
+measure on `𝓧` and let `E` only depend at time `n` on the observations before `n`. If the mean of
+`E` under every tree law of `H` after the first `n` terms of `ω`, continued by `ν`, at every bounded
+stopping time that is at least `n`, is at most `C`, then so is the envelope. -/
 lemma finitaryEnvelope_le_of_forall_lintegral_le {C : ℝ≥0∞} (hE : ∀ n, DependsOn (E n) (Iio n))
     (h : ∀ Q, IsTreeLaw H ν n ω Q → ∀ τ : (ℕ → 𝓧) → WithTop ℕ,
       IsStoppingTime Filtration.piLT τ → (∀ ω', n ≤ τ ω') → ∀ N : ℕ, (∀ ω', τ ω' ≤ N) →
@@ -325,13 +329,14 @@ lemma finitaryEnvelope_le_of_forall_lintegral_le {C : ℝ≥0∞} (hE : ∀ n, D
 
 /-! ### Domination by predictable products -/
 
-/-- **Domination by predictable products under the tree laws.** Let `h θ` be finite functions on `𝓧`
-such that every function with mean at most `1` under the finitely supported members of a set `H` of
-measures is below some `h θ`. Let `E` be a process on `ℕ → 𝓧` that only depends at time `n` on the
-`n` observations before `n`, with no measurability, and whose mean at every bounded stopping time of
-`Filtration.piLT` is at most `1` under every tree law of `H` continued by some probability measure
-`ν`. Then `E` is dominated, at every time `n` and on every path `ω`, by a product
-`∏ k < n, h (θ k ω) (ω k)` whose parameters `θ k ω` depend only on the observations before `k`.
+/-- **Domination by predictable products under the tree laws.** Let `h θ` be finite functions on a
+space `𝓧` with measurable singletons, such that every function with mean at most `1` under the
+finitely supported members of a set `H` of measures is below some `h θ`. Let `E` be a process on
+`ℕ → 𝓧` that only depends at time `n` on the `n` observations before `n`, with no measurability, and
+whose mean at every bounded stopping time of `Filtration.piLT` is at most `1` under every tree law
+of `H` continued by some probability measure `ν`. Then `E` is dominated, at every time `n` and on
+every path `ω`, by a product `∏ k < n, h (θ k ω) (ω k)` whose parameters `θ k ω` depend only on the
+observations before `k`.
 
 For a set `H` of probability measures that contains `ν`, the tree laws are members of the sequential
 null of `H` (`IsTreeLaw.mem_sequentialNull`). -/
@@ -375,12 +380,12 @@ theorem exists_le_prod_of_forall_lintegral_le_one {Θ : Type*} {h : Θ → 𝓧 
       exact hn.trans (mul_le_mul_left ih _)
 
 /-- **From one-step to sequential complete classes.** Let `H` be a one-step null of probability
-measures on `𝓧`, and let `h θ` be finite functions on `𝓧` such that every function with mean at most
-`1` under the finitely supported members of `H` is below some `h θ`. Then every e-process for the
-sequential null of `H` and the filtration `Filtration.piLT` of the strict past is dominated, at
-every time `n` and on every path `ω`, by a product `∏ k < n, h (θ k ω) (ω k)` whose parameters
-`θ k ω` depend only on the observations before `k`. No measurability of `θ k` in these observations
-is asserted.
+measures on a space `𝓧` with measurable singletons, and let `h θ` be finite functions on `𝓧` such
+that every function with mean at most `1` under the finitely supported members of `H` is below some
+`h θ`. Then every e-process for the sequential null of `H` and the filtration `Filtration.piLT` of
+the strict past is dominated, at every time `n` and on every path `ω`, by a product
+`∏ k < n, h (θ k ω) (ω k)` whose parameters `θ k ω` depend only on the observations before `k`. No
+measurability of `θ k` in these observations is asserted.
 
 This is the domination of [EVR26, Note 12, Theorem 1], with no topology on the parameters and no
 measurability of `h θ`. -/

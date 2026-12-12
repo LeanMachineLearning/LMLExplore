@@ -81,9 +81,10 @@ and the sequential constraint null is that of the constraint null, with integrab
 * `ProbabilityTheory.infinitePi_mem_sequentialNull`: the law of a sequence of independent
   observations with laws in the one-step nulls belongs to the sequential null of the coordinates
   and the filtration `Filtration.piLT` of the strict past.
-* `ProbabilityTheory.finsetSum_smul_mem_sequentialNull`: drawing the observation of round `n` from a
-  finitely supported law of the one-step null, and then following a law whose later conditional
-  laws lie in the one-step null, gives a law whose conditional laws lie in it from round `n` on.
+* `ProbabilityTheory.finsetSum_smul_mem_sequentialNull`: on a space with measurable singletons,
+  drawing the observation of round `n` from a finitely supported law of the one-step null, and then
+  following a law whose later conditional laws lie in the one-step null, gives a law whose
+  conditional laws lie in it from round `n` on.
 * `ProbabilityTheory.mem_sequentialNull_pi_of_ae_condDistrib_mem`: a law on sequences in a
   standard Borel space whose `condDistrib` of each coordinate given the previous ones lies in the
   one-step null belongs to the sequential null of the coordinates.
@@ -225,10 +226,11 @@ theorem infinitePi_mem_sequentialNull {S₁ : ℕ → (ℕ → 𝓧) → Set (Me
       (hμ k).mono fun _ h ↦ (Measure.infinitePi_map_eval μ k).symm ▸ h
 
 /-- **Finite mixtures of continuations.** Let `P = ∑ y ∈ s, p y • δ y` be a law in a set `H` of
-measures on `𝓧` and let, for every `y ∈ s`, `Q y` be the law of a sequence that agrees almost
-surely with `ω` before round `n` and with `y` at round `n`, and whose conditional laws given the
-strict past lie in `H` from round `n + 1` on. If the mixture `∑ y ∈ s, p y • Q y` is a probability
-measure, then its conditional laws given the strict past lie in `H` from round `n` on. -/
+measures on a space `𝓧` with measurable singletons and let, for every `y ∈ s`, `Q y` be the law of a
+sequence that agrees almost surely with `ω` before round `n` and with `y` at round `n`, and whose
+conditional laws given the strict past lie in `H` from round `n + 1` on. If the mixture
+`∑ y ∈ s, p y • Q y` is a probability measure, then its conditional laws given the strict past lie
+in `H` from round `n` on. -/
 theorem finsetSum_smul_mem_sequentialNull [MeasurableSingletonClass 𝓧] {H : Set (Measure 𝓧)}
     {n : ℕ} {ω : ℕ → 𝓧} {s : Finset 𝓧} {p : 𝓧 → ℝ≥0∞} {Q : 𝓧 → Measure (ℕ → 𝓧)}
     (hp : ∑ y ∈ s, p y • Measure.dirac y ∈ H) [IsProbabilityMeasure (∑ y ∈ s, p y • Q y)]

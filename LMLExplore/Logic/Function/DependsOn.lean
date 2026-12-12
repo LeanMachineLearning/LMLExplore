@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.Group.Indicator
 public import Mathlib.Logic.Function.DependsOn
+import Mathlib.Data.Finset.Update
 
 /-!
 # Functions that depend on a set of coordinates
@@ -37,11 +38,9 @@ lemma dependsOn_indicator_of_eqOn [Zero β] {A : Set (Π i, α i)} {f : (Π i, �
 
 /-- If `f` only depends on the coordinates in `s` and the points `x` and `y` agree on the
 coordinates in `s` other than `i`, then `f` takes the same value at `x` and `y` once their `i`-th
-coordinates are set to `a`. -/
+coordinates are set to `a`. This is `DependsOn.update` for a set `s` that need not be finite. -/
 lemma DependsOn.apply_update_eq [DecidableEq ι] {f : (Π i, α i) → β} {s : Set ι}
     (hf : DependsOn f s) {i : ι} {x y : Π i, α i} (h : ∀ j ∈ s, j ≠ i → x j = y j) (a : α i) :
     f (Function.update x i a) = f (Function.update y i a) := by
-  refine hf fun j hj ↦ ?_
-  rcases eq_or_ne j i with rfl | hji
-  · simp
-  · rw [Function.update_of_ne hji, Function.update_of_ne hji, h j hj hji]
+  simp_rw [Function.update_eq_updateFinset]
+  exact hf.updateFinset _ fun j hj ↦ h j hj.1 (by simpa using hj.2)
