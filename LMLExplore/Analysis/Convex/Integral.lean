@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Convex.Integral
 public import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.Convex.Face
 import LMLExplore.Analysis.Convex.Intrinsic
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.Weighted
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
@@ -187,10 +188,9 @@ theorem Convex.integral_mem_of_finiteDimensional [IsProbabilityMeasure μ] (hs :
   obtain ⟨L, hL, y, hy, hLy⟩ := (hs.notMem_intrinsicInterior_iff ⟨_, hx₀⟩).1
     fun h ↦ hm (intrinsicInterior_subset h)
   -- Step 2: `L ∘ f` is almost surely equal to its mean `L (∫ f ∂μ)`.
-  have hLf : ∀ᵐ x ∂μ, L (f x) = L (∫ x, f x ∂μ) := by
-    refine (integral_eq_iff_of_ae_le (L.integrable_comp hfi) (integrable_const _)
-      (hfs.mono fun x hx ↦ hL _ hx)).1 ?_
-    rw [L.integral_comp_comm hfi, integral_const, probReal_univ, one_smul]
+  have hLf : ∀ᵐ x ∂μ, L (f x) = L (∫ x, f x ∂μ) :=
+    ae_eq_const_of_ae_le_of_le_integral (L.integrable_comp hfi) (hfs.mono fun x hx ↦ hL _ hx)
+      (L.integral_comp_comm hfi).ge
   -- Step 3: `f` has its values almost surely in a convex subset of smaller dimension.
   have hlt : vectorSpan ℝ (s ∩ {z | L z = L (∫ x, f x ∂μ)}) < vectorSpan ℝ s := by
     refine lt_of_le_of_ne (vectorSpan_mono ℝ Set.inter_subset_left) fun h ↦ ?_

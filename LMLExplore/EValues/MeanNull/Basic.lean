@@ -15,6 +15,7 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 import LMLExplore.Analysis.Convex.Intrinsic
 import LMLExplore.Analysis.Convex.StdSimplex
 import LMLExplore.EValues.ConstraintNull.CompleteClass
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.Convex
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.Analysis.Convex.Integral
@@ -178,10 +179,7 @@ theorem sum_smul_dirac_mem_meanNull_iff [CompleteSpace V] (hΦ : StronglyMeasura
     [Fintype α] {x : α → 𝓧} {w : α → ℝ} (hw : ∀ k, 0 ≤ w k) :
     ∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k) ∈ meanNull Φ S ↔
       ∑ k, w k = 1 ∧ ∑ k, w k • Φ (x k) ∈ S := by
-  have huniv : (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) univ =
-      ENNReal.ofReal (∑ k, w k) := by
-    simp [ENNReal.ofReal_sum_of_nonneg fun k _ ↦ hw k]
-  rw [mem_meanNull_iff, isProbabilityMeasure_iff, huniv, ENNReal.ofReal_eq_one,
+  rw [mem_meanNull_iff, isProbabilityMeasure_sum_smul_dirac_iff hw,
     integral_sum_smul_dirac hw hΦ, and_iff_right (integrable_sum_smul_dirac hΦ w x)]
 
 /-- For a strongly measurable statistic `Φ` with values in a complete space, a finitely supported
@@ -191,11 +189,10 @@ theorem sum_support_smul_dirac_mem_meanNull_iff [CompleteSpace V] (hΦ : Strongl
     (w : StdSimplex ℝ 𝓧) :
     ∑ x ∈ w.weights.support, ENNReal.ofReal (w.weights x) • Measure.dirac x ∈ meanNull Φ S ↔
       Finsupp.linearCombination ℝ Φ w.weights ∈ S := by
-  have h1 : ∑ x : w.weights.support, w.weights x = 1 :=
-    (Finset.sum_coe_sort w.weights.support w.weights).trans w.total
-  rw [← Finset.sum_coe_sort, sum_smul_dirac_mem_meanNull_iff hΦ (x := Subtype.val)
-    (w := fun x : w.weights.support ↦ w.weights x) fun x ↦ w.nonneg x, and_iff_right h1,
-    Finset.sum_coe_sort w.weights.support fun x ↦ w.weights x • Φ x,
+  have h1 : ∑ x ∈ w.weights.support, w.weights x = 1 := w.total
+  rw [← Finset.sum_coe_sort, sum_smul_dirac_mem_meanNull_iff hΦ fun x : w.weights.support ↦
+    w.nonneg x]
+  simp [Finset.sum_attach _ fun x ↦ w.weights x • Φ x, Finset.sum_attach _ w.weights, h1,
     Finsupp.linearCombination_apply, Finsupp.sum]
 
 /-- For a strongly measurable statistic `Φ` with values in a complete space, a Dirac mass is in the
@@ -379,10 +376,10 @@ theorem exists_mem_meanNull_integral_mem_intrinsicInterior (hΦ : Measurable Φ)
   -- otherwise a functional `f` is at most its value at the mean of `μ` on `C`, and smaller at some
   -- point `z`; its value is this maximum on the support of `w`, hence at `y` and on all of `C`
   obtain ⟨f, hf, z, hz, hlt⟩ := (hC.notMem_intrinsicInterior_iff hCne).1 hm
-  have hfμ : ∀ᵐ x ∂μ, f (Φ x) = f (∫ x, Φ x ∂μ) := by
-    refine (integral_eq_iff_of_ae_le (f.integrable_comp hi) (integrable_const _)
-      ((ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ).mono fun x hx ↦ hf _ (hmem x hx))).1 ?_
-    rw [f.integral_comp_comm hi, integral_const, probReal_univ, one_smul]
+  have hfμ : ∀ᵐ x ∂μ, f (Φ x) = f (∫ x, Φ x ∂μ) :=
+    ae_eq_const_of_ae_le_of_le_integral (f.integrable_comp hi)
+      ((ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ).mono fun x hx ↦ hf _ (hmem x hx))
+      (f.integral_comp_comm hi).ge
   have hft (i : 𝓧) (hit : i ∈ w.weights.support) : f (Φ i) = f (∫ x, Φ x ∂μ) := by
     by_contra h
     exact hμt i hit (measure_mono_null (singleton_subset_iff.2 h) hfμ)
