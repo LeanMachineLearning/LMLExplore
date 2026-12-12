@@ -166,17 +166,14 @@ theorem HasCondDistrib.hasCondSubgaussianMGF_sub [StandardBorelSpace Ω] [IsFini
 /-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` is integrable for every `t`;
 the unconditional version of `HasCondSubgaussianMGF.integrable_exp_mul_sub`. -/
 theorem HasSubgaussianMGF.integrable_exp_mul_sub (h : HasSubgaussianMGF X c μ) (t : ℝ) :
-    Integrable (fun ω ↦ Real.exp (t * X ω - c * t ^ 2 / 2)) μ := by
-  simp_rw [Real.exp_sub]
-  exact (h.integrable_exp_mul t).div_const _
+    Integrable (fun ω ↦ Real.exp (t * X ω - c * t ^ 2 / 2)) μ :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integrable_exp_mul_sub (Set.mem_univ t)
 
 /-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` has mean at most `1` for every
 `t`; the unconditional version of `HasCondSubgaussianMGF.ae_condExp_exp_sub_le_one`. -/
 theorem HasSubgaussianMGF.integral_exp_mul_sub_le_one (h : HasSubgaussianMGF X c μ) (t : ℝ) :
-    ∫ ω, Real.exp (t * X ω - c * t ^ 2 / 2) ∂μ ≤ 1 := by
-  simp_rw [Real.exp_sub]
-  rw [integral_div, div_le_one (Real.exp_pos _)]
-  simpa [mgf] using h.mgf_le t
+    ∫ ω, Real.exp (t * X ω - c * t ^ 2 / 2) ∂μ ≤ 1 :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integral_exp_mul_sub_le_one (Set.mem_univ t)
 
 /-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`. -/
 theorem HasSubgaussianMGF.integral_sq_le [IsProbabilityMeasure μ] (h : HasSubgaussianMGF X c μ) :

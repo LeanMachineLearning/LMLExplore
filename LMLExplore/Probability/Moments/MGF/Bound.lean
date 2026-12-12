@@ -75,6 +75,11 @@ a probability measure; with `ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for every `ε
   `LMLExplore.hasMGFBound_iff_hasSubexponentialMGF`).
 * `LMLExplore.HasMGFBound.of_lintegral_le`: the bound from a bound on the lower integrals of the
   exponentials.
+* `LMLExplore.HasMGFBound.integrable_exp_mul_sub`,
+  `LMLExplore.HasMGFBound.integral_exp_mul_sub_le_one`: under the bound, `exp (t X - ψ t)` is
+  integrable with mean at most `1` for every `t ∈ Λ`.
+* `LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one`: for `X` almost everywhere measurable,
+  the bound holds exactly when `exp (t X - ψ t)` has lower integral at most `1` for every `t ∈ Λ`.
 * `LMLExplore.HasMGFBound.exists_hasSubexponentialMGF`: a bound on a neighbourhood of `0` by
   `exp ψ` with `ψ t ≤ V t ^ 2 / 2` near `0` makes `X` sub-exponential with parameters `(V, b)`
   for some `b`.
@@ -453,6 +458,21 @@ lemma of_lintegral_le (hX : AEMeasurable X μ)
     (hint t ht).aestronglyMeasurable]
   exact ENNReal.toReal_le_of_le_ofReal (exp_pos _).le (h t ht)
 
+/-- If the moment generating function of `X` is bounded by `exp ψ` on `Λ`, then
+`exp (t X - ψ t)` is integrable for every `t ∈ Λ`. -/
+lemma integrable_exp_mul_sub (h : HasMGFBound X ψ Λ μ) (ht : t ∈ Λ) :
+    Integrable (fun ω ↦ exp (t * X ω - ψ t)) μ := by
+  simp_rw [exp_sub]
+  exact (h.integrable_exp_mul ht).div_const _
+
+/-- If the moment generating function of `X` is bounded by `exp ψ` on `Λ`, then
+`exp (t X - ψ t)` has mean at most `1` for every `t ∈ Λ`. -/
+lemma integral_exp_mul_sub_le_one (h : HasMGFBound X ψ Λ μ) (ht : t ∈ Λ) :
+    ∫ ω, exp (t * X ω - ψ t) ∂μ ≤ 1 := by
+  simp_rw [exp_sub]
+  rw [integral_div, div_le_one (exp_pos _)]
+  simpa [mgf] using h.mgf_le ht
+
 /-- A bound by `exp ψ` on the moment generating function on a neighbourhood of `0`, with
 `ψ t ≤ V t ^ 2 / 2` near `0`, makes `X` sub-exponential with parameters `(V, b)` for some `b`. -/
 lemma exists_hasSubexponentialMGF (h : HasMGFBound X ψ Λ μ) (hΛ : Λ ∈ 𝓝 0)
@@ -527,6 +547,22 @@ lemma integral_sq_le [IsProbabilityMeasure μ] (h : HasMGFBound X ψ Λ μ) (hΛ
   exact ge_of_tendsto hlim hev
 
 end HasMGFBound
+
+/-- The moment generating function of `X` is bounded by `exp ψ` on `Λ` exactly when
+`exp (t X - ψ t)` has lower integral at most `1` for every `t ∈ Λ`. -/
+lemma hasMGFBound_iff_lintegral_exp_mul_sub_le_one (hX : AEMeasurable X μ) :
+    HasMGFBound X ψ Λ μ ↔ ∀ t ∈ Λ, ∫⁻ ω, ENNReal.ofReal (exp (t * X ω - ψ t)) ∂μ ≤ 1 := by
+  refine ⟨fun h t ht ↦ ?_, fun h ↦ .of_lintegral_le hX fun t ht ↦ ?_⟩
+  · rw [← ofReal_integral_eq_lintegral_ofReal (h.integrable_exp_mul_sub ht)
+      (ae_of_all _ fun _ ↦ (exp_pos _).le)]
+    exact ENNReal.ofReal_le_one.2 (h.integral_exp_mul_sub_le_one ht)
+  · -- `∫⁻ exp (t X) = ∫⁻ exp (t X - ψ t) * exp (ψ t) ≤ exp (ψ t)`
+    have hexp (ω : Ω) : ENNReal.ofReal (exp (t * X ω)) =
+        ENNReal.ofReal (exp (t * X ω - ψ t)) * ENNReal.ofReal (exp (ψ t)) := by
+      rw [← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add, sub_add_cancel]
+    simp_rw [hexp]
+    rw [lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
+    exact mul_le_of_le_one_left zero_le (h t ht)
 
 end Moments
 

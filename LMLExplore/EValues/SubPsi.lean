@@ -186,24 +186,8 @@ line belongs to it exactly when the moment generating function of the identity i
 `exp ψ` on `Λ`. -/
 theorem mem_polarNull_subPsiBets_iff_hasMGFBound {μ : Measure ℝ} :
     μ ∈ polarNull (subPsiBets ψ Λ) ↔ LMLExplore.HasMGFBound id ψ Λ μ := by
-  simp only [mem_polarNull_iff, subPsiBets, forall_mem_image]
-  refine ⟨fun h ↦ LMLExplore.HasMGFBound.of_lintegral_le aemeasurable_id fun t ht ↦ ?_,
-    fun h t ht ↦ ?_⟩
-  · -- `∫⁻ exp (t x) = ∫⁻ exp (t x - ψ t) * exp (ψ t) ≤ exp (ψ t)`
-    have hexp (x : ℝ) : ENNReal.ofReal (exp (t * id x)) =
-        ENNReal.ofReal (exp (t * x - ψ t)) * ENNReal.ofReal (exp (ψ t)) := by
-      rw [← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add, sub_add_cancel, id]
-    simp_rw [hexp]
-    rw [lintegral_mul_const _ (by fun_prop)]
-    exact mul_le_of_le_one_left zero_le (h ht)
-  · have hi : Integrable (fun x ↦ exp (t * x - ψ t)) μ := by
-      simp_rw [exp_sub]
-      exact (h.integrable_exp_mul ht).div_const _
-    rw [← ofReal_integral_eq_lintegral_ofReal hi (ae_of_all _ fun _ ↦ (exp_pos _).le),
-      ENNReal.ofReal_le_one]
-    simp_rw [exp_sub]
-    rw [integral_div, div_le_one (exp_pos _)]
-    simpa [mgf] using h.mgf_le ht
+  rw [LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one aemeasurable_id]
+  simp only [mem_polarNull_iff, subPsiBets, forall_mem_image, id]
 
 /-- **Membership in the null of the sub-ψ bets.** For measurable observations, a measure belongs to
 the null of the sub-ψ bets exactly when it is a probability measure under which, for every round

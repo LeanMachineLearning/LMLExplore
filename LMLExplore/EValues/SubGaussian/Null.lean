@@ -11,7 +11,7 @@ public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.Moments.SubGaussian
 import LMLExplore.EValues.ConstraintNull.Polar
 import LMLExplore.Probability.Distributions.Gaussian.Real
-import LMLExplore.Probability.Moments.SubGaussian.Basic
+import LMLExplore.Probability.Moments.MGF.Bound
 
 /-!
 # The sub-Gaussian nulls
@@ -151,21 +151,9 @@ theorem isProbabilityMeasure_of_mem_oneSidedSubgaussianNull
 `σ2`-sub-Gaussian, `∫ exp (l x) ∂μ ≤ exp (σ2 l ^ 2 / 2)` for every real `l`. -/
 theorem mem_subgaussianNull_iff_hasSubgaussianMGF :
     μ ∈ subgaussianNull σ2 ↔ IsProbabilityMeasure μ ∧ HasSubgaussianMGF id σ2 μ := by
-  rw [mem_subgaussianNull_iff]
-  refine and_congr_right fun _ ↦ ⟨fun h ↦ ?_, fun h l ↦ ?_⟩
-  · refine HasSubgaussianMGF.of_lintegral_le aemeasurable_id fun l ↦ ?_
-    -- `exp (l x) = exp (l x - σ2 l ^ 2 / 2) * exp (σ2 l ^ 2 / 2)`
-    have hexp (x : ℝ) : ENNReal.ofReal (Real.exp (l * id x)) =
-        ENNReal.ofReal (Real.exp (l * x - σ2 * l ^ 2 / 2)) *
-          ENNReal.ofReal (Real.exp (σ2 * l ^ 2 / 2)) := by
-      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add, sub_add_cancel, id]
-    simp_rw [hexp]
-    rw [lintegral_mul_const _ (by fun_prop)]
-    exact mul_le_of_le_one_left zero_le (h l)
-  · have hi : Integrable (fun x ↦ Real.exp (l * x - σ2 * l ^ 2 / 2)) μ :=
-      h.integrable_exp_mul_sub l
-    rw [← ofReal_integral_eq_lintegral_ofReal hi (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)]
-    exact ENNReal.ofReal_le_one.2 (h.integral_exp_mul_sub_le_one l)
+  rw [mem_subgaussianNull_iff, ← LMLExplore.hasMGFBound_iff_hasSubgaussianMGF,
+    LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one aemeasurable_id]
+  simp
 
 /-! ### Relations between the nulls -/
 

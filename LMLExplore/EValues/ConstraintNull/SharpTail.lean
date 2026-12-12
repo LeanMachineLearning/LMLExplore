@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.SubPsi
+public import LMLExplore.Probability.Distributions.MeanZeroTwoPoint
 public import Mathlib.Topology.Semicontinuity.Defs
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
@@ -33,14 +34,10 @@ two-sided sub-ψ nulls by a linear term and a measure on the parameter space [EV
 these are the members whose measure is a point mass. They are e-variables as soon as they are
 nonnegative, because the members of the null have mean `0` and second moment at most `σ2`.
 
-For the `1`-sub-Gaussian null, `ψ l = l ^ 2 / 2` on `ℝ`, the largest probability of `[t, ∞)` is
-below Chernoff's bound `exp (-t ^ 2 / 2)` for every `t > 0`, below Cantelli's bound
-`1 / (1 + t ^ 2)` for every `t > 0` with `t ≠ 1`, and equal to `1 / 2` at `t = 1`
-[EVR26, Note 56, Corollary 10.1].
-
-## Main definitions
-
-* `ProbabilityTheory.meanZeroTwoPoint t p`: the law `p δ_t + (1 - p) δ_{-p t / (1 - p)}`.
+For `σ2 > 0` and the `σ2`-sub-Gaussian null, `ψ l = σ2 l ^ 2 / 2` on `ℝ`, the largest probability
+of `[t, ∞)` is below Chernoff's bound `exp (-t ^ 2 / (2 σ2))` for every `t > 0`, below Cantelli's
+bound `σ2 / (σ2 + t ^ 2)` for every `t > 0` with `t ^ 2 ≠ σ2`, and equal to `1 / 2` at `t = √σ2`
+([EVR26, Note 56, Corollary 10.1] for `σ2 = 1`).
 
 ## Main statements
 
@@ -59,9 +56,10 @@ below Chernoff's bound `exp (-t ^ 2 / 2)` for every `t > 0`, below Cantelli's bo
   the supremum of `μ [t, ∞)` over the null is the largest mass, which lies in `(0, 1)` and is
   attained [EVR26, Note 56, Theorem 10].
 * `ProbabilityTheory.iSup_measure_Ici_subgaussianNull_lt_exp`,
-  `ProbabilityTheory.iSup_measure_Ici_subgaussianNull_lt_one_div`,
-  `ProbabilityTheory.iSup_measure_Ici_one_subgaussianNull`: the comparison with the bounds of
-  Chernoff and Cantelli for the `1`-sub-Gaussian null [EVR26, Note 56, Corollary 10.1].
+  `ProbabilityTheory.iSup_measure_Ici_subgaussianNull_lt_div`,
+  `ProbabilityTheory.iSup_measure_Ici_sqrt_subgaussianNull`: the comparison with the bounds of
+  Chernoff and Cantelli for the `σ2`-sub-Gaussian null, `σ2 > 0` ([EVR26, Note 56,
+  Corollary 10.1] for `σ2 = 1`).
 
 ## Implementation notes
 
@@ -97,94 +95,23 @@ namespace ProbabilityTheory
 
 variable {ψ : ℝ → ℝ} {D : Set ℝ} {σ2 t p : ℝ}
 
-/-! ### The mean-zero two-point laws -/
+/-! ### The mean-zero two-point laws in the null -/
 
-/-- The **mean-zero two-point law with mass `p` at `t`**: `p δ_t + (1 - p) δ_{-p t / (1 - p)}`.
-For `0 ≤ p < 1` it is a probability measure with mean `0`. -/
-noncomputable def meanZeroTwoPoint (t p : ℝ) : Measure ℝ :=
-  ENNReal.ofReal p • Measure.dirac t + ENNReal.ofReal (1 - p) • Measure.dirac (-(p * t / (1 - p)))
-
-theorem meanZeroTwoPoint_def (t p : ℝ) :
-    meanZeroTwoPoint t p = ENNReal.ofReal p • Measure.dirac t +
-      ENNReal.ofReal (1 - p) • Measure.dirac (-(p * t / (1 - p))) :=
-  (rfl)
-
-theorem isProbabilityMeasure_meanZeroTwoPoint (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
-    IsProbabilityMeasure (meanZeroTwoPoint t p) := by
-  constructor
-  simp [meanZeroTwoPoint_def, ← ENNReal.ofReal_add hp0 (sub_nonneg.2 hp1)]
-
-@[simp]
-theorem lintegral_meanZeroTwoPoint (f : ℝ → ℝ≥0∞) :
-    ∫⁻ x, f x ∂(meanZeroTwoPoint t p) =
-      ENNReal.ofReal p * f t + ENNReal.ofReal (1 - p) * f (-(p * t / (1 - p))) := by
-  simp [meanZeroTwoPoint_def, lintegral_add_measure, lintegral_smul_measure]
-
-theorem integrable_meanZeroTwoPoint (f : ℝ → ℝ) : Integrable f (meanZeroTwoPoint t p) :=
-  ((integrable_dirac (by simp)).smul_measure ENNReal.ofReal_ne_top).add_measure
-    ((integrable_dirac (by simp)).smul_measure ENNReal.ofReal_ne_top)
-
-theorem integral_meanZeroTwoPoint (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (f : ℝ → ℝ) :
-    ∫ x, f x ∂(meanZeroTwoPoint t p) = p * f t + (1 - p) * f (-(p * t / (1 - p))) := by
-  have hint (c : ℝ) (a : ℝ) : Integrable f (ENNReal.ofReal c • Measure.dirac a) :=
-    (integrable_dirac (by simp)).smul_measure ENNReal.ofReal_ne_top
-  rw [meanZeroTwoPoint_def, integral_add_measure (hint _ _) (hint _ _)]
-  simp [ENNReal.toReal_ofReal hp0, ENNReal.toReal_ofReal (sub_nonneg.2 hp1)]
-
-/-- For `t > 0`, the mean-zero two-point law gives the mass `p` to `[t, ∞)`. -/
-theorem meanZeroTwoPoint_Ici (ht : 0 < t) (p : ℝ) :
-    meanZeroTwoPoint t p (Ici t) = ENNReal.ofReal p := by
-  simp only [meanZeroTwoPoint_def, FunLike.coe_add, FunLike.coe_smul, Pi.add_apply,
-    Pi.smul_apply, smul_eq_mul, Measure.dirac_apply_of_mem (mem_Ici.2 le_rfl), mul_one]
-  rcases lt_or_ge p 1 with hp | hp
-  · -- the left atom lies below `t`
-    have hs : -(p * t / (1 - p)) ∉ Ici t := by
-      rw [mem_Ici, not_le, neg_lt, lt_div_iff₀ (sub_pos.2 hp)]
-      nlinarith
-    rw [Measure.dirac_apply' _ measurableSet_Ici, indicator_of_notMem hs, mul_zero, add_zero]
-  · rw [ENNReal.ofReal_of_nonpos (sub_nonpos.2 hp), zero_mul, add_zero]
-
-/-- The mean-zero two-point law with mass `p ∈ [0, 1]` at `t` is in the null generated by the
-sub-ψ bets on `D` exactly when `p exp (l t) + (1 - p) exp (-l p t / (1 - p)) ≤ exp (ψ l)` for
-every `l ∈ D`. -/
-theorem meanZeroTwoPoint_mem_polarNull_subPsiBets_iff (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
+/-- The mean-zero two-point law with mass `p` at `t` is in the null generated by the sub-ψ bets on
+`D` exactly when its moment generating function is at most `exp ψ` on `D`. -/
+theorem meanZeroTwoPoint_mem_polarNull_subPsiBets_iff :
     meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D) ↔
-      ∀ l ∈ D, p * exp (l * t) + (1 - p) * exp (l * -(p * t / (1 - p))) ≤ exp (ψ l) := by
+      ∀ l ∈ D, mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
   rw [mem_polarNull_subPsiBets_iff_hasMGFBound]
-  refine ⟨fun h l hl ↦ ?_, fun h ↦ ⟨fun l _ ↦ integrable_meanZeroTwoPoint _, fun l hl ↦ ?_⟩⟩
-  · simpa [mgf, integral_meanZeroTwoPoint hp0 hp1] using h.mgf_le hl
-  · simpa [mgf, integral_meanZeroTwoPoint hp0 hp1] using h l hl
+  refine ⟨fun h _ hl ↦ h.mgf_le hl, fun h ↦ ⟨fun l _ ↦ ?_, h⟩⟩
+  rw [meanZeroTwoPoint_def]
+  exact integrable_bernoulliMeasure _ _ _ _
 
-/-- The moment generating function of the mean-zero two-point law with mass `p` at `t`. -/
-private noncomputable def mgfTwoPoint (t p l : ℝ) : ℝ :=
-  p * exp (l * t) + (1 - p) * exp (l * -(p * t / (1 - p)))
-
-private lemma meanZeroTwoPoint_mem_iff (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
-    meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D) ↔
-      ∀ l ∈ D, mgfTwoPoint t p l ≤ exp (ψ l) := by
-  simp only [mgfTwoPoint]
-  exact meanZeroTwoPoint_mem_polarNull_subPsiBets_iff hp0 hp1
-
-private lemma mgfTwoPoint_pos (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (l : ℝ) : 0 < mgfTwoPoint t p l := by
-  rw [mgfTwoPoint]
-  rcases hp0.eq_or_lt with rfl | hp0'
-  · simp
-  · exact add_pos_of_pos_of_nonneg (mul_pos hp0' (exp_pos _))
-      (mul_nonneg (sub_nonneg.2 hp1) (exp_pos _).le)
-
-private lemma continuousAt_mgfTwoPoint {q : ℝ × ℝ} (hq : q.1 ≠ 1) :
-    ContinuousAt (fun q : ℝ × ℝ ↦ mgfTwoPoint t q.1 q.2) q := by
-  simp only [mgfTwoPoint]
+private lemma continuousAt_mgf_meanZeroTwoPoint {q : ℝ × ℝ} (hq : q.1 ≠ 1) :
+    ContinuousAt (fun q : ℝ × ℝ ↦ mgf id (meanZeroTwoPoint t q.1) q.2) q := by
+  simp only [mgf, meanZeroTwoPoint_def, integral_bernoulliMeasure, coe_projIcc, id, smul_eq_mul]
   have : 1 - q.1 ≠ 0 := sub_ne_zero.2 hq.symm
   fun_prop (disch := assumption)
-
-/-- The second moment of the mean-zero two-point law with mass `p ∈ [0, 1]` at `t`. -/
-private lemma integral_sq_meanZeroTwoPoint (hp0 : 0 ≤ p) (hp1 : p < 1) :
-    ∫ x, x ^ 2 ∂(meanZeroTwoPoint t p) = p * t ^ 2 / (1 - p) := by
-  rw [integral_meanZeroTwoPoint hp0 hp1.le]
-  have : 1 - p ≠ 0 := (sub_pos.2 hp1).ne'
-  field_simp
-  ring
 
 /-! ### Single-point members of the complete class are e-variables -/
 
@@ -225,13 +152,8 @@ theorem isEVar_ofReal_one_add_mul_add_mul_exp_sub_one {V a c l : ℝ} (hD : D �
   refine isEVar_ofReal_one_add_mul_add hD hψ (by fun_prop) (fun μ hμ hμ1 ↦ ?_) hf
   -- under the members of the null, `exp (l x - ψ l)` has mean at most `1`
   have hM := mem_polarNull_subPsiBets_iff_hasMGFBound.1 hμ
-  have he : Integrable (fun x ↦ exp (l * x - ψ l)) μ := by
-    simp_rw [exp_sub]
-    exact (hM.integrable_exp_mul hl).div_const _
-  have hle : ∫ x, exp (l * x - ψ l) ∂μ ≤ 1 := by
-    simp_rw [exp_sub]
-    rw [integral_div, div_le_one (exp_pos _)]
-    simpa [mgf] using hM.mgf_le hl
+  have he : Integrable (fun x ↦ exp (l * x - ψ l)) μ := hM.integrable_exp_mul_sub hl
+  have hle : ∫ x, exp (l * x - ψ l) ∂μ ≤ 1 := hM.integral_exp_mul_sub_le_one hl
   refine ⟨(he.sub (integrable_const 1)).const_mul c, ?_⟩
   rw [integral_const_mul, integral_sub he (integrable_const 1)]
   simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
@@ -261,7 +183,8 @@ theorem isEVar_ofReal_one_add_mul_add_mul_sq_sub {a c : ℝ} (hD : D ∈ 𝓝 0)
 /-- The constraint at a negative parameter `l₀` bounds away from `1` the masses `p` whose
 two-point law at `t > 0` satisfies it. -/
 private lemma exists_lt_one_forall_le (ht : 0 < t) {l₀ : ℝ} (hl₀ : l₀ < 0) :
-    ∃ p₁ ∈ Ico (0 : ℝ) 1, ∀ p, 0 ≤ p → p < 1 → mgfTwoPoint t p l₀ ≤ exp (ψ l₀) → p ≤ p₁ := by
+    ∃ p₁ ∈ Ico (0 : ℝ) 1, ∀ p, 0 ≤ p → p < 1 →
+      mgf id (meanZeroTwoPoint t p) l₀ ≤ exp (ψ l₀) → p ≤ p₁ := by
   set E := exp (ψ l₀) with hE
   have hE0 : 0 < E := exp_pos _
   have hl₀2 : 0 < l₀ ^ 2 := by nlinarith
@@ -271,7 +194,7 @@ private lemma exists_lt_one_forall_le (ht : 0 < t) {l₀ : ℝ} (hl₀ : l₀ < 
     ⟨le_max_of_le_left (by norm_num), max_lt (by norm_num) (by linarith)⟩, fun p hp0 hp1 h ↦ ?_⟩
   by_contra hlt
   rw [not_le, max_lt_iff] at hlt
-  rw [mgfTwoPoint] at h
+  rw [mgf_id_meanZeroTwoPoint hp0 hp1.le] at h
   have h1p : 0 < 1 - p := sub_pos.2 hp1
   -- `(1 - p) exp u ≤ E` with `u = -l₀ p t / (1 - p) ≥ 0`, and `u ^ 2 / 2 ≤ exp u`
   obtain ⟨u, hu⟩ : ∃ u, u = l₀ * -(p * t / (1 - p)) := ⟨_, rfl⟩
@@ -314,43 +237,45 @@ theorem exists_isGreatest_meanZeroTwoPoint_mem (hD : ∃ l ∈ D, l < 0) (hψ0 :
   obtain ⟨l₀, hl₀D, hl₀⟩ := hD
   obtain ⟨p₁, ⟨hp₁0, hp₁1⟩, hbound⟩ := exists_lt_one_forall_le (ψ := ψ) ht hl₀
   -- Step 2: the set of masses is closed and bounded, and contains `0`
-  set G := Icc 0 p₁ ∩ ⋂ l ∈ D, (Icc 0 p₁ ∩ (fun p ↦ mgfTwoPoint t p l) ⁻¹' Iic (exp (ψ l)))
+  set G := Icc 0 p₁ ∩ ⋂ l ∈ D,
+    (Icc 0 p₁ ∩ (fun p ↦ mgf id (meanZeroTwoPoint t p) l) ⁻¹' Iic (exp (ψ l)))
     with hG
   have hGc : IsCompact G := by
     refine isCompact_Icc.of_isClosed_subset (isClosed_Icc.inter (isClosed_biInter fun l _ ↦ ?_))
       inter_subset_left
     refine ContinuousOn.preimage_isClosed_of_isClosed (fun p hp ↦ ?_) isClosed_Icc isClosed_Iic
     have hp1 : p ≠ 1 := (hp.2.trans_lt hp₁1).ne
-    exact ((continuousAt_mgfTwoPoint (q := (p, l)) hp1).comp (f := fun p : ℝ ↦ (p, l))
-      (by fun_prop)).continuousWithinAt
-  have hmemG (p : ℝ) : p ∈ G ↔ p ∈ Icc 0 p₁ ∧ ∀ l ∈ D, mgfTwoPoint t p l ≤ exp (ψ l) := by
+    exact ((continuousAt_mgf_meanZeroTwoPoint (q := (p, l)) hp1).comp
+      (f := fun p : ℝ ↦ (p, l)) (by fun_prop)).continuousWithinAt
+  have hmemG (p : ℝ) : p ∈ G ↔
+      p ∈ Icc 0 p₁ ∧ ∀ l ∈ D, mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
     simp only [hG, mem_inter_iff, mem_iInter, mem_preimage, mem_Iic]
     exact ⟨fun h ↦ ⟨h.1, fun l hl ↦ (h.2 l hl).2⟩, fun h ↦ ⟨h.1, fun l hl ↦ ⟨h.1, h.2 l hl⟩⟩⟩
   have h0G : (0 : ℝ) ∈ G := by
     refine (hmemG 0).2 ⟨⟨le_rfl, hp₁0⟩, fun l hl ↦ ?_⟩
-    simp [mgfTwoPoint, one_le_exp (hψ0 l hl)]
+    simp [mgf_id_meanZeroTwoPoint, one_le_exp (hψ0 l hl)]
   -- Step 3: its largest element
   obtain ⟨p, hpG, hpmax⟩ := hGc.exists_isGreatest ⟨0, h0G⟩
   obtain ⟨⟨hp0, hpp₁⟩, hpD⟩ := (hmemG p).1 hpG
-  refine ⟨p, ⟨⟨hp0, hpp₁.trans_lt hp₁1⟩, (meanZeroTwoPoint_mem_iff hp0 (hpp₁.trans hp₁1.le)).2 hpD⟩,
+  refine ⟨p, ⟨⟨hp0, hpp₁.trans_lt hp₁1⟩, meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.2 hpD⟩,
     fun q ⟨⟨hq0, hq1⟩, hq⟩ ↦ hpmax ((hmemG q).2 ⟨⟨hq0, ?_⟩, ?_⟩)⟩
-  · exact hbound q hq0 hq1 ((meanZeroTwoPoint_mem_iff hq0 hq1.le).1 hq l₀ hl₀D)
-  · exact (meanZeroTwoPoint_mem_iff hq0 hq1.le).1 hq
+  · exact hbound q hq0 hq1 (meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hq l₀ hl₀D)
+  · exact meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hq
 
 /-! ### A tight constraint at the largest mass -/
 
 /-- Off the parameters where the growth condition fails at `t` and at the left atom of the law
 with mass `P`, the two-point laws with mass `p ≤ P` at `t` satisfy the constraint. -/
-private lemma mgfTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l : ℝ} (hψl : 0 ≤ ψ l)
+private lemma mgf_meanZeroTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l : ℝ} (hψl : 0 ≤ ψ l)
     (h1 : l * t ≤ ψ l) (h2 : l * -(P * t / (1 - P)) ≤ ψ l) (hp0 : 0 ≤ p) (hpP : p ≤ P) :
-    mgfTwoPoint t p l ≤ exp (ψ l) := by
+    mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
   have hp1 : p < 1 := hpP.trans_lt hP
   have hs0 : 0 ≤ p * t / (1 - p) := div_nonneg (mul_nonneg hp0 ht.le) (sub_pos.2 hp1).le
   have hsS : p * t / (1 - p) ≤ P * t / (1 - P) := by
     rw [div_le_div_iff₀ (sub_pos.2 hp1) (sub_pos.2 hP)]
     nlinarith
   have hE : 1 ≤ exp (ψ l) := one_le_exp hψl
-  rw [mgfTwoPoint]
+  rw [mgf_id_meanZeroTwoPoint hp0 hp1.le]
   rcases le_total 0 l with hl | hl
   · -- `exp (l t) ≤ exp (ψ l)` and `exp (-l s) ≤ 1`
     have e1 : exp (l * t) ≤ exp (ψ l) := exp_le_exp.2 h1
@@ -364,9 +289,10 @@ private lemma mgfTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l : ℝ} (
 
 /-- Near `l = 0`, the moment generating function of the two-point law exceeds `1` by at most
 `l ^ 2 (m₂ / 2 + K |l|)`, with `m₂` the second moment. -/
-private lemma mgfTwoPoint_le_one_add (ht : 0 < t) (hp0 : 0 ≤ p) (hp1 : p < 1) {S l : ℝ}
+private lemma mgf_meanZeroTwoPoint_le_one_add (ht : 0 < t) (hp0 : 0 ≤ p) (hp1 : p < 1) {S l : ℝ}
     (hS : p * t / (1 - p) ≤ S) (hlt : |l| * t ≤ 1) (hlS : |l| * S ≤ 1) :
-    mgfTwoPoint t p l ≤ 1 + l ^ 2 * (p * t ^ 2 / (1 - p) / 2 + (t ^ 3 + S ^ 3) * |l|) := by
+    mgf id (meanZeroTwoPoint t p) l ≤
+      1 + l ^ 2 * (p * t ^ 2 / (1 - p) / 2 + (t ^ 3 + S ^ 3) * |l|) := by
   have h1p : 0 < 1 - p := sub_pos.2 hp1
   set s := p * t / (1 - p) with hs
   have hs0 : 0 ≤ s := div_nonneg (mul_nonneg hp0 ht.le) h1p.le
@@ -399,7 +325,7 @@ private lemma mgfTwoPoint_le_one_add (ht : 0 < t) (hp0 : 0 ≤ p) (hp1 : p < 1) 
     have : p * t ^ 3 + (1 - p) * s ^ 3 ≤ t ^ 3 + S ^ 3 := by nlinarith
     have : 0 ≤ |l| * l ^ 2 := by positivity
     nlinarith
-  rw [mgfTwoPoint, hm2, ← hs]
+  rw [mgf_id_meanZeroTwoPoint hp0 hp1.le, hm2, ← hs]
   have e1' := mul_le_mul_of_nonneg_left e1 hp0
   have e2' := mul_le_mul_of_nonneg_left e2 h1p.le
   have hl : l * ((1 - p) * s) = l * (p * t) := by rw [hmean]
@@ -427,25 +353,29 @@ private lemma nonneg_of_isLittleO (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[
   · exact (hψpos l hl hl0).le
 
 /-- For `ψ` lower semicontinuous on `D`: if the constraints at `l n ∈ D` are violated by the
-two-point laws with masses `q n → p ∈ [0, 1)`, and `l n → l₀ ∈ D`, then the constraint at `l₀` is
+two-point laws with masses `q n → p < 1`, and `l n → l₀ ∈ D`, then the constraint at `l₀` is
 not slack at `p`. -/
-private lemma exp_le_mgfTwoPoint_of_tendsto (hψ : LowerSemicontinuousOn ψ D) (hp0 : 0 ≤ p)
+private lemma exp_le_mgf_meanZeroTwoPoint_of_tendsto (hψ : LowerSemicontinuousOn ψ D)
     (hp1 : p < 1) {q l : ℕ → ℝ} {l₀ : ℝ} (hl₀ : l₀ ∈ D) (hlD : ∀ n, l n ∈ D)
     (hq : Tendsto q atTop (𝓝 p)) (hl : Tendsto l atTop (𝓝 l₀))
-    (hviol : ∀ n, exp (ψ (l n)) < mgfTwoPoint t (q n) (l n)) :
-    exp (ψ l₀) ≤ mgfTwoPoint t p l₀ := by
-  have hMlim : Tendsto (fun n ↦ mgfTwoPoint t (q n) (l n)) atTop (𝓝 (mgfTwoPoint t p l₀)) :=
-    (continuousAt_mgfTwoPoint (q := (p, l₀)) hp1.ne).tendsto.comp (hq.prodMk_nhds hl)
+    (hviol : ∀ n, exp (ψ (l n)) < mgf id (meanZeroTwoPoint t (q n)) (l n)) :
+    exp (ψ l₀) ≤ mgf id (meanZeroTwoPoint t p) l₀ := by
+  have hMlim : Tendsto (fun n ↦ mgf id (meanZeroTwoPoint t (q n)) (l n)) atTop
+      (𝓝 (mgf id (meanZeroTwoPoint t p) l₀)) :=
+    (continuousAt_mgf_meanZeroTwoPoint (q := (p, l₀)) hp1.ne).tendsto.comp (hq.prodMk_nhds hl)
   have hlD' : Tendsto l atTop (𝓝[D] l₀) := tendsto_nhdsWithin_iff.2 ⟨hl, .of_forall hlD⟩
   by_contra hlt
   rw [not_le] at hlt
-  have hM0 := mgfTwoPoint_pos (t := t) hp0 hp1.le l₀
-  have hlog : log (mgfTwoPoint t p l₀) < ψ l₀ := (log_lt_iff_lt_exp hM0).2 hlt
-  -- at a level `y` in between, eventually `exp y < exp (ψ (l n)) < mgfTwoPoint t (q n) (l n)`
-  set y := (log (mgfTwoPoint t p l₀) + ψ l₀) / 2 with hy
+  have hM0 : 0 < mgf id (meanZeroTwoPoint t p) l₀ := mgf_pos (by
+    rw [meanZeroTwoPoint_def]
+    exact integrable_bernoulliMeasure _ _ _ _)
+  have hlog : log (mgf id (meanZeroTwoPoint t p) l₀) < ψ l₀ := (log_lt_iff_lt_exp hM0).2 hlt
+  -- at a level `y` in between, `exp y` is eventually below `exp (ψ (l n))`, hence below the moment
+  -- generating function of the law at `q n`
+  set y := (log (mgf id (meanZeroTwoPoint t p) l₀) + ψ l₀) / 2 with hy
   have hy1 : y < ψ l₀ := by linarith
-  have hy2 : mgfTwoPoint t p l₀ < exp y := (log_lt_iff_lt_exp hM0).1 (by linarith)
-  have hev : ∀ᶠ n in atTop, exp y ≤ mgfTwoPoint t (q n) (l n) := by
+  have hy2 : mgf id (meanZeroTwoPoint t p) l₀ < exp y := (log_lt_iff_lt_exp hM0).1 (by linarith)
+  have hev : ∀ᶠ n in atTop, exp y ≤ mgf id (meanZeroTwoPoint t (q n)) (l n) := by
     filter_upwards [hlD'.eventually (hψ l₀ hl₀ y hy1)] with n hn
     exact ((exp_lt_exp.2 hn).trans (hviol n)).le
   exact hy2.not_ge (ge_of_tendsto hMlim hev)
@@ -457,7 +387,7 @@ private lemma le_integral_sq_of_tendsto_zero
     (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2) (ht : 0 < t) (hp1 : p < 1)
     {P : ℝ} (hP1 : P < 1) {q l : ℕ → ℝ} (hq0 : ∀ n, 0 ≤ q n) (hqP : ∀ n, q n ≤ P)
     (hq : Tendsto q atTop (𝓝 p)) (hl : Tendsto l atTop (𝓝 0)) (hl0 : ∀ n, l n ≠ 0)
-    (hviol : ∀ n, exp (ψ (l n)) < mgfTwoPoint t (q n) (l n)) :
+    (hviol : ∀ n, exp (ψ (l n)) < mgf id (meanZeroTwoPoint t (q n)) (l n)) :
     σ2 ≤ p * t ^ 2 / (1 - p) := by
   set S := P * t / (1 - P) with hS
   -- `ψ l / l ^ 2 → σ2 / 2` along `l n`
@@ -487,7 +417,7 @@ private lemma le_integral_sq_of_tendsto_zero
     have hsS : q n * t / (1 - q n) ≤ S := by
       rw [hS, div_le_div_iff₀ (sub_pos.2 hq1) (sub_pos.2 hP1)]
       nlinarith [hqP n]
-    have hup := mgfTwoPoint_le_one_add ht (hq0 n) hq1 hsS h1 h2
+    have hup := mgf_meanZeroTwoPoint_le_one_add ht (hq0 n) hq1 hsS h1 h2
     have hl2 : 0 < l n ^ 2 := by
       have := hl0 n
       positivity
@@ -504,9 +434,9 @@ private lemma tight_or_integral_sq_eq (hD : D ∈ 𝓝 0) (hψ : LowerSemicontin
     (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2) (hψ0 : ∀ l ∈ D, 0 ≤ ψ l)
     (hψD : ∀ x, ∃ C ⊆ D, IsCompact C ∧ ∀ l ∈ D, l ∉ C → l * x ≤ ψ l) (ht : 0 < t)
     (hp : IsGreatest {p ∈ Ico 0 1 | meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D)} p) :
-    (∃ l ∈ D, l ≠ 0 ∧ mgfTwoPoint t p l = exp (ψ l)) ∨ p * t ^ 2 / (1 - p) = σ2 := by
+    (∃ l ∈ D, l ≠ 0 ∧ mgf id (meanZeroTwoPoint t p) l = exp (ψ l)) ∨ p * t ^ 2 / (1 - p) = σ2 := by
   obtain ⟨⟨hp0, hp1⟩, hpmem⟩ := hp.1
-  have hmem := (meanZeroTwoPoint_mem_iff hp0 hp1.le).1 hpmem
+  have hmem := meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hpmem
   set P := (1 + p) / 2 with hP
   have hpP : p < P := by linarith
   have hP1 : P < 1 := by linarith
@@ -516,55 +446,40 @@ private lemma tight_or_integral_sq_eq (hD : D ∈ 𝓝 0) (hψ : LowerSemicontin
   -- Step 1: for `p < q ≤ P`, some constraint of the law at `q` is violated, at a parameter of
   -- `C₁ ∪ C₂`
   have hviol (q : ℝ) (hpq : p < q) (hqP : q ≤ P) :
-      ∃ l ∈ C₁ ∪ C₂, exp (ψ l) < mgfTwoPoint t q l := by
+      ∃ l ∈ C₁ ∪ C₂, exp (ψ l) < mgf id (meanZeroTwoPoint t q) l := by
     have hq0 : 0 ≤ q := hp0.trans hpq.le
     have hq1 : q < 1 := hqP.trans_lt hP1
-    have hnot : ¬ ∀ l ∈ D, mgfTwoPoint t q l ≤ exp (ψ l) := fun h ↦
-      hpq.not_ge (hp.2 ⟨⟨hq0, hq1⟩, (meanZeroTwoPoint_mem_iff hq0 hq1.le).2 h⟩)
+    have hnot : ¬ ∀ l ∈ D, mgf id (meanZeroTwoPoint t q) l ≤ exp (ψ l) := fun h ↦
+      hpq.not_ge (hp.2 ⟨⟨hq0, hq1⟩, meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.2 h⟩)
     push Not at hnot
     obtain ⟨l, hl, hlt⟩ := hnot
     refine ⟨l, ?_, hlt⟩
     by_contra hlC
     rw [mem_union, not_or] at hlC
-    exact hlt.not_ge (mgfTwoPoint_le_exp ht hP1 (hψ0 l hl) (hC₁t l hl hlC.1)
+    exact hlt.not_ge (mgf_meanZeroTwoPoint_le_exp ht hP1 (hψ0 l hl) (hC₁t l hl hlC.1)
       (hC₂S l hl hlC.2) hq0 hqP)
   -- Step 2: masses `q n ↓ p`, and violated parameters converging to some `l₀ ∈ C₁ ∪ C₂`
-  set q : ℕ → ℝ := fun n ↦ p + (P - p) * (1 / ((n : ℝ) + 1)) with hq
-  have hq_gt (n : ℕ) : p < q n := by
-    have : 0 < (P - p) * (1 / ((n : ℝ) + 1)) := mul_pos (by linarith) (by positivity)
-    simp only [hq]
-    linarith
-  have hq_le (n : ℕ) : q n ≤ P := by
-    have : (P - p) * (1 / ((n : ℝ) + 1)) ≤ P - p :=
-      mul_le_of_le_one_right (by linarith) (div_le_one_of_le₀ (by linarith [n.cast_nonneg (α := ℝ)])
-        (by positivity))
-    simp only [hq]
-    linarith
-  have hq_lim : Tendsto q atTop (𝓝 p) := by
-    have h := ((tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).const_mul (P - p)).const_add p
-    rw [mul_zero, add_zero] at h
-    exact h
-  choose l hlC hlviol using fun n ↦ hviol (q n) (hq_gt n) (hq_le n)
+  obtain ⟨q, -, hqI, hq_lim⟩ := exists_seq_strictAnti_tendsto' hpP
+  choose l hlC hlviol using fun n ↦ hviol (q n) (hqI n).1 (hqI n).2.le
   obtain ⟨l₀, hl₀, φ, hφ, hlim⟩ := (hC₁.union hC₂).tendsto_subseq hlC
   have hqlim : Tendsto (q ∘ φ) atTop (𝓝 p) := hq_lim.comp hφ.tendsto_atTop
   rcases ne_or_eq l₀ 0 with hl₀0 | rfl
   · -- Step 3: a nonzero limit is a tight parameter
     exact .inl ⟨l₀, hCD hl₀, hl₀0, le_antisymm (hmem l₀ (hCD hl₀))
-      (exp_le_mgfTwoPoint_of_tendsto hψ hp0 hp1 (hCD hl₀) (fun n ↦ hCD (hlC (φ n))) hqlim hlim
+      (exp_le_mgf_meanZeroTwoPoint_of_tendsto hψ hp1 (hCD hl₀) (fun n ↦ hCD (hlC (φ n))) hqlim hlim
         fun n ↦ hlviol (φ n))⟩
   -- Step 4: a zero limit forces the second moment up to `σ2`, which bounds it
   have hψ00 : ψ 0 = 0 := eq_zero_of_isLittleO hψ2
   refine .inr (le_antisymm ?_ (le_integral_sq_of_tendsto_zero hψ2 ht hp1 hP1
-    (fun n ↦ hp0.trans (hq_gt _).le) (fun n ↦ hq_le _) hqlim hlim (fun n h ↦ ?_)
+    (fun n ↦ hp0.trans (hqI _).1.le) (fun n ↦ (hqI _).2.le) hqlim hlim (fun n h ↦ ?_)
     fun n ↦ hlviol (φ n)))
-  · have := isProbabilityMeasure_meanZeroTwoPoint (t := t) hp0 hp1.le
-    rw [← integral_sq_meanZeroTwoPoint hp0 hp1]
+  · rw [← integral_sq_meanZeroTwoPoint hp0 hp1]
     exact (mem_polarNull_subPsiBets_iff_hasMGFBound.1 hpmem).integral_sq_le hD
       fun ε hε ↦ eventually_le_of_isLittleO hψ2 hε
   · -- the constraint at `0` is never violated
     have := hlviol (φ n)
     rw [Function.comp_apply] at h
-    rw [h, hψ00, mgfTwoPoint] at this
+    rw [h, hψ00] at this
     simp at this
 
 /-- The largest mass at `t` of a mean-zero two-point law in the sub-ψ null is positive. -/
@@ -579,7 +494,7 @@ private lemma pos_of_isGreatest (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn
   rcases tight_or_integral_sq_eq hD hψ hψ2 (nonneg_of_isLittleO hψ2 hψpos) hψD ht hp with
     ⟨l, hlD, hl0, htight⟩ | hsq
   · refine (hψpos l hlD hl0).ne' ?_
-    rw [← h, mgfTwoPoint] at htight
+    rw [← h, mgf_id_meanZeroTwoPoint le_rfl zero_le_one] at htight
     simpa using htight.symm
   · refine hσ2.ne ?_
     rw [← hsq, ← h]
@@ -591,7 +506,7 @@ private lemma pos_of_isGreatest (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn
 nonnegative compensated exponential `f`, an e-variable for the null, has `1 ≤ p f` on `[t, ∞)`. -/
 private lemma exists_isEVar_of_tight {V l : ℝ} (hD : D ∈ 𝓝 0)
     (hψ : ∀ᶠ l in 𝓝 0, ψ l ≤ V * l ^ 2 / 2) (ht : 0 < t) (hp0 : 0 < p) (hp1 : p < 1) (hl : l ∈ D)
-    (hl0 : l ≠ 0) (htight : mgfTwoPoint t p l = exp (ψ l)) :
+    (hl0 : l ≠ 0) (htight : mgf id (meanZeroTwoPoint t p) l = exp (ψ l)) :
     ∃ a c : ℝ, 0 < c ∧ (∀ x, 0 ≤ 1 + a * x + c * (exp (l * x - ψ l) - 1)) ∧
       (∀ x, t ≤ x → 1 ≤ p * (1 + a * x + c * (exp (l * x - ψ l) - 1))) ∧
       IsEVar (fun x ↦ ENNReal.ofReal (1 + a * x + c * (exp (l * x - ψ l) - 1)))
@@ -619,7 +534,7 @@ private lemma exists_isEVar_of_tight {V l : ℝ} (hD : D ∈ 𝓝 0)
     have e2 : exp (l * s) * exp (l * -s) = 1 := by
       rw [← exp_add]
       simp
-    rw [← htight, mgfTwoPoint, ← hs]
+    rw [← htight, mgf_id_meanZeroTwoPoint hp0.le hp1.le, ← hs]
     linear_combination p * e1 + (1 - p) * e2
   have htight' : exp (l * s) * exp (ψ l) - 1 - l * s = p * Z := by
     rw [hexps, hZ]
@@ -740,7 +655,7 @@ theorem exists_isGreatest_iSup_measure_Ici_eq (hD : D ∈ 𝓝 0) (hψ : LowerSe
   obtain ⟨p, hp⟩ := exists_isGreatest_meanZeroTwoPoint_mem hneg (nonneg_of_isLittleO hψ2 hψpos) ht
   obtain ⟨⟨hp0, hp1⟩, hpmem⟩ := hp.1
   have hppos := pos_of_isGreatest hD hψ hψ2 hσ2 hψpos hψD ht hp
-  refine ⟨p, ⟨hppos, hp1⟩, hp, meanZeroTwoPoint_Ici ht p, le_antisymm ?_ ?_⟩
+  refine ⟨p, ⟨hppos, hp1⟩, hp, meanZeroTwoPoint_Ici ht hp1.le, le_antisymm ?_ ?_⟩
   · -- Step 2: the certificate bounds the tail, by Markov's inequality
     have hmarkov {f : ℝ → ℝ} (hf : IsEVar (fun x ↦ ENNReal.ofReal (f x))
         (polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ}))
@@ -756,159 +671,167 @@ theorem exists_isGreatest_iSup_measure_Ici_eq (hD : D ∈ 𝓝 0) (hψ : LowerSe
     · exact hmarkov hf hft
     · exact hmarkov hf hft
   · -- Step 3: the two-point law attains the bound
-    have := isProbabilityMeasure_meanZeroTwoPoint (t := t) hp0 hp1.le
-    rw [← meanZeroTwoPoint_Ici ht p]
-    exact le_iSup₂_of_le (meanZeroTwoPoint t p) ⟨hpmem, this⟩ le_rfl
+    rw [← meanZeroTwoPoint_Ici ht hp1.le]
+    exact le_iSup₂_of_le (meanZeroTwoPoint t p) ⟨hpmem, inferInstance⟩ le_rfl
 
 /-! ### The sub-Gaussian null -/
 
-/-- The sharp tail of the `1`-sub-Gaussian null, with the bound of the second moment of the
+section Subgaussian
+
+variable {σ2 : ℝ≥0}
+
+/-- The sharp tail of the `σ2`-sub-Gaussian null, with the bound of the second moment of the
 extremal two-point law. -/
-private lemma exists_subgaussianNull (ht : 0 < t) :
+private lemma exists_subgaussianNull (hσ2 : 0 < σ2) (ht : 0 < t) :
     ∃ p ∈ Ioo 0 1,
-      meanZeroTwoPoint t p ∈ polarNull (subPsiBets (fun l ↦ l ^ 2 / 2) univ) ∧
-      ⨆ μ ∈ subgaussianNull 1, μ (Ici t) = ENNReal.ofReal p ∧ p * t ^ 2 / (1 - p) ≤ 1 ∧
-      ∀ q ∈ Ico 0 1, meanZeroTwoPoint t q ∈ polarNull (subPsiBets (fun l ↦ l ^ 2 / 2) univ) →
+      meanZeroTwoPoint t p ∈ polarNull (subPsiBets (fun l ↦ σ2 * l ^ 2 / 2) univ) ∧
+      ⨆ μ ∈ subgaussianNull σ2, μ (Ici t) = ENNReal.ofReal p ∧ p * t ^ 2 / (1 - p) ≤ σ2 ∧
+      ∀ q ∈ Ico 0 1, meanZeroTwoPoint t q ∈ polarNull (subPsiBets (fun l ↦ σ2 * l ^ 2 / 2) univ) →
         q ≤ p := by
-  have hnull : subgaussianNull 1 =
-      polarNull (subPsiBets (fun l ↦ l ^ 2 / 2) univ) ∩ {μ | IsProbabilityMeasure μ} := by
-    simpa using subgaussianNull_eq_polarNull_inter 1
-  have hψD (x : ℝ) : ∃ C ⊆ univ, IsCompact C ∧ ∀ l ∈ univ, l ∉ C → l * x ≤ l ^ 2 / 2 := by
-    refine ⟨Icc (-(2 * |x|)) (2 * |x|), subset_univ _, isCompact_Icc, fun l _ hl ↦ ?_⟩
-    have h : 2 * |x| < |l| := by
-      simp only [mem_Icc, not_and_or, not_le] at hl
-      rcases hl with hl | hl
-      · exact lt_abs.2 (.inr (by linarith))
-      · exact lt_abs.2 (.inl hl)
+  have hσ2' : (0 : ℝ) < σ2 := hσ2
+  have hψD (x : ℝ) : ∃ C ⊆ univ, IsCompact C ∧ ∀ l ∈ univ, l ∉ C → l * x ≤ σ2 * l ^ 2 / 2 := by
+    refine ⟨Icc (-(2 * |x| / σ2)) (2 * |x| / σ2), subset_univ _, isCompact_Icc, fun l _ hl ↦ ?_⟩
+    have h : 2 * |x| < |l| * σ2 := by
+      rw [← div_lt_iff₀ hσ2']
+      exact not_le.1 fun h ↦ hl (abs_le.1 h)
     nlinarith [abs_mul_abs_self l, le_abs_self (l * x), abs_mul l x, abs_nonneg x, abs_nonneg l]
-  obtain ⟨p, hp01, hp, -, hsup⟩ := exists_isGreatest_iSup_measure_Ici_eq (ψ := fun l ↦ l ^ 2 / 2)
-    (σ2 := 1) univ_mem
-    ((by fun_prop : Continuous fun l : ℝ ↦ l ^ 2 / 2).lowerSemicontinuous.lowerSemicontinuousOn _)
+  obtain ⟨p, hp01, hp, -, hsup⟩ := exists_isGreatest_iSup_measure_Ici_eq
+    (ψ := fun l ↦ σ2 * l ^ 2 / 2) (σ2 := σ2) univ_mem
+    ((by fun_prop : Continuous fun l : ℝ ↦ σ2 * l ^ 2 / 2).lowerSemicontinuous.lowerSemicontinuousOn
+      _)
     (by
-      have h : (fun l : ℝ ↦ l ^ 2 / 2 - 1 / 2 * l ^ 2) = fun _ ↦ (0 : ℝ) := by
+      have h : (fun l : ℝ ↦ σ2 * l ^ 2 / 2 - σ2 / 2 * l ^ 2) = fun _ ↦ (0 : ℝ) := by
         ext
         ring
       rw [h]
-      exact isLittleO_zero _ _) one_pos
+      exact isLittleO_zero _ _) hσ2'
     (fun l _ hl ↦ by positivity) hψD ht
-  refine ⟨p, hp01, hp.1.2, by rw [hnull]; exact hsup, ?_, fun q hq hqmem ↦ hp.2 ⟨hq, hqmem⟩⟩
-  -- the second moment of a member of the null is at most `1`
-  have := isProbabilityMeasure_meanZeroTwoPoint (t := t) hp01.1.le hp01.2.le
+  refine ⟨p, hp01, hp.1.2, by rw [subgaussianNull_eq_polarNull_inter]; exact hsup, ?_,
+    fun q hq hqmem ↦ hp.2 ⟨hq, hqmem⟩⟩
+  -- the second moment of a member of the null is at most `σ2`
   rw [← integral_sq_meanZeroTwoPoint hp01.1.le hp01.2]
   exact (mem_polarNull_subPsiBets_iff_hasMGFBound.1 hp.1.2).integral_sq_le univ_mem
     fun ε hε ↦ .of_forall fun l ↦ by nlinarith [sq_nonneg l]
 
-/-- **Sharp tails against Chernoff's bound** [EVR26, Note 56, Corollary 10.1]: for `t > 0`, the
-supremum of `μ [t, ∞)` over the `1`-sub-Gaussian null is below `exp (-t ^ 2 / 2)`. -/
-theorem iSup_measure_Ici_subgaussianNull_lt_exp (ht : 0 < t) :
-    ⨆ μ ∈ subgaussianNull 1, μ (Ici t) < ENNReal.ofReal (exp (-(t ^ 2) / 2)) := by
-  obtain ⟨p, ⟨hp0, hp1⟩, hpmem, hsup, -, -⟩ := exists_subgaussianNull ht
+/-- **Sharp tails against Chernoff's bound** [EVR26, Note 56, Corollary 10.1 for `σ2 = 1`]: for
+`σ2 > 0` and `t > 0`, the supremum of `μ [t, ∞)` over the `σ2`-sub-Gaussian null is below
+`exp (-t ^ 2 / (2 σ2))`. -/
+theorem iSup_measure_Ici_subgaussianNull_lt_exp (hσ2 : 0 < σ2) (ht : 0 < t) :
+    ⨆ μ ∈ subgaussianNull σ2, μ (Ici t) < ENNReal.ofReal (exp (-(t ^ 2) / (2 * σ2))) := by
+  have hσ2' : (0 : ℝ) < σ2 := hσ2
+  obtain ⟨p, ⟨hp0, hp1⟩, hpmem, hsup, -, -⟩ := exists_subgaussianNull hσ2 ht
   rw [hsup, ENNReal.ofReal_lt_ofReal_iff (exp_pos _)]
-  -- the constraint at `l = t`: `p exp (t ^ 2) + (1 - p) exp (-t s) ≤ exp (t ^ 2 / 2)`
-  have h := (meanZeroTwoPoint_mem_polarNull_subPsiBets_iff hp0.le hp1.le).1 hpmem t (mem_univ t)
-  have h2 : 0 < (1 - p) * exp (t * -(p * t / (1 - p))) := mul_pos (sub_pos.2 hp1) (exp_pos _)
-  have h3 : p * exp (t * t) < exp (t ^ 2 / 2) := by linarith
-  have h4 : exp (-(t ^ 2) / 2) * exp (t * t) = exp (t ^ 2 / 2) := by
+  -- the constraint at `l = t / σ2`:
+  -- `p exp (t ^ 2 / σ2) + (1 - p) exp (-l s) ≤ exp (t ^ 2 / (2 σ2))`
+  have h := meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hpmem (t / σ2) (mem_univ _)
+  rw [mgf_id_meanZeroTwoPoint hp0.le hp1.le] at h
+  have h2 : 0 < (1 - p) * exp (t / σ2 * -(p * t / (1 - p))) :=
+    mul_pos (sub_pos.2 hp1) (exp_pos _)
+  have h3 : p * exp (t / σ2 * t) < exp (σ2 * (t / σ2) ^ 2 / 2) := by linarith
+  have h4 : exp (-(t ^ 2) / (2 * σ2)) * exp (t / σ2 * t) = exp (σ2 * (t / σ2) ^ 2 / 2) := by
     rw [← exp_add]
-    ring_nf
+    congr 1
+    field_simp
+    ring
   rw [← h4] at h3
   exact lt_of_mul_lt_mul_right h3 (exp_pos _).le
 
-/-- For `t > 0` with `t ≠ 1`, the mean-zero two-point law with mass `1 / (1 + t ^ 2)` at `t`, at
-which Cantelli's bound is attained, is not in the `1`-sub-Gaussian null. -/
-private lemma meanZeroTwoPoint_one_div_notMem (ht : 0 < t) (ht1 : t ≠ 1) :
-    meanZeroTwoPoint t (1 / (1 + t ^ 2)) ∉ polarNull (subPsiBets (fun l ↦ l ^ 2 / 2) univ) := by
-  set p := 1 / (1 + t ^ 2) with hp
+/-- For `t > 0` with `t ^ 2 ≠ σ2`, the mean-zero two-point law with mass `σ2 / (σ2 + t ^ 2)` at
+`t`, at which Cantelli's bound is attained, is not in the `σ2`-sub-Gaussian null. -/
+private lemma meanZeroTwoPoint_div_notMem (hσ2 : 0 < σ2) (ht : 0 < t) (htσ2 : t ^ 2 ≠ σ2) :
+    meanZeroTwoPoint t (σ2 / (σ2 + t ^ 2)) ∉
+      polarNull (subPsiBets (fun l ↦ σ2 * l ^ 2 / 2) univ) := by
+  have hσ2' : (0 : ℝ) < σ2 := hσ2
+  set p := σ2 / (σ2 + t ^ 2) with hp
   have hp0 : 0 < p := by positivity
   have h1p : 0 < 1 - p := by
     rw [hp, sub_pos, div_lt_one (by positivity)]
-    nlinarith
-  -- its first two moments are those of a standard Gaussian, but its third moment is nonzero
+    linarith [pow_pos ht 2]
+  -- its first two moments are those of the Gaussian law of variance `σ2`, but its third moment is
+  -- nonzero
   intro hmem
-  have h := (meanZeroTwoPoint_mem_polarNull_subPsiBets_iff hp0.le (sub_pos.1 h1p).le).1 hmem
-  -- Step 1: the third moment `m₃` is nonzero; take `l = c m₃` with `c ∈ (0, 1 / 3)`
-  set m₃ := (t ^ 4 - 1) / (t * (1 + t ^ 2)) with hm₃
-  have hm₃0 : m₃ ≠ 0 := by
-    refine div_ne_zero (fun h4 ↦ ht1 ?_) (by positivity)
-    have : (t ^ 2 - 1) * (t ^ 2 + 1) = 0 := by linear_combination h4
-    rcases mul_eq_zero.1 this with h5 | h5
-    · nlinarith [sq_nonneg (t - 1), sq_nonneg (t + 1)]
-    · nlinarith [sq_nonneg t]
-  set c := 1 / (3 * (1 + |m₃|)) with hc
-  have hc0 : 0 < c := by positivity
-  have hc3 : c * (3 * (1 + |m₃|)) = 1 := by
-    rw [hc]
-    field_simp
-  have hc1 : c < 1 / 3 := by nlinarith [abs_pos.2 hm₃0]
+  -- Step 1: the third moment `m₃` is nonzero; take `l = c m₃` with `c > 0` small
+  set m₃ := σ2 * (t ^ 2 - σ2) / t with hm₃
+  have hm₃0 : m₃ ≠ 0 := div_ne_zero (mul_ne_zero hσ2'.ne' (sub_ne_zero.2 htσ2)) ht.ne'
+  obtain ⟨c, ⟨hc1, hc2⟩, hc0⟩ : ∃ c : ℝ, (σ2 * (c * m₃) ^ 2 / 2 < 1 ∧ σ2 ^ 2 * c / 4 < 1 / 6) ∧
+      0 < c := by
+    have h1 : ∀ᶠ c : ℝ in 𝓝 0, σ2 * (c * m₃) ^ 2 / 2 < 1 :=
+      (by fun_prop : Continuous fun c : ℝ ↦ σ2 * (c * m₃) ^ 2 / 2).continuousAt.eventually_lt_const
+        (by simp)
+    have h2 : ∀ᶠ c : ℝ in 𝓝 0, σ2 ^ 2 * c / 4 < 1 / 6 :=
+      (by fun_prop : Continuous fun c : ℝ ↦ σ2 ^ 2 * c / 4).continuousAt.eventually_lt_const
+        (by simp)
+    exact (((h1.and h2).filter_mono nhdsWithin_le_nhds).and
+      (self_mem_nhdsWithin : Ioi (0 : ℝ) ∈ 𝓝[>] 0)).exists
   set l := c * m₃ with hl
-  have hl1 : l ^ 2 / 2 ≤ 1 := by
-    have : |l| ≤ 1 := by
-      rw [hl, abs_mul, abs_of_pos hc0]
-      nlinarith [abs_nonneg m₃]
-    nlinarith [sq_abs l, abs_nonneg l]
-  -- Step 2: the constraint at `l`, whose left atom is `-1 / t`
-  have hlhs := h l (mem_univ l)
-  have hs : l * -(p * t / (1 - p)) = -(l / t) := by
+  -- Step 2: the constraint at `l`, whose left atom is `-σ2 / t`
+  have hlhs := meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hmem l (mem_univ l)
+  have hs : l * -(p * t / (1 - p)) = -(l * σ2 / t) := by
     rw [hp]
     field_simp
     ring
-  rw [hs] at hlhs
+  rw [mgf_id_meanZeroTwoPoint hp0.le (sub_pos.1 h1p).le, hs] at hlhs
   -- Step 3: `exp` lies above its cubic Taylor polynomial, so the left side is at least
-  -- `1 + l ^ 2 / 2 + l ^ 3 m₃ / 6`; and `exp (l ^ 2 / 2) ≤ 1 + l ^ 2 / 2 + (l ^ 2 / 2) ^ 2`
+  -- `1 + σ2 l ^ 2 / 2 + l ^ 3 m₃ / 6`; and `exp y ≤ 1 + y + y ^ 2` for `y = σ2 l ^ 2 / 2 ≤ 1`
   have e1 := cubic_le_exp (l * t)
-  have e2 := cubic_le_exp (-(l / t))
+  have e2 := cubic_le_exp (-(l * σ2 / t))
   have hcubic : p * (1 + l * t + (l * t) ^ 2 / 2 + (l * t) ^ 3 / 6) +
-      (1 - p) * (1 + -(l / t) + (-(l / t)) ^ 2 / 2 + (-(l / t)) ^ 3 / 6) =
-      1 + l ^ 2 / 2 + l ^ 3 * m₃ / 6 := by
+      (1 - p) * (1 + -(l * σ2 / t) + (-(l * σ2 / t)) ^ 2 / 2 + (-(l * σ2 / t)) ^ 3 / 6) =
+      1 + σ2 * l ^ 2 / 2 + l ^ 3 * m₃ / 6 := by
     rw [hp, hm₃]
     field_simp
     ring
-  have e3 : exp (l ^ 2 / 2) ≤ 1 + l ^ 2 / 2 + (l ^ 2 / 2) ^ 2 := by
-    have := abs_exp_sub_one_sub_id_le (x := l ^ 2 / 2)
-      (by rw [abs_of_nonneg (by positivity)]; exact hl1)
+  have e3 : exp (σ2 * l ^ 2 / 2) ≤ 1 + σ2 * l ^ 2 / 2 + (σ2 * l ^ 2 / 2) ^ 2 := by
+    have := abs_exp_sub_one_sub_id_le (x := σ2 * l ^ 2 / 2)
+      (by rw [abs_of_nonneg (by positivity)]; exact hc1.le)
     linarith [(abs_le.1 this).2]
-  have key : l ^ 3 * m₃ / 6 ≤ (l ^ 2 / 2) ^ 2 := by
+  have key : l ^ 3 * m₃ / 6 ≤ (σ2 * l ^ 2 / 2) ^ 2 := by
     nlinarith [mul_le_mul_of_nonneg_left e1 hp0.le, mul_le_mul_of_nonneg_left e2 h1p.le]
-  -- Step 4: but `l ^ 3 m₃ / 6 - (l ^ 2 / 2) ^ 2 = c ^ 3 m₃ ^ 4 (1 / 6 - c / 4) > 0`
-  have : l ^ 3 * m₃ / 6 - (l ^ 2 / 2) ^ 2 = c ^ 3 * m₃ ^ 4 * (1 / 6 - c / 4) := by
+  -- Step 4: but `l ^ 3 m₃ / 6 - (σ2 l ^ 2 / 2) ^ 2 = c ^ 3 m₃ ^ 4 (1 / 6 - σ2 ^ 2 c / 4) > 0`
+  have : l ^ 3 * m₃ / 6 - (σ2 * l ^ 2 / 2) ^ 2 = c ^ 3 * m₃ ^ 4 * (1 / 6 - σ2 ^ 2 * c / 4) := by
     rw [hl]
     ring
-  have hpos : 0 < c ^ 3 * m₃ ^ 4 * (1 / 6 - c / 4) := by
-    have : 0 < m₃ ^ 4 := by positivity
-    have : 0 < 1 / 6 - c / 4 := by linarith
-    positivity
+  have hpos : 0 < c ^ 3 * m₃ ^ 4 * (1 / 6 - σ2 ^ 2 * c / 4) :=
+    mul_pos (by positivity) (sub_pos.2 hc2)
   linarith
 
-/-- **Sharp tails against Cantelli's bound** [EVR26, Note 56, Corollary 10.1]: for `t > 0` with
-`t ≠ 1`, the supremum of `μ [t, ∞)` over the `1`-sub-Gaussian null is below `1 / (1 + t ^ 2)`. -/
-theorem iSup_measure_Ici_subgaussianNull_lt_one_div (ht : 0 < t) (ht1 : t ≠ 1) :
-    ⨆ μ ∈ subgaussianNull 1, μ (Ici t) < ENNReal.ofReal (1 / (1 + t ^ 2)) := by
-  obtain ⟨p, ⟨hp0, hp1⟩, hpmem, hsup, hm2, -⟩ := exists_subgaussianNull ht
+/-- **Sharp tails against Cantelli's bound** [EVR26, Note 56, Corollary 10.1 for `σ2 = 1`]: for
+`σ2 > 0` and `t > 0` with `t ^ 2 ≠ σ2`, the supremum of `μ [t, ∞)` over the `σ2`-sub-Gaussian null
+is below `σ2 / (σ2 + t ^ 2)`. -/
+theorem iSup_measure_Ici_subgaussianNull_lt_div (hσ2 : 0 < σ2) (ht : 0 < t) (htσ2 : t ^ 2 ≠ σ2) :
+    ⨆ μ ∈ subgaussianNull σ2, μ (Ici t) < ENNReal.ofReal (σ2 / (σ2 + t ^ 2)) := by
+  have hσ2' : (0 : ℝ) < σ2 := hσ2
+  obtain ⟨p, ⟨hp0, hp1⟩, hpmem, hsup, hm2, -⟩ := exists_subgaussianNull hσ2 ht
   rw [hsup, ENNReal.ofReal_lt_ofReal_iff (by positivity)]
-  -- the second moment `p t ^ 2 / (1 - p) ≤ 1` gives `p ≤ 1 / (1 + t ^ 2)`, and the law with that
+  -- the second moment `p t ^ 2 / (1 - p) ≤ σ2` gives `p ≤ σ2 / (σ2 + t ^ 2)`, and the law with that
   -- mass is not in the null
-  have hle : p ≤ 1 / (1 + t ^ 2) := by
-    rw [div_le_one (sub_pos.2 hp1)] at hm2
+  have hle : p ≤ σ2 / (σ2 + t ^ 2) := by
+    rw [div_le_iff₀ (sub_pos.2 hp1)] at hm2
     rw [le_div_iff₀ (by positivity)]
     linarith
-  exact hle.lt_of_ne fun hp ↦ meanZeroTwoPoint_one_div_notMem ht ht1 (by rwa [← hp])
+  exact hle.lt_of_ne fun hp ↦ meanZeroTwoPoint_div_notMem hσ2 ht htσ2 (by rwa [← hp])
 
-/-- **The sharp tail at `t = 1`** [EVR26, Note 56, Corollary 10.1]: the supremum of `μ [1, ∞)`
-over the `1`-sub-Gaussian null is `1 / 2`, Cantelli's bound. -/
-theorem iSup_measure_Ici_one_subgaussianNull : ⨆ μ ∈ subgaussianNull 1, μ (Ici 1) = 1 / 2 := by
-  obtain ⟨p, ⟨hp0, hp1⟩, -, hsup, hm2, hmax⟩ := exists_subgaussianNull one_pos
+/-- **The sharp tail at `t = √σ2`** [EVR26, Note 56, Corollary 10.1 for `σ2 = 1`]: for `σ2 > 0`, the
+supremum of `μ [√σ2, ∞)` over the `σ2`-sub-Gaussian null is `1 / 2`, Cantelli's bound. -/
+theorem iSup_measure_Ici_sqrt_subgaussianNull (hσ2 : 0 < σ2) :
+    ⨆ μ ∈ subgaussianNull σ2, μ (Ici √(σ2 : ℝ)) = 1 / 2 := by
+  have hσ2' : (0 : ℝ) < σ2 := hσ2
+  obtain ⟨p, ⟨hp0, hp1⟩, -, hsup, hm2, hmax⟩ := exists_subgaussianNull hσ2 (sqrt_pos.2 hσ2')
   rw [hsup]
   have hp : p = 1 / 2 := by
     refine le_antisymm ?_ (hmax _ ⟨by norm_num, by norm_num⟩ ?_)
-    · rw [div_le_one (sub_pos.2 hp1)] at hm2
-      linarith
-    · -- the fair sign: `cosh l ≤ exp (l ^ 2 / 2)`
-      rw [meanZeroTwoPoint_mem_polarNull_subPsiBets_iff (by norm_num) (by norm_num)]
+    · rw [div_le_iff₀ (sub_pos.2 hp1), sq_sqrt hσ2'.le] at hm2
+      nlinarith
+    · -- the fair sign times `√σ2`: `cosh (l √σ2) ≤ exp (σ2 l ^ 2 / 2)`
+      rw [meanZeroTwoPoint_mem_polarNull_subPsiBets_iff]
       intro l _
-      have h := cosh_le_exp_half_sq l
-      rw [cosh_eq] at h
-      rw [show l * -(1 / 2 * 1 / (1 - 1 / 2)) = -l by norm_num, mul_one]
+      rw [mgf_id_meanZeroTwoPoint (by norm_num) (by norm_num)]
+      have h := cosh_le_exp_half_sq (l * √(σ2 : ℝ))
+      rw [cosh_eq, mul_pow, sq_sqrt hσ2'.le, mul_comm (l ^ 2)] at h
+      rw [show l * -(1 / 2 * √(σ2 : ℝ) / (1 - 1 / 2)) = -(l * √(σ2 : ℝ)) by ring]
       linarith
   rw [hp, ENNReal.ofReal_div_of_pos two_pos, ENNReal.ofReal_one, ENNReal.ofReal_ofNat]
+
+end Subgaussian
 
 end ProbabilityTheory
