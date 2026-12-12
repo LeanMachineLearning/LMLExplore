@@ -23,6 +23,8 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.integral_finsuppSum_mul`: the integral of a sum of integrable functions weighted
+  by a finitely supported function is the weighted sum of their integrals.
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
   `MeasureTheory.mul_integral_le_integral_of_smul_le`: comparing integrals of a nonnegative real
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
@@ -98,6 +100,20 @@ lemma iSup_integral_le (hf : ∀ i, Integrable (f i) μ) :
     le_ciSup (Set.finite_range fun i ↦ f i ω).bddAbove i
 
 end Supremum
+
+section FinsuppSum
+
+variable {α ι 𝕜 : Type*} {mα : MeasurableSpace α} {μ : Measure α} [RCLike 𝕜]
+
+/-- The integral of the sum of finitely many integrable functions, weighted by the values of a
+finitely supported function `q`, is the weighted sum of their integrals. -/
+theorem integral_finsuppSum_mul (q : ι →₀ 𝕜) {f : ι → α → 𝕜}
+    (hf : ∀ i ∈ q.support, Integrable (f i) μ) :
+    ∫ a, (q.sum fun i c ↦ c * f i a) ∂μ = q.sum fun i c ↦ c * ∫ a, f i a ∂μ := by
+  simp only [Finsupp.sum, integral_finsetSum _ fun i hi ↦ (hf i hi).const_mul _,
+    integral_const_mul]
+
+end FinsuppSum
 
 section PositivePart
 
