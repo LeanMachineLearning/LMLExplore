@@ -1,0 +1,218 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.EValues.Admissible
+public import LMLExplore.EValues.ConstraintNull.Finitary
+import LMLExplore.MeasureTheory.Measure.Interval
+import Mathlib.MeasureTheory.Integral.Bochner.Set
+
+/-!
+# Mass escaping to infinity: finite sub-nulls do not determine the e-variables
+
+On `ℕ`, consider the constraints `𝟙{0} - 𝟙(Ioi n) - 1 / 4`, for `n : ℕ`
+(`ProbabilityTheory.massEscapeConstraint n`) [EVR26, Note 56, Counterexample 11]. They are bounded,
+and every point is charged by a finitely supported law of the null that they generate: (C) holds.
+The null is the set of probability measures with `μ {0} ≤ 1 / 4`, since `μ (Ioi n)` tends to `0`,
+and `4 * 𝟙{0}` is an admissible e-variable for it. But the finite sub-null of the constraints
+indexed by a finite set `F ⊆ {0, …, N}` contains the law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, so that
+every e-variable of every finite sub-null is at most `8 / 5` at `0`, and so is every pointwise
+limit of such e-variables. As the finite set of constraints grows, the mass `3 / 8` placed beyond
+the last constraint escapes to infinity: the finite sub-nulls are not tight, and the conclusion of
+`ProbabilityTheory.IsEVar.exists_monotone_tendsto_isEVar_constraintNull_image`
+(`LMLExplore.EValues.ConstraintNull.FiniteSubIntersection`) fails for `4 * 𝟙{0}`.
+
+## Main definitions
+
+* `ProbabilityTheory.massEscapeConstraint n`: the constraint `𝟙{0} - 𝟙(Ioi n) - 1 / 4` on `ℕ`.
+
+## Main statements
+
+* `ProbabilityTheory.exists_mem_finSuppConstraintLaws_range_massEscapeConstraint_pos`: every
+  point is charged by a finitely supported law of the null, (C).
+* `ProbabilityTheory.constraintNull_range_massEscapeConstraint`: the null is the set of probability
+  measures with `μ {0} ≤ 1 / 4`.
+* `ProbabilityTheory.isAdmissibleEVar_indicator_massEscapeConstraint`: `4 * 𝟙{0}` is an admissible
+  e-variable for the null.
+* `ProbabilityTheory.IsEVar.apply_zero_le_of_constraintNull_image_massEscapeConstraint`: every
+  e-variable of a finite sub-null is at most `8 / 5` at `0`.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 56 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 56, *Finitary complete classes for constraint nulls*, §9.
+-/
+
+public section
+
+open MeasureTheory Set Filter Topology LMLExplore
+open scoped ENNReal NNReal
+
+namespace ProbabilityTheory
+
+/-! ### The constraints -/
+
+/-- The constraint `𝟙{0} - 𝟙(Ioi n) - 1 / 4` on `ℕ` of [EVR26, Note 56, Counterexample 11]. -/
+noncomputable def massEscapeConstraint (n x : ℕ) : ℝ :=
+  ({0} : Set ℕ).indicator 1 x - (Ioi n).indicator 1 x - 1 / 4
+
+@[simp]
+theorem massEscapeConstraint_zero (n : ℕ) : massEscapeConstraint n 0 = 3 / 4 := by
+  norm_num [massEscapeConstraint]
+
+theorem massEscapeConstraint_of_ne_zero_of_le {n x : ℕ} (hx : x ≠ 0) (hxn : x ≤ n) :
+    massEscapeConstraint n x = -(1 / 4) := by
+  simp [massEscapeConstraint, hx, hxn]
+
+theorem massEscapeConstraint_of_lt {n x : ℕ} (hnx : n < x) :
+    massEscapeConstraint n x = -(5 / 4) := by
+  norm_num [massEscapeConstraint, hnx, (n.zero_le.trans_lt hnx).ne']
+
+/-- Away from `0`, the constraints are at most `-1 / 4`. -/
+theorem massEscapeConstraint_le_of_ne_zero (n : ℕ) {x : ℕ} (hx : x ≠ 0) :
+    massEscapeConstraint n x ≤ -(1 / 4) := by
+  rcases le_or_gt x n with hxn | hnx
+  · rw [massEscapeConstraint_of_ne_zero_of_le hx hxn]
+  · rw [massEscapeConstraint_of_lt hnx]
+    norm_num
+
+/-- The constraints are integrable under every finite measure. -/
+theorem integrable_massEscapeConstraint (n : ℕ) (μ : Measure ℕ) [IsFiniteMeasure μ] :
+    Integrable (massEscapeConstraint n) μ :=
+  (((integrable_const 1).indicator (measurableSet_singleton 0)).sub
+    ((integrable_const 1).indicator measurableSet_Ioi)).sub (integrable_const _)
+
+/-- The mean of a constraint under a probability measure. -/
+theorem integral_massEscapeConstraint (n : ℕ) (μ : Measure ℕ) [IsProbabilityMeasure μ] :
+    ∫ x, massEscapeConstraint n x ∂μ = μ.real {0} - μ.real (Ioi n) - 1 / 4 := by
+  have h0 : Integrable (({0} : Set ℕ).indicator (1 : ℕ → ℝ)) μ :=
+    (integrable_const 1).indicator (measurableSet_singleton 0)
+  have h1 : Integrable ((Ioi n).indicator (1 : ℕ → ℝ)) μ :=
+    (integrable_const 1).indicator measurableSet_Ioi
+  have h : Integrable (fun x ↦ ({0} : Set ℕ).indicator (1 : ℕ → ℝ) x -
+      (Ioi n).indicator 1 x) μ := h0.sub h1
+  simp only [massEscapeConstraint]
+  rw [integral_sub h (integrable_const _), integral_sub h0 h1,
+    integral_indicator_one (measurableSet_singleton 0), integral_indicator_one measurableSet_Ioi]
+  simp
+
+/-! ### The null and its e-variables -/
+
+/-- Every point of `ℕ` is charged by a finitely supported law of the null generated by the
+constraints `massEscapeConstraint n`: (C) holds [EVR26, Note 56, Counterexample 11]. -/
+theorem exists_mem_finSuppConstraintLaws_range_massEscapeConstraint_pos (x : ℕ) :
+    ∃ q ∈ finSuppConstraintLaws (range massEscapeConstraint), 0 < q x := by
+  classical
+  -- the law `δ 0 / 4 + 3 * δ y / 4` with `y = max x 1`
+  set y := max x 1
+  have hy : y ≠ 0 := (zero_lt_one.trans_le (le_max_right x 1)).ne'
+  set w : ℕ → ℝ := fun z ↦ if z = 0 then 1 / 4 else 3 / 4
+  have hw0 : w 0 = 1 / 4 := by simp [w]
+  have hwy : w y = 3 / 4 := by simp [w, hy]
+  obtain ⟨q, hq, hqw, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
+    (G := range massEscapeConstraint) (A := {0, y}) (w := w)
+    (fun z _ ↦ by simp only [w]; split_ifs <;> norm_num)
+    (by rw [Finset.sum_pair hy.symm, hw0, hwy]; norm_num)
+    (by
+      rintro _ ⟨n, rfl⟩
+      rw [Finset.sum_pair hy.symm, hw0, hwy, massEscapeConstraint_zero]
+      linarith [massEscapeConstraint_le_of_ne_zero n hy])
+  have hx : x ∈ ({0, y} : Finset ℕ) := by
+    rcases eq_or_ne x 0 with rfl | hx
+    · simp
+    · simp [y, max_eq_left (Nat.one_le_iff_ne_zero.2 hx)]
+  refine ⟨q, hq, ?_⟩
+  rw [hqw x hx]
+  simp only [w]
+  split_ifs <;> norm_num
+
+/-- **The null of the constraints `massEscapeConstraint n`** [EVR26, Note 56, Counterexample 11]:
+the probability measures on `ℕ` with `μ {0} ≤ 1 / 4`. -/
+theorem constraintNull_range_massEscapeConstraint :
+    constraintNull (range massEscapeConstraint) =
+      {μ : Measure ℕ | IsProbabilityMeasure μ ∧ μ {0} ≤ 1 / 4} := by
+  ext μ
+  simp only [mem_constraintNull_range_iff, mem_ofPred_eq]
+  refine and_congr_right fun hμ ↦ ?_
+  simp only [integrable_massEscapeConstraint, integral_massEscapeConstraint, true_and]
+  have h4 : (1 / 4 : ℝ≥0∞) = ENNReal.ofReal (1 / 4) := by norm_num [ENNReal.ofReal_div_of_pos]
+  rw [h4, ← ENNReal.ofReal_toReal (measure_ne_top μ {0}),
+    ENNReal.ofReal_le_ofReal_iff (by norm_num), ← measureReal_def]
+  refine ⟨fun h ↦ ?_, fun h n ↦ by linarith [measureReal_nonneg (μ := μ) (s := Ioi n)]⟩
+  -- the measures of the tails `Ioi n` tend to `0`
+  have htail : Tendsto (fun n : ℕ ↦ μ.real (Ioi n)) atTop (𝓝 0) :=
+    (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp (tendsto_measure_Ioi_atTop μ)
+  have := le_of_tendsto' ((tendsto_const_nhds.sub htail).sub tendsto_const_nhds) h
+  linarith
+
+/-- An e-variable of the null of the constraints `massEscapeConstraint n`, `n ∈ I`, has a mean at
+most `1` under the law `a * δ 0 + b * δ y`, when these constraints have nonpositive means under
+it. -/
+private lemma IsEVar.mul_apply_zero_add_mul_apply_le_one {E : ℕ → ℝ≥0∞} {I : Set ℕ}
+    (hE : IsEVar E (constraintNull (massEscapeConstraint '' I))) {a b : ℝ≥0} (hab : a + b = 1)
+    {y : ℕ} (h : ∀ n ∈ I, a * (3 / 4) + b * massEscapeConstraint n y ≤ 0) :
+    a * E 0 + b * E y ≤ 1 := by
+  have h1 := sum_ofReal_mul_le_one_of_isEVar (fun _ _ ↦ measurable_from_nat) hE
+    (x := ![0, y]) (w := ![a, b])
+    (mem_simplex_iff.2 ⟨Fin.forall_fin_two.2 ⟨a.coe_nonneg, b.coe_nonneg⟩,
+      by simpa using mod_cast hab⟩)
+    (forall_mem_image.2 fun n hn ↦ by simpa using h n hn)
+  simpa using h1
+
+/-- **`4 * 𝟙{0}` is an admissible e-variable** for the null of the constraints
+`massEscapeConstraint n` [EVR26, Note 56, Counterexample 11]. -/
+theorem isAdmissibleEVar_indicator_massEscapeConstraint :
+    IsAdmissibleEVar (({0} : Set ℕ).indicator fun _ ↦ 4)
+      (constraintNull (range massEscapeConstraint)) := by
+  -- for `y ≠ 0`, the law `δ 0 / 4 + 3 * δ y / 4` is a member of the null
+  have hlaw {E : ℕ → ℝ≥0∞} (hE : IsEVar E (constraintNull (range massEscapeConstraint))) {y : ℕ}
+      (hy : y ≠ 0) : 4⁻¹ * E 0 + 3 / 4 * E y ≤ 1 := by
+    rw [← image_univ] at hE
+    have h := hE.mul_apply_zero_add_mul_apply_le_one (a := 4⁻¹) (b := 3 / 4) (y := y)
+      (by field_simp; norm_num)
+      fun n _ ↦ by push_cast; linarith [massEscapeConstraint_le_of_ne_zero n hy]
+    simpa [ENNReal.coe_div] using h
+  have hE : IsEVar (({0} : Set ℕ).indicator fun _ ↦ 4)
+      (constraintNull (range massEscapeConstraint)) := by
+    refine ⟨measurable_from_nat, fun μ hμ ↦ ?_⟩
+    rw [constraintNull_range_massEscapeConstraint] at hμ
+    rw [lintegral_indicator_const (measurableSet_singleton 0)]
+    calc (4 : ℝ≥0∞) * μ {0} ≤ 4 * (1 / 4) := by gcongr; exact hμ.2
+      _ = 1 := ENNReal.mul_div_cancel (by norm_num) (by norm_num)
+  refine isAdmissibleEVar_iff_forall_le.2 ⟨hE, fun E hE' hle ↦ .of_forall fun x ↦ ?_⟩
+  have h0 : 4 ≤ E 0 := by simpa using hle 0
+  -- `E 0 ≤ 4`, from the law with `y = 1`
+  have hE0 : E 0 = 4 := by
+    refine le_antisymm ?_ h0
+    have h := (le_add_right le_rfl).trans (hlaw hE' one_ne_zero)
+    rwa [ENNReal.inv_mul_le_iff (by norm_num) (by norm_num), mul_one] at h
+  rcases eq_or_ne x 0 with rfl | hx
+  · simp [hE0]
+  · -- the law with `y = x` leaves no room for `E x`
+    have h := hlaw hE' hx
+    rw [hE0, ENNReal.inv_mul_cancel (by norm_num) (by norm_num)] at h
+    have h3 : 3 / 4 * E x = 0 := nonpos_iff_eq_zero.1
+      ((ENNReal.add_le_add_iff_left ENNReal.one_ne_top).1 (h.trans_eq (add_zero 1).symm))
+    simp [hx, (mul_eq_zero.1 h3).resolve_left (by norm_num)]
+
+/-- **Every e-variable of a finite sub-null is at most `8 / 5` at `0`**
+[EVR26, Note 56, Counterexample 11]: for a finite set `F` of indices, every e-variable for the
+null of the constraints `massEscapeConstraint n`, `n ∈ F`, is at most `8 / 5` at `0`. -/
+theorem IsEVar.apply_zero_le_of_constraintNull_image_massEscapeConstraint {E : ℕ → ℝ≥0∞}
+    {F : Finset ℕ} (hE : IsEVar E (constraintNull (massEscapeConstraint '' F))) :
+    E 0 ≤ 8 / 5 := by
+  -- the law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, with `N` the largest index, is in the sub-null
+  set N := F.sup id
+  have h := (le_add_right le_rfl).trans
+    (hE.mul_apply_zero_add_mul_apply_le_one (a := 5 / 8) (b := 3 / 8) (y := N + 1)
+      (by field_simp; norm_num) fun n hn ↦ by
+        have hnN : n < N + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
+        norm_num [massEscapeConstraint_of_lt hnN])
+  have h58 : E 0 * (5 / 8) ≤ 1 := by simpa [ENNReal.coe_div, mul_comm] using h
+  simpa [ENNReal.inv_div] using ENNReal.le_inv_iff_mul_le.2 h58
+
+end ProbabilityTheory
