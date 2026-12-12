@@ -34,6 +34,9 @@ distance.
 
 * `MeasureTheory.iSup_testGap_eq_tvDistSets_closure_convexHull`: the minimax identity, with the
   attainment of the distance.
+* `MeasureTheory.exists_add_le_integral_of_iSup_lt_iInf`: for a set `T` of finite measures, a
+  measurable test `ψ ≤ 1` whose largest integral under `S` is below its smallest integral under `T`
+  gives a measurable real test with values in `[0, 1]`, a level `q` and a margin `δ > 0`.
 * `MeasureTheory.exists_add_le_integral_iff_tvDistSets_closure_convexHull_pos`: a uniformly
   separating test exists exactly when the closed convex hulls are at a positive distance.
 
@@ -350,20 +353,28 @@ private lemma ofReal_le_iInf_lintegral_sub_iSup_lintegral (hS : ∀ P ∈ S, P u
         rw [hint]
         exact ENNReal.ofReal_le_ofReal (hφQ Q hQ)
 
-/-- A measurable test `ψ ≤ 1` with `⨆ P ∈ S, ∫⁻ ψ ∂P < ⨅ Q ∈ T, ∫⁻ ψ ∂Q` gives the real test
-`toReal ∘ ψ`, with a level `q` and a margin `δ > 0`. -/
-private lemma exists_add_le_integral_of_iSup_lt_iInf (hT : ∀ Q ∈ T, Q univ ≤ 1)
-    (hT_ne : T.Nonempty) {ψ : α → ℝ≥0∞} (hψm : Measurable ψ) (hψ1 : ψ ≤ 1)
+/-- **A strict gap of a test gives a real test with a margin**. For a set `T` of finite measures,
+if a measurable `ψ ≤ 1` has `⨆ P ∈ S, ∫⁻ ψ ∂P < ⨅ Q ∈ T, ∫⁻ ψ ∂Q`, then some measurable `φ` with
+values in `[0, 1]`, a level `q` and a margin `δ > 0` have `∫ φ ∂P ≤ q` for every `P ∈ S` and
+`q + δ ≤ ∫ φ ∂Q` for every `Q ∈ T`. -/
+theorem exists_add_le_integral_of_iSup_lt_iInf (hT : ∀ Q ∈ T, IsFiniteMeasure Q)
+    {ψ : α → ℝ≥0∞} (hψm : Measurable ψ) (hψ1 : ψ ≤ 1)
     (hba : (⨆ P ∈ S, ∫⁻ x, ψ x ∂P) < ⨅ Q ∈ T, ∫⁻ x, ψ x ∂Q) :
     ∃ (φ : α → ℝ) (q δ : ℝ), Measurable φ ∧ (∀ x, φ x ∈ Icc (0 : ℝ) 1) ∧ 0 < δ ∧
       (∀ P ∈ S, ∫ x, φ x ∂P ≤ q) ∧ ∀ Q ∈ T, q + δ ≤ ∫ x, φ x ∂Q := by
+  rcases T.eq_empty_or_nonempty with rfl | ⟨Q₀, hQ₀⟩
+  · -- against the empty set `T`, the test `0` with the level `0` separates
+    exact ⟨fun _ ↦ 0, 0, 1, measurable_const, fun _ ↦ ⟨le_rfl, zero_le_one⟩, one_pos, by simp,
+      by simp⟩
+  -- otherwise the real test `toReal ∘ ψ`, with the level `b` and the margin `a - b`
   set a := ⨅ Q ∈ T, ∫⁻ x, ψ x ∂Q
   set b := ⨆ P ∈ S, ∫⁻ x, ψ x ∂P
   have hint (R : Measure α) : ∫ x, (ψ x).toReal ∂R = (∫⁻ x, ψ x ∂R).toReal :=
     integral_toReal hψm.aemeasurable (ae_of_all _ fun x ↦ (hψ1 x).trans_lt ENNReal.one_lt_top)
-  obtain ⟨Q₀, hQ₀⟩ := hT_ne
-  have ha : a ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top
-    ((iInf₂_le Q₀ hQ₀).trans ((lintegral_mono hψ1).trans (by simpa using hT Q₀ hQ₀)))
+  have hfin : ∀ Q ∈ T, ∫⁻ x, ψ x ∂Q ≠ ∞ := fun Q hQ ↦ by
+    have := hT Q hQ
+    exact ne_top_of_le_ne_top (measure_ne_top Q univ) ((lintegral_mono hψ1).trans (by simp))
+  have ha : a ≠ ∞ := ne_top_of_le_ne_top (hfin Q₀ hQ₀) (iInf₂_le Q₀ hQ₀)
   refine ⟨fun x ↦ (ψ x).toReal, b.toReal, (a - b).toReal, hψm.ennreal_toReal,
     fun x ↦ ⟨ENNReal.toReal_nonneg, ENNReal.toReal_le_of_le_ofReal zero_le_one
       (by simpa using hψ1 x)⟩, ENNReal.toReal_pos (tsub_pos_of_lt hba).ne'
@@ -373,8 +384,7 @@ private lemma exists_add_le_integral_of_iSup_lt_iInf (hT : ∀ Q ∈ T, Q univ �
       (le_iSup₂ (f := fun P _ ↦ ∫⁻ x, ψ x ∂P) P hP)
   · rw [hint, ← ENNReal.toReal_add (hba.trans_le le_top).ne
       (ne_top_of_le_ne_top ha tsub_le_self), add_tsub_cancel_of_le hba.le]
-    exact ENNReal.toReal_mono (ne_top_of_le_ne_top ENNReal.one_ne_top
-      ((lintegral_mono hψ1).trans (by simpa using hT Q hQ))) (iInf₂_le Q hQ)
+    exact ENNReal.toReal_mono (hfin Q hQ) (iInf₂_le Q hQ)
 
 /-- **Uniform separation by one test**. For sets `S` and `T` of measures of mass at most one, a
 measurable test `φ` with values in `[0, 1]`, a level `q` and a margin `δ > 0` have `∫ φ ∂P ≤ q`
@@ -396,8 +406,8 @@ theorem exists_add_le_integral_iff_tvDistSets_closure_convexHull_pos (hS : ∀ P
   rcases T.eq_empty_or_nonempty with rfl | hT_ne
   · simp only [image_empty, convexHull_empty, closure_empty, tvDistSets_empty_right,
       ENNReal.zero_lt_top, iff_true]
-    exact ⟨fun _ ↦ 0, 0, 1, measurable_const, fun _ ↦ ⟨le_rfl, zero_le_one⟩, one_pos, by simp,
-      by simp⟩
+    exact exists_add_le_integral_of_iSup_lt_iInf (by simp) (ψ := 0) measurable_zero zero_le_one
+      (by simp)
   rw [← (iSup_testGap_eq_tvDistSets_closure_convexHull hS hT hS_ne hT_ne).1]
   constructor
   · rintro ⟨φ, q, δ, hφm, hφ, hδ, hφP, hφQ⟩
@@ -409,6 +419,7 @@ theorem exists_add_le_integral_iff_tvDistSets_closure_convexHull_pos (hS : ∀ P
     obtain ⟨ψ, hψ⟩ := lt_iSup_iff.1 hpos
     obtain ⟨hψm, hψ⟩ := lt_iSup_iff.1 hψ
     obtain ⟨hψ1, hgap⟩ := lt_iSup_iff.1 hψ
-    exact exists_add_le_integral_of_iSup_lt_iInf hT hT_ne hψm hψ1 (tsub_pos_iff_lt.1 hgap)
+    exact exists_add_le_integral_of_iSup_lt_iInf
+      (fun Q hQ ↦ ⟨(hT Q hQ).trans_lt ENNReal.one_lt_top⟩) hψm hψ1 (tsub_pos_iff_lt.1 hgap)
 
 end MeasureTheory

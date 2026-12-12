@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Topology.Compactness.Lindelof
 import LMLExplore.EValues.EffectiveSet.TotalVariation
+import LMLExplore.EValues.PowerOne.BipolarRate
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Separable
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
@@ -333,13 +334,10 @@ theorem not_forall_exists_etvDist_lt_of_isLevelStoppingTime
     (hτ : IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) α)
     (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hτQ : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤) :
-    ¬ ∀ ε > 0, ∃ P ∈ S₁, etvDist P Q < ε := by
-  intro hQ
-  -- some event of finitely many observations separates `Q` from the null
-  have h15 := (exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ {Q}).out 1 5
-  obtain ⟨n, B, hB, hBQ⟩ := h15.1 ⟨α, hα, τ, hτ, fun Q' _ hQ' ↦ by rwa [mem_singleton_iff.1 hQ']⟩
-  obtain ⟨m, hm⟩ := hBQ Q rfl
-  exact (measure_pi_le_iSup_of_forall_exists_etvDist_lt hS₁ hQ (hB m)).not_gt hm
+    ¬ ∀ ε > 0, ∃ P ∈ S₁, etvDist P Q < ε := fun hQ ↦ by
+  -- power one makes the bipolar rate positive, and a limit in total variation makes it zero
+  have h25 := (exists_isLevelStoppingTime_ae_lt_top_bipolarRate_tfae hS₁ Q).out 2 5
+  exact (h25.1 ⟨α, hα, τ, hτ, hτQ⟩).ne' (bipolarRate_eq_zero_of_forall_exists_etvDist_lt hS₁ hQ)
 
 section Countable
 
