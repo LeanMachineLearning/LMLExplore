@@ -23,7 +23,7 @@ import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
-factors, mixtures, bounds by lines, binds, blocks and fixed prefixes
+factors, mixtures, bounds by lines, binds and blocks
 
 The mass of a point under a product of finite measures is the product of the real masses of its
 coordinates, as an extended nonnegative real. The product of finite measures is monotone in its
@@ -70,10 +70,6 @@ charges only finite measures, `ν.bind fun μ ↦ Measure.pi fun _ ↦ μ` is th
 powers of the members of `ν` (`Measure.bind` along a map that is not almost everywhere
 measurable is `0`). In particular `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere measurable for
 a measure on the measures that charges only finite ones.
-
-Under a measure on `ℕ → β` that agrees almost surely with a path `ω` on the first `k` coordinates,
-a set that only depends on these coordinates is almost surely full or empty according to whether
-it contains `ω`.
 
 A function of the images of the coordinates under measurable maps to finite types is measurable.
 
@@ -174,9 +170,6 @@ with positive probability exactly when it is not a point mass; this is adapted f
   concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
 * `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
   terms among `L * n` independent terms of law `μ` are `L` independent variables.
-* `MeasureTheory.setLIntegral_eq_ite_of_ae_prefix`, `MeasureTheory.measure_eq_ite_of_ae_prefix`:
-  under a measure that agrees almost surely with `ω` on the first `k` coordinates, the integral
-  over, and the measure of, a set that only depends on these coordinates.
 
 ## References
 
@@ -707,38 +700,5 @@ lemma map_pi_finProdFin_blocks {X : Type*} [MeasurableSpace X] (μ : Measure X)
   rw [h, ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _),
     (measurePreserving_piFinProdFin μ L n).symm.map_eq]
   exact Measure.pi_map_pi fun _ ↦ hf.aemeasurable
-
-variable {β : Type*} [MeasurableSpace β] {μ : Measure (ℕ → β)} {k : ℕ} {ω : ℕ → β}
-  {s : Set (ℕ → β)}
-
-open scoped Classical in
-/-- Under a measure that agrees almost surely with `ω` on the first `k` coordinates, the integral
-over a set that only depends on these coordinates is the whole integral if the set contains `ω`,
-and `0` otherwise. -/
-theorem setLIntegral_eq_ite_of_ae_prefix (hpre : ∀ᵐ ω' ∂μ, ∀ i < k, ω' i = ω i)
-    (hs : MeasurableSet[MeasurableSpace.comap (fun (ω : ℕ → β) (i : Fin k) ↦ ω i)
-      MeasurableSpace.pi] s) (G : (ℕ → β) → ℝ≥0∞) :
-    ∫⁻ ω' in s, G ω' ∂μ = if ω ∈ s then ∫⁻ ω', G ω' ∂μ else 0 := by
-  obtain ⟨B, -, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hs
-  have hae : ∀ᵐ ω' ∂μ, (ω' ∈ (fun (ω : ℕ → β) (i : Fin k) ↦ ω i) ⁻¹' B ↔
-      ω ∈ (fun (ω : ℕ → β) (i : Fin k) ↦ ω i) ⁻¹' B) := by
-    filter_upwards [hpre] with ω' h
-    have : (fun i : Fin k ↦ ω' i) = fun i : Fin k ↦ ω i := funext fun i ↦ h i i.isLt
-    simp only [Set.mem_preimage, this]
-  split_ifs with hω
-  · rw [Measure.restrict_eq_self_of_ae_mem (hae.mono fun ω' h ↦ h.2 hω)]
-  · rw [Measure.restrict_eq_zero.2 (measure_eq_zero_iff_ae_notMem.2
-      (hae.mono fun ω' h h' ↦ hω (h.1 h'))), lintegral_zero_measure]
-
-open scoped Classical in
-/-- Under a measure that agrees almost surely with `ω` on the first `k` coordinates, a set that
-only depends on these coordinates has full measure if it contains `ω`, and measure `0`
-otherwise. -/
-theorem measure_eq_ite_of_ae_prefix (hpre : ∀ᵐ ω' ∂μ, ∀ i < k, ω' i = ω i)
-    (hs : MeasurableSet[MeasurableSpace.comap (fun (ω : ℕ → β) (i : Fin k) ↦ ω i)
-      MeasurableSpace.pi] s) :
-    μ s = if ω ∈ s then μ Set.univ else 0 := by
-  have h := setLIntegral_eq_ite_of_ae_prefix hpre hs fun _ ↦ 1
-  rwa [setLIntegral_one, lintegral_one] at h
 
 end MeasureTheory
