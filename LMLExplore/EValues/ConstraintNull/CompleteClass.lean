@@ -55,6 +55,13 @@ null are the measurable functions quasi-surely dominated by a bet `1 + ∑ i, π
   arbitrage.
 * `ProbabilityTheory.quasiSure_constraintNull_eq_principal`: on a set without arbitrage that
   carries the null, the quasi-sure filter of the null is the principal filter of the set.
+* `ProbabilityTheory.effectiveDomain_constraintNull_eq`: such a set is the effective domain of the
+  null, the set of the points charged by some member; in particular the constraints admit no
+  arbitrage on the effective domain
+  (`ProbabilityTheory.noArbitrageOn_effectiveDomain_constraintNull`), and the quasi-sure filter is
+  its principal filter (`ProbabilityTheory.quasiSure_constraintNull_eq_principal_effectiveDomain`).
+* `ProbabilityTheory.mem_effectiveDomain_constraintNull_of_forall_sum_mul_eq_zero`: a criterion for
+  a point to be charged by some member of the null.
 * `ProbabilityTheory.forall_integral_nonpos_iff_exists_ae_le`: **the complete class theorem**
   [LRR26, Theorem 3.1].
 * `ProbabilityTheory.IsEVar.exists_mem_constraintBets_le_of_noArbitrageOn`,
@@ -115,7 +122,7 @@ from one another.
 public section
 
 open MeasureTheory Set LMLExplore
-open scoped ENNReal NNReal
+open scoped ENNReal NNReal Filter
 
 namespace ProbabilityTheory
 
@@ -373,19 +380,12 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
     exact ⟨π', hπ', funext fun y ↦ by rw [← hπκ, hL, hL, heq y y.property]⟩
   -- Step 2: without arbitrage, its box at a finite set `F₀ ⊆ Y` is compact [LRR26, Lemma 7.2].
   obtain ⟨F₀, hF₀, hS⟩ := exists_finset_isCompact_nonredundantWeights_inter h
-  have hbox : IsCompact {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} := by
-    have heq : {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} =
-        L '' (nonredundantWeights a Y ∩ {π | ∀ x ∈ F₀, -1 ≤ ∑ i, π i * a i x}) := by
-      ext κ
-      simp only [mem_ofPred_eq, SetLike.mem_coe, hK, Finset.mem_subtype, mem_image,
-        mem_inter_iff]
-      constructor
-      · rintro ⟨⟨π, hπ, rfl⟩, hκ⟩
-        exact ⟨π, ⟨hπ, fun x hx ↦ (hκ ⟨x, hF₀ hx⟩ hx).trans_eq (hL π _)⟩, rfl⟩
-      · rintro ⟨π, ⟨hπ, hπF₀⟩, rfl⟩
-        exact ⟨⟨π, hπ, rfl⟩, fun y hy ↦ (hπF₀ y hy).trans_eq (hL π y).symm⟩
-    rw [heq]
-    exact hS.image L.continuous_of_finiteDimensional
+  have hbox : IsCompact {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} :=
+    PointedCone.isCompact_setOf_neg_one_le (F := fun π : nonredundantWeights a Y ↦ L π)
+      (fun κ ↦ by simp [hK]) (L.continuous_of_finiteDimensional.comp continuous_subtypeVal)
+      (isClosed_nonredundantWeights.isClosedEmbedding_subtypeVal.isCompact_preimage hS)
+      fun π hπ ↦ ⟨π.property, fun x hx ↦
+        (hπ ⟨x, hF₀ hx⟩ (Finset.mem_subtype.2 hx)).trans_eq (hL π _)⟩
   -- Step 3: `K` contains the functions `a i`, so the domination of real functions from the compact
   -- box [EVR26, Note 56, proof of Theorem 2] applies on `Y`.
   have hGK : range (fun i (y : Y) ↦ a i y) ⊆ K := by
@@ -545,12 +545,12 @@ theorem lt_top_of_isEVar_of_noArbitrageOn (hg : ∀ i, Measurable (g i)) (hY : N
   exact ENNReal.one_ne_top (top_le_iff.1 h2)
 
 /-- Without arbitrage on `Y`, every point of `Y` is an atom of a member of the null. -/
-theorem exists_mem_constraintNull_measure_singleton_ne_zero (hg : ∀ i, Measurable (g i))
+theorem mem_effectiveDomain_constraintNull (hg : ∀ i, Measurable (g i))
     (hY : NoArbitrageOn g Y) {x₀ : 𝓧} (hx₀ : x₀ ∈ Y) :
-    ∃ μ ∈ constraintNull (range g), μ {x₀} ≠ 0 := by
+    x₀ ∈ effectiveDomain (constraintNull (range g)) := by
   obtain ⟨α, _, x, w, -, hw, hwg, k, hk, hwk⟩ := exists_charging_family_of_noArbitrageOn hY hx₀
   rw [mem_simplex_iff] at hw
-  refine ⟨∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k),
+  refine mem_effectiveDomain_iff.2 ⟨∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k),
     (sum_smul_dirac_mem_constraintNull_iff (forall_mem_range.2 hg) hw.1).2
       ⟨hw.2, forall_mem_range.2 hwg⟩, fun h0 ↦ ?_⟩
   have h1 : ENNReal.ofReal (w k) * Measure.dirac (x k) {x₀} ≤
@@ -568,12 +568,48 @@ that carries the null, a property holds quasi-surely, that is, almost surely und
 of the null, exactly when it holds on `Y`. -/
 theorem quasiSure_constraintNull_eq_principal (hg : ∀ i, Measurable (g i))
     (hY : NoArbitrageOn g Y) (hYμ : ∀ μ ∈ constraintNull (range g), μ Yᶜ = 0) :
-    quasiSure (constraintNull (range g)) = Filter.principal Y := by
-  refine Filter.ext fun s ↦ ⟨fun h x hx ↦ by_contra fun hxs ↦ ?_,
-    fun h ↦ mem_quasiSure_iff.2 fun μ hμ ↦ Filter.mem_of_superset (mem_ae_iff.2 (hYμ μ hμ)) h⟩
-  obtain ⟨μ, hμ, hμx⟩ := exists_mem_constraintNull_measure_singleton_ne_zero hg hY hx
-  exact hμx (measure_mono_null (singleton_subset_iff.2 hxs)
-    (mem_ae_iff.1 (mem_quasiSure_iff.1 h μ hμ)))
+    quasiSure (constraintNull (range g)) = 𝓟 Y :=
+  le_antisymm
+    (quasiSure_le_iff.2 fun μ hμ ↦ Filter.le_principal_iff.2 (mem_ae_iff.2 (hYμ μ hμ)))
+    (principal_le_quasiSure_iff.2 fun _ ↦ mem_effectiveDomain_constraintNull hg hY)
+
+/-- On a set `Y` without arbitrage that carries the null, the effective domain of the null is
+`Y`. -/
+theorem effectiveDomain_constraintNull_eq (hg : ∀ i, Measurable (g i))
+    (hY : NoArbitrageOn g Y) (hYμ : ∀ μ ∈ constraintNull (range g), μ Yᶜ = 0) :
+    effectiveDomain (constraintNull (range g)) = Y :=
+  effectiveDomain_eq_of_quasiSure_eq_principal (quasiSure_constraintNull_eq_principal hg hY hYμ)
+
+/-- Finitely many measurable constraints admit no arbitrage on the effective domain of their
+null. -/
+theorem noArbitrageOn_effectiveDomain_constraintNull (hg : ∀ i, Measurable (g i)) :
+    NoArbitrageOn g (effectiveDomain (constraintNull (range g))) := by
+  obtain ⟨Y, -, hYμ, hY⟩ := exists_measurableSet_noArbitrageOn hg
+  rwa [effectiveDomain_constraintNull_eq hg hY hYμ]
+
+/-- For finitely many measurable constraints, a property holds quasi-surely for the null exactly
+when it holds on the effective domain. -/
+theorem quasiSure_constraintNull_eq_principal_effectiveDomain {κ : Type*} [Finite κ]
+    {g : κ → 𝓧 → ℝ} (hg : ∀ i, Measurable (g i)) :
+    quasiSure (constraintNull (range g)) = 𝓟 (effectiveDomain (constraintNull (range g))) := by
+  have := Fintype.ofFinite κ
+  obtain ⟨Y, -, hYμ, hY⟩ := exists_measurableSet_noArbitrageOn hg
+  rw [effectiveDomain_constraintNull_eq hg hY hYμ, quasiSure_constraintNull_eq_principal hg hY hYμ]
+
+/-- A point `x₀` is in the effective domain of the null generated by finitely many measurable
+constraints as soon as every nonnegative combination of the constraints that vanishes on the
+effective domain vanishes at `x₀`. -/
+theorem mem_effectiveDomain_constraintNull_of_forall_sum_mul_eq_zero (hg : ∀ i, Measurable (g i))
+    {x₀ : 𝓧} (h : ∀ ρ : ι → ℝ, (∀ i, 0 ≤ ρ i) →
+      (∀ x ∈ effectiveDomain (constraintNull (range g)), ∑ i, ρ i * g i x = 0) →
+        ∑ i, ρ i * g i x₀ = 0) :
+    x₀ ∈ effectiveDomain (constraintNull (range g)) := by
+  refine mem_effectiveDomain_constraintNull hg
+    (Y := insert x₀ (effectiveDomain (constraintNull (range g)))) ?_ (mem_insert _ _)
+  refine noArbitrageOn_iff.2 fun ρ hρ hρY ↦ ?_
+  have h0 := noArbitrageOn_iff.1 (noArbitrageOn_effectiveDomain_constraintNull hg) ρ hρ
+    fun x hx ↦ hρY x (mem_insert_of_mem _ hx)
+  exact forall_mem_insert.2 ⟨h ρ hρ h0, h0⟩
 
 /-- The bets on finitely many constraints are the weights whose bet is quasi-surely nonnegative
 for the null. -/

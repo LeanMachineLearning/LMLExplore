@@ -21,8 +21,13 @@ carries the topology of pointwise convergence, and let `G ⊆ K`. If the *box*
 nonpositive mean under every finitely supported probability law under which the members of `G` have
 nonpositive means is at most some `κ ∈ K` at every point. This is a form of Farkas' lemma.
 
+The box is compact when the members of `K` are the values of a continuous map and those in the box
+have their parameters in a compact set.
+
 ## Main statements
 
+* `PointedCone.isCompact_setOf_neg_one_le`: the box of a cone parametrized by a continuous map
+  is compact when its members have their parameters in a compact set.
 * `PointedCone.exists_le_of_forall_sum_mul_nonpos`: **domination of real functions from a compact
   box** [EVR26, Note 56, proof of Theorem 2].
 
@@ -51,6 +56,25 @@ open Set
 namespace PointedCone
 
 variable {X : Type*} {G : Set (X → ℝ)} {K : PointedCone ℝ (X → ℝ)} {A₀ : Finset X}
+
+/-- **Compactness of the box of a parametrized cone.** Let the members of `K` be the functions
+`F θ`, for a map `F` continuous for the topology of pointwise convergence, and let a compact set `S`
+contain every parameter `θ` with `F θ ≥ -1` on the finite set `A₀`. Then the box
+`{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` is compact. -/
+theorem isCompact_setOf_neg_one_le {Θ : Type*} [TopologicalSpace Θ] {F : Θ → X → ℝ} {S : Set Θ}
+    (hK : ∀ κ, κ ∈ K ↔ ∃ θ, F θ = κ) (hF : Continuous F) (hS : IsCompact S)
+    (h : ∀ θ, (∀ x ∈ A₀, -1 ≤ F θ x) → θ ∈ S) :
+    IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} := by
+  -- the box is the image of a closed subset of `S`
+  have heq : {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} =
+      F '' {θ | ∀ x ∈ A₀, -1 ≤ F θ x} := by
+    ext κ
+    simp only [SetLike.mem_coe, hK, mem_ofPred_eq, mem_image]
+    grind
+  rw [heq]
+  refine (hS.of_isClosed_subset ?_ fun θ hθ ↦ h θ (mem_ofPred.1 hθ)).image hF
+  simp only [ofPred_forall]
+  exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const ((continuous_apply x).comp hF)
 
 /-- Lower bounds on a finite set `A₀` put the members of `K` in a multiple of the compact box. -/
 private lemma isCompact_setOf_neg_le
