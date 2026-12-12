@@ -270,11 +270,9 @@ private lemma adaHedge_gap_step_nonneg {Δ : ℝ} (hΔ : Δ ≠ 0 → 0 < log (F
 private lemma adaHedge_gap_step_le {Δ : ℝ} (hΔ : Δ ≠ 0 → 0 < log (Fintype.card α) / Δ)
     (L : α → ℝ) {ℓ : α → ℝ} {lo b : ℝ} (hℓ : ∀ a, ℓ a ∈ Set.Icc lo (lo + b)) :
     ∑ a, adaHedgeWeights Δ L a * ℓ a - adaHedgeMixLoss Δ L ℓ ≤ b := by
-  have hw := mem_simplex_iff.1 (adaHedgeWeights_mem_simplex Δ L)
-  have hup : ∑ a, adaHedgeWeights Δ L a * ℓ a ≤ lo + b := by
-    calc ∑ a, adaHedgeWeights Δ L a * ℓ a ≤ ∑ a, adaHedgeWeights Δ L a * (lo + b) :=
-          Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hℓ a).2 (hw.1 a)
-      _ = lo + b := by rw [← Finset.sum_mul, hw.2, one_mul]
+  -- the weighted sum is the dot product `adaHedgeWeights Δ L ⬝ᵥ ℓ`, by definition
+  have hup : ∑ a, adaHedgeWeights Δ L a * ℓ a ≤ lo + b :=
+    dotProduct_le_of_mem_simplex (adaHedgeWeights_mem_simplex Δ L) fun a ↦ (hℓ a).2
   have hlow : lo ≤ adaHedgeMixLoss Δ L ℓ := by
     by_cases h0 : Δ = 0
     · subst h0

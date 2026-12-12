@@ -36,9 +36,14 @@ of `X`.
 * `ProbabilityTheory.isGreatest_eBHTruncation`: `T x` is the largest element of
   `{K / j | 1 ≤ j ≤ K} ∪ {0}` that is at most `x`; hence `T x ≤ x`
   (`ProbabilityTheory.eBHTruncation_le`), `T x` is at least every grid point below `x`
-  (`ProbabilityTheory.div_le_eBHTruncation`), and `T` is monotone and measurable.
+  (`ProbabilityTheory.div_le_eBHTruncation`), and `T` is monotone and measurable. A grid point is
+  at most `T x` exactly when it is at most `x` (`ProbabilityTheory.div_le_eBHTruncation_iff`).
 * `ProbabilityTheory.eBHTruncation_eq_add_sum`, `ProbabilityTheory.lintegral_eBHTruncation`: the
   layer-cake formulas for `T x` and for `𝔼[T X]`, for `K ≠ 0`.
+* `ProbabilityTheory.isSelfConsistent_eBHTruncation_mul_div_iff`,
+  `ProbabilityTheory.eBH_eBHTruncation_mul_div`: at a level `α ≠ ∞`, replacing the e-values `e i`
+  by `T (α * e i) / α` changes neither the self-consistent sets nor the rejections of e-BH
+  [RW, §9.1.3].
 * `ProbabilityTheory.IsSelfConsistent.div_card_le_eBHTruncation`: a member `k` of a
   self-consistent set `R` has `K / #R ≤ T (α * e k)`.
 * `ProbabilityTheory.IsSelfConsistent.fdp_le_sum_eBHTruncation`,
@@ -52,9 +57,16 @@ of `X`.
 Adapted from `Wang2022False/ForLMLExplore/EValues/MultipleTesting/Truncation.lean` in
 `RemyDegenne/Wang2022False` at commit `3bcb78f0d7ca4ace314278c2ec19d1a7eaeaf4f7` (Apache 2.0),
 with the bound on the false discovery proportion stated for every self-consistent set.
+`div_le_eBHTruncation_iff`, `eBHTruncation_le_natCast`, `eBHTruncation_zero_right` and
+`eBHTruncation_top` are adapted from
+`DeHeide2026Dynamic/ForLMLExplore/EValues/MultipleTesting/Truncation.lean` in
+`RemyDegenne/DeHeide2026Dynamic` at commit `b5cd2f2f89fb46165e042083722aeddb2c013ada`
+(Apache 2.0).
 
 ## References
 
+* [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
+  Statistics 1 (2025), arXiv:2410.23614v6.
 * [WR22] R. Wang and A. Ramdas, *False discovery rate control with e-values*, J. R. Stat. Soc.
   Ser. B 84 (2022), arXiv:2009.02824v5.
 -/
@@ -97,6 +109,12 @@ theorem div_le_eBHTruncation {j : ℕ} (hj : 1 ≤ j) (hjK : j ≤ K) (h : (K : 
     (K : ℝ≥0∞) / j ≤ eBHTruncation K x :=
   (isGreatest_eBHTruncation K x).2 ⟨Set.mem_insert_of_mem _ ⟨j, ⟨hj, hjK⟩, rfl⟩, h⟩
 
+/-- A grid point `K / j`, `1 ≤ j ≤ K`, is at most the truncation of `x` exactly when it is at most
+`x`. -/
+theorem div_le_eBHTruncation_iff {j : ℕ} (hj : 1 ≤ j) (hjK : j ≤ K) :
+    (K : ℝ≥0∞) / j ≤ eBHTruncation K x ↔ (K : ℝ≥0∞) / j ≤ x :=
+  ⟨fun h ↦ h.trans (eBHTruncation_le K x), div_le_eBHTruncation hj hjK⟩
+
 theorem monotone_eBHTruncation (K : ℕ) : Monotone (eBHTruncation K) := fun x _ hxy ↦
   (isGreatest_eBHTruncation K _).2
     ⟨(isGreatest_eBHTruncation K x).1.1, (eBHTruncation_le K x).trans hxy⟩
@@ -127,6 +145,25 @@ theorem eBHTruncation_zero_left (x : ℝ≥0∞) : eBHTruncation 0 x = 0 := by
   rcases eBHTruncation_eq_zero_or 0 x with h | ⟨j, hj, hjK, -⟩
   · exact h
   · omega
+
+@[simp]
+theorem eBHTruncation_zero_right (K : ℕ) : eBHTruncation K 0 = 0 :=
+  eBHTruncation_of_lt_one zero_lt_one
+
+/-- The truncation is at most the number `K` of hypotheses. -/
+theorem eBHTruncation_le_natCast (K : ℕ) (x : ℝ≥0∞) : eBHTruncation K x ≤ K := by
+  rcases eBHTruncation_eq_zero_or K x with h | ⟨j, hj, -, -, h⟩
+  · simp [h]
+  · exact h.trans_le (ENNReal.div_le_of_le_mul
+      (le_mul_of_one_le_right' (Nat.one_le_cast.2 hj)))
+
+/-- The truncation of `∞` is the largest grid point `K`. -/
+@[simp]
+theorem eBHTruncation_top (K : ℕ) : eBHTruncation K ∞ = K := by
+  rcases Nat.eq_zero_or_pos K with rfl | hK
+  · simp
+  · exact le_antisymm (eBHTruncation_le_natCast K ∞) <| by
+      simpa using div_le_eBHTruncation (K := K) le_rfl hK le_top
 
 /-! ### The layer-cake formula -/
 
@@ -181,11 +218,37 @@ theorem lintegral_eBHTruncation {P : Measure Ω} (hK : K ≠ 0) {X : Ω → ℝ�
     lintegral_finsetSum' _ fun j _ ↦ by rw [hind]; exact aemeasurable_const.indicator₀ (hnm _)]
   simp_rw [hind, lintegral_indicator_const₀ (hnm _), one_mul]
 
-/-! ### The false discovery rate of self-consistent procedures and of e-BH -/
-
-section FDR
+section SelfConsistent
 
 variable [Fintype ι] {e : ι → ℝ≥0∞} {α : ℝ≥0∞} {R : Finset ι} {k : ι}
+
+/-! ### Truncated e-values -/
+
+/-- **Truncating the e-values does not change the self-consistent sets** [RW, §9.1.3]: for `K`
+hypotheses and a level `α ≠ ∞`, a set is self-consistent at level `α` for the truncated e-values
+`T (α * e i) / α` exactly when it is for the e-values `e i`. -/
+theorem isSelfConsistent_eBHTruncation_mul_div_iff (hα : α ≠ ∞) :
+    IsSelfConsistent (fun i ↦ eBHTruncation (Fintype.card ι) (α * e i) / α) α R ↔
+      IsSelfConsistent e α R := by
+  simp only [isSelfConsistent_iff]
+  refine forall₂_congr fun i hi ↦ ?_
+  rcases eq_or_ne α 0 with rfl | hα₀
+  · simp
+  have hR₀ : (#R : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (card_ne_zero_of_mem hi)
+  -- both inequalities compare the grid point `K / #R` with `α * e i` or its truncation
+  rw [mul_right_comm α _ (_ / α), mul_right_comm α _ (e i), ENNReal.mul_div_cancel hα₀ hα,
+    ← ENNReal.div_le_iff hR₀ (by finiteness), ← ENNReal.div_le_iff hR₀ (by finiteness),
+    div_le_eBHTruncation_iff (card_pos.2 ⟨i, hi⟩) (card_le_univ R)]
+
+/-- **Truncating the e-values does not change the rejections of e-BH** [RW, §9.1.3]: for `K`
+hypotheses and a level `α ≠ ∞`, e-BH at level `α` rejects the same hypotheses for the truncated
+e-values `T (α * e i) / α` as for the e-values `e i`. -/
+theorem eBH_eBHTruncation_mul_div (e : ι → ℝ≥0∞) (hα : α ≠ ∞) :
+    eBH (fun i ↦ eBHTruncation (Fintype.card ι) (α * e i) / α) α = eBH e α := by
+  ext i
+  simp only [mem_eBH_iff_exists, isSelfConsistent_eBHTruncation_mul_div_iff hα]
+
+/-! ### The false discovery rate of self-consistent procedures and of e-BH -/
 
 /-- **A member of a self-consistent set is at least the truncated grid point** [WR22, proof of
 Theorem 3]: if `R` is self-consistent at level `α` for the e-values `e` and `k ∈ R`, then
@@ -235,6 +298,6 @@ theorem lintegral_fdp_eBH_le_sum_lintegral_eBHTruncation [DecidableEq ι] {P : M
       (∑ k ∈ N, ∫⁻ ω, eBHTruncation (Fintype.card ι) (α * E k ω) ∂P) / Fintype.card ι :=
   lintegral_fdp_le_sum_lintegral_eBHTruncation hE fun _ ↦ isSelfConsistent_eBH
 
-end FDR
+end SelfConsistent
 
 end ProbabilityTheory

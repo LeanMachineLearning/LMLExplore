@@ -24,9 +24,10 @@ public import Mathlib.Basic.ENNReal.Inv
 * `ENNReal.one_le_div`: for `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`.
 * `ENNReal.div_mul_add_one_add_div_add_one`: `a / (x * (x + 1)) + a / (x + 1) = a / x`.
 * `ENNReal.div_div_le`: `a / (a / b) ≤ b`, with equality when `a` is positive and finite.
-* `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`: `a / b ≤ c` exactly when `a / c ≤ b`,
-  and, for `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`, with no condition on `b` and `c`:
-  the analogues in `ℝ≥0∞` of `div_le_comm₀` and `div_le_div_iff_of_pos_left`.
+* `ENNReal.div_le_comm`, `ENNReal.div_le_div_iff_left`, `ENNReal.le_div_comm`: `a / b ≤ c` exactly
+  when `a / c ≤ b`, and, for `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b` and `b ≤ a / c`
+  exactly when `c ≤ a / b`, with no condition on `b` and `c`: the analogues in `ℝ≥0∞` of
+  `div_le_comm₀`, `div_le_div_iff_of_pos_left` and `le_div_comm₀`.
 * `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
   intervals `Ici (u n)` for an antitone sequence `u`.
 -/
@@ -153,6 +154,11 @@ lemma div_le_comm {a b c : ℝ≥0∞} : a / b ≤ c ↔ a / c ≤ b := by
 /-- For `a ∉ {0, ∞}`, `a / b ≤ a / c` exactly when `c ≤ b`. -/
 lemma div_le_div_iff_left {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : a / b ≤ a / c ↔ c ≤ b := by
   rw [div_eq_mul_inv, div_eq_mul_inv, ENNReal.mul_le_mul_iff_right ha₀ ha, ENNReal.inv_le_inv]
+
+/-- For `a ∉ {0, ∞}`, `b ≤ a / c` exactly when `c ≤ a / b`. -/
+lemma le_div_comm {a b c : ℝ≥0∞} (ha₀ : a ≠ 0) (ha : a ≠ ∞) : b ≤ a / c ↔ c ≤ a / b := by
+  rw [ENNReal.le_div_iff_mul_le (Or.inr ha₀) (Or.inr ha),
+    ENNReal.le_div_iff_mul_le (Or.inr ha₀) (Or.inr ha), mul_comm]
 
 /-- A nonempty upper set of `ℝ≥0∞` is the union of the intervals `Ici (u n)` for an antitone
 sequence `u`. -/

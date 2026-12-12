@@ -806,10 +806,8 @@ theorem linearExp3_integral_regret_le_two_mul_sqrt [Nontrivial E] (hπ : π ∈ 
   have hd1 : 1 ≤ d := Nat.one_le_cast.2 finrank_pos
   have hdg : d ≤ g := by
     rw [hd_def, ← sum_mul_inner_ringInverse_sum_smul_rankOne hπu]
-    calc ∑ b, π b * ⟪φ b, Ring.inverse (∑ b, π b • rankOne ℝ (φ b) (φ b)) (φ b)⟫_ℝ
-        ≤ ∑ b, π b * g := sum_le_sum fun b _ ↦
-          mul_le_mul_of_nonneg_left (hg b) ((mem_simplex_iff.1 hπ).1 b)
-      _ = g := by rw [← sum_mul, (mem_simplex_iff.1 hπ).2, one_mul]
+    -- the weighted sum is a dot product with `π`, by definition
+    exact dotProduct_le_of_mem_simplex hπ hg
   have hK : 0 < 2 * g + d := by linarith
   have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
   have hL : 0 < L := Real.log_pos (Nat.one_lt_cast.2 hk)

@@ -11,6 +11,7 @@ public import LMLExplore.EValues.TestSupermartingale.Predictor
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.EValues.NumeraireExistence
+import LMLExplore.Probability.Kernel.Basic
 
 /-!
 # The sequential null of one-step nulls, and products of its e-variables
@@ -74,12 +75,18 @@ and the sequential constraint null is that of the constraint null, with integrab
 * `ProbabilityTheory.exists_hasCondLaw_of_mem_sequentialNull`,
   `ProbabilityTheory.mem_sequentialNull_of_hasCondLaw`: membership through conditional laws in
   the set-integral form.
+* `ProbabilityTheory.ae_mem_of_mem_sequentialNull`: under a member of the sequential null, the
+  observations lie almost surely in every measurable set that carries the one-step nulls.
 * `ProbabilityTheory.mem_sequentialNull_of_indep`: a probability measure under which every
   observation is independent of the past, with a law in the one-step null, belongs to the
   sequential null.
 * `ProbabilityTheory.infinitePi_mem_sequentialNull`: the law of a sequence of independent
   observations with laws in the one-step nulls belongs to the sequential null of the coordinates
   and the filtration `Filtration.piLT` of the strict past.
+* `ProbabilityTheory.finsetSum_smul_mem_sequentialNull`: on a space with measurable singletons,
+  drawing the observation of round `n` from a finitely supported law of the one-step null, and then
+  following a law whose later conditional laws lie in the one-step null, gives a law whose
+  conditional laws lie in it from round `n` on.
 * `ProbabilityTheory.mem_sequentialNull_pi_of_ae_condDistrib_mem`: a law on sequences in a
   standard Borel space whose `condDistrib` of each coordinate given the previous ones lies in the
   one-step null belongs to the sequential null of the coordinates.
@@ -102,6 +109,12 @@ and the sequential constraint null is that of the constraint null, with integrab
   one-step null whose e-variables include `𝓔`.
 * `ProbabilityTheory.isTestSupermartingale_prod_condEVarNull`: products of bets of `𝓔` are test
   supermartingales for the null of conditional bets `𝓔`.
+
+## Implementation notes
+
+`ProbabilityTheory.finsetSum_smul_mem_sequentialNull` is adapted from
+`Clerico2025Optimality/ForLMLExplore/EValues/EProcess/TreeLaw.lean` in
+`RemyDegenne/Clerico2025Optimality` at commit `f7d0286826ba7fa71e003c4fc23028230e5e2140`.
 
 ## References
 
@@ -159,6 +172,15 @@ theorem exists_hasCondLaw_of_mem_sequentialNull (hP : P ∈ sequentialNull S₁ 
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondDistrib_of_mem_sequentialNull hP k
   exact ⟨κ, hκ.hasCondLaw, hκS⟩
 
+/-- Under a member of the sequential null, the observation of round `k` lies almost surely in every
+measurable set that carries all the members of the one-step null `S₁ k ω`, for almost every `ω`. -/
+theorem ae_mem_of_mem_sequentialNull (hP : P ∈ sequentialNull S₁ X ℱ) {k : ℕ} {A : Set 𝓧}
+    (hA : MeasurableSet A) (h : ∀ᵐ ω ∂P, ∀ Q ∈ S₁ k ω, ∀ᵐ x ∂Q, x ∈ A) :
+    ∀ᵐ ω ∂P, X k ω ∈ A := by
+  obtain ⟨κ, hκ, hκS⟩ := exists_hasCondDistrib_of_mem_sequentialNull hP k
+  refine hκ.ae_mem hA ?_
+  filter_upwards [h, hκS] with ω hω hωS using hω _ hωS
+
 /-- **Membership from conditional laws.** A probability measure under which every observation has
 an s-finite conditional law given the past, that lies in the one-step null almost surely, belongs
 to the sequential null. -/
@@ -213,6 +235,58 @@ theorem infinitePi_mem_sequentialNull {S₁ : ℕ → (ℕ → 𝓧) → Set (Me
   mem_sequentialNull_of_indep (fun k ↦ (measurable_pi_apply k).aemeasurable)
     (by rw [Filtration.piLT_eq_naturalLT]; exact Filtration.indep_naturalLT_infinitePi μ) fun k ↦
       (hμ k).mono fun _ h ↦ (Measure.infinitePi_map_eval μ k).symm ▸ h
+
+/-- **Finite mixtures of continuations.** Let `P = ∑ y ∈ s, p y • δ y` be a law in a set `H` of
+measures on a space `𝓧` with measurable singletons and let, for every `y ∈ s`, `Q y` be the law of a
+sequence that agrees almost surely with `ω` before round `n` and with `y` at round `n`, and whose
+conditional laws given the strict past lie in `H` from round `n + 1` on. If the mixture
+`∑ y ∈ s, p y • Q y` is a probability measure, then its conditional laws given the strict past lie
+in `H` from round `n` on. -/
+theorem finsetSum_smul_mem_sequentialNull [MeasurableSingletonClass 𝓧] {H : Set (Measure 𝓧)}
+    {n : ℕ} {ω : ℕ → 𝓧} {s : Finset 𝓧} {p : 𝓧 → ℝ≥0∞} {Q : 𝓧 → Measure (ℕ → 𝓧)}
+    (hp : ∑ y ∈ s, p y • Measure.dirac y ∈ H) [IsProbabilityMeasure (∑ y ∈ s, p y • Q y)]
+    (hQ : ∀ y ∈ s, Q y ∈ sequentialNull (fun i _ ↦ {μ | n + 1 ≤ i → μ ∈ H}) (fun i ω ↦ ω i)
+      Filtration.piLT)
+    (hQω : ∀ y ∈ s, ∀ᵐ ω' ∂Q y, ∀ i < n + 1, ω' i = Function.update ω n y i) :
+    ∑ y ∈ s, p y • Q y ∈
+      sequentialNull (fun i _ ↦ {μ | n ≤ i → μ ∈ H}) (fun i ω ↦ ω i) Filtration.piLT := by
+  have hprob : ∀ y ∈ s, IsProbabilityMeasure (Q y) := fun y hy ↦
+    isProbabilityMeasure_of_mem_sequentialNull (hQ y hy)
+  have hQn : ∀ y ∈ s, ∀ᵐ ω' ∂Q y, ω' n = y := fun y hy ↦
+    (hQω y hy).mono fun ω' h ↦ by rw [h n n.lt_succ_self, Function.update_self]
+  refine mem_sequentialNull_iff.2 ⟨inferInstance, fun i ↦ ?_⟩
+  have hm := (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).le i
+  have hX (P : Measure (ℕ → 𝓧)) : AEMeasurable (fun ω' : ℕ → 𝓧 ↦ ω' i) P :=
+    (measurable_pi_apply i).aemeasurable
+  rcases le_or_gt i n with hi | hi
+  · -- up to round `n`, the past is almost surely constant, and the observation independent of it
+    refine ⟨_, hasCondDistrib_id_const_of_indep hm (Filtration.indep_piLT_of_ae_forall_lt_eq
+      (ω := ω) (ae_finsetSum_measure_iff.2 fun y hy ↦ Measure.ae_smul_measure ?_ _) _)
+      ⟨hX _, rfl⟩, .of_forall fun _ hni ↦ ?_⟩
+    · filter_upwards [hQω y hy] with ω' h j hj
+      rw [h j (by omega), Function.update_of_ne (by omega)]
+    · obtain rfl := le_antisymm hi hni
+      have hmap : (∑ y ∈ s, p y • Q y).map (fun ω' ↦ ω' i) = ∑ y ∈ s, p y • Measure.dirac y := by
+        rw [Measure.map_finset_sum (hX _)]
+        refine Finset.sum_congr rfl fun y hy ↦ ?_
+        have := hprob y hy
+        rw [Measure.map_smul _ (hX _), Measure.map_congr (g := fun _ ↦ y) (hQn y hy),
+          Measure.map_const, measure_univ, one_smul]
+      simpa only [Kernel.const_apply, hmap] using hp
+  · -- after round `n`, the conditional law is that of `Q y` on the paths through `y`
+    choose! η hη hηH using fun y hy ↦ exists_hasCondDistrib_of_mem_sequentialNull (hQ y hy) i
+    obtain ⟨κ, _, hκ⟩ := Kernel.exists_isSFiniteKernel_forall_apply_eq
+      (Filtration.measurable_piLT_apply (X := fun _ : ℕ ↦ 𝓧) hi) (s := s) (η := η) fun y hy ↦
+        have := hprob y hy
+        (hη y hy).isSFiniteKernel
+    replace hκ : ∀ y ∈ s, κ =ᵐ[Q y] η y := fun y hy ↦ (hQn y hy).mono fun ω' hω' ↦ by
+      rw [hκ ω' (by rwa [hω']), hω']
+    refine ⟨κ, (hasCondDistrib_id_iff_hasCondLaw hm (hX _)).2 (.finsetSum_smul (fun y hy ↦ ?_)
+      hκ p), ae_finsetSum_measure_iff.2 fun y hy ↦ Measure.ae_smul_measure ?_ _⟩
+    · have := hprob y hy
+      exact (hη y hy).hasCondLaw
+    · filter_upwards [hκ y hy, hηH y hy] with ω' h h' _
+      exact h ▸ h' (by omega)
 
 /-- **The sequential null of the coordinates, from Mathlib's conditional distributions.** On
 sequences in a standard Borel space, with the coordinates and the filtration `Filtration.piLT` of
