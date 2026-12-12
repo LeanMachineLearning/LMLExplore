@@ -11,14 +11,17 @@ public import Mathlib.Topology.ExtendFrom
 public import Mathlib.Topology.Instances.EReal.Lemmas
 import LMLExplore.Analysis.Convex.Deriv
 import LMLExplore.Analysis.Convex.Quasiconvex
+import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.MeasureTheory.Measure.Weighted
+import LMLExplore.MeasureTheory.OuterMeasure.Basic
 import LMLExplore.Order.CompleteLatticeIntervals
 import LMLExplore.Topology.Compactness.Compact
 import LMLExplore.Topology.Order.OrderClosed
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic
 import Mathlib.MeasureTheory.Integral.Prod
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # The complete class of one-sided sub-ψ nulls
@@ -118,6 +121,24 @@ theorem subPsiExp_def (l : EReal) (x : ℝ) :
         l :=
   (rfl)
 
+/-- At a point `x ≤ 0`, the exponents `t x - ψ t` are nonpositive, for `Λ ⊆ [0, ∞)` and `ψ ≥ 0` on
+`Λ`. -/
+private lemma mul_sub_nonpos (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {t x : ℝ} (ht : t ∈ Λ)
+    (hx : x ≤ 0) : t * x - ψ t ≤ 0 := by
+  linarith [mul_nonpos_of_nonneg_of_nonpos (mem_Ici.1 (hΛ0 ht)) hx, hψnn t ht]
+
+/-- The least parameter, in `EReal`, is `0`. -/
+private lemma isLeast_image_coe (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) :
+    IsLeast ((↑) '' Λ : Set EReal) 0 := by
+  simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩
+
+/-- A parameter of the closure of `Λ` in `EReal` that is not in `Λ` is the supremum of `Λ`. -/
+private lemma eq_sSup_of_mem_closure_image_coe (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 ∈ Λ)
+    (hΛ0 : Λ ⊆ Ici 0) {l : EReal} (hl : l ∈ closure ((↑) '' Λ)) (hlΛ : l ∉ ((↑) '' Λ : Set EReal)) :
+    l = sSup ((↑) '' Λ) :=
+  (EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
+    (isLeast_image_coe h0 hΛ0) hl hlΛ
+
 /-- At a parameter of `Λ`, the exponentials at the parameters of `Λ` tend to the exponential at that
 parameter. -/
 private lemma tendsto_ofReal_exp_coe (hψc : ContinuousOn ψ Λ) (x : ℝ) {t : ℝ} (ht : t ∈ Λ) :
@@ -182,8 +203,7 @@ private lemma exists_tendsto_ofReal_exp (hψ : ConvexOn ℝ Λ ψ) (hψc : Conti
   by_cases hlΛ : l ∈ ((↑) '' Λ : Set EReal)
   · obtain ⟨t, ht, rfl⟩ := hlΛ
     exact ⟨_, tendsto_ofReal_exp_coe hψc x ht⟩
-  · obtain rfl := (EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
-      (by simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩) hl hlΛ
+  · obtain rfl := eq_sSup_of_mem_closure_image_coe hψ h0 hΛ0 hl hlΛ
     exact exists_tendsto_ofReal_exp_sSup hψ h0 hΛ0 hlΛ x
 
 /-- At a parameter `t ∈ Λ`, for `ψ` continuous on `Λ`, `subPsiExp ψ Λ t x` is the exponential
@@ -330,11 +350,8 @@ private lemma lintegral_subPsiExp_eq_lintegral_comap {π : Measure EReal}
     ∫⁻ l, subPsiExp ψ Λ l x ∂π =
       ∫⁻ l : closure ((↑) '' Λ : Set EReal), subPsiExp ψ Λ l x ∂(π.comap (↑)) := by
   have hC : MeasurableSet (closure ((↑) '' Λ : Set EReal)) := isClosed_closure.measurableSet
-  have hπ : (π.comap ((↑) : closure ((↑) '' Λ : Set EReal) → EReal)).map (↑) = π := by
-    rw [map_comap_subtypeVal hC, Measure.restrict_eq_self_of_ae_mem
-      (measure_eq_zero_iff_ae_notMem.1 hπΛ |>.mono fun _ h ↦ not_not.1 h)]
-  conv_lhs => rw [← hπ]
-  exact (MeasurableEmbedding.subtypeVal hC).lintegral_map _
+  rw [lintegral_subtype_comap hC fun l ↦ subPsiExp ψ Λ l x, Measure.restrict_eq_self_of_ae_mem
+    (measure_eq_zero_iff_ae_notMem.1 hπΛ |>.mono fun _ h ↦ not_not.1 h)]
 
 /-- **Mixtures of the exponentials are e-variables**, one direction of [LRR26, Theorem 4.3 (ii)].
 For a convex `ψ`, continuous on a convex set `Λ ⊆ [0, ∞)` containing `0`, and a measure `π` of
@@ -388,41 +405,12 @@ private lemma measure_Ici_eq_zero (hΛ0 : Λ ⊆ Ici 0) {μ : Measure ℝ}
         exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (by linarith))
 
 /-- **Sub-ψ laws are carried by the domain of the convex conjugate of `ψ`** [LRR26, Lemma 4.1].
-For `Λ ⊆ [0, ∞)` and `ψ ≥ 0` on `Λ`, a measure under which every exponential `exp (t x - ψ t)`,
-`t ∈ Λ`, has mean at most `1` gives no mass to the points `x` at which `t ↦ t x - ψ t` is not
-bounded above on `Λ`. -/
-theorem measure_setOf_not_bddAbove_eq_zero (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t)
-    {μ : Measure ℝ} (hμ : μ ∈ polarNull (subPsiBets ψ Λ)) :
-    μ {x | ¬ BddAbove ((fun t ↦ t * x - ψ t) '' Λ)} = 0 := by
-  set N := {x : ℝ | ¬ BddAbove ((fun t ↦ t * x - ψ t) '' Λ)}
-  have hIci : ∀ y ∈ N, μ (Ici y) = 0 := fun y hy ↦ measure_Ici_eq_zero hΛ0 hμ hy
-  -- `N` is an upper set of positive numbers
-  have hup : ∀ x ∈ N, ∀ y, x ≤ y → y ∈ N := fun x hx y hxy ⟨M, hM⟩ ↦ hx ⟨M, by
-    rintro _ ⟨t, ht, rfl⟩
-    exact le_trans (by nlinarith [mem_Ici.1 (hΛ0 ht)]) (hM ⟨t, ht, rfl⟩)⟩
-  have hpos : ∀ x ∈ N, 0 < x := fun x hx ↦ not_le.1 fun hx0 ↦ hx ⟨0, by
-    rintro _ ⟨t, ht, rfl⟩
-    nlinarith [mem_Ici.1 (hΛ0 ht), hψnn t ht]⟩
-  rcases N.eq_empty_or_nonempty with hN | hN
-  · rw [hN, measure_empty]
-  -- `N` is covered by its infimum and the half-lines `[c + 1 / (n + 1), ∞)`
-  set c := sInf N
-  have hbdd : BddBelow N := ⟨0, fun x hx ↦ (hpos x hx).le⟩
-  have hcover : N ⊆ (N ∩ {c}) ∪ ⋃ n : ℕ, Ici (c + 1 / (n + 1)) := by
-    intro y hy
-    rcases (csInf_le hbdd hy).lt_or_eq with hcy | hcy
-    · obtain ⟨n, hn⟩ := exists_nat_one_div_lt (sub_pos.2 hcy)
-      exact Or.inr (mem_iUnion.2 ⟨n, by rw [mem_Ici]; linarith⟩)
-    · exact Or.inl ⟨hy, hcy.symm⟩
-  refine measure_mono_null hcover (measure_union_null ?_ (measure_iUnion_null fun n ↦ ?_))
-  · by_cases hc : c ∈ N
-    · exact measure_mono_null (fun y hy ↦ by rw [mem_Ici, hy.2]) (hIci c hc)
-    · refine measure_mono_null (fun y hy ↦ hc ?_) measure_empty
-      rw [← mem_singleton_iff.1 hy.2]
-      exact hy.1
-  · have hn : c < c + 1 / (n + 1) := by have := Nat.one_div_pos_of_nat (α := ℝ) (n := n); linarith
-    obtain ⟨z, hz, hzc⟩ := exists_lt_of_csInf_lt hN hn
-    exact hIci _ (hup z hz _ hzc.le)
+For `Λ ⊆ [0, ∞)`, a measure under which every exponential `exp (t x - ψ t)`, `t ∈ Λ`, has mean at
+most `1` gives no mass to the points `x` at which `t ↦ t x - ψ t` is not bounded above on `Λ`. -/
+theorem measure_setOf_not_bddAbove_eq_zero (hΛ0 : Λ ⊆ Ici 0) {μ : Measure ℝ}
+    (hμ : μ ∈ polarNull (subPsiBets ψ Λ)) :
+    μ {x | ¬ BddAbove ((fun t ↦ t * x - ψ t) '' Λ)} = 0 :=
+  measure_null_of_forall_measure_Ici_eq_zero fun _ hy ↦ measure_Ici_eq_zero hΛ0 hμ hy
 
 /-! ### The finitary setting -/
 
@@ -435,7 +423,7 @@ private lemma mem_sampleSpace_of_nonpos (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈
     (hx : x ≤ 0) : x ∈ sampleSpace ψ Λ :=
   ⟨0, by
     rintro _ ⟨t, ht, rfl⟩
-    nlinarith [mem_Ici.1 (hΛ0 ht), hψnn t ht]⟩
+    exact mul_sub_nonpos hΛ0 hψnn ht hx⟩
 
 private lemma exists_le_of_mem_sampleSpace {x : ℝ} (hx : x ∈ sampleSpace ψ Λ) :
     ∃ M, ∀ t ∈ Λ, t * x - ψ t ≤ M := by
@@ -471,8 +459,8 @@ private lemma exists_mem_null_of_mem_finSuppConstraintLaws {q : sampleSpace ψ �
   rw [hint, Finsupp.sum]
   calc ∑ x ∈ q.support, ENNReal.ofReal (q x) * ENNReal.ofReal (Real.exp (t * x - ψ t))
       = ENNReal.ofReal (∑ x ∈ q.support, q x * Real.exp (t * x - ψ t)) := by
-        rw [ENNReal.ofReal_sum_of_nonneg fun x _ ↦ mul_nonneg (hq0 x) (Real.exp_pos _).le]
-        exact Finset.sum_congr rfl fun x _ ↦ (ENNReal.ofReal_mul (hq0 x)).symm
+        simpa using (ENNReal.ofReal_sum_mul_add (c := 0) (fun x _ ↦ hq0 x)
+          (fun x _ ↦ (Real.exp_pos _).le) le_rfl).symm
     _ ≤ 1 := ENNReal.ofReal_le_one.2 (by linarith)
 
 /-- A function whose mean is at most `1` under the finitely supported members of the sub-ψ null
@@ -486,45 +474,36 @@ private lemma mem_finitaryBets_generators {f : ℝ → ℝ≥0∞}
   rw [← hint]
   exact hf μ hμ hfin
 
-/-- **A two-point law with exponential means at most `1`.** For `c > 0`, a mass `p` at a point
-`x` with `t x - ψ t ≤ M` on `Λ ⊆ [0, ∞)`, with `p exp M ≤ 1 / 2` and `p exp (c x) ≤ 1 / 2`, and
-the mass `1 - p` at a point `z < 0` with `exp (c z) = 1 / 2` give exponential means at most `1`,
-for a nonnegative `ψ`. -/
-private lemma exp_two_point_le_one (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {c x z M p : ℝ}
-    (hc0 : 0 < c) (hM : ∀ t ∈ Λ, t * x - ψ t ≤ M) (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
-    (hpM : p * Real.exp M ≤ 1 / 2) (hpc : p * Real.exp (c * x) ≤ 1 / 2) (hz0 : z < 0)
-    (hcz : Real.exp (c * z) = 1 / 2) {t : ℝ} (ht : t ∈ Λ) :
+/-- **A two-point law with exponential means at most `1`.** A mass `p` at a point `x` with
+`t x - ψ t ≤ M` on `Λ ⊆ [0, ∞)`, with `p exp M ≤ 1 / 2` and `p exp x ≤ 1 / 2`, and the mass `1 - p`
+at a point `z < 0` with `exp z = 1 / 2` give exponential means at most `1`, for a nonnegative
+`ψ`. -/
+private lemma exp_two_point_le_one (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {x z M p : ℝ}
+    (hM : ∀ t ∈ Λ, t * x - ψ t ≤ M) (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
+    (hpM : p * Real.exp M ≤ 1 / 2) (hpx : p * Real.exp x ≤ 1 / 2) (hz0 : z < 0)
+    (hz : Real.exp z = 1 / 2) {t : ℝ} (ht : t ∈ Λ) :
     p * Real.exp (t * x - ψ t) + (1 - p) * Real.exp (t * z - ψ t) ≤ 1 := by
   have ht0 : 0 ≤ t := hΛ0 ht
   have hψt := hψnn t ht
-  rcases le_total c t with hct | htc
+  rcases le_total 1 t with h1t | ht1
   · have e1 : p * Real.exp (t * x - ψ t) ≤ p * Real.exp M :=
       mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 (hM t ht)) hp0
-    have e2 : (1 - p) * Real.exp (t * z - ψ t) ≤ 1 * Real.exp (c * z) :=
+    have e2 : (1 - p) * Real.exp (t * z - ψ t) ≤ 1 * Real.exp z :=
       mul_le_mul (by linarith) (Real.exp_le_exp.2 (by nlinarith)) (Real.exp_pos _).le zero_le_one
     linarith
-  · -- for `t ≤ c`, the exponentials are convex in `t`
-    set θ := t / c
-    have hθ0 : 0 ≤ θ := div_nonneg ht0 hc0.le
-    have hθ1 : θ ≤ 1 := div_le_one_of_le₀ htc hc0.le
-    have hconv : ∀ b : ℝ, Real.exp (t * b) ≤ θ * Real.exp (c * b) + (1 - θ) := fun b ↦ by
-      have h := convexOn_exp.2 (mem_univ (c * b)) (mem_univ 0) hθ0 (by linarith : 0 ≤ 1 - θ)
-        (by ring)
-      simp only [smul_eq_mul, mul_zero, add_zero, Real.exp_zero, mul_one] at h
-      have hθc : θ * (c * b) = t * b := by rw [← mul_assoc, div_mul_cancel₀ t hc0.ne']
-      rwa [hθc] at h
-    have e1 : p * Real.exp (t * x - ψ t) ≤ p * (θ * Real.exp (c * x) + (1 - θ)) :=
-      mul_le_mul_of_nonneg_left ((Real.exp_le_exp.2 (by linarith)).trans (hconv x)) hp0
-    have e2 : (1 - p) * Real.exp (t * z - ψ t) ≤ (1 - p) * (θ * Real.exp (c * z) + (1 - θ)) :=
-      mul_le_mul_of_nonneg_left ((Real.exp_le_exp.2 (by linarith)).trans (hconv z))
-        (by linarith)
-    rw [hcz] at e2
+  · -- for `t ≤ 1`, the exponentials are convex in `t`
+    have hconv (b : ℝ) : Real.exp (t * b - ψ t) ≤ 1 - t + t * Real.exp b :=
+      (Real.exp_le_exp.2 (by linarith)).trans
+        (LMLExplore.exp_mul_le_one_sub_add_mul_exp ⟨ht0, ht1⟩ b)
+    have e1 := mul_le_mul_of_nonneg_left (hconv x) hp0
+    have e2 := mul_le_mul_of_nonneg_left (hconv z) (sub_nonneg.2 hp1)
+    rw [hz] at e2
     nlinarith
 
 /-- **Every point of the sample space is charged** by a finitely supported law of the constraints,
 as in the proof of [LRR26, Lemma 4.6]. -/
 private lemma exists_mem_finSuppConstraintLaws_pos (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t)
-    {c : ℝ} (hc0 : 0 < c) (x : sampleSpace ψ Λ) :
+    (x : sampleSpace ψ Λ) :
     ∃ q ∈ finSuppConstraintLaws (generators ψ Λ), 0 < q x := by
   classical
   -- the point mass at `x ≤ 0`, and at `x > 0` a small mass at `x` with the rest far to the left
@@ -533,36 +512,26 @@ private lemma exists_mem_finSuppConstraintLaws_pos (hΛ0 : Λ ⊆ Ici 0) (hψnn 
       (A := {x}) (w := fun _ ↦ 1) (fun _ _ ↦ zero_le_one) (by simp) (by
         rintro _ ⟨t, rfl⟩
         simp only [Finset.sum_singleton, one_mul, sub_nonpos, Real.exp_le_one_iff]
-        nlinarith [mem_Ici.1 (hΛ0 t.property), hψnn t t.property])
+        linarith [mul_sub_nonpos hΛ0 hψnn t.property hx])
     exact ⟨q, hq, by rw [hqx x (Finset.mem_singleton_self x)]; exact one_pos⟩
   push Not at hx
   obtain ⟨M, hM⟩ := exists_le_of_mem_sampleSpace x.property
-  -- a mass `p` at `x` and `1 - p` at a point `z < 0` with `exp (c z) = 1 / 2`
-  set m := min (Real.exp (-M)) (Real.exp (-(c * x)))
+  -- a mass `p` at `x` and `1 - p` at a point `z < 0` with `exp z = 1 / 2`
+  set m := min (Real.exp (-M)) (Real.exp (-x))
   set p : ℝ := m / 2 with hp
   have hm0 : 0 < m := lt_min (Real.exp_pos _) (Real.exp_pos _)
   have hp0 : 0 < p := by positivity
   have hp1 : p ≤ 1 / 2 := by
-    have : m ≤ 1 := (min_le_right _ _).trans (Real.exp_le_one_iff.2 (by nlinarith))
+    have : m ≤ 1 := (min_le_right _ _).trans (Real.exp_le_one_iff.2 (by linarith))
     linarith
-  have hpM : p * Real.exp M ≤ 1 / 2 := by
-    have : m * Real.exp M ≤ 1 := by
-      calc m * Real.exp M ≤ Real.exp (-M) * Real.exp M :=
-            mul_le_mul_of_nonneg_right (min_le_left _ _) (Real.exp_pos _).le
-        _ = 1 := by rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
-    rw [hp]
+  have hpexp {a : ℝ} (ha : m ≤ Real.exp (-a)) : p * Real.exp a ≤ 1 / 2 := by
+    have := mul_le_mul_of_nonneg_right ha (Real.exp_pos a).le
+    rw [← Real.exp_add, neg_add_cancel, Real.exp_zero] at this
+    rw [hp, div_mul_eq_mul_div]
     linarith
-  have hpc : p * Real.exp (c * x) ≤ 1 / 2 := by
-    have : m * Real.exp (c * x) ≤ 1 := by
-      calc m * Real.exp (c * x) ≤ Real.exp (-(c * x)) * Real.exp (c * x) :=
-            mul_le_mul_of_nonneg_right (min_le_right _ _) (Real.exp_pos _).le
-        _ = 1 := by rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
-    rw [hp]
-    linarith
-  set z : ℝ := -(Real.log 2 / c) with hz
-  have hz0 : z < 0 := neg_neg_of_pos (div_pos (Real.log_pos one_lt_two) hc0)
-  have hcz : Real.exp (c * z) = 1 / 2 := by
-    simp [hz, mul_div_cancel₀ _ hc0.ne', Real.exp_neg, Real.exp_log two_pos]
+  set z : ℝ := -Real.log 2 with hz
+  have hz0 : z < 0 := neg_neg_of_pos (Real.log_pos one_lt_two)
+  have hexpz : Real.exp z = 1 / 2 := by simp [hz, Real.exp_neg, Real.exp_log two_pos]
   set z' : sampleSpace ψ Λ := ⟨z, mem_sampleSpace_of_nonpos hΛ0 hψnn hz0.le⟩
   have hxz : x ≠ z' := fun h ↦ by
     have : (x : ℝ) = z := congrArg Subtype.val h
@@ -573,7 +542,8 @@ private lemma exists_mem_finSuppConstraintLaws_pos (hΛ0 : Λ ⊆ Ici 0) (hψnn 
       rintro _ ⟨⟨t, ht⟩, rfl⟩
       rw [Finset.sum_pair hxz]
       simp only [↓reduceIte, hxz.symm]
-      linarith [exp_two_point_le_one hΛ0 hψnn hc0 hM hp0.le (by linarith) hpM hpc hz0 hcz ht])
+      linarith [exp_two_point_le_one hΛ0 hψnn hM hp0.le (by linarith) (hpexp (min_le_left _ _))
+        (hpexp (min_le_right _ _)) hz0 hexpz ht])
   exact ⟨q, hq, by rw [hqx x (by simp)]; simpa using hp0⟩
 
 /-- **Every point of the domain of the convex conjugate is charged** by a finitely supported
@@ -585,7 +555,7 @@ theorem exists_mem_polarNull_subPsiBets_measure_singleton_pos (hΛ0 : Λ ⊆ Ici
     (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {x : ℝ} (hx : BddAbove ((fun t ↦ t * x - ψ t) '' Λ)) :
     ∃ μ ∈ polarNull (subPsiBets ψ Λ) ∩ {μ | IsProbabilityMeasure μ},
       (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) ∧ 0 < μ {x} := by
-  obtain ⟨q, hq, hqx⟩ := exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn one_pos ⟨x, hx⟩
+  obtain ⟨q, hq, hqx⟩ := exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn ⟨x, hx⟩
   obtain ⟨μ, hμ, hfin, hint⟩ := exists_mem_null_of_mem_finSuppConstraintLaws hq
   refine ⟨μ, hμ, hfin, ?_⟩
   rw [← lintegral_indicator_one (measurableSet_singleton x), hint]
@@ -641,8 +611,7 @@ private lemma exists_pos_le_of_mem_closure (hψ : ConvexOn ℝ Λ ψ) (h0 : 0 �
   by_cases hlΛ : l ∈ ((↑) '' Λ : Set EReal)
   · obtain ⟨b, hb, rfl⟩ := hlΛ
     exact ⟨b, hb, lt_of_le_of_ne (hΛ0 hb) (fun h ↦ hl0 (by rw [← h, EReal.coe_zero])), le_rfl⟩
-  · rw [(EReal.ordConnected_image_coe hψ.1.ordConnected).eq_sSup_of_mem_closure
-      (by simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩) hl hlΛ]
+  · rw [eq_sSup_of_mem_closure_image_coe hψ h0 hΛ0 hl hlΛ]
     exact ⟨c, hc, hc0, le_sSup ⟨c, hc, rfl⟩⟩
 
 /-- At a nonzero parameter of the closure, `exp (-l - ψ l) < 1`. -/
@@ -676,8 +645,8 @@ private lemma subPsiExp_ne_top (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn �
 private lemma toReal_subPsiExp_le_one (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ)
     (h0 : 0 ∈ Λ) (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {x : ℝ} (hx : x ≤ 0) {l : EReal}
     (hl : l ∈ closure ((↑) '' Λ)) : (subPsiExp ψ Λ l x).toReal ≤ 1 := by
-  have := subPsiExp_le_ofReal_exp hψ hψc h0 hΛ0 (x := x) (M := 0) (fun t ht ↦ by
-    nlinarith [mem_Ici.1 (hΛ0 ht), hψnn t ht]) hl
+  have := subPsiExp_le_ofReal_exp hψ hψc h0 hΛ0 (x := x) (M := 0)
+    (fun t ht ↦ mul_sub_nonpos hΛ0 hψnn ht hx) hl
   rw [Real.exp_zero, ENNReal.ofReal_one] at this
   exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using this)
 
@@ -696,10 +665,8 @@ private lemma continuousOn_normExp (hψ : ConvexOn ℝ Λ ψ) (hψc : Continuous
     have hle : 𝓝[closure ((↑) '' Λ) \ {0}] (0 : EReal) ≤ map (↑) (𝓝[>] (0 : ℝ)) := by
       rw [EReal.isEmbedding_coe.map_nhdsWithin_eq, EReal.image_coe_Ioi, EReal.coe_zero,
         nhdsWithin_Ioo_eq_nhdsGT EReal.zero_lt_top]
-      have hS0 : IsLeast ((↑) '' Λ : Set EReal) 0 := by
-        simpa using EReal.coe_strictMono.monotone.map_isLeast ⟨h0, hΛ0⟩
-      exact nhdsWithin_mono _ fun l hl ↦ (closure_minimal (fun _ hx ↦ mem_Ici.2 (hS0.2 hx))
-        isClosed_Ici hl.1).lt_of_ne' hl.2
+      exact nhdsWithin_mono _ fun l hl ↦ (closure_minimal
+        (fun _ hx ↦ mem_Ici.2 ((isLeast_image_coe h0 hΛ0).2 hx)) isClosed_Ici hl.1).lt_of_ne' hl.2
     refine Tendsto.mono_left ?_ hle
     rw [tendsto_map'_iff]
     simp only [Function.comp_def, normExp_zero]
@@ -812,10 +779,9 @@ private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (h
   set L : closure ((↑) '' Λ : Set EReal) → ℝ≥0∞ := fun l ↦ if (l : EReal) = 0 then ⊤
     else ENNReal.ofReal (1 / (1 - (subPsiExp ψ Λ l (-1)).toReal))
   have hv (n : ℕ) : ∫⁻ l, v n l ∂ν ≤ 1 := by
-    have hint := integrableOn_univ.1
-      ((hcont n).continuousOn.integrableOn_compact (μ := ν) isCompact_univ)
     have h := ofReal_integral_eq_lintegral_ofReal
-      (f := fun l : closure ((↑) '' Λ : Set EReal) ↦ -normExp ψ Λ d l (-n)) hint.neg
+      (f := fun l : closure ((↑) '' Λ : Set EReal) ↦ -normExp ψ Λ d l (-n))
+      ((hcont n).integrable_of_compactSpace (μ := ν)).neg
       (ae_of_all _ fun l ↦ neg_nonneg.2 (hneg n l))
     rw [← h, integral_neg, ← ENNReal.ofReal_one]
     exact ENNReal.ofReal_le_ofReal (by linarith [hν n])
@@ -831,16 +797,11 @@ private lemma measure_eq_zero_and_lintegral_le_one (hψ : ConvexOn ℝ Λ ψ) (h
   have hS : MeasurableSet {l : closure ((↑) '' Λ : Set EReal) | (l : EReal) = 0} :=
     (isClosed_singleton.preimage continuous_subtypeVal).measurableSet
   refine ⟨?_, (lintegral_mono fun l ↦ ?_).trans hL⟩
-  · by_contra hpos
-    have hset : ∫⁻ l in {l : closure ((↑) '' Λ : Set EReal) | (l : EReal) = 0}, L l ∂ν = ⊤ := by
-      rw [setLIntegral_congr_fun (g := fun _ ↦ ⊤) hS (fun l hl ↦ by
-        rw [mem_ofPred_eq] at hl
-        simp [L, hl]),
-        setLIntegral_const, ENNReal.top_mul hpos]
-    have := (setLIntegral_le_lintegral {l : closure ((↑) '' Λ : Set EReal) | (l : EReal) = 0}
-      L).trans hL
-    rw [hset] at this
-    exact absurd this (by simp)
+  · have hLm : Measurable L :=
+      .ite hS measurable_const (measurable_weight hψ hψc h0 hΛ0).ennreal_ofReal
+    exact measure_mono_null (fun l hl ↦ ite_eq_left hl)
+      (measure_eq_top_of_lintegral_ne_top hLm.aemeasurable
+        (ne_top_of_le_ne_top ENNReal.one_ne_top hL))
   · simp only [L]
     split_ifs <;> simp
 
@@ -867,8 +828,7 @@ private lemma ofReal_one_add_integral_normExp_le (hψ : ConvexOn ℝ Λ ψ) (hψ
     rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ hW0)]
     exact hνw.trans_lt ENNReal.one_lt_top
   have hSint : Integrable (fun l : closure ((↑) '' Λ : Set EReal) ↦ normExp ψ Λ d l x) ν :=
-    integrableOn_univ.1 ((continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd hx).continuousOn
-      |>.integrableOn_compact isCompact_univ)
+    (continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd hx).integrable_of_compactSpace
   -- off `0`, the normalized generator is `(exp (l x - ψ l) - 1) / w l`
   have hae : ∀ᵐ (l : closure ((↑) '' Λ : Set EReal)) ∂ν,
       normExp ψ Λ d l x = (subPsiExp ψ Λ l x).toReal * W l - W l := by
@@ -936,7 +896,7 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
   obtain ⟨ν, hνfin, -, hνlow, hνf⟩ := exists_le_one_add_integral_of_mem_finitaryBets
     (G := generators ψ Λ) (T := closure ((↑) '' Λ : Set EReal))
     (s := fun l x ↦ normExp ψ Λ d l x)
-    (fun x ↦ exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn one_pos x)
+    (exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn)
     (fun x ↦ continuous_normExp hψ hψc h0 hΛ0 hψnn hc hc0 hd0 hψ0 hd x.property)
     (exists_smul_normExp hψ hψc h0 hΛ0 hψ0 hψnn hc hc0 d)
     (p := Finsupp.single ⟨-1, hm1⟩ 1)
@@ -1002,7 +962,7 @@ theorem isEVar_iff_exists_le_lintegral_subPsiExp (hψ : ConvexOn ℝ Λ ψ) (hψ
   -- the members of the null are carried by the points at which the domination holds
   have hae : ∀ᵐ x ∂μ, f x ≤ ∫⁻ l, subPsiExp ψ Λ l x ∂π := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.1
-      (measure_setOf_not_bddAbove_eq_zero hΛ0 hψnn hμ.1)] with x hx
+      (measure_setOf_not_bddAbove_eq_zero hΛ0 hμ.1)] with x hx
     exact hfπ x (not_not.1 hx)
   exact (lintegral_mono_ae hae).trans (hmix.lintegral_le_one hμ)
 

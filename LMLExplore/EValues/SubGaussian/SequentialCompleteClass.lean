@@ -5,7 +5,6 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.ConstraintNull.Basic
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.SubGaussian.Null
 public import LMLExplore.EValues.SubPsi

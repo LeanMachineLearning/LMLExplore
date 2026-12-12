@@ -13,8 +13,8 @@ import Mathlib.Analysis.Convex.Basic
 
 A quasiconcave function on a convex set of a linearly ordered field, such as a concave function on
 an interval of the real line, is *unimodal*: it is monotone on the whole set, or antitone on the
-part of the set after one of its points. In particular it is monotone near each end of the set, so
-that it has one-sided limits there in a complete linear order.
+part of the set after one of its points. In particular it is monotone or antitone near the right
+end of the set.
 
 ## Main statements
 
