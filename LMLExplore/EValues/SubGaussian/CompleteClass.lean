@@ -11,6 +11,7 @@ public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.EValues.SubGaussian.Null
 public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
+import LMLExplore.Analysis.Convex.Cone.Dual
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.ConstraintNull.Finitary
 import LMLExplore.EValues.EVariable
@@ -594,7 +595,7 @@ private lemma isCompact_compensatedExpCone_box :
     IsCompact {κ ∈ (compensatedExpCone : Set (ℝ → ℝ)) |
       ∀ x ∈ ({0, 1, -1} : Finset ℝ), -1 ≤ κ x} := by
   set M := 1 + 2 * 1 * (‖compensatedExpBCF 1‖ + ‖compensatedExpBCF (-1)‖)
-  refine isCompact_setOf_neg_one_le (S := Icc (-M) M ×ˢ {ν | ν.mass ≤ 2})
+  refine PointedCone.isCompact_setOf_neg_one_le (S := Icc (-M) M ×ˢ {ν | ν.mass ≤ 2})
     (fun _ ↦ mem_compensatedExpCone_iff) continuous_compensatedExpFun
     (isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal 2))
     fun θ hθ ↦ ?_
