@@ -9,8 +9,8 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 public import Mathlib.Topology.MetricSpace.Polish
 public import Mathlib.Topology.Semicontinuity.Basic
 import LMLExplore.Topology.Compactness.SigmaCompact
-import LMLExplore.Topology.Maps.Proper.Basic
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
+import Mathlib.Topology.UniformSpace.Compact
 import TauCeti.MeasureTheory.MeasurableSpace.Selection
 
 /-!
@@ -74,12 +74,10 @@ variable {Z W : Type*} [TopologicalSpace Z] [MeasurableSpace Z] [OpensMeasurable
 theorem IsClosed.measurableSet_setOf_exists_mem (hF : IsClosed F) {s : Set W}
     (hs : IsSigmaCompact s) : MeasurableSet {z | ∃ w ∈ s, (z, w) ∈ F} := by
   obtain ⟨K, hK, rfl⟩ := hs
-  have h : {z | ∃ w ∈ ⋃ n, K n, (z, w) ∈ F} = ⋃ n, {z | ∃ w ∈ K n, (z, w) ∈ F} := by
-    ext z
-    simp only [mem_iUnion, mem_ofPred_eq]
-    grind
-  rw [h]
-  exact .iUnion fun n ↦ (hF.isClosed_setOf_exists_mem (hK n)).measurableSet
+  -- The set is by definition the preimage of `⋃ n, K n` by the relation `F`.
+  change MeasurableSet (SetRel.preimage F (⋃ n, K n))
+  rw [SetRel.preimage_iUnion]
+  exact .iUnion fun n ↦ (hF.relPreimage_of_isCompact (hK n)).measurableSet
 
 variable [PolishSpace W] [SigmaCompactSpace W] [MeasurableSpace W] [BorelSpace W]
 

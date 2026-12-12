@@ -8,7 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Topology.Algebra.Order.Group
-import LMLExplore.Topology.Maps.Proper.Basic
+import Mathlib.Topology.UniformSpace.Compact
 
 /-!
 # Closedness of the set of vectors dominated by a continuous family
@@ -48,7 +48,7 @@ theorem isClosed_setOf_exists_le {ι T : Type*} [Finite ι] [TopologicalSpace T]
   obtain ⟨K, hKc, hKmem⟩ := hK (‖w‖ + 1)
   -- the vectors dominated through a parameter of `K` form a closed set
   have hKcl : IsClosed {v : ι → ℝ | ∃ t ∈ K, v ≤ Φ t} :=
-    (isClosed_le continuous_fst (hΦ.comp continuous_snd)).isClosed_setOf_exists_mem hKc
+    (isClosed_le continuous_fst (hΦ.comp continuous_snd)).relPreimage_of_isCompact hKc
   -- near `w`, every dominated vector is dominated through a parameter of `K`
   have hsub : Metric.ball w 1 ∩ {v | ∃ t, v ≤ Φ t} ⊆ {v | ∃ t ∈ K, v ≤ Φ t} := by
     rintro v ⟨hv, t, ht⟩
