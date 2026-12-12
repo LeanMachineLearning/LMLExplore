@@ -159,8 +159,8 @@ theorem convex_meanNull (hS : Convex ℝ S) : Convex ℝ≥0∞ (meanNull Φ S) 
   exact hS hP.2.2 hQ.2.2 ENNReal.toReal_nonneg ENNReal.toReal_nonneg
     (by rw [← ENNReal.toReal_add ha' hb', hab, ENNReal.toReal_one])
 
-/-- A Dirac mass is in the null of a mean in `S` exactly when `Φ` takes a value in `S` at its
-point. -/
+/-- For a strongly measurable statistic `Φ` with values in a complete space, a Dirac mass is in the
+null of a mean in `S` exactly when `Φ` takes a value in `S` at its point. -/
 theorem dirac_mem_meanNull_iff [CompleteSpace V] (hΦ : StronglyMeasurable Φ) :
     Measure.dirac x ∈ meanNull Φ S ↔ Φ x ∈ S := by
   simp [mem_meanNull_iff, integrable_dirac' hΦ, integral_dirac' Φ x hΦ,
@@ -209,8 +209,8 @@ section EffectiveDomain
 
 variable [NormedSpace ℝ V] {Φ : 𝓧 → V} {S : Set V} {μ : Measure 𝓧} {x : 𝓧}
 
-/-- The points at which `Φ` takes a value in `S` are in the effective domain of the null of a mean
-in `S`. -/
+/-- For a strongly measurable statistic `Φ` with values in a complete space, the points at which `Φ`
+takes a value in `S` are in the effective domain of the null of a mean in `S`. -/
 theorem preimage_subset_effectiveDomain_meanNull [CompleteSpace V] (hΦ : StronglyMeasurable Φ) :
     Φ ⁻¹' S ⊆ effectiveDomain (meanNull Φ S) :=
   fun x hx ↦ mem_effectiveDomain_iff.2 ⟨Measure.dirac x, (dirac_mem_meanNull_iff hΦ).2 hx, by
@@ -416,7 +416,8 @@ theorem measurable_meanSupport : Measurable (meanSupport Φ S) := by
 
 variable [FiniteDimensional ℝ V]
 
-/-- The affine e-variables are jointly measurable in the bet and the observation. -/
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space and a
+convex set `S`, the affine e-variables are jointly measurable in the bet and the observation. -/
 theorem measurable_uncurry_affineEVar (hΦ : Measurable Φ) (hS : Convex ℝ S) :
     Measurable (Function.uncurry (affineEVar Φ S)) := by
   classical
