@@ -12,6 +12,7 @@ public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # The effective null
@@ -297,18 +298,16 @@ theorem exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet (hQ : Q ∉ effecti
     ∃ Y : Ω → ℝ≥0∞, ∃ N : ℕ, 2 ≤ N ∧ IsEVar Y S ∧ (∀ ω, Y ω ≤ N) ∧ 1 < ∫⁻ ω, Y ω ∂Q := by
   obtain ⟨X, hX, hXQ⟩ : ∃ X, IsEVar X S ∧ 1 < ∫⁻ ω, X ω ∂Q := by
     simpa [mem_effectiveSet_iff] using hQ
-  -- `Y` is the truncation `min X N` of an e-variable `X` with expectation larger than `1` under
-  -- `Q`, for `N` large enough. By monotone convergence, the truncations `min X N` have
-  -- expectation larger than `1` under `Q` from some level `N ≥ 2` on.
-  have hXm := hX.measurable
-  have h_tendsto : Tendsto (fun N : ℕ ↦ ∫⁻ ω, min (X ω) N ∂Q) atTop (𝓝 (∫⁻ ω, X ω ∂Q)) := by
-    refine lintegral_tendsto_of_tendsto_of_monotone (fun N ↦ by fun_prop) (.of_forall
-      fun ω N M hNM ↦ min_le_min_left _ (by exact_mod_cast hNM)) (.of_forall fun ω ↦ ?_)
-    simpa using (tendsto_const_nhds (x := X ω)).min ENNReal.tendsto_nat_nhds_top
-  obtain ⟨N, hNQ, hN2⟩ := ((h_tendsto.eventually (lt_mem_nhds hXQ)).and
-    (eventually_ge_atTop 2)).exists
-  exact ⟨fun ω ↦ min (X ω) N, N, hN2, hX.min_const N,
-    fun ω ↦ min_le_right _ _, hNQ⟩
+  -- Some truncation already has expectation above one. Raising its level to at least two
+  -- preserves this strict inequality.
+  have hsup := lintegral_mul_eq_iSup_lintegral_mul_min_natCast (μ := Q) (g := fun _ ↦ 1)
+    aemeasurable_const X
+  simp only [one_mul] at hsup
+  rw [hsup, lt_iSup_iff] at hXQ
+  obtain ⟨N, hN⟩ := hXQ
+  refine ⟨_, max N 2, le_max_right _ _, hX.min_const (max N 2 : ℕ),
+    fun _ ↦ min_le_right _ _, hN.trans_le (lintegral_mono fun ω ↦ ?_)⟩
+  exact min_le_min_left _ (Nat.cast_le.mpr (le_max_left N 2))
 
 /-- The tests of level `α` for the effective null of `S` are the tests of level `α` for `S`: a
 test for `S` keeps its level under every member of the effective null. This is the form for tests
