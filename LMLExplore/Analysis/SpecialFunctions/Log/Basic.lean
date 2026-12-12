@@ -12,6 +12,7 @@ import LMLExplore.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 
 /-!
@@ -57,6 +58,10 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
 * `Real.one_add_mul_log_one_add_sub_sub_mul_log_nonpos`:
   `(1 + t) log (1 + t) - t - t log (1 + t / 2) ≤ 0` for `t ≥ 0`.
+* `Real.sq_div_two_mul_one_add_div_three_le_one_add_mul_log_one_add_sub`: Bennett's function
+  `h u = (1 + u) log (1 + u) - u` is at least `u ^ 2 / (2 (1 + u / 3))` for `u ≥ 0`. It turns
+  Bennett's form `exp (-(v / b ^ 2) h (b ε / v))` of a tail bound into Bernstein's form
+  `exp (-ε ^ 2 / (2 (v + b ε / 3)))`.
 * `Real.add_one_mul_log_sub_le_one`: `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for
   `y ≥ 0`.
 * `Real.log_div_le_log_one_div_add_log`: `log (x / δ) ≤ log (1 / δ) + log x` for `δ ∈ (0, 1]`.
@@ -746,6 +751,30 @@ theorem one_add_mul_log_one_add_sub_sub_mul_log_nonpos {t : ℝ} (ht : 0 ≤ t) 
       linarith
   have := hanti (Set.mem_Ici.2 le_rfl) (Set.mem_Ici.2 ht) ht
   simpa [hf] using this
+
+/-- **Bernstein's lower bound on Bennett's function**: for `u ≥ 0`,
+`u ^ 2 / (2 (1 + u / 3)) ≤ (1 + u) log (1 + u) - u`. -/
+theorem sq_div_two_mul_one_add_div_three_le_one_add_mul_log_one_add_sub {u : ℝ} (hu : 0 ≤ u) :
+    u ^ 2 / (2 * (1 + u / 3)) ≤ (1 + u) * log (1 + u) - u := by
+  -- Fenchel–Young at `t = 3 u / (3 + u) < 3`: `(1 + u) (1 + t - log (1 + u)) ≤ exp t`, while
+  -- `exp t ≤ 1 + t + t ^ 2 / (2 (1 - t / 3))` (Tau Ceti's `exp_le_one_add_add_sq_div_of_le`)
+  set t := 3 * u / (3 + u) with ht_def
+  have ht3 : t < 3 := by
+    rw [ht_def, div_lt_iff₀ (by positivity)]
+    linarith
+  have h₁ : (1 + u) * (t - log (1 + u) + 1) ≤ exp t :=
+    calc (1 + u) * (t - log (1 + u) + 1) ≤ (1 + u) * exp (t - log (1 + u)) := by
+          gcongr
+          exact add_one_le_exp _
+      _ = exp t := by
+          rw [exp_sub, exp_log (by linarith)]
+          field_simp
+  have h₂ := exp_le_one_add_add_sq_div_of_le le_rfl (by positivity) ht3
+  have h₃ : t ^ 2 / (2 * (1 - t / 3)) = t * u - u ^ 2 / (2 * (1 + u / 3)) := by
+    rw [ht_def]
+    field_simp
+    ring
+  linarith
 
 /-- `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for every `y ≥ 0`. -/
 theorem add_one_mul_log_sub_le_one {y : ℝ} (hy : 0 ≤ y) :
