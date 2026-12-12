@@ -408,7 +408,7 @@ theorem isPRDS_of_monotone {α : Type*} [LinearOrder α] {X : Ω → α} {g : ι
   intro i hi D _ hD s t hst
   have hle (u : ℝ≥0∞) : MeasurableSet {ω | g i (X ω) ≤ u} :=
     measurableSet_le (hm i hi) measurable_const
-  refine measure_inter_mul_le_of_sdiff_subset (fun ω h ↦ h.trans hst) (hle s) (hle t) ?_
+  refine measure_inter_mul_le_of_sdiff_subset (fun ω h ↦ h.trans hst) (hle s) ?_
   -- Above a point of `A ∩ Bs`, the points of `Bt \ Bs` are in the upper set `A`.
   rintro ⟨ω₀, hω₀A, hω₀B⟩ ω ⟨-, hωs⟩
   have hlt : X ω₀ < X ω := lt_of_not_ge fun h ↦ hωs ((hg i h).trans hω₀B)

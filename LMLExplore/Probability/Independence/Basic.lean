@@ -93,7 +93,7 @@ theorem IndepFun.measure_inter_mul_le [IsFiniteMeasure μ] [LinearOrder α] [Top
   rw [h, h, ← lintegral_mul_const' _ _ (measure_ne_top _ _),
     ← lintegral_mul_const' _ _ (measure_ne_top _ _)]
   refine lintegral_mono fun ω ↦
-    measure_inter_mul_le_of_sdiff_subset (fun ω' h ↦ h.trans hst) (hle s) (hle t) ?_
+    measure_inter_mul_le_of_sdiff_subset (fun ω' h ↦ h.trans hst) (hle s) ?_
   rintro ⟨ω₀, hω₀D, hω₀s⟩ ω' ⟨-, hω's⟩
   rw [Set.mem_ofPred_eq] at hω₀s hω's
   exact hD _ (hω₀s.trans (le_of_not_ge hω's)) hω₀D
