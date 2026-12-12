@@ -6,12 +6,16 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.ConstraintNull.Basic
+public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
+public import LMLExplore.Order.Filter.CompleteClass
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.Filtration
+public import LMLExplore.Probability.QuasiSure
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.EValues.ConstraintNull.CompleteClass
+import LMLExplore.EValues.EProcess.Admissible
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 
 /-!
@@ -43,7 +47,9 @@ factors are almost surely nonnegative under every member of the null, which hold
 `∏ k < n, (1 + ∑ i, π k i * g i (X k))` is a test supermartingale for the null, as a case of the
 products of conditional e-variables (`ProbabilityTheory.isTestSupermartingale_prod`)
 [Cle26b; WSR24; RW, §7.6]. For equality constraints, the null of `g i ≤ 0` and `-g i ≤ 0`, the
-weights may have any sign and the wealth is a test martingale.
+weights may have any sign and the wealth is a test martingale. On sequences `ℕ → 𝓧`, if moreover
+every point of `𝓧` is charged by a member of the one-step null, this wealth is a maximal e-process:
+no other e-process is at least it at every time and on every sequence [Cle26b, Corollary 1].
 
 The bets need not be bounded, and the factors need not be integrable: the proof truncates the bets
 on the `ℱ k`-measurable sets where they are bounded and passes to the limit by monotone
@@ -78,6 +84,16 @@ convergence.
   test supermartingale for the sequential constraint null.
 * `ProbabilityTheory.isTestMartingale_prod_ofReal_one_add_sum_mul`: for equality constraints, the
   betting wealth is a test martingale.
+* `ProbabilityTheory.isAdmissible_top_prod_ofReal_one_add_sum_mul`: for equality constraints whose
+  one-step null charges every point, the betting wealth on sequences is a maximal e-process, a case
+  of [Cle26b, Corollary 1].
+
+## Implementation notes
+
+`ProbabilityTheory.isAdmissible_top_prod_ofReal_one_add_sum_mul` is adapted from
+`Clerico2026Sequential/ForLMLExplore/EValues/MeanNull/SequentialCompleteClass.lean` in
+`RemyDegenne/Clerico2026Sequential` at commit `d77bc2019d5c3e131ab38271fa9e7ad156007832`, where it
+is stated for a mean of a vector statistic.
 
 ## References
 
@@ -479,5 +495,37 @@ theorem isTestMartingale_prod_ofReal_one_add_sum_mul (hg : ∀ i, Measurable (g 
   have := fun i ↦ (hc k i).mono (ℱ.mono k.le_succ) le_rfl
   have := fun i ↦ (hg i).comp (hX k)
   fun_prop
+
+/-- **For equality constraints, the betting wealth is a maximal e-process**, the case of
+[Cle26b, Corollary 1] in which every point is charged by the one-step null. Let `g i` be finitely
+many measurable constraints such that every point of `𝓧` is charged by a probability measure under
+which every `g i` is integrable with mean `0`. On the sequences `ω : ℕ → 𝓧` with the filtration
+`Filtration.piLT` of the strict past, let `c k` be weights of any sign, measurable for the past,
+such that every factor `1 + ∑ i, c k i * g i (ω k)` is almost surely nonnegative under every member
+of the null of the conditional means `E[g i (ω k) | piLT k] = 0`. Then the wealth
+`∏ k < n, (1 + ∑ i, c k i * g i (ω k))` is admissible among the e-processes for this null for the
+order at every time and on every sequence, with no exceptional set. -/
+theorem isAdmissible_top_prod_ofReal_one_add_sum_mul (hg : ∀ i, Measurable (g i))
+    (hD : effectiveDomain (constraintNull (range g ∪ range (-g))) = univ)
+    {c : ℕ → (ℕ → 𝓧) → ι → ℝ} (hc : ∀ k i, Measurable[Filtration.piLT k] fun ω ↦ c k ω i)
+    (hpos : ∀ P ∈ sequentialConstraintNull (range g ∪ range (-g)) (fun k (ω : ℕ → 𝓧) ↦ ω k)
+      Filtration.piLT, ∀ k, ∀ᵐ ω ∂P, 0 ≤ 1 + ∑ i, c k ω i * g i (ω k)) :
+    Filter.IsAdmissible ⊤
+      {E | IsEProcess E Filtration.piLT (sequentialConstraintNull (range g ∪ range (-g))
+        (fun k (ω : ℕ → 𝓧) ↦ ω k) Filtration.piLT)}
+      (fun n ω ↦ ∏ k ∈ Finset.range n, ENNReal.ofReal (1 + ∑ i, c k ω i * g i (ω k))) := by
+  have hM := isTestMartingale_prod_ofReal_one_add_sum_mul hg
+    (fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self) hc hpos
+  have hH := fun ν (hν : ν ∈ constraintNull (range g ∪ range (-g))) ↦
+    isProbabilityMeasure_of_mem_constraintNull hν
+  refine hM.isAdmissible_top_of_effectiveDomain_eq_univ hD
+    (forall_mem_indepNull.2 fun ν hν ↦ ?_) fun P hP ↦ ?_
+  · have := fun k ↦ hH _ (hν k)
+    rw [Filtration.piLT_eq_naturalLT]
+    refine infinitePi_mem_sequentialConstraintNull ?_ hν
+    rintro _ (⟨i, rfl⟩ | ⟨i, rfl⟩)
+    exacts [hg i, (hg i).neg]
+  · have := isProbabilityMeasure_of_mem_indepNull hH P hP
+    simp
 
 end ProbabilityTheory
