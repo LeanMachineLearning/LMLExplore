@@ -7,8 +7,11 @@ module
 
 public import LMLExplore.EValues.ConstraintNull.Admissible
 public import LMLExplore.EValues.ConstraintNull.KLInf
+public import LMLExplore.EValues.EProcess.Basic
+public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import Mathlib.Topology.UnitInterval
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
+import LMLExplore.EValues.EProcess.Admissible
 import LMLExplore.EValues.Numeraire
 import LMLExplore.MeasureTheory.Constructions.UnitInterval
 
@@ -38,6 +41,10 @@ laws on `(-∞, 1]`, which this file does not treat. Since every e-variable for 
 most `m` is below a bet at every point, the numeraire of that null under any finite measure is a
 bet [LRR25, §5.2].
 
+On sequences in `[0, 1]`, for `0 < m < 1`, the wealth of a gambler who bets against a conditional
+mean equal to `m`, with the slope of each round chosen from the past, is a maximal e-process: no
+other e-process is at least it at every time and on every sequence [Cle26b, Corollary 1].
+
 ## Main definitions
 
 * `ProbabilityTheory.meanLeNull m`, `ProbabilityTheory.meanGeNull m`,
@@ -55,6 +62,11 @@ bet [LRR25, §5.2].
   a bet.
 * `ProbabilityTheory.isAdmissibleEVar_meanEqNull_iff`: the admissible e-variables for the laws of
   mean `m` are the bets [Cle25, Theorem 1].
+* `ProbabilityTheory.isExactEVar_meanEqNull`: the bets have mean `1` under the laws of
+  mean `m`.
+* `ProbabilityTheory.isAdmissible_top_prod_sequentialNull_meanEqNull`: on sequences in `[0, 1]`, the
+  wealth of bets chosen from the past against a conditional mean equal to `m` is a maximal
+  e-process, a case of [Cle26b, Corollary 1].
 * `ProbabilityTheory.klInf_meanLeNull`, `ProbabilityTheory.klInf_meanGeNull`,
   `ProbabilityTheory.klInf_meanEqNull`: the smallest relative entropies to the three nulls
   [HT15].
@@ -72,6 +84,8 @@ probability measure.
 
 * [Cle25] E. Clerico, *On the optimality of coin-betting for mean estimation*, arXiv:2412.02640v4
   (2025).
+* [Cle26b] E. Clerico, *Sequential testing of conditionally constrained hypotheses*,
+  arXiv:2606.06769v2.
 * [HT15] J. Honda and A. Takemura, *Non-asymptotic analysis of a new bandit algorithm for
   semi-bounded rewards*, J. Mach. Learn. Res. 16 (2015).
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
@@ -368,6 +382,57 @@ theorem isAdmissibleEVar_meanEqNull_iff (hm₀ : 0 < m) (hm₁ : m < 1) :
       simp only [sum_mul_meanEq] at hρ ⊢
       rw [eq_of_forall_mul_sub_le hm₀ hm₁ hρ]
       exact fun _ ↦ le_rfl
+
+/-! ### Betting on the mean of a sequence -/
+
+/-- The bets `1 + l * (x - m)` with `l ∈ [-1 / (1 - m), 1 / m]` are exact e-variables for the laws
+on `[0, 1]` with mean `m`: their mean is `1` under each of these laws. -/
+theorem isExactEVar_meanEqNull {l : ℝ} (hl : l ∈ Icc (-(1 - m)⁻¹) m⁻¹) :
+    IsExactEVar (fun x : I ↦ ENNReal.ofReal (1 + l * ((x : ℝ) - m))) (meanEqNull m) := by
+  refine .of_lintegral_eq_one (by fun_prop) fun μ hμ ↦ ?_
+  obtain ⟨_, hμm⟩ := mem_meanEqNull_iff.1 hμ
+  have hx := unitInterval.integrable_subtypeVal μ
+  have hm₀ : 0 ≤ m := hμm ▸ integral_nonneg fun x ↦ unitInterval.nonneg x
+  have hm₁ : 0 ≤ 1 - m := by
+    rw [sub_nonneg, ← hμm]
+    simpa using integral_mono hx (integrable_const 1) unitInterval.le_one
+  have hpos : ∀ x : I, 0 ≤ 1 + l * ((x : ℝ) - m) := forall_one_add_mul_sub_nonneg_iff.2
+    ⟨(mul_le_mul_of_nonneg_right hl.2 hm₀).trans inv_mul_le_one, by
+      linarith [mul_le_mul_of_nonneg_right hl.1 hm₁, inv_mul_le_one (a := 1 - m)]⟩
+  have hi : Integrable (fun x : I ↦ l * ((x : ℝ) - m)) μ :=
+    (hx.sub (integrable_const m)).const_mul l
+  rw [← ofReal_integral_eq_lintegral_ofReal (by exact (integrable_const 1).add hi)
+    (ae_of_all _ hpos), integral_add (integrable_const 1) hi, integral_const_mul,
+    integral_sub hx (integrable_const m)]
+  simp [hμm]
+
+/-- **Betting on a conditional mean equal to `m` is maximal**, the case of observations in `[0, 1]`
+in [Cle26b, Corollary 1]. Let `0 < m < 1`. On the sequences `ω : ℕ → [0, 1]` with the filtration
+`Filtration.piLT` of the strict past, let the slopes `l k`, with values in `[-1 / (1 - m), 1 / m]`,
+be measurable for the past. Then the wealth `∏ k < n, (1 + l k * (ω k - m))` is admissible, for the
+order at every time and on every sequence, among the e-processes for the laws under which each
+observation has a conditional distribution of mean `m` given the past. -/
+theorem isAdmissible_top_prod_sequentialNull_meanEqNull (hm₀ : 0 < m) (hm₁ : m < 1)
+    {l : ℕ → (ℕ → I) → ℝ} (hl : ∀ k, Measurable[Filtration.piLT k] (l k))
+    (hlm : ∀ k ω, l k ω ∈ Icc (-(1 - m)⁻¹) m⁻¹) :
+    Filter.IsAdmissible ⊤
+      {E | IsEProcess E Filtration.piLT
+        (sequentialNull (fun _ _ ↦ meanEqNull m) (fun k (ω : ℕ → I) ↦ ω k) Filtration.piLT)}
+      (fun n ω ↦ ∏ k ∈ Finset.range n, ENNReal.ofReal (1 + l k ω * ((ω k : ℝ) - m))) := by
+  have hH := fun μ (hμ : μ ∈ meanEqNull m) ↦ (mem_meanEqNull_iff.1 hμ).1
+  have hM := isTestMartingale_prod_sequentialNull (S₁ := fun _ _ ↦ meanEqNull m)
+    (X := fun k (ω : ℕ → I) ↦ ω k) (ℱ := Filtration.piLT)
+    (r := fun k ω x ↦ ENNReal.ofReal (1 + l k ω * ((x : ℝ) - m)))
+    (fun k ↦ Filtration.measurable_piLT_apply k.lt_succ_self)
+    (fun k ↦ ((((hl k).comp measurable_fst).mul
+      ((measurable_subtypeVal.comp measurable_snd).sub_const m)).const_add 1).ennreal_ofReal)
+    fun k ω ↦ isExactEVar_meanEqNull (hlm k ω)
+  refine hM.isAdmissible_top_of_effectiveDomain_eq_univ ?_ (indepNull_subset_sequentialNull hH)
+    fun P hP ↦ ?_
+  · exact effectiveDomain_eq_of_quasiSure_eq_principal
+      ((quasiSure_meanEqNull hm₀ hm₁).trans Filter.principal_univ.symm)
+  · have := isProbabilityMeasure_of_mem_indepNull hH P hP
+    simp
 
 /-! ### The smallest relative entropies -/
 

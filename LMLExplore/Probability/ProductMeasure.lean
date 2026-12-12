@@ -11,10 +11,12 @@ public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import TauCeti.Probability.Ergodic.BernoulliShift
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Function.FactorsThrough
 import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
+import TauCeti.MeasureTheory.Measure.PiWithDensity
 import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
@@ -72,6 +74,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   after them is the product of the expectations.
 * `MeasureTheory.Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure`: the infinite product
   is `0` as soon as one factor is not a probability measure.
+* `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
+  measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
+  of these terms that contains `ω`.
 * `MeasureTheory.Measure.infinitePi_update`, `MeasureTheory.Measure.lintegral_infinitePi_update`:
   a product with the factor `j` replaced by `ν` is the law of a point of the product with the
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
@@ -358,6 +363,25 @@ lemma lintegral_infinitePi_eq_of_add_sum_eq_sum {𝓧 ι : Type*} {m𝓧 : Measu
   · have := isProbabilityMeasure_sum_smul (P := P) hw
     rw [← h _ hf']
     exact hf_ne w hw
+
+/-- **A product charges the histories of the atoms of its factors.** If the first `n` factors of a
+product of probability measures charge the first `n` terms of a sequence `ω`, then the product
+charges every event that contains `ω` and is measurable for these terms, at time `n` of
+`Filtration.piLT`. -/
+theorem infinitePi_ne_zero_of_measurableSet_piLT {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ : ℕ → Measure 𝓧} [∀ k, IsProbabilityMeasure (μ k)] {n : ℕ} {ω : ℕ → 𝓧}
+    (hω : ∀ k < n, μ k {ω k} ≠ 0) {A : Set (ℕ → 𝓧)} (hA : MeasurableSet[Filtration.piLT n] A)
+    (hωA : ω ∈ A) : infinitePi μ A ≠ 0 := by
+  rw [Filtration.piLT_eq_comap_initSeg, MeasurableSpace.measurableSet_comap] at hA
+  obtain ⟨B, hB, rfl⟩ := hA
+  -- the Dirac mass at the first `n` terms of `ω` is absolutely continuous with respect to their law
+  have hac : Measure.pi (fun i : Fin n ↦ dirac (ω i)) ≪ Measure.pi fun i : Fin n ↦ μ i :=
+    AbsolutelyContinuous.pi fun i ↦ dirac_absolutelyContinuous_iff.2 (hω i i.isLt)
+  rw [← map_apply (measurable_initSeg n) hB, initSeg_def,
+    map_infinitePi_infinitePi_of_inj Fin.val_injective, infinitePi_eq_pi]
+  refine fun h ↦ absurd (hac h) ?_
+  rw [← infinitePi_eq_pi, infinitePi_dirac, dirac_apply_of_mem (by simpa [initSeg_def] using hωA)]
+  exact one_ne_zero
 
 section Update
 

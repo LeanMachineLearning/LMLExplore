@@ -7,6 +7,10 @@ module
 
 public import LMLExplore.EValues.Admissible
 public import LMLExplore.EValues.EProcess.StoppedNull
+public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.Probability.Process.Filtration
+public import LMLExplore.Probability.QuasiSure
+import LMLExplore.Probability.ProductMeasure
 import TauCeti.Statistics.Experiments.Mixture
 
 /-!
@@ -34,6 +38,14 @@ e-processes [RRLK, Theorem 18]. For a composite null of probability measures, an
 e-process is the quasi-sure essential infimum of test martingales for the members
 [RRLK, Corollary 26], and, for a locally dominated null, every e-process is below an admissible
 one [RRLK, Proposition 9].
+
+The quasi-sure order ignores the events that are null under every member of the null. For the order
+at every time and every `ω`, with no exceptional set, an e-process is maximal
+(`Filter.IsAdmissible ⊤`) as soon as, for every `n` and every `ω` with `E n ω` finite, some member
+of the null charges every event of time `n` that contains `ω` and gives `E n` expectation one. On
+sequences of observations, the laws of independent observations that charge the first terms of `ω`
+are such members. This gives the maximality of the betting wealths against equality constraints
+[Cle26b, Corollary 1].
 
 ## Main definitions
 
@@ -71,13 +83,31 @@ one [RRLK, Proposition 9].
   `ProbabilityTheory.IsAdmissibleEProcess.exists_isTestMartingale`: an admissible e-process is the
   largest adapted process below test martingales for the members with initial expectation `1`
   that dominate it [RRLK, Corollary 26].
+* `ProbabilityTheory.IsEProcess.isAdmissible_top_of_forall_exists_lintegral_eq_one`: a criterion
+  for the maximality of an e-process for the order at every time and every point, with no
+  exceptional set.
+* `ProbabilityTheory.IsEProcess.isAdmissible_top_of_indepNull_subset`: on sequences, an e-process
+  with expectation `1` under independent observations with laws in a set `H` is maximal in this
+  sense if it is infinite after an observation that no member of `H` charges.
+* `ProbabilityTheory.IsTestMartingale.isAdmissible_top_of_effectiveDomain_eq_univ`: if every point
+  is charged by a member of `H`, the test martingales on sequences with initial expectation `1` are
+  maximal in this sense.
 * `ProbabilityTheory.IsEProcess.exists_isAdmissibleEProcess_le`,
   `ProbabilityTheory.IsEProcess.exists_isAdmissibleEProcess_le_of_absolutelyContinuous`: every
   e-process is at most an admissible e-process, for a null with a reference measure with its
   null sets at every time, in particular for a locally dominated null [RRLK, Proposition 9].
 
+## Implementation notes
+
+The argument of `ProbabilityTheory.IsEProcess.isAdmissible_top_of_indepNull_subset` is adapted from
+`Clerico2026Sequential/ForLMLExplore/EValues/MeanNull/SequentialCompleteClass.lean` in
+`RemyDegenne/Clerico2026Sequential` at commit `d77bc2019d5c3e131ab38271fa9e7ad156007832`, where it
+is written for the wealths of bets against a mean equal to a point.
+
 ## References
 
+* [Cle26b] E. Clerico, *Sequential testing of conditionally constrained hypotheses*,
+  arXiv:2606.06769v2: Corollary 1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, the notes and the
   Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026, Note 46,
   Theorem 6 (`results/46-admissibility-criterion.md`).
@@ -399,6 +429,71 @@ theorem IsAdmissibleEProcess.exists_isTestMartingale (hS : ∀ P ∈ S, IsProbab
   choose M hM using h
   exact ⟨M, hM, fun F hF hFM ↦ hE.eventuallyLE_of_forall_ae_le
     (fun P hP ↦ (hM P hP).1.isTestSupermartingale) (fun P hP ↦ (hM P hP).2.2) hF hFM⟩
+
+/-! ### Admissibility for the pointwise order -/
+
+/-- **A criterion for pointwise maximality.** An e-process `E` is admissible among the e-processes
+for the order at every time and every `ω`, with no exceptional set, when for every `n` and every `ω`
+with `E n ω` finite, some member of the null charges every `ℱ n`-measurable set that contains `ω`
+and gives `E n` the expectation `1`. -/
+theorem IsEProcess.isAdmissible_top_of_forall_exists_lintegral_eq_one (hE : IsEProcess E ℱ S)
+    (h : ∀ n ω, E n ω ≠ ∞ → ∃ P ∈ S,
+      (∀ A, MeasurableSet[ℱ n] A → ω ∈ A → P A ≠ 0) ∧ ∫⁻ ω, E n ω ∂P = 1) :
+    Filter.IsAdmissible ⊤ {F | IsEProcess F ℱ S} E := by
+  refine Filter.isAdmissible_top_iff.2 ⟨hE, fun F hF hEF n ω ↦ not_lt.1 fun hω ↦ ?_⟩
+  obtain ⟨P, hP, hPω, hPE⟩ := h n ω hω.ne_top
+  exact hPω _ (measurableSet_lt (hE.adapted n) (hF.adapted n)) hω
+    ((hF.isEVar n).measure_lt_eq_zero_of_ae_le hP (ae_of_all _ (hEF n)) hPE)
+
+/-- **Pointwise maximality on sequences.** Let `H` be a nonempty set of measures on `𝓧`, and let `T`
+be a null on the sequences `ℕ → 𝓧` that contains the laws of independent observations with laws in
+`H`. Let `E` be an e-process for `T` and the filtration `Filtration.piLT` of the strict past, with
+expectation `1` at every time under these laws, which makes the members of `H` probability measures.
+If `E n ω` is infinite as soon as one of the first `n` observations of `ω` is charged by no member
+of `H`, then `E` is admissible among the e-processes for the order at every time and on every
+sequence. -/
+theorem IsEProcess.isAdmissible_top_of_indepNull_subset {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {H : Set (Measure 𝓧)} {T : Set (Measure (ℕ → 𝓧))} {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hE : IsEProcess E Filtration.piLT T) (hne : H.Nonempty) (hT : indepNull H ⊆ T)
+    (h_one : ∀ P ∈ indepNull H, ∀ n, ∫⁻ ω, E n ω ∂P = 1)
+    (h_dom : ∀ n ω, E n ω ≠ ∞ → ∀ k < n, ω k ∈ effectiveDomain H) :
+    Filter.IsAdmissible ⊤ {F | IsEProcess F Filtration.piLT T} E := by
+  refine hE.isAdmissible_top_of_forall_exists_lintegral_eq_one fun n ω hω ↦ ?_
+  -- independent observations, of which the one of round `k < n` charges `ω k`
+  have hμ (k : ℕ) : ∃ μ ∈ H, k < n → μ {ω k} ≠ 0 := by
+    by_cases hk : k < n
+    · obtain ⟨μ, hμ, hμk⟩ := mem_effectiveDomain_iff.1 (h_dom n ω hω k hk)
+      exact ⟨μ, hμ, fun _ ↦ hμk⟩
+    · exact ⟨hne.some, hne.some_mem, fun h ↦ absurd h hk⟩
+  choose μ hμH hμω using hμ
+  have hμ_mem := infinitePi_mem_indepNull hμH
+  -- the product of measures that are not all probability measures is `0`
+  have (k : ℕ) : IsProbabilityMeasure (μ k) := by
+    by_contra hk
+    simpa [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure hk] using h_one _ hμ_mem n
+  exact ⟨_, hT hμ_mem, fun A hA hωA ↦ Measure.infinitePi_ne_zero_of_measurableSet_piLT hμω hA hωA,
+    h_one _ hμ_mem n⟩
+
+/-- **Test martingales on sequences are maximal when every point is charged**, the form of
+`ProbabilityTheory.IsTestMartingale.isAdmissibleEProcess` with no exceptional set. Let `H` be a set
+of measures on `𝓧` such that every point of `𝓧` is charged by a member of `H`, and let `T` be a null
+on the sequences `ℕ → 𝓧` that contains the laws of independent observations with laws in `H`. A test
+martingale for `T` and the filtration `Filtration.piLT` of the strict past, whose initial value has
+expectation `1` under these laws, is admissible among the e-processes for the order at every time
+and on every sequence. -/
+theorem IsTestMartingale.isAdmissible_top_of_effectiveDomain_eq_univ {𝓧 : Type*}
+    [MeasurableSpace 𝓧] {H : Set (Measure 𝓧)} {T : Set (Measure (ℕ → 𝓧))}
+    {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hE : IsTestMartingale E Filtration.piLT T)
+    (hD : effectiveDomain H = univ) (hT : indepNull H ⊆ T)
+    (h_one : ∀ P ∈ indepNull H, ∫⁻ ω, E 0 ω ∂P = 1) :
+    Filter.IsAdmissible ⊤ {F | IsEProcess F Filtration.piLT T} E := by
+  have hE' := hE.isTestSupermartingale.isEProcess
+  rcases isEmpty_or_nonempty 𝓧 with h𝓧 | ⟨⟨x⟩⟩
+  · exact ⟨hE', fun F _ _ ↦ .of_forall fun _ ω ↦ isEmptyElim (ω 0)⟩
+  obtain ⟨μ, hμ, -⟩ := mem_effectiveDomain_iff.1 (hD ▸ mem_univ x)
+  exact hE'.isAdmissible_top_of_indepNull_subset ⟨μ, hμ⟩ hT
+    (fun P hP n ↦ (hE.lintegral_eq (hT hP) 0 n).trans (h_one P hP))
+    fun _ _ _ _ _ ↦ hD ▸ mem_univ _
 
 /-! ### Every e-process is below an admissible one -/
 
