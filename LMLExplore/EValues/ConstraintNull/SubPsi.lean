@@ -41,9 +41,9 @@ probability measures `π` on this closure, form a complete class: they are e-var
 sub-ψ null, and every e-variable is dominated by one of them at every point of the domain of the
 convex conjugate [LRR26, Theorem 4.3 (ii)]. The domination holds for every function, measurable
 or not, whose mean is at most `1` under the finitely supported members of the null. The one-sided
-`1`-sub-Gaussian case, `ψ t = t ^ 2 / 2` and `Λ = [0, ∞)`, is
+`1`-sub-Gaussian case, `ψ t = t ^ 2 / 2` and `Λ = [0, ∞)`,
 `ProbabilityTheory.exists_le_lintegral_exp_of_forall_lintegral_le_one`
-(`LMLExplore.EValues.SubGaussian.SequentialCompleteClass`).
+(`LMLExplore.EValues.SubGaussian.SequentialCompleteClass`), is derived from this domination.
 
 ## Main definitions
 
@@ -60,6 +60,8 @@ or not, whose mean is at most `1` under the finitely supported members of the nu
   measures of mass at most `1` are e-variables for the sub-ψ null.
 * `ProbabilityTheory.measure_setOf_not_bddAbove_eq_zero`: the members of the null are carried by
   the domain of the convex conjugate of `ψ` [LRR26, Lemma 4.1].
+* `ProbabilityTheory.exists_mem_polarNull_subPsiBets_measure_singleton_pos`: every point of the
+  domain of the convex conjugate is charged by a finitely supported member of the null.
 * `ProbabilityTheory.exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one`: every function
   whose mean is at most `1` under the finitely supported members of the null is dominated by a
   mixture of the exponentials on the domain of the convex conjugate.
@@ -223,6 +225,19 @@ theorem subPsiExp_le_ofReal_exp (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn 
   rw [subPsiExp_coe hψc ht]
   exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (hM t ht))
 
+/-- A bound `B` on the exponentials `exp (t x - ψ t)` at the parameters `t ∈ Λ` above a real
+`c < l` bounds `subPsiExp ψ Λ l x`, at every parameter `l` of the closure of `Λ`. -/
+theorem subPsiExp_le_of_forall_gt (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ) (h0 : 0 ∈ Λ)
+    (hΛ0 : Λ ⊆ Ici 0) {x : ℝ} {B : ℝ≥0∞} {l : EReal} (hl : l ∈ closure ((↑) '' Λ)) {c : ℝ}
+    (hcl : (c : EReal) < l) (hB : ∀ t ∈ Λ, c < t → ENNReal.ofReal (Real.exp (t * x - ψ t)) ≤ B) :
+    subPsiExp ψ Λ l x ≤ B := by
+  have := mem_closure_iff_nhdsWithin_neBot.1 hl
+  refine le_of_tendsto (tendsto_subPsiExp hψ hψc h0 hΛ0 x hl) ?_
+  filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (Ioi_mem_nhds hcl)] with s hs hcs
+  obtain ⟨t, ht, rfl⟩ := hs
+  rw [subPsiExp_coe hψc ht]
+  exact hB t ht (EReal.coe_lt_coe_iff.1 hcs)
+
 /-- `subPsiExp ψ Λ l x` is monotone in `x`, at every parameter `l` of the closure of `Λ`. -/
 theorem subPsiExp_mono (hψ : ConvexOn ℝ Λ ψ) (hψc : ContinuousOn ψ Λ) (h0 : 0 ∈ Λ)
     (hΛ0 : Λ ⊆ Ici 0) {l : EReal} (hl : l ∈ closure ((↑) '' Λ)) {x y : ℝ} (hxy : x ≤ y) :
@@ -245,12 +260,7 @@ theorem subPsiExp_le_ofReal_exp_mul (hψ : ConvexOn ℝ Λ ψ) (hψc : Continuou
       ENNReal.ofReal (Real.exp (c * x)) := fun t ht hct ↦
     ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (by nlinarith [hψnn t ht]))
   rcases hcl.lt_or_eq with hcl | rfl
-  · have := mem_closure_iff_nhdsWithin_neBot.1 hl
-    refine le_of_tendsto (tendsto_subPsiExp hψ hψc h0 hΛ0 x hl) ?_
-    filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (Ioi_mem_nhds hcl)] with s hs hcs
-    obtain ⟨t, ht, rfl⟩ := hs
-    rw [subPsiExp_coe hψc ht]
-    exact hbound t ht (EReal.coe_lt_coe_iff.1 hcs).le
+  · exact subPsiExp_le_of_forall_gt hψ hψc h0 hΛ0 hl hcl fun t ht hct ↦ hbound t ht hct.le
   · rw [subPsiExp_coe hψc hc]
     exact hbound c hc le_rfl
 
@@ -360,25 +370,22 @@ private lemma measure_Ici_eq_zero (hΛ0 : Λ ⊆ Ici 0) {μ : Measure ℝ}
     μ (Ici y) = 0 := by
   have hlim : Tendsto (fun M : ℝ ↦ ENNReal.ofReal (Real.exp (-M))) atTop (𝓝 0) := by
     simpa using ENNReal.tendsto_ofReal Real.tendsto_exp_neg_atTop_nhds_zero
-  -- the measure is at most `exp (-M)` for every `M`
+  -- the measure is at most `exp (-M)` for every `M`, by Markov's inequality
   refine le_antisymm (ge_of_tendsto' hlim fun M ↦ ?_) zero_le
   obtain ⟨_, ⟨t, ht, rfl⟩, hMt⟩ := not_bddAbove_iff.1 hy M
-  have ht0 : 0 ≤ t := hΛ0 ht
-  calc μ (Ici y) = ∫⁻ _ in Ici y, 1 ∂μ := (setLIntegral_one _).symm
-    _ ≤ ∫⁻ x in Ici y, ENNReal.ofReal (Real.exp (t * x - ψ t)) *
-        ENNReal.ofReal (Real.exp (ψ t - t * y)) ∂μ := by
-      refine setLIntegral_mono (by fun_prop) fun x hx ↦ ?_
-      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
-      exact ENNReal.one_le_ofReal.2 (Real.one_le_exp (by nlinarith [mem_Ici.1 hx]))
-    _ ≤ ∫⁻ x, ENNReal.ofReal (Real.exp (t * x - ψ t)) *
-        ENNReal.ofReal (Real.exp (ψ t - t * y)) ∂μ := setLIntegral_le_lintegral _ _
-    _ = (∫⁻ x, ENNReal.ofReal (Real.exp (t * x - ψ t)) ∂μ) *
-        ENNReal.ofReal (Real.exp (ψ t - t * y)) := lintegral_mul_const _ (by fun_prop)
-    _ ≤ 1 * ENNReal.ofReal (Real.exp (ψ t - t * y)) :=
-      mul_le_mul_left (lintegral_le_one_of_mem_polarNull hμ (exp_mem_subPsiBets ht)) _
+  set ε := ENNReal.ofReal (Real.exp (t * y - ψ t))
+  calc μ (Ici y) ≤ μ {x | ε ≤ ENNReal.ofReal (Real.exp (t * x - ψ t))} :=
+        measure_mono fun x hx ↦ ENNReal.ofReal_le_ofReal
+          (Real.exp_le_exp.2 (by nlinarith [mem_Ici.1 hx, mem_Ici.1 (hΛ0 ht)]))
+    _ ≤ (∫⁻ x, ENNReal.ofReal (Real.exp (t * x - ψ t)) ∂μ) / ε :=
+        meas_ge_le_lintegral_div (by fun_prop) (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne'
+          ENNReal.ofReal_ne_top
+    _ ≤ 1 / ε := by
+        gcongr
+        exact lintegral_le_one_of_mem_polarNull hμ (exp_mem_subPsiBets ht)
     _ ≤ ENNReal.ofReal (Real.exp (-M)) := by
-      rw [one_mul]
-      exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (by linarith))
+        rw [one_div, ← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg]
+        exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (by linarith))
 
 /-- **Sub-ψ laws are carried by the domain of the convex conjugate of `ψ`** [LRR26, Lemma 4.1].
 For `Λ ⊆ [0, ∞)` and `ψ ≥ 0` on `Λ`, a measure under which every exponential `exp (t x - ψ t)`,
@@ -568,6 +575,24 @@ private lemma exists_mem_finSuppConstraintLaws_pos (hΛ0 : Λ ⊆ Ici 0) (hψnn 
       simp only [↓reduceIte, hxz.symm]
       linarith [exp_two_point_le_one hΛ0 hψnn hc0 hM hp0.le (by linarith) hpM hpc hz0 hcz ht])
   exact ⟨q, hq, by rw [hqx x (by simp)]; simpa using hp0⟩
+
+/-- **Every point of the domain of the convex conjugate is charged** by a finitely supported
+member of the sub-ψ null, as in the proof of [LRR26, Lemma 4.6]. For `Λ ⊆ [0, ∞)` and `ψ ≥ 0` on
+`Λ`, every point `x` at which `t ↦ t x - ψ t` is bounded above on `Λ` has positive mass under a
+finitely supported probability measure under which every exponential `exp (t x - ψ t)`, `t ∈ Λ`,
+has mean at most `1`. -/
+theorem exists_mem_polarNull_subPsiBets_measure_singleton_pos (hΛ0 : Λ ⊆ Ici 0)
+    (hψnn : ∀ t ∈ Λ, 0 ≤ ψ t) {x : ℝ} (hx : BddAbove ((fun t ↦ t * x - ψ t) '' Λ)) :
+    ∃ μ ∈ polarNull (subPsiBets ψ Λ) ∩ {μ | IsProbabilityMeasure μ},
+      (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) ∧ 0 < μ {x} := by
+  obtain ⟨q, hq, hqx⟩ := exists_mem_finSuppConstraintLaws_pos hΛ0 hψnn one_pos ⟨x, hx⟩
+  obtain ⟨μ, hμ, hfin, hint⟩ := exists_mem_null_of_mem_finSuppConstraintLaws hq
+  refine ⟨μ, hμ, hfin, ?_⟩
+  rw [← lintegral_indicator_one (measurableSet_singleton x), hint]
+  calc (0 : ℝ≥0∞) < ENNReal.ofReal (q ⟨x, hx⟩) * ({x} : Set ℝ).indicator 1 x := by simpa using hqx
+    _ ≤ q.sum fun y a ↦ ENNReal.ofReal a * ({x} : Set ℝ).indicator 1 (y : ℝ) :=
+      Finset.single_le_sum (f := fun y ↦ ENNReal.ofReal (q y) * ({x} : Set ℝ).indicator 1 (y : ℝ))
+        (fun _ _ ↦ zero_le) (Finsupp.mem_support_iff.2 hqx.ne')
 
 /-! ### The normalized generators -/
 
