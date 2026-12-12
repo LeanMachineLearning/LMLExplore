@@ -128,10 +128,9 @@ theorem log_portfolioWealth_sub_log_portfolioWealth_le_of_antitone (hη : ∀ t,
     have hxt := hxS t (mem_range.1 ht)
     rw [hsm t ht, mul_div_right_comm]
     refine mul_le_mul_of_nonneg_left ?_ (div_nonneg (hη t).le zero_le_two)
-    calc ∑ b, x t b * g t b ^ 2 ≤ ∑ b, x t b * r ^ 2 := sum_le_sum fun b _ ↦
-          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (hg t (mem_range.1 ht) b).1
-            (hg t (mem_range.1 ht) b).2 2) ((simplex_subset_Icc hxt).1 b)
-      _ = r ^ 2 := by rw [← sum_mul, (mem_simplex_iff.1 hxt).2, one_mul]
+    -- the weighted sum is the dot product `x t ⬝ᵥ g t ^ 2`, by definition
+    exact dotProduct_le_of_mem_simplex hxt fun b ↦
+      pow_le_pow_left₀ (hg t (mem_range.1 ht) b).1 (hg t (mem_range.1 ht) b).2 2
 
 /-- **The regret of exponentiated gradient for portfolio selection with a tuned learning rate**
 [Ora, (10.2)]: for market vectors with positive coordinates whose ratios are at most `r` in the

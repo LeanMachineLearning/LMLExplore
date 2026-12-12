@@ -386,7 +386,7 @@ lemma ae_abs_feedback_le [SFinite P] {M : MDP 𝓢 𝓐 ℝ} {Y : ℕ → Ω →
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (n : ℕ) :
     ∀ᵐ ω ∂P, |Y n ω| ≤ C :=
   HasCondDistrib.ae_mem (hasCondDistrib_feedback h n) (t := {x | |x| ≤ C})
-    (measurableSet_le (by fun_prop) measurable_const) hR
+    (measurableSet_le (by fun_prop) measurable_const) (.of_forall fun _ ↦ hR _)
 
 /-- Along a run in an MDP with bounded rewards, the expected reward of round `n` is the integral
 of the mean reward against the law of the state-action pair of round `n`. -/

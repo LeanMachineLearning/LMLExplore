@@ -12,12 +12,10 @@ public import LMLExplore.EValues.SubGaussian.Null
 public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.EValues.ConstraintNull.Finitary
 import LMLExplore.EValues.EVariable
-import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Topology.Instances.EReal.Lemmas
-import LMLExplore.Topology.Order.Compact
-import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Prokhorov
@@ -44,9 +42,17 @@ is dominated at every point by one of them. Mixtures `∫ exp (l x - l ^ 2 / 2) 
 `a = 0`, `ν = 2 δ_0`. The domination holds for every function, measurable or not, whose mean is at
 most `1` under the finitely supported members of the null.
 
-This complete class is [EVR26, Note 21]. For the one-sided sub-Gaussian null, the probability
-mixtures of the exponentials are the complete class [LRR26, Theorem 4.3]; for the two-sided null
-they are not, and the class above replaces them.
+Koolen, Agrawal and Larsson [KAL26, Figure 1] state, without a proof, the form of the admissible
+e-variables for this null: `1 + b x + ∫ q (l, x) ∂w(l)`, for a real `b` and a positive measure `w`
+on `ℝ`, where `q (l, x) = (exp (l x - l ^ 2 / 2) - 1 - l x) / (l ^ 2 / 2)` for `l ≠ 0` and
+`q (0, x) = x ^ 2 - 1`. Since `k (l, x) = (1 + l ^ 2) / 2 * q (l, x) + l x` for every real `l`, this
+is the function above with `ν(dl) = 2 / (1 + l ^ 2) w(dl)` and `a = b - ∫ l ∂ν(l)`, when the
+integrals converge. The compensator `l x / (1 + l ^ 2)` of `k` also allows the measures `ν` for
+which `l` is not integrable, such as those of the mixtures of exponentials whose prior `π` has no
+mean. The class in the form above, and the proof that it is complete, are from [EVR26, Note 21].
+
+For the one-sided sub-Gaussian null, the probability mixtures of the exponentials are the complete
+class [LRR26, Theorem 4.3]; for the two-sided null they are not, and the class above replaces them.
 
 ## Main definitions
 
@@ -77,25 +83,27 @@ The definitions and proofs are adapted from the Lean proof in
 real `l`, `exp (l x - l ^ 2 / 2) - 1 = l ^ 2 / (1 + l ^ 2) * k (l, x) + l / (1 + l ^ 2) * x`, so
 every section `k (l, ·)` has a nonpositive mean. Since `k ≥ -3 / 2`, Fubini's theorem applies.
 
-*Completeness.* On a finite set `A` of points containing `0` and `±1`, the vectors
-`(a y + ∫ k (l, y) ∂ν(l))_{y ∈ A}` and the vectors below them form a closed convex cone: the bound
-`k (l, 0) ≤ -1 / 2` controls the mass of `ν`, the points `±1` control `a`, and the finite measures
-of bounded mass on the compact space `EReal` form a compact set
-(`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`). If the vector of `E - 1` is outside
-the cone, a separating functional is a nonnegative weighting of the points of `A` under which `x`
-has mean `0` and every `k (l, ·)` a nonpositive mean: it is a finitely supported member of the
-null under which `E` has mean above `1`. The finite intersection property in the compact set of
-parameters with `ν` of mass at most `2` then gives one parameter for all points.
-
-Every point `y` is charged by a finitely supported member of the null, the law of `y / n` times a
-sum of `n ≥ y ^ 2` independent signs, so that the functions considered are finite.
+*Completeness.* The proof is the domination from a compact box
+`ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets` [EVR26, Note 56, Theorem 2] of
+`LMLExplore.EValues.ConstraintNull.Finitary`, as [EVR26, Note 56, §6] observes. The functions
+`a x + ∫ k (l, x) ∂ν(l)` form a pointed convex cone that contains the constraints. Its box at the
+points `0` and `±1`, the members that are at least `-1` there, is compact: the bound
+`k (l, 0) ≤ -1 / 2` bounds the mass of `ν` by `2`, the points `±1` then bound `a`, and the finite
+measures of bounded mass on the compact space `EReal` form a compact set
+(`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`). Every point `y` is charged by a finitely
+supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent signs
+(`ProbabilityTheory.exists_hasSubgaussianMGF_measure_singleton_pos`).
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
-  library `EValuesResearch`, github.com/RemyDegenne/evalues_research, 2026.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 56 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 21, *The complete class for the two-sided sub-Gaussian null*, and
+  Note 56, *Finitary complete classes for constraint nulls*.
 * [LRR26] M. Larsson, A. Ramdas and J. Ruf, *Testing hypotheses generated by constraints*, Math.
   Oper. Res. (2026), arXiv:2504.02974v5.
+* [KAL26] W. M. Koolen, S. Agrawal and M. Larsson, *A map of sub-Gaussian e-variables*, ERCIM News
+  145 (2026), 21–23, https://ercim-news.ercim.eu/en145/special/a-map-of-sub-gaussian-e-variables.
 -/
 
 public section
@@ -488,22 +496,6 @@ theorem isEVar_ofReal_one_add_integral_subgaussianCompensatedExp (a : ℝ) (ν :
   simp only [hmean, integral_const, probReal_univ, smul_eq_mul, one_mul, mul_zero, add_zero]
   linarith
 
-/-! ### Finitely supported members of the null -/
-
-/-- A function whose mean is at most `1` under every finitely supported `1`-sub-Gaussian law is
-finite everywhere. -/
-private lemma ne_top_of_forall_lintegral_le_one {E : ℝ → ℝ≥0∞}
-    (hE : ∀ μ ∈ subgaussianNull 1, (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) → ∫⁻ x, E x ∂μ ≤ 1) (x : ℝ) :
-    E x ≠ ⊤ := by
-  obtain ⟨μ, hμ1, hμ, hs, hpos⟩ := exists_hasSubgaussianMGF_measure_singleton_pos one_pos x
-  have h : E x * μ {x} ≤ 1 :=
-    calc E x * μ {x} = ∫⁻ y in {x}, E y ∂μ := (lintegral_singleton _ _).symm
-      _ ≤ ∫⁻ y, E y ∂μ := setLIntegral_le_lintegral _ _
-      _ ≤ 1 := hE μ (mem_subgaussianNull_iff_hasSubgaussianMGF.2 ⟨hμ1, hμ⟩) hs
-  intro htop
-  rw [htop, ENNReal.top_mul hpos.ne'] at h
-  exact absurd h (by simp)
-
 /-! ### Completeness -/
 
 /-- The integral of a section of the compensated kernel is at most the mass times the sup norm
@@ -541,223 +533,82 @@ private lemma mass_le_and_abs_le_of_le {a R : ℝ} {ν : FiniteMeasure EReal}
   refine ⟨hm, abs_le.2 ⟨?_, ?_⟩⟩ <;> nlinarith [norm_nonneg (compensatedExpBCF 1),
     norm_nonneg (compensatedExpBCF (-1))]
 
-/-- The vector `(a y + ∫ k (l, y) ∂ν(l))_{y ∈ A}` of the parameters `θ = (a, ν)`. -/
-private noncomputable def compensatedExpVec (A : Finset ℝ) (θ : ℝ × FiniteMeasure EReal) :
-    A → ℝ :=
-  fun y ↦ θ.1 * y + ∫ l, subgaussianCompensatedExp l y ∂(θ.2 : Measure EReal)
+/-- The function `x ↦ a x + ∫ k (l, x) ∂ν(l)` of the parameters `θ = (a, ν)`. -/
+private noncomputable def compensatedExpFun (θ : ℝ × FiniteMeasure EReal) (x : ℝ) : ℝ :=
+  θ.1 * x + ∫ l, subgaussianCompensatedExp l x ∂(θ.2 : Measure EReal)
 
-/-- The vector of the parameters depends continuously on them. -/
-private lemma continuous_compensatedExpVec (A : Finset ℝ) :
-    Continuous (compensatedExpVec A) := by
+private lemma compensatedExpFun_apply (θ : ℝ × FiniteMeasure EReal) (x : ℝ) :
+    compensatedExpFun θ x = θ.1 * x + ∫ l, subgaussianCompensatedExp l x ∂(θ.2 : Measure EReal) :=
+  (rfl)
+
+/-- The function of the parameters depends continuously on them, for the topology of pointwise
+convergence. -/
+private lemma continuous_compensatedExpFun : Continuous compensatedExpFun := by
   refine continuous_pi fun y ↦ (continuous_fst.mul continuous_const).add ?_
   have h := FiniteMeasure.continuous_integral_boundedContinuousFunction (compensatedExpBCF y)
   simp only [coe_compensatedExpBCF] at h
   exact h.comp continuous_snd
 
-/-- The vector of a nonnegative combination of parameters. -/
-private lemma compensatedExpVec_add_smul (A : Finset ℝ) (θ₁ θ₂ : ℝ × FiniteMeasure EReal)
-    {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) :
-    compensatedExpVec A (a * θ₁.1 + b * θ₂.1, a.toNNReal • θ₁.2 + b.toNNReal • θ₂.2) =
-      a • compensatedExpVec A θ₁ + b • compensatedExpVec A θ₂ := by
-  funext y
-  simp only [compensatedExpVec, FiniteMeasure.toMeasure_add, FiniteMeasure.toMeasure_smul,
-    Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-  rw [integral_add_measure, integral_smul_nnreal_measure, integral_smul_nnreal_measure]
-  · simp only [NNReal.smul_def, Real.coe_toNNReal _ ha, Real.coe_toNNReal _ hb, smul_eq_mul]
+/-- The pointed convex cone of the functions `x ↦ a x + ∫ k (l, x) ∂ν(l)`, for a real `a` and a
+finite measure `ν` on the extended line. -/
+private noncomputable def compensatedExpCone : PointedCone ℝ (ℝ → ℝ) where
+  carrier := range compensatedExpFun
+  add_mem' := by
+    rintro _ _ ⟨θ₁, rfl⟩ ⟨θ₂, rfl⟩
+    refine ⟨θ₁ + θ₂, funext fun x ↦ ?_⟩
+    simp only [compensatedExpFun_apply, Prod.fst_add, Prod.snd_add, FiniteMeasure.toMeasure_add,
+      Pi.add_apply]
+    rw [integral_add_measure (integrable_subgaussianCompensatedExp_left x)
+      (integrable_subgaussianCompensatedExp_left x)]
     ring
-  · exact (integrable_subgaussianCompensatedExp_left (ν := (θ₁.2 : Measure EReal)) y)
-      |>.smul_measure_nnreal
-  · exact (integrable_subgaussianCompensatedExp_left (ν := (θ₂.2 : Measure EReal)) y)
-      |>.smul_measure_nnreal
+  zero_mem' := ⟨0, funext fun x ↦ by simp [compensatedExpFun_apply]⟩
+  smul_mem' := by
+    rintro c _ ⟨θ, rfl⟩
+    refine ⟨(c * θ.1, (c : ℝ).toNNReal • θ.2), funext fun x ↦ ?_⟩
+    simp only [compensatedExpFun_apply, FiniteMeasure.toMeasure_smul,
+      integral_smul_nnreal_measure, ← Nonneg.coe_smul, Pi.smul_apply, NNReal.smul_def,
+      Real.coe_toNNReal _ c.property, smul_eq_mul]
+    ring
 
-/-- The vector of the parameters `(0, 0)` is zero. -/
-private lemma compensatedExpVec_zero (A : Finset ℝ) : compensatedExpVec A (0, 0) = 0 := by
-  funext y; simp [compensatedExpVec]
+private lemma mem_compensatedExpCone_iff {κ : ℝ → ℝ} :
+    κ ∈ compensatedExpCone ↔ ∃ θ, compensatedExpFun θ = κ :=
+  Iff.rfl
 
-/-- The vector of a drift `a` and a Dirac mass at `l`. -/
-private lemma compensatedExpVec_dirac (A : Finset ℝ) (a : ℝ) (l : EReal) :
-    compensatedExpVec A (a, ⟨Measure.dirac l, inferInstance⟩) =
-      fun y : A ↦ a * (y : ℝ) + subgaussianCompensatedExp l y := by
-  funext y; simp [compensatedExpVec, integral_dirac]
+/-- The constraint `exp (t x - t ^ 2 / 2) - 1` of the two-sided null is in the cone, with the drift
+`t / (1 + t ^ 2)` and the mass `t ^ 2 / (1 + t ^ 2)` at `t`. -/
+private lemma exp_sub_one_mem_compensatedExpCone (t : ℝ) :
+    (fun x ↦ exp (t * x - t ^ 2 / 2) - 1) ∈ compensatedExpCone := by
+  refine mem_compensatedExpCone_iff.2 ⟨(t / (1 + t ^ 2),
+    ⟨(t ^ 2 / (1 + t ^ 2)).toNNReal • Measure.dirac (t : EReal), inferInstance⟩),
+    funext fun x ↦ ?_⟩
+  simp only [compensatedExpFun_apply, FiniteMeasure.toMeasure_mk, integral_smul_nnreal_measure,
+    integral_dirac, NNReal.smul_def,
+    Real.coe_toNNReal _ (by positivity : 0 ≤ t ^ 2 / (1 + t ^ 2)), smul_eq_mul]
+  rw [exp_sub_one_eq_mul_subgaussianCompensatedExp_add]
+  ring
 
-/-- On a finite set of points containing `0` and `±1`, the vectors below the vector of some
-parameters form a closed set: lower bounds at `0` and `±1` confine the parameters to a compact
-set. -/
-private lemma isClosed_setOf_le_compensatedExpVec (A : Finset ℝ) (h0 : (0 : ℝ) ∈ A)
-    (h1 : (1 : ℝ) ∈ A) (hm1 : (-1 : ℝ) ∈ A) :
-    IsClosed {v : A → ℝ | ∃ θ, v ≤ compensatedExpVec A θ} := by
-  refine LMLExplore.isClosed_setOf_exists_le (continuous_compensatedExpVec A) fun R ↦ ?_
-  set M := R + 2 * R * (‖compensatedExpBCF 1‖ + ‖compensatedExpBCF (-1)‖)
-  refine ⟨Set.Icc (-M) M ×ˢ {ν | ν.mass ≤ (2 * R).toNNReal},
-    isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal _),
-    fun θ v hv hθ ↦ ?_⟩
-  have hle : ∀ y : A, -R ≤ compensatedExpVec A θ y :=
-    fun y ↦ (neg_le_of_abs_le (hv y)).trans (hθ y)
-  have hR : 0 ≤ R := (abs_nonneg _).trans (hv ⟨0, h0⟩)
-  have h0' := hle ⟨0, h0⟩
-  have h1' := hle ⟨1, h1⟩
-  have hm1' := hle ⟨-1, hm1⟩
-  simp only [compensatedExpVec, mul_zero, zero_add, mul_one, mul_neg] at h0' h1' hm1'
-  have := mass_le_and_abs_le_of_le h0' h1' hm1'
-  exact ⟨abs_le.1 this.2, (Real.le_toNNReal_iff_coe_le (by linarith)).2 this.1⟩
+/-- The box of the cone at the points `0` and `±1`, its members that are at least `-1` there, is
+compact for the topology of pointwise convergence: the point `0` bounds the mass of `ν` by `2`, and
+the points `±1` then bound the drift `a`. -/
+private lemma isCompact_compensatedExpCone_box :
+    IsCompact {κ ∈ (compensatedExpCone : Set (ℝ → ℝ)) |
+      ∀ x ∈ ({0, 1, -1} : Finset ℝ), -1 ≤ κ x} := by
+  set M := 1 + 2 * 1 * (‖compensatedExpBCF 1‖ + ‖compensatedExpBCF (-1)‖)
+  refine isCompact_setOf_neg_one_le (S := Icc (-M) M ×ˢ {ν | ν.mass ≤ 2})
+    (fun _ ↦ mem_compensatedExpCone_iff) continuous_compensatedExpFun
+    (isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal 2))
+    fun θ hθ ↦ ?_
+  have h0 := hθ 0 (by simp)
+  have h1 := hθ 1 (by simp)
+  have hm1 := hθ (-1) (by simp)
+  simp only [compensatedExpFun_apply, mul_zero, zero_add, mul_one, mul_neg] at h0 h1 hm1
+  have hb := mass_le_and_abs_le_of_le h0 h1 hm1
+  refine ⟨abs_le.1 hb.2, ?_⟩
+  exact_mod_cast (by linarith [hb.1] : (θ.2.mass : ℝ) ≤ 2)
 
-/-- Nonnegative weights `q` on a finite set `A` of points, of positive total mass, under which `x`
-has mean `0` and every section `k (l, ·)` of the compensated kernel a nonpositive mean, define
-after normalisation a `1`-sub-Gaussian law: by the decomposition of the constraints
-`exp (t x - t ^ 2 / 2) - 1` through the kernel, each constraint has a nonpositive mean. -/
-private lemma hasSubgaussianMGF_sum_div_smul_dirac {A : Finset ℝ} {q : A → ℝ}
-    (hq0 : ∀ i, 0 ≤ q i) (hQ0 : 0 < ∑ i, q i) (hmean : ∑ i : A, (i : ℝ) * q i = 0)
-    (hker : ∀ l : EReal, ∑ i : A, subgaussianCompensatedExp l i * q i ≤ 0) :
-    HasSubgaussianMGF id 1 (∑ i : A, ENNReal.ofReal (q i / ∑ j, q j) • Measure.dirac (i : ℝ)) := by
-  set Q := ∑ i : A, q i with hQ
-  have hexp : ∀ t : ℝ, ∑ i : A, q i * exp (t * i) ≤ Q * exp (t ^ 2 / 2) := by
-    intro t
-    have h1 : ∑ i : A, (exp (t * i - t ^ 2 / 2) - 1) * q i ≤ 0 := by
-      have h := mul_nonpos_of_nonneg_of_nonpos (by positivity : 0 ≤ t ^ 2 / (1 + t ^ 2))
-        (hker t)
-      calc ∑ i : A, (exp (t * i - t ^ 2 / 2) - 1) * q i
-          = t ^ 2 / (1 + t ^ 2) * ∑ i : A, subgaussianCompensatedExp t i * q i +
-            t / (1 + t ^ 2) * ∑ i : A, (i : ℝ) * q i := by
-            simp_rw [exp_sub_one_eq_mul_subgaussianCompensatedExp_add, Finset.mul_sum,
-              ← Finset.sum_add_distrib]
-            exact Finset.sum_congr rfl fun i _ ↦ by ring
-        _ ≤ 0 := by rw [hmean, mul_zero, add_zero]; exact h
-    have h2 : ∀ i : A, (exp (t * i - t ^ 2 / 2) - 1) * q i =
-        exp (-(t ^ 2 / 2)) * (q i * exp (t * i)) - q i := by
-      intro i; rw [sub_eq_add_neg (t * _), exp_add]; ring
-    simp_rw [h2] at h1
-    rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← hQ] at h1
-    calc ∑ i : A, q i * exp (t * i)
-        = exp (t ^ 2 / 2) * (exp (-(t ^ 2 / 2)) * ∑ i : A, q i * exp (t * i)) := by
-          rw [← mul_assoc, ← exp_add]; simp
-      _ ≤ exp (t ^ 2 / 2) * Q := by gcongr; linarith
-      _ = Q * exp (t ^ 2 / 2) := mul_comm _ _
-  refine hasSubgaussianMGF_sum_smul_dirac (fun i ↦ div_nonneg (hq0 i) hQ0.le) _ fun t ↦ ?_
-  rw [NNReal.coe_one, one_mul]
-  calc ∑ i : A, q i / Q * exp (t * i) = (∑ i : A, q i * exp (t * i)) / Q := by
-        rw [Finset.sum_div]
-        exact Finset.sum_congr rfl fun i _ ↦ by ring
-    _ ≤ exp (t ^ 2 / 2) := by rw [div_le_iff₀ hQ0]; linarith [hexp t]
-
-/-- A linear functional on the vectors indexed by a finite set `A` of points, nonpositive on the
-vectors dominated by some `(a y + ∫ k (l, y) ∂ν(l))_{y ∈ A}`, is the weighting of the points by
-nonnegative weights `q` under which `x` has mean `0` and every section `k (l, ·)` of the
-compensated kernel a nonpositive mean. -/
-private lemma exists_weights_of_map_nonpos {A : Finset ℝ} (φ : StrongDual ℝ (A → ℝ))
-    (hφC : ∀ v : A → ℝ, (∃ θ, v ≤ compensatedExpVec A θ) → φ v ≤ 0) :
-    ∃ q : A → ℝ, (∀ v, φ v = ∑ i : A, v i * q i) ∧ (∀ i, 0 ≤ q i) ∧
-      ∑ i : A, (i : ℝ) * q i = 0 ∧
-      ∀ l : EReal, ∑ i : A, subgaussianCompensatedExp l i * q i ≤ 0 := by
-  set q : A → ℝ := fun i ↦ φ (fun j ↦ if i = j then 1 else 0) with hq
-  have hφsum : ∀ v, φ v = ∑ i : A, v i * q i := fun v ↦ by
-    simpa [smul_eq_mul] using LinearMap.pi_apply_eq_sum_univ (φ : (A → ℝ) →ₗ[ℝ] ℝ) v
-  refine ⟨q, hφsum, fun i ↦ ?_, ?_, fun l ↦ ?_⟩
-  -- the nonpositive vectors are dominated, so the weights are nonnegative
-  · have := hφC (-(fun j ↦ if i = j then (1 : ℝ) else 0)) ⟨(0, 0), by
-      rw [compensatedExpVec_zero]
-      intro j
-      simp only [Pi.neg_apply, Pi.zero_apply, neg_nonpos]
-      split_ifs <;> norm_num⟩
-    rw [map_neg] at this
-    linarith
-  -- `x` and `-x` are dominated (the drifts `±1`), so `x` has mean `0`
-  · have h1' := hφC (fun j : A ↦ (j : ℝ)) ⟨(1, 0), fun j ↦ by simp [compensatedExpVec]⟩
-    have h2' := hφC (fun j : A ↦ -(j : ℝ)) ⟨(-1, 0), fun j ↦ by simp [compensatedExpVec]⟩
-    rw [hφsum] at h1' h2'
-    simp only [neg_mul, Finset.sum_neg_distrib] at h2'
-    linarith
-  -- every section `k (l, ·)` is dominated (a Dirac mass at `l`), so it has a nonpositive mean
-  · have := hφC (fun j : A ↦ subgaussianCompensatedExp l j)
-      ⟨(0, ⟨Measure.dirac l, inferInstance⟩), by
-        rw [compensatedExpVec_dirac]; intro j; simp⟩
-    rwa [hφsum] at this
-
-/-- Let `E` have mean at most `1` under every finitely supported `1`-sub-Gaussian probability law.
-For nonnegative weights `q` on a finite set `A` of points, of positive total mass, under which `x`
-has mean `0` and every section `k (l, ·)` of the compensated kernel a nonpositive mean, the
-normalised weights are such a law, so the normalised weighted mean of `E` on `A` is at most `1`. -/
-private lemma sum_div_mul_toReal_le_one {E : ℝ → ℝ≥0∞}
-    (hE : ∀ μ ∈ subgaussianNull 1, (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) → ∫⁻ x, E x ∂μ ≤ 1)
-    {A : Finset ℝ} {q : A → ℝ} (hq0 : ∀ i, 0 ≤ q i) (hQ0 : 0 < ∑ i, q i)
-    (hmean : ∑ i : A, (i : ℝ) * q i = 0)
-    (hker : ∀ l : EReal, ∑ i : A, subgaussianCompensatedExp l i * q i ≤ 0) :
-    ∑ i : A, q i / (∑ j, q j) * (E i).toReal ≤ 1 := by
-  have hfin := ne_top_of_forall_lintegral_le_one hE
-  set Q := ∑ i : A, q i with hQ
-  have hw : ∀ i, 0 ≤ q i / Q := fun i ↦ div_nonneg (hq0 i) hQ0.le
-  have hsum1 : ∑ i : A, q i / Q = 1 := by rw [← Finset.sum_div, div_self hQ0.ne']
-  set P : Measure ℝ := ∑ i : A, ENNReal.ofReal (q i / Q) • Measure.dirac (i : ℝ) with hP
-  have hP1 : IsProbabilityMeasure P := LMLExplore.isProbabilityMeasure_sum_smul_dirac hw hsum1 _
-  have hPsg : HasSubgaussianMGF id 1 P := hasSubgaussianMGF_sum_div_smul_dirac hq0 hQ0 hmean hker
-  have hEP := hE P (mem_subgaussianNull_iff_hasSubgaussianMGF.2 ⟨hP1, hPsg⟩)
-    ⟨A, LMLExplore.sum_smul_dirac_compl_eq_zero fun i ↦ i.property⟩
-  rw [hP, LMLExplore.lintegral_sum_smul_dirac] at hEP
-  have hconv : ∑ i : A, ENNReal.ofReal (q i / Q) * E i =
-      ENNReal.ofReal (∑ i : A, q i / Q * (E i).toReal) := by
-    rw [ENNReal.ofReal_sum_of_nonneg fun i _ ↦ mul_nonneg (hw i) ENNReal.toReal_nonneg]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [ENNReal.ofReal_mul (hw i), ENNReal.ofReal_toReal (hfin i)]
-  rwa [hconv, ENNReal.ofReal_le_one] at hEP
-
-/-- Completeness on a finite set of points containing `0` and `±1`: a function whose mean is at
-most `1` under every finitely supported `1`-sub-Gaussian law is dominated there by some
-`1 + a x + ∫ k (l, x) ∂ν(l)`. The proof separates the point from the closed convex cone of the
-dominated vectors, and reads a finitely supported member of the null off the separating
-functional. -/
-private lemma exists_le_compensatedExpVec {E : ℝ → ℝ≥0∞}
-    (hE : ∀ μ ∈ subgaussianNull 1, (∃ s : Finset ℝ, μ (↑s)ᶜ = 0) → ∫⁻ x, E x ∂μ ≤ 1)
-    (A : Finset ℝ) (h0 : (0 : ℝ) ∈ A) (h1 : (1 : ℝ) ∈ A) (hm1 : (-1 : ℝ) ∈ A) :
-    ∃ θ : ℝ × FiniteMeasure EReal, (fun y : A ↦ (E y).toReal - 1) ≤ compensatedExpVec A θ := by
-  set C : Set (A → ℝ) := {v | ∃ θ, v ≤ compensatedExpVec A θ} with hC
-  have hconv : Convex ℝ C := by
-    rintro v₁ ⟨θ₁, h₁⟩ v₂ ⟨θ₂, h₂⟩ a b ha hb -
-    refine ⟨(a * θ₁.1 + b * θ₂.1, a.toNNReal • θ₁.2 + b.toNNReal • θ₂.2), ?_⟩
-    rw [compensatedExpVec_add_smul A θ₁ θ₂ ha hb]
-    exact add_le_add (smul_le_smul_of_nonneg_left h₁ ha) (smul_le_smul_of_nonneg_left h₂ hb)
-  have hcone : ∀ v ∈ C, ∀ c : ℝ, 0 ≤ c → c • v ∈ C := by
-    rintro v ⟨θ, hθ⟩ c hc
-    refine ⟨(c * θ.1 + 0 * θ.1, c.toNNReal • θ.2 + (0 : ℝ).toNNReal • θ.2), ?_⟩
-    rw [compensatedExpVec_add_smul A θ θ hc le_rfl, zero_smul, add_zero]
-    exact smul_le_smul_of_nonneg_left hθ hc
-  have hclosed : IsClosed C := isClosed_setOf_le_compensatedExpVec A h0 h1 hm1
-  by_contra hv₀
-  obtain ⟨φ, u, hφ, hu⟩ := geometric_hahn_banach_closed_point hconv hclosed hv₀
-  -- `0 ∈ C`, so the separation level `u` is positive
-  have hu0 : 0 < u := by simpa using hφ 0 ⟨(0, 0), by rw [compensatedExpVec_zero]⟩
-  -- `C` is a cone, so `φ` is nonpositive on it
-  have hφC : ∀ v ∈ C, φ v ≤ 0 := by
-    intro v hv
-    by_contra hpos
-    have hpos' : 0 < φ v := lt_of_not_ge hpos
-    have := hφ ((u / φ v + 1) • v) (hcone v hv _ (by positivity))
-    rw [map_smul, smul_eq_mul, add_mul, div_mul_cancel₀ _ hpos'.ne'] at this
-    linarith
-  obtain ⟨q, hφsum, hq0, hmean, hker⟩ := exists_weights_of_map_nonpos φ hφC
-  -- the vector of `E - 1` has a positive mean under `q`
-  have hpos : 0 < ∑ i : A, ((E i).toReal - 1) * q i := by rw [← hφsum]; linarith
-  set Q := ∑ i : A, q i with hQ
-  have hQ0 : 0 < Q := by
-    rcases (Finset.sum_nonneg fun i _ ↦ hq0 i : 0 ≤ Q).lt_or_eq with h | h
-    · exact h
-    · exfalso
-      have h' := (Finset.sum_eq_zero_iff_of_nonneg fun i _ ↦ hq0 i).1 h.symm
-      have : ∑ i : A, ((E i).toReal - 1) * q i = 0 :=
-        Finset.sum_eq_zero fun i hi ↦ by rw [h' i hi, mul_zero]
-      linarith
-  -- but its normalised mean is at most `0`, as the normalised weights are a member of the null
-  have hle := sum_div_mul_toReal_le_one hE hq0 hQ0 hmean hker
-  have hrw : ∑ i : A, ((E i).toReal - 1) * q i =
-      Q * (∑ i : A, q i / Q * (E i).toReal - 1) := by
-    rw [mul_sub, Finset.mul_sum, mul_one]
-    simp only [sub_mul, Finset.sum_sub_distrib, one_mul]
-    congr 1
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    field_simp
-  rw [hrw] at hpos
-  nlinarith
-
-/-- **Completeness of the class.** Every function `E : ℝ → ℝ≥0∞`, measurable or not, whose mean
-is at most `1` under every finitely supported `1`-sub-Gaussian probability law is dominated at
+/-- **Completeness of the class** [EVR26, Note 21, Statement 3], a case of the domination from a
+compact box [EVR26, Note 56, Theorem 2]. Every function `E : ℝ → ℝ≥0∞`, measurable or not, whose
+mean is at most `1` under every finitely supported `1`-sub-Gaussian probability law is dominated at
 every point by a nonnegative function `1 + a x + ∫ k (l, x) ∂ν(l)`, for a real `a` and a finite
 measure `ν` on the extended line. -/
 theorem exists_le_ofReal_one_add_integral_subgaussianCompensatedExp {E : ℝ → ℝ≥0∞}
@@ -765,43 +616,27 @@ theorem exists_le_ofReal_one_add_integral_subgaussianCompensatedExp {E : ℝ →
     ∃ (a : ℝ) (ν : Measure EReal), IsFiniteMeasure ν ∧
       (∀ x, 0 ≤ 1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν) ∧
       ∀ x, E x ≤ ENNReal.ofReal (1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν) := by
-  have hfin := ne_top_of_forall_lintegral_le_one hE
-  set M := 1 + 2 * 1 * (‖compensatedExpBCF 1‖ + ‖compensatedExpBCF (-1)‖)
-  set K : Set (ℝ × FiniteMeasure EReal) := Set.Icc (-M) M ×ˢ {ν | ν.mass ≤ 2}
-  have hK : IsCompact K :=
-    isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal 2)
-  set t : ℝ → Set (ℝ × FiniteMeasure EReal) := fun x ↦
-    {θ | (E x).toReal ≤ 1 + θ.1 * x + ∫ l, subgaussianCompensatedExp l x ∂(θ.2 : Measure EReal)}
-  have ht : ∀ x, IsClosed (t x) := fun x ↦ by
-    have h := FiniteMeasure.continuous_integral_boundedContinuousFunction (compensatedExpBCF x)
-    simp only [coe_compensatedExpBCF] at h
-    exact isClosed_le continuous_const
-      ((continuous_const.add (continuous_fst.mul continuous_const)).add (h.comp continuous_snd))
-  have hfip : ∀ u : Finset ℝ, (K ∩ ⋂ i ∈ u, t i).Nonempty := by
-    intro u
-    set A : Finset ℝ := insert 0 (insert 1 (insert (-1) u)) with hA
-    obtain ⟨θ, hθ⟩ := exists_le_compensatedExpVec hE A (by simp [A]) (by simp [A]) (by simp [A])
-    have hy : ∀ y ∈ A, (E y).toReal ≤
-        1 + θ.1 * y + ∫ l, subgaussianCompensatedExp l y ∂(θ.2 : Measure EReal) := by
-      intro y hy
-      have := hθ ⟨y, hy⟩
-      simp only [compensatedExpVec] at this
-      linarith
-    have h0 := hy 0 (by simp [A])
-    have h1 := hy 1 (by simp [A])
-    have hm1 := hy (-1) (by simp [A])
-    have hb := mass_le_and_abs_le_of_le (a := θ.1) (R := 1) (ν := θ.2)
-      (by linarith [ENNReal.toReal_nonneg (a := E 0)])
-      (by linarith [ENNReal.toReal_nonneg (a := E 1)])
-      (by linarith [ENNReal.toReal_nonneg (a := E (-1))])
-    have h2 : (θ.2.mass : ℝ) ≤ 2 := by linarith [hb.1]
-    refine ⟨θ, ⟨abs_le.1 hb.2, ?_⟩, Set.mem_iInter₂.2 fun x hx ↦ hy x (by simp [A, hx])⟩
-    exact_mod_cast h2
-  obtain ⟨θ, -, hθt⟩ := hK.inter_iInter_nonempty t ht hfip
-  refine ⟨θ.1, θ.2, inferInstance, fun x ↦ ?_, fun x ↦ ?_⟩
-  · exact ENNReal.toReal_nonneg.trans (Set.mem_iInter.1 hθt x)
-  · rw [← ENNReal.ofReal_toReal (hfin x)]
-    exact ENNReal.ofReal_le_ofReal (Set.mem_iInter.1 hθt x)
+  set G : Set (ℝ → ℝ) := range fun l : ℝ ↦ fun x ↦ exp (l * x - ((1 : ℝ≥0) : ℝ) * l ^ 2 / 2) - 1
+  have hnull : subgaussianNull 1 = constraintNull G := subgaussianNull_def 1
+  rw [hnull] at hE
+  -- Step 1: every point is charged by a finitely supported member of the null
+  have hC (x : ℝ) : ∃ q ∈ finSuppConstraintLaws G, 0 < q x := by
+    obtain ⟨μ, hμ1, hμ, ⟨s, hs⟩, hx⟩ := exists_hasSubgaussianMGF_measure_singleton_pos one_pos x
+    have hμG := mem_subgaussianNull_iff_hasSubgaussianMGF.2 ⟨hμ1, hμ⟩
+    rw [hnull] at hμG
+    obtain ⟨q, hq, hqμ⟩ := exists_mem_finSuppConstraintLaws_of_mem_constraintNull hμG hs
+    exact ⟨q, hq, by rw [hqμ]; exact ENNReal.toReal_pos hx.ne' (measure_ne_top μ _)⟩
+  -- Step 2: the constraints are in the cone
+  have hGK : G ⊆ compensatedExpCone := by
+    rintro _ ⟨t, rfl⟩
+    simpa only [NNReal.coe_one, one_mul, SetLike.mem_coe] using exp_sub_one_mem_compensatedExpCone t
+  -- Step 3: the domination from the compact box at `0` and `±1`
+  obtain ⟨κ, hκ, hθ, hθE⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK
+    isCompact_compensatedExpCone_box
+    (mem_finitaryBets_of_forall_lintegral_le_one (by rintro _ ⟨l, rfl⟩; fun_prop) hE)
+  obtain ⟨θ, rfl⟩ := mem_compensatedExpCone_iff.1 hκ
+  simp only [compensatedExpFun_apply, ← add_assoc] at hθ hθE
+  exact ⟨θ.1, θ.2, inferInstance, fun x ↦ by linarith [hθ x], hθE⟩
 
 /-- **The complete class.** Every e-variable for the two-sided `1`-sub-Gaussian null is dominated
 at every point by a nonnegative function `1 + a x + ∫ k (l, x) ∂ν(l)`, for a real `a` and a
