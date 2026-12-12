@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Order.Filter.AtTopBot.Defs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
+import Mathlib.Analysis.Asymptotics.LinearGrowth
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Exp
@@ -312,22 +313,10 @@ lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ
 lemma tendsto_nhds_top_of_liminf_log_div_pos {x : ℕ → ℝ≥0∞}
     (hx : 0 < liminf (fun n : ℕ ↦ log (x n) / (n : EReal)) atTop) :
     Tendsto x atTop (𝓝 ∞) := by
-  obtain ⟨c, hc0, hc⟩ := EReal.lt_iff_exists_real_btwn.1 hx
-  rw [EReal.coe_pos] at hc0
-  rw [ENNReal.tendsto_nhds_top_iff_nat]
-  intro M
-  -- eventually `n c > log (M + 1)`, and `n c < log (x n)`
-  obtain ⟨N, hN⟩ := exists_nat_gt (Real.log (M + 1) / c)
-  filter_upwards [eventually_lt_of_lt_liminf hc (by isBoundedDefault), eventually_gt_atTop 0,
-    eventually_ge_atTop N] with n hn hn0 hnN
-  rw [EReal.coe_lt_div_natCast_iff hn0] at hn
-  have hlogM : log (M : ℝ≥0∞) ≤ ((Real.log (M + 1) : ℝ) : EReal) := by
-    rw [← log_ofReal_of_pos (by positivity)]
-    exact log_le_log (by rw [ENNReal.ofReal_add (by positivity) zero_le_one]; simp)
-  have hMc : Real.log (M + 1) < n * c := by
-    rw [← div_lt_iff₀ hc0]
-    exact hN.trans_le (by exact_mod_cast hnN)
-  exact log_lt_log_iff.1 ((hlogM.trans_lt (EReal.coe_lt_coe_iff.2 hMc)).trans hn)
+  -- `hx` says that `log ∘ x` has a positive lower linear growth `LinearGrowth.linearGrowthInf`,
+  -- so it tends to `⊤`, and `log` is a homeomorphism from `ℝ≥0∞` onto `EReal`
+  rw [logHomeomorph.isInducing.tendsto_nhds_iff, Function.comp_def]
+  simpa using LinearGrowth.tendsto_atTop_of_linearGrowthInf_pos (u := fun n ↦ log (x n)) hx
 
 /-- A sequence whose logarithm decays at a positive rate, `limsup (1/n) log (x n) < 0`, tends to
 `0`. -/

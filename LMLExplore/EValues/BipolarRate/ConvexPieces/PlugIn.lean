@@ -225,13 +225,12 @@ theorem isEProcess_minPlugInLikelihoodRatio {C : κ → Set (ι → ℝ)} (hC : 
     (hψhat01 : ∀ k ω, ψhat k ω ∈ univ.pi fun _ ↦ Ioo 0 1) :
     IsEProcess (minPlugInLikelihoodRatio ψhat lam) Filtration.piLT
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT) := by
-  refine isEProcess_iff_forall_singleton.2 ⟨adapted_minPlugInLikelihoodRatio hψhat lam,
-    fun P hP ↦ ?_⟩
+  refine .of_forall_exists_isTestSupermartingale (adapted_minPlugInLikelihoodRatio hψhat lam)
+    fun P hP ↦ ?_
   obtain ⟨j, hj⟩ := mem_iUnion.1 hP
-  have hE := (isTestSupermartingale_plugInLikelihoodRatio (hC j) (hC01 j) (hlam01 j) (hlam j)
-    (hmin j) hψhat hψhat01).isEProcess.anti_set (singleton_subset_iff.2 hj)
-  exact hE.mono (adapted_minPlugInLikelihoodRatio hψhat lam) fun n ω ↦
-    minPlugInLikelihoodRatio_le ψhat lam j n ω
+  exact ⟨_, (isTestSupermartingale_plugInLikelihoodRatio (hC j) (hC01 j) (hlam01 j) (hlam j)
+    (hmin j) hψhat hψhat01).anti_set (singleton_subset_iff.2 hj),
+    fun n ↦ .of_forall fun ω ↦ minPlugInLikelihoodRatio_le ψhat lam j n ω⟩
 
 /-- **The plug-in intersection–union test has level `α`, whatever the estimate**
 [EVR26, Note 32, Statement 4]. Under the hypotheses of `isEProcess_minPlugInLikelihoodRatio`,

@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
@@ -543,8 +544,7 @@ lemma tsum_mul_lintegral_prod_eq {α : Type*} [MeasurableSpace α] [Countable α
     [MeasurableSingletonClass α] {ν : Measure (Measure α)} (hν : ∀ᵐ μ ∂ν, IsFiniteMeasure μ)
     (f : (ι → α) → ℝ≥0∞) :
     ∑' x, f x * ∫⁻ μ, ∏ i, μ {x i} ∂ν = ∫⁻ μ, ∫⁻ x, f x ∂(Measure.pi fun _ : ι ↦ μ) ∂ν := by
-  simp_rw [← lintegral_const_mul _ (measurable_prod_measure_singleton _)]
-  rw [← lintegral_tsum fun x ↦ ((measurable_prod_measure_singleton x).const_mul _).aemeasurable]
+  rw [← lintegral_tsum_const_mul f fun x ↦ (measurable_prod_measure_singleton x).aemeasurable]
   refine lintegral_congr_ae (hν.mono fun μ hμ ↦ ?_)
   simp_rw [lintegral_countable', Measure.pi_singleton]
 

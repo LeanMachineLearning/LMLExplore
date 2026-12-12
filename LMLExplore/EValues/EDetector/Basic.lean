@@ -249,21 +249,12 @@ theorem isEDetector_tsum_mul {ι : Type*} [Countable ι] {M : ι → ℕ → Ω 
   -- `Measurable.tsum` takes the σ-algebra as an anonymous instance, so `ℱ n` is installed as one
   refine ⟨fun n ↦ letI := ℱ n; Measurable.tsum fun i ↦ ((hM i).adapted n).const_mul (w i),
     fun τ hτ hτ_top P hP ↦ ?_⟩
-  have hMτ (i : ι) : Measurable (stoppedValue (M i) τ) :=
-    measurable_stoppedValue_of_countable (hM i).measurable hτ.measurable'
   -- the mixture at `τ` is the mixture of the values at `τ`, by definition of `stoppedValue`
   have h_eq : stoppedValue (fun n ω ↦ ∑' i, w i * M i n ω) τ =
       fun ω ↦ ∑' i, w i * stoppedValue (M i) τ ω := rfl
-  calc ∫⁻ ω, stoppedValue (fun n ω ↦ ∑' i, w i * M i n ω) τ ω ∂P
-      = ∑' i, w i * ∫⁻ ω, stoppedValue (M i) τ ω ∂P := by
-        rw [h_eq, lintegral_tsum fun i ↦ ((hMτ i).const_mul (w i)).aemeasurable]
-        exact tsum_congr fun i ↦ lintegral_const_mul _ (hMτ i)
-    _ ≤ ∑' i, w i * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := tsum_le_tsum fun i ↦
-        mul_le_mul_of_nonneg_left ((hM i).lintegral_le τ hτ hτ_top P hP) zero_le
-    _ = (∑' i, w i) * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := ENNReal.tsum_mul_right
-    _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by
-        calc _ ≤ 1 * ∫⁻ ω, ENat.toENNReal (τ ω) ∂P := by gcongr
-          _ = _ := one_mul _
+  rw [h_eq]
+  exact lintegral_tsum_mul_le (fun i ↦ (measurable_stoppedValue_of_countable (hM i).measurable
+    hτ.measurable').aemeasurable) (fun i ↦ (hM i).lintegral_le τ hτ hτ_top P hP) hw
 
 /-- The e-detectors for a null form a convex set: a convex combination `a • M + b • N`, with
 `a + b = 1`, of two e-detectors is an e-detector. This is the case of finite mixtures of
@@ -372,20 +363,17 @@ products `n ↦ ∏ k ∈ [j, n), F k` form an e-process from time `j`. -/
 theorem isEProcessFrom_prod_Ico (j : ℕ) (hF_meas : ∀ k, j ≤ k → Measurable[ℱ (k + 1)] (F k))
     (hF : ∀ k, j ≤ k → IsCondEVar (F k) (ℱ k) S) :
     IsEProcessFrom (fun n ω ↦ ∏ k ∈ Finset.Ico j n, F k ω) j ℱ S := by
-  have hadapted : Adapted ℱ fun n ω ↦ ∏ k ∈ Finset.Ico j n, F k ω := fun n ↦
-    Finset.measurable_fun_prod _ fun k hk ↦
-      (hF_meas k (Finset.mem_Ico.1 hk).1).mono (ℱ.mono (Finset.mem_Ico.1 hk).2) le_rfl
-  -- each step from `n ≥ j` multiplies the `ℱ n`-measurable product by the factor `F n`
-  have hM : IsENNSupermartingale (fun n ω ↦ ∏ k ∈ Finset.Ico j n, F k ω) ℱ S := by
-    refine ⟨hadapted, fun P hP n s hs ↦ ?_⟩
-    by_cases hjn : j ≤ n
-    · simp_rw [Finset.prod_Ico_succ_top hjn]
-      exact (hF n hjn).setLIntegral_mul_le (ℱ.le n) hP (hadapted n) hs
-    · rw [Finset.Ico_eq_empty_of_le (by omega : n + 1 ≤ j),
-        Finset.Ico_eq_empty_of_le (by omega : n ≤ j)]
-  refine hM.isEProcessFrom ?_
-  simp only [Finset.Ico_self, Finset.prod_empty]
-  exact isCondEVar_one
+  -- the factors set to `1` before `j` have the products `∏ k ∈ [j, n), F k` from time `0`
+  have h_eq (n : ℕ) (ω : Ω) :
+      ∏ k ∈ Finset.range n, (if j ≤ k then F k ω else 1) = ∏ k ∈ Finset.Ico j n, F k ω := by
+    rw [← Finset.prod_filter, Finset.range_eq_Ico, Finset.Ico_filter_le, Nat.zero_max]
+  -- and these products form a supermartingale
+  have hM := isENNSupermartingale_mul_prod (ℱ := ℱ) (S := S) (M₀ := 1) measurable_const
+    (F := fun k ω ↦ if j ≤ k then F k ω else 1)
+    (fun k ↦ by by_cases hjk : j ≤ k <;> simp [hjk, hF_meas k])
+    (fun k ↦ by by_cases hjk : j ≤ k <;> simp [hjk, hF k, ← Pi.one_def])
+  simp only [Pi.one_apply, one_mul, h_eq] at hM
+  exact hM.isEProcessFrom (by simp [← Pi.one_def])
 
 /-! ### The Shiryaev–Roberts and CUSUM e-detectors -/
 

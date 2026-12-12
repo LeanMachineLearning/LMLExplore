@@ -90,12 +90,12 @@ section SubPsiProcess
 variable {S V : Θ → ℕ → Ω → ℝ} {φ : Θ → ℝ → ℝ} {𝒩 : Θ → Set (Measure Ω)}
 
 /-- **Confidence sequences from sub-ψ processes** [HRMS21, §3]. For a family of `l₀`-sub-`φ θ`
-processes `(S θ, V θ)` on `Λ` for nulls `𝒩 θ` of probability measures, with `S θ` and `V θ`
-adapted, and for every `t ∈ Λ`, the parameters `θ` with
+processes `(S θ, V θ)` on `Λ` for nulls `𝒩 θ` of measures of mass at most `1`, with `S θ` and
+`V θ` adapted, and for every `t ∈ Λ`, the parameters `θ` with
 `l₀⁻¹ exp (t S θ n - φ θ t V θ n) < α⁻¹` form a confidence sequence at level `α`. -/
 theorem isConfSeq_of_isSubPsiProcess {l₀ : ℝ≥0∞}
     (h : ∀ θ, IsSubPsiProcess (S θ) (V θ) (φ θ) Λ l₀ ℱ (𝒩 θ))
-    (h𝒩 : ∀ θ, ∀ P ∈ 𝒩 θ, IsProbabilityMeasure P) (hS : ∀ θ n, Measurable[ℱ n] (S θ n))
+    (h𝒩 : ∀ θ, ∀ P ∈ 𝒩 θ, P univ ≤ 1) (hS : ∀ θ n, Measurable[ℱ n] (S θ n))
     (hV : ∀ θ n, Measurable[ℱ n] (V θ n)) (ht : t ∈ Λ) (α : ℝ≥0∞) :
     IsConfSeq
       (fun n ω ↦ {θ | l₀⁻¹ * ENNReal.ofReal (exp (t * S θ n ω - φ θ t * V θ n ω)) < α⁻¹}) ℱ 𝒩
@@ -103,12 +103,12 @@ theorem isConfSeq_of_isSubPsiProcess {l₀ : ℝ≥0∞}
   isConfSeq_of_isEProcess (fun θ ↦ (h θ).isEProcess (h𝒩 θ) (hS θ) (hV θ) ht) α
 
 /-- **Confidence sequences from sub-ψ processes, logarithmic form** [HRMS21, §3]. For a family of
-`1`-sub-`φ θ` processes `(S θ, V θ)` on `Λ` for nulls `𝒩 θ` of probability measures, with `S θ`
-and `V θ` adapted, for every `t ∈ Λ` and every level `δ > 0`, the parameters `θ` with
+`1`-sub-`φ θ` processes `(S θ, V θ)` on `Λ` for nulls `𝒩 θ` of measures of mass at most `1`, with
+`S θ` and `V θ` adapted, for every `t ∈ Λ` and every level `δ > 0`, the parameters `θ` with
 `t S θ n - φ θ t V θ n < log δ⁻¹` form a confidence sequence at level `δ`. -/
 theorem isConfSeq_lt_log_of_isSubPsiProcess
     (h : ∀ θ, IsSubPsiProcess (S θ) (V θ) (φ θ) Λ 1 ℱ (𝒩 θ))
-    (h𝒩 : ∀ θ, ∀ P ∈ 𝒩 θ, IsProbabilityMeasure P) (hS : ∀ θ n, Measurable[ℱ n] (S θ n))
+    (h𝒩 : ∀ θ, ∀ P ∈ 𝒩 θ, P univ ≤ 1) (hS : ∀ θ n, Measurable[ℱ n] (S θ n))
     (hV : ∀ θ n, Measurable[ℱ n] (V θ n)) (ht : t ∈ Λ) (hδ : 0 < δ) :
     IsConfSeq (fun n ω ↦ {θ | t * S θ n ω - φ θ t * V θ n ω < log δ⁻¹}) ℱ 𝒩
       (ENNReal.ofReal δ) := by
@@ -135,7 +135,7 @@ theorem isConfSeq_lt_log_condEVarNull (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)
   have h := isConfSeq_lt_log_of_isSubPsiProcess (φ := fun _ ↦ ψ) (Λ := Λ) (ℱ := ℱ)
     (S := fun m n ω ↦ ∑ k ∈ range n, (X k ω - m)) (V := fun _ n _ ↦ n)
     (fun m ↦ isSubPsiProcess_sum_condEVarNull fun k ↦ (hX k).sub_const m)
-    (fun _ _ hP ↦ isProbabilityMeasure_of_mem_condEVarNull hP)
+    (fun _ _ hP ↦ (isProbabilityMeasure_of_mem_condEVarNull hP).measure_univ.le)
     (fun m ↦ adapted_sum_range fun k ↦ (hX k).sub_const m)
     (fun _ _ ↦ measurable_const) ht hδ
   simpa only [Finset.sum_sub_distrib, sum_const, card_range, nsmul_eq_mul, mul_comm (ψ t)]
@@ -261,7 +261,7 @@ private lemma isConfSeq_mul_sum_sub_mul_log_lt_log_of_subset {𝒩 : I → Set (
     (φ := fun (q : I) t ↦ log (1 - q + q * exp t))
     (S := fun _ n ω ↦ ∑ k ∈ range n, X k ω) (V := fun _ n _ ↦ n)
     (fun q ↦ (isSubPsiProcess_sum_condEVarNull hX).anti_set (h𝒩 q))
-    (fun q _ hP ↦ isProbabilityMeasure_of_mem_condEVarNull (h𝒩 q hP))
+    (fun q _ hP ↦ (isProbabilityMeasure_of_mem_condEVarNull (h𝒩 q hP)).measure_univ.le)
     (fun _ ↦ adapted_sum_range hX) (fun _ _ ↦ measurable_const) ht hδ
   simpa only [mul_comm (log _)] using h
 
@@ -323,7 +323,7 @@ theorem isConfSeq_sum_sub_div_lt_mul_of_condExp_sq_le (hX : ∀ k, Measurable[�
       (ENNReal.ofReal δ) := by
   have h := isConfSeq_lt_log_of_isSubPsiProcess
     (fun m ↦ isSubPsiProcess_sum_sum_of_condExp_sq_le (X := fun k ω ↦ X k ω - m)
-      (fun k ↦ (hX k).sub_const m) hv hb) (fun _ _ hP ↦ hP.1)
+      (fun k ↦ (hX k).sub_const m) hv hb) (fun _ _ hP ↦ hP.1.measure_univ.le)
     (fun m ↦ adapted_sum_range fun k ↦ (hX k).sub_const m)
     (fun _ ↦ adapted_sum_range fun k ↦ (hv k).mono (ℱ.mono k.le_succ) le_rfl)
     (Set.mem_Ici.2 ht0.le) hδ

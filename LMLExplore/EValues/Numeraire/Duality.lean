@@ -304,16 +304,9 @@ lemma tfae_eq_ripr_of_dominated [IsProbabilityMeasure Q] [SigmaFinite μ]
     rintro rfl P hP
     rw [lintegral_congr_ae (h_div P hP)]
     exact lintegral_rnDeriv_ripr_le_one hS hQS (subset_effectiveSet hP)
-  tfae_have 2 → 1 := fun h ↦ by
-    have hX := (isNumeraire_div_rnDeriv_iff hS hSμ hQμ hR hQR).mpr h
-    have h_eq : (fun ω ↦ Q.rnDeriv μ ω / R.rnDeriv μ ω) =ᵐ[Q] Q.rnDeriv R :=
-      hQR.ae_le (Measure.rnDeriv_eq_div hQμ hRμ).symm
-    rw [hX.ripr_eq hS]
-    calc R = Q.withDensity (R.rnDeriv Q) := (Measure.withDensity_rnDeriv_eq R Q hRQ).symm
-    _ = Q.withDensity fun ω ↦ (Q.rnDeriv μ ω / R.rnDeriv μ ω)⁻¹ := by
-      refine withDensity_congr_ae ?_
-      filter_upwards [h_eq, Measure.inv_rnDeriv hQR] with ω hω h_inv
-      rw [hω, ← h_inv, Pi.inv_apply]
+  tfae_have 2 → 1 := fun h ↦
+    (((isNumeraire_div_rnDeriv_iff hS hSμ hQμ hR hQR).mpr h).ripr_eq_of_ae_eq_rnDeriv hS
+      (hQR.ae_le (Measure.rnDeriv_eq_div hQμ hRμ).symm) hQR hRQ).symm
   -- `((1 - t) r + t p) / r = 1 - t + t p / r` where `r` is positive and finite
   tfae_have 2 ↔ 3 := by
     have hr_pos : ∀ᵐ ω ∂Q, R.rnDeriv μ ω ≠ 0 := by

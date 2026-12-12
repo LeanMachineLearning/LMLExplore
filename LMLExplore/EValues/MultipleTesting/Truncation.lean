@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.EBH
 import LMLExplore.Basic.ENNReal.BigOperators
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # The truncation of e-values to the grid of e-BH

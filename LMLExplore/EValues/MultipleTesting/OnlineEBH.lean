@@ -198,9 +198,8 @@ for the false discovery proportion. -/
 theorem IsWeightedSelfConsistent.mem_dynamicEClosure [DecidableEq ι] {ω : Ω} (hRI : R ⊆ I t)
     (h : IsWeightedSelfConsistent γ (E · ω) α R) :
     R ∈ dynamicEClosure fdp α (arrivedECollection (weightedECollection γ E) I) I t ω :=
-  mem_dynamicEClosure_arrivedECollection.2 ⟨hRI, fun _ _ _ ↦ by
-    rw [weightedECollection_def]
-    exact h.fdp_le _⟩
+  mem_dynamicEClosure_arrivedECollection.2
+    ⟨hRI, fun S _ _ ↦ ProbabilityTheory.mem_eClosure.1 h.mem_eClosure S⟩
 
 /-- **Weighted self-consistent sets control the SupFDR** [FXR26, Proposition 2.1]: for weights of
 sum at most `1` and e-variables `E i` for the hypotheses, with no assumption on their dependence,

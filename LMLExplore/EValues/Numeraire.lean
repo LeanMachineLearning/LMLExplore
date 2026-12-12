@@ -65,9 +65,11 @@ almost surely positive.
   exactly when it is in the effective null. This is how [LRR25] identifies the reverse
   information projection in its Examples 4.4 and 4.9, where `Q` is in the effective null but not
   in the null.
-* `ProbabilityTheory.IsNumeraire.ripr_eq_of_ae_eq_rnDeriv`: a numeraire that is `Q`-almost surely
-  the likelihood ratio `Q.rnDeriv R` against a measure `R` equivalent to `Q` identifies `R` as the
-  reverse information projection.
+* `ProbabilityTheory.IsNumeraire.ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv`,
+  `ProbabilityTheory.IsNumeraire.ripr_eq_of_ae_eq_rnDeriv`: a numeraire that is `Q`-almost surely
+  the likelihood ratio `Q.rnDeriv R` against a measure `R` with `Q ≪ R` identifies the part of `R`
+  absolutely continuous with respect to `Q` as the reverse information projection, and `R` itself
+  when `R` is equivalent to `Q`.
 * `ProbabilityTheory.isNumeraire_div_rnDeriv_iff`: **the dominated criterion** [LRR25,
   Theorem 4.7]: for a null `S` of measures of mass at most one, with densities `q` of `Q` and `p` of
   `P ∈ S` with respect to a σ-finite reference measure, and with `r` the density of a member `R`
@@ -379,17 +381,25 @@ theorem isNumeraire_iff_exists_ae_eq_rnDeriv [IsProbabilityMeasure Q]
     (rnDeriv_ripr hS (hQS.ae_ne_top (isEVar_numeraire Q hS))).symm
 
 /-- For a null `S` of measures of mass at most `1`, a numeraire that is `Q`-almost surely the
+likelihood ratio `Q.rnDeriv R` against a σ-finite measure `R` with `Q ≪ R` identifies the reverse
+information projection of `Q` onto `S` as `Q.withDensity (R.rnDeriv Q)`, the part of `R`
+absolutely continuous with respect to `Q`. -/
+theorem IsNumeraire.ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv [IsFiniteMeasure Q]
+    [SigmaFinite R] (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsNumeraire X S Q)
+    (hXR : X =ᵐ[Q] Q.rnDeriv R) (hQR : Q ≪ R) :
+    ripr Q S = Q.withDensity (R.rnDeriv Q) := by
+  rw [hX.ripr_eq hS]
+  exact withDensity_congr_ae ((hXR.fun_comp (·⁻¹)).trans (Measure.inv_rnDeriv hQR))
+
+/-- For a null `S` of measures of mass at most `1`, a numeraire that is `Q`-almost surely the
 likelihood ratio `Q.rnDeriv R` against a σ-finite measure `R` equivalent to `Q` identifies `R` as
 the reverse information projection of `Q` onto `S`. -/
 theorem IsNumeraire.ripr_eq_of_ae_eq_rnDeriv [IsFiniteMeasure Q] [SigmaFinite R]
     (hS : ∀ P ∈ S, P univ ≤ 1) (hX : IsNumeraire X S Q) (hXR : X =ᵐ[Q] Q.rnDeriv R)
     (hQR : Q ≪ R) (hRQ : R ≪ Q) :
     ripr Q S = R := by
-  rw [hX.ripr_eq hS]
-  calc Q.withDensity (fun ω ↦ (X ω)⁻¹)
-  _ = Q.withDensity (R.rnDeriv Q) :=
-    withDensity_congr_ae ((hXR.fun_comp (·⁻¹)).trans (Measure.inv_rnDeriv hQR))
-  _ = R := Measure.withDensity_rnDeriv_eq R Q hRQ
+  rw [hX.ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv hS hXR hQR,
+    Measure.withDensity_rnDeriv_eq R Q hRQ]
 
 /-- For a null `S` of measures of mass at most `1` and a member `R` of the effective null
 equivalent to the probability measure `Q`, if the likelihood ratio `Q.rnDeriv R` is an e-variable,

@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.MeasureTheory.Function.ConditionalExpectation.Sum
-public import LMLExplore.Probability.Martingale.Basic
+public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
@@ -30,7 +30,10 @@ the conditional variances rather than with the range.
 The argument rests on Bennett's bound `exp (l x) ≤ 1 + l x + ψ_b(l) x ^ 2` for `x ≤ b`, with
 `ψ_b(l) = (exp (l b) - 1 - l b) / b ^ 2` (`Real.exp_mul_le_one_add_mul_add_mul_sq`). Integrated
 conditionally, it gives `E[exp (l X n - c E[X n ^ 2 | ℱ n]) | ℱ n] ≤ 1` for `l ≥ 0` and every
-`c ≥ ψ_b(l)`. Then `exp (l S n - c W n)` is a nonnegative supermartingale started at `1`, and
+`c ≥ ψ_b(l)`, so that the bet `exp (l X n - c v n)` is a conditional e-variable given `ℱ n` for
+every `ℱ n`-measurable bound `v n` on `E[X n ^ 2 | ℱ n]`. The product of these bets,
+`exp (l S n - c ∑ k < n, v k)`, is then an `ℝ≥0∞`-valued supermartingale. With
+`v n = E[X n ^ 2 | ℱ n]`, `exp (l S n - c W n)` is a nonnegative supermartingale started at `1`, and
 Ville's inequality bounds the probability that it ever exceeds `exp x` by `exp (-x)`, for all
 times simultaneously; in the terms of [HRMS20], `S` is sub-Poisson with scale `b` and variance
 process `W`. Choosing `l = a / (σ² + a b / 3)` gives Freedman's inequality. With `l = η`
@@ -47,6 +50,12 @@ unknown size of `W n` at the price of the logarithmic factor `K`.
   `E[exp (l X) | m] ≤ 1 + l E[X | m] + ψ_b(l) E[X ^ 2 | m]` for `X ≤ b` and `l ≥ 0`.
 * `LMLExplore.condExp_exp_mul_sub_mul_condExp_sq_le_one`: the one-step bound
   `E[exp (l X - c E[X ^ 2 | m]) | m] ≤ 1` for `X ≤ b`, `E[X | m] ≤ 0`, `l ≥ 0` and `c ≥ ψ_b(l)`.
+* `LMLExplore.isCondEVar_exp_mul_sub_mul_of_condExp_sq_le`: under the same hypotheses, the bet
+  `exp (l X - c w)` is a conditional e-variable given `m` for every `m`-measurable bound `w` on
+  `E[X ^ 2 | m]`.
+* `LMLExplore.isENNSupermartingale_exp_mul_sum_sub_mul_sum_of_condExp_sq_le`:
+  `exp (l S n - c ∑ k < n, v k)` is an `ℝ≥0∞`-valued supermartingale for `l ≥ 0`, `c ≥ ψ_b(l)` and
+  predictable bounds `v k` on the conditional second moments.
 * `LMLExplore.supermartingale_exp_mul_sum_sub_mul_sum_condExp_sq`: `exp (l S n - c W n)` is a
   supermartingale.
 * `LMLExplore.measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le`: the time-uniform bound
@@ -169,9 +178,55 @@ theorem condExp_exp_mul_sub_mul_condExp_sq_le_one [IsFiniteMeasure μ]
         linarith [add_one_le_exp (c * W ω)]
     _ = 1 := by rw [← exp_add, neg_add_cancel, exp_zero]
 
+/-- **Freedman's bet is a conditional e-variable** [Fre75; HRMS20, Fact 1(c)]. Let `X` be
+measurable with `X ^ 2` integrable, `E[X | m] ≤ 0` and `X ≤ b` almost surely, with `b > 0`, and let
+`w` be an `m`-measurable bound on the conditional second moment `E[X ^ 2 | m]`. For `l ≥ 0` and
+`c ≥ ψ_b(l) = (exp (l b) - 1 - l b) / b ^ 2`, the bet `exp (l X - c w)` is a conditional e-variable
+given `m` under the finite measure `μ`. -/
+theorem isCondEVar_exp_mul_sub_mul_of_condExp_sq_le [IsFiniteMeasure μ] (hm : m ≤ mΩ)
+    {X w : Ω → ℝ} {b l c : ℝ} (hb : 0 < b) (hl : 0 ≤ l)
+    (hc : (exp (l * b) - 1 - l * b) / b ^ 2 ≤ c) (hX : Measurable X) (hw : Measurable[m] w)
+    (hX2 : Integrable (fun ω ↦ X ω ^ 2) μ) (h_mean : μ[X | m] ≤ᵐ[μ] 0)
+    (h_bdd : ∀ᵐ ω ∂μ, X ω ≤ b) (h_var : μ[fun ω ↦ X ω ^ 2 | m] ≤ᵐ[μ] w) :
+    IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (l * X ω - c * w ω))) m {μ} := by
+  have hc0 : 0 ≤ c := (exp_sub_one_sub_id_div_sq_nonneg (l * b) b).trans hc
+  -- the bet with the conditional second moment in place of `w` has conditional mean at most `1`
+  have hZ := isCondEVar_ofReal_of_condExp_le
+    (Z := fun ω ↦ exp (l * X ω - c * μ[fun ω ↦ X ω ^ 2 | m] ω)) hm
+    ((hX.const_mul l).sub ((stronglyMeasurable_condExp.measurable.mono hm le_rfl).const_mul c)).exp
+    (integrable_exp_mul_sub_mul_condExp_sq hm hl hc0 hX.aestronglyMeasurable h_bdd)
+    (ae_of_all _ fun _ ↦ (exp_pos _).le)
+    (condExp_exp_mul_sub_mul_condExp_sq_le_one hm hb hl hc hX.aestronglyMeasurable hX2 h_mean h_bdd)
+  -- a larger bound `w` makes a smaller bet
+  refine hZ.mono_ae (((hX.const_mul l).sub ((hw.mono hm le_rfl).const_mul c)).exp.ennreal_ofReal)
+    ?_
+  rw [quasiSure_singleton]
+  filter_upwards [h_var] with ω hω
+  exact ENNReal.ofReal_le_ofReal (exp_le_exp.2 (by nlinarith))
+
 section Process
 
 variable {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → ℝ} {b l c : ℝ}
+
+/-- **The exponential supermartingale of Freedman's inequality, with a predictable variance
+bound.** Let `X n` be `ℱ (n + 1)`-measurable, with `X n ^ 2` integrable, `E[X n | ℱ n] ≤ 0` and
+`X n ≤ b` almost surely, with `b > 0`, and let `v n` be an `ℱ n`-measurable bound on
+`E[X n ^ 2 | ℱ n]`. For `l ≥ 0` and `c ≥ (exp (l b) - 1 - l b) / b ^ 2`, the process
+`exp (l ∑ k < n, X k - c ∑ k < n, v k)` is an `ℝ≥0∞`-valued supermartingale under the finite
+measure `μ`. -/
+theorem isENNSupermartingale_exp_mul_sum_sub_mul_sum_of_condExp_sq_le [IsFiniteMeasure μ]
+    {v : ℕ → Ω → ℝ} (hb : 0 < b) (hl : 0 ≤ l) (hc : (exp (l * b) - 1 - l * b) / b ^ 2 ≤ c)
+    (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (hv : ∀ n, Measurable[ℱ n] (v n))
+    (hX2 : ∀ n, Integrable (fun ω ↦ X n ω ^ 2) μ) (h_mean : ∀ n, μ[X n | ℱ n] ≤ᵐ[μ] 0)
+    (h_bdd : ∀ n, ∀ᵐ ω ∂μ, X n ω ≤ b) (h_var : ∀ n, μ[fun ω ↦ X n ω ^ 2 | ℱ n] ≤ᵐ[μ] v n) :
+    IsENNSupermartingale (fun n ω ↦ ENNReal.ofReal (exp (l * ∑ k ∈ range n, X k ω
+      - c * ∑ k ∈ range n, v k ω))) ℱ {μ} := by
+  -- the process is the product of the bets `exp (l X k - c v k)`
+  have h := isENNSupermartingale_exp_sum (Z := fun k ω ↦ l * X k ω - c * v k ω)
+    (fun n ↦ ((hX n).const_mul l).sub (((hv n).mono (ℱ.mono n.le_succ) le_rfl).const_mul c))
+    fun n ↦ isCondEVar_exp_mul_sub_mul_of_condExp_sq_le (ℱ.le n) hb hl hc
+      ((hX n).mono (ℱ.le _) le_rfl) (hv n) (hX2 n) (h_mean n) (h_bdd n) (h_var n)
+  simpa only [sum_sub_distrib, mul_sum] using h
 
 /-- **The exponential supermartingale of Freedman's inequality.** Let `X n` be
 `ℱ (n + 1)`-measurable, with `X n ^ 2` integrable, `E[X n | ℱ n] ≤ 0` and `X n ≤ b` almost surely,
@@ -183,22 +238,10 @@ theorem supermartingale_exp_mul_sum_sub_mul_sum_condExp_sq [IsFiniteMeasure μ] 
     (h_mean : ∀ n, μ[X n | ℱ n] ≤ᵐ[μ] 0) (h_bdd : ∀ n, ∀ᵐ ω ∂μ, X n ω ≤ b) :
     Supermartingale (fun n ω ↦ exp (l * ∑ k ∈ range n, X k ω
       - c * ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω)) ℱ μ := by
-  have hc0 : 0 ≤ c := (exp_sub_one_sub_id_div_sq_nonneg (l * b) b).trans hc
-  -- the rounds are `Z k = l X k - c E[X k ^ 2 | ℱ k]`
-  have h_eq : (fun n ω ↦ exp (l * ∑ k ∈ range n, X k ω
-      - c * ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω)) = fun n ω ↦
-      exp (∑ k ∈ range n, (l * X k ω - c * μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω)) := by
-    ext n ω
-    rw [sum_sub_distrib, mul_sum, mul_sum]
-  rw [h_eq]
-  have hXm : ∀ n, AEStronglyMeasurable (X n) μ := fun n ↦
-    ((hX n).mono (ℱ.le _) le_rfl).aestronglyMeasurable
-  refine supermartingale_exp_sum_of_condExp_exp_le_one (fun n ↦ ?_)
-    (fun n ↦ integrable_exp_mul_sub_mul_condExp_sq (ℱ.le n) hl hc0 (hXm n) (h_bdd n))
-    fun n ↦ condExp_exp_mul_sub_mul_condExp_sq_le_one (ℱ.le n) hb hl hc (hXm n) (hX2 n)
-      (h_mean n) (h_bdd n)
-  exact ((hX n).const_mul l).sub ((stronglyMeasurable_condExp.measurable.mono
-    (ℱ.mono n.le_succ) le_rfl).const_mul c)
+  have h := isENNSupermartingale_exp_mul_sum_sub_mul_sum_of_condExp_sq_le hb hl hc hX
+    (fun _ ↦ stronglyMeasurable_condExp.measurable) hX2 h_mean h_bdd fun _ ↦ .rfl
+  simpa only [ENNReal.toReal_ofReal (exp_pos _).le] using
+    h.supermartingale_toReal (Set.mem_singleton μ) (by simp)
 
 /-- **Time-uniform exponential bound.** Under the hypotheses of
 `supermartingale_exp_mul_sum_sub_mul_sum_condExp_sq`, for every `x : ℝ`, the probability that

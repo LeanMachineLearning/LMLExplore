@@ -103,10 +103,9 @@ line `a + b n`.
 * `ProbabilityTheory.isSubPsiProcess_sum_condEVarNull`,
   `ProbabilityTheory.isSubPsiProcess_sum_sum_condExp_sq`: the partial sums are sub-ψ for the null
   of the sub-ψ bets, and sub-Poisson with Freedman's intrinsic time.
-* `ProbabilityTheory.isCondEVar_exp_mul_sub_mul_of_condExp_sq_le`,
-  `ProbabilityTheory.isSubPsiProcess_sum_sum_of_condExp_sq_le`: Freedman's bets with a
-  predictable bound on the conditional second moment are conditional e-variables, and the partial
-  sums are sub-Poisson with that bound as intrinsic time, for a composite null.
+* `ProbabilityTheory.isSubPsiProcess_sum_sum_of_condExp_sq_le`: with a predictable bound on the
+  conditional second moment, the partial sums are sub-Poisson with that bound as intrinsic time,
+  for a composite null.
 * `ProbabilityTheory.IsSubPsiProcess.isEProcess`: `l₀⁻¹ exp (t S - ψ t V)` is an e-process.
 * `ProbabilityTheory.IsSubPsiProcess.measure_inter_exists_le_mul_sub_mul_le`: Ville's inequality
   for the exponential process, conditionally on `ℱ 0`.
@@ -128,7 +127,7 @@ line `a + b n`.
 definition here carries only the domination, and each statement assumes what it uses: the
 line-crossing inequalities a nonnegative intrinsic time, their form with the decay transform
 `1 ≤ l₀ < ∞` and, conditionally on `ℱ 0`, a conditioning set of finite measure, and the e-processes
-adapted processes and a null of probability measures.
+adapted processes and a null of measures of mass at most `1`.
 
 ## References
 
@@ -467,22 +466,24 @@ theorem mono_initial (hl : l₀ ≤ l₁) (h : IsSubPsiProcess S V ψ Λ l₀ �
   obtain ⟨L, hL, hL0, hdom⟩ := h P hP t ht
   exact ⟨L, hL, hL0.mono fun _ hω ↦ hω.trans hl, hdom⟩
 
-/-- **Sub-ψ processes give e-processes.** For a null of probability measures and adapted `S` and
-`V`, the exponential process `l₀⁻¹ exp (t S n - ψ t V n)` of an `l₀`-sub-ψ process is an e-process
-for every `t ∈ Λ`: under each member it is dominated by the test supermartingale `l₀⁻¹ L`. -/
+/-- **Sub-ψ processes give e-processes.** For a null of measures of mass at most `1` and adapted
+`S` and `V`, the exponential process `l₀⁻¹ exp (t S n - ψ t V n)` of an `l₀`-sub-ψ process is an
+e-process for every `t ∈ Λ`. -/
 theorem isEProcess (h : IsSubPsiProcess S V ψ Λ l₀ ℱ 𝒩)
-    (h𝒩 : ∀ P ∈ 𝒩, IsProbabilityMeasure P) (hS : ∀ n, Measurable[ℱ n] (S n))
+    (h𝒩 : ∀ P ∈ 𝒩, P univ ≤ 1) (hS : ∀ n, Measurable[ℱ n] (S n))
     (hV : ∀ n, Measurable[ℱ n] (V n)) (ht : t ∈ Λ) :
     IsEProcess (fun n ω ↦ l₀⁻¹ * ENNReal.ofReal (exp (t * S n ω - ψ t * V n ω))) ℱ 𝒩 := by
-  refine (isEProcess_iff_forall_exists_isTestSupermartingale h𝒩 fun n ↦ ?_).2 fun P hP ↦ ?_
+  refine .of_forall_exists_isTestSupermartingale (fun n ↦ ?_) fun P hP ↦ ?_
   · exact measurable_const.mul (((hS n).const_mul t).sub ((hV n).const_mul _)).exp.ennreal_ofReal
   obtain ⟨L, hL, hL0, hdom⟩ := h P hP t ht
-  have := h𝒩 P hP
+  -- under `P`, the process is dominated by the test supermartingale `l₀⁻¹ L`
   refine ⟨fun n ω ↦ l₀⁻¹ * L n ω, ⟨hL.const_mul l₀⁻¹, fun Q hQ ↦ ?_⟩,
     fun n ↦ (hdom n).mono fun ω hω ↦ mul_le_mul_right hω _⟩
   rw [mem_singleton_iff.1 hQ, lintegral_const_mul _ (hL.measurable 0)]
   calc l₀⁻¹ * ∫⁻ ω, L 0 ω ∂P ≤ l₀⁻¹ * ∫⁻ _, l₀ ∂P := mul_le_mul_right (lintegral_mono_ae hL0) _
-    _ ≤ 1 := by simp
+    _ ≤ 1 := by
+      rw [lintegral_const, ← mul_assoc]
+      exact mul_le_one' (ENNReal.inv_mul_le_one l₀) (h𝒩 P hP)
 
 /-- **Ville's inequality for a sub-ψ process** [HRMS20, §2.3], conditionally on `ℱ 0`: for every
 `t ∈ Λ`, every real `c` and every `ℱ 0`-measurable set `s`, the probability that `s` holds and
@@ -697,45 +698,10 @@ theorem isSubPsiProcess_sum_sum_condExp_sq {μ : Measure Ω} [IsFiniteMeasure μ
       (fun n ω ↦ ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω)
       (fun t ↦ (exp (t * b) - 1 - t * b) / b ^ 2) (Ici 0) 1 ℱ {μ} := by
   rintro _ rfl t ht
-  exact ⟨_, (LMLExplore.supermartingale_exp_mul_sum_sub_mul_sum_condExp_sq hb (mem_Ici.1 ht) le_rfl
-      hX hX2 h_mean h_bdd).isENNSupermartingale_ofReal fun n ↦ ae_of_all _ fun _ ↦ (exp_pos _).le,
+  exact ⟨_, LMLExplore.isENNSupermartingale_exp_mul_sum_sub_mul_sum_of_condExp_sq_le hb
+      (mem_Ici.1 ht) le_rfl hX (fun _ ↦ stronglyMeasurable_condExp.measurable) hX2 h_mean h_bdd
+      fun _ ↦ .rfl,
     ae_of_all _ fun _ ↦ by simp, fun n ↦ ae_of_all _ fun _ ↦ le_rfl⟩
-
-/-- **Freedman's bet is a conditional e-variable** [Fre75; HRMS20, Fact 1(c)]. Let `Y` be
-measurable with `Y ^ 2` integrable, `Y ≤ b` almost surely with `b > 0` and `E[Y | m] ≤ 0`, and let
-`w` be an `m`-measurable bound on the conditional second moment `E[Y ^ 2 | m]`. For `t ≥ 0`, the
-bet `exp (t Y - ψ_b t w)`, with `ψ_b t = (exp (t b) - 1 - t b) / b ^ 2`, is a conditional e-variable
-given `m` under the finite measure `P`. -/
-theorem isCondEVar_exp_mul_sub_mul_of_condExp_sq_le {m : MeasurableSpace Ω} (hm : m ≤ mΩ)
-    [IsFiniteMeasure P] {Y w : Ω → ℝ} (hb : 0 < b) (ht : 0 ≤ t)
-    (hY : Measurable[mΩ] Y) (hw : Measurable[m] w) (hY2 : Integrable (fun ω ↦ Y ω ^ 2) P)
-    (h_bdd : ∀ᵐ ω ∂P, Y ω ≤ b) (h_mean : P[Y | m] ≤ᵐ[P] 0)
-    (h_var : P[fun ω ↦ Y ω ^ 2 | m] ≤ᵐ[P] w) :
-    IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (t * Y ω - (exp (t * b) - 1 - t * b) / b ^ 2 * w ω)))
-      m {P} := by
-  set c := (exp (t * b) - 1 - t * b) / b ^ 2 with hc_def
-  have hc0 : 0 ≤ c := exp_sub_one_sub_id_div_sq_nonneg (t * b) b
-  -- the bet with the conditional second moment in place of `w` has conditional mean at most `1`
-  have hZ : IsCondEVar
-      (fun ω ↦ ENNReal.ofReal (exp (t * Y ω - c * P[fun ω ↦ Y ω ^ 2 | m] ω))) m {P} := by
-    refine (isCondEVar_ofReal_iff_condExp_le hm
-      (fun _ hQ ↦ by rw [mem_singleton_iff.1 hQ]; infer_instance)
-      (fun _ hQ ↦ by
-        rw [mem_singleton_iff.1 hQ]
-        exact LMLExplore.integrable_exp_mul_sub_mul_condExp_sq hm ht hc0 hY.aestronglyMeasurable
-          h_bdd)
-      fun _ _ ↦ .of_forall fun _ ↦ (exp_pos _).le).2 ⟨?_, fun _ hQ ↦ ?_⟩
-    · exact ((hY.const_mul t).sub
-        ((stronglyMeasurable_condExp.measurable.mono hm le_rfl).const_mul c)).exp.ennreal_ofReal
-    · rw [mem_singleton_iff.1 hQ]
-      exact LMLExplore.condExp_exp_mul_sub_mul_condExp_sq_le_one hm hb ht le_rfl
-        hY.aestronglyMeasurable hY2 h_mean h_bdd
-  -- a larger bound `w` makes a smaller bet
-  refine hZ.mono_ae (((hY.const_mul t).sub ((hw.mono hm le_rfl).const_mul c)).exp.ennreal_ofReal)
-    ?_
-  rw [quasiSure_singleton]
-  filter_upwards [h_var] with ω hω
-  exact ENNReal.ofReal_le_ofReal (exp_le_exp.2 (by nlinarith))
 
 /-- **Freedman's sums are sub-Poisson for a null** [Fre75; HRMS20, Fact 1(c)]. Let each observation
 `X k` be `ℱ (k + 1)`-measurable and `v k` be `ℱ k`-measurable, and let `b > 0`. Under every
@@ -752,23 +718,11 @@ theorem isSubPsiProcess_sum_sum_of_condExp_sq_le {v : ℕ → Ω → ℝ}
       {P | IsProbabilityMeasure P ∧ ∀ k, Integrable (fun ω ↦ X k ω ^ 2) P ∧
         (∀ᵐ ω ∂P, X k ω ≤ b) ∧ P[X k | ℱ k] ≤ᵐ[P] 0 ∧
         P[fun ω ↦ X k ω ^ 2 | ℱ k] ≤ᵐ[P] v k} := by
-  rw [isSubPsiProcess_iff]
   rintro P ⟨hP, hPX⟩ t ht
-  set c := (exp (t * b) - 1 - t * b) / b ^ 2
-  -- the product of Freedman's bets is a test supermartingale under `P`
-  have hL := isTestSupermartingale_prod (S := {P})
-    (E := fun k ω ↦ ENNReal.ofReal (exp (t * X k ω - c * v k ω)))
-    (fun _ hQ ↦ by rw [mem_singleton_iff.1 hQ, measure_univ])
-    (fun k ↦ (((hX k).const_mul t).sub (((hv k).mono (ℱ.mono k.le_succ) le_rfl).const_mul
-      c)).exp.ennreal_ofReal)
-    fun k ↦ isCondEVar_exp_mul_sub_mul_of_condExp_sq_le (ℱ.le k) hb (mem_Ici.1 ht)
-      ((hX k).mono (ℱ.le _) le_rfl) (hv k) (hPX k).1 (hPX k).2.1 (hPX k).2.2.1 (hPX k).2.2.2
-  refine ⟨_, hL.toIsENNSupermartingale, .of_forall fun _ ↦ by simp, fun n ↦ .of_forall
-    fun ω ↦ le_of_eq ?_⟩
-  -- the exponential of the sum is the product of the exponentials
-  dsimp only
-  rw [← ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (exp_pos _).le, ← exp_sum]
-  simp only [mul_sum, ← sum_sub_distrib]
+  exact ⟨_, LMLExplore.isENNSupermartingale_exp_mul_sum_sub_mul_sum_of_condExp_sq_le hb
+      (mem_Ici.1 ht) le_rfl hX hv (fun k ↦ (hPX k).1) (fun k ↦ (hPX k).2.2.1)
+      (fun k ↦ (hPX k).2.1) fun k ↦ (hPX k).2.2.2,
+    .of_forall fun _ ↦ by simp, fun n ↦ .of_forall fun _ ↦ le_rfl⟩
 
 /-- **The line-crossing inequality for the one-sided conditionally sub-Gaussian null**
 [HRMS20, Theorem 1(a)]. Let each observation `X k` be `ℱ (k + 1)`-measurable. Under every member

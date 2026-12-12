@@ -5,8 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
-public import LMLExplore.EValues.KLInf
 import LMLExplore.EValues.Utility.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
@@ -45,8 +45,6 @@ the perturbation does not contribute at first order.
   `klDiv μ ν ≤ log (1 / c)`.
 * `InformationTheory.klDiv_mixture_of_mutuallySingular`:
   `klDiv μ ((1 - ε) • ν + ε • μ) = log (1 / ε)` for `ν ⟂ₘ μ`.
-* `InformationTheory.klInf_mixture_of_mutuallySingular`: the smallest relative entropy `klInf`
-  from `μ` to a nonempty set of such mixtures is `log (1 / ε)`.
 * `InformationTheory.klDiv_mixture_eq_lintegral_klFun`: for `μ ≪ ν` and `ε ≤ 1`, the relative
   entropy from `(1 - ε) • ν + ε • μ` to `ν` is the integral of `klFun (1 - ε + ε dμ/dν)`.
 * `InformationTheory.tendsto_klDiv_mixture_div`: for `klDiv μ ν ≠ ∞`,
@@ -146,22 +144,6 @@ theorem klDiv_mixture_of_mutuallySingular {μ ν : Measure 𝓧} [IsProbabilityM
   rw [← maxUtility_singleton_eq_klDiv]
   exact (logUtility.eintegral_comp_indicator_const hνμ.measure_compl_nullSet ε⁻¹).symm.trans_le
     (hX.eintegral_le_maxUtility μ logUtility)
-
-/-- The smallest relative entropy `klInf` from a probability measure `μ` to a nonempty set of
-mixtures `(1 - ε) ν + ε μ`, each with a probability measure `ν` singular to `μ`, is `log (1 / ε)`,
-for `ε ≤ 1`: every member is at relative entropy `log (1 / ε)`
-(`InformationTheory.klDiv_mixture_of_mutuallySingular`). -/
-theorem klInf_mixture_of_mutuallySingular {μ : Measure 𝓧} [IsProbabilityMeasure μ]
-    {ε : ℝ≥0∞} {S : Set (Measure 𝓧)} (hS : S.Nonempty)
-    (h : ∀ P ∈ S, ∃ ν : Measure 𝓧, IsProbabilityMeasure ν ∧ ν ⟂ₘ μ ∧ P = (1 - ε) • ν + ε • μ)
-    (hε : ε ≤ 1) :
-    klInf μ S = ENNReal.log ε⁻¹ := by
-  have hkl (P : Measure 𝓧) (hP : P ∈ S) : klIntegral μ P = ENNReal.log ε⁻¹ := by
-    obtain ⟨ν, hν, hνμ, rfl⟩ := h P hP
-    have : IsProbabilityMeasure ((1 - ε) • ν + ε • μ) := ⟨by simp [tsub_add_cancel_of_le hε]⟩
-    rw [klIntegral_eq_klDiv (measure_univ.trans measure_univ.symm),
-      klDiv_mixture_of_mutuallySingular hνμ hε]
-  rw [klInf_def, biInf_congr hkl, biInf_const hS]
 
 /-- The relative entropy from the mixture `(1 - ε) • ν + ε • μ` to `ν`, for `μ ≪ ν` and `ε ≤ 1`, is
 the integral of `klFun` of its density `1 - ε + ε dμ/dν` with respect to `ν`. -/

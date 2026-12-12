@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 
@@ -69,10 +70,8 @@ theorem exists_lintegral_le_tsum_forall_ge_notMem (μ : Measure α) {s : ℕ →
   · calc ∫⁻ x, (N x : ℝ≥0∞) ∂μ ≤ ∫⁻ x, ∑' k : ℕ, ((k : ℝ≥0∞) + 1) * (t k).indicator 1 x ∂μ :=
           lintegral_mono hN
       _ = ∑' k : ℕ, ((k : ℝ≥0∞) + 1) * μ (s k) := by
-          rw [lintegral_tsum fun k ↦ ((measurable_one.indicator (ht k)).const_mul _).aemeasurable]
-          refine tsum_congr fun k ↦ ?_
-          rw [lintegral_const_mul _ (measurable_one.indicator (ht k)),
-            lintegral_indicator_one (ht k), hμt]
+          rw [lintegral_tsum_const_mul _ fun k ↦ (measurable_one.indicator (ht k)).aemeasurable]
+          exact tsum_congr fun k ↦ by rw [lintegral_indicator_one (ht k), hμt]
   · -- by the Borel–Cantelli lemma, almost every point lies in finitely many `t k`
     have hsum : ∑' k, μ (t k) ≠ ∞ := by
       refine ne_top_of_le_ne_top hs (tsum_le_tsum fun k ↦ ?_)

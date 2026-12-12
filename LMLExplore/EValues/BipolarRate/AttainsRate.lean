@@ -28,11 +28,9 @@ import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.ProductMeasure.Blocks
-import Mathlib.Algebra.Order.Floor.Semifield
 
 /-!
 # The classes of alternatives on which one e-process attains the bipolar rate
@@ -70,13 +68,13 @@ following are equivalent:
    levels are any bounds on the null probabilities.
 
 The value at time `n` of an e-process is an `n`-sample e-variable, which gives `1 → 2`. From `2`
-to `3`, the bets `log (1/2 + min (M n) (exp (n ^ 2)) / 2)` of `n` observations are bounded and the
-logarithms of e-variables, and Fatou's lemma turns the almost sure growth of `M n` into the growth
-of their means. From `3` to `1`, a family with only `bipolarRate Q S₁ ≤ ⨆ i, …` (the other
-inequality holds for every such family, `ProbabilityTheory.integral_div_le_bipolarRate`) gives one
-e-process for the i.i.d. null, nondecreasing in time, whose supremum over time is an e-variable for
-the i.i.d. null, and which grows at the rate of every probability measure `Q ∈ 𝒬`, almost surely
-and in expectation. The domination by an s-finite measure in
+to `3`, the events `{exp (n r) ≤ M n}` of `n` observations give the event form `6`, and the binary
+bets on these events give bounded block bets (see the implementation notes). From `3` to `1`, a
+family with only `bipolarRate Q S₁ ≤ ⨆ i, …` (the other inequality holds for every such family,
+`ProbabilityTheory.integral_div_le_bipolarRate`) gives one e-process for the i.i.d. null,
+nondecreasing in time, whose supremum over time is an e-variable for the i.i.d. null, and which
+grows at the rate of every probability measure `Q ∈ 𝒬`, almost surely and in expectation. The
+domination by an s-finite measure in
 `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_bipolarRate`, which is derived from this
 construction, serves only to build such a family
 (`ProbabilityTheory.exists_iSup_integral_div_eq_bipolarRate`). Every countable class is one on which
@@ -174,7 +172,7 @@ the tests for the dominated alternatives,
 the probability measures dominated by an s-finite measure.
 
 The limits in time are in `EReal`. The class `𝒬` is a set of measures; the conditions bear on its
-probability measures only. The statements, and the proof of `2 → 3`, are adapted from
+probability measures only. The statements are adapted from
 `EValuesResearch/Results/UndominatedClasses.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore; there the e-process from a
 family is the mixture of block bets of `EValuesResearch/Results/UniversalTests.lean`, and here it
@@ -276,7 +274,7 @@ private lemma le_liminf_eintegral_log_timeMixture_familyBet (Q : Measure 𝓧)
       ∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) =
         (∑ j ∈ Finset.range (n / len i), g i (seqBlock (len i) j ω) - (i + 1) * Real.log 2) -
           Real.log ((n : ℝ) * (n + 1)) := by
-    rw [coverWeight_def, one_div, Real.log_inv]
+    rw [log_coverWeight]
     ring
   rw [hcw, EReal.coe_sub]
   exact EReal.sub_le_of_le_add
@@ -493,191 +491,6 @@ theorem exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup
     exact limsup_lintegral_hittingAfter_timeMixture_familyBet_div_log_le Q hlen (hgm i)
       (hgi Q hQ i) hc hi
 
-/-! ### From `n`-sample e-variables to bounded block bets
-
-The bet of `n = i + 1` observations is `log (1/2 + min (M n) (exp (n ^ 2)) / 2)`, bounded and the
-logarithm of an e-variable, and Fatou's lemma turns the almost sure growth of `M n` into the growth
-of the means of these bets. -/
-
-/-- The average of `M (i + 1)`, truncated at `exp ((i + 1) ^ 2)`, and of the constant `1`, with
-values in `[1/2, exp ((i + 1) ^ 2)]`. -/
-private noncomputable def truncMix (M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞) (i : ℕ)
-    (x : Fin (i + 1) → 𝓧) : ℝ≥0∞ :=
-  2⁻¹ * min (M (i + 1) x) (ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2))) + 2⁻¹
-
-/-- The bounded bet of `i + 1` observations made from `M (i + 1)`, the logarithm of
-`truncMix M i`. -/
-private noncomputable def truncBet (M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞) (i : ℕ)
-    (x : Fin (i + 1) → 𝓧) : ℝ :=
-  Real.log (truncMix M i x).toReal
-
-variable {M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞}
-
-/-- The truncated mixture is at most `exp ((i + 1) ^ 2)`. -/
-private lemma truncMix_le (i : ℕ) (x : Fin (i + 1) → 𝓧) :
-    truncMix M i x ≤ ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2)) := by
-  set c := ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2))
-  have hc : 1 ≤ c := by
-    rw [← ENNReal.ofReal_one]
-    exact ENNReal.ofReal_le_ofReal (Real.one_le_exp (by positivity))
-  calc truncMix M i x ≤ 2⁻¹ * c + 2⁻¹ * c := by
-        rw [truncMix]
-        gcongr
-        · exact min_le_right _ _
-        · exact le_mul_of_one_le_right zero_le hc
-  _ = c := by rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul]
-
-/-- The truncated mixture is finite. -/
-private lemma truncMix_ne_top (i : ℕ) (x : Fin (i + 1) → 𝓧) : truncMix M i x ≠ ⊤ :=
-  ne_top_of_le_ne_top ENNReal.ofReal_ne_top (truncMix_le i x)
-
-/-- The truncated mixture is at least `1/2`. -/
-private lemma two_inv_le_truncMix (i : ℕ) (x : Fin (i + 1) → 𝓧) : 2⁻¹ ≤ truncMix M i x :=
-  le_add_self
-
-/-- The exponential of the truncated bet is the truncated mixture. -/
-private lemma ofReal_exp_truncBet (i : ℕ) (x : Fin (i + 1) → 𝓧) :
-    ENNReal.ofReal (Real.exp (truncBet M i x)) = truncMix M i x := by
-  have hpos : 0 < (truncMix M i x).toReal :=
-    ENNReal.toReal_pos (lt_of_lt_of_le (by norm_num) (two_inv_le_truncMix i x)).ne'
-      (truncMix_ne_top i x)
-  rw [truncBet, Real.exp_log hpos, ENNReal.ofReal_toReal (truncMix_ne_top i x)]
-
-/-- The truncated bet lies in `[-log 2, (i + 1) ^ 2]`. -/
-private lemma neg_log_two_le_truncBet_and_le (i : ℕ) (x : Fin (i + 1) → 𝓧) :
-    -Real.log 2 ≤ truncBet M i x ∧ truncBet M i x ≤ ((i : ℝ) + 1) ^ 2 := by
-  have hlow : (2⁻¹ : ℝ) ≤ (truncMix M i x).toReal := by
-    simpa using ENNReal.toReal_mono (truncMix_ne_top i x) (two_inv_le_truncMix (M := M) i x)
-  have hup : (truncMix M i x).toReal ≤ Real.exp (((i : ℝ) + 1) ^ 2) := by
-    have := ENNReal.toReal_mono ENNReal.ofReal_ne_top (truncMix_le (M := M) i x)
-    rwa [ENNReal.toReal_ofReal (Real.exp_pos _).le] at this
-  constructor
-  · calc -Real.log 2 = Real.log 2⁻¹ := (Real.log_inv 2).symm
-    _ ≤ truncBet M i x := Real.log_le_log (by norm_num) hlow
-  · calc truncBet M i x ≤ Real.log (Real.exp (((i : ℝ) + 1) ^ 2)) :=
-        Real.log_le_log (by linarith) hup
-    _ = ((i : ℝ) + 1) ^ 2 := Real.log_exp _
-
-/-- The truncated bet is bounded. -/
-private lemma abs_truncBet_le (i : ℕ) (x : Fin (i + 1) → 𝓧) :
-    |truncBet M i x| ≤ Real.log 2 + ((i : ℝ) + 1) ^ 2 := by
-  obtain ⟨h1, h2⟩ := neg_log_two_le_truncBet_and_le (M := M) i x
-  have h3 : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
-  rw [abs_le]
-  constructor <;> nlinarith
-
-/-- The truncated bet of a measurable function is measurable. -/
-private lemma measurable_truncBet {i : ℕ} (hM : Measurable (M (i + 1))) :
-    Measurable (truncBet M i) :=
-  Real.measurable_log.comp (ENNReal.measurable_toReal.comp
-    ((measurable_const.mul (hM.min measurable_const)).add measurable_const))
-
-/-- The exponential of the truncated bet of an e-variable of `i + 1` observations is an
-e-variable: the mixture of the e-variable `min (M (i + 1)) (exp ((i + 1) ^ 2))` with the
-constant `1` (`ProbabilityTheory.IsEVar.ofReal_one_sub_mul_add_ofReal`). -/
-private lemma isEVar_truncBet (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) {i : ℕ}
-    (hM : IsEVar (M (i + 1)) (sampleNull S₁ (i + 1))) :
-    IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (truncBet M i x))) (sampleNull S₁ (i + 1)) := by
-  have h := (hM.mono (hM.measurable.min measurable_const) fun x ↦
-    min_le_left _ (ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2)))).ofReal_one_sub_mul_add_ofReal
-    (measure_univ_le_one_of_mem_sampleNull hS₁ (i + 1))
-    (ε := 2⁻¹) (by norm_num) (by norm_num)
-  have h2 : ENNReal.ofReal 2⁻¹ = 2⁻¹ := by
-    rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  convert h using 2 with x
-  rw [ofReal_exp_truncBet, truncMix, show (1 : ℝ) - 2⁻¹ = 2⁻¹ by norm_num, h2]
-
-/-- Where `M (i + 1)` is above `exp ((i + 1) t)`, with `t ≤ i + 1`, the truncated bet is at least
-`(i + 1) t - log 2`. -/
-private lemma mul_sub_log_two_le_truncBet {i : ℕ} {x : Fin (i + 1) → 𝓧} {t : ℝ}
-    (ht : t ≤ (i : ℝ) + 1) (hM : ENNReal.ofReal (Real.exp (((i : ℝ) + 1) * t)) < M (i + 1) x) :
-    ((i : ℝ) + 1) * t - Real.log 2 ≤ truncBet M i x := by
-  have hmin : ENNReal.ofReal (Real.exp (((i : ℝ) + 1) * t)) ≤
-      min (M (i + 1) x) (ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2))) :=
-    le_min hM.le (ENNReal.ofReal_le_ofReal (Real.exp_le_exp.2 (by rw [sq]; gcongr)))
-  have hle : ENNReal.ofReal (Real.exp (((i : ℝ) + 1) * t) / 2) ≤ truncMix M i x := by
-    rw [ENNReal.ofReal_div_of_pos two_pos, ENNReal.ofReal_ofNat, div_eq_mul_inv, mul_comm]
-    calc 2⁻¹ * ENNReal.ofReal (Real.exp (((i : ℝ) + 1) * t))
-    _ ≤ 2⁻¹ * min (M (i + 1) x) (ENNReal.ofReal (Real.exp (((i : ℝ) + 1) ^ 2))) := by gcongr
-    _ ≤ truncMix M i x := le_self_add
-  have hle' : Real.exp (((i : ℝ) + 1) * t) / 2 ≤ (truncMix M i x).toReal := by
-    have := ENNReal.toReal_mono (truncMix_ne_top i x) hle
-    rwa [ENNReal.toReal_ofReal (by positivity)] at this
-  calc ((i : ℝ) + 1) * t - Real.log 2 = Real.log (Real.exp (((i : ℝ) + 1) * t) / 2) := by
-        rw [Real.log_div (Real.exp_pos _).ne' two_ne_zero, Real.log_exp]
-  _ ≤ truncBet M i x := Real.log_le_log (by positivity) hle'
-
-/-- The truncated bet of the first `i + 1` observations, per observation, is at least `-log 2`. -/
-private lemma neg_log_two_le_truncBet_initSeg_div (i : ℕ) (ω : ℕ → 𝓧) :
-    -Real.log 2 ≤ truncBet M i (initSeg (i + 1) ω) / ((i + 1 : ℕ) : ℝ) := by
-  have h1 := (neg_log_two_le_truncBet_and_le (M := M) i (initSeg (i + 1) ω)).1
-  have hn : (1 : ℝ) ≤ ((i + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.le_add_left 1 i
-  have hl2 : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
-  rw [le_div_iff₀ (by linarith)]
-  nlinarith
-
-/-- The truncated bet of the first `i + 1` observations is integrable under the i.i.d. law. -/
-private lemma integrable_truncBet_initSeg (Q : Measure 𝓧) [IsProbabilityMeasure Q] {i : ℕ}
-    (hM : Measurable (M (i + 1))) :
-    Integrable (fun ω ↦ truncBet M i (initSeg (i + 1) ω)) (Measure.infinitePi fun _ : ℕ ↦ Q) :=
-  integrable_of_abs_le ((measurable_truncBet hM).comp (measurable_initSeg _))
-    (fun ω ↦ abs_truncBet_le (M := M) i (initSeg (i + 1) ω)) _
-
-/-- The mean of the truncated bet of the first `i + 1` observations under the i.i.d. law of `Q` is
-its mean under `Q ^ (i + 1)`. -/
-private lemma integral_truncBet_initSeg (Q : Measure 𝓧) [IsProbabilityMeasure Q] {i : ℕ}
-    (hM : Measurable (M (i + 1))) :
-    ∫ ω, truncBet M i (initSeg (i + 1) ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
-      ∫ x, truncBet M i x ∂Measure.pi (fun _ : Fin (i + 1) ↦ Q) := by
-  have hmp := measurePreserving_initSeg Q (i + 1)
-  rw [← integral_map (measurable_initSeg _).aemeasurable
-    (hmp.map_eq ▸ (measurable_truncBet hM).aestronglyMeasurable), hmp.map_eq]
-
-/-- Where `(1/n) log (M n)` at the first `n` observations has `liminf` above `t'`, the truncated
-bets of the first `i + 1` observations, per observation, are eventually at least every `t < t'`. -/
-private lemma eventually_le_truncBet_initSeg_div {ω : ℕ → 𝓧} {t t' : ℝ} (htt' : t < t')
-    (hω : (t' : EReal) <
-      liminf (fun n : ℕ ↦ ENNReal.log (M n (initSeg n ω)) / (n : EReal)) atTop) :
-    ∀ᶠ i in atTop, t ≤ truncBet M i (initSeg (i + 1) ω) / ((i + 1 : ℕ) : ℝ) := by
-  have h1 := (tendsto_add_atTop_nat 1).eventually (eventually_lt_of_lt_liminf hω)
-  filter_upwards [h1, eventually_ge_atTop ⌈t'⌉₊,
-    eventually_ge_atTop ⌈Real.log 2 / (t' - t)⌉₊] with i hi hit hilog
-  rw [EReal.coe_lt_div_natCast_iff (Nat.succ_pos i), ← ENNReal.log_ofReal_exp,
-    ENNReal.log_lt_log_iff] at hi
-  have hit' : t' ≤ (i : ℝ) + 1 := by
-    have := (Nat.le_ceil t').trans (Nat.cast_le.2 hit)
-    linarith
-  have hb := mul_sub_log_two_le_truncBet (M := M) (x := initSeg (i + 1) ω) hit'
-    (by rwa [Nat.cast_succ] at hi)
-  have hn : (0 : ℝ) < (i : ℝ) + 1 := by positivity
-  have hlog : Real.log 2 / (t' - t) ≤ (i : ℝ) + 1 := by
-    have := (Nat.le_ceil (Real.log 2 / (t' - t))).trans (Nat.cast_le.2 hilog)
-    linarith
-  have hlog' : Real.log 2 ≤ (t' - t) * ((i : ℝ) + 1) := by
-    rwa [div_le_iff₀ (by linarith), mul_comm] at hlog
-  rw [Nat.cast_succ, le_div_iff₀ hn]
-  nlinarith
-
-/-- **Fatou's lemma for the truncated bets.** If `bipolarRate Q S₁` is at most the `liminf` of
-`(1/n) log (M n)` at the first `n` observations, almost surely under the i.i.d. law of `Q`, then
-it is at most the supremum of the means `(∫ truncBet M i ∂Q ^ (i + 1)) / (i + 1)`. -/
-private lemma bipolarRate_le_iSup_integral_truncBet_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (hM : ∀ n ≠ 0, Measurable (M n))
-    (hlim : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), bipolarRate Q S₁ ≤
-      liminf (fun n : ℕ ↦ ENNReal.log (M n (initSeg n ω)) / (n : EReal)) atTop) :
-    bipolarRate Q S₁ ≤ ⨆ i, (((∫ x, truncBet M i x ∂Measure.pi (fun _ : Fin (i + 1) ↦ Q)) /
-      ((i + 1 : ℕ) : ℝ) : ℝ) : EReal) := by
-  refine EReal.ge_of_forall_gt_iff_ge.1 fun t ht ↦ ?_
-  obtain ⟨t', htt', ht'⟩ := EReal.lt_iff_exists_real_btwn.1 ht
-  rw [EReal.coe_lt_coe_iff] at htt'
-  have h := le_iSup_integral_of_ae_eventually_le (c := Real.log 2)
-    (f := fun i ω ↦ truncBet M i (initSeg (i + 1) ω) / ((i + 1 : ℕ) : ℝ))
-    (fun i ↦ (integrable_truncBet_initSeg Q (hM _ i.succ_ne_zero)).div_const _)
-    (fun i ↦ ae_of_all _ (neg_log_two_le_truncBet_initSeg_div i))
-    (hlim.mono fun ω hω ↦ eventually_le_truncBet_initSeg_div htt' (ht'.trans_le hω))
-  have hint (i : ℕ) := integral_truncBet_initSeg Q (hM _ i.succ_ne_zero)
-  simpa only [integral_div, hint] using h
-
 /-! ### Events of `n` observations
 
 A measurable event `A` of `n` observations, of probability at most `p` under the `n`-fold products
@@ -840,18 +653,6 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
       funext n
       rw [congrFun (hEG n) ω, Function.comp_apply]
     rw [h, hω.liminf_eq]
-  tfae_have 2 → 3 := by
-    rintro ⟨M, hM, hlim⟩
-    have hMm (i : ℕ) : Measurable (M (i + 1)) := (hM _ i.succ_ne_zero).measurable
-    refine ⟨fun i ↦ i + 1, truncBet M, fun i ↦ Nat.le_add_left 1 i,
-      fun i ↦ measurable_truncBet (hMm i), fun i ↦ ⟨_, abs_truncBet_le i⟩,
-      fun i ↦ isEVar_truncBet hS₁' (hM _ i.succ_ne_zero), fun Q _ hQ ↦
-        le_antisymm (iSup_le fun i ↦ ?_)
-          (bipolarRate_le_iSup_integral_truncBet_div Q (fun n hn ↦ (hM n hn).measurable)
-            (hlim Q hQ))⟩
-    exact integral_div_le_bipolarRate i.succ_ne_zero
-      (integrable_of_abs_le (measurable_truncBet (hMm i)) (abs_truncBet_le i) _)
-      (isEVar_truncBet hS₁' (hM _ i.succ_ne_zero))
   tfae_have 3 → 1 := by
     rintro ⟨len, g, -, hgm, hgb, hge, hsup⟩
     obtain ⟨E, hE, -, -, hatt, -⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup (𝒬 := 𝒬) hS₁
