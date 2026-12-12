@@ -61,9 +61,8 @@ charged by such a finitely supported `c`-sub-Gaussian probability law.
 
 * The conditional sub-Gaussian material is adapted from the formalization in the LMLPapers
   project (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Moments/SubGaussian.lean`).
-* `HasSubgaussianMGF.integral_sq_le`, `hasSubgaussianMGF_sum_smul_dirac` and
-  `exists_hasSubgaussianMGF_measure_singleton_pos` are adapted from the Lean proof in
-  `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
+* `hasSubgaussianMGF_sum_smul_dirac` and `exists_hasSubgaussianMGF_measure_singleton_pos` are
+  adapted from the Lean proof in `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
   `EValuesResearch/Results/SubGaussianCompleteClassAux.lean` (commit `dd4072f`) of the paper
   project `RemyDegenne/evalues_research`.
 -/
@@ -85,19 +84,13 @@ theorem HasSubgaussianMGF.integrable_of_sub_const [IsFiniteMeasure μ] {a : ℝ}
     (ae_of_all _ fun ω ↦ by simp only [Pi.add_apply, sub_add_cancel])
 
 /-- If the lower integral of `exp (t X)` is at most `exp (c t ^ 2 / 2)` for every `t`, then `X`
-is `c`-sub-Gaussian: the bound makes every `exp (t X)` integrable, and it bounds its integral. -/
+is `c`-sub-Gaussian. -/
 theorem HasSubgaussianMGF.of_lintegral_le (hX : AEMeasurable X μ)
     (h : ∀ t : ℝ, ∫⁻ ω, ENNReal.ofReal (Real.exp (t * X ω)) ∂μ ≤
       ENNReal.ofReal (Real.exp (c * t ^ 2 / 2))) :
-    HasSubgaussianMGF X c μ := by
-  have hint (t : ℝ) : Integrable (fun ω ↦ Real.exp (t * X ω)) μ :=
-    ⟨(Real.measurable_exp.comp_aemeasurable (hX.const_mul t)).aestronglyMeasurable,
-      (hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)).2
-        ((h t).trans_lt ENNReal.ofReal_lt_top)⟩
-  refine ⟨hint, fun t ↦ ?_⟩
-  rw [mgf, integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)
-    (hint t).aestronglyMeasurable]
-  exact ENNReal.toReal_le_of_le_ofReal (Real.exp_pos _).le (h t)
+    HasSubgaussianMGF X c μ :=
+  LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.1 (LMLExplore.HasMGFBound.of_lintegral_le hX
+    fun t _ ↦ h t)
 
 /-- **Conditional sub-Gaussianity from a conditional expectation bound.** If `exp (t * X)` is
 integrable for every `t` and, for every rational `q`, `E[exp (q * X) | m] ≤ exp (c * q ^ 2 / 2)`
@@ -173,56 +166,20 @@ theorem HasCondDistrib.hasCondSubgaussianMGF_sub [StandardBorelSpace Ω] [IsFini
 /-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` is integrable for every `t`;
 the unconditional version of `HasCondSubgaussianMGF.integrable_exp_mul_sub`. -/
 theorem HasSubgaussianMGF.integrable_exp_mul_sub (h : HasSubgaussianMGF X c μ) (t : ℝ) :
-    Integrable (fun ω ↦ Real.exp (t * X ω - c * t ^ 2 / 2)) μ := by
-  simp_rw [Real.exp_sub]
-  exact (h.integrable_exp_mul t).div_const _
+    Integrable (fun ω ↦ Real.exp (t * X ω - c * t ^ 2 / 2)) μ :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integrable_exp_mul_sub (Set.mem_univ t)
 
 /-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` has mean at most `1` for every
 `t`; the unconditional version of `HasCondSubgaussianMGF.ae_condExp_exp_sub_le_one`. -/
 theorem HasSubgaussianMGF.integral_exp_mul_sub_le_one (h : HasSubgaussianMGF X c μ) (t : ℝ) :
-    ∫ ω, Real.exp (t * X ω - c * t ^ 2 / 2) ∂μ ≤ 1 := by
-  simp_rw [Real.exp_sub]
-  rw [integral_div, div_le_one (Real.exp_pos _)]
-  simpa [mgf] using h.mgf_le t
+    ∫ ω, Real.exp (t * X ω - c * t ^ 2 / 2) ∂μ ≤ 1 :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integral_exp_mul_sub_le_one (Set.mem_univ t)
 
-/-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`, since
-`t ^ 2 ∫ X ^ 2 ≤ 2 (exp (c t ^ 2 / 2) - 1) ≤ c t ^ 2 exp (c t ^ 2 / 2)` for every real `t`. -/
+/-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`. -/
 theorem HasSubgaussianMGF.integral_sq_le [IsProbabilityMeasure μ] (h : HasSubgaussianMGF X c μ) :
-    ∫ ω, X ω ^ 2 ∂μ ≤ c := by
-  have hx2 : Integrable (fun ω ↦ X ω ^ 2) μ := (h.memLp 2).integrable_sq
-  have he := h.integrable_exp_mul
-  have hmgf (t : ℝ) : ∫ ω, Real.exp (t * X ω) ∂μ ≤ Real.exp (c * t ^ 2 / 2) := by
-    simpa [mgf] using h.mgf_le t
-  have key : ∀ s : ℝ, 0 < s → ∫ ω, X ω ^ 2 ∂μ ≤ c * Real.exp (c * s ^ 2 / 2) := by
-    intro s hs
-    have hint : Integrable (fun ω ↦ Real.exp (s * X ω) + Real.exp ((-s) * X ω)) μ :=
-      (he s).add (he (-s))
-    have h1 : s ^ 2 * ∫ ω, X ω ^ 2 ∂μ ≤ 2 * Real.exp (c * s ^ 2 / 2) - 2 := by
-      rw [← integral_const_mul]
-      calc ∫ ω, s ^ 2 * X ω ^ 2 ∂μ
-          ≤ ∫ ω, (Real.exp (s * X ω) + Real.exp ((-s) * X ω) - 2) ∂μ := by
-            refine integral_mono (hx2.const_mul _) (hint.sub (integrable_const 2)) fun ω ↦ ?_
-            have h' := Real.one_add_sq_div_two_le_cosh (s * X ω)
-            rw [Real.cosh_eq] at h'
-            simp only [neg_mul]
-            nlinarith
-        _ ≤ 2 * Real.exp (c * s ^ 2 / 2) - 2 := by
-            rw [integral_sub hint (integrable_const 2), integral_add (he s) (he (-s))]
-            have := hmgf s
-            have := hmgf (-s)
-            simp only [integral_const, probReal_univ, smul_eq_mul, one_mul, neg_sq] at *
-            linarith
-    have h3 : Real.exp (c * s ^ 2 / 2) - 1 ≤ c * s ^ 2 / 2 * Real.exp (c * s ^ 2 / 2) := by
-      nlinarith [Real.add_one_le_exp (-(c * s ^ 2 / 2)), Real.exp_pos (c * s ^ 2 / 2),
-        show Real.exp (-(c * s ^ 2 / 2)) * Real.exp (c * s ^ 2 / 2) = 1 by
-          rw [← Real.exp_add]; simp]
-    have hs2 : 0 < s ^ 2 := by positivity
-    refine le_of_mul_le_mul_left ?_ hs2
-    nlinarith
-  have hlim : Tendsto (fun s : ℝ ↦ c * Real.exp (c * s ^ 2 / 2)) (𝓝[>] 0) (𝓝 c) := by
-    have : Continuous (fun s : ℝ ↦ c * Real.exp (c * s ^ 2 / 2)) := by fun_prop
-    simpa using tendsto_nhdsWithin_of_tendsto_nhds (this.tendsto 0)
-  exact ge_of_tendsto hlim (eventually_nhdsWithin_of_forall fun s hs ↦ key s hs)
+    ∫ ω, X ω ^ 2 ∂μ ≤ c :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integral_sq_le univ_mem fun ε hε ↦
+    .of_forall fun t ↦ by nlinarith [sq_nonneg t]
 
 /-- A finitely supported law `∑ k, w k • δ_{y k}` on `ℝ`, with nonnegative weights, whose moment
 generating function is at most `exp (c t ^ 2 / 2)` at every `t` is `c`-sub-Gaussian. -/

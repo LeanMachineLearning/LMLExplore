@@ -9,6 +9,7 @@ public import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 public import LMLExplore.Probability.Kernel.Condexp
 public import LMLExplore.Probability.Moments.MGF.Dominated
 public import Mathlib.Probability.Distributions.Gaussian.Real
+import LMLExplore.Analysis.SpecialFunctions.Exp
 
 /-!
 # Moment generating functions bounded by `exp ψ`, conditionally
@@ -37,6 +38,11 @@ follows from the integrability under `κ ∘ₘ ν` by convexity in `t`, but not
 is what allows the parameter `t` to be a random variable measurable with respect to the
 conditioning σ-algebra (`LMLExplore.HasCondMGFBound.lintegral_mul_exp_le`), as for the predictable
 weights of an exponential supermartingale.
+
+Near the parameter `0`, the bound controls the first moments: on a neighbourhood of `0`, with
+`ψ t ≤ V t ^ 2 / 2` near `0`, it makes `X` sub-exponential in the sense of LML, hence centred under
+a probability measure; with `ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for every `ε > 0`, as when
+`ψ t = c t ^ 2 / 2 + o(t ^ 2)`, it bounds the second moment by `c`.
 
 ## Main definitions
 
@@ -67,6 +73,18 @@ weights of an exponential supermartingale.
   versions (`ProbabilityTheory.Kernel.hasMGFBound_iff_hasSubgaussianMGF`, …) and the
   unconditional ones (`LMLExplore.hasMGFBound_iff_hasSubgaussianMGF`,
   `LMLExplore.hasMGFBound_iff_hasSubexponentialMGF`).
+* `LMLExplore.HasMGFBound.of_lintegral_le`: the bound from a bound on the lower integrals of the
+  exponentials.
+* `LMLExplore.HasMGFBound.integrable_exp_mul_sub`,
+  `LMLExplore.HasMGFBound.integral_exp_mul_sub_le_one`: under the bound, `exp (t X - ψ t)` is
+  integrable with mean at most `1` for every `t ∈ Λ`.
+* `LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one`: for `X` almost everywhere measurable,
+  the bound holds exactly when `exp (t X - ψ t)` has lower integral at most `1` for every `t ∈ Λ`.
+* `LMLExplore.HasMGFBound.exists_hasSubexponentialMGF`: a bound on a neighbourhood of `0` by
+  `exp ψ` with `ψ t ≤ V t ^ 2 / 2` near `0` makes `X` sub-exponential with parameters `(V, b)`
+  for some `b`.
+* `LMLExplore.HasMGFBound.integral_sq_le`: if moreover `ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for
+  every `ε > 0`, then `X` has second moment at most `c` under a probability measure.
 * `LMLExplore.mgfDominatedOn_iff_hasMGFBound`: domination by `Y` on `Λ` is the bound by the
   cumulant generating function of `Y` on `Λ`.
 * `LMLExplore.hasCondMGFBound_cgf_of_ae_mgfDominatedOn`: domination by `Y` on `Λ` under almost
@@ -84,6 +102,9 @@ weights of an exponential supermartingale.
 * The proof of `LMLExplore.HasCondMGFBound.lintegral_mul_exp_le` generalizes the sub-Gaussian case
   adapted from the formalization in the LMLPapers project
   (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Moments/SubGaussian.lean`).
+* The proof of `LMLExplore.HasMGFBound.integral_sq_le` generalizes the sub-Gaussian case adapted
+  from the Lean proof in `EValuesResearch/Results/SubGaussianCompleteClass.lean` (commit
+  `dd4072f`) of the paper project `RemyDegenne/evalues_research`.
 * S. R. Howard, A. Ramdas, J. McAuliffe and J. Sekhon, *Time-uniform Chernoff bounds via
   nonnegative supermartingales*, Probability Surveys 17 (2020), 257–317 (conditions on the
   cumulant generating function by an arbitrary function `ψ`).
@@ -414,6 +435,136 @@ lemma hasMGFBound_iff_hasSubexponentialMGF :
     fun h ↦ ⟨fun t ht ↦ h.integrable_exp_mul t ht, fun t ht ↦ h.mgf_le t ht⟩⟩
 
 end SubgaussianSubexponential
+
+section Moments
+
+open Filter Topology
+
+variable {c V : ℝ}
+
+namespace HasMGFBound
+
+/-- If the lower integral of `exp (t X)` is at most `exp (ψ t)` for every `t ∈ Λ`, then the moment
+generating function of `X` is bounded by `exp ψ` on `Λ`. -/
+lemma of_lintegral_le (hX : AEMeasurable X μ)
+    (h : ∀ t ∈ Λ, ∫⁻ ω, ENNReal.ofReal (exp (t * X ω)) ∂μ ≤ ENNReal.ofReal (exp (ψ t))) :
+    HasMGFBound X ψ Λ μ := by
+  have hint (t : ℝ) (ht : t ∈ Λ) : Integrable (fun ω ↦ exp (t * X ω)) μ :=
+    ⟨(measurable_exp.comp_aemeasurable (hX.const_mul t)).aestronglyMeasurable,
+      (hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ ↦ (exp_pos _).le)).2
+        ((h t ht).trans_lt ENNReal.ofReal_lt_top)⟩
+  refine ⟨hint, fun t ht ↦ ?_⟩
+  rw [mgf, integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun _ ↦ (exp_pos _).le)
+    (hint t ht).aestronglyMeasurable]
+  exact ENNReal.toReal_le_of_le_ofReal (exp_pos _).le (h t ht)
+
+/-- If the moment generating function of `X` is bounded by `exp ψ` on `Λ`, then
+`exp (t X - ψ t)` is integrable for every `t ∈ Λ`. -/
+lemma integrable_exp_mul_sub (h : HasMGFBound X ψ Λ μ) (ht : t ∈ Λ) :
+    Integrable (fun ω ↦ exp (t * X ω - ψ t)) μ := by
+  simp_rw [exp_sub]
+  exact (h.integrable_exp_mul ht).div_const _
+
+/-- If the moment generating function of `X` is bounded by `exp ψ` on `Λ`, then
+`exp (t X - ψ t)` has mean at most `1` for every `t ∈ Λ`. -/
+lemma integral_exp_mul_sub_le_one (h : HasMGFBound X ψ Λ μ) (ht : t ∈ Λ) :
+    ∫ ω, exp (t * X ω - ψ t) ∂μ ≤ 1 := by
+  simp_rw [exp_sub]
+  rw [integral_div, div_le_one (exp_pos _)]
+  simpa [mgf] using h.mgf_le ht
+
+/-- A bound by `exp ψ` on the moment generating function on a neighbourhood of `0`, with
+`ψ t ≤ V t ^ 2 / 2` near `0`, makes `X` sub-exponential with parameters `(V, b)` for some `b`. -/
+lemma exists_hasSubexponentialMGF (h : HasMGFBound X ψ Λ μ) (hΛ : Λ ∈ 𝓝 0)
+    (hψ : ∀ᶠ t in 𝓝 0, ψ t ≤ V * t ^ 2 / 2) : ∃ b, HasSubexponentialMGF X V b μ := by
+  obtain ⟨δ, hδ, hδΛ⟩ := Metric.mem_nhds_iff.1 (inter_mem hΛ hψ)
+  -- the parameters with `(2 / δ) |t| ≤ 1` lie in the ball of radius `δ`
+  have hball {t : ℝ} (ht : 2 / δ * |t| ≤ 1) : t ∈ Metric.ball 0 δ := by
+    rw [Metric.mem_ball, Real.dist_eq, sub_zero]
+    rw [div_mul_eq_mul_div, div_le_one hδ] at ht
+    linarith
+  exact ⟨2 / δ, hasMGFBound_iff_hasSubexponentialMGF.1
+    (h.mono (fun t ht ↦ (hδΛ (hball ht)).1) fun t ht ↦ (hδΛ (hball ht)).2)⟩
+
+/-- **The second moment of a variable with a bounded moment generating function.** If the moment
+generating function of `X` is bounded by `exp ψ` on a neighbourhood of `0`, with
+`ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for every `ε > 0`, then `X` has second moment at most `c`
+under a probability measure. -/
+lemma integral_sq_le [IsProbabilityMeasure μ] (h : HasMGFBound X ψ Λ μ) (hΛ : Λ ∈ 𝓝 0)
+    (hψ : ∀ ε > 0, ∀ᶠ t in 𝓝 0, ψ t ≤ (c + ε) * t ^ 2 / 2) : ∫ ω, X ω ^ 2 ∂μ ≤ c := by
+  have h0 : 0 ∈ interior (integrableExpSet X μ) :=
+    mem_interior_iff_mem_nhds.2 (mem_of_superset hΛ fun t ht ↦ h.integrable_exp_mul ht)
+  have hx2 : Integrable (fun ω ↦ X ω ^ 2) μ := integrable_pow_of_mem_interior_integrableExpSet h0 2
+  -- `s ^ 2 ∫ X ^ 2 ≤ exp (ψ s) + exp (ψ (-s)) - 2` when `±s ∈ Λ`, since `1 + v ^ 2 / 2 ≤ cosh v`
+  have key (s : ℝ) (hs : s ∈ Λ) (hs' : -s ∈ Λ) :
+      s ^ 2 * ∫ ω, X ω ^ 2 ∂μ ≤ exp (ψ s) + exp (ψ (-s)) - 2 := by
+    have hint : Integrable (fun ω ↦ exp (s * X ω) + exp ((-s) * X ω)) μ :=
+      (h.integrable_exp_mul hs).add (h.integrable_exp_mul hs')
+    rw [← integral_const_mul]
+    calc ∫ ω, s ^ 2 * X ω ^ 2 ∂μ
+        ≤ ∫ ω, (exp (s * X ω) + exp ((-s) * X ω) - 2) ∂μ := by
+          refine integral_mono (hx2.const_mul _) (hint.sub (integrable_const 2)) fun ω ↦ ?_
+          have h' := Real.one_add_sq_div_two_le_cosh (s * X ω)
+          rw [Real.cosh_eq] at h'
+          simp only [neg_mul]
+          nlinarith
+      _ ≤ exp (ψ s) + exp (ψ (-s)) - 2 := by
+          rw [integral_sub hint (integrable_const 2),
+            integral_add (h.integrable_exp_mul hs) (h.integrable_exp_mul hs')]
+          have h1 := h.mgf_le hs
+          have h2 := h.mgf_le hs'
+          simp only [mgf] at h1 h2
+          simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
+          linarith
+  -- for `ε > 0` and small `s > 0`, `∫ X ^ 2 ≤ (c + ε) exp ((c + ε) s ^ 2 / 2)`; let `s → 0`
+  refine le_of_forall_pos_le_add fun ε hε ↦ ?_
+  have hneg : ∀ᶠ s in 𝓝 (0 : ℝ), -s ∈ Λ ∧ ψ (-s) ≤ (c + ε) * (-s) ^ 2 / 2 := by
+    have h' : Tendsto (fun s : ℝ ↦ -s) (𝓝 0) (𝓝 0) := by
+      simpa using (continuous_neg (G := ℝ)).tendsto 0
+    exact h'.eventually ((eventually_mem_set.2 hΛ).and (hψ ε hε))
+  have hev : ∀ᶠ s in 𝓝[>] (0 : ℝ),
+      ∫ ω, X ω ^ 2 ∂μ ≤ (c + ε) * exp ((c + ε) * s ^ 2 / 2) := by
+    filter_upwards [self_mem_nhdsWithin,
+      nhdsWithin_le_nhds ((eventually_mem_set.2 hΛ).and ((hψ ε hε).and hneg))]
+      with s (hs0 : 0 < s) ⟨hs, hψs, hs', hψs'⟩
+    rw [neg_sq] at hψs'
+    have hk := key s hs hs'
+    set u := (c + ε) * s ^ 2 / 2 with hu
+    -- `exp u - 1 ≤ u exp u`
+    have h3 : exp u - 1 ≤ u * exp u := by
+      nlinarith [Real.add_one_le_exp (-u), Real.exp_pos u,
+        show Real.exp (-u) * Real.exp u = 1 by rw [← Real.exp_add]; simp]
+    have hs2 : 0 < s ^ 2 := by positivity
+    have := Real.exp_le_exp.2 hψs
+    have := Real.exp_le_exp.2 hψs'
+    have h4 : 2 * (u * exp u) = s ^ 2 * ((c + ε) * exp u) := by
+      rw [hu]
+      ring
+    exact le_of_mul_le_mul_left (by linarith) hs2
+  have hlim : Tendsto (fun s : ℝ ↦ (c + ε) * exp ((c + ε) * s ^ 2 / 2)) (𝓝[>] 0) (𝓝 (c + ε)) := by
+    have : Continuous (fun s : ℝ ↦ (c + ε) * exp ((c + ε) * s ^ 2 / 2)) := by fun_prop
+    simpa using tendsto_nhdsWithin_of_tendsto_nhds (this.tendsto 0)
+  exact ge_of_tendsto hlim hev
+
+end HasMGFBound
+
+/-- The moment generating function of `X` is bounded by `exp ψ` on `Λ` exactly when
+`exp (t X - ψ t)` has lower integral at most `1` for every `t ∈ Λ`. -/
+lemma hasMGFBound_iff_lintegral_exp_mul_sub_le_one (hX : AEMeasurable X μ) :
+    HasMGFBound X ψ Λ μ ↔ ∀ t ∈ Λ, ∫⁻ ω, ENNReal.ofReal (exp (t * X ω - ψ t)) ∂μ ≤ 1 := by
+  refine ⟨fun h t ht ↦ ?_, fun h ↦ .of_lintegral_le hX fun t ht ↦ ?_⟩
+  · rw [← ofReal_integral_eq_lintegral_ofReal (h.integrable_exp_mul_sub ht)
+      (ae_of_all _ fun _ ↦ (exp_pos _).le)]
+    exact ENNReal.ofReal_le_one.2 (h.integral_exp_mul_sub_le_one ht)
+  · -- `∫⁻ exp (t X) = ∫⁻ exp (t X - ψ t) * exp (ψ t) ≤ exp (ψ t)`
+    have hexp (ω : Ω) : ENNReal.ofReal (exp (t * X ω)) =
+        ENNReal.ofReal (exp (t * X ω - ψ t)) * ENNReal.ofReal (exp (ψ t)) := by
+      rw [← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add, sub_add_cancel]
+    simp_rw [hexp]
+    rw [lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
+    exact mul_le_of_le_one_left zero_le (h t ht)
+
+end Moments
 
 variable {P : Measure Ω} {Q : Measure Ω'} [NeZero Q] {Y : Ω' → ℝ}
 
