@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Convex.Integral
 public import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.Convex.Face
 import LMLExplore.Analysis.Convex.Intrinsic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.Weighted
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
@@ -97,15 +98,9 @@ theorem ConcaveOn.lintegral_ofReal_le_ofReal_map_integral {α E : Type*} {mα : 
     refine ENNReal.ofReal_le_ofReal (le_trans ?_ (min_le_left _ (n : ℝ)))
     exact (hg.inf (concaveOn_const (n : ℝ) hg.1)).le_map_integral
       (hgc.inf continuousOn_const) hsc hfs hfi hint
-  -- the truncations increase to `g ∘ f`
-  have hsup (x : α) : ENNReal.ofReal (g (f x)) = ⨆ n : ℕ, ENNReal.ofReal (min (g (f x)) n) := by
-    refine le_antisymm ?_ (iSup_le fun n ↦ ENNReal.ofReal_le_ofReal (min_le_left _ _))
-    obtain ⟨n, hn⟩ := exists_nat_ge (g (f x))
-    exact le_iSup_of_le n (by rw [min_eq_left hn])
-  simp_rw [hsup]
-  rw [lintegral_iSup' (fun n ↦ (hgm.min aemeasurable_const).ennreal_ofReal)
-    (Filter.Eventually.of_forall fun x m n hmn ↦ by dsimp only; gcongr)]
-  exact iSup_le htrunc
+  rw [lintegral_eq_iSup_lintegral_min_natCast]
+  refine iSup_le fun n ↦ ?_
+  simpa only [ENNReal.ofReal_min, ENNReal.ofReal_natCast] using htrunc n
 
 /-- **Strict Jensen's inequality for two functions**, in the form of lower integrals: for `φ`
 measurable and strictly convex on `s ⊆ ℝ≥0∞`, functions `f` and `g` with values in `s` almost
