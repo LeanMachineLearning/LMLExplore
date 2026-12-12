@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.ConstraintNull.Basic
 public import LMLExplore.Probability.QuasiSure
 import LMLExplore.Algebra.Order.Archimedean.Basic
-import LMLExplore.EValues.ConstraintNull.Finitary
+import LMLExplore.Analysis.Convex.Cone.Dual
 import LMLExplore.EValues.EVariable
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.Topology.Algebra.Module.FiniteDimension
@@ -38,6 +38,9 @@ null are the measurable functions quasi-surely dominated by a bet `1 + ∑ i, π
   on `Y`, a combination with nonredundant weights [LRR26, Lemma 3.2].
 * `ProbabilityTheory.exists_finset_sum_le_of_noArbitrageOn`: without arbitrage, the total mass of
   nonredundant weights is controlled at finitely many points [LRR26, proof of Lemma 7.2].
+* `ProbabilityTheory.exists_finset_isCompact_nonredundantWeights_inter`: without arbitrage on `Y`,
+  the nonredundant weights `π` with `∑ i, π i * a i` at least `-1` on a well chosen finite subset of
+  `Y` form a compact set [LRR26, proof of Lemma 7.2].
 * `ProbabilityTheory.isCompact_nonredundantWeights_inter_nonneg`: without arbitrage on `Y`, the
   nonredundant weights `π` with `1 + ∑ i, π i * a i` nonnegative on `Y` form a compact set
   [LRR26, Lemma 7.2].
@@ -88,7 +91,7 @@ The proof here only uses finitely supported laws, in two steps.
   form a cone whose box at these points is compact for the topology of pointwise convergence. The
   finite-dimensional theorem is then the domination from a compact box
   [EVR26, Note 56, Theorem 2], in its form for real functions
-  (`ProbabilityTheory.exists_le_of_forall_sum_mul_nonpos`). This is the derivation of
+  (`PointedCone.exists_le_of_forall_sum_mul_nonpos`). This is the derivation of
   [EVR26, Note 56, Corollary 3], where the absence of arbitrage, rather than the charging
   hypothesis (C), makes the box compact.
 
@@ -306,15 +309,46 @@ theorem exists_finset_sum_le_of_noArbitrageOn (h : NoArbitrageOn a Y) :
   rw [mul_one_div, div_lt_iff₀ (by positivity)] at this
   linarith
 
+/-- Without arbitrage on `Y`, there is a finite set `F₀ ⊆ Y` such that the nonredundant weights
+`π` for which `∑ i, π i * a i` is at least `-1` on `F₀` form a compact set [LRR26, proof of
+Lemma 7.2]. -/
+theorem exists_finset_isCompact_nonredundantWeights_inter (h : NoArbitrageOn a Y) :
+    ∃ F₀ : Finset 𝓧, ↑F₀ ⊆ Y ∧
+      IsCompact (nonredundantWeights a Y ∩ {π | ∀ x ∈ F₀, -1 ≤ ∑ i, π i * a i x}) := by
+  obtain ⟨F₀, hF₀, R, -, hbound⟩ := exists_finset_sum_le_of_noArbitrageOn h
+  refine ⟨F₀, hF₀, isCompact_nonredundantWeights_inter ?_ (c := R * 1) fun π hπ ↦
+    hbound π hπ.1 1 zero_le_one hπ.2⟩
+  simp only [ofPred_forall]
+  exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (by fun_prop)
+
 /-- Without arbitrage on `Y`, the nonredundant weights `π` for which `1 + ∑ i, π i * a i` is
 nonnegative on `Y` form a compact set [LRR26, Lemma 7.2]. -/
 theorem isCompact_nonredundantWeights_inter_nonneg (h : NoArbitrageOn a Y) :
     IsCompact (nonredundantWeights a Y ∩ {π | ∀ x ∈ Y, 0 ≤ 1 + ∑ i, π i * a i x}) := by
-  obtain ⟨F₀, hF₀, R, -, hbound⟩ := exists_finset_sum_le_of_noArbitrageOn h
-  refine isCompact_nonredundantWeights_inter ?_ (c := R * 1) fun π hπ ↦
-    hbound π hπ.1 1 zero_le_one fun x hx ↦ by linarith [hπ.2 x (hF₀ hx)]
+  obtain ⟨F₀, hF₀, hF₀c⟩ := exists_finset_isCompact_nonredundantWeights_inter h
+  refine hF₀c.of_isClosed_subset (isClosed_nonredundantWeights.inter ?_) fun π hπ ↦
+    ⟨hπ.1, fun x hx ↦ by linarith [hπ.2 x (hF₀ hx)]⟩
   simp only [ofPred_forall]
   exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (by fun_prop)
+
+omit [Fintype ι] in
+/-- If `f` has a nonpositive mean under every finitely supported law on `Y` under which the
+functions `a i` have nonpositive means, the laws being given as finite families of points with
+weights, then it has one under the weights on every finite subset of `Y` that give such a law. -/
+private lemma sum_mul_nonpos_of_forall_family {f : 𝓧 → ℝ}
+    (hf : ∀ (α : Type) [Fintype α] (x : α → 𝓧) (w : α → ℝ), (∀ k, x k ∈ Y) →
+      w ∈ simplex α → (∀ i, ∑ k, w k * a i (x k) ≤ 0) → ∑ k, w k * f (x k) ≤ 0)
+    {A : Finset Y} {w : Y → ℝ} (hw : ∀ y ∈ A, 0 ≤ w y) (hw1 : ∑ y ∈ A, w y = 1)
+    (hwa : ∀ i, ∑ y ∈ A, w y * a i y ≤ 0) : ∑ y ∈ A, w y * f y ≤ 0 := by
+  -- index the points of `A` by `Fin A.card`
+  set e := A.equivFin
+  have hre (ψ : Y → ℝ) : ∑ k, ψ (e.symm k) = ∑ y ∈ A, ψ y :=
+    (e.symm.sum_comp fun y : A ↦ ψ y).trans (A.sum_coe_sort ψ)
+  rw [← hre fun y ↦ w y * f y]
+  exact hf (Fin A.card) (fun k ↦ (e.symm k : Y)) (fun k ↦ w (e.symm k))
+    (fun k ↦ (e.symm k : Y).property)
+    (mem_simplex_iff.2 ⟨fun k ↦ hw _ (e.symm k).property, (hre w).trans hw1⟩)
+    fun i ↦ (hre fun y ↦ w y * a i y).trans_le (hwa i)
 
 /-- **The complete class theorem on a set without arbitrage**, in finite-dimensional form: if `f`
 has a nonpositive mean under every finitely supported law on `Y` under which the functions `a i`
@@ -338,17 +372,12 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
       ((PointedCone.mem_positive ℝ _).1 hπ)
     exact ⟨π', hπ', funext fun y ↦ by rw [← hπκ, hL, hL, heq y y.property]⟩
   -- Step 2: without arbitrage, its box at a finite set `F₀ ⊆ Y` is compact [LRR26, Lemma 7.2].
-  obtain ⟨F₀, hF₀, R, -, hbound⟩ := exists_finset_sum_le_of_noArbitrageOn h
-  set S := nonredundantWeights a Y ∩ {π | ∀ x ∈ F₀, -1 ≤ ∑ i, π i * a i x}
-  have hS : IsCompact S := by
-    refine isCompact_nonredundantWeights_inter ?_ (c := R * 1) fun π hπ ↦
-      hbound π hπ.1 1 zero_le_one hπ.2
-    simp only [ofPred_forall]
-    exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (by fun_prop)
+  obtain ⟨F₀, hF₀, hS⟩ := exists_finset_isCompact_nonredundantWeights_inter h
   have hbox : IsCompact {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} := by
-    have heq : {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} = L '' S := by
+    have heq : {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} =
+        L '' (nonredundantWeights a Y ∩ {π | ∀ x ∈ F₀, -1 ≤ ∑ i, π i * a i x}) := by
       ext κ
-      simp only [mem_ofPred_eq, SetLike.mem_coe, hK, Finset.mem_subtype, mem_image, S,
+      simp only [mem_ofPred_eq, SetLike.mem_coe, hK, Finset.mem_subtype, mem_image,
         mem_inter_iff]
       constructor
       · rintro ⟨⟨π, hπ, rfl⟩, hκ⟩
@@ -357,28 +386,15 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
         exact ⟨⟨π, hπ, rfl⟩, fun y hy ↦ (hπF₀ y hy).trans_eq (hL π y).symm⟩
     rw [heq]
     exact hS.image L.continuous_of_finiteDimensional
-  -- Step 3: the constraints are in `K`, and the hypothesis on `f` holds for weights on a finite
-  -- subset `A` of `Y`, indexed by `Fin A.card`.
+  -- Step 3: `K` contains the functions `a i`, so the domination of real functions from the compact
+  -- box [EVR26, Note 56, proof of Theorem 2] applies on `Y`.
   have hGK : range (fun i (y : Y) ↦ a i y) ⊆ K := by
     rintro _ ⟨i, rfl⟩
     refine ⟨Pi.single i 1, (PointedCone.mem_positive ℝ _).2 (Pi.single_nonneg.2 zero_le_one), ?_⟩
     simp [L, Fintype.linearCombination_apply_single]
-  have hfY (A : Finset Y) (w : Y → ℝ) (hw : ∀ y ∈ A, 0 ≤ w y) (hw1 : ∑ y ∈ A, w y = 1)
-      (hwG : ∀ g ∈ range (fun i (y : Y) ↦ a i y), ∑ y ∈ A, w y * g y ≤ 0) :
-      ∑ y ∈ A, w y * f y ≤ 0 := by
-    set e := A.equivFin
-    have hre (φ : Y → ℝ) : ∑ k, w (e.symm k) * φ (e.symm k) = ∑ y ∈ A, w y * φ y :=
-      (e.symm.sum_comp fun y : A ↦ w y * φ y).trans (A.sum_coe_sort fun y ↦ w y * φ y)
-    have h1 : ∑ k, w (e.symm k) = 1 :=
-      ((e.symm.sum_comp fun y : A ↦ w y).trans (A.sum_coe_sort w)).trans hw1
-    have h := hf (Fin A.card) (fun k ↦ (e.symm k : Y)) (fun k ↦ w (e.symm k))
-      (fun k ↦ (e.symm k : Y).property)
-      (mem_simplex_iff.2 ⟨fun k ↦ hw _ (e.symm k).property, h1⟩)
-      fun i ↦ (hre fun y ↦ a i y).trans_le (hwG _ ⟨i, rfl⟩)
-    rwa [hre fun y ↦ f y] at h
-  -- Step 4: domination of real functions from the compact box [EVR26, Note 56, proof of
-  -- Theorem 2], on `Y`.
-  obtain ⟨κ, hκ, hfκ⟩ := exists_le_of_forall_sum_mul_nonpos hGK hbox (φ := fun y ↦ f y) hfY
+  obtain ⟨κ, hκ, hfκ⟩ := PointedCone.exists_le_of_forall_sum_mul_nonpos hGK hbox
+    (φ := fun y ↦ f y) fun A w hw hw1 hwG ↦
+      sum_mul_nonpos_of_forall_family hf hw hw1 fun i ↦ hwG _ ⟨i, rfl⟩
   obtain ⟨π, hπ, rfl⟩ := hK.1 hκ
   exact ⟨π, hπ, fun x hx ↦ (hfκ ⟨x, hx⟩).trans_eq (hL π ⟨x, hx⟩)⟩
 
