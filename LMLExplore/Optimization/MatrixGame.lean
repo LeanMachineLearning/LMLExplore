@@ -64,15 +64,13 @@ variable {α β : Type*} [Fintype α] [Fintype β] (A : Matrix α β ℝ) {x : �
 every convex set: it is linear in `x`. -/
 lemma convexOn_dotProduct_mulVec {s : Set (α → ℝ)} (hs : Convex ℝ s) (y : β → ℝ) :
     ConvexOn ℝ s fun x ↦ x ⬝ᵥ A *ᵥ y :=
-  (IsLinearMap.mk' (fun x : α → ℝ ↦ x ⬝ᵥ A *ᵥ y)
-    ⟨fun _ _ ↦ add_dotProduct _ _ _, fun _ _ ↦ smul_dotProduct _ _ _⟩).convexOn hs
+  ((dotProductBilin ℝ ℝ).flip (A *ᵥ y)).convexOn hs
 
 /-- The payoff `x ⬝ᵥ A *ᵥ y` of a matrix game is concave in the strategy `y` of the column player,
 on every convex set: it is linear in `y`. -/
 lemma concaveOn_dotProduct_mulVec {t : Set (β → ℝ)} (ht : Convex ℝ t) (x : α → ℝ) :
     ConcaveOn ℝ t fun y ↦ x ⬝ᵥ A *ᵥ y :=
-  (IsLinearMap.mk' (fun y : β → ℝ ↦ x ⬝ᵥ A *ᵥ y) ⟨fun _ _ ↦ by rw [mulVec_add, dotProduct_add],
-    fun _ _ ↦ by rw [mulVec_smul, dotProduct_smul]⟩).concaveOn ht
+  (dotProductBilin ℝ ℝ x ∘ₗ A.mulVecLin).concaveOn ht
 
 omit [Fintype α] in
 /-- For payoffs in `[m, M]`, every row `a` pays an amount `(A *ᵥ y) a` in `[m, M]` against a mixed

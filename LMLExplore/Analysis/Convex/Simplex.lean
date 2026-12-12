@@ -364,25 +364,6 @@ lemma isCompact_setOf_mem_simplex_apply_eq (a : α) (β : ℝ) :
 
 /-! ### Linear functions and the smallest weighted entry on the simplex -/
 
-/-- The largest payoff `w ⬝ᵥ y` of a mixed strategy `w` of the simplex is the largest entry of
-`y`. -/
-lemma iSup_simplex_ofReal_dotProduct (y : α → ℝ) :
-    ⨆ w ∈ simplex α, ENNReal.ofReal (w ⬝ᵥ y) = ⨆ a, ENNReal.ofReal (y a) := by
-  classical
-  rcases isEmpty_or_nonempty α with hα | hα
-  · have h : simplex α = ∅ :=
-      Set.eq_empty_of_forall_notMem fun w hw ↦ by simpa using (mem_simplex_iff.1 hw).2
-    simp [h]
-  obtain ⟨b, -, hb⟩ := Finset.exists_max_image Finset.univ y Finset.univ_nonempty
-  refine le_antisymm (iSup₂_le fun w hw ↦ ?_) (iSup_le fun a ↦ ?_)
-  · obtain ⟨hw0, hw1⟩ := mem_simplex_iff.1 hw
-    refine le_iSup_of_le b (ENNReal.ofReal_le_ofReal ?_)
-    calc w ⬝ᵥ y ≤ ∑ a, w a * y b :=
-          Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_left (hb a (Finset.mem_univ a)) (hw0 a)
-      _ = y b := by rw [← Finset.sum_mul, hw1, one_mul]
-  · refine le_iSup₂_of_le (Pi.single a 1) (single_mem_simplex a) ?_
-    rw [single_dotProduct, one_mul]
-
 variable {w c : α → ℝ}
 
 /-- A type whose simplex has an element is nonempty. -/
@@ -444,6 +425,22 @@ lemma forall_mem_simplex_le_dotProduct_iff {v : α → ℝ} {d : ℝ} :
   classical
   refine ⟨fun h a ↦ ?_, fun h w hw ↦ le_dotProduct_of_mem_simplex hw h⟩
   simpa [single_one_dotProduct] using h _ (single_mem_simplex a)
+
+/-- The largest payoff `w ⬝ᵥ y` of a mixed strategy `w` of the simplex is the largest entry of
+`y`. -/
+lemma iSup_simplex_ofReal_dotProduct (y : α → ℝ) :
+    ⨆ w ∈ simplex α, ENNReal.ofReal (w ⬝ᵥ y) = ⨆ a, ENNReal.ofReal (y a) := by
+  classical
+  rcases isEmpty_or_nonempty α with hα | hα
+  · have h : simplex α = ∅ :=
+      Set.eq_empty_of_forall_notMem fun w hw ↦ by simpa using (mem_simplex_iff.1 hw).2
+    simp [h]
+  obtain ⟨b, -, hb⟩ := Finset.exists_max_image Finset.univ y Finset.univ_nonempty
+  refine le_antisymm (iSup₂_le fun w hw ↦ ?_) (iSup_le fun a ↦ ?_)
+  · exact le_iSup_of_le b (ENNReal.ofReal_le_ofReal
+      (dotProduct_le_of_mem_simplex hw fun a ↦ hb a (Finset.mem_univ a)))
+  · refine le_iSup₂_of_le (Pi.single a 1) (single_mem_simplex a) ?_
+    rw [single_dotProduct, one_mul]
 
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/

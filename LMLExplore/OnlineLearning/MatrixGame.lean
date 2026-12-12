@@ -17,10 +17,12 @@ let both players run exponential weights against each other: at round `t`, the r
 (minimizing) plays `xs t = softmax (-(ηx t • ∑ s < t, A *ᵥ ys s))`, from its past loss vectors
 `A *ᵥ ys s`, and the column player (maximizing) plays `ys t = softmax (ηy t • ∑ s < t, xs s ᵥ* A)`,
 from its past payoff vectors `xs s ᵥ* A`. The plays are specified by these equations at the rounds
-`t < n`, which determine them by recursion on `t`. The averages of the plays then have a duality
-gap of order `1 / √n` after `n` rounds [Ora, Section 15.3]. For `n > 0` the averages lie in the
-simplices, so that by `LMLExplore.isApproxSaddlePointOn_of_dualityGap_le` they form an `ε`-Nash
-equilibrium of the game, for `ε` the bound on the gap.
+`t < n`, which determine them by recursion on `t`. For bounded payoffs and positive nonincreasing
+rates, the duality gap of the averages of the plays after `n` rounds is bounded in terms of the
+rates; for payoffs in `[-1, 1]` and rates of order `1 / √n` tuned to the horizon, it is of order
+`1 / √n` [Ora, Section 15.3]. For `n > 0` the averages lie in the simplices, so that by
+`LMLExplore.isApproxSaddlePointOn_of_dualityGap_le` they form an `ε`-Nash equilibrium of the game,
+for `ε` the bound on the gap.
 
 ## Main statements
 
