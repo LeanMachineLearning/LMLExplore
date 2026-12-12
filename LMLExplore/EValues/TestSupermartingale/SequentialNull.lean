@@ -107,6 +107,12 @@ and the sequential constraint null is that of the constraint null, with integrab
 * `ProbabilityTheory.isTestSupermartingale_prod_condEVarNull`: products of bets of `𝓔` are test
   supermartingales for the null of conditional bets `𝓔`.
 
+## Implementation notes
+
+`ProbabilityTheory.finsetSum_smul_mem_sequentialNull` is adapted from
+`Clerico2025Optimality/ForLMLExplore/EValues/EProcess/TreeLaw.lean` in
+`RemyDegenne/Clerico2025Optimality` at commit `f7d0286826ba7fa71e003c4fc23028230e5e2140`.
+
 ## References
 
 * [GdHK24] P. Grünwald, R. de Heide and W. M. Koolen, *Safe testing*, J. R. Stat. Soc. Ser. B 86

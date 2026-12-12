@@ -23,9 +23,9 @@ sequential null of `H` is then dominated, at every time `n` and on every path `�
 parameters chosen from the past, thus loses nothing.
 
 The proof goes through the *finitary envelope* `ProbabilityTheory.finitaryEnvelope H E n ω` of `E`
-after the first `n` terms of `ω` [Cle26b, §4]: the largest mean that a gambler can reach by stopping
-at a bounded time, when every further observation is drawn from a finitely supported law of `H` of
-the gambler's choice. It satisfies the recursion
+after the first `n` terms of `ω`, the finitary version of the envelope of [Cle26b, §4]: the largest
+mean that a gambler can reach by stopping at a bounded time, when every further observation is drawn
+from a finitely supported law of `H` of the gambler's choice. It satisfies the recursion
 `finitaryEnvelope H E n ω = max (E n ω) (sup ∑ y ∈ s, p y * finitaryEnvelope H E (n + 1) (ω, y))`,
 over the laws `∑ y ∈ s, p y • δ y` of `H` (`ProbabilityTheory.finitaryEnvelope_eq_sup`), where
 `(ω, y)` is `ω` with its term of index `n` replaced by `y`. So the ratio of two consecutive
@@ -44,6 +44,8 @@ stopping time under the laws of the finite trees of `H` (`ProbabilityTheory.IsTr
 * `ProbabilityTheory.finitaryEnvelope_eq_sup`: the recursion of the envelope;
   `ProbabilityTheory.le_finitaryEnvelope` and `ProbabilityTheory.sum_mul_finitaryEnvelope_update_le`
   are its two inequalities.
+* `ProbabilityTheory.finitaryEnvelope_le_of_forall_sum_mul_le`: the envelope is the least process
+  that satisfies these two inequalities.
 * `ProbabilityTheory.dependsOn_finitaryEnvelope`: for a process `E` that only depends at time `n` on
   the observations before `n`, so does the envelope.
 * `ProbabilityTheory.finitaryEnvelope_le_of_forall_lintegral_le`: the envelope is at most every
@@ -148,12 +150,13 @@ lemma dependsOn_finitaryEnvelopeWithin (hE : ∀ n, DependsOn (E n) (Iio n)) (m 
   | succ m ih =>
     intro ω ω' h
     simp only [finitaryEnvelopeWithin_succ, hE n h]
-    simp only [fun y ↦ (ih (n + 1)).apply_update_eq h y]
+    simp only [fun y ↦ (ih (n + 1)).apply_update_eq (i := n) (x := ω) (y := ω') (by grind) y]
 
 /-- The **finitary envelope** of a process `E` for a set `H` of measures on `𝓧`, after the first `n`
 terms of `ω`: the supremum over `m` of the envelopes over at most `m` more rounds, that is, the
 largest mean of `E` at a bounded time when every further observation is drawn from a finitely
-supported law of `H` chosen from the past [Cle26b, §4]. -/
+supported law of `H` chosen from the past. It is the finitary version of the envelope of
+[Cle26b, §4], which is a supremum over all the laws of the null. -/
 noncomputable def finitaryEnvelope (H : Set (Measure 𝓧)) (E : ℕ → (ℕ → 𝓧) → ℝ≥0∞) (n : ℕ)
     (ω : ℕ → 𝓧) : ℝ≥0∞ :=
   ⨆ m, finitaryEnvelopeWithin H E m n ω
@@ -214,6 +217,27 @@ lemma sum_mul_finitaryEnvelope_update_le (hp : ∑ y ∈ s, p y • Measure.dira
   rw [finitaryEnvelope_eq_sup H E n]
   exact le_sup_of_le_right (le_iSup₂_of_le s p (le_iSup_of_le hp le_rfl))
 
+/-- **The universal property of the envelope.** If a process `W` dominates `E` and its mean after
+one more observation, under every finitely supported law `∑ y ∈ s, p y • δ y` of `H`, is at most its
+current value, then `W` dominates the envelope of `E`. The envelope has these two properties itself
+(`le_finitaryEnvelope`, `sum_mul_finitaryEnvelope_update_le`), so it is the least such process. -/
+lemma finitaryEnvelope_le_of_forall_sum_mul_le {W : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hEW : E ≤ W)
+    (hW : ∀ n ω (s : Finset 𝓧) (p : 𝓧 → ℝ≥0∞), ∑ y ∈ s, p y • Measure.dirac y ∈ H →
+      ∑ y ∈ s, p y * W (n + 1) (Function.update ω n y) ≤ W n ω) :
+    finitaryEnvelope H E ≤ W := by
+  have hle (m : ℕ) : finitaryEnvelopeWithin H E m ≤ W := by
+    induction m with
+    | zero => simpa using hEW
+    | succ m ih =>
+      intro n ω
+      rw [finitaryEnvelopeWithin_succ]
+      refine sup_le (hEW n ω) (iSup₂_le fun s p ↦ iSup_le fun hp ↦ le_trans ?_ (hW n ω s p hp))
+      gcongr
+      exact ih _ _
+  intro n ω
+  rw [finitaryEnvelope_def]
+  exact iSup_le fun m ↦ hle m n ω
+
 /-! ### The envelope and the tree laws -/
 
 /-- A tree law after the history `ω` of length `n`, with a stopping time that stops between the
@@ -273,6 +297,7 @@ private lemma finitaryEnvelopeWithin_le_iSup_lintegral (hE : ∀ n, DependsOn (E
       (Filtration.measurable_piLT_apply (X := fun _ ↦ 𝓧) n.lt_succ_self)
       (Nat.le_add_right _ m) (fun y _ ↦ (hg y).isStoppingTime) (fun y _ ↦ (hg y).le_time)
       fun y _ ↦ (hg y).time_le
+    simp only [← Nat.cast_withTop] at hnσ hσN
     refine le_iSup_of_le ⟨(∑ y ∈ s, p y • (g y).val.1, σ),
       .finsetSum_smul hp fun y _ ↦ (hg y).isTreeLaw, hσ,
       fun ω' ↦ (Nat.cast_le.2 n.le_succ).trans (hnσ ω'),
@@ -335,7 +360,7 @@ theorem exists_le_prod_of_forall_lintegral_le_one {Θ : Type*} {h : Θ → 𝓧 
   · refine congrArg c (funext fun y ↦ ?_)
     simp only [f]
     congr 1
-    · exact (hWdep (k + 1)).apply_update_eq hω y
+    · exact (hWdep (k + 1)).apply_update_eq (by grind) y
     · exact hWdep k hω
   · induction n with
     | zero =>

@@ -340,7 +340,7 @@ lemma _root_.Measurable.apply_update_eq_of_piLT {Z : Type*} [MeasurableSpace Z]
     [MeasurableSingletonClass Z] {f : (Π n, X n) → Z} {n : ℕ}
     (hf : Measurable[piLT (X := X) (n + 1)] f) {ω ω' : Π n, X n} (h : ∀ i < n, ω i = ω' i)
     (y : X n) : f (Function.update ω n y) = f (Function.update ω' n y) :=
-  hf.dependsOn_of_piLT.apply_update_eq h y
+  hf.dependsOn_of_piLT.apply_update_eq (by grind) y
 
 /-- For a process `M` adapted to `piLT`, the function `(ω, y) ↦ M (n + 1) (update ω n y)`, the
 value at time `n + 1` with the term of index `n` replaced by `y`, is jointly measurable for the

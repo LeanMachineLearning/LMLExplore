@@ -18,8 +18,9 @@ depend on the previous ones, and then independent observations of law `ν`. They
 laws that continue the history with conditional laws in `H`
 (`ProbabilityTheory.IsTreeLaw.mem_sequentialNull`), and the only ones under which the domination of
 e-processes by products of one-step e-variables needs their validity
-(`LMLExplore.EValues.EProcess.FinitaryEnvelope`). Finite trees of finitely supported laws are the
-laws of [Cle26b, §4], for the null of a conditional mean.
+(`LMLExplore.EValues.EProcess.FinitaryEnvelope`). For the null of a conditional mean, [Cle26b, §4]
+works with all the laws of the sequential null, and [Cle26b, Appendix F] reduces the supremum of the
+means over these laws to laws on finite trees, with supports of bounded cardinality.
 
 ## Main definitions
 
@@ -28,6 +29,8 @@ laws of [Cle26b, §4], for the null of a conditional mean.
 
 ## Main statements
 
+* `ProbabilityTheory.IsTreeLaw.congr_of_forall_lt`: the tree laws after the first `n` terms of `ω`
+  only depend on these terms.
 * `ProbabilityTheory.IsTreeLaw.ae_forall_lt_eq`: a tree law agrees almost surely with the history.
 * `ProbabilityTheory.IsTreeLaw.mem_sequentialNull`: for a set `H` of probability measures and
   `ν ∈ H`, the conditional laws of a tree law after a history of length `n` lie in `H` from round
@@ -82,6 +85,19 @@ lemma IsTreeLaw.mono {H' : Set (Measure 𝓧)} (hQ : IsTreeLaw H ν n ω Q) (hH 
   induction hQ with
   | infinitePi n ω => exact .infinitePi n ω
   | finsetSum_smul hp _ ih => exact .finsetSum_smul (hH hp) ih
+
+/-- The tree laws after the first `n` terms of a sequence only depend on these terms: a tree law
+after `ω` is a tree law after every `ω'` that agrees with `ω` before `n`. -/
+lemma IsTreeLaw.congr_of_forall_lt {ω' : ℕ → 𝓧} (h : ∀ i < n, ω i = ω' i)
+    (hQ : IsTreeLaw H ν n ω Q) : IsTreeLaw H ν n ω' Q := by
+  induction hQ generalizing ω' with
+  | infinitePi n ω =>
+    have hlaw : (fun i ↦ if i < n then Measure.dirac (ω i) else ν) =
+        fun i ↦ if i < n then Measure.dirac (ω' i) else ν := by grind
+    rw [hlaw]
+    exact .infinitePi n ω'
+  | finsetSum_smul hp _ ih =>
+    exact .finsetSum_smul hp fun y hy ↦ ih y hy (by grind [Function.update_apply])
 
 variable [MeasurableSingletonClass 𝓧]
 

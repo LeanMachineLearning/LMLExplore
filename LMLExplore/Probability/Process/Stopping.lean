@@ -286,16 +286,15 @@ theorem IsStoppingTime.piecewise_of_stoppingTime_le (hτ_st : IsStoppingTime �
 let `τ y`, for `y` in a finite set `s`, be stopping times with values in `[k, N]`. Then some
 stopping time with values in `[k, N]` is equal to `τ (Z ω) ω` at every `ω` with `Z ω ∈ s`. -/
 theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace α]
-    [MeasurableSingletonClass α] {ℱ : Filtration ℕ mΩ} {Z : Ω → α} {k N : ℕ}
-    (hZ : Measurable[ℱ k] Z) (hkN : k ≤ N) {s : Finset α} {τ : α → Ω → WithTop ℕ}
-    (hτ : ∀ y ∈ s, IsStoppingTime ℱ (τ y)) (hkτ : ∀ y ∈ s, ∀ ω, k ≤ τ y ω)
-    (hτN : ∀ y ∈ s, ∀ ω, τ y ω ≤ N) :
-    ∃ σ, IsStoppingTime ℱ σ ∧ (∀ ω, k ≤ σ ω) ∧ (∀ ω, σ ω ≤ N) ∧
+    [MeasurableSingletonClass α] {Z : Ω → α} {k N : ι} (hZ : Measurable[𝒢 k] Z) (hkN : k ≤ N)
+    {s : Finset α} {τ : α → Ω → WithTop ι} (hτ : ∀ y ∈ s, IsStoppingTime 𝒢 (τ y))
+    (hkτ : ∀ y ∈ s, ∀ ω, k ≤ τ y ω) (hτN : ∀ y ∈ s, ∀ ω, τ y ω ≤ N) :
+    ∃ σ, IsStoppingTime 𝒢 σ ∧ (∀ ω, k ≤ σ ω) ∧ (∀ ω, σ ω ≤ N) ∧
       ∀ ω, Z ω ∈ s → σ ω = τ (Z ω) ω := by
   classical
   induction s using Finset.induction_on with
   | empty =>
-    exact ⟨_, isStoppingTime_natCast k, fun _ ↦ le_rfl, fun _ ↦ Nat.cast_le.2 hkN, by simp⟩
+    exact ⟨_, isStoppingTime_const 𝒢 k, fun _ ↦ le_rfl, fun _ ↦ WithTop.coe_le_coe.2 hkN, by simp⟩
   | insert y s _ ih =>
     simp only [Finset.forall_mem_insert] at hτ hkτ hτN
     obtain ⟨σ, hσ, hkσ, hσN, h⟩ := ih hτ.2 hkτ.2 hτN.2
