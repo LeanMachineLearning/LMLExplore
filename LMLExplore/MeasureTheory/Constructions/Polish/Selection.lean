@@ -19,10 +19,12 @@ The Kuratowski–Ryll-Nardzewski theorem [Kec95, Theorem 12.13]
 (`TauCeti.exists_measurable_forall_mem`) selects a point of a nonempty closed set `K x` of a Polish
 space, measurably in `x`, when the sets `{x | K x ∩ U = ∅}`, for `U` open, are measurable. This file
 proves the same conclusion when these sets are only analytic. They are so when `K x` is the set of
-the solutions `w` of closed constraints indexed by a section of an analytic set. In particular, let
-`f (x, y)` be a function whose strict superlevel sets are analytic, that is, an upper semi-analytic
-function. If, for each `x`, it lies below a member of a parametric family of functions of `y`, then
-the parameter can be chosen as a Borel function of `x`.
+the solutions `w`, in a σ-compact Polish space, of closed constraints indexed by a section of an
+analytic set. In particular, let `f (x, y)` be a function whose strict superlevel sets are analytic,
+that is, an upper semi-analytic function. Consider the functions `y ↦ g (φ y, w)`, where `g` is
+upper semicontinuous, `φ` is a Borel map into a second countable space, and the parameter `w` ranges
+over a σ-compact Polish space. If, for each `x`, the section `f (x, ·)` lies below one of these
+functions, then the parameter can be chosen as a Borel function of `x`.
 
 Upper semi-analytic functions arise as suprema of Borel functions over a parameter. They are not
 Borel in general, so the theorem for measurable sets does not apply to them. The Jankov–von Neumann
@@ -40,8 +42,12 @@ In a Hausdorff space `X` whose open sets are measurable:
 * `MeasureTheory.AnalyticSet.exists_measurable_forall_mem`: if, for each `x`, some `w` satisfies the
   closed constraints `(z, w) ∈ F` for all `z` in the section at `x` of an analytic set, then such a
   `w` can be chosen measurably in `x`. Here `w` ranges over a σ-compact Polish space.
-* `MeasureTheory.exists_measurable_forall_le_of_analyticSet`: the Borel selection of a dominating
-  function in a parametric family, `f (x, y) ≤ g (φ y, w x)`, for an upper semi-analytic `f`.
+* `MeasureTheory.exists_measurable_forall_le_of_analyticSet`: if `f` is upper semi-analytic and, for
+  each `x`, some `w` satisfies `f (x, y) ≤ g (φ y, w)` for all `y`, then such a `w` can be chosen
+  measurably in `x`. Here `g` is upper semicontinuous, `φ` is a Borel map from a topological space
+  into a second countable space, and `w` ranges over a σ-compact Polish space. The values of `f` and
+  `g` are in a densely ordered linear order with a separable topology for which `≤` is closed, such
+  as `ℝ`, `ℝ≥0∞` or `EReal`.
 
 ## Implementation notes
 
@@ -248,10 +254,13 @@ theorem AnalyticSet.exists_measurable_forall_mem [TopologicalSpace Z] [Topologic
   · exact h hp
 
 /-- **Borel selection of a dominating function.** Let `X` be a Hausdorff space whose open sets are
-measurable, and let `f` be a function on `X × Y` whose strict superlevel sets are analytic (an upper
-semi-analytic function). Let `g : V × W → γ` be upper semicontinuous, with `W` a σ-compact Polish
-space, and let `φ : Y → V` be Borel, with `V` second countable. If, for every `x`, some `w`
-satisfies `f (x, y) ≤ g (φ y, w)` for all `y`, then such a `w` can be chosen measurably in `x`. -/
+measurable, `Y` a topological space with its Borel σ-algebra, and `γ` a densely ordered linear order
+with a separable topology for which `≤` is closed, such as `ℝ`, `ℝ≥0∞` or `EReal`. Let
+`f : X × Y → γ` have analytic strict superlevel sets (an upper semi-analytic function). Let
+`g : V × W → γ` be upper semicontinuous, with `W` a σ-compact Polish space, and let `φ : Y → V` be
+measurable, with `V` a second countable space whose open sets are measurable. If, for every `x`,
+some `w` satisfies `f (x, y) ≤ g (φ y, w)` for all `y`, then such a `w` can be chosen measurably in
+`x`. -/
 theorem exists_measurable_forall_le_of_analyticSet [TopologicalSpace Y] [MeasurableSpace Y]
     [BorelSpace Y] [TopologicalSpace V] [SecondCountableTopology V] [MeasurableSpace V]
     [OpensMeasurableSpace V] [TopologicalSpace W] [PolishSpace W] [SigmaCompactSpace W]

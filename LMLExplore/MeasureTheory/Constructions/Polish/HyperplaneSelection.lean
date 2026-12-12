@@ -29,6 +29,9 @@ statistic `φ y`, the bet on `φ y` can be chosen as a Borel function of the pas
 
 ## Main statements
 
+For `X` a Hausdorff space whose open sets are measurable, and `Y` a topological space with its Borel
+σ-algebra:
+
 * `MeasureTheory.exists_measurable_le_inner_add_of_analyticSet`: the Borel selection of a dominating
   affine function, which contains [Cle26c, Theorem 1, Corollary 1].
 * `MeasureTheory.exists_measurable_le_inner_of_analyticSet`: the Borel selection of a dominating
