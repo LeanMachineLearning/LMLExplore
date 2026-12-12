@@ -71,6 +71,9 @@ exact means `∫⁻ E ∂P = 1`.
 * `ProbabilityTheory.IsExactEVar.isStronglyAdmissibleEVar`: an exact e-variable is strongly
   admissible [RW, Corollary 2.15 (c)].
 * `ProbabilityTheory.IsExactEVar.isAdmissibleEVar`: an exact e-variable is admissible.
+* `ProbabilityTheory.IsEVar.isAdmissible_top_of_forall_exists_lintegral_eq_one`: an e-variable is
+  admissible for the pointwise order when each point at which it is finite is charged by a member of
+  the null under which it has mean `1`.
 * `ProbabilityTheory.isAdmissibleEVar_singleton_iff`: for a simple null `{P}` with `P` finite and
   nonzero, admissible and exact coincide.
 * `ProbabilityTheory.isExactEVar_singleton_iff_exists_rnDeriv`: the exact e-variables for `{P}`
@@ -304,6 +307,16 @@ theorem IsExactEVar.isStronglyAdmissibleEVar (hE : IsExactEVar E S) :
 /-- An exact e-variable is admissible. -/
 theorem IsExactEVar.isAdmissibleEVar (hE : IsExactEVar E S) : IsAdmissibleEVar E S :=
   hE.isStronglyAdmissibleEVar.isAdmissibleEVar
+
+/-- An e-variable `E` is admissible for the pointwise order, with no exceptional set, when each
+point at which it is finite is charged by a member of the null under which `E` has mean `1`. -/
+theorem IsEVar.isAdmissible_top_of_forall_exists_lintegral_eq_one (hE : IsEVar E S)
+    (h : ∀ ω, E ω ≠ ∞ → ∃ P ∈ S, P {ω} ≠ 0 ∧ ∫⁻ ω, E ω ∂P = 1) :
+    Filter.IsAdmissible ⊤ {X | IsEVar X S} E := by
+  refine Filter.isAdmissible_top_iff.2 ⟨hE, fun F hF hEF ω ↦ not_lt.1 fun hω ↦ ?_⟩
+  obtain ⟨P, hP, hPω, hPE⟩ := h ω hω.ne_top
+  exact hPω (measure_mono_null (singleton_subset_iff.2 hω)
+    (hF.measure_lt_eq_zero_of_ae_le hP (ae_of_all _ hEF) hPE))
 
 /-! ### Simple nulls -/
 
