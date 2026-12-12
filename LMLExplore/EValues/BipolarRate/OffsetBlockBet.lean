@@ -5,13 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.EValues.BipolarRate.LowerRate
 public import LMLExplore.EValues.EProcess.Blockwise
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import TauCeti.Probability.Process.Filtration.Comp
 public import Mathlib.Probability.Process.HittingTime
-public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
@@ -39,10 +39,11 @@ the constant weight `1 / m`.
 For countably many bets `exp (v j)`, with `|v j| ≤ B j`, the *cash-hedged mixture*
 `E_n = 1/2 + (1/2) ∑ j, w j V_j n` of their offset block bets, with the weights
 `w j = 2^{-(j+1)} exp (-N_j B_j)`, `N_j = ⌈2^j B_j^6⌉`, is the e-process of [Ram26, Lemma 3.22]:
-it is at least `1/2`, finite everywhere, and under the i.i.d. law of every probability measure `Q`,
-`(1/n) log E_n` tends almost surely to `r(Q) = max (0, sup_j (∫ v j ∂Q ^ m j) / m j)` and
-`(1/n) 𝔼 log E_n` has `liminf` at least `r(Q)`. The lower bounds come from the strong law of large
-numbers along the blocks of each offset
+it is cash-hedged (`ProbabilityTheory.IsCashHedged`), at least `1/2`, finite everywhere, and under
+the i.i.d. law of every probability measure `Q`, `(1/n) log E_n` tends almost surely to
+`r(Q) = max (0, sup_j (∫ v j ∂Q ^ m j) / m j)` and the lower rate `liminf (1/n) 𝔼 log E_n`
+(`ProbabilityTheory.lowerRate`) is at least `r(Q)`. The lower bounds come from the strong law of
+large numbers along the blocks of each offset
 (`ProbabilityTheory.ae_tendsto_sum_seqBlock_shift_iterate_mod_div`); the upper bound from
 Hoeffding's inequality along the blocks (`ProbabilityTheory.measure_sum_seqBlock_sub_ge_le`) and
 the Borel–Cantelli lemma, the weights making the probabilities that the bet `j` is large at time
@@ -63,15 +64,17 @@ by Wald's bound along the blocks of the offset `0`.
 ## Main statements
 
 * `ProbabilityTheory.isTestSupermartingale_seqBlockProd_shift_iterate`,
-  `ProbabilityTheory.isEProcess_restartBlockProd`, `ProbabilityTheory.isEProcess_offsetBlockBet`,
-  `ProbabilityTheory.isEProcess_cashBlockMixture`: the products over the blocks of an offset, their
-  restarted versions, the offset block bets and their cash-hedged mixtures are test
-  supermartingales and e-processes.
+  `ProbabilityTheory.isEProcess_restartBlockProd`, `ProbabilityTheory.isEProcess_offsetBlockBet`:
+  the products over the blocks of an offset, their restarted versions and the offset block bets
+  are test supermartingales and e-processes.
+* `ProbabilityTheory.isCashHedged_cashBlockMixture`,
+  `ProbabilityTheory.isCashHedged_expBlockMixture`: the mixtures of offset block bets with a cash
+  reserve are cash-hedged e-processes.
 * `ProbabilityTheory.inv_two_le_cashBlockMixture`: the cash-hedged mixture is at least `1/2`.
 * `ProbabilityTheory.expBlockMixture_ne_top`: the mixture of bounded bets is finite everywhere.
 * `ProbabilityTheory.ae_tendsto_log_expBlockMixture`,
-  `ProbabilityTheory.le_liminf_eintegral_log_expBlockMixture_of_forall`: its growth rate, almost
-  surely and in expectation [Ram26, Lemma 3.22, (3.10)].
+  `ProbabilityTheory.le_lowerRate_expBlockMixture_of_forall`: its growth rate, almost surely, and
+  its lower rate [Ram26, Lemma 3.22, (3.10)].
 * `ProbabilityTheory.lintegral_hittingAfter_expBlockMixture_le`: the expected sample size of its
   threshold tests [Ram26, Lemma 3.22, (3.11)].
 
@@ -265,15 +268,15 @@ lemma cashBlockMixture_le_of_forall_le {n : ℕ} {ω : ℕ → 𝓧} {X : ℝ≥
       exact le_mul_of_one_le_right zero_le hX
   _ = X := by rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul]
 
-/-- **The cash-hedged mixture is an e-process** for the i.i.d. null of a null `S₁`, in the
-filtration of the observations, if the bets `G j` on `m j ≥ 1` observations are e-variables for the
-sample nulls and the weights have sum at most `1` [Ram26, proof of Lemma 3.22]. -/
-lemma isEProcess_cashBlockMixture (hm : ∀ j, m j ≠ 0)
+/-- **The cash-hedged mixture is a cash-hedged e-process**: an e-process for the i.i.d. null of a
+null `S₁`, in the filtration of the observations, with values at least `1/2`, if the bets `G j` on
+`m j ≥ 1` observations are e-variables for the sample nulls and the weights have sum at most `1`
+[Ram26, proof of Lemma 3.22]. -/
+lemma isCashHedged_cashBlockMixture (hm : ∀ j, m j ≠ 0)
     (hG : ∀ j, IsEVar (G j) (sampleNull S₁ (m j))) (hw : ∑' j, w j ≤ 1) :
-    IsEProcess (cashBlockMixture m G w) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
-      (iidNull S₁) := by
+    IsCashHedged (cashBlockMixture m G w) S₁ := by
   convert (isEProcess_tsum_mul (fun j ↦ isEProcess_offsetBlockBet (hm j) (hG j)) hw
-    ).inv_two_add_inv_two_mul (measure_univ_le_one_of_mem_iidNull S₁) using 1
+    ).isCashHedged_inv_two_add_inv_two_mul using 1
   exact funext₂ (cashBlockMixture_def m G w)
 
 /-- The logarithm of the cash-hedged mixture is at least `-log 2`. -/
@@ -291,20 +294,6 @@ lemma liminf_log_cashBlockMixture_nonneg (ω : ℕ → 𝓧) :
   exact EReal.le_liminf_div_natCast_of_le (r := fun _ ↦ -Real.log 2)
     (tendsto_const_div_atTop_nhds_zero_nat _)
     (.of_forall fun n ↦ neg_log_two_le_log_cashBlockMixture n ω)
-
-/-- The expected logarithm of the cash-hedged mixture grows at a nonnegative rate under every
-probability measure: `liminf (1/n) 𝔼 log E_n ≥ 0`. -/
-lemma liminf_eintegral_log_cashBlockMixture_nonneg (P : Measure (ℕ → 𝓧))
-    [IsProbabilityMeasure P] :
-    0 ≤ liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (cashBlockMixture m G w n ω) ∂P) / (n : EReal))
-      atTop := by
-  rw [← EReal.coe_zero]
-  refine EReal.le_liminf_div_natCast_of_le (r := fun _ ↦ -Real.log 2)
-    (tendsto_const_div_atTop_nhds_zero_nat _) (.of_forall fun n ↦ ?_)
-  calc ((-Real.log 2 : ℝ) : EReal) = ∫ᵉ _, ((-Real.log 2 : ℝ) : EReal) ∂P := by
-        rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
-  _ ≤ ∫ᵉ ω, ENNReal.log (cashBlockMixture m G w n ω) ∂P :=
-        eintegral_mono fun ω ↦ neg_log_two_le_log_cashBlockMixture n ω
 
 end CashBlockMixture
 
@@ -356,15 +345,15 @@ lemma tsum_ofReal_blockMixtureWeight_le (hB : ∀ j, 0 ≤ B j) :
   refine (ENNReal.ofReal_le_ofReal (blockMixtureWeight_le (hB j))).trans_eq ?_
   simp [ENNReal.inv_pow]
 
-/-- The cash-hedged mixture of the offset block bets `exp (v j)` is an e-process for the i.i.d.
-null of a null `S₁`, in the filtration of the observations, if each `exp (v j)` is an e-variable for
-the `m j`-sample null, `m j ≥ 1`, and `B j ≥ 0`. -/
-lemma isEProcess_expBlockMixture (hm : ∀ j, m j ≠ 0)
+/-- The cash-hedged mixture of the offset block bets `exp (v j)` is a cash-hedged e-process for
+the i.i.d. null of a null `S₁`, in the filtration of the observations, if each `exp (v j)` is an
+e-variable for the `m j`-sample null, `m j ≥ 1`, and `B j ≥ 0`. -/
+lemma isCashHedged_expBlockMixture (hm : ∀ j, m j ≠ 0)
     (hv : ∀ j, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (v j x))) (sampleNull S₁ (m j)))
     (hB : ∀ j, 0 ≤ B j) :
-    IsEProcess (expBlockMixture m v B) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
+    IsCashHedged (expBlockMixture m v B) S₁ := by
   rw [expBlockMixture_def]
-  exact isEProcess_cashBlockMixture hm hv (tsum_ofReal_blockMixtureWeight_le hB)
+  exact isCashHedged_cashBlockMixture hm hv (tsum_ofReal_blockMixtureWeight_le hB)
 
 /-- The offset block bet of `exp v` at time `n` is the exponential of the sum of `v` over the
 blocks that end at `n`, divided by `m`. -/
@@ -498,17 +487,18 @@ lemma ae_le_liminf_log_expBlockMixture (B : ℕ → ℝ) (Q : Measure 𝓧) [IsP
   exact EReal.le_liminf_div_natCast_of_le (hlim.congr fun n ↦ (add_div _ _ _).symm)
     (.of_forall fun n ↦ le_log_expBlockMixture B hm n ω)
 
-/-- **Growth of the mixture, in expectation, from below** [Ram26, proof of Lemma 3.22]. Under the
-i.i.d. law of `Q`, `(1/n) 𝔼 log E_n` has `liminf` at least the normalized mean
+/-- **Growth of the mixture, in expectation, from below** [Ram26, proof of Lemma 3.22]. The lower
+rate `liminf (1/n) 𝔼 log E_n` of the mixture at `Q` is at least the normalized mean
 `(∫ v j ∂Q ^ m j) / m j` of every member `v j` of the family on `m j ≥ 1` observations, integrable
 under `Q ^ m j`. -/
-lemma le_liminf_eintegral_log_expBlockMixture (B : ℕ → ℝ) (Q : Measure 𝓧)
+lemma le_lowerRate_expBlockMixture (B : ℕ → ℝ) (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] {j : ℕ} (hm : m j ≠ 0)
     (hint : Integrable (v j) (Measure.pi fun _ : Fin (m j) ↦ Q)) :
     (((∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j : ℝ) : EReal) ≤
-      liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (expBlockMixture m v B n ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop :=
-  le_liminf_eintegral_div_of_le_sum_seqBlock Q hint (tendsto_const_div_atTop_nhds_zero_nat _)
+      lowerRate (expBlockMixture m v B) Q := by
+  rw [lowerRate_eq_liminf]
+  exact le_liminf_eintegral_div_of_le_sum_seqBlock Q hint
+    (tendsto_const_div_atTop_nhds_zero_nat _)
     (.of_forall fun n ↦ ae_of_all _ fun ω ↦ le_log_expBlockMixture B hm n ω)
 
 /-- The real inequality behind the choice `N_j = ⌈2^j B_j^6⌉`: for `0 < k ≤ n`, `B > 0`, `ε > 0`
@@ -797,20 +787,18 @@ lemma ae_tendsto_log_expBlockMixture (Q : Measure 𝓧) [IsProbabilityMeasure Q]
   exact tendsto_of_le_liminf_of_limsup_le (max_le h0 (iSup_le hl)) hu
 
 /-- **The growth rate of the mixture, in expectation** [Ram26, Lemma 3.22, (3.10)]. For bets
-`exp (v j)` on `m j ≥ 1` observations, under the i.i.d. law of a probability measure `Q` for which
-every `v j` is integrable under `Q ^ m j`, `(1/n) 𝔼 log E_n` has `liminf` at least
-`r(Q) = max (0, sup_j (∫ v j ∂Q ^ m j) / m j)`. -/
-lemma le_liminf_eintegral_log_expBlockMixture_of_forall (Q : Measure 𝓧)
+`exp (v j)` on `m j ≥ 1` observations and a probability measure `Q` under which every `v j` is
+integrable under `Q ^ m j`, the lower rate `liminf (1/n) 𝔼 log E_n` of the mixture at `Q` is at
+least `r(Q) = max (0, sup_j (∫ v j ∂Q ^ m j) / m j)`. -/
+lemma le_lowerRate_expBlockMixture_of_forall (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] (hm : ∀ j, m j ≠ 0)
     (hint : ∀ j, Integrable (v j) (Measure.pi fun _ : Fin (m j) ↦ Q)) :
     max 0 (⨆ j, (((∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j : ℝ) : EReal)) ≤
-      liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (expBlockMixture m v B n ω)
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop := by
-  have h0 := liminf_eintegral_log_cashBlockMixture_nonneg (m := m)
-    (G := fun j x ↦ ENNReal.ofReal (Real.exp (v j x)))
-    (w := fun j ↦ ENNReal.ofReal (blockMixtureWeight B j)) (Measure.infinitePi fun _ : ℕ ↦ Q)
-  rw [← expBlockMixture_def] at h0
-  exact max_le h0 (iSup_le fun j ↦ le_liminf_eintegral_log_expBlockMixture B Q (hm j) (hint j))
+      lowerRate (expBlockMixture m v B) Q := by
+  refine max_le ?_ (iSup_le fun j ↦ le_lowerRate_expBlockMixture B Q (hm j) (hint j))
+  -- the mixture keeps a cash reserve `1/2`
+  rw [expBlockMixture_def]
+  exact lowerRate_nonneg_of_const_le (by simp) inv_two_le_cashBlockMixture
 
 end Rate
 
