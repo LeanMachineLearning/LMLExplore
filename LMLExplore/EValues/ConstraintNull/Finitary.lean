@@ -14,6 +14,7 @@ public import Mathlib.MeasureTheory.Measure.FiniteMeasure
 public import Mathlib.Topology.Metrizable.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.LinearAlgebra.Pi
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.Topology.Order.Compact
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
@@ -68,6 +69,8 @@ bets.
 
 ## Main statements
 
+* `ProbabilityTheory.sum_mul_eq_zero_of_mem_finSuppConstraintLaws`: a constraint of `G` whose
+  opposite is in `G` has mean zero under the laws of `finSuppConstraintLaws G`.
 * `ProbabilityTheory.sum_ofReal_mul_le_one_of_mem_finitaryBets`: the mean of a finitary bet under
   nonnegative weights on a finite set, of total mass `1`, under which every constraint has a
   nonpositive mean, is at most `1`.
@@ -158,6 +161,15 @@ theorem mem_finSuppConstraintLaws_iff {q : X →₀ ℝ} :
 theorem finSuppConstraintLaws_anti (h : G ⊆ G') :
     finSuppConstraintLaws G' ⊆ finSuppConstraintLaws G :=
   fun _ hq ↦ ⟨hq.1, hq.2.1, fun g hg ↦ hq.2.2 g (h hg)⟩
+
+/-- If `g` and `-g` are constraints of `G`, for instance when `G` is a submodule containing `g`,
+then `g` has mean zero under the laws of `finSuppConstraintLaws G`. -/
+theorem sum_mul_eq_zero_of_mem_finSuppConstraintLaws {q : X →₀ ℝ}
+    (hq : q ∈ finSuppConstraintLaws G) {g : X → ℝ} (hg : g ∈ G) (hg' : -g ∈ G) :
+    (q.sum fun x a ↦ a * g x) = 0 := by
+  have h := hq.2.2 (-g) hg'
+  simp only [Finsupp.sum, Pi.neg_apply, mul_neg, Finset.sum_neg_distrib, neg_nonpos] at h
+  exact le_antisymm (hq.2.2 g hg) h
 
 /-- The **finitary bets** of the constraints `G`: the functions, measurable or not, with mean at
 most `1` under every finitely supported law of `finSuppConstraintLaws G`, with `0 * ∞ = 0`
@@ -461,23 +473,6 @@ theorem mem_generatorParams_iff {θ : L × FiniteMeasure T} :
     θ ∈ generatorParams L s ↔ ∀ x, 0 ≤ generatorMixture s θ.1 θ.2 x :=
   Iff.rfl
 
-/-- Under a finitely supported law, the mean of the integrals of the generators is the integral of
-their means. -/
-private lemma sum_mul_integral_eq {ν : Measure T} (hint : ∀ x, Integrable (fun t ↦ s t x) ν)
-    (q : X →₀ ℝ) :
-    (q.sum fun x a ↦ a * ∫ t, s t x ∂ν) = ∫ t, (q.sum fun x a ↦ a * s t x) ∂ν := by
-  simp only [Finsupp.sum]
-  rw [integral_finsetSum _ fun x _ ↦ (hint x).const_mul _]
-  simp_rw [integral_const_mul]
-
-/-- The members of a submodule `L` have mean zero under the laws of `finSuppConstraintLaws L`. -/
-private lemma sum_mul_eq_zero_of_mem_finSuppConstraintLaws {q : X →₀ ℝ}
-    (hq : q ∈ finSuppConstraintLaws (L : Set (X → ℝ))) {ℓ : X → ℝ} (hℓ : ℓ ∈ L) :
-    (q.sum fun x a ↦ a * ℓ x) = 0 := by
-  have h := hq.2.2 (-ℓ) (L.neg_mem hℓ)
-  simp only [Finsupp.sum, Pi.neg_apply, mul_neg, Finset.sum_neg_distrib, neg_nonpos] at h
-  exact le_antisymm (hq.2.2 ℓ hℓ) h
-
 /-- **The class of the normalized generators consists of finitary bets** [EVR26, Note 56,
 Theorem 4 (iii)]. If the members of `L` have mean zero and the functions `s t` have nonpositive
 means under the laws of `finSuppConstraintLaws G`, then `1 + ℓ + ∫ s t ∂ν` is a finitary bet of `G`
@@ -499,7 +494,7 @@ theorem ofReal_generatorMixture_mem_finitaryBets
   calc (q.sum fun x a ↦ a * ((θ.1 : X → ℝ) x + ∫ t, s t x ∂(θ.2 : Measure T)))
       = (q.sum fun x a ↦ a * (θ.1 : X → ℝ) x) +
           ∫ t, (q.sum fun x a ↦ a * s t x) ∂(θ.2 : Measure T) := by
-        rw [← sum_mul_integral_eq hint, ← Finsupp.sum_add]
+        rw [integral_finsuppSum_mul q fun x _ ↦ hint x, ← Finsupp.sum_add]
         simp only [mul_add]
     _ ≤ 0 := by
         rw [hL _ θ.1.property q hq, zero_add]
@@ -534,13 +529,13 @@ private lemma mass_le_one_of_neg_one_le (hp : p ∈ finSuppConstraintLaws (L : S
   have hup : (p.sum fun x a ↦ a * (ℓ x + integralVec s ν x)) ≤ -(ν.mass : ℝ) := by
     calc (p.sum fun x a ↦ a * (ℓ x + integralVec s ν x))
         = ∫ t, (p.sum fun x a ↦ a * s t x) ∂(ν : Measure T) := by
-          simp only [mul_add, Finsupp.sum_add, sum_mul_eq_zero_of_mem_finSuppConstraintLaws hp hℓ,
-            zero_add, integralVec_apply]
-          exact sum_mul_integral_eq hint p
+          simp only [mul_add, Finsupp.sum_add, integralVec_apply, zero_add,
+            sum_mul_eq_zero_of_mem_finSuppConstraintLaws hp hℓ (L.neg_mem hℓ),
+            integral_finsuppSum_mul p fun x _ ↦ hint x]
       _ ≤ ∫ _, (-1 : ℝ) ∂(ν : Measure T) := integral_mono
           (integrable_finsetSum _ fun x _ ↦ (hint x).const_mul _)
           (integrable_const _) hps
-      _ = -(ν.mass : ℝ) := by simp [measureReal_def, ← FiniteMeasure.ennreal_mass]
+      _ = -(ν.mass : ℝ) := by simp
   exact_mod_cast (by linarith : (ν.mass : ℝ) ≤ 1)
 
 /-- **The mass bound of the class** (part of [EVR26, Note 56, Theorem 4 (ii)]). If `p` is a law of
@@ -580,9 +575,7 @@ supremum. -/
 private lemma abs_integralVec_le (hs : ∀ x, Continuous fun t ↦ s t x) {ν : FiniteMeasure T}
     (hν : ν.mass ≤ 1) (x : X) : |integralVec s ν x| ≤ ‖sectionBCF hs x‖ := by
   have h := (sectionBCF hs x).norm_integral_le_mul_norm (μ := (ν : Measure T))
-  have hmass : (ν : Measure T).real univ = ν.mass := by
-    simp [measureReal_def, ← FiniteMeasure.ennreal_mass]
-  simp only [sectionBCF_apply, hmass, Real.norm_eq_abs] at h
+  simp only [sectionBCF_apply, FiniteMeasure.measureReal_univ_eq_mass, Real.norm_eq_abs] at h
   rw [integralVec_apply]
   exact h.trans (mul_le_of_le_one_left (norm_nonneg _) (by exact_mod_cast hν))
 
@@ -621,7 +614,7 @@ private lemma mem_Icc_of_neg_one_le (hs : ∀ x, Continuous fun t ↦ s t x)
       Finset.single_le_sum (fun x _ ↦ norm_nonneg (sectionBCF hs x)) hx]
   -- and `ℓ + C ≥ 0` has mean `C` under `q'`, as `ℓ` has mean zero
   have hsum : ∑ x ∈ q'.support, q' x * (ℓ x + C) = C := by
-    have h0 := sum_mul_eq_zero_of_mem_finSuppConstraintLaws hq' hℓ
+    have h0 := sum_mul_eq_zero_of_mem_finSuppConstraintLaws hq' hℓ (L.neg_mem hℓ)
     have h1 := hq'.2.1
     simp only [Finsupp.sum] at h0 h1
     simp only [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, h0, h1, zero_add, one_mul]
@@ -632,25 +625,35 @@ private lemma mem_Icc_of_neg_one_le (hs : ∀ x, Continuous fun t ↦ s t x)
   refine ⟨hlow y hy, (le_div_iff₀ hqy).2 ?_⟩
   nlinarith [mul_nonneg hqy.le hC]
 
+/-- The restriction of the compensators to the support of `q'`. -/
+private def supportRestrict (L : Submodule ℝ (X → ℝ)) (q' : X →₀ ℝ) : L →ₗ[ℝ] q'.support → ℝ :=
+  LinearMap.funLeft ℝ ℝ ((↑) : q'.support → X) ∘ₗ L.subtype
+
+private lemma supportRestrict_apply (ℓ : L) (y : q'.support) :
+    supportRestrict L q' ℓ y = (ℓ : X → ℝ) y :=
+  rfl
+
+/-- When `L` is determined by its values on the support of `q'`, the restriction to this support is
+a closed embedding of `L`. -/
+private lemma isClosedEmbedding_supportRestrict [FiniteDimensional ℝ L]
+    (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) :
+    IsClosedEmbedding (supportRestrict L q') :=
+  LinearMap.isClosedEmbedding_of_injective <| LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
+    Subtype.ext <| hLq' ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩
+
 /-- The parameters with a compensator in given intervals on the support of `q'` and a measure of
 mass at most `1` form a compact set, when `L` restricts injectively to the support of `q'`. -/
 private lemma isCompact_setOf_mem_Icc_mass_le_one [T2Space T] [FiniteDimensional ℝ L]
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) (C : ℝ) :
     IsCompact {θ : L × FiniteMeasure T |
       (∀ y ∈ q'.support, (θ.1 : X → ℝ) y ∈ Icc (-C) (C / q' y)) ∧ θ.2.mass ≤ 1} := by
-  -- the restriction to the support of `q'` is a closed embedding of `L`
-  set φ : L →ₗ[ℝ] q'.support → ℝ :=
-    LinearMap.funLeft ℝ ℝ ((↑) : q'.support → X) ∘ₗ L.subtype with hφ_def
-  have hφ : IsClosedEmbedding φ := LinearMap.isClosedEmbedding_of_injective <|
-    LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
-      Subtype.ext <| hLq' ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩
-  have h := (hφ.isCompact_preimage (isCompact_univ_pi fun y : q'.support ↦
-    isCompact_Icc (a := -C) (b := C / q' y))).prod
+  have h := ((isClosedEmbedding_supportRestrict hLq').isCompact_preimage
+    (isCompact_univ_pi fun y : q'.support ↦ isCompact_Icc (a := -C) (b := C / q' y))).prod
     (isCompact_setOfPred_finiteMeasure_le_of_compactSpace T 1)
   convert h using 1
   ext θ
-  simp only [mem_ofPred_eq, mem_prod, mem_preimage, mem_univ_pi, Subtype.forall, hφ_def,
-    LinearMap.coe_comp, Function.comp_apply, LinearMap.funLeft_apply, Submodule.coe_subtype]
+  simp only [mem_ofPred_eq, mem_prod, mem_preimage, mem_univ_pi, Subtype.forall,
+    supportRestrict_apply]
 
 /-- **The box of the normalized generators is compact** (the compactness step of the proof of
 [EVR26, Note 56, Theorem 4]). Let `L` be a finite-dimensional space of real functions on `X`, and
@@ -723,21 +726,9 @@ theorem metrizableSpace_generatorParams [TopologicalSpace.MetrizableSpace T]
   have := isCompact_iff_compactSpace.1 (isCompact_generatorParams hs hp hps hq' hLq')
   obtain ⟨Φ, hΦ, hΦi⟩ := FiniteMeasure.exists_continuous_injective_nat_nnreal (Ω := T)
   -- the restriction of `ℓ` to the support of `q'` and the image of `ν` by `Φ` determine `(ℓ, ν)`
-  have hF : Continuous fun θ : generatorParams L s ↦
-      ((fun y : q'.support ↦ (θ.val.1 : X → ℝ) y), Φ θ.val.2) :=
-    (continuous_pi fun y : q'.support ↦ (continuous_apply (y : X)).comp (continuous_subtypeVal.comp
-      (continuous_fst.comp continuous_subtypeVal))).prodMk
-      (hΦ.comp (continuous_snd.comp continuous_subtypeVal))
-  have hFi : Function.Injective fun θ : generatorParams L s ↦
-      ((fun y : q'.support ↦ (θ.val.1 : X → ℝ) y), Φ θ.val.2) := by
-    rintro ⟨⟨ℓ₁, ν₁⟩, h₁⟩ ⟨⟨ℓ₂, ν₂⟩, h₂⟩ h
-    obtain ⟨hℓ, hν⟩ := Prod.mk.inj h
-    have hℓ₁₂ : (ℓ₁ : X → ℝ) - ℓ₂ = 0 := hLq' _ (L.sub_mem ℓ₁.property ℓ₂.property) fun x hx ↦
-      sub_eq_zero.2 (congrFun hℓ ⟨x, hx⟩)
-    obtain rfl : ℓ₁ = ℓ₂ := Subtype.ext (sub_eq_zero.1 hℓ₁₂)
-    obtain rfl : ν₁ = ν₂ := hΦi hν
-    rfl
-  exact (hF.isClosedEmbedding hFi).isEmbedding.metrizableSpace
+  have hφ := isClosedEmbedding_supportRestrict hLq'
+  exact (((hφ.continuous.prodMap hΦ).comp continuous_subtypeVal).isClosedEmbedding
+    ((hφ.injective.prodMap hΦi).comp Subtype.val_injective)).isEmbedding.metrizableSpace
 
 /-- The cone of the integrals of the generators against the finite measures. -/
 private noncomputable def integralCone (hs : ∀ x, Continuous fun t ↦ s t x) :

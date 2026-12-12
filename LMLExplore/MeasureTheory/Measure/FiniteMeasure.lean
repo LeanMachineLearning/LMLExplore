@@ -13,15 +13,17 @@ import Mathlib.Topology.TietzeExtension
 /-!
 # The mass and the integrals of finite measures
 
-The total mass `MeasureTheory.FiniteMeasure.mass` is additive and commutes with scalar
-multiplication. For the topology of weak convergence, the integral of a function that is
-continuous and bounded on a closed set `s` of a normal space is continuous on the set of the finite
-measures carried by `s`, although the function need not be continuous outside of `s`. On a compact
-pseudo-metrizable space, the finite Borel measures inject continuously into `ℕ → ℝ≥0`, so that
-their compact sets are metrizable.
+The total mass `MeasureTheory.FiniteMeasure.mass` is the real measure of the whole space. It is
+additive and commutes with scalar multiplication. For the topology of weak convergence, the
+integral of a function that is continuous and bounded on a closed set `s` of a normal space is
+continuous on the set of the finite measures carried by `s`, although the function need not be
+continuous outside of `s`. On a compact pseudo-metrizable space, the finite Borel measures inject
+continuously into `ℕ → ℝ≥0`, so that their compact sets are metrizable.
 
 ## Main statements
 
+* `MeasureTheory.FiniteMeasure.measureReal_univ_eq_mass`: the real measure of the whole space is
+  the mass.
 * `MeasureTheory.FiniteMeasure.mass_add`: the mass of a sum is the sum of the masses.
 * `MeasureTheory.FiniteMeasure.mass_smul`: the mass of `c • μ` is `c • μ.mass`.
 * `MeasureTheory.FiniteMeasure.continuousOn_integral_of_continuousOn`: for `f` continuous and
@@ -50,6 +52,13 @@ open scoped NNReal ENNReal Topology BoundedContinuousFunction
 namespace MeasureTheory.FiniteMeasure
 
 variable {Ω : Type*} [MeasurableSpace Ω]
+
+-- `high`: the simp lemma `measureReal_eq_coe_coeFn` would otherwise rewrite the left-hand side.
+/-- The real measure of the whole space under a finite measure is its mass. -/
+@[simp high]
+theorem measureReal_univ_eq_mass (μ : FiniteMeasure Ω) :
+    (μ : Measure Ω).real Set.univ = μ.mass := by
+  rw [measureReal_eq_coe_coeFn, mass]
 
 /-- The mass of a sum of finite measures is the sum of their masses. -/
 @[simp]

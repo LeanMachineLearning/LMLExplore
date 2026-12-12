@@ -13,6 +13,7 @@ public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.EVariable
+import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -528,8 +529,7 @@ private lemma mass_le_and_abs_le_of_le {a R : ℝ} {ν : FiniteMeasure EReal}
           integral_mono (integrable_subgaussianCompensatedExp_left 0)
             (integrable_const _) subgaussianCompensatedExp_zero_right_le
       _ = -(ν.mass : ℝ) / 2 := by
-          rw [integral_const, smul_eq_mul, measureReal_def, ← FiniteMeasure.ennreal_mass,
-            ENNReal.coe_toReal]
+          rw [integral_const, smul_eq_mul, FiniteMeasure.measureReal_univ_eq_mass]
           ring
   have hm : (ν.mass : ℝ) ≤ 2 * R := by linarith
   have hb1 := abs_integral_subgaussianCompensatedExp_le ν 1
