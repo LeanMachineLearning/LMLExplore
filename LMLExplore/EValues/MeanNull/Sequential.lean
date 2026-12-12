@@ -20,8 +20,9 @@ independent or identically distributed.
 
 It is a case of the sequential null `ProbabilityTheory.sequentialNull` of the constant one-step null
 `ProbabilityTheory.meanNull Φ S`, whose members give each observation a conditional distribution
-given the past in `meanNull Φ S`: on a standard Borel space, `sequentialMeanNull Φ S X ℱ` is the set
-of its members under which every `Φ (X k)` is integrable. This integrability is not a property of
+given the past in `meanNull Φ S`: for measurable observations in a standard Borel space and a
+strongly measurable `Φ` with values in a complete space, `sequentialMeanNull Φ S X ℱ` is the set of
+its members under which every `Φ (X k)` is integrable. This integrability is not a property of
 the conditional laws, so the sequential null of `meanNull Φ S` is larger in general, and the
 validity of the wealth below is stated for it first.
 
@@ -31,9 +32,11 @@ A gambler who chooses at each round `k` a bet `l k` from the past, in the set
 `ProbabilityTheory.affineWealth Φ S X l` is the product of these factors while the observations stay
 in the effective domain of `meanNull Φ S`, the set of the points charged by some member, and `∞`
 once an observation leaves it. When `S` is convex and `Φ` is measurable with values in a
-finite-dimensional space, the observations stay in the effective domain almost surely under both
-nulls, so the affine wealth is almost surely a product of e-variables of the one-step null chosen
-from the past, and is a test supermartingale [Cle26b, Lemma 3].
+finite-dimensional inner product space, the observations stay in the effective domain almost surely
+under every member of the sequential null of `meanNull Φ S`, so the affine wealth is almost surely a
+product of e-variables of the one-step null, and, for bets chosen measurably from the past, it is a
+test supermartingale for this null. When moreover `𝓧` is a standard Borel space, the same holds for
+the smaller null `sequentialMeanNull Φ S X ℱ` [Cle26b, Lemma 3].
 
 ## Main definitions
 

@@ -233,10 +233,12 @@ concentrated on a measurable set `t` for almost every `ω`, then `Y` lies in `t`
 lemma HasCondDistrib.ae_mem (h : HasCondDistrib Y X κ P) {t : Set 𝓨} (ht : MeasurableSet t)
     (hκ : ∀ᵐ ω ∂P, ∀ᵐ y ∂(κ (X ω)), y ∈ t) :
     ∀ᵐ ω ∂P, Y ω ∈ t := by
+  have h_meas : MeasurableSet {x | ∀ᵐ y ∂(κ x), y ∈ t} := by
+    simp only [ae_iff, ← Set.compl_def]
+    exact measurableSet_eq_fun (κ.measurable_coe ht.compl) measurable_const
   have h_ae : ∀ᵐ q ∂(P.map X ⊗ₘ κ), q.2 ∈ t :=
     Measure.ae_compProd_of_ae_ae (ht.preimage measurable_snd)
-      ((ae_map_iff h.aemeasurable_fst
-        (κ.measurable_coe ht.compl (measurableSet_singleton 0))).2 hκ)
+      ((ae_map_iff h.aemeasurable_fst h_meas).2 hκ)
   rw [← h.map_eq] at h_ae
   exact ae_of_ae_map h.aemeasurable h_ae
 
