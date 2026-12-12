@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.LowerRate
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.ProductMeasure
@@ -43,19 +44,21 @@ product law (`MeasureTheory.measurePreserving_initSeg`), and time `n` of `Filtra
   `ProbabilityTheory.IsEProcess.eintegral_log_le_mul_bipolarRate`: the bound for the value of an
   e-process at time `n`, by `maxLogGrowth Q₁ S₁ n` and, for `n ≠ 0`, by `n * bipolarRate Q₁ S₁`.
 * `ProbabilityTheory.IsEProcess.eintegral_log_div_le_bipolarRate`,
-  `ProbabilityTheory.IsEProcess.limsup_eintegral_log_div_le_bipolarRate`: the expected logarithm
-  of an e-process at a time `n ≠ 0`, divided by the number `n` of observations it has seen, is at
-  most the bipolar rate, and so is its `limsup` [RR26, Lemma 3.3].
-* `ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`: bounded
-  measurable `g i` of `len i ≥ 1` observations, with `exp (g i)` e-variables for the
-  `len i`-sample null, whose normalized means `(∫ g i ∂Q ^ len i) / len i` have supremum at least
-  the `liminf` of `(1/n) 𝔼[log (E n)]` under the i.i.d. law of every probability measure `Q`.
+  `ProbabilityTheory.IsEProcess.limsup_eintegral_log_div_le_bipolarRate`,
+  `ProbabilityTheory.IsEProcess.lowerRate_le_bipolarRate`: the expected logarithm of an e-process
+  at a time `n ≠ 0`, divided by the number `n` of observations it has seen, is at most the bipolar
+  rate, and so are its `limsup` [RR26, Lemma 3.3] and its `liminf`, the lower rate
+  `ProbabilityTheory.lowerRate`.
+* `ProbabilityTheory.IsEProcess.exists_lowerRate_le_iSup_integral_div`: bounded measurable `g i`
+  of `len i ≥ 1` observations, with `exp (g i)` e-variables for the `len i`-sample null, whose
+  normalized means `(∫ g i ∂Q ^ len i) / len i` have supremum at least the lower rate of the
+  e-process at every probability measure `Q`.
 
 ## Implementation notes
 
-The bets of `ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`
-are indexed by pairs `(n, k)`: the logarithm of `(1 + E (n + 1)) / 2`, as a function of the first
-`n + 1` observations, truncated at `k`. The mixture with the constant `1` costs `log 2`, which is
+The bets of `ProbabilityTheory.IsEProcess.exists_lowerRate_le_iSup_integral_div` are indexed by
+pairs `(n, k)`: the logarithm of `(1 + E (n + 1)) / 2`, as a function of the first `n + 1`
+observations, truncated at `k`. The mixture with the constant `1` costs `log 2`, which is
 negligible per observation. The statement and its proof are adapted from
 `exists_isBoundedBet_growthRate_le_iSup` of `Ramdas2026Complete/Ram2026/Theorem3_23.lean`
 (commit `9770e47`) in the paper project `RemyDegenne/Ramdas2026Complete`, with the bets in
@@ -156,24 +159,32 @@ theorem IsEProcess.limsup_eintegral_log_div_le_bipolarRate (Q₁ : Measure 𝓧)
   limsup_le_of_le (by isBoundedDefault) ((eventually_ne_atTop 0).mono fun _ hn ↦
     hE.eintegral_log_div_le_bipolarRate Q₁ hS₁ hn)
 
+/-- **No lower rate exceeds the bipolar rate.** An e-process for the i.i.d. null has, at every
+probability measure `Q`, a lower rate at most the bipolar rate `bipolarRate Q S₁`. -/
+theorem IsEProcess.lowerRate_le_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
+    lowerRate E Q ≤ bipolarRate Q S₁ :=
+  (lowerRate_eq_liminf E Q).trans_le <| (liminf_le_limsup).trans
+    (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)
+
 /-! ### Bounded block bets at the growth of an e-process in expectation -/
 
 /-- **Bounded block bets at the growth of an e-process in expectation** [Ram26, proof of
 Theorem 3.23, (iv) ⇒ (ii)]. For an e-process `E` for the i.i.d. null of a null `S₁` of probability
 measures, in the filtration `Filtration.piLT` of the observations, there are bounded measurable
 functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an e-variable for the
-`len i`-sample null, such that for every probability measure `Q`, the `liminf` of
-`(1/n) 𝔼[log (E n)]` under the i.i.d. law of `Q` is at most `⨆ i, (∫ g i ∂Q ^ len i) / len i`. -/
-theorem IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div
+`len i`-sample null, such that for every probability measure `Q`, the lower rate
+`liminf (1/n) 𝔼[log (E n)]` of `E` at `Q` is at most `⨆ i, (∫ g i ∂Q ^ len i) / len i`. -/
+theorem IsEProcess.exists_lowerRate_le_iSup_integral_div
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
     ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
       (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
       (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
-        liminf (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) /
-          (n : EReal)) atTop ≤
-        ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+        lowerRate E Q ≤
+          ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
   -- Step 1: `E n` is an `n`-sample e-variable `G n` of the first `n` observations
   choose G hG hEG using fun n ↦ exists_isEVar_eq_comp_initSeg hS₁ (hE.adapted n) (hE.isEVar n)
   have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
@@ -194,7 +205,8 @@ theorem IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div
       le_add_self⟩,
     fun i ↦ (hF _).mono (ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp (hhm _)))
       fun x ↦ ENNReal.ofReal_exp_truncLog_le (hF0 _ x), fun Q _ ↦ ?_⟩
-  -- Step 3: every real `t` below the `liminf` is below the normalized mean of some bet `(n, k)`
+  -- Step 3: every real `t` below the lower rate is below the normalized mean of some bet `(n, k)`
+  rw [lowerRate_eq_liminf]
   set T : ℕ × ℕ → EReal := fun p ↦
     (((∫ x, h p x ∂Measure.pi (fun _ : Fin (p.1 + 1) ↦ Q)) / ((p.1 + 1 : ℕ) : ℝ) : ℝ) : EReal)
   refine le_trans ?_ (Nat.surjective_unpair.iSup_comp T).ge
