@@ -75,6 +75,8 @@ and the sequential constraint null is that of the constraint null, with integrab
 * `ProbabilityTheory.exists_hasCondLaw_of_mem_sequentialNull`,
   `ProbabilityTheory.mem_sequentialNull_of_hasCondLaw`: membership through conditional laws in
   the set-integral form.
+* `ProbabilityTheory.ae_mem_of_mem_sequentialNull`: under a member of the sequential null, the
+  observations lie almost surely in every measurable set that carries the one-step nulls.
 * `ProbabilityTheory.mem_sequentialNull_of_indep`: a probability measure under which every
   observation is independent of the past, with a law in the one-step null, belongs to the
   sequential null.
@@ -169,6 +171,15 @@ theorem exists_hasCondLaw_of_mem_sequentialNull (hP : P ∈ sequentialNull S₁ 
   have := isProbabilityMeasure_of_mem_sequentialNull hP
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondDistrib_of_mem_sequentialNull hP k
   exact ⟨κ, hκ.hasCondLaw, hκS⟩
+
+/-- Under a member of the sequential null, the observation of round `k` lies almost surely in every
+measurable set that carries all the members of the one-step null `S₁ k ω`, for almost every `ω`. -/
+theorem ae_mem_of_mem_sequentialNull (hP : P ∈ sequentialNull S₁ X ℱ) {k : ℕ} {A : Set 𝓧}
+    (hA : MeasurableSet A) (h : ∀ᵐ ω ∂P, ∀ Q ∈ S₁ k ω, ∀ᵐ x ∂Q, x ∈ A) :
+    ∀ᵐ ω ∂P, X k ω ∈ A := by
+  obtain ⟨κ, hκ, hκS⟩ := exists_hasCondDistrib_of_mem_sequentialNull hP k
+  refine hκ.ae_mem hA ?_
+  filter_upwards [h, hκS] with ω hω hωS using hω _ hωS
 
 /-- **Membership from conditional laws.** A probability measure under which every observation has
 an s-finite conditional law given the past, that lies in the one-step null almost surely, belongs
