@@ -12,7 +12,7 @@ public import LMLExplore.EValues.SubGaussian.Null
 public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.EValues.ConstraintNull.Finitary
+import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 import LMLExplore.EValues.EVariable
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -85,7 +85,7 @@ every section `k (l, ·)` has a nonpositive mean. Since `k ≥ -3 / 2`, Fubini's
 
 *Completeness.* The proof is the domination from a compact box
 `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets` [EVR26, Note 56, Theorem 2] of
-`LMLExplore.EValues.ConstraintNull.Finitary`, as [EVR26, Note 56, §6] observes. The functions
+`LMLExplore.EValues.ConstraintNull.Finitary.Basic`, as [EVR26, Note 56, §6] observes. The functions
 `a x + ∫ k (l, x) ∂ν(l)` form a pointed convex cone that contains the constraints. Its box at the
 points `0` and `±1`, the members that are at least `-1` there, is compact: the bound
 `k (l, 0) ≤ -1 / 2` bounds the mass of `ν` by `2`, the points `±1` then bound `a`, and the finite
