@@ -19,6 +19,7 @@ public import Mathlib.Analysis.InnerProductSpace.Trace
 public import Mathlib.Geometry.Convex.ConvexSpace.Barycenter
 public import TauCeti.Analysis.Convex.Caratheodory
 public import TauCeti.Analysis.InnerProductSpace.Spectrum
+import LMLExplore.Analysis.Convex.StdSimplex
 
 /-!
 # Optimal designs and the Kiefer–Wolfowitz theorem
@@ -487,20 +488,7 @@ operators of the designs on `𝒜`. -/
 theorem mem_convexHull_image_rankOne_iff {𝒜 : Set E} {V : E →L[ℝ] E} :
     V ∈ convexHull ℝ ((fun a ↦ rankOne ℝ a a) '' 𝒜) ↔
       ∃ w : StdSimplex ℝ E, ↑w.weights.support ⊆ 𝒜 ∧ designOperator w = V := by
-  refine ⟨fun hV ↦ ?_, ?_⟩
-  · refine convexHull_min (t := {V | ∃ w : StdSimplex ℝ E, ↑w.weights.support ⊆ 𝒜 ∧
-      designOperator w = V}) ?_ ?_ hV
-    · rintro _ ⟨a, ha, rfl⟩
-      exact ⟨StdSimplex.single a, by simpa using ha, designOperator_single a⟩
-    · rintro _ ⟨w, hw, rfl⟩ _ ⟨w', hw', rfl⟩ s t hs ht hst
-      exact ⟨convexCombPair s t hs ht hst w w',
-        (StdSimplex.support_weights_convexCombPair_subset s t hs ht hst w w').trans
-          (Set.union_subset hw hw'),
-        designOperator_convexCombPair s t hs ht hst w w'⟩
-  · rintro ⟨w, hw, rfl⟩
-    rw [designOperator_def]
-    exact (convex_convexHull ℝ _).sum_mem (fun a _ ↦ w.nonneg a) w.total
-      fun a ha ↦ subset_convexHull ℝ _ ⟨a, hw ha, rfl⟩
+  simp only [mem_convexHull_image_iff, designOperator]
 
 /-- The kernel of the design operator is the orthogonal complement of the span of the support of
 the design. -/

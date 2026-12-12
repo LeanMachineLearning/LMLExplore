@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.ConstraintNull.Admissible
 public import LMLExplore.EValues.ConstraintNull.KLInf
+public import LMLExplore.EValues.MeanNull.Basic
 public import Mathlib.Topology.UnitInterval
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.EValues.Numeraire
@@ -48,6 +49,10 @@ bet [LRR25, §5.2].
 * `ProbabilityTheory.mem_meanLeNull_iff`, `ProbabilityTheory.mem_meanGeNull_iff`,
   `ProbabilityTheory.mem_meanEqNull_iff`: the members are the probability measures with the given
   mean, and `ProbabilityTheory.meanEqNull_eq_inter`.
+* `ProbabilityTheory.meanLeNull_eq_meanNull`, `ProbabilityTheory.meanGeNull_eq_meanNull`,
+  `ProbabilityTheory.meanEqNull_eq_meanNull`: the three nulls are the nulls
+  `ProbabilityTheory.meanNull` of a mean of the inclusion of `[0, 1]` in `(-∞, m]`, `[m, ∞)` and
+  `{m}`.
 * `ProbabilityTheory.quasiSure_meanLeNull`, `ProbabilityTheory.quasiSure_meanGeNull`,
   `ProbabilityTheory.quasiSure_meanEqNull`: the quasi-sure filters are `⊤`.
 * `ProbabilityTheory.isEVar_meanLeNull_iff`, `ProbabilityTheory.isEVar_meanGeNull_iff`,
@@ -178,6 +183,26 @@ theorem mem_meanEqNull_iff : μ ∈ meanEqNull m ↔ IsProbabilityMeasure μ ∧
     exact ⟨hμ, le_antisymm h₁ h₂⟩
   · rintro ⟨hμ, h⟩
     exact ⟨⟨hμ, h.le⟩, hμ, h.ge⟩
+
+/-- The laws on `[0, 1]` with mean at most `m` are the null of a mean of the inclusion in
+`(-∞, m]`. -/
+theorem meanLeNull_eq_meanNull (m : ℝ) : meanLeNull m = meanNull (fun x : I ↦ (x : ℝ)) (Iic m) := by
+  ext μ
+  rw [mem_meanLeNull_iff, mem_meanNull_iff, mem_Iic]
+  exact and_congr_right fun _ ↦ (and_iff_right (unitInterval.integrable_subtypeVal μ)).symm
+
+/-- The laws on `[0, 1]` with mean at least `m` are the null of a mean of the inclusion in
+`[m, ∞)`. -/
+theorem meanGeNull_eq_meanNull (m : ℝ) : meanGeNull m = meanNull (fun x : I ↦ (x : ℝ)) (Ici m) := by
+  ext μ
+  rw [mem_meanGeNull_iff, mem_meanNull_iff, mem_Ici]
+  exact and_congr_right fun _ ↦ (and_iff_right (unitInterval.integrable_subtypeVal μ)).symm
+
+/-- The laws on `[0, 1]` with mean `m` are the null of a mean of the inclusion equal to `m`. -/
+theorem meanEqNull_eq_meanNull (m : ℝ) : meanEqNull m = meanNull (fun x : I ↦ (x : ℝ)) {m} := by
+  ext μ
+  rw [mem_meanEqNull_iff, mem_meanNull_iff, mem_singleton_iff]
+  exact and_congr_right fun _ ↦ (and_iff_right (unitInterval.integrable_subtypeVal μ)).symm
 
 /-! ### Quasi-sure statements hold everywhere -/
 

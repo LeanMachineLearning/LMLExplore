@@ -47,14 +47,16 @@ adapted from the Lean proof in `EValuesResearch/Results/SubGaussianCompleteClass
 * `lintegral_weightedMeasure_eq_sum`, `integral_weightedMeasure_eq_sum`: integrals against
   `weightedMeasure p` are weighted sums;
 * `measurable_weightedMeasure`: `p ↦ weightedMeasure p` is measurable;
+* `integrable_sum_smul_dirac`: a strongly measurable function is integrable for a finite sum
+  `∑ k, w k • δ_{x k}` of weighted Dirac measures;
 * `integral_sum_smul_dirac`: the integral against a finite sum `∑ k, w k • δ_{x k}` of weighted
   Dirac measures at points of any measurable space is the weighted sum `∑ k, w k • f (x k)`;
 * `lintegral_sum_smul_dirac`: the same for lower integrals of any function, measurable or not,
   in a space with measurable singletons;
 * `setLIntegral_sum_smul_dirac`: the same for lower integrals over any set, with weights in
   `ℝ≥0∞`;
-* `isProbabilityMeasure_sum_smul_dirac`: such a sum is a probability measure when the weights are
-  nonnegative and sum to `1`;
+* `isProbabilityMeasure_sum_smul_dirac_iff`, `isProbabilityMeasure_sum_smul_dirac`: such a sum with
+  nonnegative weights is a probability measure exactly when the weights sum to `1`;
 * `sum_smul_dirac_compl_eq_zero`: such a sum gives no mass outside a finite set containing the
   points `x k`.
 -/
@@ -164,6 +166,14 @@ lemma measurable_weightedMeasure : Measurable (weightedMeasure (ι := ι)) := by
   exact Finset.measurable_sum _ fun i _ ↦
     (ENNReal.measurable_ofReal.comp (measurable_pi_apply i)).mul measurable_const
 
+/-- A strongly measurable function is integrable for every finite sum `∑ k, w k • δ_{x k}` of
+weighted Dirac measures at points of a measurable space (negative weights count as `0`). -/
+lemma integrable_sum_smul_dirac {α 𝓧 E : Type*} [Fintype α] [MeasurableSpace 𝓧]
+    [NormedAddCommGroup E] {f : 𝓧 → E} (hf : StronglyMeasurable f) (w : α → ℝ) (x : α → 𝓧) :
+    Integrable f (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) :=
+  integrable_finsetSum_measure.2 fun _ _ ↦
+    (integrable_dirac' hf (by simp)).smul_measure ENNReal.ofReal_ne_top
+
 /-- For nonnegative weights `w k` and points `x k` of a measurable space, the integral of a
 strongly measurable function with values in a Banach space against `∑ k, w k • δ_{x k}` is the
 weighted sum `∑ k, w k • f (x k)`. -/
@@ -171,10 +181,8 @@ lemma integral_sum_smul_dirac {α 𝓧 E : Type*} [Fintype α] [MeasurableSpace 
     [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f : 𝓧 → E} {x : α → 𝓧}
     {w : α → ℝ} (hw : ∀ k, 0 ≤ w k) (hf : StronglyMeasurable f) :
     ∫ y, f y ∂(∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) = ∑ k, w k • f (x k) := by
-  have hint : ∀ k ∈ Finset.univ,
-      Integrable f (ENNReal.ofReal (w k) • Measure.dirac (x k)) := fun k _ ↦
-    (integrable_dirac' hf (by simp)).smul_measure ENNReal.ofReal_ne_top
-  rw [integral_finsetSum_measure hint]
+  rw [integral_finsetSum_measure
+    (integrable_finsetSum_measure.1 (integrable_sum_smul_dirac hf w x))]
   simp_rw [integral_smul_measure, integral_dirac' _ _ hf, ENNReal.toReal_ofReal (hw _)]
 
 /-- In a space with measurable singletons, the lower integral of any function against
@@ -200,13 +208,19 @@ lemma setLIntegral_sum_smul_dirac {α 𝓧 : Type*} [Fintype α] [MeasurableSpac
   rw [Measure.restrict_smul, lintegral_smul_measure, setLIntegral_dirac]
   split_ifs <;> simp
 
+/-- A finite sum `∑ k, w k • δ_{x k}` of weighted Dirac measures with nonnegative weights is a
+probability measure exactly when the weights sum to `1`. -/
+lemma isProbabilityMeasure_sum_smul_dirac_iff {α 𝓧 : Type*} [Fintype α] [MeasurableSpace 𝓧]
+    {w : α → ℝ} (hw : ∀ k, 0 ≤ w k) {x : α → 𝓧} :
+    IsProbabilityMeasure (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) ↔ ∑ k, w k = 1 := by
+  simp [isProbabilityMeasure_iff, ← ENNReal.ofReal_sum_of_nonneg fun k _ ↦ hw k]
+
 /-- A finite sum `∑ k, w k • δ_{x k}` of weighted Dirac measures with nonnegative weights summing
 to `1` is a probability measure. -/
 lemma isProbabilityMeasure_sum_smul_dirac {α 𝓧 : Type*} [Fintype α] [MeasurableSpace 𝓧]
     {w : α → ℝ} (hw : ∀ k, 0 ≤ w k) (hw1 : ∑ k, w k = 1) (x : α → 𝓧) :
-    IsProbabilityMeasure (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) := by
-  constructor
-  simp [← ENNReal.ofReal_sum_of_nonneg fun k _ ↦ hw k, hw1]
+    IsProbabilityMeasure (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) :=
+  (isProbabilityMeasure_sum_smul_dirac_iff hw).2 hw1
 
 /-- A finite sum `∑ k, w k • δ_{x k}` of weighted Dirac measures at points of a finite set `s`
 gives no mass to the complement of `s`. -/

@@ -851,9 +851,6 @@ theorem exists_add_sum_smul_dirac_mem_constraintNull (hg : ∀ i, Measurable (g 
     (noArbitrageOn_add_integral_div_of_lintegral_le hg hY hYμ hμY hgμ hc hμE) hx₀
   obtain ⟨hw0, hw1⟩ := mem_simplex_iff.1 hw
   refine ⟨α, inferInstance, x, fun k ↦ m * w k, fun k ↦ mul_nonneg hm0.le (hw0 k), ?_⟩
-  have hdirac : ∀ (f : 𝓧 → ℝ), Measurable f → ∀ k ∈ Finset.univ,
-      Integrable f (ENNReal.ofReal (m * w k) • Measure.dirac (x k)) := fun f hf k _ ↦
-    (integrable_dirac' hf.stronglyMeasurable (by simp)).smul_measure ENNReal.ofReal_ne_top
   refine mem_constraintNull_range_iff.2 ⟨⟨?_⟩, fun i ↦ ?_⟩
   · simp only [add_apply, sum_apply, smul_apply, measure_univ, smul_eq_mul, mul_one]
     -- the added mass is `m = 1 - r`, the mass that `μ` lacks
@@ -862,8 +859,9 @@ theorem exists_add_sum_smul_dirac_mem_constraintNull (hg : ∀ i, Measurable (g 
         hw1, mul_one]
     rw [hmass, ← ofReal_measureReal, ← hr_def, ← ENNReal.ofReal_add measureReal_nonneg hm0.le,
       hm_def, add_sub_cancel, ENNReal.ofReal_one]
-  · refine ⟨(hgμ i).add_measure (integrable_finsetSum_measure.2 (hdirac _ (hg i))), ?_⟩
-    rw [integral_add_measure (hgμ i) (integrable_finsetSum_measure.2 (hdirac _ (hg i))),
+  · have hdirac := integrable_sum_smul_dirac (hg i).stronglyMeasurable (fun k ↦ m * w k) x
+    refine ⟨(hgμ i).add_measure hdirac, ?_⟩
+    rw [integral_add_measure (hgμ i) hdirac,
       integral_sum_smul_dirac (fun k ↦ mul_nonneg hm0.le (hw0 k)) (hg i).stronglyMeasurable]
     simp_rw [smul_eq_mul]
     have h1 := hwz i
