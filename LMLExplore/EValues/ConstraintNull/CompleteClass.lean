@@ -8,12 +8,8 @@ module
 public import LMLExplore.EValues.ConstraintNull.Basic
 public import LMLExplore.Probability.QuasiSure
 import LMLExplore.Algebra.Order.Archimedean.Basic
+import LMLExplore.EValues.ConstraintNull.Finitary
 import LMLExplore.EValues.EVariable
-import LMLExplore.Algebra.Order.Field.Basic
-import LMLExplore.LinearAlgebra.Pi
-import Mathlib.Analysis.Convex.Combination
-import Mathlib.Analysis.Convex.Topology
-import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.Topology.Algebra.Module.FiniteDimension
 
@@ -26,34 +22,6 @@ complete class theorem of Larsson, Ramdas and Ruf [LRR26, Theorem 3.1] says that
 when `f ≤ ∑ i, π i * g i` quasi-surely (almost surely under every member of the null, the filter
 `ProbabilityTheory.quasiSure`), for some weights `π ≥ 0`. In particular, the e-variables for the
 null are the measurable functions quasi-surely dominated by a bet `1 + ∑ i, π i * g i`.
-
-The proof of [LRR26] shows that a cone is closed in a weak topology and applies a bipolar theorem.
-The proof here is finite-dimensional, in three steps.
-
-* *A set carrying the null.* Removing, finitely many times, the set where a nonnegative
-  combination of the constraints that is nonnegative on what remains is positive, gives a
-  measurable set `Y` that carries every member of the null and on which the constraints admit no
-  arbitrage: every nonnegative combination of the constraints that is nonnegative on `Y` vanishes
-  on `Y` (`ProbabilityTheory.NoArbitrageOn`). The removed sets are null for every member of the
-  null, since there the combination has a nonnegative integrand with a nonpositive integral. The
-  same construction, stopped at the first removed set that a given measure `Q` charges, gives
-  either such a set `Y` that also carries `Q`, or a nonnegative combination of the constraints,
-  nonnegative almost surely under the null and under `Q`, that is positive on a set of positive
-  `Q`-measure.
-* *The finite step.* On a finite subset of `Y`, separating a compact convex hull from a closed
-  convex set gives the domination up to an additive `δ > 0`.
-* *Compactness.* Without arbitrage, the weights whose support is not redundant
-  (`ProbabilityTheory.nonredundantWeights`) and that keep the combination above `-c` at well chosen
-  finitely many points have a total mass at most proportional to `c` [LRR26, proof of Lemma 7.2],
-  and every nonnegative combination has such weights on `Y` [LRR26, Lemma 3.2]. A finite
-  intersection argument in the compact set of these weights removes `δ` and the finiteness.
-
-The finite-dimensional theorem only uses the finitely supported members of the null. Applied to
-multiples of the indicator of a point, it shows that every point of `Y` is charged by a finitely
-supported member of the null, so that e-variables are finite on `Y`, and that the quasi-sure filter
-of the null is the principal filter of `Y`: a property holds quasi-surely exactly when it holds on
-`Y`. The pointwise form of each complete class theorem, on `Y`, and its quasi-sure form follow
-from one another.
 
 ## Main definitions
 
@@ -97,10 +65,46 @@ from one another.
   constraints and under which every e-variable has mean at most `c < 1` is completed into a member
   of the null by a finitely supported measure [EVR26, Note 20].
 
+## Implementation notes
+
+The proof of [LRR26] shows that a cone is closed in a weak topology and applies a bipolar theorem.
+The proof here only uses finitely supported laws, in two steps.
+
+* *A set carrying the null.* Removing, finitely many times, the set where a nonnegative
+  combination of the constraints that is nonnegative on what remains is positive, gives a
+  measurable set `Y` that carries every member of the null and on which the constraints admit no
+  arbitrage: every nonnegative combination of the constraints that is nonnegative on `Y` vanishes
+  on `Y` (`ProbabilityTheory.NoArbitrageOn`). The removed sets are null for every member of the
+  null, since there the combination has a nonnegative integrand with a nonpositive integral. The
+  same construction, stopped at the first removed set that a given measure `Q` charges, gives
+  either such a set `Y` that also carries `Q`, or a nonnegative combination of the constraints,
+  nonnegative almost surely under the null and under `Q`, that is positive on a set of positive
+  `Q`-measure.
+* *Domination on a set without arbitrage.* Without arbitrage on `Y`, the weights whose support is
+  not redundant (`ProbabilityTheory.nonredundantWeights`) and that keep the combination above `-c`
+  at well chosen finitely many points of `Y` have a total mass at most proportional to `c`
+  [LRR26, proof of Lemma 7.2], and every nonnegative combination has such weights on `Y`
+  [LRR26, Lemma 3.2]. So the nonnegative combinations of the constraints, as functions on `Y`,
+  form a cone whose box at these points is compact for the topology of pointwise convergence. The
+  finite-dimensional theorem is then the domination from a compact box
+  [EVR26, Note 56, Theorem 2], in its form for real functions
+  (`ProbabilityTheory.exists_le_of_forall_sum_mul_nonpos`). This is the derivation of
+  [EVR26, Note 56, Corollary 3], where the absence of arbitrage, rather than the charging
+  hypothesis (C), makes the box compact.
+
+The finite-dimensional theorem only uses the finitely supported members of the null. Applied to
+multiples of the indicator of a point, it shows that every point of `Y` is charged by a finitely
+supported member of the null, so that e-variables are finite on `Y`, and that the quasi-sure filter
+of the null is the principal filter of `Y`: a property holds quasi-surely exactly when it holds on
+`Y`. The pointwise form of each complete class theorem, on `Y`, and its quasi-sure form follow
+from one another.
+
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01–34 and the
-  Lean library EValuesResearch, github.com/RemyDegenne/evalues_research (2026).
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 56 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 20, *The dual formula for KL_inf: unbounded constraints*; Note 56,
+  *Finitary complete classes for constraint nulls*.
 * [LRR26] M. Larsson, A. Ramdas and J. Ruf, *Testing hypotheses generated by constraints*, Math.
   Oper. Res. (2026), arXiv:2504.02974v5.
 -/
@@ -312,79 +316,6 @@ theorem isCompact_nonredundantWeights_inter_nonneg (h : NoArbitrageOn a Y) :
   simp only [ofPred_forall]
   exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (by fun_prop)
 
-/-- The finite step of the complete class theorem, up to `δ`: if `f` has a nonpositive mean under
-every finitely supported law on `Y` under which the functions `a i` have nonpositive means, then on
-a finite subset of `Y` it is at most `δ` plus a nonnegative combination of the `a i`. The proof
-separates a compact convex hull from a closed convex set. -/
-private lemma exists_le_add_sum_mul_of_finset {f : 𝓧 → ℝ}
-    (hf : ∀ (α : Type) [Fintype α] (x : α → 𝓧) (w : α → ℝ), (∀ k, x k ∈ Y) →
-      w ∈ simplex α → (∀ i, ∑ k, w k * a i (x k) ≤ 0) → ∑ k, w k * f (x k) ≤ 0)
-    {F : Finset 𝓧} (hF : ↑F ⊆ Y) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ π : ι → ℝ, (∀ i, 0 ≤ π i) ∧ ∀ x ∈ F, f x ≤ δ + ∑ i, π i * a i x := by
-  classical
-  -- Separate the compact convex hull of the points `(f x, (a i x)ᵢ)`, `x ∈ F`, from the closed
-  -- convex set of the points `(r, y)` with `δ ≤ r` and `y ≤ 0`.
-  let φ : 𝓧 → ℝ × (ι → ℝ) := fun x ↦ (f x, fun i ↦ a i x)
-  have hdisj : Disjoint (convexHull ℝ (φ '' F)) (Ici δ ×ˢ Iic 0) := by
-    rw [disjoint_left]
-    rintro p hp ⟨hp1, hp2⟩
-    obtain ⟨α, _, w, z, hw0, hw1, hz, rfl⟩ := mem_convexHull_iff_exists_fintype.1 hp
-    choose x hxF hxz using hz
-    have hsum2 : ∀ i, ∑ k, w k * a i (x k) ≤ 0 := fun i ↦ by
-      simpa [← hxz, φ, Prod.snd_sum, Finset.sum_apply] using hp2 i
-    have key := hf α x w (fun k ↦ hF (hxF k)) (mem_simplex_iff.2 ⟨hw0, hw1⟩) hsum2
-    have h1 : δ ≤ ∑ k, w k * f (x k) := by simpa [← hxz, φ, Prod.fst_sum] using hp1
-    linarith
-  obtain ⟨ℓ, u, v, hℓP, huv, hℓQ⟩ := geometric_hahn_banach_compact_closed
-    (convex_convexHull ℝ _) ((F.finite_toSet.image φ).isCompact_convexHull ℝ)
-    ((convex_Ici δ).prod (convex_Iic 0)) (isClosed_Ici.prod isClosed_Iic) hdisj
-  -- Read off the separating functional: `ℓ (r, y) = β * r - ∑ i, π i * y i`.
-  set β := ℓ (1, 0) with hβ_def
-  set π : ι → ℝ := fun i ↦ -ℓ (0, Pi.single i 1) with hπ_def
-  have hℓ : ∀ p : ℝ × (ι → ℝ), ℓ p = β * p.1 - ∑ i, π i * p.2 i := fun p ↦ by
-    simpa [π, mul_comm, sub_eq_add_neg] using
-      LinearMap.prod_pi_apply_eq_sum_univ (ℓ : ℝ × (ι → ℝ) →ₗ[ℝ] ℝ) p.1 p.2
-  -- `ℓ` is bounded below on the closed convex set, so `β` and the `π i` are nonnegative.
-  have hβ : 0 ≤ β := by
-    refine nonneg_of_forall_lt_add_mul (A := β * δ) (v := v) fun t ht ↦ ?_
-    have := hℓQ (δ + t, 0) ⟨by simpa using ht, mem_Iic.2 le_rfl⟩
-    rw [hℓ] at this
-    simpa [add_mul, mul_comm] using this
-  have hπ : ∀ i, 0 ≤ π i := by
-    intro i
-    refine nonneg_of_forall_lt_add_mul (A := β * δ) (v := v) fun t ht ↦ ?_
-    have := hℓQ (δ, fun j ↦ if i = j then -t else 0)
-      ⟨mem_Ici.2 le_rfl, fun j ↦ by simp only [Pi.zero_apply]; split_ifs <;> linarith⟩
-    rw [hℓ] at this
-    simpa [mul_ite, Finset.sum_ite_eq, mul_comm] using this
-  have hx : ∀ x ∈ F, β * f x - ∑ i, π i * a i x < u := fun x hx ↦ by
-    simpa [hℓ, φ] using hℓP (φ x) (subset_convexHull ℝ _ (mem_image_of_mem φ hx))
-  have hv : v < β * δ := by simpa [hℓ] using hℓQ (δ, 0) ⟨mem_Ici.2 le_rfl, mem_Iic.2 le_rfl⟩
-  rcases hβ.eq_or_lt with hβ0 | hβ0
-  · -- The separating functional is vertical: the combination is positive on `F`, and a large
-    -- multiple of it dominates `f` there.
-    rw [← hβ0, zero_mul] at hv
-    set M := (∑ y ∈ F, |f y|) / -u
-    have hM : 0 ≤ M := div_nonneg (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _) (by linarith)
-    refine ⟨M • π, fun i ↦ by simpa using mul_nonneg hM (hπ i), fun x hxF ↦ ?_⟩
-    have h1 := hx x hxF
-    rw [← hβ0, zero_mul, zero_sub] at h1
-    have h2 : M * -u ≤ M * ∑ i, π i * a i x := mul_le_mul_of_nonneg_left (by linarith) hM
-    have h3 : M * -u = ∑ y ∈ F, |f y| := div_mul_cancel₀ _ (by linarith)
-    have h4 : f x ≤ ∑ y ∈ F, |f y| :=
-      (le_abs_self _).trans (Finset.single_le_sum (fun y _ ↦ abs_nonneg (f y)) hxF)
-    simp only [Pi.smul_apply, smul_eq_mul, mul_assoc, ← Finset.mul_sum]
-    linarith
-  · -- Otherwise, dividing by `β` gives `f ≤ δ + ∑ i, β⁻¹ * π i * a i` on `F`.
-    refine ⟨β⁻¹ • π, fun i ↦ by simpa using mul_nonneg (inv_nonneg.2 hβ) (hπ i),
-      fun x hxF ↦ ?_⟩
-    have h1 := hx x hxF
-    simp only [Pi.smul_apply, smul_eq_mul, mul_assoc, ← Finset.mul_sum]
-    have h2 : f x - δ < β⁻¹ * ∑ i, π i * a i x := by
-      rw [lt_inv_mul_iff₀ hβ0]
-      nlinarith
-    linarith
-
 /-- **The complete class theorem on a set without arbitrage**, in finite-dimensional form: if `f`
 has a nonpositive mean under every finitely supported law on `Y` under which the functions `a i`
 have nonpositive means, then `f ≤ ∑ i, π i * a i` on `Y` for some nonredundant weights `π`. -/
@@ -393,57 +324,63 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
       w ∈ simplex α → (∀ i, ∑ k, w k * a i (x k) ≤ 0) → ∑ k, w k * f (x k) ≤ 0) :
     ∃ π ∈ nonredundantWeights a Y, ∀ x ∈ Y, f x ≤ ∑ i, π i * a i x := by
   classical
-  -- The nonredundant weights keeping the combination above `-C` on `F₀` form a compact set.
-  obtain ⟨F₀, hF₀, R, hR, hbound⟩ := exists_finset_sum_le_of_noArbitrageOn h
-  have hC0 : 0 ≤ 1 + ∑ x ∈ F₀, |f x| :=
-    add_nonneg zero_le_one (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _)
-  set C := 1 + ∑ x ∈ F₀, |f x| with hC
-  set T : Set (ι → ℝ) := {π | ∀ x ∈ F₀, -C ≤ ∑ i, π i * a i x}
-  have hTc : IsClosed T := by
-    simp only [T, ofPred_forall]
+  -- Step 1: on `Y`, the cone `K` of the nonnegative combinations of the functions `a i` is the
+  -- image of the nonredundant weights under `L`.
+  set L : (ι → ℝ) →ₗ[ℝ] Y → ℝ := Fintype.linearCombination ℝ fun i (y : Y) ↦ a i y
+  have hL (π : ι → ℝ) (y : Y) : L π y = ∑ i, π i * a i y := by
+    simp [L, Fintype.linearCombination_apply, Finset.sum_apply]
+  set K := (PointedCone.positive ℝ (ι → ℝ)).map L
+  have hK {κ : Y → ℝ} : κ ∈ K ↔ ∃ π ∈ nonredundantWeights a Y, L π = κ := by
+    rw [PointedCone.mem_map]
+    refine ⟨fun ⟨π, hπ, hπκ⟩ ↦ ?_,
+      fun ⟨π, hπ, hπκ⟩ ↦ ⟨π, (PointedCone.mem_positive ℝ _).2 hπ.1, hπκ⟩⟩
+    obtain ⟨π', hπ', heq⟩ := exists_mem_nonredundantWeights_sum_mul_eq (a := a) (Y := Y)
+      ((PointedCone.mem_positive ℝ _).1 hπ)
+    exact ⟨π', hπ', funext fun y ↦ by rw [← hπκ, hL, hL, heq y y.property]⟩
+  -- Step 2: without arbitrage, its box at a finite set `F₀ ⊆ Y` is compact [LRR26, Lemma 7.2].
+  obtain ⟨F₀, hF₀, R, -, hbound⟩ := exists_finset_sum_le_of_noArbitrageOn h
+  set S := nonredundantWeights a Y ∩ {π | ∀ x ∈ F₀, -1 ≤ ∑ i, π i * a i x}
+  have hS : IsCompact S := by
+    refine isCompact_nonredundantWeights_inter ?_ (c := R * 1) fun π hπ ↦
+      hbound π hπ.1 1 zero_le_one hπ.2
+    simp only [ofPred_forall]
     exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (by fun_prop)
-  have hs : IsCompact (nonredundantWeights a Y ∩ T) :=
-    isCompact_nonredundantWeights_inter hTc (c := R * C) fun π hπ ↦
-      hbound π hπ.1 C hC0 hπ.2
-  -- By the finite step, it meets every finite intersection of the closed sets `t (x, n)` of the
-  -- weights with `f x ≤ 1 / (n + 1) + ∑ i, π i * a i x`, so it meets their intersection.
-  let t : Y × ℕ → Set (ι → ℝ) := fun p ↦
-    {π | f p.1 ≤ 1 / ((p.2 : ℝ) + 1) + ∑ i, π i * a i p.1}
-  have htc : ∀ p, IsClosed (t p) := fun p ↦ isClosed_le continuous_const (by fun_prop)
-  obtain ⟨π, ⟨hπK, -⟩, hπt⟩ := hs.inter_iInter_nonempty t htc fun u ↦ by
-    set N := u.sup Prod.snd
-    set F := F₀ ∪ u.image fun p ↦ (p.1 : 𝓧)
-    have hF : ↑F ⊆ Y := by
-      intro x hx
-      simp only [F, Finset.coe_union, Finset.coe_image, mem_union, Finset.mem_coe,
-        mem_image] at hx
-      rcases hx with hx | ⟨p, -, rfl⟩
-      · exact hF₀ hx
-      · exact p.1.property
-    obtain ⟨π, hπ0, hπ⟩ := exists_le_add_sum_mul_of_finset hf hF
-      (δ := 1 / ((N : ℝ) + 1)) (by positivity)
-    obtain ⟨π', hπ'K, hπ'eq⟩ := exists_mem_nonredundantWeights_sum_mul_eq (a := a) (Y := Y) hπ0
-    refine ⟨π', ⟨hπ'K, fun x hx ↦ ?_⟩, ?_⟩
-    · have h1 := hπ x (Finset.mem_union_left _ hx)
-      have h2 : -|f x| ≤ f x := neg_abs_le _
-      have h3 : |f x| ≤ ∑ y ∈ F₀, |f y| :=
-        Finset.single_le_sum (f := fun y ↦ |f y|) (fun y _ ↦ abs_nonneg _) hx
-      have h4 : 1 / ((N : ℝ) + 1) ≤ 1 := by
-        rw [div_le_one (by positivity)]
-        linarith [N.cast_nonneg (α := ℝ)]
-      rw [hπ'eq x (hF₀ hx)]
-      linarith
-    · simp only [mem_iInter]
-      intro p hp
-      have h1 := hπ p.1 (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hp))
-      have h2 := Nat.one_div_le_one_div (α := ℝ) (Finset.le_sup (f := Prod.snd) hp)
-      simp only [t, mem_ofPred_eq]
-      rw [hπ'eq p.1 p.1.property]
-      linarith
-  refine ⟨π, hπK, fun x hx ↦ le_of_forall_nat_le_add_one_div fun n ↦ ?_⟩
-  have := mem_iInter.1 hπt (⟨x, hx⟩, n)
-  simp only [t, mem_ofPred_eq] at this
-  linarith
+  have hbox : IsCompact {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} := by
+    have heq : {κ ∈ (K : Set (Y → ℝ)) | ∀ y ∈ F₀.subtype (· ∈ Y), -1 ≤ κ y} = L '' S := by
+      ext κ
+      simp only [mem_ofPred_eq, SetLike.mem_coe, hK, Finset.mem_subtype, mem_image, S,
+        mem_inter_iff]
+      constructor
+      · rintro ⟨⟨π, hπ, rfl⟩, hκ⟩
+        exact ⟨π, ⟨hπ, fun x hx ↦ (hκ ⟨x, hF₀ hx⟩ hx).trans_eq (hL π _)⟩, rfl⟩
+      · rintro ⟨π, ⟨hπ, hπF₀⟩, rfl⟩
+        exact ⟨⟨π, hπ, rfl⟩, fun y hy ↦ (hπF₀ y hy).trans_eq (hL π y).symm⟩
+    rw [heq]
+    exact hS.image L.continuous_of_finiteDimensional
+  -- Step 3: the constraints are in `K`, and the hypothesis on `f` holds for weights on a finite
+  -- subset `A` of `Y`, indexed by `Fin A.card`.
+  have hGK : range (fun i (y : Y) ↦ a i y) ⊆ K := by
+    rintro _ ⟨i, rfl⟩
+    refine ⟨Pi.single i 1, (PointedCone.mem_positive ℝ _).2 (Pi.single_nonneg.2 zero_le_one), ?_⟩
+    simp [L, Fintype.linearCombination_apply_single]
+  have hfY (A : Finset Y) (w : Y → ℝ) (hw : ∀ y ∈ A, 0 ≤ w y) (hw1 : ∑ y ∈ A, w y = 1)
+      (hwG : ∀ g ∈ range (fun i (y : Y) ↦ a i y), ∑ y ∈ A, w y * g y ≤ 0) :
+      ∑ y ∈ A, w y * f y ≤ 0 := by
+    set e := A.equivFin
+    have hre (φ : Y → ℝ) : ∑ k, w (e.symm k) * φ (e.symm k) = ∑ y ∈ A, w y * φ y :=
+      (e.symm.sum_comp fun y : A ↦ w y * φ y).trans (A.sum_coe_sort fun y ↦ w y * φ y)
+    have h1 : ∑ k, w (e.symm k) = 1 :=
+      ((e.symm.sum_comp fun y : A ↦ w y).trans (A.sum_coe_sort w)).trans hw1
+    have h := hf (Fin A.card) (fun k ↦ (e.symm k : Y)) (fun k ↦ w (e.symm k))
+      (fun k ↦ (e.symm k : Y).property)
+      (mem_simplex_iff.2 ⟨fun k ↦ hw _ (e.symm k).property, h1⟩)
+      fun i ↦ (hre fun y ↦ a i y).trans_le (hwG _ ⟨i, rfl⟩)
+    rwa [hre fun y ↦ f y] at h
+  -- Step 4: domination of real functions from the compact box [EVR26, Note 56, proof of
+  -- Theorem 2], on `Y`.
+  obtain ⟨κ, hκ, hfκ⟩ := exists_le_of_forall_sum_mul_nonpos hGK hbox (φ := fun y ↦ f y) hfY
+  obtain ⟨π, hπ, rfl⟩ := hK.1 hκ
+  exact ⟨π, hπ, fun x hx ↦ (hfκ ⟨x, hx⟩).trans_eq (hL π ⟨x, hx⟩)⟩
 
 /-- Without arbitrage on `Y`, every point of `Y` is charged by a finitely supported law on `Y`
 under which the functions `a i` have nonpositive means. This is what makes e-variables for the
