@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.ReinforcementLearning.PolicyOptimization.ConservativePolicyIteration
 public import LMLExplore.ReinforcementLearning.PolicyOptimization.DirectPolicy
 public import LMLExplore.ReinforcementLearning.PolicyOptimization.PolicyGradient
 
@@ -28,8 +29,8 @@ within `Δ` at `p_π`, the derivative with partial derivatives
 marginal of the occupancy measure of `π` from `μ`. Since `Δ` has empty interior, derivatives
 within `Δ` are not unique, but they all agree on the directions `q - p_π` with `q ∈ Δ`, along
 which `V` can be differentiated: in such a direction, the derivative is
-`(1 - γ)⁻¹ * ∫ (∫ A^π (s, ·) d(directPolicy q s)) dd^π_μ (s)`, the mean advantage of `π` under the
-policy of `q`.
+`(1 - γ)⁻¹ * 𝔸_π(directPolicy q)`, where `𝔸_π(π') = ∫ (∫ A^π (s, ·) dπ' s) dd^π_μ (s)` is the
+policy advantage of `π'` over `π` from `μ` [KL02, §4] (`Learning.MDP.policyAdvantage`).
 
 **Gradient domination** [AKLM21, Lemma 4.1]. The largest of these directional derivatives,
 `max_{q ∈ Δ} ∇V(p_π) (q - p_π)`, is `(1 - γ)⁻¹ * ∫ (⨆ a, A^π (s, a)) dd^π_μ (s)`, attained by the
@@ -49,11 +50,11 @@ optimal from each such initial law `ρ`.
 
 * `LMLExplore.ReinforcementLearning.hasFDerivWithinAt_integral_value_directPolicy`: the gradient
   of the value in the direct parametrization.
-* `LMLExplore.ReinforcementLearning.apply_sub_eq_inv_mul_integral_integral_advantage`: every
-  derivative within `Δ`, in the direction `q - p_π`, is the mean advantage of `π` under
-  `directPolicy q`.
+* `LMLExplore.ReinforcementLearning.apply_sub_eq_inv_mul_policyAdvantage`: every derivative
+  within `Δ`, in the direction `q - p_π` with `q ∈ Δ`, is `(1 - γ)⁻¹` times the policy advantage
+  of `directPolicy q` over `π`.
 * `LMLExplore.ReinforcementLearning.iSup_apply_sub_eq_inv_mul_integral_iSup_advantage`: the
-  largest directional derivative within `Δ` is the mean greedy advantage of `π`.
+  largest directional derivative within `Δ` is `(1 - γ)⁻¹` times the mean greedy advantage of `π`.
 * `LMLExplore.ReinforcementLearning.integral_value_sub_integral_value_le_mul_iSup_apply_sub`:
   gradient domination [AKLM21, Lemma 4.1].
 
@@ -63,7 +64,7 @@ optimal from each such initial law `ρ`.
   optimality, approximation, and distribution shift*, JMLR 22 (2021), arXiv:1908.00261][AKLM21],
   §4 and Lemma 4.1
 * [S. Kakade and J. Langford, *Approximately optimal approximate reinforcement learning*,
-  ICML 2002][KL02], §6
+  ICML 2002][KL02], §§4 and 6
 -/
 
 public section
@@ -122,15 +123,15 @@ variable [Finite 𝓢]
 with bounded rewards and `γ < 1`, let `L` be a derivative of the value
 `p ↦ ∫ v^{directPolicy p} dμ` within the product of simplices at the action probabilities `p_π` of
 a stationary policy `π`. For every `q` in the product of simplices, `L (q - p_π)` is
-`(1 - γ)⁻¹ * ∫ (∫ A^π (s, ·) d(directPolicy q s)) dd^π_μ (s)`, the mean advantage of `π` under
-the policy of `q` along the state marginal `d^π_μ` of the occupancy measure of `π` from `μ`. -/
-theorem apply_sub_eq_inv_mul_integral_integral_advantage (hγ : γ < 1)
+`(1 - γ)⁻¹ * 𝔸_π(directPolicy q)`, where `𝔸_π(π')` is the policy advantage of `π'` over `π` from
+the starting law `μ`. -/
+theorem apply_sub_eq_inv_mul_policyAdvantage (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {L : (𝓢 → 𝓐 → ℝ) →L[ℝ] ℝ}
     (hL : HasFDerivWithinAt (fun p ↦ ∫ s, M.value γ (directPolicy p) s ∂μ) L
       (Set.univ.pi fun _ ↦ simplex 𝓐) (fun s a ↦ (π s).real {a}))
     {q : 𝓢 → 𝓐 → ℝ} (hq : q ∈ Set.univ.pi fun _ ↦ simplex 𝓐) :
-    L (q - fun s a ↦ (π s).real {a}) = (1 - γ : ℝ)⁻¹ * ∫ s, ∫ a, M.advantage γ π (s, a)
-      ∂(directPolicy q s) ∂(M.occupancy γ (Algorithm.markov fun _ ↦ π) μ).fst := by
+    L (q - fun s a ↦ (π s).real {a}) =
+      (1 - γ : ℝ)⁻¹ * M.policyAdvantage γ π (directPolicy q) μ := by
   have := Fintype.ofFinite 𝓢
   have := isMarkovKernel_directPolicy fun s ↦ hq s trivial
   have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ π) (μ := μ) hγ
@@ -140,7 +141,7 @@ theorem apply_sub_eq_inv_mul_integral_integral_advantage (hγ : γ < 1)
       (measureReal_singleton_mem_pi_simplex π) hq)
   rw [hL.unique_on (hasFDerivWithinAt_integral_value_directPolicy hγ hR) h_tan,
     smul_apply, ContinuousLinearMap.integral_apply Integrable.of_finite,
-    smul_eq_mul]
+    smul_eq_mul, policyAdvantage_def]
   congr 1
   refine integral_congr_ae (ae_of_all _ fun s ↦ ?_)
   beta_reduce
@@ -170,7 +171,7 @@ theorem iSup_apply_sub_eq_inv_mul_integral_iSup_advantage (hγ : γ < 1)
       (1 - γ : ℝ)⁻¹ * ∫ s, ⨆ a, M.advantage γ π (s, a)
         ∂(M.occupancy γ (Algorithm.markov fun _ ↦ π) μ).fst := by
     have := isMarkovKernel_directPolicy fun s ↦ q.property s trivial
-    rw [apply_sub_eq_inv_mul_integral_integral_advantage hγ hR hL q.property]
+    rw [apply_sub_eq_inv_mul_policyAdvantage hγ hR hL q.property, policyAdvantage_def]
     refine mul_le_mul_of_nonneg_left (integral_mono Integrable.of_finite Integrable.of_finite
       fun s ↦ integral_advantage_le_iSup hγ hR s _) (inv_nonneg.2 (one_sub_coe_pos hγ).le)
   -- the greedy policy for `A^π` attains it
@@ -178,7 +179,7 @@ theorem iSup_apply_sub_eq_inv_mul_integral_iSup_advantage (hγ : γ < 1)
   have hq : (fun s ↦ Pi.single (g s) 1) ∈ Set.univ.pi fun _ : 𝓢 ↦ simplex 𝓐 := fun s _ ↦
     single_mem_simplex (g s)
   refine le_antisymm (ciSup_le hle) (le_ciSup_of_le ⟨_, Set.forall_mem_range.2 hle⟩ ⟨_, hq⟩ ?_)
-  rw [apply_sub_eq_inv_mul_integral_integral_advantage hγ hR hL hq]
+  rw [apply_sub_eq_inv_mul_policyAdvantage hγ hR hL hq, policyAdvantage_def]
   refine le_of_eq (congrArg _ (integral_congr_ae (ae_of_all _ fun s ↦ ?_)))
   beta_reduce
   rw [integral_directPolicy (p := fun s ↦ Pi.single (g s) 1) (s := s)
