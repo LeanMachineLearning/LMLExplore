@@ -10,7 +10,7 @@ public import Mathlib.Data.EReal.Inv
 public import Mathlib.Basic.ENNReal.BigOperators
 
 /-!
-# Comparing reals with extended nonnegative reals in `EReal`
+# Comparing reals with extended nonnegative reals in `EReal`, and order-connected images
 
 Real numbers and values in `ℝ≥0∞` are compared in `EReal`: the bounds of a large deviation
 principle compare real exponents `r` with values of a rate function in `ℝ≥0∞`, and a bound on the
