@@ -10,9 +10,8 @@ public import Statlib.EValues.RIPr
 /-!
 # Effective null measures from weighted e-variable budgets
 
-A nonnegative weighting that gives a valid e-variable the largest weighted expectation
-among all valid e-variables can be normalized to an effective null measure. This is the
-normalization step in the composite Neyman–Pearson lemma of Koning, arXiv:2409.05654v10.
+This file gives the normalization step in the proof of the composite Neyman–Pearson lemma
+of Koning, arXiv:2409.05654v10, Corollary 6.
 
 ## Main statements
 
@@ -24,8 +23,7 @@ normalization step in the composite Neyman–Pearson lemma of Koning, arXiv:2409
 
 ## Implementation notes
 
-This module is part of the port of item R8 of the `nickwkoning/lean_utility_optimal` paper
-project.
+The proof is adapted from the paper project `nickwkoning/lean_utility_optimal`.
 -/
 
 public section
@@ -37,9 +35,10 @@ namespace ProbabilityTheory
 
 variable {Ω : Type*} [MeasurableSpace Ω]
 
-/-- A measurable nonnegative density with finite maximal weighted expectation over e-variables
-is almost everywhere a nonnegative multiple of the Radon–Nikodym derivative of an effective
-null measure. A maximizer has unit expectation under that measure if the multiplier is nonzero. -/
+/-- Let the null measures in `S` have mass at most one and let `Q` be σ-finite. Suppose `X` and
+`slope` are measurable and `∫⁻ slope * Y ∂Q ≤ ∫⁻ slope * X ∂Q < ∞` for every e-variable `Y`.
+Then `slope = λ dP/dQ` almost everywhere under `Q` for an effective null measure `P ≪ Q` and
+a nonnegative multiplier `λ` satisfying `λ = 0` or `∫⁻ X ∂P = 1`. -/
 theorem exists_mem_effectiveSet_mul_rnDeriv_ae_eq_of_lintegral_mul_le
     {S : Set (Measure Ω)} {Q : Measure Ω} [SigmaFinite Q]
     (hS : ∀ μ ∈ S, μ univ ≤ 1) {X slope : Ω → ℝ≥0∞}

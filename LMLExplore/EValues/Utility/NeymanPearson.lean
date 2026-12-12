@@ -8,17 +8,18 @@ module
 public import Statlib.EValues.RIPr
 import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.EValues.EffectiveSet.Density
+import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Function.L2Selector
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
 /-!
 # Composite Neyman–Pearson lemma
 
-A level-`α` randomized test is an e-variable bounded by `α⁻¹`, after division by `α`. For null
-measures of mass at most one and an alternative `Q`, this file characterizes the e-variables `X`
-bounded by a finite cap `c` that maximize the capped power `∫⁻ min Y c ∂Q` over all e-variables
-`Y` [Kon26, Corollary 6]: by a likelihood-ratio threshold relative to an effective null measure,
-with complementary slackness. Taking `c = α⁻¹` gives the level-`α` randomized tests.
+The null measures have mass at most one. For a finite alternative `Q` and a finite cap `c`,
+we characterize the e-variables `X ≤ c` that maximize the capped power `∫⁻ min Y c ∂Q` over all
+e-variables `Y` [Kon26, Corollary 6]. For `0 < α < 1` and `c = α⁻¹`, these capped e-variables
+correspond to level-`α` randomized tests via `X ↦ α X`.
 
 ## Main statements
 
@@ -39,8 +40,7 @@ directions by a minimax argument in `L²`
 `ProbabilityTheory.exists_mem_effectiveSet_mul_rnDeriv_ae_eq_of_lintegral_mul_le` normalizes the
 slope to an effective null measure and a multiplier.
 
-This module is part of the port of item R8 of the `nickwkoning/lean_utility_optimal` paper
-project.
+The proofs are adapted from the paper project `nickwkoning/lean_utility_optimal`.
 
 ## References
 
@@ -88,11 +88,10 @@ private lemma lintegral_mul_rnDeriv [P.HaveLebesgueDecomposition Q]
     (P.measurable_rnDeriv Q).mul hY
   rw [lintegral_const_mul _ hm, lintegral_rnDeriv_mul hPQ hY.aemeasurable]
 
-/-- Let `Q` be σ-finite and `X` an e-variable bounded by a finite cap `c`. If, for an effective
-null measure `P ≪ Q` and a multiplier `λ` with complementary slackness (`λ = 0` or
-`∫⁻ X ∂P = 1`), `X` is `Q`-almost surely `c` where `λ dP/dQ < 1` and `0` where `λ dP/dQ > 1`,
-then `X` maximizes the capped power: `∫⁻ min Y c ∂Q ≤ ∫⁻ X ∂Q` for every e-variable `Y`. Where
-`λ dP/dQ = 1`, `X` can take any value between zero and the cap. -/
+/-- Let the null measures in `S` have mass at most one, `Q` be σ-finite and `X` be an e-variable
+bounded by a finite cap `c`. Let `P ≪ Q` be an effective null measure and `λ` a nonnegative
+multiplier with `λ = 0` or `∫⁻ X ∂P = 1`. If `Q`-almost surely `X = c` where `λ dP/dQ < 1` and
+`X = 0` where `λ dP/dQ > 1`, then `∫⁻ min Y c ∂Q ≤ ∫⁻ X ∂Q` for every e-variable `Y`. -/
 theorem IsEVar.lintegral_min_le_of_threshold [SigmaFinite Q]
     (hS : ∀ μ ∈ S, μ univ ≤ 1) (hX : IsEVar X S) (hY : IsEVar Y S)
     {c : ℝ≥0∞} (hc : c ≠ ⊤) (hcap : ∀ ω, X ω ≤ c)
@@ -105,7 +104,7 @@ theorem IsEVar.lintegral_min_le_of_threshold [SigmaFinite Q]
   let := isFiniteMeasure_of_mem_effectiveSet hS hP
   let d (ω : Ω) : ℝ≥0∞ := (lam : ℝ≥0∞) * P.rnDeriv Q ω
   let Z (ω : Ω) : ℝ≥0∞ := min (Y ω) c
-  have hZ : IsEVar Z S := hY.mono (hY.measurable.min measurable_const) fun ω ↦ min_le_left _ _
+  have hZ : IsEVar Z S := hY.min_const c
   have hZbudget := mem_effectiveSet_iff.mp hP _ hZ
   have hXbudget := mem_effectiveSet_iff.mp hP _ hX
   have hcost : (∫⁻ ω, d ω * Z ω ∂Q) ≤ ∫⁻ ω, d ω * X ω ∂Q := by
@@ -348,26 +347,19 @@ private theorem lintegral_ofReal_mul_le_of_bounded_comparison
     fun Y hY ↦ ?_⟩
   · simpa only [one_mul] using mul_le_mul' (ENNReal.ofReal_le_one.2 (hrRange ω).2) (hcap ω)
   -- Step 2: Pass from the bounded e-variables `min Y n` to `Y` by monotone convergence.
-  calc (∫⁻ ω, ENNReal.ofReal (r ω) * Y ω ∂Q)
-      = ⨆ n : ℕ, ∫⁻ ω, ENNReal.ofReal (r ω) * min (Y ω) n ∂Q := by
-        rw [← lintegral_iSup (f := fun n ω ↦ ENNReal.ofReal (r ω) * min (Y ω) n)
-          (fun n ↦ hs.mul (hY.measurable.min measurable_const)) fun m n hmn ω ↦ by
-            dsimp only
-            gcongr]
-        congr with ω
-        rw [← ENNReal.mul_iSup, ← inf_iSup_eq, ENNReal.iSup_natCast, inf_top_eq]
-    _ ≤ _ := iSup_le fun n ↦ lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos hr hrRange
-        (hY.measurable.min measurable_const) (ENNReal.natCast_ne_top n)
-        (fun _ ↦ min_le_right _ _) hX.measurable hc hcap
-        (hComparison _ (hY.mono (hY.measurable.min measurable_const) fun _ ↦ min_le_left _ _)
-          ⟨n, fun _ ↦ min_le_right _ _⟩)
+  rw [lintegral_mul_eq_iSup_lintegral_mul_min_natCast hs.aemeasurable Y]
+  refine iSup_le fun n ↦ ?_
+  have hYn := hY.min_const n
+  exact lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos hr hrRange hYn.measurable
+    (ENNReal.natCast_ne_top n) (fun _ ↦ min_le_right _ _) hX.measurable hc hcap
+    (hComparison _ hYn ⟨n, fun _ ↦ min_le_right _ _⟩)
 
-/-- Let `Q` be finite and `X` an e-variable bounded by a finite cap `c`. Then `X` maximizes the
-capped power `∫⁻ min Y c ∂Q` over the e-variables `Y` if and only if there are an effective null
-measure `P ≪ Q` and a multiplier `λ` with complementary slackness (`λ = 0` or `∫⁻ X ∂P = 1`) such
-that `X` is `Q`-almost surely `c` where `λ dP/dQ < 1` and `0` where `λ dP/dQ > 1` [Kon26,
-Corollary 6]. Where `λ dP/dQ = 1` the value of `X` is not constrained. Taking the cap `α⁻¹` gives
-the level-`α` randomized-test characterization. -/
+/-- Let the null measures in `S` have mass at most one, `Q` be finite and `X` be an e-variable
+bounded by a finite cap `c`. Then `X` maximizes the capped power `∫⁻ min Y c ∂Q` over all
+e-variables `Y` if and only if there are an effective null measure `P ≪ Q` and a nonnegative
+multiplier `λ` with `λ = 0` or `∫⁻ X ∂P = 1` such that `Q`-almost surely `X = c` where
+`λ dP/dQ < 1` and `X = 0` where `λ dP/dQ > 1` [Kon26, Corollary 6]. On the tie set `λ dP/dQ = 1`
+the threshold imposes no further restriction beyond validity, the cap and slackness. -/
 theorem IsEVar.isMaxOn_lintegral_min_iff [IsFiniteMeasure Q]
     (hS : ∀ μ ∈ S, μ univ ≤ 1) (hX : IsEVar X S)
     {c : ℝ≥0∞} (hc : c ≠ ⊤) (hcap : ∀ ω, X ω ≤ c) :

@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.Dual
-public import Mathlib.Analysis.Normed.Module.WeakDual
+public import Mathlib.Topology.Algebra.Module.Spaces.WeakDual
 import Mathlib.Analysis.InnerProductSpace.Convex
 import Mathlib.Topology.Sion
 import TauCeti.Analysis.Convex.Uniform.Basic
@@ -21,9 +21,9 @@ claim for closed bounded convex sets in a real Hilbert space.
 
 ## Main statements
 
-* `WeakDual.exists_mem_apply_nonpos`: for a nonempty compact convex set `C` of the weak dual and
-  a convex set `D`, if every `d ∈ D` has some `φ ∈ C` with `φ d ≤ 0`, then one `φ ∈ C` has
-  `φ d ≤ 0` for all `d ∈ D`.
+* `WeakDual.exists_mem_apply_nonpos`: for a nonempty compact convex set `C` in the weak dual of
+  a real topological vector space and a convex set `D` in that space, if every `d ∈ D` has some
+  `φ ∈ C` with `φ d ≤ 0`, then one `φ ∈ C` has `φ d ≤ 0` for all `d ∈ D`.
 * `InnerProductSpace.exists_mem_inner_nonpos`: the same for a nonempty closed bounded convex set
   `C` of a real Hilbert space and the pairing `⟪c, d⟫`.
 
@@ -32,8 +32,9 @@ claim for closed bounded convex sets in a real Hilbert space.
 The Hilbert space statement transfers the weak compactness of closed bounded convex sets
 (`TauCeti.isCompact_toWeakSpace_of_isClosed_of_convex_of_isBounded`, with the Milman–Pettis
 theorem `TauCeti.surjective_inclusionInDoubleDual_of_uniformConvexSpace`) to the weak dual along
-the Riesz map. This module is part of the port of item R8 of the
-`nickwkoning/lean_utility_optimal` paper project.
+the Riesz map.
+
+The proofs are adapted from the paper project `nickwkoning/lean_utility_optimal`.
 -/
 
 public section
@@ -41,11 +42,12 @@ public section
 open Set
 open scoped Topology
 
-/-- Let `C` be a nonempty compact convex set of the weak dual of `E` and `D` a convex subset of
-`E`. If every `d ∈ D` has some `φ ∈ C` with `φ d ≤ 0`, then a single `φ ∈ C` has `φ d ≤ 0` for
-all `d ∈ D`. -/
+/-- Let `E` be a real topological vector space, `C` a nonempty compact convex set in its weak dual
+and `D` a convex subset of `E`. If every `d ∈ D` has some `φ ∈ C` with `φ d ≤ 0`, then a single
+`φ ∈ C` has `φ d ≤ 0` for all `d ∈ D`. -/
 theorem WeakDual.exists_mem_apply_nonpos {E : Type*}
-    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [AddCommGroup E] [Module ℝ E] [TopologicalSpace E]
+    [IsTopologicalAddGroup E] [ContinuousSMul ℝ E]
     {C : Set (WeakDual ℝ E)} {D : Set E}
     (hCne : C.Nonempty) (hCcmp : IsCompact C) (hCconv : Convex ℝ C) (hDconv : Convex ℝ D)
     (hInd : ∀ d ∈ D, ∃ d' ∈ C, d' d ≤ 0) :
@@ -66,22 +68,23 @@ theorem WeakDual.exists_mem_apply_nonpos {E : Type*}
       QuasiconvexOn.monotone_comp (g := ((↑) : ℝ → EReal)) hMon
         ((eval d).convexOn hCconv).quasiconvexOn
   have hUsc (d' : WeakDual ℝ E) (_ : d' ∈ C) : UpperSemicontinuousOn (F d') D :=
-    (continuous_coe_real_ereal.comp d'.toStrongDual.continuous).upperSemicontinuous
+    (continuous_coe_real_ereal.comp (map_continuous d')).upperSemicontinuous
       |>.upperSemicontinuousOn _
   have hQconc (d' : WeakDual ℝ E) (_ : d' ∈ C) : QuasiconcaveOn ℝ D (F d') := by
-    exact QuasiconcaveOn.monotone_comp (g := ((↑) : ℝ → EReal)) hMon
-      (d'.toStrongDual.toLinearMap.concaveOn hDconv).quasiconcaveOn
+    simpa only [F, Function.comp_def, ContinuousLinearMap.coe_coe, WeakDual.coe_toStrongDual] using
+      QuasiconcaveOn.monotone_comp (g := ((↑) : ℝ → EReal)) hMon
+        (d'.toStrongDual.toLinearMap.concaveOn hDconv).quasiconcaveOn
   have hNonpos : (⨅ d' ∈ C, ⨆ d ∈ D, F d' d) ≤ 0 := by
     rw [Sion.minimax' hCne hCconv hCcmp hLsc hQconv hDconv hUsc hQconc]
     refine iSup₂_le fun d hd => ?_
     obtain ⟨d', hd', hle⟩ := hInd d hd
-    exact (iInf₂_le d' hd').trans (EReal.coe_le_coe_iff.mpr hle)
+    exact (iInf₂_le d' hd').trans (EReal.coe_nonpos.mpr hle)
   have hObj : LowerSemicontinuousOn (fun d' => ⨆ d ∈ D, F d' d) C :=
     lowerSemicontinuousOn_biSup hLsc
   obtain ⟨d', hd', hmin⟩ := hObj.exists_isMinOn hCne hCcmp
   have hBound : (⨆ d ∈ D, F d' d) ≤ 0 :=
     (le_iInf₂ fun g hg => hmin hg).trans hNonpos
-  exact ⟨d', hd', fun d hd => EReal.coe_le_coe_iff.mp ((le_iSup₂ d hd).trans hBound)⟩
+  exact ⟨d', hd', fun d hd => EReal.coe_nonpos.mp ((le_iSup₂ d hd).trans hBound)⟩
 
 /-- Let `C` be a nonempty closed bounded convex set and `D` a convex set in a real Hilbert space.
 If every `d ∈ D` has some `c ∈ C` with `⟪c, d⟫ ≤ 0`, then a single `c ∈ C` has `⟪c, d⟫ ≤ 0` for

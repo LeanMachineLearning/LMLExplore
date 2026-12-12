@@ -8,13 +8,14 @@ module
 public import Mathlib.Order.Filter.Extr
 public import Statlib.EValues.EVariable
 import LMLExplore.Analysis.Convex.EReal
+import LMLExplore.EValues.EVariable
 import Statlib.EValues.NumeraireExistence
 
 /-!
 # Maximizers of capped e-variables
 
-Under a finite alternative measure, an e-variable can maximize the expectation of its pointwise
-minimum with a finite cap. It can be chosen already below the cap.
+For null measures of mass at most one and a finite alternative, some e-variable maximizes the
+expectation of its pointwise minimum with a finite cap. It can be chosen below the cap.
 
 ## Main statements
 
@@ -62,9 +63,7 @@ theorem exists_isMaxOn_lintegral_min (S : Set (Measure Ω))
     exact EReal.coe_ennreal_le_coe_ennreal_iff.2 (min_le_right _ _)
   obtain ⟨X, hX, hOpt⟩ := (isEVarClass_isEVar S hS).exists_max_eintegral_utility
     hConcave hCont.upperSemicontinuous hUle Q
-  refine ⟨fun x ↦ min (X x) c,
-    hX.mono (hX.measurable.min measurable_const) (fun _ ↦ min_le_left _ _),
-    fun _ ↦ min_le_right _ _, isMaxOn_iff.2 fun Y hY ↦ ?_⟩
+  refine ⟨_, hX.min_const c, fun _ ↦ min_le_right _ _, isMaxOn_iff.2 fun Y hY ↦ ?_⟩
   have hY' : IsEVar Y S := Set.mem_ofPred_eq.mp hY
   simpa only [U, eintegral_coe_ennreal, EReal.coe_ennreal_le_coe_ennreal_iff, min_assoc, min_self]
     using hOpt Y hY'

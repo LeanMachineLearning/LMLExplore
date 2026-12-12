@@ -10,7 +10,7 @@ public import Mathlib.Order.Filter.ENNReal
 public import TauCeti.Topology.Instances.ENNReal
 
 /-!
-# Lebesgue integral of finite sums and mixtures, and lower semicontinuity under setwise convergence
+# Lebesgue integrals of finite sums, weighted truncations and mixtures, and lower semicontinuity
 
 ## Main statements
 
@@ -20,6 +20,9 @@ public import TauCeti.Topology.Instances.ENNReal
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
+* `MeasureTheory.lintegral_mul_eq_iSup_lintegral_mul_min_natCast`: for an almost everywhere
+  measurable weight `g`, the integral of `g * f` is the supremum of the integrals of
+  `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -72,6 +75,27 @@ lemma lintegral_finsetSum_div {f : ι → α → ℝ≥0∞} (hf : ∀ i ∈ s, 
     (c : ℝ≥0∞) : ∫⁻ a, ∑ i ∈ s, f i a / c ∂μ = (∑ i ∈ s, ∫⁻ a, f i a ∂μ) / c := by
   simp_rw [div_eq_mul_inv, ← Finset.sum_mul]
   rw [lintegral_mul_const'' _ (Finset.aemeasurable_fun_sum s hf), lintegral_finsetSum' s hf]
+
+/-- For an almost everywhere measurable weight `g`, the integral of `g * f` is the supremum of
+the integrals of `g * min f n` over `n : ℕ`. The function `f` need not be measurable. -/
+lemma lintegral_mul_eq_iSup_lintegral_mul_min_natCast {g : α → ℝ≥0∞}
+    (hg : AEMeasurable g μ) (f : α → ℝ≥0∞) :
+    ∫⁻ x, g x * f x ∂μ = ⨆ n : ℕ, ∫⁻ x, g x * min (f x) n ∂μ := by
+  refine le_antisymm ?_ (iSup_le fun n ↦ lintegral_mono fun x ↦
+    mul_le_mul_right (min_le_left _ _) _)
+  -- Truncate a measurable minorant of the product at the levels `g x * n`.
+  obtain ⟨h, hm, hle, heq⟩ := exists_measurable_le_lintegral_eq μ (fun x ↦ g x * f x)
+  calc ∫⁻ x, g x * f x ∂μ = ∫⁻ x, ⨆ n : ℕ, min (h x) (g x * n) ∂μ := by
+        rw [heq]
+        congr with x
+        rw [← inf_iSup_eq, ← ENNReal.mul_iSup, ENNReal.iSup_natCast,
+          inf_eq_left.mpr ((hle x).trans (mul_le_mul_right le_top _))]
+    _ = ⨆ n : ℕ, ∫⁻ x, min (h x) (g x * n) ∂μ :=
+        lintegral_iSup' (fun n ↦ hm.aemeasurable.min (hg.fun_mul aemeasurable_const))
+          (ae_of_all _ fun x m n hmn ↦ by dsimp only; gcongr)
+    _ ≤ _ := iSup_mono fun n ↦ lintegral_mono fun x ↦ by
+      rw [mul_min]
+      exact min_le_min_right _ (hle x)
 
 section Mixture
 
