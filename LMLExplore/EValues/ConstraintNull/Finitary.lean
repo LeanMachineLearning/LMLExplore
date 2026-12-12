@@ -50,8 +50,8 @@ Slater point, `∑ x, p x * s t x ≤ -1` for every `t`. Every finitary bet is t
   nonnegative weights on a finite set, of total mass `1`, under which every constraint has a
   nonpositive mean, is at most `1`.
 * `ProbabilityTheory.sum_mul_toReal_le_sum_of_mem_finitaryBets`: under nonnegative weights on a
-  finite set under which every constraint has a nonpositive mean, the mean of a finitary bet that is
-  finite there is at most the total weight.
+  finite set under which every constraint has a nonpositive mean, the mean of the real values of a
+  finitary bet is at most the total weight.
 * `ProbabilityTheory.ne_top_of_mem_finitaryBets`: a finitary bet is finite at every point charged
   by a law of `finSuppConstraintLaws G`.
 * `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets`: **domination from a compact box**
@@ -162,10 +162,10 @@ theorem sum_ofReal_mul_le_one_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A
   exact hf q hq
 
 /-- Under nonnegative weights `w` on a finite set `A`, under which every constraint has a
-nonpositive mean, the mean of a finitary bet that is finite on `A` is at most the total weight. -/
+nonpositive mean, the mean of the real values `(f x).toReal` of a finitary bet is at most the total
+weight. -/
 theorem sum_mul_toReal_le_sum_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A : Finset X}
-    {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0)
-    (hfin : ∀ x ∈ A, f x ≠ ⊤) :
+    {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∑ x ∈ A, w x * (f x).toReal ≤ ∑ x ∈ A, w x := by
   rcases (Finset.sum_nonneg hw).eq_or_lt with hW0 | hW0
   · -- all the weights vanish
@@ -179,9 +179,11 @@ theorem sum_mul_toReal_le_sum_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A
     (fun g hg ↦ by
       simp_rw [div_mul_eq_mul_div, ← Finset.sum_div]
       exact div_nonpos_of_nonpos_of_nonneg (hwG g hg) hW0.le)
+  -- every term of the mean is at most `1`, hence finite
   have heq : ∑ x ∈ A, w x / W * (f x).toReal =
       (∑ x ∈ A, ENNReal.ofReal (w x / W) * f x).toReal := by
-    rw [ENNReal.toReal_sum fun x hx ↦ ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hfin x hx)]
+    rw [ENNReal.toReal_sum fun x hx ↦ ne_top_of_le_ne_top ENNReal.one_ne_top
+      ((Finset.single_le_sum (fun _ _ ↦ zero_le) hx).trans hle)]
     refine Finset.sum_congr rfl fun x hx ↦ ?_
     rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (div_nonneg (hw x hx) hW0.le)]
   have h : ∑ x ∈ A, w x / W * (f x).toReal ≤ 1 := by
@@ -287,7 +289,7 @@ private lemma exists_apply_restrict_eq_sum [DecidableEq X] {A : Finset X} (φ : 
 `1 + κ` for some `κ ∈ K`. -/
 private lemma exists_toReal_le_one_add_on_finset (hGK : G ⊆ K)
     (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) (hf : f ∈ finitaryBets G)
-    (hfin : ∀ x, f x ≠ ⊤) {A : Finset X} (hA : A₀ ⊆ A) :
+    {A : Finset X} (hA : A₀ ⊆ A) :
     ∃ κ ∈ K, ∀ x ∈ A, (f x).toReal ≤ 1 + κ x := by
   classical
   set C : ProperCone ℝ (A → ℝ) := ⟨boxCone K A, isClosed_boxCone hbox hA⟩
@@ -314,8 +316,7 @@ private lemma exists_toReal_le_one_add_on_finset (hGK : G ⊆ K)
     have h' := hφsum fun x ↦ (f x).toReal - 1
     simp only [LinearMap.neg_apply, ContinuousLinearMap.coe_coe] at h'
     linarith
-  have hle := sum_mul_toReal_le_sum_of_mem_finitaryBets hf hw0 (fun g hg ↦ hwK g (hGK hg))
-    fun x _ ↦ hfin x
+  have hle := sum_mul_toReal_le_sum_of_mem_finitaryBets hf hw0 fun g hg ↦ hwK g (hGK hg)
   simp only [mul_sub, mul_one, Finset.sum_sub_distrib] at hpos
   linarith
 
@@ -339,7 +340,7 @@ theorem exists_le_one_add_of_mem_finitaryBets
       ({κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} ∩ ⋂ x ∈ u, t x).Nonempty := by
     intro u
     obtain ⟨κ, hκ, h⟩ :=
-      exists_toReal_le_one_add_on_finset hGK hbox hf hfin (Finset.subset_union_left (s₂ := u))
+      exists_toReal_le_one_add_on_finset hGK hbox hf (Finset.subset_union_left (s₂ := u))
     refine ⟨κ, ⟨hκ, fun x hx ↦ ?_⟩, mem_iInter₂.2 fun x hx ↦ h x (Finset.mem_union_right _ hx)⟩
     linarith [h x (Finset.mem_union_left _ hx), ENNReal.toReal_nonneg (a := f x)]
   obtain ⟨κ, ⟨hκ, -⟩, hκt⟩ := hbox.inter_iInter_nonempty t ht hfip
