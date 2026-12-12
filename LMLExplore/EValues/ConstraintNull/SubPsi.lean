@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.ConstraintNull.Finitary
+public import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 public import LMLExplore.EValues.SubPsi
 public import Mathlib.Topology.ExtendFrom
 public import Mathlib.Topology.Instances.EReal.Lemmas
@@ -74,7 +74,7 @@ or not, whose mean is at most `1` under the finitely supported members of the nu
 ## Implementation notes
 
 The proof of the domination follows [EVR26, Note 56, §6], through the finitary complete classes
-of `LMLExplore.EValues.ConstraintNull.Finitary`, instead of the Krein–Šmulian argument of
+of `LMLExplore.EValues.ConstraintNull.Finitary.Basic`, instead of the Krein–Šmulian argument of
 [LRR26]. On the domain of the convex conjugate, the *normalized generators*
 `(exp (l x - ψ l) - 1) / (1 - exp (-l - ψ l))`, at the nonzero parameters `l` of the closure of
 `Λ`, extended at `l = 0` by `(x - d) / (1 + d)` for the right derivative `d` of `ψ` at `0`, are
