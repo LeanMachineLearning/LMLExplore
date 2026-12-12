@@ -70,6 +70,8 @@ finitary bet is then at most `1 + ∫ s t ∂ν` for a measure `ν` of mass at m
   carried by a finite set is a finitary bet.
 * `ProbabilityTheory.exists_mem_finSuppConstraintLaws_of_mem_constraintNull`: with measurable
   singletons, a member of the null carried by a finite set is a law of `finSuppConstraintLaws G`.
+* `ProbabilityTheory.isCompact_setOf_neg_one_le`: the box of a cone parametrized by a continuous map
+  is compact when its members have their parameters in a compact set.
 * `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets`: **domination from a compact box**
   [EVR26, Note 56, Theorem 2].
 * `ProbabilityTheory.exists_le_one_add_integral_of_mem_finitaryBets`: **normalized generators**,
@@ -87,9 +89,9 @@ normalization a law of `finSuppConstraintLaws G` under which `f` has mean above 
 intersection property in the compact box then gives one `κ` for all points.
 
 *Normalized generators.* If `∫ s t ∂ν ≥ -1` on the support of `p`, its mean under `p` is at least
-`-1` and at most `-ν T`, so the box is the image of the compact set of the finite measures of
-mass at most `1` (`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`) under a continuous map,
-intersected with a closed set.
+`-1` and at most `-ν T`, so the members of the box have their parameters `ν` in the compact set of
+the finite measures of mass at most `1` (`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`),
+and the box is compact (`ProbabilityTheory.isCompact_setOf_neg_one_le`).
 
 ## References
 
@@ -304,6 +306,25 @@ end ConstraintNull
 section Box
 
 variable {K : PointedCone ℝ (X → ℝ)} {A₀ : Finset X}
+
+/-- **Compactness of the box of a parametrized cone.** Let the members of `K` be the functions
+`F θ`, for a map `F` continuous for the topology of pointwise convergence, and let a compact set `S`
+contain every parameter `θ` with `F θ ≥ -1` on the finite set `A₀`. Then the box
+`{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` is compact. -/
+theorem isCompact_setOf_neg_one_le {Θ : Type*} [TopologicalSpace Θ] {F : Θ → X → ℝ} {S : Set Θ}
+    (hK : ∀ κ, κ ∈ K ↔ ∃ θ, F θ = κ) (hF : Continuous F) (hS : IsCompact S)
+    (h : ∀ θ, (∀ x ∈ A₀, -1 ≤ F θ x) → θ ∈ S) :
+    IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} := by
+  -- the box is the image of a closed subset of `S`
+  have heq : {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} =
+      F '' {θ | ∀ x ∈ A₀, -1 ≤ F θ x} := by
+    ext κ
+    simp only [SetLike.mem_coe, hK, mem_ofPred_eq, mem_image]
+    grind
+  rw [heq]
+  refine (hS.of_isClosed_subset ?_ fun θ hθ ↦ h θ (mem_ofPred.1 hθ)).image hF
+  simp only [ofPred_forall]
+  exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const ((continuous_apply x).comp hF)
 
 /-- Lower bounds on a finite set `A₀` put the members of `K` in a multiple of the compact box. -/
 private lemma isCompact_setOf_neg_le
@@ -530,20 +551,10 @@ theorem exists_le_one_add_integral_of_mem_finitaryBets [T2Space T]
     refine mem_integralCone_iff.2 ⟨δ, funext fun x ↦ ?_⟩
     simp only [integralVec_apply, hδ, integral_smul_nnreal_measure, integral_dirac,
       Pi.smul_apply]
-  have hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ p.support, -1 ≤ κ x} := by
-    have heq : {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ p.support, -1 ≤ κ x} =
-        integralVec s '' {ν | ν.mass ≤ 1} ∩ {κ | ∀ x ∈ p.support, -1 ≤ κ x} := by
-      ext κ
-      constructor
-      · rintro ⟨⟨ν, rfl⟩, hν⟩
-        exact ⟨⟨ν, mass_le_one_of_neg_one_le hs hp0 hp1 hps hν, rfl⟩, hν⟩
-      · rintro ⟨⟨ν, -, rfl⟩, hν⟩
-        exact ⟨⟨ν, rfl⟩, hν⟩
-    rw [heq]
-    refine ((isCompact_setOfPred_finiteMeasure_le_of_compactSpace T 1).image
-      (continuous_integralVec hs)).inter_right ?_
-    simp only [ofPred_forall]
-    exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (continuous_apply x)
+  have hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ p.support, -1 ≤ κ x} :=
+    isCompact_setOf_neg_one_le (fun _ ↦ mem_integralCone_iff) (continuous_integralVec hs)
+      (isCompact_setOfPred_finiteMeasure_le_of_compactSpace T 1)
+      fun _ ↦ mass_le_one_of_neg_one_le hs hp0 hp1 hps
   obtain ⟨κ, ⟨ν, rfl⟩, hκ1, hκf⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK hbox hf
   refine ⟨ν, inferInstance, ?_, hκ1, hκf⟩
   rw [← FiniteMeasure.ennreal_mass]

@@ -560,11 +560,15 @@ private noncomputable def compensatedExpCone : PointedCone ℝ (ℝ → ℝ) whe
       Real.coe_toNNReal _ c.property, smul_eq_mul]
     ring
 
+private lemma mem_compensatedExpCone_iff {κ : ℝ → ℝ} :
+    κ ∈ compensatedExpCone ↔ ∃ θ, compensatedExpFun θ = κ :=
+  Iff.rfl
+
 /-- The constraint `exp (t x - t ^ 2 / 2) - 1` of the two-sided null is in the cone, with the drift
 `t / (1 + t ^ 2)` and the mass `t ^ 2 / (1 + t ^ 2)` at `t`. -/
 private lemma exp_sub_one_mem_compensatedExpCone (t : ℝ) :
     (fun x ↦ exp (t * x - t ^ 2 / 2) - 1) ∈ compensatedExpCone := by
-  refine ⟨(t / (1 + t ^ 2),
+  refine mem_compensatedExpCone_iff.2 ⟨(t / (1 + t ^ 2),
     ⟨(t ^ 2 / (1 + t ^ 2)).toNNReal • Measure.dirac (t : EReal), inferInstance⟩),
     funext fun x ↦ ?_⟩
   simp only [compensatedExpFun_apply, FiniteMeasure.toMeasure_mk, integral_smul_nnreal_measure,
@@ -580,26 +584,17 @@ private lemma isCompact_compensatedExpCone_box :
     IsCompact {κ ∈ (compensatedExpCone : Set (ℝ → ℝ)) |
       ∀ x ∈ ({0, 1, -1} : Finset ℝ), -1 ≤ κ x} := by
   set M := 1 + 2 * 1 * (‖compensatedExpBCF 1‖ + ‖compensatedExpBCF (-1)‖)
-  have heq : {κ ∈ (compensatedExpCone : Set (ℝ → ℝ)) | ∀ x ∈ ({0, 1, -1} : Finset ℝ), -1 ≤ κ x} =
-      compensatedExpFun '' (Icc (-M) M ×ˢ {ν | ν.mass ≤ 2}) ∩
-        {κ | ∀ x ∈ ({0, 1, -1} : Finset ℝ), -1 ≤ κ x} := by
-    ext κ
-    constructor
-    · rintro ⟨⟨θ, rfl⟩, hθ⟩
-      have h0 := hθ 0 (by simp)
-      have h1 := hθ 1 (by simp)
-      have hm1 := hθ (-1) (by simp)
-      simp only [compensatedExpFun_apply, mul_zero, zero_add, mul_one, mul_neg] at h0 h1 hm1
-      have hb := mass_le_and_abs_le_of_le h0 h1 hm1
-      refine ⟨⟨θ, ⟨abs_le.1 hb.2, ?_⟩, rfl⟩, hθ⟩
-      exact_mod_cast (by linarith [hb.1] : (θ.2.mass : ℝ) ≤ 2)
-    · rintro ⟨⟨θ, -, rfl⟩, hθ⟩
-      exact ⟨⟨θ, rfl⟩, hθ⟩
-  rw [heq]
-  refine ((isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal 2)).image
-    continuous_compensatedExpFun).inter_right ?_
-  simp only [ofPred_forall]
-  exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const (continuous_apply x)
+  refine isCompact_setOf_neg_one_le (S := Icc (-M) M ×ˢ {ν | ν.mass ≤ 2})
+    (fun _ ↦ mem_compensatedExpCone_iff) continuous_compensatedExpFun
+    (isCompact_Icc.prod (isCompact_setOfPred_finiteMeasure_le_of_compactSpace EReal 2))
+    fun θ hθ ↦ ?_
+  have h0 := hθ 0 (by simp)
+  have h1 := hθ 1 (by simp)
+  have hm1 := hθ (-1) (by simp)
+  simp only [compensatedExpFun_apply, mul_zero, zero_add, mul_one, mul_neg] at h0 h1 hm1
+  have hb := mass_le_and_abs_le_of_le h0 h1 hm1
+  refine ⟨abs_le.1 hb.2, ?_⟩
+  exact_mod_cast (by linarith [hb.1] : (θ.2.mass : ℝ) ≤ 2)
 
 /-- **Completeness of the class** [EVR26, Note 21, Statement 3], a case of the domination from a
 compact box [EVR26, Note 56, Theorem 2]. Every function `E : ℝ → ℝ≥0∞`, measurable or not, whose
@@ -626,9 +621,10 @@ theorem exists_le_ofReal_one_add_integral_subgaussianCompensatedExp {E : ℝ →
     rintro _ ⟨t, rfl⟩
     simpa only [NNReal.coe_one, one_mul, SetLike.mem_coe] using exp_sub_one_mem_compensatedExpCone t
   -- Step 3: the domination from the compact box at `0` and `±1`
-  obtain ⟨_, ⟨θ, rfl⟩, hθ, hθE⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK
+  obtain ⟨κ, hκ, hθ, hθE⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK
     isCompact_compensatedExpCone_box
     (mem_finitaryBets_of_forall_lintegral_le_one (by rintro _ ⟨l, rfl⟩; fun_prop) hE)
+  obtain ⟨θ, rfl⟩ := mem_compensatedExpCone_iff.1 hκ
   simp only [compensatedExpFun_apply, ← add_assoc] at hθ hθE
   exact ⟨θ.1, θ.2, inferInstance, fun x ↦ by linarith [hθ x], hθE⟩
 
