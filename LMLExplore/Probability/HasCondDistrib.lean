@@ -54,8 +54,8 @@ given the past of a sequence of observations.
   `P[g (X, Y) | σ(X)] = ∫ y, g (X, y) ∂(κ X)` almost everywhere, for integrable `g`.
 * `ProbabilityTheory.HasCondDistrib.restrict_preimage`: `κ` is still the conditional
   distribution of `Y` given `X` under the restriction of `P` to an event `X ⁻¹' s`.
-* `ProbabilityTheory.HasCondDistrib.ae_mem`: if every conditional law is concentrated on a set,
-  then `Y` lies in that set almost surely.
+* `ProbabilityTheory.HasCondDistrib.ae_mem`: if almost every conditional law is concentrated on a
+  measurable set, then `Y` lies in that set almost surely.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
   conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
@@ -228,13 +228,15 @@ lemma HasCondDistrib.restrict_preimage (h : HasCondDistrib Y X κ P) {s : Set �
         rw [Measure.restrict_map_of_aemeasurable h.aemeasurable_fst hs]
 
 omit [SFinite P] [IsSFiniteKernel κ] in
-/-- If `κ` is the conditional distribution of `Y` given `X` and every measure `κ x` is concentrated
-on a measurable set `t`, then `Y` lies in `t` almost surely. -/
+/-- If `κ` is the conditional distribution of `Y` given `X` and the measure `κ (X ω)` is
+concentrated on a measurable set `t` for almost every `ω`, then `Y` lies in `t` almost surely. -/
 lemma HasCondDistrib.ae_mem (h : HasCondDistrib Y X κ P) {t : Set 𝓨} (ht : MeasurableSet t)
-    (hκ : ∀ x, ∀ᵐ y ∂(κ x), y ∈ t) :
+    (hκ : ∀ᵐ ω ∂P, ∀ᵐ y ∂(κ (X ω)), y ∈ t) :
     ∀ᵐ ω ∂P, Y ω ∈ t := by
   have h_ae : ∀ᵐ q ∂(P.map X ⊗ₘ κ), q.2 ∈ t :=
-    Measure.ae_compProd_of_ae_ae (ht.preimage measurable_snd) (.of_forall hκ)
+    Measure.ae_compProd_of_ae_ae (ht.preimage measurable_snd)
+      ((ae_map_iff h.aemeasurable_fst
+        (κ.measurable_coe ht.compl (measurableSet_singleton 0))).2 hκ)
   rw [← h.map_eq] at h_ae
   exact ae_of_ae_map h.aemeasurable h_ae
 
