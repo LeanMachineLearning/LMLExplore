@@ -116,16 +116,18 @@ laws of the blocks of every member of `S₁`, holds for every generalized null l
 symmetry and the cell masses. For the product on rectangles, the
 condition `ν (j + 1 + k) (A × B) = min (ν j A) 1 * min (ν k B) 1` is closed, the product being
 continuous where the factors are finite. A block is in the block hull, the closed convex hull of
-the sample null, and a measure below a member of the closed convex hull of a null is in its
-effective null (`ProbabilityTheory.mem_effectiveSet_of_le_of_mem_closure_convexHull`). The
-countably additive part of a block agrees with it on the points
-(`MeasureTheory.countablyAdditivePart_apply_singleton`), and on a countable space a measure is
-determined by the masses of its points, so that the products on points give the powers. For the
-superadditivity, the product of two finite partitions of the first `j + 1` and of the last `k + 1`
-observations of a block is a finite partition of the block (`ProbabilityTheory.finPartitionProd`),
-on which the cell masses of `ν` are the product of the cell masses on the two partitions, and the
-relative entropy of products is the sum (`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma
-(`EReal.tendsto_div_iSup_of_superadditive`) gives the limit.
+the sample null, and the countably additive part of a member of the closed convex hull of a null is
+in its effective null
+(`ProbabilityTheory.countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull`); so is every
+measure below the block, which is below that part. The countably additive part of a block agrees
+with it on the points (`MeasureTheory.countablyAdditivePart_apply_singleton`), and on a countable
+space a measure is determined by the masses of its points, so that the products on points give the
+powers. For the superadditivity, the product of two finite partitions of the first `j + 1` and of
+the last `k + 1` observations of a block is a finite partition of the block
+(`ProbabilityTheory.finPartitionProd`), on which the cell masses of `ν` are the product of the cell
+masses on the two partitions, and the relative entropy of products is the sum
+(`ProbabilityTheory.klDiv_prod_two`); Fekete's lemma (`EReal.tendsto_div_iSup_of_superadditive`)
+gives the limit.
 
 The statements and proofs are adapted from `EValuesResearch/Results/Saturation.lean` and
 `EValuesResearch/Results/RateComplements.lean` (commit `83205cb`) in the paper project
@@ -410,24 +412,24 @@ theorem map_countablyAdditivePart_mem_pointwiseClosure [MeasurableSingletonClass
   have := hS₁ P hP
   exact ⟨P, hP, funext fun a ↦ by simp⟩
 
+/-- **The countably additive part of a block of a generalized null law is in the effective null of
+the sample null** [EVR26, Note 43, proof of Corollary 5]. -/
+theorem countablyAdditivePart_mem_effectiveSet_sampleNull (hν : ν ∈ generalizedNullLaws S₁)
+    (k : ℕ) : countablyAdditivePart (ν k) ∈ effectiveSet (sampleNull S₁ (k + 1)) := by
+  -- the block is in the block hull, the closed convex hull of the sample null
+  have h := mem_blockHull_of_mem_generalizedNullLaws hν k
+  rw [blockHull_def, ← image_image, ← sampleNull_def] at h
+  exact countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull h
+
 /-- **A measure below a block of a generalized null law is in the effective null of the sample
 null**: if `μ s ≤ ν k s` for every measurable `s`, then `μ` is in the effective null of the
 `(k + 1)`-sample null. -/
 theorem mem_effectiveSet_sampleNull_of_le_of_mem_generalizedNullLaws
     (hν : ν ∈ generalizedNullLaws S₁) {k : ℕ} {μ : Measure (Fin (k + 1) → 𝓧)}
     (hμ : ∀ s, MeasurableSet s → μ s ≤ ν k s) :
-    μ ∈ effectiveSet (sampleNull S₁ (k + 1)) := by
-  -- the block is in the block hull, the closed convex hull of the sample null
-  have h := mem_blockHull_of_mem_generalizedNullLaws hν k
-  rw [blockHull_def, ← image_image, ← sampleNull_def] at h
-  exact mem_effectiveSet_of_le_of_mem_closure_convexHull h hμ
-
-/-- **The countably additive part of a block of a generalized null law is in the effective null of
-the sample null** [EVR26, Note 43, proof of Corollary 5]. -/
-theorem countablyAdditivePart_mem_effectiveSet_sampleNull (hν : ν ∈ generalizedNullLaws S₁)
-    (k : ℕ) : countablyAdditivePart (ν k) ∈ effectiveSet (sampleNull S₁ (k + 1)) :=
-  mem_effectiveSet_sampleNull_of_le_of_mem_generalizedNullLaws hν fun _ hs ↦ by
-    simpa using countablyAdditivePart_apply_le (blockContent hν k) hs
+    μ ∈ effectiveSet (sampleNull S₁ (k + 1)) :=
+  mem_effectiveSet_of_le (countablyAdditivePart_mem_effectiveSet_sampleNull hν k)
+    (le_countablyAdditivePart hμ)
 
 /-- **The divergence to a block of a generalized null law is the divergence to its countably
 additive part**: for a finite measure `R` and a null of measures of mass at most one,

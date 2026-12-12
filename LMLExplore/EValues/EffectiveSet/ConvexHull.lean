@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.PartitionDivergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Minimax
-import TauCeti.MeasureTheory.SetAlgebra
 
 /-!
 # The effective null as a closed convex hull among finitely additive measures
@@ -33,6 +32,8 @@ measurable sets: they are finitely additive measures, in general not countably a
 
 * `ProbabilityTheory.mem_effectiveSet_of_le_of_mem_closure_convexHull`: a measure below a member of
   the closed convex hull of `S` on the measurable sets is in the effective null.
+* `ProbabilityTheory.countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull`: the
+  countably additive part of a member of the closed convex hull of `S` is in the effective null.
 * `ProbabilityTheory.mem_effectiveSet_iff_exists_mem_closure_convexHull`: for a nonempty null of
   measures of mass at most one, a measure is in the effective null exactly when it is below a
   member of the closed convex hull on the measurable sets (the general form of [EVR26, Note 40,
@@ -110,17 +111,26 @@ theorem mem_effectiveSet_of_le_of_mem_closure_convexHull
   rw [← hlin.image_convexHull] at hν
   -- `μ` is below the limits of the members of the convex hull of `S`, along the filter of the
   -- neighbourhoods of `ν` restricted to them
-  set l := comap (fun P : Measure Ω ↦ (P : Set Ω → ℝ≥0∞)) (𝓝 ν) ⊓ 𝓟 (convexHull ℝ≥0∞ S)
-  have : l.NeBot := by
-    refine inf_principal_neBot_iff.2 fun U hU ↦ ?_
-    obtain ⟨V, hV, hVU⟩ := mem_comap.1 hU
-    obtain ⟨_, hPV, P, hP, rfl⟩ := mem_closure_iff_nhds.1 hν V hV
-    exact ⟨P, hVU hPV, hP⟩
+  let c : Measure Ω → Set Ω → ℝ≥0∞ := fun P ↦ P
+  set l := comap c (𝓝[c '' convexHull ℝ≥0∞ S] ν) ⊓ 𝓟 (convexHull ℝ≥0∞ S)
+  have : l.NeBot := comap_inf_principal_neBot_of_image_mem
+    (mem_closure_iff_nhdsWithin_neBot.1 hν) self_mem_nhdsWithin
   refine mem_effectiveSet_of_measure_le_liminf (l := l) (μs := fun P ↦ P)
     (mem_inf_of_right (mem_principal.2 convexHull_subset_effectiveSet)) fun s hs ↦ ?_
   have htend : Tendsto (fun P : Measure Ω ↦ P s) l (𝓝 (ν s)) :=
-    ((continuous_apply s).tendsto ν).comp (tendsto_comap.mono_left inf_le_left)
+    ((continuous_apply s).tendsto ν).comp
+      ((tendsto_comap.mono_left inf_le_left).mono_right nhdsWithin_le_nhds)
   exact (hμν s hs).trans_eq htend.liminf_eq.symm
+
+/-- **The countably additive part of a member of the closed convex hull of the null is in the
+effective null**: for a member `ν` of the closure of the convex hull of `S` among the set functions,
+`countablyAdditivePart ν` is in the effective null of `S`. -/
+theorem countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull
+    (hν : ν ∈ closure (convexHull ℝ≥0∞ ((⇑) '' S))) :
+    countablyAdditivePart ν ∈ effectiveSet S := by
+  obtain ⟨m, rfl⟩ := exists_addContent_coe_eq_of_mem_closure_convexHull hν
+  exact mem_effectiveSet_of_le_of_mem_closure_convexHull hν
+    fun _ hs ↦ countablyAdditivePart_apply_le m hs
 
 /-- **The effective null as a closed convex hull**: for a nonempty null `S` of measures of mass at
 most one, a measure `μ` is in the effective null of `S` exactly when `μ s ≤ ν s` for every
@@ -158,17 +168,11 @@ theorem klInf_effectiveSet_le_partitionDivergence (Q : Measure Ω) [IsFiniteMeas
     (hν : ν ∈ closure (convexHull ℝ≥0∞ ((⇑) '' S))) (hν_univ : ν univ ≠ ∞) :
     klInf Q (effectiveSet S) ≤ partitionDivergence Q ν := by
   -- `ν` is an additive content on the measurable sets
-  obtain ⟨m, rfl⟩ : ∃ m : AddContent ℝ≥0∞ {s : Set Ω | MeasurableSet s}, ⇑m = ν :=
-    ⟨isSetRing_measurableSet.addContent_of_union ν
-      (nonpos_iff_eq_zero.1 (apply_le_of_mem_closure_convexHull ∅
-        (forall_mem_image.2 fun P _ ↦ P.empty.le) hν))
-      (fun _ ht hst ↦ apply_union_of_mem_closure_convexHull
-        (forall_mem_image.2 fun _ _ ↦ measure_union hst ht) hν), rfl⟩
+  obtain ⟨m, rfl⟩ := exists_addContent_coe_eq_of_mem_closure_convexHull hν
   -- the divergence to `ν` is the divergence to its countably additive part, which is in the
   -- effective null
   rw [partitionDivergence_eq_klIntegral_countablyAdditivePart Q hν_univ]
-  exact klInf_le_klIntegral (mem_effectiveSet_of_le_of_mem_closure_convexHull hν
-    fun s hs ↦ countablyAdditivePart_apply_le m hs)
+  exact klInf_le_klIntegral (countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull hν)
 
 /-- **The smallest divergence to the closed convex hull is attained**: for a probability measure
 `Q` and a nonempty null `S` of measures of mass at most one, some member `ν` of the closure of the
