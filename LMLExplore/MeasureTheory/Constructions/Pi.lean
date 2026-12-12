@@ -23,7 +23,7 @@ import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
-factors, mixtures, bounds by lines, binds, blocks and fixed prefixes
+factors, mixtures, bounds by lines, binds and blocks
 
 The mass of a point under a product of finite measures is the product of the real masses of its
 coordinates, as an extended nonnegative real. The product of finite measures is monotone in its
@@ -70,10 +70,6 @@ charges only finite measures, `ν.bind fun μ ↦ Measure.pi fun _ ↦ μ` is th
 powers of the members of `ν` (`Measure.bind` along a map that is not almost everywhere
 measurable is `0`). In particular `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere measurable for
 a measure on the measures that charges only finite ones.
-
-Under a measure on `ℕ → β` that agrees almost surely with a path `ω` on the first `k` coordinates,
-a set that only depends on these coordinates is almost surely full or empty according to whether
-it contains `ω`.
 
 A function of the images of the coordinates under measurable maps to finite types is measurable.
 
