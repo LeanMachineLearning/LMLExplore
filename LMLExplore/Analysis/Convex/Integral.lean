@@ -11,7 +11,6 @@ public import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.Convex.Face
 import LMLExplore.Analysis.Convex.Intrinsic
 import LMLExplore.MeasureTheory.Measure.Weighted
-import TauCeti.Analysis.Convex.Extreme
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
@@ -242,21 +241,21 @@ theorem Convex.ae_mem_of_integral_mem_of_isExtreme [IsProbabilityMeasure μ] (hs
   by_contra h
   have htc : μ tᶜ ≠ 0 := by rwa [ae_iff] at h
   set G := {y ∈ s | y - ∫ x, f x ∂μ ∈ hs.faceDirection hms}
-  have hmc : ⨍ x in tᶜ, f x ∂μ ∈ convexHull ℝ (s \ G) := by
-    refine (convex_convexHull ℝ _).set_average_mem_of_finiteDimensional htc (measure_ne_top μ _) ?_
+  have hmc : ⨍ x in tᶜ, f x ∂μ ∈ s \ G := by
+    refine (hG.convex_sdiff hs).set_average_mem_of_finiteDimensional htc (measure_ne_top μ _) ?_
       hfi.integrableOn
     rw [ae_restrict_iff'₀ ht.compl]
-    filter_upwards [hfs] with x hx hxt using subset_convexHull ℝ _ ⟨hx, fun h ↦ hxt h.2⟩
+    filter_upwards [hfs] with x hx hxt using ⟨hx, fun h ↦ hxt h.2⟩
   have hmcG : ⨍ x in tᶜ, f x ∂μ ∈ G := by
     by_cases ht0 : μ t = 0
     · rwa [Measure.restrict_eq_self_of_ae_mem (measure_eq_zero_iff_ae_notMem.1 ht0),
         average_eq_integral]
     · refine hG.right_mem_of_mem_openSegment (x := ⨍ x in t, f x ∂μ)
         (hs.set_average_mem_of_finiteDimensional ht0 (measure_ne_top μ _) (ae_restrict_of_ae hfs)
-          hfi.integrableOn) (hs.convexHull_subset_iff.2 Set.sdiff_subset hmc) hmG ?_
+          hfi.integrableOn) hmc.1 hmG ?_
       rw [← average_eq_integral μ f]
       exact average_mem_openSegment_compl_self ht ht0 htc hfi
-  simpa using hG.convexHull_inter_subset (hs.convexHull_subset_iff.2 Set.sdiff_subset) ⟨hmc, hmcG⟩
+  exact hmc.2 hmcG
 
 /-- **The means of a vector statistic fill the convex hull of its range** [Cle26b, Lemma 7]: for a
 strongly measurable function `f` with values in a finite-dimensional space, a point lies in the

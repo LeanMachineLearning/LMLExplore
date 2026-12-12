@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Convex.Intrinsic
 public import Mathlib.Analysis.Normed.Module.Dual
 import LMLExplore.Analysis.Convex.Face
+import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import Mathlib.Analysis.Convex.Topology
 import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.Analysis.Normed.Affine.AddTorsorBases
@@ -176,11 +177,10 @@ theorem exists_forall_snd_le_add_map_sub {G : Set (E × ℝ)} (hG : Convex ℝ G
     (hA.notMem_intrinsicInterior_iff
       ⟨_, sub_mem_sub hqG (mk_mem_prod hy₀Y (mem_Ioi.2 (lt_add_one c)))⟩).1 h0
   obtain ⟨⟨v₁, t₁⟩, hp₁, ⟨y₁, r₁⟩, ⟨hy₁, -⟩, rfl⟩ := Set.mem_sub.1 ha
-  set ψ : StrongDual ℝ E := f.comp (ContinuousLinearMap.inl ℝ E ℝ) with hψ_def
-  set b := f.comp (ContinuousLinearMap.inr ℝ E ℝ) 1 with hb_def
+  set ψ : StrongDual ℝ E := f.comp (ContinuousLinearMap.inl ℝ E ℝ)
+  set b := f (0, 1)
   have hfψ : ∀ v r, f (v, r) = ψ v + r * b := fun v r ↦ by
-    rw [hψ_def, hb_def, ← f.comp_inl_add_comp_inr (v, r), ← smul_eq_mul, ← map_smul, smul_eq_mul,
-      mul_one]
+    rw [← f.comp_inl_add_smul_apply_zero_one, smul_eq_mul]
   have hle : ∀ p ∈ G, ∀ y ∈ Y, ∀ r, c < r → ψ (p.1 - y) + (p.2 - r) * b ≤ 0 :=
     fun p hp y hy r hr ↦ by simpa [hfψ] using hf _ (sub_mem_sub hp (mk_mem_prod hy (mem_Ioi.2 hr)))
   -- Step 2: `b > 0`, since for `b = 0` the functional would vanish on `G - Y × (c, ∞)`.
