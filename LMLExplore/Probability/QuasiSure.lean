@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Measure.Filter
 public import Mathlib.Order.Filter.CountableInter
 
 /-!
-# The quasi-sure filter of a set of measures
+# The quasi-sure filter and the effective domain of a set of measures
 
 A property holds `S`-quasi-surely when it holds `P`-almost surely for every member `P` of the null
 `S : Set (Measure Ω)`. This file defines the filter `ProbabilityTheory.quasiSure S`, the supremum
@@ -22,9 +22,15 @@ The congruence and monotonicity lemmas of e-variables, p-variables, conditional 
 nonnegative supermartingales and e-processes are stated with this filter, in the files of those
 notions.
 
+The *effective domain* `ProbabilityTheory.effectiveDomain S` is the set of the points charged by
+some member of `S` [Cle26b, §3]. A quasi-sure property holds at each of its points, and it is the
+largest set with this property. When it carries every member of `S`, a property holds quasi-surely
+exactly when it holds on the effective domain.
+
 ## Main definitions
 
 * `ProbabilityTheory.quasiSure S`: the quasi-sure filter of a null.
+* `ProbabilityTheory.effectiveDomain S`: the points charged by some member of a null.
 
 ## Main statements
 
@@ -36,14 +42,23 @@ notions.
   is the almost everywhere filter for a simple null.
 * `ProbabilityTheory.countableInterFilter_quasiSure`: the quasi-sure filter is closed under
   countable intersections.
+* `ProbabilityTheory.principal_le_quasiSure_iff`: every quasi-sure property holds on a set `Y`
+  exactly when `Y` is contained in the effective domain.
+* `ProbabilityTheory.quasiSure_eq_principal_effectiveDomain_iff`: the quasi-sure filter is the
+  principal filter of the effective domain exactly when the effective domain carries every member.
 
 ## References
 
+* [Cle26b] E. Clerico, *Sequential testing of conditionally constrained hypotheses*,
+  arXiv:2606.06769v2.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Definitions 1.2 and 7.3.
 
 The definition and `eventually_quasiSure_iff` follow the prototypes of `notes/book/Suggested.lean`
-(commit `88fb487`) in the paper project `RemyDegenne/evalues_research` (Apache 2.0).
+(commit `88fb487`) in the paper project `RemyDegenne/evalues_research` (Apache 2.0). The effective
+domain is adapted from `chargedSet` in
+`Clerico2025Optimality/ForLMLExplore/EValues/MeanNull/Basic.lean` of the paper project
+`RemyDegenne/Clerico2025Optimality` (commit `e6b127a68c86`, Apache 2.0).
 -/
 
 public section
@@ -113,5 +128,61 @@ holds quasi-surely together as soon as each does (`Filter.eventually_countable_f
 instance countableInterFilter_quasiSure : CountableInterFilter (quasiSure S) :=
   ⟨fun _ hs hmem ↦ mem_quasiSure_iff.2 fun P hP ↦
     (countable_sInter_mem hs).2 fun t ht ↦ mem_quasiSure_iff.1 (hmem t ht) P hP⟩
+
+/-! ### The effective domain -/
+
+/-- The effective domain of a null `S`: the points charged by some member of `S`. For the null of a
+mean in a convex set, this is the effective domain of [Cle26b, §3]. -/
+def effectiveDomain (S : Set (Measure Ω)) : Set Ω :=
+  {ω | ∃ P ∈ S, P {ω} ≠ 0}
+
+@[simp]
+theorem mem_effectiveDomain_iff {ω : Ω} : ω ∈ effectiveDomain S ↔ ∃ P ∈ S, P {ω} ≠ 0 :=
+  Iff.rfl
+
+/-- A larger null has a larger effective domain. -/
+@[gcongr]
+theorem effectiveDomain_mono (hST : S ⊆ T) : effectiveDomain S ⊆ effectiveDomain T :=
+  fun _ ⟨P, hP, h⟩ ↦ ⟨P, hST hP, h⟩
+
+@[simp]
+theorem effectiveDomain_empty : effectiveDomain (∅ : Set (Measure Ω)) = ∅ := by
+  ext
+  simp
+
+theorem effectiveDomain_union :
+    effectiveDomain (S ∪ T) = effectiveDomain S ∪ effectiveDomain T := by
+  ext
+  simp only [mem_effectiveDomain_iff, mem_union]
+  grind
+
+/-- Every quasi-sure property holds on a set `Y` exactly when `Y` is contained in the effective
+domain: the effective domain is the largest set on which quasi-sure properties hold everywhere. -/
+theorem principal_le_quasiSure_iff {Y : Set Ω} : 𝓟 Y ≤ quasiSure S ↔ Y ⊆ effectiveDomain S := by
+  refine ⟨fun h ω hω ↦ ?_, fun h s hs ω hω ↦ ?_⟩
+  · by_contra hωS
+    simp only [mem_effectiveDomain_iff, not_exists, not_and, not_not] at hωS
+    have : {ω}ᶜ ∈ quasiSure S := mem_quasiSure_iff.2 fun P hP ↦ by
+      simpa [mem_ae_iff] using hωS P hP
+    exact mem_principal.1 (h this) hω (mem_singleton ω)
+  · obtain ⟨P, hP, hPω⟩ := h hω
+    by_contra hωs
+    exact hPω (measure_mono_null (singleton_subset_iff.2 hωs)
+      (mem_ae_iff.1 (mem_quasiSure_iff.1 hs P hP)))
+
+/-- If a property holds quasi-surely exactly when it holds on `Y`, then `Y` is the effective
+domain. -/
+theorem effectiveDomain_eq_of_quasiSure_eq_principal {Y : Set Ω} (h : quasiSure S = 𝓟 Y) :
+    effectiveDomain S = Y :=
+  subset_antisymm (principal_mono.1 (h ▸ principal_le_quasiSure_iff.2 subset_rfl))
+    (principal_le_quasiSure_iff.1 h.ge)
+
+/-- A property holds quasi-surely exactly when it holds on the effective domain, if and only if
+the effective domain carries every member of the null. -/
+theorem quasiSure_eq_principal_effectiveDomain_iff :
+    quasiSure S = 𝓟 (effectiveDomain S) ↔ ∀ P ∈ S, ∀ᵐ ω ∂P, ω ∈ effectiveDomain S := by
+  rw [← eventually_quasiSure_iff (p := fun ω ↦ ω ∈ effectiveDomain S)]
+  exact ⟨fun h ↦ h ▸ mem_principal_self _, fun h ↦
+    le_antisymm (le_principal_iff.2 h) (principal_le_quasiSure_iff.2 subset_rfl)⟩
 
 end ProbabilityTheory
