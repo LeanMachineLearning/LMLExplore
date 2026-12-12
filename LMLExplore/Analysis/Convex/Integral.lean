@@ -270,8 +270,7 @@ theorem MeasureTheory.mem_convexHull_range_iff (hf : StronglyMeasurable f) {y : 
     choose x hx using hz
     refine ⟨∑ i, ENNReal.ofReal (w i) • Measure.dirac (x i),
       LMLExplore.isProbabilityMeasure_sum_smul_dirac hw₀ hw₁ x,
-      integrable_finsetSum_measure.2 fun i _ ↦
-        (integrable_dirac' hf (by simp)).smul_measure ENNReal.ofReal_ne_top, ?_⟩
+      LMLExplore.integrable_sum_smul_dirac hf w x, ?_⟩
     simp [LMLExplore.integral_sum_smul_dirac hw₀ hf, hx]
   · rintro ⟨μ, _, hfi, rfl⟩
     exact (convex_convexHull ℝ _).integral_mem_of_finiteDimensional

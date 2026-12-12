@@ -142,9 +142,7 @@ theorem sum_smul_dirac_mem_constraintNull_iff (hΦ : ∀ f ∈ Φ, Measurable f)
       ENNReal.ofReal (∑ k, w k) := by
     simp [ENNReal.ofReal_sum_of_nonneg fun k _ ↦ hw k]
   have hint : ∀ f ∈ Φ, Integrable f (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) :=
-    fun f hf ↦ integrable_finsetSum_measure.2 fun k _ ↦
-      (integrable_dirac' (hΦ f hf).stronglyMeasurable (by simp)).smul_measure
-        ENNReal.ofReal_ne_top
+    fun f hf ↦ integrable_sum_smul_dirac (hΦ f hf).stronglyMeasurable w x
   rw [mem_constraintNull_iff, isProbabilityMeasure_iff, huniv, ENNReal.ofReal_eq_one]
   refine and_congr Iff.rfl (forall₂_congr fun f hf ↦ ?_)
   rw [integral_sum_smul_dirac hw (hΦ f hf).stronglyMeasurable]
