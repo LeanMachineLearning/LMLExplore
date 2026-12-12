@@ -12,7 +12,6 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import TauCeti.Probability.Process.Filtration.Comp
 public import Mathlib.Probability.Process.HittingTime
-public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
