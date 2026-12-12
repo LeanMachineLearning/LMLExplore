@@ -29,6 +29,8 @@ public import TauCeti.Topology.Instances.ENNReal
 * `MeasureTheory.lintegral_mul_eq_iSup_lintegral_mul_min_natCast`: for an almost everywhere
   measurable weight `g`, the integral of `g * f` is the supremum of the integrals of
   `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
+* `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
+  supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -122,6 +124,13 @@ lemma lintegral_mul_eq_iSup_lintegral_mul_min_natCast {g : α → ℝ≥0∞}
     _ ≤ _ := iSup_mono fun n ↦ lintegral_mono fun x ↦ by
       rw [mul_min]
       exact min_le_min_right _ (hle x)
+
+/-- The lower integral of `f` is the supremum of the lower integrals of its truncations at
+natural numbers. No measurability assumption on `f` is needed. -/
+lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
+    ∫⁻ x, f x ∂μ = ⨆ n : ℕ, ∫⁻ x, min (f x) n ∂μ := by
+  simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
+    (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
 
 section Mixture
 

@@ -154,10 +154,7 @@ theorem eintegral_le_of_forall_min_le {Ω : Type*} [MeasurableSpace Ω] {μ : Me
     have := h k
     simp only [eintegral, hpos, hneg] at this
     exact this
-  have hsup : ∫⁻ x, (f x).toENNReal ∂μ = ⨆ k : ℕ, ∫⁻ x, min (f x).toENNReal k ∂μ := by
-    simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
-      (μ := μ) (g := fun _ ↦ 1) aemeasurable_const (fun x ↦ (f x).toENNReal)
-  rw [eintegral, hsup]
+  rw [eintegral, lintegral_eq_iSup_lintegral_min_natCast (fun x ↦ (f x).toENNReal)]
   set b := ∫⁻ x, (-f x).toENNReal ∂μ
   by_cases hb : b = ∞
   · rw [hb, EReal.coe_ennreal_top, EReal.sub_top]

@@ -98,12 +98,9 @@ theorem ConcaveOn.lintegral_ofReal_le_ofReal_map_integral {α E : Type*} {mα : 
     refine ENNReal.ofReal_le_ofReal (le_trans ?_ (min_le_left _ (n : ℝ)))
     exact (hg.inf (concaveOn_const (n : ℝ) hg.1)).le_map_integral
       (hgc.inf continuousOn_const) hsc hfs hfi hint
-  calc
-    ∫⁻ x, ENNReal.ofReal (g (f x)) ∂μ = ⨆ n : ℕ, ∫⁻ x, ENNReal.ofReal (min (g (f x)) n) ∂μ := by
-      simpa only [one_mul, ENNReal.ofReal_min, ENNReal.ofReal_natCast] using
-        lintegral_mul_eq_iSup_lintegral_mul_min_natCast (μ := μ) (g := fun _ ↦ 1)
-          aemeasurable_const (fun x ↦ ENNReal.ofReal (g (f x)))
-    _ ≤ _ := iSup_le htrunc
+  rw [lintegral_eq_iSup_lintegral_min_natCast]
+  refine iSup_le fun n ↦ ?_
+  simpa only [ENNReal.ofReal_min, ENNReal.ofReal_natCast] using htrunc n
 
 /-- **Strict Jensen's inequality for two functions**, in the form of lower integrals: for `φ`
 measurable and strictly convex on `s ⊆ ℝ≥0∞`, functions `f` and `g` with values in `s` almost

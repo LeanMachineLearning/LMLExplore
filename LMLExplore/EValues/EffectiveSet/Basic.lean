@@ -300,10 +300,7 @@ theorem exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet (hQ : Q ∉ effecti
     simpa [mem_effectiveSet_iff] using hQ
   -- Some truncation already has expectation above one. Raising its level to at least two
   -- preserves this strict inequality.
-  have hsup := lintegral_mul_eq_iSup_lintegral_mul_min_natCast (μ := Q) (g := fun _ ↦ 1)
-    aemeasurable_const X
-  simp only [one_mul] at hsup
-  rw [hsup, lt_iSup_iff] at hXQ
+  rw [lintegral_eq_iSup_lintegral_min_natCast, lt_iSup_iff] at hXQ
   obtain ⟨N, hN⟩ := hXQ
   refine ⟨_, max N 2, le_max_right _ _, hX.min_const (max N 2 : ℕ),
     fun _ ↦ min_le_right _ _, hN.trans_le (lintegral_mono fun ω ↦ ?_)⟩
