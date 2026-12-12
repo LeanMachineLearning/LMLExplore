@@ -12,6 +12,7 @@ public import Mathlib.Analysis.Convex.Extrema
 public import Mathlib.Analysis.Convex.Function
 public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 public import Mathlib.Topology.Algebra.Ring.Real
+import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import Mathlib.Analysis.Convex.Continuous
 import Mathlib.Analysis.LocallyConvex.Separation
 
@@ -107,9 +108,7 @@ theorem ConvexOn.exists_hasSubgradientWithinAt_of_continuousOn (hf : ConvexOn �
   set ℓ : E →L[ℝ] ℝ := φ.comp (ContinuousLinearMap.inl ℝ E ℝ)
   set c : ℝ := φ (0, 1)
   have hφ_apply (y : E) (t : ℝ) : φ (y, t) = ℓ y + t * c := by
-    have : ((y, t) : E × ℝ) = (y, 0) + t • ((0, 1) : E × ℝ) := by ext <;> simp
-    rw [this, map_add, map_smul, smul_eq_mul, ContinuousLinearMap.comp_apply,
-      ContinuousLinearMap.inl_apply]
+    rw [← φ.comp_inl_add_smul_apply_zero_one, smul_eq_mul]
   -- The vertical coefficient is negative, since `(x, f x + 1)` lies in `A`.
   have hc : 0 < -c := by
     have := hφ (x, f x + 1) ⟨hx, by linarith⟩

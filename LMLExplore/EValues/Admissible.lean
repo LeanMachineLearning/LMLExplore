@@ -449,11 +449,9 @@ theorem IsEVar.exists_isAdmissibleEVar_le_of_absolutelyContinuousSet (R : Measur
     obtain ⟨s, hs_mono, hs_eq⟩ := exists_seq_monotone_ae_eq_essSupFamily
       (fun F : c ↦ (F : D).property.1.measurable.aemeasurable) hdir
     set G : Ω → ℝ≥0∞ := fun ω ↦ ⨆ n, (s n : D).val ω
-    have hG : IsEVar G S := by
-      refine ⟨.iSup fun n ↦ (s n : D).property.1.measurable, fun P hP ↦ ?_⟩
-      rw [lintegral_iSup' (fun n ↦ (s n : D).property.1.measurable.aemeasurable)
-        ((hSR P hP).ae_le hs_mono)]
-      exact iSup_le fun n ↦ (s n : D).property.1.lintegral_le_one hP
+    have hG : IsEVar G S := (isEVar_iSup_iff (fun n ↦ (s n : D).property.1.measurable) fun n ↦
+      eventuallyLE_quasiSure_iff.2 fun P hP ↦ (hSR P hP).ae_le <|
+        hs_mono.mono fun _ hω ↦ hω n.le_succ).2 fun n ↦ (s n : D).property.1
     refine ⟨⟨G, hG,
       (s 0 : D).property.2.trans (.of_forall fun ω ↦ le_iSup (fun n ↦ (s n : D).val ω) 0)⟩,
       fun F hF ↦ eventuallyLE_quasiSure_iff.2 fun P hP ↦ (hSR P hP).ae_le ?_⟩

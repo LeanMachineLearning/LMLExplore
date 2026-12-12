@@ -30,6 +30,10 @@ of stationary policies are defined.
   are the weighted sums `∑ a, p s a • f a`.
 * `LMLExplore.ReinforcementLearning.measureReal_directPolicy_singleton`: the probability of the
   action `a` at the state `s` is `p s a`.
+* `LMLExplore.ReinforcementLearning.directPolicy_measureReal_singleton`: conversely, every
+  stationary policy is the direct policy of its action probabilities.
+* `LMLExplore.ReinforcementLearning.measureReal_singleton_mem_pi_simplex`: the action
+  probabilities of a Markov kernel lie in the product of simplices.
 
 ## References
 
@@ -81,5 +85,21 @@ action `a` at `s` is `p s a`. -/
 lemma measureReal_directPolicy_singleton {p : 𝓢 → 𝓐 → ℝ} {s : 𝓢} (hp : ∀ a, 0 ≤ p s a)
     (a : 𝓐) : (directPolicy p s).real {a} = p s a := by
   rw [directPolicy_apply, measureReal_weightedMeasure_singleton hp]
+
+/-- Every stationary policy on finitely many actions is directly parametrized: a finite kernel
+`π` is the direct policy of its action probabilities `p s a = π (a | s)`. -/
+@[simp]
+lemma directPolicy_measureReal_singleton (π : Kernel 𝓢 𝓐) [IsFiniteKernel π] :
+    directPolicy (fun s a ↦ (π s).real {a}) = π := by
+  ext s : 1
+  refine Measure.ext_of_singleton fun a ↦ ?_
+  rw [directPolicy_apply, weightedMeasure_singleton, ofReal_measureReal]
+
+omit [Countable 𝓢] [MeasurableSingletonClass 𝓢] in
+/-- The action probabilities `p_π s a = π (a | s)` of a Markov kernel `π` on finitely many actions
+lie in the product of simplices: they are a valid parameter of the direct parametrization. -/
+lemma measureReal_singleton_mem_pi_simplex (π : Kernel 𝓢 𝓐) [IsMarkovKernel π] :
+    (fun s a ↦ (π s).real {a}) ∈ Set.univ.pi fun _ : 𝓢 ↦ simplex 𝓐 := fun s _ ↦
+  mem_simplex_measureReal_singleton (π s)
 
 end LMLExplore.ReinforcementLearning

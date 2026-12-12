@@ -263,28 +263,20 @@ observations has probability under `Q ^ ι` at most the supremum of its probabil
 products `P ^ ι`, `P ∈ S`. -/
 theorem measure_pi_le_iSup_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) {B : Set (ι → 𝓧)} (hB : MeasurableSet B) :
-    Measure.pi (fun _ : ι ↦ Q) B ≤ ⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B := by
-  have hφ : IsTest (B.indicator 1) ((fun P ↦ Measure.pi fun _ : ι ↦ P) '' S)
-      (⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B) := by
-    refine ⟨measurable_one.indicator hB, fun x ↦ indicator_le_self' (fun _ _ ↦ zero_le_one) x,
-      ?_⟩
-    rintro _ ⟨P, hP, rfl⟩
-    rw [lintegral_indicator_one hB]
-    exact le_iSup₂ (f := fun P (_ : P ∈ S) ↦ Measure.pi (fun _ : ι ↦ P) B) P hP
-  simpa [lintegral_indicator_one hB] using lintegral_pi_le_of_forall_exists_etvDist_lt hS hQ hφ
+    Measure.pi (fun _ : ι ↦ Q) B ≤ ⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B :=
+  (measure_le_iSup_of_mem_effectiveSet (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS hQ)
+    hB).trans_eq iSup_image
 
 /-- **No growth against a limit in total variation.** If a probability measure `Q` is a limit in
 total variation of members of a null `S` of probability measures, the maximal expected logarithm
 under `Q ^ n` of an `n`-sample e-variable for the i.i.d. laws of `S` is `0`. -/
 theorem maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) (n : ℕ) :
-    maxLogGrowth Q S n = 0 := by
+    maxLogGrowth Q S n = 0 :=
   have := isProbabilityMeasure_of_forall_exists_etvDist_lt hS hQ
-  refine le_antisymm ?_ (maxLogGrowth_nonneg _ (fun P hP ↦ (hS P hP).measure_univ.le) _)
-  rw [maxLogGrowth_def]
-  exact (maxEPower_eq_zero_of_mem_effectiveSet
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS P hP).measure_univ.le) n)
-    (pi_mem_effectiveSet_sampleNull_of_forall_exists_etvDist_lt hS hQ n)).le
+  (maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q
+    (fun P hP ↦ (hS P hP).measure_univ.le) n).2
+    (pi_mem_effectiveSet_sampleNull_of_forall_exists_etvDist_lt hS hQ n)
 
 /-- **The bipolar rate against a limit in total variation is zero.** If a probability measure `Q`
 is a limit in total variation of members of a null `S` of probability measures, the optimal growth

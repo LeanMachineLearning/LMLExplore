@@ -9,16 +9,18 @@ public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.LinearAlgebra.Pi
 
 /-!
-# Linear maps on `R × (ι → R)` and on `ι → 𝕜`
+# Linear maps on `ι → R` and on `R × (ι → R)`
 
-A linear map on `R × (ι → R)`, for a finite type `ι`, is determined by its values on the
-coordinate vectors `(1, 0)` and `(0, Pi.single i 1)`. This is the analogue for the product with an
-extra coordinate of Mathlib's `LinearMap.pi_apply_eq_sum_univ`. A linear functional on `ι → 𝕜`,
-for an ordered field `𝕜`, that is bounded above on the nonpositive vectors is nonnegative at the
-coordinate vectors.
+A linear map on `ι → R`, for a finite type `ι`, is determined by its values on the coordinate
+vectors `Pi.single i 1`. This is Mathlib's `LinearMap.pi_apply_eq_sum_univ` with the coordinate
+vectors written as `Pi.single`. Similarly, a linear map on `R × (ι → R)` is determined by its values
+on the coordinate vectors `(1, 0)` and `(0, Pi.single i 1)`. A linear functional on `ι → 𝕜`, for an
+ordered field `𝕜`, that is bounded above on the nonpositive vectors is nonnegative at the coordinate
+vectors.
 
 ## Main statements
 
+* `LinearMap.apply_eq_sum_smul_apply_single`: the expansion of `f u` along the coordinate vectors.
 * `LinearMap.prod_pi_apply_eq_sum_univ`: the expansion of `f (t, u)` along the coordinate vectors.
 * `LinearMap.apply_single_nonneg_of_forall_nonpos_lt`: a linear functional on `ι → 𝕜` that is
   below `u` at every nonpositive vector is nonnegative at every coordinate vector.
@@ -29,6 +31,14 @@ public section
 namespace LinearMap
 
 variable {R M ι : Type*} [Semiring R] [AddCommMonoid M] [Module R M]
+
+/-- A linear map on `ι → R` is determined by its values on the coordinate vectors
+`Pi.single i 1`. -/
+theorem apply_eq_sum_smul_apply_single [Fintype ι] [DecidableEq ι] (f : (ι → R) →ₗ[R] M)
+    (u : ι → R) : f u = ∑ i, u i • f (Pi.single i 1) := by
+  rw [pi_apply_eq_sum_univ f u]
+  refine Finset.sum_congr rfl fun i _ ↦ congrArg (fun v ↦ u i • f v) (funext fun j ↦ ?_)
+  simp only [Pi.single_apply, eq_comm]
 
 /-- A linear map on `R × (ι → R)` is determined by its values on the coordinate vectors
 `(1, 0)` and `(0, Pi.single i 1)`. -/

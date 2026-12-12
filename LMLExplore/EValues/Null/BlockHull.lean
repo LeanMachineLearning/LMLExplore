@@ -57,9 +57,11 @@ The definition is adapted from `Ram2026/Defs.lean` (commit `b6ae991`) in the pap
 `RemyDegenne/Ramdas2026Complete`, where the hull is taken among the functionals on the bounded
 measurable functions; here it is taken among the set functions.
 
-The bounds on values are the cases of the laws `P ^ n` of the statements for the closure of the
-convex hull of any set of set functions (`MeasureTheory.apply_le_of_mem_closure_convexHull`,
-`MeasureTheory.le_apply_of_mem_closure_convexHull`). The other statements of
+The bounds on values and the additivity are the cases of the laws `P ^ n` of the statements for
+the closure of the convex hull of any set of set functions
+(`MeasureTheory.apply_le_of_mem_closure_convexHull`,
+`MeasureTheory.le_apply_of_mem_closure_convexHull`,
+`MeasureTheory.apply_union_of_mem_closure_convexHull`). The other statements of
 `MeasureTheory/Measure/TotalVariation/SetFunction.lean` on such closures, on finite sums of values
 and on real values on finitely many sets, apply to the block hull through `blockHull_def`.
 
@@ -142,12 +144,9 @@ theorem apply_empty_of_mem_blockHull (hμ : μ ∈ blockHull S n) : μ ∅ = 0 :
 /-- The members of the block hull are additive on the measurable sets:
 `μ (s ∪ t) = μ s + μ t` for disjoint `s` and `t`, with `t` measurable. -/
 theorem apply_union_of_mem_blockHull (hμ : μ ∈ blockHull S n) {s t : Set (Fin n → 𝓧)}
-    (ht : MeasurableSet t) (hst : Disjoint s t) : μ (s ∪ t) = μ s + μ t := by
-  refine blockHull_subset_of_isClosed (C := {f | f (s ∪ t) = f s + f t}) ?_
-    (isClosed_eq (by fun_prop) (by fun_prop)) (fun _ _ ↦ measure_union hst ht) hμ
-  -- the condition is the equalizer of two `ℝ≥0∞`-linear maps
-  let π := LinearMap.proj (R := ℝ≥0∞) (φ := fun _ : Set (Fin n → 𝓧) ↦ ℝ≥0∞)
-  exact (LinearMap.eqLocus (π (s ∪ t)) (π s + π t)).convex
+    (ht : MeasurableSet t) (hst : Disjoint s t) : μ (s ∪ t) = μ s + μ t :=
+  apply_union_of_mem_closure_convexHull (forall_mem_image.2 fun _ _ ↦ measure_union hst ht)
+    ((blockHull_def S n).subset hμ)
 
 /-- For a set of measures of mass at most one, the members of the block hull have values at most
 one. -/
