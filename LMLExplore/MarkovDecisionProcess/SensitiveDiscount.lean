@@ -47,6 +47,9 @@ enough to `1` is therefore optimal at all of them.
   optimal for `m ≤ n` [P, Proposition 10.1.1].
 * `Learning.MDP.IsBlackwellOptimal.isNDiscountOptimal`: a Blackwell optimal algorithm is
   `n`-discount optimal for every `n` [P, Theorem 10.1.5].
+* `Learning.MDP.isBlackwellOptimal_iff_eventually_runValue_eq_optValue`: with bounded rewards, an
+  algorithm is Blackwell optimal if and only if its value from every state is the optimal value
+  for all discount factors close to `1`.
 * `Learning.MDP.isBlackwellOptimal_markov_const_iff`: with bounded rewards, a stationary policy
   is Blackwell optimal if and only if its value is the optimal value for all discount factors
   close to `1`.
@@ -126,22 +129,32 @@ theorem IsBlackwellOptimal.isNDiscountOptimal (h : M.IsBlackwellOptimal alg) (n 
   have h₀ : 0 ≤ 1 - (γ : ℝ) := sub_nonneg.2 (NNReal.coe_le_one.2 (Set.mem_Iio.1 hγ₁).le)
   exact (neg_nonpos.2 hε.le).trans (mul_nonneg (zpow_nonneg h₀ _) (sub_nonneg.2 (hγ alg' s)))
 
+/-- With bounded rewards, an algorithm is Blackwell optimal if and only if, eventually as `γ ↑ 1`,
+its discounted value from every state `s` is the optimal value `v*_γ s`. -/
+theorem isBlackwellOptimal_iff_eventually_runValue_eq_optValue
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
+    M.IsBlackwellOptimal alg ↔
+      ∀ᶠ γ in 𝓝[<] (1 : ℝ≥0), ∀ s, M.runValue γ alg (Measure.dirac s) = M.optValue γ s := by
+  -- the law `alg.policyZero s` of the first action is a probability measure, so there are actions
+  have : Nonempty 𝓐 := nonempty_of_isProbabilityMeasure (alg.policyZero (Classical.arbitrary 𝓢))
+  rw [isBlackwellOptimal_iff]
+  refine eventually_congr ?_
+  filter_upwards [self_mem_nhdsWithin] with γ hγ
+  have hγ : γ < 1 := Set.mem_Iio.1 hγ
+  exact ⟨fun h s ↦ le_antisymm (runValue_le_optValue hγ hR alg s)
+      ((optValue_le_iff hγ hR).2 fun alg' ↦ h alg' s),
+    fun h alg' s ↦ (runValue_le_optValue hγ hR alg' s).trans_eq (h s).symm⟩
+
 /-- With bounded rewards, the stationary policy `π` is Blackwell optimal if and only if,
 eventually as `γ ↑ 1`, its value `v^π_γ` is the optimal value `v*_γ`. -/
 theorem isBlackwellOptimal_markov_const_iff (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     {π : Kernel 𝓢 𝓐} [IsMarkovKernel π] :
     M.IsBlackwellOptimal (Algorithm.markov fun _ ↦ π) ↔
       ∀ᶠ γ in 𝓝[<] (1 : ℝ≥0), M.value γ π = M.optValue γ := by
-  -- the action laws `π s` are probability measures, so there are actions
-  have : Nonempty 𝓐 := nonempty_of_isProbabilityMeasure (π (Classical.arbitrary 𝓢))
-  rw [isBlackwellOptimal_iff]
+  rw [isBlackwellOptimal_iff_eventually_runValue_eq_optValue hR]
   refine eventually_congr ?_
   filter_upwards [self_mem_nhdsWithin] with γ hγ
-  have hγ : γ < 1 := Set.mem_Iio.1 hγ
-  simp_rw [runValue_markov_const_dirac hγ hR]
-  exact ⟨fun h ↦ le_antisymm (value_le_optValue hγ hR)
-      fun s ↦ (optValue_le_iff hγ hR).2 fun alg ↦ h alg s,
-    fun h alg s ↦ (runValue_le_optValue hγ hR alg s).trans_eq (congrFun h s).symm⟩
+  simp_rw [runValue_markov_const_dirac (Set.mem_Iio.1 hγ) hR, funext_iff]
 
 /-- **Existence of a Blackwell optimal policy** [P, Theorem 10.1.4]: an MDP with finitely many
 states, with measurable singletons, a finite nonempty action set and bounded rewards has a
@@ -155,8 +168,10 @@ theorem exists_isBlackwellOptimal [Finite 𝓢] [MeasurableSingletonClass 𝓢] 
       (∀ᶠ γ' in 𝓝[<] (1 : ℝ≥0), M.value γ' (Kernel.deterministic d d.property) s <
         M.value γ' (Kernel.deterministic d' d'.property) s) →
       M.value γ (Kernel.deterministic d d.property) s <
-        M.value γ (Kernel.deterministic d' d'.property) s := by
-    simp only [eventually_all, imp_self, implies_true]
+        M.value γ (Kernel.deterministic d' d'.property) s :=
+    -- there are finitely many policies and states, and the premise does not depend on `γ`
+    eventually_all.2 fun _ ↦ eventually_all.2 fun _ ↦ eventually_all.2 fun _ ↦
+      eventually_imp_distrib_left.2 id
   -- Step 2: take such a `γ₁ < 1` and a policy `d` optimal for `γ₁`.
   have : (𝓝[<] (1 : ℝ≥0)).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, zero_lt_one⟩
   obtain ⟨γ₁, hγ₁E, hγ₁⟩ := (hE.and self_mem_nhdsWithin).exists
