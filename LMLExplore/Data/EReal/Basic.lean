@@ -10,7 +10,7 @@ public import Mathlib.Data.EReal.Inv
 public import Mathlib.Basic.ENNReal.BigOperators
 
 /-!
-# Comparing reals with extended nonnegative reals in `EReal`
+# Comparing reals with extended nonnegative reals in `EReal`, and order-connected images
 
 Real numbers and values in `ℝ≥0∞` are compared in `EReal`: the bounds of a large deviation
 principle compare real exponents `r` with values of a rate function in `ℝ≥0∞`, and a bound on the
@@ -28,6 +28,9 @@ such comparisons.
 * A bound `c < 1 / x` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in `EReal`. This
   turns a bound on the inverse of a rate into a bound on the rate.
 
+The image in `EReal` of an order-connected set of reals, such as a convex set of parameters, is
+order-connected.
+
 ## Main statements
 
 * `EReal.exists_forall_lt_and_lt_sum`: if `r < ∑ a ∈ s, f a`, there are reals `g a < f a` with
@@ -42,6 +45,8 @@ such comparisons.
   `0 < c < L`.
 * `EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv`: if `ENNReal.ofReal c < x⁻¹` for a real `c`
   and `x : ℝ≥0∞`, then `c x < 1` in `EReal`.
+* `EReal.ordConnected_image_coe`: the image in `EReal` of an order-connected set of reals is
+  order-connected.
 -/
 
 public section
@@ -176,5 +181,13 @@ theorem coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv {c : ℝ} {x : ℝ≥0∞}
     rwa [← ENNReal.lt_div_iff_mul_lt (.inr ENNReal.ofReal_ne_top) (.inr (by simp [hc])), one_div]
   rw [← max_eq_left hc.le, ← coe_ennreal_ofReal, ← coe_ennreal_mul, ← coe_ennreal_one]
   exact coe_ennreal_lt_coe_ennreal_iff.2 h1
+
+/-- The image in `EReal` of an order-connected set of reals is order-connected. -/
+theorem ordConnected_image_coe {s : Set ℝ} (hs : s.OrdConnected) :
+    ((↑) '' s : Set EReal).OrdConnected := by
+  refine ⟨?_⟩
+  rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩ u ⟨hau, hub⟩
+  lift u to ℝ using ⟨ne_top_of_le_ne_top (coe_ne_top b) hub, ne_bot_of_le_ne_bot (coe_ne_bot a) hau⟩
+  exact ⟨u, hs.out ha hb ⟨EReal.coe_le_coe_iff.1 hau, EReal.coe_le_coe_iff.1 hub⟩, rfl⟩
 
 end EReal
