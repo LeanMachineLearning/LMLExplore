@@ -26,6 +26,9 @@ with `id` the identity of `Ω` into `(Ω, m)`.
 * `ProbabilityTheory.HasCondLaw.setLIntegral_comp`: the identity on every `m`-measurable set.
 * `ProbabilityTheory.HasCondLaw.congr`: conditional laws are invariant under almost everywhere
   equality of the random variable.
+* `ProbabilityTheory.HasCondLaw.finsetSum_smul`: a family that agrees `Q i`-almost surely with a
+  conditional law under `Q i`, for every `i ∈ s`, is a conditional law under the mixture
+  `∑ i ∈ s, p i • Q i`.
 * `ProbabilityTheory.HasCondLaw.setLIntegral_measure_univ`: the total masses integrate to `P` on
   `m`-measurable sets, `∫⁻ ω in s, κ ω univ ∂P = P s`.
 * `ProbabilityTheory.HasCondLaw.measure_inter_preimage`: the identity on `m`-measurable
@@ -91,6 +94,20 @@ theorem HasCondLaw.congr (h : HasCondLaw X κ m P) {Y : Ω → 𝓧} (hXY : X =�
   lintegral_comp g hg := by
     rw [← h.lintegral_comp g hg]
     exact lintegral_congr_ae (hXY.mono fun ω hω ↦ by simp only [hω])
+
+/-- **Conditional laws under a finite mixture.** If `κ` agrees `Q i`-almost surely with a
+conditional law `η i` of `X` given `m` under `Q i`, for every `i ∈ s`, then it is a conditional law
+of `X` given `m` under the mixture `∑ i ∈ s, p i • Q i`. -/
+theorem HasCondLaw.finsetSum_smul {ι : Type*} {s : Finset ι} {Q : ι → Measure Ω}
+    {η : ι → Ω → Measure 𝓧} (h : ∀ i ∈ s, HasCondLaw X (η i) m (Q i))
+    (hκ : ∀ i ∈ s, κ =ᵐ[Q i] η i) (p : ι → ℝ≥0∞) :
+    HasCondLaw X κ m (∑ i ∈ s, p i • Q i) where
+  lintegral_comp g hg := by
+    simp only [lintegral_finsetSum_measure, lintegral_smul_measure]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    rw [(h i hi).lintegral_comp g hg]
+    congr 1
+    exact lintegral_congr_ae ((hκ i hi).mono fun ω hω ↦ by simp only [hω])
 
 /-- **Total mass of a conditional law.** If `κ` is a conditional law of `X` given `m` under `P`,
 then on every `m`-measurable set `s`, `∫⁻ ω in s, κ ω univ ∂P = P s`. No measurability of `X` is

@@ -10,6 +10,7 @@ public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Stopping
 public import Statlib.ForMathlib.Probability.Process.Filtration
+import LMLExplore.Logic.Function.DependsOn
 import LMLExplore.Probability.Independence.Basic
 import Mathlib.MeasureTheory.Function.FactorsThrough
 
@@ -64,6 +65,8 @@ time `n`.
   measurable for `piLT k` and the new term.
 * `MeasurableSet.dependsOn_of_piLT`: membership in a set measurable at time `i` of `piLT` only
   depends on the coordinates `j < i`.
+* `MeasureTheory.Filtration.indep_piLT_of_ae_forall_lt_eq`: under a probability measure that fixes
+  almost surely the coordinates `j < i`, every σ-algebra is independent of time `i` of `piLT`.
 * `Measurable.apply_eq_of_piLT_zero`, `Measurable.apply_update_eq_of_piLT`: a function measurable
   at time `0` of `piLT` is constant, and one measurable at time `n + 1`, with the term of index `n`
   replaced, only depends on the first `n` terms.
@@ -178,6 +181,21 @@ lemma _root_.MeasurableSet.dependsOn_of_piLT {s : Set (Π i, X i)} {i : ι}
     (hs : MeasurableSet[piLT i] s) {ω ω' : Π i, X i} (h : ∀ j < i, ω j = ω' j) :
     ω ∈ s ↔ ω' ∈ s :=
   Eq.to_iff (((@measurable_mem _ s (piLT i)).2 hs).dependsOn_of_piLT fun j hj ↦ h j hj)
+
+/-- Under a probability measure that agrees almost surely with `ω` on the coordinates `j < i`, the
+strict past at time `i` is trivial, hence independent of every σ-algebra. -/
+lemma indep_piLT_of_ae_forall_lt_eq {μ : Measure (Π i, X i)} [IsProbabilityMeasure μ] {i : ι}
+    {ω : Π i, X i} (h : ∀ᵐ ω' ∂μ, ∀ j < i, ω' j = ω j) :
+    ∀ m : MeasurableSpace (Π i, X i), Indep m (piLT i) μ := by
+  have key (s t : Set (Π i, X i)) (ht : MeasurableSet[piLT i] t) : μ (s ∩ t) = μ s * μ t := by
+    have hmem : ∀ᵐ ω' ∂μ, (ω' ∈ t ↔ ω ∈ t) := h.mono fun ω' hω' ↦ ht.dependsOn_of_piLT hω'
+    by_cases hω : ω ∈ t
+    · have ht' : t ∈ ae μ := hmem.mono fun _ h' ↦ h'.2 hω
+      rw [measure_inter_conull (mem_ae_iff.1 ht'),
+        measure_congr (Filter.eventuallyEqSet_univ.2 ht'), measure_univ, mul_one]
+    · have ht' : μ t = 0 := measure_eq_zero_iff_ae_notMem.2 (hmem.mono fun _ h' ↦ mt h'.1 hω)
+      rw [ht', mul_zero, measure_inter_null_of_null_right _ ht']
+  exact fun m ↦ (Indep_iff _ _ _).2 fun s t _ ht ↦ key s t ht
 
 end piLT
 
@@ -322,11 +340,7 @@ lemma _root_.Measurable.apply_update_eq_of_piLT {Z : Type*} [MeasurableSpace Z]
     [MeasurableSingletonClass Z] {f : (Π n, X n) → Z} {n : ℕ}
     (hf : Measurable[piLT (X := X) (n + 1)] f) {ω ω' : Π n, X n} (h : ∀ i < n, ω i = ω' i)
     (y : X n) : f (Function.update ω n y) = f (Function.update ω' n y) :=
-  hf.dependsOn_of_piLT fun i hi ↦ by
-    rcases eq_or_ne i n with rfl | hin
-    · simp
-    · simp only [Function.update_of_ne hin]
-      exact h i (by simp only [Set.mem_Iio] at hi; omega)
+  hf.dependsOn_of_piLT.apply_update_eq h y
 
 /-- For a process `M` adapted to `piLT`, the function `(ω, y) ↦ M (n + 1) (update ω n y)`, the
 value at time `n + 1` with the term of index `n` replaced by `y`, is jointly measurable for the

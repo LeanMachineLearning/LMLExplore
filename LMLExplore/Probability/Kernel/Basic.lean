@@ -18,6 +18,9 @@ public import Mathlib.Probability.Kernel.Basic
 * `ProbabilityTheory.Kernel.ofFunOfCountable_apply`: `Kernel.ofFunOfCountable f a = f a`.
 * `ProbabilityTheory.Kernel.isMarkovKernel_ofFunOfCountable`: the kernel `Kernel.ofFunOfCountable f`
   of a family of probability measures `f` is a Markov kernel.
+* `ProbabilityTheory.Kernel.exists_isSFiniteKernel_forall_apply_eq`: finitely many s-finite kernels
+  `η i`, `i ∈ s`, glued along the values of a measurable function `Z`, form an s-finite kernel equal
+  to `η (Z a) a` at every `a` with `Z a ∈ s`.
 -/
 
 public section
@@ -56,5 +59,25 @@ instance isMarkovKernel_ofFunOfCountable (f : α → Measure β) [∀ a, IsProba
   ⟨fun a ↦ by rw [ofFunOfCountable_apply]; infer_instance⟩
 
 end Countable
+
+/-- **Gluing finitely many kernels.** For a measurable function `Z` with values in a space with
+measurable singletons and s-finite kernels `η i`, `i` in a finite set `s`, some s-finite kernel is
+equal to `η (Z a) a` at every `a` with `Z a ∈ s`. -/
+theorem exists_isSFiniteKernel_forall_apply_eq {α β ι : Type*} {_ : MeasurableSpace α}
+    {_ : MeasurableSpace β} [MeasurableSpace ι] [MeasurableSingletonClass ι] {Z : α → ι}
+    (hZ : Measurable Z) {s : Finset ι} {η : ι → Kernel α β}
+    (hη : ∀ i ∈ s, IsSFiniteKernel (η i)) :
+    ∃ κ : Kernel α β, IsSFiniteKernel κ ∧ ∀ a, Z a ∈ s → κ a = η (Z a) a := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨0, inferInstance, by simp⟩
+  | insert i s _ ih =>
+    rw [Finset.forall_mem_insert] at hη
+    obtain ⟨κ, hκ, h⟩ := ih hη.2
+    have := hη.1
+    refine ⟨piecewise (hZ (measurableSet_singleton i)) (η i) κ, inferInstance, fun a ha ↦ ?_⟩
+    by_cases hi : Z a = i
+    · simp [piecewise_apply, hi]
+    · simpa [piecewise_apply, hi] using h a (Finset.mem_of_mem_insert_of_ne ha hi)
 
 end ProbabilityTheory.Kernel
