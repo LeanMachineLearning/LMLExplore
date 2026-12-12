@@ -6,8 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Convex.Hull
-public import Mathlib.MeasureTheory.MeasurableSpace.Defs
+public import Mathlib.MeasureTheory.Measure.AddContent
+public import Mathlib.MeasureTheory.Measure.MeasureSpaceDef
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
+import Mathlib.MeasureTheory.Measure.Basic
+import TauCeti.MeasureTheory.SetAlgebra
 
 /-!
 # The total-variation distance between sets of set functions
@@ -23,9 +26,10 @@ set: their members are finitely additive but in general not countably additive, 
 distance is defined on set functions rather than on measures. For a set `F` of set functions, the
 closure of the convex hull of `F` is compact, as a closed subset of a product of copies of
 `[0, ∞]`. A closed convex condition on a finite sum of values that holds for the members of `F`
-holds for the members of this closure; and on finitely many sets where the members of `F` are
-bounded, the real values of the members of this closure fill the closed convex hull of the real
-values of the members of `F`.
+holds for the members of this closure, and so does additivity on two sets; and on finitely many
+sets where the members of `F` are bounded, the real values of the members of this closure fill the
+closed convex hull of the real values of the members of `F`. For a set of measures, the members of
+this closure are finitely additive measures, that is, additive contents on the measurable sets.
 
 ## Main definitions
 
@@ -48,6 +52,10 @@ values of the members of `F`.
   `MeasureTheory.apply_le_of_mem_closure_convexHull`,
   `MeasureTheory.le_apply_of_mem_closure_convexHull`: bounds on values and on finite sums of
   values pass from the set functions of `F` to the closure of their convex hull.
+* `MeasureTheory.apply_union_of_mem_closure_convexHull`: additivity on two sets passes from the set
+  functions of `F` to the closure of their convex hull.
+* `MeasureTheory.exists_addContent_coe_eq_of_mem_closure_convexHull`: the members of the closure of
+  the convex hull of a set of measures are additive contents on the measurable sets.
 * `MeasureTheory.closure_convexHull_subset_image_closure_convexHull`: for set functions bounded on
   finitely many sets, the closed convex hull of their real values on these sets consists of real
   values of members of the closure of their convex hull.
@@ -153,6 +161,29 @@ theorem le_apply_of_mem_closure_convexHull (s : Set α) (h : ∀ f ∈ F, c ≤ 
     (hμ : μ ∈ closure (convexHull ℝ≥0∞ F)) : c ≤ μ s := by
   simpa using le_sum_apply_of_mem_closure_convexHull (Finset.univ : Finset Unit) (fun _ ↦ s)
     (by simpa using h) hμ
+
+/-- **Additivity passes to the closed convex hull**: if the set functions `f ∈ F` have
+`f (s ∪ t) = f s + f t`, then so do the members of the closure of the convex hull of `F`. -/
+theorem apply_union_of_mem_closure_convexHull {s t : Set α} (h : ∀ f ∈ F, f (s ∪ t) = f s + f t)
+    (hμ : μ ∈ closure (convexHull ℝ≥0∞ F)) : μ (s ∪ t) = μ s + μ t := by
+  -- the condition is the equalizer of two `ℝ≥0∞`-linear maps
+  let π := LinearMap.proj (R := ℝ≥0∞) (φ := fun _ : Set α ↦ ℝ≥0∞)
+  have hC : Convex ℝ≥0∞ {f : Set α → ℝ≥0∞ | f (s ∪ t) = f s + f t} :=
+    (LinearMap.eqLocus (π (s ∪ t)) (π s + π t)).convex
+  exact closure_minimal (hC.convexHull_subset_iff.2 h)
+    (isClosed_eq (continuous_apply _) ((continuous_apply _).add (continuous_apply _))) hμ
+
+/-- **The members of the closed convex hull of a set of measures are finitely additive measures**:
+every member of the closure of the convex hull of a set `S` of measures, among the set functions,
+is an additive content on the measurable sets. -/
+theorem exists_addContent_coe_eq_of_mem_closure_convexHull {mα : MeasurableSpace α}
+    {S : Set (Measure α)} (hμ : μ ∈ closure (convexHull ℝ≥0∞ ((⇑) '' S))) :
+    ∃ m : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s}, ⇑m = μ :=
+  ⟨isSetRing_measurableSet.addContent_of_union μ
+    (nonpos_iff_eq_zero.1 (apply_le_of_mem_closure_convexHull ∅
+      (forall_mem_image.2 fun P _ ↦ P.empty.le) hμ))
+    (fun _ ht hst ↦ apply_union_of_mem_closure_convexHull
+      (forall_mem_image.2 fun _ _ ↦ measure_union hst ht) hμ), rfl⟩
 
 /-- **Real values on finitely many sets.** For a set `F` of set functions bounded by a finite `c` on
 sets `A i`, the closed convex hull of the real values `i ↦ (f (A i)).toReal`, `f ∈ F`, consists of
