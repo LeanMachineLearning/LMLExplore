@@ -81,8 +81,11 @@ evidence of all the arms and the thresholds `3 ∑ a, log (1 + log N_a) + K 𝒞
 is `δ`-correct for every task [KK21, Proposition 15], and the pairwise GLRT with the thresholds
 `3 ∑ c ∈ {i, b}, log (1 + log N_c) + 2 𝒞^exp(log ((K - 1) / δ) / 2)` is `δ`-correct for best arm
 identification, by a union bound over the `K - 1` pairs of the best arm with another arm. Since
-`𝒞^exp(x) = x + O(log (1 + x))` (`LMLExplore.calibrationExp_le_add_three_mul_log_add`), these
-thresholds are `log (1 / δ) + O(log log n)` and `log (K / δ) + O(log log n)`. The pairwise
+`𝒞^exp(x) ≤ x + 3 log (1 + x) + 11` for `x ≥ 0`
+(`LMLExplore.calibrationExp_le_add_three_mul_log_add`), these thresholds are
+`log (1 / δ) + O(log log (1 / δ)) + O(log log n)` and
+`log ((K - 1) / δ) + O(log log ((K - 1) / δ)) + O(log log n)` as `δ → 0` and `n → ∞`, for a fixed
+number `K` of arms. The pairwise
 GLRTs of best arm and top-`m` identification reduce, for any thresholds of the pairs, to the
 deviations of the evidence of the pairs that contain the true answer
 (`measureReal_histOutputMeasure_coverGlrt_baiTask_le_measureReal`,
@@ -160,6 +163,10 @@ The deviational thresholds are adapted from the formalization in the Garivier201
   of the pairs, the error probability of the pairwise GLRT is at most the probability that the
   evidence of a pair containing the true answer exceeds its threshold, and the pairwise GLRT is
   `δ`-PAC when its error probabilities are at most `δ` and it stops almost surely.
+* `measure_exists_mem_exists_lt_expFamilyEvidence_le`,
+  `measureReal_exists_mem_exists_lt_expFamilyEvidence_le`: for any thresholds `β {a, b}` of the
+  pairs, if the evidence of each pair `(a, b)` of a set `Q` exceeds `β {a, b}` at some round with
+  probability at most `c`, then that of some pair of `Q` does with probability at most `#Q c`.
 * `measure_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_le`,
   `measureReal_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_le`: the evidence of
   some pair `(a, b)` of a set `Q` exceeds the threshold
@@ -742,7 +749,7 @@ theorem isDeltaPAC_glrt_expFamilyEvidence_iteratedLogThreshold (hδ : 0 < δ)
   (isDeltaCorrectOnStop_iff.2 fun θ hθ ↦
     (measureReal_histOutputMeasure_glrt_expFamilyEvidence_iteratedLogThreshold_le rec hrec hstop hθ
       (hμ θ hθ) (hν θ hθ) (hc θ hθ)).trans
-      (by simpa using natCast_mul_exp_neg_log_div_le 1 hδ)).isDeltaPAC hc h_stops
+      (by simpa using mul_exp_neg_log_div_le_of_nonneg zero_le_one hδ)).isDeltaPAC hc h_stops
 
 end IdentTask
 
@@ -755,6 +762,40 @@ section Pairwise
 open Finset
 
 variable {Θ : Type*} {ν : Θ → Kernel α ℝ} [∀ θ, IsMarkovKernel (ν θ)] {mean : Θ → α → ℝ}
+
+omit [IsProbabilityMeasure P] in
+/-- **Union bound over pairs of arms for the deviation of the evidence**, for any thresholds
+`β {a, b}` of the pairs: if for each pair `(a, b)` of a finite set `Q` the probability that the
+evidence of the arms `a, b` against `μ` exceeds `β {a, b}` at some round is at most `c`, then the
+probability that this happens for some pair of `Q` is at most `#Q c`. -/
+theorem measure_exists_mem_exists_lt_expFamilyEvidence_le
+    (β : Finset α → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞) (Q : Finset (α × α)) {c : ℝ≥0∞}
+    (hβ : ∀ p ∈ Q, P {ω | ∃ n, β {p.1, p.2} n (history O A R n ω) <
+      expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ c) :
+    P {ω | ∃ p ∈ Q, ∃ n, β {p.1, p.2} n (history O A R n ω) <
+        expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ #Q * c := by
+  refine (measure_mono (t := ⋃ p ∈ Q, {ω | ∃ n, β {p.1, p.2} n (history O A R n ω) <
+      expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ})
+    fun ω hω ↦ by obtain ⟨p, hp, hω⟩ := hω; exact Set.mem_biUnion hp hω).trans
+    ((measure_biUnion_finset_le Q _).trans ?_)
+  rw [← nsmul_eq_mul]
+  exact sum_le_card_nsmul _ _ _ hβ
+
+omit [IsProbabilityMeasure P] in
+/-- **Union bound over pairs of arms for the deviation of the evidence**, in real measure, for any
+thresholds `β {a, b}` of the pairs: if for each pair `(a, b)` of a finite set `Q` the probability
+that the evidence of the arms `a, b` against `μ` exceeds `β {a, b}` at some round is at most
+`c ≥ 0`, then the probability that this happens for some pair of `Q` is at most `#Q c`. -/
+theorem measureReal_exists_mem_exists_lt_expFamilyEvidence_le
+    (β : Finset α → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞) (Q : Finset (α × α)) {c : ℝ} (hc : 0 ≤ c)
+    (hβ : ∀ p ∈ Q, P {ω | ∃ n, β {p.1, p.2} n (history O A R n ω) <
+      expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ ENNReal.ofReal c) :
+    P.real {ω | ∃ p ∈ Q, ∃ n, β {p.1, p.2} n (history O A R n ω) <
+        expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ #Q * c := by
+  rw [measureReal_def]
+  refine ENNReal.toReal_le_of_le_ofReal (by positivity)
+    ((measure_exists_mem_exists_lt_expFamilyEvidence_le β Q hβ).trans_eq ?_)
+  rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
 
 /-- **Deviation of the evidence of pairs of arms**, along a run of any sampling rule. If the
 rewards of each arm `a` of the bandit `ν₀` are dominated on `Set.univ`, in moment generating
@@ -771,12 +812,8 @@ theorem measure_exists_mem_exists_unionBoundThreshold_lt_expFamilyEvidence_le [C
     P {ω | ∃ p ∈ Q, ∃ n, unionBoundThreshold 2 x n <
         expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤
       #Q * ENNReal.ofReal ((x / 2) ^ 2 * exp (2 - x)) := by
-  refine (measure_mono (t := ⋃ p ∈ Q, {ω | ∃ n, unionBoundThreshold 2 x n <
-      expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ})
-    fun ω hω ↦ by obtain ⟨p, hp, hω⟩ := hω; exact Set.mem_biUnion hp hω).trans
-    ((measure_biUnion_finset_le Q _).trans ?_)
-  rw [← nsmul_eq_mul, ← sum_const]
-  refine sum_le_sum fun p hp ↦ ?_
+  refine measure_exists_mem_exists_lt_expFamilyEvidence_le (fun _ n _ ↦ unionBoundThreshold 2 x n)
+    Q fun p hp ↦ ?_
   have hcard : #{p.1, p.2} = 2 := card_pair (hQ p hp)
   have h := measure_exists_unionBoundThreshold_lt_expFamilyEvidence_le {p.1, p.2}
     (fun a _ ↦ hμ a) (fun a _ ↦ hν a) hseq (x := x) (by rw [hcard]; exact_mod_cast hx)
@@ -795,11 +832,11 @@ theorem measureReal_exists_mem_exists_unionBoundThreshold_lt_expFamilyEvidence_l
         expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤
       #Q * ((x / 2) ^ 2 * exp (2 - x)) := by
   have hx0 : 0 ≤ x := zero_le_two.trans hx
-  rw [measureReal_def]
-  refine ENNReal.toReal_le_of_le_ofReal (by positivity)
-    ((measure_exists_mem_exists_unionBoundThreshold_lt_expFamilyEvidence_le Q hQ hμ hν hseq
-      hx).trans_eq ?_)
-  rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+  refine measureReal_exists_mem_exists_lt_expFamilyEvidence_le
+    (fun _ n _ ↦ unionBoundThreshold 2 x n) Q (by positivity) fun p hp ↦ ?_
+  -- The bound for the pair `p` is the case `Q = {p}` of the measure form.
+  simpa using measure_exists_mem_exists_unionBoundThreshold_lt_expFamilyEvidence_le {p}
+    (by simpa using hQ p hp) hμ hν hseq hx
 
 /-- **Deviation of the evidence of pairs of arms with iterated-logarithm corrections** (a
 consequence of [KK21, Theorem 7]), along a run of any sampling rule. If the rewards of each arm `a`
@@ -816,15 +853,10 @@ theorem measure_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_le [
     (hseq : IsAlgEnvSeq O A R alg (Environment.bandit ν₀) P) (x : ℝ) :
     P {ω | ∃ p ∈ Q, ∃ n, iteratedLogThreshold {p.1, p.2} x n (history O A R n ω) <
         expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤
-      #Q * ENNReal.ofReal (exp (-x)) := by
-  refine (measure_mono (t := ⋃ p ∈ Q, {ω | ∃ n, iteratedLogThreshold {p.1, p.2} x n
-      (history O A R n ω) < expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ})
-    fun ω hω ↦ by obtain ⟨p, hp, hω⟩ := hω; exact Set.mem_biUnion hp hω).trans
-    ((measure_biUnion_finset_le Q _).trans ?_)
-  rw [← nsmul_eq_mul]
-  exact sum_le_card_nsmul _ _ _ fun p _ ↦
-    measure_exists_iteratedLogThreshold_lt_expFamilyEvidence_le {p.1, p.2} (fun a _ ↦ hμ a)
-      (fun a _ ↦ hν a) hseq x
+      #Q * ENNReal.ofReal (exp (-x)) :=
+  measure_exists_mem_exists_lt_expFamilyEvidence_le (fun s ↦ iteratedLogThreshold s x) Q
+    fun p _ ↦ measure_exists_iteratedLogThreshold_lt_expFamilyEvidence_le {p.1, p.2}
+      (fun a _ ↦ hμ a) (fun a _ ↦ hν a) hseq x
 
 /-- **Deviation of the evidence of pairs of arms with iterated-logarithm corrections**, in real
 measure: the probability that for some pair `(a, b) ∈ Q` the evidence of the arms `a, b` against
@@ -837,12 +869,10 @@ theorem measureReal_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_
       ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
     (hseq : IsAlgEnvSeq O A R alg (Environment.bandit ν₀) P) (x : ℝ) :
     P.real {ω | ∃ p ∈ Q, ∃ n, iteratedLogThreshold {p.1, p.2} x n (history O A R n ω) <
-        expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ #Q * exp (-x) := by
-  rw [measureReal_def]
-  refine ENNReal.toReal_le_of_le_ofReal (by positivity)
-    ((measure_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_le Q hμ hν hseq
-      x).trans_eq ?_)
-  rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast]
+        expFamilyEvidence ρ T {p.1, p.2} n (history O A R n ω) μ} ≤ #Q * exp (-x) :=
+  measureReal_exists_mem_exists_lt_expFamilyEvidence_le (fun s ↦ iteratedLogThreshold s x) Q
+    (exp_pos _).le fun p _ ↦ measure_exists_iteratedLogThreshold_lt_expFamilyEvidence_le
+      {p.1, p.2} (fun a _ ↦ hμ a) (fun a _ ↦ hν a) hseq x
 
 variable [Fintype α]
 
@@ -1063,7 +1093,8 @@ theorem isDeltaPAC_coverGlrt_baiTask_iteratedLogThreshold {S : Set Θ} (hδ : 0 
   isDeltaPAC_coverGlrt_baiTask_of_le
     (fun s ↦ iteratedLogThreshold s (log ((Fintype.card α - 1 : ℕ) / δ))) rec hrec hstop
     (fun θ hθ _ ha ↦ (measureReal_histOutputMeasure_coverGlrt_baiTask_iteratedLogThreshold_le rec
-      hrec hstop ha (hμ θ hθ) (hν θ hθ)).trans (natCast_mul_exp_neg_log_div_le _ hδ)) h_stops
+      hrec hstop ha (hμ θ hθ) (hν θ hθ)).trans
+        (mul_exp_neg_log_div_le_of_nonneg (Nat.cast_nonneg _) hδ)) h_stops
 
 omit [MeasurableSingletonClass α] in
 /-- **Error probability of the pairwise GLRT for top-`m` identification, for any thresholds of the
@@ -1187,7 +1218,7 @@ theorem measureReal_histOutputMeasure_coverGlrt_topMTask_le {m : ℕ}
         (fun _ _ n _ ↦ unionBoundThreshold 2 x n) rec hrec hstop).stopSet ∧
         p.2 ∉ (topMTask ν mean m).correct θ} ≤
       ((Fintype.card α - m) * m : ℕ) * ((x / 2) ^ 2 * exp (2 - x)) := by
-  have ht' : #t = m := by simp_all
+  have ht' : #t = m := (by simpa using ht : #t = m ∧ _).1
   refine (measureReal_histOutputMeasure_coverGlrt_topMTask_le_measureReal
     (fun _ n _ ↦ unionBoundThreshold 2 x n) rec hrec hrec_card hstop ht).trans
     ((measureReal_exists_mem_exists_unionBoundThreshold_lt_expFamilyEvidence_le
@@ -1268,7 +1299,7 @@ theorem measureReal_histOutputMeasure_coverGlrt_topMTask_iteratedLogThreshold_le
         (fun _ p n h ↦ iteratedLogThreshold {p.val.1, p.val.2} x n h) rec hrec hstop).stopSet ∧
         p.2 ∉ (topMTask ν mean m).correct θ} ≤
       ((Fintype.card α - m) * m : ℕ) * exp (-x) := by
-  have ht' : #t = m := by simp_all
+  have ht' : #t = m := (by simpa using ht : #t = m ∧ _).1
   refine (measureReal_histOutputMeasure_coverGlrt_topMTask_le_measureReal
     (fun s ↦ iteratedLogThreshold s x) rec hrec hrec_card hstop ht).trans
     ((measureReal_exists_mem_exists_iteratedLogThreshold_lt_expFamilyEvidence_le
@@ -1310,7 +1341,8 @@ theorem isDeltaPAC_coverGlrt_topMTask_iteratedLogThreshold {m : ℕ} {S : Set Θ
   isDeltaPAC_coverGlrt_topMTask_of_le
     (fun s ↦ iteratedLogThreshold s (log (((Fintype.card α - m) * m : ℕ) / δ))) rec hrec hstop
     (fun θ hθ _ ht ↦ (measureReal_histOutputMeasure_coverGlrt_topMTask_iteratedLogThreshold_le rec
-      hrec hrec_card hstop ht (hμ θ hθ) (hν θ hθ)).trans (natCast_mul_exp_neg_log_div_le _ hδ))
+      hrec hrec_card hstop ht (hμ θ hθ) (hν θ hθ)).trans
+        (mul_exp_neg_log_div_le_of_nonneg (Nat.cast_nonneg _) hδ))
     h_stops
 
 end Pairwise

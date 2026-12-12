@@ -136,9 +136,6 @@ time.
   `β_{x_{(n + 1) ^ (-p)}}(n)` of the confidence levels `(n + 1) ^ (-p)` are `o(√n)`.
 * `IdentTask.stopsAS_glrt_unionBoundThreshold`: a GLRT with the thresholds `β_{x_δ}` and a finite
   expected stopping time at arbitrarily small `δ` stops almost surely at every `δ ∈ (0, 1]`.
-* `natCast_mul_exp_neg_log_div_le`: `k exp (-log (k / δ)) ≤ δ`, the level `log (k / δ)` of a
-  union bound over `k` events for tail bounds `exp (-x)`, such as those of the thresholds
-  `iteratedLogThreshold`.
 
 ## References
 
@@ -875,14 +872,5 @@ lemma measurable_iteratedLogThreshold {mα : MeasurableSpace α} [MeasurableSing
   exact ENNReal.measurable_ofReal.comp
     ((measurable_from_nat (f := fun k : ℕ ↦ 3 * log (1 + log k))).comp
       (measurable_pullCount' n a))
-
-/-- **The level `log (k / δ)` has confidence `δ` for a union bound over `k` events**: for `δ > 0`,
-`k exp (-log (k / δ)) ≤ δ`, including for `k = 0`. -/
-lemma natCast_mul_exp_neg_log_div_le (k : ℕ) {δ : ℝ} (hδ : 0 < δ) :
-    k * exp (-log (k / δ)) ≤ δ := by
-  rcases eq_or_ne k 0 with rfl | hk
-  · simpa using hδ.le
-  simpa using Real.mul_exp_neg_log_div_le (Nat.cast_pos.2 (Nat.pos_of_ne_zero hk)) one_pos hδ
-    (mul_one _).le
 
 end LMLExplore.Identification
