@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Convex.Intrinsic
 public import Mathlib.Analysis.Normed.Module.Dual
+public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 import LMLExplore.Analysis.Convex.Face
 import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import Mathlib.Analysis.Convex.Topology
@@ -23,7 +24,8 @@ closed or has interior points. A point `x` of `s` is an intrinsic interior point
 segment from a point of `s` to `x` can be prolonged beyond `x` inside `s`. A point which is not in
 the intrinsic interior of a nonempty `s`, such as a point outside `s`, is *properly* separated from
 `s`: some linear functional is at most its value at `x` on all of `s`, and is strictly smaller at
-some point of `s`.
+some point of `s`. The intrinsic interior of every set in the space, convex or
+not, is a Borel set.
 
 Proper separation gives the affine domination behind the complete class of e-variables for the mean
 of a vector statistic [Cle26b, proof of Lemma 4]. Let `G` be a convex set of pairs `(v, r)` whose
@@ -33,6 +35,8 @@ part of `s` lying in the affine span of the projection.
 
 ## Main statements
 
+* `MeasureTheory.measurableSet_intrinsicInterior`: the intrinsic interior of a set whose affine
+  span is finite-dimensional is measurable.
 * `Convex.mem_intrinsicInterior_iff`: a point `x` of a convex set `s` is in its intrinsic interior
   exactly when `x` lies in an open segment from any point of `s` to some point of `s`
   [Roc70, Theorem 6.4].
@@ -62,6 +66,15 @@ public section
 
 open Set
 open scoped Pointwise
+
+/-- The intrinsic interior of a set whose affine span is finite-dimensional, over a complete
+field, is measurable. -/
+theorem MeasureTheory.measurableSet_intrinsicInterior {𝕜 V P : Type*} [NontriviallyNormedField 𝕜]
+    [CompleteSpace 𝕜] [NormedAddCommGroup V] [NormedSpace 𝕜 V] [MetricSpace P]
+    [NormedAddTorsor V P] [MeasurableSpace P] [BorelSpace P] (s : Set P)
+    [FiniteDimensional 𝕜 (affineSpan 𝕜 s).direction] : MeasurableSet (intrinsicInterior 𝕜 s) :=
+  (MeasurableEmbedding.subtypeVal (AffineSubspace.isClosed_of_finiteDimensional
+    (affineSpan 𝕜 s)).measurableSet).measurableSet_image.2 isOpen_interior.measurableSet
 
 /-- An affine function `g` whose maximum on a set `s` is attained at an intrinsic interior point `x`
 of `s` is constant on the affine span of `s`. -/
