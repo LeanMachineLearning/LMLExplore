@@ -7,7 +7,8 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
-public import TauCeti.MeasureTheory.Constructions.Polish.Analytic
+import LMLExplore.MeasureTheory.Constructions.Polish.Analytic
+import TauCeti.MeasureTheory.Constructions.Polish.Analytic
 
 /-!
 # Semianalytic functions and the analytic sandwich
@@ -28,10 +29,6 @@ real function on a Hausdorff space that is both upper and lower semianalytic is 
 functional form of Souslin's theorem. In [Cle26c] the sandwich is a step of the Borel selection of
 dominating hyperplanes for functions that are only upper semianalytic.
 
-Two facts on analytic sets come first: the image of an analytic set under a Borel map into a
-second-countable space is analytic, and so is its preimage under a Borel map from a Polish space
-into a space with `MeasurableEq`.
-
 ## Main definitions
 
 * `MeasureTheory.UpperSemianalytic f`: every `{x | c < f x}` is analytic.
@@ -39,9 +36,6 @@ into a space with `MeasurableEq`.
 
 ## Main statements
 
-* `MeasureTheory.AnalyticSet.image_of_measurable`,
-  `MeasureTheory.AnalyticSet.preimage_of_measurable`: Borel images and preimages of analytic sets
-  are analytic.
 * `Measurable.upperSemianalytic`, `Measurable.lowerSemianalytic`: Borel functions on a Polish space
   are semianalytic.
 * `MeasureTheory.UpperSemianalytic.iSup`, `MeasureTheory.UpperSemianalytic.biSup_right`: countable
@@ -86,31 +80,6 @@ namespace MeasureTheory
 
 variable {α β γ ι : Type*} [TopologicalSpace α] [TopologicalSpace γ]
 
-/-! ### Borel images and preimages of analytic sets -/
-
-/-- The image of an analytic set under a Borel map into a second-countable space is analytic. -/
-lemma AnalyticSet.image_of_measurable [MeasurableSpace α] [BorelSpace α]
-    [MeasurableSpace γ] [OpensMeasurableSpace γ] [SecondCountableTopology γ] {s : Set α}
-    (hs : AnalyticSet s) {g : α → γ} (hg : Measurable g) : AnalyticSet (g '' s) := by
-  obtain ⟨δ, _, _, h, hh, rfl⟩ := analyticSet_iff_exists_polishSpace_range.1 hs
-  borelize δ
-  rw [← range_comp, ← image_univ]
-  exact MeasurableSet.univ.analyticSet_image (hg.comp hh.measurable)
-
-/-- The preimage of an analytic set under a Borel map from a Polish space is analytic, when the
-equality of points of the codomain is a measurable relation (for instance in a second-countable
-Hausdorff space). -/
-lemma AnalyticSet.preimage_of_measurable [PolishSpace γ] [MeasurableSpace γ] [BorelSpace γ]
-    [MeasurableSpace α] [BorelSpace α] [MeasurableEq α] {s : Set α} (hs : AnalyticSet s)
-    {g : γ → α} (hg : Measurable g) : AnalyticSet (g ⁻¹' s) := by
-  obtain ⟨δ, _, _, h, hh, rfl⟩ := analyticSet_iff_exists_polishSpace_range.1 hs
-  borelize δ
-  have hE : MeasurableSet {p : γ × δ | g p.1 = h p.2} :=
-    measurableSet_eq_fun (hg.comp measurable_fst) (hh.measurable.comp measurable_snd)
-  convert hE.analyticSet_image measurable_fst using 1
-  ext z
-  simp [eq_comm]
-
 /-! ### Definitions -/
 
 section Def
@@ -149,12 +118,12 @@ lemma LowerSemianalytic.analyticSet {f : α → β} (hf : LowerSemianalytic f) (
   lowerSemianalytic_iff.1 hf c
 
 /-- Upper semianalytic functions are the lower semianalytic functions into the order dual. -/
-lemma lowerSemianalytic_toDual_comp_iff {f : α → β} :
+@[simp] lemma lowerSemianalytic_toDual_comp_iff {f : α → β} :
     LowerSemianalytic (OrderDual.toDual ∘ f) ↔ UpperSemianalytic f := by
   simp [upperSemianalytic_iff, lowerSemianalytic_iff, OrderDual.forall]
 
 /-- Lower semianalytic functions are the upper semianalytic functions into the order dual. -/
-lemma upperSemianalytic_toDual_comp_iff {f : α → β} :
+@[simp] lemma upperSemianalytic_toDual_comp_iff {f : α → β} :
     UpperSemianalytic (OrderDual.toDual ∘ f) ↔ LowerSemianalytic f := by
   simp [upperSemianalytic_iff, lowerSemianalytic_iff, OrderDual.forall]
 
@@ -359,6 +328,18 @@ lemma LowerSemianalytic.neg [AddGroup β] [LT β] [AddLeftStrictMono β]
   intro c
   simpa only [Pi.neg_apply, lt_neg] using hf.analyticSet (-c)
 
+/-- The negation of an upper semianalytic extended real function is lower semianalytic. -/
+lemma UpperSemianalytic.neg_ereal {f : α → EReal} (hf : UpperSemianalytic f) :
+    LowerSemianalytic (-f) := by
+  intro c
+  simpa only [Pi.neg_apply, EReal.neg_lt_comm] using hf.analyticSet (-c)
+
+/-- The negation of a lower semianalytic extended real function is upper semianalytic. -/
+lemma LowerSemianalytic.neg_ereal {f : α → EReal} (hf : LowerSemianalytic f) :
+    UpperSemianalytic (-f) := by
+  intro c
+  simpa only [Pi.neg_apply, EReal.lt_neg_comm] using hf.analyticSet (-c)
+
 /-- A sum of upper semianalytic real functions on a Hausdorff space is upper semianalytic. -/
 lemma UpperSemianalytic.add [T2Space α] {f g : α → ℝ} (hf : UpperSemianalytic f)
     (hg : UpperSemianalytic g) : UpperSemianalytic (f + g) := by
@@ -432,18 +413,11 @@ lemma upperSemianalytic_iff_forall_coe {f : α → EReal} :
 are analytic. -/
 lemma lowerSemianalytic_iff_forall_coe {f : α → EReal} :
     LowerSemianalytic f ↔ ∀ c : ℝ, AnalyticSet {x | f x < (c : EReal)} := by
-  refine ⟨fun h c ↦ h.analyticSet c, fun h ↦ lowerSemianalytic_iff.2 fun c ↦ ?_⟩
-  have hneg : UpperSemianalytic fun x ↦ -f x := by
-    refine upperSemianalytic_iff_forall_coe.2 fun d ↦ ?_
-    have : {x | (d : EReal) < -f x} = {x | f x < ((-d : ℝ) : EReal)} := by
-      ext x
-      rw [EReal.coe_neg]
-      exact EReal.lt_neg_comm
-    rw [this]
-    exact h (-d)
-  convert hneg.analyticSet (-c) using 2
-  ext x
-  exact EReal.neg_lt_neg_iff.symm
+  refine ⟨fun h c ↦ h.analyticSet c, fun h ↦ ?_⟩
+  have hneg : UpperSemianalytic (-f) := by
+    refine upperSemianalytic_iff_forall_coe.2 fun c ↦ ?_
+    simpa only [Pi.neg_apply, EReal.lt_neg_comm, EReal.coe_neg] using h (-c)
+  simpa only [neg_neg] using hneg.neg_ereal
 
 /-- A real function is upper semianalytic exactly when it is so as an extended real function. -/
 @[simp] lemma upperSemianalytic_coe_real_ereal_iff {f : α → ℝ} :
