@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Order.Filter.Extr
 public import Statlib.EValues.EVariable
+import LMLExplore.Analysis.Convex.EReal
 import Statlib.EValues.NumeraireExistence
 
 /-!
@@ -51,13 +52,9 @@ theorem exists_isMaxOn_lintegral_min (S : Set (Measure Ω))
     ∃ X : Ω → ℝ≥0∞, IsEVar X S ∧ (∀ x, X x ≤ c) ∧
       IsMaxOn (fun Y ↦ ∫⁻ x, min (Y x) c ∂Q) {Y | IsEVar Y S} X := by
   let U (z : ℝ≥0∞) : EReal := (min z c : ℝ≥0∞)
-  have hConcave : ConcaveOn ℝ≥0 Set.univ U := by
-    have hMin : ConcaveOn ℝ≥0 Set.univ (fun z : ℝ≥0∞ ↦ min z c) :=
-      (concaveOn_id convex_univ).inf (concaveOn_const c convex_univ)
-    refine ⟨hMin.1, fun x hx y hy a b ha hb hab ↦ ?_⟩
-    simpa only [U, EReal.smul_nnreal_eq_mul, ← EReal.coe_nnreal_eq_coe_real,
-      ← EReal.coe_ennreal_mul, ← EReal.coe_ennreal_add, EReal.coe_ennreal_le_coe_ennreal_iff,
-      ENNReal.smul_def, smul_eq_mul] using hMin.2 hx hy ha hb hab
+  have hMin : ConcaveOn ℝ≥0 Set.univ (fun z : ℝ≥0∞ ↦ min z c) :=
+    (concaveOn_id convex_univ).inf (concaveOn_const c convex_univ)
+  have hConcave : ConcaveOn ℝ≥0 Set.univ U := hMin.coe_ereal_ennreal
   have hCont : Continuous U :=
     continuous_coe_ennreal_ereal.comp (continuous_id.min continuous_const)
   have hUle (z : ℝ≥0∞) : U z ≤ (c.toReal : EReal) := by

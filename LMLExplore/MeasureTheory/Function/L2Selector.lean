@@ -10,11 +10,25 @@ public import Mathlib.MeasureTheory.Function.LpOrder
 import LMLExplore.Analysis.Convex.CommonSupportingPoint
 
 /-!
-# A common measurable selector in a bounded interval
+# A common measurable selector in an order interval
 
 If each direction in a convex set admits an endpoint selector with nonpositive pairing,
 one measurable selector satisfies every direction. This is the convex selection step in the
 composite Neyman–Pearson lemma of Koning, arXiv:2409.05654v10.
+
+## Main statements
+
+* `MeasureTheory.exists_mem_Icc_inner_nonpos`: for `lower ≤ upper` in `L²` and a convex `D`, if
+  every `d ∈ D` pairs nonpositively with some element of the order interval `[lower, upper]`, then
+  one element of the interval pairs nonpositively with every `d ∈ D`.
+* `MeasureTheory.exists_measurable_mem_Icc_integral_mul_nonpos`: the same for measurable
+  selectors between two measurable square-integrable functions `l ≤ u`, when the endpoint
+  selector of each direction pairs nonpositively with it.
+
+## Implementation notes
+
+This module is part of the port of item R8 of the `nickwkoning/lean_utility_optimal` paper
+project.
 -/
 
 public section
@@ -22,20 +36,24 @@ public section
 open Filter MeasureTheory Set
 open scoped ENNReal
 
-/-- An order interval of nonnegative L² functions is compact for the selection argument. -/
+/-- Let `lower ≤ upper` in `L²` and let `D` be a convex subset of `L²`. If every `d ∈ D` has some
+`c` in the order interval `[lower, upper]` with `⟪c, d⟫ ≤ 0`, then a single `c ∈ [lower, upper]`
+has `⟪c, d⟫ ≤ 0` for all `d ∈ D`. -/
 theorem MeasureTheory.exists_mem_Icc_inner_nonpos {Ω : Type*} [MeasurableSpace Ω]
     {μ : Measure Ω} {lower upper : Lp ℝ 2 μ} {D : Set (Lp ℝ 2 μ)}
-    (hLower : 0 ≤ lower) (hLU : lower ≤ upper) (hD : Convex ℝ D)
+    (hLU : lower ≤ upper) (hD : Convex ℝ D)
     (hInd : ∀ d ∈ D, ∃ c ∈ Icc lower upper, inner ℝ c d ≤ 0) :
     ∃ c ∈ Icc lower upper, ∀ d ∈ D, inner ℝ c d ≤ 0 := by
-  have hUpper : 0 ≤ upper := hLower.trans hLU
   refine InnerProductSpace.exists_mem_inner_nonpos ⟨lower, le_rfl, hLU⟩ isClosed_Icc ?_ ?_ hD hInd
-  · apply (Metric.isBounded_iff_subset_closedBall (0 : Lp ℝ 2 μ)).mpr
-    refine ⟨‖upper‖, fun c hc => ?_⟩
-    simp only [Metric.mem_closedBall, dist_zero_right]
-    have hcZero := hLower.trans hc.1
-    exact norm_le_norm_of_abs_le_abs
-      (by simpa only [abs_of_nonneg hcZero, abs_of_nonneg hUpper] using hc.2)
+  · -- An element `c` of the interval has `|c| ≤ |upper| ⊔ |lower|`.
+    refine (Metric.isBounded_iff_subset_closedBall (0 : Lp ℝ 2 μ)).mpr
+      ⟨‖upper‖ + ‖lower‖, fun c hc ↦ ?_⟩
+    have habs : |c| ≤ |(|upper| ⊔ |lower|)| := by
+      rw [abs_of_nonneg (le_sup_of_le_left (abs_nonneg upper)), abs_le']
+      exact ⟨hc.2.trans ((le_abs_self upper).trans le_sup_left),
+        (neg_le_neg hc.1).trans ((neg_le_abs lower).trans le_sup_right)⟩
+    rw [mem_closedBall_zero_iff, ← norm_abs_eq_norm upper, ← norm_abs_eq_norm lower]
+    exact (norm_le_norm_of_abs_le_abs habs).trans (norm_sup_le_add _ _)
   · intro x hx y hy a b ha hb hab
     have hl := (Lp.coeFn_le lower x).mpr hx.1
     have hl' := (Lp.coeFn_le lower y).mpr hy.1
@@ -60,65 +78,74 @@ theorem MeasureTheory.exists_mem_Icc_inner_nonpos {Ω : Type*} [MeasurableSpace 
         _ = (a + b) * upper ω := (add_mul ..).symm
         _ = upper ω := by rw [hab, one_mul]
 
-/-- The direction-dependent endpoint choices on a measurable interval can be replaced by
-one measurable choice for all directions in a convex subset of `L²`. -/
-theorem MeasureTheory.exists_measurable_mem_Icc_integral_mul_nonpos {Ω : Type*} [MeasurableSpace Ω]
-    {μ : Measure Ω} [IsFiniteMeasure μ]
-    {l : Ω → ℝ} (hl : Measurable l) (hlBounds : ∀ x, l x ∈ Icc (0 : ℝ) 1)
-    {D : Set (Lp ℝ 2 μ)} (hD : Convex ℝ D)
-    (hInd : ∀ d ∈ D, (∫ x, (if 0 ≤ d x then l x else 1) * d x ∂μ) ≤ 0) :
-    ∃ r : Ω → ℝ, Measurable r ∧ (∀ x, r x ∈ Icc (l x) 1) ∧
-      ∀ d ∈ D, (∫ x, r x * d x ∂μ) ≤ 0 := by
-  have hLp {f : Ω → ℝ} (hfm : Measurable f) (hfb : ∀ x, f x ∈ Icc (0 : ℝ) 1) :
-      MemLp f 2 μ := memLp_of_bounded (Filter.Eventually.of_forall hfb) hfm.aestronglyMeasurable _
-  let lpₗ := hLp hl hlBounds
-  let lp₁ := hLp (f := fun _ => 1) measurable_const (fun _ => ⟨zero_le_one, le_rfl⟩)
-  let low := lpₗ.toLp l
-  let high := lp₁.toLp (fun _ => 1)
-  have hlEq := lpₗ.coeFn_toLp
-  have h₁Eq := lp₁.coeFn_toLp
-  have hLower : 0 ≤ low := by
-    apply (Lp.coeFn_nonneg _).mp
-    filter_upwards [hlEq] with x hx
-    rw [Pi.zero_apply, hx]
-    exact (hlBounds x).1
-  have hLU : low ≤ high := by
-    apply (Lp.coeFn_le _ _).mp
-    filter_upwards [hlEq, h₁Eq] with x hx hx₁
-    rw [hx, hx₁]
-    exact (hlBounds x).2
-  obtain ⟨c, hc, hCommon⟩ := MeasureTheory.exists_mem_Icc_inner_nonpos hLower hLU hD (fun d hd => by
-    let pick (x : Ω) : ℝ := if 0 ≤ d x then l x else 1
-    have hPickM : Measurable pick := hl.ite
-      (measurableSet_le measurable_const (Lp.stronglyMeasurable d).measurable) measurable_const
-    have hPickBound (x : Ω) : pick x ∈ Icc (l x) 1 := by
-      dsimp [pick]
+/-- The endpoint selector of `d`, equal to `l` where `d ≥ 0` and to `u` elsewhere, lies in the
+`L²` order interval between `l` and `u`, and its pairing with `d` is the integral of its product
+with `d`. -/
+private lemma exists_mem_Icc_inner_eq_integral_ite {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {l u : Ω → ℝ} (hl : Measurable l) (hu : Measurable u)
+    (hl₂ : MemLp l 2 μ) (hu₂ : MemLp u 2 μ) (hlu : ∀ x, l x ≤ u x) (d : Lp ℝ 2 μ) :
+    ∃ c ∈ Icc (hl₂.toLp l) (hu₂.toLp u),
+      inner ℝ c d = ∫ x, (if 0 ≤ d x then l x else u x) * d x ∂μ := by
+  let pick (x : Ω) : ℝ := if 0 ≤ d x then l x else u x
+  have hpick (x : Ω) : pick x ∈ Icc (l x) (u x) := by
+    dsimp only [pick]
+    split_ifs
+    · exact ⟨le_rfl, hlu x⟩
+    · exact ⟨hlu x, le_rfl⟩
+  have hpickM : Measurable pick :=
+    hl.ite (measurableSet_le measurable_const (Lp.stronglyMeasurable d).measurable) hu
+  have hpick₂ : MemLp pick 2 μ := (hl₂.norm.add hu₂.norm).mono hpickM.aestronglyMeasurable
+    (ae_of_all _ fun x ↦ by
+      rw [Pi.add_apply]
+      refine le_trans ?_ (Real.le_norm_self _)
+      dsimp only [pick]
       split_ifs
-      · exact ⟨le_rfl, (hlBounds x).2⟩
-      · exact ⟨(hlBounds x).2, le_rfl⟩
-    let pLp := hLp hPickM (fun x => ⟨(hlBounds x).1.trans (hPickBound x).1, (hPickBound x).2⟩)
-    refine ⟨pLp.toLp pick, ⟨(Lp.coeFn_le _ _).mp ?_, (Lp.coeFn_le _ _).mp ?_⟩, ?_⟩
-    · filter_upwards [pLp.coeFn_toLp, hlEq] with x hx hxₗ
-      rw [hx, hxₗ]
-      exact (hPickBound x).1
-    · filter_upwards [pLp.coeFn_toLp, h₁Eq] with x hx hx₁
-      rw [hx, hx₁]
-      exact (hPickBound x).2
-    · simp only [L2.inner_def, Real.inner_apply]
-      refine le_trans (le_of_eq (integral_congr_ae ?_)) (hInd d hd)
-      filter_upwards [pLp.coeFn_toLp] with x hx
-      rw [hx])
-  let r (x : Ω) := min (max (c x) (l x)) 1
-  have hr (x : Ω) : r x ∈ Icc (l x) 1 :=
-    ⟨le_min (le_max_right _ _) (hlBounds x).2, min_le_right _ _⟩
+      · exact le_add_of_nonneg_right (norm_nonneg _)
+      · exact le_add_of_nonneg_left (norm_nonneg _))
+  refine ⟨hpick₂.toLp pick, ⟨(Lp.coeFn_le _ _).mp ?_, (Lp.coeFn_le _ _).mp ?_⟩, ?_⟩
+  · filter_upwards [hpick₂.coeFn_toLp, hl₂.coeFn_toLp] with x hx hxl
+    rw [hx, hxl]
+    exact (hpick x).1
+  · filter_upwards [hpick₂.coeFn_toLp, hu₂.coeFn_toLp] with x hx hxu
+    rw [hx, hxu]
+    exact (hpick x).2
+  · simp only [L2.inner_def, Real.inner_apply]
+    refine integral_congr_ae ?_
+    filter_upwards [hpick₂.coeFn_toLp] with x hx
+    rw [hx]
+
+/-- Let `l ≤ u` be measurable square-integrable functions and `D` a convex subset of `L²`. If, for
+every `d ∈ D`, the endpoint selector equal to `l` where `d ≥ 0` and to `u` elsewhere has a
+nonpositive integral against `d`, then one measurable `r` with `l ≤ r ≤ u` has
+`∫ r * d ≤ 0` for every `d ∈ D`. -/
+theorem MeasureTheory.exists_measurable_mem_Icc_integral_mul_nonpos {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} {l u : Ω → ℝ} (hl : Measurable l) (hu : Measurable u)
+    (hl₂ : MemLp l 2 μ) (hu₂ : MemLp u 2 μ) (hlu : ∀ x, l x ≤ u x)
+    {D : Set (Lp ℝ 2 μ)} (hD : Convex ℝ D)
+    (hInd : ∀ d ∈ D, (∫ x, (if 0 ≤ d x then l x else u x) * d x ∂μ) ≤ 0) :
+    ∃ r : Ω → ℝ, Measurable r ∧ (∀ x, r x ∈ Icc (l x) (u x)) ∧
+      ∀ d ∈ D, (∫ x, r x * d x ∂μ) ≤ 0 := by
+  -- Step 1: One element `c` of the `L²` order interval between `l` and `u` serves every direction.
+  have hLU : hl₂.toLp l ≤ hu₂.toLp u := by
+    apply (Lp.coeFn_le _ _).mp
+    filter_upwards [hl₂.coeFn_toLp, hu₂.coeFn_toLp] with x hxl hxu
+    rw [hxl, hxu]
+    exact hlu x
+  obtain ⟨c, hc, hCommon⟩ := exists_mem_Icc_inner_nonpos hLU hD fun d hd ↦ by
+    obtain ⟨c, hc, hcd⟩ := exists_mem_Icc_inner_eq_integral_ite hl hu hl₂ hu₂ hlu d
+    exact ⟨c, hc, hcd.trans_le (hInd d hd)⟩
+  -- Step 2: Clipping a representative of `c` to `[l, u]` gives the measurable selector.
+  let r (x : Ω) := min (max (c x) (l x)) (u x)
+  have hr (x : Ω) : r x ∈ Icc (l x) (u x) :=
+    ⟨le_min (le_max_right _ _) (hlu x), min_le_right _ _⟩
   have hEq : r =ᵐ[μ] c := by
-    filter_upwards [(Lp.coeFn_le _ _).mpr hc.1, (Lp.coeFn_le _ _).mpr hc.2, hlEq, h₁Eq]
-      with x hₗ h₁ hxl hx₁
-    dsimp [r]
+    filter_upwards [(Lp.coeFn_le _ _).mpr hc.1, (Lp.coeFn_le _ _).mpr hc.2, hl₂.coeFn_toLp,
+      hu₂.coeFn_toLp] with x hₗ hᵤ hxl hxu
+    dsimp only [r]
     rw [hxl] at hₗ
-    rw [hx₁] at h₁
-    rw [max_eq_left hₗ, min_eq_left h₁]
-  refine ⟨r, ((Lp.stronglyMeasurable c).measurable.max hl).min measurable_const, hr, fun d hd => ?_⟩
+    rw [hxu] at hᵤ
+    rw [max_eq_left hₗ, min_eq_left hᵤ]
+  refine ⟨r, ((Lp.stronglyMeasurable c).measurable.max hl).min hu, hr, fun d hd => ?_⟩
   specialize hCommon d hd
   simp only [L2.inner_def, Real.inner_apply] at hCommon
   exact (le_of_eq (integral_congr_ae (hEq.mono fun _ hx => congrArg (· * _) hx))).trans hCommon

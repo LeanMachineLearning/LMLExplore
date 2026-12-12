@@ -13,6 +13,19 @@ public import Statlib.EValues.RIPr
 A nonnegative weighting that gives a valid e-variable the largest weighted expectation
 among all valid e-variables can be normalized to an effective null measure. This is the
 normalization step in the composite Neyman–Pearson lemma of Koning, arXiv:2409.05654v10.
+
+## Main statements
+
+* `ProbabilityTheory.exists_mem_effectiveSet_mul_rnDeriv_ae_eq_of_lintegral_mul_le`: for null
+  measures of mass at most one, a σ-finite `Q` and measurable `X` and `slope`, if
+  `∫⁻ slope * Y ∂Q` is at most the finite `∫⁻ slope * X ∂Q` for every e-variable `Y`, then
+  `slope` is `Q`-almost everywhere `λ dP/dQ` for an effective null measure `P ≪ Q` and a
+  multiplier `λ` with `λ = 0` or `∫⁻ X ∂P = 1`.
+
+## Implementation notes
+
+This module is part of the port of item R8 of the `nickwkoning/lean_utility_optimal` paper
+project.
 -/
 
 public section
