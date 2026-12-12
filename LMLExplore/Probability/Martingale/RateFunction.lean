@@ -9,6 +9,7 @@ public import LMLExplore.Basic.ENNReal.Real
 public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Moments.RateFunction
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # Self-normalized deviations of selected variables, measured by the rate function
@@ -236,25 +237,9 @@ private lemma measure_le_exp_one_mul_ceil_mul_exp {E : Set Ω} {x : ℝ} {n : �
     _ = exp 1 * ⌈x * log n⌉₊ * exp (-x) := by ring
   have hx0 : 0 < x - 1 := by linarith
   have hc : 1 < x / (x - 1) := (one_lt_div hx0).2 (by linarith)
-  -- `log (x / (x - 1)) = -log (1 - 1 / x) > 1 / x`
-  have hlogc : 1 < x * log (x / (x - 1)) := by
-    have h := log_lt_sub_one_of_pos (div_pos hx0 hx) ((div_lt_one hx).2 (by linarith)).ne
-    rw [← inv_div, log_inv]
-    have h_eq : (x - 1) / x - 1 = -(1 / x) := by
-      field_simp
-      ring
-    rw [h_eq] at h
-    have := mul_lt_mul_of_pos_left h hx
-    rw [mul_neg, mul_one_div_cancel hx.ne'] at this
-    linarith
-  have hL : log n / log (x / (x - 1)) < x * log n := by
-    rw [div_lt_iff₀ (log_pos hc)]
-    nlinarith
   have hD : ((⌊log n / log (x / (x - 1))⌋₊ + 1 : ℕ) : ℝ) ≤ ⌈x * log n⌉₊ := by
-    have h0 : 0 ≤ log n / log (x / (x - 1)) := div_nonneg hlogn.le (log_pos hc).le
-    have h : (⌊log n / log (x / (x - 1))⌋₊ : ℝ) < ⌈x * log n⌉₊ :=
-      (Nat.floor_le h0).trans_lt (hL.trans_le (Nat.le_ceil _))
-    exact_mod_cast Nat.cast_lt.1 h
+    exact_mod_cast natFloor_log_div_log_div_sub_one_add_one_le_natCeil_mul_log hx1
+      (by exact_mod_cast hn : (1 : ℝ) < n)
   refine (hE _ hc).trans ?_
   have hxc : x / (x / (x - 1)) = x - 1 := by
     field_simp

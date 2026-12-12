@@ -190,7 +190,7 @@ private lemma streamMeasure_exists_mul_le_sum_ite_mul_indicator_rateFunction_le
       s * (B a).indicator (rateFunction id (ν a)) ((∑ i ∈ range s, f i) / s)
     else 0
     with hF
-  have h := streamMeasure_exists_mul_card_mul_add_le_sum_of (ν := ν) S (F := F)
+  have h := streamMeasure_exists_mul_card_mul_add_le_sum_le_of (ν := ν) S (F := F)
     (g := fun _ ↦ 0) (fun a s ↦ ?_) (fun a ha ↦ ?_) hc0 0 x (fun a ha y hy ↦ ?_)
     fun T hT hTm hTS ↦ by
       simpa only [Fintype.card_coe] using measure_exists_card_mul_add_le_sum_le hT hTm
@@ -204,7 +204,7 @@ private lemma streamMeasure_exists_mul_le_sum_ite_mul_indicator_rateFunction_le
     · exact measurable_const
   · -- the statistics are almost surely finite, as `s I_a(μ̂_s)` is
     refine measure_mono_null (fun ω hω ↦ ?_)
-      (streamMeasure_exists_mul_rateFunction_eq_top (hν a ha))
+      (streamMeasure_exists_mul_rateFunction_eq_top_eq_zero (hν a ha))
     obtain ⟨s, hs⟩ := hω
     refine ⟨s, ?_⟩
     simp only [hF] at hs
@@ -303,36 +303,6 @@ private lemma streamMeasure_exists_forall_lt_and_mul_le_sum_mul_indicator_rateFu
     rw [sum_const, Fintype.card_piFinset, nsmul_eq_mul]
     simp
 
-/-- For `δ > 1` and `n ≥ 2`, the number `⌊log n / log c⌋₊ + 1` of slices of ratio
-`c = δ / (δ - 1)` is at most `⌈δ log n⌉₊`, as `log c > 1 / δ`. -/
-private lemma floor_log_div_log_div_sub_one_add_one_le_ceil {δ : ℝ} (hδ : 1 < δ) {n : ℕ}
-    (hn : 2 ≤ n) :
-    ⌊log n / log (δ / (δ - 1))⌋₊ + 1 ≤ ⌈δ * log n⌉₊ := by
-  have hδ0 : 0 < δ := one_pos.trans hδ
-  have hδ1 : 0 < δ - 1 := sub_pos.2 hδ
-  -- `log (δ / (δ - 1)) = -log (1 - 1 / δ) > 1 / δ`
-  have h_logc : 1 / δ < log (δ / (δ - 1)) := by
-    have h_ne : (δ - 1) / δ ≠ 1 := by
-      rw [ne_eq, div_eq_one_iff_eq hδ0.ne']
-      linarith
-    have h := log_lt_sub_one_of_pos (div_pos hδ1 hδ0) h_ne
-    have h_eq : (δ - 1) / δ - 1 = -(1 / δ) := by field_simp; ring
-    rw [show δ / (δ - 1) = ((δ - 1) / δ)⁻¹ from (inv_div _ _).symm, log_inv]
-    linarith
-  have h_logc0 : 0 < log (δ / (δ - 1)) := (one_div_pos.2 hδ0).trans h_logc
-  have h_logn : 0 < log n := log_pos (by exact_mod_cast hn)
-  -- `log n / log c < δ log n`
-  have h_lt : log n / log (δ / (δ - 1)) < δ * log n := by
-    rw [div_lt_iff₀ h_logc0]
-    have h1 : 1 < δ * log (δ / (δ - 1)) := by
-      calc (1 : ℝ) = δ * (1 / δ) := by field_simp
-      _ < δ * log (δ / (δ - 1)) := mul_lt_mul_of_pos_left h_logc hδ0
-    nlinarith
-  have h_floor := Nat.floor_le (div_nonneg h_logn.le h_logc0.le)
-  have h_ceil := Nat.le_ceil (δ * log n)
-  have h_cast : (⌊log n / log (δ / (δ - 1))⌋₊ : ℝ) < ⌈δ * log n⌉₊ := by linarith
-  exact Nat.cast_lt.1 h_cast
-
 omit [Countable α] in
 /-- **Joint deviations of the arms on one side of their means, up to a horizon**, in the reward
 stream model, for the arms of a finite set `S`, from the slice bounds of the rate functions `I_a`
@@ -373,7 +343,8 @@ private lemma streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_rateFuncti
   rw [hc_def, div_mul_cancel₀ _ hδ1.ne'] at h
   refine h.trans ?_
   -- `D ^ K ((δ - 1) / K) ^ K exp (K - (δ - 1)) ≤ exp (K + 1) (⌈δ log n⌉₊ δ / K) ^ K exp (-δ)`
-  have hD := floor_log_div_log_div_sub_one_add_one_le_ceil (by linarith : 1 < δ) hn
+  have hD := natFloor_log_div_log_div_sub_one_add_one_le_natCeil_mul_log (by linarith : 1 < δ)
+    (by exact_mod_cast hn : (1 : ℝ) < n)
   rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
   refine ENNReal.ofReal_le_ofReal ?_
   have hD' : ((⌊log n / log (δ / (δ - 1))⌋₊ + 1 : ℕ) : ℝ) ≤ ⌈δ * log n⌉₊ := Nat.cast_le.2 hD
