@@ -8,6 +8,7 @@ module
 public import LMLExplore.Bandits.BipolarRate.LowerBound
 public import LMLExplore.Bandits.BipolarRate.UpperBound
 public import Mathlib.Probability.ConditionalProbability
+import LMLExplore.Bandits.BipolarRate.Separation
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure
 import LMLExplore.MeasureTheory.Measure.Singletons
@@ -36,9 +37,11 @@ constants [EVR26, Note 44]:
 * with finitely many arms, algorithms consistent uniformly over `Λ` pull `a` at least `c log n`
   times in expectation at `κ` for every `c < 1 / log 2` and every large `n`; with at least two
   arms, some of them pull `a` at most `c log n` times for any given `c > 1 / log 2`;
-* with finitely many arms, at least two of them, for every `c > 0`, some algorithm with a bounded
-  number of pulls of the other arms at each `ν ∈ Λ` pulls `a` at most `c log n` times in
-  expectation at `κ`, and is therefore not consistent uniformly over `Λ`.
+* with finitely many arms, at least two of them, for every `c > 0`, some algorithm that pulls the
+  other arms a bounded number of times in expectation at each `ν ∈ Λ`, and `a` at most `c log n`
+  times in expectation at `κ`, is not consistent uniformly over `Λ`, as for every model with
+  `d < d_σ`
+  (`LMLExplore.Bandits.exists_integral_pullCount_le_mul_log_and_not_forall_eventually_le_rpow`).
 
 The constant `1 / klInf` of Lai and Robbins and of Burnetas and Katehakis is the right one for
 consistency at each alternative, as on every countably generated space
@@ -160,31 +163,23 @@ theorem exists_integral_pullCount_le_mul_log_and_not_forall_eventually_le_rpow_c
       ¬ ∀ p : ℝ, 0 < p → ∀ᶠ n : ℕ in atTop, ∀ ν ∈ Λ, ∀ [IsMarkovKernel ν],
         ∫ ω, ((n : ℝ) - pullCount IT.action a n ω) ∂trajMeasure alg (Environment.bandit ν) ≤
           (n : ℝ) ^ p := by
-  have hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν := fun ν hν ↦ isMarkovKernel_of_mem hκa hΛa hΛP hν
+  -- the general separation, for the constant `c' = min c (1 / (2 log 2))`: `c' d ≤ 1 / 2 < 1`
+  -- and `c' d_σ = ∞`
   have hlog2 : 0 < log 2 := log_pos one_lt_two
-  -- Step 1: an algorithm with `E_κ[N_a(n)] ≤ c' log n` for `c' = min c (1 / (4 log 2))`, from the
-  -- infinite rate along countable covers
-  set c' := min c (1 / (4 * log 2)) with hc'
-  have hc'0 : 0 < c' := lt_min hc (by positivity)
-  obtain ⟨alg, hκ, hΛC⟩ :=
-    exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_sigmaBipolarRate hΛ a
-      (c := c') (by
+  have hc'0 : 0 < min c (1 / (2 * log 2)) := lt_min hc (by positivity)
+  obtain ⟨alg, hκ, hΛC, hnot⟩ :=
+    exists_integral_pullCount_le_mul_log_and_not_forall_eventually_le_rpow
+      (fun ν hν ↦ isMarkovKernel_of_mem hκa hΛa hΛP hν) hΛa (c := min c (1 / (2 * log 2)))
+      (by
         rw [hΛP, sigmaBipolarRate_cond_dirac_mixtures hκa, EReal.coe_mul_top_of_pos hc'0]
         exact EReal.coe_lt_top 1)
-  refine ⟨alg, hκ.mono fun n hn ↦ hn.trans (mul_le_mul_of_nonneg_right (min_le_left _ _)
-    (log_natCast_nonneg n)), hΛC, fun hunif ↦ ?_⟩
-  -- Step 2: uniform consistency would give `E_κ[N_a(n)] ≥ log n / (2 log 2)` for every large `n`,
-  -- more than `c' log n ≤ log n / (4 log 2)` once `log n > 0`
-  have hlow := eventually_mul_log_le_integral_pullCount_cond_dirac_mixtures hκa hΛa hΛP hunif
-    (c := 1 / (2 * log 2)) (by
-      rw [div_mul_eq_mul_div, one_mul, div_lt_one (by positivity)]
-      linarith)
-  obtain ⟨n, hlown, hκn, hn⟩ := (hlow.and (hκ.and (eventually_ge_atTop 2))).exists
-  have hlogn : 0 < log n := log_pos (by exact_mod_cast (by omega : 1 < n))
-  have h4 : c' * log n ≤ 1 / (4 * log 2) * log n :=
-    mul_le_mul_of_nonneg_right (min_le_right _ _) hlogn.le
-  have h24 : 1 / (4 * log 2) * log n < 1 / (2 * log 2) * log n :=
-    mul_lt_mul_of_pos_right (one_div_lt_one_div_of_lt (by positivity) (by linarith)) hlogn
-  linarith
+      (by
+        rw [hΛP, bipolarRate_cond_dirac_mixtures hκa, ← EReal.coe_mul]
+        have h : min c (1 / (2 * log 2)) * log 2 ≤ 1 / (2 * log 2) * log 2 :=
+          mul_le_mul_of_nonneg_right (min_le_right _ _) hlog2.le
+        rw [one_div_mul_eq_div, div_mul_cancel_right₀ hlog2.ne'] at h
+        exact_mod_cast h.trans_lt (by norm_num))
+  exact ⟨alg, hκ.mono fun n hn ↦ hn.trans (mul_le_mul_of_nonneg_right (min_le_left _ _)
+    (log_natCast_nonneg n)), hΛC, hnot⟩
 
 end LMLExplore.Bandits
