@@ -501,24 +501,18 @@ mean zero, and such a multiple is determined by its values on the support. -/
 private lemma exists_mem_finSuppConstraintLaws_span_id :
     ∃ q ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
       ∀ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), (∀ x ∈ q.support, ℓ x = 0) → ℓ = 0 := by
-  have hadd (f : ℝ → ℝ → ℝ) (h0 : ∀ x, f x 0 = 0) (h : ∀ x a b, f x (a + b) = f x a + f x b) :
-      (Finsupp.single (1 : ℝ) (1 / 2 : ℝ) + Finsupp.single (-1) (1 / 2)).sum f =
-        f 1 (1 / 2) + f (-1) (1 / 2) := by
-    rw [Finsupp.sum_add_index' h0 h, Finsupp.sum_single_index (h0 _),
-      Finsupp.sum_single_index (h0 _)]
-  refine ⟨Finsupp.single 1 (1 / 2) + Finsupp.single (-1) (1 / 2),
-    mem_finSuppConstraintLaws_iff.2 ⟨fun x ↦ ?_, ?_, fun ℓ hℓ ↦ ?_⟩, fun ℓ hℓ h ↦ ?_⟩
-  · simp only [Finsupp.add_apply, Finsupp.single_apply]
-    positivity
-  · rw [hadd _ (fun _ ↦ rfl) fun _ _ _ ↦ rfl]
-    norm_num
-  · obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-    rw [hadd (fun x b ↦ b * (a • id) x) (fun _ ↦ zero_mul _) fun _ _ _ ↦ add_mul _ _ _]
-    simp
-  · obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-    have h1 := h 1 (by norm_num [Finsupp.single_apply])
-    simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
-    rw [h1, zero_smul]
+  have hne : (1 : ℝ) ≠ -1 := by norm_num
+  obtain ⟨q, hq, hqA, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
+    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ))) (A := {1, -1})
+    (w := fun _ ↦ 1 / 2) (fun _ _ ↦ by positivity) (by rw [Finset.sum_pair hne]; norm_num)
+    fun ℓ hℓ ↦ by
+      obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+      simp [Finset.sum_pair hne]
+  refine ⟨q, hq, fun ℓ hℓ h ↦ ?_⟩
+  obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+  have h1 := h 1 (by simp [hqA 1 (by simp)])
+  simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
+  rw [h1, zero_smul]
 
 /-- **Completeness of the class** [EVR26, Note 21, Statement 3], a case of the domination by
 normalized generators [EVR26, Note 56, Theorem 4 (i)]. Every function `E : ℝ → ℝ≥0∞`, measurable

@@ -109,9 +109,7 @@ theorem exists_continuous_injective_nat_nnreal [TopologicalSpace Ω] [CompactSpa
   refine ⟨fun μ n ↦ μ.testAgainstNN (u n),
     continuous_pi fun n ↦ continuous_testAgainstNN_eval (u n), fun μ ν h ↦ ?_⟩
   -- the integrals against `μ` and `ν` are continuous in the function and agree on `u`
-  have heq := hu.equalizer μ.testAgainstNN_lipschitz.continuous ν.testAgainstNN_lipschitz.continuous
-    (funext fun n ↦ congrFun h n)
-  refine ext_of_forall_lintegral_eq fun f ↦ ?_
-  rw [← testAgainstNN_coe_eq, ← testAgainstNN_coe_eq, congrFun heq f]
+  exact injective_toWeakDualBCNN <| DFunLike.coe_injective <|
+    hu.equalizer μ.toWeakDualBCNN.continuous ν.toWeakDualBCNN.continuous h
 
 end MeasureTheory.FiniteMeasure

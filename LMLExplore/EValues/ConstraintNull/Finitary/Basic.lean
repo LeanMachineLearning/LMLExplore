@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.ConstraintNull.Basic
 public import Mathlib.Analysis.Convex.Cone.Basic
 public import Mathlib.Data.Finsupp.Defs
-public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.FiniteMeasure
 public import Mathlib.Topology.Metrizable.Basic
@@ -50,14 +49,14 @@ finitary bet is then at most `1 + ∫ s t ∂ν` for a measure `ν` of mass at m
 [EVR26, Note 56, Theorem 4 (i), case `L = {0}`].
 
 In general [EVR26, Note 56, Theorem 4], every constraint is `ℓ + c • s t` with `c ≥ 0` and `ℓ` in
-a finite-dimensional space `L` of functions (compensators). Let `p` and `q'` be finitely supported
-probability laws under which the members of `L` have mean zero, `p` a uniform Slater point and `L`
-restricting injectively to the support of `q'`. Then the box of the cone `{ℓ + ∫ s t ∂ν}` is
-compact. The functions `1 + ℓ + ∫ s t ∂ν`, over the parameters `(ℓ, ν)` that make them
-nonnegative, are continuous in the parameters, which form a compact set (metrizable when `T` is)
-with `ν T ≤ 1`, and every finitary bet is below one of them. When the members of `L` have mean zero
-and every `s t` a nonpositive mean under the laws of `finSuppConstraintLaws G`, they are finitary
-bets.
+a vector space `L` of functions (compensators). Let `p` and `q'` be finitely supported probability
+laws under which the members of `L` have mean zero, `p` a uniform Slater point and `L` restricting
+injectively to the support of `q'`, so that `L` is finite-dimensional. Then the box of the cone
+`{ℓ + ∫ s t ∂ν}` is compact. The functions `1 + ℓ + ∫ s t ∂ν`, over the parameters `(ℓ, ν)` that
+make them nonnegative, are continuous in the parameters, which form a compact set (metrizable when
+`T` is) with `ν T ≤ 1`, and every finitary bet is below one of them. When the members of `L` have
+mean zero and every `s t` a nonpositive mean under the laws of `finSuppConstraintLaws G`, they are
+finitary bets.
 
 ## Main definitions
 
@@ -695,16 +694,19 @@ private lemma supportRestrict_apply (ℓ : L) (y : q'.support) :
   rfl
 
 /-- When `L` is determined by its values on the support of `q'`, the restriction to this support is
-a closed embedding of `L`. -/
-private lemma isClosedEmbedding_supportRestrict [FiniteDimensional ℝ L]
+a closed embedding of `L`, which is then finite-dimensional. -/
+private lemma isClosedEmbedding_supportRestrict
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) :
-    IsClosedEmbedding (supportRestrict L q') :=
-  LinearMap.isClosedEmbedding_of_injective <| LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
+    IsClosedEmbedding (supportRestrict L q') := by
+  have hker : LinearMap.ker (supportRestrict L q') = ⊥ := LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
     Subtype.ext <| hLq' ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩
+  -- `L` injects into the functions on a finite set
+  have : FiniteDimensional ℝ L := .of_injective _ (LinearMap.ker_eq_bot.1 hker)
+  exact LinearMap.isClosedEmbedding_of_injective hker
 
 /-- The parameters with a compensator in given intervals on the support of `q'` and a measure of
 mass at most `1` form a compact set, when `L` restricts injectively to the support of `q'`. -/
-private lemma isCompact_setOf_mem_Icc_mass_le_one [T2Space T] [FiniteDimensional ℝ L]
+private lemma isCompact_setOf_mem_Icc_mass_le_one [T2Space T]
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) (C : ℝ) :
     IsCompact {θ : L × FiniteMeasure T |
       (∀ y ∈ q'.support, (θ.1 : X → ℝ) y ∈ Icc (-C) (C / q' y)) ∧ θ.2.mass ≤ 1} := by
@@ -748,15 +750,16 @@ private lemma mem_generatorCone_iff {hs : ∀ x, Continuous fun t ↦ s t x} {κ
     exact ⟨ℓ, hℓ, integralVec s ν, ⟨ν, rfl⟩, rfl⟩
 
 /-- **The box of the normalized generators is compact** (the compactness step of the proof of
-[EVR26, Note 56, Theorem 4]). Let `L` be a finite-dimensional space of real functions on `X`, and
+[EVR26, Note 56, Theorem 4]). Let `L` be a vector space of real functions on `X`, and
 `s t`, `t` in a compact Hausdorff space `T` with its Borel σ-algebra, real functions on `X` with
 `t ↦ s t x` continuous for every `x`. Let `p` and `q'` be laws of `finSuppConstraintLaws L`, that is
 finitely supported probability laws under which the members of `L` have nonpositive, hence zero,
 means, with `∑ x, p x * s t x ≤ -1` for every `t` (a uniform Slater point) and `L` restricting
-injectively to the support of `q'`. Then for every finite set `A₀` containing their supports, the
-functions `ℓ + ∫ s t ∂ν`, with `ℓ ∈ L` and `ν` a finite measure on `T`, that are at least `-1` on
-`A₀` form a compact set for the topology of pointwise convergence. -/
-theorem isCompact_setOf_neg_one_le_add_integral [T2Space T] [FiniteDimensional ℝ L]
+injectively to the support of `q'`, which implies that `L` is finite-dimensional. Then for every
+finite set `A₀` containing their supports, the functions `ℓ + ∫ s t ∂ν`, with `ℓ ∈ L` and `ν` a
+finite measure on `T`, that are at least `-1` on `A₀` form a compact set for the topology of
+pointwise convergence. -/
+theorem isCompact_setOf_neg_one_le_add_integral [T2Space T]
     (hs : ∀ x, Continuous fun t ↦ s t x) (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
     (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
     (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
@@ -782,7 +785,7 @@ theorem isCompact_setOf_neg_one_le_add_integral [T2Space T] [FiniteDimensional �
 Theorem 4 (ii)]). For `T`, `L`, `s`, `p` and `q'` as in `isCompact_setOf_neg_one_le_add_integral`,
 the parameters `generatorParams L s` form a compact set for the product of the topology of `L`
 and the topology of weak convergence of the finite measures on `T`. -/
-theorem isCompact_generatorParams [T2Space T] [FiniteDimensional ℝ L]
+theorem isCompact_generatorParams [T2Space T]
     (hs : ∀ x, Continuous fun t ↦ s t x) (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
     (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
     (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
@@ -799,8 +802,7 @@ theorem isCompact_generatorParams [T2Space T] [FiniteDimensional ℝ L]
 Theorem 4 (ii)]). For `T`, `L`, `s`, `p` and `q'` as in `isCompact_setOf_neg_one_le_add_integral`,
 with `T` moreover metrizable, the compact space `generatorParams L s` is metrizable. -/
 theorem metrizableSpace_generatorParams [TopologicalSpace.MetrizableSpace T]
-    [FiniteDimensional ℝ L] (hs : ∀ x, Continuous fun t ↦ s t x)
-    (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hs : ∀ x, Continuous fun t ↦ s t x) (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
     (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
     (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) :
@@ -813,16 +815,17 @@ theorem metrizableSpace_generatorParams [TopologicalSpace.MetrizableSpace T]
     ((hφ.injective.prodMap hΦi).comp Subtype.val_injective)).isEmbedding.metrizableSpace
 
 /-- **Normalized generators** [EVR26, Note 56, Theorem 4 (i)]. Let every point be charged by a law
-of `finSuppConstraintLaws G`. Let `L` be a finite-dimensional space of real functions on `X`, and
+of `finSuppConstraintLaws G`. Let `L` be a vector space of real functions on `X`, and
 `s t`, `t` in a compact Hausdorff space `T` with its Borel σ-algebra, real functions on `X` with
 `t ↦ s t x` continuous for every `x`, such that every constraint of `G` is `ℓ + c • s t` for some
 `ℓ ∈ L`, `c ≥ 0` and `t`. Let `p` and `q'` be laws of `finSuppConstraintLaws L`, that is finitely
 supported probability laws under which the members of `L` have nonpositive, hence zero, means
 (for instance laws of `finSuppConstraintLaws G`, when the members of `L` have mean zero under
 these), with `∑ x, p x * s t x ≤ -1` for every `t` (a uniform Slater point) and `L` restricting
-injectively to the support of `q'`. Then every finitary bet `f` of `G` is at most
-`1 + ℓ + ∫ s t ∂ν` at every point, for some parameter `(ℓ, ν)` of `generatorParams L s`. -/
-theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets [T2Space T] [FiniteDimensional ℝ L]
+injectively to the support of `q'`, which implies that `L` is finite-dimensional. Then every
+finitary bet `f` of `G` is at most `1 + ℓ + ∫ s t ∂ν` at every point, for some parameter `(ℓ, ν)` of
+`generatorParams L s`. -/
+theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets [T2Space T]
     (hC : ∀ x, ∃ q ∈ finSuppConstraintLaws G, 0 < q x) (hs : ∀ x, Continuous fun t ↦ s t x)
     (hG : ∀ g ∈ G, ∃ ℓ ∈ L, ∃ (c : ℝ≥0) (t : T), g = ℓ + c • s t)
     (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
@@ -859,8 +862,7 @@ zero and every `s t` has a nonpositive mean under the laws of `finSuppConstraint
 `f : X → ℝ≥0∞` is a finitary bet of `G` if and only if it is at most `1 + ℓ + ∫ s t ∂ν` at every
 point, for some parameter `(ℓ, ν)` of `generatorParams L s`. -/
 theorem mem_finitaryBets_iff_exists_le_ofReal_generatorMixture [T2Space T]
-    [FiniteDimensional ℝ L] (hC : ∀ x, ∃ q ∈ finSuppConstraintLaws G, 0 < q x)
-    (hs : ∀ x, Continuous fun t ↦ s t x)
+    (hC : ∀ x, ∃ q ∈ finSuppConstraintLaws G, 0 < q x) (hs : ∀ x, Continuous fun t ↦ s t x)
     (hL : ∀ ℓ ∈ L, ∀ q ∈ finSuppConstraintLaws G, (q.sum fun x a ↦ a * ℓ x) = 0)
     (hG : ∀ g ∈ G, ∃ ℓ ∈ L, ∃ (c : ℝ≥0) (t : T), g = ℓ + c • s t)
     (hsG : ∀ t, ∀ q ∈ finSuppConstraintLaws G, (q.sum fun x a ↦ a * s t x) ≤ 0)
