@@ -399,8 +399,9 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
   exact ⟨π, hπ, fun x hx ↦ (hfκ ⟨x, hx⟩).trans_eq (hL π ⟨x, hx⟩)⟩
 
 /-- Without arbitrage on `Y`, every point of `Y` is charged by a finitely supported law on `Y`
-under which the functions `a i` have nonpositive means. This is what makes e-variables for the
-null finite on `Y` (`ProbabilityTheory.lt_top_of_isEVar_of_noArbitrageOn`). -/
+under which the functions `a i` have nonpositive means. This is what puts `Y` in the effective
+domain of the null (`ProbabilityTheory.mem_effectiveDomain_constraintNull`), on which e-variables
+for the null are finite (`ProbabilityTheory.lt_top_of_isEVar_of_noArbitrageOn`). -/
 theorem exists_charging_family_of_noArbitrageOn (h : NoArbitrageOn a Y) {x₀ : 𝓧}
     (hx₀ : x₀ ∈ Y) :
     ∃ (α : Type) (_ : Fintype α) (x : α → 𝓧) (w : α → ℝ), (∀ k, x k ∈ Y) ∧ w ∈ simplex α ∧
@@ -531,19 +532,6 @@ theorem exists_measurableSet_noArbitrageOn (hg : ∀ i, Measurable (g i)) :
   · exact ⟨Y, hY, hμY, hT⟩
   · simp at h
 
-/-- On a set without arbitrage, an e-variable for the null is finite. -/
-theorem lt_top_of_isEVar_of_noArbitrageOn (hg : ∀ i, Measurable (g i)) (hY : NoArbitrageOn g Y)
-    (hE : IsEVar E (constraintNull (range g))) {x₀ : 𝓧} (hx₀ : x₀ ∈ Y) : E x₀ < ∞ := by
-  obtain ⟨α, _, x, w, -, hw, hwg, k, hk, hwk⟩ := exists_charging_family_of_noArbitrageOn hY hx₀
-  have h2 : ENNReal.ofReal (w k) * E (x k) ≤ 1 :=
-    (Finset.single_le_sum (fun j _ ↦ zero_le) (Finset.mem_univ k)).trans
-      (sum_ofReal_mul_le_one_of_isEVar (forall_mem_range.2 hg) hE hw (forall_mem_range.2 hwg))
-  rw [hk] at h2
-  by_contra htop
-  rw [not_lt, top_le_iff] at htop
-  rw [htop, ENNReal.mul_top (by simpa using hwk)] at h2
-  exact ENNReal.one_ne_top (top_le_iff.1 h2)
-
 /-- Without arbitrage on `Y`, every point of `Y` is an atom of a member of the null. -/
 theorem mem_effectiveDomain_constraintNull (hg : ∀ i, Measurable (g i))
     (hY : NoArbitrageOn g Y) {x₀ : 𝓧} (hx₀ : x₀ ∈ Y) :
@@ -554,6 +542,11 @@ theorem mem_effectiveDomain_constraintNull (hg : ∀ i, Measurable (g i))
   exact mem_effectiveDomain_of_sum_smul_dirac_mem
     ((sum_smul_dirac_mem_constraintNull_iff (forall_mem_range.2 hg) hw.1).2
       ⟨hw.2, forall_mem_range.2 hwg⟩) (ENNReal.ofReal_pos.2 hwk).ne'
+
+/-- On a set without arbitrage, an e-variable for the null is finite. -/
+theorem lt_top_of_isEVar_of_noArbitrageOn (hg : ∀ i, Measurable (g i)) (hY : NoArbitrageOn g Y)
+    (hE : IsEVar E (constraintNull (range g))) {x₀ : 𝓧} (hx₀ : x₀ ∈ Y) : E x₀ < ∞ :=
+  hE.lt_top_of_mem_effectiveDomain (mem_effectiveDomain_constraintNull hg hY hx₀)
 
 /-- **The quasi-sure filter of a constraint null is principal**: on a set `Y` without arbitrage
 that carries the null, a property holds quasi-surely, that is, almost surely under every member

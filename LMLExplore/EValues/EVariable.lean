@@ -22,9 +22,9 @@ is a measurable `E : Ω → ℝ≥0∞` with `∫⁻ E ∂P ≤ 1` for every `P 
 e-variables that hypothesis testing uses:
 
 * the exact e-variables, with `∫⁻ E ∂P = 1` for every `P ∈ S`;
-* the e-variable equal to `∞` on a set null for every member of `S`, and the measures under which
+* the e-variable equal to `∞` on a set null for every member of `S`, the measures under which
   every e-variable for `S` is almost surely finite, which are those absolutely continuous with
-  respect to `S`;
+  respect to `S`, and the finiteness of e-variables at the points charged by a member of `S`;
 * Markov's inequality, which makes `{α⁻¹ ≤ E}` the rejection region of a level-`α` test;
 * products of e-variables from a family that is independent under every member of the null.
 
@@ -82,6 +82,9 @@ e-variables are `ℝ≥0∞`-valued.
 * `ProbabilityTheory.absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top`: a measure `Q` is
   absolutely continuous with respect to `S` (`MeasureTheory.Measure.AbsolutelyContinuousSet`)
   exactly when every e-variable for `S` is `Q`-almost surely finite [LRR25, Theorem 2.6].
+* `ProbabilityTheory.IsEVar.lt_top_of_mem_effectiveDomain`: an e-variable for `S` is finite on the
+  effective domain of `S` (`ProbabilityTheory.effectiveDomain`), the set of the points charged by
+  a member of `S`.
 * `ProbabilityTheory.IsEVar.measure_inv_le_le`: **Markov's inequality** for e-variables,
   `P {ω | α⁻¹ ≤ E ω} ≤ α`.
 * `ProbabilityTheory.isEVar_finsetProd`, `ProbabilityTheory.isExactEVar_finsetProd`: a finite
@@ -323,6 +326,14 @@ theorem absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top {Q : Measure Ω} :
     fun h ↦ Measure.absolutelyContinuousSet_iff.mpr fun s hs hS ↦ ?_⟩
   refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.mp (h _ (isEVar_piecewise_top hs hS)))
   simp [hω]
+
+/-- An e-variable for `S` is finite on the effective domain of `S`, that is, at every point charged
+by a member of `S`. -/
+theorem IsEVar.lt_top_of_mem_effectiveDomain (hE : IsEVar E S) {ω : Ω}
+    (hω : ω ∈ effectiveDomain S) : E ω < ∞ :=
+  -- `E` is quasi-surely finite, and a quasi-sure property holds on the effective domain
+  Filter.eventually_principal.1 ((eventually_quasiSure_iff.2 fun _ hP ↦ hE.ae_lt_top hP).filter_mono
+    (principal_le_quasiSure_iff.2 subset_rfl)) ω hω
 
 /-! ### Markov's inequality -/
 

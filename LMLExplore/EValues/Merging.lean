@@ -386,15 +386,9 @@ theorem isEMerging_iff_forall_isEVar {ι : Type u} {F : (ι → ℝ≥0∞) → 
 omit [Fintype ι] in
 /-- An e-merging function of finitely many e-values is finite at finite arguments. -/
 theorem IsEMerging.lt_top [Finite ι] (hF : IsEMerging F) (e : ι → ℝ≥0) :
-    F (fun i ↦ e i) < ∞ := by
-  -- Under a member `μ` of the merging null charging `e`, `F e * μ {e} ≤ ∫⁻ F ∂μ ≤ 1`.
-  obtain ⟨μ, hμ, hμe⟩ := exists_mem_mergingNull_univ_measure_singleton_ne_zero e
-  have hle : F (fun i ↦ e i) * μ {fun i ↦ (e i : ℝ≥0∞)} ≤ 1 :=
-    ((lintegral_singleton' hF.measurable _).symm.trans_le (setLIntegral_le_lintegral _ _)).trans
-      ((isEMerging_iff_isEVar_mergingNull.1 hF).lintegral_le_one hμ)
-  refine lt_top_iff_ne_top.2 fun htop ↦ ?_
-  rw [htop, ENNReal.top_mul hμe] at hle
-  exact ENNReal.top_ne_one (le_antisymm hle le_top)
+    F (fun i ↦ e i) < ∞ :=
+  (isEMerging_iff_isEVar_mergingNull.1 hF).lt_top_of_mem_effectiveDomain
+    (mem_effectiveDomain_iff.2 (exists_mem_mergingNull_univ_measure_singleton_ne_zero e))
 
 omit [Fintype ι] in
 /-- A function dominated on finite arguments by `G` is dominated by `G` almost everywhere, under
