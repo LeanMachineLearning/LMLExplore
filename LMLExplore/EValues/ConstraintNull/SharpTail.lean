@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.SubPsi
 public import LMLExplore.Probability.Distributions.MeanZeroTwoPoint
 public import Mathlib.Topology.Semicontinuity.Defs
+import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 
@@ -103,15 +104,7 @@ theorem meanZeroTwoPoint_mem_polarNull_subPsiBets_iff :
     meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D) ↔
       ∀ l ∈ D, mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
   rw [mem_polarNull_subPsiBets_iff_hasMGFBound]
-  refine ⟨fun h _ hl ↦ h.mgf_le hl, fun h ↦ ⟨fun l _ ↦ ?_, h⟩⟩
-  rw [meanZeroTwoPoint_def]
-  exact integrable_bernoulliMeasure _ _ _ _
-
-private lemma continuousAt_mgf_meanZeroTwoPoint {q : ℝ × ℝ} (hq : q.1 ≠ 1) :
-    ContinuousAt (fun q : ℝ × ℝ ↦ mgf id (meanZeroTwoPoint t q.1) q.2) q := by
-  simp only [mgf, meanZeroTwoPoint_def, integral_bernoulliMeasure, coe_projIcc, id, smul_eq_mul]
-  have : 1 - q.1 ≠ 0 := sub_ne_zero.2 hq.symm
-  fun_prop (disch := assumption)
+  exact ⟨fun h _ hl ↦ h.mgf_le hl, fun h ↦ ⟨fun _ _ ↦ integrable_meanZeroTwoPoint _ _ _, h⟩⟩
 
 /-! ### Single-point members of the complete class are e-variables -/
 
@@ -245,7 +238,7 @@ theorem exists_isGreatest_meanZeroTwoPoint_mem (hD : ∃ l ∈ D, l < 0) (hψ0 :
       inter_subset_left
     refine ContinuousOn.preimage_isClosed_of_isClosed (fun p hp ↦ ?_) isClosed_Icc isClosed_Iic
     have hp1 : p ≠ 1 := (hp.2.trans_lt hp₁1).ne
-    exact ((continuousAt_mgf_meanZeroTwoPoint (q := (p, l)) hp1).comp
+    exact ((continuousAt_mgf_id_meanZeroTwoPoint hp1 l).comp
       (f := fun p : ℝ ↦ (p, l)) (by fun_prop)).continuousWithinAt
   have hmemG (p : ℝ) : p ∈ G ↔
       p ∈ Icc 0 p₁ ∧ ∀ l ∈ D, mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
@@ -264,6 +257,12 @@ theorem exists_isGreatest_meanZeroTwoPoint_mem (hD : ∃ l ∈ D, l < 0) (hψ0 :
 
 /-! ### A tight constraint at the largest mass -/
 
+/-- The left atom `-(p t / (1 - p))` of the two-point law moves away from `0` as `p` grows. -/
+private lemma mul_div_one_sub_le_mul_div_one_sub (ht : 0 ≤ t) {P : ℝ} (hpP : p ≤ P) (hP : P < 1) :
+    p * t / (1 - p) ≤ P * t / (1 - P) := by
+  rw [div_le_div_iff₀ (sub_pos.2 (hpP.trans_lt hP)) (sub_pos.2 hP)]
+  nlinarith
+
 /-- Off the parameters where the growth condition fails at `t` and at the left atom of the law
 with mass `P`, the two-point laws with mass `p ≤ P` at `t` satisfy the constraint. -/
 private lemma mgf_meanZeroTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l : ℝ} (hψl : 0 ≤ ψ l)
@@ -271,9 +270,7 @@ private lemma mgf_meanZeroTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l
     mgf id (meanZeroTwoPoint t p) l ≤ exp (ψ l) := by
   have hp1 : p < 1 := hpP.trans_lt hP
   have hs0 : 0 ≤ p * t / (1 - p) := div_nonneg (mul_nonneg hp0 ht.le) (sub_pos.2 hp1).le
-  have hsS : p * t / (1 - p) ≤ P * t / (1 - P) := by
-    rw [div_le_div_iff₀ (sub_pos.2 hp1) (sub_pos.2 hP)]
-    nlinarith
+  have hsS := mul_div_one_sub_le_mul_div_one_sub ht.le hpP hP
   have hE : 1 ≤ exp (ψ l) := one_le_exp hψl
   rw [mgf_id_meanZeroTwoPoint hp0 hp1.le]
   rcases le_total 0 l with hl | hl
@@ -287,69 +284,13 @@ private lemma mgf_meanZeroTwoPoint_le_exp (ht : 0 < t) {P : ℝ} (hP : P < 1) {l
       exp_le_exp.2 (le_trans (by nlinarith) h2)
     nlinarith [exp_pos (l * t)]
 
-/-- Near `l = 0`, the moment generating function of the two-point law exceeds `1` by at most
-`l ^ 2 (m₂ / 2 + K |l|)`, with `m₂` the second moment. -/
-private lemma mgf_meanZeroTwoPoint_le_one_add (ht : 0 < t) (hp0 : 0 ≤ p) (hp1 : p < 1) {S l : ℝ}
-    (hS : p * t / (1 - p) ≤ S) (hlt : |l| * t ≤ 1) (hlS : |l| * S ≤ 1) :
-    mgf id (meanZeroTwoPoint t p) l ≤
-      1 + l ^ 2 * (p * t ^ 2 / (1 - p) / 2 + (t ^ 3 + S ^ 3) * |l|) := by
-  have h1p : 0 < 1 - p := sub_pos.2 hp1
-  set s := p * t / (1 - p) with hs
-  have hs0 : 0 ≤ s := div_nonneg (mul_nonneg hp0 ht.le) h1p.le
-  have hx1 : |l * t| ≤ 1 := by rwa [abs_mul, abs_of_pos ht]
-  have hx2 : |l * -s| ≤ 1 := by
-    rw [abs_mul, abs_neg, abs_of_nonneg hs0]
-    nlinarith [abs_nonneg l]
-  have e1 := (abs_le.1 (abs_exp_sub_one_sub_id_sub_sq_div_two_le hx1)).2
-  have e2 := (abs_le.1 (abs_exp_sub_one_sub_id_sub_sq_div_two_le hx2)).2
-  rw [abs_mul, abs_of_pos ht] at e1
-  rw [abs_mul, abs_neg, abs_of_nonneg hs0] at e2
-  -- the mean is `0`: `p t = (1 - p) s`
-  have hmean : (1 - p) * s = p * t := by
-    rw [hs]
-    field_simp
-  have hm2 : p * t ^ 2 / (1 - p) = p * t ^ 2 + (1 - p) * s ^ 2 := by
-    rw [hs]
-    field_simp
-    ring
-  have hcube : p * (|l| * t) ^ 3 + (1 - p) * (|l| * s) ^ 3 ≤ (t ^ 3 + S ^ 3) * |l| * l ^ 2 := by
-    have hsS3 : s ^ 3 ≤ S ^ 3 := pow_le_pow_left₀ hs0 hS 3
-    have hl3 : |l| ^ 3 = |l| * l ^ 2 := by
-      rw [pow_succ, sq_abs]
-      ring
-    have : p * (|l| * t) ^ 3 + (1 - p) * (|l| * s) ^ 3 =
-        |l| ^ 3 * (p * t ^ 3 + (1 - p) * s ^ 3) := by ring
-    rw [this, hl3]
-    have ht3 : 0 ≤ t ^ 3 := by positivity
-    have hs3 : 0 ≤ s ^ 3 := by positivity
-    have : p * t ^ 3 + (1 - p) * s ^ 3 ≤ t ^ 3 + S ^ 3 := by nlinarith
-    have : 0 ≤ |l| * l ^ 2 := by positivity
-    nlinarith
-  rw [mgf_id_meanZeroTwoPoint hp0 hp1.le, hm2, ← hs]
-  have e1' := mul_le_mul_of_nonneg_left e1 hp0
-  have e2' := mul_le_mul_of_nonneg_left e2 h1p.le
-  have hl : l * ((1 - p) * s) = l * (p * t) := by rw [hmean]
-  nlinarith
-
-/-- The upper half of the expansion `ψ l = σ2 l ^ 2 / 2 + o(l ^ 2)`. -/
-private lemma eventually_le_of_isLittleO
-    (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ l in 𝓝 0, ψ l ≤ (σ2 + ε) * l ^ 2 / 2 := by
-  filter_upwards [hψ2.def (half_pos hε)] with l hl
-  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (sq_nonneg l)] at hl
-  linarith [le_abs_self (ψ l - σ2 / 2 * l ^ 2)]
-
-/-- The expansion `ψ l = σ2 l ^ 2 / 2 + o(l ^ 2)` forces `ψ 0 = 0`. -/
-private lemma eq_zero_of_isLittleO (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2) :
-    ψ 0 = 0 := by
-  simpa using (hψ2.isBigO.eq_zero_imp).self_of_nhds (by simp)
-
 /-- With the expansion `ψ l = σ2 l ^ 2 / 2 + o(l ^ 2)` at `0`, a function positive on `D` off `0` is
 nonnegative on `D`. -/
 private lemma nonneg_of_isLittleO (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2)
     (hψpos : ∀ l ∈ D, l ≠ 0 → 0 < ψ l) (l : ℝ) (hl : l ∈ D) : 0 ≤ ψ l := by
   rcases eq_or_ne l 0 with rfl | hl0
-  · exact (eq_zero_of_isLittleO hψ2).ge
+  · have h0 : ψ 0 = 0 := by simpa using hψ2.isBigO.eq_zero_imp.self_of_nhds (by simp)
+    exact h0.ge
   · exact (hψpos l hl hl0).le
 
 /-- For `ψ` lower semicontinuous on `D`: if the constraints at `l n ∈ D` are violated by the
@@ -362,13 +303,11 @@ private lemma exp_le_mgf_meanZeroTwoPoint_of_tendsto (hψ : LowerSemicontinuousO
     exp (ψ l₀) ≤ mgf id (meanZeroTwoPoint t p) l₀ := by
   have hMlim : Tendsto (fun n ↦ mgf id (meanZeroTwoPoint t (q n)) (l n)) atTop
       (𝓝 (mgf id (meanZeroTwoPoint t p) l₀)) :=
-    (continuousAt_mgf_meanZeroTwoPoint (q := (p, l₀)) hp1.ne).tendsto.comp (hq.prodMk_nhds hl)
+    (continuousAt_mgf_id_meanZeroTwoPoint hp1.ne l₀).tendsto.comp (hq.prodMk_nhds hl)
   have hlD' : Tendsto l atTop (𝓝[D] l₀) := tendsto_nhdsWithin_iff.2 ⟨hl, .of_forall hlD⟩
   by_contra hlt
   rw [not_le] at hlt
-  have hM0 : 0 < mgf id (meanZeroTwoPoint t p) l₀ := mgf_pos (by
-    rw [meanZeroTwoPoint_def]
-    exact integrable_bernoulliMeasure _ _ _ _)
+  have hM0 : 0 < mgf id (meanZeroTwoPoint t p) l₀ := mgf_pos (integrable_meanZeroTwoPoint _ _ _)
   have hlog : log (mgf id (meanZeroTwoPoint t p) l₀) < ψ l₀ := (log_lt_iff_lt_exp hM0).2 hlt
   -- at a level `y` in between, `exp y` is eventually below `exp (ψ (l n))`, hence below the moment
   -- generating function of the law at `q n`
@@ -389,7 +328,7 @@ private lemma le_integral_sq_of_tendsto_zero
     (hq : Tendsto q atTop (𝓝 p)) (hl : Tendsto l atTop (𝓝 0)) (hl0 : ∀ n, l n ≠ 0)
     (hviol : ∀ n, exp (ψ (l n)) < mgf id (meanZeroTwoPoint t (q n)) (l n)) :
     σ2 ≤ p * t ^ 2 / (1 - p) := by
-  set S := P * t / (1 - P) with hS
+  set S := P * t / (1 - P)
   -- `ψ l / l ^ 2 → σ2 / 2` along `l n`
   have hf : Tendsto (fun n ↦ ψ (l n) / l n ^ 2) atTop (𝓝 (σ2 / 2)) := by
     have h := (hψ2.tendsto_div_nhds_zero.comp hl).const_add (σ2 / 2)
@@ -414,10 +353,8 @@ private lemma le_integral_sq_of_tendsto_zero
       exact ⟨hx.1.le, hx.2.le⟩
     filter_upwards [hl.eventually hsmall] with n ⟨h1, h2⟩
     have hq1 : q n < 1 := (hqP n).trans_lt hP1
-    have hsS : q n * t / (1 - q n) ≤ S := by
-      rw [hS, div_le_div_iff₀ (sub_pos.2 hq1) (sub_pos.2 hP1)]
-      nlinarith [hqP n]
-    have hup := mgf_meanZeroTwoPoint_le_one_add ht (hq0 n) hq1 hsS h1 h2
+    have hup := mgf_id_meanZeroTwoPoint_le_one_add ht.le (hq0 n) hq1
+      (mul_div_one_sub_le_mul_div_one_sub ht.le (hqP n) hP1) h1 h2
     have hl2 : 0 < l n ^ 2 := by
       have := hl0 n
       positivity
@@ -429,12 +366,12 @@ private lemma le_integral_sq_of_tendsto_zero
 
 /-- **A tight constraint at the largest mass** [EVR26, Note 56, proof of Theorem 10]: at the
 largest mass `p`, either a constraint at a parameter `l ≠ 0` is tight, or the second moment of the
-two-point law is `σ2`. -/
-private lemma tight_or_integral_sq_eq (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn ψ D)
+two-point law is at least `σ2`. -/
+private lemma tight_or_le_integral_sq (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn ψ D)
     (hψ2 : (fun l ↦ ψ l - σ2 / 2 * l ^ 2) =o[𝓝 0] fun l ↦ l ^ 2) (hψ0 : ∀ l ∈ D, 0 ≤ ψ l)
     (hψD : ∀ x, ∃ C ⊆ D, IsCompact C ∧ ∀ l ∈ D, l ∉ C → l * x ≤ ψ l) (ht : 0 < t)
     (hp : IsGreatest {p ∈ Ico 0 1 | meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D)} p) :
-    (∃ l ∈ D, l ≠ 0 ∧ mgf id (meanZeroTwoPoint t p) l = exp (ψ l)) ∨ p * t ^ 2 / (1 - p) = σ2 := by
+    (∃ l ∈ D, l ≠ 0 ∧ mgf id (meanZeroTwoPoint t p) l = exp (ψ l)) ∨ σ2 ≤ p * t ^ 2 / (1 - p) := by
   obtain ⟨⟨hp0, hp1⟩, hpmem⟩ := hp.1
   have hmem := meanZeroTwoPoint_mem_polarNull_subPsiBets_iff.1 hpmem
   set P := (1 + p) / 2 with hP
@@ -468,19 +405,15 @@ private lemma tight_or_integral_sq_eq (hD : D ∈ 𝓝 0) (hψ : LowerSemicontin
     exact .inl ⟨l₀, hCD hl₀, hl₀0, le_antisymm (hmem l₀ (hCD hl₀))
       (exp_le_mgf_meanZeroTwoPoint_of_tendsto hψ hp1 (hCD hl₀) (fun n ↦ hCD (hlC (φ n))) hqlim hlim
         fun n ↦ hlviol (φ n))⟩
-  -- Step 4: a zero limit forces the second moment up to `σ2`, which bounds it
-  have hψ00 : ψ 0 = 0 := eq_zero_of_isLittleO hψ2
-  refine .inr (le_antisymm ?_ (le_integral_sq_of_tendsto_zero hψ2 ht hp1 hP1
+  -- Step 4: a zero limit forces the second moment up to `σ2`
+  refine .inr (le_integral_sq_of_tendsto_zero hψ2 ht hp1 hP1
     (fun n ↦ hp0.trans (hqI _).1.le) (fun n ↦ (hqI _).2.le) hqlim hlim (fun n h ↦ ?_)
-    fun n ↦ hlviol (φ n)))
-  · rw [← integral_sq_meanZeroTwoPoint hp0 hp1]
-    exact (mem_polarNull_subPsiBets_iff_hasMGFBound.1 hpmem).integral_sq_le hD
-      fun ε hε ↦ eventually_le_of_isLittleO hψ2 hε
-  · -- the constraint at `0` is never violated
-    have := hlviol (φ n)
-    rw [Function.comp_apply] at h
-    rw [h, hψ00] at this
-    simp at this
+    fun n ↦ hlviol (φ n))
+  -- the constraint at `0` is never violated
+  have := hlviol (φ n)
+  rw [Function.comp_apply] at h
+  rw [h, mgf_zero, exp_lt_one_iff] at this
+  exact this.not_ge (hψ0 0 (mem_of_mem_nhds hD))
 
 /-- The largest mass at `t` of a mean-zero two-point law in the sub-ψ null is positive. -/
 private lemma pos_of_isGreatest (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn ψ D)
@@ -489,15 +422,15 @@ private lemma pos_of_isGreatest (hD : D ∈ 𝓝 0) (hψ : LowerSemicontinuousOn
     (hψD : ∀ x, ∃ C ⊆ D, IsCompact C ∧ ∀ l ∈ D, l ∉ C → l * x ≤ ψ l) (ht : 0 < t)
     (hp : IsGreatest {p ∈ Ico 0 1 | meanZeroTwoPoint t p ∈ polarNull (subPsiBets ψ D)} p) :
     0 < p := by
-  -- at `p = 0`, a tight constraint at `l ≠ 0` would vanish, and the second moment would be `0`
+  -- at `p = 0`, a tight constraint at `l ≠ 0` would vanish, and the second moment is `0 < σ2`
   refine hp.1.1.1.lt_of_ne fun h ↦ ?_
-  rcases tight_or_integral_sq_eq hD hψ hψ2 (nonneg_of_isLittleO hψ2 hψpos) hψD ht hp with
+  rcases tight_or_le_integral_sq hD hψ hψ2 (nonneg_of_isLittleO hψ2 hψpos) hψD ht hp with
     ⟨l, hlD, hl0, htight⟩ | hsq
   · refine (hψpos l hlD hl0).ne' ?_
     rw [← h, mgf_id_meanZeroTwoPoint le_rfl zero_le_one] at htight
     simpa using htight.symm
-  · refine hσ2.ne ?_
-    rw [← hsq, ← h]
+  · refine hσ2.not_ge (hsq.trans_eq ?_)
+    rw [← h]
     simp
 
 /-! ### Sharp tails -/
@@ -517,9 +450,7 @@ private lemma exists_isEVar_of_tight {V l : ℝ} (hD : D ∈ 𝓝 0)
   have hs0 : 0 ≤ s := by
     rw [hs]
     exact div_nonneg (mul_nonneg hp0.le ht.le) h1p.le
-  have hmean : (1 - p) * s = p * t := by
-    rw [hs]
-    field_simp
+  have hmean : (1 - p) * s = p * t := by rw [hs, mul_div_cancel₀ _ h1p.ne']
   have hts : 0 < t + s := by positivity
   -- `Z = φ (l (t + s)) > 0`
   set Z := exp (l * (t + s)) - 1 - l * (t + s) with hZ
@@ -580,9 +511,7 @@ private lemma exists_isEVar_of_integral_sq_eq (hD : D ∈ 𝓝 0)
   have hσs : σ2 = t * s := by
     rw [← hsq, hs]
     ring
-  have hmean : (1 - p) * s = p * t := by
-    rw [hs]
-    field_simp
+  have hmean : (1 - p) * s = p * t := by rw [hs, mul_div_cancel₀ _ h1p.ne']
   have hden : 0 < σ2 + s ^ 2 := by
     rw [hσs]
     positivity
@@ -626,11 +555,18 @@ theorem exists_isEVar_of_isGreatest_meanZeroTwoPoint (hD : D ∈ 𝓝 0)
         (polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ})) := by
   have hψ0 := nonneg_of_isLittleO hψ2 hψpos
   have hppos := pos_of_isGreatest hD hψ hψ2 hσ2 hψpos hψD ht hp
-  have hup (ε : ℝ) (hε : 0 < ε) := eventually_le_of_isLittleO hψ2 hε
-  rcases tight_or_integral_sq_eq hD hψ hψ2 hψ0 hψD ht hp with ⟨l, hlD, hl0, htight⟩ | hsq
+  have hup (ε : ℝ) (hε : 0 < ε) : ∀ᶠ l in 𝓝 0, ψ l ≤ (σ2 + ε) * l ^ 2 / 2 := by
+    filter_upwards [hψ2.eventually_le_mul (.of_forall fun l ↦ sq_nonneg l)
+      (by linarith : σ2 / 2 < (σ2 + ε) / 2)] with l hl
+    linarith
+  rcases tight_or_le_integral_sq hD hψ hψ2 hψ0 hψD ht hp with ⟨l, hlD, hl0, htight⟩ | hsq
   · exact .inl ⟨l, hlD, hl0, exists_isEVar_of_tight hD (hup 1 one_pos) ht hppos hp.1.1.2 hlD hl0
       htight⟩
-  · exact .inr (exists_isEVar_of_integral_sq_eq hD hup ht hppos hp.1.1.2 hsq)
+  · -- the null bounds the second moment by `σ2`, so it is equal to `σ2`
+    have hle : ∫ x, x ^ 2 ∂(meanZeroTwoPoint t p) ≤ σ2 :=
+      (mem_polarNull_subPsiBets_iff_hasMGFBound.1 hp.1.2).integral_sq_le hD hup
+    rw [integral_sq_meanZeroTwoPoint hppos.le hp.1.1.2] at hle
+    exact .inr (exists_isEVar_of_integral_sq_eq hD hup ht hppos hp.1.1.2 (hle.antisymm hsq))
 
 /-- **Sharp tails of the sub-ψ nulls** [EVR26, Note 56, Theorem 10]. Let `D` be a neighbourhood
 of `0` and `ψ` lower semicontinuous on `D`, positive on `D` off `0`, with
