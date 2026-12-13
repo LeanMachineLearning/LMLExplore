@@ -185,6 +185,18 @@ lemma pseudoRegret_le [IsProbabilityMeasure μ] : M.pseudoRegret H μ π K ≤ K
     (integrable_const (H : ℝ)) (.of_forall fun s ↦ ?_)).trans_eq (by simp)
   simpa using (optValue_sub_value_mem_Icc hM 0 s).2
 
+/-- For rewards in `[0, 1]`, a finite state space, a probability initial law and measurable random
+policies `X k`, the pseudo-regret is integrable with respect to every finite measure. -/
+lemma integrable_pseudoRegret [Finite 𝓢] [MeasurableSingletonClass 𝓐] [IsProbabilityMeasure μ]
+    [IsFiniteMeasure P] (hX : ∀ k, Measurable (X k)) :
+    Integrable (fun ω ↦ M.pseudoRegret H μ (X · ω) K) P := by
+  refine .of_mem_Icc 0 (K * H) (Measurable.aemeasurable ?_)
+    (.of_forall fun ω ↦ ⟨pseudoRegret_nonneg hM, pseudoRegret_le hM⟩)
+  simp only [pseudoRegret_def]
+  exact Finset.measurable_sum _ fun k _ ↦ (measurable_of_countable fun π : Policy 𝓢 𝓐 H ↦
+    ∫ s, M.optValue H 0 s ∂μ -
+      ∫ s, M.value H (π.toKernel fun _ ↦ measurable_of_countable _) 0 s ∂μ).comp (hX k)
+
 /-- For rewards in `[0, 1]` and probability measures `μ` and `P`, the expected regret after `K`
 episodes is at most `K H`. -/
 lemma expectedRegret_le [IsProbabilityMeasure μ] [IsProbabilityMeasure P] :
