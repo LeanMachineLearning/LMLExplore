@@ -7,13 +7,17 @@ module
 
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.Field.Basic
+public import Mathlib.Basic.ENNReal.Inv
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Rat.Cast.Order
 public import Mathlib.NumberTheory.Harmonic.Defs
 public import Mathlib.Tactic.Ring
+import Mathlib.Basic.ENNReal.BigOperators
+import Mathlib.Data.Rat.BigOperators
+import Mathlib.NumberTheory.Harmonic.Int
 
 /-!
-# Harmonic numbers as sums of reversed inverses and of inverse ranks
+# Harmonic numbers as sums of reversed inverses and of inverse ranks, and in `ℝ≥0∞`
 
 The harmonic number `H_K = ∑_{i = 1}^K 1 / i`, minus its first term, is the sum
 `∑_{j < K - 1} 1 / (K - j) = 1 / K + ⋯ + 1 / 2` of the inverses taken in decreasing order of the
@@ -25,6 +29,9 @@ function `f` with values in a linear order, where the rank `#{c | f c ≤ f b}` 
 at their largest rank. This compares sums of the form `∑_b x_b` with `max_b r_b x_b`, as in the
 comparison of the complexities `H₁` and `H₂` of best arm identification, without sorting.
 
+In `ℝ≥0∞`, the harmonic number is written `ENNReal.ofReal (harmonic K)`. It corrects the level of
+the Benjamini–Hochberg procedure for an arbitrary dependence of the p-values.
+
 ## Main statements
 
 * `LMLExplore.sum_range_inv_add_one_sub_eq_harmonic_sub_one`:
@@ -33,11 +40,21 @@ comparison of the complexities `H₁` and `H₂` of best arm identification, wit
   `K ≠ 0`.
 * `harmonic_mono`: the harmonic numbers are monotone.
 * `Finset.sum_inv_card_filter_le_le_harmonic`: `∑_{b ∈ s} 1 / #{c ∈ s | f c ≤ f b} ≤ H_{#s}`.
+* `ENNReal.ofReal_harmonic_eq_sum_range`: in `ℝ≥0∞`, `H_K = ∑_{j < K} 1 / (j + 1)`.
+* `ENNReal.ofReal_harmonic_ne_zero`: in `ℝ≥0∞`, `H_K ≠ 0` for `K ≠ 0`.
+
+## Implementation notes
+
+The statements in `ℝ≥0∞` are adapted from
+`DeHeide2026Dynamic/ForLMLExplore/NumberTheory/Harmonic/Basic.lean` in
+`RemyDegenne/DeHeide2026Dynamic` at commit `b5cd2f2f89fb46165e042083722aeddb2c013ada`
+(Apache 2.0).
 -/
 
 public section
 
 open Finset
+open scoped ENNReal
 
 namespace LMLExplore
 
@@ -96,3 +113,19 @@ theorem sum_inv_card_filter_le_le_harmonic (s : Finset ι) (f : ι → β) :
     exact (sum_le_sum h_rank).trans ih
 
 end Finset
+
+namespace ENNReal
+
+/-- The harmonic number `H_K`, read in `ℝ≥0∞`, is the sum of the inverses of `1, …, K`. -/
+theorem ofReal_harmonic_eq_sum_range (K : ℕ) :
+    ENNReal.ofReal (harmonic K) = ∑ j ∈ range K, ((j : ℝ≥0∞) + 1)⁻¹ := by
+  rw [harmonic, Rat.cast_sum, ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity]
+  refine sum_congr rfl fun j _ ↦ ?_
+  rw [Rat.cast_inv, Rat.cast_natCast, ENNReal.ofReal_inv_of_pos (by positivity),
+    ENNReal.ofReal_natCast, Nat.cast_succ]
+
+/-- The harmonic numbers `H_K`, `K ≠ 0`, read in `ℝ≥0∞`, do not vanish. -/
+theorem ofReal_harmonic_ne_zero {K : ℕ} (hK : K ≠ 0) : ENNReal.ofReal (harmonic K) ≠ 0 := by
+  simpa using harmonic_pos hK
+
+end ENNReal

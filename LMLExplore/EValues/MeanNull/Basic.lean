@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Analysis.Convex.Conjugate.Basic
 public import LMLExplore.EValues.ConstraintNull.Basic
+public import LMLExplore.EValues.EVariable
 public import LMLExplore.Probability.QuasiSure
 public import Mathlib.Analysis.InnerProductSpace.LinearMap
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
@@ -57,11 +58,19 @@ effective domain and on e-variables.
   preimage under `Φ` of the affine span of `Φ '' D`.
 * `ProbabilityTheory.measurableSet_effectiveDomain_meanNull`: when `S` is convex, the effective
   domain is measurable [Cle26b, Lemma 1].
-* `ProbabilityTheory.convex_meanBets`: the bets form a convex set.
+* `ProbabilityTheory.convex_meanBets`, `ProbabilityTheory.isClosed_meanBets`: the bets form a
+  closed convex set.
+* `ProbabilityTheory.affineEVar_eq_iInf`: on the effective domain, the affine e-variable of `l` is
+  the infimum of the positive parts of `1 + ⟪l, Φ x - y⟫` over the points `y` of `S` in the affine
+  span.
+* `ProbabilityTheory.affineEVar_eq_ofReal`: on the effective domain, the affine e-variable of a bet
+  is the real number `1 + ⟪l, Φ x⟫ - σ l`, with `σ l` finite.
 * `ProbabilityTheory.isEVar_affineEVar`: when `S` is convex, the affine e-variable of a bet is an
   e-variable for the null [Cle26b, Lemma 2].
 * `ProbabilityTheory.affineEVar_singleton_of_mem`: for `S = {m}`, the affine e-variable of `l` on
   the effective domain is the positive part of `1 + ⟪l, Φ x - m⟫`.
+* `ProbabilityTheory.isExactEVar_affineEVar_singleton`: for `S = {m}`, the affine e-variable of a
+  bet has mean `1` under every member of the null.
 
 ## Implementation notes
 
@@ -80,7 +89,10 @@ here.
 The definitions, and the statements on the effective domain and the affine e-variables, are adapted
 from `Clerico2025Optimality/ForLMLExplore/EValues/MeanNull/Basic.lean` in
 `RemyDegenne/Clerico2025Optimality` at commit `e6b127a68c86`, with other proofs for the effective
-domain.
+domain. The finiteness of the support function at the bets, the real form of their affine
+e-variables and the exactness for `S = {m}` are adapted from `Maximal.lean` and
+`SequentialCompleteClass.lean` in `Clerico2026Sequential/ForLMLExplore/EValues/MeanNull/` of
+`RemyDegenne/Clerico2026Sequential` at commit `d77bc2019d5c3e131ab38271fa9e7ad156007832`.
 
 ## References
 
@@ -384,6 +396,16 @@ theorem convex_meanBets : Convex ℝ (meanBets Φ S) := by
   simp only [inner_add_left, real_inner_smul_left]
   linear_combination a * hl x hx y hy hyA + b * hl' x hx y hy hyA + hab
 
+/-- The bets form a closed set. -/
+theorem isClosed_meanBets : IsClosed (meanBets Φ S) := by
+  have h : meanBets Φ S = ⋂ x ∈ effectiveDomain (meanNull Φ S), ⋂ y ∈ S, ⋂ _ : y ∈ meanSpan Φ S,
+      {l | ⟪l, y⟫ ≤ 1 + ⟪l, Φ x⟫} := by
+    ext
+    simp only [mem_meanBets_iff_forall_inner_le, mem_iInter, mem_ofPred_eq]
+  rw [h]
+  exact isClosed_biInter fun x _ ↦ isClosed_biInter fun y _ ↦ isClosed_iInter fun _ ↦
+    isClosed_le (by fun_prop) (by fun_prop)
+
 /-- The value of an affine e-variable on the effective domain. -/
 theorem affineEVar_of_mem (hx : x ∈ effectiveDomain (meanNull Φ S)) (l : V) :
     affineEVar Φ S l x = (((1 + ⟪l, Φ x⟫ : ℝ) : EReal) - meanSupport Φ S l).toENNReal :=
@@ -395,14 +417,35 @@ theorem affineEVar_of_notMem (hx : x ∉ effectiveDomain (meanNull Φ S)) (l : V
     affineEVar Φ S l x = ∞ :=
   ite_eq_right hx
 
+/-- On the effective domain, an affine e-variable is the infimum of the positive parts of
+`1 + ⟪l, Φ x - y⟫` over the points `y` of `S ∩ meanSpan Φ S`. -/
+theorem affineEVar_eq_iInf (hx : x ∈ effectiveDomain (meanNull Φ S)) (l : V) :
+    affineEVar Φ S l x = ⨅ y ∈ S ∩ meanSpan Φ S, ENNReal.ofReal (1 + ⟪l, Φ x - y⟫) := by
+  have hsub (c : ℝ) : ((1 + ⟪l, Φ x⟫ : ℝ) : EReal) - c = ((1 + ⟪l, Φ x⟫ - c : ℝ) : EReal) :=
+    (EReal.coe_sub _ _).symm
+  rw [affineEVar_of_mem hx]
+  refine le_antisymm (le_iInf₂ fun y hy ↦ ?_) (ENNReal.le_of_forall_nnreal_lt fun r hr ↦ ?_)
+  · rw [← EReal.real_coe_toENNReal, inner_sub_right, ← add_sub_assoc, ← hsub]
+    exact EReal.toENNReal_le_toENNReal (EReal.sub_le_sub le_rfl (inner_le_meanSupport hy.1 hy.2 l))
+  · rcases eq_zero_or_pos r with rfl | hr0
+    · simp
+    have hσ : meanSupport Φ S l ≤ ((1 + ⟪l, Φ x⟫ - r : ℝ) : EReal) :=
+      meanSupport_le_iff.2 fun y hy hyA ↦ EReal.coe_le_coe_iff.2 <| by
+        have h := hr.le.trans (iInf₂_le y ⟨hy, hyA⟩)
+        rw [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_ofReal_iff', inner_sub_right] at h
+        rcases h with h | h
+        · linarith
+        · exact absurd h (by simpa using hr0)
+    rw [← ENNReal.ofReal_coe_nnreal, ← EReal.real_coe_toENNReal]
+    refine EReal.toENNReal_le_toENNReal (le_trans ?_ (EReal.sub_le_sub le_rfl hσ))
+    rw [hsub, sub_sub_cancel]
+
 /-- On the effective domain, an affine e-variable is at most the positive part of
 `1 + ⟪l, Φ x - y⟫`, for every point `y` of `S ∩ meanSpan Φ S`. -/
 theorem affineEVar_le_ofReal (hx : x ∈ effectiveDomain (meanNull Φ S)) (hy : y ∈ S)
     (hyA : y ∈ meanSpan Φ S) (l : V) :
-    affineEVar Φ S l x ≤ ENNReal.ofReal (1 + ⟪l, Φ x - y⟫) := by
-  rw [affineEVar_of_mem hx, ← EReal.real_coe_toENNReal, inner_sub_right, ← add_sub_assoc,
-    EReal.coe_sub]
-  exact EReal.toENNReal_le_toENNReal (EReal.sub_le_sub le_rfl (inner_le_meanSupport hy hyA l))
+    affineEVar Φ S l x ≤ ENNReal.ofReal (1 + ⟪l, Φ x - y⟫) :=
+  (affineEVar_eq_iInf hx l).trans_le (iInf₂_le y ⟨hy, hyA⟩)
 
 variable [MeasurableSpace V] [OpensMeasurableSpace V]
 
@@ -432,35 +475,70 @@ theorem measurable_uncurry_affineEVar (hΦ : Measurable Φ) (hS : Convex ℝ S) 
   simp_rw [sub_eq_add_neg]
   fun_prop
 
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space and a
+member `μ` of the null of a mean in `S`, the positive part of `1 + ⟪l, Φ x - ∫ Φ ∂μ⟫` has mean `1`
+under `μ`, for every bet `l`. -/
+theorem lintegral_ofReal_one_add_inner_sub_integral (hΦ : Measurable Φ) (hl : l ∈ meanBets Φ S)
+    (hμ : μ ∈ meanNull Φ S) : ∫⁻ x, ENNReal.ofReal (1 + ⟪l, Φ x - ∫ x', Φ x' ∂μ⟫) ∂μ = 1 := by
+  have := isProbabilityMeasure_of_mem_meanNull hμ
+  have hi := integrable_of_mem_meanNull hμ
+  have hsub : Integrable (fun x ↦ Φ x - ∫ x', Φ x' ∂μ) μ := hi.sub (integrable_const _)
+  have hli : Integrable (fun x ↦ ⟪l, Φ x - ∫ x', Φ x' ∂μ⟫) μ := hsub.const_inner l
+  have h0 : 0 ≤ᵐ[μ] fun x ↦ 1 + ⟪l, Φ x - ∫ x', Φ x' ∂μ⟫ := by
+    filter_upwards [ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ] with x hx
+    have := mem_meanBets_iff_forall_inner_le.1 hl x hx _ (integral_mem_of_mem_meanNull hμ)
+      (integral_mem_meanSpan hΦ hμ)
+    simp only [Pi.zero_apply, inner_sub_right]
+    linarith
+  calc ∫⁻ x, ENNReal.ofReal (1 + ⟪l, Φ x - ∫ x', Φ x' ∂μ⟫) ∂μ
+      = ENNReal.ofReal (∫ x, (1 + ⟪l, Φ x - ∫ x', Φ x' ∂μ⟫) ∂μ) :=
+        (ofReal_integral_eq_lintegral_ofReal ((integrable_const 1).add hli) h0).symm
+    _ = 1 := by
+        rw [integral_add (integrable_const 1) hli, integral_inner hsub l,
+          integral_sub hi (integrable_const _)]
+        simp
+
 /-- **The affine e-variables are e-variables** [Cle26b, Lemma 2]: for a measurable statistic `Φ`
 with values in a finite-dimensional inner product space and a convex set `S`, the affine e-variable
 of a bet is an e-variable for the null of a mean in `S`. -/
 theorem isEVar_affineEVar (hΦ : Measurable Φ) (hS : Convex ℝ S) (hl : l ∈ meanBets Φ S) :
     IsEVar (affineEVar Φ S l) (meanNull Φ S) where
   measurable := (measurable_uncurry_affineEVar hΦ hS).comp measurable_prodMk_left
-  lintegral_le_one μ hμ := by
-    have := isProbabilityMeasure_of_mem_meanNull hμ
-    have hD := ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ
-    have hi := integrable_of_mem_meanNull hμ
-    -- the mean `m` of `Φ` is feasible, so the affine e-variable is at most `1 + ⟪l, Φ - m⟫`
-    set m := ∫ x, Φ x ∂μ with hm
-    have hmS : m ∈ S := integral_mem_of_mem_meanNull hμ
-    have hmA := integral_mem_meanSpan hΦ hμ
-    have hsub : Integrable (fun x ↦ Φ x - m) μ := hi.sub (integrable_const m)
-    have hli : Integrable (fun x ↦ ⟪l, Φ x - m⟫) μ := hsub.const_inner l
-    have h0 : 0 ≤ᵐ[μ] fun x ↦ 1 + ⟪l, Φ x - m⟫ := hD.mono fun x hx ↦ by
-      have := mem_meanBets_iff_forall_inner_le.1 hl x hx m hmS hmA
-      simp only [Pi.zero_apply, inner_sub_right]
-      linarith
-    calc ∫⁻ x, affineEVar Φ S l x ∂μ
-        ≤ ∫⁻ x, ENNReal.ofReal (1 + ⟪l, Φ x - m⟫) ∂μ :=
-          lintegral_mono_ae (hD.mono fun x hx ↦ affineEVar_le_ofReal hx hmS hmA l)
-      _ = ENNReal.ofReal (∫ x, (1 + ⟪l, Φ x - m⟫) ∂μ) :=
-          (ofReal_integral_eq_lintegral_ofReal ((integrable_const 1).add hli) h0).symm
-      _ = 1 := by
-          rw [integral_add (integrable_const 1) hli, integral_inner hsub l,
-            integral_sub hi (integrable_const m)]
-          simp [← hm]
+  lintegral_le_one _ hμ :=
+    -- the mean of `Φ` is in `S`, so the affine e-variable is at most `1 + ⟪l, Φ x - ∫ Φ ∂μ⟫`
+    (lintegral_mono_ae <| (ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ).mono fun _ hx ↦
+      affineEVar_le_ofReal hx (integral_mem_of_mem_meanNull hμ) (integral_mem_meanSpan hΦ hμ) l)
+    |>.trans_eq (lintegral_ofReal_one_add_inner_sub_integral hΦ hl hμ)
+
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space, if the
+null of a mean in `S` is not empty, the support function is finite at the bets. -/
+theorem coe_toReal_meanSupport (hΦ : Measurable Φ) (hne : (meanNull Φ S).Nonempty)
+    (hl : l ∈ meanBets Φ S) : ((meanSupport Φ S l).toReal : EReal) = meanSupport Φ S l := by
+  obtain ⟨μ, hμ⟩ := hne
+  have := isProbabilityMeasure_of_mem_meanNull hμ
+  obtain ⟨x, hx⟩ := (ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ).exists
+  exact EReal.coe_toReal (ne_top_of_le_ne_top (EReal.coe_ne_top _) (mem_meanBets_iff.1 hl x hx))
+    (ne_bot_of_le_ne_bot (EReal.coe_ne_bot _)
+      (inner_le_meanSupport (integral_mem_of_mem_meanNull hμ) (integral_mem_meanSpan hΦ hμ) l))
+
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space, the real
+value of the support function at a bet `l` is at most `1 + ⟪l, Φ x⟫` at every point `x` of the
+effective domain. -/
+theorem toReal_meanSupport_le (hΦ : Measurable Φ) (hl : l ∈ meanBets Φ S)
+    (hx : x ∈ effectiveDomain (meanNull Φ S)) : (meanSupport Φ S l).toReal ≤ 1 + ⟪l, Φ x⟫ := by
+  obtain ⟨μ, hμ, -⟩ := mem_effectiveDomain_iff.1 hx
+  rw [← EReal.coe_le_coe_iff, coe_toReal_meanSupport hΦ ⟨μ, hμ⟩ hl]
+  exact mem_meanBets_iff.1 hl x hx
+
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space, the
+affine e-variable of a bet `l` is, on the effective domain, the real number
+`1 + ⟪l, Φ x⟫ - (meanSupport Φ S l).toReal`, which is nonnegative (`toReal_meanSupport_le`). -/
+theorem affineEVar_eq_ofReal (hΦ : Measurable Φ) (hl : l ∈ meanBets Φ S)
+    (hx : x ∈ effectiveDomain (meanNull Φ S)) :
+    affineEVar Φ S l x = ENNReal.ofReal (1 + ⟪l, Φ x⟫ - (meanSupport Φ S l).toReal) := by
+  obtain ⟨μ, hμ, -⟩ := mem_effectiveDomain_iff.1 hx
+  rw [affineEVar_of_mem hx, ← coe_toReal_meanSupport hΦ ⟨μ, hμ⟩ hl, ← EReal.coe_sub,
+    EReal.real_coe_toENNReal, EReal.toReal_coe]
 
 /-! ### Equality constraints -/
 
@@ -481,6 +559,18 @@ theorem affineEVar_singleton_of_mem {m : V} (hΦ : Measurable Φ)
   obtain ⟨μ, hμ, -⟩ := mem_effectiveDomain_iff.1 hx
   rw [affineEVar_of_mem hx, meanSupport_singleton hΦ ⟨μ, hμ⟩, ← EReal.coe_sub,
     EReal.real_coe_toENNReal, inner_sub_right, add_sub_assoc]
+
+/-- For a measurable statistic `Φ` with values in a finite-dimensional inner product space, the
+affine e-variable of a bet is an exact e-variable for the null of a mean equal to `m`: it has mean
+`1` under every member. -/
+theorem isExactEVar_affineEVar_singleton {m : V} (hΦ : Measurable Φ) (hl : l ∈ meanBets Φ {m}) :
+    IsExactEVar (affineEVar Φ {m} l) (meanNull Φ {m}) where
+  toIsEVar := isEVar_affineEVar hΦ (convex_singleton m) hl
+  lintegral_eq_one μ hμ := by
+    rw [← lintegral_ofReal_one_add_inner_sub_integral hΦ hl hμ,
+      mem_singleton_iff.1 (integral_mem_of_mem_meanNull hμ)]
+    exact lintegral_congr_ae <| (ae_mem_effectiveDomain_of_mem_meanNull hΦ hμ).mono fun _ hx ↦
+      affineEVar_singleton_of_mem hΦ hx l
 
 end AffineEVar
 

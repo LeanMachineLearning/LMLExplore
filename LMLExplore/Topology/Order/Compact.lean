@@ -8,7 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Topology.Algebra.Order.Group
-import Mathlib.Topology.Maps.Proper.Basic
+import Mathlib.Topology.UniformSpace.Compact
 
 /-!
 # Closedness of the set of vectors dominated by a continuous family
@@ -47,19 +47,8 @@ theorem isClosed_setOf_exists_le {ι T : Type*} [Finite ι] [TopologicalSpace T]
   refine closure_subset_iff_isClosed.1 fun w hw ↦ ?_
   obtain ⟨K, hKc, hKmem⟩ := hK (‖w‖ + 1)
   -- the vectors dominated through a parameter of `K` form a closed set
-  have hKcl : IsClosed {v : ι → ℝ | ∃ t ∈ K, v ≤ Φ t} := by
-    have := isCompact_iff_compactSpace.1 hKc
-    have heq : {v : ι → ℝ | ∃ t ∈ K, v ≤ Φ t} =
-        Prod.fst '' {p : (ι → ℝ) × K | p.1 ≤ Φ p.2} := by
-      ext v
-      constructor
-      · rintro ⟨t, htK, hv⟩
-        exact ⟨(v, ⟨t, htK⟩), hv, rfl⟩
-      · rintro ⟨⟨v', t⟩, hv, rfl⟩
-        exact ⟨t, t.property, hv⟩
-    rw [heq]
-    exact isClosedMap_fst_of_compactSpace _
-      (isClosed_le continuous_fst (hΦ.comp (continuous_subtypeVal.comp continuous_snd)))
+  have hKcl : IsClosed {v : ι → ℝ | ∃ t ∈ K, v ≤ Φ t} :=
+    (isClosed_le continuous_fst (hΦ.comp continuous_snd)).relPreimage_of_isCompact hKc
   -- near `w`, every dominated vector is dominated through a parameter of `K`
   have hsub : Metric.ball w 1 ∩ {v | ∃ t, v ≤ Φ t} ⊆ {v | ∃ t ∈ K, v ≤ Φ t} := by
     rintro v ⟨hv, t, ht⟩

@@ -134,10 +134,6 @@ private lemma lintegral_expProcess_of_touching {ν : Measure ℝ} [IsProbability
     TauCeti.lintegral_fintype_prod_eq_prod _ fun _ ↦ measurable_expFactor]
   simp [hν]
 
-/-- `exp (-1 / 2) exp (1 / 2) = 1`. -/
-private lemma exp_neg_half_mul_exp_half : Real.exp (-(1 / 2)) * Real.exp (1 / 2) = 1 := by
-  rw [← Real.exp_add]; simp
-
 /-- `∫⁻ exp (x - 1 / 2) ∂μ = exp (-1 / 2) ∫⁻ exp x ∂μ`. -/
 private lemma lintegral_expFactor_eq (μ : Measure ℝ) :
     ∫⁻ x, expFactor x ∂μ =
@@ -149,25 +145,14 @@ private lemma lintegral_expFactor_eq (μ : Measure ℝ) :
   simp_rw [h_eq]
   exact lintegral_const_mul _ (by fun_prop)
 
-/-- A `1`-sub-Gaussian law satisfies `∫⁻ exp (x - 1 / 2) ∂μ ≤ 1`. -/
-private lemma lintegral_expFactor_le_one {μ : Measure ℝ} (hμ : HasSubgaussianMGF id 1 μ) :
-    ∫⁻ x, expFactor x ∂μ ≤ 1 := by
-  have h : ∫ x, Real.exp (1 * x) ∂μ ≤ Real.exp (1 / 2) := by
-    simpa [mgf] using hμ.mgf_le 1
-  rw [lintegral_expFactor_eq, ← ofReal_integral_eq_lintegral_ofReal
-    (by simpa using hμ.integrable_exp_mul 1) (ae_of_all _ fun _ ↦ (Real.exp_pos _).le),
-    ← ENNReal.ofReal_mul (Real.exp_pos _).le, ENNReal.ofReal_le_one]
-  calc Real.exp (-(1 / 2)) * ∫ x, Real.exp (1 * x) ∂μ
-      ≤ Real.exp (-(1 / 2)) * Real.exp (1 / 2) := by gcongr
-    _ = 1 := exp_neg_half_mul_exp_half
-
 /-- The exponential process is an e-process for i.i.d. sampling from `1`-sub-Gaussian laws. -/
 private lemma isEProcess_expProcess :
     IsEProcess expProcess (Filtration.piLT (X := fun _ : ℕ ↦ ℝ))
       (iidNull (subgaussianNull 1 ∩ {μ | NullSingletonClass μ})) := by
+  -- the factor is the exponential `exp (l x - l ^ 2 / 2)` of the null for `l = 1`
   have he : IsEVar expFactor (subgaussianNull 1 ∩ {μ | NullSingletonClass μ}) :=
-    ⟨measurable_expFactor, fun μ hμ ↦
-      lintegral_expFactor_le_one (mem_subgaussianNull_iff_hasSubgaussianMGF.1 hμ.1).2⟩
+    ⟨measurable_expFactor, fun μ hμ ↦ by
+      simpa [expFactor] using (mem_subgaussianNull_iff.1 hμ.1).2 1⟩
   convert he.isEProcess_prod_piLT fun μ (hμ : μ ∈ subgaussianNull 1 ∩ _) ↦
     isProbabilityMeasure_of_mem_subgaussianNull hμ.1 using 1
   exact funext fun n ↦ funext (expProcess_eq_prod n)
@@ -843,7 +828,7 @@ private lemma perturbedLaw_touching [NullSingletonClass m] (hb : m (Set.Icc (-b)
     exact ENNReal.ofReal_le_ofReal (hle t)
   · rw [lintegral_expFactor_eq, hmgf, perturbedMGF_eq, ksGap_one, h1,
       ← ENNReal.ofReal_mul (Real.exp_pos _).le]
-    norm_num [exp_neg_half_mul_exp_half]
+    norm_num [← Real.exp_add]
   · have h : (ENNReal.ofReal c₀ • m) s ≤ perturbedLaw m c c₀ s := by
       rw [perturbedLaw, add_apply]
       exact le_add_self

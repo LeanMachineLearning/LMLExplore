@@ -36,6 +36,8 @@ import Mathlib.Algebra.BigOperators.Intervals
 * `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `m ≤ n`, the sum of the gaps
   `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n` telescopes:
   `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`.
+* `ENNReal.finsetSum_iSup_eq_iSup_pi`: a finite sum of suprema, each over its own index type, is
+  the supremum of the sums over the choices of one index for each term.
 -/
 
 public section
@@ -134,5 +136,22 @@ lemma sum_Ico_div_mul_add_one_add_div (a : ℝ≥0∞) {m n : ℕ} (hmn : m ≤ 
   | succ n hmn ih =>
     rw [Finset.sum_Ico_succ_top hmn, add_assoc, Nat.cast_add_one,
       div_mul_add_one_add_div_add_one, ih]
+
+/-- A finite sum of suprema, each over its own nonempty index type `κ i`, is the supremum of the
+sums `∑ i ∈ s, f i (g i)` over the choices `g` of one index for each term. -/
+lemma finsetSum_iSup_eq_iSup_pi {ι : Type*} {κ : ι → Type*} [∀ i, Nonempty (κ i)]
+    (s : Finset ι) (f : (i : ι) → κ i → ℝ≥0∞) :
+    ∑ i ∈ s, ⨆ j, f i j = ⨆ g : (i : ι) → κ i, ∑ i ∈ s, f i (g i) := by
+  classical
+  have h (i : ι) : ⨆ j, f i j = ⨆ g : (i : ι) → κ i, f i (g i) :=
+    ((Function.surjective_eval i).iSup_comp (f i)).symm
+  simp_rw [h]
+  -- the family of choices is directed: take the larger term of two choices at each index
+  refine finsetSum_iSup fun g₁ g₂ ↦
+    ⟨fun i ↦ if f i (g₁ i) ≤ f i (g₂ i) then g₂ i else g₁ i, fun i ↦ ?_⟩
+  dsimp only
+  split_ifs with h
+  · exact ⟨h, le_rfl⟩
+  · exact ⟨le_rfl, (not_le.1 h).le⟩
 
 end ENNReal
