@@ -182,23 +182,18 @@ private lemma abs_subgaussianCompensatedExp_sub_le {t x : ℝ} (hu : |t * x - t 
     ring_nf
     simp
   set u := t * x - t ^ 2 / 2 with hu_def
-  have hR : |exp u - (1 + u + u ^ 2 / 2)| ≤ |u| ^ 3 * (4 / (6 * 3)) := by
-    convert Real.exp_bound hu (n := 3) (by norm_num) using 3
-    · simp [Finset.sum_range_succ, Nat.factorial]
-    · norm_num [Nat.factorial]
+  have hR : |exp u - 1 - u - u ^ 2 / 2| ≤ |u| ^ 3 := abs_exp_sub_one_sub_id_sub_sq_div_two_le hu
   have hkey : subgaussianCompensatedExp t x -
       (t * x - 1 / 2 - t ^ 2 / 2 + (1 + t ^ 2) * (x - t / 2) ^ 2 / 2) =
-      (1 + t ^ 2) / t ^ 2 * (exp u - (1 + u + u ^ 2 / 2)) := by
+      (1 + t ^ 2) / t ^ 2 * (exp u - 1 - u - u ^ 2 / 2) := by
     rw [subgaussianCompensatedExp_coe ht, hu_def]
     field_simp
     ring
   have hut : |u| = |t| * |x - t / 2| := by
     rw [← abs_mul]; congr 1; rw [hu_def]; ring
   rw [hkey, abs_mul, abs_of_pos (by positivity : 0 < (1 + t ^ 2) / t ^ 2)]
-  calc (1 + t ^ 2) / t ^ 2 * |exp u - (1 + u + u ^ 2 / 2)|
-      ≤ (1 + t ^ 2) / t ^ 2 * |u| ^ 3 := by
-        gcongr
-        exact hR.trans (by nlinarith [pow_nonneg (abs_nonneg u) 3])
+  calc (1 + t ^ 2) / t ^ 2 * |exp u - 1 - u - u ^ 2 / 2|
+      ≤ (1 + t ^ 2) / t ^ 2 * |u| ^ 3 := by gcongr
     _ = (1 + t ^ 2) * |t| * |x - t / 2| ^ 3 := by
         rw [hut, mul_pow]
         have : |t| ^ 3 = t ^ 2 * |t| := by
