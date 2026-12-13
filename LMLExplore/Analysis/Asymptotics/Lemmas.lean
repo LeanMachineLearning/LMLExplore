@@ -8,15 +8,17 @@ module
 public import Mathlib.Analysis.Asymptotics.Lemmas
 
 /-!
-# Limits of ratios from two-sided eventual bounds
+# Asymptotic estimates and eventual bounds
 
 ## Main statements
 
 * `Asymptotics.tendsto_div_of_eventually_mul_le`: if `g` is eventually positive, `c g ≤ f`
   eventually for every `c < L` and `f ≤ c g` eventually for every `c > L`, then `f / g → L`.
+* `Asymptotics.IsLittleO.eventually_le_mul`: if `f - L g = o(g)` and `g` is eventually nonnegative,
+  then `f ≤ c g` eventually for every `c > L`.
 
-Tau Ceti's `Asymptotics.isLittleO_sub_mul_iff_tendsto_div` turns such a limit into the estimate
-`f - L g = o(g)`.
+Tau Ceti's `Asymptotics.isLittleO_sub_mul_iff_tendsto_div` turns the limit `f / g → L` into the
+estimate `f - L g = o(g)`.
 -/
 
 public section
@@ -41,5 +43,14 @@ theorem tendsto_div_of_eventually_mul_le {f g : ι → ℝ} {L : ℝ} (hg : ∀�
     filter_upwards [hup c' hc', hg] with x hx hgx
     rw [div_lt_iff₀ hgx]
     exact hx.trans_lt (mul_lt_mul_of_pos_right hc'c hgx)
+
+/-- If `f - L g = o(g)` and `g` is eventually nonnegative, then `f ≤ c g` eventually for every
+`c > L`. -/
+theorem IsLittleO.eventually_le_mul {f g : ι → ℝ} {L c : ℝ}
+    (h : (fun x ↦ f x - L * g x) =o[l] g) (hg : ∀ᶠ x in l, 0 ≤ g x) (hc : L < c) :
+    ∀ᶠ x in l, f x ≤ c * g x := by
+  filter_upwards [h.def (sub_pos.2 hc), hg] with x hx hgx
+  rw [Real.norm_eq_abs, Real.norm_of_nonneg hgx] at hx
+  linarith [le_abs_self (f x - L * g x)]
 
 end Asymptotics
