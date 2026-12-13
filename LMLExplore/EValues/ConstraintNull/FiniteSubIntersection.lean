@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.Admissible
-public import LMLExplore.EValues.ConstraintNull.Finitary
+public import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.Tight
 import LMLExplore.EValues.ConstraintNull.Admissible

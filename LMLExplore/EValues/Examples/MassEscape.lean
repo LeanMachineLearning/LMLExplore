@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.Admissible
-public import LMLExplore.EValues.ConstraintNull.Finitary
+public import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 import LMLExplore.MeasureTheory.Measure.Interval
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 
