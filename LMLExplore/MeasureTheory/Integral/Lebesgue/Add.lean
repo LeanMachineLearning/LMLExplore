@@ -10,7 +10,7 @@ public import Mathlib.Order.Filter.ENNReal
 public import TauCeti.Topology.Instances.ENNReal
 
 /-!
-# Lebesgue integral of sums and mixtures, and lower semicontinuity under setwise convergence
+# Lebesgue integrals of sums, weighted truncations and mixtures, and lower semicontinuity
 
 ## Main statements
 
@@ -26,6 +26,11 @@ public import TauCeti.Topology.Instances.ENNReal
 * `MeasureTheory.lintegral_tsum_mul_le`: the Lebesgue integral of a countable weighted sum
   `∑' i, w i * f i`, with `∑' i, w i ≤ 1`, is at most every common bound of the integrals of the
   `f i`.
+* `MeasureTheory.lintegral_mul_eq_iSup_lintegral_mul_min_natCast`: for an almost everywhere
+  measurable weight `g`, the integral of `g * f` is the supremum of the integrals of
+  `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
+* `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
+  supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -98,6 +103,34 @@ lemma lintegral_tsum_mul_le [Countable ι] {f : ι → α → ℝ≥0∞} (hf : 
   _ ≤ ∑' i, w i * c := by gcongr with i; exact hfc i
   _ = (∑' i, w i) * c := ENNReal.tsum_mul_right
   _ ≤ c := mul_le_of_le_one_left' hw
+
+/-- For an almost everywhere measurable weight `g`, the integral of `g * f` is the supremum of
+the integrals of `g * min f n` over `n : ℕ`. The function `f` need not be measurable. -/
+lemma lintegral_mul_eq_iSup_lintegral_mul_min_natCast {g : α → ℝ≥0∞}
+    (hg : AEMeasurable g μ) (f : α → ℝ≥0∞) :
+    ∫⁻ x, g x * f x ∂μ = ⨆ n : ℕ, ∫⁻ x, g x * min (f x) n ∂μ := by
+  refine le_antisymm ?_ (iSup_le fun n ↦ lintegral_mono fun x ↦
+    mul_le_mul_right (min_le_left _ _) _)
+  -- Truncate a measurable minorant of the product at the levels `g x * n`.
+  obtain ⟨h, hm, hle, heq⟩ := exists_measurable_le_lintegral_eq μ (fun x ↦ g x * f x)
+  calc ∫⁻ x, g x * f x ∂μ = ∫⁻ x, ⨆ n : ℕ, min (h x) (g x * n) ∂μ := by
+        rw [heq]
+        congr with x
+        rw [← inf_iSup_eq, ← ENNReal.mul_iSup, ENNReal.iSup_natCast,
+          inf_eq_left.mpr ((hle x).trans (mul_le_mul_right le_top _))]
+    _ = ⨆ n : ℕ, ∫⁻ x, min (h x) (g x * n) ∂μ :=
+        lintegral_iSup' (fun n ↦ hm.aemeasurable.min (hg.fun_mul aemeasurable_const))
+          (ae_of_all _ fun x m n hmn ↦ by dsimp only; gcongr)
+    _ ≤ _ := iSup_mono fun n ↦ lintegral_mono fun x ↦ by
+      rw [mul_min]
+      exact min_le_min_right _ (hle x)
+
+/-- The lower integral of `f` is the supremum of the lower integrals of its truncations at
+natural numbers. No measurability assumption on `f` is needed. -/
+lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
+    ∫⁻ x, f x ∂μ = ⨆ n : ℕ, ∫⁻ x, min (f x) n ∂μ := by
+  simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
+    (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
 
 section Mixture
 
