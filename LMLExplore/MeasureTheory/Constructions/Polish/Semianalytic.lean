@@ -43,6 +43,10 @@ dominating hyperplanes for functions that are only upper semianalytic.
   semianalytic functions into a complete linear order are upper semianalytic.
 * `MeasureTheory.UpperSemianalytic.analyticSet_lt`: `{x | g x < f x}` is analytic for `f` upper
   semianalytic and `g` Borel.
+* `MeasureTheory.UpperSemianalytic.finsetSum_ennreal`,
+  `MeasureTheory.UpperSemianalytic.mul_left_ennreal`: finite sums on a Hausdorff space, and products
+  by Borel functions, of upper semianalytic functions with values in `[0, ∞]` are upper
+  semianalytic.
 * `MeasureTheory.exists_measurable_ereal_rat_le_le_of_analyticSet`: on a Hausdorff space, for
   analytic sets `P q` and `N q` indexed by the rationals, with `P q` disjoint from `N q` and `N`
   monotone, there is a Borel function into `EReal` at least `q` on `P q` and at most `q` on `N q`.
@@ -63,7 +67,10 @@ reductions of [Cle26c] to indicator, simple and bounded functions.
 
 This file is adapted from `ForLMLExplore/MeasureTheory/Constructions/Polish/SemiAnalytic.lean` in
 the formalization of [Cle25] in the paper project `RemyDegenne/Clerico2025Optimality`, at commit
-`adeeeff5ab6867d52212768a32732f391a2a4992` (Apache 2.0).
+`adeeeff5ab6867d52212768a32732f391a2a4992` (Apache 2.0). The upper semianalyticity of sums and
+products with values in `[0, ∞]` is adapted from the file of the same path in
+`RemyDegenne/Clerico2026Sequential`, at commit `d77bc2019d5c3e131ab38271fa9e7ad156007832`
+(Apache 2.0).
 
 ## References
 
@@ -432,6 +439,65 @@ lemma lowerSemianalytic_iff_forall_coe {f : α → EReal} :
   simp only [EReal.coe_lt_coe_iff]
 
 end Real
+
+/-! ### Functions with values in `[0, ∞]` -/
+
+section ENNReal
+
+open scoped ENNReal
+
+variable {f g w : α → ℝ≥0∞}
+
+/-- A sum of two upper semianalytic functions with values in `[0, ∞]`, on a Hausdorff space, is
+upper semianalytic. -/
+lemma UpperSemianalytic.add_ennreal [T2Space α] (hf : UpperSemianalytic f)
+    (hg : UpperSemianalytic g) : UpperSemianalytic (f + g) := by
+  intro c
+  -- Either one of the two terms is above `c`, or `c - g x < q < f x` for some rational `q`.
+  have h : {x | c < (f + g) x} = {x | c < f x} ∪ {x | c < g x} ∪
+      ⋃ q : ℚ, {x | ENNReal.ofReal q < f x} ∩ {x | c - ENNReal.ofReal q < g x} := by
+    ext x
+    simp only [Pi.add_apply, mem_ofPred_eq, mem_union, mem_iUnion, mem_inter_iff]
+    refine ⟨fun hx ↦ ?_, ?_⟩
+    · rw [or_iff_not_imp_left, not_or, not_lt, not_lt]
+      rintro ⟨hfc, hgc⟩
+      have hg_top : g x ≠ ∞ := fun h ↦ by simp [top_le_iff.1 (h ▸ hgc)] at hx
+      obtain ⟨q, -, hq, hqf⟩ :=
+        ENNReal.lt_iff_exists_rat_btwn.1 ((ENNReal.sub_lt_iff_lt_right hg_top hgc).2 hx)
+      refine ⟨q, hqf, (ENNReal.sub_lt_iff_lt_right ENNReal.ofReal_ne_top (hqf.le.trans hfc)).2 ?_⟩
+      rw [add_comm]
+      exact (ENNReal.sub_lt_iff_lt_right hg_top hgc).1 hq
+    · rintro ((h | h) | ⟨q, hq, hq'⟩)
+      · exact h.trans_le le_self_add
+      · exact h.trans_le le_add_self
+      · calc c ≤ ENNReal.ofReal q + (c - ENNReal.ofReal q) := le_add_tsub
+          _ < f x + g x := ENNReal.add_lt_add hq hq'
+  rw [h]
+  exact ((hf.analyticSet c).union (hg.analyticSet c)).union <|
+    AnalyticSet.iUnion fun q ↦ (hf.analyticSet _).inter (hg.analyticSet _)
+
+/-- A finite sum of upper semianalytic functions with values in `[0, ∞]`, on a Hausdorff space, is
+upper semianalytic. -/
+lemma UpperSemianalytic.finsetSum_ennreal [T2Space α] {s : Finset ι} {f : ι → α → ℝ≥0∞}
+    (hf : ∀ i ∈ s, UpperSemianalytic (f i)) : UpperSemianalytic (∑ i ∈ s, f i) :=
+  Finset.sum_induction _ _ (fun _ _ ↦ .add_ennreal) (fun c ↦ by simpa using analyticSet_empty) hf
+
+/-- The product of an upper semianalytic function with values in `[0, ∞]` by a Borel one is upper
+semianalytic. -/
+lemma UpperSemianalytic.mul_left_ennreal [MeasurableSpace α] [BorelSpace α]
+    (hf : UpperSemianalytic f) (hw : Measurable w) : UpperSemianalytic fun x ↦ w x * f x := by
+  intro c
+  rcases eq_or_ne c ∞ with rfl | hc
+  · simpa using analyticSet_empty
+  have h : {x | c < w x * f x} = {x | c / w x < f x} ∩ {x | 0 < w x} := by
+    ext x
+    rcases eq_or_ne (w x) 0 with hx | hx
+    · simp [hx]
+    · simp [pos_iff_ne_zero, hx, ENNReal.div_lt_iff (.inl hx) (.inr hc), mul_comm]
+  rw [h]
+  exact (hf.analyticSet_lt (by fun_prop)).inter_measurableSet (hw measurableSet_Ioi)
+
+end ENNReal
 
 /-! ### The analytic sandwich -/
 
