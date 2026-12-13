@@ -7,12 +7,11 @@ module
 
 public import LMLExplore.EValues.ConstraintNull.TwoSidedSubPsi.Basic
 public import LMLExplore.Probability.Moments.MGF.Bound
-import Mathlib.Probability.Moments.CovarianceBilin
 import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basis
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import LMLExplore.Topology.Compactification.OnePoint.Sphere
-import LMLExplore.Topology.MetricSpace.Gluing
+import Mathlib.Probability.Moments.CovarianceBilin
+import TauCeti.Topology.MetricSpace.Polish.LocallyCompact
 
 /-!
 # Moments of the members of the two-sided sub-ψ nulls

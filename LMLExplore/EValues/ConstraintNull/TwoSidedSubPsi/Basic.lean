@@ -12,8 +12,7 @@ public import Mathlib.Topology.Compactification.OnePoint.Basic
 import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basis
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.ConstraintNull.Polar
-import LMLExplore.Topology.Compactification.OnePoint.Sphere
-import LMLExplore.Topology.MetricSpace.Gluing
+import TauCeti.Topology.MetricSpace.Polish.LocallyCompact
 
 /-!
 # Two-sided sub-ψ nulls on an inner product space
