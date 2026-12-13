@@ -142,22 +142,26 @@ theorem finitaryBets_mono (h : G ⊆ G') : finitaryBets G ⊆ finitaryBets G' :=
   fun _ hf q hq ↦ hf q (finSuppConstraintLaws_anti h hq)
 
 /-- Nonnegative weights `w` on a finite set `A`, of total mass `1`, under which every constraint
-has a nonpositive mean, give a law of `finSuppConstraintLaws G` with these weights. -/
+has a nonpositive mean, give a law of `finSuppConstraintLaws G` with these weights, whose means are
+the weighted sums on `A`. -/
 theorem exists_mem_finSuppConstraintLaws_of_sum {A : Finset X} {w : X → ℝ}
     (hw : ∀ x ∈ A, 0 ≤ w x) (hw1 : ∑ x ∈ A, w x = 1)
     (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∃ q ∈ finSuppConstraintLaws G, (∀ x ∈ A, q x = w x) ∧
+      (∀ κ : X → ℝ, (q.sum fun x a ↦ a * κ x) = ∑ x ∈ A, w x * κ x) ∧
       ∀ e : X → ℝ≥0∞, (q.sum fun x a ↦ ENNReal.ofReal a * e x) =
         ∑ x ∈ A, ENNReal.ofReal (w x) * e x := by
   classical
+  have hsum (κ : X → ℝ) : ((Finsupp.indicator A fun x _ ↦ w x).sum fun x a ↦ a * κ x) =
+      ∑ x ∈ A, w x * κ x :=
+    Finsupp.sum_indicator_index w fun _ _ ↦ zero_mul _
   refine ⟨Finsupp.indicator A fun x _ ↦ w x, ⟨fun x ↦ ?_, ?_, fun g hg ↦ ?_⟩,
-    fun x hx ↦ Finsupp.indicator_of_mem hx _, fun e ↦ ?_⟩
+    fun x hx ↦ Finsupp.indicator_of_mem hx _, hsum, fun e ↦ ?_⟩
   · rw [Finsupp.indicator_apply]
     split_ifs with hx
     exacts [hw x hx, le_rfl]
   · rwa [Finsupp.sum_indicator_index w fun _ _ ↦ rfl]
-  · rw [Finsupp.sum_indicator_index (h := fun x a ↦ a * g x) w fun _ _ ↦ zero_mul _]
-    exact hwG g hg
+  · exact (hsum g).trans_le (hwG g hg)
   · exact Finsupp.sum_indicator_index w fun _ _ ↦ by simp
 
 /-- The mean of a finitary bet under nonnegative weights `w` on a finite set, of total mass `1`,
@@ -166,7 +170,7 @@ theorem sum_ofReal_mul_le_one_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A
     {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hw1 : ∑ x ∈ A, w x = 1)
     (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∑ x ∈ A, ENNReal.ofReal (w x) * f x ≤ 1 := by
-  obtain ⟨q, hq, -, hqe⟩ := exists_mem_finSuppConstraintLaws_of_sum hw hw1 hwG
+  obtain ⟨q, hq, -, -, hqe⟩ := exists_mem_finSuppConstraintLaws_of_sum hw hw1 hwG
   rw [← hqe]
   exact hf q hq
 

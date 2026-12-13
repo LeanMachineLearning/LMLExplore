@@ -70,6 +70,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   `0 ≤ γ < 1`.
 * `Real.mul_exp_neg_log_div_le`: `c exp (-log (x / δ)) ≤ δ / n` for `c n ≤ x`, the count of
   confidence levels in union bounds over `n` events.
+* `Real.mul_exp_neg_log_div_le_of_nonneg`: `c exp (-log (c / δ)) ≤ δ` for `c ≥ 0` and `δ > 0`,
+  the level `log (c / δ)` of a union bound over `c` events with tail bounds `exp (-x)`.
 * `Real.eventually_log_le_mul_of_isBigO`: if `r n = O(n ^ p)`, then `log (r n) ≤ ε n` for all
   large `n`, for every `ε > 0`.
 * `Real.tendsto_log_one_div_nhdsGT_zero`: `log (1 / x) → ∞` as `x → 0⁺`.
@@ -584,6 +586,15 @@ theorem mul_exp_neg_log_div_le {c x n δ : ℝ} (hc : 0 < c) (hn : 0 < n) (hδ :
   have hx : 0 < x := (mul_pos hc hn).trans_le h
   rw [exp_neg, exp_log (div_pos hx hδ), inv_div, ← mul_div_assoc, div_le_div_iff₀ hx hn]
   nlinarith
+
+/-- For `c ≥ 0` and `δ > 0`, `c exp (-log (c / δ)) ≤ δ`, including for `c = 0`: if each of `c` bad
+events has probability at most `exp (-L)` at the confidence level `L = log (c / δ)`, their union
+has probability at most `δ`. -/
+theorem mul_exp_neg_log_div_le_of_nonneg {c δ : ℝ} (hc : 0 ≤ c) (hδ : 0 < δ) :
+    c * exp (-log (c / δ)) ≤ δ := by
+  rcases hc.eq_or_lt with rfl | hc
+  · simpa using hδ.le
+  simpa using mul_exp_neg_log_div_le hc one_pos hδ (mul_one c).le
 
 /-- If `r n = O(n ^ p)`, then `log (r n) ≤ ε n` for all large `n`, for every `ε > 0`. -/
 theorem eventually_log_le_mul_of_isBigO {r : ℕ → ℝ} {p : ℝ}

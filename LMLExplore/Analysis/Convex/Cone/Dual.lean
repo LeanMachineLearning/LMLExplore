@@ -5,15 +5,21 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Analysis.Convex.Cone.Basic
-public import Mathlib.Topology.Instances.Real.Lemmas
+public import Mathlib.Analysis.Convex.Cone.Dual
+public import Mathlib.Data.Finsupp.Defs
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
-import LMLExplore.LinearAlgebra.Pi
+import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import LMLExplore.Topology.Order.Compact
-import Mathlib.Analysis.Convex.Cone.Dual
+import Mathlib.Algebra.BigOperators.Finsupp.Basic
 
 /-!
-# Domination of functions by a convex cone with a compact box
+# Convex cones of functions: separation by finitely many coordinates, and domination
+
+On `ι → ℝ` with the product topology, the continuous linear functionals are the finite combinations
+`u ↦ ∑ i, w i * u i` of coordinates, for a finitely supported `w : ι →₀ ℝ`. So Mathlib's
+separation of a point from a closed convex cone, `ProperCone.hyperplane_separation_point`, gives
+finitely supported weights. This is the bipolar theorem for the pairing of the functions on `ι` with
+the finitely supported signed measures on `ι`, `⟪u, w⟫ = ∑ i, w i * u i`.
 
 Let `K` be a pointed convex cone (containing `0`) of real functions on a set `X`, where `X → ℝ`
 carries the topology of pointwise convergence, and let `G ⊆ K`. If the *box*
@@ -26,6 +32,9 @@ have their parameters in a compact set.
 
 ## Main statements
 
+* `ProperCone.hyperplane_separation_point_finsupp`: a point outside a closed convex cone of
+  `ι → ℝ` is separated from it by a finitely supported `w`, nonnegative against the cone and
+  negative against the point.
 * `PointedCone.isCompact_setOf_neg_one_le`: the box of a cone parametrized by a continuous map
   is compact when its members have their parameters in a compact set.
 * `PointedCone.exists_le_of_forall_sum_mul_nonpos`: **domination of real functions from a compact
@@ -36,8 +45,8 @@ have their parameters in a compact set.
 On a finite set `A ⊇ A₀`, the restrictions to `A` of the members of `K`, minus the nonnegative
 vectors, form a pointed convex cone, closed because lower bounds on `A₀` confine the members to
 multiples of the compact box (`LMLExplore.isClosed_setOf_exists_le`). If the restriction of `φ` is
-not in it, Mathlib's `ProperCone.hyperplane_separation_point` gives a separating functional, whose
-weights at the points of `A` are nonnegative, and after normalization
+not in it, `ProperCone.hyperplane_separation_point_finsupp` gives separating weights at the points
+of `A`, whose opposites are nonnegative, and after normalization
 (`Finset.sum_mul_nonpos_of_forall_sum_eq_one`) a law under which the members of `G` have nonpositive
 means and `φ` a positive mean. The finite intersection property in a multiple of the compact box,
 large enough for the values of `φ` on `A₀`, then gives one `κ` for all points.
@@ -52,6 +61,30 @@ large enough for the values of `φ` on `A₀`, then gives one `κ` for all point
 public section
 
 open Set
+
+namespace ProperCone
+
+variable {ι : Type*}
+
+/-- **Separation by finitely many coordinates.** For the product topology on `ι → ℝ`, a point `u`
+outside a closed convex cone `C` is separated from it by finitely supported weights `w`:
+`∑ i, w i * v i` is nonnegative for every `v ∈ C` and `∑ i, w i * u i` is negative. -/
+theorem hyperplane_separation_point_finsupp (C : ProperCone ℝ (ι → ℝ)) {u : ι → ℝ} (hu : u ∉ C) :
+    ∃ w : ι →₀ ℝ, (∀ v ∈ C, 0 ≤ w.sum fun i a ↦ a * v i) ∧ (w.sum fun i a ↦ a * u i) < 0 := by
+  classical
+  obtain ⟨φ, hφC, hφu⟩ := C.hyperplane_separation_point hu
+  obtain ⟨A, hA⟩ := φ.exists_finset_apply_eq_sum_smul_apply_single
+  -- the weights of `φ` at the coordinate vectors of `A`
+  have hw (v : ι → ℝ) :
+      (Finsupp.indicator A fun i _ ↦ φ (Pi.single i 1)).sum (fun i a ↦ a * v i) = φ v := by
+    rw [Finsupp.sum_indicator_index _ fun _ _ ↦ zero_mul _, hA]
+    exact Finset.sum_congr rfl fun i _ ↦ by rw [smul_eq_mul, mul_comm]
+  refine ⟨Finsupp.indicator A fun i _ ↦ φ (Pi.single i 1), fun v hv ↦ ?_, ?_⟩
+  · rw [hw]
+    exact hφC v hv
+  · rwa [hw]
+
+end ProperCone
 
 namespace PointedCone
 
@@ -150,29 +183,31 @@ private lemma exists_le_on_finset (hGK : G ⊆ K)
     ∃ κ ∈ K, ∀ x ∈ A, φ x ≤ κ x := by
   classical
   set C : ProperCone ℝ (A → ℝ) := ⟨boxCone K A, isClosed_boxCone hbox hA⟩
+  have hC {v : A → ℝ} : v ∈ C ↔ ∃ κ ∈ K, ∀ i, v i ≤ κ i := mem_boxCone_iff
   by_cases hv : (fun i : A ↦ φ i) ∈ C
-  · obtain ⟨κ, hκ, h⟩ := hv
+  · obtain ⟨κ, hκ, h⟩ := hC.1 hv
     exact ⟨κ, hκ, fun x hx ↦ h ⟨x, hx⟩⟩
   exfalso
-  obtain ⟨ψ, hψC, hψv⟩ := C.hyperplane_separation_point hv
-  -- the weights `w x = -ψ (Pi.single x 1)` of the separating functional at the points of `A`
-  set w : X → ℝ := fun x ↦ if hx : x ∈ A then -ψ (Pi.single ⟨x, hx⟩ 1) else 0 with hw
-  have hψsum (κ : X → ℝ) : ψ (fun i : A ↦ κ i) = -∑ x ∈ A, w x * κ x := by
-    have h := LinearMap.apply_eq_sum_smul_apply_single (ψ : (A → ℝ) →ₗ[ℝ] ℝ) fun i : A ↦ κ i
-    rw [ContinuousLinearMap.coe_coe] at h
-    rw [h, ← Finset.sum_coe_sort A, ← Finset.sum_neg_distrib]
-    exact Finset.sum_congr rfl fun i _ ↦ by simp [hw, mul_comm]
+  obtain ⟨p, hpC, hpφ⟩ := C.hyperplane_separation_point_finsupp hv
+  have hp (v : A → ℝ) : (p.sum fun i a ↦ a * v i) = ∑ i, p i * v i :=
+    p.sum_fintype _ fun _ ↦ zero_mul _
+  -- the opposites `w` of the separating weights `p`, extended by `0` outside `A`
+  set w : X → ℝ := fun x ↦ if hx : x ∈ A then -p ⟨x, hx⟩ else 0 with hw
+  have hpsum (κ : X → ℝ) : (p.sum fun i a ↦ a * κ i) = -∑ x ∈ A, w x * κ x := by
+    rw [hp, ← Finset.sum_coe_sort A, ← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun i _ ↦ by simp [hw]
   have hw0 : ∀ x ∈ A, 0 ≤ w x := fun x hx ↦ by
-    have h := hψC (x := -Pi.single ⟨x, hx⟩ 1) ⟨0, K.zero_mem, fun j ↦ by
+    have h := hpC (-Pi.single ⟨x, hx⟩ 1) (hC.2 ⟨0, K.zero_mem, fun j ↦ by
       simp only [Pi.neg_apply, Pi.zero_apply, neg_nonpos, Pi.single_apply]
-      split_ifs <;> norm_num⟩
-    simpa [hw, hx] using h
+      split_ifs <;> norm_num⟩)
+    rw [hp] at h
+    simpa [hw, hx, Pi.single_apply] using h
   -- every member of `K`, hence of `G`, has a nonpositive mean under the weights
   have hwK : ∀ κ ∈ K, ∑ x ∈ A, w x * κ x ≤ 0 := fun κ hκ ↦ by
-    have h := hψC (x := fun i : A ↦ κ i) ⟨κ, hκ, fun _ ↦ le_rfl⟩
-    linarith [hψsum κ]
+    have h := hpC (fun i : A ↦ κ i) (hC.2 ⟨κ, hκ, fun _ ↦ le_rfl⟩)
+    linarith [hpsum κ]
   -- and `φ` has a positive mean, which the hypothesis on `φ` rules out
-  have hpos : 0 < ∑ x ∈ A, w x * φ x := by linarith [hψsum φ]
+  have hpos : 0 < ∑ x ∈ A, w x * φ x := by linarith [hpsum φ]
   exact hpos.not_ge
     (Finset.sum_mul_nonpos_of_forall_sum_eq_one (hφ A) hw0 fun g hg ↦ hwK g (hGK hg))
 
