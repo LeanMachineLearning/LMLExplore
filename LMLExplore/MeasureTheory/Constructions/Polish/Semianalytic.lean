@@ -476,33 +476,11 @@ lemma UpperSemianalytic.add_ennreal [T2Space α] (hf : UpperSemianalytic f)
   exact ((hf.analyticSet c).union (hg.analyticSet c)).union <|
     AnalyticSet.iUnion fun q ↦ (hf.analyticSet _).inter (hg.analyticSet _)
 
-/-- A sum of two lower semianalytic functions with values in `[0, ∞]`, on a Hausdorff space, is
-lower semianalytic. -/
-lemma LowerSemianalytic.add_ennreal [T2Space α] (hf : LowerSemianalytic f)
-    (hg : LowerSemianalytic g) : LowerSemianalytic (f + g) := by
-  intro c
-  have h : {x | (f + g) x < c} =
-      ⋃ q : ℚ, {x | f x < ENNReal.ofReal q} ∩ {x | g x < c - ENNReal.ofReal q} := by
-    ext x
-    simp only [Pi.add_apply, mem_ofPred_eq, mem_iUnion, mem_inter_iff]
-    refine ⟨fun hx ↦ ?_, fun ⟨q, hq, hq'⟩ ↦ ?_⟩
-    · obtain ⟨q, -, hfq, hq⟩ := ENNReal.lt_iff_exists_rat_btwn.1 (lt_tsub_iff_right.2 hx)
-      exact ⟨q, hfq, lt_tsub_comm.1 hq⟩
-    · exact (add_le_add_left hq.le _).trans_lt (lt_tsub_iff_left.1 hq')
-  rw [h]
-  exact AnalyticSet.iUnion fun q ↦ (hf.analyticSet _).inter (hg.analyticSet _)
-
 /-- A finite sum of upper semianalytic functions with values in `[0, ∞]`, on a Hausdorff space, is
 upper semianalytic. -/
 lemma UpperSemianalytic.finsetSum_ennreal [T2Space α] {s : Finset ι} {f : ι → α → ℝ≥0∞}
     (hf : ∀ i ∈ s, UpperSemianalytic (f i)) : UpperSemianalytic (∑ i ∈ s, f i) :=
   Finset.sum_induction _ _ (fun _ _ ↦ .add_ennreal) (fun c ↦ by simpa using analyticSet_empty) hf
-
-/-- A finite sum of lower semianalytic functions with values in `[0, ∞]`, on a Polish space, is
-lower semianalytic. -/
-lemma LowerSemianalytic.finsetSum_ennreal [PolishSpace α] {s : Finset ι} {f : ι → α → ℝ≥0∞}
-    (hf : ∀ i ∈ s, LowerSemianalytic (f i)) : LowerSemianalytic (∑ i ∈ s, f i) :=
-  Finset.sum_induction _ _ (fun _ _ ↦ .add_ennreal) (lowerSemianalytic_const 0) hf
 
 /-- The product of an upper semianalytic function with values in `[0, ∞]` by a Borel one is upper
 semianalytic. -/
@@ -518,30 +496,6 @@ lemma UpperSemianalytic.mul_left_ennreal [MeasurableSpace α] [BorelSpace α]
     · simp [pos_iff_ne_zero, hx, ENNReal.div_lt_iff (.inl hx) (.inr hc), mul_comm]
   rw [h]
   exact (hf.analyticSet_lt (by fun_prop)).inter_measurableSet (hw measurableSet_Ioi)
-
-/-- The product of a lower semianalytic function with values in `[0, ∞]`, on a Polish space, by a
-Borel one is lower semianalytic. -/
-lemma LowerSemianalytic.mul_left_ennreal [PolishSpace α] [MeasurableSpace α] [BorelSpace α]
-    (hf : LowerSemianalytic f) (hw : Measurable w) : LowerSemianalytic fun x ↦ w x * f x := by
-  intro c
-  rcases eq_or_ne c 0 with rfl | hc
-  · simpa using analyticSet_empty
-  -- The product is `0` where one of the factors vanishes.
-  have h : {x | w x * f x < c} =
-      {x | w x = 0} ∪ {x | f x < c / w x} ∪ ⋂ n : ℕ, {x | f x < (n : ℝ≥0∞)⁻¹} := by
-    ext x
-    have hf₀ : (∀ n : ℕ, f x < (n : ℝ≥0∞)⁻¹) ↔ f x = 0 :=
-      ⟨fun h ↦ by_contra fun h₀ ↦ (ENNReal.exists_inv_nat_lt h₀).elim fun n hn ↦ hn.not_gt (h n),
-        fun h ↦ by simp [h]⟩
-    simp only [mem_ofPred_eq, mem_union, mem_iInter, hf₀]
-    rcases eq_or_ne (w x) 0 with hx | hx
-    · simp [hx, pos_iff_ne_zero, hc]
-    rcases eq_or_ne (f x) 0 with hx' | hx'
-    · simp [hx', pos_iff_ne_zero, hc]
-    · simp [hx, hx', ENNReal.lt_div_iff_mul_lt (.inl hx) (.inr hx'), mul_comm (w x)]
-  rw [h]
-  exact ((hw (measurableSet_singleton 0)).analyticSet.union
-    (hf.analyticSet_lt (by fun_prop))).union (.iInter fun n ↦ hf.analyticSet _)
 
 end ENNReal
 

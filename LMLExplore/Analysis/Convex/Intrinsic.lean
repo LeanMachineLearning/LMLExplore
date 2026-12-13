@@ -24,8 +24,8 @@ closed or has interior points. A point `x` of `s` is an intrinsic interior point
 segment from a point of `s` to `x` can be prolonged beyond `x` inside `s`. A point which is not in
 the intrinsic interior of a nonempty `s`, such as a point outside `s`, is *properly* separated from
 `s`: some linear functional is at most its value at `x` on all of `s`, and is strictly smaller at
-some point of `s`. The intrinsic interior of every set in the space, convex or
-not, is a Borel set.
+some point of `s`. The intrinsic interior of a set, convex or not, whose affine span is
+finite-dimensional is a Borel set.
 
 Proper separation gives the affine domination behind the complete class of e-variables for the mean
 of a vector statistic [Cle26b, proof of Lemma 4]. Let `G` be a convex set of pairs `(v, r)` whose
@@ -69,6 +69,7 @@ open scoped Pointwise
 
 /-- The intrinsic interior of a set whose affine span is finite-dimensional, over a complete
 field, is measurable. -/
+@[measurability]
 theorem MeasureTheory.measurableSet_intrinsicInterior {𝕜 V P : Type*} [NontriviallyNormedField 𝕜]
     [CompleteSpace 𝕜] [NormedAddCommGroup V] [NormedSpace 𝕜 V] [MetricSpace P]
     [NormedAddTorsor V P] [MeasurableSpace P] [BorelSpace P] (s : Set P)
