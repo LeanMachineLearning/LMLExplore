@@ -11,6 +11,7 @@ public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 public import Mathlib.MeasureTheory.Function.L2Space
 public import TauCeti.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Analysis.Convex.ENNReal
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Closed solid convex sets of nonnegative functions
@@ -344,20 +345,16 @@ private lemma lintegral_min_mul_ofReal_le (hsolid : IsAESolid μ D) {g₀ : Lp �
   refine ENNReal.ofReal_le_ofReal ((le_of_eq ?_).trans (hD _ hrD).le)
   exact integral_congr_ae ((MemLp.coeFn_toLp hrL).mono fun ω hω ↦ by simp [hω])
 
-/-- A functional `h ↦ ∫ g₀ * h` below `u` on `realPart μ D` bounds `∫⁻ f * g₀⁺` by `u` for every
-measurable `f ∈ D`, by monotone convergence along the truncations `min f n`. -/
+/-- For finite `μ`, solid `D` and square-integrable `g₀`, if `∫ g₀ * h < u` for every
+`h ∈ realPart μ D`, then `∫⁻ f * g₀⁺ ≤ ENNReal.ofReal u` for every measurable `f ∈ D`. -/
 private lemma lintegral_mul_ofReal_le (hsolid : IsAESolid μ D) {g₀ : Lp ℝ 2 μ} {u : ℝ}
     (hD : ∀ h ∈ realPart μ D, ∫ ω, g₀ ω * h ω ∂μ < u) {f : Ω → ℝ≥0∞} (hf : f ∈ D)
     (hfm : Measurable f) :
-    ∫⁻ ω, f ω * ENNReal.ofReal (g₀ ω) ∂μ ≤ ENNReal.ofReal u :=
-  calc ∫⁻ ω, f ω * ENNReal.ofReal (g₀ ω) ∂μ
-      = ∫⁻ ω, ⨆ n : ℕ, min (f ω) n * ENNReal.ofReal (g₀ ω) ∂μ := by
-        congr with ω
-        rw [← ENNReal.iSup_mul, ← inf_iSup_eq, ENNReal.iSup_natCast, inf_top_eq]
-    _ = ⨆ n : ℕ, ∫⁻ ω, min (f ω) n * ENNReal.ofReal (g₀ ω) ∂μ :=
-        lintegral_iSup (fun n ↦ (hfm.min measurable_const).mul
-          (Lp.stronglyMeasurable g₀).measurable.ennreal_ofReal) fun m n hmn ω ↦ by gcongr
-    _ ≤ ENNReal.ofReal u := iSup_le (lintegral_min_mul_ofReal_le hsolid hD hf hfm)
+    ∫⁻ ω, f ω * ENNReal.ofReal (g₀ ω) ∂μ ≤ ENNReal.ofReal u := by
+  have hg := (Lp.stronglyMeasurable g₀).measurable.ennreal_ofReal
+  simp_rw [mul_comm (f _)]
+  rw [lintegral_mul_eq_iSup_lintegral_mul_min_natCast hg.aemeasurable f]
+  simpa only [mul_comm] using iSup_le (lintegral_min_mul_ofReal_le hsolid hD hf hfm)
 
 omit [IsFiniteMeasure μ] in
 private lemma lintegral_mul_toNNReal_div {u : ℝ} (hu : 0 < u) (F : Ω → ℝ≥0∞) (g₀ : Ω → ℝ) :

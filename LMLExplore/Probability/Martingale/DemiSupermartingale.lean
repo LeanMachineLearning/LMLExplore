@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Demi-supermartingales and Ville's inequality
@@ -38,8 +39,8 @@ that the process has not yet reached `c` [MRS+26, Lemma 2.2].
 
 * `ProbabilityTheory.IsENNSupermartingale.isDemiSupermartingale`: a supermartingale for a
   filtration is a demi-supermartingale.
-* `ProbabilityTheory.isDemiSupermartingale_of_forall_le_const`: it suffices to check the condition
-  for bounded `g`.
+* `ProbabilityTheory.isDemiSupermartingale_of_forall_le_const`: for a measurable process it
+  suffices to check the condition for bounded measurable antitone `g`.
 * `ProbabilityTheory.IsDemiSupermartingale.setLIntegral_succ_le_of_forall_lt`: the
   demi-supermartingale condition on the event that the process has not reached `c` yet
   [MRS+26, Lemma 2.2].
@@ -99,26 +100,17 @@ theorem IsENNSupermartingale.isDemiSupermartingale {ℱ : MeasureTheory.Filtrati
     (fun s hs ↦ hM.setLIntegral_succ_le P hP n s hs) hY
 
 /-- **It suffices to check the demi-supermartingale condition for bounded `g`.** A measurable
-process such that `∫⁻ M (n + 1) * g (M 0, …, M n) ≤ ∫⁻ M n * g (M 0, …, M n)` for every measurable
-antitone `g` bounded by a finite constant is a demi-supermartingale: the condition passes to the
-increasing limit of the truncations `min g m`. -/
+process is a demi-supermartingale under `S` if
+`∫⁻ M (n + 1) * g (M 0, …, M n) ∂P ≤ ∫⁻ M n * g (M 0, …, M n) ∂P` for every `P ∈ S`, every `n`
+and every measurable antitone `g` bounded by a finite constant. -/
 theorem isDemiSupermartingale_of_forall_le_const (hM : ∀ n, Measurable (M n))
     (h : ∀ P ∈ S, ∀ n (g : (Fin (n + 1) → ℝ≥0∞) → ℝ≥0∞) (C : ℝ≥0∞), Measurable g → Antitone g →
       C ≠ ∞ → (∀ y, g y ≤ C) →
       ∫⁻ ω, M (n + 1) ω * g (fun j ↦ M j ω) ∂P ≤ ∫⁻ ω, M n ω * g (fun j ↦ M j ω) ∂P) :
     IsDemiSupermartingale M S := by
   refine ⟨hM, fun P hP n g hg hganti ↦ ?_⟩
-  have hY : Measurable fun ω ↦ g fun j : Fin (n + 1) ↦ M j ω :=
-    hg.comp (measurable_pi_iff.2 fun j ↦ hM j)
-  -- the truncations `min g m` increase to `g`
-  have hlim : ∀ k, ∫⁻ ω, M k ω * g (fun j ↦ M j ω) ∂P =
-      ⨆ m : ℕ, ∫⁻ ω, M k ω * min (g fun j ↦ M j ω) m ∂P := by
-    intro k
-    rw [← lintegral_iSup (f := fun (m : ℕ) ω ↦ M k ω * min (g fun j ↦ M j ω) (m : ℝ≥0∞))
-      (fun m ↦ (hM k).mul (hY.min measurable_const)) fun m m' hmm' ω ↦ by dsimp only; gcongr]
-    congr 1 with ω
-    rw [← ENNReal.mul_iSup, ← inf_iSup_eq, ENNReal.iSup_natCast, inf_top_eq]
-  rw [hlim, hlim]
+  rw [lintegral_mul_eq_iSup_lintegral_mul_min_natCast (hM (n + 1)).aemeasurable,
+    lintegral_mul_eq_iSup_lintegral_mul_min_natCast (hM n).aemeasurable]
   exact iSup_mono fun m ↦ h P hP n (fun y ↦ min (g y) m) m (hg.min measurable_const)
     (fun y y' hyy' ↦ min_le_min_right _ (hganti hyy')) (ENNReal.natCast_ne_top m)
     fun y ↦ min_le_right _ _

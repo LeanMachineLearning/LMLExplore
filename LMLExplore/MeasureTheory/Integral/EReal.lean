@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
@@ -133,10 +134,11 @@ theorem eintegral_finsetSum {Ω ι : Type*} [MeasurableSpace Ω] {μ : Measure �
       (eintegrable_of_eintegral_ne_bot hsum_bot) (.inl hf_bot.1) (.inr hsum_bot), ih hf.2 hf_bot.2]
 
 /-- **Monotone convergence for truncations.** If the extended integrals of the truncations
-`min f k`, `k ∈ ℕ`, are at most `D`, so is the extended integral of `f`. -/
+`min f k`, `k ∈ ℕ`, are at most `D`, so is the extended integral of `f`. No measurability
+assumption on `f` is needed. -/
 theorem eintegral_le_of_forall_min_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
-    {f : Ω → EReal} (hf : Measurable f) {D : EReal}
-    (h : ∀ k : ℕ, ∫ᵉ x, min (f x) k ∂μ ≤ D) : ∫ᵉ x, f x ∂μ ≤ D := by
+    {f : Ω → EReal} {D : EReal} (h : ∀ k : ℕ, ∫ᵉ x, min (f x) k ∂μ ≤ D) :
+    ∫ᵉ x, f x ∂μ ≤ D := by
   have hmono : Monotone EReal.toENNReal := fun _ _ h ↦ EReal.toENNReal_le_toENNReal h
   have hpos (k : ℕ) (x : Ω) : (min (f x) k).toENNReal = min (f x).toENNReal k := by
     rw [hmono.map_min, show ((k : EReal)) = ((k : ℝ≥0∞) : EReal) by simp, EReal.toENNReal_coe]
@@ -152,18 +154,7 @@ theorem eintegral_le_of_forall_min_le {Ω : Type*} [MeasurableSpace Ω] {μ : Me
     have := h k
     simp only [eintegral, hpos, hneg] at this
     exact this
-  have hm (k : ℕ) : Measurable fun x ↦ min (f x).toENNReal (k : ℝ≥0∞) :=
-    (measurable_ereal_toENNReal.comp hf).min measurable_const
-  have hmono' : Monotone fun (k : ℕ) x ↦ min (f x).toENNReal (k : ℝ≥0∞) :=
-    fun k k' hkk' x ↦ min_le_min_left _ (by exact_mod_cast hkk')
-  have hsup : ∫⁻ x, (f x).toENNReal ∂μ = ⨆ k : ℕ, ∫⁻ x, min (f x).toENNReal k ∂μ := by
-    rw [← lintegral_iSup hm hmono']
-    refine lintegral_congr fun x ↦ le_antisymm ?_ (iSup_le fun k ↦ min_le_left _ _)
-    by_cases hx : (f x).toENNReal = ∞
-    · simp [hx, ENNReal.iSup_natCast]
-    · obtain ⟨k, hk⟩ := ENNReal.exists_nat_gt hx
-      exact le_iSup_of_le k (min_eq_left hk.le).ge
-  rw [eintegral, hsup]
+  rw [eintegral, lintegral_eq_iSup_lintegral_min_natCast (fun x ↦ (f x).toENNReal)]
   set b := ∫⁻ x, (-f x).toENNReal ∂μ
   by_cases hb : b = ∞
   · rw [hb, EReal.coe_ennreal_top, EReal.sub_top]
@@ -210,7 +201,7 @@ theorem exists_lt_integral_truncLog_of_lt_eintegral_log {Ω : Type*} [Measurable
     (ha : ((a - Real.log (1 - ε) : ℝ) : EReal) < ∫ᵉ x, ENNReal.log (E x) ∂μ) :
     ∃ k : ℕ, a < ∫ x, ENNReal.truncLog k (ENNReal.ofReal (1 - ε) * E x + ENNReal.ofReal ε) ∂μ := by
   by_contra! h
-  refine ha.not_ge (eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hE) fun k ↦
+  refine ha.not_ge (eintegral_le_of_forall_min_le fun k ↦
     (eintegral_min_log_le_integral_truncLog_sub hε0 hε1 k
       (ENNReal.integrable_truncLog_comp hε0 ((measurable_const.mul hE).add measurable_const)
         fun _ ↦ le_add_self)).trans ?_)
@@ -258,7 +249,7 @@ theorem exists_integrable_truncLog_lt_integral {Ω : Type*} [MeasurableSpace Ω]
       a < ∫ x, ENNReal.truncLog c (f x) ∂μ := by
   obtain ⟨c, hc⟩ : ∃ c : ℕ, (a : EReal) < ∫ᵉ x, min (ENNReal.log (f x)) (c : EReal) ∂μ := by
     by_contra! h
-    exact absurd (eintegral_le_of_forall_min_le (ENNReal.measurable_log.comp hf) h) (not_le.2 ha)
+    exact ha.not_ge (eintegral_le_of_forall_min_le h)
   have hi := ENNReal.integrable_truncLog_comp_of_lintegral_ne_top hf hneg c
   refine ⟨c, hi, ?_⟩
   have heq : ∫ᵉ x, min (ENNReal.log (f x)) (c : EReal) ∂μ =

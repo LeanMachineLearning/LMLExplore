@@ -12,6 +12,7 @@ import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
 import Mathlib.MeasureTheory.Integral.IntegrableOn
+import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
@@ -382,13 +383,9 @@ theorem tendsto_ofReal_integral_min [IsFiniteMeasure μ] {f : Ω → ℝ} (hf : 
       ENNReal.ofReal_toReal hq]
   simp_rw [hmean]
   refine ENNReal.Tendsto.sub ?_ tendsto_const_nhds (Or.inr hq)
-  -- monotone convergence for the positive parts
-  refine lintegral_tendsto_of_tendsto_of_monotone
-    (fun n ↦ ENNReal.measurable_ofReal.comp_aemeasurable (hf.min aemeasurable_const))
-    (ae_of_all _ fun ω n n' h ↦ ENNReal.ofReal_le_ofReal (min_le_min_left _ (mod_cast h)))
-    (ae_of_all _ fun ω ↦ tendsto_const_nhds.congr' ?_)
-  filter_upwards [eventually_ge_atTop ⌈f ω⌉₊] with n hn
-  rw [min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))]
+  simpa only [Function.comp_def, ENNReal.coe_natCast, ENNReal.ofReal_min, ENNReal.ofReal_natCast]
+    using (TauCeti.tendsto_lintegral_min_atTop (μ := μ) (f := fun ω ↦ ENNReal.ofReal (f ω))).comp
+      (tendsto_natCast_atTop_atTop (R := ℝ≥0))
 
 /-- **Monotone convergence for truncations from above, for an integrable function.** The means of
 the truncations `min f n` of an integrable real function `f` tend to the mean of `f`. -/
