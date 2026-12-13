@@ -39,8 +39,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 
 ## Main statements
 
-* `MeasureTheory.measurePreserving_initSeg`, `MeasureTheory.lintegral_comp_initSeg_infinitePi`:
-  the first `n` terms `initSeg n` of an i.i.d. sequence have the product law.
+* `MeasureTheory.measurePreserving_initSeg`: the first `n` terms `initSeg n` of a sequence of
+  independent observations have the product law of their laws;
+  `MeasureTheory.lintegral_comp_initSeg_infinitePi` is the form for the integrals of functions of
+  the first `n` terms of an i.i.d. sequence.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
   first `n` terms of an i.i.d. sequence are in `C n` exactly when the sequence is in `A`, then the
   probability of `C n` under the product law tends to that of `A`; the special cases
@@ -109,22 +111,22 @@ namespace MeasureTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
-/-- The first `n` terms of an i.i.d. sequence have the product law. -/
-lemma measurePreserving_initSeg (P : Measure 𝓧) [IsProbabilityMeasure P] (n : ℕ) :
-    MeasurePreserving (initSeg n) (Measure.infinitePi fun _ : ℕ ↦ P)
-      (Measure.pi fun _ : Fin n ↦ P) := by
+/-- The first `n` terms of a sequence of independent observations, the observation `k` with law
+`μ k`, have the product law of `μ 0, …, μ (n - 1)`. -/
+lemma measurePreserving_initSeg (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)] (n : ℕ) :
+    MeasurePreserving (initSeg n) (Measure.infinitePi μ) (Measure.pi fun i : Fin n ↦ μ i) := by
   refine ⟨measurable_initSeg n, ?_⟩
   rw [initSeg_def, ← Measure.infinitePi_eq_pi]
   exact Measure.map_infinitePi_infinitePi_of_inj Fin.val_injective
 
 /-- The integral of a function of the first `n` terms of an i.i.d. sequence is its integral under
-the product law: the form of `measurePreserving_initSeg` for an integrand written with
-`fun i ↦ ω i`. -/
+the product law: the form of `measurePreserving_initSeg` for equal laws and an integrand written
+with `fun i ↦ ω i`. -/
 lemma lintegral_comp_initSeg_infinitePi (P : Measure 𝓧) [IsProbabilityMeasure P] {n : ℕ}
     {f : (Fin n → 𝓧) → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ ω : ℕ → 𝓧, f (fun i ↦ ω i) ∂(Measure.infinitePi fun _ ↦ P) =
       ∫⁻ x, f x ∂(Measure.pi fun _ : Fin n ↦ P) := by
-  simpa only [initSeg_def] using (measurePreserving_initSeg P n).lintegral_comp hf
+  simpa only [initSeg_def] using (measurePreserving_initSeg (fun _ ↦ P) n).lintegral_comp hf
 
 open Filter Topology in
 /-- If almost surely under the i.i.d. law of `P`, eventually, the first `n` terms are in `C n`
@@ -139,7 +141,7 @@ lemma tendsto_measure_pi_of_ae_eventually_iff (P : Measure 𝓧) [IsProbabilityM
       (𝓝 (Measure.infinitePi (fun _ : ℕ ↦ P) A)) := by
   refine (tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure atTop hA
     (fun n ↦ measurable_initSeg n (hC n)) h).congr fun n ↦ ?_
-  exact (measurePreserving_initSeg P n).measure_preimage (hC n).nullMeasurableSet
+  exact (measurePreserving_initSeg (fun _ ↦ P) n).measure_preimage (hC n).nullMeasurableSet
 
 open Filter Topology in
 /-- If almost surely under the i.i.d. law of `P` the first `n` terms are eventually in `C n`, then
@@ -317,8 +319,8 @@ theorem infinitePi_fin_mem_and_forall_add_mem {X : Type*} [MeasurableSpace X] (�
   rw [h_set, h_ind.measure_inter_preimage_eq_mul _ _ (h_fin hB) (.univ_pi fun _ ↦ hC)]
   congr 1
   · -- The first `n` terms are `n` independent samples of `μ`.
-    rw [← (measurePreserving_initSeg μ n).map_eq, Measure.map_apply (measurable_initSeg n) hB,
-      ← Set.preimage_comp, initSeg_def]
+    rw [← (measurePreserving_initSeg (fun _ ↦ μ) n).map_eq,
+      Measure.map_apply (measurable_initSeg n) hB, ← Set.preimage_comp, initSeg_def]
     -- Both sides are the preimage of `B` under `z ↦ (z i)_{i : Fin n}`: the composite
     -- `(fun u i ↦ u ⟨i, _⟩) ∘ (fun z i ↦ z i)` unfolds to `fun z i ↦ z ↑⟨i, _⟩`, and
     -- `↑⟨i, _⟩ = i` is `Subtype.val` applied to a constructor.
@@ -354,7 +356,7 @@ lemma lintegral_infinitePi_eq_of_add_sum_eq_sum {𝓧 ι : Type*} {m𝓧 : Measu
       (hH : Measurable H) :
       ∫⁻ ω, (H ∘ initSeg N) ω ∂Measure.infinitePi (fun _ ↦ μ) =
         ∫⁻ x, H x ∂Measure.pi (fun _ : Fin N ↦ μ) :=
-    (measurePreserving_initSeg μ N).lintegral_comp hH
+    (measurePreserving_initSeg (fun _ ↦ μ) N).lintegral_comp hH
   rw [h Q hf', h Q hg']
   refine lintegral_pi_eq_of_add_sum_eq_sum hQ (fun w hw ↦ ?_) fun w hw ↦ ?_
   · have := isProbabilityMeasure_sum_smul (P := P) hw
@@ -375,13 +377,11 @@ theorem infinitePi_ne_zero_of_measurableSet_piLT {𝓧 : Type*} [MeasurableSpace
   rw [Filtration.piLT_eq_comap_initSeg, MeasurableSpace.measurableSet_comap] at hA
   obtain ⟨B, hB, rfl⟩ := hA
   -- the Dirac mass at the first `n` terms of `ω` is absolutely continuous with respect to their law
-  have hac : Measure.pi (fun i : Fin n ↦ dirac (ω i)) ≪ Measure.pi fun i : Fin n ↦ μ i :=
-    AbsolutelyContinuous.pi fun i ↦ dirac_absolutelyContinuous_iff.2 (hω i i.isLt)
-  rw [← map_apply (measurable_initSeg n) hB, initSeg_def,
-    map_infinitePi_infinitePi_of_inj Fin.val_injective, infinitePi_eq_pi]
-  refine fun h ↦ absurd (hac h) ?_
-  rw [← infinitePi_eq_pi, infinitePi_dirac, dirac_apply_of_mem (by simpa [initSeg_def] using hωA)]
-  exact one_ne_zero
+  have hac : dirac (initSeg n ω) ≪ Measure.pi fun i : Fin n ↦ μ i := by
+    rw [← infinitePi_dirac, infinitePi_eq_pi]
+    exact .pi fun i ↦ dirac_absolutelyContinuous_iff.2 (by simpa using hω i i.isLt)
+  rw [(measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet]
+  exact fun h ↦ by simpa [dirac_apply_of_mem (Set.mem_preimage.1 hωA)] using hac h
 
 section Update
 
@@ -482,7 +482,7 @@ lemma ae_eventually_lt_exp_of_lintegral_le (P : Measure 𝓧) [IsProbabilityMeas
     {ω | ENNReal.ofReal (Real.exp (n * ε)) ≤ F n (initSeg n ω)}
   -- Markov's inequality
   have hA (n : ℕ) : μ (A n) ≤ C * ENNReal.ofReal (Real.exp (-ε)) ^ n := by
-    have hmap := (measurePreserving_initSeg P n).map_eq
+    have hmap := (measurePreserving_initSeg (fun _ ↦ P) n).map_eq
     have hFm : AEMeasurable (F n) (μ.map (initSeg n)) := hmap ▸ hF n
     calc μ (A n) ≤ (∫⁻ ω, F n (initSeg n ω) ∂μ) / ENNReal.ofReal (Real.exp (n * ε)) :=
         meas_ge_le_lintegral_div (hFm.comp_measurable (measurable_initSeg n))

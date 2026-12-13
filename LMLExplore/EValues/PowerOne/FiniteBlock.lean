@@ -449,7 +449,7 @@ theorem exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime
   obtain ⟨B, hB, hBτ⟩ := MeasurableSpace.measurableSet_comap.1 h
   have hRB (R : Measure 𝓧) [IsProbabilityMeasure R] :
       Measure.pi (fun _ : Fin k ↦ R) B = Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ k} := by
-    rw [← hBτ, (measurePreserving_initSeg R k).measure_preimage hB.nullMeasurableSet]
+    rw [← hBτ, (measurePreserving_initSeg (fun _ ↦ R) k).measure_preimage hB.nullMeasurableSet]
   refine ⟨B, hB, hRB, fun P hP ↦ ?_⟩
   have := hS₁ P hP
   rw [hRB]

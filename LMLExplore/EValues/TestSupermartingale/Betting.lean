@@ -142,7 +142,7 @@ theorem IsENNSupermartingale.lintegral_update_le_of_infinitePi {μ : Measure �
     rw [this]
     exact MeasurableSet.iInter fun i ↦
       Filtration.measurable_piLT_apply i.isLt (measurableSet_singleton _)
-  have hPC : P C ≠ 0 := Measure.infinitePi_ne_zero_of_measurableSet_piLT hω hC fun _ _ ↦ rfl
+  have hPC : P C ≠ 0 := Measure.infinitePi_ne_zero_of_measurableSet_piLT hω hC (by simp [C])
   -- the conditional law of the next observation given the past is `μ`
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull
     (infinitePi_mem_sequentialNull (S₁ := fun _ _ ↦ {μ}) (μ := fun _ ↦ μ) fun _ ↦

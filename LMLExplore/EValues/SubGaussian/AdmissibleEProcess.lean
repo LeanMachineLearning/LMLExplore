@@ -907,7 +907,7 @@ private lemma exists_touching_infinitePi_ne_zero {n : ℕ} {A : Set (ℕ → ℝ
   obtain ⟨B, hB, rfl⟩ := hA
   have h_eq (ρ : Measure ℝ) [IsProbabilityMeasure ρ] :
       Measure.infinitePi (fun _ : ℕ ↦ ρ) (initSeg n ⁻¹' B) = Measure.pi (fun _ : Fin n ↦ ρ) B :=
-    (measurePreserving_initSeg ρ n).measure_preimage hB.nullMeasurableSet
+    (measurePreserving_initSeg (fun _ ↦ ρ) n).measure_preimage hB.nullMeasurableSet
   rw [h_eq] at h
   obtain ⟨ν, hν, hνa, hνs, hν1, hνB⟩ := exists_touching_pi_ne_zero h
   exact ⟨ν, hν, hνa, hνs, hν1, by rwa [h_eq]⟩

@@ -105,7 +105,7 @@ theorem IsEVar.eintegral_log_le_maxLogGrowth (Q₁ : Measure 𝓧) [IsProbabilit
   calc ∫ᵉ ω, ENNReal.log ((G ∘ initSeg n) ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
   _ = ∫ᵉ x, ENNReal.log (G x) ∂Measure.pi (fun _ : Fin n ↦ Q₁) := by
     rw [Function.comp_def]
-    exact (measurePreserving_initSeg Q₁ n).hasLaw.eintegral_comp
+    exact (measurePreserving_initSeg (fun _ ↦ Q₁) n).hasLaw.eintegral_comp
       hGe.measurable.ennreal_log.aemeasurable
   _ ≤ maxLogGrowth Q₁ S₁ n := by
     rw [maxLogGrowth_def]
@@ -218,7 +218,7 @@ theorem IsEProcess.exists_lowerRate_le_iSup_integral_div
   obtain ⟨n, hn, hn2⟩ := (((tendsto_add_atTop_nat 1).eventually
     (eventually_lt_of_lt_liminf ht')).and (eventually_ge_atTop ⌈Real.log 2 / (t' - t)⌉₊)).exists
   rw [EReal.coe_lt_div_natCast_iff n.succ_pos, hEG, Function.comp_def,
-    (measurePreserving_initSeg Q (n + 1)).hasLaw.eintegral_comp
+    (measurePreserving_initSeg (fun _ ↦ Q) (n + 1)).hasLaw.eintegral_comp
       (hG _).measurable.ennreal_log.aemeasurable] at hn
   have hlt : ((((n + 1 : ℕ) : ℝ) * t - Real.log (1 - 2⁻¹) : ℝ) : EReal) <
       ∫ᵉ x, ENNReal.log (G (n + 1) x) ∂Measure.pi (fun _ : Fin (n + 1) ↦ Q) := by

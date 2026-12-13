@@ -399,12 +399,10 @@ theorem isExactEVar_meanEqNull {l : ℝ} (hl : l ∈ Icc (-(1 - m)⁻¹) m⁻¹)
   have hpos : ∀ x : I, 0 ≤ 1 + l * ((x : ℝ) - m) := forall_one_add_mul_sub_nonneg_iff.2
     ⟨(mul_le_mul_of_nonneg_right hl.2 hm₀).trans inv_mul_le_one, by
       linarith [mul_le_mul_of_nonneg_right hl.1 hm₁, inv_mul_le_one (a := 1 - m)]⟩
-  have hi : Integrable (fun x : I ↦ l * ((x : ℝ) - m)) μ :=
-    (hx.sub (integrable_const m)).const_mul l
-  rw [← ofReal_integral_eq_lintegral_ofReal (by exact (integrable_const 1).add hi)
-    (ae_of_all _ hpos), integral_add (integrable_const 1) hi, integral_const_mul,
-    integral_sub hx (integrable_const m)]
-  simp [hμm]
+  -- the bet is a combination of one constraint
+  have h := lintegral_ofReal_one_add_sum_mul (g := fun (_ : Unit) (x : I) ↦ (x : ℝ) - m)
+    (fun _ ↦ hx.sub (integrable_const m)) (fun _ ↦ l) (ae_of_all _ (by simpa using hpos))
+  simpa [integral_sub hx (integrable_const m), hμm] using h
 
 /-- **Betting on a conditional mean equal to `m` is maximal**, the case of observations in `[0, 1]`
 in [Cle26b, Corollary 1]. Let `0 < m < 1`. On the sequences `ω : ℕ → [0, 1]` with the filtration
