@@ -431,7 +431,7 @@ theorem hasLaw_arm_fin_streamMeasure {𝓡 : Type*} [MeasurableSpace 𝓡] (ν :
     HasLaw (fun (ω : ℕ → α → 𝓡) (i : Fin n) ↦ ω i a) (Measure.pi fun _ : Fin n ↦ ν a)
       (streamMeasure ν) := by
   -- the first `n` terms of an i.i.d. sequence are `n` independent samples
-  have h_fin := (measurePreserving_initSeg (ν a) n).hasLaw
+  have h_fin := (measurePreserving_initSeg (fun _ ↦ ν a) n).hasLaw
   rw [initSeg_def] at h_fin
   exact h_fin.comp ((hasLaw_eval_infinitePi _ a).comp (hasLaw_arm_streamMeasure ν))
 

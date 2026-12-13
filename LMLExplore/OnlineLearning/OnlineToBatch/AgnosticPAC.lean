@@ -293,7 +293,7 @@ theorem measureReal_lt_integral_validationPlay_le
         ∫ z, f (A.validationPlay f s) z ∂ρ} :=
     measurableSet_lt measurable_const
       (measurable_integral_comp hf ρ (A.measurable_validationPlay hf hA))
-  rw [← (measurePreserving_initSeg ρ n).measureReal_preimage hmeas.nullMeasurableSet]
+  rw [← (measurePreserving_initSeg (fun _ ↦ ρ) n).measureReal_preimage hmeas.nullMeasurableSet]
   set P := Measure.infinitePi fun _ : ℕ ↦ ρ
   let ℱ := Filtration.naturalLT (fun t (ω : ℕ → Z) ↦ ω t) measurable_pi_apply
   have hx (t : ℕ) : Measurable[ℱ t] fun ω ↦ A.run (fun _ ↦ ()) ω t := by
@@ -420,7 +420,7 @@ theorem Set.Finite.agnosticPACLearnable {α Z : Type*} [MeasurableSpace α] [Mea
   refine (measureReal_mono (s₂ := E) fun s hs ↦ ?_).trans ?_
   · obtain ⟨u, hu, hus⟩ := hs
     exact ⟨⟨u, hu⟩, by linarith⟩
-  rw [← (measurePreserving_initSeg ρ n).measureReal_preimage hmeas.nullMeasurableSet]
+  rw [← (measurePreserving_initSeg (fun _ ↦ ρ) n).measureReal_preimage hmeas.nullMeasurableSet]
   refine measureReal_exists_add_sqrt_lt_le_of_indep
     (ℱ := Filtration.naturalLT (fun t (ω : ℕ → Z) ↦ ω t) measurable_pi_apply) (ρ := ρ) (m := n)
     (c := fun (v : V) _ ↦ (v : α)) (ξ := fun t ω ↦ ω t)
