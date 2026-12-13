@@ -108,9 +108,10 @@ variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableS
   [Finite 𝓢] [MeasurableSingletonClass 𝓢] [Countable 𝓐] [MeasurableSingletonClass 𝓐]
   [Nonempty 𝓐] {n A W T H : ℕ} [NeZero n] {e : HardState n ≃ 𝓢} {f : 𝓐 ≃ Fin A}
 
-/-- In the hard MDP where the decision `i` has the probability `q` of reaching the good state and
-the others `p₀`, the pseudo-regret is at least `(H - T) (q - p₀)` times the number of episodes
-that do not make the decision `i`. -/
+/-- Assume that there are at least two actions, that `W + height A n ≤ T ≤ H`, and that the value of
+each policy `π` in the hard MDPs is that of one decision `k π`. In the hard MDP where the decision
+`i` has the probability `q` of reaching the good state and the others `p₀`, the pseudo-regret is at
+least `(H - T) (q - p₀)` times the number of episodes that do not make the decision `i`. -/
 lemma mul_sub_pullCount_le_pseudoRegret [DecidableEq 𝓐] (hT : W + height A n ≤ T) (hTH : T ≤ H)
     (hA : 2 ≤ A) {k : Policy 𝓢 𝓐 H → HardKey A n W 𝓐}
     (hk : ∀ (π : Policy 𝓢 𝓐 H) (p : ℕ × Fin n × 𝓐 → I),
@@ -135,8 +136,9 @@ lemma mul_sub_pullCount_le_pseudoRegret [DecidableEq 𝓐] (hT : W + height A n 
   · rw [Function.update_of_ne fun h ↦ hi (HardKey.decision_injective h)]
     linarith
 
-/-- In the hard MDP where the decision `i` has the probability `q` of reaching the good state and
-the others `p₀`, the expected regret is at least `(H - T) (q - p₀)` times the expected number of
+/-- Under the assumptions of `mul_sub_pullCount_le_pseudoRegret` and for measurable random policies,
+in the hard MDP where the decision `i` has the probability `q` of reaching the good state and the
+others `p₀`, the expected regret is at least `(H - T) (q - p₀)` times the expected number of
 episodes that do not make the decision `i`. -/
 lemma mul_sub_integral_pullCount_le_expectedRegret [DecidableEq 𝓐]
     (hT : W + height A n ≤ T) (hTH : T ≤ H) (hA : 2 ≤ A) {k : Policy 𝓢 𝓐 H → HardKey A n W 𝓐}
@@ -162,8 +164,9 @@ lemma mul_sub_integral_pullCount_le_expectedRegret [DecidableEq 𝓐]
 
 /-- **The hard instances force a large regret.** Let `κ p` be the law of the observations of an
 episode in the hard MDP of `p`, whose relative entropies between the hard MDPs are those of the
-state sequences. With `m ≥ 8` decisions and `K ≥ 3 m` episodes, every algorithm has, in one of the
-hard MDPs, an expected regret at least `(H - T) √(m K) / 8`. -/
+state sequences. With at least two actions, `0 < W`, `W + height A n ≤ T < H`, `m ≥ 8` decisions and
+`K ≥ 3 m` episodes, every algorithm has, in one of the hard MDPs, an expected regret at least
+`(H - T) √(m K) / 8`. -/
 theorem exists_le_expectedRegret_hardMDP [Nonempty 𝓢] [Fintype 𝓐] {𝓨 : Type*}
     {m𝓨 : MeasurableSpace 𝓨} [MeasurableSpace.CountablyGenerated 𝓨]
     (κ : (ℕ × Fin n × 𝓐 → I) → Kernel (Policy 𝓢 𝓐 H) 𝓨) [∀ p, IsMarkovKernel (κ p)]
@@ -229,8 +232,9 @@ end Regret
 /-- **The lower bound for a general feedback.** Let `κ s M` be the law of the observations of an
 episode started from `s` in the MDP `M`. If the relative entropies between two of these laws, for
 MDPs with the same deterministic rewards, are those between the laws of the state sequences, then
-every algorithm has expected regret at least `√(H³ S A K) / 96` on some MDP with deterministic
-rewards in `[0, 1]`. -/
+for `S ≥ 6` states, `A ≥ 2` actions, `H` at least three times the height of the `A`-ary tree with
+`S - 3` nodes and `K ≥ H S A`, every algorithm has expected regret at least `√(H³ S A K) / 96` on
+some MDP with deterministic rewards in `[0, 1]`. -/
 theorem exists_sqrt_le_expectedRegret {𝓢 𝓐 𝓨 : Type*} {m𝓢 : MeasurableSpace 𝓢}
     {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : MeasurableSpace 𝓨} [MeasurableSpace.CountablyGenerated 𝓨]
     [Fintype 𝓢] [MeasurableSingletonClass 𝓢] [Nonempty 𝓢]

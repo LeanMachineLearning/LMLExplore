@@ -32,8 +32,8 @@ the parent of the node `j + 1` is `j / A`, so that the children of the node `j` 
 * `child A n j k` is the node reached from `j` by the action `k < A`: the child `A * j + k + 1`
   when it is a node of the tree, and the first child `A * j + 1` otherwise, so that in a tree that
   is not full every action leads somewhere (`child_lt`, `lt_child`, `depth_child`).
-* `leaves A n`, the nodes without children, make up at least half of the tree
-  (`le_two_mul_card_leaves`, `card_leaves_le`).
+* `leaves A n`, the nodes without children, are at most `n` (`card_leaves_le`) and, for arity
+  `A ≥ 2`, make up at least half of the tree (`le_two_mul_card_leaves`).
 * `walk A n acts m` is the node reached from the root by the actions `acts 0, …, acts (m - 1)`;
   every node `j` is reached by a walk of `depth A j` steps through internal nodes
   (`exists_walk`).
@@ -175,7 +175,7 @@ lemma child_lt (hj : A * j + 1 < n) : child A n j k < n := by
   unfold child
   split_ifs <;> omega
 
-/-- Every action leads to a node with a larger number. -/
+/-- For an arity `A > 0`, every action leads to a node with a larger number. -/
 lemma lt_child (hA : 0 < A) : j < child A n j k := by
   have := Nat.le_mul_of_pos_left j hA
   unfold child

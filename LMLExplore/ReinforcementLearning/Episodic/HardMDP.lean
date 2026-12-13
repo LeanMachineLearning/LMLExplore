@@ -24,8 +24,8 @@ reached at a step `h`, the action `a` leads to an absorbing good state with prob
 `p (h, l, a)` and to an absorbing bad state otherwise. The good state gives the reward `1` at each
 step from the step `T` on, and all other rewards are `0`. Since the transitions before the leaf
 are deterministic, a deterministic policy makes exactly one decision `(h, l, a)` at a leaf, and its
-value is `(H - T) p (h, l, a)`: learning in this MDP is a bandit problem whose arms are the
-decisions.
+value is `(H - T) p (h, l, a)` if `h < T ≤ H`: learning in this MDP is a bandit problem whose arms
+are the decisions.
 
 The decisions are indexed by the number `t < W` of steps spent waiting, a leaf `l` and an action
 `a` (`HardKey`), the step of the decision being `t + 1 + depth A l` (`HardKey.decision`). When `T`
@@ -51,18 +51,26 @@ the policy makes this decision, and `0` otherwise.
 
 ## Main statements
 
-* `LMLExplore.ReinforcementLearning.exists_forall_value_hardMDP_wait`: every deterministic policy
-  has a decision `i` such that its value from the waiting state is `(H - T) p i`, for all `p`.
-* `LMLExplore.ReinforcementLearning.mul_le_optValue_hardMDP_wait`: the optimal value from the
-  waiting state is at least `(H - T) p i` for every decision `i`.
+The statements about all the decisions assume that there are at least two actions, `2 ≤ A`, and
+that the rewards start after all the decisions and not after the horizon,
+`W + height A n ≤ T ≤ H`. We call this assumption (R).
+
+* `LMLExplore.ReinforcementLearning.exists_forall_value_hardMDP_wait`: under (R), every
+  deterministic policy has a decision `i` such that its value from the waiting state at a step
+  `h < W` is `(H - T) p i`, for all `p`.
+* `LMLExplore.ReinforcementLearning.mul_le_optValue_hardMDP_wait`: under (R), the optimal value from
+  the waiting state at the step `0` is at least `(H - T) p i` for every decision `i`.
 * `LMLExplore.ReinforcementLearning.integral_value_hardMDP_update_sub`,
   `LMLExplore.ReinforcementLearning.klDiv_statesKernel_hardMDP_update`: the change of the value of a
   policy, and the relative entropy between the laws of the state sequence of an episode, when `p`
-  changes at one decision, in terms of the probability that the policy makes this decision.
-* `LMLExplore.ReinforcementLearning.exists_decision_hardMDP`: every `H`-step policy makes one
-  decision `k`, which determines its value for every `p`, and the relative entropy between the laws
-  of the state sequence of an episode when `p` changes at a decision `i` is the binary relative
-  entropy between the two probabilities if `i = k`, and `0` otherwise.
+  changes at one decision, in terms of the probability that the policy makes this decision. The
+  first one assumes that the step of the decision is less than `T` and that `T ≤ H`, the second one
+  that this step is less than `H`.
+* `LMLExplore.ReinforcementLearning.exists_decision_hardMDP`: under (R), if moreover `0 < W` and
+  `T < H`, every `H`-step policy makes one decision `k`, which determines its value for every `p`,
+  and the relative entropy between the laws of the state sequence of an episode when `p` changes at
+  a decision `i` is the binary relative entropy between the two probabilities if `i = k`, and `0`
+  otherwise.
 
 ## Implementation notes
 
@@ -319,8 +327,8 @@ lemma value_hardMDP_node_of_lt (hh : h < H) {j : Fin n} (hj : A * j + 1 < n) :
   rw [value_deterministic_of_lt hd hh, qValue_def]
   simp [hardTrans_node_of_lt, hj]
 
-/-- At a step `h < T`, the value of a leaf `l` is `(H - T) p (h, l, a)`, with `a` the action
-played. -/
+/-- If `T ≤ H`, the value of a leaf `l` at a step `h < T` is `(H - T) p (h, l, a)`, with `a` the
+action played by the deterministic policy. -/
 lemma value_hardMDP_node_of_le (hT : h < T) (hTH : T ≤ H) {l : Fin n} (hl : n ≤ A * l + 1) :
     (hardMDP e f W T p).value H (fun h ↦ Kernel.deterministic (d h) (hd h)) h (e (node l)) =
       (H - T) * p (h, l, d h (e (node l))) := by
@@ -328,8 +336,9 @@ lemma value_hardMDP_node_of_le (hT : h < T) (hTH : T ≤ H) {l : Fin n} (hl : n 
   simp [hardTrans_node_of_le _ _ _ _ hl, integral_bernoulliMeasure, value_hardMDP_good,
     max_eq_right (Nat.succ_le_of_lt hT), Nat.cast_sub hTH, mul_comm]
 
-/-- A deterministic policy at the node `j` at the step `t + 1 + depth A j` makes a decision `i`,
-reached after `t` waiting steps, and its value is `(H - T) p i` for every `p`. -/
+/-- Assume that there are at least two actions and that `W + height A n ≤ T ≤ H`. For a
+deterministic policy and `t < W`, there is a decision `i` such that, for every `p`, the value of the
+node `j` at the step `t + 1 + depth A j` is `(H - T) p i`. -/
 private lemma exists_forall_value_hardMDP_node (hT : W + height A n ≤ T) (hTH : T ≤ H)
     (hA : 2 ≤ A) (t : Fin W) (j : Fin n) :
     ∃ i : HardKey A n W 𝓐, ∀ p : ℕ × Fin n × 𝓐 → I,
@@ -350,9 +359,11 @@ private lemma exists_forall_value_hardMDP_node (hT : W + height A n ≤ T) (hTH 
 termination_by n - j
 decreasing_by exact Nat.sub_lt_sub_left j.isLt hchild
 
-/-- **Every deterministic policy makes one decision.** If the rewards start after all the decisions,
-a deterministic policy has a decision `i` such that, for every `p`, its value from the waiting state
-at a step `h < W` is `(H - T) p i`. -/
+/-- **Every deterministic policy makes one decision.** Assume that there are at least two actions
+and that the rewards start after all the decisions and not after the horizon,
+`W + height A n ≤ T ≤ H`. Then for a deterministic policy and a step `h < W`, there is a decision
+`i` such that, for every `p`, the value of the policy from the waiting state at the step `h` is
+`(H - T) p i`. -/
 theorem exists_forall_value_hardMDP_wait (hT : W + height A n ≤ T) (hTH : T ≤ H) (hA : 2 ≤ A)
     {h : ℕ} (hh : h < W) :
     ∃ i : HardKey A n W 𝓐, ∀ p : ℕ × Fin n × 𝓐 → I,
@@ -386,8 +397,8 @@ private lemma le_optValue_hardMDP_of_trans_eq {c : ℝ} {h : ℕ} (hh : h < H) {
   rw [optQValue_def, hardMDP_trans, htrans, integral_dirac, meanReward_hardMDP]
   linarith [(hardReward_mem_Icc e T h s a).1]
 
-/-- At a step `h < T`, the optimal value of a leaf `l` is at least `(H - T) p (h, l, a)` for every
-action `a`. -/
+/-- If `T ≤ H`, the optimal value of a leaf `l` at a step `h < T` is at least `(H - T) p (h, l, a)`
+for every action `a`. -/
 lemma mul_le_optValue_hardMDP_node {h : ℕ} (hT : h < T) (hTH : T ≤ H) {l : Fin n}
     (hl : n ≤ A * l + 1) (a : 𝓐) :
     (H - T : ℝ) * p (h, l, a) ≤ (hardMDP e f W T p).optValue H h (e (node l)) := by
@@ -404,8 +415,9 @@ lemma mul_le_optValue_hardMDP_node {h : ℕ} (hT : h < T) (hTH : T ≤ H) {l : F
     hardTrans_node_of_le e f W p hl, integral_bernoulliMeasure, smul_eq_mul, smul_eq_mul]
   nlinarith [mul_le_mul_of_nonneg_left hgood hp0, mul_nonneg (sub_nonneg.2 hp1) hbad]
 
-/-- **Every decision can be made**: if the rewards start after all the decisions, the optimal value
-from the waiting state at the step `0` is at least `(H - T) p i` for every decision `i`. -/
+/-- **Every decision can be made.** If there are at least two actions and the rewards start after
+all the decisions and not after the horizon, `W + height A n ≤ T ≤ H`, the optimal value from the
+waiting state at the step `0` is at least `(H - T) p i` for every decision `i`. -/
 theorem mul_le_optValue_hardMDP_wait (hT : W + height A n ≤ T) (hTH : T ≤ H) (hA : 2 ≤ A)
     (i : HardKey A n W 𝓐) :
     (H - T : ℝ) * p i.decision ≤ (hardMDP e f W T p).optValue H 0 (e wait) := by
@@ -477,8 +489,9 @@ include hx
 
 variable {e f W T p} {H : ℕ} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
 
-/-- Changing `p` at a decision `x` made at a step before `T` changes the value of a Markov policy
-`π` by `(H - T) (q - p x)` times the probability that `π` makes the decision `x`. -/
+/-- If `T ≤ H`, changing `p` to `q` at a decision `x`, made at a leaf at a step before `T`, changes
+the value at the step `0` of a Markov policy `π`, averaged over the initial law `μ`, by
+`(H - T) (q - p x)` times the probability that `π` makes the decision `x`. -/
 theorem integral_value_hardMDP_update_sub (hxT : x.1 < T) (hTH : T ≤ H) (q : I)
     (π : ℕ → Kernel 𝓢 𝓐) [∀ h, IsMarkovKernel (π h)] :
     ∫ s, (hardMDP e f W T (Function.update p x q)).value H π 0 s ∂μ -
@@ -521,9 +534,10 @@ theorem integral_value_hardMDP_update_sub (hxT : x.1 < T) (hTH : T ≤ H) (q : I
 
 variable [Nonempty 𝓢] [Nonempty 𝓐]
 
-/-- The relative entropy between the laws of an episode of a policy `π` when `p` changes at the
-decision `x` is the binary relative entropy between the two values of `p` at `x`, times the
-probability that `π` makes the decision `x`. -/
+/-- The relative entropy between the laws of the state sequence of an episode of an `H`-step policy
+`π` when `p` changes at a decision `x`, made at a leaf at a step before `H`, is the binary relative
+entropy between the two values of `p` at `x`, times the probability that `π` makes the decision
+`x`. -/
 theorem klDiv_statesKernel_hardMDP_update (hxH : x.1 < H) (q : I) (π : Policy 𝓢 𝓐 H) :
     klDiv ((hardMDP e f W T p).statesKernel H μ π)
         ((hardMDP e f W T (Function.update p x q)).statesKernel H μ π) =
@@ -549,9 +563,11 @@ theorem klDiv_statesKernel_hardMDP_update (hxH : x.1 < H) (q : I) (π : Policy �
   simpa using hind
 
 omit hx in
-/-- **An episode is the observation of one decision.** If the rewards start after all the decisions
-and before the horizon, every `H`-step policy `π` has a decision `k` such that, for every `p`:
-* the value of `π` from the waiting state is `(H - T) p k`;
+/-- **An episode is the observation of one decision.** Assume that there are at least two actions,
+that `0 < W`, and that the rewards start after all the decisions and before the horizon,
+`W + height A n ≤ T < H`. Then every `H`-step policy `π` has a decision `k` such that, for every
+`p`:
+* the value of `π` from the waiting state at the step `0` is `(H - T) p k`;
 * when `p` changes at a decision `i`, the relative entropy between the laws of the state sequence of
   an episode of `π` from the waiting state is the binary relative entropy between the two values of
   `p` at `i` if `i = k`, and `0` otherwise. -/

@@ -13,19 +13,20 @@ import LMLExplore.SequentialLearning.Pinsker
 /-!
 # Finding a hidden key
 
-Each action `a` of a stationary environment has a key `k a` in a finite type `ι`. In the base
-environment, with feedback kernel `κ`, all keys look alike. For each key `i`, the feedback kernel
-`κ' i` differs from `κ` only on the actions with key `i`, where the relative entropy
-`KL(κ a ‖ κ' i a)` is at most `c`. An algorithm that does not know `i` cannot play the key `i`
-often in all of these environments: if `N_i(n)` is the number of rounds before `n` whose action has
-the key `i`, then
+Each action `a` of a stationary environment has a key `k a` in a finite type `ι`, for a measurable
+map `k`. In the base environment, with feedback kernel `κ`, all keys look alike. For each key `i`,
+the feedback kernel `κ' i` differs from `κ` only on the actions with key `i`, where the relative
+entropy `KL(κ a ‖ κ' i a)` is at most `c`. An algorithm that does not know `i` cannot play the key
+`i` often in all of these environments: if `N_i(n)` is the number of rounds before `n` whose action
+has the key `i`, then
 
 `∑ i, E_i[N_i(n)] ≤ n + n √(#ι n c / 2)`,
 
-where `E_i` is the expectation in a run against `κ' i`. For `c` of the order of `#ι / n`, the key
-`i` is thus played a fraction of the rounds bounded away from `1`, on average over `i`. This is the
-averaging argument behind minimax lower bounds whose hard instances hide one good option among many
-equivalent ones, as the bandits of [ACFS02] and the episodic MDPs of [DMKV21].
+where `E_i` is the expectation in a run against `κ' i`. If `#ι ≥ 2`, `n ≥ 1` and `c ≤ C #ι / n` for
+a constant `C < 1 / 2`, the average over `i` of the expected fraction `E_i[N_i(n)] / n` of the
+rounds that play the key `i` is thus at most `1 / #ι + √(C / 2) < 1`. This is the averaging argument
+behind minimax lower bounds whose hard instances hide one good option among many equivalent ones, as
+the bandits of [ACFS02] and the episodic MDPs of [DMKV21].
 
 Pinsker's inequality and the divergence decomposition bound the increase of `E[N_i(n)]` from the
 base environment to the environment of `i` (`integral_pullCount_comp_le_add`). In the base
@@ -60,11 +61,12 @@ variable {𝓐 𝓨 ι : Type*} {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : Measurab
   [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨}
   {alg : Algorithm Unit 𝓐 𝓨} {κ : Kernel 𝓐 𝓨} [IsMarkovKernel κ] {k : 𝓐 → ι} {c : ℝ}
 
-/-- Run one algorithm against two stationary environments with feedback kernels `κ` and `κ'`, which
-agree on the actions whose key is not `i` and satisfy `KL(κ a ‖ κ' a) ≤ c` for every action `a` with
-key `i`. Then the expected number `E'[N_i(n)]` of rounds before `n` whose action has key `i`, in the
-run against `κ'`, is at most `E[N_i(n)] + n √(E[N_i(n)] c / 2)`, with the expectations `E` in the
-run against `κ`. -/
+/-- Let `k` be a measurable map from the actions to a type of keys, and let `c ≥ 0`. Run one
+algorithm against two stationary environments with feedback kernels `κ` and `κ'`, which agree on the
+actions whose key is not `i` and satisfy `KL(κ a ‖ κ' a) ≤ c` for every action `a` with key `i`.
+Then the expected number `E'[N_i(n)]` of rounds before `n` whose action has key `i`, in the run
+against `κ'`, is at most `E[N_i(n)] + n √(E[N_i(n)] c / 2)`, with the expectations `E` in the run
+against `κ`. -/
 theorem integral_pullCount_comp_le_add {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {P' : Measure Ω'}
     [IsProbabilityMeasure P'] {O' : ℕ → Ω' → Unit} {A' : ℕ → Ω' → 𝓐} {Y' : ℕ → Ω' → 𝓨}
     {κ' : Kernel 𝓐 𝓨} [IsMarkovKernel κ'] (h : IsAlgEnvSeq O A Y alg (Environment.bandit κ) P)
@@ -105,11 +107,12 @@ theorem integral_pullCount_comp_le_add {Ω' : Type*} {mΩ' : MeasurableSpace Ω'
   have := mul_le_mul_of_nonneg_left hsqrt (Nat.cast_nonneg (α := ℝ) n)
   linarith
 
-/-- **Finding a hidden key.** Let the feedback kernels `κ' i`, for a key `i` in a finite type `ι`,
-agree with `κ` on the actions whose key is not `i` and satisfy `KL(κ a ‖ κ' i a) ≤ c` for every
-action `a` with key `i`. Run one algorithm against `κ` and against each `κ' i`. Then the expected
-numbers `E_i[N_i(n)]` of rounds before `n` whose action has key `i`, in the run against `κ' i`, add
-up to at most `n + n √(#ι n c / 2)`. -/
+/-- **Finding a hidden key.** Let `k` be a measurable map from the actions to a finite type `ι` of
+keys, and let `c ≥ 0`. Let the feedback kernels `κ' i`, for a key `i`, agree with `κ` on the actions
+whose key is not `i` and satisfy `KL(κ a ‖ κ' i a) ≤ c` for every action `a` with key `i`. Run one
+algorithm against `κ` and against each `κ' i`. Then the expected numbers `E_i[N_i(n)]` of rounds
+before `n` whose action has key `i`, in the run against `κ' i`, add up to at most
+`n + n √(#ι n c / 2)`. -/
 theorem sum_integral_pullCount_comp_le [Fintype ι] {Ω' : ι → Type*}
     {mΩ' : ∀ i, MeasurableSpace (Ω' i)} {P' : ∀ i, Measure (Ω' i)}
     [∀ i, IsProbabilityMeasure (P' i)] {O' : ∀ i, ℕ → Ω' i → Unit} {A' : ∀ i, ℕ → Ω' i → 𝓐}
