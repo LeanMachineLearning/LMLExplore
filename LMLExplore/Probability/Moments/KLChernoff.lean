@@ -386,10 +386,8 @@ theorem measureReal_klUpper_le_le {X : ι → Ω → ℝ} (h_indep : iIndepFun X
     have h1 : ∀ᵐ ω ∂μ, ∀ i ∈ s, X i ω = 1 := (eventually_all_finset s).2 fun i hi ↦ by
       -- `X i ≤ 1` and `1 ≤ E[X i]`, so `E[X i] = E[1]` and `X i = 1` almost surely
       have hint : Integrable (X i) μ := .of_mem_Icc 0 1 (hXm i hi) (hX i hi)
-      have hle : X i ≤ᵐ[μ] fun _ ↦ 1 := (hX i hi).mono fun ω hω ↦ hω.2
-      refine (integral_eq_iff_of_ae_le hint (integrable_const 1) hle).1 (le_antisymm ?_ ?_)
-      · exact integral_mono_ae hint (integrable_const 1) hle
-      · simpa using hm.trans (hmean i hi)
+      exact ae_eq_const_of_ae_le_of_le_integral hint ((hX i hi).mono fun ω hω ↦ hω.2)
+        (hm.trans (hmean i hi))
     have h_null : μ {ω | klUpper ((∑ i ∈ s, X i ω) / #s) (ENNReal.ofReal (L / #s)) ≤ q} = 0 := by
       refine measure_eq_zero_iff_ae_notMem.2 ?_
       filter_upwards [h1] with ω hω hU

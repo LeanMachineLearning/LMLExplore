@@ -6,14 +6,15 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.ConstraintNull.Basic
+public import LMLExplore.Probability.QuasiSure
 public import Mathlib.Analysis.Convex.Cone.Basic
 public import Mathlib.Data.Finsupp.Defs
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
+import LMLExplore.Analysis.Convex.Cone.Dual
+import LMLExplore.Analysis.Convex.Simplex
 import LMLExplore.Basic.ENNReal.BigOperators
-import LMLExplore.LinearAlgebra.Pi
-import LMLExplore.Topology.Order.Compact
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
-import Mathlib.Analysis.Convex.Cone.Dual
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Measure.Prokhorov
 
@@ -35,13 +36,15 @@ Assume (C): every point is charged by one of these laws, so that finitary bets a
 `X → ℝ` carries the topology of pointwise convergence. If a pointed convex cone `K` (containing `0`)
 with `G ⊆ K` has a compact *box* `{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` for a finite set `A₀`, every
 finitary bet is at most `1 + κ` at every point, for some `κ ∈ K` with `κ ≥ -1`
-[EVR26, Note 56, Theorem 2]. No constraint qualification is needed. The box is compact for the cone
-of the integrals `∫ s t ∂ν` of a family `s t`, `t ∈ T`, of *normalized generators* continuous in
-`t` on a compact Hausdorff space `T` (with its Borel σ-algebra), against the finite measures `ν` on
-`T`, when every constraint is a nonnegative multiple of a generator and a finitely supported
-probability law `p` is a uniform Slater point, `∑ x, p x * s t x ≤ -1` for every `t`. Every
-finitary bet is then at most `1 + ∫ s t ∂ν` for a measure `ν` of mass at most `1`
-[EVR26, Note 56, Theorem 4 (i), case `L = {0}`].
+[EVR26, Note 56, Theorem 2]. No constraint qualification is needed. The domination of real
+functions behind it, which does not use (C), is `PointedCone.exists_le_of_forall_sum_mul_nonpos` in
+`LMLExplore.Analysis.Convex.Cone.Dual`. The box is compact for the cone of the integrals `∫ s t ∂ν`
+of a family `s t`, `t ∈ T`, of *normalized generators* continuous in `t` on a compact Hausdorff
+space `T` (with its Borel σ-algebra), against the finite measures `ν` on `T`, when every constraint
+is a nonnegative multiple of a generator and a finitely supported probability law `p` is a uniform
+Slater point, `∑ x, p x * s t x ≤ -1` for every `t`. Every finitary bet is then at most
+`1 + ∫ s t ∂ν` for a measure `ν` of mass at most `1` [EVR26, Note 56, Theorem 4 (i), case
+`L = {0}`].
 
 ## Main definitions
 
@@ -70,28 +73,27 @@ finitary bet is then at most `1 + ∫ s t ∂ν` for a measure `ν` of mass at m
   carried by a finite set is a finitary bet.
 * `ProbabilityTheory.exists_mem_finSuppConstraintLaws_of_mem_constraintNull`: with measurable
   singletons, a member of the null carried by a finite set is a law of `finSuppConstraintLaws G`.
-* `ProbabilityTheory.isCompact_setOf_neg_one_le`: the box of a cone parametrized by a continuous map
-  is compact when its members have their parameters in a compact set.
 * `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets`: **domination from a compact box**
   [EVR26, Note 56, Theorem 2].
 * `ProbabilityTheory.exists_le_one_add_integral_of_mem_finitaryBets`: **normalized generators**,
   continuous in the parameter `t` of a compact Hausdorff space: domination by `1 + ∫ s t ∂ν` with
   `ν` of mass at most `1` [EVR26, Note 56, Theorem 4 (i), case `L = {0}`].
+* `ProbabilityTheory.isClosed_finitaryBets`: the finitary bets form a closed set for the topology
+  of pointwise convergence.
+* `ProbabilityTheory.mem_effectiveDomain_constraintNull_of_mem_finSuppConstraintLaws`: for
+  measurable constraints, the points charged by the laws of `finSuppConstraintLaws G` lie in the
+  effective domain of the null, so that under (C) a quasi-sure property holds everywhere.
 
 ## Implementation notes
 
-*Domination from a compact box.* On a finite set `A ⊇ A₀`, the restrictions to `A` of the members
-of `K`, minus the nonnegative vectors, form a pointed convex cone, closed because lower bounds on
-`A₀` confine the members to multiples of the compact box (`LMLExplore.isClosed_setOf_exists_le`).
-If the restriction of `f - 1` is not in it, Mathlib's `ProperCone.hyperplane_separation_point` gives
-a separating functional, whose weights at the points of `A` are nonnegative, and after
-normalization a law of `finSuppConstraintLaws G` under which `f` has mean above `1`. The finite
-intersection property in the compact box then gives one `κ` for all points.
+*Domination from a compact box.* For a finitary bet `f`, the function `φ = f - 1` has a nonpositive
+mean under every law of `finSuppConstraintLaws G`, so some `κ ∈ K` dominates it
+(`PointedCone.exists_le_of_forall_sum_mul_nonpos`), and (C) makes `f` finite.
 
 *Normalized generators.* If `∫ s t ∂ν ≥ -1` on the support of `p`, its mean under `p` is at least
 `-1` and at most `-ν T`, so the members of the box have their parameters `ν` in the compact set of
 the finite measures of mass at most `1` (`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`),
-and the box is compact (`ProbabilityTheory.isCompact_setOf_neg_one_le`).
+and the box is compact (`PointedCone.isCompact_setOf_neg_one_le`).
 
 ## References
 
@@ -146,22 +148,26 @@ theorem finitaryBets_mono (h : G ⊆ G') : finitaryBets G ⊆ finitaryBets G' :=
   fun _ hf q hq ↦ hf q (finSuppConstraintLaws_anti h hq)
 
 /-- Nonnegative weights `w` on a finite set `A`, of total mass `1`, under which every constraint
-has a nonpositive mean, give a law of `finSuppConstraintLaws G` with these weights. -/
+has a nonpositive mean, give a law of `finSuppConstraintLaws G` with these weights, whose means are
+the weighted sums on `A`. -/
 theorem exists_mem_finSuppConstraintLaws_of_sum {A : Finset X} {w : X → ℝ}
     (hw : ∀ x ∈ A, 0 ≤ w x) (hw1 : ∑ x ∈ A, w x = 1)
     (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∃ q ∈ finSuppConstraintLaws G, (∀ x ∈ A, q x = w x) ∧
+      (∀ κ : X → ℝ, (q.sum fun x a ↦ a * κ x) = ∑ x ∈ A, w x * κ x) ∧
       ∀ e : X → ℝ≥0∞, (q.sum fun x a ↦ ENNReal.ofReal a * e x) =
         ∑ x ∈ A, ENNReal.ofReal (w x) * e x := by
   classical
+  have hsum (κ : X → ℝ) : ((Finsupp.indicator A fun x _ ↦ w x).sum fun x a ↦ a * κ x) =
+      ∑ x ∈ A, w x * κ x :=
+    Finsupp.sum_indicator_index w fun _ _ ↦ zero_mul _
   refine ⟨Finsupp.indicator A fun x _ ↦ w x, ⟨fun x ↦ ?_, ?_, fun g hg ↦ ?_⟩,
-    fun x hx ↦ Finsupp.indicator_of_mem hx _, fun e ↦ ?_⟩
+    fun x hx ↦ Finsupp.indicator_of_mem hx _, hsum, fun e ↦ ?_⟩
   · rw [Finsupp.indicator_apply]
     split_ifs with hx
     exacts [hw x hx, le_rfl]
   · rwa [Finsupp.sum_indicator_index w fun _ _ ↦ rfl]
-  · rw [Finsupp.sum_indicator_index (h := fun x a ↦ a * g x) w fun _ _ ↦ zero_mul _]
-    exact hwG g hg
+  · exact (hsum g).trans_le (hwG g hg)
   · exact Finsupp.sum_indicator_index w fun _ _ ↦ by simp
 
 /-- The mean of a finitary bet under nonnegative weights `w` on a finite set, of total mass `1`,
@@ -170,7 +176,7 @@ theorem sum_ofReal_mul_le_one_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A
     {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hw1 : ∑ x ∈ A, w x = 1)
     (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∑ x ∈ A, ENNReal.ofReal (w x) * f x ≤ 1 := by
-  obtain ⟨q, hq, -, hqe⟩ := exists_mem_finSuppConstraintLaws_of_sum hw hw1 hwG
+  obtain ⟨q, hq, -, -, hqe⟩ := exists_mem_finSuppConstraintLaws_of_sum hw hw1 hwG
   rw [← hqe]
   exact hf q hq
 
@@ -180,30 +186,14 @@ weight. -/
 theorem sum_mul_toReal_le_sum_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {A : Finset X}
     {w : X → ℝ} (hw : ∀ x ∈ A, 0 ≤ w x) (hwG : ∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) :
     ∑ x ∈ A, w x * (f x).toReal ≤ ∑ x ∈ A, w x := by
-  rcases (Finset.sum_nonneg hw).eq_or_lt with hW0 | hW0
-  · -- all the weights vanish
-    rw [← hW0]
-    refine (Finset.sum_eq_zero fun x hx ↦ ?_).le
-    rw [(Finset.sum_eq_zero_iff_of_nonneg hw).1 hW0.symm x hx, zero_mul]
-  set W := ∑ x ∈ A, w x
-  -- the normalized weights `w / W` are a law of `finSuppConstraintLaws G`
-  have hle := sum_ofReal_mul_le_one_of_mem_finitaryBets hf (w := fun x ↦ w x / W)
-    (fun x hx ↦ div_nonneg (hw x hx) hW0.le) (by rw [← Finset.sum_div, div_self hW0.ne'])
-    (fun g hg ↦ by
-      simp_rw [div_mul_eq_mul_div, ← Finset.sum_div]
-      exact div_nonpos_of_nonpos_of_nonneg (hwG g hg) hW0.le)
-  -- every term of the mean is at most `1`, hence finite
-  have heq : ∑ x ∈ A, w x / W * (f x).toReal =
-      (∑ x ∈ A, ENNReal.ofReal (w x / W) * f x).toReal := by
-    rw [ENNReal.toReal_sum fun x hx ↦ ne_top_of_le_ne_top ENNReal.one_ne_top
-      ((Finset.single_le_sum (fun _ _ ↦ zero_le) hx).trans hle)]
-    refine Finset.sum_congr rfl fun x hx ↦ ?_
-    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (div_nonneg (hw x hx) hW0.le)]
-  have h : ∑ x ∈ A, w x / W * (f x).toReal ≤ 1 := by
-    rw [heq]
-    exact ENNReal.toReal_le_of_le_ofReal zero_le_one (hle.trans ENNReal.ofReal_one.ge)
-  rw [← div_le_one hW0, Finset.sum_div]
-  exact le_of_eq_of_le (Finset.sum_congr rfl fun x _ ↦ by ring) h
+  -- it suffices to treat the laws, for which the mean of `f` is at most `1` in `ℝ≥0∞`
+  have h := Finset.sum_mul_nonpos_of_forall_sum_eq_one (φ := fun x ↦ (f x).toReal - 1)
+    (fun v hv hv1 hvG ↦ by
+      have hle := sum_ofReal_mul_le_one_of_mem_finitaryBets hf hv hv1 hvG
+      rw [← Finset.sum_coe_sort] at hle hv1 ⊢
+      exact LMLExplore.sum_mul_toReal_sub_one_nonpos_of_sum_ofReal_mul_le_one
+        (LMLExplore.mem_simplex_iff.2 ⟨fun x ↦ hv x x.property, hv1⟩) hle) hw hwG
+  simpa only [mul_sub, mul_one, Finset.sum_sub_distrib, sub_nonpos] using h
 
 /-- A finitary bet is finite at every point charged by a law of `finSuppConstraintLaws G`. -/
 theorem ne_top_of_mem_finitaryBets (hf : f ∈ finitaryBets G) {x : X} {q : X →₀ ℝ}
@@ -307,124 +297,6 @@ section Box
 
 variable {K : PointedCone ℝ (X → ℝ)} {A₀ : Finset X}
 
-/-- **Compactness of the box of a parametrized cone.** Let the members of `K` be the functions
-`F θ`, for a map `F` continuous for the topology of pointwise convergence, and let a compact set `S`
-contain every parameter `θ` with `F θ ≥ -1` on the finite set `A₀`. Then the box
-`{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` is compact. -/
-theorem isCompact_setOf_neg_one_le {Θ : Type*} [TopologicalSpace Θ] {F : Θ → X → ℝ} {S : Set Θ}
-    (hK : ∀ κ, κ ∈ K ↔ ∃ θ, F θ = κ) (hF : Continuous F) (hS : IsCompact S)
-    (h : ∀ θ, (∀ x ∈ A₀, -1 ≤ F θ x) → θ ∈ S) :
-    IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} := by
-  -- the box is the image of a closed subset of `S`
-  have heq : {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} =
-      F '' {θ | ∀ x ∈ A₀, -1 ≤ F θ x} := by
-    ext κ
-    simp only [SetLike.mem_coe, hK, mem_ofPred_eq, mem_image]
-    grind
-  rw [heq]
-  refine (hS.of_isClosed_subset ?_ fun θ hθ ↦ h θ (mem_ofPred.1 hθ)).image hF
-  simp only [ofPred_forall]
-  exact isClosed_biInter fun x _ ↦ isClosed_le continuous_const ((continuous_apply x).comp hF)
-
-/-- Lower bounds on a finite set `A₀` put the members of `K` in a multiple of the compact box. -/
-private lemma isCompact_setOf_neg_le
-    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) {R : ℝ} (hR : 1 ≤ R) :
-    IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -R ≤ κ x} := by
-  have hR0 : 0 < R := by linarith
-  have heq : {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -R ≤ κ x} =
-      (fun κ ↦ R • κ) '' {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} := by
-    ext κ
-    constructor
-    · rintro ⟨hκ, hκA⟩
-      refine ⟨R⁻¹ • κ, ⟨K.smul_mem (inv_nonneg.2 hR0.le) hκ, fun x hx ↦ ?_⟩, ?_⟩
-      · have := hκA x hx
-        simp only [Pi.smul_apply, smul_eq_mul]
-        rw [le_inv_mul_iff₀ hR0]
-        linarith
-      · simp [smul_smul, hR0.ne']
-    · rintro ⟨β, ⟨hβ, hβA⟩, rfl⟩
-      refine ⟨K.smul_mem hR0.le hβ, fun x hx ↦ ?_⟩
-      have := hβA x hx
-      simp only [Pi.smul_apply, smul_eq_mul]
-      nlinarith
-  rw [heq]
-  exact hbox.image (continuous_const_smul R)
-
-/-- On a finite set `A`, the restrictions of the members of `K` minus the nonnegative vectors
-form a closed pointed convex cone, when the box of `K` on `A₀ ⊆ A` is compact. -/
-private noncomputable def boxCone (K : PointedCone ℝ (X → ℝ)) (A : Finset X) :
-    PointedCone ℝ (A → ℝ) where
-  carrier := {v | ∃ κ ∈ K, ∀ i, v i ≤ κ i}
-  add_mem' := by
-    rintro v₁ v₂ ⟨κ₁, hκ₁, h₁⟩ ⟨κ₂, hκ₂, h₂⟩
-    exact ⟨κ₁ + κ₂, K.add_mem hκ₁ hκ₂, fun i ↦ add_le_add (h₁ i) (h₂ i)⟩
-  zero_mem' := ⟨0, K.zero_mem, fun _ ↦ le_rfl⟩
-  smul_mem' := by
-    rintro c v ⟨κ, hκ, h⟩
-    refine ⟨c • κ, K.smul_mem' c hκ, fun i ↦ ?_⟩
-    simp only [← Nonneg.coe_smul, Pi.smul_apply, smul_eq_mul]
-    exact mul_le_mul_of_nonneg_left (h i) c.property
-
-private lemma mem_boxCone_iff {A : Finset X} {v : A → ℝ} :
-    v ∈ boxCone K A ↔ ∃ κ ∈ K, ∀ i, v i ≤ κ i :=
-  Iff.rfl
-
-private lemma isClosed_boxCone
-    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) {A : Finset X}
-    (hA : A₀ ⊆ A) : IsClosed (boxCone K A : Set (A → ℝ)) := by
-  have heq : (boxCone K A : Set (A → ℝ)) =
-      {v : A → ℝ | ∃ κ : (K : Set (X → ℝ)), v ≤ fun i : A ↦ (κ : X → ℝ) i} := by
-    ext v
-    exact ⟨fun ⟨κ, hκ, h⟩ ↦ ⟨⟨κ, hκ⟩, h⟩, fun ⟨κ, h⟩ ↦ ⟨κ, κ.property, h⟩⟩
-  rw [heq]
-  refine LMLExplore.isClosed_setOf_exists_le
-    (continuous_pi fun i : A ↦ (continuous_apply (i : X)).comp continuous_subtypeVal) fun R ↦ ?_
-  refine ⟨Subtype.val ⁻¹' {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -max R 1 ≤ κ x},
-    Topology.IsInducing.subtypeVal.isCompact_preimage'
-      (isCompact_setOf_neg_le hbox (le_max_right R 1)) (fun κ hκ ↦ ⟨⟨κ, hκ.1⟩, rfl⟩),
-    fun κ v hv hκ ↦ ⟨κ.property, fun x hx ↦ ?_⟩⟩
-  have h1 := neg_le_of_abs_le (hv ⟨x, hA hx⟩)
-  have h2 := hκ ⟨x, hA hx⟩
-  have h3 := le_max_left R 1
-  simp only at h2
-  linarith
-
-/-- **Separation on a finite set.** On a finite set `A ⊇ A₀`, a finitary bet is dominated by
-`1 + κ` for some `κ ∈ K`. -/
-private lemma exists_toReal_le_one_add_on_finset (hGK : G ⊆ K)
-    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) (hf : f ∈ finitaryBets G)
-    {A : Finset X} (hA : A₀ ⊆ A) :
-    ∃ κ ∈ K, ∀ x ∈ A, (f x).toReal ≤ 1 + κ x := by
-  classical
-  set C : ProperCone ℝ (A → ℝ) := ⟨boxCone K A, isClosed_boxCone hbox hA⟩
-  by_cases hv : (fun i : A ↦ (f i).toReal - 1) ∈ C
-  · obtain ⟨κ, hκ, h⟩ := hv
-    exact ⟨κ, hκ, fun x hx ↦ by linarith [h ⟨x, hx⟩]⟩
-  exfalso
-  obtain ⟨φ, hφC, hφv⟩ := C.hyperplane_separation_point hv
-  -- the weights `w x = -φ (Pi.single x 1)` of the separating functional at the points of `A`
-  set w : X → ℝ := fun x ↦ if hx : x ∈ A then -φ (Pi.single ⟨x, hx⟩ 1) else 0 with hw
-  have hφsum (κ : X → ℝ) : φ (fun i : A ↦ κ i) = -∑ x ∈ A, w x * κ x := by
-    have h := LinearMap.apply_eq_sum_smul_apply_single (φ : (A → ℝ) →ₗ[ℝ] ℝ) fun i : A ↦ κ i
-    rw [ContinuousLinearMap.coe_coe] at h
-    rw [h, ← Finset.sum_coe_sort A, ← Finset.sum_neg_distrib]
-    exact Finset.sum_congr rfl fun i _ ↦ by simp [hw, mul_comm]
-  have hw0 : ∀ x ∈ A, 0 ≤ w x := fun x hx ↦ by
-    have h := hφC (x := -Pi.single ⟨x, hx⟩ 1) ⟨0, K.zero_mem, fun j ↦ by
-      simp only [Pi.neg_apply, Pi.zero_apply, neg_nonpos, Pi.single_apply]
-      split_ifs <;> norm_num⟩
-    simpa [hw, hx] using h
-  -- every member of `K`, hence every constraint, has a nonpositive mean under the weights
-  have hwK : ∀ κ ∈ K, ∑ x ∈ A, w x * κ x ≤ 0 := fun κ hκ ↦ by
-    have h := hφC (x := fun i : A ↦ κ i) ⟨κ, hκ, fun _ ↦ le_rfl⟩
-    linarith [hφsum κ]
-  -- and `f - 1` has a positive mean, which the finitary bet rules out
-  have hpos : 0 < ∑ x ∈ A, w x * ((f x).toReal - 1) := by
-    linarith [hφsum fun x ↦ (f x).toReal - 1]
-  have hle := sum_mul_toReal_le_sum_of_mem_finitaryBets hf hw0 fun g hg ↦ hwK g (hGK hg)
-  simp only [mul_sub, mul_one, Finset.sum_sub_distrib] at hpos
-  linarith
-
 /-- **Domination from a compact box** [EVR26, Note 56, Theorem 2]. Let every point be charged by a
 law of `finSuppConstraintLaws G`, and let `K ⊇ G` be a pointed convex cone (containing `0`)
 whose box `{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` is compact for the topology of pointwise convergence, for
@@ -434,25 +306,17 @@ theorem exists_le_one_add_of_mem_finitaryBets
     (hC : ∀ x, ∃ q ∈ finSuppConstraintLaws G, 0 < q x) (hGK : G ⊆ K)
     (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) (hf : f ∈ finitaryBets G) :
     ∃ κ ∈ K, (∀ x, -1 ≤ κ x) ∧ ∀ x, f x ≤ ENNReal.ofReal (1 + κ x) := by
-  classical
-  have hfin : ∀ x, f x ≠ ⊤ := fun x ↦
-    let ⟨_, hq, hqx⟩ := hC x
-    ne_top_of_mem_finitaryBets hf hq hqx
-  set t : X → Set (X → ℝ) := fun x ↦ {κ | (f x).toReal ≤ 1 + κ x}
-  have ht : ∀ x, IsClosed (t x) := fun x ↦
-    isClosed_le continuous_const (continuous_const.add (continuous_apply x))
-  have hfip : ∀ u : Finset X,
-      ({κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x} ∩ ⋂ x ∈ u, t x).Nonempty := by
-    intro u
-    obtain ⟨κ, hκ, h⟩ :=
-      exists_toReal_le_one_add_on_finset hGK hbox hf (Finset.subset_union_left (s₂ := u))
-    refine ⟨κ, ⟨hκ, fun x hx ↦ ?_⟩, mem_iInter₂.2 fun x hx ↦ h x (Finset.mem_union_right _ hx)⟩
-    linarith [h x (Finset.mem_union_left _ hx), ENNReal.toReal_nonneg (a := f x)]
-  obtain ⟨κ, ⟨hκ, -⟩, hκt⟩ := hbox.inter_iInter_nonempty t ht hfip
-  have hκx (x : X) : (f x).toReal ≤ 1 + κ x := mem_iInter.1 hκt x
-  refine ⟨κ, hκ, fun x ↦ by linarith [hκx x, ENNReal.toReal_nonneg (a := f x)], fun x ↦ ?_⟩
-  rw [← ENNReal.ofReal_toReal (hfin x)]
-  exact ENNReal.ofReal_le_ofReal (hκx x)
+  -- `f - 1` has a nonpositive mean under every law
+  obtain ⟨κ, hκ, hκf⟩ := PointedCone.exists_le_of_forall_sum_mul_nonpos hGK hbox
+    (φ := fun x ↦ (f x).toReal - 1) fun A w hw hw1 hwG ↦ by
+      have h := sum_mul_toReal_le_sum_of_mem_finitaryBets hf hw hwG
+      simp only [mul_sub, mul_one, Finset.sum_sub_distrib]
+      linarith
+  refine ⟨κ, hκ, fun x ↦ by linarith [hκf x, ENNReal.toReal_nonneg (a := f x)], fun x ↦ ?_⟩
+  -- `f` is finite, at every point charged by a law
+  obtain ⟨q, hq, hqx⟩ := hC x
+  rw [← ENNReal.ofReal_toReal (ne_top_of_mem_finitaryBets hf hq hqx)]
+  exact ENNReal.ofReal_le_ofReal (by linarith [hκf x])
 
 end Box
 
@@ -552,8 +416,8 @@ theorem exists_le_one_add_integral_of_mem_finitaryBets [T2Space T]
     simp only [integralVec_apply, hδ, integral_smul_nnreal_measure, integral_dirac,
       Pi.smul_apply]
   have hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ p.support, -1 ≤ κ x} :=
-    isCompact_setOf_neg_one_le (fun _ ↦ mem_integralCone_iff) (continuous_integralVec hs)
-      (isCompact_setOfPred_finiteMeasure_le_of_compactSpace T 1)
+    PointedCone.isCompact_setOf_neg_one_le (fun _ ↦ mem_integralCone_iff)
+      (continuous_integralVec hs) (isCompact_setOfPred_finiteMeasure_le_of_compactSpace T 1)
       fun _ ↦ mass_le_one_of_neg_one_le hs hp0 hp1 hps
   obtain ⟨κ, ⟨ν, rfl⟩, hκ1, hκf⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK hbox hf
   refine ⟨ν, inferInstance, ?_, hκ1, hκf⟩
@@ -561,5 +425,28 @@ theorem exists_le_one_add_integral_of_mem_finitaryBets [T2Space T]
   exact_mod_cast mass_le_one_of_neg_one_le hs hp0 hp1 hps fun x _ ↦ hκ1 x
 
 end Generators
+
+/-! ### Pointwise limits and the effective domain -/
+
+/-- The finitary bets form a closed set for the topology of pointwise convergence on
+`X → ℝ≥0∞`. -/
+theorem isClosed_finitaryBets : IsClosed (finitaryBets G) := by
+  have h : finitaryBets G = ⋂ q ∈ finSuppConstraintLaws G,
+      {f : X → ℝ≥0∞ | (q.sum fun x a ↦ ENNReal.ofReal a * f x) ≤ 1} := by
+    ext f
+    simp only [mem_finitaryBets_iff, mem_iInter, mem_ofPred_eq]
+  rw [h]
+  refine isClosed_biInter fun q _ ↦ isClosed_le ?_ continuous_const
+  exact continuous_finsetSum _ fun x _ ↦
+    (ENNReal.continuous_const_mul ENNReal.ofReal_ne_top).comp (continuous_apply x)
+
+/-- For measurable constraints `G`, a point charged by a law of `finSuppConstraintLaws G` lies in
+the effective domain of the null generated by `G`. -/
+theorem mem_effectiveDomain_constraintNull_of_mem_finSuppConstraintLaws [MeasurableSpace X]
+    (hG : ∀ g ∈ G, Measurable g) {q : X →₀ ℝ} (hq : q ∈ finSuppConstraintLaws G) {x : X}
+    (hqx : 0 < q x) : x ∈ effectiveDomain (constraintNull G) :=
+  mem_effectiveDomain_of_sum_smul_dirac_mem
+    (sum_smul_dirac_mem_constraintNull_of_mem_finSuppConstraintLaws hG hq)
+    (k := ⟨x, Finsupp.mem_support_iff.2 hqx.ne'⟩) (ENNReal.ofReal_pos.2 hqx).ne'
 
 end ProbabilityTheory

@@ -19,6 +19,7 @@ public import Mathlib.Analysis.InnerProductSpace.Trace
 public import Mathlib.Geometry.Convex.ConvexSpace.Barycenter
 public import TauCeti.Analysis.Convex.Caratheodory
 public import TauCeti.Analysis.InnerProductSpace.Spectrum
+import LMLExplore.Analysis.Convex.StdSimplex
 
 /-!
 # Optimal designs and the Kiefer–Wolfowitz theorem
@@ -487,20 +488,7 @@ operators of the designs on `𝒜`. -/
 theorem mem_convexHull_image_rankOne_iff {𝒜 : Set E} {V : E →L[ℝ] E} :
     V ∈ convexHull ℝ ((fun a ↦ rankOne ℝ a a) '' 𝒜) ↔
       ∃ w : StdSimplex ℝ E, ↑w.weights.support ⊆ 𝒜 ∧ designOperator w = V := by
-  refine ⟨fun hV ↦ ?_, ?_⟩
-  · refine convexHull_min (t := {V | ∃ w : StdSimplex ℝ E, ↑w.weights.support ⊆ 𝒜 ∧
-      designOperator w = V}) ?_ ?_ hV
-    · rintro _ ⟨a, ha, rfl⟩
-      exact ⟨StdSimplex.single a, by simpa using ha, designOperator_single a⟩
-    · rintro _ ⟨w, hw, rfl⟩ _ ⟨w', hw', rfl⟩ s t hs ht hst
-      exact ⟨convexCombPair s t hs ht hst w w',
-        (StdSimplex.support_weights_convexCombPair_subset s t hs ht hst w w').trans
-          (Set.union_subset hw hw'),
-        designOperator_convexCombPair s t hs ht hst w w'⟩
-  · rintro ⟨w, hw, rfl⟩
-    rw [designOperator_def]
-    exact (convex_convexHull ℝ _).sum_mem (fun a _ ↦ w.nonneg a) w.total
-      fun a ha ↦ subset_convexHull ℝ _ ⟨a, hw ha, rfl⟩
+  simp only [mem_convexHull_image_iff, designOperator]
 
 /-- The kernel of the design operator is the orthogonal complement of the span of the support of
 the design. -/
@@ -569,8 +557,7 @@ theorem exists_mem_support_finrank_le_inner_ringInverse_designOperator {w : StdS
   by_contra! h
   have hlt := Finset.sum_lt_sum_of_nonempty w.support_weights_nonempty fun a ha ↦
     mul_lt_mul_of_pos_left (h a ha) (StdSimplex.weights_pos_of_mem_support ha)
-  have htotal : ∑ a ∈ w.weights.support, w.weights a = 1 := by simpa [Finsupp.sum] using w.total
-  rw [← Finset.sum_mul, htotal, one_mul] at hlt
+  rw [← Finset.sum_mul, w.sum_support_weights_eq_one, one_mul] at hlt
   have hsum := sum_mul_inner_ringInverse_designOperator hu
   rw [Finsupp.sum] at hsum
   linarith
@@ -582,12 +569,12 @@ theorem inner_ringInverse_designOperator_eq_finrank {w : StdSimplex ℝ E}
     (h : ∀ a ∈ w.weights.support, ⟪a, Ring.inverse (designOperator w) a⟫_ℝ ≤ finrank ℝ E)
     {a : E} (ha : a ∈ w.weights.support) :
     ⟪a, Ring.inverse (designOperator w) a⟫_ℝ = finrank ℝ E := by
-  have htotal : ∑ b ∈ w.weights.support, w.weights b = 1 := by simpa [Finsupp.sum] using w.total
   have hsum : ∑ b ∈ w.weights.support, w.weights b *
       (finrank ℝ E - ⟪b, Ring.inverse (designOperator w) b⟫_ℝ) = 0 := by
     have := sum_mul_inner_ringInverse_designOperator hu
     rw [Finsupp.sum] at this
-    simp_rw [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, htotal, this, one_mul, sub_self]
+    simp_rw [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, w.sum_support_weights_eq_one, this,
+      one_mul, sub_self]
   rw [Finset.sum_eq_zero_iff_of_nonneg fun b hb ↦
     mul_nonneg (w.nonneg b) (sub_nonneg.2 (h b hb))] at hsum
   linarith [(mul_eq_zero.1 (hsum a ha)).resolve_left (StdSimplex.weights_pos_of_mem_support ha).ne']
@@ -657,8 +644,6 @@ theorem isMaxOn_det_designOperator_of_inner_ringInverse_le_finrank {𝒜 : Set E
     (isPositive_designOperator w')
   rw [trace_comp_designOperator, Finsupp.sum] at hkey
   -- the trace `∑_a w' a ⟪a, V⁻¹ a⟫` lies in `[0, d]`
-  have htotal : ∑ a ∈ w'.weights.support, w'.weights a = 1 := by
-    simpa [Finsupp.sum] using w'.total
   have htr_nonneg : 0 ≤ ∑ a ∈ w'.weights.support, w'.weights a * ⟪a, Ring.inverse V a⟫_ℝ :=
     Finset.sum_nonneg fun a _ ↦
       mul_nonneg (w'.nonneg a) ((isPositive_designOperator w).ringInverse.inner_nonneg_right a)
@@ -666,7 +651,7 @@ theorem isMaxOn_det_designOperator_of_inner_ringInverse_le_finrank {𝒜 : Set E
     calc ∑ a ∈ w'.weights.support, w'.weights a * ⟪a, Ring.inverse V a⟫_ℝ
         ≤ ∑ a ∈ w'.weights.support, w'.weights a * d :=
           Finset.sum_le_sum fun a ha ↦ mul_le_mul_of_nonneg_left (h a (hw' ha)) (w'.nonneg a)
-      _ = d := by rw [← Finset.sum_mul, htotal, one_mul]
+      _ = d := by rw [← Finset.sum_mul, w'.sum_support_weights_eq_one, one_mul]
   have hpow : ((∑ a ∈ w'.weights.support, w'.weights a * ⟪a, Ring.inverse V a⟫_ℝ) / d) ^ d ≤ 1 :=
     pow_le_one₀ (div_nonneg htr_nonneg d.cast_nonneg) (div_le_one_of_le₀ htr_le d.cast_nonneg)
   calc (designOperator w').det
