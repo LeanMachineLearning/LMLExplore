@@ -530,10 +530,7 @@ lemma integral_sq_le [IsProbabilityMeasure μ] (h : HasMGFBound X ψ Λ μ) (hΛ
     rw [neg_sq] at hψs'
     have hk := key s hs hs'
     set u := (c + ε) * s ^ 2 / 2 with hu
-    -- `exp u - 1 ≤ u exp u`
-    have h3 : exp u - 1 ≤ u * exp u := by
-      nlinarith [Real.add_one_le_exp (-u), Real.exp_pos u,
-        show Real.exp (-u) * Real.exp u = 1 by rw [← Real.exp_add]; simp]
+    have h3 := Real.exp_sub_one_le_mul_exp u
     have hs2 : 0 < s ^ 2 := by positivity
     have := Real.exp_le_exp.2 hψs
     have := Real.exp_le_exp.2 hψs'
