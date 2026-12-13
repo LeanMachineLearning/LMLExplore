@@ -56,7 +56,11 @@ adapted from the Lean proof in `EValuesResearch/Results/SubGaussianCompleteClass
 * `isProbabilityMeasure_sum_smul_dirac`: such a sum is a probability measure when the weights are
   nonnegative and sum to `1`;
 * `sum_smul_dirac_compl_eq_zero`: such a sum gives no mass outside a finite set containing the
-  points `x k`.
+  points `x k`;
+* `measurable_sum_smul_dirac`: such a sum, with weights in `ℝ≥0∞`, is a measurable function of the
+  weights and the points;
+* `exists_finset_smul_add_smul_compl_eq_zero`: the measures carried by finite sets are closed under
+  linear combinations with coefficients in `ℝ≥0∞`.
 -/
 
 public section
@@ -214,5 +218,24 @@ lemma sum_smul_dirac_compl_eq_zero {α 𝓧 : Type*} [Fintype α] [MeasurableSpa
     [MeasurableSingletonClass 𝓧] {w : α → ℝ} {x : α → 𝓧} {s : Finset 𝓧} (hs : ∀ k, x k ∈ s) :
     (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) (↑s)ᶜ = 0 := by
   simp [Measure.dirac_apply' _ s.measurableSet.compl, hs]
+
+/-- The finite sum `∑ k, w k • δ_{x k}` of weighted Dirac measures is a measurable function of the
+weights `w k : ℝ≥0∞` and the points `x k`. -/
+lemma measurable_sum_smul_dirac {α 𝓧 : Type*} [Fintype α] [MeasurableSpace 𝓧] :
+    Measurable fun q : (α → ℝ≥0∞) × (α → 𝓧) ↦ ∑ k, q.1 k • Measure.dirac (q.2 k) := by
+  refine Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_
+  simp only [FunLike.coe_sum, Finset.sum_apply, smul_apply, smul_eq_mul]
+  exact Finset.measurable_sum _ fun k _ ↦ .mul (by fun_prop)
+    ((Measure.measurable_coe hs).comp (Measure.measurable_dirac.comp (by fun_prop)))
+
+/-- A linear combination of two measures carried by finite sets is carried by a finite set. -/
+lemma exists_finset_smul_add_smul_compl_eq_zero {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ ν : Measure 𝓧} (hμ : ∃ s : Finset 𝓧, μ (↑s)ᶜ = 0) (hν : ∃ s : Finset 𝓧, ν (↑s)ᶜ = 0)
+    (a b : ℝ≥0∞) : ∃ s : Finset 𝓧, (a • μ + b • ν) (↑s)ᶜ = 0 := by
+  classical
+  obtain ⟨s, hs⟩ := hμ
+  obtain ⟨t, ht⟩ := hν
+  refine ⟨s ∪ t, ?_⟩
+  simp [measure_mono_null Set.inter_subset_left hs, measure_mono_null Set.inter_subset_right ht]
 
 end LMLExplore
