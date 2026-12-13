@@ -12,7 +12,7 @@ public import LMLExplore.EValues.SubGaussian.Null
 public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.EValues.ConstraintNull.Finitary
+import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 import LMLExplore.EValues.EVariable
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -84,13 +84,13 @@ every section `k (l, ·)` has a nonpositive mean. Since `k ≥ -3 / 2`, Fubini's
 
 *Completeness.* The proof is the domination by normalized generators
 `ProbabilityTheory.exists_le_ofReal_generatorMixture_of_mem_finitaryBets` [EVR26, Note 56,
-Theorem 4 (i)] of `LMLExplore.EValues.ConstraintNull.Finitary`. The generators are the functions
-`2 k (l, ·)`, continuous in `l` on the compact space `EReal`, and the compensators are the multiples
-`a x` of `x`: the constraints are combinations of the two. The Dirac mass at `0` is a uniform Slater
-point, as `k (l, 0) ≤ -1 / 2`, and `a x` is determined by its values on the support of the law
-`(δ_1 + δ_{-1}) / 2`, under which it has mean zero. Every point `y` is charged by a finitely
-supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent signs
-(`ProbabilityTheory.exists_hasSubgaussianMGF_measure_singleton_pos`).
+Theorem 4 (i)] of `LMLExplore.EValues.ConstraintNull.Finitary.Basic`. The generators are the
+functions `2 k (l, ·)`, continuous in `l` on the compact space `EReal`, and the compensators are the
+multiples `a x` of `x`: the constraints are combinations of the two. The Dirac mass at `0` is a
+uniform Slater point, as `k (l, 0) ≤ -1 / 2`, and `a x` is determined by its values on the support
+of the law `(δ_1 + δ_{-1}) / 2`, under which it has mean zero. Every point `y` is charged by a
+finitely supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent
+signs (`ProbabilityTheory.exists_hasSubgaussianMGF_measure_singleton_pos`).
 
 ## References
 
