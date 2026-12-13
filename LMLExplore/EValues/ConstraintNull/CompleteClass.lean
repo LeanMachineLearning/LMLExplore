@@ -604,18 +604,10 @@ theorem mem_effectiveDomain_constraintNull (hg : ∀ i, Measurable (g i))
     x₀ ∈ effectiveDomain (constraintNull (range g)) := by
   obtain ⟨α, _, x, w, -, hw, hwg, k, hk, hwk⟩ := exists_charging_family_of_noArbitrageOn hY hx₀
   rw [mem_simplex_iff] at hw
-  refine mem_effectiveDomain_iff.2 ⟨∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k),
-    (sum_smul_dirac_mem_constraintNull_iff (forall_mem_range.2 hg) hw.1).2
-      ⟨hw.2, forall_mem_range.2 hwg⟩, fun h0 ↦ ?_⟩
-  have h1 : ENNReal.ofReal (w k) * Measure.dirac (x k) {x₀} ≤
-      (∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k)) {x₀} := by
-    rw [sum_apply]
-    exact Finset.single_le_sum
-      (f := fun j ↦ (ENNReal.ofReal (w j) • Measure.dirac (x j)) {x₀}) (fun _ _ ↦ zero_le)
-      (Finset.mem_univ k)
-  rw [h0, hk, Measure.dirac_apply_of_mem (mem_singleton x₀), mul_one, nonpos_iff_eq_zero,
-    ENNReal.ofReal_eq_zero] at h1
-  exact hwk.not_ge h1
+  rw [← hk]
+  exact mem_effectiveDomain_of_sum_smul_dirac_mem
+    ((sum_smul_dirac_mem_constraintNull_iff (forall_mem_range.2 hg) hw.1).2
+      ⟨hw.2, forall_mem_range.2 hwg⟩) (ENNReal.ofReal_pos.2 hwk).ne'
 
 /-- **The quasi-sure filter of a constraint null is principal**: on a set `Y` without arbitrage
 that carries the null, a property holds quasi-surely, that is, almost surely under every member
