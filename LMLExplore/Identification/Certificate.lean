@@ -14,6 +14,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.EVariable
+import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.Identification.MultipleAnswerLowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
@@ -338,7 +339,6 @@ theorem IsAltEProcess.measure_exists_le_and_sum_le_le [Countable α]
       ((hE.isEVar_restrict (hq hθ') hS).measure_inv_le_le (Set.mem_singleton _) x⁻¹)
     rw [Set.mem_ofPred_eq, inv_inv]
     exact hx'.1
-  have hw1 : ∑ θ' ∈ q.weights.support, q.weights θ' = 1 := q.total
   -- on `S`, the weighted log-likelihood ratio does not exceed `γ`
   have h_empty : S ∩ {x' | γ < Λ x'} = ∅ :=
     Set.eq_empty_of_forall_notMem fun x' hx' ↦ not_lt.2 hx'.1.2 hx'.2
@@ -348,16 +348,16 @@ theorem IsAltEProcess.measure_exists_le_and_sum_le_le [Countable α]
           ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ')) S +
         ∫⁻ _ in S ∩ {x' | γ < Λ x'}, 1
           ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S :=
-      setLIntegral_stoppedHistMeasure_bandit_le (fun θ' _ ↦ q.nonneg θ') hw1
-        (fun θ' ↦ task.ν θ') hac hS measurable_const γ
+      setLIntegral_stoppedHistMeasure_bandit_le (fun θ' _ ↦ q.nonneg θ')
+        q.sum_support_weights_eq_one (fun θ' ↦ task.ν θ') hac hS measurable_const γ
   _ ≤ ENNReal.ofReal (Real.exp γ) * ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
         x⁻¹ := by
       rw [h_empty, Measure.restrict_empty, lintegral_zero_measure, add_zero]
       gcongr with θ' hθ'
       exact h_alt θ' hθ'
   _ = ENNReal.ofReal (Real.exp γ) / x := by
-      rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.nonneg θ', hw1,
-        ENNReal.ofReal_one, one_mul, div_eq_mul_inv]
+      rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.nonneg θ',
+        q.sum_support_weights_eq_one, ENNReal.ofReal_one, one_mul, div_eq_mul_inv]
 
 omit [MeasurableSingletonClass α] in
 /-- For `c > D(θ, ¬i)`, there are `d < c` and a finitely supported distribution `q` on the

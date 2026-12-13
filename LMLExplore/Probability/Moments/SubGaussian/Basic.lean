@@ -229,9 +229,8 @@ generating function is at most `exp (c t ^ 2 / 2)` at every `t` is `c`-sub-Gauss
 theorem hasSubgaussianMGF_sum_smul_dirac {α : Type*} [Fintype α] {w : α → ℝ} (hw : ∀ k, 0 ≤ w k)
     (y : α → ℝ) (h : ∀ t, ∑ k, w k * Real.exp (t * y k) ≤ Real.exp (c * t ^ 2 / 2)) :
     HasSubgaussianMGF id c (∑ k, ENNReal.ofReal (w k) • Measure.dirac (y k)) where
-  integrable_exp_mul t := integrable_finsetSum_measure.2 fun k _ ↦
-    (integrable_dirac' (by fun_prop : Measurable fun x : ℝ ↦ Real.exp (t * id x)).stronglyMeasurable
-      (by simp)).smul_measure ENNReal.ofReal_ne_top
+  integrable_exp_mul t := LMLExplore.integrable_sum_smul_dirac
+    (by fun_prop : Measurable fun x : ℝ ↦ Real.exp (t * id x)).stronglyMeasurable w y
   mgf_le t := by
     rw [mgf, LMLExplore.integral_sum_smul_dirac hw
       (by fun_prop : Measurable fun x : ℝ ↦ Real.exp (t * id x)).stronglyMeasurable]

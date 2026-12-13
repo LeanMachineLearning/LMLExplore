@@ -50,7 +50,7 @@ theorem mem_convexHull_image_iff {R E ι : Type*} [Field R] [LinearOrder R] [IsS
           (Set.union_subset hw hw'), by simp⟩
   · rintro ⟨w, hw, rfl⟩
     rw [Finsupp.linearCombination_apply]
-    exact (convex_convexHull R _).sum_mem (fun i _ ↦ w.nonneg i) w.total
-      fun i hi ↦ subset_convexHull R _ (Set.mem_image_of_mem f (hw hi))
+    exact (convex_convexHull R _).sum_mem (fun i _ ↦ w.nonneg i)
+      w.sum_support_weights_eq_one fun i hi ↦ subset_convexHull R _ (Set.mem_image_of_mem f (hw hi))
 
 end LMLExplore

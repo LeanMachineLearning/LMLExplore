@@ -16,6 +16,7 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 import LMLExplore.Analysis.Convex.Intrinsic
 import LMLExplore.Analysis.Convex.StdSimplex
 import LMLExplore.EValues.ConstraintNull.CompleteClass
+import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.Convex
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
@@ -200,10 +201,9 @@ theorem sum_support_smul_dirac_mem_meanNull_iff [CompleteSpace V] (hΦ : Strongl
     (w : StdSimplex ℝ 𝓧) :
     ∑ x ∈ w.weights.support, ENNReal.ofReal (w.weights x) • Measure.dirac x ∈ meanNull Φ S ↔
       Finsupp.linearCombination ℝ Φ w.weights ∈ S := by
-  have h1 : ∑ x ∈ w.weights.support, w.weights x = 1 := w.total
   rw [← Finset.sum_coe_sort, sum_smul_dirac_mem_meanNull_iff hΦ fun x : w.weights.support ↦
     w.nonneg x]
-  simp [Finset.sum_attach _ fun x ↦ w.weights x • Φ x, Finset.sum_attach _ w.weights, h1,
+  simp [Finset.sum_attach _ fun x ↦ w.weights x • Φ x, Finset.sum_attach _ w.weights,
     Finsupp.linearCombination_apply, Finsupp.sum]
 
 /-- For a strongly measurable statistic `Φ` with values in a complete space, a Dirac mass is in the
@@ -397,8 +397,8 @@ theorem exists_mem_meanNull_integral_mem_intrinsicInterior (hΦ : Measurable Φ)
   have hfy : f y = f (∫ x, Φ x ∂μ) := by
     rw [← hwy, Finsupp.linearCombination_apply, Finsupp.sum, map_sum]
     simp_rw [map_smul, smul_eq_mul]
-    rw [Finset.sum_congr rfl fun i hi ↦ by rw [hft i hi], ← Finset.sum_mul]
-    exact (congrArg (· * _) w.total).trans (one_mul _)
+    rw [Finset.sum_congr rfl fun i hi ↦ by rw [hft i hi], ← Finset.sum_mul,
+      w.sum_support_weights_eq_one, one_mul]
   exact hlt.ne ((eq_of_forall_le_of_mem_intrinsicInterior
     (g := (f : V →ₗ[ℝ] ℝ).toAffineMap) (fun z hz ↦ (hf z hz).trans_eq hfy.symm) hy
     (subset_affineSpan ℝ _ hz)).trans hfy)

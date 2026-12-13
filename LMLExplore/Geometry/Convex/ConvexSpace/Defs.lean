@@ -27,6 +27,8 @@ exactly the vectors of `LMLExplore.simplex α`, the vectors with nonnegative ent
 
 ## Main statements
 
+* `Convexity.StdSimplex.sum_support_weights_eq_one`: the weights of the points of the support sum
+  to `1`.
 * `Convexity.StdSimplex.weights_pos_of_mem_support`: the points of the support have positive
   weight.
 * `Convexity.StdSimplex.support_weights_map_subset`: the support of the image of a finitely
@@ -55,6 +57,13 @@ open scoped Finset
 namespace Convexity.StdSimplex
 
 variable {R X Y : Type*} [PartialOrder R] [Semiring R]
+
+/-- The weights of the points of the support of a finitely supported probability measure sum to
+`1`. -/
+@[simp]
+theorem sum_support_weights_eq_one (w : StdSimplex R X) :
+    ∑ x ∈ w.weights.support, w.weights x = 1 := by
+  simpa only [Finsupp.sum] using w.total
 
 /-- The points of the support of a finitely supported probability measure have positive weight. -/
 theorem weights_pos_of_mem_support {w : StdSimplex R X} {x : X} (hx : x ∈ w.weights.support) :
@@ -128,9 +137,7 @@ variable {R X ι : Type*} [CommSemiring R] [PartialOrder R]
 /-- The expectation of `f + c` is the expectation of `f` plus `c`. -/
 theorem weights_sum_mul_add_const (w : StdSimplex R X) (f : X → R) (c : R) :
     (w.weights.sum fun x r ↦ r * (f x + c)) = (w.weights.sum fun x r ↦ r * f x) + c := by
-  have h := w.total
-  simp only [Finsupp.sum] at h ⊢
-  simp_rw [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, h, one_mul]
+  simp [Finsupp.sum, mul_add, Finset.sum_add_distrib, ← Finset.sum_mul]
 
 /-- The expectation of a constant `c` is `c`. -/
 @[simp]
