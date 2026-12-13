@@ -9,6 +9,7 @@ public import LMLExplore.Basic.ENNReal.BigOperators
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.Topology.Sion
 public import Mathlib.Geometry.Convex.ConvexSpace.Defs
+import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 
 /-!
 # The pure exploration game in minimax form
@@ -80,8 +81,8 @@ private lemma altCost_le_sum_ofReal_mul_sum_klDiv {q : StdSimplex ℝ Θ}
     task.altCost θ w i ≤ ∑ a, ENNReal.ofReal (w a) * q.weights.sum fun θ' r ↦
       ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a) := by
   have hq1 : ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') = 1 := by
-    rw [← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.weights_nonneg θ', ← ENNReal.ofReal_one,
-      ← q.total, Finsupp.sum]
+    rw [← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.weights_nonneg θ',
+      q.sum_support_weights_eq_one, ENNReal.ofReal_one]
   calc task.altCost θ w i
       = ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') * task.altCost θ w i := by
         rw [← Finset.sum_mul, hq1, one_mul]

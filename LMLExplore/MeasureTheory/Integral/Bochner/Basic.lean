@@ -28,6 +28,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
 * `MeasureTheory.integral_le_const`: under a probability measure, an integrable real function that
   is almost surely at most `c` has expectation at most `c`.
+* `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
+  real function that is almost surely at most `c` and has expectation at least `c` is almost surely
+  equal to `c`.
 * `MeasureTheory.integral_sub_const`, `MeasureTheory.integral_const_sub`: under a probability
   measure, the integral of `f - c` is `∫ f - c`, and that of `c - f` is `c - ∫ f`.
 * `MeasureTheory.one_sub_le_integral_one_sub`: under a probability measure, if `Y ∈ [0, 1]`
@@ -143,6 +146,13 @@ surely at most `c` is at most `c`. -/
 lemma integral_le_const {f : Ω → ℝ} {c : ℝ} (hf : Integrable f P) (h : ∀ᵐ ω ∂P, f ω ≤ c) :
     ∫ ω, f ω ∂P ≤ c :=
   (integral_mono_ae hf (integrable_const c) h).trans_eq (by simp)
+
+/-- Under a probability measure, an integrable real function that is almost surely at most `c` and
+whose expectation is at least `c` is almost surely equal to `c`. -/
+lemma ae_eq_const_of_ae_le_of_le_integral {f : Ω → ℝ} {c : ℝ} (hf : Integrable f P)
+    (h : ∀ᵐ ω ∂P, f ω ≤ c) (hc : c ≤ ∫ ω, f ω ∂P) : ∀ᵐ ω ∂P, f ω = c :=
+  (integral_eq_iff_of_ae_le hf (integrable_const c) h).1 <| by
+    simpa using (integral_le_const hf h).antisymm hc
 
 section Const
 
