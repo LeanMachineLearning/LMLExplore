@@ -10,6 +10,7 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import Mathlib.MeasureTheory.OuterMeasure.Defs
 import LMLExplore.MeasureTheory.OuterMeasure.OfAddContent
 import LMLExplore.MeasureTheory.SetAlgebra
+import LMLExplore.Probability.Process.Stopping
 import TauCeti.MeasureTheory.SetAlgebra
 
 /-!
@@ -214,15 +215,9 @@ theorem measure_le_inverseCapital_of_le_iSup
   rw [inverseCapital_apply]
   refine le_iInf₂ fun τ hτ ↦ le_iInf fun hA ↦ ?_
   -- `τ` is finite exactly when it is at most some `n`, an event of `ℱ n`
-  have hunion : {ω | τ ω < ⊤} = ⋃ n : ℕ, {ω | τ ω ≤ n} := by
-    ext ω
-    simp only [mem_ofPred_eq, mem_iUnion]
-    refine ⟨fun h ↦ ?_, fun ⟨n, h⟩ ↦ h.trans_lt (WithTop.coe_lt_top n)⟩
-    obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 h.ne
-    exact ⟨n, hn.ge⟩
   calc P A ≤ P {ω | τ ω < ⊤} := measure_mono hA
     _ = ⨆ n : ℕ, P {ω | τ ω ≤ n} := by
-      rw [hunion]
+      rw [← iUnion_setOf_le_natCast]
       exact Monotone.measure_iUnion fun m n hmn ω (h : τ ω ≤ m) ↦ h.trans (by exact_mod_cast hmn)
     _ ≤ ⨆ n : ℕ, ⨆ Q ∈ S, Q {ω | τ ω ≤ n} := iSup_mono fun n ↦ hP n _ (hτ n)
     _ ≤ ⨆ Q ∈ S, Q {ω | τ ω < ⊤} := iSup_le fun n ↦ iSup₂_mono fun Q _ ↦

@@ -95,12 +95,6 @@ theorem mem_clampNull {ν : Measure ℝ} :
 private theorem measurable_clamp (a : ℝ) : Measurable fun x : ℝ ↦ max (-a) (min a x) := by
   fun_prop
 
-/-- The members of `iidNull (clampNull μ)` have mass at most `1`. -/
-private theorem measure_univ_le_one_of_mem_iidNull_clampNull [IsProbabilityMeasure μ]
-    {P : Measure (ℕ → ℝ)} (hP : P ∈ iidNull (clampNull μ)) : P univ ≤ 1 := by
-  obtain ⟨_, ⟨a, rfl⟩, rfl⟩ := mem_iidNull.1 hP
-  exact prob_le_one
-
 /-- **The members of the null do not charge the divergence of the sample means.** Under the i.i.d.
 law of a clamping of a random variable of law `μ`, the sample means converge almost surely. -/
 theorem measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull {P : Measure (ℕ → ℝ)}
@@ -161,8 +155,7 @@ theorem inverseCapital_not_tendsto_mean_clampNull_eq_one [IsProbabilityMeasure �
     (hμ : ¬ Integrable id μ) :
     inverseCapital Filtration.piLT (iidNull (clampNull μ))
       {ω | ¬ ∃ l : ℝ, Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, ω i) / n) atTop (𝓝 l)} = 1 := by
-  refine le_antisymm (inverseCapital_le_one
-    (fun _ hP ↦ measure_univ_le_one_of_mem_iidNull_clampNull hP) _) ?_
+  refine le_antisymm (inverseCapital_le_one (measure_univ_le_one_of_mem_iidNull _) _) ?_
   -- under the i.i.d. law of `μ`, which the inverse capital outer measure dominates, the sample
   -- means diverge almost surely
   have h := ae_not_tendsto_average_of_not_integrable (X := fun i (ω : ℕ → ℝ) ↦ ω i)
@@ -185,8 +178,7 @@ theorem inverseCapital_tendsto_mean_clampNull_eq_one [IsProbabilityMeasure μ] :
   set P : Measure (ℕ → ℝ) := Measure.infinitePi fun _ : ℕ ↦
     μ.map fun x ↦ max (-((0 : ℝ≥0) : ℝ)) (min ((0 : ℝ≥0) : ℝ) x)
   have hP : P ∈ iidNull (clampNull μ) := infinitePi_mem_iidNull ⟨0, rfl⟩
-  refine le_antisymm (inverseCapital_le_one
-    (fun _ hP ↦ measure_univ_le_one_of_mem_iidNull_clampNull hP) _) ?_
+  refine le_antisymm (inverseCapital_le_one (measure_univ_le_one_of_mem_iidNull _) _) ?_
   refine le_trans ?_ (measure_le_inverseCapital hP _)
   -- the complement is not charged
   calc (1 : ℝ≥0∞) = P univ := measure_univ.symm

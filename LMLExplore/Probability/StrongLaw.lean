@@ -167,8 +167,8 @@ theorem ae_not_tendsto_average_of_not_integrable {Ω : Type*} {mΩ : MeasurableS
   -- by the second Borel–Cantelli lemma, almost surely `n < |Y n|` for infinitely many `n`
   have := hindep.isProbabilityMeasure
   have hlimsup : ∀ᵐ ω ∂μ, ω ∈ limsup (fun n ↦ Y n ⁻¹' {y | (n : ℝ) < |y|}) atTop :=
-    mem_ae_iff.2 <| (prob_compl_eq_zero_iff (MeasurableSet.measurableSet_limsup hsm)).2 <|
-      measure_limsup_eq_one hsm hindep_s hsum
+    (mem_ae_iff_prob_eq_one (MeasurableSet.measurableSet_limsup hsm)).2
+      (measure_limsup_eq_one hsm hindep_s hsum)
   have hfreq : ∀ᵐ ω ∂μ, ∃ᶠ n : ℕ in atTop, (n : ℝ) < |Y n ω| :=
     hlimsup.mono fun ω hω ↦ mem_limsup_iff_frequently_mem.1 hω
   filter_upwards [hfreq, ae_all_iff.2 hXY] with ω hω hXYω

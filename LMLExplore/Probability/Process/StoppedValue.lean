@@ -350,13 +350,7 @@ theorem tendsto_setLIntegral_inter_le_natCast {mΩ : MeasurableSpace Ω} {μ : M
       (𝓝 (∫⁻ ω in s ∩ {ω | τ ω ≠ ⊤}, f ω ∂μ)) := by
   have hmeas (N : ℕ) : MeasurableSet (s ∩ {ω | τ ω ≤ N}) := hs.inter (hτ measurableSet_Iic)
   have hU : ⋃ N : ℕ, s ∩ {ω | τ ω ≤ N} = s ∩ {ω | τ ω ≠ ⊤} := by
-    rw [← Set.inter_iUnion]
-    congr 1
-    ext ω
-    simp only [Set.mem_iUnion, Set.mem_ofPred_eq]
-    refine ⟨fun ⟨N, hN⟩ ↦ WithTop.ne_top_of_le_natCast hN, fun h ↦ ?_⟩
-    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.1 h
-    exact ⟨t, by simp [← ht]⟩
+    simp only [← Set.inter_iUnion, iUnion_setOf_le_natCast, lt_top_iff_ne_top]
   -- The set integrals of `f` are the measures of the sets under `μ.withDensity f`.
   simp_rw [← withDensity_apply _ (hmeas _)]
   rw [← withDensity_apply _ (hU ▸ MeasurableSet.iUnion hmeas), ← hU]
