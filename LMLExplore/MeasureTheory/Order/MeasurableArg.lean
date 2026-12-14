@@ -8,21 +8,28 @@ module
 public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 
 /-!
-# The indices with the largest values
+# The indices with the largest or smallest values
 
 For `x : α → ℝ` on a nonempty finite type `α`, `topArms x k` is a set of `k` indices with the
 largest values of `x`, chosen one at a time with LML's `argmax`: `topArms x (k + 1)` adds to
 `topArms x k` an index outside it with the largest value. In bandit algorithms such as LUCB, it
-is the set of the `k` arms with the largest empirical means.
+is the set of the `k` arms with the largest empirical means. For a finite set `S` of indices,
+`argminOn S x` is an index of `S` with the smallest value of `x`, chosen with LML's `argmin`. In
+elimination algorithms such as successive rejects, it is the arm removed from the active set `S`.
 
 ## Main definitions
 
+* `argminOn S x`: an index of `S` with the smallest value of `x`.
 * `topArms x k`: `k` indices with the largest values of `x`.
 
 ## Main statements
 
+* `argminOn_mem`, `le_of_argminOn_mem`: for `S` nonempty, `argminOn S x` is in `S`; if it is in `S`,
+  its value is at most the value of every index of `S`.
+* `measurable_argminOn`: `argminOn S x` is a measurable function of `(S, x)`.
 * `argmax_notMem_and_le`: the index with the largest value outside a set `S` is outside `S` and
   its value is at least the value of every index outside `S`.
+* `measurable_argmax_ite_mem`: that index is a measurable function of `(S, x)`.
 * `card_topArms`: `topArms x k` has `k` elements for `k` at most the number of indices.
 * `le_of_mem_topArms_of_notMem_topArms`: the values of `x` on `topArms x k` are at least its
   values outside `topArms x k`.
@@ -37,6 +44,58 @@ namespace LMLExplore
 
 variable {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
 
+/-! ### The index of a set with the smallest value -/
+
+/-- An index of `S` with the smallest value of `x` (an arbitrary index if `S` is empty). -/
+noncomputable def argminOn (S : Finset α) (x : α → ℝ) : α :=
+  argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤
+
+lemma argminOn_def (S : Finset α) (x : α → ℝ) :
+    argminOn S x = argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤ := (rfl)
+
+/-- The index `argminOn S x` minimizes the values `x`, extended by `⊤` outside `S`. -/
+lemma ite_argminOn_le (S : Finset α) (x : α → ℝ) (b : α) :
+    (if argminOn S x ∈ S then (x (argminOn S x) : EReal) else ⊤) ≤
+      if b ∈ S then (x b : EReal) else ⊤ :=
+  isMinOn_univ_iff.1 (isMinOn_argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤) b
+
+lemma argminOn_mem {S : Finset α} (hS : S.Nonempty) (x : α → ℝ) : argminOn S x ∈ S := by
+  obtain ⟨b, hb⟩ := hS
+  by_contra h
+  simpa [h, hb] using ite_argminOn_le S x b
+
+lemma le_of_argminOn_mem {S : Finset α} {x : α → ℝ} (h : argminOn S x ∈ S) {b : α}
+    (hb : b ∈ S) : x (argminOn S x) ≤ x b := by
+  simpa [h, hb] using ite_argminOn_le S x b
+
+/-- An index of `S` that is not in `S.erase (argminOn S x)` has a value at most that of every index
+of `S`. -/
+lemma le_of_mem_of_notMem_erase_argminOn {S : Finset α} {x : α → ℝ} {a b : α} (ha : a ∈ S)
+    (ha' : a ∉ S.erase (argminOn S x)) (hb : b ∈ S) : x a ≤ x b := by
+  rw [mem_erase, not_and_or, not_not] at ha'
+  obtain rfl := ha'.resolve_right (not_not.2 ha)
+  exact le_of_argminOn_mem ha hb
+
+/-- The index `argminOn S x` only depends on the values of `x` on `S`. -/
+lemma argminOn_congr {S : Finset α} {x y : α → ℝ} (h : ∀ a ∈ S, x a = y a) :
+    argminOn S x = argminOn S y := by
+  rw [argminOn_def, argminOn_def]
+  congr 1
+  funext a
+  split_ifs with ha
+  · rw [h a ha]
+  · rfl
+
+/-- The index `argminOn S x` is a measurable function of `(S, x)`. -/
+lemma measurable_argminOn [MeasurableSpace α] :
+    Measurable fun p : Finset α × (α → ℝ) ↦ argminOn p.1 p.2 := by
+  simp_rw [argminOn_def]
+  refine (measurable_argmin (ι := α) (α := EReal)).comp (Measurable.of_eval fun a ↦ ?_)
+  refine Measurable.ite ((measurableSet_mem_finset a).preimage measurable_fst) ?_ measurable_const
+  exact measurable_coe_real_ereal.comp ((measurable_pi_apply a).comp measurable_snd)
+
+/-! ### The indices with the largest values -/
+
 /-- If some index `b` is outside `S`, the index with the largest value of `x` outside `S` is
 outside `S` and its value is at least that of `b`. -/
 lemma argmax_notMem_and_le {S : Finset α} {x : α → ℝ} {b : α} (hb : b ∉ S) :
@@ -47,6 +106,14 @@ lemma argmax_notMem_and_le {S : Finset α} {x : α → ℝ} {b : α} (hb : b ∉
   · simp [hb, hc] at h
   · simp only [hb, hc, ↓reduceIte, EReal.coe_le_coe_iff] at h
     exact ⟨hc, h⟩
+
+/-- The index with the largest value of `x` outside `S` is a measurable function of `(S, x)`. -/
+lemma measurable_argmax_ite_mem [MeasurableSpace α] :
+    Measurable fun p : Finset α × (α → ℝ) ↦
+      argmax fun a ↦ if a ∈ p.1 then (⊥ : EReal) else p.2 a := by
+  refine (measurable_argmax (ι := α) (α := EReal)).comp (Measurable.of_eval fun a ↦ ?_)
+  refine Measurable.ite ((measurableSet_mem_finset a).preimage measurable_fst) measurable_const ?_
+  exact measurable_coe_real_ereal.comp ((measurable_pi_apply a).comp measurable_snd)
 
 /-- `k` indices with the largest values of `x`, chosen one at a time: `topArms x (k + 1)` adds to
 `topArms x k` an index outside it with the largest value. -/
@@ -67,10 +134,8 @@ lemma card_topArms (x : α → ℝ) {k : ℕ} (hk : k ≤ Fintype.card α) : #(t
   | zero => simp
   | succ k ih =>
     have ih := ih (by omega)
-    obtain ⟨b, hb⟩ : ∃ b, b ∉ topArms x k := by
-      by_contra! h
-      rw [eq_univ_of_forall h, card_univ] at ih
-      omega
+    obtain ⟨b, -, hb⟩ := exists_mem_notMem_of_card_lt_card (s := topArms x k) (t := univ)
+      (by rw [ih, card_univ]; omega)
     rw [topArms_succ, card_insert_of_notMem (argmax_notMem_and_le hb).1, ih]
 
 /-- The values of `x` on `topArms x k` are at least its values outside `topArms x k`. -/
@@ -92,10 +157,8 @@ lemma measurable_topArms (k : ℕ) : Measurable fun x : α → ℝ ↦ topArms x
   | zero => exact measurable_const
   | succ k ih =>
     have hc : Measurable fun x : α → ℝ ↦
-        argmax fun a ↦ if a ∈ topArms x k then (⊥ : EReal) else x a := by
-      refine (measurable_argmax (ι := α) (α := EReal)).comp (Measurable.of_eval fun a ↦ ?_)
-      exact Measurable.ite ((measurableSet_mem_finset a).preimage ih) measurable_const
-        (measurable_coe_real_ereal.comp (measurable_pi_apply a))
+        argmax fun a ↦ if a ∈ topArms x k then (⊥ : EReal) else x a :=
+      measurable_argmax_ite_mem.comp (ih.prodMk measurable_id)
     simp_rw [topArms_succ, insert_eq]
     exact ((measurable_of_countable fun a : α ↦ ({a} : Finset α)).comp hc).union_finset ih
 
