@@ -194,15 +194,10 @@ theorem measure_exists_gt_and_le_mul_rateFunction_le_mul
         rateFunction Y Q ((∑ k ∈ range t, w k ω * X k ω) / ∑ k ∈ range t, w k ω)} ⊆
       ⋃ k ∈ range (⌊log n / log c⌋₊ + 1), E k := by
     rintro ω ⟨t, h1, hn, hm, hrate⟩
-    obtain ⟨k, hk, hk'⟩ := exists_nat_pow_near h1 hc
-    refine mem_iUnion₂.2 ⟨k, ?_, t, hk, hm, ?_⟩
-    · -- the slices meeting `N t ≤ n` are those with `c ^ k ≤ n`
-      rw [Finset.mem_range, Nat.lt_succ_iff]
-      refine Nat.le_floor ?_
-      rw [le_div_iff₀ (log_pos hc), ← log_pow]
-      exact log_le_log (pow_pos hc0 k) (hk.trans hn)
-    · -- `x ≤ N t I(μ̂ t)` with `N t < c ^ (k + 1)` forces `x / c ^ (k + 1) < I(μ̂ t)`
-      exact ENNReal.ofReal_div_lt_of_ofReal_le_ofReal_mul (zero_le_one.trans h1) hx hk' hrate
+    obtain ⟨k, hkD, hk, hk'⟩ := exists_lt_natFloor_log_div_log_add_one_pow_near hc h1 hn
+    -- `x ≤ N t I(μ̂ t)` with `N t < c ^ (k + 1)` forces `x / c ^ (k + 1) < I(μ̂ t)`
+    exact mem_iUnion₂.2 ⟨k, Finset.mem_range.2 hkD, t, hk, hm,
+      ENNReal.ofReal_div_lt_of_ofReal_le_ofReal_mul (zero_le_one.trans h1) hx hk' hrate⟩
   calc _ ≤ P (⋃ k ∈ range (⌊log n / log c⌋₊ + 1), E k) := measure_mono h_sub
   _ ≤ ∑ k ∈ range (⌊log n / log c⌋₊ + 1), P (E k) := measure_biUnion_finset_le _ _
   _ ≤ ∑ k ∈ range (⌊log n / log c⌋₊ + 1), ENNReal.ofReal (exp (-(x / c))) := by

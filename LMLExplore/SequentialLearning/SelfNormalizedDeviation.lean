@@ -260,8 +260,7 @@ private lemma streamMeasure_exists_forall_lt_and_mul_le_sum_mul_indicator_rateFu
           ((∑ i ∈ range (s a), ω i a) / s a)} ≤
       ((⌊log n / log c⌋₊ + 1) ^ #S : ℕ) * ENNReal.ofReal ((x / #S) ^ #S * exp (#S - x)) := by
   classical
-  have hc0 : 0 < c := one_pos.trans hc
-  set D := ⌊log n / log c⌋₊ + 1 with hD
+  set D := ⌊log n / log c⌋₊ + 1
   -- the slice indices `k a` of the arms of `S`, extended by `0` outside `S`, and the event of
   -- the cell `k`
   let idx (k : S → ℕ) (a : α) : ℕ := if h : a ∈ S then k ⟨a, h⟩ else 0
@@ -275,13 +274,9 @@ private lemma streamMeasure_exists_forall_lt_and_mul_le_sum_mul_indicator_rateFu
     rintro ω ⟨s, hsn, hω⟩
     have h_idx (a : S) : ∃ k < D, 1 ≤ s a → c ^ k ≤ s a ∧ (s a : ℝ) < c ^ (k + 1) := by
       by_cases hs : 1 ≤ s a
-      · obtain ⟨k, hk, hk'⟩ := exists_nat_pow_near (Nat.one_le_cast.2 hs) hc
-        refine ⟨k, ?_, fun _ ↦ ⟨hk, hk'⟩⟩
-        -- the slices meeting `s a < n` are those with `c ^ k ≤ n`
-        rw [hD, Nat.lt_succ_iff]
-        refine Nat.le_floor ?_
-        rw [le_div_iff₀ (log_pos hc), ← log_pow]
-        exact log_le_log (pow_pos hc0 k) (hk.trans (Nat.cast_le.2 (hsn a a.property).le))
+      · obtain ⟨k, hkD, hk⟩ := exists_lt_natFloor_log_div_log_add_one_pow_near hc
+          (Nat.one_le_cast.2 hs) (Nat.cast_le.2 (hsn a a.property).le)
+        exact ⟨k, hkD, fun _ ↦ hk⟩
       · exact ⟨0, Nat.succ_pos _, fun h ↦ absurd h hs⟩
     choose k hkD hk using h_idx
     refine Set.mem_biUnion (x := k) (Fintype.mem_piFinset.2 fun a ↦ mem_range.2 (hkD a))
@@ -534,6 +529,27 @@ theorem tsum_measure_exists_mem_exists_subLogInv_le_pullCount_mul_rateFunction_l
     measure_exists_mem_exists_subLogInv_le_pullCount_mul_rateFunction_le h S hν c n).trans
     (tsum_ofReal_mul_log_div_rpow_add_one_div_rpow_le hc (Nat.cast_nonneg _))
 
+/-- **Transfer of the joint deviations to the reward stream, up to a horizon**, for the arms of a
+finite set `S`. In a run of any algorithm against `Environment.bandit ν`, let `I_a` be the rate
+function of the arm `a`, restricted to a set `B a` (zero outside). Then for every real `δ` and
+every horizon `n`, the probability that `δ ≤ ∑ a ∈ S, N_a(t) I_a(μ̂_a(t))` at some round `t < n` is
+at most the probability, in the reward stream model, that `δ ≤ ∑ a ∈ S, s a I_a(μ̂_{a, s a})` for
+some numbers of rewards `s a < n`. -/
+private lemma measure_exists_lt_and_le_sum_pullCount_mul_indicator_rateFunction_le_streamMeasure
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (S : Finset α) (B : α → Set ℝ) (δ : ℝ)
+    (n : ℕ) :
+    P {ω | ∃ t < n, ENNReal.ofReal δ ≤ ∑ a ∈ S, pullCount A a t ω *
+        (B a).indicator (rateFunction id (ν a)) (empMean A R a t ω)} ≤
+      streamMeasure ν {ω | ∃ s : α → ℕ, (∀ a ∈ S, s a < n) ∧ ENNReal.ofReal δ ≤
+        ∑ a ∈ S, s a * (B a).indicator (rateFunction id (ν a))
+          ((∑ i ∈ range (s a), ω i a) / s a)} := by
+  refine le_trans (measure_mono fun ω hω ↦ ?_) (measure_exists_pullCount_sumRewards_pi_le h
+    fun s y ↦ (∀ a ∈ S, s a < n) ∧ ENNReal.ofReal δ ≤ ∑ a ∈ S, s a *
+      (B a).indicator (rateFunction id (ν a)) (y a / s a))
+  obtain ⟨t, ht, hle⟩ := hω
+  -- the arms have been pulled fewer than `n` times before the round `t < n`
+  exact ⟨t, fun a _ ↦ (pullCount_le a t ω).trans_lt ht, by simpa only [empMean] using hle⟩
+
 /-- **Joint self-normalized deviations below the means along a run, up to a horizon**
 [MCP14, Theorem 2], for the arms of a finite set `S`. In a run of any algorithm against
 `Environment.bandit ν`, if the rewards of each arm `a ∈ S` are integrable, with mean `μ_a` and rate
@@ -546,14 +562,9 @@ theorem measure_exists_lt_and_le_sum_pullCount_mul_indicator_Iio_rateFunction_le
     (hν : ∀ a ∈ S, Integrable id (ν a)) {δ : ℝ} (hδ : #S + 1 ≤ δ) (n : ℕ) :
     P {ω | ∃ t < n, ENNReal.ofReal δ ≤ ∑ a ∈ S, pullCount A a t ω *
         (Set.Iio (ν a)[id]).indicator (rateFunction id (ν a)) (empMean A R a t ω)} ≤
-      ENNReal.ofReal (exp (#S + 1) * (⌈δ * log n⌉₊ * δ / #S) ^ #S * exp (-δ)) := by
-  -- the arms have been pulled fewer than `n` times before the round `t < n`
-  refine le_trans (measure_mono fun ω hω ↦ ?_) ((measure_exists_pullCount_sumRewards_pi_le h
-    fun s y ↦ (∀ a ∈ S, s a < n) ∧ ENNReal.ofReal δ ≤ ∑ a ∈ S, s a *
-      (Set.Iio (ν a)[id]).indicator (rateFunction id (ν a)) (y a / s a)).trans
-    (streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_Iio_rateFunction_le S hν hδ n))
-  obtain ⟨t, ht, hle⟩ := hω
-  exact ⟨t, fun a _ ↦ (pullCount_le a t ω).trans_lt ht, by simpa only [empMean] using hle⟩
+      ENNReal.ofReal (exp (#S + 1) * (⌈δ * log n⌉₊ * δ / #S) ^ #S * exp (-δ)) :=
+  (measure_exists_lt_and_le_sum_pullCount_mul_indicator_rateFunction_le_streamMeasure h S _ δ
+    n).trans (streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_Iio_rateFunction_le S hν hδ n)
 
 /-- **Joint self-normalized deviations above the means along a run, up to a horizon**, for the
 arms of a finite set `S`: the bound of [MCP14, Theorem 2] above the means. In a run of any
@@ -567,13 +578,8 @@ theorem measure_exists_lt_and_le_sum_pullCount_mul_indicator_Ioi_rateFunction_le
     (hν : ∀ a ∈ S, Integrable id (ν a)) {δ : ℝ} (hδ : #S + 1 ≤ δ) (n : ℕ) :
     P {ω | ∃ t < n, ENNReal.ofReal δ ≤ ∑ a ∈ S, pullCount A a t ω *
         (Set.Ioi (ν a)[id]).indicator (rateFunction id (ν a)) (empMean A R a t ω)} ≤
-      ENNReal.ofReal (exp (#S + 1) * (⌈δ * log n⌉₊ * δ / #S) ^ #S * exp (-δ)) := by
-  -- the arms have been pulled fewer than `n` times before the round `t < n`
-  refine le_trans (measure_mono fun ω hω ↦ ?_) ((measure_exists_pullCount_sumRewards_pi_le h
-    fun s y ↦ (∀ a ∈ S, s a < n) ∧ ENNReal.ofReal δ ≤ ∑ a ∈ S, s a *
-      (Set.Ioi (ν a)[id]).indicator (rateFunction id (ν a)) (y a / s a)).trans
-    (streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_Ioi_rateFunction_le S hν hδ n))
-  obtain ⟨t, ht, hle⟩ := hω
-  exact ⟨t, fun a _ ↦ (pullCount_le a t ω).trans_lt ht, by simpa only [empMean] using hle⟩
+      ENNReal.ofReal (exp (#S + 1) * (⌈δ * log n⌉₊ * δ / #S) ^ #S * exp (-δ)) :=
+  (measure_exists_lt_and_le_sum_pullCount_mul_indicator_rateFunction_le_streamMeasure h S _ δ
+    n).trans (streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_Ioi_rateFunction_le S hν hδ n)
 
 end LMLExplore
