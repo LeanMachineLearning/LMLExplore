@@ -13,7 +13,8 @@ public import Mathlib.MeasureTheory.Measure.Real
 /-!
 # Measures through their masses on points
 
-Facts about measures read off their masses on points: if there are at least two points, a measure
+Facts about measures read off their masses on points: a Dirac mass is absolutely continuous with
+respect to the measures that charge its point; if there are at least two points, a measure
 that charges every point charges the complement of each point; on a countable space, a finite
 measure puts arbitrarily small mass off some finite set; on a countable additive monoid with an
 antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
@@ -23,6 +24,7 @@ respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every po
 
 ## Main statements
 
+* `MeasureTheory.Measure.dirac_absolutelyContinuous_iff`: `dirac x ≪ μ` exactly when `μ {x} ≠ 0`.
 * `MeasureTheory.measure_compl_singleton_ne_zero`: if there are at least two points, a measure that
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
@@ -39,6 +41,15 @@ public section
 open Set Finset
 
 namespace MeasureTheory.Measure
+
+/-- The Dirac mass at `x` is absolutely continuous with respect to a measure exactly when this
+measure charges `{x}`. The singleton `{x}` need not be measurable. -/
+theorem dirac_absolutelyContinuous_iff {α : Type*} [MeasurableSpace α] {μ : Measure α} {x : α} :
+    dirac x ≪ μ ↔ μ {x} ≠ 0 := by
+  refine ⟨fun h hx ↦ ?_, fun hx ↦ .mk fun s hs hs0 ↦ ?_⟩
+  · simpa [dirac_apply_of_mem (mem_singleton x)] using h hx
+  · rw [dirac_apply' _ hs, indicator_of_notMem]
+    exact fun hxs ↦ hx (measure_mono_null (singleton_subset_iff.2 hxs) hs0)
 
 /-- On a countable additive monoid with an antidiagonal, the mass of a point `s` under the law of
 the sum of the coordinates is the sum of the masses of the pairs with sum `s`. -/

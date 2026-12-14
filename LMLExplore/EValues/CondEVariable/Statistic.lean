@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.Numeraire
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Kernel.Basic
 import Mathlib.Probability.Distributions.Bernoulli
 
@@ -214,10 +215,7 @@ theorem exists_ae_eq_rnDeriv_comp_map_not_isEVar :
     ?_, fun x ↦ if x.1 then 2 else (Measure.dirac (false, true)).rnDeriv (κ false) x,
     .of_discrete, ?_, ?_⟩
   · rw [hQ, hcomp]
-    refine Measure.AbsolutelyContinuous.mk fun s hs hs0 ↦ ?_
-    rw [Measure.dirac_apply' _ hs, indicator_of_notMem]
-    intro hmem
-    have h := measure_mono_null (singleton_subset_iff.mpr hmem) hs0
+    refine Measure.dirac_absolutelyContinuous_iff.2 fun h ↦ ?_
     rw [Kernel.ofFunOfCountable_apply,
       bernoulliMeasure_apply_of_mem_of_notMem p .of_discrete (by simp) (by simp)] at h
     rw [ENNReal.coe_eq_zero, ← NNReal.coe_eq_zero, unitInterval.coe_toNNReal] at h

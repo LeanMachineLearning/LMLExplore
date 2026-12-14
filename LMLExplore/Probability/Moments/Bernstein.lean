@@ -25,7 +25,8 @@ Bennett's bound `exp (t x) ≤ 1 + t x + ψ_b(t) x ^ 2` for `x ≤ b` and `t ≥
 `ψ_b(t) = (exp (t b) - 1 - t b) / b ^ 2` (`Real.exp_mul_le_one_add_mul_add_mul_sq`), bounds the
 moment-generating function of `S` at `t` by `exp (v ψ_b(t))`: the moment-generating function of
 a centred Poisson variable with parameter `v / b ^ 2`, scaled by `b`. Optimising Chernoff's bound
-at `t = log (1 + b ε / v) / b` gives **Bennett's inequality**
+at `t = log (1 + b ε / v) / b` (`Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`) gives
+**Bennett's inequality**
 `P(ε ≤ S) ≤ exp (-(v / b ^ 2) h (b ε / v))` with `h u = (1 + u) log (1 + u) - u`. For large `ε`
 it decays like `exp (-(ε / b) log (b ε / v))`, faster than the exponential decay of Bernstein's
 inequality.
@@ -175,21 +176,12 @@ theorem measureReal_sum_ge_le_exp_neg_mul_log_of_ae_le (h_indep : iIndepFun X μ
       exp (-(v / b ^ 2 * ((1 + b * ε / v) * log (1 + b * ε / v) - b * ε / v))) := by
   have : IsProbabilityMeasure μ := h_indep.isProbabilityMeasure
   have hv0 : 0 ≤ v := (sum_nonneg fun i _ ↦ integral_nonneg fun ω ↦ sq_nonneg _).trans hv
-  rcases hv0.eq_or_lt with rfl | hv0
-  · simp
-  -- Chernoff's bound at `t = log (1 + u) / b`, where `exp (t b) = 1 + u` for `u = b ε / v`.
-  set u := b * ε / v
-  have hu : 0 ≤ u := by positivity
-  set L := log (1 + u)
-  have ht : 0 ≤ L / b := div_nonneg (log_nonneg (by linarith)) hb.le
-  refine (measureReal_sum_ge_le_exp_of_mgf_le
+  -- Chernoff's bound at the parameter `t` at which the exponent is Bennett's.
+  obtain ⟨t, ht, htε⟩ := exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log hb hv0 hε
+  exact (measureReal_sum_ge_le_exp_of_mgf_le
     (fun i hi ↦ (hX i hi).aestronglyMeasurable.aemeasurable) hXb ht
-    (h_indep.mgf_sum_le_exp_mul_exp_sub_one_sub_of_ae_le hX hmean hb hXb hv ht)).trans_eq ?_
-  rw [div_mul_cancel₀ _ hb.ne', exp_log (by linarith)]
-  congr 1
-  simp only [u]
-  field_simp
-  ring
+    (h_indep.mgf_sum_le_exp_mul_exp_sub_one_sub_of_ae_le hX hmean hb hXb hv ht)).trans
+    (exp_le_exp.2 (by linarith))
 
 /-- **Bennett's inequality, two-sided form** [BLM13, Theorem 2.9]. Let the `X i`, `i ∈ s`, be
 independent and almost-everywhere measurable with mean zero and `|X i| ≤ b` almost surely with

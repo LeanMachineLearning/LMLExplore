@@ -187,10 +187,8 @@ theorem IsEProcess.lintegral_iSup_comp_max_le_one (hA : IsAdjuster A)
   calc ∫⁻ ω, ⨆ n, A (max 1 (E n ω)) ∂P
       ≤ ∫⁻ ω, ⨆ n, A (max 1 (partialSups E n ω)) ∂P :=
         lintegral_mono fun ω ↦ iSup_mono fun n ↦ hA_mono (le_partialSups E n ω)
-    _ = ⨆ n, ∫⁻ ω, A (max 1 (partialSups E n ω)) ∂P :=
-        lintegral_iSup h.measurable fun m n hmn ω ↦
-          hA_mono ((partialSups E).monotone hmn ω)
-    _ ≤ 1 := iSup_le fun n ↦ (h.isEVar n).lintegral_le_one hP
+    _ ≤ 1 := (h.isEVar_iSup fun n ↦ .of_forall fun ω ↦
+        hA_mono ((partialSups E).monotone n.le_succ ω)).lintegral_le_one hP
 
 /-- **Adjusting the running maximum of a test supermartingale** [ShSVV11, Theorem 4;
 DdRSSVV11, Theorem 1]: for an adjuster `A` and a null of measures of mass at most one, the

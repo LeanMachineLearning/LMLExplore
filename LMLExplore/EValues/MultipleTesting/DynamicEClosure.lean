@@ -312,10 +312,9 @@ evidence of the active true nulls has expectation at most one under every probab
 theorem lintegral_iSup_trueNullProcess_le_one [DecidableEq ι] [IsProbabilityMeasure P]
     (hI : Monotone I) (hE : IsDynamicECollection E H ℱ) (hcoh : IsFutureCoherent E I)
     (hmono : ∀ S, S.Nonempty → Monotone (E S)) :
-    ∫⁻ ω, ⨆ t, trueNullProcess E H I P t ω ∂P ≤ 1 := by
-  have hZ := isEProcess_trueNullProcess hI hE hcoh (P := P)
-  rw [lintegral_iSup hZ.measurable (monotone_trueNullProcess hI hcoh hmono)]
-  exact iSup_le fun t ↦ (hZ.isEVar t).lintegral_le_one (Set.mem_singleton P)
+    ∫⁻ ω, ⨆ t, trueNullProcess E H I P t ω ∂P ≤ 1 :=
+  ((isEProcess_trueNullProcess hI hE hcoh).isEVar_iSup fun t ↦ .of_forall <|
+    monotone_trueNullProcess hI hcoh hmono t.le_succ).lintegral_le_one (Set.mem_singleton P)
 
 end Localization
 
@@ -529,16 +528,16 @@ theorem ControlsSupLoss.isDynamicECollection_runningLossECollection
     (hC : Adapted ℱ C) (hCI : ∀ t ω, ∀ R ∈ C t ω, R ⊆ I t) :
     IsDynamicECollection (runningLossECollection f α C I) H ℱ where
   isEProcess S _ := by
-    refine .of_lintegral_le_one (fun t ↦ ?_) fun τ _ _ _ P hPS ↦ ?_
+    refine .of_lintegral_iSup_le_one (fun t ↦ ?_) fun P hPS ↦ ?_
     · rw [runningLossECollection_def]
       refine Measurable.const_mul
         (Measurable.biSup (Set.Iic t) (Set.to_countable _) fun u hu ↦ ?_) _
       exact (Measurable.biSup_of_forall_subset (hC u) (hCI u) _).mono (ℱ.mono hu) le_rfl
     obtain ⟨_, hP⟩ := hPS
-    calc ∫⁻ ω, stoppedValue (runningLossECollection f α C I S) τ ω ∂P
+    calc ∫⁻ ω, ⨆ t, runningLossECollection f α C I S t ω ∂P
         ≤ ∫⁻ ω, α⁻¹ * ⨆ t, ⨆ R ∈ C t ω, f (activeTrueNulls H I P t) R ∂P :=
-          lintegral_mono fun ω ↦ by
-            simp only [stoppedValue, runningLossECollection_def]
+          lintegral_mono fun ω ↦ iSup_le fun t ↦ by
+            simp only [runningLossECollection_def]
             gcongr with u
             exact iSup_le fun _ ↦ iSup₂_mono fun R _ ↦ le_activeTrueNulls hf hP u R
       _ = α⁻¹ * ∫⁻ ω, ⨆ t, ⨆ R ∈ C t ω, f (activeTrueNulls H I P t) R ∂P :=

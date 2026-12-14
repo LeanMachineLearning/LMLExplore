@@ -13,6 +13,7 @@ public import Statlib.Divergence.KullbackLeibler.CondKL
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -45,7 +46,11 @@ else: no domination, convexity or compactness.
 
 * `ProbabilityTheory.maxLogGrowth_add_eq_maxEPower_prod`: the growth of `m + n` observations is
   the largest e-power, under `Q₁ ^ m ⊗ Q₁ ^ n`, of the products `P ^ m ⊗ P ^ n`, `P ∈ S₁`.
+* `ProbabilityTheory.maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull`:
+  `maxLogGrowth Q₁ S₁ n` vanishes exactly when `Q₁ ^ n` is in the effective null of the
+  `n`-sample null.
 * `ProbabilityTheory.maxLogGrowth_add_le`: `maxLogGrowth Q₁ S₁` is superadditive [RR26, Lemma 3.2].
+* `ProbabilityTheory.monotone_maxLogGrowth`: `maxLogGrowth Q₁ S₁` is monotone.
 * `ProbabilityTheory.tendsto_maxLogGrowth_div_bipolarRate`: `maxLogGrowth Q₁ S₁ n / n` tends to
   the bipolar rate [RR26, Lemma 3.2].
 * `ProbabilityTheory.maxLogGrowth_le_mul_bipolarRate`:
@@ -159,6 +164,16 @@ most `1`, is nonnegative, as the constant `1` is an e-variable. -/
 lemma maxLogGrowth_nonneg (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (n : ℕ) :
     0 ≤ maxLogGrowth Q₁ S₁ n :=
   maxEPower_nonneg _ (measure_univ_le_one_of_mem_sampleNull hS₁ n)
+
+/-- For a probability measure `Q₁` and a null of measures of mass at most `1`, the maximal expected
+logarithm of an `n`-sample e-variable vanishes exactly when `Q₁ ^ n` is in the effective null of
+the `n`-sample null. -/
+theorem maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (n : ℕ) :
+    maxLogGrowth Q₁ S₁ n = 0 ↔
+      (Measure.pi fun _ : Fin n ↦ Q₁) ∈ effectiveSet (sampleNull S₁ n) := by
+  rw [maxLogGrowth_def]
+  exact maxEPower_eq_zero_iff_mem_effectiveSet (measure_univ_le_one_of_mem_sampleNull hS₁ n)
 
 /-- The normalized maximal expected logarithm of an `n`-sample e-variable is at most the bipolar
 rate, for `n ≠ 0`. -/
@@ -279,6 +294,14 @@ theorem maxLogGrowth_add_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
         inferInstance) m n]
   exact maxEPower_anti (Set.image_subset_iff.2 fun P hP ↦
     Set.mem_image2_of_mem (pi_mem_sampleNull hP) (pi_mem_sampleNull hP))
+
+/-- For a probability measure `Q₁` and a null of measures of mass at most `1`, the maximal expected
+logarithm `maxLogGrowth Q₁ S₁ n` of an `n`-sample e-variable is monotone in `n`. -/
+theorem monotone_maxLogGrowth (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) : Monotone (maxLogGrowth Q₁ S₁) := fun m n hmn ↦ by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hmn
+  exact (le_add_of_nonneg_right (maxLogGrowth_nonneg Q₁ hS₁ k)).trans
+    (maxLogGrowth_add_le Q₁ hS₁ m k)
 
 /-- The maximal expected logarithm of an `n`-sample e-variable is at most `n` times the bipolar
 rate, for `n ≠ 0`. -/

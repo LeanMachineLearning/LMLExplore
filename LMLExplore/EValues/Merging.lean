@@ -299,14 +299,11 @@ theorem quasiSure_mergingNull_eq_principal [Finite ι] {𝒞 : Set (Measure (ι 
     (h𝒞 : ∀ e : ι → ℝ≥0, ∃ μ ∈ mergingNull 𝒞, μ {fun i ↦ (e i : ℝ≥0∞)} ≠ 0) :
     quasiSure (mergingNull 𝒞) =
       Filter.principal (Set.range fun (e : ι → ℝ≥0) i ↦ (e i : ℝ≥0∞)) := by
-  refine Filter.ext fun s ↦ ⟨fun h ↦ ?_, fun h ↦ mem_quasiSure_iff.2 fun μ hμ ↦ ?_⟩
-  · rintro _ ⟨e, rfl⟩
-    by_contra hes
-    obtain ⟨μ, hμ, hμe⟩ := h𝒞 e
-    exact hμe (measure_mono_null (Set.singleton_subset_iff.2 hes)
-      (mem_ae_iff.1 (mem_quasiSure_iff.1 h μ hμ)))
-  · filter_upwards [ae_forall_ne_top_of_mem_mergingNull hμ] with x hx
-    exact h ⟨fun i ↦ (x i).toNNReal, funext fun i ↦ ENNReal.coe_toNNReal (hx i)⟩
+  refine le_antisymm (quasiSure_le_iff.2 fun μ hμ ↦ Filter.le_principal_iff.2 ?_)
+    (principal_le_quasiSure_iff.2 (Set.range_subset_iff.2 fun e ↦
+      mem_effectiveDomain_iff.2 (h𝒞 e)))
+  filter_upwards [ae_forall_ne_top_of_mem_mergingNull hμ] with x hx
+  exact ⟨fun i ↦ (x i).toNNReal, funext fun i ↦ ENNReal.coe_toNNReal (hx i)⟩
 
 /-- **The quasi-sure filter of the merging null of all measures** is the principal filter of the
 points with finite coordinates, since every such point is charged by some member

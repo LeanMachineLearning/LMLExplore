@@ -24,6 +24,13 @@ Stopping times take values in `WithTop ℕ`, as in Mathlib. By Fatou's lemma at 
 finite everywhere, and at every stopping time when the value of the process where the time is
 infinite is its `liminf`, for every null. [RW] also allows stopping times that never stop.
 
+An adapted process whose supremum over time has expectation at most `1` under every member of the
+null is an e-process, since its value at every stopping time is at most its supremum. The converse
+fails in general (`ProbabilityTheory.exists_isEProcess_one_lt_lintegral_iSup`, in
+`LMLExplore.EValues.EProcess.TimeUniform`), but it holds for a process that is nondecreasing in
+time, by monotone convergence: for such a process, validity at the bounded stopping times, at the
+fixed times and of the supremum over time are the same condition.
+
 Every test supermartingale is an e-process, by optional stopping at the bounded stopping times
 (`ProbabilityTheory.IsENNSupermartingale.setLIntegral_stoppedValue_le`), but not
 conversely. This file also proves the closure properties of e-processes that follow from those of
@@ -67,6 +74,15 @@ the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
   `ProbabilityTheory.IsEProcess.of_lintegral_le_one`: an adapted process is an e-process exactly
   when it has expectation at most `1` at every bounded stopping time, under every member of the
   null.
+* `ProbabilityTheory.IsEProcess.of_lintegral_iSup_le_one`: an adapted process whose supremum over
+  time has expectation at most `1` under every member of the null is an e-process
+  [RRLK, Lemma 3].
+* `ProbabilityTheory.IsEProcess.isEVar_iSup`: the supremum over time of a quasi-surely
+  nondecreasing e-process is an e-variable.
+* `ProbabilityTheory.isEProcess_iff_isEVar_iSup`, `ProbabilityTheory.isEProcess_iff_forall_isEVar`:
+  an adapted and quasi-surely nondecreasing process is an e-process exactly when its supremum over
+  time is an e-variable, and exactly when its value at every fixed time is an e-variable
+  [dH26, Proposition 2.9].
 * `ProbabilityTheory.IsEProcess.anti_set`, `ProbabilityTheory.isEProcess_iff_forall_singleton`: an
   e-process for `S` is one for every subset of `S`, and an adapted process is an e-process for `S`
   exactly when it is one for each simple null `{P}` with `P ∈ S`.
@@ -117,12 +133,19 @@ values in `ℕ`; here it asks validity at the bounded stopping times with values
 validity at the stopping times that are finite everywhere is
 `ProbabilityTheory.IsEProcess.isEVar_stoppedValue`.
 
+The statements on nondecreasing processes are adapted from
+`DeHeide2026Dynamic/ForLMLExplore/EValues/EProcess/Monotone.lean` (commit `137bb0b`) in the paper
+project `RemyDegenne/DeHeide2026Dynamic`.
+
 ## References
 
+* [dH26] R. de Heide, *Dynamic e-closure for online hypotheses with any-time-valid evidence:
+  closure principles and projective mergers*, arXiv:2608.09927v1, Proposition 2.9.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614.
 * [RRLK] A. Ramdas, J. Ruf, M. Larsson and W. M. Koolen, *Admissible anytime-valid sequential
-  inference must rely on nonnegative martingales*, arXiv:2009.03167v3, Lemma 6 and Appendix A.
+  inference must rely on nonnegative martingales*, arXiv:2009.03167v3, Lemmas 3 and 6 and
+  Appendix A.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, the notes and the
   Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026, Note 40.
 -/
@@ -217,6 +240,20 @@ theorem of_lintegral_le_one (hE : Adapted ℱ E)
   ⟨hE, fun τ hτ N hτN ↦
     ⟨measurable_stoppedValue_of_countable (fun _ ↦ hE.measurable) hτ.measurable', h τ hτ N hτN⟩⟩
 
+/-- **A bound on the supremum gives an e-process** [RRLK, Lemma 3]. An adapted process whose
+supremum over time has expectation at most `1` under every member of the null is an e-process. The
+converse holds for nondecreasing processes (`ProbabilityTheory.isEProcess_iff_isEVar_iSup`) but not
+in general (`ProbabilityTheory.exists_isEProcess_one_lt_lintegral_iSup`). -/
+theorem of_lintegral_iSup_le_one (hE : Adapted ℱ E)
+    (h : ∀ P ∈ S, ∫⁻ ω, ⨆ n, E n ω ∂P ≤ 1) : IsEProcess E ℱ S :=
+  .of_lintegral_le_one hE fun _ _ _ _ P hP ↦
+    (lintegral_mono fun ω ↦ le_iSup (E · ω) _).trans (h P hP)
+
+/-- The supremum over time of a quasi-surely nondecreasing e-process is an e-variable. -/
+theorem isEVar_iSup (hE : IsEProcess E ℱ S) (hmono : ∀ n, E n ≤ᶠ[quasiSure S] E (n + 1)) :
+    IsEVar (fun ω ↦ ⨆ n, E n ω) S :=
+  (isEVar_iSup_iff hE.measurable hmono).2 hE.isEVar
+
 /-- An e-process for `T` is one for every subset of `T`. -/
 theorem anti_set (hST : S ⊆ T) (hE : IsEProcess E ℱ T) : IsEProcess E ℱ S :=
   ⟨hE.adapted, fun _ hτ _ hτN ↦ (hE.isEVar_stoppedValue_of_le hτ hτN).anti_set hST⟩
@@ -250,6 +287,20 @@ theorem isEProcess_iff_lintegral_le_one :
       (hE.isEVar_stoppedValue_of_le hτ hτN).lintegral_le_one hP⟩,
     fun h ↦ .of_lintegral_le_one h.1 h.2⟩
 
+/-- An adapted and quasi-surely nondecreasing process is an e-process exactly when its supremum over
+time is an e-variable [dH26, Proposition 2.9]. -/
+theorem isEProcess_iff_isEVar_iSup (hE : Adapted ℱ E)
+    (hmono : ∀ n, E n ≤ᶠ[quasiSure S] E (n + 1)) :
+    IsEProcess E ℱ S ↔ IsEVar (fun ω ↦ ⨆ n, E n ω) S :=
+  ⟨fun h ↦ h.isEVar_iSup hmono, fun h ↦ .of_lintegral_iSup_le_one hE fun _ hP ↦
+    h.lintegral_le_one hP⟩
+
+/-- An adapted and quasi-surely nondecreasing process is an e-process exactly when its value at
+every fixed time is an e-variable [dH26, Proposition 2.9]. -/
+theorem isEProcess_iff_forall_isEVar (hE : Adapted ℱ E)
+    (hmono : ∀ n, E n ≤ᶠ[quasiSure S] E (n + 1)) : IsEProcess E ℱ S ↔ ∀ n, IsEVar (E n) S :=
+  (isEProcess_iff_isEVar_iSup hE hmono).trans (isEVar_iSup_iff (fun _ ↦ hE.measurable) hmono)
+
 /-- A process is an e-process for `S` exactly when it is adapted and an e-process for each simple
 null `{P}` with `P ∈ S`. Adaptedness is needed only when `S` is empty. -/
 theorem isEProcess_iff_forall_singleton :
@@ -269,14 +320,12 @@ step of the proof of [EVR26, Note 40, Proposition 2]. -/
 theorem isEProcess_indicator_le {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) {Y : Ω → ℝ≥0∞}
     (hY : IsEVar Y S) (hYσ : Measurable[hσ.measurableSpace] Y) :
     IsEProcess (fun n ↦ {ω | σ ω ≤ n}.indicator Y) ℱ S := by
-  have h_ad : Adapted ℱ fun n ↦ {ω | σ ω ≤ n}.indicator Y := by
-    intro n t ht
-    rw [indicator_preimage, Set.ite]
-    -- the preimage `0 ⁻¹' t` is the constant set `{_ | 0 ∈ t}`
-    exact (((hσ.measurableSet _).1 (hYσ ht)).2 n).union
-      ((MeasurableSet.const (0 ∈ t)).diff (hσ.measurableSet_le_natCast n))
-  exact ⟨h_ad, fun τ hτ _ _ ↦ hY.mono (measurable_stoppedValue_of_countable
-    (fun _ ↦ h_ad.measurable) hτ.measurable') fun ω ↦ indicator_le_self _ _ ω⟩
+  refine .of_lintegral_iSup_le_one (fun n t ht ↦ ?_) fun P hP ↦ (lintegral_mono fun ω ↦
+    iSup_le fun n ↦ indicator_le_self _ _ ω).trans (hY.lintegral_le_one hP)
+  rw [indicator_preimage, Set.ite]
+  -- the preimage `0 ⁻¹' t` is the constant set `{_ | 0 ∈ t}`
+  exact (((hσ.measurableSet _).1 (hYσ ht)).2 n).union
+    ((MeasurableSet.const (0 ∈ t)).diff (hσ.measurableSet_le_natCast n))
 
 /-- **A bet placed at a single time.** For a function `f` measurable at time `n` of the filtration
 `ℱ` with expectation at most `1` under every member of the null, the process equal to `f` at time

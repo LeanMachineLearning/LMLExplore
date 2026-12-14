@@ -18,6 +18,9 @@ analytic sets in disjoint Borel sets. Novikov's separation theorem does the same
 analytic sets `A i` with empty intersection, which need not be pairwise disjoint: there are Borel
 sets `B i ⊇ A i` with empty intersection [Kec95, Theorem 28.5].
 
+Hence, when countably many analytic sets have empty intersection, a measurable map can choose, at
+each point, one of the sets that do not contain it.
+
 A consequence is that a real function `u` whose superlevel sets `{x | n < u x}`, for natural numbers
 `n`, are analytic is at most some real Borel function. This contains [Cle26c, Lemma 2], in which all
 the strict superlevel sets of `u` are analytic. Such functions arise as suprema of Borel functions
@@ -30,6 +33,8 @@ In a Hausdorff space whose open sets are measurable:
 
 * `MeasureTheory.AnalyticSet.exists_measurableSet_superset_iInter_eq_empty`: Novikov's separation
   theorem, for a countable family of analytic sets.
+* `MeasureTheory.AnalyticSet.exists_measurable_forall_notMem`: for countably many analytic sets with
+  empty intersection, a measurable choice, at each point, of a set that does not contain it.
 * `MeasureTheory.exists_measurable_ge_of_analyticSet`: a real function whose strict superlevel sets
   at the natural numbers are analytic has a real measurable majorant.
 
@@ -179,25 +184,37 @@ theorem AnalyticSet.exists_measurableSet_superset_iInter_eq_empty [Countable ι]
     exact ⟨n, separableFamily_of_disjoint hU.measurableSet hV.measurableSet
       (image_subset_iff.2 fun x hx ↦ (hn hx).1) (image_subset_iff.2 fun x hx ↦ (hn hx).2) hUV⟩
 
+/-- Let `A i` be countably many analytic sets with empty intersection, in a Hausdorff space whose
+open sets are measurable. Then some measurable map `f` chooses, at each point `x`, an index `f x`
+such that `x ∉ A (f x)`. -/
+theorem AnalyticSet.exists_measurable_forall_notMem [Countable ι] [MeasurableSpace ι]
+    {A : ι → Set α} (hA : ∀ i, AnalyticSet (A i)) (h : ⋂ i, A i = ∅) :
+    ∃ f : α → ι, Measurable f ∧ ∀ x, x ∉ A (f x) := by
+  classical
+  obtain ⟨B, hAB, hB, hBe⟩ := AnalyticSet.exists_measurableSet_superset_iInter_eq_empty hA h
+  have hex (x : α) : ∃ i, x ∉ B i := by
+    by_contra! H
+    simpa [hBe] using mem_iInter.2 H
+  cases isEmpty_or_nonempty α
+  · exact ⟨isEmptyElim, measurable_of_empty _, isEmptyElim⟩
+  have : Nonempty ι := (hex (Classical.arbitrary α)).nonempty
+  -- Along an enumeration `e` of the indices, take the first one such that `x ∉ B (e n)`.
+  obtain ⟨e, he⟩ := exists_surjective_nat ι
+  have hex' (x : α) : ∃ n, x ∉ B (e n) := he.exists.1 (hex x)
+  exact ⟨fun x ↦ e (Nat.find (hex' x)),
+    measurable_from_nat.comp (measurable_find hex' fun n ↦ (hB (e n)).compl),
+    fun x hx ↦ Nat.find_spec (hex' x) (hAB _ hx)⟩
+
 /-- A real function whose superlevel sets `{x | n < u x}`, for natural numbers `n`, are analytic is
 at most some real measurable function, in a Hausdorff space whose open sets are measurable. The
 hypothesis holds for an upper semi-analytic `u`, all of whose strict superlevel sets are analytic:
 this is the case of [Cle26c, Lemma 2]. -/
 theorem exists_measurable_ge_of_analyticSet {u : α → ℝ}
     (hu : ∀ n : ℕ, AnalyticSet {x | (n : ℝ) < u x}) : ∃ f : α → ℝ, Measurable f ∧ u ≤ f := by
-  classical
-  have hempty : ⋂ n : ℕ, {x | (n : ℝ) < u x} = ∅ := eq_empty_of_forall_notMem fun x hx ↦ by
-    simp only [mem_iInter, mem_ofPred_eq] at hx
-    obtain ⟨n, hn⟩ := exists_nat_ge (u x)
-    exact hn.not_gt (hx n)
-  obtain ⟨B, huB, hB, hBe⟩ := AnalyticSet.exists_measurableSet_superset_iInter_eq_empty hu hempty
-  have hex (x : α) : ∃ n, x ∉ B n := by
-    by_contra! H
-    simpa [hBe] using mem_iInter.2 H
-  -- The majorant at `x` is the least `n` such that `x ∉ B n`.
-  refine ⟨fun x ↦ Nat.find (hex x),
-    measurable_from_nat.comp (measurable_find hex fun n ↦ (hB n).compl), fun x ↦ ?_⟩
-  by_contra! hx
-  exact Nat.find_spec (hex x) (huB _ (by simpa using hx))
+  obtain ⟨f, hf, huf⟩ := AnalyticSet.exists_measurable_forall_notMem hu <|
+    eq_empty_of_forall_notMem fun x hx ↦ by
+      obtain ⟨n, hn⟩ := exists_nat_ge (u x)
+      exact hn.not_gt (mem_iInter.1 hx n)
+  exact ⟨fun x ↦ f x, measurable_from_nat.comp hf, fun x ↦ not_lt.1 (huf x)⟩
 
 end MeasureTheory

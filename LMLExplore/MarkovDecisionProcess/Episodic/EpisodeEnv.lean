@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MarkovDecisionProcess.Episodic.Occupancy
 public import LMLExplore.MarkovDecisionProcess.Episodic.Policy
 public import LeanMachineLearning.SequentialLearning.IdentificationAlg
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
@@ -13,6 +14,7 @@ import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.Measure.Prod
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
+import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
@@ -42,9 +44,12 @@ state laws of two episodic MDPs `M` and `M'` played with the same policy from th
 law: it is the sum over the steps `h < H` of the expected relative entropy between the next-state
 laws `M.stateKernel π h` and `M'.stateKernel π h` at the state of the step `h`
 (`klDiv_statesLaw_eq_sum`), and for an `H`-step policy `π` the sum of the expected relative
-entropies between `P_h(s_h, π_h(s_h))` and `P'_h(s_h, π_h(s_h))` (`klDiv_statesKernel_eq_sum`).
-This is the episode term of the divergence decomposition of runs of episodes, behind the lower
-bounds of episodic reinforcement learning.
+entropies between `P_h(s_h, π_h(s_h))` and `P'_h(s_h, π_h(s_h))` (`klDiv_statesKernel_eq_sum`),
+which are integrals against the occupancy measures of `π` in `M`
+(`klDiv_statesKernel_eq_sum_lintegral_occupancy`). This is the episode term of the divergence
+decomposition of runs of episodes, behind the lower bounds of episodic reinforcement learning. When
+`M` and `M'` have the same deterministic rewards, observing the rewards does not change the relative
+entropy (`klDiv_episodeKernel_eq_of_hasRewardFn`).
 
 For a finite state space and a countable action space, the `H`-step policies form a countable
 discrete type. The episode-level environments are then the stationary environments, without
@@ -92,17 +97,25 @@ lemmas instead of the source's iterated Markov property along an episode.
 * `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw`,
   `Learning.MDP.Episodic.EpisodicMDP.hasLaw_episodeLaw`: the episodes of every run have these
   laws.
-* `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw_zero`,
-  `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_statesLaw`: the law of the first state and
-  the conditional law of each next state under `M.statesLaw H μ π`.
+* `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw_apply`,
+  `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw_zero`,
+  `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_statesLaw`: the law of each state, the law of
+  the first state and the conditional law of each next state under `M.statesLaw H μ π`.
+* `Learning.MDP.Episodic.EpisodicMDP.episodeLaw_deterministic_of_hasRewardFn`: for deterministic
+  rewards, the law of an episode of a deterministic Markov policy is the image of the law of its
+  state sequence.
 * `Learning.MDP.Episodic.EpisodicMDP.statesLaw_zero`,
   `Learning.MDP.Episodic.EpisodicMDP.map_init_statesLaw`,
   `Learning.MDP.Episodic.EpisodicMDP.map_finSuccProd_statesLaw`: an episode of horizon `0` is its
   initial state; the states of the first `H + 1` steps of an episode of horizon `H + 1` form an
   episode of horizon `H`, followed by a state drawn from `M.stateKernel π H`.
 * `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesLaw_eq_sum`,
-  `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesKernel_eq_sum`: the chain rule for the relative
-  entropy between the state laws of an episode in two episodic MDPs.
+  `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesKernel_eq_sum`,
+  `Learning.MDP.Episodic.EpisodicMDP.klDiv_statesKernel_eq_sum_lintegral_occupancy`: the chain rule
+  for the relative entropy between the state laws of an episode in two episodic MDPs.
+* `Learning.MDP.Episodic.EpisodicMDP.klDiv_episodeKernel_eq_of_hasRewardFn`: for two episodic MDPs
+  with the same deterministic rewards, the relative entropy between the joint laws of the states
+  and the rewards is that between the state laws.
 * `Learning.MDP.Episodic.EpisodicMDP.integral_sum_episodeLaw`: the expected return of an episode
   is the value `∫ V^π_0 dμ`.
 * `Learning.MDP.Episodic.EpisodicMDP.map_fst_episodeKernel`: forgetting the rewards maps the
@@ -317,16 +330,45 @@ lemma hasLaw_episodeLaw {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 
 variable [IsProbabilityMeasure μ]
 
+/-- Under the law of the state sequence of an episode of the Markov policy `π`, the state of the
+step `h` has law `stateMarginal M.trans π μ h`. -/
+lemma hasLaw_statesLaw_apply (h : Fin (H + 1)) :
+    HasLaw (fun τ ↦ τ h) (stateMarginal M.trans π μ h) (M.statesLaw H μ π) := by
+  have h' := isAlgEnvSeq_episode M μ π
+  have hO := hasLaw_obs_fst_markov (Measure.ae_map_prodMk_right_snd_eq μ 0) h' h
+  -- the first coordinate of the initial augmented state is the initial state
+  rw [Measure.map_map measurable_fst measurable_prodMk_right, Function.comp_def, Measure.map_id']
+    at hO
+  exact HasLaw.comp_of_hasLaw_comp (measurable_pi_apply h).aemeasurable (hasLaw_statesLaw h') .id hO
+
 /-- Under the law of the state sequence of an episode, the first state has law `μ`. -/
 lemma hasLaw_statesLaw_zero : HasLaw (fun τ ↦ τ 0) μ (M.statesLaw H μ π) := by
-  have h := isAlgEnvSeq_episode M μ π
-  -- the first state of the trajectory is the first coordinate of its initial augmented state
-  have hfst : HasLaw Prod.fst μ (μ.map fun s ↦ (s, 0)) :=
-    ⟨measurable_fst.aemeasurable, by
-      simp [Measure.map_map measurable_fst measurable_prodMk_right, Function.comp_def]⟩
-  have h0 := hfst.comp (MDP.hasLaw_obs_zero h)
-  exact HasLaw.comp_of_hasLaw_comp (measurable_pi_apply 0).aemeasurable (hasLaw_statesLaw h)
-    .id h0
+  simpa using hasLaw_statesLaw_apply (M := M) (π := π) (μ := μ) (0 : Fin (H + 1))
+
+/-- For deterministic rewards `r`, the episode of the deterministic Markov policy playing `d h s`
+has the rewards `r_h (s_h, d h s_h)`: its law is the image of the law of its state sequence. -/
+theorem episodeLaw_deterministic_of_hasRewardFn [MeasurableEq 𝓐] {r : ℕ → 𝓢 → 𝓐 → ℝ}
+    (hM : M.HasRewardFn r) {d : ℕ → 𝓢 → 𝓐} (hd : ∀ h, Measurable (d h)) :
+    M.episodeLaw H μ (fun h ↦ Kernel.deterministic (d h) (hd h)) =
+      (M.statesLaw H μ fun h ↦ Kernel.deterministic (d h) (hd h)).map
+        fun τ ↦ (τ, fun h : Fin H ↦ r h (τ h.castSucc) (d h (τ h.castSucc))) := by
+  have hrun := isAlgEnvSeq_episode M μ fun h ↦ Kernel.deterministic (d h) (hd h)
+  have h0 := Measure.ae_map_prodMk_right_snd_eq μ 0
+  have hr (h : ℕ) : Measurable fun p : 𝓢 × 𝓐 ↦ r h p.1 p.2 := by
+    simpa only [meanReward_eq_of_hasRewardFn hM] using M.measurable_meanReward h
+  -- along the run, the action of the round `h` is `d h` and its reward is `r h`
+  have hA (h : ℕ) := (hasCondDistrib_action_obs_fst_markov h0 hrun h).ae_eq_of_deterministic
+  have hker (h : ℕ) : M.reward (0 + h) = Kernel.deterministic (fun p ↦ r h p.1 p.2) (hr h) :=
+    Kernel.ext fun p ↦ by
+      rw [zero_add, Kernel.deterministic_apply]
+      exact (M.hasRewardFn_def r).1 hM h p.1 p.2
+  have hY (h : ℕ) := (hker h ▸ hasCondDistrib_feedback h0 hrun h).ae_eq_of_deterministic
+  rw [episodeLaw, statesLaw, Measure.map_map (by fun_prop) (measurable_episodeStates H)]
+  refine Measure.map_congr ?_
+  filter_upwards [ae_all_iff.2 hA, ae_all_iff.2 hY] with x hAx hYx
+  ext i
+  · simp
+  · simp [hYx, hAx]
 
 /-- An episode of horizon `0` is its initial state, of law `μ`. -/
 @[simp]
@@ -501,6 +543,40 @@ theorem klDiv_statesKernel_eq_sum [IsProbabilityMeasure μ] (M' : EpisodicMDP �
         (M'.trans h (τ h.castSucc, π h (τ h.castSucc))) ∂(M.statesKernel H μ π) := by
   simp only [statesKernel_apply, klDiv_statesLaw_eq_sum, Policy.toKernel_def,
     stateKernel_deterministic_apply, Policy.extend_fin]
+
+/-- **Chain rule for the episode laws of an `H`-step policy**, with occupancy measures: the relative
+entropy between the laws of the state sequences of an episode of the `H`-step policy `π` in two
+episodic MDPs `M` and `M'` is `∑_{h < H} ∫ KL(P_h(s, a) ‖ P'_h(s, a)) dd^π_h(s, a)`, with
+`d^π_h` the occupancy measure of `π` in `M` at the step `h`. -/
+theorem klDiv_statesKernel_eq_sum_lintegral_occupancy [IsProbabilityMeasure μ]
+    (M' : EpisodicMDP 𝓢 𝓐) (π : Policy 𝓢 𝓐 H) :
+    klDiv (M.statesKernel H μ π) (M'.statesKernel H μ π) =
+      ∑ h : Fin H, ∫⁻ p, klDiv (M.trans h p) (M'.trans h p)
+        ∂(M.occupancy (π.toKernel fun _ ↦ measurable_of_countable _) μ h) := by
+  rw [klDiv_statesKernel_eq_sum]
+  refine Finset.sum_congr rfl fun h _ ↦ ?_
+  have hm := Kernel.measurable_klDiv (M.trans h) (M'.trans h)
+  have hg : Measurable fun s ↦ (s, π h s) := measurable_of_countable _
+  rw [statesKernel_apply]
+  refine ((hasLaw_statesLaw_apply h.castSucc).lintegral_comp (hm.comp hg).aemeasurable).trans ?_
+  simp only [occupancy_def, Policy.toKernel_def]
+  rw [Measure.compProd_deterministic, lintegral_map hm (measurable_of_countable _)]
+  simp
+
+/-- If two episodic MDPs `M` and `M'` have the same deterministic rewards `r`, the relative entropy
+between the joint laws of the states and the rewards of an episode of an `H`-step policy is that
+between the laws of the states. -/
+theorem klDiv_episodeKernel_eq_of_hasRewardFn [IsProbabilityMeasure μ] {M M' : EpisodicMDP 𝓢 𝓐}
+    {r : ℕ → 𝓢 → 𝓐 → ℝ} (hM : M.HasRewardFn r) (hM' : M'.HasRewardFn r) (π : Policy 𝓢 𝓐 H) :
+    klDiv (M.episodeKernel H μ π) (M'.episodeKernel H μ π) =
+      klDiv (M.statesKernel H μ π) (M'.statesKernel H μ π) := by
+  refine le_antisymm ?_ ?_
+  · simp only [episodeKernel_apply, statesKernel_apply, Policy.toKernel_def,
+      episodeLaw_deterministic_of_hasRewardFn hM, episodeLaw_deterministic_of_hasRewardFn hM']
+    exact klDiv_map_le _ _ (by fun_prop)
+  · rw [← map_fst_episodeKernel, ← map_fst_episodeKernel, Kernel.map_apply _ measurable_fst,
+      Kernel.map_apply _ measurable_fst]
+    exact klDiv_map_le _ _ measurable_fst
 
 /-- The episode-level environment of the episodic MDP `M` with horizon `H` and initial law `μ`,
 in which the learner observes the state sequences only, the rewards being known: at each round,

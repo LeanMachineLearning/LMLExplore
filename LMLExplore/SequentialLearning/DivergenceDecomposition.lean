@@ -66,6 +66,8 @@ assumption. For one algorithm against two stationary environments, the equality 
   agree outside the action `i`, then `KL = E[N_i(M)] KL(κ i ‖ κ' i)`.
 * `Learning.IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_mul`: if moreover
   `KL(κ i ‖ κ' i) ≤ c`, then `KL ≤ E[N_i(M)] c`.
+* `Learning.IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_comp_mul`: the same bound
+  for reward kernels that agree outside the set of the actions with a given key.
 * `Learning.klDiv_stoppedHistMeasure_le_tsum`: the chain rule at a stopping time for any two
   algorithm-environment pairs, as a series over the rounds of the divergences of the steps, with
   the law of the history restricted to the histories after which `S` has not stopped.
@@ -727,20 +729,43 @@ lemma IsAlgEnvSeq.klDiv_map_history_eq_lintegral_pullCount_mul [Finite 𝓐]
     sum_eq_single i (fun a _ ha ↦ by rw [hκ a ha, klDiv_self, mul_zero])
       (fun hi ↦ absurd (mem_univ i) hi)]
 
+omit [Fintype 𝓐] [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] in
+/-- Let `k` be a measurable map from the actions to a type of keys. If the reward kernels `κ` and
+`κ'` agree on the actions whose key is not `i`, and `KL(κ a ‖ κ' a) ≤ c` for every action `a` with
+key `i`, then the relative entropy between the laws of the histories of the first `M` rounds is at
+most `E[N_i(M)] c`, where `N_i(M)` is the number of rounds before `M` whose action has key `i`. -/
+lemma IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_comp_mul {ι : Type*}
+    {mι : MeasurableSpace ι} [DecidableEq ι] [MeasurableSingletonClass ι]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit κ) P)
+    (h' : IsAlgEnvSeq O' A' Y' alg (Environment.bandit κ') P') {k : 𝓐 → ι} (hk : Measurable k)
+    {i : ι} (hκ : ∀ a, k a ≠ i → κ a = κ' a) {c : ℝ}
+    (hc : ∀ a, k a = i → klDiv (κ a) (κ' a) ≤ ENNReal.ofReal c) (M : ℕ) :
+    klDiv (P.map (history O A Y M)) (P'.map (history O' A' Y' M)) ≤
+      ENNReal.ofReal ((∫ ω, (pullCount (fun t ω ↦ k (A t ω)) i M ω : ℝ) ∂P) * c) := by
+  have hkA (t : ℕ) : Measurable fun ω ↦ k (A t ω) := hk.comp (h.measurable_action t)
+  rw [h.klDiv_map_history_bandit h', ENNReal.ofReal_mul (integral_nonneg fun _ ↦ Nat.cast_nonneg _),
+    ← LMLExplore.lintegral_pullCount_eq_ofReal_integral hkA,
+    LMLExplore.lintegral_pullCount_eq_sum hkA, sum_mul]
+  refine sum_le_sum fun t _ ↦ ?_
+  have hs : MeasurableSet ((fun ω ↦ k (A t ω)) ⁻¹' {i}) := hkA t (measurableSet_singleton i)
+  rw [mul_comm, ← lintegral_indicator_const hs]
+  refine lintegral_mono fun ω ↦ ?_
+  by_cases hω : k (A t ω) = i
+  · simpa [hω] using hc _ hω
+  · simp [hω, hκ _ hω]
+
 omit [Fintype 𝓐] in
 /-- If the reward kernels `κ` and `κ'` agree outside the action `i` and
 `KL(κ i ‖ κ' i) ≤ c`, then the relative entropy between the laws of the histories of the first `M`
 rounds is at most `E[N_i(M)] c`. -/
-lemma IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_mul [Finite 𝓐]
+lemma IsAlgEnvSeq.klDiv_map_history_le_ofReal_integral_pullCount_mul
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit κ) P)
     (h' : IsAlgEnvSeq O' A' Y' alg (Environment.bandit κ') P') {i : 𝓐} (hκ : ∀ a ≠ i, κ a = κ' a)
     {c : ℝ} (hc : klDiv (κ i) (κ' i) ≤ ENNReal.ofReal c) (M : ℕ) :
     klDiv (P.map (history O A Y M)) (P'.map (history O' A' Y' M)) ≤
-      ENNReal.ofReal ((∫ ω, (pullCount A i M ω : ℝ) ∂P) * c) := by
-  rw [h.klDiv_map_history_eq_lintegral_pullCount_mul h' hκ M,
-    LMLExplore.lintegral_pullCount_eq_ofReal_integral h.measurable_action,
-    ENNReal.ofReal_mul (integral_nonneg fun _ ↦ Nat.cast_nonneg _)]
-  gcongr
+      ENNReal.ofReal ((∫ ω, (pullCount A i M ω : ℝ) ∂P) * c) :=
+  h.klDiv_map_history_le_ofReal_integral_pullCount_comp_mul h' (k := id) measurable_id hκ
+    (by rintro _ rfl; exact hc) M
 
 section StoppingTime
 

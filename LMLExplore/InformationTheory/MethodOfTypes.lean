@@ -12,6 +12,7 @@ public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import TauCeti.Probability.Process.EmpiricalMeasure
 
 import LMLExplore.Analysis.MeanInequalities
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
 # The method of types and Sanov's bound
@@ -130,10 +131,9 @@ omit [DecidableEq α] in
 measure `ν` as soon as every term of `x` is an atom of `ν`. -/
 lemma empiricalFiniteMeasure_absolutelyContinuous {κ : Type*} [Fintype κ] {ν : Measure α}
     {x : κ → α} (hx : ∀ i, ν {x i} ≠ 0) : (empiricalFiniteMeasure x : Measure α) ≪ ν := by
-  refine Measure.AbsolutelyContinuous.mk fun s hs hνs ↦ ?_
-  rw [empiricalFiniteMeasure_apply hs]
-  refine mul_eq_zero_of_right _ (sum_eq_zero fun i _ ↦ Set.indicator_of_notMem (fun hi ↦ ?_) _)
-  exact hx i (measure_mono_null (Set.singleton_subset_iff.2 hi) hνs)
+  rw [empiricalFiniteMeasure_toMeasure, ← Measure.sum_fintype]
+  exact Measure.absolutelyContinuous_sum_left fun i ↦
+    (Measure.dirac_absolutelyContinuous_iff.2 (hx i)).smul_left _
 
 variable [MeasurableSingletonClass α]
 

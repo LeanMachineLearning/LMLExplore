@@ -51,12 +51,14 @@ With `s = ψ t / t` and `D` the decay transform, the forms are:
 
 With `m = 0` and `c = b`, (d) contains the line-crossing inequality (a). Since the line of (b) has
 a nonnegative slope when `ψ t ≥ 0`, (b) also bounds the probability that `S` reaches `x` while
-`V ≤ m` by `l₀ exp (-m ψ⋆ (x / m))`: this is the Freedman-style form [HRMS20, Figure 1]. Two
-instances close the file. For the one-sided conditionally sub-Gaussian null, (b) gives the bound
-`exp (-x ^ 2 / (2 m))` on the probability that the random walk crosses the line
-`x + x / (2 m) (n - m)`. For Freedman's supermartingale differences bounded above by `b`, which
-are sub-Poisson, the Freedman-style form is Freedman's inequality in Bennett's form
-[Fre75, Theorem 1.6].
+`V ≤ m` by `l₀ exp (-m ψ⋆ (x / m))`: this is the Freedman-style form [HRMS20, Figure 1]. For
+Freedman's supermartingale differences bounded above by `b`, which are sub-Poisson
+(`ProbabilityTheory.isSubPsiProcess_sum_sum_condExp_sq`), the Freedman-style form at
+`t = log (1 + b x / m) / b` is Freedman's inequality in Bennett's form [Fre75, Theorem 1.6],
+`LMLExplore.measure_exists_le_sum_and_sum_condExp_sq_le_le_exp_neg_mul_log`, proved there
+directly from the exponential supermartingale at that parameter. An instance closes the file: for
+the one-sided conditionally sub-Gaussian null, (b) gives the bound `exp (-x ^ 2 / (2 m))` on the
+probability that the random walk crosses the line `x + x / (2 m) (n - m)`.
 
 ## Main statements
 
@@ -76,9 +78,6 @@ are sub-Poisson, the Freedman-style form is Freedman's inequality in Bennett's f
 * `ProbabilityTheory.measure_exists_add_div_mul_sub_le_sum_le_of_mem_condEVarNull_subPsiBets`:
   (b) for the one-sided conditionally sub-Gaussian null, the null of the bets
   `exp (t x - t ^ 2 / 2)`, `t ≥ 0`.
-* `ProbabilityTheory.measure_exists_sum_condExp_sq_le_and_le_sum_le`: Freedman's inequality in
-  Bennett's form, `P(∃ n, W n ≤ m ∧ x ≤ S n) ≤ exp (-(m / b²) h (b x / m))` with
-  `h u = (1 + u) log (1 + u) - u` and `W` the sum of the conditional second moments.
 
 Each of the forms (b), (c), (d) and the Freedman-style form also has a version conditional on
 `ℱ 0`, named `measure_inter_…`.
@@ -352,52 +351,5 @@ theorem measure_exists_add_div_mul_sub_le_sum_le_of_mem_condEVarNull_subPsiBets
   · field_simp
   · field_simp
     ring
-
-/-! ### Freedman's inequality in Bennett's form -/
-
-/-- **Freedman's inequality in Bennett's form** [Fre75, Theorem 1.6; HRMS20, Corollary 1(b)]. Let
-`X n` be `ℱ (n + 1)`-measurable, with `X n ^ 2` integrable, `E[X n | ℱ n] ≤ 0` and `X n ≤ b`
-almost surely, with `b > 0`. For `m, x > 0`, the probability that the partial sums
-`∑ k < n, X k` reach `x` at some time at which the sum of the conditional second moments
-`∑ k < n, E[X k ^ 2 | ℱ k]` is at most `m` is at most `exp (-(m / b²) h (b x / m))`, with Bennett's
-function `h u = (1 + u) log (1 + u) - u`. This is the Freedman-style form of (b) for the
-sub-Poisson `ψ t = (exp (t b) - 1 - t b) / b²`, whose conjugate is `ψ⋆ u = h (b u) / b²`, attained
-at `t = log (1 + b u) / b`. -/
-theorem measure_exists_sum_condExp_sq_le_and_le_sum_le {μ : Measure Ω} [IsProbabilityMeasure μ]
-    (hb : 0 < b) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hX2 : ∀ n, Integrable (fun ω ↦ X n ω ^ 2) μ) (h_mean : ∀ n, μ[X n | ℱ n] ≤ᵐ[μ] 0)
-    (h_bdd : ∀ n, ∀ᵐ ω ∂μ, X n ω ≤ b) (hm : 0 < m) (hx : 0 < x) :
-    μ {ω | ∃ n, ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω ≤ m ∧ x ≤ ∑ k ∈ range n, X k ω} ≤
-      ENNReal.ofReal
-        (exp (-(m / b ^ 2 * ((1 + b * x / m) * log (1 + b * x / m) - b * x / m)))) := by
-  have hsub := isSubPsiProcess_sum_sum_condExp_sq hb hX hX2 h_mean h_bdd
-  have hbx : 0 < b * (x / m) := mul_pos hb (div_pos hx hm)
-  -- the parameter `t = log (1 + b x / m) / b`, at which `exp (t b) = 1 + b x / m`
-  set t := log (1 + b * (x / m)) / b with ht_def
-  have ht0 : 0 < t := div_pos (log_pos (by linarith)) hb
-  have hexp : exp (t * b) = 1 + b * (x / m) := by
-    rw [ht_def, div_mul_cancel₀ _ hb.ne', exp_log (by linarith)]
-  -- `ψ` lies above its tangent of slope `x / m` at `t`, by `exp z ≥ 1 + z`
-  have hu : HasSubgradientWithinAt (fun t ↦ (exp (t * b) - 1 - t * b) / b ^ 2)
-      (ContinuousLinearMap.toSpanSingleton ℝ (x / m)) (Ici 0) t := by
-    refine hasSubgradientWithinAt_iff_le.2 fun y _ ↦ ?_
-    simp only [ContinuousLinearMap.toSpanSingleton_apply, smul_eq_mul]
-    have h₁ : exp (t * b) * (y * b - t * b + 1) ≤ exp (y * b) := by
-      calc exp (t * b) * (y * b - t * b + 1) ≤ exp (t * b) * exp (y * b - t * b) :=
-            mul_le_mul_of_nonneg_left (add_one_le_exp _) (exp_pos _).le
-        _ = exp (y * b) := by rw [← exp_add]; ring_nf
-    rw [hexp] at h₁ ⊢
-    rw [div_add' _ _ _ (by positivity), div_le_div_iff_of_pos_right (by positivity)]
-    nlinarith
-  have hψ := exp_sub_one_sub_id_div_sq_nonneg (t * b) b
-  have h := hsub.measure_exists_le_and_le_le (mem_singleton μ) hm.ne' (Set.mem_Ici.2 ht0.le) ht0 hu
-    hψ
-  rw [LMLExplore.mul_fenchelConjugateOn_toSpanSingleton_div_of_hasSubgradientWithinAt hu
-    (Set.mem_Ici.2 ht0.le) hm.ne', ← EReal.coe_neg, EReal.exp_coe, one_mul, hexp] at h
-  refine h.trans_eq ?_
-  rw [ht_def, mul_div_assoc]
-  congr 3
-  field_simp
-  ring
 
 end ProbabilityTheory

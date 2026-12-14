@@ -207,7 +207,7 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
     LMLExplore.integrable_of_abs_le hNm (B := n) (fun ω ↦ by
       rw [Nat.abs_cast]
       exact_mod_cast restartCount_le n ω) _
-  rw [← (measurePreserving_initSeg Q n).map_eq, integral_map (f := fun x ↦ F (padSeq a x))
+  rw [← (measurePreserving_initSeg (fun _ ↦ Q) n).map_eq, integral_map (f := fun x ↦ F (padSeq a x))
     (measurable_initSeg n).aemeasurable (hFm.comp (measurable_padSeq a n)).aestronglyMeasurable]
   simp only [hpad, F]
   rw [integral_sub (f := fun ω ↦ (N ω : ℝ) * Real.log (k / q) + n * Real.log ρ)

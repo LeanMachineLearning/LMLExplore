@@ -84,7 +84,7 @@ From `3` to `4`, the cash-hedged mixture of the offset block bets `exp (g i)`
 (`ProbabilityTheory.expBlockMixture`, [Ram26, Lemma 3.22]) is at least `1/2`, finite everywhere,
 and grows at the rate almost surely and in expectation. From `5` to `3`, the truncated logarithms
 of the mixtures `(1 + E n) / 2` are bounded block bets whose means reach the growth of `E` in
-expectation (`ProbabilityTheory.IsEProcess.exists_liminf_eintegral_log_div_le_iSup_integral_div`).
+expectation (`ProbabilityTheory.IsEProcess.exists_lowerRate_le_iSup_integral_div`).
 
 The tests that threshold the e-process built from a family are at the rate too [EVR26, Notes 13
 and 55]. The first time `τ α` at which it reaches `α⁻¹` is a sequential test of level `α`, and for
@@ -667,31 +667,28 @@ theorem exists_attainsBipolarRate_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMea
     have hB (i : ℕ) (x : Fin (len i) → 𝓧) : |g i x| ≤ max 1 (C i) :=
       (hC i x).trans (le_max_right _ _)
     have hB1 (i : ℕ) : 1 ≤ max 1 (C i) := le_max_left _ _
-    have hE := isEProcess_expBlockMixture hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
+    have hE := isCashHedged_expBlockMixture hlen0 hge fun i ↦ zero_le_one.trans (hB1 i)
     -- its rate `max 0 (⨆ i, (∫ g i ∂Q ^ len i) / len i)` is the bipolar rate on `𝒬`
     have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
         max 0 (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) :
           EReal)) = bipolarRate Q S₁ := by
       rw [hsup Q hQ, max_eq_right (bipolarRate_nonneg Q hS₁')]
-    refine ⟨_, hE, fun n ω ↦ ?_,
+    refine ⟨_, hE.isEProcess, hE.inv_two_le,
       expBlockMixture_ne_top hlen0 (fun i x ↦ (le_abs_self _).trans (hB i x)) hB1,
       ⟨fun Q _ hQ ↦ ?_⟩, fun Q _ hQ ↦ tendsto_of_le_liminf_of_limsup_le ?_
-        (hE.limsup_eintegral_log_div_le_bipolarRate Q hS₁)⟩
-    · rw [expBlockMixture_def]
-      exact inv_two_le_cashBlockMixture n ω
+        (hE.isEProcess.limsup_eintegral_log_div_le_bipolarRate Q hS₁)⟩
     · rw [← hrate Q hQ]
       exact ae_tendsto_log_expBlockMixture Q hlen0 hgm hB hB1
-    · rw [← hrate Q hQ]
-      exact le_liminf_eintegral_log_expBlockMixture_of_forall Q hlen0
+    · rw [← hrate Q hQ, ← lowerRate_eq_liminf]
+      exact le_lowerRate_expBlockMixture_of_forall Q hlen0
         fun i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hB i) _
   tfae_have 4 → 1 := fun ⟨E, hE, _, _, hatt, _⟩ ↦ ⟨E, hE, hatt⟩
   tfae_have 4 → 5 := fun ⟨E, hE, _, _, _, hexp⟩ ↦ ⟨E, hE, fun Q _ hQ ↦ (hexp Q hQ).liminf_eq.ge⟩
   tfae_have 5 → 3 := by
     rintro ⟨E, hE, hgrow⟩
-    obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
-      hE.exists_liminf_eintegral_log_div_le_iSup_integral_div hS₁
-    refine ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦
-      le_antisymm (iSup_le fun i ↦ ?_) ((hgrow Q hQ).trans (hle Q))⟩
+    obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ := hE.exists_lowerRate_le_iSup_integral_div hS₁
+    refine ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ le_antisymm (iSup_le fun i ↦ ?_)
+      (((hgrow Q hQ).trans_eq (lowerRate_eq_liminf E Q).symm).trans (hle Q))⟩
     obtain ⟨C, hC⟩ := hgb i
     exact integral_div_le_bipolarRate (Nat.one_le_iff_ne_zero.1 (hlen i))
       (LMLExplore.integrable_of_abs_le (hgm i) hC _) (hge i)

@@ -31,9 +31,9 @@ the parent of the node `j + 1` is `j / A`, so that the children of the node `j` 
   with `n = ∑_{i < d} A ^ i = (A ^ d - 1) / (A - 1)` nodes, has height `d` (`height_sum_pow`).
 * `child A n j k` is the node reached from `j` by the action `k < A`: the child `A * j + k + 1`
   when it is a node of the tree, and the first child `A * j + 1` otherwise, so that in a tree that
-  is not full every action leads somewhere (`child_lt`, `depth_child`).
-* `leaves A n`, the nodes without children, make up at least half of the tree
-  (`le_two_mul_card_leaves`).
+  is not full every action leads somewhere (`child_lt`, `lt_child`, `depth_child`).
+* `leaves A n`, the nodes without children, are at most `n` (`card_leaves_le`) and, for arity
+  `A ≥ 2`, make up at least half of the tree (`le_two_mul_card_leaves`).
 * `walk A n acts m` is the node reached from the root by the actions `acts 0, …, acts (m - 1)`;
   every node `j` is reached by a walk of `depth A j` steps through internal nodes
   (`exists_walk`).
@@ -175,6 +175,12 @@ lemma child_lt (hj : A * j + 1 < n) : child A n j k < n := by
   unfold child
   split_ifs <;> omega
 
+/-- For an arity `A > 0`, every action leads to a node with a larger number. -/
+lemma lt_child (hA : 0 < A) : j < child A n j k := by
+  have := Nat.le_mul_of_pos_left j hA
+  unfold child
+  split_ifs <;> omega
+
 @[simp]
 lemma depth_child (hk : k < A) : depth A (child A n j k) = depth A j + 1 := by
   unfold child
@@ -188,6 +194,10 @@ def leaves (A n : ℕ) : Finset ℕ := (range n).filter fun j ↦ n ≤ A * j + 
 @[simp]
 lemma mem_leaves : j ∈ leaves A n ↔ j < n ∧ n ≤ A * j + 1 := by
   simp [leaves]
+
+/-- A tree with `n` nodes has at most `n` leaves. -/
+lemma card_leaves_le (A n : ℕ) : #(leaves A n) ≤ n :=
+  (card_filter_le _ _).trans_eq (card_range n)
 
 /-- At least half of the nodes of a tree of arity at least `2` are leaves. -/
 theorem le_two_mul_card_leaves (hA : 2 ≤ A) (n : ℕ) : n ≤ 2 * #(leaves A n) := by

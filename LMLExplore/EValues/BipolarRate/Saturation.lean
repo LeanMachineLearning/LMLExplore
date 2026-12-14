@@ -49,7 +49,7 @@ null of measures of mass at most one, the bipolar rate `d = bipolarRate Q₁ S�
 of the `n`-sample null and the growth of the simple null `{R}` is `n * klIntegral Q₁ R`
 (`maxLogGrowth_singleton`). The rate is zero exactly when `Q₁` is in the saturation, since the
 largest e-power under a probability measure vanishes exactly on the effective null
-(`maxEPower_eq_zero_iff_mem_effectiveSet`): this is the case of one alternative of
+(`maxEPower_eq_zero_iff_mem_effectiveSet`): this is the equivalence of conditions (2) and (4) of
 [RR26, Theorem 3.14], written with the saturation.
 
 A probability measure `Q` is in the saturation of its conditional laws `Q[|F i]` given
@@ -85,7 +85,7 @@ the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
   `ProbabilityTheory.bipolarRate_le_klInf_iidSaturation`: the bipolar rate is at most the
   divergence to every member of the saturation.
 * `ProbabilityTheory.bipolarRate_eq_zero_iff_mem_iidSaturation`: the bipolar rate is zero exactly
-  when the alternative is in the saturation [RR26, Theorem 3.14].
+  when the alternative is in the saturation (part of [RR26, Theorem 3.14]).
 
 ## Implementation notes
 
@@ -392,20 +392,17 @@ theorem bipolarRate_le_klInf_iidSaturation (Q₁ : Measure 𝓧) [IsProbabilityM
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) : bipolarRate Q₁ S₁ ≤ klInf Q₁ (iidSaturation S₁) :=
   le_klInf_iff.2 fun _ hR ↦ bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁ hR
 
-/-- **The bipolar rate is zero exactly on the saturation** [RR26, Theorem 3.14], [EVR26, Note 43,
-Proposition 1]. For a probability measure `Q₁` and a null `S₁` of measures of mass at most one,
-`bipolarRate Q₁ S₁ = 0` exactly when `Q₁` is in the i.i.d. saturation of `S₁`, that is, when no
-e-variable of any number `n ≥ 1` of observations has expectation larger than one under the
-`n`-fold product of `Q₁`. The largest e-power vanishes exactly on the effective null
+/-- **The bipolar rate is zero exactly on the saturation** (part of [RR26, Theorem 3.14]),
+[EVR26, Note 43, Proposition 1]. For a probability measure `Q₁` and a null `S₁` of measures of
+mass at most one, `bipolarRate Q₁ S₁ = 0` exactly when `Q₁` is in the i.i.d. saturation of `S₁`,
+that is, when no e-variable of any number `n ≥ 1` of observations has expectation larger than one
+under the `n`-fold product of `Q₁`. The largest e-power vanishes exactly on the effective null
 (`maxEPower_eq_zero_iff_mem_effectiveSet`), and the bipolar rate vanishes exactly when the
 largest e-power of every `n`-sample null does. -/
 theorem bipolarRate_eq_zero_iff_mem_iidSaturation (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
     bipolarRate Q₁ S₁ = 0 ↔ Q₁ ∈ iidSaturation S₁ := by
-  have h (n : ℕ) : maxLogGrowth Q₁ S₁ n = 0 ↔
-      (Measure.pi fun _ : Fin n ↦ Q₁) ∈ effectiveSet (sampleNull S₁ n) := by
-    rw [maxLogGrowth_def]
-    exact maxEPower_eq_zero_iff_mem_effectiveSet (measure_univ_le_one_of_mem_sampleNull hS₁ n)
+  have h := maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q₁ hS₁
   rw [mem_iidSaturation_iff]
   constructor
   · intro hd

@@ -13,7 +13,7 @@ public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.MeasureTheory.Function.L2Space
 public import Mathlib.Probability.Moments.Basic
-import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # Freedman's inequality
@@ -22,10 +22,12 @@ Let `ℱ` be a filtration and `X` a real process with `X n` `ℱ (n + 1)`-measur
 integrable, with conditional mean `E[X n | ℱ n] ≤ 0` and bounded above by `b > 0`. Write
 `S n = ∑ k < n, X k` for its partial sums and `W n = ∑ k < n, E[X k ^ 2 | ℱ k]` for its
 predictable quadratic variation. Freedman's inequality bounds the probability that `S` ever
-reaches a level `a` while `W` stays below `σ²` by `exp (-a ^ 2 / (2 (σ² + a b / 3)))`, the
-Bernstein exponent with the variance replaced by `W`. These are the variance-aware deviation
-bounds of martingales with bounded increments: unlike the Azuma–Hoeffding bound they scale with
-the conditional variances rather than with the range.
+reaches a level `a` while `W` stays below `σ²` by `exp (-(σ² / b ^ 2) h (b a / σ²))`, with
+Bennett's function `h u = (1 + u) log (1 + u) - u`, and hence by
+`exp (-a ^ 2 / (2 (σ² + a b / 3)))`: the Bennett and Bernstein exponents with the variance replaced
+by `W`. These are the variance-aware deviation bounds of martingales with bounded increments:
+unlike the Azuma–Hoeffding bound they scale with the conditional variances rather than with the
+range.
 
 The argument rests on Bennett's bound `exp (l x) ≤ 1 + l x + ψ_b(l) x ^ 2` for `x ≤ b`, with
 `ψ_b(l) = (exp (l b) - 1 - l b) / b ^ 2` (`Real.exp_mul_le_one_add_mul_add_mul_sq`). Integrated
@@ -36,13 +38,20 @@ every `ℱ n`-measurable bound `v n` on `E[X n ^ 2 | ℱ n]`. The product of the
 `v n = E[X n ^ 2 | ℱ n]`, `exp (l S n - c W n)` is a nonnegative supermartingale started at `1`, and
 Ville's inequality bounds the probability that it ever exceeds `exp x` by `exp (-x)`, for all
 times simultaneously; in the terms of [HRMS20], `S` is sub-Poisson with scale `b` and variance
-process `W`. Choosing `l = a / (σ² + a b / 3)` gives Freedman's inequality. With `l = η`
-and `c = η ^ 2`, which dominates `ψ_{1/η}(η) = (e - 2) η ^ 2`, it gives the fixed-`η` form: if
-`η X n ≤ 1`, then with probability at least `1 - δ`, `S n < η W n + log (1 / δ) / η` for every
-`n`. For `|X n| ≤ b`, applying the fixed-`η` form along the grid `η = 2 ^ (-j) / b`, `j < K`, with
-`K = ⌈log₄ N⌉ + 1`, and a union bound give the peeled form: with probability at least `1 - δ`,
-`S n ≤ 3 √(W n ℓ) + 2 b ℓ` for every `n ≤ N`, where `ℓ = max 1 (log (K / δ))`. It adapts to the
-unknown size of `W n` at the price of the logarithmic factor `K`.
+process `W`. Choosing `c = ψ_b(l)` and `l = log (1 + b a / σ²) / b`, at which
+`l a - ψ_b(l) σ² = (σ² / b ^ 2) h (b a / σ²)`
+(`Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`), gives Freedman's inequality in
+Bennett's form. Since
+`h u ≥ u ^ 2 / (2 (1 + u / 3))`
+(`Real.sq_div_two_mul_one_add_div_three_le_one_add_mul_log_one_add_sub`), it implies the
+Bernstein form for `σ² > 0`, and for `σ² = 0` by letting `σ²` decrease to `0`. With `l = η` and
+`c = η ^ 2`, which dominates `ψ_{1/η}(η) = (e - 2) η ^ 2`, the time-uniform bound gives the
+fixed-`η` form: if `η X n ≤ 1`, then with probability at least `1 - δ`,
+`S n < η W n + log (1 / δ) / η` for every `n`. For `|X n| ≤ b`, applying the fixed-`η` form
+along the grid `η = 2 ^ (-j) / b`, `j < K`, with `K = ⌈log₄ N⌉ + 1`, and a union bound give the
+peeled form: with probability at least `1 - δ`, `S n ≤ 3 √(W n ℓ) + 2 b ℓ` for every `n ≤ N`,
+where `ℓ = max 1 (log (K / δ))`. It adapts to the unknown size of `W n` at the price of the
+logarithmic factor `K`.
 
 ## Main statements
 
@@ -60,6 +69,9 @@ unknown size of `W n` at the price of the logarithmic factor `K`.
   supermartingale.
 * `LMLExplore.measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le`: the time-uniform bound
   `P(∃ n, x ≤ l S n - c W n) ≤ exp (-x)`.
+* `LMLExplore.measure_exists_le_sum_and_sum_condExp_sq_le_le_exp_neg_mul_log`: **Freedman's
+  inequality in Bennett's form**
+  `P(∃ n, a ≤ S n ∧ W n ≤ σ²) ≤ exp (-(σ² / b ^ 2) h (b a / σ²))` for `a, σ² ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_and_sum_condExp_sq_le_le`: **Freedman's inequality**
   `P(∃ n, a ≤ S n ∧ W n ≤ σ²) ≤ exp (-a ^ 2 / (2 (σ² + a b / 3)))` for `a, σ² ≥ 0`.
 * `LMLExplore.measure_exists_mul_sum_condExp_sq_add_log_div_le_sum_le`: the fixed-`η` form
@@ -256,6 +268,31 @@ theorem measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le [IsProbabilityMeasur
     h_bdd).measure_exists_le_le (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
   simpa [← exp_neg] using h
 
+/-- **Freedman's inequality in Bennett's form** [Fre75, Theorem 1.6; HRMS20, Corollary 1(b)], the
+martingale analogue of Bennett's inequality [BLM13, Theorem 2.9]. Let `X n` be
+`ℱ (n + 1)`-measurable, with `X n ^ 2` integrable, `E[X n | ℱ n] ≤ 0` and `X n ≤ b` almost surely,
+with `b > 0`. For `a ≥ 0` and `σ² ≥ 0`, the probability that, for some `n`, `a ≤ ∑ k < n, X k`
+while `∑ k < n, E[X k ^ 2 | ℱ k] ≤ σ²`, is at most `exp (-(σ² / b ^ 2) h (b a / σ²))`, with
+Bennett's function `h u = (1 + u) log (1 + u) - u`. For `σ² = 0` the right-hand side is `1`. -/
+theorem measure_exists_le_sum_and_sum_condExp_sq_le_le_exp_neg_mul_log [IsProbabilityMeasure μ]
+    {a σ2 : ℝ} (hb : 0 < b) (ha : 0 ≤ a) (hσ2 : 0 ≤ σ2)
+    (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (hX2 : ∀ n, Integrable (fun ω ↦ X n ω ^ 2) μ)
+    (h_mean : ∀ n, μ[X n | ℱ n] ≤ᵐ[μ] 0) (h_bdd : ∀ n, ∀ᵐ ω ∂μ, X n ω ≤ b) :
+    μ {ω | ∃ n, a ≤ ∑ k ∈ range n, X k ω ∧
+      ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω ≤ σ2} ≤
+      ENNReal.ofReal
+        (exp (-(σ2 / b ^ 2 * ((1 + b * a / σ2) * log (1 + b * a / σ2) - b * a / σ2)))) := by
+  -- the parameter `l` at which `l a - ψ_b(l) σ²` is Bennett's exponent, and `c = ψ_b(l)`
+  obtain ⟨l, hl, hla⟩ := exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log hb hσ2 ha
+  rw [← hla]
+  refine (measure_mono fun ω hω ↦ ?_).trans
+    (measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le hb hl le_rfl hX hX2 h_mean h_bdd _)
+  -- `l a - c σ² ≤ l S n - c W n` when `a ≤ S n` and `W n ≤ σ²`
+  obtain ⟨n, hS, hW⟩ := hω
+  refine ⟨n, sub_le_sub (mul_le_mul_of_nonneg_left hS hl) ?_⟩
+  rw [mul_comm σ2]
+  exact mul_le_mul_of_nonneg_left hW (exp_sub_one_sub_id_div_sq_nonneg _ _)
+
 /-- **Freedman's inequality** [Fre75], the martingale analogue of Bernstein's inequality
 [BLM13, Theorem 2.10]. Let `X n` be
 `ℱ (n + 1)`-measurable, with `X n ^ 2` integrable, `E[X n | ℱ n] ≤ 0` and `X n ≤ b` almost surely,
@@ -271,41 +308,28 @@ theorem measure_exists_le_sum_and_sum_condExp_sq_le_le [IsProbabilityMeasure μ]
       ENNReal.ofReal (exp (-(a ^ 2 / (2 * (σ2 + a * b / 3))))) := by
   rcases ha.eq_or_lt with rfl | ha
   · simpa using prob_le_one
-  -- the parameter `l = a / D` with `D = σ² + a b / 3`, and `c = ψ_b(l)`
-  set D := σ2 + a * b / 3 with hD_def
-  have hD : 0 < D := by positivity
-  set l := a / D with hl_def
-  have hl : 0 ≤ l := by positivity
-  set c := (exp (l * b) - 1 - l * b) / b ^ 2 with hc_def
-  have hc0 : 0 ≤ c := exp_sub_one_sub_id_div_sq_nonneg (l * b) b
-  -- `c σ² ≤ a ^ 2 / (2 D)`, from `exp u - 1 - u ≤ u ^ 2 / (2 (1 - u / 3))` at `u = l b < 3`
-  have hcσ : c * σ2 ≤ a ^ 2 / (2 * D) := by
-    rcases hσ2.eq_or_lt with rfl | hσ2
-    · simp only [mul_zero]
-      positivity
-    have hu3 : l * b < 3 := by
-      rw [hl_def, div_mul_eq_mul_div, div_lt_iff₀ hD, hD_def]
-      linarith
-    have h1 : 1 - l * b / 3 = σ2 / D := by
-      rw [hl_def, hD_def]
-      field_simp
-      ring
-    calc c * σ2 ≤ (l * b) ^ 2 / (2 * (1 - l * b / 3)) / b ^ 2 * σ2 := by
-          gcongr
-          refine div_le_div_of_nonneg_right ?_ (sq_nonneg b)
-          linarith [exp_le_one_add_add_sq_div_of_le le_rfl (by positivity) hu3]
-      _ = a ^ 2 / (2 * D) := by
-          rw [h1, hl_def]
+  -- for `s > 0`, Bennett's form and `h u ≥ u ^ 2 / (2 (1 + u / 3))` at `u = b a / s`
+  have hpos (s : ℝ) (hs : 0 < s) : μ {ω | ∃ n, a ≤ ∑ k ∈ range n, X k ω ∧
+      ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω ≤ s} ≤
+      ENNReal.ofReal (exp (-(a ^ 2 / (2 * (s + a * b / 3))))) := by
+    refine (measure_exists_le_sum_and_sum_condExp_sq_le_le_exp_neg_mul_log hb ha.le hs.le hX hX2
+      h_mean h_bdd).trans (ENNReal.ofReal_le_ofReal (exp_le_exp.2 (neg_le_neg ?_)))
+    calc a ^ 2 / (2 * (s + a * b / 3))
+        = s / b ^ 2 * ((b * a / s) ^ 2 / (2 * (1 + b * a / s / 3))) := by
           field_simp
-  refine (measure_mono fun ω hω ↦ ?_).trans
-    (measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le hb hl le_rfl hX hX2 h_mean h_bdd
-      (a ^ 2 / (2 * D)))
-  obtain ⟨n, hS, hW⟩ := hω
-  refine ⟨n, ?_⟩
-  -- `l a - c σ² ≥ a ^ 2 / D - a ^ 2 / (2 D) = a ^ 2 / (2 D)`
-  have hla : l * a = a ^ 2 / D := by rw [hl_def]; ring
-  have h2 : a ^ 2 / (2 * D) = a ^ 2 / D - a ^ 2 / (2 * D) := by field_simp; ring
-  nlinarith [mul_le_mul_of_nonneg_left hS hl, mul_le_mul_of_nonneg_left hW hc0]
+      _ ≤ _ := by
+          gcongr
+          exact sq_div_two_mul_one_add_div_three_le_one_add_mul_log_one_add_sub (by positivity)
+  rcases hσ2.eq_or_lt with rfl | hσ2
+  · -- for `σ² = 0`, let `s → 0` in the bounds at `s > 0`, whose events contain the event at `0`
+    refine ge_of_tendsto (x := nhdsWithin 0 (Set.Ioi 0)) (tendsto_nhdsWithin_of_tendsto_nhds ?_)
+      (eventually_nhdsWithin_of_forall fun s hs ↦ (measure_mono fun ω hω ↦ ?_).trans (hpos s hs))
+    · have hf : ContinuousAt (fun s ↦ exp (-(a ^ 2 / (2 * (s + a * b / 3))))) 0 := by
+        fun_prop (disch := positivity)
+      exact (ENNReal.continuous_ofReal.tendsto _).comp hf.tendsto
+    · obtain ⟨n, hS, hW⟩ := hω
+      exact ⟨n, hS, hW.trans (Set.mem_Ioi.1 hs).le⟩
+  · exact hpos σ2 hσ2
 
 /-- **Freedman's inequality, fixed-`η` form.** Let `X n` be `ℱ (n + 1)`-measurable, with `X n ^ 2`
 integrable, `E[X n | ℱ n] ≤ 0` and `η X n ≤ 1` almost surely, with `η > 0`. For `δ > 0`, the

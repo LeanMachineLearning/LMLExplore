@@ -145,12 +145,11 @@ theorem isDynamicECollection_arrivedECollection
     (hmeas : ∀ t, ∀ S ⊆ I t, Measurable[ℱ t] (e S)) (hinc : ∀ S t, e (S ∩ I t) ≤ e S) :
     IsDynamicECollection (arrivedECollection e I) H ℱ where
   isEProcess S hS := by
-    refine .of_lintegral_le_one (fun t ↦ ?_) fun τ _ _ _ P hP ↦ ?_
-    · rw [arrivedECollection_def]
-      exact hmeas t _ inter_subset_right
-    · refine (lintegral_mono fun ω ↦ ?_).trans ((he S hS).lintegral_le_one hP)
-      simp only [stoppedValue, arrivedECollection_def]
-      exact hinc S _ ω
+    refine .of_lintegral_iSup_le_one (fun t ↦ ?_) fun P hP ↦ (lintegral_mono fun ω ↦
+      iSup_le fun t ↦ ?_).trans ((he S hS).lintegral_le_one hP)
+    all_goals rw [arrivedECollection_def]
+    · exact hmeas t _ inter_subset_right
+    · exact hinc S t ω
 
 /-- **The dynamic e-closure of fixed evidence** at time `t`: the sets `R` of arrived hypotheses
 with `f S R ≤ α * e S ω` for every nonempty set `S` of arrived hypotheses [XFR26, §2.1]. -/

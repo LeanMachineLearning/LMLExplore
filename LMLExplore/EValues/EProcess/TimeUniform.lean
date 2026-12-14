@@ -37,11 +37,14 @@ intersection-union principle).
 statements about expectations are not equivalent. The largest expectation of `E` read at a random
 time is the expectation of `⨆ n, E n`
 (`MeasureTheory.iSup_lintegral_stoppedValueLimsup_eq_lintegral_iSup`), so `∫⁻ ⨆ n, E n ∂P ≤ 1`
-under every member of the null makes `E` an e-process. The converse fails: on two points, the
-martingale that starts at `1` and then doubles or vanishes has expectation `1` at every stopping
-time, but its supremum has expectation `3 / 2`. The same martingale shows that the running maximum
-of an e-process need not be an e-process [RRLK, Remark 16]. Adjusting the supremum restores the
-bound: for an adjuster `A`, `⨆ n, A (max 1 (E n))` has expectation at most `1`
+under every member of the null makes `E` an e-process
+(`ProbabilityTheory.IsEProcess.of_lintegral_iSup_le_one`, in `EValues/EProcess/Basic`). The
+converse holds for the processes that are nondecreasing in time
+(`ProbabilityTheory.isEProcess_iff_isEVar_iSup`, in the same file) but fails in general: on two
+points, the martingale that starts at `1` and then doubles or vanishes has expectation `1` at every
+stopping time, but its supremum has expectation `3 / 2`. The same martingale shows that the running
+maximum of an e-process need not be an e-process [RRLK, Remark 16]. Adjusting the supremum restores
+the bound: for an adjuster `A`, `⨆ n, A (max 1 (E n))` has expectation at most `1`
 (`ProbabilityTheory.IsEProcess.lintegral_iSup_comp_max_le_one`, in `EValues/EProcess/Adjuster`).
 
 ## Main definitions
@@ -62,8 +65,6 @@ bound: for an adjuster `A`, `⨆ n, A (max 1 (E n))` has expectation at most `1`
 * `ProbabilityTheory.IsTimeUniform.union`, `ProbabilityTheory.IsTimeUniform.inter`: Bonferroni's
   correction, at the sum of the levels for the intersection of the nulls, and the
   intersection-union principle, at a common level for the union of the nulls.
-* `ProbabilityTheory.IsEProcess.of_lintegral_iSup_le_one`: an adapted process whose supremum has
-  expectation at most `1` under every member of the null is an e-process [RRLK, Lemma 3].
 * `ProbabilityTheory.exists_isEProcess_one_lt_lintegral_iSup`: some e-process has a supremum of
   expectation larger than `1` [RRLK, Lemma 3].
 * `ProbabilityTheory.exists_isEProcess_not_isEProcess_partialSups`: the running maximum of an
@@ -93,7 +94,7 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {𝒢 ℱ : Filtration ℕ mΩ} {S T : Set (Measure Ω)}
-  {P : Measure Ω} {A B : ℕ → Set Ω} {α β : ℝ≥0∞} {E : ℕ → Ω → ℝ≥0∞}
+  {P : Measure Ω} {A B : ℕ → Set Ω} {α β : ℝ≥0∞}
 
 /-- The events `A : ℕ → Set Ω` are **time-uniformly valid** at level `α` for the null `S` and the
 filtration `ℱ`: they are adapted to `ℱ`, and under every member of the null the probability that
@@ -222,17 +223,6 @@ theorem iSup_measure_iUnion_eq_iSup_stoppedEvent (A : ℕ → Set Ω) (S : Set (
   refine le_antisymm ?_ (iSup_le fun τ ↦ iSup₂_mono fun P _ ↦
     measure_mono stoppedEvent_subset_iUnion)
   exact le_iSup_of_le _ (by rw [stoppedEvent_hittingAfter_indicator])
-
-/-! ### Expectations -/
-
-/-- **A bound on the supremum gives an e-process** [RRLK, Lemma 3]. An adapted `ℝ≥0∞`-valued
-process whose supremum over time has expectation at most `1` under every member of the null is an
-e-process: its value at every random time is below its supremum. The converse fails
-(`ProbabilityTheory.exists_isEProcess_one_lt_lintegral_iSup`). -/
-theorem IsEProcess.of_lintegral_iSup_le_one (hE : Adapted ℱ E)
-    (h : ∀ P ∈ S, ∫⁻ ω, ⨆ n, E n ω ∂P ≤ 1) : IsEProcess E ℱ S :=
-  .of_lintegral_le_one hE fun _ _ _ _ P hP ↦
-    (lintegral_mono fun ω ↦ le_iSup (E · ω) _).trans (h P hP)
 
 /-! ### A martingale that doubles or vanishes -/
 

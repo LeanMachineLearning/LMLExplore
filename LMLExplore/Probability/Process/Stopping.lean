@@ -58,6 +58,9 @@ which the process dominates its lift.
   filtration indexed by `ℕ` is a stopping time.
 * `MeasureTheory.IsStoppingTime.piecewise_of_stoppingTime_le`: two stopping times at least a
   stopping time `ρ`, glued along a set of the σ-algebra at `ρ`, form a stopping time.
+* `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times with
+  values in `[k, N]`, one for each value of a variable known at time `k` in a space with measurable
+  singletons, glue into a stopping time.
 * `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
   adapted.
 * `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
@@ -279,6 +282,27 @@ theorem IsStoppingTime.piecewise_of_stoppingTime_le (hτ_st : IsStoppingTime �
     · simpa [hω] using fun h ↦ (hη ω).trans h
   rw [h_eq]
   exact ((hs.2 n).inter (hτ_st n)).union ((hs.compl.2 n).inter (hη_st n))
+
+/-- **Selecting a stopping time after an observation.** Let `Z` be a variable known at time `k`,
+with values in a space with measurable singletons, and let `τ y`, for `y` in a finite set `s`, be
+stopping times with values in `[k, N]`, where `k ≤ N`. Then some stopping time with values in
+`[k, N]` is equal to `τ (Z ω) ω` at every `ω` with `Z ω ∈ s`. -/
+theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] {Z : Ω → α} {k N : ι} (hZ : Measurable[𝒢 k] Z) (hkN : k ≤ N)
+    {s : Finset α} {τ : α → Ω → WithTop ι} (hτ : ∀ y ∈ s, IsStoppingTime 𝒢 (τ y))
+    (hkτ : ∀ y ∈ s, ∀ ω, k ≤ τ y ω) (hτN : ∀ y ∈ s, ∀ ω, τ y ω ≤ N) :
+    ∃ σ, IsStoppingTime 𝒢 σ ∧ (∀ ω, k ≤ σ ω) ∧ (∀ ω, σ ω ≤ N) ∧
+      ∀ ω, Z ω ∈ s → σ ω = τ (Z ω) ω := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    exact ⟨_, isStoppingTime_const 𝒢 k, fun _ ↦ le_rfl, fun _ ↦ WithTop.coe_le_coe.2 hkN, by simp⟩
+  | insert y s _ ih =>
+    simp only [Finset.forall_mem_insert] at hτ hkτ hτN
+    obtain ⟨σ, hσ, hkσ, hσN, h⟩ := ih hτ.2 hkτ.2 hτN.2
+    refine ⟨(Z ⁻¹' {y}).piecewise (τ y) σ, hτ.1.piecewise_of_le hσ hkτ.1 hkσ
+      (hZ (measurableSet_singleton y)), fun ω ↦ ?_, fun ω ↦ ?_, fun ω hω ↦ ?_⟩ <;>
+    by_cases hy : Z ω = y <;> simp_all [Set.piecewise]
 
 end Piecewise
 

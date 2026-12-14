@@ -10,6 +10,7 @@ public import LMLExplore.Identification.Task.Minimax
 public import LMLExplore.SequentialLearning.HistoryDensity
 public import LMLExplore.SequentialLearning.WeakLaw
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.Identification.Task.CorrectnessOnStop
 
 /-!
@@ -170,10 +171,10 @@ theorem IsDeltaCorrect.histOutputMeasure_le_add [Countable α] (hA : task.IsDelt
     llr (task.ν θ a) (task.ν θ' a) y with hg
   have hgm : Measurable (Function.uncurry g) :=
     measurable_sum_mul_llr (task.ν θ) task.ν q.weights.support q.weights
-  have hw1 : ∑ θ' ∈ q.weights.support, q.weights θ' = 1 := q.total
   rw [histOutputMeasure_stop_le_eq]
-  refine (Learning.setLIntegral_stoppedHistMeasure_bandit_le (fun θ' _ ↦ q.nonneg θ') hw1
-    (fun θ' ↦ task.ν θ') hac A.measurableSet_stopSet hφ γ).trans (add_le_add ?_ ?_)
+  refine (Learning.setLIntegral_stoppedHistMeasure_bandit_le (fun θ' _ ↦ q.nonneg θ')
+    q.sum_support_weights_eq_one (fun θ' ↦ task.ν θ') hac A.measurableSet_stopSet hφ γ).trans
+    (add_le_add ?_ ?_)
   · -- at the alternatives, the algorithm stops with the answer `i` with probability at most `δ`
     gcongr
     calc ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
@@ -191,8 +192,8 @@ theorem IsDeltaCorrect.histOutputMeasure_le_add [Countable α] (hA : task.IsDelt
         exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _)
           (measureReal_nonneg.trans h_le)).2 h_le
     _ = ENNReal.ofReal δ := by
-        rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.nonneg θ', hw1,
-          ENNReal.ofReal_one, one_mul]
+        rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun θ' _ ↦ q.nonneg θ',
+          q.sum_support_weights_eq_one, ENNReal.ofReal_one, one_mul]
   · -- the remaining event is the deviation of the log-likelihood ratio before `T`
     calc ∫⁻ x in A.stopSet ∩ {x | γ < ∑ t, ∑ θ' ∈ q.weights.support, q.weights θ' *
           llr (task.ν θ (x.2 t).action) (task.ν θ' (x.2 t).action) (x.2 t).feedback}, φ x

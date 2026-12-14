@@ -50,9 +50,9 @@ reinforcement learning.
   nonnegative mean under `π'` in every state, the values increase from `π` to `π'` by at least
   the integral of that mean against the initial law.
 * `Learning.MDP.integral_value_sub_integral_value_le_mul_integral_iSup_advantage`: on countable
-  action sets, the suboptimality of `π` against a stationary policy `σ` is at most the mismatch
-  coefficient of `σ` times `(1 - γ) ^ {-2}` times the mean greedy advantage
-  `⨆ a, A^π (s, a)` along `d^π_μ` [KL02, §6].
+  action sets, the suboptimality from `ρ` of `π` against a stationary policy `σ` is at most the
+  mismatch coefficient of `σ` with respect to `μ` times `(1 - γ) ^ {-2}` times the mean greedy
+  advantage `⨆ a, A^π (s, a)` along `d^π_μ` [KL02, §6].
 * `Learning.MDP.integral_integral_sub_integral_value`: the discounted extended value-difference
   identity [JYW21, Lemma A.1].
 
@@ -62,6 +62,9 @@ reinforcement learning.
   Algorithms*, 2022][AJKS], Lemma 1.16
 * [S. Kakade and J. Langford, *Approximately optimal approximate reinforcement learning*,
   ICML 2002][KL02], §6, Lemma 6.1
+* [A. Agarwal, S. M. Kakade, J. D. Lee and G. Mahajan, *On the theory of policy gradient methods:
+  optimality, approximation, and distribution shift*, JMLR 22 (2021), arXiv:1908.00261][AKLM21],
+  Lemma 4.1
 * [Y. Jin, Z. Yang and Z. Wang, *Is pessimism provably efficient for offline RL?*, ICML 2021,
   arXiv:2012.15085][JYW21], Lemma A.1
 -/
@@ -142,30 +145,31 @@ theorem integral_integral_advantage_le_integral_value_sub (hγ : γ < 1)
   rw [integral_value_sub_integral_value hγ hR π π', le_inv_mul_iff₀ h1γ]
   exact h_dom
 
-/-- **Suboptimality from the greedy advantage** [KL02, §6]: on a countable action set,
-with bounded rewards and `γ < 1`, let `π` and `σ` be stationary policies and `D` bound the
-mismatch coefficient of `σ`, in the form `d^σ_μ ≤ D • μ` for the state occupancy measure of
-`σ` from the probability measure `μ`. Then
-`∫ v^σ dμ - ∫ v^π dμ ≤ D / (1 - γ) ^ 2 * ∫ (⨆ a, A^π (s, a)) dd^π_μ (s)`. -/
+/-- **Suboptimality from the greedy advantage** [KL02, §6], [AKLM21, proof of Lemma 4.1]: on a
+countable action set, with bounded rewards and `γ < 1`, let `π` and `σ` be stationary policies, `ρ`
+and `μ` probability measures on the states, and `D` bound the mismatch coefficient of `σ`, in the
+form `d^σ_ρ ≤ D • μ` for the state occupancy measure of `σ` from `ρ`. Then
+`∫ v^σ dρ - ∫ v^π dρ ≤ D / (1 - γ) ^ 2 * ∫ (⨆ a, A^π (s, a)) dd^π_μ (s)`. -/
 theorem integral_value_sub_integral_value_le_mul_integral_iSup_advantage [Countable 𝓐]
     [Nonempty 𝓐] (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {π : Kernel 𝓢 𝓐}
-    [IsMarkovKernel π] (σ : Kernel 𝓢 𝓐) [IsMarkovKernel σ] {D : ℝ≥0}
-    (hD : (M.occupancy γ (Algorithm.markov fun _ ↦ σ) μ).fst ≤ D • μ) :
-    ∫ s, M.value γ σ s ∂μ - ∫ s, M.value γ π s ∂μ ≤
+    [IsMarkovKernel π] (σ : Kernel 𝓢 𝓐) [IsMarkovKernel σ] {ρ : Measure 𝓢}
+    [IsProbabilityMeasure ρ] {D : ℝ≥0}
+    (hD : (M.occupancy γ (Algorithm.markov fun _ ↦ σ) ρ).fst ≤ D • μ) :
+    ∫ s, M.value γ σ s ∂ρ - ∫ s, M.value γ π s ∂ρ ≤
       D / (1 - γ) ^ 2 * ∫ s, ⨆ a, M.advantage γ π (s, a)
         ∂(M.occupancy γ (Algorithm.markov fun _ ↦ π) μ).fst := by
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (by exact_mod_cast hγ)
-  set dσ := (M.occupancy γ (Algorithm.markov fun _ ↦ σ) μ).fst
+  set dσ := (M.occupancy γ (Algorithm.markov fun _ ↦ σ) ρ).fst
   set d := (M.occupancy γ (Algorithm.markov fun _ ↦ π) μ).fst
   set g : 𝓢 → ℝ := fun s ↦ ⨆ a, M.advantage γ π (s, a)
-  have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ σ) (μ := μ)
+  have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ σ) (μ := ρ)
     hγ
   have := isProbabilityMeasure_occupancy (M := M) (alg := Algorithm.markov fun _ ↦ π) (μ := μ) hγ
   have hgint (ν : Measure 𝓢) [IsFiniteMeasure ν] : Integrable g ν :=
     integrable_of_abs_le (measurable_iSup_advantage hγ hR) (abs_iSup_advantage_le hγ hR) ν
   have hg0 (s : 𝓢) : 0 ≤ g s := iSup_advantage_nonneg hγ hR s
   -- the performance difference lemma, then three comparisons of integrals of `g`
-  rw [integral_value_sub_integral_value hγ hR π σ]
+  rw [integral_value_sub_integral_value (μ := ρ) hγ hR π σ]
   have h_star : ∫ s, ∫ a, M.advantage γ π (s, a) ∂(σ s) ∂dσ ≤ ∫ s, g s ∂dσ :=
     integral_mono (integrable_of_abs_le (measurable_integral_advantage hγ hR σ)
       (fun s ↦ abs_integral_le_of_abs_le fun a ↦ abs_advantage_le hγ hR (s, a)) _) (hgint _)

@@ -66,6 +66,8 @@ e-variables are `ℝ≥0∞`-valued.
 * `ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`: an expected
   logarithm `∫ᵉ log E ∂Q > c` of an e-variable is beaten by the mean of a bounded measurable `f`
   with `exp f` an e-variable.
+* `ProbabilityTheory.isEVar_iSup_iff`: the supremum of a quasi-surely nondecreasing sequence of
+  measurable functions is an e-variable exactly when every term is an e-variable.
 * `ProbabilityTheory.isEVar_tsum_mul`, `ProbabilityTheory.isEVar_finsetSum_mul`: a countable or
   finite mixture `∑ i, w i * E i` of e-variables, with weights of sum at most `1`, is an
   e-variable; `ProbabilityTheory.isExactEVar_tsum_mul`,
@@ -92,7 +94,9 @@ e-variables are `ℝ≥0∞`-valued.
 The truncation lemma `ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log` is
 adapted from `exists_bounded_lt_integral_of_lt_eintegral_log` of
 `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`, and `ProbabilityTheory.isEVar_iSup_iff` from
+`DeHeide2026Dynamic/ForLMLExplore/EValues/EProcess/Monotone.lean` (commit `137bb0b`) in the paper
+project `RemyDegenne/DeHeide2026Dynamic`.
 
 ## References
 
@@ -341,6 +345,17 @@ theorem IsEVar.measure_inv_le_le (hE : IsEVar E S) (hP : P ∈ S) (α : ℝ≥0�
     gcongr
     exact hE.lintegral_le_one hP
   _ = α := by simp
+
+/-! ### Suprema of nondecreasing sequences -/
+
+/-- **Monotone convergence for e-variables.** The supremum of a quasi-surely nondecreasing sequence
+of measurable functions is an e-variable exactly when every term is an e-variable. -/
+theorem isEVar_iSup_iff {X : ℕ → Ω → ℝ≥0∞} (hX : ∀ n, Measurable (X n))
+    (hmono : ∀ n, X n ≤ᶠ[quasiSure S] X (n + 1)) :
+    IsEVar (fun ω ↦ ⨆ n, X n ω) S ↔ ∀ n, IsEVar (X n) S := by
+  refine ⟨fun h n ↦ h.mono (hX n) fun ω ↦ le_iSup (X · ω) n, fun h ↦ ⟨.iSup hX, fun P hP ↦ ?_⟩⟩
+  rw [lintegral_iSup_ae hX fun n ↦ ae_of_eventually_quasiSure (hmono n) hP]
+  exact iSup_le fun n ↦ (h n).lintegral_le_one hP
 
 /-! ### Mixtures -/
 

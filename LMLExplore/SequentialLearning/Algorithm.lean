@@ -313,7 +313,7 @@ lemma IsAlgEnvSeq.ae_forall_feedback_mem_bandit [SFinite P] {alg : Algorithm Uni
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {s : Set 𝓨} (hs : MeasurableSet s)
     (hν : ∀ a, ∀ᵐ y ∂(ν a), y ∈ s) :
     ∀ᵐ ω ∂P, ∀ n, Y n ω ∈ s :=
-  ae_all_iff.2 fun n ↦ (h.hasCondDistrib_feedback_bandit n).ae_mem hs hν
+  ae_all_iff.2 fun n ↦ (h.hasCondDistrib_feedback_bandit n).ae_mem hs (.of_forall fun _ ↦ hν _)
 
 variable [NormedAddCommGroup 𝓨]
 

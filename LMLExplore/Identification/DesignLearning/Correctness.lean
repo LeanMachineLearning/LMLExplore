@@ -136,7 +136,7 @@ theorem lintegral_mul_comp_seq_readBlock [IsFiniteMeasure P] {alg : Algorithm Un
   rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ F (e x))
     (h.measurable_comp_feedback_filtrationAction hZ hZT) (a := fun q ↦ (σ.symm q).2.1)
     (fun q ↦ ?_) (hF.comp hlaw.measurable), hlaw.lintegral_comp hF,
-    (measurePreserving_initSeg _ m).lintegral_comp hF]
+    (measurePreserving_initSeg (fun _ ↦ _) m).lintegral_comp hF]
   filter_upwards [ha _ (σ.symm q).1.isLt (designEntryEquiv s (σ.symm q).2)] with ω hω hZω
   rw [← σ.apply_symm_apply q, hσ, σ.symm_apply_apply, ← add_assoc, hω hZω,
     Equiv.symm_apply_apply]

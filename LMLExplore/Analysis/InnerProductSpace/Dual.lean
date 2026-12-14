@@ -24,11 +24,16 @@ has norm at most `1` and takes the value `‖z - x‖` at `z - x`
 (`HasSubgradientWithinAt.apply_sub_eq_norm_of_infDist_eq`), so it is the inner product
 `⟪(z - x) / ‖z - x‖, ·⟫` with the unit vector from `x` to `z`.
 
+A set contained in the finite-dimensional span of a set `s` of vectors is bounded as soon as each
+functional `⟪·, v⟫`, for `v ∈ s`, is bounded on it.
+
 ## Main statements
 
 * `OrthonormalBasis.sum_apply_smul_innerSL`: `∑ i, y (b i) • innerSL 𝕜 (b i) = y`.
 * `ContinuousLinearMap.eq_innerSL_of_norm_le_one`: a functional of norm at most `1` taking the
   value `1` at a unit vector `e` is `innerSL ℝ e`.
+* `LMLExplore.isBounded_of_forall_exists_abs_inner_le`: a set in the finite-dimensional span of `s`
+  on which the inner products with the vectors of `s` are bounded is bounded.
 -/
 
 public section
@@ -89,3 +94,42 @@ theorem eq_innerSL_of_norm_le_one {q : E →L[ℝ] ℝ} {e : E} (hq : ‖q‖ �
   simp [hqw, hqe, inner_add_right, inner_smul_right, hew, he]
 
 end ContinuousLinearMap
+
+namespace LMLExplore
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+
+/-- Let `A` be a set contained in the span of a set `s` of vectors of a real inner product space,
+with a finite-dimensional span. If the inner products with each `v ∈ s` are bounded on `A`, then `A`
+is bounded. -/
+theorem isBounded_of_forall_exists_abs_inner_le {A s : Set E}
+    [FiniteDimensional ℝ (Submodule.span ℝ s)] (hA : A ⊆ Submodule.span ℝ s)
+    (h : ∀ v ∈ s, ∃ C, ∀ l ∈ A, |⟪l, v⟫| ≤ C) : Bornology.IsBounded A := by
+  -- the inner products with each vector of the span are bounded on `A`
+  have hspan (v : E) (hv : v ∈ Submodule.span ℝ s) : ∃ C, ∀ l ∈ A, |⟪l, v⟫| ≤ C := by
+    induction hv using Submodule.span_induction with
+    | mem v hv => exact h v hv
+    | zero => exact ⟨0, by simp⟩
+    | add v w _ _ hv hw =>
+      obtain ⟨C, hC⟩ := hv
+      obtain ⟨C', hC'⟩ := hw
+      refine ⟨C + C', fun l hl ↦ ?_⟩
+      rw [inner_add_right]
+      exact (abs_add_le _ _).trans (add_le_add (hC l hl) (hC' l hl))
+    | smul a v _ hv =>
+      obtain ⟨C, hC⟩ := hv
+      refine ⟨|a| * C, fun l hl ↦ ?_⟩
+      rw [real_inner_smul_right, abs_mul]
+      exact mul_le_mul_of_nonneg_left (hC l hl) (abs_nonneg a)
+  -- expand the points of `A` in an orthonormal basis of the span
+  set b := stdOrthonormalBasis ℝ (Submodule.span ℝ s)
+  choose C hC using fun i ↦ hspan (b i) (b i).property
+  refine isBounded_iff_forall_norm_le.2 ⟨∑ i, C i, fun l hl ↦ ?_⟩
+  calc ‖l‖ = ‖(⟨l, hA hl⟩ : Submodule.span ℝ s)‖ := Submodule.norm_coe ⟨l, hA hl⟩
+    _ = ‖∑ i, ⟪b i, ⟨l, hA hl⟩⟫ • b i‖ := by rw [b.sum_repr']
+    _ ≤ ∑ i, ‖⟪b i, ⟨l, hA hl⟩⟫ • b i‖ := norm_sum_le _ _
+    _ ≤ ∑ i, C i := Finset.sum_le_sum fun i _ ↦ by
+      rw [norm_smul, b.norm_eq_one, mul_one, real_inner_comm, Real.norm_eq_abs, Submodule.coe_inner]
+      exact hC i l hl
+
+end LMLExplore

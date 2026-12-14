@@ -235,14 +235,13 @@ lemma sum_allocation_le [Fintype α] (hc : 0 ≤ c) :
   have hsupp : ∑ a, (allocation c w a : ℝ) = ∑ a ∈ w.weights.support, (allocation c w a : ℝ) :=
     (sum_subset (subset_univ _) fun a _ ha ↦ by
       simp [allocation_eq_zero_iff.2 (Finsupp.notMem_support_iff.1 ha)]).symm
-  have hw : ∑ a ∈ w.weights.support, w.weights a = 1 := by
-    simpa [Finsupp.sum] using w.total
   calc ∑ a, (allocation c w a : ℝ)
       ≤ ∑ a ∈ w.weights.support, (c * w.weights a + 1) := by
         rw [hsupp]
         exact sum_le_sum fun a _ ↦ allocation_le hc
     _ = c + #w.weights.support := by
-        rw [sum_add_distrib, ← mul_sum, hw, mul_one, sum_const, nsmul_eq_mul, mul_one]
+        rw [sum_add_distrib, ← mul_sum, w.sum_support_weights_eq_one, mul_one, sum_const,
+          nsmul_eq_mul, mul_one]
 
 end Allocation
 

@@ -513,7 +513,7 @@ theorem mapNull_initSeg_iidNull (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
   rw [iidNull, mapNull, image_image]
   refine image_congr fun P hP ↦ ?_
   have := hS₁ P hP
-  exact (measurePreserving_initSeg P n).map_eq
+  exact (measurePreserving_initSeg (fun _ ↦ P) n).map_eq
 
 /-- An e-variable for the `n`-sample null, read at the first `n` terms of a sequence, is an
 e-variable for the i.i.d. null. Unlike `ProbabilityTheory.mapNull_initSeg_iidNull`, this holds
@@ -521,7 +521,7 @@ for any `S₁`: the i.i.d. law of a measure that is not a probability measure is
 theorem IsEVar.comp_initSeg {n : ℕ} {X : (Fin n → 𝓧) → ℝ≥0∞} (hX : IsEVar X (sampleNull S₁ n)) :
     IsEVar (fun ω ↦ X (initSeg n ω)) (iidNull S₁) :=
   isEVar_iidNull_iff.2 ⟨hX.measurable.comp (measurable_initSeg n), fun P hP _ ↦ by
-    rw [(measurePreserving_initSeg P n).lintegral_comp hX.measurable]
+    rw [(measurePreserving_initSeg (fun _ ↦ P) n).lintegral_comp hX.measurable]
     exact hX.lintegral_le_one ⟨P, hP, rfl⟩⟩
 
 /-- **The i.i.d. null is invariant under the shift.** The sequences of `iidNull S₁` shifted by `n`

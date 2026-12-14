@@ -6,7 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.EBH
+import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.MeasureTheory.Measure.Basic
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -22,8 +25,12 @@ degenerate condition: taking `D = {x | x i ≤ s}`, it forces each `p i`, `i ∈
 surely constant under a probability measure (hence at least `1` for a p-variable), so that the
 lemma of Blanchard and Roquain holds trivially under it, and it is not the condition of [BY01;
 BR08]. P-values that are all nondecreasing functions of one statistic are PRDS on every set of
-hypotheses (`ProbabilityTheory.isPRDS_of_monotone`), and PRDS passes to subsets of hypotheses
-(`ProbabilityTheory.IsPRDS.mono`).
+hypotheses (`ProbabilityTheory.isPRDS_of_monotone`), p-values each of which, for `i ∈ N`, is
+independent of the others are PRDS on `N` (`ProbabilityTheory.isPRDS_of_indepFun`), and PRDS passes
+to subsets of hypotheses (`ProbabilityTheory.IsPRDS.mono`). Both sufficient conditions come from
+one inequality between conditional probabilities
+(`MeasureTheory.measure_inter_mul_le_of_sdiff_subset`), the second through its form for an event
+monotone in an independent variable (`ProbabilityTheory.IndepFun.measure_inter_mul_le`).
 
 Under PRDS, a p-variable `p i` with `i ∈ N` earns an e-value against every coordinatewise
 nonincreasing threshold `f`: `𝔼[𝟙{p i ≤ f p} / f p] ≤ 1`, the lemma of Blanchard and Roquain
@@ -67,6 +74,8 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
 * `ProbabilityTheory.IsPVar.lintegral_indicator_le_inv_le_one`: the lemma of Blanchard and
   Roquain for a p-variable `U` and a variable `V` that depends positively on it.
 * `ProbabilityTheory.isPRDS_of_monotone`: nondecreasing functions of one statistic are PRDS.
+* `ProbabilityTheory.isPRDS_of_indepFun`: p-values each independent of the other p-values are
+  PRDS.
 * `ProbabilityTheory.IsPRDS.lintegral_indicator_le_inv_le_one`: the lemma of Blanchard and
   Roquain [Goe26, Theorem 5].
 * `ProbabilityTheory.IsPRDS.sum_lintegral_indicator_le_inv_le_card`: summed over the hypotheses
@@ -397,35 +406,35 @@ theorem isPRDS_of_monotone {α : Type*} [LinearOrder α] {X : Ω → α} {g : ι
     (hg : ∀ j, Monotone (g j)) (hm : ∀ i ∈ N, Measurable fun ω ↦ g i (X ω)) :
     IsPRDS (fun j ω ↦ g j (X ω)) P N := by
   intro i hi D _ hD s t hst
-  set A := {ω | (fun j ↦ g j (X ω)) ∈ D}
-  set Bs := {ω | g i (X ω) ≤ s}
-  set Bt := {ω | g i (X ω) ≤ t}
-  by_cases hA : (A ∩ Bs).Nonempty
-  swap
-  · rw [Set.not_nonempty_iff_eq_empty.1 hA]
-    simp
+  have hle (u : ℝ≥0∞) : MeasurableSet {ω | g i (X ω) ≤ u} :=
+    measurableSet_le (hm i hi) measurable_const
+  refine measure_inter_mul_le_of_sdiff_subset (fun ω h ↦ h.trans hst) (hle s) ?_
   -- Above a point of `A ∩ Bs`, the points of `Bt \ Bs` are in the upper set `A`.
-  obtain ⟨ω₀, hω₀A, hω₀B⟩ := hA
-  have hsub : Bt \ Bs ⊆ A := by
-    rintro ω ⟨-, hωs⟩
-    have hlt : X ω₀ < X ω := lt_of_not_ge fun h ↦ hωs ((hg i h).trans hω₀B)
-    exact hD (fun j ↦ hg j hlt.le) hω₀A
-  have hBs : MeasurableSet Bs := measurableSet_le (hm i hi) measurable_const
-  have hBt : P Bt ≤ P Bs + P (Bt \ Bs) := by
-    rw [add_comm]
-    exact (measure_mono (Set.subset_sdiff_union Bt Bs)).trans (measure_union_le _ _)
-  have hABt : P (A ∩ Bs) + P (Bt \ Bs) ≤ P (A ∩ Bt) := by
-    rw [← measure_union (Set.disjoint_sdiff_right.mono_left Set.inter_subset_right)
-      ((measurableSet_le (hm i hi) measurable_const).diff hBs)]
-    exact measure_mono (Set.union_subset (Set.inter_subset_inter_right _ fun ω h ↦ h.trans hst)
-      (Set.subset_inter hsub Set.sdiff_subset))
-  calc P (A ∩ Bs) * P Bt ≤ P (A ∩ Bs) * (P Bs + P (Bt \ Bs)) := by gcongr
-    _ ≤ P (A ∩ Bs) * P Bs + P Bs * P (Bt \ Bs) := by
-        rw [mul_add]
-        have : P (A ∩ Bs) ≤ P Bs := measure_mono Set.inter_subset_right
-        gcongr
-    _ = (P (A ∩ Bs) + P (Bt \ Bs)) * P Bs := by ring
-    _ ≤ P (A ∩ Bt) * P Bs := by gcongr
+  rintro ⟨ω₀, hω₀A, hω₀B⟩ ω ⟨-, hωs⟩
+  have hlt : X ω₀ < X ω := lt_of_not_ge fun h ↦ hωs ((hg i h).trans hω₀B)
+  exact hD (fun j ↦ hg j hlt.le) hω₀A
+
+/-- **P-values independent of the others are PRDS**: if each p-value `p i` with `i ∈ N` is
+independent of the other p-values `(p j)_{j ≠ i}` under a finite measure, the p-values are PRDS on
+`N`. -/
+theorem isPRDS_of_indepFun [IsFiniteMeasure P] (hp : ∀ j, Measurable (p j))
+    (h : ∀ i ∈ N, IndepFun (p i) (fun ω (j : {j // j ≠ i}) ↦ p j ω) P) : IsPRDS p P N := by
+  classical
+  intro i hi D hDm hD s t hst
+  -- The vector of p-values is `φ (p i, (p j)_{j ≠ i})`, monotone in `p i`.
+  set φ := (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm
+  -- `Equiv.piSplitAt i _ x` is `(x i, fun j ↦ x j)` by definition (`Equiv.piSplitAt_apply`).
+  have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) :=
+    (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm_apply_apply (p · ω)
+  have hD' : {ω | (p · ω) ∈ D} = {ω | (p i ω, fun j : {j // j ≠ i} ↦ p j ω) ∈ φ ⁻¹' D} := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_preimage, hpφ]
+  rw [hD']
+  refine (h i hi).measure_inter_mul_le (hp i)
+    (measurable_pi_iff.2 fun j : {j // j ≠ i} ↦ hp j).aemeasurable
+    (measurable_piSplitAt_symm i hDm)
+    (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
+  by_cases hj : j = i <;> simp [hj, hxx']
 
 /-- **The lemma of Blanchard and Roquain** [Goe26, Theorem 5]: if the p-values `p` are PRDS on a
 set `N` containing `i`, and `p i` is a p-variable for `P`, then for every measurable coordinatewise
