@@ -10,7 +10,6 @@ import LMLExplore.Algebra.QuadraticDiscriminant
 import LMLExplore.EValues.ConstraintNull.Finitary.Bipolar
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import Mathlib.MeasureTheory.Function.LocallyIntegrable
-import Mathlib.Topology.MetricSpace.ProperSpace.Real
 
 /-!
 # Finitary complete classes of intersections with a common Slater point
@@ -42,8 +41,6 @@ and `σ2 a ^ 2 ≤ 4 b (1 - b)`; for `σ2 = 1` this is the first example after
 
 ## Main statements
 
-* `ProbabilityTheory.finSuppConstraintLaws_coe_iSup`: the laws under which the members of every
-  `L i` have mean zero are those under which the members of `⨆ i, L i` do.
 * `ProbabilityTheory.exists_le_ofReal_generatorMixture_of_mem_finitaryBets_iUnion`:
   **intersections with a common Slater point** [EVR26, Note 56, Corollary 8].
 * `ProbabilityTheory.mem_finitaryBets_iUnion_iff_exists_le_ofReal_generatorMixture`: when the
@@ -91,31 +88,30 @@ namespace ProbabilityTheory
 
 variable {X : Type*} {ι : Sort*}
 
-/-! ### The laws of a sum of vector spaces of functions -/
-
-/-- The finitely supported laws under which the members of the vector spaces of functions `L i`
-have nonpositive, hence zero, means are those under which the members of their sum `⨆ i, L i`
-do. -/
-theorem finSuppConstraintLaws_coe_iSup (L : ι → Submodule ℝ (X → ℝ)) :
-    finSuppConstraintLaws ((⨆ i, L i : Submodule ℝ (X → ℝ)) : Set (X → ℝ)) =
-      finSuppConstraintLaws (⋃ i, (L i : Set (X → ℝ))) := by
-  refine (finSuppConstraintLaws_anti (iUnion_subset fun i ↦
-    SetLike.coe_subset_coe.2 (le_iSup L i))).antisymm fun q hq ↦ ?_
-  -- the valid cone of `⋃ i, L i` is a convex cone containing every `L i`, hence their sum
-  have h (ℓ : X → ℝ) (hℓ : ℓ ∈ ⨆ i, L i) : ℓ ∈ finitaryValidCone (⋃ i, (L i : Set (X → ℝ))) :=
-    Submodule.iSup_induction L (motive := (· ∈ finitaryValidCone _)) hℓ
-      (fun i ℓ hℓ ↦ subset_finitaryValidCone (mem_iUnion.2 ⟨i, hℓ⟩)) (zero_mem _)
-      fun _ _ ↦ add_mem
-  obtain ⟨hq0, hq1, -⟩ := mem_finSuppConstraintLaws_iff.1 hq
-  exact mem_finSuppConstraintLaws_iff.2
-    ⟨hq0, hq1, fun ℓ hℓ ↦ mem_finitaryValidCone_iff.1 (h ℓ hℓ) q hq⟩
-
 /-! ### Intersections with a common Slater point -/
 
 section Intersection
 
 variable {G : ι → Set (X → ℝ)} {L : ι → Submodule ℝ (X → ℝ)} {S : ι → Set (X → ℝ)}
   {p q' : X →₀ ℝ} {f : X → ℝ≥0∞}
+
+/-- The closure of `⋃ i, S i`, for the topology of pointwise convergence, is compact when the
+functions of `⋃ i, S i` are bounded at every point (Tychonoff's theorem). -/
+private lemma compactSpace_closure_iUnion
+    (hS : ∀ x, Bornology.IsBounded ((fun s : X → ℝ ↦ s x) '' ⋃ i, S i)) :
+    CompactSpace (closure (⋃ i, S i)) :=
+  isCompact_iff_compactSpace.1 <| Pi.isCompact_closure_iff.2 (hS · |>.isCompact_closure)
+
+/-- When the functions of `⋃ i, S i` are bounded at every point, the evaluations `t ↦ t x` are
+integrable under every finite measure on the closure of `⋃ i, S i`. -/
+private lemma integrable_eval_closure_iUnion [MeasurableSpace (closure (⋃ i, S i))]
+    [BorelSpace (closure (⋃ i, S i))]
+    (hS : ∀ x, Bornology.IsBounded ((fun s : X → ℝ ↦ s x) '' ⋃ i, S i))
+    (ν : FiniteMeasure (closure (⋃ i, S i))) (x : X) :
+    Integrable (fun t : closure (⋃ i, S i) ↦ (t : X → ℝ) x) (ν : Measure _) :=
+  have := compactSpace_closure_iUnion hS
+  ((continuous_apply x).comp continuous_subtypeVal).integrable_of_hasCompactSupport
+    (.of_compactSpace _)
 
 /-- **Intersections with a common Slater point** [EVR26, Note 56, Corollary 8]. Let every point be
 charged by a law of `finSuppConstraintLaws (⋃ i, G i)`, the laws of the intersection of the nulls
@@ -142,7 +138,7 @@ theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets_iUnion
       ∀ x, f x ≤
         ENNReal.ofReal (generatorMixture ((↑) : closure (⋃ i, S i) → X → ℝ) θ.1 θ.2 x) := by
   -- the closure is compact by Tychonoff's theorem, and the evaluations are continuous on it
-  have := isCompact_iff_compactSpace.1 <| Pi.isCompact_closure_iff.2 (hS · |>.isCompact_closure)
+  have := compactSpace_closure_iUnion hS
   have hs (x : X) : Continuous fun t : closure (⋃ i, S i) ↦ (t : X → ℝ) x :=
     (continuous_apply x).comp continuous_subtypeVal
   -- the Slater inequality passes to the closure
@@ -160,8 +156,8 @@ theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets_iUnion
   rw [← finSuppConstraintLaws_coe_iSup] at hp hq'
   obtain ⟨θ, hθ, hθf⟩ :=
     exists_le_ofReal_generatorMixture_of_mem_finitaryBets hC hs hG' hp hps' hq' hLq' hf
-  exact ⟨θ, hθ, mass_le_one_of_mem_generatorParams hp hps' hθ fun x ↦
-    (hs x).integrable_of_hasCompactSupport (.of_compactSpace _), hθf⟩
+  exact ⟨θ, hθ, mass_le_one_of_mem_generatorParams hp hps' hθ
+    (integrable_eval_closure_iUnion hS θ.2), hθf⟩
 
 /-- **The finitary bets of an intersection with a common Slater point**, the form of
 [EVR26, Note 56, Theorem 4 (iii)] given by [EVR26, Note 56, Corollary 8]. Under the hypotheses of
@@ -200,9 +196,7 @@ theorem mem_finitaryBets_iUnion_iff_exists_le_ofReal_generatorMixture
   · -- the valid cone is closed, so it contains the closure of `⋃ i, S i`
     refine mem_finitaryValidCone_iff.1 ((finitaryValidCone (⋃ i, G i)).isClosed.closure_subset_iff.2
       (iUnion_subset fun i s hs ↦ mem_finitaryValidCone_iff.2 (hsG i s hs)) t.property) q hq
-  · have := isCompact_iff_compactSpace.1 <| Pi.isCompact_closure_iff.2 (hS · |>.isCompact_closure)
-    exact ((continuous_apply x).comp continuous_subtypeVal).integrable_of_hasCompactSupport
-      (.of_compactSpace _)
+  · exact integrable_eval_closure_iUnion hS θ.2 x
 
 end Intersection
 
@@ -241,6 +235,71 @@ private lemma exists_mem_finSuppConstraintLaws_id_neg_id_union_sq_sub (hσ2 : 0 
       rcases hg with (rfl | rfl) | rfl <;> simp only [id_eq, Pi.neg_apply] <;> field_simp <;> ring
   exact ⟨q, hq, by rw [hqw x (Finset.mem_insert_self _ _), hwx]; positivity⟩
 
+/-- The constraints `x`, `-x` and `x ^ 2 - σ2`, for `σ2 > 0`, are `ℓ + c • (x ^ 2 / σ2 - 1)` with
+`ℓ ∈ ℝ ∙ id` and `c ≥ 0`. -/
+private lemma exists_eq_add_smul_sq_div_sub_one (hσ2 : 0 < σ2) {g : ℝ → ℝ}
+    (hg : g ∈ ({id, -id} : Set (ℝ → ℝ)) ∪ {fun x ↦ x ^ 2 - σ2}) :
+    ∃ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), ∃ c : ℝ≥0, g = ℓ + c • fun x ↦ x ^ 2 / σ2 - 1 := by
+  rcases hg with (rfl | rfl) | rfl
+  · exact ⟨id, Submodule.mem_span_singleton_self _, 0, by simp⟩
+  · exact ⟨-id, neg_mem (Submodule.mem_span_singleton_self _), 0, by simp⟩
+  · -- `x ^ 2 - σ2 = σ2 • (x ^ 2 / σ2 - 1)`
+    refine ⟨0, zero_mem _, σ2.toNNReal, funext fun x ↦ ?_⟩
+    simp only [Pi.add_apply, Pi.smul_apply, NNReal.smul_def, Real.coe_toNNReal _ hσ2.le,
+      Pi.zero_apply, zero_add, smul_eq_mul]
+    field_simp
+
+/-- Under a finitely supported law with mean zero and second moment at most `σ2`, the members of
+`ℝ ∙ id` have mean zero. -/
+private lemma sum_mul_eq_zero_of_mem_span_id {q : ℝ →₀ ℝ}
+    (hq : q ∈ finSuppConstraintLaws (({id, -id} : Set (ℝ → ℝ)) ∪ {fun x ↦ x ^ 2 - σ2}))
+    {ℓ : ℝ → ℝ} (hℓ : ℓ ∈ ℝ ∙ (id : ℝ → ℝ)) : (q.sum fun x a ↦ a * ℓ x) = 0 := by
+  obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+  have h := sum_mul_eq_zero_of_mem_finSuppConstraintLaws (g := id) hq (by simp) (by simp)
+  simp only [Pi.smul_apply, smul_eq_mul, mul_left_comm _ c, ← Finsupp.mul_sum, h, mul_zero]
+
+/-- Under a finitely supported law with second moment at most `σ2 > 0`, the function
+`x ^ 2 / σ2 - 1` has a nonpositive mean. -/
+private lemma sum_mul_sq_div_sub_one_nonpos (hσ2 : 0 < σ2) {q : ℝ →₀ ℝ}
+    (hq : q ∈ finSuppConstraintLaws (({id, -id} : Set (ℝ → ℝ)) ∪ {fun x ↦ x ^ 2 - σ2})) :
+    (q.sum fun x a ↦ a * (x ^ 2 / σ2 - 1)) ≤ 0 := by
+  -- `x ^ 2 / σ2 - 1 = σ2⁻¹ (x ^ 2 - σ2)`
+  have h : (fun x a ↦ a * (x ^ 2 / σ2 - 1)) = fun x a ↦ σ2⁻¹ * (a * (x ^ 2 - σ2)) := by
+    ext
+    field_simp
+  rw [h, ← Finsupp.mul_sum]
+  exact mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.2 hσ2.le)
+    ((mem_finSuppConstraintLaws_iff.1 hq).2.2 _ (mem_union_right _ rfl))
+
+/-- The Dirac mass at `0` is a law under which the members of `ℝ ∙ id` have mean zero, and
+`x ^ 2 / σ2 - 1` has mean `-1`. -/
+private lemma exists_mem_finSuppConstraintLaws_span_id_sum_eq_neg_one :
+    ∃ p ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
+      (p.sum fun x a ↦ a * (x ^ 2 / σ2 - 1)) = -1 := by
+  obtain ⟨p, hp, -, hpκ, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
+    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
+    (A := {(0 : ℝ)}) (w := 1) (by simp) (by simp) fun g hg ↦ by
+      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hg
+      simp
+  exact ⟨p, hp, by rw [hpκ]; simp⟩
+
+/-- The law `(δ 1 + δ (-1)) / 2` is a law under which the members of `ℝ ∙ id` have mean zero, and
+`ℝ ∙ id` restricts injectively to its support. -/
+private lemma exists_mem_finSuppConstraintLaws_span_id_eq_zero :
+    ∃ q' ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
+      ∀ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0 := by
+  obtain ⟨q', hq', hq'w, -, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
+    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
+    (A := {1, -1}) (w := fun _ ↦ 1 / 2) (by norm_num) (by norm_num [Finset.sum_pair])
+    fun g hg ↦ by
+      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hg
+      norm_num [Finset.sum_pair]
+  refine ⟨q', hq', fun ℓ hℓ h0 ↦ ?_⟩
+  obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+  have h1 := h0 1 (Finsupp.mem_support_iff.2 (by rw [hq'w 1 (by simp)]; norm_num))
+  simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
+  rw [h1, zero_smul]
+
 /-- **The mean-zero laws with second moment at most `σ2`** (the first example after
 [EVR26, Note 56, Corollary 8], there for `σ2 = 1`). On `ℝ`, for `σ2 > 0`, a function
 `f : ℝ → ℝ≥0∞` is a finitary bet of the constraints `x`, `-x` (mean zero) and `x ^ 2 - σ2` (second
@@ -251,88 +310,43 @@ theorem mem_finitaryBets_id_neg_id_union_sq_sub_iff (hσ2 : 0 < σ2) {f : ℝ �
       ∃ a b : ℝ, b ∈ Icc 0 1 ∧ σ2 * a ^ 2 ≤ 4 * b * (1 - b) ∧
         ∀ x, f x ≤ ENNReal.ofReal (1 + a * x + b * (x ^ 2 / σ2 - 1)) := by
   -- Step 1: the intersection of the nulls of `{x, -x}` and `{x ^ 2 - σ2}`, with the compensators
-  -- `ℝ ∙ id` and the normalized generator `s₀ = x ^ 2 / σ2 - 1` for both
+  -- `ℝ ∙ id` and the normalized generator `s₀ = x ^ 2 / σ2 - 1` for both, the Slater point `δ 0`
+  -- and the law `(δ 1 + δ (-1)) / 2`, on which `ℝ ∙ id` is injective
   obtain ⟨s₀, hs₀⟩ : ∃ s₀ : ℝ → ℝ, s₀ = fun x ↦ x ^ 2 / σ2 - 1 := ⟨_, rfl⟩
   set G : Bool → Set (ℝ → ℝ) := fun b ↦ bif b then {id, -id} else {fun x ↦ x ^ 2 - σ2}
   have hGU : ⋃ b, G b = ({id, -id} : Set (ℝ → ℝ)) ∪ {fun x ↦ x ^ 2 - σ2} := union_eq_iUnion.symm
-  have hid : id ∈ ⋃ b, G b := mem_iUnion.2 ⟨true, by simp [G]⟩
-  have hnid : -id ∈ ⋃ b, G b := mem_iUnion.2 ⟨true, by simp [G]⟩
-  have hsq : (fun x ↦ x ^ 2 - σ2) ∈ ⋃ b, G b := mem_iUnion.2 ⟨false, by simp [G]⟩
-  have hC (x : ℝ) : ∃ q ∈ finSuppConstraintLaws (⋃ b, G b), 0 < q x := by
-    rw [hGU]
-    exact exists_mem_finSuppConstraintLaws_id_neg_id_union_sq_sub hσ2 x
   have hG (b : Bool) (g : ℝ → ℝ) (hg : g ∈ G b) : ∃ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), ∃ c : ℝ≥0,
       ∃ s ∈ ({s₀} : Set (ℝ → ℝ)), g = ℓ + c • s := by
-    cases b
-    · -- `x ^ 2 - σ2 = σ2 • s₀`
-      refine ⟨0, zero_mem _, σ2.toNNReal, s₀, mem_singleton s₀, funext fun x ↦ ?_⟩
-      rw [mem_singleton_iff.1 hg, hs₀]
-      simp only [Pi.add_apply, Pi.smul_apply, NNReal.smul_def, Real.coe_toNNReal _ hσ2.le,
-        Pi.zero_apply, zero_add, smul_eq_mul]
-      field_simp
-    · rcases hg with rfl | rfl
-      · exact ⟨id, Submodule.mem_span_singleton_self _, 0, s₀, mem_singleton s₀, by simp⟩
-      · exact ⟨-id, neg_mem (Submodule.mem_span_singleton_self _), 0, s₀, mem_singleton s₀,
-          by simp⟩
+    obtain ⟨ℓ, hℓ, c, h⟩ := exists_eq_add_smul_sq_div_sub_one hσ2 (g := g)
+      (by rw [← hGU]; exact mem_iUnion.2 ⟨b, hg⟩)
+    exact ⟨ℓ, hℓ, c, s₀, mem_singleton s₀, by rw [hs₀]; exact h⟩
   have hS (x : ℝ) : Bornology.IsBounded ((fun s : ℝ → ℝ ↦ s x) '' ⋃ _ : Bool, {s₀}) := by
     simp
-  have hL (_ : Bool) (ℓ : ℝ → ℝ) (hℓ : ℓ ∈ ℝ ∙ (id : ℝ → ℝ)) (q : ℝ →₀ ℝ)
-      (hq : q ∈ finSuppConstraintLaws (⋃ b, G b)) : (q.sum fun x a ↦ a * ℓ x) = 0 := by
-    obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-    have h := sum_mul_eq_zero_of_mem_finSuppConstraintLaws hq hid hnid
-    simp only [Pi.smul_apply, smul_eq_mul, mul_left_comm _ c, ← Finsupp.mul_sum, h, mul_zero]
   have hsG (_ : Bool) (s : ℝ → ℝ) (hs : s ∈ ({s₀} : Set (ℝ → ℝ))) (q : ℝ →₀ ℝ)
       (hq : q ∈ finSuppConstraintLaws (⋃ b, G b)) : (q.sum fun x a ↦ a * s x) ≤ 0 := by
-    -- `s₀ = σ2⁻¹ • (x ^ 2 - σ2)`
-    have h : (fun x a ↦ a * s x) = fun x a ↦ σ2⁻¹ * (a * (x ^ 2 - σ2)) := by
-      ext
-      rw [mem_singleton_iff.1 hs, hs₀]
-      field_simp
-    rw [h, ← Finsupp.mul_sum]
-    exact mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.2 hσ2.le)
-      ((mem_finSuppConstraintLaws_iff.1 hq).2.2 _ hsq)
-  -- the Slater point `δ 0` and the law `(δ 1 + δ (-1)) / 2`, on which `ℝ ∙ id` is injective
-  have hLid {g : ℝ → ℝ} (hg : g ∈ ⋃ _ : Bool, ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) :
-      Set (ℝ → ℝ))) : ∃ c : ℝ, c • id = g :=
-    Submodule.mem_span_singleton.1 (by simpa using hg)
-  obtain ⟨p, hp, -, hpκ, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
-    (G := ⋃ _ : Bool, ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
-    (A := {(0 : ℝ)}) (w := 1) (by simp) (by simp) fun g hg ↦ by
-      obtain ⟨c, rfl⟩ := hLid hg
-      simp
+    rw [hGU] at hq
+    rw [mem_singleton_iff.1 hs, hs₀]
+    exact sum_mul_sq_div_sub_one_nonpos hσ2 hq
+  obtain ⟨p, hp, hpκ⟩ := exists_mem_finSuppConstraintLaws_span_id_sum_eq_neg_one (σ2 := σ2)
   have hps (_ : Bool) (s : ℝ → ℝ) (hs : s ∈ ({s₀} : Set (ℝ → ℝ))) :
       (p.sum fun x a ↦ a * s x) ≤ -1 := by
-    rw [hpκ, mem_singleton_iff.1 hs, hs₀]
-    simp
-  obtain ⟨q', hq', hq'w, -, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
-    (G := ⋃ _ : Bool, ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
-    (A := {1, -1}) (w := fun _ ↦ 1 / 2) (by norm_num) (by norm_num [Finset.sum_pair])
-    fun g hg ↦ by
-      obtain ⟨c, rfl⟩ := hLid hg
-      norm_num [Finset.sum_pair]
-  have hLq' (ℓ : ℝ → ℝ) (hℓ : ℓ ∈ ⨆ _ : Bool, ℝ ∙ (id : ℝ → ℝ))
-      (h0 : ∀ x ∈ q'.support, ℓ x = 0) : ℓ = 0 := by
-    rw [iSup_const] at hℓ
-    obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-    have h1 := h0 1 (Finsupp.mem_support_iff.2 (by rw [hq'w 1 (by simp)]; norm_num))
-    simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
-    rw [h1, zero_smul]
+    rw [mem_singleton_iff.1 hs, hs₀]
+    exact hpκ.le
+  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_span_id_eq_zero
   -- Step 2: the class of [EVR26, Note 56, Corollary 8], on the closure of `{s₀}`
   let : MeasurableSpace (closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) := borel _
   have : BorelSpace (closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) := ⟨rfl⟩
   rw [← hGU, mem_finitaryBets_iUnion_iff_exists_le_ofReal_generatorMixture (L := fun _ ↦ _)
-    (S := fun _ ↦ _) hC hG hS hL hsG hp hps hq' hLq']
+    (S := fun _ ↦ _)
+    (fun x ↦ by rw [hGU]; exact exists_mem_finSuppConstraintLaws_id_neg_id_union_sq_sub hσ2 x)
+    hG hS (fun _ ℓ hℓ q hq ↦ sum_mul_eq_zero_of_mem_span_id (by rwa [hGU] at hq) hℓ) hsG
+    (by rwa [iUnion_const]) hps (by rwa [iUnion_const])
+    fun ℓ hℓ ↦ hLq' ℓ (by rwa [iSup_const] at hℓ)]
   -- Step 3: its members are `1 + a x + b s₀ x`, with `b` the mass of the measure
-  have hmix (ℓ : ℝ → ℝ) (ν : FiniteMeasure (closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))))
-      (x : ℝ) :
-      generatorMixture ((↑) : closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ))) → ℝ → ℝ) ℓ ν x =
-        1 + ℓ x + ν.mass * s₀ x := by
-    have hT (t : closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) : (t : ℝ → ℝ) x = s₀ x := by
-      have h : (t : ℝ → ℝ) ∈ ({s₀} : Set (ℝ → ℝ)) := by
-        simpa only [iUnion_const, closure_singleton] using t.property
-      rw [mem_singleton_iff.1 h]
-    rw [generatorMixture_apply, integral_congr_ae (ae_of_all _ hT), integral_const]
-    simp only [smul_eq_mul, FiniteMeasure.measureReal_univ_eq_mass]
+  have hT (x : ℝ) (t : closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) : (t : ℝ → ℝ) x = s₀ x := by
+    have h : (t : ℝ → ℝ) ∈ ({s₀} : Set (ℝ → ℝ)) := by
+      simpa only [iUnion_const, closure_singleton] using t.property
+    rw [mem_singleton_iff.1 h]
   -- Step 4: the members are nonnegative when the discriminant of `(b / σ2) x ^ 2 + a x + (1 - b)`
   -- is nonpositive, that is `σ2 a ^ 2 ≤ 4 b (1 - b)`
   have hquad (a b x : ℝ) :
@@ -348,7 +362,7 @@ theorem mem_finitaryBets_id_neg_id_union_sq_sub_iff (hσ2 : 0 < σ2) {f : ℝ �
     have hx (x : ℝ) :
         generatorMixture ((↑) : closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ))) → ℝ → ℝ) θ.1 θ.2 x =
           1 + a * x + θ.2.mass * (x ^ 2 / σ2 - 1) := by
-      rw [hmix, ← ha, congrFun hs₀ x]
+      rw [generatorMixture_apply_of_forall_eq (hT x), ← ha, congrFun hs₀ x]
       simp only [Pi.smul_apply, id_eq, smul_eq_mul]
     have hab := (hdisc a θ.2.mass).1 (discrim_le_zero fun x ↦
       (mem_generatorParams_iff.1 hθ x).trans_eq (by rw [hx, hquad]))
@@ -370,7 +384,7 @@ theorem mem_finitaryBets_id_neg_id_union_sq_sub_iff (hσ2 : 0 < σ2) {f : ℝ �
   have hx (x : ℝ) :
       generatorMixture ((↑) : closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ))) → ℝ → ℝ) (a • id) ν x =
         1 + a * x + b * (x ^ 2 / σ2 - 1) := by
-    rw [hmix, hν, congrFun hs₀ x]
+    rw [generatorMixture_apply_of_forall_eq (hT x), hν, congrFun hs₀ x]
     simp only [Pi.smul_apply, id_eq, smul_eq_mul]
   refine ⟨(⟨a • id, hℓ⟩, ν), mem_generatorParams_iff.2 fun x ↦ ?_,
     fun x ↦ (hf x).trans_eq (by rw [hx])⟩
