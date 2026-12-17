@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.ConstraintNull.TwoSidedSubPsi.Basic
+import LMLExplore.Analysis.InnerProductSpace.Dual
 
 /-!
 # The complete class of the two-sided sub-ψ nulls
@@ -41,7 +42,7 @@ null carried by finite sets is at most `h_{a, ν}` at every point, for some of t
 
 These are conclusions of the normalized generators theorem [EVR26, Note 56, Theorem 4] of
 `LMLExplore.EValues.ConstraintNull.Finitary.Basic`, with `X = E`, the constraints
-`innerSubPsiConstraints ψ D` without the zero function, the compensators `L` the linear functions
+`subPsiConstraints ψ D` without the zero function, the compensators `L` the linear functions
 `x ↦ ⟪a, x⟫`, and the generators the kernel at the points of `T`:
 * every nonzero constraint is a nonnegative multiple of the kernel plus a member of `L`
   (`exp_inner_sub_sub_one_eq_ite_add_mul_subPsiKernel`), the constraint of the parameter `0` being
@@ -52,13 +53,13 @@ These are conclusions of the normalized generators theorem [EVR26, Note 56, Theo
 * the uniform law on `{0} ∪ {± b i}`, for an orthonormal basis `b`, gives the members of `L` mean
   zero, and they are determined by their values on its support;
 * every point is charged by a finitely supported law of the null
-  (`exists_mem_finSuppConstraintLaws_innerSubPsiConstraints_pos`).
+  (`exists_mem_finSuppConstraintLaws_subPsiConstraints_pos`).
 
-The parameters `(ℓ, ν)` of the theorem, with `ℓ ∈ L`, are those `(a, ν)` here through the linear
-isomorphism `a ↦ (x ↦ ⟪a, x⟫)` of `E` onto `L`. The remaining items of [EVR26, Note 56, Theorem 9]
-(the members of the class are e-variables; the e-variables of the null are the measurable functions
-below one of them; the minimal complete class; the sequential complete class) and Corollaries 9.4
-and 9.5 are not here.
+The parameters `(ℓ, ν)` of the theorem, with `ℓ ∈ L = LMLExplore.innerFunctions E`, are those
+`(a, ν)` here through the linear isomorphism `LMLExplore.innerEquiv` of `E` onto `L`. The remaining
+items of [EVR26, Note 56, Theorem 9] (the members of the class are e-variables; the e-variables of
+the null are the measurable functions below one of them; the minimal complete class; the sequential
+complete class) and Corollaries 9.4 and 9.5 are not here.
 
 ## References
 
@@ -74,21 +75,12 @@ open scoped ENNReal NNReal RealInnerProductSpace
 
 namespace ProbabilityTheory
 
+open LMLExplore
+
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {ψ : E → ℝ} {D : Set E}
   {r c₁ c₂ : ℝ}
 
 /-! ### The complete class -/
-
-/-- The linear functions `x ↦ ⟪a, x⟫` on `E`, the compensators of the class. -/
-private noncomputable def innerFunctions (E : Type*) [NormedAddCommGroup E]
-    [InnerProductSpace ℝ E] : Submodule ℝ (E → ℝ) :=
-  LinearMap.range (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E)
-
-private lemma mem_innerFunctions_iff {ℓ : E → ℝ} :
-    ℓ ∈ innerFunctions E ↔ ∃ a, (fun x ↦ ⟪a, x⟫) = ℓ := by
-  have h (a : E) : ⇑(innerₗ E a) = fun x ↦ ⟪a, x⟫ := funext (innerₗ_apply_apply a)
-  simp only [innerFunctions, LinearMap.mem_range, LinearMap.coe_comp, comp_apply,
-    LinearMap.ltoFun_apply, h]
 
 /-- The point mass at `0` is a uniform Slater point for the linear functions. -/
 private lemma single_zero_mem_finSuppConstraintLaws :
@@ -141,15 +133,6 @@ private lemma exists_mem_finSuppConstraintLaws_innerFunctions [FiniteDimensional
     simp [hb]
   subst ha
   exact funext fun x ↦ inner_zero_left x
-
-/-- The linear isomorphism `a ↦ (x ↦ ⟪a, x⟫)` of `E` onto the linear functions. -/
-private noncomputable def innerEquiv [FiniteDimensional ℝ E] : E ≃L[ℝ] innerFunctions E :=
-  (LinearEquiv.ofInjective (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E) fun _ _ h ↦
-    ext_inner_right ℝ fun v ↦ congrFun h v).toContinuousLinearEquiv
-
-private lemma coe_innerEquiv_apply [FiniteDimensional ℝ E] (a : E) :
-    ((innerEquiv a : innerFunctions E) : E → ℝ) = fun x ↦ ⟪a, x⟫ :=
-  rfl
 
 /-- The **parameters of the complete class** of the two-sided sub-ψ null [EVR26, Note 56, §7]: the
 pairs `(a, ν)` of a vector and a finite measure on the parameter space for which
@@ -266,7 +249,7 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
     (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) {f : E → ℝ≥0∞}
-    (hf : ∀ μ ∈ polarNull (innerSubPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ},
+    (hf : ∀ μ ∈ polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ},
       (∃ s : Finset E, μ (↑s)ᶜ = 0) → ∫⁻ x, f x ∂μ ≤ 1) :
     ∃ θ ∈ subPsiClassParams ψ D r, ∀ x, f x ≤ ENNReal.ofReal (generatorMixture
       ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x) := by
@@ -278,21 +261,21 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
     simp only [norm_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
       mul_zero] at h
     linarith [h.1, h.2]
-  have hfG : f ∈ finitaryBets (innerSubPsiConstraints ψ D \ {0}) := by
+  have hfG : f ∈ finitaryBets (subPsiConstraints ψ D \ {0}) := by
     refine mem_finitaryBets_iff.2 fun q hq ↦ ?_
     obtain ⟨hq0, hq1, hqG⟩ := mem_finSuppConstraintLaws_iff.1 hq
     refine mem_finitaryBets_iff.1 (mem_finitaryBets_of_forall_lintegral_le_one
-      (fun _ hg ↦ measurable_of_mem_innerSubPsiConstraints hg)
-      (by rwa [constraintNull_innerSubPsiConstraints])) q
+      (fun _ hg ↦ measurable_of_mem_subPsiConstraints hg)
+      (by rwa [constraintNull_subPsiConstraints])) q
       (mem_finSuppConstraintLaws_iff.2 ⟨hq0, hq1, fun g hg ↦ ?_⟩)
     by_cases hg0 : g = 0
     · simp [hg0, Finsupp.sum]
     · exact hqG g ⟨hg, hg0⟩
   -- Step 2: the nonzero constraints are `1 - exp (-ψ l)` times the kernel, plus a linear function
-  have hG : ∀ g ∈ innerSubPsiConstraints ψ D \ {0}, ∃ ℓ ∈ innerFunctions E, ∃ (c : ℝ≥0)
+  have hG : ∀ g ∈ subPsiConstraints ψ D \ {0}, ∃ ℓ ∈ innerFunctions E, ∃ (c : ℝ≥0)
       (t : subPsiParams ψ D r), g = ℓ + c • (subPsiParams ψ D r).domRestrict subPsiKernel t := by
     rintro g ⟨hg, hg0⟩
-    obtain ⟨l, hl, rfl⟩ := mem_innerSubPsiConstraints_iff.1 hg
+    obtain ⟨l, hl, rfl⟩ := mem_subPsiConstraints_iff.1 hg
     have hl0 : l ≠ 0 := by
       rintro rfl
       exact hg0 (funext fun x ↦ by simp [hψ0])
@@ -309,7 +292,7 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
       Real.coe_toNNReal _ (sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 hψl.le)))]
   -- Step 3: the normalized generators theorem
   obtain ⟨θ, hθ, hfθ⟩ := exists_le_ofReal_generatorMixture_of_mem_finitaryBets (fun y ↦ by
-      obtain ⟨q, hq, hqy⟩ := exists_mem_finSuppConstraintLaws_innerSubPsiConstraints_pos hr hc₁
+      obtain ⟨q, hq, hqy⟩ := exists_mem_finSuppConstraintLaws_subPsiConstraints_pos hr hc₁
         (fun l hl ↦ (hψ₁ l hl).1) hψ₂ hψ₃ y
       exact ⟨q, finSuppConstraintLaws_anti sdiff_subset hq, hqy⟩) hs hG
     single_zero_mem_finSuppConstraintLaws hps hq' hLq' hfG

@@ -62,8 +62,9 @@ whole line, the tail `exp x - 1 - x` grows when its argument is stretched by a f
 the exponential lies above its Taylor polynomial `1 + x + x ^ 2 / 2 + x ^ 3 / 6` of degree `3`,
 while on `[-1, 1]` it differs from its Taylor polynomial of degree `2` by at most `|x| ^ 3`; these
 compare the moment generating functions of two-point laws with sub-ψ bounds. So the quotient
-`(exp x - 1 - x) / x ^ 2`, extended by `1 / 2` at `0`, is continuous; it writes the normalized
-compensated exponentials of the two-sided sub-ψ nulls in a form continuous at the parameter `0`.
+`(exp x - 1 - x) / x ^ 2`, extended by `1 / 2` at `0` (`Real.expSubOneSubDivSq`), is continuous;
+it writes the normalized compensated exponentials of the sub-Gaussian and two-sided sub-ψ nulls in
+a form continuous at the parameter `0`.
 
 By the convexity of the exponential, a sum of exponentials is at least its number of terms times
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
@@ -78,6 +79,10 @@ contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
 
 In `ℝ≥0∞`, the exponential of a finite sum is the product of the exponentials of its terms. This is
 the form in which products of exponential bets and of likelihood ratios are written.
+
+## Main definitions
+
+* `Real.expSubOneSubDivSq`: the quotient `(exp x - 1 - x) / x ^ 2`, extended by `1 / 2` at `0`.
 
 ## Main statements
 
@@ -107,10 +112,8 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `|x| ≤ 1`.
 * `Real.exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x exp x`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
-* `Real.sq_mul_update_exp_sub_one_sub_div_sq`,
-  `Real.one_sub_mul_update_exp_sub_one_sub_div_sq_neg_pos`,
-  `Real.continuous_update_exp_sub_one_sub_div_sq`: the quotient
-  `F x = (exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`, has
+* `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
+  `Real.continuous_expSubOneSubDivSq`: the extended quotient `F = expSubOneSubDivSq` has
   `x ^ 2 F x = exp x - 1 - x` at every `x`, makes `1 - b F (-b)`, which is `(1 - exp (-b)) / b` for
   `b ≠ 0`, positive, and is continuous.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
@@ -389,24 +392,34 @@ theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=
   sub_ne_zero.2 fun h ↦ ha (neg_eq_zero.1 ((exp_eq_one_iff _).1 h.symm))
 
-/-- The quotient `(exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`, times `x ^ 2` is
-`exp x - 1 - x`, at every `x`. -/
-theorem sq_mul_update_exp_sub_one_sub_div_sq (x : ℝ) :
-    x ^ 2 * Function.update (fun x ↦ (exp x - 1 - x) / x ^ 2) 0 (1 / 2) x = exp x - 1 - x := by
+/-- The quotient `(exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`. It writes the
+normalized compensated exponentials of the sub-ψ nulls in a form continuous at the parameter `0`. -/
+noncomputable def expSubOneSubDivSq : ℝ → ℝ :=
+  Function.update (fun x ↦ (exp x - 1 - x) / x ^ 2) 0 (1 / 2)
+
+/-- The extended quotient is `1 / 2` at `0`. -/
+@[simp]
+theorem expSubOneSubDivSq_zero : expSubOneSubDivSq 0 = 1 / 2 :=
+  Function.update_self _ _ _
+
+/-- The extended quotient is `(exp x - 1 - x) / x ^ 2` away from `0`. -/
+theorem expSubOneSubDivSq_of_ne_zero {x : ℝ} (hx : x ≠ 0) :
+    expSubOneSubDivSq x = (exp x - 1 - x) / x ^ 2 :=
+  Function.update_of_ne hx _ _
+
+/-- `x ^ 2 * expSubOneSubDivSq x = exp x - 1 - x` at every `x`. -/
+theorem sq_mul_expSubOneSubDivSq (x : ℝ) : x ^ 2 * expSubOneSubDivSq x = exp x - 1 - x := by
   rcases eq_or_ne x 0 with rfl | hx
   · simp
-  · rw [Function.update_of_ne hx]
+  · rw [expSubOneSubDivSq_of_ne_zero hx]
     field_simp
 
-/-- With `F x = (exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`, the quantity
-`1 - b F (-b)`, which is `(1 - exp (-b)) / b` for `b ≠ 0`, is positive. -/
-theorem one_sub_mul_update_exp_sub_one_sub_div_sq_neg_pos (b : ℝ) :
-    0 < 1 - b * Function.update (fun x ↦ (exp x - 1 - x) / x ^ 2) 0 (1 / 2) (-b) := by
+/-- `1 - b * expSubOneSubDivSq (-b)`, which is `(1 - exp (-b)) / b` for `b ≠ 0`, is positive. -/
+theorem one_sub_mul_expSubOneSubDivSq_neg_pos (b : ℝ) : 0 < 1 - b * expSubOneSubDivSq (-b) := by
   rcases eq_or_ne b 0 with rfl | hb
   · simp
-  have h := sq_mul_update_exp_sub_one_sub_div_sq (-b)
-  have h' : 1 - b * Function.update (fun x ↦ (exp x - 1 - x) / x ^ 2) 0 (1 / 2) (-b) =
-      (1 - exp (-b)) / b := by
+  have h := sq_mul_expSubOneSubDivSq (-b)
+  have h' : 1 - b * expSubOneSubDivSq (-b) = (1 - exp (-b)) / b := by
     rw [eq_div_iff hb, neg_sq] at *
     linear_combination -h
   rw [h']
@@ -415,12 +428,12 @@ theorem one_sub_mul_update_exp_sub_one_sub_div_sq_neg_pos (b : ℝ) :
   · exact div_pos (by linarith [exp_lt_one_iff.2 (neg_neg_of_pos hb)]) hb
 
 /-- The quotient `(exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`, is continuous. -/
-theorem continuous_update_exp_sub_one_sub_div_sq :
-    Continuous (Function.update (fun x ↦ (exp x - 1 - x) / x ^ 2) 0 (1 / 2)) := by
+@[fun_prop]
+theorem continuous_expSubOneSubDivSq : Continuous expSubOneSubDivSq := by
   refine continuous_iff_continuousAt.2 fun x ↦ ?_
   rcases eq_or_ne x 0 with rfl | hx
   · -- `|(exp y - 1 - y) / y ^ 2 - 1 / 2| ≤ |y|` for `0 < |y| ≤ 1`
-    rw [continuousAt_update_same, Metric.tendsto_nhdsWithin_nhds]
+    rw [expSubOneSubDivSq, continuousAt_update_same, Metric.tendsto_nhdsWithin_nhds]
     refine fun ε hε ↦ ⟨min ε 1, lt_min hε one_pos, fun y hy0 hy ↦ ?_⟩
     rw [Set.mem_compl_singleton_iff] at hy0
     rw [Real.dist_0_eq_abs, lt_min_iff] at hy
@@ -432,7 +445,7 @@ theorem continuous_update_exp_sub_one_sub_div_sq :
     calc |exp y - 1 - y - y ^ 2 / 2| ≤ |y| ^ 3 := h
       _ = |y| * y ^ 2 := by rw [pow_succ', ← sq_abs y]
       _ < ε * y ^ 2 := mul_lt_mul_of_pos_right hy.1 hy2
-  · rw [continuousAt_update_of_ne hx]
+  · rw [expSubOneSubDivSq, continuousAt_update_of_ne hx]
     exact ((continuous_exp.sub continuous_const).sub continuous_id).continuousAt.div
       (continuous_pow 2).continuousAt (pow_ne_zero 2 hx)
 
