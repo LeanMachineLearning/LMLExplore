@@ -6,11 +6,17 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Normed.Group.Real
+import Mathlib.Data.Finset.Order
+import Mathlib.Order.Zorn
 import Mathlib.Topology.Algebra.Order.Group
 import Mathlib.Topology.UniformSpace.Compact
 
 /-!
-# Closedness of the set of functions dominated by a continuous family
+# Maximal elements of compact sets, and functions dominated by a continuous family
+
+In a preordered space whose intervals `Ici a` are closed, such as a product of copies of `ℝ`, every
+element of a compact set is below an element that is maximal in the set: by Zorn's lemma, as the
+sets of the elements above the members of a chain have the finite intersection property.
 
 Let `Φ : T → ι → ℝ` be a family of real functions on `ι`, continuous for the product topology. The
 set of the functions `v` with `v ≤ Φ t` for some `t` is closed as soon as, for a finite set `s` of
@@ -20,6 +26,8 @@ subset of a product with a compact factor.
 
 ## Main statements
 
+* `IsCompact.exists_le_maximal`: every element of a compact set is below a maximal element of the
+  set.
 * `LMLExplore.isClosed_setOf_exists_le`: the closedness criterion above.
 
 ## References
@@ -33,6 +41,20 @@ subset of a product with a compact factor.
 public section
 
 open Set
+
+/-- In a preordered space whose intervals `Ici a` are closed, every element `a` of a compact set
+`s` is below an element of `s` that is maximal in `s`. -/
+theorem IsCompact.exists_le_maximal {α : Type*} [TopologicalSpace α] [Preorder α]
+    [ClosedIciTopology α] {s : Set α} (hs : IsCompact s) {a : α} (ha : a ∈ s) :
+    ∃ m, a ≤ m ∧ Maximal (· ∈ s) m := by
+  refine zorn_le_nonempty₀ s (fun c hcs hc y hy ↦ ?_) a ha
+  have : Nonempty c := ⟨⟨y, hy⟩⟩
+  -- the sets `s ∩ Ici z`, `z ∈ c`, have the finite intersection property, as `c` is a chain
+  obtain ⟨ub, hub, hle⟩ := hs.inter_iInter_nonempty (fun z : c ↦ Ici (z : α))
+    (fun _ ↦ isClosed_Ici) fun u ↦ by
+      obtain ⟨z, hz⟩ := (directedOn_iff_directed.1 hc.directedOn).finset_le u
+      exact ⟨z, hcs z.property, mem_iInter₂.2 fun i hi ↦ hz i hi⟩
+  exact ⟨ub, hub, fun z hz ↦ mem_iInter.1 hle ⟨z, hz⟩⟩
 
 namespace LMLExplore
 
