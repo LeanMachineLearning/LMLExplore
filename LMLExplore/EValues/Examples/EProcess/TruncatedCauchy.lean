@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.CompositeVille
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Distributions.Cauchy
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.StrongLaw
 import TauCeti.Probability.Distributions.Cauchy.Basic
@@ -95,29 +96,37 @@ theorem mem_clampNull {ν : Measure ℝ} :
 private theorem measurable_clamp (a : ℝ) : Measurable fun x : ℝ ↦ max (-a) (min a x) := by
   fun_prop
 
+/-- The clampings of a random variable of a probability law `μ` have probability laws. -/
+theorem isProbabilityMeasure_of_mem_clampNull [IsProbabilityMeasure μ] {ν : Measure ℝ}
+    (hν : ν ∈ clampNull μ) : IsProbabilityMeasure ν := by
+  obtain ⟨a, rfl⟩ := hν
+  infer_instance
+
+/-- The clampings of a random variable of a finite law `μ` are integrable: the identity is
+integrable under every member of `clampNull μ`. -/
+theorem integrable_id_of_mem_clampNull [IsFiniteMeasure μ] {ν : Measure ℝ}
+    (hν : ν ∈ clampNull μ) : Integrable id ν := by
+  obtain ⟨a, rfl⟩ := hν
+  refine (integrable_map_measure aestronglyMeasurable_id (measurable_clamp a).aemeasurable).2 ?_
+  exact LMLExplore.integrable_of_abs_le (measurable_clamp a) (fun x ↦ abs_le.2
+    ⟨le_max_left _ _, max_le (by linarith [NNReal.coe_nonneg a]) (min_le_left _ _)⟩) μ
+
 /-- **The members of the null do not charge the divergence of the sample means.** Under the i.i.d.
 law of a clamping of a random variable of law `μ`, the sample means converge almost surely. -/
 theorem measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull {P : Measure (ℕ → ℝ)}
     (hP : P ∈ iidNull (clampNull μ)) :
     P {ω | ¬ ∃ l : ℝ, Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, ω i) / n) atTop (𝓝 l)} = 0 := by
-  obtain ⟨_, ⟨a, rfl⟩, rfl⟩ := mem_iidNull.1 hP
-  dsimp only
-  set ν := μ.map fun x ↦ max (-(a : ℝ)) (min (a : ℝ) x)
-  by_cases hν : IsProbabilityMeasure ν
+  obtain ⟨ν, hν, rfl⟩ := mem_iidNull.1 hP
+  by_cases hνP : IsProbabilityMeasure ν
   swap
-  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ ν) (i := 0) hν]
+  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ ν) (i := 0) hνP]
     simp
+  -- `μ` has the mass of its clamping, so the clamped observations are integrable
+  obtain ⟨a, rfl⟩ := id hν
   have := Measure.isProbabilityMeasure_of_map (measurable_clamp a).aemeasurable (μ := μ)
-  -- the clamped observations are bounded by `a`, hence integrable
-  have hint : Integrable id ν := by
-    refine (integrable_map_measure aestronglyMeasurable_id
-      (measurable_clamp a).aemeasurable).2 ?_
-    refine Integrable.of_bound (measurable_clamp a).aestronglyMeasurable a
-      (ae_of_all _ fun x ↦ ?_)
-    rw [Function.comp_apply, id_eq, Real.norm_eq_abs]
-    exact abs_le.2 ⟨le_max_left _ _, max_le (by linarith [NNReal.coe_nonneg a]) (min_le_left _ _)⟩
   refine measure_eq_zero_iff_ae_notMem.2 ?_
-  filter_upwards [TauCeti.Probability.strong_law_ae_infinitePi ν hint] with ω hω
+  filter_upwards [TauCeti.Probability.strong_law_ae_infinitePi _
+    (integrable_id_of_mem_clampNull hν)] with ω hω
   simp only [not_not]
   exact ⟨_, by simpa only [id, smul_eq_mul, div_eq_inv_mul] using hω⟩
 
@@ -159,14 +168,14 @@ theorem inverseCapital_not_tendsto_mean_clampNull_eq_one [IsProbabilityMeasure �
   -- under the i.i.d. law of `μ`, which the inverse capital outer measure dominates, the sample
   -- means diverge almost surely
   have h := ae_not_tendsto_average_of_not_integrable (X := fun i (ω : ℕ → ℝ) ↦ ω i)
-    (TauCeti.Probability.iIndepFun_eval_infinitePi _)
+    (measurable_pi_apply 0).aestronglyMeasurable (TauCeti.Probability.iIndepFun_eval_infinitePi _)
     (fun i ↦ μ.identDistrib_eval_infinitePi i 0) fun h0 ↦ hμ
       (((measurePreserving_eval_infinitePi _ 0).integrable_comp aestronglyMeasurable_id).1 h0)
   refine le_of_eq_of_le ?_ (measure_le_inverseCapital_of_le_iSup
     infinitePi_le_iSup_iidNull_clampNull _)
-  rw [measure_congr (eventuallyEqSet_univ.2 ?_), measure_univ]
+  refine ((measure_of_measure_compl_eq_zero (mem_ae_iff.1 ?_)).trans measure_univ).symm
   filter_upwards [h] with ω hω
-  simpa only [mem_ofPred_eq, div_eq_inv_mul] using hω
+  simpa only [mem_ofPred_eq, smul_eq_mul, div_eq_inv_mul] using hω
 
 /-- For a probability measure `μ` on `ℝ`, the set of the sequences whose sample means converge has
 inverse capital outer measure `1` for the null `iidNull (clampNull μ)` and the filtration
@@ -181,15 +190,8 @@ theorem inverseCapital_tendsto_mean_clampNull_eq_one [IsProbabilityMeasure μ] :
   refine le_antisymm (inverseCapital_le_one (measure_univ_le_one_of_mem_iidNull _) _) ?_
   refine le_trans ?_ (measure_le_inverseCapital hP _)
   -- the complement is not charged
-  calc (1 : ℝ≥0∞) = P univ := measure_univ.symm
-    _ ≤ P {ω : ℕ → ℝ | ¬ ∃ l : ℝ,
-          Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, ω i) / n) atTop (𝓝 l)} +
-        P {ω : ℕ → ℝ | ¬ ∃ l : ℝ,
-          Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, ω i) / n) atTop (𝓝 l)}ᶜ :=
-      measure_univ_le_add_compl _
-    _ = _ := by
-      rw [measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull hP, zero_add, compl_ofPred]
-      simp only [not_not]
+  rw [measure_of_measure_compl_eq_zero (by simpa only [compl_ofPred, not_not] using
+    measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull hP), measure_univ]
 
 /-- **The truncated Cauchy example** of [RLKR23, Example 2.5], the main claim of
 [RLKR23, Proposition 2.6]. For the i.i.d. laws of the clampings to `[-a, a]` of the standard Cauchy

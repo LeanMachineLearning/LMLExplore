@@ -14,8 +14,8 @@ Averages `(1/n) ∑ i < n, y i` ignore finitely many terms (`Filter.Tendsto.cesa
 eventual inequality `z i ≤ y i` between two real sequences passes to their averages up to a
 sequence tending to `0`. This gives lower and upper bounds on the averages of `y` from the limits
 of the averages of `z`. In the other direction, convergent averages force each term to be
-negligible against its index: `x n / n → 0`, the deterministic step of the converse of the strong
-law of large numbers.
+negligible against its index: `(1/n) • x n → 0`, the deterministic step of the converse of the
+strong law of large numbers.
 
 ## Main statements
 
@@ -27,8 +27,8 @@ law of large numbers.
   are eventually larger (respectively smaller) than `c`.
 * `LMLExplore.tendsto_average_atTop_of_eventually_le`: if `z i ≤ y i` eventually and the averages
   of `z` tend to `+∞`, so do the averages of `y`.
-* `LMLExplore.tendsto_div_natCast_of_tendsto_average`: if the averages of `x` converge, then
-  `x n / n → 0`.
+* `LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average`: if the averages of a sequence `x` in a
+  real normed space converge, then `(1/n) • x n → 0`.
 -/
 
 public section
@@ -79,24 +79,25 @@ theorem tendsto_average_atTop_of_eventually_le {y z : ℕ → ℝ} (h : ∀ᶠ i
   obtain ⟨r, hr, hle⟩ := exists_tendsto_zero_add_average_le h
   exact tendsto_atTop_mono hle (hz.atTop_add hr)
 
-/-- If the averages of a real sequence `x` converge, then `x n / n → 0`: the `n`-th term is
-negligible against `n`. -/
-theorem tendsto_div_natCast_of_tendsto_average {x : ℕ → ℝ} {c : ℝ}
-    (h : Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ i ∈ Finset.range n, x i) atTop (𝓝 c)) :
-    Tendsto (fun n : ℕ ↦ x n / n) atTop (𝓝 0) := by
-  -- `x n / n` is the average of the first `n + 1` terms times `(n + 1) / n`, minus the average of
-  -- the first `n` terms
-  have h₁ := (h.comp (tendsto_add_atTop_nat 1)).mul
-    (tendsto_const_nhds.add tendsto_one_div_atTop_nhds_zero_nat : Tendsto
-      (fun n : ℕ ↦ 1 + 1 / (n : ℝ)) atTop (𝓝 (1 + 0)))
+/-- If the averages of a sequence `x` in a real normed space converge, then `(1/n) • x n → 0`:
+the `n`-th term is negligible against `n`. -/
+theorem tendsto_inv_natCast_smul_of_tendsto_average {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] {x : ℕ → E} {c : E}
+    (h : Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • ∑ i ∈ Finset.range n, x i) atTop (𝓝 c)) :
+    Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • x n) atTop (𝓝 0) := by
+  -- `(1/n) • x n` is the average of the first `n + 1` terms times `(n + 1) / n`, minus the average
+  -- of the first `n` terms
+  have h₁ := (tendsto_const_nhds.add tendsto_one_div_atTop_nhds_zero_nat : Tendsto
+      (fun n : ℕ ↦ 1 + 1 / (n : ℝ)) atTop (𝓝 (1 + 0))).smul (h.comp (tendsto_add_atTop_nat 1))
   have h₂ := h₁.sub h
-  rw [add_zero, mul_one, sub_self] at h₂
+  rw [add_zero, one_smul, sub_self] at h₂
   refine h₂.congr' ?_
   filter_upwards [eventually_ne_atTop 0] with n hn
   have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.2 hn
-  simp only [Function.comp_apply, Finset.sum_range_succ]
-  push_cast
-  field_simp
-  ring
+  have hcoef : (1 + 1 / (n : ℝ)) * ((n + 1 : ℕ) : ℝ)⁻¹ = (n : ℝ)⁻¹ := by
+    push_cast
+    field_simp
+  simp only [Function.comp_apply, smul_smul, hcoef, Finset.sum_range_succ, smul_add,
+    add_sub_cancel_left]
 
 end LMLExplore

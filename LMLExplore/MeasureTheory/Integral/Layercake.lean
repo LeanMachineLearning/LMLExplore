@@ -8,6 +8,8 @@ module
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.MeasureTheory.Integral.Layercake
 import LMLExplore.Basic.ENNReal.Floor
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import Mathlib.MeasureTheory.Function.Floor
 
 /-!
 # Layer cake bounds: power tails and finitely many levels
@@ -25,7 +27,9 @@ A discrete form of the layer cake formula bounds the integral of a function `g �
 many events: for `k : ℕ`, the levels `{j < k g}`, `j < k`, have total measure between `k ∫⁻ g ∂μ`
 and `k ∫⁻ g ∂μ + μ univ`, since at least `k g x` and at most `k g x + 1` of the numbers `j < k` lie
 below `k g x`. This replaces a test by finitely many events, up to an error `1 / k`, for set
-functions on which only the values on finitely many sets are controlled.
+functions on which only the values on finitely many sets are controlled. Comparing `‖f‖` with its
+ceiling, the tail-sum formula for `ℕ∞`-valued functions bounds `∫⁻ ‖f‖ₑ ∂μ` by the measures of the
+sets `{n < ‖f‖}`.
 
 ## Main statements
 
@@ -39,6 +43,7 @@ functions on which only the values on finitely many sets are controlled.
 * `MeasureTheory.mul_lintegral_le_sum_measure_lt`,
   `MeasureTheory.sum_measure_lt_le_mul_lintegral_add`: for an almost everywhere measurable `g ≤ 1`,
   `k ∫⁻ g ∂μ ≤ ∑ j < k, μ {j < k g} ≤ k ∫⁻ g ∂μ + μ univ`.
+* `MeasureTheory.lintegral_enorm_le_tsum_measure_lt`: `∫⁻ ‖f‖ₑ ∂μ ≤ ∑' n, μ {n < ‖f‖}`.
 
 ## References
 
@@ -151,6 +156,22 @@ theorem sum_measure_lt_le_mul_lintegral_add (hg : AEMeasurable g μ) (k : ℕ) :
   rw [sum_measure_lt_eq_lintegral hg, ← lintegral_const_mul'' _ hg, ← lintegral_one,
     ← lintegral_add_right _ measurable_const]
   exact lintegral_mono fun x ↦ ENNReal.card_filter_natCast_lt_le_add_one k _
+
+/-- The lower integral of `‖f‖` is at most the sum over `n : ℕ` of the measures of the sets
+`{n < ‖f‖}`. With `ProbabilityTheory.tsum_prob_mem_Ioi_lt_top`, a real random variable is
+integrable exactly when these probabilities are summable. -/
+theorem lintegral_enorm_le_tsum_measure_lt {E : Type*} [NormedAddCommGroup E] {f : α → E}
+    (hf : AEStronglyMeasurable f μ) :
+    ∫⁻ x, ‖f x‖ₑ ∂μ ≤ ∑' n : ℕ, μ {x | (n : ℝ) < ‖f x‖} := by
+  -- compare `‖f‖` with `⌈‖f‖⌉₊` and apply the tail-sum formula to the latter
+  have hceil : AEMeasurable (fun x ↦ ((⌈‖f x‖⌉₊ : ℕ) : ℕ∞)) μ :=
+    (Measurable.of_discrete (f := (Nat.cast : ℕ → ℕ∞))).comp_aemeasurable
+      (Nat.measurable_ceil.comp_aemeasurable hf.norm.aemeasurable)
+  calc ∫⁻ x, ‖f x‖ₑ ∂μ ≤ ∫⁻ x, (((⌈‖f x‖⌉₊ : ℕ) : ℕ∞) : ℝ≥0∞) ∂μ := lintegral_mono fun x ↦ by
+        rw [← ofReal_norm, ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
+        exact ENNReal.ofReal_le_ofReal (Nat.le_ceil _)
+    _ = ∑' n : ℕ, μ {x | (n : ℕ∞) < (⌈‖f x‖⌉₊ : ℕ)} := lintegral_toENNReal_eq_tsum_measure_lt hceil
+    _ = ∑' n : ℕ, μ {x | (n : ℝ) < ‖f x‖} := by simp_rw [Nat.cast_lt, Nat.lt_ceil]
 
 end Discrete
 
