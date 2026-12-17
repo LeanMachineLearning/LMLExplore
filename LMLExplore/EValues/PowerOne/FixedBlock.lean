@@ -26,7 +26,8 @@ every set (`EValues/Null/BlockHull.lean`).
 The **fixed-block minimax identity** [Ram26, Proposition 3.8]: for a nonempty null and nonempty
 alternatives, the best uniform gap of a test of `n` observations is the total-variation distance
 `tvDistSets (blockHull S₁ n) (blockHull 𝒜 n)` between the two block hulls, and this distance is
-attained by a pair of members of the hulls.
+attained by a pair of members of the hulls. The identity and the first consequence below hold for a
+null and alternatives of measures of mass at most one.
 
 Two consequences follow:
 
@@ -89,12 +90,12 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒜 𝒬 : Set (Measure 𝓧)} {n : ℕ}
 
 /-- **The fixed-block minimax identity** [Ram26, Proposition 3.8]. For a nonempty null `S₁` and
-nonempty alternatives `𝒜`, both of probability measures, the best uniform gap
+nonempty alternatives `𝒜`, both of measures of mass at most one, the best uniform gap
 `⨅ Q ∈ 𝒜, ∫⁻ φ ∂Q ^ n - ⨆ P ∈ S₁, ∫⁻ φ ∂P ^ n` of a measurable test `φ ≤ 1` of `n` observations is
 the total-variation distance between the block hulls of `S₁` and of `𝒜`, and some member of each
 block hull attains this distance. -/
-theorem iSup_testGap_eq_tvDistSets_blockHull (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (h𝒜 : ∀ Q ∈ 𝒜, IsProbabilityMeasure Q) (hS₁_ne : S₁.Nonempty) (h𝒜_ne : 𝒜.Nonempty)
+theorem iSup_testGap_eq_tvDistSets_blockHull (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+    (h𝒜 : ∀ Q ∈ 𝒜, Q univ ≤ 1) (hS₁_ne : S₁.Nonempty) (h𝒜_ne : 𝒜.Nonempty)
     (n : ℕ) :
     ⨆ (φ : (Fin n → 𝓧) → ℝ≥0∞) (_ : Measurable φ) (_ : φ ≤ 1),
         ((⨅ Q ∈ 𝒜, ∫⁻ x, φ x ∂Measure.pi fun _ : Fin n ↦ Q) -
@@ -104,26 +105,24 @@ theorem iSup_testGap_eq_tvDistSets_blockHull (hS₁ : ∀ P ∈ S₁, IsProbabil
       tvDistSets {μ} {ν} = tvDistSets (blockHull S₁ n) (blockHull 𝒜 n) := by
   -- the minimax identity for the sample nulls, whose closed convex hulls are the block hulls
   have h := iSup_testGap_eq_tvDistSets_closure_convexHull
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) n)
-    (measure_univ_le_one_of_mem_sampleNull (fun Q hQ ↦ (h𝒜 Q hQ).measure_univ.le) n)
+    (measure_univ_le_one_of_mem_sampleNull hS₁ n) (measure_univ_le_one_of_mem_sampleNull h𝒜 n)
     (by rw [sampleNull_def]; exact hS₁_ne.image _) (by rw [sampleNull_def]; exact h𝒜_ne.image _)
   simpa only [sampleNull_def, image_image, iInf_image, iSup_image, ← blockHull_def] using h
 
 /-- **Uniform separation by one test** [Ram26, Proposition 3.10, (i) ⇔ (ii)]. For a null `S₁` and
-alternatives `𝒬` of probability measures, a measurable test `φ` of `n` observations with values in
-`[0, 1]`, a level `q` and a margin `δ > 0` have `∫ φ ∂P ^ n ≤ q` for every `P ∈ S₁` and
+alternatives `𝒬` of measures of mass at most one, a measurable test `φ` of `n` observations with
+values in `[0, 1]`, a level `q` and a margin `δ > 0` have `∫ φ ∂P ^ n ≤ q` for every `P ∈ S₁` and
 `q + δ ≤ ∫ φ ∂Q ^ n` for every `Q ∈ 𝒬` exactly when the block hulls of `S₁` and of `𝒬` are at a
 positive total-variation distance. -/
 theorem exists_add_le_integral_iff_tvDistSets_blockHull_pos
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : ∀ Q ∈ 𝒬, IsProbabilityMeasure Q) (n : ℕ) :
+    (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (h𝒬 : ∀ Q ∈ 𝒬, Q univ ≤ 1) (n : ℕ) :
     (∃ (φ : (Fin n → 𝓧) → ℝ) (q δ : ℝ), Measurable φ ∧ (∀ x, φ x ∈ Icc (0 : ℝ) 1) ∧ 0 < δ ∧
         (∀ P ∈ S₁, ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ q) ∧
         ∀ Q ∈ 𝒬, q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q)) ↔
       0 < tvDistSets (blockHull S₁ n) (blockHull 𝒬 n) := by
   -- uniform separation for the sample nulls, whose closed convex hulls are the block hulls
   have h := exists_add_le_integral_iff_tvDistSets_closure_convexHull_pos
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS₁ P hP).measure_univ.le) n)
-    (measure_univ_le_one_of_mem_sampleNull (fun Q hQ ↦ (h𝒬 Q hQ).measure_univ.le) n)
+    (measure_univ_le_one_of_mem_sampleNull hS₁ n) (measure_univ_le_one_of_mem_sampleNull h𝒬 n)
   simpa only [sampleNull_def, image_image, forall_mem_image, ← blockHull_def] using h
 
 /-- **The geometric characterization of power-one testing** [Ram26, Corollary 3.9]. For a null
@@ -170,10 +169,11 @@ theorem exists_isLevelStoppingTime_ae_lt_top_iff_exists_tvDistSets_blockHull_pos
         Measure.pi (fun _ : Fin (n (e k).1) ↦ P) (B (e k).1)) P hP) hμ)
   · rintro ⟨𝒜, n, hcover, hpos⟩
     -- each class has a uniformly separating test, which gives condition 6 of [Ram26, Theorem 3.1]
-    have h𝒜 (m : ℕ) : ∀ Q ∈ 𝒜 m, IsProbabilityMeasure Q := fun Q hQ ↦
-      (hcover.symm.subset (mem_iUnion_of_mem m hQ)).2
+    have h𝒜 (m : ℕ) : ∀ Q ∈ 𝒜 m, Q univ ≤ 1 := fun Q hQ ↦
+      (hcover.symm.subset (mem_iUnion_of_mem m hQ)).2.measure_univ.le
     choose φ q δ hφm hφ hδ hφP hφQ using fun m ↦
-      (exists_add_le_integral_iff_tvDistSets_blockHull_pos hS₁ (h𝒜 m) (n m)).2 (hpos m)
+      (exists_add_le_integral_iff_tvDistSets_blockHull_pos
+        (fun P hP ↦ (hS₁ P hP).measure_univ.le) (h𝒜 m) (n m)).2 (hpos m)
     have h62 := h.out 6 2
     refine h62.1 ⟨n, φ, q, hφm, hφ, hφP, fun Q _ hQ ↦ ?_⟩
     obtain ⟨m, hm⟩ := mem_iUnion.1 (hcover.subset ⟨hQ, ‹_›⟩)
