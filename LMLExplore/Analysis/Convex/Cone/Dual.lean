@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Convex.Cone.Dual
 public import Mathlib.Data.Finsupp.Defs
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
+import LMLExplore.Geometry.Convex.Cone.Pointed
 import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import LMLExplore.Topology.Order.Compact
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
@@ -19,7 +20,10 @@ On `ι → ℝ` with the product topology, the continuous linear functionals are
 `u ↦ ∑ i, w i * u i` of coordinates, for a finitely supported `w : ι →₀ ℝ`. So Mathlib's
 separation of a point from a closed convex cone, `ProperCone.hyperplane_separation_point`, gives
 finitely supported weights. This is the bipolar theorem for the pairing of the functions on `ι` with
-the finitely supported signed measures on `ι`, `⟪u, w⟫ = ∑ i, w i * u i`.
+the finitely supported signed measures on `ι`, `⟪u, w⟫ = ∑ i, w i * u i`. A closed convex cone that
+contains a set `G` and the nonpositive functions then contains every function with a nonpositive
+mean under every finitely supported probability law under which the members of `G` have nonpositive
+means.
 
 Let `K` be a pointed convex cone (containing `0`) of real functions on a set `X`, where `X → ℝ`
 carries the topology of pointwise convergence, and let `G ⊆ K`. If the *box*
@@ -35,6 +39,9 @@ have their parameters in a compact set.
 * `ProperCone.hyperplane_separation_point_finsupp`: a point outside a closed convex cone of
   `ι → ℝ` is separated from it by a finitely supported `w`, nonnegative against the cone and
   negative against the point.
+* `ProperCone.mem_of_forall_sum_mul_nonpos`: a closed convex cone of `ι → ℝ` that contains `G` and
+  the nonpositive functions contains every function with nonpositive means under the finitely
+  supported laws of `G` [EVR26, Note 56, proof of Proposition 1 (a)].
 * `PointedCone.isCompact_setOf_neg_one_le`: the box of a cone parametrized by a continuous map
   is compact when its members have their parameters in a compact set.
 * `PointedCone.exists_le_of_forall_sum_mul_nonpos`: **domination of real functions from a compact
@@ -42,14 +49,20 @@ have their parameters in a compact set.
 
 ## Implementation notes
 
-On a finite set `A ⊇ A₀`, the restrictions to `A` of the members of `K`, minus the nonnegative
-vectors, form a pointed convex cone, closed because lower bounds on `A₀` confine the members to
-multiples of the compact box (`LMLExplore.isClosed_setOf_exists_le`). If the restriction of `φ` is
-not in it, `ProperCone.hyperplane_separation_point_finsupp` gives separating weights at the points
-of `A`, whose opposites are nonnegative, and after normalization
-(`Finset.sum_mul_nonpos_of_forall_sum_eq_one`) a law under which the members of `G` have nonpositive
-means and `φ` a positive mean. The finite intersection property in a multiple of the compact box,
-large enough for the values of `φ` on `A₀`, then gives one `κ` for all points.
+The separating weights of a function outside a closed convex cone `C` that contains the nonpositive
+functions are nonpositive, since `C` contains the functions `-𝟙{i}`. Their opposites, normalized
+(`Finset.sum_mul_nonpos_of_forall_sum_eq_one`), give a law under which the members of `C` have
+nonpositive means and the function a positive mean. This proves
+`ProperCone.mem_of_forall_sum_mul_nonpos`.
+
+The functions below a member of `K` form the convex cone `K ⊔ -PointedCone.positive ℝ (X → ℝ)`. It
+is closed, because lower bounds on `A₀` confine the dominating members of `K` to multiples of the
+compact box (`LMLExplore.isClosed_setOf_exists_le`), and it contains `G` and the nonpositive
+functions, so `ProperCone.mem_of_forall_sum_mul_nonpos` gives
+`PointedCone.exists_le_of_forall_sum_mul_nonpos`. The proof of [EVR26, Note 56, Theorem 2]
+separates instead in `ℝ^A` for each finite set `A ⊇ A₀`, and then finds one `κ` for all points by
+the finite intersection property in the compact box. Separation by finitely supported weights in
+`X → ℝ` makes this second step unnecessary.
 
 ## References
 
@@ -61,6 +74,7 @@ large enough for the values of `φ` on `A₀`, then gives one `κ` for all point
 public section
 
 open Set
+open scoped Pointwise
 
 namespace ProperCone
 
@@ -83,6 +97,31 @@ theorem hyperplane_separation_point_finsupp (C : ProperCone ℝ (ι → ℝ)) {u
   · rw [hw]
     exact hφC v hv
   · rwa [hw]
+
+/-- **Membership in a closed convex cone from finitely supported laws**
+[EVR26, Note 56, proof of Proposition 1 (a)]. Let `C` be a closed convex cone of `ι → ℝ`, for the
+product topology, that contains a set `G` and the nonpositive functions. Then `C` contains every
+function `u` with a nonpositive mean under every finitely supported probability law under which the
+members of `G` have nonpositive means. -/
+theorem mem_of_forall_sum_mul_nonpos (C : ProperCone ℝ (ι → ℝ)) {G : Set (ι → ℝ)}
+    (hGC : G ⊆ C) (hC : ∀ v : ι → ℝ, v ≤ 0 → v ∈ C) {u : ι → ℝ}
+    (hu : ∀ (A : Finset ι) (w : ι → ℝ), (∀ i ∈ A, 0 ≤ w i) → ∑ i ∈ A, w i = 1 →
+      (∀ g ∈ G, ∑ i ∈ A, w i * g i ≤ 0) → ∑ i ∈ A, w i * u i ≤ 0) :
+    u ∈ C := by
+  classical
+  by_contra huC
+  obtain ⟨p, hpC, hpu⟩ := C.hyperplane_separation_point_finsupp huC
+  -- the separating weights are nonpositive, since the nonpositive functions `-𝟙{i}` are in `C`
+  have hp0 (i : ι) : p i ≤ 0 := by
+    have h := hpC _ (hC (-Pi.single i 1) (neg_nonpos.2 (Pi.single_nonneg.2 zero_le_one)))
+    rcases eq_or_ne (p i) 0 with hi | hi
+    · exact hi.le
+    · simpa [Finsupp.sum, Pi.single_apply, hi] using h
+  -- their opposites are nonnegative weights under which `u` has a positive mean
+  have h := Finset.sum_mul_nonpos_of_forall_sum_eq_one (hu p.support) (w := fun i ↦ -p i)
+    (fun i _ ↦ neg_nonneg.2 (hp0 i)) fun g hg ↦ by simpa [Finsupp.sum] using hpC g (hGC hg)
+  simp only [neg_mul, Finset.sum_neg_distrib, Left.neg_nonpos_iff] at h
+  exact h.not_gt hpu
 
 end ProperCone
 
@@ -133,83 +172,23 @@ private lemma isCompact_setOf_neg_le
   rw [heq]
   exact hbox.image (continuous_const_smul R)
 
-/-- On a finite set `A`, the restrictions of the members of `K` minus the nonnegative vectors
-form a closed pointed convex cone, when the box of `K` on `A₀ ⊆ A` is compact. -/
-private noncomputable def boxCone (K : PointedCone ℝ (X → ℝ)) (A : Finset X) :
-    PointedCone ℝ (A → ℝ) where
-  carrier := {v | ∃ κ ∈ K, ∀ i, v i ≤ κ i}
-  add_mem' := by
-    rintro v₁ v₂ ⟨κ₁, hκ₁, h₁⟩ ⟨κ₂, hκ₂, h₂⟩
-    exact ⟨κ₁ + κ₂, K.add_mem hκ₁ hκ₂, fun i ↦ add_le_add (h₁ i) (h₂ i)⟩
-  zero_mem' := ⟨0, K.zero_mem, fun _ ↦ le_rfl⟩
-  smul_mem' := by
-    rintro c v ⟨κ, hκ, h⟩
-    refine ⟨c • κ, K.smul_mem' c hκ, fun i ↦ ?_⟩
-    simp only [← Nonneg.coe_smul, Pi.smul_apply, smul_eq_mul]
-    exact mul_le_mul_of_nonneg_left (h i) c.property
-
-private lemma mem_boxCone_iff {A : Finset X} {v : A → ℝ} :
-    v ∈ boxCone K A ↔ ∃ κ ∈ K, ∀ i, v i ≤ κ i :=
-  Iff.rfl
-
-private lemma isClosed_boxCone
-    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) {A : Finset X}
-    (hA : A₀ ⊆ A) : IsClosed (boxCone K A : Set (A → ℝ)) := by
-  have heq : (boxCone K A : Set (A → ℝ)) =
-      {v : A → ℝ | ∃ κ : (K : Set (X → ℝ)), v ≤ fun i : A ↦ (κ : X → ℝ) i} := by
+/-- When the box of `K` is compact, the functions below a member of `K` form a closed set. -/
+private lemma isClosed_sup_neg_positive
+    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) :
+    IsClosed ((K ⊔ -positive ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) := by
+  have heq : ((K ⊔ -positive ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) =
+      {v : X → ℝ | ∃ κ : (K : Set (X → ℝ)), v ≤ κ} := by
     ext v
+    rw [SetLike.mem_coe, mem_sup_neg_positive_iff]
     exact ⟨fun ⟨κ, hκ, h⟩ ↦ ⟨⟨κ, hκ⟩, h⟩, fun ⟨κ, h⟩ ↦ ⟨κ, κ.property, h⟩⟩
   rw [heq]
-  refine LMLExplore.isClosed_setOf_exists_le
-    (continuous_pi fun i : A ↦ (continuous_apply (i : X)).comp continuous_subtypeVal) fun R ↦ ?_
+  -- lower bounds on `A₀` put the dominating members of `K` in a multiple of the compact box
+  refine LMLExplore.isClosed_setOf_exists_le continuous_subtypeVal (s := A₀) fun R ↦ ?_
   refine ⟨Subtype.val ⁻¹' {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -max R 1 ≤ κ x},
     Topology.IsInducing.subtypeVal.isCompact_preimage'
       (isCompact_setOf_neg_le hbox (le_max_right R 1)) (fun κ hκ ↦ ⟨⟨κ, hκ.1⟩, rfl⟩),
     fun κ v hv hκ ↦ ⟨κ.property, fun x hx ↦ ?_⟩⟩
-  have h1 := neg_le_of_abs_le (hv ⟨x, hA hx⟩)
-  have h2 := hκ ⟨x, hA hx⟩
-  have h3 := le_max_left R 1
-  simp only at h2
-  linarith
-
-/-- **Separation on a finite set.** On a finite set `A ⊇ A₀`, a function with a nonpositive mean
-under every finitely supported probability law under which the members of `G` have nonpositive means
-is at most some `κ ∈ K`. -/
-private lemma exists_le_on_finset (hGK : G ⊆ K)
-    (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) {φ : X → ℝ}
-    (hφ : ∀ (A : Finset X) (w : X → ℝ), (∀ x ∈ A, 0 ≤ w x) → ∑ x ∈ A, w x = 1 →
-      (∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) → ∑ x ∈ A, w x * φ x ≤ 0)
-    {A : Finset X} (hA : A₀ ⊆ A) :
-    ∃ κ ∈ K, ∀ x ∈ A, φ x ≤ κ x := by
-  classical
-  set C : ProperCone ℝ (A → ℝ) := ⟨boxCone K A, isClosed_boxCone hbox hA⟩
-  have hC {v : A → ℝ} : v ∈ C ↔ ∃ κ ∈ K, ∀ i, v i ≤ κ i := mem_boxCone_iff
-  by_cases hv : (fun i : A ↦ φ i) ∈ C
-  · obtain ⟨κ, hκ, h⟩ := hC.1 hv
-    exact ⟨κ, hκ, fun x hx ↦ h ⟨x, hx⟩⟩
-  exfalso
-  obtain ⟨p, hpC, hpφ⟩ := C.hyperplane_separation_point_finsupp hv
-  have hp (v : A → ℝ) : (p.sum fun i a ↦ a * v i) = ∑ i, p i * v i :=
-    p.sum_fintype _ fun _ ↦ zero_mul _
-  -- the opposites `w` of the separating weights `p`, extended by `0` outside `A`
-  set w : X → ℝ := fun x ↦ if hx : x ∈ A then -p ⟨x, hx⟩ else 0 with hw
-  have hpsum (κ : X → ℝ) : (p.sum fun i a ↦ a * κ i) = -∑ x ∈ A, w x * κ x := by
-    rw [hp, ← Finset.sum_coe_sort A, ← Finset.sum_neg_distrib]
-    exact Finset.sum_congr rfl fun i _ ↦ by simp [hw]
-  have hw0 : ∀ x ∈ A, 0 ≤ w x := fun x hx ↦ by
-    have h := hpC (-Pi.single ⟨x, hx⟩ 1) (hC.2 ⟨0, K.zero_mem, fun j ↦ by
-      simp only [Pi.neg_apply, Pi.zero_apply, neg_nonpos, Pi.single_apply]
-      split_ifs <;> norm_num⟩)
-    rw [hp] at h
-    simpa [hw, hx, Pi.single_apply] using h
-  -- every member of `K`, hence of `G`, has a nonpositive mean under the weights
-  have hwK : ∀ κ ∈ K, ∑ x ∈ A, w x * κ x ≤ 0 := fun κ hκ ↦ by
-    have h := hpC (fun i : A ↦ κ i) (hC.2 ⟨κ, hκ, fun _ ↦ le_rfl⟩)
-    linarith [hpsum κ]
-  -- and `φ` has a positive mean, which the hypothesis on `φ` rules out
-  have hpos : 0 < ∑ x ∈ A, w x * φ x := by linarith [hpsum φ]
-  exact hpos.not_ge
-    (Finset.sum_mul_nonpos_of_forall_sum_eq_one (hφ A) hw0 fun g hg ↦ hwK g (hGK hg))
+  linarith [neg_le_of_abs_le (hv x hx), hκ x, le_max_left R 1]
 
 /-- **Domination of real functions from a compact box** [EVR26, Note 56, proof of Theorem 2]. Let
 `K ⊇ G` be a pointed convex cone (containing `0`) whose box `{κ ∈ K | ∀ x ∈ A₀, -1 ≤ κ x}` is
@@ -221,22 +200,11 @@ theorem exists_le_of_forall_sum_mul_nonpos (hGK : G ⊆ K)
     (hφ : ∀ (A : Finset X) (w : X → ℝ), (∀ x ∈ A, 0 ≤ w x) → ∑ x ∈ A, w x = 1 →
       (∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) → ∑ x ∈ A, w x * φ x ≤ 0) :
     ∃ κ ∈ K, ∀ x, φ x ≤ κ x := by
-  classical
-  -- the box at a level `c` below the values of `φ` on `A₀` is compact
-  set c := 1 + ∑ x ∈ A₀, |φ x|
-  have hboxc := isCompact_setOf_neg_le hbox
-    (le_add_of_nonneg_right (Finset.sum_nonneg fun x _ ↦ abs_nonneg (φ x)) : 1 ≤ c)
-  set t : X → Set (X → ℝ) := fun x ↦ {κ | φ x ≤ κ x}
-  have ht : ∀ x, IsClosed (t x) := fun x ↦ isClosed_le continuous_const (continuous_apply x)
-  have hfip : ∀ u : Finset X,
-      ({κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -c ≤ κ x} ∩ ⋂ x ∈ u, t x).Nonempty := by
-    intro u
-    obtain ⟨κ, hκ, h⟩ := exists_le_on_finset hGK hbox hφ (Finset.subset_union_left (s₂ := u))
-    refine ⟨κ, ⟨hκ, fun x hx ↦ ?_⟩, mem_iInter₂.2 fun x hx ↦ h x (Finset.mem_union_right _ hx)⟩
-    have h1 : |φ x| ≤ ∑ y ∈ A₀, |φ y| :=
-      Finset.single_le_sum (f := fun y ↦ |φ y|) (fun _ _ ↦ abs_nonneg _) hx
-    linarith [h x (Finset.mem_union_left _ hx), neg_abs_le (φ x)]
-  obtain ⟨κ, ⟨hκ, -⟩, hκt⟩ := hboxc.inter_iInter_nonempty t ht hfip
-  exact ⟨κ, hκ, fun x ↦ mem_iInter.1 hκt x⟩
+  -- `φ` is in the closed convex cone of the functions below a member of `K`
+  set C : ProperCone ℝ (X → ℝ) := ⟨K ⊔ -positive ℝ (X → ℝ), isClosed_sup_neg_positive hbox⟩
+  obtain ⟨κ, hκ, hφκ⟩ := mem_sup_neg_positive_iff.1 <| C.mem_of_forall_sum_mul_nonpos
+    (fun g hg ↦ Submodule.mem_sup_left (hGK hg))
+    (fun v hv ↦ Submodule.mem_sup_right (by simpa using hv)) hφ
+  exact ⟨κ, hκ, fun x ↦ hφκ x⟩
 
 end PointedCone
