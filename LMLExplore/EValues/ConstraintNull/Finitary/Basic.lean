@@ -387,6 +387,13 @@ theorem generatorMixture_apply (ℓ : X → ℝ) (ν : FiniteMeasure T) (x : X) 
     generatorMixture s ℓ ν x = 1 + ℓ x + ∫ t, s t x ∂(ν : Measure T) :=
   (rfl)
 
+/-- If every generator `s t` takes the value `c` at `x`, then `1 + ℓ + ∫ s t ∂ν` is
+`1 + ℓ x + ν(T) c` at `x`. -/
+theorem generatorMixture_apply_of_forall_eq {ℓ : X → ℝ} {ν : FiniteMeasure T} {x : X} {c : ℝ}
+    (h : ∀ t, s t x = c) : generatorMixture s ℓ ν x = 1 + ℓ x + ν.mass * c := by
+  rw [generatorMixture_apply, integral_congr_ae (ae_of_all _ h), integral_const]
+  simp only [smul_eq_mul, FiniteMeasure.measureReal_univ_eq_mass]
+
 /-- The parameters `(ℓ, ν)`, with `ℓ ∈ L` and `ν` a finite measure on `T`, for which
 `1 + ℓ + ∫ s t ∂ν` is nonnegative [EVR26, Note 56, §4]. -/
 def generatorParams (L : Submodule ℝ (X → ℝ)) (s : T → X → ℝ) : Set (L × FiniteMeasure T) :=
