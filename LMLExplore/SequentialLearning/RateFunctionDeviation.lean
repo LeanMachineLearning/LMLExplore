@@ -81,6 +81,11 @@ same bounds for that statistic.
 
 * `LMLExplore.streamMeasure_le_mul_rateFunction_le`: for an integrable arm and `s` rewards in the
   stream model, `P(z ≤ s I_a(μ̂_s)) ≤ 2 exp (-z)`.
+* `LMLExplore.streamMeasure_exists_mul_rateFunction_eq_top_eq_zero`: almost surely, the statistic
+  `s I_a(μ̂_s)` of an integrable arm is finite for every number `s` of rewards.
+* `LMLExplore.streamMeasure_exists_mul_card_mul_add_le_sum_le_of`: a joint deviation bound for
+  `ℝ≥0∞`-valued statistics of the arms of `S` in the stream model, from any bound for independent
+  real processes with exponential tails.
 * `LMLExplore.streamMeasure_exists_log_add_le_mul_rateFunction_le`: [LS, Lemma 33.8] for the rate
   function, in the stream model.
 * `LMLExplore.streamMeasure_exists_card_mul_log_add_le_sum_mul_rateFunction_le`: the joint
@@ -224,8 +229,8 @@ theorem streamMeasure_exists_two_mul_add_le_mul_rateFunction_le [Countable α] {
 
 /-- In the reward stream model, if the rewards of the arm `a` are integrable, then almost surely
 the statistic `s I_a(μ̂_s)` of the first `s` rewards is finite for every `s`. -/
-private lemma streamMeasure_exists_mul_rateFunction_eq_top {a : α} (hν : Integrable id (ν a)) :
-    streamMeasure ν {ω | ∃ s : ℕ,
+theorem streamMeasure_exists_mul_rateFunction_eq_top_eq_zero {a : α}
+    (hν : Integrable id (ν a)) : streamMeasure ν {ω | ∃ s : ℕ,
       (s : ℝ≥0∞) * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) = ∞} = 0 := by
   rw [Set.ofPred_exists]
   refine measure_iUnion_null fun s ↦ nonpos_iff_eq_zero.1 ?_
@@ -244,7 +249,7 @@ private lemma streamMeasure_exists_mul_rateFunction_sub_eq_top {a : α} (hν : I
     (r : ℕ → ℝ≥0∞) :
     streamMeasure ν {ω | ∃ s : ℕ,
       (s : ℝ≥0∞) * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) - r s = ∞} = 0 := by
-  refine measure_mono_null ?_ (streamMeasure_exists_mul_rateFunction_eq_top hν)
+  refine measure_mono_null ?_ (streamMeasure_exists_mul_rateFunction_eq_top_eq_zero hν)
   rintro ω ⟨s, hs⟩
   exact ⟨s, (ENNReal.sub_eq_top_iff.1 hs).1⟩
 
@@ -257,7 +262,7 @@ probability that `#S g (∑ a, n a) + x ≤ ∑ a, T a (n a)` for some `n` for a
 processes `T a`, `a ∈ S`, with these tails, then the probability that
 `c (#S g n + x + #S d) ≤ ∑ a ∈ S, F a (s a)` for some numbers of rewards `s : α → ℕ`, with
 `n = ∑ a ∈ S, s a`, is at most `B`. -/
-private lemma streamMeasure_exists_mul_card_mul_add_le_sum_of (S : Finset α)
+theorem streamMeasure_exists_mul_card_mul_add_le_sum_le_of (S : Finset α)
     {F : α → (ℕ → ℝ) → ℕ → ℝ≥0∞} (hFm : ∀ a s, Measurable fun f ↦ F a f s)
     (hF_top : ∀ a ∈ S, streamMeasure ν {ω | ∃ s : ℕ, F a (fun i ↦ ω i a) s = ∞} = 0)
     {g : ℕ → ℝ} {c : ℝ} (hc : 0 < c) (d x : ℝ) {B : ℝ≥0∞}
@@ -321,11 +326,11 @@ private lemma streamMeasure_exists_mul_card_mul_add_le_sum_mul_rateFunction_le_o
         ∑ a ∈ S, s a * rateFunction id (ν a) ((∑ i ∈ range (s a), ω i a) / s a)} ≤
       ENNReal.ofReal ((x / #S) ^ #S * exp (#S - x)) := by
   -- the statistics `s I_a(μ̂_s)` of the arms, with no shift
-  have h := streamMeasure_exists_mul_card_mul_add_le_sum_of (ν := ν) S
+  have h := streamMeasure_exists_mul_card_mul_add_le_sum_le_of (ν := ν) S
     (F := fun a f s ↦ s * rateFunction id (ν a) ((∑ i ∈ range s, f i) / s)) (g := g)
     (fun a s ↦ measurable_const.mul ((lowerSemicontinuous_rateFunction _ _).measurable.comp
       (by fun_prop)))
-    (fun a ha ↦ streamMeasure_exists_mul_rateFunction_eq_top (hν a ha)) hc 0 x
+    (fun a ha ↦ streamMeasure_exists_mul_rateFunction_eq_top_eq_zero (hν a ha)) hc 0 x
     (fun a ha y hy ↦ by
       refine le_trans (measure_mono fun ω hω ↦ ?_) (h_one a ha y hy)
       obtain ⟨s, hs⟩ := hω
@@ -486,7 +491,7 @@ theorem streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub
     (mul_lt_mul_of_pos_right hl hc0).trans_eq (inv_mul_cancel₀ hc0.ne')
   -- Step 2: the Chernoff bound at `t = λ c` for the statistics
   -- `[s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C` of the arms, which have exponential tails
-  have h := streamMeasure_exists_mul_card_mul_add_le_sum_of (ν := ν) S
+  have h := streamMeasure_exists_mul_card_mul_add_le_sum_le_of (ν := ν) S
     (F := fun a f s ↦ s * rateFunction id (ν a) ((∑ i ∈ range s, f i) / s) -
       ENNReal.ofReal (3 * log (1 + log s)))
     (fun a s ↦ (measurable_const.mul ((lowerSemicontinuous_rateFunction _ _).measurable.comp

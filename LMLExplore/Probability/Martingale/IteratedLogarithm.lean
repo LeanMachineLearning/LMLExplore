@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.MinMulSubLogLog
 public import LMLExplore.Probability.Martingale.RateFunction
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.NumberTheory.ZetaValues
 
@@ -166,16 +167,13 @@ theorem measure_exists_gt_and_add_mul_log_le_mul_rateFunction_le
           rateFunction Y Q ((∑ k ∈ range t, w k ω * X k ω) / ∑ k ∈ range t, w k ω)} ⊆
       ⋃ k, E k := by
     rintro ω ⟨t, h1, hm, hrate⟩
-    obtain ⟨k, hk, hk'⟩ := exists_nat_pow_near h1 hc
+    obtain ⟨k, hkD, hk, hk'⟩ := exists_lt_natFloor_log_div_log_add_one_pow_near hc h1 le_rfl
     refine mem_iUnion.2 ⟨k, t, hk, hm, ?_⟩
     -- the level of the slice is at most the threshold, since `k ≤ log (N t) / log c`
     have hk_le : (k : ℝ) + 1 ≤ 1 + log (∑ k ∈ range t, w k ω) / log c := by
-      have h : (k : ℝ) * log c ≤ log (∑ k ∈ range t, w k ω) := by
-        rw [← log_pow]
-        exact log_le_log (pow_pos hc0 k) hk
       rw [add_comm]
       gcongr
-      rwa [le_div_iff₀ hlogc]
+      exact (Nat.le_floor_iff (div_nonneg (log_nonneg h1) hlogc.le)).1 (Nat.lt_succ_iff.1 hkD)
     have hθ_le : x + c * log (κ * ((k : ℝ) + 1) ^ 2) ≤
         x + c * log (κ * (1 + log (∑ k ∈ range t, w k ω) / log c) ^ 2) := by
       have hpos : 0 < κ * ((k : ℝ) + 1) ^ 2 := by positivity
