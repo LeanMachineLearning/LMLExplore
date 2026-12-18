@@ -5,12 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
-public import Mathlib.Order.Filter.ENNReal
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import TauCeti.Topology.Instances.ENNReal
 
 /-!
-# Lebesgue integrals of sums, weighted truncations and mixtures, and lower semicontinuity
+# Lebesgue integrals of sums, weighted comparisons, truncations and mixtures
 
 ## Main statements
 
@@ -31,6 +30,10 @@ public import TauCeti.Topology.Instances.ENNReal
   `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
 * `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
+* `MeasureTheory.lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos`: for an almost everywhere
+  nonnegative weight `r` with almost everywhere measurable products `r Z` and `r X` and finite
+  integral of `r Z`, a nonpositive integral of `r (Z.toReal - X.toReal)` gives
+  `∫⁻ r Z ≤ ∫⁻ r X`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -51,6 +54,11 @@ public import TauCeti.Topology.Instances.ENNReal
   is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
   counterpart of the portmanteau inequality
   `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
+
+## Implementation notes
+
+The weighted comparison lemma `lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos` is adapted
+from the paper project `nickwkoning/lean_utility_optimal`.
 -/
 
 public section
@@ -131,6 +139,27 @@ lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
     ∫⁻ x, f x ∂μ = ⨆ n : ℕ, ∫⁻ x, min (f x) n ∂μ := by
   simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
     (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
+
+/-- Let `r` be nonnegative almost everywhere and let the weighted functions `r Z` and `r X` be
+almost everywhere measurable, with `∫⁻ r Z` finite. If the integral of the real gain
+`r (Z.toReal - X.toReal)` is nonpositive, then `∫⁻ r Z ≤ ∫⁻ r X`. -/
+lemma lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos {r : α → ℝ} {Z X : α → ℝ≥0∞}
+    (hr : ∀ᵐ x ∂μ, 0 ≤ r x)
+    (hZ : AEMeasurable (fun x ↦ ENNReal.ofReal (r x) * Z x) μ)
+    (hX : AEMeasurable (fun x ↦ ENNReal.ofReal (r x) * X x) μ)
+    (hZfin : (∫⁻ x, ENNReal.ofReal (r x) * Z x ∂μ) ≠ ∞)
+    (hgain : (∫ x, r x * ((Z x).toReal - (X x).toReal) ∂μ) ≤ 0) :
+    (∫⁻ x, ENNReal.ofReal (r x) * Z x ∂μ) ≤ ∫⁻ x, ENNReal.ofReal (r x) * X x ∂μ := by
+  by_cases hXfin : (∫⁻ x, ENNReal.ofReal (r x) * X x ∂μ) = ∞
+  · simp [hXfin]
+  -- When both integrals are finite, compare their real values through the integral of the gain.
+  refine (ENNReal.toReal_le_toReal hZfin hXfin).mp ?_
+  rw [← integral_toReal hZ (ae_lt_top' hZ hZfin), ← integral_toReal hX (ae_lt_top' hX hXfin),
+    ← sub_nonpos, ← integral_sub (integrable_toReal_of_lintegral_ne_top hZ hZfin)
+      (integrable_toReal_of_lintegral_ne_top hX hXfin)]
+  refine le_trans (le_of_eq (integral_congr_ae ?_)) hgain
+  filter_upwards [hr] with x hx
+  simp [ENNReal.toReal_mul, ENNReal.toReal_ofReal hx, mul_sub]
 
 section Mixture
 

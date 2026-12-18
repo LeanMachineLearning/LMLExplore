@@ -143,26 +143,6 @@ private lemma tendsto_min_sub_div_nhdsGT_zero {x y c : ℝ≥0∞} (hc : c ≠ �
     simp only [zero_div]
     exact tendsto_const_nhds
 
-/-- For finite-valued e-variables `X` and `Y` and weights `a, b ≥ 0` with `a + b = 1`, there is an
-e-variable `Z ≤ X + Y` whose real values are `a X + b Y`. -/
-private lemma exists_isEVar_toReal_convexCombination
-    (hX : IsEVar X S) (hY : IsEVar Y S) (hXfin : ∀ ω, X ω ≠ ⊤) (hYfin : ∀ ω, Y ω ≠ ⊤) {a b : ℝ}
-    (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) :
-    ∃ Z, IsEVar Z S ∧ (∀ ω, Z ω ≤ X ω + Y ω) ∧
-      ∀ ω, (Z ω).toReal = a * (X ω).toReal + b * (Y ω).toReal := by
-  let Z (ω : Ω) : ℝ≥0∞ := ENNReal.ofReal a * X ω + ENNReal.ofReal b * Y ω
-  have ha' : ENNReal.ofReal a ≤ 1 := ENNReal.ofReal_le_one.mpr (by linarith only [hb, hab])
-  have hb' : ENNReal.ofReal b ≤ 1 := ENNReal.ofReal_le_one.mpr (by linarith only [ha, hab])
-  have hab' : ENNReal.ofReal a + ENNReal.ofReal b = 1 := by
-    rw [← ENNReal.ofReal_add ha hb, hab, ENNReal.ofReal_one]
-  refine ⟨Z, convex_isEVar S hX hY zero_le zero_le hab', fun ω ↦ ?_, fun ω ↦ ?_⟩
-  · calc
-      Z ω ≤ 1 * X ω + 1 * Y ω := by dsimp only [Z]; gcongr
-      _ = X ω + Y ω := by rw [one_mul, one_mul]
-  · rw [ENNReal.toReal_add (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hXfin ω))
-      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hYfin ω))]
-    simp only [ENNReal.toReal_mul, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb]
-
 /-- If `X`, below a finite cap `c`, maximizes the capped power under a finite `Q`, then for each
 e-variable `Y` bounded by `n`, the integral of the right derivative of `min · c` at `X` in the
 direction `Y - X` is nonpositive. -/
@@ -203,7 +183,7 @@ private lemma integral_direction_nonpos [IsFiniteMeasure Q]
   have hle : ∀ᶠ t : ℝ in 𝓝[>] 0, (∫ ω, f t ω ∂Q) ≤ 0 := by
     filter_upwards [hpos, (eventually_le_nhds zero_lt_one).filter_mono nhdsWithin_le_nhds, hdom]
       with t ht ht1 hdom_t
-    obtain ⟨Z, hZ, hZle, hZreal⟩ := exists_isEVar_toReal_convexCombination hX hY hXfin hYfin
+    obtain ⟨Z, hZ, hZle, hZreal⟩ := hX.exists_isEVar_le_add_toReal_eq hY hXfin hYfin
       (sub_nonneg.mpr ht1) ht.le (sub_add_cancel 1 t)
     have hZfin (ω : Ω) : Z ω ≠ ⊤ :=
       ne_top_of_le_ne_top (ENNReal.add_ne_top.mpr ⟨hXfin ω, hYfin ω⟩) (hZle ω)
@@ -249,7 +229,7 @@ private lemma exists_measurable_cappedSlope [IsFiniteMeasure Q]
     {v | ∃ Z, IsEVar Z S ∧ (∃ n : ℕ, ∀ ω, Z ω ≤ n) ∧ v =ᵐ[Q] Δ Z}
   have hD : Convex ℝ D := by
     rintro u ⟨U, hU, ⟨m, hm⟩, hu⟩ v ⟨V, hV, ⟨n, hn⟩, hv⟩ a b ha hb hab
-    obtain ⟨Z, hZ, hzBound, hz⟩ := exists_isEVar_toReal_convexCombination hU hV
+    obtain ⟨Z, hZ, hzBound, hz⟩ := hU.exists_isEVar_le_add_toReal_eq hV
       (fun ω ↦ ne_top_of_le_ne_top (ENNReal.natCast_ne_top m) (hm ω))
       (fun ω ↦ ne_top_of_le_ne_top (ENNReal.natCast_ne_top n) (hn ω)) ha hb hab
     refine ⟨Z, hZ, ⟨m + n, fun ω ↦ (hzBound ω).trans ?_⟩, ?_⟩
@@ -294,41 +274,6 @@ private lemma exists_measurable_cappedSlope [IsFiniteMeasure Q]
     filter_upwards [hLp.coeFn_toLp] with ω hω
     exact congrArg (r ω * ·) hω.symm
 
-/-- For a measurable weight `0 ≤ r ≤ 1` and measurable functions `Z` and `X` below finite bounds,
-under a finite `Q`, a nonpositive weighted real gain `∫ r (Z - X)` bounds the weighted
-integral `∫⁻ r Z` by `∫⁻ r X`. -/
-private lemma lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos [IsFiniteMeasure Q]
-    {r : Ω → ℝ} (hr : Measurable r) (hrRange : ∀ ω, r ω ∈ Icc 0 1)
-    {Z : Ω → ℝ≥0∞} (hZ : Measurable Z) {b : ℝ≥0∞} (hb : b ≠ ⊤) (hZb : ∀ ω, Z ω ≤ b)
-    (hX : Measurable X) {c : ℝ≥0∞} (hc : c ≠ ⊤) (hXc : ∀ ω, X ω ≤ c)
-    (hgain : (∫ ω, r ω * ((Z ω).toReal - (X ω).toReal) ∂Q) ≤ 0) :
-    (∫⁻ ω, ENNReal.ofReal (r ω) * Z ω ∂Q) ≤ ∫⁻ ω, ENNReal.ofReal (r ω) * X ω ∂Q := by
-  -- Below a finite bound, the weighted integrands have finite lintegrals, of which the real
-  -- integrals of `r Z` and `r X` are the real parts.
-  have hs : Measurable fun ω ↦ ENNReal.ofReal (r ω) := ENNReal.measurable_ofReal.comp hr
-  have hle {W : Ω → ℝ≥0∞} {a : ℝ≥0∞} (hW : ∀ ω, W ω ≤ a) (ω : Ω) :
-      ENNReal.ofReal (r ω) * W ω ≤ a := by
-    simpa only [one_mul] using mul_le_mul' (ENNReal.ofReal_le_one.2 (hrRange ω).2) (hW ω)
-  have hfin {W : Ω → ℝ≥0∞} {a : ℝ≥0∞} (ha : a ≠ ⊤) (hW : ∀ ω, W ω ≤ a) :
-      (∫⁻ ω, ENNReal.ofReal (r ω) * W ω ∂Q) ≠ ⊤ :=
-    ne_top_of_le_ne_top (lintegral_const_lt_top ha).ne (lintegral_mono (hle hW))
-  have htoReal (W : Ω → ℝ≥0∞) (ω : Ω) :
-      (ENNReal.ofReal (r ω) * W ω).toReal = r ω * (W ω).toReal := by
-    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (hrRange ω).1]
-  have hintegrable {W : Ω → ℝ≥0∞} (hW : Measurable W) {a : ℝ≥0∞} (ha : a ≠ ⊤)
-      (hWa : ∀ ω, W ω ≤ a) : Integrable (fun ω ↦ r ω * (W ω).toReal) Q := by
-    simpa only [Pi.mul_apply, htoReal] using
-      integrable_toReal_of_lintegral_ne_top (hs.mul hW).aemeasurable (hfin ha hWa)
-  have hintegral {W : Ω → ℝ≥0∞} (hW : Measurable W) {a : ℝ≥0∞} (ha : a ≠ ⊤)
-      (hWa : ∀ ω, W ω ≤ a) :
-      (∫ ω, r ω * (W ω).toReal ∂Q) = (∫⁻ ω, ENNReal.ofReal (r ω) * W ω ∂Q).toReal := by
-    simpa only [Pi.mul_apply, htoReal] using integral_toReal (hs.mul hW).aemeasurable
-      (ae_of_all Q fun ω ↦ (hle hWa ω).trans_lt ha.lt_top)
-  simp_rw [mul_sub] at hgain
-  rw [integral_sub (hintegrable hZ hb hZb) (hintegrable hX hc hXc), sub_nonpos,
-    hintegral hZ hb hZb, hintegral hX hc hXc] at hgain
-  exact (ENNReal.toReal_le_toReal (hfin hb hZb) (hfin hc hXc)).mp hgain
-
 /-- A measurable weight between zero and one supports a bounded e-variable against all e-variables
 if its expected weighted gain is nonpositive against bounded e-variables. -/
 private theorem lintegral_ofReal_mul_le_of_bounded_comparison
@@ -342,16 +287,19 @@ private theorem lintegral_ofReal_mul_le_of_bounded_comparison
       ∀ Y, IsEVar Y S →
         (∫⁻ ω, ENNReal.ofReal (r ω) * Y ω ∂Q) ≤ ∫⁻ ω, ENNReal.ofReal (r ω) * X ω ∂Q := by
   have hs : Measurable fun ω ↦ ENNReal.ofReal (r ω) := ENNReal.measurable_ofReal.comp hr
-  -- Step 1: The weighted power of `X` is finite, as the weight is at most one and `X ≤ c`.
-  refine ⟨ne_top_of_le_ne_top (lintegral_const_lt_top hc).ne (lintegral_mono fun ω ↦ ?_),
-    fun Y hY ↦ ?_⟩
-  · simpa only [one_mul] using mul_le_mul' (ENNReal.ofReal_le_one.2 (hrRange ω).2) (hcap ω)
+  -- Step 1: Every bounded stake has finite weighted power.
+  have hfin {W : Ω → ℝ≥0∞} {b : ℝ≥0∞} (hb : b ≠ ⊤) (hW : ∀ ω, W ω ≤ b) :
+      (∫⁻ ω, ENNReal.ofReal (r ω) * W ω ∂Q) ≠ ⊤ := by
+    refine ne_top_of_le_ne_top (lintegral_const_lt_top hb).ne (lintegral_mono fun ω ↦ ?_)
+    simpa only [one_mul] using mul_le_mul' (ENNReal.ofReal_le_one.2 (hrRange ω).2) (hW ω)
+  refine ⟨hfin hc hcap, fun Y hY ↦ ?_⟩
   -- Step 2: Pass from the bounded e-variables `min Y n` to `Y` by monotone convergence.
   rw [lintegral_mul_eq_iSup_lintegral_mul_min_natCast hs.aemeasurable Y]
   refine iSup_le fun n ↦ ?_
   have hYn := hY.min_const n
-  exact lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos hr hrRange hYn.measurable
-    (ENNReal.natCast_ne_top n) (fun _ ↦ min_le_right _ _) hX.measurable hc hcap
+  exact lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos (ae_of_all Q fun ω ↦ (hrRange ω).1)
+    (hs.mul hYn.measurable).aemeasurable (hs.mul hX.measurable).aemeasurable
+    (hfin (ENNReal.natCast_ne_top n) (fun _ ↦ min_le_right _ _))
     (hComparison _ hYn ⟨n, fun _ ↦ min_le_right _ _⟩)
 
 /-- Let the null measures in `S` have mass at most one, `Q` be finite and `X` be an e-variable
