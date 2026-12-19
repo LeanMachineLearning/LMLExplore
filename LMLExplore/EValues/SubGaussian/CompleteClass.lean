@@ -183,72 +183,31 @@ theorem exp_sub_one_eq_mul_subgaussianCompensatedExp_add (t x : ℝ) :
   field_simp
   ring
 
-/-- The third-order Taylor bound for the compensated kernel near the parameter `0`. -/
-private lemma abs_subgaussianCompensatedExp_sub_le {t x : ℝ} (hu : |t * x - t ^ 2 / 2| ≤ 1) :
-    |subgaussianCompensatedExp t x -
-        (t * x - 1 / 2 - t ^ 2 / 2 + (1 + t ^ 2) * (x - t / 2) ^ 2 / 2)| ≤
-      (1 + t ^ 2) * |t| * |x - t / 2| ^ 3 := by
+/-- The compensated kernel at a real parameter through the extended quotient
+`F = expSubOneSubDivSq`: with `u = t x - t ^ 2 / 2`, it is
+`(1 + t ^ 2) (x - t / 2) ^ 2 F u + t x - 1 / 2 - t ^ 2 / 2`, at `t = 0` too. -/
+private lemma subgaussianCompensatedExp_coe_eq_expSubOneSubDivSq (t x : ℝ) :
+    subgaussianCompensatedExp t x = (1 + t ^ 2) * (x - t / 2) ^ 2 *
+      expSubOneSubDivSq (t * x - t ^ 2 / 2) + t * x - 1 / 2 - t ^ 2 / 2 := by
   rcases eq_or_ne t 0 with rfl | ht
-  · simp only [EReal.coe_zero, subgaussianCompensatedExp_zero_left]
-    ring_nf
-    simp
-  set u := t * x - t ^ 2 / 2 with hu_def
-  have hR : |exp u - 1 - u - u ^ 2 / 2| ≤ |u| ^ 3 := abs_exp_sub_one_sub_id_sub_sq_div_two_le hu
-  have hkey : subgaussianCompensatedExp t x -
-      (t * x - 1 / 2 - t ^ 2 / 2 + (1 + t ^ 2) * (x - t / 2) ^ 2 / 2) =
-      (1 + t ^ 2) / t ^ 2 * (exp u - 1 - u - u ^ 2 / 2) := by
-    rw [subgaussianCompensatedExp_coe ht, hu_def]
-    field_simp
+  · simp only [EReal.coe_zero, subgaussianCompensatedExp_zero_left, ne_eq, OfNat.ofNat_ne_zero,
+      not_false_eq_true, zero_pow, add_zero, zero_div, sub_zero, one_mul, zero_mul, sub_self,
+      expSubOneSubDivSq_zero]
     ring
-  have hut : |u| = |t| * |x - t / 2| := by
-    rw [← abs_mul]; congr 1; rw [hu_def]; ring
-  rw [hkey, abs_mul, abs_of_pos (by positivity : 0 < (1 + t ^ 2) / t ^ 2)]
-  calc (1 + t ^ 2) / t ^ 2 * |exp u - 1 - u - u ^ 2 / 2|
-      ≤ (1 + t ^ 2) / t ^ 2 * |u| ^ 3 := by gcongr
-    _ = (1 + t ^ 2) * |t| * |x - t / 2| ^ 3 := by
-        rw [hut, mul_pow]
-        have : |t| ^ 3 = t ^ 2 * |t| := by
-          rw [pow_succ, sq_abs]
-        rw [this]
-        field_simp
-
-/-- The compensated kernel is continuous at the real parameter `0`. -/
-private lemma continuousAt_subgaussianCompensatedExp_zero (x : ℝ) :
-    ContinuousAt (fun t : ℝ ↦ subgaussianCompensatedExp t x) 0 := by
-  set p : ℝ → ℝ := fun t ↦ t * x - 1 / 2 - t ^ 2 / 2 + (1 + t ^ 2) * (x - t / 2) ^ 2 / 2
-  have hp : Continuous p := by fun_prop
-  have h0 : subgaussianCompensatedExp ((0 : ℝ) : EReal) x = p 0 := by
-    simp only [EReal.coe_zero, subgaussianCompensatedExp_zero_left, p]
-    ring
-  have hG : Tendsto (fun t : ℝ ↦ subgaussianCompensatedExp t x - p t) (𝓝 0) (𝓝 0) := by
-    refine squeeze_zero_norm' ?_ (?_ : Tendsto (fun t : ℝ ↦ (1 + t ^ 2) * |t| * |x - t / 2| ^ 3)
-      (𝓝 0) (𝓝 0))
-    · have hu : Tendsto (fun t : ℝ ↦ t * x - t ^ 2 / 2) (𝓝 0) (𝓝 0) := by
-        have : Continuous (fun t : ℝ ↦ t * x - t ^ 2 / 2) := by fun_prop
-        simpa using this.tendsto 0
-      filter_upwards [hu (Metric.closedBall_mem_nhds 0 one_pos)] with t ht
-      rw [Real.norm_eq_abs]
-      exact abs_subgaussianCompensatedExp_sub_le (by simpa using ht)
-    · have : Continuous (fun t : ℝ ↦ (1 + t ^ 2) * |t| * |x - t / 2| ^ 3) := by fun_prop
-      simpa using this.tendsto 0
-  have : Tendsto (fun t : ℝ ↦ subgaussianCompensatedExp t x) (𝓝 0) (𝓝 (p 0)) := by
-    simpa using hG.add (hp.tendsto 0)
-  rw [ContinuousAt, h0]
-  exact this
+  -- `exp u = 1 + u + u ^ 2 F u`
+  have h := sq_mul_expSubOneSubDivSq (t * x - t ^ 2 / 2)
+  rw [subgaussianCompensatedExp_coe ht, show exp (t * x - t ^ 2 / 2) =
+    1 + (t * x - t ^ 2 / 2) + (t * x - t ^ 2 / 2) ^ 2 * expSubOneSubDivSq (t * x - t ^ 2 / 2) by
+      linarith]
+  generalize expSubOneSubDivSq (t * x - t ^ 2 / 2) = F
+  field_simp
+  ring
 
 /-- The compensated kernel is continuous in a real parameter. -/
 private lemma continuous_subgaussianCompensatedExp_coe (x : ℝ) :
     Continuous fun t : ℝ ↦ subgaussianCompensatedExp t x := by
-  refine continuous_iff_continuousAt.2 fun t ↦ ?_
-  rcases eq_or_ne t 0 with rfl | ht
-  · exact continuousAt_subgaussianCompensatedExp_zero x
-  have hc : ContinuousAt (fun t : ℝ ↦ (1 + (t ^ 2)⁻¹) * exp (t * x - t ^ 2 / 2) -
-      (1 + (t ^ 2)⁻¹) - x * t⁻¹) t := by
-    have h2 : t ^ 2 ≠ 0 := pow_ne_zero 2 ht
-    fun_prop (disch := assumption)
-  refine hc.congr ?_
-  filter_upwards [eventually_ne_nhds ht] with s hs
-  rw [subgaussianCompensatedExp_coe' hs]
+  simp only [subgaussianCompensatedExp_coe_eq_expSubOneSubDivSq]
+  fun_prop
 
 /-- The compensated kernel tends to `-1` as its parameter tends to `+∞`. -/
 private lemma tendsto_subgaussianCompensatedExp_atTop (x : ℝ) :
