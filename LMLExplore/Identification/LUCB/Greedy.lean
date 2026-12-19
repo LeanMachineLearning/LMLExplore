@@ -115,10 +115,10 @@ variable (lcb ucb : (n : ℕ) → Hist Unit α ℝ n → α → ℝ) (m : ℕ)
 rounds with history `h`: among the `m` arms with the largest empirical means, the arm with the
 smallest lower confidence bound (an arbitrary arm if `m = 0`). -/
 noncomputable def highArm (n : ℕ) (h : Hist Unit α ℝ n) : α :=
-  argminOn (topArms (empMean' n h) m) (lcb n h)
+  argminOfReal (topArms (empMean' n h) m) (lcb n h)
 
 lemma highArm_def (n : ℕ) (h : Hist Unit α ℝ n) :
-    highArm lcb m n h = argminOn (topArms (empMean' n h) m) (lcb n h) := (rfl)
+    highArm lcb m n h = argminOfReal (topArms (empMean' n h) m) (lcb n h) := (rfl)
 
 /-- The arm `l*` of LUCB1 [KTAS12, Section 3.2], for the upper confidence bounds `ucb`, after `n`
 rounds with history `h`: among the arms outside the `m` arms with the largest empirical means, the
@@ -138,7 +138,7 @@ variable {lcb ucb m} {n : ℕ} {h : Hist Unit α ℝ n}
 lemma highArm_mem_topArms (hm : m ≠ 0) (hmK : m ≤ Fintype.card α) :
     highArm lcb m n h ∈ topArms (empMean' n h) m := by
   rw [highArm_def]
-  refine argminOn_mem ?_ _
+  refine argminOfReal_mem ?_ _
   rw [← card_pos, card_topArms _ hmK]
   omega
 
@@ -147,7 +147,7 @@ means. -/
 lemma lcb_highArm_le {b : α} (hb : b ∈ topArms (empMean' n h) m) :
     lcb n h (highArm lcb m n h) ≤ lcb n h b := by
   rw [highArm_def]
-  exact le_of_argminOn_mem (argminOn_mem ⟨b, hb⟩ _) hb
+  exact le_of_argminOfReal_mem (argminOfReal_mem ⟨b, hb⟩ _) hb
 
 /-- For `m < K`, the arm `l*` is not one of the `m` arms with the largest empirical means. -/
 lemma lowArm_notMem_topArms (hmK : m < Fintype.card α) :
@@ -236,7 +236,7 @@ variable (m) in
 lemma measurable_highArm (hlcb : ∀ a, Measurable fun h ↦ lcb n h a) :
     Measurable fun h : Hist Unit α ℝ n ↦ highArm lcb m n h := by
   simp only [highArm_def]
-  exact measurable_argminOn.comp
+  exact measurable_argminOfReal.comp
     ((measurable_topArms_empMean' n m).prodMk (Measurable.of_eval hlcb))
 
 variable (m) in
