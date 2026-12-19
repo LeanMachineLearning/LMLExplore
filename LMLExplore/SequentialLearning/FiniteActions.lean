@@ -22,6 +22,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   split a set integral and a measure over that partition.
 * `injective_pullCount_action`: two rounds play different arms or see different numbers of
   previous pulls of their arm.
+* `card_filter_pullCount_action_lt_le_sum`: at most `∑ a, U a` rounds play an arm `a` after fewer
+  than `U a` previous pulls of `a`.
 * `sum_range_ite_action_eq`: a sum over the rounds that play arm `a` of a function of the number
   of previous pulls of `a` is the sum of that function over the pull counts
   `0, …, pullCount A a n - 1`.
@@ -203,6 +205,21 @@ lemma injective_pullCount_action (A : ℕ → Ω → α) (ω : Ω) :
   · exact absurd h.1 (key t t' htt h.2).ne
   · exact htt
   · exact absurd h.1.symm (key t' t htt h.2.symm).ne
+
+/-- **Pulls of arms with few previous pulls.** For bounds `U : α → ℕ` on a finite set of arms, at
+most `∑ a, U a` rounds `s < n` play an arm `A s ω` that has been pulled fewer than `U (A s ω)` times
+before `s`: the arm `a` can be played at most `U a` times with fewer than `U a` previous pulls. -/
+lemma card_filter_pullCount_action_lt_le_sum [Fintype α] (U : α → ℕ) (n : ℕ) (ω : Ω) :
+    #{s ∈ range n | pullCount A (A s ω) s ω < U (A s ω)} ≤ ∑ a, U a := by
+  calc #{s ∈ range n | pullCount A (A s ω) s ω < U (A s ω)}
+  _ ≤ #(univ.sigma fun a ↦ range (U a)) := by
+      refine card_le_card_of_injOn (fun s ↦ ⟨A s ω, pullCount A (A s ω) s ω⟩) (fun s hs ↦ ?_)
+        fun s _ s' _ hss' ↦ ?_
+      · rw [coe_filter, Set.mem_ofPred_eq] at hs
+        simpa using hs.2
+      · simp only [Sigma.mk.inj_iff, heq_eq_eq] at hss'
+        exact injective_pullCount_action A ω (Prod.ext hss'.2 hss'.1)
+  _ = ∑ a, U a := by simp
 
 /-- The arms of a finite set `S` have been pulled at most `n` times in total before round `n`:
 every round plays at most one of them. -/

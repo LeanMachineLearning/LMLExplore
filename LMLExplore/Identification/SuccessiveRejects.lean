@@ -6,13 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.BigOperators.Intervals
-public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 public import LeanMachineLearning.Online.Bandit.Concentration
 public import LMLExplore.Data.Finset.Card
 public import LMLExplore.Data.Finset.RoundRobin
 public import LMLExplore.Identification.Complexity
 public import LMLExplore.Identification.PhasedElimination
 public import LMLExplore.Identification.Task.RealLaws
+public import LMLExplore.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 
 /-!
@@ -86,9 +86,10 @@ In the namespace `LMLExplore.Identification`:
 All the surviving arms have the same number of pulls at the end of a phase, so the arm with the
 smallest empirical mean is the arm with the smallest sum of rewards: the eliminations compare the
 sums of rewards `Learning.sumRewards'` of the history at the end of the phase. Ties are broken by
-LML's `argmin`, where [ABM10] breaks them at random. The active arms are pulled in the round robin
-`Finset.roundRobinOn`. The length of each phase depends on its index only, not on the active set,
-so that the phases start at the same rounds `cappedPhaseEnd K n T r` along every history.
+LML's `argmin`, through `Finset.argminOfReal`, where [ABM10] breaks them at random. The active arms
+are pulled in the round robin `Finset.roundRobinOn`. The length of each phase depends on its index
+only, not on the active set, so that the phases start at the same rounds `cappedPhaseEnd K n T r`
+along every history.
 
 ## References
 
@@ -160,61 +161,9 @@ lemma cappedPhaseEnd_eq_phaseEnd {K : ℕ} {n : ℕ → ℕ} {T : ℕ} (hT : pha
     {r : ℕ} (hr : r < K) : cappedPhaseEnd K n T r = phaseEnd K n r := by
   rw [cappedPhaseEnd, ite_eq_left hr, min_eq_left ((monotone_phaseEnd K n (by omega)).trans hT)]
 
-/-! ### Eliminations -/
+/-! ### The pull schedule and the elimination maps -/
 
 variable {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
-
-
-/-- The arm eliminated from the set `S` by the values `x`: an arm of `S` with the smallest value
-(an arbitrary arm if `S` is empty). -/
-noncomputable def eliminated (S : Finset α) (x : α → ℝ) : α :=
-  argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤
-
-lemma eliminated_def (S : Finset α) (x : α → ℝ) :
-    eliminated S x = argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤ := (rfl)
-
-/-- The arm `eliminated S x` minimizes the values `x`, extended by `⊤` outside `S`. -/
-lemma ite_eliminated_le (S : Finset α) (x : α → ℝ) (b : α) :
-    (if eliminated S x ∈ S then (x (eliminated S x) : EReal) else ⊤) ≤
-      if b ∈ S then (x b : EReal) else ⊤ :=
-  isMinOn_univ_iff.1 (isMinOn_argmin fun a ↦ if a ∈ S then (x a : EReal) else ⊤) b
-
-lemma eliminated_mem {S : Finset α} (hS : S.Nonempty) (x : α → ℝ) : eliminated S x ∈ S := by
-  obtain ⟨b, hb⟩ := hS
-  by_contra h
-  simpa [h, hb] using ite_eliminated_le S x b
-
-lemma le_of_eliminated_mem {S : Finset α} {x : α → ℝ} (h : eliminated S x ∈ S) {b : α}
-    (hb : b ∈ S) : x (eliminated S x) ≤ x b := by
-  simpa [h, hb] using ite_eliminated_le S x b
-
-/-- An arm of `S` removed by the elimination of `eliminated S x` has a value at most that of every
-arm of `S`. -/
-lemma le_of_mem_of_notMem_erase_eliminated {S : Finset α} {x : α → ℝ} {a b : α} (ha : a ∈ S)
-    (ha' : a ∉ S.erase (eliminated S x)) (hb : b ∈ S) : x a ≤ x b := by
-  rw [mem_erase, not_and_or, not_not] at ha'
-  obtain rfl := ha'.resolve_right (not_not.2 ha)
-  exact le_of_eliminated_mem ha hb
-
-/-- The arm eliminated from `S` only depends on the values of the arms of `S`. -/
-lemma eliminated_congr {S : Finset α} {x y : α → ℝ} (h : ∀ a ∈ S, x a = y a) :
-    eliminated S x = eliminated S y := by
-  rw [eliminated_def, eliminated_def]
-  congr 1
-  funext a
-  split_ifs with ha
-  · rw [h a ha]
-  · rfl
-
-/-- The arm eliminated from `S` by the values `x` is a measurable function of `(S, x)`. -/
-lemma measurable_eliminated [MeasurableSpace α] :
-    Measurable fun p : Finset α × (α → ℝ) ↦ eliminated p.1 p.2 := by
-  simp_rw [eliminated_def]
-  refine (measurable_argmin (ι := α) (α := EReal)).comp (Measurable.of_eval fun a ↦ ?_)
-  refine Measurable.ite ((measurableSet_mem_finset a).preimage measurable_fst) ?_ measurable_const
-  exact measurable_coe_real_ereal.comp ((measurable_pi_apply a).comp measurable_snd)
-
-/-! ### The pull schedule and the elimination maps -/
 
 omit [DecidableEq α] in
 /-- The pull schedule of successive rejects with numbers of pulls `n` and budget `T`: phase `r`
@@ -257,18 +206,18 @@ lemma count_pulls_of_mem {n : ℕ → ℕ} {T : ℕ}
 arm with the smallest sum of rewards in the history `h` is removed from the active set `S`. The
 last phase `K - 1`, and the phases after it, remove no arm. -/
 noncomputable def elim (r : ℕ) (S : Finset α) (h : Σ m, Hist Unit α ℝ m) : Finset α :=
-  if r + 1 < Fintype.card α then S.erase (eliminated S (sumRewards' h.1 h.2)) else S
+  if r + 1 < Fintype.card α then S.erase (argminOfReal S (sumRewards' h.1 h.2)) else S
 
 lemma elim_def (r : ℕ) (S : Finset α) (h : Σ m, Hist Unit α ℝ m) :
     elim r S h =
-      if r + 1 < Fintype.card α then S.erase (eliminated S (sumRewards' h.1 h.2)) else S := (rfl)
+      if r + 1 < Fintype.card α then S.erase (argminOfReal S (sumRewards' h.1 h.2)) else S := (rfl)
 
 lemma measurable_elim [MeasurableSpace α] [MeasurableSingletonClass α] (r : ℕ) (S : Finset α) :
     Measurable (elim (α := α) r S) := by
   refine measurable_sigma fun m ↦ ?_
   by_cases hr : r + 1 < Fintype.card α
   · simp only [Function.comp_def, elim, hr, ite_true]
-    exact (measurable_of_countable fun a : α ↦ S.erase a).comp (measurable_eliminated.comp
+    exact (measurable_of_countable fun a : α ↦ S.erase a).comp (measurable_argminOfReal.comp
       (measurable_const.prodMk (Measurable.of_eval fun a ↦ measurable_sumRewards' m a)))
   · simp only [Function.comp_def, elim, hr, ite_false]
     exact measurable_const
@@ -292,7 +241,7 @@ lemma phaseStart_eq_cappedPhaseEnd (r : ℕ) :
 rewards in the history at the end of the phase. -/
 lemma activeSet_succ_of_lt {r : ℕ} (hr : r + 1 < Fintype.card α) :
     activeSet univ (pulls n T) elim H (r + 1) = (activeSet univ (pulls n T) elim H r).erase
-      (eliminated (activeSet univ (pulls n T) elim H r)
+      (argminOfReal (activeSet univ (pulls n T) elim H r)
         (sumRewards' _ (H (phaseStart univ (pulls n T) elim H (r + 1))).2)) := by
   rw [activeSet_succ, elim, ite_eq_left hr, inter_erase, inter_self]
 
@@ -304,7 +253,7 @@ lemma card_activeSet {r : ℕ} (hr : r < Fintype.card α) :
   | succ r ih =>
     have ih := ih (by omega)
     have hne : (activeSet univ (pulls n T) elim H r).Nonempty := card_pos.1 (by omega)
-    rw [activeSet_succ_of_lt hr, card_erase_of_mem (eliminated_mem hne _), ih]
+    rw [activeSet_succ_of_lt hr, card_erase_of_mem (argminOfReal_mem hne _), ih]
     omega
 
 /-- The phases from phase `K - 1` on eliminate no arm. -/
@@ -338,7 +287,7 @@ lemma sumRewards'_le_of_mem_activeSet_of_notMem_activeSet_succ {r : ℕ} {a b : 
       sumRewards' _ (H (phaseStart univ (pulls n T) elim H (r + 1))).2 b := by
   have hr := lt_card_of_mem_activeSet_of_notMem_activeSet_succ ha ha'
   rw [activeSet_succ_of_lt hr] at ha'
-  exact le_of_mem_of_notMem_erase_eliminated ha ha' hb
+  exact le_of_mem_of_notMem_erase_argminOfReal ha ha' hb
 
 /-! ### Runs -/
 
