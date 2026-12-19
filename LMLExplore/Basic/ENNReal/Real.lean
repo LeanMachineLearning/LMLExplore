@@ -19,6 +19,8 @@ import Mathlib.Basic.ENNReal.Operations
   change its negative part.
 * `ENNReal.one_sub_ofReal_add_ofReal_mul_ofReal`: `1 - t + t x` commutes with `ENNReal.ofReal`
   for `t ∈ [0, 1]` and `x ≥ 0`.
+* `ENNReal.abs_toReal_sub_toReal_le`: if `x ≤ a` and `y ≤ b` with `a` and `b` finite, then
+  `|y - x| ≤ b + a` for the real parts.
 -/
 
 public section
@@ -52,5 +54,12 @@ theorem one_sub_ofReal_add_ofReal_mul_ofReal {t x : ℝ} (ht : 0 ≤ t) (ht1 : t
       ENNReal.ofReal (1 - t + t * x) := by
   rw [ENNReal.ofReal_add (by linarith) (by positivity), ENNReal.ofReal_mul ht,
     ENNReal.ofReal_sub _ ht, ENNReal.ofReal_one]
+
+/-- If `x ≤ a` and `y ≤ b` with `a` and `b` finite, then `|y - x| ≤ b + a` for the real parts. -/
+theorem abs_toReal_sub_toReal_le {x y a b : ℝ≥0∞} (ha : a ≠ ∞) (hb : b ≠ ∞) (hx : x ≤ a)
+    (hy : y ≤ b) : |y.toReal - x.toReal| ≤ b.toReal + a.toReal := by
+  rw [abs_le]
+  constructor <;> linarith [ENNReal.toReal_mono ha hx, ENNReal.toReal_mono hb hy,
+    ENNReal.toReal_nonneg (a := x), ENNReal.toReal_nonneg (a := y)]
 
 end ENNReal
