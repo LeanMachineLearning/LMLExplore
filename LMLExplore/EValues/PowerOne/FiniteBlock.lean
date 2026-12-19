@@ -15,6 +15,7 @@ import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -475,21 +476,14 @@ private lemma exists_measurableSet_lt_of_isLevelStoppingTime
   refine ⟨fun m ↦ m + 1, B, hBm, fun Q _ hQ ↦ ?_⟩
   -- under the i.i.d. law of `Q`, the probability of `{τ ≤ m + 1}` tends to that of `{τ < ⊤}`,
   -- which is `1 > α`
-  have hmono : Monotone fun m : ℕ ↦ {ω : ℕ → 𝓧 | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} :=
-    fun a b hab ω hω ↦ by
-      simp only [mem_ofPred_eq] at hω ⊢
-      exact hω.trans (by exact_mod_cast Nat.add_le_add_right hab 1)
-  have hU : ⋃ m : ℕ, {ω : ℕ → 𝓧 | τ ω ≤ ((m + 1 : ℕ) : WithTop ℕ)} = {ω | τ ω < ⊤} := by
-    ext ω
-    simp only [mem_iUnion, mem_ofPred_eq]
-    refine ⟨fun ⟨m, hm⟩ ↦ hm.trans_lt (WithTop.natCast_lt_top _), fun h ↦ ?_⟩
-    obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1 h.ne
-    exact ⟨k, by rw [← hk, Nat.cast_withTop]; exact WithTop.coe_le_coe.2 (Nat.le_add_right k 1)⟩
+  have hmono : Monotone fun m : ℕ ↦ {ω : ℕ → 𝓧 | τ ω ≤ m} :=
+    fun a b hab ω (hω : τ ω ≤ a) ↦ hω.trans (by exact_mod_cast hab)
   have hone : Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | τ ω < ⊤} = 1 := by
     rw [measure_congr (ae_eq_univ.2 (ae_iff.1 (hτQ Q hQ))), measure_univ]
   have hlim := tendsto_measure_iUnion_atTop (μ := Measure.infinitePi (fun _ : ℕ ↦ Q)) hmono
-  rw [hU, hone] at hlim
-  obtain ⟨m, hm⟩ := (hlim.eventually (lt_mem_nhds hα)).exists
+  rw [iUnion_setOf_le_natCast, hone] at hlim
+  obtain ⟨m, hm⟩ :=
+    ((hlim.comp (tendsto_add_atTop_nat 1)).eventually (lt_mem_nhds hα)).exists
   exact ⟨m, lt_of_le_of_lt (iSup₂_le (hBP m)) (by rwa [hRB])⟩
 
 /-- **Tests from finite-block events** [Ram26, proof of Theorem 3.1, (iv) ⇒ (v)]. The indicators of

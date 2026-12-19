@@ -6,15 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.Field.Basic
-import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 
 /-!
 # Bounds in linearly ordered fields
 
 For nonnegative `x` and `y` in a linearly ordered semifield, `x y / (x + y)` (half the harmonic
-mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field, an affine
-function `t ↦ A + t * B` that is bounded below on `t ≥ 0` has a nonnegative slope `B`, and
+mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field,
 `g / L ∈ [-1, 1]` when `|g| ≤ L`, and `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`. Finally,
 `min (|u|, u²)` controls `|u|` up to any additive constant `η ∈ (0, 1]`.
 
@@ -22,7 +20,6 @@ function `t ↦ A + t * B` that is bounded below on `t ≥ 0` has a nonnegative 
 
 * `mul_div_add_le_left`: `x y / (x + y) ≤ x` for `0 ≤ x` and `0 ≤ y`.
 * `mul_div_add_le_right`: `x y / (x + y) ≤ y` for `0 ≤ x` and `0 ≤ y`.
-* `nonneg_of_forall_lt_add_mul`: if `v < A + t * B` for every `t ≥ 0`, then `0 ≤ B`.
 * `LMLExplore.abs_div_le_one_of_abs_le`: `|g / L| ≤ 1` for `|g| ≤ L`.
 * `LMLExplore.abs_div_le_half_of_two_mul_abs_le`: `|u / c| ≤ 1 / 2` for `2 |u| ≤ c`.
 * `LMLExplore.abs_le_add_min_abs_sq_div`: `|u| ≤ η + min (|u|, u²) / η` for `0 < η ≤ 1`.
@@ -47,16 +44,6 @@ theorem mul_div_add_le_left (hx : 0 ≤ x) (hy : 0 ≤ y) : x * y / (x + y) ≤ 
 theorem mul_div_add_le_right (hx : 0 ≤ x) (hy : 0 ≤ y) : x * y / (x + y) ≤ y := by
   rw [mul_comm, add_comm]
   exact mul_div_add_le_left hy hx
-
-/-- If `v < A + t * B` for every `t ≥ 0`, then `B` is nonnegative. -/
-theorem nonneg_of_forall_lt_add_mul {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
-    {A B v : K} (h : ∀ t : K, 0 ≤ t → v < A + t * B) : 0 ≤ B := by
-  by_contra! hB
-  have h0 : v < A := by simpa using h 0 le_rfl
-  -- at `t = (A - v) / -B`, the affine function takes the value `v`
-  have h1 := h ((A - v) / -B) (div_nonneg (sub_nonneg.2 h0.le) (neg_nonneg.2 hB.le))
-  field_simp [hB.ne] at h1
-  linarith
 
 namespace LMLExplore
 

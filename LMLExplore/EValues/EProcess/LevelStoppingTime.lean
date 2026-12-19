@@ -114,16 +114,11 @@ level-`α` sequential test exactly when the events `{τ ≤ n}` are time-uniform
 theorem isLevelStoppingTime_iff_isTimeUniform :
     IsLevelStoppingTime τ ℱ S α ↔ IsTimeUniform (fun n ↦ {ω | τ ω ≤ n}) ℱ S α := by
   -- one of the events `{τ ≤ n}` occurs exactly where `τ` is finite
-  have h_union : ⋃ n : ℕ, {ω | τ ω ≤ n} = {ω | τ ω < ⊤} := by
-    ext ω
-    cases h : τ ω
-    · simp [h]
-    · simpa [h] using ⟨_, le_rfl⟩
   refine ⟨fun hτ ↦ ⟨hτ.isStoppingTime.measurableSet_le_natCast, ?_⟩, fun h ↦ ⟨fun n ↦ ?_, ?_⟩⟩
-  · simpa only [h_union] using hτ.measure_lt_top_le
+  · simpa only [iUnion_setOf_le_natCast] using hτ.measure_lt_top_le
   · -- `IsStoppingTime` is stated at the coercion `WithTop.some n`, not at the cast
     simpa only [Nat.cast_withTop] using h.measurableSet n
-  · simpa only [h_union] using h.measure_iUnion_le
+  · simpa only [iUnion_setOf_le_natCast] using h.measure_iUnion_le
 
 /-- The events `{τ ≤ n}` of a level-`α` sequential test `τ` are time-uniformly valid at level
 `α`. -/

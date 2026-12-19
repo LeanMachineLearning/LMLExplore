@@ -12,12 +12,12 @@ public import LMLExplore.EValues.SubGaussian.Null
 public import Statlib.EValues.EVariable
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubExponential
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.EValues.ConstraintNull.Finitary.Basic
+import LMLExplore.EValues.ConstraintNull.Finitary.CompleteClass
 import LMLExplore.EValues.EVariable
 import LMLExplore.Probability.Moments.SubGaussian.Basic
+import LMLExplore.MeasureTheory.Integral.Prod
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
-import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.Topology.Instances.EReal.Lemmas
 
 /-!
@@ -80,7 +80,12 @@ The definitions and proofs are adapted from the Lean proof in
 
 *Validity.* Under a member of the null, `x` has mean `0` and `x ^ 2` has mean at most `1`. At a
 real `l`, `exp (l x - l ^ 2 / 2) - 1 = l ^ 2 / (1 + l ^ 2) * k (l, x) + l / (1 + l ^ 2) * x`, so
-every section `k (l, ·)` has a nonpositive mean. Since `k ≥ -3 / 2`, Fubini's theorem applies.
+every section `k (l, ·)` has a nonpositive mean. Since `k ≥ -3 / 2`, the class is valid as a case
+of the validity of the class of normalized generators
+`ProbabilityTheory.isEVar_ofReal_generatorMixture` [EVR26, Note 56, Proposition 5 (a)] of
+`LMLExplore.EValues.ConstraintNull.Finitary.CompleteClass`, with the generators `k (l, ·)` and the
+compensators `a x`. The lower bound also makes the kernel integrable on `μ.prod ν`
+(`MeasureTheory.integrable_uncurry_of_le_of_integral_le`).
 
 *Completeness.* The proof is the domination by normalized generators
 `ProbabilityTheory.exists_le_ofReal_generatorMixture_of_mem_finitaryBets` [EVR26, Note 56,
@@ -386,67 +391,53 @@ theorem integral_subgaussianCompensatedExp_nonpos [IsProbabilityMeasure μ]
 the compensated kernel is integrable on the product `μ.prod ν`. -/
 theorem integrable_prod_subgaussianCompensatedExp [IsProbabilityMeasure μ]
     (hμ : HasSubgaussianMGF id 1 μ) (ν : Measure EReal) [IsFiniteMeasure ν] :
-    Integrable (fun p : ℝ × EReal ↦ subgaussianCompensatedExp p.2 p.1) (μ.prod ν) := by
-  have hmeas := measurable_subgaussianCompensatedExp_swap
-  -- the kernel plus `3 / 2` is nonnegative, with integral at most `3 / 2` by Tonelli's theorem
-  have hlow : ∀ p : ℝ × EReal, 0 ≤ subgaussianCompensatedExp p.2 p.1 + 3 / 2 := fun p ↦ by
-    linarith [neg_three_halves_le_subgaussianCompensatedExp p.2 p.1]
-  have hpos : Integrable (fun p : ℝ × EReal ↦ subgaussianCompensatedExp p.2 p.1 + 3 / 2)
-      (μ.prod ν) := by
-    refine ⟨(hmeas.add_const _).aestronglyMeasurable, ?_⟩
-    rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ hlow),
-      lintegral_prod_symm _ (hmeas.add_const _).ennreal_ofReal.aemeasurable]
-    calc ∫⁻ l, ∫⁻ x, ENNReal.ofReal (subgaussianCompensatedExp l x + 3 / 2) ∂μ ∂ν
-        ≤ ∫⁻ _, ENNReal.ofReal (3 / 2) ∂ν := by
-          refine lintegral_mono fun l ↦ ?_
-          have hl := integrable_subgaussianCompensatedExp hμ l
-          have hl' : Integrable (fun x ↦ subgaussianCompensatedExp l x + 3 / 2) μ :=
-            hl.add (integrable_const _)
-          rw [← ofReal_integral_eq_lintegral_ofReal hl'
-            (ae_of_all _ fun x ↦ hlow (x, l)), integral_add hl (integrable_const _)]
-          simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
-          exact ENNReal.ofReal_le_ofReal
-            (by linarith [integral_subgaussianCompensatedExp_nonpos hμ l])
-      _ < ⊤ := by simp [ENNReal.mul_lt_top]
-  refine (hpos.add (integrable_const (3 / 2 : ℝ))).mono' hmeas.aestronglyMeasurable
-    (ae_of_all _ fun p ↦ ?_)
-  have := neg_three_halves_le_subgaussianCompensatedExp p.2 p.1
-  simp only [Real.norm_eq_abs, Pi.add_apply]
-  rw [abs_le]
-  constructor <;> linarith
+    Integrable (fun p : ℝ × EReal ↦ subgaussianCompensatedExp p.2 p.1) (μ.prod ν) :=
+  (integrable_uncurry_of_le_of_integral_le measurable_subgaussianCompensatedExp.aestronglyMeasurable
+    (ae_of_all _ fun l ↦ ae_of_all _ (neg_three_halves_le_subgaussianCompensatedExp l))
+    (ae_of_all _ (integrable_subgaussianCompensatedExp hμ))
+    (ae_of_all _ (integral_subgaussianCompensatedExp_nonpos hμ))).swap
 
 end Validity
 
-/-- **Validity of the complete class.** Every nonnegative function `1 + a x + ∫ k (l, x) ∂ν(l)`,
-for a real `a` and a finite measure `ν` on the extended line, is an e-variable for the two-sided
-`1`-sub-Gaussian null. -/
+/-- **Validity of the complete class**, a case of the validity of the class of normalized
+generators [EVR26, Note 56, Proposition 5 (a)]. Every nonnegative function
+`1 + a x + ∫ k (l, x) ∂ν(l)`, for a real `a` and a finite measure `ν` on the extended line, is an
+e-variable for the two-sided `1`-sub-Gaussian null. -/
 theorem isEVar_ofReal_one_add_integral_subgaussianCompensatedExp (a : ℝ) (ν : Measure EReal)
     [IsFiniteMeasure ν] (h : ∀ x, 0 ≤ 1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν) :
     IsEVar (fun x ↦ ENNReal.ofReal (1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν))
       (subgaussianNull 1) := by
-  have hmeas := measurable_subgaussianCompensatedExp_swap
-  have hJm : Measurable fun x ↦ ∫ l, subgaussianCompensatedExp l x ∂ν :=
-    (StronglyMeasurable.integral_prod_right (ν := ν)
-      (f := fun (x : ℝ) (l : EReal) ↦ subgaussianCompensatedExp l x)
-        hmeas.stronglyMeasurable).measurable
-  refine ⟨by fun_prop, fun μ hμ' ↦ ?_⟩
-  obtain ⟨hμ1, hμ⟩ := mem_subgaussianNull_iff_hasSubgaussianMGF.1 hμ'
-  have hint : Integrable (Function.uncurry fun (x : ℝ) (l : EReal) ↦ subgaussianCompensatedExp l x)
-      (μ.prod ν) := integrable_prod_subgaussianCompensatedExp hμ ν
-  have hJ : Integrable (fun x ↦ ∫ l, subgaussianCompensatedExp l x ∂ν) μ :=
-    hint.integral_prod_left
-  have hJle : ∫ x, ∫ l, subgaussianCompensatedExp l x ∂ν ∂μ ≤ 0 := by
-    rw [integral_integral_swap hint]
-    exact integral_nonpos fun l ↦ integral_subgaussianCompensatedExp_nonpos hμ l
-  have hid : Integrable (fun x : ℝ ↦ x) μ := hμ.integrable
-  have hx : Integrable (fun x ↦ a * x) μ := hid.const_mul a
-  have h1 : Integrable (fun x : ℝ ↦ 1 + a * x) μ := (integrable_const 1).add hx
-  have h2 : Integrable (fun x ↦ 1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν) μ := h1.add hJ
-  rw [← ofReal_integral_eq_lintegral_ofReal h2 (ae_of_all _ h), ENNReal.ofReal_le_one,
-    integral_add h1 hJ, integral_add (integrable_const 1) hx, integral_const_mul]
-  have hmean := integral_id_eq_zero hμ
-  simp only [hmean, integral_const, probReal_univ, smul_eq_mul, one_mul, mul_zero, add_zero]
-  linarith
+  -- the generators `k (l, ·)` and the compensators `a x` of [EVR26, Note 56, Proposition 5 (a)]
+  set θ : (ℝ ∙ (id : ℝ → ℝ)) × FiniteMeasure EReal :=
+    (⟨a • id, Submodule.smul_mem _ a (Submodule.mem_span_singleton_self _)⟩, ⟨ν, inferInstance⟩)
+  have hθ (x : ℝ) : generatorMixture subgaussianCompensatedExp θ.1 θ.2 x =
+      1 + a * x + ∫ l, subgaussianCompensatedExp l x ∂ν := by
+    rw [generatorMixture_apply]
+    simp [θ]
+  -- under a member of the null, `x` has mean zero and every `k (l, ·)` a nonpositive mean
+  set G : Set (ℝ → ℝ) := range fun l : ℝ ↦ fun x ↦ exp (l * x - ((1 : ℝ≥0) : ℝ) * l ^ 2 / 2) - 1
+  have hnull : subgaussianNull 1 = constraintNull G := subgaussianNull_def 1
+  have hsub (μ : Measure ℝ) (hμ : μ ∈ constraintNull G) :
+      IsProbabilityMeasure μ ∧ HasSubgaussianMGF id 1 μ :=
+    mem_subgaussianNull_iff_hasSubgaussianMGF.1 (by rwa [hnull])
+  have hL : constraintNull G ⊆
+      constraintNull ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)) := fun μ hμ ↦ by
+    obtain ⟨hμ1, hμ⟩ := hsub μ hμ
+    refine mem_constraintNull_iff.2 ⟨hμ1, fun ℓ hℓ ↦ ?_⟩
+    obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+    refine ⟨hμ.integrable.smul c, ?_⟩
+    simp only [Pi.smul_apply, id_eq, smul_eq_mul]
+    rw [integral_const_mul, integral_id_eq_zero hμ, mul_zero]
+  have hsG : constraintNull G ⊆ constraintNull (range subgaussianCompensatedExp) := fun μ hμ ↦ by
+    obtain ⟨hμ1, hμ⟩ := hsub μ hμ
+    exact mem_constraintNull_range_iff.2 ⟨hμ1, fun l ↦
+      ⟨integrable_subgaussianCompensatedExp hμ l, integral_subgaussianCompensatedExp_nonpos hμ l⟩⟩
+  have hE := isEVar_ofReal_generatorMixture measurable_subgaussianCompensatedExp
+    neg_three_halves_le_subgaussianCompensatedExp (fun ℓ hℓ ↦ by
+      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
+      fun_prop) hL hsG (mem_generatorParams_iff.2 fun x ↦ by rw [hθ]; exact h x)
+  rw [hnull]
+  simpa only [hθ] using hE
 
 /-! ### Completeness -/
 

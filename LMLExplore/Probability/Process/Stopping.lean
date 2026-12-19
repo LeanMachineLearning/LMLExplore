@@ -40,6 +40,8 @@ which the process dominates its lift.
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
+* `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
+  union of the sets `{τ ≤ n}` over `n : ℕ`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
   event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
@@ -136,6 +138,14 @@ theorem IsStoppingTime.min_natCast (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
     IsStoppingTime ℱ fun ω ↦ min (τ ω) n := by
   rw [Nat.cast_withTop]
   exact hτ.min_const n
+
+/-- A time with values in `WithTop ℕ` is finite exactly where it is at most some `n : ℕ`. -/
+theorem iUnion_setOf_le_natCast (τ : Ω → WithTop ℕ) :
+    ⋃ n : ℕ, {ω | τ ω ≤ n} = {ω | τ ω < ⊤} := by
+  ext ω
+  cases h : τ ω
+  · simp [h]
+  · simpa [h] using ⟨_, le_rfl⟩
 
 /-- For stopping times `τ` and `σ` with values in `WithTop ℕ`, the event `{τ ≤ σ, τ < ⊤}` that `τ`
 is finite and comes no later than `σ` is measurable. -/

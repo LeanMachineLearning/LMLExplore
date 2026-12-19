@@ -10,22 +10,32 @@ public import Mathlib.Probability.ProductMeasure
 public import Mathlib.Probability.StrongLaw
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegrable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.Indicator
+import Mathlib.Probability.BorelCantelli
+import TauCeti.Probability.Independence.Basic
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.StrongLaw
 
 /-!
-# The strong law with an infinite mean, and the growth rate of products of i.i.d. factors
+# The strong law with an infinite mean, its converse, and products of i.i.d. factors
 
 Under `Measure.infinitePi (fun _ : ℕ ↦ μ)`, the coordinates are i.i.d. of law `μ`, so Tau Ceti's
 strong laws `TauCeti.Probability.strong_law_ae_infinitePi` (finite mean) and
 `TauCeti.Probability.strong_law_ae_real_of_lintegral_eq_top` (infinite mean) apply to functions of
 them. Combined, they give that the averages of `ψ + χ` along the coordinates tend to `+∞` when `ψ`
 is integrable and `χ` has a positive part of infinite mean and a negative part of finite mean.
+
+**The converse of the strong law.** Independent, identically distributed random variables in a
+real normed space whose common law is not integrable have averages that diverge almost surely:
+since `∫⁻ ‖X 0‖ ≤ ∑' n, P (n < ‖X 0‖)` (`MeasureTheory.lintegral_enorm_le_tsum_measure_lt`), the
+independent events `{n < ‖X n‖}` have probabilities that are not summable, so infinitely many of
+them occur (the second Borel–Cantelli lemma), while convergent averages force `(1/n) • X n → 0`.
 
 **Products of i.i.d. factors.** For pairwise independent, identically distributed factors
 `X k : Ω → ℝ≥0∞`, the strong law for their logarithms gives the almost sure growth rate of the
@@ -44,6 +54,9 @@ the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-int
 
 ## Main statements
 
+* `ProbabilityTheory.ae_not_tendsto_average_of_not_integrable`: **the converse of the strong law**:
+  for independent, identically distributed random variables in a real normed space that are not
+  integrable, the averages diverge almost surely.
 * `ProbabilityTheory.ae_tendsto_average_add_atTop_infinitePi`: if `ψ` is integrable and `χ` is
   measurable, with a negative part of finite mean and a positive part of infinite mean, then
   almost surely the averages of `ψ (x i) + χ (x i)` tend to `+∞`.
@@ -112,6 +125,46 @@ theorem ae_tendsto_average_add_atTop_infinitePi {α : Type*} [MeasurableSpace α
   simp_rw [smul_eq_mul] at hψx
   simp_rw [Finset.sum_add_distrib, mul_add]
   exact hψx.add_atTop (by simpa only [div_eq_inv_mul] using hχx)
+
+/-- **The converse of the strong law of large numbers.** For independent, identically distributed
+random variables `X n` in a real normed space that are not integrable, almost surely their averages
+`(1/n) ∑ i < n, X i` do not converge. -/
+theorem ae_not_tendsto_average_of_not_integrable {Ω E : Type*} {mΩ : MeasurableSpace Ω}
+    {μ : Measure Ω} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace E]
+    [OpensMeasurableSpace E] {X : ℕ → Ω → E} (hX : AEStronglyMeasurable (X 0) μ)
+    (hindep : iIndepFun X μ) (hident : ∀ n, IdentDistrib (X n) (X 0) μ μ)
+    (hint : ¬ Integrable (X 0) μ) :
+    ∀ᵐ ω ∂μ, ¬ ∃ c : E,
+      Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • ∑ i ∈ Finset.range n, X i ω) atTop (𝓝 c) := by
+  obtain ⟨Y, hY, hXY, hindepY, hidentY, -⟩ := hindep.exists_measurable_ae_eq_of_identDistrib hident
+  -- the independent events `{n < ‖Y n‖}`, of probabilities `μ {n < ‖X 0‖}` that are not summable
+  have hlt (n : ℕ) : MeasurableSet {y : E | (n : ℝ) < ‖y‖} :=
+    measurableSet_lt measurable_const measurable_norm
+  have hsm (n : ℕ) : MeasurableSet (Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) := hY n (hlt n)
+  have hindep_s : iIndepSet (fun n ↦ Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) μ :=
+    (iIndepSet_iff_meas_biInter hsm).2 fun _ ↦ hindepY.meas_biInter fun n _ ↦ ⟨_, hlt n, rfl⟩
+  have hsum : ∑' n : ℕ, μ (Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) = ∞ := by
+    rw [tsum_congr fun n ↦ (hidentY n).measure_mem_eq (hlt n)]
+    have hY0 := hX.congr (hXY 0)
+    refine not_lt_top_iff.1 fun hlt_top ↦ hint (Integrable.congr ?_ (hXY 0).symm)
+    exact ⟨hY0, (lintegral_enorm_le_tsum_measure_lt hY0).trans_lt hlt_top⟩
+  -- by the second Borel–Cantelli lemma, almost surely `n < ‖Y n‖` for infinitely many `n`
+  have := hindep.isProbabilityMeasure
+  have hlimsup : ∀ᵐ ω ∂μ, ω ∈ limsup (fun n ↦ Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) atTop :=
+    (mem_ae_iff_prob_eq_one (MeasurableSet.measurableSet_limsup hsm)).2
+      (measure_limsup_eq_one hsm hindep_s hsum)
+  have hfreq : ∀ᵐ ω ∂μ, ∃ᶠ n : ℕ in atTop, (n : ℝ) < ‖Y n ω‖ :=
+    hlimsup.mono fun ω hω ↦ mem_limsup_iff_frequently_mem.1 hω
+  filter_upwards [hfreq, ae_all_iff.2 hXY] with ω hω hXYω
+  rintro ⟨c, hc⟩
+  -- convergent averages force `‖Y n ω‖ < n` eventually
+  have h0 := LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average (x := fun i ↦ Y i ω)
+    (by simpa only [hXYω] using hc)
+  obtain ⟨n, hn, hn0, hnY⟩ := (hω.and_eventually ((eventually_ne_atTop 0).and
+    (h0.norm.eventually (gt_mem_nhds (by simp : ‖(0 : E)‖ < 1))))).exists
+  have hpos : (0 : ℝ) < n := Nat.cast_pos.2 (Nat.pos_of_ne_zero hn0)
+  rw [norm_smul, norm_inv, Real.norm_natCast, inv_mul_lt_one₀ hpos] at hnY
+  exact lt_asymm hn hnY
 
 /-- The truncations of an integrable function tend to it in `L¹`: `∫ |f - truncation f A| → 0`
 as `A → ∞`, by dominated convergence (compare `tendsto_integral_truncation`). -/
