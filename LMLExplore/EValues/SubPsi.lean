@@ -187,6 +187,11 @@ theorem mem_subPsiBets_iff {e : E → ℝ≥0∞} :
     e ∈ subPsiBets ψ Λ ↔ ∃ t ∈ Λ, (fun x ↦ ENNReal.ofReal (exp (⟪t, x⟫ - ψ t))) = e :=
   Iff.rfl
 
+/-- The exponential `x ↦ exp (⟪t, x⟫ - ψ t)` of a parameter of `Λ` is a sub-ψ bet. -/
+theorem exp_inner_mem_subPsiBets {t : E} (ht : t ∈ Λ) :
+    (fun x ↦ ENNReal.ofReal (exp (⟪t, x⟫ - ψ t))) ∈ subPsiBets ψ Λ :=
+  mem_subPsiBets_iff.2 ⟨t, ht, rfl⟩
+
 /-- The sub-ψ bets grow with the set of parameters. -/
 @[gcongr]
 theorem subPsiBets_mono (h : Λ ⊆ Λ') : subPsiBets ψ Λ ⊆ subPsiBets ψ Λ' :=
@@ -206,7 +211,7 @@ theorem hasMGFBound_inner_of_mem_polarNull [MeasurableSpace E] [BorelSpace E] {�
     LMLExplore.HasMGFBound (fun x ↦ ⟪u, x⟫) (fun s ↦ ψ (s • u)) {s | s • u ∈ Λ} μ := by
   refine (LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one
     (by fun_prop : Continuous fun x : E ↦ ⟪u, x⟫).aemeasurable).2 fun s hs ↦ ?_
-  have h := lintegral_le_one_of_mem_polarNull hμ (mem_subPsiBets_iff.2 ⟨s • u, hs, rfl⟩)
+  have h := lintegral_le_one_of_mem_polarNull hμ (exp_inner_mem_subPsiBets hs)
   simpa only [real_inner_smul_left] using h
 
 end InnerProductSpace
@@ -218,8 +223,8 @@ theorem mem_subPsiBets_real_iff {e : ℝ → ℝ≥0∞} :
 
 /-- The exponential of a parameter of `Λ` is a sub-ψ bet. -/
 theorem exp_mem_subPsiBets (ht : t ∈ Λ) :
-    (fun x ↦ ENNReal.ofReal (exp (t * x - ψ t))) ∈ subPsiBets ψ Λ :=
-  mem_subPsiBets_real_iff.2 ⟨t, ht, rfl⟩
+    (fun x ↦ ENNReal.ofReal (exp (t * x - ψ t))) ∈ subPsiBets ψ Λ := by
+  simpa only [Real.inner_apply] using exp_inner_mem_subPsiBets ht
 
 /-- **The null of the sub-ψ bets is a bound on the moment generating function**: a measure on the
 line belongs to it exactly when the moment generating function of the identity is bounded by

@@ -82,58 +82,6 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {ψ : E �
 
 /-! ### The complete class -/
 
-/-- The point mass at `0` is a uniform Slater point for the linear functions. -/
-private lemma single_zero_mem_finSuppConstraintLaws :
-    Finsupp.single (0 : E) 1 ∈ finSuppConstraintLaws (innerFunctions E : Set (E → ℝ)) := by
-  classical
-  refine mem_finSuppConstraintLaws_iff.2 ⟨fun x ↦ ?_, by simp [Finsupp.sum_single_index],
-    fun ℓ hℓ ↦ ?_⟩
-  · rw [Finsupp.single_apply]
-    split_ifs <;> norm_num
-  · obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
-    simp [Finsupp.sum_single_index]
-
-/-- A finitely supported symmetric law, with mean zero for the linear functions, on whose support
-the linear functions are determined (condition (I) of [EVR26, Note 56, Theorem 4]). -/
-private lemma exists_mem_finSuppConstraintLaws_innerFunctions [FiniteDimensional ℝ E] :
-    ∃ q' ∈ finSuppConstraintLaws (innerFunctions E : Set (E → ℝ)),
-      ∀ ℓ ∈ innerFunctions E, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0 := by
-  classical
-  set b := stdOrthonormalBasis ℝ E
-  set A : Finset E := insert 0 (Finset.univ.image b ∪ Finset.univ.image fun i ↦ -b i)
-  have hA : (0 : ℝ) < A.card := by exact_mod_cast (Finset.insert_nonempty _ _).card_pos
-  have hneg : ∀ x ∈ A, -x ∈ A := by
-    intro x hx
-    simp only [A, Finset.mem_insert, Finset.mem_union, Finset.mem_image, Finset.mem_univ,
-      true_and] at hx ⊢
-    rcases hx with rfl | ⟨i, rfl⟩ | ⟨i, rfl⟩
-    · exact Or.inl neg_zero
-    · exact Or.inr (Or.inr ⟨i, rfl⟩)
-    · exact Or.inr (Or.inl ⟨i, (neg_neg _).symm⟩)
-  have hsum (ℓ : E → ℝ) (hℓ : ℓ ∈ innerFunctions E) : ∑ x ∈ A, ℓ x = 0 := by
-    obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
-    have h : ∑ x ∈ A, ⟪a, x⟫ = ∑ x ∈ A, ⟪a, -x⟫ :=
-      Finset.sum_nbij' (fun x ↦ -x) (fun x ↦ -x) hneg hneg (by simp) (by simp) (by simp)
-    simp only [inner_neg_right, Finset.sum_neg_distrib] at h
-    linarith
-  obtain ⟨q, hq, hqA, -, -⟩ := exists_mem_finSuppConstraintLaws_of_sum (G := innerFunctions E)
-    (A := A) (w := fun _ ↦ 1 / A.card) (fun _ _ ↦ by positivity)
-    (by rw [Finset.sum_const, nsmul_eq_mul]; field_simp)
-    (fun ℓ hℓ ↦ by rw [← Finset.mul_sum, hsum ℓ hℓ, mul_zero])
-  refine ⟨q, hq, fun ℓ hℓ hℓq ↦ ?_⟩
-  obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
-  -- `⟪a, b i⟫ = 0` for every vector `b i` of the basis, so `a = 0`
-  have hb (i) : ⟪b i, a⟫ = 0 := by
-    have hi : b i ∈ A := Finset.mem_insert_of_mem (Finset.mem_union_left _
-      (Finset.mem_image_of_mem _ (Finset.mem_univ i)))
-    rw [real_inner_comm]
-    exact hℓq _ (Finsupp.mem_support_iff.2 (by rw [hqA _ hi]; positivity))
-  have ha : a = 0 := by
-    rw [← b.sum_repr' a]
-    simp [hb]
-  subst ha
-  exact funext fun x ↦ inner_zero_left x
-
 /-- The **parameters of the complete class** of the two-sided sub-ψ null [EVR26, Note 56, §7]: the
 pairs `(a, ν)` of a vector and a finite measure on the parameter space for which
 `1 + ⟪a, x⟫ + ∫ k ω x ∂ν(ω)` (`generatorMixture` with the kernel `subPsiKernel`) is nonnegative at
@@ -190,7 +138,8 @@ theorem isCompact_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
   rw [subPsiClassParams_eq_preimage]
   exact ((innerEquiv (E := E)).toHomeomorph.prodCongr (Homeomorph.refl _)).isCompact_preimage.2
-    (isCompact_generatorParams hs single_zero_mem_finSuppConstraintLaws hps hq' hLq')
+    (isCompact_generatorParams hs single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq'
+      hLq')
 
 /-- **The parameters of the class form a metrizable space** (part of [EVR26, Note 56,
 Theorem 9 (2)]), under (A1) with `c₁ > 0`, (A2) and (A3). -/
@@ -201,7 +150,8 @@ theorem metrizableSpace_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
     TopologicalSpace.MetrizableSpace (subPsiClassParams ψ D r) := by
   obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
-  have := metrizableSpace_generatorParams hs single_zero_mem_finSuppConstraintLaws hps hq' hLq'
+  have := metrizableSpace_generatorParams hs single_zero_mem_finSuppConstraintLaws_innerFunctions
+    hps hq' hLq'
   set Φ := (innerEquiv (E := E)).toHomeomorph.prodCongr
     (Homeomorph.refl (FiniteMeasure (subPsiParams ψ D r)))
   have hΦ : ∀ θ ∈ subPsiClassParams ψ D r,
@@ -220,7 +170,8 @@ theorem mass_le_one_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
     θ.2.mass ≤ 1 := by
   obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
   exact mass_le_one_of_mem_generatorParams (θ := (innerEquiv θ.1, θ.2))
-    single_zero_mem_finSuppConstraintLaws hps (by rwa [subPsiClassParams_eq_preimage] at hθ)
+    single_zero_mem_finSuppConstraintLaws_innerFunctions hps
+    (by rwa [subPsiClassParams_eq_preimage] at hθ)
     fun x ↦
       (BoundedContinuousFunction.mkOfCompact ⟨_, hs x⟩).integrable _
 
@@ -295,7 +246,7 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
       obtain ⟨q, hq, hqy⟩ := exists_mem_finSuppConstraintLaws_subPsiConstraints_pos hr hc₁
         (fun l hl ↦ (hψ₁ l hl).1) hψ₂ hψ₃ y
       exact ⟨q, finSuppConstraintLaws_anti sdiff_subset hq, hqy⟩) hs hG
-    single_zero_mem_finSuppConstraintLaws hps hq' hLq' hfG
+    single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq' hfG
   obtain ⟨a, ha⟩ := mem_innerFunctions_iff.1 θ.1.property
   refine ⟨(a, θ.2), fun x ↦ ?_, fun x ↦ ?_⟩
   · simpa only [ha] using mem_generatorParams_iff.1 hθ x

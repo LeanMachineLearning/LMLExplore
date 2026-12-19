@@ -336,7 +336,7 @@ private lemma lintegral_ofReal_coordBet_le_one [FiniteDimensional ℝ E]
   rintro _ ⟨l, ⟨hlD, hl0⟩, rfl⟩
   rw [mem_preimage, mem_Iic]
   simp only [coordBet_subPsiCoord hl0]
-  exact lintegral_le_one_of_mem_polarNull hμ (mem_subPsiBets_iff.2 ⟨l, hlD, rfl⟩)
+  exact lintegral_le_one_of_mem_polarNull hμ (exp_inner_mem_subPsiBets hlD)
 
 /-- **Exponential moments at the points of the parameter space near `0`** (part of
 [EVR26, Note 56, Lemma 9.1 (d)]): for a finite-dimensional `E`, for every point `(t, v, ρ)` of the
