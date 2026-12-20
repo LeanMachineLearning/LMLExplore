@@ -29,7 +29,7 @@ This file builds the parameter space and the kernel of the complete class of thi
 [EVR26, Note 56, §7]. It proves Lemma 9.3 there, with (c) in a weaker form (some lower bound `-M`,
 not the explicit `M₀`), and part of Lemma 9.2 (the symmetric three-point laws and condition (C)).
 The conditions, for `r > 0`, are:
-* (A1) `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for `‖l‖ ≤ r`, with `0 < c₁`;
+* (A1) `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for the parameters `l ∈ D` with `‖l‖ ≤ r`, with `0 < c₁`;
 * (A2) for every `δ > 0` there is `m > 0` with `m ≤ ψ l` for the parameters `l ∈ D` with
   `δ ≤ ‖l‖`;
 * (A3) for every `x`, `⟪l, x⟫ - ψ l → -∞` as `l ∈ D` leaves the compact subsets of `E`
@@ -209,11 +209,12 @@ instance [FiniteDimensional ℝ E] : TopologicalSpace.MetrizableSpace (subPsiPar
   inferInstance
 
 /-- **Where the parameters lie.** Under the curvature bounds `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for
-`‖l‖ ≤ r` (condition (A1) of [EVR26, Note 56, §7]) and `m ≤ ψ` on the parameters of `D` of norm at
-least `r`, the points `(t, u, ρ)` of the parameter space have `t ∈ [0, r]`, `‖u‖ = 1` and
-`ρ ∈ [2 c₁, 2 c₂]`, and its points `(l, w)` have `w ∈ [0, exp (-m)]`. -/
+the parameters `l ∈ D` with `‖l‖ ≤ r` (condition (A1) of [EVR26, Note 56, §7]) and `m ≤ ψ` on
+the parameters of `D` of norm at least `r`, the points `(t, u, ρ)` of the parameter space have
+`t ∈ [0, r]`, `‖u‖ = 1` and `ρ ∈ [2 c₁, 2 c₂]`, and its points `(l, w)` have
+`w ∈ [0, exp (-m)]`. -/
 theorem subPsiParams_subset {m : ℝ}
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψm : ∀ l ∈ D, r ≤ ‖l‖ → m ≤ ψ l) :
     subPsiParams ψ D r ⊆ Sum.inl '' (Icc 0 r ×ˢ sphere 0 1 ×ˢ Icc (2 * c₁) (2 * c₂)) ∪
       Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
@@ -225,7 +226,7 @@ theorem subPsiParams_subset {m : ℝ}
   rcases lt_or_ge ‖l‖ r with hlr | hlr
   · rw [subPsiCoord_of_lt hlr]
     have hl2 : 0 < ‖l‖ ^ 2 := by positivity
-    obtain ⟨h1, h2⟩ := hψ₁ l hlr.le
+    obtain ⟨h1, h2⟩ := hψ₁ l hlD hlr.le
     refine Or.inl ⟨_, ⟨⟨norm_nonneg _, hlr.le⟩, ?_, ?_, ?_⟩, rfl⟩
     · simp only [mem_sphere_zero_iff_norm, norm_smul, norm_inv, norm_norm]
       exact inv_mul_cancel₀ (norm_ne_zero_iff.2 hl0)
@@ -238,7 +239,7 @@ theorem subPsiParams_subset {m : ℝ}
 
 /-- The positive lower bound `m` of `ψ` away from `0` given by condition (A2). -/
 private lemma exists_subPsiParams_subset (hr : 0 < r)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) :
     ∃ m > 0, subPsiParams ψ D r ⊆ Sum.inl '' (Icc 0 r ×ˢ sphere 0 1 ×ˢ Icc (2 * c₁) (2 * c₂)) ∪
       Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
@@ -248,7 +249,7 @@ private lemma exists_subPsiParams_subset (hr : 0 < r)
 /-- **The parameter space is compact** [EVR26, Note 56, §7], for a finite-dimensional `E`, under
 (A1) and (A2). -/
 theorem isCompact_subPsiParams [FiniteDimensional ℝ E] (hr : 0 < r)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) :
     IsCompact (subPsiParams ψ D r) := by
   obtain ⟨m, -, hT⟩ := exists_subPsiParams_subset hr hψ₁ hψ₂
@@ -314,7 +315,7 @@ theorem exp_inner_sub_sub_one_eq_ite_add_mul_subPsiKernel {l : E} (hl : l ≠ 0)
 /-- **The kernel at `0` is `-1`** [EVR26, Note 56, Lemma 9.3 (b)] at every point of the parameter
 space, under (A1) with `c₁ > 0` and (A2). -/
 theorem subPsiKernel_zero_right (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) {z : (ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)}
     (hz : z ∈ subPsiParams ψ D r) :
     subPsiKernel z 0 = -1 := by
@@ -338,7 +339,7 @@ theorem subPsiKernel_zero_right (hr : 0 < r) (hc₁ : 0 < c₁)
 /-- **The kernel is bounded below** on the parameter space by some `-M`, under (A1) with `c₁ > 0`
 and (A2) (a weaker form of [EVR26, Note 56, Lemma 9.3 (c)], without the explicit bound `M₀`). -/
 theorem exists_forall_neg_le_subPsiKernel (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) :
     ∃ M, ∀ z ∈ subPsiParams ψ D r, ∀ x, -M ≤ subPsiKernel z x := by
   obtain ⟨m, hm, hT⟩ := exists_subPsiParams_subset hr hψ₁ hψ₂
@@ -532,7 +533,7 @@ private lemma continuousAt_subPsiKernel_infty [FiniteDimensional ℝ E]
 parameter space and `E`, for a finite-dimensional `E`, under (A1) with `c₁ > 0`, (A2) and
 (A3). -/
 theorem continuous_subPsiKernel [FiniteDimensional ℝ E] (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     Continuous (uncurry ((subPsiParams ψ D r).domRestrict subPsiKernel)) := by
@@ -569,7 +570,7 @@ theorem continuous_subPsiKernel [FiniteDimensional ℝ E] (hr : 0 < r) (hc₁ : 
 `ε ∈ (0, 1 / 2]` with `1 - 2 ε' + ε' (exp ⟪l, y⟫ + exp (-⟪l, y⟫)) ≤ exp (ψ l)` for every
 `ε' ∈ [0, ε]` and `l ∈ D`. -/
 private lemma exists_forall_one_sub_two_mul_add_mul_le_exp (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) {y : E}
     (hy : Tendsto (fun l ↦ ⟪l, y⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot)
     (hy' : Tendsto (fun l ↦ ⟪l, -y⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
@@ -586,7 +587,7 @@ private lemma exists_forall_one_sub_two_mul_add_mul_le_exp (hr : 0 < r) (hc₁ :
   obtain ⟨m₀, hm₀, hψm₀⟩ := hψ₂ r hr
   have hψ0 (l : E) (hl : l ∈ D) : 0 ≤ ψ l := by
     rcases le_total ‖l‖ r with h | h
-    · exact (by positivity : 0 ≤ c₁ * ‖l‖ ^ 2).trans (hψ₁ l h)
+    · exact (by positivity : 0 ≤ c₁ * ‖l‖ ^ 2).trans (hψ₁ l hl h)
     · exact hm₀.le.trans (hψm₀ l hl h)
   obtain ⟨C, hC, hCD⟩ := (hasBasis_cocompact.inf_principal D).eventually_iff.1
     ((hy.eventually (eventually_le_atBot (-log 2))).and
@@ -618,7 +619,7 @@ private lemma exists_forall_one_sub_two_mul_add_mul_le_exp (hr : 0 < r) (hc₁ :
       have hε'y : 2 * ε' * ‖y‖ ^ 2 ≤ c₁ := by
         rw [le_div_iff₀ (by positivity)] at hε'2
         nlinarith [sq_nonneg ‖y‖]
-      have h1 := hψ₁ l (hls.trans hsr)
+      have h1 := hψ₁ l hl (hls.trans hsr)
       have h2 := add_one_le_exp (ψ l)
       nlinarith [mul_le_mul_of_nonneg_left hc (by linarith : (0 : ℝ) ≤ 2 * ε'),
         mul_le_mul_of_nonneg_left hv (by linarith : (0 : ℝ) ≤ 2 * ε'), sq_nonneg ‖l‖]
@@ -652,7 +653,7 @@ the lower bound of (A1) with `c₁ > 0`, (A2), and (A3) at `y` and `-y`, there i
 such that for every `ε' ∈ [0, ε]` the law `(1 - 2 ε') δ_0 + ε' (δ_y + δ_{-y})` is a probability
 measure under which every sub-ψ bet has mean at most `1`. -/
 theorem exists_smul_dirac_add_mem_polarNull_subPsiBets (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) {y : E}
     (hy : Tendsto (fun l ↦ ⟪l, y⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot)
     (hy' : Tendsto (fun l ↦ ⟪l, -y⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
@@ -689,7 +690,7 @@ theorem exists_smul_dirac_add_mem_polarNull_subPsiBets (hr : 0 < r) (hc₁ : 0 <
 `c₁ > 0`, (A2) and (A3), every `y` is charged by a law of `finSuppConstraintLaws` of the
 constraints of the two-sided sub-ψ null. -/
 theorem exists_mem_finSuppConstraintLaws_subPsiConstraints_pos (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) (y : E) :
     ∃ q ∈ finSuppConstraintLaws (subPsiConstraints ψ D), 0 < q y := by

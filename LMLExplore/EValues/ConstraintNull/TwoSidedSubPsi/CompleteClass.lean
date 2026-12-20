@@ -113,7 +113,7 @@ private lemma subPsiClassParams_eq_preimage :
 parameter space: it is compact, the kernel is continuous in the parameter, and the point mass at
 `0` is a uniform Slater point. -/
 private lemma generators_spec (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     CompactSpace (subPsiParams ψ D r) ∧
@@ -130,7 +130,7 @@ private lemma generators_spec (hr : 0 < r) (hc₁ : 0 < c₁)
 for the product of the topology of `E` and the topology of weak convergence of the finite
 measures on the parameter space, under (A1) with `c₁ > 0`, (A2) and (A3). -/
 theorem isCompact_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     IsCompact (subPsiClassParams ψ D r) := by
@@ -144,7 +144,7 @@ theorem isCompact_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
 /-- **The parameters of the class form a metrizable space** (part of [EVR26, Note 56,
 Theorem 9 (2)]), under (A1) with `c₁ > 0`, (A2) and (A3). -/
 theorem metrizableSpace_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     TopologicalSpace.MetrizableSpace (subPsiClassParams ψ D r) := by
@@ -163,7 +163,7 @@ theorem metrizableSpace_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
 /-- **The measures of the class have mass at most `1`** (part of [EVR26, Note 56,
 Theorem 9 (2)]), under (A1) with `c₁ > 0`, (A2) and (A3). -/
 theorem mass_le_one_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot)
     {θ : E × FiniteMeasure (subPsiParams ψ D r)} (hθ : θ ∈ subPsiClassParams ψ D r) :
@@ -178,7 +178,7 @@ theorem mass_le_one_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
 /-- **The vectors of the class are bounded** (part of [EVR26, Note 56, Theorem 9 (2)]), under
 (A1) with `c₁ > 0`, (A2) and (A3). -/
 theorem exists_forall_norm_le_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     ∃ R, ∀ θ ∈ subPsiClassParams ψ D r, ‖θ.1‖ ≤ R :=
@@ -188,16 +188,16 @@ theorem exists_forall_norm_le_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 <
 /-- **Every function with mean at most `1` under the finitely supported members of the
 two-sided sub-ψ null is below a member of the class** [EVR26, Note 56, Theorem 9 (3), finitary
 form]. Let `E` be a finite-dimensional real inner product space with its Borel σ-algebra, `r > 0`,
-and `ψ : E → ℝ` with (A1) `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for `‖l‖ ≤ r`, where `c₁ > 0`, (A2)
-`ψ` bounded below by a positive constant on the parameters of `D` of norm at least `δ`, for every
-`δ > 0`, and (A3) `⟪l, x⟫ - ψ l → -∞` as `l ∈ D` leaves the compact subsets of `E`, for every `x`.
-If `f : E → ℝ≥0∞`, measurable or not, has mean at most `1` under every probability measure carried
-by a finite set under which every sub-ψ bet `exp (⟪l, x⟫ - ψ l)`, `l ∈ D`, has mean at most `1`,
-then `f x ≤ 1 + ⟪a, x⟫ + ∫ k ω x ∂ν(ω)` at every point `x`, for some `(a, ν)` in the parameters
-of the class. -/
+and `ψ : E → ℝ` with (A1) `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for the parameters `l ∈ D` with
+`‖l‖ ≤ r`, where `c₁ > 0`, (A2) `ψ` bounded below by a positive constant on the parameters of
+`D` of norm at least `δ`, for every `δ > 0`, and (A3) `⟪l, x⟫ - ψ l → -∞` as `l ∈ D` leaves the
+compact subsets of `E`, for every `x`. If `f : E → ℝ≥0∞`, measurable or not, has mean at most `1`
+under every probability measure carried by a finite set under which every sub-ψ bet
+`exp (⟪l, x⟫ - ψ l)`, `l ∈ D`, has mean at most `1`, then `f x ≤ 1 + ⟪a, x⟫ + ∫ k ω x ∂ν(ω)` at
+every point `x`, for some `(a, ν)` in the parameters of the class. -/
 theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [BorelSpace E]
     (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) {f : E → ℝ≥0∞}
     (hf : ∀ μ ∈ polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ},
@@ -207,11 +207,6 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
   obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
   -- Step 1: `f` is a finitary bet of the nonzero constraints
-  have hψ0 : ψ 0 = 0 := by
-    have h := hψ₁ 0 (by rw [norm_zero]; exact hr.le)
-    simp only [norm_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
-      mul_zero] at h
-    linarith [h.1, h.2]
   have hfG : f ∈ finitaryBets (subPsiConstraints ψ D \ {0}) := by
     refine mem_finitaryBets_iff.2 fun q hq ↦ ?_
     obtain ⟨hq0, hq1, hqG⟩ := mem_finSuppConstraintLaws_iff.1 hq
@@ -229,10 +224,14 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
     obtain ⟨l, hl, rfl⟩ := mem_subPsiConstraints_iff.1 hg
     have hl0 : l ≠ 0 := by
       rintro rfl
+      have h := hψ₁ 0 hl (by rw [norm_zero]; exact hr.le)
+      simp only [norm_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+        mul_zero] at h
+      have hψ0 : ψ 0 = 0 := le_antisymm h.2 h.1
       exact hg0 (funext fun x ↦ by simp [hψ0])
     have hψl : 0 < ψ l := by
       rcases le_or_gt ‖l‖ r with h | h
-      · exact (by positivity : 0 < c₁ * ‖l‖ ^ 2).trans_le (hψ₁ l h).1
+      · exact (by positivity : 0 < c₁ * ‖l‖ ^ 2).trans_le (hψ₁ l hl h).1
       · obtain ⟨m, hm, hψm⟩ := hψ₂ r hr
         exact hm.trans_le (hψm l hl h.le)
     refine ⟨fun x ↦ if ‖l‖ < r then ⟪l, x⟫ else 0, mem_innerFunctions_iff.2
@@ -244,7 +243,7 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
   -- Step 3: the normalized generators theorem
   obtain ⟨θ, hθ, hfθ⟩ := exists_le_ofReal_generatorMixture_of_mem_finitaryBets (fun y ↦ by
       obtain ⟨q, hq, hqy⟩ := exists_mem_finSuppConstraintLaws_subPsiConstraints_pos hr hc₁
-        (fun l hl ↦ (hψ₁ l hl).1) hψ₂ hψ₃ y
+        (fun l hl h ↦ (hψ₁ l hl h).1) hψ₂ hψ₃ y
       exact ⟨q, finSuppConstraintLaws_anti sdiff_subset hq, hqy⟩) hs hG
     single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq' hfG
   obtain ⟨a, ha⟩ := mem_innerFunctions_iff.1 θ.1.property
