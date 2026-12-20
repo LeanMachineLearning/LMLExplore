@@ -50,6 +50,9 @@ e-variables are `ℝ≥0∞`-valued.
   of e-variables is closed under quasi-sure equality and solid in the quasi-sure order
   (`ProbabilityTheory.quasiSure`), among measurable functions, and
   `ProbabilityTheory.IsEVar.min_const`: the truncation `min E c` of an e-variable is an e-variable.
+* `ProbabilityTheory.IsEVar.exists_isEVar_le_add_toReal_eq`: for finite-valued e-variables
+  `X` and `Y` and real weights `a, b ≥ 0` with `a + b = 1`, there is an e-variable bounded by
+  `X + Y` whose real values are the convex combination with weights `a` and `b`.
 * `ProbabilityTheory.IsExactEVar.integral_toReal_sub_one_eq_zero`: under a probability measure of
   the null, the gain `E - 1` of an exact e-variable has expectation `0`.
 * `ProbabilityTheory.isEVar_rnDeriv`, `ProbabilityTheory.isExactEVar_rnDeriv`: a likelihood
@@ -93,6 +96,9 @@ e-variables are `ℝ≥0∞`-valued.
   coordinates of a product space, where independence holds by construction.
 
 ## Implementation notes
+
+The convex combination lemma `IsEVar.exists_isEVar_le_add_toReal_eq` is adapted from the
+paper project `nickwkoning/lean_utility_optimal`.
 
 The truncation lemma `ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log` is
 adapted from `exists_bounded_lt_integral_of_lt_eintegral_log` of
@@ -192,6 +198,26 @@ theorem IsEVar.mono_ae (hF : IsEVar F S) (hE : Measurable E) (hEF : E ≤ᶠ[qua
 theorem IsEVar.min_const {X : Ω → ℝ≥0∞} (hX : IsEVar X S) (c : ℝ≥0∞) :
     IsEVar (fun ω ↦ min (X ω) c) S :=
   hX.mono (hX.measurable.min measurable_const) fun _ ↦ min_le_left _ _
+
+/-- For finite-valued e-variables `X` and `Y` and weights `a, b ≥ 0` with `a + b = 1`, there is an
+e-variable `Z ≤ X + Y` whose real values are `a X + b Y`. -/
+theorem IsEVar.exists_isEVar_le_add_toReal_eq {X Y : Ω → ℝ≥0∞}
+    (hX : IsEVar X S) (hY : IsEVar Y S) (hXfin : ∀ ω, X ω ≠ ⊤) (hYfin : ∀ ω, Y ω ≠ ⊤) {a b : ℝ}
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) :
+    ∃ Z, IsEVar Z S ∧ (∀ ω, Z ω ≤ X ω + Y ω) ∧
+      ∀ ω, (Z ω).toReal = a * (X ω).toReal + b * (Y ω).toReal := by
+  let Z (ω : Ω) : ℝ≥0∞ := ENNReal.ofReal a * X ω + ENNReal.ofReal b * Y ω
+  have ha' : ENNReal.ofReal a ≤ 1 := ENNReal.ofReal_le_one.mpr (by linarith only [hb, hab])
+  have hb' : ENNReal.ofReal b ≤ 1 := ENNReal.ofReal_le_one.mpr (by linarith only [ha, hab])
+  have hab' : ENNReal.ofReal a + ENNReal.ofReal b = 1 := by
+    rw [← ENNReal.ofReal_add ha hb, hab, ENNReal.ofReal_one]
+  refine ⟨Z, convex_isEVar S hX hY zero_le zero_le hab', fun ω ↦ ?_, fun ω ↦ ?_⟩
+  · calc
+      Z ω ≤ 1 * X ω + 1 * Y ω := by dsimp only [Z]; gcongr
+      _ = X ω + Y ω := by rw [one_mul, one_mul]
+  · rw [ENNReal.toReal_add (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hXfin ω))
+      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hYfin ω))]
+    simp only [ENNReal.toReal_mul, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb]
 
 /-- A measurable function quasi-surely equal to an exact e-variable is an exact e-variable. -/
 theorem IsExactEVar.congr (hE : IsExactEVar E S) (hF : Measurable F)
