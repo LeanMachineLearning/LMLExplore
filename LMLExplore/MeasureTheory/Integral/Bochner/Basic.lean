@@ -29,6 +29,10 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
   `MeasureTheory.mul_integral_le_integral_of_smul_le`: comparing integrals of a nonnegative real
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
+* `MeasureTheory.lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos`: for an almost everywhere
+  nonnegative weight `r` with almost everywhere measurable products `r Z` and `r X` and finite
+  integral of `r Z`, a nonpositive integral of `r (Z.toReal - X.toReal)` gives
+  `∫⁻ r Z ≤ ∫⁻ r X`.
 * `MeasureTheory.integral_le_const`: under a probability measure, an integrable real function that
   is almost surely at most `c` has expectation at most `c`.
 * `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
@@ -70,6 +74,11 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   (at least `c`) under the finite nonnegative (convex) combinations of members of `S`. They are
   used to bound integrals against signed combinations by the total variation
   (`ProbabilityTheory.le_mul_tvDist_of_isExactEVar`).
+
+## Implementation notes
+
+The weighted comparison lemma `lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos` is adapted
+from the paper project `nickwkoning/lean_utility_optimal`.
 -/
 
 public section
@@ -154,6 +163,35 @@ lemma mul_integral_le_integral_of_smul_le (h : c • μ ≤ ν) (hf0 : 0 ≤ᵐ[
     rw [integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul]
 
 end SMulMeasure
+
+section WeightedComparison
+
+open scoped ENNReal
+
+variable {α : Type*} {mα : MeasurableSpace α} {μ : Measure α}
+
+/-- Let `r` be nonnegative almost everywhere and let the weighted functions `r Z` and `r X` be
+almost everywhere measurable, with `∫⁻ r Z` finite. If the integral of the real gain
+`r (Z.toReal - X.toReal)` is nonpositive, then `∫⁻ r Z ≤ ∫⁻ r X`. -/
+lemma lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos {r : α → ℝ} {Z X : α → ℝ≥0∞}
+    (hr : ∀ᵐ x ∂μ, 0 ≤ r x)
+    (hZ : AEMeasurable (fun x ↦ ENNReal.ofReal (r x) * Z x) μ)
+    (hX : AEMeasurable (fun x ↦ ENNReal.ofReal (r x) * X x) μ)
+    (hZfin : (∫⁻ x, ENNReal.ofReal (r x) * Z x ∂μ) ≠ ∞)
+    (hgain : (∫ x, r x * ((Z x).toReal - (X x).toReal) ∂μ) ≤ 0) :
+    (∫⁻ x, ENNReal.ofReal (r x) * Z x ∂μ) ≤ ∫⁻ x, ENNReal.ofReal (r x) * X x ∂μ := by
+  by_cases hXfin : (∫⁻ x, ENNReal.ofReal (r x) * X x ∂μ) = ∞
+  · simp [hXfin]
+  -- When both integrals are finite, compare their real values through the integral of the gain.
+  refine (ENNReal.toReal_le_toReal hZfin hXfin).mp ?_
+  rw [← integral_toReal hZ (ae_lt_top' hZ hZfin), ← integral_toReal hX (ae_lt_top' hX hXfin),
+    ← sub_nonpos, ← integral_sub (integrable_toReal_of_lintegral_ne_top hZ hZfin)
+      (integrable_toReal_of_lintegral_ne_top hX hXfin)]
+  refine le_trans (le_of_eq (integral_congr_ae ?_)) hgain
+  filter_upwards [hr] with x hx
+  simp [ENNReal.toReal_mul, ENNReal.toReal_ofReal hx, mul_sub]
+
+end WeightedComparison
 
 variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {s : Finset ι}

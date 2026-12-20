@@ -10,6 +10,7 @@ import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.EValues.EffectiveSet.Density
 import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Function.L2Selector
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
