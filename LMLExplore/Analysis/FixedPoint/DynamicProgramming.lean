@@ -49,7 +49,7 @@ lower intervals `Set.Iic x` and the compatibility of the order with scalars (`Po
 
 * `LMLExplore.IsBlackwell.contractingWith`: a map satisfying Blackwell's conditions with modulus
   `γ < 1` is a `γ`-contraction, and `LMLExplore.IsBlackwell.of_isUniformSup` says that `B`
-  satisfies them (`LMLExplore.IsBlackwell.of_isGreatest_range` for an attained maximum).
+  satisfies them.
 * `LMLExplore.IsUniformSup.isLUB_range`: `B x` is the least upper bound of the values `T d x`, so
   `B` is determined by the maps `T d` (`LMLExplore.IsUniformSup.unique`).
 * `LMLExplore.IsBlackwell.le_of_map_le`, `LMLExplore.IsBlackwell.le_of_le_map`: if `T x ≤ x` then
@@ -116,42 +116,7 @@ structure IsUniformSup (e : E) (T : D → E → E) (B : E → E) : Prop where
   le (d : D) (x : E) : T d x ≤ B x
   exists_sub_smul_le (x : E) (ε : ℝ) (hε : 0 < ε) : ∃ d, B x - ε • e ≤ T d x
 
-/-- An attained maximum is a uniform supremum: if `B x` is the greatest of the values `T d x`, a
-decision greedy for `x` is `ε`-greedy for every `ε > 0`. -/
-lemma IsUniformSup.of_isGreatest_range [IsOrderedAddMonoid E] [PosSMulMono ℝ E] {e : E}
-    (he : 0 ≤ e) {T : D → E → E} {B : E → E} (hB : ∀ x, IsGreatest (range fun d ↦ T d x) (B x)) :
-    IsUniformSup e T B where
-  le d x := (hB x).2 ⟨d, rfl⟩
-  exists_sub_smul_le x ε hε := by
-    obtain ⟨d, hd⟩ := (hB x).1
-    exact ⟨d, hd.symm ▸ sub_le_self _ (smul_nonneg hε.le he)⟩
-
 end UniformSup
-
-/-! ### Blackwell's conditions for an attained maximum -/
-
-section Blackwell
-
-variable [AddCommGroup E] [PartialOrder E] [Module ℝ E] {e : E} {γ : ℝ≥0}
-
-/-- The maximum of maps satisfying Blackwell's conditions with modulus `γ` satisfies them, when it
-is attained: `B x` is the greatest of the values `T d x`. Unlike `IsBlackwell.of_isUniformSup`, this
-needs no approximation step. -/
-lemma IsBlackwell.of_isGreatest_range [IsOrderedAddMonoid E] {T : D → E → E} {B : E → E}
-    (hT : ∀ d, IsBlackwell e γ (T d)) (hB : ∀ x, IsGreatest (range fun d ↦ T d x) (B x)) :
-    IsBlackwell e γ B where
-  monotone x y hxy := by
-    obtain ⟨d, hd⟩ := (hB x).1
-    rw [← hd]
-    exact ((hT d).monotone hxy).trans ((hB y).2 ⟨d, rfl⟩)
-  map_add_smul_le x c hc := by
-    obtain ⟨d, hd⟩ := (hB (x + c • e)).1
-    rw [← hd]
-    refine ((hT d).map_add_smul_le x c hc).trans ?_
-    gcongr
-    exact (hB x).2 ⟨d, rfl⟩
-
-end Blackwell
 
 /-! ### Greedy decisions, policy iteration and modified policy iteration -/
 
