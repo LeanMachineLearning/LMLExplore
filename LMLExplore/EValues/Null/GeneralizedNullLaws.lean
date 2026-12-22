@@ -418,7 +418,7 @@ theorem countablyAdditivePart_mem_effectiveSet_sampleNull (hν : ν ∈ generali
     (k : ℕ) : countablyAdditivePart (ν k) ∈ effectiveSet (sampleNull S₁ (k + 1)) := by
   -- the block is in the block hull, the closed convex hull of the sample null
   have h := mem_blockHull_of_mem_generalizedNullLaws hν k
-  rw [blockHull_def, ← image_image, ← sampleNull_def] at h
+  rw [blockHull_def] at h
   exact countablyAdditivePart_mem_effectiveSet_of_mem_closure_convexHull h
 
 /-- **A measure below a block of a generalized null law is in the effective null of the sample
