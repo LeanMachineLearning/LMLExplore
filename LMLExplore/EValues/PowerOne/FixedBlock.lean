@@ -106,8 +106,9 @@ theorem iSup_testGap_eq_tvDistSets_blockHull (hS₁ : ∀ P ∈ S₁, P univ ≤
   -- the minimax identity for the sample nulls, whose closed convex hulls are the block hulls
   have h := iSup_testGap_eq_tvDistSets_closure_convexHull
     (measure_univ_le_one_of_mem_sampleNull hS₁ n) (measure_univ_le_one_of_mem_sampleNull h𝒜 n)
-    (by rw [sampleNull_def]; exact hS₁_ne.image _) (by rw [sampleNull_def]; exact h𝒜_ne.image _)
-  simpa only [sampleNull_def, image_image, iInf_image, iSup_image, ← blockHull_def] using h
+    (sampleNull_nonempty_iff.2 hS₁_ne) (sampleNull_nonempty_iff.2 h𝒜_ne)
+  simp only [← blockHull_def] at h
+  simpa only [sampleNull_def, iInf_image, iSup_image] using h
 
 /-- **Uniform separation by one test** [Ram26, Proposition 3.10, (i) ⇔ (ii)]. For a null `S₁` and
 alternatives `𝒬` of measures of mass at most one, a measurable test `φ` of `n` observations with
@@ -123,7 +124,7 @@ theorem exists_add_le_integral_iff_tvDistSets_blockHull_pos
   -- uniform separation for the sample nulls, whose closed convex hulls are the block hulls
   have h := exists_add_le_integral_iff_tvDistSets_closure_convexHull_pos
     (measure_univ_le_one_of_mem_sampleNull hS₁ n) (measure_univ_le_one_of_mem_sampleNull h𝒬 n)
-  simpa only [sampleNull_def, image_image, forall_mem_image, ← blockHull_def] using h
+  simpa only [forall_mem_sampleNull, ← blockHull_def] using h
 
 /-- **The geometric characterization of power-one testing** [Ram26, Corollary 3.9]. For a null
 `S₁` of probability measures, level-`α` sequential tests with power one against every probability
