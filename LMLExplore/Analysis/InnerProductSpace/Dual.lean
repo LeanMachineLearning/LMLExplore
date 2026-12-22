@@ -148,17 +148,22 @@ of the real functions on `E`. -/
 noncomputable def innerFunctions : Submodule ℝ (E → ℝ) :=
   LinearMap.range (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E)
 
+/-- The linear map whose range is `innerFunctions E` sends `a` to `x ↦ ⟪a, x⟫`. -/
+private lemma ltoFun_comp_innerₗ_apply (a : E) :
+    (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E) a = fun x ↦ ⟪a, x⟫ := by
+  ext x
+  simp only [LinearMap.coe_comp, Function.comp_apply, LinearMap.ltoFun_apply, innerₗ_apply_apply]
+
 /-- Membership in the linear functions `x ↦ ⟪a, x⟫`. -/
 theorem mem_innerFunctions_iff {ℓ : E → ℝ} :
     ℓ ∈ innerFunctions E ↔ ∃ a, (fun x ↦ ⟪a, x⟫) = ℓ := by
-  have h (a : E) : ⇑(innerₗ E a) = fun x ↦ ⟪a, x⟫ := funext (innerₗ_apply_apply a)
-  simp only [innerFunctions, LinearMap.mem_range, LinearMap.coe_comp, Function.comp_apply,
-    LinearMap.ltoFun_apply, h]
+  simp only [innerFunctions, LinearMap.mem_range, ltoFun_comp_innerₗ_apply]
 
 /-- The map `a ↦ (x ↦ ⟪a, x⟫)` is injective. -/
 private lemma injective_ltoFun_comp_innerₗ :
     Function.Injective (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E) :=
-  fun _ _ h ↦ ext_inner_right ℝ fun v ↦ congrFun h v
+  fun a b h ↦ ext_inner_right ℝ fun v ↦ by
+    simpa only [ltoFun_comp_innerₗ_apply] using congrFun h v
 
 /-- For a finite-dimensional `E`, the continuous linear isomorphism `a ↦ (x ↦ ⟪a, x⟫)` of `E`
 onto the linear functions. -/
@@ -170,6 +175,6 @@ theorem coe_innerEquiv_apply [FiniteDimensional ℝ E] (a : E) :
     ((innerEquiv a : innerFunctions E) : E → ℝ) = fun x ↦ ⟪a, x⟫ := by
   -- `innerEquiv` is `LinearEquiv.ofInjective` on the range `innerFunctions E`, made continuous
   exact (LinearEquiv.ofInjective_apply (h := injective_ltoFun_comp_innerₗ) _ a).trans
-    (funext (innerₗ_apply_apply a))
+    (ltoFun_comp_innerₗ_apply a)
 
 end LMLExplore
