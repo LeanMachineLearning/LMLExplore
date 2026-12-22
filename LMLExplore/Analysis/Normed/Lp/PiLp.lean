@@ -15,12 +15,15 @@ import Mathlib.Analysis.Normed.Operator.Mul
 import TauCeti.Analysis.Normed.Lp.Dual
 
 /-!
-# Linear maps on `PiLp p (fun _ : ι ↦ R)`, their values at the basis vectors, and duality
+# Finite `ℓᵖ` spaces: the squared norm, linear maps and duality
 
 Over a finite type `ι`, a linear map on `PiLp p (fun _ : ι ↦ R)` is determined by its values at
 the basis vectors `PiLp.single p i 1`: it sends `x` to `∑ i, x i • L (PiLp.single p i 1)`.
 In online linear optimization on the probability simplex, this identifies a linear loss with the
 vector of the losses of the vertices.
+
+For `0 < p < ∞`, the square of the norm of `PiLp p E` is the power `2 / p` of the sum of the `p`-th
+powers of the norms of the coordinates.
 
 Over the real or complex numbers `𝕜` and for Hölder conjugate exponents `p` and `q`, the dual norm
 of the linear form `x ↦ ∑ i, a i * x i` on `PiLp q (fun _ : ι ↦ 𝕜)` is the `ℓᵖ` norm of `a`, so the
@@ -36,6 +39,7 @@ allowed.
 ## Main statements
 
 * `PiLp.apply_eq_sum_smul_apply_single`: `L x = ∑ i, x i • L (PiLp.single p i 1)`.
+* `PiLp.norm_sq_eq_sum_rpow`: `‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p) ^ (2 / p)` for `0 < p < ∞`.
 * `PiLp.norm_sum_smul_proj`: `‖∑ i, a i • proj i‖ = ‖a‖`, with the operator norm on
   `PiLp q (fun _ : ι ↦ 𝕜)` on the left and the `ℓᵖ` norm on the right.
 * `PiLp.norm_sum_smul_proj_le`: on `PiLp 1 (fun _ : ι ↦ ℝ)`, `‖∑ i, c i • proj i‖ ≤ C` for every
@@ -58,6 +62,14 @@ theorem apply_eq_sum_smul_apply_single {ι : Type*} [Fintype ι] (p : ℝ≥0∞
     L x = ∑ i, x i • L (single p i 1) := by
   conv_lhs => rw [← (basisFun p R ι).sum_repr x]
   simp [map_sum, map_smul, basisFun_apply]
+
+/-- For `0 < p < ∞`, the square of the `ℓᵖ` norm is the power `2 / p` of the sum of the `p`-th
+powers of the norms of the coordinates. -/
+theorem norm_sq_eq_sum_rpow {ι : Type*} [Fintype ι] {p : ℝ≥0∞} {E : ι → Type*}
+    [∀ i, SeminormedAddGroup (E i)] (hp : 0 < p.toReal) (x : PiLp p E) :
+    ‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p.toReal) ^ (2 / p.toReal) := by
+  rw [norm_eq_sum hp, ← Real.rpow_two,
+    ← Real.rpow_mul (sum_nonneg fun _ _ ↦ by positivity), one_div_mul_eq_div]
 
 variable {𝕜 ι : Type*} [RCLike 𝕜] [Fintype ι]
 
@@ -108,8 +120,9 @@ noncomputable def dualEquiv : PiLp p (fun _ : ι ↦ 𝕜) ≃ₗᵢ[𝕜] Stron
 variable {𝕜 ι p q}
 
 theorem dualEquiv_eq_sum_smul_proj (a : PiLp p fun _ : ι ↦ 𝕜) :
-    dualEquiv 𝕜 ι p q a = ∑ i, a i • proj q (fun _ : ι ↦ 𝕜) i :=
-  (rfl)
+    dualEquiv 𝕜 ι p q a = ∑ i, a i • proj q (fun _ : ι ↦ 𝕜) i := by
+  simp only [dualEquiv, LinearIsometryEquiv.coe_ofSurjective, LinearIsometry.coe_mk,
+    LinearMap.coe_mk, AddHom.coe_mk]
 
 @[simp]
 theorem dualEquiv_apply (a : PiLp p fun _ : ι ↦ 𝕜) (x : PiLp q fun _ : ι ↦ 𝕜) :

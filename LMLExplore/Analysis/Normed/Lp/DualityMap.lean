@@ -109,10 +109,7 @@ theorem hasFDerivAt_norm_sq_div_two (hp : p ≠ ∞) (hq : q ≠ ∞) (x : PiLp 
   -- differentiate `‖y‖ ^ 2 / 2 = (∑ i, |y i| ^ p) ^ (2 / p) / 2`
   have h_fun : (fun y : PiLp p fun _ : ι ↦ ℝ ↦ ‖y‖ ^ 2 / 2) =
       fun y ↦ (∑ i, |y i| ^ p.toReal) ^ (2 / p.toReal) / 2 := by
-    funext y
-    have h := norm_rpow_eq_sum hP₀ y
-    simp only [Real.norm_eq_abs] at h
-    rw [← h, ← Real.rpow_mul (norm_nonneg y), mul_div_cancel₀ _ hP₀.ne', Real.rpow_two]
+    simp only [norm_sq_eq_sum_rpow hP₀, Real.norm_eq_abs]
   have h_sum : ∑ i, |x i| ^ p.toReal = ‖x‖ ^ p.toReal := by
     simpa only [Real.norm_eq_abs] using (norm_rpow_eq_sum hP₀ x).symm
   have h_deriv : HasFDerivAt (fun y : PiLp p fun _ : ι ↦ ℝ ↦ ∑ i, |y i| ^ p.toReal)

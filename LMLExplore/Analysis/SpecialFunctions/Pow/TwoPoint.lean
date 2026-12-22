@@ -24,6 +24,8 @@ the `2`-uniform convexity of `ℓᵖ` for `1 < p ≤ 2` [BCL94].
 
 ## Main statements
 
+* `Real.two_mul_mul_le_one_add_rpow_sub_one_sub_rpow`: for `q ∈ [0, 1]` and `x ∈ [0, 1]`,
+  `2 * q * x ≤ (1 + x) ^ q - (1 - x) ^ q`.
 * `Real.two_add_mul_sq_le_rpow_add_rpow`: for `p ∈ [1, 2]` and `|x| ≤ 1`,
   `2 + p * (p - 1) * x ^ 2 ≤ (1 + x) ^ p + (1 - x) ^ p`.
 * `Real.sq_add_mul_sq_rpow_le`: the two-point inequality, for `p ∈ [1, 2]`.
@@ -44,8 +46,8 @@ variable {p : ℝ}
 
 /-- For `q ∈ [0, 1]` and `x ∈ [0, 1]`, `2 * q * x ≤ (1 + x) ^ q - (1 - x) ^ q`: up to the factor
 `q + 1`, this is the derivative of the inequality `two_add_mul_sq_le_rpow_add_rpow` at `q + 1`. -/
-private lemma two_mul_mul_le_rpow_sub_rpow {q x : ℝ} (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1)
-    (hx : x ∈ Icc (0 : ℝ) 1) : 2 * q * x ≤ (1 + x) ^ q - (1 - x) ^ q := by
+theorem two_mul_mul_le_one_add_rpow_sub_one_sub_rpow {q x : ℝ} (hq₀ : 0 ≤ q)
+    (hq₁ : q ≤ 1) (hx : x ∈ Icc (0 : ℝ) 1) : 2 * q * x ≤ (1 + x) ^ q - (1 - x) ^ q := by
   have hmono : MonotoneOn (fun t : ℝ ↦ (1 + t) ^ q - (1 - t) ^ q - 2 * q * t) (Icc 0 1) := by
     refine monotoneOn_of_hasDerivWithinAt_nonneg (convex_Icc 0 1)
       (f' := fun t ↦ q * (1 + t) ^ (q - 1) + q * (1 - t) ^ (q - 1) - 2 * q) ?_ ?_ ?_
@@ -103,8 +105,8 @@ theorem two_add_mul_sq_le_rpow_add_rpow {x : ℝ} (hp₁ : 1 ≤ p) (hp₂ : p �
       ring
     · intro t ht
       rw [interior_Icc] at ht
-      exact mul_nonneg hp₀ (sub_nonneg.2 (two_mul_mul_le_rpow_sub_rpow (sub_nonneg.2 hp₁)
-        (by linarith) (Ioo_subset_Icc_self ht)))
+      exact mul_nonneg hp₀ (sub_nonneg.2 (two_mul_mul_le_one_add_rpow_sub_one_sub_rpow
+        (sub_nonneg.2 hp₁) (by linarith) (Ioo_subset_Icc_self ht)))
   have h := hmono (left_mem_Icc.2 zero_le_one) ⟨hx₀, hx⟩ hx₀
   norm_num at h
   linarith

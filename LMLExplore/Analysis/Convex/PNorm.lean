@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Convex.Strong
 public import Mathlib.Analysis.Normed.Lp.PiLp
 import LMLExplore.Analysis.Convex.Strong
 import LMLExplore.Analysis.MeanInequalities
+import LMLExplore.Analysis.Normed.Lp.PiLp
 import LMLExplore.Analysis.SpecialFunctions.Pow.TwoPoint
 import Mathlib.Analysis.MeanInequalitiesPow
 import TauCeti.Analysis.Normed.Lp.PiLp
@@ -68,8 +69,7 @@ theorem norm_sq_add_mul_norm_sq_le (hp : p ≤ 2) (x y : PiLp p fun _ : ι ↦ �
   have h_sum (z : PiLp p fun _ : ι ↦ ℝ) : ‖z‖ ^ P = ∑ i, |z i| ^ P := by
     simpa only [Real.norm_eq_abs, hP] using norm_rpow_eq_sum (hP ▸ hP₀) z
   have h_sq (z : PiLp p fun _ : ι ↦ ℝ) : ‖z‖ ^ 2 = (∑ i, |z i| ^ P) ^ (1 / (P / 2)) := by
-    rw [← h_sum, ← Real.rpow_mul (norm_nonneg z), one_div_div, mul_div_cancel₀ _ hP₀.ne',
-      Real.rpow_two]
+    simpa only [Real.norm_eq_abs, hP, one_div_div] using norm_sq_eq_sum_rpow (hP ▸ hP₀) z
   have h_pow (a : ℝ) : (a ^ 2) ^ (P / 2) = |a| ^ P := by
     rw [← sq_abs, ← Real.rpow_two, ← Real.rpow_mul (abs_nonneg a), mul_div_cancel₀ _ two_ne_zero]
   have h_smul : (p.toReal - 1) * ‖y‖ ^ 2 =
