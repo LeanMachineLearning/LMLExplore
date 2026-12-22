@@ -66,7 +66,8 @@ follows from the injectivity on the support of `q'`.
 The example is stated for a second moment at most `σ2 > 0`, rather than `1` as in
 [EVR26, Note 56]. It is the intersection of the nulls of `{x, -x}` and `{x ^ 2 - σ2}`, both with
 the compensators `ℝ ∙ id`, which have mean zero under the laws of the intersection, and with the
-normalized generator `x ^ 2 / σ2 - 1`, the Slater point `δ 0` and the law `(δ 1 + δ (-1)) / 2`.
+normalized generator `x ^ 2 / σ2 - 1`, the Slater point `δ 0` and the law of
+`exists_mem_finSuppConstraintLaws_innerFunctions`, on whose support `ℝ ∙ id` is injective.
 The closure of `{x ^ 2 / σ2 - 1}` is itself, so `∫ s ∂ν(s)` is `ν.mass (x ^ 2 / σ2 - 1)`. The
 function `1 + a x + b (x ^ 2 / σ2 - 1)` is the quadratic `(b / σ2) x ^ 2 + a x + (1 - b)`, which
 for `b ∈ [0, 1]` is nonnegative exactly when its discriminant is nonpositive (`discrim_le_zero`
@@ -271,35 +272,6 @@ private lemma sum_mul_sq_div_sub_one_nonpos (hσ2 : 0 < σ2) {q : ℝ →₀ ℝ
   exact mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.2 hσ2.le)
     ((mem_finSuppConstraintLaws_iff.1 hq).2.2 _ (mem_union_right _ rfl))
 
-/-- The Dirac mass at `0` is a law under which the members of `ℝ ∙ id` have mean zero, and
-`x ^ 2 / σ2 - 1` has mean `-1`. -/
-private lemma exists_mem_finSuppConstraintLaws_span_id_sum_eq_neg_one :
-    ∃ p ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
-      (p.sum fun x a ↦ a * (x ^ 2 / σ2 - 1)) = -1 := by
-  obtain ⟨p, hp, -, hpκ, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
-    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
-    (A := {(0 : ℝ)}) (w := 1) (by simp) (by simp) fun g hg ↦ by
-      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hg
-      simp
-  exact ⟨p, hp, by rw [hpκ]; simp⟩
-
-/-- The law `(δ 1 + δ (-1)) / 2` is a law under which the members of `ℝ ∙ id` have mean zero, and
-`ℝ ∙ id` restricts injectively to its support. -/
-private lemma exists_mem_finSuppConstraintLaws_span_id_eq_zero :
-    ∃ q' ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
-      ∀ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0 := by
-  obtain ⟨q', hq', hq'w, -, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
-    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)))
-    (A := {1, -1}) (w := fun _ ↦ 1 / 2) (by norm_num) (by norm_num [Finset.sum_pair])
-    fun g hg ↦ by
-      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hg
-      norm_num [Finset.sum_pair]
-  refine ⟨q', hq', fun ℓ hℓ h0 ↦ ?_⟩
-  obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-  have h1 := h0 1 (Finsupp.mem_support_iff.2 (by rw [hq'w 1 (by simp)]; norm_num))
-  simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
-  rw [h1, zero_smul]
-
 /-- **The mean-zero laws with second moment at most `σ2`** (the first example after
 [EVR26, Note 56, Corollary 8], there for `σ2 = 1`). On `ℝ`, for `σ2 > 0`, a function
 `f : ℝ → ℝ≥0∞` is a finitary bet of the constraints `x`, `-x` (mean zero) and `x ^ 2 - σ2` (second
@@ -311,7 +283,7 @@ theorem mem_finitaryBets_id_neg_id_union_sq_sub_iff (hσ2 : 0 < σ2) {f : ℝ �
         ∀ x, f x ≤ ENNReal.ofReal (1 + a * x + b * (x ^ 2 / σ2 - 1)) := by
   -- Step 1: the intersection of the nulls of `{x, -x}` and `{x ^ 2 - σ2}`, with the compensators
   -- `ℝ ∙ id` and the normalized generator `s₀ = x ^ 2 / σ2 - 1` for both, the Slater point `δ 0`
-  -- and the law `(δ 1 + δ (-1)) / 2`, on which `ℝ ∙ id` is injective
+  -- and a law on whose support `ℝ ∙ id` is injective
   obtain ⟨s₀, hs₀⟩ : ∃ s₀ : ℝ → ℝ, s₀ = fun x ↦ x ^ 2 / σ2 - 1 := ⟨_, rfl⟩
   set G : Bool → Set (ℝ → ℝ) := fun b ↦ bif b then {id, -id} else {fun x ↦ x ^ 2 - σ2}
   have hGU : ⋃ b, G b = ({id, -id} : Set (ℝ → ℝ)) ∪ {fun x ↦ x ^ 2 - σ2} := union_eq_iUnion.symm
@@ -327,12 +299,13 @@ theorem mem_finitaryBets_id_neg_id_union_sq_sub_iff (hσ2 : 0 < σ2) {f : ℝ �
     rw [hGU] at hq
     rw [mem_singleton_iff.1 hs, hs₀]
     exact sum_mul_sq_div_sub_one_nonpos hσ2 hq
-  obtain ⟨p, hp, hpκ⟩ := exists_mem_finSuppConstraintLaws_span_id_sum_eq_neg_one (σ2 := σ2)
+  have hp := single_zero_mem_finSuppConstraintLaws_innerFunctions (E := ℝ)
   have hps (_ : Bool) (s : ℝ → ℝ) (hs : s ∈ ({s₀} : Set (ℝ → ℝ))) :
-      (p.sum fun x a ↦ a * s x) ≤ -1 := by
+      ((Finsupp.single (0 : ℝ) (1 : ℝ)).sum fun x a ↦ a * s x) ≤ -1 := by
     rw [mem_singleton_iff.1 hs, hs₀]
-    exact hpκ.le
-  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_span_id_eq_zero
+    simp
+  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := ℝ)
+  rw [LMLExplore.innerFunctions_real] at hp hq' hLq'
   -- Step 2: the class of [EVR26, Note 56, Corollary 8], on the closure of `{s₀}`
   let : MeasurableSpace (closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) := borel _
   have : BorelSpace (closure (⋃ _ : Bool, ({s₀} : Set (ℝ → ℝ)))) := ⟨rfl⟩
