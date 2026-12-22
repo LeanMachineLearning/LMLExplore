@@ -194,10 +194,11 @@ are a run of some algorithm against the stochastic bandit `Environment.bandit (�
 lemma IsAlgEnvSeq.exists_comp_feedback_bandit [IsFiniteMeasure P] [StandardBorelSpace 𝓐]
     [Nonempty 𝓐] {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩} {ν : Kernel 𝓐 𝓨} [IsMarkovKernel ν]
     {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {alg : Algorithm Unit 𝓐 𝓨}
-    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓨 → 𝓩} (hf : Measurable f)
-    [IsMarkovKernel (ν.map f)] :
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓨 → 𝓩} (hf : Measurable f) :
+    haveI := Kernel.IsMarkovKernel.map ν hf
     ∃ alg', IsAlgEnvSeq (noObs Ω) A (fun n ω ↦ f (Y n ω)) alg'
       (Environment.bandit (ν.map f)) P := by
+  have := Kernel.IsMarkovKernel.map ν hf
   refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib h.measurable_action
     (fun n ↦ hf.comp (h.measurable_feedback n)) fun n ↦ ?_
   -- the history of the actions and of the `f(Y)` is a function of the history of the run

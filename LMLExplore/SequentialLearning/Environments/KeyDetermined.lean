@@ -266,8 +266,6 @@ theorem exists_isAlgEnvSeq_bandit_feedback [IsFiniteMeasure P] [StandardBorelSpa
       (Environment.bandit ηY) P := by
   obtain ⟨_, h'⟩ := hk.exists_isAlgEnvSeq_bandit h
   have h_fst : (ηY ×ₖ ηO).map Prod.fst = ηY := by rw [← Kernel.fst_eq, Kernel.fst_prod]
-  have : IsMarkovKernel ((ηY ×ₖ ηO).map Prod.fst) :=
-    Kernel.IsMarkovKernel.map _ measurable_fst
   simpa only [h_fst] using h'.exists_comp_feedback_bandit measurable_fst
 
 /-- In a run in a key-determined environment with keys in a nonempty standard Borel space, the keys
@@ -280,8 +278,6 @@ theorem exists_isAlgEnvSeq_bandit_obs [IsFiniteMeasure P] [StandardBorelSpace �
       (fun n ↦ O (n + 1)) alg' (Environment.bandit ηO) P := by
   obtain ⟨_, h'⟩ := hk.exists_isAlgEnvSeq_bandit h
   have h_snd : (ηY ×ₖ ηO).map Prod.snd = ηO := by rw [← Kernel.snd_eq, Kernel.snd_prod]
-  have : IsMarkovKernel ((ηY ×ₖ ηO).map Prod.snd) :=
-    Kernel.IsMarkovKernel.map _ measurable_snd
   simpa only [h_snd] using h'.exists_comp_feedback_bandit measurable_snd
 
 end Run

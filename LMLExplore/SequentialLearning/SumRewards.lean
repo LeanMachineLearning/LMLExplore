@@ -12,6 +12,7 @@ public import LMLExplore.Probability.ProductMeasure
 public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Probability.StrongLaw
 
+import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.Algorithm
 
 /-!
@@ -26,9 +27,9 @@ for all numbers of pulls `s` simultaneously, without a union bound over the roun
 depends on how the algorithm chooses its actions, so the statements apply to the sampling rules of
 identification algorithms as well as to the policies of regret minimization.
 
-The observations of arm `a` before round `t`, `armObs A R a t ω : Fin (pullCount A a t ω) → ℝ`,
-are its rewards in the order of the pulls. For a property `p s y` of `s` observations
-`y : Fin s → ℝ`:
+The observations of arm `a` before round `t`, `armObs A R a t ω : Fin (pullCount A a t ω) → 𝓨`,
+are its rewards in the order of the pulls, with values in any standard Borel space `𝓨`. For a
+property `p s y` of `s` observations `y : Fin s → 𝓨`:
 
 * the expected number of rounds `t < n` at which `a` is pulled and `p` holds for the previous
   observations of `a` is at most `∑ s < n, P(p s (X₀, …, X_{s-1}))` for an i.i.d. sequence `X`
@@ -51,7 +52,7 @@ a horizon, the step that turns a maximal inequality for i.i.d. sums into a confi
 at all rounds of the run.
 
 The event transfer also holds jointly over the arms: for a property `q s y` of the numbers of
-pulls `s : α → ℕ` and the observations `y : (a : α) → Fin (s a) → ℝ` of all arms, the probability
+pulls `s : α → ℕ` and the observations `y : (a : α) → Fin (s a) → 𝓨` of all arms, the probability
 that `q` holds at some round is at most the probability that it holds in the stream model for some
 `s`. Events about the counts and the observations of all arms at once, such as the generalized
 likelihood ratio statistics and the deviation inequalities of best arm identification, are bounded
@@ -382,20 +383,14 @@ lemma hasLaw_rewardByCount_streamMeasure (h : IsAlgEnvSeq O A R alg (Environment
   set e : 𝓨 → ℝ := embeddingReal 𝓨
   have : IsMarkovKernel (ν.map e) := Kernel.IsMarkovKernel.map _ he.measurable
   obtain ⟨_, h'⟩ := h.exists_comp_feedback_bandit he.measurable
-  have hZ : Measurable fun (ω : Ω × (ℕ → α → 𝓨)) i b ↦ rewardByCount A R b (i + 1) ω :=
-    .of_eval fun i ↦ .of_eval fun b ↦
-      measurable_rewardByCount h.measurable_action h.measurable_feedback b (i + 1)
-  -- `E` embeds the streams, and `G` is a measurable left inverse of `E`
+  -- `E` embeds the streams, as an injective measurable map between standard Borel spaces
   set E : (ℕ → α → 𝓨) → ℕ → α → ℝ := fun x i b ↦ e (x i b)
-  have hE : Measurable E := .of_eval fun i ↦ .of_eval fun b ↦ he.measurable.comp (by fun_prop)
-  set G : (ℕ → α → ℝ) → ℕ → α → 𝓨 := fun x i b ↦ he.invFun (x i b)
-  have hG : Measurable G :=
-    .of_eval fun i ↦ .of_eval fun b ↦ he.measurable_invFun.comp (by fun_prop)
-  have hGE : G ∘ E = id := by
-    ext x i b
-    exact he.leftInverse_invFun _
+  have hE_meas : Measurable E :=
+    .of_eval fun i ↦ .of_eval fun b ↦ he.measurable.comp (by fun_prop)
+  have hE : MeasurableEmbedding E := hE_meas.measurableEmbedding fun x y hxy ↦
+    funext₂ fun i b ↦ he.injective (congrFun₂ hxy i b)
   -- the real law, read on the space of the run and of the stream of `ν`
-  have hT := (MeasurePreserving.id P).prod ⟨hE, streamMeasure_map_comp ν he.measurable⟩
+  have hT := (MeasurePreserving.id P).prod ⟨hE.measurable, streamMeasure_map_comp ν he.measurable⟩
   have h_comp : (fun ω i b ↦ rewardByCount A (fun n ω ↦ e (R n ω)) b (i + 1) ω) ∘ Prod.map id E =
       E ∘ fun ω i b ↦ rewardByCount A R b (i + 1) ω := by
     ext ω i b
@@ -403,10 +398,7 @@ lemma hasLaw_rewardByCount_streamMeasure (h : IsAlgEnvSeq O A R alg (Environment
       apply_ite e]
   have h_law := (hasLaw_rewardByCount_streamMeasure_real h').comp hT.hasLaw
   rw [h_comp, ← streamMeasure_map_comp ν he.measurable] at h_law
-  refine ⟨hZ.aemeasurable, ?_⟩
-  have h_map := congrArg (Measure.map G) h_law.map_eq
-  rwa [← Measure.map_map hE hZ, Measure.map_map hG hE, Measure.map_map hG hE, hGE,
-    Measure.map_id, Measure.map_id] at h_map
+  exact hE.hasLaw_comp_iff.mp h_law
 
 end Observations
 
