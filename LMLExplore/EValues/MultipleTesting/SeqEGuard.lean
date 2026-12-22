@@ -123,6 +123,32 @@ theorem prod_filter_le_maxPrefixProd (ht : t ∈ S) :
     ∏ i ∈ S with i ≤ t, E i ω ≤ maxPrefixProd E S ω :=
   Finset.le_sup (f := fun t ↦ ∏ i ∈ S with i ≤ t, E i ω) ht
 
+/-- The product of all the e-values of a nonempty set is at most its largest prefix product. -/
+theorem prod_le_maxPrefixProd (hS : S.Nonempty) : ∏ i ∈ S, E i ω ≤ maxPrefixProd E S ω := by
+  have h : {i ∈ S | i ≤ S.max' hS} = S := filter_true_of_mem fun i hi ↦ S.le_max' i hi
+  simpa only [h] using prod_filter_le_maxPrefixProd (E := E) (ω := ω) (S.max'_mem hS)
+
+/-- Adding a last hypothesis `t` to `S` adds one prefix product, that of the whole set. -/
+theorem maxPrefixProd_insert_of_forall_lt (ht : ∀ i ∈ S, i < t) :
+    maxPrefixProd E (insert t S) ω = max (∏ i ∈ insert t S, E i ω) (maxPrefixProd E S ω) := by
+  rw [maxPrefixProd_def, maxPrefixProd_def, sup_insert]
+  congr 1
+  · rw [filter_true_of_mem fun i hi ↦ (mem_insert.1 hi).elim le_of_eq fun h ↦ (ht i h).le]
+  · exact sup_congr rfl fun s hs ↦ by rw [filter_insert, ite_eq_right (ht s hs).not_ge]
+
+/-- Removing a hypothesis with an e-value at least `1` does not increase the largest prefix
+product. -/
+theorem maxPrefixProd_erase_le (hi : 1 ≤ E i ω) :
+    maxPrefixProd E (S.erase i) ω ≤ maxPrefixProd E S ω := by
+  rw [maxPrefixProd_def]
+  refine Finset.sup_le fun s hs ↦ le_trans ?_ (prod_filter_le_maxPrefixProd (mem_of_mem_erase hs))
+  refine prod_le_prod_of_subset_of_one_le (filter_subset_filter _ (erase_subset _ _))
+    fun k hk hk' ↦ ?_
+  have : k = i := by
+    by_contra h
+    simp_all
+  exact this ▸ hi
+
 @[fun_prop]
 theorem measurable_maxPrefixProd (hE : ∀ i ∈ S, Measurable (E i)) :
     Measurable (maxPrefixProd E S) := by
@@ -294,7 +320,9 @@ theorem seqEGuardProd_congr (hA : ∀ i ∈ A, e i = e' i) (he : ∀ i < t, e i 
   congr 1
   exact prod_congr rfl fun i hi ↦ he i (mem_range.1 (mem_filter.1 hi).1)
 
-private theorem seqEGuardRemoved_congr (hA : ∀ i ∈ A, e i = e' i) :
+/-- The hypothesis that SeqE-Guard removes only depends on the e-values of the active
+hypotheses. -/
+theorem seqEGuardRemoved_congr (hA : ∀ i ∈ A, e i = e' i) :
     seqEGuardRemoved e A = seqEGuardRemoved e' A := by
   have h : {i ∈ A | ∀ j ∈ A, e j ≤ e i} = {i ∈ A | ∀ j ∈ A, e' j ≤ e' i} :=
     filter_congr fun i hi ↦ forall₂_congr fun j hj ↦ by rw [hA i hi, hA j hj]
@@ -361,9 +389,9 @@ open scoped Classical in
 /-- **The exchange invariant of SeqE-Guard.** If `S` is not rejected, then at every time some
 subset of the active set has as many elements as there are queried hypotheses in `S`, and a
 product of e-values at most theirs. -/
-private theorem exists_subset_seqEGuardActive (hS : ∀ s ∈ S, ∏ i ∈ S with i ≤ s, e i < α⁻¹)
-    (t : ℕ) : ∃ B ⊆ seqEGuardActive e α Q t, #B = #{i ∈ range t | i ∈ Q ∧ i ∈ S} ∧
-      ∏ i ∈ B, e i ≤ ∏ i ∈ range t with i ∈ Q ∧ i ∈ S, e i := by
+private theorem exists_subset_seqEGuardActive (hS : maxPrefixProd E S ω < α⁻¹) (t : ℕ) :
+    ∃ B ⊆ seqEGuardActive (E · ω) α Q t, #B = #{i ∈ range t | i ∈ Q ∧ i ∈ S} ∧
+      ∏ i ∈ B, E i ω ≤ ∏ i ∈ range t with i ∈ Q ∧ i ∈ S, E i ω := by
   induction t with
   | zero => exact ⟨∅, by simp⟩
   | succ t ih =>
@@ -373,10 +401,10 @@ private theorem exists_subset_seqEGuardActive (hS : ∀ s ∈ S, ∏ i ∈ S wit
     · refine ⟨B, by rwa [seqEGuardActive_succ_of_notMem ht], ?_⟩
       rw [range_add_one, filter_insert, ite_eq_right fun h ↦ ht h.1]
       exact ⟨hBc, hBp⟩
-    set A := insert t (seqEGuardActive e α Q t)
+    set A := insert t (seqEGuardActive (E · ω) α Q t)
     -- Step 1: a set `C ⊆ A` for time `t + 1`, before the possible removal from `A`.
     obtain ⟨C, hCA, hCc, hCp, hCt⟩ : ∃ C ⊆ A, #C = #{i ∈ range (t + 1) | i ∈ Q ∧ i ∈ S} ∧
-        ∏ i ∈ C, e i ≤ ∏ i ∈ range (t + 1) with i ∈ Q ∧ i ∈ S, e i ∧ (t ∈ C → t ∈ S) := by
+        ∏ i ∈ C, E i ω ≤ ∏ i ∈ range (t + 1) with i ∈ Q ∧ i ∈ S, E i ω ∧ (t ∈ C → t ∈ S) := by
       have htB : t ∉ B := fun h ↦ notMem_seqEGuardActive_self (hBA h)
       by_cases htS : t ∈ S
       · refine ⟨insert t B, insert_subset_insert t hBA, ?_⟩
@@ -386,10 +414,10 @@ private theorem exists_subset_seqEGuardActive (hS : ∀ s ∈ S, ∏ i ∈ S wit
       · refine ⟨B, hBA.trans (subset_insert _ _), ?_⟩
         rw [range_add_one, filter_insert, ite_eq_right fun h ↦ htS h.2]
         exact ⟨hBc, hBp, fun h ↦ (htB h).elim⟩
-    rcases lt_or_ge (seqEGuardProd e Q t A) α⁻¹ with h | h
+    rcases lt_or_ge (seqEGuardProd (E · ω) Q t A) α⁻¹ with h | h
     · exact ⟨C, by rwa [seqEGuardActive_succ_of_lt ht h], hCc, hCp⟩
     rw [seqEGuardActive_succ_of_le ht h]
-    set m := seqEGuardRemoved e A
+    set m := seqEGuardRemoved (E · ω) A
     by_cases hmC : m ∈ C
     swap
     · exact ⟨C, subset_erase.2 ⟨hCA, hmC⟩, hCc, hCp⟩
@@ -397,24 +425,23 @@ private theorem exists_subset_seqEGuardActive (hS : ∀ s ∈ S, ∏ i ∈ S wit
     obtain ⟨a, haA, haC⟩ : ∃ a ∈ A, a ∉ C := by
       by_contra! hAC
       have hCA' : C = A := hCA.antisymm hAC
-      exact (hS t (hCt (hAC t (mem_insert_self _ _)))).not_ge
-        (h.trans (seqEGuardProd_le_prod_filter (hCA' ▸ hCp) ht))
+      exact hS.not_ge ((h.trans (seqEGuardProd_le_prod_filter (hCA' ▸ hCp) ht)).trans
+        (prod_filter_le_maxPrefixProd (hCt (hAC t (mem_insert_self _ _)))))
     -- Step 3: exchange the removed hypothesis `m` for some `a ∈ A` outside `C`.
     have haC' : a ∉ C.erase m := fun h ↦ haC (mem_of_mem_erase h)
     refine ⟨insert a (C.erase m), insert_subset (mem_erase.2 ⟨fun h ↦ haC (h ▸ hmC), haA⟩)
       (erase_subset_erase m hCA), ?_, le_trans ?_ hCp⟩
     · rw [card_insert_of_notMem haC', card_erase_add_one hmC, hCc]
-    · rw [prod_insert haC', ← mul_prod_erase C e hmC]
+    · rw [prod_insert haC', ← mul_prod_erase C (E · ω) hmC]
       gcongr
-      exact le_apply_seqEGuardRemoved haA
+      exact le_apply_seqEGuardRemoved (e := (E · ω)) haA
 
 open scoped Classical in
 /-- **SeqE-Guard is below the closed procedure**: if a finite set `S` of hypotheses is not
 rejected, the bound of SeqE-Guard is at most the number of queried hypotheses outside `S`. -/
 theorem seqEGuard_le_card_sdiff (hS : maxPrefixProd E S ω < α⁻¹) (Q : Set ℕ) (t : ℕ) :
     seqEGuard (E · ω) α Q t ≤ #({i ∈ range t | i ∈ Q} \ S) := by
-  obtain ⟨B, hBA, hBc, -⟩ := exists_subset_seqEGuardActive (Q := Q)
-    ((maxPrefixProd_lt_iff (zero_le.trans_lt hS)).1 hS) t
+  obtain ⟨B, hBA, hBc, -⟩ := exists_subset_seqEGuardActive (Q := Q) hS t
   have h₁ := card_seqEGuardActive_add_seqEGuard (E · ω) α Q t
   have h₂ := card_sdiff_add_card_inter {i ∈ range t | i ∈ Q} S
   rw [← filter_mem_eq_inter, filter_filter, ← hBc] at h₂
@@ -423,48 +450,18 @@ theorem seqEGuard_le_card_sdiff (hS : maxPrefixProd E S ω < α⁻¹) (Q : Set �
 
 /-! ### SeqE-Guard is the closed procedure -/
 
-/-- Adding a last hypothesis to a set that is not rejected gives a set that is not rejected, when
-the product of all its e-values is below the threshold. -/
-private theorem prod_filter_insert_lt (hS : ∀ s ∈ S, ∏ i ∈ S with i ≤ s, e i < c)
-    (ht : ∀ i ∈ S, i < t) (h : ∏ i ∈ insert t S, e i < c) :
-    ∀ s ∈ insert t S, ∏ i ∈ insert t S with i ≤ s, e i < c := by
-  intro s hs
-  rcases mem_insert.1 hs with rfl | hs
-  · rwa [filter_true_of_mem fun i hi ↦ (mem_insert.1 hi).elim le_of_eq fun h ↦ (ht i h).le]
-  · rw [filter_insert, ite_eq_right (ht s hs).not_ge]
-    exact hS s hs
-
-/-- Removing a hypothesis with an e-value at least `1` from a set that is not rejected gives a set
-that is not rejected. -/
-private theorem prod_filter_erase_lt (hS : ∀ s ∈ S, ∏ i ∈ S with i ≤ s, e i < c) {m : ℕ}
-    (hm : 1 ≤ e m) : ∀ s ∈ S.erase m, ∏ i ∈ S.erase m with i ≤ s, e i < c := by
-  intro s hs
-  refine lt_of_le_of_lt ?_ (hS s (mem_of_mem_erase hs))
-  refine prod_le_prod_of_subset_of_one_le (filter_subset_filter _ (erase_subset _ _))
-    fun i hi hi' ↦ ?_
-  have : i = m := by
-    by_contra h
-    simp_all
-  exact this ▸ hm
-
-/-- The product of the e-values of a nonempty set that is not rejected is below the threshold. -/
-private theorem prod_lt_of_forall_prod_filter_lt (hS : ∀ s ∈ S, ∏ i ∈ S with i ≤ s, e i < c)
-    (hne : S.Nonempty) : ∏ i ∈ S, e i < c := by
-  have h : {i ∈ S | i ≤ S.max' hne} = S := filter_true_of_mem fun i hi ↦ S.le_max' i hi
-  simpa only [h] using hS _ (S.max'_mem hne)
-
 /-- Exchanging, in a set that is not rejected, a hypothesis with an e-value at least `1` for a new
 last hypothesis with a smaller or equal e-value gives a set that is not rejected. -/
-private theorem prod_filter_insert_erase_lt (hS : ∀ s ∈ S, ∏ i ∈ S with i ≤ s, e i < c)
-    (ht : ∀ i ∈ S, i < t) {m : ℕ} (hmS : m ∈ S) (hm : 1 ≤ e m) (hle : e t ≤ e m) :
-    ∀ s ∈ insert t (S.erase m), ∏ i ∈ insert t (S.erase m) with i ≤ s, e i < c := by
-  refine prod_filter_insert_lt (prod_filter_erase_lt hS hm)
-    (fun i hi ↦ ht i (mem_of_mem_erase hi)) ?_
-  calc ∏ i ∈ insert t (S.erase m), e i = e t * ∏ i ∈ S.erase m, e i :=
+private theorem maxPrefixProd_insert_erase_lt (hS : maxPrefixProd E S ω < c)
+    (ht : ∀ i ∈ S, i < t) (hiS : i ∈ S) (hi : 1 ≤ E i ω) (hle : E t ω ≤ E i ω) :
+    maxPrefixProd E (insert t (S.erase i)) ω < c := by
+  rw [maxPrefixProd_insert_of_forall_lt fun k hk ↦ ht k (mem_of_mem_erase hk)]
+  refine max_lt ?_ ((maxPrefixProd_erase_le hi).trans_lt hS)
+  calc ∏ k ∈ insert t (S.erase i), E k ω = E t ω * ∏ k ∈ S.erase i, E k ω :=
         prod_insert fun h ↦ (ht t (mem_of_mem_erase h)).false
-    _ ≤ e m * ∏ i ∈ S.erase m, e i := by gcongr
-    _ = ∏ i ∈ S, e i := mul_prod_erase _ _ hmS
-    _ < c := prod_lt_of_forall_prod_filter_lt hS ⟨m, hmS⟩
+    _ ≤ E i ω * ∏ k ∈ S.erase i, E k ω := by gcongr
+    _ = ∏ k ∈ S, E k ω := mul_prod_erase S (E · ω) hiS
+    _ < c := (prod_le_maxPrefixProd ⟨i, hiS⟩).trans_lt hS
 
 open scoped Classical in
 /-- For a set `A` of queried hypotheses, the product of SeqE-Guard is the product over one set of
@@ -477,57 +474,57 @@ private theorem seqEGuardProd_eq_prod_union (hA : ∀ i ∈ A, i ∈ Q) :
 open scoped Classical in
 /-- **The worst set for SeqE-Guard is not rejected**: for `α ≤ 1`, the active hypotheses and the
 unqueried hypotheses with an e-value below `1` form a set that is not rejected. -/
-private theorem prod_filter_active_union_lt (hα : α ≤ 1) (t : ℕ) :
-    ∀ s ∈ seqEGuardActive e α Q t ∪ {i ∈ range t | i ∉ Q ∧ e i < 1},
-      ∏ i ∈ seqEGuardActive e α Q t ∪ {i ∈ range t | i ∉ Q ∧ e i < 1} with i ≤ s, e i < α⁻¹ := by
+private theorem maxPrefixProd_active_union_lt (hα : α ≤ 1) (t : ℕ) :
+    maxPrefixProd E (seqEGuardActive (E · ω) α Q t ∪ {i ∈ range t | i ∉ Q ∧ E i ω < 1}) ω <
+      α⁻¹ := by
   have hα' : 1 ≤ α⁻¹ := ENNReal.one_le_inv.2 hα
   induction t with
-  | zero => simp
+  | zero => simpa using zero_lt_one.trans_le hα'
   | succ t ih =>
-    set A := seqEGuardActive e α Q t
-    set U : Finset ℕ := {i ∈ range t | i ∉ Q ∧ e i < 1}
+    set A := seqEGuardActive (E · ω) α Q t
+    set U : Finset ℕ := {i ∈ range t | i ∉ Q ∧ E i ω < 1}
     have hlt : ∀ i ∈ A ∪ U, i < t := fun i hi ↦ (mem_union.1 hi).elim lt_of_mem_seqEGuardActive
       fun h ↦ mem_range.1 (mem_filter.1 h).1
     have htAU : t ∉ A ∪ U := fun h ↦ (hlt t h).false
     -- A new hypothesis with an e-value below `1` does not lead to a rejection.
-    have hsmall (h1 : e t < 1) : ∏ i ∈ insert t (A ∪ U), e i < α⁻¹ := by
+    have hsmall (h1 : E t ω < 1) : ∏ i ∈ insert t (A ∪ U), E i ω < α⁻¹ := by
       rw [prod_insert htAU]
       rcases (A ∪ U).eq_empty_or_nonempty with h | h
       · simpa [h] using h1.trans_le hα'
       · exact (mul_le_of_le_one_left zero_le h1.le).trans_lt
-          (prod_lt_of_forall_prod_filter_lt ih h)
+          ((prod_le_maxPrefixProd h).trans_lt ih)
     rw [range_add_one, filter_insert]
     by_cases ht : t ∈ Q
     swap
     · rw [seqEGuardActive_succ_of_notMem ht]
       split_ifs with h
-      · rw [union_insert]
-        exact prod_filter_insert_lt ih hlt (hsmall h.2)
+      · rw [union_insert, maxPrefixProd_insert_of_forall_lt hlt]
+        exact max_lt (hsmall h.2) ih
       · exact ih
     rw [ite_eq_right fun h ↦ h.1 ht]
-    have hprod : seqEGuardProd e Q t (insert t A) = ∏ i ∈ insert t (A ∪ U), e i := by
+    have hprod : seqEGuardProd (E · ω) Q t (insert t A) = ∏ i ∈ insert t (A ∪ U), E i ω := by
       rw [← insert_union]
       exact seqEGuardProd_eq_prod_union fun i hi ↦
         (mem_insert.1 hi).elim (fun h ↦ h ▸ ht) mem_of_mem_seqEGuardActive
-    rcases lt_or_ge (seqEGuardProd e Q t (insert t A)) α⁻¹ with h | h
-    · rw [seqEGuardActive_succ_of_lt ht h, insert_union]
-      exact prod_filter_insert_lt ih hlt (hprod ▸ h)
+    rcases lt_or_ge (seqEGuardProd (E · ω) Q t (insert t A)) α⁻¹ with h | h
+    · rw [seqEGuardActive_succ_of_lt ht h, insert_union, maxPrefixProd_insert_of_forall_lt hlt]
+      exact max_lt (hprod ▸ h) ih
     rw [seqEGuardActive_succ_of_le ht h]
-    have hmem : seqEGuardRemoved e (insert t A) ∈ insert t A :=
+    have hmem : seqEGuardRemoved (E · ω) (insert t A) ∈ insert t A :=
       seqEGuardRemoved_mem (insert_nonempty t A)
-    have hle : e t ≤ e (seqEGuardRemoved e (insert t A)) :=
-      le_apply_seqEGuardRemoved (mem_insert_self t A)
-    generalize seqEGuardRemoved e (insert t A) = m at hmem hle
+    have hle : E t ω ≤ E (seqEGuardRemoved (E · ω) (insert t A)) ω :=
+      le_apply_seqEGuardRemoved (e := (E · ω)) (mem_insert_self t A)
+    generalize seqEGuardRemoved (E · ω) (insert t A) = m at hmem hle
     rcases mem_insert.1 hmem with rfl | hmA
     · rwa [erase_insert notMem_seqEGuardActive_self]
     -- The removed hypothesis `m` is not the new one: exchange `m` for `t` in `A ∪ U`.
     have hmU : m ∉ U := fun h ↦ (mem_filter.1 h).2.1 (mem_of_mem_seqEGuardActive hmA)
     have hmt : t ≠ m := fun h ↦ notMem_seqEGuardActive_self (h ▸ hmA)
-    have h1 : 1 ≤ e m := (not_lt.1 fun h1 ↦ (hprod ▸ h).not_gt (hsmall h1)).trans hle
+    have h1 : 1 ≤ E m ω := (not_lt.1 fun h1 ↦ (hprod ▸ h).not_gt (hsmall h1)).trans hle
     have hset : (insert t A).erase m ∪ U = insert t ((A ∪ U).erase m) := by
       rw [erase_insert_of_ne hmt, insert_union, erase_union_distrib, erase_eq_of_notMem hmU]
     rw [hset]
-    exact prod_filter_insert_erase_lt ih hlt (mem_union_left U hmA) h1 hle
+    exact maxPrefixProd_insert_erase_lt ih hlt (mem_union_left U hmA) h1 hle
 
 open scoped Classical in
 /-- **SeqE-Guard is the closed procedure** [FR25, Theorem 3.1]: for `α ≤ 1`, the bound of
@@ -544,9 +541,7 @@ theorem lt_seqEGuard_iff (hα : α ≤ 1) :
     -- the active hypotheses and the small unqueried e-values form a set that is not rejected
     set A := seqEGuardActive (E · ω) α Q t
     set U : Finset ℕ := {i ∈ range t | i ∉ Q ∧ E i ω < 1}
-    have hnot : maxPrefixProd E (A ∪ U) ω < α⁻¹ :=
-      (maxPrefixProd_lt_iff (ENNReal.inv_pos.2 (hα.trans_lt ENNReal.one_lt_top).ne)).2
-        (prod_filter_active_union_lt hα t)
+    have hnot : maxPrefixProd E (A ∪ U) ω < α⁻¹ := maxPrefixProd_active_union_lt hα t
     refine (h.trans (discoveryEValue_le (le_trans ?_ hj))).not_gt hnot
     have hcard : #A + seqEGuard (E · ω) α Q t = #{i ∈ range t | i ∈ Q} :=
       card_seqEGuardActive_add_seqEGuard (E · ω) α Q t
