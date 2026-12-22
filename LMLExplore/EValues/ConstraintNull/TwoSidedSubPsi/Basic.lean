@@ -208,6 +208,27 @@ instance : BorelSpace (subPsiParams ψ D r) := ⟨rfl⟩
 instance [FiniteDimensional ℝ E] : TopologicalSpace.MetrizableSpace (subPsiParams ψ D r) :=
   inferInstance
 
+/-- If the normalized curvatures `2 ψ l / ‖l‖ ^ 2` of the nonzero parameters `l ∈ D` with `‖l‖ < r`
+lie in a closed set `S` and `m ≤ ψ` on the parameters of `D` of norm at least `r`, then the points
+`(t, u, ρ)` of the parameter space have `t ∈ [0, r]`, `‖u‖ = 1` and `ρ ∈ S`, and its points
+`(l, w)` have `w ∈ [0, exp (-m)]`. -/
+private lemma subPsiParams_subset_of_isClosed {S : Set ℝ} {m : ℝ} (hS : IsClosed S)
+    (hψS : ∀ l ∈ D, l ≠ 0 → ‖l‖ < r → 2 * ψ l / ‖l‖ ^ 2 ∈ S)
+    (hψm : ∀ l ∈ D, r ≤ ‖l‖ → m ≤ ψ l) :
+    subPsiParams ψ D r ⊆ Sum.inl '' (Icc 0 r ×ˢ sphere 0 1 ×ˢ S) ∪
+      Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
+  refine closure_minimal ?_ ((isClosedMap_inl _ (isClosed_Icc.prod
+    (isClosed_sphere.prod hS))).union (isClosedMap_inr _ (isClosed_univ.prod isClosed_Icc)))
+  rintro _ ⟨l, ⟨hlD, hl0⟩, rfl⟩
+  rw [mem_singleton_iff] at hl0
+  rcases lt_or_ge ‖l‖ r with hlr | hlr
+  · rw [subPsiCoord_of_lt hlr]
+    refine Or.inl ⟨_, ⟨⟨norm_nonneg _, hlr.le⟩, ?_, hψS l hlD hl0 hlr⟩, rfl⟩
+    simp only [mem_sphere_zero_iff_norm, norm_smul, norm_inv, norm_norm]
+    exact inv_mul_cancel₀ (norm_ne_zero_iff.2 hl0)
+  · rw [subPsiCoord_of_le hlr]
+    exact Or.inr ⟨_, ⟨mem_univ _, (exp_pos _).le, exp_le_exp.2 (neg_le_neg (hψm l hlD hlr))⟩, rfl⟩
+
 /-- **Where the parameters lie.** Under the curvature bounds `c₁ ‖l‖ ^ 2 ≤ ψ l ≤ c₂ ‖l‖ ^ 2` for
 the parameters `l ∈ D` with `‖l‖ ≤ r` (condition (A1) of [EVR26, Note 56, §7]) and `m ≤ ψ` on
 the parameters of `D` of norm at least `r`, the points `(t, u, ρ)` of the parameter space have
@@ -218,24 +239,11 @@ theorem subPsiParams_subset {m : ℝ}
     (hψm : ∀ l ∈ D, r ≤ ‖l‖ → m ≤ ψ l) :
     subPsiParams ψ D r ⊆ Sum.inl '' (Icc 0 r ×ˢ sphere 0 1 ×ˢ Icc (2 * c₁) (2 * c₂)) ∪
       Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
-  refine closure_minimal ?_ ((isClosedMap_inl _ (isClosed_Icc.prod
-    (isClosed_sphere.prod isClosed_Icc))).union
-    (isClosedMap_inr _ (isClosed_univ.prod isClosed_Icc)))
-  rintro _ ⟨l, ⟨hlD, hl0⟩, rfl⟩
-  rw [mem_singleton_iff] at hl0
-  rcases lt_or_ge ‖l‖ r with hlr | hlr
-  · rw [subPsiCoord_of_lt hlr]
-    have hl2 : 0 < ‖l‖ ^ 2 := by positivity
-    obtain ⟨h1, h2⟩ := hψ₁ l hlD hlr.le
-    refine Or.inl ⟨_, ⟨⟨norm_nonneg _, hlr.le⟩, ?_, ?_, ?_⟩, rfl⟩
-    · simp only [mem_sphere_zero_iff_norm, norm_smul, norm_inv, norm_norm]
-      exact inv_mul_cancel₀ (norm_ne_zero_iff.2 hl0)
-    · rw [le_div_iff₀ hl2]
-      linarith
-    · rw [div_le_iff₀ hl2]
-      linarith
-  · rw [subPsiCoord_of_le hlr]
-    exact Or.inr ⟨_, ⟨mem_univ _, (exp_pos _).le, exp_le_exp.2 (neg_le_neg (hψm l hlD hlr))⟩, rfl⟩
+  refine subPsiParams_subset_of_isClosed isClosed_Icc (fun l hlD hl0 hlr ↦ ?_) hψm
+  obtain ⟨h1, h2⟩ := hψ₁ l hlD hlr.le
+  have hl2 : 0 < ‖l‖ ^ 2 := by positivity
+  rw [mem_Icc, le_div_iff₀ hl2, div_le_iff₀ hl2]
+  constructor <;> linarith
 
 /-- The positive lower bound `m` of `ψ` away from `0` given by condition (A2). -/
 private lemma exists_subPsiParams_subset (hr : 0 < r)
@@ -245,6 +253,19 @@ private lemma exists_subPsiParams_subset (hr : 0 < r)
       Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
   obtain ⟨m, hm, hψm⟩ := hψ₂ r hr
   exact ⟨m, hm, subPsiParams_subset hψ₁ hψm⟩
+
+/-- Where the parameters lie, under the lower bound of (A1) and (A2) only: the points `(t, u, ρ)`
+of the parameter space have `2 c₁ ≤ ρ`, and its points `(l, w)` have `w ∈ [0, exp (-m)]` for some
+`m > 0`. -/
+private lemma exists_subPsiParams_subset_Ici (hr : 0 < r)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
+    (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) :
+    ∃ m > 0, subPsiParams ψ D r ⊆ Sum.inl '' (Icc 0 r ×ˢ sphere 0 1 ×ˢ Ici (2 * c₁)) ∪
+      Sum.inr '' (univ ×ˢ Icc 0 (exp (-m))) := by
+  obtain ⟨m, hm, hψm⟩ := hψ₂ r hr
+  refine ⟨m, hm, subPsiParams_subset_of_isClosed isClosed_Ici (fun l hlD hl0 hlr ↦ ?_) hψm⟩
+  rw [mem_Ici, le_div_iff₀ (by positivity)]
+  linarith [hψ₁ l hlD hlr.le]
 
 /-- **The parameter space is compact** [EVR26, Note 56, §7], for a finite-dimensional `E`, under
 (A1) and (A2). -/
@@ -313,15 +334,15 @@ theorem exp_inner_sub_sub_one_eq_ite_add_mul_subPsiKernel {l : E} (hl : l ≠ 0)
     rw [zero_add, ← exp_add, neg_add_eq_sub]
 
 /-- **The kernel at `0` is `-1`** [EVR26, Note 56, Lemma 9.3 (b)] at every point of the parameter
-space, under (A1) with `c₁ > 0` and (A2). -/
+space, under the lower bound of (A1) with `c₁ > 0` and (A2). -/
 theorem subPsiKernel_zero_right (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) {z : (ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)}
     (hz : z ∈ subPsiParams ψ D r) :
     subPsiKernel z 0 = -1 := by
-  obtain ⟨m, hm, hT⟩ := exists_subPsiParams_subset hr hψ₁ hψ₂
-  rcases hT hz with ⟨⟨t, u, ρ⟩, ⟨-, -, hρ, -⟩, rfl⟩ | ⟨⟨l, w⟩, ⟨-, -, hw⟩, rfl⟩
-  · have hρ0 : ρ ≠ 0 := by linarith
+  obtain ⟨m, hm, hT⟩ := exists_subPsiParams_subset_Ici hr hψ₁ hψ₂
+  rcases hT hz with ⟨⟨t, u, ρ⟩, ⟨-, -, hρ⟩, rfl⟩ | ⟨⟨l, w⟩, ⟨-, -, hw⟩, rfl⟩
+  · have hρ0 : ρ ≠ 0 := by linarith [mem_Ici.1 hρ]
     rcases eq_or_ne t 0 with rfl | ht
     · simp [hρ0]
     · rw [subPsiKernel_inl_of_ne_zero ht, div_eq_iff (one_sub_exp_neg_ne_zero (by positivity))]
@@ -530,23 +551,23 @@ private lemma continuousAt_subPsiKernel_infty [FiniteDimensional ℝ E]
     nlinarith
 
 /-- **The kernel is jointly continuous** [EVR26, Note 56, Lemma 9.3 (a)] on the product of the
-parameter space and `E`, for a finite-dimensional `E`, under (A1) with `c₁ > 0`, (A2) and
-(A3). -/
+parameter space and `E`, for a finite-dimensional `E`, under the lower bound of (A1) with
+`c₁ > 0`, (A2) and (A3). -/
 theorem continuous_subPsiKernel [FiniteDimensional ℝ E] (hr : 0 < r) (hc₁ : 0 < c₁)
-    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
+    (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
     Continuous (uncurry ((subPsiParams ψ D r).domRestrict subPsiKernel)) := by
-  obtain ⟨m, hm, hT⟩ := exists_subPsiParams_subset hr hψ₁ hψ₂
+  obtain ⟨m, hm, hT⟩ := exists_subPsiParams_subset_Ici hr hψ₁ hψ₂
   have hval : Continuous fun p : subPsiParams ψ D r × E ↦
       (((p.1 : (ℝ × E × ℝ) ⊕ (OnePoint E × ℝ))), p.2) :=
     continuous_subtypeVal.prodMap continuous_id
   refine continuous_iff_continuousAt.2 fun ⟨⟨z, hz⟩, x⟩ ↦ ?_
-  rcases hT hz with ⟨ω, ⟨-, -, hρ, -⟩, rfl⟩ | ⟨⟨l, w⟩, ⟨-, hw0, hw⟩, rfl⟩
+  rcases hT hz with ⟨ω, ⟨-, -, hρ⟩, rfl⟩ | ⟨⟨l, w⟩, ⟨-, hw0, hw⟩, rfl⟩
   · -- near `0`, through the open embedding `inl`
     have h := ((IsOpenEmbedding.inl.prodMap IsOpenEmbedding.id).continuousAt_iff
       (g := fun q : ((ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)) × E ↦ subPsiKernel q.1 q.2)).1
-      (continuousAt_subPsiKernel_inl (by linarith) x)
+      (continuousAt_subPsiKernel_inl (by linarith [mem_Ici.1 hρ]) x)
     exact h.comp_of_eq hval.continuousAt rfl
   cases l with
   | coe l =>

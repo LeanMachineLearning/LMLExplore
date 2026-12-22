@@ -120,11 +120,12 @@ private lemma generators_spec (hr : 0 < r) (hc₁ : 0 < c₁)
       (∀ x, Continuous fun t ↦ (subPsiParams ψ D r).domRestrict subPsiKernel t x) ∧
       ∀ t, ((Finsupp.single (0 : E) 1).sum fun x a ↦
         a * (subPsiParams ψ D r).domRestrict subPsiKernel t x) ≤ -1 := by
+  have hψ₁' : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l := fun l hl h ↦ (hψ₁ l hl h).1
   refine ⟨isCompact_iff_compactSpace.1 (isCompact_subPsiParams hr hψ₁ hψ₂), fun x ↦
-    (continuous_subPsiKernel hr hc₁ hψ₁ hψ₂ hψ₃).comp (continuous_id.prodMk continuous_const),
+    (continuous_subPsiKernel hr hc₁ hψ₁' hψ₂ hψ₃).comp (continuous_id.prodMk continuous_const),
     fun t ↦ ?_⟩
   rw [Finsupp.sum_single_index (zero_mul _), one_mul, domRestrict_apply,
-    subPsiKernel_zero_right hr hc₁ hψ₁ hψ₂ t.property]
+    subPsiKernel_zero_right hr hc₁ hψ₁' hψ₂ t.property]
 
 /-- **The parameters of the class form a compact set** (part of [EVR26, Note 56, Theorem 9 (2)]),
 for the product of the topology of `E` and the topology of weak convergence of the finite
