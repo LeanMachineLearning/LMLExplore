@@ -12,6 +12,8 @@ public import LMLExplore.Probability.ProductMeasure
 public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Probability.StrongLaw
 
+import LMLExplore.SequentialLearning.Algorithm
+
 /-!
 # From a run of a sequential learning algorithm to the reward stream
 
@@ -37,7 +39,10 @@ are its rewards in the order of the pulls. For a property `p s y` of `s` observa
 
 Events about the empirical mean are events about the number of pulls and the sum of the
 observations, and the file states both transfers for a property `p s x` of a number of pulls `s`
-and a sum of rewards `x` too, as consequences of the transfers for the observations.
+and a sum of rewards `x` too, as consequences of the transfers for the observations. The law of the
+rewards by count and the transfers for the observations hold for observations `Y` in any standard
+Borel space, such as the pairs of a reward and a next state in a Markov decision process; the
+transfers for sums are stated for real rewards.
 
 The first statement is the step of the proofs of [LS, Theorems 8.1, 9.1 and 10.6] that bounds the
 contribution of the rounds at which a suboptimal arm has an overestimated index; the second is the
@@ -56,6 +61,8 @@ this way.
 
 * `hasLaw_rewardByCount_streamMeasure`: the rewards by count of all arms, arranged as a reward
   stream, have the law `streamMeasure ν` of the stream model.
+* `streamMeasure_map_comp`: a measurable function applied to every entry of the reward stream of
+  `ν` gives the reward stream of the image kernel.
 * `hasLaw_arm_streamMeasure`: in the stream model, the array of the reward sequences of the arms
   has law `⨂ a, ⨂ i, ν a`, and `iIndepFun_arm_streamMeasure`: these sequences are independent;
   `streamMeasure_forall_arm_mem` is the product formula for events about them, and
@@ -128,7 +135,9 @@ a run in the error exponent of static allocations [D23, Theorem 1].
 The proofs work on the product of the probability space of the run with `streamMeasure ν`, on which
 LML's `rewardByCount A R b (i + 1)` is the reward of the `(i + 1)`-th pull of `b`, and the array
 `(i, b) ↦ rewardByCount A R b (i + 1)` has the law of the stream
-(`hasLaw_rewardByCount_streamMeasure`, from LML's `Bandits.hasLaw_rewardByCount_infinitePi`). The
+(`hasLaw_rewardByCount_streamMeasure`). For real rewards this is LML's
+`Bandits.hasLaw_rewardByCount_infinitePi`, and observations in a standard Borel space are embedded
+in `ℝ`: the algorithm of the run changes, but the law does not depend on it. The
 observations of `a` before round `t` are the first `pullCount A a t` of them
 (`armObs_eq_rewardByCount`), and the rounds that pull `a` see the pull counts `0, 1, …` each once
 (`sum_range_ite_action_eq`). The transfers for sums of rewards are the transfers for the
@@ -321,11 +330,9 @@ lemma comp_pullCount_armObs_congr {Ω' 𝓨 β : Type*} {A' : ℕ → Ω' → α
 
 variable [Countable α] [MeasurableSingletonClass α]
 
-/-- In a run against `Environment.bandit ν`, extended by the auxiliary stream, the rewards by count
-of all arms, arranged as a reward stream `(i, b) ↦ rewardByCount A R b (i + 1)`, have law
-`streamMeasure ν`: the reward of the `(i + 1)`-th pull of arm `b` plays the role of the `i`-th
-reward of `b` in the stream model. -/
-lemma hasLaw_rewardByCount_streamMeasure (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) :
+/-- The law of the rewards by count, `hasLaw_rewardByCount_streamMeasure`, for real rewards. -/
+private lemma hasLaw_rewardByCount_streamMeasure_real
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) :
     HasLaw (fun ω i b ↦ rewardByCount A R b (i + 1) ω) (streamMeasure ν)
       (P.prod (streamMeasure ν)) := by
   -- indexed by `(arm, count)`, both the rewards by count and the stream have law `⨂ (b, i), ν b`,
@@ -342,6 +349,66 @@ lemma hasLaw_rewardByCount_streamMeasure (h : IsAlgEnvSeq O A R alg (Environment
     rw [← h_stream.map_eq, Measure.map_map h_toStream h_swap]
     exact Measure.map_id
   exact h_eq ▸ (hasLaw_map h_toStream.aemeasurable).comp (hasLaw_rewardByCount_infinitePi h)
+
+omit [DecidableEq α] [Countable α] [MeasurableSingletonClass α] in
+/-- Applying a measurable function `f` to every entry of the reward stream of `ν` gives the reward
+stream of `ν.map f`. -/
+lemma streamMeasure_map_comp {𝓨 𝓩 : Type*} [MeasurableSpace 𝓨] [MeasurableSpace 𝓩]
+    (ν : Kernel α 𝓨) [IsMarkovKernel ν] {f : 𝓨 → 𝓩} (hf : Measurable f) :
+    (streamMeasure ν).map (fun x i a ↦ f (x i a)) = streamMeasure (ν.map f) := by
+  rw [streamMeasure, Measure.infinitePi_map_pi _
+    (fun _ ↦ (by fun_prop : Measurable fun (y : α → 𝓨) a ↦ f (y a))), streamMeasure]
+  refine congrArg _ (funext fun _ ↦ ?_)
+  rw [Measure.infinitePi_map_pi _ fun _ ↦ hf]
+  exact congrArg _ (funext fun a ↦ (Kernel.map_apply ν hf a).symm)
+
+section Observations
+
+variable {𝓨 : Type*} [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] {R : ℕ → Ω → 𝓨}
+  {alg : Algorithm Unit α 𝓨} {ν : Kernel α 𝓨} [IsMarkovKernel ν]
+
+/-- In a run against `Environment.bandit ν`, extended by the auxiliary stream, the rewards by count
+of all arms, arranged as a reward stream `(i, b) ↦ rewardByCount A R b (i + 1)`, have law
+`streamMeasure ν`: the reward of the `(i + 1)`-th pull of arm `b` plays the role of the `i`-th
+reward of `b` in the stream model. -/
+lemma hasLaw_rewardByCount_streamMeasure (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) :
+    HasLaw (fun ω i b ↦ rewardByCount A R b (i + 1) ω) (streamMeasure ν)
+      (P.prod (streamMeasure ν)) := by
+  obtain ⟨ω₀⟩ := nonempty_of_isProbabilityMeasure P
+  have : Nonempty α := ⟨A 0 ω₀⟩
+  have : Nonempty 𝓨 := ⟨R 0 ω₀⟩
+  -- embed the observations in `ℝ` by `e`: the run sees `e (R n)` and is a run against `ν.map e`
+  have he := measurableEmbedding_embeddingReal 𝓨
+  set e : 𝓨 → ℝ := embeddingReal 𝓨
+  have : IsMarkovKernel (ν.map e) := Kernel.IsMarkovKernel.map _ he.measurable
+  obtain ⟨_, h'⟩ := h.exists_comp_feedback_bandit he.measurable
+  have hZ : Measurable fun (ω : Ω × (ℕ → α → 𝓨)) i b ↦ rewardByCount A R b (i + 1) ω :=
+    .of_eval fun i ↦ .of_eval fun b ↦
+      measurable_rewardByCount h.measurable_action h.measurable_feedback b (i + 1)
+  -- `E` embeds the streams, and `G` is a measurable left inverse of `E`
+  set E : (ℕ → α → 𝓨) → ℕ → α → ℝ := fun x i b ↦ e (x i b)
+  have hE : Measurable E := .of_eval fun i ↦ .of_eval fun b ↦ he.measurable.comp (by fun_prop)
+  set G : (ℕ → α → ℝ) → ℕ → α → 𝓨 := fun x i b ↦ he.invFun (x i b)
+  have hG : Measurable G :=
+    .of_eval fun i ↦ .of_eval fun b ↦ he.measurable_invFun.comp (by fun_prop)
+  have hGE : G ∘ E = id := by
+    ext x i b
+    exact he.leftInverse_invFun _
+  -- the real law, read on the space of the run and of the stream of `ν`
+  have hT := (MeasurePreserving.id P).prod ⟨hE, streamMeasure_map_comp ν he.measurable⟩
+  have h_comp : (fun ω i b ↦ rewardByCount A (fun n ω ↦ e (R n ω)) b (i + 1) ω) ∘ Prod.map id E =
+      E ∘ fun ω i b ↦ rewardByCount A R b (i + 1) ω := by
+    ext ω i b
+    simp only [E, Function.comp_apply, rewardByCount_eq_ite, Prod.map_fst, Prod.map_snd, id,
+      apply_ite e]
+  have h_law := (hasLaw_rewardByCount_streamMeasure_real h').comp hT.hasLaw
+  rw [h_comp, ← streamMeasure_map_comp ν he.measurable] at h_law
+  refine ⟨hZ.aemeasurable, ?_⟩
+  have h_map := congrArg (Measure.map G) h_law.map_eq
+  rwa [← Measure.map_map hE hZ, Measure.map_map hG hE, Measure.map_map hG hE, hGE,
+    Measure.map_id, Measure.map_id] at h_map
+
+end Observations
 
 omit [DecidableEq α] [Countable α] [MeasurableSingletonClass α] in
 /-- In LML's reward stream model, the array `a ↦ (ω i a)_i` of the reward sequences of the arms has
@@ -479,6 +546,11 @@ theorem streamMeasure_forall_mean_mem [Fintype α] (n : α → ℕ) {B : α → 
   rw [h_set, ← Measure.map_apply (by fun_prop) (.univ_pi hB), streamMeasure_map_mean,
     Measure.pi_pi]
 
+section Observations
+
+variable {𝓨 : Type*} [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] {R : ℕ → Ω → 𝓨}
+  {alg : Algorithm Unit α 𝓨} {ν : Kernel α 𝓨} [IsMarkovKernel ν]
+
 /-- **Counting transfer of the observations to the reward stream, weighted form.** In a run of any
 algorithm against the stochastic bandit `Environment.bandit ν`, for measurable functions
 `g s ≥ 0` of `s` observations, the expected sum over the rounds `t < n` that pull arm `a` of `g` at
@@ -486,7 +558,7 @@ the previous observations of `a` is at most `∑ s < n, E[g s (X₀, …, X_{s-1
 sequence `X` with law `ν a`, the rewards of `a` in the stream model `streamMeasure ν`. -/
 theorem sum_setLIntegral_action_eq_pullCount_armObs_le
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (a : α) (n : ℕ)
-    {g : (s : ℕ) → (Fin s → ℝ) → ℝ≥0∞} (hg : ∀ s, Measurable (g s)) :
+    {g : (s : ℕ) → (Fin s → 𝓨) → ℝ≥0∞} (hg : ∀ s, Measurable (g s)) :
     ∑ t ∈ range n, ∫⁻ ω in A t ⁻¹' {a}, g (pullCount A a t ω) (armObs A R a t ω) ∂P ≤
       ∑ s ∈ range n, ∫⁻ x, g s (fun i ↦ x i a) ∂(streamMeasure ν) := by
   classical
@@ -494,16 +566,16 @@ theorem sum_setLIntegral_action_eq_pullCount_armObs_le
   -- the weight of round `t`, and the weight of the first `s` rewards of `a` in a stream
   set f : ℕ → Ω → ℝ≥0∞ := fun t ↦ (A t ⁻¹' {a}).indicator
     fun ω ↦ g (pullCount A a t ω) (armObs A R a t ω)
-  set G : ℕ → (ℕ → α → ℝ) → ℝ≥0∞ := fun s x ↦ g s (fun i ↦ x i a)
+  set G : ℕ → (ℕ → α → 𝓨) → ℝ≥0∞ := fun s x ↦ g s (fun i ↦ x i a)
   have hf t : Measurable (f t) :=
     (measurable_comp_pullCount_armObs hA h.measurable_feedback hg a t).indicator
       (hA t (measurableSet_singleton a))
   have hG s : Measurable (G s) := (hg s).comp (by fun_prop)
   have hZ := hasLaw_rewardByCount_streamMeasure h
-  set Z : Ω × (ℕ → α → ℝ) → ℕ → α → ℝ := fun ω i b ↦ rewardByCount A R b (i + 1) ω
+  set Z : Ω × (ℕ → α → 𝓨) → ℕ → α → 𝓨 := fun ω i b ↦ rewardByCount A R b (i + 1) ω
   -- pathwise, the rounds that pull `a` see the pull counts `0, 1, …` once each, and their
   -- observations are rewards by count
-  have h_path (ω : Ω × (ℕ → α → ℝ)) :
+  have h_path (ω : Ω × (ℕ → α → 𝓨)) :
       ∑ t ∈ range n, f t ω.1 = ∑ s ∈ range (pullCount A a n ω.1), G s (Z ω) := by
     rw [← sum_range_ite_action_eq]
     refine sum_congr rfl fun t _ ↦ ?_
@@ -532,11 +604,11 @@ measurable for each `s`, the expected number of rounds `t < n` at which arm `a` 
 i.i.d. sequence `X` with law `ν a`, the rewards of `a` in the stream model `streamMeasure ν`. -/
 theorem sum_measure_action_eq_and_pullCount_armObs_le
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (a : α) (n : ℕ)
-    {p : (s : ℕ) → (Fin s → ℝ) → Prop} (hp : ∀ s, Measurable (p s)) :
+    {p : (s : ℕ) → (Fin s → 𝓨) → Prop} (hp : ∀ s, Measurable (p s)) :
     ∑ t ∈ range n, P {ω | A t ω = a ∧ p (pullCount A a t ω) (armObs A R a t ω)} ≤
       ∑ s ∈ range n, streamMeasure ν {x | p s (fun i ↦ x i a)} := by
   -- the weighted transfer with the indicator of `p` as the weight
-  set B : (s : ℕ) → Set (Fin s → ℝ) := fun s ↦ {y | p s y}
+  set B : (s : ℕ) → Set (Fin s → 𝓨) := fun s ↦ {y | p s y}
   have hB s : MeasurableSet (B s) := measurableSet_setOfPred.mpr (hp s)
   refine (sum_le_sum fun t _ ↦ ?_).trans ((sum_setLIntegral_action_eq_pullCount_armObs_le h a n
     (g := fun s y ↦ (B s).indicator 1 y) fun s ↦ measurable_one.indicator (hB s)).trans
@@ -553,10 +625,12 @@ theorem sum_measure_action_eq_and_pullCount_armObs_le
       refine lintegral_congr fun ω ↦ ?_
       by_cases hpt : p (pullCount A a t ω) (armObs A R a t ω) <;> simp [B, hpt]
     _ ≤ _ := le_rfl
-  · have hE : MeasurableSet {x : ℕ → α → ℝ | p s (fun i ↦ x i a)} := (hB s).preimage (by fun_prop)
+  · have hE : MeasurableSet {x : ℕ → α → 𝓨 | p s (fun i ↦ x i a)} := (hB s).preimage (by fun_prop)
     rw [← lintegral_indicator_one hE]
     refine lintegral_mono fun x ↦ ?_
     by_cases hpx : p s (fun i ↦ x i a) <;> simp [B, hpx]
+
+end Observations
 
 /-- **Counting transfer to the reward stream, weighted form.** In a run of any algorithm against the
 stochastic bandit `Environment.bandit ν`, for a measurable `g ≥ 0` of a number of pulls and a sum of
@@ -608,6 +682,11 @@ theorem sum_measureReal_action_eq_and_pullCount_sumRewards_le
   exact ENNReal.toReal_mono (ENNReal.sum_ne_top.mpr fun _ _ ↦ measure_ne_top _ _)
     (sum_measure_action_eq_and_pullCount_sumRewards_le h a n hp)
 
+section Observations
+
+variable {𝓨 : Type*} [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] {R : ℕ → Ω → 𝓨}
+  {alg : Algorithm Unit α 𝓨} {ν : Kernel α 𝓨} [IsMarkovKernel ν]
+
 /-- **Joint event transfer of the observations to the reward stream.** In a run of any algorithm
 against the stochastic bandit `Environment.bandit ν`, the probability that `q` holds at some round
 for the numbers of previous pulls of all arms and their previous observations is at most the
@@ -616,10 +695,10 @@ probability that `q s (fun a ↦ (X₀ a, …, X_{s a - 1} a))` holds for some n
 need not be measurable: for a non-measurable event, both sides are outer measures. -/
 theorem measure_exists_pullCount_armObs_pi_le
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
-    (q : (s : α → ℕ) → ((a : α) → Fin (s a) → ℝ) → Prop) :
+    (q : (s : α → ℕ) → ((a : α) → Fin (s a) → 𝓨) → Prop) :
     P {ω | ∃ t, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)} ≤
       streamMeasure ν {x | ∃ s : α → ℕ, q s (fun a i ↦ x i a)} := by
-  set Z : Ω × (ℕ → α → ℝ) → ℕ → α → ℝ := fun ω i b ↦ rewardByCount A R b (i + 1) ω
+  set Z : Ω × (ℕ → α → 𝓨) → ℕ → α → 𝓨 := fun ω i b ↦ rewardByCount A R b (i + 1) ω
   have hZ : HasLaw Z (streamMeasure ν) (P.prod (streamMeasure ν)) :=
     hasLaw_rewardByCount_streamMeasure h
   calc P {ω | ∃ t, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)}
@@ -645,7 +724,7 @@ previous pulls of all arms and their previous observations is at most the probab
 `∑ a, s a < n`, for the i.i.d. rewards `X` of the stream model `streamMeasure ν`. -/
 theorem measure_exists_lt_pullCount_armObs_pi_le [Fintype α]
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (n : ℕ)
-    (q : (s : α → ℕ) → ((a : α) → Fin (s a) → ℝ) → Prop) :
+    (q : (s : α → ℕ) → ((a : α) → Fin (s a) → 𝓨) → Prop) :
     P {ω | ∃ t < n, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)} ≤
       streamMeasure ν {x | ∃ s : α → ℕ, ∑ a, s a < n ∧ q s (fun a i ↦ x i a)} := by
   calc P {ω | ∃ t < n, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)}
@@ -661,7 +740,7 @@ the stochastic bandit `Environment.bandit ν`, the probability that `p` holds fo
 observations of arm `a` at some round is at most the probability that `p s (X₀, …, X_{s-1})` holds
 for some `s`, for the i.i.d. rewards `X` of `a` in the stream model `streamMeasure ν`. -/
 theorem measure_exists_pullCount_armObs_le (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
-    (a : α) (p : (s : ℕ) → (Fin s → ℝ) → Prop) :
+    (a : α) (p : (s : ℕ) → (Fin s → 𝓨) → Prop) :
     P {ω | ∃ t, p (pullCount A a t ω) (armObs A R a t ω)} ≤
       streamMeasure ν {x | ∃ s, p s (fun i ↦ x i a)} :=
   (measure_exists_pullCount_armObs_pi_le h fun s y ↦ p (s a) (y a)).trans
@@ -674,7 +753,7 @@ the previous observations of arm `a` at some round `t < n` is at most the probab
 model `streamMeasure ν`. -/
 theorem measure_exists_lt_pullCount_armObs_le
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (a : α) (n : ℕ)
-    (p : (s : ℕ) → (Fin s → ℝ) → Prop) :
+    (p : (s : ℕ) → (Fin s → 𝓨) → Prop) :
     P {ω | ∃ t < n, p (pullCount A a t ω) (armObs A R a t ω)} ≤
       streamMeasure ν {x | ∃ s < n, p s (fun i ↦ x i a)} := by
   calc P {ω | ∃ t < n, p (pullCount A a t ω) (armObs A R a t ω)}
@@ -683,6 +762,8 @@ theorem measure_exists_lt_pullCount_armObs_le
     measure_mono fun ω ⟨t, ht, hpt⟩ ↦ ⟨t, (pullCount_le a t ω).trans_lt ht, hpt⟩
   _ ≤ streamMeasure ν {x | ∃ s < n, p s (fun i ↦ x i a)} :=
     measure_exists_pullCount_armObs_le h a fun s y ↦ s < n ∧ p s y
+
+end Observations
 
 /-- **Joint event transfer to the reward stream.** In a run of any algorithm against the
 stochastic bandit `Environment.bandit ν`, the probability that `q` holds at some round for the
