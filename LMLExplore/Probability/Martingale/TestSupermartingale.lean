@@ -72,6 +72,8 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
   `ProbabilityTheory.isTestSupermartingale_prod`,
   `ProbabilityTheory.isTestSupermartingale_betting_condEVar` and their martingale versions:
   portfolios, products of sequential e-variables and betting.
+* `ProbabilityTheory.isTestSupermartingale_prod_filter`: products of the sequential e-variables of
+  a set of rounds, with no assumption on the other rounds.
 * `ProbabilityTheory.IsENNSupermartingale.isCondEVar_div`,
   `ProbabilityTheory.IsTestSupermartingale.ae_eq_mul_prod_div`: conversely, every test
   supermartingale is almost surely the wealth `M 0 * ∏ k < n, M (k + 1) / M k` of its successive
@@ -565,6 +567,19 @@ theorem isTestSupermartingale_prod (hS : ∀ P ∈ S, P univ ≤ 1)
   simpa using isTestSupermartingale_portfolio (ℱ := ℱ) (ι := Unit) (M₀ := 1) (w := fun _ _ _ ↦ 1)
     measurable_const (fun P hP ↦ by simpa using hS P hP) (fun k _ ↦ hE_meas k)
     (fun k _ ↦ hE k) (fun _ _ ↦ measurable_const) (fun _ _ ↦ by simp)
+
+/-- **Products of the sequential e-variables of a set of rounds.** If `E k` is an
+`ℱ (k + 1)`-measurable conditional e-variable given `ℱ k` for every round `k` that satisfies `p`,
+the product of the `E k` over the rounds `k < n` that satisfy `p` is a test supermartingale for
+every null of measures of mass at most one. Nothing is assumed on the other rounds. -/
+theorem isTestSupermartingale_prod_filter (hS : ∀ P ∈ S, P univ ≤ 1) {p : ℕ → Prop}
+    [DecidablePred p] {E : ℕ → Ω → ℝ≥0∞} (hE_meas : ∀ k, p k → Measurable[ℱ (k + 1)] (E k))
+    (hE : ∀ k, p k → IsCondEVar (E k) (ℱ k) S) :
+    IsTestSupermartingale (fun n ω ↦ ∏ k ∈ range n with p k, E k ω) ℱ S := by
+  have h := isTestSupermartingale_prod (ℱ := ℱ) (E := fun k ↦ if p k then E k else 1) hS
+    (fun k ↦ by split_ifs with hk; exacts [hE_meas k hk, measurable_const])
+    (fun k ↦ by split_ifs with hk; exacts [hE k hk, isCondEVar_one])
+  simpa only [prod_filter, ite_apply, Pi.one_apply] using h
 
 /-- **Products of sequential e-variables, exact case.** For exact conditional e-variables `E k`
 given `ℱ k` that are `ℱ (k + 1)`-measurable, `∏ k < n, E k` is a test martingale for every null
