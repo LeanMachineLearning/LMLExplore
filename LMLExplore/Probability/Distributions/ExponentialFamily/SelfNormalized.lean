@@ -14,9 +14,10 @@ public import LMLExplore.Probability.Martingale.IteratedLogarithm
 Let `X k` be real variables conditionally dominated, given the past, by the member `ρ_η(μ)` of mean
 `μ` of the exponential family of a measure `ρ` and a statistic `T`: the conditional moment
 generating function of `X k` is at most that of `T` under `ρ_η(μ)`, on the nonnegative parameters
-for the upper tail and on the nonpositive ones for the lower tail. Select some of them by
-predictable indicators in `{0, 1}`, and let `N t` and `μ̂ t` be the number and the mean of the
-selected variables after `t` rounds. The rate function of `T` under `ρ_η(μ)` is the extended
+for the upper tail and on the nonpositive ones for the lower tail, in the set-integral form of
+`LMLExplore.IsCondSubPsi`, on any measurable space. Select some of them by predictable indicators in
+`{0, 1}`, and let `N t` and `μ̂ t` be the number and the mean of the selected variables after `t`
+rounds. The rate function of `T` under `ρ_η(μ)` is the extended
 divergence `dbar(·, μ)` of the family, so the self-normalized deviation bounds of
 `LMLExplore/Probability/Martingale/RateFunction.lean` are the bounds of [GC11, Theorem 10] for the
 generalized likelihood ratio statistic `N t dbar(μ̂ t, μ)`: for `x > 0` and `n ≥ 2`,
@@ -70,7 +71,7 @@ open scoped ENNReal
 
 namespace LMLExplore
 
-variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} [NeZero ρ] {T : 𝓧 → ℝ}
   {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {μ x : ℝ} {n : ℕ}
 
@@ -83,7 +84,7 @@ values in `{0, 1}`. For `N t` selected variables with mean `μ̂ t` after `t` ro
 `t` is at most `e ⌈x log n⌉ exp (-x)`. -/
 theorem measure_exists_gt_and_le_mul_expFamilyRate_le (hμ : μ ∈ ρ.expFamilyMeans T)
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Ici 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hx : 0 < x) (hn : 1 < n) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -107,7 +108,7 @@ values in `{0, 1}`. For `N t` selected variables with mean `μ̂ t` after `t` ro
 `t` is at most `e ⌈x log n⌉ exp (-x)`. -/
 theorem measure_exists_lt_and_le_mul_expFamilyRate_le (hμ : μ ∈ ρ.expFamilyMeans T)
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Iic 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hx : 0 < x) (hn : 1 < n) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -132,7 +133,7 @@ after `t` rounds, `c ∈ (1, 3/2]` and every real `x`, the probability that, at 
 at most `exp (-x / c)`, with `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_gt_and_add_three_mul_log_le_mul_expFamilyRate_le
     (hμ : μ ∈ ρ.expFamilyMeans T) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Ici 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) {c : ℝ} (hc : 1 < c)
     (hc' : c ≤ 3 / 2) :
@@ -161,7 +162,7 @@ variables with mean `μ̂ t` after `t` rounds and every real `x`, the probabilit
 with `H_z = LMLExplore.minMulSubLogLog z` and `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_gt_and_two_mul_minMulSubLogLog_add_le_mul_expFamilyRate_le
     (hμ : μ ∈ ρ.expFamilyMeans T) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Ici 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -188,7 +189,7 @@ after `t` rounds, `c ∈ (1, 3/2]` and every real `x`, the probability that, at 
 at most `exp (-x / c)`, with `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_lt_and_add_three_mul_log_le_mul_expFamilyRate_le
     (hμ : μ ∈ ρ.expFamilyMeans T) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Iic 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) {c : ℝ} (hc : 1 < c)
     (hc' : c ≤ 3 / 2) :
@@ -217,7 +218,7 @@ variables with mean `μ̂ t` after `t` rounds and every real `x`, the probabilit
 with `H_z = LMLExplore.minMulSubLogLog z` and `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_lt_and_two_mul_minMulSubLogLog_add_le_mul_expFamilyRate_le
     (hμ : μ ∈ ρ.expFamilyMeans T) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (Iic 0 ∩ integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -244,7 +245,7 @@ real `x`, the probability that, at some round `t`, `1 ≤ N t` and
 with `2 ζ(2) = π ^ 2 / 3`. -/
 theorem measure_exists_add_three_mul_log_le_mul_expFamilyRate_le (hμ : μ ∈ ρ.expFamilyMeans T)
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) {c : ℝ} (hc : 1 < c)
     (hc' : c ≤ 3 / 2) :
@@ -270,7 +271,7 @@ real `x`, the probability that, at some round `t`, `1 ≤ N t` and
 with `H_z = LMLExplore.minMulSubLogLog z` and `2 ζ(2) = π ^ 2 / 3`. -/
 theorem measure_exists_two_mul_minMulSubLogLog_add_le_mul_expFamilyRate_le
     (hμ : μ ∈ ρ.expFamilyMeans T) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf T (ρ.expFamily T (ρ.natParam T μ)))
       (integrableExpSet T (ρ.expFamily T (ρ.natParam T μ))) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧

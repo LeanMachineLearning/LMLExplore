@@ -224,7 +224,7 @@ observation `X k` be `ℱ (k + 1)`-measurable. For `u > 0` and `δ > 0`, the mea
 `|∑ k < n, X k - n m| < log (2 / δ) / u + n (b - a) ^ 2 u / 8` form a confidence sequence at level
 `δ` for the nulls of the laws under which every observation has values in `[a, b]` and conditional
 mean `m` given the past. -/
-theorem isConfSeq_abs_sum_sub_mul_lt_of_mem_Icc [StandardBorelSpace Ω]
+theorem isConfSeq_abs_sum_sub_mul_lt_of_mem_Icc
     (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) (hu0 : 0 < u) (hδ : 0 < δ) :
     IsConfSeq
       (fun n ω ↦ {m | |∑ k ∈ range n, X k ω - n * m| <
@@ -270,7 +270,7 @@ Let each observation `X k` be `ℱ (k + 1)`-measurable. For `t ≥ 0` and `δ > 
 with `t ∑ k < n, X k - n log (1 - q + q exp t) < log δ⁻¹` form a confidence sequence at level `δ`
 for the nulls of the laws under which every observation has values in `[0, 1]` and conditional
 mean at most `q` given the past. -/
-theorem isConfSeq_mul_sum_sub_mul_log_lt_log_of_condExp_le [StandardBorelSpace Ω]
+theorem isConfSeq_mul_sum_sub_mul_log_lt_log_of_condExp_le
     (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) (ht : 0 ≤ t) (hδ : 0 < δ) :
     IsConfSeq
       (fun n ω ↦ {q : I | t * ∑ k ∈ range n, X k ω - n * log (1 - q + q * exp t) < log δ⁻¹}) ℱ
@@ -286,7 +286,7 @@ Let each observation `X k` be `ℱ (k + 1)`-measurable. For `t ≤ 0` and `δ > 
 with `t ∑ k < n, X k - n log (1 - q + q exp t) < log δ⁻¹` form a confidence sequence at level `δ`
 for the nulls of the laws under which every observation has values in `[0, 1]` and conditional
 mean at least `q` given the past. -/
-theorem isConfSeq_mul_sum_sub_mul_log_lt_log_of_le_condExp [StandardBorelSpace Ω]
+theorem isConfSeq_mul_sum_sub_mul_log_lt_log_of_le_condExp
     (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) (ht : t ≤ 0) (hδ : 0 < δ) :
     IsConfSeq
       (fun n ω ↦ {q : I | t * ∑ k ∈ range n, X k ω - n * log (1 - q + q * exp t) < log δ⁻¹}) ℱ

@@ -8,6 +8,8 @@ module
 public import LMLExplore.Probability.Martingale.RateFunction
 public import LMLExplore.Probability.Moments.KLChernoff
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.Real
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Distributions.Bernoulli
 
 /-!
@@ -16,12 +18,13 @@ import LMLExplore.Probability.Distributions.Bernoulli
 A random variable `X` with values in `[0, 1]` whose conditional mean given a σ-algebra `m` is at
 most `q` is *conditionally dominated above* by the Bernoulli law `Ber((1 : ℝ), 0, q)`: for
 `t ≥ 0`, `E[exp (t X) | m] ≤ 1 - q + q exp t`, the moment generating function of that law
-[GC11, Lemma 9; LS, Note 10.3.1]. The proof is the unconditional one
-(`LMLExplore.mgfDominatedOn_Ici_bernoulliMeasure`, by convexity of `exp` on `[0, 1]`), applied to
-the conditional law of `X` given `m`, the conditional expectation kernel. Symmetrically, if the
-conditional mean is at least `q`, then `X` is conditionally dominated below by `Ber((1 : ℝ), 0, q)`,
-for `t ≤ 0`. In the language of `LMLExplore.HasCondMGFBound`, the conditional moment generating
-function of `X` is bounded by that of the Bernoulli law on `[0, ∞)` (resp. `(-∞, 0]`).
+[GC11, Lemma 9; LS, Note 10.3.1]. Symmetrically, if the conditional mean is at least `q`, then `X`
+is conditionally dominated below by `Ber((1 : ℝ), 0, q)`, for `t ≤ 0`. In the language of
+`LMLExplore.IsCondSubPsi`, `X` is conditionally sub-`ψ` on `[0, ∞)` (resp. `(-∞, 0]`) for the
+cumulant generating function `ψ` of the Bernoulli law, on any measurable space. The proof is the
+unconditional domination (`LMLExplore.mgfDominatedOn_Ici_bernoulliMeasure`, by convexity of `exp` on
+`[0, 1]`), applied to the law `μ[|s]` for each `m`-measurable `s` with `μ s ≠ 0`, under which `X`
+has mean at most `q`.
 
 Along a filtration `ℱ`, this applies to rewards `X k ∈ [0, 1]` that are `ℱ (k + 1)`-measurable
 with conditional means given `ℱ k` at most (resp. at least) `m`, for instance the rewards of a
@@ -40,8 +43,8 @@ are the bounds of `LMLExplore.Probability.Moments.KLChernoff` on the first `s` v
 
 ## Main statements
 
-* `LMLExplore.hasCondMGFBound_Ici_cgf_bernoulliMeasure`,
-  `LMLExplore.hasCondMGFBound_Iic_cgf_bernoulliMeasure`: [GC11, Lemma 9], a random variable with
+* `LMLExplore.isCondSubPsi_Ici_cgf_bernoulliMeasure`,
+  `LMLExplore.isCondSubPsi_Iic_cgf_bernoulliMeasure`: [GC11, Lemma 9], a random variable with
   values in `[0, 1]` and conditional mean at most (resp. at least) `q` has its conditional moment
   generating function bounded by that of `Ber((1 : ℝ), 0, q)` on `Set.Ici 0` (resp. `Set.Iic 0`).
 * `LMLExplore.measure_exists_gt_and_le_mul_klBer_le_of_condExp_le`,
@@ -71,42 +74,42 @@ namespace LMLExplore
 
 section Domination
 
-variable {Ω : Type*} {m mΩ : MeasurableSpace Ω} {hm : m ≤ mΩ} [StandardBorelSpace Ω]
-  {μ : Measure Ω} [IsFiniteMeasure μ] {X : Ω → ℝ}
+variable {Ω : Type*} {m mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsFiniteMeasure μ] {X : Ω → ℝ}
 
 /-- **Conditional domination above by a Bernoulli law** [GC11, Lemma 9]. If `X` is measurable with
 values in `[0, 1]` almost surely and `E[X | m] ≤ q` almost surely, then the conditional moment
 generating function of `X` given `m` is bounded by that of `Ber((1 : ℝ), 0, q)` on the nonnegative
-parameters: `E[exp (t X) | m] ≤ 1 - q + q exp t` for `t ≥ 0`. -/
-theorem hasCondMGFBound_Ici_cgf_bernoulliMeasure (hX : Measurable X)
+parameters, in the set-integral form: for `t ≥ 0`, `E[exp (t X) | m] ≤ 1 - q + q exp t`. -/
+theorem isCondSubPsi_Ici_cgf_bernoulliMeasure (hm : m ≤ mΩ) (hX : Measurable X)
     (hX01 : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc 0 1) {q : I} (hmean : μ[X | m] ≤ᵐ[μ] fun _ ↦ (q : ℝ)) :
-    HasCondMGFBound m hm X (cgf id Ber((1 : ℝ), 0, q)) (Set.Ici 0) μ := by
-  refine (hasCondMGFBound_cgf_of_ae_mgfDominatedOn
-    (fun _ _ ↦ integrable_exp_mul_of_mem_Icc hX.aemeasurable hX01) ?_).mono
-    (fun t ht ↦ ⟨ht, integrable_bernoulliMeasure (1 : ℝ) 0 q _⟩) fun _ _ ↦ le_rfl
-  -- the unconditional domination, under almost every conditional law
-  filter_upwards [ae_trim_ae_condExpKernel hm hX01,
-    condExp_ae_eq_trim_integral_condExpKernel hm (.of_mem_Icc 0 1 hX.aemeasurable hX01),
-    stronglyMeasurable_condExp.ae_le_trim_of_stronglyMeasurable hm stronglyMeasurable_const
-      hmean] with ω' h01 h_eq hq
-  exact mgfDominatedOn_Ici_bernoulliMeasure hX.aemeasurable h01 (h_eq ▸ hq)
+    IsCondSubPsi m X (cgf id Ber((1 : ℝ), 0, q)) (Set.Ici 0) μ := by
+  refine (isCondSubPsi_iff_forall_hasMGFBound_cond hX).2 fun s hs hs0 ↦ ?_
+  -- the unconditional domination, under the conditional law given the event `s`
+  have := cond_isProbabilityMeasure hs0
+  have h_mean : ∫ ω, X ω ∂μ[|s] ≤ q := by
+    rw [← integral_condExp_cond hm (.of_mem_Icc 0 1 hX.aemeasurable hX01) hs]
+    exact integral_le_const (integrable_condExp.cond s) (cond_absolutelyContinuous.ae_le hmean)
+  exact (mgfDominatedOn_iff_hasMGFBound.1 (mgfDominatedOn_Ici_bernoulliMeasure hX.aemeasurable
+    (cond_absolutelyContinuous.ae_le hX01) h_mean)).mono
+      (fun t ht ↦ ⟨ht, integrable_bernoulliMeasure (1 : ℝ) 0 q _⟩) fun _ _ ↦ le_rfl
 
 /-- **Conditional domination below by a Bernoulli law** [GC11, Lemma 9]. If `X` is measurable with
 values in `[0, 1]` almost surely and `q ≤ E[X | m]` almost surely, then the conditional moment
 generating function of `X` given `m` is bounded by that of `Ber((1 : ℝ), 0, q)` on the nonpositive
-parameters: `E[exp (t X) | m] ≤ 1 - q + q exp t` for `t ≤ 0`. -/
-theorem hasCondMGFBound_Iic_cgf_bernoulliMeasure (hX : Measurable X)
+parameters, in the set-integral form: for `t ≤ 0`, `E[exp (t X) | m] ≤ 1 - q + q exp t`. -/
+theorem isCondSubPsi_Iic_cgf_bernoulliMeasure (hm : m ≤ mΩ) (hX : Measurable X)
     (hX01 : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc 0 1) {q : I} (hmean : (fun _ ↦ (q : ℝ)) ≤ᵐ[μ] μ[X | m]) :
-    HasCondMGFBound m hm X (cgf id Ber((1 : ℝ), 0, q)) (Set.Iic 0) μ := by
-  refine (hasCondMGFBound_cgf_of_ae_mgfDominatedOn
-    (fun _ _ ↦ integrable_exp_mul_of_mem_Icc hX.aemeasurable hX01) ?_).mono
-    (fun t ht ↦ ⟨ht, integrable_bernoulliMeasure (1 : ℝ) 0 q _⟩) fun _ _ ↦ le_rfl
-  -- the unconditional domination, under almost every conditional law
-  filter_upwards [ae_trim_ae_condExpKernel hm hX01,
-    condExp_ae_eq_trim_integral_condExpKernel hm (.of_mem_Icc 0 1 hX.aemeasurable hX01),
-    stronglyMeasurable_const.ae_le_trim_of_stronglyMeasurable hm stronglyMeasurable_condExp
-      hmean] with ω' h01 h_eq hq
-  exact mgfDominatedOn_Iic_bernoulliMeasure hX.aemeasurable h01 (h_eq ▸ hq)
+    IsCondSubPsi m X (cgf id Ber((1 : ℝ), 0, q)) (Set.Iic 0) μ := by
+  refine (isCondSubPsi_iff_forall_hasMGFBound_cond hX).2 fun s hs hs0 ↦ ?_
+  -- the unconditional domination, under the conditional law given the event `s`
+  have := cond_isProbabilityMeasure hs0
+  have h_mean : q ≤ ∫ ω, X ω ∂μ[|s] := by
+    rw [← integral_condExp_cond hm (.of_mem_Icc 0 1 hX.aemeasurable hX01) hs]
+    simpa using integral_mono_ae (integrable_const _) (integrable_condExp.cond s)
+      (cond_absolutelyContinuous.ae_le hmean)
+  exact (mgfDominatedOn_iff_hasMGFBound.1 (mgfDominatedOn_Iic_bernoulliMeasure hX.aemeasurable
+    (cond_absolutelyContinuous.ae_le hX01) h_mean)).mono
+      (fun t ht ↦ ⟨ht, integrable_bernoulliMeasure (1 : ℝ) 0 q _⟩) fun _ _ ↦ le_rfl
 
 end Domination
 
@@ -114,7 +117,7 @@ end Domination
 
 section SelfNormalized
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {m : ℝ}
 
 /-- On a run of rewards in `[0, 1]` with selection indicators in `{0, 1}`, the mean of the
@@ -126,7 +129,7 @@ private lemma mean_mem_Icc_of_one_le (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1
     (fun k _ ↦ (hw01 k ω).elim (·.ge) fun h ↦ h ▸ zero_le_one) (zero_lt_one.trans_le ht)
     fun k _ ↦ hω k
 
-omit [StandardBorelSpace Ω] [IsProbabilityMeasure P] in
+omit [IsProbabilityMeasure P] in
 /-- On the event where the rewards lie in `[0, 1]`, a deviation of the selected means from `q`,
 in the direction given by the relation `r`, measured by `d(·, q)`, is a deviation from the mean
 of `Ber((1 : ℝ), 0, q)` measured by the rate function of that law. So a bound on the probability
@@ -179,7 +182,7 @@ theorem measure_exists_gt_and_le_mul_klBer_le_of_condExp_le
   -- function is `d(·, m)` on `[0, 1]`
   exact measure_exists_le_mul_klBer_le_of_rateFunction (q := ⟨m, hm0, hm1⟩) (· < ·) hX01 hw01
     (measure_exists_gt_and_le_mul_rateFunction_le hX
-      (fun k ↦ (hasCondMGFBound_Ici_cgf_bernoulliMeasure (hXm k) (hX01 k) (hmean k)).mono
+      (fun k ↦ (isCondSubPsi_Ici_cgf_bernoulliMeasure (ℱ.le k) (hXm k) (hX01 k) (hmean k)).mono
         Set.inter_subset_left fun _ _ ↦ le_rfl)
       hw hw01 (integrable_bernoulliMeasure (1 : ℝ) 0 _ id) hx hn)
 
@@ -212,7 +215,7 @@ theorem measure_exists_lt_and_le_mul_klBer_le_of_le_condExp
   -- function is `d(·, m)` on `[0, 1]`
   exact measure_exists_le_mul_klBer_le_of_rateFunction (q := ⟨m, hm0, hm1⟩) (fun a b ↦ b < a) hX01
     hw01 (measure_exists_lt_and_le_mul_rateFunction_le hX
-      (fun k ↦ (hasCondMGFBound_Iic_cgf_bernoulliMeasure (hXm k) (hX01 k) (hmean k)).mono
+      (fun k ↦ (isCondSubPsi_Iic_cgf_bernoulliMeasure (ℱ.le k) (hXm k) (hX01 k) (hmean k)).mono
         Set.inter_subset_left fun _ _ ↦ le_rfl)
       hw hw01 (integrable_bernoulliMeasure (1 : ℝ) 0 _ id) hx hn)
 

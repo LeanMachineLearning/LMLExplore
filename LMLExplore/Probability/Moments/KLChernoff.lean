@@ -118,13 +118,6 @@ namespace LMLExplore
 
 variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {m p : ℝ}
 
-/-- For `x ∈ [0, 1]` and every `t`, `exp (t x) ≤ 1 - x + x exp t`, by convexity of `exp`. -/
-theorem exp_mul_le_one_sub_add_mul_exp {x : ℝ} (hx : x ∈ Set.Icc 0 1) (t : ℝ) :
-    exp (t * x) ≤ 1 - x + x * exp t := by
-  rw [mul_comm t x]
-  simpa using convexOn_exp.2 (Set.mem_univ 0) (Set.mem_univ t) (sub_nonneg.2 hx.2) hx.1
-    (sub_add_cancel 1 x)
-
 /-- **Moment generating function of a `[0, 1]`-valued variable**: if `X ∈ [0, 1]` almost surely,
 then for every `t`, `mgf X μ t ≤ 1 - E[X] + E[X] exp t`, the moment generating function of the
 Bernoulli law with the mean of `X`. -/
@@ -540,8 +533,6 @@ private lemma sum_range_div_mem_Icc {ω : Ω} (hω : ∀ i, X i ω ∈ Set.Icc 0
     (hs : 1 ≤ s) : (∑ i ∈ range s, X i ω) / s ∈ Set.Icc 0 1 := by
   simpa only [card_range] using
     sum_div_card_mem_Icc (nonempty_range_iff.2 (show s ≠ 0 by omega)) fun i _ ↦ hω i
-
-variable [StandardBorelSpace Ω]
 
 /-- **Self-normalized deviations below the mean in relative-entropy form** [GC11, Theorem 10].
 For independent random variables `X i ∈ [0, 1]` with means at least `m`, `x > 0` and `n ≥ 2`, the

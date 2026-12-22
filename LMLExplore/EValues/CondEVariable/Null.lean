@@ -130,19 +130,11 @@ theorem subset_condNull (hS : ∀ P ∈ S, IsProbabilityMeasure P) : S ⊆ condN
 conditional e-variable given `m` for `S` exactly when it is an e-variable for `condNull m S`, for
 every null and every σ-algebra `m`. -/
 theorem isCondEVar_iff_isEVar_condNull : IsCondEVar X m S ↔ IsEVar X (condNull m S) := by
-  refine ⟨fun hX ↦ ⟨hX.measurable, ?_⟩, fun hX ↦ ⟨hX.measurable, fun P hP s hs ↦ ?_⟩⟩
-  · rintro _ ⟨P, hP, s, hs, -, rfl⟩
-    rw [lintegral_cond]
-    calc (P s)⁻¹ * ∫⁻ ω in s, X ω ∂P ≤ (P s)⁻¹ * P s := by
-          gcongr
-          exact hX.setLIntegral_le P hP s hs
-      _ ≤ 1 := ENNReal.inv_mul_le_one _
-  · rcases eq_or_ne (P s) 0 with hPs | hPs
-    · simp [Measure.restrict_eq_zero.2 hPs]
-    rcases eq_or_ne (P s) ∞ with hPs_top | hPs_top
-    · simp [hPs_top]
-    have h := hX.lintegral_le_one (cond_mem_condNull hP hs hPs)
-    rwa [lintegral_cond, ENNReal.inv_mul_le_iff hPs hPs_top, mul_one] at h
+  rw [isCondEVar_iff_forall_lintegral_cond_le]
+  refine ⟨fun hX ↦ ⟨hX.1, ?_⟩, fun hX ↦ ⟨hX.measurable, fun P hP s hs hPs ↦ ?_⟩⟩
+  · rintro _ ⟨P, hP, s, hs, hPs, rfl⟩
+    exact hX.2 P hP s hs hPs
+  · exact hX.lintegral_le_one (cond_mem_condNull hP hs hPs)
 
 /-- For a null of finite measures, a function `X` is an exact conditional e-variable given `m`
 for `S` exactly when it is an exact e-variable for `condNull m S`. -/

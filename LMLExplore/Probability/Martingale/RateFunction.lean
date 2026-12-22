@@ -14,13 +14,15 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 /-!
 # Self-normalized deviations of selected variables, measured by the rate function
 
-Let `ℱ` be a filtration on a standard Borel space, `X` a real process with `X k`
-`ℱ (k + 1)`-measurable, and `w` a process of selection indicators in `{0, 1}` adapted to `ℱ`, so
-that whether `X k` is selected is known before `X k` is drawn. After `t` rounds,
+Let `ℱ` be a filtration, `X` a real process with `X k` `ℱ (k + 1)`-measurable, and `w` a process of
+selection indicators in `{0, 1}` adapted to `ℱ`, so that whether `X k` is selected is known before
+`X k` is drawn. After `t` rounds,
 `N t = ∑ k < t, w k` variables have been selected, with sum `S t = ∑ k < t, w k X k` and mean
 `μ̂ t = S t / N t`. Suppose that, given `ℱ k`, the moment generating function of `X k` is bounded
 on the nonnegative parameters by that of a real random variable `Y` with mean `m` and rate
-function `I` (the variables are *conditionally dominated above* by `Y`). Then the deviation
+function `I` (the variables are *conditionally dominated above* by `Y`). The bound is taken in the
+set-integral form of `LMLExplore.IsCondSubPsi`, which needs no regular conditional distributions, so
+that all the results hold on any measurable space. Then the deviation
 `N t I(μ̂ t)` of the selected mean above `m` is uniformly small along all the rounds
 [GC11, Theorem 10]: for `x > 0` and `n ≥ 2`,
 `P(∃ t, 1 ≤ N t ≤ n, m < μ̂ t, x ≤ N t I(μ̂ t)) ≤ e ⌈x log n⌉ exp (-x)`.
@@ -30,7 +32,7 @@ the mean for variables conditionally dominated below by `Y`.
 The proof peels the possible numbers of selected variables along a geometric grid of ratio
 `c > 1`. On the slice `c ^ k ≤ N t < c ^ (k + 1)`, the deviation `x ≤ N t I(μ̂ t)` forces
 `I(μ̂ t) > x / c ^ (k + 1)`, and the exponential supermartingale of
-`LMLExplore.measure_exists_le_mul_sum_sub_sum_mul_of_hasCondMGFBound`, at a parameter `λ ≥ 0` with
+`LMLExplore.measure_exists_le_sum_mul_of_isCondEVar`, at a parameter `λ ≥ 0` with
 `λ q - log E[exp (λ Y)] > x / c ^ (k + 1)` for a level `q ≤ μ̂ t`, bounds the probability of the
 slice by `exp (-x / c)`. The rate function need not attain its supremum, and the levels at which
 it exceeds `x / c ^ (k + 1)` need not have a least element, so the parameter is chosen for each
@@ -42,7 +44,7 @@ gives [GC11, Theorem 10].
 
 For independent variables `Z 0, Z 1, …` dominated by `Y`, for instance with the law of `Y`, the
 filtration of the past variables makes `Z n` independent of the past, so its conditional moment
-generating function is bounded by that of `Y` (`LMLExplore.HasMGFBound.hasCondMGFBound_of_indep`),
+generating function is bounded by that of `Y` (`LMLExplore.HasMGFBound.isCondSubPsi_of_indep`),
 and the bound on one slice and [GC11, Theorem 10], with every variable selected, hold for the
 means `μ̂_n = (Z 0 + ⋯ + Z (n - 1)) / n` of the first `n` variables. On a slice `a ≤ n < b` of
 sample sizes, the deviation `z ≤ n I(μ̂_n)` forces `I(μ̂_n) > z / b`, on either side of the mean,
@@ -63,7 +65,7 @@ project (Rémy Degenne, <https://github.com/RemyDegenne/Garivier2016Optimal>, fi
 * `LMLExplore.measure_exists_gt_and_le_mul_rateFunction_le`,
   `LMLExplore.measure_exists_lt_and_le_mul_rateFunction_le`: [GC11, Theorem 10], the bound
   `e ⌈x log n⌉ exp (-x)`, above and below the mean.
-* `ProbabilityTheory.iIndepFun.exists_filtration_hasCondMGFBound`: for independent variables
+* `ProbabilityTheory.iIndepFun.exists_filtration_isCondSubPsi`: for independent variables
   dominated by `Y`, the filtration of the past variables satisfies the hypotheses of the bounds
   above, with every variable selected.
 * `ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateFunction_le`: for independent
@@ -96,7 +98,7 @@ open scoped ENNReal
 
 namespace LMLExplore
 
-variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {mΩ' : MeasurableSpace Ω'} {Q : Measure Ω'} [IsProbabilityMeasure Q]
   {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {Y : Ω' → ℝ}
 
@@ -108,7 +110,7 @@ variables are selected, with mean `μ̂` above the mean of `Y` and `r < I(μ̂)`
 `I` of `Y`, is at most `exp (-(a r))`. -/
 theorem measure_exists_le_sum_and_gt_and_lt_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) {a r : ℝ}
     (ha : 0 < a) (hr : 0 ≤ r) :
     P {ω | ∃ n, a ≤ ∑ k ∈ range n, w k ω ∧
@@ -146,9 +148,10 @@ theorem measure_exists_le_sum_and_gt_and_lt_rateFunction_le
     rw [rateFunction_eq_iSup_nonneg hY hmq.le, lt_biSup_iff] at hrq
     obtain ⟨t, ⟨ht, ht0⟩, hrt⟩ := hrq
     have hrt' : r < t * q - cgf Y Q t := ((ENNReal.ofReal_lt_ofReal_iff').1 hrt).1
-    refine le_trans (measure_mono ?_)
-      (measure_exists_le_mul_sum_sub_sum_mul_of_hasCondMGFBound hX hψ hw hw01 cgf_zero
-        ⟨mem_Ici.2 le_rfl, by simp [integrableExpSet]⟩ ⟨ht0, ht⟩ (a * r))
+    have hw01' (n : ℕ) (ω : Ω) : w n ω ∈ Set.Icc 0 1 := by rcases hw01 n ω with h | h <;> simp [h]
+    refine le_trans (measure_mono ?_) (measure_exists_le_sum_mul_of_isCondEVar
+      (fun n ↦ ((hX n).const_mul t).sub_const _) (fun n ↦ isCondSubPsi_iff.1 (hψ n) t ⟨ht0, ht⟩)
+      hw hw01' (a * r))
     rintro ω ⟨n, han, hq⟩
     refine ⟨n, ?_⟩
     have hN : 0 < ∑ k ∈ range n, w k ω := ha.trans_le han
@@ -161,6 +164,8 @@ theorem measure_exists_le_sum_and_gt_and_lt_rateFunction_le
       gcongr
     _ = t * ∑ k ∈ range n, w k ω * X k ω - (∑ k ∈ range n, w k ω) * cgf Y Q t := by
       field_simp
+    _ = ∑ k ∈ range n, w k ω * (t * X k ω - cgf Y Q t) := by
+      simp only [mul_sub, sum_sub_distrib, mul_sum, sum_mul, mul_left_comm]
   calc _ ≤ P (⋃ q, G q) := measure_mono h_sub
   _ = ⨆ q, P (G q) := h_dir.measure_iUnion
   _ ≤ ENNReal.ofReal (exp (-(a * r))) := iSup_le h_G
@@ -174,7 +179,7 @@ the mean of `Y` and `x ≤ N t I(μ̂ t)` at some round `t` is at most
 `(⌊log n / log c⌋₊ + 1) exp (-x / c)`. -/
 theorem measure_exists_gt_and_le_mul_rateFunction_le_mul
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) {c x : ℝ}
     (hc : 1 < c) (hx : 0 < x) (n : ℕ) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -211,7 +216,6 @@ theorem measure_exists_gt_and_le_mul_rateFunction_le_mul
   _ = (⌊log n / log c⌋₊ + 1 : ℕ) * ENNReal.ofReal (exp (-(x / c))) := by
     rw [sum_const, card_range, nsmul_eq_mul]
 
-omit [StandardBorelSpace Ω] in
 /-- The ratio `c = x / (x - 1)` turns the peeling bounds `(⌊log n / log c⌋₊ + 1) exp (-x / c)` into
 the bound `e ⌈x log n⌉ exp (-x)` of [GC11, Theorem 10], for `x > 0` and `n ≥ 2`; for `x ≤ 1` this
 bound is at least `1`. -/
@@ -254,7 +258,7 @@ of `Y`, `x > 0` and `n ≥ 2`, the probability that `1 ≤ N t ≤ n`, `μ̂ t` 
 and `x ≤ N t I(μ̂ t)` at some round `t` is at most `e ⌈x log n⌉ exp (-x)`. -/
 theorem measure_exists_gt_and_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) {x : ℝ}
     (hx : 0 < x) {n : ℕ} (hn : 1 < n) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -274,7 +278,7 @@ the mean of `Y` and `x ≤ N t I(μ̂ t)` at some round `t` is at most
 `(⌊log n / log c⌋₊ + 1) exp (-x / c)`. -/
 theorem measure_exists_lt_and_le_mul_rateFunction_le_mul
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) {c x : ℝ}
     (hc : 1 < c) (hx : 0 < x) (n : ℕ) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -299,7 +303,7 @@ of `Y`, `x > 0` and `n ≥ 2`, the probability that `1 ≤ N t ≤ n`, `μ̂ t` 
 and `x ≤ N t I(μ̂ t)` at some round `t` is at most `e ⌈x log n⌉ exp (-x)`. -/
 theorem measure_exists_lt_and_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) {x : ℝ}
     (hx : 0 < x) {n : ℕ} (hn : 1 < n) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧ ∑ k ∈ range t, w k ω ≤ n ∧
@@ -316,20 +320,21 @@ section Indep
 
 variable {Z : ℕ → Ω → ℝ}
 
+omit [IsProbabilityMeasure P] in
 /-- For independent variables `Z 0, Z 1, …`, each dominated on `Λ`, in moment generating function,
 by `Y`, there is a filtration (that of the past variables) for which `Z n` is measurable at time
 `n + 1` and has its conditional moment generating function given time `n` bounded by that of `Y`
 on the parameters of `Λ` where the latter is finite. -/
-theorem _root_.ProbabilityTheory.iIndepFun.exists_filtration_hasCondMGFBound
+theorem _root_.ProbabilityTheory.iIndepFun.exists_filtration_isCondSubPsi
     (h_indep : iIndepFun Z P) (hZm : ∀ i, Measurable (Z i)) {Λ : Set ℝ}
     (hZ : ∀ i, MGFDominatedOn (Z i) P Y Q Λ) :
     ∃ ℱ : Filtration ℕ mΩ, (∀ n, Measurable[ℱ (n + 1)] (Z n)) ∧
-      ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (Z n) (cgf Y Q) (Λ ∩ integrableExpSet Y Q) P := by
+      ∀ n, IsCondSubPsi (ℱ n) (Z n) (cgf Y Q) (Λ ∩ integrableExpSet Y Q) P := by
   -- the filtration of the past variables, of which `Z n` is independent
   refine ⟨Filtration.naturalLT Z hZm, fun n ↦ Filtration.measurable_naturalLT hZm n.lt_succ_self,
     fun n ↦ ?_⟩
-  exact HasMGFBound.hasCondMGFBound_of_indep (mgfDominatedOn_iff_hasMGFBound.1 (hZ n)) (hZm n)
-    (Filtration.indep_naturalLT hZm h_indep n)
+  exact HasMGFBound.isCondSubPsi_of_indep (mgfDominatedOn_iff_hasMGFBound.1 (hZ n)) (hZm n)
+    (Filtration.le _ n) (Filtration.indep_naturalLT hZm h_indep n)
 
 /-- **Time-uniform Chernoff bound for sums of independent variables, with the rate function.** Let
 `Z 0, Z 1, …` be independent, each dominated on `Set.Ici 0`, in moment generating function, by the
@@ -343,7 +348,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_le_and_gt_and_lt_rateF
     P {ω | ∃ n : ℕ, a ≤ n ∧ Q[Y] < (∑ i ∈ range n, Z i ω) / n ∧
       ENNReal.ofReal r < rateFunction Y Q ((∑ i ∈ range n, Z i ω) / n)} ≤
       ENNReal.ofReal (exp (-(a * r))) := by
-  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_isCondSubPsi hZm hZ
   -- every variable is selected
   have h := measure_exists_le_sum_and_gt_and_lt_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1) hX hψ
     (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY ha hr
@@ -437,7 +442,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_gt_and_le_mul_rateFunc
     P {ω | ∃ t : ℕ, 1 ≤ t ∧ t ≤ n ∧ Q[Y] < (∑ i ∈ range t, Z i ω) / t ∧
       ENNReal.ofReal x ≤ t * rateFunction Y Q ((∑ i ∈ range t, Z i ω) / t)} ≤
       ENNReal.ofReal (exp 1 * ⌈x * log n⌉₊ * exp (-x)) := by
-  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_isCondSubPsi hZm hZ
   -- every variable is selected
   have h := LMLExplore.measure_exists_gt_and_le_mul_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1)
     hX hψ (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY hx hn
@@ -456,7 +461,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_lt_and_le_mul_rateFunc
     P {ω | ∃ t : ℕ, 1 ≤ t ∧ t ≤ n ∧ (∑ i ∈ range t, Z i ω) / t < Q[Y] ∧
       ENNReal.ofReal x ≤ t * rateFunction Y Q ((∑ i ∈ range t, Z i ω) / t)} ≤
       ENNReal.ofReal (exp 1 * ⌈x * log n⌉₊ * exp (-x)) := by
-  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_isCondSubPsi hZm hZ
   -- every variable is selected
   have h := LMLExplore.measure_exists_lt_and_le_mul_rateFunction_le (ℱ := ℱ) (w := fun _ _ ↦ 1)
     hX hψ (fun _ ↦ measurable_const) (fun _ _ ↦ Or.inr rfl) hY hx hn

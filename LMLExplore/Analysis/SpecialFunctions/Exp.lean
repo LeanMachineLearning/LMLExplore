@@ -103,6 +103,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_exp_sub_one_sub_id_sub_sq_div_two_le`: `|exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3` for
   `|x| ≤ 1`.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
+* `Real.exp_mul_le_one_sub_add_mul_exp`: `exp (t x) ≤ 1 - x + x exp t` for `x ∈ [0, 1]`.
 * `Real.exp_mul_le_one_add_mul_add_mul_sq`: Bennett's bound
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
@@ -445,6 +446,14 @@ theorem exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log {b v ε : ℝ} (hb 
   rw [div_mul_cancel₀ _ hb.ne', exp_log (by linarith)]
   field_simp
   ring
+
+/-- For `x ∈ [0, 1]` and every `t`, the exponential lies below its chord:
+`exp (t x) ≤ 1 - x + x exp t`. -/
+theorem exp_mul_le_one_sub_add_mul_exp {x : ℝ} (hx : x ∈ Set.Icc 0 1) (t : ℝ) :
+    exp (t * x) ≤ 1 - x + x * exp t := by
+  rw [mul_comm t x]
+  simpa using convexOn_exp.2 (Set.mem_univ 0) (Set.mem_univ t) (sub_nonneg.2 hx.2) hx.1
+    (sub_add_cancel 1 x)
 
 /-- **Bennett's bound on the exponential.** For `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`. -/
