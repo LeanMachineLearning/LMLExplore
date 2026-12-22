@@ -7,7 +7,9 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 public import Mathlib.Order.Filter.ENNReal
+public import Mathlib.Topology.Semicontinuity.Defs
 public import TauCeti.Topology.Instances.ENNReal
+import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
 # Lebesgue integrals of sums, weighted truncations and mixtures, and lower semicontinuity
@@ -41,6 +43,9 @@ public import TauCeti.Topology.Instances.ENNReal
 * `MeasureTheory.lintegral_le_of_tendsto_of_eventually_le`: **Fatou's lemma** as a bound: the
   integral of an almost everywhere limit of functions is at most every eventual bound of their
   integrals.
+* `MeasureTheory.lowerSemicontinuous_lintegral`: **Fatou's lemma** as lower semicontinuity: the
+  integral of a family of functions that is lower semicontinuous in a parameter of a
+  first-countable space is lower semicontinuous in the parameter.
 * `MeasureTheory.SimpleFunc.tendsto_lintegral_of_tendsto_measure`: the integral of a simple function
   with finite values is continuous for the setwise convergence of measures.
 * `MeasureTheory.SimpleFunc.lintegral_le_liminf_lintegral`: the integral of a simple function with
@@ -178,6 +183,18 @@ theorem lintegral_le_of_tendsto_of_eventually_le {l : Filter ι} [l.IsCountablyG
         lintegral_congr_ae (hfg.mono fun _ h ↦ h.liminf_eq.symm)
     _ ≤ liminf (fun i ↦ ∫⁻ a, f i a ∂μ) l := lintegral_liminf_le' hf
     _ ≤ c := liminf_le_of_frequently_le' hc.frequently
+
+/-- **Fatou's lemma** as lower semicontinuity: on a first-countable space of parameters, if every
+`f p` is almost everywhere measurable and `p ↦ f p a` is lower semicontinuous for every `a`, then
+`p ↦ ∫⁻ a, f p a ∂μ` is lower semicontinuous. -/
+theorem lowerSemicontinuous_lintegral {P : Type*} [TopologicalSpace P]
+    [FirstCountableTopology P] {f : P → α → ℝ≥0∞} (hf : ∀ p, AEMeasurable (f p) μ)
+    (hfa : ∀ a, LowerSemicontinuous fun p ↦ f p a) :
+    LowerSemicontinuous fun p ↦ ∫⁻ a, f p a ∂μ := by
+  refine lowerSemicontinuous_iff_le_liminf.2 fun p ↦ ?_
+  calc ∫⁻ a, f p a ∂μ ≤ ∫⁻ a, liminf (fun q ↦ f q a) (𝓝 p) ∂μ :=
+        lintegral_mono fun a ↦ lowerSemicontinuous_iff_le_liminf.1 (hfa a) p
+    _ ≤ liminf (fun q ↦ ∫⁻ a, f q a ∂μ) (𝓝 p) := lintegral_liminf_le' hf
 
 section Setwise
 

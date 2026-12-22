@@ -453,7 +453,7 @@ private lemma exists_mem_null_of_mem_finSuppConstraintLaws {q : sampleSpace ψ �
       Finset.mem_image_of_mem Subtype.val x.property⟩,
     hint⟩
   -- the exponential means are at most `1`, since the constraints have nonpositive means
-  obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_iff.1 he
+  obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_real_iff.1 he
   have hg := hqG _ ⟨⟨t, ht⟩, rfl⟩
   simp only [Finsupp.sum, mul_sub, mul_one, Finset.sum_sub_distrib] at hg hq1
   rw [hint, Finsupp.sum]
@@ -882,7 +882,7 @@ theorem exists_le_lintegral_subPsiExp_of_forall_lintegral_le_one (hψ : ConvexOn
     rw [lintegral_dirac, subPsiExp_zero hψc h0 hψ0]
     have hmem : Measure.dirac x ∈ polarNull (subPsiBets ψ Λ) ∩ {μ | IsProbabilityMeasure μ} := by
       refine ⟨mem_polarNull_iff.2 fun e he ↦ ?_, inferInstance⟩
-      obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_iff.1 he
+      obtain ⟨t, ht, rfl⟩ := mem_subPsiBets_real_iff.1 he
       have ht0 : t = 0 := le_antisymm (not_lt.1 fun h ↦ hΛ.subset ⟨ht, h⟩) (hΛ0 ht)
       simp [ht0, hψ0]
     simpa [lintegral_dirac] using hf _ hmem ⟨{x}, by simp⟩

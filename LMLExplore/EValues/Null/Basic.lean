@@ -337,6 +337,11 @@ theorem sampleNull_mono (hST : S₁ ⊆ T₁) (n : ℕ) : sampleNull S₁ n ⊆ 
 theorem sampleNull_empty (n : ℕ) : sampleNull (∅ : Set (Measure 𝓧)) n = ∅ :=
   image_empty _
 
+/-- The null `sampleNull S₁ n` is nonempty exactly when `S₁` is. -/
+@[simp]
+theorem sampleNull_nonempty_iff : (sampleNull S₁ n).Nonempty ↔ S₁.Nonempty :=
+  image_nonempty
+
 @[simp]
 theorem sampleNull_singleton (P : Measure 𝓧) (n : ℕ) :
     sampleNull {P} n = {Measure.pi fun _ : Fin n ↦ P} :=
@@ -402,6 +407,11 @@ theorem iidNull_mono (hST : S₁ ⊆ T₁) : iidNull S₁ ⊆ iidNull T₁ :=
 @[simp]
 theorem iidNull_empty : iidNull (∅ : Set (Measure 𝓧)) = ∅ :=
   image_empty _
+
+/-- The null `iidNull S₁` is nonempty exactly when `S₁` is. -/
+@[simp]
+theorem iidNull_nonempty_iff : (iidNull S₁).Nonempty ↔ S₁.Nonempty :=
+  image_nonempty
 
 @[simp]
 theorem iidNull_singleton (P : Measure 𝓧) :

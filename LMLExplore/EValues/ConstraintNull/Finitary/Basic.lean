@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Analysis.InnerProductSpace.Dual
 public import LMLExplore.EValues.ConstraintNull.Basic
 public import LMLExplore.Probability.QuasiSure
 public import Mathlib.Analysis.Convex.Cone.Basic
@@ -112,6 +113,11 @@ finitary bets.
   `ProbabilityTheory.mem_finitaryBets_iff_exists_le_ofReal_generatorMixture`: when the
   generators have nonpositive means, the members of the class are finitary bets, and the finitary
   bets are the functions below one of them [EVR26, Note 56, Theorem 4 (iii)].
+* `ProbabilityTheory.single_zero_mem_finSuppConstraintLaws_innerFunctions`,
+  `ProbabilityTheory.exists_mem_finSuppConstraintLaws_innerFunctions`: for the linear functions
+  `x ↦ ⟪a, x⟫` on a real inner product space `E` as constraints, the point mass at `0` is a law of
+  `finSuppConstraintLaws`, and, when `E` is finite-dimensional, so is a law on whose support a
+  linear function vanishes only if it is zero: the laws `p` and `q'` above for these compensators.
 * `MeasureTheory.FiniteMeasure.exists_continuous_injective_nat_nnreal` (in
   `LMLExplore.MeasureTheory.Measure.FiniteMeasure`) is the general fact behind the metrizability.
 * `ProbabilityTheory.isClosed_finitaryBets`: the finitary bets form a closed set for the topology
@@ -818,5 +824,70 @@ theorem sum_le_iSup_lintegral_of_mem_finSuppConstraintLaws [MeasurableSpace X]
     (le_of_eq ?_)
   rw [lintegral_finsetSum_measure, Finsupp.sum, ← Finset.sum_coe_sort q.support]
   simp [lintegral_smul_measure, lintegral_dirac' _ hf]
+
+/-! ### Linear compensators on an inner product space -/
+
+section InnerFunctions
+
+open LMLExplore
+open scoped RealInnerProductSpace
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+
+/-- The point mass at `0` is a law of `finSuppConstraintLaws` for the linear functions
+`x ↦ ⟪a, x⟫`. -/
+theorem single_zero_mem_finSuppConstraintLaws_innerFunctions :
+    Finsupp.single (0 : E) 1 ∈ finSuppConstraintLaws (innerFunctions E : Set (E → ℝ)) := by
+  classical
+  refine mem_finSuppConstraintLaws_iff.2 ⟨fun x ↦ ?_, by simp [Finsupp.sum_single_index],
+    fun ℓ hℓ ↦ ?_⟩
+  · rw [Finsupp.single_apply]
+    split_ifs <;> norm_num
+  · obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
+    simp [Finsupp.sum_single_index]
+
+/-- On a finite-dimensional `E`, there is a law of `finSuppConstraintLaws` for the linear
+functions `x ↦ ⟪a, x⟫` on whose support a linear function vanishes only if it is zero (condition (I)
+of [EVR26, Note 56, Theorem 4]). -/
+theorem exists_mem_finSuppConstraintLaws_innerFunctions [FiniteDimensional ℝ E] :
+    ∃ q' ∈ finSuppConstraintLaws (innerFunctions E : Set (E → ℝ)),
+      ∀ ℓ ∈ innerFunctions E, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0 := by
+  classical
+  set b := stdOrthonormalBasis ℝ E
+  set A : Finset E := insert 0 (Finset.univ.image b ∪ Finset.univ.image fun i ↦ -b i)
+  have hA : (0 : ℝ) < A.card := by exact_mod_cast (Finset.insert_nonempty _ _).card_pos
+  have hneg : ∀ x ∈ A, -x ∈ A := by
+    intro x hx
+    simp only [A, Finset.mem_insert, Finset.mem_union, Finset.mem_image, Finset.mem_univ,
+      true_and] at hx ⊢
+    rcases hx with rfl | ⟨i, rfl⟩ | ⟨i, rfl⟩
+    · exact Or.inl neg_zero
+    · exact Or.inr (Or.inr ⟨i, rfl⟩)
+    · exact Or.inr (Or.inl ⟨i, (neg_neg _).symm⟩)
+  have hsum (ℓ : E → ℝ) (hℓ : ℓ ∈ innerFunctions E) : ∑ x ∈ A, ℓ x = 0 := by
+    obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
+    have h : ∑ x ∈ A, ⟪a, x⟫ = ∑ x ∈ A, ⟪a, -x⟫ :=
+      Finset.sum_nbij' (fun x ↦ -x) (fun x ↦ -x) hneg hneg (by simp) (by simp) (by simp)
+    simp only [inner_neg_right, Finset.sum_neg_distrib] at h
+    linarith
+  obtain ⟨q, hq, hqA, -, -⟩ := exists_mem_finSuppConstraintLaws_of_sum (G := innerFunctions E)
+    (A := A) (w := fun _ ↦ 1 / A.card) (fun _ _ ↦ by positivity)
+    (by rw [Finset.sum_const, nsmul_eq_mul]; field_simp)
+    (fun ℓ hℓ ↦ by rw [← Finset.mul_sum, hsum ℓ hℓ, mul_zero])
+  refine ⟨q, hq, fun ℓ hℓ hℓq ↦ ?_⟩
+  obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
+  -- `⟪a, b i⟫ = 0` for every vector `b i` of the basis, so `a = 0`
+  have hb (i) : ⟪b i, a⟫ = 0 := by
+    have hi : b i ∈ A := Finset.mem_insert_of_mem (Finset.mem_union_left _
+      (Finset.mem_image_of_mem _ (Finset.mem_univ i)))
+    rw [real_inner_comm]
+    exact hℓq _ (Finsupp.mem_support_iff.2 (by rw [hqA _ hi]; positivity))
+  have ha : a = 0 := by
+    rw [← b.sum_repr' a]
+    simp [hb]
+  subst ha
+  exact funext fun x ↦ inner_zero_left x
+
+end InnerFunctions
 
 end ProbabilityTheory

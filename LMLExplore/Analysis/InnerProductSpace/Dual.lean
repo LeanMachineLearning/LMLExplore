@@ -27,6 +27,16 @@ has norm at most `1` and takes the value `‖z - x‖` at `z - x`
 A set contained in the finite-dimensional span of a set `s` of vectors is bounded as soon as each
 functional `⟪·, v⟫`, for `v ∈ s`, is bounded on it.
 
+The linear functions `x ↦ ⟪a, x⟫` form a subspace of the real functions on `E`, isomorphic to `E`
+when `E` is finite-dimensional. They are the compensators of the complete classes of the
+two-sided sub-ψ nulls.
+
+## Main definitions
+
+* `LMLExplore.innerFunctions E`: the linear functions `x ↦ ⟪a, x⟫` on `E`, a subspace of `E → ℝ`.
+* `LMLExplore.innerEquiv`: for a finite-dimensional `E`, the continuous linear isomorphism
+  `a ↦ (x ↦ ⟪a, x⟫)` of `E` onto `innerFunctions E`.
+
 ## Main statements
 
 * `OrthonormalBasis.sum_apply_smul_innerSL`: `∑ i, y (b i) • innerSL 𝕜 (b i) = y`.
@@ -34,6 +44,8 @@ functional `⟪·, v⟫`, for `v ∈ s`, is bounded on it.
   value `1` at a unit vector `e` is `innerSL ℝ e`.
 * `LMLExplore.isBounded_of_forall_exists_abs_inner_le`: a set in the finite-dimensional span of `s`
   on which the inner products with the vectors of `s` are bounded is bounded.
+* `LMLExplore.innerFunctions_real`: on the line, `innerFunctions ℝ` is the span `ℝ ∙ id` of the
+  identity.
 -/
 
 public section
@@ -131,5 +143,46 @@ theorem isBounded_of_forall_exists_abs_inner_le {A s : Set E}
     _ ≤ ∑ i, C i := Finset.sum_le_sum fun i _ ↦ by
       rw [norm_smul, b.norm_eq_one, mul_one, real_inner_comm, Real.norm_eq_abs, Submodule.coe_inner]
       exact hC i l hl
+
+variable (E) in
+/-- The linear functions `x ↦ ⟪a, x⟫`, `a ∈ E`, on a real inner product space `E`, as a subspace
+of the real functions on `E`. -/
+noncomputable def innerFunctions : Submodule ℝ (E → ℝ) :=
+  LinearMap.range (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E)
+
+/-- The linear map whose range is `innerFunctions E` sends `a` to `x ↦ ⟪a, x⟫`. -/
+private lemma ltoFun_comp_innerₗ_apply (a : E) :
+    (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E) a = fun x ↦ ⟪a, x⟫ := by
+  ext x
+  simp only [LinearMap.coe_comp, Function.comp_apply, LinearMap.ltoFun_apply, innerₗ_apply_apply]
+
+/-- Membership in the linear functions `x ↦ ⟪a, x⟫`. -/
+theorem mem_innerFunctions_iff {ℓ : E → ℝ} :
+    ℓ ∈ innerFunctions E ↔ ∃ a, (fun x ↦ ⟪a, x⟫) = ℓ := by
+  simp only [innerFunctions, LinearMap.mem_range, ltoFun_comp_innerₗ_apply]
+
+/-- On the line, the linear functions `x ↦ ⟪a, x⟫` are the multiples of the identity. -/
+theorem innerFunctions_real : innerFunctions ℝ = ℝ ∙ (id : ℝ → ℝ) := by
+  ext ℓ
+  simp only [mem_innerFunctions_iff, Submodule.mem_span_singleton, funext_iff, Real.inner_apply,
+    Pi.smul_apply, id_eq, smul_eq_mul]
+
+/-- The map `a ↦ (x ↦ ⟪a, x⟫)` is injective. -/
+private lemma injective_ltoFun_comp_innerₗ :
+    Function.Injective (LinearMap.ltoFun ℝ E ℝ ℝ ∘ₗ innerₗ E) :=
+  fun a b h ↦ ext_inner_right ℝ fun v ↦ by
+    simpa only [ltoFun_comp_innerₗ_apply] using congrFun h v
+
+/-- For a finite-dimensional `E`, the continuous linear isomorphism `a ↦ (x ↦ ⟪a, x⟫)` of `E`
+onto the linear functions. -/
+noncomputable def innerEquiv [FiniteDimensional ℝ E] : E ≃L[ℝ] innerFunctions E :=
+  (LinearEquiv.ofInjective _ injective_ltoFun_comp_innerₗ).toContinuousLinearEquiv
+
+@[simp]
+theorem coe_innerEquiv_apply [FiniteDimensional ℝ E] (a : E) :
+    ((innerEquiv a : innerFunctions E) : E → ℝ) = fun x ↦ ⟪a, x⟫ := by
+  -- `innerEquiv` is `LinearEquiv.ofInjective` on the range `innerFunctions E`, made continuous
+  exact (LinearEquiv.ofInjective_apply (h := injective_ltoFun_comp_innerₗ) _ a).trans
+    (ltoFun_comp_innerₗ_apply a)
 
 end LMLExplore

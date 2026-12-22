@@ -6,8 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Combinatorics.SimpleGraph.MotzkinStraus
-public import Mathlib.MeasureTheory.Constructions.Pi
-public import Statlib.EValues.EVariable
+public import LMLExplore.EValues.Null.Basic
 import LMLExplore.Analysis.SpecialFunctions.Choose
 import LMLExplore.Data.Fintype.CardEmbedding
 import LMLExplore.Probability.Process.EmpiricalMeasure
@@ -44,11 +43,19 @@ This file describes these e-variables exactly [EVR26, Note 11].
 
 * `ProbabilityTheory.isEVar_pi_iff_sum_comp_le_one`: the V-statistic criterion, for any finite
   set of observations on any measurable space.
-* `ProbabilityTheory.isEVar_pi_iff_sum_prod_mul_le_one`: the criterion on a finite alphabet.
-* `ProbabilityTheory.isEVar_pi_finTwo_iff_dotProduct_mulVec_le`: the copositivity criterion for
-  two observations.
+* `ProbabilityTheory.isEVar_pi_iff_sum_prod_mul_le_one`: the criterion on a finite alphabet, for
+  any finite set of observations.
+* `ProbabilityTheory.isEVar_sampleNull_two_iff_dotProduct_mulVec_le`: the copositivity criterion for
+  two observations on a finite alphabet.
 * `ProbabilityTheory.isEVar_mul_indicator_adj_iff`: the e-variables `c * 𝟙{x₀ ~ x₁}` of a graph
   [EVR26, Note 11, Theorem 4].
+
+## Implementation notes
+
+The first two criteria index the observations by any finite type `ι`, and write their null as the
+image of the probability measures under `P ↦ Measure.pi fun _ : ι ↦ P`. For `ι = Fin n` this null
+is `sampleNull {P | IsProbabilityMeasure P} n` (`ProbabilityTheory.sampleNull_def`), the form in
+which the criteria for two observations are stated.
 
 ## References
 
@@ -203,12 +210,12 @@ i.i.d. laws exactly when it is finite and the matrix `J - A_H` is copositive, wh
 matrix of ones and `A_H a b = H ![a, b]`: `w ⬝ᵥ A_H *ᵥ w ≤ (∑ v, w v) ^ 2` for every nonnegative
 vector `w` [EVR26, Note 11, Proposition 3]. The quadratic form, hence the condition, depends only
 on the symmetrization of `A_H`. -/
-theorem isEVar_pi_finTwo_iff_dotProduct_mulVec_le (H : (Fin 2 → V) → ℝ≥0∞) :
-    IsEVar H ((fun P : Measure V ↦ Measure.pi fun _ : Fin 2 ↦ P) '' {P | IsProbabilityMeasure P}) ↔
+theorem isEVar_sampleNull_two_iff_dotProduct_mulVec_le (H : (Fin 2 → V) → ℝ≥0∞) :
+    IsEVar H (sampleNull {P : Measure V | IsProbabilityMeasure P} 2) ↔
       (∀ x, H x ≠ ⊤) ∧ ∀ w : V → ℝ, 0 ≤ w →
         w ⬝ᵥ Matrix.of (fun a b ↦ (H ![a, b]).toReal) *ᵥ w ≤ (∑ v, w v) ^ 2 := by
   classical
-  rw [isEVar_pi_iff_sum_prod_mul_le_one]
+  rw [sampleNull_def, isEVar_pi_iff_sum_prod_mul_le_one]
   refine ⟨fun h ↦ ?_, fun ⟨hH, hq⟩ u hu ↦ ?_⟩
   · -- `H` is finite: the uniform law on the two observations of `x` charges `x`
     have hH : ∀ x, H x ≠ ⊤ := by
@@ -257,7 +264,7 @@ theorem. -/
 theorem isEVar_mul_indicator_adj_iff {V : Type*} [Finite V] [Nonempty V] [MeasurableSpace V]
     [MeasurableSingletonClass V] (G : SimpleGraph V) (c : ℝ≥0∞) :
     IsEVar (fun x : Fin 2 → V ↦ c * Set.indicator {x : Fin 2 → V | G.Adj (x 0) (x 1)} 1 x)
-        ((fun W : Measure V ↦ Measure.pi fun _ : Fin 2 ↦ W) '' {W | IsProbabilityMeasure W}) ↔
+        (sampleNull {P : Measure V | IsProbabilityMeasure P} 2) ↔
       c ≤ (G.cliqueNum : ℝ≥0∞) / ((G.cliqueNum : ℝ≥0∞) - 1) := by
   classical
   have := Fintype.ofFinite V
@@ -283,7 +290,7 @@ theorem isEVar_mul_indicator_adj_iff {V : Type*} [Finite V] [Nonempty V] [Measur
     rw [← h_mat, ← sum_finTwo_prod_mul_eq_ofReal hu fun x ↦ by
       by_cases hx : G.Adj (x 0) (x 1) <;> simp [hx], Finset.mul_sum]
     exact sum_congr rfl fun e _ ↦ by ring
-  rw [isEVar_pi_iff_sum_prod_mul_le_one, h_rhs, ENNReal.le_inv_iff_mul_le]
+  rw [sampleNull_def, isEVar_pi_iff_sum_prod_mul_le_one, h_rhs, ENNReal.le_inv_iff_mul_le]
   constructor
   · intro h
     obtain ⟨w, hw, hw₁, hw_eq⟩ := G.exists_dotProduct_mulVec_adjMatrix_eq

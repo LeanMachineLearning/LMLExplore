@@ -5,17 +5,17 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.EValues.Null.Basic
 public import Mathlib.Analysis.Convex.Hull
-public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
-import LMLExplore.EValues.Null.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.SetFunction
 
 /-!
 # The closed convex hull of the laws of a block of observations
 
 For a set `S` of measures on `𝓧` and a number `n` of observations, the laws `P ^ n` of `n`
-independent observations of law `P ∈ S` are set functions on `Fin n → 𝓧`. Their **block hull**
+independent observations of law `P ∈ S`, the members of the sample null
+`ProbabilityTheory.sampleNull S n`, are set functions on `Fin n → 𝓧`. Their **block hull**
 `ProbabilityTheory.blockHull S n` is the closure of their convex hull among the set functions
 `Set (Fin n → 𝓧) → ℝ≥0∞`, for the product topology, that is, for the convergence on every set
 [Ram26, Section 3.1]. It is compact, as a closed subset of a product of copies of `[0, ∞]`. Its
@@ -82,26 +82,26 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S T : Set (Measure 𝓧)
   {μ : Set (Fin n → 𝓧) → ℝ≥0∞}
 
 /-- The **block hull** of a set `S` of measures for blocks of `n` observations: the closure of the
-convex hull of the laws `P ^ n`, `P ∈ S`, among the set functions on `Fin n → 𝓧`, for the
-convergence on every set. -/
+convex hull of the members of `sampleNull S n`, the laws `P ^ n`, `P ∈ S`, among the set functions
+on `Fin n → 𝓧`, for the convergence on every set. -/
 noncomputable def blockHull (S : Set (Measure 𝓧)) (n : ℕ) : Set (Set (Fin n → 𝓧) → ℝ≥0∞) :=
-  closure (convexHull ℝ≥0∞ ((fun P ↦ ⇑(Measure.pi fun _ : Fin n ↦ P)) '' S))
+  closure (convexHull ℝ≥0∞ ((⇑) '' sampleNull S n))
 
-/-- The definition of the block hull, as the closure of a convex hull. -/
+/-- The definition of the block hull, as the closure of the convex hull of the sample null. -/
 theorem blockHull_def (S : Set (Measure 𝓧)) (n : ℕ) :
-    blockHull S n = closure (convexHull ℝ≥0∞ ((fun P ↦ ⇑(Measure.pi fun _ : Fin n ↦ P)) '' S)) :=
+    blockHull S n = closure (convexHull ℝ≥0∞ ((⇑) '' sampleNull S n)) :=
   (rfl)
 
 /-- The law of a block of observations of a member of `S` is in the block hull of `S`. -/
 theorem coe_pi_mem_blockHull {P : Measure 𝓧} (hP : P ∈ S) (n : ℕ) :
     ⇑(Measure.pi fun _ : Fin n ↦ P) ∈ blockHull S n :=
-  subset_closure (subset_convexHull ℝ≥0∞ _ (mem_image_of_mem _ hP))
+  subset_closure (subset_convexHull ℝ≥0∞ _ (mem_image_of_mem _ (pi_mem_sampleNull hP)))
 
 /-- **Closed convex conditions pass to the block hull**: a closed convex set of set functions that
 contains the laws `P ^ n`, `P ∈ S`, contains the block hull of `S`. -/
 theorem blockHull_subset_of_isClosed {C : Set (Set (Fin n → 𝓧) → ℝ≥0∞)} (hCc : Convex ℝ≥0∞ C)
     (hC : IsClosed C) (h : ∀ P ∈ S, ⇑(Measure.pi fun _ : Fin n ↦ P) ∈ C) : blockHull S n ⊆ C :=
-  closure_minimal (convexHull_min (image_subset_iff.2 h) hCc) hC
+  closure_minimal (convexHull_min (image_subset_iff.2 (forall_mem_sampleNull.2 h)) hCc) hC
 
 /-- The block hull is closed. -/
 theorem isClosed_blockHull (S : Set (Measure 𝓧)) (n : ℕ) : IsClosed (blockHull S n) :=
@@ -113,7 +113,7 @@ theorem isCompact_blockHull (S : Set (Measure 𝓧)) (n : ℕ) : IsCompact (bloc
 
 /-- The block hull is monotone in the set of measures. -/
 theorem blockHull_mono (h : S ⊆ T) (n : ℕ) : blockHull S n ⊆ blockHull T n :=
-  closure_mono (convexHull_mono (image_mono h))
+  closure_mono (convexHull_mono (image_mono (sampleNull_mono h n)))
 
 /-- The block hull of the empty set is empty. -/
 @[simp]
@@ -129,13 +129,15 @@ theorem blockHull_nonempty_iff : (blockHull S n).Nonempty ↔ S.Nonempty := by
 so do the members of the block hull. -/
 theorem apply_le_of_mem_blockHull (s : Set (Fin n → 𝓧)) {c : ℝ≥0∞}
     (h : ∀ P ∈ S, Measure.pi (fun _ : Fin n ↦ P) s ≤ c) (hμ : μ ∈ blockHull S n) : μ s ≤ c :=
-  apply_le_of_mem_closure_convexHull s (forall_mem_image.2 h) ((blockHull_def S n).subset hμ)
+  apply_le_of_mem_closure_convexHull s (forall_mem_image.2 (forall_mem_sampleNull.2 h))
+    ((blockHull_def S n).subset hμ)
 
 /-- **Lower bounds pass to the block hull**: if the laws `P ^ n`, `P ∈ S`, have `c ≤ P ^ n s`, then
 so do the members of the block hull. -/
 theorem le_apply_of_mem_blockHull (s : Set (Fin n → 𝓧)) {c : ℝ≥0∞}
     (h : ∀ P ∈ S, c ≤ Measure.pi (fun _ : Fin n ↦ P) s) (hμ : μ ∈ blockHull S n) : c ≤ μ s :=
-  le_apply_of_mem_closure_convexHull s (forall_mem_image.2 h) ((blockHull_def S n).subset hμ)
+  le_apply_of_mem_closure_convexHull s (forall_mem_image.2 (forall_mem_sampleNull.2 h))
+    ((blockHull_def S n).subset hμ)
 
 /-- The members of the block hull vanish on the empty set. -/
 theorem apply_empty_of_mem_blockHull (hμ : μ ∈ blockHull S n) : μ ∅ = 0 :=
