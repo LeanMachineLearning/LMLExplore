@@ -44,6 +44,8 @@ two-sided sub-ψ nulls.
   value `1` at a unit vector `e` is `innerSL ℝ e`.
 * `LMLExplore.isBounded_of_forall_exists_abs_inner_le`: a set in the finite-dimensional span of `s`
   on which the inner products with the vectors of `s` are bounded is bounded.
+* `LMLExplore.innerFunctions_real`: on the line, `innerFunctions ℝ` is the span `ℝ ∙ id` of the
+  identity.
 -/
 
 public section
@@ -158,6 +160,12 @@ private lemma ltoFun_comp_innerₗ_apply (a : E) :
 theorem mem_innerFunctions_iff {ℓ : E → ℝ} :
     ℓ ∈ innerFunctions E ↔ ∃ a, (fun x ↦ ⟪a, x⟫) = ℓ := by
   simp only [innerFunctions, LinearMap.mem_range, ltoFun_comp_innerₗ_apply]
+
+/-- On the line, the linear functions `x ↦ ⟪a, x⟫` are the multiples of the identity. -/
+theorem innerFunctions_real : innerFunctions ℝ = ℝ ∙ (id : ℝ → ℝ) := by
+  ext ℓ
+  simp only [mem_innerFunctions_iff, Submodule.mem_span_singleton, funext_iff, Real.inner_apply,
+    Pi.smul_apply, id_eq, smul_eq_mul]
 
 /-- The map `a ↦ (x ↦ ⟪a, x⟫)` is injective. -/
 private lemma injective_ltoFun_comp_innerₗ :

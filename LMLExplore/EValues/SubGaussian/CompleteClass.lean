@@ -93,8 +93,9 @@ Theorem 4 (i)] of `LMLExplore.EValues.ConstraintNull.Finitary.Basic`. The genera
 functions `2 k (l, ·)`, continuous in `l` on the compact space `EReal`, and the compensators are the
 multiples `a x` of `x`: the constraints are combinations of the two. The Dirac mass at `0` is a
 uniform Slater point, as `k (l, 0) ≤ -1 / 2`, and `a x` is determined by its values on the support
-of the law `(δ_1 + δ_{-1}) / 2`, under which it has mean zero. Every point `y` is charged by a
-finitely supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent
+of a finitely supported law under which it has mean zero
+(`ProbabilityTheory.exists_mem_finSuppConstraintLaws_innerFunctions`). Every point `y` is charged by
+a finitely supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent
 signs (`ProbabilityTheory.exists_hasSubgaussianMGF_measure_singleton_pos`).
 
 ## References
@@ -441,24 +442,6 @@ theorem isEVar_ofReal_one_add_integral_subgaussianCompensatedExp (a : ℝ) (ν :
 
 /-! ### Completeness -/
 
-/-- The law `(δ_1 + δ_{-1}) / 2` is a finitely supported law under which every multiple of `x` has
-mean zero, and such a multiple is determined by its values on the support. -/
-private lemma exists_mem_finSuppConstraintLaws_span_id :
-    ∃ q ∈ finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)),
-      ∀ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), (∀ x ∈ q.support, ℓ x = 0) → ℓ = 0 := by
-  have hne : (1 : ℝ) ≠ -1 := by norm_num
-  obtain ⟨q, hq, hqA, -⟩ := exists_mem_finSuppConstraintLaws_of_sum
-    (G := ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ))) (A := {1, -1})
-    (w := fun _ ↦ 1 / 2) (fun _ _ ↦ by positivity) (by rw [Finset.sum_pair hne]; norm_num)
-    fun ℓ hℓ ↦ by
-      obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-      simp [Finset.sum_pair hne]
-  refine ⟨q, hq, fun ℓ hℓ h ↦ ?_⟩
-  obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-  have h1 := h 1 (by simp [hqA 1 (by simp)])
-  simp only [Pi.smul_apply, id_eq, smul_eq_mul, mul_one] at h1
-  rw [h1, zero_smul]
-
 /-- **Completeness of the class** [EVR26, Note 21, Statement 3], a case of the domination by
 normalized generators [EVR26, Note 56, Theorem 4 (i)]. Every function `E : ℝ → ℝ≥0∞`, measurable
 or not, whose mean is at most `1` under every finitely supported `1`-sub-Gaussian probability law
@@ -490,20 +473,15 @@ theorem exists_le_ofReal_one_add_integral_subgaussianCompensatedExp {E : ℝ →
       Real.coe_toNNReal _ (by positivity : 0 ≤ t ^ 2 / (1 + t ^ 2) / 2)]
     ring
   -- Step 3: the point `0` is a uniform Slater point, as `2 k (l, 0) ≤ -1`
-  have hp : Finsupp.single 0 1 ∈
-      finSuppConstraintLaws ((ℝ ∙ (id : ℝ → ℝ) : Submodule ℝ (ℝ → ℝ)) : Set (ℝ → ℝ)) := by
-    refine mem_finSuppConstraintLaws_iff.2 ⟨fun x ↦ ?_, by simp, fun ℓ hℓ ↦ ?_⟩
-    · rw [Finsupp.single_apply]
-      positivity
-    · obtain ⟨a, rfl⟩ := Submodule.mem_span_singleton.1 hℓ
-      simp
+  have hp := single_zero_mem_finSuppConstraintLaws_innerFunctions (E := ℝ)
   have hps (l : EReal) :
       ((Finsupp.single (0 : ℝ) (1 : ℝ)).sum fun x a ↦ a * (2 * subgaussianCompensatedExp l x)) ≤
         -1 := by
     rw [Finsupp.sum_single_index (zero_mul _)]
     linarith [subgaussianCompensatedExp_zero_right_le l]
   -- Step 4: the domination by the class of these generators
-  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_span_id
+  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := ℝ)
+  rw [LMLExplore.innerFunctions_real] at hp hq' hLq'
   obtain ⟨⟨⟨ℓ, hℓ⟩, ν⟩, hθ, hθE⟩ := exists_le_ofReal_generatorMixture_of_mem_finitaryBets hC
     (fun x ↦ (continuous_subgaussianCompensatedExp x).const_mul 2) hG hp hps hq' hLq'
     (mem_finitaryBets_of_forall_lintegral_le_one (by rintro _ ⟨l, rfl⟩; fun_prop) hE)
