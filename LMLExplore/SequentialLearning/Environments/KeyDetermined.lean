@@ -45,6 +45,14 @@ the same keys is regrouped by keys in `LMLExplore/SequentialLearning/DivergenceD
   of round `n`, where `k` is the key of round `n`.
 * `Learning.Environment.IsKeyDetermined.condIndepFun_feedback_obs_add_one`: hence they are
   conditionally independent.
+* `Learning.Environment.IsKeyDetermined.exists_isAlgEnvSeq_bandit`: a run in a key-determined
+  environment is a run against the bandit over its keys: with standard Borel keys, the keys as
+  actions and the pairs of the feedback of round `n` and of the observation of round `n + 1` as
+  feedbacks are a run of some algorithm against `Environment.bandit (ηY ×ₖ ηO)`. With the feedbacks
+  alone, they are a run against `Environment.bandit ηY`
+  (`Learning.Environment.IsKeyDetermined.exists_isAlgEnvSeq_bandit_feedback`), and with the next
+  observations alone, a run against `Environment.bandit ηO`
+  (`Learning.Environment.IsKeyDetermined.exists_isAlgEnvSeq_bandit_obs`).
 * `Learning.Environment.isKeyDetermined_bandit`: the stationary bandit with reward kernel `κ` is
   key-determined, the key of a round being its action, with `ηY = κ`.
 -/
@@ -96,6 +104,29 @@ lemma measurable_keyProcess (hkey : ∀ n, Measurable (key n)) (hO : ∀ n, Meas
     (hA : ∀ n, Measurable (A n)) (hY : ∀ n, Measurable (Y n)) (n : ℕ) :
     Measurable (keyProcess key O A Y n) :=
   (hkey n).comp (((measurable_history hO hA hY n).prodMk (hO n)).prodMk (hA n))
+
+/-- For measurable keys, the keys of the rounds before `n`, with the feedbacks of these rounds and
+the observations that follow them, are a measurable function of the history of the first `n` rounds
+and of the observation of round `n`. -/
+private lemma exists_measurable_history_keyProcess_eq (hkey : ∀ n, Measurable (key n))
+    (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → 𝓐) (Y : ℕ → Ω → 𝓨) (n : ℕ) :
+    ∃ g : Hist 𝓞 𝓐 𝓨 n × 𝓞 → Hist Unit 𝒦 (𝓨 × 𝓞) n, Measurable g ∧ ∀ ω,
+      history (noObs Ω) (keyProcess key O A Y) (fun m ω ↦ (Y m ω, O (m + 1) ω)) n ω =
+        g (history O A Y n ω, O n ω) := by
+  refine ⟨fun q i ↦ ((),
+      key i ((fun j ↦ q.1 (Fin.castLE i.isLt.le j), (q.1 i).obs), (q.1 i).action),
+      (q.1 i).feedback, if h : (i : ℕ) + 1 < n then (q.1 ⟨i + 1, h⟩).obs else q.2),
+    .of_eval fun i ↦ measurable_const.prodMk (((hkey i).comp (by fun_prop)).prodMk
+      (.prodMk (by fun_prop) ?_)), fun ω ↦ ?_⟩
+  · split_ifs <;> fun_prop
+  · ext i : 1
+    rw [history_apply, keyProcess_apply, history_eq_comp_history i.isLt.le]
+    simp only [Function.comp_apply, history_apply, Round.obs_mk, Round.action_mk, Round.feedback_mk]
+    -- the observation after round `i` is in the history, unless `i` is the last round before `n`
+    by_cases h : (i : ℕ) + 1 < n
+    · simp only [h, ↓reduceDIte]
+    · have hi : (i : ℕ) + 1 = n := by omega
+      simp only [hi, lt_irrefl, ↓reduceDIte]
 
 end KeyProcess
 
@@ -200,6 +231,54 @@ lemma condIndepFun_feedback_obs_add_one [IsFiniteMeasure P] [StandardBorelSpace 
   filter_upwards [h_fst, h_snd] with p h1 h2
   simp only [Kernel.prod_apply, Kernel.comap_apply] at h1 h2 ⊢
   rw [h1, h2]
+
+/-- **A run in a key-determined environment is a run against the bandit over its keys.** Let the
+keys have values in a nonempty standard Borel space. In a run of any algorithm in a key-determined
+environment, the keys of the rounds as actions, and the pairs of the feedback of round `n` and of
+the observation of round `n + 1` as feedbacks, are a run of some algorithm against the stochastic
+bandit with feedback kernel `ηY ×ₖ ηO`. -/
+theorem exists_isAlgEnvSeq_bandit [IsFiniteMeasure P] [StandardBorelSpace 𝒦] [Nonempty 𝒦]
+    [IsMarkovKernel ηY] [IsMarkovKernel ηO] (hk : env.IsKeyDetermined key ηY ηO)
+    (h : IsAlgEnvSeq O A Y alg env P) :
+    ∃ alg' : Algorithm Unit 𝒦 (𝓨 × 𝓞), IsAlgEnvSeq (noObs Ω) (keyProcess key O A Y)
+      (fun n ω ↦ (Y n ω, O (n + 1) ω)) alg' (Environment.bandit (ηY ×ₖ ηO)) P := by
+  refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib (hk.measurable_keyProcess h)
+    (fun n ↦ (h.measurable_feedback n).prodMk (h.measurable_obs (n + 1))) fun n ↦ ?_
+  obtain ⟨g, hg, hgn⟩ := exists_measurable_history_keyProcess_eq hk.measurable_key O A Y n
+  have hgk : Measurable fun p : (Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐 ↦ (g p.1, key n p) :=
+    (hg.comp measurable_fst).prodMk (hk.measurable_key n)
+  have h_ker : (ηY ×ₖ ηO).comap (key n) (hk.measurable_key n) =
+      ((ηY ×ₖ ηO).prodMkLeft _).comap _ hgk := by
+    ext p : 1
+    simp only [Kernel.comap_apply, Kernel.prodMkLeft_apply]
+  have h_pair := hk.hasCondDistrib_feedback_obs_add_one h n
+  rw [h_ker] at h_pair
+  simp only [hgn, keyProcess_apply]
+  exact h_pair.comp_right
+
+/-- In a run in a key-determined environment with keys in a nonempty standard Borel space, the keys
+as actions and the feedbacks are a run of some algorithm against the stochastic bandit with
+feedback kernel `ηY`. -/
+theorem exists_isAlgEnvSeq_bandit_feedback [IsFiniteMeasure P] [StandardBorelSpace 𝒦]
+    [Nonempty 𝒦] [IsMarkovKernel ηY] [IsMarkovKernel ηO] (hk : env.IsKeyDetermined key ηY ηO)
+    (h : IsAlgEnvSeq O A Y alg env P) :
+    ∃ alg' : Algorithm Unit 𝒦 𝓨, IsAlgEnvSeq (noObs Ω) (keyProcess key O A Y) Y alg'
+      (Environment.bandit ηY) P := by
+  obtain ⟨_, h'⟩ := hk.exists_isAlgEnvSeq_bandit h
+  have h_fst : (ηY ×ₖ ηO).map Prod.fst = ηY := by rw [← Kernel.fst_eq, Kernel.fst_prod]
+  simpa only [h_fst] using h'.exists_comp_feedback_bandit measurable_fst
+
+/-- In a run in a key-determined environment with keys in a nonempty standard Borel space, the keys
+as actions and the observations of the next rounds as feedbacks are a run of some algorithm against
+the stochastic bandit with feedback kernel `ηO`. -/
+theorem exists_isAlgEnvSeq_bandit_obs [IsFiniteMeasure P] [StandardBorelSpace 𝒦] [Nonempty 𝒦]
+    [IsMarkovKernel ηY] [IsMarkovKernel ηO] (hk : env.IsKeyDetermined key ηY ηO)
+    (h : IsAlgEnvSeq O A Y alg env P) :
+    ∃ alg' : Algorithm Unit 𝒦 𝓞, IsAlgEnvSeq (noObs Ω) (keyProcess key O A Y)
+      (fun n ↦ O (n + 1)) alg' (Environment.bandit ηO) P := by
+  obtain ⟨_, h'⟩ := hk.exists_isAlgEnvSeq_bandit h
+  have h_snd : (ηY ×ₖ ηO).map Prod.snd = ηO := by rw [← Kernel.snd_eq, Kernel.snd_prod]
+  simpa only [h_snd] using h'.exists_comp_feedback_bandit measurable_snd
 
 end Run
 

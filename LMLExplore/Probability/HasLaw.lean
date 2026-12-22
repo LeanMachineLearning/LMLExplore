@@ -14,13 +14,16 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 
 For a random variable `Y` with law `ν` and a function `T` that is almost everywhere measurable for
 `ν`, the random variable `T (Y)` has the law of `T` under `ν`, and the extended integral of `f (Y)`
-is that of `f` under `ν`. Applied to a family of independent random variables with law `ν`, the
+is that of `f` under `ν`. If `T` is a measurable embedding, the law of `T (Y)` determines that of
+`Y`. Applied to a family of independent random variables with law `ν`, the
 variables `T (X i)` are independent.
 
 ## Main statements
 
 * `ProbabilityTheory.HasLaw.identDistrib_comp`: if `Y` has law `ν`, then `T (Y)` under `P` and `T`
   under `ν` are identically distributed.
+* `MeasurableEmbedding.hasLaw_comp_iff`: for a measurable embedding `T`, `T (Y)` has the law of `T`
+  under `ν` if and only if `Y` has law `ν`.
 * `ProbabilityTheory.HasLaw.eintegral_comp`: if `Y` has law `ν`, the extended integral of
   `f (Y)` under `P` is that of `f` under `ν`.
 * `ProbabilityTheory.iIndepFun.comp_subtype_of_hasLaw`: for independent random variables `X i` with
@@ -49,6 +52,15 @@ the random variable `T (Y)` under `P` has the law of `T` under `ν`. -/
 lemma HasLaw.identDistrib_comp (hT : AEMeasurable T ν) (hY : HasLaw Y ν P) :
     IdentDistrib (fun ω ↦ T (Y ω)) T P ν :=
   ((hasLaw_map hT).fun_comp hY).identDistrib (hasLaw_map hT)
+
+/-- For a measurable embedding `T`, the variable `T (Y)` has the law of `T` under `ν` if and only if
+`Y` has law `ν`. -/
+lemma _root_.MeasurableEmbedding.hasLaw_comp_iff (hT : MeasurableEmbedding T) :
+    HasLaw (T ∘ Y) (ν.map T) P ↔ HasLaw Y ν P := by
+  refine ⟨fun h ↦ ?_, (hasLaw_map hT.measurable.aemeasurable).comp⟩
+  have hY : AEMeasurable Y P := hT.aemeasurable_comp_iff.mp h.aemeasurable
+  refine ⟨hY, hT.map_injective ?_⟩
+  rw [AEMeasurable.map_map_of_aemeasurable hT.measurable.aemeasurable hY, h.map_eq]
 
 /-- For random variables `X i` with law `ν` for `i ∈ s`, independent as a family, and a function
 `T` almost everywhere measurable for `ν`, the variables `T (X i)`, `i ∈ s`, are independent. -/

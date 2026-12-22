@@ -12,6 +12,7 @@ public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Kernel.CondLaw
 public import Mathlib.Probability.Kernel.CondDistrib
 
+import LeanMachineLearning.SequentialLearning.Comap
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.SequentialLearning.Means
@@ -60,6 +61,11 @@ the whole trajectory.
   a run against the stochastic bandit `Environment.bandit ν` when the actions have the conditional
   laws of the policies and the feedback of round `n` has conditional law `ν (A n)` given the
   history and the action of round `n`.
+* `Learning.exists_isAlgEnvSeq_bandit_of_hasCondDistrib`: for actions in a standard Borel space, the
+  second of these conditions is enough for some algorithm.
+* `Learning.IsAlgEnvSeq.exists_comp_feedback_bandit`: a run against `Environment.bandit ν` in which
+  only a function `f` of the feedbacks is seen is a run of some algorithm against
+  `Environment.bandit (ν.map f)`.
 * `Learning.init_history`: the history of the first `n` rounds is the initial segment `Fin.init`
   of the history of the first `n + 1` rounds.
 * `Learning.feedbackSeq_history_of_lt`: before time `n`, the sequence `Hist.feedbackSeq` of the
@@ -162,6 +168,49 @@ lemma isAlgEnvSeq_bandit_of_hasCondDistrib [SFinite P] {alg : Algorithm Unit �
     rw [← h_ker] at h
     rw [feedback_bandit, ← h_cond]
     exact h.comp_right
+
+/-- **Every process with the feedback laws of a stochastic bandit is a run against it.** Let the
+actions `A` have values in a nonempty standard Borel space. If the feedback of round `n` has
+conditional law `ν (A n)` given the history of the first `n` rounds and the action `A n`, then
+`A` and `Y` are a run of some algorithm against the stochastic bandit `Environment.bandit ν`,
+however the actions have been chosen. -/
+lemma exists_isAlgEnvSeq_bandit_of_hasCondDistrib [IsFiniteMeasure P] [StandardBorelSpace 𝓐]
+    [Nonempty 𝓐] {ν : Kernel 𝓐 𝓨} [IsMarkovKernel ν] {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨}
+    (hA : ∀ n, Measurable (A n)) (hY : ∀ n, Measurable (Y n))
+    (h_feedback : ∀ n, HasCondDistrib (Y n)
+      (fun ω ↦ (history (noObs Ω) A Y n ω, A n ω)) (ν.prodMkLeft _) P) :
+    ∃ alg, IsAlgEnvSeq (noObs Ω) A Y alg (Environment.bandit ν) P := by
+  have hZ (n : ℕ) : Measurable fun ω ↦ (history (noObs Ω) A Y n ω, noObs Ω n ω) :=
+    (measurable_history (fun _ ↦ measurable_const) hA hY n).prodMk measurable_const
+  -- the policy of round `n` is the conditional law of `A n` given the past
+  exact ⟨⟨fun n ↦ condDistrib (A n) (fun ω ↦ (history (noObs Ω) A Y n ω, noObs Ω n ω)) P⟩,
+    isAlgEnvSeq_bandit_of_hasCondDistrib hA hY (fun n ↦ hasCondDistrib_of_condDistrib_ae_eq
+      (hZ n).aemeasurable (hA n).aemeasurable .rfl) h_feedback⟩
+
+/-- **A function of the feedbacks of a bandit run.** Let `A` and `Y` be the actions, in a nonempty
+standard Borel space, and the feedbacks of a run against the stochastic bandit
+`Environment.bandit ν`, and let `f` be a measurable function of the feedbacks. Then `A` and `f(Y)`
+are a run of some algorithm against the stochastic bandit `Environment.bandit (ν.map f)`. -/
+lemma IsAlgEnvSeq.exists_comp_feedback_bandit [IsFiniteMeasure P] [StandardBorelSpace 𝓐]
+    [Nonempty 𝓐] {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩} {ν : Kernel 𝓐 𝓨} [IsMarkovKernel ν]
+    {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {alg : Algorithm Unit 𝓐 𝓨}
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓨 → 𝓩} (hf : Measurable f) :
+    haveI := Kernel.IsMarkovKernel.map ν hf
+    ∃ alg', IsAlgEnvSeq (noObs Ω) A (fun n ω ↦ f (Y n ω)) alg'
+      (Environment.bandit (ν.map f)) P := by
+  have := Kernel.IsMarkovKernel.map ν hf
+  refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib h.measurable_action
+    (fun n ↦ hf.comp (h.measurable_feedback n)) fun n ↦ ?_
+  -- the history of the actions and of the `f(Y)` is a function of the history of the run
+  have hg : Measurable fun p : (Hist Unit 𝓐 𝓨 n × Unit) × 𝓐 ↦
+      (Hist.mapFeedback f p.1.1, p.2) := by fun_prop
+  have h_ker : ((Environment.bandit ν).feedback n).map f =
+      ((ν.map f).prodMkLeft _).comap _ hg := by
+    ext p : 1
+    simp only [Kernel.map_apply _ hf, feedback_bandit, Kernel.comap_apply, Kernel.prodMkLeft_apply]
+  have h_feedback := (h.hasCondDistrib_feedback n).comp_left hf
+  rw [h_ker] at h_feedback
+  exact h_feedback.comp_right
 
 /-- The history of the first `n` rounds is the initial segment of the history of the first
 `n + 1` rounds. -/
