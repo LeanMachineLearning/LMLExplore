@@ -10,7 +10,6 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.EValues.TestSupermartingale.LikelihoodRatio
 public import LMLExplore.EValues.TestSupermartingale.Predictor
 public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
-public import Statlib.Testing.Sequential.Basic
 
 /-!
 # Universal inference
@@ -28,9 +27,9 @@ ratio process of `Q` against `P`, a test supermartingale for `P`.
 
 No i.i.d. assumption, no parametrization of the null and no absolute continuity of `Q` are
 needed; `ℓ n` need not be a maximum, only an upper envelope of the densities of the null. For
-i.i.d. nulls on `ℕ → 𝓧`, the density of every member on the observations so far is the product
-of its one-observation densities (Statlib's `ProbabilityTheory.rnDeriv_trim_piLE_infinitePi`),
-and an envelope of these products suffices.
+i.i.d. nulls on `ℕ → 𝓧`, the density of every member on the first `n` observations is the product
+of its `n` one-observation densities (`MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`), and
+an envelope of these products suffices.
 
 The e-process gives the anytime-valid p-value of [WRB20, Theorem 10] and, inverted over
 parameters, the universal confidence sequence of [WRB20, Theorem 11]. Its fixed-time ancestor is
@@ -43,7 +42,7 @@ divided by an envelope of the null densities of the second block.
 * `ProbabilityTheory.isEProcess_rnDeriv_trim_div`: **universal inference**, the ratio `q n / ℓ n`
   is an e-process [WRB20, Theorem 9; RW, Proposition 7.18].
 * `ProbabilityTheory.isEProcess_rnDeriv_trim_div_infinitePi`: the same for an i.i.d. null, with an
-  envelope of the products of the densities of the observations.
+  envelope of the products of the densities of the first `n` observations at time `n`.
 * `ProbabilityTheory.isPProcess_inv_partialSups_rnDeriv_trim_div`: the anytime-valid p-value
   [WRB20, Theorem 10].
 * `ProbabilityTheory.isConfSeq_rnDeriv_trim_div`: the universal confidence sequence
@@ -141,29 +140,30 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
   {Q : Measure (ℕ → 𝓧)} {ℓ : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
 /-- **Universal inference for an i.i.d. null** [WRB20, Theorem 9; RW, Proposition 7.18]. On
-`ℕ → 𝓧` with the filtration `Filtration.piLE` of the observations so far, let `S₁` be a set of
-laws on `𝓧` absolutely continuous with respect to a probability measure `ν`, and let `ℓ n` be
-adapted and, `ν^ℕ`-almost surely, at least the likelihood `∏ i ≤ n, (P.rnDeriv ν) (ω i)` of every
-`P ∈ S₁` (for instance the likelihood at a null maximum likelihood estimate). Then, for every
-measure `Q` with `Q univ ≤ 1`, the ratio of the density of `Q` with respect to `ν^ℕ` on the
-observations so far to `ℓ n` is an e-process for the i.i.d. null `{P^ℕ | P ∈ S₁}`. -/
+`ℕ → 𝓧` with the filtration `Filtration.piLT`, whose time `n` has seen `n` observations, let `S₁`
+be a set of probability measures on `𝓧` absolutely continuous with respect to a probability measure
+`ν`, and let `ℓ n` be adapted and, `ν^ℕ`-almost surely, at least the likelihood
+`∏ i < n, (P.rnDeriv ν) (ω i)` of every `P ∈ S₁` (for instance the likelihood at a null maximum
+likelihood estimate). Then, for every measure `Q` with `Q univ ≤ 1`, the ratio of the density of
+`Q` with respect to `ν^ℕ` on the first `n` observations to `ℓ n` is an e-process for the i.i.d.
+null `{P^ℕ | P ∈ S₁}`. -/
 theorem isEProcess_rnDeriv_trim_div_infinitePi [IsProbabilityMeasure ν]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ν : ∀ P ∈ S₁, P ≪ ν) (hQ : Q univ ≤ 1)
-    (hℓ : Adapted (piLE (X := fun _ : ℕ ↦ 𝓧)) ℓ)
-    (hle : ∀ P ∈ S₁, ∀ n, (fun ω ↦ ∏ i ∈ Finset.Iic n, P.rnDeriv ν (ω i))
+    (hℓ : Adapted piLT ℓ)
+    (hle : ∀ P ∈ S₁, ∀ n, (fun ω ↦ ∏ i ∈ Finset.range n, P.rnDeriv ν (ω i))
       ≤ᵐ[Measure.infinitePi fun _ : ℕ ↦ ν] ℓ n) :
-    IsEProcess (fun n ω ↦ (Q.trim ((piLE (X := fun _ : ℕ ↦ 𝓧)).le n)).rnDeriv
-        ((Measure.infinitePi fun _ : ℕ ↦ ν).trim ((piLE (X := fun _ : ℕ ↦ 𝓧)).le n)) ω / ℓ n ω)
-      piLE (iidNull S₁) := by
+    IsEProcess (fun n ω ↦ (Q.trim (piLT.le n)).rnDeriv
+        ((Measure.infinitePi fun _ : ℕ ↦ ν).trim (piLT.le n)) ω / ℓ n ω)
+      piLT (iidNull S₁) := by
   refine isEProcess_rnDeriv_trim_div
     (fun _ hP ↦ have := isProbabilityMeasure_of_mem_iidNull hS₁ _ hP; inferInstance)
     (forall_mem_iidNull.2 fun P hP n ↦ ?_) hQ hℓ (forall_mem_iidNull.2 fun P hP n ↦ ?_)
   · have := hS₁ P hP
-    exact absolutelyContinuous_trim_piLE_infinitePi (hS₁ν P hP) n
+    exact Measure.absolutelyContinuous_trim_piLT_infinitePi fun _ _ ↦ hS₁ν P hP
   · have := hS₁ P hP
-    -- the density of `P^ℕ` on the observations so far is the product of the densities of `P`
-    filter_upwards [ae_of_ae_trim _ (rnDeriv_trim_piLE_infinitePi (μ := P) (ν := ν) n),
-      hle P hP n] with ω h1 h2
+    -- the density of `P^ℕ` on the first `n` observations is the product of the densities of `P`
+    filter_upwards [ae_of_ae_trim _ (Measure.rnDeriv_trim_piLT_infinitePi (fun _ ↦ P)
+      (fun _ ↦ ν) n), hle P hP n] with ω h1 h2
     exact h1.le.trans h2
 
 end IID

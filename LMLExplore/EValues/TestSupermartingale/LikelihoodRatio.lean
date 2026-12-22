@@ -20,8 +20,9 @@ construction of test supermartingales for a simple null `{P}` [RW, §7.5]: whene
 (and `P` is σ-finite on the filtration), it is a test supermartingale for `P`, with no absolute
 continuity between `Q` and `P`, and it is moreover a test martingale when `Q` is locally
 absolutely continuous with respect to `P`, that is, `Q.trim (ℱ.le n) ≪ P.trim (ℱ.le n)` for
-every `n`. For i.i.d. observations and `Filtration.piLE`, the process is
-`∏ i ≤ n, Q₁.rnDeriv P₁ (ω i)` (Statlib's `ProbabilityTheory.rnDeriv_trim_piLE_infinitePi`).
+every `n`. For i.i.d. observations and `Filtration.piLT`, whose time `n` has seen `n`
+observations, the process is `P`-almost surely `∏ i < n, Q₁.rnDeriv P₁ (ω i)`
+(`MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`).
 
 Conversely, on a sequence space `Π n, X n` whose coordinates after the first are standard Borel,
 with the filtration `Filtration.piLE` of the observations so far, every test martingale `M` for
