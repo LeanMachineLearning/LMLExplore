@@ -13,6 +13,7 @@ import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Process.Stopping
+import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Distributions.Geometric
 import Mathlib.Probability.Kernel.Representation
 

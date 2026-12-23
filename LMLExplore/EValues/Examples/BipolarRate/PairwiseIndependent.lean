@@ -25,11 +25,6 @@ coordinate the alarms of the example read.
 
 ## Main statements
 
-* `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
-  `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of the fair bits is `1` with
-  probability `1 / 2`, alone or next to a coordinate of law `ν`.
-* `ProbabilityTheory.infinitePi_uniformOn_cond_setOf_eq_true`: conditioned on the `k`-th bit being
-  `1`, the `k`-th bit is `1` almost surely and every other bit is `1` with probability `1 / 2`.
 * `ProbabilityTheory.bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero`: the bipolar rate of
   `Q = ν ⊗ (fair bits)` against the i.i.d. null of the laws `Q[|B k = 1]` is zero (the first claim
   of [Ram26, Example 4.21], for any law `ν` of the first coordinate).
@@ -65,51 +60,6 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
-
-/-- The event that the `k`-th bit of a sequence of bits is `1` is measurable. -/
-lemma measurableSet_setOf_apply_eq_true (k : ℕ) : MeasurableSet {z : ℕ → Bool | z k = true} :=
-  measurableSet_eq_fun (measurable_pi_apply k) measurable_const
-
-/-- The event that the `k`-th bit of the second coordinate is `1` is measurable. -/
-lemma measurableSet_setOf_snd_eq_true (k : ℕ) :
-    MeasurableSet {x : 𝓨 × (ℕ → Bool) | x.2 k = true} :=
-  measurableSet_eq_fun (by fun_prop) measurable_const
-
-/-- Among independent fair bits, each bit is `1` with probability `1 / 2`. -/
-lemma infinitePi_uniformOn_setOf_eq_true (k : ℕ) :
-    Measure.infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool)) {z | z k = true} = 2⁻¹ := by
-  refine ((measurePreserving_eval_infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool))
-    k).measure_preimage (measurableSet_singleton true).nullMeasurableSet).trans ?_
-  rw [uniformOn_univ]
-  simp
-
-/-- Under the product of a probability measure and of independent fair bits, each bit is `1` with
-probability `1 / 2`. -/
-lemma prod_infinitePi_uniformOn_setOf_snd_eq_true (ν : Measure 𝓨) [IsProbabilityMeasure ν]
-    (k : ℕ) : ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))
-      {x | x.2 k = true} = 2⁻¹ :=
-  (measurePreserving_snd.measure_preimage
-    (measurableSet_setOf_apply_eq_true k).nullMeasurableSet).trans
-    (infinitePi_uniformOn_setOf_eq_true k)
-
-/-- For independent fair bits conditioned on the `k`-th bit being `1`, the `k`-th bit is `1` almost
-surely, and every other bit is `1` with probability `1 / 2`. -/
-lemma infinitePi_uniformOn_cond_setOf_eq_true (j k : ℕ) :
-    (Measure.infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|{z | z k = true}]
-      {z | z j = true} = if j = k then 1 else 2⁻¹ := by
-  rw [cond_apply (measurableSet_setOf_apply_eq_true k)]
-  split_ifs with hjk
-  · rw [hjk, inter_self, infinitePi_uniformOn_setOf_eq_true]
-    exact ENNReal.inv_mul_cancel (by simp) (by simp)
-  · have h := (indepSet_eval_preimage_infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool))
-      (Ne.symm hjk) (measurableSet_singleton true)
-      (measurableSet_singleton true)).measure_inter_eq_mul
-    -- the two events are the preimages of `{true}` by the coordinates `k` and `j`
-    change Measure.infinitePi _ ({z : ℕ → Bool | z k = true} ∩ {z : ℕ → Bool | z j = true}) =
-      Measure.infinitePi _ {z : ℕ → Bool | z k = true} *
-        Measure.infinitePi _ {z : ℕ → Bool | z j = true} at h
-    rw [h, infinitePi_uniformOn_setOf_eq_true, infinitePi_uniformOn_setOf_eq_true, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
 
 /-- **Conditioning on a fair bit leaves the bipolar rate at zero**. Let `Q` be the product of a
 probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`. The bipolar rate of
