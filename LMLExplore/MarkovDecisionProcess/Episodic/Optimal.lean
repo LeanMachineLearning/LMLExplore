@@ -59,7 +59,8 @@ by Rémy Degenne, Apache 2.0), which is its entropic analogue.
   `Learning.MDP.Episodic.EpisodicMDP.optValue_eq_bellman_augmented`: for a countable action set,
   the optimal action values and the optimality equation in the augmented MDP.
 * `Learning.MDP.Episodic.EpisodicMDP.optValue_mem_Icc`: for rewards in `[a, b]` and a nonempty
-  countable action set, the optimal value at the step `h` lies in `[(H - h) a, (H - h) b]`.
+  countable action set, the optimal value at the step `h` lies in `[(H - h) a, (H - h) b]`, and in
+  `[0, H]` for rewards in `[0, 1]` (`optValue_mem_Icc_zero_horizon`).
 * `Learning.MDP.Episodic.EpisodicMDP.value_le_optValue`,
   `Learning.MDP.Episodic.EpisodicMDP.qValue_le_optQValue`: for bounded rewards and a nonempty
   countable action set, the values of every Markov policy are at most the optimal values.
@@ -248,6 +249,12 @@ steps to go. -/
 theorem optValue_le (hM : M.RewardsIn (Set.Icc a 1)) (h : ℕ) (s : 𝓢) :
     M.optValue H h s ≤ (H - h : ℕ) := by
   simpa using (optValue_mem_Icc (H := H) hM h s).2
+
+/-- For rewards in `[0, 1]` and a nonempty countable action set, the optimal value at every step
+lies in `[0, H]`. -/
+theorem optValue_mem_Icc_zero_horizon (hM : M.RewardsIn (Set.Icc 0 1)) (h : ℕ) (s : 𝓢) :
+    M.optValue H h s ∈ Set.Icc 0 (H : ℝ) :=
+  ⟨optValue_nonneg hM h s, (optValue_le hM h s).trans (by exact_mod_cast Nat.sub_le H h)⟩
 
 /-- For bounded rewards, every optimal action value before the horizon is at most the optimal
 value. -/

@@ -10,8 +10,10 @@ public import LMLExplore.MarkovDecisionProcess.Episodic.Policy
 public import LeanMachineLearning.SequentialLearning.IdentificationAlg
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.Measure.Prod
+import LMLExplore.Probability.HasCondDistrib
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
 import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
@@ -133,6 +135,14 @@ lemmas instead of the source's iterated Markov property along an episode.
 * `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesKernel_zero`,
   `Learning.MDP.Episodic.EpisodicMDP.hasLaw_episodeKernel_zero`: the first state of an episode of
   every `H`-step policy has the initial law `μ`.
+* `Learning.MDP.Episodic.EpisodicMDP.hasLaw_state_action_statesKernel`: the state-action pair of a
+  step of an episode of an `H`-step policy has the occupancy measure of the policy as law.
+* `Learning.MDP.Episodic.EpisodicMDP.integrable_integral_occupancy_history`: along a run, the
+  integral of a bounded function of the past against the occupancy measure of the next policy is
+  integrable.
+* `Learning.MDP.Episodic.EpisodicMDP.integral_integral_occupancy_statesEnv`: along a run, the
+  expected integral of a bounded function of the past against the occupancy measure of the next
+  policy is its expectation at the pair visited by the next episode.
 * `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_feedback_statesEnv`,
   `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_feedback_episodeEnv`: in a run of these
   environments, the episode of round `t` has the law of an episode of the policy of round `t`.
@@ -587,6 +597,17 @@ lemma hasLaw_episodeKernel_zero [IsProbabilityMeasure μ] (π : Policy 𝓢 𝓐
   rw [← map_fst_episodeKernel, Kernel.map_apply _ measurable_fst] at h
   exact h.comp ⟨measurable_fst.aemeasurable, rfl⟩
 
+/-- Under the state law of an episode of an `H`-step policy `π`, the state-action pair of the step
+`h` has law `M.occupancy π μ h`, the occupancy measure of `π`. -/
+lemma hasLaw_state_action_statesKernel [IsProbabilityMeasure μ] (π : Policy 𝓢 𝓐 H) (h : Fin H) :
+    HasLaw (fun τ ↦ (τ h.castSucc, π h (τ h.castSucc)))
+      (M.occupancy (π.toKernel fun _ ↦ measurable_of_countable _) μ h) (M.statesKernel H μ π) := by
+  rw [statesKernel_apply]
+  refine HasLaw.comp ⟨(measurable_of_countable fun s ↦ (s, π h s)).aemeasurable, ?_⟩
+    (hasLaw_statesLaw_apply h.castSucc)
+  simp only [occupancy_def, Policy.toKernel_def, Measure.compProd_deterministic, Policy.extend_fin,
+    Fin.val_castSucc]
+
 /-- **Chain rule for the episode laws of an `H`-step policy**: for two episodic MDPs `M` and `M'`,
 the relative entropy between the laws of the state sequences of an episode of the `H`-step
 policy `π` from the initial law `μ` is
@@ -611,13 +632,8 @@ theorem klDiv_statesKernel_eq_sum_lintegral_occupancy [IsProbabilityMeasure μ]
         ∂(M.occupancy (π.toKernel fun _ ↦ measurable_of_countable _) μ h) := by
   rw [klDiv_statesKernel_eq_sum]
   refine Finset.sum_congr rfl fun h _ ↦ ?_
-  have hm := Kernel.measurable_klDiv (M.trans h) (M'.trans h)
-  have hg : Measurable fun s ↦ (s, π h s) := measurable_of_countable _
-  rw [statesKernel_apply]
-  refine ((hasLaw_statesLaw_apply h.castSucc).lintegral_comp (hm.comp hg).aemeasurable).trans ?_
-  simp only [occupancy_def, Policy.toKernel_def]
-  rw [Measure.compProd_deterministic, lintegral_map hm (measurable_of_countable _)]
-  simp
+  exact (M.hasLaw_state_action_statesKernel H μ π h).lintegral_comp
+    (Kernel.measurable_klDiv (M.trans h) (M'.trans h)).aemeasurable
 
 /-- If two episodic MDPs `M` and `M'` have the same deterministic rewards `r`, the relative entropy
 between the joint laws of the states and the rewards of an episode of an `H`-step policy is that
@@ -663,6 +679,51 @@ lemma hasCondDistrib_feedback_statesEnv {Y : ℕ → Ω → Fin (H + 1) → 𝓢
     (h : IsAlgEnvSeq O X Y alg (M.statesEnv H μ) P) (t : ℕ) :
     HasCondDistrib (Y t) (X t) (M.statesKernel H μ) P :=
   h.hasCondDistrib_feedback_bandit t
+
+omit [Nonempty 𝓢] in
+/-- In a run of any algorithm whose actions are `H`-step policies, for a bounded function `f` of the
+history of the first `k` episodes and of a state-action pair, the integral of `f` against the
+occupancy measure at the step `h` of the policy `X k` is integrable. -/
+lemma integrable_integral_occupancy_history [IsProbabilityMeasure μ] {𝓨 : Type*} [Countable 𝓨]
+    {m𝓨 : MeasurableSpace 𝓨} [MeasurableSingletonClass 𝓨] {Y : ℕ → Ω → 𝓨}
+    {alg : Algorithm Unit (Policy 𝓢 𝓐 H) 𝓨} {env : Environment Unit (Policy 𝓢 𝓐 H) 𝓨}
+    (hr : IsAlgEnvSeq O X Y alg env P) (k h : ℕ) {f : Hist Unit (Policy 𝓢 𝓐 H) 𝓨 k → 𝓢 × 𝓐 → ℝ}
+    {C : ℝ} (hf : ∀ x p, |f x p| ≤ C) :
+    Integrable (fun ω ↦ ∫ p, f (history O X Y k ω) p
+      ∂(M.occupancy ((X k ω).toKernel fun _ ↦ measurable_of_countable _) μ h)) P := by
+  have hm : Measurable fun ω ↦ (history O X Y k ω, X k ω) :=
+    (hr.measurable_history k).prodMk (hr.measurable_action k)
+  refine (LMLExplore.integrable_of_abs_le (f := fun z : Hist Unit (Policy 𝓢 𝓐 H) 𝓨 k ×
+    Policy 𝓢 𝓐 H ↦ ∫ p, f z.1 p
+      ∂(M.occupancy (z.2.toKernel fun _ ↦ measurable_of_countable _) μ h))
+    (measurable_of_countable _) (fun z ↦ LMLExplore.abs_integral_le_of_abs_le (hf z.1))
+    (P.map fun ω ↦ (history O X Y k ω, X k ω))).comp_measurable hm
+
+/-- **Occupancy measures along a run**: in a run of the episode-level environment
+`M.statesEnv H μ`, for a bounded function `f` of the history of the first `k` episodes and of a
+state-action pair, the expected integral of `f` against the occupancy measure at the step `h` of the
+policy `X k` is the expectation of `f` at the state-action pair visited by the step `h` of the
+episode `k`. -/
+theorem integral_integral_occupancy_statesEnv [IsProbabilityMeasure μ] {Y : ℕ → Ω → Fin (H + 1) → 𝓢}
+    {alg : Algorithm Unit (Policy 𝓢 𝓐 H) (Fin (H + 1) → 𝓢)}
+    (hr : IsAlgEnvSeq O X Y alg (M.statesEnv H μ) P) (k : ℕ) (h : Fin H)
+    {f : Hist Unit (Policy 𝓢 𝓐 H) (Fin (H + 1) → 𝓢) k → 𝓢 × 𝓐 → ℝ} {C : ℝ}
+    (hf : ∀ x p, |f x p| ≤ C) :
+    ∫ ω, ∫ p, f (history O X Y k ω) p
+        ∂(M.occupancy ((X k ω).toKernel fun _ ↦ measurable_of_countable _) μ h) ∂P =
+      ∫ ω, f (history O X Y k ω) (Y k ω h.castSucc, X k ω h (Y k ω h.castSucc)) ∂P := by
+  -- the episode `k` has law `M.statesKernel H μ (X k)` given the history and the policy `X k`
+  have hcd := hr.hasCondDistrib_feedback k
+  rw [statesEnv_def, feedback_bandit] at hcd
+  have hint := LMLExplore.integrable_of_abs_le
+    (f := fun z : ((Hist Unit (Policy 𝓢 𝓐 H) (Fin (H + 1) → 𝓢) k × Unit) × Policy 𝓢 𝓐 H) ×
+      (Fin (H + 1) → 𝓢) ↦ f z.1.1.1 (z.2 h.castSucc, z.1.2 h (z.2 h.castSucc)))
+    (measurable_of_countable _) (fun _ ↦ hf _ _)
+    (P.map (fun ω ↦ ((history O X Y k ω, O k ω), X k ω)) ⊗ₘ (M.statesKernel H μ).prodMkLeft _)
+  rw [hcd.integral_comp_prodMk_eq_integral_integral hint]
+  refine integral_congr_ae (.of_forall fun ω ↦ ?_)
+  exact ((M.hasLaw_state_action_statesKernel H μ (X k ω) h).integral_comp
+    (measurable_of_countable _).aestronglyMeasurable).symm
 
 /-- In a run of the episode-level environment `M.episodeEnv H μ`, the state and reward sequences
 of the episode `t` have the law of an episode of the policy `X t` of the episode `t`. -/

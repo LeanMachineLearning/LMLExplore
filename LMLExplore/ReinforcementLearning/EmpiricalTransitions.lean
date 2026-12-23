@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MarkovDecisionProcess.Episodic.Basic
 public import LMLExplore.SequentialLearning.EmpiricalLaw
 
 import LMLExplore.SequentialLearning.Algorithm
@@ -41,7 +42,9 @@ with a deterministic `H`-step policy `π : Fin H → S → A` along the state se
 empirical kernel of the step `h` is `MDP.Episodic.stepEmpTrans π τ h k ω` and, for stationary
 transitions, the empirical kernel pooled over the steps is `MDP.Episodic.pooledEmpTrans π τ k ω`.
 Along a run whose actions are the policies and whose feedbacks are the state sequences, both are
-measurable with respect to the past of episode `k`.
+measurable with respect to the past of episode `k`. A learner that knows the mean rewards `r` plans
+in the empirical episodic MDP `MDP.Episodic.empiricalMDP r π τ k ω`, with the empirical kernels of
+the steps and the deterministic rewards `r`.
 
 The episodic and pooled counts follow the empirical models of the formalization of [EV26] in
 Essakine2026Tight (`github.com/RemyDegenne/Essakine2026Tight`, files
@@ -57,6 +60,8 @@ Degenne, Apache 2.0), restated through LML's `pullCount` and empirical laws.
   before episode `k`.
 * `Learning.MDP.Episodic.pooledEmpTrans π τ k ω`: the empirical transition kernel pooled over the
   steps, before episode `k`.
+* `Learning.MDP.Episodic.empiricalMDP r π τ k ω`: the empirical episodic MDP before episode `k`, for
+  known mean rewards `r`.
 
 ## Main statements
 
@@ -200,6 +205,67 @@ lemma stepEmpTrans_of_pullCount_eq_zero {h : Fin H}
     (hN : pullCount (fun i ω ↦ stepPair (π i ω) (τ i ω) h) p k ω = 0) :
     stepEmpTrans π τ h k ω p = uniformOn Set.univ :=
   (stepEmpTrans_apply π τ h k ω p).trans (empiricalLaw_of_card_eq_zero hN)
+
+/-- The empirical kernels before episode `k` only depend on the episodes before `k`, possibly of
+another process. -/
+lemma stepEmpTrans_congr {Ω' : Type*} {π' : ℕ → Ω' → Fin H → 𝓢 → 𝓐}
+    {τ' : ℕ → Ω' → Fin (H + 1) → 𝓢} {ω' : Ω'} (hπ : ∀ i < k, π i ω = π' i ω')
+    (hτ : ∀ i < k, τ i ω = τ' i ω') (h : Fin H) :
+    stepEmpTrans π τ h k ω = stepEmpTrans π' τ' h k ω' := by
+  ext1 p
+  rw [stepEmpTrans_apply, stepEmpTrans_apply]
+  exact empiricalLaw_congr (fun i hi ↦ by rw [hπ i (mem_range.1 hi), hτ i (mem_range.1 hi)])
+    (fun i hi ↦ by rw [hτ i (mem_range.1 hi)]) p
+
+section EmpiricalMDP
+
+variable [Finite 𝓢] [Nonempty 𝓢]
+
+/-- The empirical episodic MDP before episode `k`, for the policies `π i` and the state sequences
+`τ i` of the episodes `i` and known mean rewards `r`: at a step `h < H`, its transition kernel is
+the empirical kernel `stepEmpTrans π τ h k ω`; from the horizon on, the next states are uniform.
+Its rewards are deterministic, with values `r`. -/
+noncomputable def empiricalMDP (r : ℕ → 𝓢 → 𝓐 → ℝ) (π : ℕ → Ω → Fin H → 𝓢 → 𝓐)
+    (τ : ℕ → Ω → Fin (H + 1) → 𝓢) (k : ℕ) (ω : Ω) : EpisodicMDP 𝓢 𝓐 where
+  trans h := if hh : h < H then stepEmpTrans π τ ⟨h, hh⟩ k ω
+    else Kernel.const _ (uniformOn Set.univ)
+  isMarkovKernel_trans h := by split_ifs <;> infer_instance
+  reward h := Kernel.deterministic (fun p ↦ r h p.1 p.2) (measurable_of_countable _)
+
+variable (r : ℕ → 𝓢 → 𝓐 → ℝ)
+
+/-- Before the horizon, the transitions of the empirical MDP are the empirical kernels of the
+steps. -/
+@[simp]
+lemma empiricalMDP_trans (h : Fin H) :
+    (empiricalMDP r π τ k ω).trans h = stepEmpTrans π τ h k ω := by
+  simp [empiricalMDP]
+
+/-- From the horizon on, the next states of the empirical MDP are uniform. -/
+lemma empiricalMDP_trans_of_le {h : ℕ} (hh : H ≤ h) :
+    (empiricalMDP r π τ k ω).trans h = Kernel.const _ (uniformOn Set.univ) := by
+  simp [empiricalMDP, not_lt.2 hh]
+
+@[simp]
+lemma empiricalMDP_reward (h : ℕ) :
+    (empiricalMDP r π τ k ω).reward h =
+      Kernel.deterministic (fun p ↦ r h p.1 p.2) (measurable_of_countable _) :=
+  (rfl)
+
+@[simp]
+lemma meanReward_empiricalMDP : (empiricalMDP r π τ k ω).meanReward = r := by
+  funext h s a
+  rw [EpisodicMDP.meanReward_def, empiricalMDP_reward, Kernel.deterministic_apply, integral_dirac]
+
+/-- The empirical MDP before episode `k` only depends on the episodes before `k`, possibly of
+another process. -/
+lemma empiricalMDP_congr {Ω' : Type*} {π' : ℕ → Ω' → Fin H → 𝓢 → 𝓐}
+    {τ' : ℕ → Ω' → Fin (H + 1) → 𝓢} {ω' : Ω'} (hπ : ∀ i < k, π i ω = π' i ω')
+    (hτ : ∀ i < k, τ i ω = τ' i ω') :
+    empiricalMDP r π τ k ω = empiricalMDP r π' τ' k ω' := by
+  simp only [empiricalMDP, stepEmpTrans_congr hπ hτ]
+
+end EmpiricalMDP
 
 /-- The empirical kernel of the step `h` gives the state `s'` the proportion
 `N^k_h(s, a, s') / N^k_h(s, a)` of the episodes visiting `(s, a)` at the step `h` before episode `k`
