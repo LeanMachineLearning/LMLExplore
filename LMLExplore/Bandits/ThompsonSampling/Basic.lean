@@ -53,7 +53,7 @@ constant multiple of Lebesgue measure, and Thompson sampling is Gaussian Thompso
 * `expFamilyTSLaw_history`: along a sequence of rounds, the perturbation law in terms of LML's
   `pullCount` and `sumRewards`.
 * `ExpFamilyTS.lintegral_pullCount_le`: [LS, Theorem 36.2] for Thompson sampling against a
-  stochastic bandit, in the reward-stack model.
+  stochastic bandit, in the reward-stack model, with odds truncated at the horizon.
 
 ## References
 
@@ -223,15 +223,16 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → �
 /-- **[LS, Theorem 36.2] for Thompson sampling for exponential families.** In a run of Thompson
 sampling against the stochastic bandit `Environment.bandit ν`, for arms `i ≠ j`, a level `c` and
 every horizon `n`,
-`E[T_i(n)] ≤ 1 + E[∑_{s < n} (G_{j s}⁻¹ - 1)] + ∑_{s < n} P(G_{i s} > 1 / n)`, where `G_{a s}` is
-the probability that the perturbation of arm `a` after its first `s` rewards in the reward-stack
-model `streamMeasure ν` exceeds `c`. -/
+`E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`, where
+`G_{a s}` is the probability that the perturbation of arm `a` after its first `s` rewards in the
+reward-stack model `streamMeasure ν` exceeds `c`. [LS] does not truncate the odds `G_{j s}⁻¹ - 1`
+at `n`. -/
 theorem lintegral_pullCount_le [IsProbabilityMeasure P] {ν : Kernel α ℝ} [IsMarkovKernel ν]
     (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) {i j : α} (hij : i ≠ j)
     (c : EReal) (n : ℕ) :
     ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
-      1 + ∑ s ∈ Finset.range n, ∫⁻ x,
-          (expFamilyTSStackLaw (ρ j) (π j) s (∑ k ∈ Finset.range s, x k j) (Set.Ioi c))⁻¹ - 1
+      1 + ∑ s ∈ Finset.range n, ∫⁻ x, min
+          ((expFamilyTSStackLaw (ρ j) (π j) s (∑ k ∈ Finset.range s, x k j) (Set.Ioi c))⁻¹ - 1) n
             ∂(streamMeasure ν) +
         ∑ s ∈ Finset.range n, streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ <
           expFamilyTSStackLaw (ρ i) (π i) s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} :=

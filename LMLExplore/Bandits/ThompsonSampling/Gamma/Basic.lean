@@ -25,9 +25,10 @@ arms belong to a one-dimensional canonical exponential family, among which [KKM1
 the gamma laws of known shape. This file proves that the statement is false for gamma arms,
 whatever their shape, although their Jeffreys posteriors are proper after one observation: on a
 bandit with a unique best arm, among at least two arms, the regret of this algorithm is eventually
-at least `c log n` for a constant `c` larger than the sum above, unless the algorithm is not even
-consistent. Exponential arms are the case `κ = 1`: `expMeasure l` is by definition
-`gammaMeasure 1 l`.
+at least `c log n` for a constant `c` larger than the sum above, if the algorithm is consistent. The
+consistency is proved in `Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`
+(`isConsistent_expFamilyTS_jeffreysPrior_gammaMeasure`). Exponential arms are the case `κ = 1`:
+`expMeasure l` is by definition `gammaMeasure 1 l`.
 
 The Jeffreys prior on the rate `l` is a multiple of `dl / l`, and the posterior of the rate of an
 arm pulled `s ≥ 1` times with sum of rewards `S` is the gamma law of shape `κ s` and rate `S`. After
@@ -48,6 +49,8 @@ properness of the posteriors: it fails for the gamma laws of every known shape.
 * `expFamilyTSStackLaw_gammaMeasure_jeffreysPrior`: the mean that Thompson sampling with the
   Jeffreys prior samples for an arm pulled `s ≥ 1` times with sum of rewards `S > 0` is `κ / l`, for
   a rate `l` with the gamma law of shape `κ s` and rate `S`.
+* `expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi`: this mean exceeds `c > 0` with the
+  probability that the gamma law of shape `κ s` and rate `κ / c` gives `(-∞, S]`.
 * `ExpFamilyTS.measure_action_eq_and_pullCount_eq_one_le_gammaMeasure`: an arm `b` pulled once with
   a reward in `(0, x]` is played at a given round with probability at most
   `(2 κ x / β) ^ κ / Γ(κ + 1)`, on the event that the sum of the rewards of another arm is at least
@@ -77,7 +80,7 @@ namespace LMLExplore.Bandits
 
 section StackLaw
 
-variable {κ r S S' : ℝ} {s : ℕ}
+variable {κ r c S S' : ℝ} {s : ℕ}
 
 /-- **Thompson sampling with the Jeffreys prior for gamma arms samples from gamma laws**: for the
 exponential family of `gammaMeasure κ r`, the gamma laws of shape `κ`, and its Jeffreys prior, the
@@ -100,6 +103,27 @@ theorem expFamilyTSStackLaw_gammaMeasure_jeffreysPrior (hκ : 0 < κ) (hr : 0 < 
     exact ae_cond_mem measurableSet_Iio
   filter_upwards [hη] with η hη
   simp [deriv_cgf_gammaMeasure hκ hr hη]
+
+/-- **Upper tail of the mean sampled for a gamma arm**: in Thompson sampling with the Jeffreys prior
+for the gamma laws of shape `κ`, the perturbation of an arm pulled `s ≠ 0` times with sum of rewards
+`S > 0` exceeds the level `c > 0` with the probability that the gamma law of shape `κ s` and rate
+`κ / c` gives `(-∞, S]`. -/
+theorem expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi (hκ : 0 < κ) (hr : 0 < r) (hs : s ≠ 0)
+    (hS : 0 < S) (hc : 0 < c) :
+    expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s S
+        (Set.Ioi (c : EReal)) =
+      gammaMeasure (κ * s) (κ / c) (Set.Iic S) := by
+  have hk : 0 < κ * s := mul_pos hκ (Nat.cast_pos.2 (Nat.pos_of_ne_zero hs))
+  have := isProbabilityMeasure_gammaMeasure hk hS
+  rw [expFamilyTSStackLaw_gammaMeasure_jeffreysPrior hκ hr hs hS,
+    Measure.map_apply (by fun_prop) measurableSet_Ioi,
+    ← gammaMeasure_Iic_comm hk hS (div_pos hκ hc)]
+  -- the sampled mean `κ / l` exceeds `c` when the sampled rate `l` is below `κ / c`
+  refine measure_congr ?_
+  filter_upwards [TauCeti.Probability.ae_pos_gammaMeasure (κ * s) S,
+    Measure.ae_ne (gammaMeasure (κ * s) S) (κ / c)] with l hl hlc
+  rw [Set.mem_preimage, Set.mem_Ioi, EReal.coe_lt_coe_iff, Set.mem_Iic, lt_div_comm₀ hc hl]
+  exact ⟨le_of_lt, fun h ↦ h.lt_of_ne hlc⟩
 
 /-- **An arm pulled once with a small reward is rarely preferred.** Consider a gamma arm of shape
 `κ` pulled `s ≠ 0` times with sum of rewards `S > 0`, and another one pulled once with reward

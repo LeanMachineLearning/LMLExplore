@@ -14,18 +14,22 @@ import LMLExplore.Probability.Moments.MGF.Dominated
 import TauCeti.Probability.Distributions.Gamma.Cdf
 
 /-!
-# Gamma laws: density of shape two, fractional moments and lower tails
+# Gamma laws: density of shape two, fractional moments and tails
 
 Facts about Mathlib's gamma laws `gammaMeasure a r` of shape `a` and rate `r`: the density of
 `gammaMeasure 2 r` at `x ≥ 0` is `r ^ 2 * x * exp (- r x)`; the moment of order `q ≥ 0` is at most
-`((a + q) / r) ^ q`; the mass of `(0, x]` is at least of order `x ^ a` for small `x`; and the sums
-of `n` independent variables with a common gamma law are unlikely to be much smaller than `n`.
+`((a + q) / r) ^ q`; the rate and the level play symmetric roles in the lower tail; the mass of
+`(0, x]` is at least of order `x ^ a` for small `x`; the sums of `n` independent variables with a
+common gamma law are unlikely to be much smaller than `n`; and Chernoff's bound holds for the upper
+tail.
 
 ## Main statements
 
 * `ProbabilityTheory.gammaPDF_two`: the density of `Gamma(2, r)` on `[0, ∞)`.
 * `ProbabilityTheory.integral_rpow_gammaMeasure_le`: `E[X ^ q] ≤ ((a + q) / r) ^ q` for
   `X ∼ Gamma(a, r)` and `q ≥ 0`.
+* `ProbabilityTheory.gammaMeasure_Iic_comm`: `P(X ≤ y) = P(Y ≤ x)` for `X ∼ Gamma(a, x)` and
+  `Y ∼ Gamma(a, y)`.
 * `ProbabilityTheory.rpow_mul_exp_neg_div_Gamma_le_measureReal_Ioc_gammaMeasure`:
   `P(0 < X ≤ x) ≥ (r x) ^ a * exp (- r x) / Γ(a + 1)` for `X ∼ Gamma(a, r)` and `x ≥ 0`.
 * `ProbabilityTheory.measureReal_sum_gammaMeasure_le_mul_card_le`: the Chernoff bound
@@ -33,6 +37,8 @@ of `n` independent variables with a common gamma law are unlikely to be much sma
 * `ProbabilityTheory.measureReal_exists_sum_gammaMeasure_lt_mul_le`: all the partial sums
   `∑_{i < s} X i` are at least `β s` with probability at least `1 - 2 e (r β) ^ a`, for `β > 0` with
   `e (r β) ^ a ≤ 1 / 2`.
+* `ProbabilityTheory.measureReal_Ici_gammaMeasure_le`: Chernoff's bound
+  `P(X ≥ x) ≤ exp (-(r x - a - a log (r x / a)))` for `X ∼ Gamma(a, r)` and `x ≥ a / r`.
 -/
 
 public section
@@ -59,6 +65,17 @@ theorem integral_rpow_gammaMeasure_le (ha : 0 < a) (hr : 0 < r) {q : ℝ} (hq : 
         gcongr
         exact Gamma_add_le_add_rpow_mul_Gamma ha hq
     _ = (a + q) ^ q / r ^ q * Gamma a := by ring
+
+/-- **The rate and the level play symmetric roles in the lower tail of a gamma law**: for
+`x, y > 0`, the gamma law of shape `a` and rate `x` gives `(-∞, y]` the mass that the gamma law of
+shape `a` and rate `y` gives `(-∞, x]`. -/
+theorem gammaMeasure_Iic_comm {x y : ℝ} (ha : 0 < a) (hx : 0 < x) (hy : 0 < y) :
+    gammaMeasure a x (Iic y) = gammaMeasure a y (Iic x) := by
+  have := isProbabilityMeasure_gammaMeasure ha hx
+  have := isProbabilityMeasure_gammaMeasure ha hy
+  rw [← ofReal_measureReal, ← ofReal_measureReal,
+    TauCeti.Probability.measureReal_Iic_gammaMeasure ha hx,
+    TauCeti.Probability.measureReal_Iic_gammaMeasure ha hy, mul_comm]
 
 /-- The gamma law of shape `a > 0` and rate `r > 0` gives `(0, x]` mass at least
 `(r x) ^ a * exp (- r x) / Γ(a + 1)`, for `x ≥ 0`. -/
@@ -124,5 +141,24 @@ theorem measureReal_exists_sum_gammaMeasure_lt_mul_le {Ω : Type*} {mΩ : Measur
         ENNReal.toReal_le_of_le_ofReal (mul_nonneg hq.le (inv_nonneg.2 (by linarith)))
           ((measure_mono hsub).trans hle)
     _ ≤ 2 * q := by nlinarith
+
+/-- **Chernoff's bound for the upper tail of a gamma law**: for `x ≥ a / r`, the gamma law of shape
+`a` and rate `r` gives `[x, ∞)` a mass at most `exp (-(r x - a - a log (r x / a)))`. -/
+theorem measureReal_Ici_gammaMeasure_le {x : ℝ} (ha : 0 < a) (hr : 0 < r)
+    (hx : a / r ≤ x) :
+    (gammaMeasure a r).real (Ici x) ≤ exp (-(r * x - a - a * log (r * x / a))) := by
+  have := isProbabilityMeasure_gammaMeasure ha hr
+  have hx0 : 0 < x := (div_pos ha hr).trans_le hx
+  have hu : 0 ≤ r - a / x := by
+    rw [sub_nonneg, div_le_iff₀ hx0, mul_comm]
+    exact (div_le_iff₀ hr).1 hx
+  have hur : r - a / x < r := sub_lt_self r (div_pos ha hx0)
+  refine (measure_ge_le_exp_cgf (X := id) x hu
+    (TauCeti.Probability.integrable_exp_mul_id_gammaMeasure ha hr hur)).trans_eq ?_
+  have h1 : 1 - (r - a / x) / r = (r * x / a)⁻¹ := by field_simp; ring
+  rw [TauCeti.Probability.cgf_id_gammaMeasure ha hr hur, h1, log_inv]
+  congr 1
+  field_simp
+  ring
 
 end ProbabilityTheory

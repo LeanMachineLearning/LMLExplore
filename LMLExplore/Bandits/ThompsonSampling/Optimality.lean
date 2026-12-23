@@ -42,9 +42,13 @@ observation `S` of the optimal arm, the posterior of the rate is the gamma law o
 `S`, `G_{j 1}` is of order `S ^ κ` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of
 [LS, Theorem 36.2] gives nothing. The conclusion is in fact false for gamma arms of every shape:
 `not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure`
-(`Bandits/ThompsonSampling/Gamma.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
+(`Bandits/ThompsonSampling/Gamma/Basic.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
 Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through the explicit
 Gaussian posteriors.
+
+For gamma arms of known shapes, the regret is nevertheless at most a multiple of `1 + log n`: see
+`Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1`
+at the horizon `n`.
 
 ## Main statements
 
@@ -336,13 +340,15 @@ theorem exists_lintegral_pullCount_le_log_div_add
     hνj hTj hμ' hcj hcμ' hπ fun a b hab hΘ ↦ Measure.jeffreysPrior_Icc_ne_zero hTj hab hΘ
   refine ⟨1 + max C₂ 0 + max C₁ 0, fun n ↦ (hC₁ n).trans ?_⟩
   have hL : 0 ≤ log n / β := div_nonneg (log_natCast_nonneg n) hβ.le
-  calc 1 + ∑ s ∈ Finset.range n, ∫⁻ x, (expFamilyTSStackLaw (ρ j) ((ρ j).jeffreysPrior id) s
-          (∑ k ∈ Finset.range s, x k j) (Ioi (c : EReal)))⁻¹ - 1 ∂(streamMeasure ν) +
+  calc 1 + ∑ s ∈ Finset.range n, ∫⁻ x, min ((expFamilyTSStackLaw (ρ j) ((ρ j).jeffreysPrior id) s
+          (∑ k ∈ Finset.range s, x k j) (Ioi (c : EReal)))⁻¹ - 1) n ∂(streamMeasure ν) +
         ENNReal.ofReal (log n / β + C₁)
       ≤ ENNReal.ofReal 1 + ENNReal.ofReal (max C₂ 0) + ENNReal.ofReal (log n / β + max C₁ 0) := by
         rw [ENNReal.ofReal_one]
         gcongr
-        · exact (hC₂ n).trans (ENNReal.ofReal_le_ofReal (le_max_left _ _))
+        · refine le_trans ?_ ((hC₂ n).trans (ENNReal.ofReal_le_ofReal (le_max_left _ _)))
+          gcongr
+          exact min_le_left _ _
         · exact le_max_left _ _
     _ = ENNReal.ofReal (log n / β + (1 + max C₂ 0 + max C₁ 0)) := by
         rw [← ENNReal.ofReal_add zero_le_one (le_max_right _ _),

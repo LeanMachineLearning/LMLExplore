@@ -75,7 +75,8 @@ p-variable is stochastically larger than the uniform law on `[0, 1]`.
 * `ProbabilityTheory.IsPVar.lintegral_min_one_div_le`: for `a ≤ 1`, the expectation of
   `min 1 (a / p)` is at most `a * (1 - log a)`, its value for a uniform p-variable
   (`ProbabilityTheory.setLIntegral_Icc_min_one_div`), which is the calibration behind the
-  FDR-linking theorem of [Su18].
+  FDR-linking theorem of [Su18], and `ProbabilityTheory.IsPVar.lintegral_min_inv_le`: for `a ≥ 1`,
+  the expectation of `min p⁻¹ a` is at most `1 + log a`.
 
 ## References
 
@@ -554,5 +555,27 @@ theorem IsPVar.lintegral_min_one_div_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : 
   conv_lhs => rw [← ENNReal.ofReal_toReal ha']
   exact setLIntegral_Icc_min_one_div ENNReal.toReal_nonneg
     (ENNReal.toReal_le_of_le_ofReal zero_le_one (ha.trans_eq ENNReal.ofReal_one.symm))
+
+/-- Under a measure of total mass at most `1`, for a real `a ≥ 1`, the expectation of the inverse of
+a p-variable truncated at `a` is at most `1 + log a`. The inverse of a p-variable need not be
+integrable. -/
+theorem IsPVar.lintegral_min_inv_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ ≤ 1) {a : ℝ}
+    (ha : 1 ≤ a) :
+    ∫⁻ ω, min (p ω)⁻¹ (ENNReal.ofReal a) ∂P ≤ ENNReal.ofReal (1 + Real.log a) := by
+  have ha0 : 0 < a := one_pos.trans_le ha
+  have ha' : ENNReal.ofReal a ≠ 0 := (ENNReal.ofReal_pos.2 ha0).ne'
+  have h := hp.lintegral_min_one_div_le hP hP1 (ENNReal.inv_le_one.2 (ENNReal.one_le_ofReal.2 ha))
+  -- multiply the bound at the level `a⁻¹` by `a`
+  calc ∫⁻ ω, min (p ω)⁻¹ (ENNReal.ofReal a) ∂P
+      = ENNReal.ofReal a * ∫⁻ ω, min 1 ((ENNReal.ofReal a)⁻¹ / p ω) ∂P := by
+        rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+        refine lintegral_congr fun ω ↦ ?_
+        rw [mul_min, mul_one, div_eq_mul_inv, ← mul_assoc,
+          ENNReal.mul_inv_cancel ha' ENNReal.ofReal_ne_top, one_mul, min_comm]
+    _ ≤ ENNReal.ofReal a * ENNReal.ofReal (a⁻¹ * (1 + Real.log a)) := by
+        gcongr
+        simpa [ENNReal.toReal_ofReal ha0.le] using h
+    _ = ENNReal.ofReal (1 + Real.log a) := by
+        rw [← ENNReal.ofReal_mul ha0.le, mul_inv_cancel_left₀ ha0.ne']
 
 end ProbabilityTheory

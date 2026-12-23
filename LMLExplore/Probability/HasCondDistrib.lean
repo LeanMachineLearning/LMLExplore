@@ -39,6 +39,8 @@ given the past of a sequence of observations.
   `∫⁻ ω in X ⁻¹' s, g (Y ω) ∂P = ∫⁻ ω in X ⁻¹' s, ∫⁻ y, g y ∂(κ (X ω)) ∂P`.
 * `ProbabilityTheory.HasCondDistrib.lintegral_comp_prodMk_eq_lintegral_lintegral`:
   `∫⁻ ω, g (X ω, Y ω) ∂P = ∫⁻ ω, ∫⁻ y, g (X ω, y) ∂(κ (X ω)) ∂P`.
+* `ProbabilityTheory.HasCondDistrib.lintegral_mul_apply_eq_setLIntegral_preimage`:
+  `∫⁻ ω, f (X ω) * κ (X ω) t ∂P = ∫⁻ ω in Y ⁻¹' t, f (X ω) ∂P`.
 * `ProbabilityTheory.hasCondDistrib_iff_forall_lintegral_eq`: conversely, this identity for every
   measurable `g ≥ 0` characterizes the conditional distribution.
 * `ProbabilityTheory.HasCondDistrib.integral_comp_prodMk_eq_integral_integral`: the Bochner form
@@ -153,6 +155,17 @@ lemma HasCondDistrib.lintegral_comp_prodMk_eq_lintegral_lintegral (h : HasCondDi
     _ = ∫⁻ x, ∫⁻ y, g (x, y) ∂(κ x) ∂(P.map X) := Measure.lintegral_compProd hg
     _ = ∫⁻ ω, ∫⁻ y, g (X ω, y) ∂(κ (X ω)) ∂P :=
         lintegral_map' hg.lintegral_kernel_prod_right'.aemeasurable h.aemeasurable_fst
+
+/-- If `κ` is the conditional distribution of `Y` given `X`, then for a measurable function
+`f ≥ 0` and a measurable set `t`, `∫ f(X) κ(X)(t) dP = ∫_{Y ∈ t} f(X) dP`. -/
+lemma HasCondDistrib.lintegral_mul_apply_eq_setLIntegral_preimage (h : HasCondDistrib Y X κ P)
+    {f : 𝓧 → ℝ≥0∞} (hf : Measurable f) {t : Set 𝓨} (ht : MeasurableSet t) :
+    ∫⁻ ω, f (X ω) * κ (X ω) t ∂P = ∫⁻ ω in Y ⁻¹' t, f (X ω) ∂P := by
+  have hg := (hf.comp measurable_fst).indicator (measurable_snd (α := 𝓧) ht)
+  have h_eq := h.lintegral_comp_prodMk_eq_lintegral_lintegral hg
+  rw [← lintegral_indicator₀ (h.aemeasurable_snd.nullMeasurableSet_preimage ht)]
+  refine (h_eq.trans (lintegral_congr fun ω ↦ ?_)).symm
+  exact lintegral_indicator_const ht (f (X ω))
 
 /-- A kernel `κ` is the conditional distribution of `Y` given `X` if and only if, for every
 measurable function `g ≥ 0` of both, `∫ g(X, Y) dP = ∫ (∫ g(X, y) dκ(X)(y)) dP`. -/
