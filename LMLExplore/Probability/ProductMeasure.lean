@@ -46,6 +46,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   independent observations have the product law of their laws;
   `MeasureTheory.lintegral_comp_initSeg_infinitePi` is the form for the integrals of functions of
   the first `n` terms of an i.i.d. sequence.
+* `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
+  `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
+  independent observations.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
   first `n` terms of an i.i.d. sequence are in `C n` exactly when the sequence is in `A`, then the
   probability of `C n` under the product law tends to that of `A`; the special cases
@@ -66,6 +69,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   first `n` terms and the next `m` terms are independent.
 * `MeasureTheory.measurePreserving_shift`, `MeasureTheory.measurePreserving_shift_iterate`: the
   shift and its iterates preserve the i.i.d. law.
+* `MeasureTheory.shift_iterate_appendSeq`: shifting `appendSeq x y` by the length of the tuple `x`
+  gives `y`.
 * `MeasureTheory.shift_iterate_eqOn`: two sequences that agree on the first `t` terms have shifts
   by `s` that agree on the first `t - s` terms.
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
@@ -108,6 +113,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 `Filtration.piLE`. For `Filtration.piLT` it covers time `0`, at which no term has been seen and the
 derivative is the empty product `1`, and the laws of the terms may differ.
 
+`MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
+`Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
@@ -131,6 +140,19 @@ lemma measurePreserving_initSeg (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilit
   refine ⟨measurable_initSeg n, ?_⟩
   rw [initSeg_def, ← Measure.infinitePi_eq_pi]
   exact Measure.map_infinitePi_infinitePi_of_inj Fin.val_injective
+
+/-- **An event of time `n` of `Filtration.piLT` is an event of the first `n` terms.** For such an
+event `A` there is a measurable event `B` of `n` terms whose probability under the product law of
+the first `n` terms is that of `A`, for every sequence of independent terms. -/
+lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 𝓧)}
+    (hA : MeasurableSet[Filtration.piLT n] A) :
+    ∃ B : Set (Fin n → 𝓧), MeasurableSet B ∧
+      ∀ (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)],
+        Measure.pi (fun i : Fin n ↦ μ i) B = Measure.infinitePi μ A := by
+  rw [Filtration.piLT_eq_comap_initSeg] at hA
+  obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
+  exact ⟨B, hB, fun μ _ ↦
+    ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
 
 /-- The integral of a function of the first `n` terms of an i.i.d. sequence is its integral under
 the product law: the form of `measurePreserving_initSeg` for equal laws and an integrand written
@@ -177,6 +199,12 @@ lemma tendsto_measure_pi_zero_of_ae_eventually_notMem (P : Measure 𝓧) [IsProb
 open ProbabilityTheory
 open TauCeti.Probability (shift shift_iterate_apply shift_iterate_eq_reindex
   measurable_shift_iterate)
+
+/-- The sequence `appendSeq x y`, shifted by the length `k` of the tuple `x`, is `y`. -/
+@[simp]
+lemma shift_iterate_appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
+    (shift 𝓧)^[k] (appendSeq x y) = y :=
+  funext fun i ↦ by rw [shift_iterate_apply, Nat.add_comm, appendSeq_add]
 
 /-- If two sequences agree on the first `t` terms, their shifts by `s` agree on the first `t - s`
 terms. -/

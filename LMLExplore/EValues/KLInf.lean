@@ -316,10 +316,7 @@ theorem absolutelyContinuousSet_of_maxEPower_ne_top (hS : ∀ P ∈ S, P univ �
   by_contra hQs
   -- an e-variable equal to `∞` on `s` and to `1` elsewhere has an infinite expected logarithm
   classical
-  have hX : IsEVar (s.piecewise (fun _ ↦ ∞) 1) S :=
-    (isEVar_one hS).congr (measurable_const.piecewise hs measurable_const) fun P hP ↦ by
-      filter_upwards [measure_eq_zero_iff_ae_notMem.mp (hSs P hP)] with x hx
-      simp [hx]
+  have hX : IsEVar (s.piecewise (fun _ ↦ ∞) 1) S := (isEVar_one hS).piecewise_top hs hSs
   refine h (top_le_iff.mp (le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower Q)))
   rw [eintegral_eq_lintegral_of_nonneg fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],
     lintegral_congr (g := s.indicator fun _ ↦ ∞) fun x ↦ by by_cases hx : x ∈ s <;> simp [hx],

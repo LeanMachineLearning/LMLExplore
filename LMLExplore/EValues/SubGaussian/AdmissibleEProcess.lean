@@ -903,14 +903,10 @@ private lemma exists_touching_infinitePi_ne_zero {n : ℕ} {A : Set (ℕ → ℝ
     (h : Measure.infinitePi (fun _ : ℕ ↦ μ) A ≠ 0) :
     ∃ ν : Measure ℝ, IsProbabilityMeasure ν ∧ NullSingletonClass ν ∧ HasSubgaussianMGF id 1 ν ∧
       ∫⁻ x, expFactor x ∂ν = 1 ∧ Measure.infinitePi (fun _ : ℕ ↦ ν) A ≠ 0 := by
-  rw [Filtration.piLT_eq_comap_initSeg, MeasurableSpace.measurableSet_comap] at hA
-  obtain ⟨B, hB, rfl⟩ := hA
-  have h_eq (ρ : Measure ℝ) [IsProbabilityMeasure ρ] :
-      Measure.infinitePi (fun _ : ℕ ↦ ρ) (initSeg n ⁻¹' B) = Measure.pi (fun _ : Fin n ↦ ρ) B :=
-    (measurePreserving_initSeg (fun _ ↦ ρ) n).measure_preimage hB.nullMeasurableSet
-  rw [h_eq] at h
+  obtain ⟨B, -, hBA⟩ := exists_measurableSet_pi_eq_infinitePi_of_piLT hA
+  rw [← hBA fun _ ↦ μ] at h
   obtain ⟨ν, hν, hνa, hνs, hν1, hνB⟩ := exists_touching_pi_ne_zero h
-  exact ⟨ν, hν, hνa, hνs, hν1, by rwa [h_eq]⟩
+  exact ⟨ν, hν, hνa, hνs, hν1, by rwa [← hBA fun _ ↦ ν]⟩
 
 /-- **Admissibility of the sub-Gaussian exponential e-process for nonatomic laws.** For the i.i.d.
 laws on `ℕ → ℝ` whose marginal is `1`-sub-Gaussian and has no atom, with the filtration
