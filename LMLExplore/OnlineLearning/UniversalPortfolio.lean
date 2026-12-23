@@ -9,6 +9,7 @@ public import LMLExplore.OnlineLearning.AggregatingAlgorithm
 public import LMLExplore.Probability.Distributions.Dirichlet
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Data.Nat.Choose.Bounds
+import LMLExplore.InformationTheory.KrichevskyTrofimov
 import LMLExplore.InformationTheory.MethodOfTypes
 import LMLExplore.MeasureTheory.Function.LocallyIntegrable
 import LMLExplore.MeasureTheory.SpecificCodomains.Pi
@@ -383,25 +384,13 @@ private lemma prod_le_mul_integral_prod_dirichletMeasurePi_half (hu : u ∈ simp
       ∫ y, ∏ i, y (j i) ∂dirichletMeasurePi fun _ : α ↦ (1 / 2 : ℝ) := by
   classical
   have := nonempty_of_mem_simplex hu
-  have hN : ∑ a, (typeCount j a : ℝ) = n := by rw [← Nat.cast_sum, sum_typeCount]
   -- the method of types
   refine (prod_apply_le_prod_typeCount_div_pow (mem_simplex_iff.1 hu).1
     (mem_simplex_iff.1 hu).2.le j).trans ?_
-  -- the mean of the wealths on the Kelly market `j` is a moment of the Dirichlet law
+  -- the mean of the wealths on the Kelly market `j` is a Krichevsky–Trofimov mixture
   simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
-  rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_half_pos) (typeCount j), hN]
-  simp only [sum_const, card_univ, nsmul_eq_mul, mul_one_div, Gamma_one_half_eq]
-  -- the vertex lemma
-  have hv := prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div univ (typeCount j)
-  rw [sum_typeCount] at hv
-  refine hv.trans (le_of_eq ?_)
-  have h₁ := (Gamma_pos_of_pos (by positivity : (0 : ℝ) < Fintype.card α / 2)).ne'
-  have h₂ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + Fintype.card α / 2)).ne'
-  have h₃ := (Gamma_pos_of_pos (by positivity : 0 < (n : ℝ) + 1 / 2)).ne'
-  -- the moment has the Gamma arguments `1 / 2 + typeCount j a` and `k / 2 + n`
-  rw [add_comm (Fintype.card α / 2 : ℝ) (n : ℝ)]
-  simp_rw [add_comm (1 / 2 : ℝ) ((typeCount j _ : ℕ) : ℝ)]
-  field_simp
+  simpa only [sum_typeCount, krichevskyTrofimovMixture_def] using
+    prod_div_pow_le_mul_krichevskyTrofimovMixture (typeCount j)
 
 /-- **The universal portfolio with the Dirichlet prior of parameters `1 / 2`** [Ora, Theorem 10.1].
 Let the market vectors `w t` be nonnegative, and let each portfolio `x t` be the mean of the

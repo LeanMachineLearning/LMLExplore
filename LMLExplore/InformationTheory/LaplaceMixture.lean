@@ -104,11 +104,9 @@ lemma sum_laplacePredictor (t : ℕ) (ω : Ω) : ∑ a, laplacePredictor ξ t ω
 lemma measurable_laplacePredictor [MeasurableSpace α] [MeasurableSingletonClass α]
     {ℱ : Filtration ℕ mΩ} (hξ : ∀ t, Measurable[ℱ (t + 1)] (ξ t)) (t : ℕ) (a : α) :
     Measurable[ℱ t] (fun ω ↦ laplacePredictor ξ t ω a) := by
-  simp_rw [laplacePredictor_def, pullCount_eq_sum, Nat.cast_sum, Nat.cast_ite, Nat.cast_one,
-    Nat.cast_zero]
-  refine ((Finset.measurable_sum _ fun s hs ↦ Measurable.ite ?_ measurable_const
-    measurable_const).add_const 1).div_const _
-  exact (hξ s).mono (ℱ.mono (mem_range.1 hs)) le_rfl (measurableSet_singleton a)
+  simp_rw [laplacePredictor_def]
+  exact ((measurable_from_top.comp (measurable_pullCount_of_forall_lt (m := ℱ t)
+    (fun s hs ↦ (hξ s).mono (ℱ.mono hs) le_rfl) a)).add_const 1).div_const _
 
 /-- **The likelihood of the rule of succession**: `∏_{t < n} q_t(ξ t) = ∏ₐ N_n(a)! / m^{(n)}`,
 where `m^{(n)} = m (m + 1) ⋯ (m + n - 1)` is the ascending factorial. -/
