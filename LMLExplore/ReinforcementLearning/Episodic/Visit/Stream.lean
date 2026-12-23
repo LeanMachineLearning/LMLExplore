@@ -75,8 +75,10 @@ In the namespace `Learning.MDP.Episodic.EpisodicMDP`:
   that turns a deviation bound for the empirical law of `N` independent samples into a bound for the
   empirical transition kernel of a step, at all episodes.
 * `measureReal_exists_lt_sqrt_lt_abs_integral_sub_stepEmpTrans_statesEnv_le`,
-  `measureReal_exists_lt_sqrt_le_tvDist_stepEmpTrans_statesEnv_le`: the resulting confidence events
-  for the next-state means of a bounded function, and for the transitions in total variation.
+  `measureReal_exists_lt_sqrt_le_tvDist_stepEmpTrans_statesEnv_le`,
+  `measureReal_exists_lt_sqrt_add_le_abs_sub_stepEmpTrans_singleton_statesEnv_le`: the
+  resulting confidence events for the next-state means of a bounded function, for the transitions in
+  total variation, and for the probabilities of all the next states.
 
 ## Implementation notes
 
@@ -366,6 +368,29 @@ theorem measureReal_exists_lt_sqrt_le_tvDist_stepEmpTrans_statesEnv_le
   have : NeZero N := ⟨hN⟩
   simpa only [generativeKernel_apply, Nat.card_eq_fintype_card] using
     measureReal_sqrt_le_tvDist_empiricalKernel_le (M.generativeKernel H) (h, p) N hδ
+
+/-- **Confidence event for the probabilities of the next states of a step.** In a run of any
+algorithm in `M.statesEnv H μ`, let `q s'` be the probability of `s'` under `M.trans h p`. For every
+`x`, the probability that before some episode `k < n`, the pair `p` has been visited `N ≠ 0` times
+by the step `h` and some next state `s'` has a probability under the empirical transition kernel of
+the step `h` at `p` that deviates from `q s'` by at least `√(2 (q s') x / N) + x / (3 N)` is at most
+`n * (2 * Nat.card 𝓢 * exp (-x))`. -/
+theorem measureReal_exists_lt_sqrt_add_le_abs_sub_stepEmpTrans_singleton_statesEnv_le
+    (hr : IsAlgEnvSeq O X Y alg (M.statesEnv H μ) P) (h : Fin H) (p : 𝓢 × 𝓐) (n : ℕ) (x : ℝ) :
+    P.real {ω | ∃ k < n, pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) p k ω ≠ 0 ∧
+      ∃ s', √(2 * (M.trans h p).real {s'} * x /
+          pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) p k ω) +
+          x / (3 * pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) p k ω) ≤
+        |(M.trans h p).real {s'} - (stepEmpTrans X Y h k ω p).real {s'}|} ≤
+      n * (2 * Nat.card 𝓢 * Real.exp (-x)) := by
+  have := Fintype.ofFinite 𝓢
+  refine measureReal_exists_lt_stepEmpTrans_statesEnv_le_mul hr h p n
+    (q := fun N ν ↦ ∃ s', √(2 * (M.trans h p).real {s'} * x / N) + x / (3 * N) ≤
+      |(M.trans h p).real {s'} - ν.real {s'}|) (by positivity) fun N _ hN ↦ ?_
+  have : NeZero N := ⟨hN⟩
+  simpa only [generativeKernel_apply, Nat.card_eq_fintype_card] using
+    measureReal_exists_sqrt_add_le_abs_measureReal_singleton_sub_empiricalKernel_le
+      (M.generativeKernel H) (h, p) N x
 
 /-- **Transfer of the pooled empirical transitions.** If `M.trans h = T` for all steps `h < H`, then
 in a run of any algorithm in `M.statesEnv H μ`, the probability that `q` holds before some episode
