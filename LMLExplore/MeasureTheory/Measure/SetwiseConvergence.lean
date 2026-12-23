@@ -38,6 +38,8 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
+* `MeasureTheory.setLIntegral_le_setLIntegral_of_tendsto_measure`: setwise convergence preserves
+  the comparison of the set integrals of two nonnegative measurable functions.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure_of_tendsto`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure_of_tendsto`: the dominated convergence
   theorem along a setwise convergent family of measures.
@@ -189,6 +191,47 @@ theorem tendsto_lintegral_of_tendsto_measure [IsFiniteMeasure μ]
       (measurable_const.sub hf) hle) ?_
   rw [← lintegral_const, ← lintegral_add_left hf]
   exact lintegral_mono fun x ↦ le_add_tsub
+
+/-- **Setwise convergence preserves comparisons of set integrals.** Let measures `μs i` converge
+setwise to a finite measure `μ`. If, for every `c : ℕ`, the integral of `f` over the part of `s`
+where `g ≤ c` is eventually at most that of `g` for `μs i`, then the integral of `f` over `s` is at
+most that of `g` for `μ`. Neither function need be bounded or integrable. -/
+theorem setLIntegral_le_setLIntegral_of_tendsto_measure [l.NeBot] [IsFiniteMeasure μ]
+    (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) {f g : α → ℝ≥0∞}
+    (hf : Measurable f) (hg : Measurable g) {s : Set α} (hs : MeasurableSet s)
+    (h : ∀ c : ℕ, ∀ᶠ i in l,
+      ∫⁻ x in s ∩ {x | g x ≤ c}, f x ∂μs i ≤ ∫⁻ x in s ∩ {x | g x ≤ c}, g x ∂μs i) :
+    ∫⁻ x in s, f x ∂μ ≤ ∫⁻ x in s, g x ∂μ := by
+  by_cases h_top : ∫⁻ x in s, g x ∂μ = ∞
+  · exact h_top ▸ le_top
+  have hsc (c : ℕ) : MeasurableSet (s ∩ {x | g x ≤ c}) :=
+    hs.inter (measurableSet_le hg measurable_const)
+  -- `s` is, up to a null set, the increasing union of its parts where `g ≤ c`
+  have h_union : (⋃ c : ℕ, s ∩ {x | g x ≤ c}) =ᵐ[μ] s := by
+    have h_le : (⋃ c : ℕ, s ∩ {x | g x ≤ c}) ≤ᵐ[μ] s :=
+      .of_forall (iUnion_subset fun _ ↦ inter_subset_left)
+    refine h_le.antisymm ?_
+    filter_upwards [(ae_restrict_iff' hs).1 (ae_lt_top hg h_top)] with x hx hxs
+    obtain ⟨c, hc⟩ := ENNReal.exists_nat_gt (hx hxs).ne
+    exact mem_iUnion.2 ⟨c, hxs, hc.le⟩
+  have h_mono : Monotone fun c : ℕ ↦ s ∩ {x | g x ≤ c} := fun c d hcd ↦
+    inter_subset_inter_right s (ofPred_subset_ofPred.2 fun x hx ↦ hx.trans (by gcongr))
+  rw [← setLIntegral_congr h_union, setLIntegral_iUnion_of_directed _ h_mono.directed_le]
+  refine iSup_le fun c ↦ ?_
+  have h_lim : Tendsto (fun i ↦ ∫⁻ x in s ∩ {x | g x ≤ c}, g x ∂μs i) l
+      (𝓝 (∫⁻ x in s ∩ {x | g x ≤ c}, g x ∂μ)) := by
+    simp only [← lintegral_indicator (hsc c)]
+    refine tendsto_lintegral_of_tendsto_measure hμ (hg.indicator (hsc c))
+      (ENNReal.natCast_ne_top c) (.of_forall fun i ↦ ae_of_all _ fun x ↦ ?_)
+    exact indicator_apply_le' (fun hx ↦ hx.2) fun _ ↦ zero_le
+  calc ∫⁻ x in s ∩ {x | g x ≤ c}, f x ∂μ
+      ≤ liminf (fun i ↦ ∫⁻ x in s ∩ {x | g x ≤ c}, f x ∂μs i) l := by
+        simp only [← lintegral_indicator (hsc c)]
+        exact lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure
+          (hf.indicator (hsc c)) (measure_le_liminf_of_tendsto_measure hμ)
+    _ ≤ liminf (fun i ↦ ∫⁻ x in s ∩ {x | g x ≤ c}, g x ∂μs i) l := liminf_le_liminf (h c)
+    _ = ∫⁻ x in s ∩ {x | g x ≤ c}, g x ∂μ := h_lim.liminf_eq
+    _ ≤ ∫⁻ x in s, g x ∂μ := lintegral_mono_set inter_subset_left
 
 /-- **Dominated convergence along setwise convergent measures.** If measures `μs i` converge
 setwise to a finite measure `μ` along a countably generated filter, and measurable functions

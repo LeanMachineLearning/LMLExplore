@@ -11,6 +11,7 @@ import Mathlib.MeasureTheory.Measure.Sub
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.IntegralRPowRNDeriv
 
 /-!
@@ -46,6 +47,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
   `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
+  σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
 * `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
   in the measure, below a finite measure.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
@@ -86,6 +89,23 @@ open scoped ENNReal NNReal
 namespace MeasureTheory.Measure
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ ν ξ : Measure α}
+
+/-- **The two terms of a sum of measures have complementary densities.** If `μ + ν` is σ-finite,
+then for some measurable `h ≤ 1`, `μ` has density `h` and `ν` has density `1 - h` with respect to
+`μ + ν`. -/
+theorem exists_withDensity_eq_and_withDensity_one_sub_eq (μ ν : Measure α)
+    [SigmaFinite (μ + ν)] : ∃ h : α → ℝ≥0∞, Measurable h ∧ h ≤ 1 ∧
+      (μ + ν).withDensity h = μ ∧ (μ + ν).withDensity (1 - h) = ν := by
+  have hle : μ ≤ μ + ν := Measure.le_add_right le_rfl
+  have : SigmaFinite μ := sigmaFinite_of_le _ hle
+  have hh : Measurable fun x ↦ min (μ.rnDeriv (μ + ν) x) 1 := by fun_prop
+  have hh1 : (fun x ↦ min (μ.rnDeriv (μ + ν) x) 1) ≤ 1 := fun _ ↦ min_le_right _ _
+  have h1 : ((μ + ν).withDensity fun x ↦ min (μ.rnDeriv (μ + ν) x) 1) = μ := by
+    refine (withDensity_congr_ae ?_).trans (withDensity_rnDeriv_eq _ _ hle.absolutelyContinuous)
+    filter_upwards [rnDeriv_le_one_of_le hle] with x hx using min_eq_left hx
+  have h_add := withDensity_add_withDensity_one_sub (μ := μ + ν) hh (.of_forall hh1)
+  rw [h1] at h_add
+  exact ⟨_, hh, hh1, h1, (Measure.add_right_inj μ _ _).1 h_add⟩
 
 /-- If `μ ≪ ξ` and the density of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then
 `μ ≪ ν`. -/

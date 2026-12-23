@@ -36,6 +36,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
   terms of a sequence.
+* `MeasureTheory.initSeg_succ_preimage_singleton_snoc`: a cylinder of the first `n + 1` terms is
+  the intersection of a cylinder of the first `n` terms and of an event of the term `n`.
 * `MeasureTheory.exists_measurable_eq_comp_initSeg`: conversely, a measurable function of the first
   `n` terms of a sequence factors measurably through the initial segment `initSeg n`.
 * `MeasurableSpace.measurableSet_comap_top_iff`: the measurable sets of the σ-algebra
@@ -236,6 +238,15 @@ lemma measurable_initSeg (n : ℕ) : Measurable (initSeg (𝓧 := 𝓧) n) :=
 /-- The initial segment of length `n` only depends on the first `n` terms of the sequence. -/
 lemma dependsOn_initSeg (n : ℕ) : DependsOn (initSeg (𝓧 := 𝓧) n) (Set.Iio n) :=
   fun _ _ h ↦ funext fun i ↦ h i i.isLt
+
+/-- **Cylinders of `n + 1` terms.** The sequences whose first `n + 1` terms are the tuple `c`
+followed by `x` are those whose first `n` terms are `c` and whose term `n` is `x`. -/
+lemma initSeg_succ_preimage_singleton_snoc {n : ℕ} (c : Fin n → 𝓧) (x : 𝓧) :
+    initSeg (n + 1) ⁻¹' {Fin.snoc c x} = initSeg n ⁻¹' {c} ∩ (fun ω : ℕ → 𝓧 ↦ ω n) ⁻¹' {x} := by
+  ext ω
+  simp only [Set.mem_preimage, Set.mem_singleton_iff, Set.mem_inter_iff, funext_iff,
+    Fin.forall_fin_succ', initSeg_apply, Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc,
+    Fin.val_last]
 
 /-- The sequence that starts with the tuple `x : Fin k → 𝓧` and continues with the sequence `y`:
 its term `i` is `x i` for `i < k` and `y (i - k)` otherwise. -/
