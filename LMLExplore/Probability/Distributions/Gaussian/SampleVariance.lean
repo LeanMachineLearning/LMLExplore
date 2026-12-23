@@ -8,6 +8,8 @@ module
 public import LMLExplore.Probability.Distributions.Gaussian.Real
 public import LMLExplore.Probability.Distributions.StudentT.Quantile
 public import TauCeti.Probability.Distributions.StudentT.ChiSquared
+import LMLExplore.Analysis.InnerProductSpace.PiL2
+import LMLExplore.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.Probability.Distributions.Gaussian.Projection
 import TauCeti.Probability.Independence.Map
 
@@ -44,72 +46,18 @@ unknown variance.
 
 public section
 
-open MeasureTheory TauCeti.Probability Finset
-open scoped NNReal RealInnerProductSpace
+open EuclideanSpace MeasureTheory TauCeti.Probability Finset
+open scoped NNReal
 
 namespace ProbabilityTheory
 
 variable {ι Ω : Type*} [Fintype ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-
-/-! ### Projections on the constant vectors -/
-
-section Projection
-
-/-- The line of the constant vectors of `EuclideanSpace ℝ ι`. -/
-private noncomputable def constLine (ι : Type*) : Submodule ℝ (EuclideanSpace ℝ ι) :=
-  ℝ ∙ (WithLp.toLp 2 fun _ ↦ 1)
-
-/-- The orthogonal projection on the constant vectors replaces every coordinate by their mean. -/
-private lemma starProjection_constLine_apply (x : EuclideanSpace ℝ ι) (i : ι) :
-    (constLine ι).starProjection x i = (∑ j, x j) / Fintype.card ι := by
-  rw [constLine, Submodule.starProjection_singleton]
-  simp [EuclideanSpace.real_norm_sq_eq, PiLp.inner_apply]
-
-private lemma sum_starProjection_constLine (x : EuclideanSpace ℝ ι) :
-    ∑ i, (constLine ι).starProjection x i = ∑ i, x i := by
-  rcases isEmpty_or_nonempty ι with _ | _
-  · simp
-  simp [starProjection_constLine_apply, mul_div_cancel₀]
-
-private lemma norm_sq_orthogonalProjectionOnto_constLine_orthogonal (x : EuclideanSpace ℝ ι) :
-    ‖(constLine ι)ᗮ.orthogonalProjectionOnto x‖ ^ 2 =
-      ∑ i, (x i - (∑ j, x j) / Fintype.card ι) ^ 2 := by
-  rw [← Submodule.norm_coe, ← Submodule.starProjection_apply,
-    Submodule.starProjection_orthogonal_val, EuclideanSpace.real_norm_sq_eq]
-  simp [starProjection_constLine_apply]
-
-private lemma finrank_constLine_orthogonal [Nonempty ι] :
-    (Module.finrank ℝ (constLine ι)ᗮ : ℝ) = Fintype.card ι - 1 := by
-  have h := (constLine ι).finrank_add_finrank_orthogonal
-  have h1 : Module.finrank ℝ (constLine ι) = 1 := finrank_span_singleton fun h ↦ by
-    simpa using congr($h (Classical.arbitrary ι))
-  rw [h1, finrank_euclideanSpace] at h
-  rw [← h]
-  push_cast
-  ring
-
-end Projection
 
 /-! ### Independence and laws of the sample mean and of the sample variance -/
 
 namespace iIndepFun
 
 variable {X : ι → Ω → ℝ} {μ : ℝ} {v : ℝ≥0}
-
-/-- The vector of the standardized variables `(X i - μ) / √v` is a standard Gaussian vector. -/
-private lemma hasLaw_toLp_standardize (hX : iIndepFun X P)
-    (hlaw : ∀ i, HasLaw (X i) (gaussianReal μ v) P) (hv : v ≠ 0) :
-    HasLaw (fun ω ↦ WithLp.toLp 2 fun i ↦ (X i ω - μ) / √v)
-      (stdGaussian (EuclideanSpace ℝ ι)) P := by
-  have hZ (i : ι) : HasLaw (fun ω ↦ (X i ω - μ) / √v) (gaussianReal 0 1) P := by
-    have h := gaussianReal_div_const (gaussianReal_sub_const (hlaw i) μ) √v
-    rwa [sub_self, zero_div, show v / NNReal.mk (√v ^ 2) (sq_nonneg _) = 1 from ?_] at h
-    ext
-    simp [hv]
-  have h_indep : iIndepFun (fun i ω ↦ (X i ω - μ) / √v) P :=
-    hX.comp (fun _ x ↦ (x - μ) / √v) fun _ ↦ by fun_prop
-  rw [← map_pi_eq_stdGaussian]
-  exact (HasLaw.mk (by fun_prop) rfl).fun_comp (h_indep.hasLaw_pi hZ)
 
 /-- Standardizing the variables divides the sum of the squared deviations from the mean by `v`. -/
 private lemma sum_sub_sq_standardize [Nonempty ι] (x : ι → ℝ) (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
@@ -144,16 +92,18 @@ theorem indepFun_sum_sum_sub_sq_gaussianReal (hX : iIndepFun X P)
   · simpa using indepFun_const_left (0 : ℝ) _
   -- the two sums are functions of the projections of the standardized vector on the constant
   -- vectors and on their orthogonal
-  have hZ := hasLaw_toLp_standardize hX hlaw hv
+  have hZ := hX.hasLaw_toLp_standardize_stdGaussian hlaw fun _ ↦ hv
   have h_indep : IndepFun (fun x : EuclideanSpace ℝ ι ↦ √v * ∑ i, x i + Fintype.card ι * μ)
       (fun x ↦ v * ∑ i, (x i - (∑ j, x j) / Fintype.card ι) ^ 2)
       (stdGaussian (EuclideanSpace ℝ ι)) := by
-    refine (IndepFun.comp (indepFun_orthogonalProjectionOnto_orthogonal_stdGaussian (constLine ι))
-      (φ := fun x : constLine ι ↦ √v * ∑ i, (x : EuclideanSpace ℝ ι) i + Fintype.card ι * μ)
-      (ψ := fun x : (constLine ι)ᗮ ↦ (v : ℝ) * ‖x‖ ^ 2) (by fun_prop) (by fun_prop)).congr
+    refine (IndepFun.comp (indepFun_orthogonalProjectionOnto_orthogonal_stdGaussian (constLine ℝ ι))
+      (φ := fun x : constLine ℝ ι ↦ √v * ∑ i, (x : EuclideanSpace ℝ ι) i + Fintype.card ι * μ)
+      (ψ := fun x : (constLine ℝ ι)ᗮ ↦ (v : ℝ) * ‖x‖ ^ 2) (by fun_prop) (by fun_prop)).congr
         (ae_of_all _ fun x ↦ ?_) (ae_of_all _ fun x ↦ ?_)
-    · simp [sum_starProjection_constLine]
-    · simp only [Function.comp_apply, norm_sq_orthogonalProjectionOnto_constLine_orthogonal]
+    · simp only [Function.comp_apply, ← Submodule.starProjection_apply,
+        sum_starProjection_constLine]
+    · simp only [Function.comp_apply, norm_sq_orthogonalProjectionOnto_constLine_orthogonal,
+        Real.norm_eq_abs, sq_abs]
   rw [← hZ.map_eq, indepFun_map_iff_comp hZ.aemeasurable (by fun_prop) (by fun_prop)] at h_indep
   refine h_indep.congr (ae_of_all _ fun ω ↦ ?_) (ae_of_all _ fun ω ↦ ?_)
   · simp only [Function.comp_apply]
@@ -169,9 +119,10 @@ theorem hasLaw_sum_sub_sq_div_gaussianReal [Nonempty ι]
     (hX : iIndepFun X P) (hlaw : ∀ i, HasLaw (X i) (gaussianReal μ v) P) (hv : v ≠ 0) :
     HasLaw (fun ω ↦ (∑ i, (X i ω - (∑ j, X j ω) / Fintype.card ι) ^ 2) / v)
       (chiSquaredMeasure (Fintype.card ι - 1)) P := by
-  have h := (hasLaw_toLp_standardize hX hlaw hv).norm_sq_orthogonalProjectionOnto_stdGaussian
-    (constLine ι)ᗮ
-  simp_rw [finrank_constLine_orthogonal, norm_sq_orthogonalProjectionOnto_constLine_orthogonal,
+  have hZ := hX.hasLaw_toLp_standardize_stdGaussian hlaw fun _ ↦ hv
+  have h := hZ.norm_sq_orthogonalProjectionOnto_stdGaussian (constLine ℝ ι)ᗮ
+  simp_rw [finrank_constLine_orthogonal, Nat.cast_pred Fintype.card_pos,
+    norm_sq_orthogonalProjectionOnto_constLine_orthogonal, Real.norm_eq_abs, sq_abs,
     sum_sub_sq_standardize _ _ hv] at h
   exact h
 
