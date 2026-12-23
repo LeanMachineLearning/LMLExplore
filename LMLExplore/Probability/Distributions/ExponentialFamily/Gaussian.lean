@@ -88,6 +88,8 @@ Fixed variance, statistic `id`:
   tends to `-∞` or `∞`.
 * `LMLExplore.expFamilyRate_gaussianReal`: for `v ≠ 0`, the extended divergence is
   `dbar(x, μ) = (x - μ)² / (2 v)`.
+* `LMLExplore.expFamilyPairCost_gaussianReal`: for `v ≠ 0` and nonnegative weights, the cost of
+  moving `μ₁` and `μ₂` to their weighted mean is `w₁ w₂ (μ₁ - μ₂)² / (2 v (w₁ + w₂))`.
 * `LMLExplore.expFamilyUpper_gaussianReal`, `LMLExplore.expFamilyUpper_top_gaussianReal`: for
   `v ≠ 0`, the upper confidence level is `U(x, c) = x + √(2 v c)` for finite `c`, and
   `U(x, ∞) = ∞`. `LMLExplore.expFamilyUpper_ofReal_gaussianReal` is the finite case for a real
@@ -282,6 +284,21 @@ theorem expFamilyRate_gaussianReal (m : ℝ) (hv : v ≠ 0) (x μ : ℝ) :
     (gaussianReal m v).expFamilyRate id x μ = ENNReal.ofReal ((x - μ) ^ 2 / (2 * v)) := by
   rw [Measure.expFamilyRate_eq_ofReal_expFamilyDiv (mem_expFamilyMeans_gaussianReal m hv x)
     (mem_expFamilyMeans_gaussianReal m hv μ), expFamilyDiv_gaussianReal m hv]
+
+/-- For `v ≠ 0` and nonnegative weights, the cost of moving two means `μ₁` and `μ₂` to their
+weighted mean, in the exponential family of `𝒩(m, v)`, is `w₁ w₂ (μ₁ - μ₂)² / (2 v (w₁ + w₂))`. -/
+theorem expFamilyPairCost_gaussianReal (m : ℝ) (hv : v ≠ 0) {w₁ w₂ : ℝ} (hw₁ : 0 ≤ w₁)
+    (hw₂ : 0 ≤ w₂) (μ₁ μ₂ : ℝ) :
+    (gaussianReal m v).expFamilyPairCost id μ₁ μ₂ w₁ w₂ =
+      w₁ * w₂ * (μ₁ - μ₂) ^ 2 / (2 * v * (w₁ + w₂)) := by
+  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hw | hw
+  · obtain ⟨rfl, rfl⟩ : w₁ = 0 ∧ w₂ = 0 := ⟨by linarith, by linarith⟩
+    simp [Measure.expFamilyPairCost_eq_zero]
+  · have hv' : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv
+    rw [Measure.expFamilyPairCost_def, expFamilyDiv_gaussianReal m hv,
+      expFamilyDiv_gaussianReal m hv]
+    field_simp
+    ring
 
 /-- For `v ≠ 0` and a finite budget `c`, the upper confidence level of the exponential family of
 `𝒩(m, v)` is `U(x, c) = x + √(2 v c)`, the index of asymptotically optimal UCB. -/

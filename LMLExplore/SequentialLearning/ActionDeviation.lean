@@ -40,6 +40,11 @@ stated on *good events* `G T` with `∑ T, P((G T)ᶜ) < ∞`, on which the hypo
 algorithms. If the hypothesis holds from a random round `S` with `𝔼[S] < ∞` on, it holds on the
 events `G T = {S ≤ ε T}`, whose complements have a finite total probability.
 
+**Sufficient exploration.** If, as long as some arm is under-sampled, the algorithm plays with a
+probability bounded from below an arm with few pulls, then no arm remains under-sampled: the arms
+with at most `δ T` pulls are played about `K δ T` times at most, for `K` arms. This is the
+pigeonhole argument of [JDBdHK22, Lemma 7], stated on good events for any algorithm.
+
 ## Main statements
 
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_policy_sub_le`: for `g k` with values in
@@ -54,11 +59,15 @@ events `G T = {S ≤ ε T}`, whose complements have a finite total probability.
 * `Learning.IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_pullCount_div_mem`: if, on good events, the
   over-sampled arms are played with probability at most their target, the proportions of pulls
   converge to the targets on good events.
+* `Learning.IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_le_pullCount`: if, on good events, an arm
+  with at most `δ T` pulls is played with probability at least `q` as long as some arm has less than
+  `m T` pulls, then every arm has at least `m T` pulls after `ε T` rounds on good events, for
+  `K δ < q ε`.
 
 ## References
 
 * [JDBdHK22] M. Jourdan, R. Degenne, D. Baudry, R. de Heide and E. Kaufmann, *Top two algorithms
-  revisited*, NeurIPS 2022. Lemma 12 in the numbering of arXiv:2206.05979v2.
+  revisited*, NeurIPS 2022. Lemmas 7 and 12 in the numbering of arXiv:2206.05979v2.
 -/
 
 public section
@@ -274,6 +283,89 @@ theorem IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_pullCount_div_mem [Fintype 
       gcongr
       exact card_univ (α := 𝓐) ▸ Nat.sub_le _ _)
   _ < η := by nlinarith [mul_pos hε hK]
+
+/-! ### Sufficient exploration -/
+
+/-- One arm of `IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_le_pullCount`: if the cumulative
+probabilities of playing an arm are at most its numbers of pulls `N t` plus `e`, then the
+probabilities of playing it at the rounds at which it has at most `v` pulls sum to at most
+`v + 1 + e`. -/
+private lemma sum_range_filter_le {ψ N : ℕ → ℝ} {v e : ℝ} {n : ℕ} (hψ : ∀ t, ψ t ∈ Set.Icc 0 1)
+    (hv : 0 ≤ v) (he : 0 ≤ e) (hN : ∀ t < n, ∑ k ∈ range t, ψ k ≤ N t + e) :
+    ∑ t ∈ range n with N t ≤ v, ψ t ≤ v + 1 + e := by
+  induction n with
+  | zero => simp only [range_zero, filter_empty, sum_empty]; positivity
+  | succ n ih =>
+    rcases le_or_gt (N n) v with h | h
+    · -- the arm has at most `v` pulls at round `n`: bound the cumulative probability
+      calc ∑ t ∈ range (n + 1) with N t ≤ v, ψ t
+      _ ≤ ∑ t ∈ range (n + 1), ψ t :=
+        sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun t _ _ ↦ (hψ t).1
+      _ ≤ v + 1 + e := by
+        rw [sum_range_succ]
+        linarith [hN n n.lt_succ_self, (hψ n).2]
+    · rw [range_add_one, filter_insert, ite_eq_right h.not_ge]
+      exact ih fun t ht ↦ hN t (ht.trans n.lt_succ_self)
+
+/-- **Sufficient exploration** when the algorithm plays a rarely pulled arm as long as there is an
+under-sampled one, the pigeonhole argument of [JDBdHK22, Lemma 7] for any algorithm with finitely
+many arms and any environment. Let `K` be the number of arms and `K δ < q ε`. Suppose that on events
+`G T` with `∑ T, P((G T)ᶜ) < ∞`, for all large `T`, at every round `t < T` at which some arm has
+less than `m T` pulls, some arm with at most `δ T` pulls is played with probability at least `q`.
+Then there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, every arm has at
+least `m T` pulls at every round `t ∈ [ε T, T]`. -/
+theorem IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_le_pullCount [Fintype 𝓐]
+    (h : IsAlgEnvSeq O A Y alg env P) {q δ ε : ℝ} {m : ℕ → ℝ} (hq : 0 < q) (hδ : 0 ≤ δ)
+    (hδε : Fintype.card 𝓐 * δ < q * ε) {G : ℕ → Set Ω} (hG_sum : ∑' T, P (G T)ᶜ ≠ ∞)
+    (hG : ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t < T, (∃ c, pullCount A c t ω < m T) →
+      ∃ c, pullCount A c t ω ≤ δ * T ∧
+        q ≤ (alg.policy t (history O A Y t ω, O t ω)).real {c}) :
+    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t ≤ T, ε * T ≤ t →
+      ∀ c, m T ≤ pullCount A c t ω := by
+  have : Nonempty 𝓐 := P.nonempty_of_neZero.map (A 0)
+  have hK : (0 : ℝ) < Fintype.card 𝓐 := Nat.cast_pos.2 Fintype.card_pos
+  -- the cumulative probabilities of playing the arms are within `ε' T` of the pull counts, and
+  -- `K (δ + 2 ε') = q ε`
+  set ε' := (q * ε - Fintype.card 𝓐 * δ) / (2 * Fintype.card 𝓐)
+  have hε' : 0 < ε' := div_pos (sub_pos.2 hδε) (by positivity)
+  have hKε' : Fintype.card 𝓐 * (δ + 2 * ε') = q * ε := by simp only [ε']; field_simp; ring
+  refine ⟨_, tsum_measure_compl_inter_ne_top hG_sum
+    (h.tsum_measure_compl_forall_abs_pullCount_sub_sum_policy_le_ne_top hε'), ?_⟩
+  filter_upwards [hG, (tendsto_natCast_atTop_atTop.const_mul_atTop hε').eventually_gt_atTop 1]
+    with T hGT hT ω ⟨hωG, hωD⟩ n hnT hn c
+  by_contra! hc
+  set ψ : 𝓐 → ℕ → ℝ := fun b t ↦ (alg.policy t (history O A Y t ω, O t ω)).real {b}
+  have hψ (b : 𝓐) (t : ℕ) : ψ b t ∈ Set.Icc 0 1 := ⟨measureReal_nonneg, measureReal_le_one⟩
+  have hΨ (b : 𝓐) (t : ℕ) (ht : t < n) : ∑ k ∈ range t, ψ b k ≤ pullCount A b t ω + ε' * T := by
+    rcases le_total (ε' * T) t with h_le | h_le
+    · have h_dev := (abs_le.1 (hωD t (ht.le.trans hnT) h_le b)).1
+      have : ε' * t ≤ ε' * T := by gcongr; exact ht.le.trans hnT
+      linarith
+    · have h_sum : ∑ k ∈ range t, ψ b k ≤ t := by
+        simpa using sum_le_card_nsmul (range t) (ψ b) 1 fun k _ ↦ (hψ b k).2
+      linarith [Nat.cast_nonneg (α := ℝ) (pullCount A b t ω)]
+  -- before round `n`, the arm `c` has less than `m T` pulls, and some arm with at most `δ T` pulls
+  -- is played with probability at least `q`
+  have h_round (t : ℕ) (ht : t ∈ range n) : q ≤ ∑ b with pullCount A b t ω ≤ δ * T, ψ b t := by
+    have ht' := mem_range.1 ht
+    obtain ⟨b, hb, hqb⟩ := hGT ω hωG t (ht'.trans_le hnT)
+      ⟨c, lt_of_le_of_lt (by exact_mod_cast pullCount_mono c ht'.le ω) hc⟩
+    exact hqb.trans (single_le_sum (f := (ψ · t)) (fun b _ ↦ (hψ b t).1)
+      (mem_filter.2 ⟨mem_univ b, hb⟩))
+  have h_le : q * n ≤ Fintype.card 𝓐 * (δ * T + 1 + ε' * T) := by
+    calc q * n
+    _ = ∑ _t ∈ range n, q := by rw [sum_const, card_range, nsmul_eq_mul, mul_comm]
+    _ ≤ ∑ t ∈ range n, ∑ b with pullCount A b t ω ≤ δ * T, ψ b t := sum_le_sum h_round
+    _ = ∑ b, ∑ t ∈ range n with pullCount A b t ω ≤ δ * T, ψ b t := by
+      simp only [sum_filter]
+      exact sum_comm
+    _ ≤ ∑ _b : 𝓐, (δ * T + 1 + ε' * T) := sum_le_sum fun b _ ↦
+      sum_range_filter_le (hψ b) (by positivity) (by positivity) (hΨ b)
+    _ = Fintype.card 𝓐 * (δ * T + 1 + ε' * T) := by rw [sum_const, card_univ, nsmul_eq_mul]
+  have h_lt : Fintype.card 𝓐 * (δ * T + 1 + ε' * T) < Fintype.card 𝓐 * (δ + 2 * ε') * T := by
+    nlinarith
+  rw [hKε'] at h_lt
+  nlinarith [mul_le_mul_of_nonneg_left hn hq.le]
 
 end Proportions
 

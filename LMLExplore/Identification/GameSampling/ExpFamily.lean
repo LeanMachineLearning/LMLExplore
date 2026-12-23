@@ -355,20 +355,8 @@ lemma explorationRate_mul_le (c : ℝ) {k : ℝ} (hk : 1 ≤ k) (n : ℕ) :
 open Filter Asymptotics in
 /-- The exploration rate `h⁻¹(c log n)` is `O(log n)`. -/
 theorem isBigO_explorationRate (c : ℝ) :
-    explorationRate c =O[atTop] fun n : ℕ ↦ Real.log n := by
-  refine IsBigO.of_bound (3 * (|c| + 1)) ?_
-  filter_upwards [eventually_ge_atTop 3] with n hn
-  have hlog : 1 ≤ Real.log n := by
-    rw [Real.le_log_iff_exp_le (by positivity)]
-    exact (Real.exp_one_lt_d9.le.trans (by norm_num)).trans (by exact_mod_cast hn : (3 : ℝ) ≤ n)
-  have hc : c * Real.log n ≤ |c| * Real.log n :=
-    mul_le_mul_of_nonneg_right (le_abs_self c) (zero_le_one.trans hlog)
-  have hc0 : 0 ≤ |c| * Real.log n := by positivity
-  rw [Real.norm_of_nonneg (explorationRate_pos c n).le,
-    Real.norm_of_nonneg (zero_le_one.trans hlog), explorationRate_def, mul_assoc]
-  refine (Real.subLogInv_le_three_mul_max _).trans ?_
-  gcongr
-  exact max_le (by linarith) (by nlinarith)
+    explorationRate c =O[atTop] fun n : ℕ ↦ Real.log n :=
+  (Real.isBigO_subLogInv_mul_log c).congr_left fun n ↦ (explorationRate_def c n).symm
 
 open Filter Asymptotics in
 /-- The slack `max K ⌈n ^ (1 / (1 + q))⌉ + 1 + (R n + gameSlack) / v + C (B R n + 2 optimismSlack)`

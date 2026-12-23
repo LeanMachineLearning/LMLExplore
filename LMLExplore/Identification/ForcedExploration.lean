@@ -39,6 +39,11 @@ The bound holds at all rounds `t ≥ t₀` at once, with no upper horizon, which
 
 ## Main statements
 
+* `LMLExplore.Identification.measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_le`: the
+  probability that some arm `a` has, at some round, at least `m` pulls and an empirical mean outside
+  `(l a, u a)` is at most the sum over the arms of the one-arm bounds, with no assumption of
+  exploration. `tsum_measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_ne_top` sums these
+  probabilities over `T`, for `m T` pulls with `m T / log T → ∞`.
 * `LMLExplore.Identification.measure_exists_ge_empMean_notMem_Ioo_le`: [GK16, Lemma 19] for any
   algorithm and any event `G` on which, almost surely, every arm has at least `m` pulls after `t₀`
   rounds: the probability of `G` and of the empirical mean of some arm `a` leaving `(l a, u a)` at
@@ -56,6 +61,9 @@ The bound holds at all rounds `t ≥ t₀` at once, with no upper horizon, which
   events on which the vector of empirical means is in the neighbourhood at every round `t ≥ t₀ T`.
   `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem` is the step from the boxes
   `∏ (l a, u a)` to the neighbourhoods.
+* `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem`: the same conclusion at every round
+  `t ≥ ε T`, if for every `ε > 0` every arm has at least `m T` pulls at the rounds `t ∈ [ε T, T]` on
+  good events.
 
 ## References
 
@@ -82,6 +90,33 @@ variable {α 𝓧 Ω : Type*} {mα : MeasurableSpace α} {m𝓧 : MeasurableSpac
 
 variable [Fintype α] {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {μ l u : α → ℝ}
 
+/-- **Concentration of the empirical means of the arms with many pulls.** In a run of any algorithm
+against the stochastic bandit `Environment.bandit ν`, let the rewards of each arm `a` be dominated
+on `Set.univ` by the member of mean `μ a` of the exponential family of `ρ a` and `T a`, with
+divergence `d_a`, and let `l a < μ a < u a` be means of the family. The probability that some arm
+`a` has, at some round, at least `m` pulls and an empirical mean outside `(l a, u a)` is at most
+`∑ a, (exp (-m d_a(u a, μ a)) / (1 - exp (-d_a(u a, μ a))) +
+  exp (-m d_a(l a, μ a)) / (1 - exp (-d_a(l a, μ a))))`. -/
+theorem measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_le
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
+    (hν : ∀ a, MGFDominatedOn id (ν a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
+    (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a)) (hl : ∀ a, l a ∈ (ρ a).expFamilyMeans (T a))
+    (hu : ∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) (hlμ : ∀ a, l a < μ a) (hμu : ∀ a, μ a < u a)
+    (m : ℕ) :
+    P {ω | ∃ a, ∃ t, m ≤ pullCount A a t ω ∧ empMean A R a t ω ∉ Set.Ioo (l a) (u a)} ≤
+      ENNReal.ofReal (∑ a, (exp (-(m * (ρ a).expFamilyDiv (T a) (u a) (μ a))) /
+          (1 - exp (-(ρ a).expFamilyDiv (T a) (u a) (μ a))) +
+        exp (-(m * (ρ a).expFamilyDiv (T a) (l a) (μ a))) /
+          (1 - exp (-(ρ a).expFamilyDiv (T a) (l a) (μ a))))) := by
+  rw [Set.ofPred_exists]
+  refine (measure_iUnion_fintype_le _ _).trans ?_
+  rw [ENNReal.ofReal_sum_of_nonneg fun a _ ↦ add_nonneg
+    (exp_neg_mul_div_one_sub_exp_neg_nonneg (Measure.expFamilyDiv_nonneg (hu a) (hμ a)) _)
+    (exp_neg_mul_div_one_sub_exp_neg_nonneg (Measure.expFamilyDiv_nonneg (hl a) (hμ a)) _)]
+  exact Finset.sum_le_sum fun a _ ↦ measure_exists_le_pullCount_and_empMean_notMem_Ioo_le h (hν a)
+    (hμ a) (hl a) (hu a) (hlμ a) (hμu a) m
+
 /-- **Concentration of the empirical means under sufficient exploration** [GK16, Lemma 19]. In a run
 of any algorithm against the stochastic bandit `Environment.bandit ν`, let the rewards of each arm
 `a` be dominated on `Set.univ` by the member of mean `μ a` of the exponential family of `ρ a` and
@@ -102,19 +137,10 @@ theorem measure_exists_ge_empMean_notMem_Ioo_le (h : IsAlgEnvSeq O A R alg (Envi
         exp (-(m * (ρ a).expFamilyDiv (T a) (l a) (μ a))) /
           (1 - exp (-(ρ a).expFamilyDiv (T a) (l a) (μ a))))) := by
   -- On `G`, from round `t₀` on, every arm has at least `m` pulls.
-  calc P (G ∩ {ω | ∃ t ≥ t₀, ∃ a, empMean A R a t ω ∉ Set.Ioo (l a) (u a)})
-  _ ≤ P (⋃ a, {ω | ∃ t, m ≤ pullCount A a t ω ∧ empMean A R a t ω ∉ Set.Ioo (l a) (u a)}) := by
-    refine measure_mono_ae (h_forced.mono fun ω hω ⟨hG, t, ht, a, ha⟩ ↦ ?_)
-    exact Set.mem_iUnion.2 ⟨a, t, (hω hG a).trans (pullCount_mono a ht ω), ha⟩
-  _ ≤ ∑ a, P {ω | ∃ t, m ≤ pullCount A a t ω ∧ empMean A R a t ω ∉ Set.Ioo (l a) (u a)} :=
-    measure_iUnion_fintype_le _ _
-  _ ≤ _ := by
-    rw [ENNReal.ofReal_sum_of_nonneg fun a _ ↦ add_nonneg
-      (exp_neg_mul_div_one_sub_exp_neg_nonneg (Measure.expFamilyDiv_nonneg (hu a) (hμ a)) _)
-      (exp_neg_mul_div_one_sub_exp_neg_nonneg (Measure.expFamilyDiv_nonneg (hl a) (hμ a)) _)]
-    exact Finset.sum_le_sum fun a _ ↦
-      measure_exists_le_pullCount_and_empMean_notMem_Ioo_le h (hν a)
-        (hμ a) (hl a) (hu a) (hlμ a) (hμu a) m
+  refine (measure_mono_ae ?_).trans
+    (measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_le h hν hμ hl hu hlμ hμu m)
+  exact h_forced.mono fun ω hω ⟨hG, t, ht, a, ha⟩ ↦
+    ⟨a, t, (hω hG a).trans (pullCount_mono a ht ω), ha⟩
 
 /-- **Concentration of the empirical means under exploration in a window** [GK16, Lemma 19]. Under
 the assumptions of `measure_exists_ge_empMean_notMem_Ioo_le` on the rewards, if almost surely on an
@@ -145,6 +171,35 @@ theorem measure_exists_mem_Icc_empMean_notMem_Ioo_le
     (h_forced.mono fun ω hω ⟨hG, t, ht, _⟩ ↦ hω hG t₀ ⟨le_rfl, ht.1.trans ht.2⟩)
 
 omit [Fintype α] in
+/-- **Summability of the failure probabilities of the arms with many pulls.** Under the assumptions
+of `measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_le` on the rewards, if
+`m T / log T → ∞`, then the probabilities that some arm `a` has, at some round, at least `m T` pulls
+and an empirical mean outside `(l a, u a)` have a finite sum over `T`. -/
+theorem tsum_measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_ne_top [Finite α]
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
+    (hν : ∀ a, MGFDominatedOn id (ν a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
+    (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a)) (hl : ∀ a, l a ∈ (ρ a).expFamilyMeans (T a))
+    (hu : ∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) (hlμ : ∀ a, l a < μ a) (hμu : ∀ a, μ a < u a)
+    {m : ℕ → ℕ} (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop) :
+    ∑' T, P {ω | ∃ a, ∃ t, m T ≤ pullCount A a t ω ∧
+      empMean A R a t ω ∉ Set.Ioo (l a) (u a)} ≠ ∞ := by
+  have := Fintype.ofFinite α
+  have hdu (a : α) := Measure.expFamilyDiv_pos (hu a) (hμ a) (hμu a).ne'
+  have hdl (a : α) := Measure.expFamilyDiv_pos (hl a) (hμ a) (hlμ a).ne
+  -- The bound for `m T` pulls is summable in `T`, since `m T` grows faster than `log T`.
+  have h_sum {d : ℝ} (hd : 0 < d) : Summable fun T ↦ exp (-(m T * d)) :=
+    summable_exp_neg_of_tendsto_div_log <| (hm.atTop_mul_const hd).congr fun T ↦
+      div_mul_eq_mul_div _ _ _
+  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum fun T ↦
+    measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_le h hν hμ hl hu hlμ hμu (m T))
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun T ↦ sum_nonneg fun a _ ↦ add_nonneg
+      (exp_neg_mul_div_one_sub_exp_neg_nonneg (hdu a).le _)
+      (exp_neg_mul_div_one_sub_exp_neg_nonneg (hdl a).le _))
+    (summable_sum fun a _ ↦ ((h_sum (hdu a)).div_const _).add ((h_sum (hdl a)).div_const _))]
+  exact ENNReal.ofReal_ne_top
+
+omit [Fintype α] in
 /-- **Summability of the failure probabilities under sufficient exploration**, the form of
 [GK16, Lemma 19] used in the proof of [GK16, Theorem 14]. Under the assumptions of
 `measure_exists_ge_empMean_notMem_Ioo_le` on the rewards, if almost surely on events `G T` every
@@ -161,20 +216,10 @@ theorem tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top [Finite α]
     (h_forced : ∀ T, ∀ᵐ ω ∂P, ω ∈ G T → ∀ a, m T ≤ pullCount A a (t₀ T) ω)
     (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop) :
     ∑' T, P (G T ∩ {ω | ∃ t ≥ t₀ T, ∃ a, empMean A R a t ω ∉ Set.Ioo (l a) (u a)}) ≠ ∞ := by
-  have := Fintype.ofFinite α
-  have hdu (a : α) := Measure.expFamilyDiv_pos (hu a) (hμ a) (hμu a).ne'
-  have hdl (a : α) := Measure.expFamilyDiv_pos (hl a) (hμ a) (hlμ a).ne
-  -- The bound for `m T` pulls is summable in `T`, since `m T` grows faster than `log T`.
-  have h_sum {d : ℝ} (hd : 0 < d) : Summable fun T ↦ exp (-(m T * d)) :=
-    summable_exp_neg_of_tendsto_div_log <| (hm.atTop_mul_const hd).congr fun T ↦
-      div_mul_eq_mul_div _ _ _
-  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum fun T ↦
-    measure_exists_ge_empMean_notMem_Ioo_le h hν hμ hl hu hlμ hμu (h_forced T))
-  rw [← ENNReal.ofReal_tsum_of_nonneg (fun T ↦ sum_nonneg fun a _ ↦ add_nonneg
-      (exp_neg_mul_div_one_sub_exp_neg_nonneg (hdu a).le _)
-      (exp_neg_mul_div_one_sub_exp_neg_nonneg (hdl a).le _))
-    (summable_sum fun a _ ↦ ((h_sum (hdu a)).div_const _).add ((h_sum (hdl a)).div_const _))]
-  exact ENNReal.ofReal_ne_top
+  refine ne_top_of_le_ne_top (tsum_measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_ne_top
+    h hν hμ hl hu hlμ hμu hm) (tsum_le_tsum fun T ↦ measure_mono_ae ?_)
+  exact (h_forced T).mono fun ω hω ⟨hG, t, ht, a, ha⟩ ↦
+    ⟨a, t, (hω hG a).trans (pullCount_mono a ht ω), ha⟩
 
 omit [Countable α] [MeasurableSingletonClass α] [IsProbabilityMeasure P] [Fintype α] in
 /-- The argument over the rounds shared by the analyses of Track-and-Stop with D-tracking and with
@@ -242,5 +287,42 @@ theorem exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount 
   obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem (P := P)
     (O := O) hT hμ h_forced (ae_of_all P fun _ ↦ trivial) hW
   exact ⟨E, hE_sum, fun T ω hω ↦ (hE T ω hω).2⟩
+
+omit [Fintype α] in
+/-- **Convergence of the empirical means under sufficient exploration from every linear round.**
+Under the assumptions of `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount`
+on the rewards, suppose that for every `ε > 0`, on events `G T` with `∑ T, P((G T)ᶜ) < ∞` and for
+all large `T`, every arm has at least `m T` pulls at every round `t ∈ [ε T, T]`, with
+`m T / log T → ∞`. Then for every `ε > 0` and every neighbourhood `W` of `μ` there are events `E T`
+with `∑ T, P((E T)ᶜ) < ∞` on which the empirical means are in `W` at every round `t ≥ ε T`. -/
+theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem [Finite α]
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
+    (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c) (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
+    (hν : ∀ a, MGFDominatedOn id (ν a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
+    (h_explore : ∀ ε > (0 : ℝ), ∃ m : ℕ → ℕ, Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop ∧
+      ∃ G : ℕ → Set Ω, ∑' T, P (G T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t ≤ T, ε * T ≤ t →
+        ∀ a, m T ≤ pullCount A a t ω)
+    {ε : ℝ} (hε : 0 < ε) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
+    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
+      empMean' t (history O A R t ω) ∈ W := by
+  -- the exploration at the round `⌈min ε 1 * T⌉₊ ≤ T`
+  obtain ⟨m, hm, G, hG_sum, hG⟩ := h_explore (min ε 1) (lt_min hε one_pos)
+  obtain ⟨T₀, hT₀⟩ := eventually_atTop.1 hG
+  -- before the horizon `T₀`, ask for no pull
+  set m' : ℕ → ℕ := fun T ↦ if T₀ ≤ T then m T else 0
+  have hG' (T : ℕ) (ω : Ω) (hω : ω ∈ G T) (a : α) : m' T ≤ pullCount A a ⌈min ε 1 * T⌉₊ ω := by
+    by_cases hT : T₀ ≤ T
+    · simpa only [m', ite_eq_left hT] using hT₀ T hT ω hω _ (Nat.ceil_le.2
+        (mul_le_of_le_one_left T.cast_nonneg (min_le_right _ _))) (Nat.le_ceil _) a
+    · simp only [m', ite_eq_right hT, Nat.zero_le]
+  have hm' : Tendsto (fun T : ℕ ↦ (m' T : ℝ) / log T) atTop atTop := by
+    refine hm.congr' ?_
+    filter_upwards [eventually_ge_atTop T₀] with T hT
+    simp only [m', ite_eq_left hT]
+  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount
+    h hT hμ hν hG_sum hG' hm' hW
+  refine ⟨E, hE_sum, fun T ω hω t ht ↦ hE T ω hω t (Nat.ceil_le.2 ?_)⟩
+  exact le_trans (by gcongr; exact min_le_left _ _) ht
 
 end LMLExplore.Identification

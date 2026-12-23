@@ -51,7 +51,8 @@ sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topT
 `δ`-PAC on every task for thresholds that control the deviations of the evidence at the true
 model, whatever the leader and the challenger, provided it stops almost surely and the sets of
 correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`). Its expected stopping time is
-bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
+bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`, and
+`LMLExplore/Identification/TopTwo/Exploration.lean` proves that every arm is pulled often enough.
 
 ## Main definitions
 
@@ -76,6 +77,8 @@ bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
 * `topTwoWeights_eq_add_sum_erase`: `ψ i = β ℓ i + (1 - β) ∑ b ≠ i, ℓ b c b i` [JDBdHK22, (14)].
 * `abs_topTwoWeights_sub_le`: `|ψ a - β| ≤ max β (1 - β) (1 - ℓ a)`.
 * `topTwoWeights_le_of_ne`: for `i ≠ a`, `ψ i ≤ (1 - ℓ a) + (1 - β) ℓ a c a i`.
+* `mul_le_topTwoWeights`, `mul_mul_le_topTwoWeights`: `β ℓ i ≤ ψ i` and
+  `(1 - β) ℓ b c b i ≤ ψ i` for every arm `b`.
 * `div_card_le_topTwoWeights`, `div_card_mul_le_topTwoWeights`: the effective leader is played
   with probability at least `β / K` and the effective challenger with probability at least
   `(1 - β) / (K (K - 1))` [JDBdHK22, Lemma 6].
@@ -162,6 +165,15 @@ lemma mul_le_topTwoWeights (hβ : β ≤ 1) (hℓ : ∀ b, 0 ≤ ℓ b) (hc : �
   exact le_add_of_nonneg_right
     (mul_nonneg (sub_nonneg.2 hβ) (sum_nonneg fun b _ ↦ mul_nonneg (hℓ b) (hc b)))
 
+/-- The arm `i` is played with probability at least `(1 - β) ℓ b c b i`, when the leader is `b` and
+`i` is its challenger. -/
+lemma mul_mul_le_topTwoWeights {b : α} (hβ : β ∈ Set.Icc 0 1) (hℓ : ∀ b', 0 ≤ ℓ b')
+    (hc : ∀ b', 0 ≤ c b' i) : (1 - β) * (ℓ b * c b i) ≤ topTwoWeights β ℓ c i := by
+  rw [topTwoWeights_def]
+  have h := single_le_sum (f := fun b' ↦ ℓ b' * c b' i)
+    (fun b' _ ↦ mul_nonneg (hℓ b') (hc b')) (mem_univ b)
+  nlinarith [hβ.1, hβ.2, hℓ i]
+
 /-- The probability that the leader is not `a` and the challenger is `i` is at most the
 probability `1 - ℓ a` that the leader is not `a`. -/
 lemma sum_erase_mul_le_one_sub [DecidableEq α] (hℓ : ℓ ∈ simplex α) (hc : ∀ b, c b i ≤ 1) :
@@ -232,13 +244,7 @@ lemma div_card_mul_le_topTwoWeights {b j : α} (hβ : β ∈ Set.Icc 0 1) (hℓ 
     by_contra hK
     nlinarith [hc b]
   have hK : (0 : ℝ) < Fintype.card α := by linarith
-  -- the arm `j` is played at least when the leader is `b` and `j` is its challenger
-  have hle : (1 - β) * (ℓ b * c b j) ≤ topTwoWeights β ℓ c j := by
-    rw [topTwoWeights_def]
-    have h := single_le_sum (f := fun b' ↦ ℓ b' * c b' j)
-      (fun b' _ ↦ mul_nonneg (hℓ0 b') (hc b')) (mem_univ b)
-    nlinarith [hβ.1, hβ.2, hℓ0 j]
-  refine le_trans ?_ hle
+  refine le_trans ?_ (mul_mul_le_topTwoWeights (b := b) hβ hℓ0 hc)
   rw [div_le_iff₀ (mul_pos hK hK1)]
   have h1 : 1 ≤ (Fintype.card α * ℓ b) * ((Fintype.card α - 1) * c b j) := by nlinarith
   nlinarith [hβ.2]

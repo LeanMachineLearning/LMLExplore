@@ -41,6 +41,7 @@ several arms; it grows like `x + log x`:
   `h⁻¹(x) ≤ x + log (x + √(2 (x - 1))) ≤ x + log (2 x)` for `x ≥ 1`.
 * `Real.subLogInv_le_three_mul_max`, `Real.subLogInv_mul_le`: `h⁻¹(x) ≤ 3 max x 1`, and
   `h⁻¹(k x) ≤ 3 k h⁻¹(x)` for `k ≥ 1`.
+* `Real.isBigO_subLogInv_mul_log`: `h⁻¹(c log n) = O(log n)` along the natural numbers.
 * `Real.subLogInv_one_add_le_div`, `Real.isLeast_subLogInv_one_add` [KK21, Lemma 28]: for
   `x > 0`, the minimum of `(x - log (1 - q)) / q` over `q ∈ (0, 1)` is `h⁻¹(1 + x)`, attained at
   `q = 1 - 1 / h⁻¹(1 + x)`.
@@ -250,6 +251,23 @@ theorem subLogInv_le_three_mul_max (x : ℝ) : subLogInv x ≤ 3 * max x 1 := by
     _ ≤ max x 1 + log (2 * max x 1) := subLogInv_le_add_log_two_mul hm
     _ ≤ 3 * max x 1 := by
         linarith [log_le_sub_one_of_pos (show 0 < 2 * max x 1 by linarith)]
+
+open Filter Asymptotics in
+/-- `h⁻¹(c log n) = O(log n)` along the natural numbers, for every real `c`. -/
+theorem isBigO_subLogInv_mul_log (c : ℝ) :
+    (fun n : ℕ ↦ subLogInv (c * log n)) =O[atTop] fun n : ℕ ↦ log n := by
+  refine IsBigO.of_bound (3 * (|c| + 1)) ?_
+  filter_upwards [eventually_ge_atTop 3] with n hn
+  have hlog : 1 ≤ log n := by
+    rw [le_log_iff_exp_le (by positivity)]
+    exact (exp_one_lt_d9.le.trans (by norm_num)).trans (by exact_mod_cast hn : (3 : ℝ) ≤ n)
+  have hc : c * log n ≤ |c| * log n :=
+    mul_le_mul_of_nonneg_right (le_abs_self c) (zero_le_one.trans hlog)
+  have hc0 : 0 ≤ |c| * log n := by positivity
+  rw [norm_of_nonneg (subLogInv_pos _).le, norm_of_nonneg (zero_le_one.trans hlog), mul_assoc]
+  refine (subLogInv_le_three_mul_max _).trans ?_
+  gcongr
+  exact max_le (by linarith) (by nlinarith)
 
 /-- `h⁻¹(k x) ≤ 3 k h⁻¹(x)` for `k ≥ 1` and every real `x`, for `h⁻¹` extended by `1` below `1`. -/
 theorem subLogInv_mul_le {k : ℝ} (hk : 1 ≤ k) (x : ℝ) :

@@ -7,8 +7,10 @@ module
 
 public import LMLExplore.Identification.Task.BestArm.Recommendation
 public import LMLExplore.Identification.Task.TopTwo.BestArm
+public import LMLExplore.Identification.TopTwo.Exploration
 public import LMLExplore.Identification.TopTwo.SampleComplexity
-import LMLExplore.Identification.ForcedExploration
+import LMLExplore.Identification.Task.BestArm.Gaussian
+import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 import LMLExplore.Topology.Order.OrderClosed
 
 /-!
@@ -18,8 +20,9 @@ The reduction of `LMLExplore/Identification/TopTwo/SampleComplexity.lean` bounds
 stopping time of a Top Two algorithm by the `β`-characteristic time, for a leader that is close to
 the best arm and a challenger that avoids the over-sampled arms. This file verifies these two
 properties on best arm identification, for the *empirical best leader* `argmax μ̂` and the
-*transportation cost challengers* of [JDBdHK22, Figure 2]. It leaves one hypothesis on the runs of
-the algorithm, that every arm is pulled often enough.
+*transportation cost challengers* of [JDBdHK22, Figure 2]. For arms with pairwise distinct means,
+these rules pull every arm often enough (`LMLExplore/Identification/TopTwo/Exploration.lean`), and
+the bound on the expected stopping time has no hypothesis on the runs of the algorithm.
 
 The models are vectors of means `μ : α → ℝ` of arms in one exponential family `(ρ, T)` with
 divergence `d`, the task `(baiTask ν id).restrict {μ | ∀ c, μ c ∈ ρ.expFamilyMeans T}`, and `μ` has
@@ -37,18 +40,21 @@ eventually for every `ε > 0`:
 * `exists_costChallenger_ne_of_mem_betaOptAlloc`: when the empirical means are close to `μ` and the
   proportion of pulls of `a` is close to `β`, the transportation cost challengers of `a` are never
   over-sampled arms [JDBdHK22, Lemmas 20 and 22].
-* `limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le`: the Top Two algorithms with the
-  empirical best leader and a transportation cost challenger satisfy
-  `limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*_β(μ)`, as soon as they explore enough
-  [JDBdHK22, Theorem 2].
+* `limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pullCount`: the Top Two
+  algorithms with the empirical best leader and a transportation cost challenger satisfy
+  `limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*_β(μ)` at every `μ` with a unique best arm at which
+  they explore enough.
+* `limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le`: they satisfy this bound for
+  `β ∈ (0, 1)` at every `μ` with pairwise distinct means, the counterpart of
+  [JDBdHK22, Corollary 1] for exponential families.
+* `limsup_expectedStoppingTime_topTwo_baiTask_gaussianBandit_div_log_le`: the bound for Gaussian
+  arms with a common variance and pairwise distinct means.
 
 ## Implementation notes
 
-The hypothesis that every arm is pulled often enough is that of forced exploration
-(`LMLExplore/Identification/ForcedExploration.lean`): on good events `G T`, every arm has at least
-`m T` pulls after `t₀ T` rounds, where `t₀ T` is negligible compared with `T` and `m T` is large
-compared with `log T`. In [JDBdHK22] it is a consequence of the choice of the leader and of the
-challenger (Properties 2 and 3, Lemma 7), which this file does not prove.
+An algorithm explores enough if for every `ε > 0`, on good events, every arm has at least `m T`
+pulls at every round `t ∈ [ε T, T]`, where `m T` is large compared with `log T`. This is what the
+convergence of the empirical means needs (`LMLExplore/Identification/ForcedExploration.lean`).
 
 ## References
 
@@ -133,21 +139,21 @@ theorem exists_costChallenger_ne_of_mem_betaOptAlloc
   nlinarith
 
 /-- **Sample complexity of the Top Two algorithms on best arm identification**
-[JDBdHK22, Theorem 2], under sufficient exploration. Let the arms be in one
-nondegenerate exponential family `(ρ, T)` with divergence `d`, in the sense that
+[JDBdHK22, Theorem 2], under sufficient exploration. Let the arms be in one nondegenerate
+exponential family `(ρ, T)` with divergence `d`, in the sense that
 `KL(ν_c(μ), ν_c(μ')) = d(μ c, μ' c)` for all vectors of means `μ`, `μ'` of the family, let `μ` be a
 vector of means of the family with unique best arm `a`, whose arms have rewards dominated on
 `Set.univ` by the members of the family of means `μ c`, and let `β ∈ (0, 1]`. Let the leader be the
 empirical best arm and let the challenger of the leader `b` minimize over the arms `j ≠ b` a cost
 between the transportation cost `W(b, j)` and `W(b, j) + g n`, for every history whose empirical
 means are means of the family that are largest at `b`, with `g n ≤ ε n` eventually for every
-`ε > 0`. Suppose that along a run of the rule, on events `G T` with `∑ T, P((G T)ᶜ) < ∞`, every arm
-has at least `m T` pulls after `t₀ T` rounds, with `m T / log T → ∞` and `t₀ T ≤ ε T` eventually for
-every `ε > 0`, and let the recommendation answer a best arm of every admissible model. Then for
-thresholds `thr δ n h ≤ log (r n / δ)` (for `n ≥ n₀`) with `r n = O(n ^ p)`, the Top Two algorithm
-with the empirical means as estimator satisfies
+`ε > 0`. Suppose that along a run of the rule, for every `ε > 0`, on events `G T` with
+`∑ T, P((G T)ᶜ) < ∞` and for all large `T`, every arm has at least `m T` pulls at every round
+`t ∈ [ε T, T]`, with `m T / log T → ∞`, and let the recommendation answer a best arm of every
+admissible model. Then for thresholds `thr δ n h ≤ log (r n / δ)` (for `n ≥ n₀`) with
+`r n = O(n ^ p)`, the Top Two algorithm with the empirical means as estimator satisfies
 `limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*_β(μ)`. -/
-theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
+theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pullCount
     {hβ : β ∈ Set.Icc 0 1} {hidx : ∀ n b, Measurable fun h : Hist Unit α ℝ n ↦ empMean' n h b}
     {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j} {rec : (α → ℝ) → α}
     {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
@@ -158,7 +164,6 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
         (rec (empMean' n h))}}
     {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ} {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
     [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → ℝ}
-    {G : ℕ → Set Ω} {t₀ m : ℕ → ℕ}
     (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     (hν : ∀ μ μ' : α → ℝ, (∀ c, μ c ∈ ρ.expFamilyMeans T) → (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
       ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (ρ.expFamilyDiv T (μ c) (μ' c)))
@@ -174,9 +179,9 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
           (empMean' n h b) (empMean' n h j) (pullCount' n h b) (pullCount' n h j) + g n))
     (h : IsAlgEnvSeq O A Y ((TopTwoRule.ofIndexCost empMean' cost hidx hcost).toAlgorithm hβ)
       (Environment.bandit (ν μ)) P)
-    (hG_sum : ∑' T, P (G T)ᶜ ≠ ∞) (hG : ∀ T, ∀ ω ∈ G T, ∀ c, m T ≤ pullCount A c (t₀ T) ω)
-    (ht₀ : ∀ ε > (0 : ℝ), ∀ᶠ T : ℕ in atTop, (t₀ T : ℝ) ≤ ε * T)
-    (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop)
+    (h_explore : ∀ ε > (0 : ℝ), ∃ m : ℕ → ℕ, Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop ∧
+      ∃ G : ℕ → Set Ω, ∑' T, P (G T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t ≤ T, ε * T ≤ t →
+        ∀ c, m T ≤ pullCount A c t ω)
     (hrec_correct : ∀ μ' ∈ ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).M,
       rec μ' ∈ ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).correct μ')
     (hr : r =O[atTop] fun n ↦ (n : ℝ) ^ p)
@@ -197,15 +202,9 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
     ⟨hβ0, hβ.2⟩
   have hw : w ∈ task.betaOptAlloc μ a a β := hw_eq ▸ Set.mem_singleton w
   -- Step 1: on good events, the empirical means are close to `μ` from round `ε T` on.
-  have h_mean {ε : ℝ} (hε : 0 < ε) {U : Set (α → ℝ)} (hU : U ∈ 𝓝 μ) :
-      ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
-        empMean' t (history O A Y t ω) ∈ U := by
-    obtain ⟨E, hE_sum, hE⟩ :=
-      exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount h (fun _ ↦ hT) hμ hνμ
-        hG_sum hG hm hU
-    refine ⟨E, hE_sum, ?_⟩
-    filter_upwards [ht₀ ε hε] with T hT₀ ω hω t ht
-    exact hE T ω hω t (Nat.cast_le.1 (hT₀.trans ht))
+  have h_mean {ε : ℝ} (hε : 0 < ε) {U : Set (α → ℝ)} (hU : U ∈ 𝓝 μ) :=
+    exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h (fun _ ↦ hT) hμ hνμ h_explore
+      hε hU
   refine limsup_expectedStoppingTime_div_log_le fun c hc ↦ ?_
   refine task.eventually_expectedStoppingTime_topTwo_le_of_betaCharTime_lt empMean'
     (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha
@@ -216,14 +215,14 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
     (fun ε hε ↦ eventually_log_le_mul_of_isBigO hr hε) ?_
   · -- Step 2: the estimates converge.
     obtain ⟨E, hE_sum, hE⟩ := h_mean one_pos hU
-    exact ⟨E, hE_sum, hE.mono fun T hT ω hω ↦ hT ω hω T (one_mul _).le⟩
+    exact ⟨E, hE_sum, .of_forall fun T ω hω ↦ hE T ω hω T (one_mul _).le⟩
   · -- Step 3: the leader is `a`, the unique best arm of the empirical means near `μ`.
     obtain ⟨E, hE_sum, hE⟩ := h_mean hε
       (eventually_forall_ne_lt_of_tendsto (fun c ↦ (continuous_apply c).tendsto μ) ha)
-    refine ⟨E, hE_sum, hE.mono fun T hT ω hω t _ ht ↦ ?_⟩
+    refine ⟨E, hE_sum, .of_forall fun T ω hω t _ ht ↦ ?_⟩
     have h_argmax : argmax (empMean' t (history O A Y t ω)) = a := by
       by_contra hne
-      exact (hT ω hω t ht _ hne).not_ge (isMaxOn_univ_iff.1 (isMaxOn_argmax _) a)
+      exact (hE T ω hω t ht _ hne).not_ge (isMaxOn_univ_iff.1 (isMaxOn_argmax _) a)
     rw [TopTwoRule.leader_ofIndexCost, h_argmax, Pi.single_eq_same]
     linarith
   · -- Step 4: the challenger avoids the over-sampled arms.
@@ -232,14 +231,150 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
     obtain ⟨E, hE_sum, hE⟩ := h_mean hε hU
     obtain ⟨n₁, hn₁⟩ := eventually_atTop.1 hn
     refine ⟨κ, hκ, E, hE_sum, ?_⟩
-    filter_upwards [hE, (tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop
-      (n₁ : ℝ)] with T hT hTn ω hω t _ ht hNa i hi hNi
+    filter_upwards [(tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop
+      (n₁ : ℝ)] with T hTn ω hω t _ ht hNa i hi hNi
     rw [pullCount_eq_pullCount' (O := O) (R' := Y)] at hNa hNi
-    rw [TopTwoRule.challenger_ofIndexCost,
-      Pi.single_eq_of_ne (hn₁ t (Nat.cast_le.1 (hTn.trans ht)) _ (hT ω hω t ht) hNa i hi hNi).symm]
+    have h_ne := hn₁ t (Nat.cast_le.1 (hTn.trans ht)) _ (hE T ω hω t ht) hNa i hi hNi
+    rw [TopTwoRule.challenger_ofIndexCost, Pi.single_eq_of_ne h_ne.symm]
     exact hε.le
   · filter_upwards [hthr, Ioo_mem_nhdsGT one_pos] with δ hδthr hδ n hn h
     exact (hδthr n hn h).trans
       (ENNReal.ofReal_le_ofReal (log_div_le_log_one_div_add_log _ hδ.1 hδ.2.le))
+
+/-- **Sample complexity of the Top Two algorithms with the empirical best leader and a
+transportation cost challenger**, on best arm identification: the counterpart of
+[JDBdHK22, Corollary 1] for exponential families. Let the arms be in one nondegenerate exponential
+family `(ρ, T)` with divergence `d` and extended divergence
+`dbar`, in the sense that `KL(ν_c(μ), ν_c(μ')) = d(μ c, μ' c)` for all vectors of means `μ`, `μ'` of
+the family. Let `μ` be a vector of pairwise distinct means of the family with best arm `a`, whose
+arms have rewards dominated on `Set.univ` by the members of the family of means `μ c`, and let
+`β ∈ (0, 1)`. Let the leader be the empirical best arm and let the challenger of the leader `b`
+minimize a cost over the arms `j ≠ b`, with, for every history whose empirical means are largest at
+`b` and in the family at `b`:
+* a cost of `j` between the transportation cost `W(b, j)` and `W(b, j) + g n` if the empirical mean
+  of `j` is in the family;
+* a cost of `j` at most `N_j dbar(μ̂_j, μ̂_b) + g n` in every case;
+
+where `g n ≤ ε n` eventually for every `ε > 0`. Let the recommendation answer a best arm of every
+admissible model. Then for thresholds `thr δ n h ≤ log (r n / δ)` (for `n ≥ n₀`) with
+`r n = O(n ^ p)`, the Top Two algorithm with the empirical means as estimator satisfies
+`limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*_β(μ)`. -/
+theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
+    {hβ : β ∈ Set.Icc 0 1} {hidx : ∀ n b, Measurable fun h : Hist Unit α ℝ n ↦ empMean' n h b}
+    {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j} {rec : (α → ℝ) → α}
+    {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
+    {thr : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
+    {hstop : ∀ δ n, MeasurableSet {h | thr δ n h <
+      ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).glr
+        (((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).plugInCost empMean') n h
+        (rec (empMean' n h))}}
+    {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ}
+    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+    (hν : ∀ μ μ' : α → ℝ, (∀ c, μ c ∈ ρ.expFamilyMeans T) → (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
+      ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (ρ.expFamilyDiv T (μ c) (μ' c)))
+    (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T) (hμ_inj : Function.Injective μ) (ha : ∀ b, μ b ≤ μ a)
+    (hνμ : ∀ c, MGFDominatedOn id (ν μ c) T (ρ.expFamily T (ρ.natParam T (μ c))) Set.univ)
+    (hβ0 : 0 < β) (hβ1 : β < 1) (hg : ∀ ε > (0 : ℝ), ∀ᶠ n : ℕ in atTop, g n ≤ ε * n)
+    (hcost_ge : ∀ n h b, (∀ c, empMean' n h c ≤ empMean' n h b) →
+      empMean' n h b ∈ ρ.expFamilyMeans T → ∀ j ≠ b, empMean' n h j ∈ ρ.expFamilyMeans T →
+        ENNReal.ofReal (ρ.expFamilyPairCost T (empMean' n h b) (empMean' n h j)
+          (pullCount' n h b) (pullCount' n h j)) ≤ cost n h b j)
+    (hcost_le : ∀ n h b, (∀ c, empMean' n h c ≤ empMean' n h b) →
+      empMean' n h b ∈ ρ.expFamilyMeans T → ∀ j ≠ b, empMean' n h j ∈ ρ.expFamilyMeans T →
+        cost n h b j ≤ ENNReal.ofReal (ρ.expFamilyPairCost T (empMean' n h b) (empMean' n h j)
+          (pullCount' n h b) (pullCount' n h j) + g n))
+    (hcost_le_rate : ∀ n h b, (∀ c, empMean' n h c ≤ empMean' n h b) →
+      empMean' n h b ∈ ρ.expFamilyMeans T → ∀ j ≠ b, cost n h b j ≤
+        pullCount' n h j * ρ.expFamilyRate T (empMean' n h j) (empMean' n h b) +
+          ENNReal.ofReal (g n))
+    (hrec_correct : ∀ μ' ∈ ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).M,
+      rec μ' ∈ ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).correct μ')
+    (hr : r =O[atTop] fun n ↦ (n : ℝ) ^ p)
+    (hthr : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, thr δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
+    limsup (fun δ ↦ expectedStoppingTime
+        (((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).topTwo
+          (((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).plugInCost empMean')
+          (TopTwoRule.ofIndexCost empMean' cost hidx hcost) hβ (thr δ)
+          (fun n h ↦ rec (empMean' n h)) hrec (hstop δ)) (Environment.bandit (ν μ)) /
+        ENNReal.ofReal (log (1 / δ))) (𝓝[>] 0) ≤
+      ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).betaCharTime μ β := by
+  have h_run := IT.isAlgEnvSeq_trajMeasure
+    ((TopTwoRule.ofIndexCost empMean' cost hidx hcost).toAlgorithm hβ) (Environment.bandit (ν μ))
+  refine limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pullCount hT hν hμ
+    (fun b hb ↦ (ha b).lt_of_ne (hμ_inj.ne hb)) hνμ hβ0 hg
+    (fun n h b hh hb j hj ↦ hcost_ge n h b hb (hh b) j hj (hh j))
+    (fun n h b hh hb j hj ↦ hcost_le n h b hb (hh b) j hj (hh j)) h_run (fun ε hε ↦ ?_)
+    hrec_correct hr hthr
+  -- the exploration is linear, hence faster than logarithmic
+  obtain ⟨c, hc, E, hE_sum, hE⟩ :=
+    TopTwoRule.exists_tsum_measure_compl_ne_top_mul_le_pullCount_ofIndexCost hT hμ hμ_inj hνμ hβ0
+      hβ1 hg hcost_ge hcost_le_rate h_run hε
+  exact ⟨fun T ↦ ⌈c * T⌉₊, tendsto_natCeil_mul_div_log hc, E, hE_sum,
+    hE.mono fun T hT ω hω t htT ht c ↦ Nat.ceil_le.2 (hT ω hω t htT ht c)⟩
+
+/-- **Asymptotic `β`-optimality of the Top Two algorithms with the empirical best leader and a
+transportation cost challenger, for Gaussian arms**, the counterpart of [JDBdHK22, Corollary 1]
+for these arms. Let the arms be Gaussian with a common variance `σ2 ≠ 0` and pairwise distinct means
+`μ`, with best arm `a`, and let `β ∈ (0, 1)`. Let the leader be the empirical best arm and let the
+challenger of the leader `b` minimize over the arms `j ≠ b` a cost between
+`W(b, j) = N_b N_j (μ̂_b - μ̂_j)² / (2 σ2 (N_b + N_j))` and `W(b, j) + g n`, with `g n ≤ ε n`
+eventually for every `ε > 0`: the challenger TC is the case `g = 0` and the challenger TCI, of cost
+`W(b, j) + log N_j`, is the case `g n = log n`. Let the recommendation answer a best arm of every
+vector of means with a unique best arm. Then for thresholds `thr δ n h ≤ log (r n / δ)` (for
+`n ≥ n₀`) with `r n = O(n ^ p)`, the Top Two algorithm with the empirical means as estimator
+satisfies `limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*_β(μ)`. -/
+theorem limsup_expectedStoppingTime_topTwo_baiTask_gaussianBandit_div_log_le {σ2 : ℝ≥0}
+    {hβ : β ∈ Set.Icc 0 1} {hidx : ∀ n b, Measurable fun h : Hist Unit α ℝ n ↦ empMean' n h b}
+    {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j} {rec : (α → ℝ) → α}
+    {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
+    {thr : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
+    {hstop : ∀ δ n, MeasurableSet {h | thr δ n h < (baiTask (Bandits.gaussianBandit · σ2) id).glr
+      ((baiTask (Bandits.gaussianBandit · σ2) id).plugInCost empMean') n h (rec (empMean' n h))}}
+    {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ} (hσ2 : σ2 ≠ 0) (hμ_inj : Function.Injective μ)
+    (ha : ∀ b, μ b ≤ μ a) (hβ0 : 0 < β) (hβ1 : β < 1)
+    (hg : ∀ ε > (0 : ℝ), ∀ᶠ n : ℕ in atTop, g n ≤ ε * n)
+    (hcost_ge : ∀ n h b, (∀ c, empMean' n h c ≤ empMean' n h b) → ∀ j ≠ b,
+      ENNReal.ofReal (pullCount' n h b * pullCount' n h j * (empMean' n h b - empMean' n h j) ^ 2 /
+        (2 * σ2 * (pullCount' n h b + pullCount' n h j))) ≤ cost n h b j)
+    (hcost_le : ∀ n h b, (∀ c, empMean' n h c ≤ empMean' n h b) → ∀ j ≠ b, cost n h b j ≤
+      ENNReal.ofReal (pullCount' n h b * pullCount' n h j * (empMean' n h b - empMean' n h j) ^ 2 /
+        (2 * σ2 * (pullCount' n h b + pullCount' n h j)) + g n))
+    (hrec_correct : ∀ θ ∈ (baiTask (Bandits.gaussianBandit · σ2) id).M,
+      rec θ ∈ (baiTask (Bandits.gaussianBandit · σ2) id).correct θ)
+    (hr : r =O[atTop] fun n ↦ (n : ℝ) ^ p)
+    (hthr : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, thr δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
+    limsup (fun δ ↦ expectedStoppingTime
+        ((baiTask (Bandits.gaussianBandit · σ2) id).topTwo
+          ((baiTask (Bandits.gaussianBandit · σ2) id).plugInCost empMean')
+          (TopTwoRule.ofIndexCost empMean' cost hidx hcost) hβ (thr δ)
+          (fun n h ↦ rec (empMean' n h)) hrec (hstop δ))
+          (Environment.bandit (Bandits.gaussianBandit μ σ2)) /
+        ENNReal.ofReal (log (1 / δ))) (𝓝[>] 0) ≤
+      (baiTask (Bandits.gaussianBandit · σ2) id).betaCharTime μ β := by
+  have h_mem := mem_expFamilyMeans_gaussianReal 0 hσ2
+  have h_task := restrict_baiTask_gaussianBandit (α := α) hσ2
+  have h_cost (n : ℕ) (h : Hist Unit α ℝ n) (b j : α) := expFamilyPairCost_gaussianReal 0 hσ2
+    (Nat.cast_nonneg (pullCount' n h b)) (Nat.cast_nonneg (pullCount' n h j))
+    (empMean' n h b) (empMean' n h j)
+  simp only [← h_cost] at hcost_ge hcost_le
+  have h := limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le (hβ := hβ)
+    (hidx := hidx) (hcost := hcost) (hrec := hrec) (thr := thr) (n₀ := n₀)
+    (ν := (Bandits.gaussianBandit · σ2)) (hstop := by simpa only [h_task] using hstop)
+    (not_ae_eq_const_gaussianReal 0 hσ2)
+    (fun μ μ' _ _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ')
+    (fun c ↦ h_mem (μ c)) hμ_inj ha (Bandits.mgfDominatedOn_gaussianBandit hσ2 μ) hβ0 hβ1 hg
+    (fun n h b hb _ j hj _ ↦ hcost_ge n h b hb j hj)
+    (fun n h b hb _ j hj _ ↦ hcost_le n h b hb j hj) (fun n h b hb _ j hj ↦ ?_)
+    (by simpa only [h_task] using hrec_correct) hr hthr
+  · simpa only [h_task] using h
+  · -- the transportation cost from `b` to `j` is at most the cost of moving the mean of `j` only
+    refine (hcost_le n h b hb j hj).trans (ENNReal.ofReal_add_le.trans ?_)
+    gcongr
+    rw [Measure.expFamilyRate_eq_ofReal_expFamilyDiv (h_mem _) (h_mem _),
+      ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    simpa using Measure.expFamilyPairCost_le_of_mem_expFamilyMeans (h_mem (empMean' n h b))
+      (h_mem (empMean' n h j)) (Nat.cast_nonneg (pullCount' n h b))
+      (Nat.cast_nonneg (pullCount' n h j)) (h_mem (empMean' n h b))
 
 end LMLExplore.Identification
