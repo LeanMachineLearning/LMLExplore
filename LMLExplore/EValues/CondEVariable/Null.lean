@@ -19,8 +19,7 @@ is the set of the conditional laws `P[|s]` of the members `P ∈ S` given the `m
 `∫⁻ ω in s, X ω ∂P ≤ P s` for every `P ∈ S` and every `m`-measurable `s`, exactly when it is an
 e-variable for `condNull m S`, with no hypothesis on the null and none on `m`: on a set of infinite
 measure the conditional law is `0`, and both sides hold there. Conditional e-variables are thus the
-e-variables of one null, and the theory of e-variables applies to them: they form a convex set,
-closed under `liminf`.
+e-variables of one null, and the theory of e-variables applies to them: they form a convex set.
 
 For a null of probability measures, conditioning on `univ` returns the member, so the null is
 contained in its conditional null, and the conditional null given the trivial σ-algebra `⊥` is the
@@ -45,8 +44,7 @@ quasi-sure filter of the null.
   e-variables given `⊥` are the e-variables.
 * `ProbabilityTheory.quasiSure_condNull`: for a null of finite measures, the conditional null has
   the quasi-sure filter of the null.
-* `ProbabilityTheory.convex_isCondEVar`, `ProbabilityTheory.isCondEVar_liminf`: the conditional
-  e-variables form a convex set, closed under `liminf`.
+* `ProbabilityTheory.convex_isCondEVar`: the conditional e-variables form a convex set.
 
 -/
 
@@ -192,11 +190,5 @@ theorem quasiSure_condNull (hS : ∀ P ∈ S, IsFiniteMeasure P) :
 theorem convex_isCondEVar (m : MeasurableSpace Ω) (S : Set (@Measure Ω mΩ)) :
     Convex ℝ≥0∞ {X : Ω → ℝ≥0∞ | IsCondEVar X m S} := by
   simpa only [isCondEVar_iff_isEVar_condNull] using convex_isEVar (condNull m S)
-
-/-- The `liminf` of a sequence of conditional e-variables given `m` for `S` is a conditional
-e-variable. -/
-theorem isCondEVar_liminf {X : ℕ → Ω → ℝ≥0∞} (hX : ∀ n, IsCondEVar (X n) m S) :
-    IsCondEVar (fun ω ↦ liminf (X · ω) atTop) m S :=
-  isCondEVar_iff_isEVar_condNull.2 (isEVar_liminf fun n ↦ isCondEVar_iff_isEVar_condNull.1 (hX n))
 
 end ProbabilityTheory

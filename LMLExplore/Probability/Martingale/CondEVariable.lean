@@ -12,6 +12,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Independence.Basic
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
+import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
 import LMLExplore.Probability.Independence.Integration
 
 /-!
@@ -31,6 +32,13 @@ A known factor can be pulled out: `∫⁻ Y * X ∂P ≤ ∫⁻ Y ∂P` for ever
 `MeasureTheory.lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le`. Hence a portfolio
 `∑ i, w i * E i` of conditional e-variables with `m`-measurable weights summing to at most `1` is
 a conditional e-variable.
+
+A known parameter can be plugged in: for a family `F b` of conditional e-variables given `m`,
+lower semicontinuous in `b`, and an `m`-measurable `θ`, the function `ω ↦ F (θ ω) ω` is a
+conditional e-variable given `m`. The bound is assumed for one parameter at a time, outside a null
+set that may depend on it, and no regular conditional law is needed: this is how a bet with a
+parameter chosen from the past, such as `exp (θ X - ψ θ)`, is read off the bets at fixed parameters,
+on any measurable space.
 
 The conditional e-variables given `m` are the e-variables of one null, the conditional laws
 `P[|s]` of the members given the `m`-measurable sets: this is
@@ -66,6 +74,12 @@ partial products a test supermartingale.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
 * `ProbabilityTheory.isCondEVar_sum_mul`, `ProbabilityTheory.isExactCondEVar_sum_mul`:
   portfolios of conditional e-variables.
+* `ProbabilityTheory.isCondEVar_liminf`: the `liminf` of a sequence of conditional e-variables is
+  a conditional e-variable.
+* `ProbabilityTheory.isCondEVar_apply_of_countable_range`,
+  `ProbabilityTheory.isCondEVar_apply_of_lowerSemicontinuousOn`: a family of conditional
+  e-variables at an `m`-measurable parameter, with countably many values or for a family that is
+  lower semicontinuous in the parameter.
 * `ProbabilityTheory.lintegral_finsetProd_le_of_isCondEVar`,
   `ProbabilityTheory.lintegral_finsetProd_eq_of_isExactCondEVar`: the expectation of a product of
   sequential (exact) conditional e-variables over a finite set of a linear order is at most (equal
@@ -88,8 +102,8 @@ partial products a test supermartingale.
 
 public section
 
-open MeasureTheory Set
-open scoped ENNReal
+open Filter MeasureTheory Set
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -336,6 +350,67 @@ theorem isExactCondEVar_sum_mul [Fintype ι] (hm : m ≤ mΩ) {E : ι → Ω →
     _ = ∫⁻ ω in s, ∑ i, w ω i ∂P := 
         (lintegral_finsetSum (f := fun i ω ↦ w ω i) _ fun i _ ↦ hwm i).symm
     _ = P s := by simp [hw_sum]
+
+/-! ### Known parameters -/
+
+/-- The `liminf` of a sequence of conditional e-variables given `m` for `S` is a conditional
+e-variable. -/
+theorem isCondEVar_liminf {X : ℕ → Ω → ℝ≥0∞} (hX : ∀ n, IsCondEVar (X n) m S) :
+    IsCondEVar (fun ω ↦ liminf (X · ω) atTop) m S :=
+  ⟨.liminf fun n ↦ (hX n).measurable, fun P hP s hs ↦
+    (lintegral_liminf_le fun n ↦ (hX n).measurable).trans
+      (liminf_le_of_frequently_le' (.of_forall fun n ↦ (hX n).setLIntegral_le P hP s hs))⟩
+
+/-- **Conditional e-variables at a known parameter with countably many values.** If `F b` is a
+conditional e-variable given a sub-σ-algebra `m` for every `b ∈ Λ`, and `θ` is `m`-measurable with
+countably many values, all in `Λ`, then `ω ↦ F (θ ω) ω` is a conditional e-variable given `m`. -/
+theorem isCondEVar_apply_of_countable_range {β : Type*} [MeasurableSpace β]
+    [MeasurableSingletonClass β] (hm : m ≤ mΩ) {Λ : Set β} {F : β → Ω → ℝ≥0∞}
+    (hF : ∀ b ∈ Λ, IsCondEVar (F b) m S) {θ : Ω → β} (hθ : Measurable[m] θ)
+    (hθΛ : ∀ ω, θ ω ∈ Λ) (hθc : (range θ).Countable) :
+    IsCondEVar (fun ω ↦ F (θ ω) ω) m S := by
+  have : Countable (range θ) := hθc.to_subtype
+  have hFθ (c : range θ) : IsCondEVar (F c) m S := by
+    obtain ⟨_, ω, rfl⟩ := c
+    exact hF _ (hθΛ ω)
+  have hF_meas : Measurable fun p : range θ × Ω ↦ F p.1 p.2 :=
+    measurable_from_prod_countable_right fun c ↦ (hFθ c).measurable
+  refine ⟨hF_meas.comp (((hθ.mono hm le_rfl).subtype_mk (h := mem_range_self)).prodMk
+    measurable_id), fun P hP s hs ↦ ?_⟩
+  -- split `s` along the values of `θ`: the event `{θ = c}` is `m`-measurable, and the function is
+  -- `F c` there
+  set A : range θ → Set Ω := fun c ↦ s ∩ θ ⁻¹' {(c : β)}
+  have hA (c : range θ) : MeasurableSet[m] (A c) := hs.inter (hθ (measurableSet_singleton _))
+  have hdisj : Pairwise (Function.onFun Disjoint A) := fun c d hcd ↦
+    Set.disjoint_left.2 fun ω h₁ h₂ ↦ hcd (Subtype.ext (h₁.2.symm.trans h₂.2))
+  have hsA : s = ⋃ c, A c := by
+    ext ω
+    simp [A]
+  rw [hsA, lintegral_iUnion (fun c ↦ hm _ (hA c)) hdisj,
+    measure_iUnion hdisj fun c ↦ hm _ (hA c)]
+  refine tsum_le_tsum fun c ↦ ?_
+  rw [setLIntegral_congr_fun (g := F c) (hm _ (hA c)) fun ω hω ↦ congrArg (F · ω) hω.2]
+  exact (hFθ c).setLIntegral_le P hP _ (hA c)
+
+/-- **Conditional e-variables at a known parameter.** Let `F b` be a conditional e-variable given a
+sub-σ-algebra `m` for every `b` in a separable set `Λ`, with `b ↦ F b ω` lower semicontinuous on `Λ`
+for every `ω`. If `θ` is `m`-measurable with values in `Λ` and `ω ↦ F (θ ω) ω` is measurable, then
+`ω ↦ F (θ ω) ω` is a conditional e-variable given `m`. -/
+theorem isCondEVar_apply_of_lowerSemicontinuousOn {β : Type*} [EMetricSpace β] [MeasurableSpace β]
+    [OpensMeasurableSpace β] (hm : m ≤ mΩ) {Λ : Set β} [TopologicalSpace.SeparableSpace Λ]
+    {F : β → Ω → ℝ≥0∞} (hF : ∀ b ∈ Λ, IsCondEVar (F b) m S)
+    (hF_lsc : ∀ ω, LowerSemicontinuousOn (F · ω) Λ) {θ : Ω → β} (hθ : Measurable[m] θ)
+    (hθΛ : ∀ ω, θ ω ∈ Λ) (hFθ : Measurable fun ω ↦ F (θ ω) ω) :
+    IsCondEVar (fun ω ↦ F (θ ω) ω) m S := by
+  -- `θ` is the limit of `m`-measurable parameters with finitely many values in `Λ`; by lower
+  -- semicontinuity, `F (θ ω) ω` is at most the `liminf` of the values at these parameters
+  obtain ⟨θn, hθn_meas, hθn_fin, hθn_Λ, hθn_lim⟩ := hθ.exists_seq_finite_range_tendsto hθΛ
+  refine (isCondEVar_liminf fun n ↦ isCondEVar_apply_of_countable_range hm hF (hθn_meas n)
+    (hθn_Λ n) (hθn_fin n).countable).mono_ae hFθ (.of_forall fun ω ↦ ?_)
+  have htend : Tendsto (θn · ω) atTop (𝓝[Λ] (θ ω)) :=
+    tendsto_nhdsWithin_iff.2 ⟨hθn_lim ω, .of_forall fun n ↦ hθn_Λ n ω⟩
+  exact (lowerSemicontinuousWithinAt_iff_le_liminf.1 (hF_lsc ω _ (hθΛ ω))).trans
+    (liminf_le_liminf_of_le htend)
 
 /-! ### Finite products -/
 

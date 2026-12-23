@@ -30,12 +30,13 @@ process above is then a real nonnegative supermartingale with initial value `1`,
 inequality gives
 `P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
 
-With `ψ t = c t ^ 2 / 2` on `ℝ` this is the exponential supermartingale of conditionally
-sub-Gaussian increments (`LMLExplore.supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF`). With
-weights in `{0, 1}`, for instance the indicators `𝟙{A k = a}` that an arm `a` is pulled, and
-`ψ 0 = 0`, the exponent is `t S n - N n ψ t` for the sum `S n` of the selected variables and their
-number `N n`: these are the time-uniform Chernoff bounds of the observations of one arm along a run
-of any sampling rule, with `ψ` the cumulant generating function of a law dominating them.
+With `ψ t = c t ^ 2 / 2` on `ℝ` the process is the exponential supermartingale of conditionally
+sub-Gaussian increments, which `LMLExplore.supermartingale_exp_sum_mul_of_isCondSubgaussian` gives
+on any measurable space. With weights in `{0, 1}`, for instance the indicators `𝟙{A k = a}` that an
+arm `a` is pulled, and `ψ 0 = 0`, the exponent is `t S n - N n ψ t` for the sum `S n` of the
+selected variables and their number `N n`: these are the time-uniform Chernoff bounds of the
+observations of one arm along a run of any sampling rule, with `ψ` the cumulant generating function
+of a law dominating them.
 
 ## Main statements
 

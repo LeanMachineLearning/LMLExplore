@@ -205,8 +205,8 @@ end IdentTask
 /-! ### Deviations of the self-normalized statistic -/
 
 variable [MeasurableSpace α] [MeasurableSpace E] [BorelSpace E] [FiniteDimensional ℝ E]
-  {Ω : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
-  [IsProbabilityMeasure P] {alg : Algorithm Unit α ℝ} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+  {alg : Algorithm Unit α ℝ} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
   {Y : ℕ → Ω → ℝ} {θ : E}
 
 /-- **Deviations of the self-normalized statistic**, along a run of any sampling rule. In a linear
