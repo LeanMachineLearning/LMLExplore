@@ -9,6 +9,7 @@ public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.Bandits.WeightAlgorithm
 public import LMLExplore.Identification.GLR
 public import LMLExplore.SequentialLearning.ActionDeviation
+import LMLExplore.Probability.Kernel.Basic
 
 /-!
 # Top Two sampling rules
@@ -498,9 +499,8 @@ noncomputable def ofKernelCost (L : (n : ℕ) → Kernel (Hist Unit α 𝓨 n) �
     (hcost : ∀ n b j, Measurable fun h ↦ cost n h b j) : TopTwoRule α 𝓨 :=
   ofKernel L (fun n ↦ Kernel.deterministic (fun x ↦ costChallenger (cost n x.1) x.2)
       (measurable_from_prod_countable_left fun b ↦ measurable_costChallenger (hcost n b)))
-    fun n h b ↦ by
-      rw [Kernel.deterministic_apply' _ _ (measurableSet_singleton b)]
-      exact Set.indicator_of_notMem (costChallenger_ne (cost n h) b) _
+    fun n h b ↦
+      (Kernel.deterministic_apply_singleton_eq_zero_iff _).2 (costChallenger_ne (cost n h) b)
 
 variable {cost : (n : ℕ) → Hist Unit α 𝓨 n → α → α → ℝ≥0∞}
   {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j}

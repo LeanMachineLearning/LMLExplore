@@ -7,6 +7,8 @@ module
 
 public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.Identification.TopTwo.Basic
+import LMLExplore.Probability.Kernel.Basic
+import LMLExplore.SequentialLearning.FiniteActions
 
 /-!
 # Consistent leaders of Top Two sampling rules
@@ -35,6 +37,8 @@ sampling leader are within `r` of the empirical means with probability `1 - exp 
   empirical means.
 * `TopTwoRule.isConsistentLeader_deterministic_argmax_empMean'`: the empirical best leader is
   consistent.
+* `TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero`: an arm that is the empirical
+  best leader with positive probability has the largest empirical mean.
 * `TopTwoRule.IsConsistentLeader.eventually_forall_one_sub_le_measureReal`: if all the arms have
   been pulled often and the empirical mean of `a` is clearly the largest, a consistent leader is `a`
   with probability close to `1`.
@@ -88,9 +92,7 @@ lemma IsConsistentLeader.eventually_forall_le_measureReal_le (hL : IsConsistentL
   -- `T` is so large that an arm with `m T` pulls has been pulled `n₀` times and `C log T` times
   have hn₀T : (n₀ : ℝ) ≤ m T := by
     nlinarith [le_max_right |C| (n₀ : ℝ), Nat.cast_nonneg (α := ℝ) n₀]
-  have hbt : m T ≤ t := hb.trans (by
-    rw [pullCount'_eq_sum, ← card_filter]
-    exact (card_filter_le _ _).trans_eq (card_fin t))
+  have hbt : m T ≤ t := hb.trans (pullCount'_le t h b)
   have ht₀ : n₀ ≤ t := (Nat.cast_le.1 hn₀T).trans hbt
   have hCt : C * log t ≤ m T := by
     rcases Nat.eq_zero_or_pos t with rfl | ht0
@@ -131,18 +133,6 @@ lemma IsConsistentLeader.eventually_forall_one_sub_le_measureReal [Finite α]
 
 variable [Fintype α] [Nonempty α] [MeasurableSingletonClass α]
 
-omit [DecidableEq α] in
-/-- An arm that is the leader with positive probability, for the leader of largest index, has the
-largest index. -/
-lemma le_of_deterministic_argmax_singleton_ne_zero {X : Type*} [MeasurableSpace X]
-    {idx : X → α → ℝ} (h_meas : Measurable fun x ↦ argmax (idx x)) {x : X} {b : α}
-    (hb : Kernel.deterministic (fun x ↦ argmax (idx x)) h_meas x {b} ≠ 0) (c : α) :
-    idx x c ≤ idx x b := by
-  have hb' : argmax (idx x) = b := by
-    by_contra hne
-    exact hb (by simp [Kernel.deterministic_apply, hne])
-  exact hb' ▸ isMaxOn_univ_iff.1 (isMaxOn_argmax _) c
-
 /-- **Consistency of index leaders.** If for every `r > 0` there is `C` such that, for all large `n`
 and every history of `n` rounds, the index of every arm with at least `C log n` pulls is within `r`
 of its empirical mean, then the arm of largest index is a consistent leader. The UCB leader, with
@@ -170,5 +160,14 @@ lemma isConsistentLeader_deterministic_argmax_empMean'
       Kernel.deterministic (fun h : Hist Unit α ℝ n ↦ argmax (empMean' n h)) (h_meas n) :=
   isConsistentLeader_deterministic_argmax h_meas fun r hr ↦
     ⟨0, .of_forall fun _ _ _ _ ↦ by simpa using hr.le⟩
+
+/-- An arm that is the empirical best leader with positive probability has the largest empirical
+mean. -/
+lemma empMean'_le_of_deterministic_argmax_empMean'_ne_zero {n : ℕ}
+    {h_meas : Measurable fun h : Hist Unit α ℝ n ↦ argmax (empMean' n h)} {h : Hist Unit α ℝ n}
+    {b : α} (hb : Kernel.deterministic (fun h ↦ argmax (empMean' n h)) h_meas h {b} ≠ 0) (c : α) :
+    empMean' n h c ≤ empMean' n h b := by
+  obtain rfl : argmax (empMean' n h) = b := by simpa using hb
+  exact isMaxOn_univ_iff.1 (isMaxOn_argmax _) c
 
 end LMLExplore.Identification.TopTwoRule

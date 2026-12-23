@@ -319,9 +319,7 @@ private lemma exists_le_measureReal_and_pullCount'_le [MeasurableSingletonClass 
     exact one_le_card_mul_of_mem_simplex (mem_simplex_measureReal_singleton ℓ) hb
   refine ⟨b, hpb, or_iff_not_imp_left.2 fun hbv ↦ ?_⟩
   rw [not_le] at hbv
-  have hℓb : ℓ {b} ≠ 0 := fun h0 ↦ by
-    rw [measureReal_def, h0, ENNReal.toReal_zero] at hpb
-    exact hpb.not_gt (by positivity)
+  have hℓb : ℓ {b} ≠ 0 := (measureReal_ne_zero_iff).1 (hpb.trans_lt' (by positivity)).ne'
   have h_mem {c : α} (hc : v < pullCount' n h c) : empMean' n h c ∈ ρ.expFamilyMeans T :=
     Measure.Icc_subset_expFamilyMeans (hr c).1 (hr c).2 (Set.Ioo_subset_Icc_self (h_mean c hc))
   -- `b` has the largest empirical mean among the arms with more than `v` pulls

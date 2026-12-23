@@ -269,10 +269,9 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
     filter_upwards [hG, (tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop
       (n₁ : ℝ)] with T hGT hTn ω hω t htT ht hNa i hi hNi
     rw [pullCount_eq_pullCount' (O := O) (R' := Y)] at hNa hNi
-    have hLa : L t (history O A Y t ω) {a} ≠ 0 := fun h0 ↦ by
-      have h_half := hGT ω hω.2 t htT (le_trans (by gcongr; exact min_le_left _ _) ht)
-      rw [measureReal_def, h0, ENNReal.toReal_zero] at h_half
-      linarith [min_le_right ε (1 / 2)]
+    have h_half := hGT ω hω.2 t htT (le_trans (by gcongr; exact min_le_left _ _) ht)
+    have hLa : L t (history O A Y t ω) {a} ≠ 0 :=
+      (measureReal_ne_zero_iff).1 (h_half.trans_lt' (by linarith [min_le_right ε (1 / 2)])).ne'
     have h_ne := hn₁ t (Nat.cast_le.1 (hTn.trans ht)) _ (hE T ω hω.1 t ht) hNa _
       (fun h_mem h_best j hj ↦
         ⟨hcost_ge t _ a hLa h_mem h_best j hj, hcost_le t _ a hLa h_mem h_best j hj⟩) i hi hNi
@@ -410,15 +409,15 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
           (fun n h ↦ rec (empMean' n h)) hrec (hstop δ)) (Environment.bandit (ν μ)) /
         ENNReal.ofReal (log (1 / δ))) (𝓝[>] 0) ≤
       ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).betaCharTime μ β := by
-  have hb {n : ℕ} {h : Hist Unit α ℝ n} {b : α} :=
-    TopTwoRule.le_of_deterministic_argmax_singleton_ne_zero (idx := empMean' n) (x := h) (b := b)
-      (measurable_argmax.comp (Measurable.of_eval (hidx n)))
   simp only [TopTwoRule.ofIndexCost_def]
   exact limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_isConsistentLeader hT hν
     hμ hμ_inj ha hνμ hβ0 hβ1 (TopTwoRule.isConsistentLeader_deterministic_argmax_empMean' _) hg
-    (fun n h b hLb hbT j hj _ ↦ hcost_ge n h b (hb hLb) hbT j hj)
-    (fun n h b hLb hbT j hj _ ↦ hcost_le n h b (hb hLb) hbT j hj)
-    (fun n h b hLb ↦ hcost_le_rate n h b (hb hLb)) hrec_correct hr hthr
+    (fun n h b hLb hbT j hj _ ↦ hcost_ge n h b
+      (TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero hLb) hbT j hj)
+    (fun n h b hLb hbT j hj _ ↦ hcost_le n h b
+      (TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero hLb) hbT j hj)
+    (fun n h b hLb ↦ hcost_le_rate n h b
+      (TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero hLb)) hrec_correct hr hthr
 
 /-- **Asymptotic `β`-optimality of the Top Two algorithms with a consistent leader and a
 transportation cost challenger, for Gaussian arms.** Let the arms be Gaussian with a common variance
@@ -525,13 +524,12 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_gaussianBandit_div_log_le {σ
           (Environment.bandit (Bandits.gaussianBandit μ σ2)) /
         ENNReal.ofReal (log (1 / δ))) (𝓝[>] 0) ≤
       (baiTask (Bandits.gaussianBandit · σ2) id).betaCharTime μ β := by
-  have hb {n : ℕ} {h : Hist Unit α ℝ n} {b : α} :=
-    TopTwoRule.le_of_deterministic_argmax_singleton_ne_zero (idx := empMean' n) (x := h) (b := b)
-      (measurable_argmax.comp (Measurable.of_eval (hidx n)))
   simp only [TopTwoRule.ofIndexCost_def]
   exact limsup_expectedStoppingTime_topTwo_baiTask_gaussianBandit_div_log_le_of_isConsistentLeader
     hσ2 hμ_inj ha hβ0 hβ1 (TopTwoRule.isConsistentLeader_deterministic_argmax_empMean' _) hg
-    (fun n h b hLb j hj _ ↦ hcost_ge n h b (hb hLb) j hj)
-    (fun n h b hLb ↦ hcost_le n h b (hb hLb)) hrec_correct hr hthr
+    (fun n h b hLb j hj _ ↦ hcost_ge n h b
+      (TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero hLb) j hj)
+    (fun n h b hLb ↦ hcost_le n h b
+      (TopTwoRule.empMean'_le_of_deterministic_argmax_empMean'_ne_zero hLb)) hrec_correct hr hthr
 
 end LMLExplore.Identification

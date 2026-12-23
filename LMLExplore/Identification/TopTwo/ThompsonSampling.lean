@@ -122,13 +122,18 @@ lemma isConsistentLeader_gaussianTSLeader (σ2 : ℝ≥0) :
         exact hc.not_gt hn
       rw [Bandits.gaussianTSLaw_of_pullCount'_ne_zero hc', zero_div, gaussianReal_zero_var,
         Measure.map_dirac' (by fun_prop)]
-    have h_lt : empMean' n h b < empMean' n h j := by linarith
+    -- the sample of `b` is almost surely less than `μ̂_j`, and the sample of `j` is not
+    have h_b : Bandits.gaussianTSLaw 0 n h b (Set.Ici (empMean' n h j : EReal)) = 0 := by
+      rw [h_law hb, dirac_eq_zero_iff_notMem measurableSet_Ici, Set.notMem_Ici,
+        EReal.coe_lt_coe_iff]
+      linarith
+    have h_j : Bandits.gaussianTSLaw 0 n h j (Set.Iio (empMean' n h j : EReal)) = 0 := by
+      rw [h_law hj, dirac_eq_zero_iff_notMem measurableSet_Iio]
+      exact Set.self_notMem_Iio
     have h_le := Bandits.measure_pi_argmax_eq_le_add (Bandits.gaussianTSLaw 0 n h) b j
       (empMean' n h j : EReal)
-    rw [h_law hb, h_law hj, ← gaussianTSLeader_apply_singleton] at h_le
-    have h_zero : gaussianTSLeader 0 n h {b} = 0 := by simpa [h_lt] using h_le
-    rw [measureReal_def, h_zero, ENNReal.toReal_zero]
-    exact hp.le
+    rw [h_b, h_j, add_zero, ← gaussianTSLeader_apply_singleton] at h_le
+    exact ((measureReal_eq_zero_iff).2 (nonpos_iff_eq_zero.1 h_le)).trans_le hp.le
   · -- each of the two terms of the bound is at most `exp (-log n)`
     have hσ2' : (0 : ℝ) < σ2 := by positivity
     refine ⟨8 * σ2 / r ^ 2, ?_⟩
