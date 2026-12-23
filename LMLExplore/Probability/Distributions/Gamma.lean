@@ -10,6 +10,7 @@ public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Analysis.SpecialFunctions.IncompleteGamma.Basic
+import LMLExplore.Probability.Moments.MGF.Dominated
 import TauCeti.Probability.Distributions.Gamma.Cdf
 
 /-!
@@ -73,26 +74,18 @@ theorem measureReal_sum_gammaMeasure_le_mul_card_le {ι Ω : Type*} {mΩ : Measu
     {P : Measure Ω} {X : ι → Ω → ℝ} (h_indep : iIndepFun X P) (ha : 0 < a) (hr : 0 < r)
     (hX : ∀ i, HasLaw (X i) (gammaMeasure a r) P) {β : ℝ} (hβ : 0 < β) (s : Finset ι) :
     P.real {ω | ∑ i ∈ s, X i ω ≤ β * s.card} ≤ (exp 1 * (r * β) ^ a) ^ s.card := by
-  have := h_indep.isProbabilityMeasure
   have ht : -β⁻¹ < r := (neg_lt_zero.2 (inv_pos.2 hβ)).trans hr
   -- Chernoff's method at `t = -1 / β`
-  have hmgf (i : ι) : mgf (X i) P (-β⁻¹) = (1 + (r * β)⁻¹) ^ (-a) := by
-    rw [← mgf_id_map (hX i).aemeasurable, (hX i).map_eq,
-      TauCeti.Probability.mgf_id_gammaMeasure ha hr ht]
+  refine (h_indep.measureReal_sum_le_le_exp_mul_mgf_pow (Λ := univ)
+    (fun i _ ↦ ((hX i).identDistrib HasLaw.id).mgfDominatedOn) (β * s.card) (mem_univ _)
+    (neg_nonpos.2 (inv_nonneg.2 hβ.le))
+    (TauCeti.Probability.integrable_exp_mul_id_gammaMeasure ha hr ht)).trans ?_
+  have hmgf : mgf id (gammaMeasure a r) (-β⁻¹) = (1 + (r * β)⁻¹) ^ (-a) := by
+    rw [TauCeti.Probability.mgf_id_gammaMeasure ha hr ht]
     congr 1
     field_simp
     ring
-  have hmgf_sum : mgf (∑ i ∈ s, X i) P (-β⁻¹) = ((1 + (r * β)⁻¹) ^ (-a)) ^ s.card := by
-    rw [h_indep.mgf_sum₀ (fun i ↦ (hX i).aemeasurable), Finset.prod_congr rfl fun i _ ↦ hmgf i,
-      Finset.prod_const]
-  have hint : Integrable (fun ω ↦ exp (-β⁻¹ * (∑ i ∈ s, X i) ω)) P := by
-    by_contra h
-    rw [mgf_undef h] at hmgf_sum
-    exact (pow_pos (by positivity : 0 < (1 + (r * β)⁻¹) ^ (-a)) s.card).ne hmgf_sum
-  have h := measure_le_le_exp_mul_mgf (β * s.card) (neg_nonpos.2 (inv_nonneg.2 hβ.le)) hint
-  simp only [hmgf_sum, Finset.sum_apply] at h
-  refine h.trans ?_
-  rw [show -(-β⁻¹) * (β * s.card) = s.card * 1 by field_simp, exp_natCast_mul, ← mul_pow]
+  rw [hmgf, show -(-β⁻¹) * (β * s.card) = s.card * 1 by field_simp, exp_natCast_mul, ← mul_pow]
   gcongr
   rw [rpow_neg (by positivity), ← inv_rpow (by positivity)]
   gcongr
