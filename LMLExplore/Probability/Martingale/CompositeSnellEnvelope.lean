@@ -18,7 +18,8 @@ time. The **composite Snell envelope** of a process `E : ℕ → Ω → ℝ≥0�
 supremum, over the laws `P ∈ S` and the bounded stopping times `τ ≥ n`, of the conditional
 expectations of `E τ` given `ℱ n` under `P`. When `S` is fork-convex, it is the smallest process
 that dominates `E` and is a nonnegative supermartingale under every member of `S`
-[RRLK22, Theorem 14]. For one law it is the Snell envelope `ProbabilityTheory.snellEnvelope`.
+[RRLK22, Theorem 14]. For one law it is almost everywhere the Snell envelope
+`ProbabilityTheory.snellEnvelope`.
 
 Under a member `Q` of `S`, the conditional expectations under another member `P` have a meaning only
 where `P` charges the past, that is where the density of `P` with respect to `R` on `ℱ n` does not
@@ -38,7 +39,8 @@ that dominate `E`, but it may fail to be a supermartingale.
   `ProbabilityTheory.compositeSnellEnvelope_ae_le`: at every time `n` it is the `R`-almost
   everywhere least `ℱ n`-measurable function above the Snell envelope of each member `P` of `S`,
   `P`-almost everywhere.
-* `ProbabilityTheory.compositeSnellEnvelope_singleton`: for one law it is the Snell envelope.
+* `ProbabilityTheory.compositeSnellEnvelope_singleton`: for one law, with itself as reference
+  measure, it is almost everywhere the Snell envelope.
 * `ProbabilityTheory.ae_le_compositeSnellEnvelope`: it dominates the process under every member.
 * `ProbabilityTheory.setLIntegral_compositeSnellEnvelope`: for a fork-convex `S`, its integral over
   an `ℱ n`-measurable set under `Q ∈ S` is the supremum of the integrals of `E τ` under the members
@@ -149,8 +151,8 @@ theorem compositeSnellEnvelope_ae_le [SigmaFiniteFiltration R ℱ]
     hle')] with ω hω
   exact indicator_apply_le hω
 
-/-- For one law `P`, with itself as reference measure, the composite Snell envelope is the Snell
-envelope. -/
+/-- For one law `P`, with itself as reference measure, the composite Snell envelope is `P`-almost
+everywhere the Snell envelope. -/
 theorem compositeSnellEnvelope_singleton [SigmaFiniteFiltration P ℱ] :
     compositeSnellEnvelope E ℱ {P} P n =ᵐ[P] snellEnvelope E ℱ P n :=
   (compositeSnellEnvelope_ae_le (by simpa) (adapted_snellEnvelope E ℱ P n)

@@ -16,8 +16,8 @@ needs no integrability of `X`:
 * it is almost everywhere below an `m`-measurable function `Y` exactly when the set integrals of
   `X` over `m`-measurable sets are below those of `Y`;
 * it commutes with pasting two functions along an `m`-measurable set;
-* it does not change when `P` is replaced by a measure with an `m`-measurable density with respect
-  to `P`.
+* when `P` is replaced by a measure with an `m`-measurable density with respect to `P`, it is
+  unchanged almost everywhere for the new measure, if `X` is almost everywhere measurable.
 
 The first two need no measurability of `X` either. The second fact makes the conditional
 expectations of the values of a process at the stopping times after a given time a family directed
@@ -30,8 +30,9 @@ under several laws can be compared.
   function through set integrals.
 * `MeasureTheory.condLExp_piecewise`: `P⁻[s.piecewise X Y|m] =ᵐ[P] s.piecewise P⁻[X|m] P⁻[Y|m]`
   for an `m`-measurable set `s`.
-* `MeasureTheory.condLExp_withDensity_of_measurable`: `(P.withDensity g)⁻[X|m]` is `P⁻[X|m]`, for
-  an `m`-measurable density `g`.
+* `MeasureTheory.condLExp_withDensity_of_measurable`:
+  `(P.withDensity g)⁻[X|m] =ᵐ[P.withDensity g] P⁻[X|m]` for an `m`-measurable density `g` and an
+  almost everywhere measurable `X`.
 -/
 
 public section

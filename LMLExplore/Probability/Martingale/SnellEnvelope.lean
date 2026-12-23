@@ -49,8 +49,9 @@ the expectation at time `0` follow; minimality is optional stopping for bounded 
   `ProbabilityTheory.snellEnvelope_ae_le_iff`: the Snell envelope at time `n` is the almost
   everywhere least function above the conditional expectations at the bounded stopping times
   after `n`.
-* `ProbabilityTheory.snellEnvelope_withDensity`: the Snell envelope at time `n` does not change with
-  an `ℱ n`-measurable change of density.
+* `ProbabilityTheory.snellEnvelope_withDensity`: for a process of measurable functions, an
+  `ℱ n`-measurable change of density leaves the Snell envelope at time `n` unchanged almost
+  everywhere for the new measure.
 * `ProbabilityTheory.ae_le_snellEnvelope`: the Snell envelope of an adapted process dominates it.
 * `ProbabilityTheory.setLIntegral_snellEnvelope`: its integral over an `ℱ n`-measurable set is the
   supremum of the integrals of the process at the bounded stopping times after `n`, and
