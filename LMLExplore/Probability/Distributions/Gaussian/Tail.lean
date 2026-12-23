@@ -36,6 +36,7 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
   `t ≥ 0`.
 * `LMLExplore.measureReal_Ici_gaussianReal_le_exp`: the Chernoff bound
   `P(X ≥ t) ≤ exp (-(t - μ)² / (2 v))` for `X ~ N(μ, v)` and `t ≥ μ`, for every variance `v`.
+* `LMLExplore.measureReal_Iic_gaussianReal_le_exp`: the same bound for `P(X ≤ t)` and `t ≤ μ`.
 * `LMLExplore.lintegral_inv_gaussianReal_Ioi_sub_one_le`: for `a > 0` and `U ∼ N(-a, 1)`,
   `𝔼[1 / P(Z > U) - 1] ≤ exp (-a² / 4) / √2 + exp (-a² / 2) (1 / a + 1 / a²)`.
 
@@ -260,6 +261,18 @@ lemma measureReal_Ici_gaussianReal_le_exp {μ t : ℝ} (v : ℝ≥0) (ht : μ �
   convert h using 2
   ext x
   simp
+
+/-- The Chernoff bound for the lower tail of a Gaussian distribution: for `X ~ N(μ, v)` and
+`t ≤ μ`, `P(X ≤ t) ≤ exp (-(t - μ)² / (2 v))`. It holds for every variance `v`: for `v = 0` the
+right-hand side is `exp 0 = 1` with Lean's division by zero. -/
+lemma measureReal_Iic_gaussianReal_le_exp {μ t : ℝ} (v : ℝ≥0) (ht : t ≤ μ) :
+    (gaussianReal μ v).real (Iic t) ≤ exp (-(t - μ) ^ 2 / (2 * v)) := by
+  have h := measureReal_Ici_gaussianReal_le_exp v (neg_le_neg ht)
+  rw [← gaussianReal_map_neg, map_measureReal_apply measurable_neg measurableSet_Ici] at h
+  convert h using 2
+  · ext x
+    simp
+  · ring
 
 /-- `P(Z ≥ t) ≤ exp (-t² / 2) / 2` for a standard Gaussian `Z` and `t ≥ 0`. -/
 lemma measureReal_Ici_gaussianReal_zero_one_le_exp {t : ℝ} (ht : 0 ≤ t) :

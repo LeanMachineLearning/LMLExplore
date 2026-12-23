@@ -60,6 +60,9 @@ is `1 / s`, here `σ² / s`.
 * `gaussianTSStackLaw_Ioi_le_inv_of_add_sqrt_lt`: the perturbation of an arm pulled `s ≠ 0` times
   exceeds a level `c` with probability at most `1 / n` as soon as the UCB index
   `μ̂ + √(2 σ² log n / s)` of the arm is below `c`, by the Gaussian Chernoff bound.
+* `measureReal_pi_gaussianTSLaw_argmax_eq_le`: if the empirical mean of the arm `b` is below that of
+  the arm `j` by at least `r ≥ 0`, then `b` has the largest perturbation with probability at most
+  `exp (-T_b r² / (8 σ²)) + exp (-T_j r² / (8 σ²))`.
 * `sum_streamMeasure_inv_lt_gaussianTSStackLaw_Ioi_le`: [LS, Exercise 36.6(b)]: for a
   σ²-sub-Gaussian arm `i` of mean `μ_i < c`, the expected number of sample sizes `s < n` at which
   the perturbation of `i` exceeds `c` with probability more than `1 / n` is at most
@@ -254,6 +257,53 @@ lemma gaussianTSStackLaw_Ioi_le_inv_of_add_sqrt_lt {c : ℝ} (n : ℕ) (hs : s �
     _ = (n : ℝ≥0∞)⁻¹ := by
         rw [Real.exp_neg, Real.exp_log (by positivity), ENNReal.ofReal_inv_of_pos (by positivity),
           ENNReal.ofReal_natCast]
+
+/-- **An arm whose empirical mean is not the largest is rarely the best arm of a Gaussian posterior
+sample.** If the empirical mean of the arm `b` is below that of the arm `j` by at least `r ≥ 0`, the
+arm `b` has the largest of the perturbations of Gaussian Thompson sampling with probability at most
+`exp (-T_b r² / (8 σ²)) + exp (-T_j r² / (8 σ²))`, where `T_b` and `T_j` are the numbers of pulls of
+the two arms. For `σ² = 0` the right-hand side is `2` with Lean's division by zero. -/
+lemma measureReal_pi_gaussianTSLaw_argmax_eq_le {α : Type*} [Fintype α] [Nonempty α]
+    [DecidableEq α] {n : ℕ} {h : Hist Unit α ℝ n} {b j : α} {r : ℝ} (hr : 0 ≤ r)
+    (hbj : empMean' n h b + r ≤ empMean' n h j) :
+    (Measure.pi (gaussianTSLaw σ2 n h)).real {θ | argmax θ = b} ≤
+      Real.exp (-(pullCount' n h b * r ^ 2 / (8 * σ2))) +
+        Real.exp (-(pullCount' n h j * r ^ 2 / (8 * σ2))) := by
+  -- if one of the arms has not been pulled, the right-hand side is at least `1`
+  rcases eq_or_ne (pullCount' n h b) 0 with hb | hb
+  · simpa [hb] using measureReal_le_one.trans (le_add_of_nonneg_right (Real.exp_pos _).le)
+  rcases eq_or_ne (pullCount' n h j) 0 with hj | hj
+  · simpa [hj] using measureReal_le_one.trans (le_add_of_nonneg_left (Real.exp_pos _).le)
+  -- otherwise, the perturbation of `b` is above `c` or that of `j` is below `c`
+  set c := empMean' n h b + r / 2 with hc
+  have h_exp {s : ℕ} (hs : s ≠ 0) {x : ℝ} (hx : r ^ 2 / 4 ≤ x ^ 2) :
+      Real.exp (-x ^ 2 / (2 * ((σ2 / s : ℝ≥0) : ℝ))) ≤ Real.exp (-(s * r ^ 2 / (8 * σ2))) := by
+    have hs' : (0 : ℝ) < s := by positivity
+    calc Real.exp (-x ^ 2 / (2 * ((σ2 / s : ℝ≥0) : ℝ)))
+    _ ≤ Real.exp (-(r ^ 2 / 4) / (2 * ((σ2 / s : ℝ≥0) : ℝ))) := by gcongr
+    _ = _ := by
+      congr 1
+      push_cast
+      field_simp
+      ring
+  have h₁ : (gaussianTSLaw σ2 n h b).real (Set.Ici (c : EReal)) ≤
+      Real.exp (-(pullCount' n h b * r ^ 2 / (8 * σ2))) := by
+    rw [gaussianTSLaw_of_pullCount'_ne_zero hb, map_measureReal_apply (by fun_prop)
+      measurableSet_Ici, EReal.preimage_coe_Ici]
+    exact (measureReal_Ici_gaussianReal_le_exp _ (by linarith)).trans
+      (h_exp hb (by rw [hc]; nlinarith))
+  have h₂ : (gaussianTSLaw σ2 n h j).real (Set.Iio (c : EReal)) ≤
+      Real.exp (-(pullCount' n h j * r ^ 2 / (8 * σ2))) := by
+    rw [gaussianTSLaw_of_pullCount'_ne_zero hj, map_measureReal_apply (by fun_prop)
+      measurableSet_Iio, EReal.preimage_coe_Iio]
+    exact (measureReal_mono Set.Iio_subset_Iic_self).trans
+      ((measureReal_Iic_gaussianReal_le_exp _ (by linarith)).trans
+        (h_exp hj (by rw [hc]; nlinarith)))
+  refine le_trans ?_ (add_le_add h₁ h₂)
+  simp only [measureReal_def]
+  rw [← ENNReal.toReal_add (measure_ne_top _ _) (measure_ne_top _ _)]
+  exact ENNReal.toReal_mono (by finiteness)
+    (measure_pi_argmax_eq_le_add (gaussianTSLaw σ2 n h) b j (c : EReal))
 
 /-- **[LS, Exercise 36.6(b)].** Let arm `i` be σ²-sub-Gaussian with mean `μ_i` and let `c > μ_i`.
 In the reward-stack model `streamMeasure ν`, write `G_{i s}` for the probability that the
