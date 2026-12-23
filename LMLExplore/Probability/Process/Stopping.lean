@@ -5,7 +5,6 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.MeasurableSpace.Instances
 public import Mathlib.Probability.Process.Stopping
 public import LMLExplore.Data.ENat.Basic
 public import TauCeti.Probability.Process.Filtration.Comp
@@ -16,10 +15,8 @@ import Mathlib.MeasureTheory.Function.FactorsThrough
 
 A stopping time of a filtration indexed by `ℕ` takes values in `WithTop ℕ`, which Mathlib equips
 with its Borel σ-algebra, and `IsStoppingTime.measurable'` is measurability for that σ-algebra.
-The same type seen as `ℕ∞` carries the discrete σ-algebra `⊤`; the two instances are not
-syntactically equal. This file states measurability of such a stopping time for the discrete
-σ-algebra of `ℕ∞`. It also restates Mathlib's stopping-time API for `WithTop ℕ`-valued times at
-the cast `(n : WithTop ℕ)` of a natural number.
+This file restates Mathlib's stopping-time API for `WithTop ℕ`-valued times at the cast
+`(n : WithTop ℕ)` of a natural number.
 
 A process that is adapted, in the sense of measurability, to a filtration indexed by a discrete
 order stays adapted when it is stopped at a stopping time; Mathlib states this for strongly adapted
@@ -34,8 +31,6 @@ which the process dominates its lift.
 
 ## Main statements
 
-* `MeasureTheory.IsStoppingTime.measurable_enat`: a stopping time `τ : Ω → ℕ∞` of a filtration
-  indexed by `ℕ` is measurable for the discrete σ-algebra of `ℕ∞`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
@@ -72,21 +67,6 @@ which the process dominates its lift.
 public section
 
 open TopologicalSpace
-
-namespace MeasureTheory.IsStoppingTime
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {f : Filtration ℕ mΩ} {τ : Ω → ℕ∞}
-
-/-- A stopping time `τ : Ω → ℕ∞` of a filtration indexed by `ℕ` is measurable for the discrete
-σ-algebra of `ℕ∞`.
-
-`IsStoppingTime.measurable'` gives measurability for the Borel σ-algebra of `WithTop ℕ`, a
-different instance on the same type. -/
-lemma measurable_enat (hτ : IsStoppingTime f τ) : Measurable τ :=
-  -- the preimage of each (Borel-measurable) singleton is measurable
-  measurable_to_countable' fun x ↦ hτ.measurable' (measurableSet_singleton (α := WithTop ℕ) x)
-
-end MeasureTheory.IsStoppingTime
 
 namespace MeasureTheory
 
@@ -151,10 +131,9 @@ theorem iUnion_setOf_le_natCast (τ : Ω → WithTop ℕ) :
 is finite and comes no later than `σ` is measurable. -/
 theorem IsStoppingTime.measurableSet_le_and_lt_top (hτ : IsStoppingTime ℱ τ) {σ : Ω → WithTop ℕ}
     (hσ : IsStoppingTime ℱ σ) : MeasurableSet {ω | τ ω ≤ σ ω ∧ τ ω < ⊤} :=
-  -- the preimage under `(τ, σ)` of a set of pairs of times, all of which are measurable for the
-  -- discrete σ-algebra of `ℕ∞`, which is by definition `WithTop ℕ`
-  (hτ.measurable_enat.prodMk hσ.measurable_enat)
-    (.of_discrete (s := {p : ℕ∞ × ℕ∞ | p.1 ≤ p.2 ∧ p.1 < ⊤}))
+  -- the preimage under `(τ, σ)` of a set of pairs of times, all of which are measurable
+  (hτ.measurable'.prodMk hσ.measurable')
+    (.of_discrete (s := {p : WithTop ℕ × WithTop ℕ | p.1 ≤ p.2 ∧ p.1 < ⊤}))
 
 end NatCast
 

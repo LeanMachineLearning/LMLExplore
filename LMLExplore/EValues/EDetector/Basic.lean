@@ -177,11 +177,10 @@ theorem mono (hM : IsEDetector M ℱ S) (hN : Adapted ℱ N) (hNM : N ≤ M) : I
 
 /-- An e-detector vanishes at time `0`, almost surely under every member of the null. -/
 theorem apply_zero_ae_eq_zero (hM : IsEDetector M ℱ S) (hP : P ∈ S) : M 0 =ᵐ[P] 0 := by
-  -- `ℕ∞` is by definition `WithTop ℕ`, so the time `((0 : ℕ) : WithTop ℕ)` is `(0 : ℕ∞)`
   have h : ∫⁻ ω, stoppedValue M (fun _ ↦ ((0 : ℕ) : WithTop ℕ)) ω ∂P ≤
-      ∫⁻ _, ENat.toENNReal (0 : ℕ∞) ∂P :=
+      ∫⁻ _, ENat.toENNReal (0 : WithTop ℕ) ∂P :=
     hM.lintegral_le _ (isStoppingTime_natCast 0) (fun _ ↦ WithTop.natCast_ne_top 0) P hP
-  rw [stoppedValue_natCast, ENat.toENNReal_zero, lintegral_zero, nonpos_iff_eq_zero] at h
+  rw [stoppedValue_natCast, ENat.toENNReal_withTop_zero, lintegral_zero, nonpos_iff_eq_zero] at h
   exact (lintegral_eq_zero_iff (hM.measurable 0)).1 h
 
 /-- The bound of an e-detector at every stopping time `τ` with values in `WithTop ℕ`, with the value
@@ -213,7 +212,7 @@ theorem mul_measure_hittingAfter_le_lintegral (hM : IsEDetector M ℱ S) (hP : P
           stoppedValueLimsup_eq_stoppedValue hω.2.ne]
         exact hittingAfter_mem_set_of_ne_top hω.2.ne
       · simp [indicator_of_notMem hω]
-    _ ≤ ∫⁻ ω, ENat.toENNReal (min (T ω) (σ ω)) ∂P :=
+    _ ≤ ∫⁻ ω, ENat.toENNReal (min (T ω) (σ ω) : WithTop ℕ) ∂P :=
       hM.lintegral_stoppedValueLimsup_le (hT.min hσ) hP
     _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
       lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_right _ _)
@@ -228,7 +227,7 @@ theorem inv_mul_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈
   have hτ : IsStoppingTime ℱ (hittingAfter M (Ici α⁻¹) 0) :=
     hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   -- the threshold rule at the horizon `σ = τ`
-  exact mul_measure_univ_le_lintegral_toENNReal_of_le_self hτ.measurable_enat.aemeasurable
+  exact mul_measure_univ_le_lintegral_toENNReal_of_le_self hτ.measurable'.aemeasurable
     (hM.mul_measure_hittingAfter_le_lintegral hP α⁻¹ 0 hτ)
 
 /-- **Average run length** [SRR24, Theorem 2.4]. The first time at which an e-detector reaches
@@ -460,8 +459,8 @@ theorem isEDetector_shiryaevRoberts (hΛ : ∀ j, IsEProcessFrom (Λ j) j ℱ S)
             fun _ hω ↦ mem_ofPred.2 (Nat.cast_le.2 (mem_ofPred.1 hω).le)
     _ = ∫⁻ ω, (τ ω : ℝ≥0∞) ∂P := by
         -- the tail-sum formula for the expectation of `τ`
-        simpa using (lintegral_toENNReal_eq_tsum_measure_lt (μ := P) (f := fun ω ↦ (τ ω : ℕ∞))
-          ((measurable_of_countable _).comp hτ_meas).aemeasurable).symm
+        simpa using (lintegral_toENNReal_eq_tsum_measure_lt (μ := P)
+          (f := fun ω ↦ (τ ω : WithTop ℕ)) hτ'.measurable'.aemeasurable).symm
 
 /-- **The CUSUM e-detector** [SRR24, Definition 2.6]. For e-processes `Λ j` from each time `j`, the
 CUSUM process `n ↦ max_{j < n} Λ j n` is an e-detector. -/
@@ -496,9 +495,8 @@ theorem cusum_prod_Ico_succ (F : ℕ → Ω → ℝ≥0∞) (n : ℕ) (ω : Ω) 
 that is finite everywhere. -/
 theorem isEDetector_natCast : IsEDetector (fun n _ ↦ (n : ℝ≥0∞)) ℱ S := by
   refine ⟨fun _ ↦ measurable_const, fun τ _ hτ_top P _ ↦ le_of_eq (lintegral_congr fun ω ↦ ?_)⟩
-  obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1 (hτ_top ω)
-  simp only [stoppedValue, ← hk, ENat.some_eq_natCast, WithTop.untopA_natCast]
-  exact (ENat.toENNReal_coe k).symm
+  obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top (hτ_top ω)
+  simp only [stoppedValue, hk, WithTop.untopA_natCast, ENat.toENNReal_withTop_natCast]
 
 /-- **The calibrated process** of a process `M` [Ram26, Remark 4.13]: the mixture
 `n ↦ (1 - ρ) M n + ρ n` of `M` with the clock `n ↦ n`. -/

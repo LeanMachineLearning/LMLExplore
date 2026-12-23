@@ -171,12 +171,13 @@ theorem isStoppingTime_piLT_iff_dependsOnBefore {σ : (ℕ → 𝓧) → ℕ} :
     simp
 
 /-- **A stopping time capped at a constant is a round.** For a stopping time `T` of the filtration
-`Filtration.piLT` of the observations, with values in `ℕ∞`, and a constant `M`, the random
+`Filtration.piLT` of the observations, with values in `WithTop ℕ`, and a constant `M`, the random
 time `min T M`, read in `ℕ`, is measurable and determined by the observations before it. -/
-theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → ℕ∞}
+theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → WithTop ℕ}
     (hT : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) T) (M : ℕ) :
-    Measurable (fun ω ↦ ENat.toNat (min (T ω) M)) ∧
-      DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) M)) (fun ω ↦ ENat.toNat (min (T ω) M)) := by
+    Measurable (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) ∧
+      DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ))
+        (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) := by
   refine isStoppingTime_piLT_iff_dependsOnBefore.1 ?_
   -- `min T M` is finite, so it is the cast of its value in `ℕ`
   convert hT.min_const M using 2 with ω
@@ -571,20 +572,20 @@ theorem natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount
     simp
 
 /-- **The renewal bound for a capped stopping time.** Let `T ≥ 1` be a stopping time of
-`Filtration.piLT`, with values in `ℕ∞`, and `M ≥ 1`. Under the i.i.d. law of a probability measure
-`Q` under which `T` has a finite expectation `𝔼 T`, the number `N_n` of rounds of duration
+`Filtration.piLT`, with values in `WithTop ℕ`, and `M ≥ 1`. Under the i.i.d. law of a probability
+measure `Q` under which `T` has a finite expectation `𝔼 T`, the number `N_n` of rounds of duration
 `min T M`, restarted each time they end, completed within the first `n` observations satisfies
 `(n + 1) / 𝔼 T - 1 ≤ 𝔼 N_n`. -/
-theorem add_one_div_sub_one_le_integral_restartCount_toNat_min {T : (ℕ → 𝓧) → ℕ∞}
+theorem add_one_div_sub_one_le_integral_restartCount_toNat_min {T : (ℕ → 𝓧) → WithTop ℕ}
     (hT : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) T) (hT1 : ∀ ω, 1 ≤ T ω)
     {M : ℕ} (hM : 1 ≤ M) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≠ ⊤) (n : ℕ) :
     ((n : ℝ) + 1) / (∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)).toReal - 1 ≤
-      ∫ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M)) n ω : ℝ)
+      ∫ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) n ω : ℝ)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
   obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT M
   set μ := ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  set EN := ∫⁻ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M)) n ω : ℝ≥0∞)
+  set EN := ∫⁻ ω, (restartCount (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) n ω : ℝ≥0∞)
     ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
   have hENtop : EN ≠ ⊤ := by
     refine ne_top_of_le_ne_top (ENNReal.natCast_ne_top n) ?_
@@ -596,8 +597,7 @@ theorem add_one_div_sub_one_le_integral_restartCount_toNat_min {T : (ℕ → �
     refine (natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount hσ hσm
       (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hM) Q n).trans (mul_le_mul' (lintegral_mono
         fun ω ↦ ?_) le_rfl)
-    rw [← ENat.toENNReal_coe,
-      ENat.natCast_toNat (ne_top_of_le_ne_top (ENat.natCast_ne_top M) (min_le_right _ _))]
+    rw [← ENat.toENNReal_withTop_natCast, ENat.natCast_toNat_min]
     exact ENat.toENNReal_le.2 (min_le_left _ _)
   -- Step 2: in `ℝ`, where `𝔼 T > 0`
   have h2 : (n : ℝ) + 1 ≤ μ.toReal * (1 + EN.toReal) := by

@@ -358,8 +358,6 @@ theorem IsDeltaCorrectOnStop.klBer_le_designGrowth [DecidableEq α]
   congr 1
   refine lintegral_congr_ae (hτae.mono fun ω hω ↦ ?_)
   obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-  simp only [← IdentAlg.stoppingTime_def, ht, WithTop.untopA_natCast]
-  -- `ENat.toNat_natCast` is stated for the cast into `ℕ∞`, which is defined as `WithTop ℕ`
-  exact congrArg (fun n : ℕ ↦ (pullCount IT.action a n ω : ℝ≥0∞)) (ENat.toNat_natCast t).symm
+  simp only [← IdentAlg.stoppingTime_def, ht, WithTop.untopA_natCast, ENat.toNat_withTop_natCast]
 
 end LMLExplore.Identification.IdentTask

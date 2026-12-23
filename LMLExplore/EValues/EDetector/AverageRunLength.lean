@@ -193,7 +193,7 @@ theorem IsOptionallyARLValid.mul_measure_univ_le_lintegral (hT : IsOptionallyARL
     (hP : P ∈ S) : γ * P univ ≤ ∫⁻ ω, ENat.toENNReal (T ω) ∂P :=
   -- the validity bound at the horizon `σ = T`
   mul_measure_univ_le_lintegral_toENNReal_of_le_self
-    hT.isAlarm.isStoppingTime.measurable_enat.aemeasurable
+    hT.isAlarm.isStoppingTime.measurable'.aemeasurable
     (hT.mul_measure_le T hT.isAlarm.isStoppingTime P hP)
 
 /-- An optional-horizon ARL-valid alarm at scale `γ` has robust average run length at least `γ`
@@ -215,8 +215,7 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
     ext fun ω ↦ and_iff_left_of_imp fun h ↦ h.trans_lt (WithTop.natCast_lt_top n)
   refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le _ (isStoppingTime_natCast n) P
     hP)).trans_eq ?_
-  rw [lintegral_const, measure_univ, mul_one]
-  exact ENat.toENNReal_coe n
+  rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
 
 /-! ### Optional-horizon validity is e-detector representability -/
 

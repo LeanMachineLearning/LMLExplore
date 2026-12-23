@@ -159,11 +159,9 @@ lemma tsum_setLIntegral_notStoppedSet {P : Measure Ω} (hO : ∀ n, Measurable (
   refine lintegral_congr_ae ?_
   filter_upwards [hτ] with ω hω
   have h_ind (t : ℕ) : (history O X Y t ⁻¹' notStoppedSet S t).indicator (f t) ω =
-      {t : ℕ | (t : ℕ∞) < hittingAfter (sigmaHistory O X Y) S 0 ω}.indicator
+      {t : ℕ | (t : WithTop ℕ) < hittingAfter (sigmaHistory O X Y) S 0 ω}.indicator
         (fun t ↦ f t ω) t := by
-    simp only [indicator, mem_preimage, history_mem_notStoppedSet_iff]
-    -- Both conditions are `t < τ ω`, with `t` cast to `WithTop ℕ` and to `ℕ∞ = WithTop ℕ`.
-    congr 1
+    simp only [indicator, mem_preimage, history_mem_notStoppedSet_iff, mem_ofPred_eq]
   simp_rw [h_ind]
   exact LMLExplore.tsum_indicator_natCast_lt_eq_sum_range hω fun t ↦ f t ω
 
@@ -564,7 +562,7 @@ lemma stoppedProcess_sigmaHistory_succ_of_mem_notStoppedSet {M : ℕ}
       sigmaHistory O X Y (M + 1) ω := by
   refine stoppedProcess_eq_of_le ?_
   have h_lt := history_mem_notStoppedSet_iff.1 hω
-  exact_mod_cast Order.add_one_le_of_lt (α := ℕ∞) h_lt
+  exact_mod_cast ENat.natCast_add_one_le_iff.2 h_lt
 
 /-- If round `M` is not played, the history stopped at the time `M + 1` is the history stopped at
 the time `M`. -/
@@ -763,8 +761,7 @@ lemma IsAlgEnvSeq.lintegral_toENNReal_hittingAfter (h : IsAlgEnvSeq O X Y alg en
     ((h.hasLaw_stoppedValue_sigmaHistory hS).lintegral_comp (f := fun x ↦ (x.1 : ℝ≥0∞))
       (measurable_from_nat.comp measurable_sigma_fst).aemeasurable)
   rw [fst_stoppedValue_sigmaHistory]
-  conv_lhs => rw [← WithTop.natCast_untopA hω]
-  exact ENat.toENNReal_coe _
+  conv_lhs => rw [← WithTop.natCast_untopA hω, ENat.toENNReal_withTop_natCast]
 
 /-- The expected number of times that the action `a` is chosen before the hitting time of `S` is
 its expected number of occurrences in the stopped history, under the law of the stopped

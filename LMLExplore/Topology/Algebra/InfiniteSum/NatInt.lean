@@ -7,14 +7,15 @@ module
 
 public import Mathlib.Data.ENat.Basic
 public import Mathlib.Topology.Algebra.InfiniteSum.Basic
+import LMLExplore.Data.ENat.Basic
 
 /-!
 # Series over the natural numbers below an extended natural number, and series of `f (n / m)`
 
 ## Main statements
 
-* `LMLExplore.tsum_indicator_natCast_lt_eq_sum_range`: for a finite `n : ℕ∞`, the series of `f`
-  restricted to `{t : ℕ | t < n}` is the finite sum `∑ t ∈ range n.toNat, f t`.
+* `LMLExplore.tsum_indicator_natCast_lt_eq_sum_range`: for a finite `n : WithTop ℕ`, the series of
+  `f` restricted to `{t : ℕ | t < n}` is the finite sum `∑ t ∈ range (ENat.toNat n), f t`.
 * `HasSum.comp_nat_div`, `HasProd.comp_nat_div`: for `m ≠ 0`, if `∑ k, f k = a` then
   `∑ n, f (n / m) = m • a` (and `∏ n, f (n / m) = a ^ m`), as each `k` is the number `n / m` of
   complete blocks of `m` among the first `n` for `m` values of `n`.
@@ -26,14 +27,15 @@ open Finset
 
 namespace LMLExplore
 
-/-- For a finite `n : ℕ∞`, the series of `f` restricted to the natural numbers `t < n` is the
-finite sum of `f` over `range n.toNat`. -/
+/-- For a finite `n : WithTop ℕ`, the series of `f` restricted to the natural numbers `t < n` is the
+finite sum of `f` over `range (ENat.toNat n)`. -/
 lemma tsum_indicator_natCast_lt_eq_sum_range {E : Type*} [AddCommMonoid E] [TopologicalSpace E]
-    {n : ℕ∞} (hn : n ≠ ⊤) (f : ℕ → E) :
-    ∑' t : ℕ, {t : ℕ | (t : ℕ∞) < n}.indicator f t = ∑ t ∈ range n.toNat, f t := by
-  lift n to ℕ using hn
-  rw [tsum_eq_sum (s := range n) fun t ht ↦ by simp_all [Set.indicator, ENat.natCast_lt_natCast]]
-  exact sum_congr rfl fun t ht ↦ by simp_all [Set.indicator, ENat.natCast_lt_natCast]
+    {n : WithTop ℕ} (hn : n ≠ ⊤) (f : ℕ → E) :
+    ∑' t : ℕ, {t : ℕ | (t : WithTop ℕ) < n}.indicator f t = ∑ t ∈ range (ENat.toNat n), f t := by
+  obtain ⟨m, rfl⟩ := WithTop.exists_eq_natCast_of_ne_top hn
+  rw [ENat.toNat_withTop_natCast, tsum_eq_sum (s := range m) fun t ht ↦ by
+    simp_all [Set.indicator]]
+  exact sum_congr rfl fun t ht ↦ by simp_all [Set.indicator]
 
 end LMLExplore
 

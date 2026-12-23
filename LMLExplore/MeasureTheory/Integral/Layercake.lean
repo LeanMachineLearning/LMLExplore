@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.MeasureTheory.Integral.Layercake
 import LMLExplore.Basic.ENNReal.Floor
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import Mathlib.MeasureTheory.Function.Floor
 
@@ -28,8 +29,8 @@ many events: for `k : ℕ`, the levels `{j < k g}`, `j < k`, have total measure 
 and `k ∫⁻ g ∂μ + μ univ`, since at least `k g x` and at most `k g x + 1` of the numbers `j < k` lie
 below `k g x`. This replaces a test by finitely many events, up to an error `1 / k`, for set
 functions on which only the values on finitely many sets are controlled. Comparing `‖f‖` with its
-ceiling, the tail-sum formula for `ℕ∞`-valued functions bounds `∫⁻ ‖f‖ₑ ∂μ` by the measures of the
-sets `{n < ‖f‖}`.
+ceiling, the tail-sum formula for `WithTop ℕ`-valued functions bounds `∫⁻ ‖f‖ₑ ∂μ` by the measures
+of the sets `{n < ‖f‖}`.
 
 ## Main statements
 
@@ -164,13 +165,15 @@ theorem lintegral_enorm_le_tsum_measure_lt {E : Type*} [NormedAddCommGroup E] {f
     (hf : AEStronglyMeasurable f μ) :
     ∫⁻ x, ‖f x‖ₑ ∂μ ≤ ∑' n : ℕ, μ {x | (n : ℝ) < ‖f x‖} := by
   -- compare `‖f‖` with `⌈‖f‖⌉₊` and apply the tail-sum formula to the latter
-  have hceil : AEMeasurable (fun x ↦ ((⌈‖f x‖⌉₊ : ℕ) : ℕ∞)) μ :=
-    (Measurable.of_discrete (f := (Nat.cast : ℕ → ℕ∞))).comp_aemeasurable
+  have hceil : AEMeasurable (fun x ↦ ((⌈‖f x‖⌉₊ : ℕ) : WithTop ℕ)) μ :=
+    (Measurable.of_discrete (f := (Nat.cast : ℕ → WithTop ℕ))).comp_aemeasurable
       (Nat.measurable_ceil.comp_aemeasurable hf.norm.aemeasurable)
-  calc ∫⁻ x, ‖f x‖ₑ ∂μ ≤ ∫⁻ x, (((⌈‖f x‖⌉₊ : ℕ) : ℕ∞) : ℝ≥0∞) ∂μ := lintegral_mono fun x ↦ by
-        rw [← ofReal_norm, ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
+  calc ∫⁻ x, ‖f x‖ₑ ∂μ ≤ ∫⁻ x, ENat.toENNReal ((⌈‖f x‖⌉₊ : ℕ) : WithTop ℕ) ∂μ :=
+        lintegral_mono fun x ↦ by
+        rw [← ofReal_norm, ENat.toENNReal_withTop_natCast, ← ENNReal.ofReal_natCast]
         exact ENNReal.ofReal_le_ofReal (Nat.le_ceil _)
-    _ = ∑' n : ℕ, μ {x | (n : ℕ∞) < (⌈‖f x‖⌉₊ : ℕ)} := lintegral_toENNReal_eq_tsum_measure_lt hceil
+    _ = ∑' n : ℕ, μ {x | (n : WithTop ℕ) < (⌈‖f x‖⌉₊ : ℕ)} :=
+        lintegral_toENNReal_eq_tsum_measure_lt hceil
     _ = ∑' n : ℕ, μ {x | (n : ℝ) < ‖f x‖} := by simp_rw [Nat.cast_lt, Nat.lt_ceil]
 
 end Discrete

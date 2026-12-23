@@ -210,8 +210,7 @@ private lemma ne_zero_of_lintegral_tsum_indicator_inv_div_prod_le_one {μ : Meas
   have htop : ∀ᵐ ω ∂μ, ∑' k : ℕ, {ω | τ ω = k}.indicator
       (fun ω ↦ 0⁻¹ / ∏ i ∈ Finset.range k, X (ω i)) ω = ⊤ := by
     filter_upwards [hτ, hX] with ω hτω hXω
-    obtain ⟨k, hk2⟩ := ENat.ne_top_iff_exists.mp hτω
-    have hk : τ ω = (k : WithTop ℕ) := hk2.symm
+    obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hτω
     rw [tsum_eq_single k fun j hj ↦ by simp [hk, Ne.symm hj]]
     simp only [Set.indicator_of_mem (show ω ∈ {ω | τ ω = k} from hk), ENNReal.inv_zero]
     exact ENNReal.top_div_of_ne_top (ENNReal.prod_ne_top fun i _ ↦ hXω i)
@@ -308,33 +307,32 @@ theorem toENNReal_log_inv_div_maxEPower_le_lintegral_of_indepNull (Q₁ : Measur
       measurable_pi_apply) τ := by
     rw [← Filtration.piLT_eq_naturalLT]; exact hτs
   have hWald {g : 𝓧 → ℝ≥0∞} (hg : Measurable g) :
-      ∫⁻ ω, ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (ω j)) ω ∂Q =
+      ∫⁻ ω, ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (ω j)) ω ∂Q =
         (∫⁻ x, g x ∂Q₁) * T :=
     hind.lintegral_tsum_indicator_lt_eq_mul measurable_pi_apply hτ' hg fun j ↦
       (measurePreserving_eval_infinitePi (fun _ : ℕ ↦ Q₁) j).lintegral_comp hg
   have hsum_meas {g : 𝓧 → ℝ≥0∞} (hg : Measurable g) :
-      Measurable fun ω ↦ ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (ω j)) ω :=
+      Measurable fun ω ↦ ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (ω j)) ω :=
     Measurable.tsum fun j ↦ (hg.comp (measurable_pi_apply j)).indicator
       (hτs.measurable' measurableSet_Ioi)
   -- the pathwise bound `log (1/α) + ∑ j < τ, log⁻ X + 1 ≤ ∑ j < τ, log⁺ X + α⁻¹ / ∏ j < τ, X`
   have hpt : ∀ᵐ ω ∂Q, ENNReal.ofReal c +
-      ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ gm (ω j)) ω + 1 ≤
-      ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ gp (ω j)) ω + ∑' k, f k ω := by
+      ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ gm (ω j)) ω + 1 ≤
+      ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ gp (ω j)) ω + ∑' k, f k ω := by
     filter_upwards [hτ_ae, hX0] with ω hτω hXω
-    obtain ⟨k, hk⟩ := ENat.ne_top_iff_exists.mp hτω
+    obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hτω
     have hsum (g : 𝓧 → ℝ≥0∞) :
-        ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (ω j)) ω =
+        ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (ω j)) ω =
           ∑ j ∈ Finset.range k, g (ω j) := by
       rw [tsum_eq_sum (s := Finset.range k) fun j hj ↦ ?_]
       · refine Finset.sum_congr rfl fun j hj ↦ ?_
         rw [Set.indicator_of_mem]
-        simp [← hk, Finset.mem_range.1 hj]
+        simp [hk, Finset.mem_range.1 hj]
       · rw [Set.indicator_of_notMem]
-        simpa [← hk] using hj
+        simpa [hk] using hj
     have hf_sum : ∑' j, f j ω = α⁻¹ / ∏ i ∈ Finset.range k, X (ω i) := by
-      have hk1 : τ ω = (k : WithTop ℕ) := hk.symm
-      rw [tsum_eq_single k fun j hj ↦ by simp [f, hk1, Ne.symm hj]]
-      simp [f, hk1]
+      rw [tsum_eq_single k fun j hj ↦ by simp [f, hk, Ne.symm hj]]
+      simp [f, hk]
     rw [hsum, hsum, hf_sum, ← hexp]
     exact ENNReal.ofReal_add_sum_add_one_le_sum_add_div_prod (fun j _ ↦ hXω j) hc0
   -- integrate, with Wald's identity and the key bound

@@ -128,8 +128,8 @@ lemma eventually_stoppingTime_glrt_le_of_eventually_mul_le_glr
       (((hβδ N (le_of_max_le_left hN) _).trans_lt (hNlt N le_rfl)).trans_le
         (hT₁ N (le_of_max_le_right hN)))
   calc ENat.toENNReal ((task.glrt Z alg (β δ) rec hrec (hstop δ)).stoppingTime O X Y ω)
-  _ ≤ ENat.toENNReal N := ENat.toENNReal_le.2 h_stop
-  _ = N + 0 := by rw [ENat.toENNReal_coe, add_zero]
+  _ ≤ ENat.toENNReal (N : WithTop ℕ) := ENat.toENNReal_le.2 h_stop
+  _ = N + 0 := by rw [ENat.toENNReal_withTop_natCast, add_zero]
   _ ≤ c * ENNReal.ofReal (log (1 / δ)) := hNc
 
 /-! ### The linear growth of the plug-in statistic -/

@@ -8,6 +8,7 @@ module
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Independence.InfinitePi
+public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.Probability.Process.Stopping
 public import Statlib.ForMathlib.Probability.Process.Filtration
 import LMLExplore.Logic.Function.DependsOn
@@ -49,6 +50,8 @@ time `n`.
   `Measure.infinitePi P`, each coordinate is independent of the strict past of the coordinates.
 * `MeasureTheory.Filtration.naturalLT_eval_le_comap`: for the coordinates of `ℕ → β`, the strict
   past at time `k` is at most the σ-algebra of the restriction to the first `k` coordinates.
+* `MeasureTheory.Filtration.isStoppingTime_naturalLT_hittingAfter_sum`: the first time the partial
+  sums of a measurable process lie in a measurable set is a stopping time of `naturalLT`.
 * `MeasureTheory.Filtration.piLT_zero`, `MeasureTheory.Filtration.piLT_add_one`: for sequences,
   `piLT 0` is trivial and `piLT (n + 1) = piLE n`.
 * `MeasureTheory.Filtration.measurable_piLT_initSeg`: for `k ≤ n`, the first `k` terms of a
@@ -135,6 +138,16 @@ theorem naturalLT_eval_le_comap {β : Type*} [MeasurableSpace β] (k : ℕ) :
   refine iSup₂_le fun j hj ↦ Measurable.comap_le ?_
   exact (measurable_pi_apply (⟨j, hj⟩ : Fin k)).comp
     (comap_measurable (fun (ω : ℕ → β) (i : Fin k) ↦ ω i))
+
+/-- The first time after `n` at which the partial sums `∑ j < k, X j` of a measurable process lie in
+a measurable set is a stopping time of the filtration `naturalLT` of the strict past. -/
+theorem isStoppingTime_naturalLT_hittingAfter_sum {E : Type*} [AddCommMonoid E]
+    [MeasurableSpace E] [MeasurableAdd₂ E] {X : ℕ → Ω → E} (hX : ∀ j, Measurable (X j)) {s : Set E}
+    (hs : MeasurableSet s) (n : ℕ) :
+    IsStoppingTime (naturalLT X hX)
+      (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) s n) :=
+  Adapted.isStoppingTime_hittingAfter (fun k ↦ Finset.measurable_sum (m := naturalLT X hX k) _
+    fun _ hj ↦ measurable_naturalLT hX (Finset.mem_range.1 hj)) hs
 
 /-! ### The filtration of the strict past of the coordinates -/
 

@@ -177,7 +177,7 @@ theorem eintegral_log_le_lintegral_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
     rw [hlaw.eintegral_comp (f := fun x ↦ ENNReal.log (Y x))
         (ENNReal.measurable_log.comp hYm).aemeasurable,
       hlaw.lintegral_comp (f := fun x ↦ ENat.toENNReal (τ x))
-        (measurable_from_top.comp hτ.measurable_enat).aemeasurable,
+        (Measurable.of_discrete.comp hτ.measurable').aemeasurable,
       designRate_unique _ ?_] at h
     · refine h.trans_eq ?_
       rw [mul_comm]
@@ -252,7 +252,7 @@ theorem toENNReal_log_inv_div_bipolarRate_le_lintegral (Q₁ : Measure 𝓧)
     exact le_top
   -- a test with a finite expected number of observations stops almost surely
   have hτQ : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), τ ω ≠ ⊤ :=
-    ae_ne_top_of_lintegral_toENNReal_ne_top hτ.isStoppingTime.measurable_enat.aemeasurable hm
+    ae_ne_top_of_lintegral_toENNReal_ne_top hτ.isStoppingTime.measurable'.aemeasurable hm
   -- the Wald inequality for the constant `1/α`
   have h := eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hτ.isStoppingTime
     (Y := fun _ ↦ α⁻¹) measurable_const (fun P hP ↦ ?_) hτQ
@@ -361,8 +361,7 @@ private lemma ae_eventually_ofReal_mul_le (Q₁ : Measure 𝓧) [IsProbabilityMe
   have hτn : τ k ω ≤ (⌈c * k⌉₊ : WithTop ℕ) := by
     refine ENat.toENNReal_le.1
       (hk.le.trans ((ENNReal.ofReal_le_ofReal (Nat.le_ceil _)).trans_eq ?_))
-    rw [ENNReal.ofReal_natCast]
-    exact (ENat.toENNReal_coe _).symm
+    rw [ENNReal.ofReal_natCast, ENat.toENNReal_withTop_natCast]
   have hge : ENNReal.ofReal ((1 - Real.exp (-ε)) * Real.exp (-ε) ^ k * Real.exp k) ≤
       E ⌈c * k⌉₊ ω := by
     refine le_of_eq_of_le ?_ (le_tsum _ k)

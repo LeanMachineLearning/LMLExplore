@@ -98,8 +98,8 @@ theorem log_add_log_add_mul_log_le_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
   have hc : 0 < c := mul_pos hγ (div_pos (by linarith) hρ0)
   -- Step 1: `c ρ ^ T` is an e-variable at `T` for the null
   set Y : (ℕ → 𝓧) → ℝ≥0∞ := fun ω ↦ ENNReal.ofReal c * ENNReal.ofReal ρ ^ ENat.toNat (T ω)
-  have hTm := hT.measurable_enat
-  have hTe : Measurable fun ω ↦ ENat.toENNReal (T ω) := measurable_from_top.comp hTm
+  have hTm := hT.measurable'
+  have hTe : Measurable fun ω ↦ ENat.toENNReal (T ω) := Measurable.of_discrete.comp hTm
   have hTQ : ∀ᵐ ω ∂Qi, T ω ≠ ⊤ := ae_ne_top_of_lintegral_toENNReal_ne_top hTm.aemeasurable hμ
   have hY : Measurable[hT.measurableSpace] Y :=
     (Measurable.of_discrete (f := fun t : WithTop ℕ ↦
@@ -129,10 +129,7 @@ theorem log_add_log_add_mul_log_le_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
     simp only [Y]
     rw [← ENNReal.ofReal_pow hρ0.le, ← ENNReal.ofReal_mul hc.le,
       ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hc.ne' (by positivity),
-      Real.log_pow]
-    -- `T ω : WithTop ℕ` is read in `ℕ∞`, which is `WithTop ℕ`
-    congr 3
-    exact (ENat.toReal_toENNReal (T ω)).symm
+      Real.log_pow, ENat.toReal_toENNReal]
   have hint : Integrable (fun ω ↦ (ENat.toENNReal (T ω)).toReal) Qi :=
     integrable_toReal_of_lintegral_ne_top hTe.aemeasurable hμ
   have hint' : Integrable
@@ -164,14 +161,14 @@ private lemma one_le_toReal_lintegral_of_measure_le_div (Q₁ : Measure 𝓧) [I
   have := hS₁ P hP
   -- if `T` vanishes somewhere, it vanishes everywhere, against the bound at `n = 0`
   have hT1 (ω : ℕ → 𝓧) : (1 : ℝ≥0∞) ≤ ENat.toENNReal (T ω) := by
-    have h : (1 : ℕ∞) ≤ T ω := by
-      refine Order.one_le_iff_ne_zero.2 fun h0 ↦ ?_
+    have h : 1 ≤ T ω := by
+      refine (Order.one_le_iff_ne_zero (α := ℕ∞)).2 fun h0 ↦ ?_
       have hall (ω' : ℕ → 𝓧) : T ω' = 0 :=
         -- `h0` is stated in `ℕ∞`, which is `WithTop ℕ` with the same `0`
         hT.eq_of_forall_lt (n := 0) (by rw [Nat.cast_zero]; exact h0)
           (fun i hi ↦ absurd hi i.not_lt_zero)
       simpa [hall] using hfix P hP 0
-    calc (1 : ℝ≥0∞) = ENat.toENNReal 1 := ENat.toENNReal_one.symm
+    calc (1 : ℝ≥0∞) = ENat.toENNReal (1 : WithTop ℕ) := ENat.toENNReal_withTop_one.symm
     _ ≤ ENat.toENNReal (T ω) := ENat.toENNReal_mono h
   have h : (1 : ℝ≥0∞) ≤ ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) := by
     simpa using lintegral_mono hT1 (μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁))

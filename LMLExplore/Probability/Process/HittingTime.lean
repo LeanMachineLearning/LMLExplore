@@ -155,12 +155,9 @@ theorem toENNReal_le_mul_toENNReal_hittingAfter {β : Type*} {S : ℕ → Ω →
   obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hSt
   obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hk.le
   calc ENat.toENNReal t
-  _ ≤ ENat.toENNReal ((i * m : ℕ) : ℕ∞) := ENat.toENNReal_le.2 (h i his)
+  _ ≤ ENat.toENNReal ((i * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (h i his)
   _ ≤ m * ENat.toENNReal (hittingAfter S s 0 ω) := by
-    have hk' : ENat.toENNReal (hittingAfter S s 0 ω) = k := by
-      rw [hk]
-      exact ENat.toENNReal_coe k
-    rw [hk', ENat.toENNReal_coe, mul_comm]
+    rw [hk, ENat.toENNReal_withTop_natCast, ENat.toENNReal_withTop_natCast, mul_comm]
     exact_mod_cast Nat.mul_le_mul_left m hi.2
 
 /-- **A random time is the first time it has passed.** For `τ : Ω → WithTop ι` with `n ≤ τ ω`, the

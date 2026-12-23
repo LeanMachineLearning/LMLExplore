@@ -9,10 +9,10 @@ public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.Independence.Integration
-import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
 # Wald's identity and Wald's bound on the expected first passage time of a random walk
@@ -77,17 +77,19 @@ time of the filtration `Filtration.naturalLT` of the past variables, so that the
 `𝔼[g (X j)] = m` for every `j`, the sum `∑ j < τ, g (X j)` has mean `m 𝔼[τ]`. No integrability
 is needed, and `τ` may be infinite. -/
 theorem iIndepFun.lintegral_tsum_indicator_lt_eq_mul (hX : iIndepFun X μ)
-    (hXm : ∀ j, Measurable (X j)) {τ : Ω → ℕ∞}
+    (hXm : ∀ j, Measurable (X j)) {τ : Ω → WithTop ℕ}
     (hτ : IsStoppingTime (Filtration.naturalLT X hXm) τ) {g : 𝓧 → ℝ≥0∞} (hg : Measurable g)
     {m : ℝ≥0∞} (hm : ∀ j, ∫⁻ ω, g (X j ω) ∂μ = m) :
-    ∫⁻ ω, ∑' j : ℕ, {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω ∂μ =
-      m * ∫⁻ ω, (τ ω : ℝ≥0∞) ∂μ := by
-  have hA (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] {ω | (j : ℕ∞) < τ ω} :=
+    ∫⁻ ω, ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω ∂μ =
+      m * ∫⁻ ω, ENat.toENNReal (τ ω) ∂μ := by
+  have hA (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] {ω | (j : WithTop ℕ) < τ ω} :=
     hτ.measurableSet_natCast_lt j
-  have hA' (j : ℕ) : MeasurableSet {ω | (j : ℕ∞) < τ ω} := Filtration.le _ j _ (hA j)
-  rw [lintegral_tsum (f := fun (j : ℕ) ω ↦ {ω | (j : ℕ∞) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω)
+  have hA' (j : ℕ) : MeasurableSet {ω | (j : WithTop ℕ) < τ ω} := Filtration.le _ j _ (hA j)
+  rw [lintegral_tsum
+      (f := fun (j : ℕ) ω ↦ {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω)
       fun j ↦ ((hg.comp (hXm j)).indicator (hA' j)).aemeasurable,
-    lintegral_enat_eq_tsum μ hA', ← ENNReal.tsum_mul_left]
+    lintegral_toENNReal_eq_tsum_measure_lt hτ.measurable'.aemeasurable,
+    ← ENNReal.tsum_mul_left]
   refine tsum_congr fun j ↦ ?_
   -- the event `{j < τ}` is determined by the past, independent of `X j`
   rw [lintegral_indicator (hA' j), (Filtration.indep_naturalLT hXm hX j).symm.setLIntegral_eq_mul
@@ -109,30 +111,20 @@ theorem iIndepFun.lintegral_hittingAfter_sum_le (hX : iIndepFun X μ)
       ENNReal.ofReal ((b + C) / a) := by
   have := hX.isProbabilityMeasure
   set S : ℕ → Ω → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, X j ω
-  set N : Ω → ℕ∞ := hittingAfter S (Set.Ici b) 0
+  set N : Ω → WithTop ℕ := hittingAfter S (Set.Ici b) 0
   -- the event that the step `j` is taken, a function of the steps before `j`
   set A : ℕ → Set Ω := fun j ↦ {ω | ∀ k ≤ j, S k ω < b}
-  have hNA (j : ℕ) : {ω | (j : ℕ∞) < N ω} = A j := by
+  have hNA (j : ℕ) : {ω | (j : WithTop ℕ) < N ω} = A j := by
     ext ω
-    rw [Set.mem_ofPred_eq, lt_iff_not_ge]
-    -- `hittingAfter` takes values in `WithTop ℕ`, and `N ω ≤ j` compares them in `ℕ∞`, its
-    -- definitional synonym; restating the inequality in `WithTop ℕ` lets `hittingAfter_le_iff`
-    -- apply (no `rw` with a cast lemma can, since the goal mixes the two types)
-    change ¬ hittingAfter S (Set.Ici b) 0 ω ≤ WithTop.some j ↔ _
-    rw [hittingAfter_le_iff]
+    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
     simp [A]
+  have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
+    Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   have hAm (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] (A j) := by
-    have hS (k : ℕ) (hk : k ≤ j) : Measurable[Filtration.naturalLT X hXm j] (S k) :=
-      Finset.measurable_sum (m := Filtration.naturalLT X hXm j) _ fun i hi ↦
-        Filtration.measurable_naturalLT hXm ((Finset.mem_range.1 hi).trans_le hk)
-    have hA : A j = ⋂ k ∈ Finset.range (j + 1), {ω | S k ω < b} := by
-      ext ω
-      simp [A]
-    rw [hA]
-    exact Finset.measurableSet_biInter _ fun k hk ↦
-      measurableSet_lt (hS k (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))) measurable_const
+    rw [← hNA]
+    exact hN.measurableSet_natCast_lt j
   have hAm' (j : ℕ) : MeasurableSet (A j) := Filtration.le _ j _ (hAm j)
-  refine (lintegral_enat_eq_tsum μ (f := N) fun j ↦ (hNA j).symm ▸ hAm' j).trans_le ?_
+  rw [lintegral_toENNReal_eq_tsum_measure_lt hN.measurable'.aemeasurable]
   simp_rw [hNA]
   -- if `b ≤ 0`, no step is taken
   rcases le_or_gt b 0 with hb | hb

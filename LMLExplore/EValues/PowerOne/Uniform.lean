@@ -108,7 +108,7 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
           ENNReal.ofReal (4 * n / min δ 1 ^ 2) * (1 + (ENNReal.log α⁻¹).toENNReal) := by
   rcases S₁.eq_empty_or_nonempty with rfl | ⟨P₀, hP₀⟩
   · -- against the empty null, stopping at once is a test of every level
-    refine ⟨fun _ _ ↦ (0 : ℕ∞), fun α ↦ ⟨isStoppingTime_const _ 0,
+    refine ⟨fun _ _ ↦ (0 : WithTop ℕ), fun α ↦ ⟨isStoppingTime_natCast 0,
       forall_mem_iidNull.2 fun P hP ↦ absurd hP (notMem_empty P)⟩, fun α _ _ Q _ _ ↦ ?_⟩
     exact le_of_eq_of_le (by simp) zero_le
   have := hS₁ P₀ hP₀
@@ -275,7 +275,7 @@ theorem exists_add_le_integral_tfae (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
       refine iSup₂_le fun Q hQ ↦ ?_
       rw [← div_eq_mul_inv]
       exact (measure_natCast_lt_le_lintegral_toENNReal_div
-        hτ.isStoppingTime.measurable_enat.aemeasurable k).trans (by gcongr; exact hτQ Q hQ)
+        hτ.isStoppingTime.measurable'.aemeasurable k).trans (by gcongr; exact hτQ Q hQ)
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le)
       hbound
     have h := ENNReal.Tendsto.const_mul

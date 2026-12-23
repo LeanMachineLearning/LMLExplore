@@ -349,7 +349,8 @@ theorem stoppingTime_successiveElimination_le {μ : α → ℝ} {a : α} {w : �
       lcb n (history O X Y n ω) b ≤ μ b ∧ μ b ≤ ucb n (history O X Y n ω) b)
     (hw : ∀ n b, pullCount X b n ω ≠ 0 → μ b - w (pullCount X b n ω) ≤ lcb n (history O X Y n ω) b ∧
       ucb n (history O X Y n ω) b ≤ μ b + w (pullCount X b n ω)) :
-    (successiveElimination lcb ucb hlcb hucb).stoppingTime O X Y ω ≤ ((∑ b, T b : ℕ) : ℕ∞) := by
+    (successiveElimination lcb ucb hlcb hucb).stoppingTime O X Y ω ≤
+      ((∑ b, T b : ℕ) : WithTop ℕ) := by
   set H := fun m ↦ sigmaHistory O X Y m ω
   -- After `T a` phases only `a` is active, and an arm `b ≠ a` is active in fewer than `T b`
   -- phases.
@@ -432,7 +433,7 @@ theorem stoppingTime_successiveEliminationOfRate_le {a : α} {T : α → ℕ}
       (upperBound fun u _ ↦ β u)) (fun m ↦ sigmaHistory O X Y m ω) t)
     (hgood : ∀ n b, pullCount X b n ω ≠ 0 →
       |empMean X Y b n ω - μ b| ≤ β (pullCount X b n ω)) :
-    (successiveEliminationOfRate β).stoppingTime O X Y ω ≤ ((∑ b, T b : ℕ) : ℕ∞) :=
+    (successiveEliminationOfRate β).stoppingTime O X Y ω ≤ ((∑ b, T b : ℕ) : WithTop ℕ) :=
   stoppingTime_successiveElimination_le (w := fun u ↦ 2 * β u) ha hT0
     (fun b hb ↦ ⟨by linarith [(hT b hb).1], by linarith [(hT b hb).2]⟩) hX
     (fun _ _ hb ↦ (mem_and_le_of_abs_empMean_sub_le hgood hb).1)

@@ -13,8 +13,9 @@ import Mathlib.Data.Nat.Cast.WithTop
 # Extended natural numbers and natural numbers
 
 This file relates `WithTop ℕ` to `ℕ` through the cast `(n : WithTop ℕ)`, which is `Nat.cast`
-rather than the coercion `WithTop.some n`, and records how `ENat.toENNReal` acts on the
-successor `t + 1` of `t : WithTop ℕ`.
+rather than the coercion `WithTop.some n`, and gives the values of `ENat.toNat` and
+`ENat.toENNReal` at terms of type `WithTop ℕ`, such as the values of a stopping time: Mathlib states
+them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
 
 ## Main statements
 
@@ -23,8 +24,11 @@ successor `t + 1` of `t : WithTop ℕ`.
 * `ENat.one_le_toNat_min`: the minimum of `t ≥ 1` and `n ≥ 1`, as a natural number, is at
   least `1`.
 * `ENat.toENNReal_add_one`: `ENat.toENNReal (t + 1) = ENat.toENNReal t + 1` for `t : WithTop ℕ`.
-* `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `t.toNat`, both being `0` for
-  `t = ⊤`.
+* `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0`
+  for `t = ⊤`.
+* `ENat.toNat_withTop_natCast`, `ENat.toENNReal_withTop_natCast`: the values of `ENat.toNat` and
+  `ENat.toENNReal` at the cast `(n : WithTop ℕ)` of a natural number; `ENat.toENNReal_withTop_zero`
+  and `ENat.toENNReal_withTop_one` are the cases of `0` and `1`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
   `ℕ → WithTop ℕ` on finite values.
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
@@ -47,17 +51,41 @@ open scoped ENNReal
 
 namespace ENat
 
+/-- The value of `ENat.toNat` at the cast `(n : WithTop ℕ)` of a natural number is `n`. This is
+`ENat.toNat_natCast` with the cast into `WithTop ℕ`, as in the values of a random time: `simp` and
+`rw` do not apply `ENat.toNat_natCast` to such terms, which are not `ℕ∞`-typed up to reducible
+transparency. -/
+@[simp]
+theorem toNat_withTop_natCast (n : ℕ) : ENat.toNat (n : WithTop ℕ) = n :=
+  ENat.toNat_natCast n
+
+/-- The value of `ENat.toENNReal` at the cast `(n : WithTop ℕ)` of a natural number is `n`. This is
+`ENat.toENNReal_coe` with the cast into `WithTop ℕ`. -/
+@[simp]
+theorem toENNReal_withTop_natCast (n : ℕ) : ENat.toENNReal (n : WithTop ℕ) = n :=
+  ENat.toENNReal_coe n
+
+/-- The value of `ENat.toENNReal` at `(0 : WithTop ℕ)` is `0`. -/
+@[simp]
+theorem toENNReal_withTop_zero : ENat.toENNReal (0 : WithTop ℕ) = 0 :=
+  ENat.toENNReal_zero
+
+/-- The value of `ENat.toENNReal` at `(1 : WithTop ℕ)` is `1`. -/
+@[simp]
+theorem toENNReal_withTop_one : ENat.toENNReal (1 : WithTop ℕ) = 1 :=
+  ENat.toENNReal_one
+
 /-- The minimum of `t : WithTop ℕ` and the cast `(n : WithTop ℕ)` is finite, so its value as a
 natural number casts back to it. -/
 theorem natCast_toNat_min (t : WithTop ℕ) (n : ℕ) :
-    ((ENat.toNat (min t n) : ℕ) : WithTop ℕ) = min t n :=
+    ((ENat.toNat (min t n : WithTop ℕ) : ℕ) : WithTop ℕ) = min t n :=
   ENat.natCast_toNat (ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _))
 
 /-- The minimum of `t ≥ 1` and a natural number `n ≥ 1`, as a natural number, is at least `1`. -/
-theorem one_le_toNat_min {t : ℕ∞} (ht : 1 ≤ t) {n : ℕ} (hn : 1 ≤ n) :
-    1 ≤ ENat.toNat (min t n) :=
-  ENat.toNat_pos (one_pos.trans_le (le_min ht (by exact_mod_cast hn))).ne'
-    (ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _))
+theorem one_le_toNat_min {t : WithTop ℕ} (ht : 1 ≤ t) {n : ℕ} (hn : 1 ≤ n) :
+    1 ≤ ENat.toNat (min t n : WithTop ℕ) := by
+  rw [← Nat.cast_le (α := WithTop ℕ), natCast_toNat_min, Nat.cast_one]
+  exact le_min ht (mod_cast hn)
 
 /-- The successor `t + 1` of `t : WithTop ℕ` maps to `ENat.toENNReal t + 1`. This is
 `ENat.toENNReal_add` with the addition of `WithTop ℕ`, as in `τ ω + 1` for a random time `τ` with
@@ -68,9 +96,9 @@ theorem toENNReal_add_one (t : WithTop ℕ) :
     ENat.toENNReal (t + 1 : WithTop ℕ) = ENat.toENNReal t + 1 :=
   (ENat.toENNReal_add t 1).trans (by rw [ENat.toENNReal_one])
 
-/-- The real number of `ENat.toENNReal t` is `t.toNat`, both being `0` for `t = ⊤`. -/
+/-- The real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0` for `t = ⊤`. -/
 @[simp]
-theorem toReal_toENNReal (t : ℕ∞) : (ENat.toENNReal t).toReal = t.toNat := by
+theorem toReal_toENNReal (t : WithTop ℕ) : (ENat.toENNReal t).toReal = ENat.toNat t := by
   cases t using ENat.recTopCoe <;> simp
 
 end ENat
@@ -90,7 +118,7 @@ theorem natCast_untopA {x : WithTop ℕ} (hx : x ≠ ⊤) : (x.untopA : WithTop 
 theorem natCast_untopA_le_toENNReal (t : WithTop ℕ) : (t.untopA : ℝ≥0∞) ≤ ENat.toENNReal t := by
   rcases eq_or_ne t ⊤ with rfl | ht
   · exact le_top.trans_eq ENat.toENNReal_top.symm
-  · rw [← ENat.toENNReal_coe]
+  · rw [← ENat.toENNReal_withTop_natCast]
     exact ENat.toENNReal_le.2 (natCast_untopA ht).le
 
 /-- An element of `WithTop α` below the cast `(n : WithTop α)` of a natural number is finite. -/

@@ -89,29 +89,31 @@ sequential test of level `β` for the i.i.d. null, in the filtration `Filtration
 `ρ ≤ 1`, `M ≥ 1` and `c (ρ β + ρ ^ M) ≤ 1`. The test capped at `M`, restarted on the fresh
 observations each time it ends, completes `N_n` rounds within the first `n` observations, and
 `(n + 1)⁻¹ c ^ N_n ρ ^ n` is an e-variable for the i.i.d. null. -/
-theorem IsLevelStoppingTime.isEVar_restartCount_toNat_min {T : (ℕ → 𝓧) → ℕ∞} {β : ℝ≥0∞}
+theorem IsLevelStoppingTime.isEVar_restartCount_toNat_min {T : (ℕ → 𝓧) → WithTop ℕ} {β : ℝ≥0∞}
     (hT : IsLevelStoppingTime T Filtration.piLT (iidNull S₁) β) (hT1 : ∀ ω, 1 ≤ T ω)
     {c ρ : ℝ≥0∞} (hρ : ρ ≤ 1) {M : ℕ} (hM : 1 ≤ M) (hc : c * (ρ * β + ρ ^ M) ≤ 1) (n : ℕ) :
     IsEVar (fun ω ↦ (n + 1 : ℝ≥0∞)⁻¹ *
-      (c ^ restartCount (fun ω ↦ ENat.toNat (min (T ω) M)) n ω * ρ ^ n)) (iidNull S₁) := by
+      (c ^ restartCount (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) n ω * ρ ^ n))
+      (iidNull S₁) := by
   obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT.isStoppingTime M
-  have hσ1 (ω : ℕ → 𝓧) : 1 ≤ ENat.toNat (min (T ω) M) := ENat.one_le_toNat_min (hT1 ω) hM
-  have hm : Measurable fun ω ↦ ρ ^ ENat.toNat (min (T ω) M) :=
+  have hσ1 (ω : ℕ → 𝓧) : 1 ≤ ENat.toNat (min (T ω) M : WithTop ℕ) :=
+    ENat.one_le_toNat_min (hT1 ω) hM
+  have hm : Measurable fun ω ↦ ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) :=
     (measurable_from_nat (f := fun t : ℕ ↦ ρ ^ t)).comp hσm
   have hs : MeasurableSet {ω | T ω < ⊤} :=
-    hT.isStoppingTime.measurable_enat (MeasurableSet.of_discrete (s := {t : ℕ∞ | t < ⊤}))
+    measurableSet_lt hT.isStoppingTime.measurable' measurable_const
   refine isEVar_restartCount hσ hσm hσ1 hρ
     (isEVar_iidNull_iff.2 ⟨hm.const_mul c, fun P hP _ ↦ ?_⟩) n
   -- a round pays at most `c ρ` where the test rejects, and `c ρ ^ M` elsewhere
   have hpt (ω : ℕ → 𝓧) :
-      ρ ^ ENat.toNat (min (T ω) M) ≤ {ω | T ω < ⊤}.indicator (fun _ ↦ ρ) ω + ρ ^ M := by
+      ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ≤ {ω | T ω < ⊤}.indicator (fun _ ↦ ρ) ω + ρ ^ M := by
     rcases le_total (T ω) M with h | h
-    · rw [indicator_of_mem (h.trans_lt (ENat.natCast_lt_top M))]
+    · rw [indicator_of_mem (h.trans_lt (WithTop.natCast_lt_top M))]
       exact le_add_right (pow_le_of_le_one zero_le hρ (Nat.one_le_iff_ne_zero.1 (hσ1 ω)))
-    · rw [min_eq_right h, ENat.toNat_natCast]
+    · rw [min_eq_right h, ENat.toNat_withTop_natCast]
       exact le_add_self
-  calc ∫⁻ ω, c * ρ ^ ENat.toNat (min (T ω) M) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-  _ = c * ∫⁻ ω, ρ ^ ENat.toNat (min (T ω) M) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
+  calc ∫⁻ ω, c * ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
+  _ = c * ∫⁻ ω, ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
     lintegral_const_mul _ hm
   _ ≤ c * ∫⁻ ω, ({ω | T ω < ⊤}.indicator (fun _ ↦ ρ) ω + ρ ^ M)
       ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
@@ -131,7 +133,7 @@ with `c = k / q` and `ρ = (q - 1) / q`, read on `n` observations extended by a 
 bounded, and `𝔼_Q[g] ≥ ((n + 1) / μ - 1) log (k / q) + n log ρ - log (n + 1)` under every `Q`
 with `μ = 𝔼_Q[T]` finite. -/
 private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {T : (ℕ → 𝓧) → ℕ∞} {k q : ℕ}
+    {T : (ℕ → 𝓧) → WithTop ℕ} {k q : ℕ}
     (hT : IsLevelStoppingTime T Filtration.piLT (iidNull S₁) (k : ℝ≥0∞)⁻¹) (hT1 : ∀ ω, 1 ≤ T ω)
     (hq : 2 ≤ q) (hqk : q ≤ k) (n : ℕ) :
     ∃ g : (Fin n → 𝓧) → ℝ, Measurable g ∧ (∃ C, ∀ x, |g x| ≤ C) ∧
@@ -155,7 +157,7 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
   obtain ⟨M₀, hM₀⟩ := exists_pow_lt_of_lt_one (inv_pos.2 hk0) hρ1
   have hM : ρ ^ (M₀ + 1) ≤ (k : ℝ)⁻¹ :=
     (pow_le_pow_of_le_one hρ0.le hρ1.le (Nat.le_succ M₀)).trans hM₀.le
-  set σ : (ℕ → 𝓧) → ℕ := fun ω ↦ ENat.toNat (min (T ω) ((M₀ + 1 : ℕ) : ℕ∞))
+  set σ : (ℕ → 𝓧) → ℕ := fun ω ↦ ENat.toNat (min (T ω) (M₀ + 1 : ℕ) : WithTop ℕ)
   obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT.isStoppingTime (M₀ + 1)
   set N := restartCount σ n
   have hNm : Measurable fun ω ↦ (N ω : ℝ) :=
@@ -271,7 +273,7 @@ functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an e-v
 `len i`-sample null, such that `b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability
 measure `Q` and every real `b` with `𝔼_Q[T k] ≤ log k / b` for all large `k`. -/
 theorem exists_le_iSup_integral_div_of_isLevelStoppingTime
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {T : ℕ → (ℕ → 𝓧) → ℕ∞}
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {T : ℕ → (ℕ → 𝓧) → WithTop ℕ}
     (hT : ∀ k, IsLevelStoppingTime (T k) Filtration.piLT (iidNull S₁) (k : ℝ≥0∞)⁻¹)
     (hT1 : ∀ k ω, 1 ≤ T k ω) :
     ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧

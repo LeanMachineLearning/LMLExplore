@@ -340,7 +340,7 @@ theorem lintegral_stoppedValueLimsup_le_of_bounded {mΩ : MeasurableSpace Ω}
     filter_upwards [eventually_ge_atTop (τ ω).untopA] with N hkN
     rw [stoppedValue, min_eq_left (by rw [← hk]; exact Nat.cast_le.2 hkN)]
   · -- `τ` is infinite with positive probability, so its expectation is infinite
-    rw [lintegral_toENNReal_eq_top_of_measure_ne_zero hτ.measurable_enat.aemeasurable htop]
+    rw [lintegral_toENNReal_eq_top_of_measure_ne_zero hτ.measurable'.aemeasurable htop]
     exact le_top
 
 /-- The integrals of `f` over `s ∩ {τ ≤ N}` increase to its integral over `s ∩ {τ ≠ ⊤}`. -/
