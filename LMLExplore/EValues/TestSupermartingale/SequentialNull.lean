@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Basic
-public import LMLExplore.EValues.TestSupermartingale.Predictor
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.EValues.NumeraireExistence

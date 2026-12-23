@@ -11,8 +11,8 @@ import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Data.Fintype.BigOperators
 import LMLExplore.Data.Int.Interval
 import LMLExplore.Data.Nat.Mod
-import LMLExplore.EValues.TestSupermartingale.Finite
 import LMLExplore.MeasureTheory.Measure.Weighted
+import LMLExplore.Probability.Martingale.Finite
 
 /-!
 # E-BH on the running maxima of test martingales: the lower bound

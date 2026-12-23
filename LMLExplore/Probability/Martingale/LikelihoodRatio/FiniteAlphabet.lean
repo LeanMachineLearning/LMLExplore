@@ -5,13 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.TestSupermartingale.Predictor
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Martingale.Basic
 import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
-# Likelihood ratios of sequential predictors
+# Likelihood ratios of sequential predictors on a finite alphabet
 
 Let `ξ 0, ξ 1, …` be random variables on a finite type `α`, each independent of the past and with
 law `ν`. A *sequential predictor* assigns to every time `t` a vector `q t ω : α → ℝ` that depends
@@ -47,7 +47,7 @@ laws `ν` of the general statement for sequential predictors on any observation 
 conditional law of the observations,
 `ProbabilityTheory.isTestSupermartingale_prod_of_hasCondLaw` and
 `ProbabilityTheory.isTestMartingale_prod_of_hasCondLaw` in
-`EValues/TestSupermartingale/Predictor.lean`: the density of the prediction `q t ω` with
+`Probability/Martingale/LikelihoodRatio/Predictor.lean`: the density of the prediction `q t ω` with
 respect to `ν` is `a ↦ q t ω a / ν{a}`, and an observation independent of the past with law `ν`
 has the conditional law `ν` given the past (`ProbabilityTheory.hasCondLaw_of_indep`). The
 statements are adapted from `InformationTheory/KLTimeUniform.lean` of the formalization
