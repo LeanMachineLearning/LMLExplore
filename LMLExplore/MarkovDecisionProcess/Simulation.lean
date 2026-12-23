@@ -384,7 +384,7 @@ theorem optQValue_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R 
         γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
         ∂(Kernel.resolvent γ (M'.saKernel π) p) := by
   simpa using optQValue_sub_optQValue_le_of_sub_le_bellmanEval (ε := 0) hγ hR hR'
-    (fun s ↦ by rw [bellmanEval_optValue_of_value_eq hγ hR hπ, sub_zero]) p
+    (fun s ↦ by rw [← hπ, bellmanEval_value hγ hR, sub_zero]) p
 
 /-- **Componentwise lower bound** [AJKS, Lemma 2.5], with a reward error: for two MDPs `M` and
 `M'` with countably many actions, bounded rewards and `γ < 1`, and an optimal stationary policy
@@ -397,7 +397,7 @@ theorem le_optQValue_sub_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R 
         ∂(Kernel.resolvent γ (M'.saKernel π') p) ≤
       M.optQValue γ p - M'.optQValue γ p := by
   simpa using le_optQValue_sub_optQValue_of_sub_le_bellmanEval (ε := 0) hγ hR hR'
-    (fun s ↦ by rw [bellmanEval_optValue_of_value_eq hγ hR' hπ', sub_zero]) p
+    (fun s ↦ by rw [← hπ', bellmanEval_value hγ hR', sub_zero]) p
 
 /-! ### Uniform bounds on the optimal values -/
 
