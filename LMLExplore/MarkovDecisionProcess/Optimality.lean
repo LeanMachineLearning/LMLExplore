@@ -68,8 +68,9 @@ countable state space, here on a general measurable state space.
 * `Learning.MDP.optQValue_sub_qValue_le_of_optValue_sub_value_le`: if `v* - v^π ≤ ε`, then
   `Q* - Q^π ≤ γ ε`.
 * `Learning.MDP.bellmanEval_optValue_le`: `T_π v* ≤ v*` for the evaluation operator `T_π` of every
-  stationary policy `π`; `Learning.MDP.exists_sub_le_bellmanEval_optValue`: for every `ε > 0`, some
-  stationary policy `π` satisfies `v* - ε ≤ T_π v*`.
+  stationary policy `π`; `Learning.MDP.bellmanEval_optValue_of_value_eq`: `T_π v* = v*` for an
+  optimal stationary policy `π`; `Learning.MDP.exists_sub_le_bellmanEval_optValue`: for every
+  `ε > 0`, some stationary policy `π` satisfies `v* - ε ≤ T_π v*`.
 * `Learning.MDP.integral_optQValue_saKernel`, `Learning.MDP.integral_optQValue_saKernel_le`: for
   every stationary policy `π` and transition kernel `P'`, `P'^π_SA Q* = P' T_π v* ≤ P' v*`.
 * `Learning.MDP.greedy_optValue_eq_of_forall_optQValue_lt`: a deterministic policy whose actions
@@ -392,6 +393,13 @@ omit [Countable 𝓐] [Nonempty 𝓐] [IsMarkovKernel π] in
 `v^π = v*`, then `Q^π = Q*`. -/
 theorem qValue_eq_optQValue (h : M.value γ π = M.optValue γ) : M.qValue γ π = M.optQValue γ := by
   rw [qValue_eq_lookahead, h, optQValue_eq_lookahead]
+
+omit [Countable 𝓐] [Nonempty 𝓐] in
+/-- With bounded rewards and `γ < 1`, the evaluation operator of an optimal stationary policy fixes
+the optimal value: if `v^π = v*`, then `T_π v* = v*`. -/
+theorem bellmanEval_optValue_of_value_eq (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (h : M.value γ π = M.optValue γ) : M.bellmanEval γ π (M.optValue γ) = M.optValue γ := by
+  rw [← h, bellmanEval_value hγ hR]
 
 end Stationary
 

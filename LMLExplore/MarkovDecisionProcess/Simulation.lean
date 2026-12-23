@@ -9,6 +9,7 @@ public import LMLExplore.MarkovDecisionProcess.Optimality
 public import LMLExplore.MarkovDecisionProcess.ReturnVariance
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MarkovDecisionProcess.ValueIteration.Greedy
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # The simulation lemma
@@ -327,20 +328,6 @@ theorem optQValue_sub_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p),
   rw [hgap, integral_sub hvi hTv, integral_sub hvi' hTv', optQValue_def, optQValue_def]
   ring
 
-omit [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] in
-/-- The resolvent of the state-action kernel of `π` in `M'` maps the one-step predictions `P' h` of
-a bounded measurable function `h ≤ ε` to at most `ε / (1 - γ)`. -/
-private lemma integral_resolvent_integral_le (hγ : γ < 1) {h : 𝓢 → ℝ} (hh : Measurable h) {B : ℝ}
-    (hB : ∀ s, |h s| ≤ B) (hε : ∀ s, h s ≤ ε) (p : 𝓢 × 𝓐) :
-    ∫ q, ∫ s, h s ∂(M'.P q) ∂(Kernel.resolvent γ (M'.saKernel π) p) ≤ ε / (1 - γ) := by
-  have := Kernel.isFiniteKernel_resolvent (κ := M'.saKernel π) hγ
-  have hle (q : 𝓢 × 𝓐) : ∫ s, h s ∂(M'.P q) ≤ ε :=
-    (integral_mono (integrable_of_abs_le hh hB _) (integrable_const ε) hε).trans_eq (by simp)
-  refine (integral_mono (integrable_of_abs_le
-    (hh.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable
-    (fun q ↦ abs_integral_le_of_abs_le hB) _) (integrable_const ε) hle).trans_eq ?_
-  rw [integral_const, Kernel.measureReal_resolvent_univ hγ, smul_eq_mul, inv_mul_eq_div]
-
 /-- **Componentwise upper bound for a nearly greedy policy**, with a reward error: for two MDPs `M`
 and `M'` with countably many actions, bounded rewards and `γ < 1`, and a stationary policy `π`
 with `v*_M - ε ≤ T_π v*_M`, where `T_π` is the evaluation operator of `π` in `M`, the optimal
@@ -356,8 +343,11 @@ theorem optQValue_sub_optQValue_le_of_sub_le_bellmanEval (hγ : γ < 1)
   obtain ⟨hg, B, hgB⟩ := measurable_and_exists_abs_le_gap_sub_gap (π := π) hγ hR hR'
   rw [optQValue_sub_optQValue hγ hR hR' π p, mul_div_assoc]
   gcongr
-  exact integral_resolvent_integral_le hγ hg hgB
-    (fun s ↦ by linarith [hπ s, bellmanEval_optValue_le (π := π) hγ hR' s]) p
+  exact Kernel.integral_resolvent_le_of_le hγ
+    (hg.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable
+    (fun q ↦ abs_integral_le_of_abs_le hgB)
+    (fun q ↦ integral_le_const (integrable_of_abs_le hg hgB _) <| .of_forall fun s ↦ by
+      linarith [hπ s, bellmanEval_optValue_le (π := π) hγ hR' s]) p
 
 /-- **Componentwise lower bound for a nearly greedy policy**, with a reward error: for two MDPs `M`
 and `M'` with countably many actions, bounded rewards and `γ < 1`, and a stationary policy `π'`
@@ -372,23 +362,16 @@ theorem le_optQValue_sub_optQValue_of_sub_le_bellmanEval (hγ : γ < 1)
         ∂(Kernel.resolvent γ (M'.saKernel π') p) - γ * ε / (1 - γ) ≤
       M.optQValue γ p - M'.optQValue γ p := by
   obtain ⟨hg, B, hgB⟩ := measurable_and_exists_abs_le_gap_sub_gap (π := π') hγ hR hR'
-  have h := integral_resolvent_integral_le (M' := M') (π := π') (ε := ε) hγ hg.neg
-    (fun s ↦ (abs_neg _).trans_le (hgB s))
-    (fun s ↦ by
-      simp only [Pi.neg_apply]
-      linarith [hπ' s, bellmanEval_optValue_le (π := π') hγ hR s]) p
+  have h := Kernel.integral_resolvent_le_of_le (κ := M'.saKernel π') (ε := ε) hγ
+    (hg.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable.neg
+    (fun q ↦ (abs_neg _).trans_le (abs_integral_le_of_abs_le hgB))
+    (fun q ↦ (integral_neg _).symm.trans_le <|
+      integral_le_const (integrable_of_abs_le hg hgB _).neg <| .of_forall fun s ↦ by
+        linarith [hπ' s, bellmanEval_optValue_le (π := π') hγ hR s]) p
   simp only [Pi.neg_apply, integral_neg] at h
   rw [optQValue_sub_optQValue hγ hR hR' π' p, sub_eq_add_neg, mul_div_assoc, ← mul_neg]
   gcongr
   exact neg_le.1 h
-
-omit [Nonempty 𝓐] [Countable 𝓐] in
-/-- With bounded rewards and `γ < 1`, the evaluation operator of an optimal stationary policy fixes
-the optimal value: if `v^π = v*`, then `T_π v* = v*`. -/
-private lemma bellmanEval_optValue_of_value_eq (hγ : γ < 1)
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hπ : M.value γ π = M.optValue γ) :
-    M.bellmanEval γ π (M.optValue γ) = M.optValue γ := by
-  rw [← hπ, bellmanEval_value hγ hR]
 
 /-- **Componentwise upper bound** [AJKS, Lemma 2.5], with a reward error: for two MDPs `M` and
 `M'` with countably many actions, bounded rewards and `γ < 1`, and an optimal stationary policy
