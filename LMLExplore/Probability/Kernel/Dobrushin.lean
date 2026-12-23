@@ -69,6 +69,10 @@ and the span contraction of the Bellman operators of Markov decision processes a
   invariant probability measure, and the geometric convergence to it.
 * `ProbabilityTheory.Kernel.isUniformlyErgodic_iff_exists_dobrushinCoeff_pow_lt_one`: on a
   nonempty space, a Markov kernel is uniformly ergodic if and only if `δ(κ ^ m) < 1` for some `m`.
+* `ProbabilityTheory.Kernel.IsUniformlyErgodic.pow`: the nonzero powers of a uniformly ergodic
+  kernel are uniformly ergodic.
+* `ProbabilityTheory.Kernel.IsUniformlyErgodic.apply_eq_of_pow_two_apply_eq`: if the first two steps
+  from a point have the same law, this law is the invariant one.
 
 ## Implementation notes
 
@@ -488,5 +492,33 @@ theorem isUniformlyErgodic_iff_exists_dobrushinCoeff_pow_lt_one [Nonempty α] :
     IsUniformlyErgodic κ ↔ ∃ m, dobrushinCoeff (κ ^ m) < 1 :=
   ⟨fun h ↦ (h.exists_dobrushinCoeff_pow_le).imp fun _ hm ↦ hm.trans_lt (by norm_num),
     fun ⟨_, hm⟩ ↦ isUniformlyErgodic_of_dobrushinCoeff_pow_lt_one hm⟩
+
+omit [IsMarkovKernel κ] in
+/-- A power of a uniformly ergodic kernel, of exponent `m ≠ 0`, is uniformly ergodic. -/
+theorem IsUniformlyErgodic.pow (h : IsUniformlyErgodic κ) {m : ℕ} (hm : m ≠ 0) :
+    IsUniformlyErgodic (κ ^ m) := by
+  obtain ⟨π, hπ, hinv, hlim⟩ := h
+  refine ⟨π, hπ, hinv.pow m, ?_⟩
+  simp_rw [← pow_mul]
+  exact fun u hu ↦ (tendsto_id.const_mul_atTop' (Nat.pos_of_ne_zero hm)).eventually (hlim u hu)
+
+/-- For a uniformly ergodic Markov kernel with invariant law `π`, if the laws of the first and of
+the second step from `x` are equal, they are equal to `π`. -/
+theorem IsUniformlyErgodic.apply_eq_of_pow_two_apply_eq (h : IsUniformlyErgodic κ) {π : Measure α}
+    [IsProbabilityMeasure π] (hπ : κ.Invariant π) {x : α} (hx : (κ ^ 2) x = κ x) : κ x = π := by
+  obtain ⟨m, hm⟩ := h.exists_dobrushinCoeff_pow_le
+  have hlim := (tendsto_dobrushinCoeff_pow κ (hm.trans_lt (by norm_num))).const_mul 2
+  rw [mul_zero] at hlim
+  have hstep : κ ∘ₘ κ x = κ x := by rwa [pow_two, mul_eq_comp, comp_apply] at hx
+  -- the law of every step from `x` is `κ x`
+  have hpow (n : ℕ) : (κ ^ (n + 1)) x = κ x := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [pow_succ', mul_eq_comp, comp_apply, ih]
+      exact hstep
+  have h0 : tvDist (κ x) π ≤ 0 := ge_of_tendsto' ((tendsto_add_atTop_iff_nat 1).2 hlim) fun n ↦ by
+    simpa only [hpow] using tvDist_pow_apply_le_two_mul_dobrushinCoeff hπ (n + 1) x
+  exact tvDist_eq_zero_iff.1 (h0.antisymm tvDist_nonneg)
 
 end ProbabilityTheory.Kernel
