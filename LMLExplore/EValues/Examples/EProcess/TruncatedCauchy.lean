@@ -10,7 +10,6 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Distributions.Cauchy
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.StrongLaw
 import TauCeti.Probability.Distributions.Cauchy.Basic
 import TauCeti.Probability.Independence.InfinitePi
