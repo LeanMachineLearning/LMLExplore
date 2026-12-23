@@ -11,8 +11,8 @@ public import LMLExplore.ReinforcementLearning.EmpiricalTransitions
 public import LMLExplore.ReinforcementLearning.Episodic.Regret
 
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
-import LMLExplore.ReinforcementLearning.Episodic.VisitCount
-import LMLExplore.ReinforcementLearning.Episodic.VisitStream
+import LMLExplore.ReinforcementLearning.Episodic.Visit.Count
+import LMLExplore.ReinforcementLearning.Episodic.Visit.Stream
 import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.SequentialLearning.FiniteActions
 
@@ -217,14 +217,6 @@ private def IsConfident (M : EpisodicMDP 𝓢 𝓐) (L : ℝ) (X : ℕ → Ω �
       √(2 * (L + Fintype.card 𝓢 * Real.log 2) /
         pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) p k ω)
 
-omit [Fintype 𝓢] [Nonempty 𝓢] [DecidableEq 𝓢] [DecidableEq 𝓐] [Fintype 𝓐]
-  [MeasurableSingletonClass 𝓐] [MeasurableSingletonClass 𝓢] in
-/-- For rewards in `[0, 1]`, the optimal values lie in `[0, H]`. -/
-private lemma optValue_mem_Icc_horizon [Countable 𝓐] (hM : M.RewardsIn (Set.Icc 0 1)) (h : ℕ)
-    (s : 𝓢) : M.optValue H h s ∈ Set.Icc 0 (H : ℝ) :=
-  ⟨EpisodicMDP.optValue_nonneg hM h s,
-    (EpisodicMDP.optValue_le hM h s).trans (by exact_mod_cast Nat.sub_le H h)⟩
-
 /-- In a run of any algorithm, the confidence event of UCBVI fails before some episode `k < K` with
 probability at most `2 S A H K exp (-L)`. -/
 private lemma measureReal_not_isConfident_le [IsProbabilityMeasure P] {μ : Measure 𝓢}
@@ -240,7 +232,7 @@ private lemma measureReal_not_isConfident_le [IsProbabilityMeasure P] {μ : Meas
   -- the confidence event fails at a step and a pair, for one of its two inequalities
   have h1 (q : Fin H × (𝓢 × 𝓐)) :=
     EpisodicMDP.measureReal_exists_lt_sqrt_lt_abs_integral_sub_stepEmpTrans_statesEnv_le
-      hr q.1 q.2 K (optValue_mem_Icc_horizon (H := H) hM (q.1 + 1)) hδ
+      hr q.1 q.2 K (EpisodicMDP.optValue_mem_Icc_zero_horizon (H := H) hM (q.1 + 1)) hδ
   have h2 (q : Fin H × (𝓢 × 𝓐)) :=
     EpisodicMDP.measureReal_exists_lt_sqrt_le_tvDist_stepEmpTrans_statesEnv_le hr q.1 q.2 K hδ
   simp only [hlog2, sub_zero] at h1
@@ -268,7 +260,7 @@ private lemma IsConfident.integral_sub_integral_le_ucbviBonus
       ∫ s', M.optValue H (h + 1) s' ∂(stepEmpTrans X Y h k ω (s, a)) ≤
         ucbviBonus L X Y k ω h s a := by
   rw [ucbviBonus_fin]
-  have hV := optValue_mem_Icc_horizon (H := H) hM (h + 1)
+  have hV := EpisodicMDP.optValue_mem_Icc_zero_horizon (H := H) hM (h + 1)
   set N := pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) (s, a) k ω with hN_def
   rcases eq_or_ne N 0 with hN | hN
   · -- at an unvisited pair, the bonus is at least the range of the values
@@ -464,10 +456,11 @@ theorem expectedRegret_ucbvi_le (hM : M.RewardsIn (Set.Icc 0 1)) (K : ℕ)
     have hL1 : 1 ≤ L := by
       rw [hL, Real.le_log_iff_exp_le (by linarith)]
       linarith [Real.exp_one_lt_d9]
+    have hexp : Real.exp (-L) = B⁻¹ := by rw [hL, Real.exp_neg, Real.exp_log (by linarith)]
     refine (expectedRegret_ucbvi_le_add_exp hM hL1 hr K).trans_eq ?_
-    rw [hL, Real.exp_neg, Real.exp_log (by linarith), add_right_inj]
-    field_simp
-    rw [hB_def]
+    rw [hexp, add_right_inj]
+    calc _ = 2 * (B * B⁻¹) := by rw [hB_def]; ring
+      _ = 2 := by rw [mul_inv_cancel₀ (by linarith), mul_one]
 
 end Regret
 
