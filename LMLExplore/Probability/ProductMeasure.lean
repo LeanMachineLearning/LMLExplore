@@ -59,6 +59,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.ae_eventually_lt_exp_of_lintegral_le`: functions of the first `n` terms with
   bounded mean under the product law are eventually below `exp (n ε)` almost surely, by Markov's
   inequality and the Borel–Cantelli lemma.
+* `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
+  events of two different coordinates are independent.
 * `MeasureTheory.Measure.ae_forall_apply_infinitePi`: if, for each `i` of a countable index type,
   `p i` holds almost everywhere under `μ i`, then almost surely under `Measure.infinitePi μ` every
   coordinate `x i` satisfies `p i`.
@@ -588,6 +590,16 @@ end MeasureTheory
 namespace ProbabilityTheory
 
 open MeasureTheory
+
+/-- Under a product of probability measures, events of two different coordinates are independent. -/
+theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] (μ : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    {i j : ι} (hij : i ≠ j) {s : Set (X i)} {t : Set (X j)} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) :
+    IndepSet (Function.eval i ⁻¹' s) (Function.eval j ⁻¹' t) (Measure.infinitePi μ) :=
+  (indepSet_iff_measure_inter_eq_mul (measurable_pi_apply i hs) (measurable_pi_apply j ht) _).2
+    (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
+      hij).measure_inter_preimage_eq_mul s t hs ht)
 
 variable {X : ℕ → Type*} [mX : ∀ n, MeasurableSpace (X n)]
 

@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Saturation
 public import Mathlib.Probability.ProductMeasure
 public import Mathlib.Probability.UniformOn
-import Mathlib.Probability.Independence.InfinitePi
+import LMLExplore.Probability.ProductMeasure
 
 /-!
 # A null of conditional laws given pairwise independent bits
@@ -25,6 +25,9 @@ coordinate the alarms of the example read.
 
 ## Main statements
 
+* `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
+  `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of the fair bits is `1` with
+  probability `1 / 2`, alone or next to a coordinate of law `ν`.
 * `ProbabilityTheory.bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero`: the bipolar rate of
   `Q = ν ⊗ (fair bits)` against the i.i.d. null of the laws `Q[|B k = 1]` is zero (the first claim
   of [Ram26, Example 4.21], for any law `ν` of the first coordinate).
@@ -43,8 +46,8 @@ The statement is adapted from `bipolarRate_lawQ_eq_zero` in
 `Ramdas2026Complete/Ram2026/Example4_21.lean` at commit `9770e47` of
 `RemyDegenne/Ramdas2026Complete` (Apache 2.0), stated there for `𝓨 = [0, 1]` with the uniform law
 and the laws `P_k` written as products. The rest of [Ram26, Example 4.21], an alarm family whose
-ordinary average run lengths are calibrated and whose robust Lorden delay is at most `2`, is not
-formalized here.
+ordinary average run lengths are calibrated and whose robust Lorden delay is at most `2`, is in
+`LMLExplore/EValues/Examples/EDetector/OrdinaryAverageRunLength.lean`.
 
 ## References
 
@@ -60,6 +63,24 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+
+/-- Among independent fair bits, each bit is `1` with probability `1 / 2`. -/
+lemma infinitePi_uniformOn_setOf_eq_true (k : ℕ) :
+    Measure.infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool)) {z | z k = true} = 2⁻¹ := by
+  refine ((measurePreserving_eval_infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool))
+    k).measure_preimage (measurableSet_singleton true).nullMeasurableSet).trans ?_
+  rw [uniformOn_univ]
+  simp
+
+/-- Under the product of a probability measure and of independent fair bits, each bit is `1` with
+probability `1 / 2`. -/
+lemma prod_infinitePi_uniformOn_setOf_snd_eq_true (ν : Measure 𝓨) [IsProbabilityMeasure ν]
+    (k : ℕ) : ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))
+      {x | x.2 k = true} = 2⁻¹ := by
+  have hm : MeasurableSet {z : ℕ → Bool | z k = true} :=
+    measurableSet_eq_fun (measurable_pi_apply k) measurable_const
+  exact (measurePreserving_snd.measure_preimage hm.nullMeasurableSet).trans
+    (infinitePi_uniformOn_setOf_eq_true k)
 
 /-- **Conditioning on a fair bit leaves the bipolar rate at zero**. Let `Q` be the product of a
 probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`. The bipolar rate of
@@ -81,20 +102,15 @@ theorem bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero (ν : Measure 𝓨)
     exact measurable_snd (measurable_pi_apply k (measurableSet_singleton true))
   have hsnd (s : Set (ℕ → Bool)) : ν.prod B (Prod.snd ⁻¹' s) = B s := by
     rw [← univ_prod, Measure.prod_prod, measure_univ, one_mul]
-  -- each bit is `1` with probability `1 / 2`, and two bits are independent
-  have hQF (k : ℕ) : ν.prod B {x | x.2 k = true} = 2⁻¹ := by
-    rw [hF, hsnd, (measurePreserving_eval_infinitePi _ k).measure_preimage
-      (measurableSet_singleton true).nullMeasurableSet, uniformOn_univ]
-    simp
+  have hQF (k : ℕ) : ν.prod B {x | x.2 k = true} = 2⁻¹ :=
+    prod_infinitePi_uniformOn_setOf_snd_eq_true ν k
   have hindep : Pairwise fun j k ↦
       IndepSet {x : 𝓨 × (ℕ → Bool) | x.2 j = true} {x | x.2 k = true} (ν.prod B) := by
     intro j k hjk
-    have h := (iIndepFun_infinitePi (P := fun _ : ℕ ↦ uniformOn (univ : Set Bool))
-      (X := fun _ (b : Bool) ↦ b) fun _ ↦ measurable_id).indepFun hjk
     rw [indepSet_iff_measure_inter_eq_mul (hFm j) (hFm k) (ν.prod B)]
     simp only [hF, ← preimage_inter, hsnd]
-    exact indepFun_iff_measure_inter_preimage_eq_mul.1 h _ _ (measurableSet_singleton true)
-      (measurableSet_singleton true)
+    exact (indepSet_eval_preimage_infinitePi _ hjk (measurableSet_singleton true)
+      (measurableSet_singleton true)).measure_inter_eq_mul
   have hS : ∀ P ∈ range fun k : ℕ ↦ (ν.prod B)[|{x | x.2 k = true}], P univ ≤ 1 := by
     rintro _ ⟨k, rfl⟩
     have := cond_isProbabilityMeasure (μ := ν.prod B) (s := {x | x.2 k = true}) (by simp [hQF k])

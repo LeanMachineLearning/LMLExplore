@@ -27,6 +27,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   measure conditioned on any set.
 * `ProbabilityTheory.integral_condExp_cond`: under a measure conditioned on an `m`-measurable set, a
   function has the same integral as its conditional expectation given `m`.
+* `ProbabilityTheory.cond_prod_preimage_snd`: conditioning `μ.prod ν`, with `μ` a probability
+  measure, on an event of the second coordinate conditions `ν`.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
   measure conditioned on the preimage of that set.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
@@ -67,6 +69,16 @@ lemma cond_map {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω} {f :
     (μ.map f)[|s] = (μ[|f ⁻¹' s]).map f := by
   rw [cond, cond, Measure.map_smul _ (hf.mono_measure Measure.restrict_le_self),
     Measure.restrict_map_of_aemeasurable hf hs, Measure.map_apply_of_aemeasurable hf hs]
+
+/-- Conditioning a product measure, with a first factor of mass one, on an event of the second
+coordinate conditions the second factor. -/
+lemma cond_prod_preimage_snd {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
+    (μ : Measure α) [IsProbabilityMeasure μ] (ν : Measure β) [SFinite ν] (s : Set β) :
+    (μ.prod ν)[|Prod.snd ⁻¹' s] = μ.prod ν[|s] := by
+  have h := Measure.prod_restrict (μ := μ) (ν := ν) Set.univ s
+  rw [Measure.restrict_univ, Set.univ_prod] at h
+  rw [cond, cond, Measure.prod_smul_right, h, ← Set.univ_prod, Measure.prod_prod, measure_univ,
+    one_mul]
 
 /-- A function integrable under `μ` is integrable under `μ` conditioned on any set `s`: the
 conditioned measure is `0` or `(μ s)⁻¹ • μ.restrict s` with `(μ s)⁻¹ ≠ ∞`. -/

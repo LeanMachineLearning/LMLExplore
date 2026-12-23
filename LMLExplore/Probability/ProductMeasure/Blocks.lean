@@ -15,6 +15,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
 import LMLExplore.Probability.Martingale.SubGaussian
@@ -88,6 +89,11 @@ least such a sum up to `o(n)` grows in expectation at least at the mean of the f
   level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
   for the number of blocks over which the product of the bets `exp v` reaches a level `c`.
+* `ProbabilityTheory.lintegral_hittingAfter_eval_add_one`: under the i.i.d. law of `P`, the expected
+  number of terms until the first one in `s`, this term included, is `(P s)⁻¹`;
+  `ProbabilityTheory.lintegral_toENNReal_le_div_of_seqBlock_mem`: for `m ≠ 0`, a random time that is
+  at most `(j + 1) * m` whenever the block `j` of `m` terms is in `B` has expectation at most
+  `m / P ^ m (B)`.
 * `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_mul_ne_top`: the probabilities that the sum of
   a bounded `v` over the complete blocks of `m` terms among the first `n` falls below `n θ`, when
   `m θ` is below the expectation of `v` on one block, have a finite sum over `n`.
@@ -376,6 +382,71 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
+
+/-- The first index of a term in a measurable set is a measurable function of the sequence. -/
+private lemma measurable_hittingAfter_eval {s : Set 𝓧} (hs : MeasurableSet s) :
+    Measurable (hittingAfter (fun n (ω : ℕ → 𝓧) ↦ ω n) s 0) :=
+  (Adapted.isStoppingTime_hittingAfter (f := Filtration.piLE)
+    (fun _ ↦ Filtration.measurable_piLE_apply le_rfl) hs).measurable'
+
+/-- **Expected waiting time of an event in an i.i.d. sequence.** Under the i.i.d. law of `P`, the
+number of terms until the first one in a measurable set `s`, this term included, has expectation
+`(P s)⁻¹`, which is infinite when `P s = 0`. -/
+theorem lintegral_hittingAfter_eval_add_one (P : Measure 𝓧) [IsProbabilityMeasure P] {s : Set 𝓧}
+    (hs : MeasurableSet s) :
+    ∫⁻ ω, (ENat.toENNReal (hittingAfter (fun n (ω : ℕ → 𝓧) ↦ ω n) s 0 ω) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) = (P s)⁻¹ := by
+  -- the first index of a term in `s` exceeds `n` when none of the first `n + 1` terms is in `s`
+  have hset (n : ℕ) : {ω : ℕ → 𝓧 | (n : WithTop ℕ) < hittingAfter (fun n ω ↦ ω n) s 0 ω} =
+      (Finset.range (n + 1) : Set ℕ).pi fun _ ↦ sᶜ := by
+    ext ω
+    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
+    simp [Set.mem_pi]
+  rw [lintegral_add_right _ measurable_const,
+    lintegral_toENNReal_eq_tsum_measure_lt (measurable_hittingAfter_eval hs).aemeasurable,
+    lintegral_const, measure_univ, one_mul]
+  simp_rw [hset, Measure.infinitePi_pi _ fun _ _ ↦ hs.compl, Finset.prod_const, Finset.card_range]
+  -- with the term `1` in front, the sum is the geometric series of ratio `P sᶜ`
+  have h := tsum_eq_zero_add' (f := fun n ↦ P sᶜ ^ n) CompleteLattice.summable
+  rw [pow_zero, add_comm] at h
+  rw [← h, ENNReal.tsum_geometric, ← prob_compl_eq_one_sub hs.compl, compl_compl]
+
+/-- **Expected waiting time of an event of one block.** Let `B` be a measurable set of `m ≠ 0`
+terms, and let `τ` be a random time that is at most `(j + 1) * m` whenever the block `j` of `m`
+terms is in `B`. Under the i.i.d. law of `P`, the expectation of `τ` is at most `m / P ^ m (B)`. -/
+theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabilityMeasure P]
+    {m : ℕ} (hm : m ≠ 0) {B : Set (Fin m → 𝓧)} (hB : MeasurableSet B) {τ : (ℕ → 𝓧) → WithTop ℕ}
+    (hτ : ∀ j ω, seqBlock m j ω ∈ B → τ ω ≤ ((j + 1) * m : ℕ)) :
+    ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
+      m / Measure.pi (fun _ : Fin m ↦ P) B := by
+  set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := hittingAfter (fun n ω ↦ ω n) B 0
+  have hσ : Measurable fun z ↦ ENat.toENNReal (σ z) + 1 :=
+    ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ ENat.toENNReal t)).comp
+      (measurable_hittingAfter_eval hB)).add_const 1
+  -- pathwise, `τ` is at most `m` times the number of blocks until the first one in `B`
+  have hle (ω : ℕ → 𝓧) :
+      ENat.toENNReal (τ ω) ≤ m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
+    rcases eq_or_ne (σ fun j ↦ seqBlock m j ω) ⊤ with htop | htop
+    · rw [ENat.toENNReal_eq_top.2 htop, top_add, ENNReal.mul_top (mod_cast hm)]
+      exact le_top
+    · obtain ⟨j, hj⟩ := WithTop.exists_eq_natCast_of_ne_top htop
+      have hjB := hittingAfter_mem_set_of_ne_top htop
+      calc ENat.toENNReal (τ ω)
+      _ ≤ ENat.toENNReal (((j + 1) * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (hτ j ω (by
+        rwa [show hittingAfter _ _ _ _ = _ from hj, WithTop.untopA_natCast] at hjB))
+      _ = m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
+        rw [hj, ENat.toENNReal_withTop_natCast, ENat.toENNReal_withTop_natCast]
+        push_cast
+        ring
+  calc ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
+  _ ≤ ∫⁻ ω, m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) := lintegral_mono hle
+  _ = m * ∫⁻ z, (ENat.toENNReal (σ z) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Measure.pi fun _ : Fin m ↦ P) := by
+    have h := (measurePreserving_seqBlock_infinitePi (fun _ ↦ P) m).lintegral_comp hσ
+    rw [lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m), h]
+  _ = m / Measure.pi (fun _ : Fin m ↦ P) B := by
+    rw [lintegral_hittingAfter_eval_add_one _ hB, div_eq_mul_inv]
 
 /-- **Lower deviations along blocks are summable.** Let `v` be a measurable bounded function of
 `m ≠ 0` terms whose mean under the `m`-fold product of `Q` exceeds `m θ`. Under the i.i.d. law of
