@@ -24,6 +24,9 @@ exchanging a member of a set for an element with a larger value does not decreas
 symmetric functions nondecreasing in the values, such as sums and means of the values. Among the
 sets of a given size, a set of smallest values then minimizes `g`
 (`ExchangeMonotone.le_of_card_eq`).
+
+The number of elements of `s` whose value is at least `v` is the number of those with a larger
+value plus the number of those with the value `v` (`card_filter_lt_add_card_filter_eq`).
 -/
 
 public section
@@ -31,6 +34,15 @@ public section
 namespace Finset
 
 variable {ι β γ : Type*} [DecidableEq ι]
+
+omit [DecidableEq ι] in
+/-- The elements of `s` with a value larger than `v` and those with the value `v` are together as
+many as the elements with a value at least `v`. -/
+theorem card_filter_lt_add_card_filter_eq [LinearOrder β] (f : ι → β) (s : Finset ι) (v : β) :
+    #{i ∈ s | v < f i} + #{i ∈ s | f i = v} = #{i ∈ s | v ≤ f i} := by
+  classical
+  rw [← card_union_of_disjoint (disjoint_filter.2 fun _ _ h h' ↦ h.ne' h'), ← filter_or]
+  simp only [le_iff_lt_or_eq, eq_comm]
 
 /-- For every `j ≤ #s`, the finite set `s` has a subset `t` of size `j` on which `f` is at least
 its values on `s \ t`. -/
