@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.Regular
 public import Mathlib.MeasureTheory.Measure.Tilted
 public import Mathlib.Probability.Distributions.Gamma
 public import Mathlib.Probability.Moments.Basic
+import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Probability.Distributions.Gamma.Basic
 import TauCeti.Probability.Distributions.Tilted
@@ -17,9 +18,11 @@ import TauCeti.Probability.Distributions.Tilted
 /-!
 # The lower-tail p-variable and its inverse under an exponential tilt
 
-For a finite measure `Q` on a linear order, the lower tail `x ↦ Q (Iic x)` is a p-variable for the
-simple null `{Q}`: small observations are evidence against `Q`. Its inverse need not have a finite
-expectation under `Q`, but the inverse truncated at `a ≥ 1` has expectation at most `1 + log a`.
+For a finite inner regular measure `Q` on a linear order with its order topology and Borel
+`σ`-algebra, for instance a finite measure on `ℝ`, the lower tail `x ↦ Q (Iic x)` is a p-variable
+for the simple null `{Q}`: small observations are evidence against `Q`. For a probability measure
+`Q`, the inverse of the lower tail need not have a finite expectation under `Q`, but the inverse
+truncated at `a ≥ 1` has expectation at most `1 + log a`.
 
 This file bounds the expectation of the truncated odds `min (Q (Iic x)⁻¹ - 1) a` under the
 exponential tilts `Q.tilted (t * ·)`, `t ≥ 0`, of a probability measure `Q` on `ℝ`. A tilt makes the
@@ -54,8 +57,7 @@ theorem isPVar_measure_Iic {X : Type*} [LinearOrder X] [TopologicalSpace X] [Ord
     [MeasurableSpace X] [BorelSpace X] (Q : Measure X) [IsFiniteMeasure Q]
     [Q.InnerRegularCompactLTTop] :
     IsPVar (fun x ↦ Q (Iic x)) {Q} := by
-  have hm : Measurable fun x ↦ Q (Iic x) :=
-    Monotone.measurable fun _ _ h ↦ measure_mono (Iic_subset_Iic.2 h)
+  have hm := measurable_measure_Iic Q
   refine isPVar_singleton_iff.2 ⟨hm, fun α ↦ ?_⟩
   -- a compact subset has a greatest element `x`, hence measure at most `Q (Iic x) ≤ α`
   rw [(measurableSet_le hm measurable_const).measure_eq_iSup_isCompact_of_ne_top

@@ -120,11 +120,8 @@ exponential family of `gammaMeasure a r`. -/
 lemma not_ae_eq_const_gammaMeasure (ha : 0 < a) (hr : 0 < r) (c : ℝ) :
     ¬ id =ᵐ[gammaMeasure a r] fun _ ↦ c := by
   have := isProbabilityMeasure_gammaMeasure ha hr
-  have h_ne : ∀ᵐ x ∂gammaMeasure a r, x ≠ c := by
-    rw [gammaMeasure]
-    exact (withDensity_absolutelyContinuous _ _).ae_le (Measure.ae_ne volume c)
   intro h
-  obtain ⟨x, hx, hxc⟩ := (h.and h_ne).exists
+  obtain ⟨x, hx, hxc⟩ := (h.and (Measure.ae_ne _ c)).exists
   exact hxc hx
 
 /-- The mean map of the exponential family of `gammaMeasure a r` sends `r - a / μ` to `μ`, for

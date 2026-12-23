@@ -42,13 +42,13 @@ observation `S` of the optimal arm, the posterior of the rate is the gamma law o
 `S`, `G_{j 1}` is of order `S ^ κ` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of
 [LS, Theorem 36.2] gives nothing. The conclusion is in fact false for gamma arms of every shape:
 `not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure`
-(`Bandits/ThompsonSampling/Gamma.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
+(`Bandits/ThompsonSampling/Gamma/Basic.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
 Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through the explicit
 Gaussian posteriors.
 
 For gamma arms of known shapes, the regret is nevertheless at most a multiple of `1 + log n`: see
-`Bandits/ThompsonSampling/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1` at the
-horizon `n`.
+`Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1`
+at the horizon `n`.
 
 ## Main statements
 

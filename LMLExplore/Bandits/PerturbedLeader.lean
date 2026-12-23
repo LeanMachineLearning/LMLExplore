@@ -491,9 +491,9 @@ theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [Topolo
   -- the odds of `j` after `s` pulls with sum of rewards `y`, and the same odds where at most `n`
   set w : ℕ → ℝ → ℝ≥0∞ := fun s y ↦ (Φ j s y (Set.Ioi c))⁻¹ - 1
   have hw : Measurable fun q : ℕ × ℝ ↦ w q.1 q.2 := (hG j).inv.sub_const 1
-  set W : ℕ → ℝ → ℝ≥0∞ := fun s y ↦ (Set.Iic (n : ℝ≥0∞)).indicator id (w s y)
+  set W : ℕ → ℝ → ℝ≥0∞ := fun s ↦ {y | w s y ≤ n}.indicator (w s)
   have hW : Measurable fun q : ℕ × ℝ ↦ W q.1 q.2 :=
-    (measurable_id.indicator measurableSet_Iic).comp hw
+    hw.indicator (measurableSet_le hw measurable_const)
   -- Step 1: the per-round bounds with `δ = 1 / n`, whose terms `1 / n` add up to at most `1`, on
   -- the pasts at which the odds of `j` are at most `n`
   have hround (t : ℕ) : P (A t ⁻¹' {i}) ≤
@@ -502,12 +502,20 @@ theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [Topolo
         P {ω | A t ω = i ∧
           (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} +
         (n : ℝ≥0∞)⁻¹ := by
-    have hs : MeasurableSet {x : Hist Unit α ℝ t × Unit | (F t x j (Set.Ioi c))⁻¹ - 1 ≤ n} :=
+    set u : Set (Hist Unit α ℝ t × Unit) := {x | (F t x j (Set.Ioi c))⁻¹ - 1 ≤ n}
+    have hu : MeasurableSet u :=
       measurableSet_le (((Measure.measurable_coe measurableSet_Ioi).comp (hF t j)).inv.sub_const 1)
         measurable_const
-    have hle := measure_action_eq_le h hij c (n : ℝ≥0∞)⁻¹ t hs fun x hx h0 ↦ by simp [h0] at hx
-    simpa only [Set.indicator_apply, Set.preimage, Set.mem_compl_iff, Set.mem_ofPred_eq, not_le,
-      Set.mem_Iic, hF_run, W, w, id_eq] using hle
+    -- the odds of `j` and the set `u` along the run
+    have hodds (ω : Ω) : u.indicator (fun x ↦ (F t x j (Set.Ioi c))⁻¹ - 1)
+        (history O A Y t ω, O t ω) = W (pullCount A j t ω) (sumRewards A Y j t ω) := by
+      simp [u, W, w, Set.indicator_apply, hF_run]
+    have hcompl : (fun ω ↦ (history O A Y t ω, O t ω)) ⁻¹' uᶜ =
+        {ω | (n : ℝ≥0∞) < w (pullCount A j t ω) (sumRewards A Y j t ω)} := by
+      ext ω
+      simp [u, w, hF_run, lt_tsub_iff_right]
+    have hle := measure_action_eq_le h hij c (n : ℝ≥0∞)⁻¹ t hu fun x hx h0 ↦ by simp [u, h0] at hx
+    simpa only [hodds, hcompl, hF_run] using hle
   -- Step 2: the odds exceed `n` at a round `t < n` with at most the sum over `s < n` of the
   -- probabilities that they do after `s` pulls
   have hlarge (t : ℕ) (ht : t < n) :
@@ -523,9 +531,9 @@ theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [Topolo
         ∫⁻ x, min (w s (∑ k ∈ Finset.range s, x k j)) n ∂(streamMeasure ν) := by
     have hm : Measurable fun x : ℕ → α → ℝ ↦ (s, ∑ k ∈ Finset.range s, x k j) := by fun_prop
     have hws : Measurable fun x : ℕ → α → ℝ ↦ w s (∑ k ∈ Finset.range s, x k j) := hw.comp hm
-    rw [lintegral_min_const_eq_add hws, ← lintegral_indicator (measurableSet_le hws
-      measurable_const)]
-    simp only [W, Set.indicator_apply, Set.mem_Iic, Set.mem_ofPred_eq, id_eq]
+    rw [lintegral_min_const_eq_add hws,
+      ← lintegral_indicator (measurableSet_le hws measurable_const)]
+    simp only [W, Set.indicator_apply, Set.mem_ofPred_eq]
   calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P = ∑ t ∈ Finset.range n, P (A t ⁻¹' {i}) :=
         lintegral_pullCount_eq_sum h.measurable_action i n
     _ ≤ ∑ t ∈ Finset.range n,
@@ -546,15 +554,18 @@ theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [Topolo
           (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} := by
       simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
       ring
-    _ ≤ _ := by
-      simp_rw [W, w] at hmin
-      simp_rw [← hmin, Finset.sum_add_distrib, Finset.mul_sum]
+    _ ≤ 1 + ∑ s ∈ Finset.range n, (∫⁻ x, W s (∑ k ∈ Finset.range s, x k j) ∂(streamMeasure ν) +
+          n * streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)}) +
+        ∑ s ∈ Finset.range n, streamMeasure ν
+          {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} := by
+      rw [Finset.sum_add_distrib, ← Finset.mul_sum]
       gcongr ?_ + (?_ + _) + ?_
       · exact ENNReal.mul_inv_le_one _
       · exact sum_setLIntegral_action_eq_pullCount_sumRewards_le h j n hW
       · exact sum_measure_action_eq_and_pullCount_sumRewards_le h i n
           (p := fun s y ↦ (n : ℝ≥0∞)⁻¹ < Φ i s y (Set.Ioi c))
           (measurableSet_setOfPred.mp (measurableSet_lt measurable_const (hG i)))
+    _ = _ := by simp_rw [hmin, w]
 
 end PerturbedLeader
 

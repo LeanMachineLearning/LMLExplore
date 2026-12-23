@@ -26,7 +26,7 @@ Both costs are of order `log n`, and this file proves that they add up: the regr
 `(L + x Δ) log n` up to lower order terms, so that the algorithm is not asymptotically optimal.
 
 This applies to Thompson sampling with the Jeffreys prior for gamma arms of known shape
-(`Bandits/ThompsonSampling/Gamma.lean`).
+(`Bandits/ThompsonSampling/Gamma/Basic.lean`).
 
 ## Main statements
 
