@@ -69,10 +69,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   shift and its iterates preserve the i.i.d. law.
 * `MeasureTheory.shift_iterate_eqOn`: two sequences that agree on the first `t` terms have shifts
   by `s` that agree on the first `t - s` terms.
-* `MeasureTheory.dependsOn_comp_shift_iterate`: a function of the first `L` terms, read after
-  the shift by `a`, is a function of the first `a + L` terms;
-  `MeasureTheory.dependsOn_mul_comp_shift_iterate`: the product of a function of the first `n`
-  terms and a function of the first `m` terms after them is a function of the first `n + m` terms.
+* `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
+  `a` are functions of the first `n ≥ a + L` terms, so that a function measurable at time `L` of
+  `Filtration.piLT`, read after the shift by `a`, is measurable at time `n`.
 * `MeasureTheory.indepFun_initSeg_shift_iterate`: the first `t` terms are independent of the
   terms after them.
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
@@ -199,25 +198,16 @@ lemma measurePreserving_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P
       (Measure.infinitePi fun _ : ℕ ↦ P) :=
   (measurePreserving_shift P).iterate t
 
-/-- A function of the first `L` terms, read on the sequence shifted by `a`, is a function of the
-first `a + L` terms. -/
-lemma dependsOn_comp_shift_iterate {β : Type*} {L : ℕ} {g : (ℕ → 𝓧) → β}
-    (hg : DependsOn g (Set.Iio L)) (a : ℕ) :
-    DependsOn (g ∘ (shift 𝓧)^[a]) (Set.Iio (a + L)) := by
-  intro ω ω' h
-  refine hg fun i hi ↦ ?_
-  simp only [TauCeti.Probability.shift_iterate_apply]
-  exact h _ (by simp only [Set.mem_Iio] at hi ⊢; omega)
-
-/-- **Concatenation.** The product of a function of the first `n` terms and a function of the
-first `m` terms of the sequence shifted by `n` is a function of the first `n + m` terms. -/
-lemma dependsOn_mul_comp_shift_iterate {M : Type*} [Mul M] {f g : (ℕ → 𝓧) → M} {n m : ℕ}
-    (hf : DependsOn f (Set.Iio n)) (hg : DependsOn g (Set.Iio m)) :
-    DependsOn (fun ω ↦ f ω * g ((shift 𝓧)^[n] ω)) (Set.Iio (n + m)) := by
-  intro ω ω' h
-  have hg' : g ((shift 𝓧)^[n] ω) = g ((shift 𝓧)^[n] ω') := dependsOn_comp_shift_iterate hg n h
-  simp only
-  rw [hf fun i hi ↦ h i (Set.Iio_subset_Iio (Nat.le_add_right n m) hi), hg']
+/-- The first `L` terms of the sequence shifted by `a` are measurable functions of the first `n`
+terms, for `a + L ≤ n`: the shift by `a` is measurable from time `n` to time `L` of
+`Filtration.piLT`. Hence a function of the first `L` terms, read on the shifted sequence, is a
+function of the first `n` terms. -/
+lemma measurable_piLT_shift_iterate {a L n : ℕ} (hn : a + L ≤ n) :
+    Measurable[Filtration.piLT n, Filtration.piLT L] (shift 𝓧)^[a] := by
+  rw [Filtration.piLT_eq_comap_initSeg L, measurable_comap_iff]
+  refine @Measurable.of_eval _ _ _ (Filtration.piLT n) _ _ fun i ↦ ?_
+  simp only [Function.comp_apply, initSeg_apply, shift_iterate_apply]
+  exact Filtration.measurable_piLT_apply (by have := i.isLt; omega)
 
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :
@@ -234,13 +224,12 @@ lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P]
 /-- Under an i.i.d. law, a function of the first `t` terms is independent of a function of the
 terms after them: the expectation of their product is the product of their expectations. -/
 lemma lintegral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P]
-    {f g : (ℕ → 𝓧) → ℝ≥0∞} {t : ℕ} (hf : Measurable f) (hft : DependsOn f (Set.Iio t))
-    (hg : Measurable g) :
+    {f g : (ℕ → 𝓧) → ℝ≥0∞} {t : ℕ} (hf : Measurable[Filtration.piLT t] f) (hg : Measurable g) :
     ∫⁻ ω, f ω * g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       (∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
         ∫⁻ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-  have := nonempty_of_isProbabilityMeasure P
-  obtain ⟨F, hF, rfl⟩ := exists_measurable_eq_comp_initSeg hf hft
+  rw [Filtration.piLT_eq_comap_initSeg] at hf
+  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_measurable_comp
   rw [← (measurePreserving_shift_iterate P t).lintegral_comp hg]
   exact lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun (hF.comp (measurable_initSeg t))
     (hg.comp (measurable_shift_iterate t)) ((indepFun_initSeg_shift_iterate P t).comp hF hg)
@@ -248,13 +237,12 @@ lemma lintegral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure 
 /-- Under an i.i.d. law, the expectation of the product of a real function of the first `t` terms
 and a real function of the terms after them is the product of their expectations. -/
 lemma integral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P]
-    {f g : (ℕ → 𝓧) → ℝ} {t : ℕ} (hf : Measurable f) (hft : DependsOn f (Set.Iio t))
-    (hg : Measurable g) :
+    {f g : (ℕ → 𝓧) → ℝ} {t : ℕ} (hf : Measurable[Filtration.piLT t] f) (hg : Measurable g) :
     ∫ ω, f ω * g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       (∫ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
         ∫ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-  have := nonempty_of_isProbabilityMeasure P
-  obtain ⟨F, hF, rfl⟩ := exists_measurable_eq_comp_initSeg hf hft
+  rw [Filtration.piLT_eq_comap_initSeg] at hf
+  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_measurable_comp
   have hmap : ∫ ω, g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       ∫ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
     rw [← integral_map (measurable_shift_iterate t).aemeasurable

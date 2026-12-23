@@ -241,8 +241,7 @@ private lemma ae_eventually_mul_le_log_of_forall_ae_eventually_log_le (Q₁ : Me
   have hEm : Measurable Em := measurable_numeraire _ _
   -- `T` keeps up with the product of the numeraire over blocks
   have h2 := hT (fun n ↦ seqBlockProd m Em (n / m))
-    (fun n ↦ Filtration.measurable_piLT_of_dependsOn (measurable_seqBlockProd hEm _)
-      ((dependsOn_seqBlockProd Em _).mono (Set.Iio_subset_Iio (Nat.div_mul_le_self n m))))
+    (fun n ↦ measurable_piLT_seqBlockProd hEm (Nat.div_mul_le_self n m))
     (fun n ↦ isEVar_seqBlockProd
       (isEVar_numeraire_sampleNull Q₁ hS₁ m) _)
     (L' - L) (sub_pos.2 (EReal.coe_lt_coe_iff.1 hLL'))

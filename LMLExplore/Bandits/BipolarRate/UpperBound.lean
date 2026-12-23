@@ -165,26 +165,13 @@ lemma BlockBetReaches.mono {c c' : ℝ≥0∞} {s s' : ℕ} {x : ℕ → 𝓧} (
   obtain ⟨j, hj, hjc⟩ := h
   exact ⟨j, hj.trans (Nat.div_le_div_right hs), hc.trans hjc⟩
 
-/-- Whether the product of the bets reaches `c` among the first `s` terms depends only on these
-terms. -/
-lemma blockBetReaches_congr {c : ℝ≥0∞} {s : ℕ} {x x' : ℕ → 𝓧} (h : ∀ i < s, x i = x' i) :
-    BlockBetReaches V c s x ↔ BlockBetReaches V c s x' := by
-  simp only [blockBetReaches_iff]
-  refine exists_congr fun j ↦ and_congr_right fun hj ↦ ?_
-  rw [dependsOn_seqBlockProd V j fun i hi ↦ h i
-    ((Set.mem_Iio.1 hi).trans_le ((Nat.mul_le_mul_right m hj).trans (Nat.div_mul_le_self s m)))]
-
-/-- Whether the product of the bets reaches `c` among the first `s` terms depends only on the
-terms of index below `s`. -/
-lemma dependsOn_blockBetReaches (c : ℝ≥0∞) (s : ℕ) :
-    DependsOn (BlockBetReaches V c s) (Set.Iio s) :=
-  fun _ _ h ↦ propext (blockBetReaches_congr fun i hi ↦ h i (Set.mem_Iio.2 hi))
-
-lemma measurableSet_blockBetReaches (hV : Measurable V) (c : ℝ≥0∞) (s : ℕ) :
-    MeasurableSet {x : ℕ → 𝓧 | BlockBetReaches V c s x} := by
-  simp only [blockBetReaches_iff, Set.ofPred_exists, Set.ofPred_and]
-  exact MeasurableSet.iUnion fun j ↦ (MeasurableSet.const _).inter
-    (measurableSet_le measurable_const (measurable_seqBlockProd hV j))
+/-- The sequences for which the product of the bets reaches `c` among the first `s` terms form a
+measurable set of these terms. -/
+lemma measurableSet_piLT_blockBetReaches (hV : Measurable V) (c : ℝ≥0∞) (s : ℕ) :
+    MeasurableSet[Filtration.piLT s] {x : ℕ → 𝓧 | BlockBetReaches V c s x} := by
+  simp only [blockBetReaches_iff, ← exists_prop, Set.ofPred_exists]
+  exact .iUnion fun j ↦ .iUnion fun hj ↦ measurableSet_le measurable_const
+    (measurable_piLT_seqBlockProd hV ((Nat.mul_le_mul_right m hj).trans (Nat.div_mul_le_self s m)))
 
 /-! ### The algorithm -/
 
@@ -199,12 +186,12 @@ into a sequence; it is never read by the bets. -/
 noncomputable def blockBetAlgorithm (a b : α) (x₀ : 𝓧) (hV : Measurable V) (c : ℕ → ℝ≥0∞) :
     Algorithm Unit α 𝓧 :=
   sampleTestAlgorithm a b x₀ (fun t s ↦ {x | BlockBetReaches V (c t) s x})
-    fun t s ↦ measurableSet_blockBetReaches hV (c t) s
+    fun t s ↦ measurableSet_piLT_blockBetReaches hV (c t) s
 
 lemma blockBetAlgorithm_def (a b : α) (x₀ : 𝓧) (hV : Measurable V) (c : ℕ → ℝ≥0∞) :
     blockBetAlgorithm a b x₀ hV c = sampleTestAlgorithm a b x₀
       (fun t s ↦ {x | BlockBetReaches V (c t) s x})
-      (fun t s ↦ measurableSet_blockBetReaches hV (c t) s) :=
+      (fun t s ↦ measurableSet_piLT_blockBetReaches hV (c t) s) :=
   (rfl)
 
 end Algorithm
@@ -257,9 +244,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     ← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]
   refine lintegral_mono_ae ?_
   filter_upwards [ArrayModel.ae_action_sampleTestAlgorithm_eq_ite (a := a) (b := b) (x₀ := x₀)
-    (hD := fun t s ↦ measurableSet_blockBetReaches hV (c t) s)
-    (fun t s ↦ by simpa only [Set.mem_ofPred_eq] using dependsOn_blockBetReaches (c t) s) κ]
-    with ω hω
+    (hD := fun t s ↦ measurableSet_piLT_blockBetReaches hV (c t) s) κ] with ω hω
   -- once the product of the bets on the row of `a` has reached `c n` after `k` blocks and `a` has
   -- been pulled `k m` times, the product has reached every level `c t ≤ c n`, and `a` is no longer
   -- played
@@ -290,10 +275,8 @@ theorem measure_action_preimage_compl_blockBetAlgorithm_le [IsProbabilityMeasure
   rw [blockBetAlgorithm_def] at h
   -- playing another arm needs the product of the bets on the observations of `a` to reach `c t`,
   -- which has probability at most `(c t)⁻¹` by Ville's inequality
-  refine (h.measure_action_preimage_compl_sampleTestAlgorithm_le
-    (fun t s ↦ by simpa only [Set.mem_ofPred_eq] using dependsOn_blockBetReaches (c t) s) t).trans
-      ((measure_mono fun x hx ↦ ?_).trans
-      (measure_exists_le_seqBlockProd_le (ν a) hV hνV (c t)))
+  refine (h.measure_action_preimage_compl_sampleTestAlgorithm_le t).trans
+    ((measure_mono fun x hx ↦ ?_).trans (measure_exists_le_seqBlockProd_le (ν a) hV hνV (c t)))
   obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hx
   rw [Set.mem_ofPred_eq, blockBetReaches_iff] at hs
   obtain ⟨j, -, hj⟩ := hs
@@ -319,18 +302,11 @@ among the first `s` reaches `exp (s L)`. -/
 private def CoverTest (s : ℕ) : Set (ℕ → 𝓧) :=
   {x | ∀ k, N k ≤ s → ENNReal.ofReal (exp (s * L)) ≤ seqBlockProd (m k) (V k) (s / m k) x}
 
-private lemma measurableSet_coverTest (hV : ∀ k, Measurable (V k)) (s : ℕ) :
-    MeasurableSet (CoverTest m V N L s) := by
+private lemma measurableSet_piLT_coverTest (hV : ∀ k, Measurable (V k)) (s : ℕ) :
+    MeasurableSet[Filtration.piLT s] (CoverTest m V N L s) := by
   simp only [CoverTest, Set.ofPred_forall]
-  exact MeasurableSet.iInter fun k ↦ MeasurableSet.iInter fun _ ↦
-    measurableSet_le measurable_const (measurable_seqBlockProd (hV k) _)
-
-private lemma dependsOn_coverTest (s : ℕ) :
-    DependsOn (· ∈ CoverTest m V N L s) (Set.Iio s) := fun x y h ↦ by
-  simp only [CoverTest, Set.mem_ofPred_eq]
-  refine propext (forall_congr' fun k ↦ imp_congr_right fun _ ↦ ?_)
-  rw [(dependsOn_seqBlockProd (V k) (s / m k)).mono
-    (Set.Iio_subset_Iio (Nat.div_mul_le_self s (m k))) h]
+  exact .iInter fun k ↦ .iInter fun _ ↦ measurableSet_le measurable_const
+    (measurable_piLT_seqBlockProd (hV k) (Nat.div_mul_le_self s (m k)))
 
 /-- A sample fails the test of size `s` when the sum of `v k` over its complete blocks is below
 `s L` for some piece `k` with `N k ≤ s`. -/
@@ -356,11 +332,11 @@ tests the pieces plays another arm than `a` at round `t` with probability at mos
 private lemma measure_action_preimage_compl_coverTest_le {ν : Kernel α 𝓧} [IsMarkovKernel ν]
     {a b : α} {x₀ : 𝓧} {g : ℕ → ℝ} (hV : ∀ k, Measurable (V k)) (hL : 0 < L) {k : ℕ}
     (hνV : ∫⁻ x, V k x ∂Measure.pi (fun _ : Fin (m k) ↦ ν a) ≤ 1) {t : ℕ} (ht : N k ≤ g t)
-    {hD : ∀ t s, MeasurableSet (forcedTest g (CoverTest m V N L) t s)} :
+    {hD : ∀ t s, MeasurableSet[Filtration.piLT s] (forcedTest g (CoverTest m V N L) t s)} :
     trajMeasure (sampleTestAlgorithm a b x₀ (forcedTest g (CoverTest m V N L)) hD)
       (Environment.bandit ν) (IT.action t ⁻¹' {a}ᶜ) ≤ (ENNReal.ofReal (exp (g t * L)))⁻¹ := by
   refine ((IT.isAlgEnvSeq_trajMeasure _ _).measure_action_preimage_compl_sampleTestAlgorithm_le
-    (dependsOn_forcedTest g dependsOn_coverTest) t).trans ((measure_mono fun x hx ↦ ?_).trans
+    t).trans ((measure_mono fun x hx ↦ ?_).trans
       (measure_exists_le_seqBlockProd_le (ν a) (hV k) hνV _))
   -- a sample of size `s ≥ g t ≥ N k` that passes reaches `exp (s L) ≥ exp (g t L)` on the piece `k`
   obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hx
@@ -415,14 +391,14 @@ theorem exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_iI
     (mul_le_mul_of_nonneg_left (log_le_log (by positivity) (by gcongr)) (by linarith)) hL0.le
   have hgL (t : ℕ) : g t * L = q * log (t + 1) := div_mul_cancel₀ _ hL0.ne'
   set alg := sampleTestAlgorithm a b x₀ (forcedTest g (CoverTest m V N L))
-    (measurableSet_forcedTest g (measurableSet_coverTest hVm))
+    fun t s ↦ measurableSet_piLT_forcedTest g (measurableSet_piLT_coverTest hVm s) t
   refine ⟨alg, ?_, fun k ↦ ?_⟩
   · -- Step 5: at `κ`, `E[N_a(n)] ≤ ⌈g n⌉₊ + S`, and `g n` is about `(q / L) log n` with `q / L < c`
     have hle (n : ℕ) : ∫ ω, (pullCount IT.action a n ω : ℝ)
         ∂trajMeasure alg (Environment.bandit κ) ≤ g n + 1 + S.toReal := by
       have h := ((IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit κ)
-        ).lintegral_pullCount_sampleTestAlgorithm_forcedTest_le hg (measurableSet_coverTest hVm)
-          dependsOn_coverTest hab.symm n).trans
+        ).lintegral_pullCount_sampleTestAlgorithm_forcedTest_le hg
+          (measurableSet_piLT_coverTest hVm) hab.symm n).trans
         (add_le_add le_rfl ((sum_le_tsum (range n)).trans
           (tsum_le_tsum fun s ↦ measure_compl_coverTest_le (κ a) s)))
       rw [← hS] at h
@@ -447,7 +423,7 @@ theorem exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_iI
         (fun t ht ↦ ?_) n⟩
     have h := measure_action_preimage_compl_coverTest_le (x₀ := x₀) (b := b) hVm hL0
       (hvP k (ν a) ⟨ν, hν, rfl⟩ inferInstance) (ht₀ t ht)
-      (hD := measurableSet_forcedTest g (measurableSet_coverTest hVm))
+      (hD := fun t s ↦ measurableSet_piLT_forcedTest g (measurableSet_piLT_coverTest hVm s) t)
     rw [hgL, ← ENNReal.ofReal_inv_of_pos (exp_pos _), ← log_rpow (by positivity),
       exp_log (by positivity)] at h
     exact ENNReal.toReal_le_of_le_ofReal (by positivity) h

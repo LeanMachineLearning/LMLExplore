@@ -16,8 +16,8 @@ import LMLExplore.Algebra.BigOperators.Group.Finset.Indicator
 
 The observations are the coordinates of `ℕ → 𝓧`, and the null is the i.i.d. null `iidNull S₁` of a
 set `S₁` of laws on `𝓧`. A bet on the first `n` observations is an e-variable `f` for `iidNull S₁`
-that is a function of the first `n` coordinates, `DependsOn f (Set.Iio n)`: its expectation is at
-most `1` under the i.i.d. law of every member of the null. The wealth of a gambler who bets on
+that is a function of the first `n` coordinates, `Measurable[Filtration.piLT n] f`: its expectation
+is at most `1` under the i.i.d. law of every member of the null. The wealth of a gambler who bets on
 blocks of observations [RR26, Definitions 2.3–2.5] is built from such bets by a few operations,
 which this file shows produce bets again:
 
@@ -48,14 +48,14 @@ the time it is known on, alone or in a countable mixture, turns bets into e-proc
 the ends of the blocks, into an e-process for the filtration of the observations
 (`ProbabilityTheory.IsEProcess.extend`).
 
-Each operation also keeps track of the observations the bet has seen:
-`MeasureTheory.dependsOn_comp_shift_iterate`, `MeasureTheory.dependsOn_mul_comp_shift_iterate`,
-`MeasureTheory.dependsOn_seqBlockProd` and
-`ProbabilityTheory.DependsOnBefore.dependsOn_indicator_le`. A function of the first `n`
-observations is exactly a function measurable for the time `n` of the filtration
-`Filtration.piLT` of the observations (`Filtration.measurable_piLT_of_dependsOn`,
-`Measurable.dependsOn_of_piLT`), so a sequence of bets, the `n`-th on the first `n` observations,
-is adapted to that filtration.
+Each operation also keeps track of the observations the bet has seen, as measurability at a time of
+the filtration `Filtration.piLT` of the observations: `MeasureTheory.measurable_piLT_shift_iterate`
+for a bet read after the first observations, `MeasureTheory.measurable_piLT_seqBlockProd` for the
+products over blocks. A sequence of bets, the `n`-th on the first `n` observations, is a process
+adapted to that filtration. For a measurable function, being measurable at time `n` is the same as
+depending on the first `n` coordinates only (`Filtration.measurable_piLT_of_dependsOn`,
+`Measurable.dependsOn_of_piLT`), which is how the payoffs of the restarted rounds are described
+(`ProbabilityTheory.DependsOnBefore.dependsOn_indicator_le`).
 
 ## Main statements
 
@@ -132,14 +132,13 @@ theorem IsEVar.isCondEVar_comp_shift_iterate (hg : IsEVar g (iidNull S₁)) (t :
 first `n` observations and an e-variable `g` for the i.i.d. null, the bet `f` on the first `n`
 observations followed by the bet `g` on the next ones, `ω ↦ f ω * g ((shift 𝓧)^[n] ω)`, is an
 e-variable for the i.i.d. null. If `g` is a function of the first `m` observations, the
-concatenation is a function of the first `n + m` (`MeasureTheory.dependsOn_mul_comp_shift_iterate`).
+concatenation is a function of the first `n + m` (`MeasureTheory.measurable_piLT_shift_iterate`).
 -/
 theorem IsEVar.mul_comp_shift_iterate {n : ℕ} (hf : IsEVar f (iidNull S₁))
-    (hfn : DependsOn f (Set.Iio n)) (hg : IsEVar g (iidNull S₁)) :
+    (hfn : Measurable[Filtration.piLT n] f) (hg : IsEVar g (iidNull S₁)) :
     IsEVar (fun ω ↦ f ω * g ((shift 𝓧)^[n] ω)) (iidNull S₁) :=
   ⟨hf.measurable.mul (hg.measurable.comp (measurable_shift_iterate n)), fun _ hμ ↦
-    ((hg.isCondEVar_comp_shift_iterate n).lintegral_mul_le (Filtration.le _ n) hμ
-      (Filtration.measurable_piLT_of_dependsOn hf.measurable hfn)).trans
+    ((hg.isCondEVar_comp_shift_iterate n).lintegral_mul_le (Filtration.le _ n) hμ hfn).trans
       (hf.lintegral_le_one hμ)⟩
 
 /-- **Bets on consecutive blocks.** Let `g j` be an e-variable for the i.i.d. null that is a
@@ -149,7 +148,7 @@ supermartingale for the i.i.d. null and the filtration of the observations sampl
 `t k`. -/
 theorem isTestSupermartingale_prod_comp_shift_iterate {t ℓ : ℕ → ℕ}
     (hℓ : ∀ j, t j + ℓ j ≤ t (j + 1)) {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
-    (hg : ∀ j, IsEVar (g j) (iidNull S₁)) (hgℓ : ∀ j, DependsOn (g j) (Set.Iio (ℓ j))) :
+    (hg : ∀ j, IsEVar (g j) (iidNull S₁)) (hgℓ : ∀ j, Measurable[Filtration.piLT (ℓ j)] (g j)) :
     IsTestSupermartingale (fun k ω ↦ ∏ j ∈ Finset.range k, g j ((shift 𝓧)^[t j] ω))
       ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp
         (monotone_nat_of_le_succ fun j ↦ (Nat.le_add_right _ _).trans (hℓ j)))
@@ -158,16 +157,14 @@ theorem isTestSupermartingale_prod_comp_shift_iterate {t ℓ : ℕ → ℕ}
     fun j ↦ ?_
   · -- the block `j` ends by the time `t (j + 1)`
     rw [Filtration.measurable_comp_iff]
-    exact Filtration.measurable_piLT_of_dependsOn
-      ((hg j).measurable.comp (measurable_shift_iterate (t j)))
-      ((dependsOn_comp_shift_iterate (hgℓ j) (t j)).mono (Set.Iio_subset_Iio (hℓ j)))
+    exact (hgℓ j).comp (measurable_piLT_shift_iterate (hℓ j))
   · rw [Filtration.comp_apply]
     exact (hg j).isCondEVar_comp_shift_iterate (t j)
 
 /-- **Parsing into blocks.** For an e-variable `V` of `m` observations for the null
 `sampleNull S₁ m` of `m`-samples, its product `seqBlockProd m V k` over the first `k` consecutive
 blocks of `m` observations is an e-variable for the i.i.d. null, a function of the first `k * m`
-observations (`MeasureTheory.dependsOn_seqBlockProd`). -/
+observations (`MeasureTheory.measurable_piLT_seqBlockProd`). -/
 theorem isEVar_seqBlockProd {m : ℕ} {V : (Fin m → 𝓧) → ℝ≥0∞}
     (hV : IsEVar V (sampleNull S₁ m)) (k : ℕ) :
     IsEVar (seqBlockProd m V k) (iidNull S₁) :=

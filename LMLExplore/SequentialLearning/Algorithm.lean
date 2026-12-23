@@ -338,14 +338,14 @@ lemma IsAlgEnvSeq.measurable_action_filtrationObs_of_lt (h : IsAlgEnvSeq O X Y a
   (h.adapted_action m).mono
     ((h.filtration_le_filtrationObs_succ m).trans (h.filtrationObs.mono hmn)) le_rfl
 
-/-- Along a run of an algorithm, a measurable function of the sequence of the feedbacks that
-depends on the feedbacks before round `n` only is measurable with respect to the information
-`h.filtrationAction n` available when the action of round `n` is chosen. -/
+/-- Along a run of an algorithm, a measurable function of the feedbacks before round `n`, that is a
+function of their sequence measurable at time `n` of `Filtration.piLT`, is measurable with respect
+to the information `h.filtrationAction n` available when the action of round `n` is chosen. -/
 lemma IsAlgEnvSeq.measurable_comp_feedback_filtrationAction {β : Type*} [MeasurableSpace β]
-    (h : IsAlgEnvSeq O X Y alg env P') {n : ℕ} {Z : (ℕ → 𝓨) → β} (hZ : Measurable Z)
-    (hZn : DependsOn Z (Set.Iio n)) :
+    (h : IsAlgEnvSeq O X Y alg env P') {n : ℕ} {Z : (ℕ → 𝓨) → β}
+    (hZ : Measurable[Filtration.piLT n] Z) :
     Measurable[h.filtrationAction n] fun ω ↦ Z fun k ↦ Y k ω := by
-  refine (Filtration.measurable_piLT_of_dependsOn hZ hZn).comp ?_
+  refine hZ.comp ?_
   rw [measurable_iff_comap_le, Filtration.piLT_eq_comap_initSeg, MeasurableSpace.comap_comp]
   refine Measurable.comap_le (@Measurable.of_eval _ _ _ (h.filtrationAction n) _ _ fun k ↦ ?_)
   simp only [Function.comp_apply, initSeg_apply]

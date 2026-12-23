@@ -125,7 +125,7 @@ lemma isTestSupermartingale_seqBlockProd_shift_iterate {m : ℕ} (hm : m ≠ 0)
   simp_rw [seqBlockProd_def, seqBlock_shift_iterate]
   exact isTestSupermartingale_prod_comp_shift_iterate (t := fun k ↦ s + k * m) (ℓ := fun _ ↦ m)
     (fun k ↦ (by ring : s + k * m + m = s + (k + 1) * m).le) (fun _ ↦ hG.comp_initSeg)
-    fun _ ↦ dependsOn_comp_initSeg G
+    fun _ ↦ hG.measurable.comp (Filtration.measurable_piLT_initSeg le_rfl)
 
 /-- **The restarted product of a bet over the blocks** of `m` observations after the first `j`:
 at the block end `j + k * m`, the product of `G` over the first `k` blocks of `m` observations after

@@ -37,8 +37,8 @@ for the numeraires multiplied by the masses of their finite supports.
 ## Main statements
 
 * `ProbabilityTheory.lintegral_sum_mul_prod_inv_le`: if `∑ k < N, g k` has integral at most `c`
-  under every product of members of the one-step nulls, for functions `g k` of the first `k`
-  observations, then `∑ k < N, g k * ∏ i < k, (X i (ω i))⁻¹` has integral at most `c` under the
+  under every product of members of the one-step nulls, for a process `g` adapted to
+  `Filtration.piLT`, then `∑ k < N, g k * ∏ i < k, (X i (ω i))⁻¹` has integral at most `c` under the
   product of the alternatives.
 * `ProbabilityTheory.lintegral_div_prod_le_one`: the ratio of an e-process to the product of the
   numeraires, at a stopping time that is finite everywhere, has expectation at most `1` under the
@@ -179,8 +179,7 @@ sum weighted by the inverses of the numeraires of the observations `i ≥ j` has
 private lemma lintegral_sum_mul_prod_Ico_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilityMeasure P)
     (hS₁_ne : ∀ i, (S₁ i).Nonempty) [∀ i, IsProbabilityMeasure (Q₁ i)]
     (hX : ∀ i, Measurable (X i)) (hX_le : ∀ i, ∀ Y, IsEVar Y (S₁ i) → ∫⁻ x, Y x / X i x ∂Q₁ i ≤ 1)
-    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hg : ∀ k, Measurable (g k))
-    (hg_dep : ∀ k, DependsOn (g k) (Set.Iio k)) {N : ℕ} {c : ℝ≥0∞}
+    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hg : Adapted piLT g) {N : ℕ} {c : ℝ≥0∞}
     (hg_le : ∀ P : ℕ → Measure 𝓧, (∀ i, P i ∈ S₁ i) →
       ∫⁻ ω, ∑ k ∈ range N, g k ω ∂Measure.infinitePi P ≤ c) (m : ℕ) :
     ∀ j, j + m = N → ∀ P : ℕ → Measure 𝓧, (∀ i, P i ∈ S₁ i) →
@@ -188,6 +187,7 @@ private lemma lintegral_sum_mul_prod_Ico_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i
         ∂Measure.infinitePi (fun i ↦ if j ≤ i ∧ i < N then Q₁ i else P i) ≤ c := by
   have hY (i : ℕ) : Measurable fun ω : ℕ → 𝓧 ↦ (X i (ω i))⁻¹ :=
     ((hX i).comp (measurable_pi_apply i)).inv
+  have hgm (k : ℕ) : Measurable (g k) := (hg k).mono (piLT.le k) le_rfl
   induction m with
   | zero =>
     -- no observation has the law of the alternative
@@ -220,13 +220,14 @@ private lemma lintegral_sum_mul_prod_Ico_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i
       · simp only [Function.update_of_ne hij, μ]
     have hA_upd (ω : ℕ → 𝓧) (x : 𝓧) :
         ∑ k ∈ range N with k ≤ j, g k (Function.update ω j x) = ∑ k ∈ range N with k ≤ j, g k ω :=
-      sum_congr rfl fun k hk ↦ hg_dep k fun i hi ↦ Function.update_of_ne
+      sum_congr rfl fun k hk ↦ (hg k).dependsOn_of_piLT fun i hi ↦ Function.update_of_ne
         (by have := (mem_filter.1 hk).2; have := Set.mem_Iio.1 hi; omega) _ _
     have hA : Measurable fun ω ↦ ∑ k ∈ range N with k ≤ j, g k ω :=
-      Finset.measurable_fun_sum _ fun k _ ↦ hg k
+      Finset.measurable_fun_sum _ fun k _ ↦ hgm k
     have hB : Measurable fun ω ↦
         ∑ k ∈ range N with ¬ k ≤ j, g k ω * ∏ i ∈ Ico (j + 1) k, (X i (ω i))⁻¹ :=
-      Finset.measurable_fun_sum _ fun k _ ↦ (hg k).mul (Finset.measurable_fun_prod _ fun i _ ↦ hY i)
+      Finset.measurable_fun_sum _ fun k _ ↦
+        (hgm k).mul (Finset.measurable_fun_prod _ fun i _ ↦ hY i)
     have hGj (ω : ℕ → 𝓧) := sum_mul_prod_Ico_eq (g · ω) (fun i ↦ (X i (ω i))⁻¹) N j
     have hGj' (ω : ℕ → 𝓧) := sum_mul_prod_Ico_succ_eq (g · ω) (fun i ↦ (X i (ω i))⁻¹) N j
     simp_rw [h_upd, hGj]
@@ -242,34 +243,34 @@ private lemma lintegral_sum_mul_prod_Ico_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i
     exact h_ih
 
 /-- **Replacing the null laws by the alternatives, one coordinate at a time**
-[EVR26, Note 40, Theorem 5]. Let `g k` be a function of the first `k` observations such that
-`∑ k < N, g k` has integral at most `c` under every product of members of the one-step nulls
-`S₁ i` of probability measures. Then `∑ k < N, g k * ∏ i < k, (X i (ω i))⁻¹` has integral at most
-`c` under the product of the probability measures `Q₁ i`, for functions `X i` with
-`∫⁻ Y / X i ∂Q₁ i ≤ 1` for every e-variable `Y` of `S₁ i`, for instance numeraires of `S₁ i`
-against `Q₁ i`: the product of the measures of densities `(X i)⁻¹` with respect to `Q₁ i` behaves
-as a member of the effective null of the products. -/
+[EVR26, Note 40, Theorem 5]. Let `g` be adapted to `Filtration.piLT`, so that `g k` is a function
+of the first `k` observations, and such that `∑ k < N, g k` has integral at most `c` under every
+product of members of the one-step nulls `S₁ i` of probability measures. Then
+`∑ k < N, g k * ∏ i < k, (X i (ω i))⁻¹` has integral at most `c` under the product of the
+probability measures `Q₁ i`, for functions `X i` with `∫⁻ Y / X i ∂Q₁ i ≤ 1` for every e-variable
+`Y` of `S₁ i`, for instance numeraires of `S₁ i` against `Q₁ i`: the product of the measures of
+densities `(X i)⁻¹` with respect to `Q₁ i` behaves as a member of the effective null of the
+products. -/
 theorem lintegral_sum_mul_prod_inv_le (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilityMeasure P)
     (hS₁_ne : ∀ i, (S₁ i).Nonempty) [∀ i, IsProbabilityMeasure (Q₁ i)]
     (hX : ∀ i, Measurable (X i)) (hX_le : ∀ i, ∀ Y, IsEVar Y (S₁ i) → ∫⁻ x, Y x / X i x ∂Q₁ i ≤ 1)
-    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hg : ∀ k, Measurable (g k))
-    (hg_dep : ∀ k, DependsOn (g k) (Set.Iio k)) (N : ℕ) {c : ℝ≥0∞}
+    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hg : Adapted piLT g) (N : ℕ) {c : ℝ≥0∞}
     (hg_le : ∀ P : ℕ → Measure 𝓧, (∀ i, P i ∈ S₁ i) →
       ∫⁻ ω, ∑ k ∈ range N, g k ω ∂Measure.infinitePi P ≤ c) :
     ∫⁻ ω, ∑ k ∈ range N, g k ω * ∏ i ∈ range k, (X i (ω i))⁻¹ ∂Measure.infinitePi Q₁ ≤ c := by
   choose P₀ hP₀ using hS₁_ne
   have := isProbabilityMeasure_ite (Q₁ := Q₁) hS₁ hP₀ 0 N
-  have h0 := lintegral_sum_mul_prod_Ico_inv_le hS₁ (fun i ↦ ⟨P₀ i, hP₀ i⟩) hX hX_le hg hg_dep
-    hg_le N 0 (zero_add N) P₀ hP₀
+  have h0 := lintegral_sum_mul_prod_Ico_inv_le hS₁ (fun i ↦ ⟨P₀ i, hP₀ i⟩) hX hX_le hg hg_le
+    N 0 (zero_add N) P₀ hP₀
   simp only [Nat.Ico_zero_eq_range] at h0
   -- the integrand only depends on the first `N` observations, which have the same laws
   refine le_of_eq_of_le (Measure.lintegral_infinitePi_congr_of_dependsOn (s := ↑(range N))
     (fun i hi ↦ ?_) ?_ fun ω ω' h ↦ sum_congr rfl fun k hk ↦ ?_) h0
   · simp [mem_range.1 hi]
-  · exact Finset.measurable_fun_sum _ fun k _ ↦ (hg k).mul
+  · exact Finset.measurable_fun_sum _ fun k _ ↦ ((hg k).mono (piLT.le k) le_rfl).mul
       (Finset.measurable_fun_prod _ fun i _ ↦ ((hX i).comp (measurable_pi_apply i)).inv)
   · have hkN := mem_range.1 hk
-    rw [hg_dep k fun i hi ↦ h i (by simpa using (Set.mem_Iio.1 hi).trans hkN)]
+    rw [(hg k).dependsOn_of_piLT fun i hi ↦ h i (by simpa using (Set.mem_Iio.1 hi).trans hkN)]
     exact congrArg _ (prod_congr rfl fun i hi ↦ by
       rw [h i (by simpa using (mem_range.1 hi).trans hkN)])
 
@@ -299,7 +300,7 @@ theorem lintegral_div_prod_le_one (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilit
   set g : ℕ → (ℕ → 𝓧) → ℝ≥0∞ := fun k ↦ {ω | τ ω = k}.indicator (F k)
   have hτk (k : ℕ) : MeasurableSet[piLT k] {ω | τ ω = k} := by
     simpa using hτ.measurableSet_eq k
-  have hg_ad (k : ℕ) : Measurable[piLT k] (g k) := (hF.adapted k).indicator (hτk k)
+  have hg_ad : Adapted piLT g := fun k ↦ (hF.adapted k).indicator (hτk k)
   have hg (k : ℕ) : Measurable (g k) := (hg_ad k).mono (piLT.le k) le_rfl
   have h_term (k : ℕ) :
       Measurable fun ω : ℕ → 𝓧 ↦ g k ω * ∏ i ∈ range k, (X i (ω i))⁻¹ :=
@@ -318,8 +319,7 @@ theorem lintegral_div_prod_le_one (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbabilit
   refine iSup_le fun N ↦ ?_
   rw [← lintegral_finsetSum _ fun k _ ↦ h_term k]
   refine lintegral_sum_mul_prod_inv_le hS₁ hS₁_ne (fun i ↦ (hX i).measurable)
-    (fun i Y hY ↦ (hX i).lintegral_div_le_one hY) hg (fun k ↦ (hg_ad k).dependsOn_of_piLT) N
-    fun P hP ↦ ?_
+    (fun i Y hY ↦ (hX i).lintegral_div_le_one hY) hg_ad N fun P hP ↦ ?_
   have hF_le : ∫⁻ ω, F (τ ω) ω ∂Measure.infinitePi P ≤ 1 := by
     simpa only [stoppedValue_natCast] using
       hF.lintegral_le_one hτ (fun _ ↦ WithTop.natCast_ne_top _) (h𝓝 P hP)
@@ -452,14 +452,12 @@ theorem isNumeraireAt_prod_const (hS₁ : ∀ i, ∀ P ∈ S₁ i, IsProbability
   set g : ℕ → (ℕ → 𝓧) → ℝ≥0∞ := fun k ω ↦ if k = n then F n ω else 0 with hg
   have hg_eproc : IsEProcess g piLT 𝓝 :=
     isEProcess_ite_eq (hF.adapted n) fun _ hP ↦ (hF.isEVar n).lintegral_le_one hP
-  have hg_meas (k : ℕ) : Measurable (g k) := hg_eproc.measurable k
-  have hg_dep (k : ℕ) : DependsOn (g k) (Set.Iio k) := (hg_eproc.adapted k).dependsOn_of_piLT
   have hg_sum (ω : ℕ → 𝓧) (f : ℕ → ℝ≥0∞) :
       ∑ k ∈ range (n + 1), g k ω * f k = F n ω * f n := by
     rw [sum_eq_single_of_mem n (self_mem_range_succ n) fun k _ hk ↦ by simp [hg, hk]]
     simp [hg]
   have h_main := lintegral_sum_mul_prod_inv_le (X := fun i x ↦ c i * X i x) hS₁ hS₁_ne
-    (fun i ↦ (hX i).measurable.const_mul _) hX'_le hg_meas hg_dep (n + 1) (c := 1)
+    (fun i ↦ (hX i).measurable.const_mul _) hX'_le hg_eproc.adapted (n + 1) (c := 1)
     fun P hP ↦ by
       have h_sum (ω : ℕ → 𝓧) : ∑ k ∈ range (n + 1), g k ω = F n ω := by
         simpa using hg_sum ω fun _ ↦ 1

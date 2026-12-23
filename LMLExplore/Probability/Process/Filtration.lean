@@ -30,8 +30,7 @@ trivial and `piLT (n + 1) = piLE n`.
 Functions of the first coordinates are measurable and adapted for `piLT`, and random times that
 are functions of the first `k` coordinates and are at least `k` are stopping times. For
 Mathlib's filtration `Filtration.piLE` of the first coordinates of a sequence, whose time `n` has
-seen the coordinates `0, …, n`, functions of the first `n + 1` coordinates are measurable at
-time `n`.
+seen the coordinates `0, …, n`, the first `n + 1` coordinates are measurable at time `n`.
 
 ## Main definitions
 
@@ -79,8 +78,6 @@ time `n`.
   stopping time of `piLT`.
 * `MeasureTheory.Filtration.measurable_piLE_initSeg`: the first `k` terms are measurable at time
   `n` of `Filtration.piLE` for `k ≤ n + 1`.
-* `MeasureTheory.Filtration.measurable_piLE_of_dependsOn`: a measurable function that depends only
-  on the first `n + 1` terms is measurable at time `n` of `Filtration.piLE`.
 -/
 
 public section
@@ -366,13 +363,6 @@ lemma measurable_piLE_initSeg {k n : ℕ} (hk : k ≤ n + 1) :
   rw [initSeg_def]
   exact @Measurable.of_eval _ _ _ (piLE n) _ _ fun i ↦
     measurable_piLE_apply (by have := i.isLt; omega)
-
-/-- A measurable function of the first `n + 1` terms of a sequence is measurable at time `n` of
-`Filtration.piLE`. -/
-lemma measurable_piLE_of_dependsOn {β : Type*} [MeasurableSpace β]
-    {f : (ℕ → 𝓧) → β} {n : ℕ} (hf : Measurable f) (hfn : DependsOn f (Set.Iio (n + 1))) :
-    Measurable[piLE n] f :=
-  piLT_add_one (X := fun _ : ℕ ↦ 𝓧) n ▸ measurable_piLT_of_dependsOn hf hfn
 
 end piLE
 

@@ -379,7 +379,7 @@ lemma lintegral_mul_comp_shiftArray (ρ : Measure 𝓤) [IsProbabilityMeasure ρ
       ((hf.mul (hg.comp (measurable_shiftArray s))).aemeasurable),
     lintegral_prod _ hf.aemeasurable, lintegral_prod _ hg.aemeasurable]
   simp only [shiftArray_eq_shift_iterate, h_inner]
-  exact lintegral_mul_comp_shift_iterate ρ hF hFs hG
+  exact lintegral_mul_comp_shift_iterate ρ (Filtration.measurable_piLT_of_dependsOn hF hFs) hG
 
 
 /-! ### Functions determined by the entries below a random shape -/
