@@ -170,7 +170,8 @@ theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i,
     rw [h, Real.log_inv, Real.log_mul (by positivity) (by positivity), Real.log_pow, Nat.cast_add,
       Nat.cast_one]
   rw [Real.log_div (by positivity) hκ.ne', hlogκ]
-  ring_nf
+  congr 1
+  ring
 
 /-! ### From an alarm to a test -/
 

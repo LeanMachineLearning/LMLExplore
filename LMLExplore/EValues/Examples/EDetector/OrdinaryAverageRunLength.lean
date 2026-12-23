@@ -13,7 +13,6 @@ import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Process.Stopping
-import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Distributions.Geometric
 import Mathlib.Probability.Kernel.Representation
 
@@ -221,27 +220,6 @@ end SelectedAlarm
 
 variable {𝓨 : Type*} [MeasurableSpace 𝓨]
 
-/-- For independent fair bits conditioned on the `k`-th bit being `1`, the `k`-th bit is `1` almost
-surely, and every other bit is `1` with probability `1 / 2`. -/
-private lemma infinitePi_uniformOn_cond_setOf_eq_true (j k : ℕ) :
-    (Measure.infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|{z | z k = true}]
-      {z | z j = true} = if j = k then 1 else 2⁻¹ := by
-  have hm (i : ℕ) : MeasurableSet {z : ℕ → Bool | z i = true} :=
-    measurableSet_eq_fun (measurable_pi_apply i) measurable_const
-  rw [cond_apply (hm k)]
-  split_ifs with hjk
-  · rw [hjk, inter_self, infinitePi_uniformOn_setOf_eq_true]
-    exact ENNReal.inv_mul_cancel (by simp) (by simp)
-  · have h := (indepSet_eval_preimage_infinitePi (fun _ : ℕ ↦ uniformOn (univ : Set Bool))
-      (Ne.symm hjk) (measurableSet_singleton true)
-      (measurableSet_singleton true)).measure_inter_eq_mul
-    -- the two events are the preimages of `{true}` by the coordinates `k` and `j`
-    change Measure.infinitePi _ ({z : ℕ → Bool | z k = true} ∩ {z : ℕ → Bool | z j = true}) =
-      Measure.infinitePi _ {z : ℕ → Bool | z k = true} *
-        Measure.infinitePi _ {z : ℕ → Bool | z j = true} at h
-    rw [h, infinitePi_uniformOn_setOf_eq_true, infinitePi_uniformOn_setOf_eq_true, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
-
 /-- Let `w j` be weights of sum `1`, and let `c k` be a time with `w k * c k ≤ γ + w k`. If the
 branch `k` lasts for `c k` steps and the other branches are geometric times of ratio `1 / 2` stopped
 at `c j`, then the mean time is less than `γ + 2`. -/
@@ -294,11 +272,6 @@ private lemma ofReal_le_measure_mul_bitCap_and_le (ν : Measure 𝓨) [IsFiniteM
     exact (Nat.ceil_lt_add_one (by positivity)).le
   _ = γ + r := by field_simp
 
-/-- The event that the `j`-th bit is `1` is measurable. -/
-private lemma measurableSet_setOf_snd_eq_true (j : ℕ) :
-    MeasurableSet {x : 𝓨 × (ℕ → Bool) | x.2 j = true} :=
-  measurableSet_eq_fun (by fun_prop) measurable_const
-
 /-- **The expected time of the alarm that selects a bit**, when the first coordinate has law `ν` and
 is independent of the bits, of law `β`. -/
 private lemma lintegral_selectedAlarm_bit (ν : Measure 𝓨) [IsProbabilityMeasure ν] {J : 𝓨 → ℕ}
@@ -310,9 +283,7 @@ private lemma lintegral_selectedAlarm_bit (ν : Measure 𝓨) [IsProbabilityMeas
   have hJβ (j : ℕ) : ν.prod β ((fun x ↦ J x.1) ⁻¹' {j}) = ν (J ⁻¹' {j}) :=
     measurePreserving_fst.measure_preimage (hJ (measurableSet_singleton j)).nullMeasurableSet
   have hFβ (j : ℕ) : ν.prod β {x | x.2 j = true} = β {z | z j = true} :=
-    have hm : MeasurableSet {z : ℕ → Bool | z j = true} :=
-      measurableSet_eq_fun (measurable_pi_apply j) measurable_const
-    measurePreserving_snd.measure_preimage hm.nullMeasurableSet
+    measurePreserving_snd.measure_preimage (measurableSet_setOf_apply_eq_true j).nullMeasurableSet
   have hcap (j : ℕ) : bitCap ν J γ j ≠ 0 :=
     (Nat.ceil_pos.2 (div_pos hγ (ENNReal.toReal_pos (hJν j) (measure_ne_top _ _)))).ne'
   -- `{J = j}` and the event of the `j`-th bit are the sides of a rectangle

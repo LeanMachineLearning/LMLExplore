@@ -30,13 +30,14 @@ the laws of mean at least `m + Δ`, for each `Δ > 0`.
 
 ## Main statements
 
-* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_log_of_lt_integral`: for `0 ≤ m ≤ 1`, one
-  e-detector with robust Lorden delay at most `16 / 3 / δ ^ 2 * log (8 * (1 + η⁻¹) / δ * γ)` at
-  every scale `γ ≥ 1` under every law of mean `m + δ`, `δ > 0`, for a calibration slack `η > 0`.
-* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_log_of_add_le_integral`: for `0 ≤ m ≤ 1` and
-  `Δ > 0`, one e-detector with delay at most `16 / 3 / Δ ^ 2 * log (4 * (1 + η⁻¹) * γ)` under every
-  law of mean at least `m + Δ`.
-* `ProbabilityTheory.not_exists_tendsto_iSup_lordenDelay_div_of_lt_integral`: for `0 ≤ m < 1`, no
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_lt_integral`: for
+  `0 ≤ m ≤ 1`, one e-detector with robust Lorden delay at most
+  `16 / 3 / δ ^ 2 * log (8 * (1 + η⁻¹) / δ * γ)` at every scale `γ ≥ 1` under every law of mean
+  `m + δ`, `δ > 0`, for a calibration slack `η > 0`.
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_add_le_integral`: for
+  `0 ≤ m ≤ 1` and `Δ > 0`, one e-detector with delay at most
+  `16 / 3 / Δ ^ 2 * log (4 * (1 + η⁻¹) * γ)` under every law of mean at least `m + Δ`.
+* `ProbabilityTheory.not_exists_tendsto_iSup_lordenDelay_div_meanNull_Iic`: for `0 ≤ m < 1`, no
   family of fixed-horizon ARL-valid alarms has a worst-case delay of order `o(γ)` over the laws of
   mean greater than `m`.
 
@@ -89,7 +90,7 @@ most `m`, vanishing at time `0`, whose threshold family is calibrated with slack
 threshold rule at every `γ ≥ 1` has robust Lorden delay at most
 `16 / 3 / δ ^ 2 * log (8 * (1 + η⁻¹) / δ * γ)` under every probability measure `Q` on `[0, 1]` of
 mean `m + δ` with `δ > 0`. -/
-theorem exists_isEDetector_lordenDelay_le_log_of_lt_integral (hm : m ∈ Icc (0 : ℝ) 1)
+theorem exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_lt_integral (hm : m ∈ Icc (0 : ℝ) 1)
     (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → unitInterval) → ℝ≥0∞,
       IsEDetector D Filtration.piLT (iidNull (meanNull (↑) (Iic m))) ∧ (∀ ω, D 0 ω = 0) ∧
@@ -116,8 +117,8 @@ mean at most `m`, vanishing at time `0`, whose threshold family is calibrated wi
 whose threshold rule at every `γ ≥ 1` has robust Lorden delay at most
 `16 / 3 / Δ ^ 2 * log (4 * (1 + η⁻¹) * γ)` under every probability measure on `[0, 1]` of mean at
 least `m + Δ`. -/
-theorem exists_isEDetector_lordenDelay_le_log_of_add_le_integral (hm : m ∈ Icc (0 : ℝ) 1)
-    {Δ : ℝ} (hΔ : 0 < Δ) (hη : 0 < η) :
+theorem exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_add_le_integral
+    (hm : m ∈ Icc (0 : ℝ) 1) {Δ : ℝ} (hΔ : 0 < Δ) (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → unitInterval) → ℝ≥0∞,
       IsEDetector D Filtration.piLT (iidNull (meanNull (↑) (Iic m))) ∧ (∀ ω, D 0 ω = 0) ∧
       IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
@@ -139,7 +140,7 @@ theorem exists_isEDetector_lordenDelay_le_log_of_add_le_integral (hm : m ∈ Icc
 `0 ≤ m < 1`, no family of alarms that are fixed-horizon ARL-valid at the scales `γ ≥ 1` for i.i.d.
 observations in `[0, 1]` of mean at most `m` has a supremum of robust Lorden delays, over the
 probability measures on `[0, 1]` of mean greater than `m`, of order `o(γ)`. -/
-theorem not_exists_tendsto_iSup_lordenDelay_div_of_lt_integral (hm0 : 0 ≤ m) (hm1 : m < 1) :
+theorem not_exists_tendsto_iSup_lordenDelay_div_meanNull_Iic (hm0 : 0 ≤ m) (hm1 : m < 1) :
     ¬ ∃ T : ℝ → (ℕ → unitInterval) → WithTop ℕ,
       (∀ γ : ℝ, 1 ≤ γ → IsFixedHorizonARLValid (T γ) Filtration.piLT
         (iidNull (meanNull (↑) (Iic m))) (ENNReal.ofReal γ)) ∧

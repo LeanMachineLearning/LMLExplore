@@ -383,12 +383,6 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
 
-/-- The first index of a term in a measurable set is a measurable function of the sequence. -/
-private lemma measurable_hittingAfter_eval {s : Set 𝓧} (hs : MeasurableSet s) :
-    Measurable (hittingAfter (fun n (ω : ℕ → 𝓧) ↦ ω n) s 0) :=
-  (Adapted.isStoppingTime_hittingAfter (f := Filtration.piLE)
-    (fun _ ↦ Filtration.measurable_piLE_apply le_rfl) hs).measurable'
-
 /-- **Expected waiting time of an event in an i.i.d. sequence.** Under the i.i.d. law of `P`, the
 number of terms until the first one in a measurable set `s`, this term included, has expectation
 `(P s)⁻¹`, which is infinite when `P s = 0`. -/
@@ -403,7 +397,8 @@ theorem lintegral_hittingAfter_eval_add_one (P : Measure 𝓧) [IsProbabilityMea
     rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
     simp [Set.mem_pi]
   rw [lintegral_add_right _ measurable_const,
-    lintegral_toENNReal_eq_tsum_measure_lt (measurable_hittingAfter_eval hs).aemeasurable,
+    lintegral_toENNReal_eq_tsum_measure_lt
+      (measurable_hittingAfter measurable_pi_apply hs).aemeasurable,
     lintegral_const, measure_univ, one_mul]
   simp_rw [hset, Measure.infinitePi_pi _ fun _ _ ↦ hs.compl, Finset.prod_const, Finset.card_range]
   -- with the term `1` in front, the sum is the geometric series of ratio `P sᶜ`
@@ -422,7 +417,7 @@ theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabi
   set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := hittingAfter (fun n ω ↦ ω n) B 0
   have hσ : Measurable fun z ↦ ENat.toENNReal (σ z) + 1 :=
     ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ ENat.toENNReal t)).comp
-      (measurable_hittingAfter_eval hB)).add_const 1
+      (measurable_hittingAfter measurable_pi_apply hB)).add_const 1
   -- pathwise, `τ` is at most `m` times the number of blocks until the first one in `B`
   have hle (ω : ℕ → 𝓧) :
       ENat.toENNReal (τ ω) ≤ m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
@@ -430,10 +425,11 @@ theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabi
     · rw [ENat.toENNReal_eq_top.2 htop, top_add, ENNReal.mul_top (mod_cast hm)]
       exact le_top
     · obtain ⟨j, hj⟩ := WithTop.exists_eq_natCast_of_ne_top htop
-      have hjB := hittingAfter_mem_set_of_ne_top htop
+      have hjB : seqBlock m (σ fun j ↦ seqBlock m j ω).untopA ω ∈ B :=
+        hittingAfter_mem_set_of_ne_top htop
+      rw [hj, WithTop.untopA_natCast] at hjB
       calc ENat.toENNReal (τ ω)
-      _ ≤ ENat.toENNReal (((j + 1) * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (hτ j ω (by
-        rwa [show hittingAfter _ _ _ _ = _ from hj, WithTop.untopA_natCast] at hjB))
+      _ ≤ ENat.toENNReal (((j + 1) * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (hτ j ω hjB)
       _ = m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
         rw [hj, ENat.toENNReal_withTop_natCast, ENat.toENNReal_withTop_natCast]
         push_cast
