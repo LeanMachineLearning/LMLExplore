@@ -34,6 +34,14 @@ second case it is the mixture of the laws `Gamma(2, 1 / m)` over the mean `m` un
 * `ProbabilityTheory.expMeasure_absolutelyContinuous`,
   `ProbabilityTheory.prod_expMeasure_absolutelyContinuous`: exponential laws, and their products,
   with positive rates are equivalent.
+* `ProbabilityTheory.measureReal_Iic_expMeasure`: `P(X ≤ x) = 1 - exp (-l x)` for `X ∼ Exp(l)`,
+  between `l x / 2` and `l x` for small `x ≥ 0`
+  (`ProbabilityTheory.mul_div_two_le_measureReal_Iic_expMeasure`,
+  `ProbabilityTheory.measureReal_Iic_expMeasure_le_mul`).
+* `ProbabilityTheory.measureReal_sum_expMeasure_le_mul_card_le`: the Chernoff bound
+  `P(∑_{i ∈ s} X i ≤ β #s) ≤ (e l β) ^ #s` for independent `X i ∼ Exp(l)`, and
+  `ProbabilityTheory.measureReal_exists_sum_range_lt_mul_le`: all the partial sums `∑_{i < s} X i`
+  are at least `β s` with probability at least `1 - 2 e l β`.
 * `ProbabilityTheory.map_add_prod_expMeasure_self`: `Exp(l) + Exp(l)` has the law `Gamma(2, l)`.
 * `ProbabilityTheory.segmentUniform_comp_gammaMeasure`: given the sum `s`, two independent
   `Exp(l)` variables are uniform on the segment of the pairs with sum `s`.
@@ -75,6 +83,96 @@ theorem prod_expMeasure_absolutelyContinuous (l₁ l₂ : ℝ) {l₁' l₂' : �
     (h₂ : 0 < l₂') :
     (expMeasure l₁).prod (expMeasure l₂) ≪ (expMeasure l₁').prod (expMeasure l₂') :=
   (expMeasure_absolutelyContinuous l₁ h₁).prod (expMeasure_absolutelyContinuous l₂ h₂)
+
+/-- The distribution function of an exponential law of positive rate: `P(X ≤ x) = 1 - exp (-l x)`
+for `x ≥ 0`. -/
+theorem measureReal_Iic_expMeasure (hl : 0 < l) {x : ℝ} (hx : 0 ≤ x) :
+    (expMeasure l).real (Iic x) = 1 - exp (-(l * x)) := by
+  have := isProbabilityMeasure_expMeasure hl
+  rw [← cdf_eq_real, cdf_expMeasure_eq hl, ite_eq_left hx]
+
+/-- An exponential variable of positive rate `l` is at most `x ≥ 0` with probability at most
+`l x`. -/
+theorem measureReal_Iic_expMeasure_le_mul (hl : 0 < l) {x : ℝ} (hx : 0 ≤ x) :
+    (expMeasure l).real (Iic x) ≤ l * x := by
+  rw [measureReal_Iic_expMeasure hl hx]
+  linarith [one_sub_le_exp_neg (l * x)]
+
+/-- An exponential variable of positive rate `l` is at most `x ≥ 0` with probability at least
+`l x / 2`, if `l x ≤ 1`. -/
+theorem mul_div_two_le_measureReal_Iic_expMeasure (hl : 0 < l) {x : ℝ} (hx : 0 ≤ x)
+    (hlx : l * x ≤ 1) : l * x / 2 ≤ (expMeasure l).real (Iic x) := by
+  have hy : 0 ≤ l * x := by positivity
+  -- `exp (-y) ≤ 1 / (1 + y) ≤ 1 - y / 2` for `y ∈ [0, 1]`
+  have h1 : exp (-(l * x)) ≤ (1 + l * x)⁻¹ := by
+    rw [exp_neg]
+    gcongr
+    linarith [add_one_le_exp (l * x)]
+  have h2 : (1 + l * x)⁻¹ ≤ 1 - l * x / 2 := by
+    rw [inv_le_iff_one_le_mul₀ (by positivity)]
+    nlinarith
+  rw [measureReal_Iic_expMeasure hl hx]
+  linarith
+
+/-- **Chernoff bound for the lower tail of a sum of exponential variables**: for independent
+`X i ∼ Exp(l)` and `β > 0`, `P(∑_{i ∈ s} X i ≤ β #s) ≤ (e l β) ^ #s`. -/
+theorem measureReal_sum_expMeasure_le_mul_card_le {ι Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {P : Measure Ω} {X : ι → Ω → ℝ} (h_indep : iIndepFun X P) (hl : 0 < l)
+    (hX : ∀ i, HasLaw (X i) (expMeasure l) P) {β : ℝ} (hβ : 0 < β) (s : Finset ι) :
+    P.real {ω | ∑ i ∈ s, X i ω ≤ β * s.card} ≤ (exp 1 * l * β) ^ s.card := by
+  have := h_indep.isProbabilityMeasure
+  have hP := isProbabilityMeasure_expMeasure hl
+  have ht : -β⁻¹ < l := (neg_lt_zero.2 (inv_pos.2 hβ)).trans hl
+  -- Chernoff's method at `t = -1 / β`
+  have hmgf (i : ι) : mgf (X i) P (-β⁻¹) = l / (l + β⁻¹) := by
+    rw [← mgf_id_map (hX i).aemeasurable, (hX i).map_eq, mgf_id_expMeasure hl ht, sub_neg_eq_add]
+  have hmgf_sum : mgf (∑ i ∈ s, X i) P (-β⁻¹) = (l / (l + β⁻¹)) ^ s.card := by
+    rw [h_indep.mgf_sum₀ (fun i ↦ (hX i).aemeasurable), Finset.prod_congr rfl fun i _ ↦ hmgf i,
+      Finset.prod_const]
+  have hint : Integrable (fun ω ↦ exp (-β⁻¹ * (∑ i ∈ s, X i) ω)) P := by
+    by_contra h
+    rw [mgf_undef h] at hmgf_sum
+    exact (pow_pos (by positivity : 0 < l / (l + β⁻¹)) s.card).ne hmgf_sum
+  have h := measure_le_le_exp_mul_mgf (β * s.card) (neg_nonpos.2 (inv_nonneg.2 hβ.le)) hint
+  simp only [hmgf_sum, Finset.sum_apply] at h
+  refine h.trans ?_
+  rw [show -(-β⁻¹) * (β * s.card) = s.card * 1 by field_simp, exp_natCast_mul, ← mul_pow,
+    mul_assoc (exp 1)]
+  gcongr
+  rw [div_le_iff₀ (by positivity), show l * β * (l + β⁻¹) = l + l * l * β by field_simp; ring]
+  linarith [show 0 ≤ l * l * β by positivity]
+
+/-- **All the empirical means of exponential variables are bounded below**: for independent
+`X i ∼ Exp(l)` and `β > 0` with `e l β ≤ 1 / 2`, some partial sum `∑_{i < s} X i` is below `β s`
+with probability at most `2 e l β`. -/
+theorem measureReal_exists_sum_range_lt_mul_le {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {P : Measure Ω} {X : ℕ → Ω → ℝ} (h_indep : iIndepFun X P) (hl : 0 < l)
+    (hX : ∀ i, HasLaw (X i) (expMeasure l) P) {β : ℝ} (hβ : 0 < β) (hβl : exp 1 * l * β ≤ 1 / 2) :
+    P.real {ω | ∃ s : ℕ, ∑ i ∈ Finset.range s, X i ω < β * s} ≤ 2 * (exp 1 * l * β) := by
+  have := h_indep.isProbabilityMeasure
+  set q := exp 1 * l * β
+  have hq : 0 < q := by positivity
+  have hsub : {ω | ∃ s : ℕ, ∑ i ∈ Finset.range s, X i ω < β * s} ⊆
+      ⋃ s : ℕ, {ω | ∑ i ∈ Finset.range (s + 1), X i ω ≤ β * (Finset.range (s + 1)).card} := by
+    rintro ω ⟨_ | s, hs⟩
+    · simp at hs
+    · exact mem_iUnion.2 ⟨s, by simpa using hs.le⟩
+  have hsum : HasSum (fun s : ℕ ↦ q ^ (s + 1)) (q * (1 - q)⁻¹) := by
+    simpa [pow_succ'] using (hasSum_geometric_of_lt_one hq.le (by linarith)).mul_left q
+  have hle : P (⋃ s : ℕ, {ω | ∑ i ∈ Finset.range (s + 1), X i ω ≤
+      β * (Finset.range (s + 1)).card}) ≤ ENNReal.ofReal (q * (1 - q)⁻¹) := by
+    rw [← hsum.tsum_eq, ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ by positivity) hsum.summable]
+    refine (measure_iUnion_le _).trans (tsum_le_tsum fun s ↦ ?_)
+    rw [← ofReal_measureReal]
+    refine ENNReal.ofReal_le_ofReal ?_
+    simpa using measureReal_sum_expMeasure_le_mul_card_le h_indep hl hX hβ (Finset.range (s + 1))
+  have hq1 : (1 - q)⁻¹ ≤ 2 := by
+    rw [inv_le_comm₀ (by linarith) two_pos]
+    linarith
+  calc _ ≤ q * (1 - q)⁻¹ :=
+        ENNReal.toReal_le_of_le_ofReal (mul_nonneg hq.le (inv_nonneg.2 (by linarith)))
+          ((measure_mono hsub).trans hle)
+    _ ≤ 2 * q := by nlinarith
 
 /-- The sum of two independent `Exp(l)` variables has the law `Gamma(2, l)`. -/
 theorem map_add_prod_expMeasure_self (hl : 0 < l) :

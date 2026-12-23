@@ -113,7 +113,9 @@ Thompson sampling draws the means from gamma laws, on the Poisson bandits with p
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log`,
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log`: [KKM13, Theorem 1]: on each of them,
   the expected regret of Thompson sampling with the Jeffreys priors is `c* log n + o(log n)`, with
-  `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
+  `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`. The statement of [KKM13] does not assume that the
+  Jeffreys priors are finite below every mean, and is false for exponential arms
+  (`Bandits/ThompsonSampling/Exponential.lean`).
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_bernoulliBandit`,
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_bernoulliBandit`: the Bernoulli instance,
   on a Bernoulli bandit with means `p_a ∈ (0, 1)`, with `c* = ∑_{a : Δ_a > 0} Δ_a / d(p_a, μ*)`.

@@ -54,6 +54,10 @@ integrability assumption.
 * `IsConsistent.eventually_integral_sub_pullCount_le_rpow`: on a bandit of the class at which the
   other arms have gaps at least `Δ > 0`, a consistent algorithm pulls them `o(n ^ p)` times in
   expectation for every `p > 0`.
+* `IsConsistent.tendsto_measureReal_pullCount_lt`, `IsConsistent.tendsto_integral_pullCount_div`:
+  on a bandit of the class, a consistent algorithm pulls a unique best arm at least `k` times with
+  probability tending to `1`, for every `k`, and an arm with a positive gap `o(n)` times in
+  expectation.
 * `eventually_mul_log_le_integral_pullCount_of_klDiv`: the lower bound on the number of pulls of
   an arm given one alternative bandit `ν'` in the class.
 * `eventually_mul_log_le_integral_pullCount_of_isConsistent`: [LS, Theorem 16.2] for the numbers
@@ -73,6 +77,8 @@ integrability assumption.
   `dInf_range_bernoulliMeasure_of_one_le`: it is `∞` for `m ≥ 1`.
 * `eventually_mul_log_le_integral_regret_bernoulliBandit`: the Lai–Robbins lower bound for
   Bernoulli bandits, `liminf_n E[R_n] / log n ≥ ∑_{a : Δ_a > 0} Δ_a / d(p_a, μ*)`.
+* `sum_ofReal_gap_div_dInf_expFamily`: the constant of the Lai–Robbins lower bound for the bandits
+  whose arms are members of exponential families is `∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
 * `eventually_mul_log_le_integral_regret_expFamily`: the Lai–Robbins lower bound for the bandits
   whose arms are members of exponential families,
   `liminf_n E[R_n] / log n ≥ ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
@@ -203,6 +209,46 @@ theorem IsConsistent.eventually_integral_sub_pullCount_le_rpow [DecidableEq α]
   simp only [integral_const, probReal_univ, one_smul]
   nlinarith
 
+/-- **Consistent algorithms pull the best arm many times.** If `alg` is consistent over a class
+containing `ν`, and every arm other than `a` has gap at least `Δ > 0` in `ν`, then the probability
+that `a` is pulled fewer than `k` times before `n` tends to `0`, for every `k`. -/
+theorem IsConsistent.tendsto_measureReal_pullCount_lt [DecidableEq α] {E : Set (Kernel α ℝ)}
+    (halg : IsConsistent alg E) (hν : ν ∈ E) {a : α} {Δ : ℝ} (hΔ : 0 < Δ)
+    (hgap : ∀ b ≠ a, Δ ≤ gap ν b) (k : ℕ) :
+    Tendsto (fun n ↦ (trajMeasure alg (Environment.bandit ν)).real
+      {ω | pullCount IT.action a n ω < k}) atTop (𝓝 0) := by
+  have h0 : Tendsto (fun n : ℕ ↦ 2 * (n : ℝ) ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) := by
+    simpa using ((tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).comp
+      tendsto_natCast_atTop_atTop).const_mul 2
+  refine squeeze_zero' (.of_forall fun _ ↦ measureReal_nonneg) ?_ h0
+  -- for `n ≥ 2 k`, Markov's inequality for the event `2 T_a(n) ≤ n`
+  filter_upwards [halg.eventually_integral_sub_pullCount_le_rpow hν hΔ hgap
+    (by norm_num : (0 : ℝ) < 1 / 2), eventually_ge_atTop (2 * k), eventually_ne_atTop 0]
+    with n hn hnk hn1
+  have hn0 : (0 : ℝ) < n := by positivity
+  have hsub : {ω : ℕ → Round Unit α ℝ | pullCount IT.action a n ω < k} ⊆
+      {ω | 2 * pullCount IT.action a n ω ≤ n} := fun ω (hω : pullCount IT.action a n ω < k) ↦
+    (by omega : 2 * pullCount IT.action a n ω ≤ n)
+  refine (measureReal_mono hsub).trans
+    (measureReal_two_mul_pullCount_le_le IT.measurable_action hn1 (hn.trans_eq ?_))
+  rw [show (-(1 / 2) : ℝ) = 1 / 2 - 1 by norm_num, rpow_sub_one hn0.ne']
+  field_simp
+
+/-- If `alg` is consistent over a class containing `ν`, an arm with a positive gap in `ν` is pulled
+`o(n)` times in expectation. -/
+theorem IsConsistent.tendsto_integral_pullCount_div [DecidableEq α] {E : Set (Kernel α ℝ)}
+    (halg : IsConsistent alg E) (hν : ν ∈ E) {a : α} (ha : 0 < gap ν a) :
+    Tendsto (fun n : ℕ ↦ (∫ ω, (pullCount IT.action a n ω : ℝ)
+      ∂trajMeasure alg (Environment.bandit ν)) / n) atTop (𝓝 0) := by
+  have h := (halg ν hν 1 one_pos).div_const (gap ν a)
+  simp only [zero_div, rpow_one] at h
+  refine squeeze_zero (fun n ↦ div_nonneg (integral_nonneg fun _ ↦ Nat.cast_nonneg _)
+    n.cast_nonneg) (fun n ↦ ?_) h
+  rw [div_right_comm]
+  gcongr
+  rw [le_div_iff₀' ha]
+  exact mul_integral_pullCount_le_integral_regret IT.measurable_action le_rfl n
+
 /-- **Lower bound on the number of pulls from one alternative bandit.** Let `alg` be consistent
 over a class containing `ν'`, where `ν'` agrees with `ν` outside an arm `a` and the mean of
 `ν' a` exceeds every mean of `ν`. If `D(ν a, ν' a)` is finite, then
@@ -262,9 +308,8 @@ theorem eventually_mul_log_le_integral_pullCount_of_isConsistent [DecidableEq α
     refine Set.Subset.antisymm (by rintro _ ⟨ν', ⟨-, hQM, hQ⟩, rfl⟩; exact ⟨hQM, hQ⟩) ?_
     rintro Q ⟨hQM, hQ⟩
     have := hM Q hQM
-    have ha : Kernel.ofFunOfCountable (Function.update (fun b ↦ ν b) a Q) a = Q := by simp
-    refine ⟨_, ⟨fun b hb ↦ ?_, by rwa [ha], by rwa [ha]⟩, ha⟩
-    simp [Function.update_of_ne hb]
+    obtain ⟨ν', -, ha, hν'⟩ := Kernel.exists_isMarkovKernel_apply_eq_and_forall_ne ν a Q
+    exact ⟨ν', ⟨fun b hb ↦ (hν' b hb).symm, by rwa [ha], by rwa [ha]⟩, ha⟩
   -- the bound `1 / d_σ` for these alternatives, where `d_σ = klInf` on `ℝ`, a countably
   -- generated space, and this `klInf` is `d_inf(ν a, μ*, M a)`
   refine eventually_mul_log_le_integral_pullCount_of_sigmaBipolarRate hΛ
@@ -550,6 +595,31 @@ lemma not_ae_eq_const_of_gap_pos [Fintype α] [Nonempty α] {a : α}
 
 variable [Fintype α] [Nonempty α] {ρ : α → Measure ℝ}
 
+omit [Finite α] [StandardBorelSpace α] [IsMarkovKernel ν] in
+/-- **The Lai–Robbins constant of exponential families** [LS, Table 16.1; BK96]. Let the law of
+every arm `a` of `ν` be a member of the exponential family of `ρ a`, and let the largest mean `μ*`
+be a mean of the family of every arm with positive gap. The Lai–Robbins constant
+`∑_{a : Δ_a > 0} Δ_a / d_inf(ν a, μ*)` of the unstructured class of these families is
+`∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`. -/
+theorem sum_ofReal_gap_div_dInf_expFamily
+    (hν : ∀ a, ν a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a)))
+    (hμs : ∀ a, 0 < gap ν a → (ν (bestArm ν))[id] ∈ (ρ a).expFamilyMeans id) :
+    ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), ENNReal.ofReal (gap ν a) /
+        dInf ((ρ a).expFamily id '' interior (integrableExpSet id (ρ a))) (ν a) (⨆ b, (ν b)[id]) =
+      ENNReal.ofReal (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id]) := by
+  rw [ENNReal.ofReal_sum_of_nonneg fun a ha ↦ div_nonneg gap_nonneg (Measure.expFamilyDiv_nonneg
+    (Measure.integral_mem_expFamilyMeans_of_mem_image (hν a)) (hμs a (mem_filter.mp ha).2))]
+  refine sum_congr rfl fun a ha ↦ ?_
+  have hgap : 0 < gap ν a := (mem_filter.mp ha).2
+  have hμa := Measure.integral_mem_expFamilyMeans_of_mem_image (hν a)
+  have hρa := not_ae_eq_const_of_gap_pos hμa (hμs a hgap) hgap
+  -- `ν a` is the member of its mean `μ_a`, so that `d_inf(ν a, μ*) = d_{ρ a}(μ_a, μ*)`.
+  have hdInf := dInf_image_expFamily hρa hμa (hμs a hgap) (le_bestArm a)
+  rw [Measure.expFamily_natParam_integral_of_mem_image hρa (hν a)] at hdInf
+  rw [iSup_integral_eq_integral_bestArm, hdInf, ENNReal.ofReal_div_of_pos
+    (Measure.expFamilyDiv_pos hμa (hμs a hgap) (integral_lt_integral_bestArm_of_gap_pos hgap).ne)]
+
 omit [Finite α] in
 /-- **Lai–Robbins lower bound for exponential families** [LS, Theorem 16.2; BK96]. Let `ρ a` be
 a measure on `ℝ` for every arm `a`, and let `alg` be consistent over the bandits whose arm `a` has
@@ -567,37 +637,14 @@ theorem eventually_mul_log_le_integral_regret_expFamily
       gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id]) :
     ∀ᶠ n : ℕ in atTop, c * log n ≤
       ∫ ω, regret ν IT.action n ω ∂(trajMeasure alg (Environment.bandit ν)) := by
-  set S := univ.filter (fun a ↦ 0 < gap ν a)
-  set M : α → Set (Measure ℝ) := fun a ↦ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a))
   rcases le_or_gt c 0 with hc0 | hc0
   · exact .of_forall fun n ↦ (mul_nonpos_of_nonpos_of_nonneg hc0 (log_natCast_nonneg n)).trans
       (integral_nonneg fun _ ↦ regret_nonneg)
-  -- The members of the families are probability measures, since `ν a` is one of them.
-  have hM (a : α) : ∀ Q ∈ M a, IsProbabilityMeasure Q := by
-    rintro _ ⟨η, hη, rfl⟩
-    have : NeZero (ρ a) := ⟨fun h0 ↦ by
-      obtain ⟨η', -, hη'⟩ := hν a
-      rw [h0, Measure.expFamily_zero_measure] at hη'
-      exact IsProbabilityMeasure.ne_zero (ν a) hη'.symm⟩
-    exact Measure.isProbabilityMeasure_expFamily (interior_subset hη)
-  refine eventually_mul_log_le_integral_regret_of_isConsistent (M := M) hM halg hν ?_
-  -- The Lai–Robbins constant is `∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
-  have hterm : ∀ a ∈ S, ENNReal.ofReal (gap ν a) / dInf (M a) (ν a) (⨆ b, (ν b)[id]) =
-      ENNReal.ofReal (gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id]) :=
-    fun a ha ↦ by
-    have hgap : 0 < gap ν a := (mem_filter.mp ha).2
-    have hμa := Measure.integral_mem_expFamilyMeans_of_mem_image (hν a)
-    have hρa := not_ae_eq_const_of_gap_pos hμa (hμs a hgap) hgap
-    -- `ν a` is the member of its mean `μ_a`, so that `d_inf(ν a, μ*) = d_{ρ a}(μ_a, μ*)`.
-    have hdInf := dInf_image_expFamily hρa hμa (hμs a hgap) (le_bestArm a)
-    rw [Measure.expFamily_natParam_integral_of_mem_image hρa (hν a)] at hdInf
-    rw [iSup_integral_eq_integral_bestArm, hdInf, ENNReal.ofReal_div_of_pos
-      (Measure.expFamilyDiv_pos hμa (hμs a hgap) (integral_lt_integral_bestArm_of_gap_pos hgap).ne)]
-  rw [sum_congr rfl hterm, ← ENNReal.ofReal_sum_of_nonneg fun a ha ↦ ?_,
-    ENNReal.ofReal_lt_ofReal_iff (hc0.trans hc)]
-  · exact hc
-  · exact div_nonneg gap_nonneg (Measure.expFamilyDiv_nonneg
-      (Measure.integral_mem_expFamilyMeans_of_mem_image (hν a)) (hμs a (mem_filter.mp ha).2))
+  refine eventually_mul_log_le_integral_regret_of_isConsistent
+    (M := fun a ↦ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a)))
+    (fun a _ hQ ↦ Measure.isProbabilityMeasure_of_mem_image_expFamily
+      (Set.mem_range_of_mem_image _ _ (hν a)) (Set.image_mono interior_subset hQ)) halg hν ?_
+  rwa [sum_ofReal_gap_div_dInf_expFamily hν hμs, ENNReal.ofReal_lt_ofReal_iff (hc0.trans hc)]
 
 end ExpFamily
 

@@ -25,6 +25,10 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `sum_range_ite_action_eq`: a sum over the rounds that play arm `a` of a function of the number
   of previous pulls of `a` is the sum of that function over the pull counts
   `0, …, pullCount A a n - 1`.
+* `card_filter_action_eq_and_pullCount_lt_le`: at most `k` rounds play an arm that was pulled fewer
+  than `k` times before.
+* `exists_lt_action_eq_and_pullCount_eq`: an arm pulled more than `k` times was played at some
+  round before which it had been pulled exactly `k` times.
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
 * `pullCount_eq_card_filter_fin`: the number of pulls of an arm before round `n` is the number of
@@ -62,6 +66,11 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `lintegral_pullCount_eq_ofReal_integral`: the expected number of pulls is the same whether
   computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`;
   `integral_pullCount_le_toReal`: a finite bound on the first gives a bound on the second.
+* `integrable_pullCount_of_le`: the number of pulls before a bounded random time is integrable.
+* `measureReal_two_mul_pullCount_le_le`, `measureReal_lt_two_mul_pullCount_le`: Markov's
+  inequality for the event `2 T_a(n) ≤ n`, whose probability is at most `δ` if
+  `E[n - T_a(n)] ≤ δ n / 2`, and for its complement, whose probability is at most `δ` if
+  `E[T_a(n)] ≤ δ n / 2`.
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
 * `exists_ne_integral_pullCount_le`: for every arm `a₁`, some other arm is pulled at most
   `n / (Fintype.card α - 1)` times in expectation before `n`.
@@ -97,6 +106,29 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
   | succ n ih =>
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
+
+/-- At most `k` rounds play an arm `a` that was pulled fewer than `k` times before. -/
+lemma card_filter_action_eq_and_pullCount_lt_le (a : α) (k n : ℕ) (ω : Ω) :
+    #{t ∈ range n | A t ω = a ∧ pullCount A a t ω < k} ≤ k := by
+  have h := sum_range_ite_action_eq (A := A) (fun j ↦ if j < k then 1 else 0) a n ω
+  simp only [← ite_and, sum_boole, Nat.cast_id] at h
+  rw [h]
+  exact (card_le_card fun j hj ↦ mem_range.2 (mem_filter.1 hj).2).trans_eq (card_range k)
+
+/-- An arm pulled more than `k` times before round `n` was played at some round `t < n` before which
+it had been pulled exactly `k` times. -/
+lemma exists_lt_action_eq_and_pullCount_eq {k : ℕ} (hk : k < pullCount A a n ω) :
+    ∃ t < n, A t ω = a ∧ pullCount A a t ω = k := by
+  induction n with
+  | zero => simp at hk
+  | succ n ih =>
+    rcases lt_or_ge k (pullCount A a n ω) with h | h
+    · obtain ⟨t, ht, hta⟩ := ih h
+      exact ⟨t, ht.trans n.lt_succ_self, hta⟩
+    · rw [pullCount_add_one] at hk
+      split_ifs at hk with ha
+      · exact ⟨n, n.lt_succ_self, ha, by omega⟩
+      · omega
 
 /-- The number of pulls of arm `a` before round `n` is the number of rounds `i : Fin n` that play
 `a`. -/
@@ -374,6 +406,51 @@ theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable
     ∫ ω, (pullCount A a n ω : ℝ) ∂P ≤ r.toReal := by
   rw [lintegral_pullCount_eq_ofReal_integral hA] at h
   exact (ENNReal.ofReal_le_iff_le_toReal hr).1 h
+
+/-- The number of pulls of an arm before a measurable random time `τ ≤ n` is integrable. -/
+theorem integrable_pullCount_of_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)
+    {τ : Ω → ℕ} (hτ : Measurable τ) {n : ℕ} (hτn : ∀ ω, τ ω ≤ n) :
+    Integrable (fun ω ↦ (pullCount A a (τ ω) ω : ℝ)) P := by
+  have hm : Measurable fun ω ↦ pullCount A a (τ ω) ω :=
+    (measurable_from_prod_countable_right (f := fun p : ℕ × Ω ↦ pullCount A a p.1 p.2)
+      (measurable_pullCount hA a)).comp (hτ.prodMk measurable_id)
+  exact .of_bound (measurable_from_nat.comp hm).aestronglyMeasurable n
+    (ae_of_all _ fun ω ↦ by simpa using (pullCount_le a _ ω).trans (hτn ω))
+
+/-- **Markov's inequality for the rounds that do not play an arm.** If the rounds before `n ≠ 0`
+play the arms other than `a` at most `δ n / 2` times in expectation, then `a` is played in at most
+half of the rounds with probability at most `δ`. -/
+theorem measureReal_two_mul_pullCount_le_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) {a : α}
+    {n : ℕ} (hn : n ≠ 0) {δ : ℝ} (h : ∫ ω, ((n : ℝ) - pullCount A a n ω) ∂P ≤ δ * n / 2) :
+    P.real {ω | 2 * pullCount A a n ω ≤ n} ≤ δ := by
+  have hn0 : (0 : ℝ) < n := by positivity
+  have hsub : {ω | 2 * pullCount A a n ω ≤ n} ⊆ {ω | (n : ℝ) / 2 ≤ n - pullCount A a n ω} :=
+    fun ω (hω : 2 * pullCount A a n ω ≤ n) ↦ by
+      have : 2 * (pullCount A a n ω : ℝ) ≤ n := by exact_mod_cast hω
+      rw [Set.mem_ofPred_eq]
+      linarith
+  have hM := mul_meas_ge_le_integral_of_nonneg (μ := P)
+    (ae_of_all _ fun ω ↦ sub_nonneg.2 (Nat.cast_le.2 (pullCount_le a n ω)))
+    ((integrable_const _).sub (integrable_pullCount hA a n)) ((n : ℝ) / 2)
+  refine (measureReal_mono hsub).trans (le_of_mul_le_mul_left ?_ (half_pos hn0))
+  linarith
+
+/-- **Markov's inequality for the pulls of an arm.** If the arm `a` is pulled at most `δ n / 2`
+times in expectation before round `n ≠ 0`, then `a` is played in more than half of the rounds with
+probability at most `δ`. -/
+theorem measureReal_lt_two_mul_pullCount_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) {a : α}
+    {n : ℕ} (hn : n ≠ 0) {δ : ℝ} (h : ∫ ω, (pullCount A a n ω : ℝ) ∂P ≤ δ * n / 2) :
+    P.real {ω | n < 2 * pullCount A a n ω} ≤ δ := by
+  have hn0 : (0 : ℝ) < n := by positivity
+  have hsub : {ω | n < 2 * pullCount A a n ω} ⊆ {ω | (n : ℝ) / 2 ≤ pullCount A a n ω} :=
+    fun ω (hω : n < 2 * pullCount A a n ω) ↦ by
+      have : (n : ℝ) < 2 * (pullCount A a n ω : ℝ) := by exact_mod_cast hω
+      rw [Set.mem_ofPred_eq]
+      linarith
+  have hM := mul_meas_ge_le_integral_of_nonneg (μ := P) (ae_of_all _ fun ω ↦ Nat.cast_nonneg _)
+    (integrable_pullCount hA a n) ((n : ℝ) / 2)
+  refine (measureReal_mono hsub).trans (le_of_mul_le_mul_left ?_ (half_pos hn0))
+  linarith
 
 /-- The integral of `f` over a measurable set `B` is the sum of its integrals over the
 intersections of `B` with the events that the action of round `n` is `p.1` and that `p.1` was
