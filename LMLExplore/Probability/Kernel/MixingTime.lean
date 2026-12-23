@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Kernel.Dobrushin
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
+import LMLExplore.Analysis.SpecialFunctions.Log.Base
 
 /-!
 # Mixing times of Markov kernels
@@ -261,12 +262,7 @@ theorem mixingTime_le_ceil_logb_mul (hπ : κ.Invariant π) {ε : ℝ} (hε : 0 
   · rw [h, ENat.mul_top (by exact_mod_cast hℓ)]
     exact le_top
   -- `d(ℓ * s) ≤ 2⁻¹ ^ (ℓ + 1) ≤ 2⁻¹ ^ ℓ ≤ ε`
-  have hpow : (2⁻¹ : ℝ) ^ ℓ ≤ ε := by
-    have hceil : ε⁻¹ ≤ 2 ^ ℓ := by
-      have := (Real.logb_le_iff_le_rpow one_lt_two (inv_pos.2 hε)).1 (Nat.le_ceil (Real.logb 2 ε⁻¹))
-      rwa [Real.rpow_natCast] at this
-    rw [inv_pow]
-    exact inv_le_of_inv_le₀ hε hceil
+  have hpow : (2⁻¹ : ℝ) ^ ℓ ≤ ε := Real.inv_pow_natCeil_logb_inv_le one_lt_two hε
   have hd : distToStationary κ π (ℓ * s) ≤ ε := by
     refine (distToStationary_mul_le_inv_two_pow hπ (distToStationary_le_of_mixingTime_eq hs)
       hℓ).trans (le_trans ?_ hpow)

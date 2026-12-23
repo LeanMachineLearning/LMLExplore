@@ -9,15 +9,17 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Base
 import Mathlib.Analysis.Asymptotics.Lemmas
 
 /-!
-# The logarithm of a natural number in base `b`
+# Logarithms in base `b`
 
 ## Main statements
 
+* `Real.inv_pow_natCeil_logb_inv_le`: `b⁻¹ ^ ⌈logb b x⁻¹⌉₊ ≤ x` for `b > 1` and `x > 0`, the number
+  of halvings (for `b = 2`) after which a quantity of size `1` is at most `x`.
 * `Nat.isLittleO_pow_log_natCast_atTop`: every power of the logarithm `Nat.log b n` is `o(n)`.
 
 ## Implementation notes
 
-The statement generalizes a bound on the square of `Nat.log 2` in
+`Nat.isLittleO_pow_log_natCast_atTop` generalizes a bound on the square of `Nat.log 2` in
 `EValuesResearch/Results/DesignLearningAux4.lean` (commit `cb8238f`) of the paper project
 `RemyDegenne/evalues_research`.
 -/
@@ -25,6 +27,14 @@ The statement generalizes a bound on the square of `Nat.log 2` in
 public section
 
 open Filter Asymptotics
+
+/-- After `⌈log_b (1 / x)⌉` divisions by `b > 1`, `1` is at most `x > 0`. -/
+theorem Real.inv_pow_natCeil_logb_inv_le {b x : ℝ} (hb : 1 < b) (hx : 0 < x) :
+    b⁻¹ ^ ⌈Real.logb b x⁻¹⌉₊ ≤ x := by
+  have h := (Real.logb_le_iff_le_rpow hb (inv_pos.2 hx)).1 (Nat.le_ceil (Real.logb b x⁻¹))
+  rw [Real.rpow_natCast] at h
+  rw [inv_pow]
+  exact inv_le_of_inv_le₀ hx h
 
 namespace Nat
 
