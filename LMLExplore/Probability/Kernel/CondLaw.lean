@@ -225,11 +225,15 @@ theorem HasCondLaw.exists_kernel_add_measure_mem {Q : Measure Ω} [IsFiniteMeasu
     ae_of_ae_trim hm (ae_ne_zero_imp_of_trim_eq_withDensity hm hw' hQ.symm (h_mem κ') hκ')]
     with ω h₁ h₂
   have h_add : w ω + (1 - w) ω = 1 := add_tsub_cancel_of_le (hw1 ω)
-  rw [hη]
+  simp only [hη]
   rcases eq_or_ne (w ω) 0 with h0 | h0
-  · simp_all
+  · rw [h0, zero_add] at h_add
+    rw [h0, h_add, zero_smul, one_smul, zero_add]
+    exact h₂ (h_add.trans_ne one_ne_zero)
   rcases eq_or_ne ((1 - w) ω) 0 with h0' | h0'
-  · simp_all
+  · rw [h0', add_zero] at h_add
+    rw [h0', h_add, zero_smul, one_smul, add_zero]
+    exact h₁ h0
   exact hconv ω (h₁ h0) (h₂ h0') zero_le zero_le h_add
 
 /-- **Total mass of a conditional law.** If `κ` is a conditional law of `X` given `m` under `P`,

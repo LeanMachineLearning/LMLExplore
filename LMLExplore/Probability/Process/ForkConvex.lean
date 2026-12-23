@@ -98,10 +98,10 @@ variable {Ω ι : Type*} {m m' mΩ : MeasurableSpace Ω} {P P' P'' R : Measure �
 /-! ### Fork-convex combinations -/
 
 /-- The **fork-convex combination** of the measures `P`, `P'` and `P''` at the sub-σ-algebra `m`,
-with weight `h`: the measure that follows `P` on `m`, and then the mixture, with weights `h` and `1
-- h`, of the continuations of `P'` and `P''`. It is the sum of `P'` and `P''` with the densities on
-`m` of `h · P` with respect to `P'` and of `(1 - h) · P` with respect to `P''`. It has this meaning
-when `h` is `m`-measurable with `h ≤ 1` and these two densities exist. -/
+with weight `h`: the measure that follows `P` on `m`, and then the mixture, with weights
+`h` and `1 - h`, of the continuations of `P'` and `P''`. It is the sum of `P'` and `P''` with the
+densities on `m` of `h · P` with respect to `P'` and of `(1 - h) · P` with respect to `P''`. It has
+this meaning when `h` is `m`-measurable with `h ≤ 1` and these two densities exist. -/
 noncomputable def forkConvexComb (hm : m ≤ mΩ) (h : Ω → ℝ≥0∞) (P P' P'' : Measure Ω) :
     Measure Ω :=
   P'.withDensity (((P.trim hm).withDensity h).rnDeriv (P'.trim hm)) +
@@ -150,11 +150,6 @@ theorem exists_forkConvexComb_eq (hm : m ≤ mΩ) [SigmaFinite (P.trim hm)]
     (ae_eq_of_ae_eq_trim (Measure.rnDeriv_withDensity (P'.trim hm) hg')), withDensity_congr_ae
     (ae_eq_of_ae_eq_trim (Measure.rnDeriv_withDensity (P''.trim hm) hg''))]
 
-/-- A finite measure keeps a finite mass under a density at most `1`. -/
-private lemma isFiniteMeasure_withDensity_of_le_one {μ : Measure Ω} [IsFiniteMeasure μ]
-    (hh1 : h ≤ 1) : IsFiniteMeasure (μ.withDensity h) :=
-  isFiniteMeasure_of_le μ ((withDensity_mono (ae_of_all _ hh1)).trans_eq withDensity_one)
-
 /-- The density on `m'` of the part of a fork-convex combination at `m` that continues with `Q`. -/
 private lemma rnDeriv_trim_withDensity_rnDeriv_trim {Q : Measure Ω} (hm : m ≤ mΩ) (hm' : m' ≤ mΩ)
     (hmm' : m ≤ m') [IsFiniteMeasure P] [IsFiniteMeasure Q] [SigmaFinite (R.trim hm)]
@@ -166,7 +161,7 @@ private lemma rnDeriv_trim_withDensity_rnDeriv_trim {Q : Measure Ω} (hm : m ≤
   set f := ((P.trim hm).withDensity h).rnDeriv (Q.trim hm)
   have hf : Measurable[m'] f := (Measure.measurable_rnDeriv _ _).mono hmm' le_rfl
   have hh_top (ω : Ω) : h ω ≠ ∞ := ((hh1 ω).trans_lt ENNReal.one_lt_top).ne
-  have := isFiniteMeasure_withDensity_of_le_one (μ := P.trim hm) hh1
+  have := isFiniteMeasure_withDensity_of_le_one (μ := P.trim hm) (.of_forall hh1)
   have hQm : Q.trim hm ≪ R.trim hm := by
     simpa only [trim_trim] using hQ.trim hmm'
   -- on `m`, almost everywhere for `Q`, the density `f` is a ratio of densities for `R`
@@ -306,7 +301,7 @@ private lemma forkConvexComb_forkConvexComb (hm : m ≤ mΩ) [IsFiniteMeasure P]
   have hh_top (ω : Ω) : h ω ≠ ∞ := ((hh1 ω).trans_lt ENNReal.one_lt_top).ne
   have hkP' := absolutelyContinuous_withDensity_one_sub_indicator hh h'
   have := isFiniteMeasure_withDensity_of_le_one (μ := P.trim hm)
-    (h := 1 - k) fun _ ↦ tsub_le_self
+    (h := 1 - k) (.of_forall fun _ ↦ tsub_le_self)
   rw [forkConvexComb_def, trim_forkConvexComb hm hk hk1 (withDensity_absolutelyContinuous _ _) hkP',
     forkConvexComb_def hm h P P' P'']
   congr 1

@@ -44,6 +44,8 @@ formula, where the normalizing constant is the marginal density of the data).
   is integrating `g` against the measure of density `f`.
 * `MeasureTheory.withDensity_add_withDensity_one_sub`: the densities `h ≤ 1` and `1 - h` split a
   measure into two.
+* `MeasureTheory.isFiniteMeasure_withDensity_of_le_one`: a density at most `1` with respect to a
+  finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
@@ -174,6 +176,12 @@ theorem withDensity_add_withDensity_one_sub {h : Ω → ℝ≥0∞} (hh : Measur
   rw [← withDensity_add_left hh]
   refine (withDensity_congr_ae ?_).trans withDensity_one
   filter_upwards [hh1] with ω hω using add_tsub_cancel_of_le hω
+
+/-- The measure of a density at most `1` almost everywhere, with respect to a finite measure, is
+finite. -/
+theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → ℝ≥0∞}
+    (hh1 : h ≤ᵐ[μ] 1) : IsFiniteMeasure (μ.withDensity h) :=
+  isFiniteMeasure_of_le μ ((withDensity_mono hh1).trans_eq withDensity_one)
 
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by

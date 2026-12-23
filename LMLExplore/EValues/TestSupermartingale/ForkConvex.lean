@@ -154,14 +154,6 @@ section Cylinder
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [MeasurableSingletonClass 𝓧]
   {𝒞 : Set (Measure (ℕ → 𝓧))} {P R : Measure (ℕ → 𝓧)} {n : ℕ}
 
-/-- The cylinder of `n + 1` terms is the part of the cylinder of the first `n` where the last term
-is as prescribed. -/
-private lemma initSeg_succ_preimage_singleton_snoc (c : Fin n → 𝓧) (x : 𝓧) :
-    initSeg (n + 1) ⁻¹' {Fin.snoc c x} = initSeg n ⁻¹' {c} ∩ (fun ω : ℕ → 𝓧 ↦ ω n) ⁻¹' {x} := by
-  ext ω
-  simp only [mem_preimage, mem_singleton_iff, mem_inter_iff, funext_iff, Fin.forall_fin_succ',
-    initSeg_apply, Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc, Fin.val_last]
-
 /-- **One fork.** Let `P` charge every cylinder, and let a fork-convex set `𝒞` of probability
 measures contain the i.i.d. law of every law that charges every point. If a member `R` of `𝒞`
 agrees with `P` on the first `n` terms, then after any one past `c` of length `n` it can be forked
