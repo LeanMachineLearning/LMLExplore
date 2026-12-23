@@ -13,6 +13,7 @@ public import Mathlib.Basic.ENNReal.Holder
 import Mathlib.Analysis.Normed.Lp.LpEquiv
 import Mathlib.Analysis.Normed.Operator.Mul
 import TauCeti.Analysis.Normed.Lp.Dual
+import TauCeti.Analysis.Normed.Lp.PiLp
 
 /-!
 # Finite `ℓᵖ` spaces: the squared norm, linear maps and duality
@@ -40,6 +41,10 @@ allowed.
 
 * `PiLp.apply_eq_sum_smul_apply_single`: `L x = ∑ i, x i • L (PiLp.single p i 1)`.
 * `PiLp.norm_sq_eq_sum_rpow`: `‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p) ^ (2 / p)` for `0 < p < ∞`.
+* `PiLp.norm_le_sum_norm`: `‖x‖ ≤ ∑ i, ‖x i‖`.
+* `PiLp.opNorm_le_card_rpow_mul`: a linear form on `PiLp q (fun _ : ι ↦ 𝕜)` whose values at the
+  basis vectors have norm at most `C` has operator norm at most `k ^ (1 / p) * C`, with `k` the
+  cardinality of `ι`.
 * `PiLp.norm_sum_smul_proj`: `‖∑ i, a i • proj i‖ = ‖a‖`, with the operator norm on
   `PiLp q (fun _ : ι ↦ 𝕜)` on the left and the `ℓᵖ` norm on the right.
 * `PiLp.norm_sum_smul_proj_le`: on `PiLp 1 (fun _ : ι ↦ ℝ)`, `‖∑ i, c i • proj i‖ ≤ C` for every
@@ -70,6 +75,14 @@ theorem norm_sq_eq_sum_rpow {ι : Type*} [Fintype ι] {p : ℝ≥0∞} {E : ι �
     ‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p.toReal) ^ (2 / p.toReal) := by
   rw [norm_eq_sum hp, ← Real.rpow_two,
     ← Real.rpow_mul (sum_nonneg fun _ _ ↦ by positivity), one_div_mul_eq_div]
+
+/-- The `ℓᵖ` norm is at most the sum of the norms of the coordinates, which is the `ℓ¹` norm. -/
+theorem norm_le_sum_norm {ι : Type*} [Fintype ι] {p : ℝ≥0∞} [Fact (1 ≤ p)] {E : ι → Type*}
+    [∀ i, SeminormedAddCommGroup (E i)] (x : PiLp p E) : ‖x‖ ≤ ∑ i, ‖x i‖ := by
+  classical
+  calc ‖x‖ = ‖∑ i, single p i (x i)‖ := by rw [univ_sum_single]
+    _ ≤ ∑ i, ‖single p i (x i)‖ := norm_sum_le _ _
+    _ = ∑ i, ‖x i‖ := by simp only [norm_single]
 
 variable {𝕜 ι : Type*} [RCLike 𝕜] [Fintype ι]
 
@@ -136,6 +149,21 @@ theorem dualEquiv_symm_apply [DecidableEq ι] (f : StrongDual 𝕜 (PiLp q fun _
     (dualEquiv 𝕜 ι p q).symm f i = f (single q i 1) := by
   obtain ⟨a, rfl⟩ := (dualEquiv 𝕜 ι p q).surjective f
   simp
+
+/-- For Hölder conjugate exponents `p` and `q`, a linear form on `PiLp q (fun _ : ι ↦ 𝕜)` whose
+values at the basis vectors have norm at most `C ≥ 0` has operator norm at most `k ^ (1 / p) * C`,
+with `k` the cardinality of `ι`: the `ℓᵖ` norm is at most `k ^ (1 / p)` times the sup norm. -/
+theorem opNorm_le_card_rpow_mul (p : ℝ≥0∞) [Fact (1 ≤ p)] [p.HolderConjugate q] [DecidableEq ι]
+    (f : StrongDual 𝕜 (PiLp q fun _ : ι ↦ 𝕜)) {C : ℝ} (hC : 0 ≤ C)
+    (hf : ∀ i, ‖f (single q i 1)‖ ≤ C) :
+    ‖f‖ ≤ (Fintype.card ι : ℝ) ^ (1 / p).toReal * C := by
+  have h := (lipschitzWith_toLp p fun _ : ι ↦ 𝕜).norm_le_mul (toLp_zero p)
+    (ofLp ((dualEquiv 𝕜 ι p q).symm f))
+  rw [toLp_ofLp, LinearIsometryEquiv.norm_map] at h
+  push_cast at h
+  refine h.trans ?_
+  gcongr
+  exact (pi_norm_le_iff_of_nonneg hC).2 fun i ↦ by simpa using hf i
 
 end Dual
 

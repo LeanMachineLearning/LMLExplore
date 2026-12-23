@@ -12,6 +12,8 @@ public import LMLExplore.Analysis.Convex.Bregman.StrongConvex
 public import LMLExplore.Analysis.Convex.Strong
 public import LMLExplore.OnlineLearning.FTRL.Stability
 public import Mathlib.Topology.Order.Compact
+import LMLExplore.Analysis.Convex.Extrema
+import LMLExplore.Analysis.Real.Sqrt
 
 /-!
 # Follow the regularized leader
@@ -89,6 +91,9 @@ for strongly convex potentials through the stability bounds of
   `(F u - F (a 0)) / η n` of the rate `η n` of the last play, by
   `div_add_sum_inv_sub_inv_mul_le_div`: for nonincreasing learning rates, terms `d t ≤ D` summed
   by parts, `d 0 / η 0 + ∑ t < n, (1 / η (t + 1) - 1 / η t) * d (t + 1)`, are at most `D / η n`.
+* `div_add_sum_div_mul_norm_sq_le`: with the learning rates `√(m D) / (L √(t + 1))`, which do not
+  depend on the horizon, the regret bound `V / η (n - 1) + ∑ t < n, η t / (2 m) * ‖y t‖ ^ 2` of
+  strongly convex potentials is at most `L √(n / m) (V / √D + √D)` for losses of norm at most `L`.
 * `ftrl_regret_le_of_strongConvexOn_of_antitone`: [Ora, Corollary 7.6]. For an `m`-strongly
   convex potential with respect to the norm of `E` and nonincreasing learning rates, the regret is
   at most `(F u - F (a 0)) / η (n - 1) + ∑ t < n, η t / (2 m) * ‖y t‖ ^ 2`, with no derivative of
@@ -99,6 +104,8 @@ for strongly convex potentials through the stability bounds of
   convex potential and a constant learning rate, used by mirror descent. It follows from
   `sum_apply_sub_sub_bregDiv_le_of_mul_norm_sq_le`, which allows a strong convexity modulus that
   changes over the rounds.
+* `isFTRLPlay_iff_eq_of_mem_nhds`: for `F` convex on `K`, a point `x` interior to `K` where `F` has
+  derivative `G` is a play if and only if `G = -(η ∑ s < t, y s)`.
 * `exists_ftrl`: on a nonempty compact set, FTRL with a potential continuous on that set has
   plays.
 * `exists_ftrl_of_strongConvexOn`: in finite dimension, on a nonempty closed set that need not be
@@ -124,7 +131,7 @@ the case of linear losses on a subset `K` of a real normed space `E`.
 public section
 
 open Finset Metric
-open scoped RealInnerProductSpace
+open scoped RealInnerProductSpace Topology
 
 namespace LMLExplore.OnlineLearning
 
@@ -308,6 +315,21 @@ lemma IsFTRLPlay.isMinOn_sum_add_sub_div {F : E → ℝ} {η : ℝ} {y : ℕ →
 lemma IsFTRLPlay.isMinOn_zero {F : E → ℝ} {η : ℝ} {y : ℕ → E →L[ℝ] ℝ} {x : E}
     (h : IsFTRLPlay K F η y 0 x) : IsMinOn F K x := by
   simpa using h.isMinOn
+
+/-- **An interior play of FTRL** is a point where the derivative of the potential is the opposite of
+the cumulative loss scaled by the learning rate. Let `F` be convex on a neighbourhood `K` of `x`,
+with derivative `G` at `x`. Then `x` is a play of FTRL on `K` at round `t`, with learning rate `η`
+and losses `y`, if and only if `G = -(η ∑ s < t, y s)`. This applies to every `x` when `K` is the
+whole space. -/
+theorem isFTRLPlay_iff_eq_of_mem_nhds {F : E → ℝ} {η : ℝ} {y : ℕ → E →L[ℝ] ℝ} {t : ℕ} {x : E}
+    {G : E →L[ℝ] ℝ} (hF : ConvexOn ℝ K F) (hK : K ∈ 𝓝 x) (hG : HasFDerivAt F G x) :
+    IsFTRLPlay K F η y t x ↔ G = -(η • ∑ s ∈ range t, y s) := by
+  have h_obj : (fun b ↦ η * ∑ s ∈ range t, y s b + F b) =
+      fun b ↦ (η • ∑ s ∈ range t, y s) b + F b := by
+    ext b
+    simp
+  rw [← hF.isMinOn_clm_add_iff_eq_neg hK hG, ← h_obj]
+  exact ⟨fun h ↦ h.isMinOn, fun h ↦ ⟨mem_of_mem_nhds hK, h⟩⟩
 
 /-- FTRL with nonincreasing learning rates `η t` is FTRL with the nondecreasing regularizers
 `(F - c) / η t`, for any `c ≤ F` on `K`: `ftrl_regret_le_of_monotone_of_le_sub` for these
@@ -501,6 +523,45 @@ theorem div_add_sum_inv_sub_inv_mul_le_div {η : ℕ → ℝ} (hη : ∀ t, 0 < 
       (sub_nonneg.mpr (inv_anti₀ (hη (t + 1)) (hη_anti t.le_succ)))
   have h_init : d 0 / η 0 ≤ D / η 0 := div_le_div_of_nonneg_right (hd 0 n.zero_le) (hη 0).le
   have h_eq : D / η 0 + D * ((η n)⁻¹ - (η 0)⁻¹) = D / η n := by ring
+  linarith
+
+omit [NormedSpace ℝ E] in
+/-- **Tuning the learning rates of a strongly convex potential, at every horizon.** Let `y t` have
+norm at most `L` for `t < n`, with `n > 0`. With the learning rates `η t = √(m D) / (L √(t + 1))`,
+which do not depend on `n`, for every `V`,
+`V / η (n - 1) + ∑ t < n, η t / (2 m) * ‖y t‖ ^ 2 ≤ L √(n / m) (V / √D + √D)`.
+The left-hand side is the regret bound of FTRL and mirror descent for an `m`-strongly convex
+potential, with a penalty `V`; for `V = D` the right-hand side is `2 L √(D n / m)`. -/
+theorem div_add_sum_div_mul_norm_sq_le {m D L : ℝ} (hm : 0 < m) (hD : 0 < D) (hL : 0 < L)
+    (hn : 0 < n) {y : ℕ → E} (hy : ∀ t < n, ‖y t‖ ≤ L) (V : ℝ) :
+    V / (√(m * D) / (L * √(((n - 1 : ℕ) : ℝ) + 1))) +
+        ∑ t ∈ range n, √(m * D) / (L * √((t : ℝ) + 1)) / (2 * m) * ‖y t‖ ^ 2 ≤
+      L * √(n / m) * (V / √D + √D) := by
+  have hm' : 0 < √m := Real.sqrt_pos.mpr hm
+  have hD' : 0 < √D := Real.sqrt_pos.mpr hD
+  have h_pen : V / (√(m * D) / (L * √(((n - 1 : ℕ) : ℝ) + 1))) = L * √(n / m) * (V / √D) := by
+    have hn' : ((n - 1 : ℕ) : ℝ) + 1 = n := by
+      rw [Nat.cast_sub hn, Nat.cast_one, sub_add_cancel]
+    rw [hn', Real.sqrt_div' _ hm.le, Real.sqrt_mul hm.le]
+    field_simp
+  have h_stab : ∑ t ∈ range n, √(m * D) / (L * √((t : ℝ) + 1)) / (2 * m) * ‖y t‖ ^ 2 ≤
+      L * √(n / m) * √D := by
+    calc ∑ t ∈ range n, √(m * D) / (L * √((t : ℝ) + 1)) / (2 * m) * ‖y t‖ ^ 2
+    _ ≤ ∑ t ∈ range n, √(m * D) / (L * √((t : ℝ) + 1)) / (2 * m) * L ^ 2 := by
+      gcongr with t ht
+      exact hy t (mem_range.mp ht)
+    _ = √(m * D) * L / (2 * m) * ∑ t ∈ range n, (√((t : ℝ) + 1))⁻¹ := by
+      rw [mul_sum]
+      refine sum_congr rfl fun t _ ↦ ?_
+      field_simp
+    _ ≤ √(m * D) * L / (2 * m) * (2 * √n) := by
+      gcongr
+      exact Real.sum_range_inv_sqrt_add_one_le n
+    _ = L * √(n / m) * √D := by
+      rw [Real.sqrt_div' _ hm.le, Real.sqrt_mul hm.le]
+      field_simp
+      rw [Real.sq_sqrt hm.le]
+  rw [h_pen, mul_add]
   linarith
 
 /-- **Regret of FTRL with nonincreasing learning rates, with the rate of the last play.** Let `K`
