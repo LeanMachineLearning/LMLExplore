@@ -6,6 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.SequentialLearning.ExpFamilyDeviation
+import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
+import LMLExplore.Topology.Order.Basic
 
 /-!
 # Concentration of the empirical means under sufficient exploration
@@ -49,18 +51,25 @@ The bound holds at all rounds `t ≥ t₀` at once, with no upper horizon, which
   every arm has at least `m T` pulls after `t₀ T` rounds, with `m T / log T → ∞`, the probabilities
   of `G T` and of an empirical mean leaving its neighbourhood at some round `t ≥ t₀ T` have a
   finite sum over `T`.
+* `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount`: if moreover the
+  events `G T` fail with probabilities of finite sum, then, for every neighbourhood of `μ`, so do
+  events on which the vector of empirical means is in the neighbourhood at every round `t ≥ t₀ T`.
+  `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem` is the step from the boxes
+  `∏ (l a, u a)` to the neighbourhoods.
 
 ## References
 
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, Lemma 19 and the proof of Theorem 14.
+* [DK19] R. Degenne and W. M. Koolen, *Pure exploration with multiple correct answers*,
+  NeurIPS 2019, proof of Theorem 11.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory Finset Learning Bandits Real Filter
 
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace LMLExplore.Identification
 
@@ -166,5 +175,72 @@ theorem tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top [Finite α]
       (exp_neg_mul_div_one_sub_exp_neg_nonneg (hdl a).le _))
     (summable_sum fun a _ ↦ ((h_sum (hdu a)).div_const _).add ((h_sum (hdl a)).div_const _))]
   exact ENNReal.ofReal_ne_top
+
+omit [Countable α] [MeasurableSingletonClass α] [IsProbabilityMeasure P] [Fintype α] in
+/-- The argument over the rounds shared by the analyses of Track-and-Stop with D-tracking and with
+C-tracking [GK16, proof of Theorem 14], and of Sticky Track-and-Stop [DK19, proof of
+Theorem 11]. Let `μ` be a vector of means of the nondegenerate exponential families `(ρ a, T a)`,
+and let the sampling rule explore enough: for all vectors of means `l < μ < u` of the families, the
+probabilities that the empirical mean of some arm `a` is outside `(l a, u a)` at some round
+`t ≥ t₀ T` have a finite sum over `T` (forced exploration, [GK16, Lemma 19]). Then for every
+neighbourhood `W` of `μ` and every property `G` of the runs that holds almost surely, there are
+events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which `G` holds and the empirical means are in `W` at
+every round `k ≥ t₀ T`. -/
+lemma exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem [Finite α]
+    {t₀ : ℕ → ℕ} (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c)
+    (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
+    (h_forced : ∀ l u : α → ℝ, (∀ a, l a ∈ (ρ a).expFamilyMeans (T a)) →
+      (∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) → (∀ a, l a < μ a) → (∀ a, μ a < u a) →
+        ∑' T, P {ω | ∃ t ≥ t₀ T, ∃ a, empMean A R a t ω ∉ Set.Ioo (l a) (u a)} ≠ ∞)
+    {G : Ω → Prop} (hG : ∀ᵐ ω ∂P, G ω) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
+    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ T, ∀ ω ∈ E T, G ω ∧ ∀ k ≥ t₀ T, empMean' k (history O A R k ω) ∈ W := by
+  -- A box `∏ [l a, u a]` around `μ` of vectors of means of the families, inside `W`.
+  have hW' : W ∩ {μ' | ∀ a, μ' a ∈ (ρ a).expFamilyMeans (T a)} ∈ 𝓝 μ :=
+    inter_mem hW (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds hT hμ)
+  obtain ⟨l, u, hlμ, hμu, h_box⟩ := exists_pi_Icc_subset_of_mem_nhds hW'
+  have hlu : l ≤ u := fun a ↦ ((hlμ a).trans (hμu a)).le
+  -- The good events: `G` holds and the empirical means stay in the box from round `t₀ T` on.
+  refine ⟨fun T ↦ {ω | G ω ∧ ∀ t ≥ t₀ T, ∀ a, empMean A R a t ω ∈ Set.Ioo (l a) (u a)}, ?_, ?_⟩
+  · refine ne_top_of_le_ne_top (h_forced l u (h_box (Set.left_mem_Icc.2 hlu)).2
+      (h_box (Set.right_mem_Icc.2 hlu)).2 hlμ hμu) (tsum_le_tsum fun T ↦ measure_mono_ae ?_)
+    filter_upwards [hG] with ω hGω hωE
+    by_contra h_mem
+    push Not at h_mem
+    exact hωE ⟨hGω, h_mem⟩
+  · rintro T ω ⟨hGω, hω⟩
+    refine ⟨hGω, fun k hk ↦ (h_box ⟨fun b ↦ ?_, fun b ↦ ?_⟩).1⟩ <;> rw [← empMean_eq_empMean']
+    exacts [(hω k hk b).1.le, (hω k hk b).2.le]
+
+omit [Fintype α] in
+/-- **Convergence of the empirical means under sufficient exploration on good events**
+[GK16, Lemma 19]. In a run of any algorithm against the stochastic bandit `Environment.bandit ν`,
+let the rewards of each arm `a` be dominated on `Set.univ` by the member of mean `μ a` of the
+nondegenerate exponential family `(ρ a, T a)`. If on events `G T` with `∑ T, P((G T)ᶜ) < ∞` every
+arm has at least `m T` pulls after `t₀ T` rounds, with `m T / log T → ∞`, then for every
+neighbourhood `W` of `μ` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which the empirical
+means are in `W` at every round `k ≥ t₀ T`. -/
+theorem exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount [Finite α]
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
+    (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c) (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
+    (hν : ∀ a, MGFDominatedOn id (ν a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
+    {G : ℕ → Set Ω} (hG_sum : ∑' T, P (G T)ᶜ ≠ ∞) {t₀ m : ℕ → ℕ}
+    (hG : ∀ T, ∀ ω ∈ G T, ∀ a, m T ≤ pullCount A a (t₀ T) ω)
+    (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop)
+    {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
+    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ T, ∀ ω ∈ E T, ∀ k ≥ t₀ T, empMean' k (history O A R k ω) ∈ W := by
+  have h_forced (l u : α → ℝ) (hl : ∀ a, l a ∈ (ρ a).expFamilyMeans (T a))
+      (hu : ∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) (hlμ : ∀ a, l a < μ a) (hμu : ∀ a, μ a < u a) :
+      ∑' T, P {ω | ∃ t ≥ t₀ T, ∃ a, empMean A R a t ω ∉ Set.Ioo (l a) (u a)} ≠ ∞ := by
+    refine ne_top_of_le_ne_top (tsum_measure_union_ne_top hG_sum
+      (tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top h hν hμ hl hu hlμ hμu
+        (fun T ↦ ae_of_all _ (hG T)) hm)) (tsum_le_tsum fun T ↦ measure_mono fun ω hω ↦ ?_)
+    by_cases hωG : ω ∈ G T
+    exacts [Or.inr ⟨hωG, hω⟩, Or.inl hωG]
+  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem (P := P)
+    (O := O) hT hμ h_forced (ae_of_all P fun _ ↦ trivial) hW
+  exact ⟨E, hE_sum, fun T ω hω ↦ (hE T ω hω).2⟩
 
 end LMLExplore.Identification

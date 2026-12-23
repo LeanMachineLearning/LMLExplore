@@ -16,7 +16,8 @@ order-closed topology. An index that is not maximal at `x` is beaten by another 
 also near `x`. So near `x`, every index at which `g · x'` is maximal is already maximal at `x`: the
 set of the maximal indices can only shrink near `x`. This is the upper hemicontinuity of the
 correspondence `x ↦ argmax_i g i x`, used for instance for the answers of largest value in a
-game.
+game. In particular, an index that is the unique maximal index at `x` is the unique maximal index
+near `x`.
 
 Let `s` be an order-connected set of a conditionally complete linear order with the order-closed
 topology. If `s` has a least element, the only point of its closure outside `s` can be its
@@ -27,6 +28,9 @@ neighbourhoods of the supremum within `s` are its neighbourhoods on the left.
 
 * `LMLExplore.eventually_setOf_forall_le_subset`: near `x` within `s`, the indices at which
   finitely many functions continuous within `s` at `x` are maximal are maximal at `x`.
+* `LMLExplore.eventually_forall_ne_lt_of_tendsto`: if finitely many functions have limits along a
+  filter and the limit of index `i` is larger than all the others, then eventually the function of
+  index `i` is larger than all the others.
 * `Set.OrdConnected.eq_csSup_of_mem_closure`: a point of the closure of an order-connected set
   with a least element that is not in the set is its supremum.
 * `Set.OrdConnected.nhdsWithin_csSup_eq_nhdsLT`: `𝓝[s] (sSup s) = 𝓝[<] (sSup s)` for `s`
@@ -57,6 +61,15 @@ lemma eventually_setOf_forall_le_subset (hg : ∀ i, ContinuousWithinAt (g i) s 
       exact .inr ⟨j, hx'⟩
   filter_upwards [eventually_all.2 h] with x' hx' i hi
   exact (hx' i).resolve_right fun ⟨j, hj⟩ ↦ (hi j).not_gt hj
+
+/-- Let `f j` be finitely many functions with limits `y j` along a filter, in a linear order with
+the order-closed topology. If `y i` is larger than all the other limits, then eventually `f i` is
+larger than all the other functions. -/
+lemma eventually_forall_ne_lt_of_tendsto {γ : Type*} {l : Filter γ} {f : ι → γ → δ} {y : ι → δ}
+    {i : ι} (hf : ∀ j, Tendsto (f j) l (𝓝 (y j))) (hy : ∀ j ≠ i, y j < y i) :
+    ∀ᶠ x in l, ∀ j ≠ i, f j x < f i x :=
+  eventually_all.2 fun j ↦ eventually_imp_distrib_left.2 fun hj ↦
+    (hf j).eventually_lt (hf i) (hy j hj)
 
 end LMLExplore
 

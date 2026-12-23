@@ -50,7 +50,8 @@ With the stopping rule of the generalized likelihood ratio test (`IdentTask.glrt
 sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topTwo`), which is
 `δ`-PAC on every task for thresholds that control the deviations of the evidence at the true
 model, whatever the leader and the challenger, provided it stops almost surely and the sets of
-correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`).
+correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`). Its expected stopping time is
+bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
 
 ## Main definitions
 
@@ -78,6 +79,8 @@ correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`).
 * `div_card_le_topTwoWeights`, `div_card_mul_le_topTwoWeights`: the effective leader is played
   with probability at least `β / K` and the effective challenger with probability at least
   `(1 - β) / (K (K - 1))` [JDBdHK22, Lemma 6].
+* `TopTwoRule.abs_sum_weights_sub_mul_le`: along every sequence of histories,
+  `|Ψ_a(n) - n β| ≤ max β (1 - β) ∑ t < n, (1 - ℓ_t a)`.
 * `TopTwoRule.measureReal_le_abs_pullCount_sub_mul_le`: along every run of a Top Two rule,
   `P(ε + max β (1 - β) ∑ t < n, (1 - ℓ_t a) ≤ |N_a(n) - n β|) ≤ 2 exp (-2 ε ^ 2 / n)`.
 * `TopTwoRule.measureReal_le_pullCount_le`: along every run of a Top Two rule, for `i ≠ a`,
@@ -288,6 +291,24 @@ lemma weights_mem_simplex {β : ℝ} (hβ : β ∈ Set.Icc 0 1) (n : ℕ) (h : H
     R.weights β n h ∈ simplex α :=
   topTwoWeights_mem_simplex hβ (R.leader_mem_simplex n h) (R.challenger_mem_simplex n h)
 
+/-- **The cumulative probability of playing a likely leader** [JDBdHK22, Lemma 3]. Along any
+sequence of histories `h t`, the cumulative probability `∑ t < n, ψ_t a` that a Top Two rule with
+parameter `β ∈ [0, 1]` plays the arm `a` is within `max β (1 - β) ∑ t < n, (1 - ℓ_t a)` of `n β`,
+where `ℓ_t a` is the probability that the leader of round `t` is `a`. -/
+lemma abs_sum_weights_sub_mul_le {β : ℝ} (hβ : β ∈ Set.Icc 0 1) (h : (t : ℕ) → Hist Unit α 𝓨 t)
+    (a : α) (n : ℕ) :
+    |∑ t ∈ range n, R.weights β t (h t) a - n * β| ≤
+      max β (1 - β) * ∑ t ∈ range n, (1 - R.leader t (h t) a) := by
+  have h_eq : ∑ t ∈ range n, R.weights β t (h t) a - n * β =
+      ∑ t ∈ range n, (R.weights β t (h t) a - β) := by
+    rw [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
+  rw [h_eq, mul_sum]
+  refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun t _ ↦ ?_)
+  rw [weights_def]
+  exact abs_topTwoWeights_sub_le hβ (R.leader_mem_simplex t _)
+    (fun b ↦ simplex_subset_Icc (R.challenger_mem_simplex t _ b) |>.imp (· a) (· a))
+    (R.challenger_self t _ a)
+
 /-- The *Top Two sampling rule* with leader and challenger probabilities `R` and parameter
 `β ∈ [0, 1]` [JDBdHK22, Figure 1]: after `n` rounds with history `h`, it samples a leader and a
 challenger, plays the leader with probability `β` and the challenger otherwise. It is the
@@ -343,18 +364,7 @@ theorem measureReal_le_abs_pullCount_sub_mul_le [DecidableEq α]
   refine le_trans (measureReal_mono fun ω hω ↦ ?_)
     (R.measureReal_le_abs_pullCount_sub_sum_weights_le h a n hε)
   rw [Set.mem_ofPred_eq] at hω ⊢
-  -- the cumulative probability of playing `a` is within `max β (1 - β) ∑ t < n, (1 - ℓ_t a)` of
-  -- `n β`
-  have hΨ : |∑ t ∈ range n, R.weights β t (history O A Y t ω) a - n * β| ≤
-      max β (1 - β) * ∑ t ∈ range n, (1 - R.leader t (history O A Y t ω) a) := by
-    have h_eq : ∑ t ∈ range n, R.weights β t (history O A Y t ω) a - n * β =
-        ∑ t ∈ range n, (R.weights β t (history O A Y t ω) a - β) := by
-      rw [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
-    rw [h_eq, mul_sum]
-    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun t _ ↦ ?_)
-    exact abs_topTwoWeights_sub_le hβ (R.leader_mem_simplex t _)
-      (fun b ↦ simplex_subset_Icc (R.challenger_mem_simplex t _ b) |>.imp (· a) (· a))
-      (R.challenger_self t _ a)
+  have hΨ := R.abs_sum_weights_sub_mul_le hβ (history O A Y · ω) a n
   have htri := abs_sub_le (pullCount A a n ω : ℝ)
     (∑ t ∈ range n, R.weights β t (history O A Y t ω) a) (n * β)
   linarith

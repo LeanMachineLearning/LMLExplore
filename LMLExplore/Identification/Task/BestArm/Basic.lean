@@ -12,6 +12,7 @@ public import LMLExplore.Identification.Task.TopTwo.Basic
 public import LMLExplore.Order.Basic
 public import LMLExplore.Order.CompleteLattice.Basic
 import LMLExplore.Data.Fintype.Lattice
+import LMLExplore.Topology.Order.OrderClosed
 
 /-!
 # The alternatives of best arm identification and the cost of the alternatives
@@ -203,12 +204,8 @@ form an open set. -/
 lemma isOpen_answerSet_baiTask_of_continuous [TopologicalSpace Θ] [Finite ι]
     (hmean : ∀ b, Continuous fun θ ↦ mean θ b) (a : ι) :
     IsOpen ((baiTask ν mean).answerSet a) := by
-  have h : (baiTask ν mean).answerSet a = ⋂ b ∈ ({a}ᶜ : Set ι), {θ | mean θ b < mean θ a} := by
-    ext θ
-    rw [mem_answerSet_baiTask_iff]
-    simp
-  rw [h]
-  exact (Set.toFinite _).isOpen_biInter fun b _ ↦ isOpen_lt (hmean b) (hmean a)
+  simp only [isOpen_iff_eventually, mem_answerSet_baiTask_iff]
+  exact fun θ ↦ eventually_forall_ne_lt_of_tendsto fun b ↦ (hmean b).tendsto θ
 
 variable [Fintype α]
 
