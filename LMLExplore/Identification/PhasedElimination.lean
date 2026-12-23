@@ -632,12 +632,20 @@ lemma mem_stopSet_phasedElimination {h : Σ t, Hist 𝓞 α 𝓨 t} :
       StopRule S₀ pulls elim (fun m ↦ truncHist m h) h.1 := by
   rw [phasedElimination_def, mem_stopSet_ofStop]
 
+/-- The output rule of phased elimination is deterministic: `out` of the final active set. -/
+lemma output_phasedElimination_eq_deterministic :
+    (phasedElimination S₀ pulls elim helim out).output = Kernel.deterministic
+      (fun h ↦ out (activeSet S₀ pulls elim (fun m ↦ truncHist m h)
+        (finalPhase S₀ pulls elim (fun m ↦ truncHist m h))))
+      (measurable_sigma (measurable_out_activeSet_finalPhase S₀ pulls out helim)) := by
+  rw [phasedElimination_def, output_ofStop_deterministic]
+
 @[simp]
 lemma output_phasedElimination (h : Σ t, Hist 𝓞 α 𝓨 t) :
     (phasedElimination S₀ pulls elim helim out).output h =
       Measure.dirac (out (activeSet S₀ pulls elim (fun m ↦ truncHist m h)
         (finalPhase S₀ pulls elim (fun m ↦ truncHist m h)))) := by
-  rw [phasedElimination_def, output_ofStop, Kernel.sigma_apply, Kernel.deterministic_apply]
+  rw [output_phasedElimination_eq_deterministic, Kernel.deterministic_apply]
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {O : ℕ → Ω → 𝓞} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
   {ω : Ω}
@@ -772,12 +780,7 @@ theorem ae_eq_of_forall_mem_activeSet_of_isRun {rec : Ω → ℐ}
       ∀ i, (∀ r, i ∈ activeSet S₀ pulls elim (fun m ↦ sigmaHistory O X Y m ω) r) →
         rec ω = i := by
   have h_out := h.hasCondDistrib_output
-  rw [show (phasedElimination S₀ pulls elim helim out).output = Kernel.deterministic
-      (fun h : Σ t, Hist 𝓞 α 𝓨 t ↦ out (activeSet S₀ pulls elim (fun m ↦ truncHist m h)
-        (finalPhase S₀ pulls elim (fun m ↦ truncHist m h))))
-      (measurable_sigma (measurable_out_activeSet_finalPhase S₀ pulls out helim)) by
-    ext1 h
-    rw [output_phasedElimination, Kernel.deterministic_apply]] at h_out
+  rw [output_phasedElimination_eq_deterministic] at h_out
   filter_upwards [h_out.ae_eq_of_deterministic] with ω hω hτ i hi
   obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.1 hτ
   have h_stop := IdentAlg.stoppedHist_mem_stopSet_iff.2 hτ

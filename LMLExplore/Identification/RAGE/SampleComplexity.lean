@@ -41,7 +41,7 @@ and the characteristic time of the Gaussian model of variance `σ²` is `T*(θ) 
 Summing over the phases `r ≤ R` gives the bound
 `128 σ² H_LB(θ) (B² + R) log (K (R + 1) (R + 2) / δ) + (R + 1) m` on the number of rounds, for
 designs with at most `m` support points. For `R = ⌈log₂ (1 / Δ)⌉` this is
-`O (T*(θ) log (1 / Δ) log (K log² (1 / Δ) / δ))` plus the rounding term.
+`O (T*(θ) (B² + log (1 / Δ)) log (K log² (1 / Δ) / δ))` for `Δ ≤ 1 / 4`, plus the rounding term.
 
 ## Main definitions
 
@@ -172,10 +172,9 @@ lemma xyValue_le_mul_transductiveComplexity {S : Finset ι} {w : StdSimplex ℝ 
     refine lt_of_lt_of_le ?_ (hS j₀ hj₀)
     rw [inner_sub_left, sub_pos]
     exact hi j₀ hj₀i
-  rw [transductiveComplexity_def, simplex_eq_range_weights, iInf_range,
+  rw [transductiveComplexity_eq_iInf_stdSimplex,
     ENNReal.mul_iInf_of_ne (ENNReal.ofReal_pos.2 (by positivity)).ne' ENNReal.ofReal_ne_top]
   refine le_iInf fun w' ↦ (hw w').trans (xyValue_le_iff.2 fun j hj k hk ↦ ?_)
-  rw [← designOperator_map]
   set V : E →ₗ[ℝ] E := (designOperator (w'.map φ) : E →ₗ[ℝ] E)
   set s := ⨆ j : {j // j ≠ i}, invNormSq V (z i - z j) / ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2)
   calc invNormSq V (z j - z k)
@@ -270,6 +269,11 @@ theorem phaseStart_succ_le {m : ℕ} {B : ℝ}
           congr 2
           field_simp
           ring
+  have h_split : ENNReal.ofReal (128 * σ2 * (B ^ 2 + R) * Λ) =
+      R * ENNReal.ofReal (128 * σ2 * Λ) + ENNReal.ofReal (128 * σ2 * Λ * B ^ 2) := by
+    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_add (by positivity) (by positivity)]
+    ring_nf
   -- Step 2: `b = B` in phase `0`, and `b = 1` in the later phases
   rw [phaseStart_eq_sum, Nat.cast_sum, sum_range_succ']
   calc _ ≤ ∑ _r ∈ range R, (ENNReal.ofReal (128 * σ2 * Λ) * ψ + m) +
@@ -283,10 +287,7 @@ theorem phaseStart_succ_le {m : ℕ} {B : ℝ}
           rw [width_def]
           ring
     _ = _ := by
-        rw [sum_const, card_range, nsmul_eq_mul,
-          show 128 * σ2 * (B ^ 2 + R) * Λ = R * (128 * σ2 * Λ) + 128 * σ2 * Λ * B ^ 2 by ring,
-          ENNReal.ofReal_add (by positivity) (by positivity), ENNReal.ofReal_mul R.cast_nonneg,
-          ENNReal.ofReal_natCast]
+        simp only [h_split, sum_const, card_range, nsmul_eq_mul]
         ring
 
 end RAGE

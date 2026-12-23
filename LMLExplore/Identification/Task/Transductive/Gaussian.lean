@@ -63,6 +63,7 @@ answer `i` of `θ`:
   `T*(θ) = inf_{w ∈ Δ_K} max_{j ≠ i} ‖y_j‖²_{V_w⁻¹} / (Δ_j² / 2)`, and
   `charTime_transductiveTask_gaussianReal_const`: `T*(θ) = 2 σ² H_LB(θ)` for a common variance
   `σ²` [SLM14, (6)].
+* `transductiveComplexity_eq_iInf_stdSimplex`: `H_LB(θ)` as an infimum over the designs on the arms.
 * `transductiveComplexity_ne_top_iff`: `H_LB(θ)` is finite iff the directions `y_j` lie in the span
   of the features.
 * `charTime_transductiveTask_gaussianReal_le_iSup_div`,
@@ -85,7 +86,7 @@ answer `i` of `θ`:
 
 public section
 
-open MeasureTheory ProbabilityTheory Module InnerProductSpace
+open MeasureTheory ProbabilityTheory Module InnerProductSpace Convexity
 
 open scoped InnerProductSpace ENNReal NNReal
 
@@ -114,6 +115,16 @@ lemma transductiveComplexity_def (φ : α → E) (z : ι → E) (θ : E) (i : ι
         ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) := (rfl)
 
 omit mα in
+/-- The complexity of transductive identification as an infimum over the designs `w` on the arms:
+`H_LB(θ) = inf_w max_{j ≠ i} ‖z i - z j‖²_{V(w)⁻¹} / ⟪z i - z j, θ⟫²` for the design operator `V(w)`
+of the image design `w.map φ`. -/
+lemma transductiveComplexity_eq_iInf_stdSimplex (φ : α → E) (z : ι → E) (θ : E) (i : ι) :
+    transductiveComplexity φ z θ i = ⨅ w : StdSimplex ℝ α, ⨆ j : {j // j ≠ i},
+      invNormSq (designOperator (w.map φ) : E →ₗ[ℝ] E) (z i - z j) /
+        ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) := by
+  simp only [transductiveComplexity_def, simplex_eq_range_weights, iInf_range, designOperator_map]
+
+omit mα in
 /-- For finitely many answers and a unique best answer `i` of `θ`, the complexity of transductive
 identification is finite iff the directions `z i - z j` lie in the span of the features. -/
 lemma transductiveComplexity_ne_top_iff [Finite ι] [Nonempty α] [FiniteDimensional ℝ E]
@@ -123,8 +134,7 @@ lemma transductiveComplexity_ne_top_iff [Finite ι] [Nonempty α] [FiniteDimensi
   have hpos (j : {j // j ≠ i}) : ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) ≠ 0 := by
     have : 0 < ⟪z i - z j, θ⟫_ℝ := by rw [inner_sub_left, sub_pos]; exact hi j j.property
     simp [this.ne']
-  rw [transductiveComplexity_def, simplex_eq_range_weights]
-  simp only [iInf_range, ← designOperator_map, ne_eq, iInf_eq_top, not_forall]
+  simp only [transductiveComplexity_eq_iInf_stdSimplex, ne_eq, iInf_eq_top, not_forall]
   refine ⟨fun ⟨w, hw⟩ j ↦ ?_, fun h ↦ ?_⟩
   · rcases eq_or_ne j i with rfl | hj
     · simp
