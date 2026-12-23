@@ -53,7 +53,7 @@ to `μ`.
   the same bound in the reward-stack model `streamMeasure ν` of a stochastic bandit.
 * `LMLExplore.Bandits.ExpFamilyTS.exists_lintegral_pullCount_le_add_log`: [LS, Theorem 36.2] for
   Thompson sampling with the Jeffreys priors, with this bound on its last term:
-  `E[T_i(n)] ≤ 1 + E[∑_{s < n} (G_{j s}⁻¹ - 1)] + log n / β + C`.
+  `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + log n / β + C`.
 
 ## References
 
@@ -284,9 +284,9 @@ Jeffreys priors of the families `ρ a` against the stochastic bandit `Environmen
 `i ≠ j` be arms, let the rewards of `i` be dominated by the member of mean `μ` of the family
 `ρ i`, let `c > μ` be a mean of that family, and let its Jeffreys posterior be proper after some
 observations. Then for every `0 < β < d(μ, c)` there is a constant `C` such that for every
-horizon `n`, `E[T_i(n)] ≤ 1 + E[∑_{s < n} (G_{j s}⁻¹ - 1)] + log n / β + C`, where `G_{j s}` is the
-probability that the perturbation of arm `j` after its first `s` rewards in the reward-stack model
-`streamMeasure ν` exceeds `c`. -/
+horizon `n`, `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + log n / β + C`, where `G_{j s}`
+is the probability that the perturbation of arm `j` after its first `s` rewards in the reward-stack
+model `streamMeasure ν` exceeds `c`. -/
 theorem exists_lintegral_pullCount_le_add_log [IsProbabilityMeasure P] {ν : Kernel α ℝ}
     [IsMarkovKernel ν]
     (h : IsAlgEnvSeq O A R (expFamilyTS ρ fun a ↦ (ρ a).jeffreysPrior id)
@@ -299,8 +299,8 @@ theorem exists_lintegral_pullCount_le_add_log [IsProbabilityMeasure P] {ν : Ker
     (hβ : 0 < β) (hβd : β < (ρ i).expFamilyDiv id μ c) :
     ∃ C : ℝ, ∀ n : ℕ, ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
       1 + ∑ s ∈ Finset.range n, ∫⁻ x,
-          (expFamilyTSStackLaw (ρ j) ((ρ j).jeffreysPrior id) s (∑ k ∈ Finset.range s, x k j)
-            (Ioi (c : EReal)))⁻¹ - 1 ∂(streamMeasure ν) +
+          min ((expFamilyTSStackLaw (ρ j) ((ρ j).jeffreysPrior id) s (∑ k ∈ Finset.range s, x k j)
+            (Ioi (c : EReal)))⁻¹ - 1) n ∂(streamMeasure ν) +
         ENNReal.ofReal (log n / β + C) := by
   obtain ⟨C, hC⟩ := exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_jeffreysPrior_Ioi_le hν hT
     hμ hc hμc hprop hβ hβd

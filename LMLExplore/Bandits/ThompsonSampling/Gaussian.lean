@@ -562,8 +562,9 @@ theorem lintegral_pullCount_le [IsProbabilityMeasure P] {ν : Kernel α ℝ} [Is
         ∑ s ∈ Finset.range n, streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ <
           gaussianTSStackLaw σ2 s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} :=
   -- the perturbation law of an arm is a function of its number of pulls and its sum of rewards
-  PerturbedLeader.lintegral_pullCount_le h (fun _ ↦ gaussianTSStackLaw σ2)
-    (fun _ ↦ measurable_gaussianTSStackLaw σ2) (fun t x a ↦ gaussianTSLaw_def σ2 t x.1 a) hij c n
+  (PerturbedLeader.lintegral_pullCount_le h (fun _ ↦ gaussianTSStackLaw σ2)
+    (fun _ ↦ measurable_gaussianTSStackLaw σ2) (fun t x a ↦ gaussianTSLaw_def σ2 t x.1 a) hij c
+    n).trans (by gcongr; exact min_le_left _ _)
 
 omit [IsFiniteMeasure P] in
 /-- **[LS, Theorem 36.2] with [LS, Exercise 36.6(b)] for Gaussian Thompson sampling.** In a run of

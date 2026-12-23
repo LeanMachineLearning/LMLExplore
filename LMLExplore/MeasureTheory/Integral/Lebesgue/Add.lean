@@ -33,6 +33,8 @@ import Mathlib.Topology.Semicontinuity.Basic
   `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
 * `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
+* `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
+  the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -136,6 +138,20 @@ lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
     ∫⁻ x, f x ∂μ = ⨆ n : ℕ, ∫⁻ x, min (f x) n ∂μ := by
   simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
     (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
+
+/-- The integral of the truncation `min f c` of a measurable `f` is the integral of `f` on
+`{f ≤ c}`, plus `c` times the measure of `{c < f}`. -/
+lemma lintegral_min_const_eq_add {f : α → ℝ≥0∞} (hf : Measurable f) (c : ℝ≥0∞) :
+    ∫⁻ x, min (f x) c ∂μ = ∫⁻ x in {x | f x ≤ c}, f x ∂μ + c * μ {x | c < f x} := by
+  have hs : MeasurableSet {x | f x ≤ c} := measurableSet_le hf measurable_const
+  have hc : {x | f x ≤ c}ᶜ = {x | c < f x} := by
+    ext x
+    simp
+  rw [← lintegral_add_compl _ hs, ← setLIntegral_const, hc]
+  congr 1
+  · exact setLIntegral_congr_fun hs fun x hx ↦ min_eq_left hx
+  · exact setLIntegral_congr_fun (measurableSet_lt measurable_const hf) fun x hx ↦
+      min_eq_right (le_of_lt hx)
 
 section Mixture
 
