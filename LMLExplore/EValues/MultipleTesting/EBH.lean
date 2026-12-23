@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.WeightedEBH
+public import LMLExplore.EValues.Null.SuperUniform
 
 /-!
 # Compound e-variables and the e-BH procedure
@@ -73,6 +74,15 @@ class, is covered by these bounds directly.
 * `ProbabilityTheory.eBHThreshold e α`: the threshold `K / (α * max k* 1)` of e-BH.
 
 ## Main statements
+
+* `ProbabilityTheory.isCompoundEVar_comp_of_sum_measure_le`: for a finite index type
+  `ι`, a measurable space `Ω`, a measurable family of
+  extended-nonnegative statistics `p i`, a common calibrator `c`
+  satisfying `IsEVar c superUniformNull`, and the aggregate bound that
+  for every probability measure `P` and every `t : ℝ≥0∞` with `t < 1`
+  the sum over the true nulls `trueNulls H P` of
+  `P {ω | p i ω ≤ t}` is at most `(Fintype.card ι : ℝ≥0∞) * t`, the
+  family `fun i => c ∘ p i` is a compound $e$-variable for `H`.
 
 * `ProbabilityTheory.isCompoundEVar_iff_isECollection`: statistics are compound e-variables
   exactly when their means form an e-collection [XSF+26, Proposition 24].
@@ -652,6 +662,120 @@ theorem IsCompoundEVar.of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) : IsCompoundEV
   measurable i := (hE i).measurable
   sum_lintegral_le P _ := (sum_lintegral_le_card_trueNulls hE P).trans
     (Nat.cast_le.2 (card_le_univ _))
+
+section CompoundCalibration
+
+open Set
+
+/-- Compound $p$-to-$e$ calibration from an aggregate super-uniformity
+bound on the true nulls, as in [IWR, Theorem 2.3].
+
+For a finite hypothesis type, measurable extended-nonnegative
+statistics `p i`, and a common calibrator `c` that is an e-variable
+under every super-uniform null law, the assumption that for every
+probability measure `P` and every threshold `t < 1` the sum over the
+true nulls of `P {ω | p i ω ≤ t}` is at most `Fintype.card ι * t`
+implies that the calibrated statistics `c ∘ p i` form a compound
+e-variable for `H`.  No independence or other dependence assumption
+is made, and the empty hypothesis type is allowed. -/
+theorem isCompoundEVar_comp_of_sum_measure_le {ι Ω : Type*}
+    [Fintype ι] [MeasurableSpace Ω]
+    {H : ι → Set (Measure Ω)} {p : ι → Ω → ℝ≥0∞}
+    (hp : ∀ i, Measurable (p i))
+    {c : ℝ≥0∞ → ℝ≥0∞} (hc : IsEVar c superUniformNull)
+    (hagg : ∀ (P : Measure Ω) [IsProbabilityMeasure P] (t : ℝ≥0∞),
+      t < 1 →
+      ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤
+        (Fintype.card ι : ℝ≥0∞) * t) :
+    IsCompoundEVar (fun i => c ∘ p i) H := by
+  refine ⟨?_, ?_⟩
+  · intro i
+    exact hc.measurable.comp (hp i)
+  · intro P hP
+    rcases isEmpty_or_nonempty ι with hEmpty | hne
+    · have := hEmpty
+      simp [Finset.eq_empty_of_isEmpty (trueNulls H P)]
+    · have := hne
+      classical
+      -- Step 1: replace false-null statistics by the constant `⊤`.
+      let q : ι → Ω → ℝ≥0∞ := fun i ω =>
+        if i ∈ trueNulls H P then p i ω else ⊤
+      have hq : ∀ i, Measurable (q i) := by
+        intro i
+        by_cases hi : i ∈ trueNulls H P
+        · simp only [q, ite_eq_left hi]
+          exact hp i
+        · simp only [q, ite_eq_right hi]
+          exact measurable_const
+      have hq_true : ∀ i ∈ trueNulls H P, q i = p i := by
+        intro i hi
+        funext ω
+        simp only [q, ite_eq_left hi]
+      have hq_false : ∀ i ∉ trueNulls H P, ∀ ω, q i ω = ⊤ := by
+        intro i hi ω
+        simp only [q, ite_eq_right hi]
+      -- Step 2: the average pushforward law of `q` is super-uniform.
+      have hagg_q : ∀ t : ℝ≥0∞, t < 1 →
+          ∑ i : ι, P {ω | q i ω ≤ t} ≤
+            (Fintype.card ι : ℝ≥0∞) * t := by
+        intro t ht
+        have hsum : ∑ i : ι, P {ω | q i ω ≤ t} =
+            ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} := by
+          rw [← Finset.sum_subset (Finset.subset_univ (trueNulls H P))]
+          · apply Finset.sum_congr rfl
+            intro i hi
+            rw [hq_true i hi]
+          · intro i _ hi
+            have ht_top : t < ⊤ := lt_trans ht ENNReal.one_lt_top
+            have hset : {ω | q i ω ≤ t} = ∅ := by
+              ext ω
+              simp only [mem_ofPred_eq, mem_empty_iff_false, iff_false]
+              rw [hq_false i hi ω]
+              exact not_le_of_gt ht_top
+            rw [hset, measure_empty]
+        rw [hsum]
+        exact hagg P t ht
+      have hμ : ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+          ∑ i : ι, Measure.map (q i) P) ∈ superUniformNull :=
+        mem_superUniformNull_of_average hq hagg_q
+      -- Step 3: apply the calibrator and expand the integral.
+      have hbound : ∫⁻ x, c x ∂
+          ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+            ∑ i : ι, Measure.map (q i) P) ≤ 1 :=
+        hc.lintegral_le_one hμ
+      have hKne : (Fintype.card ι : ℝ≥0∞) ≠ 0 := by
+        exact_mod_cast Fintype.card_ne_zero
+      have hKtop : (Fintype.card ι : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+      have hexpand : ∫⁻ x, c x ∂
+            ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+              ∑ i : ι, Measure.map (q i) P) =
+          (Fintype.card ι : ℝ≥0∞)⁻¹ *
+            ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P := by
+        rw [lintegral_smul_measure, smul_eq_mul,
+          lintegral_finsetSum_measure]
+        congr 1
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [lintegral_map hc.measurable (hq i)]
+      have hnorm : (Fintype.card ι : ℝ≥0∞)⁻¹ *
+            ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P ≤ 1 := by
+        rw [← hexpand]
+        exact hbound
+      have hsum : ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P ≤
+          (Fintype.card ι : ℝ≥0∞) := by
+        have h := (ENNReal.inv_mul_le_iff hKne hKtop).mp hnorm
+        simpa using h
+      calc ∑ i ∈ trueNulls H P, ∫⁻ ω, c (p i ω) ∂P
+          = ∑ i ∈ trueNulls H P, ∫⁻ ω, c (q i ω) ∂P := by
+            apply Finset.sum_congr rfl
+            intro i hi
+            rw [hq_true i hi]
+        _ ≤ ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P :=
+            Finset.sum_le_sum_of_subset_of_nonneg
+              (Finset.subset_univ _) (fun i _ _ => by positivity)
+        _ ≤ (Fintype.card ι : ℝ≥0∞) := hsum
+
+end CompoundCalibration
 
 /-- Compound e-variables for `H` are compound e-variables for smaller hypotheses. -/
 theorem IsCompoundEVar.anti_set (hE : IsCompoundEVar E H) (hH : ∀ i, H' i ⊆ H i) :
