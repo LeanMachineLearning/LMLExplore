@@ -10,12 +10,13 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.ProductMeasure
 
 /-!
-# Sequential tests at the rate give block bets at the rate
+# Sequential tests and alarm times at the rate give block bets at the rate
 
 Let `S₁` be a null of probability measures on a measurable space `𝓧`. The observations are the
 coordinates of `ℕ → 𝓧`, with the i.i.d. laws `Measure.infinitePi fun _ ↦ Q` and the filtration
@@ -29,12 +30,20 @@ have `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` at every `Q ∈
 countably many bounded block bets have `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`.
 For `r` the bipolar rate, one e-process then attains the rate on `𝒬`.
 
-The bets restart a test. A sequential test `T ≥ 1` of level `1/k`, capped at a time `M`, is a round
+The same holds for the alarm times `T γ` of change detection procedures, stopping times with the
+false-alarm bounds `P^ℕ (T γ ≤ n) ≤ n / γ` for every `P ∈ S₁` and every `n`: if
+`limsup_{γ → ∞} 𝔼_Q[T γ] / log γ ≤ 1 / r(Q)` on `𝒬`, countably many bounded block bets dominate `r`
+on `𝒬`, one direction of [Ram26, Theorem 4.8 and Corollary 4.9]. This statement contains the one
+on tests: a sequential test of level `1 / γ < 1` rejects by time `n` with probability at most
+`n / γ` under the null.
+
+The bets restart an alarm. An alarm time `T ≥ 1` at the scale `k`, capped at a time `M`, is a round
 of random duration; restarted on the fresh observations each time it ends, it completes `N_n`
 rounds within the first `n` observations. For `q ≥ 2` and `ρ = (q - 1) / q`, the bet
 `(n + 1)⁻¹ (k / q) ^ N_n ρ ^ n` is an e-variable for the i.i.d. null as soon as `ρ ^ M ≤ 1 / k`,
-since a round pays at most `(k / q) ρ` on the event `T < ∞`, of probability at most `1/k` under
-the null, which contributes at most `ρ / q` in expectation, and `(k / q) ρ ^ M ≤ 1 / q` elsewhere.
+since a round pays `(k / q) ρ ^ T` on the event `T ≤ M`, which contributes at most
+`(k / q) ρ / ((1 - ρ) k) = (q - 1) / q` in expectation by the false-alarm bounds, and
+`(k / q) ρ ^ M ≤ 1 / q` elsewhere.
 Under the i.i.d. law of `Q`, the elementary renewal bound gives `𝔼 N_n ≥ (n + 1) / μ - 1`, where
 `μ = 𝔼_Q[T]`, so that the expected logarithm of the bet, divided by `n`, tends to at least
 `log (k / q) / μ + log ρ`. When `μ ≤ log k / b`, this is at least
@@ -42,11 +51,16 @@ Under the i.i.d. law of `Q`, the elementary renewal bound gives `𝔼 N_n ≥ (n
 
 ## Main statements
 
-* `ProbabilityTheory.IsLevelStoppingTime.isEVar_restartCount_toNat_min`: the bet
-  `(n + 1)⁻¹ c ^ N_n ρ ^ n` on the completed rounds of a restarted sequential test.
-* `ProbabilityTheory.exists_le_iSup_integral_div_of_isLevelStoppingTime`: sequential tests `T k`
-  of the levels `1/k` give countably many bounded block bets with
-  `b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` whenever `𝔼_Q[T k] ≤ log k / b` for all large `k`.
+* `ProbabilityTheory.isEVar_restartCount_toNat_min`: the bet `(n + 1)⁻¹ c ^ N_n ρ ^ n` on the
+  completed rounds of a restarted stopping time.
+* `ProbabilityTheory.exists_le_iSup_integral_div_of_measure_le_div`: stopping times `T k` with
+  `P^ℕ (T k ≤ n) ≤ n / k` for every `P ∈ S₁` and every `n` give countably many bounded block bets
+  with `b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` whenever `𝔼_Q[T k] ≤ log k / b` for all large `k`.
+* `ProbabilityTheory.exists_le_iSup_integral_div_of_measure_le_div_of_limsup_le`: stopping times
+  with `P^ℕ (T γ ≤ n) ≤ n / γ` for every `P ∈ S₁` and every `n`, and
+  `limsup_{γ → ∞} 𝔼_Q[T γ] / log γ ≤ 1 / r(Q)` on `𝒬`, for a profile `r`, give countably many
+  bounded block bets with `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`
+  [Ram26, proofs of Theorem 4.8 and Corollary 4.9].
 * `ProbabilityTheory.exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le`: sequential tests
   with `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r(Q)` on `𝒬`, for a profile `r`, give
   countably many bounded block bets with `r(Q) ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` on `𝒬`
@@ -60,9 +74,12 @@ Under the i.i.d. law of `Q`, the elementary renewal bound gives `𝔼 N_n ≥ (n
 
 The construction is adapted from `Ramdas2026Complete/Ram2026/Proposition3_24.lean` and
 `Ramdas2026Complete/Ram2026/Theorem4_8.lean` in `RemyDegenne/Ramdas2026Complete` at commit
-`de071d9`, where the tests are alarm times with `P^∞ (T ≤ t) ≤ t / k`, the bet restarts them
-capped at `q k`, and `q` is chosen close to `𝔼_Q[T] + 1`. Here the level `P^∞ (T < ∞) ≤ 1/k`
-bounds the payoff of a round directly, so the cap is free, and `q` is fixed before the scale `k`.
+`de071d9`, where the bet restarts the alarm times capped at `q k`, and `q` is chosen close to
+`𝔼_Q[T] + 1`. Here the bound `𝔼_P[ρ ^ T 𝟙{T < ∞}] ≤ ρ / ((1 - ρ) k)`
+(`MeasureTheory.setLIntegral_pow_toNat_le_div`) controls the payoff of a round, so the cap is free,
+and `q` is fixed before the scale `k`. The statement for a rate profile and alarm times is adapted
+from `Ramdas2026Complete/Ram2026/Theorem4_8.lean` in the same repository at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 [Ram26] repeats the tests at the levels `e^{-l}` and applies the law of large numbers to their
 durations; Wald's identity at the restart times
 (`ProbabilityTheory.natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount`) replaces it.
@@ -82,59 +99,63 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-! ### The bet on a restarted sequential test -/
+/-! ### The bet on a restarted stopping time -/
 
-/-- **The bet on the completed rounds of a restarted sequential test.** Let `T ≥ 1` be a
-sequential test of level `β` for the i.i.d. null, in the filtration `Filtration.piLT`, and let
-`ρ ≤ 1`, `M ≥ 1` and `c (ρ β + ρ ^ M) ≤ 1`. The test capped at `M`, restarted on the fresh
-observations each time it ends, completes `N_n` rounds within the first `n` observations, and
-`(n + 1)⁻¹ c ^ N_n ρ ^ n` is an e-variable for the i.i.d. null. -/
-theorem IsLevelStoppingTime.isEVar_restartCount_toNat_min {T : (ℕ → 𝓧) → WithTop ℕ} {β : ℝ≥0∞}
-    (hT : IsLevelStoppingTime T Filtration.piLT (iidNull S₁) β) (hT1 : ∀ ω, 1 ≤ T ω)
-    {c ρ : ℝ≥0∞} (hρ : ρ ≤ 1) {M : ℕ} (hM : 1 ≤ M) (hc : c * (ρ * β + ρ ^ M) ≤ 1) (n : ℕ) :
+/-- **The bet on the completed rounds of a restarted stopping time.** Let `T ≥ 1` be a stopping
+time of `Filtration.piLT` with `𝔼_P[ρ ^ T 𝟙{T < ∞}] ≤ L` under the i.i.d. law of every member `P`
+of the null `S₁`, and let `ρ ≤ 1`, `M ≥ 1` and `c (L + ρ ^ M) ≤ 1`. The time `T` capped at `M`,
+restarted on the fresh observations each time it ends, completes `N_n` rounds within the first `n`
+observations, and `(n + 1)⁻¹ c ^ N_n ρ ^ n` is an e-variable for the i.i.d. null. -/
+theorem isEVar_restartCount_toNat_min {T : (ℕ → 𝓧) → WithTop ℕ}
+    (hT : IsStoppingTime Filtration.piLT T) (hT1 : ∀ ω, 1 ≤ T ω) {c ρ L : ℝ≥0∞} (hρ : ρ ≤ 1)
+    (hL : ∀ P ∈ S₁, ∫⁻ ω in {ω | T ω ≠ ⊤}, ρ ^ ENat.toNat (T ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ L) {M : ℕ} (hM : 1 ≤ M) (hc : c * (L + ρ ^ M) ≤ 1)
+    (n : ℕ) :
     IsEVar (fun ω ↦ (n + 1 : ℝ≥0∞)⁻¹ *
       (c ^ restartCount (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) n ω * ρ ^ n))
       (iidNull S₁) := by
-  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT.isStoppingTime M
+  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT M
   have hσ1 (ω : ℕ → 𝓧) : 1 ≤ ENat.toNat (min (T ω) M : WithTop ℕ) :=
     ENat.one_le_toNat_min (hT1 ω) hM
   have hm : Measurable fun ω ↦ ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) :=
     (measurable_from_nat (f := fun t : ℕ ↦ ρ ^ t)).comp hσm
-  have hs : MeasurableSet {ω | T ω < ⊤} :=
-    measurableSet_lt hT.isStoppingTime.measurable' measurable_const
+  have hs : MeasurableSet {ω | T ω ≠ ⊤} :=
+    (measurableSet_eq_fun hT.measurable' measurable_const).compl
   refine isEVar_restartCount hσ hσm hσ1 hρ
     (isEVar_iidNull_iff.2 ⟨hm.const_mul c, fun P hP _ ↦ ?_⟩) n
-  -- a round pays at most `c ρ` where the test rejects, and `c ρ ^ M` elsewhere
-  have hpt (ω : ℕ → 𝓧) :
-      ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ≤ {ω | T ω < ⊤}.indicator (fun _ ↦ ρ) ω + ρ ^ M := by
+  -- a round pays at most `c ρ ^ T` where `T` is finite and at most `M`, and `c ρ ^ M` elsewhere
+  have hpt (ω : ℕ → 𝓧) : ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ≤
+      {ω | T ω ≠ ⊤}.indicator (fun ω ↦ ρ ^ ENat.toNat (T ω)) ω + ρ ^ M := by
     rcases le_total (T ω) M with h | h
-    · rw [indicator_of_mem (h.trans_lt (WithTop.natCast_lt_top M))]
-      exact le_add_right (pow_le_of_le_one zero_le hρ (Nat.one_le_iff_ne_zero.1 (hσ1 ω)))
+    · rw [indicator_of_mem (h.trans_lt (WithTop.natCast_lt_top M)).ne, min_eq_left h]
+      exact le_self_add
     · rw [min_eq_right h, ENat.toNat_withTop_natCast]
       exact le_add_self
   calc ∫⁻ ω, c * ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
   _ = c * ∫⁻ ω, ρ ^ ENat.toNat (min (T ω) M : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
     lintegral_const_mul _ hm
-  _ ≤ c * ∫⁻ ω, ({ω | T ω < ⊤}.indicator (fun _ ↦ ρ) ω + ρ ^ M)
+  _ ≤ c * ∫⁻ ω, ({ω | T ω ≠ ⊤}.indicator (fun ω ↦ ρ ^ ENat.toNat (T ω)) ω + ρ ^ M)
       ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
     gcongr with ω
     exact hpt ω
-  _ = c * (ρ * Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω < ⊤} + ρ ^ M) := by
-    rw [lintegral_add_right _ measurable_const, lintegral_indicator_const hs, lintegral_const,
+  _ = c * (∫⁻ ω in {ω | T ω ≠ ⊤}, ρ ^ ENat.toNat (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) +
+      ρ ^ M) := by
+    rw [lintegral_add_right _ measurable_const, lintegral_indicator hs, lintegral_const,
       measure_univ, mul_one]
-  _ ≤ c * (ρ * β + ρ ^ M) := by
+  _ ≤ c * (L + ρ ^ M) := by
     gcongr
-    exact hT.measure_lt_top_le _ (infinitePi_mem_iidNull hP)
+    exact hL P hP
   _ ≤ 1 := hc
 
 /-- The bet of `n` observations at the scale `k` with `2 ≤ q ≤ k`: the logarithm `g` of the bet of
-`ProbabilityTheory.IsLevelStoppingTime.isEVar_restartCount_toNat_min` for a test of level `1/k`,
-with `c = k / q` and `ρ = (q - 1) / q`, read on `n` observations extended by a point. It is
-bounded, and `𝔼_Q[g] ≥ ((n + 1) / μ - 1) log (k / q) + n log ρ - log (n + 1)` under every `Q`
-with `μ = 𝔼_Q[T]` finite. -/
+`ProbabilityTheory.isEVar_restartCount_toNat_min` for an alarm time with the false-alarm bounds
+`P^ℕ (T ≤ t) ≤ t / k`, with `c = k / q` and `ρ = (q - 1) / q`, read on `n` observations extended by
+a point. It is bounded, and `𝔼_Q[g] ≥ ((n + 1) / μ - 1) log (k / q) + n log ρ - log (n + 1)` under
+every `Q` with `μ = 𝔼_Q[T]` finite. -/
 private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {T : (ℕ → 𝓧) → WithTop ℕ} {k q : ℕ}
-    (hT : IsLevelStoppingTime T Filtration.piLT (iidNull S₁) (k : ℝ≥0∞)⁻¹) (hT1 : ∀ ω, 1 ≤ T ω)
+    (hT : IsStoppingTime Filtration.piLT T) (hT1 : ∀ ω, 1 ≤ T ω)
+    (hfix : ∀ P ∈ S₁, ∀ n : ℕ, Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / (k : ℝ≥0∞))
     (hq : 2 ≤ q) (hqk : q ≤ k) (n : ℕ) :
     ∃ g : (Fin n → 𝓧) → ℝ, Measurable g ∧ (∃ C, ∀ x, |g x| ≤ C) ∧
       IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g x))) (sampleNull S₁ n) ∧
@@ -158,7 +179,7 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
   have hM : ρ ^ (M₀ + 1) ≤ (k : ℝ)⁻¹ :=
     (pow_le_pow_of_le_one hρ0.le hρ1.le (Nat.le_succ M₀)).trans hM₀.le
   set σ : (ℕ → 𝓧) → ℕ := fun ω ↦ ENat.toNat (min (T ω) (M₀ + 1 : ℕ) : WithTop ℕ)
-  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT.isStoppingTime (M₀ + 1)
+  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT (M₀ + 1)
   set N := restartCount σ n
   have hNm : Measurable fun ω ↦ (N ω : ℝ) :=
     measurable_from_nat.comp (measurable_restartCount hσm n)
@@ -186,17 +207,29 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
     rw [← mapNull_initSeg_iidNull hS₁ n, isEVar_mapNull_iff
       (X := fun x ↦ ENNReal.ofReal (Real.exp (F (padSeq a x)))) (measurable_initSeg n)
       (Real.measurable_exp.comp (hFm.comp (measurable_padSeq a n))).ennreal_ofReal]
-    -- `(k / q) (ρ / k + ρ ^ M) ≤ (k / q) (ρ / k + 1 / k) = (2 q - 1) / q ^ 2 ≤ 1`, in `ℝ`
-    have hc : (k : ℝ) / q * (ρ * (k : ℝ)⁻¹ + ρ ^ (M₀ + 1)) ≤ 1 :=
-      calc (k : ℝ) / q * (ρ * (k : ℝ)⁻¹ + ρ ^ (M₀ + 1))
-      _ ≤ k / q * (ρ * (k : ℝ)⁻¹ + (k : ℝ)⁻¹) := by gcongr
-      _ = (2 * q - 1) / q ^ 2 := by simp only [ρ]; field_simp; ring
-      _ ≤ 1 := by rw [div_le_one (by positivity)]; nlinarith
-    replace hc : ENNReal.ofReal ((k : ℝ) / q) * (ENNReal.ofReal ρ * (k : ℝ≥0∞)⁻¹ +
+    -- `(k / q) ((q - 1) / k + ρ ^ M) ≤ (k / q) ((q - 1) / k + 1 / k) = 1`, in `ℝ`
+    have hc : (k : ℝ) / q * ((q - 1) / k + ρ ^ (M₀ + 1)) ≤ 1 :=
+      calc (k : ℝ) / q * ((q - 1) / k + ρ ^ (M₀ + 1))
+      _ ≤ k / q * ((q - 1) / k + (k : ℝ)⁻¹) := by gcongr
+      _ = 1 := by field_simp; ring
+    replace hc : ENNReal.ofReal ((k : ℝ) / q) * (ENNReal.ofReal ((q - 1) / k) +
         ENNReal.ofReal ρ ^ (M₀ + 1)) ≤ 1 := by
-      simpa [ENNReal.ofReal_mul, ENNReal.ofReal_add, ENNReal.ofReal_pow, ENNReal.ofReal_inv_of_pos,
-        hkq.le, hρ0.le, hk0] using ENNReal.ofReal_le_one.2 hc
-    convert hT.isEVar_restartCount_toNat_min hT1 (ENNReal.ofReal_le_one.2 hρ1.le)
+      rw [← ENNReal.ofReal_pow hρ0.le, ← ENNReal.ofReal_add (div_nonneg (by linarith) hk0.le)
+        (by positivity), ← ENNReal.ofReal_mul hkq.le]
+      exact ENNReal.ofReal_le_one.2 hc
+    -- under the null, `𝔼[ρ ^ T 𝟙{T < ∞}] ≤ ρ / ((1 - ρ) k) = (q - 1) / k`
+    have hL (P : Measure 𝓧) (hP : P ∈ S₁) :
+        ∫⁻ ω in {ω | T ω ≠ ⊤}, ENNReal.ofReal ρ ^ ENat.toNat (T ω)
+          ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ ENNReal.ofReal ((q - 1) / k) := by
+      refine (setLIntegral_pow_toNat_le_div hT.measurable'.aemeasurable
+        (ENNReal.ofReal_lt_one.2 hρ1) (hfix P hP)).trans_eq ?_
+      rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hρ0.le, ← ENNReal.ofReal_natCast,
+        ← ENNReal.ofReal_mul (by linarith), ← ENNReal.ofReal_div_of_pos (by nlinarith)]
+      congr 1
+      simp only [ρ]
+      field_simp
+      ring
+    convert isEVar_restartCount_toNat_min hT hT1 (ENNReal.ofReal_le_one.2 hρ1.le) hL
       (Nat.le_add_left 1 M₀) hc n using 1
     funext ω
     -- `exp F = (k / q) ^ N ρ ^ n / (n + 1)`
@@ -204,7 +237,7 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
     simp [Real.exp_sub, Real.exp_add, Real.exp_natCast_mul, Real.exp_log, hkq, hρ0,
       ENNReal.ofReal_div_of_pos, ENNReal.ofReal_mul, ENNReal.ofReal_pow, ENNReal.ofReal_add, hkq.le,
       hρ0.le, ENNReal.div_eq_inv_mul, add_pos_of_nonneg_of_pos, N, σ]
-  -- Step 4: the expected logarithm of the bet, by the renewal bound for the capped test
+  -- Step 4: the expected logarithm of the bet, by the renewal bound for the capped time
   have hNi : Integrable (fun ω ↦ (N ω : ℝ)) (Measure.infinitePi (fun _ : ℕ ↦ Q)) :=
     LMLExplore.integrable_of_abs_le hNm (B := n) (fun ω ↦ by
       rw [Nat.abs_cast]
@@ -218,10 +251,10 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
       (integrable_const _), integral_mul_const, integral_const, integral_const]
   simp only [probReal_univ, one_smul]
   gcongr
-  exact add_one_div_sub_one_le_integral_restartCount_toNat_min hT.isStoppingTime hT1
+  exact add_one_div_sub_one_le_integral_restartCount_toNat_min hT hT1
     (Nat.le_add_left 1 M₀) Q hμ n
 
-/-! ### Bets from sequential tests at the rate -/
+/-! ### Bets from alarm times at the rate -/
 
 /-- The rate `log (K / q) / μ + log ((q - 1) / q)` of the restarted bets at the scale `K` exceeds
 `b₁ < b` for a fixed `q ≥ 2`, every large `K` and every `μ ∈ (0, log K / b]`: it is at least
@@ -267,15 +300,17 @@ private lemma exists_le_log_div_div_add_log {b₁ b : ℝ} (hb : 0 < b) (hb₁b 
   simp only [ε] at h1 hr
   linarith
 
-/-- **Bets from sequential tests of the levels `1/k`.** Let `T k ≥ 1` be sequential tests of the
-levels `1/k` for the i.i.d. null, in the filtration `Filtration.piLT`. There are bounded measurable
-functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an e-variable for the
-`len i`-sample null, such that `b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability
-measure `Q` and every real `b` with `𝔼_Q[T k] ≤ log k / b` for all large `k`. -/
-theorem exists_le_iSup_integral_div_of_isLevelStoppingTime
+/-- **Bets from alarm times at the scales `k`.** Let `T k` be stopping times of `Filtration.piLT`
+with the false-alarm bounds `P^ℕ (T k ≤ n) ≤ n / k` for every `P` in a null `S₁` of probability
+measures and every `n`. There are bounded measurable functions `g i` of blocks of `len i ≥ 1`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that
+`b ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability measure `Q` and every real `b` with
+`𝔼_Q[T k] ≤ log k / b` for all large `k`. -/
+theorem exists_le_iSup_integral_div_of_measure_le_div
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {T : ℕ → (ℕ → 𝓧) → WithTop ℕ}
-    (hT : ∀ k, IsLevelStoppingTime (T k) Filtration.piLT (iidNull S₁) (k : ℝ≥0∞)⁻¹)
-    (hT1 : ∀ k ω, 1 ≤ T k ω) :
+    (hT : ∀ k, IsStoppingTime Filtration.piLT (T k))
+    (hfix : ∀ k : ℕ, ∀ P ∈ S₁, ∀ n : ℕ,
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T k ω ≤ n} ≤ n / (k : ℝ≥0∞)) :
     ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
       (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
       (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
@@ -284,23 +319,28 @@ theorem exists_le_iSup_integral_div_of_isLevelStoppingTime
           ENNReal.ofReal (Real.log k / b)) →
         (b : EReal) ≤
           ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
-  rcases isEmpty_or_nonempty 𝓧 with h𝓧 | h𝓧
-  · -- there is no probability measure on an empty space
-    refine ⟨fun _ ↦ 1, fun _ _ ↦ 0, fun _ ↦ le_rfl, fun _ ↦ measurable_const,
-      fun _ ↦ ⟨0, by simp⟩, fun _ ↦ ⟨measurable_const, fun P _ ↦ ?_⟩, fun Q _ ↦ ?_⟩
-    · simp [Measure.eq_zero_of_isEmpty P]
-    · exact absurd (measure_univ (μ := Q))
-        (by rw [Set.univ_eq_empty_iff.2 h𝓧, measure_empty]; exact zero_ne_one)
+  rcases S₁.eq_empty_or_nonempty with rfl | ⟨P₀, hP₀⟩
+  · -- against the empty null, the constant bets `i` have the rates `i`
+    refine ⟨fun _ ↦ 1, fun i _ ↦ i, fun _ ↦ le_rfl, fun _ ↦ measurable_const,
+      fun i ↦ ⟨i, by simp⟩, fun _ ↦ by rw [sampleNull_empty]; exact isEVar_empty measurable_const,
+      fun Q _ _ _ ↦ le_top.trans (le_of_tendsto' (EReal.tendsto_coe_nhds_top_iff.2
+        tendsto_natCast_atTop_atTop) fun i ↦ le_trans ?_ (le_iSup _ i))⟩
+    simp
+  have := hS₁ P₀ hP₀
+  have : Nonempty 𝓧 := P₀.nonempty_of_neZero
+  -- the bound at `n = 0` says that an alarm needs at least one observation
+  have hT1 (k : ℕ) : ∀ ω, 1 ≤ T k ω := (hT k).one_le_of_measure_le_zero_lt Filtration.piLT_zero
+    ((hfix k P₀ hP₀ 0).trans_lt (by simp))
   -- Step 1: the bets at the scales `k + q + 2`, with `q + 2` and `n + 1` observations
   choose g hgm hgb hge hgQ using fun p : ℕ × ℕ × ℕ ↦ exists_bet_restartCount hS₁
-    (hT (p.1 + (p.2.1 + 2))) (hT1 _) (q := p.2.1 + 2) le_add_self le_add_self (p.2.2 + 1)
+    (hT (p.1 + (p.2.1 + 2))) (hT1 _) (hfix _) (q := p.2.1 + 2) le_add_self le_add_self (p.2.2 + 1)
   obtain ⟨e, he⟩ := exists_surjective_nat (ℕ × ℕ × ℕ)
   refine ⟨fun i ↦ (e i).2.2 + 1, fun i ↦ g (e i), fun i ↦ Nat.le_add_left 1 _,
     fun i ↦ hgm _, fun i ↦ hgb _, fun i ↦ hge _, fun Q _ b hb ↦ ?_⟩
   set R : ℕ × ℕ × ℕ → EReal := fun p ↦
     (((∫ x, g p x ∂Measure.pi (fun _ : Fin (p.2.2 + 1) ↦ Q)) / (p.2.2 + 1 : ℕ) : ℝ) : EReal)
   refine le_trans ?_ (he.iSup_comp R).ge
-  -- Step 2: `b > 0`, since the tests make at least one observation
+  -- Step 2: `b > 0`, since the alarm times are at least `1`
   have hμ1 (k : ℕ) : 1 ≤ ∫⁻ ω, ENat.toENNReal (T k ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
     calc (1 : ℝ≥0∞) = ∫⁻ _, 1 ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by simp
     _ ≤ _ := lintegral_mono fun ω ↦ by simpa using ENat.toENNReal_le.2 (hT1 k ω)
@@ -348,49 +388,36 @@ theorem exists_le_iSup_integral_div_of_isLevelStoppingTime
   refine EReal.coe_le_coe_iff.2 (div_le_div_of_nonneg_right ?_ (by positivity))
   exact hgQ (k, q₀, n) Q hμtop
 
-/-- **Bets from sequential tests at a rate profile** [Ram26, proofs of Proposition 3.24 and
-Corollary 3.28]. Let `τ α` be sequential tests of the levels `α ∈ (0, a)` for the i.i.d. null, in
-the filtration `Filtration.piLT`, and let `r` be a profile with
-`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r Q` at every probability measure `Q ∈ 𝒬`, where
-`1 / r Q = ∞` if `r Q ≤ 0`. There are bounded measurable functions `g i` of blocks of `len i ≥ 1`
-observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that
-`r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability measure `Q ∈ 𝒬`. -/
-theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
+/-- **Bets from alarm times at a rate profile** [Ram26, proofs of Theorem 4.8 and Corollary 4.9,
+with the expected alarm time under the i.i.d. law of `Q` in place of the robust Lorden delay]. Let
+`T γ`, for every large enough scale `γ`, be a stopping time of `Filtration.piLT` with the
+false-alarm bounds `P^ℕ (T γ ≤ n) ≤ n / γ` for every `P` in a null `S₁` of probability measures and
+every `n`, and let `r` be a profile with `limsup_{γ → ∞} 𝔼_Q[T γ] / log γ ≤ 1 / r Q` at every
+probability measure `Q ∈ 𝒬`, where `1 / r Q = ∞` if `r Q ≤ 0`. There are bounded measurable
+functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an e-variable for the
+`len i`-sample null, such that `r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability
+measure `Q ∈ 𝒬`. -/
+theorem exists_le_iSup_integral_div_of_measure_le_div_of_limsup_le
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)} {r : Measure 𝓧 → EReal}
-    {τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ} {a : ℝ≥0∞} (ha : 0 < a)
-    (hτ : ∀ α ∈ Ioo 0 a, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α)
+    {T : ℝ → (ℕ → 𝓧) → WithTop ℕ} (hT : ∀ᶠ γ in atTop, IsStoppingTime Filtration.piLT (T γ))
+    (hfix : ∀ᶠ γ in atTop, ∀ P ∈ S₁, ∀ n : ℕ,
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T γ ω ≤ n} ≤ n / ENNReal.ofReal γ)
     (hlim : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-      limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) /
-        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ (r Q).toENNReal⁻¹) :
+      limsup (fun γ : ℝ ↦ (∫⁻ ω, ENat.toENNReal (T γ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) /
+        ENNReal.ofReal (Real.log γ)) atTop ≤ (r Q).toENNReal⁻¹) :
     ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
       (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
       (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         r Q ≤ ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
-  rcases S₁.eq_empty_or_nonempty with rfl | ⟨P₀, hP₀⟩
-  · -- against the empty null, the constant bets `i` have the rates `i`
-    refine ⟨fun _ ↦ 1, fun i _ ↦ i, fun _ ↦ le_rfl, fun _ ↦ measurable_const,
-      fun i ↦ ⟨i, by simp⟩, fun _ ↦ by rw [sampleNull_empty]; exact isEVar_empty measurable_const,
-      fun Q _ _ ↦ le_top.trans (le_of_tendsto' (EReal.tendsto_coe_nhds_top_iff.2
-        tendsto_natCast_atTop_atTop) fun i ↦ le_trans ?_ (le_iSup _ i))⟩
-    simp
-  have := hS₁ P₀ hP₀
-  -- Step 1: the tests at the levels `(max k K)⁻¹ ≤ k⁻¹`, with `2 ≤ K` and `K⁻¹ < a`
-  obtain ⟨K₀, hK₀⟩ := ENNReal.exists_inv_nat_lt ha.ne'
-  set K := max K₀ 2
-  have hlev (k : ℕ) : ((max k K : ℕ) : ℝ≥0∞)⁻¹ ∈ Ioo 0 a :=
-    ⟨ENNReal.inv_pos.2 (ENNReal.natCast_ne_top _), lt_of_le_of_lt (ENNReal.inv_le_inv.2
-      (Nat.cast_le.2 ((le_max_left K₀ 2).trans (le_max_right k K)))) hK₀⟩
-  have hT (k : ℕ) : IsLevelStoppingTime (τ ((max k K : ℕ) : ℝ≥0∞)⁻¹) Filtration.piLT
-      (iidNull S₁) (k : ℝ≥0∞)⁻¹ :=
-    (hτ _ (hlev k)).mono (ENNReal.inv_le_inv.2 (Nat.cast_le.2 (le_max_left k K)))
-  have hT1 (k : ℕ) (ω : ℕ → 𝓧) : 1 ≤ τ ((max k K : ℕ) : ℝ≥0∞)⁻¹ ω := by
-    refine (hτ _ (hlev k)).one_le Filtration.piLT_zero (infinitePi_mem_iidNull hP₀) ?_ ω
-    rw [measure_univ]
-    refine ENNReal.inv_lt_one.2 (Nat.one_lt_cast.2 ?_)
-    exact (le_max_right K₀ 2).trans (le_max_right k K)
-  obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
-    exists_le_iSup_integral_div_of_isLevelStoppingTime hS₁ hT hT1
+  -- Step 1: the alarm times at the scales `max k K`, for a large integer `K`
+  obtain ⟨K, hK⟩ := eventually_atTop.1 (tendsto_natCast_atTop_atTop.eventually (hT.and hfix))
+  obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ := exists_le_iSup_integral_div_of_measure_le_div hS₁
+    (T := fun k ↦ T ((max k K : ℕ) : ℝ)) (fun k ↦ (hK _ (le_max_right k K)).1) fun k P hP n ↦ by
+      refine ((hK _ (le_max_right k K)).2 P hP n).trans ?_
+      rw [ENNReal.ofReal_natCast]
+      gcongr
+      exact le_max_left k K
   -- Step 2: the bets, preceded by the zero bet on one observation, of rate `0`
   have h0 : IsEVar (fun x : Fin 1 → 𝓧 ↦ ENNReal.ofReal (Real.exp 0)) (sampleNull S₁ 1) := by
     simpa using isEVar_fun_one fun μ hμ ↦
@@ -413,22 +440,56 @@ theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
     rw [← EReal.coe_ennreal_lt_coe_ennreal_iff, EReal.coe_toENNReal hQr.le,
       EReal.coe_ennreal_ofReal, max_eq_left hb0.le]
     exact hbr
-  -- the levels `k⁻¹` tend to `0` from above
-  have hlevt : Tendsto (fun k : ℕ ↦ (k : ℝ≥0∞)⁻¹) atTop (𝓝[>] 0) :=
-    tendsto_nhdsWithin_iff.2 ⟨ENNReal.tendsto_inv_nat_nhds_zero,
-      Eventually.of_forall fun k ↦ ENNReal.inv_pos.2 (ENNReal.natCast_ne_top k)⟩
-  filter_upwards [hlevt.eventually (eventually_lt_of_limsup_lt ((hlim Q hQ).trans_lt hinv)),
-    eventually_ge_atTop K] with k hk hkK
+  filter_upwards [tendsto_natCast_atTop_atTop.eventually
+    (eventually_lt_of_limsup_lt ((hlim Q hQ).trans_lt hinv)), eventually_ge_atTop K,
+    eventually_ge_atTop 2] with k hk hkK hk2
   rw [max_eq_left hkK]
-  have hk2 : 2 ≤ k := (le_max_right K₀ 2).trans hkK
-  have hlogk : 0 < Real.log k := Real.log_pos (by exact_mod_cast (by omega : 1 < k))
-  have hL : (ENNReal.log ((k : ℝ≥0∞)⁻¹)⁻¹).toENNReal = ENNReal.ofReal (Real.log k) := by
-    rw [inv_inv, ← ENNReal.ofReal_natCast,
-      ENNReal.log_ofReal_of_pos (by exact_mod_cast (by omega : 0 < k)), EReal.real_coe_toENNReal]
-  rw [hL, ENNReal.div_lt_iff (Or.inl (ENNReal.ofReal_pos.2 hlogk).ne')
-    (Or.inl ENNReal.ofReal_ne_top), ← ENNReal.ofReal_mul (by positivity)] at hk
-  refine hk.le.trans_eq ?_
-  rw [div_eq_inv_mul]
+  have hlogk : 0 < Real.log k := Real.log_pos (by exact_mod_cast hk2)
+  rw [ENNReal.div_lt_iff (.inl (ENNReal.ofReal_pos.2 hlogk).ne') (.inl ENNReal.ofReal_ne_top),
+    ← ENNReal.ofReal_mul (by positivity)] at hk
+  exact hk.le.trans_eq (by rw [div_eq_inv_mul])
+
+/-! ### Bets from sequential tests at the rate -/
+
+/-- **Bets from sequential tests at a rate profile** [Ram26, proofs of Proposition 3.24 and
+Corollary 3.28]. Let `τ α` be sequential tests of the levels `α ∈ (0, a)` for the i.i.d. null, in
+the filtration `Filtration.piLT`, and let `r` be a profile with
+`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / r Q` at every probability measure `Q ∈ 𝒬`, where
+`1 / r Q = ∞` if `r Q ≤ 0`. There are bounded measurable functions `g i` of blocks of `len i ≥ 1`
+observations, with `exp (g i)` an e-variable for the `len i`-sample null, such that
+`r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for every probability measure `Q ∈ 𝒬`. -/
+theorem exists_le_iSup_integral_div_of_limsup_lintegral_div_log_le
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {𝒬 : Set (Measure 𝓧)} {r : Measure 𝓧 → EReal}
+    {τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ} {a : ℝ≥0∞} (ha : 0 < a)
+    (hτ : ∀ α ∈ Ioo 0 a, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α)
+    (hlim : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+      limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) /
+        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ (r Q).toENNReal⁻¹) :
+    ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+      (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+      (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        r Q ≤ ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  -- the test at the level `1 / γ` is an alarm time at the scale `γ`
+  have hlev : Tendsto (fun γ : ℝ ↦ (ENNReal.ofReal γ)⁻¹) atTop (𝓝[>] 0) :=
+    tendsto_nhdsWithin_iff.2 ⟨by simpa using
+      ENNReal.tendsto_ofReal_atTop.inv, .of_forall fun γ ↦ ENNReal.inv_pos.2 ENNReal.ofReal_ne_top⟩
+  refine exists_le_iSup_integral_div_of_measure_le_div_of_limsup_le hS₁
+    (T := fun γ ↦ τ (ENNReal.ofReal γ)⁻¹)
+    ((hlev.eventually (Ioo_mem_nhdsGT ha)).mono fun γ hγ ↦ (hτ _ hγ).isStoppingTime) ?_
+    fun Q _ hQ ↦ ?_
+  · filter_upwards [hlev.eventually (Ioo_mem_nhdsGT (lt_min ha one_pos))] with γ hγ P hP n
+    have := hS₁ P hP
+    rw [div_eq_mul_inv]
+    exact (hτ _ ⟨hγ.1, hγ.2.trans_le (min_le_left _ _)⟩).measure_le_natCast_le_mul
+      Filtration.piLT_zero (infinitePi_mem_iidNull hP)
+      (by simpa using hγ.2.trans_le (min_le_right _ _)) n
+  · refine le_trans (le_of_eq_of_le ?_ (limsup_le_limsup_of_le (f := map _ atTop) hlev))
+      (hlim Q hQ)
+    rw [← limsup_comp]
+    refine limsup_congr ?_
+    filter_upwards [eventually_gt_atTop 0] with γ hγ
+    rw [Function.comp_apply, inv_inv, ENNReal.log_ofReal_of_pos hγ, EReal.real_coe_toENNReal]
 
 /-- **Sequential tests at the bipolar rate**, the bound (3.18) of [Ram26, Proposition 3.24] and its
 converse there. For every class `𝒬`, one e-process for the i.i.d. null, in the filtration

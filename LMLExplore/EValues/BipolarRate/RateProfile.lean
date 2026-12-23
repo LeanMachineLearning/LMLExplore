@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.BipolarRate.AttainsRate
 public import LMLExplore.EValues.BipolarRate.LowerRate
+import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
@@ -61,6 +63,9 @@ rate `0`, as in [Ram26].
 * `ProbabilityTheory.exists_isCashHedged_forall_lowerRate_le`: countable mixtures [Ram26, (3.22)].
 * `ProbabilityTheory.IsAttainableProfile.iSup`: closure under countable suprema
   [Ram26, Proposition 3.27 (i), last claim].
+* `ProbabilityTheory.isAttainableProfile_iff_exists_le_iSup_integral_div`: the attainable profiles
+  are those dominated by the normalized expected logarithms of countably many bounded block bets
+  [Ram26, Proposition 3.27 (i)].
 * `ProbabilityTheory.AttainsBipolarRate.isAttainableProfile`: the bipolar rate is attainable on a
   class on which an e-process attains it almost surely.
 * `ProbabilityTheory.not_countable_setOf_lowerRate_lt_bipolarRate`,
@@ -174,6 +179,30 @@ theorem IsAttainableProfile.iSup {ι : Type*} [Countable ι] {r : ι → Measure
   choose E hE hrE using hr
   obtain ⟨F, hF, hle⟩ := exists_isCashHedged_forall_lowerRate_le fun i ↦ (hE i).isEProcess
   exact ⟨F, hF, fun Q _ hQ ↦ iSup_le fun i ↦ (hrE i Q hQ).trans (hle i Q)⟩
+
+/-- **Attainable profiles are the profiles of bounded block bets** [Ram26, Proposition 3.27 (i)].
+For a null `S₁` of probability measures, a profile `r` is attainable on `𝒬` if and only if there
+are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an
+e-variable for the `len i`-sample null, such that `r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for
+every probability measure `Q ∈ 𝒬`. -/
+theorem isAttainableProfile_iff_exists_le_iSup_integral_div
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) : IsAttainableProfile r S₁ 𝒬 ↔
+      ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+        (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+        (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          r Q ≤
+            ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  refine ⟨fun ⟨E, hE, hrE⟩ ↦ ?_, fun ⟨len, g, hlen, hgm, hgb, hge, hle⟩ ↦ ?_⟩
+  · obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+      hE.isEProcess.exists_lowerRate_le_iSup_integral_div hS₁
+    exact ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hrE Q hQ).trans (hle Q)⟩
+  · -- the cash-hedged mixture of the offset block bets
+    have hlen0 (i : ℕ) : len i ≠ 0 := Nat.one_le_iff_ne_zero.1 (hlen i)
+    refine ⟨expBlockMixture len g 0, isCashHedged_expBlockMixture hlen0 hge fun _ ↦ le_rfl,
+      fun Q _ hQ ↦ ((hle Q hQ).trans (le_max_right _ _)).trans
+        (le_lowerRate_expBlockMixture_of_forall Q hlen0 fun i ↦
+          LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)⟩
 
 /-- **The bipolar rate is attainable where it is attained.** If an e-process for the i.i.d. null
 attains the bipolar rate almost surely on a class `𝒬`, the bipolar rate is attainable on `𝒬`. -/

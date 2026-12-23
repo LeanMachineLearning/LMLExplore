@@ -43,6 +43,8 @@ which the process dominates its lift.
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_one_le`: if `𝒢 0 = ⊥`, a stopping time of `𝒢` is `0`
   everywhere or at least `1` everywhere.
+* `MeasureTheory.IsStoppingTime.one_le_of_measure_le_zero_lt`: if `𝒢 0 = ⊥`, a stopping time of `𝒢`
+  is at least `1` everywhere if, under some measure, it is not almost surely `0`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_exists_eq_add_one`: if moreover `𝒢 (n + 1) = ℱ n`, a
   stopping time of `𝒢` is `0` everywhere or `σ + 1` for a stopping time `σ` of `ℱ`.
 * `MeasureTheory.Adapted.shift`, `MeasureTheory.adapted_shift_iff`: for filtrations with
@@ -190,6 +192,14 @@ theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : �
   · refine .inl (funext fun ω ↦ ?_)
     have hω : ω ∈ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.mem_univ ω
     simpa using hω
+
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT` and `Filtration.piLE`, a stopping
+time `τ` of `𝒢` is at least `1` everywhere if some measure gives the event `{τ ≤ 0}` less than its
+total mass. -/
+theorem IsStoppingTime.one_le_of_measure_le_zero_lt {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
+    (hτ : IsStoppingTime 𝒢 τ) {μ : Measure Ω} (hμ : μ {ω | τ ω ≤ (0 : ℕ)} < μ Set.univ) (ω : Ω) :
+    1 ≤ τ ω :=
+  (hτ.eq_zero_or_one_le h₀).resolve_left (fun h ↦ hμ.ne (by simp [h])) ω
 
 /-- For filtrations with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and
 `Filtration.piLE`, a stopping time `τ` of `𝒢` is `0` everywhere or the time `σ + 1` for a stopping
