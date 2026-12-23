@@ -439,8 +439,8 @@ private lemma sum_coefficient_eq {y : ℕ → ℝ} {a : ℕ → α} (ha : ∀ n,
 elimination in a linear bandit environment with σ²-sub-Gaussian noise, `σ² ≠ 0` and `δ > 0`, for
 every phase `ℓ`, arm `b` and sign `r = ±1`, the probability that `b` survives up to phase `ℓ` and
 `ε_ℓ ≤ r ⟪φ b, θ̂_ℓ - θ⟫` is at most `δ / (k (ℓ + 1) (ℓ + 2))`. -/
-theorem measure_mem_survivors_width_le_mul_inner_estimate_sub_le [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P] (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
+theorem measure_mem_survivors_width_le_mul_inner_estimate_sub_le [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0) (hδ : 0 < δ)
     (ℓ : ℕ) (b : α) {r : ℝ} (hr : r ^ 2 = 1) :
     P {ω | b ∈ survivors D σ2 δ (fun s ↦ Y s ω) ℓ ∧
@@ -487,8 +487,8 @@ theorem measure_mem_survivors_width_le_mul_inner_estimate_sub_le [StandardBorelS
   have hζ (t : ℕ) : Measurable[ℱ (t + 1)] (ζ t) :=
     (h.measurable_feedback_filtrationAction_of_lt t.lt_succ_self).sub
       (hθφ.comp ((h.adapted_action_filtrationAction t).mono (ℱ.mono t.le_succ) le_rfl))
-  have hsub (t : ℕ) : HasCondSubgaussianMGF (ℱ t) (ℱ.le t) (ζ t) σ2 P :=
-    h.hasCondSubgaussianMGF_feedback_sub_inner henv (hθφ.comp measurable_snd) t
+  have hsub (t : ℕ) : IsCondSubgaussian (ℱ t) (ζ t) σ2 P :=
+    h.isCondSubgaussian_feedback_sub_inner henv (hθφ.comp measurable_snd) t
   have hw : Adapted ℱ w := fun t ↦ by
     have heq : w t = (fun p ↦ coefficient D σ2 δ r ℓ b p t) ∘ (fun y ↦ phase D σ2 δ y ℓ) ∘
         histReward ∘ history O A Y t := funext fun ω ↦
@@ -496,7 +496,7 @@ theorem measure_mem_survivors_width_le_mul_inner_estimate_sub_le [StandardBorelS
     rw [heq]
     exact (measurable_of_countable _).comp ((measurable_phase ℓ).comp
       ((measurable_histReward t).comp (h.measurable_history_filtrationAction t)))
-  have hbound := measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF hζ hsub hw
+  have hbound := measure_exists_le_mul_sum_sub_of_isCondSubgaussian hζ hsub hw
     (2 * Λ / ε) Λ
   have hexp : exp (-Λ) = δ / X := by
     rw [Real.exp_neg, Real.exp_log (div_pos hX hδ), inv_div]
@@ -528,8 +528,8 @@ theorem measure_mem_survivors_width_le_mul_inner_estimate_sub_le [StandardBorelS
 elimination in a linear bandit environment with σ²-sub-Gaussian noise, `σ² ≠ 0` and `δ > 0`, the
 probability that for some phase `ℓ < n` some survivor `b` has `ε_ℓ ≤ |⟪φ b, θ̂_ℓ - θ⟫|` is at most
 `2 δ`. -/
-theorem measure_exists_width_le_abs_inner_estimate_sub_le [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P] (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
+theorem measure_exists_width_le_abs_inner_estimate_sub_le [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0) (hδ : 0 < δ)
     (n : ℕ) :
     P {ω | ∃ ℓ < n, ∃ b ∈ survivors D σ2 δ (fun s ↦ Y s ω) ℓ,
@@ -600,7 +600,7 @@ elimination run in a linear bandit environment with finitely many arms, features
 are at most `1`, with `0 < δ ≤ 1` and designs with at most `s` support points. Then with
 probability at least `1 - 2 δ`, the random regret after `n` rounds is at most
 `32 √(σ² d n log (k n (n + 1) / δ)) + 8 s`. -/
-theorem le_measureReal_linearRegret_le [StandardBorelSpace Ω] [IsProbabilityMeasure P]
+theorem le_measureReal_linearRegret_le [IsProbabilityMeasure P]
     (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) (hδ : 0 < δ) (hδ1 : δ ≤ 1) {s : ℕ}
@@ -624,7 +624,7 @@ theorem le_measureReal_linearRegret_le [StandardBorelSpace Ω] [IsProbabilityMea
 /-- **The expected regret of phased elimination** [LS, Theorem 22.1]: under the assumptions of
 `le_measureReal_linearRegret_le`, the expected regret after `n` rounds is at most
 `2 n δ + 32 √(σ² d n log (k n (n + 1) / δ)) + 8 s`. -/
-theorem integral_linearRegret_le [StandardBorelSpace Ω] [IsProbabilityMeasure P]
+theorem integral_linearRegret_le [IsProbabilityMeasure P]
     (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) (hδ : 0 < δ) (hδ1 : δ ≤ 1) {s : ℕ}
@@ -674,7 +674,7 @@ theorem integral_linearRegret_le [StandardBorelSpace Ω] [IsProbabilityMeasure P
 assumptions of `integral_linearRegret_le` with the confidence level `δ = 1 / n`, the expected
 regret after `n` rounds is at most `2 + 32 √(σ² d n log (k n² (n + 1))) + 8 s`, of order
 `√(σ² d n log (k n)) + s`. -/
-theorem integral_linearRegret_le_add_sqrt [StandardBorelSpace Ω] [IsProbabilityMeasure P]
+theorem integral_linearRegret_le_add_sqrt [IsProbabilityMeasure P]
     {n : ℕ} (h : IsAlgEnvSeq O A Y (phasedElimination D σ2 (1 / n)) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) {s : ℕ}
@@ -706,8 +706,7 @@ of dimension `d`, with the designs of `DesignSelection.kieferWolfowitz φ`, whic
 `d (d + 1) / 2` support points, the random regret after `n` rounds is at most
 `32 √(σ² d n log (k n (n + 1) / δ)) + 4 d (d + 1)` with probability at least `1 - 2 δ`: the number
 `k` of arms only enters through the logarithm. -/
-theorem le_measureReal_linearRegret_le_kieferWolfowitz [Nontrivial E] [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P]
+theorem le_measureReal_linearRegret_le_kieferWolfowitz [Nontrivial E] [IsProbabilityMeasure P]
     (h : IsAlgEnvSeq O A Y (phasedElimination (DesignSelection.kieferWolfowitz φ) σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) (hδ : 0 < δ) (hδ1 : δ ≤ 1) (n : ℕ) :
@@ -725,8 +724,7 @@ theorem le_measureReal_linearRegret_le_kieferWolfowitz [Nontrivial E] [StandardB
 [LS, Theorem 22.1]. Under the assumptions of `le_measureReal_linearRegret_le_kieferWolfowitz`, the
 expected regret after `n` rounds is at most
 `2 n δ + 32 √(σ² d n log (k n (n + 1) / δ)) + 4 d (d + 1)`. -/
-theorem integral_linearRegret_le_kieferWolfowitz [Nontrivial E] [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P]
+theorem integral_linearRegret_le_kieferWolfowitz [Nontrivial E] [IsProbabilityMeasure P]
     (h : IsAlgEnvSeq O A Y (phasedElimination (DesignSelection.kieferWolfowitz φ) σ2 δ) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) (hδ : 0 < δ) (hδ1 : δ ≤ 1) (n : ℕ) :
@@ -743,10 +741,9 @@ theorem integral_linearRegret_le_kieferWolfowitz [Nontrivial E] [StandardBorelSp
 `integral_linearRegret_le_kieferWolfowitz` with the confidence level `δ = 1 / n`, the expected
 regret after `n` rounds is at most `2 + 32 √(σ² d n log (k n² (n + 1))) + 4 d (d + 1)`, of order
 `√(σ² d n log (k n)) + d²`. -/
-theorem integral_linearRegret_le_add_sqrt_kieferWolfowitz [Nontrivial E] [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P] {n : ℕ}
-    (h : IsAlgEnvSeq O A Y (phasedElimination (DesignSelection.kieferWolfowitz φ) σ2 (1 / n))
-      env P)
+theorem integral_linearRegret_le_add_sqrt_kieferWolfowitz [Nontrivial E] [IsProbabilityMeasure P]
+    {n : ℕ} (h : IsAlgEnvSeq O A Y (phasedElimination
+      (DesignSelection.kieferWolfowitz φ) σ2 (1 / n)) env P)
     (henv : IsSubgaussianLinearEnv (fun _ : 𝓞 ↦ φ) θ σ2 env) (hσ : σ2 ≠ 0)
     (hgap : ∀ a b, ⟪θ, φ a⟫_ℝ - ⟪θ, φ b⟫_ℝ ≤ 1) :
     P[linearRegret (fun _ ↦ φ) θ O A n] ≤

@@ -18,7 +18,7 @@ import TauCeti.Analysis.Matrix.EuclideanLin
 /-!
 # The self-normalized bound for vector-valued martingales
 
-Let `𝓕` be a filtration on a standard Borel space, `x` a sequence of features in a
+Let `𝓕` be a filtration on a measurable space, `x` a sequence of features in a
 finite-dimensional real inner product space `E` with `x t` `𝓕 t`-measurable (predictable), and
 `η` a real noise with `η t` `𝓕 (t + 1)`-measurable and conditionally `σ²`-sub-Gaussian given
 `𝓕 t`. Let `S_t = ∑_{s < t} η s • x s` and, for a regularizer `V₀`,
@@ -76,7 +76,7 @@ open scoped ENNReal NNReal InnerProductSpace
 
 namespace LMLExplore
 
-variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [NormedAddCommGroup E] [InnerProductSpace ℝ E] [MeasurableSpace E] [BorelSpace E]
   {𝓕 : Filtration ℕ mΩ} {x : ℕ → Ω → E} {η : ℕ → Ω → ℝ} {σ2 : ℝ≥0} {V₀ : E →L[ℝ] E}
 
@@ -89,10 +89,10 @@ features `x` and a conditionally `σ²`-sub-Gaussian noise `η`, for every `θ`,
 `t ↦ exp (⟪θ, ∑_{s < t} η s • x s⟫ - σ² (∑_{s < t} ⟪θ, x s⟫²) / 2)` is a supermartingale. -/
 theorem supermartingale_exp_inner_sum_smul_sub [IsFiniteMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (θ : E) :
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (θ : E) :
     Supermartingale (fun t ω ↦ exp (⟪θ, ∑ s ∈ range t, η s ω • x s ω⟫_ℝ -
       σ2 * (∑ s ∈ range t, ⟪θ, x s ω⟫_ℝ ^ 2) / 2)) 𝓕 P := by
-  have h := supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF
+  have h := supermartingale_exp_sum_mul_of_isCondSubgaussian
     (w := fun t ω ↦ ⟪θ, x t ω⟫_ℝ) hη hsub (fun t ↦ measurable_const.inner (hx t)) 1
   have heq : (fun t ω ↦ exp (⟪θ, ∑ s ∈ range t, η s ω • x s ω⟫_ℝ -
       σ2 * (∑ s ∈ range t, ⟪θ, x s ω⟫_ℝ ^ 2) / 2)) = fun t ω ↦
@@ -109,7 +109,7 @@ supermartingale of `supermartingale_exp_inner_sum_smul_sub` times the constant
 `exp (-σ² ⟪θ, V₀ θ⟫ / 2)`. -/
 theorem supermartingale_exp_inner_sum_smul_sub_designOp [IsFiniteMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (V₀ : E →L[ℝ] E) (θ : E) :
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (V₀ : E →L[ℝ] E) (θ : E) :
     Supermartingale (fun t ω ↦ exp (⟪θ, ∑ s ∈ range t, η s ω • x s ω⟫_ℝ -
       σ2 * ⟪θ, designOp V₀ (fun s ↦ x s ω) t θ⟫_ℝ / 2)) 𝓕 P := by
   have h := (supermartingale_exp_inner_sum_smul_sub hx hη hsub θ).smul_nonneg
@@ -135,7 +135,7 @@ variable [FiniteDimensional ℝ E]
 `exp (⟪θ, S_t⟫ - σ² ⟪θ, V_t θ⟫ / 2)` is a supermartingale. -/
 theorem supermartingale_integral_exp_inner_sum_smul_sub_designOp [IsFiniteMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀) :
     Supermartingale (fun t ω ↦ ∫ θ : E, exp (⟪θ, ∑ s ∈ range t, η s ω • x s ω⟫_ℝ -
       σ2 * ⟪θ, designOp V₀ (fun s ↦ x s ω) t θ⟫_ℝ / 2)) 𝓕 P := by
@@ -167,7 +167,7 @@ and `δ > 0`, the probability that for some `t`,
 `S_t = ∑_{s < t} η s • x s` and `V_t = designOp V₀ x t`. -/
 theorem measure_exists_inner_ringInverse_designOp_ge_le [IsProbabilityMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀) {δ : ℝ} (hδ : 0 < δ) :
     P {ω | ∃ t, 2 * σ2 * log (1 / δ) +
         σ2 * log (LinearMap.det (designOp V₀ (fun s ↦ x s ω) t : E →ₗ[ℝ] E) /
@@ -228,7 +228,7 @@ theorem measure_exists_inner_ringInverse_designOp_ge_le [IsProbabilityMeasure P]
 `‖S_t‖²_{V_t⁻¹} < 2σ² log (1 / δ) + σ² log (det V_t / det V₀)`. -/
 theorem le_measureReal_forall_inner_ringInverse_designOp_lt [IsProbabilityMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀) {δ : ℝ} (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t, ⟪∑ s ∈ range t, η s ω • x s ω,
         Ring.inverse (designOp V₀ (fun s ↦ x s ω) t) (∑ s ∈ range t, η s ω • x s ω)⟫_ℝ <
@@ -254,7 +254,7 @@ probability that for some `t`, `2σ² log (1 / δ) + σ² log (det V_t / λ ^ d)
 most `δ`, where `S_t = ∑_{s < t} η s • x s` and `V_t = designOp (λ • 1) x t`. -/
 theorem measure_exists_inner_ringInverse_designOp_smul_one_ge_le [IsProbabilityMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     {lam δ : ℝ} (hlam : 0 < lam) (hδ : 0 < δ) :
     P {ω | ∃ t, 2 * σ2 * log (1 / δ) +
         σ2 * log (LinearMap.det (designOp (lam • 1) (fun s ↦ x s ω) t : E →ₗ[ℝ] E) /
@@ -273,7 +273,7 @@ probability at least `1 - δ`, for all `t`,
 `‖S_t‖²_{V_t⁻¹} < 2σ² log (1 / δ) + σ² log (det V_t / λ ^ d)`. -/
 theorem le_measureReal_forall_inner_ringInverse_designOp_smul_one_lt [IsProbabilityMeasure P]
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     {lam δ : ℝ} (hlam : 0 < lam) (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t, ⟪∑ s ∈ range t, η s ω • x s ω,
         Ring.inverse (designOp (lam • 1) (fun s ↦ x s ω) t) (∑ s ∈ range t, η s ω • x s ω)⟫_ℝ <
@@ -297,7 +297,7 @@ regularizer `W₀` and `δ > 0`, the probability that for some `t`,
 `S_t = ∑_{s < t} η s • y s` and `V_t = designMatrix W₀ y t`. -/
 theorem measure_exists_dotProduct_inv_designMatrix_mulVec_ge_le [IsProbabilityMeasure P]
     (hy : ∀ t, Measurable[𝓕 t] (y t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     (hW₀ : W₀.PosDef) {δ : ℝ} (hδ : 0 < δ) :
     P {ω | ∃ t, 2 * σ2 * log (1 / δ) +
         σ2 * log ((designMatrix W₀ (fun s ↦ y s ω) t).det / W₀.det) ≤
@@ -319,7 +319,7 @@ assumptions of `measure_exists_dotProduct_inv_designMatrix_mulVec_ge_le`, with p
 least `1 - δ`, for all `t`, `S_t ⬝ᵥ V_t⁻¹ S_t < 2σ² log (1 / δ) + σ² log (det V_t / det W₀)`. -/
 theorem le_measureReal_forall_dotProduct_inv_designMatrix_mulVec_lt [IsProbabilityMeasure P]
     (hy : ∀ t, Measurable[𝓕 t] (y t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     (hW₀ : W₀.PosDef) {δ : ℝ} (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t, (∑ s ∈ range t, η s ω • y s ω) ⬝ᵥ
         (designMatrix W₀ (fun s ↦ y s ω) t)⁻¹ *ᵥ ∑ s ∈ range t, η s ω • y s ω <
@@ -339,7 +339,7 @@ predictable features `y t : ι → ℝ`, a conditionally `σ²`-sub-Gaussian noi
 `S_t = ∑_{s < t} η s • y s`, `V_t = designMatrix (λ • 1) y t` and `d = Fintype.card ι`. -/
 theorem measure_exists_dotProduct_inv_designMatrix_smul_one_mulVec_ge_le [IsProbabilityMeasure P]
     (hy : ∀ t, Measurable[𝓕 t] (y t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     {lam δ : ℝ} (hlam : 0 < lam) (hδ : 0 < δ) :
     P {ω | ∃ t, 2 * σ2 * log (1 / δ) +
         σ2 * log ((designMatrix (lam • 1) (fun s ↦ y s ω) t).det / lam ^ Fintype.card ι) ≤
@@ -357,7 +357,7 @@ good-event form: under the assumptions of
 theorem le_measureReal_forall_dotProduct_inv_designMatrix_smul_one_mulVec_lt
     [IsProbabilityMeasure P] (hy : ∀ t, Measurable[𝓕 t] (y t))
     (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0)
     {lam δ : ℝ} (hlam : 0 < lam) (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t, (∑ s ∈ range t, η s ω • y s ω) ⬝ᵥ
         (designMatrix (lam • 1) (fun s ↦ y s ω) t)⁻¹ *ᵥ ∑ s ∈ range t, η s ω • y s ω <

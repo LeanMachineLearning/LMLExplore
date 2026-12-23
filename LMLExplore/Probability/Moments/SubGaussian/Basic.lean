@@ -5,33 +5,25 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Probability.ConditionalExpectation
 public import Mathlib.Probability.Moments.SubGaussian
-public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 public import LMLExplore.Probability.Moments.MGF.Bound
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Measure.Weighted
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 
 /-!
-# Sub-Gaussian variables: conditional sub-Gaussianity and finitely supported laws
+# Sub-Gaussian variables: exponential moments and finitely supported laws
 
-A real random variable `X` is conditionally `c`-sub-Gaussian given a sub-σ-algebra `m` if
-`E[exp (t X) | m] ≤ exp (c t² / 2)` for every `t`; it suffices to check it at rational `t`.
+For a `c`-sub-Gaussian variable, `exp (t X - c t ^ 2 / 2)` is integrable with mean at most `1`.
+A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`, and a
+finitely supported law is `c`-sub-Gaussian as soon as its moment generating function is at most
+`exp (c t ^ 2 / 2)`. For `c > 0`, any given point of `ℝ` is charged by such a finitely supported
+`c`-sub-Gaussian probability law.
 
-A `c`-sub-Gaussian variable independent of `m` is conditionally `c`-sub-Gaussian given `m`. This
-lets the martingale bounds for conditionally sub-Gaussian increments apply to sums of independent
-sub-Gaussian variables. More generally, if `Y` has conditional distribution `κ` given `X` and
-`y ↦ y - g x` is `c`-sub-Gaussian under `κ x` for almost every value `x` of `X`, then the centered
-variable `Y - g ∘ X` is conditionally `c`-sub-Gaussian given `X`. This is how the noise of a
-feedback whose conditional law given the past is sub-Gaussian around a prediction enters the
-martingale bounds.
-
-The file also holds unconditional facts: for a `c`-sub-Gaussian variable, `exp (t X - c t ^ 2 / 2)`
-is integrable with mean at most `1`, a `c`-sub-Gaussian variable under a probability measure has
-second moment at most `c`, and a finitely supported law is `c`-sub-Gaussian as soon as its
-moment generating function is at most `exp (c t ^ 2 / 2)`. For `c > 0`, any given point of `ℝ` is
-charged by such a finitely supported `c`-sub-Gaussian probability law.
+On a standard Borel space, a variable `X` is conditionally `c`-sub-Gaussian given a sub-σ-algebra
+`m`, in the sense of Mathlib's `HasCondSubgaussianMGF`, if `E[exp (t X) | m] ≤ exp (c t² / 2)` for
+every rational `t`. `LMLExplore.IsCondSubgaussian`, in
+`LMLExplore.Probability.Moments.SubGaussian.Conditional`, is the notion for any measurable space.
 
 ## Main statements
 
@@ -42,14 +34,10 @@ charged by such a finitely supported `c`-sub-Gaussian probability law.
 * `ProbabilityTheory.HasCondSubgaussianMGF.of_ae_trim_condExp_le`: if `exp (t * X)` is integrable
   for every `t` and `E[exp (q * X) | m] ≤ exp (c * q ^ 2 / 2)` for every rational `q`, then `X` is
   conditionally `c`-sub-Gaussian given `m`.
-* `ProbabilityTheory.HasSubgaussianMGF.hasCondSubgaussianMGF_of_indep`: a `c`-sub-Gaussian
-  variable independent of `m` is conditionally `c`-sub-Gaussian given `m`, the sub-Gaussian case
-  of `LMLExplore.HasMGFBound.hasCondMGFBound_of_indep`.
-* `ProbabilityTheory.HasCondDistrib.hasCondSubgaussianMGF_sub`: if `Y` has conditional
-  distribution `κ` given `X` and almost every `κ x` is `c`-sub-Gaussian around `g x`, then
-  `Y - g ∘ X` is conditionally `c`-sub-Gaussian given `X`.
 * `ProbabilityTheory.HasSubgaussianMGF.integral_exp_mul_sub_le_one`: for a `c`-sub-Gaussian
   variable, `exp (t X - c t ^ 2 / 2)` has mean at most `1`.
+* `ProbabilityTheory.HasSubgaussianMGF.lintegral_exp_mul_sub_le_one`: the same for the lower
+  integral.
 * `ProbabilityTheory.HasSubgaussianMGF.integral_sq_le`: a `c`-sub-Gaussian variable under a
   probability measure has second moment at most `c`.
 * `ProbabilityTheory.hasSubgaussianMGF_sum_smul_dirac`: a finitely supported law whose moment
@@ -59,7 +47,7 @@ charged by such a finitely supported `c`-sub-Gaussian probability law.
 
 ## References
 
-* The conditional sub-Gaussian material is adapted from the formalization in the LMLPapers
+* The criterion for conditional sub-Gaussianity is adapted from the formalization in the LMLPapers
   project (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Moments/SubGaussian.lean`).
 * `hasSubgaussianMGF_sum_smul_dirac` and `exists_hasSubgaussianMGF_measure_singleton_pos` are
   adapted from the Lean proof in `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
@@ -109,60 +97,6 @@ theorem HasCondSubgaussianMGF.of_ae_trim_condExp_le [StandardBorelSpace Ω] [IsF
   rw [mgf, ← h_kernel]
   exact h_bound
 
-/-- **Independence gives conditional sub-Gaussianity.** If `X` is measurable, `c`-sub-Gaussian and
-independent of the sub-σ-algebra `m`, then `X` is conditionally `c`-sub-Gaussian given `m`. -/
-theorem HasSubgaussianMGF.hasCondSubgaussianMGF_of_indep [StandardBorelSpace Ω]
-    [IsProbabilityMeasure μ] {hm : m ≤ mΩ} (h : HasSubgaussianMGF X c μ) (hX : Measurable X)
-    (h_indep : Indep (MeasurableSpace.comap X inferInstance) m μ) :
-    HasCondSubgaussianMGF m hm X c μ :=
-  LMLExplore.hasCondMGFBound_iff_hasCondSubgaussianMGF.1
-    ((LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).hasCondMGFBound_of_indep hX h_indep)
-
-/-- **Conditional sub-Gaussianity from a conditional distribution.** If `Y` has conditional
-distribution `κ` given `X` and, for almost every value `x` of `X`, `y ↦ y - g x` is
-`c`-sub-Gaussian under `κ x`, then `Y - g ∘ X` is conditionally `c`-sub-Gaussian given the
-σ-algebra generated by `X`. -/
-theorem HasCondDistrib.hasCondSubgaussianMGF_sub [StandardBorelSpace Ω] [IsFiniteMeasure μ]
-    {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {X : Ω → 𝓧} {Y : Ω → ℝ} {κ : Kernel 𝓧 ℝ}
-    [IsFiniteKernel κ] (h : HasCondDistrib Y X κ μ) (hX : Measurable X) {g : 𝓧 → ℝ}
-    (hg : Measurable g)
-    (hκ : ∀ᵐ x ∂μ.map X, HasSubgaussianMGF (fun y ↦ y - g x) c (κ x)) :
-    HasCondSubgaussianMGF (m𝓧.comap X) hX.comap_le (fun ω ↦ Y ω - g (X ω)) c μ := by
-  have hm : m𝓧.comap X ≤ mΩ := hX.comap_le
-  have hf (t : ℝ) : StronglyMeasurable fun p : 𝓧 × ℝ ↦ Real.exp (t * (p.2 - g p.1)) :=
-    (by fun_prop : Measurable fun p : 𝓧 × ℝ ↦ Real.exp (t * (p.2 - g p.1))).stronglyMeasurable
-  -- the conditional moment generating function, as a function of the value of `X`
-  have hF (t : ℝ) : StronglyMeasurable[m𝓧.comap X]
-      fun ω ↦ ∫ y, Real.exp (t * (y - g (X ω))) ∂κ (X ω) :=
-    (hf t).integral_kernel_prod_right'.comp_measurable (comap_measurable X)
-  have h_int (t : ℝ) : Integrable (fun ω ↦ Real.exp (t * (Y ω - g (X ω)))) μ := by
-    have h_prod : Integrable (fun p : 𝓧 × ℝ ↦ Real.exp (t * (p.2 - g p.1))) (μ.map X ⊗ₘ κ) := by
-      rw [Measure.integrable_compProd_iff (hf t).aestronglyMeasurable]
-      refine ⟨?_, (integrable_const (Real.exp (c * t ^ 2 / 2))).mono'
-        (hf t).norm.integral_kernel_prod_right'.aestronglyMeasurable ?_⟩
-      · filter_upwards [hκ] with x hx using hx.integrable_exp_mul t
-      · filter_upwards [hκ] with x hx
-        have h_mgf := hx.mgf_le t
-        rw [mgf] at h_mgf
-        simpa only [Real.norm_eq_abs, Real.abs_exp,
-          abs_of_nonneg (integral_nonneg fun _ ↦ (Real.exp_pos _).le)] using h_mgf
-    rw [← h.map_eq] at h_prod
-    exact h_prod.comp_aemeasurable h.aemeasurable
-  refine HasCondSubgaussianMGF.of_ae_trim_condExp_le h_int fun q ↦ ?_
-  have h_condExp : μ[fun ω ↦ Real.exp (q * (Y ω - g (X ω))) | m𝓧.comap X]
-      =ᵐ[μ] fun ω ↦ ∫ y, Real.exp (q * (y - g (X ω))) ∂κ (X ω) := by
-    refine (condExp_prod_ae_eq_integral_condDistrib hX h.aemeasurable_snd (hf q) (h_int q)).trans ?_
-    filter_upwards [ae_of_ae_map hX.aemeasurable h.condDistrib_ae_eq] with ω hω
-    rw [hω]
-  have h_le : (fun ω ↦ ∫ y, Real.exp (q * (y - g (X ω))) ∂κ (X ω))
-      ≤ᵐ[μ.trim hm] fun _ ↦ Real.exp (c * q ^ 2 / 2) := by
-    rw [StronglyMeasurable.ae_le_trim_iff hm (hF q) stronglyMeasurable_const]
-    filter_upwards [ae_of_ae_map hX.aemeasurable hκ] with ω hω
-    have h_mgf := hω.mgf_le q
-    rwa [mgf] at h_mgf
-  exact (StronglyMeasurable.ae_eq_trim_of_stronglyMeasurable hm stronglyMeasurable_condExp (hF q)
-    h_condExp).trans_le h_le
-
 /-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` is integrable for every `t`;
 the unconditional version of `HasCondSubgaussianMGF.integrable_exp_mul_sub`. -/
 theorem HasSubgaussianMGF.integrable_exp_mul_sub (h : HasSubgaussianMGF X c μ) (t : ℝ) :
@@ -174,6 +108,13 @@ theorem HasSubgaussianMGF.integrable_exp_mul_sub (h : HasSubgaussianMGF X c μ) 
 theorem HasSubgaussianMGF.integral_exp_mul_sub_le_one (h : HasSubgaussianMGF X c μ) (t : ℝ) :
     ∫ ω, Real.exp (t * X ω - c * t ^ 2 / 2) ∂μ ≤ 1 :=
   (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integral_exp_mul_sub_le_one (Set.mem_univ t)
+
+/-- For a `c`-sub-Gaussian variable `X`, `exp (t X - c t ^ 2 / 2)` has lower integral at most `1`
+for every `t`. -/
+theorem HasSubgaussianMGF.lintegral_exp_mul_sub_le_one (h : HasSubgaussianMGF X c μ) (t : ℝ) :
+    ∫⁻ ω, ENNReal.ofReal (Real.exp (t * X ω - c * t ^ 2 / 2)) ∂μ ≤ 1 :=
+  (LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one h.aemeasurable).1
+    (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h) t (Set.mem_univ t)
 
 /-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`. -/
 theorem HasSubgaussianMGF.integral_sq_le [IsProbabilityMeasure μ] (h : HasSubgaussianMGF X c μ) :

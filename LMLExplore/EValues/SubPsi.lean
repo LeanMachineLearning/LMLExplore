@@ -16,7 +16,6 @@ public import LMLExplore.Probability.Martingale.KLChernoff
 public import LMLExplore.Probability.Martingale.MGFBound
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
-import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
 import LMLExplore.Analysis.SpecialFunctions.Log.ERealExp
 import LMLExplore.Data.EReal.Basic
 
@@ -347,29 +346,10 @@ theorem isCondEVar_exp_mul_sub_condEVarNull_of_countable {k : ℕ} {θ : Ω → 
     (hX : Measurable (X k)) (hθ : Measurable[ℱ k] θ) (hθΛ : ∀ ω, θ ω ∈ Λ)
     (hθc : (range θ).Countable) :
     IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (θ ω * X k ω - ψ (θ ω)))) (ℱ k)
-      (condEVarNull (subPsiBets ψ Λ) X ℱ) := by
-  have : Countable (range θ) := hθc.to_subtype
-  have hψθ : Measurable[ℱ k] fun ω ↦ ψ (θ ω) :=
-    (Measurable.of_discrete (f := fun c : range θ ↦ ψ c)).comp
-      (hθ.subtype_mk (h := mem_range_self))
-  refine ⟨(((hθ.mono (ℱ.le k) le_rfl).mul hX).sub (hψθ.mono (ℱ.le k) le_rfl)).exp.ennreal_ofReal,
-    fun P hP s hs ↦ ?_⟩
-  -- split `s` along the values of `θ`
-  set A : range θ → Set Ω := fun c ↦ s ∩ θ ⁻¹' {(c : ℝ)}
-  have hA (c : range θ) : MeasurableSet[ℱ k] (A c) := hs.inter (hθ (measurableSet_singleton _))
-  have hdisj : Pairwise (Function.onFun Disjoint A) := fun c d hcd ↦
-    Set.disjoint_left.2 fun ω h₁ h₂ ↦ hcd (Subtype.ext (h₁.2.symm.trans h₂.2))
-  have hsA : s = ⋃ c, A c := by
-    ext ω
-    exact ⟨fun h ↦ mem_iUnion.2 ⟨⟨θ ω, mem_range_self ω⟩, h, rfl⟩,
-      fun h ↦ (mem_iUnion.1 h).choose_spec.1⟩
-  rw [hsA, lintegral_iUnion (fun c ↦ ℱ.le k _ (hA c)) hdisj,
-    measure_iUnion hdisj fun c ↦ ℱ.le k _ (hA c)]
-  refine tsum_le_tsum fun c ↦ ?_
-  obtain ⟨ω₀, hω₀⟩ := c.property
-  rw [setLIntegral_congr_fun (ℱ.le k _ (hA c)) fun ω hω ↦ by rw [show θ ω = c from hω.2]]
-  exact (isCondEVar_comp_condEVarNull (exp_mem_subPsiBets (hω₀ ▸ hθΛ ω₀)) (by fun_prop))
-    |>.setLIntegral_le P hP _ (hA c)
+      (condEVarNull (subPsiBets ψ Λ) X ℱ) :=
+  isCondEVar_apply_of_countable_range (F := fun t ω ↦ ENNReal.ofReal (exp (t * X k ω - ψ t)))
+    (ℱ.le k) (fun _ ht ↦ isCondEVar_comp_condEVarNull (exp_mem_subPsiBets ht) (by fun_prop))
+    hθ hθΛ hθc
 
 /-- **Bets at a predictable parameter.** Let `ψ` be upper semicontinuous on `Λ`. Under every
 member of the null of the sub-ψ bets, for an `ℱ k`-measurable parameter `θ` with values in `Λ`,
@@ -379,44 +359,21 @@ theorem isCondEVar_exp_mul_sub_condEVarNull {k : ℕ} {θ : Ω → ℝ}
     (hθΛ : ∀ ω, θ ω ∈ Λ) :
     IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (θ ω * X k ω - ψ (θ ω)))) (ℱ k)
       (condEVarNull (subPsiBets ψ Λ) X ℱ) := by
-  have hψθ : Measurable[ℱ k] fun ω ↦ ψ (θ ω) := hψ.measurable_comp hθ hθΛ
-  -- `θ` is the limit of `ℱ k`-measurable parameters `θn n` with finitely many values in `Λ`; by
-  -- the semicontinuity of `ψ`, the bet at `θ` is at most the `liminf` of the bets at `θn n`, which
-  -- are conditional e-variables, and Fatou's lemma concludes
-  obtain ⟨θn, hθn_meas, hθn_fin, hθn_Λ, hθn_lim⟩ : ∃ θn : ℕ → Ω → ℝ,
-      (∀ n, Measurable[ℱ k] (θn n)) ∧ (∀ n, (range (θn n)).Finite) ∧ (∀ n ω, θn n ω ∈ Λ) ∧
-      ∀ ω, Tendsto (fun n ↦ θn n ω) atTop (𝓝 (θ ω)) :=
-    hθ.exists_seq_finite_range_tendsto hθΛ
-  have hθn (n : ℕ) := isCondEVar_exp_mul_sub_condEVarNull_of_countable (ψ := ψ) (ℱ := ℱ) hX
-    (hθn_meas n) (hθn_Λ n) (hθn_fin n).countable
-  refine ⟨(((hθ.mono (ℱ.le k) le_rfl).mul hX).sub (hψθ.mono (ℱ.le k) le_rfl)).exp.ennreal_ofReal,
-    fun P hP s hs ↦ ?_⟩
-  -- the bet at `θ` is below the `liminf` of the bets at the approximations
-  have hle (ω : Ω) : ENNReal.ofReal (exp (θ ω * X k ω - ψ (θ ω))) ≤
-      liminf (fun n ↦ ENNReal.ofReal (exp (θn n ω * X k ω - ψ (θn n ω)))) atTop := by
-    have h₁ : LowerSemicontinuousWithinAt (fun u ↦ u * X k ω) Λ (θ ω) :=
-      (continuous_id.mul continuous_const).continuousAt.continuousWithinAt
-        |>.lowerSemicontinuousWithinAt
-    have h₂ : LowerSemicontinuousWithinAt (fun u ↦ -ψ u) Λ (θ ω) :=
-      continuous_neg.continuousAt.comp_upperSemicontinuousWithinAt_antitone (hψ _ (hθΛ ω))
-        fun _ _ h ↦ neg_le_neg h
-    have h := h₁.add h₂
-    simp_rw [← sub_eq_add_neg] at h
-    have hlsc : LowerSemicontinuousWithinAt (fun u ↦ ENNReal.ofReal (exp (u * X k ω - ψ u))) Λ
-        (θ ω) :=
-      (ENNReal.continuous_ofReal.comp continuous_exp).continuousAt.comp_lowerSemicontinuousWithinAt
-        h fun _ _ h ↦ ENNReal.ofReal_le_ofReal (exp_le_exp.2 h)
-    have htend : Tendsto (fun n ↦ θn n ω) atTop (𝓝[Λ] (θ ω)) :=
-      tendsto_nhdsWithin_iff.2 ⟨hθn_lim ω, Eventually.of_forall fun n ↦ hθn_Λ n ω⟩
-    exact le_of_forall_lt_imp_le_of_dense fun y hy ↦
-      le_liminf_of_le (h := (htend.eventually (hlsc y hy)).mono fun _ hn ↦ hn.le)
-  calc ∫⁻ ω in s, ENNReal.ofReal (exp (θ ω * X k ω - ψ (θ ω))) ∂P
-      ≤ ∫⁻ ω in s, liminf (fun n ↦ ENNReal.ofReal (exp (θn n ω * X k ω - ψ (θn n ω)))) atTop ∂P :=
-        lintegral_mono hle
-    _ ≤ liminf (fun n ↦ ∫⁻ ω in s, ENNReal.ofReal (exp (θn n ω * X k ω - ψ (θn n ω))) ∂P) atTop :=
-        lintegral_liminf_le fun n ↦ (hθn n).measurable
-    _ ≤ P s := liminf_le_of_frequently_le' (Frequently.of_forall fun n ↦
-        (hθn n).setLIntegral_le P hP s hs)
+  have hψθ : Measurable fun ω ↦ ψ (θ ω) := (hψ.measurable_comp hθ hθΛ).mono (ℱ.le k) le_rfl
+  have hθ' : Measurable θ := hθ.mono (ℱ.le k) le_rfl
+  refine isCondEVar_apply_of_lowerSemicontinuousOn
+    (F := fun t ω ↦ ENNReal.ofReal (exp (t * X k ω - ψ t))) (ℱ.le k)
+    (fun _ ht ↦ isCondEVar_comp_condEVarNull (exp_mem_subPsiBets ht) (by fun_prop))
+    (fun ω t ht ↦ ?_) hθ hθΛ ((hθ'.mul hX).sub hψθ).exp.ennreal_ofReal
+  -- the bet is lower semicontinuous in the parameter, as an increasing continuous function of the
+  -- sum of a linear function and of `-ψ`
+  have hψ' : LowerSemicontinuousWithinAt (fun u ↦ -ψ u) Λ t :=
+    continuous_neg.continuousAt.comp_upperSemicontinuousWithinAt_antitone (hψ t ht)
+      fun _ _ h ↦ neg_le_neg h
+  have hsum := (continuous_mul_const (X k ω)).continuousWithinAt.lowerSemicontinuousWithinAt.add hψ'
+  simp_rw [← sub_eq_add_neg] at hsum
+  exact (ENNReal.continuous_ofReal.comp continuous_exp).continuousAt
+    |>.comp_lowerSemicontinuousWithinAt hsum fun _ _ h ↦ ENNReal.ofReal_le_ofReal (exp_le_exp.2 h)
 
 /-- **The exponential supermartingale of the sub-ψ null with predictable weights**
 [HRMS20, §2.1]. Let `ψ` be upper semicontinuous on `Λ`, each observation `X k`
