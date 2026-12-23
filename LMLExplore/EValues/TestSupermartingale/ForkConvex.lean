@@ -110,7 +110,7 @@ theorem isForkConvex_sequentialNull (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
     refine ⟨κ, (hasCondDistrib_id_iff_hasCondLaw (ℱ.le k) (hXm k).aemeasurable).2
       (hκ.hasCondLaw.of_trim_eq (ℱ.mono hkn.le) (ℱ.le n) ((hX k).mono (ℱ.mono hkn) le_rfl)
         h_trim), ?_⟩
-    rwa [← ae_trim_iff (ℱ.le n) hκm, h_trim, ae_trim_iff (ℱ.le n) hκm]
+    exact (ae_iff_of_trim_eq h_trim hκm).2 hκS
   · -- from time `n` on, the conditional law is a mixture of those under `P'` and `P''`
     have : IsFiniteMeasure (P'.withDensity g') :=
       isFiniteMeasure_of_le _ (Measure.le_add_right (ν' := P''.withDensity g'') le_rfl)
