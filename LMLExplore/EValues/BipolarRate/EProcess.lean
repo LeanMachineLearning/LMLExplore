@@ -89,8 +89,7 @@ lemma exists_isEVar_eq_comp_initSeg (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
     {F : (ℕ → 𝓧) → ℝ≥0∞} {n : ℕ} (hF : Measurable[Filtration.piLT n] F)
     (hFe : IsEVar F (iidNull S₁)) :
     ∃ G : (Fin n → 𝓧) → ℝ≥0∞, IsEVar G (sampleNull S₁ n) ∧ F = G ∘ initSeg n := by
-  rw [Filtration.piLT_eq_comap_initSeg] at hF
-  obtain ⟨G, hG, rfl⟩ := hF.exists_eq_measurable_comp
+  obtain ⟨G, hG, rfl⟩ := hF.exists_eq_comp_initSeg_of_piLT
   refine ⟨G, ?_, rfl⟩
   rwa [← mapNull_initSeg_iidNull hS₁ n, isEVar_mapNull_iff (measurable_initSeg n) hG]
 

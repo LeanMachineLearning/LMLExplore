@@ -13,7 +13,6 @@ public import TauCeti.Probability.Ergodic.BernoulliShift
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import Mathlib.MeasureTheory.Function.FactorsThrough
 import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
@@ -228,8 +227,7 @@ lemma lintegral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure 
     ∫⁻ ω, f ω * g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       (∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
         ∫⁻ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-  rw [Filtration.piLT_eq_comap_initSeg] at hf
-  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_measurable_comp
+  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
   rw [← (measurePreserving_shift_iterate P t).lintegral_comp hg]
   exact lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun (hF.comp (measurable_initSeg t))
     (hg.comp (measurable_shift_iterate t)) ((indepFun_initSeg_shift_iterate P t).comp hF hg)
@@ -241,8 +239,7 @@ lemma integral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P
     ∫ ω, f ω * g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       (∫ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) *
         ∫ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
-  rw [Filtration.piLT_eq_comap_initSeg] at hf
-  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_measurable_comp
+  obtain ⟨F, hF, rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
   have hmap : ∫ ω, g ((shift 𝓧)^[t] ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
       ∫ ω, g ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
     rw [← integral_map (measurable_shift_iterate t).aemeasurable
@@ -352,9 +349,8 @@ lemma lintegral_infinitePi_eq_of_add_sum_eq_sum {𝓧 ι : Type*} {m𝓧 : Measu
     (hf_ne : ∀ w : ι → ℝ≥0, ∑ i, w i = 1 →
       ∫⁻ ω, f ω ∂Measure.infinitePi (fun _ ↦ ∑ i, w i • P i) ≠ ∞) :
     ∫⁻ ω, f ω ∂Measure.infinitePi (fun _ ↦ Q) = ∫⁻ ω, g ω ∂Measure.infinitePi (fun _ ↦ Q) := by
-  rw [Filtration.piLT_eq_comap_initSeg] at hf hg
-  obtain ⟨f', hf', rfl⟩ := hf.exists_eq_measurable_comp
-  obtain ⟨g', hg', rfl⟩ := hg.exists_eq_measurable_comp
+  obtain ⟨f', hf', rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
+  obtain ⟨g', hg', rfl⟩ := hg.exists_eq_comp_initSeg_of_piLT
   have h (μ : Measure 𝓧) [IsProbabilityMeasure μ] {H : (Fin N → 𝓧) → ℝ≥0∞}
       (hH : Measurable H) :
       ∫⁻ ω, (H ∘ initSeg N) ω ∂Measure.infinitePi (fun _ ↦ μ) =

@@ -34,8 +34,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   length `n + 1` is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
-* `MeasureTheory.dependsOn_initSeg`, `MeasureTheory.dependsOn_comp_initSeg`: the initial segment
-  `initSeg n`, and any function of it, only depend on the first `n` terms of a sequence.
+* `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
+  terms of a sequence.
 * `MeasureTheory.exists_measurable_eq_comp_initSeg`: conversely, a measurable function of the first
   `n` terms of a sequence factors measurably through the initial segment `initSeg n`.
 * `MeasurableSpace.measurableSet_comap_top_iff`: the measurable sets of the σ-algebra
@@ -236,12 +236,6 @@ lemma measurable_initSeg (n : ℕ) : Measurable (initSeg (𝓧 := 𝓧) n) :=
 /-- The initial segment of length `n` only depends on the first `n` terms of the sequence. -/
 lemma dependsOn_initSeg (n : ℕ) : DependsOn (initSeg (𝓧 := 𝓧) n) (Set.Iio n) :=
   fun _ _ h ↦ funext fun i ↦ h i i.isLt
-
-/-- A function of the initial segment of length `n` only depends on the first `n` terms of the
-sequence. -/
-lemma dependsOn_comp_initSeg {β : Type*} {n : ℕ} (g : (Fin n → 𝓧) → β) :
-    DependsOn (g ∘ initSeg n) (Set.Iio n) :=
-  fun _ _ h ↦ congrArg g (dependsOn_initSeg n h)
 
 /-- The sequence that starts with the tuple `x : Fin k → 𝓧` and continues with the sequence `y`:
 its term `i` is `x i` for `i < k` and `y (i - k)` otherwise. -/

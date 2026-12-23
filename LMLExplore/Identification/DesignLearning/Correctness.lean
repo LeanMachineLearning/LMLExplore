@@ -108,8 +108,7 @@ theorem lintegral_mul_comp_seq_readBlock [IsFiniteMeasure P] {alg : Algorithm Un
     ∫⁻ ω, Z (fun k ↦ Y k ω) * G (fun l ↦ readBlock s (T + l * ∑ a, s a) fun k ↦ Y k ω) ∂P =
       (∫⁻ ω, Z (fun k ↦ Y k ω) ∂P) *
         ∫⁻ x, G x ∂Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ ν a) s := by
-  rw [Filtration.piLT_eq_comap_initSeg] at hG
-  obtain ⟨F, hF, rfl⟩ := hG.exists_eq_measurable_comp
+  obtain ⟨F, hF, rfl⟩ := hG.exists_eq_comp_initSeg_of_piLT
   -- the `m` blocks are the feedbacks of the rounds `T + q`, `q < m ∑ a, s a`, reindexed by `σ`
   set σ : Fin m × (Σ a, Fin (s a)) ≃ Fin (m * ∑ a, s a) :=
     (Equiv.prodCongr (Equiv.refl _) (designEntryEquiv s)).trans finProdFinEquiv
