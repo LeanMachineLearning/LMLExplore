@@ -65,6 +65,8 @@ the sample is exchangeable.
 * `ProbabilityTheory.IsNonconformityEMeasure.isEVar`,
   `ProbabilityTheory.IsNonconformityMeasure.isExactEVar`: the score of any point of a sample is an
   e-variable for the exchangeable laws, and an exact one when the scores have average `1`.
+* `ProbabilityTheory.IsNonconformityMeasure.card_mul_lintegral`: under an exchangeable law, `K`
+  times the mean score of one point is the mean of the sum of the scores, for `K` the sample size.
 * `ProbabilityTheory.IsNonconformityMeasure.isNonconformityEMeasure_normalizeScores`: the
   normalization of a nonnegative nonconformity measure is a nonconformity e-measure, and
   `ProbabilityTheory.sum_normalizeScores_of_ne_top` gives its admissibility for finite scores.
@@ -240,6 +242,21 @@ theorem IsNonconformityMeasure.card_mul_sum_perm [DecidableEq ι] (hA : IsNoncon
       Fintype.card (Equiv.Perm ι) * ∑ j, A z j := by
   simp_rw [hA.comp_perm]
   simpa [nsmul_eq_mul] using Equiv.Perm.card_nsmul_sum_apply (A z) i
+
+/-- **The mean score of one point**: under an exchangeable law, `K` times the integral of the score
+of the point `i` is the integral of the sum of the scores, for `K` the size of the sample. The law
+need not be finite. -/
+theorem IsNonconformityMeasure.card_mul_lintegral (hA : IsNonconformityMeasure A)
+    {μ : Measure (ι → 𝓩)} (hμ : μ ∈ exchangeableLaws) (i : ι) :
+    Fintype.card ι * ∫⁻ z, A z i ∂μ = ∫⁻ z, ∑ j, A z j ∂μ := by
+  classical
+  -- the swap of `i` and `j` preserves the law and exchanges the two scores
+  have h (j : ι) : ∫⁻ z, A z j ∂μ = ∫⁻ z, A z i ∂μ := by
+    conv_rhs => rw [← mem_exchangeableLaws.1 hμ (Equiv.swap i j)]
+    rw [lintegral_map (hA.measurable_apply i) (by fun_prop)]
+    simp [hA.comp_perm]
+  rw [lintegral_finsetSum _ fun j _ ↦ hA.measurable_apply j]
+  simp [h]
 
 /-- **Validity of nonconformity e-measures**: the score of any point of a sample under a
 nonconformity e-measure is an e-variable for the exchangeable probability laws of the sample. -/
