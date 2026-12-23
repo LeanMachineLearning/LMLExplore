@@ -14,6 +14,7 @@ public import LMLExplore.Probability.Martingale.Freedman
 public import LMLExplore.Probability.Martingale.Hoeffding
 public import LMLExplore.Probability.Martingale.KLChernoff
 public import LMLExplore.Probability.Martingale.MGFBound
+public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Analysis.SpecialFunctions.Log.ERealExp
@@ -98,11 +99,13 @@ line `a + b n`.
   `exp (t ∑ k < n, X k - n ψ t)` is a test supermartingale for the null of the sub-ψ bets.
 * `ProbabilityTheory.mem_condEVarNull_subPsiBets_of_hasCondMGFBound`: a law with conditional
   moment generating functions bounded by `exp ψ` on `Λ` belongs to that null.
-* `ProbabilityTheory.mem_condEVarNull_subPsiBets_of_hasCondSubgaussianMGF`,
-  `ProbabilityTheory.mem_condEVarNull_subPsiBets_of_mem_Icc`,
+* `ProbabilityTheory.mem_condEVarNull_subPsiBets_iff_isCondSubgaussian`: the null of the
+  sub-Gaussian bets `exp (t x - c t ^ 2 / 2)`, `t ∈ ℝ`, is the set of probability measures under
+  which the observations are conditionally `c`-sub-Gaussian (`LMLExplore.IsCondSubgaussian`).
+* `ProbabilityTheory.mem_condEVarNull_subPsiBets_of_mem_Icc`,
   `ProbabilityTheory.mem_condEVarNull_subPsiBets_log_of_condExp_le`,
-  `ProbabilityTheory.mem_condEVarNull_subPsiBets_log_of_le_condExp`: the sub-Gaussian, Hoeffding
-  and Bernoulli members of the null.
+  `ProbabilityTheory.mem_condEVarNull_subPsiBets_log_of_le_condExp`: the Hoeffding and Bernoulli
+  members of the null.
 * `ProbabilityTheory.isCondEVar_exp_mul_sub_condEVarNull_of_countable`,
   `ProbabilityTheory.isCondEVar_exp_mul_sub_condEVarNull`: under that null, the bets at a
   predictable parameter with countably many values, or with an upper semicontinuous `ψ`, are
@@ -278,15 +281,15 @@ theorem mem_condEVarNull_subPsiBets_of_hasCondMGFBound [StandardBorelSpace Ω]
 
 /-! ### Sub-Gaussian, Hoeffding and Bernoulli members of the null -/
 
-/-- **Sub-Gaussian laws are members of the null of the sub-Gaussian bets** [HRMS20, Fact 1].
-A probability measure under which every measurable observation `X k` is conditionally
-`c`-sub-Gaussian given `ℱ k` belongs to the null of the bets `exp (t x - c t ^ 2 / 2)`, `t ∈ ℝ`. -/
-theorem mem_condEVarNull_subPsiBets_of_hasCondSubgaussianMGF [StandardBorelSpace Ω]
-    [IsProbabilityMeasure P] {c : ℝ≥0} (hX : ∀ k, Measurable (X k))
-    (h : ∀ k, HasCondSubgaussianMGF (ℱ k) (ℱ.le k) (X k) c P) :
-    P ∈ condEVarNull (subPsiBets (fun t ↦ c * t ^ 2 / 2) univ) X ℱ :=
-  mem_condEVarNull_subPsiBets_of_hasCondMGFBound hX fun k ↦
-    LMLExplore.hasCondMGFBound_iff_hasCondSubgaussianMGF.2 (h k)
+/-- **The null of the sub-Gaussian bets is conditional sub-Gaussianity** [HRMS20, Fact 1]. On any
+measurable space, a measure belongs to the null of the bets `exp (t x - c t ^ 2 / 2)`, `t ∈ ℝ`,
+exactly when it is a probability measure under which every observation `X k` is conditionally
+`c`-sub-Gaussian given `ℱ k`. -/
+theorem mem_condEVarNull_subPsiBets_iff_isCondSubgaussian {c : ℝ≥0} :
+    P ∈ condEVarNull (subPsiBets (fun t ↦ c * t ^ 2 / 2) univ) X ℱ ↔
+      IsProbabilityMeasure P ∧ ∀ k, LMLExplore.IsCondSubgaussian (ℱ k) (X k) c P := by
+  simp only [mem_condEVarNull_iff, LMLExplore.isCondSubgaussian_iff, subPsiBets_def,
+    forall_mem_image, mem_univ, true_imp_iff, Real.inner_apply]
 
 /-- **Bounded observations are members of the null of the Hoeffding bets** [HRMS20, Fact 1].
 A probability measure under which every measurable observation `X k` has values in `[a, b]` and
