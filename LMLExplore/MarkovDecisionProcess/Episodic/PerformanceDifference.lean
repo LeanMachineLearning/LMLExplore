@@ -219,32 +219,41 @@ theorem integral_sub_integral_value_le (hM : M.RewardsIn (Set.Icc (-C) C))
     ∫ s, V 0 s ∂μ - ∫ s, M.value H π 0 s ∂μ ≤
       ∑ h ∈ range H, ∫ p, (b h p.1 p.2 + ∫ s', V (h + 1) s' ∂(P' h p) -
         ∫ s', V (h + 1) s' ∂(M.trans h p)) ∂(M.occupancy π μ h) := by
-  rw [integral_sub_integral_value hM hV hVB hQ hQB]
-  simp only [hVH, integral_zero, add_zero]
-  -- the mismatch terms are nonpositive
-  have h_mismatch :
-      ∑ h ∈ range H, ∫ s, (V h s - ∫ a, Q h s a ∂(π h s)) ∂(stateMarginal M.trans π μ h) ≤ 0 :=
-    sum_nonpos fun h hh ↦ integral_nonpos fun s ↦ sub_nonpos.2 (hVQ h (mem_range.1 hh) s)
-  -- the Bellman errors are bounded by the bonuses and the errors of the estimated kernels
-  have h_bellman : ∑ h ∈ range H, ∫ p, (Q h p.1 p.2 - M.meanReward h p.1 p.2 -
-        ∫ s', V (h + 1) s' ∂(M.trans h p)) ∂(M.occupancy π μ h) ≤
-      ∑ h ∈ range H, ∫ p, (b h p.1 p.2 + ∫ s', V (h + 1) s' ∂(P' h p) -
-        ∫ s', V (h + 1) s' ∂(M.trans h p)) ∂(M.occupancy π μ h) := by
-    refine sum_le_sum fun h hh ↦ ?_
-    have hh : h < H := mem_range.1 hh
-    have hPV (κ : Kernel (𝓢 × 𝓐) 𝓢) [IsMarkovKernel κ] :
-        Integrable (fun p ↦ ∫ s', V (h + 1) s' ∂(κ p)) (M.occupancy π μ h) :=
-      integrable_integral_kernel_of_abs_le (hV (h + 1) hh) (hVB (h + 1) hh) κ _
-    have ir : Integrable (fun p : 𝓢 × 𝓐 ↦ M.meanReward h p.1 p.2) (M.occupancy π μ h) :=
-      integrable_meanReward hM h
-    have iQ : Integrable (fun p : 𝓢 × 𝓐 ↦ Q h p.1 p.2) (M.occupancy π μ h) :=
-      integrable_of_abs_le (hQ h hh) (fun p ↦ hQB h hh p.1 p.2) _
-    have ib : Integrable (fun p : 𝓢 × 𝓐 ↦ b h p.1 p.2) (M.occupancy π μ h) :=
-      integrable_of_abs_le (hb h hh) (fun p ↦ hbB h hh p.1 p.2) _
-    refine integral_mono ((iQ.sub ir).sub (hPV (M.trans h))) ((ib.add (hPV (P' h))).sub
-      (hPV (M.trans h))) fun p ↦ ?_
-    dsimp only
-    linarith [hQV h hh p.1 p.2]
-  linarith
+  have hVi (h : ℕ) (hh : h ≤ H) (ν : Measure 𝓢) [IsFiniteMeasure ν] : Integrable (V h) ν :=
+    integrable_of_abs_le (hV h hh) (hVB h hh) ν
+  have hc (h : ℕ) (hh : h < H) (ν : Measure (𝓢 × 𝓐)) [IsFiniteMeasure ν] :
+      Integrable (fun p : 𝓢 × 𝓐 ↦ b h p.1 p.2 + ∫ s', V (h + 1) s' ∂(P' h p) -
+        ∫ s', V (h + 1) s' ∂(M.trans h p)) ν :=
+    have hPV (κ : Kernel (𝓢 × 𝓐) 𝓢) [IsMarkovKernel κ] :=
+      integrable_integral_kernel_of_abs_le (hV (h + 1) hh) (hVB (h + 1) hh) κ ν
+    ((integrable_of_abs_le (hb h hh) (fun p ↦ hbB h hh p.1 p.2) ν).add (hPV (P' h))).sub
+      (hPV (M.trans h))
+  rw [← integral_sub (hVi 0 H.zero_le μ) (integrable_value hM 0)]
+  -- the gap between `V` and the values of `π` satisfies a backward recursion with factor `1`
+  have h_main := integral_le_sum_pow_mul_integral_occupancy (M := M) (π := π) (μ := μ) (H := H)
+    (D := fun h s ↦ V h s - M.value H π h s)
+    (c := fun h s a ↦ b h s a + ∫ s', V (h + 1) s' ∂(P' h (s, a)) -
+      ∫ s', V (h + 1) s' ∂(M.trans h (s, a))) zero_le_one
+    (fun h hh ↦ (hVi h hh _).sub (integrable_value hM h)) (fun h hh ↦ hc h hh _)
+    (fun h hh ↦ .of_forall fun s ↦ ?_) (by simp [hVH])
+  · simpa only [one_pow, one_mul] using h_main
+  have hs : Measurable fun a : 𝓐 ↦ (s, a) := measurable_prodMk_left
+  have iQ : Integrable (Q h s) (π h s) :=
+    integrable_of_abs_le ((hQ h hh).comp hs) (hQB h hh s) _
+  have iQπ : Integrable (M.qValue H π h s) (π h s) :=
+    integrable_of_abs_le ((measurable_qValue h).comp hs) (abs_qValue_le_mul_abs hM hh s) _
+  have iD : Integrable (fun p ↦ 1 * ∫ s', (V (h + 1) s' - M.value H π (h + 1) s') ∂(M.trans h p))
+      ((π h s).map fun a ↦ (s, a)) :=
+    (integrable_integral_kernel_of_abs_le ((hV (h + 1) hh).sub (measurable_value (h + 1)))
+      (fun s' ↦ (abs_sub _ _).trans
+        (add_le_add (hVB (h + 1) hh s') (abs_value_le_mul_abs hM (h + 1) s'))) _ _).const_mul 1
+  calc V h s - M.value H π h s ≤ ∫ a, (Q h s a - M.qValue H π h s a) ∂(π h s) := by
+        rw [integral_sub iQ iQπ, ← value_of_lt hh]
+        exact sub_le_sub_right (hVQ h hh s) _
+    _ ≤ _ := by
+        refine integral_mono (iQ.sub iQπ) (((hc h hh _).add iD).comp_measurable hs) fun a ↦ ?_
+        dsimp only [Function.comp_apply, Pi.add_apply]
+        rw [integral_sub (hVi (h + 1) hh _) (integrable_value hM (h + 1)), qValue_def]
+        linarith [hQV h hh s a]
 
 end Learning.MDP.Episodic.EpisodicMDP
