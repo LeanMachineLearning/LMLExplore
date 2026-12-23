@@ -331,31 +331,24 @@ theorem measurable_sqBlockProd (hG : ∀ n, Measurable (G n)) (k : ℕ) :
   exact Finset.measurable_prod _ fun _ _ ↦
     (hG _).comp ((measurable_initSeg _).comp (measurable_shift_iterate _))
 
-/-- The product of the bets over the blocks `j < Nat.sqrt k` only depends on the first
-`Nat.sqrt k ^ 2` observations. -/
-theorem dependsOn_sqBlockProd (G : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞) (k : ℕ) :
-    DependsOn (sqBlockProd G k) (Set.Iio (Nat.sqrt k ^ 2)) := by
-  intro ω ω' hωω'
-  simp_rw [sqBlockProd_def]
-  refine Finset.prod_congr rfl fun j hj ↦ congrArg _ ?_
-  funext l
-  simp only [initSeg_apply, shift_iterate_apply]
-  refine hωω' _ ?_
+/-- The product of the bets over the blocks `j < Nat.sqrt k` is a function of the first
+`Nat.sqrt k ^ 2` observations, measurable at that time of `Filtration.piLT`. -/
+theorem measurable_piLT_sqBlockProd (hG : ∀ n, Measurable (G n)) (k : ℕ) :
+    Measurable[Filtration.piLT (Nat.sqrt k ^ 2)] (sqBlockProd G k) := by
+  simp_rw [funext (sqBlockProd_def G k)]
+  refine Finset.measurable_prod _ fun j hj ↦ (hG _).comp ?_
   -- the block `j < Nat.sqrt k` ends at `(j + 1) ^ 2 ≤ Nat.sqrt k ^ 2`
-  have h1 : (j + 1) ^ 2 ≤ Nat.sqrt k ^ 2 := Nat.pow_le_pow_left (Finset.mem_range.1 hj) 2
-  have h2 : (j + 1) ^ 2 = j ^ 2 + 2 * j + 1 := by ring
-  have hl := l.isLt
-  rw [Set.mem_Iio]
-  omega
+  have h : j ^ 2 + (2 * j + 1) ≤ Nat.sqrt k ^ 2 :=
+    (by ring : j ^ 2 + (2 * j + 1) = (j + 1) ^ 2).trans_le
+      (Nat.pow_le_pow_left (Finset.mem_range.1 hj) 2)
+  exact (Filtration.measurable_piLT_initSeg le_rfl).comp (measurable_piLT_shift_iterate h)
 
 /-- The product of the bets is adapted to the filtration of the observations sampled at the clock
 `Nat.sqrt k ^ 2`. -/
 theorem adapted_sqBlockProd (hG : ∀ n, Measurable (G n)) :
     Adapted ((Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)).comp (Nat.sqrt_monotone.pow_const 2))
       (sqBlockProd G) :=
-  fun k ↦ (Filtration.measurable_comp_iff _ _ k).2
-    (Filtration.measurable_piLT_of_dependsOn (measurable_sqBlockProd hG k)
-      (dependsOn_sqBlockProd G k))
+  fun k ↦ (Filtration.measurable_comp_iff _ _ k).2 (measurable_piLT_sqBlockProd hG k)
 
 /-- **The product of the bets on the blocks `[j ^ 2, (j + 1) ^ 2)` is a test supermartingale**
 [Ram26, proof of Theorem 3.1, (vi) ⇒ (viii)]. If each `G n` is an e-variable for the `n`-sample
@@ -370,7 +363,8 @@ theorem isTestSupermartingale_sqBlockProd (hG : ∀ n, IsEVar (G n) (sampleNull 
   have h := (isTestSupermartingale_prod_comp_shift_iterate (t := (· ^ 2)) (ℓ := (2 * · + 1))
     (fun j ↦ (by ring : j ^ 2 + (2 * j + 1) = (j + 1) ^ 2).le)
     (fun j ↦ (hG (2 * j + 1)).comp_initSeg)
-    fun j ↦ dependsOn_comp_initSeg (G (2 * j + 1))).comp Nat.sqrt_monotone
+    fun j ↦ (hG (2 * j + 1)).measurable.comp
+      (Filtration.measurable_piLT_initSeg le_rfl)).comp Nat.sqrt_monotone
   -- the sampled clock `(· ^ 2) ∘ Nat.sqrt` is `fun k ↦ Nat.sqrt k ^ 2`
   rw [Filtration.comp_comp] at h
   simpa only [← sqBlockProd_def G] using h

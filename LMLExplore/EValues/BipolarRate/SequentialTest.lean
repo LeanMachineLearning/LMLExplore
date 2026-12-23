@@ -174,9 +174,9 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
   have hVm : Measurable V := ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp hv)
   -- the product of the bets over the complete blocks among the first `n + 1` observations
   set E : ℕ → (ℕ → 𝓧) → ℝ≥0∞ := fun n ω ↦ seqBlockProd m V ((n + 1) / m) ω
-  have hE : Adapted (Filtration.piLE (X := fun _ : ℕ ↦ 𝓧)) E := fun n ↦
-    Filtration.measurable_piLE_of_dependsOn (measurable_seqBlockProd hVm _)
-      ((dependsOn_seqBlockProd V _).mono (Set.Iio_subset_Iio (Nat.div_mul_le_self _ _)))
+  have hE : Adapted (Filtration.piLE (X := fun _ : ℕ ↦ 𝓧)) E := fun n ↦ by
+    rw [← Filtration.piLT_add_one]
+    exact measurable_piLT_seqBlockProd hVm (Nat.div_mul_le_self _ _)
   -- the tests for `Filtration.piLE`, where `τ + 1` observations have been made at a time `τ`,
   -- shifted by one
   refine ⟨fun α ω ↦ hittingAfter E (Set.Ici α⁻¹) 0 ω + 1, fun α ↦

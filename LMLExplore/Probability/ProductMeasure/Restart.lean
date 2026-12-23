@@ -216,7 +216,8 @@ theorem lintegral_indicator_mul_comp_shift_iterate (hσ : DependsOnBefore σ σ)
   refine (lintegral_finsetSum _ fun t _ ↦
     (hft t).mul ((hg t).comp (measurable_shift_iterate t))).trans ?_
   exact Finset.sum_congr rfl fun t _ ↦
-    lintegral_mul_comp_shift_iterate P (hft t) (hσ.dependsOn_indicator_eq hf t) (hg t)
+    lintegral_mul_comp_shift_iterate P (Filtration.measurable_piLT_of_dependsOn (hft t)
+      (hσ.dependsOn_indicator_eq hf t)) (hg t)
 
 /-- **The strong Markov property of an i.i.d. sequence at a stopping time**, for a measurable
 function `g` with values in `ℝ≥0∞`. Under an i.i.d. law, on the event that the stopping time `σ`
@@ -271,8 +272,9 @@ theorem integral_indicator_comp_shift_iterate (hσ : DependsOnBefore σ σ) (hσ
         {ω | σ ω = t}.indicator (1 : (ℕ → 𝓧) → ℝ) ω * g ((shift 𝓧)^[t] ω) ∂μ
   _ = ∑ t ∈ Finset.range (N + 1),
         (∫ ω, {ω | σ ω = t}.indicator (1 : (ℕ → 𝓧) → ℝ) ω ∂μ) * ∫ ω, g ω ∂μ :=
-    Finset.sum_congr rfl fun t _ ↦ integral_mul_comp_shift_iterate P (hf t)
-      (hσ.dependsOn_indicator_eq (fun _ _ _ _ _ ↦ rfl) t) hg
+    Finset.sum_congr rfl fun t _ ↦ integral_mul_comp_shift_iterate P
+      (Filtration.measurable_piLT_of_dependsOn (hf t)
+        (hσ.dependsOn_indicator_eq (fun _ _ _ _ _ ↦ rfl) t)) hg
   _ = μ.real {ω | σ ω ≤ N} * ∫ ω, g ω ∂μ := by
     rw [← Finset.sum_mul, ← integral_finsetSum (f := fun t ω ↦
       {ω | σ ω = t}.indicator (1 : (ℕ → 𝓧) → ℝ) ω) _ fun t _ ↦

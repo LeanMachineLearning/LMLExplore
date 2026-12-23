@@ -207,28 +207,26 @@ private lemma coverMixture_succ (N : ℕ) (ω : ℕ → 𝓧) :
   rw [coverMixture]
 
 /-- The covering mixture of `N` observations is a function of the first `N` observations. -/
-private lemma dependsOn_coverMixture (hM : ∀ n, DependsOn (M n) (Set.Iio n)) (N : ℕ) :
-    DependsOn (coverMixture M N) (Set.Iio N) := by
+private lemma adapted_coverMixture (hM : Adapted Filtration.piLT M) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (coverMixture M) := fun N ↦ by
   induction N using Nat.strong_induction_on with
   | _ N ih =>
-    intro ω ω' h
     rcases N with _ | N
-    · simp only [coverMixture_zero]
-    rw [coverMixture_succ, coverMixture_succ,
-      ih N N.lt_succ_self (x := shift 𝓧 ω) (y := shift 𝓧 ω') fun i (hi : i < N) ↦ by
-        simpa using h (i + 1) (show i + 1 < N + 1 by omega)]
-    congr 2
-    refine Finset.sum_congr rfl fun j hj ↦ ?_
+    · rw [funext coverMixture_zero]
+      exact measurable_const
+    rw [funext (coverMixture_succ N)]
+    refine (((ih N N.lt_succ_self).comp
+      (measurable_piLT_shift_iterate (a := 1) (by omega))).const_mul _).add
+      ((Finset.measurable_sum _ fun j hj ↦ ?_).const_mul _)
     have hj : j < N + 1 := Finset.mem_range.1 hj
-    simp_rw [mul_assoc]
-    exact congrArg _ (dependsOn_mul_comp_shift_iterate (hM (j + 1)) (ih (N - j) (by omega))
-      fun i (hi : i < j + 1 + (N - j)) ↦ h i (show i < N + 1 by omega))
+    refine (((hM (j + 1)).mono (Filtration.mono _ hj) le_rfl).const_mul _).mul
+      ((ih (N - j) (by omega)).comp (measurable_piLT_shift_iterate (by omega)))
 
 /-- The covering mixture is an e-variable for the i.i.d. null when the bets `M k` are e-variables
 for it that are functions of the first `k` observations: it is a mixture of skips and of
 concatenations of bets. -/
 private lemma isEVar_coverMixture {S : Set (Measure 𝓧)} (hM : ∀ n, IsEVar (M n) (iidNull S))
-    (hMd : ∀ n, DependsOn (M n) (Set.Iio n)) (N : ℕ) :
+    (hMa : Adapted Filtration.piLT M) (N : ℕ) :
     IsEVar (coverMixture M N) (iidNull S) := by
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -237,7 +235,7 @@ private lemma isEVar_coverMixture {S : Set (Measure 𝓧)} (hM : ∀ n, IsEVar (
       exact isEVar_fun_one (measure_univ_le_one_of_mem_iidNull S)
     have hblocks := isEVar_finsetSum_mul (Finset.range (N + 1))
       (w := fun j ↦ ENNReal.ofReal (coverWeight (j + 1)))
-      (fun j hj ↦ (hM (j + 1)).mul_comp_shift_iterate (hMd (j + 1))
+      (fun j hj ↦ (hM (j + 1)).mul_comp_shift_iterate (hMa (j + 1))
         (ih (N - j) (by rw [Finset.mem_range] at hj; omega)))
       (by
         rw [← ENNReal.ofReal_sum_of_nonneg fun j _ ↦ coverWeight_nonneg _]
@@ -462,7 +460,7 @@ probability of the bad event, gives a lower bound on the expected logarithm of t
 mixture, which is at most `N` times the bipolar rate. -/
 private lemma cover_le_mul_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMd : ∀ n, DependsOn (M n) (Set.Iio n))
+    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMa : Adapted Filtration.piLT M)
     (hd : bipolarRate Q S ≠ ⊤) {L ε : ℝ} (hεL : ε ≤ L) {k₀ : ℕ} (hk₀ : 1 ≤ k₀)
     (hw : ∀ k : ℕ, k₀ ≤ k → Real.log ((k : ℝ) * (k + 1)) ≤ ε * k) (K : ℕ) {N : ℕ} (hN : 1 ≤ N) :
     (L - ε) * (N - K - N * (Measure.infinitePi fun _ : ℕ ↦ Q).real (goodSet M L k₀ K)ᶜ) -
@@ -499,9 +497,7 @@ private lemma cover_le_mul_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityM
       exact ENNReal.log_le_log (ofReal_exp_le_coverMixture hεL hk₀ hw N ω)
     _ ≤ maxLogGrowth Q S N :=
       IsEVar.eintegral_log_le_maxLogGrowth Q hS
-        (isEVar_coverMixture hM hMd N)
-        (Filtration.measurable_piLT_of_dependsOn (isEVar_coverMixture hM hMd N).measurable
-          (dependsOn_coverMixture hMd N))
+        (isEVar_coverMixture hM hMa N) (adapted_coverMixture hMa N)
     _ ≤ N * bipolarRate Q S := maxLogGrowth_le_mul_bipolarRate Q S (by omega)
   rwa [← coe_toReal_bipolarRate (fun P hP ↦ (hS P hP).measure_univ.le) hd, ← EReal.coe_natCast,
     ← EReal.coe_mul, EReal.coe_le_coe_iff] at hle
@@ -510,7 +506,7 @@ private lemma cover_le_mul_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityM
 `cover_le_mul_toReal_bipolarRate`. -/
 private lemma sub_le_toReal_bipolarRate_of_goodSet (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMd : ∀ n, DependsOn (M n) (Set.Iio n))
+    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMa : Adapted Filtration.piLT M)
     (hd : bipolarRate Q S ≠ ⊤) {L ε : ℝ} (hεL : ε ≤ L) {k₀ : ℕ} (hk₀ : 1 ≤ k₀)
     (hw : ∀ k : ℕ, k₀ ≤ k → Real.log ((k : ℝ) * (k + 1)) ≤ ε * k) (K : ℕ) :
     (L - ε) - Real.log 2 / k₀ -
@@ -522,7 +518,7 @@ private lemma sub_le_toReal_bipolarRate_of_goodSet (Q : Measure 𝓧) [IsProbabi
   set b := K * (L - ε + Real.log 2)
   set d := (bipolarRate Q S).toReal
   have h (N : ℕ) (hN : 1 ≤ N) : N * a - b ≤ N * d := by
-    refine le_of_eq_of_le ?_ (cover_le_mul_toReal_bipolarRate Q hS hM hMd hd hεL hk₀ hw K hN)
+    refine le_of_eq_of_le ?_ (cover_le_mul_toReal_bipolarRate Q hS hM hMa hd hεL hk₀ hw K hN)
     ring
   by_contra hcon
   rw [not_le] at hcon
@@ -558,7 +554,7 @@ private lemma tendsto_measureReal_compl_goodSet {μ : Measure (ℕ → 𝓧)} [I
 `sub_le_toReal_bipolarRate_of_goodSet`. -/
 private lemma sub_log_two_div_le_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMd : ∀ n, DependsOn (M n) (Set.Iio n))
+    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMa : Adapted Filtration.piLT M)
     (hd : bipolarRate Q S ≠ ⊤) {L : ℝ}
     (hL : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
       ∃ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * L)) ≤ M n ω) {ε : ℝ} (hεL : ε ≤ L)
@@ -571,7 +567,7 @@ private lemma sub_log_two_div_le_toReal_bipolarRate (Q : Measure 𝓧) [IsProbab
       (tendsto_measureReal_compl_goodSet (fun n ↦ (hM n).measurable) hL k₀))
   rw [mul_zero, sub_zero] at hlim
   exact le_of_tendsto' hlim
-    (sub_le_toReal_bipolarRate_of_goodSet Q hS hM hMd hd hεL hk₀ hw)
+    (sub_le_toReal_bipolarRate_of_goodSet Q hS hM hMa hd hεL hk₀ hw)
 
 /-- **The covering argument.** Let `M n` be functions of the first `n` observations with
 expectation at most `1` under the i.i.d. laws of the members of `S`. If, almost surely under the
@@ -581,7 +577,7 @@ the covering mixture of `N` observations has expected logarithm at least about
 `k₀ ≤ k ≤ K`, exceeds `exp (k L)`, and at most `N` times the bipolar rate. -/
 private lemma coe_le_bipolarRate_of_ae_frequently (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMd : ∀ n, DependsOn (M n) (Set.Iio n)) {L : ℝ}
+    (hM : ∀ n, IsEVar (M n) (iidNull S)) (hMa : Adapted Filtration.piLT M) {L : ℝ}
     (hL : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
       ∃ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * L)) ≤ M n ω) :
     (L : EReal) ≤ bipolarRate Q S := by
@@ -600,7 +596,7 @@ private lemma coe_le_bipolarRate_of_ae_frequently (Q : Measure 𝓧) [IsProbabil
   obtain ⟨k₀, hk₀, hw⟩ := exists_log_inv_coverWeight_le hε
   obtain ⟨k₁, hk₁⟩ := exists_nat_gt (Real.log 2 / (η / 2))
   have hk : 1 ≤ max k₀ k₁ := hk₀.trans (le_max_left _ _)
-  have h := sub_log_two_div_le_toReal_bipolarRate Q hS hM hMd hd hL (min_le_right _ _) hk
+  have h := sub_log_two_div_le_toReal_bipolarRate Q hS hM hMa hd hL (min_le_right _ _) hk
     fun k hk' ↦ hw k ((le_max_left _ _).trans hk')
   have hk₁' : (k₁ : ℝ) ≤ max k₀ k₁ := by exact_mod_cast le_max_right k₀ k₁
   have hpos : (0 : ℝ) < max k₀ k₁ := by exact_mod_cast hk
@@ -622,14 +618,10 @@ private noncomputable def shiftMixture (n : ℕ) (ω : ℕ → 𝓧) : ℝ≥0�
 
 /-- The shift mixture of functions of the first observations is a function of the first `n`
 observations. -/
-private lemma dependsOn_shiftMixture (hM : ∀ n, DependsOn (M n) (Set.Iio n)) (n : ℕ) :
-    DependsOn (shiftMixture M n) (Set.Iio n) := by
-  intro ω ω' h
-  refine Finset.sum_congr rfl fun s hs ↦ ?_
-  have hs : s < n := Finset.mem_range.1 hs
-  rw [show M (n - s) ((shift 𝓧)^[s] ω) = M (n - s) ((shift 𝓧)^[s] ω') from
-    dependsOn_comp_shift_iterate (hM (n - s)) s fun i (hi : i < s + (n - s)) ↦
-      h i (show i < n by omega)]
+private lemma adapted_shiftMixture (hM : Adapted Filtration.piLT M) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (shiftMixture M) := fun n ↦ by
+  refine Finset.measurable_sum _ fun s hs ↦ ((hM (n - s)).comp ?_).const_mul _
+  exact measurable_piLT_shift_iterate (Nat.add_sub_cancel' (Finset.mem_range.1 hs).le).le
 
 /-- The shift mixture of e-variables for the i.i.d. null is an e-variable for it: a mixture of
 bets read after skipping observations. -/
@@ -686,7 +678,6 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       limsup (fun n : ℕ ↦ ENNReal.log (F n ω) / (n : EReal)) atTop ≤ bipolarRate Q₁ S₁ := by
   have hFm : ∀ n, Measurable (F n) := fun n ↦ (hFe n).measurable
-  have hFn : ∀ n, DependsOn (F n) (Set.Iio n) := fun n ↦ (hF n).dependsOn_of_piLT
   set μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁)
   by_cases hd : bipolarRate Q₁ S₁ = ⊤
   · simp [hd]
@@ -730,7 +721,7 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
       obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hω
       exact frequently_le_shiftMixture (by linarith) hs
     have h := coe_le_bipolarRate_of_ae_frequently Q₁ hS₁ (isEVar_shiftMixture hFe)
-      (dependsOn_shiftMixture hFn) hae
+      (adapted_shiftMixture hF) hae
     rw [← hdeq, EReal.coe_le_coe_iff] at h
     linarith
   have key' : ∀ᵐ ω ∂μ, ∀ k : ℕ, ∀ᶠ n in atTop,

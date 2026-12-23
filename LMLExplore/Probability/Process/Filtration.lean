@@ -31,8 +31,7 @@ trivial and `piLT (n + 1) = piLE n`.
 Functions of the first coordinates are measurable and adapted for `piLT`, and random times that
 are functions of the first `k` coordinates and are at least `k` are stopping times. For
 Mathlib's filtration `Filtration.piLE` of the first coordinates of a sequence, whose time `n` has
-seen the coordinates `0, …, n`, functions of the first `n + 1` coordinates are measurable at
-time `n`.
+seen the coordinates `0, …, n`, the first `n + 1` coordinates are measurable at time `n`.
 
 ## Main definitions
 
@@ -58,6 +57,9 @@ time `n`.
   sequence are measurable at time `n` of `piLT`.
 * `MeasureTheory.Filtration.piLT_eq_comap_initSeg`: time `n` of `piLT` is the σ-algebra generated
   by the first `n` terms of a sequence.
+* `Measurable.exists_eq_comp_initSeg_of_piLT`: a function measurable at time `n` of `piLT`, with
+  values in a nonempty space with measurable singletons, is a measurable function of the first `n`
+  terms.
 * `Measurable.dependsOn_of_piLT`, `MeasureTheory.Filtration.measurable_piLT_of_dependsOn`: a
   function measurable at time `i` of `piLT` only depends on the coordinates `j < i`, and for
   sequences a measurable function of the first `n` coordinates is measurable at time `n` of
@@ -82,8 +84,6 @@ time `n`.
   stopping time of `piLT`.
 * `MeasureTheory.Filtration.measurable_piLE_initSeg`: the first `k` terms are measurable at time
   `n` of `Filtration.piLE` for `k ≤ n + 1`.
-* `MeasureTheory.Filtration.measurable_piLE_of_dependsOn`: a measurable function that depends only
-  on the first `n + 1` terms is measurable at time `n` of `Filtration.piLE`.
 -/
 
 public section
@@ -245,6 +245,17 @@ lemma piLT_eq_comap_initSeg {𝓧 : Type*} [MeasurableSpace 𝓧] (n : ℕ) :
   rw [piLT_eq_naturalLT, initSeg_def]
   exact naturalLT_eval_le_comap n
 
+/-- A function that is measurable at time `n` of `Filtration.piLT` is a measurable function of the
+first `n` terms of the sequence. -/
+lemma _root_.Measurable.exists_eq_comp_initSeg_of_piLT {𝓧 β : Type*} [MeasurableSpace 𝓧]
+    [Nonempty β] [MeasurableSpace β] [MeasurableSingletonClass β] {f : (ℕ → 𝓧) → β} {n : ℕ}
+    (hf : Measurable[piLT n] f) :
+    ∃ g : (Fin n → 𝓧) → β, Measurable g ∧ f = g ∘ initSeg n := by
+  -- `exists_measurable_eq_comp_initSeg` needs `[Nonempty 𝓧]`; the empty case is trivial
+  rcases isEmpty_or_nonempty 𝓧 with h𝓧 | h𝓧
+  · exact ⟨fun _ ↦ Classical.arbitrary β, measurable_const, Subsingleton.elim _ _⟩
+  · exact exists_measurable_eq_comp_initSeg (hf.mono (piLT.le n) le_rfl) hf.dependsOn_of_piLT
+
 /-- The process of the values of measurable functions `X n` of the first `n` terms of a sequence
 is adapted to `Filtration.piLT`. -/
 lemma adapted_piLT_comp_initSeg {𝓧 β : Type*} [MeasurableSpace 𝓧] [MeasurableSpace β]
@@ -379,13 +390,6 @@ lemma measurable_piLE_initSeg {k n : ℕ} (hk : k ≤ n + 1) :
   rw [initSeg_def]
   exact @Measurable.of_eval _ _ _ (piLE n) _ _ fun i ↦
     measurable_piLE_apply (by have := i.isLt; omega)
-
-/-- A measurable function of the first `n + 1` terms of a sequence is measurable at time `n` of
-`Filtration.piLE`. -/
-lemma measurable_piLE_of_dependsOn {β : Type*} [MeasurableSpace β]
-    {f : (ℕ → 𝓧) → β} {n : ℕ} (hf : Measurable f) (hfn : DependsOn f (Set.Iio (n + 1))) :
-    Measurable[piLE n] f :=
-  piLT_add_one (X := fun _ : ℕ ↦ 𝓧) n ▸ measurable_piLT_of_dependsOn hf hfn
 
 end piLE
 

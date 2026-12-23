@@ -279,8 +279,10 @@ theorem measure_lt_abs_estimate_sub_le
   -- Step 1: the event is a deviation of the centered sum of the records
   set B : Set (ℕ → (Σ a, Fin (S e a)) → 𝓨) := {z | η * ((t ^ 2 : ℕ) * N) ≤
     |∑ b ∈ range (t ^ 2), (g e (z b) - N * task.expertValue (S e) (g e) θ)|} with hBdef
-  have hB : MeasurableSet B := measurableSet_le measurable_const
-    (Finset.measurable_sum _ fun b _ ↦ ((hg e).comp (measurable_pi_apply b)).sub_const _).norm
+  have hB : MeasurableSet[Filtration.piLT (t ^ 2)] B := by
+    refine measurableSet_le measurable_const (continuous_abs.measurable.comp ?_)
+    exact Finset.measurable_sum _ fun b hb ↦
+      ((hg e).comp (Filtration.measurable_piLT_apply (mem_range.1 hb))).sub_const _
   have hsub : {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} ⊆
       {ω | (fun k ↦ Y k ω) ∈ Set.univ ∧ (fun l ↦ readBlock (S e)
         (roundStart t + e * slotLen t + l * N) fun k ↦ Y k ω) ∈ B} := by
@@ -299,14 +301,12 @@ theorem measure_lt_abs_estimate_sub_le
   -- Step 2: the records are i.i.d., and Hoeffding's inequality applies
   refine (measure_mono hsub).trans ?_
   rw [h.measure_mem_and_seq_readBlock_mem (m := t ^ 2) _ _ .univ
-    (fun _ _ _ ↦ by simp only [Set.mem_univ]) (fun l hl q ↦ ?_) hB fun z z' hz ↦ ?_]
+    (fun l hl q ↦ ?_) hB]
   · refine (mul_le_of_le_one_left' prob_le_one).trans
       ((infinitePi_designLaw_mul_le_abs_sum_sub_le (hg e) hS hC hη (t ^ 2)).trans_eq ?_)
     rw [Nat.cast_pow]
   · filter_upwards [h.action_ae_all_eq_arm] with ω hω _
     rw [hω, ← recordStart_def, arm_recordStart_add a₀ he hl q.isLt, blockArm_of_lt a₀ _ q.isLt]
-  · simp only [hBdef, Set.mem_ofPred_eq]
-    rw [sum_congr rfl fun b hb ↦ by rw [hz b (mem_range.1 hb)]]
 
 /-- **Hoeffding's maximal inequality for the exploitation** [DS26, proof of Theorem 6.10]. Along a
 run of the sampling rule against the laws of the arms at `θ`, in a round `t` with an admitted
@@ -329,10 +329,11 @@ than `x ≥ 0` for some `k` is at most the probability that `e` is selected time
   -- Step 1: the event is that some sum of the centered values of `e` is at least `x`
   set B : Set (ℕ → (Σ a, Fin (S e a)) → 𝓨) :=
     {z | ∃ k ≤ exploitCount S t e, x ≤ ∑ l ∈ range k, (μe - g e (z l))} with hBdef
-  have hB : MeasurableSet B := by
-    simp only [hBdef, Set.ofPred_exists, Set.ofPred_and]
-    exact .iUnion fun k ↦ (MeasurableSet.const _).inter (measurableSet_le measurable_const
-      (Finset.measurable_sum _ fun l _ ↦ ((hg e).comp (measurable_pi_apply l)).const_sub _))
+  have hB : MeasurableSet[Filtration.piLT (exploitCount S t e)] B := by
+    simp only [hBdef, ← exists_prop, Set.ofPred_exists]
+    refine .iUnion fun k ↦ .iUnion fun hk ↦ measurableSet_le measurable_const
+      (Finset.measurable_sum _ fun l hl ↦ ((hg e).comp ?_).const_sub _)
+    exact Filtration.measurable_piLT_apply ((mem_range.1 hl).trans_le hk)
   have hsub : {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
         exploitSum S c g t k (fun k ↦ Y k ω) <
           k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - x} ⊆
@@ -347,8 +348,8 @@ than `x ≥ 0` for some `k` is at most the probability that `e` is selected time
   -- inequality applies to the first `2 ^ t`
   refine (measure_mono hsub).trans ?_
   rw [h.measure_mem_and_seq_readBlock_mem (m := exploitCount S t e) (decisionTime t) (S e)
-    (measurable_sel hg t (measurableSet_singleton e)) (fun y y' hyy' ↦ ?_) (fun l hl q ↦ ?_) hB
-    fun z z' hz ↦ ?_]
+    (Filtration.measurable_piLT_of_dependsOn (measurable_sel hg t) (dependsOn_sel t)
+      (measurableSet_singleton e)) (fun l hl q ↦ ?_) hB]
   · simp only [Set.mem_preimage, Set.mem_singleton_iff]
     gcongr
     refine (measure_mono fun z hz ↦ ?_).trans
@@ -356,13 +357,9 @@ than `x ≥ 0` for some `k` is at most the probability that `e` is selected time
     · obtain ⟨k, hk, hkx⟩ := hz
       exact ⟨k, hk.trans (exploitCount_le_two_pow t e), hkx⟩
     · rw [Nat.cast_pow, Nat.cast_ofNat]
-  · simp only [Set.mem_preimage, dependsOn_sel t hyy']
   · filter_upwards [h.action_ae_all_eq_arm] with ω hω hωe
     rw [hω, arm_decisionTime_add a₀ ht (Set.mem_singleton_iff.1 hωe) hl q.isLt,
       blockArm_of_lt a₀ _ q.isLt]
-  · simp only [hBdef, Set.mem_ofPred_eq]
-    refine propext (exists_congr fun k ↦ and_congr_right fun hk ↦ ?_)
-    rw [sum_congr rfl fun l hl ↦ by rw [hz l ((mem_range.1 hl).trans_le hk)]]
 
 /-! ### The bad rounds are summable -/
 

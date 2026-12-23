@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.HittingTime
@@ -58,6 +59,9 @@ least such a sum up to `o(n)` grows in expectation at least at the mean of the f
   blocks is the exponential of the sum of `v` over these blocks;
   `MeasureTheory.le_seqBlockProd_ofReal_exp_iff`: it reaches `c` exactly when the sum reaches
   `log c`.
+* `MeasureTheory.measurable_piLT_seqBlock`, `MeasureTheory.measurable_piLT_seqBlockProd`: the block
+  `j` is measurable at time `(j + 1) * m` of `Filtration.piLT`, and the product of a measurable
+  function over the first `k` blocks at every time `n ≥ k * m`.
 * `MeasureTheory.measurePreserving_seqBlock_infinitePi`: the blocks of `m` terms of an independent
   sequence form an independent sequence, of the `m`-fold products of the laws of their terms.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
@@ -141,16 +145,19 @@ lemma seqBlock_succ (m j : ℕ) (ω : ℕ → 𝓧) :
     congr 1
     omega
 
-/-- The `j`-th block of `m` terms is a function of the terms `j * m, …, j * m + m - 1`. -/
-lemma dependsOn_seqBlock (m j : ℕ) :
-    DependsOn (seqBlock (𝓧 := 𝓧) m j) (Set.Ico (j * m) (j * m + m)) :=
-  fun _ _ h ↦ funext fun i ↦ h _ ⟨Nat.le_add_right _ _, Nat.add_lt_add_left i.isLt _⟩
-
 /-- A block is measurable. -/
 @[fun_prop]
 lemma measurable_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
     Measurable (seqBlock (𝓧 := 𝓧) m j) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+/-- The `j`-th block of `m` terms is a function of the first `(j + 1) * m` terms, measurable at that
+time of `Filtration.piLT`. -/
+lemma measurable_piLT_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
+    Measurable[Filtration.piLT ((j + 1) * m)] (seqBlock (𝓧 := 𝓧) m j) := by
+  rw [funext (seqBlock_eq_initSeg_shift_iterate m j)]
+  exact (Filtration.measurable_piLT_initSeg le_rfl).comp
+    (measurable_piLT_shift_iterate (add_one_mul j m).ge)
 
 /-! ### Products over blocks -/
 
@@ -181,28 +188,20 @@ lemma seqBlockProd_succ (k : ℕ) (ω : ℕ → 𝓧) :
     seqBlockProd m V (k + 1) ω = seqBlockProd m V k ω * V (seqBlock m k ω) :=
   Finset.prod_range_succ _ _
 
-variable (V) in
-/-- The product over `k` blocks of `m` terms is a function of the first `k * m` terms. -/
-lemma dependsOn_seqBlockProd (k : ℕ) :
-    DependsOn (seqBlockProd (𝓧 := 𝓧) m V k) (Set.Iio (k * m)) := by
-  intro ω ω' h
-  refine Finset.prod_congr rfl fun j hj ↦ congrArg V (dependsOn_seqBlock m j fun i hi ↦ h i ?_)
-  have hjk : (j + 1) * m ≤ k * m := Nat.mul_le_mul_right m (Finset.mem_range.1 hj)
-  rw [Nat.succ_mul] at hjk
-  exact Set.mem_Iio.2 (hi.2.trans_le hjk)
-
-variable (V) in
-/-- The product over the first `k` blocks of `m` terms of the sequence shifted by `s` terms is a
-function of the first `s + k * m` terms. -/
-lemma dependsOn_seqBlockProd_shift_iterate (s k : ℕ) :
-    DependsOn (fun ω ↦ seqBlockProd m V k ((shift 𝓧)^[s] ω)) (Set.Iio (s + k * m)) :=
-  dependsOn_comp_shift_iterate (dependsOn_seqBlockProd V k) s
-
 /-- The product of a measurable function over blocks is measurable. -/
 @[fun_prop]
 lemma measurable_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [MeasurableMul₂ M]
     (hV : Measurable V) (k : ℕ) : Measurable (seqBlockProd m V k) :=
   Finset.measurable_prod _ fun j _ ↦ hV.comp (measurable_seqBlock m j)
+
+/-- The product of a measurable function over the first `k` blocks of `m` terms is a function of the
+first `n` terms, measurable at time `n` of `Filtration.piLT`, for every `n ≥ k * m`. -/
+lemma measurable_piLT_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [MeasurableMul₂ M]
+    (hV : Measurable V) {k n : ℕ} (hn : k * m ≤ n) :
+    Measurable[Filtration.piLT n] (seqBlockProd m V k) := by
+  refine Finset.measurable_prod _ fun j hj ↦ hV.comp ?_
+  exact (measurable_piLT_seqBlock m j).mono (Filtration.mono _
+    ((Nat.mul_le_mul_right m (Finset.mem_range.1 hj)).trans hn)) le_rfl
 
 end Prod
 

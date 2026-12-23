@@ -7,6 +7,7 @@ module
 
 public import LeanMachineLearning.SequentialLearning.Deterministic
 public import LMLExplore.Bandits.ArrayModel.Basic
+public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.SequentialLearning.SumRewards
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.SequentialLearning.Algorithm
@@ -19,10 +20,11 @@ A bandit with arms `α` and observations in a measurable space `𝓧`, and two a
 algorithms of this file play `b` when the observations of `a` made so far pass a test, and `a`
 otherwise: at round `t`, after `s` pulls of `a`, the algorithm `sampleTestAlgorithm a b x₀ D hD`
 plays `b` if the observations of `a`, padded by `x₀` into a sequence, lie in the set `D t s`, and
-plays `a` otherwise. When the arm `a` is the worse arm at some bandit `κ` and the better arm at
-the bandits of some set `Λ`, these algorithms play `a` as long as the sample of `a` does not show
-that `a` is the worse arm, and the tests `D t s` control the two kinds of mistakes: pulling `a` at
-`κ` and pulling `b` at the bandits of `Λ`.
+plays `a` otherwise. The set `D t s` is a measurable set of the first `s` terms of a sequence, that
+is, measurable at time `s` of `Filtration.piLT`: it does not read the padding. When the arm `a` is
+the worse arm at some bandit `κ` and the better arm at the bandits of some set `Λ`, these algorithms
+play `a` as long as the sample of `a` does not show that `a` is the worse arm, and the tests `D t s`
+control the two kinds of mistakes: pulling `a` at `κ` and pulling `b` at the bandits of `Λ`.
 
 The algorithms that bet on the observations of `a` until the product of the bets reaches a level
 (`LMLExplore.Bandits.blockBetAlgorithm`), and those that force a number of pulls of `a` and then
@@ -44,9 +46,8 @@ are of this form.
 * `Learning.IsAlgEnvSeq.action_ae_all_eq_ite_sampleTestAlgorithm`: along a run of
   `sampleTestAlgorithm`, almost surely, every round plays `b` if the padded observations of `a`
   lie in the test set of the round, and `a` otherwise.
-* `LMLExplore.Bandits.ArrayModel.ae_action_sampleTestAlgorithm_eq_ite`: in the array model, for
-  test sets that depend only on the first `s` terms, the same with the row of `a` in the table of
-  the observations in place of the padded observations.
+* `LMLExplore.Bandits.ArrayModel.ae_action_sampleTestAlgorithm_eq_ite`: in the array model, the
+  same with the row of `a` in the table of the observations in place of the padded observations.
 * `Learning.IsAlgEnvSeq.measure_action_preimage_compl_sampleTestAlgorithm_le`: along a run on the
   bandit `ν`, round `t` plays an arm other than `a` with probability at most the probability that
   a sequence of i.i.d. observations of `ν a` lies in some test set `D t s`.
@@ -84,28 +85,31 @@ private noncomputable def sampleTestAction (a b : α) (x₀ : 𝓧) (D : ℕ →
     D t (pullCount IT.action a t (padSeq ((), b, x₀) h)) then b else a
 
 private lemma measurable_sampleTestAction (a b : α) (x₀ : 𝓧) {D : ℕ → ℕ → Set (ℕ → 𝓧)}
-    (hD : ∀ t s, MeasurableSet (D t s)) (t : ℕ) : Measurable (sampleTestAction a b x₀ D t) := by
+    (hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)) (t : ℕ) :
+    Measurable (sampleTestAction a b x₀ D t) := by
   refine Measurable.ite (measurableSet_setOfPred.2 ?_) measurable_const measurable_const
   refine (measurable_comp_pullCount_armObs (g := fun s (y : Fin s → 𝓧) ↦ padSeq x₀ y ∈ D t s)
     IT.measurable_action IT.measurable_feedback (fun s ↦ ?_) a t).comp (measurable_padSeq _ t)
-  exact measurableSet_setOfPred.1 ((hD t s).preimage (measurable_padSeq x₀ s))
+  exact measurableSet_setOfPred.1
+    ((Filtration.le _ s _ (hD t s)).preimage (measurable_padSeq x₀ s))
 
 /-- **Testing the sample of an informative arm.** The deterministic algorithm that plays `b` at
 round `t` if the observations of the arm `a` made before round `t`, padded by `x₀` into a
 sequence, lie in the set `D t s`, with `s` the number of pulls of `a` before round `t`, and plays
-`a` otherwise. -/
+`a` otherwise. The set `D t s` is a measurable set of the first `s` terms of a sequence. -/
 noncomputable def sampleTestAlgorithm (a b : α) (x₀ : 𝓧) (D : ℕ → ℕ → Set (ℕ → 𝓧))
-    (hD : ∀ t s, MeasurableSet (D t s)) : Algorithm Unit α 𝓧 :=
+    (hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)) : Algorithm Unit α 𝓧 :=
   Algorithm.deterministic (fun t p ↦ sampleTestAction a b x₀ D t p.1)
     fun t ↦ (measurable_sampleTestAction a b x₀ hD t).comp measurable_fst
 
-instance (a b : α) (x₀ : 𝓧) (D : ℕ → ℕ → Set (ℕ → 𝓧)) (hD : ∀ t s, MeasurableSet (D t s)) :
+instance (a b : α) (x₀ : 𝓧) (D : ℕ → ℕ → Set (ℕ → 𝓧))
+    (hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)) :
     (sampleTestAlgorithm a b x₀ D hD).IsDeterministic := by
   unfold sampleTestAlgorithm
   infer_instance
 
 private lemma nextAction_sampleTestAlgorithm (a b : α) (x₀ : 𝓧) (D : ℕ → ℕ → Set (ℕ → 𝓧))
-    (hD : ∀ t s, MeasurableSet (D t s)) (t : ℕ) :
+    (hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)) (t : ℕ) :
     (sampleTestAlgorithm a b x₀ D hD).nextAction t = fun p ↦ sampleTestAction a b x₀ D t p.1 :=
   nextAction_deterministic (nextA := fun t p ↦ sampleTestAction a b x₀ D t p.1) t
 
@@ -122,17 +126,13 @@ lemma mem_forcedTest_iff {g : ℕ → ℝ} {T : ℕ → Set (ℕ → 𝓧)} {t s
     x ∈ forcedTest g T t s ↔ g t ≤ s ∧ x ∈ T s :=
   Iff.rfl
 
-lemma measurableSet_forcedTest (g : ℕ → ℝ) {T : ℕ → Set (ℕ → 𝓧)} (hT : ∀ s, MeasurableSet (T s))
-    (t s : ℕ) : MeasurableSet (forcedTest g T t s) := by
+/-- A test set `forcedTest g T t s` is a measurable set of the first `s` terms of a sequence if
+`T s` is. -/
+lemma measurableSet_piLT_forcedTest (g : ℕ → ℝ) {T : ℕ → Set (ℕ → 𝓧)} {s : ℕ}
+    (hT : MeasurableSet[Filtration.piLT s] (T s)) (t : ℕ) :
+    MeasurableSet[Filtration.piLT s] (forcedTest g T t s) := by
   rw [forcedTest, Set.ofPred_and]
-  exact (MeasurableSet.const _).inter (hT s)
-
-/-- A test set `forcedTest g T t s` depends only on the first `s` terms of a sequence if `T s`
-does. -/
-lemma dependsOn_forcedTest (g : ℕ → ℝ) {T : ℕ → Set (ℕ → 𝓧)}
-    (hT : ∀ s, DependsOn (· ∈ T s) (Set.Iio s)) (t s : ℕ) :
-    DependsOn (· ∈ forcedTest g T t s) (Set.Iio s) := fun x y hxy ↦ by
-  simp only [mem_forcedTest_iff, hT s hxy]
+  exact (MeasurableSet.const _).inter hT
 
 end LMLExplore.Bandits
 
@@ -142,8 +142,8 @@ open LMLExplore LMLExplore.Bandits
 
 variable {α 𝓧 Ω : Type*} [MeasurableSpace α] [DecidableEq α] [Countable α]
   [MeasurableSingletonClass α] {m𝓧 : MeasurableSpace 𝓧} {mΩ : MeasurableSpace Ω} {a b : α}
-  {x₀ : 𝓧} {D : ℕ → ℕ → Set (ℕ → 𝓧)} {hD : ∀ t s, MeasurableSet (D t s)} {O : ℕ → Ω → Unit}
-  {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓧} {env : Environment Unit α 𝓧} {P : Measure Ω}
+  {x₀ : 𝓧} {D : ℕ → ℕ → Set (ℕ → 𝓧)} {hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)}
+  {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓧} {env : Environment Unit α 𝓧} {P : Measure Ω}
 
 open Classical in
 /-- **The run lemma of `sampleTestAlgorithm`.** Almost surely, every round `t` plays `b` if the
@@ -172,15 +172,14 @@ namespace LMLExplore.Bandits.ArrayModel
 
 variable {α 𝓧 : Type*} [MeasurableSpace α] [DecidableEq α] [Countable α]
   [MeasurableSingletonClass α] [StandardBorelSpace α] [Nonempty α] {m𝓧 : MeasurableSpace 𝓧}
-  {a b : α} {x₀ : 𝓧} {D : ℕ → ℕ → Set (ℕ → 𝓧)} {hD : ∀ t s, MeasurableSet (D t s)}
+  {a b : α} {x₀ : 𝓧} {D : ℕ → ℕ → Set (ℕ → 𝓧)}
+  {hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)}
 
 open Classical in
-/-- **`sampleTestAlgorithm` in the array model.** If each test set `D t s` depends only on the
-first `s` terms of a sequence, then in the array model, almost surely, every round `t` plays `b`
-if the row of `a` in the table of the observations lies in `D t s`, with `s` the number of pulls
-of `a` before round `t`, and plays `a` otherwise. -/
-theorem ae_action_sampleTestAlgorithm_eq_ite (hDdep : ∀ t s, DependsOn (· ∈ D t s) (Set.Iio s))
-    (ν : Kernel α 𝓧) [IsMarkovKernel ν] :
+/-- **`sampleTestAlgorithm` in the array model.** In the array model, almost surely, every round
+`t` plays `b` if the row of `a` in the table of the observations lies in `D t s`, with `s` the
+number of pulls of `a` before round `t`, and plays `a` otherwise. -/
+theorem ae_action_sampleTestAlgorithm_eq_ite (ν : Kernel α 𝓧) [IsMarkovKernel ν] :
     ∀ᵐ ω ∂_root_.Bandits.ArrayModel.arrayMeasure ν, ∀ t,
       _root_.Bandits.ArrayModel.action (sampleTestAlgorithm a b x₀ D hD) t ω =
         if (fun i ↦ ω.2 i a) ∈ D t (pullCount
@@ -190,8 +189,8 @@ theorem ae_action_sampleTestAlgorithm_eq_ite (hDdep : ∀ t s, DependsOn (· ∈
     ν).action_ae_all_eq_ite_sampleTestAlgorithm] with ω hω t
   rw [hω t]
   -- the padded observations of `a` are the first entries of its row
-  refine if_congr (iff_of_eq (hDdep t _ fun i hi ↦ ?_)) rfl rfl
-  rw [padSeq_of_lt x₀ _ (Set.mem_Iio.1 hi), _root_.Bandits.ArrayModel.armObs_action_reward]
+  refine if_congr ((hD t _).dependsOn_of_piLT fun i hi ↦ ?_) rfl rfl
+  rw [padSeq_of_lt x₀ _ hi, _root_.Bandits.ArrayModel.armObs_action_reward]
 
 end LMLExplore.Bandits.ArrayModel
 
@@ -202,28 +201,27 @@ open LMLExplore LMLExplore.Bandits
 variable {α 𝓧 Ω : Type*} [MeasurableSpace α] [DecidableEq α] [Countable α]
   [MeasurableSingletonClass α] [StandardBorelSpace α] {m𝓧 : MeasurableSpace 𝓧}
   {mΩ : MeasurableSpace Ω} {a b : α} {x₀ : 𝓧} {D : ℕ → ℕ → Set (ℕ → 𝓧)}
-  {hD : ∀ t s, MeasurableSet (D t s)} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓧}
-  {P : Measure Ω}
+  {hD : ∀ t s, MeasurableSet[Filtration.piLT s] (D t s)} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
+  {Y : ℕ → Ω → 𝓧} {P : Measure Ω}
 
-/-- **The rounds that do not play the informative arm.** If each test set `D t s` depends only on
-the first `s` terms of a sequence, then along a run of `sampleTestAlgorithm` on the bandit `ν`,
-round `t` plays an arm other than `a` with probability at most the probability that a sequence of
-i.i.d. observations of `ν a` lies in `D t s` for some `s`. -/
+/-- **The rounds that do not play the informative arm.** Along a run of `sampleTestAlgorithm` on
+the bandit `ν`, round `t` plays an arm other than `a` with probability at most the probability that
+a sequence of i.i.d. observations of `ν a` lies in `D t s` for some `s`. -/
 theorem measure_action_preimage_compl_sampleTestAlgorithm_le [IsProbabilityMeasure P]
     {ν : Kernel α 𝓧} [IsMarkovKernel ν]
-    (h : IsAlgEnvSeq O A Y (sampleTestAlgorithm a b x₀ D hD) (Environment.bandit ν) P)
-    (hDdep : ∀ t s, DependsOn (· ∈ D t s) (Set.Iio s)) (t : ℕ) :
+    (h : IsAlgEnvSeq O A Y (sampleTestAlgorithm a b x₀ D hD) (Environment.bandit ν) P) (t : ℕ) :
     P (A t ⁻¹' {a}ᶜ) ≤ Measure.infinitePi (fun _ : ℕ ↦ ν a) (⋃ s, D t s) := by
   have : Nonempty α := ⟨a⟩
   have hA := ArrayModel.isAlgEnvSeq_bandit (sampleTestAlgorithm a b x₀ D hD) ν
   have hrow := Bandits.ArrayModel.hasLaw_row_arrayMeasure ν a
   rw [h.measure_action_preimage _ (measurableSet_singleton a).compl,
     ← hA.measure_action_preimage _ (measurableSet_singleton a).compl, ← hrow.map_eq,
-    Measure.map_apply_of_aemeasurable hrow.aemeasurable (MeasurableSet.iUnion (hD t))]
+    Measure.map_apply_of_aemeasurable hrow.aemeasurable
+      (MeasurableSet.iUnion fun s ↦ Filtration.le _ s _ (hD t s))]
   -- playing another arm needs the row of `a` to lie in a test set of the round
   refine measure_mono_ae ?_
   filter_upwards [ArrayModel.ae_action_sampleTestAlgorithm_eq_ite (a := a) (b := b) (x₀ := x₀)
-    (hD := hD) hDdep ν] with ω hω hne
+    (hD := hD) ν] with ω hω hne
   rw [Set.mem_preimage, hω t] at hne
   split_ifs at hne with hr
   · exact Set.mem_iUnion.2 ⟨_, hr⟩
@@ -231,15 +229,15 @@ theorem measure_action_preimage_compl_sampleTestAlgorithm_le [IsProbabilityMeasu
 
 open Classical in
 /-- **Forced pulls followed by tests.** Let `g` be monotone and let each test set `T s` be a
-measurable set that depends only on the first `s` terms of a sequence. Along a run on the bandit
-`κ` of the algorithm with the test sets `forcedTest g T`, which plays `b` at round `t` if `a` has
-been pulled `s ≥ g t` times and its observations lie in `T s`, and plays `a` otherwise, the
-expected number of pulls of `a` before round `n` is at most `⌈g n⌉₊` plus the sum over `s < n` of
-the probabilities that a sequence of i.i.d. observations of `κ a` fails the test `T s`. -/
+measurable set of the first `s` terms of a sequence. Along a run on the bandit `κ` of the algorithm
+with the test sets `forcedTest g T`, which plays `b` at round `t` if `a` has been pulled `s ≥ g t`
+times and its observations lie in `T s`, and plays `a` otherwise, the expected number of pulls of
+`a` before round `n` is at most `⌈g n⌉₊` plus the sum over `s < n` of the probabilities that a
+sequence of i.i.d. observations of `κ a` fails the test `T s`. -/
 theorem lintegral_pullCount_sampleTestAlgorithm_forcedTest_le [IsProbabilityMeasure P]
     {κ : Kernel α 𝓧} [IsMarkovKernel κ] {g : ℕ → ℝ} (hg : Monotone g) {T : ℕ → Set (ℕ → 𝓧)}
-    (hT : ∀ s, MeasurableSet (T s)) (hTdep : ∀ s, DependsOn (· ∈ T s) (Set.Iio s))
-    {hD : ∀ t s, MeasurableSet (forcedTest g T t s)}
+    (hT : ∀ s, MeasurableSet[Filtration.piLT s] (T s))
+    {hD : ∀ t s, MeasurableSet[Filtration.piLT s] (forcedTest g T t s)}
     (h : IsAlgEnvSeq O A Y (sampleTestAlgorithm a b x₀ (forcedTest g T) hD)
       (Environment.bandit κ) P) (hab : a ≠ b) (n : ℕ) :
     ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤
@@ -248,22 +246,22 @@ theorem lintegral_pullCount_sampleTestAlgorithm_forcedTest_le [IsProbabilityMeas
   have hrow := Bandits.ArrayModel.hasLaw_row_arrayMeasure κ a
   have hrm : Measurable fun (ω : Bandits.ArrayModel.ProbSpace α 𝓧) (i : ℕ) ↦ ω.2 i a := by
     fun_prop
+  have hTm (s : ℕ) : MeasurableSet (T s)ᶜ := (Filtration.le _ s _ (hT s)).compl
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
   rw [h.lintegral_pullCount_eq_arrayMeasure]
   have hfail (s : ℕ) : Measure.infinitePi (fun _ : ℕ ↦ κ a) (T s)ᶜ =
       ∫⁻ ω, (T s)ᶜ.indicator 1 (fun i ↦ ω.2 i a) ∂Bandits.ArrayModel.arrayMeasure κ := by
-    rw [hrow.lintegral_comp ((measurable_one.indicator (hT s).compl).aemeasurable),
-      lintegral_indicator_one (hT s).compl]
+    rw [hrow.lintegral_comp ((measurable_one.indicator (hTm s)).aemeasurable),
+      lintegral_indicator_one (hTm s)]
   simp_rw [hfail]
   have hm (s : ℕ) : Measurable fun ω : Bandits.ArrayModel.ProbSpace α 𝓧 ↦
       (T s)ᶜ.indicator (1 : (ℕ → 𝓧) → ℝ≥0∞) (fun i ↦ ω.2 i a) :=
-    (measurable_one.indicator (hT s).compl).comp hrm
+    (measurable_one.indicator (hTm s)).comp hrm
   have hc : (⌈g n⌉₊ : ℝ≥0∞) = ∫⁻ _, (⌈g n⌉₊ : ℝ≥0∞) ∂Bandits.ArrayModel.arrayMeasure κ := by
     rw [lintegral_const, measure_univ, mul_one]
   rw [← lintegral_finsetSum _ fun s _ ↦ hm s, hc, ← lintegral_add_left measurable_const]
   refine lintegral_mono_ae ?_
-  filter_upwards [ArrayModel.ae_action_sampleTestAlgorithm_eq_ite (hD := hD)
-    (dependsOn_forcedTest g hTdep) κ] with ω hω
+  filter_upwards [ArrayModel.ae_action_sampleTestAlgorithm_eq_ite (hD := hD) κ] with ω hω
   -- `a` is played only while forced by `g` or after a failed test
   have hle := pullCount_le_ceil_add_card_filter hg (n := n) (ω := ω) (a := a)
     (A := Bandits.ArrayModel.action (sampleTestAlgorithm a b x₀ _ hD))
