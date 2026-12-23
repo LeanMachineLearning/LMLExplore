@@ -9,7 +9,7 @@ public import LMLExplore.Probability.Martingale.Mixture
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.EValues.TestSupermartingale.Predictor
+import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.SequentialLearning.Means
 
 /-!

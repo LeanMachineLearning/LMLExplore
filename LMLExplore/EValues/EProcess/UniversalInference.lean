@@ -7,9 +7,9 @@ module
 
 public import LMLExplore.EValues.Confidence.Sequence
 public import LMLExplore.EValues.Null.Basic
-public import LMLExplore.EValues.TestSupermartingale.LikelihoodRatio
-public import LMLExplore.EValues.TestSupermartingale.Predictor
 public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 
 /-!
 # Universal inference

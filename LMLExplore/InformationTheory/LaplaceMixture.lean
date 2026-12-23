@@ -9,7 +9,7 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.Probability.Independence.InfinitePi
 public import LMLExplore.Data.Nat.Choose.Bounds
 public import LMLExplore.InformationTheory.MethodOfTypes
-public import LMLExplore.Probability.Martingale.LikelihoodRatio
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.FiniteAlphabet
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.SequentialLearning.FiniteActions
