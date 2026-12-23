@@ -69,8 +69,10 @@ The alarms use no auxiliary randomization: the calibration of the average run le
 deterministic clock of [Ram26, Remark 4.13] instead of the exponential clock of
 [Ram26, proof of Theorem 4.6]. The families of alarms are indexed by `ℝ`, and only their members at
 scales `γ ≥ 1` matter; the logarithmic bounds are stated for `γ ≥ 1` instead of `γ ≥ 2`. The null
-and the alternatives may be empty. Condition 1 of the uniform equivalence is written with a level
-and a margin, as in `ProbabilityTheory.exists_add_le_integral_tfae`.
+and the alternatives may be empty. The e-detectors built from given bets, or from events that the
+null does not charge, do not need its members to be probability measures. Condition 1 of the uniform
+equivalence is written with a level and a margin, as in
+`ProbabilityTheory.exists_add_le_integral_tfae`.
 
 The statements and proofs are adapted from `Ramdas2026Complete/Ram2026/Theorem4_6.lean`,
 `Ramdas2026Complete/Ram2026/Corollary4_15.lean` and `Ramdas2026Complete/Ram2026/Corollary4_19.lean`
@@ -106,30 +108,28 @@ private lemma one_sub_inv_ofReal_mul_inv_two_pow {η : ℝ} (hη : 0 < η) (i : 
 /-- The restarted block-bet e-detector with the weights `2⁻¹ ^ (i + 1)`, mixed with the clock with
 the weight `(1 + η)⁻¹`, is an e-detector vanishing at time `0`, and its threshold family is
 calibrated with slack `η`. -/
-private lemma isEDetector_and_isCalibratedAlarmFamily (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0) {G : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ≥0∞}
-    (hG : ∀ i, IsEVar (G i) (sampleNull S₁ (m i))) {η : ℝ} (hη : 0 ≤ η) :
+private lemma isEDetector_and_isCalibratedAlarmFamily {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0)
+    {G : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ≥0∞} (hG : ∀ i, IsEVar (G i) (sampleNull S₁ (m i)))
+    {η : ℝ} (hη : 0 ≤ η) :
     let D := calibrateDetector (ENNReal.ofReal (1 + η))⁻¹
       (blockRestartDetector m G fun i ↦ 2⁻¹ ^ (i + 1))
     IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
       IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η := by
   have hR := isEDetector_blockRestartDetector hm hG ENNReal.tsum_geometric_two_add_one.le
-  refine ⟨hR.calibrateDetector (ENNReal.inv_le_one.2 (ENNReal.one_le_ofReal.2 (by linarith))),
-    fun ω ↦ by simp, hR.isCalibratedAlarmFamily_hittingAfter (fun P hP ↦ ?_) hη⟩
-  have := isProbabilityMeasure_of_mem_iidNull hS₁ P hP
-  exact prob_le_one
+  exact ⟨hR.calibrateDetector (ENNReal.inv_le_one.2 (ENNReal.one_le_ofReal.2 (by linarith))),
+    fun ω ↦ by simp,
+    hR.isCalibratedAlarmFamily_hittingAfter (measure_univ_le_one_of_mem_iidNull S₁) hη⟩
 
 /-- **One e-detector from countably many bets** [Ram26, proof of Theorem 4.6]. Let `exp (g i)` be
-e-variables for the `m i`-sample nulls of a null `S₁` of probability measures, with `m i ≠ 0`, `g i`
-measurable and `g i ≤ C i`. For every `η > 0`, there is an e-detector `D` for the i.i.d. null,
-vanishing at time `0`, whose threshold family is calibrated with slack `η`, and for each `i` a
-constant `K ≥ 0` such that, for every `a > 0`, the threshold rule at every `γ ≥ 1` has robust Lorden
-delay at most `m i * (log γ + K) / a` under every probability measure `Q` with
-`a ≤ ∫ g i ∂Q ^ m i`. -/
-theorem exists_isEDetector_lordenDelay_le_of_bets (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0) {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ}
-    (hg : ∀ i, Measurable (g i)) {C : ℕ → ℝ} (hgC : ∀ i x, g i x ≤ C i)
+e-variables for the `m i`-sample nulls of a null `S₁`, with `m i ≠ 0`, `g i` measurable and
+`g i ≤ C i`. For every `η > 0`, there is an e-detector `D` for the i.i.d. null, vanishing at time
+`0`, whose threshold family is calibrated with slack `η`, and for each `i` a constant `K ≥ 0` such
+that, for every `a > 0`, the threshold rule at every `γ ≥ 1` has robust Lorden delay at most
+`m i * (log γ + K) / a` under every probability measure `Q` with `a ≤ ∫ g i ∂Q ^ m i`. -/
+theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0)
+    {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ} (hg : ∀ i, Measurable (g i))
+    {C : ℕ → ℝ} (hgC : ∀ i x, g i x ≤ C i)
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
@@ -139,7 +139,7 @@ theorem exists_isEDetector_lordenDelay_le_of_bets (hS₁ : ∀ P ∈ S₁, IsPro
         a ≤ ∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q) → ∀ γ : ℝ, 1 ≤ γ →
           lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
             ENNReal.ofReal (m i * (Real.log γ + K) / a) := by
-  obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hS₁ hm hge hη.le
+  obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hm hge hη.le
   refine ⟨_, hD, hD0, hcal, fun i ↦ ?_⟩
   -- the threshold is reached when the product of the bets reaches `γ / κ`, with `κ < 1 ≤ γ`
   set κ : ℝ := η / (1 + η) * 2⁻¹ ^ (i + 1)
@@ -286,7 +286,7 @@ theorem exists_isEDetector_lordenDelay_le_of_scores (hS₁ : ∀ P ∈ S₁, IsP
   choose i hi using hi
   refine ⟨fun Q ↦ len (i Q) / ∫ x, g (i Q) x ∂Measure.pi (fun _ : Fin (len (i Q)) ↦ Q),
     fun η hη ↦ ?_⟩
-  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets hS₁
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
     (fun i ↦ Nat.one_le_iff_ne_zero.1 (hlen i)) hgm (fun i x ↦ (le_abs_self _).trans (hgb i x)) hge
     hη
   refine ⟨D, hD, hD0, hcal, fun Q hQ hj ↦ ?_⟩
@@ -409,7 +409,7 @@ theorem exists_isEDetector_lordenDelay_le_of_add_le_integral
             robustARL (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) (iidNull S₁) := by
   obtain ⟨v, hv, hv1, hve, hvQ⟩ := exists_bet_of_add_le_integral hS₁ hφm hφ hδ hφP
   -- the e-detector of the constant family of bets `exp v`, of which only the first one is used
-  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets hS₁
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
     (m := fun _ ↦ n) (g := fun _ ↦ v) (fun _ ↦ hn) (fun _ ↦ hv) (fun _ ↦ hv1) (fun _ ↦ hve) hη
   obtain ⟨K, hK0, hK⟩ := hdelay 0
   set a := min δ 1 ^ 2 / 4
@@ -493,12 +493,12 @@ theorem exists_isCalibratedAlarmFamily_iSup_lordenDelay_le_log_tfae
 
 /-- **Bounded delays from events that the null does not charge** [Ram26, Corollary 4.19]. Let `B j`
 be measurable events of `n j ≠ 0` observations with `P ^ n j (B j) = 0` for every `P` of a null `S₁`
-of probability measures. For every `η > 0`, there is an e-detector `D` for the i.i.d. null,
+of measures of mass at most one. For every `η > 0`, there is an e-detector `D` for the i.i.d. null,
 vanishing at time `0`, whose threshold family is calibrated with slack `η`, and whose threshold rule
 at every threshold `c` has robust Lorden delay at most `2 n j / Q ^ n j (B j)` under every
 probability measure `Q`, for every `j`. The delay under a `Q` that charges some `B j` is thus
 bounded uniformly in the threshold. -/
-theorem exists_isEDetector_lordenDelay_le_of_pi_eq_zero (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+theorem exists_isEDetector_lordenDelay_le_of_pi_eq_zero (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     {n : ℕ → ℕ} (hn : ∀ j, n j ≠ 0) {B : (j : ℕ) → Set (Fin (n j) → 𝓧)}
     (hB : ∀ j, MeasurableSet (B j))
     (hnull : ∀ j, ∀ P ∈ S₁, Measure.pi (fun _ : Fin (n j) ↦ P) (B j) = 0) {η : ℝ} (hη : 0 < η) :
@@ -512,10 +512,9 @@ theorem exists_isEDetector_lordenDelay_le_of_pi_eq_zero (hS₁ : ∀ P ∈ S₁,
   -- the bets equal to `∞` on `B j` and to `1` elsewhere
   set G : (j : ℕ) → (Fin (n j) → 𝓧) → ℝ≥0∞ := fun j ↦ (B j).piecewise (fun _ ↦ ∞) 1
   have hG (j : ℕ) : IsEVar (G j) (sampleNull S₁ (n j)) :=
-    (isEVar_one fun P hP ↦ measure_univ_le_one_of_mem_sampleNull
-      (fun P hP ↦ (hS₁ P hP).measure_univ.le) _ P hP).piecewise_top (hB j)
+    (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ _)).piecewise_top (hB j)
       (forall_mem_sampleNull.2 (hnull j))
-  obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hS₁ hn hG hη.le
+  obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hn hG hη.le
   refine ⟨_, hD, hD0, hcal, fun Q _ j c ↦ ?_⟩
   rcases eq_or_ne (Measure.pi (fun _ : Fin (n j) ↦ Q) (B j)) 0 with hQ | hQ
   · rw [hQ, ENNReal.div_zero (mul_ne_zero two_ne_zero (Nat.cast_ne_zero.2 (hn j)))]
