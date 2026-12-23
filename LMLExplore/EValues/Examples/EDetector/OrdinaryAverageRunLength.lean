@@ -37,12 +37,12 @@ small probability, and these alarms do not satisfy the fixed-horizon bounds at e
 
 ## Main statements
 
-* `ProbabilityTheory.exists_isAlarm_le_lintegral_lt_lordenDelay_le_two`: for a measurable
-  `J : 𝓨 → ℕ` that takes every value with positive probability under `ν`, there are alarms `T γ`,
-  `γ > 0`, with `γ ≤ 𝔼 T γ < γ + 2` under the i.i.d. law of every `P_k`, and with robust Lorden
-  delay under `Q` at most `2`.
-* `ProbabilityTheory.exists_isAlarm_le_lintegral_lt_lordenDelay_le_two_unitInterval`: this is the
-  case for the uniform law `ν` on `𝓨 = [0, 1]`.
+* `ProbabilityTheory.exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond`:
+  for a measurable `J : 𝓨 → ℕ` that takes every value with positive probability under `ν`, there
+  are alarms `T γ`, `γ > 0`, with `γ ≤ 𝔼 T γ < γ + 2` under the i.i.d. law of every `P_k`, and with
+  robust Lorden delay under `Q` at most `2`.
+* `exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond_unitInterval`:
+  this is the case for the uniform law `ν` on `𝓨 = [0, 1]`.
 * `ProbabilityTheory.not_exists_tendsto_lordenDelay_div_prod_infinitePi_uniformOn_cond`: for every
   probability measure `ν`, no family of fixed-horizon ARL-valid alarms has a robust Lorden delay
   under `Q` of order `o(γ)`.
@@ -303,8 +303,9 @@ Let `Q` be the product of a probability measure `ν` on `𝓨` and of independen
 If a measurable `J : 𝓨 → ℕ` takes every value with positive probability under `ν`, there are
 alarms `T γ`, for `γ > 0`, whose expectation is at least `γ` and less than `γ + 2` under the i.i.d.
 law of every pre-change law, and whose robust Lorden delay under `Q` is at most `2`. -/
-theorem exists_isAlarm_le_lintegral_lt_lordenDelay_le_two (ν : Measure 𝓨)
-    [IsProbabilityMeasure ν] {J : 𝓨 → ℕ} (hJ : Measurable J) (hJν : ∀ j, ν (J ⁻¹' {j}) ≠ 0) :
+theorem exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond
+    (ν : Measure 𝓨) [IsProbabilityMeasure ν] {J : 𝓨 → ℕ} (hJ : Measurable J)
+    (hJν : ∀ j, ν (J ⁻¹' {j}) ≠ 0) :
     ∃ T : ℝ → (ℕ → 𝓨 × (ℕ → Bool)) → WithTop ℕ, ∀ γ, 0 < γ →
       IsAlarm (T γ) Filtration.piLT ∧
       (∀ P ∈ range fun k : ℕ ↦
@@ -362,7 +363,7 @@ independent fair bits on `ℕ → Bool`, and let the pre-change laws be the cond
 `Q[|{x | x.2 k = true}]`, `k : ℕ`. There are alarms `T γ`, for `γ > 0`, whose expectation is at
 least `γ` and less than `γ + 2` under the i.i.d. law of every pre-change law, and whose robust
 Lorden delay under `Q` is at most `2`. -/
-theorem exists_isAlarm_le_lintegral_lt_lordenDelay_le_two_unitInterval :
+theorem exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond_unitInterval :
     ∃ T : ℝ → (ℕ → unitInterval × (ℕ → Bool)) → WithTop ℕ, ∀ γ, 0 < γ →
       IsAlarm (T γ) Filtration.piLT ∧
       (∀ P ∈ range fun k : ℕ ↦ ((volume : Measure unitInterval).prod
@@ -381,7 +382,8 @@ theorem exists_isAlarm_le_lintegral_lt_lordenDelay_le_two_unitInterval :
     have := congrArg Subtype.val h
     norm_num [p] at this
   obtain ⟨J, hJ, hJp⟩ := Measure.exists_measurable_map_eq (geometricMeasure p)
-  refine exists_isAlarm_le_lintegral_lt_lordenDelay_le_two volume hJ fun j ↦ ?_
+  refine exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond volume hJ
+    fun j ↦ ?_
   rw [← Measure.map_apply hJ (measurableSet_singleton j), hJp]
   refine fun h ↦ (geometricMeasure_real_singleton_pos hp0 hp1 j).ne' ?_
   rw [measureReal_def, h, ENNReal.toReal_zero]
