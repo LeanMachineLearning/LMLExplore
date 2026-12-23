@@ -35,6 +35,8 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 
 * `MeasureTheory.lintegral_toENNReal_eq_tsum_measure_lt`: `∫⁻ f ∂μ = ∑' n, μ {n < f}` for
   a.e.-measurable `f`.
+* `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add`:
+  `n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ` for a.e.-measurable `f`.
 * `MeasureTheory.lintegral_toENNReal_le_add_tsum_measure_compl`: if `f ≤ T` on `E T` for every
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
 * `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
@@ -64,6 +66,9 @@ versions for `WithTop ℕ` of `LMLExplore.Data.ENat.Basic`, such as `ENat.toENNR
 `MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
 are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+`MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add` is adapted from a step of
+`exists_test_of_isFixedHorizonARLValid` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the same
+project at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 
 ## References
 
@@ -91,6 +96,23 @@ lemma lintegral_toENNReal_eq_tsum_measure_lt (hf : AEMeasurable f μ) :
     lintegral_enat_eq_tsum μ fun n ↦
       hf.measurable_mk (.of_discrete (s := Set.Ioi (n : WithTop ℕ)))]
   exact tsum_congr fun n ↦ measure_congr (hf.ae_eq_mk.preimage (Set.Ioi (n : WithTop ℕ))).symm
+
+/-- For an a.e.-measurable function `f` with values in `WithTop ℕ` and a natural number `n`,
+`n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ`. For a random time with a small expectation, the
+probabilities of the events `{f ≤ t}`, `t < n`, therefore have a large sum. -/
+lemma natCast_mul_measure_univ_le_sum_measure_le_add (hf : AEMeasurable f μ) (n : ℕ) :
+    n * μ Set.univ ≤
+      ∑ t ∈ Finset.range n, μ {ω | f ω ≤ t} + ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+  have h (t : ℕ) : μ Set.univ ≤ μ {ω | f ω ≤ t} + μ {ω | (t : WithTop ℕ) < f ω} :=
+    (measure_mono fun ω _ ↦ le_or_gt (f ω) t).trans (measure_union_le _ _)
+  calc n * μ Set.univ
+  _ = ∑ t ∈ Finset.range n, μ Set.univ := by simp
+  _ ≤ ∑ t ∈ Finset.range n, (μ {ω | f ω ≤ t} + μ {ω | (t : WithTop ℕ) < f ω}) :=
+    Finset.sum_le_sum fun t _ ↦ h t
+  _ ≤ ∑ t ∈ Finset.range n, μ {ω | f ω ≤ t} + ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+    rw [Finset.sum_add_distrib, lintegral_toENNReal_eq_tsum_measure_lt hf]
+    gcongr
+    exact sum_le_tsum _
 
 /-- If a function with values in `WithTop ℕ` is at most `T` on a set `E T` for every `T ≥ T₀`, then
 its integral under a probability measure is at most `T₀ + ∑_{T ≥ T₀} μ (E T)ᶜ`. For a random time,

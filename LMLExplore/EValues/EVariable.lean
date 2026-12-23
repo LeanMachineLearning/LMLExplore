@@ -80,8 +80,8 @@ e-variables are `ℝ≥0∞`-valued.
   s-finite measures, a mixture `∫⁻ θ, E θ ω ∂π` of a jointly measurable family of e-variables
   over a measure of mass at most one is an e-variable, and a mixture of exact e-variables over a
   probability measure is an exact e-variable.
-* `ProbabilityTheory.isEVar_piecewise_top`: the function equal to `∞` on a measurable set null
-  for every member of `S`, and to `0` elsewhere, is an e-variable for `S`.
+* `ProbabilityTheory.IsEVar.piecewise_top`: the function equal to `∞` on a measurable set null
+  for every member of `S`, and to an e-variable for `S` elsewhere, is an e-variable for `S`.
 * `ProbabilityTheory.absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top`: a measure `Q` is
   absolutely continuous with respect to `S` (`MeasureTheory.Measure.AbsolutelyContinuousSet`)
   exactly when every e-variable for `S` is `Q`-almost surely finite [LRR25, Theorem 2.6].
@@ -329,10 +329,10 @@ theorem IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log (Q : Measure Ω)
 /-! ### E-variables and null sets -/
 
 /-- For a measurable set `s` that is null for every member of `S`, the function equal to `∞` on
-`s` and to `0` elsewhere is an e-variable for `S`. -/
-theorem isEVar_piecewise_top {s : Set Ω} [DecidablePred (· ∈ s)] (hs : MeasurableSet s)
-    (hS : ∀ P ∈ S, P s = 0) : IsEVar (s.piecewise (fun _ ↦ ∞) 0) S :=
-  isEVar_zero.congr (measurable_const.piecewise hs measurable_const) fun P hP ↦ by
+`s` and to an e-variable for `S` elsewhere is an e-variable for `S`. -/
+theorem IsEVar.piecewise_top (hE : IsEVar E S) {s : Set Ω} [DecidablePred (· ∈ s)]
+    (hs : MeasurableSet s) (hS : ∀ P ∈ S, P s = 0) : IsEVar (s.piecewise (fun _ ↦ ∞) E) S :=
+  hE.congr (measurable_const.piecewise hs hE.measurable) fun P hP ↦ by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp (hS P hP)] with ω hω
     simp [hω]
 
@@ -350,7 +350,7 @@ theorem absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top {Q : Measure Ω} :
   classical
   refine ⟨fun hQS _ hE ↦ hQS.ae_ne_top hE,
     fun h ↦ Measure.absolutelyContinuousSet_iff.mpr fun s hs hS ↦ ?_⟩
-  refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.mp (h _ (isEVar_piecewise_top hs hS)))
+  refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.mp (h _ (isEVar_zero.piecewise_top hs hS)))
   simp [hω]
 
 /-- An e-variable for `S` is finite on the effective domain of `S`, that is, at every point charged

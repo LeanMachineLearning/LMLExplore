@@ -32,6 +32,11 @@ which e-detectors vanishing at time `0` reach `γ` [Ram26, Proposition 4.5]: the
 an e-detector is valid, and every valid alarm `T` is the threshold rule of the canonical e-detector
 `γ * 𝟙{T ≤ n}`. Thresholding e-detectors thus loses nothing among optional-horizon valid alarms.
 
+A family of alarms indexed by the scales `γ ≥ 1` is **calibrated** with slack `η` when each alarm is
+optional-horizon valid at its scale `γ` and has expectation at most `(1 + η) γ + 1` under the null
+[Ram26, (4.7)]: its average run lengths are not only large, they are close to the scale. The
+threshold rules of an e-detector mixed with the deterministic clock form such a family.
+
 The delay of an alarm is measured, for i.i.d. observations on `ℕ → 𝓧` with pre-change laws in
 `S₁` and post-change law `Q`, by the **robust Lorden delay** [Ram26, (4.6)]: the worst, over the
 pre-change law `P ∈ S₁`, the number `k` of pre-change observations and (essentially) the
@@ -49,6 +54,8 @@ robust average run length of [Ram26, Definition 4.1].
 * `ProbabilityTheory.robustARL T S`: the robust average run length `⨅ P ∈ S, 𝔼_P T`.
 * `ProbabilityTheory.IsOptionallyARLValid T ℱ S γ`: optional-horizon validity at scale `γ`.
 * `ProbabilityTheory.IsFixedHorizonARLValid T ℱ S γ`: fixed-horizon validity at scale `γ`.
+* `ProbabilityTheory.IsCalibratedAlarmFamily T ℱ S η`: at every scale `γ ≥ 1`, `T γ` is
+  optional-horizon valid with expectation at most `(1 + η) γ + 1` under the null [Ram26, (4.7)].
 * `ProbabilityTheory.lordenDelay T S₁ Q`: the robust Lorden delay of `T` under the post-change law
   `Q`.
 
@@ -60,6 +67,12 @@ robust average run length of [Ram26, Definition 4.1].
   implies fixed-horizon validity, for a null of probability measures.
 * `ProbabilityTheory.IsEDetector.isOptionallyARLValid_hittingAfter`: the threshold rule of an
   e-detector is optional-horizon valid.
+* `ProbabilityTheory.IsEDetector.isCalibratedAlarmFamily_hittingAfter`: the threshold rules of an
+  e-detector calibrated by the deterministic clock, `(1 - ρ) M + ρ n` with `ρ = (1 + η)⁻¹`, form a
+  calibrated family of alarms with slack `η`, for a null of measures of mass at most `1`.
+* `ProbabilityTheory.IsCalibratedAlarmFamily.eventually_lt_robustARL`: a function of the scale that
+  is `o(γ)` is eventually less than the robust average run length of a calibrated family, for a null
+  of probability measures.
 * `ProbabilityTheory.IsOptionallyARLValid.isEDetector_mul_indicator`: the canonical e-detector
   `γ * 𝟙{T ≤ n}` of an optional-horizon valid alarm.
 * `ProbabilityTheory.isOptionallyARLValid_iff_exists_isEDetector`: an alarm is optional-horizon
@@ -79,7 +92,10 @@ The definitions and [Ram26, Proposition 4.5] are adapted from
 `Ramdas2026Complete/Ram2026/Defs.lean`, `Ramdas2026Complete/Ram2026/Proposition4_5.lean`,
 `Ramdas2026Complete/Ram2026/Proposition4_7.lean` and `Ramdas2026Complete/Ram2026/Theorem4_6.lean`
 in `RemyDegenne/Ramdas2026Complete` at commit `ed1af87c3ae391e09d9ada4de0975748bf890269`, where
-the validity notions are stated for i.i.d. observations only.
+the validity notions are stated for i.i.d. observations only. The calibrated families of alarms are
+adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`, where the optional-horizon validity of the family and
+the calibration of its average run lengths are separate.
 
 ## References
 
@@ -90,7 +106,7 @@ the validity notions are stated for i.i.d. observations only.
 public section
 
 open MeasureTheory Filter Set
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -217,6 +233,54 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
     hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
 
+/-! ### Calibrated families of alarms -/
+
+/-- `T : ℝ → Ω → WithTop ℕ` is a **calibrated family of alarms** with slack `η` for the filtration
+`ℱ` and the null `S`: at every scale `γ ≥ 1`, the alarm `T γ` is optional-horizon ARL-valid at
+scale `γ`, and its expectation under every member of the null is at most `(1 + η) γ + 1`
+[Ram26, (4.7)]. -/
+structure IsCalibratedAlarmFamily (T : ℝ → Ω → WithTop ℕ) (ℱ : Filtration ℕ mΩ)
+    (S : Set (Measure Ω)) (η : ℝ) : Prop where
+  isOptionallyARLValid : ∀ γ, 1 ≤ γ → IsOptionallyARLValid (T γ) ℱ S (ENNReal.ofReal γ)
+  lintegral_le : ∀ γ, 1 ≤ γ → ∀ P ∈ S,
+    ∫⁻ ω, ENat.toENNReal (T γ ω) ∂P ≤ ENNReal.ofReal ((1 + η) * γ + 1)
+
+namespace IsCalibratedAlarmFamily
+
+variable {T : ℝ → Ω → WithTop ℕ} {η η' : ℝ}
+
+/-- A calibrated family for a null is calibrated for each of its subsets. -/
+theorem anti_set (hSS' : S ⊆ S') (hT : IsCalibratedAlarmFamily T ℱ S' η) :
+    IsCalibratedAlarmFamily T ℱ S η :=
+  ⟨fun γ hγ ↦ (hT.isOptionallyARLValid γ hγ).anti_set hSS', fun γ hγ P hP ↦
+    hT.lintegral_le γ hγ P (hSS' hP)⟩
+
+/-- A calibrated family with slack `η` is calibrated with every larger slack. -/
+theorem mono (hηη' : η ≤ η') (hT : IsCalibratedAlarmFamily T ℱ S η) :
+    IsCalibratedAlarmFamily T ℱ S η' :=
+  ⟨hT.isOptionallyARLValid, fun γ hγ P hP ↦ (hT.lintegral_le γ hγ P hP).trans
+    (ENNReal.ofReal_le_ofReal (by gcongr))⟩
+
+/-- The alarm at scale `γ ≥ 1` of a calibrated family is fixed-horizon ARL-valid at scale `γ`, for
+a null of probability measures. -/
+theorem isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hT : IsCalibratedAlarmFamily T ℱ S η) {γ : ℝ} (hγ : 1 ≤ γ) :
+    IsFixedHorizonARLValid (T γ) ℱ S (ENNReal.ofReal γ) :=
+  (hT.isOptionallyARLValid γ hγ).isFixedHorizonARLValid hS
+
+/-- For a null of probability measures, a function `f` of the scale with `f γ / γ → 0` is
+eventually less than the robust average run length of the alarms of a calibrated family. -/
+theorem eventually_lt_robustARL (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hT : IsCalibratedAlarmFamily T ℱ S η) {f : ℝ → ℝ≥0∞}
+    (hf : Tendsto (fun γ ↦ f γ / ENNReal.ofReal γ) atTop (𝓝 0)) :
+    ∀ᶠ γ in atTop, f γ < robustARL (T γ) S := by
+  filter_upwards [hf.eventually (gt_mem_nhds zero_lt_one), eventually_ge_atTop 1] with γ hlt hγ
+  refine lt_of_lt_of_le ?_ (hT.isFixedHorizonARLValid hS hγ).le_robustARL
+  have hγ0 : ENNReal.ofReal γ ≠ 0 := (ENNReal.ofReal_pos.2 (by linarith)).ne'
+  rwa [ENNReal.div_lt_iff (.inl hγ0) (.inl ENNReal.ofReal_ne_top), one_mul] at hlt
+
+end IsCalibratedAlarmFamily
+
 /-! ### Optional-horizon validity is e-detector representability -/
 
 /-- **The threshold rule of an e-detector is optional-horizon valid** [Ram26, proof of
@@ -226,6 +290,30 @@ theorem IsEDetector.isOptionallyARLValid_hittingAfter (hM : IsEDetector M ℱ S)
     IsOptionallyARLValid (hittingAfter M (Ici γ) 1) ℱ S γ :=
   ⟨isAlarm_hittingAfter hM.adapted measurableSet_Ici, fun _ hσ _ hP ↦
     hM.mul_measure_hittingAfter_le_lintegral hP γ 1 hσ⟩
+
+/-- **The threshold family of a calibrated e-detector is calibrated** [Ram26, Remark 4.13]: for an
+e-detector `M`, a null of measures of mass at most `1` and a slack `η ≥ 0`, the first times from
+time `1` on at which the e-detector `(1 - ρ) M + ρ n`, with `ρ = (1 + η)⁻¹`, reaches the
+thresholds `γ` form a calibrated family of alarms with slack `η`. -/
+theorem IsEDetector.isCalibratedAlarmFamily_hittingAfter (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hM : IsEDetector M ℱ S) {η : ℝ} (hη : 0 ≤ η) :
+    IsCalibratedAlarmFamily
+      (fun γ ↦ hittingAfter (ProbabilityTheory.calibrateDetector (ENNReal.ofReal (1 + η))⁻¹ M)
+        (Ici (ENNReal.ofReal γ)) 1) ℱ S η where
+  isOptionallyARLValid γ _ := (hM.calibrateDetector (ENNReal.inv_le_one.2
+    (ENNReal.one_le_ofReal.2 (by linarith)))).isOptionallyARLValid_hittingAfter _
+  lintegral_le γ hγ P hP := by
+    -- the clock bounds the alarm at `γ` by `(1 + η) γ + 1`
+    calc ∫⁻ ω, ENat.toENNReal (hittingAfter (ProbabilityTheory.calibrateDetector
+          (ENNReal.ofReal (1 + η))⁻¹ M) (Ici (ENNReal.ofReal γ)) 1 ω) ∂P
+    _ ≤ ∫⁻ _, (ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ)) ∂P :=
+      lintegral_mono fun ω ↦ toENNReal_hittingAfter_calibrateDetector_le one_ne_zero _ _ ω
+    _ ≤ ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ) := by
+      rw [lintegral_const]
+      exact mul_le_of_le_one_right' (hS P hP)
+    _ = ENNReal.ofReal ((1 + η) * γ + 1) := by
+      rw [ENNReal.div_eq_inv_mul, inv_inv, ← ENNReal.ofReal_mul (by linarith), Nat.cast_one,
+        ENNReal.ofReal_add (by positivity) zero_le_one, ENNReal.ofReal_one]
 
 /-- **The canonical e-detector of a valid alarm** [Ram26, proof of Proposition 4.5]: for an
 optional-horizon ARL-valid alarm `T` at scale `γ`, the process `γ * 𝟙{T ≤ n}` is an e-detector. -/

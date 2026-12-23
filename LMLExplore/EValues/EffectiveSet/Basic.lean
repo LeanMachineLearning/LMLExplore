@@ -218,7 +218,7 @@ theorem measure_eq_zero_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {s : S
   classical
   have h : ∞ * μ s ≤ 1 := by
     rw [← lintegral_indicator_const hs]
-    refine (lintegral_mono fun ω ↦ ?_).trans (hμ _ (isEVar_piecewise_top hs hS))
+    refine (lintegral_mono fun ω ↦ ?_).trans (hμ _ (isEVar_zero.piecewise_top hs hS))
     by_cases hω : ω ∈ s <;> simp [hω]
   by_contra h_ne
   simp [ENNReal.top_mul h_ne] at h

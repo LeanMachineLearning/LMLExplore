@@ -75,6 +75,9 @@ agreed with `P₀` on every `A j` would not be separated from `P₀`.
 * `ProbabilityTheory.isEVar_exp_log_one_add_div`: for `0 < c` and `2 C ≤ c`, the bet `1 + h / c`
   of a measurable score `h` bounded by `C`, with nonpositive means under the null, is an
   e-variable for the sample null.
+* `ProbabilityTheory.exists_bets_of_scores`: countably many measurable bounded scores give
+  countably many bounded bets whose exponentials are e-variables for the sample nulls, one of which
+  has a positive mean under every law under which a score has.
 * `ProbabilityTheory.exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores`: one
   e-process tends to `∞`, and reaches `α⁻¹` after at most `A + log (1/α) * B` observations in
   expectation, under every alternative under which one of countably many scores has a positive
@@ -211,7 +214,7 @@ countably many measurable bounded functions `h m` of `N m` observations with non
 under the null, there is a countable family of measurable functions `g i` of `len i ≥ 1`
 observations, bounded by `log 2`, with `exp (g i)` an e-variable for the `len i`-sample null, such
 that whenever `0 < ∫ h m ∂Q ^ N m`, some `g i` has a positive mean under `Q ^ len i`. -/
-private lemma exists_bets_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {N : ℕ → ℕ}
+theorem exists_bets_of_scores (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {N : ℕ → ℕ}
     {h : (m : ℕ) → (Fin (N m) → 𝓧) → ℝ} (hh : ∀ m, Measurable (h m))
     (hb : ∀ m, ∃ C, ∀ x, |h m x| ≤ C)
     (hnull : ∀ m, ∀ P ∈ S₁, ∫ x, h m x ∂Measure.pi (fun _ : Fin (N m) ↦ P) ≤ 0) :
@@ -439,15 +442,11 @@ theorem exists_measurableSet_pi_eq_and_le_of_isLevelStoppingTime
       (∀ (R : Measure 𝓧) [IsProbabilityMeasure R], Measure.pi (fun _ : Fin k ↦ R) B =
         Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ k}) ∧
       ∀ P ∈ S₁, Measure.pi (fun _ : Fin k ↦ P) B ≤ α := by
-  have h := hτ.isStoppingTime.measurableSet_le_natCast k
-  rw [Filtration.piLT_eq_comap_initSeg] at h
-  obtain ⟨B, hB, hBτ⟩ := MeasurableSpace.measurableSet_comap.1 h
-  have hRB (R : Measure 𝓧) [IsProbabilityMeasure R] :
-      Measure.pi (fun _ : Fin k ↦ R) B = Measure.infinitePi (fun _ : ℕ ↦ R) {ω | τ ω ≤ k} := by
-    rw [← hBτ, (measurePreserving_initSeg (fun _ ↦ R) k).measure_preimage hB.nullMeasurableSet]
-  refine ⟨B, hB, hRB, fun P hP ↦ ?_⟩
+  obtain ⟨B, hB, hRB⟩ := exists_measurableSet_pi_eq_infinitePi_of_piLT
+    (hτ.isStoppingTime.measurableSet_le_natCast k)
+  refine ⟨B, hB, fun R _ ↦ hRB fun _ ↦ R, fun P hP ↦ ?_⟩
   have := hS₁ P hP
-  rw [hRB]
+  rw [hRB fun _ ↦ P]
   refine (measure_mono fun ω hω ↦ ?_).trans (hτ.measure_lt_top_le _ (infinitePi_mem_iidNull hP))
   simp only [mem_ofPred_eq] at hω ⊢
   exact hω.trans_lt (WithTop.natCast_lt_top _)

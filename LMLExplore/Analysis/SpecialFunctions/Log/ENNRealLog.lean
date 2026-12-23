@@ -52,6 +52,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
+* `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
+  at most `A + B log x` is `o(x)` as `x → ∞`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
   `0 < liminf (1/n) log (x n)` tends to `∞`, and
   `ENNReal.tendsto_nhds_zero_of_limsup_log_div_neg`: a sequence with
@@ -67,6 +69,9 @@ import Statlib.ForMathlib.EReal
 `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le` in
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the paper project
 `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
+`tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log` is adapted from
+`tendsto_div_of_le_add_mul_log` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the paper project
+`RemyDegenne/Ramdas2026Complete` (commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`).
 
 ## References
 
@@ -307,6 +312,21 @@ lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ
   calc limsup (fun α ↦ f α / B α) (𝓝[>] 0)
   _ ≤ limsup (fun α ↦ K / B α + r) (𝓝[>] 0) := limsup_le_limsup hbound
   _ = r := hlim.limsup_eq
+
+/-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
+quotient by `x` tends to `0` as `x → ∞`. -/
+lemma tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log {f : ℝ → ℝ≥0∞} {A B : ℝ}
+    (hf : ∀ᶠ x in atTop, f x ≤ ENNReal.ofReal (A + B * Real.log x)) :
+    Tendsto (fun x ↦ f x / ENNReal.ofReal x) atTop (𝓝 0) := by
+  have hlim : Tendsto (fun x ↦ ENNReal.ofReal ((A + B * Real.log x) / x)) atTop (𝓝 0) := by
+    have h := (tendsto_const_nhds (x := A)).div_atTop tendsto_id |>.add
+      (Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.const_mul B)
+    simpa [add_div, mul_div_assoc] using ENNReal.tendsto_ofReal h
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
+    (.of_forall fun _ ↦ zero_le) ?_
+  filter_upwards [hf, eventually_gt_atTop 0] with x hx hx0
+  rw [ENNReal.ofReal_div_of_pos hx0]
+  gcongr
 
 /-- A sequence whose logarithm grows at a positive rate, `0 < liminf (1/n) log (x n)`, tends to
 `∞`. -/

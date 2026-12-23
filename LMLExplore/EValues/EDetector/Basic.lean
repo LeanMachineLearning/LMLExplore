@@ -87,7 +87,8 @@ stopping horizon `σ`: `c * P {T ≤ σ, T < ∞} ≤ 𝔼_P σ`.
   e-detector `M`, for `ρ ≤ 1` [Ram26, Remark 4.13].
 * `ProbabilityTheory.hittingAfter_calibrateDetector_le_of_le_mul`: the first time from `n` on at
   which the calibrated process reaches a level `c` is at most every time `t ≥ n` with `c ≤ ρ t`
-  [Ram26, Remark 4.13].
+  [Ram26, Remark 4.13]; `ProbabilityTheory.toENNReal_hittingAfter_calibrateDetector_le`: for
+  `n ≠ 0`, it is at most `c / ρ + n`.
 
 ## Implementation notes
 
@@ -108,7 +109,9 @@ The calibration of an e-detector by the deterministic clock `n ↦ n` is the one
 Remark 4.13]; the proof of [Ram26, Theorem 4.6] calibrates by an exponential clock, which needs an
 auxiliary randomization. The clock and the calibrated process are adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean` in
-`RemyDegenne/Ramdas2026Complete` at commit `9770e47`.
+`RemyDegenne/Ramdas2026Complete` at commit `9770e47`, and the bound `c / ρ + n` on the alarm time
+from `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in the same project at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 
 ## References
 
@@ -122,7 +125,7 @@ auxiliary randomization. The clock and the calibrated process are adapted from
 public section
 
 open MeasureTheory Filter Set
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -528,5 +531,31 @@ theorem hittingAfter_calibrateDetector_le_of_le_mul {ρ c : ℝ≥0∞} {n t : �
   hittingAfter_le_of_mem hnt (by
     rw [Set.mem_Ici, calibrateDetector_apply]
     exact hct.trans le_add_self)
+
+/-- **The clock bounds the alarm time by `c / ρ + n`** [Ram26, Remark 4.13]: the first time from
+`n ≠ 0` on at which the calibrated process reaches `c` is at most `c / ρ + n`. -/
+theorem toENNReal_hittingAfter_calibrateDetector_le {n : ℕ} (hn : n ≠ 0) (ρ c : ℝ≥0∞) (ω : Ω) :
+    ENat.toENNReal (hittingAfter (calibrateDetector ρ M) (Ici c) n ω) ≤ c / ρ + n := by
+  rcases eq_or_ne (c / ρ) ⊤ with htop | htop
+  · simp [htop]
+  -- the clock `ρ t` has reached `c` at the time `t = max n ⌈c / ρ⌉`
+  set r := (c / ρ).toNNReal
+  have hr : (r : ℝ≥0∞) = c / ρ := ENNReal.coe_toNNReal htop
+  have hct : c ≤ ρ * (max n ⌈r⌉₊ : ℕ) := by
+    have h : c / ρ ≤ (max n ⌈r⌉₊ : ℕ) := by
+      rw [← hr]
+      exact_mod_cast (Nat.le_ceil r).trans (Nat.cast_le.2 (le_max_right _ _))
+    refine (ENNReal.div_le_iff_le_mul (.inr (ENNReal.natCast_ne_top _)) (.inr ?_)).1 h |>.trans_eq
+      (mul_comm _ _)
+    exact_mod_cast (Nat.pos_of_ne_zero hn).trans_le (le_max_left _ _) |>.ne'
+  refine (ENat.toENNReal_le.2 (hittingAfter_calibrateDetector_le_of_le_mul (le_max_left _ _) hct
+    ω)).trans ?_
+  rw [ENat.toENNReal_withTop_natCast, ← hr]
+  have h : ((max n ⌈r⌉₊ : ℕ) : ℝ≥0) ≤ r + n := by
+    rw [Nat.cast_max]
+    refine max_le le_add_self ((Nat.ceil_lt_add_one (zero_le (a := r))).le.trans ?_)
+    gcongr
+    exact_mod_cast Nat.one_le_iff_ne_zero.2 hn
+  exact_mod_cast h
 
 end ProbabilityTheory
