@@ -14,6 +14,8 @@ public import Mathlib.Probability.Kernel.Basic
 
 * `ProbabilityTheory.Kernel.deterministic_apply_singleton_eq_zero_iff`: the deterministic kernel of
   `f` gives mass `0` to `{b}` at `a` if and only if `f a ≠ b`.
+* `ProbabilityTheory.Kernel.deterministic_real_singleton`: the real mass that the deterministic
+  kernel of `f` gives to `{b}` at `a` is `Pi.single (f a) 1 b`.
 * `ProbabilityTheory.Kernel.setOf_forall_mem_range_eq_range`: the kernels whose values all lie in
   the range of a family `f` of measures are the range of a parametrization `κ` of the kernels
   `a ↦ f (x a)`.
@@ -40,6 +42,14 @@ theorem deterministic_apply_singleton_eq_zero_iff {α β : Type*} {_ : Measurabl
     {_ : MeasurableSpace β} [MeasurableSingletonClass β] {f : α → β} (hf : Measurable f) {a : α}
     {b : β} : deterministic f hf a {b} = 0 ↔ f a ≠ b := by
   simp [deterministic_apply' hf a (measurableSet_singleton b)]
+
+/-- The real mass that the deterministic kernel of `f` gives to the singleton `{b}` at `a` is
+`Pi.single (f a) 1 b`: `1` if `b = f a` and `0` otherwise. -/
+@[simp]
+theorem deterministic_real_singleton {α β : Type*} {_ : MeasurableSpace α} {_ : MeasurableSpace β}
+    [MeasurableSingletonClass β] [DecidableEq β] {f : α → β} (hf : Measurable f) (a : α) (b : β) :
+    (deterministic f hf a).real {b} = (Pi.single (f a) 1 : β → ℝ) b := by
+  simp [deterministic_apply, Set.indicator_apply, Pi.single_apply, eq_comm]
 
 /-- The kernels whose values all lie in the range of a family `f` of measures are the range of a
 parametrization `κ` of the kernels `a ↦ f (x a)`. -/

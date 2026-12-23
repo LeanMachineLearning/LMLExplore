@@ -514,8 +514,7 @@ lemma challenger_ofKernelCost (n : ℕ) (h : Hist Unit α 𝓨 n) (b : α) :
     (ofKernelCost L cost hcost).challenger n h b =
       Pi.single (costChallenger (cost n h) b) 1 := by
   ext i
-  rw [ofKernelCost, challenger_ofKernel, Kernel.deterministic_apply, Measure.dirac_real_apply]
-  simp [Set.indicator_apply, Pi.single_apply, eq_comm]
+  rw [ofKernelCost, challenger_ofKernel, Kernel.deterministic_real_singleton]
 
 /-- The Top Two rule with deterministic leader and challenger whose leader after `n` rounds with
 history `h` is the arm of largest index `idx n h`, ties being broken by LML's `argmax`, and whose
@@ -540,8 +539,7 @@ lemma ofIndexCost_def : ofIndexCost idx cost hidx hcost =
 lemma leader_ofIndexCost (n : ℕ) (h : Hist Unit α 𝓨 n) :
     (ofIndexCost idx cost hidx hcost).leader n h = Pi.single (argmax (idx n h)) 1 := by
   ext b
-  rw [ofIndexCost_def, leader_ofKernelCost, Kernel.deterministic_apply, Measure.dirac_real_apply]
-  simp [Set.indicator_apply, Pi.single_apply, eq_comm]
+  rw [ofIndexCost_def, leader_ofKernelCost, Kernel.deterministic_real_singleton]
 
 @[simp]
 lemma challenger_ofIndexCost (n : ℕ) (h : Hist Unit α 𝓨 n) (b : α) :

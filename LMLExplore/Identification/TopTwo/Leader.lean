@@ -149,8 +149,8 @@ lemma isConsistentLeader_deterministic_argmax {idx : (n : ℕ) → Hist Unit α 
     rintro rfl
     have h_max := isMaxOn_univ_iff.1 (isMaxOn_argmax (idx n h)) j
     linarith [(abs_le.1 (hn h _ hb)).2, (abs_le.1 (hn h j hj)).1]
-  rw [Kernel.deterministic_apply, Measure.dirac_real_apply,
-    Set.indicator_of_notMem (by simpa using h_ne)]
+  classical
+  rw [Kernel.deterministic_real_singleton, Pi.single_eq_of_ne' h_ne]
   exact hp.le
 
 /-- The empirical best leader is consistent. -/
