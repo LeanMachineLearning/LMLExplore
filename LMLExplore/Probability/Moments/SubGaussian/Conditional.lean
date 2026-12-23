@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.HasCondDistrib
-public import LMLExplore.Probability.Martingale.MGFBound
+public import LMLExplore.Probability.Moments.MGF.Conditional
 public import LMLExplore.Probability.Moments.SubGaussian.Basic
 
 /-!
