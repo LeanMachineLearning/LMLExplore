@@ -67,8 +67,11 @@ countable state space, here on a general measurable state space.
   greedy for `Q*`, `Q* = (I - γ P^π)⁻¹ r`.
 * `Learning.MDP.optQValue_sub_qValue_le_of_optValue_sub_value_le`: if `v* - v^π ≤ ε`, then
   `Q* - Q^π ≤ γ ε`.
-* `Learning.MDP.integral_optQValue_saKernel_le`: for every stationary policy `π` and transition
-  kernel `P'`, `P'^π_SA Q* ≤ P' v*`.
+* `Learning.MDP.bellmanEval_optValue_le`: `T_π v* ≤ v*` for the evaluation operator `T_π` of every
+  stationary policy `π`; `Learning.MDP.exists_sub_le_bellmanEval_optValue`: for every `ε > 0`, some
+  stationary policy `π` satisfies `v* - ε ≤ T_π v*`.
+* `Learning.MDP.integral_optQValue_saKernel`, `Learning.MDP.integral_optQValue_saKernel_le`: for
+  every stationary policy `π` and transition kernel `P'`, `P'^π_SA Q* = P' T_π v* ≤ P' v*`.
 * `Learning.MDP.greedy_optValue_eq_of_forall_optQValue_lt`: a deterministic policy whose actions
   are the strict maximizers of `Q*` is the greedy policy for `v*`.
 
@@ -350,6 +353,28 @@ theorem optQValue_sub_qValue_le_of_optValue_sub_value_le (hγ : γ < 1)
   gcongr
   exact (integral_mono (hv.sub hv') (integrable_const ε) hπ).trans_eq (by simp)
 
+/-- With countably many actions, bounded rewards and `γ < 1`, the evaluation operator `T_π` of a
+stationary policy maps the optimal value to a function below it: `T_π v* ≤ v*`. -/
+theorem bellmanEval_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
+    M.bellmanEval γ π (M.optValue γ) ≤ M.optValue γ := by
+  have hvB := abs_optValue_le hγ hR
+  exact (bellmanEval_le_bellman
+    (fun s ↦ integrable_lookahead_prodMk_left hR (measurable_optValue hγ hR) hvB s _)
+    (bddAbove_range_lookahead hR hvB)).trans_eq (bellman_optValue hγ hR)
+
+/-- With countably many actions, bounded rewards and `γ < 1`, the optimal action value integrated
+against the state-action kernel of a stationary policy `π` built on the transition kernel of any
+MDP `M'` is `T_π v*` integrated against that transition kernel, where `T_π` is the evaluation
+operator of `π`: `P'^π_SA Q* = P' T_π v*`. This is the counterpart of `integral_qValue_saKernel` for
+the optimal action value. -/
+theorem integral_optQValue_saKernel {𝓡 : Type*} {m𝓡 : MeasurableSpace 𝓡} (M' : MDP 𝓢 𝓐 𝓡)
+    (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (p : 𝓢 × 𝓐) :
+    ∫ q, M.optQValue γ q ∂(M'.saKernel π p) =
+      ∫ s, M.bellmanEval γ π (M.optValue γ) s ∂(M'.P p) := by
+  rw [integral_saKernel (integrable_of_abs_le (measurable_optQValue hγ hR)
+    (abs_optQValue_le hγ hR) _)]
+  simp only [optQValue_eq_lookahead, bellmanEval_def]
+
 /-- With countably many actions, bounded rewards and `γ < 1`, the optimal action value integrated
 against the state-action kernel of a stationary policy `π` built on the transition kernel of any
 MDP `M'` is at most the optimal value integrated against that transition kernel:
@@ -357,14 +382,10 @@ MDP `M'` is at most the optimal value integrated against that transition kernel:
 theorem integral_optQValue_saKernel_le {𝓡 : Type*} {m𝓡 : MeasurableSpace 𝓡} (M' : MDP 𝓢 𝓐 𝓡)
     (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (p : 𝓢 × 𝓐) :
     ∫ q, M.optQValue γ q ∂(M'.saKernel π p) ≤ ∫ s, M.optValue γ s ∂(M'.P p) := by
-  have hint : Integrable (fun q : 𝓢 × 𝓐 ↦ M.optValue γ q.1) (M'.saKernel π p) :=
-    integrable_of_abs_le ((measurable_optValue hγ hR).comp measurable_fst)
-      (fun q ↦ abs_optValue_le hγ hR q.1) _
-  calc ∫ q, M.optQValue γ q ∂(M'.saKernel π p)
-      ≤ ∫ q, M.optValue γ q.1 ∂(M'.saKernel π p) :=
-        integral_mono (integrable_of_abs_le (measurable_optQValue hγ hR) (abs_optQValue_le hγ hR) _)
-          hint fun q ↦ optQValue_le_optValue hγ hR q.1 q.2
-    _ = ∫ s, M.optValue γ s ∂(M'.P p) := by rw [integral_saKernel hint]; simp
+  rw [integral_optQValue_saKernel M' hγ hR]
+  exact integral_mono
+    (integrable_bellmanEval hR (measurable_optValue hγ hR) (abs_optValue_le hγ hR) _)
+    (integrable_optValue hγ hR _) (bellmanEval_optValue_le hγ hR)
 
 omit [Countable 𝓐] [Nonempty 𝓐] [IsMarkovKernel π] in
 /-- The action value of an optimal stationary policy is the optimal action value: if
@@ -373,6 +394,18 @@ theorem qValue_eq_optQValue (h : M.value γ π = M.optValue γ) : M.qValue γ π
   rw [qValue_eq_lookahead, h, optQValue_eq_lookahead]
 
 end Stationary
+
+/-- With countably many actions, bounded rewards and `γ < 1`, for every `ε > 0` there is a
+stationary policy `π` with `v* - ε ≤ T_π v*`, where `T_π` is the evaluation operator of `π`. -/
+theorem exists_sub_le_bellmanEval_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {ε : ℝ}
+    (hε : 0 < ε) : ∃ π : Kernel 𝓢 𝓐, IsMarkovKernel π ∧
+      ∀ s, M.optValue γ s - ε ≤ M.bellmanEval γ π (M.optValue γ) s := by
+  have hv := measurable_optValue hγ hR
+  have hd : Measurable (M.approxGreedy γ ε (M.optValue γ)) := measurable_approxGreedy hv
+  have h := (isApproxGreedy_iff_bellman_sub_le_bellmanEval hv hd).1
+    (isApproxGreedy_approxGreedy hε _)
+  rw [bellman_optValue hγ hR] at h
+  exact ⟨Kernel.deterministic _ hd, inferInstance, h⟩
 
 /-- For a measurable deterministic policy `π` greedy for the optimal action value,
 `Q* (s, π s) = v* s`, with countably many actions, bounded rewards and `γ < 1`, the optimal action

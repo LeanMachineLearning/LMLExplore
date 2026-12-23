@@ -8,6 +8,7 @@ module
 public import LMLExplore.MarkovDecisionProcess.Optimality
 public import LMLExplore.MarkovDecisionProcess.ReturnVariance
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
+import LMLExplore.MarkovDecisionProcess.ValueIteration.Greedy
 
 /-!
 # The simulation lemma
@@ -29,21 +30,28 @@ of the model result in an error of at most `δ / (1 - γ) + γ ε / (1 - γ)` in
 the values of `π`. This is the basic tool for planning with an estimated model: errors in the
 transitions are measured only through the value of the policy, not uniformly over all functions.
 
-With finitely many actions, the same comparison holds for the optimal action values, as
-componentwise bounds. Let `π*` be an optimal stationary policy of `M` and `π'*` one of `M'`, and
-write `v*` for the optimal value of `M`. Then
+With countably many actions, there is also an exact identity for the optimal action values, along
+any stationary policy `π`. Write `v*` and `v'*` for the optimal values of `M` and `M'`, `T_π` and
+`T'_π` for the evaluation operators of `π` in the two MDPs, and `g = v* - T_π v*` and
+`g' = v'* - T'_π v'*` for the Bellman suboptimality gaps of `π`, which are nonnegative. Then
+
+`Q*_M - Q*_M' = R_γ(P'^π_SA) ((r - r') + γ (P - P') v*) + γ R_γ(P'^π_SA) P' (g - g')`.
+
+If `g ≤ ε`, the last term is at most `γ ε / (1 - γ)`; if `g' ≤ ε`, it is at least
+`-γ ε / (1 - γ)`. For every `ε > 0` there are such policies, the measurable `ε`-greedy ones, even
+when no optimal stationary policy exists. For an optimal stationary policy `π*` of `M` and an
+optimal stationary policy `π'*` of `M'`, if they exist, the gaps vanish and these are the
+componentwise bounds
 
 `R_γ(P'^π'*_SA) ((r - r') + γ (P - P') v*) ≤ Q*_M - Q*_M'` and
 `Q*_M - Q*_M' ≤ R_γ(P'^π*_SA) ((r - r') + γ (P - P') v*)`.
 
-The upper bound is the simulation lemma for `π*`, since `π*` is suboptimal in `M'`. The lower
-bound compares `Q*_M - Q*_M'` with the solution of the resolvent equation of `P'^π'*_SA`: it is a
-supersolution, because `π'*` is suboptimal in `M`. Only the fixed function `v*` of `M` enters the
-transition error, so that a reward error of at most `δ` and an error of at most `ε` in the
-one-step predictions of `v*` result in an error of at most `δ / (1 - γ) + γ ε / (1 - γ)` in the
-optimal action values and the optimal values. When the two MDPs have the same transition kernel,
-the lower bound shows that the optimal action values and the optimal values are monotone in the
-mean rewards.
+Only the fixed function `v*` of `M` enters the transition error. Under the optimality operator of
+`M'`, `v*` moves by at most `δ + γ ε` if the reward error is at most `δ` and the error in the
+one-step predictions of `v*` is at most `ε`, so that the optimal action values and the optimal
+values of the two MDPs differ by at most `δ / (1 - γ) + γ ε / (1 - γ)`. When the two MDPs have the
+same transition kernel, the optimal action values and the optimal values are monotone in the mean
+rewards.
 
 When the transition kernels are within `η` in total variation, `tvDist (P (s, a)) (P' (s, a)) ≤ η`
 (Mathlib's `tvDist`, with values in `[0, 2]`), and the rewards of `M` satisfy `|r| ≤ C`, the
@@ -57,15 +65,15 @@ Models with the true mean reward, such as the empirical MDP of a generative mode
 
 A variance-aware version [AJKS, §2.4] holds for two MDPs with rewards bounded by `C` and mean
 rewards within `δ`. If the one-step predictions of `v*` satisfy the Bernstein-type bound
-`|∫ v* dP q - ∫ v* dP' q| ≤ a √(Var_{P' q}(v*)) + b`, the componentwise bounds express
-`Q*_M - Q*_M'` through the resolvents `R_γ(P'^π_SA)` of an optimal policy `π` of `M` and of an
-optimal policy of `M'`, applied to the reward errors plus these one-step errors. The standard
-deviation of `v*` is within `‖v* - v'^π‖` of the standard deviation of the value `v'^π` of `π` in
-`M'`, and the total-variance lemma (`Learning.MDP.integral_sqrt_variance_value_resolvent_le`) in
-`M'` bounds the resolvent of the latter by `C √(2 / (1 - γ) ^ 3)`. Besides the term
-`δ / (1 - γ)` of the reward error, the leading term of the resulting bound on `|Q*_M - Q*_M'|` is
-`γ a C √(2 / (1 - γ) ^ 3)`, a factor `√(1 - γ)` better than the one given by the uniform bound
-`√(Var_{P' q}(v*)) ≤ C / (1 - γ)`.
+`|∫ v* dP q - ∫ v* dP' q| ≤ a √(Var_{P' q}(v*)) + b`, the componentwise bounds control
+`Q*_M - Q*_M'`, up to `γ ε / (1 - γ)`, through the resolvents `R_γ(P'^π_SA)` of an `ε`-greedy policy
+`π` for `v*` in `M` and of an `ε`-greedy policy for `v'*` in `M'`, applied to the reward errors plus
+these one-step errors, and `ε` tends to `0`. The standard deviation of `v*` is within `‖v* - v'^π‖`
+of the standard deviation of the value `v'^π` of `π` in `M'`, and the total-variance lemma
+(`Learning.MDP.integral_sqrt_variance_value_resolvent_le`) in `M'` bounds the resolvent of the
+latter by `C √(2 / (1 - γ) ^ 3)`. Besides the term `δ / (1 - γ)` of the reward error, the leading
+term of the resulting bound on `|Q*_M - Q*_M'|` is `γ a C √(2 / (1 - γ) ^ 3)`, a factor `√(1 - γ)`
+better than the one given by the uniform bound `√(Var_{P' q}(v*)) ≤ C / (1 - γ)`.
 
 The same argument applies to the action values of a stationary policy `π` [AKY20, Lemma 10], with
 the variances under the transitions `P` of `M`. If a function `u` within `ε` of the value `v'^π` of
@@ -91,8 +99,15 @@ of the plug-in policy of a generative model, whose empirical MDP has the true me
 * `Learning.MDP.abs_qValue_sub_qValue_le`, `Learning.MDP.abs_value_sub_value_le`: if
   `|r - r'| ≤ δ` and `|(P - P') v^π_M| ≤ ε`, the action values and the values of `π` in the two
   models differ by at most `δ / (1 - γ) + γ ε / (1 - γ)`.
+* `Learning.MDP.optQValue_sub_optQValue`: **the simulation lemma for the optimal action values**,
+  the identity above for `Q*_M - Q*_M'` along any stationary policy.
+* `Learning.MDP.optQValue_sub_optQValue_le_of_sub_le_bellmanEval`,
+  `Learning.MDP.le_optQValue_sub_optQValue_of_sub_le_bellmanEval`: the componentwise bounds on
+  `Q*_M - Q*_M'` for a nearly greedy policy, `v* - ε ≤ T_π v*` in `M` or in `M'`, with the
+  additional error `γ ε / (1 - γ)`.
 * `Learning.MDP.optQValue_sub_optQValue_le`, `Learning.MDP.le_optQValue_sub_optQValue`:
-  **the componentwise bounds** [AJKS, Lemma 2.5] on `Q*_M - Q*_M'`, with a reward error.
+  **the componentwise bounds** [AJKS, Lemma 2.5] on `Q*_M - Q*_M'` for an optimal stationary
+  policy, with a reward error.
 * `Learning.MDP.optQValue_le_optQValue_of_meanReward_le`,
   `Learning.MDP.optValue_le_optValue_of_meanReward_le`: for two MDPs with the same transition
   kernel, the optimal action values and the optimal values are monotone in the mean rewards.
@@ -226,11 +241,158 @@ theorem abs_value_sub_value_le_of_tvDist_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x
 
 section Optimal
 
-variable [Nonempty 𝓢] [Nonempty 𝓐] [Finite 𝓐] {π' : Kernel 𝓢 𝓐} [IsMarkovKernel π']
+variable [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] {π' : Kernel 𝓢 𝓐} [IsMarkovKernel π']
+
+/-- With bounded rewards, countably many actions and `γ < 1`, the one-step error
+`(r - r') + γ (P - P') v*_M` between two MDPs is a bounded measurable function. -/
+private lemma measurable_and_exists_abs_le_oneStepError (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') :
+    Measurable (fun q ↦ meanReward M.R q - meanReward M'.R q +
+      γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q))) ∧
+      ∃ B, ∀ q, |meanReward M.R q - meanReward M'.R q +
+        γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q))| ≤ B := by
+  have hv := (measurable_optValue hγ hR).stronglyMeasurable
+  have hvB := abs_optValue_le hγ hR
+  refine ⟨((measurable_meanReward M.R).sub (measurable_meanReward M'.R)).add
+    (((hv.integral_kernel (κ := M.P)).measurable.sub
+      (hv.integral_kernel (κ := M'.P)).measurable).const_mul _),
+    C + C' + γ * (C / (1 - γ) + C / (1 - γ)), fun q ↦ ?_⟩
+  refine (abs_add_le _ _).trans (add_le_add ((abs_sub _ _).trans
+    (add_le_add (abs_meanReward_le hR q) (abs_meanReward_le hR' q))) ?_)
+  rw [abs_mul, NNReal.abs_eq]
+  gcongr
+  exact (abs_sub _ _).trans
+    (add_le_add (abs_integral_le_of_abs_le hvB) (abs_integral_le_of_abs_le hvB))
+
+/-- With bounded rewards, countably many actions and `γ < 1`, the difference between the Bellman
+suboptimality gaps `v* - T_π v*` of a stationary policy `π` in two MDPs is a bounded measurable
+function, where `T_π` is the evaluation operator of `π`. -/
+private lemma measurable_and_exists_abs_le_gap_sub_gap (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') :
+    Measurable (fun s ↦ (M.optValue γ s - M.bellmanEval γ π (M.optValue γ) s) -
+      (M'.optValue γ s - M'.bellmanEval γ π (M'.optValue γ) s)) ∧
+      ∃ B, ∀ s, |(M.optValue γ s - M.bellmanEval γ π (M.optValue γ) s) -
+        (M'.optValue γ s - M'.bellmanEval γ π (M'.optValue γ) s)| ≤ B := by
+  have hv := measurable_optValue hγ hR
+  have hv' := measurable_optValue hγ hR'
+  have hvB := abs_optValue_le hγ hR
+  have hvB' := abs_optValue_le hγ hR'
+  exact ⟨(hv.sub (measurable_bellmanEval hv)).sub (hv'.sub (measurable_bellmanEval hv')), _,
+    fun s ↦ (abs_sub _ _).trans (add_le_add
+      ((abs_sub _ _).trans (add_le_add (hvB s) (abs_bellmanEval_le hR hvB s)))
+      ((abs_sub _ _).trans (add_le_add (hvB' s) (abs_bellmanEval_le hR' hvB' s))))⟩
+
+/-- **The simulation lemma for the optimal action values**, with a reward error: for two MDPs `M`
+and `M'` with countably many actions, bounded rewards and `γ < 1`, and a stationary policy `π`,
+`Q*_M - Q*_M' = R_γ(P'^π_SA) ((r - r') + γ (P - P') v*_M) + γ R_γ(P'^π_SA) P' (g - g')`,
+where `g = v*_M - T_π v*_M` and `g' = v*_M' - T'_π v*_M'` are the Bellman suboptimality gaps of `π`
+in the two MDPs, with `T_π` and `T'_π` the evaluation operators of `π`. -/
+theorem optQValue_sub_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (π : Kernel 𝓢 𝓐) [IsMarkovKernel π] (p : 𝓢 × 𝓐) :
+    M.optQValue γ p - M'.optQValue γ p =
+      ∫ q, (meanReward M.R q - meanReward M'.R q +
+        γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
+        ∂(Kernel.resolvent γ (M'.saKernel π) p) +
+      γ * ∫ q, (∫ s, ((M.optValue γ s - M.bellmanEval γ π (M.optValue γ) s) -
+        (M'.optValue γ s - M'.bellmanEval γ π (M'.optValue γ) s)) ∂(M'.P q))
+        ∂(Kernel.resolvent γ (M'.saKernel π) p) := by
+  have := Kernel.isFiniteKernel_resolvent (κ := M'.saKernel π) hγ
+  have hQ := measurable_optQValue hγ hR
+  have hQB := abs_optQValue_le hγ hR
+  have hQ' := measurable_optQValue hγ hR'
+  have hQB' := abs_optQValue_le hγ hR'
+  obtain ⟨hf, B, hfB⟩ := measurable_and_exists_abs_le_oneStepError hγ hR hR'
+  obtain ⟨hg, B', hgB⟩ := measurable_and_exists_abs_le_gap_sub_gap (π := π) hγ hR hR'
+  have hPg := (hg.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable
+  have hPgB (q : 𝓢 × 𝓐) := abs_integral_le_of_abs_le (μ := M'.P q) hgB
+  rw [← integral_const_mul, ← integral_add (integrable_of_abs_le hf hfB _)
+    ((integrable_of_abs_le hPg hPgB _).const_mul _)]
+  -- `u = Q*_M - Q*_M'` solves `u = (r - r') + γ (P - P') v*_M + γ P' (g - g') + γ P'^π_SA u`
+  refine congrFun (Kernel.eq_integral_resolvent_of_eq_add hγ (hf.add (hPg.const_mul _))
+    (fun q ↦ (abs_add_le _ _).trans (add_le_add (hfB q) ((abs_mul _ _).trans_le
+      (mul_le_mul_of_nonneg_left (hPgB q) (abs_nonneg _)))))
+    (u := fun q ↦ M.optQValue γ q - M'.optQValue γ q) (hQ.sub hQ')
+    (fun q ↦ (abs_sub _ _).trans (add_le_add (hQB q) (hQB' q))) fun q ↦ ?_) p
+  have hTv := integrable_bellmanEval (γ := γ) (π := π) hR (measurable_optValue hγ hR)
+    (abs_optValue_le hγ hR) (M'.P q)
+  have hTv' := integrable_bellmanEval (γ := γ) (π := π) hR' (measurable_optValue hγ hR')
+    (abs_optValue_le hγ hR') (M'.P q)
+  have hvi := integrable_optValue hγ hR (M'.P q)
+  have hvi' := integrable_optValue hγ hR' (M'.P q)
+  simp only [Pi.add_apply]
+  rw [integral_sub (integrable_of_abs_le hQ hQB _) (integrable_of_abs_le hQ' hQB' _),
+    integral_optQValue_saKernel M' hγ hR, integral_optQValue_saKernel M' hγ hR']
+  have hgap := integral_sub (hvi.sub hTv) (hvi'.sub hTv')
+  simp only [Pi.sub_apply] at hgap
+  rw [hgap, integral_sub hvi hTv, integral_sub hvi' hTv', optQValue_def, optQValue_def]
+  ring
+
+omit [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] in
+/-- The resolvent of the state-action kernel of `π` in `M'` maps the one-step predictions `P' h` of
+a bounded measurable function `h ≤ ε` to at most `ε / (1 - γ)`. -/
+private lemma integral_resolvent_integral_le (hγ : γ < 1) {h : 𝓢 → ℝ} (hh : Measurable h) {B : ℝ}
+    (hB : ∀ s, |h s| ≤ B) (hε : ∀ s, h s ≤ ε) (p : 𝓢 × 𝓐) :
+    ∫ q, ∫ s, h s ∂(M'.P q) ∂(Kernel.resolvent γ (M'.saKernel π) p) ≤ ε / (1 - γ) := by
+  have := Kernel.isFiniteKernel_resolvent (κ := M'.saKernel π) hγ
+  have hle (q : 𝓢 × 𝓐) : ∫ s, h s ∂(M'.P q) ≤ ε :=
+    (integral_mono (integrable_of_abs_le hh hB _) (integrable_const ε) hε).trans_eq (by simp)
+  refine (integral_mono (integrable_of_abs_le
+    (hh.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable
+    (fun q ↦ abs_integral_le_of_abs_le hB) _) (integrable_const ε) hle).trans_eq ?_
+  rw [integral_const, Kernel.measureReal_resolvent_univ hγ, smul_eq_mul, inv_mul_eq_div]
+
+/-- **Componentwise upper bound for a nearly greedy policy**, with a reward error: for two MDPs `M`
+and `M'` with countably many actions, bounded rewards and `γ < 1`, and a stationary policy `π`
+with `v*_M - ε ≤ T_π v*_M`, where `T_π` is the evaluation operator of `π` in `M`, the optimal
+action values satisfy
+`Q*_M - Q*_M' ≤ R_γ(P'^π_SA) ((r - r') + γ (P - P') v*_M) + γ ε / (1 - γ)`. -/
+theorem optQValue_sub_optQValue_le_of_sub_le_bellmanEval (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C')
+    (hπ : ∀ s, M.optValue γ s - ε ≤ M.bellmanEval γ π (M.optValue γ) s) (p : 𝓢 × 𝓐) :
+    M.optQValue γ p - M'.optQValue γ p ≤
+      ∫ q, (meanReward M.R q - meanReward M'.R q +
+        γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
+        ∂(Kernel.resolvent γ (M'.saKernel π) p) + γ * ε / (1 - γ) := by
+  obtain ⟨hg, B, hgB⟩ := measurable_and_exists_abs_le_gap_sub_gap (π := π) hγ hR hR'
+  rw [optQValue_sub_optQValue hγ hR hR' π p, mul_div_assoc]
+  gcongr
+  exact integral_resolvent_integral_le hγ hg hgB
+    (fun s ↦ by linarith [hπ s, bellmanEval_optValue_le (π := π) hγ hR' s]) p
+
+/-- **Componentwise lower bound for a nearly greedy policy**, with a reward error: for two MDPs `M`
+and `M'` with countably many actions, bounded rewards and `γ < 1`, and a stationary policy `π'`
+with `v*_M' - ε ≤ T'_π' v*_M'`, where `T'_π'` is the evaluation operator of `π'` in `M'`, the
+optimal action values satisfy
+`R_γ(P'^π'_SA) ((r - r') + γ (P - P') v*_M) - γ ε / (1 - γ) ≤ Q*_M - Q*_M'`. -/
+theorem le_optQValue_sub_optQValue_of_sub_le_bellmanEval (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C')
+    (hπ' : ∀ s, M'.optValue γ s - ε ≤ M'.bellmanEval γ π' (M'.optValue γ) s) (p : 𝓢 × 𝓐) :
+    ∫ q, (meanReward M.R q - meanReward M'.R q +
+        γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
+        ∂(Kernel.resolvent γ (M'.saKernel π') p) - γ * ε / (1 - γ) ≤
+      M.optQValue γ p - M'.optQValue γ p := by
+  obtain ⟨hg, B, hgB⟩ := measurable_and_exists_abs_le_gap_sub_gap (π := π') hγ hR hR'
+  have h := integral_resolvent_integral_le (M' := M') (π := π') (ε := ε) hγ hg.neg
+    (fun s ↦ (abs_neg _).trans_le (hgB s))
+    (fun s ↦ by
+      simp only [Pi.neg_apply]
+      linarith [hπ' s, bellmanEval_optValue_le (π := π') hγ hR s]) p
+  simp only [Pi.neg_apply, integral_neg] at h
+  rw [optQValue_sub_optQValue hγ hR hR' π' p, sub_eq_add_neg, mul_div_assoc, ← mul_neg]
+  gcongr
+  exact neg_le.1 h
+
+omit [Nonempty 𝓐] [Countable 𝓐] in
+/-- With bounded rewards and `γ < 1`, the evaluation operator of an optimal stationary policy fixes
+the optimal value: if `v^π = v*`, then `T_π v* = v*`. -/
+private lemma bellmanEval_optValue_of_value_eq (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hπ : M.value γ π = M.optValue γ) :
+    M.bellmanEval γ π (M.optValue γ) = M.optValue γ := by
+  rw [← hπ, bellmanEval_value hγ hR]
 
 /-- **Componentwise upper bound** [AJKS, Lemma 2.5], with a reward error: for two MDPs `M` and
-`M'` with finitely many actions, bounded rewards and `γ < 1`, and an optimal stationary policy `π`
-of `M`, the optimal action values satisfy
+`M'` with countably many actions, bounded rewards and `γ < 1`, and an optimal stationary policy
+`π` of `M`, the optimal action values satisfy
 `Q*_M - Q*_M' ≤ R_γ(P'^π_SA) ((r - r') + γ (P - P') v*_M)`. -/
 theorem optQValue_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hπ : M.value γ π = M.optValue γ) (p : 𝓢 × 𝓐) :
@@ -238,11 +400,11 @@ theorem optQValue_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R 
       ∫ q, (meanReward M.R q - meanReward M'.R q +
         γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
         ∂(Kernel.resolvent γ (M'.saKernel π) p) := by
-  rw [← hπ, ← qValue_eq_optQValue hπ, ← qValue_sub_qValue hγ hR hR' p]
-  exact sub_le_sub_left (qValue_le_optQValue hγ hR' p) _
+  simpa using optQValue_sub_optQValue_le_of_sub_le_bellmanEval (ε := 0) hγ hR hR'
+    (fun s ↦ by rw [bellmanEval_optValue_of_value_eq hγ hR hπ, sub_zero]) p
 
 /-- **Componentwise lower bound** [AJKS, Lemma 2.5], with a reward error: for two MDPs `M` and
-`M'` with finitely many actions, bounded rewards and `γ < 1`, and an optimal stationary policy
+`M'` with countably many actions, bounded rewards and `γ < 1`, and an optimal stationary policy
 `π'` of `M'`, the optimal action values satisfy
 `R_γ(P'^π'_SA) ((r - r') + γ (P - P') v*_M) ≤ Q*_M - Q*_M'`. -/
 theorem le_optQValue_sub_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
@@ -251,66 +413,65 @@ theorem le_optQValue_sub_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R 
         γ * (∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)))
         ∂(Kernel.resolvent γ (M'.saKernel π') p) ≤
       M.optQValue γ p - M'.optQValue γ p := by
-  have hv := measurable_optValue hγ hR
-  have hvB := abs_optValue_le hγ hR
-  have hQ := measurable_optQValue hγ hR
-  have hQ' := measurable_optQValue hγ hR'
-  -- `Q*_M - Q*_M'` is a supersolution of the resolvent equation
-  -- `u = (r - r') + γ (P - P') v* + γ P'^π'_SA u`
-  refine Kernel.integral_resolvent_le_of_add_le hγ
-    (B := C + C' + γ * (C / (1 - γ) + C / (1 - γ)))
-    (u := fun q ↦ M.optQValue γ q - M'.optQValue γ q)
-    (((measurable_meanReward M.R).sub (measurable_meanReward M'.R)).add
-      (((hv.stronglyMeasurable.integral_kernel (κ := M.P)).measurable.sub
-        (hv.stronglyMeasurable.integral_kernel (κ := M'.P)).measurable).const_mul _))
-    (fun q ↦ ?_) (hQ.sub hQ')
-    (fun q ↦ (abs_sub _ _).trans
-      (add_le_add (abs_optQValue_le hγ hR q) (abs_optQValue_le hγ hR' q)))
-    (fun q ↦ ?_) p
-  · refine (abs_add_le _ _).trans (add_le_add ((abs_sub _ _).trans
-      (add_le_add (abs_meanReward_le hR q) (abs_meanReward_le hR' q))) ?_)
-    rw [abs_mul, NNReal.abs_eq]
-    gcongr
-    exact (abs_sub _ _).trans
-      (add_le_add (abs_integral_le_of_abs_le hvB) (abs_integral_le_of_abs_le hvB))
-  have hint := integrable_of_abs_le hQ (abs_optQValue_le hγ hR) (M'.saKernel π' q)
-  have hint' := integrable_of_abs_le hQ' (abs_optQValue_le hγ hR') (M'.saKernel π' q)
-  -- `π'` is suboptimal in `M`: `P'^π'_SA Q*_M ≤ P' v*_M`
-  have h₁ := integral_optQValue_saKernel_le (π := π') M' hγ hR q
-  -- `π'` is optimal in `M'`: `P'^π'_SA Q*_M' = P' v*_M'`
-  have h₂ : ∫ w, M'.optQValue γ w ∂(M'.saKernel π' q) = ∫ s, M'.optValue γ s ∂(M'.P q) := by
-    rw [← qValue_eq_optQValue hπ', integral_qValue_saKernel M' hγ hR' q, hπ']
-  have h₃ := mul_le_mul_of_nonneg_left h₁ γ.coe_nonneg
-  rw [integral_sub hint hint', h₂, optQValue_def M γ q, optQValue_def M' γ q]
-  simp only [Pi.add_apply, Pi.sub_apply]
-  linarith
+  simpa using le_optQValue_sub_optQValue_of_sub_le_bellmanEval (ε := 0) hγ hR hR'
+    (fun s ↦ by rw [bellmanEval_optValue_of_value_eq hγ hR' hπ', sub_zero]) p
 
-/-- For two MDPs with finitely many actions, bounded rewards, the same transition kernel and
-`γ < 1`, if the mean rewards of `M'` are at least those of `M`, so are its optimal action values. -/
-theorem optQValue_le_optQValue_of_meanReward_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
-    (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hP : M'.P = M.P)
-    (hr : ∀ q, meanReward M.R q ≤ meanReward M'.R q) :
-    M.optQValue γ ≤ M'.optQValue γ := fun p ↦ by
-  have := Fintype.ofFinite 𝓐
-  -- the componentwise lower bound, with the greedy optimal policy of `M`
-  have hg := measurable_greedy (M := M) (γ := γ) (measurable_optValue hγ hR)
-  have h := le_optQValue_sub_optQValue (M := M') (M' := M) hγ hR' hR
-    (value_greedy_optValue hγ hR hg) p
-  simp only [hP, sub_self, mul_zero, add_zero] at h
-  linarith [integral_nonneg (μ := Kernel.resolvent γ (M.saKernel (Kernel.deterministic _ hg)) p)
-    fun q ↦ sub_nonneg.2 (hr q)]
+/-! ### Uniform bounds on the optimal values -/
 
-/-- For two MDPs with finitely many actions, bounded rewards, the same transition kernel and
+/-- For two MDPs with countably many actions, bounded rewards, the same transition kernel and
 `γ < 1`, if the mean rewards of `M'` are at least those of `M`, so are its optimal values. -/
 theorem optValue_le_optValue_of_meanReward_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hP : M'.P = M.P)
     (hr : ∀ q, meanReward M.R q ≤ meanReward M'.R q) :
-    M.optValue γ ≤ M'.optValue γ := fun s ↦ by
-  rw [← iSup_optQValue hγ hR s, ← iSup_optQValue hγ hR' s]
-  exact ciSup_mono (Finite.bddAbove_range _) fun a ↦
-    optQValue_le_optQValue_of_meanReward_le hγ hR hR' hP hr (s, a)
+    M.optValue γ ≤ M'.optValue γ := by
+  -- the optimal value of `M'` is a supersolution of the optimality equation of `M`
+  refine optValue_le_of_lookahead_le hγ hR (measurable_optValue hγ hR') (abs_optValue_le hγ hR')
+    fun q ↦ le_trans ?_ (optQValue_le_optValue hγ hR' q.1 q.2)
+  rw [lookahead_def, optQValue_def, hP]
+  gcongr
+  exact hr q
 
-/-- For two MDPs `M` and `M'` with finitely many actions, bounded rewards and `γ < 1`, if the mean
+/-- For two MDPs with countably many actions, bounded rewards, the same transition kernel and
+`γ < 1`, if the mean rewards of `M'` are at least those of `M`, so are its optimal action values. -/
+theorem optQValue_le_optQValue_of_meanReward_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hP : M'.P = M.P)
+    (hr : ∀ q, meanReward M.R q ≤ meanReward M'.R q) :
+    M.optQValue γ ≤ M'.optQValue γ := fun q ↦ by
+  rw [optQValue_def, optQValue_def, hP]
+  gcongr
+  exacts [hr q, integrable_optValue hγ hR _, integrable_optValue hγ hR' _,
+    optValue_le_optValue_of_meanReward_le hγ hR hR' hP hr]
+
+omit [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] in
+/-- If the mean rewards of two MDPs differ by at most `δ` and the one-step predictions of `v` by at
+most `ε`, then the lookaheads of `v` differ by at most `δ + γ ε`. -/
+private lemma abs_lookahead_sub_lookahead_le {v : 𝓢 → ℝ}
+    (hδ : ∀ q, |meanReward M.R q - meanReward M'.R q| ≤ δ)
+    (hε : ∀ q, |∫ s, v s ∂(M.P q) - ∫ s, v s ∂(M'.P q)| ≤ ε) (q : 𝓢 × 𝓐) :
+    |M.lookahead γ v q - M'.lookahead γ v q| ≤ δ + γ * ε := by
+  rw [lookahead_def, lookahead_def, add_sub_add_comm, ← mul_sub]
+  refine (abs_add_le _ _).trans (add_le_add (hδ q) ?_)
+  rw [abs_mul, NNReal.abs_eq]
+  exact mul_le_mul_of_nonneg_left (hε q) γ.coe_nonneg
+
+/-- For two MDPs `M` and `M'` with countably many actions, bounded rewards and `γ < 1`, if the mean
+rewards differ by at most `δ` and the one-step predictions of the optimal value `v*` of `M` differ
+by at most `ε`, `|∫ v* dP (s, a) - ∫ v* dP' (s, a)| ≤ ε`, then the optimal values of the two MDPs
+differ by at most `δ / (1 - γ) + γ ε / (1 - γ)`. -/
+theorem abs_optValue_sub_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hδ : ∀ q, |meanReward M.R q - meanReward M'.R q| ≤ δ)
+    (hε : ∀ q, |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤ ε) (s : 𝓢) :
+    |M.optValue γ s - M'.optValue γ s| ≤ δ / (1 - γ) + γ * ε / (1 - γ) := by
+  have hvB := abs_optValue_le hγ hR
+  rw [abs_sub_comm, ← add_div]
+  -- `v*` moves by at most `δ + γ ε` under the optimality operator of `M'`
+  refine abs_optValue_sub_le hγ hR' (measurable_optValue hγ hR) hvB (fun s ↦ ?_) s
+  nth_rw 2 [← bellman_optValue hγ hR]
+  rw [abs_sub_comm, bellman_def, bellman_def]
+  exact abs_ciSup_sub_ciSup_le (bddAbove_range_lookahead hR' hvB s) fun a ↦
+    abs_lookahead_sub_lookahead_le hδ hε (s, a)
+
+/-- For two MDPs `M` and `M'` with countably many actions, bounded rewards and `γ < 1`, if the mean
 rewards differ by at most `δ` and the one-step predictions of the optimal value `v*` of `M` differ
 by at most `ε`, `|∫ v* dP (s, a) - ∫ v* dP' (s, a)| ≤ ε`, then the optimal action values of the two
 MDPs differ by at most `δ / (1 - γ) + γ ε / (1 - γ)`. -/
@@ -319,34 +480,23 @@ theorem abs_optQValue_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(
     (hε : ∀ q, |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤ ε)
     (p : 𝓢 × 𝓐) :
     |M.optQValue γ p - M'.optQValue γ p| ≤ δ / (1 - γ) + γ * ε / (1 - γ) := by
-  have := Fintype.ofFinite 𝓐
-  have hb (π : Kernel 𝓢 𝓐) [IsMarkovKernel π] :=
-    Kernel.abs_integral_resolvent_add_mul_le (κ := M'.saKernel π) hγ hδ hε p
-  -- the greedy policies for the optimal values are optimal stationary policies
-  have hg := measurable_greedy (M := M) (γ := γ) (measurable_optValue hγ hR)
-  have hg' := measurable_greedy (M := M') (γ := γ) (measurable_optValue hγ hR')
-  exact abs_le.2 ⟨(neg_le_of_abs_le (hb _)).trans
-    (le_optQValue_sub_optQValue hγ hR hR' (value_greedy_optValue hγ hR' hg') p),
-    (optQValue_sub_optQValue_le hγ hR hR' (value_greedy_optValue hγ hR hg) p).trans
-      (le_of_abs_le (hb _))⟩
-
-/-- For two MDPs `M` and `M'` with finitely many actions, bounded rewards and `γ < 1`, if the mean
-rewards differ by at most `δ` and the one-step predictions of the optimal value `v*` of `M` differ
-by at most `ε`, `|∫ v* dP (s, a) - ∫ v* dP' (s, a)| ≤ ε`, then the optimal values of the two MDPs
-differ by at most `δ / (1 - γ) + γ ε / (1 - γ)`. -/
-theorem abs_optValue_sub_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
-    (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hδ : ∀ q, |meanReward M.R q - meanReward M'.R q| ≤ δ)
-    (hε : ∀ q, |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤ ε) (s : 𝓢) :
-    |M.optValue γ s - M'.optValue γ s| ≤ δ / (1 - γ) + γ * ε / (1 - γ) := by
-  have h a := abs_le.1 (abs_optQValue_sub_optQValue_le hγ hR hR' hδ hε (s, a))
-  refine abs_sub_le_iff.2 ⟨?_, ?_⟩
-  · rw [sub_le_iff_le_add, ← iSup_optQValue hγ hR s]
-    exact ciSup_le fun a ↦ by linarith [(h a).2, optQValue_le_optValue hγ hR' s a]
-  · rw [sub_le_iff_le_add, ← iSup_optQValue hγ hR' s]
-    exact ciSup_le fun a ↦ by linarith [(h a).1, optQValue_le_optValue hγ hR s a]
+  have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
+  -- the lookahead of `v*` in `M'` is within `δ + γ ε` of `Q*_M`, and within
+  -- `γ (δ + γ ε) / (1 - γ)` of `Q*_M'`
+  have h₁ := abs_lookahead_sub_lookahead_le (γ := γ) hδ hε p
+  have h₂ : |M'.lookahead γ (M.optValue γ) p - M'.lookahead γ (M'.optValue γ) p| ≤
+      γ * (δ / (1 - γ) + γ * ε / (1 - γ)) := by
+    rw [lookahead_def, lookahead_def, add_sub_add_left_eq_sub, ← mul_sub, abs_mul, NNReal.abs_eq,
+      ← integral_sub (integrable_optValue hγ hR _) (integrable_optValue hγ hR' _)]
+    gcongr
+    exact abs_integral_le_of_abs_le (abs_optValue_sub_optValue_le hγ hR hR' hδ hε)
+  rw [optQValue_eq_lookahead, optQValue_eq_lookahead]
+  refine (abs_sub_le _ _ _).trans ((add_le_add h₁ h₂).trans_eq ?_)
+  field_simp
+  ring
 
 /-- **The simulation bound in total variation**, for optimal action values: for two MDPs `M` and
-`M'` with finitely many actions, bounded rewards, `|r| ≤ C` for `M`, and `γ < 1`, if the mean
+`M'` with countably many actions, bounded rewards, `|r| ≤ C` for `M`, and `γ < 1`, if the mean
 rewards differ by at most `δ` and the transition kernels are within `η` in total variation, then
 the optimal action values of the two MDPs differ by at most `δ / (1 - γ) + γ C η / (1 - γ) ^ 2`. -/
 theorem abs_optQValue_sub_optQValue_le_of_tvDist_le (hγ : γ < 1)
@@ -359,7 +509,7 @@ theorem abs_optQValue_sub_optQValue_le_of_tvDist_le (hγ : γ < 1)
     (by rw [sq, ← div_div]; ring)
 
 /-- **The simulation bound in total variation**, for optimal values: for two MDPs `M` and `M'`
-with finitely many actions, bounded rewards, `|r| ≤ C` for `M`, and `γ < 1`, if the mean rewards
+with countably many actions, bounded rewards, `|r| ≤ C` for `M`, and `γ < 1`, if the mean rewards
 differ by at most `δ` and the transition kernels are within `η` in total variation, then the
 optimal values of the two MDPs differ by at most `δ / (1 - γ) + γ C η / (1 - γ) ^ 2`. -/
 theorem abs_optValue_sub_optValue_le_of_tvDist_le (hγ : γ < 1)
@@ -522,7 +672,7 @@ end PolicyVarianceAware
 
 section VarianceAware
 
-variable [Nonempty 𝓢] [Nonempty 𝓐] [Finite 𝓐] {a b : ℝ}
+variable [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] {a b : ℝ}
 
 /-- For two MDPs with mean rewards within `δ` and a one-step error of the optimal value `v*` of `M`
 bounded by `a √(Var_{P' q}(v*)) + b`, the resolvent of the state-action kernel in `M'` of a
@@ -561,8 +711,73 @@ private lemma abs_integral_resolvent_le_of_le_sqrt_variance (hγ : γ < 1)
       _ = a * √(Var[M'.value γ π; M'.P q]) + (a * D + b) := by ring
   exact abs_integral_resolvent_add_le_of_abs_le_sqrt_variance hγ hR' ha hδ h_pt p
 
+/-- For two MDPs with rewards bounded by `C`, mean rewards within `δ` and `γ < 1`, if the one-step
+predictions of the optimal value `v*` of `M` differ by at most `ε` and a stationary policy `π`
+satisfies `v* - ε₀ ≤ T_π v*`, where `T_π` is its evaluation operator in `M`, then the value of `π`
+in `M'` is within `(δ + γ ε + ε₀) / (1 - γ)` of `v*`. -/
+private lemma abs_optValue_sub_value_le_of_sub_le_bellmanEval (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C)
+    (hδ : ∀ q, |meanReward M.R q - meanReward M'.R q| ≤ δ)
+    (hε : ∀ q, |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤ ε) {ε₀ : ℝ}
+    (hπ : ∀ s, M.optValue γ s - ε₀ ≤ M.bellmanEval γ π (M.optValue γ) s) (s : 𝓢) :
+    |M.optValue γ s - M'.value γ π s| ≤ (δ + γ * ε + ε₀) / (1 - γ) := by
+  have hv := measurable_optValue hγ hR
+  have hvB := abs_optValue_le hγ hR
+  rw [abs_sub_comm]
+  refine abs_value_sub_le hγ hR' hv hvB (fun s ↦ (abs_sub_le _ (M.bellmanEval γ π (M.optValue γ) s)
+    _).trans (add_le_add ?_ ?_)) s
+  · rw [abs_sub_comm, bellmanEval_def, bellmanEval_def, ← integral_sub
+      (integrable_lookahead_prodMk_left hR hv hvB s _)
+      (integrable_lookahead_prodMk_left hR' hv hvB s _)]
+    exact abs_integral_le_of_abs_le fun a ↦ abs_lookahead_sub_lookahead_le hδ hε (s, a)
+  · exact abs_sub_le_iff.2 ⟨by linarith [hπ s, bellmanEval_optValue_le (π := π) hγ hR s],
+      by linarith [hπ s]⟩
+
+/-- The variance-aware bound of
+`Learning.MDP.abs_optQValue_sub_optQValue_le_of_le_sqrt_variance`, up to an error
+`γ (a / (1 - γ) + 1) / (1 - γ) ε₀` for every `ε₀ > 0`. -/
+private lemma abs_optQValue_sub_optQValue_le_add_of_le_sqrt_variance (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C)
+    (hδ : ∀ q, |meanReward M.R q - meanReward M'.R q| ≤ δ) (ha : 0 ≤ a)
+    (hε : ∀ q, |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤
+      a * √(Var[M.optValue γ; M'.P q]) + b) {ε₀ : ℝ} (hε₀ : 0 < ε₀) (p : 𝓢 × 𝓐) :
+    |M.optQValue γ p - M'.optQValue γ p| ≤ δ / (1 - γ) + γ * (a * C * √(2 / (1 - γ) ^ 3) +
+      (a * (δ / (1 - γ) + γ * (a * (C / (1 - γ)) + b) / (1 - γ)) + b) / (1 - γ)) +
+      γ * (a / (1 - γ) + 1) / (1 - γ) * ε₀ := by
+  have hv := measurable_optValue hγ hR
+  have hvB := abs_optValue_le hγ hR
+  have hB : 0 ≤ C / (1 - γ) := (abs_nonneg _).trans (hvB (Classical.arbitrary 𝓢))
+  -- the uniform bound on the one-step error, from `√(Var_{P' q}(v*)) ≤ C / (1 - γ)`
+  have hε' (q : 𝓢 × 𝓐) : |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤
+      a * (C / (1 - γ)) + b := by
+    refine (hε q).trans ?_
+    gcongr
+    exact sqrt_variance_le_of_abs_le hv.aemeasurable hB (.of_forall hvB)
+  -- policies `π` and `π'`, nearly greedy for the optimal values of `M` and of `M'`
+  obtain ⟨π, _, hπ⟩ := exists_sub_le_bellmanEval_optValue hγ hR hε₀
+  obtain ⟨π', _, hπ'⟩ := exists_sub_le_bellmanEval_optValue hγ hR' hε₀
+  -- their values in `M'` are within `D` of `v*`
+  set D := (δ + γ * (a * (C / (1 - γ)) + b) + ε₀) / (1 - γ) with hD_def
+  have hD := abs_optValue_sub_value_le_of_sub_le_bellmanEval hγ hR hR' hδ hε' hπ
+  have hD' (s : 𝓢) : |M.optValue γ s - M'.value γ π' s| ≤ D := by
+    refine (abs_sub_le _ (M'.optValue γ s) _).trans ((add_le_add
+      (abs_optValue_sub_optValue_le hγ hR hR' hδ hε' s) ?_).trans_eq
+      (by rw [hD_def, add_div, add_div]))
+    rw [abs_of_nonneg (sub_nonneg.2 (value_le_optValue hγ hR' s)), sub_le_comm]
+    exact sub_div_le_value_of_sub_le_bellmanEval hγ hR' (measurable_optValue hγ hR')
+      (abs_optValue_le hγ hR') hπ' s
+  have h₁ := abs_le.1 (abs_integral_resolvent_le_of_le_sqrt_variance hγ hR hR' hδ ha hε π hD p)
+  have h₂ := abs_le.1 (abs_integral_resolvent_le_of_le_sqrt_variance hγ hR hR' hδ ha hε π' hD' p)
+  have h₃ := optQValue_sub_optQValue_le_of_sub_le_bellmanEval hγ hR hR' hπ p
+  have h₄ := le_optQValue_sub_optQValue_of_sub_le_bellmanEval hγ hR hR' hπ' p
+  refine (abs_le.2 ⟨by linarith [h₂.1], by linarith [h₁.2]⟩ :
+    _ ≤ δ / (1 - γ) + γ * (a * C * √(2 / (1 - γ) ^ 3) + (a * D + b) / (1 - γ)) +
+      γ * ε₀ / (1 - γ)).trans_eq ?_
+  rw [hD_def]
+  ring
+
 /-- **Variance-aware accuracy of the optimal action values** [AJKS, §2.4], with a reward error: for
-two MDPs `M` and `M'` with finitely many actions, mean rewards within `δ`, rewards bounded by `C`
+two MDPs `M` and `M'` with countably many actions, mean rewards within `δ`, rewards bounded by `C`
 and `γ < 1`, if the one-step predictions of the optimal value `v*` of `M` satisfy, for some
 `a ≥ 0` and `b`, the Bernstein-type bound `|∫ v* dP q - ∫ v* dP' q| ≤ a √(Var_{P' q}(v*)) + b` at
 every pair `q`, then the optimal action values satisfy
@@ -577,35 +792,15 @@ theorem abs_optQValue_sub_optQValue_le_of_le_sqrt_variance (hγ : γ < 1)
       a * √(Var[M.optValue γ; M'.P q]) + b) (p : 𝓢 × 𝓐) :
     |M.optQValue γ p - M'.optQValue γ p| ≤ δ / (1 - γ) + γ * (a * C * √(2 / (1 - γ) ^ 3) +
       (a * (δ / (1 - γ) + γ * (a * (C / (1 - γ)) + b) / (1 - γ)) + b) / (1 - γ)) := by
-  have := Fintype.ofFinite 𝓐
-  have hv := measurable_optValue hγ hR
-  have hvB := abs_optValue_le hγ hR
-  have hB : 0 ≤ C / (1 - γ) := (abs_nonneg _).trans (hvB (Classical.arbitrary 𝓢))
-  -- the uniform bound on the one-step error, from `√(Var_{P' q}(v*)) ≤ C / (1 - γ)`
-  have hε' (q : 𝓢 × 𝓐) : |∫ s, M.optValue γ s ∂(M.P q) - ∫ s, M.optValue γ s ∂(M'.P q)| ≤
-      a * (C / (1 - γ)) + b := by
-    refine (hε q).trans ?_
-    gcongr
-    exact sqrt_variance_le_of_abs_le hv.aemeasurable hB (.of_forall hvB)
-  -- the greedy policies for the optimal values are optimal stationary policies
-  have hg := measurable_greedy (M := M) (γ := γ) hv
-  have hg' := measurable_greedy (M := M') (γ := γ) (measurable_optValue hγ hR')
-  have hπ := value_greedy_optValue hγ hR hg
-  have hπ' := value_greedy_optValue hγ hR' hg'
-  -- their values in `M'` are within `D` of `v*`, by the simulation bounds
-  have hD (s : 𝓢) : |M.optValue γ s - M'.value γ (Kernel.deterministic _ hg) s| ≤
-      δ / (1 - γ) + γ * (a * (C / (1 - γ)) + b) / (1 - γ) := by
-    have h := abs_value_sub_value_le (π := Kernel.deterministic _ hg) hγ hR hR' hδ
-      (fun q ↦ by rw [hπ]; exact hε' q) s
-    rwa [hπ] at h
-  have hD' (s : 𝓢) : |M.optValue γ s - M'.value γ (Kernel.deterministic _ hg') s| ≤
-      δ / (1 - γ) + γ * (a * (C / (1 - γ)) + b) / (1 - γ) := by
-    have h := abs_optValue_sub_optValue_le hγ hR hR' hδ hε' s
-    rwa [← hπ'] at h
-  have h₁ := abs_integral_resolvent_le_of_le_sqrt_variance hγ hR hR' hδ ha hε _ hD p
-  have h₂ := abs_integral_resolvent_le_of_le_sqrt_variance hγ hR hR' hδ ha hε _ hD' p
-  exact abs_le.2 ⟨(neg_le_of_abs_le h₂).trans (le_optQValue_sub_optQValue hγ hR hR' hπ' p),
-    (optQValue_sub_optQValue_le hγ hR hR' hπ p).trans (le_of_abs_le h₁)⟩
+  have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
+  set K := γ * (a / (1 - γ) + 1) / (1 - γ)
+  have hK : 0 < K + 1 := by positivity
+  refine le_of_forall_pos_le_add fun η hη ↦
+    (abs_optQValue_sub_optQValue_le_add_of_le_sqrt_variance hγ hR hR' hδ ha hε (div_pos hη hK)
+      p).trans (add_le_add_right ?_ _)
+  -- `K (η / (K + 1)) ≤ η`
+  rw [mul_div_assoc', div_le_iff₀ hK]
+  linarith
 
 /-- The common bound of `Learning.MDP.optQValue_sub_qValue_le_of_le_sqrt_variance` and
 `Learning.MDP.optValue_sub_value_le_of_le_sqrt_variance`: the action values and the values of
@@ -649,7 +844,7 @@ private lemma abs_qValue_sub_qValue_add_abs_qValue_sub_qValue_le (hγ : γ < 1)
       (abs_value_sub_value_le_of_le_sqrt_variance hγ hR hR' hδ ha hα hu hπ hε s)
 
 /-- **Accuracy of the action values of a near-optimal policy of a model** [AKY20, Lemmas 2 and
-10], with a reward error: for two MDPs `M` and `M'` with finitely many actions, mean rewards within
+10], with a reward error: for two MDPs `M` and `M'` with countably many actions, mean rewards within
 `δ`, bounded rewards, rewards of `M` bounded by `C` and `γ < 1`, let `π'` be an optimal stationary
 policy of `M`, and assume that the values `v'^π'` of `π'` and `v'*` of `M'` satisfy the
 Bernstein-type bounds `|∫ v dP q - ∫ v dP' q| ≤ a √(Var_{P q}(v)) + b` at every pair `q`, with the

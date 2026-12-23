@@ -289,8 +289,7 @@ theorem bellmanEval_iterate_succ_sub (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C
     (measurable_bellmanEval hv).sub hv
   have hgi (μ : Measure 𝓢) [IsFiniteMeasure μ] :
       Integrable (fun s' ↦ M.bellmanEval γ π v s' - v s') μ :=
-    (integrable_of_abs_le (measurable_bellmanEval hv) (abs_bellmanEval_le hR hvB) _).sub
-      (integrable_of_abs_le hv hvB _)
+    (integrable_bellmanEval hR hv hvB _).sub (integrable_of_abs_le hv hvB _)
   induction n generalizing s with
   | zero =>
     simp only [zero_add, Function.iterate_one, Function.iterate_zero, id_eq, pow_zero, one_mul,
