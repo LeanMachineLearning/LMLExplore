@@ -21,7 +21,7 @@ logarithm under the i.i.d. law of `Q`, `lowerRate E Q = liminf (1/n) 𝔼_Q[log 
 (`ProbabilityTheory.lowerRate`). A *cash-hedged* e-process for a null `S₁` is an e-process for the
 i.i.d. null that keeps a cash reserve: its values are at least `1/2`
 (`ProbabilityTheory.IsCashHedged`). A process bounded below by a positive constant, a cash-hedged
-e-process in particular, has a nonnegative lower rate at every measure.
+e-process in particular, has a nonnegative lower rate at every probability measure.
 
 ## Main definitions
 
@@ -33,11 +33,11 @@ e-process in particular, has a nonnegative lower rate at every measure.
 ## Main statements
 
 * `ProbabilityTheory.lowerRate_mono`, `ProbabilityTheory.lowerRate_le_of_const_mul_le`: a process
-  at least `E`, or at least `c * E` for a constant `0 < c < ∞`, has a lower rate at least that
-  of `E`.
+  at least `E`, or, at a probability measure, at least `c * E` for a constant `0 < c < ∞`, has a
+  lower rate at least that of `E`.
 * `ProbabilityTheory.lowerRate_nonneg_of_const_le`,
   `ProbabilityTheory.IsCashHedged.lowerRate_nonneg`: a process at least a constant `c ≠ 0`, and a
-  cash-hedged e-process, have a nonnegative lower rate at every measure.
+  cash-hedged e-process, have a nonnegative lower rate at every probability measure.
 * `ProbabilityTheory.IsEProcess.isCashHedged_inv_two_add_inv_two_mul`: `1/2 + E/2` is cash-hedged
   for every e-process `E` for the i.i.d. null.
 
@@ -85,13 +85,6 @@ lemma lowerRate_eq_liminf : lowerRate E Q = liminf (fun n : ℕ ↦
     (∫ᵉ ω, ENNReal.log (E n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop :=
   (rfl)
 
-variable (E) in
-/-- The lower rate at a measure that is not a probability measure is `0`. -/
-lemma lowerRate_of_not_isProbabilityMeasure (hQ : ¬ IsProbabilityMeasure Q) :
-    lowerRate E Q = 0 := by
-  simp [lowerRate_def, LinearGrowth.linearGrowthInf_const,
-    Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ Q) (i := 0) hQ]
-
 /-- **Monotonicity of the lower rate.** If `E ≤ F` pointwise, the lower rate of `F` is at least
 that of `E`. -/
 @[gcongr]
@@ -99,14 +92,11 @@ theorem lowerRate_mono (hEF : ∀ n ω, E n ω ≤ F n ω) : lowerRate E Q ≤ l
   LinearGrowth.linearGrowthInf_monotone fun n ↦ eintegral_mono fun ω ↦ ENNReal.log_le_log (hEF n ω)
 
 /-- **The lower rate up to a constant factor.** If `c * E ≤ F` for a constant `0 < c < ∞`, then
-the lower rate of `F` is at least that of `E`, for `E` almost everywhere measurable under the
-i.i.d. law of `Q`. -/
-theorem lowerRate_le_of_const_mul_le {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
+the lower rate of `F` at a probability measure `Q` is at least that of `E`, for `E` almost
+everywhere measurable under the i.i.d. law of `Q`. -/
+theorem lowerRate_le_of_const_mul_le [IsProbabilityMeasure Q] {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
     (hE : ∀ n, AEMeasurable (E n) (Measure.infinitePi fun _ : ℕ ↦ Q))
     (hEF : ∀ n ω, c * E n ω ≤ F n ω) : lowerRate E Q ≤ lowerRate F Q := by
-  by_cases hQ : IsProbabilityMeasure Q
-  swap
-  · rw [lowerRate_of_not_isProbabilityMeasure E hQ, lowerRate_of_not_isProbabilityMeasure F hQ]
   -- a constant does not change the growth rate, and `log (F n) ≥ log (E n) + log c`
   rw [lowerRate_def, lowerRate_def]
   refine (LinearGrowth.linearGrowthInf_le_of_eventually_le
@@ -122,9 +112,10 @@ theorem lowerRate_le_of_const_mul_le {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c 
 lemma lowerRate_one : lowerRate (1 : ℕ → (ℕ → 𝓧) → ℝ≥0∞) Q = 0 := by
   simp [lowerRate_def, LinearGrowth.linearGrowthInf_const]
 
-/-- A process at least a constant `c ≠ 0` has a nonnegative lower rate at every measure. -/
-theorem lowerRate_nonneg_of_const_le {c : ℝ≥0∞} (hc : c ≠ 0) (hE : ∀ n ω, c ≤ E n ω) :
-    0 ≤ lowerRate E Q := by
+/-- A process at least a constant `c ≠ 0` has a nonnegative lower rate at every probability
+measure. -/
+theorem lowerRate_nonneg_of_const_le [IsProbabilityMeasure Q] {c : ℝ≥0∞} (hc : c ≠ 0)
+    (hE : ∀ n ω, c ≤ E n ω) : 0 ≤ lowerRate E Q := by
   -- compare with the constant process `1`, up to the factor `min c 1`
   rw [← lowerRate_one (Q := Q)]
   exact lowerRate_le_of_const_mul_le (c := min c 1) (lt_min (pos_iff_ne_zero.2 hc) one_pos).ne'
@@ -161,9 +152,9 @@ theorem isCashHedged_one : IsCashHedged (1 : ℕ → (ℕ → 𝓧) → ℝ≥0�
     rw [Pi.one_apply, Pi.one_apply]
     exact ENNReal.inv_le_one.2 one_le_two⟩
 
-/-- A cash-hedged e-process has a nonnegative lower rate at every measure. -/
-theorem IsCashHedged.lowerRate_nonneg (hE : IsCashHedged E S₁) (Q : Measure 𝓧) :
-    0 ≤ lowerRate E Q :=
+/-- A cash-hedged e-process has a nonnegative lower rate at every probability measure. -/
+theorem IsCashHedged.lowerRate_nonneg (hE : IsCashHedged E S₁) (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] : 0 ≤ lowerRate E Q :=
   lowerRate_nonneg_of_const_le (by simp) hE.inv_two_le
 
 end ProbabilityTheory
