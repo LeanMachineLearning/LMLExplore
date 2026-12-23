@@ -303,6 +303,7 @@ private lemma measureReal_not_isConfident_isTVClose_le [IsProbabilityMeasure P] 
   rintro ⟨k, hk, hN, hD⟩
   exact ⟨k, hk, hN, (not_le.1 hD).le⟩
 
+open EpisodicMDP in
 /-- The entrywise confidence event, at the level `L + log (2 S)` that makes room for a union bound
 over the next states, fails with probability at most `2 S A H K exp (-L)`. -/
 private lemma measureReal_not_isConfident_isEntrywiseClose_le [IsProbabilityMeasure P]
@@ -315,7 +316,7 @@ private lemma measureReal_not_isConfident_isEntrywiseClose_le [IsProbabilityMeas
   refine measureReal_not_isConfident_le hM hr fun h p ↦ ?_
   have hS : (0 : ℝ) < 2 * Fintype.card 𝓢 := by have := Fintype.card_pos (α := 𝓢); positivity
   have h2 :=
-    EpisodicMDP.measureReal_exists_lt_sqrt_add_le_abs_sub_stepEmpTrans_singleton_statesEnv_le
+    measureReal_exists_lt_sqrt_add_le_abs_measureReal_singleton_sub_stepEmpTrans_statesEnv_le
       hr h p K (L + Real.log (2 * Fintype.card 𝓢))
   have h_exp : 2 * Fintype.card 𝓢 * Real.exp (-(L + Real.log (2 * Fintype.card 𝓢))) =
       Real.exp (-L) := by

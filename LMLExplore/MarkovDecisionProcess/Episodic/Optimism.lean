@@ -6,9 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
+public import LMLExplore.MarkovDecisionProcess.Episodic.Occupancy
 public import LMLExplore.MarkovDecisionProcess.Episodic.Optimal
-public import LMLExplore.MarkovDecisionProcess.Episodic.PerformanceDifference
 public import LMLExplore.MarkovDecisionProcess.Episodic.Policy
+
+import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # Optimistic value iteration in an episodic MDP
@@ -55,7 +58,8 @@ The state space is a measurable space and the action space is countable, and fin
 * `Learning.MDP.Episodic.EpisodicMDP.integral_optValue_sub_integral_value_optimisticPolicy_le`: the
   suboptimality of the optimistic policy.
 * `integral_optValue_sub_integral_value_optimisticPolicy_le_sum_pow_mul`, in the same namespace: the
-  suboptimality of the optimistic policy for multiplicative errors.
+  suboptimality of the optimistic policy for multiplicative errors, of which the previous bound is
+  the case `ρ = 0`.
 
 ## References
 
@@ -235,51 +239,6 @@ lemma measurable_optimisticPolicy (hb : ∀ h, Measurable fun p : 𝓢 × 𝓐 �
   measurable_argmax.comp (Measurable.of_eval fun _ ↦
     (measurable_optimisticQValue hb h).comp measurable_prodMk_right)
 
-/-- **Suboptimality of the optimistic policy**: let `M` have rewards in `[0, 1]` and let `M'` have
-the same mean rewards. Let `b` be a measurable bonus with values in `[0, B]` that dominates the
-error of the transitions of `M'` on the optimal values of `M`,
-`∫ V*_{h+1} dP_h (s, a) - ∫ V*_{h+1} dP'_h (s, a) ≤ b_h (s, a)` for `h < H`. Then for every initial
-probability measure `μ`, the optimistic policy `π̂` of `M'` satisfies
-`∫ V*_0 dμ - ∫ V^π̂_0 dμ ≤ ∑_h ∫ (b_h + ∫ V̂_{h+1} dP'_h - ∫ V̂_{h+1} dP_h) dd^π̂_h` in `M`, where
-`d^π̂_h` is the occupancy measure of `π̂` in `M` and `V̂` are the optimistic values of `M'`. -/
-theorem integral_optValue_sub_integral_value_optimisticPolicy_le {M' : EpisodicMDP 𝓢 𝓐} {B : ℝ}
-    {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hM : M.RewardsIn (Set.Icc 0 1))
-    (hr : M'.meanReward = M.meanReward) (hb : ∀ h, Measurable fun p : 𝓢 × 𝓐 ↦ b h p.1 p.2)
-    (hbB : ∀ h s a, b h s a ∈ Set.Icc 0 B)
-    (hopt : ∀ h < H, ∀ s a, ∫ s', M.optValue H (h + 1) s' ∂(M.trans h (s, a)) -
-      ∫ s', M.optValue H (h + 1) s' ∂(M'.trans h (s, a)) ≤ b h s a) :
-    ∫ s, M.optValue H 0 s ∂μ - ∫ s, M.value H
-        ((M'.optimisticPolicy H b).toKernel (measurable_optimisticPolicy hb)) 0 s ∂μ ≤
-      ∑ h ∈ range H, ∫ p, (b h p.1 p.2 + ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M'.trans h p) -
-          ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M.trans h p))
-        ∂(M.occupancy
-          ((M'.optimisticPolicy H b).toKernel (measurable_optimisticPolicy hb)) μ h) := by
-  have hr0 (h s a) : 0 ≤ M'.meanReward h s a := hr ▸ (meanReward_mem_Icc hM h s a).1
-  have hb0 (h s a) : 0 ≤ b h s a := (hbB h s a).1
-  have habs {x B : ℝ} (hx : x ∈ Set.Icc 0 B) : |x| ≤ B := (abs_of_nonneg hx.1).trans_le hx.2
-  have hVm := measurable_optimisticValue (M := M') (H := H) hb
-  have hV := optimisticValue_mem_Icc (H := H) hr0 hb0
-  -- the optimistic values dominate the optimal values
-  have h_opt : ∫ s, M.optValue H 0 s ∂μ ≤ ∫ s, M'.optimisticValue H b 0 s ∂μ :=
-    integral_mono (integrable_optValue hM 0)
-      (.of_mem_Icc 0 H (hVm 0).aemeasurable (.of_forall (hV 0)))
-      (optValue_le_optimisticValue hM hr hb hb0 hopt 0)
-  refine (sub_le_sub_right h_opt _).trans ?_
-  refine integral_sub_integral_value_le (V := M'.optimisticValue H b)
-    (Q := M'.optimisticQValue H b) (P' := M'.trans)
-    (hM.mono (Set.Icc_subset_Icc (by norm_num) le_rfl)) (fun h _ ↦ hVm h)
-    (fun h _ s ↦ habs (hV h s)) optimisticValue_self
-    (fun h _ ↦ measurable_optimisticQValue hb h)
-    (fun h _ s a ↦ habs (optimisticQValue_mem_Icc hr0 hb0 h s a)) (fun h _ ↦ hb h)
-    (fun h _ s a ↦ habs (hbB h s a)) (fun h hh s ↦ ?_) (fun h _ s a ↦ ?_)
-  · -- the policy attains the optimistic values
-    have hQ : Measurable (M'.optimisticQValue H b h s) :=
-      (measurable_optimisticQValue hb h).comp measurable_prodMk_left
-    rw [Policy.toKernel_apply, integral_dirac' _ _ hQ.stronglyMeasurable, Policy.extend_of_lt _ hh]
-    exact (optimisticQValue_optimisticPolicy ⟨h, hh⟩ s).ge
-  · rw [← hr]
-    exact min_le_left _ _
-
 /-- **Suboptimality of the optimistic policy, with multiplicative errors** [AJKS, proof of
 Theorem 7.6]: let `M` have rewards in `[0, 1]` and let `M'` have the same mean rewards. Let `b` be a
 nonnegative measurable bonus that dominates the error of the transitions of `M'` on the optimal
@@ -290,7 +249,7 @@ for every initial probability measure `μ`, the optimistic policy `π̂` of `M'`
 `∫ V*_0 dμ - ∫ V^π̂_0 dμ ≤ ∑_{h < H} (1 + ρ) ^ h ∫ c_h dd^π̂_h` in `M`, where `d^π̂_h` is the
 occupancy measure of `π̂` in `M`, if the functions `c_h` are integrable against it. -/
 theorem integral_optValue_sub_integral_value_optimisticPolicy_le_sum_pow_mul
-    [MeasurableSingletonClass 𝓐] {M' : EpisodicMDP 𝓢 𝓐} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
+    {M' : EpisodicMDP 𝓢 𝓐} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
     (hM : M.RewardsIn (Set.Icc 0 1)) (hr : M'.meanReward = M.meanReward)
     (hb : ∀ h, Measurable fun p : 𝓢 × 𝓐 ↦ b h p.1 p.2) (hb0 : ∀ h s a, 0 ≤ b h s a)
     (hopt : ∀ h < H, ∀ s a, ∫ s', M.optValue H (h + 1) s' ∂(M.trans h (s, a)) -
@@ -322,7 +281,10 @@ theorem integral_optValue_sub_integral_value_optimisticPolicy_le_sum_pow_mul
   -- the gap between the optimistic values and the values of the policy satisfies a recursion
   refine h_opt.trans (integral_le_sum_pow_mul_integral_occupancy
     (D := fun h s ↦ M'.optimisticValue H b h s - M.value H π h s) (add_nonneg zero_le_one hρ)
-    (fun h _ ↦ (hVi _ h).sub (integrable_value hM h)) hc (fun h hh s ↦ ?_) (by simp))
+    (fun h _ ↦ (hVi _ h).sub (integrable_value hM h)) hc (fun h hh ↦ ?_) (by simp))
+  have hc_meas := (hc h hh).aestronglyMeasurable
+  rw [occupancy_def] at hc_meas
+  filter_upwards [hc_meas.ae_of_compProd] with s hcs
   set a := M'.optimisticPolicy H b ⟨h, hh⟩ s
   have hπ : π h s = Measure.dirac a := by
     rw [hπ_def, Policy.toKernel_apply, Policy.extend_of_lt _ hh]
@@ -338,8 +300,58 @@ theorem integral_optValue_sub_integral_value_optimisticPolicy_le_sum_pow_mul
       fun s' ↦ sub_le_sub_left (value_le_optValue hM (h + 1) s') _
   have h_split := integral_sub (hVi (M.trans h (s, a)) (h + 1))
     (integrable_value (π := π) (H := H) hM (h + 1))
-  rw [value_of_lt hh, hπ, integral_dirac, integral_dirac, qValue_def]
+  -- the integrand of the recursion is measurable for the Dirac measure at `a`
+  have hD := ((measurable_optimisticValue (M := M') (H := H) hb (h + 1)).sub
+    (measurable_value (M := M) (H := H) (π := π) (h + 1))).stronglyMeasurable
+  have hF : StronglyMeasurable fun a' ↦ (1 + ρ) * ∫ s',
+      (M'.optimisticValue H b (h + 1) s' - M.value H π (h + 1) s') ∂(M.trans h (s, a')) :=
+    (hD.integral_kernel.comp_measurable measurable_prodMk_left).const_mul (1 + ρ)
+  rw [hπ] at hcs ⊢
+  have h_dirac := (hcs.add hF.aestronglyMeasurable).integral_dirac
+  simp only [Pi.add_apply] at h_dirac
+  have hVπ_eq : M.value H π h s = M.qValue H π h s a := M.value_toKernel_fin _ ⟨h, hh⟩ s
+  rw [h_dirac, hVπ_eq, qValue_def]
   linarith [herr h hh s a, mul_le_mul_of_nonneg_left hVπ hρ]
+
+/-- **Suboptimality of the optimistic policy**: let `M` have rewards in `[0, 1]` and let `M'` have
+the same mean rewards. Let `b` be a measurable bonus with values in `[0, B]` that dominates the
+error of the transitions of `M'` on the optimal values of `M`,
+`∫ V*_{h+1} dP_h (s, a) - ∫ V*_{h+1} dP'_h (s, a) ≤ b_h (s, a)` for `h < H`. Then for every initial
+probability measure `μ`, the optimistic policy `π̂` of `M'` satisfies
+`∫ V*_0 dμ - ∫ V^π̂_0 dμ ≤ ∑_h ∫ (b_h + ∫ V̂_{h+1} dP'_h - ∫ V̂_{h+1} dP_h) dd^π̂_h` in `M`, where
+`d^π̂_h` is the occupancy measure of `π̂` in `M` and `V̂` are the optimistic values of `M'`. -/
+theorem integral_optValue_sub_integral_value_optimisticPolicy_le {M' : EpisodicMDP 𝓢 𝓐} {B : ℝ}
+    {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hM : M.RewardsIn (Set.Icc 0 1))
+    (hr : M'.meanReward = M.meanReward) (hb : ∀ h, Measurable fun p : 𝓢 × 𝓐 ↦ b h p.1 p.2)
+    (hbB : ∀ h s a, b h s a ∈ Set.Icc 0 B)
+    (hopt : ∀ h < H, ∀ s a, ∫ s', M.optValue H (h + 1) s' ∂(M.trans h (s, a)) -
+      ∫ s', M.optValue H (h + 1) s' ∂(M'.trans h (s, a)) ≤ b h s a) :
+    ∫ s, M.optValue H 0 s ∂μ - ∫ s, M.value H
+        ((M'.optimisticPolicy H b).toKernel (measurable_optimisticPolicy hb)) 0 s ∂μ ≤
+      ∑ h ∈ range H, ∫ p, (b h p.1 p.2 + ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M'.trans h p) -
+          ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M.trans h p))
+        ∂(M.occupancy
+          ((M'.optimisticPolicy H b).toKernel (measurable_optimisticPolicy hb)) μ h) := by
+  have hr0 (h s a) : 0 ≤ M'.meanReward h s a := hr ▸ (meanReward_mem_Icc hM h s a).1
+  have hb0 (h s a) : 0 ≤ b h s a := (hbB h s a).1
+  -- the expectations of the optimistic values at the next states are integrable
+  have hVi (κ : Kernel (𝓢 × 𝓐) 𝓢) [IsMarkovKernel κ] (ν : Measure (𝓢 × 𝓐)) [IsFiniteMeasure ν]
+      (h : ℕ) : Integrable (fun p ↦ ∫ s', M'.optimisticValue H b h s' ∂(κ p)) ν :=
+    .of_mem_Icc 0 H
+      (measurable_optimisticValue hb h).stronglyMeasurable.integral_kernel.measurable.aemeasurable
+      (.of_forall fun _ ↦ integral_mem_Icc_of_ae_mem_Icc
+        (measurable_optimisticValue hb h).aemeasurable
+        (.of_forall (optimisticValue_mem_Icc hr0 hb0 h)))
+  have hbi (ν : Measure (𝓢 × 𝓐)) [IsFiniteMeasure ν] (h : ℕ) :
+      Integrable (fun p ↦ b h p.1 p.2) ν :=
+    .of_mem_Icc 0 B (hb h).aemeasurable (.of_forall fun p ↦ hbB h p.1 p.2)
+  -- the case `ρ = 0` of the bound with multiplicative errors
+  have h_main := integral_optValue_sub_integral_value_optimisticPolicy_le_sum_pow_mul (μ := μ)
+    (c := fun h s a ↦ b h s a + ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M'.trans h (s, a)) -
+      ∫ s', M'.optimisticValue H b (h + 1) s' ∂(M.trans h (s, a))) hM hr hb hb0 hopt le_rfl
+    (fun h _ ↦ ((hbi _ h).add (hVi (M'.trans h) _ (h + 1))).sub (hVi (M.trans h) _ (h + 1)))
+    (fun h _ s a ↦ by simp)
+  simpa only [add_zero, one_pow, one_mul] using h_main
 
 end Policy
 

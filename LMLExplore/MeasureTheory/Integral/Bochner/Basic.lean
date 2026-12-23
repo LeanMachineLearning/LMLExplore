@@ -16,7 +16,8 @@ import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
-truncations from above, of logarithms `log (1 + h / c)` and under combinations of measures
+truncations from above, of logarithms `log (1 + h / c)`, under combinations of measures and under
+Dirac measures
 
 ## Main statements
 
@@ -74,6 +75,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   (at least `c`) under the finite nonnegative (convex) combinations of members of `S`. They are
   used to bound integrals against signed combinations by the total variation
   (`ProbabilityTheory.le_mul_tvDist_of_isExactEVar`).
+* `MeasureTheory.AEStronglyMeasurable.integral_dirac`: the integral under the Dirac measure at `a`
+  of a function that is almost everywhere strongly measurable for this measure is its value at `a`,
+  also when the singleton `{a}` is not measurable.
 
 ## Implementation notes
 
@@ -467,5 +471,23 @@ theorem Integrable.tendsto_integral_min {f : Ω → ℝ} (hf : Integrable f μ) 
     exact min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))
 
 end Truncation
+
+section Dirac
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [CompleteSpace E] {f : α → E} {a : α}
+
+/-- The integral under the Dirac measure at `a` of a function that is almost everywhere strongly
+measurable for this measure is its value at `a`. The singleton `{a}` need not be measurable. -/
+theorem AEStronglyMeasurable.integral_dirac (hf : AEStronglyMeasurable f (Measure.dirac a)) :
+    ∫ x, f x ∂(Measure.dirac a) = f a := by
+  rw [integral_congr_ae hf.ae_eq_mk, integral_dirac' _ _ hf.stronglyMeasurable_mk]
+  -- a set of outer measure zero for the Dirac measure at `a` does not contain `a`
+  by_contra h
+  have h_le := Measure.le_dirac_apply (s := {x | f x ≠ hf.mk f x}) (a := a)
+  rw [Set.indicator_of_mem (by simpa using Ne.symm h), ae_iff.1 hf.ae_eq_mk] at h_le
+  simp at h_le
+
+end Dirac
 
 end MeasureTheory

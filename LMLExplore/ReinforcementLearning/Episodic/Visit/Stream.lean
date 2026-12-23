@@ -76,9 +76,9 @@ In the namespace `Learning.MDP.Episodic.EpisodicMDP`:
   empirical transition kernel of a step, at all episodes.
 * `measureReal_exists_lt_sqrt_lt_abs_integral_sub_stepEmpTrans_statesEnv_le`,
   `measureReal_exists_lt_sqrt_le_tvDist_stepEmpTrans_statesEnv_le`,
-  `measureReal_exists_lt_sqrt_add_le_abs_sub_stepEmpTrans_singleton_statesEnv_le`: the
-  resulting confidence events for the next-state means of a bounded function, for the transitions in
-  total variation, and for the probabilities of all the next states.
+  `measureReal_exists_lt_sqrt_add_le_abs_measureReal_singleton_sub_stepEmpTrans_statesEnv_le`:
+  the resulting confidence events for the next-state means of a bounded function, for the
+  transitions in total variation, and for the probabilities of all the next states.
 
 ## Implementation notes
 
@@ -375,7 +375,7 @@ algorithm in `M.statesEnv H μ`, let `q s'` be the probability of `s'` under `M.
 by the step `h` and some next state `s'` has a probability under the empirical transition kernel of
 the step `h` at `p` that deviates from `q s'` by at least `√(2 (q s') x / N) + x / (3 N)` is at most
 `n * (2 * Nat.card 𝓢 * exp (-x))`. -/
-theorem measureReal_exists_lt_sqrt_add_le_abs_sub_stepEmpTrans_singleton_statesEnv_le
+theorem measureReal_exists_lt_sqrt_add_le_abs_measureReal_singleton_sub_stepEmpTrans_statesEnv_le
     (hr : IsAlgEnvSeq O X Y alg (M.statesEnv H μ) P) (h : Fin H) (p : 𝓢 × 𝓐) (n : ℕ) (x : ℝ) :
     P.real {ω | ∃ k < n, pullCount (fun i ω ↦ stepPair (X i ω) (Y i ω) h) p k ω ≠ 0 ∧
       ∃ s', √(2 * (M.trans h p).real {s'} * x /

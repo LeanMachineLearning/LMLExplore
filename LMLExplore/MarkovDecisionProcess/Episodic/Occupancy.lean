@@ -53,8 +53,8 @@ episodic counterparts of those of the discounted occupancy measure `Learning.MDP
 * `Learning.MDP.Episodic.EpisodicMDP.integral_eq_sum_integral_occupancy_add`: the telescoping
   identity for a bounded measurable sequence of functions of the state.
 * `Learning.MDP.Episodic.EpisodicMDP.integral_le_sum_pow_mul_integral_occupancy`: a backward
-  recursion `D_h s ≤ ∫ (c_h (s, a) + q ∫ D_{h+1} dP_h (s, a)) dπ_h(a | s)` with `D_H ≤ 0` gives
-  `∫ D_0 dμ ≤ ∑_{h < H} q ^ h ∫ c_h dd^π_h`.
+  recursion `D_h s ≤ ∫ (c_h (s, a) + q ∫ D_{h+1} dP_h (s, a)) dπ_h(a | s)` for `μ_h`-almost every
+  `s`, with `D_H ≤ 0`, gives `∫ D_0 dμ ≤ ∑_{h < H} q ^ h ∫ c_h dd^π_h`.
 * `Learning.MDP.Episodic.EpisodicMDP.integral_qValue_occupancy`: before the horizon, the integral
   of `Q^π_h` against `d^π_h` is the integral of `V^π_h` against `μ_h`.
 * `Learning.MDP.Episodic.EpisodicMDP.integral_value_eq_sum_integral_occupancy`: the value of `π`
@@ -175,14 +175,14 @@ lemma integral_sub_integral_stateMarginal [SFinite μ] [∀ h, IsMarkovKernel (�
 
 /-- **Backward recursions along the occupancy measures.** For a Markov policy `π`, an s-finite
 initial measure `μ`, a horizon `H` and `q ≥ 0`, let `D h : 𝓢 → ℝ` and `c h : 𝓢 → 𝓐 → ℝ` satisfy
-`D h s ≤ ∫ (c h s a + q ∫ D (h + 1) dP_h (s, a)) dπ_h(a | s)` for `h < H`, and `D H ≤ 0`. Then
-`∫ D 0 dμ ≤ ∑_{h < H} q ^ h ∫ c h dd^π_h`. The functions are assumed integrable against the laws
-of the states and of the state-action pairs of the steps. -/
+`D h s ≤ ∫ (c h s a + q ∫ D (h + 1) dP_h (s, a)) dπ_h(a | s)` for `h < H` and almost every state `s`
+of the step `h`, and `D H ≤ 0`. Then `∫ D 0 dμ ≤ ∑_{h < H} q ^ h ∫ c h dd^π_h`. The functions are
+assumed integrable against the laws of the states and of the state-action pairs of the steps. -/
 theorem integral_le_sum_pow_mul_integral_occupancy [SFinite μ] [∀ h, IsMarkovKernel (π h)]
     {D : ℕ → 𝓢 → ℝ} {c : ℕ → 𝓢 → 𝓐 → ℝ} {q : ℝ} {H : ℕ} (hq : 0 ≤ q)
     (hD : ∀ h ≤ H, Integrable (D h) (stateMarginal M.trans π μ h))
     (hc : ∀ h < H, Integrable (fun p : 𝓢 × 𝓐 ↦ c h p.1 p.2) (M.occupancy π μ h))
-    (hDc : ∀ h < H, ∀ s,
+    (hDc : ∀ h < H, ∀ᵐ s ∂(stateMarginal M.trans π μ h),
       D h s ≤ ∫ a, (c h s a + q * ∫ s', D (h + 1) s' ∂(M.trans h (s, a))) ∂(π h s))
     (hDH : ∀ s, D H s ≤ 0) :
     ∫ s, D 0 s ∂μ ≤ ∑ h ∈ range H, q ^ h * ∫ p, c h p.1 p.2 ∂(M.occupancy π μ h) := by
@@ -200,7 +200,7 @@ theorem integral_le_sum_pow_mul_integral_occupancy [SFinite μ] [∀ h, IsMarkov
       at h_eq
     rw [h_eq]
     rw [occupancy_def] at h_int
-    exact integral_mono (hD h hh.le) h_int.integral_measure_compProd (hDc h hh)
+    exact integral_mono_ae (hD h hh.le) h_int.integral_measure_compProd (hDc h hh)
   -- iterate it over the first `n` steps
   have h_iter (n : ℕ) (hn : n ≤ H) : ∫ s, D 0 s ∂μ ≤
       ∑ h ∈ range n, q ^ h * ∫ p, c h p.1 p.2 ∂(M.occupancy π μ h) +
