@@ -11,7 +11,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.Finite
 import LMLExplore.MeasureTheory.Measure.Prod
 
 /-!
-# The mutual information: zeros, and countable and finite types
+# The mutual information: zeros and finite types
 
 The mutual information of a joint law `ρ` on `α × β` is Statlib's `ProbabilityTheory.mutualInfo ρ`,
 the Kullback–Leibler divergence of `ρ` from the product of its marginals. On finite types with
@@ -21,9 +21,6 @@ exactly when the kernel `κ` is `μ`-almost everywhere constant.
 
 ## Main statements
 
-* `ProbabilityTheory.absolutelyContinuous_fst_prod_snd`: on countable types with measurable
-  singletons, an s-finite measure is absolutely continuous with respect to the product of its
-  marginals.
 * `ProbabilityTheory.mutualInfo_ne_top`: on finite types with measurable singletons, the mutual
   information of a finite measure is finite.
 * `ProbabilityTheory.toReal_mutualInfo_eq_sum_negMulLog`: on finite types with measurable
@@ -53,30 +50,14 @@ theorem mutualInfo_compProd_eq_zero_iff [MeasurableSpace.CountableOrCountablyGen
     Filter.EventuallyEq]
   simp_rw [Kernel.const_apply]
 
-/-! ### Countable and finite types -/
+/-! ### Finite types -/
 
 variable [MeasurableSingletonClass α] [MeasurableSingletonClass β]
-
-/-- On countable types with measurable singletons, an s-finite measure on `α × β` is absolutely
-continuous with respect to the product of its marginals. -/
-theorem absolutelyContinuous_fst_prod_snd [Countable α] [Countable β] [SFinite ρ] :
-    ρ ≪ ρ.fst.prod ρ.snd := by
-  refine .mk fun s _ hs ↦ ?_
-  rw [← Set.biUnion_of_singleton s, measure_biUnion_null_iff s.to_countable]
-  intro p hp
-  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by
-    rw [← Measure.prod_prod, Set.singleton_prod_singleton]
-    exact measure_mono_null (Set.singleton_subset_iff.2 hp) hs
-  rcases mul_eq_zero.1 h with h | h
-  · rw [Measure.fst_apply (measurableSet_singleton _)] at h
-    exact measure_mono_null (by simp) h
-  · rw [Measure.snd_apply (measurableSet_singleton _)] at h
-    exact measure_mono_null (by simp) h
 
 /-- On finite types with measurable singletons, the mutual information of a finite measure is
 finite. -/
 theorem mutualInfo_ne_top [Finite α] [Finite β] [IsFiniteMeasure ρ] : mutualInfo ρ ≠ ∞ :=
-  klDiv_ne_top absolutelyContinuous_fst_prod_snd Integrable.of_finite
+  klDiv_ne_top Measure.absolutelyContinuous_fst_prod_snd Integrable.of_finite
 
 /-- **The mutual information as a difference of entropies**: on finite types with measurable
 singletons, the mutual information of a probability measure `ρ` on `α × β` is
@@ -84,7 +65,7 @@ singletons, the mutual information of a probability measure `ρ` on `α × β` i
 theorem toReal_mutualInfo_eq_sum_negMulLog [Fintype α] [Fintype β] [IsProbabilityMeasure ρ] :
     (mutualInfo ρ).toReal = ∑ a, negMulLog (ρ.fst.real {a}) + ∑ b, negMulLog (ρ.snd.real {b}) -
       ∑ p, negMulLog (ρ.real {p}) := by
-  have hac := absolutelyContinuous_fst_prod_snd (ρ := ρ)
+  have hac := Measure.absolutelyContinuous_fst_prod_snd (ρ := ρ)
   have hfst (a : α) := Measure.fst_real_singleton (ρ := ρ) a
   have hsnd (b : β) := Measure.snd_real_singleton (ρ := ρ) b
   have hterm (p : α × β) : ρ.real {p} * log (ρ.real {p} / (ρ.fst.prod ρ.snd).real {p}) =
