@@ -10,12 +10,13 @@ public import LMLExplore.Probability.MarkovChain.MarkovProperty
 public import LMLExplore.Probability.Martingale.SubGaussian
 public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import Mathlib.Probability.Martingale.Basic
+public import TauCeti.Probability.MarkovChain.Filtered.Basic
 
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 import Statlib.ForMathlib.Probability.Process.Filtration
-import TauCeti.Probability.MarkovChain.Filtered.Basic
+import TauCeti.Probability.MarkovChain.Filtered.Path
 
 /-!
 # The Poisson equation along a Markov chain
@@ -31,7 +32,8 @@ invariant law `π`), then `∑ k < n, (f (X k) - c) = g (X 0) - g (X n) + M n`, 
 Hoeffding's lemma and the Azuma–Hoeffding inequality then give, for every `b ≥ osc g`, the
 concentration bound `P(|(1 / n) ∑ k < n, f (X k) - c| ≥ ε) ≤ 2 exp (-2 (n ε - b)₊ ^ 2 / (n b ^ 2))`,
 and the Borel–Cantelli lemma the law of large numbers: `(1 / n) ∑ k < n, f (X k) → c` almost
-surely and in mean square.
+surely and in mean square. When `κ` is uniformly ergodic, the averages tend almost surely to
+`∫ f dπ` for the states of any homogeneous Markov chain with kernel `κ`, for any filtration.
 
 The state space `α` is any measurable space: the conditional sub-Gaussian bound on the increments is
 `LMLExplore.IsCondSubgaussian`, which does not go through regular conditional distributions.
@@ -47,6 +49,8 @@ The state space `α` is any measurable space: the conditional sub-Gaussian bound
 * `MeasureTheory.Measure.ae_tendsto_average_markovChainLaw`,
   `MeasureTheory.Measure.tendsto_integral_sq_average_sub_markovChainLaw`: the law of large numbers,
   almost surely and in mean square.
+* `TauCeti.Probability.IsMarkovChain.ae_tendsto_average`: the almost sure law of large numbers for
+  the states of a uniformly ergodic chain.
 
 ## References
 
@@ -343,3 +347,33 @@ theorem tendsto_integral_sq_average_sub_markovChainLaw (hg : g - κ.integralCLM 
   simpa only [integral_zero] using h
 
 end MeasureTheory.Measure
+
+namespace TauCeti.Probability.IsMarkovChain
+
+open ProbabilityTheory
+
+variable {Ω α : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace α] {μ : Measure Ω}
+  [IsProbabilityMeasure μ] {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → α} {κ : Kernel α α}
+  [IsMarkovKernel κ] {π : Measure α} [IsProbabilityMeasure π]
+
+/-- **The law of large numbers for a uniformly ergodic Markov chain**, from any initial law: the
+averages of a bounded measurable function of the states tend almost surely to its integral for the
+invariant law. -/
+theorem ae_tendsto_average (h : IsMarkovChain ℱ X κ μ) (hκ : κ.IsUniformlyErgodic)
+    (hπ : κ.Invariant π) {f : α → ℝ} (hf : Measurable f) (hfb : ∃ C : ℝ, ∀ x, ‖f x‖ ≤ C) :
+    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ k ∈ range n, f (X k ω)) atTop
+      (𝓝 (∫ x, f x ∂π)) := by
+  obtain ⟨C, hC⟩ := hfb
+  obtain ⟨m, hm⟩ := hκ.exists_dobrushinCoeff_pow_le
+  set F := boundedMeasurable.mk f hf ⟨C, Set.forall_mem_range.2 hC⟩
+  have hF : ((F : ℓ^∞(α, ℝ)) : α → ℝ) = f := boundedMeasurable.coeFn_mk ..
+  have hX (n : ℕ) : Measurable (X n) := h.adapted.measurable
+  have hlaw : μ.map (fun ω n ↦ X n ω) = markovChainLaw (μ.map (X 0)) κ := by
+    simpa [processShift_eq_shift_iterate, Function.comp_def] using
+      h.map_processShift_restrict 0 MeasurableSet.univ
+  have hlim := Measure.ae_tendsto_average_markovChainLaw (ν := μ.map (X 0))
+    (Kernel.poissonSolution_sub_integralCLM hπ (hm.trans_lt (by norm_num)) F)
+  rw [← hlaw, hF] at hlim
+  exact ae_of_ae_map (by fun_prop) hlim
+
+end TauCeti.Probability.IsMarkovChain

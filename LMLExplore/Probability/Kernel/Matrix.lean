@@ -30,6 +30,8 @@ functions. These facts describe the fixed vectors of `P`, such as the long-run a
 
 * `ProbabilityTheory.Kernel.toMatrix_map_coe_mulVec`: `(P f) a = ∫ x, f x ∂(κ a)`.
 * `ProbabilityTheory.Kernel.toMatrix_map_coe_pow`: the real matrix of `κ ^ n` is `P ^ n`.
+* `ProbabilityTheory.Kernel.pow_add_apply_real_singleton`: the Chapman–Kolmogorov equation for the
+  real masses `((κ ^ (m + n)) a).real {b}`.
 * `ProbabilityTheory.Kernel.toMatrix_map_coe_mem_rowStochastic`: `P` is row-stochastic.
 * `ProbabilityTheory.Kernel.eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass`: a
   harmonic function is constant on each closed communicating class, and
@@ -70,6 +72,14 @@ theorem toMatrix_map_coe_mulVec [IsFiniteKernel κ] (f : α → ℝ) (a : α) :
 theorem toMatrix_map_coe_pow [DecidableEq α] [IsFiniteKernel κ] (n : ℕ) :
     (κ ^ n).toMatrix.map ((↑) : ℝ≥0 → ℝ) = κ.toMatrix.map (↑) ^ n := by
   simpa [toMatrix_pow] using map_pow (NNReal.toRealHom.mapMatrix (m := α)) κ.toMatrix n
+
+/-- **The Chapman–Kolmogorov equation on a finite space**, for the real masses of the points: a sum
+over the intermediate state. -/
+theorem pow_add_apply_real_singleton [IsFiniteKernel κ] (m n : ℕ) (a b : α) :
+    ((κ ^ (m + n)) a).real {b} = ∑ c, ((κ ^ m) a).real {c} * ((κ ^ n) c).real {b} := by
+  classical
+  rw [← toMatrix_map_coe_apply, toMatrix_map_coe_pow, _root_.pow_add, Matrix.mul_apply]
+  simp only [← toMatrix_map_coe_pow, toMatrix_map_coe_apply]
 
 /-- The real transition matrix of a Markov kernel is row-stochastic. -/
 theorem toMatrix_map_coe_mem_rowStochastic [DecidableEq α] [IsMarkovKernel κ] :

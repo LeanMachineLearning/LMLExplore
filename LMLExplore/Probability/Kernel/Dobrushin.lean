@@ -69,8 +69,8 @@ and the span contraction of the Bellman operators of Markov decision processes a
   invariant probability measure, and the geometric convergence to it.
 * `ProbabilityTheory.Kernel.isUniformlyErgodic_iff_exists_dobrushinCoeff_pow_lt_one`: on a
   nonempty space, a Markov kernel is uniformly ergodic if and only if `δ(κ ^ m) < 1` for some `m`.
-* `ProbabilityTheory.Kernel.IsUniformlyErgodic.pow`: the powers of a uniformly ergodic kernel are
-  uniformly ergodic.
+* `ProbabilityTheory.Kernel.IsUniformlyErgodic.pow`: the nonzero powers of a uniformly ergodic
+  kernel are uniformly ergodic.
 * `ProbabilityTheory.Kernel.IsUniformlyErgodic.apply_eq_of_pow_two_apply_eq`: if the first two steps
   from a point have the same law, this law is the invariant one.
 
@@ -509,13 +509,14 @@ theorem IsUniformlyErgodic.apply_eq_of_pow_two_apply_eq (h : IsUniformlyErgodic 
   obtain ⟨m, hm⟩ := h.exists_dobrushinCoeff_pow_le
   have hlim := (tendsto_dobrushinCoeff_pow κ (hm.trans_lt (by norm_num))).const_mul 2
   rw [mul_zero] at hlim
+  have hstep : κ ∘ₘ κ x = κ x := by rwa [pow_two, mul_eq_comp, comp_apply] at hx
   -- the law of every step from `x` is `κ x`
   have hpow (n : ℕ) : (κ ^ (n + 1)) x = κ x := by
     induction n with
     | zero => simp
     | succ n ih =>
-      rw [add_assoc, one_add_one_eq_two, Kernel.pow_add, comp_apply, hx, ← comp_apply,
-        ← mul_eq_comp, ← pow_succ, ih]
+      rw [pow_succ', mul_eq_comp, comp_apply, ih]
+      exact hstep
   have h0 : tvDist (κ x) π ≤ 0 := ge_of_tendsto' ((tendsto_add_atTop_iff_nat 1).2 hlim) fun n ↦ by
     simpa only [hpow] using tvDist_pow_apply_le_two_mul_dobrushinCoeff hπ (n + 1) x
   exact tvDist_eq_zero_iff.1 (h0.antisymm tvDist_nonneg)

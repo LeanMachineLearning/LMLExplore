@@ -32,19 +32,15 @@ the averages of a function of two successive states, which give the frequencies 
 * `TauCeti.Probability.IsMarkovChain.subsample`: the chain read along `r, r + m, r + 2 m, …`.
 * `TauCeti.Probability.IsMarkovChain.ae_tendsto_average_sub_integral`: a function of the blocks and
   its conditional means have the same averages in the limit.
-* `TauCeti.Probability.IsMarkovChain.ae_tendsto_average`: the law of large numbers for the states of
-  a uniformly ergodic chain.
-* `TauCeti.Probability.IsMarkovChain.ae_tendsto_average_block`: the law of large numbers for its
-  blocks.
-* `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
-  function of the first states, as a sum.
+* `TauCeti.Probability.IsMarkovChain.ae_tendsto_average_block`: the law of large numbers for the
+  blocks of a uniformly ergodic chain.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory Filter Topology LMLExplore
 open Finset (range)
-open scoped ENNReal lp
+open scoped ENNReal
 
 namespace TauCeti.Probability.IsMarkovChain
 
@@ -60,6 +56,12 @@ theorem subsample (h : IsMarkovChain ℱ X κ μ) (r m : ℕ) :
   · exact (h.adapted (r + m * k)).mono
       (Filtration.indexComap_apply ℱ (mul_right_mono.const_add r) k).ge le_rfl
   · simpa [mul_add, add_assoc] using h.condExp_add (r + m * n) m hf hb
+
+/-- The mean of a bounded function of the first states of a chain has the same bound. -/
+private lemma norm_integral_prefix_markovChainKernel_le {m : ℕ} {F : (Fin (m + 1) → α) → ℝ} {C : ℝ}
+    (hC : ∀ w, ‖F w‖ ≤ C) (x : α) : ‖∫ w, F (fun i ↦ w i) ∂κ.markovChainKernel x‖ ≤ C := by
+  simp only [Real.norm_eq_abs] at hC ⊢
+  exact abs_integral_le_of_abs_le fun w ↦ hC _
 
 /-- **Blocks and their conditional means have the same averages.** For a bounded measurable
 function `F` of `m + 1` successive states of a Markov chain, the averages over `k < n` of the
@@ -77,9 +79,7 @@ theorem ae_tendsto_average_sub_integral (h : IsMarkovChain ℱ X κ μ) (r m : �
   have hG : Measurable G := by fun_prop
   set H : α → ℝ := fun x ↦ ∫ w, G w ∂κ.markovChainKernel x
   have hH : StronglyMeasurable H := hG.stronglyMeasurable.integral_kernel
-  have hHC (x : α) : ‖H x‖ ≤ C :=
-    (norm_integral_le_of_norm_le_const (C := C)
-      (ae_of_all _ fun w : ℕ → α ↦ hC _)).trans_eq (by simp)
+  have hHC (x : α) : ‖H x‖ ≤ C := norm_integral_prefix_markovChainKernel_le hC x
   -- the difference of the block of index `k`, known at the end of the block
   set D : ℕ → Ω → ℝ := fun k ω ↦ G (processShift X (r + m * k) ω) - H (X (r + m * k) ω)
   have hblock (k : ℕ) (ω : Ω) :
@@ -118,26 +118,6 @@ theorem ae_tendsto_average_sub_integral (h : IsMarkovChain ℱ X κ μ) (r m : �
 
 variable {π : Measure α} [IsProbabilityMeasure π] [IsProbabilityMeasure μ]
 
-/-- **The law of large numbers for a uniformly ergodic Markov chain**, from any initial law: the
-averages of a bounded measurable function of the states tend almost surely to its integral for the
-invariant law. -/
-theorem ae_tendsto_average (h : IsMarkovChain ℱ X κ μ) (hκ : κ.IsUniformlyErgodic)
-    (hπ : κ.Invariant π) {f : α → ℝ} (hf : Measurable f) (hfb : ∃ C : ℝ, ∀ x, ‖f x‖ ≤ C) :
-    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ k ∈ range n, f (X k ω)) atTop
-      (𝓝 (∫ x, f x ∂π)) := by
-  obtain ⟨C, hC⟩ := hfb
-  obtain ⟨m, hm⟩ := hκ.exists_dobrushinCoeff_pow_le
-  set F := boundedMeasurable.mk f hf ⟨C, Set.forall_mem_range.2 hC⟩
-  have hF : ((F : ℓ^∞(α, ℝ)) : α → ℝ) = f := boundedMeasurable.coeFn_mk ..
-  have hX (n : ℕ) : Measurable (X n) := h.adapted.measurable
-  have hlaw : μ.map (fun ω n ↦ X n ω) = markovChainLaw (μ.map (X 0)) κ := by
-    simpa [processShift_eq_shift_iterate, Function.comp_def] using
-      h.map_processShift_restrict 0 MeasurableSet.univ
-  have hlim := Measure.ae_tendsto_average_markovChainLaw (ν := μ.map (X 0))
-    (Kernel.poissonSolution_sub_integralCLM hπ (hm.trans_lt (by norm_num)) F)
-  rw [← hlaw, hF] at hlim
-  exact ae_of_ae_map (by fun_prop) hlim
-
 /-- **The law of large numbers for the blocks of a uniformly ergodic Markov chain**, from any
 initial law: for `m ≠ 0`, the averages over `k < n` of a bounded measurable function of the block
 `(X (r + m k), …, X (r + m k + m))` tend almost surely to its expectation for the first `m + 1`
@@ -153,27 +133,10 @@ theorem ae_tendsto_average_block (h : IsMarkovChain ℱ X κ μ) (hκ : κ.IsUni
   have hmean := (h.subsample r m).ae_tendsto_average (hκ.pow hm) (hπ.pow m)
     (f := fun x ↦ ∫ w, F (fun i ↦ w i) ∂κ.markovChainKernel x)
     hG.stronglyMeasurable.integral_kernel.measurable
-    ⟨C, fun x ↦ (norm_integral_le_of_norm_le_const (C := C)
-      (ae_of_all _ fun w : ℕ → α ↦ hC _)).trans_eq (by simp)⟩
+    ⟨C, norm_integral_prefix_markovChainKernel_le hC⟩
   rw [Measure.markovChainLaw_eq_comp, Measure.integral_bind (Kernel.aemeasurable _)
     (.of_bound hG.aestronglyMeasurable C (ae_of_all _ fun w ↦ hC _))]
   filter_upwards [h.ae_tendsto_average_sub_integral r m hF ⟨C, hC⟩, hmean] with ω h1 h2
   simpa [Finset.sum_sub_distrib, mul_sub] using h1.add h2
 
 end TauCeti.Probability.IsMarkovChain
-
-/-- **Expectations of functions of the first states of a Markov chain on a finite space**: the
-expectation of a function of the first `n + 1` states is its sum over the words `v` of length
-`n + 1`, weighted by `ν {v 0} * ∏ i < n, κ (v i) {v (i + 1)}`. -/
-theorem TauCeti.Probability.integral_prefix_markovChainLaw {α : Type*} [MeasurableSpace α]
-    [MeasurableSingletonClass α] [Fintype α] (ν : Measure α) [IsFiniteMeasure ν] (κ : Kernel α α)
-    [IsMarkovKernel κ] (n : ℕ) (F : (Fin (n + 1) → α) → ℝ) :
-    ∫ w, F (fun i ↦ w i) ∂markovChainLaw ν κ =
-      ∑ v, (ν.real {v 0} * ∏ i : Fin n, (κ (v i.castSucc)).real {v i.succ}) * F v := by
-  classical
-  have hm : Measurable fun (w : ℕ → α) (i : Fin (n + 1)) ↦ w i :=
-    .of_eval fun i ↦ measurable_pi_apply _
-  rw [← integral_map (φ := fun (w : ℕ → α) (i : Fin (n + 1)) ↦ w i) hm.aemeasurable
-    (measurable_of_finite F).aestronglyMeasurable, integral_fintype .of_finite]
-  simp_rw [measureReal_def, markovChainLaw_map_prefix_apply_singleton, ENNReal.toReal_mul,
-    ENNReal.toReal_prod, smul_eq_mul]

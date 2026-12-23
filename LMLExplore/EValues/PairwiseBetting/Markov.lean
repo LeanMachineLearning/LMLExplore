@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.PairwiseBetting.Basic
 public import LMLExplore.Probability.MarkovChain.TransitionEstimate
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.BlockAverage
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
@@ -112,6 +113,7 @@ variable {p : ℕ → (ℕ → α) → α → α → ℝ}
 @[simp]
 lemma markovPairPredictor_zero (x : ℕ → α) (z : α × α) : markovPairPredictor p 0 x z = 1 := (rfl)
 
+@[simp]
 lemma markovPairPredictor_succ (k : ℕ) (x : ℕ → α) :
     markovPairPredictor p (k + 1) x = twoStepMass (p (k + 1) x) (x (2 * k + 1)) := (rfl)
 
@@ -135,7 +137,7 @@ theorem isTestMartingale_pairwiseWealth_markovPairPredictor
     IsTestMartingale (pairwiseWealth (markovPairPredictor p)) (pairFiltration α)
       (exchangeableProbabilityMeasures α) := by
   refine isTestMartingale_pairwiseWealth (fun k ↦ ?_) (markovPairPredictor_nonneg hp)
-  refine @measurable_from_prod_countable_left _ _ _ (pairFiltration α k) _ _ _ _ _ fun (b, c) ↦ ?_
+  refine measurable_from_prod_countable_left (m := pairFiltration α k) fun (b, c) ↦ ?_
   cases k with
   | zero => exact measurable_const
   | succ k =>
@@ -218,12 +220,13 @@ theorem tendsto_log_pairwiseWealth_markovPairPredictor_div [Finite α] {P : α �
       {v | 0 < twoStepMass P v.1 v.2}.indicator fun v ↦ g (p (k + 1) x) v - g P v with hu
     have hu0 : Tendsto u atTop (𝓝 0) := by
       refine tendsto_pi_nhds.2 fun v ↦ ?_
-      by_cases hv : 0 < twoStepMass P v.1 v.2
-      · simpa only [hu, Set.indicator, Set.mem_ofPred_eq, hv, ite_true, g, sub_self,
-          Pi.zero_apply] using
-          (tendsto_log_symmetrizationRatio_twoStepMass hP
-            (fun a b ↦ (tendsto_add_atTop_iff_nat 1).2 (hcons a b)) hv).sub_const (g P v)
-      · simp [hu, hv]
+      by_cases hv : v ∈ {v : α × α × α | 0 < twoStepMass P v.1 v.2}
+      · have hlim : Tendsto (fun k ↦ g (p (k + 1) x) v) atTop (𝓝 (g P v)) :=
+          tendsto_log_symmetrizationRatio_twoStepMass hP
+            (fun a b ↦ (tendsto_add_atTop_iff_nat 1).2 (hcons a b)) (by simpa using hv)
+        simpa only [hu, Set.indicator_of_mem hv, sub_self, Pi.zero_apply] using
+          hlim.sub_const (g P v)
+      · simp [hu, Set.indicator_of_notMem hv]
     refine squeeze_zero_norm (fun k ↦ ?_) (tendsto_zero_iff_norm_tendsto_zero.1 hu0)
     simpa [hu, hw k] using norm_le_pi_norm (u k) (w k)
   have havg : Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ k ∈ range n, g (p (k + 1) x) (w k)) atTop
@@ -283,10 +286,7 @@ private lemma sum_twoStepMass (a b : α) :
       ∑ c, twoStepMass (fun b c ↦ (κ b).real {c}) a (c, b) = ((κ ^ 2) a).real {b} := by
   constructor
   · simp [← Finset.mul_sum]
-  · rw [pow_two, Kernel.mul_eq_comp, Kernel.comp_apply, measureReal_def,
-      Measure.bind_apply (measurableSet_singleton b) (Kernel.aemeasurable _), lintegral_fintype,
-      ENNReal.toReal_sum fun c _ ↦ by finiteness]
-    simp [measureReal_def, mul_comm]
+  · simpa using (Kernel.pow_add_apply_real_singleton κ 1 1 a b).symm
 
 /-- **The rate is positive unless the stationary chain is i.i.d.** [SR24, Theorem 2.1]. For a
 uniformly ergodic Markov chain, the growth rate of pairwise betting is positive exactly when the law
@@ -298,9 +298,13 @@ theorem markovPairRate_pos_iff (hκ : κ.IsUniformlyErgodic) (hπ : κ.Invariant
   have hsymm (a : α) := sum_mul_log_symmetrizationRatio_eq_zero_iff Prod.swap_swap
     (twoStepMass_nonneg (p := fun b c ↦ (κ b).real {c}) (fun _ _ ↦ measureReal_nonneg) a)
   have hreal (a : α) : π.real {a} = 0 ↔ π {a} = 0 := measureReal_eq_zero_iff
-  rw [(markovPairRate_nonneg κ π).lt_iff_ne', ← not_iff_not, not_not, markovPairRate_def,
-    mul_eq_zero, or_iff_right (by norm_num), Finset.sum_eq_zero_iff_of_nonneg fun a _ ↦ hterm a]
-  simp only [Finset.mem_univ, true_imp_iff, mul_eq_zero, hreal, hsymm, not_exists, not_and, not_not]
+  have hzero : markovPairRate κ π = 0 ↔ ∀ a, π {a} = 0 ∨
+      ∀ z : α × α, twoStepMass (fun b c ↦ (κ b).real {c}) a z.swap =
+        twoStepMass (fun b c ↦ (κ b).real {c}) a z := by
+    simp [markovPairRate_def, Finset.sum_eq_zero_iff_of_nonneg fun a _ ↦ hterm a, hreal, hsymm]
+  suffices h : markovPairRate κ π = 0 ↔ ∀ a, π {a} ≠ 0 → κ a = π by
+    simp [(markovPairRate_nonneg κ π).lt_iff_ne', h]
+  rw [hzero]
   refine ⟨fun h a ha ↦ hκ.apply_eq_of_pow_two_apply_eq hπ ?_, fun h a ↦ or_iff_not_imp_left.2
     fun ha z ↦ ?_⟩
   · -- the symmetry of the law of the next two states gives them the same law
@@ -318,8 +322,9 @@ theorem markovPairRate_pos_iff (hκ : κ.IsUniformlyErgodic) (hπ : κ.Invariant
 /-- The growth rate is half the expectation, under the stationary chain, of the logarithm of the
 ratio for its first three states. -/
 private lemma integral_log_symmetrizationRatio_twoStepMass :
-    ∫ w, Real.log (symmetrizationRatio Prod.swap (twoStepMass (fun b c ↦ (κ b).real {c}) (w 0))
-      (w 1, w 2)) ∂markovChainLaw π κ = 2 * markovPairRate κ π := by
+    ∫ w, Real.log (symmetrizationRatio Prod.swap
+      (twoStepMass (fun b c ↦ (κ b).real {c}) (w (0 : Fin 3))) (w (1 : Fin 3), w (2 : Fin 3)))
+        ∂markovChainLaw π κ = 2 * markovPairRate κ π := by
   have h := integral_prefix_markovChainLaw π κ 2 fun v ↦ Real.log (symmetrizationRatio Prod.swap
     (twoStepMass (fun b c ↦ (κ b).real {c}) (v 0)) (v 1, v 2))
   refine h.trans ?_
@@ -360,8 +365,8 @@ theorem ae_tendsto_log_pairwiseWealth_markovPairPredictor_div (hκ : κ.IsUnifor
     (measurable_of_finite F) ⟨C, fun v ↦ hC ⟨v, rfl⟩⟩
   filter_upwards [havg, Measure.ae_forall_singleton_ne_zero_markovChainLaw ν κ, hpos, hcons]
     with x h1 h2 h3 h4
-  have hlim : ∫ w, F (fun i ↦ w i) ∂markovChainLaw π κ = 2 * markovPairRate κ π :=
-    integral_log_symmetrizationRatio_twoStepMass
+  have hlim : ∫ w, F (fun i ↦ w i) ∂markovChainLaw π κ = 2 * markovPairRate κ π := by
+    simpa only [hF] using integral_log_symmetrizationRatio_twoStepMass
   rw [hlim] at h1
   rw [← mul_div_cancel_left₀ (markovPairRate κ π) two_ne_zero]
   refine tendsto_log_pairwiseWealth_markovPairPredictor_div (fun _ _ ↦ measureReal_nonneg)
