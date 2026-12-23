@@ -203,10 +203,11 @@ terms, for `a + L ≤ n`: the shift by `a` is measurable from time `n` to time `
 function of the first `n` terms. -/
 lemma measurable_piLT_shift_iterate {a L n : ℕ} (hn : a + L ≤ n) :
     Measurable[Filtration.piLT n, Filtration.piLT L] (shift 𝓧)^[a] := by
-  rw [Filtration.piLT_eq_comap_initSeg L, measurable_comap_iff]
-  refine @Measurable.of_eval _ _ _ (Filtration.piLT n) _ _ fun i ↦ ?_
-  simp only [Function.comp_apply, initSeg_apply, shift_iterate_apply]
-  exact Filtration.measurable_piLT_apply (by have := i.isLt; omega)
+  rw [measurable_iff_comap_le, Filtration.piLT_apply]
+  simp only [MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp]
+  refine iSup₂_le fun i hi ↦ Measurable.comap_le ?_
+  simp only [Function.comp_def, shift_iterate_apply]
+  exact Filtration.measurable_piLT_apply (by omega)
 
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :

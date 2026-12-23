@@ -154,9 +154,10 @@ lemma measurable_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
 /-- The `j`-th block of `m` terms is a function of the first `(j + 1) * m` terms, measurable at that
 time of `Filtration.piLT`. -/
 lemma measurable_piLT_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
-    Measurable[Filtration.piLT ((j + 1) * m)] (seqBlock (𝓧 := 𝓧) m j) :=
-  @Measurable.of_eval _ _ _ (Filtration.piLT ((j + 1) * m)) _ _ fun i ↦
-    Filtration.measurable_piLT_apply (by have := i.isLt; rw [add_one_mul]; omega)
+    Measurable[Filtration.piLT ((j + 1) * m)] (seqBlock (𝓧 := 𝓧) m j) := by
+  rw [funext (seqBlock_eq_initSeg_shift_iterate m j)]
+  exact (Filtration.measurable_piLT_initSeg le_rfl).comp
+    (measurable_piLT_shift_iterate (add_one_mul j m).ge)
 
 /-! ### Products over blocks -/
 
