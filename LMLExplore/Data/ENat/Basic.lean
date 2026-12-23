@@ -8,7 +8,6 @@ module
 public import Mathlib.Basic.Real.ENatENNReal
 public import Mathlib.Data.ENat.Basic
 import Mathlib.Data.Nat.Cast.WithTop
-import Mathlib.Order.SuccPred.ENat
 
 /-!
 # Extended natural numbers and natural numbers
@@ -34,8 +33,6 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
   `ℕ → WithTop ℕ` on finite values.
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
   `ENat.toENNReal t`, for every `t : WithTop ℕ`.
-* `WithTop.natCast_add_one_le_iff`, `WithTop.one_le_iff_ne_zero`: `n + 1 ≤ x` exactly when `n < x`,
-  and `1 ≤ x` exactly when `x ≠ 0`, for `x : WithTop ℕ`.
 * `WithTop.ne_top_of_le_natCast`: an element below the cast of a natural number is finite.
 * `WithTop.exists_eq_natCast_of_ne_top`, `WithTop.exists_eq_natCast_of_forall_ne_top`: a finite
   element of `WithTop ℕ` is the cast of a natural number, and a function with finite values in
@@ -123,16 +120,6 @@ theorem natCast_untopA_le_toENNReal (t : WithTop ℕ) : (t.untopA : ℝ≥0∞) 
   · exact le_top.trans_eq ENat.toENNReal_top.symm
   · rw [← ENat.toENNReal_withTop_natCast]
     exact ENat.toENNReal_le.2 (natCast_untopA ht).le
-
-/-- For a natural number `n` and `x : WithTop ℕ`, `n + 1 ≤ x` exactly when `n < x`. This is
-`ENat.natCast_add_one_le_iff` with the cast and the order of `WithTop ℕ`. -/
-theorem natCast_add_one_le_iff {n : ℕ} {x : WithTop ℕ} : (n : WithTop ℕ) + 1 ≤ x ↔ n < x :=
-  ENat.natCast_add_one_le_iff
-
-/-- An element of `WithTop ℕ` is at least `1` exactly when it is not `0`. This is
-`Order.one_le_iff_ne_zero` for `WithTop ℕ`, which has no `SuccAddOrder` instance, unlike `ℕ∞`. -/
-theorem one_le_iff_ne_zero {x : WithTop ℕ} : 1 ≤ x ↔ x ≠ 0 :=
-  Order.one_le_iff_ne_zero (α := ℕ∞)
 
 /-- An element of `WithTop α` below the cast `(n : WithTop α)` of a natural number is finite. -/
 theorem ne_top_of_le_natCast {α : Type*} [AddMonoidWithOne α] [PartialOrder α] {x : WithTop α}

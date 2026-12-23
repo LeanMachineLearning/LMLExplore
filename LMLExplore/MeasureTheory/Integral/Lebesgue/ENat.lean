@@ -56,10 +56,10 @@ Mathlib's `IsStoppingTime` is stated for times with values in `WithTop ℕ`, on 
 the Borel one. The type `ℕ∞` is `WithTop ℕ` by definition, but its instances are declared
 separately, so statements about `ℕ∞` apply to the values of stopping times only by unfolding this
 definition. The proofs of this file unfold it where they apply Tau Ceti's `lintegral_enat_eq_tsum`,
-and where they apply Mathlib's `ENat.toENNReal_le`, `ENat.toENNReal_eq_top` and
-`ENat.toENNReal_ne_top` as terms, which unify with `WithTop ℕ` at default transparency. Only `rw`
-and `simp`, which match up to reducible transparency, need the versions for `WithTop ℕ` of
-`LMLExplore.Data.ENat.Basic`, such as `ENat.toENNReal_withTop_natCast`.
+and where they apply Mathlib's `ENat.toENNReal_le`, `ENat.toENNReal_eq_top`,
+`ENat.toENNReal_ne_top` and `ENat.natCast_add_one_le_iff` as terms, which unify with `WithTop ℕ` at
+default transparency. Only `rw` and `simp`, which match up to reducible transparency, need the
+versions for `WithTop ℕ` of `LMLExplore.Data.ENat.Basic`, such as `ENat.toENNReal_withTop_natCast`.
 
 `MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
 are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
@@ -116,7 +116,7 @@ lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k 
     (meas_ge_le_lintegral_div (f := fun ω ↦ ENat.toENNReal (f ω))
       (Measurable.of_discrete.comp_aemeasurable hf) (ε := k + 1) (by positivity) (by simp))
   calc (k : ℝ≥0∞) + 1 = ENat.toENNReal (k + 1 : WithTop ℕ) := by simp
-  _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (WithTop.natCast_add_one_le_iff.2 hω)
+  _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (ENat.natCast_add_one_le_iff.2 hω)
 
 /-- An a.e.-measurable function with values in `WithTop ℕ` that is infinite on a set of positive
 measure, such as a random time that is infinite with positive probability, has infinite

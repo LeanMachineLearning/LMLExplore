@@ -186,7 +186,7 @@ theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : �
   · refine .inr fun ω ↦ ?_
     have hω : ω ∉ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.notMem_empty ω
     simp only [Set.mem_ofPred_eq, Nat.cast_zero, nonpos_iff_eq_zero] at hω
-    exact WithTop.one_le_iff_ne_zero.2 hω
+    exact (Order.one_le_iff_ne_zero (α := ℕ∞)).2 hω
   · refine .inl (funext fun ω ↦ ?_)
     have hω : ω ∈ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.mem_univ ω
     simpa using hω

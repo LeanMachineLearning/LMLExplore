@@ -562,7 +562,7 @@ lemma stoppedProcess_sigmaHistory_succ_of_mem_notStoppedSet {M : ℕ}
       sigmaHistory O X Y (M + 1) ω := by
   refine stoppedProcess_eq_of_le ?_
   have h_lt := history_mem_notStoppedSet_iff.1 hω
-  exact_mod_cast WithTop.natCast_add_one_le_iff.2 h_lt
+  exact_mod_cast ENat.natCast_add_one_le_iff.2 h_lt
 
 /-- If round `M` is not played, the history stopped at the time `M + 1` is the history stopped at
 the time `M`. -/
