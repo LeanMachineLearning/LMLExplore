@@ -18,6 +18,8 @@ public import Mathlib.Probability.Kernel.Basic
 * `ProbabilityTheory.Kernel.ofFunOfCountable_apply`: `Kernel.ofFunOfCountable f a = f a`.
 * `ProbabilityTheory.Kernel.isMarkovKernel_ofFunOfCountable`: the kernel `Kernel.ofFunOfCountable f`
   of a family of probability measures `f` is a Markov kernel.
+* `ProbabilityTheory.Kernel.exists_isMarkovKernel_apply_eq_and_forall_ne`: the value of a Markov
+  kernel at one point can be replaced by any probability measure.
 * `ProbabilityTheory.Kernel.exists_isSFiniteKernel_forall_apply_eq`: finitely many s-finite kernels
   `η i`, `i ∈ s`, glued along the values of a measurable function `Z` into a space with measurable
   singletons, form an s-finite kernel equal to `η (Z a) a` at every `a` with `Z a ∈ s`.
@@ -57,6 +59,20 @@ kernel. -/
 instance isMarkovKernel_ofFunOfCountable (f : α → Measure β) [∀ a, IsProbabilityMeasure (f a)] :
     IsMarkovKernel (ofFunOfCountable f) :=
   ⟨fun a ↦ by rw [ofFunOfCountable_apply]; infer_instance⟩
+
+/-- The value of a Markov kernel on a countable space at one point `a` can be replaced by any
+probability measure `Q`: some Markov kernel has the value `Q` at `a` and the values of `κ`
+elsewhere. -/
+theorem exists_isMarkovKernel_apply_eq_and_forall_ne (κ : Kernel α β) [IsMarkovKernel κ] (a : α)
+    (Q : Measure β) [IsProbabilityMeasure Q] :
+    ∃ κ' : Kernel α β, IsMarkovKernel κ' ∧ κ' a = Q ∧ ∀ b ≠ a, κ' b = κ b := by
+  classical
+  refine ⟨ofFunOfCountable (Function.update (fun b ↦ κ b) a Q), ⟨fun b ↦ ?_⟩, by simp,
+    fun b hb ↦ by simp [Function.update_of_ne hb]⟩
+  rcases eq_or_ne b a with rfl | hb
+  · simpa
+  · rw [ofFunOfCountable_apply, Function.update_of_ne hb]
+    infer_instance
 
 end Countable
 

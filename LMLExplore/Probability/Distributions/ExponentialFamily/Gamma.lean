@@ -5,9 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.UpperConfidence
 public import TauCeti.Probability.Distributions.Gamma.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import TauCeti.MeasureTheory.Measure.WithDensity
 import TauCeti.Probability.Distributions.Tilted
 
 /-!
@@ -66,6 +68,18 @@ COLT 2016, where the closed form of the divergence makes the transportation cost
 * `LMLExplore.tendsto_expFamilyDiv_gammaMeasure_nhdsGT_zero`,
   `LMLExplore.tendsto_expFamilyDiv_gammaMeasure_atTop`: `d(μ, μ') → ∞` as `μ'` tends to either
   endpoint `0` or `∞` of the means.
+* `LMLExplore.jeffreysPrior_gammaMeasure`: the Jeffreys prior of the family has the density
+  `√a / (r - η)` on the natural parameters `η < r`.
+* `LMLExplore.map_sub_expFamilyPosterior_gammaMeasure_jeffreysPrior`: after `s ≠ 0` observations of
+  sum `S > 0`, the rate `r - η` has the gamma law of shape `a s` and rate `S` under the posterior
+  for the Jeffreys prior [KKM13, Figure 1], and
+  `LMLExplore.isProbabilityMeasure_expFamilyPosterior_gammaMeasure_jeffreysPrior`: this posterior is
+  proper.
+
+## References
+
+* [KKM13] N. Korda, E. Kaufmann and R. Munos, *Thompson sampling for 1-dimensional exponential
+  family bandits*, NeurIPS 2013 (arXiv 1307.3400), Figure 1.
 -/
 
 public section
@@ -260,5 +274,126 @@ theorem tendsto_expFamilyDiv_gammaMeasure_atTop (ha : 0 < a) (hr : 0 < r) (hμ :
   refine ((tendsto_sub_one_sub_log_nhdsGT_zero.comp h).const_mul_atTop ha).congr' ?_
   filter_upwards [eventually_gt_atTop 0] with μ' hμ'
   exact (expFamilyDiv_gammaMeasure ha hr hμ hμ').symm
+
+/-! ### The Jeffreys prior and its posteriors -/
+
+section Jeffreys
+
+variable {s : ℕ} {S : ℝ}
+
+/-- The variance function of the exponential family of `gammaMeasure a r`: the second derivative of
+its log-partition function at `η < r` is the variance `a / (r - η) ^ 2` of the member
+`gammaMeasure a (r - η)`. -/
+@[simp]
+theorem iteratedDeriv_two_cgf_gammaMeasure (ha : 0 < a) (hr : 0 < r) (hη : η < r) :
+    iteratedDeriv 2 (cgf id (gammaMeasure a r)) η = a / (r - η) ^ 2 := by
+  have hd : HasDerivAt (fun η ↦ a / (r - η)) (a / (r - η) ^ 2) η :=
+    ((hasDerivAt_const η a).fun_div ((hasDerivAt_id' η).const_sub r)
+      (sub_pos.2 hη).ne').congr_deriv (by simp)
+  rw [iteratedDeriv_succ, iteratedDeriv_one]
+  refine (hd.congr_of_eventuallyEq ?_).deriv
+  filter_upwards [Iio_mem_nhds hη] with x hx using deriv_cgf_gammaMeasure ha hr hx
+
+/-- The Jeffreys prior of the exponential family of `gammaMeasure a r` is the measure
+`√a / (r - η) dη` on the natural parameters `η < r`. -/
+theorem jeffreysPrior_gammaMeasure (ha : 0 < a) (hr : 0 < r) :
+    (gammaMeasure a r).jeffreysPrior id =
+      (volume.restrict (Iio r)).withDensity fun η ↦ ENNReal.ofReal (√a / (r - η)) := by
+  rw [Measure.jeffreysPrior_def, interior_integrableExpSet_id_gammaMeasure ha hr]
+  refine withDensity_congr_ae ?_
+  filter_upwards [ae_restrict_mem measurableSet_Iio] with η hη
+  rw [iteratedDeriv_two_cgf_gammaMeasure ha hr hη, sqrt_div ha.le, sqrt_sq (sub_pos.2 hη).le]
+
+/-- For `η < r`, the density at `η` of the Jeffreys prior of the exponential family of
+`gammaMeasure a r`, times the likelihood of `s ≠ 0` observations of sum `S > 0`, is a constant
+multiple of the density at `r - η` of the gamma law of shape `a s` and rate `S`. -/
+private lemma div_mul_exp_sub_cgf_gammaMeasure (ha : 0 < a) (hr : 0 < r) (hη : η < r) (hs : s ≠ 0)
+    (hS : 0 < S) :
+    √a / (r - η) * exp (η * S - s * cgf id (gammaMeasure a r) η) =
+      √a * exp (r * S) * r ^ (-(a * s)) * Gamma (a * s) / S ^ (a * s) *
+        (S ^ (a * s) / Gamma (a * s) * (r - η) ^ (a * s - 1) * exp (-(S * (r - η)))) := by
+  have hG := (Gamma_pos_of_pos (mul_pos ha (Nat.cast_pos.2 (Nat.pos_of_ne_zero hs)))).ne'
+  have hSa := (rpow_pos_of_pos hS (a * s)).ne'
+  have hx : 0 < r - η := sub_pos.2 hη
+  rw [TauCeti.Probability.cgf_id_gammaMeasure ha hr hη]
+  -- both sides are expressed with `x = r - η` and `(x / r) ^ (a s) = exp (a s log (x / r))`
+  have hη' : η = r - (r - η) := (sub_sub_cancel r η).symm
+  generalize r - η = x at hη' hx
+  subst hη'
+  have hexp : exp ((r - x) * S - s * (-a * log (1 - (r - x) / r))) =
+      exp (r * S) * exp (-(S * x)) * (r ^ (-(a * s)) * x ^ (a * s)) := by
+    rw [show 1 - (r - x) / r = x / r by field_simp; ring, log_div hx.ne' hr.ne',
+      rpow_def_of_pos hr, rpow_def_of_pos hx]
+    simp only [← exp_add]
+    congr 1
+    ring
+  rw [hexp, rpow_sub_one hx.ne']
+  generalize Gamma (a * s) = G at hG ⊢
+  generalize S ^ (a * s) = B at hSa ⊢
+  field_simp
+
+/-- **The posterior of the gamma family for the Jeffreys prior is a gamma law on the rates**: after
+`s ≠ 0` observations of sum `S > 0`, the rate `r - η` of the member `gammaMeasure a (r - η)` of the
+exponential family of `gammaMeasure a r` has, under the posterior of the natural parameter `η` for
+the Jeffreys prior, the gamma law of shape `a s` and rate `S`. -/
+theorem map_sub_expFamilyPosterior_gammaMeasure_jeffreysPrior (ha : 0 < a) (hr : 0 < r)
+    (hs : s ≠ 0) (hS : 0 < S) :
+    ((gammaMeasure a r).expFamilyPosterior id ((gammaMeasure a r).jeffreysPrior id) s S).map
+        (fun η ↦ r - η) =
+      gammaMeasure (a * s) S := by
+  have hs' : (0 : ℝ) < s := Nat.cast_pos.2 (Nat.pos_of_ne_zero hs)
+  have has : 0 < a * s := mul_pos ha hs'
+  have := isProbabilityMeasure_gammaMeasure has hS
+  set K := √a * exp (r * S) * r ^ (-(a * s)) * Gamma (a * s) / S ^ (a * s) with hK_def
+  have hK : 0 < K := by positivity
+  -- the map `η ↦ r - η` carries `K` times the gamma density at `r - η` on `η < r` to `K` times the
+  -- gamma density on `(0, ∞)`
+  have hmap := TauCeti.MeasureTheory.map_withDensity_abs_deriv_mul («φ» := fun η ↦ r - η)
+    («φ'» := fun _ ↦ -1) (f := ENNReal.ofReal K • gammaPDF (a * s) S) measurableSet_Iio
+    (fun η _ ↦ ((hasDerivAt_id η).const_sub r).hasDerivWithinAt) (s := Iio r)
+    sub_right_injective.injOn
+  have himage : (fun η ↦ r - η) '' Iio r = Ioi 0 := by simp
+  -- on `η < r`, the weighted Jeffreys prior has `K` times the gamma density at `r - η`
+  have hdens : (fun η ↦ ENNReal.ofReal (√a / (r - η)) *
+      ENNReal.ofReal (exp (η * S - s * cgf id (gammaMeasure a r) η))) =ᵐ[volume.restrict (Iio r)]
+        fun η ↦ ENNReal.ofReal |(-1 : ℝ)| * (ENNReal.ofReal K • gammaPDF (a * s) S) (r - η) := by
+    filter_upwards [ae_restrict_mem measurableSet_Iio] with η (hη : η < r)
+    rw [Pi.smul_apply, gammaPDF_of_nonneg (sub_pos.2 hη).le, smul_eq_mul,
+      ← ENNReal.ofReal_mul hK.le, ← ENNReal.ofReal_mul (by positivity),
+      div_mul_exp_sub_cgf_gammaMeasure ha hr hη hs hS, ← hK_def]
+    simp only [abs_neg, abs_one, ENNReal.ofReal_one, one_mul]
+  have hf : Measurable fun η : ℝ ↦ r - η := by fun_prop
+  have hdens_m : AEMeasurable (fun η ↦ ENNReal.ofReal (exp (η * S - s * cgf id
+      (gammaMeasure a r) η))) (volume.restrict (Iio r)) := by
+    fun_prop
+  have hpre : Iio r = (fun η ↦ r - η) ⁻¹' Ioi 0 := by
+    ext
+    simp
+  have hIoi : ∀ᵐ x ∂gammaMeasure (a * s) S, x ∈ Ioi 0 :=
+    TauCeti.Probability.ae_pos_gammaMeasure _ _
+  rw [Measure.expFamilyPosterior_def, interior_integrableExpSet_id_gammaMeasure ha hr,
+    jeffreysPrior_gammaMeasure ha hr, ← withDensity_mul₀ (by fun_prop) hdens_m,
+    Pi.mul_def, withDensity_congr_ae hdens]
+  nth_rw 2 [hpre]
+  rw [← cond_map hf.aemeasurable measurableSet_Ioi, hmap, himage,
+    withDensity_smul' _ _ ENNReal.ofReal_ne_top,
+    ← TauCeti.Probability.gammaMeasure_eq_withDensity_restrict_Ioi,
+    cond_smul _ _ (ENNReal.ofReal_pos.2 hK).ne' ENNReal.ofReal_ne_top,
+    ProbabilityTheory.cond, Measure.restrict_eq_self_of_ae_mem hIoi,
+    (mem_ae_iff_prob_eq_one measurableSet_Ioi).1 hIoi, inv_one, one_smul]
+
+/-- The posterior of the exponential family of `gammaMeasure a r` for its Jeffreys prior, after
+`s ≠ 0` observations of sum `S > 0`, is a probability measure. -/
+theorem isProbabilityMeasure_expFamilyPosterior_gammaMeasure_jeffreysPrior (ha : 0 < a)
+    (hr : 0 < r) (hs : s ≠ 0) (hS : 0 < S) :
+    IsProbabilityMeasure ((gammaMeasure a r).expFamilyPosterior id
+      ((gammaMeasure a r).jeffreysPrior id) s S) := by
+  refine Measure.isProbabilityMeasure_expFamilyPosterior_of_ne_zero fun h ↦ ?_
+  have := isProbabilityMeasure_gammaMeasure (mul_pos ha (Nat.cast_pos.2 (Nat.pos_of_ne_zero hs))) hS
+  have hmap := map_sub_expFamilyPosterior_gammaMeasure_jeffreysPrior ha hr hs hS
+  rw [h, Measure.map_zero] at hmap
+  exact IsProbabilityMeasure.ne_zero _ hmap.symm
+
+end Jeffreys
 
 end LMLExplore

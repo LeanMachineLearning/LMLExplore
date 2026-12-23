@@ -36,6 +36,8 @@ standard Borel space (which the uniform randomization of the algorithm needs).
   `Environment.bandit ν`.
 * `Learning.IsAlgEnvSeq.lintegral_pullCount_eq_arrayMeasure`: along every run on `ν`, the expected
   numbers of pulls are those of the array model.
+* `Learning.IsAlgEnvSeq.map_pullCount_eq_arrayMeasure`: along every run on `ν`, the numbers of pulls
+  before a round have the laws of the array model.
 
 ## Implementation notes
 
@@ -157,5 +159,23 @@ theorem _root_.Learning.IsAlgEnvSeq.lintegral_pullCount_eq_arrayMeasure {Ω : Ty
     lintegral_pullCount_eq_sum hA.measurable_action]
   simp_rw [h.measure_action_preimage _ (measurableSet_singleton a),
     hA.measure_action_preimage _ (measurableSet_singleton a)]
+
+variable {alg ν} in
+/-- **Law of the numbers of pulls in the array model.** Along every run of `alg` on the bandit `ν`,
+the number of pulls of `a` before round `n` has the same law as in the array model. -/
+theorem _root_.Learning.IsAlgEnvSeq.map_pullCount_eq_arrayMeasure {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓡} {P : Measure Ω}
+    [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (a : 𝓐) (n : ℕ) :
+    P.map (pullCount A a n) = (arrayMeasure ν).map (pullCount (action alg) a n) := by
+  have hA := isAlgEnvSeq_bandit alg ν
+  have hf : Measurable fun p : ℕ → Round Unit 𝓐 𝓡 ↦
+      ∑ i ∈ Finset.range n, if (p i).action = a then 1 else 0 :=
+    Finset.measurable_sum _ fun i _ ↦ Measurable.ite
+      ((IT.measurable_action i) (measurableSet_singleton a)) measurable_const measurable_const
+  rw [pullCount_eq_comp_trajectory (O := O) (R' := Y),
+    pullCount_eq_comp_trajectory (O := noObs _) (R' := reward alg),
+    ← Measure.map_map hf h.measurable_trajectory, ← Measure.map_map hf hA.measurable_trajectory,
+    h.map_trajectory, hA.map_trajectory]
 
 end LMLExplore.Bandits.ArrayModel

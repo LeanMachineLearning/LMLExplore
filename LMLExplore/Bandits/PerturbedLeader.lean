@@ -10,6 +10,7 @@ public import LeanMachineLearning.SequentialLearning.Algorithm
 public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.SequentialLearning.SumRewards
 public import TauCeti.MeasureTheory.Measure.ProductKernel
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Follow-the-perturbed-leader policies
@@ -35,6 +36,8 @@ policy, with `F n (h, o) a` the posterior law of the mean of arm `a`.
 * `measure_pi_argmax_eq_le_add`: for independent perturbations `θ b ∼ μ b`, every arm `b` and
   level `c`, `P(argmax θ = a) ≤ P(θ a ≥ c) + P(θ b < c)`, since the `argmax` has the largest
   perturbation.
+* `measure_pi_argmax_eq_le_lintegral`: for independent perturbations and arms `a ≠ b`,
+  `P(argmax θ = b) ≤ E[P(θ b ≥ θ a | θ a)]`.
 * `mul_measure_pi_argmax_eq_and_le_le_mul`: the key inequality of the analysis of
   [LS, Theorem 36.2], [LS, (36.5)]: for independent perturbations `θ b ∼ μ b`, arms `i ≠ j`, a
   level `c` and `G = P(θ j > c)`, `G * P(argmax θ = i, θ i ≤ c) ≤ (1 - G) * P(argmax θ = j)`.
@@ -130,6 +133,24 @@ lemma measure_pi_argmax_eq_le_add [TopologicalSpace β] [OpensMeasurableSpace β
     · exact Or.inl hc
     · exact Or.inr (hba.trans_lt (not_le.mp hc))
   exact (measure_mono hsub).trans (measure_union_le _ _)
+
+omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
+/-- For arms `a ≠ b` and independent perturbations `θ c ∼ μ c`, the `argmax` is `b` only if
+`θ a ≤ θ b`: `P(argmax θ = b) ≤ E[μ_b [θ a, ∞)]`. Unlike the bound
+`measure_pi_argmax_eq_le_add` at a fixed level, this bound averages over the level `θ a`. -/
+lemma measure_pi_argmax_eq_le_lintegral [TopologicalSpace β] [OrderClosedTopology β]
+    [SecondCountableTopology β] [OpensMeasurableSpace β] (μ : α → Measure β)
+    [∀ a, IsProbabilityMeasure (μ a)] {a b : α} (hab : a ≠ b) :
+    Measure.pi μ {θ | argmax θ = b} ≤ ∫⁻ y, μ b (Set.Ici y) ∂μ a := by
+  have hS : MeasurableSet {p : β × β | p.1 ≤ p.2} := measurableSet_le measurable_fst measurable_snd
+  have hsub : {θ : α → β | argmax θ = b} ⊆ (fun θ ↦ (θ a, θ b)) ⁻¹' {p : β × β | p.1 ≤ p.2} :=
+    fun θ hθ ↦ by
+      rw [Set.mem_ofPred_eq] at hθ
+      simpa [hθ] using isMaxOn_argmax θ (Set.mem_univ a)
+  refine (measure_mono hsub).trans_eq ?_
+  rw [(TauCeti.measurePreserving_eval_pair μ hab).measure_preimage
+    hS.nullMeasurableSet, Measure.prod_apply hS]
+  simp only [Set.preimage_ofPred_eq, Set.Ici_def]
 
 open Finset in
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in

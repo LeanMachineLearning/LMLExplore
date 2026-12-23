@@ -13,7 +13,6 @@ public import Mathlib.Analysis.SumIntegralComparisons
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
-import Mathlib.NumberTheory.Harmonic.Bounds
 import Mathlib.NumberTheory.ZetaValues
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.Fintype.BigOperators
@@ -49,6 +48,7 @@ complexities of the bandits with the means in arithmetic progression of the lowe
 * `Real.summable_log_div_nat_rpow`: `∑ log n / n ^ p` converges for `p > 1`.
 * `Real.tsum_log_div_nat_rpow_le`: `∑ log n / n ^ p ≤ 1 + 1 / (p - 1) ^ 2` for `p > 1`.
 * `Real.sum_range_inv_sq_le`: `∑_{i < n} 1 / i² ≤ π² / 6`.
+* `Real.log_sub_log_le_sum_Ico_inv`: `log n - log m ≤ ∑_{m ≤ i < n} 1 / i`.
 * `Equiv.sum_inv_sq_add_numbering_le`: `∑_b 1 / (m + e b)² ≤ 2 / m` for a numbering `e` and
   `m ≥ 1`.
 * `Equiv.log_card_le_sum_inv_numbering`: `log K ≤ ∑_{b ≠ a₀} 1 / e b` for a numbering
@@ -210,6 +210,28 @@ theorem tsum_log_div_nat_rpow_le (hp : 1 < p) :
 theorem sum_range_inv_sq_le (n : ℕ) : ∑ i ∈ range n, ((i : ℝ) ^ 2)⁻¹ ≤ π ^ 2 / 6 :=
   sum_le_hasSum (range n) (fun _ _ ↦ by positivity) (by simpa [one_div] using hasSum_zeta_two)
 
+/-- The harmonic sums between `m` and `n` are at least `log n - log m`:
+`log n - log m ≤ ∑_{m ≤ i < n} 1 / i`. -/
+theorem log_sub_log_le_sum_Ico_inv (m n : ℕ) : log n - log m ≤ ∑ i ∈ Ico m n, (i : ℝ)⁻¹ := by
+  rcases le_total n m with hnm | hmn
+  · rw [Finset.Ico_eq_empty_of_le hnm, sum_empty, sub_nonpos]
+    exact log_natCast_le_log_natCast hnm
+  induction n, hmn using Nat.le_induction with
+  | base => simp
+  | succ n hmn ih =>
+    rw [sum_Ico_succ_top hmn]
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · obtain rfl : m = 0 := Nat.le_zero.1 hmn
+      simp
+    -- `log ((n + 1) / n) ≤ 1 / n`
+    have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+    have h := log_le_sub_one_of_pos (show 0 < ((n + 1 : ℕ) : ℝ) / n by positivity)
+    rw [log_div (by positivity) hn0.ne', show ((n + 1 : ℕ) : ℝ) / n - 1 = (n : ℝ)⁻¹ by
+      push_cast
+      field_simp
+      ring] at h
+    linarith
+
 end Real
 
 /-! ### Sums over a numbering of a finite type -/
@@ -239,11 +261,7 @@ theorem log_card_le_sum_inv_numbering [DecidableEq α] (e : α ≃ Fin n) {a₀ 
     Real.log n ≤ ∑ j ∈ Finset.univ.erase a₀, (((e j : ℕ) : ℝ))⁻¹ := by
   rw [Finset.sum_erase _ (by simp [ha₀])]
   rw [e.sum_numbering_eq_sum_range fun i ↦ ((i : ℝ))⁻¹]
-  rcases Nat.eq_zero_or_eq_succ_pred n with hK | hK
-  · simp [hK]
-  rw [hK, Finset.sum_range_succ', Nat.cast_zero, inv_zero, add_zero]
-  calc Real.log (n.pred.succ : ℝ)
-      ≤ harmonic n.pred := log_add_one_le_harmonic _
-    _ = _ := by simp [harmonic]
+  have h := Real.log_sub_log_le_sum_Ico_inv 0 n
+  rwa [Nat.cast_zero, Real.log_zero, sub_zero, ← Finset.range_eq_Ico] at h
 
 end Equiv

@@ -124,6 +124,17 @@ lemma isProbabilityMeasure_expFamily [NeZero ρ] (hη : η ∈ integrableExpSet 
     IsProbabilityMeasure (ρ.expFamily T η) :=
   isProbabilityMeasure_tilted hη
 
+/-- If a nonzero measure is a member of the exponential family of `ρ` for the statistic `T`, then
+all the members of that family with a natural parameter in `integrableExpSet T ρ` are probability
+measures. -/
+lemma isProbabilityMeasure_of_mem_image_expFamily {P Q : Measure 𝓧} [NeZero P]
+    (hP : P ∈ Set.range (ρ.expFamily T)) (hQ : Q ∈ ρ.expFamily T '' integrableExpSet T ρ) :
+    IsProbabilityMeasure Q := by
+  obtain ⟨η, hη, rfl⟩ := hQ
+  obtain ⟨η', rfl⟩ := hP
+  have : NeZero ρ := ⟨fun h ↦ NeZero.ne (ρ.expFamily T η') (by rw [h, expFamily_zero_measure])⟩
+  exact isProbabilityMeasure_expFamily hη
+
 lemma expFamily_absolutelyContinuous (ρ : Measure 𝓧) (T : 𝓧 → ℝ) (η : ℝ) :
     ρ.expFamily T η ≪ ρ :=
   tilted_absolutelyContinuous _ _
