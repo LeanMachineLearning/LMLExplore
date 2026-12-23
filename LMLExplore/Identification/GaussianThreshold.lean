@@ -16,7 +16,7 @@ public import LMLExplore.Identification.TrackAndStop
 Let the arms of the models of an identification task be Gaussian with a common known variance
 `σ2 ≠ 0`, the arm `a` of the vector of means `μ` having law `𝒩(μ a, σ2)`. After `n` rounds with
 pull counts `N_a` and empirical means `μ̂_a`, the plug-in statistic of the empirical means, the
-statistic of the GLR stopping rule of `Identification/TrackAndStop.lean`, against a model `λ` is
+statistic of the plug-in GLRT of `Identification/GLR.lean`, against a model `λ` is
 `∑ a, N_a KL(𝒩(μ̂_a, σ2), 𝒩(λ_a, σ2)) = ∑ a, N_a (μ̂_a - λ_a)² / (2 σ2)`. Gaussian arms are the
 members of the exponential family of `𝒩(0, σ2)` with the identity statistic, whose means are all
 the reals, so this statistic is the generalized likelihood ratio evidence of that family, and the

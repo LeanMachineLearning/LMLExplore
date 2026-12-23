@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Identification.ExpFamilyThreshold
 public import LMLExplore.Identification.MultipleAnswerLowerBound
+public import LMLExplore.Identification.TrackAndStop
 
 /-!
 # Asymptotic optimality of Track-and-Stop for arms dominated by exponential families

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.FiniteActions
+public import LMLExplore.Analysis.Convex.Simplex
 
 /-!
 # Counting the pulls of each arm
@@ -50,6 +51,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   any set of actions, finite in LML's `sum_pullCount_mul`.
 * `sum_pullCount'_mul`: `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts and the actions of a
   history.
+* `pullCount'_div_mem_simplex`: after `n ≠ 0` rounds, the proportions of pulls of a history are a
+  vector of the probability simplex.
 * `prod_comp_pullCount`: a product over the rounds of a function of the number of previous pulls
   of the arm played, regrouped arm by arm, the multiplicative form of LML's `sum_comp_pullCount`;
   in particular `prod_range_pullCount_action_add_one`: `∏_{s < t} (N_s(A_s) + 1) = ∏_a N_t(a)!`.
@@ -271,6 +274,13 @@ lemma sum_pullCount'_mul {𝓞 R' R : Type*} [NonAssocSemiring R] (n : ℕ) (h :
   push_cast
   simp_rw [sum_mul, one_mul]
   exact sum_fiberwise' univ (fun s ↦ (h s).action) f
+
+/-- After `n ≠ 0` rounds with history `h`, the proportions of pulls `N_a(h) / n` are in the
+probability simplex. -/
+lemma pullCount'_div_mem_simplex {𝓞 𝓨 : Type*} {n : ℕ} (h : Hist 𝓞 α 𝓨 n) (hn : n ≠ 0) :
+    (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ simplex α := by
+  refine mem_simplex_iff.2 ⟨fun a ↦ by positivity, ?_⟩
+  rw [← Finset.sum_div, ← Nat.cast_sum, sum_pullCount', div_self (Nat.cast_ne_zero.2 hn)]
 
 /-- `∏_{s < t} f(N_s(A_s)) = ∏_a ∏_{j < N_t(a)} f(j)`: the product over the rounds of a function of
 the number of previous pulls of the arm played is, arm by arm, its product over `0, …, N_t(a) - 1`.

@@ -324,17 +324,20 @@ theorem exists_forall_exists_expFamilyPairCost_add_lt_of_mem_betaOptAlloc
     filter_upwards [((h_cont j).add hκ).eventually_lt (h_cont i) (by simpa using hj)]
       with z hz _ _ _ using ⟨j, hja, hz⟩
   -- Step 2: by compactness of the simplex, it holds near `(0, μ)`, uniformly over the allocations.
-  have h : ∀ᶠ y : ℝ × (α → ℝ) in 𝓝 (0, μ), ∀ p ∈ simplex α, p ∈ simplex α →
+  have h : ∀ᶠ y : ℝ × (α → ℝ) in 𝓝 (0, μ), ∀ p ∈ simplex α,
       ∀ i, |p a - w a| ≤ y.1 → i ≠ a → w i + ε ≤ p i →
         ∃ j ≠ a, ρ.expFamilyPairCost T (y.2 a) (y.2 j) (p a) (p j) + y.1 <
           ρ.expFamilyPairCost T (y.2 a) (y.2 i) (p a) (p i) := by
-    refine (isCompact_simplex α).eventually_forall_of_forall_eventually fun p hp ↦ ?_
+    -- The compactness lemma asks for neighbourhoods of `p` in the whole space, so it is applied to
+    -- the property "if `p` is in the simplex, then ...".
+    refine ((isCompact_simplex α).eventually_forall_of_forall_eventually
+      (P := fun y p ↦ p ∈ simplex α → ∀ i, _) fun p hp ↦ ?_).mono fun y hy p hp ↦ hy p hp hp
     have h := eventually_all.2 (h_loc p hp)
     rw [← nhdsWithin_univ, ← nhdsWithin_prod_eq, eventually_nhdsWithin_iff] at h
     exact h.mono fun z hz hzp ↦ hz ⟨Set.mem_univ _, hzp⟩
   rw [nhds_prod_eq] at h
   obtain ⟨κ, hκ, hκ0⟩ := ((h.curry.filter_mono nhdsWithin_le_nhds).and
     (self_mem_nhdsWithin (s := Set.Ioi (0 : ℝ)))).exists
-  exact ⟨κ, hκ0, hκ.mono fun μ' h p hp hpa i ↦ h p hp hp i hpa⟩
+  exact ⟨κ, hκ0, hκ.mono fun μ' h p hp hpa i ↦ h p hp i hpa⟩
 
 end LMLExplore.Identification

@@ -8,10 +8,13 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Analysis.SpecialFunctions.Log.SqrtMulLog
 public import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+public import LMLExplore.Basic.ENNReal.Inv
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.SequentialLearning.CalibrationExp
+public import LMLExplore.SequentialLearning.FiniteActions
+public import LMLExplore.Topology.Semicontinuity.Compact
 public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
@@ -59,6 +62,19 @@ to prove the linear growth of the statistic, typically from the convergence of i
 proportions of pulls to an optimal allocation, with `κ` close to the inverse of the characteristic
 time.
 
+For an estimator `est` of the model, with `θ̂ = est n h` and the pull counts `N_a`, the *plug-in
+statistic* is `Z n h λ = ∑ a, N_a KL(ν_a(θ̂), ν_a(λ))`. Its GLR statistic is the transportation cost
+of the estimated model with the pull counts as allocation,
+`GLR_n(h, ¬i) = D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`. If `(θ', w) ↦ D(θ', w, ¬i)` is lower
+semicontinuous at `(θ, w)` for every `w` in a compact set `W` of allocations, it is at least `κ T`
+after `T` rounds, for any `κ < inf_{w ∈ W} D(θ, w, ¬i)`, as soon as `θ̂_T` is close to `θ` and
+`N(T) / T` is close to `W`. If, for all neighbourhoods of `θ` and of `W`, the estimates and the
+proportions of pulls are in them on events whose complements have probabilities with a finite sum
+over `T`, then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹` [GK16, proof of Theorem 14]. This holds for every task, every
+estimator and every sampling rule, which enters only through the convergence of its allocations on
+these events.
+
 ## Main definitions
 
 * `IdentTask.glr task Z n h i`: the generalized likelihood ratio statistic
@@ -66,6 +82,10 @@ time.
 * `IdentTask.glrt task Z alg β rec hrec hstop`: the identification algorithm with sampling rule
   `alg` that stops after `n` rounds with history `h` if `β n h < task.glr Z n h (rec n h)` and then
   answers `rec n h`.
+* `IdentTask.plugInCost task est n h λ`: the plug-in statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
+  the estimator `est` for the history `h` of the first `n` rounds against the model `λ`, the
+  transportation cost from the estimated model `θ̂ = est n h` with the pull counts `N` as
+  allocation.
 * `coverGlrt alg A Z β rec hrec hstop`: the GLRT with pieces `A i j`, statistics `Z i j` and
   thresholds `β i j`, which stops after `n` rounds with history `h` if for every piece `j` of the
   recommended answer `i = rec n h`, `β i j n h < inf_{λ ∈ A i j} Z i j n h λ`, and then answers `i`.
@@ -118,6 +138,18 @@ time.
   then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > 1 / κ`.
 * `IdentTask.eventually_expectedStoppingTime_glrt_le_of_isBigO`: the same conclusion for
   thresholds at most `log (r T / δ)` on every history, with `r T = O(T ^ p)`.
+* `IdentTask.glr_plugInCost`, `IdentTask.glr_plugInCost_eq_mul`: the GLR statistic of the plug-in
+  statistic is `D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`.
+* `IdentTask.exists_mem_nhds_mul_le_glr_plugInCost`: the GLR statistic of the plug-in statistic
+  after `n` rounds is at least `κ n` when the estimate is close to `θ` and the proportions of pulls
+  are close to `W`, for every `κ` below `D(θ, w, ¬i)` at all `w ∈ W`.
+* `IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le`: **asymptotic sample complexity
+  of the plug-in GLRT** [GK16, proof of Theorem 14], for every task, estimator and sampling rule
+  whose allocations converge to `W` on good events: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
+  `δ`, for every `c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`, for thresholds at most `log (1 / δ) + f T`
+  with `f T = o(T)`.
+* `IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO`: the same bound for
+  thresholds at most `log (r T / δ)`, with `r T = O(T ^ p)`.
 * `div_pow_mul_exp_sub_unionBoundLevel_le`: `f(x_δ) ≤ δ` for the tail bound
   `f(x) = (x / K) ^ K exp (K - x)` of the time-uniform deviation inequality of
   `SequentialLearning/SubGaussianDeviation.lean`, which makes the thresholds `β_{x_δ}` `δ`-correct
@@ -586,6 +618,161 @@ theorem eventually_expectedStoppingTime_glrt_le_of_isBigO (hseq : IsAlgEnvSeq O 
 end IdentTask
 
 end LMLExplore.Identification
+
+/-! ### The plug-in GLR statistic -/
+
+namespace LMLExplore.Identification.IdentTask
+
+open Filter Topology Real
+
+open scoped NNReal
+
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [DecidableEq α] {mα : MeasurableSpace α}
+  {m𝓨 : MeasurableSpace 𝓨} (task : IdentTask α Θ ℐ 𝓨) (est : (n : ℕ) → Hist Unit α 𝓨 n → Θ)
+  {n : ℕ} {h : Hist Unit α 𝓨 n} {i : ℐ}
+
+/-- The *plug-in statistic* of the estimator `est`: the statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
+the history `h` of the first `n` rounds against the model `λ`, with `N_a` the number of pulls of
+the arm `a` in `h` and `θ̂ = est n h` the estimate of the model from `h`. It is the transportation
+cost from the estimated model `θ̂` to `λ` with the pull counts as allocation. When the arm laws of
+the models are the members of exponential families with divergence `d`, indexed by their means,
+the estimate is the vector `μ̂` of empirical means, and `μ̂` and `λ` are vectors of means of the
+families, it is `∑ a, N_a d(μ̂_a, λ_a)`, the log-likelihood ratio of the maximum-likelihood model
+against `λ`. -/
+noncomputable def plugInCost (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) : ℝ≥0∞ :=
+  task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ'
+
+lemma plugInCost_def (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) :
+    task.plugInCost est n h θ' = task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ' :=
+  (rfl)
+
+/-- The GLR statistic of the plug-in statistic is the cost `D(θ̂, N, ¬i)` of the alternatives to
+`i` from the estimated model `θ̂ = est n h` with the pull counts `N` as allocation. -/
+lemma glr_plugInCost :
+    task.glr (task.plugInCost est) n h i =
+      task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ)) i :=
+  task.glr_eq_altCost fun _ _ ↦ task.plugInCost_def est n h _
+
+/-- After `n ≠ 0` rounds, the GLR statistic of the plug-in statistic is `n D(θ̂, N / n, ¬i)`, with
+the estimated model `θ̂ = est n h` and the proportions of pulls `N / n` as allocation. -/
+lemma glr_plugInCost_eq_mul (hn : n ≠ 0) :
+    task.glr (task.plugInCost est) n h i =
+      n * task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ) / n) i := by
+  have hn' : (n : ℝ≥0) ≠ 0 := Nat.cast_ne_zero.2 hn
+  have h_smul :
+      (fun a ↦ (pullCount' n h a : ℝ)) = (n : ℝ≥0) • fun a ↦ (pullCount' n h a : ℝ) / n := by
+    ext a
+    simp [NNReal.smul_def, field]
+  rw [glr_plugInCost, h_smul, task.altCost_smul hn', ENNReal.smul_def, smul_eq_mul,
+    ENNReal.coe_natCast]
+
+/-! ### Sample complexity of the plug-in GLRT -/
+
+section SampleComplexity
+
+open Metric
+
+variable [TopologicalSpace Θ] {θ : Θ} {W : Set (α → ℝ)} {κ : ℝ≥0} {rec : Θ → ℐ}
+
+/-- **Linear growth of the plug-in statistic near a model** [GK16, proof of Theorem 14]. Let `W`
+be a compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at
+`(θ, w)` on the allocations of the simplex for every `w ∈ W`, let `κ < D(θ, w, ¬i)` for every
+`w ∈ W`, and let the recommendation be `i` near `θ`. Then there are a neighbourhood `U` of `θ` and
+a neighbourhood `V` of `W` such that, after `n ≠ 0` rounds with history `h`, if the estimate
+`θ̂ = est n h` is in `U` and the proportions of pulls `N / n` are in `V`, then the GLR statistic of
+the recommendation `rec(θ̂)` is at least `κ n`. -/
+lemma exists_mem_nhds_mul_le_glr_plugInCost (hW : IsCompact W)
+    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
+    (hκ : ∀ w ∈ W, (κ : ℝ≥0∞) < task.altCost θ w i) (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i) :
+    ∃ U ∈ 𝓝 θ, ∃ V ∈ 𝓝ˢ W, ∀ n ≠ 0, ∀ h : Hist Unit α 𝓨 n, est n h ∈ U →
+      (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ V →
+        κ * n ≤ task.glr (task.plugInCost est) n h (rec (est n h)) := by
+  -- Near `θ`, on the allocations of a thickening of `W`, the cost of the alternatives exceeds `κ`.
+  obtain ⟨U, hU, η, hη, hUη⟩ := hW.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt
+    h_lsc hκ
+  refine ⟨U ∩ {θ' | rec θ' = i}, inter_mem hU hrec_eq, thickening η W,
+    thickening_mem_nhdsSet W hη, fun n hn h hθ hV ↦ ?_⟩
+  rw [hθ.2, glr_plugInCost_eq_mul task est hn, mul_comm]
+  exact mul_le_mul_right (hUη _ hθ.1 _ (pullCount'_div_mem_simplex _ hn) hV).le _
+
+variable {mℐ : MeasurableSpace ℐ} (alg : Algorithm Unit α 𝓨)
+  {hrec : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ rec (est n h)}
+  {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
+  {hstop : ∀ δ n, MeasurableSet
+    {h | β δ n h < task.glr (task.plugInCost est) n h (rec (est n h))}}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+  {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨} {T₀ : ℕ}
+
+/-- **Asymptotic sample complexity of the plug-in GLRT** [GK16, proof of Theorem 14], for every
+task, every topological space of models, every estimator and every sampling rule. Let `W` be a
+compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at `(θ, w)`
+on the allocations of the simplex for every `w ∈ W`, and let the GLRT use the plug-in statistic of
+the estimator `θ̂` and recommend `i` near `θ`, with thresholds `β δ T h ≤ log (1 / δ) + f T` for
+every history `h`, `T ≥ T₀` and small `δ`, where `f T ≤ ε T` eventually for every `ε > 0`.
+Suppose that the allocations converge on good events: along an algorithm-environment sequence of
+the sampling rule in `env`, for all neighbourhoods `U` of `θ` and `V` of `W`, there are events
+`E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the estimate `θ̂_T` is in `U` and the
+proportions of pulls `N(T) / T` are in `V`. Then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
+`δ`, for every `c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`:
+`limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. -/
+theorem eventually_expectedStoppingTime_glrt_plugInCost_le (hseq : IsAlgEnvSeq O X Y alg env P)
+    (hW : IsCompact W)
+    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
+    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
+    (h_conv : ∀ U ∈ 𝓝 θ, ∀ V ∈ 𝓝ˢ W, ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T in atTop, ∀ ω ∈ E T, est T (history O X Y T ω) ∈ U ∧
+        (fun a ↦ (pullCount X a T ω : ℝ) / T) ∈ V)
+    {c : ℝ≥0} (hc : (⨅ w ∈ W, task.altCost θ w i)⁻¹ < c)
+    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T)
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (1 / δ) + f T)) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt (task.plugInCost est) alg (β δ)
+      (fun n h ↦ rec (est n h)) hrec (hstop δ)) env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
+  -- A rate `κ` with `c⁻¹ < κ < D(θ, w, ¬i)` for all `w ∈ W`, at which the GLR statistic grows on
+  -- the good events of the neighbourhoods of `exists_mem_nhds_mul_le_glr_plugInCost`.
+  obtain ⟨κ, hκ, hκc⟩ := ENNReal.exists_nnreal_lt_one_lt_mul_of_inv_lt hc
+  obtain ⟨U, hU, V, hV, hUV⟩ := task.exists_mem_nhds_mul_le_glr_plugInCost est hW h_lsc
+    (fun w hw ↦ hκ.trans_le (iInf₂_le w hw)) hrec_eq
+  obtain ⟨E, hE_sum, hE⟩ := h_conv U hU V hV
+  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hE.and (eventually_ne_atTop 0))
+  refine task.eventually_expectedStoppingTime_glrt_le (task.plugInCost est) alg _ hrec hstop hseq
+    hE_sum hκc (T₀ := max T₀ T₁) (fun T hT ω hω ↦ ?_) hf
+    (by filter_upwards [hβ] with δ hδ T hT h using hδ T (le_of_max_le_left hT) h)
+  obtain ⟨hTE, hT0⟩ := hT₁ T (le_of_max_le_right hT)
+  obtain ⟨hθ, hN⟩ := hTE ω hω
+  refine hUV T hT0 _ hθ ?_
+  simpa only [pullCount_eq_pullCount' (O := O) (R' := Y)] using hN
+
+/-- **Asymptotic sample complexity of the plug-in GLRT with thresholds `log (r T / δ)`**, for the
+thresholds of [GK16, Theorem 14], `r T = O(T ^ p)`. Under the assumptions of
+`IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le` on the task, the estimator and the
+convergence of the allocations on good events, with thresholds `β δ T h ≤ log (r T / δ)` for every
+history `h`, `T ≥ T₀` and small `δ`, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. -/
+theorem eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO
+    (hseq : IsAlgEnvSeq O X Y alg env P) (hW : IsCompact W)
+    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
+    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
+    (h_conv : ∀ U ∈ 𝓝 θ, ∀ V ∈ 𝓝ˢ W, ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T in atTop, ∀ ω ∈ E T, est T (history O X Y T ω) ∈ U ∧
+        (fun a ↦ (pullCount X a T ω : ℝ) / T) ∈ V)
+    {c : ℝ≥0} (hc : (⨅ w ∈ W, task.altCost θ w i)⁻¹ < c)
+    {r : ℕ → ℝ} {p : ℝ} (hr : r =O[atTop] fun T ↦ (T : ℝ) ^ p)
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (r T / δ))) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt (task.plugInCost est) alg (β δ)
+      (fun n h ↦ rec (est n h)) hrec (hstop δ)) env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
+  refine task.eventually_expectedStoppingTime_glrt_plugInCost_le est alg hseq hW h_lsc hrec_eq
+    h_conv hc (T₀ := T₀) (f := fun T ↦ log (r T))
+    (fun ε hε ↦ eventually_log_le_mul_of_isBigO hr hε) ?_
+  filter_upwards [hβ, Ioo_mem_nhdsGT one_pos] with δ hβδ hδ T hT h
+  exact (hβδ T hT h).trans
+    (ENNReal.ofReal_le_ofReal (log_div_le_log_one_div_add_log _ hδ.1 hδ.2.le))
+
+end SampleComplexity
+
+end LMLExplore.Identification.IdentTask
 
 /-! ### Union-bound thresholds and levels -/
 

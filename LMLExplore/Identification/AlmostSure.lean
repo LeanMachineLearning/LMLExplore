@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.TrackAndStop
+public import LMLExplore.Identification.GLR
 
 /-!
 # Almost sure sample complexity of the GLRT

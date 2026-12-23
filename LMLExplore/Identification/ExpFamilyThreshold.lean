@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.Classical
-public import LMLExplore.Identification.TrackAndStop
+public import LMLExplore.Identification.GLR
 public import LMLExplore.SequentialLearning.ExpFamilyDeviation
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 

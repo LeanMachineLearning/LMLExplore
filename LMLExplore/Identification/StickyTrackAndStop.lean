@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.ExpFamilyThreshold
 public import LMLExplore.Identification.MultipleAnswerLowerBound
 public import LMLExplore.Identification.Task.Oracle
+public import LMLExplore.Identification.TrackAndStop
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!

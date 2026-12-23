@@ -8,6 +8,8 @@ module
 public import LMLExplore.Identification.Task.BestArm.Recommendation
 public import LMLExplore.Identification.Task.TopTwo.BestArm
 public import LMLExplore.Identification.TopTwo.SampleComplexity
+import LMLExplore.Identification.ForcedExploration
+import LMLExplore.Topology.Order.OrderClosed
 
 /-!
 # Top Two sampling rules on best arm identification
@@ -98,11 +100,10 @@ theorem exists_costChallenger_ne_of_mem_betaOptAlloc
   obtain ⟨κ, hκ, h_gap⟩ :=
     exists_forall_exists_expFamilyPairCost_add_lt_of_mem_betaOptAlloc ν hT hμ hν ha hβ hw hε
   have h_best : ∀ᶠ μ' : α → ℝ in 𝓝 μ, ∀ c, μ' c ≤ μ' a := by
-    refine eventually_all.2 fun c ↦ ?_
+    filter_upwards [eventually_forall_ne_lt_of_tendsto (fun c ↦ (continuous_apply c).tendsto μ) ha]
+      with μ' h c
     rcases eq_or_ne c a with rfl | hc
-    · exact Eventually.of_forall fun _ ↦ le_rfl
-    · exact (((continuous_apply c).tendsto μ).eventually_lt ((continuous_apply a).tendsto μ)
-        (ha c hc)).mono fun _ ↦ le_of_lt
+    exacts [le_rfl, (h c hc).le]
   refine ⟨κ, hκ, _, (h_gap.and h_best).and
     (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds (fun _ ↦ hT) hμ), ?_⟩
   filter_upwards [hg κ hκ, eventually_gt_atTop 0] with n hgn hn h hU hna i hi hni hchal
@@ -217,9 +218,8 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le
     obtain ⟨E, hE_sum, hE⟩ := h_mean one_pos hU
     exact ⟨E, hE_sum, hE.mono fun T hT ω hω ↦ hT ω hω T (one_mul _).le⟩
   · -- Step 3: the leader is `a`, the unique best arm of the empirical means near `μ`.
-    obtain ⟨E, hE_sum, hE⟩ := h_mean hε (eventually_all.2 fun c ↦ eventually_imp_distrib_left.2
-      fun hc : c ≠ a ↦ ((continuous_apply c).tendsto μ).eventually_lt
-        ((continuous_apply a).tendsto μ) (ha c hc))
+    obtain ⟨E, hE_sum, hE⟩ := h_mean hε
+      (eventually_forall_ne_lt_of_tendsto (fun c ↦ (continuous_apply c).tendsto μ) ha)
     refine ⟨E, hE_sum, hE.mono fun T hT ω hω t _ ht ↦ ?_⟩
     have h_argmax : argmax (empMean' t (history O A Y t ω)) = a := by
       by_contra hne
