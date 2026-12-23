@@ -7,6 +7,7 @@ module
 
 public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
+public import TauCeti.Combinatorics.Enumerative.SuccessorArray
 
 /-!
 # Counting the pulls of each arm
@@ -43,10 +44,16 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   the actions of the rounds before `t`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
   to an additive monoid with one.
+* `pullCount_eq_visitCount`: the number of pulls of an arm is the number of visits of the sequence
+  of actions to it, Tau Ceti's `TauCeti.visitCount`.
+* `measurable_pullCount_of_forall_lt`: the number of pulls of an arm before round `n` is measurable
+  as soon as the actions of the first `n` rounds are.
 * `sum_pullCount_le`: the arms of a finite set have been pulled at most `n` times in total before
   round `n`.
 * `sum_natCast_pullCount`: the pull counts of all arms before `K` add up to `K`, cast to an
   additive commutative monoid with one.
+* `sum_eq_one_of_tendsto_pullCount_div`: if the frequencies `N_n(a) / n` of the actions converge,
+  their limits add up to `1`.
 * `tsum_pullCount_mul`: `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f` and
   any set of actions, finite in LML's `sum_pullCount_mul`.
 * `sum_pullCount'_mul`: `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts and the actions of a
@@ -81,7 +88,7 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 
 public section
 
-open Finset Function Learning MeasureTheory
+open Filter Finset Function Learning MeasureTheory Topology
 open scoped ENNReal Nat
 
 namespace LMLExplore
@@ -248,6 +255,21 @@ lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCo
   rw [sum_ite_eq]
   split_ifs <;> simp
 
+/-- The number of pulls of an arm before round `n` is the number of visits of the sequence of
+actions to this arm at the times `0, …, n - 1`, Tau Ceti's `TauCeti.visitCount`. -/
+lemma pullCount_eq_visitCount (a : α) (n : ℕ) (ω : Ω) :
+    pullCount A a n ω = TauCeti.visitCount (fun s ↦ A s ω) a n := by
+  rw [pullCount_eq_sum, TauCeti.visitCount_eq_count, Nat.count_eq_card_filter_range, card_filter]
+
+/-- The number of pulls of an arm before round `n` is measurable as soon as the actions of the first
+`n` rounds are. LML's `measurable_pullCount` asks for the measurability of all the actions. -/
+lemma measurable_pullCount_of_forall_lt {m : MeasurableSpace Ω} [MeasurableSpace α]
+    [MeasurableSingletonClass α] (hA : ∀ s < n, Measurable (A s)) (a : α) :
+    Measurable (pullCount A a n) := by
+  simp_rw [funext (pullCount_eq_sum (A := A) a n)]
+  exact Finset.measurable_sum _ fun s hs ↦ Measurable.ite
+    (hA s (mem_range.1 hs) (measurableSet_singleton a)) measurable_const measurable_const
+
 /-- `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f`: a sum over the rounds
 of a function of the arm played, regrouped arm by arm, for any set of arms. For finitely many arms,
 this is LML's `sum_pullCount_mul`. -/
@@ -264,6 +286,16 @@ arm. -/
 lemma sum_natCast_pullCount {R : Type*} [AddCommMonoidWithOne R] (ω : Ω) (K : ℕ) :
     ∑ a, (pullCount A a K ω : R) = K := by
   rw [← Nat.cast_sum, sum_pullCount]
+
+/-- If the frequencies `N_n(a) / n` of the actions converge to `x a`, then `x` has sum `1`. -/
+lemma sum_eq_one_of_tendsto_pullCount_div {x : α → ℝ} {ω : Ω}
+    (hx : ∀ a, Tendsto (fun n : ℕ ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (x a))) :
+    ∑ a, x a = 1 := by
+  have h := tendsto_finsetSum univ fun a _ ↦ hx a
+  simp_rw [← sum_div, sum_natCast_pullCount] at h
+  refine tendsto_nhds_unique h (tendsto_const_nhds.congr' ?_)
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  exact (div_self (Nat.cast_ne_zero.2 hn)).symm
 
 /-- `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts `N_a = pullCount' n h a` and the actions
 `A_s` of a history `h` of length `n`: a sum over the rounds of a function of the arm played,

@@ -6,9 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Prod
+import TauCeti.MeasureTheory.Measure.Prod
 
 /-!
-# Product measures and pairings with a constant
+# Product measures, marginals and pairings with a constant
 
 ## Main statements
 
@@ -28,6 +29,12 @@ public import Mathlib.MeasureTheory.Measure.Prod
   `μ.prod ν (diagonal α)ᶜ = ∫⁻ x, ν {x}ᶜ ∂μ`, the probability that two independent draws differ.
 * `MeasureTheory.Measure.prod_self_compl_diagonal_ne_zero_iff`: two independent draws from a
   probability measure differ with positive probability exactly when it is not a point mass.
+* `MeasureTheory.Measure.fst_real_singleton`, `MeasureTheory.Measure.snd_real_singleton`: the mass
+  of a point under a marginal of a measure on `α × β` is the sum of the masses of the points above
+  it, when the other factor is finite and these masses are finite.
+* `MeasureTheory.Measure.absolutelyContinuous_fst_prod_snd`: on countable types with measurable
+  singletons, an s-finite measure on `α × β` is absolutely continuous with respect to the product
+  of its marginals.
 
 ## Implementation notes
 
@@ -116,5 +123,41 @@ lemma prod_self_compl_diagonal_ne_zero_iff [MeasurableEq α] {μ : Measure α}
   refine h x ?_
   rw [← restrict_eq_self_of_ae_mem (μ := μ) (s := {x}) (mem_ae_iff.2 hx'), restrict_singleton,
     (prob_compl_eq_zero_iff (measurableSet_singleton x)).1 hx', one_smul]
+
+section Marginals
+
+variable [MeasurableSingletonClass α] [MeasurableSingletonClass β] {ρ : Measure (α × β)}
+
+/-- The real mass of a point under the first marginal of a measure on `α × β`, with `β` finite, is
+the sum of the real masses of the points of its row: Tau Ceti's
+`MeasureTheory.Measure.map_fst_real_singleton` for `Measure.fst`. -/
+theorem fst_real_singleton [Fintype β] (a : α) (h : ∀ b, ρ {(a, b)} ≠ ∞ := by finiteness) :
+    ρ.fst.real {a} = ∑ b, ρ.real {(a, b)} := by
+  rw [fst, map_fst_real_singleton a h]
+
+/-- The real mass of a point under the second marginal of a measure on `α × β`, with `α` finite, is
+the sum of the real masses of the points of its column: Tau Ceti's
+`MeasureTheory.Measure.map_snd_real_singleton` for `Measure.snd`. -/
+theorem snd_real_singleton [Fintype α] (b : β) (h : ∀ a, ρ {(a, b)} ≠ ∞ := by finiteness) :
+    ρ.snd.real {b} = ∑ a, ρ.real {(a, b)} := by
+  rw [snd, map_snd_real_singleton b h]
+
+/-- On countable types with measurable singletons, an s-finite measure on `α × β` is absolutely
+continuous with respect to the product of its marginals. -/
+theorem absolutelyContinuous_fst_prod_snd [Countable α] [Countable β] [SFinite ρ] :
+    ρ ≪ ρ.fst.prod ρ.snd := by
+  refine .mk fun s _ hs ↦ ?_
+  rw [← biUnion_of_singleton s, measure_biUnion_null_iff s.to_countable]
+  intro p hp
+  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by
+    rw [← prod_prod, singleton_prod_singleton]
+    exact measure_mono_null (singleton_subset_iff.2 hp) hs
+  rcases mul_eq_zero.1 h with h | h
+  · rw [fst_apply (measurableSet_singleton _)] at h
+    exact measure_mono_null (by simp) h
+  · rw [snd_apply (measurableSet_singleton _)] at h
+    exact measure_mono_null (by simp) h
+
+end Marginals
 
 end MeasureTheory.Measure
