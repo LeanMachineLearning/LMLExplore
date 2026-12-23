@@ -30,9 +30,9 @@ everywhere, while there are e-processes with power for these laws.
   in total variation at each time.
 * `ProbabilityTheory.isEProcess_closedForkConvexHull_iff`: the e-processes for the fork-convex hull
   of a set of finite measures are those for its closed fork-convex hull.
-* `ProbabilityTheory.IsTestSupermartingale.isEProcess_closedForkConvexHull`: an adapted process
-  dominated by a test supermartingale for a set of finite measures is an e-process for its closed
-  fork-convex hull.
+* `ProbabilityTheory.IsTestSupermartingale.isEProcess_closedForkConvexHull_of_le`: an adapted
+  process dominated by a test supermartingale for a set of finite measures is an e-process for its
+  closed fork-convex hull.
 * `ProbabilityTheory.IsEProcess.exists_isTestSupermartingale_of_isForkConvex`: an e-process for a
   fork-convex and locally dominated null is dominated by a test supermartingale for the null.
 * `ProbabilityTheory.exists_isTestSupermartingale_iff_isEProcess_closedForkConvexHull`: an adapted
@@ -86,7 +86,7 @@ theorem isEProcess_closedForkConvexHull_iff (hS : ∀ P ∈ S, IsFiniteMeasure P
 of [RRLK22, Corollary 16]. An adapted process that is quasi-surely dominated by a test
 supermartingale for a set `S` of finite measures is an e-process for the closed fork-convex hull of
 `S`. No domination of `S` is needed. -/
-theorem IsTestSupermartingale.isEProcess_closedForkConvexHull {M : ℕ → Ω → ℝ≥0∞}
+theorem IsTestSupermartingale.isEProcess_closedForkConvexHull_of_le {M : ℕ → Ω → ℝ≥0∞}
     (hM : IsTestSupermartingale M ℱ S) (hS : ∀ P ∈ S, IsFiniteMeasure P) (hE : Adapted ℱ E)
     (hEM : ∀ n, E n ≤ᶠ[quasiSure S] M n) : IsEProcess E ℱ (closedForkConvexHull ℱ S) := by
   refine ((isTestSupermartingale_closedForkConvexHull_iff hS).2 hM).isEProcess.mono_ae hE fun n ↦
@@ -118,7 +118,7 @@ theorem exists_isTestSupermartingale_iff_isEProcess_closedForkConvexHull
     (hSR : ∀ P ∈ S, ∀ n, P.trim (ℱ.le n) ≪ R.trim (ℱ.le n)) :
     (∃ M, IsTestSupermartingale M ℱ S ∧ ∀ n, E n ≤ᶠ[quasiSure S] M n) ↔
       IsEProcess E ℱ (closedForkConvexHull ℱ S) := by
-  refine ⟨fun ⟨M, hM, hEM⟩ ↦ hM.isEProcess_closedForkConvexHull hS hE hEM, fun hE' ↦ ?_⟩
+  refine ⟨fun ⟨M, hM, hEM⟩ ↦ hM.isEProcess_closedForkConvexHull_of_le hS hE hEM, fun hE' ↦ ?_⟩
   obtain ⟨M, hM, hEM⟩ := ((isEProcess_closedForkConvexHull_iff hS).1
     hE').exists_isTestSupermartingale_of_isForkConvex (R := R) (isForkConvex_forkConvexHull ℱ S)
     (isFiniteMeasure_of_mem_forkConvexHull hS) fun P hP ↦
@@ -142,7 +142,8 @@ theorem exists_isTestSupermartingale_iidNull_iff_le_one {𝓧 : Type*} {m𝓧 : 
   have hN' := isProbabilityMeasure_of_mem_iidNull hN
   refine ⟨fun ⟨M, hM, hEM⟩ n ω ↦ ?_, fun h ↦ ⟨1, (isTestMartingale_one fun P hP ↦ ?_)
     |>.isTestSupermartingale, fun n ↦ .of_forall (h n)⟩⟩
-  · have h := hM.isEProcess_closedForkConvexHull (fun P hP ↦ have := hN' P hP; inferInstance) hE hEM
+  · have h := hM.isEProcess_closedForkConvexHull_of_le
+      (fun P hP ↦ have := hN' P hP; inferInstance) hE hEM
     rw [closedForkConvexHull_iidNull_eq_setOf_isProbabilityMeasure hN h_full] at h
     simpa [lintegral_dirac' ω (h.measurable n)] using
       (h.isEVar n).lintegral_le_one (Measure.dirac.isProbabilityMeasure (x := ω))

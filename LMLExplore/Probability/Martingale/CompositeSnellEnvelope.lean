@@ -198,7 +198,7 @@ private lemma ae_mem_imp_snellEnvelope_eq {P' : Measure Ω} [IsFiniteMeasure P] 
   have h_meas : MeasurableSet[ℱ n]
       {ω | ω ∈ A → snellEnvelope E ℱ P n ω = snellEnvelope E ℱ P' n ω} :=
     hA.imp (measurableSet_eq_fun (adapted_snellEnvelope E ℱ P n) (adapted_snellEnvelope E ℱ P' n))
-  rwa [← ae_trim_iff (ℱ.le n) h_meas, h_trim, ae_trim_iff (ℱ.le n) h_meas] at h3
+  exact (ae_iff_of_trim_eq h_trim h_meas).1 h3
 
 /-- **The step where fork-convexity is used.** Let `P₁`, `P₂` and `Q` be members of a fork-convex
 set, let `P₂` agree with `Q` on `ℱ n`, and let `P₁` dominate `Q` on `ℱ n` inside `D`. Then a member
@@ -256,11 +256,9 @@ private lemma compositeSnellEnvelope_ae_eq_essSupFamily [SigmaFiniteFiltration R
       P.trim (ℱ.le n) = Q.trim (ℱ.le n)} ↦ h_meas P.val) ⟨P', hP', hP'Q⟩] with ω h1 h2
     exact indicator_apply_le fun hω ↦ (h1 hω).trans h2
   · have := hfin P hP
-    have h_set := measurableSet_le (adapted_snellEnvelope E ℱ P n)
-      (adapted_compositeSnellEnvelope E ℱ S R n)
-    refine (ae_trim_iff (ℱ.le n) h_set).1 ?_
-    rw [← hPQ, ae_trim_iff (ℱ.le n) h_set]
-    exact snellEnvelope_ae_le_compositeSnellEnvelope hP (hSR P hP)
+    exact (ae_iff_of_trim_eq hPQ (measurableSet_le (adapted_snellEnvelope E ℱ P n)
+      (adapted_compositeSnellEnvelope E ℱ S R n))).1
+      (snellEnvelope_ae_le_compositeSnellEnvelope hP (hSR P hP))
 
 /-! ### The supermartingale property -/
 

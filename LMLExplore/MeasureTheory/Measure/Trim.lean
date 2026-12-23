@@ -21,6 +21,8 @@ finite, or a probability measure, exactly when `μ` is, and the null sets of `μ
   `μ` is.
 * `MeasureTheory.ae_trim_iff`: a property that defines an `m`-measurable set holds almost
   everywhere for `μ.trim hm` exactly when it does for `μ`.
+* `MeasureTheory.ae_iff_of_trim_eq`: a property that defines an `m`-measurable set holds almost
+  everywhere for `μ` exactly when it does for `ν`, if `μ` and `ν` have the same restriction to `m`.
 -/
 
 public section
@@ -29,7 +31,7 @@ open Set
 
 namespace MeasureTheory
 
-variable {Ω : Type*} {m mΩ : MeasurableSpace Ω} {μ : Measure Ω}
+variable {Ω : Type*} {m mΩ : MeasurableSpace Ω} {μ ν : Measure Ω}
 
 /-- The restriction of a measure to a sub-σ-algebra is finite exactly when the measure is. -/
 @[simp]
@@ -49,5 +51,11 @@ for the restriction of a measure to `m` exactly when it does for the measure. -/
 theorem ae_trim_iff (hm : m ≤ mΩ) {p : Ω → Prop} (hp : MeasurableSet[m] {ω | p ω}) :
     (∀ᵐ ω ∂μ.trim hm, p ω) ↔ ∀ᵐ ω ∂μ, p ω := by
   rw [ae_iff, ae_iff, ← compl_ofPred, trim_measurableSet_eq hm hp.compl]
+
+/-- If two measures have the same restriction to the sub-σ-algebra `m`, a property `p` for which
+`{ω | p ω}` belongs to `m` holds almost everywhere for one exactly when it does for the other. -/
+theorem ae_iff_of_trim_eq {hm : m ≤ mΩ} (h : μ.trim hm = ν.trim hm) {p : Ω → Prop}
+    (hp : MeasurableSet[m] {ω | p ω}) : (∀ᵐ ω ∂μ, p ω) ↔ ∀ᵐ ω ∂ν, p ω := by
+  rw [← ae_trim_iff hm hp, h, ae_trim_iff hm hp]
 
 end MeasureTheory
