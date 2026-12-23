@@ -20,7 +20,8 @@ measurable functions, and states the law of the next state given the past as a c
 distribution. The Markov property in conditional-expectation form,
 `E[f (X (n + 1)) | X 0, …, X n] = ∫ f dκ (X n)` for bounded measurable `f`, is Tau Ceti's
 `TauCeti.Probability.isMarkovChain_markovChainLaw` (field `IsMarkovChain.condExp_eq`, and
-`IsMarkovChain.condExp_add` for `k` steps).
+`IsMarkovChain.condExp_add` for `k` steps). On a countable space, the chain
+almost surely makes only transitions of nonzero probability.
 
 ## Main statements
 
@@ -34,6 +35,8 @@ distribution. The Markov property in conditional-expectation form,
   shifted by `n` steps is the chain started from the law `(κ ^ n) x`.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
+* `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
+  chain almost surely makes only transitions of nonzero probability.
 -/
 
 public section
@@ -109,5 +112,17 @@ theorem hasCondDistrib_eval_succ_markovChainLaw (n : ℕ) :
       (markovChainLaw ν κ) where
   aemeasurable := by fun_prop
   map_eq := markovChainLaw_map_prefix_succ_eq_compProd ν κ n
+
+/-- Almost surely, a Markov chain on a countable space only makes transitions of nonzero
+probability. -/
+theorem ae_forall_singleton_ne_zero_markovChainLaw {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] [Countable α] (ν : Measure α) [SFinite ν] (κ : Kernel α α)
+    [IsMarkovKernel κ] : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ (x n) {x (n + 1)} ≠ 0 := by
+  refine ae_all_iff.2 fun n ↦ ?_
+  have h : ∀ᵐ z ∂(((markovChainLaw ν κ).map fun x ↦ x n) ⊗ₘ κ), κ z.1 {z.2} ≠ 0 :=
+    Measure.ae_compProd_of_ae_ae .of_discrete
+      (ae_of_all _ fun a ↦ (ae_iff_of_countable).2 fun _ hb ↦ hb)
+  rw [← markovChainLaw_map_pair_succ] at h
+  exact ae_of_ae_map (f := fun x : ℕ → α ↦ (x n, x (n + 1))) (by fun_prop) h
 
 end MeasureTheory.Measure
