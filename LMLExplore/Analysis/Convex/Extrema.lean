@@ -16,11 +16,14 @@ minimum over `s` at `x` if and only if `f' (y - x) ≥ 0` for every `y ∈ s` [L
 derivative is a subgradient by convexity, and it is nonnegative along the directions of the
 segments `[x, y] ⊆ s` at a minimum. This is how minimizers over a constraint set are recognized in
 the analysis of Legendre functions, of Bregman projections and of follow the regularized leader.
+At an interior point `x` of `s`, the condition is `f' = 0`.
 
 ## Main statements
 
 * `ConvexOn.isMinOn_iff_forall_apply_sub_nonneg`: for `f` convex on `s` with derivative `f'`
   within `s` at `x ∈ s`, `x` minimizes `f` over `s` iff `0 ≤ f' (y - x)` for all `y ∈ s`.
+* `ConvexOn.isMinOn_iff_eq_zero`: for `f` convex on a neighbourhood `s` of `x` with derivative `f'`
+  at `x`, `x` minimizes `f` over `s` iff `f' = 0`.
 
 ## References
 
@@ -29,6 +32,8 @@ the analysis of Legendre functions, of Bregman projections and of follow the reg
 -/
 
 public section
+
+open scoped Topology
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : Set E} {f : E → ℝ}
   {f' : E →L[ℝ] ℝ} {x : E}
@@ -44,3 +49,13 @@ theorem ConvexOn.isMinOn_iff_forall_apply_sub_nonneg (hf : ConvexOn ℝ s f) (hx
     fun h ↦ isMinOn_iff.2 fun y hy ↦ ?_⟩
   have := (hasSubgradientWithinAt_iff_le.1 (hf'.hasSubgradientWithinAt hf hx)) y hy
   linarith [h y hy]
+
+/-- **First-order optimality for convex functions at an interior point.** If `f` is convex on a
+neighbourhood `s` of `x` and has derivative `f'` at `x`, then `x` minimizes `f` over `s` if and only
+if `f' = 0`. -/
+theorem ConvexOn.isMinOn_iff_eq_zero (hf : ConvexOn ℝ s f) (hs : s ∈ 𝓝 x)
+    (hf' : HasFDerivAt f f' x) : IsMinOn f s x ↔ f' = 0 := by
+  refine ⟨fun h ↦ (h.isLocalMin hs).hasFDerivAt_eq_zero hf', ?_⟩
+  rintro rfl
+  exact hasSubgradientWithinAt_zero_iff_isMinOn.1
+    (hf'.hasSubgradientWithinAt hf (mem_of_mem_nhds hs))

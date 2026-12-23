@@ -53,6 +53,8 @@ import TauCeti.Analysis.SpecialFunctions.Sqrt
   `∑_{i ∈ s} |g i (σ i)| ≤ √#s √(∑_{i ∈ s} ∑_k g i k ²)` for `g : ι → κ → ℝ`, `σ : ι → κ` and a
   finite type `κ`. It bounds the sum over the states of the partial derivatives at the actions of
   a deterministic policy by the Euclidean norm of the gradient.
+* `Real.antitone_div_mul_sqrt_add_one`: `t ↦ r / (L √(t + 1))` is nonincreasing on `ℕ`, for `r ≥ 0`
+  and `L > 0`. It is the shape of the learning rates that do not depend on the horizon.
 * `Real.sum_range_inv_sqrt_add_one_le`: `∑_{j < n} 1 / √(j + 1) ≤ 2 √n`.
 * `Real.sum_range_inv_sqrt_max_one_le`: `∑_{j < n} 1 / √(max 1 j) ≤ 2 √n + 1`, the same sum with
   the index clipped at `1`.
@@ -247,6 +249,12 @@ theorem sum_abs_le_sqrt_card_mul_sqrt_sum_sum_sq {ι κ : Type*} [Fintype κ] (s
   refine (sum_sqrt_le_sqrt_card_mul_sum fun i _ ↦ sq_nonneg _).trans
     (sqrt_le_sqrt (mul_le_mul_of_nonneg_left (sum_le_sum fun i _ ↦ ?_) (by simp)))
   exact single_le_sum (f := fun k ↦ g i k ^ 2) (fun k _ ↦ sq_nonneg _) (mem_univ (σ i))
+
+/-- The function `t ↦ r / (L √(t + 1))` on `ℕ` is nonincreasing, for `r ≥ 0` and `L > 0`. -/
+theorem antitone_div_mul_sqrt_add_one {r L : ℝ} (hr : 0 ≤ r) (hL : 0 < L) :
+    Antitone fun t : ℕ ↦ r / (L * √((t : ℝ) + 1)) := fun s t hst ↦ by
+  dsimp only
+  gcongr
 
 /-- `∑_{j < n} 1 / √(j + 1) ≤ 2 √n`. -/
 theorem sum_range_inv_sqrt_add_one_le (n : ℕ) :

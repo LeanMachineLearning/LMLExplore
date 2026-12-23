@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.OnlineLearning.FTRL.Basic
 public import LMLExplore.OnlineLearning.Learner.Basic
+import LMLExplore.Analysis.Real.Sqrt
 
 /-!
 # The FTRL learner
@@ -29,7 +30,10 @@ is one, and the default point `x₀` when there is none.
   sequence of linear losses, whenever FTRL plays exist
   (`hasRegretBound_ftrl_of_strongConvexOn_of_exists`), in particular on compact sets
   (`hasRegretBound_ftrl_of_strongConvexOn`) and, in finite dimension, on closed sets that need not
-  be bounded (`hasRegretBound_ftrl_of_strongConvexOn_of_isClosed`).
+  be bounded (`hasRegretBound_ftrl_of_strongConvexOn_of_isClosed`). With the learning rates
+  `√(m D) / (L √(t + 1))`, which do not depend on the horizon, this is
+  `L √(n / m) ((F u - F (x 0)) / √D + √D)` for losses of dual norm at most `L`
+  (`hasRegretBound_ftrl_of_strongConvexOn_inv_sqrt`).
 
 For arbitrary losses on an arbitrary type, the learner `OnlineLearner.regularizedLeader K ψ x₀`
 receives a loss function `ℓ t` as feedback and plays at round `t` a minimizer over `K` of
@@ -52,6 +56,8 @@ plays through `OnlineLearner.reduce`, it runs algorithms such as the Online Newt
   `OnlineLearner.hasRegretBound_ftrl_of_strongConvexOn`,
   `OnlineLearner.hasRegretBound_ftrl_of_strongConvexOn_of_isClosed`: the regret guarantees of the
   FTRL learner with a strongly convex potential.
+* `OnlineLearner.hasRegretBound_ftrl_of_strongConvexOn_inv_sqrt`: its anytime regret guarantee for
+  bounded losses.
 * `OnlineLearner.run_regularizedLeader_mem_and_isMinOn`,
   `OnlineLearner.run_regularizedLeader_mem_and_isMinOn_of_isCompact`: the plays of the FTRL learner
   for arbitrary losses are minimizers of the regularized cumulative loss.
@@ -162,6 +168,31 @@ theorem hasRegretBound_ftrl_of_strongConvexOn_of_exists {m : ℝ} (hF : StrongCo
   rw [regret_eq_sum_apply_sub]
   exact ftrl_regret_le_of_strongConvexOn_of_antitone hF hm hη hη_anti y _ (ha 0)
     (fun t _ ↦ ha t) hu
+
+/-- **Anytime regret guarantee of the FTRL learner for bounded losses** [Ora, Corollary 7.6]. Let
+the potential `F` be `m`-strongly convex on `K` for the norm of `E` with `m > 0`, let FTRL plays
+exist on `K` for every learning rate, every sequence of linear losses and every round when `K` is
+nonempty, and let `D, L > 0`. Then with the learning rates `η t = √(m D) / (L √(t + 1))`, which do
+not depend on the horizon, for every sequence of linear losses `y` of dual norm at most `L`, every
+horizon `n` and every `u ∈ K`, the plays `x` of the FTRL learner satisfy
+`∑ t < n, y t (x t - u) ≤ L √(n / m) ((F u - F (x 0)) / √D + √D)`, where `x 0` minimizes `F` over
+`K`. The set `K` need not be bounded, and `D` is a guess of `F u - F (x 0)`: the bound is
+`2 L √(D n / m)` against the comparators `u` with `F u - F (x 0) ≤ D`. -/
+theorem hasRegretBound_ftrl_of_strongConvexOn_inv_sqrt {m D L : ℝ} (hF : StrongConvexOn K m F)
+    (hm : 0 < m) (hD : 0 < D) (hL : 0 < L)
+    (hex : K.Nonempty → ∀ (η : ℝ) (y : ℕ → E →L[ℝ] ℝ) (t : ℕ), ∃ x, IsFTRLPlay K F η y t x) :
+    (ftrl (C := C) K F (fun t ↦ √(m * D) / (L * √((t : ℝ) + 1))) x₀).HasRegretBound
+      (fun y x ↦ y x) (fun _ y ↦ ‖y‖ ≤ L) K
+      (fun n c y u ↦ L * √(n / m) *
+        ((F u - F ((ftrl K F (fun t ↦ √(m * D) / (L * √((t : ℝ) + 1))) x₀).run c y 0)) / √D +
+          √D)) := by
+  refine hasRegretBound_iff.mpr fun c y n hy u hu ↦ ?_
+  rcases n.eq_zero_or_pos with rfl | hn
+  · simp [regret_zero]
+  have h := hasRegretBound_ftrl_of_strongConvexOn_of_exists (C := C) (x₀ := x₀) hF hm
+    (fun t ↦ by positivity) (Real.antitone_div_mul_sqrt_add_one (Real.sqrt_nonneg (m * D)) hL) hex
+  exact (h.regret_le (fun _ _ ↦ trivial) hu).trans
+    (div_add_sum_div_mul_norm_sq_le hm hD hL hn hy _)
 
 /-- **Regret guarantee of the FTRL learner on compact sets** [Ora, Corollary 7.6]. Let `K` be
 compact, let the potential `F` be continuous on `K` and `m`-strongly convex on `K` (so that `K` is
