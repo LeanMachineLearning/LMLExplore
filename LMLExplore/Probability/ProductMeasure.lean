@@ -49,6 +49,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
+* `MeasureTheory.infinitePi_initSeg_preimage_singleton`: the mass of a cylinder of the first `n`
+  terms is the product of the masses of its terms.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
   first `n` terms of an i.i.d. sequence are in `C n` exactly when the sequence is in `A`, then the
   probability of `C n` under the product law tends to that of `A`; the special cases
@@ -153,6 +155,14 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   exact ⟨B, hB, fun μ _ ↦
     ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
+
+/-- **The mass of a cylinder.** Under a product of probability measures `μ k`, the first `n` terms
+are equal to `c` with probability `∏ i, μ i {c i}`. -/
+lemma infinitePi_initSeg_preimage_singleton [MeasurableSingletonClass 𝓧] (μ : ℕ → Measure 𝓧)
+    [∀ k, IsProbabilityMeasure (μ k)] {n : ℕ} (c : Fin n → 𝓧) :
+    Measure.infinitePi μ (initSeg n ⁻¹' {c}) = ∏ i : Fin n, μ i {c i} := by
+  rw [(measurePreserving_initSeg μ n).measure_preimage
+    (measurableSet_singleton c).nullMeasurableSet, Measure.pi_singleton]
 
 /-- The integral of a function of the first `n` terms of an i.i.d. sequence is its integral under
 the product law: the form of `measurePreserving_initSeg` for equal laws and an integrand written

@@ -61,6 +61,8 @@ filtration of a statistician who sees the observations by pairs.
   sequence are measurable at time `n` of `piLT`.
 * `MeasureTheory.Filtration.piLT_eq_comap_initSeg`: time `n` of `piLT` is the σ-algebra generated
   by the first `n` terms of a sequence.
+* `MeasureTheory.Filtration.trim_piLT_eq_iff`: on a countable alphabet, two measures agree at time
+  `n` of `piLT` exactly when they agree on the cylinders of the first `n` terms.
 * `Measurable.exists_eq_comp_initSeg_of_piLT`: a function measurable at time `n` of `piLT`, with
   values in a nonempty space with measurable singletons, is a measurable function of the first `n`
   terms.
@@ -260,6 +262,25 @@ lemma piLT_eq_comap_initSeg {𝓧 : Type*} [MeasurableSpace 𝓧] (n : ℕ) :
   refine le_antisymm ?_ (measurable_piLT_initSeg le_rfl).comap_le
   rw [piLT_eq_naturalLT, initSeg_def]
   exact naturalLT_eval_le_comap n
+
+/-- **Laws of the first `n` terms.** On a countable alphabet, two measures on sequences agree at
+time `n` of the strict past exactly when they give the same mass to every cylinder of the first `n`
+terms. -/
+lemma trim_piLT_eq_iff {𝓧 : Type*} [MeasurableSpace 𝓧] [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    {μ ν : Measure (ℕ → 𝓧)} {n : ℕ} :
+    μ.trim (piLT.le n) = ν.trim (piLT.le n) ↔
+      ∀ c : Fin n → 𝓧, μ (initSeg n ⁻¹' {c}) = ν (initSeg n ⁻¹' {c}) := by
+  refine ⟨fun h c ↦ ?_, fun h ↦ @Measure.ext _ (piLT n) _ _ fun s hs ↦ ?_⟩
+  · have hc : MeasurableSet[piLT n] (initSeg n ⁻¹' {c}) :=
+      measurable_piLT_initSeg le_rfl (measurableSet_singleton c)
+    rw [← trim_measurableSet_eq (piLT.le n) hc, h, trim_measurableSet_eq (piLT.le n) hc]
+  · rw [trim_measurableSet_eq (piLT.le n) hs, trim_measurableSet_eq (piLT.le n) hs]
+    rw [piLT_eq_comap_initSeg] at hs
+    obtain ⟨t, ht, rfl⟩ := hs
+    have h_map : μ.map (initSeg n) = ν.map (initSeg n) := Measure.ext_of_singleton fun c ↦ by
+      simpa only [Measure.map_apply (measurable_initSeg n) (measurableSet_singleton c)] using h c
+    rw [← Measure.map_apply (measurable_initSeg n) ht, h_map,
+      Measure.map_apply (measurable_initSeg n) ht]
 
 /-- A function that is measurable at time `n` of `Filtration.piLT` is a measurable function of the
 first `n` terms of the sequence. -/
