@@ -9,7 +9,7 @@ public import LMLExplore.Bandits.LaiRobbins
 public import LMLExplore.Bandits.ThompsonSampling.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gamma
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.Bandits.ThompsonSampling.Exponential
+import LMLExplore.Bandits.ThompsonSampling.Gamma
 import LMLExplore.Bandits.ThompsonSampling.Jeffreys
 import LMLExplore.EValues.LowerTailPValue
 import LMLExplore.Probability.Distributions.Gamma
@@ -20,10 +20,10 @@ import TauCeti.Probability.Distributions.Gamma.Sum
 
 The gamma laws of a known shape form a one-dimensional natural exponential family, on which
 Thompson sampling with the Jeffreys prior does not have the asymptotically optimal regret stated in
-[KKM13, Theorem 1] (`Bandits/ThompsonSampling/Exponential.lean`, for exponential arms). This file
-proves that its regret is nevertheless logarithmic: on every bandit whose arms have gamma laws of
-known shapes, `E[R_n] ≤ C (1 + log n)` for every horizon `n`, with a constant `C` that depends on
-the bandit. In particular the algorithm is consistent over these bandits.
+[KKM13, Theorem 1] (`Bandits/ThompsonSampling/Gamma.lean`). This file proves that its regret is
+nevertheless logarithmic: on every bandit whose arms have gamma laws of known shapes,
+`E[R_n] ≤ C (1 + log n)` for every horizon `n`, with a constant `C` that depends on the bandit. In
+particular the algorithm is consistent over these bandits.
 
 By [LS, Theorem 36.2] with odds truncated at the horizon, the number of pulls of a suboptimal arm
 `i` is controlled by `∑_{s < n} E[min (1 / G_{j s} - 1) n]`, where `G_{j s}` is the probability that

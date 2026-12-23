@@ -36,13 +36,13 @@ upper bound of [KKM13, Theorem 1], which matches the Lai–Robbins lower bound.
 The finiteness of the Jeffreys prior on the natural parameters of the means below `μ*` is a
 hypothesis. It holds for Bernoulli arms, whose Jeffreys prior is finite, and for Poisson arms, whose
 Jeffreys prior, proportional to `e^{θ / 2} dθ`, is finite on every half-line `(-∞, θ]`. It fails for
-exponential arms, whose Jeffreys prior `dλ / λ` on the rate `λ` gives infinite mass to the large
-rates, that is, to the small means: then, after one observation `S` of the optimal arm, the
-posterior of the rate is the exponential law of rate `S`, `G_{j 1} = 1 - exp (-S / c)` is of order
-`S` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of [LS, Theorem 36.2] gives
-nothing. The conclusion is in fact false for exponential arms:
-`not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_expMeasure`
-(`Bandits/ThompsonSampling/Exponential.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
+gamma arms of known shape `κ`, exponential arms (`κ = 1`) included: their Jeffreys prior `dλ / λ` on
+the rate `λ` gives infinite mass to the large rates, that is, to the small means. Then, after one
+observation `S` of the optimal arm, the posterior of the rate is the gamma law of shape `κ` and rate
+`S`, `G_{j 1}` is of order `S ^ κ` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of
+[LS, Theorem 36.2] gives nothing. The conclusion is in fact false for gamma arms of every shape:
+`not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure`
+(`Bandits/ThompsonSampling/Gamma.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
 Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through the explicit
 Gaussian posteriors.
 
