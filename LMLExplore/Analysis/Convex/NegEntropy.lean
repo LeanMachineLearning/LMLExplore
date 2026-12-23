@@ -14,6 +14,7 @@ public import Mathlib.Analysis.Calculus.FDeriv.Comp
 public import Mathlib.Analysis.Calculus.FDeriv.WithLp
 public import Mathlib.Analysis.Convex.Strong
 public import Mathlib.Analysis.Normed.Lp.PiLp
+import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 
 /-!
 # The negative entropy on the probability simplex
@@ -33,9 +34,18 @@ simplex for the `ℓ¹` norm, the norm of `PiLp 1 (fun _ : α ↦ ℝ)`. This is
 that the regret bound of follow the regularized leader with a strongly convex potential uses, the
 dual norm of the `ℓ¹` norm being the sup norm.
 
+The **weighted negative entropy** `weightedNegEntropy c x = ∑ a, c a * (x a * log (x a) - x a)`
+gives each coordinate its own scale `c a`. It is the potential of the multi-scale experts algorithm
+[Ora, Section 6.9]. With weights `1` it is the negative entropy, whose derivative and Bregman
+divergence on `α → ℝ` are obtained as this special case.
+
 ## Main definitions
 
 * `LMLExplore.negEntropy x`: the unnormalized negative entropy `∑ a, (x a * log (x a) - x a)`.
+* `LMLExplore.weightedNegEntropy c x`: its version with weights `c`,
+  `∑ a, c a * (x a * log (x a) - x a)`.
+* `LMLExplore.weightedNegEntropyDeriv c x`: its derivative `h ↦ ∑ a, c a * log (x a) * h a` at a
+  vector `x` with nonzero coordinates.
 
 ## Main statements
 
@@ -45,6 +55,19 @@ dual norm of the `ℓ¹` norm being the sup norm.
   by at most `log k`.
 * `LMLExplore.strongConvexOn_negEntropy`: the negative entropy is `1`-strongly convex on the
   simplex for the `ℓ¹` norm.
+* `LMLExplore.convexOn_weightedNegEntropy`: with nonnegative weights, the weighted negative entropy
+  is convex on the nonnegative orthant.
+* `LMLExplore.hasFDerivAt_weightedNegEntropy`: at a vector `x` with nonzero coordinates, the
+  derivative of the weighted negative entropy on `α → ℝ` is `weightedNegEntropyDeriv c x`.
+* `LMLExplore.weightedNegEntropyDeriv_mul_exp`: for nonzero weights and a vector `x` with nonzero
+  coordinates, multiplying each `x a` by `exp (-(v a / c a))` subtracts the linear form of
+  coefficients `v` from the derivative.
+* `LMLExplore.bregDiv_weightedNegEntropy`: the Bregman divergence of the weighted negative entropy
+  is `∑ a, c a * (x a * log (x a / y a) - x a + y a)`, when `x a = 0` whenever `y a = 0`.
+* `LMLExplore.bregDiv_weightedNegEntropy_nonneg`,
+  `LMLExplore.bregDiv_weightedNegEntropy_eq_zero_iff`: with positive weights, the divergence of a
+  vector `x` with nonnegative coordinates from a vector `y` with positive coordinates is
+  nonnegative, and vanishes if and only if `x = y`.
 * `LMLExplore.hasFDerivAt_negEntropy_pi`: at a vector with nonzero coordinates, the derivative of
   the negative entropy on `α → ℝ` is `h ↦ ∑ a, log (x a) * h a`; `hasFDerivAt_negEntropy` is the
   same derivative on `PiLp p (fun _ : α ↦ ℝ)`.
@@ -73,13 +96,15 @@ them, through `PiLp.hasFDerivAt_ofLp` and `bregDiv_negEntropy_ofLp`.
 ## References
 
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
+* [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
+  arXiv:1912.13213v10, 2026.
 * [SSKM26] O. Schlisselberg, U. Sherman, T. Koren and Y. Mansour, *The hidden cost of
   approximation in online mirror descent*, arXiv:2511.22283v2, 2026.
 -/
 
 public section
 
-open Finset Real WithLp
+open Finset InformationTheory Real WithLp
 open scoped ENNReal
 
 namespace LMLExplore
@@ -207,16 +232,128 @@ theorem strongConvexOn_negEntropy :
   rw [h_sum]
   nlinarith [mul_le_mul_of_nonneg_left h_px ha.le, mul_le_mul_of_nonneg_left h_py hb.le]
 
+/-! ### The weighted negative entropy -/
+
+section Weighted
+
+variable {c x y : α → ℝ}
+
+/-- The **weighted negative entropy** `∑ a, c a * (x a * log (x a) - x a)` of a vector `x : α → ℝ`,
+with weights `c`. It differs from `∑ a, c a * x a * log (x a)` [Ora, Section 6.9] by a linear
+function of `x`, so both have the same Bregman divergences. -/
+noncomputable def weightedNegEntropy (c x : α → ℝ) : ℝ := ∑ a, c a * (x a * log (x a) - x a)
+
+lemma weightedNegEntropy_def (c x : α → ℝ) :
+    weightedNegEntropy c x = ∑ a, c a * (x a * log (x a) - x a) := (rfl)
+
+/-- With weights `1`, the weighted negative entropy is the negative entropy. -/
+@[simp]
+lemma weightedNegEntropy_one : weightedNegEntropy (1 : α → ℝ) = negEntropy := by
+  ext x
+  simp [weightedNegEntropy_def, negEntropy_def]
+
+/-- The derivative `h ↦ ∑ a, c a * log (x a) * h a` of the weighted negative entropy at a vector
+`x` with nonzero coordinates (`hasFDerivAt_weightedNegEntropy`). -/
+noncomputable def weightedNegEntropyDeriv (c x : α → ℝ) : (α → ℝ) →L[ℝ] ℝ :=
+  ∑ a, (c a * log (x a)) • ContinuousLinearMap.proj a
+
+lemma weightedNegEntropyDeriv_def (c x : α → ℝ) :
+    weightedNegEntropyDeriv c x = ∑ a, (c a * log (x a)) • ContinuousLinearMap.proj a := (rfl)
+
+@[simp]
+lemma weightedNegEntropyDeriv_apply (c x h : α → ℝ) :
+    weightedNegEntropyDeriv c x h = ∑ a, c a * log (x a) * h a := by
+  simp [weightedNegEntropyDeriv_def]
+
+/-- With weights `1`, the derivative is that of the negative entropy. -/
+@[simp]
+lemma weightedNegEntropyDeriv_one (x : α → ℝ) :
+    weightedNegEntropyDeriv 1 x = ∑ a, log (x a) • ContinuousLinearMap.proj a := by
+  simp [weightedNegEntropyDeriv_def]
+
+/-- With nonnegative weights, the weighted negative entropy is convex on the nonnegative
+orthant. -/
+theorem convexOn_weightedNegEntropy (hc : ∀ a, 0 ≤ c a) :
+    ConvexOn ℝ (Set.Ici 0) (weightedNegEntropy c) := by
+  have h : ConvexOn ℝ (Set.Ici 0) fun t : ℝ ↦ t * log t - t :=
+    convexOn_mul_log.sub (concaveOn_id (convex_Ici 0))
+  refine ⟨convex_Ici 0, fun x hx y hy s t hs ht hst ↦ ?_⟩
+  simp only [weightedNegEntropy_def, smul_eq_mul, mul_sum, ← sum_add_distrib]
+  refine sum_le_sum fun a _ ↦ ?_
+  have h_a := mul_le_mul_of_nonneg_left (h.2 (hx a) (hy a) hs ht hst) (hc a)
+  simp only [smul_eq_mul] at h_a
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+  linarith
+
+/-- At a vector `x` with nonzero coordinates, the weighted negative entropy on `α → ℝ` has
+derivative `weightedNegEntropyDeriv c x`. -/
+theorem hasFDerivAt_weightedNegEntropy (c : α → ℝ) (hx : ∀ a, x a ≠ 0) :
+    HasFDerivAt (weightedNegEntropy c) (weightedNegEntropyDeriv c x) x := by
+  rw [funext (weightedNegEntropy_def c), weightedNegEntropyDeriv_def]
+  refine HasFDerivAt.fun_sum fun a _ ↦ ?_
+  have h : HasDerivAt (fun t ↦ c a * (t * log t - t)) (c a * log (x a)) (x a) := by
+    simpa using ((hasDerivAt_mul_log (hx a)).fun_sub (hasDerivAt_id' (x a))).const_mul (c a)
+  exact HasDerivAt.comp_hasFDerivAt (h₂ := fun t ↦ c a * (t * log t - t)) x h
+    (hasFDerivAt_apply (𝕜 := ℝ) a x)
+
+/-- The derivative of the weighted negative entropy at `a ↦ x a * exp (-(v a / c a))`, for nonzero
+weights `c a` and a vector `x` with nonzero coordinates, is its derivative at `x` minus the linear
+form of coefficients `v`. -/
+lemma weightedNegEntropyDeriv_mul_exp (hc : ∀ a, c a ≠ 0) (hx : ∀ a, x a ≠ 0) (v : α → ℝ) :
+    weightedNegEntropyDeriv c (fun a ↦ x a * exp (-(v a / c a))) =
+      weightedNegEntropyDeriv c x - ∑ a, v a • ContinuousLinearMap.proj a := by
+  have h_log (a : α) : c a * log (x a * exp (-(v a / c a))) = c a * log (x a) - v a := by
+    rw [log_mul (hx a) (exp_pos _).ne', log_exp, mul_add, mul_neg, mul_div_cancel₀ _ (hc a),
+      sub_eq_add_neg]
+  ext1 z
+  simp only [weightedNegEntropyDeriv_apply, h_log, sub_apply, sum_apply, smul_apply,
+    ContinuousLinearMap.proj_apply, smul_eq_mul, sub_mul, sum_sub_distrib]
+
+/-- The **Bregman divergence of the weighted negative entropy**, for its derivative
+`weightedNegEntropyDeriv c y`, is `∑ a, c a * (x a * log (x a / y a) - x a + y a)`, when
+`x a = 0` whenever `y a = 0`. -/
+theorem bregDiv_weightedNegEntropy (c : α → ℝ) (hxy : ∀ a, y a = 0 → x a = 0) :
+    bregDiv (weightedNegEntropy c) x y (weightedNegEntropyDeriv c y) =
+      ∑ a, c a * (x a * log (x a / y a) - x a + y a) := by
+  simp only [bregDiv, weightedNegEntropy_def, weightedNegEntropyDeriv_apply, Pi.sub_apply,
+    ← sum_sub_distrib]
+  refine sum_congr rfl fun a _ ↦ ?_
+  rcases eq_or_ne (x a) 0 with h0 | h0
+  · simp only [h0, zero_div, log_zero, mul_zero, zero_sub, sub_zero]
+    ring
+  rw [log_div h0 fun h ↦ h0 (hxy a h)]
+  ring
+
+/-- The Bregman divergence of the weighted negative entropy, with nonnegative weights, from a
+vector with positive coordinates to a vector with nonnegative coordinates is nonnegative. -/
+theorem bregDiv_weightedNegEntropy_nonneg (hc : ∀ a, 0 ≤ c a) (hx : ∀ a, 0 ≤ x a)
+    (hy : ∀ a, 0 < y a) :
+    0 ≤ bregDiv (weightedNegEntropy c) x y (weightedNegEntropyDeriv c y) := by
+  rw [bregDiv_weightedNegEntropy c fun a h ↦ absurd h (hy a).ne']
+  refine sum_nonneg fun a _ ↦ mul_nonneg (hc a) ?_
+  rw [← mul_klFun_div (hy a).ne']
+  exact mul_nonneg (hy a).le (klFun_nonneg (div_nonneg (hx a) (hy a).le))
+
+/-- The Bregman divergence of the weighted negative entropy, with positive weights, from a vector
+`y` with positive coordinates to a vector `x` with nonnegative coordinates vanishes if and only if
+`x = y`. -/
+theorem bregDiv_weightedNegEntropy_eq_zero_iff (hc : ∀ a, 0 < c a) (hx : ∀ a, 0 ≤ x a)
+    (hy : ∀ a, 0 < y a) :
+    bregDiv (weightedNegEntropy c) x y (weightedNegEntropyDeriv c y) = 0 ↔ x = y := by
+  have hxy (a : α) : 0 ≤ x a / y a := div_nonneg (hx a) (hy a).le
+  rw [bregDiv_weightedNegEntropy c fun a h ↦ absurd h (hy a).ne', funext_iff]
+  simp_rw [← mul_klFun_div (hy _).ne']
+  rw [sum_eq_zero_iff_of_nonneg fun a _ ↦
+    mul_nonneg (hc a).le (mul_nonneg (hy a).le (klFun_nonneg (hxy a)))]
+  simp [(hc _).ne', (hy _).ne', klFun_eq_zero_iff (hxy _), div_eq_one_iff_eq]
+
+end Weighted
+
 /-- At a vector `x` with nonzero coordinates, the negative entropy on `α → ℝ` has derivative
 `h ↦ ∑ a, log (x a) * h a`. -/
 theorem hasFDerivAt_negEntropy_pi {x : α → ℝ} (hx : ∀ a, x a ≠ 0) :
     HasFDerivAt negEntropy (∑ a, log (x a) • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) x := by
-  rw [show (negEntropy : (α → ℝ) → ℝ) = fun x ↦ ∑ a, (x a * log (x a) - x a) from
-    funext negEntropy_def]
-  refine HasFDerivAt.fun_sum fun a _ ↦ ?_
-  have h : HasDerivAt (fun t ↦ t * log t - t) (log (x a)) (x a) := by
-    simpa using (hasDerivAt_mul_log (hx a)).fun_sub (hasDerivAt_id' (x a))
-  exact h.comp_hasFDerivAt x (hasFDerivAt_apply (𝕜 := ℝ) a x)
+  simpa using hasFDerivAt_weightedNegEntropy 1 hx
 
 /-- At a vector `x` with nonzero coordinates, the negative entropy on `PiLp p (fun _ : α ↦ ℝ)`
 has derivative `h ↦ ∑ a, log (x a) * h a`. This is `hasFDerivAt_negEntropy_pi` composed with
@@ -237,14 +374,7 @@ theorem hasFDerivAt_negEntropy {p : ℝ≥0∞} [Fact (1 ≤ p)] {x : PiLp p fun
 theorem bregDiv_negEntropy_pi_eq {x y : α → ℝ} (hxy : ∀ a, y a = 0 → x a = 0) :
     bregDiv negEntropy x y (∑ a, log (y a) • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) =
       ∑ a, (x a * log (x a / y a) - x a + y a) := by
-  simp only [bregDiv, negEntropy_def, sum_apply, smul_apply, ContinuousLinearMap.proj_apply,
-    Pi.sub_apply, smul_eq_mul, ← sum_sub_distrib]
-  refine sum_congr rfl fun a _ ↦ ?_
-  rcases eq_or_ne (x a) 0 with h0 | h0
-  · simp only [h0, zero_div, log_zero, mul_zero, zero_sub, sub_zero]
-    ring
-  rw [log_div h0 fun h ↦ h0 (hxy a h)]
-  ring
+  simpa using bregDiv_weightedNegEntropy 1 hxy
 
 /-- On the simplex, the **Bregman divergence of the negative entropy** on `α → ℝ`, for the
 derivative `h ↦ ∑ a, log (y a) * h a` of `hasFDerivAt_negEntropy_pi`, is the relative entropy

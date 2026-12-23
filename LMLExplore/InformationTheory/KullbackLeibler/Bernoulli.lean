@@ -19,6 +19,7 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 import LMLExplore.Analysis.Calculus.MeanValue
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Statlib.Divergence.KullbackLeibler.Basic
 
@@ -1229,10 +1230,7 @@ theorem mul_klFun_div_le_klBerReal (hp : p ≤ 1) (hq0 : q ≠ 0) (hq1 : q < 1) 
       ring
     rw [← h3]
     exact mul_le_mul_of_nonneg_left (one_sub_inv_le_log_of_pos (div_pos h1 h2)) h1.le
-  have h5 : q * (p / q * log (p / q) + 1 - p / q) = p * log (p / q) + (q - p) := by
-    field_simp
-    ring
-  rw [klBerReal_apply, klFun_apply, h5]
+  rw [klBerReal_apply, mul_klFun_div hq0]
   linarith
 
 /-! ### The upper confidence level -/

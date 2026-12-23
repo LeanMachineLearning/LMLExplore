@@ -9,7 +9,7 @@ public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.InformationTheory.KullbackLeibler.KLFun
 
 /-!
-# Monotonicity of `klFun`, and `klFun` along a segment from `1`
+# Monotonicity of `klFun`, its value at a ratio, and `klFun` along a segment from `1`
 
 The function `klFun x = x log x + 1 - x`, whose integral against a measure `ν` of the density
 `dμ/dν` is the relative entropy `KL(μ ‖ ν)`, has derivative `log x` at every `x ≠ 0`. It is hence
@@ -17,6 +17,9 @@ strictly decreasing on `[0, 1]`, from `klFun 0 = 1` to its minimum `klFun 1 = 0`
 `c < 1` on a ratio in `[0, 1]` thus gives the positive lower bound `klFun c` on `klFun` of that
 ratio, as in the lower bound `q klFun (p / q) ≤ d(p, q)` on the binary relative entropy
 (`LMLExplore.mul_klFun_div_le_klBerReal`).
+
+At a ratio, `y klFun (x / y) = x log (x / y) - x + y` is the term of a generalized relative entropy
+of vectors, which is therefore nonnegative for `x ≥ 0` and `y > 0`.
 
 Along the segment from `1` to `a ≥ 0`, `klFun` is at most `t klFun a` at the point
 `1 - t + t a` by convexity, and it is `o(t)` as `t → 0⁺` since `klFun 1 = 0` and the derivative
@@ -27,6 +30,7 @@ behaviour of the relative entropy from a mixture to one of its components
 ## Main statements
 
 * `InformationTheory.strictAntiOn_klFun`: `klFun` is strictly decreasing on `[0, 1]`.
+* `InformationTheory.mul_klFun_div`: `y klFun (x / y) = x log (x / y) - x + y` for `y ≠ 0`.
 * `InformationTheory.klFun_sub_add_mul_le`: `klFun (1 - t + t a) ≤ t klFun a` for `t ∈ [0, 1]`
   and `a ≥ 0`.
 * `InformationTheory.tendsto_klFun_sub_add_mul_div`: `klFun (1 - t + t a) / t → 0` as
@@ -38,6 +42,13 @@ public section
 open Real Set Filter Topology
 
 namespace InformationTheory
+
+/-- For `y ≠ 0`, `y * klFun (x / y)` is `x * log (x / y) - x + y`. -/
+lemma mul_klFun_div {y : ℝ} (hy : y ≠ 0) (x : ℝ) :
+    y * klFun (x / y) = x * log (x / y) - x + y := by
+  rw [klFun_apply]
+  field_simp
+  ring
 
 /-- `klFun x = x log x + 1 - x` is strictly decreasing on `[0, 1]`. -/
 lemma strictAntiOn_klFun : StrictAntiOn klFun (Icc 0 1) := by
