@@ -140,8 +140,8 @@ theorem isEVar_restartCount_toNat_min {T : (ℕ → 𝓧) → WithTop ℕ}
     exact hpt ω
   _ = c * (∫⁻ ω in {ω | T ω ≠ ⊤}, ρ ^ ENat.toNat (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) +
       ρ ^ M) := by
-    rw [lintegral_add_right _ measurable_const, lintegral_indicator hs, lintegral_const,
-      measure_univ, mul_one]
+    rw [lintegral_add_right _ measurable_const, lintegral_indicator hs]
+    simp
   _ ≤ c * (L + ρ ^ M) := by
     gcongr
     exact hL P hP
@@ -221,14 +221,14 @@ private lemma exists_bet_restartCount [Nonempty 𝓧] (hS₁ : ∀ P ∈ S₁, I
     have hL (P : Measure 𝓧) (hP : P ∈ S₁) :
         ∫⁻ ω in {ω | T ω ≠ ⊤}, ENNReal.ofReal ρ ^ ENat.toNat (T ω)
           ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ ENNReal.ofReal ((q - 1) / k) := by
+      have hq : (q - 1) / k = ρ / ((1 - ρ) * k) := by
+        simp only [ρ]
+        field_simp
+        ring
       refine (setLIntegral_pow_toNat_le_div hT.measurable'.aemeasurable
         (ENNReal.ofReal_lt_one.2 hρ1) (hfix P hP)).trans_eq ?_
-      rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hρ0.le, ← ENNReal.ofReal_natCast,
-        ← ENNReal.ofReal_mul (by linarith), ← ENNReal.ofReal_div_of_pos (by nlinarith)]
-      congr 1
-      simp only [ρ]
-      field_simp
-      ring
+      rw [hq, ENNReal.ofReal_div_of_pos (mul_pos (sub_pos.2 hρ1) hk0)]
+      simp [ENNReal.ofReal_mul, ENNReal.ofReal_sub, hρ0.le, hρ1.le]
     convert isEVar_restartCount_toNat_min hT hT1 (ENNReal.ofReal_le_one.2 hρ1.le) hL
       (Nat.le_add_left 1 M₀) hc n using 1
     funext ω

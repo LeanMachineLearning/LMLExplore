@@ -65,7 +65,8 @@ smallest relative entropy are stated there on a Polish space, and here on a sepa
 pseudo-metrizable one. The alarms use no auxiliary randomization, as in
 `LMLExplore.EValues.EDetector.Detectability`.
 
-The alarms of condition 2 of the equivalences are turned into bets by restarting them
+The fixed-horizon valid alarms of the equivalences, condition 3 of Corollary 4.9 and condition 2 of
+Theorem 4.8, are turned into bets by restarting them
 (`ProbabilityTheory.exists_le_iSup_integral_div_of_measure_le_div_of_limsup_le`), which uses only
 their expected values under the i.i.d. laws of the alternatives, at most their delays.
 
