@@ -261,10 +261,8 @@ almost surely finite. -/ theorem eintegral_log_le_designGrowth [Fintype α] (κ 
     ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤
       designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) fun a ↦
         (∫⁻ ω, (pullCount (action alg) a (τ ω).untopA ω : ℝ≥0∞) ∂arrayMeasure κ).toNNReal := by
-  -- a time of finite mean is almost surely finite; the identity map reads the `WithTop ℕ`-valued
-  -- `τ` as `ℕ∞`-valued, which typechecks because `ℕ∞` is defined as `WithTop ℕ`
-  have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top
-    ((measurable_of_countable (β := ℕ∞) fun t : WithTop ℕ ↦ t).comp hτ).aemeasurable hτκ
+  -- a time of finite mean is almost surely finite
+  have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top hτ.aemeasurable hτκ
   refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hτY hYΛ hτμ fun k ↦
     designGrowth_mono (Kernel.isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
@@ -389,10 +387,8 @@ theorem IsAlgEnvSeq.eintegral_log_le_designGrowth [Fintype α] [DecidableEq α]
     h.measurable_feedback hS
   obtain ⟨hτm', hGm, hGτ, hGΛ'⟩ :=
     Bandits.ArrayModel.measurable_isStoppedVar_setLIntegral_stoppedValue_le hΛ hS hG hGΛ
-  -- a time of finite mean is almost surely finite; as above, the identity map reads the
-  -- `WithTop ℕ`-valued hitting time as `ℕ∞`-valued, since `ℕ∞` is defined as `WithTop ℕ`
-  have hτae := ae_ne_top_of_lintegral_toENNReal_ne_top
-    ((measurable_of_countable (β := ℕ∞) fun t : WithTop ℕ ↦ t).comp hτm).aemeasurable hτ
+  -- a time of finite mean is almost surely finite
+  have hτae := ae_ne_top_of_lintegral_toENNReal_ne_top hτm.aemeasurable hτ
   have hτae' := (h'.ae_hittingAfter_ne_top_iff hS).2 ((h.ae_hittingAfter_ne_top_iff hS).1 hτae)
   have hlog : AEMeasurable (fun x ↦ ENNReal.log (G x))
       (stoppedHistMeasure alg (Environment.bandit κ) S) :=

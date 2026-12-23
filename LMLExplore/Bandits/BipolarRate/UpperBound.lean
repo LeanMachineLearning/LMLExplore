@@ -249,9 +249,9 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   have hrow := Bandits.ArrayModel.hasLaw_row_arrayMeasure κ a
   set K : (ℕ → 𝓧) → ℝ≥0∞ := fun x ↦
     ENat.toENNReal (hittingAfter (seqBlockProd m V) (Set.Ici (c n)) 0 x) with hK
-  have hKm : Measurable K := measurable_from_top.comp
+  have hKm : Measurable K := Measurable.of_discrete.comp
     (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ _ le_rfl)
-      (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici).measurable_enat
+      (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici).measurable'
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
   rw [h.lintegral_pullCount_eq_arrayMeasure, ← hrow.lintegral_comp hKm.aemeasurable,
     ← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]
@@ -263,7 +263,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   -- once the product of the bets on the row of `a` has reached `c n` after `k` blocks and `a` has
   -- been pulled `k m` times, the product has reached every level `c t ≤ c n`, and `a` is no longer
   -- played
-  rw [hK, ← ENat.toENNReal_coe (pullCount _ a n ω)]
+  rw [hK, ← ENat.toENNReal_withTop_natCast (pullCount _ a n ω)]
   refine toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ ?_
   have hreach : BlockBetReaches V (c n) (k * m) fun i ↦ ω.2 i a :=
     blockBetReaches_iff.2 ⟨k, (Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)).ge, Set.mem_Ici.1 hk⟩
@@ -275,8 +275,6 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     -- `simp` reads through
     simp only [hω t, hreach.mono (hc ht.le) hkt, ↓reduceIte] at hta
     exact hab hta.symm
-  -- bring the cast of `k * m` to `WithTop ℕ` to the cast to `ℕ∞` of the left side
-  rw [Nat.cast_withTop, ENat.some_eq_natCast]
   exact Nat.cast_le.2 hle
 
 /-- **The rounds that do not play the informative arm at an alternative.** For a bet of

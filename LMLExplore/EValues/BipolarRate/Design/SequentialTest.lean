@@ -369,11 +369,8 @@ private lemma expectedStoppingTime_blockTest [Nonempty 𝓓] [Nonempty α] [Stan
   induction τ (blockSeq r IT.feedback ω) using WithTop.recTopCoe with
   | top => exact (ENNReal.mul_top (Nat.cast_ne_zero.2 (NeZero.ne _))).symm
   | coe k =>
-    -- `τ` takes values in `WithTop ℕ` and `ENat.toENNReal` in `ℕ∞`; the two types are equal but
-    -- not reducibly, so no `rw` reaches `ENat.toENNReal_coe` (the goal is not type-correct at
-    -- implicit transparency). `change` restates the goal in `ℕ∞`, after `WithTop.map` computes.
-    change ENat.toENNReal ((k * ∑ a, r a : ℕ) : ℕ∞) = (∑ a, r a : ℕ) * ENat.toENNReal (k : ℕ∞)
-    rw [ENat.toENNReal_coe, ENat.toENNReal_coe, Nat.cast_mul, mul_comm]
+    rw [WithTop.map_coe, ← Nat.cast_withTop, ← Nat.cast_withTop, ENat.toENNReal_withTop_natCast,
+      ENat.toENNReal_withTop_natCast, Nat.cast_mul, mul_comm]
 
 end Blocks
 

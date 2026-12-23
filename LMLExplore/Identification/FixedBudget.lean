@@ -95,8 +95,7 @@ lemma IsFixedBudget.stoppingTime_ne_top (hA : IsFixedBudget A T) (ω : Ω) :
 /-- The stopping time of a fixed-budget algorithm with budget `T`, as a natural number, is `T`. -/
 lemma IsFixedBudget.toNat_stoppingTime (hA : IsFixedBudget A T) (ω : Ω) :
     ENat.toNat (A.stoppingTime O X Y ω) = T := by
-  rw [hA.stoppingTime_eq]
-  exact ENat.toNat_natCast T
+  rw [hA.stoppingTime_eq, ENat.toNat_withTop_natCast]
 
 /-- The history at the stopping time of a fixed-budget algorithm with budget `T` is the history
 of the first `T` rounds. -/
@@ -147,8 +146,8 @@ lemma IsFixedBudget.stopsAS (hA : IsFixedBudget A T) (env : Environment 𝓞 �
 /-- The expected stopping time of a fixed-budget algorithm with budget `T` is `T`. -/
 lemma IsFixedBudget.expectedStoppingTime_eq (hA : IsFixedBudget A T)
     (env : Environment 𝓞 𝓐 𝓨) : expectedStoppingTime A env = T := by
-  simp only [expectedStoppingTime_def, hA.stoppingTime_eq, lintegral_const, measure_univ, mul_one]
-  exact ENat.toENNReal_coe T
+  simp only [expectedStoppingTime_def, hA.stoppingTime_eq, lintegral_const, measure_univ, mul_one,
+    ENat.toENNReal_withTop_natCast]
 
 /-- For a fixed-budget algorithm with budget `T ≠ 0`, the expected number of pulls `E[N_a(T)]` of
 the action `a` in the first `T` rounds, divided by `T`, is the expected proportion of pulls of `a`.

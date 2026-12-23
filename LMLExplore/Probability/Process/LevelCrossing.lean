@@ -18,7 +18,6 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.Independence.FirstPassage
 import LMLExplore.Probability.Process.HittingTime
-import LMLExplore.Probability.Process.Stopping
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 
@@ -113,9 +112,8 @@ private lemma toENNReal_hittingAfter_le_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω}
     (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
     ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤
       (n₀ + 1 : ℝ≥0∞) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
-  -- `hittingAfter` takes values in `WithTop ℕ`, so the cast of the bound goes through `ℕ∞`
   refine le_trans (b := ((n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) : ℝ≥0∞)) ?_ ?_
-  · rw [← ENat.toENNReal_coe]
+  · rw [← ENat.toENNReal_withTop_natCast]
     exact ENat.toENNReal_le.2 (hittingAfter_Ici_inv_le_add_ceil hc h hα)
   rw [Nat.cast_add, add_assoc]
   gcongr
@@ -252,9 +250,9 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
   have hGint : ∫⁻ ω, ENat.toENNReal (G ω) ∂μ ≠ ∞ :=
     ((hX.comp (fun _ ↦ z) fun _ ↦ hzm).lintegral_hittingAfter_sum_lt_top hZm
       (fun j ↦ (hident j).comp hzm) hZpos 1).ne
-  have hGm : Measurable fun ω ↦ ENat.toENNReal (G ω) := measurable_from_top.comp
+  have hGm : Measurable fun ω ↦ ENat.toENNReal (G ω) := Measurable.of_discrete.comp
     (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ _ le_rfl)
-      (fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j) measurableSet_Ici).measurable_enat
+      (fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j) measurableSet_Ici).measurable'
   have hGfin : ∀ᵐ ω ∂μ, G ω ≠ ⊤ := by
     filter_upwards [ae_lt_top hGm hGint] with ω hω hG
     exact hω.ne (by rw [hG]; exact ENat.toENNReal_top)

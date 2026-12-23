@@ -105,7 +105,7 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
     (hαβ : α + β ≤ 1) {Q : Measure 𝓧} [IsProbabilityMeasure Q] (hQ : Q ∈ H₀) :
     klBer (1 - α.toReal) β.toReal / (maxEPower Q H₁).toENNReal ≤
       ∫⁻ ω, ENat.toENNReal (min (hittingAfter M (Ici α⁻¹) 0 ω)
-        (hittingAfter M' (Ici β⁻¹) 0 ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+        (hittingAfter M' (Ici β⁻¹) 0 ω) : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
   classical
   set Q₀ := Measure.infinitePi (fun _ : ℕ ↦ Q)
   set τ := hittingAfter M (Ici α⁻¹) 0
@@ -115,7 +115,7 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
   have hτ' : IsStoppingTime Filtration.piLT τ' :=
     hM'.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   have hT := hτ.min hτ'
-  set m := ∫⁻ ω, ENat.toENNReal (min (τ ω) (τ' ω)) ∂Q₀
+  set m := ∫⁻ ω, ENat.toENNReal (min (τ ω) (τ' ω) : WithTop ℕ) ∂Q₀
   rcases eq_or_ne m ⊤ with hm | hm
   · rw [hm]
     exact le_top
@@ -139,8 +139,8 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
       (hβ1.trans_lt ENNReal.one_lt_top).ne, ENNReal.toReal_one] at h
   -- a test with a finite expected number of observations stops almost surely
   have hTQ : ∀ᵐ ω ∂Q₀, min (τ ω) (τ' ω) ≠ ⊤ := by
-    filter_upwards [ae_lt_top (f := fun ω ↦ ENat.toENNReal (min (τ ω) (τ' ω)))
-      (measurable_from_top.comp hT.measurable_enat) hm] with ω hω h
+    filter_upwards [ae_lt_top (f := fun ω ↦ ENat.toENNReal (min (τ ω) (τ' ω) : WithTop ℕ))
+      (Measurable.of_discrete.comp hT.measurable') hm] with ω hω h
     exact hω.ne (ENat.toENNReal_eq_top.2 h)
   -- the event that the second test rejects first, known at the stopping time
   set A := {ω | τ' ω ≤ τ ω} with hA

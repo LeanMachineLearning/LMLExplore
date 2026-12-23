@@ -474,18 +474,10 @@ private lemma exists_lt_expertValue_roundExpert [Fintype α] [MeasurableSingleto
   have hPT : ∫⁻ ω, ENat.toENNReal (arrayStop A ω) ∂P = E :=
     IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime
       (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit A.alg _)
-  -- Step 1: a time `k` with `2 c P(τ > k) < Δ / 3`: the tail probabilities of `τ` sum to `E[τ]`;
-  -- the identity map reads the `WithTop ℕ`-valued `τ` as `ℕ∞`-valued, which typechecks because
-  -- `ℕ∞` is defined as `WithTop ℕ`, and for the same reason the tail sets of `τ` in `ℕ∞` are its
-  -- tail sets in `WithTop ℕ`
-  have h_tsum : ∑' k : ℕ, P {ω | (k : ℕ∞) < arrayStop A ω} ≠ ∞ :=
-    ((lintegral_toENNReal_eq_tsum_measure_lt ((measurable_of_countable (β := ℕ∞)
-      fun t : WithTop ℕ ↦ t).comp hτm).aemeasurable).symm.trans hPT).trans_ne hT
-  have h_set : (fun k : ℕ ↦ P {ω | (k : ℕ∞) < arrayStop A ω}) =
-      fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω} := rfl
-  have h_tail : Tendsto (fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω}) atTop (𝓝 0) := by
-    rw [← h_set]
-    exact ENNReal.tendsto_atTop_zero_of_tsum_ne_top h_tsum
+  -- Step 1: a time `k` with `2 c P(τ > k) < Δ / 3`: the tail probabilities of `τ` sum to `E[τ]`
+  have h_tail : Tendsto (fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω}) atTop (𝓝 0) :=
+    ENNReal.tendsto_atTop_zero_of_tsum_ne_top
+      (((lintegral_toENNReal_eq_tsum_measure_lt hτm.aemeasurable).symm.trans hPT).trans_ne hT)
   obtain ⟨k, hk⟩ := (h_tail.eventually (gt_mem_nhds (ENNReal.ofReal_pos.2
     (by positivity : 0 < Δ / (6 * c))))).exists
   have hk' : 2 * c * P.real {ω | (k : WithTop ℕ) < arrayStop A ω} < Δ / 3 := by

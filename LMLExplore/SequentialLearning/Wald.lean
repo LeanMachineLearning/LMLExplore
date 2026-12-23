@@ -126,7 +126,7 @@ omit [Fintype 𝓐] in
 such as the value of a random time. -/
 lemma natCast_pullCount_toNat_le (a : 𝓐) (n : WithTop ℕ) (ω : Ω) :
     (Learning.pullCount A a (ENat.toNat n) ω : ℝ≥0∞) ≤ ENat.toENNReal n :=
-  (ENat.toENNReal_coe _).symm.le.trans (ENat.toENNReal_le.2
+  (ENat.toENNReal_withTop_natCast _).symm.le.trans (ENat.toENNReal_le.2
     ((Nat.cast_le.2 (Learning.pullCount_le a _ ω)).trans (ENat.natCast_toNat_le_self n)))
 
 /-- **Wald's identity for the number of rounds.** For an almost surely finite measurable random
@@ -143,7 +143,8 @@ lemma lintegral_toENNReal_eq_sum_lintegral_pullCount [MeasurableSingletonClass �
   rw [h]
   refine lintegral_congr_ae ?_
   filter_upwards [h_fin] with ω hω
-  rw [← ENat.toENNReal_coe, ENat.natCast_toNat hω]
+  obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hω
+  simp [hn]
 
 end LMLExplore
 
@@ -174,14 +175,11 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_integral_sum_means [IsFiniteMeasure
     {C : ℝ≥0} (hC : ∀ n, ∀ᵐ ω ∂P, ∫⁻ y, ‖y‖ₑ ∂(env.feedbackKernel O A Y n ω (A n ω)) ≤ C) :
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω ∂P =
       ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), env.means O A Y (A t ω) t ω ∂P := by
-  -- `S t = {t < τ}` is known when the action of round `t` is chosen. The comparison is made in
-  -- `ℕ∞`, which is by definition `WithTop ℕ`: the tail-sum formula
-  -- `lintegral_toENNReal_eq_tsum_measure_lt` and the measurability of `τ` for the discrete
-  -- σ-algebra (`IsStoppingTime.measurable_enat`) are stated for `ℕ∞`-valued functions.
-  set S : ℕ → Set Ω := fun t ↦ {ω | (t : ℕ∞) < τ ω}
-  have hS_F (t : ℕ) : MeasurableSet[h.filtrationAction t] (S t) := hτ.measurableSet_gt t
+  -- `S t = {t < τ}` is known when the action of round `t` is chosen
+  set S : ℕ → Set Ω := fun t ↦ {ω | (t : WithTop ℕ) < τ ω}
+  have hS_F (t : ℕ) : MeasurableSet[h.filtrationAction t] (S t) := hτ.measurableSet_natCast_lt t
   have hS (t : ℕ) : MeasurableSet (S t) := h.filtrationAction.le t _ (hS_F t)
-  have hτ_meas := hτ.measurable_enat
+  have hτ_meas := hτ.measurable'
   have hτ_fin : ∀ᵐ ω ∂P, τ ω ≠ ⊤ :=
     ae_ne_top_of_lintegral_toENNReal_ne_top hτ_meas.aemeasurable hτ_int
   set m : ℕ → Ω → 𝓨 := fun t ω ↦ env.means O A Y (A t ω) t ω
@@ -268,8 +266,7 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω ∂P =
       ∑ a, (∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P) * ∫ y, y ∂(ν a) := by
   have hν_top : ∑ a, ∫⁻ y, ‖y‖ₑ ∂(ν a) ≠ ∞ := ENNReal.sum_ne_top.2 fun a _ ↦ (hν a).2.ne
-  -- the measurability of `τ` for the discrete σ-algebra of `ℕ∞`, which is `WithTop ℕ`
-  have hτ_meas := hτ.measurable_enat
+  have hτ_meas := hτ.measurable'
   have hN_int (a : 𝓐) : Integrable (fun ω ↦ (pullCount A a (ENat.toNat (τ ω)) ω : ℝ)) P := by
     refine ⟨(Measurable.of_discrete.comp (measurable_uncurry_pullCount_comp h.measurable_action
       measurable_const (Measurable.of_discrete.comp hτ_meas))).aestronglyMeasurable, ?_⟩

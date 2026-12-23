@@ -10,11 +10,12 @@ public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Process.HittingTime
 import LMLExplore.Basic.ENNReal.BigOperators
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Probability.Process.Stopping
+import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
@@ -80,24 +81,22 @@ theorem iIndepFun.ofReal_le_mul_lintegral_hittingAfter_sum (hX : iIndepFun X μ)
         (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ := by
   have := hX.isProbabilityMeasure
   set S : ℕ → Ω → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, X j ω
-  set N : Ω → ℕ∞ := hittingAfter S (Set.Ici b) 0
-  have hN : IsStoppingTime (Filtration.naturalLT X hXm) N := by
-    refine Adapted.isStoppingTime_hittingAfter (fun k ↦ ?_) measurableSet_Ici
-    exact (Finset.measurable_sum (m := Filtration.naturalLT X hXm k) _ fun i hi ↦
-      Filtration.measurable_naturalLT hXm (Finset.mem_range.1 hi))
+  set N : Ω → WithTop ℕ := hittingAfter S (Set.Ici b) 0
+  have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
+    isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   rcases le_or_gt b 0 with hb | hb
   · simp [ENNReal.ofReal_of_nonpos hb]
   -- if `𝔼[N b] = ∞` there is nothing to prove; otherwise `N b` is almost surely finite
-  by_cases htop : ∫⁻ ω, (N ω : ℝ≥0∞) ∂μ = ∞
+  by_cases htop : ∫⁻ ω, ENat.toENNReal (N ω) ∂μ = ∞
   · rw [htop, ENNReal.mul_top (tsub_pos_iff_lt.2 hqp).ne']
     exact le_top
   have hfin : ∀ᵐ ω ∂μ, N ω ≠ ⊤ :=
-    ae_ne_top_of_lintegral_toENNReal_ne_top hN.measurable_enat.aemeasurable htop
+    ae_ne_top_of_lintegral_toENNReal_ne_top hN.measurable'.aemeasurable htop
   set F : (ℝ → ℝ≥0∞) → Ω → ℝ≥0∞ := fun f ω ↦
-    ∑' j : ℕ, {ω | (j : ℕ∞) < N ω}.indicator (fun ω ↦ f (X j ω)) ω
+    ∑' j : ℕ, {ω | (j : WithTop ℕ) < N ω}.indicator (fun ω ↦ f (X j ω)) ω
   have hF (f : ℝ → ℝ≥0∞) (ω : Ω) (n : ℕ) (hn : N ω = n) :
       F f ω = ∑ j ∈ Finset.range n, f (X j ω) := by
-    simpa only [F, Set.indicator, Set.mem_ofPred_eq, hn, ENat.toNat_natCast] using
+    simpa only [F, Set.indicator, Set.mem_ofPred_eq, hn, ENat.toNat_withTop_natCast] using
       LMLExplore.tsum_indicator_natCast_lt_eq_sum_range (n := N ω) (by simp [hn])
         fun j ↦ f (X j ω)
   -- on the event that the walk reaches `b`, its positive steps exceed `b` plus its negative steps
@@ -115,10 +114,10 @@ theorem iIndepFun.ofReal_le_mul_lintegral_hittingAfter_sum (hX : iIndepFun X μ)
   -- Wald's identity for the positive and the negative parts of the steps
   have hwald (f : ℝ → ℝ≥0∞) (hf : Measurable f) {m : ℝ≥0∞}
       (hm : ∀ j, ∫⁻ ω, f (X j ω) ∂μ = m) :
-      ∫⁻ ω, F f ω ∂μ = m * ∫⁻ ω, (N ω : ℝ≥0∞) ∂μ :=
+      ∫⁻ ω, F f ω ∂μ = m * ∫⁻ ω, ENat.toENNReal (N ω) ∂μ :=
     hX.lintegral_tsum_indicator_lt_eq_mul hXm hN hf hm
-  have hsum : ENNReal.ofReal b + q * ∫⁻ ω, (N ω : ℝ≥0∞) ∂μ ≤
-      p * ∫⁻ ω, (N ω : ℝ≥0∞) ∂μ := by
+  have hsum : ENNReal.ofReal b + q * ∫⁻ ω, ENat.toENNReal (N ω) ∂μ ≤
+      p * ∫⁻ ω, ENat.toENNReal (N ω) ∂μ := by
     rw [← hwald _ ENNReal.measurable_ofReal hp,
       ← hwald _ (ENNReal.measurable_ofReal.comp measurable_neg) hq]
     calc ENNReal.ofReal b + ∫⁻ ω, F (fun x ↦ ENNReal.ofReal (-x)) ω ∂μ
