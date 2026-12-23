@@ -61,10 +61,8 @@ a probability measure; with `ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for every `ε
   `LMLExplore.HasCondMGFBound.add_const`: monotonicity in `Λ` and `ψ`, negation, and translation;
   likewise for the kernel and unconditional versions, together with measurability
   (`aestronglyMeasurable`) and the bound on the cumulant generating function (`cgf_le`).
-* `LMLExplore.HasCondMGFBound.neg_Ici_of_Iic`: a conditional bound by the cumulant generating
-  function of `Y` on the nonpositive parameters is a bound for `-X` by that of `-Y` on the
-  nonnegative parameters; likewise for the unconditional version
-  (`LMLExplore.HasMGFBound.neg_Ici_of_Iic`).
+* `LMLExplore.HasMGFBound.neg_Ici_of_Iic`: a bound by the cumulant generating function of `Y` on the
+  nonpositive parameters is a bound for `-X` by that of `-Y` on the nonnegative parameters.
 * `LMLExplore.HasMGFBound.hasCondMGFBound_of_indep`: for a variable independent of `m`, the
   unconditional bound gives the conditional one.
 * `LMLExplore.hasCondMGFBound_iff_hasCondSubgaussianMGF`,
@@ -87,8 +85,6 @@ a probability measure; with `ψ t ≤ (c + ε) t ^ 2 / 2` near `0` for every `ε
   every `ε > 0`, then `X` has second moment at most `c` under a probability measure.
 * `LMLExplore.mgfDominatedOn_iff_hasMGFBound`: domination by `Y` on `Λ` is the bound by the
   cumulant generating function of `Y` on `Λ`.
-* `LMLExplore.hasCondMGFBound_cgf_of_ae_mgfDominatedOn`: domination by `Y` on `Λ` under almost
-  every conditional law gives the conditional bound by the cumulant generating function of `Y`.
 * `ProbabilityTheory.HasCondSubgaussianMGF.hasCondMGFBound_cgf_gaussianReal`: if `X - a` is
   conditionally `c`-sub-Gaussian, the moment generating function of `X` is conditionally bounded
   by that of the Gaussian law of mean `a` and variance `c`.
@@ -281,15 +277,6 @@ lemma mono (h : HasCondMGFBound m hm X ψ Λ μ) (hΛ : Λ' ⊆ Λ) (hψ : ∀ t
 lemma neg (h : HasCondMGFBound m hm X ψ Λ μ) :
     HasCondMGFBound m hm (-X) (fun t ↦ ψ (-t)) (-Λ) μ :=
   hasCondMGFBound_iff_kernel.2 (hasCondMGFBound_iff_kernel.1 h).neg
-
-/-- A conditional bound on the moment generating function of `X` by that of `Y` on the nonpositive
-parameters is a bound on that of `-X` by that of `-Y` on the nonnegative parameters: the
-deviations of `X` below the mean of `Y` are those of `-X` above the mean of `-Y`. -/
-lemma neg_Ici_of_Iic {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {Q : Measure Ω'} {Y : Ω' → ℝ}
-    (h : HasCondMGFBound m hm X (cgf Y Q) (Set.Iic 0 ∩ integrableExpSet Y Q) μ) :
-    HasCondMGFBound m hm (-X) (cgf (-Y) Q) (Set.Ici 0 ∩ integrableExpSet (-Y) Q) μ := by
-  refine h.neg.mono (fun t ⟨ht0, ht⟩ ↦ ⟨neg_nonpos.2 ht0, ?_⟩) fun t _ ↦ cgf_neg.ge
-  simpa [integrableExpSet] using ht
 
 /-- If the conditional moment generating function of `X` is bounded by `exp ψ` on `Λ`, that of
 `X + a` is bounded by `exp (ψ t + t a)`. -/
@@ -587,31 +574,6 @@ lemma _root_.ProbabilityTheory.HasSubgaussianMGF.mgfDominatedOn_gaussianReal {a 
   ring
 
 end Unconditional
-
-section Dominated
-
-variable {Ω Ω' : Type*} {m mΩ : MeasurableSpace Ω} {hm : m ≤ mΩ} [StandardBorelSpace Ω]
-  {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω} [IsFiniteMeasure μ] {X : Ω → ℝ} {Λ : Set ℝ}
-  {Q : Measure Ω'} [NeZero Q] {Y : Ω' → ℝ}
-
-/-- **Domination under the conditional expectation kernel.** If `exp (t * X)` is `μ`-integrable
-for every `t ∈ Λ` at which `exp (t * Y)` is `Q`-integrable, and for almost every `ω'`, `X` under
-the conditional expectation kernel at `ω'` is dominated by `Y` under `Q` on `Λ`, then the
-conditional moment generating function of `X` given `m` is bounded by `exp (cgf Y Q)` on these
-parameters. -/
-lemma hasCondMGFBound_cgf_of_ae_mgfDominatedOn
-    (hX : ∀ t ∈ Λ ∩ integrableExpSet Y Q, Integrable (fun ω ↦ exp (t * X ω)) μ)
-    (h : ∀ᵐ ω' ∂(μ.trim hm), MGFDominatedOn X (condExpKernel μ m ω') Y Q Λ) :
-    HasCondMGFBound m hm X (cgf Y Q) (Λ ∩ integrableExpSet Y Q) μ := by
-  refine hasCondMGFBound_iff_kernel.2 ⟨fun t ht ↦ ?_, ?_, ?_⟩
-  · rw [condExpKernel_comp_trim hm]
-    exact hX t ht
-  · filter_upwards [h] with ω' h t ht
-    exact (mgfDominatedOn_iff_hasMGFBound.1 h).integrable_exp_mul ht
-  · filter_upwards [h] with ω' h t ht
-    exact (mgfDominatedOn_iff_hasMGFBound.1 h).mgf_le ht
-
-end Dominated
 
 section Indep
 

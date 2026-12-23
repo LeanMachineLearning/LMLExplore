@@ -105,7 +105,7 @@ open scoped ENNReal
 
 namespace LMLExplore
 
-variable {α : Type*} [MeasurableSpace α] [Countable α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {x : ℝ}
+variable {α : Type*} [MeasurableSpace α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {x : ℝ}
 
 /-! ### The reward stream model -/
 
@@ -161,7 +161,6 @@ theorem streamMeasure_exists_le_mul_rateFunction_le {a : α} (hν : Integrable i
 
 /-! ### Joint deviations of several arms on one side of their means -/
 
-omit [Countable α] in
 /-- **Joint deviations of the arms on one side of their means, on one cell of slices**, in the
 reward stream model, for the arms of a finite set `S`. Let `B a` be measurable sets of means and
 `I_a` the rate function of the arm `a`, restricted to `B a` (zero outside), and suppose that, for
@@ -239,7 +238,6 @@ private lemma streamMeasure_exists_mul_le_sum_ite_mul_indicator_rateFunction_le
         linarith
     · rw [mul_div_cancel₀ _ hb.ne']
 
-omit [Countable α] in
 /-- **Peeled joint deviations of the arms on one side of their means, up to a horizon**, in the
 reward stream model, for the arms of a finite set `S`. Let `B a` be measurable sets of means and
 `I_a` the rate function of the arm `a`, restricted to `B a` (zero outside), and suppose that, for
@@ -298,7 +296,6 @@ private lemma streamMeasure_exists_forall_lt_and_mul_le_sum_mul_indicator_rateFu
     rw [sum_const, Fintype.card_piFinset, nsmul_eq_mul]
     simp
 
-omit [Countable α] in
 /-- **Joint deviations of the arms on one side of their means, up to a horizon**, in the reward
 stream model, for the arms of a finite set `S`, from the slice bounds of the rate functions `I_a`
 restricted to measurable sets `B a`: the bound of [MCP14, Theorem 2] for every family of sets `B`
@@ -398,7 +395,7 @@ theorem streamMeasure_exists_forall_lt_and_le_sum_mul_indicator_Ioi_rateFunction
 
 /-! ### Runs of an algorithm -/
 
-variable [DecidableEq α] [MeasurableSingletonClass α] {Ω : Type*}
+variable [Countable α] [DecidableEq α] [MeasurableSingletonClass α] {Ω : Type*}
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P] {alg : Algorithm Unit α ℝ}
   {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
 

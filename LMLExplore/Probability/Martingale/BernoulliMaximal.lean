@@ -8,8 +8,9 @@ module
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Martingale.TestSupermartingale
-import LMLExplore.Probability.Moments.KLChernoff
+import Mathlib.Probability.Moments.Basic
 
 /-!
 # The Bernoulli maximal inequality

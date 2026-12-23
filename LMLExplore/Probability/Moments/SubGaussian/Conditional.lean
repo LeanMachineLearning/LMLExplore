@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.HasCondDistrib
-public import LMLExplore.Probability.Martingale.CondEVariable
+public import LMLExplore.Probability.Moments.MGF.Conditional
 public import LMLExplore.Probability.Moments.SubGaussian.Basic
 
 /-!
@@ -22,7 +22,8 @@ for every `t`, the *bet* `exp (t X - c t ^ 2 / 2)` is a conditional e-variable g
 (`ProbabilityTheory.IsCondEVar`), that is, a measurable function whose lower integral over every
 `m`-measurable set is at most the measure of the set. For a finite measure and a measurable `X`,
 this is the integrability of the exponentials `exp (t X)` with the bound on their conditional
-expectations. If moreover the space is standard Borel, it is Mathlib's notion.
+expectations. If moreover the space is standard Borel, it is Mathlib's notion. It is the case
+`ψ t = c t ^ 2 / 2`, `Λ = ℝ` of the conditionally sub-`ψ` variables (`LMLExplore.IsCondSubPsi`).
 
 The null set outside which the conditional bound holds may depend on `t`. The bound nevertheless
 extends to a parameter known given `m`: for an `m`-measurable `θ`, the bet
@@ -37,6 +38,8 @@ weights use.
 
 ## Main statements
 
+* `LMLExplore.isCondSubPsi_iff_isCondSubgaussian`: `X` is conditionally sub-`ψ` on `ℝ` given `m`
+  for `ψ t = c t ^ 2 / 2` exactly when it is conditionally `c`-sub-Gaussian given `m`.
 * `LMLExplore.isCondSubgaussian_iff_condExp_le`: for a finite measure, `X` is conditionally
   `c`-sub-Gaussian given `m` exactly when it is measurable, the exponentials `exp (t X)` are
   integrable, and `μ[exp (t X) | m] ≤ exp (c t ^ 2 / 2)` almost everywhere for every `t`.
@@ -78,6 +81,12 @@ theorem isCondSubgaussian_iff : IsCondSubgaussian m X c μ ↔
     ∀ t : ℝ, IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (t * X ω - c * t ^ 2 / 2))) m {μ} :=
   Iff.rfl
 
+/-- **Conditionally sub-Gaussian variables are conditionally sub-`ψ`** for `ψ t = c t ^ 2 / 2` and
+all the real parameters `t`, and conversely. -/
+theorem isCondSubPsi_iff_isCondSubgaussian :
+    IsCondSubPsi m X (fun t ↦ c * t ^ 2 / 2) univ μ ↔ IsCondSubgaussian m X c μ := by
+  simp only [isCondSubPsi_iff, isCondSubgaussian_iff, mem_univ, true_imp_iff]
+
 namespace IsCondSubgaussian
 
 /-- A conditionally sub-Gaussian variable is measurable. -/
@@ -91,11 +100,9 @@ theorem of_le (hm : m' ≤ m) (h : IsCondSubgaussian m X c μ) : IsCondSubgaussi
   fun t ↦ (h t).of_le hm
 
 /-- Conditional sub-Gaussianity is monotone in the variance proxy. -/
-theorem mono (hc : c ≤ c') (h : IsCondSubgaussian m X c μ) : IsCondSubgaussian m X c' μ := by
-  have hX := h.measurable
-  refine fun t ↦ (h t).mono_ae (by fun_prop) (.of_forall fun ω ↦ ?_)
-  dsimp only
-  gcongr
+theorem mono (hc : c ≤ c') (h : IsCondSubgaussian m X c μ) : IsCondSubgaussian m X c' μ :=
+  isCondSubPsi_iff_isCondSubgaussian.1 <|
+    (isCondSubPsi_iff_isCondSubgaussian.2 h).mono subset_rfl fun t _ ↦ by gcongr
 
 /-- The opposite of a conditionally sub-Gaussian variable is conditionally sub-Gaussian, with the
 same variance proxy. -/
@@ -176,13 +183,9 @@ independent of the sub-σ-algebra `m`, then `X` is conditionally `c`-sub-Gaussia
 theorem HasSubgaussianMGF.isCondSubgaussian_of_indep {X : Ω → ℝ} (h : HasSubgaussianMGF X c μ)
     (hm : m ≤ mΩ) (hX : Measurable X)
     (h_indep : Indep (MeasurableSpace.comap X inferInstance) m μ) :
-    LMLExplore.IsCondSubgaussian m X c μ := by
-  refine LMLExplore.isCondSubgaussian_iff.2 fun t ↦ IsEVar.isCondEVar_of_indep hm
-    ⟨by fun_prop, by rintro _ rfl; exact h.lintegral_exp_mul_sub_le_one t⟩ ?_
-  rintro _ rfl
-  refine indep_of_indep_of_le_left h_indep ?_
-  exact ((by fun_prop : Measurable fun x : ℝ ↦ ENNReal.ofReal (exp (t * x - c * t ^ 2 / 2))).comp
-    (comap_measurable X)).comap_le
+    LMLExplore.IsCondSubgaussian m X c μ :=
+  LMLExplore.isCondSubPsi_iff_isCondSubgaussian.1 <|
+    (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).isCondSubPsi_of_indep hX hm h_indep
 
 /-- **Conditional sub-Gaussianity from a conditional distribution.** If `Y` has conditional
 distribution `κ` given `X` and, for almost every value `x` of `X`, `y ↦ y - g x` is

@@ -9,11 +9,14 @@ public import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
+public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
 import LMLExplore.Probability.Independence.Integration
+import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 
 /-!
 # Conditional e-variables
@@ -40,8 +43,9 @@ set that may depend on it, and no regular conditional law is needed: this is how
 parameter chosen from the past, such as `exp (θ X - ψ θ)`, is read off the bets at fixed parameters,
 on any measurable space.
 
-The conditional e-variables given `m` are the e-variables of one null, the conditional laws
-`P[|s]` of the members given the `m`-measurable sets: this is
+The conditional e-variables given `m` are the measurable functions with mean at most `1` under the
+conditional laws `P[|s]` of the members given the `m`-measurable sets, so they are the e-variables
+of one null, the set of these laws: this is
 `ProbabilityTheory.isCondEVar_iff_isEVar_condNull` in `LMLExplore.EValues.CondEVariable.Null`.
 An e-variable that is independent of `m` is a conditional e-variable given `m`.
 
@@ -60,6 +64,8 @@ partial products a test supermartingale.
 
 * `ProbabilityTheory.isCondEVar_iff_withDensity_trim_le`: `X` is a conditional e-variable exactly
   when the restriction of `P.withDensity X` to `m` is at most that of `P`.
+* `ProbabilityTheory.isCondEVar_iff_forall_lintegral_cond_le`: `X` is a conditional e-variable
+  exactly when it is measurable with mean at most `1` under every conditional law `P[|s]`.
 * `ProbabilityTheory.isCondEVar_iff_condLExp_le`,
   `ProbabilityTheory.isExactCondEVar_iff_condLExp_eq`: for σ-finite restrictions to `m`, the
   bounds `P⁻[X|m] ≤ 1` and `P⁻[X|m] = 1` on the conditional expectation.
@@ -74,6 +80,8 @@ partial products a test supermartingale.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
 * `ProbabilityTheory.isCondEVar_sum_mul`, `ProbabilityTheory.isExactCondEVar_sum_mul`:
   portfolios of conditional e-variables.
+* `ProbabilityTheory.IsCondEVar.ofReal_exp_mul`: if `exp Z` is a conditional e-variable given `m`,
+  so is `exp (w Z)` for an `m`-measurable `w` with values in `[0, 1]`.
 * `ProbabilityTheory.isCondEVar_liminf`: the `liminf` of a sequence of conditional e-variables is
   a conditional e-variable.
 * `ProbabilityTheory.isCondEVar_apply_of_countable_range`,
@@ -274,6 +282,25 @@ theorem IsEVar.isCondEVar_of_indep (hm : m ≤ mΩ) (hX : IsEVar X S)
     aemeasurable_id']
   exact mul_le_of_le_one_right' (hX.lintegral_le_one hP)
 
+/-- `X` is a conditional e-variable given `m` for `S` exactly when it is measurable with mean at
+most `1` under the conditional law `P[|s]` of every `P ∈ S` given every `m`-measurable set `s`
+with `P s ≠ 0`. -/
+theorem isCondEVar_iff_forall_lintegral_cond_le :
+    IsCondEVar X m S ↔ Measurable X ∧
+      ∀ P ∈ S, ∀ s, MeasurableSet[m] s → P s ≠ 0 → ∫⁻ ω, X ω ∂P[|s] ≤ 1 := by
+  refine ⟨fun hX ↦ ⟨hX.measurable, fun P hP s hs _ ↦ ?_⟩, fun hX ↦ ⟨hX.1, fun P hP s hs ↦ ?_⟩⟩
+  · rw [lintegral_cond]
+    calc (P s)⁻¹ * ∫⁻ ω in s, X ω ∂P ≤ (P s)⁻¹ * P s := by
+          gcongr
+          exact hX.setLIntegral_le P hP s hs
+      _ ≤ 1 := ENNReal.inv_mul_le_one _
+  · rcases eq_or_ne (P s) 0 with hPs | hPs
+    · simp [Measure.restrict_eq_zero.2 hPs]
+    rcases eq_or_ne (P s) ∞ with hPs_top | hPs_top
+    · simp [hPs_top]
+    have h := hX.2 P hP s hs hPs
+    rwa [lintegral_cond, ENNReal.inv_mul_le_iff hPs hPs_top, mul_one] at h
+
 /-! ### Pulling out a known factor -/
 
 /-- A factor `Y` that is measurable for a sub-σ-algebra `m` can be pulled out of the conditional
@@ -332,6 +359,29 @@ theorem isCondEVar_sum_mul [Fintype ι] (hm : m ≤ mΩ) {E : ι → Ω → ℝ�
         (lintegral_finsetSum (f := fun i ω ↦ w ω i) _ fun i _ ↦ hwm i).symm
     _ ≤ ∫⁻ _ in s, 1 ∂P := lintegral_mono hw_sum
     _ = P s := by simp
+
+/-- If the exponential of `Z` is a conditional e-variable given a sub-σ-algebra `m`, then so is the
+exponential of `w Z` for every `m`-measurable `w` with values in `[0, 1]`. -/
+theorem IsCondEVar.ofReal_exp_mul (hm : m ≤ mΩ) {Z w : Ω → ℝ}
+    (hZ : IsCondEVar (fun ω ↦ ENNReal.ofReal (Real.exp (Z ω))) m S) (hw : Measurable[m] w)
+    (hw01 : ∀ ω, w ω ∈ Icc 0 1) :
+    IsCondEVar (fun ω ↦ ENNReal.ofReal (Real.exp (w ω * Z ω))) m S := by
+  have hZm : Measurable Z := by
+    simpa [ENNReal.toReal_ofReal (Real.exp_pos _).le] using hZ.measurable.ennreal_toReal.log
+  -- the portfolio with weight `w` on the bet `exp Z` and `1 - w` on the constant bet `1`
+  have h := isCondEVar_sum_mul (S := S) hm
+    (E := fun (i : Bool) ω ↦ bif i then ENNReal.ofReal (Real.exp (Z ω)) else 1)
+    (w := fun ω i ↦ ENNReal.ofReal (bif i then w ω else 1 - w ω))
+    (Bool.forall_bool.2 ⟨isCondEVar_one, hZ⟩)
+    (Bool.forall_bool.2 ⟨(hw.const_sub 1).ennreal_ofReal, hw.ennreal_ofReal⟩)
+    fun ω ↦ by simp [← ENNReal.ofReal_add (hw01 ω).1 (sub_nonneg.2 (hw01 ω).2)]
+  refine h.mono_ae ((hw.mono hm le_rfl).mul hZm).exp.ennreal_ofReal (.of_forall fun ω ↦ ?_)
+  -- `exp (w Z) ≤ w exp Z + (1 - w)`
+  have hexp := Real.exp_mul_le_one_sub_add_mul_exp (hw01 ω) (Z ω)
+  rw [mul_comm, add_comm] at hexp
+  simpa [← ENNReal.ofReal_mul (hw01 ω).1, ← ENNReal.ofReal_add
+    (mul_nonneg (hw01 ω).1 (Real.exp_pos (Z ω)).le) (sub_nonneg.2 (hw01 ω).2)]
+    using ENNReal.ofReal_le_ofReal hexp
 
 /-- A portfolio of exact conditional e-variables given a sub-σ-algebra `m`, with `m`-measurable
 weights `w ω i` summing to `1`, is an exact conditional e-variable given `m`. -/

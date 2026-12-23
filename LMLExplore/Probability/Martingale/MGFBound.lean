@@ -7,10 +7,10 @@ module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Martingale.Ville.Basic
-public import LMLExplore.Probability.Moments.MGF.Bound
+public import LMLExplore.Probability.Moments.MGF.Conditional
 
 /-!
-# Exponential supermartingales under conditional bounds on the moment generating function
+# Exponential supermartingales of conditionally sub-`ψ` variables
 
 Let `ℱ` be a filtration and `X` a real process with `X n` `ℱ (n + 1)`-measurable. For a process of
 weights `w` adapted to `ℱ` (so that `w n` is known when `X n` is drawn), a parameter `t` and a
@@ -23,23 +23,35 @@ reinvests everything in these bets (`ProbabilityTheory.isENNSupermartingale_exp_
 set-integral form of the exponential supermartingale of [HRMS20, §2.1], with no regularity of the
 conditional laws.
 
-On a standard Borel space, a bound on the conditional moment generating function by `exp ψ` on a
-set of parameters `Λ` given `ℱ n` (`LMLExplore.HasCondMGFBound`) makes every bet at an
-`ℱ n`-measurable parameter with values in `Λ` a conditional e-variable. With `t * w n ∈ Λ`, the
-process above is then a real nonnegative supermartingale with initial value `1`, and Ville's
-inequality gives
-`P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
+There are two forms of the bound of the conditional moment generating function of a variable `X` by
+`exp ψ` on a set of parameters `Λ`, given a σ-algebra `m`.
 
+* `X` is *conditionally sub-`ψ`* on `Λ` (`LMLExplore.IsCondSubPsi`) if each bet `exp (t * X - ψ t)`
+  at a fixed parameter `t ∈ Λ` is a conditional e-variable given `m`. This is meaningful on any
+  measurable space.
+* On a standard Borel space, `LMLExplore.HasCondMGFBound` bounds the moment generating functions of
+  the regular conditional laws of `X` given `m`, for all the parameters of `Λ` at once. It makes
+  every bet at an `m`-measurable parameter with values in `Λ` a conditional e-variable, so it
+  implies the first form.
+
+Under the second form given each `ℱ n`, with `t * w n ∈ Λ`, the process above is a real nonnegative
+supermartingale with initial value `1`, and Ville's inequality gives
+`P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
 With `ψ t = c t ^ 2 / 2` on `ℝ` the process is the exponential supermartingale of conditionally
 sub-Gaussian increments, which `LMLExplore.supermartingale_exp_sum_mul_of_isCondSubgaussian` gives
-on any measurable space. With weights in `{0, 1}`, for instance the indicators `𝟙{A k = a}` that an
-arm `a` is pulled, and `ψ 0 = 0`, the exponent is `t S n - N n ψ t` for the sum `S n` of the
-selected variables and their number `N n`: these are the time-uniform Chernoff bounds of the
-observations of one arm along a run of any sampling rule, with `ψ` the cumulant generating function
-of a law dominating them.
+on any measurable space.
+
+The first form is enough for weights in `[0, 1]` multiplying the exponents of the bets: for bets
+`exp (Z n)`, `P(∃ n, x ≤ ∑ k < n, w k * Z k) ≤ exp (-x)`. With `Z n = t * X n - ψ t` and weights in
+`{0, 1}`, for instance the indicators `𝟙{A k = a}` that an arm `a` is pulled, the exponent is
+`t S n - N n ψ t` for the sum `S n` of the selected variables and their number `N n`: these are the
+time-uniform Chernoff bounds of the observations of one arm along a run of any sampling rule, with
+`ψ` the cumulant generating function of a law dominating them.
 
 ## Main statements
 
+* `LMLExplore.HasCondMGFBound.isCondSubPsi`: on a standard Borel space, the bound for the regular
+  conditional laws of a measurable variable gives the set-integral form.
 * `LMLExplore.isENNSupermartingale_exp_mul_sum_sub_sum`: on any measurable space, the exponential
   process of bets that are conditional e-variables is an `ℝ≥0∞`-valued supermartingale.
 * `LMLExplore.HasCondMGFBound.isCondEVar_exp_mul_sub`: a conditional bound on the moment
@@ -49,8 +61,9 @@ of a law dominating them.
   supermartingale under a conditional bound on the moment generating function.
 * `LMLExplore.measure_exists_le_mul_sum_sub_sum_of_hasCondMGFBound`: its time-uniform bound
   `P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
-* `LMLExplore.measure_exists_le_mul_sum_sub_sum_mul_of_hasCondMGFBound`: the bound for weights in
-  `{0, 1}`, `P(∃ n, x ≤ t * ∑ k < n, w k * X k - (∑ k < n, w k) * ψ t) ≤ exp (-x)`.
+* `LMLExplore.measure_exists_le_sum_mul_of_isCondEVar`: on any measurable space, for bets
+  `exp (Z n)` that are conditional e-variables and adapted weights in `[0, 1]`,
+  `P(∃ n, x ≤ ∑ k < n, w k * Z k) ≤ exp (-x)`.
 
 ## References
 
@@ -116,6 +129,15 @@ theorem HasCondMGFBound.isCondEVar_exp_mul_sub [StandardBorelSpace Ω] [IsFinite
   simp_rw [hr]
   exact lintegral_indicator_one (hm _ hA)
 
+/-- **Bounds under the conditional laws give the set-integral form.** A measurable `X` with moment
+generating function conditionally bounded by `exp ψ` on `Λ` given `m`, on a standard Borel space, is
+conditionally sub-`ψ` on `Λ` given `m`. -/
+theorem HasCondMGFBound.isCondSubPsi [StandardBorelSpace Ω] [IsFiniteMeasure μ]
+    {m : MeasurableSpace Ω} {hm : m ≤ mΩ} {X : Ω → ℝ} (h : HasCondMGFBound m hm X ψ Λ μ)
+    (hX : Measurable[mΩ] X) : IsCondSubPsi m X ψ Λ μ :=
+  isCondSubPsi_iff.2 fun _ ht ↦
+    h.isCondEVar_exp_mul_sub hX measurable_const (ae_of_all _ fun _ ↦ ht) measurable_const
+
 /-- **Exponential supermartingale.** If `X n` is `ℱ (n + 1)`-measurable with moment generating
 function conditionally bounded by `exp ψ` on `Λ` given `ℱ n`, the weights `w` are adapted, and
 `t * w n ∈ Λ` almost surely with `ψ (t * w n)` `ℱ n`-measurable, then
@@ -146,24 +168,19 @@ theorem measure_exists_le_mul_sum_sub_sum_of_hasCondMGFBound [StandardBorelSpace
     hψw).measure_exists_le_le (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
   simpa [← exp_neg] using h
 
-/-- **Time-uniform Chernoff bound for selected variables.** If `X n` is `ℱ (n + 1)`-measurable
-with moment generating function conditionally bounded by `exp ψ` on `Λ` given `ℱ n`, with
-`ψ 0 = 0` and `0, t ∈ Λ`, and the weights `w` are adapted with values in `{0, 1}`, then for every
-`x : ℝ`, the probability that `x ≤ t * ∑ k < n, w k * X k - (∑ k < n, w k) * ψ t` for some `n` is
-at most `exp (-x)`. -/
-theorem measure_exists_le_mul_sum_sub_sum_mul_of_hasCondMGFBound [StandardBorelSpace Ω]
-    [IsProbabilityMeasure μ]
-    (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) ψ Λ μ) (hw : Adapted ℱ w)
-    (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hψ0 : ψ 0 = 0) (h0 : 0 ∈ Λ) (ht : t ∈ Λ) (x : ℝ) :
-    μ {ω | ∃ n, x ≤ t * ∑ k ∈ range n, w k ω * X k ω - (∑ k ∈ range n, w k ω) * ψ t}
-      ≤ ENNReal.ofReal (exp (-x)) := by
-  -- for weights in `{0, 1}`, `ψ (t * w k) = w k * ψ t`
-  have hψw : ∀ n ω, ψ (t * w n ω) = w n ω * ψ t := fun n ω ↦ by
-    rcases hw01 n ω with h | h <;> simp [h, hψ0]
-  have h := measure_exists_le_mul_sum_sub_sum_of_hasCondMGFBound hX hψ hw (t := t)
-    (fun n ↦ ae_of_all _ fun ω ↦ by rcases hw01 n ω with h | h <;> simp [h, h0, ht])
-    (fun n ↦ by simp_rw [hψw]; exact (hw n).mul_const _) x
-  simpa only [hψw, ← sum_mul] using h
+/-- **Time-uniform Chernoff bound of weighted conditional bets.** Let each `Z n` be
+`ℱ (n + 1)`-measurable such that the bet `exp (Z n)` is a conditional e-variable given `ℱ n`, and
+let the weights `w` be adapted with values in `[0, 1]`. Then for every `x : ℝ`, the probability that
+`x ≤ ∑ k < n, w k * Z k` for some `n` is at most `exp (-x)`. -/
+theorem measure_exists_le_sum_mul_of_isCondEVar [IsProbabilityMeasure μ] {Z : ℕ → Ω → ℝ}
+    (hZ : ∀ n, Measurable[ℱ (n + 1)] (Z n))
+    (h : ∀ n, IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (Z n ω))) (ℱ n) {μ})
+    (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω ∈ Set.Icc 0 1) (x : ℝ) :
+    μ {ω | ∃ n, x ≤ ∑ k ∈ range n, w k ω * Z k ω} ≤ ENNReal.ofReal (exp (-x)) := by
+  have h := (supermartingale_exp_sum_of_isCondEVar
+    (fun n ↦ (hw.measurable_le (by omega)).mul (hZ n))
+    fun n ↦ (h n).ofReal_exp_mul (ℱ.le n) (hw n) (hw01 n)).measure_exists_le_le
+      (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
+  simpa [← exp_neg] using h
 
 end LMLExplore

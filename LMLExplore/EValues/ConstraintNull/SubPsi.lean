@@ -494,7 +494,7 @@ private lemma exp_two_point_le_one (hΛ0 : Λ ⊆ Ici 0) (hψnn : ∀ t ∈ Λ, 
   · -- for `t ≤ 1`, the exponentials are convex in `t`
     have hconv (b : ℝ) : Real.exp (t * b - ψ t) ≤ 1 - t + t * Real.exp b :=
       (Real.exp_le_exp.2 (by linarith)).trans
-        (LMLExplore.exp_mul_le_one_sub_add_mul_exp ⟨ht0, ht1⟩ b)
+        (Real.exp_mul_le_one_sub_add_mul_exp ⟨ht0, ht1⟩ b)
     have e1 := mul_le_mul_of_nonneg_left (hconv x) hp0
     have e2 := mul_le_mul_of_nonneg_left (hconv z) (sub_nonneg.2 hp1)
     rw [hz] at e2

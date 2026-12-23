@@ -15,16 +15,16 @@ import Mathlib.NumberTheory.ZetaValues
 /-!
 # Time-uniform self-normalized deviations with an iterated-logarithm correction
 
-Let `ℱ` be a filtration on a standard Borel space, `X` a real process with `X k`
-`ℱ (k + 1)`-measurable, and `w` a process of selection indicators in `{0, 1}` adapted to `ℱ`.
-After `t` rounds, `N t = ∑ k < t, w k` variables have been selected, with mean `μ̂ t`. Suppose that,
-given `ℱ k`, the moment generating function of `X k` is bounded by that of a real random variable
-`Y` with mean `m` and rate function `I`. For an arm of a bandit, `w k` indicates that the arm is
-pulled at round `k`, and `N t I(μ̂ t)` is the self-normalized deviation of its empirical mean;
-for rewards dominated by a member of an exponential family it is the generalized likelihood ratio
-statistic `N t dbar(μ̂ t, μ)`. This file bounds that deviation at all rounds simultaneously, with a
-threshold growing like `3 log (1 + log N t)`, as Kaufmann and Koolen [KK21] do for one arm: for
-every real `x`,
+Let `ℱ` be a filtration, `X` a real process with `X k` `ℱ (k + 1)`-measurable, and `w` a process of
+selection indicators in `{0, 1}` adapted to `ℱ`. After `t` rounds, `N t = ∑ k < t, w k` variables
+have been selected, with mean `μ̂ t`. Suppose that, given `ℱ k`, the moment generating function of
+`X k` is bounded by that of a real random variable `Y` with mean `m` and rate function `I`, in the
+set-integral form of `LMLExplore.IsCondSubPsi`, on any measurable space. For an arm of a bandit,
+`w k` indicates that the arm is pulled at round `k`, and `N t I(μ̂ t)` is the self-normalized
+deviation of its empirical mean; for rewards dominated by a member of an exponential family it is
+the generalized likelihood ratio statistic `N t dbar(μ̂ t, μ)`. This file bounds that deviation at
+all rounds simultaneously, with a threshold growing like `3 log (1 + log N t)`, as Kaufmann and
+Koolen [KK21] do for one arm: for every real `x`,
 `P(∃ t, 1 ≤ N t, 2 H_{3/2}((x + log (2 ζ(2))) / 2) + 3 log (1 + log N t) ≤ N t I(μ̂ t)) ≤ e^{-x}`
 [KK21, Corollary 31], where `H_z(x) = min_{y ∈ (1, z]} y (x - log log y)` is
 `LMLExplore.minMulSubLogLog` and `2 ζ(2) = π² / 3`; with `ζ(2)` in place of `2 ζ(2)` for the
@@ -129,7 +129,7 @@ theorem one_lt_pi_sq_div_three_div_log_sq {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 
   rw [one_lt_div (by positivity)]
   nlinarith [two_le_pi]
 
-variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {mΩ' : MeasurableSpace Ω'} {Q : Measure Ω'} [IsProbabilityMeasure Q]
   {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {Y : Ω' → ℝ} {c κ x : ℝ}
 
@@ -142,7 +142,7 @@ is above the mean of `Y` and `x + c log (κ (1 + log (N t) / log c) ^ 2) ≤ N t
 `π ^ 2 / (6 κ) exp (-x / c)`. -/
 theorem measure_exists_gt_and_add_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hκ : 1 ≤ κ) (hx : 0 < x) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -204,7 +204,7 @@ is below the mean of `Y` and `x + c log (κ (1 + log (N t) / log c) ^ 2) ≤ N t
 `π ^ 2 / (6 κ) exp (-x / c)`. -/
 theorem measure_exists_lt_and_add_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hκ : 1 ≤ κ) (hx : 0 < x) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -231,7 +231,7 @@ theorem measure_exists_lt_and_add_mul_log_le_mul_rateFunction_le
 `π ^ 2 / (3 κ) exp (-x / c)`. -/
 theorem measure_exists_add_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hκ : 1 ≤ κ) (hx : 0 < x) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -259,7 +259,6 @@ theorem measure_exists_add_mul_log_le_mul_rateFunction_le
     field_simp
     ring
 
-omit [StandardBorelSpace Ω] in
 /-- The reduction of the weighted peeling bound to [KK21, Lemma 13]. Let `E t ω θ` be events that
 weaken as the threshold `θ` grows. If, for `κ = π ^ 2 / a ≥ 1` and `x > 0`, the weighted peeling
 bound `P(∃ t, 1 ≤ N t, E t (x + c log (κ (1 + log (N t) / log c) ^ 2)))`
@@ -298,7 +297,7 @@ probability that, at some round `t`, `1 ≤ N t`, `μ̂ t` is above the mean of 
 `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_gt_and_add_three_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hc' : c ≤ 3 / 2) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -326,7 +325,7 @@ probability that, at some round `t`, `1 ≤ N t`, `μ̂ t` is below the mean of 
 `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_lt_and_add_three_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hc' : c ≤ 3 / 2) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -353,7 +352,7 @@ selected variables with mean `μ̂ t` after `t` rounds, the rate function `I` of
 `2 ζ(2) = π ^ 2 / 3`. -/
 theorem measure_exists_add_three_mul_log_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q)
     (hc : 1 < c) (hc' : c ≤ 3 / 2) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
@@ -368,7 +367,7 @@ theorem measure_exists_add_three_mul_log_le_mul_rateFunction_le
     (fun _ _ _ _ hθ h ↦ (ENNReal.ofReal_le_ofReal hθ).trans h) (by norm_num) (by norm_num) hc hc'
     fun hκ hx ↦ measure_exists_add_mul_log_le_mul_rateFunction_le hX hψ hw hw01 hY hc hκ hx
 
-omit [StandardBorelSpace Ω] [IsProbabilityMeasure P] in
+omit [IsProbabilityMeasure P] in
 /-- Minimizing over `c ∈ (1, 3/2]` the thresholds `c x + c log (κ / log² c)` of
 [KK21, Lemma 13], at the confidence level `x` scaled by `c`, gives the threshold
 `2 H_{3/2}((x + log κ) / 2)` of [KK21, Corollary 31]: if each event `E (x + c log (κ / log² c))`
@@ -401,7 +400,7 @@ some round `t`, `1 ≤ N t`, `μ̂ t` is above the mean of `Y` and
 `H_z = LMLExplore.minMulSubLogLog z` and `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_gt_and_two_mul_minMulSubLogLog_add_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Ici 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
       Q[Y] < (∑ k ∈ range t, w k ω * X k ω) / ∑ k ∈ range t, w k ω ∧
@@ -428,7 +427,7 @@ some round `t`, `1 ≤ N t`, `μ̂ t` is below the mean of `Y` and
 `H_z = LMLExplore.minMulSubLogLog z` and `ζ(2) = π ^ 2 / 6`. -/
 theorem measure_exists_lt_and_two_mul_minMulSubLogLog_add_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (Iic 0 ∩ integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
       (∑ k ∈ range t, w k ω * X k ω) / ∑ k ∈ range t, w k ω < Q[Y] ∧
@@ -454,7 +453,7 @@ function `I` of `Y` and every real `x`, the probability that, at some round `t`,
 `H_z = LMLExplore.minMulSubLogLog z` and `2 ζ(2) = π ^ 2 / 3`. -/
 theorem measure_exists_two_mul_minMulSubLogLog_add_le_mul_rateFunction_le
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
-    (hψ : ∀ n, HasCondMGFBound (ℱ n) (ℱ.le n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
+    (hψ : ∀ n, IsCondSubPsi (ℱ n) (X n) (cgf Y Q) (integrableExpSet Y Q) P)
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω = 0 ∨ w n ω = 1) (hY : Integrable Y Q) :
     P {ω | ∃ t, 1 ≤ ∑ k ∈ range t, w k ω ∧
       ENNReal.ofReal (2 * minMulSubLogLog (3 / 2) ((x + log (π ^ 2 / 3)) / 2) +
@@ -489,7 +488,7 @@ theorem _root_.ProbabilityTheory.iIndepFun.measure_exists_add_three_mul_log_le_m
     P {ω | ∃ n : ℕ, 1 ≤ n ∧ ENNReal.ofReal (x + c * log (π ^ 2 / 3 / log c ^ 2) +
         3 * log (1 + log n)) ≤ n * rateFunction Y Q ((∑ i ∈ range n, Z i ω) / n)} ≤
       ENNReal.ofReal (exp (-(x / c))) := by
-  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_hasCondMGFBound hZm hZ
+  obtain ⟨ℱ, hX, hψ⟩ := h_indep.exists_filtration_isCondSubPsi hZm hZ
   -- every variable is selected
   have h := LMLExplore.measure_exists_add_three_mul_log_le_mul_rateFunction_le (ℱ := ℱ)
     (w := fun _ _ ↦ 1) (x := x) hX (fun n ↦ by simpa only [Set.univ_inter] using hψ n)

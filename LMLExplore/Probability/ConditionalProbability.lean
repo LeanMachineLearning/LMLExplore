@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
+public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
@@ -24,6 +25,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   finite measure is absolutely continuous with respect to the measure conditioned on that set.
 * `MeasureTheory.Integrable.cond`: a function integrable under a measure is integrable under that
   measure conditioned on any set.
+* `ProbabilityTheory.integral_condExp_cond`: under a measure conditioned on an `m`-measurable set, a
+  function has the same integral as its conditional expectation given `m`.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
   measure conditioned on the preimage of that set.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
@@ -73,6 +76,15 @@ lemma _root_.MeasureTheory.Integrable.cond {E : Type*} [NormedAddCommGroup E] {�
   · rw [cond_eq_zero_of_meas_eq_zero h]
     exact integrable_zero_measure
   · exact hf.restrict.smul_measure (ENNReal.inv_ne_top.2 h)
+
+/-- Under a measure `μ` conditioned on an `m`-measurable set, an integrable function has the same
+integral as its conditional expectation given `m` under `μ`, when the restriction of `μ` to `m` is
+σ-finite. -/
+lemma integral_condExp_cond {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {μ : Measure Ω} {m : MeasurableSpace Ω} (hm : m ≤ mΩ) [SigmaFinite (μ.trim hm)] {f : Ω → E}
+    (hf : Integrable f μ) {s : Set Ω} (hs : MeasurableSet[m] s) :
+    ∫ ω, (μ[f | m]) ω ∂μ[|s] = ∫ ω, f ω ∂μ[|s] := by
+  rw [cond, integral_smul_measure, integral_smul_measure, setIntegral_condExp hm hf hs]
 
 /-- **Product law under a conditioned measure.** Let `Z` be a measurable random vector indexed by a
 finite type and `F` an event of finite positive probability. If for every measurable box `B` the

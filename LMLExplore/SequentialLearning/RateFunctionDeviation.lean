@@ -175,7 +175,7 @@ function.** In the reward stream model, if the rewards of the arm `a` are integr
 function `I_a`, then for `η > 0` and `y ≥ 0`, the probability that
 `2 (η log₂ s + log (2 / (1 - exp (-η))) + y) ≤ s I_a(μ̂_s)` for some number `s` of rewards, with
 `log₂ s = Nat.log 2 s`, is at most `exp (-y)`. -/
-theorem streamMeasure_exists_two_mul_add_le_mul_rateFunction_le [Countable α] {a : α}
+theorem streamMeasure_exists_two_mul_add_le_mul_rateFunction_le {a : α}
     (hν : Integrable id (ν a)) {η : ℝ} (hη : 0 < η) {y : ℝ} (hy : 0 ≤ y) :
     streamMeasure ν {ω | ∃ s : ℕ, ENNReal.ofReal (2 * (η * Nat.log 2 s +
         log (2 / (1 - exp (-η))) + y)) ≤
@@ -364,7 +364,7 @@ probability that
 `2 (#S (η log₂ n + log (2 / (1 - exp (-η)))) + x) ≤ ∑ a ∈ S, s a I_a((∑ i < s a, X_i a) / s a)`
 for some numbers of rewards `s : α → ℕ`, with `n = ∑ a ∈ S, s a` and `log₂ n = Nat.log 2 n`, is
 at most `(x / #S) ^ #S exp (#S - x)`. -/
-theorem streamMeasure_exists_two_mul_card_mul_add_le_sum_mul_rateFunction_le [Countable α]
+theorem streamMeasure_exists_two_mul_card_mul_add_le_sum_mul_rateFunction_le
     (S : Finset α) (hν : ∀ a ∈ S, Integrable id (ν a)) {η : ℝ} (hη : 0 < η) {x : ℝ}
     (hx : #S ≤ x) :
     streamMeasure ν {ω | ∃ s : α → ℕ, ENNReal.ofReal (2 * (#S *
@@ -397,7 +397,7 @@ correction** [KK21, Lemma 13], in the reward stream model. If the rewards of the
 integrable, with rate function `I_a`, then for `c ∈ (1, 3/2]` and every real `x`, the probability
 that `x + c log (2 ζ(2) / log² c) + 3 log (1 + log s) ≤ s I_a(μ̂_s)` for some number `s ≥ 1` of
 rewards is at most `exp (-x / c)`, where `2 ζ(2) = π² / 3`. -/
-theorem streamMeasure_exists_add_three_mul_log_le_mul_rateFunction_le [Countable α] {a : α}
+theorem streamMeasure_exists_add_three_mul_log_le_mul_rateFunction_le {a : α}
     (hν : Integrable id (ν a)) {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) (x : ℝ) :
     streamMeasure ν {ω | ∃ s : ℕ, 1 ≤ s ∧ ENNReal.ofReal (x + c * log (π ^ 2 / 3 / log c ^ 2) +
         3 * log (1 + log s)) ≤ s * rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s)} ≤
@@ -412,7 +412,7 @@ of the arm `a` are integrable, with rate function `I_a`, then for `c ∈ (1, 3/2
 `C = 2 ζ(2) / log² c = π² / (3 log² c)` and `y ≥ 0`, the probability that
 `y ≤ [s I_a(μ̂_s) - 3 log (1 + log s)]⁺ / c - log C` for some number `s` of rewards is at most
 `exp (-y)`. The positive part is that of the truncated subtraction of `ℝ≥0∞`. -/
-theorem streamMeasure_exists_le_toReal_div_sub_log_le [Countable α] {a : α}
+theorem streamMeasure_exists_le_toReal_div_sub_log_le {a : α}
     (hν : Integrable id (ν a)) {c : ℝ} (hc : 1 < c) (hc' : c ≤ 3 / 2) {y : ℝ} (hy : 0 ≤ y) :
     streamMeasure ν {ω | ∃ s : ℕ, y ≤ ((s : ℝ≥0∞) *
         rateFunction id (ν a) ((∑ i ∈ range s, ω i a) / s) -
@@ -470,7 +470,7 @@ probability that
 for some numbers of rewards `s : α → ℕ` is at most `exp (-x)`, with `𝒞^exp` the calibration
 function `LMLExplore.calibrationExp`. The positive parts are those of the truncated subtraction of
 `ℝ≥0∞`. -/
-theorem streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub_le [Countable α]
+theorem streamMeasure_exists_card_mul_calibrationExp_le_sum_mul_rateFunction_sub_le
     (S : Finset α) (hS : S.Nonempty) (hν : ∀ a ∈ S, Integrable id (ν a)) (x : ℝ) :
     streamMeasure ν {ω | ∃ s : α → ℕ, ENNReal.ofReal (#S * calibrationExp (x / #S)) ≤
         ∑ a ∈ S, (s a * rateFunction id (ν a) ((∑ i ∈ range (s a), ω i a) / s a) -
