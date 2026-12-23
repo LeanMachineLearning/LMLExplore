@@ -102,6 +102,8 @@ equation of these objects.
   `ProbabilityTheory.Kernel.le_integral_resolvent`: for a Markov kernel and `γ < 1`,
   `|R_γ f| ≤ sup |f| / (1 - γ)`, `|γ R_γ f| ≤ γ sup |f| / (1 - γ)`,
   `|R_γ (f + γ g)| ≤ sup |f| / (1 - γ) + γ sup |g| / (1 - γ)`, and `f ≤ R_γ f` for `f ≥ 0`.
+* `ProbabilityTheory.Kernel.integral_resolvent_le_of_le`: for a Markov kernel and `γ < 1`,
+  `R_γ f ≤ ε / (1 - γ)` for a bounded measurable `f ≤ ε`.
 * `ProbabilityTheory.Kernel.integral_resolvent_sub_eq_integral_resolvent`: the
   performance-difference identity `R_γ f - y = R_γ (f + γ κ y - y)`.
 * `ProbabilityTheory.Kernel.integral_resolvent_le_of_add_le`,
@@ -368,6 +370,15 @@ theorem abs_integral_resolvent_le (hγ : γ < 1) {f : α → ℝ} {B : ℝ} (hfB
   rw [← Real.norm_eq_abs, div_eq_mul_inv, ← measureReal_resolvent_univ (κ := κ) hγ x]
   exact norm_integral_le_of_norm_le_const <| .of_forall fun y ↦
     (Real.norm_eq_abs _).trans_le (hfB y)
+
+/-- For `γ < 1`, a bounded measurable function `f ≤ ε` has an integral against the resolvent of a
+Markov kernel at most `ε / (1 - γ)`: `R_γ f ≤ ε / (1 - γ)`. -/
+theorem integral_resolvent_le_of_le (hγ : γ < 1) {f : α → ℝ} {B ε : ℝ} (hf : Measurable f)
+    (hfB : ∀ y, |f y| ≤ B) (hε : ∀ y, f y ≤ ε) (x : α) :
+    ∫ y, f y ∂(resolvent γ κ x) ≤ ε / (1 - γ) := by
+  have := isFiniteKernel_resolvent (κ := κ) hγ
+  refine (integral_mono (integrable_of_abs_le hf hfB _) (integrable_const ε) hε).trans_eq ?_
+  rw [integral_const, measureReal_resolvent_univ hγ, smul_eq_mul, inv_mul_eq_div]
 
 /-- For `γ < 1`, a function bounded by `B` has a discounted integral against the resolvent of a
 Markov kernel bounded by `γ B / (1 - γ)`: `|γ R_γ f| ≤ γ sup |f| / (1 - γ)`. -/

@@ -244,12 +244,8 @@ theorem optQValue_saAbsorbing_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂
   rw [optQValue_eq_lookahead, optValue_saAbsorbing_optQValue hγ hR, optQValue_eq_lookahead,
     lookahead_saAbsorbing_of_eq (sub_add_cancel _ _)]
 
-end Countable
-
-variable [Finite 𝓐]
-
 /-- **The optimal action values are Lipschitz in the absorbing reward** [LWCGC24, (88)]: with
-finitely many actions, bounded rewards and `γ < 1`, the optimal action values of the
+countably many actions, bounded rewards and `γ < 1`, the optimal action values of the
 `p`-absorbing modifications of `M` with rewards `c` and `c'` differ by at most
 `|c - c'| / (1 - γ)`. -/
 theorem abs_optQValue_saAbsorbing_sub_optQValue_saAbsorbing_le (hγ : γ < 1)
@@ -258,7 +254,7 @@ theorem abs_optQValue_saAbsorbing_sub_optQValue_saAbsorbing_le (hγ : γ < 1)
       |c - c'| / (1 - γ) :=
   abs_optQValue_redirect_sub_optQValue_redirect_le _ hγ hR c c' q
 
-/-- **The optimal values are Lipschitz in the absorbing reward**: with finitely many actions,
+/-- **The optimal values are Lipschitz in the absorbing reward**: with countably many actions,
 bounded rewards and `γ < 1`, the optimal values of the `p`-absorbing modifications of `M` with
 rewards `c` and `c'` differ by at most `|c - c'| / (1 - γ)`. -/
 theorem abs_optValue_saAbsorbing_sub_optValue_saAbsorbing_le (hγ : γ < 1)
@@ -267,7 +263,7 @@ theorem abs_optValue_saAbsorbing_sub_optValue_saAbsorbing_le (hγ : γ < 1)
       |c - c'| / (1 - γ) :=
   abs_optValue_redirect_sub_optValue_redirect_le _ hγ hR c c' s'
 
-/-- With finitely many actions, bounded rewards and `γ < 1`, the optimal action values of `M` and
+/-- With countably many actions, bounded rewards and `γ < 1`, the optimal action values of `M` and
 of its `p`-absorbing modification with reward `c` differ by at most `|c - (Q* p - γ v* s)| /
 (1 - γ)`, for `p = (s, a)`: the error of the modification is controlled by the error of its reward
 at `p` alone. -/
@@ -279,7 +275,7 @@ theorem abs_optQValue_sub_optQValue_saAbsorbing_le (hγ : γ < 1)
     (M.optQValue γ p - γ * M.optValue γ p.1) c q
   rwa [optQValue_saAbsorbing_optQValue hγ hR] at h
 
-/-- **Separation survives the modification**: with finitely many actions, bounded rewards and
+/-- **Separation survives the modification**: with countably many actions, bounded rewards and
 `γ < 1`, let `d` be a deterministic policy separated by `ω` in `M`:
 `Q* (s', a') + ω ≤ Q* (s', d s')` for every state `s'` and every action `a' ≠ d s'`. If the reward
 `c` of the `p`-absorbing modification is such that `4 |c - (Q* p - γ v* s)| ≤ (1 - γ) ω`, for
@@ -301,7 +297,8 @@ theorem optQValue_saAbsorbing_add_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.
   have h₂ := abs_le.1 (hQ (s', d s'))
   linarith [hd s' a' ha']
 
-omit [Finite 𝓐] in
+end Countable
+
 /-- **Separated optimal policies survive the modification**: with finitely many actions, bounded
 rewards and `γ < 1`, let `d` be a deterministic policy separated by `ω > 0` in `M`:
 `Q* (s', a') + ω ≤ Q* (s', d s')` for every state `s'` and every action `a' ≠ d s'`. If the reward
@@ -315,7 +312,6 @@ theorem greedy_optValue_saAbsorbing_eq [Fintype 𝓐] (hγ : γ < 1)
   greedy_optValue_eq_of_forall_optQValue_lt hγ (ae_abs_saAbsorbing_R_le hR) fun _ _ ha' ↦ by
     linarith [optQValue_saAbsorbing_add_le hγ hR hd hc ha']
 
-omit [Finite 𝓐] in
 /-- **The net of modifications** [LWCGC24, Lemma 4]: with finitely many actions, bounded rewards
 and `γ < 1`, let `d` be a deterministic policy separated by `ω > 0` in `M`:
 `Q* (s', a') + ω ≤ Q* (s', d s')` for every state `s'` and every action `a' ≠ d s'`. Let `B` bound

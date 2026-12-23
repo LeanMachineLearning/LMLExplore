@@ -464,6 +464,13 @@ theorem abs_bellmanEval_le [IsMarkovKernel π] (hR : ∀ p, ∀ᵐ x ∂(M.R p),
   rw [bellmanEval_def]
   exact abs_integral_le_of_abs_le fun a ↦ abs_lookahead_le hR hvB (s, a)
 
+/-- With bounded rewards, the image of a bounded measurable function by the evaluation operator is
+integrable for every finite measure on the states. -/
+lemma integrable_bellmanEval [IsMarkovKernel π] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B) (μ : Measure 𝓢) [IsFiniteMeasure μ] :
+    Integrable (M.bellmanEval γ π v) μ :=
+  integrable_of_abs_le (measurable_bellmanEval hv) (abs_bellmanEval_le hR hvB) μ
+
 /-- The iterates of the evaluation operator of a stationary policy at a measurable `v` are
 measurable. -/
 theorem measurable_bellmanEval_iterate [IsSFiniteKernel π] (hv : Measurable v) (n : ℕ) :

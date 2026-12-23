@@ -21,7 +21,7 @@ the perturbed model-based planning algorithm of [LWCGC24, Lemma 6]: with probabi
 `1 - δ`, every state of the perturbed model has a unique optimal action, whose optimal action
 value exceeds that of every other action by a polynomially small margin.
 
-The deterministic part holds on any measurable state space with finitely many actions, bounded
+The deterministic part holds on any measurable state space with countably many actions, bounded
 rewards and `γ < 1`. Let `M` and `M'` be two MDPs with the same transition kernel. If the mean
 rewards of `M'` are at least those of `M`, so are the optimal action values and the optimal values
 (`Learning.MDP.optQValue_le_optQValue_of_meanReward_le` in
@@ -87,24 +87,23 @@ variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableS
 
 section Deterministic
 
-variable [Nonempty 𝓢] [Nonempty 𝓐] [Finite 𝓐] {M M' : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C C' : ℝ}
+variable [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] {M M' : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C C' : ℝ}
 
 /-! ### Raising the reward at one pair -/
 
 variable {p q : 𝓢 × 𝓐}
 
-omit [Nonempty 𝓢] [Nonempty 𝓐] [Finite 𝓐] in
+omit [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐] in
 /-- Mean rewards that agree outside the pair `p` and increase at `p` increase everywhere. -/
 private lemma meanReward_le_of_eq_of_ne (hr : ∀ q ≠ p, meanReward M'.R q = meanReward M.R q)
     (hp : meanReward M.R p ≤ meanReward M'.R p) (q : 𝓢 × 𝓐) :
     meanReward M.R q ≤ meanReward M'.R q :=
   (eq_or_ne q p).elim (· ▸ hp) fun hq ↦ (hr q hq).ge
 
-omit [Finite 𝓐] in
 /-- If two MDPs with countably many actions have the same transition kernel and the same mean
 reward at `q`, their optimal action values at `q` differ by `γ` times the one-step prediction of
 the difference of their optimal values. -/
-lemma optQValue_sub_optQValue_eq_mul_integral [Countable 𝓐] (hγ : γ < 1)
+lemma optQValue_sub_optQValue_eq_mul_integral (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hR' : ∀ p, ∀ᵐ x ∂(M'.R p), |x| ≤ C') (hP : M'.P = M.P)
     (hq : meanReward M'.R q = meanReward M.R q) :
     M'.optQValue γ q - M.optQValue γ q =
@@ -113,7 +112,7 @@ lemma optQValue_sub_optQValue_eq_mul_integral [Countable 𝓐] (hγ : γ < 1)
     integral_sub (integrable_optValue hγ hR' _) (integrable_optValue hγ hR _)]
 
 /-- **Raising the reward at one pair raises the optimal value by at most the increase of the
-optimal action value at that pair.** For two MDPs with finitely many actions, bounded rewards, the
+optimal action value at that pair.** For two MDPs with countably many actions, bounded rewards, the
 same transition kernel and `γ < 1`, whose mean rewards agree outside the pair `p` and satisfy
 `r p ≤ r' p`, the optimal values satisfy `v*' s - v* s ≤ Q*' p - Q* p` at every state `s`. -/
 theorem optValue_sub_optValue_le_optQValue_sub_optQValue (hγ : γ < 1)
@@ -139,17 +138,16 @@ theorem optValue_sub_optValue_le_optQValue_sub_optQValue (hγ : γ < 1)
     gcongr
     exact (integral_mono ((integrable_optValue hγ hR' _).sub (integrable_optValue hγ hR _))
       (integrable_const d) hle).trans_eq (by simp)
-  -- the optimal value at `s'` increases by at most the increase at an optimal action of `M'`
+  -- the optimal action values at `s'`, and so the optimal value, increase by at most the maximum
   have hs (s' : 𝓢) : M'.optValue γ s' - M.optValue γ s' ≤
       max (M'.optQValue γ p - M.optQValue γ p) (γ * d) := by
-    obtain ⟨a, ha⟩ := exists_eq_ciSup_of_finite (f := fun a ↦ M'.optQValue γ (s', a))
+    rw [← iSup_optQValue hγ hR' s', sub_le_iff_le_add]
+    refine ciSup_le fun a ↦ ?_
     have h₁ := optQValue_le_optValue hγ hR s' a
-    rw [← iSup_optQValue hγ hR' s', ← ha]
     rcases eq_or_ne (s', a) p with h | h
     · rw [← h]
-      exact le_max_of_le_left (by linarith)
-    · exact le_max_of_le_right ((by linarith : _ ≤ M'.optQValue γ (s', a) -
-        M.optQValue γ (s', a)).trans (hq _ h))
+      linarith [le_max_left (M'.optQValue γ (s', a) - M.optQValue γ (s', a)) (γ * d)]
+    · linarith [hq _ h, le_max_right (M'.optQValue γ p - M.optQValue γ p) (γ * d)]
   rcases le_max_iff.1 (ciSup_le hs) with h | h
   · exact (hle s).trans h
   · -- `d ≤ γ d` with `γ < 1` forces `d ≤ 0`
@@ -159,7 +157,7 @@ theorem optValue_sub_optValue_le_optQValue_sub_optQValue (hγ : γ < 1)
     exact (hle s).trans (hd.trans hD)
 
 /-- **Raising the reward at one pair raises the optimal action values at the other pairs by at
-most `γ` times the increase at that pair.** For two MDPs with finitely many actions, bounded
+most `γ` times the increase at that pair.** For two MDPs with countably many actions, bounded
 rewards, the same transition kernel and `γ < 1`, whose mean rewards agree outside the pair `p`
 and satisfy `r p ≤ r' p`, every pair `q ≠ p` satisfies `Q*' q - Q* q ≤ γ (Q*' p - Q* p)`. -/
 theorem optQValue_sub_optQValue_le_mul_optQValue_sub_optQValue (hγ : γ < 1)
@@ -174,7 +172,7 @@ theorem optQValue_sub_optQValue_le_mul_optQValue_sub_optQValue (hγ : γ < 1)
     (optValue_sub_optValue_le_optQValue_sub_optQValue hγ hR hR' hP hr hp)).trans_eq (by simp)
 
 /-- **The gaps of the optimal action values grow at rate at least `1 - γ` in the reward**
-[LWCGC24, proof of Lemma 6]. For two MDPs with finitely many actions, bounded rewards, the same
+[LWCGC24, proof of Lemma 6]. For two MDPs with countably many actions, bounded rewards, the same
 transition kernel and `γ < 1`, whose mean rewards agree outside the pair `p` and satisfy
 `r p ≤ r' p`, the gap between the optimal action values at `p` and at any pair `q ≠ p` satisfies
 `(1 - γ) (r' p - r p) ≤ (Q*' p - Q*' q) - (Q* p - Q* q)`. -/
@@ -197,12 +195,11 @@ theorem mul_meanReward_sub_le_optQValue_sub_sub_optQValue_sub (hγ : γ < 1)
 
 /-! ### Separated optimal action values -/
 
-omit [Finite 𝓐] in
 /-- With countably many actions, if the optimal action values of any two distinct actions at `s`
 differ by more than `ω`, then for an optimal action `a` at `s`, with `Q* (s, a) = v* s`, every
 other action `a'` satisfies `Q* (s, a') + ω < v* s`. If moreover `0 ≤ ω`, then `a` is the only
 optimal action at `s`. -/
-theorem optQValue_add_lt_optValue_of_forall_lt_abs_optQValue_sub [Countable 𝓐] (hγ : γ < 1)
+theorem optQValue_add_lt_optValue_of_forall_lt_abs_optQValue_sub (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {s : 𝓢} {ω : ℝ}
     (hω : ∀ a₁ a₂, a₁ ≠ a₂ → ω < |M.optQValue γ (s, a₁) - M.optQValue γ (s, a₂)|) {a a' : 𝓐}
     (ha : M.optQValue γ (s, a) = M.optValue γ s) (ha' : a' ≠ a) :

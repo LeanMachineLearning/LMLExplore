@@ -104,8 +104,7 @@ theorem bellmanEval_iterate_add_le_value (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x �
     have hint : a ≤ ∫ s', (M.bellmanEval γ π v s' - v s') ∂((M.stateKernel π ^ n) s) := by
       calc a = ∫ _, a ∂((M.stateKernel π ^ n) s) := by simp
         _ ≤ _ := integral_mono (integrable_const a)
-            ((integrable_of_abs_le (measurable_bellmanEval hv) (abs_bellmanEval_le hR hvB) _).sub
-              (integrable_of_abs_le hv hvB _)) ha
+            ((integrable_bellmanEval hR hv hvB _).sub (integrable_of_abs_le hv hvB _)) ha
     linarith [mul_le_mul_of_nonneg_left hint (pow_nonneg γ.coe_nonneg n)]
   -- so `u` is a `-γ ^ n * a`-subsolution of the evaluation equation of `π`
   simpa only [neg_div, sub_neg_eq_add] using sub_div_le_value_of_sub_le_bellmanEval hγ hR hm hB'
