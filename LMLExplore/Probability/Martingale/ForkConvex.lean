@@ -72,9 +72,8 @@ private lemma IsENNSupermartingale.withDensity_add {n : ℕ} {g' g'' : Ω → �
   · -- up to time `n`, the combination agrees with `P`
     have hs' : MeasurableSet[ℱ n] s := ℱ.mono hkn.le s hs
     have h_eq (j : ℕ) (hj : j ≤ n) :
-        ∫⁻ ω in s, M j ω ∂(P'.withDensity g' + P''.withDensity g'') = ∫⁻ ω in s, M j ω ∂P := by
-      have hMj : Measurable[ℱ n] (M j) := (hP.adapted j).mono (ℱ.mono hj) le_rfl
-      rw [← setLIntegral_trim (ℱ.le n) hMj hs', h_trim, setLIntegral_trim (ℱ.le n) hMj hs']
+        ∫⁻ ω in s, M j ω ∂(P'.withDensity g' + P''.withDensity g'') = ∫⁻ ω in s, M j ω ∂P :=
+      setLIntegral_eq_of_trim_eq h_trim ((hP.adapted j).mono (ℱ.mono hj) le_rfl) hs'
     rw [h_eq _ hkn, h_eq _ hkn.le]
     exact hP.setLIntegral_succ_le P rfl k s hs
   · -- after time `n`, the densities are known
@@ -112,8 +111,7 @@ theorem isForkConvex_setOf_isTestSupermartingale (ℱ : Filtration ℕ mΩ) (M :
   refine ⟨this, hPM.withDensity_add
     hP'M.toIsENNSupermartingale hP''M.toIsENNSupermartingale hg' hg'' h_trim, ?_⟩
   rintro _ rfl
-  have hM0 : Measurable[ℱ n] (M 0) := (hPM.adapted 0).mono (ℱ.mono n.zero_le) le_rfl
-  rw [← lintegral_trim (ℱ.le n) hM0, h_trim, lintegral_trim (ℱ.le n) hM0]
+  rw [lintegral_eq_of_trim_eq h_trim ((hPM.adapted 0).mono (ℱ.mono n.zero_le) le_rfl)]
   exact hPM.lintegral_zero_le P rfl
 
 /-! ### Limits -/

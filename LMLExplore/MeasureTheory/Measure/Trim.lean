@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 public import Mathlib.MeasureTheory.Measure.Trim
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 
@@ -12,7 +13,8 @@ public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 # Restriction of a measure to a sub-σ-algebra
 
 The restriction `μ.trim hm` of a measure to a sub-σ-algebra `m` has the mass of `μ`, so that it is
-finite, or a probability measure, exactly when `μ` is, and the null sets of `μ` in `m`.
+finite, or a probability measure, exactly when `μ` is, and the null sets of `μ` in `m`. Two measures
+with the same restriction to `m` have the same integrals of `m`-measurable functions.
 
 ## Main statements
 
@@ -23,11 +25,15 @@ finite, or a probability measure, exactly when `μ` is, and the null sets of `μ
   everywhere for `μ.trim hm` exactly when it does for `μ`.
 * `MeasureTheory.ae_iff_of_trim_eq`: a property that defines an `m`-measurable set holds almost
   everywhere for `μ` exactly when it does for `ν`, if `μ` and `ν` have the same restriction to `m`.
+* `MeasureTheory.lintegral_eq_of_trim_eq`, `MeasureTheory.setLIntegral_eq_of_trim_eq`: under the
+  same condition, an `m`-measurable function has the same integral for `μ` and for `ν`, over the
+  whole space and over an `m`-measurable set.
 -/
 
 public section
 
 open Set
+open scoped ENNReal
 
 namespace MeasureTheory
 
@@ -57,5 +63,18 @@ theorem ae_trim_iff (hm : m ≤ mΩ) {p : Ω → Prop} (hp : MeasurableSet[m] {�
 theorem ae_iff_of_trim_eq {hm : m ≤ mΩ} (h : μ.trim hm = ν.trim hm) {p : Ω → Prop}
     (hp : MeasurableSet[m] {ω | p ω}) : (∀ᵐ ω ∂μ, p ω) ↔ ∀ᵐ ω ∂ν, p ω := by
   rw [← ae_trim_iff hm hp, h, ae_trim_iff hm hp]
+
+/-- If two measures have the same restriction to the sub-σ-algebra `m`, an `m`-measurable function
+has the same integral for both. -/
+theorem lintegral_eq_of_trim_eq {hm : m ≤ mΩ} (h : μ.trim hm = ν.trim hm) {f : Ω → ℝ≥0∞}
+    (hf : Measurable[m] f) : ∫⁻ ω, f ω ∂μ = ∫⁻ ω, f ω ∂ν := by
+  rw [← lintegral_trim hm hf, h, lintegral_trim hm hf]
+
+/-- If two measures have the same restriction to the sub-σ-algebra `m`, an `m`-measurable function
+has the same integral over an `m`-measurable set for both. -/
+theorem setLIntegral_eq_of_trim_eq {hm : m ≤ mΩ} (h : μ.trim hm = ν.trim hm) {f : Ω → ℝ≥0∞}
+    (hf : Measurable[m] f) {s : Set Ω} (hs : MeasurableSet[m] s) :
+    ∫⁻ ω in s, f ω ∂μ = ∫⁻ ω in s, f ω ∂ν := by
+  rw [← setLIntegral_trim hm hf hs, h, setLIntegral_trim hm hf hs]
 
 end MeasureTheory

@@ -290,9 +290,8 @@ theorem setLIntegral_compositeSnellEnvelope [SigmaFiniteFiltration R ℱ] (hS : 
     setLIntegral_essSupFamily_of_directed h_meas h_dir s, iSup_subtype]
   refine iSup_congr fun P ↦ iSup_congr fun ⟨hP, hPQ⟩ ↦ ?_
   have := hfin P hP
-  have h_snell := adapted_snellEnvelope E ℱ P n
-  rw [← setLIntegral_snellEnvelope hs, ← setLIntegral_trim (ℱ.le n) h_snell hs, ← hPQ,
-    setLIntegral_trim (ℱ.le n) h_snell hs]
+  rw [← setLIntegral_snellEnvelope hs,
+    setLIntegral_eq_of_trim_eq hPQ (adapted_snellEnvelope E ℱ P n) hs]
 
 /-- **The composite Snell envelope is a supermartingale**, part of [RRLK22, Theorem 14]. For a
 fork-convex set `S` of finite measures, dominated by `R` on the σ-algebra of every time, and a
