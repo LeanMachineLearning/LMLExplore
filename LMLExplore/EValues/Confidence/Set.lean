@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.PVariable
+public import LMLExplore.EValues.PostHoc
 
 /-!
 # Confidence sets and e-confidence sets
@@ -20,6 +20,12 @@ e-confidence set is a confidence set; conversely, at every level `α ≠ ∞`, e
 the e-confidence set of the e-variables `𝟙{θ ∉ C} / α`. A family of e-confidence sets indexed by
 the level is level-free (`ProbabilityTheory.IsLevelFreeEConfSet`) when the same e-variables serve
 at every level, `C α = eConfSet E α`; it is then antitone in the level.
+
+The target of the set may itself be random, as the label that a prediction set must contain. When
+the statistic `E (Y ω) ω` at a random parameter `Y` is an e-variable, the tests that the sets
+`eConfSet E α` miss `Y` are post-hoc valid
+(`ProbabilityTheory.IsEVar.isPostHocValid_notMem_eConfSet`): the misses are controlled, in the
+sense of `ProbabilityTheory.IsPostHocValid`, at levels chosen after seeing the data.
 
 These are the fixed-time counterparts of the confidence sequences of
 `LMLExplore.EValues.Confidence.Sequence`.
@@ -36,6 +42,8 @@ These are the fixed-time counterparts of the confidence sequences of
 * `ProbabilityTheory.IsEConfSet.isConfSet`, `ProbabilityTheory.isEConfSet_iff_isConfSet`: an
   e-confidence set is a confidence set, and at a level `α ≠ ∞` every confidence set is an
   e-confidence set [RW, §13.1].
+* `ProbabilityTheory.IsEVar.isPostHocValid_notMem_eConfSet`: **post-hoc coverage** of a random
+  parameter by the e-confidence sets of all levels.
 * `ProbabilityTheory.forall_isLevelFreeEConfSet_iff`: a family of level-free families of
   e-confidence sets is given by a single family of e-variables.
 
@@ -100,6 +108,15 @@ theorem eConfSet_antitone (E : Θ → Ω → ℝ≥0∞) (ω : Ω) : Antitone fu
 theorem measurableSet_mem_eConfSet (hE : Measurable (E θ)) (α : ℝ≥0∞) :
     MeasurableSet {ω | θ ∈ eConfSet E α ω} :=
   measurableSet_lt hE measurable_const
+
+/-- **Post-hoc coverage.** Let the parameter `Y` be random, a constant being a special case. If the
+statistic `ω ↦ E (Y ω) ω` at this parameter is an e-variable for the null `S₀`, then the indicators
+of the events that the e-confidence sets `eConfSet E α` miss `Y`, indexed by the level `α`, are
+post-hoc valid for `S₀`. -/
+theorem IsEVar.isPostHocValid_notMem_eConfSet {S₀ : Set (Measure Ω)} {Y : Ω → Θ}
+    (hE : IsEVar (fun ω ↦ E (Y ω) ω) S₀) :
+    IsPostHocValid (fun α ↦ {ω | Y ω ∉ eConfSet E α ω}.indicator 1) S₀ := by
+  simpa only [notMem_eConfSet] using hE.isPostHocValid_indicator
 
 /-- `C` is an **e-confidence set** at level `α` for the nulls `S` when it is the e-confidence set
 `eConfSet E α` of a family of e-variables `E θ` for the nulls `S θ` [RW, Definition 13.1]. -/
