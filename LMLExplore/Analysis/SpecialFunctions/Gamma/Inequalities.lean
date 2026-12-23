@@ -55,6 +55,7 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
 
 * `Real.mul_Gamma_le_rpow_mul_Gamma_add`, `Real.Gamma_add_le_rpow_mul_Gamma`: Wendel's inequality.
 * `Real.Gamma_add_le_add_sub_half_rpow_mul_Gamma`: [Ora, Lemma A.11].
+* `Real.Gamma_add_le_add_rpow_mul_Gamma`: `Γ(x + s) ≤ (x + s) ^ s * Γ(x)` for every `s ≥ 0`.
 * `Real.mul_log_sub_add_le_log_Gamma_add_half`: Batir's lower bound at the half-integers.
 * `Real.convexOn_mul_log_sub_log_Gamma_add_half`: the convexity of `x log x - log Γ(x + 1 / 2)`.
 * `Real.sum_mul_log_sub_log_Gamma_add_half_le`: the vertex lemma, and
@@ -152,6 +153,20 @@ theorem Gamma_add_le_add_sub_half_rpow_mul_Gamma (hx : 0 < x) (hs : 1 / 2 ≤ s)
       Gamma_add_le_rpow_mul_Gamma hz₀ (by norm_num) (by norm_num)
     _ ≤ z ^ (1 / 2 : ℝ) * (z ^ (s - 1 / 2) * Gamma x) := by gcongr
     _ = z ^ s * Gamma x := by rw [← mul_assoc, ← rpow_add hz₀, add_sub_cancel]
+
+/-- For `x > 0` and `s ≥ 0`, `Γ(x + s) ≤ (x + s) ^ s * Γ(x)`. This holds for all shifts `s`, and is
+weaker than Wendel's inequality for `s ≤ 1` and than [Ora, Lemma A.11] for `s ≥ 1 / 2`. -/
+theorem Gamma_add_le_add_rpow_mul_Gamma (hx : 0 < x) (hs : 0 ≤ s) :
+    Gamma (x + s) ≤ (x + s) ^ s * Gamma x := by
+  have hG := Gamma_pos_of_pos hx
+  rcases le_total s 1 with hs₁ | hs₁
+  · refine (Gamma_add_le_rpow_mul_Gamma hx hs hs₁).trans ?_
+    gcongr
+    linarith
+  · refine (Gamma_add_le_add_sub_half_rpow_mul_Gamma hx (by linarith)).trans ?_
+    gcongr
+    · linarith
+    · linarith
 
 end Wendel
 
