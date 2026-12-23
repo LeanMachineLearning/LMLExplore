@@ -16,8 +16,12 @@ import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 The analysis of a Top Two sampling rule (`LMLExplore.Identification.TopTwoRule`) needs every arm to
 be pulled often enough for the empirical means to converge. A Top Two rule has no forced
-exploration: this follows from the choices of the leader and of the challenger. This file proves
-that every arm is pulled linearly often, on *good events* `G T` with `∑ T, P((G T)ᶜ) < ∞`.
+exploration: this has to follow from the choices of the leader and of the challenger. For
+`β ∈ (0, 1)`, this file proves that every arm is pulled often enough, on *good events* `G T` with
+`∑ T, P((G T)ᶜ) < ∞`, under a condition on the leader and the challenger. It verifies this
+condition, with linearly many pulls of every arm, for the empirical best leader with a
+transportation cost challenger, when the rewards are dominated by an exponential family with
+pairwise distinct means.
 
 **The generic argument** [JDBdHK22, Lemma 7]. Suppose that as long as some arm is under-sampled, the
 leader or its challenger is, with a probability bounded from below, an arm with at most `δ T` pulls.

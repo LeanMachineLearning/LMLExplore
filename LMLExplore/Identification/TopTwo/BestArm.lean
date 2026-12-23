@@ -20,9 +20,10 @@ The reduction of `LMLExplore/Identification/TopTwo/SampleComplexity.lean` bounds
 stopping time of a Top Two algorithm by the `β`-characteristic time, for a leader that is close to
 the best arm and a challenger that avoids the over-sampled arms. This file verifies these two
 properties on best arm identification, for the *empirical best leader* `argmax μ̂` and the
-*transportation cost challengers* of [JDBdHK22, Figure 2]. For arms with pairwise distinct means,
-these rules pull every arm often enough (`LMLExplore/Identification/TopTwo/Exploration.lean`), and
-the bound on the expected stopping time has no hypothesis on the runs of the algorithm.
+*transportation cost challengers* of [JDBdHK22, Figure 2]. For `β ∈ (0, 1)` and arms with pairwise
+distinct means, these rules pull every arm linearly often on good events
+(`LMLExplore/Identification/TopTwo/Exploration.lean`), and the bound on the expected stopping time
+has no hypothesis on the runs of the algorithm.
 
 The models are vectors of means `μ : α → ℝ` of arms in one exponential family `(ρ, T)` with
 divergence `d`, the task `(baiTask ν id).restrict {μ | ∀ c, μ c ∈ ρ.expFamilyMeans T}`, and `μ` has
@@ -202,9 +203,12 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
     ⟨hβ0, hβ.2⟩
   have hw : w ∈ task.betaOptAlloc μ a a β := hw_eq ▸ Set.mem_singleton w
   -- Step 1: on good events, the empirical means are close to `μ` from round `ε T` on.
-  have h_mean {ε : ℝ} (hε : 0 < ε) {U : Set (α → ℝ)} (hU : U ∈ 𝓝 μ) :=
-    exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h (fun _ ↦ hT) hμ hνμ h_explore
-      hε hU
+  have h_mean {ε : ℝ} (hε : 0 < ε) {U : Set (α → ℝ)} (hU : U ∈ 𝓝 μ) :
+      ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
+        empMean' t (history O A Y t ω) ∈ U := by
+    obtain ⟨m, hm, G, hG_sum, hG⟩ := h_explore (min ε 1) (lt_min hε one_pos)
+    exact exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h (fun _ ↦ hT) hμ hνμ
+      (min_le_left _ _) (min_le_right _ _) hG_sum hG hm hU
   refine limsup_expectedStoppingTime_div_log_le fun c hc ↦ ?_
   refine task.eventually_expectedStoppingTime_topTwo_le_of_betaCharTime_lt empMean'
     (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha

@@ -287,6 +287,7 @@ theorem expFamilyRate_gaussianReal (m : ℝ) (hv : v ≠ 0) (x μ : ℝ) :
 
 /-- For `v ≠ 0` and nonnegative weights, the cost of moving two means `μ₁` and `μ₂` to their
 weighted mean, in the exponential family of `𝒩(m, v)`, is `w₁ w₂ (μ₁ - μ₂)² / (2 v (w₁ + w₂))`. -/
+@[simp]
 theorem expFamilyPairCost_gaussianReal (m : ℝ) (hv : v ≠ 0) {w₁ w₂ : ℝ} (hw₁ : 0 ≤ w₁)
     (hw₂ : 0 ≤ w₂) (μ₁ μ₂ : ℝ) :
     (gaussianReal m v).expFamilyPairCost id μ₁ μ₂ w₁ w₂ =

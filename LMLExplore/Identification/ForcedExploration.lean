@@ -62,8 +62,8 @@ The bound holds at all rounds `t ≥ t₀` at once, with no upper horizon, which
   `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem` is the step from the boxes
   `∏ (l a, u a)` to the neighbourhoods.
 * `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem`: the same conclusion at every round
-  `t ≥ ε T`, if for every `ε > 0` every arm has at least `m T` pulls at the rounds `t ∈ [ε T, T]` on
-  good events.
+  `t ≥ ε T`, if for some `ε' ≤ min ε 1` and all large `T` every arm has at least `m T` pulls at the
+  rounds `t ∈ [ε' T, T]` on the events `G T`.
 
 ## References
 
@@ -291,30 +291,30 @@ theorem exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount 
 omit [Fintype α] in
 /-- **Convergence of the empirical means under sufficient exploration from every linear round.**
 Under the assumptions of `exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount`
-on the rewards, suppose that for every `ε > 0`, on events `G T` with `∑ T, P((G T)ᶜ) < ∞` and for
-all large `T`, every arm has at least `m T` pulls at every round `t ∈ [ε T, T]`, with
-`m T / log T → ∞`. Then for every `ε > 0` and every neighbourhood `W` of `μ` there are events `E T`
-with `∑ T, P((E T)ᶜ) < ∞` on which the empirical means are in `W` at every round `t ≥ ε T`. -/
+on the rewards, let `ε' ≤ ε` and `ε' ≤ 1`, and suppose that on events `G T` with
+`∑ T, P((G T)ᶜ) < ∞` and for all large `T`, every arm has at least `m T` pulls at every round
+`t ∈ [ε' T, T]`, with `m T / log T → ∞`. Then for every neighbourhood `W` of `μ` there are events
+`E T` with `∑ T, P((E T)ᶜ) < ∞` on which the empirical means are in `W` at every round
+`t ≥ ε T`. -/
 theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem [Finite α]
     (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
     (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c) (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
     (hν : ∀ a, MGFDominatedOn id (ν a) (T a)
       ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
-    (h_explore : ∀ ε > (0 : ℝ), ∃ m : ℕ → ℕ, Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop ∧
-      ∃ G : ℕ → Set Ω, ∑' T, P (G T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t ≤ T, ε * T ≤ t →
-        ∀ a, m T ≤ pullCount A a t ω)
-    {ε : ℝ} (hε : 0 < ε) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
+    {ε ε' : ℝ} (hε : ε' ≤ ε) (hε' : ε' ≤ 1) {G : ℕ → Set Ω} (hG_sum : ∑' T, P (G T)ᶜ ≠ ∞)
+    {m : ℕ → ℕ} (hG : ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t ≤ T, ε' * T ≤ t →
+      ∀ a, m T ≤ pullCount A a t ω)
+    (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop)
+    {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
     ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
       empMean' t (history O A R t ω) ∈ W := by
-  -- the exploration at the round `⌈min ε 1 * T⌉₊ ≤ T`
-  obtain ⟨m, hm, G, hG_sum, hG⟩ := h_explore (min ε 1) (lt_min hε one_pos)
   obtain ⟨T₀, hT₀⟩ := eventually_atTop.1 hG
-  -- before the horizon `T₀`, ask for no pull
+  -- use the exploration at the round `⌈ε' * T⌉₊ ≤ T`; before the horizon `T₀`, ask for no pull
   set m' : ℕ → ℕ := fun T ↦ if T₀ ≤ T then m T else 0
-  have hG' (T : ℕ) (ω : Ω) (hω : ω ∈ G T) (a : α) : m' T ≤ pullCount A a ⌈min ε 1 * T⌉₊ ω := by
+  have hG' (T : ℕ) (ω : Ω) (hω : ω ∈ G T) (a : α) : m' T ≤ pullCount A a ⌈ε' * T⌉₊ ω := by
     by_cases hT : T₀ ≤ T
     · simpa only [m', ite_eq_left hT] using hT₀ T hT ω hω _ (Nat.ceil_le.2
-        (mul_le_of_le_one_left T.cast_nonneg (min_le_right _ _))) (Nat.le_ceil _) a
+        (mul_le_of_le_one_left T.cast_nonneg hε')) (Nat.le_ceil _) a
     · simp only [m', ite_eq_right hT, Nat.zero_le]
   have hm' : Tendsto (fun T : ℕ ↦ (m' T : ℝ) / log T) atTop atTop := by
     refine hm.congr' ?_
@@ -323,6 +323,6 @@ theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem [Finite α]
   obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount
     h hT hμ hν hG_sum hG' hm' hW
   refine ⟨E, hE_sum, fun T ω hω t ht ↦ hE T ω hω t (Nat.ceil_le.2 ?_)⟩
-  exact le_trans (by gcongr; exact min_le_left _ _) ht
+  exact le_trans (by gcongr) ht
 
 end LMLExplore.Identification

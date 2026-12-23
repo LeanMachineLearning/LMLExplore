@@ -51,8 +51,11 @@ sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topT
 `δ`-PAC on every task for thresholds that control the deviations of the evidence at the true
 model, whatever the leader and the challenger, provided it stops almost surely and the sets of
 correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`). Its expected stopping time is
-bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`, and
-`LMLExplore/Identification/TopTwo/Exploration.lean` proves that every arm is pulled often enough.
+bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
+`LMLExplore/Identification/TopTwo/Exploration.lean` proves that, on good events, every arm is pulled
+often enough under a condition on the leader and the challenger, and that every arm is pulled
+linearly often for the empirical best leader with a transportation cost challenger, when
+`β ∈ (0, 1)` and the rewards are dominated by an exponential family with pairwise distinct means.
 
 ## Main definitions
 
