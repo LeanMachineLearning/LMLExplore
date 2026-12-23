@@ -124,6 +124,9 @@ smallest `q ∈ [0, p]` with `d(p, q) ≤ c`; together they are the confidence b
   `LMLExplore.ofReal_mul_neg_log_le_klBer_add_log_two`: the bound
   `p log (1 / q) ≤ d(p, q) + log 2`, by which the change of measure bounds the probability of an
   event that is likely under one law and unlikely under the other.
+* `LMLExplore.exists_eventually_mul_log_le_of_klBerReal_le`: if `0 ≤ r`, `p < 1`, `0 < C` and
+  `c r < 1 - p`, there is `η ∈ (0, 1 / 2]` such that `d(1 - η, C n ^ (p - 1)) ≤ X r` implies
+  `c log n ≤ X`, for every large `n` and every `X`.
 * `LMLExplore.tendsto_klBerReal_nhdsGT_zero`, `LMLExplore.tendsto_klBerReal_nhdsLT_one`:
   `d(p, q) → ∞` as `q → 0⁺` for `p ∈ (0, 1]`, and as `q → 1⁻` for `p ∈ [0, 1)`.
 * `LMLExplore.mul_klFun_div_le_klBerReal`: the bound `q klFun (p / q) ≤ d(p, q)` for `p ≤ 1`,
@@ -1130,6 +1133,41 @@ theorem mul_neg_log_le_klBerReal_add_log_two (hp : p ∈ Set.Icc 0 1) (hq : q �
   have h : 0 ≤ (1 - p) * -log (1 - q) := mul_nonneg (by linarith [hp.2])
     (neg_nonneg.2 (log_nonpos (by linarith [hq.2]) (by linarith [hq.1])))
   linarith [binEntropy_le_log_two (p := p)]
+
+/-- **From a relative entropy to a logarithmic lower bound.** Let `0 ≤ r`, `p < 1`, `0 < C` and
+`c r < 1 - p`. There is a margin `η ∈ (0, 1 / 2]` such that, for every large `n`,
+`δ_n = C n ^ (p - 1)` is at most `η`, and `d(1 - η, δ_n) ≤ X r` implies `c log n ≤ X`. In lower
+bounds by change of measure, `X` is an expected number of samples, `r` the information of one
+sample, and `δ_n` and `1 - η` bound the probabilities of an event under the two laws. -/
+theorem exists_eventually_mul_log_le_of_klBerReal_le {c r p C : ℝ} (hr : 0 ≤ r) (hp : p < 1)
+    (hC : 0 < C) (hcr : c * r < 1 - p) :
+    ∃ η ∈ Set.Ioc (0 : ℝ) (1 / 2), ∀ᶠ n : ℕ in atTop, C * (n : ℝ) ^ (p - 1) ≤ η ∧
+      ∀ X : ℝ, klBerReal (1 - η) (C * (n : ℝ) ^ (p - 1)) ≤ X * r → c * log n ≤ X := by
+  -- a margin `η` with `c r + ε ≤ (1 - η) (1 - p)`
+  obtain ⟨ε, hε, hεr⟩ : ∃ ε > 0, c * r + 2 * ε = 1 - p :=
+    ⟨(1 - p - c * r) / 2, by linarith, by ring⟩
+  obtain ⟨η, hη0, hη⟩ := exists_between (lt_min one_half_pos (div_pos hε (sub_pos.2 hp)))
+  obtain ⟨hη2, hηp⟩ := lt_min_iff.1 hη
+  rw [lt_div_iff₀ (sub_pos.2 hp)] at hηp
+  refine ⟨η, ⟨hη0, hη2.le⟩, ?_⟩
+  -- the values of `n` at which the bound is proved
+  have h1 : Tendsto (fun n : ℕ ↦ C * (n : ℝ) ^ (p - 1)) atTop (𝓝 0) := by
+    simpa using ((tendsto_rpow_neg_atTop (sub_pos.2 hp)).comp
+      tendsto_natCast_atTop_atTop).const_mul C
+  have h2 : ∀ᶠ n : ℕ in atTop, (1 - η) * log C + log 2 < ε * log n :=
+    ((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop hε).eventually_gt_atTop _
+  filter_upwards [h1.eventually_le_const hη0, h2, eventually_gt_atTop 0] with n h1n h2n hn
+  refine ⟨h1n, fun X hkl ↦ ?_⟩
+  by_contra! hlt
+  -- `(1 - η) ((1 - p) log n - log C) ≤ d(1 - η, δ_n) + log 2`
+  have hent := mul_neg_log_le_klBerReal_add_log_two (p := 1 - η)
+    (q := C * (n : ℝ) ^ (p - 1)) ⟨by linarith, by linarith⟩ ⟨by positivity, by linarith⟩
+  rw [log_mul (by positivity) (by positivity), log_rpow (by positivity)] at hent
+  -- `X r ≤ c r log n` and `η (1 - p) log n ≤ ε log n`
+  have hXr := mul_le_mul_of_nonneg_right hlt.le hr
+  have hηL := mul_le_mul_of_nonneg_right hηp.le (log_natCast_nonneg n)
+  have hεn : (c * r + 2 * ε) * log n = (1 - p) * log n := by rw [hεr]
+  linarith
 
 /-- **Lower bound on the binary relative entropy by the cross-entropy**: for `p, q ∈ [0, 1]`,
 `p log (1 / q) ≤ d(p, q) + log 2`, in `ℝ≥0∞`, where `log (1 / q) = -log q` is `∞` at `q = 0`. -/

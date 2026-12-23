@@ -44,9 +44,6 @@ product in `EReal`.
 
 ## Main statements
 
-* `LMLExplore.Bandits.exists_eventually_mul_log_le_of_klBerReal_le`: a bound
-  `kl(1 - η, C n ^ (p - 1)) ≤ X r` on a number of pulls `X` gives `c log n ≤ X` for `c r < 1 - p`,
-  a small margin `η` and every large `n`.
 * `LMLExplore.Bandits.klBer_le_integral_pullCount_mul_bipolarRate`: for an event `E` of the
   histories of `n` rounds, with probability at most `δ` under every alternative and at least `q`
   under `κ`, `kl(q, δ) ≤ E_κ[N_a(n)] d`.
@@ -94,47 +91,6 @@ private lemma measure_univ_le_one_of_mem_image (hΛ : ∀ ν ∈ Λ, IsMarkovKer
   rintro _ ⟨ν, hν, rfl⟩
   have := hΛ ν hν
   exact prob_le_one
-
-/-- **From a relative entropy to a logarithmic number of pulls.** Let `0 ≤ r`, `p < 1`, `0 < C` and
-`c r < 1 - p`. There is a margin `η ∈ (0, 1 / 2]` such that, for every large `n`,
-`δ_n = C n ^ (p - 1)` is at most `η`, and `kl(1 - η, δ_n) ≤ X r` implies `c log n ≤ X`. This is the
-last step of the lower bounds on numbers of pulls by change of measure: `X` is an expected number
-of pulls, `r` the information of one pull, and `δ_n` and `1 - η` bound the probabilities of an
-event under the two laws. -/
-theorem exists_eventually_mul_log_le_of_klBerReal_le {c r p C : ℝ} (hr : 0 ≤ r) (hp : p < 1)
-    (hC : 0 < C) (hcr : c * r < 1 - p) :
-    ∃ η ∈ Set.Ioc (0 : ℝ) (1 / 2), ∀ᶠ n : ℕ in atTop, C * (n : ℝ) ^ (p - 1) ≤ η ∧
-      ∀ X : ℝ, InformationTheory.klBerReal (1 - η) (C * (n : ℝ) ^ (p - 1)) ≤ X * r →
-        c * log n ≤ X := by
-  -- a margin `η` with `c r + ε ≤ (1 - η) (1 - p)`
-  set ε := (1 - p - c * r) / 2 with hε_def
-  have hε : 0 < ε := by linarith
-  set η := min (1 / 2) (ε / (1 - p))
-  have hη0 : 0 < η := lt_min (by norm_num) (div_pos hε (by linarith))
-  have hη2 : η ≤ 1 / 2 := min_le_left _ _
-  have hηp : η * (1 - p) ≤ ε := (le_div_iff₀ (by linarith)).1 (min_le_right _ _)
-  refine ⟨η, ⟨hη0, hη2⟩, ?_⟩
-  -- the horizons `n` at which the bound is proved
-  have h1 : ∀ᶠ n : ℕ in atTop, C * (n : ℝ) ^ (p - 1) ≤ η := by
-    have h := ((tendsto_rpow_neg_atTop (by linarith : 0 < 1 - p)).comp
-      tendsto_natCast_atTop_atTop).const_mul C
-    simp only [mul_zero, neg_sub] at h
-    exact ((tendsto_order.1 h).2 η hη0).mono fun n hn ↦ hn.le
-  have h2 : ∀ᶠ n : ℕ in atTop, (1 - η) * log C + log 2 < ε * log n :=
-    ((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop hε).eventually_gt_atTop _
-  filter_upwards [h1, h2, eventually_ge_atTop 1] with n h1n h2n hn
-  refine ⟨h1n, fun X hkl ↦ ?_⟩
-  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
-  by_contra! hlt
-  -- `(1 - η) ((1 - p) log n - log C) ≤ kl(1 - η, δ_n) + log 2`
-  have hent := mul_neg_log_le_klBerReal_add_log_two (p := 1 - η)
-    (q := C * (n : ℝ) ^ (p - 1)) ⟨by linarith, by linarith⟩ ⟨by positivity, by linarith⟩
-  rw [log_mul (by positivity) (by positivity), log_rpow hn0] at hent
-  -- `X r ≤ c r log n` and `η (1 - p) log n ≤ ε log n`
-  have hXr := mul_le_mul_of_nonneg_right hlt.le hr
-  have hηL := mul_le_mul_of_nonneg_right hηp (log_natCast_nonneg n)
-  rw [hε_def] at hηL h2n
-  linarith
 
 variable [DecidableEq α]
 

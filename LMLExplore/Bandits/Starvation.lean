@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LaiRobbins
-import LMLExplore.Bandits.BipolarRate.LowerBound
 import LMLExplore.Analysis.PSeries
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Basic
@@ -330,20 +329,6 @@ variable {α : Type*} [MeasurableSpace α] [DecidableEq α] [Finite α] [Standar
   {alg : Algorithm Unit α ℝ} {ν : Kernel α ℝ} [IsMarkovKernel ν] {M : α → Set (Measure ℝ)}
   {b : α} {Δ : ℝ} {k : ℕ}
 
-/-- The logarithm of `⌊log n⌋` is negligible with respect to `log n`. -/
-private lemma tendsto_log_floor_log_div_log :
-    Tendsto (fun n : ℕ ↦ log ⌊log n⌋₊ / log n) atTop (𝓝 0) := by
-  have h := isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp
-    (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
-  refine squeeze_zero' (.of_forall fun n ↦ div_nonneg (log_natCast_nonneg _)
-    (log_natCast_nonneg n)) ?_ h
-  filter_upwards [eventually_ge_atTop 3] with n hn
-  have h1 := one_le_log_natCast_of_three_le hn
-  have hpos : (0 : ℝ) < ⌊log n⌋₊ := Nat.cast_pos.2 (Nat.floor_pos.2 h1)
-  simp only [Function.comp_apply, id_eq]
-  gcongr
-  exact Nat.floor_le (by linarith)
-
 /-- **Lai–Robbins lower bound on the numbers of pulls before an early stop.** Let `alg` be
 consistent over the bandits whose arm `a` has a law in `M a`, for sets `M a` of probability
 measures, and let `ν` be a bandit of that class in which all the arms other than `b` have gap at
@@ -429,7 +414,7 @@ theorem eventually_mul_log_le_integral_regret_of_le_measureReal_pullCount_lt [Fi
   -- Step 3: the regret after the early stop, `Δ x (log n - log (u n)) - Δ k` up to negligible terms
   have hrest : ∀ᶠ n : ℕ in atTop, c' * log n ≤ Δ * (x * (log n - log (u n)) - k) := by
     have h0 : Tendsto (fun n : ℕ ↦ Δ * x * (log (u n) / log n) + Δ * k / log n) atTop (𝓝 0) := by
-      simpa using (tendsto_log_floor_log_div_log.const_mul (Δ * x)).add
+      simpa using (tendsto_log_natFloor_log_div_log.const_mul (Δ * x)).add
         ((tendsto_const_nhds (x := Δ * k)).div_atTop
           (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop))
     filter_upwards [h0.eventually_le_const (sub_pos.2 hc'), eventually_ge_atTop 3] with n hn hn3
