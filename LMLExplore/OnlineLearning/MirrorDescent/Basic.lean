@@ -172,11 +172,7 @@ theorem isMirrorDescentStep_iff_eq_of_mem_nhds {a x : E} (hF : ConvexOn ℝ K F)
     simp only [isMinOn_iff, bregDiv, map_sub, sub_apply, smul_apply, smul_eq_mul]
     refine forall₂_congr fun b _ ↦ ?_
     constructor <;> intro h <;> linarith
-  have h_conv : ConvexOn ℝ K fun b ↦ (η • y - F') b + F b :=
-    ((η • y - F').toLinearMap.convexOn hF.1).add hF
-  have h_zero : η • y - F' + G = 0 ↔ G = F' - η • y := by
-    rw [add_comm, add_eq_zero_iff_eq_neg, neg_sub]
-  rw [← h_zero, ← h_conv.isMinOn_iff_eq_zero hK ((η • y - F').hasFDerivAt.add hG), ← h_iff]
+  rw [← neg_sub, ← hF.isMinOn_clm_add_iff_eq_neg hK hG, ← h_iff]
   exact ⟨fun h ↦ h.isMinOn, fun h ↦ ⟨mem_of_mem_nhds hK, h⟩⟩
 
 end TwoStep

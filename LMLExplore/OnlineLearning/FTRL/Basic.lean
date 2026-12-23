@@ -328,10 +328,7 @@ theorem isFTRLPlay_iff_eq_of_mem_nhds {F : E → ℝ} {η : ℝ} {y : ℕ → E 
       fun b ↦ (η • ∑ s ∈ range t, y s) b + F b := by
     ext b
     simp
-  have h_conv : ConvexOn ℝ K fun b ↦ (η • ∑ s ∈ range t, y s) b + F b :=
-    ((η • ∑ s ∈ range t, y s).toLinearMap.convexOn hF.1).add hF
-  rw [← add_eq_zero_iff_eq_neg, add_comm,
-    ← h_conv.isMinOn_iff_eq_zero hK ((η • ∑ s ∈ range t, y s).hasFDerivAt.add hG), ← h_obj]
+  rw [← hF.isMinOn_clm_add_iff_eq_neg hK hG, ← h_obj]
   exact ⟨fun h ↦ h.isMinOn, fun h ↦ ⟨mem_of_mem_nhds hK, h⟩⟩
 
 /-- FTRL with nonincreasing learning rates `η t` is FTRL with the nondecreasing regularizers

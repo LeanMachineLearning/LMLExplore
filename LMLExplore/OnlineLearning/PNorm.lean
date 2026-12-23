@@ -84,20 +84,6 @@ private lemma convexOn_univ_norm_sq_div_two :
     ConvexOn ℝ Set.univ fun x : PiLp p (fun _ : α ↦ ℝ) ↦ ‖x‖ ^ 2 / 2 := by
   simpa [div_eq_inv_mul] using TauCeti.convexOn_mul_norm_sq_add convex_univ zero_le_one 0
 
-/-- A linear form is the derivative of `‖·‖ ^ 2 / 2` at `x` if and only if `x` is the image of its
-vector of coefficients under the duality map of `PiLp q`. -/
-private lemma dualEquiv_dualityMap_eq_iff (hp : p ≠ ∞) (hq : q ≠ ∞) {x : PiLp p fun _ : α ↦ ℝ}
-    {f : PiLp p (fun _ : α ↦ ℝ) →L[ℝ] ℝ} :
-    PiLp.dualEquiv ℝ α q p (PiLp.dualityMap p q x) = f ↔
-      x = PiLp.dualityMap q p ((PiLp.dualEquiv ℝ α q p).symm f) := by
-  have : q.HolderConjugate p := .symm
-  rw [← LinearIsometryEquiv.eq_symm_apply]
-  constructor
-  · intro h
-    rw [← h, PiLp.dualityMap_dualityMap hp hq]
-  · rintro rfl
-    rw [PiLp.dualityMap_dualityMap hq hp]
-
 /-- **The unconstrained step of the `p`-norm algorithm** [Ora, Section 6.7]. For Hölder conjugate
 `p, q ≠ ∞`, the mirror descent step on `PiLp p (fun _ : α ↦ ℝ)` from `a`, with the potential
 `‖·‖ ^ 2 / 2`, learning rate `η` and loss `y`, is unique: it is
@@ -109,7 +95,7 @@ theorem isMirrorDescentStep_univ_norm_sq_div_two_iff (hp : p ≠ ∞) (hq : q �
       x = PiLp.dualityMap q p
         (PiLp.dualityMap p q a - η • (PiLp.dualEquiv ℝ α q p).symm y) := by
   rw [isMirrorDescentStep_iff_eq_of_mem_nhds convexOn_univ_norm_sq_div_two Filter.univ_mem
-    (PiLp.hasFDerivAt_norm_sq_div_two hp hq x), dualEquiv_dualityMap_eq_iff hp hq]
+    (PiLp.hasFDerivAt_norm_sq_div_two hp hq x), PiLp.dualEquiv_dualityMap_eq_iff hp hq]
   simp
 
 /-- **The unconstrained play of FTRL with the potential `‖·‖ ^ 2 / 2`** on
@@ -121,7 +107,7 @@ theorem isFTRLPlay_univ_norm_sq_div_two_iff (hp : p ≠ ∞) (hq : q ≠ ∞)
     IsFTRLPlay Set.univ (fun x ↦ ‖x‖ ^ 2 / 2) η y t x ↔
       x = PiLp.dualityMap q p (-(η • ∑ s ∈ range t, (PiLp.dualEquiv ℝ α q p).symm (y s))) := by
   rw [isFTRLPlay_iff_eq_of_mem_nhds convexOn_univ_norm_sq_div_two Filter.univ_mem
-    (PiLp.hasFDerivAt_norm_sq_div_two hp hq x), dualEquiv_dualityMap_eq_iff hp hq]
+    (PiLp.hasFDerivAt_norm_sq_div_two hp hq x), PiLp.dualEquiv_dualityMap_eq_iff hp hq]
   simp
 
 end Unconstrained
@@ -406,7 +392,7 @@ theorem regret_run_pNorm_le_sqrt_log_card [DecidableEq α] (hK : IsClosed K) (hK
       (hasRegretBound_pNorm hK hKc h0 hp hp₂ (by positivity)).regret_le (fun _ _ ↦ trivial) hu
     _ = ‖u‖ ^ 2 / (2 * (c / (L * S))) +
         c / (L * S) / 2 * ((p.toReal - 1)⁻¹ * ∑ t ∈ range n, ‖y t‖ ^ 2) := by
-      rw [div_mul_eq_div_div (c / (L * S)), div_eq_mul_inv _ (p.toReal - 1), mul_assoc]
+      field_simp
     _ ≤ (∑ a, |u a|) ^ 2 / (2 * (c / (L * S))) +
         c / (L * S) / 2 * (2 * l * (n * (exp 1 * L ^ 2))) := by gcongr
     _ = (∑ a, |u a|) ^ 2 / (2 * (c / (L * S))) + c / (L * S) / 2 * (S ^ 2 * L ^ 2) := by

@@ -42,6 +42,8 @@ conjugate exponents `p, q ≠ ∞`:
 * `PiLp.norm_dualityMap`, `PiLp.sum_dualityMap_mul_self`: `‖dualityMap p q x‖ = ‖x‖` and
   `∑ i, dualityMap p q x i * x i = ‖x‖ ^ 2`.
 * `PiLp.dualityMap_dualityMap`: `dualityMap q p (dualityMap p q x) = x`.
+* `PiLp.dualEquiv_dualityMap_eq_iff`: a linear form `f` is `dualEquiv ℝ ι q p (dualityMap p q x)`
+  if and only if `x` is the image under `dualityMap q p` of the vector of coefficients of `f`.
 
 ## References
 
@@ -166,5 +168,19 @@ theorem dualityMap_dualityMap (hp : p ≠ ∞) (hq : q ≠ ∞) (x : PiLp p fun 
     exact sum_congr rfl fun i _ ↦ mul_comm _ _
   rw [dualitySet_eq_singleton hq hp, Set.mem_singleton_iff] at h
   exact ((dualEquiv ℝ ι p q).injective h).symm
+
+/-- For Hölder conjugate `p, q ≠ ∞`, a linear form `f` is represented by `dualityMap p q x` if and
+only if `x` is the image under `dualityMap q p` of the vector of coefficients of `f`. -/
+theorem dualEquiv_dualityMap_eq_iff (hp : p ≠ ∞) (hq : q ≠ ∞) {x : PiLp p fun _ : ι ↦ ℝ}
+    {f : PiLp p (fun _ : ι ↦ ℝ) →L[ℝ] ℝ} :
+    dualEquiv ℝ ι q p (dualityMap p q x) = f ↔
+      x = dualityMap q p ((dualEquiv ℝ ι q p).symm f) := by
+  have : q.HolderConjugate p := .symm
+  rw [← LinearIsometryEquiv.eq_symm_apply]
+  constructor
+  · intro h
+    rw [← h, dualityMap_dualityMap hp hq]
+  · rintro rfl
+    rw [dualityMap_dualityMap hq hp]
 
 end PiLp

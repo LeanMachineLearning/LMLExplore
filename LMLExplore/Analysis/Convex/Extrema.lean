@@ -24,6 +24,8 @@ At an interior point `x` of `s`, the condition is `f' = 0`.
   within `s` at `x ∈ s`, `x` minimizes `f` over `s` iff `0 ≤ f' (y - x)` for all `y ∈ s`.
 * `ConvexOn.isMinOn_iff_eq_zero`: for `f` convex on a neighbourhood `s` of `x` with derivative `f'`
   at `x`, `x` minimizes `f` over `s` iff `f' = 0`.
+* `ConvexOn.isMinOn_clm_add_iff_eq_neg`: for the same `f` and a continuous linear form `ℓ`, `x`
+  minimizes `ℓ + f` over `s` iff `f' = -ℓ`.
 
 ## References
 
@@ -59,3 +61,12 @@ theorem ConvexOn.isMinOn_iff_eq_zero (hf : ConvexOn ℝ s f) (hs : s ∈ 𝓝 x)
   rintro rfl
   exact hasSubgradientWithinAt_zero_iff_isMinOn.1
     (hf'.hasSubgradientWithinAt hf (mem_of_mem_nhds hs))
+
+/-- **First-order optimality at an interior point for a linear perturbation of a convex function.**
+If `f` is convex on a neighbourhood `s` of `x` and has derivative `f'` at `x`, and `ℓ` is a
+continuous linear form, then `x` minimizes `ℓ + f` over `s` if and only if `f' = -ℓ`. -/
+theorem ConvexOn.isMinOn_clm_add_iff_eq_neg (hf : ConvexOn ℝ s f) (hs : s ∈ 𝓝 x)
+    (hf' : HasFDerivAt f f' x) (ℓ : E →L[ℝ] ℝ) :
+    IsMinOn (fun y ↦ ℓ y + f y) s x ↔ f' = -ℓ := by
+  have h_conv : ConvexOn ℝ s fun y ↦ ℓ y + f y := (ℓ.toLinearMap.convexOn hf.1).add hf
+  rw [h_conv.isMinOn_iff_eq_zero hs (ℓ.hasFDerivAt.add hf'), add_comm, add_eq_zero_iff_eq_neg]
