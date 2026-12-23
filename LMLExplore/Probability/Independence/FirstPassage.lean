@@ -15,7 +15,6 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
@@ -83,7 +82,7 @@ theorem iIndepFun.ofReal_le_mul_lintegral_hittingAfter_sum (hX : iIndepFun X μ)
   set S : ℕ → Ω → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, X j ω
   set N : Ω → WithTop ℕ := hittingAfter S (Set.Ici b) 0
   have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
-    isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
+    Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   rcases le_or_gt b 0 with hb | hb
   · simp [ENNReal.ofReal_of_nonpos hb]
   -- if `𝔼[N b] = ∞` there is nothing to prove; otherwise `N b` is almost surely finite

@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Probability.Process.HittingTime
-public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.Process.StoppedValue
 import LMLExplore.Data.ENat.Basic
 
@@ -52,8 +51,6 @@ occurs.
   another one does hits it no later.
 * `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
   a process lies in its set at time `k` is at most `m` times the hitting time of that set.
-* `MeasureTheory.isStoppingTime_naturalLT_hittingAfter_sum`: the first time the partial sums of a
-  process lie in a measurable set is a stopping time of its strict past `Filtration.naturalLT`.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
   sequence of events is the supremum of the measures of the events read at the bounded stopping
   times [RRLK, Lemma 2].
@@ -179,17 +176,6 @@ theorem hittingAfter_mul_indicator_setOf_le_apply [WellFoundedLT ι] {τ : Ω �
     hittingAfter (fun (i : ι) ω ↦ c * {ω | τ ω ≤ i}.indicator 1 ω) (Set.Ici c) n ω = τ ω := by
   refine hittingAfter_apply_eq_of_forall_mem_iff hτ fun i _ ↦ ?_
   by_cases h : τ ω ≤ i <;> simp [h, hc]
-
-/-- The first time after `n` at which the partial sums `∑ j < k, X j` of a measurable process lie in
-a measurable set is a stopping time of the filtration `Filtration.naturalLT` of the strict past. -/
-theorem isStoppingTime_naturalLT_hittingAfter_sum {mΩ : MeasurableSpace Ω} {E : Type*}
-    [AddCommMonoid E] [MeasurableSpace E] [MeasurableAdd₂ E] {X : ℕ → Ω → E}
-    (hX : ∀ j, Measurable (X j)) {s : Set E} (hs : MeasurableSet s) (n : ℕ) :
-    IsStoppingTime (Filtration.naturalLT X hX)
-      (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) s n) :=
-  Adapted.isStoppingTime_hittingAfter (fun k ↦ Finset.measurable_sum
-    (m := Filtration.naturalLT X hX k) _ fun _ hj ↦
-      Filtration.measurable_naturalLT hX (Finset.mem_range.1 hj)) hs
 
 /-- **The events of an adapted sequence read at stopping times**, the form of [RRLK, Lemma 2] for
 one measure and the bounded stopping times. For a sequence of events `A n` adapted to a filtration

@@ -54,9 +54,12 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 
 Mathlib's `IsStoppingTime` is stated for times with values in `WithTop ℕ`, on which the σ-algebra is
 the Borel one. The type `ℕ∞` is `WithTop ℕ` by definition, but its instances are declared
-separately, so statements about `ℕ∞`-valued functions do not apply to stopping times without
-crossing this definition. The lemmas of this file cross it once, in the proof of
-`MeasureTheory.lintegral_toENNReal_eq_tsum_measure_lt`.
+separately, so statements about `ℕ∞` apply to the values of stopping times only by unfolding this
+definition. The proofs of this file unfold it where they apply Tau Ceti's `lintegral_enat_eq_tsum`,
+and where they apply Mathlib's `ENat.toENNReal_le`, `ENat.toENNReal_eq_top` and
+`ENat.toENNReal_ne_top` as terms, which unify with `WithTop ℕ` at default transparency. Only `rw`
+and `simp`, which match up to reducible transparency, need the versions for `WithTop ℕ` of
+`LMLExplore.Data.ENat.Basic`, such as `ENat.toENNReal_withTop_natCast`.
 
 `MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
 are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
@@ -78,8 +81,9 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {f : Ω → W
 
 /-- **Tail-sum formula** (discrete layer cake formula): the integral of an a.e.-measurable
 function with values in `WithTop ℕ` is the sum of the measures of the sets where it exceeds each
-natural number. This is Tau Ceti's `lintegral_enat_eq_tsum`, which is stated for `ℕ∞`-valued
-functions with measurable superlevel sets, for random times. -/
+natural number. This extends Tau Ceti's `lintegral_enat_eq_tsum`, stated for `ℕ∞`-valued functions
+with measurable superlevel sets, to a.e.-measurable functions with values in `WithTop ℕ`, such as
+random times. -/
 lemma lintegral_toENNReal_eq_tsum_measure_lt (hf : AEMeasurable f μ) :
     ∫⁻ ω, ENat.toENNReal (f ω) ∂μ = ∑' n : ℕ, μ {ω | (n : WithTop ℕ) < f ω} := by
   rw [lintegral_congr_ae (hf.ae_eq_mk.mono fun ω hω ↦ by rw [hω]),

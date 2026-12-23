@@ -119,7 +119,7 @@ theorem iIndepFun.lintegral_hittingAfter_sum_le (hX : iIndepFun X μ)
     rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
     simp [A]
   have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
-    isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
+    Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   have hAm (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] (A j) := by
     rw [← hNA]
     exact hN.measurableSet_natCast_lt j
