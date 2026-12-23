@@ -20,9 +20,10 @@ finitely supported law is `c`-sub-Gaussian as soon as its moment generating func
 `exp (c t ^ 2 / 2)`. For `c > 0`, any given point of `ℝ` is charged by such a finitely supported
 `c`-sub-Gaussian probability law.
 
-On a standard Borel space, a variable `X` is conditionally `c`-sub-Gaussian given a sub-σ-algebra
-`m`, in the sense of Mathlib's `HasCondSubgaussianMGF`, if `E[exp (t X) | m] ≤ exp (c t² / 2)` for
-every rational `t`. `LMLExplore.IsCondSubgaussian`, in
+On a standard Borel space with a finite measure, a variable `X` is conditionally `c`-sub-Gaussian
+given a sub-σ-algebra `m`, in the sense of Mathlib's `HasCondSubgaussianMGF`, if `exp (t X)` is
+integrable for every real `t` and `E[exp (q X) | m] ≤ exp (c q ^ 2 / 2)` almost everywhere for every
+rational `q`. `LMLExplore.IsCondSubgaussian`, in
 `LMLExplore.Probability.Moments.SubGaussian.Conditional`, is the notion for any measurable space.
 
 ## Main statements
@@ -31,8 +32,9 @@ every rational `t`. `LMLExplore.IsCondSubgaussian`, in
   a finite measure for a constant `a`, then `X` is integrable.
 * `ProbabilityTheory.HasSubgaussianMGF.of_lintegral_le`: if the lower integral of `exp (t X)` is
   at most `exp (c t ^ 2 / 2)` for every `t`, then `X` is `c`-sub-Gaussian.
-* `ProbabilityTheory.HasCondSubgaussianMGF.of_ae_trim_condExp_le`: if `exp (t * X)` is integrable
-  for every `t` and `E[exp (q * X) | m] ≤ exp (c * q ^ 2 / 2)` for every rational `q`, then `X` is
+* `ProbabilityTheory.HasCondSubgaussianMGF.of_ae_trim_condExp_le`: on a standard Borel space with a
+  finite measure, if `exp (t * X)` is integrable for every `t` and
+  `E[exp (q * X) | m] ≤ exp (c * q ^ 2 / 2)` almost everywhere for every rational `q`, then `X` is
   conditionally `c`-sub-Gaussian given `m`.
 * `ProbabilityTheory.HasSubgaussianMGF.integral_exp_mul_sub_le_one`: for a `c`-sub-Gaussian
   variable, `exp (t X - c t ^ 2 / 2)` has mean at most `1`.
@@ -82,8 +84,8 @@ theorem HasSubgaussianMGF.of_lintegral_le (hX : AEMeasurable X μ)
 
 /-- **Conditional sub-Gaussianity from a conditional expectation bound.** If `exp (t * X)` is
 integrable for every `t` and, for every rational `q`, `E[exp (q * X) | m] ≤ exp (c * q ^ 2 / 2)`
-almost everywhere on `m`, then `X` is conditionally `c`-sub-Gaussian given `m`. This is the converse
-of `HasCondSubgaussianMGF.ae_trim_condExp_le`. -/
+almost everywhere on `m`, then `X` is conditionally `c`-sub-Gaussian given `m`, on a standard Borel
+space with a finite measure. This is the converse of `HasCondSubgaussianMGF.ae_trim_condExp_le`. -/
 theorem HasCondSubgaussianMGF.of_ae_trim_condExp_le [StandardBorelSpace Ω] [IsFiniteMeasure μ]
     {hm : m ≤ mΩ} (h_int : ∀ t, Integrable (fun ω ↦ Real.exp (t * X ω)) μ)
     (h_le : ∀ q : ℚ, μ[fun ω ↦ Real.exp (q * X ω) | m]

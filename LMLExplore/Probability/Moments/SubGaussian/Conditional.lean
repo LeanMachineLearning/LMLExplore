@@ -20,9 +20,9 @@ given `m`, which it obtains from the assumption that the underlying space is sta
 `LMLExplore.IsCondSubgaussian m X c μ` states it on any measurable space, in the set-integral form:
 for every `t`, the *bet* `exp (t X - c t ^ 2 / 2)` is a conditional e-variable given `m`
 (`ProbabilityTheory.IsCondEVar`), that is, a measurable function whose lower integral over every
-`m`-measurable set is at most the measure of the set. For a finite measure this is the bound on the
-conditional expectations of the exponentials of a measurable `X`, and on a standard Borel space it
-is Mathlib's notion.
+`m`-measurable set is at most the measure of the set. For a finite measure and a measurable `X`,
+this is the integrability of the exponentials `exp (t X)` with the bound on their conditional
+expectations. If moreover the space is standard Borel, it is Mathlib's notion.
 
 The null set outside which the conditional bound holds may depend on `t`. The bound nevertheless
 extends to a parameter known given `m`: for an `m`-measurable `θ`, the bet
