@@ -44,6 +44,8 @@ with `L = log (2 J H S A / δ)` for `J` families with values in `[l, u]`.
 
 * `Learning.MDP.Episodic.EpisodicMDP.generativeKernel M H`: the kernel of the generative model,
   on the keys `Fin H × (𝓢 × 𝓐)`.
+* `Learning.MDP.Episodic.EpisodicMDP.generativeRewardKernel M H`: the kernel of the rewards on the
+  same keys.
 * `Learning.MDP.Episodic.EpisodicMDP.empirical M H N ω`: the empirical episodic MDP of the first
   `N` samples per step and pair of `ω`.
 
@@ -91,6 +93,20 @@ lemma generativeKernel_apply (M : EpisodicMDP 𝓢 𝓐) (H : ℕ) (h : Fin H) (
 
 instance (M : EpisodicMDP 𝓢 𝓐) (H : ℕ) : IsMarkovKernel (M.generativeKernel H) :=
   ⟨fun k ↦ by rw [← Prod.mk.eta (p := k), generativeKernel_apply]; infer_instance⟩
+
+/-- The kernel of the rewards of the generative model of `M` up to the horizon `H`: it maps a key
+`(h, p)` of a step `h < H` and a state-action pair `p` to the law `M.reward h p` of the reward. -/
+noncomputable def generativeRewardKernel (M : EpisodicMDP 𝓢 𝓐) (H : ℕ) :
+    Kernel (Fin H × (𝓢 × 𝓐)) ℝ :=
+  ⟨fun k ↦ M.reward k.1 k.2, measurable_from_prod_countable_right fun h ↦ (M.reward h).measurable⟩
+
+@[simp]
+lemma generativeRewardKernel_apply (M : EpisodicMDP 𝓢 𝓐) (H : ℕ) (h : Fin H) (p : 𝓢 × 𝓐) :
+    M.generativeRewardKernel H (h, p) = M.reward h p :=
+  (rfl)
+
+instance (M : EpisodicMDP 𝓢 𝓐) (H : ℕ) : IsMarkovKernel (M.generativeRewardKernel H) :=
+  ⟨fun k ↦ by rw [← Prod.mk.eta (p := k), generativeRewardKernel_apply]; infer_instance⟩
 
 /-! ### The empirical episodic MDP -/
 

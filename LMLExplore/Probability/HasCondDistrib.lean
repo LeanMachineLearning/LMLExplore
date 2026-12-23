@@ -63,9 +63,10 @@ given the past of a sequence of observations.
   conditional distribution `η (f Z)` given `X` and `f Z`.
 * `ProbabilityTheory.hasCondDistrib_snd_compProd_comap`: under `μ ⊗ₘ η.comap f`, the second
   coordinate has conditional distribution `η` given `f` of the first coordinate.
-* `ProbabilityTheory.hasCondDistrib_compProd_of_forall_sectR`: if `Y` has conditional
-  distribution `η (a, ·)` given `X` under every `κ a`, then under `μ ⊗ₘ κ` the variable `Y` of the
-  second coordinate has conditional distribution `η` given the first coordinate and `X`.
+* `ProbabilityTheory.hasCondDistrib_compProd_of_forall_sectR`: if `Y a` has conditional
+  distribution `η (a, ·)` given `X a` under every `κ a`, then under `μ ⊗ₘ κ` the variable
+  `(a, b) ↦ Y a b` has conditional distribution `η` given the first coordinate and
+  `(a, b) ↦ X a b`.
 * `ProbabilityTheory.HasCondDistrib.of_comp_hasLaw`: a conditional distribution of `Y ∘ f` given
   `X ∘ f` under `P` is one of `Y` given `X` under the law of `f`, the converse of LML's
   `HasCondDistrib.comp_hasLaw`.
@@ -315,16 +316,17 @@ lemma hasCondDistrib_snd_compProd_comap (μ : Measure α) [SFinite μ]
 
 variable {δ : Type*} {mδ : MeasurableSpace δ}
 
-/-- If `Y` has conditional distribution `η.sectR a = η (a, ·)` given `X` under every `κ a`, then
-under `μ ⊗ₘ κ` the variable `Y` of the second coordinate has conditional distribution `η` given
-the first coordinate and `X` of the second. -/
+/-- If `Y a` has conditional distribution `η.sectR a = η (a, ·)` given `X a` under every `κ a`, then
+under `μ ⊗ₘ κ` the variable `(a, b) ↦ Y a b` has conditional distribution `η` given the first
+coordinate and `(a, b) ↦ X a b`. -/
 lemma hasCondDistrib_compProd_of_forall_sectR {μ : Measure α} [SFinite μ] {κ : Kernel α β}
-    [IsSFiniteKernel κ] {X : β → γ} {Y : β → δ} {η : Kernel (α × γ) δ} [IsSFiniteKernel η]
-    (hX : Measurable X) (hY : Measurable Y) (h : ∀ a, HasCondDistrib Y X (η.sectR a) (κ a)) :
-    HasCondDistrib (fun p ↦ Y p.2) (fun p ↦ (p.1, X p.2)) η (μ ⊗ₘ κ) := by
+    [IsSFiniteKernel κ] {X : α → β → γ} {Y : α → β → δ} {η : Kernel (α × γ) δ} [IsSFiniteKernel η]
+    (hX : Measurable fun p : α × β ↦ X p.1 p.2) (hY : Measurable fun p : α × β ↦ Y p.1 p.2)
+    (h : ∀ a, HasCondDistrib (Y a) (X a) (η.sectR a) (κ a)) :
+    HasCondDistrib (fun p ↦ Y p.1 p.2) (fun p ↦ (p.1, X p.1 p.2)) η (μ ⊗ₘ κ) := by
   refine (hasCondDistrib_iff_forall_lintegral_eq (by fun_prop) (by fun_prop)).mpr fun g hg ↦ ?_
-  rw [Measure.lintegral_compProd (f := fun p ↦ g ((p.1, X p.2), Y p.2)) (by fun_prop),
-    Measure.lintegral_compProd (f := fun p ↦ ∫⁻ y, g ((p.1, X p.2), y) ∂η (p.1, X p.2))
+  rw [Measure.lintegral_compProd (f := fun p ↦ g ((p.1, X p.1 p.2), Y p.1 p.2)) (by fun_prop),
+    Measure.lintegral_compProd (f := fun p ↦ ∫⁻ y, g ((p.1, X p.1 p.2), y) ∂η (p.1, X p.1 p.2))
       (hg.lintegral_kernel_prod_right'.comp (by fun_prop))]
   refine lintegral_congr fun a ↦ ?_
   simpa using (h a).lintegral_comp_prodMk_eq_lintegral_lintegral
