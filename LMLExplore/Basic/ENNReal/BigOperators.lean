@@ -38,6 +38,10 @@ import Mathlib.Algebra.BigOperators.Intervals
   `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`.
 * `ENNReal.finsetSum_iSup_eq_iSup_pi`: a finite sum of suprema, each over its own index type, is
   the supremum of the sums over the choices of one index for each term.
+* `ENNReal.sum_div_card_le_sum_div_card_of_forall_le`,
+  `ENNReal.sum_div_card_le_sum_div_card_of_forall_ge`: enlarging a finite set by elements whose
+  values are at least the mean `(∑ i ∈ s, f i) / #s` does not decrease the mean, and enlarging it
+  by elements whose values are at most the mean does not increase it.
 -/
 
 public section
@@ -153,5 +157,33 @@ lemma finsetSum_iSup_eq_iSup_pi {ι : Type*} {κ : ι → Type*} [∀ i, Nonempt
   split_ifs with h
   · exact ⟨h, le_rfl⟩
   · exact ⟨le_rfl, (not_le.1 h).le⟩
+
+/-- Adding to a finite set `s` elements whose values are at least the mean of `f` over `s` does not
+decrease the mean: `(∑ i ∈ s, f i) / #s ≤ (∑ i ∈ t, f i) / #t`. -/
+lemma sum_div_card_le_sum_div_card_of_forall_le {ι : Type*} {s t : Finset ι} {f : ι → ℝ≥0∞}
+    (hst : s ⊆ t) (h : ∀ j ∈ t, j ∉ s → (∑ i ∈ s, f i) / s.card ≤ f j) :
+    (∑ i ∈ s, f i) / s.card ≤ (∑ i ∈ t, f i) / t.card := by
+  classical
+  rcases t.eq_empty_or_nonempty with rfl | ht
+  · simp [Finset.subset_empty.1 hst]
+  rw [ENNReal.le_div_iff_mul_le (by simp [ht.ne_empty]) (by simp),
+    ← Finset.card_sdiff_add_card_eq_card hst, ← Finset.sum_sdiff hst, Nat.cast_add, mul_add]
+  refine add_le_add ?_ (mul_le_of_le_div le_rfl)
+  rw [mul_comm, ← nsmul_eq_mul]
+  exact Finset.card_nsmul_le_sum _ _ _ fun j hj ↦
+    h j (Finset.mem_sdiff.1 hj).1 (Finset.mem_sdiff.1 hj).2
+
+/-- Adding to a finite set `s` elements whose values are at most the mean of `f` over `s` does not
+increase the mean: `(∑ i ∈ t, f i) / #t ≤ (∑ i ∈ s, f i) / #s`. -/
+lemma sum_div_card_le_sum_div_card_of_forall_ge {ι : Type*} {s t : Finset ι} {f : ι → ℝ≥0∞}
+    (hst : s ⊆ t) (h : ∀ j ∈ t, j ∉ s → f j ≤ (∑ i ∈ s, f i) / s.card) :
+    (∑ i ∈ t, f i) / t.card ≤ (∑ i ∈ s, f i) / s.card := by
+  classical
+  refine div_le_of_le_mul ?_
+  rw [← Finset.card_sdiff_add_card_eq_card hst, ← Finset.sum_sdiff hst, Nat.cast_add, mul_add]
+  refine add_le_add ?_ (ENNReal.div_mul_cancel' (by simp +contextual) (by simp)).ge
+  rw [mul_comm, ← nsmul_eq_mul]
+  exact Finset.sum_le_card_nsmul _ _ _ fun j hj ↦
+    h j (Finset.mem_sdiff.1 hj).1 (Finset.mem_sdiff.1 hj).2
 
 end ENNReal
