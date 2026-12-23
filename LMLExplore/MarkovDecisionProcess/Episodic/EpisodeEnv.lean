@@ -207,21 +207,13 @@ private lemma comap_map_snd_compProd_augmented (M : EpisodicMDP 𝓢 𝓐) (π :
           (fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, k))) (by fun_prop) =
       ((M.reward k ×ₖ M.trans k) ∘ₖ (Kernel.id ×ₖ π k)).comap Prod.snd measurable_snd := by
   ext p t ht
-  have hm : Measurable (Prod.map id Prod.fst : ℝ × 𝓢 × ℕ → ℝ × 𝓢) := by fun_prop
-  -- at the step `k`, the pair of the reward and the next augmented state has its step forgotten
-  have hker (a : 𝓐) : ((M.augmented.R ×ₖ M.augmented.P) ((p.2, k), a))
-      (Prod.map id Prod.fst ⁻¹' t) = (M.reward k ×ₖ M.trans k) (p.2, a) t := by
-    rw [← Measure.map_apply hm ht, Kernel.prod_apply, Kernel.prod_apply, augmented_R_apply,
-      augmented_P_apply, ← Measure.map_prod_map _ _ measurable_id measurable_fst,
-      Measure.map_map measurable_fst (by fun_prop)]
-    simp [Function.comp_def]
+  -- the mass of `t`, integrated over the state and the action below, is measurable
   have := (M.reward k ×ₖ M.trans k).measurable_coe ht
+  simp only [Kernel.prod_apply, Measure.prod_apply ht] at this
   -- unfold the composite kernels at `p`, then integrate against the Dirac mass at `p.2`
-  rw [Kernel.comap_apply, Kernel.map_apply' _ hm _ ht, Kernel.snd_apply' _ _ (hm ht),
-    Kernel.compProd_apply (measurable_snd (hm ht)), Kernel.comap_apply, Kernel.comp_apply' _ _ _ ht,
-    Kernel.prod_apply, Kernel.id_apply, Measure.dirac_prod, lintegral_map this (by fun_prop)]
-  simp only [Kernel.prodMkLeft_apply, Kernel.comap_apply, augMarkovPolicy_apply]
-  exact lintegral_congr hker
+  simp (disch := measurability) [Kernel.map_apply', Kernel.snd_apply', Kernel.compProd_apply,
+    Kernel.comp_apply', Kernel.prod_apply, Kernel.id_apply, Measure.dirac_prod, lintegral_map,
+    Measure.prod_apply, Set.preimage_preimage]
 
 section Runs
 
@@ -289,9 +281,9 @@ theorem hasCondDistrib_obs_fst_add_one_states {μ : Measure (𝓢 × ℕ)} [IsPr
       (fun τ : Fin (n + 1) → 𝓢 ↦ τ (Fin.last n)) (measurable_pi_apply _)).snd =
         (M.trans (h₀ + n) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap (fun τ ↦ τ (Fin.last n))
           (measurable_pi_apply _) := by
+    rw [← Kernel.snd_prod (M.reward (h₀ + n)) (M.trans (h₀ + n)), ← Kernel.snd_comp]
     ext τ : 1
-    rw [Kernel.snd_apply, Kernel.comap_apply, ← Kernel.snd_apply, Kernel.snd_comp,
-      Kernel.snd_prod, Kernel.comap_apply]
+    simp [Kernel.snd_apply]
   rw [Kernel.snd_prodMkRight, h_ker] at hS
   exact HasCondDistrib.comp_right (f := Prod.fst) (hf := measurable_fst) hS
 

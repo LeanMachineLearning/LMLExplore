@@ -75,12 +75,9 @@ lemma flattenSteps_def (Z : ℕ → Fin H → Ω → α) (n : ℕ) :
 @[simp]
 lemma flattenSteps_mul_add (Z : ℕ → Fin H → Ω → α) (k : ℕ) (h : Fin H) :
     flattenSteps Z (k * H + h) = Z k h := by
-  have hk : (k * H + h) / H = k := by
-    rw [mul_comm, Nat.mul_add_div (NeZero.pos H), Nat.div_eq_of_lt h.isLt, add_zero]
-  have hh : Fin.ofNat H (k * H + h) = h := by
-    ext
-    simp [Nat.mod_eq_of_lt h.isLt]
-  rw [flattenSteps_def, hk, hh]
+  have hkh := (Nat.divModEquiv H).apply_symm_apply (k, h)
+  rw [Nat.divModEquiv_symm_apply, Nat.divModEquiv_apply, Prod.mk.injEq] at hkh
+  rw [flattenSteps_def, hkh.1, hkh.2]
 
 /-- Applying a function to the terms of the flattened sequence applies it to every step. -/
 lemma comp_flattenSteps {β : Type*} (f : α → β) (Z : ℕ → Fin H → Ω → α) :
@@ -95,10 +92,6 @@ lemma sum_range_mul_flattenSteps {M : Type*} [AddCommMonoid M] (Z : ℕ → Fin 
   refine sum_congr rfl fun i _ ↦ ?_
   rw [← Fin.sum_univ_eq_sum_range fun l ↦ flattenSteps Z (H * i + l) ω]
   simp only [mul_comm H i, flattenSteps_mul_add]
-
-/-- Every index of the flattened sequence is that of a step of a round. -/
-lemma exists_eq_mul_add_fin (H : ℕ) [NeZero H] (n : ℕ) : ∃ (k : ℕ) (h : Fin H), n = k * H + h :=
-  ⟨n / H, Fin.ofNat H n, by simp [Nat.div_add_mod']⟩
 
 @[fun_prop]
 lemma measurable_flattenSteps [MeasurableSpace α] [MeasurableSpace Ω] {Z : ℕ → Fin H → Ω → α}
@@ -168,7 +161,8 @@ lemma stepsUntil_flattenSteps_prodMk (K : ℕ → Fin H → Ω → α) (h : Fin 
     -- a visit of `(h, a)` in the flattened sequence is a visit of `a` by the step `h`
     by_contra hne
     obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 hne
-    obtain ⟨k, j, rfl⟩ := exists_eq_mul_add_fin H n
+    obtain ⟨⟨k, j⟩, rfl⟩ := (Nat.divModEquiv H).symm.surjective n
+    rw [Nat.divModEquiv_symm_apply] at hn
     have hj := ((stepsUntil_eq_iff' hm _).1 hn.symm).1
     rw [flattenSteps_mul_add, Prod.mk.injEq] at hj
     obtain ⟨rfl, -⟩ := hj
@@ -223,9 +217,8 @@ lemma empiricalLaw_flattenSteps_mul [MeasurableSpace 𝓩] (K : ℕ → Fin H �
       empiricalLaw (range k ×ˢ univ) (fun p : ℕ × Fin H ↦ K p.1 p.2 ω) (fun p ↦ Z p.1 p.2 ω) a := by
   have hcard : #{n ∈ range (k * H) | flattenSteps K n ω = a} =
       #{p ∈ range k ×ˢ (univ : Finset (Fin H)) | K p.1 p.2 ω = a} := by
-    simp only [card_filter, sum_product]
-    rw [← sum_range_mul_flattenSteps fun i h ω ↦ if K i h ω = a then 1 else 0]
-    simp only [flattenSteps_def]
+    rw [card_filter_range_product_eq_sum_pullCount (fun i ω h ↦ K i h ω),
+      ← pullCount_flattenSteps_mul, pullCount]
   by_cases h : #{n ∈ range (k * H) | flattenSteps K n ω = a} = 0
   · rw [empiricalLaw_of_card_eq_zero h, empiricalLaw_of_card_eq_zero (hcard ▸ h)]
   · rw [empiricalLaw_eq_smul_sum h, empiricalLaw_eq_smul_sum (hcard ▸ h), hcard]
@@ -297,7 +290,8 @@ theorem IsAlgEnvSeq.exists_flattenSteps_bandit [IsFiniteMeasure P] [StandardBore
   refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib
     (measurable_flattenSteps fun k h ↦ (hkey h).comp ((hX k).prodMk (hY k)))
     (measurable_flattenSteps fun k h ↦ (hout h).comp (hY k)) fun n ↦ ?_
-  obtain ⟨k, h, rfl⟩ := exists_eq_mul_add_fin H n
+  obtain ⟨⟨k, h⟩, rfl⟩ := (Nat.divModEquiv H).symm.surjective n
+  rw [Nat.divModEquiv_symm_apply]
   -- given the previous rounds and the action of the round `k`, its feedback has law `κ (X k)`
   have hU := hr.hasCondDistrib_feedback k
   rw [feedback_bandit] at hU
