@@ -5,12 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.InformationTheory.IIDMaxLikelihood
 public import LMLExplore.InformationTheory.KrichevskyTrofimov
 public import LMLExplore.SequentialLearning.FiniteActions
 public import LMLExplore.InformationTheory.MutualInformation
-import LMLExplore.InformationTheory.LaplaceMixture
-import LMLExplore.InformationTheory.MethodOfTypes
-import TauCeti.MeasureTheory.Measure.Prod
+import LMLExplore.MeasureTheory.Measure.Prod
 
 /-!
 # The Krichevsky–Trofimov mixture of Markov chains
@@ -25,7 +24,8 @@ letter is predicted with the uniform law. The likelihood of the first `n + 1` le
 (`LMLExplore.krichevskyTrofimovMixture`), one for each letter `b`.
 
 The likelihood ratio `LMLExplore.markovLikelihoodRatio` compares this likelihood with the maximum
-likelihood of the same letters under independent draws from one law, `∏_a (N_n(a) / n) ^ N_n(a)`.
+likelihood of the same letters under independent draws from one law, `∏_a (N_n(a) / n) ^ N_n(a)`
+(`LMLExplore.iidMaxLikelihood`).
 For two letters it is the process `R_n` of [RRLK22, Theorem 6]. If the frequencies of the
 transitions converge to the masses of a finite measure `ρ` on `α × α`, its logarithm divided by `n`
 converges to the mutual information of `ρ` (Statlib's `ProbabilityTheory.mutualInfo`), which is
@@ -34,19 +34,14 @@ positive exactly when `ρ` is not the product of its marginals.
 ## Main definitions
 
 * `LMLExplore.transition`: the pairs `(ξ t, ξ (t + 1))` of consecutive letters.
-* `LMLExplore.iidMaxLikelihood`: the maximum likelihood among the independent draws from one law.
 * `LMLExplore.markovPredictor`: the Krichevsky–Trofimov predictor for Markov chains.
 * `LMLExplore.markovLikelihoodRatio`: the likelihood of the predictor divided by
   `iidMaxLikelihood`.
 
 ## Main statements
 
-* `LMLExplore.prod_le_iidMaxLikelihood`: the likelihood of the independent draws from a
-  sub-probability vector is at most `iidMaxLikelihood`.
 * `LMLExplore.prod_range_succ_markovPredictor`: the likelihood of the predictor as a product of
   Krichevsky–Trofimov mixtures.
-* `LMLExplore.tendsto_log_iidMaxLikelihood_div`: the exponential growth rate of the maximum
-  likelihood along a path whose letter frequencies converge.
 * `LMLExplore.tendsto_log_markovLikelihoodRatio_div`: the exponential growth rate of the likelihood
   ratio along a path whose transition frequencies converge [RRLK22, Theorem 7].
 
@@ -97,35 +92,9 @@ lemma sum_pullCount_transition_right_add [Fintype α] (a : α) (n : ℕ) (ω : �
   rw [sum_comm, sum_range_succ' _ n]
   simp
 
-/-! ### The maximum likelihood of the independent draws -/
+/-! ### The Krichevsky–Trofimov mixture of the Markov laws -/
 
 variable [Fintype α]
-
-/-- The **maximum likelihood of the first `n` observations among the laws of independent draws**:
-`∏ a, (N_n(a) / n) ^ N_n(a)`, where `N_n(a)` is the number of occurrences of the letter `a`. -/
-noncomputable def iidMaxLikelihood (ξ : ℕ → Ω → α) (n : ℕ) (ω : Ω) : ℝ :=
-  ∏ a, ((pullCount ξ a n ω : ℝ) / n) ^ pullCount ξ a n ω
-
-lemma iidMaxLikelihood_def (n : ℕ) (ω : Ω) :
-    iidMaxLikelihood ξ n ω = ∏ a, ((pullCount ξ a n ω : ℝ) / n) ^ pullCount ξ a n ω := (rfl)
-
-@[simp]
-lemma iidMaxLikelihood_zero (ω : Ω) : iidMaxLikelihood ξ 0 ω = 1 := by
-  simp [iidMaxLikelihood_def]
-
-lemma iidMaxLikelihood_pos (n : ℕ) (ω : Ω) : 0 < iidMaxLikelihood ξ n ω := by
-  simpa only [iidMaxLikelihood_def, sum_pullCount] using
-    prod_natCast_div_sum_pow_pos fun a ↦ pullCount ξ a n ω
-
-/-- The likelihood of the first `n` observations under the independent draws from a sub-probability
-vector is at most the maximum likelihood. -/
-lemma prod_le_iidMaxLikelihood {u : α → ℝ} (hu : ∀ a, 0 ≤ u a) (hsum : ∑ a, u a ≤ 1) (n : ℕ)
-    (ω : Ω) : ∏ t ∈ range n, u (ξ t ω) ≤ iidMaxLikelihood ξ n ω := by
-  have h := prod_apply_le_prod_typeCount_div_pow hu hsum fun k : Fin n ↦ ξ k ω
-  simp_rw [typeCount_eq_pullCount] at h
-  rwa [Fin.prod_univ_eq_prod_range (fun k ↦ u (ξ k ω))] at h
-
-/-! ### The Krichevsky–Trofimov mixture of the Markov laws -/
 
 /-- The **Krichevsky–Trofimov predictor for Markov chains**: the first letter is predicted with the
 uniform law, and the letter that follows `ξ t = b` is predicted to be `a` with probability
@@ -230,30 +199,11 @@ lemma measurable_markovPredictor (hξ : ∀ t < n, Measurable (ξ t)) (a : α) :
     have hcomp := hF.comp hpair
     simpa only [markovPredictor_succ, Function.comp_def] using hcomp
 
-/-- The maximum likelihood of the first `n` observations is measurable as soon as these
-observations are. -/
-lemma measurable_iidMaxLikelihood (hξ : ∀ t < n, Measurable (ξ t)) :
-    Measurable (iidMaxLikelihood ξ n) := by
-  have hcount (a : α) := measurable_pullCount_of_forall_lt hξ a
-  exact Finset.measurable_prod _ fun a _ ↦
-    (measurable_from_top (f := fun k : ℕ ↦ ((k : ℝ) / n) ^ k)).comp (hcount a)
-
 end Measurability
 
 /-! ### The growth rate -/
 
 section Rate
-
-/-- If the frequencies `N_n(a) / n` of the letters converge to `x a`, then the logarithm of the
-maximum likelihood of the first `n` letters divided by `n` converges to `-∑ a, negMulLog (x a)`,
-minus the entropy of `x`. -/
-theorem tendsto_log_iidMaxLikelihood_div {x : α → ℝ} {ω : Ω}
-    (hx : ∀ a, Tendsto (fun n : ℕ ↦ (pullCount ξ a n ω : ℝ) / n) atTop (𝓝 (x a))) :
-    Tendsto (fun n : ℕ ↦ log (iidMaxLikelihood ξ n ω) / n) atTop
-      (𝓝 (-∑ a, negMulLog (x a))) := by
-  have hsum : ∑ a, x a = 1 := sum_eq_one_of_tendsto_pullCount_div hx
-  simpa only [iidMaxLikelihood_def, sum_pullCount, hsum, negMulLog_one, zero_sub] using
-    tendsto_log_prod_natCast_div_sum_pow_div hx
 
 /-- If the frequencies of the transitions converge to `x`, the frequency of each letter `a`
 converges to the sum of the limits `x (b, a)` over the letters `b`. -/
@@ -292,12 +242,12 @@ theorem tendsto_log_markovLikelihoodRatio_div [MeasurableSpace α] [MeasurableSi
   have hnum : Tendsto (fun n : ℕ ↦ (∑ b, log (krichevskyTrofimovMixture fun a ↦
       pullCount (transition ξ) (b, a) n ω) / n) * (n / (n + 1))) atTop
       (𝓝 (∑ b, (negMulLog (ρ.fst.real {b}) - ∑ a, negMulLog (ρ.real {(b, a)})))) := by
-    simpa [Measure.fst, Measure.map_fst_real_singleton] using
+    simpa [Measure.fst_real_singleton] using
       (tendsto_finsetSum univ fun b _ ↦
         tendsto_log_krichevskyTrofimovMixture_div fun a ↦ hρ (b, a)).mul hratio
   have hden : Tendsto (fun n : ℕ ↦ log (iidMaxLikelihood ξ (n + 1) ω) / (n + 1)) atTop
       (𝓝 (-∑ a, negMulLog (ρ.snd.real {a}))) := by
-    simpa [Measure.snd, Measure.map_snd_real_singleton] using (tendsto_add_atTop_iff_nat 1).2
+    simpa [Measure.snd_real_singleton] using (tendsto_add_atTop_iff_nat 1).2
       (tendsto_log_iidMaxLikelihood_div (tendsto_pullCount_div_of_tendsto_transition hρ))
   rw [← tendsto_add_atTop_iff_nat 1, toReal_mutualInfo_eq_sum_negMulLog]
   have hlim := ((tendsto_one_div_add_atTop_nhds_zero_nat.const_mul

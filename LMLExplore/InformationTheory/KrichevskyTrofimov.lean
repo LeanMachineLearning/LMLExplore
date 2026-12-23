@@ -12,7 +12,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
 public import LMLExplore.Probability.Distributions.Dirichlet
 import LMLExplore.Analysis.MeanInequalities
-import LMLExplore.Data.Nat.Choose.Bounds
+import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 
 /-!
@@ -35,7 +35,8 @@ parameters `1/2`: a word with `k a` occurrences of each letter `a` has the proba
 `(j + 1/2) / (i + m/2)` of the successive letters, where `i` is the number of previous letters and
 `j` the number of those equal to the new one, and it is at most the maximum likelihood
 `∏ a, (k a / n) ^ k a` of the word, of length `n`, and at least this maximum likelihood divided by
-`(2 n + 1) ^ (2 m)`. In particular the two have the same exponential growth rate.
+`√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`, which grows like `n ^ ((m - 1)/2)`. In particular the two
+have the same exponential growth rate.
 
 ## Main definitions
 
@@ -55,7 +56,7 @@ parameters `1/2`: a word with `k a` occurrences of each letter `a` has the proba
   the mixture in closed form, the second one on a nonempty alphabet.
 * `LMLExplore.krichevskyTrofimovMixture_le`,
   `LMLExplore.prod_div_pow_le_mul_krichevskyTrofimovMixture`: it is at most the maximum likelihood,
-  and at least the maximum likelihood divided by `(2 n + 1) ^ (2 m)`.
+  and at least the maximum likelihood divided by `√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`.
 * `LMLExplore.tendsto_log_krichevskyTrofimovMixture_div`: its exponential growth rate along counts
   whose frequencies converge.
 
@@ -66,8 +67,8 @@ function, `kt(k, m + 1) = kt(k, m) (m + 1 / 2) / (k + m + 1)`, and the ratio bet
 likelihood `(k / n) ^ k (m / n) ^ m` and `kt(k, m)` grows by a factor at most `√((n + 1) / n)` at
 each step, which reduces to the two inequalities
 `(m + 1) log (m + 1) - m log m - log (m + 1 / 2) ≤ 1` and `1 ≤ (n + 1 / 2) log (1 + 1 / n)`.
-The factor `(2 n + 1) ^ (2 m)` for a finite alphabet is not optimal: it is obtained by comparing the
-products `∏_{j < k} (j + 1 / 2)` with factorials.
+The bound for a finite alphabet is the vertex lemma for the Gamma function
+(`Real.prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div`) in terms of the mixture.
 
 The part on two letters is adapted from `InformationTheory/KrichevskyTrofimov.lean` of the
 formalization in RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `ForLMLExplore/`).
@@ -85,7 +86,6 @@ formalization in RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `Fo
 public section
 
 open MeasureTheory InformationTheory ProbabilityTheory Real Set Filter Topology
-open scoped Nat
 
 namespace LMLExplore
 
@@ -310,67 +310,21 @@ theorem krichevskyTrofimovMixture_le (k : α → ℕ) :
     simpa [Nat.cast_sum] using Real.prod_rpow_le_prod_div_sum_rpow Finset.univ
       (x := fun a ↦ (k a : ℝ)) (fun a _ ↦ Nat.cast_nonneg _) (fun a _ ↦ hu.1 a) hu.2.le
 
-private lemma factorial_le_mul_prod_add_half (k : ℕ) :
-    (k ! : ℝ) ≤ (2 * k + 1) * ∏ j ∈ Finset.range k, ((j : ℝ) + 1 / 2) := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [Finset.prod_range_succ, Nat.factorial_succ]
-    push_cast
-    have : 0 ≤ ∏ j ∈ Finset.range k, ((j : ℝ) + 1 / 2) := by positivity
-    nlinarith
-
-private lemma prod_add_half_le_mul_factorial (m n : ℕ) :
-    ∏ i ∈ Finset.range n, ((i : ℝ) + m / 2) ≤ (n + 1) ^ m * n ! := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    -- Bernoulli's inequality: `(n + 1 + m) / (n + 1) ≤ ((n + 2) / (n + 1)) ^ m`
-    have h := one_add_mul_le_pow (a := ((n : ℝ) + 1)⁻¹)
-      ((by norm_num : (-2 : ℝ) ≤ 0).trans (by positivity)) m
-    have hn : (n : ℝ) + m / 2 ≤ (n + 1) * (1 + ((n : ℝ) + 1)⁻¹) ^ m := by
-      refine le_trans ?_ (mul_le_mul_of_nonneg_left h (by positivity))
-      field_simp
-      linarith [Nat.cast_nonneg (α := ℝ) m]
-    rw [Finset.prod_range_succ, Nat.factorial_succ]
-    push_cast
-    calc _ ≤ ((n : ℝ) + 1) ^ m * n ! * ((n + 1) * (1 + ((n : ℝ) + 1)⁻¹) ^ m) := by gcongr
-      _ = ((n + 1) * (1 + ((n : ℝ) + 1)⁻¹)) ^ m * ((n + 1) * n !) := by rw [mul_pow]; ring
-      _ = _ := by congr 2; field_simp
-
 /-- **The Krichevsky–Trofimov mixture is universal**: the maximum likelihood
 `∏ a, (k a / n) ^ k a` of a word of length `n` over an alphabet of `m ≥ 1` letters is at
-most `(2 n + 1) ^ (2 m)` times its Krichevsky–Trofimov probability. For two letters,
-`LMLExplore.div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure` has the better factor
-`2 √n`. -/
+most `√π Γ(n + m / 2) / (Γ(m / 2) Γ(n + 1 / 2))` times its Krichevsky–Trofimov probability. -/
 theorem prod_div_pow_le_mul_krichevskyTrofimovMixture [Nonempty α] (k : α → ℕ) :
     ∏ a, ((k a : ℝ) / (∑ b, k b : ℕ)) ^ k a ≤
-      (2 * (∑ a, k a : ℕ) + 1) ^ (2 * Fintype.card α) * krichevskyTrofimovMixture k := by
-  set n := ∑ a, k a with hn
-  have hD : 0 < ∏ i ∈ Finset.range n, ((i : ℝ) + Fintype.card α / 2) := by positivity
-  have hnum : ∏ a, ((k a)! : ℝ) ≤
-      (2 * n + 1) ^ Fintype.card α * ∏ a, ∏ j ∈ Finset.range (k a), ((j : ℝ) + 1 / 2) := by
-    rw [← Finset.card_univ, ← Finset.prod_const, ← Finset.prod_mul_distrib]
-    gcongr with a
-    refine (factorial_le_mul_prod_add_half (k a)).trans ?_
-    gcongr
-    exact Finset.single_le_sum (fun _ _ ↦ Nat.zero_le _) (Finset.mem_univ a)
-  have hden : ((n ! : ℕ) : ℝ)⁻¹ ≤
-      (2 * n + 1) ^ Fintype.card α / ∏ i ∈ Finset.range n, ((i : ℝ) + Fintype.card α / 2) := by
-    rw [inv_le_iff_one_le_mul₀ (by positivity), div_mul_eq_mul_div, one_le_div hD]
-    refine (prod_add_half_le_mul_factorial _ n).trans ?_
-    gcongr
-    linarith [Nat.cast_nonneg (α := ℝ) n]
-  calc ∏ a, ((k a : ℝ) / n) ^ k a
-      ≤ (∏ a, ((k a)! : ℝ)) / n ! := by
-        simpa [hn] using Nat.prod_div_pow_le_prod_factorial_div (R := ℝ) Finset.univ k
-    _ ≤ (2 * n + 1) ^ Fintype.card α * (∏ a, ∏ j ∈ Finset.range (k a), ((j : ℝ) + 1 / 2)) *
-        ((2 * n + 1) ^ Fintype.card α / ∏ i ∈ Finset.range n, ((i : ℝ) + Fintype.card α / 2)) := by
-        rw [div_eq_mul_inv]
-        gcongr
-    _ = _ := by
-        rw [krichevskyTrofimovMixture_eq_prod, two_mul (Fintype.card α), pow_add]
-        ring
+      √π * Gamma ((∑ a, k a : ℕ) + Fintype.card α / 2) /
+        (Gamma (Fintype.card α / 2) * Gamma ((∑ a, k a : ℕ) + 1 / 2)) *
+          krichevskyTrofimovMixture k := by
+  refine (prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div Finset.univ k).trans_eq ?_
+  rw [krichevskyTrofimovMixture_eq_Gamma, Gamma_one_half_eq, add_comm (Fintype.card α / 2 : ℝ)]
+  simp_rw [add_comm (1 / 2 : ℝ)]
+  have h₁ := (Gamma_pos_of_pos (by positivity : (0 : ℝ) < Fintype.card α / 2)).ne'
+  have h₂ := (Gamma_pos_of_pos
+    (by positivity : 0 < ((∑ a, k a : ℕ) : ℝ) + Fintype.card α / 2)).ne'
+  field_simp
 
 /-- **The growth rate of the Krichevsky–Trofimov mixture**: if the frequencies `k n a / n` converge
 to `x a`, then `log KT(k n) / n` converges to `negMulLog (∑ a, x a) - ∑ a, negMulLog (x a)`, the
@@ -381,22 +335,41 @@ theorem tendsto_log_krichevskyTrofimovMixture_div {k : ℕ → α → ℕ} {x : 
       (𝓝 (negMulLog (∑ a, x a) - ∑ a, negMulLog (x a))) := by
   rcases isEmpty_or_nonempty α with _ | _
   · simp [krichevskyTrofimovMixture_eq_Gamma]
-  have hmax := tendsto_log_prod_natCast_div_sum_pow_div hk
-  -- the logarithm of the polynomial factor is negligible
-  have hpoly : Tendsto (fun n : ℕ ↦ log (2 * (∑ a, k n a : ℕ) + 1) / n) atTop (𝓝 0) := by
-    refine tendsto_log_add_one_div_natCast (x := 2 * ∑ a, x a) (fun n ↦ by positivity) ?_
-    simp_rw [mul_div_assoc, Nat.cast_sum, Finset.sum_div]
-    exact (tendsto_finsetSum _ fun a _ ↦ hk a).const_mul 2
-  have hlow := hmax.sub (hpoly.const_mul (2 * Fintype.card α : ℝ))
-  rw [mul_zero, sub_zero] at hlow
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow hmax (fun n ↦ ?_) fun n ↦ ?_
-  · have h := log_le_log (prod_natCast_div_sum_pow_pos (k n))
-      (prod_div_pow_le_mul_krichevskyTrofimovMixture (k n))
-    rw [log_mul (by positivity) (krichevskyTrofimovMixture_pos _).ne', log_pow] at h
-    push_cast at h ⊢
-    rw [← mul_div_assoc, ← sub_div]
-    gcongr
+  have hmax := tendsto_log_prod_natCast_div_sum_pow_div Finset.univ fun a _ ↦ hk a
+  have hcard : 1 ≤ Fintype.card α := Fintype.card_pos
+  have hm1 : 0 ≤ ((Fintype.card α : ℝ) - 1) / 2 := by
+    have : (1 : ℝ) ≤ Fintype.card α := by exact_mod_cast hcard
     linarith
+  set m : ℝ := (Fintype.card α : ℝ) with hm
+  set S : ℕ → ℕ := fun n ↦ ∑ a, k n a with hS
+  -- the logarithm of the ratio to the maximum likelihood is at most logarithmic in the length
+  have hfactor (n : ℕ) : log (√π * Gamma (S n + m / 2) / (Gamma (m / 2) * Gamma (S n + 1 / 2))) ≤
+      (m - 1) / 2 * log (S n / ((m - 1) / 2) + 1) + (m / 2 + log (π / 2) / 2) := by
+    rcases hcard.eq_or_lt with h | h
+    · have hm_one : m = 1 := by rw [hm, ← h, Nat.cast_one]
+      have hG := (Gamma_pos_of_pos (by positivity : 0 < (S n : ℝ) + 1 / 2)).ne'
+      have := log_nonneg (by linarith [two_le_pi] : 1 ≤ π / 2)
+      rw [hm_one, Gamma_one_half_eq, div_self (by positivity), log_one]
+      norm_num
+      linarith
+    · linarith [log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le (S n).cast_nonneg h]
+  have hfactor_div : Tendsto (fun n : ℕ ↦ ((m - 1) / 2 * log (S n / ((m - 1) / 2) + 1) +
+      (m / 2 + log (π / 2) / 2)) / n) atTop (𝓝 0) := by
+    have hlog := tendsto_log_add_one_div_natCast (u := fun n ↦ S n / ((m - 1) / 2))
+      (x := (∑ a, x a) / ((m - 1) / 2)) (fun n ↦ by positivity) (by
+        simp_rw [div_right_comm _ ((m - 1) / 2), hS, Nat.cast_sum, Finset.sum_div _ _ (Nat.cast _)]
+        exact (tendsto_finsetSum _ fun a _ ↦ hk a).div_const _)
+    simpa [add_div, mul_div_assoc] using (hlog.const_mul ((m - 1) / 2)).add
+      (tendsto_const_nhds (x := m / 2 + log (π / 2) / 2) |>.div_atTop tendsto_natCast_atTop_atTop)
+  have hlow := hmax.sub hfactor_div
+  rw [sub_zero] at hlow
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow hmax (fun n ↦ ?_) fun n ↦ ?_
+  · have h := log_sub_log_le_log_of_le_mul (prod_natCast_div_sum_pow_pos Finset.univ (k n))
+      (by positivity) (prod_div_pow_le_mul_krichevskyTrofimovMixture (k n))
+    dsimp only
+    rw [← sub_div]
+    gcongr
+    linarith [hfactor n]
   · dsimp only
     gcongr
     · exact krichevskyTrofimovMixture_pos _

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.Exchangeable
+public import LMLExplore.InformationTheory.MarkovMixture
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.Process.MarkovChain
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog

@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.Null.Basic
-public import LMLExplore.InformationTheory.MarkovMixture
+public import LMLExplore.InformationTheory.IIDMaxLikelihood
 public import LMLExplore.Probability.Process.Filtration
 public import Statlib.EValues.RIPr
 public import TauCeti.Probability.Exchangeability.PathSpace.Law.Extreme

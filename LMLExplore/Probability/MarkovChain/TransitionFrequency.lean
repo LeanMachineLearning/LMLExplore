@@ -34,8 +34,9 @@ law `π ⊗ₘ κ` of two consecutive states of the stationary chain. The chain 
 The first statement is Tau Ceti's `MeasureTheory.Measure.ae_tendsto_visitCount_div_markovChainLaw`,
 which counts the visits at the times `1, …, n` and does not mention the invariant law, with Kac's
 formula. For the second one, given the past, the indicator of the transition `(b, a)` at time `k`
-has the mean `𝟙{X k = b} * κ b {a}`, and the averages of the differences converge to `0` by the
-strong law of large numbers for martingale differences.
+has the mean `𝟙{X k = b} * κ b {a}` (Tau Ceti's
+`TauCeti.Probability.IsMarkovChain.condExp_indicator_add`), and the averages of the differences
+converge to `0` by the strong law of large numbers for martingale differences.
 -/
 
 public section
@@ -74,65 +75,85 @@ theorem Invariant.ae_tendsto_visitCount_div (hπ : κ.Invariant π) (ν : Measur
   push_cast
   field_simp
 
-omit [IsIrreducible Measure.count κ] [Countable α] in
+section MartingaleDifference
+
+omit [IsIrreducible Measure.count κ] [Countable α]
+
+variable [DecidableEq α]
+
+omit [MeasurableSingletonClass α] in
+private lemma norm_ite_mul_ite_sub_le_one (b a y z : α) :
+    ‖(if y = b then (1 : ℝ) else 0) * ((if z = a then 1 else 0) - (κ b).real {a})‖ ≤ 1 := by
+  have h1 := measureReal_le_one (μ := κ b) (s := {a})
+  have h0 := measureReal_nonneg (μ := κ b) (s := {a})
+  rw [Real.norm_eq_abs, abs_le]
+  split_ifs <;> constructor <;> linarith
+
+private lemma measurable_eval_ite (n : ℕ) (b : α) :
+    Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) n]
+      fun x : ℕ → α ↦ if x n = b then (1 : ℝ) else 0 :=
+  (Measurable.ite (measurableSet_singleton b) measurable_const measurable_const).comp
+    (Filtration.adapted_piLE n)
+
+omit [IsMarkovKernel κ] in
+private lemma measurable_transition_sub (n : ℕ) (b a : α) :
+    Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) (n + 1)] fun x : ℕ → α ↦
+      (if x n = b then (1 : ℝ) else 0) * ((if x (n + 1) = a then 1 else 0) - (κ b).real {a}) :=
+  ((measurable_eval_ite n b).mono (Filtration.piLE.mono n.le_succ) le_rfl).mul
+    ((measurable_eval_ite (n + 1) a).sub_const _)
+
+/-- The random variables `𝟙{X n = b} (𝟙{X (n + 1) = a} - κ b {a})` of a Markov chain are martingale
+differences: given the past, the indicator of `X (n + 1) = a` has mean `κ (X n) {a}`. -/
+private lemma condExp_transition_sub (ν : Measure α) [IsFiniteMeasure ν] (n : ℕ) (b a : α) :
+    (markovChainLaw ν κ)[fun x : ℕ → α ↦ (if x n = b then (1 : ℝ) else 0) *
+      ((if x (n + 1) = a then 1 else 0) - (κ b).real {a}) | Filtration.piLE n]
+      =ᵐ[markovChainLaw ν κ] 0 := by
+  have hind : ((fun x : ℕ → α ↦ x (n + 1)) ⁻¹' {a}).indicator (fun _ ↦ (1 : ℝ)) =
+      fun x ↦ if x (n + 1) = a then 1 else 0 := by
+    ext x
+    by_cases h : x (n + 1) = a <;> simp [h]
+  have hint : Integrable (fun x : ℕ → α ↦ if x (n + 1) = a then (1 : ℝ) else 0)
+      (markovChainLaw ν κ) :=
+    .of_bound ((measurable_eval_ite (n + 1) a).mono (Filtration.piLE.le _)
+      le_rfl).aestronglyMeasurable 1 (ae_of_all _ fun x ↦ by split_ifs <;> simp)
+  have hmarkov := (isMarkovChain_markovChainLaw ν κ).condExp_indicator_add n 1
+    (measurableSet_singleton a)
+  rw [hind] at hmarkov
+  filter_upwards [condExp_mul_of_stronglyMeasurable_left
+      (measurable_eval_ite n b).stronglyMeasurable
+      (.of_bound ((measurable_transition_sub (κ := κ) n b a).mono (Filtration.piLE.le _)
+        le_rfl).aestronglyMeasurable 1 (ae_of_all _ fun x ↦ norm_ite_mul_ite_sub_le_one ..))
+      (hint.sub (integrable_const _)),
+    condExp_sub hint (integrable_const ((κ b).real {a})) (Filtration.piLE n), hmarkov]
+    with x hmul hsub hx
+  refine hmul.trans ?_
+  rw [Pi.mul_apply]
+  split_ifs with hb
+  · rw [one_mul]
+    refine hsub.trans ?_
+    rw [Pi.sub_apply, hx, condExp_const (Filtration.piLE.le n), pow_one, hb, sub_self,
+      Pi.zero_apply]
+  · simp
+
 /-- The averages of the martingale differences `𝟙{X k = b} (𝟙{X (k + 1) = a} - κ b {a})` of the
 transitions of a Markov chain from `b` to `a` converge almost surely to `0`. -/
-private lemma ae_tendsto_average_transition_sub [DecidableEq α] {ν : Measure α}
-    [IsFiniteMeasure ν] (b a : α) :
+private lemma ae_tendsto_average_transition_sub {ν : Measure α} [IsFiniteMeasure ν] (b a : α) :
     ∀ᵐ x ∂markovChainLaw ν κ, Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • ∑ k ∈ range n,
       (if x k = b then (1 : ℝ) else 0) * ((if x (k + 1) = a then 1 else 0) - (κ b).real {a}))
       atTop (𝓝 0) := by
-  have hind (c : α) : Measurable fun y : α ↦ if y = c then (1 : ℝ) else 0 :=
-    Measurable.ite (measurableSet_singleton c) measurable_const measurable_const
-  have hf : Measurable fun y : α ↦ (if y = a then (1 : ℝ) else 0) - (κ b).real {a} :=
-    (hind a).sub_const _
-  have hf1 (y : α) : ‖(if y = a then (1 : ℝ) else 0) - (κ b).real {a}‖ ≤ 1 := by
-    have h1 := measureReal_le_one (μ := κ b) (s := {a})
-    have h0 := measureReal_nonneg (μ := κ b) (s := {a})
-    rw [Real.norm_eq_abs, abs_le]
-    split_ifs <;> constructor <;> linarith
-  have hY1 (n : ℕ) (x : ℕ → α) : ‖(if x n = b then (1 : ℝ) else 0) *
-      ((if x (n + 1) = a then 1 else 0) - (κ b).real {a})‖ ≤ 1 := by
-    by_cases h : x n = b
-    · rw [ite_eq_left h, one_mul]
-      exact hf1 _
-    · simp [h]
-  have hgm (n : ℕ) : Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) n]
-      fun x : ℕ → α ↦ if x n = b then (1 : ℝ) else 0 :=
-    (hind b).comp (Filtration.adapted_piLE _)
-  have hfm (n : ℕ) : Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) (n + 1)]
-      fun x : ℕ → α ↦ (if x (n + 1) = a then (1 : ℝ) else 0) - (κ b).real {a} :=
-    hf.comp (Filtration.adapted_piLE _)
-  have hYm (n : ℕ) := ((hgm n).mono (Filtration.piLE.mono n.le_succ) le_rfl).mul (hfm n)
+  -- the strong law of large numbers for the bounded martingale differences `Y (n + 1)`
   refine LMLExplore.strong_law_ae_of_condExp_eq (ℱ := Filtration.piLE) (A := 1)
     (Y := fun n x ↦ (if x (n - 1) = b then (1 : ℝ) else 0) *
-      ((if x n = a then 1 else 0) - (κ b).real {a})) hYm (fun n ↦ ?_) fun n ↦ ?_
-  · -- given the past, the indicator of `X (n + 1) = a` has mean `κ (X n) {a}`
-    have hint : Integrable (fun x : ℕ → α ↦ (if x (n + 1) = a then (1 : ℝ) else 0) -
-        (κ b).real {a}) (markovChainLaw ν κ) :=
-      .of_bound ((hfm n).mono (Filtration.piLE.le _) le_rfl).aestronglyMeasurable 1
-        (ae_of_all _ fun x ↦ hf1 _)
-    filter_upwards [condExp_mul_of_stronglyMeasurable_left (hgm n).stronglyMeasurable
-      (.of_bound ((hYm n).mono (Filtration.piLE.le _) le_rfl).aestronglyMeasurable 1
-        (ae_of_all _ (hY1 n))) hint,
-      (isMarkovChain_markovChainLaw ν κ).condExp_eq n _ hf ⟨1, hf1⟩] with x h1 h2
-    refine h1.trans ?_
-    rw [Pi.mul_apply, h2]
-    split_ifs with hx
-    · have hite : (fun y : α ↦ if y = a then (1 : ℝ) else 0) = ({a} : Set α).indicator 1 := by
-        ext y
-        simp [Set.indicator_apply]
-      rw [hx, one_mul, integral_sub (.of_bound (hind a).aestronglyMeasurable 1
-        (ae_of_all _ fun y ↦ by split_ifs <;> simp)) (integrable_const _), hite,
-        integral_indicator_one (measurableSet_singleton a)]
-      simp
-    · simp
-  · refine (condLExp_mono (ae_of_all _ fun x ↦ ?_)).trans
-      (condLExp_const (Filtration.piLE.le n) _ 1).le.eventuallyLE
-    rw [sub_zero, add_tsub_cancel_right]
-    refine pow_le_one₀ zero_le ((eNorm_le_iff_norm_le.2 ?_).trans_eq (eNorm_one (G := ℝ)))
-    rw [norm_one]
-    exact hY1 n x
+      ((if x n = a then 1 else 0) - (κ b).real {a}))
+    (fun n ↦ measurable_transition_sub n b a) (fun n ↦ condExp_transition_sub ν n b a) fun n ↦ ?_
+  refine (condLExp_mono (ae_of_all _ fun x ↦ ?_)).trans
+    (condLExp_const (Filtration.piLE.le n) _ 1).le.eventuallyLE
+  rw [sub_zero, add_tsub_cancel_right]
+  refine pow_le_one₀ zero_le ((eNorm_le_iff_norm_le.2 ?_).trans_eq (eNorm_one (G := ℝ)))
+  rw [norm_one]
+  exact norm_ite_mul_ite_sub_le_one ..
+
+end MartingaleDifference
 
 /-- **Frequencies of the transitions of a Markov chain.** If every state reaches every other state
 and `π` is an invariant probability measure, then, from any finite initial measure, the frequency

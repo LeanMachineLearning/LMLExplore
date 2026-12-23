@@ -8,7 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Statlib.Divergence.MutualInformation.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
-import TauCeti.MeasureTheory.Measure.Prod
+import LMLExplore.MeasureTheory.Measure.Prod
 
 /-!
 # The mutual information: zeros, and countable and finite types
@@ -85,10 +85,8 @@ theorem toReal_mutualInfo_eq_sum_negMulLog [Fintype α] [Fintype β] [IsProbabil
     (mutualInfo ρ).toReal = ∑ a, negMulLog (ρ.fst.real {a}) + ∑ b, negMulLog (ρ.snd.real {b}) -
       ∑ p, negMulLog (ρ.real {p}) := by
   have hac := absolutelyContinuous_fst_prod_snd (ρ := ρ)
-  have hfst (a : α) : ρ.fst.real {a} = ∑ b, ρ.real {(a, b)} := by
-    rw [Measure.fst, Measure.map_fst_real_singleton a]
-  have hsnd (b : β) : ρ.snd.real {b} = ∑ a, ρ.real {(a, b)} := by
-    rw [Measure.snd, Measure.map_snd_real_singleton b]
+  have hfst (a : α) := Measure.fst_real_singleton (ρ := ρ) a
+  have hsnd (b : β) := Measure.snd_real_singleton (ρ := ρ) b
   have hterm (p : α × β) : ρ.real {p} * log (ρ.real {p} / (ρ.fst.prod ρ.snd).real {p}) =
       -(ρ.real {p} * log (ρ.fst.real {p.1})) - ρ.real {p} * log (ρ.snd.real {p.2}) -
         negMulLog (ρ.real {p}) := by

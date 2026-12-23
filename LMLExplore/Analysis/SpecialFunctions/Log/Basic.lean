@@ -670,12 +670,31 @@ theorem eventually_log_le_mul_of_isBigO {r : ℕ → ℝ} {p : ℝ}
 theorem tendsto_log_one_div_nhdsGT_zero : Tendsto (fun x ↦ log (1 / x)) (𝓝[>] 0) atTop := by
   simpa using tendsto_log_one_div_sub_atTop 0
 
+/-- If `u n / n` converges, for a nonnegative sequence `u`, then `log (u n + 1) / n` tends to `0`:
+the logarithm of a sequence of at most linear growth is negligible. -/
+theorem tendsto_log_add_one_div_natCast {u : ℕ → ℝ} {x : ℝ} (hu0 : ∀ n, 0 ≤ u n)
+    (hu : Tendsto (fun n : ℕ ↦ u n / n) atTop (𝓝 x)) :
+    Tendsto (fun n : ℕ ↦ log (u n + 1) / n) atTop (𝓝 0) := by
+  have hup : Tendsto (fun n : ℕ ↦ log (x + 2) / n + log n / n) atTop (𝓝 0) := by
+    simpa using (tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop).add
+      (isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp tendsto_natCast_atTop_atTop)
+  have hx : 0 < x + 2 := by
+    linarith [ge_of_tendsto' hu fun n ↦ div_nonneg (hu0 n) n.cast_nonneg]
+  refine squeeze_zero' (.of_forall fun n ↦
+    div_nonneg (log_nonneg (by linarith [hu0 n])) n.cast_nonneg) ?_ hup
+  filter_upwards [hu.eventually_le_const (lt_add_one x), eventually_ge_atTop 1] with n hn h1
+  have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast h1
+  rw [div_le_iff₀ (by positivity)] at hn
+  rw [← add_div, ← log_mul hx.ne' (by positivity)]
+  have := hu0 n
+  gcongr
+  linarith
+
 /-- `log (n + 1) / n → 0` as `n → ∞`. -/
 theorem tendsto_log_natCast_add_one_div_natCast :
-    Tendsto (fun n : ℕ ↦ log ((n : ℝ) + 1) / n) atTop (𝓝 0) := by
-  refine ((tendsto_pow_log_div_mul_add_atTop 1 (-1) 1 one_ne_zero).comp
-    (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)).congr fun n ↦ ?_
-  simp
+    Tendsto (fun n : ℕ ↦ log ((n : ℝ) + 1) / n) atTop (𝓝 0) :=
+  tendsto_log_add_one_div_natCast (x := 1) (fun n ↦ n.cast_nonneg) <| by
+    simpa using tendsto_natCast_div_add_atTop (0 : ℝ)
 
 /-- `log (n (n + 1)) / n → 0` as `n → ∞`. -/
 theorem tendsto_log_natCast_mul_add_one_div_natCast :
@@ -1147,25 +1166,5 @@ theorem le_add_mul_log_sub_mul_log_of_forall_le {L D m : ℝ} (hm : 1 ≤ m)
       rw [log_div (by linarith) hρ0.ne', one_mul] at h1
       linarith
     simpa using le_of_tendsto hlim hle
-
-/-- If `u n / n` converges, for a nonnegative sequence `u`, then `log (u n + 1) / n` tends to `0`:
-the logarithm of a sequence of at most linear growth is negligible. -/
-theorem tendsto_log_add_one_div_natCast {u : ℕ → ℝ} {x : ℝ} (hu0 : ∀ n, 0 ≤ u n)
-    (hu : Tendsto (fun n : ℕ ↦ u n / n) atTop (𝓝 x)) :
-    Tendsto (fun n : ℕ ↦ log (u n + 1) / n) atTop (𝓝 0) := by
-  have hup : Tendsto (fun n : ℕ ↦ log (x + 2) / n + log n / n) atTop (𝓝 0) := by
-    simpa using (tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop).add
-      (isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp tendsto_natCast_atTop_atTop)
-  have hx : 0 < x + 2 := by
-    linarith [ge_of_tendsto' hu fun n ↦ div_nonneg (hu0 n) n.cast_nonneg]
-  refine squeeze_zero' (.of_forall fun n ↦
-    div_nonneg (log_nonneg (by linarith [hu0 n])) n.cast_nonneg) ?_ hup
-  filter_upwards [hu.eventually_le_const (lt_add_one x), eventually_ge_atTop 1] with n hn h1
-  have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast h1
-  rw [div_le_iff₀ (by positivity)] at hn
-  rw [← add_div, ← log_mul hx.ne' (by positivity)]
-  have := hu0 n
-  gcongr
-  linarith
 
 end Real

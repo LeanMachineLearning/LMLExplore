@@ -12,6 +12,7 @@ import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.Real.Pi.Bounds
 import LMLExplore.Analysis.Convex.Slope
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
 
 /-!
 # Inequalities for the Gamma function
@@ -331,25 +332,16 @@ theorem prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div {ι : Type
   have hn₀ : 0 ≤ n := by positivity
   have hpi : 0 < √π := sqrt_pos.2 pi_pos
   have hG (x : ℝ) (hx : 0 ≤ x) : 0 < Gamma (x + 1 / 2) := Gamma_pos_of_pos (by linarith)
-  -- the frequencies `N i / n` are positive where `N i ≠ 0`, so both sides are positive
-  have hpos : ∀ i ∈ s, 0 < N i → 0 < n := fun i hi h ↦ lt_of_lt_of_le (by exact_mod_cast h)
-    (single_le_sum (f := fun j ↦ (N j : ℝ)) (fun j _ ↦ Nat.cast_nonneg (N j)) hi)
-  have hfreq : ∀ i ∈ s, 0 < ((N i : ℝ) / n) ^ N i := fun i hi ↦ by
-    rcases Nat.eq_zero_or_pos (N i) with h | h
-    · simp [h]
-    · exact pow_pos (div_pos (by exact_mod_cast h) (hpos i hi h)) _
   have hΓ : ∀ i ∈ s, 0 < Gamma (N i + 1 / 2) / √π := fun i _ ↦ div_pos (hG _ (by positivity)) hpi
-  have hL : 0 < ∏ i ∈ s, ((N i : ℝ) / n) ^ N i := prod_pos hfreq
+  have hL : 0 < ∏ i ∈ s, ((N i : ℝ) / n) ^ N i := by
+    simpa only [hn, Nat.cast_sum] using prod_natCast_div_sum_pow_pos s N
   have hR : 0 < √π / Gamma (n + 1 / 2) * ∏ i ∈ s, Gamma (N i + 1 / 2) / √π :=
     mul_pos (div_pos hpi (hG n hn₀)) (prod_pos hΓ)
-  -- `log ((N i / n) ^ N i) = N i log (N i) - N i log n`
-  have hterm : ∀ i ∈ s, log (((N i : ℝ) / n) ^ N i) = N i * log (N i) - N i * log n :=
-    fun i hi ↦ by
-      rcases Nat.eq_zero_or_pos (N i) with h | h
-      · simp [h]
-      · rw [log_pow, log_div (by positivity) (hpos i hi h).ne', mul_sub]
   have hlogL : log (∏ i ∈ s, ((N i : ℝ) / n) ^ N i) = ∑ i ∈ s, N i * log (N i) - n * log n := by
-    rw [log_prod fun i hi ↦ (hfreq i hi).ne', sum_congr rfl hterm, sum_sub_distrib, ← sum_mul]
+    have h := log_prod_natCast_div_sum_pow_div s N one_ne_zero
+    simp only [Nat.cast_one, div_one, Nat.cast_sum, ← hn, negMulLog, neg_mul,
+      sum_neg_distrib] at h
+    linarith
   have hlogR : log (√π / Gamma (n + 1 / 2) * ∏ i ∈ s, Gamma (N i + 1 / 2) / √π) =
       log √π - log (Gamma (n + 1 / 2)) + (∑ i ∈ s, log (Gamma (N i + 1 / 2)) - #s * log √π) := by
     rw [log_mul (div_pos hpi (hG n hn₀)).ne' (prod_pos hΓ).ne', log_div hpi.ne' (hG n hn₀).ne',
