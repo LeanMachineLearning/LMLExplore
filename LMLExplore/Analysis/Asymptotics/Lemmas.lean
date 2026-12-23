@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Asymptotics.Lemmas
+import Mathlib.Order.Filter.AtTopBot.Archimedean
 
 /-!
 # Asymptotic estimates and eventual bounds
@@ -16,6 +17,8 @@ public import Mathlib.Analysis.Asymptotics.Lemmas
   eventually for every `c < L` and `f ≤ c g` eventually for every `c > L`, then `f / g → L`.
 * `Asymptotics.IsLittleO.eventually_le_mul`: if `f - L g = o(g)` and `g` is eventually nonnegative,
   then `f ≤ c g` eventually for every `c > L`.
+* `Asymptotics.eventually_forall_le_le_mul`: if `g n ≤ c n` for all large natural numbers `n`, with
+  `c > 0`, then for all large `N`, `g n ≤ c N` for every `n ≤ N`.
 
 Tau Ceti's `Asymptotics.isLittleO_sub_mul_iff_tendsto_div` turns the limit `f / g → L` into the
 estimate `f - L g = o(g)`.
@@ -52,5 +55,17 @@ theorem IsLittleO.eventually_le_mul {f g : ι → ℝ} {L c : ℝ}
   filter_upwards [h.def (sub_pos.2 hc), hg] with x hx hgx
   rw [Real.norm_eq_abs, Real.norm_of_nonneg hgx] at hx
   linarith [le_abs_self (f x - L * g x)]
+
+/-- If `g n ≤ c n` for all large natural numbers `n`, with `c > 0`, then for all large `N`,
+`g n ≤ c N` for every `n ≤ N`, small or large. -/
+theorem eventually_forall_le_le_mul {g : ℕ → ℝ} {c : ℝ} (hc : 0 < c)
+    (hg : ∀ᶠ n : ℕ in atTop, g n ≤ c * n) : ∀ᶠ N : ℕ in atTop, ∀ n ≤ N, g n ≤ c * N := by
+  obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 hg
+  obtain ⟨M, hM⟩ := ((Set.finite_Iio n₀).image g).bddAbove
+  filter_upwards [(tendsto_natCast_atTop_atTop.const_mul_atTop hc).eventually_ge_atTop M]
+    with N hN n hn
+  rcases lt_or_ge n n₀ with h | h
+  · exact (hM (Set.mem_image_of_mem g h)).trans hN
+  · exact (hn₀ n h).trans (by gcongr)
 
 end Asymptotics

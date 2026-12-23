@@ -144,7 +144,8 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   identity `w₁ d(μ₁, z) + w₂ d(μ₂, z) = w₁ d(μ₁, m) + w₂ d(μ₂, m) + (w₁ + w₂) d(m, z)`.
 * `MeasureTheory.Measure.strictMonoOn_expFamilyPairCost`: for distinct means and `w₁ > 0`, the
   cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving them to their weighted mean `m` is strictly
-  increasing in `w₂ ≥ 0`.
+  increasing in `w₂ ≥ 0`. `MeasureTheory.Measure.expFamilyPairCost_mono`: for any two means, it is
+  monotone in the pair of nonnegative weights.
 * `MeasureTheory.Measure.expFamilyPairCost_nonneg`, `MeasureTheory.Measure.expFamilyPairCost_pos`,
   `MeasureTheory.Measure.expFamilyPairCost_eq_zero`, `MeasureTheory.Measure.expFamilyPairCost_mul`:
   the cost of moving two means to their weighted mean is nonnegative, positive for distinct means
@@ -988,6 +989,24 @@ lemma mul_expFamilyDiv_add_mul_expFamilyDiv_eq {μ₁ μ₂ w₁ w₂ : ℝ} (hW
   have h := sum_mul_expFamilyDiv_eq (ρ := ρ) (T := T) Finset.univ ![w₁, w₂] ![μ₁, μ₂]
     (m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)) (by simp [Fin.sum_univ_two]; field_simp) z
   simpa [Fin.sum_univ_two, expFamilyPairCost_def] using h
+
+/-- The cost of moving two means to their weighted mean is monotone in the nonnegative weights. -/
+@[gcongr]
+lemma expFamilyPairCost_mono {μ₁ μ₂ v₁ v₂ w₁ w₂ : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
+    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hv₁ : 0 ≤ v₁) (hv₂ : 0 ≤ v₂) (h₁ : v₁ ≤ w₁) (h₂ : v₂ ≤ w₂) :
+    ρ.expFamilyPairCost T μ₁ μ₂ v₁ v₂ ≤ ρ.expFamilyPairCost T μ₁ μ₂ w₁ w₂ := by
+  have hw₁ := hv₁.trans h₁
+  have hw₂ := hv₂.trans h₂
+  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hW | hW
+  · obtain rfl : v₁ = w₁ := by linarith
+    obtain rfl : v₂ = w₂ := by linarith
+    exact le_rfl
+  -- compare the two costs at the mean weighted by `w₁` and `w₂`
+  have hm := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁ hw₂ hW
+  refine (expFamilyPairCost_le_of_mem_expFamilyMeans hμ₁ hμ₂ hv₁ hv₂ hm).trans ?_
+  rw [expFamilyPairCost_def]
+  gcongr
+  exacts [expFamilyDiv_nonneg hμ₁ hm, expFamilyDiv_nonneg hμ₂ hm]
 
 /-- For two distinct means `μ₁ ≠ μ₂` of the family and a positive weight `w₁`, the cost of moving
 `μ₁` and `μ₂` to their weighted mean is strictly increasing in the weight `w₂ ≥ 0` of `μ₂`. -/

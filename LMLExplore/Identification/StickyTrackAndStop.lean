@@ -9,6 +9,7 @@ public import LMLExplore.Identification.ExpFamilyThreshold
 public import LMLExplore.Identification.MultipleAnswerLowerBound
 public import LMLExplore.Identification.Task.Oracle
 public import LMLExplore.Identification.TrackAndStop
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
@@ -523,14 +524,8 @@ open scoped NNReal
 C-tracking from round `⌈√T⌉` on requires. -/
 private lemma tendsto_sqrt_natCeil_sqrt_div_log :
     Tendsto (fun T : ℕ ↦ √(⌈√(T : ℝ)⌉₊ : ℝ) / log T) atTop atTop := by
-  have h_rpow : Tendsto (fun x : ℝ ↦ x ^ (1 / 4 : ℝ) / log x) atTop atTop := by
-    have h := (isLittleO_log_rpow_atTop (r := 1 / 4) (by norm_num)).tendsto_div_nhds_zero
-    have hpos : ∀ᶠ x : ℝ in atTop, log x / x ^ (1 / 4 : ℝ) ∈ Set.Ioi 0 := by
-      filter_upwards [eventually_gt_atTop 1] with x hx
-      exact div_pos (log_pos hx) (rpow_pos_of_pos (by linarith) _)
-    exact (tendsto_nhdsWithin_iff.2 ⟨h, hpos⟩).inv_tendsto_nhdsGT_zero.congr fun x ↦ by
-      rw [Pi.inv_apply, inv_div]
-  refine tendsto_atTop_mono' _ ?_ (h_rpow.comp tendsto_natCast_atTop_atTop)
+  refine tendsto_atTop_mono' _ ?_ ((tendsto_rpow_div_log_atTop (r := 1 / 4) (by norm_num)).comp
+    tendsto_natCast_atTop_atTop)
   filter_upwards [eventually_gt_atTop 1] with T hT
   have hT' : (1 : ℝ) < T := by exact_mod_cast hT
   simp only [Function.comp_apply]
