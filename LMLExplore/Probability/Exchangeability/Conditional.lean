@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.Independence.Basic
 public import TauCeti.Probability.Exchangeability.Family
+import LMLExplore.MeasureTheory.Measure.AEMeasurable
 
 /-!
 # Families that are exchangeable given a σ-algebra
@@ -96,8 +97,8 @@ theorem map_prodMk_eq_of_injective [Countable κ] [IsFiniteMeasure μ] [Measurab
       μ.map (fun ω ↦ (T ω, fun i ↦ X (c i) ω)) (s ×ˢ t) =
         (μ.restrict (T ⁻¹' s)).map (fun ω i ↦ X (c i) ω) t := by
     rw [Measure.map_apply_of_aemeasurable (hT'.prodMk (hXc c)) (hs.prod ht),
-      Measure.map_apply_of_aemeasurable (hXc c).restrict ht,
-      Measure.restrict_apply' (hm _ (hT hs)), Set.mk_preimage_prod, Set.inter_comm]
+      Measure.map_restrict_apply_of_aemeasurable (hXc c).restrict ht, Set.mk_preimage_prod,
+      Set.inter_comm]
   refine Measure.ext_prod fun {s t} hs ht ↦ ?_
   rw [hrect e hs ht, hrect f hs ht,
     ExchangeableFamily.map_eq_of_injective (h _ (hT hs)) (fun i ↦ (hX i).restrict) he hf]
@@ -160,24 +161,24 @@ theorem condExchangeableFamily_comap_iff [IsFiniteMeasure μ] [mβ : MeasurableS
       -- `T` is read on the first pair
       ext A hA
       let C : Set (Fin (n + 1) → β × α) :=
-        (fun v ↦ (v 0).1) ⁻¹' B ∩ (fun v j ↦ (v j).2) ⁻¹' A
+        (fun v j ↦ (v j).2) ⁻¹' A ∩ (fun v ↦ (v 0).1) ⁻¹' B
       have hC : MeasurableSet C :=
-        ((by fun_prop : Measurable fun v : Fin (n + 1) → β × α ↦ (v 0).1) hB).inter
-          ((by fun_prop : Measurable fun (v : Fin (n + 1) → β × α) j ↦ (v j).2) hA)
+        ((by fun_prop : Measurable fun (v : Fin (n + 1) → β × α) j ↦ (v j).2) hA).inter
+          ((by fun_prop : Measurable fun v : Fin (n + 1) → β × α ↦ (v 0).1) hB)
       have hmass (c : Fin (n + 1) → ι) : blockLaw (μ.restrict (T ⁻¹' B)) X c A =
           blockLaw μ (fun i ω ↦ (T ω, X i ω)) c C := by
         have hXc : AEMeasurable (fun ω j ↦ X (c j) ω) μ := .of_eval fun j ↦ hX (c j)
-        rw [blockLaw_def, blockLaw_def, Measure.map_apply_of_aemeasurable hXc.restrict hA,
+        rw [blockLaw_def, blockLaw_def,
+          Measure.map_restrict_apply_of_aemeasurable hXc.restrict hA,
           Measure.map_apply_of_aemeasurable
-            (.of_eval fun j ↦ hT.aemeasurable.prodMk (hX (c j))) hC,
-          Measure.restrict_apply' (hT hB), Set.inter_comm]
+            (.of_eval fun j ↦ hT.aemeasurable.prodMk (hX (c j))) hC]
         simp only [C, Set.preimage_inter, ← Set.preimage_comp, Function.comp_def]
       rw [hmass, hmass, h.blockLaw_eq k l hk hl]
 
 /-- **Independence of the past.** An exchangeable family of almost everywhere measurable
 variables that is independent of `m` is exchangeable given `m`. -/
 theorem _root_.TauCeti.Probability.ExchangeableFamily.condExchangeableFamily_of_indep
-    (hm : m ≤ mΩ) (h : ExchangeableFamily μ X) (hX : ∀ i, AEMeasurable (X i) μ)
+    (h : ExchangeableFamily μ X) (hX : ∀ i, AEMeasurable (X i) μ)
     (h_indep : Indep m (MeasurableSpace.comap (fun ω i ↦ X i ω) MeasurableSpace.pi) μ) :
     CondExchangeableFamily m μ X := by
   refine fun s hs ↦ .intro fun n k l hk hl ↦ ?_
@@ -185,9 +186,8 @@ theorem _root_.TauCeti.Probability.ExchangeableFamily.condExchangeableFamily_of_
   have hlaw (c : Fin n → ι) : blockLaw (μ.restrict s) X c = μ s • blockLaw μ X c := by
     ext A hA
     have hXc : AEMeasurable (fun ω j ↦ X (c j) ω) μ := .of_eval fun j ↦ hX (c j)
-    rw [smul_apply, blockLaw_def, blockLaw_def, Measure.map_apply_of_aemeasurable hXc.restrict hA,
-      Measure.map_apply_of_aemeasurable hXc hA, Measure.restrict_apply' (hm s hs), Set.inter_comm,
-      smul_eq_mul]
+    rw [blockLaw_def, blockLaw_def, Measure.map_restrict_apply_of_aemeasurable hXc.restrict hA,
+      Set.inter_comm, smul_apply, Measure.map_apply_of_aemeasurable hXc hA, smul_eq_mul]
     exact Indep_iff _ _ _ |>.1 h_indep s _ hs
       ⟨(fun x j ↦ x (c j)) ⁻¹' A, (by fun_prop : Measurable fun (x : ι → α) j ↦ x (c j)) hA, rfl⟩
   rw [hlaw, hlaw, h.blockLaw_eq k l hk hl]
