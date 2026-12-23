@@ -411,32 +411,16 @@ theorem onlineSubgradientDescent_regret_le_sqrt (hK : Convex ℝ K) {D G : ℝ}
     have h_norm := hgG t (mem_range.mp ht)
     rw [← hG0, norm_le_zero_iff] at h_norm
     simp [h_norm]
-  set η : ℕ → ℝ := fun t ↦ D / (G * √((t : ℝ) + 1)) with hη_def
-  have hη (t : ℕ) : 0 < η t := by positivity
-  have hη_anti : Antitone η := fun s t hst ↦
-    div_le_div_of_nonneg_left hD (by positivity) (mul_le_mul_of_nonneg_left
-      (Real.sqrt_le_sqrt (by exact_mod_cast Nat.add_le_add_right hst 1)) hG)
-  have h := onlineSubgradientDescent_regret_le hK hη hη_anti hKD f g a hg ha0 ha hu
-  -- the penalty is `D G √n / 2`, and the stability terms add up to at most `D G √n`
-  have h_pen : D ^ 2 / (2 * η (n + 1 - 1)) = D * G * √((n : ℝ) + 1) / 2 := by
-    simp only [hη_def, Nat.add_sub_cancel]
-    field_simp
-  have h_stab : ∑ t ∈ range (n + 1), η t / 2 * ‖g t‖ ^ 2 ≤
-      D * G / 2 * ∑ t ∈ range (n + 1), (√((t : ℝ) + 1))⁻¹ := by
-    rw [mul_sum]
-    refine sum_le_sum fun t ht ↦ ?_
-    have h_sq : ‖g t‖ ^ 2 ≤ G ^ 2 := by
-      gcongr
-      exact hgG t (mem_range.mp ht)
-    calc η t / 2 * ‖g t‖ ^ 2 ≤ η t / 2 * G ^ 2 := by gcongr
-      _ = D * G / 2 * (√((t : ℝ) + 1))⁻¹ := by
-        simp only [hη_def]
-        field_simp
-  have h_sum := Real.sum_range_inv_sqrt_add_one_le (n + 1)
-  have h_DG : 0 ≤ D * G / 2 := by positivity
-  rw [Nat.cast_succ] at h_sum ⊢
-  have := mul_le_mul_of_nonneg_left h_sum h_DG
-  linarith
+  have h := onlineSubgradientDescent_regret_le hK (fun t ↦ by positivity)
+    (Real.antitone_div_mul_sqrt_add_one hD hG0) hKD f g a hg ha0 ha hu
+  -- the tuning of a `1`-strongly convex potential, with penalty `D ^ 2 / 2`
+  have h_tune := div_add_sum_div_mul_norm_sq_le one_pos (pow_pos hD0 2) hG0 n.succ_pos hgG
+    (D ^ 2 / 2)
+  simp only [one_mul, mul_one, div_one, Real.sqrt_sq hD] at h_tune
+  refine h.trans ((le_of_eq ?_).trans (h_tune.trans_eq ?_))
+  · rw [div_div]
+  · field_simp
+    ring
 
 /-- **Regret of projected online subgradient descent on strongly convex losses**
 [Ora, Theorem 4.7]. Let `K` be convex, and let the moduli `μ t` have positive partial sums

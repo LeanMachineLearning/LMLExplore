@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.SequentialTest
 import LMLExplore.Analysis.SumIntegralComparisons
-import LMLExplore.EValues.TestSupermartingale.Finite
+import LMLExplore.Probability.Martingale.Finite
 
 /-!
 # Filtrations and adjusters

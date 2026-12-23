@@ -39,8 +39,9 @@ There are two forms of the bound of the conditional moment generating function o
 Under the second form given each `ℱ n`, with `t * w n ∈ Λ`, the process above is a real nonnegative
 supermartingale with initial value `1`, and Ville's inequality gives
 `P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
-With `ψ t = c t ^ 2 / 2` on `ℝ` this is the exponential supermartingale of conditionally
-sub-Gaussian increments (`LMLExplore.supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF`).
+With `ψ t = c t ^ 2 / 2` on `ℝ` the process is the exponential supermartingale of conditionally
+sub-Gaussian increments, which `LMLExplore.supermartingale_exp_sum_mul_of_isCondSubgaussian` gives
+on any measurable space.
 
 The first form is enough for weights in `[0, 1]` multiplying the exponents of the bets: for bets
 `exp (Z n)`, `P(∃ n, x ≤ ∑ k < n, w k * Z k) ≤ exp (-x)`. With `Z n = t * X n - ψ t` and weights in

@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.OnlineLearning.FTRL.Basic
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Subgradient.Deriv
+import LMLExplore.Analysis.Convex.Extrema
 
 /-!
 # Mirror descent
@@ -46,6 +47,8 @@ of losses, in particular for losses chosen adaptively from the past plays.
 * `isMinOn_mul_apply_add_bregDiv_of_hasFDerivWithinAt`: the first stage [LS, (28.7), (28.9)].
   For `F` convex on `D`, a point `b ∈ D` where `F` has derivative `F' - η y` minimizes the
   objective of the step over `D`.
+* `isMirrorDescentStep_iff_eq_of_mem_nhds`: for `F` convex on `K`, a point `x` interior to `K`
+  where `F` has derivative `G` is a step if and only if `G = F' - η y`.
 * `isMirrorDescentStep_zero_iff`: a step for the zero loss is a Bregman projection of the
   current play, whatever the learning rate, and `isMirrorDescentStep_zero_self`: the current play
   is one.
@@ -100,6 +103,7 @@ of losses, in particular for losses chosen adaptively from the past plays.
 public section
 
 open Finset
+open scoped Topology
 
 namespace LMLExplore.OnlineLearning
 
@@ -155,6 +159,21 @@ theorem isMinOn_mul_apply_add_bregDiv_of_hasFDerivWithinAt (hG : G = F' - η •
   refine isMinOn_iff.mpr fun c hc ↦ ?_
   rw [mul_apply_add_bregDiv_eq hG a b c]
   exact le_add_of_nonneg_right (hGb.hasSubgradientWithinAt hF hb c hc)
+
+/-- **An interior step of mirror descent is the unconstrained step** [LS, (28.9)]. Let `F` be convex
+on a neighbourhood `K` of `x`, with derivative `G` at `x`. Then `x` is a mirror descent step on `K`
+from `a`, with linear map `F'`, learning rate `η` and loss `y`, if and only if `G = F' - η y`. This
+applies to every `x` when `K` is the whole space. -/
+theorem isMirrorDescentStep_iff_eq_of_mem_nhds {a x : E} (hF : ConvexOn ℝ K F) (hK : K ∈ 𝓝 x)
+    (hG : HasFDerivAt F G x) : IsMirrorDescentStep K F η y a F' x ↔ G = F' - η • y := by
+  -- up to a constant, the objective is `c ↦ (η y - F') c + F c`
+  have h_iff : IsMinOn (fun b ↦ η * y b + bregDiv F b a F') K x ↔
+      IsMinOn (fun b ↦ (η • y - F') b + F b) K x := by
+    simp only [isMinOn_iff, bregDiv, map_sub, sub_apply, smul_apply, smul_eq_mul]
+    refine forall₂_congr fun b _ ↦ ?_
+    constructor <;> intro h <;> linarith
+  rw [← neg_sub, ← hF.isMinOn_clm_add_iff_eq_neg hK hG, ← h_iff]
+  exact ⟨fun h ↦ h.isMinOn, fun h ↦ ⟨mem_of_mem_nhds hK, h⟩⟩
 
 end TwoStep
 

@@ -11,7 +11,7 @@ public import LMLExplore.Probability.Martingale.SelfNormalized
 /-!
 # Confidence ellipsoids for ridge regression
 
-Let `𝓕` be a filtration on a standard Borel space, `x` a sequence of features in a
+Let `𝓕` be a filtration on a measurable space, `x` a sequence of features in a
 finite-dimensional real inner product space `E` with `x t` `𝓕 t`-measurable (predictable), and
 `η` a real noise with `η t` `𝓕 (t + 1)`-measurable and conditionally `σ²`-sub-Gaussian given
 `𝓕 t`. The responses follow the linear model `y t = ⟪θ, x t⟫ + η t` for an unknown `θ : E`.
@@ -57,7 +57,7 @@ open scoped ENNReal NNReal InnerProductSpace
 
 namespace LMLExplore
 
-variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : Measure Ω}
+variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] [NormedAddCommGroup E] [InnerProductSpace ℝ E] [MeasurableSpace E]
   [BorelSpace E] [FiniteDimensional ℝ E]
   {𝓕 : Filtration ℕ mΩ} {x : ℕ → Ω → E} {η y : ℕ → Ω → ℝ} {σ2 : ℝ≥0} {lam δ : ℝ}
@@ -69,7 +69,7 @@ variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {P : 
 `V_t = designOp (λ • 1) x t` and `θ̂_t = ridgeEstimate λ x y t`. -/
 theorem measure_exists_sqrt_inner_ridgeEstimate_sub_ge_le
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
     (hy : ∀ t ω, y t ω = ⟪θ, x t ω⟫_ℝ + η t ω) (hlam : 0 < lam) (hδ : 0 < δ) :
     P {ω | ∃ t, √lam * ‖θ‖ + √(2 * σ2 * log (1 / δ) +
         σ2 * log (LinearMap.det (designOp (lam • 1) (fun s ↦ x s ω) t : E →ₗ[ℝ] E) /
@@ -92,7 +92,7 @@ the assumptions of `measure_exists_sqrt_inner_ridgeEstimate_sub_ge_le`, with pro
 `‖θ̂_t - θ‖_{V_t} < √λ ‖θ‖ + √(2σ² log (1 / δ) + σ² log (det V_t / λ ^ d))`. -/
 theorem le_measureReal_forall_sqrt_inner_ridgeEstimate_sub_lt
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
     (hy : ∀ t ω, y t ω = ⟪θ, x t ω⟫_ℝ + η t ω) (hlam : 0 < lam) (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t,
       √⟪ridgeEstimate lam (fun s ↦ x s ω) (fun s ↦ y s ω) t - θ,
@@ -129,7 +129,7 @@ then with probability at least `1 - δ`, for all `t`,
 `‖θ̂_t - θ‖_{V_t} < √λ ‖θ‖ + √(2σ² log (1 / δ) + σ² d log (1 + t L² / (λ d)))`. -/
 theorem le_measureReal_forall_sqrt_inner_ridgeEstimate_sub_lt_of_norm_le
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
     (hy : ∀ t ω, y t ω = ⟪θ, x t ω⟫_ℝ + η t ω) {L : ℝ} (hL : ∀ t ω, ‖x t ω‖ ≤ L)
     (hlam : 0 < lam) (hδ : 0 < δ) :
     1 - δ ≤ P.real {ω | ∀ t,
@@ -149,7 +149,7 @@ the probability that for some `t`,
 `√λ ‖θ‖ + √(2σ² log (1 / δ) + σ² d log (1 + t L² / (λ d))) ≤ ‖θ̂_t - θ‖_{V_t}` is at most `δ`. -/
 theorem measure_exists_sqrt_inner_ridgeEstimate_sub_ge_le_of_norm_le
     (hx : ∀ t, Measurable[𝓕 t] (x t)) (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t))
-    (hsub : ∀ t, HasCondSubgaussianMGF (𝓕 t) (𝓕.le t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
+    (hsub : ∀ t, IsCondSubgaussian (𝓕 t) (η t) σ2 P) (hσ : σ2 ≠ 0) (θ : E)
     (hy : ∀ t ω, y t ω = ⟪θ, x t ω⟫_ℝ + η t ω) {L : ℝ} (hL : ∀ t ω, ‖x t ω‖ ≤ L)
     (hlam : 0 < lam) (hδ : 0 < δ) :
     P {ω | ∃ t : ℕ, √lam * ‖θ‖ + √(2 * σ2 * log (1 / δ) +

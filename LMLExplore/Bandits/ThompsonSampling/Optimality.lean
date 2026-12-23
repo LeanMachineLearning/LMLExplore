@@ -40,8 +40,11 @@ exponential arms, whose Jeffreys prior `dλ / λ` on the rate `λ` gives infinit
 rates, that is, to the small means: then, after one observation `S` of the optimal arm, the
 posterior of the rate is the exponential law of rate `S`, `G_{j 1} = 1 - exp (-S / c)` is of order
 `S` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of [LS, Theorem 36.2] gives
-nothing. Gaussian arms, whose Jeffreys prior is a multiple of Lebesgue measure, are treated
-separately by `gaussianTS_regret_eventually_le`, through the explicit Gaussian posteriors.
+nothing. The conclusion is in fact false for exponential arms:
+`not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_expMeasure`
+(`Bandits/ThompsonSampling/Exponential.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
+Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through the explicit
+Gaussian posteriors.
 
 ## Main statements
 

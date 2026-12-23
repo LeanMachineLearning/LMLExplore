@@ -362,10 +362,10 @@ theorem ofulIndex_le_ofulIndex_action [MeasurableEq 𝓐] [SFinite P]
   rw [← hcongr, hω n]
   exact S.ofulIndex_le_ofulIndex_sel n _ _ a
 
-variable [StandardBorelSpace Ω] [IsProbabilityMeasure P] [MeasurableSpace E] [BorelSpace E]
-  [FiniteDimensional ℝ E] [MeasurableEq 𝓐] {σ2 : ℝ≥0} {δ L m G R : ℝ} {n : ℕ}
+variable [IsProbabilityMeasure P] [MeasurableSpace E] [BorelSpace E] [FiniteDimensional ℝ E]
+  [MeasurableEq 𝓐] {σ2 : ℝ≥0} {δ L m G R : ℝ} {n : ℕ}
 
-omit [StandardBorelSpace Ω] [MeasurableSpace E] [BorelSpace E] in
+omit [MeasurableSpace E] [BorelSpace E] in
 /-- Along a run of OFUL, almost surely, if `θ` lies in all the confidence ellipsoids of ridge
 regression for bounded features of [LS, Theorem 20.5 and (20.9)], then the random regret after
 `n` rounds is at most `√(8 n R² d log (1 + n L² / (λ d)))`, for radii `r t` above the radii
@@ -505,8 +505,8 @@ features `a ↦ EuclideanSpace.single a 1` in dimension `k`, the number of arms
 variable {α : Type*} [Fintype α] [DecidableEq α] [MeasurableSpace α] [MeasurableSingletonClass α]
   {ν : Kernel α ℝ} [IsMarkovKernel ν] {r : ℕ → ℝ}
   {S : OptimisticSelection (fun (_ : Unit) (a : α) ↦ EuclideanSpace.single a (1 : ℝ)) lam r}
-  [StandardBorelSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit}
-  {A : ℕ → Ω → α} {Y : ℕ → Ω → ℝ} {σ2 : ℝ≥0} {m G R : ℝ} {n : ℕ}
+  {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → ℝ}
+  {σ2 : ℝ≥0} {m G R : ℝ} {n : ℕ}
 
 /-- **Expected regret of OFUL on finitely many arms** [LS, Corollary 19.3, with explicit
 constants]: let OFUL with the one-hot features run on a stochastic bandit `ν` with `k` arms that
@@ -514,8 +514,7 @@ are σ²-sub-Gaussian, `σ² ≠ 0`, whose gaps are at most `G` and whose vector
 Euclidean norm at most `m`. Let `λ > 0` and let the radii satisfy
 `√λ m + √(2σ² log n + σ² k log (1 + t / (λ k))) ≤ r t ≤ R` for `t < n`, with `G ≤ 2 R`. Then the
 expected regret after `n` rounds is at most `G + √(8 n R² k log (1 + n / (λ k)))`. -/
-theorem OFUL.integral_regret_le_add_sqrt
-    (h : IsAlgEnvSeq O A Y (oful S) (Environment.bandit ν) P)
+theorem OFUL.integral_regret_le_add_sqrt (h : IsAlgEnvSeq O A Y (oful S) (Environment.bandit ν) P)
     (hν : ∀ a, HasSubgaussianMGF (fun x ↦ x - (ν a)[id]) σ2 (ν a)) (hσ : σ2 ≠ 0)
     (hgap : ∀ a, gap ν a ≤ G) (hlam : 0 < lam) (hm : √(∑ a, (ν a)[id] ^ 2) ≤ m)
     (hr : ∀ t < n, √lam * m + √(2 * σ2 * log n +

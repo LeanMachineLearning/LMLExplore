@@ -52,7 +52,7 @@ features.
 
 ## Main statements
 
-* `Learning.IsAlgEnvSeq.hasCondSubgaussianMGF_feedback_sub_inner`: along a run in a linear
+* `Learning.IsAlgEnvSeq.isCondSubgaussian_feedback_sub_inner`: along a run in a linear
   environment, the noise of round `t` is conditionally σ²-sub-Gaussian given
   `h.filtrationAction t`.
 * `Learning.IsAlgEnvSeq.le_measureReal_forall_sqrt_inner_ridgeEstimate_sub_lt`: the confidence
@@ -217,17 +217,16 @@ variable [MeasurableSpace 𝓞] [MeasurableSpace 𝓐] {env : Environment 𝓞 �
 bandit environment with σ²-sub-Gaussian noise, the noise `Y n - ⟪θ, φ (O n) (A n)⟫` of round `n`
 is conditionally σ²-sub-Gaussian given the σ-algebra `h.filtrationAction n` of the history, the
 context and the action of round `n`. -/
-theorem _root_.Learning.IsAlgEnvSeq.hasCondSubgaussianMGF_feedback_sub_inner
-    [StandardBorelSpace Ω] [IsFiniteMeasure P]
-    (h : IsAlgEnvSeq O A Y alg env P) (henv : IsSubgaussianLinearEnv φ θ σ2 env)
+theorem _root_.Learning.IsAlgEnvSeq.isCondSubgaussian_feedback_sub_inner
+    [IsFiniteMeasure P] (h : IsAlgEnvSeq O A Y alg env P)
+    (henv : IsSubgaussianLinearEnv φ θ σ2 env)
     (hφ : Measurable fun p : 𝓞 × 𝓐 ↦ ⟪θ, φ p.1 p.2⟫_ℝ) (n : ℕ) :
-    HasCondSubgaussianMGF (h.filtrationAction n) (h.filtrationAction.le n)
-      (fun ω ↦ Y n ω - ⟪θ, φ (O n ω) (A n ω)⟫_ℝ) σ2 P := by
-  convert (h.hasCondDistrib_feedback n).hasCondSubgaussianMGF_sub
+    IsCondSubgaussian (h.filtrationAction n) (fun ω ↦ Y n ω - ⟪θ, φ (O n ω) (A n ω)⟫_ℝ) σ2 P := by
+  rw [h.filtrationAction_eq_comap n]
+  exact (h.hasCondDistrib_feedback n).isCondSubgaussian_sub
     (((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n))
-    (hφ.comp (measurable_fst.snd.prodMk measurable_snd))
-    (ae_of_all _ fun p ↦ henv.hasSubgaussianMGF n p.1.1 p.1.2 p.2) using 1
-  exacts [h.filtrationAction_eq_comap n, rfl]
+    (h.measurable_feedback n) (hφ.comp (measurable_fst.snd.prodMk measurable_snd))
+    (ae_of_all _ fun p ↦ henv.hasSubgaussianMGF n p.1.1 p.1.2 p.2)
 
 /-- The features and the noises of a run in a linear bandit environment satisfy the
 measurability and the noise assumptions of the confidence ellipsoids of ridge regression, for the
@@ -242,8 +241,8 @@ private lemma measurable_features_noise [MeasurableSpace E] [BorelSpace E]
   refine ⟨hx t, (h.measurable_feedback_filtrationAction_of_lt t.lt_succ_self).sub ?_⟩
   exact ((hx t).mono (h.filtrationAction.mono t.le_succ) le_rfl).const_inner
 
-variable [StandardBorelSpace Ω] [IsProbabilityMeasure P] [MeasurableSpace E] [BorelSpace E]
-  [FiniteDimensional ℝ E] {lam δ : ℝ}
+variable [IsProbabilityMeasure P] [MeasurableSpace E] [BorelSpace E] [FiniteDimensional ℝ E]
+  {lam δ : ℝ}
 
 /-- **Confidence ellipsoids along a run** [LS, Theorem 20.5]. Along a run of any algorithm in a
 linear bandit environment with σ²-sub-Gaussian noise, `σ² ≠ 0`, let `V_t = designOp (λ • 1) x t` and
@@ -264,7 +263,7 @@ theorem _root_.Learning.IsAlgEnvSeq.le_measureReal_forall_sqrt_inner_ridgeEstima
   LMLExplore.le_measureReal_forall_sqrt_inner_ridgeEstimate_sub_lt
     (fun t ↦ (measurable_features_noise θ h hφ t).1)
     (fun t ↦ (measurable_features_noise θ h hφ t).2)
-    (h.hasCondSubgaussianMGF_feedback_sub_inner henv (by fun_prop)) hσ θ
+    (h.isCondSubgaussian_feedback_sub_inner henv (by fun_prop)) hσ θ
     (fun _ _ ↦ (add_sub_cancel _ _).symm) hlam hδ
 
 /-- **Confidence ellipsoids along a run** [LS, Theorem 20.5], failure-probability form: under the
@@ -284,7 +283,7 @@ theorem _root_.Learning.IsAlgEnvSeq.measure_exists_sqrt_inner_ridgeEstimate_sub_
   LMLExplore.measure_exists_sqrt_inner_ridgeEstimate_sub_ge_le
     (fun t ↦ (measurable_features_noise θ h hφ t).1)
     (fun t ↦ (measurable_features_noise θ h hφ t).2)
-    (h.hasCondSubgaussianMGF_feedback_sub_inner henv (by fun_prop)) hσ θ
+    (h.isCondSubgaussian_feedback_sub_inner henv (by fun_prop)) hσ θ
     (fun _ _ ↦ (add_sub_cancel _ _).symm) hlam hδ
 
 /-- **Confidence ellipsoids along a run, for bounded features** [LS, Theorem 20.5 and (20.9)].
@@ -306,7 +305,7 @@ theorem _root_.Learning.IsAlgEnvSeq.le_measureReal_forall_sqrt_inner_ridgeEstima
   LMLExplore.le_measureReal_forall_sqrt_inner_ridgeEstimate_sub_lt_of_norm_le
     (fun t ↦ (measurable_features_noise θ h hφ t).1)
     (fun t ↦ (measurable_features_noise θ h hφ t).2)
-    (h.hasCondSubgaussianMGF_feedback_sub_inner henv (by fun_prop)) hσ θ
+    (h.isCondSubgaussian_feedback_sub_inner henv (by fun_prop)) hσ θ
     (fun _ _ ↦ (add_sub_cancel _ _).symm) (fun _ _ ↦ hL _ _) hlam hδ
 
 /-- **Confidence ellipsoids along a run, for bounded features** [LS, Theorem 20.5 and (20.9)],
@@ -327,7 +326,7 @@ theorem _root_.Learning.IsAlgEnvSeq.measure_exists_sqrt_inner_ridgeEstimate_sub_
   LMLExplore.measure_exists_sqrt_inner_ridgeEstimate_sub_ge_le_of_norm_le
     (fun t ↦ (measurable_features_noise θ h hφ t).1)
     (fun t ↦ (measurable_features_noise θ h hφ t).2)
-    (h.hasCondSubgaussianMGF_feedback_sub_inner henv (by fun_prop)) hσ θ
+    (h.isCondSubgaussian_feedback_sub_inner henv (by fun_prop)) hσ θ
     (fun _ _ ↦ (add_sub_cancel _ _).symm) (fun _ _ ↦ hL _ _) hlam hδ
 
 end Run

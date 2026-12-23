@@ -40,7 +40,9 @@ nulls [HL25, Theorem 2.5].
 The two algorithms of [VW21, §5] compute the adjusted e-values of the arithmetic means and of the
 products of e-values. For statistics that grow when a member of a set is exchanged for one with a
 larger value, as the means do, the infimum over the sets containing `i` may be restricted to `i`
-together with any set of hypotheses with the smallest values (VW21, Algorithm 1). For products, the
+together with any set of hypotheses with the smallest values (VW21, Algorithm 1);
+`ProbabilityTheory.adjustedEValue_meanECollection_eq_iInf_prefixMean` (`AdjustedMean.lean`) is the
+resulting formula for the means in terms of the sorted e-values. For products, the
 adjusted e-value of `i` is `E i * ∏ j ≠ i, min (E j) 1`, and the products are family-wise valid
 when the e-variables of the true nulls are sequential, each a conditional e-variable given those of
 the earlier true nulls for a linear order on the hypotheses, as is the output

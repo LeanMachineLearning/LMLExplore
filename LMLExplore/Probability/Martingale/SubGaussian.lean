@@ -8,7 +8,7 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
-public import LMLExplore.Probability.Moments.SubGaussian.Basic
+public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Mathlib.Probability.Independence.InfinitePi
@@ -16,7 +16,7 @@ public import Mathlib.Probability.Independence.InfinitePi
 /-!
 # Exponential supermartingales of sub-Gaussian sums
 
-Let `ℱ` be a filtration on a standard Borel space, `Y` a real process with `Y n`
+Let `ℱ` be a filtration on a measurable space, `Y` a real process with `Y n`
 `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian given `ℱ n` (a sub-Gaussian martingale
 difference sequence), and `w` an adapted process of weights. For the weighted sums
 `T n = ∑ k < n, w k * Y k`, with quadratic variation `A n = ∑ k < n, w k ^ 2`, the process
@@ -33,19 +33,19 @@ under the MOSS algorithm drops below its mean. It holds in particular for indepe
 
 ## Main statements
 
-* `LMLExplore.supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF`: the exponential
+* `LMLExplore.supermartingale_exp_sum_mul_of_isCondSubgaussian`: the exponential
   supermartingale, the case `ψ t = c t ^ 2 / 2` of
-  `LMLExplore.supermartingale_exp_mul_sum_sub_sum_of_hasCondMGFBound`.
-* `LMLExplore.measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF`: with probability at least
+  `LMLExplore.isENNSupermartingale_exp_mul_sum_sub_sum`.
+* `LMLExplore.measure_exists_le_mul_sum_sub_of_isCondSubgaussian`: with probability at least
   `1 - exp (-x)`, `t * T n - c * t ^ 2 * A n / 2 < x` for all `n` simultaneously.
-* `LMLExplore.measure_exists_le_sum_le_of_hasCondSubgaussianMGF`: the maximal inequality
+* `LMLExplore.measure_exists_le_sum_le_of_isCondSubgaussian`: the maximal inequality
   `P(∃ n ≤ N, ε ≤ ∑ k < n, Y k) ≤ exp (-ε ^ 2 / (2 N c))` for `ε ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_le_of_iIndepFun`: the same inequality for independent
   `c`-sub-Gaussian variables, which is [LS, Theorem 9.2] with variance proxy `c`.
 * `LMLExplore.measure_exists_le_sum_integral_sub_le_of_iIndepFun`: Hoeffding's maximal inequality
   `P(∃ n ≤ N, ε ≤ ∑ k < n, (E[X k] - X k)) ≤ exp (-2 ε ^ 2 / (N (u - l) ^ 2))` for independent
   a.e. measurable variables almost surely with values in `[l, u]` and `ε ≥ 0`.
-* `LMLExplore.measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF`: the
+* `LMLExplore.measure_exists_sum_div_add_sqrt_add_le_zero_le_of_isCondSubgaussian`: the
   peeling bound
   `P(∃ s ≥ 1, μ̂_s + √(4 c / s * log⁺ (1 / (s δ))) + Δ ≤ 0) ≤ 12 c δ / Δ ^ 2` for `δ, Δ > 0`.
 * `LMLExplore.measure_exists_sum_div_add_sqrt_add_le_zero_le_of_iIndepFun`: the same bound for
@@ -61,8 +61,8 @@ with an integral and obtains the constant `15`. Here the inequality
 `δ < 1`, which the proof does not use.
 
 The versions for independent variables are deduced from the conditional ones on the product space
-`ℕ → ℝ` with the law of the sequence, which is standard Borel, so that no assumption on the
-underlying space is needed.
+`ℕ → ℝ` with the law of the sequence, whose coordinates are measurable, so that almost everywhere
+measurable variables are allowed.
 
 ## References
 
@@ -70,7 +70,7 @@ underlying space is needed.
   Theorem 9.2 and Lemma 9.3.
 * The exponential supermartingale is adapted from the formalization in the LMLPapers project
   (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Martingale/SubgaussianSum.lean`), through
-  its generalization `supermartingale_exp_mul_sum_sub_sum_of_hasCondMGFBound`; the consequences of
+  its generalization `isENNSupermartingale_exp_mul_sum_sub_sum`; the consequences of
   Ville's inequality are new here.
 -/
 
@@ -81,22 +81,23 @@ open scoped ENNReal NNReal Topology
 
 namespace LMLExplore
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} [StandardBorelSpace Ω] {μ : Measure Ω}
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
   {ℱ : Filtration ℕ mΩ} {Y w : ℕ → Ω → ℝ} {c : ℝ≥0}
 
 /-- **Exponential supermartingale of a sub-Gaussian sum.** If `Y n` is `ℱ (n + 1)`-measurable and
 conditionally `c`-sub-Gaussian given `ℱ n`, and the weights `w` are adapted, then for every
 `t : ℝ`, `n ↦ exp (t * ∑ k < n, w k * Y k - c * t ^ 2 * (∑ k < n, w k ^ 2) / 2)` is a
 supermartingale. -/
-theorem supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF [IsFiniteMeasure μ]
+theorem supermartingale_exp_sum_mul_of_isCondSubgaussian [IsFiniteMeasure μ]
     (hY : ∀ n, Measurable[ℱ (n + 1)] (Y n))
-    (hsubG : ∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (Y n) c μ) (hw : Adapted ℱ w) (t : ℝ) :
+    (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (Y n) c μ) (hw : Adapted ℱ w) (t : ℝ) :
     Supermartingale (fun n ω ↦ exp (t * ∑ k ∈ range n, w k ω * Y k ω
       - c * t ^ 2 * (∑ k ∈ range n, w k ω ^ 2) / 2)) ℱ μ := by
-  have h := supermartingale_exp_mul_sum_sub_sum_of_hasCondMGFBound hY
-    (fun n ↦ hasCondMGFBound_iff_hasCondSubgaussianMGF.2 (hsubG n)) hw (t := t)
-    (fun _ ↦ ae_of_all _ fun _ ↦ Set.mem_univ _)
-    fun n ↦ ((((hw n).const_mul t).pow_const 2).const_mul (c : ℝ)).div_const 2
+  have h := (isENNSupermartingale_exp_mul_sum_sub_sum (ψ := fun s ↦ c * s ^ 2 / 2) hY hw
+    (fun n ↦ ((((hw n).const_mul t).pow_const 2).const_mul (c : ℝ)).div_const 2)
+    fun n ↦ (hsubG n).isCondEVar_exp_mul_sub (ℱ.le n) ((hw n).const_mul t)).supermartingale_toReal
+      (Set.mem_singleton μ) (by simp)
+  simp only [ENNReal.toReal_ofReal (exp_pos _).le] at h
   convert h using 4 with n ω
   simp only [mul_sum, sum_div, mul_pow, mul_assoc]
 
@@ -105,14 +106,14 @@ conditionally `c`-sub-Gaussian given `ℱ n`, and the weights `w` are adapted, t
 `t x : ℝ`, the probability that
 `x ≤ t * ∑ k < n, w k * Y k - c * t ^ 2 * (∑ k < n, w k ^ 2) / 2` for some `n` is at most
 `exp (-x)`. -/
-theorem measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF [IsProbabilityMeasure μ]
+theorem measure_exists_le_mul_sum_sub_of_isCondSubgaussian [IsProbabilityMeasure μ]
     (hY : ∀ n, Measurable[ℱ (n + 1)] (Y n))
-    (hsubG : ∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (Y n) c μ) (hw : Adapted ℱ w)
+    (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (Y n) c μ) (hw : Adapted ℱ w)
     (t x : ℝ) :
     μ {ω | ∃ n, x ≤ t * ∑ k ∈ range n, w k ω * Y k ω
       - c * t ^ 2 * (∑ k ∈ range n, w k ω ^ 2) / 2} ≤ ENNReal.ofReal (exp (-x)) := by
   have h :=
-    (supermartingale_exp_sum_mul_of_hasCondSubgaussianMGF hY hsubG hw t).measure_exists_le_le
+    (supermartingale_exp_sum_mul_of_isCondSubgaussian hY hsubG hw t).measure_exists_le_le
       (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
   simpa [← exp_neg] using h
 
@@ -120,9 +121,9 @@ theorem measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF [IsProbabilityMea
 sub-Gaussian increments): if `Y n` is `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian
 given `ℱ n`, then for `ε ≥ 0` and every horizon `N`,
 `P(∃ n ≤ N, ε ≤ ∑ k < n, Y k) ≤ exp (-ε ^ 2 / (2 N c))`. -/
-theorem measure_exists_le_sum_le_of_hasCondSubgaussianMGF [IsProbabilityMeasure μ]
+theorem measure_exists_le_sum_le_of_isCondSubgaussian [IsProbabilityMeasure μ]
     (hY : ∀ n, Measurable[ℱ (n + 1)] (Y n))
-    (hsubG : ∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (Y n) c μ) {ε : ℝ} (hε : 0 ≤ ε)
+    (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (Y n) c μ) {ε : ℝ} (hε : 0 ≤ ε)
     (N : ℕ) :
     μ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, Y k ω} ≤ ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) := by
   rcases (by positivity : (0 : ℝ) ≤ N * c).eq_or_lt with hNc | hNc
@@ -135,7 +136,7 @@ theorem measure_exists_le_sum_le_of_hasCondSubgaussianMGF [IsProbabilityMeasure 
     rw [ht_def]
     field_simp
     ring
-  have h := measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF hY hsubG (w := fun _ _ ↦ 1)
+  have h := measure_exists_le_mul_sum_sub_of_isCondSubgaussian hY hsubG (w := fun _ _ ↦ 1)
     (fun _ ↦ measurable_const) t
     (ε ^ 2 / (2 * N * c))
   refine (measure_mono fun ω hω ↦ ?_).trans (h.trans_eq (by rw [neg_div]))
@@ -147,7 +148,6 @@ theorem measure_exists_le_sum_le_of_hasCondSubgaussianMGF [IsProbabilityMeasure 
     mul_le_mul_of_nonneg_left (Nat.cast_le.2 hn) (by positivity)
   linarith
 
-omit [StandardBorelSpace Ω] in
 /-- **From conditionally sub-Gaussian to independent variables**: a bound on the probability that
 a sequence of variables satisfies `p` that holds for the coordinates of `ℕ → ℝ` whenever they are
 conditionally `c`-sub-Gaussian given the past, for some filtration, holds for independent
@@ -156,10 +156,10 @@ private lemma measure_le_of_iIndepFun {X : ℕ → Ω → ℝ} (h_indep : iIndep
     (hX : ∀ n, HasSubgaussianMGF (X n) c μ) {p : (ℕ → ℝ) → Prop} {r : ℝ≥0∞}
     (hp : ∀ (P : Measure (ℕ → ℝ)) [IsProbabilityMeasure P] (ℱ : Filtration ℕ MeasurableSpace.pi),
       (∀ n, Measurable[ℱ (n + 1)] fun x : ℕ → ℝ ↦ x n) →
-      (∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (fun x : ℕ → ℝ ↦ x n) c P) → P {x | p x} ≤ r) :
+      (∀ n, IsCondSubgaussian (ℱ n) (fun x : ℕ → ℝ ↦ x n) c P) → P {x | p x} ≤ r) :
     μ {ω | p fun n ↦ X n ω} ≤ r := by
   have := h_indep.isProbabilityMeasure
-  -- transfer to the coordinates of the product space `ℕ → ℝ`, which is standard Borel
+  -- transfer to the coordinates of the product space `ℕ → ℝ`, which are measurable
   have hX_meas (n : ℕ) : AEMeasurable (X n) μ := (hX n).aemeasurable
   have hsubG (n : ℕ) : HasSubgaussianMGF (fun x : ℕ → ℝ ↦ x n) c
       (Measure.infinitePi fun n ↦ μ.map (X n)) := by
@@ -171,10 +171,9 @@ private lemma measure_le_of_iIndepFun {X : ℕ → Ω → ℝ} (h_indep : iIndep
   -- the filtration generated by the coordinates of index `k < n`
   exact h_map.trans (hp _ (Filtration.naturalLT (fun k (x : ℕ → ℝ) ↦ x k) measurable_pi_apply)
     (fun n ↦ Filtration.measurable_naturalLT measurable_pi_apply n.lt_succ_self)
-    fun n ↦ (hsubG n).hasCondSubgaussianMGF_of_indep (measurable_pi_apply n)
+    fun n ↦ (hsubG n).isCondSubgaussian_of_indep (Filtration.le _ n) (measurable_pi_apply n)
       (Filtration.indep_naturalLT_infinitePi _ n))
 
-omit [StandardBorelSpace Ω] in
 /-- **Maximal inequality for independent sub-Gaussian variables** ([LS, Theorem 9.2]): if
 `X 0, X 1, …` are independent and `c`-sub-Gaussian, then for `ε ≥ 0` and every horizon `N`,
 `P(∃ n ≤ N, ε ≤ ∑ k < n, X k) ≤ exp (-ε ^ 2 / (2 N c))`. -/
@@ -182,9 +181,8 @@ theorem measure_exists_le_sum_le_of_iIndepFun {X : ℕ → Ω → ℝ} (h_indep 
     (hX : ∀ n, HasSubgaussianMGF (X n) c μ) {ε : ℝ} (hε : 0 ≤ ε) (N : ℕ) :
     μ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, X k ω} ≤ ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) :=
   measure_le_of_iIndepFun (p := fun x ↦ ∃ n ≤ N, ε ≤ ∑ k ∈ range n, x k) h_indep hX
-    fun _ _ _ hY hsubG ↦ measure_exists_le_sum_le_of_hasCondSubgaussianMGF hY hsubG hε N
+    fun _ _ _ hY hsubG ↦ measure_exists_le_sum_le_of_isCondSubgaussian hY hsubG hε N
 
-omit [StandardBorelSpace Ω] in
 /-- **Hoeffding's maximal inequality**: if `X 0, X 1, …` are independent, a.e. measurable and almost
 surely with values in `[l, u]`, then for `ε ≥ 0` and every horizon `N`,
 `P(∃ n ≤ N, ε ≤ ∑ k < n, (E[X k] - X k)) ≤ exp (-2 ε ^ 2 / (N (u - l) ^ 2))`. -/
@@ -272,16 +270,16 @@ increments): if `Y n` is `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaus
 then for `δ > 0` and `Δ > 0`, the probability that for some `s ≥ 1` the sample mean of
 `Y 0, …, Y (s - 1)` satisfies `(∑ k < s, Y k) / s + √(4 c / s * log⁺ (1 / (s δ))) + Δ ≤ 0` is
 at most `12 c δ / Δ ^ 2`. The book states the constant `15`, for `δ < 1`. -/
-theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF
+theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_isCondSubgaussian
     [IsProbabilityMeasure μ] (hY : ∀ n, Measurable[ℱ (n + 1)] (Y n))
-    (hsubG : ∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (Y n) c μ) {δ Δ : ℝ} (hδ : 0 < δ)
+    (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (Y n) c μ) {δ Δ : ℝ} (hδ : 0 < δ)
     (hΔ : 0 < Δ) :
     μ {ω | ∃ s : ℕ, 0 < s ∧
         (∑ k ∈ range s, Y k ω) / s + √(4 * c / s * log⁺ (1 / (s * δ))) + Δ ≤ 0}
       ≤ ENNReal.ofReal (12 * c * δ / Δ ^ 2) := by
   -- the lower deviations of `Y` are the upper deviations of `-Y`
   have hY' : ∀ n, Measurable[ℱ (n + 1)] (fun ω ↦ -Y n ω) := fun n ↦ (hY n).neg
-  have hsubG' : ∀ n, HasCondSubgaussianMGF (ℱ n) (ℱ.le n) (fun ω ↦ -Y n ω) c μ :=
+  have hsubG' : ∀ n, IsCondSubgaussian (ℱ n) (fun ω ↦ -Y n ω) c μ :=
     fun n ↦ (hsubG n).neg
   have h_block {ω : Ω} {s : ℕ} (hs : 0 < s)
       (h : (∑ k ∈ range s, Y k ω) / s + √(4 * c / s * log⁺ (1 / (s * δ))) + Δ ≤ 0) :
@@ -296,7 +294,7 @@ theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF
     have h_le (t : ℕ) : μ {ω | ∃ s : ℕ, 0 < s ∧
         (∑ k ∈ range s, Y k ω) / s + √(4 * (0 : ℝ≥0) / s * log⁺ (1 / (s * δ))) + Δ ≤ 0}
           ≤ ENNReal.ofReal (exp (-(t * Δ))) := by
-      have h_unif := measure_exists_le_mul_sum_sub_of_hasCondSubgaussianMGF hY' hsubG'
+      have h_unif := measure_exists_le_mul_sum_sub_of_isCondSubgaussian hY' hsubG'
         (w := fun _ _ ↦ 1) (fun _ ↦ measurable_const) t (t * Δ)
       refine le_trans (measure_mono fun ω hω ↦ ?_) h_unif
       obtain ⟨s, hs, h⟩ := hω
@@ -325,7 +323,7 @@ theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF
       (Nat.lt_pow_succ_log_self (by norm_num) s).le, h_block hs h⟩
   _ ≤ ∑' j, μ {ω | ∃ n ≤ 2 ^ (j + 1), ε j ≤ ∑ k ∈ range n, -Y k ω} := measure_iUnion_le _
   _ ≤ ∑' j, ENNReal.ofReal (2 * δ * (2 ^ j * exp (-(2 ^ j * (Δ ^ 2 / (4 * c)))))) :=
-    tsum_le_tsum fun j ↦ (measure_exists_le_sum_le_of_hasCondSubgaussianMGF hY' hsubG'
+    tsum_le_tsum fun j ↦ (measure_exists_le_sum_le_of_isCondSubgaussian hY' hsubG'
       (by positivity) _).trans (ENNReal.ofReal_le_ofReal (exp_neg_sq_div_le hc hδ hΔ.le j))
   _ ≤ ENNReal.ofReal (12 * c * δ / Δ ^ 2) := by
     refine ENNReal.tsum_le_of_sum_range_le fun m ↦ ?_
@@ -335,7 +333,6 @@ theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF
     field_simp
     ring
 
-omit [StandardBorelSpace Ω] in
 /-- **Peeling bound for sub-Gaussian sums** ([LS, Lemma 9.3]): if `X 0, X 1, …` are independent
 and `c`-sub-Gaussian, then for `δ > 0` and `Δ > 0`, the probability that for some `s ≥ 1` the
 sample mean of `X 0, …, X (s - 1)` satisfies
@@ -350,6 +347,6 @@ theorem measure_exists_sum_div_add_sqrt_add_le_zero_le_of_iIndepFun
   measure_le_of_iIndepFun (p := fun x ↦ ∃ s : ℕ, 0 < s ∧
     (∑ k ∈ range s, x k) / s + √(4 * c / s * log⁺ (1 / (s * δ))) + Δ ≤ 0) h_indep hX
     fun _ _ _ hY hsubG ↦
-      measure_exists_sum_div_add_sqrt_add_le_zero_le_of_hasCondSubgaussianMGF hY hsubG hδ hΔ
+      measure_exists_sum_div_add_sqrt_add_le_zero_le_of_isCondSubgaussian hY hsubG hδ hΔ
 
 end LMLExplore

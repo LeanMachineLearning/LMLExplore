@@ -13,6 +13,7 @@ import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.BipolarRate.Design.Growth
 import LMLExplore.EValues.TestBet
 import LMLExplore.Probability.HasLaw
+import LMLExplore.SequentialLearning.FiniteActions
 import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
@@ -90,28 +91,6 @@ private lemma measure_univ_le_one_of_mem_image (hΛ : ∀ ν ∈ Λ, IsMarkovKer
   rintro _ ⟨ν, hν, rfl⟩
   have := hΛ ν hν
   exact prob_le_one
-
-/-- The arithmetic at a fixed horizon `n`, with `δ = 2 C' n ^ (p - 1)`: if
-`kl(1 - η, δ) ≤ X r`, with a margin `η (1 - p) ≤ ε` and `(1 - η) log (2 C') + log 2 < ε log n`,
-where `ε = (1 - p - c r) / 2`, then `c log n ≤ X`: by the entropy bound
-`kl(1 - η, δ) ≥ -(1 - η) log δ - log 2`, with `log δ = log (2 C') - (1 - p) log n`, the
-assumption `X < c log n` would give `ε log n ≤ (1 - η) log (2 C') + log 2`. -/
-private lemma mul_log_le_of_klBerReal_le {c r p η C' X : ℝ} {n : ℕ} (hn : 0 < n) (hC' : 0 < C')
-    (hr : 0 ≤ r) (hη : 0 ≤ η) (hη1 : η ≤ 1) (hδ1 : 2 * C' * (n : ℝ) ^ (p - 1) < 1)
-    (hηp : η * (1 - p) ≤ (1 - p - c * r) / 2)
-    (hn3 : (1 - η) * log (2 * C') + log 2 < (1 - p - c * r) / 2 * log n)
-    (hkl : InformationTheory.klBerReal (1 - η) (2 * C' * (n : ℝ) ^ (p - 1)) ≤ X * r) :
-    c * log n ≤ X := by
-  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
-  by_contra! hlt
-  -- `(1 - η) ((1 - p) log n - log (2 C')) ≤ kl(1 - η, δ) + log 2`
-  have hent := mul_neg_log_le_klBerReal_add_log_two (p := 1 - η) ⟨by linarith, by linarith⟩
-    ⟨by positivity, hδ1⟩
-  rw [log_mul (by positivity) (by positivity), log_rpow hn0] at hent
-  -- `X r ≤ c r log n` and `η (1 - p) log n ≤ ε log n`
-  have hXr := mul_le_mul_of_nonneg_right hlt.le hr
-  have hηL := mul_le_mul_of_nonneg_right hηp (log_natCast_nonneg n)
-  linarith
 
 variable [DecidableEq α]
 
@@ -246,37 +225,17 @@ theorem klBer_le_integral_pullCount_mul_bipolarRate_of_integral_le
   refine klBer_le_integral_pullCount_mul_bipolarRate hΛ hne hΛa hE hδ hδη (by linarith)
     (fun ν hν _ ↦ ?_) ?_
   · -- under the alternatives, `E` has probability at most `δ`, by Markov's inequality
-    have hsub : {ω : ℕ → Round Unit α 𝓧 | 2 * pullCount IT.action a n ω ≤ n} ⊆
-        {ω | (n : ℝ) / 2 ≤ (n : ℝ) - pullCount IT.action a n ω} := fun ω hω ↦ by
-      rw [Set.mem_ofPred_eq] at hω ⊢
-      have : ((2 * pullCount IT.action a n ω : ℕ) : ℝ) ≤ n := Nat.cast_le.2 hω
-      push_cast at this
-      linarith
-    have hM := mul_meas_ge_le_integral_of_nonneg (μ := trajMeasure alg (Environment.bandit ν))
-      (ae_of_all _ fun ω ↦ sub_nonneg.2 (Nat.cast_le.2 (pullCount_le a n ω)))
-      ((integrable_const _).sub (integrable_pullCount IT.measurable_action a n)) ((n : ℝ) / 2)
     rw [hpre, ← ofReal_measureReal]
-    refine ENNReal.ofReal_le_ofReal ((measureReal_mono hsub).trans
-      (le_of_mul_le_mul_left ?_ (half_pos hn0)))
-    linarith [hΛn ν hν]
+    exact ENNReal.ofReal_le_ofReal
+      (measureReal_two_mul_pullCount_le_le IT.measurable_action hn.ne' (hΛn ν hν))
   · -- under `κ`, `E` has probability at least `1 - η`, by Markov's inequality
-    have hsub : {ω : ℕ → Round Unit α 𝓧 | 2 * pullCount IT.action a n ω ≤ n}ᶜ ⊆
-        {ω | (n : ℝ) / 2 ≤ (pullCount IT.action a n ω : ℝ)} := fun ω hω ↦ by
-      rw [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hω
-      rw [Set.mem_ofPred_eq]
-      have : (n : ℝ) < ((2 * pullCount IT.action a n ω : ℕ) : ℝ) := Nat.cast_lt.2 hω
-      push_cast at this
-      linarith
-    have hM := mul_meas_ge_le_integral_of_nonneg (μ := trajMeasure alg (Environment.bandit κ))
-      (ae_of_all _ fun ω ↦ Nat.cast_nonneg _) (integrable_pullCount IT.measurable_action a n)
-      ((n : ℝ) / 2)
-    have h1 : (trajMeasure alg (Environment.bandit κ)).real
-        {ω | (n : ℝ) / 2 ≤ (pullCount IT.action a n ω : ℝ)} ≤ η :=
-      le_of_mul_le_mul_left (by linarith) (half_pos hn0)
-    have hc := (measureReal_mono hsub).trans h1
-    rw [probReal_compl_eq_one_sub hpm] at hc
+    have hc := measureReal_lt_two_mul_pullCount_le IT.measurable_action hn.ne' hκn
     rw [hpre, ← ofReal_measureReal]
-    exact ENNReal.ofReal_le_ofReal (by linarith)
+    refine ENNReal.ofReal_le_ofReal ?_
+    have hcompl := probReal_compl_eq_one_sub (μ := trajMeasure alg (Environment.bandit κ)) hpm
+    rw [Set.compl_ofPred] at hcompl
+    simp only [not_le] at hcompl
+    linarith
 
 /-! ### Asymptotic lower bounds -/
 
@@ -303,31 +262,20 @@ theorem eventually_mul_log_le_integral_pullCount_of_forall_le_rpow
     (bipolarRate_nonneg _ (measure_univ_le_one_of_mem_image hΛ)) hc
   set r := (bipolarRate (κ a) ((fun ν ↦ ν a) '' Λ)).toReal
   have hne : Λ.Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦ by simp [h] at hdr
-  -- a margin `η` with `c r + ε ≤ (1 - η) (1 - p)`, and a positive constant `C' ≥ C`
-  set ε := (1 - p - c * r) / 2 with hε_def
-  have hε : 0 < ε := by linarith
-  set η := min (1 / 2) (ε / (1 - p))
-  have hη0 : 0 < η := lt_min (by norm_num) (div_pos hε (by linarith))
-  have hη2 : η ≤ 1 / 2 := min_le_left _ _
-  have hηp : η * (1 - p) ≤ ε := (le_div_iff₀ (by linarith)).1 (min_le_right _ _)
+  -- a positive constant `C' ≥ C`, and the margin `η` for `δ = 2 C' n ^ (p - 1)`
   set C' := max C 1
   have hC' : 0 < C' := lt_max_of_lt_right one_pos
-  -- the horizons `n` at which the bound is proved
-  have h1 : ∀ᶠ n : ℕ in atTop, 2 * C' * (n : ℝ) ^ (p - 1) ≤ η := by
-    have h := ((tendsto_rpow_neg_atTop (by linarith : 0 < 1 - p)).comp
-      tendsto_natCast_atTop_atTop).const_mul (2 * C')
-    simp only [mul_zero, neg_sub] at h
-    exact ((tendsto_order.1 h).2 η hη0).mono fun n hn ↦ hn.le
+  obtain ⟨η, ⟨hη0, hη2⟩, hη⟩ :=
+    exists_eventually_mul_log_le_of_klBerReal_le hr hp (mul_pos two_pos hC') hcr
   have h2 : ∀ᶠ n : ℕ in atTop, 2 * c * (log n / n) ≤ η := by
     have h := (isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp
       tendsto_natCast_atTop_atTop).const_mul (2 * c)
     simp only [mul_zero] at h
     exact ((tendsto_order.1 h).2 η hη0).mono fun n hn ↦ hn.le
-  have h3 : ∀ᶠ n : ℕ in atTop, (1 - η) * log (2 * C') + log 2 < ε * log n :=
-    ((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop hε).eventually_gt_atTop _
-  filter_upwards [hC, h1, h2, h3, eventually_ge_atTop 1] with n hCn h1n h2n h3n hn
+  filter_upwards [hC, hη, h2, eventually_ge_atTop 1] with n hCn h1n h2n hn
   by_contra! hlt
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  obtain ⟨h1n, hX⟩ := h1n
   set δ := 2 * C' * (n : ℝ) ^ (p - 1) with hδ_def
   have hδ : 0 < δ := by positivity
   have hδ1 : δ < 1 := by linarith
@@ -348,7 +296,7 @@ theorem eventually_mul_log_le_integral_pullCount_of_forall_le_rpow
     (by linarith) hΛn hκn
   rw [← hdr, ← EReal.coe_mul, coe_klBer_eq_klBerReal ⟨by linarith, by linarith⟩
     ⟨hδ.le, hδ1.le⟩ (klBer_ne_top ⟨hδ, hδ1⟩), EReal.coe_le_coe_iff] at hkl
-  exact (mul_log_le_of_klBerReal_le hn hC' hr hη0.le (by linarith) hδ1 hηp h3n hkl).not_gt hlt
+  exact (hX _ hkl).not_gt hlt
 
 /-- **The lower bound `1 / d` for algorithms consistent uniformly over the alternatives**
 [EVR26, Note 47, Theorem 1.1]. Let the bandits of `Λ` differ from `κ` at the arm `a` only, and

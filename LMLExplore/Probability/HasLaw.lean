@@ -16,7 +16,7 @@ For a random variable `Y` with law `ν` and a function `T` that is almost everyw
 `ν`, the random variable `T (Y)` has the law of `T` under `ν`, and the extended integral of `f (Y)`
 is that of `f` under `ν`. If `T` is a measurable embedding, the law of `T (Y)` determines that of
 `Y`. Applied to a family of independent random variables with law `ν`, the
-variables `T (X i)` are independent.
+variables `T (X i)` are independent. In a space with at most one point, all laws agree.
 
 ## Main statements
 
@@ -26,6 +26,8 @@ variables `T (X i)` are independent.
   under `ν` if and only if `Y` has law `ν`.
 * `ProbabilityTheory.HasLaw.eintegral_comp`: if `Y` has law `ν`, the extended integral of
   `f (Y)` under `P` is that of `f` under `ν`.
+* `ProbabilityTheory.hasLaw_of_subsingleton_codomain`: with values in a space with at most one
+  point, every variable has every probability measure as its law.
 * `ProbabilityTheory.iIndepFun.comp_subtype_of_hasLaw`: for independent random variables `X i` with
   law `ν` for `i ∈ s`, the variables `T (X i)`, `i ∈ s`, are independent.
 -/
@@ -46,6 +48,16 @@ lemma HasLaw.eintegral_comp (hY : HasLaw Y ν P) {f : 𝓧 → EReal} (hf : AEMe
     ∫ᵉ ω, f (Y ω) ∂P = ∫ᵉ x, f x ∂ν := by
   rw [← hY.map_eq] at hf ⊢
   exact (eintegral_map' hf hY.aemeasurable).symm
+
+/-- With values in a space with at most one point, every variable has every probability measure as
+its law. -/
+lemma hasLaw_of_subsingleton_codomain [Subsingleton 𝓧] (Y : Ω → 𝓧) (ν : Measure 𝓧)
+    [IsProbabilityMeasure ν] (P : Measure Ω) [IsProbabilityMeasure P] : HasLaw Y ν P := by
+  refine ⟨aemeasurable_of_subsingleton_codomain, Measure.ext fun s hs ↦ ?_⟩
+  rw [Measure.map_apply_of_aemeasurable aemeasurable_of_subsingleton_codomain hs]
+  rcases s.eq_empty_or_nonempty with rfl | hne
+  · simp
+  · simp [Subsingleton.eq_univ_of_nonempty hne]
 
 /-- For a random variable `Y` with law `ν` and a function `T` almost everywhere measurable for `ν`,
 the random variable `T (Y)` under `P` has the law of `T` under `ν`. -/

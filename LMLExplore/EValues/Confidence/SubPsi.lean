@@ -23,9 +23,10 @@ treats the general null of the sub-ψ bets and derives the four classical cases 
   bound `∑ k < n, X k - (log δ⁻¹ + n ψ t) / t < n m` holds for all `n` at once except with
   probability at most `δ`, for `-t ∈ Λ` the reverse bound, and both together at level `δ` with
   `log (2 / δ)`;
-* **sub-Gaussian** observations, `ψ t = c t ^ 2 / 2` on `ℝ`: for `c ≥ 0`, the laws with
-  conditionally `c`-sub-Gaussian centred observations (Mathlib's `HasCondSubgaussianMGF`) are
-  members, and the confidence sequence is `|∑ k < n, X k - n m| < log (2 / δ) / u + n c u / 2`;
+* **sub-Gaussian** observations, `ψ t = c t ^ 2 / 2` on `ℝ`: for `c ≥ 0`, the members of the null
+  are the laws with conditionally `c`-sub-Gaussian centred observations
+  (`LMLExplore.IsCondSubgaussian`), and the confidence sequence is
+  `|∑ k < n, X k - n m| < log (2 / δ) / u + n c u / 2`;
 * **Hoeffding**: observations in `[a, b]` with conditional mean `m` are conditionally
   `(b - a) ^ 2 / 4`-sub-Gaussian, which gives the confidence sequence
   `|∑ k < n, X k - n m| < log (2 / δ) / u + n (b - a) ^ 2 u / 8`;
@@ -193,9 +194,9 @@ section SubGaussian
 observation `X k` be `ℱ (k + 1)`-measurable. For `u > 0` and `δ > 0`, the means `m` with
 `|∑ k < n, X k - n m| < log (2 / δ) / u + n c u / 2` form a confidence sequence at level `δ` for
 the nulls of the sub-Gaussian bets `exp (t (x - m) - c t ^ 2 / 2)`, `t ∈ ℝ`, on the observations.
-For `c ≥ 0` and a standard Borel `Ω`, these nulls contain the laws with conditionally
-`c`-sub-Gaussian centred observations
-(`ProbabilityTheory.mem_condEVarNull_subPsiBets_of_hasCondSubgaussianMGF`). -/
+For `c ≥ 0`, these nulls are the sets of probability measures under which the centred
+observations are conditionally `c`-sub-Gaussian
+(`ProbabilityTheory.mem_condEVarNull_subPsiBets_iff_isCondSubgaussian`). -/
 theorem isConfSeq_abs_sum_sub_mul_lt_condEVarNull {c : ℝ} (hX : ∀ k, Measurable[ℱ (k + 1)] (X k))
     (hu0 : 0 < u) (hδ : 0 < δ) :
     IsConfSeq
