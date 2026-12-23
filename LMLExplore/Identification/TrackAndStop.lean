@@ -11,7 +11,6 @@ public import LMLExplore.Identification.GLR
 public import LMLExplore.Identification.Task.Continuity
 public import LMLExplore.Analysis.Convex.Normed
 public import LMLExplore.Basic.ENNReal.Inv
-public import LMLExplore.Topology.Order.Basic
 public import LMLExplore.Topology.Semicontinuity.Compact
 
 /-!
@@ -442,43 +441,6 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : α → Measure 𝓧
   {hstop : ∀ δ n, MeasurableSet
     {h | β δ n h < task.glr (task.plugInCost empMean') n h (rec (empMean' n h))}}
   {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ}
-
-omit [Fintype α] [Nonempty α] [MeasurableSingletonClass α] in
-/-- The argument over the rounds shared by the analyses of Track-and-Stop with D-tracking and with
-C-tracking [GK16, proof of Theorem 14], and of Sticky Track-and-Stop [DK19, proof of
-Theorem 11]. Let `μ` be a vector of means of the nondegenerate exponential families `(ρ a, T a)`,
-and let the sampling rule explore enough: for all vectors of means `l < μ < u` of the families, the
-probabilities that the empirical mean of some arm `a` is outside `(l a, u a)` at some round
-`t ≥ t₀ T` have a finite sum over `T` (forced exploration, [GK16, Lemma 19]). Then for every
-neighbourhood `W` of `μ` and every property `G` of the runs that holds almost surely, there are
-events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which `G` holds and the empirical means are in `W` at
-every round `k ≥ t₀ T`. -/
-lemma exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem [Finite α] {Ω : Type*}
-    {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
-    {Y : ℕ → Ω → ℝ} {t₀ : ℕ → ℕ} (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c)
-    (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
-    (h_forced : ∀ l u : α → ℝ, (∀ a, l a ∈ (ρ a).expFamilyMeans (T a)) →
-      (∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) → (∀ a, l a < μ a) → (∀ a, μ a < u a) →
-        ∑' T, P {ω | ∃ t ≥ t₀ T, ∃ a, empMean A Y a t ω ∉ Set.Ioo (l a) (u a)} ≠ ∞)
-    {G : Ω → Prop} (hG : ∀ᵐ ω ∂P, G ω) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
-    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
-      ∀ T, ∀ ω ∈ E T, G ω ∧ ∀ k ≥ t₀ T, empMean' k (history O A Y k ω) ∈ W := by
-  -- A box `∏ [l a, u a]` around `μ` of vectors of means of the families, inside `W`.
-  have hW' : W ∩ {μ' | ∀ a, μ' a ∈ (ρ a).expFamilyMeans (T a)} ∈ 𝓝 μ :=
-    inter_mem hW (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds hT hμ)
-  obtain ⟨l, u, hlμ, hμu, h_box⟩ := exists_pi_Icc_subset_of_mem_nhds hW'
-  have hlu : l ≤ u := fun a ↦ ((hlμ a).trans (hμu a)).le
-  -- The good events: `G` holds and the empirical means stay in the box from round `t₀ T` on.
-  refine ⟨fun T ↦ {ω | G ω ∧ ∀ t ≥ t₀ T, ∀ a, empMean A Y a t ω ∈ Set.Ioo (l a) (u a)}, ?_, ?_⟩
-  · refine ne_top_of_le_ne_top (h_forced l u (h_box (Set.left_mem_Icc.2 hlu)).2
-      (h_box (Set.right_mem_Icc.2 hlu)).2 hlμ hμu) (tsum_le_tsum fun T ↦ measure_mono_ae ?_)
-    filter_upwards [hG] with ω hGω hωE
-    by_contra h_mem
-    push Not at h_mem
-    exact hωE ⟨hGω, h_mem⟩
-  · rintro T ω ⟨hGω, hω⟩
-    refine ⟨hGω, fun k hk ↦ (h_box ⟨fun b ↦ ?_, fun b ↦ ?_⟩).1⟩ <;> rw [← empMean_eq_empMean']
-    exacts [(hω k hk b).1.le, (hω k hk b).2.le]
 
 omit [MeasurableSingletonClass α] in
 /-- The deterministic step of the analysis of Track-and-Stop [GK16, proof of Theorem 14]. Along a

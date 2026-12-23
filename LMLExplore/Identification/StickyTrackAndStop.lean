@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.ExpFamilyThreshold
 public import LMLExplore.Identification.MultipleAnswerLowerBound
 public import LMLExplore.Identification.Task.Oracle
+import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
 # Sticky Track-and-Stop
@@ -756,11 +757,7 @@ theorem eventually_expectedStoppingTime_stickyTrackAndStop_le_of_klDiv_le [Finit
   refine task.eventually_expectedStoppingTime_glrt_le_of_isBigO (task.plugInCost empMean') alg
     rec hrec hstop hseq (E := fun T ↦ E T ∩ (G T)ᶜ) ?_ hκc (T₀ := max n₀ T₁) ?_ hg
     (by filter_upwards [hβ] with δ hδ T hT h using hδ T (le_of_max_le_left hT) h)
-  · refine ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨hE_sum, hG_sum⟩) ?_
-    rw [← tsum_add]
-    refine tsum_le_tsum fun T ↦ ?_
-    rw [compl_inter, compl_compl]
-    exact measure_union_le _ _
+  · exact tsum_measure_compl_inter_ne_top hE_sum (by simpa only [compl_compl] using hG_sum)
   intro T hT ω ⟨hωE, hωG⟩
   obtain ⟨h_t₀, hT_le, h_sqrt_le, hT0⟩ := hT₁ T (le_of_max_le_right hT)
   obtain ⟨⟨hω_track, hω_pull⟩, hω_mean⟩ := hE T ω hωE

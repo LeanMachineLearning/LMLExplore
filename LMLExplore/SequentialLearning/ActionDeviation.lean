@@ -6,9 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.FiniteActions
+public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.SequentialLearning.Algorithm
 
+import LMLExplore.Algebra.Order.BigOperators.Group.Finset
+import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Martingale.Hoeffding
+import Mathlib.Analysis.SpecialFunctions.Exp
 
 /-!
 # Deviations of the actions of a run from the policies
@@ -26,6 +30,16 @@ cumulative probabilities of playing the arms, at the scale `√n`, whatever the 
 the analyses of randomized sampling rules, such as the Top Two rules of best arm identification,
 pass from the probabilities of playing the arms, which the rule controls, to the pull counts.
 
+**Convergence of the proportions of pulls.** Let `w` be a probability vector on finitely many arms.
+If, once an arm `c` is *over-sampled*, `N_c(t) ≥ (w c + ε) t`, the algorithm plays it with
+probability at most `w c + ε`, then the proportions of pulls `N(T) / T` converge to `w`
+[JDBdHK22, Lemma 12]. Only the over-sampled arms are constrained: an upper bound on every
+proportion gives the lower bounds, since both `N(T) / T` and `w` sum to `1`. The convergence is
+stated on *good events* `G T` with `∑ T, P((G T)ᶜ) < ∞`, on which the hypothesis holds at the rounds
+`t ∈ [ε T, T)`. This is the form that bounds the expected stopping times of identification
+algorithms. If the hypothesis holds from a random round `S` with `𝔼[S] < ∞` on, it holds on the
+events `G T = {S ≤ ε T}`, whose complements have a finite total probability.
+
 ## Main statements
 
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_policy_sub_le`: for `g k` with values in
@@ -34,11 +48,23 @@ pass from the probabilities of playing the arms, which the rule controls, to the
     ≤ 2 exp (-2 ε ^ 2 / ∑ k < n, (b k - a k) ^ 2)`.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_pullCount_sub_sum_policy_le`: for an arm `c`,
   `P(ε ≤ |N_c(n) - ∑ k < n, P(A k = c | past)|) ≤ 2 exp (-2 ε ^ 2 / n)`.
+* `Learning.IsAlgEnvSeq.tsum_measure_compl_forall_abs_pullCount_sub_sum_policy_le_ne_top`: the
+  events that `|N_c(t) - ∑ k < t, P(A k = c | past)| ≤ ε t` for every arm `c` and every round
+  `t ∈ [ε T, T]` have complements of finite total probability over `T`.
+* `Learning.IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_pullCount_div_mem`: if, on good events, the
+  over-sampled arms are played with probability at most their target, the proportions of pulls
+  converge to the targets on good events.
+
+## References
+
+* [JDBdHK22] M. Jourdan, R. Degenne, D. Baudry, R. de Heide and E. Kaufmann, *Top two algorithms
+  revisited*, NeurIPS 2022. Lemma 12 in the numbering of arXiv:2206.05979v2.
 -/
 
 public section
 
-open MeasureTheory ProbabilityTheory Finset Real
+open MeasureTheory ProbabilityTheory Finset Real Filter
+open scoped ENNReal Topology
 
 namespace Learning
 
@@ -111,5 +137,144 @@ theorem IsAlgEnvSeq.measureReal_le_abs_pullCount_sub_sum_policy_le [DecidableEq 
   have h_bound := h.measureReal_le_abs_sum_integral_policy_sub_le hg hgab n hε
   simpa only [h_eq, abs_neg, sub_zero, one_pow, sum_const, card_range, nsmul_eq_mul,
     mul_one] using h_bound
+
+/-! ### Convergence of the proportions of pulls -/
+
+section Proportions
+
+variable [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐]
+
+/-- **Good events for the concentration of the pull counts.** Along a run of an algorithm with
+finitely many arms against any environment, for `ε > 0`, the events that the number of pulls
+`N_c(t)` of every arm `c` is within `ε t` of the cumulative probability
+`∑ k < t, P(A k = c | past)` of playing `c`, at every round `t ∈ [ε T, T]`, have complements whose
+probabilities have a finite sum over `T`. -/
+theorem IsAlgEnvSeq.tsum_measure_compl_forall_abs_pullCount_sub_sum_policy_le_ne_top [Finite 𝓐]
+    (h : IsAlgEnvSeq O A Y alg env P) {ε : ℝ} (hε : 0 < ε) :
+    ∑' T : ℕ, P {ω | ∀ t ≤ T, ε * T ≤ t → ∀ c, |(pullCount A c t ω : ℝ) -
+      ∑ k ∈ range t, (alg.policy k (history O A Y k ω, O k ω)).real {c}| ≤ ε * t}ᶜ ≠ ∞ := by
+  have := Fintype.ofFinite 𝓐
+  have : Nonempty 𝓐 := P.nonempty_of_neZero.map (A 0)
+  set D : ℕ → 𝓐 → Set Ω := fun t c ↦ {ω | ε * t ≤ |(pullCount A c t ω : ℝ) -
+    ∑ k ∈ range t, (alg.policy k (history O A Y k ω, O k ω)).real {c}|}
+  set r : ℕ → ℝ := fun T ↦ (T + 1) * (Fintype.card 𝓐 * (2 * exp (-(2 * ε ^ 3) * T)))
+  -- for each of the at most `T + 1` rounds `t ∈ [ε T, T]` and each arm, the deviation has
+  -- probability at most `2 exp (-2 ε² t) ≤ 2 exp (-2 ε³ T)`
+  have hD {T t : ℕ} (ht : ε * T ≤ t) (c : 𝓐) : P.real (D t c) ≤ 2 * exp (-(2 * ε ^ 3) * T) := by
+    refine (h.measureReal_le_abs_pullCount_sub_sum_policy_le c t (by positivity)).trans ?_
+    gcongr
+    rcases eq_or_ne (t : ℝ) 0 with h0 | h0
+    · have hT : (T : ℝ) ≤ 0 := by rw [h0] at ht; exact nonpos_of_mul_nonpos_right ht hε
+      simp [h0, hT.antisymm (Nat.cast_nonneg T)]
+    · rw [show -2 * (ε * t) ^ 2 / t = -(2 * ε ^ 2) * t by field_simp]
+      nlinarith [mul_le_mul_of_nonneg_left ht (sq_nonneg ε)]
+  have h_le (T : ℕ) : P {ω | ∀ t ≤ T, ε * T ≤ t → ∀ c, |(pullCount A c t ω : ℝ) -
+      ∑ k ∈ range t, (alg.policy k (history O A Y k ω, O k ω)).real {c}| ≤ ε * t}ᶜ ≤
+      ENNReal.ofReal (r T) := by
+    set S := (range (T + 1)).filter fun t : ℕ ↦ ε * T ≤ t
+    rw [← ofReal_measureReal]
+    refine ENNReal.ofReal_le_ofReal ?_
+    calc _
+    _ ≤ P.real (⋃ t ∈ S, ⋃ c ∈ univ, D t c) := measureReal_mono (fun ω hω ↦ by
+        simp only [Set.mem_compl_iff, Set.mem_ofPred_eq, not_forall, not_le] at hω
+        obtain ⟨t, htT, ht, c, hc⟩ := hω
+        simp only [Set.mem_iUnion]
+        exact ⟨t, mem_filter.2 ⟨mem_range_succ_iff.2 htT, ht⟩, c, mem_univ c, hc.le⟩)
+        (measure_ne_top _ _)
+    _ ≤ ∑ _t ∈ S, ∑ _c : 𝓐, 2 * exp (-(2 * ε ^ 3) * T) :=
+        (measureReal_biUnion_finset_le _ _).trans (sum_le_sum fun t ht ↦
+          (measureReal_biUnion_finset_le _ _).trans (sum_le_sum fun c _ ↦ hD (mem_filter.1 ht).2 c))
+    _ ≤ r T := by
+        rw [sum_const, sum_const, card_univ, nsmul_eq_mul, nsmul_eq_mul]
+        simp only [r]
+        gcongr
+        exact_mod_cast (card_filter_le _ _).trans_eq (card_range _)
+  have h_sum : Summable r := by
+    have h1 := summable_pow_mul_exp_neg_nat_mul 1 (by positivity : 0 < 2 * ε ^ 3)
+    have h0 := summable_pow_mul_exp_neg_nat_mul 0 (by positivity : 0 < 2 * ε ^ 3)
+    refine ((h1.add h0).mul_left (2 * Fintype.card 𝓐 : ℝ)).congr fun T ↦ ?_
+    simp only [r]
+    ring
+  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum h_le)
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun T ↦ by positivity) h_sum]
+  exact ENNReal.ofReal_ne_top
+
+/-- One arm of `IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_pullCount_div_mem`: if the arm is
+played with probability `ψ t ≤ v` at the rounds `t ∈ [t₀, T)` at which its number of pulls `N t` is
+at least `v t`, and the cumulative probabilities are at most `N t + ε t` at these rounds, then the
+cumulative probability at round `T` is at most `t₀ + 1 + (v + ε) T`. -/
+private lemma sum_range_le_of_le_of_mul_le {ψ N : ℕ → ℝ} {v ε : ℝ} {t₀ T : ℕ} (hψ : ∀ t, ψ t ≤ 1)
+    (hv : 0 ≤ v) (hε : 0 ≤ ε) (hT : t₀ ≤ T)
+    (hN : ∀ t, t₀ ≤ t → t < T → ∑ k ∈ range t, ψ k ≤ N t + ε * t)
+    (h_over : ∀ t, t₀ ≤ t → t < T → v * t ≤ N t → ψ t ≤ v) :
+    ∑ k ∈ range T, ψ k ≤ t₀ + 1 + (v + ε) * T := by
+  induction T, hT using Nat.le_induction with
+  | base =>
+    have h : ∑ k ∈ range t₀, ψ k ≤ t₀ := by
+      simpa using sum_le_card_nsmul (range t₀) ψ 1 fun k _ ↦ hψ k
+    nlinarith [mul_nonneg (add_nonneg hv hε) (Nat.cast_nonneg (α := ℝ) t₀)]
+  | succ n hn ih =>
+    have ih := ih (fun t h1 h2 ↦ hN t h1 (h2.trans n.lt_succ_self))
+      (fun t h1 h2 ↦ h_over t h1 (h2.trans n.lt_succ_self))
+    rw [sum_range_succ]
+    push_cast
+    rcases le_total (v * n) (N n) with h | h
+    · linarith [h_over n hn n.lt_succ_self h]
+    · linarith [hN n hn n.lt_succ_self, hψ n, Nat.cast_nonneg (α := ℝ) t₀]
+
+/-- **Convergence of the proportions of pulls** when the algorithm does not play the over-sampled
+arms more than their targets, the argument of [JDBdHK22, Lemma 12] for any algorithm with finitely
+many arms and any environment. Let `w` be a probability vector on the arms. Suppose that for every
+`ε > 0` there are events `G T` with `∑ T, P((G T)ᶜ) < ∞` on which, for all large `T`, at every round
+`t ∈ [ε T, T)`, each arm `c` with at least `(w c + ε) t` pulls is played with probability at most
+`w c + ε`. Then for every neighbourhood `V` of `w` there are events `E T` with
+`∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the proportions of pulls `N(T) / T` are in `V`. -/
+theorem IsAlgEnvSeq.exists_tsum_measure_compl_ne_top_pullCount_div_mem [Fintype 𝓐]
+    (h : IsAlgEnvSeq O A Y alg env P) {w : 𝓐 → ℝ} (hw : w ∈ LMLExplore.simplex 𝓐)
+    (h_over : ∀ ε > (0 : ℝ), ∃ G : ℕ → Set Ω, ∑' T, P (G T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T,
+      ∀ t < T, ε * T ≤ t → ∀ c, (w c + ε) * t ≤ pullCount A c t ω →
+        (alg.policy t (history O A Y t ω, O t ω)).real {c} ≤ w c + ε)
+    {V : Set (𝓐 → ℝ)} (hV : V ∈ 𝓝 w) :
+    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, (fun c ↦ (pullCount A c T ω : ℝ) / T) ∈ V := by
+  have : Nonempty 𝓐 := LMLExplore.nonempty_of_mem_simplex hw
+  obtain ⟨hw0, hw1⟩ := LMLExplore.mem_simplex_iff.1 hw
+  obtain ⟨η, hη, hηV⟩ := Metric.mem_nhds_iff.1 hV
+  have hK : (0 : ℝ) < Fintype.card 𝓐 := Nat.cast_pos.2 Fintype.card_pos
+  set ε := min 1 (η / (6 * Fintype.card 𝓐))
+  have hε : 0 < ε := lt_min one_pos (by positivity)
+  have hεη : ε * (6 * Fintype.card 𝓐) ≤ η := (le_div_iff₀ (by positivity)).1 (min_le_right _ _)
+  obtain ⟨G, hG_sum, hG⟩ := h_over ε hε
+  refine ⟨_, tsum_measure_compl_inter_ne_top hG_sum
+    (h.tsum_measure_compl_forall_abs_pullCount_sub_sum_policy_le_ne_top hε), ?_⟩
+  filter_upwards [hG, tendsto_natCast_atTop_atTop.eventually_ge_atTop (2 / ε),
+    eventually_gt_atTop 0] with T hGT hTε hT0 ω ⟨hωG, hωD⟩
+  have hT0' : (0 : ℝ) < T := Nat.cast_pos.2 hT0
+  rw [div_le_iff₀' hε] at hTε
+  have hεT : ε * T ≤ T := mul_le_of_le_one_left hT0'.le (min_le_left _ _)
+  -- the proportion of pulls of each arm exceeds its target by at most `5 ε`
+  have h_up (c : 𝓐) : (pullCount A c T ω : ℝ) / T - w c ≤ 5 * ε := by
+    have hΨ := sum_range_le_of_le_of_mul_le (t₀ := ⌈ε * T⌉₊) (T := T) (N := (pullCount A c · ω))
+      (fun t ↦ measureReal_le_one) (add_nonneg (hw0 c) hε.le) hε.le (Nat.ceil_le.2 hεT)
+      (fun t ht htT ↦ by linarith [(abs_le.1 (hωD t htT.le (Nat.ceil_le.1 ht) c)).1])
+      (fun t ht htT ↦ hGT ω hωG t htT (Nat.ceil_le.1 ht) c)
+    have hT := (abs_le.1 (hωD T le_rfl hεT c)).2
+    have ht₀ := Nat.ceil_lt_add_one (by positivity : 0 ≤ ε * T)
+    rw [sub_le_iff_le_add, div_le_iff₀ hT0']
+    linarith
+  refine hηV (Metric.mem_ball.2 ((dist_pi_lt_iff hη).2 fun c ↦ ?_))
+  -- the proportions and the targets both sum to `1`
+  have h_sum : ∑ c, ((pullCount A c T ω : ℝ) / T - w c) = 0 := by
+    rw [sum_sub_distrib, ← sum_div, ← Nat.cast_sum, sum_pullCount, div_self hT0'.ne', hw1, sub_self]
+  have h_abs := abs_le_card_sub_one_nsmul_of_sum_eq_zero h_sum (fun c _ ↦ h_up c) (mem_univ c)
+  rw [Real.dist_eq]
+  calc |(pullCount A c T ω : ℝ) / T - w c|
+  _ ≤ (Fintype.card 𝓐 : ℝ) * (5 * ε) := h_abs.trans (by
+      rw [nsmul_eq_mul]
+      gcongr
+      exact card_univ (α := 𝓐) ▸ Nat.sub_le _ _)
+  _ < η := by nlinarith [mul_pos hε hK]
+
+end Proportions
 
 end Learning

@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.Real.Sqrt
 public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
+import LMLExplore.Algebra.Order.BigOperators.Group.Finset
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SumIntegralComparisons
 
@@ -411,24 +412,9 @@ theorem abs_pullCount_sub_mul_le {g : ℕ → ℝ} {w : ℕ → α → ℝ} {l :
   -- Every excess is at most `M`, and the excesses sum to zero.
   have hup b := pullCount_sub_mul_le_max hl0 hε (fun k hk ↦ pullCount_action_sub_mul_le hl0 hl1
     (hforced k hk) (htrack k hk) (hw k hk) (hg k hk)) b hn
-  set M := max (n₀ : ℝ) (2 * ε * n + 1)
-  have hM : 0 ≤ M := le_max_of_le_left (Nat.cast_nonneg _)
-  have hrest := sum_pullCount_sub_mul_eq_zero (A := A) (ω := ω) hl1 n
-  rw [← add_sum_erase _ _ (mem_univ a)] at hrest
-  rw [← card_univ_erase_real a, abs_le]
-  constructor
-  · -- The excess of `a` is minus the excess of the other arms, each at most `M`.
-    have : ∑ b ∈ univ.erase a, ((pullCount A b n ω : ℝ) - n * l b) ≤ ∑ _b ∈ univ.erase a, M :=
-      sum_le_sum fun b _ ↦ hup b
-    rw [sum_const, nsmul_eq_mul] at this
-    linarith
-  · rcases (univ.erase a).eq_empty_or_nonempty with h | h
-    · rw [h, sum_empty, add_zero] at hrest
-      rw [h, card_empty, Nat.cast_zero, zero_mul]
-      exact hrest.le
-    · have : (1 : ℝ) ≤ (univ.erase a).card := by exact_mod_cast h.card_pos
-      calc (pullCount A a n ω : ℝ) - n * l a ≤ M := hup a
-        _ ≤ (univ.erase a).card * M := le_mul_of_one_le_left hM this
+  have h := abs_le_card_sub_one_nsmul_of_sum_eq_zero
+    (sum_pullCount_sub_mul_eq_zero (A := A) (ω := ω) hl1 n) (fun b _ ↦ hup b) (mem_univ a)
+  rwa [← card_erase_of_mem (mem_univ a), nsmul_eq_mul, card_univ_erase_real] at h
 
 /-- **Tracking a changing sequence of targets**, the bound on the proportions of pulls after a
 fixed round in the proof of the second part of [GK16, Lemma 17]. Under the assumptions of
