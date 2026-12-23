@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.Convex.NegEntropy
 public import LMLExplore.OnlineLearning.MirrorDescent.Learner
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.OnlineLearning.ExponentiatedGradient
 
 /-!
 # Multi-scale experts
@@ -21,10 +22,11 @@ of its own scale `c a`, up to a factor logarithmic in `(∑ b, c b) / min c`.
 The algorithm is mirror descent on the simplex with the weighted negative entropy
 `weightedNegEntropy c`, whose curvature in the coordinate `a` is proportional to `c a`, run on the
 corrected losses `ℓ a + η * ℓ a ^ 2 / c a` instead of the losses `ℓ`. Its step multiplies the weight
-of expert `a` by `exp (-((η * ℓ a + m) / c a))`, where the number `m` normalizes the weights. As the
-scales differ, `m` has no closed form in general. For scales equal to `1`, the step is that of
-exponentiated gradient (`LMLExplore.OnlineLearning.isMirrorDescentStep_negEntropy_iff`), for the
-corrected losses.
+of expert `a` by `exp (-((η * ℓ' a + m) / c a))`, where `ℓ'` are the corrected losses and the number
+`m` normalizes the weights
+(`LMLExplore.OnlineLearning.isMirrorDescentStep_weightedNegEntropy_iff`). As the scales differ, `m`
+has no closed form in general. For scales equal to `1`, the step is that of exponentiated gradient
+(`LMLExplore.OnlineLearning.isMirrorDescentStep_negEntropy_iff`), for the corrected losses.
 
 With `v = η * ℓ a / c a ≤ 1 / 2`, the stability term of coordinate `a` for the corrected loss is
 `c a * x a * (exp (-(v + v ^ 2)) - 1 + (v + v ^ 2)) ≤ c a * x a * v ^ 2`, since
@@ -42,8 +44,6 @@ the regret bound, `η * ∑ a, u a * ℓ a ^ 2 / c a` per round, with no depende
 
 ## Main statements
 
-* `isMirrorDescentStep_weightedNegEntropy_iff`: the steps of mirror descent on the simplex with
-  the weighted negative entropy, and `exists_isMirrorDescentStep_weightedNegEntropy`: they exist.
 * `multiScaleExperts_regret_le`: the regret bound [Ora, Theorem 6.36], for sequences of plays.
 * `bregDiv_weightedNegEntropy_multiScalePrior_le`: the divergence of any point `u` of the simplex
   from the prior is at most `(∑ a, u a * c a) * (1 + log ((∑ b, c b) / c i))`.
@@ -71,125 +71,7 @@ open Finset Real
 
 namespace LMLExplore.OnlineLearning
 
-variable {α : Type*} [Fintype α] {c w x z ℓ : α → ℝ} {η m : ℝ}
-
-/-! ### Mirror descent steps with the weighted negative entropy -/
-
-section Step
-
-/-- For scales `c a > 0` and weights `w a > 0`, some `m` normalizes the vector
-`a ↦ w a * exp (-((v a + m) / c a))`, by the intermediate value theorem. -/
-private lemma exists_sum_mul_exp_neg_add_div_eq_one [Nonempty α] (hc : ∀ a, 0 < c a)
-    (hw : ∀ a, 0 < w a) (v : α → ℝ) : ∃ m, ∑ a, w a * exp (-((v a + m) / c a)) = 1 := by
-  have h_cont : Continuous fun m ↦ ∑ a, w a * exp (-((v a + m) / c a)) := by fun_prop
-  -- the sum tends to `0` as `m → ∞`
-  have h_lim : Filter.Tendsto (fun m ↦ ∑ a, w a * exp (-((v a + m) / c a))) Filter.atTop
-      (nhds (∑ _a : α, 0)) := by
-    refine tendsto_finsetSum _ fun a _ ↦ ?_
-    have h := (Filter.tendsto_atTop_add_const_left _ (v a) Filter.tendsto_id).atTop_div_const (hc a)
-    simpa using (tendsto_exp_neg_atTop_nhds_zero.comp h).const_mul (w a)
-  rw [sum_const_zero] at h_lim
-  obtain ⟨m₁, hm₁⟩ := (h_lim.eventually_le_const zero_lt_one).exists
-  -- at `m = c a * log (w a) - v a` the term of `a` is `1`
-  obtain ⟨a⟩ := ‹Nonempty α›
-  have h_term : w a * exp (-((v a + (c a * log (w a) - v a)) / c a)) = 1 := by
-    rw [add_sub_cancel, mul_div_cancel_left₀ _ (hc a).ne', exp_neg, exp_log (hw a),
-      mul_inv_cancel₀ (hw a).ne']
-  have hm₀ : 1 ≤ ∑ b, w b * exp (-((v b + (c a * log (w a) - v a)) / c b)) :=
-    h_term.symm.trans_le (single_le_sum
-      (f := fun b ↦ w b * exp (-((v b + (c a * log (w a) - v a)) / c b)))
-      (fun b _ ↦ (mul_pos (hw b) (exp_pos _)).le) (mem_univ a))
-  exact mem_range_of_exists_le_of_exists_ge h_cont ⟨m₁, hm₁⟩ ⟨_, hm₀⟩
-
-/-- The derivative of the weighted negative entropy at `a ↦ w a * exp (-(v a / c a))` is its
-derivative at `w` minus the linear form of coefficients `v`. -/
-private lemma weightedNegEntropyDeriv_mul_exp (hc : ∀ a, c a ≠ 0) (hw : ∀ a, 0 < w a)
-    (v : α → ℝ) :
-    weightedNegEntropyDeriv c (fun a ↦ w a * exp (-(v a / c a))) =
-      weightedNegEntropyDeriv c w - ∑ a, v a • ContinuousLinearMap.proj a := by
-  have h_log (a : α) : c a * log (w a * exp (-(v a / c a))) = c a * log (w a) - v a := by
-    rw [log_mul (hw a).ne' (exp_pos _).ne', log_exp, mul_add, mul_neg, mul_div_cancel₀ _ (hc a),
-      sub_eq_add_neg]
-  ext1 z
-  simp only [weightedNegEntropyDeriv_apply, h_log, sub_apply, sum_apply, smul_apply,
-    ContinuousLinearMap.proj_apply, smul_eq_mul, sub_mul, sum_sub_distrib]
-
-/-- **The objective of a step of mirror descent with the weighted negative entropy.** If `x` is the
-point `a ↦ w a * exp (-((η * ℓ a + m) / c a))` of the simplex, the objective `η ⟨ℓ, z⟩ + D(z, w)` at
-a point `z` of the simplex is its value at `x` plus `D(z, x)`. -/
-theorem mul_apply_add_bregDiv_weightedNegEntropy_eq (hc : ∀ a, c a ≠ 0) (hw : ∀ a, 0 < w a)
-    (hx : x ∈ simplex α) (hxm : ∀ a, x a = w a * exp (-((η * ℓ a + m) / c a)))
-    (hz : z ∈ simplex α) :
-    η * (∑ a, ℓ a • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) z +
-        bregDiv (weightedNegEntropy c) z w (weightedNegEntropyDeriv c w) =
-      η * (∑ a, ℓ a • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) x +
-        bregDiv (weightedNegEntropy c) x w (weightedNegEntropyDeriv c w) +
-        bregDiv (weightedNegEntropy c) z x (weightedNegEntropyDeriv c x) := by
-  -- the derivatives at `w` and `x` differ by the linear form of coefficients `η * ℓ a + m`, which
-  -- is `η ⟨ℓ, ·⟩ + m` on the simplex
-  have hG : weightedNegEntropyDeriv c x = weightedNegEntropyDeriv c w -
-      (1 : ℝ) • ∑ a, (η * ℓ a + m) • ContinuousLinearMap.proj a := by
-    rw [funext hxm, one_smul]
-    exact weightedNegEntropyDeriv_mul_exp hc hw _
-  have h_apply {y : α → ℝ} (hy : y ∈ simplex α) :
-      (∑ a, (η * ℓ a + m) • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) y =
-        η * (∑ a, ℓ a • ContinuousLinearMap.proj a : (α → ℝ) →L[ℝ] ℝ) y + m := by
-    simp [add_mul, sum_add_distrib, mul_sum, mul_assoc, ← mul_sum _ _ m, (mem_simplex_iff.1 hy).2]
-  have h := mul_apply_add_bregDiv_eq (F := weightedNegEntropy c) hG w x z
-  rw [h_apply hz, h_apply hx] at h
-  linarith
-
-/-- **Mirror descent steps with the weighted negative entropy** [Ora, Section 6.9]. For scales
-`c a > 0`, the steps of mirror descent on the simplex with the weighted negative entropy, from a
-point `w` with positive coordinates, with learning rate `η` and loss `ℓ`, are the points of the
-simplex of the form `a ↦ w a * exp (-((η * ℓ a + m) / c a))` for some `m`. -/
-theorem isMirrorDescentStep_weightedNegEntropy_iff (hc : ∀ a, 0 < c a) (hw : ∀ a, 0 < w a) :
-    IsMirrorDescentStep (simplex α) (weightedNegEntropy c) η
-        (∑ a, ℓ a • ContinuousLinearMap.proj a) w (weightedNegEntropyDeriv c w) x ↔
-      x ∈ simplex α ∧ ∃ m, ∀ a, x a = w a * exp (-((η * ℓ a + m) / c a)) := by
-  have hc' (a : α) : c a ≠ 0 := (hc a).ne'
-  constructor
-  · intro h
-    have := nonempty_of_mem_simplex h.mem
-    obtain ⟨m, hm⟩ := exists_sum_mul_exp_neg_add_div_eq_one hc hw fun a ↦ η * ℓ a
-    set p : α → ℝ := fun a ↦ w a * exp (-((η * ℓ a + m) / c a))
-    have hp_pos (a : α) : 0 < p a := mul_pos (hw a) (exp_pos _)
-    have hp : p ∈ simplex α := mem_simplex_iff.2 ⟨fun a ↦ (hp_pos a).le, hm⟩
-    -- the objective at `x` exceeds its value at `p` by the divergence of `x` from `p`
-    have h_le := isMinOn_iff.1 h.isMinOn p hp
-    rw [mul_apply_add_bregDiv_weightedNegEntropy_eq hc' hw hp (fun _ ↦ rfl) h.mem] at h_le
-    have hx0 := (mem_simplex_iff.1 h.mem).1
-    have h_eq := (bregDiv_weightedNegEntropy_eq_zero_iff hc hx0 hp_pos).1
-      (le_antisymm (by linarith)
-        (bregDiv_weightedNegEntropy_nonneg (fun a ↦ (hc a).le) hx0 hp_pos))
-    exact ⟨h.mem, m, fun a ↦ congrFun h_eq a⟩
-  · rintro ⟨hx, m, hm⟩
-    refine ⟨hx, isMinOn_iff.2 fun z hz ↦ ?_⟩
-    rw [mul_apply_add_bregDiv_weightedNegEntropy_eq hc' hw hx hm hz]
-    exact le_add_of_nonneg_right (bregDiv_weightedNegEntropy_nonneg (fun a ↦ (hc a).le)
-      (mem_simplex_iff.1 hz).1 fun a ↦ hm a ▸ mul_pos (hw a) (exp_pos _))
-
-/-- Steps of mirror descent on the simplex with the weighted negative entropy exist from every
-point with positive coordinates. -/
-theorem exists_isMirrorDescentStep_weightedNegEntropy [Nonempty α] (hc : ∀ a, 0 < c a)
-    (hw : ∀ a, 0 < w a) (η : ℝ) (ℓ : α → ℝ) :
-    ∃ x, IsMirrorDescentStep (simplex α) (weightedNegEntropy c) η
-      (∑ a, ℓ a • ContinuousLinearMap.proj a) w (weightedNegEntropyDeriv c w) x := by
-  obtain ⟨m, hm⟩ := exists_sum_mul_exp_neg_add_div_eq_one hc hw fun a ↦ η * ℓ a
-  exact ⟨_, (isMirrorDescentStep_weightedNegEntropy_iff hc hw).2
-    ⟨mem_simplex_iff.2 ⟨fun a ↦ (mul_pos (hw a) (exp_pos _)).le, hm⟩, m, fun _ ↦ rfl⟩⟩
-
-/-- The steps of mirror descent on the simplex with the weighted negative entropy, from a point
-with positive coordinates, have positive coordinates. -/
-theorem IsMirrorDescentStep.pos_of_weightedNegEntropy (hc : ∀ a, 0 < c a) (hw : ∀ a, 0 < w a)
-    (h : IsMirrorDescentStep (simplex α) (weightedNegEntropy c) η
-      (∑ a, ℓ a • ContinuousLinearMap.proj a) w (weightedNegEntropyDeriv c w) x)
-    (a : α) : 0 < x a := by
-  obtain ⟨-, m, hm⟩ := (isMirrorDescentStep_weightedNegEntropy_iff hc hw).1 h
-  rw [hm]
-  exact mul_pos (hw a) (exp_pos _)
-
-end Step
+variable {α : Type*} [Fintype α] {c w x ℓ : α → ℝ} {η : ℝ}
 
 /-! ### The regret bound -/
 
@@ -273,7 +155,7 @@ theorem multiScaleExperts_regret_le (hc : ∀ a, 0 < c a) (hη : 0 < η) {ℓ x 
     (fun t ↦ weightedNegEntropyDeriv c (b (t + 1)))
     (fun t ht ↦ by
       simp only [b, Nat.add_sub_cancel, smul_sum, smul_smul]
-      exact weightedNegEntropyDeriv_mul_exp (fun a ↦ (hc a).ne') (h_pos t ht.le) _)
+      exact weightedNegEntropyDeriv_mul_exp (fun a ↦ (hc a).ne') (fun a ↦ (h_pos t ht.le a).ne') _)
     (fun t ht a ↦ (hb t ht a).le)
     (fun t ht ↦ (hasFDerivAt_weightedNegEntropy c fun a ↦ (hb t ht a).ne').hasFDerivWithinAt) hu
   -- Step 2: the stability terms are at most the corrections paid by the algorithm.

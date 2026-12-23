@@ -57,9 +57,13 @@ divergence on `α → ℝ` are obtained as this special case.
   simplex for the `ℓ¹` norm.
 * `LMLExplore.convexOn_weightedNegEntropy`: with nonnegative weights, the weighted negative entropy
   is convex on the nonnegative orthant.
-* `LMLExplore.hasFDerivAt_weightedNegEntropy`, `LMLExplore.bregDiv_weightedNegEntropy`: its
-  derivative on `α → ℝ`, and its Bregman divergence
-  `∑ a, c a * (x a * log (x a / y a) - x a + y a)`.
+* `LMLExplore.hasFDerivAt_weightedNegEntropy`: at a vector `x` with nonzero coordinates, the
+  derivative of the weighted negative entropy on `α → ℝ` is `weightedNegEntropyDeriv c x`.
+* `LMLExplore.weightedNegEntropyDeriv_mul_exp`: for nonzero weights and a vector `x` with nonzero
+  coordinates, multiplying each `x a` by `exp (-(v a / c a))` subtracts the linear form of
+  coefficients `v` from the derivative.
+* `LMLExplore.bregDiv_weightedNegEntropy`: the Bregman divergence of the weighted negative entropy
+  is `∑ a, c a * (x a * log (x a / y a) - x a + y a)`, when `x a = 0` whenever `y a = 0`.
 * `LMLExplore.bregDiv_weightedNegEntropy_nonneg`,
   `LMLExplore.bregDiv_weightedNegEntropy_eq_zero_iff`: with positive weights, the divergence of a
   vector `x` with nonnegative coordinates from a vector `y` with positive coordinates is
@@ -291,6 +295,19 @@ theorem hasFDerivAt_weightedNegEntropy (c : α → ℝ) (hx : ∀ a, x a ≠ 0) 
     simpa using ((hasDerivAt_mul_log (hx a)).fun_sub (hasDerivAt_id' (x a))).const_mul (c a)
   exact HasDerivAt.comp_hasFDerivAt (h₂ := fun t ↦ c a * (t * log t - t)) x h
     (hasFDerivAt_apply (𝕜 := ℝ) a x)
+
+/-- The derivative of the weighted negative entropy at `a ↦ x a * exp (-(v a / c a))`, for nonzero
+weights `c a` and a vector `x` with nonzero coordinates, is its derivative at `x` minus the linear
+form of coefficients `v`. -/
+lemma weightedNegEntropyDeriv_mul_exp (hc : ∀ a, c a ≠ 0) (hx : ∀ a, x a ≠ 0) (v : α → ℝ) :
+    weightedNegEntropyDeriv c (fun a ↦ x a * exp (-(v a / c a))) =
+      weightedNegEntropyDeriv c x - ∑ a, v a • ContinuousLinearMap.proj a := by
+  have h_log (a : α) : c a * log (x a * exp (-(v a / c a))) = c a * log (x a) - v a := by
+    rw [log_mul (hx a) (exp_pos _).ne', log_exp, mul_add, mul_neg, mul_div_cancel₀ _ (hc a),
+      sub_eq_add_neg]
+  ext1 z
+  simp only [weightedNegEntropyDeriv_apply, h_log, sub_apply, sum_apply, smul_apply,
+    ContinuousLinearMap.proj_apply, smul_eq_mul, sub_mul, sum_sub_distrib]
 
 /-- The **Bregman divergence of the weighted negative entropy**, for its derivative
 `weightedNegEntropyDeriv c y`, is `∑ a, c a * (x a * log (x a / y a) - x a + y a)`, when
