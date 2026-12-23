@@ -11,7 +11,7 @@ import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import TauCeti.Analysis.MeanInequalities
 
 /-!
-# AM-GM in product form, two-term Hölder, and power means of exponent at most one
+# AM-GM in product form, two-term Hölder, and power means and Minkowski of exponent at most one
 
 Mathlib states the AM-GM inequality with real powers, as
 `(∏ i ∈ s, z i ^ w i) ^ (∑ i ∈ s, w i)⁻¹ ≤ (∑ i ∈ s, w i * z i) / ∑ i ∈ s, w i`
@@ -28,6 +28,8 @@ For an exponent `p ∈ [0, 1]`, the function `x ↦ x ^ p` is concave on `[0, �
 `p`-th powers of finitely many nonnegative numbers is at most the `p`-th power of their mean
 (Mathlib proves the reverse inequality for `p ≥ 1`, `Real.rpow_arith_mean_le_arith_mean_rpow`).
 We record its unweighted form, which bounds a sum of `p`-th powers of numbers of given sum.
+For the same reason Minkowski's inequality is reversed for `p ∈ (0, 1]`: on families of nonnegative
+numbers, `f ↦ (∑ i ∈ s, f i ^ p) ^ (1 / p)` is superadditive.
 
 The weighted AM-GM inequality also gives the maximum of the likelihood `∏ i, u i ^ x i` of counts
 `x` under the probability vectors `u`, attained at the empirical frequencies `x i / ∑ j, x j`
@@ -42,6 +44,9 @@ that of its type.
   `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i` [Ora, Lemma 10.3].
 * `Real.sum_rpow_le_card_rpow_mul_rpow_sum`: the power mean inequality for an exponent
   `p ∈ [0, 1]`, `∑ i ∈ s, f i ^ p ≤ #s ^ (1 - p) * (∑ i ∈ s, f i) ^ p` for `f ≥ 0` on `s`.
+* `Real.Lp_add_Lp_le_of_le_one`: the reverse Minkowski inequality for an exponent `p ∈ (0, 1]`,
+  `(∑ i ∈ s, f i ^ p) ^ (1 / p) + (∑ i ∈ s, g i ^ p) ^ (1 / p) ≤
+  (∑ i ∈ s, (f i + g i) ^ p) ^ (1 / p)` for `f, g ≥ 0` on `s`.
 * `Real.rpow_mul_rpow_add_rpow_mul_rpow_le`: for nonnegative `a₁, a₂, b₁, b₂` and `p, q ≥ 0` with
   `p + q = 1`, `a₁ ^ p * b₁ ^ q + a₂ ^ p * b₂ ^ q ≤ (a₁ + a₂) ^ p * (b₁ + b₂) ^ q`.
 
@@ -101,6 +106,54 @@ theorem sum_rpow_le_card_rpow_mul_rpow_sum {ι : Type*} (s : Finset ι) {f : ι 
   rw [mul_rpow (by positivity) (sum_nonneg hf), inv_rpow hK.le, inv_mul_le_iff₀ hK] at h
   refine h.trans_eq ?_
   rw [rpow_sub hK, rpow_one, div_eq_mul_inv, mul_assoc]
+
+/-- **The reverse Minkowski inequality** for an exponent `p ∈ (0, 1]`: for `f, g ≥ 0` on `s`,
+`(∑ i ∈ s, f i ^ p) ^ (1 / p) + (∑ i ∈ s, g i ^ p) ^ (1 / p) ≤
+(∑ i ∈ s, (f i + g i) ^ p) ^ (1 / p)`. -/
+theorem Lp_add_Lp_le_of_le_one {ι : Type*} (s : Finset ι) {f g : ι → ℝ} {p : ℝ} (hp₀ : 0 < p)
+    (hp₁ : p ≤ 1) (hf : ∀ i ∈ s, 0 ≤ f i) (hg : ∀ i ∈ s, 0 ≤ g i) :
+    (∑ i ∈ s, f i ^ p) ^ (1 / p) + (∑ i ∈ s, g i ^ p) ^ (1 / p) ≤
+      (∑ i ∈ s, (f i + g i) ^ p) ^ (1 / p) := by
+  have hF : 0 ≤ ∑ i ∈ s, f i ^ p := sum_nonneg fun i hi ↦ rpow_nonneg (hf i hi) p
+  have hG : 0 ≤ ∑ i ∈ s, g i ^ p := sum_nonneg fun i hi ↦ rpow_nonneg (hg i hi) p
+  obtain ⟨A, hA⟩ : ∃ A, A = (∑ i ∈ s, f i ^ p) ^ (1 / p) := ⟨_, rfl⟩
+  obtain ⟨B, hB⟩ : ∃ B, B = (∑ i ∈ s, g i ^ p) ^ (1 / p) := ⟨_, rfl⟩
+  have hA₀ : 0 ≤ A := hA ▸ rpow_nonneg hF _
+  have hB₀ : 0 ≤ B := hB ▸ rpow_nonneg hG _
+  have hAp : A ^ p = ∑ i ∈ s, f i ^ p := by
+    rw [hA, ← rpow_mul hF, one_div_mul_cancel hp₀.ne', rpow_one]
+  have hBp : B ^ p = ∑ i ∈ s, g i ^ p := by
+    rw [hB, ← rpow_mul hG, one_div_mul_cancel hp₀.ne', rpow_one]
+  rw [← hA, ← hB, one_div, le_rpow_inv_iff_of_pos (add_nonneg hA₀ hB₀)
+    (sum_nonneg fun i hi ↦ rpow_nonneg (add_nonneg (hf i hi) (hg i hi)) p) hp₀]
+  -- if one of the two sums vanishes, compare the powers termwise
+  rcases hA₀.eq_or_lt with hA' | hA'
+  · rw [← hA', zero_add, hBp]
+    gcongr with i hi
+    · exact hg i hi
+    · linarith [hf i hi]
+  rcases hB₀.eq_or_lt with hB' | hB'
+  · rw [← hB', add_zero, hAp]
+    gcongr with i hi
+    · exact hf i hi
+    · linarith [hg i hi]
+  -- concavity of `x ↦ x ^ p` at `f i / A` and `g i / B`, with weights `A / (A + B)`, `B / (A + B)`
+  have h_term (i : ι) (hi : i ∈ s) : (A + B) ^ p *
+      (A / (A + B) * (f i ^ p / A ^ p) + B / (A + B) * (g i ^ p / B ^ p)) ≤ (f i + g i) ^ p := by
+    have h := (concaveOn_rpow hp₀.le hp₁).2 (Set.mem_Ici.2 (div_nonneg (hf i hi) hA₀))
+      (Set.mem_Ici.2 (div_nonneg (hg i hi) hB₀)) (by positivity : 0 ≤ A / (A + B))
+      (by positivity : 0 ≤ B / (A + B)) (by field_simp)
+    simp only [smul_eq_mul, div_rpow (hf i hi) hA₀, div_rpow (hg i hi) hB₀] at h
+    refine (mul_le_mul_of_nonneg_left h (by positivity)).trans_eq ?_
+    have := hf i hi
+    have := hg i hi
+    rw [← mul_rpow (by positivity) (by positivity)]
+    congr 1
+    field_simp
+  refine le_trans (le_of_eq ?_) (sum_le_sum h_term)
+  rw [← mul_sum, sum_add_distrib, ← mul_sum, ← mul_sum, ← sum_div, ← sum_div, ← hAp, ← hBp,
+    div_self (by positivity), div_self (by positivity)]
+  field_simp
 
 /-- **The maximum likelihood of counts** [Ora, Lemma 10.3]: for nonnegative `x i` and nonnegative
 `u i` with `∑ i ∈ s, u i ≤ 1`, `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i`, with

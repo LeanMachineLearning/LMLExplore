@@ -13,6 +13,7 @@ public import TauCeti.Analysis.Convex.Strong
 public import Mathlib.Analysis.Convex.Strong
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Topology.Semicontinuity.Basic
+import TauCeti.Analysis.Convex.Midpoint
 
 /-!
 # Strong convexity through subgradients
@@ -41,6 +42,11 @@ sense at every point of `s`, including its boundary [Ora, Lemma 4.2, Theorems 4.
 The last statement is what makes the plays of follow the regularized leader and mirror descent
 with a strongly convex potential exist on closed sets that need not be bounded.
 
+Besides subgradients, midpoints also give strong convexity: an upper semicontinuous
+function that satisfies the inequality of `m`-strong convexity at the midpoints of the segments of a
+convex set is `m`-strongly convex there. This suits functions of a norm, for which the inequality at
+midpoints compares `x + y` with `x - y`.
+
 ## Main statements
 
 * `StrongConvexOn.add`: [Ora, Theorem 4.6] the sum of an `m`-strongly convex and an `n`-strongly
@@ -54,6 +60,8 @@ with a strongly convex potential exist on closed sets that need not be bounded.
   convex function, it is `(c * m)`-strongly convex.
 * `StrongConvexOn.add_add_le_of_hasSubgradientWithinAt`: [Ora, Lemma 4.2] the subgradient
   inequality `f x + g (y - x) + m / 2 * ‖y - x‖ ^ 2 ≤ f y` of a strongly convex function.
+* `Convex.strongConvexOn_of_midpoint`: an upper semicontinuous `f` with
+  `f (midpoint x y) ≤ (f x + f y) / 2 - m / 8 * ‖x - y‖ ^ 2` on a convex set is `m`-strongly convex.
 * `Convex.strongConvexOn_of_forall_exists_add_add_le`,
   `Convex.strongConvexOn_iff_forall_add_add_le`: [Ora, Lemma 4.2] the converse, and the resulting
   characterization.
@@ -238,6 +246,41 @@ theorem mul_norm_sub_le_norm_sub_of_isMinOn_add (hf : StrongConvexOn s m f) (hx 
 end StrongConvexOn
 
 namespace Convex
+
+/-- **Strong convexity from midpoints**. An upper semicontinuous function `f` on a convex set `s`
+with `f (midpoint x y) ≤ (f x + f y) / 2 - m / 8 * ‖x - y‖ ^ 2` for all `x, y ∈ s` is `m`-strongly
+convex on `s`. -/
+theorem strongConvexOn_of_midpoint (hs : Convex ℝ s) (hf : UpperSemicontinuousOn f s)
+    (h : ∀ x ∈ s, ∀ y ∈ s,
+      f (midpoint ℝ x y) ≤ (f x + f y) / 2 - m / 8 * ‖x - y‖ ^ 2) :
+    StrongConvexOn s m f := by
+  refine ⟨hs, fun x hx y hy a b ha hb hab ↦ ?_⟩
+  -- on the segment from `x` to `y`, subtracting `m / 2 * ‖x - y‖ ^ 2 * t ^ 2` leaves a midpoint
+  -- convex function of the parameter `t`
+  have hmaps : MapsTo (AffineMap.lineMap x y) (Icc (0 : ℝ) 1) s := fun _ ht ↦
+    hs.lineMap_mem hx hy ht
+  have key := TauCeti.le_chord_of_midpoint
+    (g := fun t ↦ f (AffineMap.lineMap x y t) + -(m / 2 * ‖x - y‖ ^ 2 * t ^ 2))
+    ((hf.comp AffineMap.lineMap_continuous.continuousOn hmaps).add
+      (Continuous.continuousOn (by fun_prop)).upperSemicontinuousOn)
+    (fun t ht u hu ↦ ?_) (t := b) ⟨hb, by linarith⟩
+  · rw [AffineMap.lineMap_apply_zero, AffineMap.lineMap_apply_one, AffineMap.lineMap_apply_module,
+      ← eq_sub_of_add_eq hab] at key
+    obtain rfl : a = 1 - b := by linarith
+    simp only [smul_eq_mul]
+    linarith
+  · have h_mid := h _ (hmaps ht) _ (hmaps hu)
+    have h_norm : ‖AffineMap.lineMap x y t - AffineMap.lineMap x y u‖ ^ 2 =
+        (t - u) ^ 2 * ‖x - y‖ ^ 2 := by
+      rw [show AffineMap.lineMap x y t - AffineMap.lineMap x y u = (u - t) • (x - y) by
+        simp only [AffineMap.lineMap_apply_module]; module, norm_smul, mul_pow, Real.norm_eq_abs,
+        sq_abs, ← neg_sub t u, neg_sq]
+    rw [← AffineMap.map_midpoint, h_norm] at h_mid
+    have h_real : midpoint ℝ t u = (t + u) / 2 := by
+      rw [midpoint_eq_smul_add, smul_eq_mul, invOf_eq_inv]
+      ring
+    rw [h_real] at h_mid ⊢
+    linarith
 
 /-- **Strong convexity from paraboloids below** [Ora, Lemma 4.2]. If every point `x` of a convex
 set `s` has a linear map `g` such that `f` lies above the paraboloid
