@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import LMLExplore.Data.Finset.Card
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import Mathlib.MeasureTheory.Function.JacobianOneDim
 
 /-!
@@ -96,6 +97,15 @@ theorem smoothedPValue_le_one (a : ι → 𝓢) (i : ι) {u : ℝ≥0∞} (hu : 
   exact_mod_cast (Finset.card_filter_lt_add_card_filter_eq a _ (a i)).trans_le
     (Finset.card_le_univ _)
 
+/-- The smoothed p-value for a real randomizer `u ≥ 0`, as a real number. -/
+theorem smoothedPValue_ofReal (a : ι → 𝓢) (i : ι) {u : ℝ} (hu : 0 ≤ u) :
+    smoothedPValue a i (ENNReal.ofReal u) =
+      ENNReal.ofReal ((#{j | a i < a j} + u * #{j | a j = a i}) / Fintype.card ι) := by
+  have hK : (0 : ℝ) < Fintype.card ι := Nat.cast_pos.2 (Fintype.card_pos_iff.2 ⟨i⟩)
+  rw [smoothedPValue_def, ENNReal.ofReal_div_of_pos hK, ENNReal.ofReal_add (by positivity)
+    (by positivity), ENNReal.ofReal_mul hu]
+  simp
+
 /-- The smoothed p-value is a measurable function of the scores and the randomizer. -/
 @[fun_prop]
 theorem measurable_smoothedPValue {Ω : Type*} [MeasurableSpace Ω] [TopologicalSpace 𝓢]
@@ -103,17 +113,18 @@ theorem measurable_smoothedPValue {Ω : Type*} [MeasurableSpace Ω] [Topological
     [OpensMeasurableSpace 𝓢] {a : Ω → ι → 𝓢} {u : Ω → ℝ≥0∞} (ha : Measurable a)
     (hu : Measurable u) (i : ι) : Measurable fun ω ↦ smoothedPValue (a ω) i (u ω) := by
   have h (j : ι) : Measurable fun ω ↦ a ω j := by fun_prop
-  have hlt : Measurable fun ω ↦ ∑ j, if a ω i < a ω j then (1 : ℝ≥0∞) else 0 :=
-    Finset.measurable_fun_sum _ fun j _ ↦
-      .ite (measurableSet_lt (h i) (h j)) measurable_const measurable_const
-  have heq : Measurable fun ω ↦ ∑ j, if a ω j = a ω i then (1 : ℝ≥0∞) else 0 :=
-    Finset.measurable_fun_sum _ fun j _ ↦
-      .ite (measurableSet_eq_fun (h j) (h i)) measurable_const measurable_const
-  simp only [smoothedPValue_def, Finset.card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one,
-    Nat.cast_zero]
-  exact (hlt.add (hu.mul heq)).div_const _
+  have hlt : Measurable fun ω ↦ #{j | a ω i < a ω j} :=
+    measurable_card_filter fun j ↦ measurableSet_setOfPred.1 (measurableSet_lt (h i) (h j))
+  have heq : Measurable fun ω ↦ #{j | a ω j = a ω i} :=
+    measurable_card_filter fun j ↦ measurableSet_setOfPred.1 (measurableSet_eq_fun (h j) (h i))
+  simp only [smoothedPValue_def]
+  fun_prop
 
 /-! ### A uniform point has a uniform smoothed p-value -/
+
+/-- The point `i` has its own score, so that at least one point has this score. -/
+private theorem card_filter_eq_pos (a : ι → 𝓢) (i : ι) : 0 < #{j | a j = a i} :=
+  Finset.card_pos.2 ⟨i, by simp⟩
 
 /-- The interval `(r / K, (r + m) / K]` of the smoothed p-values of the points with the score `v`,
 for `r` the number of points with a larger score, `m` the number of points with the score `v` and
@@ -142,11 +153,13 @@ private theorem sum_lintegral_pValueInterval [Nonempty ι] (a : ι → 𝓢) (h 
       congr 1
       push_cast
       ring
+    -- every point has exactly one score
+    have hcard : ∑ v ∈ Finset.univ.image a, (#{j | a j = v} : ℝ) = Fintype.card ι := by
+      exact_mod_cast (Finset.card_eq_sum_card_image a Finset.univ).symm
     rw [measure_biUnion_finset (hdisj.set_pairwise _) fun v _ ↦ hmeas v]
     simp_rw [hlen]
-    rw [← ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity, ← Finset.sum_div,
-      ← Nat.cast_sum, ← Finset.card_eq_sum_card_image, Finset.card_univ, div_self hK.ne',
-      ENNReal.ofReal_one]
+    rw [← ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity, ← Finset.sum_div, hcard]
+    simp [hK.ne']
   rw [← lintegral_biUnion_finset (hdisj.set_pairwise _) fun v _ ↦ hmeas v]
   refine setLIntegral_congr (ae_eq_of_subset_of_measure_ge hsub ?_
     (Finset.measurableSet_biUnion _ fun v _ ↦ hmeas v).nullMeasurableSet (by simp))
@@ -161,7 +174,7 @@ private theorem card_mul_lintegral_smoothedPValue (a : ι → 𝓢) (i : ι) (g 
   have hK : (0 : ℝ) < Fintype.card ι := Nat.cast_pos.2 Fintype.card_pos
   set r : ℕ := #{j | a i < a j} with hr
   set m : ℕ := #{j | a j = a i} with hm
-  have hm0 : (0 : ℝ) < m := Nat.cast_pos.2 (Finset.card_pos.2 ⟨i, by simp⟩)
+  have hm0 : (0 : ℝ) < m := Nat.cast_pos.2 (card_filter_eq_pos a i)
   -- the interval is the image of `(0, 1]` by `u ↦ (m / K) * u + r / K`
   have himage : (fun u : ℝ ↦ m / Fintype.card ι * u + r / Fintype.card ι) '' Ioc 0 1 =
       pValueInterval a (a i) := by
@@ -170,10 +183,7 @@ private theorem card_mul_lintegral_smoothedPValue (a : ι → 𝓢) (i : ι) (g 
     congr 1 <;> push_cast <;> ring
   have hp (u : ℝ) (hu : u ∈ Ioc (0 : ℝ) 1) : smoothedPValue a i (ENNReal.ofReal u) =
       ENNReal.ofReal (m / Fintype.card ι * u + r / Fintype.card ι) := by
-    rw [smoothedPValue_def, ← hr, ← hm, ← ENNReal.ofReal_natCast r, ← ENNReal.ofReal_natCast m,
-      ← ENNReal.ofReal_natCast (Fintype.card ι), ← ENNReal.ofReal_mul hu.1.le,
-      ← ENNReal.ofReal_add (by positivity) (by have := hu.1; positivity),
-      ← ENNReal.ofReal_div_of_pos hK]
+    rw [smoothedPValue_ofReal a i hu.1.le, ← hr, ← hm]
     congr 1
     ring
   rw [← himage, lintegral_image_eq_lintegral_deriv_mul_of_monotoneOn (f' := fun _ ↦ m / _)
@@ -198,9 +208,8 @@ theorem sum_lintegral_smoothedPValue (a : ι → 𝓢) (g : ℝ≥0∞ → ℝ�
   have h (i : ι) : ∫⁻ u in Icc (0 : ℝ) 1, g (smoothedPValue a i (ENNReal.ofReal u)) =
       (#{j | a j = a i} : ℝ≥0∞)⁻¹ *
         (Fintype.card ι * ∫⁻ x in pValueInterval a (a i), g (ENNReal.ofReal x)) := by
-    have hm : #{j | a j = a i} ≠ 0 := (Finset.card_pos.2 ⟨i, by simp⟩).ne'
     rw [← card_mul_lintegral_smoothedPValue, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by exact_mod_cast hm) (by simp), one_mul]
+      ENNReal.inv_mul_cancel (by exact_mod_cast (card_filter_eq_pos a i).ne') (by simp), one_mul]
   simp_rw [h]
   -- group the points by their scores
   rw [Finset.sum_comp (fun v ↦ (#{j | a j = v} : ℝ≥0∞)⁻¹ *
@@ -208,7 +217,7 @@ theorem sum_lintegral_smoothedPValue (a : ι → 𝓢) (g : ℝ≥0∞ → ℝ�
     ← restrict_Ioc_eq_restrict_Icc, ← sum_lintegral_pValueInterval a, Finset.mul_sum]
   refine Finset.sum_congr rfl fun v hv ↦ ?_
   obtain ⟨i, -, rfl⟩ := Finset.mem_image.1 hv
-  have hm : #{j | a j = a i} ≠ 0 := (Finset.card_pos.2 ⟨i, by simp⟩).ne'
-  rw [nsmul_eq_mul, ← mul_assoc, ENNReal.mul_inv_cancel (by exact_mod_cast hm) (by simp), one_mul]
+  rw [nsmul_eq_mul, ← mul_assoc,
+    ENNReal.mul_inv_cancel (by exact_mod_cast (card_filter_eq_pos a i).ne') (by simp), one_mul]
 
 end ProbabilityTheory

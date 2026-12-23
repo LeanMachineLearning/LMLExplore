@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import TauCeti.Probability.Exchangeability.Basic
+import LMLExplore.Probability.Process.PathLaw.Basic
 import Mathlib.Logic.Equiv.Fin.Basic
 
 /-!
@@ -18,7 +19,7 @@ that is symmetric in the first `n` of them. Then the first `n` coordinates are s
 under the measure of density `g (X 0, …, X n)` with respect to `μ`. The function may treat the last
 coordinate apart: an event that compares it with the others tells nothing about their order. This
 is the step from `n + 1` to `n` observations in the backward induction that proves the independence
-of the ranks, and of the conformal p-values, of successive observations.
+of the conformal p-values of successive observations.
 
 ## Main statements
 
@@ -62,8 +63,8 @@ theorem ExchangeableAt.withDensity {μ : Measure Ω} {X : ℕ → Ω → α} {n 
         ∫⁻ x, Φ x ∂blockLaw μ X fun i ↦ (ρ' i).val := by
     have hs : NullMeasurableSet ((fun ω i ↦ X (ρ i) ω) ⁻¹' B) μ :=
       (AEMeasurable.of_eval fun i ↦ hXn (ρ i)).nullMeasurable hB
-    rw [withDensity_apply₀ _ hs, ← lintegral_indicator₀ hs, blockLaw_def,
-      lintegral_map' hΦ.aemeasurable (AEMeasurable.of_eval fun i ↦ hX (ρ' i))]
+    rw [withDensity_apply₀ _ hs, ← lintegral_indicator₀ hs,
+      lintegral_blockLaw (fun i ↦ hX (ρ' i)) hΦ.aemeasurable]
     refine lintegral_congr fun ω ↦ ?_
     by_cases hω : (fun i ↦ X (ρ i) ω) ∈ B <;>
       simp [Φ, Set.indicator, hω, hρ, hg_perm ρ' hρ_last fun i ↦ X i ω]

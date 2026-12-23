@@ -11,10 +11,12 @@ public import LMLExplore.EValues.PVariable
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.EValues.Null.SuperUniform
-import LMLExplore.EValues.TestSupermartingale.Predictor
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Exchangeability.WithDensity
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Probability.Independence.Integration
+import LMLExplore.Probability.Kernel.CondLaw
+import LMLExplore.Probability.Process.PathLaw.Basic
 
 /-!
 # Conformal p-values of an exchangeable sequence and conformal test martingales
@@ -51,7 +53,8 @@ unrelated.
 
 * `ProbabilityTheory.lintegral_prod_nonconformityMeasure`: for nonconformity measures `F k` whose
   scores have the average `c k` on every sample, the product over `k < n` of the scores of `Z k`
-  among `Z 0, …, Z k` has expectation `∏ k < n, c k` when `Z 0, …, Z (n - 1)` are exchangeable.
+  among `Z 0, …, Z k` has integral `μ univ * ∏ k < n, c k` when `Z 0, …, Z (n - 1)` are exchangeable
+  under the measure `μ`: its expectation is `∏ k < n, c k` when `μ` is a probability measure.
 * `ProbabilityTheory.lintegral_prod_comp_conformalPValue`: the expectation of a product of
   functions of the conformal p-values is the product of their integrals over `[0, 1]`.
 * `ProbabilityTheory.map_conformalPValue`, `ProbabilityTheory.iIndepFun_conformalPValue`: the
@@ -113,11 +116,10 @@ theorem lintegral_prod_nonconformityMeasure {F : ∀ n, (Fin (n + 1) → 𝓩) �
     have hmass : ∫⁻ ω, F n (fun i ↦ Z i ω) (Fin.last n) ∂μ = c n * μ univ := by
       have h := (hF n).card_mul_lintegral (hμ.prefixLaw_mem_exchangeableLaws hZ) (Fin.last n)
       simp_rw [hc] at h
-      rw [prefixLaw_def, blockLaw_def,
-        lintegral_map' ((hF n).measurable_apply _).aemeasurable (hZn le_rfl), lintegral_const,
-        Measure.map_apply_of_aemeasurable (hZn le_rfl) .univ, preimage_univ, mul_assoc,
-        Fintype.card_fin, Nat.cast_add_one] at h
-      exact (ENNReal.mul_right_inj (by simp) (by finiteness)).1 h
+      rw [lintegral_prefixLaw hZ ((hF n).measurable_apply _).aemeasurable,
+        lintegral_prefixLaw hZ aemeasurable_const] at h
+      refine (ENNReal.mul_right_inj (a := n + 1) (by simp) (by finiteness)).1 ?_
+      simpa [mul_assoc] using h
     -- the previous observations remain exchangeable under the measure reweighted by that score
     have hν := hμ.withDensity hZ ((hF n).measurable_apply (Fin.last n))
       fun σ hσ z ↦ by simp [(hF n).comp_perm, hσ]
@@ -164,6 +166,11 @@ private theorem measurable_naturalLT_comp_conformalPValue (hA : ∀ n, IsNonconf
   hf.comp_prodMk_of_le (Filtration.mono _ n.le_succ)
     (Filtration.measurable_naturalLT _ n.lt_succ_self)
 
+/-- A measure under which the randomizers are uniform on `[0, 1]` is a probability measure. -/
+private theorem isProbabilityMeasure_of_randomizers {P : Measure Ω} (hU : ∀ n, Measurable (U n))
+    (hU_law : ∀ n, P.map (U n) = volume.restrict (Icc 0 1)) : IsProbabilityMeasure P :=
+  isProbabilityMeasure_of_map_eq_volume_restrict_Icc (hU 0).aemeasurable (hU_law 0)
+
 section Law
 
 variable {P : Measure Ω} (hA : ∀ n, IsNonconformityMeasure (A n))
@@ -179,7 +186,7 @@ private theorem lintegral_prod_range_comp_conformalPValue (n : ℕ) {g : ℕ →
     (hg : ∀ k, Measurable (g k)) :
     ∫⁻ ω, ∏ k ∈ range n, g k (conformalPValue A Z U k ω) ∂P =
       ∏ k ∈ range n, ∫⁻ u in Icc (0 : ℝ) 1, g k (ENNReal.ofReal u) := by
-  have := isProbabilityMeasure_of_map_eq_volume_restrict_Icc (hU 0).aemeasurable (hU_law 0)
+  have := isProbabilityMeasure_of_randomizers hU hU_law
   -- the function of the randomizer `u` and the sample `z` that round `k` contributes
   let G (k : ℕ) (z : Fin (k + 1) → 𝓩) (i : Fin (k + 1)) (u : ℝ) : ℝ≥0∞ :=
     g k (smoothedPValue (A k z) i (ENNReal.ofReal u))
@@ -218,7 +225,6 @@ theorem lintegral_prod_comp_conformalPValue (s : Finset ℕ) {g : ℕ → ℝ≥
     (hg : ∀ k ∈ s, Measurable (g k)) :
     ∫⁻ ω, ∏ k ∈ s, g k (conformalPValue A Z U k ω) ∂P =
       ∏ k ∈ s, ∫⁻ u in Icc (0 : ℝ) 1, g k (ENNReal.ofReal u) := by
-  have := isProbabilityMeasure_of_map_eq_volume_restrict_Icc (hU 0).aemeasurable (hU_law 0)
   -- complete `s` to an initial segment, with the function `1` for the added times
   obtain ⟨n, hn⟩ := s.exists_nat_subset_range
   have h := lintegral_prod_range_comp_conformalPValue hA hZ hU hZ_exch hU_indep hU_law hUZ n
@@ -262,25 +268,6 @@ theorem iIndepFun_conformalPValue : iIndepFun (conformalPValue A Z U) P := by
     ← lintegral_indicator_one (hB k hk),
     lintegral_map (measurable_one.indicator (hB k hk)) ENNReal.measurable_ofReal]
 
-/-- **Freezing the bet of a round**: for a function `f` of the previous conformal p-values and of
-one variable, the integral of `f ω (p n ω)`, for `p n` the conformal p-value of time `n`, over an
-event `t` known from the previous ones, is that of the integral of `f ω` over `[0, 1]`. -/
-private theorem setLIntegral_comp_conformalPValue {n : ℕ} {f : Ω → ℝ≥0∞ → ℝ≥0∞}
-    (hf : Measurable[(Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU) n).prod
-      inferInstance] (Function.uncurry f)) {t : Set Ω}
-    (ht : MeasurableSet[Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU) n] t) :
-    ∫⁻ ω in t, f ω (conformalPValue A Z U n ω) ∂P =
-      ∫⁻ ω in t, (∫⁻ u in Icc (0 : ℝ) 1, f ω (ENNReal.ofReal u)) ∂P := by
-  have := isProbabilityMeasure_of_map_eq_volume_restrict_Icc (hU 0).aemeasurable (hU_law 0)
-  have hp := measurable_conformalPValue hA hZ hU
-  -- the p-value is independent of the previous ones, hence uniform given them
-  have hlaw := hasCondLaw_of_indep (Filtration.le _ n) (Filtration.indep_naturalLT hp
-    (iIndepFun_conformalPValue hA hZ hU hZ_exch hU_indep hU_law hUZ) n)
-    ⟨(hp n).aemeasurable, map_conformalPValue hA hZ hU hZ_exch hU_indep hU_law hUZ n⟩
-  rw [hlaw.setLIntegral_comp (Filtration.le _ n) hf ht]
-  exact lintegral_congr fun ω ↦
-    lintegral_map (hf.comp measurable_prodMk_left) ENNReal.measurable_ofReal
-
 end Law
 
 /-! ### Conformal test martingales -/
@@ -308,6 +295,29 @@ theorem isExactPVar_conformalPValue (n : ℕ) :
   exact ⟨⟨hp, fun P hP α ↦ (h P hP α).trans_le (min_le_left _ _)⟩,
     fun P hP α hα ↦ (h P hP α).trans (min_eq_left hα)⟩
 
+/-- **Freezing the bet of a round**: under a member of the null, for a function `f` of the previous
+conformal p-values and of one variable, the integral of `f ω (p n ω)`, for `p n` the conformal
+p-value of time `n`, over an event `t` known from the previous ones, is that of the integral of
+`f ω` over `[0, 1]`. -/
+private theorem setLIntegral_comp_conformalPValue {P : Measure Ω} (hP : P ∈ S) {n : ℕ}
+    {f : Ω → ℝ≥0∞ → ℝ≥0∞}
+    (hf : Measurable[(Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU) n).prod
+      inferInstance] (Function.uncurry f)) {t : Set Ω}
+    (ht : MeasurableSet[Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU) n] t) :
+    ∫⁻ ω in t, f ω (conformalPValue A Z U n ω) ∂P =
+      ∫⁻ ω in t, (∫⁻ u in Icc (0 : ℝ) 1, f ω (ENNReal.ofReal u)) ∂P := by
+  have := isProbabilityMeasure_of_randomizers hU (hU_law P hP)
+  have hp := measurable_conformalPValue hA hZ hU
+  -- the p-value is independent of the previous ones, hence uniform given them
+  have hlaw := hasCondLaw_of_indep (Filtration.le _ n) (Filtration.indep_naturalLT hp
+    (iIndepFun_conformalPValue hA hZ hU (hZ_exch P hP) (hU_indep P hP) (hU_law P hP)
+      (hUZ P hP)) n)
+    ⟨(hp n).aemeasurable, map_conformalPValue hA hZ hU (hZ_exch P hP) (hU_indep P hP)
+      (hU_law P hP) (hUZ P hP) n⟩
+  rw [hlaw.setLIntegral_comp (Filtration.le _ n) hf ht]
+  exact lintegral_congr fun ω ↦
+    lintegral_map (hf.comp measurable_prodMk_left) ENNReal.measurable_ofReal
+
 /-- **Conformal test martingales** [Vov21, (7), (8)]. Under every member of the null `S`, let `Z`
 be exchangeable and the randomizers `U k` be independent, uniform on `[0, 1]` and independent of
 `Z`. Let the bet `f k ω` of round `k` be a function of integral one over `[0, 1]` that is known from
@@ -320,11 +330,10 @@ theorem isTestMartingale_prod_conformalPValue {f : ℕ → Ω → ℝ≥0∞ →
     IsTestMartingale (fun n ω ↦ ∏ k ∈ range n, f k ω (conformalPValue A Z U k ω))
       (Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU)) S := by
   have hfp (k : ℕ) := measurable_naturalLT_comp_conformalPValue hA hZ hU (hf k)
-  refine isTestMartingale_prod (fun P hP ↦ (isProbabilityMeasure_of_map_eq_volume_restrict_Icc
-    (hU 0).aemeasurable (hU_law P hP 0)).measure_univ.le) hfp fun k ↦
+  refine isTestMartingale_prod (fun P hP ↦
+    (isProbabilityMeasure_of_randomizers hU (hU_law P hP)).measure_univ.le) hfp fun k ↦
     ⟨(hfp k).mono (Filtration.le _ _) le_rfl, fun P hP t ht ↦ ?_⟩
-  rw [setLIntegral_comp_conformalPValue hA hZ hU (hZ_exch P hP) (hU_indep P hP) (hU_law P hP)
-    (hUZ P hP) (hf k) ht]
+  rw [setLIntegral_comp_conformalPValue hA hZ hU hZ_exch hU_indep hU_law hUZ hP (hf k) ht]
   simp [hf1]
 
 /-- **Conformal test supermartingales**. In the setting of
@@ -339,11 +348,10 @@ theorem isTestSupermartingale_prod_conformalPValue {f : ℕ → Ω → ℝ≥0�
     IsTestSupermartingale (fun n ω ↦ ∏ k ∈ range n, f k ω (conformalPValue A Z U k ω))
       (Filtration.naturalLT _ (measurable_conformalPValue hA hZ hU)) S := by
   have hfp (k : ℕ) := measurable_naturalLT_comp_conformalPValue hA hZ hU (hf k)
-  refine isTestSupermartingale_prod (fun P hP ↦ (isProbabilityMeasure_of_map_eq_volume_restrict_Icc
-    (hU 0).aemeasurable (hU_law P hP 0)).measure_univ.le) hfp fun k ↦
+  refine isTestSupermartingale_prod (fun P hP ↦
+    (isProbabilityMeasure_of_randomizers hU (hU_law P hP)).measure_univ.le) hfp fun k ↦
     ⟨(hfp k).mono (Filtration.le _ _) le_rfl, fun P hP t ht ↦ ?_⟩
-  rw [setLIntegral_comp_conformalPValue hA hZ hU (hZ_exch P hP) (hU_indep P hP) (hU_law P hP)
-    (hUZ P hP) (hf k) ht]
+  rw [setLIntegral_comp_conformalPValue hA hZ hU hZ_exch hU_indep hU_law hUZ hP (hf k) ht]
   exact (lintegral_mono (hf1 k)).trans_eq (by simp)
 
 end TestMartingale
