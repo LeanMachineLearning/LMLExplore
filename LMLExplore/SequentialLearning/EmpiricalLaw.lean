@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LeanMachineLearning.SequentialLearning.SumRewards
+public import LMLExplore.SequentialLearning.SumRewards
 public import TauCeti.Probability.Process.EmpiricalMeasure
 
 import LMLExplore.Probability.Kernel.Basic
@@ -52,6 +52,8 @@ Degenne, Apache 2.0), restated through LML's `pullCount`, with the uniform law a
   key gives an outcome set the proportion of its visits with an outcome in the set.
 * `LMLExplore.integral_empiricalLaw`, `LMLExplore.lintegral_empiricalLaw`: integrating against
   the empirical law of a visited key averages over its visits.
+* `LMLExplore.empiricalLaw_eq_empiricalFiniteMeasure_armObs`: the empirical law of a visited key is
+  the empirical measure of its observations, in the order of the visits.
 * `LMLExplore.measurable_empiricalLaw`, `LMLExplore.adapted_empiricalLaw`: measurability in the
   observations.
 
@@ -213,6 +215,18 @@ lemma empMean_eq_integral_empiricalLaw {Ω : Type*} {A : ℕ → Ω → α} {R :
     empMean A R a t ω = ∫ z, z ∂(empiricalLaw (range t) (A · ω) (R · ω) a) := by
   rw [integral_empiricalLaw (f := fun z : ℝ ↦ z) h stronglyMeasurable_id, empMean, sumRewards,
     ← sum_filter, smul_eq_mul, div_eq_inv_mul, pullCount]
+
+/-- The empirical law of the outcomes at the visits of a pulled arm before round `t` is Tau Ceti's
+empirical measure of the observations `armObs` of the arm. -/
+lemma empiricalLaw_eq_empiricalFiniteMeasure_armObs {Ω : Type*} {A : ℕ → Ω → α} {Y : ℕ → Ω → β}
+    {t : ℕ} {ω : Ω} (h : pullCount A a t ω ≠ 0) :
+    empiricalLaw (range t) (A · ω) (Y · ω) a =
+      (TauCeti.Probability.empiricalFiniteMeasure (armObs A Y a t ω) : Measure β) := by
+  -- the Dirac masses at the observations add up to those at the outcomes of the visits
+  have hsum := sum_armObs (A := A) (fun n ω ↦ Measure.dirac (Y n ω)) a t ω
+  simp only [armObs_def, sumRewards, ← sum_filter] at hsum
+  rw [empiricalLaw_eq_smul_sum h, TauCeti.Probability.empiricalFiniteMeasure_toMeasure,
+    ← smul_sum, armObs_def, hsum, Fintype.card_fin, pullCount]
 
 /-- The visits of a key `a` before time `k` by a finite family `j ↦ x · · j` of processes, with one
 visit per process at every time, are the sum over the family of the visits of `a` by each

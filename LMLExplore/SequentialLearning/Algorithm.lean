@@ -66,6 +66,9 @@ the whole trajectory.
 * `Learning.IsAlgEnvSeq.exists_comp_feedback_bandit`: a run against `Environment.bandit ν` in which
   only a function `f` of the feedbacks is seen is a run of some algorithm against
   `Environment.bandit (ν.map f)`.
+* `Learning.IsAlgEnvSeq.exists_comp_action_bandit`: a run against `Environment.bandit ν` in which
+  the law of the arm `a` is `ν' (f a)` is, for the actions `f(A)`, a run of some algorithm against
+  `Environment.bandit ν'`.
 * `Learning.init_history`: the history of the first `n` rounds is the initial segment `Fin.init`
   of the history of the first `n + 1` rounds.
 * `Learning.feedbackSeq_history_of_lt`: before time `n`, the sequence `Hist.feedbackSeq` of the
@@ -209,6 +212,29 @@ lemma IsAlgEnvSeq.exists_comp_feedback_bandit [IsFiniteMeasure P] [StandardBorel
     ext p : 1
     simp only [Kernel.map_apply _ hf, feedback_bandit, Kernel.comap_apply, Kernel.prodMkLeft_apply]
   have h_feedback := (h.hasCondDistrib_feedback n).comp_left hf
+  rw [h_ker] at h_feedback
+  exact h_feedback.comp_right
+
+/-- **A bandit run whose arm laws depend on a function of the actions.** Let `A` and `Y` be the
+actions and the feedbacks of a run against the stochastic bandit `Environment.bandit ν`, let `f` be
+a measurable function of the actions, with values in a nonempty standard Borel space, and suppose
+that the law of the arm `a` is `ν' (f a)`. Then `f(A)` and `Y` are a run of some algorithm against
+the stochastic bandit `Environment.bandit ν'`. -/
+lemma IsAlgEnvSeq.exists_comp_action_bandit [IsFiniteMeasure P] {𝓑 : Type*}
+    {m𝓑 : MeasurableSpace 𝓑} [StandardBorelSpace 𝓑] [Nonempty 𝓑] {ν : Kernel 𝓐 𝓨} [IsMarkovKernel ν]
+    {ν' : Kernel 𝓑 𝓨} [IsMarkovKernel ν'] {O : ℕ → Ω → Unit} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨}
+    {alg : Algorithm Unit 𝓐 𝓨} (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓐 → 𝓑}
+    (hf : Measurable f) (hν : ∀ a, ν a = ν' (f a)) :
+    ∃ alg', IsAlgEnvSeq (noObs Ω) (fun n ω ↦ f (A n ω)) Y alg' (Environment.bandit ν') P := by
+  refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib (fun n ↦ hf.comp (h.measurable_action n))
+    h.measurable_feedback fun n ↦ ?_
+  -- the history of the `f(A)` and of the feedbacks is a function of the history of the run
+  have hg : Measurable fun p : (Hist Unit 𝓐 𝓨 n × Unit) × 𝓐 ↦
+      (Hist.mapAction f p.1.1, f p.2) := by fun_prop
+  have h_ker : (Environment.bandit ν).feedback n = (ν'.prodMkLeft _).comap _ hg := by
+    ext p : 1
+    simp only [feedback_bandit, Kernel.comap_apply, Kernel.prodMkLeft_apply, hν]
+  have h_feedback := h.hasCondDistrib_feedback n
   rw [h_ker] at h_feedback
   exact h_feedback.comp_right
 

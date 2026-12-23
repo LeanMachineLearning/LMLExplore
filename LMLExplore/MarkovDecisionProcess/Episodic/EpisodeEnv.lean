@@ -36,8 +36,10 @@ sequence is `M.episodeLaw H μ π`.
 Under `M.statesLaw H μ π`, the first state has law `μ`, and the state of the step `h + 1` has
 conditional law `∫ P_h(· | s_h, a) dπ_h(a | s_h)` given the states `s_0, …, s_h`
 (`hasCondDistrib_statesLaw`). This comes from the same property along every run of `π`
-(`hasCondDistrib_obs_fst_add_one_states`). Under `M.episodeLaw H μ π`, the expected sum of the
-rewards is the value `∫ V^π_0 dμ` of `π` (`integral_sum_episodeLaw`).
+(`hasCondDistrib_obs_fst_add_one_states`). Under `M.episodeLaw H μ π`, the reward of the step `h`
+and the next state have the joint conditional law `∫ R_h(s_h, a) ⊗ P_h(s_h, a) dπ_h(a | s_h)` given
+the past states and rewards (`hasCondDistrib_episodeLaw`), and the expected sum of the rewards is
+the value `∫ V^π_0 dμ` of `π` (`integral_sum_episodeLaw`).
 
 The conditional laws of the next states give the chain rule for the relative entropy between the
 state laws of two episodic MDPs `M` and `M'` played with the same policy from the same initial
@@ -90,6 +92,11 @@ lemmas instead of the source's iterated Markov property along an episode.
 
 ## Main statements
 
+* `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_feedback_obs_fst_add_one_states`: along a run
+  of the Markov policy `π` in `M.augmented` started at the step `h₀`, the pair of the reward of
+  round `n` and of the state of round `n + 1` has conditional law
+  `∫ R_{h₀+n}(s_n, a) ⊗ P_{h₀+n}(s_n, a) dπ_{h₀+n}(a | s_n)` given the states of the rounds
+  `0, …, n` and the rewards of the rounds `0, …, n - 1`.
 * `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_obs_fst_add_one_states`: along a run of the
   Markov policy `π` in `M.augmented` started at the step `h₀`, the state of round `n + 1` has
   conditional law `∫ P_{h₀+n}(· | s_n, a) dπ_{h₀+n}(a | s_n)` given the states of the rounds
@@ -101,6 +108,9 @@ lemmas instead of the source's iterated Markov property along an episode.
   `Learning.MDP.Episodic.EpisodicMDP.hasLaw_statesLaw_zero`,
   `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_statesLaw`: the law of each state, the law of
   the first state and the conditional law of each next state under `M.statesLaw H μ π`.
+* `Learning.MDP.Episodic.EpisodicMDP.hasCondDistrib_episodeLaw`: the joint conditional law of the
+  reward of a step and of the next state given the past of the episode, under
+  `M.episodeLaw H μ π`.
 * `Learning.MDP.Episodic.EpisodicMDP.episodeLaw_deterministic_of_hasRewardFn`: for deterministic
   rewards, the law of an episode of a deterministic Markov policy is the image of the law of its
   state sequence.
@@ -186,28 +196,81 @@ private lemma measurable_snocStates (n : ℕ) :
   | last => simpa [snocStates] using measurable_snd
   | cast i => simp only [snocStates, Fin.snoc_castSucc]; fun_prop
 
-/-- The kernel of the next augmented state given the past and the action of round `n`, composed
-with the policy and restricted to the states at the step `k`, is the kernel of the next state
-given the past states. -/
-private lemma comap_map_fst_snd_compProd_augmented (M : EpisodicMDP 𝓢 𝓐) (π : ℕ → Kernel 𝓢 𝓐)
+/-- The kernel of the reward and the next augmented state given the past and the action of round
+`n`, composed with the policy and restricted to the states at the step `k`, is the kernel of the
+reward and the next state given the state of the step `k`. -/
+private lemma comap_map_snd_compProd_augmented (M : EpisodicMDP 𝓢 𝓐) (π : ℕ → Kernel 𝓢 𝓐)
     [∀ h, IsMarkovKernel (π h)] (n k : ℕ) :
     ((Kernel.prodMkLeft (Hist (𝓢 × ℕ) 𝓐 ℝ n) (augMarkovPolicy π) ⊗ₖ
-      M.augmented.P.comap (fun p ↦ (p.1.2, p.2)) (by fun_prop)).snd.map Prod.fst).comap
-        (fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, k))) (by fun_prop) =
-      ((M.trans k ∘ₖ (Kernel.id ×ₖ π k)).comap (fun τ ↦ τ (Fin.last n))
-        (measurable_pi_apply _)).comap (snocStates (𝓐 := 𝓐)) (measurable_snocStates n) := by
+      (M.augmented.R ×ₖ M.augmented.P).comap (fun p ↦ (p.1.2, p.2)) (by fun_prop)).snd.map
+        (Prod.map id Prod.fst)).comap
+          (fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, k))) (by fun_prop) =
+      ((M.reward k ×ₖ M.trans k) ∘ₖ (Kernel.id ×ₖ π k)).comap Prod.snd measurable_snd := by
   ext p t ht
+  have hm : Measurable (Prod.map id Prod.fst : ℝ × 𝓢 × ℕ → ℝ × 𝓢) := by fun_prop
+  -- at the step `k`, the pair of the reward and the next augmented state has its step forgotten
+  have hker (a : 𝓐) : ((M.augmented.R ×ₖ M.augmented.P) ((p.2, k), a))
+      (Prod.map id Prod.fst ⁻¹' t) = (M.reward k ×ₖ M.trans k) (p.2, a) t := by
+    rw [← Measure.map_apply hm ht, Kernel.prod_apply, Kernel.prod_apply, augmented_R_apply,
+      augmented_P_apply, ← Measure.map_prod_map _ _ measurable_id measurable_fst,
+      Measure.map_map measurable_fst (by fun_prop)]
+    simp [Function.comp_def]
+  have := (M.reward k ×ₖ M.trans k).measurable_coe ht
   -- unfold the composite kernels at `p`, then integrate against the Dirac mass at `p.2`
-  have := (M.trans k).measurable_coe ht
-  simp (disch := measurability) [Kernel.map_apply', Kernel.snd_apply', Kernel.compProd_apply,
-    Kernel.comp_apply', Kernel.prod_apply, Kernel.id_apply, Measure.dirac_prod, lintegral_map,
-    snocStates, Set.preimage_preimage]
+  rw [Kernel.comap_apply, Kernel.map_apply' _ hm _ ht, Kernel.snd_apply' _ _ (hm ht),
+    Kernel.compProd_apply (measurable_snd (hm ht)), Kernel.comap_apply, Kernel.comp_apply' _ _ _ ht,
+    Kernel.prod_apply, Kernel.id_apply, Measure.dirac_prod, lintegral_map this (by fun_prop)]
+  simp only [Kernel.prodMkLeft_apply, Kernel.comap_apply, augMarkovPolicy_apply]
+  exact lintegral_congr hker
 
 section Runs
 
 variable [Nonempty 𝓢] {M : EpisodicMDP 𝓢 𝓐} {π : ℕ → Kernel 𝓢 𝓐} [∀ h, IsMarkovKernel (π h)]
   {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {O : ℕ → Ω → 𝓢 × ℕ} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → ℝ}
+
+/-- **The reward and the next state given the past**: along a run of the Markov policy `π` in the
+augmented MDP started at the step `h₀`, the pair of the reward of round `n` and of the state of
+round `n + 1` has conditional law `∫ R_{h₀+n}(s_n, a) ⊗ P_{h₀+n}(s_n, a) dπ_{h₀+n}(a | s_n)` given
+the states `s_0, …, s_n` and the rewards `r_0, …, r_{n-1}`. -/
+theorem hasCondDistrib_feedback_obs_fst_add_one_states {μ : Measure (𝓢 × ℕ)}
+    [IsProbabilityMeasure μ] {h₀ : ℕ} (hμ : ∀ᵐ p ∂μ, p.2 = h₀)
+    (h : IsAlgEnvSeq O A Y (Algorithm.markov fun _ ↦ augMarkovPolicy π) (M.augmented.env μ) P)
+    (n : ℕ) :
+    HasCondDistrib (fun ω ↦ (Y n ω, (O (n + 1) ω).1))
+      (fun ω ↦ ((fun i : Fin (n + 1) ↦ (O i ω).1), fun i : Fin n ↦ Y i ω))
+      ((((M.reward (h₀ + n) ×ₖ M.trans (h₀ + n)) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap
+        (fun τ ↦ τ (Fin.last n)) (measurable_pi_apply _)).prodMkRight (Fin n → ℝ)) P := by
+  -- the reward and the next augmented state given the history, the state and the action
+  have hO := (M.augmented.isKeyDetermined_env μ).hasCondDistrib_feedback_obs_add_one h n
+  -- integrate out the action, drawn from `π` given the history and the state of round `n`
+  have hS := ((h.hasCondDistrib_action_history_obs_markov n).compProd hO).snd.comp_left
+    (f := Prod.map id Prod.fst) (by fun_prop)
+  -- the step of round `n` is almost surely `h₀ + n`
+  have hae : (fun ω ↦ (history O A Y n ω, O n ω)) =ᵐ[P]
+      (fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, h₀ + n))) ∘
+        fun ω ↦ (history O A Y n ω, (O n ω).1) := by
+    filter_upwards [ae_obs_snd_eq hμ h n] with ω hω
+    simp [← hω]
+  have he : MeasurableEmbedding fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, h₀ + n)) :=
+    MeasurableEmbedding.id.prodMap (measurableEmbedding_prod_mk_right (h₀ + n))
+  have hS' := (hS.congr hae.symm .rfl).of_measurableEmbedding_comp_right he
+  rw [comap_map_snd_compProd_augmented] at hS'
+  -- the resulting kernel only depends on the states and the rewards of the past
+  have hf : Measurable fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦
+      (snocStates p, fun i ↦ (p.1 i).feedback) := (measurable_snocStates n).prodMk (by fun_prop)
+  have h_ker : ((M.reward (h₀ + n) ×ₖ M.trans (h₀ + n)) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap
+      Prod.snd measurable_snd = ((((M.reward (h₀ + n) ×ₖ M.trans (h₀ + n)) ∘ₖ
+        (Kernel.id ×ₖ π (h₀ + n))).comap (fun τ ↦ τ (Fin.last n))
+          (measurable_pi_apply _)).prodMkRight (Fin n → ℝ)).comap _ hf := by
+    ext p : 1
+    simp [snocStates]
+  rw [h_ker] at hS'
+  refine hS'.comp_right.congr (.of_forall fun ω ↦ Prod.ext (funext fun i ↦ ?_) ?_) .rfl
+  · induction i using Fin.lastCases with
+    | last => simp [snocStates]
+    | cast i => simp [snocStates, history_apply]
+  · simp [history_apply]
 
 /-- **Markov property of the states**: along a run of the Markov policy `π` in the augmented MDP
 started at the step `h₀`, the state of round `n + 1` has conditional law
@@ -220,34 +283,17 @@ theorem hasCondDistrib_obs_fst_add_one_states {μ : Measure (𝓢 × ℕ)} [IsPr
     HasCondDistrib (fun ω ↦ (O (n + 1) ω).1) (fun ω (i : Fin (n + 1)) ↦ (O i ω).1)
       ((M.trans (h₀ + n) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap (fun τ ↦ τ (Fin.last n))
         (measurable_pi_apply _)) P := by
-  -- the next augmented state given the history, the state and the action of round `n`
-  have hf : Measurable fun x : Hist (𝓢 × ℕ) 𝓐 ℝ (n + 1) ↦
-      ((fun i : Fin n ↦ x i.castSucc, (x (Fin.last n)).obs), (x (Fin.last n)).action) := by
-    fun_prop
-  have hO : HasCondDistrib (O (n + 1)) (fun ω ↦ ((history O A Y n ω, O n ω), A n ω))
-      (M.augmented.P.comap (fun p ↦ (p.1.2, p.2)) (by fun_prop)) P :=
-    HasCondDistrib.comp_right (Z := history O A Y (n + 1))
-      (κ := M.augmented.P.comap (fun p ↦ (p.1.2, p.2)) (by fun_prop)) (hf := hf)
-      (MDP.hasCondDistrib_obs_add_one_history h n)
-  -- integrate out the action, drawn from `π` given the history and the state of round `n`
-  have hS := ((h.hasCondDistrib_action_history_obs_markov n).compProd hO).snd.comp_left
-    (f := Prod.fst) measurable_fst
-  -- the step of round `n` is almost surely `h₀ + n`
-  have hae : (fun ω ↦ (history O A Y n ω, O n ω)) =ᵐ[P]
-      (fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, h₀ + n))) ∘
-        fun ω ↦ (history O A Y n ω, (O n ω).1) := by
-    filter_upwards [ae_obs_snd_eq hμ h n] with ω hω
-    simp [← hω]
-  have he : MeasurableEmbedding fun p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢 ↦ (p.1, (p.2, h₀ + n)) :=
-    MeasurableEmbedding.id.prodMap (measurableEmbedding_prod_mk_right (h₀ + n))
-  have hS' := (hS.congr hae.symm .rfl).of_measurableEmbedding_comp_right he
-  rw [comap_map_fst_snd_compProd_augmented] at hS'
-  -- the resulting kernel only depends on the states of the rounds `0, …, n`
-  refine (HasCondDistrib.comp_right hS').congr (.of_forall fun ω ↦ ?_) .rfl
-  funext i
-  induction i using Fin.lastCases with
-  | last => simp [snocStates]
-  | cast i => simp [snocStates, history_apply]
+  -- forget the rewards
+  have hS := (hasCondDistrib_feedback_obs_fst_add_one_states hμ h n).snd
+  have h_ker : (((M.reward (h₀ + n) ×ₖ M.trans (h₀ + n)) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap
+      (fun τ : Fin (n + 1) → 𝓢 ↦ τ (Fin.last n)) (measurable_pi_apply _)).snd =
+        (M.trans (h₀ + n) ∘ₖ (Kernel.id ×ₖ π (h₀ + n))).comap (fun τ ↦ τ (Fin.last n))
+          (measurable_pi_apply _) := by
+    ext τ : 1
+    rw [Kernel.snd_apply, Kernel.comap_apply, ← Kernel.snd_apply, Kernel.snd_comp,
+      Kernel.snd_prod, Kernel.comap_apply]
+  rw [Kernel.snd_prodMkRight, h_ker] at hS
+  exact HasCondDistrib.comp_right (f := Prod.fst) (hf := measurable_fst) hS
 
 end Runs
 
@@ -400,6 +446,24 @@ theorem hasCondDistrib_statesLaw (h : Fin H) :
   exact hc.of_comp_hasLaw (hasLaw_statesLaw h')
     (Measurable.of_eval fun _ ↦ measurable_pi_apply _).aemeasurable
     (measurable_pi_apply _).aemeasurable
+
+/-- **The reward and the next state of a step given the past of the episode**: under the joint law
+of the states and the rewards of an episode of the Markov policy `π`, the pair `(r_h, s_{h+1})` has
+conditional law `∫ R_h(s_h, a) ⊗ P_h(s_h, a) dπ_h(a | s_h)` given the states `s_0, …, s_h` and the
+rewards `r_0, …, r_{h-1}`. -/
+theorem hasCondDistrib_episodeLaw (h : Fin H) :
+    HasCondDistrib (fun e : (Fin (H + 1) → 𝓢) × (Fin H → ℝ) ↦ (e.2 h, e.1 h.succ))
+      (fun e ↦ ((fun i : Fin (h + 1) ↦ e.1 (Fin.castLE (Nat.succ_le_succ h.isLt.le) i)),
+        fun i : Fin h ↦ e.2 (Fin.castLE h.isLt.le i)))
+      ((((M.reward h ×ₖ M.trans h) ∘ₖ (Kernel.id ×ₖ π h)).comap (fun τ ↦ τ (Fin.last h))
+        (measurable_pi_apply _)).prodMkRight (Fin h → ℝ)) (M.episodeLaw H μ π) := by
+  have h' := isAlgEnvSeq_episode M μ π
+  have hc := hasCondDistrib_feedback_obs_fst_add_one_states
+    (Measure.ae_map_prodMk_right_snd_eq μ 0) h' h
+  rw [zero_add] at hc
+  -- transfer the conditional law from the trajectories to their episodes; composed with the states
+  -- and the rewards of the episode, the functions of the statement are those of `hc` by definition
+  exact hc.of_comp_hasLaw (hasLaw_episodeLaw h') (by fun_prop) (by fun_prop)
 
 /-- The state sequence of an episode of horizon `H + 1`, split into its first `H + 1` states and
 its last state, has the law of an episode of horizon `H` followed by a state drawn from
