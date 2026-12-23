@@ -104,10 +104,15 @@ theorem CondExchangeableFamily.card_mul_setLIntegral {P : Measure Ω} [IsFiniteM
   -- the swap of `i` and `j` preserves the law given `m` and exchanges the two scores
   have hswap (j : ι) :
       ∫⁻ ω in s, A ω (fun k ↦ X k ω) j ∂P = ∫⁻ ω in s, A ω (fun k ↦ X k ω) i ∂P := by
-    have := (h.restrict hm hs).lintegral_comp_eq_of_injective hm
+    -- the score of `j` on the sample is the score of `i` on the swapped sample
+    have hscore (ω : Ω) :
+        A ω (fun k ↦ X k ω) j = A ω (fun k ↦ X (Equiv.swap i j k) ω) i := by
+      simp only [(hA ω).comp_perm (Equiv.swap i j) fun k ↦ X k ω, Equiv.swap_apply_left]
+    simp_rw [hscore]
+    -- the swapped sample and the sample are two injective selections of the members of `X`
+    simpa only [id_eq] using (h.restrict hm hs).lintegral_comp_eq_of_injective hm
       (fun k ↦ (hX k).aemeasurable) (g := fun ω z ↦ A ω z i)
       ((measurable_pi_apply i).comp hA_meas) (Equiv.swap i j).injective Function.injective_id
-    simpa [fun ω ↦ (hA ω).comp_perm (Equiv.swap i j) fun k ↦ X k ω] using this
   rw [lintegral_finsetSum _ fun j _ ↦ measurable_score_apply hm hX hA_meas j]
   simp [hswap]
 

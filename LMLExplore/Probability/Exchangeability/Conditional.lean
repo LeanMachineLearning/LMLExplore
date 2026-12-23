@@ -122,7 +122,8 @@ theorem lintegral_comp_eq_of_injective [Countable κ] [IsFiniteMeasure μ] (hm :
         ((hT.mono hm le_rfl).aemeasurable.prodMk (.of_eval fun i ↦ hX (c i)))]
       simp only [Function.uncurry_apply_pair]
     rw [hlaw, hlaw, h.map_prodMk_eq_of_injective hm hX hT he hf]
-  exact key (mβ := m) (T := id) (fun _ hs ↦ hs) hg
+  -- for `T = id`, `g (T ω)` is `g ω`
+  simpa only [id_eq] using key (mβ := m) (T := id) (measurable_id (mα := m)) hg
 
 end CondExchangeableFamily
 
