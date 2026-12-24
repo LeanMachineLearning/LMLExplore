@@ -67,9 +67,8 @@ most `p` [VW21, Remark 2.3].
   `ProbabilityTheory.IsPToECalibrator.eq_indicator_of_eq_inv`: for `p ≤ 1`, `p⁻¹ 𝟙[0, p]` is a
   calibrator, and a calibrator equal to `p⁻¹` at some `p ∈ (0, ∞)` is `p⁻¹ 𝟙[0, p]` on `(0, ∞]`
   [VW21, Remark 2.3].
-* `indicator_Ici_comp_inv`, `MonotoneOn.measurable_indicator_Ici_one`: the restriction of `A` to
-  `[1, ∞]`, read through `x = p⁻¹`, is `p ↦ A p⁻¹` on `[0, 1]`, and it is measurable when `A` is
-  monotone on `[1, ∞]`; `ProbabilityTheory.isEVar_indicator_Ici_mapNull_inv_iff`: so the former
+* `indicator_Ici_comp_inv`: the restriction of `A` to `[1, ∞]`, read through `x = p⁻¹`, is
+  `p ↦ A p⁻¹` on `[0, 1]`; `ProbabilityTheory.isEVar_indicator_Ici_mapNull_inv_iff`: so the former
   is an e-variable for the laws of the inverse p-values exactly when the latter is one for the
   super-uniform null.
 * `antitone_indicator_Iic_comp_inv_iff` and
@@ -259,13 +258,6 @@ theorem _root_.indicator_Ici_comp_inv (A : ℝ≥0∞ → ℝ≥0∞) :
     (Ici 1).indicator A ∘ (·⁻¹) = (Iic 1).indicator fun p ↦ A p⁻¹ := by
   ext p
   simp [indicator_apply, ENNReal.one_le_inv]
-
-/-- The restriction to `[1, ∞]` of a function monotone on `[1, ∞]` is measurable. -/
-theorem _root_.MonotoneOn.measurable_indicator_Ici_one {A : ℝ≥0∞ → ℝ≥0∞}
-    (hA : MonotoneOn A (Ici 1)) : Measurable ((Ici 1).indicator A) := by
-  -- it is the antitone `p ↦ A p⁻¹` on `[0, 1]`, read through the measurable involution `x ↦ x⁻¹`
-  refine (MeasurableEquiv.inv ℝ≥0∞).measurable_comp_iff.1 ?_
-  exact indicator_Ici_comp_inv A ▸ hA.antitone_indicator_Iic_comp_inv.measurable
 
 /-- **The change of variables `x = p⁻¹` between bets.** The restriction of `A` to `[1, ∞]` is an
 e-variable for the laws of the inverses `p⁻¹` of the p-variables, the image of the super-uniform
