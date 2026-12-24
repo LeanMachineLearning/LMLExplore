@@ -28,8 +28,9 @@ The learner `OnlineLearner.sleepingKrichevskyTrofimov R ε` composes three reduc
 * the sleeping-experts reduction (`OnlineLearner.sleeping`) [Ora, Theorem 12.13] turns their
   nonnegative plays into a distribution over the active experts.
 
-For nonnegative weightings `u` of the experts, with `N i = ∑ t < n, a t i` the total activity of
-expert `i`, its sleeping regret against a finitely supported `u` is at most
+For `R > 0`, summable initial wealths `ε i > 0` and nonnegative weightings `u` of the experts, with
+`N i = ∑ t < n, a t i` the total activity of expert `i`, its sleeping regret against a finitely
+supported `u` is at most
 `R ∑ i, u i √(2 N i log (e u i N i / ε i + 1)) + R ∑ i, ε i`. The bound against expert `i` grows
 with the activity of this expert only, not with the number of rounds, and it depends on the other
 experts only through the sum of the initial wealths: for an infinite type of experts, it is enough

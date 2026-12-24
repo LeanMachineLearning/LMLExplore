@@ -26,9 +26,9 @@ The **Krichevsky–Trofimov (KT) bettor** [Ora, Algorithm 13.1] plays the coin-b
 `β t = (∑ s < t, c s) / (t + 1)` of its current wealth: the running mean of the past coins, shrunk
 towards `0`. It has no parameter besides its initial wealth `ε`. Through the regret–reward duality
 [Ora, Theorem 13.5], it is a **parameter-free** algorithm for one-dimensional online linear
-optimization [Ora, Algorithm 13.2]: for losses `g t` with `|g t| ≤ L`, its regret against every
-`u ∈ ℝ` is at most `|u| L √(2 n log (e |u| n / ε + 1)) + ε L`, with no learning rate to tune and no
-bound on `|u|` to know.
+optimization [Ora, Algorithm 13.2]: for `ε, L > 0` and losses `g t` with `|g t| ≤ L`, its regret
+against every `u ∈ ℝ` is at most `|u| L √(2 n log (e |u| n / ε + 1)) + ε L`, with no learning rate
+to tune and no bound on `|u|` to know.
 
 More generally, let a clock advance by `a t ∈ [0, 1]` at round `t`, with `|c t| ≤ a t`, and let the
 bettor bet the fraction `(∑ s < t, c s) / (∑ s < t, a s + 1)` of its wealth. The KT bettor is the
@@ -40,25 +40,26 @@ The analysis [Ora, Theorem 13.4] goes through the **potential**
 `ktPotential t x = 2 ^ t Γ((t + 1 + x) / 2) Γ((t + 1 - x) / 2) / (π Γ(t + 1))` of the time `t` of
 the clock, a real number, and of the sum `x` of the coins.
 
-* For coins in `{-1, 1}`, the potential satisfies the recursion
+* For `|x| < t + 1` and coins in `{-1, 1}`, the potential satisfies the recursion
   `ktPotential (t + 1) (x ± 1) = (1 ± x / (t + 1)) ktPotential t x` [Ora, Problem 13.1]
   (`ktPotential_add_one_add_one`, `ktPotential_add_one_sub_one`), from `Γ(y + 1) = y Γ(y)` and the
   symmetry `ktPotential t (-x) = ktPotential t x` (`ktPotential_neg`).
-* For a coin with `|c| ≤ a ≤ 1`, the recursion becomes the inequality
+* For `|x| < t + 1` and a coin with `|c| ≤ a ≤ 1`, the recursion becomes the inequality
   `ktPotential (t + a) (x + c) ≤ (1 + c x / (t + 1)) ktPotential t x` (`ktPotential_add_add_le`), by
   Wendel's inequality for the beta function (`ProbabilityTheory.beta_add_add_le`) and the weighted
   inequality of arithmetic and geometric means. For `a = 1`, [Ora] proves it by the log-convexity
   of `Γ` in `c`.
-* Hence the wealth of the bettor is at least `ε ktPotential (∑ t < n, a t) (∑ t < n, c t)`
-  (`mul_ktPotential_sum_le_wealth`, and `mul_ktPotential_le_wealth` for the KT bettor).
+* Hence, for `ε ≥ 0`, the wealth of the bettor is at least
+  `ε ktPotential (∑ t < n, a t) (∑ t < n, c t)` (`mul_ktPotential_sum_le_wealth`, and
+  `mul_ktPotential_le_wealth` for the KT bettor).
 * By the vertex lemma `Real.mul_log_add_mul_log_sub_log_Gamma_add_half_le` and
-  `Real.sqrt_pi_mul_Gamma_add_one_le` [Ora, Lemmas A.12 and A.13], for `t ≥ 1`,
+  `Real.sqrt_pi_mul_Gamma_add_one_le` [Ora, Lemmas A.12 and A.13], for `t ≥ 1` and `|x| ≤ t`,
   `ktPotential t x ≥ exp (t d(1 / 2 + x / (2 t), 1 / 2) - log t / 2 - 1)`, where `d` is the binary
   relative entropy (`exp_mul_klBerReal_sub_le_ktPotential`), and by Pinsker's inequality
   `ktPotential t x ≥ exp (x ^ 2 / (2 t) - log t / 2 - 1)` (`exp_sq_div_sub_le_ktPotential`).
 * With the conjugate bound `Real.mul_sub_mul_exp_sq_div_le` [Ora, Lemma 13.6], this gives
-  `x u - ε ktPotential t x ≤ |u| √(2 t log (e |u| t / ε + 1))` for every `t ≥ 0`
-  (`mul_sub_mul_ktPotential_le`).
+  `x u - ε ktPotential t x ≤ |u| √(2 t log (e |u| t / ε + 1))` for `ε > 0`, `|x| ≤ t` and every
+  `u ∈ ℝ` (`mul_sub_mul_ktPotential_le`).
 
 The main consequences are:
 * the wealth bound of [Ora, Theorem 13.4] for coins in `[-1, 1]`
