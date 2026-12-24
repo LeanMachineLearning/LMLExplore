@@ -13,6 +13,7 @@ public import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.Probability.ConditionalProbability
 
 /-!
 # Lebesgue integral of a `WithTop ℕ`-valued function
@@ -176,8 +177,6 @@ lemma exists_measure_lt_ne_zero_and_cond_le (hf : AEMeasurable f μ) {n : ℕ} {
     (h : n / ε * μ Set.univ < ∫⁻ ω, ENat.toENNReal (f ω) ∂μ) :
     ∃ k : ℕ, μ {ω | (k : WithTop ℕ) < f ω} ≠ 0 ∧
       μ[{ω | f ω ≤ (k + n : ℕ)} | {ω | (k : WithTop ℕ) < f ω}] ≤ ε := by
-  have hlt (t : ℕ) : NullMeasurableSet {ω | (t : WithTop ℕ) < f ω} μ :=
-    hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (t : WithTop ℕ)))
   -- Step 1: `f` exceeds some natural number with positive measure, otherwise its integral vanishes
   obtain ⟨k₀, hk₀⟩ : ∃ k : ℕ, μ {ω | (k : WithTop ℕ) < f ω} ≠ 0 := by
     by_contra! h0
@@ -188,32 +187,23 @@ lemma exists_measure_lt_ne_zero_and_cond_le (hf : AEMeasurable f μ) {n : ℕ} {
   have hn : n ≠ 0 := by
     rintro rfl
     have hnull : μ[{ω | f ω ≤ (k₀ + 0 : ℕ)} | {ω | (k₀ : WithTop ℕ) < f ω}] = 0 := by
-      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ (hlt k₀)
+      have hlt : NullMeasurableSet {ω | (k₀ : WithTop ℕ) < f ω} μ :=
+        hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (k₀ : WithTop ℕ)))
+      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ hlt
     exact (hcon k₀ hk₀).ne_bot hnull
   -- Step 3: the measures of the sets `{k n < f}` decrease geometrically, with ratio `1 - ε`
   have hstep (k : ℕ) : μ {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ≤
       (1 - ε) * μ {ω | (k : WithTop ℕ) < f ω} := by
-    set s := {ω | (k : WithTop ℕ) < f ω}
-    set u := {ω | ((k + n : ℕ) : WithTop ℕ) < f ω}
-    have hus : u ⊆ s :=
-      Set.ofPred_subset_ofPred.2 fun ω ↦ (Nat.cast_le.2 (Nat.le_add_right k n)).trans_lt
-    rcases eq_or_ne (μ s) 0 with h0 | h0
-    · exact (measure_mono_null hus h0).trans_le zero_le
-    rcases eq_or_ne (μ s) ∞ with htop | htop
-    · rw [htop, ENNReal.mul_top (tsub_pos_of_lt hε).ne']
-      exact le_top
-    -- conditionally on `s`, the set `u` has probability at most `1 - ε`
-    have := ProbabilityTheory.cond_isProbabilityMeasure_of_finite h0 htop
-    have hu : NullMeasurableSet u μ[|s] :=
-      (hlt (k + n)).mono_ac ProbabilityTheory.cond_absolutelyContinuous
-    have hcompl : {ω | f ω ≤ (k + n : ℕ)} = uᶜ := by ext ω; simp [u]
-    have hle : μ[u | s] ≤ 1 - ε := by
-      rw [← compl_compl u, prob_compl_eq_one_sub₀ hu.compl, ← hcompl]
-      exact tsub_le_tsub_left (hcon k h0).le 1
-    calc μ u = μ[u | s] * μ s := by
-          rw [ProbabilityTheory.cond, smul_apply, Measure.restrict_eq_self μ hus, smul_eq_mul,
-            mul_right_comm, ENNReal.inv_mul_cancel h0 htop, one_mul]
-    _ ≤ (1 - ε) * μ s := by gcongr
+    have hsub : {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ⊆
+        {ω | (k : WithTop ℕ) < f ω} \ {ω | f ω ≤ (k + n : ℕ)} := fun ω hω ↦ by
+      simp only [Set.mem_sdiff, Set.mem_ofPred_eq, not_le] at hω ⊢
+      exact ⟨(Nat.cast_le.2 (Nat.le_add_right k n)).trans_lt hω, hω⟩
+    rcases eq_or_ne (μ {ω | (k : WithTop ℕ) < f ω}) 0 with h0 | h0
+    · exact (measure_mono_null (hsub.trans Set.sdiff_subset) h0).trans_le zero_le
+    have hle : NullMeasurableSet {ω | f ω ≤ (k + n : ℕ)} μ :=
+      hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Iic ((k + n : ℕ) : WithTop ℕ)))
+    exact (measure_mono hsub).trans
+      (ProbabilityTheory.measure_sdiff_le_of_le_cond hle (hcon k h0).le)
   -- Step 4: so the integral of `f` is at most `n / ε * μ univ`
   refine h.not_ge ((lintegral_toENNReal_le_sum_measure_lt_add_mul_div hf hn (s := 0) (q := 1 - ε)
     fun k ↦ ?_).trans ?_)
