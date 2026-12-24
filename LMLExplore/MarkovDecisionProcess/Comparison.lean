@@ -31,7 +31,10 @@ policies, and gives:
   at least `v - ε / (1 - γ)`;
 * if `v` is a subsolution of the optimality equation, `v ≤ T v`, then `v ≤ v*`, through the
   measurable `ε`-greedy policies for `v` as `ε → 0` (for countably many actions);
-* hence a bounded measurable solution of the optimality equation `T v = v` is `v*`.
+* hence, for countably many actions, a bounded measurable solution of the optimality equation
+  `T v = v` is `v*`;
+* for every action set, a bounded measurable solution of the optimality equation for which a
+  measurable deterministic policy is greedy is `v*`, and this policy is optimal.
 
 For a stationary policy `π` and `v = v^π`, the lookahead is the action value of `π` and the
 differences have mean zero under `π`, so the discounted value of the runs of `π` from `μ` is
@@ -67,8 +70,12 @@ Here `T` is the Bellman optimality operator `M.bellman γ` and `v*` the optimal 
   `Learning.MDP.sub_div_le_value_of_isApproxGreedy`: if `v ≤ T v`, a policy `ε`-greedy for `v`
   has value at least `v - ε / (1 - γ)`;
   `Learning.MDP.bellmanEval_le_value`: policy improvement, `v ≤ T_π v → T_π v ≤ v^π`.
-* `Learning.MDP.eq_optValue_of_bellman_eq`: a bounded measurable solution of the optimality
-  equation is the optimal value [P, Theorem 6.2.2 (c)].
+* `Learning.MDP.eq_optValue_of_bellman_eq`: for countably many actions, a bounded measurable
+  solution of the optimality equation is the optimal value [P, Theorem 6.2.2 (c)].
+* `Learning.MDP.eq_value_of_isApproxGreedy`, `Learning.MDP.eq_optValue_of_isApproxGreedy`,
+  `Learning.MDP.isGreatest_runValue_policyAlg`: if a measurable deterministic policy `d` is greedy
+  for a bounded measurable solution `v` of the optimality equation, then `v = v^d = v*`, and the
+  runs of `d` have the largest value of all algorithms from every initial law.
 
 ## References
 
@@ -419,6 +426,48 @@ theorem eq_optValue_of_bellman_eq [Countable 𝓐] [Nonempty 𝓐] (hγ : γ < 1
     v = M.optValue γ :=
   le_antisymm (le_optValue_of_le_bellman hγ hR hv hvB h.ge)
     (optValue_le_of_bellman_le hγ hR hv hvB h.le)
+
+/-! ### Greedy policies for a solution of the optimality equation -/
+
+section Greedy
+
+variable {d : 𝓢 → 𝓐}
+
+omit [Nonempty 𝓢] in
+/-- With bounded rewards and `γ < 1`, a bounded measurable solution `v` of the optimality equation
+`T v = v` is the value of every measurable deterministic stationary policy greedy for `v`. -/
+theorem eq_value_of_isApproxGreedy (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B) (h : M.bellman γ v = v) (hd : Measurable d)
+    (hg : M.IsApproxGreedy γ 0 v d) :
+    v = M.value γ (Kernel.deterministic d hd) :=
+  eq_value_of_bellmanEval_eq hγ hR hv hvB <| ((isApproxGreedy_zero_iff_bellmanEval_eq hv hd
+    (bddAbove_range_lookahead hR hvB)).1 hg).trans h
+
+/-- With bounded rewards and `γ < 1`, a bounded measurable solution `v` of the optimality equation
+`T v = v` for which a measurable deterministic policy is greedy is the optimal value. For countably
+many actions, `Learning.MDP.eq_optValue_of_bellman_eq` needs no greedy policy. -/
+theorem eq_optValue_of_isApproxGreedy [Nonempty 𝓐] (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
+    (h : M.bellman γ v = v) (hd : Measurable d) (hg : M.IsApproxGreedy γ 0 v d) :
+    v = M.optValue γ :=
+  le_antisymm ((eq_value_of_isApproxGreedy hγ hR hv hvB h hd hg).trans_le (value_le_optValue hγ hR))
+    (optValue_le_of_bellman_le hγ hR hv hvB h.le)
+
+/-- With bounded rewards and `γ < 1`, let `v` be a bounded measurable solution of the optimality
+equation `T v = v`. From every probability measure `μ`, the runs of a measurable deterministic
+stationary policy greedy for `v` have the largest discounted value of all algorithms. -/
+theorem isGreatest_runValue_policyAlg {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
+    (h : M.bellman γ v = v) (hd : Measurable d) (hg : M.IsApproxGreedy γ 0 v d) :
+    IsGreatest (Set.range fun alg : Algorithm 𝓢 𝓐 ℝ ↦ M.runValue γ alg μ)
+      (M.runValue γ (policyAlg d hd) μ) := by
+  refine ⟨Set.mem_range_self _, Set.forall_mem_range.2 fun alg ↦ ?_⟩
+  rw [policyAlg_eq_markov, runValue_markov_const hγ hR,
+    ← eq_value_of_isApproxGreedy hγ hR hv hvB h hd hg]
+  exact runValue_le_integral_of_lookahead_le hγ hR hv hvB
+    (lookahead_le_of_bellman_le hR hvB h.le) alg
+
+end Greedy
 
 end Subsolution
 

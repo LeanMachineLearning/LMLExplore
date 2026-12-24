@@ -146,7 +146,7 @@ theorem abs_value_sub_optValue_le_of_bellmanEval_iterate_eq {π : Kernel 𝓢 �
     (measurable_bellman_iterate hv n) hK hπ
     (fun s ↦ by
       rw [← iterate_succ_apply' (M.bellman γ)]
-      exact abs_bellman_iterate_succ_sub_le hR hv hvB hD n s) s
+      exact abs_bellman_iterate_succ_sub_le hR (measurable_bellman_iterate hv) hvB hD n s) s
   rwa [← mul_assoc] at h
 
 /-! ### The stopping rule of value iteration -/
