@@ -11,6 +11,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
+import Mathlib.Data.Fintype.Order
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
@@ -25,6 +26,10 @@ Dirac measures
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.integral_iSup_eq_iff_ae_eq`, `MeasureTheory.lt_integral_iSup_iff_not_ae_eq`: for
+  finitely many integrable real functions with the same integral `m`, at least one, the integral of
+  the pointwise supremum is `m` if the functions are almost everywhere equal, and is larger than
+  `m` otherwise.
 * `MeasureTheory.integral_finsuppSum_mul`: the integral of a sum of integrable functions weighted
   by a finitely supported function is the weighted sum of their integrals.
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
@@ -84,7 +89,10 @@ Dirac measures
 ## Implementation notes
 
 The weighted comparison lemma `lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos` is adapted
-from the paper project `nickwkoning/lean_utility_optimal`.
+from the paper project `nickwkoning/lean_utility_optimal`. The lemmas `integral_iSup_eq_iff_ae_eq`
+and `lt_integral_iSup_iff_not_ae_eq` are adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Integral/Bochner/ISup.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -116,7 +124,33 @@ lemma iSup_integral_le (hf : ∀ i, Integrable (f i) μ) :
   rcases isEmpty_or_nonempty ι with hι | hι
   · simp
   exact ciSup_le fun i ↦ integral_mono (hf i) (Integrable.iSup hf) fun ω ↦
-    le_ciSup (Set.finite_range fun i ↦ f i ω).bddAbove i
+    Finite.le_ciSup (f · ω) i
+
+/-- For finitely many integrable real functions with the same integral `m`, at least one, the
+integral of their pointwise supremum is `m` if and only if the functions are almost everywhere
+equal. -/
+lemma integral_iSup_eq_iff_ae_eq [Nonempty ι] {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
+    (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
+    ∫ ω, ⨆ i, f i ω ∂μ = m ↔ ∀ᵐ ω ∂μ, ∀ i j, f i ω = f j ω := by
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · have hi (i : ι) : f i =ᵐ[μ] fun ω ↦ ⨆ i, f i ω :=
+      (integral_eq_iff_of_ae_le (hf i) (Integrable.iSup hf)
+        (ae_of_all _ fun ω ↦ Finite.le_ciSup (f · ω) i)).1 ((hm i).trans h.symm)
+    filter_upwards [ae_all_iff.2 hi] with ω hω i j
+    exact (hω i).trans (hω j).symm
+  · rw [← hm (Classical.arbitrary ι)]
+    refine integral_congr_ae ?_
+    filter_upwards [h] with ω hω
+    simp [hω _ (Classical.arbitrary ι)]
+
+/-- For finitely many integrable real functions with the same integral `m`, at least one, the
+integral of their pointwise supremum is larger than `m` if and only if the functions are not almost
+everywhere equal. -/
+lemma lt_integral_iSup_iff_not_ae_eq [Nonempty ι] {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
+    (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
+    m < ∫ ω, ⨆ i, f i ω ∂μ ↔ ¬ ∀ᵐ ω ∂μ, ∀ i j, f i ω = f j ω := by
+  have hle : m ≤ ∫ ω, ⨆ i, f i ω ∂μ := by simpa [hm] using iSup_integral_le hf
+  rw [hle.lt_iff_ne', ne_eq, integral_iSup_eq_iff_ae_eq hf hm]
 
 end Supremum
 
