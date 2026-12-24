@@ -54,6 +54,9 @@ integrability assumption.
 * `IsConsistent.eventually_integral_sub_pullCount_le_rpow`: on a bandit of the class at which the
   other arms have gaps at least `Δ > 0`, a consistent algorithm pulls them `o(n ^ p)` times in
   expectation for every `p > 0`.
+* `IsConsistent.eventually_measureReal_pullCount_lt_le_rpow`: on such a bandit, it pulls
+  the remaining arm fewer than `k` times before round `n` with probability at most `2 n ^ (p - 1)`
+  for every large `n`, for every `k` and `p > 0`.
 * `IsConsistent.tendsto_measureReal_pullCount_lt`, `IsConsistent.tendsto_integral_pullCount_div`:
   on a bandit of the class, a consistent algorithm pulls a unique best arm at least `k` times with
   probability tending to `1`, for every `k`, and an arm with a positive gap `o(n)` times in
@@ -209,6 +212,26 @@ theorem IsConsistent.eventually_integral_sub_pullCount_le_rpow [DecidableEq α]
   simp only [integral_const, probReal_univ, one_smul]
   nlinarith
 
+/-- If `alg` is consistent over a class containing `ν`, and every arm other than `a` has gap at
+least `Δ > 0` in `ν`, then for every `p > 0` and every `k`, `a` is pulled fewer than `k` times
+before `n` with probability at most `2 n ^ (p - 1)`, for every large `n`. -/
+theorem IsConsistent.eventually_measureReal_pullCount_lt_le_rpow [DecidableEq α]
+    {E : Set (Kernel α ℝ)} (halg : IsConsistent alg E) (hν : ν ∈ E) {a : α} {Δ : ℝ} (hΔ : 0 < Δ)
+    (hgap : ∀ b ≠ a, Δ ≤ gap ν b) (k : ℕ) {p : ℝ} (hp : 0 < p) :
+    ∀ᶠ n : ℕ in atTop, (trajMeasure alg (Environment.bandit ν)).real
+      {ω | pullCount IT.action a n ω < k} ≤ 2 * (n : ℝ) ^ (p - 1) := by
+  -- for `n ≥ 2 k`, Markov's inequality for the event `2 T_a(n) ≤ n`
+  filter_upwards [halg.eventually_integral_sub_pullCount_le_rpow hν hΔ hgap hp,
+    eventually_ge_atTop (2 * k), eventually_ne_atTop 0] with n hn hnk hn1
+  have hn0 : (0 : ℝ) < n := by positivity
+  have hsub : {ω : ℕ → Round Unit α ℝ | pullCount IT.action a n ω < k} ⊆
+      {ω | 2 * pullCount IT.action a n ω ≤ n} := fun ω (hω : pullCount IT.action a n ω < k) ↦
+    (by omega : 2 * pullCount IT.action a n ω ≤ n)
+  refine (measureReal_mono hsub).trans
+    (measureReal_two_mul_pullCount_le_le IT.measurable_action hn1 (hn.trans_eq ?_))
+  rw [rpow_sub_one hn0.ne']
+  field_simp
+
 /-- **Consistent algorithms pull the best arm many times.** If `alg` is consistent over a class
 containing `ν`, and every arm other than `a` has gap at least `Δ > 0` in `ν`, then the probability
 that `a` is pulled fewer than `k` times before `n` tends to `0`, for every `k`. -/
@@ -217,22 +240,12 @@ theorem IsConsistent.tendsto_measureReal_pullCount_lt [DecidableEq α] {E : Set 
     (hgap : ∀ b ≠ a, Δ ≤ gap ν b) (k : ℕ) :
     Tendsto (fun n ↦ (trajMeasure alg (Environment.bandit ν)).real
       {ω | pullCount IT.action a n ω < k}) atTop (𝓝 0) := by
-  have h0 : Tendsto (fun n : ℕ ↦ 2 * (n : ℝ) ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) := by
+  have h0 : Tendsto (fun n : ℕ ↦ 2 * (n : ℝ) ^ (1 / 2 - 1 : ℝ)) atTop (𝓝 0) := by
+    rw [show (1 / 2 - 1 : ℝ) = -(1 / 2) by norm_num]
     simpa using ((tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).comp
       tendsto_natCast_atTop_atTop).const_mul 2
-  refine squeeze_zero' (.of_forall fun _ ↦ measureReal_nonneg) ?_ h0
-  -- for `n ≥ 2 k`, Markov's inequality for the event `2 T_a(n) ≤ n`
-  filter_upwards [halg.eventually_integral_sub_pullCount_le_rpow hν hΔ hgap
-    (by norm_num : (0 : ℝ) < 1 / 2), eventually_ge_atTop (2 * k), eventually_ne_atTop 0]
-    with n hn hnk hn1
-  have hn0 : (0 : ℝ) < n := by positivity
-  have hsub : {ω : ℕ → Round Unit α ℝ | pullCount IT.action a n ω < k} ⊆
-      {ω | 2 * pullCount IT.action a n ω ≤ n} := fun ω (hω : pullCount IT.action a n ω < k) ↦
-    (by omega : 2 * pullCount IT.action a n ω ≤ n)
-  refine (measureReal_mono hsub).trans
-    (measureReal_two_mul_pullCount_le_le IT.measurable_action hn1 (hn.trans_eq ?_))
-  rw [show (-(1 / 2) : ℝ) = 1 / 2 - 1 by norm_num, rpow_sub_one hn0.ne']
-  field_simp
+  exact squeeze_zero' (.of_forall fun _ ↦ measureReal_nonneg)
+    (halg.eventually_measureReal_pullCount_lt_le_rpow hν hΔ hgap k (by norm_num)) h0
 
 /-- If `alg` is consistent over a class containing `ν`, an arm with a positive gap in `ν` is pulled
 `o(n)` times in expectation. -/

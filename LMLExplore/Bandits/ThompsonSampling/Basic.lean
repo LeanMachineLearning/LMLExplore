@@ -223,14 +223,14 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → �
   [∀ a, SFinite (π a)]
 
 /-- **[LS, Theorem 36.2] for Thompson sampling for exponential families.** In a run of Thompson
-sampling against the stochastic bandit `Environment.bandit ν`, for arms `i ≠ j`, a level `c` and
+sampling against the stochastic bandit `Environment.bandit ν`, for arms `i` and `j`, a level `c` and
 every horizon `n`,
 `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`, where
 `G_{a s}` is the probability that the perturbation of arm `a` after its first `s` rewards in the
 reward-stack model `streamMeasure ν` exceeds `c`. [LS] does not truncate the odds `G_{j s}⁻¹ - 1`
 at `n`. -/
 theorem lintegral_pullCount_le [IsProbabilityMeasure P] {ν : Kernel α ℝ} [IsMarkovKernel ν]
-    (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) {i j : α} (hij : i ≠ j)
+    (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) (i j : α)
     (c : EReal) (n : ℕ) :
     ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
       1 + ∑ s ∈ Finset.range n, ∫⁻ x, min
@@ -241,17 +241,17 @@ theorem lintegral_pullCount_le [IsProbabilityMeasure P] {ν : Kernel α ℝ} [Is
   -- the perturbation law of an arm is a function of its number of pulls and its sum of rewards
   PerturbedLeader.lintegral_pullCount_le h (fun a ↦ expFamilyTSStackLaw (ρ a) (π a))
     (fun a ↦ measurable_expFamilyTSStackLaw (ρ a) (π a))
-    (fun t x a ↦ expFamilyTSLaw_def ρ π t x.1 a) hij c n
+    (fun t x a ↦ expFamilyTSLaw_def ρ π t x.1 a) i j c n
 
 /-- **[LS, Theorem 36.2] for Thompson sampling for exponential families, for the comparison with two
 arms.** In a run of Thompson sampling against the stochastic bandit `Environment.bandit ν`, for
-distinct arms `i`, `j` and `k`, a level `c` and every horizon `n`, `E[T_i(n)]` is at most
+arms `i` and `j ≠ k`, a level `c` and every horizon `n`, `E[T_i(n)]` is at most
 `1 + 2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])
 + ∑_{s < n} P(G_{i s} > 1 / n)`, where `G_{a s}` is the probability that the perturbation of arm `a`
 after its first `s` rewards in the reward-stack model `streamMeasure ν` exceeds `c`. -/
 theorem lintegral_pullCount_le_mul [IsProbabilityMeasure P] {ν : Kernel α ℝ} [IsMarkovKernel ν]
-    (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) {i j k : α} (hij : i ≠ j)
-    (hik : i ≠ k) (hjk : j ≠ k) (c : EReal) (n : ℕ) :
+    (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) (i : α) {j k : α}
+    (hjk : j ≠ k) (c : EReal) (n : ℕ) :
     ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
       1 + 2 * ((∑ s ∈ Finset.range n, ∫⁻ x, ((expFamilyTSStackLaw (ρ j) (π j) s
             (∑ m ∈ Finset.range s, x m j) (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) ∂(streamMeasure ν)) *
@@ -261,7 +261,7 @@ theorem lintegral_pullCount_le_mul [IsProbabilityMeasure P] {ν : Kernel α ℝ}
           expFamilyTSStackLaw (ρ i) (π i) s (∑ m ∈ Finset.range s, x m i) (Set.Ioi c)} :=
   PerturbedLeader.lintegral_pullCount_le_mul h (fun a ↦ expFamilyTSStackLaw (ρ a) (π a))
     (fun a ↦ measurable_expFamilyTSStackLaw (ρ a) (π a))
-    (fun t x a ↦ expFamilyTSLaw_def ρ π t x.1 a) hij hik hjk c n
+    (fun t x a ↦ expFamilyTSLaw_def ρ π t x.1 a) i hjk c n
 
 end ExpFamilyTS
 

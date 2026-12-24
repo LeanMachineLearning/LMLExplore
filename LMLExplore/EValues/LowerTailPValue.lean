@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Probability.Distributions.Gamma.Basic
 import TauCeti.Probability.Distributions.Tilted
+import TauCeti.Probability.Quantile
 
 /-!
 # The lower-tail p-variable and its inverse under an exponential tilt
@@ -23,7 +24,8 @@ For a finite inner regular measure `Q` on a linear order with its order topology
 for the simple null `{Q}`: small observations are evidence against `Q`. For a probability measure
 `Q`, the inverse of the lower tail need not have a finite expectation under `Q`, but the inverse
 truncated at `a ≥ 1` has expectation at most `1 + log a`, and its power `r < 1` has expectation at
-most `1 / (1 - r)`.
+most `1 / (1 - r)`. If `Q` is a law on `ℝ` without atoms, the lower tail is uniform on `[0, 1]`, and
+the expectation of its inverse on the event that it is at least `δ` is exactly `log (1 / δ)`.
 
 This file bounds the expectation of functions of the odds `Q (Iic x)⁻¹ - 1`, such as the truncated
 odds `min (Q (Iic x)⁻¹ - 1) a` or a power `r < 1` of the odds, under the exponential tilts
@@ -38,6 +40,10 @@ exponentially in `k` for a suitable level `x₀`.
 
 * `ProbabilityTheory.isPVar_measure_Iic`: `x ↦ Q (Iic x)` is a p-variable for `{Q}`, for a finite
   inner regular measure `Q` on a linear order.
+* `ProbabilityTheory.lintegral_comp_measure_Iic`: for a probability measure `Q` on `ℝ` without
+  atoms, `E_Q[φ (Q (Iic x))]` is the integral of `φ` on `[0, 1]`, and
+  `ProbabilityTheory.lintegral_indicator_inv_measure_Iic`: the expectation of `Q (Iic x)⁻¹` on the
+  event `Q (Iic x) ≥ δ` is `log (1 / δ)`, for `0 < δ ≤ 1`.
 * `ProbabilityTheory.lintegral_tilted_comp_inv_measure_Iic_sub_one_le`: the expectation of
   `φ (Q (Iic x)⁻¹ - 1)` under `Q.tilted (t * ·)`, for `t ≥ 0` and a monotone `φ`, is at most
   `exp (t x₀ - Λ(t)) E_Q[φ (Q (Iic x)⁻¹)] + φ (Q (Ioi x₀) / Q (Iic x₀))` for every level `x₀`.
@@ -54,6 +60,9 @@ exponentially in `k` for a suitable level `x₀`.
   `0 < l' < l` and `0 < r < 1`, the expectation of `(gammaMeasure k l (Iic x)⁻¹ - 1) ^ r` under
   `gammaMeasure k l'` is at most `C exp (-δ k)`, with constants `C` and `δ > 0` that do not depend
   on the shape `k ≥ κ`.
+* `ProbabilityTheory.ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic`: for rates
+  `0 < l' ≤ l` and `Q = gammaMeasure k l`, the expectation of `Q (Iic x)⁻¹` under
+  `gammaMeasure k l'`, on the event `Q (Iic x) ≥ δ`, is at least `(l' / l) ^ k log (1 / δ)`.
 -/
 
 public section
@@ -79,6 +88,40 @@ theorem isPVar_measure_Iic {X : Type*} [LinearOrder X] [TopologicalSpace X] [Ord
   · simp
   obtain ⟨x, hxK, hx⟩ := hKc.exists_isGreatest hne
   exact (measure_mono hx).trans (hK hxK)
+
+/-- **The lower-tail p-variable of an atomless law is uniform**: for a probability measure `Q` on
+`ℝ` without atoms and every measurable `φ ≥ 0`, the expectation of `φ (Q (Iic x))` under `Q` is the
+integral of `φ` on `[0, 1]`. -/
+theorem lintegral_comp_measure_Iic (Q : Measure ℝ) [IsProbabilityMeasure Q]
+    [NullSingletonClass Q] {φ : ℝ≥0∞ → ℝ≥0∞} (hφ : Measurable φ) :
+    ∫⁻ x, φ (Q (Iic x)) ∂Q = ∫⁻ u in Icc (0 : ℝ) 1, φ (ENNReal.ofReal u) := by
+  rw [← Measure.cdf_map_eq_volume_restrict Q,
+    lintegral_map (by fun_prop) (monotone_cdf Q).measurable]
+  simp_rw [ofReal_cdf]
+
+/-- **The inverse of the lower-tail p-variable of an atomless law, truncated at a level**: for a
+probability measure `Q` on `ℝ` without atoms and `0 < δ ≤ 1`, the expectation under `Q` of
+`Q (Iic x)⁻¹` on the event `Q (Iic x) ≥ δ` is `log (1 / δ)`. -/
+theorem lintegral_indicator_inv_measure_Iic (Q : Measure ℝ) [IsProbabilityMeasure Q]
+    [NullSingletonClass Q] {δ : ℝ} (hδ0 : 0 < δ) (hδ1 : δ ≤ 1) :
+    ∫⁻ x, (Ici (ENNReal.ofReal δ)).indicator (·⁻¹) (Q (Iic x)) ∂Q = ENNReal.ofReal (-log δ) := by
+  rw [lintegral_comp_measure_Iic Q (measurable_inv.indicator measurableSet_Ici)]
+  have hind (u : ℝ) (hu : u ∈ Icc 0 1) :
+      (Ici (ENNReal.ofReal δ)).indicator (·⁻¹) (ENNReal.ofReal u) =
+        (Icc δ 1).indicator (fun u ↦ ENNReal.ofReal u⁻¹) u := by
+    by_cases h : δ ≤ u
+    · rw [indicator_of_mem (mem_Ici.2 (ENNReal.ofReal_le_ofReal h)),
+        indicator_of_mem (mem_Icc.2 ⟨h, hu.2⟩), ENNReal.ofReal_inv_of_pos (hδ0.trans_le h)]
+    · rw [indicator_of_notMem (by simpa [ENNReal.ofReal_le_ofReal_iff hu.1] using h),
+        indicator_of_notMem fun h' ↦ h (mem_Icc.1 h').1]
+  have hint : IntegrableOn (fun u : ℝ ↦ u⁻¹) (Icc δ 1) :=
+    (continuousOn_inv₀.mono fun u (hu : u ∈ Icc δ 1) ↦ (hδ0.trans_le hu.1).ne').integrableOn_Icc
+  rw [setLIntegral_congr_fun measurableSet_Icc hind, setLIntegral_indicator measurableSet_Icc,
+    inter_eq_left.2 (Icc_subset_Icc_left hδ0.le), ← ofReal_integral_eq_lintegral_ofReal hint,
+    integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hδ1,
+    integral_inv_of_pos hδ0 one_pos, one_div, log_inv]
+  filter_upwards [ae_restrict_mem measurableSet_Icc] with u hu
+  exact inv_nonneg.2 (hδ0.le.trans hu.1)
 
 /-- **The odds of the lower tail under an exponential tilt.** For a probability measure `Q` on `ℝ`
 with cumulant generating function `Λ`, a monotone `φ`, a tilt `t ≥ 0` and a level `x₀`, the
@@ -253,5 +296,26 @@ theorem exists_lintegral_inv_gammaMeasure_Iic_sub_one_rpow_le {κ l l' r : ℝ} 
           exact mul_le_of_le_one_left hδ.le hr1.le
         rw [show -(δ * k) * r = -(r * δ * k) by ring, add_mul, mul_comm (exp _)]
         gcongr
+
+/-- **The inverse of the lower tail of a gamma law under a gamma law of smaller rate, from below.**
+For a shape `k > 0`, rates `0 < l' ≤ l` and a threshold `0 < δ ≤ 1`, with `Q = gammaMeasure k l`,
+the expectation of `Q (Iic x)⁻¹` under `gammaMeasure k l'`, on the event `Q (Iic x) ≥ δ`, is at
+least `(l' / l) ^ k log (1 / δ)`. -/
+theorem ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic {k l l' δ : ℝ} (hk : 0 < k)
+    (hl' : 0 < l') (hll' : l' ≤ l) (hδ0 : 0 < δ) (hδ1 : δ ≤ 1) :
+    ENNReal.ofReal ((l' / l) ^ k * -log δ) ≤
+      ∫⁻ x, (Ici (ENNReal.ofReal δ)).indicator (·⁻¹) (gammaMeasure k l (Iic x))
+        ∂(gammaMeasure k l') := by
+  have hl : 0 < l := hl'.trans_le hll'
+  have := isProbabilityMeasure_gammaMeasure hk hl
+  have hle := lintegral_mono' (gammaMeasure_le_smul_gammaMeasure hk hl' hll')
+    (le_refl fun x ↦ (Ici (ENNReal.ofReal δ)).indicator (·⁻¹) (gammaMeasure k l (Iic x)))
+  rw [lintegral_indicator_inv_measure_Iic _ hδ0 hδ1, lintegral_smul_measure, smul_eq_mul] at hle
+  rw [ENNReal.ofReal_mul (by positivity)]
+  calc _ ≤ ENNReal.ofReal ((l' / l) ^ k) * (ENNReal.ofReal ((l / l') ^ k) * _) := by gcongr
+    _ = _ := by
+        rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
+          ← mul_rpow (by positivity) (by positivity), div_mul_div_cancel₀ hl.ne', div_self hl'.ne',
+          one_rpow, ENNReal.ofReal_one, one_mul]
 
 end ProbabilityTheory
