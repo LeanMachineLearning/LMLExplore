@@ -49,6 +49,9 @@ the expectation at time `0` follow; minimality is optional stopping for bounded 
   `ProbabilityTheory.snellEnvelope_ae_le_iff`: the Snell envelope at time `n` is the almost
   everywhere least function above the conditional expectations at the bounded stopping times
   after `n`.
+* `ProbabilityTheory.snellEnvelope_withDensity`: for a process of measurable functions, an
+  `ℱ n`-measurable change of density leaves the Snell envelope at time `n` unchanged almost
+  everywhere for the new measure.
 * `ProbabilityTheory.ae_le_snellEnvelope`: the Snell envelope of an adapted process dominates it.
 * `ProbabilityTheory.setLIntegral_snellEnvelope`: its integral over an `ℱ n`-measurable set is the
   supremum of the integrals of the process at the bounded stopping times after `n`, and
@@ -168,6 +171,23 @@ theorem snellEnvelope_ae_le_iff [SigmaFiniteFiltration P ℱ] :
     snellEnvelope E ℱ P n ≤ᵐ[P] h ↔
       ∀ τ ∈ boundedStoppingTimesFrom ℱ n, P⁻[stoppedValue E τ|ℱ n] ≤ᵐ[P] h :=
   ⟨fun hh _ hτ ↦ (condLExp_ae_le_snellEnvelope hτ).trans hh, snellEnvelope_ae_le⟩
+
+/-- **The Snell envelope depends only on the continuation of the law.** For a process of measurable
+functions and an `ℱ n`-measurable density `g`, the Snell envelopes at time `n` under
+`P.withDensity g` and under `P` are equal almost everywhere for `P.withDensity g`. -/
+theorem snellEnvelope_withDensity [SigmaFiniteFiltration P ℱ] {g : Ω → ℝ≥0∞}
+    [SigmaFiniteFiltration (P.withDensity g) ℱ] (hE : ∀ k, Measurable (E k))
+    (hg : Measurable[ℱ n] g) :
+    snellEnvelope E ℱ (P.withDensity g) n =ᵐ[P.withDensity g] snellEnvelope E ℱ P n := by
+  have h_eq (τ : Ω → WithTop ℕ) (hτ : τ ∈ boundedStoppingTimesFrom ℱ n) :
+      (P.withDensity g)⁻[stoppedValue E τ|ℱ n] =ᵐ[P.withDensity g] P⁻[stoppedValue E τ|ℱ n] :=
+    condLExp_withDensity_of_measurable (ℱ.le n) hg
+      (measurable_stoppedValue_of_countable hE hτ.1.measurable').aemeasurable
+  refine EventuallyLE.antisymm (snellEnvelope_ae_le fun τ hτ ↦ (h_eq τ hτ).le.trans
+    ((withDensity_absolutelyContinuous P g).ae_le (condLExp_ae_le_snellEnvelope hτ))) ?_
+  rw [snellEnvelope_def E ℱ P]
+  exact essSupFamily_ae_le fun τ ↦ (h_eq _ τ.property).symm.le.trans
+    (condLExp_ae_le_snellEnvelope τ.property)
 
 /-- The Snell envelope of an adapted process dominates it almost everywhere at every time. -/
 theorem ae_le_snellEnvelope [SigmaFiniteFiltration P ℱ] (hE : Adapted ℱ E) (n : ℕ) :

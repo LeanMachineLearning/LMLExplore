@@ -71,6 +71,8 @@ In the namespace `LMLExplore.Identification`:
   of every nonempty set and `i ∈ S₀`, the probability that the fixed-confidence version stops
   with an output other than `i` is at most `∑_r P(1 < #S_r, i ∈ S_r, i ∉ S_{r+1})`, the sum over
   the phases of the probability that `i` is eliminated at the end of the phase.
+* `ae_eq_of_forall_mem_activeSet_of_isRun`: along every run of the fixed-confidence version,
+  almost surely, if it stops then its output is every answer that is active in every phase.
 * `stoppingTime_phasedEliminationFixedBudget`, `isFixedBudget_phasedEliminationFixedBudget`: the
   fixed-budget version stops at the start of phase `R`, and it is a fixed-budget algorithm when
   the length of each phase depends on its index only.
@@ -630,12 +632,20 @@ lemma mem_stopSet_phasedElimination {h : Σ t, Hist 𝓞 α 𝓨 t} :
       StopRule S₀ pulls elim (fun m ↦ truncHist m h) h.1 := by
   rw [phasedElimination_def, mem_stopSet_ofStop]
 
+/-- The output rule of phased elimination is deterministic: `out` of the final active set. -/
+lemma output_phasedElimination_eq_deterministic :
+    (phasedElimination S₀ pulls elim helim out).output = Kernel.deterministic
+      (fun h ↦ out (activeSet S₀ pulls elim (fun m ↦ truncHist m h)
+        (finalPhase S₀ pulls elim (fun m ↦ truncHist m h))))
+      (measurable_sigma (measurable_out_activeSet_finalPhase S₀ pulls out helim)) := by
+  rw [phasedElimination_def, output_ofStop_deterministic]
+
 @[simp]
 lemma output_phasedElimination (h : Σ t, Hist 𝓞 α 𝓨 t) :
     (phasedElimination S₀ pulls elim helim out).output h =
       Measure.dirac (out (activeSet S₀ pulls elim (fun m ↦ truncHist m h)
         (finalPhase S₀ pulls elim (fun m ↦ truncHist m h)))) := by
-  rw [phasedElimination_def, output_ofStop, Kernel.sigma_apply, Kernel.deterministic_apply]
+  rw [output_phasedElimination_eq_deterministic, Kernel.deterministic_apply]
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {O : ℕ → Ω → 𝓞} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
   {ω : Ω}
@@ -759,6 +769,24 @@ theorem measure_histOutputMeasure_phasedElimination_le
   obtain ⟨r', hr', h_elim⟩ := exists_lt_mem_activeSet_notMem_activeSet_succ_of_out_ne hout hi
     (card_activeSet_finalPhase_le ⟨r, hcard⟩) hne
   exact Set.mem_iUnion.2 ⟨r', one_lt_card_activeSet_of_lt_finalPhase ⟨r, hcard⟩ hr', h_elim⟩
+
+/-- **The output of a run of phased elimination.** Let `out` choose an element of every nonempty
+set. Along every run of phased elimination, almost surely, if it stops then its output is every
+answer that is active in every phase. -/
+theorem ae_eq_of_forall_mem_activeSet_of_isRun {rec : Ω → ℐ}
+    (h : (phasedElimination S₀ pulls elim helim out).IsRun env O X Y rec P)
+    (hout : ∀ S : Finset ℐ, S.Nonempty → out S ∈ S) :
+    ∀ᵐ ω ∂P, (phasedElimination S₀ pulls elim helim out).stoppingTime O X Y ω ≠ ⊤ →
+      ∀ i, (∀ r, i ∈ activeSet S₀ pulls elim (fun m ↦ sigmaHistory O X Y m ω) r) →
+        rec ω = i := by
+  have h_out := h.hasCondDistrib_output
+  rw [output_phasedElimination_eq_deterministic] at h_out
+  filter_upwards [h_out.ae_eq_of_deterministic] with ω hω hτ i hi
+  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.1 hτ
+  have h_stop := IdentAlg.stoppedHist_mem_stopSet_iff.2 hτ
+  rw [IdentAlg.stoppedHist_eq_of_stoppingTime_eq ht.symm, mem_stopSet_phasedElimination] at h_stop
+  rw [hω, Function.comp_apply, IdentAlg.stoppedHist_eq_of_stoppingTime_eq ht.symm]
+  exact out_activeSet_finalPhase_truncHist_eq hout h_stop hi
 
 end Survival
 

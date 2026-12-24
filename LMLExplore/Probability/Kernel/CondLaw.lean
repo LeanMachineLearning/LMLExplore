@@ -147,8 +147,7 @@ theorem HasCondLaw.of_trim_eq {Q : Measure Ω} {m' : MeasurableSpace Ω} {κ : K
       hf.comp ((measurable_id'' hmm').prodMk hX)
     have h₂ : Measurable[m'] fun ω ↦ ∫⁻ x, f ω x ∂κ ω :=
       (Measurable.lintegral_kernel_prod_right hf).mono hmm' le_rfl
-    rw [← lintegral_trim hm' h₁, ← lintegral_trim hm' h₂, hQ, lintegral_trim hm' h₁,
-      lintegral_trim hm' h₂]
+    rw [lintegral_eq_of_trim_eq hQ h₁, lintegral_eq_of_trim_eq hQ h₂]
     exact h.lintegral_comp f hf
 
 /-- **Conditional laws under a sum of measures.** Let the s-finite kernels `κ` and `κ'` from

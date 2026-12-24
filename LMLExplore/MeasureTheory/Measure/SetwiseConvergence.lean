@@ -38,6 +38,8 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
+* `MeasureTheory.lintegral_le_of_tendsto_measure`: setwise convergence preserves the upper bounds on
+  the integral of a nonnegative measurable function.
 * `MeasureTheory.setLIntegral_le_setLIntegral_of_tendsto_measure`: setwise convergence preserves
   the comparison of the set integrals of two nonnegative measurable functions.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure_of_tendsto`,
@@ -191,6 +193,20 @@ theorem tendsto_lintegral_of_tendsto_measure [IsFiniteMeasure μ]
       (measurable_const.sub hf) hle) ?_
   rw [← lintegral_const, ← lintegral_add_left hf]
   exact lintegral_mono fun x ↦ le_add_tsub
+
+/-- **Setwise convergence preserves bounds on integrals.** Let measures `μs i` converge to `μ` on
+every set of a sub-σ-algebra `m`. If the integral of an `m`-measurable function `f` is frequently at
+most `c` under `μs i`, then it is at most `c` under `μ`. -/
+theorem lintegral_le_of_tendsto_measure {m : MeasurableSpace α} (hm : m ≤ mα)
+    (hμ : ∀ s, MeasurableSet[m] s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) {f : α → ℝ≥0∞}
+    (hf : Measurable[m] f) {c : ℝ≥0∞} (hc : ∃ᶠ i in l, ∫⁻ x, f x ∂μs i ≤ c) :
+    ∫⁻ x, f x ∂μ ≤ c := by
+  have : l.NeBot := ⟨fun h ↦ by simp [h] at hc⟩
+  rw [← lintegral_trim hm hf]
+  refine (lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure hf
+    (measure_le_liminf_of_tendsto_measure (μs := fun i ↦ (μs i).trim hm) fun s hs ↦ by
+      simpa only [trim_measurableSet_eq hm hs] using hμ s hs)).trans ?_
+  exact liminf_le_of_frequently_le' (hc.mono fun i hi ↦ (lintegral_trim hm hf).trans_le hi)
 
 /-- **Setwise convergence preserves comparisons of set integrals.** Let measures `μs i` converge
 setwise to a finite measure `μ`. If, for every `c : ℕ`, the integral of `f` over the part of `s`

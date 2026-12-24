@@ -56,6 +56,7 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   their limits add up to `1`.
 * `tsum_pullCount_mul`: `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f` and
   any set of actions, finite in LML's `sum_pullCount_mul`.
+* `pullCount'_le`: an arm has been pulled at most `n` times in a history of length `n`.
 * `sum_pullCount'_mul`: `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts and the actions of a
   history.
 * `pullCount'_div_mem_simplex`: after `n ≠ 0` rounds, the proportions of pulls of a history are a
@@ -278,6 +279,11 @@ lemma tsum_pullCount_mul (ω : Ω) (f : α → ℝ≥0∞) (n : ℕ) :
   simp_rw [pullCount_eq_sum, Nat.cast_sum, sum_mul, Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
   rw [Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable]
   simp [ite_mul, eq_comm (a := A _ ω)]
+
+/-- An arm has been pulled at most `n` times in a history of length `n`. This is the history form of
+LML's `pullCount_le`. -/
+lemma pullCount'_le {𝓞 𝓨 : Type*} (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) : pullCount' n h a ≤ n := by
+  simpa [pullCount'] using card_filter_le univ fun s ↦ (h s).action = a
 
 variable [Fintype α]
 

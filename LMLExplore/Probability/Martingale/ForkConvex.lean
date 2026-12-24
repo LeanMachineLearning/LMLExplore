@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.ForkConvex
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.Trim
 import LMLExplore.MeasureTheory.Measure.WithDensity
@@ -73,9 +72,8 @@ private lemma IsENNSupermartingale.withDensity_add {n : ℕ} {g' g'' : Ω → �
   · -- up to time `n`, the combination agrees with `P`
     have hs' : MeasurableSet[ℱ n] s := ℱ.mono hkn.le s hs
     have h_eq (j : ℕ) (hj : j ≤ n) :
-        ∫⁻ ω in s, M j ω ∂(P'.withDensity g' + P''.withDensity g'') = ∫⁻ ω in s, M j ω ∂P := by
-      have hMj : Measurable[ℱ n] (M j) := (hP.adapted j).mono (ℱ.mono hj) le_rfl
-      rw [← setLIntegral_trim (ℱ.le n) hMj hs', h_trim, setLIntegral_trim (ℱ.le n) hMj hs']
+        ∫⁻ ω in s, M j ω ∂(P'.withDensity g' + P''.withDensity g'') = ∫⁻ ω in s, M j ω ∂P :=
+      setLIntegral_eq_of_trim_eq h_trim ((hP.adapted j).mono (ℱ.mono hj) le_rfl) hs'
     rw [h_eq _ hkn, h_eq _ hkn.le]
     exact hP.setLIntegral_succ_le P rfl k s hs
   · -- after time `n`, the densities are known
@@ -113,8 +111,7 @@ theorem isForkConvex_setOf_isTestSupermartingale (ℱ : Filtration ℕ mΩ) (M :
   refine ⟨this, hPM.withDensity_add
     hP'M.toIsENNSupermartingale hP''M.toIsENNSupermartingale hg' hg'' h_trim, ?_⟩
   rintro _ rfl
-  have hM0 : Measurable[ℱ n] (M 0) := (hPM.adapted 0).mono (ℱ.mono n.zero_le) le_rfl
-  rw [← lintegral_trim (ℱ.le n) hM0, h_trim, lintegral_trim (ℱ.le n) hM0]
+  rw [lintegral_eq_of_trim_eq h_trim ((hPM.adapted 0).mono (ℱ.mono n.zero_le) le_rfl)]
   exact hPM.lintegral_zero_le P rfl
 
 /-! ### Limits -/
@@ -155,23 +152,8 @@ theorem IsTestSupermartingale.of_tendsto_measure {ι : Type*} {l : Filter ι} [l
   refine ⟨hM.toIsENNSupermartingale.of_tendsto_measure hQ hQP, ?_⟩
   intro P' hP'
   rw [mem_singleton_iff.1 hP']
-  have hm := ℱ.le 0
-  calc ∫⁻ ω, M 0 ω ∂P = ∫⁻ ω, M 0 ω ∂P.trim hm := (lintegral_trim hm (hM.adapted 0)).symm
-    _ ≤ liminf (fun i ↦ ∫⁻ ω, M 0 ω ∂(Q i).trim hm) l :=
-      lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure (hM.adapted 0)
-        fun t ht ↦ by simpa only [trim_measurableSet_eq hm ht] using (hQP _ t ht).liminf_eq.ge
-    _ ≤ 1 := by
-      refine liminf_le_of_frequently_le' (Eventually.frequently ?_)
-      filter_upwards [hQ] with i hi
-      exact (lintegral_trim hm (hM.adapted 0)).trans_le (hM.lintegral_zero_le _ hi)
-
-/-- Along a sequence that converges to `P` in total variation on the σ-algebra of every time, the
-measures converge setwise on these σ-algebras. -/
-private lemma tendsto_measure_of_tendsto_etvDist_trim {Q : ℕ → Measure Ω}
-    (h : ∀ n, Tendsto (fun k ↦ etvDist ((Q k).trim (ℱ.le n)) (P.trim (ℱ.le n))) atTop (𝓝 0))
-    (n : ℕ) (s : Set Ω) (hs : MeasurableSet[ℱ n] s) :
-    Tendsto (fun k ↦ Q k s) atTop (𝓝 (P s)) := by
-  simpa only [trim_measurableSet_eq (ℱ.le n) hs] using tendsto_measure_of_tendsto_etvDist (h n) hs
+  exact lintegral_le_of_tendsto_measure (ℱ.le 0) (hQP 0) (hM.adapted 0)
+    (hQ.mono fun i hi ↦ hM.lintegral_zero_le _ hi).frequently
 
 /-- A nonnegative supermartingale under every member of `S` is one under every member of the closure
 of `S` in total variation at each time. -/
@@ -179,18 +161,16 @@ theorem IsENNSupermartingale.localTVClosure (hM : IsENNSupermartingale M ℱ S) 
     IsENNSupermartingale M ℱ (localTVClosure ℱ S) := by
   refine ⟨hM.adapted, fun P hP ↦ ?_⟩
   have := isFiniteMeasure_of_mem_localTVClosure hP
-  obtain ⟨Q, hQ, hQP⟩ := mem_localTVClosure_iff_exists_seq.1 hP
-  exact (hM.of_tendsto_measure (.of_forall hQ)
-    (tendsto_measure_of_tendsto_etvDist_trim hQP)).setLIntegral_succ_le P rfl
+  obtain ⟨Q, hQ, hQP⟩ := exists_seq_tendsto_measure_of_mem_localTVClosure hP
+  exact (hM.of_tendsto_measure (.of_forall hQ) hQP).setLIntegral_succ_le P rfl
 
 /-- A test supermartingale for `S` is one for the closure of `S` in total variation at each time. -/
 theorem IsTestSupermartingale.localTVClosure (hM : IsTestSupermartingale M ℱ S) :
     IsTestSupermartingale M ℱ (localTVClosure ℱ S) := by
   refine ⟨hM.toIsENNSupermartingale.localTVClosure, fun P hP ↦ ?_⟩
   have := isFiniteMeasure_of_mem_localTVClosure hP
-  obtain ⟨Q, hQ, hQP⟩ := mem_localTVClosure_iff_exists_seq.1 hP
-  exact (hM.of_tendsto_measure (.of_forall hQ)
-    (tendsto_measure_of_tendsto_etvDist_trim hQP)).lintegral_zero_le P rfl
+  obtain ⟨Q, hQ, hQP⟩ := exists_seq_tendsto_measure_of_mem_localTVClosure hP
+  exact (hM.of_tendsto_measure (.of_forall hQ) hQP).lintegral_zero_le P rfl
 
 /-! ### The closed fork-convex hull -/
 

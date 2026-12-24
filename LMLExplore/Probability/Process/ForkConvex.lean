@@ -55,18 +55,24 @@ form that a set is shown to be fork-convex, and that members of a hull are built
 * `ProbabilityTheory.trim_forkConvexComb`: a fork-convex combination agrees with `P` on `m`.
 * `ProbabilityTheory.rnDeriv_trim_forkConvexComb`: its density at a later time.
 * `ProbabilityTheory.isForkConvex_iff_withDensity_add_mem`: fork-convexity without weights.
+* `ProbabilityTheory.IsForkConvex.exists_withDensity_eq_restrict`: a fork-convex set of finite
+  measures is stable under pasting the continuations of two members along an event known at the time
+  of the fork.
 * `ProbabilityTheory.isForkConvex_iff_forkConvexComb_self_mem`: for a set of finite measures, it is
   enough to consider the combinations with `P' = P`, those of [RRLK22, Definition 10].
 * `ProbabilityTheory.IsForkConvex.convex`: when nothing is known at some time, a fork-convex set of
   probability measures is convex.
 * `ProbabilityTheory.isForkConvex_setOf_isFiniteMeasure`,
   `ProbabilityTheory.isForkConvex_setOf_isProbabilityMeasure`,
-  `ProbabilityTheory.isForkConvex_setOf_trim_absolutelyContinuous`: the finite measures, the
-  probability measures and the measures locally dominated by a reference measure form fork-convex
-  sets.
+  `ProbabilityTheory.isForkConvex_setOf_trim_absolutelyContinuous`,
+  `ProbabilityTheory.isForkConvex_setOf_measure_eq_zero`: the finite measures, the probability
+  measures, the measures locally dominated by a reference measure and the measures for which a given
+  set is null form fork-convex sets.
 * `ProbabilityTheory.forkConvexHull_min`, `ProbabilityTheory.closedForkConvexHull_min`: the hulls
   lie in every fork-convex set, respectively every fork-convex set closed in total variation at each
   time, that contains the set.
+* `ProbabilityTheory.measure_eq_zero_of_mem_closedForkConvexHull`: a set known at some time that is
+  null for every member of a set of measures is null for every member of its closed hull.
 * `ProbabilityTheory.mem_localTVClosure_iff_exists_seq`: for a filtration indexed by `ℕ`, the
   members of the closure are the limits of sequences.
 * `ProbabilityTheory.mem_localTVClosure_iff_lintegral_rnDeriv`: under local domination, the closure
@@ -269,6 +275,49 @@ theorem isForkConvex_iff_withDensity_add_mem (hS : ∀ P ∈ S, IsFiniteMeasure 
     exact hS' P hP P' hP' P'' hP'' i _ _ (Measure.measurable_rnDeriv _ _)
       (Measure.measurable_rnDeriv _ _) h_trim
 
+/-- **Fork-convex sets are stable under pasting.** Let `S` be a fork-convex set of finite measures,
+let `P₁`, `P₂` and `Q` be in `S`, and let `A` be an event of `ℱ i` such that, on `ℱ i`, `P₁`
+dominates `Q` inside `A` and `P₂` dominates `Q` outside `A`. Then `S` contains the measure that
+agrees with `Q` on `ℱ i` and continues with `P₁` on `A` and with `P₂` on its complement: its
+restrictions to `A` and to `Aᶜ` have `ℱ i`-measurable densities with respect to `P₁` and `P₂`. -/
+theorem IsForkConvex.exists_withDensity_eq_restrict (hS : IsForkConvex ℱ S)
+    (hfin : ∀ P ∈ S, IsFiniteMeasure P) {P₁ P₂ Q : Measure Ω} (hP₁ : P₁ ∈ S) (hP₂ : P₂ ∈ S)
+    (hQ : Q ∈ S) {i : ι} {A : Set Ω} (hA : MeasurableSet[ℱ i] A)
+    (h₁ : (Q.trim (ℱ.le i)).restrict A ≪ P₁.trim (ℱ.le i))
+    (h₂ : (Q.trim (ℱ.le i)).restrict Aᶜ ≪ P₂.trim (ℱ.le i)) :
+    ∃ P ∈ S, P.trim (ℱ.le i) = Q.trim (ℱ.le i) ∧
+      (∃ g, Measurable[ℱ i] g ∧ P₁.withDensity g = P.restrict A) ∧
+      ∃ g, Measurable[ℱ i] g ∧ P₂.withDensity g = P.restrict Aᶜ := by
+  have := hfin P₁ hP₁
+  have := hfin P₂ hP₂
+  have := hfin Q hQ
+  have hm := ℱ.le i
+  set g₁ := ((Q.trim hm).restrict A).rnDeriv (P₁.trim hm)
+  set g₂ := ((Q.trim hm).restrict Aᶜ).rnDeriv (P₂.trim hm)
+  have hg₁ : Measurable[ℱ i] g₁ := Measure.measurable_rnDeriv _ _
+  have hg₂ : Measurable[ℱ i] g₂ := Measure.measurable_rnDeriv _ _
+  have hν₁ : (P₁.withDensity g₁).trim hm = (Q.trim hm).restrict A := by
+    rw [trim_withDensity hm hg₁, Measure.withDensity_rnDeriv_eq _ _ h₁]
+  have hν₂ : (P₂.withDensity g₂).trim hm = (Q.trim hm).restrict Aᶜ := by
+    rw [trim_withDensity hm hg₂, Measure.withDensity_rnDeriv_eq _ _ h₂]
+  have h_trim : (P₁.withDensity g₁ + P₂.withDensity g₂).trim hm = Q.trim hm := by
+    rw [trim_add, hν₁, hν₂, Measure.restrict_add_restrict_compl hA]
+  -- each part is carried by its side of the event
+  have hν₁A : P₁.withDensity g₁ Aᶜ = 0 := by
+    rw [← trim_measurableSet_eq hm hA.compl, hν₁, Measure.restrict_apply hA.compl]
+    simp
+  have hν₂A : P₂.withDensity g₂ A = 0 := by
+    rw [← trim_measurableSet_eq hm hA, hν₂, Measure.restrict_apply hA]
+    simp
+  refine ⟨_, (isForkConvex_iff_withDensity_add_mem hfin).1 hS Q hQ P₁ hP₁ P₂ hP₂ i g₁ g₂ hg₁ hg₂
+    h_trim, h_trim, ⟨g₁, hg₁, ?_⟩, g₂, hg₂, ?_⟩
+  · rw [Measure.restrict_add, Measure.restrict_eq_zero.2 hν₂A, add_zero,
+      Measure.restrict_eq_self_of_ae_mem ((measure_eq_zero_iff_ae_notMem.1 hν₁A).mono
+        fun _ ↦ notMem_compl_iff.1)]
+  · rw [Measure.restrict_add, Measure.restrict_eq_zero.2 hν₁A, zero_add,
+      Measure.restrict_eq_self_of_ae_mem ((measure_eq_zero_iff_ae_notMem.1 hν₂A).mono
+        fun _ ↦ mem_compl)]
+
 /-- If the measure of density `h` is dominated by `μ`, so is the restriction to the set where `h`
 does not vanish, written with the density `1 - 𝟙{h = 0}`. -/
 private lemma absolutelyContinuous_withDensity_one_sub_indicator {μ ν : Measure Ω}
@@ -381,6 +430,13 @@ theorem isForkConvex_setOf_trim_absolutelyContinuous (R : Measure Ω) :
   rw [forkConvexComb_def, trim_add]
   exact .add_left (((withDensity_absolutelyContinuous _ _).trim (ℱ.le j)).trans (hP' j))
     (((withDensity_absolutelyContinuous _ _).trim (ℱ.le j)).trans (hP'' j))
+
+/-- The set of the measures for which a given set is null is fork-convex. -/
+theorem isForkConvex_setOf_measure_eq_zero (s : Set Ω) :
+    IsForkConvex ℱ {P | P s = 0} := by
+  intro P _ P' hP' P'' hP'' i h _ _ _ _
+  rw [mem_ofPred_eq, forkConvexComb_def, add_apply, withDensity_absolutelyContinuous _ _ hP',
+    withDensity_absolutelyContinuous _ _ hP'', add_zero]
 
 /-- The set of the probability measures is fork-convex. -/
 theorem isForkConvex_setOf_isProbabilityMeasure :
@@ -530,14 +586,33 @@ theorem mem_localTVClosure_iff_exists_seq {ℱ : Filtration ℕ mΩ} :
   · obtain ⟨k, hk⟩ := ((hlim n).eventually (gt_mem_nhds hε)).exists
     exact ⟨Q k, hQ k, hk⟩
 
+/-- **The members of the local closure as setwise limits.** For a filtration indexed by `ℕ`, a
+member of the local closure of `S` in total variation is the limit of a sequence of members of `S`
+on every set that belongs to the σ-algebra of some time. -/
+theorem exists_seq_tendsto_measure_of_mem_localTVClosure {ℱ : Filtration ℕ mΩ}
+    (hP : P ∈ localTVClosure ℱ S) : ∃ Q : ℕ → Measure Ω, (∀ k, Q k ∈ S) ∧
+      ∀ n s, MeasurableSet[ℱ n] s → Tendsto (fun k ↦ Q k s) atTop (𝓝 (P s)) := by
+  obtain ⟨Q, hQ, hQP⟩ := mem_localTVClosure_iff_exists_seq.1 hP
+  refine ⟨Q, hQ, fun n s hs ↦ ?_⟩
+  simpa only [trim_measurableSet_eq (ℱ.le n) hs]
+    using tendsto_measure_of_tendsto_etvDist (hQP n) hs
+
+/-- A set of `ℱ i` that is null for every member of `S` is null for every member of the local
+closure of `S` in total variation. -/
+theorem measure_eq_zero_of_mem_localTVClosure (hP : P ∈ localTVClosure ℱ S) {i : ι} {s : Set Ω}
+    (hs : MeasurableSet[ℱ i] s) (hS : ∀ Q ∈ S, Q s = 0) : P s = 0 := by
+  refine nonpos_iff_eq_zero.1 (le_of_forall_pos_le_add fun ε hε ↦ ?_)
+  obtain ⟨Q, hQ, hQP⟩ := hP i ε hε
+  simpa [trim_measurableSet_eq _ hs, hS Q hQ] using measure_le_add_of_etvDist_le hs hQP.le
+
 /-- If the members of `S` are dominated by `R` on `ℱ i`, so are the members of the local closure of
 `S` in total variation. -/
 theorem trim_absolutelyContinuous_of_mem_localTVClosure (hP : P ∈ localTVClosure ℱ S) {i : ι}
     (hS : ∀ Q ∈ S, Q.trim (ℱ.le i) ≪ R.trim (ℱ.le i)) : P.trim (ℱ.le i) ≪ R.trim (ℱ.le i) := by
   refine Measure.AbsolutelyContinuous.mk fun s hs hRs ↦ ?_
-  refine nonpos_iff_eq_zero.1 (le_of_forall_pos_le_add fun ε hε ↦ ?_)
-  obtain ⟨Q, hQ, hQP⟩ := hP i ε hε
-  simpa [hS Q hQ hRs] using measure_le_add_of_etvDist_le hs hQP.le
+  rw [trim_measurableSet_eq _ hs]
+  exact measure_eq_zero_of_mem_localTVClosure hP hs fun Q hQ ↦
+    (trim_measurableSet_eq _ hs).symm.trans (hS Q hQ hRs)
 
 /-- **The local closure through densities.** Let the finite measure `P` and the members of `S`,
 finite measures, be dominated on every `ℱ i` by a measure `R` that is σ-finite there. Then `P`
@@ -594,6 +669,13 @@ theorem closedForkConvexHull_mono (hST : S ⊆ T) :
 theorem localTVClosure_closedForkConvexHull :
     localTVClosure ℱ (closedForkConvexHull ℱ S) = closedForkConvexHull ℱ S :=
   localTVClosure_localTVClosure
+
+/-- A set of `ℱ i` that is null for every member of `S` is null for every member of the closed
+fork-convex hull of `S`. -/
+theorem measure_eq_zero_of_mem_closedForkConvexHull (hP : P ∈ closedForkConvexHull ℱ S) {i : ι}
+    {s : Set Ω} (hs : MeasurableSet[ℱ i] s) (hS : ∀ Q ∈ S, Q s = 0) : P s = 0 :=
+  measure_eq_zero_of_mem_localTVClosure hP hs fun _ hQ ↦
+    forkConvexHull_min (T := {P | P s = 0}) hS (isForkConvex_setOf_measure_eq_zero s) hQ
 
 /-- The members of the closed fork-convex hull of a set of probability measures, for a nonempty set
 of times, are probability measures. -/
