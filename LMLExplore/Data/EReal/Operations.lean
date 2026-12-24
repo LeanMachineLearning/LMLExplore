@@ -13,7 +13,8 @@ import Mathlib.Topology.Instances.EReal.Lemmas
 
 Tau Ceti's `EReal.iSup_sub_coe` lets a real constant subtracted from every term of a family in
 `EReal` be pulled out of the supremum. This file records the same statement for addition, which
-conjugates of translated functions use, and the passage from a nonnegative extended real `d`
+conjugates of translated functions use, that a supremum subtracted from a real constant is an
+infimum, and the passage from a nonnegative extended real `d`
 with `c d < x`, for a real `c > 0`, to the real number `d.toReal`, and from `1 < c d` to a real
 `L > 0` below `d` with `1 < c L`. The coercion from `ℝ≥0∞` to
 `EReal` commutes with nonempty suprema, as Tau Ceti's `EReal.coe_ennreal_iInf` records for infima.
@@ -21,6 +22,7 @@ with `c d < x`, for a real `c > 0`, to the real number `d.toReal`, and from `1 <
 ## Main statements
 
 * `EReal.iSup_add_coe`: `⨆ i, (g i + c) = (⨆ i, g i) + c` for a real `c`.
+* `EReal.coe_sub_iSup`: `c - ⨆ i, g i = ⨅ i, (c - g i)` for a real `c`.
 * `EReal.coe_ennreal_iSup`: the coercion of the supremum of a family in `ℝ≥0∞` indexed by a
   nonempty type is the supremum of the coercions, and `EReal.coe_ennreal_biSup`: the same for the
   supremum over a nonempty set.
@@ -41,6 +43,13 @@ type is empty. -/
 theorem iSup_add_coe {ι : Sort*} (g : ι → EReal) (c : ℝ) :
     ⨆ i, (g i + (c : EReal)) = (⨆ i, g i) + (c : EReal) := by
   simpa [sub_eq_add_neg] using iSup_sub_coe g (-c)
+
+/-- Subtracting a supremum from a real constant gives the infimum of the differences; both sides are
+`⊤` when the index type is empty. -/
+theorem coe_sub_iSup {ι : Sort*} (c : ℝ) (g : ι → EReal) :
+    (c : EReal) - ⨆ i, g i = ⨅ i, ((c : EReal) - g i) := by
+  simp only [← neg_sub_coe, ← iSup_sub_coe]
+  exact negOrderIso.map_iSup _
 
 /-- The coercion from `ℝ≥0∞` to `EReal` commutes with the supremum of a family indexed by a
 nonempty type. For an empty index type the two sides are `0` and `⊥`. -/
