@@ -265,6 +265,7 @@ theorem runValue_markov_const {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hγ
     (abs_value_le hγ hR), bellmanEval_value hγ hR]
   simp
 
+omit [Nonempty 𝓢] in
 /-- **Bounding the suboptimality round by round**: with bounded rewards and `γ < 1`, if the loss
 `v - T_π v` of a bounded measurable `v` under the evaluation operator of the stationary policy `π`
 has integral at most `W` against the law `P_π ^ n ∘ₘ μ` of the state of every round `n`, then
@@ -274,6 +275,7 @@ theorem integral_sub_integral_value_le_of_forall_integral_le {μ : Measure 𝓢}
     (hvB : ∀ s, |v s| ≤ B) {W : ℝ}
     (hW : ∀ n, ∫ s, (v s - M.bellmanEval γ π v s) ∂((M.stateKernel π ^ n : Kernel 𝓢 𝓢) ∘ₘ μ) ≤ W) :
     ∫ s, v s ∂μ - ∫ s, M.value γ π s ∂μ ≤ W / (1 - γ) := by
+  have : Nonempty 𝓢 := nonempty_of_isProbabilityMeasure μ
   set gap : ℕ → ℝ := fun n ↦
     ∫ s, (M.bellmanEval γ π v s - v s) ∂((M.stateKernel π ^ n : Kernel 𝓢 𝓢) ∘ₘ μ)
   have hgap (n : ℕ) : -W ≤ gap n := by

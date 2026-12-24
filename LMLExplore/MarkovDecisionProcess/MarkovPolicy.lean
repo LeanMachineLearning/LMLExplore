@@ -65,6 +65,9 @@ policy reproduces (`exists_isDeterministic_forall_exists_map_ne`).
 
 * `Learning.MDP.stateMarginal_congr`: the state marginal of round `n` depends on the policy only
   through its decisions before round `n`.
+* `Learning.MDP.integral_stateMarginal_le_of_forall`: a bound on the integral of `u` against the law
+  of the state-action pair of round `n`, valid for every Markov policy, still holds when the action
+  of round `n` is chosen by a deterministic policy.
 
 For every run `IsAlgEnvSeq O A Y (Algorithm.markov π) (M.env μ) P` from a probability measure `μ`:
 * `Learning.MDP.hasLaw_obs_markov`: the state `O n` has law
@@ -254,6 +257,24 @@ instance [IsProbabilityMeasure μ] [∀ n, IsMarkovKernel (P n)] [∀ n, IsMarko
   induction n with
   | zero => rwa [stateMarginal_zero]
   | succ n ih => rw [stateMarginal_add_one]; infer_instance
+
+variable {P μ} in
+/-- If the measurable function `u` has integral at most `W` against the law of the state-action pair
+of round `n` of every Markov policy, then this holds as well when the action of round `n` is chosen
+by a measurable deterministic policy `e`: the integral of `s ↦ u (s, e s)` against the state
+marginal of round `n` of every Markov policy is at most `W`. -/
+lemma integral_stateMarginal_le_of_forall [SFinite μ] [∀ n, IsSFiniteKernel (P n)]
+    {u : 𝓢 × 𝓐 → ℝ} {W : ℝ} (hu : Measurable u) (n : ℕ)
+    (h : ∀ π : ℕ → Kernel 𝓢 𝓐, (∀ n, IsMarkovKernel (π n)) →
+      ∫ p, u p ∂(stateMarginal P π μ n ⊗ₘ π n) ≤ W)
+    {e : 𝓢 → 𝓐} (he : Measurable e) (π : ℕ → Kernel 𝓢 𝓐) [∀ n, IsMarkovKernel (π n)] :
+    ∫ s, u (s, e s) ∂(stateMarginal P π μ n) ≤ W := by
+  -- the policy following `π` before round `n`, then `e`
+  have h_markov (m : ℕ) : IsMarkovKernel (if m < n then π m else Kernel.deterministic e he) := by
+    split_ifs <;> infer_instance
+  have h' := h _ h_markov
+  rwa [stateMarginal_congr (π' := π) fun m hm ↦ ite_eq_left hm, ite_eq_right (lt_irrefl n),
+    Measure.compProd_deterministic, integral_map (by fun_prop) hu.aestronglyMeasurable] at h'
 
 /-- Under a stationary policy `π`, the law of the state of round `n` is
 `(M.stateKernel π ^ n) ∘ₘ μ`. -/

@@ -125,44 +125,6 @@ variable [Fintype ι] [Fintype τ] [Finite 𝓐] [Nonempty 𝓐] {M : MDP 𝓢 �
   {ν : Measure (𝓢 × 𝓐)} [IsProbabilityMeasure ν] {f : ι → 𝓢 × 𝓐 → ℝ}
   {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {D : τ → Ω → (𝓢 × 𝓐) × ℝ × 𝓢} {δ : ℝ}
 
-omit [Finite 𝓐] [Nonempty 𝓐] [IsProbabilityMeasure ν] in
-/-- For a transition `Z = ((s, a), r, s')` with law `ν ⊗ₘ (R × P)` and rewards in `[0, 1]`, and `v`
-with values in `[0, 1 / (1 - γ)]`, the target `r + γ v(s')` lies in `[0, 1 / (1 - γ)]`. -/
-private lemma ae_add_mul_mem_Icc {Z : Ω → (𝓢 × 𝓐) × ℝ × 𝓢} [SFinite ν] (hγ : γ < 1)
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), x ∈ Set.Icc 0 1) (hZ : HasLaw Z (ν ⊗ₘ (M.R ×ₖ M.P)) P)
-    {v : 𝓢 → ℝ} (hv : Measurable v) (hvB : ∀ s, v s ∈ Set.Icc 0 (1 / (1 - γ : ℝ))) :
-    ∀ᵐ ω ∂P, (Z ω).2.1 + γ * v (Z ω).2.2 ∈ Set.Icc 0 (1 / (1 - γ : ℝ)) := by
-  have h1γ : (0 : ℝ) < 1 - γ := MDP.one_sub_coe_pos hγ
-  refine hZ.hasCondDistrib_of_compProd.ae_mem
-    (t := {z | z.1 + γ * v z.2 ∈ Set.Icc 0 (1 / (1 - γ : ℝ))})
-    ((by fun_prop : Measurable fun z : ℝ × 𝓢 ↦ z.1 + γ * v z.2) measurableSet_Icc)
-    (ae_of_all _ fun ω ↦ ?_)
-  have h : ∀ᵐ z ∂((M.R ×ₖ M.P) (Z ω).1), z.1 ∈ Set.Icc (0 : ℝ) 1 := by
-    rw [Kernel.prod_apply]
-    exact Measure.quasiMeasurePreserving_fst.ae (hR _)
-  filter_upwards [h] with z hz
-  have hB : 1 + γ * (1 / (1 - γ : ℝ)) = 1 / (1 - γ) := by field_simp; ring
-  have hγv := mul_le_mul_of_nonneg_left (hvB z.2).2 γ.coe_nonneg
-  exact ⟨add_nonneg hz.1 (mul_nonneg γ.coe_nonneg (hvB z.2).1), by linarith [hz.2]⟩
-
-omit [Finite 𝓐] [Nonempty 𝓐] [IsProbabilityMeasure ν] in
-/-- For a transition `Z = ((s, a), r, s')` with law `ν ⊗ₘ (R × P)` and rewards in `[0, 1]`, the
-target `r + γ v(s')` has regression function `M.lookahead γ v` on the pair `(s, a)`. -/
-private lemma condExp_add_mul_ae_eq_lookahead [IsFiniteMeasure P] {Z : Ω → (𝓢 × 𝓐) × ℝ × 𝓢}
-    [SFinite ν] (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), x ∈ Set.Icc 0 1) (hZm : Measurable Z)
-    (hZ : HasLaw Z (ν ⊗ₘ (M.R ×ₖ M.P)) P) {v : 𝓢 → ℝ} (hv : Measurable v)
-    (hvB : ∀ s, v s ∈ Set.Icc 0 (1 / (1 - γ : ℝ))) :
-    P[fun ω ↦ (Z ω).2.1 + γ * v (Z ω).2.2 | MeasurableSpace.comap (fun ω ↦ (Z ω).1) inferInstance]
-      =ᵐ[P] M.lookahead γ v ∘ fun ω ↦ (Z ω).1 := by
-  have hcd := hZ.hasCondDistrib_of_compProd
-  have hg : Measurable fun z : (𝓢 × 𝓐) × ℝ × 𝓢 ↦ z.2.1 + γ * v z.2.2 := by fun_prop
-  have hint := (hcd.integrable_comp_prodMk_iff hg.aestronglyMeasurable).1
-    (.of_mem_Icc 0 _ (hg.comp hZm).aemeasurable (ae_add_mul_mem_Icc hγ hR hZ hv hvB))
-  refine (hcd.condExp_prod_ae_eq_integral hZm.fst hint).trans (ae_of_all _ fun ω ↦ ?_)
-  simp only [Kernel.prod_apply, Function.comp_apply]
-  exact MDP.integral_add_mul_prod
-    (.of_mem_Icc 0 1 aemeasurable_id (hR _)) (.of_mem_Icc 0 _ hv.aemeasurable (ae_of_all _ hvB))
-
 /-- **One step of fitted Q-iteration**: for `n` independent transitions of law `ν ⊗ₘ (R × P)`,
 rewards in `[0, 1]`, a finite class of functions with values in `[0, 1 / (1 - γ)]` and `0 < δ ≤ 1`,
 the probability that some least-squares fit `f l` of the targets built from `f j` has
@@ -189,6 +151,17 @@ private lemma measureReal_exists_lt_integral_sq_sub_lookahead_le [Nonempty ι] [
   have hv : Measurable v := .iSup fun _ ↦ (hf j).comp measurable_prodMk_right
   have hvB (s : 𝓢) : v s ∈ Set.Icc 0 B :=
     ⟨Real.iSup_nonneg fun a ↦ (hfB j (s, a)).1, ciSup_le fun a ↦ (hfB j (s, a)).2⟩
+  -- the targets `r + γ v(s')` lie in `[0, B]`
+  have h_target (t : τ) : ∀ᵐ ω ∂P, (D t ω).2.1 + γ * v (D t ω).2.2 ∈ Set.Icc 0 B := by
+    have h1γ : (0 : ℝ) < 1 - γ := MDP.one_sub_coe_pos hγ
+    have hB : 1 + γ * B = B := by simp only [B]; field_simp; ring
+    simpa only [mul_zero, add_zero, hB] using
+      MDP.ae_add_mul_mem_Icc (γ := γ) hR (hD_law t) hv hvB
+  have hv_int (t : τ) : Integrable (fun ω ↦ v (D t ω).2.2) P :=
+    .of_mem_Icc 0 B (by fun_prop) (ae_of_all _ fun _ ↦ hvB _)
+  have hr_int (t : τ) : Integrable (fun ω ↦ (D t ω).2.1) P := by
+    have h := MDP.ae_add_mul_mem_Icc (γ := 0) hR (hD_law t) hv hvB
+    exact .of_mem_Icc 0 1 (by fun_prop) (by simpa using h)
   have hn : (0 : ℝ) < Fintype.card τ := by exact_mod_cast Fintype.card_pos
   have hι : (1 : ℝ) ≤ Fintype.card ι := by exact_mod_cast Fintype.card_pos
   -- Step 1: a least-squares fit, chosen among the bad ones if there are any
@@ -206,9 +179,10 @@ private lemma measureReal_exists_lt_integral_sq_sub_lookahead_le [Nonempty ι] [
     (s := Finset.univ) (k := k) (δ := δ / Fintype.card ι)
     (hD_indep.comp (fun _ z ↦ (z.1, z.2.1 + γ * v z.2.2)) fun _ ↦ by fun_prop)
     (fun t _ ↦ (hD t).fst) (fun t _ ↦ (hD_law t).fst_of_compProd.map_eq)
-    (fun t _ ↦ by fun_prop) (fun t _ ↦ ae_add_mul_mem_Icc hγ hR (hD_law t) hv hvB)
+    (fun t _ ↦ by fun_prop) (fun t _ ↦ h_target t)
     (MDP.measurable_lookahead (M := M) (γ := γ) hv)
-    (fun t _ ↦ condExp_add_mul_ae_eq_lookahead hγ hR (hD t) (hD_law t) hv hvB) hf hfB
+    (fun t _ ↦ MDP.condExp_add_mul_ae_eq_lookahead (hD t).fst (hD_law t) hv (hr_int t)
+      (hv_int t)) hf hfB
     (fun ω i ↦ by simpa only [fittedQLoss_def] using hk ω i) Finset.univ_nonempty (by positivity)
   refine (measureReal_mono fun ω hω ↦ ?_).trans h_ls
   -- Step 3: compare its error with that of the best approximant `f i` in the class
@@ -240,6 +214,7 @@ private lemma measureReal_exists_lt_integral_sq_sub_lookahead_le [Nonempty ι] [
     refine (add_le_add (mul_le_mul_of_nonneg_left hi zero_le_three) h_div).trans_eq ?_
     ring
 
+omit [Nonempty 𝓐] in
 /-- **The guarantee of fitted Q-iteration**, a variant of [AJKS, Theorem 4.3] with the
 concentrability coefficient of [CJ19, Assumption 1]. Let `M` have rewards in `[0, 1]` and finitely
 many actions, `γ < 1`, and let `D t`, for `t` in a nonempty finite type `τ`, be independent
@@ -272,6 +247,7 @@ theorem measureReal_exists_lt_integral_optValue_sub_integral_value_le [Nonempty 
   · exact measureReal_le_one.trans hδ1
   obtain ⟨ω₀⟩ : Nonempty Ω := nonempty_of_isProbabilityMeasure P
   have : Nonempty ι := ⟨k 0 ω₀⟩
+  have : Nonempty 𝓐 := ⟨(D (Classical.arbitrary τ) ω₀).1.2⟩
   have h1γ : (0 : ℝ) < 1 - γ := MDP.one_sub_coe_pos hγ
   have hn : (0 : ℝ) < Fintype.card τ := by exact_mod_cast Fintype.card_pos
   have hι : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos

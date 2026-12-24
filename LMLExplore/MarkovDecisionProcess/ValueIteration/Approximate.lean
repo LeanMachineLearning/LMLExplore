@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.MarkovDecisionProcess.Concentrability
 public import LMLExplore.MarkovDecisionProcess.Optimality
+import LMLExplore.MarkovDecisionProcess.ValueIteration.ActionValue
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import TauCeti.MeasureTheory.Integral.Bind
 
@@ -131,21 +132,6 @@ end InherentBellmanError
 
 variable {C B : ℝ} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
 
-/-- A bound on the integrals of `u` against the laws of the state-action pairs of all rounds of all
-Markov policies extends to the last action being chosen by any deterministic policy `e` instead. -/
-private lemma integral_stateMarginal_le_of_forall {P : ℕ → Kernel (𝓢 × 𝓐) 𝓢}
-    [∀ n, IsMarkovKernel (P n)] {u : 𝓢 × 𝓐 → ℝ} {W : ℝ} (hu : Measurable u)
-    (h : ∀ π : ℕ → Kernel 𝓢 𝓐, (∀ n, IsMarkovKernel (π n)) → ∀ n,
-      ∫ p, u p ∂(stateMarginal P π μ n ⊗ₘ π n) ≤ W)
-    {e : 𝓢 → 𝓐} (he : Measurable e) (π : ℕ → Kernel 𝓢 𝓐) [∀ n, IsMarkovKernel (π n)] (n : ℕ) :
-    ∫ s, u (s, e s) ∂(stateMarginal P π μ n) ≤ W := by
-  -- the policy following `π` before round `n`, then `e`
-  have h_markov (m : ℕ) : IsMarkovKernel (if m < n then π m else Kernel.deterministic e he) := by
-    split_ifs <;> infer_instance
-  have h' := h _ h_markov n
-  rwa [stateMarginal_congr (π' := π) fun m hm ↦ ite_eq_left hm, ite_eq_right (lt_irrefl n),
-    Measure.compProd_deterministic, integral_map (by fun_prop) hu.aestronglyMeasurable] at h'
-
 /-- **Unrolling a one-step recursion along Markov policies**: if `u 0 ≤ b` and, for `j < K`,
 `u (j + 1) (s, a) ≤ g j (s, a) + γ * ∫ u j (s', d j s') dP(s, a) (s')` for deterministic policies
 `d j`, and if `g j` has integral at most `G` against the law of the state-action pair of every
@@ -176,7 +162,8 @@ private lemma integral_stateMarginal_compProd_le_sum_add {u g : ℕ → 𝓢 × 
         (∑ i ∈ range j, (γ : ℝ) ^ i) * G + γ ^ j * b := by
       rw [← Measure.integral_bind M.P.aemeasurable (integrable_of_abs_le hud hudB _), hβ,
         ← stateMarginal_add_one (fun _ ↦ M.P)]
-      exact integral_stateMarginal_le_of_forall (hu j) (ih (by lia)) (hd j) π (n + 1)
+      exact integral_stateMarginal_le_of_forall (hu j) (n + 1)
+        (fun π hπ ↦ ih (by lia) π hπ (n + 1)) (hd j) π
     calc ∫ p, u (j + 1) p ∂β
         ≤ ∫ p, (g j p + γ * ∫ s, u j (s, d j s) ∂(M.P p)) ∂β :=
           integral_mono (integrable_of_abs_le (hu _) (huB _) _) (hgint.add (hint.const_mul _))
@@ -194,28 +181,6 @@ section Finite
 
 variable [Nonempty 𝓢] [Finite 𝓐] [Nonempty 𝓐] {ν : Measure (𝓢 × 𝓐)} [IsFiniteMeasure ν]
   {f : ℕ → 𝓢 × 𝓐 → ℝ} {K : ℕ} {ε b₁ b₂ : ℝ} {d : 𝓢 → 𝓐}
-
-omit [Nonempty 𝓢] in
-/-- The optimality operator `Q ↦ r + γ P (s ↦ ⨆ a, Q (s, a))` on action values increases by at most
-`γ` times the expected increase at the next state and an action `d` greedy for the larger
-argument. -/
-private lemma lookahead_iSup_sub_lookahead_iSup_le {Q Q' : 𝓢 × 𝓐 → ℝ} (hQ : Measurable Q)
-    (hQB : ∀ p, |Q p| ≤ B) (hQ' : Measurable Q') (hQB' : ∀ p, |Q' p| ≤ B)
-    (hd : Measurable d) (hdQ : ∀ s a, Q (s, a) ≤ Q (s, d s)) (p : 𝓢 × 𝓐) :
-    M.lookahead γ (fun s ↦ ⨆ a, Q (s, a)) p - M.lookahead γ (fun s ↦ ⨆ a, Q' (s, a)) p ≤
-      γ * ∫ s, (Q (s, d s) - Q' (s, d s)) ∂(M.P p) := by
-  have hint {q : 𝓢 × 𝓐 → ℝ} (hq : Measurable q) (hqB : ∀ p, |q p| ≤ B) :
-      Integrable (fun s ↦ ⨆ a, q (s, a)) (M.P p) :=
-    integrable_of_abs_le (.iSup fun _ ↦ hq.comp measurable_prodMk_right)
-      (fun s ↦ abs_ciSup_le fun a ↦ hqB (s, a)) _
-  rw [lookahead_def, lookahead_def, add_sub_add_left_eq_sub, ← mul_sub,
-    ← integral_sub (hint hQ hQB) (hint hQ' hQB')]
-  have hsub : Measurable fun s ↦ Q (s, d s) - Q' (s, d s) := by fun_prop
-  refine mul_le_mul_of_nonneg_left (integral_mono ((hint hQ hQB).sub (hint hQ' hQB'))
-    (integrable_of_abs_le (B := B + B) hsub
-      (fun s ↦ (abs_sub _ _).trans (add_le_add (hQB _) (hQB' _))) _) fun s ↦ ?_) γ.coe_nonneg
-  exact sub_le_sub (ciSup_le (hdQ s))
-    (le_ciSup (f := fun a ↦ Q' (s, a)) (finite_range _).bddAbove _)
 
 omit [Nonempty 𝓢] [Nonempty 𝓐] in
 /-- The Bellman error of an action value `Q` for the target `Q'` is measurable. -/
@@ -284,11 +249,11 @@ private lemma integral_mul_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x
   have hu (j : ℕ) (p : 𝓢 × 𝓐) : |σ * (f j p - Q p)| ≤ D + D := by
     rw [abs_mul, show |σ| = 1 by rcases hσ with rfl | rfl <;> simp, one_mul]
     exact (abs_sub _ _).trans (add_le_add (hfD j p) (hQD p))
-  refine integral_stateMarginal_le_of_forall (u := fun p ↦ σ * (f K p - Q p)) (by fun_prop)
-    (fun π hπ n ↦ integral_stateMarginal_compProd_le_sum_add (K := K)
+  refine integral_stateMarginal_le_of_forall (u := fun p ↦ σ * (f K p - Q p)) (by fun_prop) n
+    (fun π hπ ↦ integral_stateMarginal_compProd_le_sum_add (K := K)
       (u := fun j p ↦ σ * (f j p - Q p)) (g := fun j p ↦ |g j p|) (d := d) (by fun_prop) hu
       (fun j ↦ continuous_abs.measurable.comp (hg j)) (fun j p ↦ (abs_abs _).trans_le (hgB j p))
-      hd hb (fun j _ p ↦ hstep j p) (fun j hj π hπ n ↦ ?_) le_rfl π hπ n) he π n
+      hd hb (fun j _ p ↦ hstep j p) (fun j hj π hπ n ↦ ?_) le_rfl π hπ n) he π
   refine (integral_abs_le_sqrt_concentrability_mul hc π n
     (.of_bound (hg j).aestronglyMeasurable _ (ae_of_all _ (hgB j)))).trans ?_
   gcongr
@@ -334,6 +299,7 @@ private lemma integral_optValue_sub_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀
   rw [integral_add (hint he) (hint hd)] at hle
   linarith
 
+omit [Nonempty 𝓐] in
 /-- **Error propagation of approximate value iteration**, a variant of [AJKS, Lemma 4.4] with a
 bound on the laws of single rounds: let `M` have rewards bounded by `C` and finitely many actions,
 `γ < 1`, and let `ν` be a finite measure on the state-action pairs with finite concentrability
@@ -352,6 +318,7 @@ theorem integral_optValue_sub_integral_value_le_of_integral_sq_le (hγ : γ < 1)
     ∫ s, M.optValue γ s ∂μ - ∫ s, M.value γ (Kernel.deterministic d hd) s ∂μ ≤
       2 * √((M.concentrability μ ν).toReal * ε) / (1 - γ) ^ 2 +
         γ ^ K * (b₁ + b₂) / (1 - γ) := by
+  have : Nonempty 𝓐 := .map d ‹_›
   set G := √((M.concentrability μ ν).toReal * ε)
   have h1γ : (0 : ℝ) < 1 - γ := one_sub_coe_pos hγ
   have hv := measurable_optValue hγ hR
