@@ -46,7 +46,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
-  family of sources with probability measures `μ a` is `⊤`.
+  family of sources with probability measures `μ a` is `⊤`, and
+  `ProbabilityTheory.nonempty_of_designRate_ne_top`: a set of instances against which it is finite
+  is nonempty.
 * `ProbabilityTheory.exists_lt_designRate_one_lt_mul`: for `b > 1 / D*`, there is a real `D` with
   `0 ≤ D < D*` and `1 < D b`.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
@@ -191,6 +193,14 @@ theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProb
   refine top_le_iff.1 (le_trans (le_of_eq ?_) (designValue_div_le_designRate μ ∅ fun _ ↦ 1))
   rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
     (by simpa using Fintype.card_pos) (EReal.natCast_ne_top _)]
+
+/-- A set of instances against which the rate of the designs of a nonempty family of sources with
+probability measures `μ a` is finite is nonempty. -/
+lemma nonempty_of_designRate_ne_top [Nonempty α] [∀ a, IsProbabilityMeasure (μ a)]
+    (hD : designRate μ Λ ≠ ⊤) : Λ.Nonempty :=
+  Set.ne_empty_iff_nonempty.1 <| by
+    rintro rfl
+    exact hD (designRate_empty μ)
 
 /-- For `b > 1 / D*` with `D*` the rate of the designs, there is a real `D` with `0 ≤ D < D*` and
 `1 < D b`. -/

@@ -30,7 +30,7 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
   `ENat.toENNReal` at the cast `(n : WithTop ℕ)` of a natural number; `ENat.toENNReal_withTop_zero`
   and `ENat.toENNReal_withTop_one` are the cases of `0` and `1`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
-  `ℕ → WithTop ℕ` on finite values.
+  `ℕ → WithTop ℕ` on finite values, on which it is `ENat.toNat` (`WithTop.untopA_eq_toNat`).
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
   `ENat.toENNReal t`, for every `t : WithTop ℕ`.
 * `WithTop.ne_top_of_le_natCast`: an element below the cast of a natural number is finite.
@@ -113,6 +113,10 @@ theorem untopA_natCast (n : ℕ) : (n : WithTop ℕ).untopA = n := by
 /-- The value `x.untopA` of a finite `x : WithTop ℕ` casts back to `x`. -/
 theorem natCast_untopA {x : WithTop ℕ} (hx : x ≠ ⊤) : (x.untopA : WithTop ℕ) = x := by
   rw [Nat.cast_withTop, untopA_eq_untop hx, coe_untop]
+
+/-- The value `x.untopA` of a finite `x : WithTop ℕ` is `ENat.toNat x`. -/
+theorem untopA_eq_toNat {x : WithTop ℕ} (hx : x ≠ ⊤) : x.untopA = ENat.toNat x := by
+  rw [← ENat.toNat_withTop_natCast x.untopA, natCast_untopA hx]
 
 /-- The value `t.untopA` of `t : WithTop ℕ`, cast to `ℝ≥0∞`, is at most `ENat.toENNReal t`. -/
 theorem natCast_untopA_le_toENNReal (t : WithTop ℕ) : (t.untopA : ℝ≥0∞) ≤ ENat.toENNReal t := by

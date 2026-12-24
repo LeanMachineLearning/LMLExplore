@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.Filtration
 
@@ -49,11 +50,14 @@ The proof is not that of [Ram26], which restarts the alarm after each false alar
 probability that `k` runs end by time `n` under the null and applies the law of large numbers under
 `Q₁`. Here, the false-alarm bounds give `𝔼_P[ρ ^ T 𝟙{T < ∞}] ≤ ρ / ((1 - ρ) γ)` for every
 `P ∈ S₁` (`MeasureTheory.setLIntegral_pow_toNat_le_div`, by summation by parts), so that
-`γ (1 - ρ) / ρ · ρ ^ T` is an e-variable at the stopping time `T`. The Wald inequality at the
-bipolar rate (`ProbabilityTheory.eintegral_log_le_lintegral_mul_bipolarRate`) bounds its expected
-logarithm under `Q₁` by `μ d`, which is the bound for `ρ`. With `ρ = e^{-λ}` this is the bound
+`γ (1 - ρ) / ρ · ρ ^ T` is an e-variable at the stopping time `T`
+(`MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one`). The Wald inequality at the bipolar rate
+(`ProbabilityTheory.eintegral_log_le_lintegral_mul_bipolarRate`) bounds its expected logarithm under
+`Q₁` by `μ d`, which is the bound for `ρ`. With `ρ = e^{-λ}` this is the bound
 `d μ ≥ log γ + log (e^λ - 1) - λ μ` of the proof of [Ram26, Proposition 4.7], and
-`ρ = (μ - 1) / μ` optimizes it (`Real.le_add_mul_log_sub_mul_log_of_forall_le`).
+`ρ = (μ - 1) / μ` optimizes it (`Real.le_add_mul_log_sub_mul_log_of_forall_le`). The
+same proof, with the Wald inequality with a design, gives the bounds for alarms on the data that an
+algorithm collects from several streams (`LMLExplore.EValues.BipolarRate.Design.AlarmTime`).
 
 This file is adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
@@ -93,59 +97,19 @@ theorem log_add_log_add_mul_log_le_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal * Real.log ρ : ℝ) : EReal) ≤
       ((∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) : ℝ≥0∞) : EReal) *
         bipolarRate Q₁ S₁ := by
-  set Qi := Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  set c := γ * ((1 - ρ) / ρ) with hc_def
-  have hc : 0 < c := mul_pos hγ (div_pos (by linarith) hρ0)
-  -- Step 1: `c ρ ^ T` is an e-variable at `T` for the null
-  set Y : (ℕ → 𝓧) → ℝ≥0∞ := fun ω ↦ ENNReal.ofReal c * ENNReal.ofReal ρ ^ ENat.toNat (T ω)
+  have hc : 0 < (1 - ρ) / ρ := div_pos (by linarith) hρ0
   have hTm := hT.measurable'
-  have hTe : Measurable fun ω ↦ ENat.toENNReal (T ω) := Measurable.of_discrete.comp hTm
-  have hTQ : ∀ᵐ ω ∂Qi, T ω ≠ ⊤ := ae_ne_top_of_lintegral_toENNReal_ne_top hTm.aemeasurable hμ
-  have hY : Measurable[hT.measurableSpace] Y :=
+  -- the bet on the alarm time is an e-variable at `T` for the null, and the Wald inequality bounds
+  -- its expected logarithm by `μ d`
+  have hY : Measurable[hT.measurableSpace] fun ω ↦
+      ENNReal.ofReal (γ * ((1 - ρ) / ρ)) * ENNReal.ofReal ρ ^ ENat.toNat (T ω) :=
     (Measurable.of_discrete (f := fun t : WithTop ℕ ↦
-      ENNReal.ofReal c * ENNReal.ofReal ρ ^ ENat.toNat t)).comp hT.measurable
-  have hYS (P : Measure 𝓧) (hP : P ∈ S₁) :
-      ∫⁻ ω in {ω | T ω ≠ ⊤}, Y ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ 1 := by
-    have hρ1' : ENNReal.ofReal ρ < 1 := ENNReal.ofReal_lt_one.2 hρ1
-    rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    calc ENNReal.ofReal c * ∫⁻ ω in {ω | T ω ≠ ⊤}, ENNReal.ofReal ρ ^ ENat.toNat (T ω)
-          ∂Measure.infinitePi (fun _ : ℕ ↦ P)
-    _ ≤ ENNReal.ofReal c * (ENNReal.ofReal ρ / ((1 - ENNReal.ofReal ρ) * ENNReal.ofReal γ)) := by
-      gcongr
-      exact setLIntegral_pow_toNat_le_div hTm.aemeasurable hρ1' (hfix P hP)
-    _ = 1 := by
-      -- the real identity `c ρ / ((1 - ρ) γ) = 1`, transferred by `toReal`
-      rw [← ENNReal.toReal_eq_one_iff]
-      simp only [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_ofReal, hc.le, hρ0.le,
-        hγ.le, ENNReal.toReal_sub_of_le, ENNReal.ofReal_le_one, hρ1.le, ne_eq, ENNReal.one_ne_top,
-        not_false_eq_true, ENNReal.toReal_one]
-      rw [hc_def]
-      field_simp
-  -- Step 2: the Wald inequality bounds its expected logarithm by `μ d`
-  have h := eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hT hY hYS hTQ
-  -- Step 3: its expected logarithm is `log c + μ log ρ`
-  have hlog (ω : ℕ → 𝓧) : ENNReal.log (Y ω) =
-      ((Real.log c + (ENat.toENNReal (T ω)).toReal * Real.log ρ : ℝ) : EReal) := by
-    simp only [Y]
-    rw [← ENNReal.ofReal_pow hρ0.le, ← ENNReal.ofReal_mul hc.le,
-      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hc.ne' (by positivity),
-      Real.log_pow, ENat.toReal_toENNReal]
-  have hint : Integrable (fun ω ↦ (ENat.toENNReal (T ω)).toReal) Qi :=
-    integrable_toReal_of_lintegral_ne_top hTe.aemeasurable hμ
-  have hint' : Integrable
-      (fun ω ↦ Real.log c + (ENat.toENNReal (T ω)).toReal * Real.log ρ) Qi :=
-    (integrable_const _).add (hint.mul_const _)
-  have hE : ∫ᵉ ω, ENNReal.log (Y ω) ∂Qi =
-      ((Real.log c + (∫⁻ ω, ENat.toENNReal (T ω) ∂Qi).toReal * Real.log ρ : ℝ) : EReal) := by
-    rw [eintegral_congr hlog, eintegral_eq_integral hint',
-      integral_add (integrable_const _) (hint.mul_const _), integral_const, integral_mul_const,
-      integral_toReal hTe.aemeasurable (by
-        filter_upwards [hTQ] with ω hω
-        exact lt_top_iff_ne_top.2 (ENat.toENNReal_ne_top.2 hω))]
-    simp
-  rw [hE] at h
-  refine le_of_eq_of_le ?_ h
-  rw [hc_def, Real.log_mul hγ.ne' (div_pos (by linarith) hρ0).ne']
+      ENNReal.ofReal (γ * ((1 - ρ) / ρ)) * ENNReal.ofReal ρ ^ ENat.toNat t)).comp hT.measurable
+  have h := eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hT hY
+    (fun P hP ↦ setLIntegral_ofReal_mul_pow_toNat_le_one hTm.aemeasurable hγ hρ0 hρ1 (hfix P hP))
+    (ae_ne_top_of_lintegral_toENNReal_ne_top hTm.aemeasurable hμ)
+  rwa [eintegral_log_ofReal_mul_pow_toNat hTm.aemeasurable hμ (mul_pos hγ hc) hρ0,
+    Real.log_mul hγ.ne' hc.ne'] at h
 
 /-- An alarm time with the false-alarm bound `P^ℕ (T ≤ 0) ≤ 0 / γ` for a member `P` of the null is
 at least `1` everywhere, as `{T ≤ 0}` is known at time `0` of `Filtration.piLT`, and so has
@@ -221,10 +185,7 @@ theorem log_le_mul_add_log_add_one_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
   have hS₁ne := nonempty_of_bipolarRate_ne_top hd
   have hm : 1 ≤ m := one_le_toReal_lintegral_of_measure_le_div Q₁ hS₁ hS₁ne hT hfix hμ
   have h := log_le_mul_add_mul_log_sub_of_measure_le_div Q₁ hS₁ hγ hT hfix hμ hd
-  -- `m log m - (m - 1) log (m - 1) ≤ log (m - 1 / 2) + 1 ≤ log m + 1`
-  have h1 := Real.add_one_mul_log_sub_le_one (y := m - 1) (by linarith)
-  have h2 : Real.log (m - 1 + 1 / 2) ≤ Real.log m := Real.log_le_log (by linarith) (by linarith)
-  rw [sub_add_cancel] at h1
+  have h1 := Real.mul_log_sub_mul_log_le_log_add_one hm
   linarith
 
 /-- **The sharp lower bound on expected alarm times** [Ram26, Proposition 4.7, (4.25), with the
