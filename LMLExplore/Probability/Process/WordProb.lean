@@ -46,8 +46,10 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
   probabilities of the letters.
 * `ProbabilityTheory.tsum_wordProb_update`: on a countable alphabet, the probabilities of the words
   of `n + 1` letters that extend a word of `n` letters sum to the probability of that word.
-* `ProbabilityTheory.measurable_piLT_wordProb`, `ProbabilityTheory.measurable_wordProb`: on a
-  countable alphabet it is measurable, also at time `n` of `Filtration.piLT`.
+* `ProbabilityTheory.adapted_wordProb`, `ProbabilityTheory.adapted_wordProb_div`,
+  `ProbabilityTheory.measurable_wordProb`: on a countable alphabet, the process
+  `n ↦ wordProb P n` and the process of the ratios `wordProb P n / wordProb Q n` are adapted to
+  `Filtration.piLT`, and `wordProb P n` is measurable.
 * `ProbabilityTheory.ae_forall_wordProb_ne_zero`: on a countable alphabet, `wordProb P n ω` is
   positive for every `n`, for `P`-almost every `ω`.
 * `ProbabilityTheory.absolutelyContinuous_trim_piLT_iff_wordProb`: on a countable alphabet, `P` is
@@ -161,16 +163,22 @@ lemma tsum_wordProb_update (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) 
     fun a ↦ (measurable_initSeg n (measurableSet_singleton _)).inter
       (measurable_pi_apply n (measurableSet_singleton a)), ← inter_iUnion, h_univ, inter_univ]
 
-/-- The probability of the first `n` letters is measurable at time `n` of `Filtration.piLT`: the
-process of these probabilities is adapted. -/
-lemma measurable_piLT_wordProb (P : Measure (ℕ → A)) (n : ℕ) :
-    Measurable[Filtration.piLT (X := fun _ : ℕ ↦ A) n] (wordProb P n) :=
-  Filtration.measurable_piLT_of_dependsOn_of_countable (dependsOn_wordProb P n)
+/-- The process of the probabilities of the first letters is adapted to `Filtration.piLT`: the
+probability of the first `n` letters is measurable at time `n`. -/
+lemma adapted_wordProb (P : Measure (ℕ → A)) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ A)) (wordProb P) :=
+  fun n ↦ Filtration.measurable_piLT_of_dependsOn_of_countable (dependsOn_wordProb P n)
+
+/-- The process of the ratios of the probabilities of the first letters under two measures is
+adapted to `Filtration.piLT`. -/
+lemma adapted_wordProb_div (P Q : Measure (ℕ → A)) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ A)) fun n ω ↦ wordProb P n ω / wordProb Q n ω :=
+  fun n ↦ (adapted_wordProb P n).div (adapted_wordProb Q n)
 
 /-- The probability of the first `n` letters is a measurable function of the sequence. -/
 @[fun_prop]
 lemma measurable_wordProb (P : Measure (ℕ → A)) (n : ℕ) : Measurable (wordProb P n) :=
-  (measurable_piLT_wordProb P n).mono (Filtration.piLT.le n) le_rfl
+  (adapted_wordProb P n).mono (Filtration.piLT.le n) le_rfl
 
 /-- For `P`-almost every sequence, the first `n` letters have positive probability under `P` for
 every `n`. -/
@@ -190,10 +198,8 @@ lemma absolutelyContinuous_trim_piLT_iff_wordProb :
     P.trim (Filtration.piLT.le n) ≪ Q.trim (Filtration.piLT.le n) ↔
       ∀ ω, wordProb Q n ω = 0 → wordProb P n ω = 0 := by
   refine ⟨fun h ω hω ↦ ?_, fun h ↦ .mk fun s hs hQs ↦ ?_⟩
-  · have hc := Filtration.measurable_piLT_initSeg le_rfl (measurableSet_singleton (initSeg n ω))
-    rw [wordProb_eq_measure_preimage_initSeg, ← trim_measurableSet_eq (Filtration.piLT.le n) hc]
-      at hω ⊢
-    exact h hω
+  · rw [wordProb_eq_map] at hω ⊢
+    exact Filtration.absolutelyContinuous_trim_piLT_iff_map_initSeg.1 h hω
   · -- an event of the first `n` letters contains the cylinders of its points
     rw [trim_measurableSet_eq _ hs] at hQs ⊢
     refine measure_eq_zero_iff_ae_notMem.2 ?_
@@ -220,18 +226,23 @@ lemma rnDeriv_trim_piLT_ae_eq_wordProb_div (P Q : Measure (ℕ → A)) [IsFinite
   rw [← hω, wordProb_eq_map, wordProb_eq_map,
     Measure.rnDeriv_eq_measure_singleton_div hω0 (measure_ne_top _ _)]
 
-/-- On an event `t` of the first `n` letters, the measure whose density with respect to `Q` is the
-ratio of the probabilities of the first `n` letters under `P` and `Q` is the measure on words with
-density the ratio of the masses of the words. -/
-private lemma trim_withDensity_wordProb_div_apply (P Q : Measure (ℕ → A)) (n : ℕ)
-    (t : Set (Fin n → A)) :
-    (Q.withDensity fun ω ↦ wordProb P n ω / wordProb Q n ω).trim (Filtration.piLT.le n)
-        (initSeg n ⁻¹' t) =
-      (Q.map (initSeg n)).withDensity
-        (fun w ↦ P.map (initSeg n) {w} / Q.map (initSeg n) {w}) t := by
-  have ht : MeasurableSet t := .of_discrete
-  rw [trim_measurableSet_eq _ (Filtration.measurable_piLT_initSeg le_rfl ht),
-    withDensity_apply _ (measurable_initSeg n ht), withDensity_apply _ ht,
+/-- An event `s` of the first `n` letters is given by a set `t` of words. The mass of `s` under the
+measure whose density with respect to `Q` is the ratio of the probabilities of the first `n` letters
+under `P` and `Q` is the mass of `t` under the measure on words with density the ratio of the masses
+of the words, and the mass of `s` under `P` is the mass of `t` under the law of the first `n`
+letters. -/
+private lemma exists_trim_withDensity_wordProb_div_apply_eq (P Q : Measure (ℕ → A))
+    {s : Set (ℕ → A)} (hs : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ A) n] s) :
+    ∃ t : Set (Fin n → A),
+      (Q.withDensity fun ω ↦ wordProb P n ω / wordProb Q n ω).trim (Filtration.piLT.le n) s =
+        (Q.map (initSeg n)).withDensity
+          (fun w ↦ P.map (initSeg n) {w} / Q.map (initSeg n) {w}) t ∧
+      P.trim (Filtration.piLT.le n) s = P.map (initSeg n) t := by
+  rw [trim_measurableSet_eq _ hs, trim_measurableSet_eq _ hs]
+  rw [Filtration.piLT_eq_comap_initSeg] at hs
+  obtain ⟨t, ht, rfl⟩ := hs
+  refine ⟨t, ?_, (Measure.map_apply (measurable_initSeg n) ht).symm⟩
+  rw [withDensity_apply _ (measurable_initSeg n ht), withDensity_apply _ ht,
     setLIntegral_map ht .of_discrete (measurable_initSeg n)]
   simp_rw [wordProb_eq_map]
 
@@ -242,10 +253,8 @@ theorem trim_withDensity_wordProb_div_le (P Q : Measure (ℕ → A)) (n : ℕ) :
     (Q.withDensity fun ω ↦ wordProb P n ω / wordProb Q n ω).trim (Filtration.piLT.le n) ≤
       P.trim (Filtration.piLT.le n) := by
   refine Measure.le_iff.2 fun s hs ↦ ?_
-  rw [trim_measurableSet_eq (μ := P) _ hs]
-  rw [Filtration.piLT_eq_comap_initSeg] at hs
-  obtain ⟨t, ht, rfl⟩ := hs
-  rw [trim_withDensity_wordProb_div_apply, ← Measure.map_apply (measurable_initSeg n) ht]
+  obtain ⟨t, h_ratio, h_P⟩ := exists_trim_withDensity_wordProb_div_apply_eq P Q hs
+  rw [h_ratio, h_P]
   exact Measure.withDensity_measure_singleton_div_le _ _ t
 
 /-- On the first `n` letters, if `P` is absolutely continuous with respect to the finite measure
@@ -255,18 +264,10 @@ theorem trim_withDensity_wordProb_div_eq [IsFiniteMeasure Q]
     (hPQ : P.trim (Filtration.piLT.le n) ≪ Q.trim (Filtration.piLT.le n)) :
     (Q.withDensity fun ω ↦ wordProb P n ω / wordProb Q n ω).trim (Filtration.piLT.le n) =
       P.trim (Filtration.piLT.le n) := by
-  -- the law of the first `n` letters under `P` is absolutely continuous
-  have hmap : P.map (initSeg n) ≪ Q.map (initSeg n) := .mk fun t ht hQt ↦ by
-    have hs := Filtration.measurable_piLT_initSeg le_rfl ht
-    rw [Measure.map_apply (measurable_initSeg n) ht,
-      ← trim_measurableSet_eq (Filtration.piLT.le n) hs] at hQt ⊢
-    exact hPQ hQt
   refine @Measure.ext _ (Filtration.piLT n) _ _ fun s hs ↦ ?_
-  rw [trim_measurableSet_eq (μ := P) _ hs]
-  rw [Filtration.piLT_eq_comap_initSeg] at hs
-  obtain ⟨t, ht, rfl⟩ := hs
-  rw [trim_withDensity_wordProb_div_apply, ← Measure.map_apply (measurable_initSeg n) ht,
-    Measure.withDensity_measure_singleton_div_eq hmap fun _ ↦ measure_ne_top _ _]
+  obtain ⟨t, h_ratio, h_P⟩ := exists_trim_withDensity_wordProb_div_apply_eq P Q hs
+  rw [h_ratio, h_P, Measure.withDensity_measure_singleton_div_eq
+    (Filtration.absolutelyContinuous_trim_piLT_iff_map_initSeg.1 hPQ) fun _ ↦ measure_ne_top _ _]
 
 /-- **Change of measure at a fixed time, without absolute continuity.** For any two measures `P` and
 `Q` and a function `f ≥ 0` of the first `n` letters, the integral under `Q` of `f` times the ratio
@@ -291,11 +292,12 @@ theorem lintegral_mul_wordProb_div_eq [IsFiniteMeasure Q]
 
 variable {τ : (ℕ → A) → WithTop ℕ} {f : (ℕ → A) → ℝ≥0∞}
 
-/-- The ratio of the probabilities of the first letters under two measures, read at a measurable
-random time, is measurable. -/
-private lemma measurable_stoppedValue_wordProb_div (P Q : Measure (ℕ → A)) (hτ : Measurable τ) :
+/-- The ratio of the probabilities of the first letters under two measures, read at a stopping time,
+is measurable. -/
+private lemma measurable_stoppedValue_wordProb_div (P Q : Measure (ℕ → A))
+    (hτ : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ A)) τ) :
     Measurable (stoppedValue (fun n ω ↦ wordProb P n ω / wordProb Q n ω) τ) :=
-  measurable_stoppedValue_of_countable (fun n ↦ by fun_prop) hτ
+  ((adapted_wordProb_div P Q).measurable_stoppedValue hτ).mono hτ.measurableSpace_le le_rfl
 
 /-- **Change of measure at a stopping time, without absolute continuity.** Let `P` and `Q` be any
 two measures, `τ` a stopping time of `Filtration.piLT` and `f ≥ 0` a function that is measurable for
@@ -308,7 +310,7 @@ theorem setLIntegral_mul_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A)
     ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω * stoppedValue (fun n ω ↦ wordProb P n ω / wordProb Q n ω) τ ω ∂Q ≤
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂P :=
   lintegral_mul_le_lintegral_of_trim_withDensity_le hτ.measurableSpace_le
-    (measurable_stoppedValue_wordProb_div P Q hτ.measurable').aemeasurable
+    (measurable_stoppedValue_wordProb_div P Q hτ).aemeasurable
     (hτ.trim_withDensity_stoppedValue_le fun n ↦ trim_withDensity_wordProb_div_le P Q n) hf
 
 /-- **Change of measure at a stopping time.** Let `Q` be a finite measure and `P` a measure that,
@@ -324,7 +326,7 @@ theorem setLIntegral_mul_stoppedValue_wordProb_div_eq [IsFiniteMeasure Q]
     ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω * stoppedValue (fun n ω ↦ wordProb P n ω / wordProb Q n ω) τ ω ∂Q =
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂P :=
   lintegral_mul_eq_lintegral_of_trim_withDensity_eq hτ.measurableSpace_le
-    (measurable_stoppedValue_wordProb_div P Q hτ.measurable').aemeasurable
+    (measurable_stoppedValue_wordProb_div P Q hτ).aemeasurable
     (hτ.trim_withDensity_stoppedValue_eq fun n ↦ trim_withDensity_wordProb_div_eq (hPQ n)) hf
 
 end ProbabilityTheory

@@ -14,6 +14,7 @@ public import Statlib.ForMathlib.Probability.Process.Filtration
 import LMLExplore.Logic.Function.DependsOn
 import LMLExplore.Probability.Independence.Basic
 import Mathlib.MeasureTheory.Function.FactorsThrough
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 
 /-!
 # The filtration of the strict past of a process
@@ -63,6 +64,8 @@ filtration of a statistician who sees the observations by pairs.
   by the first `n` terms of a sequence.
 * `MeasureTheory.Filtration.trim_piLT_eq_iff`: on a countable alphabet, two measures agree at time
   `n` of `piLT` exactly when they agree on the cylinders of the first `n` terms.
+* `MeasureTheory.Filtration.absolutelyContinuous_trim_piLT_iff_map_initSeg`: absolute continuity at
+  time `n` of `piLT` is absolute continuity of the laws of the first `n` terms.
 * `Measurable.exists_eq_comp_initSeg_of_piLT`: a function measurable at time `n` of `piLT`, with
   values in a nonempty space with measurable singletons, is a measurable function of the first `n`
   terms.
@@ -281,6 +284,15 @@ lemma trim_piLT_eq_iff {𝓧 : Type*} [MeasurableSpace 𝓧] [Countable 𝓧] [M
       simpa only [Measure.map_apply (measurable_initSeg n) (measurableSet_singleton c)] using h c
     rw [← Measure.map_apply (measurable_initSeg n) ht, h_map,
       Measure.map_apply (measurable_initSeg n) ht]
+
+/-- For two measures on sequences, absolute continuity at time `n` of the strict past is absolute
+continuity of the laws of the first `n` terms. -/
+lemma absolutelyContinuous_trim_piLT_iff_map_initSeg {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ ν : Measure (ℕ → 𝓧)} {n : ℕ} :
+    μ.trim (piLT.le n) ≪ ν.trim (piLT.le n) ↔ μ.map (initSeg n) ≪ ν.map (initSeg n) := by
+  -- the rewrite is `rw!` because the proof `piLT.le n` in the goal depends on the σ-algebra
+  rw! [piLT_eq_comap_initSeg]
+  exact absolutelyContinuous_trim_comap_iff (measurable_initSeg n)
 
 /-- A function that is measurable at time `n` of `Filtration.piLT` is a measurable function of the
 first `n` terms of the sequence. -/

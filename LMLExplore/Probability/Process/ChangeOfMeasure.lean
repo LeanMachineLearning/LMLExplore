@@ -31,6 +31,10 @@ values in `ℕ`.
 
 ## Main statements
 
+* `MeasureTheory.IsStoppingTime.trim_withDensity_stoppedValue_apply_eq_tsum`,
+  `MeasureTheory.IsStoppingTime.trim_restrict_ne_top_apply_eq_tsum`: on the σ-algebra of `τ` and the
+  event `{τ ≠ ⊤}`, the measure of density `Z_τ` and the measure `μ` are sums over the values `i` of
+  `τ`, of the measures of density `Z i` and of `μ` on the events `{τ = i}`.
 * `MeasureTheory.IsStoppingTime.trim_withDensity_stoppedValue_le`: the inequality.
 * `MeasureTheory.IsStoppingTime.trim_withDensity_stoppedValue_eq`: the equality.
 
@@ -56,15 +60,16 @@ variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} [PartialOrder ι] [Countable
 /-- For an event `s` of the σ-algebra of a stopping time `τ`, the measure of `s ∩ {τ ≠ ⊤}` with
 density the value at `τ` of a process `Z` is the sum over `i` of the measures of `s ∩ {τ = i}` with
 density `Z i`, where `s ∩ {τ = i}` is an event of time `i`. -/
-private lemma trim_withDensity_stoppedValue_apply (hτ : IsStoppingTime ℱ τ) (ν : Measure Ω)
+lemma trim_withDensity_stoppedValue_apply_eq_tsum (hτ : IsStoppingTime ℱ τ) (ν : Measure Ω)
     (Z : ι → Ω → ℝ≥0∞) {s : Set Ω} (hs : MeasurableSet[hτ.measurableSpace] s) :
     ((ν.restrict {ω | τ ω ≠ ⊤}).withDensity (stoppedValue Z τ)).trim hτ.measurableSpace_le s =
       ∑' i, (ν.withDensity (Z i)).trim (ℱ.le i) (s ∩ {ω | τ ω = i}) := by
   have hsi (i : ι) : MeasurableSet[ℱ i] (s ∩ {ω | τ ω = i}) := by
-    have h := (((hτ.measurableSet s).1 hs).2 i).inter (hτ.measurableSet_eq_of_countable i)
-    have h_eq : {ω | τ ω ≤ i} ∩ {ω | τ ω = i} = {ω | τ ω = i} :=
-      inter_eq_self_of_subset_right fun ω hω ↦ le_of_eq hω
-    rwa [inter_assoc, h_eq] at h
+    -- Mathlib's `measurableSet_eq_of_countable'` needs a linear order
+    have h_eq : MeasurableSet[hτ.measurableSpace] {ω | τ ω = i} := by
+      simpa using (hτ.measurableSet_inter_eq_iff univ i).2
+        (by simpa using hτ.measurableSet_eq_of_countable i)
+    exact (hτ.measurableSet_inter_eq_iff s i).1 (hs.inter h_eq)
   have hsi' (i : ι) : MeasurableSet (s ∩ {ω | τ ω = i}) := ℱ.le i _ (hsi i)
   have h_union : s ∩ {ω | τ ω ≠ ⊤} = ⋃ i : ι, s ∩ {ω | τ ω = i} := by
     ext ω
@@ -78,18 +83,23 @@ private lemma trim_withDensity_stoppedValue_apply (hτ : IsStoppingTime ℱ τ) 
   rw [trim_measurableSet_eq _ (hsi i), withDensity_apply _ (hsi' i)]
   exact setLIntegral_congr_fun (hsi' i) fun ω hω ↦ stoppedValue_of_eq hω.2
 
+omit [Nonempty ι] in
 /-- For an event `s` of the σ-algebra of a stopping time `τ`, the measure of `s ∩ {τ ≠ ⊤}` is the
 sum over `i` of the measures of the events `s ∩ {τ = i}` of time `i`. -/
-private lemma trim_restrict_ne_top_apply (hτ : IsStoppingTime ℱ τ) (μ : Measure Ω) {s : Set Ω}
+lemma trim_restrict_ne_top_apply_eq_tsum (hτ : IsStoppingTime ℱ τ) (μ : Measure Ω) {s : Set Ω}
     (hs : MeasurableSet[hτ.measurableSpace] s) :
     (μ.restrict {ω | τ ω ≠ ⊤}).trim hτ.measurableSpace_le s =
       ∑' i, μ.trim (ℱ.le i) (s ∩ {ω | τ ω = i}) := by
-  -- the case `Z = 1` of `trim_withDensity_stoppedValue_apply`
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · -- without times, `τ` is `⊤` everywhere
+    have h_top (ω : Ω) : τ ω = ⊤ := WithTop.eq_top_iff_forall_ne.2 fun i ↦ isEmptyElim i
+    simp [h_top]
+  -- the case `Z = 1` of `trim_withDensity_stoppedValue_apply_eq_tsum`
   have h1 : stoppedValue (fun _ : ι ↦ (1 : Ω → ℝ≥0∞)) τ = 1 := by
     ext ω
     simp [stoppedValue]
   simpa only [h1, withDensity_one] using
-    trim_withDensity_stoppedValue_apply hτ μ (fun _ ↦ 1) hs
+    trim_withDensity_stoppedValue_apply_eq_tsum hτ μ (fun _ ↦ 1) hs
 
 /-- **Change of measure at a stopping time, without absolute continuity.** Let `Z` be a process
 such that, on the σ-algebra `ℱ i` of every time `i`, the measure of density `Z i` with respect to
@@ -100,7 +110,8 @@ theorem trim_withDensity_stoppedValue_le (hτ : IsStoppingTime ℱ τ)
     ((ν.restrict {ω | τ ω ≠ ⊤}).withDensity (stoppedValue Z τ)).trim hτ.measurableSpace_le ≤
       (μ.restrict {ω | τ ω ≠ ⊤}).trim hτ.measurableSpace_le := by
   refine Measure.le_iff.2 fun s hs ↦ ?_
-  rw [trim_withDensity_stoppedValue_apply hτ ν Z hs, trim_restrict_ne_top_apply hτ μ hs]
+  rw [trim_withDensity_stoppedValue_apply_eq_tsum hτ ν Z hs,
+    trim_restrict_ne_top_apply_eq_tsum hτ μ hs]
   exact tsum_le_tsum fun i ↦ h i _
 
 /-- **Change of measure at a stopping time.** Let `Z` be a process such that, on the σ-algebra `ℱ i`
@@ -112,6 +123,7 @@ theorem trim_withDensity_stoppedValue_eq (hτ : IsStoppingTime ℱ τ)
     ((ν.restrict {ω | τ ω ≠ ⊤}).withDensity (stoppedValue Z τ)).trim hτ.measurableSpace_le =
       (μ.restrict {ω | τ ω ≠ ⊤}).trim hτ.measurableSpace_le := by
   refine @Measure.ext _ hτ.measurableSpace _ _ fun s hs ↦ ?_
-  simp_rw [trim_withDensity_stoppedValue_apply hτ ν Z hs, trim_restrict_ne_top_apply hτ μ hs, h]
+  simp_rw [trim_withDensity_stoppedValue_apply_eq_tsum hτ ν Z hs,
+    trim_restrict_ne_top_apply_eq_tsum hτ μ hs, h]
 
 end MeasureTheory.IsStoppingTime
