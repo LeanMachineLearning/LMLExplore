@@ -53,7 +53,9 @@ both endpoints of the means (`tendsto_expFamilyDiv_gaussianReal_atBot`,
 * `LMLExplore.Identification.isDivergenceOn_expFamilyDiv`: the divergence `d(μ, μ')` of an
   exponential family in the mean parametrization is a divergence on its means;
   `LMLExplore.Identification.isDifferentiableDivergenceOn_expFamilyDiv`: it is differentiable in its
-  second argument.
+  second argument;
+  `LMLExplore.Identification.isDifferentiableDivergenceOn_expFamilyDiv_gaussianReal`: the case of
+  Gaussian laws of variance `v ≠ 0`, on all of `ℝ`.
 * `LMLExplore.Identification.klDiv_eq_ofReal_expFamilyDiv`: for arms in exponential families in
   the mean parametrization, the divergence between the arms of two vectors of means is the
   divergence of the families.
@@ -311,6 +313,13 @@ theorem isDifferentiableDivergenceOn_expFamilyDiv {𝓧 : Type*} {m𝓧 : Measur
     rw [(hasDerivAt_expFamilyDiv_right hT x hy).deriv, div_eq_zero_iff, sub_eq_zero] at h
     exact (h.resolve_right (iteratedDeriv_two_cgf_pos hT
       (natParam_mem_interior_integrableExpSet hy)).ne').symm
+
+/-- For `v ≠ 0`, the divergence of the Gaussian laws of variance `v` is a divergence on `ℝ`,
+differentiable in its second argument. -/
+theorem isDifferentiableDivergenceOn_expFamilyDiv_gaussianReal (m : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
+    IsDifferentiableDivergenceOn ((gaussianReal m v).expFamilyDiv id) univ := by
+  rw [← expFamilyMeans_gaussianReal m hv]
+  exact isDifferentiableDivergenceOn_expFamilyDiv (not_ae_eq_const_gaussianReal m hv)
 
 /-- For arms in exponential families in the mean parametrization, the divergence between the arms
 of two vectors of means is the divergence `d` of the families:

@@ -23,14 +23,18 @@ The two arms may have different divergences, for example those of two exponentia
 same interval of means, or of Gaussian laws with two known variances. When both divergences are that
 of one exponential family, the minimum is attained at the weighted mean
 `(w₁ x₁ + w₂ x₂) / (w₁ + w₂)` [GK16, Lemma 3], and the cost of the pair has the closed form
-`MeasureTheory.Measure.expFamilyPairCost` (`pairCost_expFamilyDiv`). For two families there is no
-such formula, and the minimizer moves with the weights. The properties of the cost used in the
-analysis of best arm identification hold nevertheless: it is continuous in the means and in the
-weights, and, for divergences differentiable in their second argument
+`MeasureTheory.Measure.expFamilyPairCost` (`pairCost_expFamilyDiv`). For Gaussian arms with
+variances `v₁` and `v₂`, the minimum is attained at the mean weighted by `w₁ / v₁` and `w₂ / v₂`,
+and the cost is `(x₁ - x₂)² / (2 (v₁ / w₁ + v₂ / w₂))` (`pairCost_expFamilyDiv_gaussianReal`). For
+two families there is no such formula in general. The properties of the cost used in the analysis of
+best arm identification hold nevertheless: it is continuous in the means and in the weights, and,
+for divergences differentiable in their second argument
 (`IsDifferentiableDivergenceOn`) and distinct means, it is strictly increasing in the weight of the
 second arm when the weight of the first arm is positive, and two pairs of nonnegative weights at
 which the cost equals its value at their midpoint are proportional. The last two properties come
-from the first-order condition `w₁ ∂d₁(x₁, z) + w₂ ∂d₂(x₂, z) = 0` at a minimizer `z`.
+from the first-order condition `w₁ ∂d₁(x₁, z) + w₂ ∂d₂(x₂, z) = 0` at a minimizer `z`. Finally,
+the cost is a minimum of functions linear in the weights, so that it increases in every direction of
+the weights in which the functions that attain the minimum increase.
 
 ## Main definitions
 
@@ -39,8 +43,9 @@ from the first-order condition `w₁ ∂d₁(x₁, z) + w₂ ∂d₂(x₂, z) = 
 
 ## Main statements
 
-All statements are about divergences `d₁` and `d₂` on an interval `S`, means in `S` and, except for
-the continuity, nonnegative weights.
+All statements are about divergences `d₁` and `d₂` on an interval `S` and means in `S`. The weights
+are nonnegative, except in `exists_pairCost_eq`, `eventually_pairCost_lt_pairCost_add_mul` and
+`continuousOn_pairCost`, where they are arbitrary.
 
 * `LMLExplore.Identification.IsDivergenceOn.exists_pairCost_eq`: the minimum is attained.
 * `LMLExplore.Identification.IsDivergenceOn.pairCost_le`: the cost of the pair is at most
@@ -49,6 +54,9 @@ the continuity, nonnegative weights.
   `w₁ d₁(x₁, y₁) + w₂ d₂(x₂, y₂)` for all `y₁ ≤ y₂` in `S`.
 * `LMLExplore.Identification.IsDivergenceOn.pairCost_pos`: the cost is positive for distinct means
   and positive weights.
+* `LMLExplore.Identification.IsDivergenceOn.eventually_pairCost_lt_pairCost_add_mul`: if
+  `u₁ d₁(x₁, z) + u₂ d₂(x₂, z) > 0` at every `z` where the cost is attained, then the cost at the
+  weights `(w₁ + t u₁, w₂ + t u₂)` is larger than at `(w₁, w₂)` for all small `t > 0`.
 * `LMLExplore.Identification.IsDivergenceOn.continuousOn_pairCost`: the cost is jointly continuous
   in the means and the weights.
 * `LMLExplore.Identification.IsDifferentiableDivergenceOn.strictMonoOn_pairCost`: for distinct means
@@ -57,11 +65,15 @@ the continuity, nonnegative weights.
   distinct means, two pairs of weights at which the cost has the same value as at their midpoint are
   proportional.
 * `LMLExplore.Identification.pairCost_expFamilyDiv`: for one exponential family, the cost of the
-  pair is `expFamilyPairCost`. Consequently
+  pair is `expFamilyPairCost`, attained only at the weighted mean
+  (`LMLExplore.Identification.pairCost_expFamilyDiv_eq_iff`). Consequently
   `LMLExplore.Identification.strictMonoOn_expFamilyPairCost`: for distinct means and `w₁ > 0`,
   `expFamilyPairCost` is strictly increasing in `w₂ ≥ 0`, and
   `LMLExplore.Identification.continuousOn_expFamilyPairCost`: for a statistic that is not almost
   everywhere constant, it is jointly continuous in the means and the nonnegative weights.
+* `LMLExplore.Identification.pairCost_expFamilyDiv_gaussianReal`,
+  `LMLExplore.Identification.pairCost_expFamilyDiv_gaussianReal_eq_iff`: the cost of a pair of
+  Gaussian arms with their own variances, and the only point where it is attained.
 
 ## References
 
@@ -71,7 +83,9 @@ the continuity, nonnegative weights.
 
 public section
 
-open MeasureTheory Filter Topology Measure Set
+open MeasureTheory ProbabilityTheory Filter Topology Measure Set
+
+open scoped NNReal
 
 namespace LMLExplore.Identification
 
@@ -98,14 +112,63 @@ variable (h₁ : IsDivergenceOn d₁ S) (h₂ : IsDivergenceOn d₂ S) (hS : S.O
 
 include h₁ h₂ hS hx₁ hx₂
 
-/-- The cost of a pair of arms is attained: some `z` between `x₁` and `x₂` has
-`w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` equal to the cost of the pair. -/
-lemma exists_pairCost_eq (w₁ w₂ : ℝ) :
-    ∃ z ∈ uIcc x₁ x₂, pairCost d₁ d₂ x₁ x₂ w₁ w₂ = w₁ * d₁ x₁ z + w₂ * d₂ x₂ z := by
-  refine isCompact_uIcc.exists_sInf_image_eq nonempty_uIcc fun z hz ↦ ?_
+/-- The weighted divergence `z ↦ w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` is continuous between `x₁` and
+`x₂`. -/
+private lemma continuousOn_mul_add_mul (w₁ w₂ : ℝ) :
+    ContinuousOn (fun z ↦ w₁ * d₁ x₁ z + w₂ * d₂ x₂ z) (uIcc x₁ x₂) := fun z hz ↦ by
   have hzS := hS.uIcc_subset hx₁ hx₂ hz
   exact ((continuousAt_const.mul (h₁.continuousAt_right hx₁ hzS)).add
     (continuousAt_const.mul (h₂.continuousAt_right hx₂ hzS))).continuousWithinAt
+
+/-- The cost of a pair of arms is attained: some `z` between `x₁` and `x₂` has
+`w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` equal to the cost of the pair. -/
+lemma exists_pairCost_eq (w₁ w₂ : ℝ) :
+    ∃ z ∈ uIcc x₁ x₂, pairCost d₁ d₂ x₁ x₂ w₁ w₂ = w₁ * d₁ x₁ z + w₂ * d₂ x₂ z :=
+  isCompact_uIcc.exists_sInf_image_eq nonempty_uIcc
+    (h₁.continuousOn_mul_add_mul h₂ hS hx₁ hx₂ w₁ w₂)
+
+/-- The cost of a pair of arms is at most the weighted divergence to any `z` between `x₁` and
+`x₂`. -/
+private lemma pairCost_le_of_mem_uIcc (hz : z ∈ uIcc x₁ x₂) :
+    pairCost d₁ d₂ x₁ x₂ w₁ w₂ ≤ w₁ * d₁ x₁ z + w₂ * d₂ x₂ z :=
+  csInf_le (isCompact_uIcc.bddBelow_image (h₁.continuousOn_mul_add_mul h₂ hS hx₁ hx₂ w₁ w₂))
+    (mem_image_of_mem _ hz)
+
+/-- **First-order increase of the cost of a pair of arms.** If the direction `(u₁, u₂)` satisfies
+`u₁ d₁(x₁, z) + u₂ d₂(x₂, z) > 0` at every `z` where the cost of the pair is attained at the weights
+`(w₁, w₂)`, then the cost at the weights `(w₁ + t u₁, w₂ + t u₂)` is larger than at `(w₁, w₂)` for
+all small `t > 0`. The cost may be attained at several points. -/
+theorem eventually_pairCost_lt_pairCost_add_mul {u₁ u₂ : ℝ}
+    (hu : ∀ z ∈ uIcc x₁ x₂, pairCost d₁ d₂ x₁ x₂ w₁ w₂ = w₁ * d₁ x₁ z + w₂ * d₂ x₂ z →
+      0 < u₁ * d₁ x₁ z + u₂ * d₂ x₂ z) :
+    ∀ᶠ t in 𝓝[>] 0,
+      pairCost d₁ d₂ x₁ x₂ w₁ w₂ < pairCost d₁ d₂ x₁ x₂ (w₁ + t * u₁) (w₂ + t * u₂) := by
+  -- For `t` close to `0`, every `z` between `x₁` and `x₂` either costs more than the pair at the
+  -- weights `(w₁ + t u₁, w₂ + t u₂)`, or is a point where the direction `(u₁, u₂)` is favorable.
+  have h_ev : ∀ᶠ t in 𝓝 (0 : ℝ), ∀ z ∈ uIcc x₁ x₂,
+      pairCost d₁ d₂ x₁ x₂ w₁ w₂ < (w₁ + t * u₁) * d₁ x₁ z + (w₂ + t * u₂) * d₂ x₂ z ∨
+        0 < u₁ * d₁ x₁ z + u₂ * d₂ x₂ z := by
+    refine isCompact_uIcc.eventually_forall_of_forall_eventually fun z hz ↦ ?_
+    have hzS := hS.uIcc_subset hx₁ hx₂ hz
+    have hc₁ : ContinuousAt (fun p : ℝ × ℝ ↦ d₁ x₁ p.2) (0, z) :=
+      (h₁.continuousAt_right hx₁ hzS).comp_of_eq continuousAt_snd rfl
+    have hc₂ : ContinuousAt (fun p : ℝ × ℝ ↦ d₂ x₂ p.2) (0, z) :=
+      (h₂.continuousAt_right hx₂ hzS).comp_of_eq continuousAt_snd rfl
+    rcases (h₁.pairCost_le_of_mem_uIcc h₂ hS hx₁ hx₂ (w₁ := w₁) (w₂ := w₂) hz).eq_or_lt with h | h
+    · have hc : ContinuousAt (fun p : ℝ × ℝ ↦ u₁ * d₁ x₁ p.2 + u₂ * d₂ x₂ p.2) (0, z) :=
+        (continuousAt_const.mul hc₁).add (continuousAt_const.mul hc₂)
+      exact (hc.eventually (lt_mem_nhds (hu z hz h))).mono fun _ ↦ .inr
+    · have hc : ContinuousAt (fun p : ℝ × ℝ ↦
+          (w₁ + p.1 * u₁) * d₁ x₁ p.2 + (w₂ + p.1 * u₂) * d₂ x₂ p.2) (0, z) :=
+        (ContinuousAt.mul (by fun_prop) hc₁).add (ContinuousAt.mul (by fun_prop) hc₂)
+      exact (hc.eventually (lt_mem_nhds (by simpa using h))).mono fun _ ↦ .inl
+  filter_upwards [h_ev.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin] with t ht ht0
+  obtain ⟨z, hz, h⟩ := h₁.exists_pairCost_eq h₂ hS hx₁ hx₂ (w₁ + t * u₁) (w₂ + t * u₂)
+  rw [h]
+  refine (ht z hz).elim id fun hz0 ↦ ?_
+  -- At a favorable `z`, the cost increases by `t (u₁ d₁(x₁, z) + u₂ d₂(x₂, z)) > 0`.
+  linarith [h₁.pairCost_le_of_mem_uIcc h₂ hS hx₁ hx₂ (w₁ := w₁) (w₂ := w₂) hz,
+    mul_pos (mem_Ioi.1 ht0) hz0]
 
 section Nonneg
 
@@ -118,15 +181,6 @@ lemma pairCost_nonneg : 0 ≤ pairCost d₁ d₂ x₁ x₂ w₁ w₂ := by
   have hzS := hS.uIcc_subset hx₁ hx₂ hz
   rw [h]
   exact add_nonneg (mul_nonneg hw₁ (h₁.nonneg hx₁ hzS)) (mul_nonneg hw₂ (h₂.nonneg hx₂ hzS))
-
-/-- The cost of a pair of arms is at most the weighted divergence to any `z` between `x₁` and
-`x₂`. -/
-private lemma pairCost_le_of_mem_uIcc (hz : z ∈ uIcc x₁ x₂) :
-    pairCost d₁ d₂ x₁ x₂ w₁ w₂ ≤ w₁ * d₁ x₁ z + w₂ * d₂ x₂ z := by
-  refine csInf_le ⟨0, ?_⟩ (mem_image_of_mem _ hz)
-  rintro _ ⟨y, hy, rfl⟩
-  have hyS := hS.uIcc_subset hx₁ hx₂ hy
-  exact add_nonneg (mul_nonneg hw₁ (h₁.nonneg hx₁ hyS)) (mul_nonneg hw₂ (h₂.nonneg hx₂ hyS))
 
 /-- **Exchanging the order of two arms.** For means `x₂ ≤ x₁`, moving the first arm to `y₁` and the
 second arm to `y₂ ≥ y₁` costs at least as much as moving both arms to a common mean. -/
@@ -142,7 +196,7 @@ theorem pairCost_le_of_le (hx : x₂ ≤ x₁) {y₁ y₂ : ℝ} (hy₁ : y₁ �
     · exact ⟨y₁, by grind⟩
     · exact ⟨x₁, by grind⟩
   have hzS := hS.uIcc_subset hx₁ hx₂ hz
-  refine (h₁.pairCost_le_of_mem_uIcc h₂ hS hx₁ hx₂ hw₁ hw₂ hz).trans ?_
+  refine (h₁.pairCost_le_of_mem_uIcc h₂ hS hx₁ hx₂ hz).trans ?_
   gcongr
   exacts [h₁.le_of_mem_uIcc hx₁ hzS hy₁ hz₁, h₂.le_of_mem_uIcc hx₂ hzS hy₂ hz₂]
 
@@ -311,6 +365,20 @@ theorem pairCost_expFamilyDiv (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     rw [h]
     exact expFamilyPairCost_le_of_mem_expFamilyMeans hx₁ hx₂ hw₁ hw₂ (hS.uIcc_subset hx₁ hx₂ hz)
 
+/-- **The point where the cost of a pair of arms in one exponential family is attained.** For means
+of the family and nonnegative weights that do not both vanish, the only mean `z` of the family with
+`w₁ d(x₁, z) + w₂ d(x₂, z)` equal to the cost of the pair is the weighted mean
+`(w₁ x₁ + w₂ x₂) / (w₁ + w₂)`. -/
+theorem pairCost_expFamilyDiv_eq_iff (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+    (hx₁ : x₁ ∈ ρ.expFamilyMeans T) (hx₂ : x₂ ∈ ρ.expFamilyMeans T) (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂)
+    (hW : 0 < w₁ + w₂) (hz : z ∈ ρ.expFamilyMeans T) :
+    pairCost (ρ.expFamilyDiv T) (ρ.expFamilyDiv T) x₁ x₂ w₁ w₂ =
+        w₁ * ρ.expFamilyDiv T x₁ z + w₂ * ρ.expFamilyDiv T x₂ z ↔
+      z = (w₁ * x₁ + w₂ * x₂) / (w₁ + w₂) := by
+  have hm := div_mem_expFamilyMeans hx₁ hx₂ hw₁ hw₂ hW
+  rw [pairCost_expFamilyDiv hT hx₁ hx₂ hw₁ hw₂, mul_expFamilyDiv_add_mul_expFamilyDiv_eq hW.ne' z]
+  simp [hW.ne', expFamilyDiv_eq_zero_iff hm hz, eq_comm]
+
 /-- For two distinct means `x₁ ≠ x₂` of an exponential family and a positive weight `w₁`, the cost
 of moving `x₁` and `x₂` to their weighted mean is strictly increasing in the weight `w₂ ≥ 0` of
 `x₂`. -/
@@ -334,5 +402,85 @@ theorem continuousOn_expFamilyPairCost (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) :
       fun p hp ↦ (pairCost_expFamilyDiv hT hp.1.1 hp.1.2 hp.2.1 hp.2.2).symm
 
 end ExpFamily
+
+section Gaussian
+
+variable {v₁ v₂ : ℝ≥0}
+
+/-- The weighted divergence of two Gaussian means `x₁` and `x₂`, with variances `v₁` and `v₂`, to a
+common mean `z`: a constant plus a multiple of the squared distance of `z` to the mean of `x₁` and
+`x₂` weighted by `w₁ / v₁` and `w₂ / v₂`. -/
+private lemma mul_expFamilyDiv_gaussianReal_add_eq (m₁ m₂ : ℝ) (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0)
+    (hW : w₁ / v₁ + w₂ / v₂ ≠ 0) (x₁ x₂ z : ℝ) :
+    w₁ * (gaussianReal m₁ v₁).expFamilyDiv id x₁ z +
+        w₂ * (gaussianReal m₂ v₂).expFamilyDiv id x₂ z =
+      w₁ * w₂ * (x₁ - x₂) ^ 2 / (2 * (v₁ * w₂ + v₂ * w₁)) +
+        (w₁ / v₁ + w₂ / v₂) / 2 *
+          (z - (w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂)) ^ 2 := by
+  have hv₁' : (v₁ : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv₁
+  have hv₂' : (v₂ : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv₂
+  rw [expFamilyDiv_gaussianReal m₁ hv₁, expFamilyDiv_gaussianReal m₂ hv₂]
+  -- In terms of `p = w₁ / v₁` and `q = w₂ / v₂`, this is the bias-variance identity.
+  obtain ⟨p, rfl⟩ : ∃ p, w₁ = p * v₁ := ⟨w₁ / v₁, (div_mul_cancel₀ _ hv₁').symm⟩
+  obtain ⟨q, rfl⟩ : ∃ q, w₂ = q * v₂ := ⟨w₂ / v₂, (div_mul_cancel₀ _ hv₂').symm⟩
+  rw [mul_div_cancel_right₀ _ hv₁', mul_div_cancel_right₀ _ hv₂'] at hW ⊢
+  have h_den : 2 * (v₁ * (q * v₂) + v₂ * (p * v₁)) = 2 * (v₁ * v₂ * (p + q)) := by ring
+  rw [h_den]
+  field_simp
+  ring
+
+/-- For variances `v₁, v₂ ≠ 0` and nonnegative weights that do not both vanish,
+`w₁ / v₁ + w₂ / v₂ > 0`. -/
+private lemma div_add_div_pos (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0) (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂)
+    (hW : 0 < w₁ + w₂) : 0 < w₁ / v₁ + w₂ / v₂ := by
+  rcases hw₁.eq_or_lt with rfl | hw₁
+  · have : 0 < w₂ := by simpa using hW
+    positivity
+  · positivity
+
+/-- **The cost of a pair of Gaussian arms with their own variances.** For variances `v₁, v₂ ≠ 0` and
+nonnegative weights, the cost of moving the means `x₁` and `x₂` to a common mean is
+`(x₁ - x₂)² / (2 (v₁ / w₁ + v₂ / w₂))`, written `w₁ w₂ (x₁ - x₂)² / (2 (v₁ w₂ + v₂ w₁))` so that the
+value is `0` when a weight vanishes. -/
+theorem pairCost_expFamilyDiv_gaussianReal (m₁ m₂ : ℝ) (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0)
+    (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂) (x₁ x₂ : ℝ) :
+    pairCost ((gaussianReal m₁ v₁).expFamilyDiv id) ((gaussianReal m₂ v₂).expFamilyDiv id)
+        x₁ x₂ w₁ w₂ =
+      w₁ * w₂ * (x₁ - x₂) ^ 2 / (2 * (v₁ * w₂ + v₂ * w₁)) := by
+  have h₁ := isDifferentiableDivergenceOn_expFamilyDiv_gaussianReal m₁ hv₁
+  have h₂ := isDifferentiableDivergenceOn_expFamilyDiv_gaussianReal m₂ hv₂
+  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hW | hW
+  · have h0 : w₁ = 0 := by linarith
+    rw [h₁.pairCost_eq_zero h₂.toIsDivergenceOn ordConnected_univ (mem_univ _) (mem_univ _) hw₁ hw₂
+      (.inl h0)]
+    simp [h0]
+  have h_eq := mul_expFamilyDiv_gaussianReal_add_eq m₁ m₂ hv₁ hv₂
+    (div_add_div_pos hv₁ hv₂ hw₁ hw₂ hW).ne' x₁ x₂
+  refine le_antisymm ?_ ?_
+  · refine (h₁.pairCost_le h₂.toIsDivergenceOn ordConnected_univ (mem_univ _) (mem_univ _) hw₁ hw₂
+      (mem_univ ((w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂)))).trans_eq ?_
+    simp [h_eq]
+  · obtain ⟨z, -, h⟩ := h₁.exists_pairCost_eq h₂.toIsDivergenceOn ordConnected_univ (mem_univ x₁)
+      (mem_univ x₂) w₁ w₂
+    rw [h, h_eq]
+    exact le_add_of_nonneg_right (by positivity)
+
+/-- **The point where the cost of a pair of Gaussian arms with their own variances is attained.**
+For variances `v₁, v₂ ≠ 0` and nonnegative weights that do not both vanish, the only `z` with
+`w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` equal to the cost of the pair is the mean of `x₁` and `x₂` weighted by
+`w₁ / v₁` and `w₂ / v₂`. -/
+theorem pairCost_expFamilyDiv_gaussianReal_eq_iff (m₁ m₂ : ℝ) (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0)
+    (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂) (hW : 0 < w₁ + w₂) :
+    pairCost ((gaussianReal m₁ v₁).expFamilyDiv id) ((gaussianReal m₂ v₂).expFamilyDiv id)
+        x₁ x₂ w₁ w₂ =
+        w₁ * (gaussianReal m₁ v₁).expFamilyDiv id x₁ z +
+          w₂ * (gaussianReal m₂ v₂).expFamilyDiv id x₂ z ↔
+      z = (w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂) := by
+  have hW' := (div_add_div_pos hv₁ hv₂ hw₁ hw₂ hW).ne'
+  rw [pairCost_expFamilyDiv_gaussianReal m₁ m₂ hv₁ hv₂ hw₁ hw₂,
+    mul_expFamilyDiv_gaussianReal_add_eq m₁ m₂ hv₁ hv₂ hW']
+  simp [hW', sub_eq_zero]
+
+end Gaussian
 
 end LMLExplore.Identification

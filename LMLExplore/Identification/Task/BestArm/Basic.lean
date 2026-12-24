@@ -59,7 +59,9 @@ vector of means with a unique best arm. Together with the upper hemicontinuity, 
 selection of the optimal allocations continuous there, as the analysis of Track-and-Stop requires.
 For arms in one common exponential family these are [GK16, Lemma 4, Theorem 5 and Proposition 6],
 and [R16, Proposition 7] for the `β`-optimal allocations; the closed forms available in that case
-are in `LMLExplore/Identification/Task/BestArm/ExpFamily.lean`.
+are in `LMLExplore/Identification/Task/BestArm/ExpFamily.lean`. The scalar equation that determines
+the optimal allocation among those with equal costs is in
+`LMLExplore/Identification/Task/BestArm/ScalarEquation.lean`.
 
 ## Main statements
 

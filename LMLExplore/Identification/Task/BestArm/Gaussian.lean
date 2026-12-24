@@ -20,8 +20,12 @@ The closure of the alternatives to the best arm `a` is the union of the half-spa
 `{λ | λ a ≤ λ b}`, `b ≠ a`, so the cost of the alternatives is the smallest cost of these
 half-spaces [FJJR19, Theorem 1]:
 `D(μ, w, ¬a) = min_{b ≠ a} (μ a - μ b)² / (2 (v a / w a + v b / w b))`.
+At a vector of means `μ` with unique best arm `a`, and with at least two arms, the optimal
+allocation is the allocation with `w a > 0` that equalizes these costs and satisfies
+`∑_{b ≠ a} w b² / v b = w a² / v a`, the form taken for Gaussian arms by the scalar equation of
+`LMLExplore/Identification/Task/BestArm/ScalarEquation.lean`.
 
-For Gaussian arms with a common variance `σ2` (`Bandits.gaussianBandit μ σ2`), this is
+For Gaussian arms with a common variance `σ2` (`Bandits.gaussianBandit μ σ2`), the cost is
 `D(μ, w, ¬a) = min_{b ≠ a} (w a w b / (w a + w b)) (μ a - μ b)² / (2 σ2)` [GK16, Section 2.2],
 and two arms with `μ b < μ a` have characteristic time `T*(μ) = 8 σ2 / (μ a - μ b)²` with the
 unique optimal allocation `(1/2, 1/2)` [KCG16, Section 3]. With more arms and a unique best arm
@@ -34,8 +38,13 @@ where `Δ_b = μ a - μ b` for `b ≠ a` and `Δ_a = min_{b ≠ a} Δ_b`: `H(μ)
 * `LMLExplore.Identification.altCost_baiTask_gaussianReal`: for best arm identification with
   Gaussian arms of variances `v c ≠ 0`, a best arm `a` and a nonnegative allocation `w`,
   `D(μ, w, ¬a) = min_{b ≠ a} w a w b (μ a - μ b)² / (2 (v a w b + v b w a))`.
-* `LMLExplore.Identification.altCost_baiTask_gaussianBandit`: its case of a common variance
-  `σ2 ≠ 0`, `D(μ, w, ¬a) = min_{b ≠ a} (w a w b / (w a + w b)) (μ a - μ b)² / (2 σ2)`.
+* `LMLExplore.Identification.mem_optAlloc_baiTask_gaussianReal_iff`: for Gaussian arms of variances
+  `v c ≠ 0`, a unique best arm `a` and at least two arms, an allocation `w` is optimal iff it lies
+  in the simplex, `w a > 0`, the costs `w a w b (μ a - μ b)² / (2 (v a w b + v b w a))` are equal
+  for all `b ≠ a`, and `∑_{b ≠ a} w b² / v b = w a² / v a`.
+* `LMLExplore.Identification.altCost_baiTask_gaussianBandit`: the case of a common variance
+  `σ2 ≠ 0` of `altCost_baiTask_gaussianReal`,
+  `D(μ, w, ¬a) = min_{b ≠ a} (w a w b / (w a + w b)) (μ a - μ b)² / (2 σ2)`.
 * `LMLExplore.Identification.answerValue_baiTask_gaussianBandit_of_forall_eq_or_eq`,
   `LMLExplore.Identification.charTime_baiTask_gaussianBandit_of_forall_eq_or_eq`,
   `LMLExplore.Identification.optAlloc_baiTask_gaussianBandit_of_forall_eq_or_eq`: for two Gaussian
@@ -138,6 +147,67 @@ theorem altCost_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0) {ν : (α → ℝ) 
     exact ofReal_div_invNormSq_sub_basisFun hv hw hab (θ a - θ b)
   · simp only [inner_sub_left, e, EuclideanSpace.basisFun_inner, sub_nonneg]
     simpa [hh] using ha b
+
+/-- For two Gaussian means `x₁ ≠ x₂` with variances `v₁, v₂ ≠ 0` and weights `w₁ > 0` and `w₂ ≥ 0`,
+the ratio of the divergences of `x₁` and `x₂` to their mean weighted by `w₁ / v₁` and `w₂ / v₂` is
+`(w₂² / v₂) / (w₁² / v₁)`. -/
+private lemma expFamilyDiv_gaussianReal_div_eq {v₁ v₂ : ℝ≥0} (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0)
+    {w₁ w₂ x₁ x₂ : ℝ} (hw₁ : 0 < w₁) (hw₂ : 0 ≤ w₂) (hx : x₁ ≠ x₂) :
+    (gaussianReal 0 v₁).expFamilyDiv id x₁
+          ((w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂)) /
+        (gaussianReal 0 v₂).expFamilyDiv id x₂
+          ((w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂)) =
+      w₂ ^ 2 / v₂ / (w₁ ^ 2 / v₁) := by
+  have hΔ : x₁ - x₂ ≠ 0 := sub_ne_zero.2 hx
+  have hW : w₁ / v₁ + w₂ / v₂ ≠ 0 := by positivity
+  -- The distances of `x₁` and `x₂` to the weighted mean are proportional to `w₂ / v₂` and
+  -- `w₁ / v₁`.
+  have h₁ : x₁ - (w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂) =
+      w₂ / v₂ * (x₁ - x₂) / (w₁ / v₁ + w₂ / v₂) := by
+    rw [eq_div_iff hW, sub_mul, div_mul_cancel₀ _ hW]
+    ring
+  have h₂ : x₂ - (w₁ / v₁ * x₁ + w₂ / v₂ * x₂) / (w₁ / v₁ + w₂ / v₂) =
+      -(w₁ / v₁ * (x₁ - x₂)) / (w₁ / v₁ + w₂ / v₂) := by
+    rw [eq_div_iff hW, sub_mul, div_mul_cancel₀ _ hW]
+    ring
+  rw [expFamilyDiv_gaussianReal 0 hv₁, expFamilyDiv_gaussianReal 0 hv₂, h₁, h₂]
+  generalize w₁ / v₁ + w₂ / v₂ = W at hW
+  field_simp
+
+/-- **The optimal allocation of Gaussian best arm identification with arm-dependent variances.** For
+Gaussian arms `𝒩(μ c, v c)` with variances `v c ≠ 0`, a vector of means `μ` with unique best arm `a`
+and at least one other arm `b₀`, an allocation `w` is optimal if and only if it is in the simplex,
+`w a > 0`, the costs `(μ a - μ b)² / (2 (v a / w a + v b / w b))` of the pairs `(a, b)`, `b ≠ a`,
+written as in `altCost_baiTask_gaussianReal`, are equal, and `∑_{b ≠ a} w b² / v b = w a² / v a`.
+The last equation is the scalar equation `∑_{b ≠ a} d_a(μ a, m_b) / d_b(μ b, m_b) = 1` of
+`mem_optAlloc_baiTask_restrict_iff_pairCost`, at the mean `m_b` of `μ a` and `μ b` weighted by
+`w a / v a` and `w b / v b`. -/
+theorem mem_optAlloc_baiTask_gaussianReal_iff [DecidableEq α] (hv : ∀ c, v c ≠ 0)
+    {ν : (α → ℝ) → Kernel α ℝ} [∀ μ, IsMarkovKernel (ν μ)]
+    (hν : ∀ μ c, ν μ c = gaussianReal (μ c) (v c)) {μ : α → ℝ} {a : α} (ha : ∀ b ≠ a, μ b < μ a)
+    {b₀ : α} (hb₀ : b₀ ≠ a) :
+    w ∈ (baiTask ν id).optAlloc μ a ↔
+      w ∈ simplex α ∧ 0 < w a ∧
+        (∀ b ≠ a, ∀ c ≠ a, w a * w b * (μ a - μ b) ^ 2 / (2 * (v a * w b + v b * w a)) =
+          w a * w c * (μ a - μ c) ^ 2 / (2 * (v a * w c + v c * w a))) ∧
+        ∑ b ∈ Finset.univ.erase a, w b ^ 2 / v b = w a ^ 2 / v a := by
+  have h_univ : (baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ (univ : Set ℝ)} = baiTask ν id := by
+    simp only [mem_univ, implies_true, ofPred_true, IdentTask.restrict_univ]
+  rw [← h_univ, mem_optAlloc_baiTask_restrict_iff_pairCost
+    (d := fun c ↦ (gaussianReal 0 (v c)).expFamilyDiv id)
+    (m := fun b w₁ w₂ ↦ (w₁ / v a * μ a + w₂ / v b * μ b) / (w₁ / v a + w₂ / v b)) ν
+    (fun c ↦ isDifferentiableDivergenceOn_expFamilyDiv_gaussianReal 0 (hv c)) ordConnected_univ
+    (fun c ↦ mem_univ (μ c))
+    (fun μ' _ ↦ Bandits.klDiv_eq_ofReal_expFamilyDiv_gaussianReal hv hν μ μ') ha hb₀
+    fun b _ w₁ w₂ hw₁ hw₂ z _ ↦ (pairCost_expFamilyDiv_gaussianReal_eq_iff 0 0 (hv a) (hv b) hw₁.le
+      hw₂ (add_pos_of_pos_of_nonneg hw₁ hw₂)).1]
+  refine and_congr_right fun hws ↦ and_congr_right fun hwa ↦ ?_
+  have hw0 := (mem_simplex_iff.1 hws).1
+  have hva : (0 : ℝ) < v a := NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a))
+  rw [Finset.sum_congr rfl fun b hb ↦ expFamilyDiv_gaussianReal_div_eq (hv a) (hv b) hwa (hw0 b)
+      (ha b (Finset.ne_of_mem_erase hb)).ne', ← Finset.sum_div,
+    div_eq_one_iff_eq (by positivity)]
+  simp only [pairCost_expFamilyDiv_gaussianReal 0 0 (hv _) (hv _) (hw0 _) (hw0 _)]
 
 section CommonVariance
 
