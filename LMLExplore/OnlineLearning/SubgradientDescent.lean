@@ -12,6 +12,7 @@ public import LMLExplore.Analysis.InnerProductSpace.Projection.Minimal
 public import LMLExplore.OnlineLearning.MirrorDescent.Dynamic
 public import LMLExplore.OnlineLearning.MirrorDescent.Learner
 public import LMLExplore.OnlineLearning.Regret
+import LMLExplore.Analysis.Normed.Group.Basic
 
 /-!
 # Online convex optimization and projected online subgradient descent
@@ -73,6 +74,9 @@ constant and with nonincreasing learning rates.
   subgradient descent.
 * `onlineSubgradientDescent_regret_le_norm_sub_sq_div`: [Ora, Theorem 2.13] the regret with a
   constant learning rate, with no bound on the diameter.
+* `onlineSubgradientDescent_regret_le_mul_sqrt`: with the constant learning rate `d / (L √n)`, the
+  regret after `n` rounds is at most `d * L * √n` against the points at distance at most `d` from
+  the first play, for subgradients of norm at most `L`.
 * `onlineSubgradientDescent_dynRegret_le_norm_sub_sq_div`: [Ora, Theorem 14.2] the dynamic
   regret with a constant learning rate, with no bound on the diameter.
 * `onlineSubgradientDescent_dynRegret_le`: [Ora, Example 14.3] its form
@@ -311,6 +315,42 @@ theorem onlineSubgradientDescent_regret_le_norm_sub_sq_div (hK : Convex ℝ K) {
       (mem_range.mpr ht)) (u := fun _ ↦ u)
     fun _ _ ↦ hu
   simpa only [dynRegret_const, pathLength_const, mul_zero, add_zero] using h
+
+/-- **Regret of projected online subgradient descent for a known horizon and a known distance to the
+comparator** [Ora, Theorem 2.13]. Let `K` be convex, `d > 0` and `L ≥ 0`. Let `g t` be a
+subgradient of the loss `f t` within `K` at `a t` with `‖g t‖ ≤ L`, and let `a (t + 1)` be a point
+of `K` nearest to `a t - (d / (L √n)) • g t`, for `t < n`. Then for every `u ∈ K` with
+`‖u - a 0‖ ≤ d`, `regret f a u n ≤ d * L * √n`. -/
+theorem onlineSubgradientDescent_regret_le_mul_sqrt (hK : Convex ℝ K) {d L : ℝ} (hd : 0 < d)
+    (hL : 0 ≤ L) (f : ℕ → E → ℝ) (g a : ℕ → E)
+    (hg : ∀ t < n, HasSubgradientWithinAt (f t) (innerSL ℝ (g t)) K (a t))
+    (hgL : ∀ t < n, ‖g t‖ ≤ L)
+    (ha : ∀ t < n, a (t + 1) ∈ K ∧
+      IsMinOn (fun b ↦ ‖b - (a t - (d / (L * √n)) • g t)‖) K (a (t + 1)))
+    (hu : u ∈ K) (hud : ‖u - a 0‖ ≤ d) : regret f a u n ≤ d * L * √n := by
+  rcases n.eq_zero_or_pos with rfl | hn
+  · simp
+  rcases hL.eq_or_lt with rfl | hL0
+  · -- the subgradients vanish
+    rw [regret_def, mul_zero, zero_mul]
+    refine (sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu).trans ?_
+    exact (sum_eq_zero fun t ht ↦ by simp [norm_le_zero_iff.1 (hgL t (mem_range.1 ht))]).le
+  have hs : 0 < √(n : ℝ) := Real.sqrt_pos.2 (by exact_mod_cast hn)
+  have hη : 0 < d / (L * √n) := by positivity
+  have h_sq : ∑ t ∈ range n, ‖g t‖ ^ 2 ≤ √n ^ 2 * L ^ 2 := by
+    simpa [Real.sq_sqrt n.cast_nonneg] using
+      sum_norm_sq_le_card_mul (range n) fun t ht ↦ hgL t (mem_range.1 ht)
+  calc regret f a u n
+    _ ≤ (‖u - a 0‖ ^ 2 - ‖u - a n‖ ^ 2) / (2 * (d / (L * √n))) +
+        d / (L * √n) / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 :=
+      onlineSubgradientDescent_regret_le_norm_sub_sq_div hK hη f g a hg ha hu
+    _ ≤ d ^ 2 / (2 * (d / (L * √n))) + d / (L * √n) / 2 * (√n ^ 2 * L ^ 2) := by
+      gcongr
+      have := pow_le_pow_left₀ (norm_nonneg _) hud 2
+      linarith [sq_nonneg ‖u - a n‖]
+    _ = d * L * √n := by
+      field_simp
+      ring
 
 /-- **Regret of projected online subgradient descent with nonincreasing learning rates**
 [Ora, Theorem 2.13, first bound]. Let `K` be convex and let the learning rates `η t > 0` be
