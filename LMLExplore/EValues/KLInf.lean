@@ -12,6 +12,7 @@ public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
+import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
@@ -66,6 +67,11 @@ measurable: it is almost everywhere equal under `P`, hence under `Q`, to a measu
 The statement and its proof are adapted from the Lean library `EValuesResearch` of the paper
 project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26, Note 20].
 
+The bound `ProbabilityTheory.maxEPower_le_eintegral_add` is adapted from
+`maxEPower_le_integral_add` in `EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` (commit
+`6db2ef6`) of the same project, without its assumptions that `f` is integrable and that the members
+of the null have mass at most one.
+
 ## Main definitions
 
 * `ProbabilityTheory.klInf Q S`: the smallest relative entropy `klIntegral Q P` over `P ∈ S`.
@@ -99,6 +105,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
+* `ProbabilityTheory.maxEPower_le_eintegral_add`: if `∫⁻ X * exp (-f) ∂Q ≤ exp c` for every
+  e-variable `X`, for a real function `f`, then the largest e-power is at most `∫ f ∂Q + c`.
 * `ProbabilityTheory.maxEPower_eq_eintegral_numeraire`: the numeraire attains the largest e-power.
 * `ProbabilityTheory.maxEPower_prod_eq_add`: additivity of `maxEPower` on products of nulls.
 * `ProbabilityTheory.maxEPower_map_le`, `MeasurableEmbedding.maxEPower_map_eq` and
@@ -407,6 +415,18 @@ theorem maxEPower_singleton_le_add_eintegral_log_inv {m : Measure Ω} {c : Ω �
           (.inr h_top) (.inr (EReal.ne_bot_of_nonneg (eintegral_nonneg hlog_nonneg)))
     _ ≤ maxEPower Q {ν} + ∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q :=
         add_le_add_left (hcE.eintegral_log_le_maxEPower Q) _
+
+/-- **One function bounds all the e-variables.** Let `Q` be a probability measure and `f` a real
+function such that the mean under `Q` of every e-variable for `S`, weighted by `exp (-f)`, is at
+most `exp c`. Then the largest e-power, hence the expected logarithm of every e-variable for `S`, is
+at most `∫ f ∂Q + c`. The integral of `f` is taken in `EReal`; for an integrable `f` it is the
+Bochner integral (Statlib's `eintegral_eq_integral`). -/
+theorem maxEPower_le_eintegral_add [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf : AEMeasurable f Q)
+    {c : ℝ} (h : ∀ X, IsEVar X S →
+      ∫⁻ ω, X ω * ENNReal.ofReal (Real.exp (-f ω)) ∂Q ≤ ENNReal.ofReal (Real.exp c)) :
+    maxEPower Q S ≤ ∫ᵉ ω, (f ω : EReal) ∂Q + c :=
+  maxEPower_le_iff.2 fun X hX ↦ eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le
+    hX.measurable.aemeasurable hf (h X hX)
 
 /-- **Additivity on products of nulls**: the largest e-power of the products of the members of
 two nulls, under a product of probability measures, is the sum of the largest e-powers. This is
