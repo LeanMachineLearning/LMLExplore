@@ -92,7 +92,8 @@ theorem expFamily_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam)
   have hw : 0 < w := hw_def ▸ sqrt_pos.2 hpos
   have hw2 : w ^ 2 = 1 - 2 * μ ^ 2 * η / lam := hw_def ▸ sq_sqrt hpos.le
   have hη' : η - lam / (2 * μ ^ 2) = 0 - lam / (2 * (μ / w) ^ 2) := by
-    rw [div_pow, ← mul_div_assoc, div_div_eq_mul_div, hw2]
+    have : lam / (2 * (μ / w) ^ 2) = lam * w ^ 2 / (2 * μ ^ 2) := by field_simp
+    rw [this, hw2]
     field_simp
     ring
   rw [Measure.expFamily_eq_withDensity
@@ -104,13 +105,17 @@ theorem expFamily_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam)
   have h1 := inverseGaussianPDFReal_mul_exp_eq_levyPDFReal_mul_exp (lam := lam) hμ η x
   have h2 := inverseGaussianPDFReal_mul_exp_eq_levyPDFReal_mul_exp (lam := lam) (div_pos hμ hw) 0 x
   rw [zero_mul, exp_zero, mul_one] at h2
-  rw [Pi.mul_apply, inverseGaussianPDF_eq_ofReal, inverseGaussianPDF_eq_ofReal,
-    ← ENNReal.ofReal_mul (inverseGaussianPDFReal_nonneg _ _ _),
-    id_eq, exp_sub, ← mul_div_assoc, h1, h2, ← hη',
-    div_eq_mul_inv, ← exp_neg, mul_right_comm, ← exp_add, ← hw_def]
-  congr 3
-  field_simp
-  ring
+  have h_real : inverseGaussianPDFReal μ lam x * exp (η * x - lam / μ * (1 - w)) =
+      inverseGaussianPDFReal (μ / w) lam x := by
+    have hexp : exp (lam / μ) = exp (lam / (μ / w)) * exp (lam / μ * (1 - w)) := by
+      rw [← exp_add]
+      congr 1
+      field_simp
+      ring
+    rw [exp_sub, ← mul_div_assoc, h1, h2, ← hη', hexp]
+    field_simp
+  simp only [Pi.mul_apply, inverseGaussianPDF_eq_ofReal, id_eq, ← hw_def,
+    ← ENNReal.ofReal_mul (inverseGaussianPDFReal_nonneg _ _ _), h_real]
 
 /-- The mean map of the exponential family of `inverseGaussianMeasure μ lam` is
 `η ↦ μ / √(1 - 2 μ² η / lam)` on `η < lam / (2 μ²)`. -/
@@ -171,9 +176,9 @@ theorem expFamilyMeans_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) :
   rw [← h, deriv_cgf_inverseGaussianMeasure hμ hlam hη]
   exact div_pos hμ (sqrt_pos.2 (one_sub_two_mul_sq_mul_div_pos hlam hη))
 
+-- not `@[simp]`: the simp lemmas for the member of mean `x` match on `natParam id x`
 /-- The natural parameter of the member of mean `x > 0` of the exponential family of
 `inverseGaussianMeasure μ lam` is `(lam / 2) (1 / μ² - 1 / x²)`. -/
-@[simp]
 theorem natParam_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) (hx : 0 < x) :
     (inverseGaussianMeasure μ lam).natParam id x = lam / 2 * (1 / μ ^ 2 - 1 / x ^ 2) := by
   have h := Measure.natParam_deriv_cgf (not_ae_eq_const_inverseGaussianMeasure hμ hlam)
@@ -184,6 +189,7 @@ theorem natParam_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) (hx : 0 
 
 /-- The member of mean `x > 0` of the exponential family of `inverseGaussianMeasure μ lam` is
 `inverseGaussianMeasure x lam`. -/
+@[simp]
 theorem expFamily_natParam_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) (hx : 0 < x) :
     (inverseGaussianMeasure μ lam).expFamily id ((inverseGaussianMeasure μ lam).natParam id x) =
       inverseGaussianMeasure x lam := by
@@ -228,6 +234,7 @@ theorem expFamilyDiv_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) (hx 
 /-- The variance function of the exponential family of `inverseGaussianMeasure μ lam`: the second
 derivative of its log-partition function at the natural parameter of the mean `x > 0` is
 `x³ / lam`. -/
+@[simp]
 lemma iteratedDeriv_two_cgf_natParam_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam)
     (hx : 0 < x) : iteratedDeriv 2 (cgf id (inverseGaussianMeasure μ lam))
       ((inverseGaussianMeasure μ lam).natParam id x) = x ^ 3 / lam := by
@@ -248,9 +255,8 @@ theorem map_deriv_cgf_jeffreysPrior_inverseGaussianMeasure (hμ : 0 < μ) (hlam 
     expFamilyMeans_inverseGaussianMeasure hμ hlam]
   refine withDensity_congr_ae ?_
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with x (hx : 0 < x)
-  rw [iteratedDeriv_two_cgf_natParam_inverseGaussianMeasure hμ hlam hx, sqrt_div (by positivity),
-    inv_div, rpow_neg hx.le, div_eq_mul_inv, sqrt_eq_rpow (x ^ 3), ← rpow_natCast_mul hx.le]
-  norm_num
+  rw [iteratedDeriv_two_cgf_natParam_inverseGaussianMeasure hμ hlam hx, sqrt_div (by positivity)]
+  norm_num [sqrt_eq_rpow (x ^ 3), ← rpow_natCast_mul hx.le, rpow_neg hx.le, div_eq_mul_inv]
 
 /-- The integral of a function of the mean against the Jeffreys prior of the inverse Gaussian
 family, as an integral over the means. -/
@@ -330,9 +336,8 @@ private lemma lintegral_Ioi_rpow_neg_three_halves (hm : 0 < m) :
   have hint := (integrableOn_Ioi_rpow_of_lt (by norm_num : (-(3 / 2) : ℝ) < -1) hm).const_mul √lam
   rw [← ofReal_integral_eq_lintegral_ofReal hint, integral_const_mul,
     integral_Ioi_rpow_of_lt (by norm_num) hm]
-  · rw [sqrt_eq_rpow m, div_eq_mul_inv _ (m ^ (1 / 2 : ℝ)), ← rpow_neg hm.le]
-    congr 1
-    norm_num
+  · congr 1
+    norm_num [sqrt_eq_rpow m, rpow_neg hm.le]
     ring
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with x (hx : m < x)
     have : 0 < x := hm.trans hx
@@ -368,9 +373,9 @@ theorem lintegral_exp_neg_expFamilyDiv_min_jeffreysPrior_inverseGaussianMeasure_
           exact ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left
             (rpow_mul_exp_neg_le hlam hx0 hx.2 hmc) (sqrt_nonneg _))
       _ = _ := by
-          rw [setLIntegral_const, Real.volume_Ioc, sub_zero, ← ENNReal.ofReal_mul (by positivity),
-            div_eq_mul_inv _ √m, ← hm12]
-          ring_nf
+          rw [setLIntegral_const, Real.volume_Ioc, ← ENNReal.ofReal_mul (by positivity)]
+          congr 1
+          linear_combination √lam * (2 + 4 * c / lam) * hm12
   -- on the means `x > m`, the weight is `1`
   have hhigh : ∫⁻ x in Ioi m, ENNReal.ofReal (√lam * x ^ (-(3 / 2) : ℝ)) * G x =
       ENNReal.ofReal (√lam * 2 / √m) := by

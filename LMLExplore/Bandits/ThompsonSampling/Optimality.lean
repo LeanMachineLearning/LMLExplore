@@ -331,9 +331,9 @@ private lemma iIndepFun.exists_lintegral_indicator_inv_expFamilyTSStackLaw_Ioi_s
   refine ⟨((π (Icc a b))⁻¹).toReal * 2, by positivity, k, hk, fun s B r g hB hr hg ↦ ?_⟩
   refine (h_indep.lintegral_indicator_inv_expFamilyTSStackLaw_Ioi_sub_one_le (π := π) hB hr hg hX hT
     hc hθμ hIcc hca (by linarith) hab0 (min_le_left _ _) (min_le_right _ _)).trans_eq ?_
-  rw [mul_assoc ((π (Icc a b))⁻¹).toReal, ENNReal.ofReal_mul ENNReal.toReal_nonneg,
-    ENNReal.ofReal_toReal (ENNReal.inv_ne_top.2 hab0), ENNReal.ofReal_mul zero_le_two,
-    ENNReal.ofReal_ofNat, mul_comm k]
+  have hK := ENNReal.ofReal_toReal (ENNReal.inv_ne_top.2 hab0)
+  rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity), hK, mul_comm k]
+  simp only [ENNReal.ofReal_ofNat]
   ring
 
 /-- **The optimal arm is rarely underestimated by Thompson sampling.** Let `X₀, X₁, …` be

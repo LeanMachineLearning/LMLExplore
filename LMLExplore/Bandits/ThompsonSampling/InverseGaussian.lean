@@ -98,18 +98,12 @@ theorem isRarelyUnderestimated_inverseGaussianMeasure_jeffreysPrior {α : Type*}
   · refine (setLIntegral_le_lintegral _ _).trans
       ((lintegral_exp_neg_expFamilyDiv_min_jeffreysPrior_inverseGaussianMeasure_le hx hlam hm
         hmc).trans (ENNReal.ofReal_le_ofReal ?_))
-    -- `D u ≤ ε A u² + D² / (4 ε A)` for `u = 1 / √m`
-    have hsq : (1 / √m) ^ 2 = 1 / m := by rw [div_pow, one_pow, Real.sq_sqrt hm.le]
-    have hyoung : D * (1 / √m) ≤ ε * A * (1 / √m) ^ 2 + D ^ 2 / (4 * (ε * A)) := by
-      have h : ε * A * (1 / √m) ^ 2 + D ^ 2 / (4 * (ε * A)) - D * (1 / √m) =
-          (2 * (ε * A) * (1 / √m) - D) ^ 2 / (4 * (ε * A)) := by
-        field_simp
-        ring
-      have h0 : 0 ≤ (2 * (ε * A) * (1 / √m) - D) ^ 2 / (4 * (ε * A)) := by positivity
-      linarith
-    calc D / √m ≤ ε * (A / m) + D ^ 2 / (4 * (ε * A)) := by
-          rw [hsq] at hyoung
-          convert hyoung using 1 <;> ring
+    calc D / √m = 2 * (1 / √m) * (D / 2) := by ring
+      _ ≤ ε * A * (1 / √m) ^ 2 + (ε * A)⁻¹ * (D / 2) ^ 2 := two_mul_le_add_mul_sq (by positivity)
+      _ = ε * (A / m) + D ^ 2 / (4 * (ε * A)) := by
+          rw [div_pow, one_pow, Real.sq_sqrt hm.le]
+          field_simp
+          ring
       _ ≤ ε * (A / c + (L + 1)) + D ^ 2 / (4 * (ε * A)) := by gcongr
       _ = _ := by ring
 
