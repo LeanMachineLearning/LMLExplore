@@ -246,16 +246,22 @@ theorem measureReal_lt_abs_sum_mul_sub_integral_le {β : Type*} {mβ : Measurabl
       rw [mul_sub] at h
       rw [Function.comp_apply]
       exact ⟨by linarith [h.1], by linarith [h.2]⟩) hc
-  convert h using 5 with ω
-  · rw [← Real.sqrt_sq (sub_nonneg.2 hlu), ← Real.sqrt_mul (sq_nonneg _),
-      Real.sqrt_sq (sub_nonneg.2 hlu)]
-    simp only [show ∀ x y : ℝ, x + y - (x - y) = 2 * y by intros; ring, mul_pow, sq_abs, div_pow,
-      ← mul_sum, ← sum_mul]
-    ring_nf
-  · refine congrArg abs (sum_congr rfl fun i hi ↦ ?_)
-    simp only [Function.comp_apply]
-    rw [integral_const_mul, ← (hY i hi).integral_comp hf.aestronglyMeasurable, mul_sub]
-    simp only [Function.comp_apply]
+  have h_width (i : ι) : w i * ((l + u) / 2) + |w i| * ((u - l) / 2) -
+      (w i * ((l + u) / 2) - |w i| * ((u - l) / 2)) = |w i| * (u - l) := by ring
+  have h_radius : √(log (2 / c) * (∑ i ∈ s, (|w i| * (u - l)) ^ 2) / 2) =
+      (u - l) * √(log (2 / c) * (∑ i ∈ s, w i ^ 2) / 2) := by
+    have h_sq : log (2 / c) * (∑ i ∈ s, (|w i| * (u - l)) ^ 2) / 2 =
+        (u - l) ^ 2 * (log (2 / c) * (∑ i ∈ s, w i ^ 2) / 2) := by
+      simp only [mul_pow, sq_abs, ← sum_mul]
+      ring
+    rw [h_sq, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (sub_nonneg.2 hlu)]
+  have h_sum (ω : Ω) : ∑ i ∈ s, (w i * f (Y i ω) - ∫ ω', w i * f (Y i ω') ∂μ) =
+      ∑ i ∈ s, w i * (f (Y i ω) - ∫ y, f y ∂ν) := by
+    refine sum_congr rfl fun i hi ↦ ?_
+    have h_int : ∫ ω', f (Y i ω') ∂μ = ∫ y, f y ∂ν :=
+      (hY i hi).integral_comp hf.aestronglyMeasurable
+    rw [integral_const_mul, h_int, mul_sub]
+  simpa only [Function.comp_apply, h_width, h_radius, h_sum] using h
 
 /-- **Hoeffding's inequality at a confidence level, for identically distributed samples**: if the
 `Y i` are independent, the `Y i`, `i ∈ s`, have law `ν`, `s` is nonempty and `f` is a measurable

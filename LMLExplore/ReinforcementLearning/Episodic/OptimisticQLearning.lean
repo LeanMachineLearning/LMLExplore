@@ -757,9 +757,9 @@ private lemma one_le_four_mul_log_and_mul_exp_le {n p : ℝ} (hn : 2 ≤ n) (hp 
     1 ≤ 4 * Real.log (n / p) ∧ (2 * n + 2) * Real.exp (-(4 * Real.log (n / p))) ≤ p := by
   have hnp : 2 ≤ n / p := hn.trans (le_div_self (by linarith) hp hp1.le)
   have h_exp : Real.exp (-(4 * Real.log (n / p))) = (p / n) ^ 4 := by
-    rw [← mul_neg, ← Real.log_inv, inv_div, ← Real.exp_log (div_pos hp (by linarith : 0 < n)),
-      ← Real.exp_natCast_mul, Real.log_exp]
-    norm_num
+    have h_pow : Real.exp (4 * Real.log (n / p)) = Real.exp (Real.log (n / p)) ^ 4 :=
+      mod_cast Real.exp_natCast_mul 4 (Real.log (n / p))
+    rw [Real.exp_neg, h_pow, Real.exp_log (two_pos.trans_le hnp), ← inv_pow, inv_div]
   constructor
   · linarith [Real.log_le_log two_pos hnp, Real.log_two_gt_d9]
   · rw [h_exp, div_pow, ← mul_div_assoc, div_le_iff₀ (by positivity)]
