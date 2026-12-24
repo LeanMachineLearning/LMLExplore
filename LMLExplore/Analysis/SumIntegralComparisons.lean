@@ -6,12 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SumIntegralComparisons
 import LMLExplore.Analysis.Real.Sqrt
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-# Weighted sums of an antitone function, sums over a lagging counter, and sums of powers
+# Sums of an antitone function, sums over a lagging counter, and sums of powers
 
 Mathlib's `AntitoneOn.sum_le_integral` compares the values of an antitone function at the
 integers with its integral. Its weighted form compares the values at the partial sums of a
@@ -22,6 +23,11 @@ For an antitone `C : ℝ≥0∞ → ℝ≥0∞`, with possibly infinite values, 
 over `(1 / K, 1]` is likewise at most its upper Riemann sum on the grid of mesh `1 / K`, and its
 integral over `[0, b]` is at least that of the step function equal to `C a` on `[0, a]` and to
 `C b` on `(a, b]`.
+
+Mathlib's integral test compares the sum of the values of an antitone function at the natural
+numbers with its integral over a half-line that starts at a natural number. For a real `x` and `f`
+antitone on `[x, ∞)` and integrable on `(x, ∞)`, the same comparison along `x, x + 1, x + 2, …` is
+`∫_x^∞ f ≤ ∑_{j ≥ 0} f (x + j) ≤ f x + ∫_x^∞ f`.
 
 Adaptive learning rates of online learning are of the form `η_t ∝ f (∑_{s ≤ t} a s)`, where
 `a s` is the squared norm of the subgradient of round `s` (as in AdaGrad), and the regret bounds
@@ -38,7 +44,9 @@ allocations, the square-root sums [DKM19, Lemma 9] and the logarithmic sum used 
 
 The file also compares the sums `∑_{m ≤ i < n} (i + 1) ^ r` with the integral of `x ^ r` over
 `[m, n]`, using Mathlib's unweighted comparisons. They bound the sums of the learning rates
-`(t + 1) ^ (-α)` of online subgradient descent, as in its lower bound [Ora, Theorem 5.4].
+`(t + 1) ^ (-α)` of online subgradient descent, as in its lower bound [Ora, Theorem 5.4]. For a real
+`x > 0`, it compares the sums of `(x + j) ^ (-q)` with the integral of `t ^ (-q)`, over `n` terms
+for `q ≥ 0`, `q ≠ 1`, and over all `j` for `q > 1`.
 
 ## Main statements
 
@@ -47,6 +55,17 @@ The file also compares the sums `∑_{m ≤ i < n} (i + 1) ^ r` with the integra
   `(1 / K, 1]` is at most its upper Riemann sum on the grid of mesh `1 / K`.
 * `Antitone.mul_add_tsub_mul_le_setLIntegral`: for `C : ℝ≥0∞ → ℝ≥0∞` antitone and
   `a ≤ b < ∞`, the integral of `C` over `[0, b]` is at least `a C a + (b - a) C b`.
+* `AntitoneOn.nonneg_of_integrableOn_Ioi`: a function antitone on `[x, ∞)` and integrable on
+  `(x, ∞)` is nonnegative on `[x, ∞)`.
+* `AntitoneOn.sum_range_add_natCast_le`: for `f` antitone on `[x, x + n]`,
+  `∑_{j < n} f (x + j) ≤ f x - f (x + n) + ∫_x^{x + n} f`. The bound from below by the integral is
+  Mathlib's `AntitoneOn.integral_le_sum`.
+* `AntitoneOn.sum_range_add_natCast_le_integral_Ioi`, `AntitoneOn.summable_add_natCast`,
+  `AntitoneOn.tsum_add_natCast_le`: for `f` antitone on `[x, ∞)` and integrable on `(x, ∞)`, the
+  finite sums of `f (x + j)` are at most `f x + ∫_x^∞ f`, the series converges, and its sum has the
+  same bound.
+* `AntitoneOn.integral_Ioi_le_tsum_add_natCast`: `∫_x^∞ f ≤ ∑_{j ≥ 0} f (x + j)` for `f` antitone on
+  `[x, ∞)`.
 * `Real.sum_div_sqrt_le_two_mul_sqrt`: `∑_{t < n} a t / √(∑_{s ≤ t} a s) ≤ 2 √(∑_{t < n} a t)`
   for `a t ≥ 0`, the case `f x = 1 / √x`.
 * `Real.sum_div_sqrt_add_le_two_mul_sqrt`: the same bound with the denominators
@@ -65,10 +84,25 @@ The file also compares the sums `∑_{m ≤ i < n} (i + 1) ^ r` with the integra
   rates `(t + 1) ^ (-α)` of online subgradient descent are of this form.
 * `Real.sum_range_add_one_rpow_le`, `Real.div_le_sum_range_add_one_rpow`: their cases `m = 0`,
   comparing `∑_{i < n} (i + 1) ^ r` with `n ^ (r + 1) / (r + 1)`.
+* `Real.sum_range_rpow_le`: `∑_{i < n} i ^ r ≤ n ^ (r + 1) / (r + 1)` for every `r > -1`.
+* `Real.sum_range_add_natCast_rpow_neg_le`, `Real.sub_div_le_sum_range_add_natCast_rpow_neg`: for
+  `x > 0`, `q ≥ 0` and `q ≠ 1`, the sum `∑_{j < n} (x + j) ^ (-q)` is at least the integral
+  `(x ^ (1 - q) - (x + n) ^ (1 - q)) / (q - 1)` of `t ^ (-q)` over `[x, x + n]`, and exceeds it by
+  at most `x ^ (-q) - (x + n) ^ (-q)`.
+* `Real.summable_add_natCast_rpow_neg`, `Real.tsum_add_natCast_rpow_neg_le`,
+  `Real.div_le_tsum_add_natCast_rpow_neg`: for `x > 0` and `q > 1`, the series
+  `∑_{j ≥ 0} (x + j) ^ (-q)` converges, and its sum is between `x ^ (1 - q) / (q - 1)` and
+  `x ^ (-q) + x ^ (1 - q) / (q - 1)`.
 
 In `Real.sum_div_sqrt_le_two_mul_sqrt`, a term whose denominator vanishes has `a t = 0`, and
 Lean's convention `x / 0 = 0` omits it, as [Ora] does. In the bounds over a lagging counter,
 the terms with `N s = 0` are `0` for the same reason.
+
+## Implementation notes
+
+The comparison of the sums of `(x + j) ^ (-q)` with an integral is adapted from
+`EValuesResearch/ForLMLExplore/Analysis/SumIntegralComparisons.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -80,7 +114,7 @@ the terms with `N s = 0` are `0` for the same reason.
 
 public section
 
-open Finset MeasureTheory Set intervalIntegral
+open Filter Finset MeasureTheory Set intervalIntegral
 open scoped ENNReal
 
 variable {f : ℝ → ℝ} {c : ℝ} {a : ℕ → ℝ} {n : ℕ}
@@ -192,6 +226,86 @@ theorem Antitone.mul_add_tsub_mul_le_setLIntegral {C : ℝ≥0∞ → ℝ≥0∞
         rw [← Icc_union_Ioc_eq_Icc ENNReal.toReal_nonneg (ENNReal.toReal_mono hb' hab),
           lintegral_union measurableSet_Ioc
             ((Set.Iic_disjoint_Ioc le_rfl).mono_left Set.Icc_subset_Iic_self)]
+
+/-! ### Sums of an antitone function along `x, x + 1, x + 2, …` -/
+
+namespace AntitoneOn
+
+variable {x : ℝ}
+
+/-- A function that is antitone on `[x, ∞)` and integrable on `(x, ∞)` is nonnegative on
+`[x, ∞)`. -/
+theorem nonneg_of_integrableOn_Ioi (hf : AntitoneOn f (Ici x)) (hfi : IntegrableOn f (Ioi x))
+    {t : ℝ} (ht : x ≤ t) : 0 ≤ f t := by
+  by_contra! h
+  -- otherwise `f ≤ f t < 0` on `(t, ∞)`, a set of infinite measure
+  have hc : IntegrableOn (fun _ ↦ f t) (Ioi t) := by
+    refine Integrable.mono (hfi.mono_set (Ioi_subset_Ioi ht)) aestronglyMeasurable_const
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun s hs ↦ ?_)
+    have hts : t ≤ s := (mem_Ioi.1 hs).le
+    have hle : f s ≤ f t := hf ht (ht.trans hts) hts
+    simpa only [Real.norm_eq_abs, abs_of_neg h, abs_of_neg (hle.trans_lt h)] using neg_le_neg hle
+  simp [integrableOn_const_iff, h.ne] at hc
+
+/-- **A finite sum of an antitone function** compared with its integral: for `f` antitone on
+`[x, x + n]`, `∑_{j < n} f (x + j) ≤ f x - f (x + n) + ∫_x^{x + n} f`.
+
+The bound `∫_x^{x + n} f ≤ ∑_{j < n} f (x + j)` is Mathlib's `AntitoneOn.integral_le_sum`. -/
+theorem sum_range_add_natCast_le (hf : AntitoneOn f (Icc x (x + n))) :
+    ∑ j ∈ range n, f (x + j) ≤ f x - f (x + n) + ∫ t in x..x + n, f t := by
+  have h := hf.sum_le_integral
+  have h' := (sum_range_succ (fun j : ℕ ↦ f (x + j)) n).symm.trans (sum_range_succ' _ n)
+  simp only [Nat.cast_zero, add_zero] at h'
+  linarith
+
+/-- The finite sums of an antitone function are bounded by its integral over a half-line: for `f`
+antitone on `[x, ∞)` and integrable on `(x, ∞)`, `∑_{j < n} f (x + j) ≤ f x + ∫_x^∞ f`. -/
+theorem sum_range_add_natCast_le_integral_Ioi (hf : AntitoneOn f (Ici x))
+    (hfi : IntegrableOn f (Ioi x)) (n : ℕ) :
+    ∑ j ∈ range n, f (x + j) ≤ f x + ∫ t in Ioi x, f t := by
+  have hxn : x ≤ x + n := le_add_of_nonneg_right n.cast_nonneg
+  have h := (hf.mono (Icc_subset_Ici_self : Icc x (x + n) ⊆ _)).sum_range_add_natCast_le
+  have h' : ∫ t in x..x + n, f t ≤ ∫ t in Ioi x, f t := by
+    rw [integral_of_le hxn]
+    exact setIntegral_mono_set hfi (ae_restrict_of_forall_mem measurableSet_Ioi fun t ht ↦
+      hf.nonneg_of_integrableOn_Ioi hfi (mem_Ioi.1 ht).le) Ioc_subset_Ioi_self.eventuallySubset
+  linarith [hf.nonneg_of_integrableOn_Ioi hfi hxn]
+
+/-- **The integral test** from a real number `x`: for `f` antitone on `[x, ∞)` and integrable on
+`(x, ∞)`, the series `∑_{j ≥ 0} f (x + j)` converges. -/
+theorem summable_add_natCast (hf : AntitoneOn f (Ici x)) (hfi : IntegrableOn f (Ioi x)) :
+    Summable fun j : ℕ ↦ f (x + j) :=
+  summable_of_sum_range_le
+    (fun j ↦ hf.nonneg_of_integrableOn_Ioi hfi (le_add_of_nonneg_right j.cast_nonneg))
+    (hf.sum_range_add_natCast_le_integral_Ioi hfi)
+
+/-- **The sum of an antitone function is at most its first term plus its integral**: for `f`
+antitone on `[x, ∞)` and integrable on `(x, ∞)`, `∑_{j ≥ 0} f (x + j) ≤ f x + ∫_x^∞ f`. -/
+theorem tsum_add_natCast_le (hf : AntitoneOn f (Ici x)) (hfi : IntegrableOn f (Ioi x)) :
+    ∑' j : ℕ, f (x + j) ≤ f x + ∫ t in Ioi x, f t :=
+  (hf.summable_add_natCast hfi).tsum_le_of_sum_range_le
+    (hf.sum_range_add_natCast_le_integral_Ioi hfi)
+
+/-- **The sum of an antitone function is at least its integral**: for `f` antitone on `[x, ∞)`,
+`∫_x^∞ f ≤ ∑_{j ≥ 0} f (x + j)`.
+
+If `f` is not integrable on `(x, ∞)`, the left-hand side is `0` by convention. -/
+theorem integral_Ioi_le_tsum_add_natCast (hf : AntitoneOn f (Ici x)) :
+    ∫ t in Ioi x, f t ≤ ∑' j : ℕ, f (x + j) := by
+  by_cases hfi : IntegrableOn f (Ioi x)
+  · refine le_of_tendsto_of_tendsto' (intervalIntegral_tendsto_integral_Ioi x hfi
+      (tendsto_atTop_add_const_left _ x tendsto_natCast_atTop_atTop))
+      (hf.summable_add_natCast hfi).tendsto_sum_tsum_nat fun n ↦ ?_
+    exact (hf.mono Icc_subset_Ici_self).integral_le_sum
+  · rw [integral_undef hfi]
+    by_cases hs : Summable fun j : ℕ ↦ f (x + j)
+    · -- the terms decrease to `0`
+      have hanti : Antitone fun j : ℕ ↦ f (x + j) := fun i j hij ↦
+        hf (by simp) (by simp) (by gcongr)
+      exact tsum_nonneg fun j ↦ hanti.le_of_tendsto hs.tendsto_atTop_zero j
+    · rw [tsum_eq_zero_of_not_summable hs]
+
+end AntitoneOn
 
 namespace Real
 
@@ -468,5 +582,82 @@ theorem div_le_sum_range_add_one_rpow {r : ℝ} (hr : 0 ≤ r) :
     (n : ℝ) ^ (r + 1) / (r + 1) ≤ ∑ i ∈ range n, ((i : ℝ) + 1) ^ r := by
   have h := sub_div_le_sum_Ico_add_one_rpow hr (Nat.zero_le n)
   rwa [Nat.cast_zero, zero_rpow (by linarith), sub_zero, ← range_eq_Ico] at h
+
+/-- **Sums of a power** from `0` compared with its integral: for `r > -1`,
+`∑_{i < n} i ^ r ≤ n ^ (r + 1) / (r + 1)`. The term `i = 0` is `1` for `r = 0`, and `0`
+otherwise. -/
+theorem sum_range_rpow_le {r : ℝ} (hr : -1 < r) (n : ℕ) :
+    ∑ i ∈ range n, (i : ℝ) ^ r ≤ (n : ℝ) ^ (r + 1) / (r + 1) := by
+  have hr1 : 0 < r + 1 := by linarith
+  rcases le_or_gt 0 r with hr0 | hr0
+  · have h := ((monotoneOn_rpow_Ici_of_exponent_nonneg hr0).mono
+      (Icc_subset_Ici_self : Icc 0 (0 + (n : ℝ)) ⊆ _)).sum_le_integral
+    simpa only [zero_add, integral_rpow (Or.inl hr), zero_rpow hr1.ne', sub_zero] using h
+  · rcases n with _ | n
+    · simp [zero_rpow hr1.ne']
+    · rw [sum_range_succ', Nat.cast_zero, zero_rpow hr0.ne, add_zero]
+      push_cast
+      refine (sum_range_add_one_rpow_le hr hr0.le).trans ?_
+      gcongr
+      linarith
+
+/-! ### Sums of `(x + j) ^ (-q)` for a real `x > 0` -/
+
+variable {x q : ℝ}
+
+/-- For `x > 0` and `q ≥ 0`, `t ↦ t ^ (-q)` is antitone on `[x, ∞)`. -/
+private lemma antitoneOn_rpow_neg_Ici (hx : 0 < x) (hq : 0 ≤ q) :
+    AntitoneOn (fun t : ℝ ↦ t ^ (-q)) (Ici x) :=
+  (antitoneOn_rpow_Ioi_of_exponent_nonpos (neg_nonpos.2 hq)).mono (Ici_subset_Ioi.2 hx)
+
+/-- Mathlib's `integral_rpow` with the exponent `-q`, on an interval of positive numbers. -/
+private lemma integral_rpow_neg {y : ℝ} (hx : 0 < x) (hxy : x ≤ y) (hq : q ≠ 1) :
+    ∫ t in x..y, t ^ (-q) = (x ^ (1 - q) - y ^ (1 - q)) / (q - 1) := by
+  have h0 : (0 : ℝ) ∉ uIcc x y := by simp [uIcc_of_le hxy, hx]
+  rw [integral_rpow (Or.inr ⟨by simpa using hq, h0⟩), neg_add_eq_sub, ← neg_div_neg_eq]
+  simp only [neg_sub]
+
+/-- Mathlib's `integral_Ioi_rpow_of_lt` with the exponent `-q`. -/
+private lemma integral_Ioi_rpow_neg (hx : 0 < x) (hq : 1 < q) :
+    ∫ t in Ioi x, t ^ (-q) = x ^ (1 - q) / (q - 1) := by
+  rw [integral_Ioi_rpow_of_lt (by linarith) hx, neg_add_eq_sub, ← neg_sub q 1, neg_div_neg_eq]
+
+/-- For `x > 0`, `q ≥ 0` and `q ≠ 1`, the sum `∑_{j < n} (x + j) ^ (-q)` is at most
+`x ^ (-q) - (x + n) ^ (-q)` plus the integral `(x ^ (1 - q) - (x + n) ^ (1 - q)) / (q - 1)` of
+`t ^ (-q)` over `[x, x + n]`. -/
+theorem sum_range_add_natCast_rpow_neg_le (hx : 0 < x) (hq₀ : 0 ≤ q) (hq₁ : q ≠ 1) (n : ℕ) :
+    ∑ j ∈ range n, (x + j) ^ (-q) ≤
+      x ^ (-q) - (x + n) ^ (-q) + (x ^ (1 - q) - (x + n) ^ (1 - q)) / (q - 1) := by
+  rw [← integral_rpow_neg hx (by simp) hq₁]
+  exact ((antitoneOn_rpow_neg_Ici hx hq₀).mono Icc_subset_Ici_self).sum_range_add_natCast_le
+
+/-- For `x > 0`, `q ≥ 0` and `q ≠ 1`, the sum `∑_{j < n} (x + j) ^ (-q)` is at least the integral
+`(x ^ (1 - q) - (x + n) ^ (1 - q)) / (q - 1)` of `t ^ (-q)` over `[x, x + n]`. -/
+theorem sub_div_le_sum_range_add_natCast_rpow_neg (hx : 0 < x) (hq₀ : 0 ≤ q) (hq₁ : q ≠ 1)
+    (n : ℕ) :
+    (x ^ (1 - q) - (x + n) ^ (1 - q)) / (q - 1) ≤ ∑ j ∈ range n, (x + j) ^ (-q) := by
+  rw [← integral_rpow_neg hx (by simp) hq₁]
+  exact ((antitoneOn_rpow_neg_Ici hx hq₀).mono Icc_subset_Ici_self).integral_le_sum
+
+/-- For `x > 0` and `q > 1`, the series `∑_{j ≥ 0} (x + j) ^ (-q)` converges. -/
+theorem summable_add_natCast_rpow_neg (hx : 0 < x) (hq : 1 < q) :
+    Summable fun j : ℕ ↦ (x + j) ^ (-q) :=
+  (antitoneOn_rpow_neg_Ici hx (by linarith)).summable_add_natCast
+    (integrableOn_Ioi_rpow_of_lt (by linarith) hx)
+
+/-- For `x > 0` and `q > 1`, the sum `∑_{j ≥ 0} (x + j) ^ (-q)` is at most `x ^ (-q)` plus the
+integral `x ^ (1 - q) / (q - 1)` of `t ^ (-q)` over `(x, ∞)`. -/
+theorem tsum_add_natCast_rpow_neg_le (hx : 0 < x) (hq : 1 < q) :
+    ∑' j : ℕ, (x + j) ^ (-q) ≤ x ^ (-q) + x ^ (1 - q) / (q - 1) := by
+  rw [← integral_Ioi_rpow_neg hx hq]
+  exact (antitoneOn_rpow_neg_Ici hx (by linarith)).tsum_add_natCast_le
+    (integrableOn_Ioi_rpow_of_lt (by linarith) hx)
+
+/-- For `x > 0` and `q > 1`, the sum `∑_{j ≥ 0} (x + j) ^ (-q)` is at least the integral
+`x ^ (1 - q) / (q - 1)` of `t ^ (-q)` over `(x, ∞)`. -/
+theorem div_le_tsum_add_natCast_rpow_neg (hx : 0 < x) (hq : 1 < q) :
+    x ^ (1 - q) / (q - 1) ≤ ∑' j : ℕ, (x + j) ^ (-q) := by
+  rw [← integral_Ioi_rpow_neg hx hq]
+  exact (antitoneOn_rpow_neg_Ici hx (by linarith)).integral_Ioi_le_tsum_add_natCast
 
 end Real

@@ -8,9 +8,9 @@ module
 public import LeanMachineLearning.ForMathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Probability.Distributions.Gaussian.Tail
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
-public import Mathlib.Analysis.SumIntegralComparisons
 public import Mathlib.MeasureTheory.Function.JacobianOneDim
 public import Mathlib.Probability.Moments.SubGaussian
+import LMLExplore.Analysis.SumIntegralComparisons
 
 /-!
 # Deviations of sums of independent sub-Gaussian variables with a `√s` margin
@@ -218,24 +218,10 @@ private lemma integrableOn_tailBound_and_integral_le (hσ2 : σ2 ≠ 0) (hε : 0
 antitone and at most `1`, the sum is at most `1 + ∫ t in Ioi 0, tailBound σ2 ε c t`. -/
 private lemma sum_tailBound_le (hσ2 : σ2 ≠ 0) (hε : 0 < ε) (hc : 0 ≤ c) (n : ℕ) :
     ∑ s ∈ range n, tailBound σ2 ε c s ≤ 1 + ∫ t in Ioi 0, tailBound σ2 ε c t := by
-  have hint := (integrableOn_tailBound_and_integral_le hσ2 hε hc).1
-  have h_nonneg : 0 ≤ ∫ t in Ioi 0, tailBound σ2 ε c t :=
-    setIntegral_nonneg measurableSet_Ioi fun t _ ↦ (exp_pos _).le
-  cases n with
-  | zero =>
-    simp only [range_zero, sum_empty]
-    linarith
-  | succ m =>
-    rw [sum_range_succ']
-    have h_sum := ((antitone_tailBound σ2 hε.le c).antitoneOn (Icc 0 (0 + m))).sum_le_integral
-    simp only [zero_add] at h_sum
-    rw [intervalIntegral.integral_of_le (Nat.cast_nonneg m)] at h_sum
-    have h_mono : ∫ t in Ioc 0 (m : ℝ), tailBound σ2 ε c t ≤ ∫ t in Ioi 0, tailBound σ2 ε c t :=
-      setIntegral_mono_set hint (ae_of_all _ fun t ↦ (exp_pos _).le)
-        Ioc_subset_Ioi_self.eventuallySubset
-    have h_zero := tailBound_le_one σ2 ε c 0
-    push_cast at h_sum ⊢
-    linarith
+  have h := ((antitone_tailBound σ2 hε.le c).antitoneOn _).sum_range_add_natCast_le_integral_Ioi
+    (integrableOn_tailBound_and_integral_le hσ2 hε hc).1 n
+  simp only [zero_add] at h
+  exact h.trans (add_le_add_left (tailBound_le_one σ2 ε c 0) _)
 
 /-- [LS, Lemma 8.2] for `σ² ≠ 0`. -/
 private lemma sum_measureReal_mul_le_sum_add_sqrt_le_of_ne_zero (h_indep : iIndepFun X P)
