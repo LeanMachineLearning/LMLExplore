@@ -19,6 +19,7 @@ import LMLExplore.Probability.Independence.Integration
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
@@ -82,6 +83,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   shift and its iterates preserve the i.i.d. law.
 * `MeasureTheory.shift_iterate_appendSeq`: shifting `appendSeq x y` by the length of the tuple `x`
   gives `y`.
+* `MeasureTheory.measurePreserving_appendSeq`: a tuple of independent terms of laws `μ i`, `i < n`,
+  followed by an independent sequence of independent terms of laws `μ (n + i)`, is a sequence of
+  independent terms of laws `μ i`.
 * `MeasureTheory.shift_iterate_eqOn`: two sequences that agree on the first `t` terms have shifts
   by `s` that agree on the first `t - s` terms.
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
@@ -126,7 +130,9 @@ derivative is the empty product `1`, and the laws of the terms may differ.
 
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
-`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
+from `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Append.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -224,6 +230,23 @@ open TauCeti.Probability (shift shift_iterate_apply shift_iterate_eq_reindex
 lemma shift_iterate_appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
     (shift 𝓧)^[k] (appendSeq x y) = y :=
   funext fun i ↦ by rw [shift_iterate_apply, Nat.add_comm, appendSeq_add]
+
+/-- **A tuple followed by a sequence.** If the terms of the tuple are independent of laws `μ i`,
+`i < n`, and the terms of the sequence are independent, of laws `μ (n + i)`, and independent of the
+tuple, then the tuple followed by the sequence has independent terms of laws `μ i`. -/
+lemma measurePreserving_appendSeq (μ : ℕ → Measure 𝓧) [∀ i, IsProbabilityMeasure (μ i)] (n : ℕ) :
+    MeasurePreserving (fun p : (Fin n → 𝓧) × (ℕ → 𝓧) ↦ appendSeq p.1 p.2)
+      ((Measure.pi fun i : Fin n ↦ μ i).prod (Measure.infinitePi fun i ↦ μ (n + i)))
+      (Measure.infinitePi μ) := by
+  refine ⟨measurable_appendSeq n, ?_⟩
+  have h : (Measure.infinitePi μ).map (fun x ↦ (initSeg n x, fun i ↦ x (n + i))) =
+      (Measure.pi fun i : Fin n ↦ μ i).prod (Measure.infinitePi fun i ↦ μ (n + i)) := by
+    rw [← (measurePreserving_initSeg μ n).map_eq, initSeg_def]
+    -- the first `n` terms and the next ones have disjoint indices
+    exact TauCeti.Probability.infinitePi_map_pair_comp μ (add_right_injective n)
+      (Set.disjoint_left.2 (by rintro _ ⟨i, rfl⟩ ⟨j, hj⟩; omega))
+  rw [← h, Measure.map_map (measurable_appendSeq n) (by fun_prop)]
+  simp [Function.comp_def]
 
 /-- If two sequences agree on the first `t` terms, their shifts by `s` agree on the first `t - s`
 terms. -/

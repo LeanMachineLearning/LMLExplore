@@ -15,6 +15,7 @@ public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
+import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Independence.Integration
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 
@@ -298,8 +299,7 @@ theorem isCondEVar_iff_forall_lintegral_cond_le :
     · simp [Measure.restrict_eq_zero.2 hPs]
     rcases eq_or_ne (P s) ∞ with hPs_top | hPs_top
     · simp [hPs_top]
-    have h := hX.2 P hP s hs hPs
-    rwa [lintegral_cond, ENNReal.inv_mul_le_iff hPs hPs_top, mul_one] at h
+    simpa using (lintegral_cond_le_iff hPs_top).1 (hX.2 P hP s hs hPs)
 
 /-! ### Pulling out a known factor -/
 

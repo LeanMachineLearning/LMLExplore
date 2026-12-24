@@ -49,6 +49,11 @@ The filtration and the null of the validity notions are arbitrary: for i.i.d. ob
 are `Filtration.piLT` and `iidNull S₁`, for which `ProbabilityTheory.robustARL_iidNull` gives the
 robust average run length of [Ram26, Definition 4.1].
 
+An alarm may also read auxiliary variables that are independent of the data, with a law in `S₀`, and
+that are revealed along a filtration `𝒢`. The null is then the product `image2 Measure.prod S₀ S`
+and the filtration is `𝒢.prod ℱ`. When `S₀` is a nonempty set of probability measures, an alarm that
+does not read the auxiliary variables keeps its robust average run length and its validity.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsAlarm T ℱ`: `T` is a stopping time with values in `[1, ∞]`.
@@ -79,6 +84,9 @@ robust average run length of [Ram26, Definition 4.1].
 * `ProbabilityTheory.isOptionallyARLValid_iff_exists_isEDetector`: an alarm is optional-horizon
   valid at a scale `γ ≠ 0` exactly when it is the first time an e-detector vanishing at time `0`
   reaches `γ` [Ram26, Proposition 4.5].
+* `ProbabilityTheory.robustARL_comp_snd`, `ProbabilityTheory.IsOptionallyARLValid.comp_snd`,
+  `ProbabilityTheory.IsFixedHorizonARLValid.comp_snd`: the average run length and the validity of an
+  alarm that does not read the auxiliary variables.
 * `ProbabilityTheory.lordenDelay_le_lintegral`, `ProbabilityTheory.lintegral_le_lordenDelay`: a
   pathwise bound on the robust Lorden delay, and the bound of the delay below by the expected alarm
   time under `Q^∞`.
@@ -99,7 +107,9 @@ in `RemyDegenne/Ramdas2026Complete` at commit `ed1af87c3ae391e09d9ada4de0975748b
 the validity notions are stated for i.i.d. observations only. The calibrated families of alarms are
 adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`, where the optional-horizon validity of the family and
-the calibration of its average run lengths are separate.
+the calibration of its average run lengths are separate. The statements on auxiliary variables are
+adapted from `EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are for i.i.d. observations.
 
 ## References
 
@@ -130,6 +140,12 @@ alarm. -/
 theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω → β} (hu : Adapted ℱ u)
     {s : Set β} (hs : MeasurableSet s) : IsAlarm (hittingAfter u s 1) ℱ :=
   ⟨hu.isStoppingTime_hittingAfter hs, fun ω ↦ by exact_mod_cast le_hittingAfter (u := u) ω⟩
+
+/-- An alarm composed with a map that is measurable between two filtrations at every time is an
+alarm. -/
+theorem IsAlarm.comp {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {𝒢 : Filtration ℕ mΩ'} {φ : Ω' → Ω}
+    (hT : IsAlarm T ℱ) (hφ : ∀ n, Measurable[𝒢 n, ℱ n] φ) : IsAlarm (fun ω ↦ T (φ ω)) 𝒢 :=
+  ⟨fun n ↦ hφ n (hT.isStoppingTime n), fun ω ↦ hT.one_le (φ ω)⟩
 
 /-- An alarm is never raised at time `0`. -/
 theorem IsAlarm.setOf_le_zero (hT : IsAlarm T ℱ) : {ω | T ω ≤ (0 : ℕ)} = ∅ :=
@@ -236,6 +252,71 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
   refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le _ (isStoppingTime_natCast n) P
     hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
+
+/-! ### Independent auxiliary variables
+
+The null of the pairs `(u, ω)` of auxiliary variables `u` with a law in `S₀` and of an independent
+point `ω` with a law in `S` is the product `image2 Measure.prod S₀ S`, and the filtration `𝒢.prod ℱ`
+has at time `n` what `𝒢 n` reveals of `u` and what `ℱ n` reveals of `ω`. -/
+
+section AuxiliaryVariables
+
+variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} {S₀ : Set (Measure 𝓢)}
+
+/-- The robust average run length of a measurable time that does not read the auxiliary variables
+does not change when they are added, for a nonempty set `S₀` of probability measures and a null of
+s-finite measures. -/
+theorem robustARL_comp_snd (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (hS₀_ne : S₀.Nonempty)
+    (hS : ∀ P ∈ S, SFinite P) (hT : Measurable T) :
+    robustARL (fun ω : 𝓢 × Ω ↦ T ω.2) (image2 Measure.prod S₀ S) = robustARL T S := by
+  have h {π : Measure 𝓢} (hπ : π ∈ S₀) {P : Measure Ω} (hP : P ∈ S) :
+      ∫⁻ ω, ENat.toENNReal (T ω.2) ∂π.prod P = ∫⁻ ω, ENat.toENNReal (T ω) ∂P := by
+    have := hS₀ π hπ
+    have := hS P hP
+    exact measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (T ω)) (by fun_prop)
+  obtain ⟨π, hπ⟩ := hS₀_ne
+  refine le_antisymm (le_robustARL_iff.2 fun P hP ↦ ?_) (le_robustARL_iff.2 ?_)
+  · exact (robustARL_le (mem_image2_of_mem hπ hP)).trans_eq (h hπ hP)
+  · rintro _ ⟨π', hπ', P, hP, rfl⟩
+    exact (robustARL_le hP).trans_eq (h hπ' hP).symm
+
+/-- **Auxiliary variables keep the optional-horizon validity.** An optional-horizon ARL-valid alarm
+that does not read the auxiliary variables is optional-horizon ARL-valid at the same scale for the
+horizons that may use them, for any set `S₀` of measures and a null of s-finite measures. -/
+theorem IsOptionallyARLValid.comp_snd (hT : IsOptionallyARLValid T ℱ S γ)
+    (hS : ∀ P ∈ S, SFinite P) (𝒢 : Filtration ℕ m𝓢) (S₀ : Set (Measure 𝓢)) :
+    IsOptionallyARLValid (fun ω : 𝓢 × Ω ↦ T ω.2) (𝒢.prod ℱ) (image2 Measure.prod S₀ S) γ := by
+  have hT' := hT.isAlarm.comp (𝒢.measurable_prod_snd ℱ)
+  refine ⟨hT', ?_⟩
+  rintro σ hσ _ ⟨π, -, P, hP, rfl⟩
+  have := hS P hP
+  have hs := hT'.isStoppingTime.measurableSet_le_and_lt_top hσ
+  have hσm := hσ.measurable'
+  rw [Measure.prod_apply hs, ← lintegral_const_mul _ (measurable_measure_prodMk_left hs),
+    lintegral_prod _ (by fun_prop)]
+  -- for fixed auxiliary variables `u`, the horizon is a stopping time of `ℱ`
+  exact lintegral_mono fun u ↦ hT.mul_measure_le _
+    (fun n ↦ 𝒢.measurable_prod_prodMk_left ℱ n u (hσ n)) P hP
+
+/-- **Auxiliary variables keep the fixed-horizon validity.** A fixed-horizon ARL-valid alarm that
+does not read the auxiliary variables is fixed-horizon ARL-valid at the same scale when they are
+added, for a set `S₀` of probability measures and a null of s-finite measures. -/
+theorem IsFixedHorizonARLValid.comp_snd (hT : IsFixedHorizonARLValid T ℱ S γ)
+    (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (hS : ∀ P ∈ S, SFinite P) (𝒢 : Filtration ℕ m𝓢) :
+    IsFixedHorizonARLValid (fun ω : 𝓢 × Ω ↦ T ω.2) (𝒢.prod ℱ) (image2 Measure.prod S₀ S) γ := by
+  have hTm : Measurable T := hT.isAlarm.isStoppingTime.measurable'
+  refine ⟨hT.isAlarm.comp (𝒢.measurable_prod_snd ℱ), ?_, ?_⟩
+  · rcases S₀.eq_empty_or_nonempty with rfl | hS₀_ne
+    · simp [robustARL_def]
+    · exact hT.le_robustARL.trans_eq (robustARL_comp_snd hS₀ hS₀_ne hS hTm).symm
+  · rintro n _ ⟨π, hπ, P, hP, rfl⟩
+    have := hS₀ π hπ
+    have := hS P hP
+    have hs : MeasurableSet {ω | T ω ≤ n} := hTm measurableSet_Iic
+    exact (congrArg (γ * ·) (measurePreserving_snd.measure_preimage hs.nullMeasurableSet)).trans_le
+      (hT.mul_measure_le n P hP)
+
+end AuxiliaryVariables
 
 /-! ### Calibrated families of alarms -/
 
