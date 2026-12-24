@@ -13,6 +13,7 @@ public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 
 /-!
 # The effective null
@@ -48,6 +49,13 @@ the same e-variables and the same effective null.
   `ProbabilityTheory.mem_effectiveSet_of_tendsto`: the effective null is closed under setwise
   convergence, along any filter, and more generally contains every measure `μ` with
   `μ s ≤ liminf (μs · s)` for every measurable `s`, for a net `μs` eventually in it.
+* `ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf`: along a countably
+  generated filter, for σ-finite measures, the `n`-fold product of such a `μ` for a family `μs`
+  eventually in `S` is in the effective null of the `n`-sample null of `S`.
+* `MeasurableEmbedding.map_mem_effectiveSet_iff`, `MeasurableEmbedding.comap_mem_effectiveSet`: for
+  a measurable embedding `φ`, the image `μ.map φ` is in the effective null of `S` exactly when `μ`
+  is in that of the restrictions `P.comap φ`, `P ∈ S`, and the restrictions of the members of the
+  effective null of `S` are in it.
 * `ProbabilityTheory.withDensity_mem_effectiveSet_of_le_liminf`: **Fatou's lemma for the
   effective null**: for any measure `μ`, a measure whose density with respect to `μ` is almost
   everywhere at most the limit inferior of the densities of members of the effective null is in
@@ -90,6 +98,12 @@ The direction of `maxEPower_eq_zero_iff_mem_effectiveSet` from the vanishing to 
 stated, in its contrapositive form and with another proof, in
 `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`; the proof here goes through the reverse information projection.
+
+`ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf` and the statements on
+measurable embeddings are adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/SaturationLimit.lean` and
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 `ProbabilityTheory.comp_mem_effectiveSet_image` is adapted from
 `Grunwald2024Safe/ForLMLExplore/EValues/EffectiveSet/BayesMixture.lean` in the paper project
@@ -210,6 +224,51 @@ theorem mem_effectiveSet_of_tendsto {ι : Type*} {l : Filter ι} [l.NeBot] {μs 
     μ ∈ effectiveSet S := by
   rw [effectiveSet_eq_polarNull] at hμs ⊢
   exact mem_polarNull_of_tendsto hμs h
+
+/-- **Products of a lower setwise limit are in the effective null of a sample.** Let `P i` be
+eventually in a null `S` of σ-finite measures along a countably generated filter, and let `R` be a
+σ-finite measure with `R s ≤ liminf (P i s)` for every measurable set `s`. Then the `n`-fold product
+of `R` is in the effective null of the `n`-sample null `sampleNull S n`, for every `n`. -/
+theorem pi_mem_effectiveSet_sampleNull_of_measure_le_liminf {ι : Type*} {l : Filter ι} [l.NeBot]
+    [l.IsCountablyGenerated] {R : Measure Ω} [SigmaFinite R] {P : ι → Measure Ω}
+    (hS : ∀ P ∈ S, SigmaFinite P) (hP : ∀ᶠ i in l, P i ∈ S)
+    (h : ∀ s, MeasurableSet s → R s ≤ liminf (fun i ↦ P i s) l) (n : ℕ) :
+    (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S n) := by
+  -- replace the measures outside the null by a member of the null
+  obtain ⟨P', hP'S, hP'P⟩ : ∃ P' : ι → Measure Ω, (∀ i, P' i ∈ S) ∧ P' =ᶠ[l] P := by
+    classical
+    obtain ⟨i₀, hi₀⟩ := hP.exists
+    refine ⟨fun i ↦ if P i ∈ S then P i else P i₀, fun i ↦ ?_, hP.mono fun i hi ↦ ite_eq_left hi⟩
+    dsimp only
+    split_ifs with hi
+    exacts [hi, hi₀]
+  have (i : ι) : SigmaFinite (P' i) := hS _ (hP'S i)
+  have hRP' (s : Set Ω) (hs : MeasurableSet s) : R s ≤ liminf (fun i ↦ P' i s) l :=
+    (h s hs).trans_eq (liminf_congr (hP'P.symm.mono fun i hi ↦ by rw [hi]))
+  exact mem_effectiveSet_of_measure_le_liminf (l := l) (μs := fun i ↦ Measure.pi fun _ ↦ P' i)
+    (.of_forall fun i ↦ subset_effectiveSet (pi_mem_sampleNull (hP'S i)))
+    fun s hs ↦ measure_pi_le_liminf_measure_pi (fun _ ↦ hRP') hs
+
+/-- For a measurable embedding `φ`, the image `μ.map φ` of a measure `μ` is in the effective null of
+`S` exactly when `μ` is in the effective null of the restrictions `P.comap φ` of the members `P` of
+`S`. -/
+theorem _root_.MeasurableEmbedding.map_mem_effectiveSet_iff {Ω' : Type*} {mΩ' : MeasurableSpace Ω'}
+    {φ : Ω' → Ω} (hφ : MeasurableEmbedding φ) {μ : Measure Ω'} :
+    μ.map φ ∈ effectiveSet S ↔ μ ∈ effectiveSet (Measure.comap φ '' S) := by
+  refine ⟨fun h ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_,
+    fun h ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩
+  · have hle := mem_effectiveSet_iff.1 h _ (hX.extend_zero hφ)
+    simpa only [hφ.lintegral_map, hφ.injective.extend_apply] using hle
+  · rw [hφ.lintegral_map]
+    exact mem_effectiveSet_iff.1 h _ (hX.comp_measurableEmbedding hφ)
+
+/-- For a measurable embedding `φ`, the restriction `μ.comap φ` of a member `μ` of the effective
+null of `S` is in the effective null of the restrictions `P.comap φ` of the members `P` of `S`. -/
+theorem _root_.MeasurableEmbedding.comap_mem_effectiveSet {Ω' : Type*} {mΩ' : MeasurableSpace Ω'}
+    {φ : Ω' → Ω} (hφ : MeasurableEmbedding φ) (hμ : μ ∈ effectiveSet S) :
+    μ.comap φ ∈ effectiveSet (Measure.comap φ '' S) :=
+  hφ.map_mem_effectiveSet_iff.1
+    (mem_effectiveSet_of_le hμ ((hφ.map_comap μ).trans_le Measure.restrict_le_self))
 
 /-- A measurable set that is null for every member of `S` is null for every member of the
 effective null of `S`. -/

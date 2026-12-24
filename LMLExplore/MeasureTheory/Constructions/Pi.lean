@@ -133,12 +133,15 @@ with positive probability exactly when it is not a point mass; this is adapted f
   copies of finite measures.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
-* `MeasureTheory.Measure.pi_cond`:
-  `Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|univ.pi B]`.
 * `MeasureTheory.Measure.pi_smul`:
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ` for finite constants `c i`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
+* `MeasureTheory.measurableEmbedding_piMap`: a countable product of measurable embeddings is a
+  measurable embedding.
+* `MeasureTheory.Measure.pi_comap_piMap`, `MeasureTheory.Measure.pi_map_piMap`: the restriction and
+  the image of a product along measurable embeddings of the coordinates are the products of the
+  restrictions and of the images, for any measures.
 * `MeasureTheory.measurePreserving_pi_comp_equiv`: for an equivalence `e`, `x ↦ x ∘ e` carries
   `Measure.pi μ` to `Measure.pi fun i ↦ μ (e i)`.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
@@ -186,6 +189,14 @@ with positive probability exactly when it is not a point mass; this is adapted f
 Mathlib does not expose the definition of `Measure.pi`, and states its characterization for σ-finite
 measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definition, through
 `import all`; the other results use `le_pi_iff` or the public lemmas of Mathlib.
+
+`MeasureTheory.Measure.pi_comap_piMap` is adapted from `MeasurableEmbedding.map_pi_comap` in
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` of the paper project
+`RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for the powers of a finite measure.
+`MeasureTheory.measurableEmbedding_piMap` is Tau Ceti's `MeasurableEmbedding.piMap`, with its proof.
+It is stated again because the module `TauCeti.MeasureTheory.MeasurableSpace.Embedding` cannot be
+imported together with `LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding`:
+both declare `MeasurableEquiv.coe_prodCongr`.
 
 ## References
 
@@ -275,6 +286,66 @@ lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) (s
     Measure.pi (fun _ : ι ↦ s • ν) = s ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ ν) := by
   simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ ENNReal.coe_ne_top) (fun _ ↦ ν), Finset.prod_const,
     Finset.card_univ, ENNReal.coe_pow]
+
+/-- A countable product of measurable embeddings is a measurable embedding. -/
+lemma _root_.MeasureTheory.measurableEmbedding_piMap {κ : Type*} [Countable κ] {α β : κ → Type*}
+    [mα : ∀ i, MeasurableSpace (α i)] [mβ : ∀ i, MeasurableSpace (β i)] {f : ∀ i, α i → β i}
+    (hf : ∀ i, MeasurableEmbedding (f i)) : MeasurableEmbedding (Pi.map f) := by
+  refine MeasurableEmbedding.iff_comap_eq.2 ⟨.piMap fun i ↦ (hf i).injective, ?_, ?_⟩
+  · simp_rw [MeasurableSpace.pi, MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp,
+      ← (hf _).comap_eq, MeasurableSpace.comap_comp]
+    rfl
+  · rw [Set.range_piMap]
+    exact .univ_pi fun i ↦ (hf i).measurableSet_range
+
+/-- **The restriction of a product along measurable embeddings** of the coordinates is the product
+of the restrictions. The measures need not be σ-finite. -/
+lemma pi_comap_piMap (μ : ∀ i, Measure (𝓨 i)) {f : ∀ i, Ω i → 𝓨 i}
+    (hf : ∀ i, MeasurableEmbedding (f i)) :
+    (Measure.pi μ).comap (Pi.map f) = Measure.pi fun i ↦ (μ i).comap (f i) := by
+  have hF := measurableEmbedding_piMap hf
+  refine le_antisymm (le_pi_iff.2 fun s hs ↦ ?_) ?_
+  · rw [hF.comap_apply, Set.piMap_image_univ_pi]
+    simp_rw [(hf _).comap_apply]
+    exact pi_pi_le μ fun i ↦ (hf i).measurableSet_image.2 (hs i)
+  -- the other inequality, for the images by the embedding
+  have h : (Measure.pi fun i ↦ (μ i).comap (f i)).map (Pi.map f) ≤ Measure.pi μ := by
+    refine le_pi_iff.2 fun s hs ↦ ?_
+    have h_pre : Pi.map f ⁻¹' Set.univ.pi s = Set.univ.pi fun i ↦ f i ⁻¹' s i := by
+      ext x
+      simp
+    rw [hF.map_apply, h_pre]
+    refine (pi_pi_le _ fun i ↦ (hf i).measurable (hs i)).trans (Finset.prod_le_prod fun i _ ↦ ?_)
+    rw [(hf i).comap_apply]
+    exact measure_mono (Set.image_preimage_subset _ _)
+  refine Measure.le_iff'.2 fun t ↦ ?_
+  simpa only [hF.map_apply, Set.preimage_image_eq _ hF.injective, hF.comap_apply] using
+    h (Pi.map f '' t)
+
+/-- **The image of a product by measurable embeddings** of the coordinates is the product of the
+images. The measures need not be σ-finite. -/
+lemma pi_map_piMap (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i}
+    (hf : ∀ i, MeasurableEmbedding (f i)) :
+    (Measure.pi μ).map (Pi.map f) = Measure.pi fun i ↦ (μ i).map (f i) := by
+  classical
+  -- the product of the images is carried by the range of the embedding
+  have h_range : ∀ᵐ x ∂Measure.pi fun i ↦ (μ i).map (f i), x ∈ Set.range (Pi.map f) := by
+    simp_rw [Set.range_piMap, Set.mem_univ_pi]
+    refine ae_all_iff.2 fun i ↦ ?_
+    have h_box : {x : ∀ i, 𝓨 i | x i ∉ Set.range (f i)} =
+        Set.univ.pi (Function.update (fun _ ↦ Set.univ) i (Set.range (f i))ᶜ) := by
+      rw [← Set.eval_preimage]
+      ext x
+      simp
+    rw [ae_iff, h_box, ← nonpos_iff_eq_zero]
+    refine (pi_pi_le _ fun j ↦ ?_).trans_eq (Finset.prod_eq_zero (Finset.mem_univ i) ?_)
+    · rcases eq_or_ne j i with rfl | hj
+      · simpa using (hf j).measurableSet_range
+      · simp [hj]
+    · simp [(hf i).map_apply]
+  rw [← restrict_eq_self_of_ae_mem h_range, ← (measurableEmbedding_piMap hf).map_comap,
+    pi_comap_piMap _ hf]
+  simp_rw [(hf _).comap_map]
 
 /-- **Reindexing a product measure.** For an equivalence `e`, the map `x ↦ x ∘ e` carries the
 product of the `μ i` to the product of the `μ (e i)`. For σ-finite measures, this is the inverse of
@@ -437,16 +508,6 @@ lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {�
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
     ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
-
-open ProbabilityTheory in
-/-- The product of the conditional measures `(μ i)[|B i]` on sets `B i` of finite measure is the
-product measure conditioned on the box `univ.pi B`. -/
-lemma pi_cond {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {B : ∀ i, Set (Ω i)}
-    (hB : ∀ i, μ i (B i) ≠ ∞) :
-    Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|Set.univ.pi B] := by
-  refine Measure.pi_eq fun s hs ↦ ?_
-  simp only [cond_apply' (.univ_pi hs), cond_apply' (hs _), ← Set.pi_inter_distrib, Measure.pi_pi,
-    ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hB j), Finset.prod_mul_distrib]
 
 /-- **Products of finite mixtures.** The product of the finite mixtures `∑ k, w i k • μ i k` is the
 mixture of the products `Measure.pi fun i ↦ μ i (σ i)` over the choices `σ` of a component for
