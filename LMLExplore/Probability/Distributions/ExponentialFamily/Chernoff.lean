@@ -60,6 +60,8 @@ members of an exponential family rather than for rewards in `[0, 1]`.
 
 * `ProbabilityTheory.mgfDominatedOn_expFamily_natParam_integral_of_mem_image`: a member of the
   family is dominated on every set by the member of its mean.
+* `LMLExplore.MGFDominatedOn.aemeasurable_of_expFamily`: a random variable dominated by a member of
+  an exponential family is almost everywhere measurable.
 * `ProbabilityTheory.iIndepFun.measureReal_sum_ge_le_exp_expFamilyDiv`: the upper tail
   `P(#s * x ≤ ∑ i ∈ s, X i) ≤ exp (-(#s * d(x, μ)))` for variables dominated by the member of
   mean `μ` on `Set.Ici 0` and means `μ ≤ x` of the family.
@@ -110,6 +112,17 @@ lemma mgfDominatedOn_expFamily_natParam_integral_of_mem_image (hT : ∀ c, ¬ T 
     MGFDominatedOn T Q T (ρ.expFamily T (ρ.natParam T (∫ x, T x ∂Q))) Λ := by
   rw [Measure.expFamily_natParam_integral_of_mem_image hT hQ]
   exact ⟨fun _ _ hY ↦ hY, fun _ _ _ ↦ le_rfl⟩
+
+/-- A random variable dominated on `Λ` by the member `ρ_η` of the exponential family of `ρ` and `T`
+is almost everywhere measurable, when the family has another natural parameter `θ ≠ η` with
+`θ - η ∈ Λ`. -/
+lemma _root_.LMLExplore.MGFDominatedOn.aemeasurable_of_expFamily {Z : Ω → ℝ} {η θ : ℝ} {Λ : Set ℝ}
+    (hZ : MGFDominatedOn Z P T (ρ.expFamily T η) Λ) (hη : η ∈ integrableExpSet T ρ)
+    (hθ : θ ∈ integrableExpSet T ρ) (hθη : θ ≠ η) (hΛ : θ - η ∈ Λ) : AEMeasurable Z P := by
+  have h : Integrable (fun x ↦ exp ((θ - η) * T x)) (ρ.expFamily T η) := by
+    rwa [Measure.integrable_exp_mul_expFamily_iff hη, add_sub_cancel]
+  exact aemeasurable_of_aemeasurable_exp_mul (sub_ne_zero.2 hθη)
+    (hZ.integrable_exp_mul hΛ h).aemeasurable
 
 /-! ### Cramér–Chernoff bounds -/
 

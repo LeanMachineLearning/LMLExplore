@@ -98,6 +98,11 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
 * `MeasureTheory.Measure.expFamilyDiv_nonneg`,
   `MeasureTheory.Measure.expFamilyDiv_eq_zero_iff`: `d(μ, μ') ≥ 0`, with equality iff
   `μ = μ'`.
+* `MeasureTheory.Measure.mul_sub_cgf_eq_sub_expFamilyDiv`: the log-likelihood
+  `θ μ - ψ(θ)` is `η(μ) μ - ψ(η(μ)) - d(μ, ψ'(θ))`.
+* `MeasureTheory.Measure.mul_sub_mul_cgf_le_max_natParam_sub_expFamilyDiv`: for `s ≥ 1`
+  observations of sum `S ≥ s μ`, the log-likelihood `θ S - s ψ(θ)` is at most that of
+  `max θ η(μ)` minus `d(μ, min μ ψ'(θ))`.
 * `MeasureTheory.Measure.continuousOn_expFamilyDiv`: `d` is continuous on the pairs of means.
 * `MeasureTheory.Measure.lipschitzOnWith_expFamilyDiv_left`: `d(·, μ')` is Lipschitz on a segment
   of means containing `μ'`.
@@ -504,6 +509,15 @@ theorem klDiv_expFamily_natParam (hμ : μ ∈ ρ.expFamilyMeans T)
     (interior_subset (natParam_mem_interior_integrableExpSet hμ')),
     deriv_cgf_natParam hμ, expFamilyDiv_def]
 
+/-- The log-likelihood `θ ↦ θ μ - ψ(θ)` of an observation of statistic `μ`, for a mean `μ`, is its
+value at the natural parameter `η(μ)` minus the divergence `d(μ, ψ'(θ))`. -/
+lemma mul_sub_cgf_eq_sub_expFamilyDiv (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (μ : ℝ)
+    (hη : η ∈ interior (integrableExpSet T ρ)) :
+    η * μ - cgf T ρ η = ρ.natParam T μ * μ - cgf T ρ (ρ.natParam T μ) -
+      ρ.expFamilyDiv T μ (deriv (cgf T ρ) η) := by
+  rw [expFamilyDiv_def, natParam_deriv_cgf hT hη]
+  ring
+
 /-- The log-partition function lies above its tangent line at the natural parameter of a mean
 `μ`: `ψ(η(μ)) + μ (η - η(μ)) ≤ ψ(η)` for every natural parameter `η`, since the divergence from
 `ρ_η(μ)` to `ρ_η` is nonnegative. -/
@@ -517,6 +531,27 @@ lemma expFamilyDiv_nonneg (hμ : μ ∈ ρ.expFamilyMeans T) (hμ' : μ' ∈ ρ.
     0 ≤ ρ.expFamilyDiv T μ μ' := by
   rw [← toReal_klDiv_expFamily_natParam hμ hμ']
   exact ENNReal.toReal_nonneg
+
+/-- For `s ≥ 1` observations of sum `S` with an empirical mean at least a mean `μ` of the family,
+replacing the natural parameter `η` by `max η η(μ)` increases the log-likelihood `η S - s ψ(η)` by
+at least `d(μ, min μ ψ'(η))`. -/
+lemma mul_sub_mul_cgf_le_max_natParam_sub_expFamilyDiv {s S : ℝ} (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+    (hμ : μ ∈ ρ.expFamilyMeans T) (hs : 1 ≤ s) (hS : s * μ ≤ S)
+    (hη : η ∈ interior (integrableExpSet T ρ)) :
+    η * S - s * cgf T ρ η ≤
+      max η (ρ.natParam T μ) * S - s * cgf T ρ (max η (ρ.natParam T μ)) -
+        ρ.expFamilyDiv T μ (min μ (deriv (cgf T ρ) η)) := by
+  have hημ := natParam_mem_interior_integrableExpSet hμ
+  rcases le_total (ρ.natParam T μ) η with hle | hle
+  · have h := monotoneOn_deriv_cgf hημ hη hle
+    rw [deriv_cgf_natParam hμ] at h
+    rw [min_eq_left h, max_eq_left hle, expFamilyDiv_self, sub_zero]
+  · have h := monotoneOn_deriv_cgf hη hημ hle
+    rw [deriv_cgf_natParam hμ] at h
+    rw [min_eq_right h, max_eq_right hle]
+    have hd := expFamilyDiv_nonneg hμ (deriv_cgf_mem_expFamilyMeans hη)
+    have hlik := mul_sub_cgf_eq_sub_expFamilyDiv hT μ hη
+    nlinarith [mul_le_mul_of_nonneg_left hS (sub_nonneg.2 hle), mul_le_mul_of_nonneg_right hs hd]
 
 /-- The divergence `d(μ, μ')` between two means of the family vanishes iff `μ = μ'`. -/
 theorem expFamilyDiv_eq_zero_iff (hμ : μ ∈ ρ.expFamilyMeans T)
