@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
+public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
@@ -15,6 +16,7 @@ import LMLExplore.EValues.EVariable
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
+import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
@@ -47,6 +49,10 @@ Both definitions are prototyped in `notes/book/Suggested.lean` of the paper proj
 The tensorization `ProbabilityTheory.klInf_pi_sampleNull` is adapted from the proof of
 `bipolarRate_le_seqTauEnvelope` in `EValuesResearch/Results/Envelopes.lean` (commit `83205cb`) of
 the same project.
+The attainment of `klInf` on a null compact in total variation,
+`MeasureTheory.IsTVCompact.exists_klIntegral_eq_klInf`, is adapted from the theorem of the same
+name in `EValuesResearch/ForLMLExplore/EValues/KLInf/Compact.lean` (commit `6db2ef6`) of the same
+project.
 The partition formula `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`, the upper bound in the
 partition formula for the bipolar rate (`ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`)
 [DS26, Theorem 4.16], is adapted from `eintegral_log_le_iSup_iInf_klDiv_map` of
@@ -79,6 +85,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.absolutelyContinuousSet_of_klInf_ne_top`: a finite `klInf Q S` gives
   `Q.AbsolutelyContinuousSet S`, and so does a finite `maxEPower Q S`, for a null of measures of
   mass at most one (`ProbabilityTheory.absolutelyContinuousSet_of_maxEPower_ne_top`).
+* `MeasureTheory.IsTVCompact.exists_klIntegral_eq_klInf`: for a finite measure `Q`, the smallest
+  relative entropy to a nonempty null compact in total variation is attained.
 * `ProbabilityTheory.klInf_eq_iInf_klDiv`: for a null whose members have the mass of `Q`, `klInf`
   is the smallest `klDiv`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
@@ -180,6 +188,24 @@ theorem absolutelyContinuousSet_of_klInf_ne_top (hQ : klInf Q S ≠ ⊤) :
     Q.AbsolutelyContinuousSet S := by
   obtain ⟨P, hP, hQP⟩ := klInf_lt_top_iff.1 hQ.lt_top
   exact (absolutelyContinuous_of_klIntegral_ne_top hQP.ne).absolutelyContinuousSet hP
+
+/-- **The smallest relative entropy to a null compact in total variation is attained**: for a finite
+measure `Q` and a nonempty null `S` compact in total variation, some member `P` of `S` has
+`klIntegral Q P = klInf Q S`. The value may be `⊤`. The measurable space is arbitrary, and the
+members of `S`, which are finite measures, may have any masses. -/
+theorem _root_.MeasureTheory.IsTVCompact.exists_klIntegral_eq_klInf [IsFiniteMeasure Q]
+    (hS : IsTVCompact S) (hne : S.Nonempty) : ∃ P ∈ S, klIntegral Q P = klInf Q S := by
+  -- `S` is the range of an isometry `κ` of a compact space, and `k ↦ klIntegral Q (κ k)` is lower
+  -- semicontinuous
+  obtain ⟨K, _, _, κ, rfl, hκ⟩ := hS.exists_compactSpace
+  have : Nonempty K := range_nonempty_iff_nonempty.1 hne
+  have hlsc : LowerSemicontinuous fun k ↦ klIntegral Q (κ k) := fun k ↦
+    lowerSemicontinuousAt_iff_le_liminf.2 <| klIntegral_le_liminf_of_tendsto_etvDist (by simp)
+      (by simpa only [hκ, id] using tendsto_iff_edist_tendsto_0.1 (continuous_id.tendsto k))
+  obtain ⟨k, -, hk⟩ := (hlsc.lowerSemicontinuousOn univ).exists_isMinOn univ_nonempty isCompact_univ
+  refine ⟨κ k, mem_range_self k, le_antisymm (le_klInf_iff.2 ?_) (klInf_le_klIntegral ⟨k, rfl⟩)⟩
+  rintro _ ⟨k', rfl⟩
+  exact hk (mem_univ k')
 
 /-- For a null whose members have the mass of `Q`, in particular for probability measures, `klInf`
 is the smallest relative entropy `klDiv`. -/
