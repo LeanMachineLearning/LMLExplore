@@ -35,20 +35,20 @@ This characterization is adapted from the formalization Garivier2016Optimal
   exponential family with divergence `d`, a best arm `a` of `μ` and a nonnegative allocation `w`,
   `D(μ, w, ¬a) = min_{b ≠ a} (w a d(μ a, m_b) + w b d(μ b, m_b))` on the vectors of means of the
   family, with `m_b = (w a μ a + w b μ b) / (w a + w b)` [GK16, Lemma 3];
-  `LMLExplore.Identification.altCost_baiTask_restrict_eq_inf` is the same closed form as a
-  `Finset.inf`.
+  `LMLExplore.Identification.altCost_baiTask_restrict_eq_inf_expFamilyPairCost` is the same
+  closed form as a `Finset.inf`.
 * `LMLExplore.Identification.answerValue_baiTask_restrict_eq_expFamilyDiv_of_forall_eq_or_eq`,
   `LMLExplore.Identification.charTime_baiTask_restrict_eq_inv_expFamilyDiv_of_forall_eq_or_eq`:
   for two arms `a` and `b` in an exponential family with `μ b ≤ μ a` and a mean `z` between them
   with `d(μ a, z) = d(μ b, z)`, `D(μ, ¬a) = d(μ a, z)` and (for `μ b < μ a`)
   `T*(μ) = d(μ a, z)⁻¹`.
-* `LMLExplore.Identification.betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc`: for
-  `β > 0`, a `β`-optimal allocation `w` (`LMLExplore/Identification/Task/TopTwo/Basic.lean`)
-  equalizes the costs of the pairs, `D_β(μ, ¬a) = β d(μ a, m_b) + w b d(μ b, m_b)` for every
-  `b ≠ a` [R16, Proposition 7].
-* `LMLExplore.Identification.answerValue_baiTask_restrict_eq_of_mem_optAlloc`: the costs of all the
-  pairs `(a, b)` equal `D(μ, ¬a)` at the optimal allocation [GK16, Lemma 4], the case `β = w a` of
-  the previous statement.
+* `betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc`:
+  for `β > 0`, a `β`-optimal allocation `w`
+  (`LMLExplore/Identification/Task/TopTwo/Basic.lean`) equalizes the costs of the pairs,
+  `D_β(μ, ¬a) = β d(μ a, m_b) + w b d(μ b, m_b)` for every `b ≠ a` [R16, Proposition 7].
+* `LMLExplore.Identification.answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc`:
+  the costs of all the pairs `(a, b)` equal `D(μ, ¬a)` at the optimal allocation [GK16, Lemma 4],
+  the case `β = w a` of the previous statement.
 * `LMLExplore.Identification.mem_optAlloc_baiTask_restrict_iff`: with at least two arms, an
   allocation `w` is the optimal allocation iff it lies in the simplex, `w a > 0`, the costs of the
   pairs `(a, b)` are equal and `∑_{b ≠ a} d(μ a, m_b) / d(μ b, m_b) = 1` [GK16, Theorem 5];
@@ -106,7 +106,8 @@ theorem altCost_baiTask_restrict_eq_iInf_expFamilyPairCost
 `D(μ, w, ¬a) = min_{b ≠ a} (w a d(μ a, m_b) + w b d(μ b, m_b))`, as in
 `altCost_baiTask_restrict_eq_iInf_expFamilyPairCost`, written with `Finset.inf` so that strict
 inequalities with it reduce to the pairs `(a, b)` (`Finset.lt_inf_iff`). -/
-theorem altCost_baiTask_restrict_eq_inf [DecidableEq α] (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+theorem altCost_baiTask_restrict_eq_inf_expFamilyPairCost [DecidableEq α]
+    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T)
     (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
       ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (ρ.expFamilyDiv T (μ c) (μ' c)))
@@ -207,7 +208,7 @@ unique best arm `a`, `β > 0` and a `β`-optimal allocation `w` of the answer `a
 the minimum `D(μ, w, ¬a) = min_{b ≠ a} (β d(μ a, m_b) + w b d(μ b, m_b))` is attained at every arm
 `b ≠ a`: `D_β(μ, ¬a) = β d(μ a, m_b) + w b d(μ b, m_b)` for every `b ≠ a`, with
 `m_b = (β μ a + w b μ b) / (β + w b)`. -/
-theorem betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc {β : ℝ}
+theorem betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc {β : ℝ}
     (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T)
     (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
@@ -229,7 +230,8 @@ unique best arm `a` and an optimal allocation `w`, the minimum
 `D(μ, w, ¬a) = min_{b ≠ a} (w a d(μ a, m_b) + w b d(μ b, m_b))` is attained at every arm `b ≠ a`:
 `D(μ, ¬a) = w a d(μ a, m_b) + w b d(μ b, m_b)` for every `b ≠ a`, with
 `m_b = (w a μ a + w b μ b) / (w a + w b)`. -/
-theorem answerValue_baiTask_restrict_eq_of_mem_optAlloc (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+theorem answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc
+    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T)
     (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
       ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (ρ.expFamilyDiv T (μ c) (μ' c)))
@@ -317,8 +319,8 @@ private lemma exists_mem_simplex_altCost_baiTask_restrict_lt (hT : ∀ c, ¬ T =
     linarith [mul_pos ht (hG_pos b (hmem.2 hba))]
   -- So every pair costs more at `w + t u` than the cost of the alternatives at `w`, which is
   -- finite since there is a pair `(a, b₀)`.
-  rw [altCost_baiTask_restrict_eq_inf ν hT hμ hν ha fun c ↦ (hw c).le,
-    altCost_baiTask_restrict_eq_inf ν hT hμ hν ha fun c ↦ (hv_pos c).le,
+  rw [altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha fun c ↦ (hw c).le,
+    altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha fun c ↦ (hv_pos c).le,
     Finset.lt_inf_iff ((Finset.inf_le (hmem.2 hb₀)).trans_lt ENNReal.ofReal_lt_top)]
   intro b hb
   refine (Finset.inf_le hb).trans_lt ((ENNReal.ofReal_lt_ofReal_iff ?_).2 (h_lt (hmem.1 hb)))
@@ -440,8 +442,8 @@ theorem mem_optAlloc_baiTask_restrict_of_sum_div_eq_one (hT : ∀ c, ¬ T =ᵐ[�
           (add_pos_of_pos_of_nonneg hwa (hw0 b)))
     rw [hD_sum, h_comb v hv1] at h_lt
     exact h_lt.false
-  rw [altCost_baiTask_restrict_eq_inf ν hT hμ hν ha' hv0,
-    altCost_baiTask_restrict_eq_inf ν hT hμ hν ha' hw0]
+  rw [altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha' hv0,
+    altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha' hw0]
   refine (Finset.inf_le (h_filter ▸ hmem.2 hba)).trans (Finset.le_inf fun c hc ↦ ?_)
   rw [hD (mem_filter.1 hc).2]
   exact ENNReal.ofReal_le_ofReal hb
@@ -475,8 +477,8 @@ theorem mem_optAlloc_baiTask_restrict_iff (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c
   have hw0 := (mem_simplex_iff.1 ((IdentTask.mem_optAlloc_iff _).1 hw).1).1
   refine (ENNReal.ofReal_eq_ofReal_iff (expFamilyPairCost_nonneg (hμ a) (hμ b) (hw0 a) (hw0 b))
     (expFamilyPairCost_nonneg (hμ a) (hμ c) (hw0 a) (hw0 c))).1 ?_
-  rw [← answerValue_baiTask_restrict_eq_of_mem_optAlloc ν hT hμ hν ha hw hba,
-    answerValue_baiTask_restrict_eq_of_mem_optAlloc ν hT hμ hν ha hw hca]
+  rw [← answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ hν ha hw hba,
+    answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ hν ha hw hca]
 
 end ScalarEquation
 

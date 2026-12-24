@@ -27,9 +27,10 @@ of one exponential family, the minimum is attained at the weighted mean
 such formula, and the minimizer moves with the weights. The properties of the cost used in the
 analysis of best arm identification hold nevertheless: it is continuous in the means and in the
 weights, and, for divergences differentiable in their second argument
-(`IsDifferentiableDivergenceOn`), it is strictly increasing in each weight and strictly concave
-along the segments of weights that are not on a ray. The last two properties come from the
-first-order condition `w₁ ∂d₁(x₁, z) + w₂ ∂d₂(x₂, z) = 0` at a minimizer `z`.
+(`IsDifferentiableDivergenceOn`) and distinct means, it is strictly increasing in the weight of the
+second arm when the weight of the first arm is positive, and two pairs of nonnegative weights at
+which the cost equals its value at their midpoint are proportional. The last two properties come
+from the first-order condition `w₁ ∂d₁(x₁, z) + w₂ ∂d₂(x₂, z) = 0` at a minimizer `z`.
 
 ## Main definitions
 
@@ -56,7 +57,11 @@ the continuity, nonnegative weights.
   distinct means, two pairs of weights at which the cost has the same value as at their midpoint are
   proportional.
 * `LMLExplore.Identification.pairCost_expFamilyDiv`: for one exponential family, the cost of the
-  pair is `expFamilyPairCost`.
+  pair is `expFamilyPairCost`. Consequently
+  `LMLExplore.Identification.strictMonoOn_expFamilyPairCost`: for distinct means and `w₁ > 0`,
+  `expFamilyPairCost` is strictly increasing in `w₂ ≥ 0`, and
+  `LMLExplore.Identification.continuousOn_expFamilyPairCost`: for a statistic that is not almost
+  everywhere constant, it is jointly continuous in the means and the nonnegative weights.
 
 ## References
 
@@ -255,9 +260,9 @@ theorem strictMonoOn_pairCost (hx : x₁ ≠ x₂) (hw₁ : 0 < w₁) :
   gcongr
   exact h₂.pos hx₂ hzS hz₂
 
-/-- **Strict concavity of the cost of a pair of arms.** For distinct means, if the cost of the pair
-at the midpoint of two pairs of nonnegative weights equals its cost at both pairs, then the two
-pairs of weights are proportional. -/
+/-- **Equal costs at two pairs of weights and at their midpoint force proportional weights.** For
+distinct means, if the cost of the pair at the midpoint of two pairs of nonnegative weights equals
+its cost at both pairs, then the two pairs of weights are proportional. -/
 theorem mul_eq_mul_of_pairCost_midpoint_eq (hx : x₁ ≠ x₂) {u₁ v₁ u₂ v₂ : ℝ}
     (hu₁ : 0 ≤ u₁) (hv₁ : 0 ≤ v₁) (hu₂ : 0 ≤ u₂) (hv₂ : 0 ≤ v₂)
     (he₁ : pairCost d₁ d₂ x₁ x₂ ((u₁ + u₂) / 2) ((v₁ + v₂) / 2) = pairCost d₁ d₂ x₁ x₂ u₁ v₁)
@@ -282,13 +287,16 @@ theorem mul_eq_mul_of_pairCost_midpoint_eq (hx : x₁ ≠ x₂) {u₁ v₁ u₂ 
 
 end IsDifferentiableDivergenceOn
 
+section ExpFamily
+
+variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} {T : 𝓧 → ℝ}
+
 /-- **The closed form of the cost of a pair of arms in one exponential family** [GK16, Lemma 3]:
 for means of the family and nonnegative weights, the minimum of
 `w₁ d(μ₁, z) + w₂ d(μ₂, z)` is attained at the weighted mean
 `z = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)`, where its value is `expFamilyPairCost`. -/
-theorem pairCost_expFamilyDiv {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : Measure 𝓧} {T : 𝓧 → ℝ}
-    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (hx₁ : x₁ ∈ ρ.expFamilyMeans T)
-    (hx₂ : x₂ ∈ ρ.expFamilyMeans T) (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂) :
+theorem pairCost_expFamilyDiv (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+    (hx₁ : x₁ ∈ ρ.expFamilyMeans T) (hx₂ : x₂ ∈ ρ.expFamilyMeans T) (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂) :
     pairCost (ρ.expFamilyDiv T) (ρ.expFamilyDiv T) x₁ x₂ w₁ w₂ =
       ρ.expFamilyPairCost T x₁ x₂ w₁ w₂ := by
   have hd := isDivergenceOn_expFamilyDiv hT
@@ -302,5 +310,29 @@ theorem pairCost_expFamilyDiv {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ 
   · obtain ⟨z, hz, h⟩ := hd.exists_pairCost_eq hd hS hx₁ hx₂ w₁ w₂
     rw [h]
     exact expFamilyPairCost_le_of_mem_expFamilyMeans hx₁ hx₂ hw₁ hw₂ (hS.uIcc_subset hx₁ hx₂ hz)
+
+/-- For two distinct means `x₁ ≠ x₂` of an exponential family and a positive weight `w₁`, the cost
+of moving `x₁` and `x₂` to their weighted mean is strictly increasing in the weight `w₂ ≥ 0` of
+`x₂`. -/
+theorem strictMonoOn_expFamilyPairCost (hx₁ : x₁ ∈ ρ.expFamilyMeans T)
+    (hx₂ : x₂ ∈ ρ.expFamilyMeans T) (hx : x₁ ≠ x₂) (hw₁ : 0 < w₁) :
+    StrictMonoOn (ρ.expFamilyPairCost T x₁ x₂ w₁) (Ici 0) := by
+  have hT := not_ae_eq_const_of_mem_expFamilyMeans hx₁ hx₂ hx
+  have hd := isDifferentiableDivergenceOn_expFamilyDiv hT
+  exact (hd.strictMonoOn_pairCost hd convex_expFamilyMeans.ordConnected hx₁ hx₂ hx hw₁).congr
+    fun w hw ↦ pairCost_expFamilyDiv hT hx₁ hx₂ hw₁.le hw
+
+/-- For an exponential family whose statistic is not almost everywhere constant, the cost of moving
+two means to their weighted mean is jointly continuous in the means of the family and in the
+nonnegative weights, including where both weights vanish. -/
+theorem continuousOn_expFamilyPairCost (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) :
+    ContinuousOn (fun p : (ℝ × ℝ) × (ℝ × ℝ) ↦ ρ.expFamilyPairCost T p.1.1 p.1.2 p.2.1 p.2.2)
+      ((ρ.expFamilyMeans T ×ˢ ρ.expFamilyMeans T) ×ˢ (Ici 0 ×ˢ Ici 0)) := by
+  have hd := isDivergenceOn_expFamilyDiv hT
+  exact ((hd.continuousOn_pairCost hd convex_expFamilyMeans.ordConnected).mono
+    (prod_mono_right (subset_univ _))).congr
+      fun p hp ↦ (pairCost_expFamilyDiv hT hp.1.1 hp.1.2 hp.2.1 hp.2.2).symm
+
+end ExpFamily
 
 end LMLExplore.Identification

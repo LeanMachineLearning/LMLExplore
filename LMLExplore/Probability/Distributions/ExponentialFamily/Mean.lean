@@ -138,16 +138,12 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   `m` differs from `μ₂`, so that `d(μ₂, m) > 0`.
 * `MeasureTheory.Measure.mul_expFamilyDiv_add_mul_expFamilyDiv_eq`: the two-point compensation
   identity `w₁ d(μ₁, z) + w₂ d(μ₂, z) = w₁ d(μ₁, m) + w₂ d(μ₂, m) + (w₁ + w₂) d(m, z)`.
-* `MeasureTheory.Measure.strictMonoOn_expFamilyPairCost`: for distinct means and `w₁ > 0`, the
-  cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving them to their weighted mean `m` is strictly
-  increasing in `w₂ ≥ 0`. `MeasureTheory.Measure.expFamilyPairCost_mono`: for any two means, it is
-  monotone in the pair of nonnegative weights.
-* `MeasureTheory.Measure.expFamilyPairCost_nonneg`, `MeasureTheory.Measure.expFamilyPairCost_pos`,
-  `MeasureTheory.Measure.expFamilyPairCost_eq_zero`, `MeasureTheory.Measure.expFamilyPairCost_mul`:
-  the cost of moving two means to their weighted mean is nonnegative, positive for distinct means
-  and positive weights, zero when a weight vanishes, and homogeneous in the weights.
-* `MeasureTheory.Measure.continuousOn_expFamilyPairCost`: that cost is continuous in the means and
-  the nonnegative weights.
+* `MeasureTheory.Measure.expFamilyPairCost_nonneg`,
+  `MeasureTheory.Measure.expFamilyPairCost_eq_zero`,
+  `MeasureTheory.Measure.expFamilyPairCost_mul`, `MeasureTheory.Measure.expFamilyPairCost_mono`:
+  for nonnegative weights, the cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving two means to their
+  weighted mean `m` is nonnegative and monotone in the pair of weights; it is zero when a weight
+  vanishes, and homogeneous in the weights.
 * `MeasureTheory.Measure.sum_mul_expFamilyDiv_left_eq`: the compensation identity with the free
   mean first, `∑ i, w i d(z, μ i) = ∑ i, w i d(x, μ i) + (∑ i, w i) d(z, x)` for
   `(∑ i, w i) η(x) = ∑ i, w i η(μ i)`.
@@ -912,18 +908,6 @@ lemma expFamilyPairCost_eq_zero {μ₁ μ₂ w₁ w₂ : ℝ} (h : w₁ = 0 ∨ 
   · rcases eq_or_ne w₂ 0 with rfl | h <;> simp [expFamilyPairCost_def, *, expFamilyDiv_self]
   · rcases eq_or_ne w₁ 0 with rfl | h <;> simp [expFamilyPairCost_def, *, expFamilyDiv_self]
 
-/-- The cost of moving two distinct means to their mean weighted by positive weights is
-positive. -/
-lemma expFamilyPairCost_pos {μ₁ μ₂ w₁ w₂ : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
-    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ : μ₁ ≠ μ₂) (hw₁ : 0 < w₁) (hw₂ : 0 < w₂) :
-    0 < ρ.expFamilyPairCost T μ₁ μ₂ w₁ w₂ := by
-  have hW := add_pos hw₁ hw₂
-  have hm := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁.le hw₂.le hW
-  have h := expFamilyDiv_div_pos hμ₂ hμ₁ hμ.symm hw₂ hw₁.le
-  rw [add_comm (w₂ * μ₂), add_comm w₂] at h
-  exact add_pos_of_pos_of_nonneg (mul_pos hw₁ h)
-    (mul_nonneg hw₂.le (expFamilyDiv_nonneg hμ₂ hm))
-
 /-- The cost of moving two means to their weighted mean is homogeneous in the weights. -/
 lemma expFamilyPairCost_mul {μ₁ μ₂ w₁ w₂ t : ℝ} :
     ρ.expFamilyPairCost T μ₁ μ₂ (t * w₁) (t * w₂) = t * ρ.expFamilyPairCost T μ₁ μ₂ w₁ w₂ := by
@@ -963,85 +947,6 @@ lemma expFamilyPairCost_mono {μ₁ μ₂ v₁ v₂ w₁ w₂ : ℝ} (hμ₁ : �
   rw [expFamilyPairCost_def]
   gcongr
   exacts [expFamilyDiv_nonneg hμ₁ hm, expFamilyDiv_nonneg hμ₂ hm]
-
-/-- For two distinct means `μ₁ ≠ μ₂` of the family and a positive weight `w₁`, the cost of moving
-`μ₁` and `μ₂` to their weighted mean is strictly increasing in the weight `w₂ ≥ 0` of `μ₂`. -/
-theorem strictMonoOn_expFamilyPairCost {μ₁ μ₂ w₁ : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
-    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ : μ₁ ≠ μ₂) (hw₁ : 0 < w₁) :
-    StrictMonoOn (ρ.expFamilyPairCost T μ₁ μ₂ w₁) (Ici 0) := by
-  intro y hy y' hy' hyy'
-  rw [mem_Ici] at hy hy'
-  have hW : 0 < w₁ + y := by linarith
-  have hW' : 0 < w₁ + y' := by linarith
-  set m' := (w₁ * μ₁ + y' * μ₂) / (w₁ + y')
-  have hm' : m' ∈ ρ.expFamilyMeans T := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁.le hy' hW'
-  -- By the compensation identity, the cost at `y` is at most `w₁ d(μ₁, m') + y d(μ₂, m')`, which
-  -- is smaller than the cost `w₁ d(μ₁, m') + y' d(μ₂, m')` at `y'`.
-  have h := mul_expFamilyDiv_add_mul_expFamilyDiv_eq (ρ := ρ) (T := T) (μ₁ := μ₁) (μ₂ := μ₂)
-    hW.ne' m'
-  have h_nonneg := mul_nonneg hW.le
-    (expFamilyDiv_nonneg (div_mem_expFamilyMeans hμ₁ hμ₂ hw₁.le hy hW) hm')
-  have h_lt := mul_lt_mul_of_pos_right hyy' (expFamilyDiv_div_pos hμ₁ hμ₂ hμ hw₁ hy')
-  rw [expFamilyPairCost_def ρ T μ₁ μ₂ w₁ y']
-  linarith
-
-/-- The cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving two means to their weighted mean
-`m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)`, the minimum over the means `z` of
-`w₁ d(μ₁, z) + w₂ d(μ₂, z)`, is a continuous function of the means `(μ₁, μ₂)` of the family and of
-the nonnegative weights `(w₁, w₂)`, including where both weights vanish and `m` is not defined. -/
-theorem continuousOn_expFamilyPairCost (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) :
-    ContinuousOn (fun p : (ℝ × ℝ) × (ℝ × ℝ) ↦ ρ.expFamilyPairCost T p.1.1 p.1.2 p.2.1 p.2.2)
-      ((ρ.expFamilyMeans T ×ˢ ρ.expFamilyMeans T) ×ˢ (Ici 0 ×ˢ Ici 0)) := by
-  simp only [expFamilyPairCost_def]
-  set S := (ρ.expFamilyMeans T ×ˢ ρ.expFamilyMeans T) ×ˢ (Ici (0 : ℝ) ×ˢ Ici (0 : ℝ)) with hS
-  set m : (ℝ × ℝ) × (ℝ × ℝ) → ℝ := fun p ↦ (p.2.1 * p.1.1 + p.2.2 * p.1.2) / (p.2.1 + p.2.2)
-    with hm_def
-  set G : (ℝ × ℝ) × (ℝ × ℝ) → ℝ := fun p ↦
-    p.2.1 * ρ.expFamilyDiv T p.1.1 (m p) + p.2.2 * ρ.expFamilyDiv T p.1.2 (m p) with hG
-  have hd := continuousOn_expFamilyDiv hT (ρ := ρ)
-  -- On `S`, `0 ≤ G p ≤ w₁ d(μ₁, μ₂)`: the weighted mean minimizes `z ↦ w₁ d(μ₁, z) + w₂ d(μ₂, z)`,
-  -- in particular `G p` is at most its value at `z = μ₂`.
-  have h_bounds (p : (ℝ × ℝ) × (ℝ × ℝ)) (hp : p ∈ S) :
-      0 ≤ G p ∧ G p ≤ p.2.1 * ρ.expFamilyDiv T p.1.1 p.1.2 := by
-    obtain ⟨⟨hx₁, hx₂⟩, hv₁, hv₂⟩ := hp
-    rw [mem_Ici] at hv₁ hv₂
-    rcases (add_nonneg hv₁ hv₂).eq_or_lt with hV | hV
-    · have h₁ : p.2.1 = 0 := by linarith
-      have h₂ : p.2.2 = 0 := by linarith
-      simp [hG, h₁, h₂]
-    have hm := div_mem_expFamilyMeans hx₁ hx₂ hv₁ hv₂ hV
-    refine ⟨add_nonneg (mul_nonneg hv₁ (expFamilyDiv_nonneg hx₁ hm))
-      (mul_nonneg hv₂ (expFamilyDiv_nonneg hx₂ hm)), ?_⟩
-    have h := expFamilyPairCost_le_of_mem_expFamilyMeans hx₁ hx₂ hv₁ hv₂ hx₂
-    rwa [expFamilyPairCost_def, expFamilyDiv_self, mul_zero, add_zero] at h
-  rintro ⟨⟨μ₁, μ₂⟩, ⟨w₁, w₂⟩⟩ ⟨⟨hμ₁, hμ₂⟩, hw₁, hw₂⟩
-  rw [mem_Ici] at hw₁ hw₂
-  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hW | hW
-  · -- Both weights vanish: `G` is squeezed between `0` and `w₁ d(μ₁, μ₂)`, which tends to `0`.
-    obtain ⟨rfl, rfl⟩ : w₁ = 0 ∧ w₂ = 0 := ⟨by linarith, by linarith⟩
-    have h_upper : ContinuousWithinAt (fun p : (ℝ × ℝ) × (ℝ × ℝ) ↦
-        p.2.1 * ρ.expFamilyDiv T p.1.1 p.1.2) S ((μ₁, μ₂), (0, 0)) :=
-      continuousWithinAt_snd.fst.mul ((hd (μ₁, μ₂) ⟨hμ₁, hμ₂⟩).comp
-        (x := ((μ₁, μ₂), (0, 0))) (f := Prod.fst) continuousWithinAt_fst fun p hp ↦ hp.1)
-    have h0 : G ((μ₁, μ₂), (0, 0)) = 0 := by simp [hG]
-    rw [ContinuousWithinAt, h0]
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds
-      (by simpa only [ContinuousWithinAt, zero_mul] using h_upper)
-      (eventually_nhdsWithin_of_forall fun p hp ↦ (h_bounds p hp).1)
-      (eventually_nhdsWithin_of_forall fun p hp ↦ (h_bounds p hp).2)
-  · -- A positive weight: the weighted mean is a continuous function with values in the means.
-    have hm : ContinuousWithinAt m S ((μ₁, μ₂), (w₁, w₂)) :=
-      ContinuousAt.continuousWithinAt (by fun_prop (disch := exact hW.ne'))
-    have hm_mem : m ((μ₁, μ₂), (w₁, w₂)) ∈ ρ.expFamilyMeans T :=
-      div_mem_expFamilyMeans hμ₁ hμ₂ hw₁ hw₂ hW
-    have hd_at (x : ℝ) (hx : x ∈ ρ.expFamilyMeans T) :
-        ContinuousAt (fun q : ℝ × ℝ ↦ ρ.expFamilyDiv T q.1 q.2) (x, m ((μ₁, μ₂), (w₁, w₂))) :=
-      hd.continuousAt (prod_mem_nhds (expFamilyMeans_mem_nhds hT hx)
-        (expFamilyMeans_mem_nhds hT hm_mem))
-    exact (continuousWithinAt_snd.fst.mul ((hd_at μ₁ hμ₁).comp_continuousWithinAt
-      (f := fun p ↦ (p.1.1, m p)) (continuousWithinAt_fst.fst.prodMk hm))).add
-      (continuousWithinAt_snd.snd.mul ((hd_at μ₂ hμ₂).comp_continuousWithinAt
-        (f := fun p ↦ (p.1.2, m p)) (continuousWithinAt_fst.snd.prodMk hm)))
 
 /-! ### Weighted divergences with the free mean first -/
 
