@@ -14,6 +14,7 @@ public import Mathlib.Probability.StrongLaw
 
 import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.Algorithm
+import Mathlib.Probability.Independence.Integration
 
 /-!
 # From a run of a sequential learning algorithm to the reward stream
@@ -81,6 +82,8 @@ this way.
 * `comp_pullCount_armObs_congr`: every function of the number of pulls of an arm before round `t`
   and of the observations of the arm depends only on the actions and the observations of the
   rounds before `t`.
+* `lintegral_le_lintegral_streamMeasure`: a function of the run dominated by a function of the
+  rewards by count has at most the expectation of the latter in the stream model.
 * `sum_setLIntegral_action_eq_pullCount_armObs_le`: the weighted form of the first statement, for
   measurable weights `g s y ≥ 0` in place of the indicator of `p`, and
   `sum_measure_action_eq_and_pullCount_armObs_le`, the bound on the expected number of rounds.
@@ -94,6 +97,9 @@ this way.
   `sum_measure_action_eq_and_pullCount_sumRewards_le` and its real-valued form
   `sum_measureReal_action_eq_and_pullCount_sumRewards_le`: the counting transfers for a property
   of the number of pulls and the sum of rewards.
+* `sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le`: a counting transfer for a product of
+  weights of two arms: the bound is a product, since the rewards of the two arms are independent in
+  the stream model.
 * `measure_exists_pullCount_sumRewards_pi_le`, `measure_exists_lt_pullCount_sumRewards_pi_le`,
   `measure_exists_pullCount_sumRewards_le` and `measure_exists_lt_pullCount_sumRewards_le`: the
   event transfers for properties of the numbers of pulls and the sums of rewards.
@@ -543,6 +549,22 @@ section Observations
 variable {𝓨 : Type*} [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] {R : ℕ → Ω → 𝓨}
   {alg : Algorithm Unit α 𝓨} {ν : Kernel α 𝓨} [IsMarkovKernel ν]
 
+/-- **Expectations in the stream model.** In a run of any algorithm against the stochastic bandit
+`Environment.bandit ν`, if a function `F` of the run is at most a function `H` of the rewards by
+count, whatever the independent rewards that complete them, then the expectation of `F` is at most
+that of `H` in the stream model `streamMeasure ν`. -/
+lemma lintegral_le_lintegral_streamMeasure
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) {F : Ω → ℝ≥0∞} (hF : Measurable F)
+    {H : (ℕ → α → 𝓨) → ℝ≥0∞} (hH : Measurable H)
+    (hFH : ∀ ω : Ω × (ℕ → α → 𝓨), F ω.1 ≤ H fun i b ↦ rewardByCount A R b (i + 1) ω) :
+    ∫⁻ ω, F ω ∂P ≤ ∫⁻ x, H x ∂(streamMeasure ν) :=
+  calc ∫⁻ ω, F ω ∂P = ∫⁻ ω, F ω.1 ∂(P.prod (streamMeasure ν)) :=
+        (measurePreserving_fst.lintegral_comp hF).symm
+    _ ≤ ∫⁻ ω, H (fun i b ↦ rewardByCount A R b (i + 1) ω) ∂(P.prod (streamMeasure ν)) :=
+        lintegral_mono hFH
+    _ = ∫⁻ x, H x ∂(streamMeasure ν) :=
+        (hasLaw_rewardByCount_streamMeasure h).lintegral_comp hH.aemeasurable
+
 /-- **Counting transfer of the observations to the reward stream, weighted form.** In a run of any
 algorithm against the stochastic bandit `Environment.bandit ν`, for measurable functions
 `g s ≥ 0` of `s` observations, the expected sum over the rounds `t < n` that pull arm `a` of `g` at
@@ -563,31 +585,21 @@ theorem sum_setLIntegral_action_eq_pullCount_armObs_le
     (measurable_comp_pullCount_armObs hA h.measurable_feedback hg a t).indicator
       (hA t (measurableSet_singleton a))
   have hG s : Measurable (G s) := (hg s).comp (by fun_prop)
-  have hZ := hasLaw_rewardByCount_streamMeasure h
-  set Z : Ω × (ℕ → α → 𝓨) → ℕ → α → 𝓨 := fun ω i b ↦ rewardByCount A R b (i + 1) ω
   -- pathwise, the rounds that pull `a` see the pull counts `0, 1, …` once each, and their
   -- observations are rewards by count
-  have h_path (ω : Ω × (ℕ → α → 𝓨)) :
-      ∑ t ∈ range n, f t ω.1 = ∑ s ∈ range (pullCount A a n ω.1), G s (Z ω) := by
+  have h_path (ω : Ω × (ℕ → α → 𝓨)) : ∑ t ∈ range n, f t ω.1 ≤
+      ∑ s ∈ range n, G s fun i b ↦ rewardByCount A R b (i + 1) ω := by
+    refine le_trans (le_of_eq ?_)
+      (sum_le_sum_of_subset (range_subset_range.mpr (pullCount_le (A := A) a n ω.1)))
     rw [← sum_range_ite_action_eq]
     refine sum_congr rfl fun t _ ↦ ?_
-    have h_obs : armObs A R a t ω.1 = fun i : Fin _ ↦ Z ω i a :=
+    have h_obs : armObs A R a t ω.1 = fun i : Fin _ ↦ rewardByCount A R a (i + 1) ω :=
       funext (armObs_eq_rewardByCount R a t ω)
     by_cases hat : A t ω.1 = a <;> simp [f, G, hat, h_obs]
-  calc ∑ t ∈ range n, ∫⁻ ω in A t ⁻¹' {a}, g (pullCount A a t ω) (armObs A R a t ω) ∂P
-  _ = ∑ t ∈ range n, ∫⁻ ω, f t ω.1 ∂(P.prod (streamMeasure ν)) := by
-    refine sum_congr rfl fun t _ ↦ ?_
-    rw [lintegral_prod (fun ω ↦ f t ω.1) ((hf t).comp measurable_fst).aemeasurable]
-    simp [f, lintegral_indicator (hA t (measurableSet_singleton a))]
-  _ = ∫⁻ ω, ∑ t ∈ range n, f t ω.1 ∂(P.prod (streamMeasure ν)) :=
-    (lintegral_finsetSum _ fun t _ ↦ (hf t).comp measurable_fst).symm
-  _ ≤ ∫⁻ ω, ∑ s ∈ range n, G s (Z ω) ∂(P.prod (streamMeasure ν)) := by
-    refine lintegral_mono fun ω ↦ (h_path ω).trans_le ?_
-    exact sum_le_sum_of_subset (range_subset_range.mpr (pullCount_le a n ω.1))
-  _ = ∑ s ∈ range n, ∫⁻ ω, G s (Z ω) ∂(P.prod (streamMeasure ν)) :=
-    lintegral_finsetSum' _ fun s _ ↦ (hG s).comp_aemeasurable hZ.aemeasurable
-  _ = ∑ s ∈ range n, ∫⁻ x, g s (fun i ↦ x i a) ∂(streamMeasure ν) :=
-    sum_congr rfl fun s _ ↦ hZ.lintegral_comp (hG s).aemeasurable
+  have h_le := lintegral_le_lintegral_streamMeasure h (Finset.measurable_fun_sum _ fun t _ ↦ hf t)
+    (Finset.measurable_fun_sum _ fun s _ ↦ hG s) h_path
+  rw [lintegral_finsetSum _ fun t _ ↦ hf t, lintegral_finsetSum _ fun s _ ↦ hG s] at h_le
+  simpa only [f, G, lintegral_indicator (hA _ (measurableSet_singleton a))] using h_le
 
 /-- **Counting transfer of the observations to the reward stream.** In a run of any algorithm
 against the stochastic bandit `Environment.bandit ν`, for a property `p s` of `s` observations,
@@ -641,6 +653,64 @@ theorem sum_setLIntegral_action_eq_pullCount_sumRewards_le
   simp only [sum_armObs] at h_obs
   refine h_obs.trans_eq (sum_congr rfl fun s _ ↦ lintegral_congr fun x ↦ ?_)
   rw [Fin.sum_univ_eq_sum_range (fun i ↦ x i a)]
+
+/-- **Counting transfer to the reward stream for two arms, weighted form.** In a run of any
+algorithm against the stochastic bandit `Environment.bandit ν`, for arms `a ≠ b` and measurable
+`g, g' ≥ 0` of a number of pulls and a sum of rewards, the expected sum over the rounds `t < n` that
+pull arm `a` of the product of `g` at the number of previous pulls and the sum of the previous
+rewards of `a` and of `g'` at those of `b` is at most
+`(∑ s < n, E[g s (X₀ + ⋯ + X_{s-1})]) (∑ s < n, E[g' s (X'₀ + ⋯ + X'_{s-1})])`, where `X` and `X'`
+are the rewards of `a` and `b` in the stream model `streamMeasure ν`. -/
+theorem sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) {a b : α} (hab : a ≠ b) (n : ℕ)
+    {g g' : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2)
+    (hg' : Measurable fun q : ℕ × ℝ ↦ g' q.1 q.2) :
+    ∑ t ∈ range n, ∫⁻ ω in A t ⁻¹' {a}, g (pullCount A a t ω) (sumRewards A R a t ω) *
+        g' (pullCount A b t ω) (sumRewards A R b t ω) ∂P ≤
+      (∑ s ∈ range n, ∫⁻ x, g s (∑ i ∈ range s, x i a) ∂(streamMeasure ν)) *
+        ∑ s ∈ range n, ∫⁻ x, g' s (∑ i ∈ range s, x i b) ∂(streamMeasure ν) := by
+  have hA := h.measurable_action
+  have hR := h.measurable_feedback
+  have hrun {g : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2) (c : α) (t : ℕ) :
+      Measurable fun ω ↦ g (pullCount A c t ω) (sumRewards A R c t ω) :=
+    hg.comp ((measurable_pullCount hA c t).prodMk (measurable_sumRewards hA hR c t))
+  -- the weight of round `t`
+  set f : ℕ → Ω → ℝ≥0∞ := fun t ↦ (A t ⁻¹' {a}).indicator fun ω ↦
+    g (pullCount A a t ω) (sumRewards A R a t ω) * g' (pullCount A b t ω) (sumRewards A R b t ω)
+  have hf (t : ℕ) : Measurable (f t) :=
+    ((hrun hg a t).mul (hrun hg' b t)).indicator (hA t (measurableSet_singleton a))
+  -- the weight of the first `s` rewards of an arm in a stream, and its sum over `s < n`
+  have hterm {g : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2) (s : ℕ) :
+      Measurable fun z : ℕ → ℝ ↦ g s (∑ i ∈ range s, z i) := hg.of_uncurry_left.comp (by fun_prop)
+  set G : (ℕ → ℝ → ℝ≥0∞) → (ℕ → ℝ) → ℝ≥0∞ := fun g z ↦ ∑ s ∈ range n, g s (∑ i ∈ range s, z i)
+  have hG {g : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2) : Measurable (G g) :=
+    Finset.measurable_fun_sum _ fun s _ ↦ hterm hg s
+  have hGa {g : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2) (c : α) :
+      Measurable fun x : ℕ → α → ℝ ↦ G g fun i ↦ x i c := (hG hg).comp (by fun_prop)
+  have hGsum {g : ℕ → ℝ → ℝ≥0∞} (hg : Measurable fun q : ℕ × ℝ ↦ g q.1 q.2) (c : α) :
+      ∫⁻ x, G g (fun i ↦ x i c) ∂(streamMeasure ν) =
+        ∑ s ∈ range n, ∫⁻ x, g s (∑ i ∈ range s, x i c) ∂(streamMeasure ν) :=
+    lintegral_finsetSum _ fun s _ ↦ (hterm hg s).comp (f := fun (x : ℕ → α → ℝ) i ↦ x i c)
+      (by fun_prop)
+  have h_path (ω : Ω × (ℕ → α → ℝ)) :
+      ∑ t ∈ range n, f t ω.1 ≤ G g (fun i ↦ rewardByCount A R a (i + 1) ω) *
+        G g' (fun i ↦ rewardByCount A R b (i + 1) ω) := by
+    classical
+    simpa [f, G, Set.indicator_apply, sumRewards_eq_sum_range_rewardByCount _ _ ω] using
+      sum_range_ite_action_eq_mul_le (A := A)
+        (fun s ↦ g s (∑ i ∈ range s, rewardByCount A R a (i + 1) ω))
+        (fun s ↦ g' s (∑ i ∈ range s, rewardByCount A R b (i + 1) ω)) a b n ω.1
+  calc _ = ∫⁻ ω, ∑ t ∈ range n, f t ω ∂P := by
+        rw [lintegral_finsetSum _ fun t _ ↦ hf t]
+        simp only [f, lintegral_indicator (hA _ (measurableSet_singleton a))]
+    _ ≤ ∫⁻ x, G g (fun i ↦ x i a) * G g' (fun i ↦ x i b) ∂(streamMeasure ν) :=
+        lintegral_le_lintegral_streamMeasure h (Finset.measurable_fun_sum _ fun t _ ↦ hf t)
+          (H := fun x ↦ G g (fun i ↦ x i a) * G g' (fun i ↦ x i b)) ((hGa hg a).mul (hGa hg' b))
+          h_path
+    _ = _ := by
+        rw [← hGsum hg, ← hGsum hg']
+        exact lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun (hGa hg a) (hGa hg' b)
+          ((indepFun_eval_streamMeasure' ν hab).comp (hG hg) (hG hg'))
 
 /-- **Counting transfer to the reward stream.** In a run of any algorithm against the stochastic
 bandit `Environment.bandit ν`, the expected number of rounds `t < n` at which arm `a` is pulled

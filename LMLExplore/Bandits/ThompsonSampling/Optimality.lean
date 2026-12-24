@@ -40,11 +40,12 @@ gamma arms of known shape `κ`, exponential arms (`κ = 1`) included: their Jeff
 the rate `λ` gives infinite mass to the large rates, that is, to the small means. Then, after one
 observation `S` of the optimal arm, the posterior of the rate is the gamma law of shape `κ` and rate
 `S`, `G_{j 1}` is of order `S ^ κ` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound of
-[LS, Theorem 36.2] gives nothing. The conclusion is in fact false for gamma arms of every shape:
-`not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure`
-(`Bandits/ThompsonSampling/Gamma/Basic.lean`). Gaussian arms, whose Jeffreys prior is a multiple of
-Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through the explicit
-Gaussian posteriors.
+[LS, Theorem 36.2] gives nothing. The conclusion is in fact false for gamma arms of every shape
+when the best arm is unique, and it holds for them when at least two arms are optimal:
+`tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_iff`
+(`Bandits/ThompsonSampling/Gamma/Optimality.lean`). Gaussian arms, whose Jeffreys prior is a
+multiple of Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through
+the explicit Gaussian posteriors.
 
 For gamma arms of known shapes, the regret is nevertheless at most a multiple of `1 + log n`: see
 `Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1`
@@ -63,6 +64,9 @@ at the horizon `n`.
   the same bound in the reward-stack model of a stochastic bandit.
 * `LMLExplore.Bandits.ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add`: for Thompson
   sampling with the Jeffreys priors, `E[T_i(n)] ≤ log n / β + C` for every `β < d_i(μ_i, c)`.
+* `LMLExplore.Bandits.integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv`: bounds
+  `E[T_a(n)] ≤ log n / β + C` for every `β < d(μ, m)` and every level `m < μ'` close to `μ'` imply
+  `E[T_a(n)] ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`.
 * `LMLExplore.Bandits.ExpFamilyTS.integral_pullCount_eventually_le`: for every
   `c > 1 / d_a(μ_a, μ_b)`, eventually `E[T_a(n)] ≤ c log n`.
 * `LMLExplore.Bandits.expFamilyTS_jeffreysPrior_regret_eventually_le`: [KKM13, Theorem 1], upper
@@ -304,6 +308,54 @@ theorem exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_Ioi_sub_one_l
     (fun k ↦ (identDistrib_eval_eval_id_streamMeasure ν k j).mgfDominatedOn.trans hν)
     hT hμ hc hcμ hπc hπ
 
+/-- **From bounds at levels below `μ'` to the asymptotic number of pulls.** Let `μ < μ'` be means of
+the exponential family of `ρ`, with divergence `d`. Suppose that for every level `m < μ'` close
+enough to `μ'` and every `0 < β < d(μ, m)`, the expected number of pulls of `a` before round `n` is
+at most `log n / β + C`, for some `C` and every `n`. Then for every `c > 1 / d(μ, μ')`, it is
+eventually at most `c log n`; that is, `limsup_n E[T_a(n)] / log n ≤ 1 / d(μ, μ')`. -/
+theorem integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv {ρ : Measure ℝ} {α : Type*}
+    [DecidableEq α] [MeasurableSpace α] [MeasurableSingletonClass α] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {A : ℕ → Ω → α}
+    (hA : ∀ t, Measurable (A t)) {a : α} {μ μ' : ℝ} (hμ : μ ∈ ρ.expFamilyMeans id)
+    (hμ' : μ' ∈ ρ.expFamilyMeans id) (hμμ' : μ < μ')
+    (h : ∀ᶠ m in 𝓝[<] μ', ∀ β, 0 < β → β < ρ.expFamilyDiv id μ m → ∃ C : ℝ, ∀ n : ℕ,
+      ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ ENNReal.ofReal (log n / β + C))
+    {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
+    ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
+  have hρ := Measure.not_ae_eq_const_of_mem_expFamilyMeans hμ hμ' hμμ'.ne
+  have hd0 : 0 < ρ.expFamilyDiv id μ μ' := Measure.expFamilyDiv_pos hμ hμ' hμμ'.ne
+  have hc0 : 0 < c := (inv_pos.2 hd0).trans hc
+  -- choose a level `m < μ'`, close enough to `μ'` that `1 / d(μ, m) < c`
+  have h_div : Tendsto (fun x : ℝ ↦ (ρ.expFamilyDiv id μ x)⁻¹) (𝓝[<] μ')
+      (𝓝 (ρ.expFamilyDiv id μ μ')⁻¹) := by
+    have h_pair : Tendsto (fun x : ℝ ↦ (μ, x)) (𝓝[<] μ') (𝓝 (μ, μ')) :=
+      ((Continuous.prodMk_right μ).tendsto μ').mono_left nhdsWithin_le_nhds
+    have hM := Measure.isOpen_expFamilyMeans hρ
+    exact (((Measure.continuousOn_expFamilyDiv hρ).continuousAt
+      ((hM.prod hM).mem_nhds ⟨hμ, hμ'⟩)).tendsto.comp h_pair).inv₀ hd0.ne'
+  have h_Ioo : ∀ᶠ x in 𝓝[<] μ', x ∈ Ioo μ μ' := Ioo_mem_nhdsLT hμμ'
+  obtain ⟨m, hm, ⟨hμm, hmμ'⟩, hmc⟩ :=
+    (h.and (h_Ioo.and (h_div.eventually_lt_const hc))).exists
+  have hdm : 0 < ρ.expFamilyDiv id μ m := Measure.expFamilyDiv_pos hμ
+    (Measure.Icc_subset_expFamilyMeans hμ hμ' ⟨hμm.le, hmμ'.le⟩) hμm.ne
+  -- a rate `β` with `1 / β < c` and `β < d(μ, m)`
+  have hcd : c⁻¹ < ρ.expFamilyDiv id μ m := inv_lt_of_inv_lt₀ hdm hmc
+  obtain ⟨β, hcβ, hβd⟩ := exists_between hcd
+  have hβ : 0 < β := (inv_pos.2 hc0).trans hcβ
+  have hβc : β⁻¹ < c := inv_lt_of_inv_lt₀ hc0 hcβ
+  obtain ⟨C, hC⟩ := hm β hβ hβd
+  have hL : Tendsto (fun n : ℕ ↦ log n / log n) atTop (𝓝 1) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_gt_atTop 1] with n hn
+    exact (div_self (log_pos (by exact_mod_cast hn)).ne').symm
+  filter_upwards [eventually_lt_mul_log_of_tendsto_div_log (tendsto_div_add_div_log hL β C) hβc]
+    with n hn
+  have h_le := hC n
+  rw [lintegral_pullCount_eq_ofReal_integral hA] at h_le
+  rcases (ENNReal.ofReal_le_ofReal_iff'.1 h_le) with h_le | h_le
+  · exact h_le.trans hn.le
+  · exact h_le.trans (mul_nonneg hc0.le (log_natCast_nonneg n))
+
 namespace ExpFamilyTS
 
 variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpace α]
@@ -379,49 +431,19 @@ theorem integral_pullCount_eventually_le
     (hab : (ν a)[id] < (ν b)[id]) (hba : (ν b)[id] ∈ (ρ a).expFamilyMeans id) {c : ℝ}
     (hc : ((ρ a).expFamilyDiv id (ν a)[id] (ν b)[id])⁻¹ < c) :
     ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
-  set μa := (ν a)[id]
-  set μb := (ν b)[id]
   have hρa := Measure.not_ae_eq_const_of_mem_expFamilyMeans ha hba hab.ne
-  have hd0 : 0 < (ρ a).expFamilyDiv id μa μb := Measure.expFamilyDiv_pos ha hba hab.ne
-  have hc0 : 0 < c := (inv_pos.2 hd0).trans hc
-  -- choose a level `c' < μ_b`, close enough to `μ_b` that `1 / d_a(μ_a, c') < c`
-  have h_div : Tendsto (fun x : ℝ ↦ ((ρ a).expFamilyDiv id μa x)⁻¹) (𝓝[<] μb)
-      (𝓝 ((ρ a).expFamilyDiv id μa μb)⁻¹) := by
-    have h_pair : Tendsto (fun x : ℝ ↦ (μa, x)) (𝓝[<] μb) (𝓝 (μa, μb)) :=
-      ((Continuous.prodMk_right μa).tendsto μb).mono_left nhdsWithin_le_nhds
-    have hM := Measure.isOpen_expFamilyMeans hρa
-    exact (((Measure.continuousOn_expFamilyDiv hρa).continuousAt
-      ((hM.prod hM).mem_nhds ⟨ha, hba⟩)).tendsto.comp h_pair).inv₀ hd0.ne'
-  have h_mem : ∀ᶠ x in 𝓝[<] μb, x ∈ (ρ b).expFamilyMeans id :=
-    mem_nhdsWithin_of_mem_nhds ((Measure.isOpen_expFamilyMeans hρb).mem_nhds hb)
-  have h_Ioo : ∀ᶠ x in 𝓝[<] μb, x ∈ Ioo μa μb := Ioo_mem_nhdsLT hab
-  obtain ⟨c', hc'b, ⟨hac', hc'b'⟩, hc'⟩ :=
-    (h_mem.and (h_Ioo.and (h_div.eventually_lt_const hc))).exists
-  have hc'a : c' ∈ (ρ a).expFamilyMeans id :=
-    Measure.Icc_subset_expFamilyMeans ha hba ⟨hac'.le, hc'b'.le⟩
-  have hdc : 0 < (ρ a).expFamilyDiv id μa c' := Measure.expFamilyDiv_pos ha hc'a hac'.ne
-  -- a rate `β` with `1 / β < c` and `β < d_a(μ_a, c')`
-  have hcd : c⁻¹ < (ρ a).expFamilyDiv id μa c' := inv_lt_of_inv_lt₀ hdc hc'
-  set β := (c⁻¹ + (ρ a).expFamilyDiv id μa c') / 2 with hβ_def
-  have hβ : 0 < β := by positivity
-  have hβd : β < (ρ a).expFamilyDiv id μa c' := by linarith
-  have hβc : β⁻¹ < c := inv_lt_of_inv_lt₀ hc0 (by linarith)
   have hne : a ≠ b := by
     rintro rfl
     exact lt_irrefl _ hab
-  obtain ⟨C, hC⟩ := exists_lintegral_pullCount_le_log_div_add h hne hνa hρa ha hc'a hac' hpropa
-    hβ hβd hνb hρb hb hc'b hc'b' (hπb c' hc'b')
-  have hL : Tendsto (fun n : ℕ ↦ log n / log n) atTop (𝓝 1) := by
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_gt_atTop 1] with n hn
-    exact (div_self (log_pos (by exact_mod_cast hn)).ne').symm
-  filter_upwards [eventually_lt_mul_log_of_tendsto_div_log (tendsto_div_add_div_log hL β C) hβc,
-    eventually_ge_atTop 1] with n hn hn1
-  have h_le := hC n
-  rw [lintegral_pullCount_eq_ofReal_integral h.measurable_action] at h_le
-  rcases (ENNReal.ofReal_le_ofReal_iff'.1 h_le) with h_le | h_le
-  · exact h_le.trans hn.le
-  · exact h_le.trans (mul_nonneg hc0.le (log_natCast_nonneg n))
+  refine integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv h.measurable_action ha hba hab
+    ?_ hc
+  have h_mem : ∀ᶠ m in 𝓝[<] (ν b)[id], m ∈ (ρ b).expFamilyMeans id :=
+    mem_nhdsWithin_of_mem_nhds ((Measure.isOpen_expFamilyMeans hρb).mem_nhds hb)
+  have h_Ioo : ∀ᶠ m in 𝓝[<] (ν b)[id], m ∈ Ioo (ν a)[id] (ν b)[id] := Ioo_mem_nhdsLT hab
+  filter_upwards [h_mem, h_Ioo] with m hmb ⟨ham, hmb'⟩ β hβ hβd
+  exact exists_lintegral_pullCount_le_log_div_add h hne hνa hρa ha
+    (Measure.Icc_subset_expFamilyMeans ha hba ⟨ham.le, hmb'.le⟩) ham hpropa hβ hβd hνb hρb hb hmb
+    hmb' (hπb m hmb')
 
 end ExpFamilyTS
 
