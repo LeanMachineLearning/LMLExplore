@@ -37,8 +37,10 @@ one family indexed by `ℝ`.
   continuous in the mass and its argument.
 * `ProbabilityTheory.mgf_id_meanZeroTwoPoint_le_one_add`: for `p ∈ [0, 1)` and `t ≥ 0`, its
   second-order upper bound near `0`.
-* `ProbabilityTheory.meanZeroTwoPoint_Ici`: for `t > 0` and `p ≤ 1`, the mass of `[t, ∞)` is `p`
-  (`0` for `p ≤ 0`).
+* `ProbabilityTheory.meanZeroTwoPoint_apply_of_mem_of_notMem`: for `p ≤ 1`, the mass of a measurable
+  set that contains `t` and not the other atom is `p` (`0` for `p ≤ 0`), as for `{t}` when `t ≠ 0`
+  (`ProbabilityTheory.meanZeroTwoPoint_singleton`) and for `[t, ∞)` when `t > 0`
+  (`ProbabilityTheory.meanZeroTwoPoint_Ici`).
 -/
 
 public section
@@ -168,6 +170,26 @@ theorem mgf_id_meanZeroTwoPoint_le_one_add (ht : 0 ≤ t) (hp0 : 0 ≤ p) (hp1 :
   have hl : l * ((1 - p) * s) = l * (p * t) := by rw [hmean]
   nlinarith
 
+/-- For `p ≤ 1`, the mean-zero two-point law with mass `p` at `t` gives the mass `p` to a measurable
+set that contains `t` and not the other atom `-p t / (1 - p)` (`0` for `p ≤ 0`). -/
+theorem meanZeroTwoPoint_apply_of_mem_of_notMem {s : Set ℝ} (hp : p ≤ 1) (hs : MeasurableSet s)
+    (ht : t ∈ s) (hts : -(p * t / (1 - p)) ∉ s) : meanZeroTwoPoint t p s = ENNReal.ofReal p := by
+  rw [meanZeroTwoPoint_def, bernoulliMeasure_apply_of_mem_of_notMem _ hs ht hts,
+    unitInterval.coe_toNNReal_eq_ofReal, coe_projIcc, min_eq_right hp]
+  simp
+
+/-- For `t ≠ 0` and `p ≤ 1`, the mean-zero two-point law with mass `p` at `t` gives the mass `p`
+to `{t}` (`0` for `p ≤ 0`). -/
+theorem meanZeroTwoPoint_singleton (ht : t ≠ 0) (hp : p ≤ 1) :
+    meanZeroTwoPoint t p {t} = ENNReal.ofReal p := by
+  refine meanZeroTwoPoint_apply_of_mem_of_notMem hp (measurableSet_singleton t) rfl fun h ↦ ht ?_
+  rw [mem_singleton_iff] at h
+  rcases hp.lt_or_eq with hp | rfl
+  · have : 1 - p ≠ 0 := (sub_pos.2 hp).ne'
+    field_simp at h
+    linarith
+  · simpa using h.symm
+
 /-- For `t > 0` and `p ≤ 1`, the mean-zero two-point law with mass `p` at `t` gives the mass `p`
 to `[t, ∞)` (`0` for `p ≤ 0`). -/
 theorem meanZeroTwoPoint_Ici (ht : 0 < t) (hp : p ≤ 1) :
@@ -179,8 +201,6 @@ theorem meanZeroTwoPoint_Ici (ht : 0 < t) (hp : p ≤ 1) :
     · rw [lt_div_iff₀ (sub_pos.2 hp)]
       nlinarith
     · simpa using ht
-  rw [meanZeroTwoPoint_def, bernoulliMeasure_apply_of_mem_of_notMem _ measurableSet_Ici
-    self_mem_Ici hs, unitInterval.coe_toNNReal_eq_ofReal, coe_projIcc, min_eq_right hp]
-  simp
+  exact meanZeroTwoPoint_apply_of_mem_of_notMem hp measurableSet_Ici self_mem_Ici hs
 
 end ProbabilityTheory
