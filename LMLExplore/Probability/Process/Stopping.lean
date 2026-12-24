@@ -31,6 +31,9 @@ which the process dominates its lift.
 
 ## Main statements
 
+* `MeasureTheory.IsStoppingTime.comp`, `MeasureTheory.IsStoppingTime.measurable_comp`: composed
+  with a map that is measurable between two filtrations at every time, a stopping time is a stopping
+  time, and the map is measurable between the σ-algebras of the two stopping times.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
@@ -82,6 +85,32 @@ theorem Adapted.stoppedProcess_of_discrete {ι γ : Type*} [Nonempty ι] [Linear
     {u : ι → Ω → γ} (hu : Adapted f u) {τ : Ω → WithTop ι} (hτ : IsStoppingTime f τ) :
     Adapted f (stoppedProcess u τ) :=
   (hu.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted
+
+/-! ### Stopping times composed with a map -/
+
+section Comp
+
+variable {ι Ω' : Type*} [Preorder ι] {mΩ' : MeasurableSpace Ω'} {f : Filtration ι mΩ}
+  {g : Filtration ι mΩ'} {τ : Ω → WithTop ι} {φ : Ω' → Ω}
+
+/-- A stopping time composed with a map that is measurable between two filtrations at every time is
+a stopping time. -/
+theorem IsStoppingTime.comp (hτ : IsStoppingTime f τ) (hφ : ∀ i, Measurable[g i, f i] φ) :
+    IsStoppingTime g fun ω ↦ τ (φ ω) :=
+  fun i ↦ hφ i (hτ i)
+
+/-- A map that is measurable between two filtrations at every time is measurable between the
+σ-algebras of a stopping time `τ` and of its composition with the map: a variable known at `τ`,
+composed with the map, is known at the composed stopping time. -/
+theorem IsStoppingTime.measurable_comp (hτ : IsStoppingTime f τ)
+    (hφ : ∀ i, Measurable[g i, f i] φ) :
+    Measurable[(hτ.comp hφ).measurableSpace, hτ.measurableSpace] φ := by
+  have hφ_iSup : Measurable[⨆ i, g i, ⨆ i, f i] φ := by
+    rw [measurable_iff_comap_le, MeasurableSpace.comap_iSup]
+    exact iSup_mono fun i ↦ (hφ i).comap_le
+  exact fun s hs ↦ ⟨hφ_iSup hs.1, fun i ↦ hφ i (hs.2 i)⟩
+
+end Comp
 
 /-! ### Stopping times in `WithTop ℕ` at the cast of a natural number
 
