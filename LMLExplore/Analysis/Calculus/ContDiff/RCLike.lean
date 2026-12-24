@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Calculus.ContDiff.RCLike
-import Mathlib.Analysis.Calculus.ContDiff.Operations
+import Mathlib.Analysis.Calculus.ContDiff.Comp
 import TauCeti.Analysis.Calculus.FDeriv.Remainder
 
 /-!
