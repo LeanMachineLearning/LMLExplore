@@ -69,7 +69,8 @@ The main consequences are:
 * the parameter-free regret bound of one-dimensional online linear optimization for a general clock
   (`krichevskyTrofimov_regret_le_of_abs_le_mul`), hence for the adaptive KT algorithm
   `OnlineLearner.adaptiveKrichevskyTrofimovOCO`
-  (`OnlineLearner.hasRegretBound_adaptiveKrichevskyTrofimovOCO`);
+  (`OnlineLearner.hasRegretBound_adaptiveKrichevskyTrofimovOCO`); this bound is nondecreasing in the
+  final time of the clock (`sqrt_mul_log_le_sqrt_mul_log`);
 * the parameter-free regret bound of the KT algorithm (`krichevskyTrofimov_regret_le`), for
   the learner `OnlineLearner.krichevskyTrofimovOCO`
   (`OnlineLearner.hasRegretBound_krichevskyTrofimovOCO`), and with the horizon replaced by the
@@ -437,6 +438,16 @@ theorem mul_prod_one_add_mul_le_mul_wealth (hε : 0 ≤ ε) (hn : 1 ≤ n)
 end Wealth
 
 section Regret
+
+/-- For `ε, u ≥ 0`, the term `√(2 A log (e u A / ε + 1))` of the regret bounds of the
+Krichevsky–Trofimov algorithms is nondecreasing in the final time `A ≥ 0` of the clock. -/
+lemma sqrt_mul_log_le_sqrt_mul_log {ε u A A' : ℝ} (hε : 0 ≤ ε) (hu : 0 ≤ u) (hA : 0 ≤ A)
+    (h : A ≤ A') : √(2 * A * log (exp 1 * u * A / ε + 1)) ≤
+      √(2 * A' * log (exp 1 * u * A' / ε + 1)) := by
+  have hlog : 0 ≤ log (exp 1 * u * A / ε + 1) :=
+    log_nonneg (le_add_of_nonneg_left (by positivity))
+  have hA' : 0 ≤ A' := hA.trans h
+  gcongr
 
 variable {ε L : ℝ} {a g x : ℕ → ℝ} {n : ℕ}
 

@@ -77,15 +77,6 @@ section Clipped
 
 variable {C : Type*} {ε L : ℝ}
 
-/-- The regret bound of the Krichevsky–Trofimov algorithms is nondecreasing in the clock `A`. -/
-private lemma sqrt_mul_log_le_sqrt_mul_log {u A A' : ℝ} (hε : 0 < ε) (hu : 0 ≤ u) (hA : 0 ≤ A)
-    (h : A ≤ A') : √(2 * A * log (exp 1 * u * A / ε + 1)) ≤
-      √(2 * A' * log (exp 1 * u * A' / ε + 1)) := by
-  have hlog : 0 ≤ log (exp 1 * u * A / ε + 1) :=
-    log_nonneg (le_add_of_nonneg_left (by positivity))
-  have hA' : 0 ≤ A' := hA.trans h
-  gcongr
-
 /-- **The regret bound of the adaptive Krichevsky–Trofimov algorithm clipped to `[0, ∞)`**: for
 `ε, L > 0`, on linear losses `g t` with `|g t| ≤ L`, the regret against every `u ≥ 0` after `n`
 rounds is at most `u L √(2 A log (e u A / ε + 1)) + ε L` with `A = (∑ t < n, |g t|) / L`. -/
@@ -101,7 +92,7 @@ theorem hasRegretBound_clipNonneg_adaptiveKrichevskyTrofimovOCO (hε : 0 < ε) (
   rw [abs_of_nonneg hu]
   gcongr u * L * ?_ + _
   -- the surrogate losses are at most the losses in absolute value
-  refine sqrt_mul_log_le_sqrt_mul_log hε hu (by positivity) ?_
+  refine sqrt_mul_log_le_sqrt_mul_log hε.le hu (by positivity) ?_
   gcongr ?_ / L
   refine sum_le_sum fun t _ ↦ ?_
   rw [closedLoopFeedback_eq]
@@ -193,7 +184,7 @@ theorem sleepingRegret_run_sleepingKrichevskyTrofimov_le_sum {s : Finset ι} (hR
   have hN : (∑ t ∈ range n, |g t i|) / R ≤ ∑ t ∈ range n, a t i := by
     rw [div_le_iff₀ hR, sum_mul]
     exact sum_le_sum fun t ht ↦ hg_le t (mem_range.1 ht) i
-  have hsqrt := sqrt_mul_log_le_sqrt_mul_log (hε i hi) (hu i hi) (by positivity) hN
+  have hsqrt := sqrt_mul_log_le_sqrt_mul_log (hε i hi).le (hu i hi) (by positivity) hN
   linarith [mul_le_mul_of_nonneg_left hsqrt (mul_nonneg hR.le (hu i hi))]
 
 /-- **Sleeping regret of the parameter-free sleeping-experts learner** [Ora, Remark 13.16], here
