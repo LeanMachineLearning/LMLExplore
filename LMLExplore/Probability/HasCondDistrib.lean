@@ -63,7 +63,7 @@ given the past of a sequence of observations.
   measurable set, then `Y` lies in that set almost surely.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
   conditioned on the event `X = x`, when this event has positive finite mass.
-* `ProbabilityTheory.HasCondDistrib.prodMk_right_of_indepFun`: if `Z` is independent of the pair
+* `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
   `(X, Y)`, then the conditional distribution of `Y` given `X` and `Z` is the one given `X`.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
@@ -305,7 +305,7 @@ lemma HasCondDistrib.map_cond_preimage_singleton [MeasurableSingletonClass 𝓧]
 /-- **Independent information.** If `κ` is the conditional distribution of `Y` given `X` and `Z` is
 independent of the pair `(X, Y)`, under a finite measure, then the conditional distribution of `Y`
 given `X` and `Z` is `κ X`: the kernel `κ.prodMkRight 𝓩` ignores the value of `Z`. -/
-lemma HasCondDistrib.prodMk_right_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩}
+lemma HasCondDistrib.prodMkRight_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩}
     [IsFiniteMeasure P] {Z : Ω → 𝓩} (h : HasCondDistrib Y X κ P) (hZ : AEMeasurable Z P)
     (hind : IndepFun (fun ω ↦ (X ω, Y ω)) Z P) :
     HasCondDistrib Y (fun ω ↦ (X ω, Z ω)) (κ.prodMkRight 𝓩) P := by
@@ -523,7 +523,7 @@ lemma HasCondDistrib.id_sup_of_indep [IsFiniteMeasure P] {m' : MeasurableSpace �
     (h : HasCondDistrib (m𝓧 := m) X id η P) (hind : Indep (m ⊔ m𝓧.comap X) m' P) :
     HasCondDistrib (m𝓧 := m ⊔ m') X id
       (Kernel.comap (mα := m) (mγ := m ⊔ m') η id (measurable_id'' le_sup_left)) P := by
-  have h' := h.prodMk_right_of_indepFun (m𝓩 := m') (Z := id) ⟨id, measurable_id'' hm', .rfl⟩ (by
+  have h' := h.prodMkRight_of_indepFun (m𝓩 := m') (Z := id) ⟨id, measurable_id'' hm', .rfl⟩ (by
     rw [IndepFun_iff_Indep (mβ := m.prod m𝓧) (mγ := m'), MeasurableSpace.comap_id,
       MeasurableSpace.comap_prodMk, MeasurableSpace.comap_id]
     exact hind)
