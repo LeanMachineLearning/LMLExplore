@@ -102,9 +102,8 @@ theorem ofReal_mul_log_one_div_le_expectedStoppingTime_mul_add [Fintype ι] [Non
         (ENNReal.ofReal_sum_of_nonneg fun i _ ↦ mul_nonneg measureReal_nonneg hL).trans_le
           (sum_le_sum fun i _ ↦ hchange i)
     _ = ∑ a, N a * ∑ i, klDiv (κ a) (κ' i a) + ENNReal.ofReal (Fintype.card ι * Real.log 2) := by
-        rw [sum_add_distrib, sum_comm, sum_const, card_univ, nsmul_eq_mul,
-          ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast]
-        simp_rw [mul_sum]
+        rw [sum_add_distrib, sum_comm]
+        simp [mul_sum, ENNReal.ofReal_mul]
     _ ≤ (∑ a, N a) * c + ENNReal.ofReal (Fintype.card ι * Real.log 2) := by
         rw [sum_mul]
         gcongr with a
