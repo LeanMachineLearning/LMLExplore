@@ -22,9 +22,9 @@ the law `markovChainLaw π κ` of the chain started from `π`
 characterizes the chains for which the shift is ergodic.
 
 On any measurable space, the shift is ergodic if and only if every measurable closed set of states
-is null or of full measure for `π`. On a countable space, the condition is that the states charged
-by `π` form one communicating class. The states of mass `0` play no role: the chain may have other
-classes, transient or recurrent. The chain may be periodic.
+is null or of full measure for `π`. On a countable space with measurable singletons and for `π ≠ 0`,
+the condition is that the states charged by `π` form one communicating class. The states of mass `0`
+play no role: the chain may have other classes, transient or recurrent. The chain may be periodic.
 
 ## Main statements
 
@@ -38,11 +38,12 @@ In the namespace `ProbabilityTheory.Kernel.Invariant`:
   started at `ω 0` lies almost surely in `A`.
 * `ergodic_shift_markovChainLaw_iff_forall_isClosedSet`: the shift is ergodic if and only if every
   measurable closed set of states is null or of full measure.
-* `ergodic_shift_markovChainLaw_iff_forall_reaches`: on a countable space, the shift is ergodic if
-  and only if every state of nonzero mass reaches every state of nonzero mass.
-* `ergodic_shift_markovChainLaw_iff_exists_communicatingClass_eq`: on a countable space and for
-  `π ≠ 0`, the shift is ergodic if and only if the states of nonzero mass form one communicating
-  class.
+* `ergodic_shift_markovChainLaw_iff_forall_reaches`: on a countable space with measurable
+  singletons, the shift is ergodic if and only if every state of nonzero mass reaches every state of
+  nonzero mass.
+* `ergodic_shift_markovChainLaw_iff_exists_communicatingClass_eq`: on a countable space with
+  measurable singletons and for `π ≠ 0`, the shift is ergodic if and only if the states of nonzero
+  mass form one communicating class.
 
 ## Implementation notes
 
@@ -183,8 +184,9 @@ section Countable
 variable [Countable S] [MeasurableSingletonClass S]
 
 /-- **Ergodicity of a stationary Markov chain on a countable space**, state by state: for a Markov
-kernel with a finite invariant measure `π`, the shift is ergodic for the law of the chain started
-from `π` if and only if every state of nonzero mass for `π` reaches every state of nonzero mass. -/
+kernel on a countable space with measurable singletons, with a finite invariant measure `π`, the
+shift is ergodic for the law of the chain started from `π` if and only if every state of nonzero
+mass for `π` reaches every state of nonzero mass. -/
 theorem Invariant.ergodic_shift_markovChainLaw_iff_forall_reaches (hπ : κ.Invariant π) :
     Ergodic (shift S) (markovChainLaw π κ) ↔
       ∀ x y, π {x} ≠ 0 → π {y} ≠ 0 → κ.Reaches x y := by
@@ -203,10 +205,10 @@ theorem Invariant.ergodic_shift_markovChainLaw_iff_forall_reaches (hπ : κ.Inva
     · exact .inl (measure_eq_zero_iff_ae_notMem.2 (ae_iff_of_countable.2 fun x hx hxs' ↦
         hxs ⟨x, hxs', hx⟩))
 
-/-- **Ergodicity of a stationary Markov chain on a countable space.** For a Markov kernel with a
-nonzero finite invariant measure `π`, for instance an invariant probability measure, the shift is
-ergodic for the law of the chain started from `π` if and only if the states of nonzero mass for `π`
-form one communicating class. -/
+/-- **Ergodicity of a stationary Markov chain on a countable space.** For a Markov kernel on a
+countable space with measurable singletons, with a nonzero finite invariant measure `π`, for
+instance an invariant probability measure, the shift is ergodic for the law of the chain started
+from `π` if and only if the states of nonzero mass for `π` form one communicating class. -/
 theorem Invariant.ergodic_shift_markovChainLaw_iff_exists_communicatingClass_eq [NeZero π]
     (hπ : κ.Invariant π) :
     Ergodic (shift S) (markovChainLaw π κ) ↔
