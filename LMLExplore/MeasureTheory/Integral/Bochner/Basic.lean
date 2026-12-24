@@ -63,7 +63,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   for `2 C ≤ c` and a real function `h` with `|h| ≤ C` almost everywhere,
   `𝔼 h / c - (C / c) ^ 2 ≤ 𝔼 log (1 + h / c)`;
   `MeasureTheory.integral_div_two_mul_le_integral_log_one_add_div`: if moreover
-  `2 C ^ 2 ≤ c 𝔼 h`, then `𝔼 h / (2 c) ≤ 𝔼 log (1 + h / c)`.
+  `2 C ^ 2 ≤ c 𝔼 h`, then `𝔼 h / (2 c) ≤ 𝔼 log (1 + h / c)`;
+  `MeasureTheory.three_div_sixteen_mul_sq_le_integral_log_one_add_div`: if `𝔼 h ≥ Δ > 0` and
+  `2 C ^ 2 ≤ c Δ ≤ 4 C ^ 2`, then `3 / 16 * (Δ / C) ^ 2 ≤ 𝔼 log (1 + h / c)`.
 * `MeasureTheory.ae_of_mem_span`, `MeasureTheory.isFiniteMeasure_of_mem_span`,
   `MeasureTheory.integrable_of_mem_span`: almost everywhere properties, finiteness and
   integrability pass from a set `S` of measures to the finite nonnegative combinations of members
@@ -316,6 +318,30 @@ lemma integral_div_two_mul_le_integral_log_one_add_div {h : Ω → ℝ} {C c : �
     rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity)]
     nlinarith
   linarith [(by field_simp : (∫ ω, h ω ∂P) / c = 2 * ((∫ ω, h ω ∂P) / (2 * c)))]
+
+/-- Under a probability measure, let `h` be an almost everywhere measurable real function with
+`|h| ≤ C` almost everywhere and mean at least `Δ > 0`. For a scale `c` with
+`2 C ^ 2 ≤ c Δ ≤ 4 C ^ 2`, the logarithm of `1 + h / c` has mean at least `3 / 16 * (Δ / C) ^ 2`. -/
+lemma three_div_sixteen_mul_sq_le_integral_log_one_add_div {h : Ω → ℝ} {C c Δ : ℝ}
+    (hh : AEMeasurable h P) (hhC : ∀ᵐ ω ∂P, |h ω| ≤ C) (hΔ : 0 < Δ) (hΔh : Δ ≤ ∫ ω, h ω ∂P)
+    (hc : 2 * C ^ 2 ≤ c * Δ) (hc' : c * Δ ≤ 4 * C ^ 2) :
+    3 / 16 * (Δ / C) ^ 2 ≤ ∫ ω, Real.log (1 + h ω / c) ∂P := by
+  have hΔC : Δ ≤ C := hΔh.trans ((le_abs_self _).trans
+    (by simpa using norm_integral_le_of_norm_le_const (f := h) hhC))
+  have hC : 0 < C := hΔ.trans_le hΔC
+  have hc0 : 0 < c := pos_of_mul_pos_left ((by positivity : 0 < 2 * C ^ 2).trans_le hc) hΔ.le
+  refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh (by nlinarith) hhC)
+  calc 3 / 16 * (Δ / C) ^ 2
+  _ ≤ Δ / c - (C / c) ^ 2 := by
+    -- with `y = c Δ`, this is `(3 y - 4 C ^ 2) (4 C ^ 2 - y) ≥ 0`
+    rw [← sub_nonneg]
+    have h : Δ / c - (C / c) ^ 2 - 3 / 16 * (Δ / C) ^ 2 =
+        (3 * (c * Δ) - 4 * C ^ 2) * (4 * C ^ 2 - c * Δ) / (16 * c ^ 2 * C ^ 2) := by
+      field_simp
+      ring
+    rw [h]
+    exact div_nonneg (mul_nonneg (by nlinarith) (by linarith)) (by positivity)
+  _ ≤ (∫ ω, h ω ∂P) / c - (C / c) ^ 2 := by gcongr
 
 section Combination
 

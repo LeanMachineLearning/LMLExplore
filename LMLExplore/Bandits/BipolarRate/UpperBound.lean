@@ -237,8 +237,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   set K : (ℕ → 𝓧) → ℝ≥0∞ := fun x ↦
     ENat.toENNReal (hittingAfter (seqBlockProd m V) (Set.Ici (c n)) 0 x) with hK
   have hKm : Measurable K := Measurable.of_discrete.comp
-    (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ _ le_rfl)
-      (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici).measurable'
+    (measurable_hittingAfter (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici)
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
   rw [h.lintegral_pullCount_eq_arrayMeasure, ← hrow.lintegral_comp hKm.aemeasurable,
     ← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]

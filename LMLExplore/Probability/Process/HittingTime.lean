@@ -49,6 +49,8 @@ occurs.
   lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
+* `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
+  measurable functions is measurable.
 * `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
   a process lies in its set at time `k` is at most `m` times the hitting time of that set.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
@@ -142,6 +144,13 @@ theorem hittingAfter_apply_le_of_forall_mem [WellFoundedLT ι] {β β' : Type*} 
   | coe k =>
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     exact (hittingAfter_le_of_mem hi.1 (h i hi.1 his)).trans (mod_cast hi.2)
+
+/-- The hitting time after `n` of a measurable set by a sequence of measurable functions is
+measurable. -/
+theorem measurable_hittingAfter {mΩ : MeasurableSpace Ω} {β : Type*} [MeasurableSpace β]
+    {u : ℕ → Ω → β} (hu : ∀ i, Measurable (u i)) {s : Set β} (hs : MeasurableSet s) {n : ℕ} :
+    Measurable (hittingAfter u s n) :=
+  (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ mΩ le_rfl) hu hs).measurable'
 
 /-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If a time `t` is at most
 `k m` whenever the process `S` lies in `s` at a time `k`, then `t` is at most `m` times the hitting

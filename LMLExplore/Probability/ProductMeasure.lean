@@ -9,6 +9,7 @@ public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
+public import Mathlib.Probability.UniformOn
 public import TauCeti.Probability.Ergodic.BernoulliShift
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
@@ -31,7 +32,8 @@ coordinate has a property that almost every point of its factor has. With the fi
 `Filtration.piLE` of the first coordinates, whose time `n` has seen the coordinates `0, …, n`, the
 coordinate `n + 1` is independent of time `n`. The likelihood ratio of two products on the first `n`
 coordinates, time `n` of `Filtration.piLT`, is the product of the `n` likelihood ratios of the
-factors.
+factors. For independent fair bits, the probabilities that a bit is `1` are computed, also when
+conditioned on one of the bits.
 
 If `Q + ∑ i, b i • P i = ∑ i, c i • P i` for a probability measure `Q` and probability measures
 `P i`, two functions of the first `N` observations with equal integrals under the i.i.d. law of
@@ -59,6 +61,13 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.ae_eventually_lt_exp_of_lintegral_le`: functions of the first `n` terms with
   bounded mean under the product law are eventually below `exp (n ε)` almost surely, by Markov's
   inequality and the Borel–Cantelli lemma.
+* `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
+  events of two different coordinates are independent.
+* `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
+  `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of a family of independent
+  fair bits is `1` with probability `1 / 2`, alone or next to a coordinate of law `ν`.
+* `ProbabilityTheory.infinitePi_uniformOn_cond_setOf_eq_true`: conditioned on the `k`-th bit being
+  `1`, the `k`-th bit is `1` almost surely and every other bit is `1` with probability `1 / 2`.
 * `MeasureTheory.Measure.ae_forall_apply_infinitePi`: if, for each `i` of a countable index type,
   `p i` holds almost everywhere under `μ i`, then almost surely under `Measure.infinitePi μ` every
   coordinate `x i` satisfies `p i`.
@@ -588,6 +597,72 @@ end MeasureTheory
 namespace ProbabilityTheory
 
 open MeasureTheory
+
+/-- Under a product of probability measures, events of two different coordinates are independent. -/
+theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] (μ : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    {i j : ι} (hij : i ≠ j) {s : Set (X i)} {t : Set (X j)} (hs : MeasurableSet s)
+    (ht : MeasurableSet t) :
+    IndepSet (Function.eval i ⁻¹' s) (Function.eval j ⁻¹' t) (Measure.infinitePi μ) :=
+  (indepSet_iff_measure_inter_eq_mul (measurable_pi_apply i hs) (measurable_pi_apply j ht) _).2
+    (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
+      hij).measure_inter_preimage_eq_mul s t hs ht)
+
+/-! ### Independent fair bits -/
+
+section FairBits
+
+variable {ι : Type*}
+
+/-- The event that the `k`-th bit of a family of bits is `1` is measurable. -/
+lemma measurableSet_setOf_apply_eq_true (k : ι) : MeasurableSet {z : ι → Bool | z k = true} :=
+  measurableSet_eq_fun (measurable_pi_apply k) measurable_const
+
+/-- The event that the `k`-th bit of the second coordinate is `1` is measurable. -/
+lemma measurableSet_setOf_snd_eq_true {𝓨 : Type*} [MeasurableSpace 𝓨] (k : ι) :
+    MeasurableSet {x : 𝓨 × (ι → Bool) | x.2 k = true} :=
+  measurable_snd (measurableSet_setOf_apply_eq_true k)
+
+/-- Among independent fair bits, each bit is `1` with probability `1 / 2`. -/
+lemma infinitePi_uniformOn_setOf_eq_true (k : ι) :
+    Measure.infinitePi (fun _ : ι ↦ uniformOn (Set.univ : Set Bool)) {z | z k = true} = 2⁻¹ := by
+  refine ((measurePreserving_eval_infinitePi (fun _ : ι ↦ uniformOn (Set.univ : Set Bool))
+    k).measure_preimage (measurableSet_singleton true).nullMeasurableSet).trans ?_
+  rw [uniformOn_univ]
+  simp
+
+/-- Under the product of a probability measure and of independent fair bits, each bit is `1` with
+probability `1 / 2`. -/
+lemma prod_infinitePi_uniformOn_setOf_snd_eq_true {𝓨 : Type*} [MeasurableSpace 𝓨] (ν : Measure 𝓨)
+    [IsProbabilityMeasure ν] (k : ι) :
+    ν.prod (Measure.infinitePi fun _ : ι ↦ uniformOn (Set.univ : Set Bool)) {x | x.2 k = true} =
+      2⁻¹ :=
+  (measurePreserving_snd.measure_preimage
+    (measurableSet_setOf_apply_eq_true k).nullMeasurableSet).trans
+    (infinitePi_uniformOn_setOf_eq_true k)
+
+/-- For independent fair bits conditioned on the `k`-th bit being `1`, the `k`-th bit is `1` almost
+surely, and every other bit is `1` with probability `1 / 2`. -/
+lemma infinitePi_uniformOn_cond_setOf_eq_true [DecidableEq ι] (j k : ι) :
+    (Measure.infinitePi (fun _ : ι ↦ uniformOn (Set.univ : Set Bool)))[|{z | z k = true}]
+      {z | z j = true} = if j = k then 1 else 2⁻¹ := by
+  rw [cond_apply (measurableSet_setOf_apply_eq_true k)]
+  split_ifs with hjk
+  · rw [hjk, Set.inter_self, infinitePi_uniformOn_setOf_eq_true]
+    exact ENNReal.inv_mul_cancel (by simp) (by simp)
+  · have h := (indepSet_eval_preimage_infinitePi (fun _ : ι ↦ uniformOn (Set.univ : Set Bool))
+      (Ne.symm hjk) (measurableSet_singleton true)
+      (measurableSet_singleton true)).measure_inter_eq_mul
+    -- the two events are the preimages of `{true}` by the coordinates `k` and `j`
+    change Measure.infinitePi _ ({z : ι → Bool | z k = true} ∩ {z : ι → Bool | z j = true}) =
+      Measure.infinitePi _ {z : ι → Bool | z k = true} *
+        Measure.infinitePi _ {z : ι → Bool | z j = true} at h
+    rw [h, infinitePi_uniformOn_setOf_eq_true, infinitePi_uniformOn_setOf_eq_true, ← mul_assoc,
+      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
+
+end FairBits
+
+/-! ### The next term of a sequence -/
 
 variable {X : ℕ → Type*} [mX : ∀ n, MeasurableSpace (X n)]
 

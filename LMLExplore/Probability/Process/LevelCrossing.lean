@@ -251,8 +251,7 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
     ((hX.comp (fun _ ↦ z) fun _ ↦ hzm).lintegral_hittingAfter_sum_lt_top hZm
       (fun j ↦ (hident j).comp hzm) hZpos 1).ne
   have hGm : Measurable fun ω ↦ ENat.toENNReal (G ω) := Measurable.of_discrete.comp
-    (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ _ le_rfl)
-      (fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j) measurableSet_Ici).measurable'
+    (measurable_hittingAfter (fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j) measurableSet_Ici)
   have hGfin : ∀ᵐ ω ∂μ, G ω ≠ ⊤ := by
     filter_upwards [ae_lt_top hGm hGint] with ω hω hG
     exact hω.ne (by rw [hG]; exact ENat.toENNReal_top)
