@@ -73,6 +73,7 @@ of this function is a conclusion; the Weighted Average and Aggregating Algorithm
 * `LMLExplore.ExpConcaveOn.add`, `LMLExplore.ExpConcaveOn.fun_sum`,
   `LMLExplore.ExpConcaveOn.fun_sum_mul`: sums and nonnegative combinations.
 * `LMLExplore.ExpConcaveOn.convexOn`: [Ora, Proposition 7.34] exp-concave functions are convex.
+* `LMLExplore.ExpConcaveOn.apply_lineMap_le`: the increase of an exp-concave function near a point.
 * `Convex.expConcaveOn_of_hasFDerivWithinAt2_mul_apply_sq_le`,
   `LMLExplore.ExpConcaveOn.mul_apply_sq_le_of_hasFDerivWithinAt2`,
   `Convex.expConcaveOn_iff_forall_mul_apply_sq_le`: [Ora, Theorem 7.35] the Hessian criterion.
@@ -241,6 +242,21 @@ theorem convexOn (hf : ExpConcaveOn V α f) (hα : 0 < α) : ConvexOn ℝ V f :=
   have := exp_le_exp.1 (hgm.trans h)
   simp only [smul_eq_mul]
   nlinarith
+
+/-- **Exp-concave functions near a point**: for `α > 0` and an `α`-exp-concave function `f` on `V`,
+moving from `u ∈ V` toward a point `y ∈ V` by a fraction `r ∈ [0, 1)` of the way increases `f` by at
+most `α⁻¹ * log (1 / (1 - r))`, whatever the point `y`. -/
+theorem apply_lineMap_le (hf : ExpConcaveOn V α f) (hα : 0 < α) {u y : E} (hu : u ∈ V)
+    (hy : y ∈ V) {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    f (AffineMap.lineMap u y r) ≤ f u - α⁻¹ * log (1 - r) := by
+  have h := (expConcaveOn_iff.1 hf).2 hu hy (sub_nonneg.2 hr1.le) hr0 (sub_add_cancel 1 r)
+  simp only [smul_eq_mul, ← AffineMap.lineMap_apply_module] at h
+  have hlog := log_le_log (mul_pos (sub_pos.2 hr1) (exp_pos _))
+    ((le_add_of_nonneg_right (mul_nonneg hr0 (exp_pos _).le)).trans h)
+  rw [log_mul (sub_pos.2 hr1).ne' (exp_pos _).ne', log_exp, log_exp] at hlog
+  refine le_of_mul_le_mul_left ?_ hα
+  rw [mul_sub, mul_inv_cancel_left₀ hα.ne']
+  linarith
 
 end ExpConcaveOn
 
