@@ -84,6 +84,9 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.tendsto_log_natCast_add_one_div_natCast`: `log (n + 1) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natCast_mul_add_one_div_natCast`: `log (n (n + 1)) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natFloor_log_div_log`: `log ⌊log n⌋₊ / log n → 0` as `n → ∞`.
+* `Real.exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul`: for `1 < κ c` and a small
+  enough `ε > 0`, for all small enough `δ` the thresholds `(1 + ε) log (1 / δ) + ε T` are below
+  `κ T` from a round `N ≤ c log (1 / δ)` on.
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
@@ -722,30 +725,38 @@ theorem tendsto_log_natFloor_log_div_log :
   gcongr
   exact Nat.floor_le (by linarith)
 
-/-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**
-(the counting step of the asymptotic sample complexity of the GLRT, [GK16, proof of Theorem 14]).
-Let `1 < κ c`, and let `f T ≤ ε T` eventually for every `ε > 0`. For every round `T₀` and every
-finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with `N + S ≤ c log (1 / δ)`
-such that `log (1 / δ) + f T < κ T` for every `T ≥ N`. -/
-lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0} (hκc : 1 < κ * c)
-    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T) (T₀ : ℕ) {S : ℝ≥0∞} (hS : S ≠ ∞) :
-    ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧
-      ∀ T ≥ N, ENNReal.ofReal (log (1 / δ) + f T) < κ * T := by
+/-- **The crossing time of the thresholds `(1 + ε) log (1 / δ) + ε T` by a statistic growing like
+`κ T`** (the counting step of the asymptotic sample complexity of the GLRT,
+[GK16, proof of Theorem 14]). Let `1 < κ c`. There is an `ε > 0` such that, for every round `T₀`
+and every finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with
+`N + S ≤ c log (1 / δ)` such that `ε log (1 / δ) ≤ T` and `(1 + ε) log (1 / δ) + ε T < κ T` for
+every `T ≥ N`. -/
+lemma exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul {κ c : ℝ≥0}
+    (hκc : 1 < κ * c) :
+    ∃ ε > 0, ∀ (T₀ : ℕ) {S : ℝ≥0∞}, S ≠ ∞ →
+      ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧ ∀ T : ℕ, N ≤ T →
+        ε * log (1 / δ) ≤ T ∧ ENNReal.ofReal ((1 + ε) * log (1 / δ) + ε * T) < κ * T := by
   have hκc' : 1 < (κ : ℝ) * c := mod_cast hκc
   have hc : 0 < (c : ℝ) := pos_of_mul_pos_right (one_pos.trans hκc') κ.coe_nonneg
-  -- Choose `η` with `1 / c < η < κ`: if `log (1 / δ) ≤ η T`, the threshold is below `κ T`.
+  -- Choose `η` with `1 / c < η < κ`, and `ε` with `(1 + ε) η + ε < κ`: if `log (1 / δ) ≤ η T`,
+  -- the threshold is below `κ T`.
   obtain ⟨η, hcη, hηκ⟩ : ∃ η, (c : ℝ)⁻¹ < η ∧ η < κ :=
     exists_between ((inv_lt_iff_one_lt_mul₀' hc).2 (by linarith))
   have hη : 0 < η := (inv_pos.2 hc).trans hcη
   have hκ : 0 < (κ : ℝ) := hη.trans hηκ
   have hηc : 0 < (c : ℝ) - η⁻¹ := sub_pos.2 (inv_lt_of_inv_lt₀ hc hcη)
-  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hf ((κ - η) / 2) (by linarith))
-  set M := max (max T₀ T₁) 1
+  obtain ⟨ε, hε, hε_lt⟩ := exists_between
+    (lt_min (div_pos (sub_pos.2 hηκ) (by positivity : 0 < 1 + η)) (inv_pos.2 hη))
+  obtain ⟨hεκ, hεη⟩ := lt_min_iff.1 hε_lt
+  rw [lt_div_iff₀ (by positivity)] at hεκ
+  have hεη' : ε * η ≤ 1 := by simpa [hη.ne'] using mul_le_mul_of_nonneg_right hεη.le hη.le
+  refine ⟨ε, hε, fun T₀ S hS ↦ ?_⟩
+  set M := max T₀ 1
   have hL := tendsto_log_one_div_nhdsGT_zero
   filter_upwards [hL.eventually_ge_atTop ((M + 1 + S.toReal) / (c - η⁻¹)),
     hL.eventually_ge_atTop 0] with δ hLδ hL0
   set L := log (1 / δ)
-  -- From `N = max M ⌈L / η⌉` rounds on, `L ≤ η T`, so that `L + f T < κ T`.
+  -- From `N = max M ⌈L / η⌉` rounds on, `L ≤ η T`.
   set N := max M ⌈L / η⌉₊
   refine ⟨N, by omega, ?_, fun T hT ↦ ?_⟩
   · -- `N + S ≤ M + L / η + 1 + S ≤ c L`.
@@ -766,13 +777,34 @@ lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0}
     have hLT : L ≤ η * T := by
       rw [← div_le_iff₀' hη]
       exact (Nat.le_ceil _).trans (mod_cast (le_max_right _ _).trans hT)
-    have hfT := hT₁ T (by omega)
-    calc ENNReal.ofReal (L + f T)
-    _ < ENNReal.ofReal (κ * T) := by
-      refine (ENNReal.ofReal_lt_ofReal_iff (mul_pos hκ (by linarith))).2 ?_
-      nlinarith
-    _ = κ * T := by
-      rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+    refine ⟨?_, ?_⟩
+    · calc ε * L ≤ ε * (η * T) := by gcongr
+      _ = ε * η * T := by ring
+      _ ≤ 1 * T := by gcongr
+      _ = T := one_mul _
+    · calc ENNReal.ofReal ((1 + ε) * L + ε * T)
+      _ < ENNReal.ofReal (κ * T) := by
+        refine (ENNReal.ofReal_lt_ofReal_iff (mul_pos hκ (by linarith))).2 ?_
+        have h1 : (1 + ε) * L ≤ (1 + ε) * (η * T) := by gcongr
+        nlinarith
+      _ = κ * T := by
+        rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+
+/-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**.
+Let `1 < κ c`, and let `f T ≤ ε T` eventually for every `ε > 0`. For every round `T₀` and every
+finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with `N + S ≤ c log (1 / δ)`
+such that `log (1 / δ) + f T < κ T` for every `T ≥ N`. -/
+lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0} (hκc : 1 < κ * c)
+    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T) (T₀ : ℕ) {S : ℝ≥0∞} (hS : S ≠ ∞) :
+    ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧
+      ∀ T ≥ N, ENNReal.ofReal (log (1 / δ) + f T) < κ * T := by
+  obtain ⟨ε, hε, h⟩ := exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul hκc
+  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hf ε hε)
+  filter_upwards [h (max T₀ T₁) hS, tendsto_log_one_div_nhdsGT_zero.eventually_ge_atTop 0]
+    with δ ⟨N, hN, hNc, hNlt⟩ hδ
+  refine ⟨N, le_of_max_le_left hN, hNc, fun T hT ↦ (ENNReal.ofReal_le_ofReal ?_).trans_lt
+    (hNlt T hT).2⟩
+  nlinarith [hT₁ T ((le_of_max_le_right hN).trans hT)]
 
 /-- **The crossing time of the thresholds `log (1 / δ) + K` by a statistic growing like `κ T`**: for
 `1 < κ c`, a round `T₀` and a finite `S`, for all small enough `δ > 0` there is a round `N ≥ T₀`

@@ -29,7 +29,9 @@ growth rates of the slacks of the sample complexity bounds of sequential algorit
 * `Real.eventually_le_mul_ofReal_log_of_rpow_inv`: bounds `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for
   every `c' > t` and `s > 1` give `f δ ≤ c log (1 / δ)` for every `c > t`.
 * `Real.tendsto_rpow_div_log_atTop`: `x ^ r / log x → ∞` as `x → ∞` for `r > 0`.
-* `Real.tendsto_natCeil_mul_div_log`: `⌈c n⌉₊ / log n → ∞` as `n → ∞` for `c > 0`.
+* `Real.eventually_natCeil_mul_le_mul`: `⌈a n⌉₊ ≤ c n` for all large `n`, for `0 ≤ a < c`.
+* `Real.tendsto_natCeil_mul_div_log`, `Real.tendsto_sqrt_natCeil_mul_div_log`:
+  `⌈c n⌉₊ / log n → ∞` and `√⌈c n⌉₊ / log n → ∞` as `n → ∞` for `c > 0`.
 * `Real.isLittleO_const_natCast`: constants are `o(n)`.
 * `Real.isLittleO_const_sqrt_natCast`, `Real.isLittleO_log_natCast_sqrt_natCast`: constants and
   `log n` are `o(√n)`.
@@ -63,6 +65,13 @@ theorem tendsto_rpow_div_log_atTop {r : ℝ} (hr : 0 < r) :
   exact (tendsto_nhdsWithin_iff.2 ⟨h, hpos⟩).inv_tendsto_nhdsGT_zero.congr fun x ↦ by
     rw [Pi.inv_apply, inv_div]
 
+/-- For `0 ≤ a < c`, `⌈a n⌉₊ ≤ c n` for all large `n`. -/
+theorem eventually_natCeil_mul_le_mul {a c : ℝ} (ha : 0 ≤ a) (hac : a < c) :
+    ∀ᶠ n : ℕ in atTop, (⌈a * n⌉₊ : ℝ) ≤ c * n := by
+  filter_upwards [((tendsto_nat_ceil_mul_div_atTop ha).comp
+    tendsto_natCast_atTop_atTop).eventually_le_const hac, eventually_gt_atTop 0] with n hn hn0
+  exact (div_le_iff₀ (Nat.cast_pos.2 hn0)).1 hn
+
 /-- For `c > 0`, the natural numbers `⌈c n⌉₊` grow faster than `log n`. -/
 theorem tendsto_natCeil_mul_div_log {c : ℝ} (hc : 0 < c) :
     Tendsto (fun n : ℕ ↦ (⌈c * n⌉₊ : ℝ) / log n) atTop atTop := by
@@ -70,6 +79,15 @@ theorem tendsto_natCeil_mul_div_log {c : ℝ} (hc : 0 < c) :
     (((tendsto_rpow_div_log_atTop one_pos).comp tendsto_natCast_atTop_atTop).const_mul_atTop hc)
   rw [Function.comp_apply, rpow_one, ← mul_div_assoc]
   exact div_le_div_of_nonneg_right (Nat.le_ceil _) (log_natCast_nonneg n)
+
+/-- For `c > 0`, `√⌈c n⌉₊` grows faster than `log n`. -/
+theorem tendsto_sqrt_natCeil_mul_div_log {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun n : ℕ ↦ √(⌈c * n⌉₊ : ℝ) / log n) atTop atTop := by
+  refine tendsto_atTop_mono (fun n ↦ ?_)
+    (((tendsto_rpow_div_log_atTop one_half_pos).comp tendsto_natCast_atTop_atTop).const_mul_atTop
+      (sqrt_pos.2 hc))
+  rw [Function.comp_apply, ← sqrt_eq_rpow, ← mul_div_assoc, ← sqrt_mul hc.le]
+  exact div_le_div_of_nonneg_right (sqrt_le_sqrt (Nat.le_ceil _)) (log_natCast_nonneg n)
 
 /-- **Rescaling the confidence level.** If for every `c' > t` and every `s > 1`, a quantity `f` of
 the confidence level satisfies `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for all small enough `δ > 0`,

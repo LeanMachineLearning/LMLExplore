@@ -30,6 +30,7 @@ The primed name follows LML's convention for the statistics of a history (`pullC
 
 * `LMLExplore.empVar'_eq_sub_sq`: the empirical variance is the empirical mean of the squared
   rewards minus the square of the empirical mean.
+* `LMLExplore.empVar'_history_eq_sub_sq`: the same along a run.
 * `LMLExplore.empVar'_history`: along a run, the empirical variance of an arm is that of its
   observations `LMLExplore.armObs`.
 -/
@@ -86,6 +87,18 @@ lemma empVar'_eq_sub_sq (n : ℕ) (h : Hist 𝓞 α ℝ n) (a : α) :
     ← mul_sum, hm, hN']
   field_simp
   ring
+
+/-- Along a run, the empirical variance of an arm is the empirical mean of its squared rewards minus
+the square of the empirical mean of its rewards. -/
+lemma empVar'_history_eq_sub_sq {Ω : Type*} (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → α) (R : ℕ → Ω → ℝ) (a : α)
+    (t : ℕ) (ω : Ω) :
+    empVar' t (history O A R t ω) a =
+      empMean' t (history O A (fun n ω ↦ R n ω ^ 2) t ω) a -
+        empMean' t (history O A R t ω) a ^ 2 := by
+  rw [empVar'_eq_sub_sq]
+  simp only [empMean', sumRewards', pullCount', history, Round.action_mk, Round.feedback_mk]
+  -- the two sides differ in the decidability instances of the conditions `A s ω = a`
+  congr!
 
 /-- The empirical variance of an arm is a measurable function of the history. -/
 @[fun_prop]

@@ -110,7 +110,7 @@ Fixed mean, statistic `x ↦ (x - m) ^ 2`:
   of the exponential family of `𝒩(m, v)` is `𝒩(m, v / (1 - 2 v η))`.
 * `LMLExplore.deriv_cgf_sub_sq_gaussianReal`: the mean map of the family is
   `η ↦ v / (1 - 2 v η)` on `2 v η < 1`.
-* `LMLExplore.not_ae_eq_const_sub_sq_gaussianReal`: for `v ≠ 0`, `x ↦ (x - m) ^ 2` is not almost
+* `LMLExplore.not_ae_eq_const_sub_sq_gaussianReal`: for `v ≠ 0`, `x ↦ (x - x₀) ^ 2` is not almost
   everywhere constant under `𝒩(m, v)`.
 * `LMLExplore.expFamilyMeans_sub_sq_gaussianReal`: for `v ≠ 0`, the means of the family are
   `(0, ∞)`.
@@ -463,18 +463,18 @@ theorem deriv_cgf_sub_sq_gaussianReal (m : ℝ) (v : ℝ≥0) (hη : 2 * v * η 
     Real.coe_toNNReal _ (by positivity)]
   ring
 
-/-- For `v ≠ 0`, the squared deviation `x ↦ (x - m) ^ 2` is not almost everywhere constant under
-`𝒩(m, v)`: it takes each value at most at two points, and the Gaussian law has no atoms. This is
-the nondegeneracy assumption of the mean parametrization of the exponential family of `𝒩(m, v)`
-with this statistic. -/
-lemma not_ae_eq_const_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (c : ℝ) :
-    ¬ (fun x ↦ (x - m) ^ 2) =ᵐ[gaussianReal m v] fun _ ↦ c := by
+/-- For `v ≠ 0`, the squared deviation `x ↦ (x - x₀) ^ 2` from any point `x₀` is not almost
+everywhere constant under `𝒩(m, v)`: it takes each value at most at two points, and the Gaussian law
+has no atoms. This is the nondegeneracy assumption of the mean parametrization of the exponential
+family of `𝒩(m, v)` with this statistic. -/
+lemma not_ae_eq_const_sub_sq_gaussianReal (x₀ m : ℝ) (hv : v ≠ 0) (c : ℝ) :
+    ¬ (fun x ↦ (x - x₀) ^ 2) =ᵐ[gaussianReal m v] fun _ ↦ c := by
   have := nullSingletonClass_gaussianReal (μ := m) hv
   intro h
   obtain ⟨x, hx, hx₁, hx₂⟩ :=
-    (h.and ((Measure.ae_ne _ (m + √c)).and (Measure.ae_ne _ (m - √c)))).exists
-  have hx' : (x - m) ^ 2 = c := hx
-  have hc : (x - m) ^ 2 = √c ^ 2 := by rw [sq_sqrt (hx' ▸ sq_nonneg _), hx']
+    (h.and ((Measure.ae_ne _ (x₀ + √c)).and (Measure.ae_ne _ (x₀ - √c)))).exists
+  have hx' : (x - x₀) ^ 2 = c := hx
+  have hc : (x - x₀) ^ 2 = √c ^ 2 := by rw [sq_sqrt (hx' ▸ sq_nonneg _), hx']
   rcases sq_eq_sq_iff_eq_or_eq_neg.1 hc with h' | h'
   · exact hx₁ (by linarith)
   · exact hx₂ (by linarith)
@@ -529,7 +529,7 @@ theorem natParam_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (hμ : 0 < μ) :
     (gaussianReal m v).natParam (fun x ↦ (x - m) ^ 2) μ = ((v : ℝ)⁻¹ - μ⁻¹) / 2 := by
   have h := two_mul_mul_inv_sub_inv_lt_one hv hμ
   have h_deriv := deriv_cgf_sub_sq_gaussianReal_natParam m hv hμ
-  rw [← h_deriv, Measure.natParam_deriv_cgf (not_ae_eq_const_sub_sq_gaussianReal m hv)
+  rw [← h_deriv, Measure.natParam_deriv_cgf (not_ae_eq_const_sub_sq_gaussianReal m m hv)
     ((mem_interior_integrableExpSet_sub_sq_gaussianReal m hv).2 h), h_deriv]
 
 /-- For `v ≠ 0`, the member of mean `μ > 0` of the exponential family of `𝒩(m, v)` with statistic
@@ -557,7 +557,7 @@ theorem expFamilyDiv_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (hμ : 0 < μ)
     rwa [expFamilyMeans_sub_sq_gaussianReal m one_ne_zero]
   -- `𝒩(m, v)` is the member of mean `v` of the family of `𝒩(m, 1)`.
   rw [← Real.toNNReal_coe (r := v), ← expFamily_natParam_sub_sq_gaussianReal m one_ne_zero hv',
-    Measure.expFamilyDiv_expFamily (not_ae_eq_const_sub_sq_gaussianReal m one_ne_zero)
+    Measure.expFamilyDiv_expFamily (not_ae_eq_const_sub_sq_gaussianReal m m one_ne_zero)
       (interior_subset (Measure.natParam_mem_interior_integrableExpSet (h_means hv')))
       (h_means hμ) (h_means hμ'),
     ← Measure.expFamilyDiv_id_map (by fun_prop), gaussianReal_map_sub_sq,

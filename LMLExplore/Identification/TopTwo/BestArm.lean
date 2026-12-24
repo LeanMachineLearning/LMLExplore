@@ -207,8 +207,8 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
       ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
         empMean' t (history O A Y t ω) ∈ U := by
     obtain ⟨m, hm, G, hG_sum, hG⟩ := h_explore (min ε 1) (lt_min hε one_pos)
-    exact exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h (fun _ ↦ hT) hμ hνμ
-      (min_le_left _ _) (min_le_right _ _) hG_sum hG hm hU
+    exact exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h measurable_id (fun _ ↦ hT)
+      hμ hνμ (min_le_left _ _) (min_le_right _ _) hG_sum hG hm hU
   refine limsup_expectedStoppingTime_div_log_le fun c hc ↦ ?_
   refine task.eventually_expectedStoppingTime_topTwo_le_of_betaCharTime_lt empMean'
     (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha

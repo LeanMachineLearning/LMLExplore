@@ -277,9 +277,10 @@ theorem tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top (hw0 : ∀ n h a, 0 ≤
       Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg _))
     linarith [hω (t₀ T) a]
   -- Forced exploration is sufficient exploration on the sure event.
-  simpa only [Set.univ_inter] using Identification.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top
-    h hν hμ hl hu hlμ hμu (G := fun _ ↦ Set.univ)
-    (fun T ↦ (h_forced T).mono fun _ hω _ ↦ hω) (Real.tendsto_natCeil_sub_div_log _ ht₀)
+  simpa only [Set.univ_inter, id_eq] using
+    Identification.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top
+      h measurable_id hν hμ hl hu hlμ hμu (G := fun _ ↦ Set.univ)
+      (fun T ↦ (h_forced T).mono fun _ hω _ ↦ hω) (Real.tendsto_natCeil_sub_div_log _ ht₀)
 
 end CTracking
 
