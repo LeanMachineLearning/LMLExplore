@@ -23,7 +23,8 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
   finite, so its value as a natural number casts back to it.
 * `ENat.one_le_toNat_min`: the minimum of `t ≥ 1` and `n ≥ 1`, as a natural number, is at
   least `1`.
-* `ENat.toENNReal_add_one`: `ENat.toENNReal (t + 1) = ENat.toENNReal t + 1` for `t : WithTop ℕ`.
+* `ENat.toENNReal_withTop_add`: `ENat.toENNReal (s + t) = ENat.toENNReal s + ENat.toENNReal t` for
+  `s t : WithTop ℕ`; `ENat.toENNReal_add_one` is the case `t = 1`.
 * `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0`
   for `t = ⊤`.
 * `ENat.toNat_withTop_natCast`, `ENat.toENNReal_withTop_natCast`: the values of `ENat.toNat` and
@@ -87,14 +88,20 @@ theorem one_le_toNat_min {t : WithTop ℕ} (ht : 1 ≤ t) {n : ℕ} (hn : 1 ≤ 
   rw [← Nat.cast_le (α := WithTop ℕ), natCast_toNat_min, Nat.cast_one]
   exact le_min ht (mod_cast hn)
 
-/-- The successor `t + 1` of `t : WithTop ℕ` maps to `ENat.toENNReal t + 1`. This is
-`ENat.toENNReal_add` with the addition of `WithTop ℕ`, as in `τ ω + 1` for a random time `τ` with
+/-- The sum `s + t` in `WithTop ℕ` maps to `ENat.toENNReal s + ENat.toENNReal t`. This is
+`ENat.toENNReal_add` with the addition of `WithTop ℕ`, as in `n + τ ω` for a random time `τ` with
 values in `WithTop ℕ`: `simp` does not apply `ENat.toENNReal_add` to such terms, which are not
 `ℕ∞`-typed up to reducible transparency. -/
 @[simp]
+theorem toENNReal_withTop_add (s t : WithTop ℕ) :
+    ENat.toENNReal (s + t : WithTop ℕ) = ENat.toENNReal s + ENat.toENNReal t :=
+  ENat.toENNReal_add s t
+
+/-- The successor `t + 1` of `t : WithTop ℕ` maps to `ENat.toENNReal t + 1`: the case of
+`ENat.toENNReal_withTop_add` for `τ ω + 1`, with `τ` a random time. -/
 theorem toENNReal_add_one (t : WithTop ℕ) :
-    ENat.toENNReal (t + 1 : WithTop ℕ) = ENat.toENNReal t + 1 :=
-  (ENat.toENNReal_add t 1).trans (by rw [ENat.toENNReal_one])
+    ENat.toENNReal (t + 1 : WithTop ℕ) = ENat.toENNReal t + 1 := by
+  simp
 
 /-- The real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0` for `t = ⊤`. -/
 @[simp]

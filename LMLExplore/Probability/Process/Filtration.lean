@@ -48,7 +48,9 @@ filtration of a statistician who sees the observations by pairs.
 * `MeasureTheory.Filtration.measurable_naturalLT`: for `j < i`, `u j` is measurable for
   `naturalLT u hu i`.
 * `MeasureTheory.Filtration.indep_naturalLT`: if the `u i` are independent, `u i` is independent
-  of `naturalLT u hu i`.
+  of `naturalLT u hu i`;
+  `MeasureTheory.Filtration.indep_naturalLT_of_forall_not_lt`: so is, as a whole, any family of
+  variables `u (f k)` whose indices are not before `i`.
 * `MeasureTheory.Filtration.indep_naturalLT_infinitePi`: under a product measure
   `Measure.infinitePi P`, each coordinate is independent of the strict past of the coordinates.
 * `MeasureTheory.Filtration.naturalLT_eval_le_comap`: for the coordinates of `ℕ → β`, the strict
@@ -57,6 +59,8 @@ filtration of a statistician who sees the observations by pairs.
   sums of a measurable process lie in a measurable set is a stopping time of `naturalLT`.
 * `MeasureTheory.Filtration.piLT_zero`, `MeasureTheory.Filtration.piLT_add_one`: for sequences,
   `piLT 0` is trivial and `piLT (n + 1) = piLE n`.
+* `MeasureTheory.Filtration.measurable_piLT_iff`: a map into a product is measurable for time `i`
+  of `piLT` exactly when its coordinates `j < i` are measurable.
 * `MeasureTheory.Filtration.measurable_piLT_initSeg`: for `k ≤ n`, the first `k` terms of a
   sequence are measurable at time `n` of `piLT`.
 * `MeasureTheory.Filtration.piLT_eq_comap_initSeg`: time `n` of `piLT` is the σ-algebra generated
@@ -136,6 +140,17 @@ theorem indep_naturalLT (hu : ∀ i, Measurable (u i)) {μ : Measure Ω} (h_inde
   rw [naturalLT_apply]
   exact h_indep.indep_comap_biSup_comap hu (lt_irrefl i)
 
+/-- If the variables `u i` are independent, any family `u (f k)` of variables whose indices are not
+before `i` is, as a whole, independent of the strict past `naturalLT u hu i`. -/
+theorem indep_naturalLT_of_forall_not_lt (hu : ∀ i, Measurable (u i)) {μ : Measure Ω}
+    (h_indep : iIndepFun u μ) {κ : Type*} {f : κ → ι} {i : ι} (hf : ∀ k, ¬ f k < i) :
+    Indep (MeasurableSpace.comap (fun ω k ↦ u (f k) ω) MeasurableSpace.pi)
+      (naturalLT u hu i) μ := by
+  refine indep_of_indep_of_le_left (indep_iSup_of_disjoint (fun j ↦ (hu j).comap_le) h_indep.iIndep
+    (S := {j | ¬ j < i}) (T := {j | j < i}) (Set.disjoint_left.2 fun _ h h' ↦ h h')) ?_
+  let : MeasurableSpace Ω := ⨆ j ∈ {j | ¬ j < i}, MeasurableSpace.comap (u j) inferInstance
+  exact Measurable.comap_le (.of_eval fun k ↦ measurable_biSup_comap u (hf k))
+
 /-- Under a product measure `Measure.infinitePi P`, the coordinate `ω i` is independent of the
 strict past `naturalLT` of the coordinates at time `i`: each coordinate is drawn independently of
 the previous ones. -/
@@ -193,6 +208,13 @@ lemma piLT_apply (i : ι) :
 lemma measurable_piLT_apply {i j : ι} (hji : j < i) :
     Measurable[piLT (X := X) i] fun ω ↦ ω j :=
   measurable_naturalLT measurable_pi_apply hji
+
+/-- A map `v` into `Π i, X i` is measurable for time `i` of `piLT` exactly when its coordinates
+`j < i` are measurable. -/
+lemma measurable_piLT_iff {α : Type*} {mα : MeasurableSpace α} {v : α → Π i, X i} {i : ι} :
+    Measurable[mα, piLT (X := X) i] v ↔ ∀ j < i, Measurable fun a ↦ v a j := by
+  simp only [measurable_iff_comap_le, piLT_apply, MeasurableSpace.comap_iSup,
+    MeasurableSpace.comap_comp, Function.comp_def, iSup₂_le_iff]
 
 /-- A function that is measurable at time `i` of the strict past `Filtration.piLT` of the
 coordinates only depends on the coordinates `j < i`, as `Measurable.dependsOn_of_piLE` for
@@ -383,15 +405,10 @@ lemma _root_.Measurable.eq_of_forall_lt_of_isStoppingTime {Z : Type*} [Measurabl
 lemma measurable_update_piLT (n : ℕ) :
     @Measurable _ _ ((piLT (X := X) n).prod inferInstance) (piLT (X := X) (n + 1))
       fun p : (Π n, X n) × X n ↦ Function.update p.1 n p.2 := by
-  rw [measurable_iff_comap_le, piLT_apply, MeasurableSpace.comap_iSup]
-  refine iSup_le fun j ↦ ?_
-  rw [MeasurableSpace.comap_iSup]
-  refine iSup_le fun hj ↦ ?_
-  rw [MeasurableSpace.comap_comp]
-  refine Measurable.comap_le ?_
+  refine measurable_piLT_iff.2 fun j hj ↦ ?_
   rcases eq_or_ne j n with rfl | hjn
-  · simpa [Function.comp_def] using measurable_snd
-  · simp only [Function.comp_def, Function.update_of_ne hjn]
+  · simpa using measurable_snd
+  · simp only [Function.update_of_ne hjn]
     exact (measurable_piLT_apply (by omega)).comp measurable_fst
 
 /-- A function that is measurable at time `n + 1` of the strict past `Filtration.piLT`, evaluated

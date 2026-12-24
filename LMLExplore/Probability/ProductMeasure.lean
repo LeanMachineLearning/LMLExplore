@@ -256,23 +256,18 @@ terms, for `a + L ≤ n`: the shift by `a` is measurable from time `n` to time `
 function of the first `n` terms. -/
 lemma measurable_piLT_shift_iterate {a L n : ℕ} (hn : a + L ≤ n) :
     Measurable[Filtration.piLT n, Filtration.piLT L] (shift 𝓧)^[a] := by
-  rw [measurable_iff_comap_le, Filtration.piLT_apply]
-  simp only [MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp]
-  refine iSup₂_le fun i hi ↦ Measurable.comap_le ?_
-  simp only [Function.comp_def, shift_iterate_apply]
+  refine Filtration.measurable_piLT_iff.2 fun i hi ↦ ?_
+  simp only [shift_iterate_apply]
   exact Filtration.measurable_piLT_apply (by omega)
 
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :
     IndepFun (initSeg t) ((shift 𝓧)^[t]) (Measure.infinitePi fun _ : ℕ ↦ P) := by
-  have h := (iIndepFun_infinitePi (P := fun _ : ℕ ↦ P) (X := fun _ x ↦ x)
-    (fun _ ↦ measurable_id)).indepFun_set (Set.Iio t) (Set.Ici t)
-    (Set.disjoint_left.2 fun i (hi : i < t) (hi' : t ≤ i) ↦ (not_lt.2 hi') hi)
-    (fun i ↦ measurable_pi_apply i)
-  rw [shift_iterate_eq_reindex, initSeg_def]
-  exact h.comp (φ := fun (y : Set.Iio t → 𝓧) (i : Fin t) ↦ y ⟨i, i.isLt⟩)
-    (ψ := fun (y : Set.Ici t → 𝓧) (i : ℕ) ↦ y ⟨i + t, Nat.le_add_left t i⟩)
-    (by fun_prop) (by fun_prop)
+  rw [IndepFun_iff_Indep, ← Filtration.piLT_eq_comap_initSeg, Filtration.piLT_eq_naturalLT,
+    shift_iterate_eq_reindex]
+  exact (Filtration.indep_naturalLT_of_forall_not_lt measurable_pi_apply
+    (iIndepFun_infinitePi (P := fun _ : ℕ ↦ P) (X := fun _ x ↦ x) fun _ ↦ measurable_id)
+    fun k ↦ by omega).symm
 
 /-- Under an i.i.d. law, a function of the first `t` terms is independent of a function of the
 terms after them: the expectation of their product is the product of their expectations. -/
