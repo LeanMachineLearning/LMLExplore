@@ -20,7 +20,9 @@ inequality `(μ.withDensity f).trim hm ≤ (μ.withDensity g).trim hm` between t
 two measures with densities to `m`, and it extends from indicators to every `m`-measurable weight
 `Y : Ω → ℝ≥0∞`: `∫⁻ Y * f ≤ ∫⁻ Y * g`. This is how a known factor is pulled out of a conditional
 expectation in `ℝ≥0∞`, the step behind every bound on a product of a predictable factor and a
-conditionally bounded increment.
+conditionally bounded increment. In the same way, if the measure of density `f` with respect to `ν`
+is at most `μ` on `m`, then `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for every `m`-measurable `Y`: this is a change
+of measure for the functions known at `m`.
 
 The file also collects integration identities against measures with density: exchanging the
 density and the integrand, inverting a density, and normalizing a density by its integral when
@@ -38,6 +40,10 @@ formula, where the normalizing constant is the marginal density of the data).
 * `MeasureTheory.setLIntegral_mul_le_setLIntegral_mul_of_forall_setLIntegral_le`,
   `MeasureTheory.setLIntegral_mul_eq_setLIntegral_mul_of_forall_setLIntegral_eq`: the same over an
   `m`-measurable set.
+* `MeasureTheory.lintegral_mul_le_lintegral_of_trim_withDensity_le`,
+  `MeasureTheory.lintegral_mul_eq_lintegral_of_trim_withDensity_eq`: if the restriction to `m` of
+  the measure of density `f` with respect to `ν` is at most that of `μ`, then
+  `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for every `m`-measurable `Y`, and the same with equalities.
 * `MeasureTheory.lintegral_withDensity_inv_eq_lintegral_div`: integrating against the measure of
   density `X⁻¹` is integrating `Y / X`.
 * `MeasureTheory.lintegral_withDensity_comm`: integrating `f` against the measure of density `g`
@@ -153,6 +159,23 @@ theorem setLIntegral_mul_eq_setLIntegral_mul_of_forall_setLIntegral_eq (hm : m �
   rw [← lintegral_indicator (hm s hs), ← lintegral_indicator (hm s hs)]
   simp_rw [indicator_mul_left]
   exact lintegral_mul_eq_lintegral_mul_of_forall_setLIntegral_eq hm hf hg h (hY.indicator hs)
+
+/-- **Change of measure on a sub-σ-algebra, without absolute continuity.** If on the σ-algebra `m`
+the measure of density `f` with respect to `ν` is at most `μ`, then `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for
+every `m`-measurable `Y : Ω → ℝ≥0∞`. -/
+theorem lintegral_mul_le_lintegral_of_trim_withDensity_le {ν : Measure Ω} (hm : m ≤ mΩ)
+    (hf : AEMeasurable f ν) (h : (ν.withDensity f).trim hm ≤ μ.trim hm) (hY : Measurable[m] Y) :
+    ∫⁻ ω, Y ω * f ω ∂ν ≤ ∫⁻ ω, Y ω ∂μ := by
+  rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY, ← lintegral_trim hm hY]
+  exact lintegral_mono' h le_rfl
+
+/-- **Change of measure on a sub-σ-algebra.** If on the σ-algebra `m` the measure of density `f`
+with respect to `ν` is `μ`, then `∫⁻ Y * f ∂ν = ∫⁻ Y ∂μ` for every `m`-measurable
+`Y : Ω → ℝ≥0∞`. -/
+theorem lintegral_mul_eq_lintegral_of_trim_withDensity_eq {ν : Measure Ω} (hm : m ≤ mΩ)
+    (hf : AEMeasurable f ν) (h : (ν.withDensity f).trim hm = μ.trim hm) (hY : Measurable[m] Y) :
+    ∫⁻ ω, Y ω * f ω ∂ν = ∫⁻ ω, Y ω ∂μ := by
+  rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY, h, lintegral_trim hm hY]
 
 /-- The integral of `Y` against the measure of density `X⁻¹` with respect to `μ` is the integral of
 `Y / X` against `μ`. -/
