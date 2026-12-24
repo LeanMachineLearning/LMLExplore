@@ -55,11 +55,17 @@ The statements about all the decisions assume that there are at least two action
 that the rewards start after all the decisions and not after the horizon,
 `W + height A n ≤ T ≤ H`. We call this assumption (R).
 
+* `LMLExplore.ReinforcementLearning.exists_hardState_equiv`: for `S ≥ 6` states, `A ≥ 2` actions
+  and a horizon `H` at least three times the height of the tree, a choice of the parameters with a
+  number of decisions between `H S A / 16` and `H S A / 3`.
 * `LMLExplore.ReinforcementLearning.exists_forall_value_hardMDP_wait`: under (R), every
   deterministic policy has a decision `i` such that its value from the waiting state at a step
   `h < W` is `(H - T) p i`, for all `p`.
 * `LMLExplore.ReinforcementLearning.mul_le_optValue_hardMDP_wait`: under (R), the optimal value from
   the waiting state at the step `0` is at least `(H - T) p i` for every decision `i`.
+* `LMLExplore.ReinforcementLearning.mul_sub_le_optValue_sub_value_hardMDP_update`: under (R), when
+  `p` is changed to `q` at a decision `i`, a policy that makes another decision `k` is suboptimal
+  by at least `(H - T) (q - p k)`.
 * `LMLExplore.ReinforcementLearning.integral_value_hardMDP_update_sub`,
   `LMLExplore.ReinforcementLearning.klDiv_statesKernel_hardMDP_update`: the change of the value of a
   policy, and the relative entropy between the laws of the state sequence of an episode, when `p`
@@ -165,6 +171,50 @@ lemma card_hardKey {A n W : ℕ} {𝓐 : Type*} [Fintype 𝓐] :
     · simp only [mem_coe, mem_leaves] at hj
       exact ⟨⟨j, hj.1⟩, by simpa using hj.2, rfl⟩
   rw [Fintype.card_prod, Fintype.card_prod, h, Fintype.card_fin]
+
+/-- For `A ≥ 2`, `n ≥ 3` and `H ≥ 6`, the number `m` of decisions with `⌊H / 3⌋` waiting steps
+satisfies `8 ≤ m` and `H S A / 16 ≤ m ≤ H S A / 3`, where `S = n + 3` is the number of states. -/
+lemma card_hardKey_bounds {n H : ℕ} {𝓐 : Type*} [Fintype 𝓐] (hA : 2 ≤ Fintype.card 𝓐) (hn : 3 ≤ n)
+    (hH : 6 ≤ H) :
+    8 ≤ Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
+      H * (n + 3) * Fintype.card 𝓐 ≤ 16 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
+      3 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ≤
+        H * (n + 3) * Fintype.card 𝓐 := by
+  rw [card_hardKey]
+  set A := Fintype.card 𝓐
+  have hL := le_two_mul_card_leaves hA n
+  have hL' := card_leaves_le A n
+  refine ⟨?_, ?_, ?_⟩
+  · exact Nat.mul_le_mul (show 2 ≤ H / 3 by omega)
+      (Nat.mul_le_mul (show 2 ≤ #(leaves A n) by omega) hA)
+  · calc H * (n + 3) * A ≤ (4 * (H / 3)) * (4 * #(leaves A n)) * A := by gcongr <;> omega
+      _ = 16 * (H / 3 * (#(leaves A n) * A)) := by ring
+  · calc 3 * (H / 3 * (#(leaves A n) * A)) = (3 * (H / 3)) * #(leaves A n) * A := by ring
+      _ ≤ H * (n + 3) * A := by gcongr <;> omega
+
+/-- **The parameters of the hard MDPs.** For `S ≥ 6` states, `A ≥ 2` actions and `H` at least three
+times the height of the `A`-ary tree with `n = S - 3` nodes, take `W = ⌊H / 3⌋` waiting steps and
+rewards from the step `T = W + height A n` on. Then `0 < W`, `T < H`, `H / 3 ≤ H - T`, and the
+number `m` of decisions satisfies `8 ≤ m` and `H S A / 16 ≤ m ≤ H S A / 3`. -/
+lemma exists_hardState_equiv {𝓢 𝓐 : Type*} [Fintype 𝓢] [Fintype 𝓐] {H : ℕ}
+    (hS : 6 ≤ Fintype.card 𝓢) (hA : 2 ≤ Fintype.card 𝓐)
+    (hH : 3 * height (Fintype.card 𝓐) (Fintype.card 𝓢 - 3) ≤ H) :
+    ∃ n, n ≠ 0 ∧ Nonempty (HardState n ≃ 𝓢) ∧ 0 < H / 3 ∧
+      H / 3 + height (Fintype.card 𝓐) n < H ∧
+      (H / 3 : ℝ) ≤ H - (H / 3 + height (Fintype.card 𝓐) n : ℕ) ∧
+      8 ≤ Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
+      H * Fintype.card 𝓢 * Fintype.card 𝓐 ≤
+        16 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
+      3 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ≤
+        H * Fintype.card 𝓢 * Fintype.card 𝓐 := by
+  obtain ⟨n, hn⟩ : ∃ n, Fintype.card 𝓢 = n + 3 := ⟨Fintype.card 𝓢 - 3, by omega⟩
+  rw [hn, Nat.add_sub_cancel] at hH
+  have hD : 2 ≤ height (Fintype.card 𝓐) n := two_le_height (by omega) (by omega)
+  obtain ⟨hm8, hm16, hm3⟩ := card_hardKey_bounds (n := n) hA (by omega) (show 6 ≤ H by omega)
+  refine ⟨n, by omega, ⟨Fintype.equivOfCardEq (by rw [card_hardState, hn])⟩, by omega, by omega,
+    ?_, hm8, hn ▸ hm16, hn ▸ hm3⟩
+  have : (3 * (H / 3 + height (Fintype.card 𝓐) n : ℕ) : ℝ) ≤ 2 * H := by exact_mod_cast (by omega)
+  linarith
 
 variable {𝓢 𝓐 : Type*} {n : ℕ}
 
@@ -531,6 +581,25 @@ theorem integral_value_hardMDP_update_sub (hxT : x.1 < T) (hTH : T ≤ H) (q : I
   simp only [Set.indicator_apply, Set.mem_singleton_iff] at hind
   simp only [true_and, hind, value_self, integral_zero, zero_add, add_zero, smul_eq_mul]
   ring
+
+omit hx [IsProbabilityMeasure μ] in
+/-- **The other decisions are suboptimal.** Assume that there are at least two actions and that the
+rewards start after all the decisions and not after the horizon, `W + height A n ≤ T ≤ H`. In the
+hard MDP where `p` is changed to `q` at the decision `i`, a policy whose value from the waiting
+state at the step `0` is that of another decision `k` is suboptimal by at least
+`(H - T) (q - p k)`. -/
+lemma mul_sub_le_optValue_sub_value_hardMDP_update (hT : W + height A n ≤ T) (hTH : T ≤ H)
+    (hA : 2 ≤ A) {i k : HardKey A n W 𝓐} (hki : k ≠ i) (q : I) {π : ℕ → Kernel 𝓢 𝓐}
+    (hval : (hardMDP e f W T (Function.update p i.decision q)).value H π 0 (e wait) =
+      (H - T) * Function.update p i.decision q k.decision) :
+    (H - T : ℝ) * (q - p k.decision) ≤
+      (hardMDP e f W T (Function.update p i.decision q)).optValue H 0 (e wait) -
+        (hardMDP e f W T (Function.update p i.decision q)).value H π 0 (e wait) := by
+  have hopt := mul_le_optValue_hardMDP_wait (e := e) (f := f)
+    (p := Function.update p i.decision q) hT hTH hA i
+  rw [Function.update_self] at hopt
+  rw [hval, Function.update_of_ne fun h ↦ hki (HardKey.decision_injective h)]
+  linarith
 
 variable [Nonempty 𝓢] [Nonempty 𝓐]
 

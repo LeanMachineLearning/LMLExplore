@@ -82,26 +82,6 @@ lemma one_div_add_sqrt_le_half {m K ε : ℝ} (hm : 8 ≤ m) (hK : 3 * m ≤ K) 
   have hm' : 1 / m ≤ 1 / 8 := one_div_le_one_div_of_le (by norm_num) hm
   linarith
 
-/-- For `A ≥ 2`, `n ≥ 3` and `H ≥ 6`, the number `m` of decisions with `⌊H / 3⌋` waiting steps
-satisfies `8 ≤ m` and `H S A / 16 ≤ m ≤ H S A / 3`, where `S = n + 3` is the number of states. -/
-lemma card_hardKey_bounds {n H : ℕ} {𝓐 : Type*} [Fintype 𝓐] (hA : 2 ≤ Fintype.card 𝓐) (hn : 3 ≤ n)
-    (hH : 6 ≤ H) :
-    8 ≤ Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
-      H * (n + 3) * Fintype.card 𝓐 ≤ 16 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ∧
-      3 * Fintype.card (HardKey (Fintype.card 𝓐) n (H / 3) 𝓐) ≤
-        H * (n + 3) * Fintype.card 𝓐 := by
-  rw [card_hardKey]
-  set A := Fintype.card 𝓐
-  have hL := le_two_mul_card_leaves hA n
-  have hL' := card_leaves_le A n
-  refine ⟨?_, ?_, ?_⟩
-  · exact Nat.mul_le_mul (show 2 ≤ H / 3 by omega)
-      (Nat.mul_le_mul (show 2 ≤ #(leaves A n) by omega) hA)
-  · calc H * (n + 3) * A ≤ (4 * (H / 3)) * (4 * #(leaves A n)) * A := by gcongr <;> omega
-      _ = 16 * (H / 3 * (#(leaves A n) * A)) := by ring
-  · calc 3 * (H / 3 * (#(leaves A n) * A)) = (3 * (H / 3)) * #(leaves A n) * A := by ring
-      _ ≤ H * (n + 3) * A := by gcongr <;> omega
-
 section Regret
 
 variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐}
@@ -121,20 +101,18 @@ lemma mul_sub_pullCount_le_pseudoRegret [DecidableEq 𝓐] (hT : W + height A n 
     (H - T : ℝ) * (q - p₀) * (K - pullCount (fun t ω ↦ k (X t ω)) i K ω) ≤
       (hardMDP e f W T (Function.update (fun _ ↦ p₀) i.decision q)).pseudoRegret H
         (Measure.dirac (e wait)) (X · ω) K := by
-  have hopt := mul_le_optValue_hardMDP_wait (e := e) (f := f)
-    (p := Function.update (fun _ ↦ p₀) i.decision q) hT hTH hA i
-  rw [Function.update_self] at hopt
   have hcount : (K - pullCount (fun t ω ↦ k (X t ω)) i K ω : ℝ) =
       ∑ t ∈ range K, (1 - if k (X t ω) = i then 1 else 0) := by
     simp [pullCount_eq_sum]
   rw [pseudoRegret_def, hcount, mul_sum]
   refine sum_le_sum fun t _ ↦ ?_
-  rw [integral_dirac, integral_dirac, hk]
+  rw [integral_dirac, integral_dirac]
   split_ifs with hi
-  · rw [hi, Function.update_self]
-    linarith
-  · rw [Function.update_of_ne fun h ↦ hi (HardKey.decision_injective h)]
-    linarith
+  · linarith [value_le_optValue (H := H)
+      (π := (X t ω).toKernel fun _ ↦ measurable_of_countable _) (rewardsIn_hardMDP e f W T
+        (Function.update (fun _ ↦ p₀) i.decision q)) 0 (e wait)]
+  · linarith [mul_sub_le_optValue_sub_value_hardMDP_update (p := fun _ ↦ p₀) hT hTH hA hi q
+      (hk (X t ω) _)]
 
 /-- Under the assumptions of `mul_sub_pullCount_le_pseudoRegret` and for measurable random policies,
 in the hard MDP where the decision `i` has the probability `q` of reaching the good state and the
@@ -251,35 +229,25 @@ theorem exists_sqrt_le_expectedRegret {𝓢 𝓐 𝓨 : Type*} {m𝓢 : Measurab
       √(H ^ 3 * Fintype.card 𝓢 * Fintype.card 𝓐 * K) / 96 ≤
         M.expectedRegret H (Measure.dirac s)
           (trajMeasure alg (Environment.bandit (κ s M))) IT.action K := by
-  obtain ⟨n, hn⟩ : ∃ n, Fintype.card 𝓢 = n + 3 := ⟨Fintype.card 𝓢 - 3, by omega⟩
-  rw [hn] at hS hH hK ⊢
-  rw [Nat.add_sub_cancel] at hH
-  have : NeZero n := ⟨by omega⟩
-  have hD : 2 ≤ height (Fintype.card 𝓐) n := two_le_height (by omega) (by omega)
-  let e : HardState n ≃ 𝓢 := Fintype.equivOfCardEq (by rw [card_hardState, hn])
-  have hbounds := card_hardKey_bounds (n := n) hA (by omega) (show 6 ≤ H by omega)
-  set A := Fintype.card 𝓐
   -- `W = ⌊H / 3⌋` waiting steps, and the rewards start at the step `T = W + height A n`
+  obtain ⟨n, hn, ⟨e⟩, hW, hTH, hHT, hm8, hm16, hm3⟩ := exists_hardState_equiv hS hA hH
+  have : NeZero n := ⟨hn⟩
+  set A := Fintype.card 𝓐
   set W := H / 3
-  have hTH : W + height A n < H := by omega
-  -- the number `m` of decisions is between `H S A / 16` and `H S A / 3`, and at least `8`
   set m := Fintype.card (HardKey A n W 𝓐)
-  obtain ⟨hm8, hm16, hm3⟩ := hbounds
   obtain ⟨p, hp⟩ := exists_le_expectedRegret_hardMDP (e := e) (f := Fintype.equivFin 𝓐)
     (fun p ↦ κ (e wait) (hardMDP e (Fintype.equivFin 𝓐) W (W + height A n) p))
     (fun p p' ↦ hκ _ _ _ _ (hasRewardFn_hardMDP _ _ _ _ p) (hasRewardFn_hardMDP _ _ _ _ p'))
-    le_rfl hTH (by omega) hA alg hm8 (hm3.trans hK)
+    le_rfl hTH hW hA alg hm8 (hm3.trans hK)
   refine ⟨_, _, e wait, hasRewardFn_hardMDP _ _ _ _ p, hardReward_mem_Icc e _, le_trans ?_ hp⟩
-  have hHT : (H / 3 : ℝ) ≤ H - (W + height A n : ℕ) := by
-    have : (3 * (W + height A n) : ℝ) ≤ 2 * H := by exact_mod_cast (by omega)
-    push_cast
-    linarith
-  have hm16' : (H * (n + 3) * A / 16 : ℝ) ≤ m := by
+  have hm16' : (H * Fintype.card 𝓢 * A / 16 : ℝ) ≤ m := by
     rw [div_le_iff₀' (by norm_num)]
     exact_mod_cast hm16
-  calc √(H ^ 3 * (n + 3 : ℕ) * A * K) / 96 = H / 3 * √(H * (n + 3) * A / 16 * K) / 8 := by
-        rw [show (H ^ 3 * (n + 3 : ℕ) * A * K : ℝ) = (4 * H) ^ 2 * (H * (n + 3) * A / 16 * K) by
-          push_cast; ring, Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]
+  calc √(H ^ 3 * Fintype.card 𝓢 * A * K) / 96
+      = H / 3 * √(H * Fintype.card 𝓢 * A / 16 * K) / 8 := by
+        rw [show (H ^ 3 * Fintype.card 𝓢 * A * K : ℝ) =
+          (4 * H) ^ 2 * (H * Fintype.card 𝓢 * A / 16 * K) by ring,
+          Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]
         ring
     _ ≤ (H - (W + height A n : ℕ)) * √(m * K) / 8 := by
         have : (0 : ℝ) ≤ H - (W + height A n : ℕ) := le_trans (by positivity) hHT
