@@ -49,6 +49,7 @@ import Statlib.ForMathlib.EReal
   `c + ∑ i, (log (x i))⁻ + 1 ≤ ∑ i, (log (x i))⁺ + exp c / ∏ i, x i` of `t + 1 ≤ exp t`, for
   `c ≥ 0`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
+* `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
@@ -285,6 +286,13 @@ lemma tendsto_toReal_log_inv_nhdsGT_zero :
   rw [← EReal.coe_le_coe_iff, EReal.coe_toReal (by simpa using hα0.ne')
     (ne_bot_of_le_ne_bot (EReal.coe_ne_bot M) hle)]
   exact hle
+
+/-- The level `log (1/α)`, in `ℝ≥0∞`, tends to `∞` as `α` tends to `0` from above. -/
+lemma tendsto_toENNReal_log_inv_nhdsGT_zero :
+    Tendsto (fun α : ℝ≥0∞ ↦ (log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 ∞) := by
+  have h : Continuous fun α : ℝ≥0∞ ↦ (log α⁻¹).toENNReal :=
+    EReal.continuous_toENNReal.comp (continuous_log.comp continuous_inv)
+  simpa using (h.tendsto 0).mono_left nhdsWithin_le_nhds
 
 /-- A function bounded by `K + log (1/α) * r` on `(0, 1)`, with `K` finite, has
 `limsup_{α → 0} f α / log (1/α) ≤ r`: the constant `K` is negligible against the level

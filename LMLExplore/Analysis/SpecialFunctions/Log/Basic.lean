@@ -55,6 +55,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.tendsto_log_add_one_div_natCast`: if `u n / n` converges, for a nonnegative sequence `u`,
   then `log (u n + 1) / n → 0`.
 * `Real.mul_log_add_lt`: `a log x + b < x` as soon as `x ≥ 2 a log (2 a) + 2 b`, for `a, x > 0`.
+* `Real.exists_forall_mul_log_one_add_le`: for every real `a` and every `ε > 0`, there is `K` with
+  `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`.
 * `Real.log_one_add_div`: `log (1 + y / x) = log (x + y) - log x` for `x ≠ 0` and `x + y ≠ 0`.
 * `Real.log_one_add_sq_le_two_mul_log_add_one`: `log (1 + z²) ≤ 2 log (z + 1)` for `z ≥ 0`.
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
@@ -143,6 +145,10 @@ The two forms of [LRR25, (4.5)] are adapted from
 `Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
 from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
+
+`Real.exists_forall_mul_log_one_add_le` generalizes a lemma on `2 log (1 + x)` of
+`EValuesResearch/ForLMLExplore/EValues/EDetector/LogDelay.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -556,6 +562,24 @@ theorem mul_log_add_lt {a b x : ℝ} (ha : 0 < a) (hx : 0 < x)
       field_simp] at this
     exact this
   linarith
+
+/-- A multiple of `log (1 + x)` is negligible with respect to any linear function: for every real
+`a` and every `ε > 0`, some constant `K` satisfies `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`. -/
+theorem exists_forall_mul_log_one_add_le (a : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ K, ∀ x, 0 ≤ x → a * log (1 + x) ≤ ε * x + K := by
+  rcases le_or_gt a 0 with ha | ha
+  · refine ⟨0, fun x hx ↦ ?_⟩
+    linarith [mul_nonpos_of_nonpos_of_nonneg ha (log_nonneg (by linarith : 1 ≤ 1 + x)),
+      mul_nonneg hε.le hx]
+  refine ⟨ε + a * log (2 * (a / ε)), fun x hx ↦ ?_⟩
+  have h := mul_log_add_lt (a := a / ε) (b := -(a / ε * log (2 * (a / ε)))) (x := 1 + x)
+    (div_pos ha hε) (by linarith) (by linarith)
+  calc a * log (1 + x)
+  _ = ε * (a / ε * log (1 + x) + -(a / ε * log (2 * (a / ε)))) + a * log (2 * (a / ε)) := by
+    field_simp
+    ring
+  _ ≤ ε * (1 + x) + a * log (2 * (a / ε)) := by gcongr
+  _ = ε * x + (ε + a * log (2 * (a / ε))) := by ring
 
 /-- For `δ ∈ (0, 1]`, `log (x / δ) ≤ log (1 / δ) + log x`, with equality for `x ≠ 0`. The
 thresholds `log (r n / δ)` of fixed-confidence identification are thus at most
