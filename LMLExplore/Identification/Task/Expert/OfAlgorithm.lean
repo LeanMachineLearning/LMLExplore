@@ -14,6 +14,7 @@ import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.Design.Round
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import TauCeti.Probability.Process.StoppedValue
 
 /-!
 # Experts from identification algorithms that attain `D*`
@@ -122,18 +123,25 @@ private noncomputable def roundBet (A : IdentAlg Unit α 𝓨 ℐ) (i : ℐ) (δ
     ProbSpace α 𝓨 → ℝ≥0∞ :=
   testBet δ (1 - δ) (stopAnswerProb A i k)
 
-/-- In the array model, the stopping time of `A` and its stopped history form a stopped
-variable. -/
-private lemma isStoppedVar_arrayStoppedHist (A : IdentAlg Unit α 𝓨 ℐ) :
-    IsStoppedVar A.alg (arrayStop A) (arrayStoppedHist A) := by
-  unfold arrayStop arrayStoppedHist
-  rw [IdentAlg.stoppedHist_def, IdentAlg.stoppingTime_def]
-  exact isStoppedVar_hittingAfter A.alg A.stopSet
+/-- The stopping time of `A` in the array model is a stopping time of the filtration of the run. -/
+private lemma isStoppingTime_arrayStop [Countable α] (A : IdentAlg Unit α 𝓨 ℐ) :
+    IsStoppingTime (runFiltration A.alg) (arrayStop A) := by
+  unfold arrayStop
+  rw [IdentAlg.stoppingTime_def]
+  exact (adapted_sigmaHistory_runFiltration A.alg).isStoppingTime_hittingAfter
+    A.measurableSet_stopSet
 
 /-- The stopping time of `A` in the array model is measurable. -/
 private lemma measurable_arrayStop [Countable α] : Measurable (arrayStop A) :=
-  A.measurable_stoppingTime (fun _ ↦ measurable_const) (measurable_action A.alg)
-    (measurable_reward A.alg)
+  (isStoppingTime_arrayStop A).measurable'
+
+/-- In the array model, the history of `A` at its stopping time is known at that time. -/
+private lemma measurable_arrayStoppedHist [Countable α] (A : IdentAlg Unit α 𝓨 ℐ) :
+    Measurable[(isStoppingTime_arrayStop A).measurableSpace] (arrayStoppedHist A) := by
+  unfold arrayStoppedHist
+  rw [IdentAlg.stoppedHist_def]
+  exact (adapted_sigmaHistory_runFiltration A.alg).measurable_stoppedValue
+    (isStoppingTime_arrayStop A)
 
 /-- The probability that the run has stopped by the time `k` and answers `i` is measurable. -/
 private lemma measurable_stopAnswerProb [Countable α] [MeasurableSingletonClass ℐ] :
@@ -149,15 +157,15 @@ private lemma stopAnswerProb_le_one (ω : ProbSpace α 𝓨) : stopAnswerProb A 
   exact Set.indicator_apply_le' (fun _ ↦ A.indicator_output_le_one i _) fun _ ↦ zero_le_one
 
 /-- The entries read by the run stopped at `min τ k` are determined by these entries. -/
-private lemma dependsOnBelow_stoppedShape :
+private lemma dependsOnBelow_stoppedShape [Countable α] :
     DependsOnBelow (stoppedShape A.alg (arrayStop A) k) (stoppedShape A.alg (arrayStop A) k) :=
-  (isStoppedVar_arrayStoppedHist A).dependsOnBelow_stoppedShape k
+  (isStoppingTime_arrayStop A).dependsOnBelow_stoppedShape k
 
 /-- The payoff of the run stopped at `min τ k` is determined by the entries that it reads. -/
-private lemma dependsOnBelow_roundBet :
+private lemma dependsOnBelow_roundBet [Countable α] [MeasurableSingletonClass ℐ] :
     DependsOnBelow (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) := by
-  have h := ((isStoppedVar_arrayStoppedHist A).comp
-    (A.stopSet.indicator fun h ↦ A.output h {i})).dependsOnBelow_indicator k
+  have h := (isStoppingTime_arrayStop A).dependsOnBelow_indicator
+    ((A.measurable_indicator_output i).comp (measurable_arrayStoppedHist A)) k
   refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
   have h' : stopAnswerProb A i k ω' = stopAnswerProb A i k ω := by
     rw [stopAnswerProb]
