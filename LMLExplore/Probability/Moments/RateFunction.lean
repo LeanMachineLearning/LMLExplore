@@ -79,6 +79,8 @@ under which `X` is integrable with mean `x` to a probability measure `P` is at l
   `LMLExplore.rateFunction_eq_top_of_ae_ge`.
 * `LMLExplore.rateFunction_eq_top_of_ae_lt`, `LMLExplore.rateFunction_eq_top_of_ae_gt`: the rate
   function is infinite at the levels `x` with `X < x` almost surely, or `x < X` almost surely.
+* `LMLExplore.rateFunction_ne_top`: for a finite measure `P`, the rate function is finite at the
+  levels `x` with `P(X ≤ x) ≠ 0` and `P(X ≥ x) ≠ 0`.
 
 ## References
 
@@ -471,5 +473,21 @@ theorem rateFunction_eq_top_of_ae_gt (hX : AEMeasurable X P) (h : ∀ᵐ ω ∂P
   exact rateFunction_eq_top_of_ae_lt hX.neg (h.mono fun _ ↦ neg_lt_neg)
 
 end Boundary
+
+/-- For a finite measure `P`, the rate function is finite at every level `x` with `P(X ≤ x) ≠ 0`
+and `P(X ≥ x) ≠ 0`. -/
+theorem rateFunction_ne_top [IsFiniteMeasure P] (hle : P {ω | X ω ≤ x} ≠ 0)
+    (hge : P {ω | x ≤ X ω} ≠ 0) : rateFunction X P x ≠ ⊤ := by
+  have h₁ : 0 < P.real {ω | X ω ≤ x} := ENNReal.toReal_pos hle (measure_ne_top _ _)
+  have h₂ : 0 < P.real {ω | x ≤ X ω} := ENNReal.toReal_pos hge (measure_ne_top _ _)
+  -- the Chernoff bounds `P(X ≤ x) ≤ exp (cgf X P t - t x)` for `t ≤ 0`, `P(X ≥ x) ≤ …` for `t ≥ 0`
+  refine ((rateFunction_le_iff (r := ENNReal.ofReal (max (-log (P.real {ω | X ω ≤ x}))
+    (-log (P.real {ω | x ≤ X ω}))))).2 fun t ht ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt
+    ENNReal.ofReal_lt_top |>.ne
+  rcases le_total t 0 with h0 | h0
+  · refine le_max_of_le_left ?_
+    linarith [(log_le_iff_le_exp h₁).2 (measure_le_le_exp_cgf x h0 ht)]
+  · refine le_max_of_le_right ?_
+    linarith [(log_le_iff_le_exp h₂).2 (measure_ge_le_exp_cgf x h0 ht)]
 
 end LMLExplore
