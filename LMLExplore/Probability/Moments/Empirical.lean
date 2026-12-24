@@ -1,0 +1,328 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import Mathlib.Probability.IdentDistrib
+public import Mathlib.Probability.Moments.Basic
+public import Mathlib.Probability.ProductMeasure
+public import TauCeti.Probability.Process.EmpiricalMeasure
+import LMLExplore.Algebra.Order.BigOperators.Expect
+import LMLExplore.MeasureTheory.Function.L1Space.Integrable
+import LMLExplore.Probability.Moments.Basic
+import Mathlib.Probability.Moments.Variance
+import Mathlib.Probability.StrongLaw
+import TauCeti.Probability.StrongLaw
+
+/-!
+# The empirical mean and the empirical central moments of a real sequence
+
+For a sequence `x` of real numbers, `ProbabilityTheory.empiricalMean x n` is the mean of the first
+`n` terms, and `ProbabilityTheory.empiricalCentralMoment x k n` is the mean of the powers
+`(x i - m) ^ k` of these terms, where `m = empiricalMean x n`. The empirical variance is the case
+`k = 2`. These are the mean and the central moments of the empirical measure of the first `n` terms
+(Tau Ceti's `TauCeti.Probability.empiricalFiniteMeasure`).
+
+Along pairwise independent random variables with the same law, they converge almost surely to the
+mean and to the central moments of this law, as soon as the law has a finite absolute moment of the
+order in question. This covers the bounded random variables, which are in all the `L^k` spaces
+(`MeasureTheory.memLp_of_bounded`).
+
+## Main definitions
+
+* `ProbabilityTheory.empiricalMean x n`: the mean of `x 0, …, x (n - 1)`.
+* `ProbabilityTheory.empiricalCentralMoment x k n`: the central moment of order `k` of
+  `x 0, …, x (n - 1)`.
+
+## Main statements
+
+* `ProbabilityTheory.empiricalMean_comp_eq_integral`,
+  `ProbabilityTheory.empiricalCentralMoment_comp_eq_centralMoment`: the empirical mean and the
+  empirical central moments are an integral and a central moment for the empirical measure.
+* `ProbabilityTheory.empiricalMean_sub_pow`: the change of the center `c` in the means of the powers
+  `(x i - c) ^ k`.
+* `ProbabilityTheory.sum_sub_sq_eq_mul_empiricalCentralMoment_add`: the sum of the squares
+  `(x i - θ) ^ 2` of the first `n` terms is `n` times the sum of the empirical variance and of the
+  square of the difference between the empirical mean and `θ`.
+* `ProbabilityTheory.empiricalCentralMoment_two_le_sub_mul_sub`: for `n ≠ 0` terms in `[a, b]` with
+  empirical mean `m`, the empirical variance is at most `(b - m) (m - a)`.
+* `ProbabilityTheory.tendsto_empiricalCentralMoment`: if the empirical means of the powers of a
+  sequence converge to the moments of a law, up to the order `k`, then the empirical central moment
+  of order `k` converges to that of this law.
+* `ProbabilityTheory.ae_tendsto_empiricalMean`,
+  `ProbabilityTheory.ae_tendsto_empiricalCentralMoment`: the strong laws, for pairwise independent
+  random variables with the same law, integrable and in `L^k` respectively.
+* `ProbabilityTheory.ae_tendsto_empiricalMean_infinitePi`,
+  `ProbabilityTheory.ae_tendsto_empiricalCentralMoment_infinitePi`: the strong laws for a function
+  of the coordinates under a product measure `Measure.infinitePi fun _ : ℕ ↦ Q`.
+
+## Implementation notes
+
+The empirical mean and the empirical central moments are `0` for `n = 0`. The process
+`ProbabilityTheory.sampleMean` of the file `LMLExplore.Probability.Martingale.SampleMean` is the
+empirical mean with a shift of the time: `sampleMean n x = empiricalMean x (n + 1)`.
+
+The strong law for the empirical mean is Mathlib's `ProbabilityTheory.strong_law_ae_real`. The one
+for the central moments applies it to the powers of the random variables, and then expands the
+central moments with the binomial formula.
+
+The definitions and the strong laws are adapted from
+`EValuesResearch/ForLMLExplore/Probability/Moments/Empirical.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`, where the random variables are bounded.
+-/
+
+public section
+
+open MeasureTheory Filter Finset
+open scoped Function Topology
+
+namespace ProbabilityTheory
+
+variable {x y : ℕ → ℝ} {a b : ℝ} {k n : ℕ}
+
+/-! ### The empirical mean -/
+
+/-- The **empirical mean** `(x 0 + ⋯ + x (n - 1)) / n` of the first `n` terms of a real sequence
+`x`. It is `0` for `n = 0`. -/
+noncomputable def empiricalMean (x : ℕ → ℝ) (n : ℕ) : ℝ :=
+  (∑ i ∈ range n, x i) / n
+
+/-- The defining formula of the empirical mean. -/
+lemma empiricalMean_def (x : ℕ → ℝ) (n : ℕ) : empiricalMean x n = (∑ i ∈ range n, x i) / n :=
+  (rfl)
+
+/-- The empirical mean of no term is `0`. -/
+@[simp]
+lemma empiricalMean_zero (x : ℕ → ℝ) : empiricalMean x 0 = 0 := by simp [empiricalMean_def]
+
+/-- `n` times the empirical mean of the first `n` terms is their sum. -/
+lemma mul_empiricalMean (x : ℕ → ℝ) (n : ℕ) : n * empiricalMean x n = ∑ i ∈ range n, x i := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · rw [empiricalMean_def, mul_div_cancel₀ _ (Nat.cast_ne_zero.2 hn)]
+
+/-- The empirical mean of the first `n + 1` terms, from the empirical mean of the first `n`. -/
+lemma empiricalMean_succ (x : ℕ → ℝ) (n : ℕ) :
+    empiricalMean x (n + 1) = (n * empiricalMean x n + x n) / (n + 1) := by
+  rw [mul_empiricalMean, empiricalMean_def, sum_range_succ, Nat.cast_add_one]
+
+/-- The empirical mean of the values of a real function `f` at the first `n` terms of a sequence is
+the integral of `f` for the empirical measure of these terms. -/
+lemma empiricalMean_comp_eq_integral {α : Type*} {mα : MeasurableSpace α}
+    [MeasurableSingletonClass α] (x : ℕ → α) (f : α → ℝ) (n : ℕ) :
+    empiricalMean (fun i ↦ f (x i)) n =
+      ∫ z, f z ∂(TauCeti.Probability.empiricalFiniteMeasure fun i : Fin n ↦ x i : Measure α) := by
+  rw [TauCeti.Probability.integral_empiricalFiniteMeasure_of_measurableSingletonClass,
+    Fintype.card_fin, Fin.sum_univ_eq_sum_range (fun i ↦ f (x i)), empiricalMean_def]
+  simp [div_eq_inv_mul]
+
+/-- The empirical mean is a measurable function of the sequence. -/
+@[fun_prop]
+lemma measurable_empiricalMean (n : ℕ) : Measurable fun x : ℕ → ℝ ↦ empiricalMean x n := by
+  simp_rw [empiricalMean_def]
+  fun_prop
+
+/-- The empirical mean of the first `n` terms is monotone in these terms. -/
+@[gcongr]
+lemma empiricalMean_le_empiricalMean (h : ∀ i < n, x i ≤ y i) :
+    empiricalMean x n ≤ empiricalMean y n := by
+  simp_rw [empiricalMean_def]
+  gcongr with i hi
+  exact h i (mem_range.1 hi)
+
+/-- For `n ≠ 0`, the empirical mean of `n` terms in `[a, b]` is in `[a, b]`. -/
+lemma empiricalMean_mem_Icc (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Set.Icc a b) :
+    empiricalMean x n ∈ Set.Icc a b := by
+  simpa [empiricalMean_def] using
+    sum_div_card_mem_Icc (nonempty_range_iff.2 hn) fun i hi ↦ hx i (mem_range.1 hi)
+
+/-- For `n ≠ 0`, the empirical mean of an affine image of a sequence is the image of its empirical
+mean. -/
+lemma empiricalMean_affine (x : ℕ → ℝ) (a b : ℝ) (hn : n ≠ 0) :
+    empiricalMean (fun i ↦ a + b * x i) n = a + b * empiricalMean x n := by
+  simp [empiricalMean_def, sum_add_distrib, ← mul_sum, add_div, mul_div_assoc, hn]
+
+/-- **Change of the center of the powers**: the mean of the powers `(x i - θ) ^ k` of the first `n`
+terms is a combination of the means of the powers `(x i - c) ^ j` with `j ≤ k`, for any two centers
+`c` and `θ`. -/
+lemma empiricalMean_sub_pow (x : ℕ → ℝ) (c θ : ℝ) (k n : ℕ) :
+    empiricalMean (fun i ↦ (x i - θ) ^ k) n = ∑ j ∈ range (k + 1),
+      empiricalMean (fun i ↦ (x i - c) ^ j) n * (c - θ) ^ (k - j) * k.choose j := by
+  have h (i : ℕ) : x i - θ = (x i - c) + (c - θ) := by ring
+  simp_rw [empiricalMean_def, h, add_pow]
+  rw [sum_comm, sum_div]
+  refine sum_congr rfl fun j _ ↦ ?_
+  rw [← sum_mul, ← sum_mul]
+  ring
+
+/-! ### The empirical central moments -/
+
+/-- The **empirical central moment** of order `k` of the first `n` terms of a real sequence `x`: the
+empirical mean of the powers `(x i - m) ^ k`, where `m` is the empirical mean of these `n` terms.
+The empirical variance is the case `k = 2`. It is `0` for `n = 0`. -/
+noncomputable def empiricalCentralMoment (x : ℕ → ℝ) (k n : ℕ) : ℝ :=
+  empiricalMean (fun i ↦ (x i - empiricalMean x n) ^ k) n
+
+/-- The defining formula of the empirical central moments. -/
+lemma empiricalCentralMoment_def (x : ℕ → ℝ) (k n : ℕ) :
+    empiricalCentralMoment x k n = empiricalMean (fun i ↦ (x i - empiricalMean x n) ^ k) n :=
+  (rfl)
+
+/-- The empirical central moments of no term are `0`. -/
+@[simp]
+lemma empiricalCentralMoment_zero_right (x : ℕ → ℝ) (k : ℕ) :
+    empiricalCentralMoment x k 0 = 0 := by
+  rw [empiricalCentralMoment_def, empiricalMean_zero]
+
+/-- For `n ≠ 0`, the empirical central moment of order `0` is `1`. -/
+@[simp]
+lemma empiricalCentralMoment_zero_left (x : ℕ → ℝ) (hn : n ≠ 0) :
+    empiricalCentralMoment x 0 n = 1 := by
+  simp [empiricalCentralMoment_def, empiricalMean_def _ n, hn]
+
+/-- The empirical central moment of order `1` is `0`: the deviations from the empirical mean sum to
+`0`. -/
+@[simp]
+lemma empiricalCentralMoment_one (x : ℕ → ℝ) (n : ℕ) : empiricalCentralMoment x 1 n = 0 := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · simpa [empiricalCentralMoment_def, neg_add_eq_sub] using
+      empiricalMean_affine x (-empiricalMean x n) 1 hn
+
+/-- The empirical central moment of order `k` of the values of a real function `f` at the first `n`
+terms of a sequence is the central moment of order `k` of `f` for the empirical measure of these
+terms. -/
+lemma empiricalCentralMoment_comp_eq_centralMoment {α : Type*} {mα : MeasurableSpace α}
+    [MeasurableSingletonClass α] (x : ℕ → α) (f : α → ℝ) (k n : ℕ) :
+    empiricalCentralMoment (fun i ↦ f (x i)) k n = centralMoment f k
+      (TauCeti.Probability.empiricalFiniteMeasure fun i : Fin n ↦ x i : Measure α) := by
+  simp only [empiricalCentralMoment_def, centralMoment, Pi.pow_apply, Pi.sub_apply,
+    ← empiricalMean_comp_eq_integral]
+
+/-- The empirical central moments are measurable functions of the sequence. -/
+@[fun_prop]
+lemma measurable_empiricalCentralMoment (k n : ℕ) :
+    Measurable fun x : ℕ → ℝ ↦ empiricalCentralMoment x k n := by
+  simp_rw [empiricalCentralMoment_def, empiricalMean_def _ n]
+  fun_prop
+
+/-- The empirical central moments of even order are nonnegative. -/
+lemma empiricalCentralMoment_nonneg (hk : Even k) (x : ℕ → ℝ) (n : ℕ) :
+    0 ≤ empiricalCentralMoment x k n := by
+  rw [empiricalCentralMoment_def, empiricalMean_def]
+  exact div_nonneg (sum_nonneg fun _ _ ↦ hk.pow_nonneg _) n.cast_nonneg
+
+/-- The empirical central moments of an affine image of a sequence. -/
+lemma empiricalCentralMoment_affine (x : ℕ → ℝ) (a b : ℝ) (k n : ℕ) :
+    empiricalCentralMoment (fun i ↦ a + b * x i) k n = b ^ k * empiricalCentralMoment x k n := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  simp_rw [empiricalCentralMoment_def, empiricalMean_affine x a b hn, add_sub_add_left_eq_sub,
+    ← mul_sub, mul_pow]
+  simpa using empiricalMean_affine (fun i ↦ (x i - empiricalMean x n) ^ k) 0 (b ^ k) hn
+
+/-- **Bias and variance**: the sum of the squares of the differences of the first `n` terms with
+`θ` is `n` times the sum of the empirical variance and of the square of the difference of the
+empirical mean with `θ`. -/
+lemma sum_sub_sq_eq_mul_empiricalCentralMoment_add (x : ℕ → ℝ) (θ : ℝ) (n : ℕ) :
+    ∑ i ∈ range n, (x i - θ) ^ 2 =
+      n * (empiricalCentralMoment x 2 n + (empiricalMean x n - θ) ^ 2) := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  rw [← mul_empiricalMean, empiricalMean_sub_pow x (empiricalMean x n) θ]
+  simp [← empiricalCentralMoment_def, sum_range_succ, hn, add_comm]
+
+/-- For `n ≠ 0` terms in `[a, b]` with empirical mean `m`, the empirical variance is at most
+`(b - m) (m - a)`: the **inequality of Bhatia and Davis** for the empirical measure. -/
+lemma empiricalCentralMoment_two_le_sub_mul_sub (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Set.Icc a b) :
+    empiricalCentralMoment x 2 n ≤ (b - empiricalMean x n) * (empiricalMean x n - a) := by
+  have : NeZero n := ⟨hn⟩
+  rw [empiricalCentralMoment_comp_eq_centralMoment x fun z ↦ z,
+    centralMoment_two_eq_variance (by fun_prop), empiricalMean_comp_eq_integral x fun z ↦ z]
+  refine variance_le_sub_mul_sub ?_ (by fun_prop)
+  rw [TauCeti.Probability.empiricalFiniteMeasure_toMeasure, ae_finsetSum_measure_iff]
+  exact fun i _ ↦ Measure.ae_smul_measure ((ae_dirac_iff measurableSet_Icc).2 (hx i i.isLt)) _
+
+/-! ### Strong laws -/
+
+section StrongLaw
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+
+/-- **From moments to central moments**: let `X` be a real random variable in `L^k` under a finite
+measure. If for every `j ≤ k` the empirical means of the powers `x i ^ j` of a sequence `x` converge
+to the moment of order `j` of `X`, then the empirical central moments of order `k` of `x` converge
+to the central moment of order `k` of `X`. -/
+theorem tendsto_empiricalCentralMoment [IsFiniteMeasure P] {X : Ω → ℝ} (hX : MemLp X k P)
+    (h : ∀ j ≤ k, Tendsto (empiricalMean fun i ↦ x i ^ j) atTop (𝓝 (moment X j P))) :
+    Tendsto (empiricalCentralMoment x k) atTop (𝓝 (centralMoment X k P)) := by
+  rw [centralMoment_eq_sum_moment hX]
+  have hsum (n : ℕ) : empiricalCentralMoment x k n = ∑ j ∈ range (k + 1),
+      empiricalMean (fun i ↦ x i ^ j) n * (-empiricalMean x n) ^ (k - j) * k.choose j := by
+    simpa [empiricalCentralMoment_def] using empiricalMean_sub_pow x 0 (empiricalMean x n) k n
+  rw [funext hsum]
+  refine tendsto_finsetSum _ fun j hj ↦ ((h j (mem_range_succ_iff.1 hj)).mul ?_).mul_const _
+  -- the empirical mean converges if `1 ≤ k`, and only its power `0` appears if `k = 0`
+  rcases k.eq_zero_or_pos with rfl | hk
+  · simp
+  · have hmean : Tendsto (empiricalMean x) atTop (𝓝 P[X]) := by simpa [moment_one] using h 1 hk
+    exact hmean.neg.pow _
+
+/-- **Strong law of large numbers for the empirical mean**: for pairwise independent, identically
+distributed, integrable real random variables, the empirical mean converges almost surely to the
+mean. This is Mathlib's `ProbabilityTheory.strong_law_ae_real`. -/
+theorem ae_tendsto_empiricalMean {X : ℕ → Ω → ℝ} (hint : Integrable (X 0) P)
+    (hindep : Pairwise ((· ⟂ᵢ[P] ·) on X)) (hident : ∀ i, IdentDistrib (X i) (X 0) P P) :
+    ∀ᵐ ω ∂P, Tendsto (empiricalMean fun i ↦ X i ω) atTop (𝓝 P[X 0]) := by
+  simpa only [funext (empiricalMean_def _)] using strong_law_ae_real X hint hindep hident
+
+/-- **Strong law of large numbers for the empirical central moments**: under a finite measure, for
+pairwise independent, identically distributed real random variables in `L^k`, the empirical central
+moment of order `k` converges almost surely to the central moment of order `k` of the common law. -/
+theorem ae_tendsto_empiricalCentralMoment [IsFiniteMeasure P] {X : ℕ → Ω → ℝ}
+    (hX : MemLp (X 0) k P) (hindep : Pairwise ((· ⟂ᵢ[P] ·) on X))
+    (hident : ∀ i, IdentDistrib (X i) (X 0) P P) :
+    ∀ᵐ ω ∂P, Tendsto (empiricalCentralMoment (fun i ↦ X i ω) k) atTop
+      (𝓝 (centralMoment (X 0) k P)) := by
+  have hpow (j : ℕ) : Measurable fun y : ℝ ↦ y ^ j := measurable_id.pow_const j
+  have h : ∀ᵐ ω ∂P, ∀ j ≤ k,
+      Tendsto (empiricalMean fun i ↦ X i ω ^ j) atTop (𝓝 (moment (X 0) j P)) :=
+    ae_all_iff.2 fun j ↦ ae_all_iff.2 fun hj ↦
+      ae_tendsto_empiricalMean (X := fun i ω ↦ X i ω ^ j) (hX.integrable_pow_of_le hj)
+        (fun _ _ hii' ↦ (hindep hii').comp (hpow j) (hpow j)) fun i ↦ (hident i).comp (hpow j)
+  filter_upwards [h] with ω hω using tendsto_empiricalCentralMoment hX hω
+
+end StrongLaw
+
+section InfinitePi
+
+variable {α : Type*} {mα : MeasurableSpace α} {Q : Measure α} [IsProbabilityMeasure Q] {f : α → ℝ}
+
+/-- **Strong law of large numbers for the empirical mean on a product space**: if `f` is integrable
+for a probability measure `Q`, then for almost every sequence `ω` of independent draws from `Q`, the
+empirical mean of the `f (ω i)` converges to the mean of `f`. This is Tau Ceti's
+`TauCeti.Probability.strong_law_ae_infinitePi`. -/
+theorem ae_tendsto_empiricalMean_infinitePi (hf : Integrable f Q) :
+    ∀ᵐ ω ∂Measure.infinitePi fun _ : ℕ ↦ Q,
+      Tendsto (empiricalMean fun i ↦ f (ω i)) atTop (𝓝 Q[f]) := by
+  simpa [funext (empiricalMean_def _), div_eq_inv_mul] using
+    TauCeti.Probability.strong_law_ae_infinitePi Q hf
+
+/-- **Strong law of large numbers for the empirical central moments on a product space**: if `f` is
+in `L^k` for a probability measure `Q`, then for almost every sequence `ω` of independent draws from
+`Q`, the empirical central moment of order `k` of the `f (ω i)` converges to the central moment of
+order `k` of `f`. -/
+theorem ae_tendsto_empiricalCentralMoment_infinitePi (hf : MemLp f k Q) :
+    ∀ᵐ ω ∂Measure.infinitePi fun _ : ℕ ↦ Q,
+      Tendsto (empiricalCentralMoment (fun i ↦ f (ω i)) k) atTop (𝓝 (centralMoment f k Q)) := by
+  have h : ∀ᵐ ω ∂Measure.infinitePi fun _ : ℕ ↦ Q, ∀ j ≤ k,
+      Tendsto (empiricalMean fun i ↦ f (ω i) ^ j) atTop (𝓝 (moment f j Q)) :=
+    ae_all_iff.2 fun j ↦ ae_all_iff.2 fun hj ↦
+      ae_tendsto_empiricalMean_infinitePi (hf.integrable_pow_of_le hj)
+  filter_upwards [h] with ω hω using tendsto_empiricalCentralMoment hf hω
+
+end InfinitePi
+
+end ProbabilityTheory
