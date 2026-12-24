@@ -1,0 +1,148 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import Mathlib.Dynamics.Ergodic.MeasurePreserving
+public import TauCeti.InformationTheory.KullbackLeibler.Projection
+import LMLExplore.InformationTheory.KullbackLeibler.Continuity
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import Mathlib.Dynamics.Ergodic.RadonNikodym
+
+/-!
+# Symmetries and limits of the relative-entropy projection onto a prescribed law
+
+Let `π` be a finite measure on `Ω`, `f : Ω → X` a measurable map and `μ` a finite measure on `X`.
+Tau Ceti's `π.fitLaw f μ` is the measure `π` reweighted along the fibres of `f` by the density of
+`μ` with respect to the law `π.map f` of `f`. If `μ ≪ π.map f`, the law of `f` under `π.fitLaw f μ`
+is `μ`, and `π.fitLaw f μ` minimizes the relative entropy with respect to `π` among the finite
+measures under which `f` has law `μ` (`TauCeti.klDiv_fitLaw_le`). It is the only minimizer if the
+minimum is finite (`TauCeti.eq_fitLaw_of_klDiv_le`): Csiszár's I-projection [Csi75]. If `X` is
+finite with measurable singletons, `f` is a finite measurable partition of `Ω`, and `μ` prescribes
+the masses of its cells `f ⁻¹' {x}`.
+
+This file adds two properties of the projection.
+* **Symmetries.** Let `g : Ω → Ω` preserve `π` and act on the values of `f` through a map `g'`, that
+  is, `f ∘ g = g' ∘ f` almost everywhere. If `g'` preserves `μ`, then `g` preserves
+  `π.fitLaw f μ`. For a countable measurable partition, `g` maps cells into cells, and the condition
+  is that the map `g'` of the cells preserves the prescribed masses. The map `g` need not be
+  invertible, and neither `μ ≪ π.map f` nor a finite relative entropy is needed.
+* **Limits.** For a finite measurable partition, the relative entropies of the projections with
+  respect to the reference measures converge when the masses of the cells and the prescribed masses
+  converge, if the limit of the reference measures charges the cells with a prescribed mass that is
+  not eventually `0`.
+
+## Main statements
+
+* `MeasureTheory.MeasurePreserving.fitLaw`: the symmetries of the projection, for a measurable map
+  to any measurable space.
+* `MeasureTheory.MeasurePreserving.fitLaw_of_measure_preimage_singleton`: the symmetries for a
+  countable measurable partition.
+* `InformationTheory.tendsto_klDiv_fitLaw`: for a finite measurable partition, the relative
+  entropies of the projections converge when the masses of the cells and the prescribed masses
+  converge and every cell of mass `0` under the limit has eventually the prescribed mass `0`.
+
+## Implementation notes
+
+`MeasureTheory.MeasurePreserving.fitLaw` is adapted from
+`MeasureTheory.Measure.map_fitLaw_map_eq_self` in
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/FiniteTilt.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. There `μ` is the law of `f` under a measure that
+`g` preserves, the relative entropy of `μ` with respect to `π.map f` is finite, and the proof goes
+through the uniqueness of the projection. Here the density of `μ` with respect to `π.map f` is
+invariant by `g'`, as the density of two finite invariant measures
+(`MeasureTheory.MeasurePreserving.rnDeriv_comp_aeEq`), and no relative entropy appears.
+
+## References
+
+* [Csi75] I. Csiszár, *I-divergence geometry of probability distributions and minimization
+  problems*, Annals of Probability 3 (1975), 146–158.
+-/
+
+public section
+
+open Filter MeasureTheory Set
+open scoped ENNReal Topology
+
+variable {Ω X : Type*} {mΩ : MeasurableSpace Ω} {mX : MeasurableSpace X} {f : Ω → X}
+  {π : Measure Ω} {μ : Measure X} [IsFiniteMeasure π] [IsFiniteMeasure μ]
+
+namespace MeasureTheory.MeasurePreserving
+
+variable {g : Ω → Ω} {g' : X → X}
+
+/-- **Symmetries of the relative-entropy projection.** Let `π` and `μ` be finite measures and `f` a
+measurable map. If `g` preserves `π`, `g'` preserves `μ` and `f ∘ g = g' ∘ f` holds `π`-almost
+everywhere, then `g` preserves the measure `π.fitLaw f μ`, which is `π` reweighted along `f` so that
+the law of `f` becomes `μ`. -/
+protected theorem fitLaw (hg : MeasurePreserving g π π) (hg' : MeasurePreserving g' μ μ)
+    (hf : Measurable f) (hfg : f ∘ g =ᵐ[π] g' ∘ f) :
+    MeasurePreserving g (π.fitLaw f μ) (π.fitLaw f μ) := by
+  -- `g'` preserves the law of `f` under `π`, so the density of `μ` with respect to this law is
+  -- invariant by `g'`
+  have hg'f : MeasurePreserving g' (π.map f) (π.map f) := by
+    refine ⟨hg'.measurable, ?_⟩
+    rw [Measure.map_map hg'.measurable hf, ← Measure.map_congr hfg,
+      ← Measure.map_map hf hg.measurable, hg.map_eq]
+  have hinv : (μ.rnDeriv (π.map f) ∘ f) ∘ g =ᵐ[π] μ.rnDeriv (π.map f) ∘ f :=
+    (hfg.fun_comp _).trans (ae_eq_comp hf.aemeasurable (hg'.rnDeriv_comp_aeEq hg'f))
+  have hmap := Measure.map_withDensity_comp (μ := π) hg.measurable
+    ((Measure.measurable_rnDeriv μ (π.map f)).comp hf)
+  rw [hg.map_eq, withDensity_congr_ae hinv] at hmap
+  refine ⟨hg.measurable, ?_⟩
+  simpa only [Measure.fitLaw_def, Function.comp_def] using hmap
+
+/-- **Symmetries of a measure reweighted on the cells of a partition.** Let `π` and `μ` be finite
+measures and `f` a measurable map to a countable space with measurable singletons, whose fibres are
+the cells of a measurable partition. If `g` preserves `π` and maps the cell of `x` into the cell of
+`g' x`, up to a `π`-null set, and if the cells that `g'` maps to the cell of `x` have together the
+prescribed mass `μ {x}`, for every `x`, then `g` preserves `π.fitLaw f μ`. If `g'` is a permutation
+of the cells, the last condition is that it preserves the prescribed masses. -/
+theorem fitLaw_of_measure_preimage_singleton [Countable X] [MeasurableSingletonClass X]
+    (hg : MeasurePreserving g π π) (hg' : ∀ x, μ (g' ⁻¹' {x}) = μ {x}) (hf : Measurable f)
+    (hfg : f ∘ g =ᵐ[π] g' ∘ f) : MeasurePreserving g (π.fitLaw f μ) (π.fitLaw f μ) := by
+  refine hg.fitLaw ⟨measurable_of_countable g', Measure.ext_of_singleton fun x ↦ ?_⟩ hf hfg
+  rw [Measure.map_apply (measurable_of_countable g') (measurableSet_singleton x), hg' x]
+
+end MeasureTheory.MeasurePreserving
+
+namespace InformationTheory
+
+/-- **Limits of the relative entropies of the projections.** Let `f` be a measurable map to a finite
+space with measurable singletons, whose fibres are the cells of a finite measurable partition. Let
+the masses of the cells under `πs i` tend to those under a finite measure `π`, and the prescribed
+masses `μs i {x}` tend to those of a finite measure `μ`. If every cell of mass `0` under `π` has
+eventually the prescribed mass `0`, then the relative entropy of `(πs i).fitLaw f (μs i)` with
+respect to `πs i` tends to that of `π.fitLaw f μ` with respect to `π`. -/
+theorem tendsto_klDiv_fitLaw [Finite X] [MeasurableSingletonClass X] {ι : Type*} {l : Filter ι}
+    {πs : ι → Measure Ω} {μs : ι → Measure X} (hf : Measurable f)
+    (hπ : ∀ x, Tendsto (fun i ↦ πs i (f ⁻¹' {x})) l (𝓝 (π (f ⁻¹' {x}))))
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x})))
+    (h : ∀ x, π (f ⁻¹' {x}) = 0 → ∀ᶠ i in l, μs i {x} = 0) :
+    Tendsto (fun i ↦ klDiv ((πs i).fitLaw f (μs i)) (πs i)) l (𝓝 (klDiv (π.fitLaw f μ) π)) := by
+  rcases l.eq_or_neBot with rfl | hl
+  · exact tendsto_bot
+  -- the masses of the cells are the masses of the points under the laws of `f`
+  simp only [← Measure.map_apply hf (measurableSet_singleton _)] at hπ h
+  have hπs : ∀ᶠ i in l, IsFiniteMeasure (πs i) := by
+    filter_upwards [(tendsto_measure_of_tendsto_measure_singleton hπ univ).eventually_lt_const
+      (measure_lt_top _ univ)] with i hi
+    rw [Measure.map_apply hf .univ, preimage_univ] at hi
+    exact ⟨hi⟩
+  have hμs : ∀ᶠ i in l, IsFiniteMeasure (μs i) :=
+    ((tendsto_measure_of_tendsto_measure_singleton hμ univ).eventually_lt_const
+      (measure_lt_top μ univ)).mono fun _ hi ↦ ⟨hi⟩
+  -- the prescribed masses are absolutely continuous, eventually and in the limit
+  have hacs := eventually_absolutelyContinuous_of_tendsto_measure_singleton hπ h
+  have hac : μ ≪ π.map f := by
+    refine eventually_const.1 (eventually_absolutelyContinuous_of_tendsto_measure_singleton (l := l)
+      (fun _ ↦ tendsto_const_nhds) fun x hx ↦ .of_forall fun _ ↦ ?_)
+    exact tendsto_nhds_unique_of_eventuallyEq (hμ x) tendsto_const_nhds (h x hx)
+  rw [TauCeti.klDiv_fitLaw hf hac]
+  refine (tendsto_klDiv_of_tendsto_measure_singleton hμ hπ fun x _ ↦ h x).congr' ?_
+  filter_upwards [hπs, hμs, hacs] with i _ _ hi
+  rw [TauCeti.klDiv_fitLaw hf hi]
+
+end InformationTheory

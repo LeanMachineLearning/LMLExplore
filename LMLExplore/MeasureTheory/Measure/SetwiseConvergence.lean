@@ -31,6 +31,10 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 `(μs i).prod (νs i) → μ.prod ν` setwise, and by induction the finite products
 `Measure.pi (μs i)` converge setwise to `Measure.pi μ`.
 
+On a finite space with measurable singletons, setwise convergence is the convergence of the masses
+of the points. On a finite space, if these masses converge for `μs i`, and if every point of mass
+`0` under the limit has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure`: Fatou's
@@ -48,10 +52,19 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_measure_prod_of_tendsto_measure`: setwise convergence of the products of
   two families.
 * `MeasureTheory.tendsto_measure_pi_of_tendsto_measure`: setwise convergence of finite products.
+* `MeasureTheory.tendsto_measure_of_tendsto_measure_singleton`: on a finite space with measurable
+  singletons, the convergence of the masses of the points gives setwise convergence.
+* `MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton`: absolute continuity
+  along measures on a finite space whose masses converge.
 
 ## Implementation notes
 
-The statements and proofs are adapted from
+`MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton` is adapted from a step
+of the proof of `eventually_klDiv_le_of_tendsto_measureReal_singleton` in
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/FiniteTilt.lean` (commit `6db2ef6`)
+of the paper project `RemyDegenne/evalues_research`.
+
+The other statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean` (commit `83205cb`)
 in the paper project `RemyDegenne/evalues_research`, stated there for sequences of probability
 measures, functions converging everywhere and the powers `Measure.pi fun _ : Fin n ↦ μs k`, and
@@ -101,6 +114,35 @@ private lemma eventually_ae_ofReal_le {f : ι → α → ℝ} {C : ℝ}
   hfC.mono fun _ hi ↦ hi.mono fun _ hx ↦ ENNReal.ofReal_le_ofReal ((le_abs_self _).trans hx)
 
 end Setwise
+
+section FiniteSpace
+
+variable [Finite α]
+
+/-- **Setwise convergence on a finite space.** On a finite space with measurable singletons, if the
+masses `μs i {x}` tend to `μ {x}` along a filter for every point `x`, then `μs i s` tends to `μ s`
+for every set `s`. -/
+theorem tendsto_measure_of_tendsto_measure_singleton [MeasurableSingletonClass α]
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x}))) (s : Set α) :
+    Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)) := by
+  simpa using tendsto_finsetSum s.toFinite.toFinset fun x _ ↦ hμ x
+
+/-- **Absolute continuity along measures on a finite space whose masses converge.** Let the masses
+`μs i {x}` tend to `μ {x}` along a filter for every point `x` of a finite space. If every point of
+mass `0` under the limit `μ` has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
+The singletons need not be measurable. -/
+theorem eventually_absolutelyContinuous_of_tendsto_measure_singleton {νs : ι → Measure α}
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x})))
+    (h : ∀ x, μ {x} = 0 → ∀ᶠ i in l, νs i {x} = 0) : ∀ᶠ i in l, νs i ≪ μs i := by
+  have h' (x : α) : ∀ᶠ i in l, μs i {x} = 0 → νs i {x} = 0 := by
+    rcases eq_or_ne (μ {x}) 0 with hx | hx
+    · exact (h x hx).mono fun i hi _ ↦ hi
+    · exact ((hμ x).eventually_ne hx).mono fun i hi h0 ↦ absurd h0 hi
+  filter_upwards [eventually_all.2 h'] with i hi s hs
+  exact (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
+    hi x (measure_mono_null (singleton_subset_iff.2 hx) hs)
+
+end FiniteSpace
 
 section Fatou
 
