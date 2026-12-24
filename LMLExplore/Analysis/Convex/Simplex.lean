@@ -54,6 +54,8 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.simplex_nonempty`: the simplex of a nonempty type is nonempty.
 * `LMLExplore.eq_one_of_mem_simplex`: on a type with at most one element, the simplex is the
   single point `fun _ ↦ 1`.
+* `LMLExplore.exists_lt_of_mem_simplex_of_ne`: two distinct vectors `v` and `w` of the simplex have
+  an entry with `v a < w a`.
 * `LMLExplore.convex_simplex`: the simplex is convex.
 * `LMLExplore.convex_truncatedSimplex`, `LMLExplore.isCompact_truncatedSimplex`: the truncated
   simplex is convex and compact.
@@ -382,6 +384,14 @@ lemma le_sum_mul_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, w a ≠ 0 �
         · simp [ha]
         · exact mul_le_mul_of_nonneg_left (hc a ha b) (hw.1 a)
 
+/-- For two distinct vectors `v` and `w` of the simplex, there is an entry `a` with
+`v a < w a`. -/
+lemma exists_lt_of_mem_simplex_of_ne {v : α → ℝ} (hv : v ∈ simplex α) (hw : w ∈ simplex α)
+    (h : v ≠ w) : ∃ a, v a < w a := by
+  by_contra! hle
+  exact h (funext fun a ↦ ((Finset.sum_eq_sum_iff_of_le fun a _ ↦ hle a).1
+    (hw.2.trans hv.2.symm) a (Finset.mem_univ a)).symm)
+
 /-- On a type with at most one element, the only point of the simplex is the constant `1`. -/
 lemma eq_one_of_mem_simplex [Subsingleton α] (hw : w ∈ simplex α) : w = fun _ ↦ 1 := by
   funext a
@@ -592,9 +602,9 @@ lemma eq_inv_div_sum_inv_of_le_mul (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a)
   have hle (a : α) : (c a)⁻¹ / ∑ b, (c b)⁻¹ ≤ w a := by
     rw [div_eq_inv_mul, ← le_div_iff₀ (inv_pos.2 (hc a)), div_inv_eq_mul]
     exact h a
-  have h_eq := (Finset.sum_eq_sum_iff_of_le fun a _ ↦ hle a).1
-    (by rw [(inv_div_sum_inv_mem_simplex hc).2, hw.2])
-  exact funext fun a ↦ (h_eq a (Finset.mem_univ a)).symm
+  by_contra hne
+  obtain ⟨a, ha⟩ := exists_lt_of_mem_simplex_of_ne hw (inv_div_sum_inv_mem_simplex hc) hne
+  exact (hle a).not_gt ha
 
 /-- For positive weights `c`, at the vector proportional to `c⁻¹` all the weighted entries
 `w a c a` equal `(∑ b, (c b)⁻¹)⁻¹`, and so does their infimum, in `ℝ≥0∞`. -/
