@@ -45,10 +45,16 @@ occurs.
   which the indicators of the events `{τ ≤ i}` equal `1`.
 * `MeasureTheory.hittingAfter_mul_indicator_setOf_le_apply`: a random time `τ` is the first time
   at which `c * 𝟙{τ ≤ i}` reaches a level `c ≠ 0`.
-* `MeasureTheory.hittingAfter_apply_congr`: two hitting times agree at `ω` when the two processes
-  lie in their sets at the same times.
+* `MeasureTheory.hittingAfter_apply_congr`: the hitting times of two processes, at a point of the
+  space of each, agree when the processes lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
+* `MeasureTheory.hittingAfter_add_apply`: the hitting time after `n + m` by a sequence is `m` plus
+  the hitting time after `n` by the sequence shifted by `m`.
+* `MeasureTheory.hittingAfter_apply_of_mem`,
+  `MeasureTheory.hittingAfter_add_one_apply_of_notMem`: the hitting time after `n` is `n` if the
+  process lies in the set at time `n`, and for a sequence it is otherwise the hitting time after
+  `n + 1`.
 * `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
   measurable functions is measurable.
 * `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
@@ -119,11 +125,12 @@ theorem hittingAfter_apply_eq_of_forall_mem_iff [WellFoundedLT ι] {β : Type*} 
     exact ⟨k, ⟨hnk, le_rfl⟩, (h k hnk).2 htk⟩
 
 /-- The hitting time after `n` at `ω` depends only on the times `i ≥ n` at which the process lies
-in the set: if `u i ω ∈ s ↔ u' i ω ∈ s'` for all `i ≥ n`, the hitting times are equal. -/
-theorem hittingAfter_apply_congr [WellFoundedLT ι] {β β' : Type*} {u : ι → Ω → β}
-    {u' : ι → Ω → β'} {s : Set β} {s' : Set β'} {n : ι} {ω : Ω}
-    (h : ∀ i, n ≤ i → (u i ω ∈ s ↔ u' i ω ∈ s')) :
-    hittingAfter u s n ω = hittingAfter u' s' n ω := by
+in the set: if `u i ω ∈ s ↔ u' i ω' ∈ s'` for all `i ≥ n`, the hitting times at `ω` and `ω'` are
+equal. The two processes may be defined on different spaces. -/
+theorem hittingAfter_apply_congr [WellFoundedLT ι] {Ω' β β' : Type*} {u : ι → Ω → β}
+    {u' : ι → Ω' → β'} {s : Set β} {s' : Set β'} {n : ι} {ω : Ω} {ω' : Ω'}
+    (h : ∀ i, n ≤ i → (u i ω ∈ s ↔ u' i ω' ∈ s')) :
+    hittingAfter u s n ω = hittingAfter u' s' n ω' := by
   -- a hitting time is determined by the times `k` it is at most, through `hittingAfter_le_iff`
   refine eq_of_forall_ge_iff fun k ↦ ?_
   induction k using WithTop.recTopCoe with
@@ -144,6 +151,43 @@ theorem hittingAfter_apply_le_of_forall_mem [WellFoundedLT ι] {β β' : Type*} 
   | coe k =>
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     exact (hittingAfter_le_of_mem hi.1 (h i hi.1 his)).trans (mod_cast hi.2)
+
+/-- **Hitting times of a shifted sequence.** The hitting time after `n + m` of a set `s` by a
+sequence `u` is `m` plus the hitting time after `n` of `s` by the sequence `k ↦ u (k + m)`. -/
+theorem hittingAfter_add_apply {β : Type*} (u : ℕ → Ω → β) (s : Set β) (n m : ℕ) (ω : Ω) :
+    hittingAfter u s (n + m) ω = hittingAfter (fun k ↦ u (k + m)) s n ω + m := by
+  refine le_antisymm ?_ ?_
+  · induction h : hittingAfter (fun k ↦ u (k + m)) s n ω using WithTop.recTopCoe with
+    | top => simp
+    | coe t =>
+      obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 h.le
+      have hit : i + m ≤ t + m := by grind
+      exact (hittingAfter_le_of_mem (by grind) his).trans (WithTop.coe_le_coe.2 hit)
+  · induction h : hittingAfter u s (n + m) ω using WithTop.recTopCoe with
+    | top => exact le_top
+    | coe t =>
+      obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 h.le
+      obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' (le_of_add_le_right hi.1)
+      have hj : hittingAfter (fun k ↦ u (k + m)) s n ω ≤ j :=
+        hittingAfter_le_of_mem (by grind) his
+      exact (add_le_add_left hj _).trans (WithTop.coe_le_coe.2 hi.2)
+
+/-- A process that is in the set `s` at time `n` has hitting time `n` of `s` after `n`. -/
+theorem hittingAfter_apply_of_mem {β : Type*} {u : ι → Ω → β} {s : Set β} {n : ι} {ω : Ω}
+    (h : u n ω ∈ s) : hittingAfter u s n ω = n :=
+  le_antisymm (hittingAfter_le_of_mem le_rfl h) (le_hittingAfter ω)
+
+/-- A sequence that is not in the set `s` at time `n` has the same hitting time of `s` after `n + 1`
+as after `n`. -/
+theorem hittingAfter_add_one_apply_of_notMem {β : Type*} {u : ℕ → Ω → β} {s : Set β} {n : ℕ}
+    {ω : Ω} (h : u n ω ∉ s) : hittingAfter u s (n + 1) ω = hittingAfter u s n ω := by
+  refine le_antisymm ?_ (hittingAfter_apply_mono u s ω n.le_succ)
+  induction hu : hittingAfter u s n ω using WithTop.recTopCoe with
+  | top => exact le_top
+  | coe t =>
+    obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
+    have hne : n ≠ i := fun hni ↦ h (hni ▸ his)
+    exact (hittingAfter_le_of_mem (by grind) his).trans (mod_cast hi.2)
 
 /-- The hitting time after `n` of a measurable set by a sequence of measurable functions is
 measurable. -/
