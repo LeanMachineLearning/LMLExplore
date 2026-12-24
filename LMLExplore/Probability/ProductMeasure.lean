@@ -79,9 +79,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   of the product of the `μ i`.
 * `MeasureTheory.Measure.infinitePi_map_rows_of_inj`: independent variables read at distinct
   indices `g i j` are independent rows of independent variables;
-  `MeasureTheory.Measure.infinitePi_infinitePi_map_of_inj` and
-  `MeasureTheory.Measure.infinitePi_infinitePi_map_rows_of_inj`: independent variables with two
-  indices, read at distinct entries, as one family and as rows.
+  `MeasureTheory.Measure.map_infinitePi_infinitePi_table_of_inj` and
+  `MeasureTheory.Measure.map_infinitePi_infinitePi_table_rows_of_inj`: independent variables with
+  two indices, read at distinct entries, as one family and as rows.
 * `MeasureTheory.Measure.infinitePi_fin_mem_and_forall_add_mem`: for an i.i.d. sequence, the
   first `n` terms and the next `m` terms are independent.
 * `MeasureTheory.measurePreserving_shift`, `MeasureTheory.measurePreserving_shift_iterate`: the
@@ -369,7 +369,7 @@ variable {ι' : Type*} (μ : ι → ι' → Measure X) [∀ k l, IsProbabilityMe
 /-- **Reading a table of independent variables at distinct entries.** The image of the product over
 `k` of the products over `l` of probability measures `μ k l` by the map that reads the entries
 `(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries. -/
-lemma infinitePi_infinitePi_map_of_inj {g : κ → ι × ι'} (hg : Function.Injective g) :
+lemma map_infinitePi_infinitePi_table_of_inj {g : κ → ι × ι'} (hg : Function.Injective g) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i ↦ x (g i).1 (g i).2) =
       infinitePi fun i ↦ μ (g i).1 (g i).2 := by
   rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
@@ -380,7 +380,7 @@ lemma infinitePi_infinitePi_map_of_inj {g : κ → ι × ι'} (hg : Function.Inj
 products over `l` of probability measures `μ k l` by the map that reads the entry
 `(g i j).1, (g i j).2` of a table as the term `j` of the row `i`, for an injective `g`, is the
 product over `i` of the products over `j` of the laws of these entries. -/
-lemma infinitePi_infinitePi_map_rows_of_inj {g : κ → κ' → ι × ι'}
+lemma map_infinitePi_infinitePi_table_rows_of_inj {g : κ → κ' → ι × ι'}
     (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i j ↦ x (g i j).1 (g i j).2) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j).1 (g i j).2 := by

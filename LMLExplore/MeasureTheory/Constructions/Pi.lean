@@ -340,7 +340,10 @@ lemma pi_map_eval_prod [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, Sig
       ∏ k ∈ (Finset.univ.erase i).erase j, μ k Set.univ :=
     (Finset.prod_subtype _ (fun k ↦ by simp [p, and_comm]) fun k ↦ μ k Set.univ).symm
   have h_comp : (fun x : ∀ k, Ω k ↦ (x i, x j)) = (fun x : ∀ k : {k // p k}, Ω k ↦ (x i', x j')) ∘
-      Prod.fst ∘ MeasurableEquiv.piEquivPiSubtypeProd Ω p := rfl
+      Prod.fst ∘ MeasurableEquiv.piEquivPiSubtypeProd Ω p := by
+    -- by definition, the first component of `piEquivPiSubtypeProd Ω p x` is `fun k ↦ x k`
+    funext x
+    rfl
   rw [h_comp, ← map_map hf (measurable_fst.comp (MeasurableEquiv.measurable _)),
     ← map_map measurable_fst (MeasurableEquiv.measurable _),
     (measurePreserving_piEquivPiSubtypeProd μ p).map_eq, map_fst_prod]

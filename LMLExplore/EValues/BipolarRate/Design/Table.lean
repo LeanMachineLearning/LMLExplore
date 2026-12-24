@@ -122,6 +122,7 @@ noncomputable def designEntryEquiv (n : α → ℕ) : (Σ a, Fin (n a)) ≃ Fin 
   Fintype.equivFinOfCardEq (by simp)
 
 /-- The mass of a box under the law of the table of a design. -/
+@[simp]
 lemma designLaw_univ_pi (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
     (s : (Σ a, Fin (n a)) → Set 𝓧) : designLaw μ n (Set.univ.pi s) = ∏ p, μ p.1 (s p) := by
   rw [designLaw_def, Measure.pi_pi]
@@ -291,8 +292,11 @@ lemma designBlockEquiv_symm_apply (r : α → ℕ) (m : ℕ) (y : (Σ a, Fin ((m
 lemma initSeg_blocksOfArray (r : α → ℕ) (m : ℕ) (x : ℕ → α → 𝓧) :
     initSeg m (blocksOfArray r x) = (designBlockEquiv r m).symm (tableOfArray (m • r) x) := by
   ext k p
-  rw [designBlockEquiv_symm_apply, tableOfArray_apply, initSeg_apply, blocksOfArray_apply,
-    finProdFinEquiv_apply_val, add_comm, mul_comm]
+  -- the observation `p` of the block `k` has the number `k * r p.1 + p.2` of its source
+  have h : (k * r p.1 + p.2 : ℕ) = finProdFinEquiv (k, p.2) := by
+    rw [finProdFinEquiv_apply_val]
+    ring
+  simp [h]
 
 variable [Fintype α]
 
@@ -306,7 +310,7 @@ theorem map_infinitePi_designLaw_of_inj (μ : α → Measure 𝓧) [∀ a, IsPro
     (Measure.infinitePi fun _ : ℕ ↦ Measure.infinitePi μ).map (fun x k p ↦ x (g k p) p.1) =
       Measure.infinitePi fun _ : κ ↦ designLaw μ r := by
   simp only [designLaw_def, ← Measure.infinitePi_eq_pi]
-  exact Measure.infinitePi_infinitePi_map_rows_of_inj (fun _ : ℕ ↦ μ)
+  exact Measure.map_infinitePi_infinitePi_table_rows_of_inj (fun _ : ℕ ↦ μ)
     (g := fun k p ↦ (g k p, p.1)) hg
 
 /-- **The blocks of a design in one infinite table are independent**, with law `designLaw μ r`. -/

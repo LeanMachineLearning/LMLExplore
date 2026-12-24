@@ -119,7 +119,7 @@ lemma map_shiftTable (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν
   have h : shiftTable n = fun (x : ℕ → α → 𝓧) i a ↦ x (i + n a) a := by
     ext x i a
     rw [shiftTable_apply]
-  rw [h, Measure.infinitePi_infinitePi_map_rows_of_inj (fun _ : ℕ ↦ ν)
+  rw [h, Measure.map_infinitePi_infinitePi_table_rows_of_inj (fun _ : ℕ ↦ ν)
     (g := fun i a ↦ (i + n a, a)) hφ]
 
 /-! ### The table of a fixed size -/
@@ -151,7 +151,7 @@ lemma map_tableOfArray [Fintype α] (ν : α → Measure 𝓧) [∀ a, IsProbabi
   have h : tableOfArray n = fun (x : ℕ → α → 𝓧) (p : Σ a, Fin (n a)) ↦ x p.2 p.1 := by
     ext x p
     rw [tableOfArray_apply]
-  rw [h, Measure.infinitePi_infinitePi_map_of_inj (fun _ : ℕ ↦ ν)
+  rw [h, Measure.map_infinitePi_infinitePi_table_of_inj (fun _ : ℕ ↦ ν)
     (g := fun p : Σ a, Fin (n a) ↦ ((p.2 : ℕ), p.1)) hφ, Measure.infinitePi_eq_pi]
 
 /-- The blocks of the table `x` with `r a` observations of each source `a`: the block number `k`
