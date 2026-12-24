@@ -32,8 +32,8 @@ only, the one which its policy makes, so that telling these `m` MDPs apart takes
 
 ## Main statements
 
-* `LMLExplore.ReinforcementLearning.exists_forall_le_expectedStoppingTime_of_isEpsDeltaPAC`: the
-  lower bound.
+* `LMLExplore.ReinforcementLearning.exists_forall_le_expectedStoppingTime_of_isEpsPAC`: the lower
+  bound.
 
 ## Implementation notes
 
@@ -69,13 +69,13 @@ variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableS
 /-- **Best policy identification in the hard MDPs.** Assume that there are at least two actions and
 that `0 < W` and `W + height A n ≤ T < H`. Let `m ≥ 1` be the number of decisions and let
 `0 ≤ x < 1 / 2` with `ε < (H - T) x`. If a best policy identification algorithm is `(ε, δ)`-PAC for
-the rewards of the hard MDPs and the waiting state, then its expected number `E[τ]` of episodes in
-the hard MDP whose decisions all have probability `p₀ = 1 / 2` satisfies
-`(m - 1) log (1 / δ) ≤ E[τ] x² / ((1 / 2 + x) (1 / 2 - x)) + m log 2`. -/
+the rewards of the hard MDPs and the waiting state, and stops almost surely in the hard MDP whose
+decisions all have probability `p₀ = 1 / 2`, then its expected number `E[τ]` of episodes in this MDP
+satisfies `(m - 1) log (1 / δ) ≤ E[τ] x² / ((1 / 2 + x) (1 / 2 - x)) + m log 2`. -/
 theorem ofReal_mul_log_one_div_le_expectedStoppingTime_hardMDP [Nonempty (HardKey A n W 𝓐)]
     (hT : W + height A n ≤ T) (hTH : T < H) (hW : 0 < W) (hA : 2 ≤ A) {B : BPIAlg 𝓢 𝓐 H}
     {p₀ : I} (hp₀ : (p₀ : ℝ) = 1 / 2) {ε δ x : ℝ} (hx0 : 0 ≤ x) (hx : x < 1 / 2)
-    (hε : ε < (H - T) * x) (hB : B.IsEpsDeltaPAC (hardReward e T) (Measure.dirac (e wait)) ε δ)
+    (hε : ε < (H - T) * x) (hB : B.IsEpsPAC (hardReward e T) (Measure.dirac (e wait)) ε δ)
     (hstop : StopsAS B ((hardMDP e f W T fun _ ↦ p₀).statesEnv H (Measure.dirac (e wait)))) :
     ENNReal.ofReal ((Fintype.card (HardKey A n W 𝓐) - 1) * Real.log (1 / δ)) ≤
       expectedStoppingTime B ((hardMDP e f W T fun _ ↦ p₀).statesEnv H (Measure.dirac (e wait))) *
@@ -93,7 +93,7 @@ theorem ofReal_mul_log_one_div_le_expectedStoppingTime_hardMDP [Nonempty (HardKe
     hstop (s := fun i ↦ k ⁻¹' {i}) (fun i ↦ (Set.to_countable _).measurableSet)
     (fun i j hij ↦ (Set.disjoint_singleton.2 hij).preimage k) (fun i ↦ ?_) fun π ↦ ?_
   · -- in the MDP of `i`, the policies that do not make the decision `i` are not `ε`-optimal
-    have herr := BPIAlg.isEpsDeltaPAC_iff.1 hB _ (hasRewardFn_hardMDP e f W T (p i))
+    have herr := BPIAlg.isEpsPAC_iff.1 hB _ (hasRewardFn_hardMDP e f W T (p i))
     rw [statesEnv_def] at herr
     refine le_trans (measureReal_mono fun π hπ ↦ ?_) herr
     have hgap := mul_sub_le_optValue_sub_value_hardMDP_update (p := fun _ ↦ p₀) hT hTH.le hA hπ q
@@ -111,13 +111,25 @@ theorem ofReal_mul_log_one_div_le_expectedStoppingTime_hardMDP [Nonempty (HardKe
 end HardMDP
 
 /-- **The arithmetic of the lower bound.** Let `m ≥ 8`, `0 < δ ≤ 1 / 16`, `0 ≤ x ≤ 1 / 4` and
-`x H ≤ 9 ε / 2`. If `(m - 1) log (1 / δ) ≤ t x² / ((1 / 2 + x) (1 / 2 - x)) + m log 2`, then
-`16 m H² log (1 / δ) / (3456 ε²) ≤ t`. -/
-private lemma mul_log_one_div_le_of_le {m H ε δ x t : ℝ} (hm : 8 ≤ m) (hH : 0 ≤ H) (hε : 0 < ε)
-    (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 16) (hx0 : 0 ≤ x) (hx : x ≤ 1 / 4) (hxH : x * H ≤ 9 / 2 * ε)
-    (ht : 0 ≤ t) (h : (m - 1) * Real.log (1 / δ) ≤
-      t * (x ^ 2 / ((1 / 2 + x) * (1 / 2 - x))) + m * Real.log 2) :
-    H ^ 2 / (3456 * ε ^ 2) * (16 * m) * Real.log (1 / δ) ≤ t := by
+`x H ≤ 9 ε / 2`. If `E` is finite and
+`(m - 1) log (1 / δ) ≤ E x² / ((1 / 2 + x) (1 / 2 - x)) + m log 2` in `ℝ≥0∞`, then
+`16 m H² log (1 / δ) / (3456 ε²) ≤ E` in `ℝ`. -/
+private lemma mul_log_one_div_le_of_le {m H ε δ x : ℝ} {E : ℝ≥0∞} (hm : 8 ≤ m) (hH : 0 ≤ H)
+    (hε : 0 < ε) (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 16) (hx0 : 0 ≤ x) (hx : x ≤ 1 / 4)
+    (hxH : x * H ≤ 9 / 2 * ε)
+    (hE : E ≠ ∞) (h : ENNReal.ofReal ((m - 1) * Real.log (1 / δ)) ≤
+      E * ENNReal.ofReal (x ^ 2 / ((1 / 2 + x) * (1 / 2 - x))) +
+        ENNReal.ofReal (m * Real.log 2)) :
+    H ^ 2 / (3456 * ε ^ 2) * (16 * m) * Real.log (1 / δ) ≤ E.toReal := by
+  -- the hypothesis in real numbers
+  obtain ⟨t, ht, rfl⟩ : ∃ t : ℝ, 0 ≤ t ∧ E = ENNReal.ofReal t :=
+    ⟨E.toReal, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hE).symm⟩
+  have hinfo : 0 ≤ x ^ 2 / ((1 / 2 + x) * (1 / 2 - x)) :=
+    div_nonneg (sq_nonneg x) (mul_nonneg (by linarith) (by linarith))
+  have hlog2 : 0 ≤ m * Real.log 2 := by positivity
+  rw [← ENNReal.ofReal_mul ht, ← ENNReal.ofReal_add (by positivity) hlog2,
+    ENNReal.ofReal_le_ofReal_iff (by positivity)] at h
+  rw [ENNReal.toReal_ofReal ht]
   -- the terms `log (1 / δ)` and `m log 2` are at most three eighths of `m log (1 / δ)`
   have hL : 4 * Real.log 2 ≤ Real.log (1 / δ) := by
     rw [← Real.log_rpow two_pos]
@@ -150,7 +162,7 @@ the `A`-ary tree with `S - 3` nodes. There are an episodic MDP `M` with determin
 policy identification algorithm that is `(ε, δ)`-PAC for the reward function `r` and the initial
 state `s` has an expected number of episodes in `M` at least
 `H³ S A log (1 / δ) / (3456 ε²)`. -/
-theorem exists_forall_le_expectedStoppingTime_of_isEpsDeltaPAC {𝓢 𝓐 : Type*}
+theorem exists_forall_le_expectedStoppingTime_of_isEpsPAC {𝓢 𝓐 : Type*}
     {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐} [Fintype 𝓢] [MeasurableSingletonClass 𝓢]
     [Nonempty 𝓢] [Fintype 𝓐] [MeasurableSingletonClass 𝓐] [Nonempty 𝓐] {H : ℕ}
     (hS : 6 ≤ Fintype.card 𝓢) (hA : 2 ≤ Fintype.card 𝓐)
@@ -158,7 +170,7 @@ theorem exists_forall_le_expectedStoppingTime_of_isEpsDeltaPAC {𝓢 𝓐 : Type
     ∃ (M : EpisodicMDP 𝓢 𝓐) (r : ℕ → 𝓢 → 𝓐 → ℝ) (s : 𝓢), M.HasRewardFn r ∧
       (∀ h s a, r h s a ∈ Set.Icc 0 1) ∧
       ∀ (B : BPIAlg 𝓢 𝓐 H) (ε δ : ℝ), 0 < ε → ε ≤ H / 24 → δ ≤ 1 / 16 →
-        B.IsEpsDeltaPAC r (Measure.dirac s) ε δ →
+        B.IsEpsPAC r (Measure.dirac s) ε δ →
         ENNReal.ofReal (H ^ 3 * Fintype.card 𝓢 * Fintype.card 𝓐 / (3456 * ε ^ 2) *
           Real.log (1 / δ)) ≤ expectedStoppingTime B (M.statesEnv H (Measure.dirac s)) := by
   -- `W = ⌊H / 3⌋` waiting steps, and the rewards start at the step `T = W + height A n`
@@ -176,7 +188,7 @@ theorem exists_forall_le_expectedStoppingTime_of_isEpsDeltaPAC {𝓢 𝓐 : Type
   · simp [hE]
   -- the statement is trivial for `δ = 0`, and no algorithm is correct with `δ < 0`
   have hδ0 : 0 ≤ δ := measureReal_nonneg.trans
-    (BPIAlg.isEpsDeltaPAC_iff.1 hB _ (hasRewardFn_hardMDP e (Fintype.equivFin 𝓐) (H / 3) T
+    (BPIAlg.isEpsPAC_iff.1 hB _ (hasRewardFn_hardMDP e (Fintype.equivFin 𝓐) (H / 3) T
       fun _ ↦ p₀))
   rcases hδ0.eq_or_lt with rfl | hδ0
   · simp
@@ -189,22 +201,18 @@ theorem exists_forall_le_expectedStoppingTime_of_isEpsDeltaPAC {𝓢 𝓐 : Type
     rw [hx_def, div_mul_eq_mul_div, div_le_iff₀ hR]
     nlinarith
   have hx : x ≤ 1 / 4 := by nlinarith
-  -- the lower bound of the hard MDPs, in real numbers
+  -- the lower bound of the hard MDPs
   have hmain := ofReal_mul_log_one_div_le_expectedStoppingTime_hardMDP le_rfl hTH hW hA rfl hx0
     (by linarith) (by rw [hx_def, mul_div_cancel₀ _ hR.ne']; linarith) hB
     (.of_expectedStoppingTime_ne_top hE)
-  have hden : 0 ≤ (1 / 2 + x) * (1 / 2 - x) := mul_nonneg (by linarith) (by linarith)
-  rw [ENNReal.ofReal_le_iff_le_toReal (by finiteness), ENNReal.toReal_add (by finiteness)
-    (by finiteness), ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity),
-    ENNReal.toReal_ofReal (by positivity)] at hmain
   have hL : 0 ≤ Real.log (1 / δ) := Real.log_nonneg ((one_le_div hδ0).2 (by linarith))
   have hm16' : (H * Fintype.card 𝓢 * A : ℝ) ≤ 16 * m := by exact_mod_cast hm16
   refine ENNReal.ofReal_le_of_le_toReal ?_
   calc H ^ 3 * Fintype.card 𝓢 * A / (3456 * ε ^ 2) * Real.log (1 / δ)
       = H ^ 2 / (3456 * ε ^ 2) * (H * Fintype.card 𝓢 * A) * Real.log (1 / δ) := by ring
     _ ≤ H ^ 2 / (3456 * ε ^ 2) * (16 * m) * Real.log (1 / δ) := by gcongr
-    _ ≤ E.toReal := mul_log_one_div_le_of_le (by exact_mod_cast hm8) hH0.le hε0 hδ0 hδ hx0 hx hxH
-        ENNReal.toReal_nonneg hmain
+    _ ≤ E.toReal := mul_log_one_div_le_of_le (by exact_mod_cast hm8) hH0.le hε0 hδ0 hδ hx0 hx
+        hxH hE hmain
 
 end
 

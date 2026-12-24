@@ -122,14 +122,26 @@ theorem ofReal_measureReal_outputMeasure_mul_log_one_div_le (A : IdentAlg Unit �
         ENNReal.ofReal (Real.log 2) := by
   rcases (measureReal_nonneg.trans hδ).eq_or_lt with rfl | hδ0
   · simp
-  have hkl := (klBer_measureReal_le_klDiv hs).trans (klDiv_outputMeasure_le A κ κ' hA)
-  refine le_trans ?_ ((ofReal_mul_neg_log_le_klBer_add_log_two
-    ⟨measureReal_nonneg, measureReal_le_one⟩ ⟨measureReal_nonneg, measureReal_le_one⟩).trans
-    (add_le_add_left hkl _))
-  rw [ENNReal.ofReal_mul measureReal_nonneg, one_div, Real.log_inv,
-    ← EReal.real_coe_toENNReal (-Real.log δ), EReal.coe_neg, ← ENNReal.log_ofReal_of_pos hδ0]
-  gcongr
-  exact EReal.toENNReal_le_toENNReal (EReal.neg_le_neg_iff.2
-    (ENNReal.log_monotone (ENNReal.ofReal_le_ofReal hδ)))
+  set p := (A.outputMeasure (Environment.bandit κ)).real s
+  set q := (A.outputMeasure (Environment.bandit κ')).real s
+  have hq0 : 0 ≤ q := measureReal_nonneg
+  -- `log (1 / δ) ≤ log (1 / q)`, where the right-hand side is `∞` for `q = 0`
+  have hlog : ENNReal.ofReal (Real.log (1 / δ)) ≤
+      (-ENNReal.log (ENNReal.ofReal q)).toENNReal := by
+    rcases hq0.eq_or_lt with hq | hq
+    · simp [← hq]
+    · have hreal : Real.log (1 / δ) ≤ -Real.log q := by
+        simpa using Real.log_le_log hq hδ
+      simpa [ENNReal.log_ofReal_of_pos hq, ← EReal.coe_neg] using ENNReal.ofReal_le_ofReal hreal
+  calc ENNReal.ofReal (p * Real.log (1 / δ))
+      = ENNReal.ofReal p * ENNReal.ofReal (Real.log (1 / δ)) :=
+        ENNReal.ofReal_mul measureReal_nonneg
+    _ ≤ ENNReal.ofReal p * (-ENNReal.log (ENNReal.ofReal q)).toENNReal := by gcongr
+    _ ≤ klBer p q + ENNReal.ofReal (Real.log 2) :=
+        ofReal_mul_neg_log_le_klBer_add_log_two ⟨measureReal_nonneg, measureReal_le_one⟩
+          ⟨hq0, measureReal_le_one⟩
+    _ ≤ _ := by
+        gcongr
+        exact (klBer_measureReal_le_klDiv hs).trans (klDiv_outputMeasure_le A κ κ' hA)
 
 end LMLExplore.Identification

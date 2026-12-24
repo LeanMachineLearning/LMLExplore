@@ -28,14 +28,14 @@ to those that do.
 
 ## Main definitions
 
-* `Learning.MDP.Episodic.BPIAlg.IsEpsDeltaPAC A r μ ε δ`: the algorithm `A` is `(ε, δ)`-PAC for the
+* `Learning.MDP.Episodic.BPIAlg.IsEpsPAC A r μ ε δ`: the algorithm `A` is `(ε, δ)`-PAC for the
   reward function `r` and the initial law `μ`.
 
 ## Main statements
 
-* `Learning.MDP.Episodic.BPIAlg.isEpsDeltaPAC_iff`: the property on the law of the output.
-* `Learning.MDP.Episodic.BPIAlg.IsEpsDeltaPAC.mono`: it is monotone in `ε` and in `δ`.
-* `Learning.MDP.Episodic.BPIAlg.IsEpsDeltaPAC.one_sub_le_measureReal_of_isRun`: along every run of
+* `Learning.MDP.Episodic.BPIAlg.isEpsPAC_iff`: the property on the law of the output.
+* `Learning.MDP.Episodic.BPIAlg.IsEpsPAC.mono`: it is monotone in `ε` and in `δ`.
+* `Learning.MDP.Episodic.BPIAlg.IsEpsPAC.one_sub_le_measureReal_of_isRun`: along every run of
   an `(ε, δ)`-PAC algorithm, the output is `ε`-optimal with probability at least `1 - δ`.
 
 ## References
@@ -57,7 +57,7 @@ variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableS
 /-- The best policy identification algorithm `A` is **`(ε, δ)`-PAC** for the reward function `r` and
 the initial law `μ`: in every episodic MDP with the deterministic rewards `r`, its output is not
 `ε`-optimal from `μ` with probability at most `δ`. -/
-def IsEpsDeltaPAC (A : BPIAlg 𝓢 𝓐 H) (r : ℕ → 𝓢 → 𝓐 → ℝ) (μ : Measure 𝓢)
+def IsEpsPAC (A : BPIAlg 𝓢 𝓐 H) (r : ℕ → 𝓢 → 𝓐 → ℝ) (μ : Measure 𝓢)
     (ε δ : ℝ) : Prop :=
   A.IsPAC (fun M : {M : EpisodicMDP 𝓢 𝓐 // M.HasRewardFn r} ↦ M.val.statesEnv H μ)
     (fun M π ↦ ¬ M.val.IsEpsOptimal H μ ε (π.toKernel fun _ ↦ measurable_of_countable _)) δ
@@ -67,19 +67,19 @@ variable {A : BPIAlg 𝓢 𝓐 H} {r : ℕ → 𝓢 → 𝓐 → ℝ} {μ : Meas
 
 /-- An algorithm is `(ε, δ)`-PAC iff the law of its output in every MDP with the reward function `r`
 gives mass at most `δ` to the policies that are not `ε`-optimal. -/
-lemma isEpsDeltaPAC_iff : A.IsEpsDeltaPAC r μ ε δ ↔ ∀ M : EpisodicMDP 𝓢 𝓐, M.HasRewardFn r →
+lemma isEpsPAC_iff : A.IsEpsPAC r μ ε δ ↔ ∀ M : EpisodicMDP 𝓢 𝓐, M.HasRewardFn r →
     (A.outputMeasure (M.statesEnv H μ)).real
       {π | ¬ M.IsEpsOptimal H μ ε (π.toKernel fun _ ↦ measurable_of_countable _)} ≤ δ :=
   Subtype.forall
 
 /-- An `(ε, δ)`-PAC algorithm is `(ε', δ')`-PAC for `ε' ≥ ε` and `δ' ≥ δ`. -/
-lemma IsEpsDeltaPAC.mono (hA : A.IsEpsDeltaPAC r μ ε δ) (hε : ε ≤ ε') (hδ : δ ≤ δ') :
-    A.IsEpsDeltaPAC r μ ε' δ' :=
+lemma IsEpsPAC.mono (hA : A.IsEpsPAC r μ ε δ) (hε : ε ≤ ε') (hδ : δ ≤ δ') :
+    A.IsEpsPAC r μ ε' δ' :=
   (IdentAlg.IsPAC.mono_bad hA fun _ _ hπ h ↦ hπ (h.mono hε)).mono hδ
 
 /-- Along every run of an `(ε, δ)`-PAC algorithm in an MDP with the reward function `r`, the output
 is `ε`-optimal with probability at least `1 - δ`. -/
-lemma IsEpsDeltaPAC.one_sub_le_measureReal_of_isRun (hA : A.IsEpsDeltaPAC r μ ε δ)
+lemma IsEpsPAC.one_sub_le_measureReal_of_isRun (hA : A.IsEpsPAC r μ ε δ)
     {M : EpisodicMDP 𝓢 𝓐} (hM : M.HasRewardFn r) {Ω : Type*} {mΩ : MeasurableSpace Ω}
     {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → Policy 𝓢 𝓐 H}
     {Y : ℕ → Ω → Fin (H + 1) → 𝓢} {out : Ω → Policy 𝓢 𝓐 H}
