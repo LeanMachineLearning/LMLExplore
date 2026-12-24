@@ -32,6 +32,7 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   evaluating row `i` of a table `x : ι → α → β` at `a : α` is measurable in the pair `(x, a)`.
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
+* `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
@@ -98,6 +99,15 @@ that of the first `n` rounds. -/
 lemma measurable_finInit {n : ℕ} {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] :
     Measurable (Fin.init : ((i : Fin (n + 1)) → β i) → (i : Fin n) → β i.castSucc) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+/-- The concatenation `Fin.append` of two measurable tuples is measurable. On the histories of a
+sequential learning problem, it appends a history of `n` rounds to a history of `m` rounds. -/
+@[fun_prop]
+lemma _root_.Measurable.finAppend {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace 𝓧]
+    {m n : ℕ} {f : Ω → Fin m → 𝓧} {g : Ω → Fin n → 𝓧} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ Fin.append (f ω) (g ω) := by
+  refine Measurable.of_eval fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
+    simp only [Fin.append_left, Fin.append_right] <;> fun_prop
 
 /-- Reassembling a dependent tuple from its entry at `i` and its other entries, the inverse of
 `Equiv.piSplitAt i β`, is measurable. -/
