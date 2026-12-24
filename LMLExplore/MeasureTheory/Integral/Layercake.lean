@@ -13,7 +13,11 @@ import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import Mathlib.MeasureTheory.Function.Floor
 
 /-!
-# Layer cake bounds: power tails and finitely many levels
+# Layer cake formula and bounds: power tails and finitely many levels
+
+The layer cake formula `∫⁻ f ∂μ = ∫_0^∞ μ {t < f} dt` holds for every almost everywhere measurable
+`f : α → ℝ≥0∞`. Mathlib has it with `{t ≤ f}` for such functions,
+`MeasureTheory.lintegral_eq_lintegral_measure_ofReal_le`, and with `{t < f}` for real functions.
 
 By the layer cake formula, the expectation of the positive part of a real random variable `f` is
 `E[f⁺] = ∫_0^∞ P(x < f) dx`. If `P(x < f) ≤ c x ^ p` for every level `x > b > 0`, with `p < -1`,
@@ -34,6 +38,8 @@ of the sets `{n < ‖f‖}`.
 
 ## Main statements
 
+* `MeasureTheory.lintegral_eq_lintegral_measure_ofReal_lt`: the layer cake formula with strict
+  superlevel sets, for a function with values in `ℝ≥0∞`.
 * `MeasureTheory.lintegral_Ioi_measure_lt_le_of_le_rpow`: if `P(x < f) ≤ c x ^ p` for every
   `x > b > 0`, with `p < -1`, then
   `∫⁻ x in Ioi 0, P {ω | x < f ω} ≤ ofReal (b - c b ^ (p + 1) / (p + 1))`.
@@ -59,6 +65,23 @@ open Set Real
 open scoped ENNReal
 
 namespace MeasureTheory
+
+/-- **The layer cake formula** for an almost everywhere measurable function with values in `ℝ≥0∞`,
+with the strict superlevel sets `{t < f}`. See
+`MeasureTheory.lintegral_eq_lintegral_measure_ofReal_le` for the sets `{t ≤ f}`. -/
+theorem lintegral_eq_lintegral_measure_ofReal_lt {α : Type*} [MeasurableSpace α] (μ : Measure α)
+    {f : α → ℝ≥0∞} (hf : AEMeasurable f μ) :
+    ∫⁻ x, f x ∂μ = ∫⁻ t in Ioi 0, μ {x | .ofReal t < f x} := by
+  rw [lintegral_eq_lintegral_measure_ofReal_le μ hf]
+  -- the measures of `{t ≤ f}` and `{t < f}` differ at countably many levels only
+  have hc : {t ∈ Ioi (0 : ℝ) | μ {x | .ofReal t ≤ f x} ≠ μ {x | .ofReal t < f x}}.Countable := by
+    refine MapsTo.countable_of_injOn (f := ENNReal.ofReal) (fun t ht ↦ ht.2) ?_
+      (countable_meas_le_ne_meas_lt μ f)
+    exact fun s hs t ht h ↦ (ENNReal.ofReal_eq_ofReal_iff hs.1.le ht.1.le).1 h
+  refine setLIntegral_congr_fun_ae measurableSet_Ioi ?_
+  filter_upwards [hc.ae_notMem volume] with t ht ht0
+  by_contra h
+  exact ht ⟨ht0, h⟩
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {f : Ω → ℝ} {a : ℝ}
@@ -98,12 +121,9 @@ theorem lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf : AEMeasurable f P
     ∫⁻ ω, ENNReal.ofReal (f ω) ∂P ≤ ENNReal.ofReal (2 * √a) := by
   -- the layer cake formula for the positive part of `f`
   have h_layer : ∫⁻ ω, ENNReal.ofReal (f ω) ∂P = ∫⁻ x in Ioi 0, P {ω | x < f ω} := by
-    have h_pos := lintegral_eq_lintegral_meas_lt P (f := fun ω ↦ max (f ω) 0)
-      (ae_of_all _ fun _ ↦ le_max_right _ _) (hf.max aemeasurable_const)
-    simp only [ENNReal.ofReal_max, ENNReal.ofReal_zero, max_eq_left zero_le] at h_pos
-    rw [h_pos]
-    refine setLIntegral_congr_fun measurableSet_Ioi fun x (hx : 0 < x) ↦ ?_
-    simp [lt_max_iff, hx.not_gt]
+    rw [lintegral_eq_lintegral_measure_ofReal_lt P hf.ennreal_ofReal]
+    refine setLIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_
+    simp only [ENNReal.ofReal_lt_ofReal_iff_of_nonneg (mem_Ioi.1 hx).le]
   rw [h_layer]
   rcases ha.eq_or_lt with rfl | ha
   · -- for `a = 0`, every tail probability vanishes

@@ -6,9 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
-public import Mathlib.Order.Filter.ENNReal
 public import Mathlib.Topology.Semicontinuity.Defs
-public import TauCeti.Topology.Instances.ENNReal
+import LMLExplore.MeasureTheory.Integral.Layercake
 import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
@@ -50,14 +49,23 @@ import Mathlib.Topology.Semicontinuity.Basic
   first-countable space is lower semicontinuous in the parameter.
 * `MeasureTheory.SimpleFunc.tendsto_lintegral_of_tendsto_measure`: the integral of a simple function
   with finite values is continuous for the setwise convergence of measures.
-* `MeasureTheory.SimpleFunc.lintegral_le_liminf_lintegral`: the integral of a simple function with
-  finite values is lower semicontinuous when the measures of measurable sets are.
+* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure`:
+  **Fatou's lemma from the tails**: if `μ' {t < g} ≤ liminf (μ i {t < f i})` along a filter for
+  every level `t`, then `∫⁻ g ∂μ' ≤ liminf (∫⁻ f i ∂μ i)`. The functions `f i` and `g` may be
+  defined on different spaces.
 * `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`:
   if `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`, then
   `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`; in particular the Lebesgue integral
   is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
   counterpart of the portmanteau inequality
   `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
+
+## Implementation notes
+
+Fatou's lemma from the tails is adapted from `lintegral_ofReal_le_liminf_of_measure_lt` in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Function/ConvergenceInDistributionTail.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, which has it for real functions on one space and
+countably generated filters.
 -/
 
 public section
@@ -212,6 +220,58 @@ theorem lowerSemicontinuous_lintegral {P : Type*} [TopologicalSpace P]
         lintegral_mono fun a ↦ lowerSemicontinuous_iff_le_liminf.1 (hfa a) p
     _ ≤ liminf (fun q ↦ ∫⁻ a, f q a ∂μ) (𝓝 p) := lintegral_liminf_le' hf
 
+section Tails
+
+/-- **Fatou's lemma from the tails.** Let `g` and the `f i` be almost everywhere measurable
+functions with values in `ℝ≥0∞`, on measure spaces that may differ. If
+`μ' {t < g} ≤ liminf (μ i {t < f i})` along a filter for every level `t`, then
+`∫⁻ g ∂μ' ≤ liminf (∫⁻ f i ∂μ i)`. The filter is arbitrary. -/
+theorem lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure
+    {ι Ω' : Type*} {Ω : ι → Type*} {m : ∀ i, MeasurableSpace (Ω i)} {μ : ∀ i, Measure (Ω i)}
+    {m' : MeasurableSpace Ω'} {μ' : Measure Ω'} {l : Filter ι} {f : ∀ i, Ω i → ℝ≥0∞}
+    {g : Ω' → ℝ≥0∞} (hf : ∀ i, AEMeasurable (f i) (μ i)) (hg : AEMeasurable g μ')
+    (h : ∀ t, μ' {ω | t < g ω} ≤ liminf (fun i ↦ μ i {ω | t < f i ω}) l) :
+    ∫⁻ ω, g ω ∂μ' ≤ liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l := by
+  -- the bounds hold at the levels of a countable dense set `s` along a countably generated filter
+  -- `l'`, coarser than `l`
+  obtain ⟨s, hs, hsd⟩ := TopologicalSpace.exists_countable_dense ℝ≥0∞
+  have := hs.to_subtype
+  let l' : Filter ι := ⨅ q : s,
+    comap (fun i ↦ min (μ' {ω | q < g ω}) (μ i {ω | q < f i ω})) (𝓝 (μ' {ω | q < g ω}))
+  have hl : l ≤ l' := le_iInf fun q ↦ tendsto_iff_comap.1 <| tendsto_order.2
+    ⟨fun a ha ↦ (eventually_lt_of_lt_liminf (ha.trans_le (h _))).mono fun i hi ↦ lt_min ha hi,
+      fun a ha ↦ .of_forall fun i ↦ (min_le_left _ _).trans_lt ha⟩
+  have hq (q : s) : μ' {ω | q < g ω} ≤ liminf (fun i ↦ μ i {ω | q < f i ω}) l' := by
+    refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ le_liminf_of_le (by isBoundedDefault) ?_
+    have hlim : Tendsto (fun i ↦ min (μ' {ω | q < g ω}) (μ i {ω | q < f i ω})) l'
+        (𝓝 (μ' {ω | q < g ω})) := tendsto_iff_comap.2 (iInf_le _ q)
+    exact (hlim.eventually (lt_mem_nhds ha)).mono fun i hi ↦ (hi.trans_le (min_le_right _ _)).le
+  -- then they hold along `l'` at every level
+  have ht (t : ℝ≥0∞) : μ' {ω | t < g ω} ≤ liminf (fun i ↦ μ i {ω | t < f i ω}) l' := by
+    have hU : {ω | t < g ω} = ⋃ q : {q : s // t < q}, {ω | (q : ℝ≥0∞) < g ω} := by
+      ext ω
+      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Subtype.exists, exists_prop]
+      refine ⟨fun hω ↦ ?_, fun ⟨q, _, htq, hqω⟩ ↦ htq.trans hqω⟩
+      obtain ⟨q, hqs, htq, hqω⟩ := hsd.exists_between hω
+      exact ⟨q, hqs, htq, hqω⟩
+    have hd : Directed (· ⊆ ·) fun q : {q : s // t < q} ↦ {ω | (q : ℝ≥0∞) < g ω} :=
+      directed_of_isDirected_ge fun q r hqr ω hω ↦ lt_of_le_of_lt (α := ℝ≥0∞) hqr hω
+    rw [hU, hd.measure_iUnion]
+    exact iSup_le fun q ↦ (hq q).trans <| liminf_le_liminf <| .of_forall fun i ↦
+      measure_mono fun ω hω ↦ q.property.trans hω
+  calc ∫⁻ ω, g ω ∂μ'
+  _ = ∫⁻ t in Set.Ioi 0, μ' {ω | .ofReal t < g ω} := lintegral_eq_lintegral_measure_ofReal_lt μ' hg
+  _ ≤ ∫⁻ t in Set.Ioi 0, liminf (fun i ↦ μ i {ω | .ofReal t < f i ω}) l' :=
+    lintegral_mono fun t ↦ ht _
+  _ ≤ liminf (fun i ↦ ∫⁻ t in Set.Ioi 0, μ i {ω | .ofReal t < f i ω}) l' :=
+    lintegral_liminf_le fun i ↦ Antitone.measurable fun s t hst ↦
+      measure_mono fun ω hω ↦ (ENNReal.ofReal_le_ofReal hst).trans_lt hω
+  _ = liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l' := by
+    simp only [← lintegral_eq_lintegral_measure_ofReal_lt _ (hf _)]
+  _ ≤ liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l := liminf_le_liminf_of_le hl
+
+end Tails
+
 section Setwise
 
 variable {ι : Type*} {l : Filter ι} {μs : ι → Measure α}
@@ -226,34 +286,16 @@ theorem SimpleFunc.tendsto_lintegral_of_tendsto_measure (f : SimpleFunc α ℝ�
   exact tendsto_finsetSum _ fun y hy ↦
     ENNReal.Tendsto.const_mul (h _ (f.measurableSet_preimage _)) (.inr (hf y hy))
 
-/-- The integral of a simple function with finite values is lower semicontinuous along a filter
-when the measures of measurable sets are: if `μ s ≤ liminf (μs i s)` for every measurable set
-`s`, then `f.lintegral μ ≤ liminf (f.lintegral (μs i))`. -/
-theorem SimpleFunc.lintegral_le_liminf_lintegral [l.NeBot] (f : SimpleFunc α ℝ≥0∞)
-    (hf : ∀ y ∈ f.range, y ≠ ∞) (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    f.lintegral μ ≤ liminf (fun i ↦ f.lintegral (μs i)) l := by
-  unfold SimpleFunc.lintegral
-  refine (Finset.sum_le_sum fun y hy ↦ ?_).trans (ENNReal.sum_liminf_le_liminf_sum _ _)
-  rw [ENNReal.liminf_const_mul_of_ne_top (hf y hy)]
-  gcongr
-  exact h _ (f.measurableSet_preimage _)
-
 /-- **Lower semicontinuity of the Lebesgue integral.** If `μ s ≤ liminf (μs i s)` along a filter
 for every measurable set `s`, then `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`. This
 covers the setwise convergence of measures along any filter, so it holds for nets of measures and
 not only for sequences. -/
-theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure [l.NeBot]
+theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure
     {f : α → ℝ≥0∞} (hf : Measurable f)
     (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l := by
-  rw [lintegral_eq_iSup_eapprox_lintegral hf]
-  refine iSup_le fun n ↦ ?_
-  refine ((SimpleFunc.eapprox f n).lintegral_le_liminf_lintegral (fun y hy ↦ ?_) h).trans
-    (liminf_le_liminf (.of_forall fun i ↦ ?_))
-  · obtain ⟨x, rfl⟩ := SimpleFunc.mem_range.mp hy
-    exact (SimpleFunc.eapprox_lt_top f n x).ne
-  · rw [lintegral_eq_iSup_eapprox_lintegral hf]
-    exact le_iSup (fun n ↦ (SimpleFunc.eapprox f n).lintegral (μs i)) n
+    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l :=
+  lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure
+    (fun _ ↦ hf.aemeasurable) hf.aemeasurable fun _ ↦ h _ (measurableSet_lt measurable_const hf)
 
 end Setwise
 
