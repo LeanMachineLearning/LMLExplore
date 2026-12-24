@@ -18,14 +18,22 @@ import LMLExplore.SequentialLearning.BanditFeedback
 /-!
 # The algorithm that learns the design is `δ`-correct when it stops
 
-The algorithm that learns the design (`LMLExplore.Identification.designLearning`) runs a sequence
-of experts `(j e, S e, g e)` on fresh blocks and stops at level `δ` when the wealth of an answer
-`i`, the product of the bets `exp (g e)` of the experts of the answer `i` on their exploitation
-blocks, reaches `1 / (δ w i)` [EVR26, Note 49, Section 3]. This file proves that it is
-`δ`-correct when it stops on every identification task with countably many answers, at every
-model, dominated or not, when the exponential of every expert of an answer `j` has mean at most
-`1` under the law of the table of its design at every alternative to `j`, and `∑' i, w i ≤ 1`
-[DS26, Theorem 6.10 (1)]:
+The algorithm `LMLExplore.Identification.expertBetting` runs a sequence of experts
+`(j e, S e, g e)` on fresh blocks, bets in each round with the expert that a decision rule selects,
+and stops at level `δ` when the wealth of the answer `j e` of some expert `e`, the product of the
+bets `exp (g e')` of the experts `e'` of this answer on their exploitation blocks, reaches
+`1 / (δ u e)`. This file proves that, whatever the rule is, it is `δ`-correct when it stops on every
+identification task, at every model, dominated or not, when the exponential of every expert `e` has
+mean at most `1` under the law of the table of its design at every alternative to `j e`, and the
+weights `u e` of the experts have sum at most `1`, or are at most weights `w (j e)` of their answers
+of sum at most `1`. The answers form any measurable space with measurable singletons: only the
+countably many answers of the experts are recommended.
+
+The algorithm that learns the design (`LMLExplore.Identification.designLearning`) is the case of the
+rule of the largest estimate and of the thresholds `1 / (δ w i)` [EVR26, Note 49, Section 3]. It is
+therefore `δ`-correct when it stops if `∑' i, w i ≤ 1` [DS26, Theorem 6.10 (1)].
+
+The proof has three steps:
 
 * **The blocks are fresh.** Along a run of an algorithm against a stochastic bandit, weighted by
   a nonnegative function of the past on which the rounds from a time on pull the arms of
@@ -41,7 +49,8 @@ model, dominated or not, when the exponential of every expert of an answer `j` h
   run, which sees the first observations of a block before its end.
 * **Ville's inequality with the weights.** The algorithm stops with a wrong answer `i` only if the
   wealth of `i` reaches `1 / (δ w i)` at a model at which `i` is not correct, which by Ville's
-  inequality has probability at most `δ w i`; the union bound over the answers gives `δ`.
+  inequality has probability at most `δ w i`; the union bound over the answers of the experts gives
+  `δ`. For weights of the experts, `w i` is the sum of those of the experts of the answer `i`.
 
 Nothing is asked when the algorithm does not stop, and it need not stop at a model where its
 experts do not determine `D*`: it is not `δ`-correct in general.
@@ -53,10 +62,15 @@ experts do not determine `D*`: it is not `δ`-correct in general.
   in advance are i.i.d. and independent of the past.
 * `Learning.IsAlgEnvSeq.lintegral_mul_comp_readBlock`: a block whose arms are known in advance is
   fresh.
-* `Learning.IsAlgEnvSeq.isTestSupermartingale_wealth`: the wealth of an answer is a test
-  supermartingale under the laws of the arms at its alternatives.
-* `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_designLearning`: the algorithm is
-  `δ`-correct when it stops for every `δ ≥ 0`.
+* `Learning.IsAlgEnvSeq.isTestSupermartingale_wealth`: for every decision rule, the wealth of an
+  answer is a test supermartingale under the laws of the arms at its alternatives.
+* `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_expertBetting`,
+  `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_expertBetting_of_le`: for every
+  decision rule and every `δ ≥ 0`, the algorithm is `δ`-correct when it stops, for weights of the
+  experts of sum at most `1`, and for weights of the experts bounded by weights of the answers of
+  sum at most `1`.
+* `LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_designLearning`: the algorithm that
+  learns the design is `δ`-correct when it stops for every `δ ≥ 0`.
 
 ## Implementation notes
 
@@ -64,16 +78,20 @@ The statements and proofs are adapted from `EValuesResearch/Results/DesignLearni
 (commit `ac37ef5`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore: the freshness of the blocks comes from
 `Learning.IsAlgEnvSeq.lintegral_mul_comp_feedback_bandit`, and Ville's inequality from
-`ProbabilityTheory.IsTestSupermartingale.measure_exists_inv_le_le`.
+`ProbabilityTheory.IsTestSupermartingale.measure_exists_inv_le_le`. The case of any decision rule
+and of any measurable space of answers is adapted from
+`EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Correctness.lean` in the same project at
+commit `6db2ef6`, for any weights instead of `2⁻¹ ^ (e + 1)`.
 
 ## References
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 49, *Learning the design*, Section 3 and Theorem 2, and Note 55,
-  *Classes that are not dominated: attaining the rate and `D*` with one procedure*, Theorem 5.
+  refereed by AI agents: Note 49, *Learning the design*, Section 3 and Theorem 2, Note 55,
+  *Classes that are not dominated: attaining the rate and `D*` with one procedure*, Theorem 5, and
+  Note 59, *Identification with several correct answers*, Section 5.
 -/
 
 public section
@@ -86,9 +104,9 @@ namespace Learning.IsAlgEnvSeq
 
 variable {α 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
   {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] {S : ℕ → α → ℕ} {c : ℕ → ℕ}
-  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {hg : ∀ e, Measurable (g e)} {a₀ : α}
-  {ν : Kernel α 𝓨} [IsMarkovKernel ν] {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-  {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {dec : ℕ → (ℕ → 𝓨) → ℕ}
+  {hdec : IsDecisionRule S c dec} {a₀ : α} {ν : Kernel α 𝓨} [IsMarkovKernel ν] {Ω : Type*}
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
 omit [MeasurableSingletonClass α] [Nonempty 𝓨] in
 /-- **Consecutive blocks are fresh** [EVR26, Note 49, Section 3]. Along a run of an algorithm
@@ -206,28 +224,30 @@ section Wealth
 
 variable {j : ℕ → ℐ} {i : ℐ}
 
-omit [MeasurableSpace α] [MeasurableSingletonClass α] [Nonempty 𝓨] in
+omit [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α] [Nonempty 𝓨] in
 /-- The events of the feedbacks on which the expert selected in round `t` is `e`, within `s'`. -/
-private lemma mem_inter_sel_iff {s' : Set (ℕ → 𝓨)} {t e : ℕ} {y : ℕ → 𝓨} :
-    y ∈ s' ∩ {y | sel S c g t y = e} ↔ y ∈ s' ∧ sel S c g t y = e := by
+private lemma mem_inter_dec_iff {s' : Set (ℕ → 𝓨)} {t e : ℕ} {y : ℕ → 𝓨} :
+    y ∈ s' ∩ {y | dec t y = e} ↔ y ∈ s' ∧ dec t y = e := by
   simp only [Set.mem_inter_iff, Set.mem_ofPred_eq]
 
 /-- The step of the supermartingale property of the wealth of `i` over the rounds whose selected
 expert is `e`, on an event `s'` of the feedbacks determined by the wealth up to time `k`. -/
 private lemma lintegral_indicator_wealth_succ_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit ν) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit ν) P)
+    (hg : ∀ e, Measurable (g e))
     (hexp : ∀ e, j e = i →
       ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ ν a) (S e) ≤ 1)
     {k e : ℕ} (ht : (admittedSet S c (roundOf k)).Nonempty) {s' : Set (ℕ → 𝓨)}
     (hs'm : MeasurableSet s')
-    (hs' : ∀ y y', (∀ l ≤ k, wealth S c g j i l y = wealth S c g j i l y') → (y ∈ s' ↔ y' ∈ s')) :
-    ∫⁻ ω, (s' ∩ {y | sel S c g (roundOf k) y = e}).indicator (wealth S c g j i (k + 1))
+    (hs' : ∀ y y', (∀ l ≤ k, wealth S c g dec j i l y = wealth S c g dec j i l y') →
+      (y ∈ s' ↔ y' ∈ s')) :
+    ∫⁻ ω, (s' ∩ {y | dec (roundOf k) y = e}).indicator (wealth S c g dec j i (k + 1))
         (fun l ↦ Y l ω) ∂P ≤
-      ∫⁻ ω, (s' ∩ {y | sel S c g (roundOf k) y = e}).indicator (wealth S c g j i k)
+      ∫⁻ ω, (s' ∩ {y | dec (roundOf k) y = e}).indicator (wealth S c g dec j i k)
         (fun l ↦ Y l ω) ∂P := by
   set t := roundOf k
-  set E := s' ∩ {y | sel S c g t y = e}
-  have hE : MeasurableSet E := hs'm.inter (measurable_sel hg t (measurableSet_singleton e))
+  set E := s' ∩ {y | dec t y = e}
+  have hE : MeasurableSet E := hs'm.inter (hdec.measurable t (measurableSet_singleton e))
   -- Step 1: if no block of an expert of the answer `i` ends at `k + 1`, the wealth does not
   -- change
   by_cases hend : j e = i ∧ IsExploitEnd S t e (k + 1)
@@ -235,10 +255,11 @@ private lemma lintegral_indicator_wealth_succ_le
   · refine (lintegral_congr fun ω ↦ ?_).le
     by_cases hω : (fun l ↦ Y l ω) ∈ E
     · rw [Set.indicator_of_mem hω, Set.indicator_of_mem hω, wealth_succ,
-        logWealthInc_eq_zero (mem_inter_sel_iff.1 hω).2 hend, Real.exp_zero, ENNReal.ofReal_one,
+        logWealthInc_eq_zero (mem_inter_dec_iff.1 hω).2 hend, Real.exp_zero, ENNReal.ofReal_one,
         mul_one]
     · rw [Set.indicator_of_notMem hω, Set.indicator_of_notMem hω]
-  -- Step 2: the block `m` of `e`, read from `T`, ends at `k + 1`, and on `{sel = e}` the wealth
+  -- Step 2: the block `m` of `e`, read from `T`, ends at `k + 1`, and on `{dec t = e}` the
+  -- wealth
   -- is constant on the block
   obtain ⟨hje, hend⟩ := hend
   obtain ⟨m, hm, hkm⟩ := isExploitEnd_iff.1 hend
@@ -248,22 +269,22 @@ private lemma lintegral_indicator_wealth_succ_le
     rw [add_one_mul] at hkm
     have := pos_of_lt_exploitCount hm
     omega
-  have hconst (y : ℕ → 𝓨) (hy : sel S c g t y = e) (l : ℕ) (hl1 : T ≤ l) (hl2 : l ≤ k) :
-      wealth S c g j i l y = wealth S c g j i T y := by
+  have hconst (y : ℕ → 𝓨) (hy : dec t y = e) (l : ℕ) (hl1 : T ≤ l) (hl2 : l ≤ k) :
+      wealth S c g dec j i l y = wealth S c g dec j i T y := by
     rw [wealth_def, wealth_def, logWealth_eq_of_mem_block hy hm hl1 (by rw [add_one_mul]; omega)]
-  have hsucc (y : ℕ → 𝓨) (hy : sel S c g t y = e) : wealth S c g j i (k + 1) y =
-      wealth S c g j i T y * ENNReal.ofReal (Real.exp (g e (readBlock (S e) T y))) := by
+  have hsucc (y : ℕ → 𝓨) (hy : dec t y = e) : wealth S c g dec j i (k + 1) y =
+      wealth S c g dec j i T y * ENNReal.ofReal (Real.exp (g e (readBlock (S e) T y))) := by
     rw [wealth_succ, hconst y hy k hTk.1 le_rfl, logWealthInc_eq_of_isExploitEnd ht hy hje hm hkm]
   -- Step 3: the wealth at the start of the block, on `E`, depends on the feedbacks before `T`
-  set Z : (ℕ → 𝓨) → ℝ≥0∞ := E.indicator (wealth S c g j i T) with hZ
+  set Z : (ℕ → 𝓨) → ℝ≥0∞ := E.indicator (wealth S c g dec j i T) with hZ
   have hZT : DependsOn Z (Set.Iio T) := by
     intro y y' hyy'
-    have hsel : sel S c g t y = sel S c g t y' :=
-      dependsOn_sel t fun l hl ↦ hyy' l (by simp only [Set.mem_Iio] at hl ⊢; omega)
-    have hw (l : ℕ) (hl : l ≤ T) : wealth S c g j i l y = wealth S c g j i l y' :=
-      dependsOn_wealth j i l fun l' hl' ↦ hyy' l' (by simp only [Set.mem_Iio] at hl' ⊢; omega)
+    have hsel : dec t y = dec t y' :=
+      hdec.dependsOn t fun l hl ↦ hyy' l (by simp only [Set.mem_Iio] at hl ⊢; omega)
+    have hw (l : ℕ) (hl : l ≤ T) : wealth S c g dec j i l y = wealth S c g dec j i l y' :=
+      dependsOn_wealth hdec j i l fun l' hl' ↦ hyy' l' (by simp only [Set.mem_Iio] at hl' ⊢; omega)
     have hmem : y ∈ E ↔ y' ∈ E := by
-      rw [mem_inter_sel_iff, mem_inter_sel_iff, ← hsel]
+      rw [mem_inter_dec_iff, mem_inter_dec_iff, ← hsel]
       refine and_congr_left fun hy ↦ hs' y y' fun l hl ↦ ?_
       rcases le_or_gt l T with hlT | hlT
       · exact hw l hlT
@@ -277,41 +298,43 @@ private lemma lintegral_indicator_wealth_succ_le
     filter_upwards [h.action_ae_all_eq_arm] with ω hω hZω
     rw [hZ] at hZω
     rw [hω, ← blockArm_of_lt a₀ _ q.isLt]
-    exact arm_decisionTime_add a₀ ht (mem_inter_sel_iff.1 (Set.mem_of_indicator_ne_zero hZω)).2
+    exact arm_decisionTime_add a₀ ht (mem_inter_dec_iff.1 (Set.mem_of_indicator_ne_zero hZω)).2
       hm q.isLt
   have hG : Measurable fun x ↦ ENNReal.ofReal (Real.exp (g e x)) :=
     ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp (hg e))
   -- Step 4: the block is fresh, and the bet on it has mean at most `1`
-  calc ∫⁻ ω, E.indicator (wealth S c g j i (k + 1)) (fun l ↦ Y l ω) ∂P
+  calc ∫⁻ ω, E.indicator (wealth S c g dec j i (k + 1)) (fun l ↦ Y l ω) ∂P
       = ∫⁻ ω, Z (fun l ↦ Y l ω) *
           ENNReal.ofReal (Real.exp (g e (readBlock (S e) T fun l ↦ Y l ω))) ∂P := by
         refine lintegral_congr fun ω ↦ ?_
         by_cases hω : (fun l ↦ Y l ω) ∈ E
         · rw [hZ, Set.indicator_of_mem hω, Set.indicator_of_mem hω,
-            hsucc _ (mem_inter_sel_iff.1 hω).2]
+            hsucc _ (mem_inter_dec_iff.1 hω).2]
         · rw [hZ, Set.indicator_of_notMem hω, Set.indicator_of_notMem hω, zero_mul]
     _ = (∫⁻ ω, Z fun l ↦ Y l ω ∂P) *
           ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ ν a) (S e) :=
         h.lintegral_mul_comp_readBlock T (S e) (Filtration.measurable_piLT_of_dependsOn
-          ((measurable_wealth hg j i T).indicator hE) hZT) harm hG
+          ((measurable_wealth hdec hg j i T).indicator hE) hZT) harm hG
     _ ≤ ∫⁻ ω, Z fun l ↦ Y l ω ∂P := mul_le_of_le_one_right' (hexp e hje)
-    _ = ∫⁻ ω, E.indicator (wealth S c g j i k) (fun l ↦ Y l ω) ∂P := by
+    _ = ∫⁻ ω, E.indicator (wealth S c g dec j i k) (fun l ↦ Y l ω) ∂P := by
         refine lintegral_congr fun ω ↦ ?_
         by_cases hω : (fun l ↦ Y l ω) ∈ E
         · rw [hZ, Set.indicator_of_mem hω, Set.indicator_of_mem hω,
-            hconst _ (mem_inter_sel_iff.1 hω).2 k hTk.1 le_rfl]
+            hconst _ (mem_inter_dec_iff.1 hω).2 k hTk.1 le_rfl]
         · rw [hZ, Set.indicator_of_notMem hω, Set.indicator_of_notMem hω]
 
 /-- The step of the supermartingale property of the wealth of `i`, on an event of the feedbacks
 determined by the wealth up to time `k`. -/
 private lemma setLIntegral_wealth_succ_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit ν) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit ν) P)
+    (hg : ∀ e, Measurable (g e))
     (hexp : ∀ e, j e = i →
       ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ ν a) (S e) ≤ 1)
     {k : ℕ} {s' : Set (ℕ → 𝓨)} (hs'm : MeasurableSet s')
-    (hs' : ∀ y y', (∀ l ≤ k, wealth S c g j i l y = wealth S c g j i l y') → (y ∈ s' ↔ y' ∈ s')) :
-    ∫⁻ ω in (fun ω l ↦ Y l ω) ⁻¹' s', wealth S c g j i (k + 1) (fun l ↦ Y l ω) ∂P ≤
-      ∫⁻ ω in (fun ω l ↦ Y l ω) ⁻¹' s', wealth S c g j i k (fun l ↦ Y l ω) ∂P := by
+    (hs' : ∀ y y', (∀ l ≤ k, wealth S c g dec j i l y = wealth S c g dec j i l y') →
+      (y ∈ s' ↔ y' ∈ s')) :
+    ∫⁻ ω in (fun ω l ↦ Y l ω) ⁻¹' s', wealth S c g dec j i (k + 1) (fun l ↦ Y l ω) ∂P ≤
+      ∫⁻ ω in (fun ω l ↦ Y l ω) ⁻¹' s', wealth S c g dec j i k (fun l ↦ Y l ω) ∂P := by
   classical
   have hY : Measurable fun ω l ↦ Y l ω := Measurable.of_eval fun l ↦ h.measurable_feedback l
   set t := roundOf k
@@ -325,22 +348,22 @@ private lemma setLIntegral_wealth_succ_le
   -- decompose along the expert selected in round `t`
   have hsplit (F : (ℕ → 𝓨) → ℝ≥0∞) (ω : Ω) :
       ((fun ω l ↦ Y l ω) ⁻¹' s').indicator (fun ω ↦ F fun l ↦ Y l ω) ω =
-        ∑ e ∈ admittedSet S c t, (s' ∩ {y | sel S c g t y = e}).indicator F fun l ↦ Y l ω := by
-    rw [Finset.sum_eq_single_of_mem _ (sel_mem_admittedSet hcase.1 _)]
+        ∑ e ∈ admittedSet S c t, (s' ∩ {y | dec t y = e}).indicator F fun l ↦ Y l ω := by
+    rw [Finset.sum_eq_single_of_mem _ (hdec.mem_admittedSet hcase.1 _)]
     · by_cases hy : (fun l ↦ Y l ω) ∈ s'
       · rw [Set.indicator_of_mem (Set.mem_preimage.2 hy),
-          Set.indicator_of_mem (mem_inter_sel_iff.2 ⟨hy, rfl⟩)]
+          Set.indicator_of_mem (mem_inter_dec_iff.2 ⟨hy, rfl⟩)]
       · rw [Set.indicator_of_notMem (fun h' ↦ hy (Set.mem_preimage.1 h')),
-          Set.indicator_of_notMem fun h' ↦ hy (mem_inter_sel_iff.1 h').1]
-    · exact fun e _ he ↦ Set.indicator_of_notMem (fun h' ↦ he (mem_inter_sel_iff.1 h').2.symm) _
+          Set.indicator_of_notMem fun h' ↦ hy (mem_inter_dec_iff.1 h').1]
+    · exact fun e _ he ↦ Set.indicator_of_notMem (fun h' ↦ he (mem_inter_dec_iff.1 h').2.symm) _
   have hm (F : (ℕ → 𝓨) → ℝ≥0∞) (hF : Measurable F) (e : ℕ) :
-      Measurable fun ω ↦ (s' ∩ {y | sel S c g t y = e}).indicator F fun l ↦ Y l ω :=
-    (hF.indicator (hs'm.inter (measurable_sel hg t (measurableSet_singleton e)))).comp hY
+      Measurable fun ω ↦ (s' ∩ {y | dec t y = e}).indicator F fun l ↦ Y l ω :=
+    (hF.indicator (hs'm.inter (hdec.measurable t (measurableSet_singleton e)))).comp hY
   rw [← lintegral_indicator (hY hs'm), ← lintegral_indicator (hY hs'm),
     lintegral_congr (hsplit _), lintegral_congr (hsplit _)]
-  rw [lintegral_finsetSum _ fun e _ ↦ hm _ (measurable_wealth hg j i _) e,
-    lintegral_finsetSum _ fun e _ ↦ hm _ (measurable_wealth hg j i _) e]
-  exact Finset.sum_le_sum fun e _ ↦ lintegral_indicator_wealth_succ_le h hexp hcase.1 hs'm hs'
+  rw [lintegral_finsetSum _ fun e _ ↦ hm _ (measurable_wealth hdec hg j i _) e,
+    lintegral_finsetSum _ fun e _ ↦ hm _ (measurable_wealth hdec hg j i _) e]
+  exact Finset.sum_le_sum fun e _ ↦ lintegral_indicator_wealth_succ_le h hg hexp hcase.1 hs'm hs'
 
 /-- **The wealth of an answer is a test supermartingale** [DS26, proof of Theorem 6.10].
 Along a run of the sampling rule against the stochastic bandit `ν`, if the exponential of every
@@ -349,15 +372,16 @@ wealth of `i` is a test supermartingale for its natural filtration: each block o
 `i` is fresh and multiplies the wealth by an e-variable of the block, and the wealth is constant
 inside a block. -/
 theorem isTestSupermartingale_wealth
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit ν) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit ν) P)
+    (hg : ∀ e, Measurable (g e))
     (hexp : ∀ e, j e = i →
       ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ ν a) (S e) ≤ 1) :
-    IsTestSupermartingale (fun n ω ↦ wealth S c g j i n fun l ↦ Y l ω)
-      (Filtration.natural (fun n ω ↦ wealth S c g j i n fun l ↦ Y l ω) fun n ↦
-        ((measurable_wealth hg j i n).comp
+    IsTestSupermartingale (fun n ω ↦ wealth S c g dec j i n fun l ↦ Y l ω)
+      (Filtration.natural (fun n ω ↦ wealth S c g dec j i n fun l ↦ Y l ω) fun n ↦
+        ((measurable_wealth hdec hg j i n).comp
           (Measurable.of_eval fun l ↦ h.measurable_feedback l)).stronglyMeasurable) {P} where
   adapted n := (Filtration.stronglyAdapted_natural
-    (u := fun n ω ↦ wealth S c g j i n fun l ↦ Y l ω) _ n).measurable
+    (u := fun n ω ↦ wealth S c g dec j i n fun l ↦ Y l ω) _ n).measurable
   lintegral_zero_le Q hQ := by
     rw [Set.mem_singleton_iff.1 hQ]
     simp
@@ -365,8 +389,9 @@ theorem isTestSupermartingale_wealth
     rw [Set.mem_singleton_iff.1 hQ]
     rw [Filtration.natural_eq_comap, MeasurableSpace.measurableSet_comap] at hs
     obtain ⟨B, hB, rfl⟩ := hs
-    refine setLIntegral_wealth_succ_le (s' := {y | (fun l : Set.Iic k ↦ wealth S c g j i l y) ∈ B})
-      h hexp ((Measurable.of_eval fun l : Set.Iic k ↦ measurable_wealth hg j i l) hB)
+    refine setLIntegral_wealth_succ_le
+      (s' := {y | (fun l : Set.Iic k ↦ wealth S c g dec j i l y) ∈ B}) h hg hexp
+      ((Measurable.of_eval fun l : Set.Iic k ↦ measurable_wealth hdec hg j i l) hB)
       fun y y' hyy' ↦ ?_
     simp only [Set.mem_ofPred_eq]
     rw [funext fun l : Set.Iic k ↦ hyy' l l.property]
@@ -376,12 +401,13 @@ run of the sampling rule against the stochastic bandit `ν`, if the exponential 
 the answer `i` has mean at most `1` under the law of the table of its design at `ν`, the wealth of
 `i` ever reaches `ε⁻¹` with probability at most `ε`. -/
 theorem measure_exists_inv_le_wealth_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit ν) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit ν) P)
+    (hg : ∀ e, Measurable (g e))
     (hexp : ∀ e, j e = i →
       ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ ν a) (S e) ≤ 1)
     (ε : ℝ≥0∞) :
-    P {ω | ∃ n, ε⁻¹ ≤ wealth S c g j i n fun l ↦ Y l ω} ≤ ε :=
-  (isTestSupermartingale_wealth h hexp).measure_exists_inv_le_le (Set.mem_singleton P) ε
+    P {ω | ∃ n, ε⁻¹ ≤ wealth S c g dec j i n fun l ↦ Y l ω} ≤ ε :=
+  (isTestSupermartingale_wealth h hg hexp).measure_exists_inv_le_le (Set.mem_singleton P) ε
 
 end Wealth
 
@@ -393,54 +419,93 @@ namespace LMLExplore.Identification.IdentTask
 
 variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
   {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] [MeasurableSpace ℐ] [MeasurableSingletonClass ℐ]
-  [Countable ℐ] {S : ℕ → α → ℕ} {c : ℕ → ℕ} {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ}
-  {hg : ∀ e, Measurable (g e)} {a₀ : α} {j : ℕ → ℐ} {w : ℐ → ℝ≥0∞}
+  {S : ℕ → α → ℕ} {c : ℕ → ℕ} {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ}
+  {dec : ℕ → (ℕ → 𝓨) → ℕ} {hdec : IsDecisionRule S c dec} {hg : ∀ e, Measurable (g e)} {a₀ : α}
+  {j : ℕ → ℐ} {u : ℕ → ℝ≥0∞} {w : ℐ → ℝ≥0∞}
+
+/-- **Betting with the experts of a decision rule is `δ`-correct when it stops**, for weights of the
+experts bounded by weights of their answers. On an identification task whose answers form a
+measurable space with measurable singletons, countable or not, if the exponential of every expert
+`(j e, S e, g e)` has mean at most `1` under the law of the table of its design at every
+alternative to its answer `j e`, and the weights of the experts satisfy `u e ≤ w (j e)` for weights
+`w` of the answers with sum at most `1`, then for every decision rule and every `δ ≥ 0` the
+algorithm `expertBetting` at level `δ` stops with an answer that is not correct with probability at
+most `δ`, at every admissible model, dominated or not. -/
+theorem isDeltaCorrectOnStop_expertBetting_of_le (task : IdentTask α Θ ℐ 𝓨)
+    (hexp : ∀ e, ∀ θ ∈ task.alt (j e),
+      ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ task.ν θ a) (S e) ≤ 1)
+    (huw : ∀ e, u e ≤ w (j e)) (hw : ∑' i, w i ≤ 1) {δ : ℝ} (hδ : 0 ≤ δ) :
+    task.IsDeltaCorrectOnStop (expertBetting S c g dec hdec hg a₀ j u δ) δ := by
+  refine isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_
+  have hseq := IT.isAlgEnvSeq_trajMeasure (samplingRule S c dec hdec a₀)
+    (Environment.bandit (task.ν θ))
+  set P := trajMeasure (samplingRule S c dec hdec a₀) (Environment.bandit (task.ν θ))
+  rw [expertBetting_def]
+  refine (measureReal_histOutputMeasure_ofStop_deterministic_le_of_countable hseq
+    (Set.countable_range j) (fun _ _ ↦ Set.mem_range_self _) (task.correct θ)).trans ?_
+  -- a wrong answer `i`, which is the answer of an expert, has a wealth above `1 / (δ w i)`
+  set E : Set.range j → Set (ℕ → Round Unit α 𝓨) := fun i ↦ {ω | (i : ℐ) ∉ task.correct θ ∧
+    ∃ n, (ENNReal.ofReal δ * w i)⁻¹ ≤ wealth S c g dec j i n fun l ↦ IT.feedback l ω} with hEdef
+  have hsub : {ω | ∃ n, StopRule S c g dec j u δ n (history IT.obs IT.action IT.feedback n ω) ∧
+      j (recIndex S c g dec j u δ n (history IT.obs IT.action IT.feedback n ω)) ∉
+        task.correct θ} ⊆ ⋃ i, E i := by
+    rintro ω ⟨n, hstop, hrec⟩
+    have hle := le_wealth_recIndex hstop
+    set e := recIndex S c g dec j u δ n (history IT.obs IT.action IT.feedback n ω)
+    rw [dependsOn_wealth hdec j _ n fun l hl ↦
+      feedbackSeq_history_of_lt IT.obs IT.action IT.feedback hl ω] at hle
+    rw [Set.mem_iUnion]
+    refine ⟨⟨j e, Set.mem_range_self e⟩, ?_⟩
+    rw [hEdef, Set.mem_ofPred_eq]
+    exact ⟨hrec, n, le_trans (by gcongr; exact huw _) hle⟩
+  -- by Ville's inequality, it has probability at most `δ w i`
+  have hE (i : Set.range j) : P (E i) ≤ ENNReal.ofReal δ * w i := by
+    by_cases hi : (i : ℐ) ∈ task.correct θ
+    · simp [E, hi]
+    refine (measure_mono fun ω hω ↦ ?_).trans (hseq.measure_exists_inv_le_wealth_le hg
+      (fun e (he : j e = i) ↦ hexp e θ (task.mem_alt_iff.2 ⟨hθ, by rwa [he]⟩)) _)
+    rw [hEdef, Set.mem_ofPred_eq] at hω
+    rw [Set.mem_ofPred_eq]
+    exact hω.2
+  have : Countable (Set.range j) := (Set.countable_range j).to_subtype
+  have hsum : P (⋃ i, E i) ≤ ENNReal.ofReal δ :=
+    calc P (⋃ i, E i) ≤ ∑' i, P (E i) := measure_iUnion_le _
+    _ ≤ ∑' i : Set.range j, ENNReal.ofReal δ * w i := tsum_le_tsum hE
+    _ = ENNReal.ofReal δ * ∑' i : Set.range j, w i := ENNReal.tsum_mul_left
+    _ ≤ ENNReal.ofReal δ := mul_le_of_le_one_right'
+        ((tsum_comp_le_tsum_of_injective Subtype.val_injective w).trans hw)
+  exact ENNReal.toReal_le_of_le_ofReal hδ ((measure_mono hsub).trans hsum)
+
+/-- **Betting with the experts of a decision rule is `δ`-correct when it stops.** On an
+identification task whose answers form a measurable space with measurable singletons, countable or
+not, if the exponential of every expert `(j e, S e, g e)` has mean at most `1` under the law of the
+table of its design at every alternative to its answer `j e`, and the weights `u e` of the experts
+have sum at most `1`, then for every decision rule and every `δ ≥ 0` the algorithm `expertBetting`
+at level `δ` stops with an answer that is not correct with probability at most `δ`, at every
+admissible model, dominated or not. -/
+theorem isDeltaCorrectOnStop_expertBetting (task : IdentTask α Θ ℐ 𝓨)
+    (hexp : ∀ e, ∀ θ ∈ task.alt (j e),
+      ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ task.ν θ a) (S e) ≤ 1)
+    (hu : ∑' e, u e ≤ 1) {δ : ℝ} (hδ : 0 ≤ δ) :
+    task.IsDeltaCorrectOnStop (expertBetting S c g dec hdec hg a₀ j u δ) δ :=
+  -- the weight of an answer is the sum of the weights of its experts
+  isDeltaCorrectOnStop_expertBetting_of_le task hexp (w := fun i ↦ ∑' e : j ⁻¹' {i}, u e)
+    (fun e ↦ le_tsum (fun e' : j ⁻¹' {j e} ↦ u e') ⟨e, rfl⟩)
+    ((tsum_fiberwise u j).trans_le hu) hδ
 
 /-- **The algorithm that learns the design is `δ`-correct when it stops**
-[DS26, Theorem 6.10 (1)]. On an identification task with countably many
-answers, if the exponential of every expert `(j e, S e, g e)` has mean at most `1` under the law
-of the table of its design at every alternative to its answer `j e`, and the weights of the
-answers have sum at most `1`, then for every `δ ≥ 0` the algorithm `designLearning` at level `δ`
-stops with an answer that is not correct with probability at most `δ`, at every admissible model,
-dominated or not. -/
+[DS26, Theorem 6.10 (1)]. On an identification task whose answers form a measurable space with
+measurable singletons, countable or not, if the exponential of every expert `(j e, S e, g e)` has
+mean at most `1` under the law of the table of its design at every alternative to its answer `j e`,
+and the weights of the answers have sum at most `1`, then for every `δ ≥ 0` the algorithm
+`designLearning` at level `δ` stops with an answer that is not correct with probability at most `δ`,
+at every admissible model, dominated or not. -/
 theorem isDeltaCorrectOnStop_designLearning (task : IdentTask α Θ ℐ 𝓨)
     (hexp : ∀ e, ∀ θ ∈ task.alt (j e),
       ∫⁻ x, ENNReal.ofReal (Real.exp (g e x)) ∂designLaw (fun a ↦ task.ν θ a) (S e) ≤ 1)
     (hw : ∑' i, w i ≤ 1) {δ : ℝ} (hδ : 0 ≤ δ) :
     task.IsDeltaCorrectOnStop (designLearning S c g hg a₀ j w δ) δ := by
-  refine isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_
-  have hseq := IT.isAlgEnvSeq_trajMeasure (samplingRule S c g hg a₀)
-    (Environment.bandit (task.ν θ))
-  set P := trajMeasure (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ))
   rw [designLearning_def]
-  refine (measureReal_histOutputMeasure_ofStop_deterministic_le hseq
-    (Set.to_countable (task.correct θ)).measurableSet).trans ?_
-  -- a wrong answer `i` has a wealth above `1 / (δ w i)`
-  set E : ℐ → Set (ℕ → Round Unit α 𝓨) := fun i ↦ {ω | i ∉ task.correct θ ∧
-    ∃ n, (ENNReal.ofReal δ * w i)⁻¹ ≤ wealth S c g j i n fun l ↦ IT.feedback l ω} with hEdef
-  have hsub : {ω | ∃ n, StopRule S c g j w δ n (history IT.obs IT.action IT.feedback n ω) ∧
-      recRule S c g j w δ n (history IT.obs IT.action IT.feedback n ω) ∉ task.correct θ} ⊆
-      ⋃ i, E i := by
-    rintro ω ⟨n, hstop, hrec⟩
-    have hle := le_wealth_recRule hstop
-    rw [dependsOn_wealth j _ n fun l hl ↦
-      feedbackSeq_history_of_lt IT.obs IT.action IT.feedback hl ω] at hle
-    rw [Set.mem_iUnion]
-    exact ⟨_, by rw [hEdef, Set.mem_ofPred_eq]; exact ⟨hrec, n, hle⟩⟩
-  -- by Ville's inequality, it has probability at most `δ w i`
-  have hE (i : ℐ) : P (E i) ≤ ENNReal.ofReal δ * w i := by
-    by_cases hi : i ∈ task.correct θ
-    · simp [E, hi]
-    refine (measure_mono fun ω hω ↦ ?_).trans (hseq.measure_exists_inv_le_wealth_le
-      (fun e (he : j e = i) ↦ hexp e θ (task.mem_alt_iff.2 ⟨hθ, by rwa [he]⟩)) _)
-    rw [hEdef, Set.mem_ofPred_eq] at hω
-    rw [Set.mem_ofPred_eq]
-    exact hω.2
-  have hsum : P (⋃ i, E i) ≤ ENNReal.ofReal δ :=
-    calc P (⋃ i, E i) ≤ ∑' i, P (E i) := measure_iUnion_le _
-    _ ≤ ∑' i, ENNReal.ofReal δ * w i := tsum_le_tsum hE
-    _ = ENNReal.ofReal δ * ∑' i, w i := ENNReal.tsum_mul_left
-    _ ≤ ENNReal.ofReal δ := mul_le_of_le_one_right' hw
-  exact ENNReal.toReal_le_of_le_ofReal hδ ((measure_mono hsub).trans hsum)
+  exact isDeltaCorrectOnStop_expertBetting_of_le task hexp (fun _ ↦ le_rfl) hw hδ
 
 end LMLExplore.Identification.IdentTask

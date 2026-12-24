@@ -171,7 +171,7 @@ theorem exists_identAlg_attainsDesignRate {j : ℕ → ℐ} {S : ℕ → α → 
     (hc₀ e y).trans (Nat.le_ceil _)
   obtain ⟨w, hw0, hw⟩ := ENNReal.exists_pos_sum_of_countable' one_ne_zero ℐ
   have hg (e : ℕ) : Measurable (g e) := (hj e).measurable
-  exact ⟨samplingRule S (fun e ↦ ⌈c₀ e⌉₊) g hg a₀,
+  exact ⟨samplingRule S (fun e ↦ ⌈c₀ e⌉₊) _ (isDecisionRule_sel hg) a₀,
     fun δ ↦ designLearning S (fun e ↦ ⌈c₀ e⌉₊) g hg a₀ j w δ, fun δ ↦ alg_designLearning ..,
     fun δ hδ ↦ isDeltaCorrectOnStop_designLearning task
       (fun e θ' hθ' ↦ (hj e).lintegral_exp_le_one θ' hθ') hw.le hδ,
