@@ -441,8 +441,8 @@ lemma measure_action_eq_le_lintegral_add [IsProbabilityMeasure P] [TopologicalSp
         have := hP t
         have hQ : Measurable fun ω ↦ Measure.pi (F t (X ω)) {θ | ∀ a, θ a ≤ c} :=
           (Measure.measurable_pi_setOf_forall_le (hF t) fun _ ↦ c).comp hX
-        rw [lintegral_add_right _ measurable_const, lintegral_add_left hQ, lintegral_const,
-          measure_univ, mul_one, h₂]
+        rw [lintegral_add_right _ measurable_const, lintegral_add_left hQ, h₂]
+        simp [X]
 
 omit [IsFiniteMeasure P] in
 /-- **[LS, Theorem 36.2] before the comparison with an optimal arm.** For a run of a
@@ -949,9 +949,11 @@ theorem lintegral_streamMeasure_le_sum_measure_pullCount_eq_add [Nontrivial α]
         have hIt : ∫⁻ ω, I t ω ∂P = P {ω | pullCount A b t ω = k} := by
           rw [← lintegral_indicator_one (hE t)]
           simp only [I, Set.indicator_apply, Set.mem_ofPred_eq, Pi.one_apply]
-        rw [lintegral_add_left hsum, lintegral_add_left (hI t), lintegral_const_mul K hIpQ,
-          lintegral_add_left hIp, hIt,
-          lintegral_finsetSum _ fun a _ ↦ hH a t]
+        have hK : ∫⁻ ω, K * (I t ω * p t ω + Q t ω) ∂P =
+            K * (∫⁻ ω, I t ω * p t ω ∂P + ∫⁻ ω, Q t ω ∂P) := by
+          rw [lintegral_const_mul K hIpQ, lintegral_add_left hIp]
+        rw [lintegral_add_left hsum, lintegral_finsetSum _ fun a _ ↦ hH a t,
+          lintegral_add_left (hI t), hIt, hK]
     _ = ∑ t ∈ Finset.range n, P {ω | pullCount A b t ω = k} +
           K * (∑ t ∈ Finset.range n, ∫⁻ ω, I t ω * p t ω ∂P +
             ∑ t ∈ Finset.range n, ∫⁻ ω, Q t ω ∂P) +

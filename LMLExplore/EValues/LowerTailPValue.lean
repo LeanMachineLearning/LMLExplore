@@ -116,12 +116,16 @@ theorem lintegral_indicator_inv_measure_Iic (Q : Measure ℝ) [IsProbabilityMeas
         indicator_of_notMem fun h' ↦ h (mem_Icc.1 h').1]
   have hint : IntegrableOn (fun u : ℝ ↦ u⁻¹) (Icc δ 1) :=
     (continuousOn_inv₀.mono fun u (hu : u ∈ Icc δ 1) ↦ (hδ0.trans_le hu.1).ne').integrableOn_Icc
-  rw [setLIntegral_congr_fun measurableSet_Icc hind, setLIntegral_indicator measurableSet_Icc,
-    inter_eq_left.2 (Icc_subset_Icc_left hδ0.le), ← ofReal_integral_eq_lintegral_ofReal hint,
-    integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hδ1,
-    integral_inv_of_pos hδ0 one_pos, one_div, log_inv]
-  filter_upwards [ae_restrict_mem measurableSet_Icc] with u hu
-  exact inv_nonneg.2 (hδ0.le.trans hu.1)
+  have hnonneg : 0 ≤ᵐ[volume.restrict (Icc δ 1)] fun u : ℝ ↦ u⁻¹ := by
+    filter_upwards [ae_restrict_mem measurableSet_Icc] with u hu
+    exact inv_nonneg.2 (hδ0.le.trans hu.1)
+  calc _ = ∫⁻ u in Icc δ 1, ENNReal.ofReal u⁻¹ := by
+        rw [setLIntegral_congr_fun measurableSet_Icc hind, setLIntegral_indicator measurableSet_Icc,
+          inter_eq_left.2 (Icc_subset_Icc_left hδ0.le)]
+    _ = ENNReal.ofReal (∫ u in δ..1, u⁻¹) := by
+        rw [← ofReal_integral_eq_lintegral_ofReal hint hnonneg, integral_Icc_eq_integral_Ioc,
+          intervalIntegral.integral_of_le hδ1]
+    _ = _ := by simp [integral_inv_of_pos hδ0 one_pos]
 
 /-- **The odds of the lower tail under an exponential tilt.** For a probability measure `Q` on `ℝ`
 with cumulant generating function `Λ`, a monotone `φ`, a tilt `t ≥ 0` and a level `x₀`, the
@@ -311,11 +315,11 @@ theorem ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic {k l l' �
   have hle := lintegral_mono' (gammaMeasure_le_smul_gammaMeasure hk hl' hll')
     (le_refl fun x ↦ (Ici (ENNReal.ofReal δ)).indicator (·⁻¹) (gammaMeasure k l (Iic x)))
   rw [lintegral_indicator_inv_measure_Iic _ hδ0 hδ1, lintegral_smul_measure, smul_eq_mul] at hle
+  have hone : (l' / l) ^ k * (l / l') ^ k = 1 := by
+    rw [← mul_rpow (by positivity) (by positivity), div_mul_div_cancel₀ hl.ne', div_self hl'.ne',
+      one_rpow]
   rw [ENNReal.ofReal_mul (by positivity)]
   calc _ ≤ ENNReal.ofReal ((l' / l) ^ k) * (ENNReal.ofReal ((l / l') ^ k) * _) := by gcongr
-    _ = _ := by
-        rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-          ← mul_rpow (by positivity) (by positivity), div_mul_div_cancel₀ hl.ne', div_self hl'.ne',
-          one_rpow, ENNReal.ofReal_one, one_mul]
+    _ = _ := by simp [← mul_assoc, ← ENNReal.ofReal_mul (show 0 ≤ (l' / l) ^ k by positivity), hone]
 
 end ProbabilityTheory
