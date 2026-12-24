@@ -23,21 +23,27 @@ to bounded measurable functions. They therefore act on the Banach space
 
 On that space they satisfy Blackwell's conditions for the constant function `1`, whose order-unit
 norm is the sup norm, so they are `γ`-contractions [P, Proposition 6.2.4] and Banach's fixed point
-theorem applies. This gives, on a general measurable state space,
-* the pointwise contraction bounds: `|v - w| ≤ D` gives `|T v - T w| ≤ γ * D` for bounded
-  measurable `v` and `w`;
-* a unique bounded measurable solution of the optimality equation `M.bellman γ u = u`, bounded by
-  `C / (1 - γ)` (the fixed-point part of [P, Theorem 6.2.5 (a)], where `𝓢` is countable);
-* the convergence of value iteration `v, T v, T² v, …` to it at the geometric rate
-  `|Tⁿ v - u| ≤ γ ^ n * ‖T v - v‖ / (1 - γ)` [P, Theorem 6.3.3 (d)];
-* the geometric decay of its increments, `|Tⁿ⁺¹ v - Tⁿ v| ≤ γ ^ n * D` where `D` bounds
-  `|T v - v|` at every state [P, Theorem 6.3.1 (b)];
+theorem applies. Writing `T` for `M.bellman γ`, this gives, for countably many actions and on a
+general measurable state space,
+* the uniqueness of a bounded measurable solution `u` of the optimality equation `T u = u` (the
+  uniqueness part of [P, Theorem 6.2.5 (a)], where `𝓢` is countable);
+* the convergence of value iteration `v, T v, T² v, …` to it, for bounded measurable `v`, at the
+  geometric rate `|Tⁿ v - u| ≤ γ ^ n * D / (1 - γ)`, where `D` bounds `|T v - v|` at every state
+  [P, Theorem 6.3.3 (d)];
 * monotone iterates: they decrease (resp. increase) from the first one with `T v ≤ v`
   (resp. `v ≤ T v`) [P, Proposition 6.3.2 (b)].
 
-The contraction bounds hold for every action set. So do the decay of the increments and the
-existence of a solution, when the iterates of value iteration are measurable: they are proved
-pointwise, without the operator on `boundedMeasurable 𝓢`.
+Other properties of `T` are proved pointwise, without the operator on `boundedMeasurable 𝓢`, and
+hold for every nonempty action set. The last two assume that the iterates are measurable, as they
+are for countably many actions (`Learning.MDP.measurable_bellman_iterate`):
+* the contraction bound: `|v - w| ≤ D` gives `|T v - T w| ≤ γ * D` for bounded measurable `v`
+  and `w`;
+* the geometric decay of the increments of value iteration: if `v` is bounded and the iterates
+  `Tⁿ v` are measurable, then `|Tⁿ⁺¹ v - Tⁿ v| ≤ γ ^ n * D`, where `D` bounds `|T v - v|` at every
+  state [P, Theorem 6.3.1 (b)];
+* the existence of a solution of the optimality equation: if the iterates `Tⁿ 0` are measurable,
+  they converge uniformly to a measurable solution bounded by `C / (1 - γ)` (the existence part of
+  [P, Theorem 6.2.5 (a)]).
 
 For countably many actions, the evaluation operators of the stationary policies are below the
 optimality operator, and for finitely many actions, at every `v` the greedy policy for `v`, which
@@ -75,13 +81,14 @@ operators an instance of the abstract dynamic programming of `LMLExplore.IsPolic
   countably many actions, they converge uniformly to a solution of the optimality equation bounded
   by `C / (1 - γ)`; `Learning.MDP.eq_of_bellman_eq`: for countably many actions, the optimality
   equation has at most one bounded measurable solution.
-* `Learning.MDP.abs_bellman_iterate_sub_le`: value iteration converges geometrically to
-  the solution.
-* `Learning.MDP.abs_bellman_iterate_succ_sub_le`: the increments of value iteration decay
-  geometrically; `Learning.MDP.bellman_iterate_succ_le`: the one-sided form
-  `T^[n + 1] v - T^[n] v ≤ γ ^ n * b` when `T v - v ≤ b`.
+* `Learning.MDP.abs_bellman_iterate_sub_le`: for countably many actions, value iteration converges
+  geometrically to the solution.
+* `Learning.MDP.abs_bellman_iterate_succ_sub_le`: if the iterates `T^[n] v` are measurable, the
+  increments of value iteration decay geometrically; `Learning.MDP.bellman_iterate_succ_le`: for
+  countably many actions, the one-sided form `T^[n + 1] v - T^[n] v ≤ γ ^ n * b` when
+  `T v - v ≤ b`.
 * `Learning.MDP.antitone_bellman_iterate`, `Learning.MDP.monotone_bellman_iterate`: monotone
-  iterates.
+  iterates, for countably many actions.
 
 ## References
 
