@@ -712,12 +712,8 @@ theorem betaAnswerValue_baiTask_restrict_eq_pairCost_of_mem_betaOptAlloc {β : �
   -- Removing a little weight `s` from the arm `b` keeps the cost of `(a, b)` above `D'`, by
   -- continuity.
   have h_cont : ContinuousAt (fun s ↦ pairCost (d a) (d b) (μ a) (μ b) β (w b - s)) 0 := by
-    have hc := ((hd' a).continuousOn_pairCost (hd' b) hS).continuousAt
-      (x := ((μ a, μ b), (β, w b))) (prod_mem_nhds
-        (prod_mem_nhds ((hd a).isOpen.mem_nhds (hμ a)) ((hd b).isOpen.mem_nhds (hμ b)))
-        Filter.univ_mem)
     have hf : ContinuousAt (fun s : ℝ ↦ ((μ a, μ b), (β, w b - s))) 0 := by fun_prop
-    exact hc.comp_of_eq hf (by simp)
+    exact ((hd' a).continuousAt_pairCost (hd' b) hS (hμ a) (hμ b) β (w b)).comp_of_eq hf (by simp)
   obtain ⟨s, hs_lt, hs⟩ := ((h_cont.eventually (lt_mem_nhds (by simpa using hD'_lt))).filter_mono
     nhdsWithin_le_nhds |>.and (Ioo_mem_nhdsGT hwb)).exists
   -- The allocation `v` moves the weight `s` from the arm `b` to the arms other than `a` and `b`,

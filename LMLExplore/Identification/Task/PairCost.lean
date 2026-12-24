@@ -58,7 +58,8 @@ are nonnegative, except in `exists_pairCost_eq`, `eventually_pairCost_lt_pairCos
   `u₁ d₁(x₁, z) + u₂ d₂(x₂, z) > 0` at every `z` where the cost is attained, then the cost at the
   weights `(w₁ + t u₁, w₂ + t u₂)` is larger than at `(w₁, w₂)` for all small `t > 0`.
 * `LMLExplore.Identification.IsDivergenceOn.continuousOn_pairCost`: the cost is jointly continuous
-  in the means and the weights.
+  in the means and the weights;
+  `LMLExplore.Identification.IsDivergenceOn.continuousAt_pairCost` is the continuity at a point.
 * `LMLExplore.Identification.IsDifferentiableDivergenceOn.strictMonoOn_pairCost`: for distinct means
   and `w₁ > 0`, the cost is strictly increasing in `w₂`.
 * `LMLExplore.Identification.IsDifferentiableDivergenceOn.mul_eq_mul_of_pairCost_midpoint_eq`: for
@@ -267,6 +268,14 @@ theorem continuousOn_pairCost :
       p.2.1 * d₁ p.1.1 (z (p, t)) + p.2.2 * d₂ p.1.2 (z (p, t))) ?_).congr fun p _ ↦ ?_
   · exact (ContinuousOn.mul (by fun_prop) hd₁).add (ContinuousOn.mul (by fun_prop) hd₂)
   · rw [pairCost_def, ← segment_eq_uIcc, segment_eq_image_lineMap, image_image]
+
+/-- For divergences `d₁` and `d₂` on an interval `S`, the cost of a pair of arms is jointly
+continuous in the means and the weights at every pair of means in `S` and every pair of weights. -/
+lemma continuousAt_pairCost (w₁ w₂ : ℝ) :
+    ContinuousAt (fun p : (ℝ × ℝ) × (ℝ × ℝ) ↦ pairCost d₁ d₂ p.1.1 p.1.2 p.2.1 p.2.2)
+      ((x₁, x₂), (w₁, w₂)) :=
+  (h₁.continuousOn_pairCost h₂ hS).continuousAt <|
+    prod_mem_nhds (prod_mem_nhds (h₁.isOpen.mem_nhds hx₁) (h₂.isOpen.mem_nhds hx₂)) univ_mem
 
 end IsDivergenceOn
 
