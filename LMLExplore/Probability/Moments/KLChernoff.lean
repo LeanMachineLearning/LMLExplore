@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 public import Mathlib.Probability.Moments.Basic
 public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Analysis.SpecialFunctions.Exp
+public import LMLExplore.Probability.Moments.MGF.Bound
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Bernoulli
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
@@ -60,6 +61,8 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
 
 * `LMLExplore.mgf_le_one_sub_integral_add_integral_mul_exp`: for `X ∈ [0, 1]` a.s. and every
   `t`, `mgf X μ t ≤ 1 - E[X] + E[X] exp t`.
+* `LMLExplore.hasMGFBound_log_one_sub_integral_add_integral_mul_exp`: the same bound as a
+  `LMLExplore.HasMGFBound` at every parameter `t`.
 * `LMLExplore.mgf_le_one_sub_add_mul_exp`: for `X ∈ [0, 1]` a.s. with `E[X] ≤ m` and `t ≥ 0`,
   `mgf X μ t ≤ 1 - m + m exp t`.
 * `LMLExplore.mgfDominatedOn_Ici_bernoulliMeasure`,
@@ -136,6 +139,18 @@ theorem mgf_le_one_sub_integral_add_integral_mul_exp [IsProbabilityMeasure μ] {
         rw [integral_add h1 (hint.mul_const _),
           integral_sub (integrable_const 1) hint, integral_const, integral_mul_const]
         simp
+
+/-- A `[0, 1]`-valued random variable has its moment generating function bounded by that of the
+Bernoulli law with the same mean: at every `t`, by `exp (log (1 - E[X] + E[X] exp t))`. -/
+theorem hasMGFBound_log_one_sub_integral_add_integral_mul_exp [IsProbabilityMeasure μ] {X : Ω → ℝ}
+    (hXm : AEMeasurable X μ) (hX : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc 0 1) :
+    HasMGFBound X (fun t ↦ log (1 - μ[X] + μ[X] * exp t)) Set.univ μ where
+  integrable_exp_mul _ _ := integrable_exp_mul_of_mem_Icc hXm hX
+  mgf_le t _ := by
+    have hpos : 0 < 1 - μ[X] + μ[X] * exp t := (exp_pos _).trans_le
+      (exp_mul_le_one_sub_add_mul_exp (integral_mem_Icc_of_ae_mem_Icc hXm hX) t)
+    rw [exp_log hpos]
+    exact mgf_le_one_sub_integral_add_integral_mul_exp hXm hX t
 
 /-- **Moment generating function of a `[0, 1]`-valued variable**: if `X ∈ [0, 1]` almost surely
 and `E[X] ≤ m`, then for `t ≥ 0`, `mgf X μ t ≤ 1 - m + m exp t`, the moment generating function of
