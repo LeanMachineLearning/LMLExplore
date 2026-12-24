@@ -56,6 +56,8 @@ Apache 2.0), from deterministic to stochastic Markov policies.
 
 ## Main statements
 
+* `Learning.MDP.Episodic.EpisodicMDP.lookahead_augmented`: the one-step lookahead in the augmented
+  MDP, from the kernels of the step of the augmented state.
 * `Learning.MDP.Episodic.EpisodicMDP.value_of_lt`, `Learning.MDP.Episodic.EpisodicMDP.value_of_le`:
   the backward recursion `V^π_h s = ∫ Q^π_h (s, a) dπ_h(a | s)` for `h < H`, and `V^π_h = 0`
   for `H ≤ h`.
@@ -98,6 +100,7 @@ Apache 2.0), from deterministic to stochastic Markov policies.
 public section
 
 open MeasureTheory ProbabilityTheory Learning Finset LMLExplore
+open scoped NNReal
 
 namespace Learning.MDP.Episodic
 
@@ -120,6 +123,16 @@ instance (π : ℕ → Kernel 𝓢 𝓐) [∀ h, IsMarkovKernel (π h)] :
   ⟨fun q ↦ by rw [← Prod.mk.eta (p := q), augMarkovPolicy_apply]; infer_instance⟩
 
 namespace EpisodicMDP
+
+/-- The one-step lookahead of `v` in the augmented MDP, at the augmented state `(s, h)` and the
+action `a`, reads `v` at the step `h + 1` only: it is
+`r_h (s, a) + γ * ∫ v (s', h + 1) dP_h(s' | s, a)`. -/
+@[simp]
+lemma lookahead_augmented (M : EpisodicMDP 𝓢 𝓐) (γ : ℝ≥0) (v : 𝓢 × ℕ → ℝ) (s : 𝓢) (h : ℕ)
+    (a : 𝓐) : M.augmented.lookahead γ v ((s, h), a) =
+      M.meanReward h s a + γ * ∫ s', v (s', h + 1) ∂(M.trans h (s, a)) := by
+  rw [MDP.lookahead_def, meanReward_augmented, augmented_P_apply,
+    (measurableEmbedding_prod_mk_right (h + 1)).integral_map]
 
 /-! ### Values and action values -/
 
@@ -190,6 +203,13 @@ theorem qValue_congr {M' : EpisodicMDP 𝓢 𝓐} {π' : ℕ → Kernel 𝓢 �
   rw [qValue_def, qValue_def, value_congr htrans hr hπ (hh.trans (Nat.le_succ h)), htrans h hh,
     hr h hh]
 
+variable (M H π) in
+/-- The action value is the one-step lookahead, in the augmented MDP and without discount, of the
+values read at the step of the augmented state. -/
+theorem lookahead_augmented_value (s : 𝓢) (h : ℕ) (a' : 𝓐) :
+    M.augmented.lookahead 1 (fun q ↦ M.value H π q.2 q.1) ((s, h), a') = M.qValue H π h s a' := by
+  rw [lookahead_augmented, NNReal.coe_one, one_mul, qValue_def]
+
 /-- For a measurable function `V` of the next state, the backup
 `(s, a) ↦ r_h (s, a) + ∫ V dP_h (s, a)` at the step `h` is measurable. -/
 theorem measurable_meanReward_add_integral {V : 𝓢 → ℝ} (hV : Measurable V) (h : ℕ) :
@@ -220,15 +240,6 @@ theorem measurable_qValue (h : ℕ) : Measurable fun p : 𝓢 × 𝓐 ↦ M.qVal
 function on the augmented states. -/
 private lemma measurable_value_augmented : Measurable fun q : 𝓢 × ℕ ↦ M.value H π q.2 q.1 :=
   measurable_from_prod_countable_left fun h ↦ measurable_value h
-
-variable (M H π) in
-/-- The action value is the one-step lookahead, in the augmented MDP and without discount, of the
-values read at the step of the augmented state. -/
-theorem lookahead_augmented_value (s : 𝓢) (h : ℕ) (a' : 𝓐) :
-    M.augmented.lookahead 1 (fun q ↦ M.value H π q.2 q.1) ((s, h), a') = M.qValue H π h s a' := by
-  simp only [MDP.lookahead_def, meanReward_augmented, augmented_P_apply, NNReal.coe_one, one_mul,
-    qValue_def, integral_map measurable_prodMk_right.aemeasurable
-      measurable_value_augmented.aestronglyMeasurable]
 
 end Measurable
 
@@ -537,9 +548,8 @@ the step `h` is the value `V^π_h s`. -/
 theorem runReturn_augmented_markov_dirac (hM : M.RewardsIn (Set.Icc (-C) C)) (h : ℕ) (s : 𝓢) :
     M.augmented.runReturn 1 (H - h) 0 (Algorithm.markov fun _ ↦ augMarkovPolicy π)
       (Measure.dirac (s, h)) = M.value H π h s := by
-  rw [runReturn_augmented_markov hM
-      ((ae_dirac_iff (p := fun q : 𝓢 × ℕ ↦ q.2 = h)
-        (measurable_snd (measurableSet_singleton h))).2 rfl),
+  rw [runReturn_augmented_markov hM (h := h)
+      ((ae_dirac_iff (measurableSet_eq_fun measurable_snd measurable_const)).2 rfl),
     integral_dirac' (fun p : 𝓢 × ℕ ↦ M.value H π h p.1) _
       ((measurable_value h).comp measurable_fst).stronglyMeasurable]
 
