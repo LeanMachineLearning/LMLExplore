@@ -50,7 +50,8 @@ In the namespace `LMLExplore.Identification.DTracking`, along every run of `dTra
 * `sqrt_sub_sub_one_lt_pullCount`: forced exploration [GK16, Lemma 8]: almost surely,
   `√n - K / 2 - 1 < N_a(n)` for every arm `a` and every `n`.
 * `sqrt_div_two_le_pullCount`: almost surely, `N_a(n) ≥ √n / 2` for every arm `a` and every
-  `n ≥ (K + 2) ^ 2`.
+  `n ≥ (K + 2) ^ 2`; `ae_history_mem_exploredHist` states it as the membership of the histories of
+  the run in `exploredHist`.
 * `tendsto_pullCount_atTop`: almost surely, every arm is pulled infinitely often.
 * `tendsto_pullCount_div`: [GK16, Lemma 8]: almost surely, whenever the targets converge to a
   probability vector `l`, the proportions of pulls `N_a(n) / n` converge to `l a`.
@@ -203,6 +204,12 @@ theorem sqrt_div_two_le_pullCount (h : IsAlgEnvSeq O A Y (dTracking w hw) env P)
   filter_upwards [sqrt_sub_sub_one_lt_pullCount h] with ω hω n hn a
   have h_sqrt : (Fintype.card α : ℝ) + 2 ≤ √(n : ℝ) := le_sqrt_of_sq_le (by exact_mod_cast hn)
   linarith [hω n a]
+
+/-- **Forced exploration of D-tracking**, in terms of histories. Almost surely, for every
+`n ≥ (K + 2) ^ 2`, every arm has at least `√n / 2` pulls in the history of the first `n` rounds. -/
+theorem ae_history_mem_exploredHist (h : IsAlgEnvSeq O A Y (dTracking w hw) env P) :
+    ∀ᵐ ω ∂P, ∀ n ≥ (Fintype.card α + 2) ^ 2, history O A Y n ω ∈ exploredHist α 𝓨 n :=
+  (sqrt_div_two_le_pullCount h).mono fun _ hω n hn ↦ history_mem_exploredHist_iff.2 (hω n hn)
 
 /-- Almost surely, D-tracking pulls every arm infinitely often. -/
 theorem tendsto_pullCount_atTop (h : IsAlgEnvSeq O A Y (dTracking w hw) env P) :

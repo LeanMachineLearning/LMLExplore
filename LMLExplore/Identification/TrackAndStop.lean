@@ -330,7 +330,7 @@ theorem eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTight
   obtain ⟨E, hE_sum, hE⟩ := h_est _ (inter_mem hU (hw_cont (Metric.ball_mem_nhds _ hε))) a ha
   have hG := (DTracking.pullCount_action_le_of_lt hseq).and
     ((DTracking.mul_sub_pullCount_le_of_forall_le hseq).and
-      (DTracking.sqrt_div_two_le_pullCount hseq))
+      (DTracking.ae_history_mem_exploredHist hseq))
   refine ⟨fun T ↦ E T ∩ {ω | _}, tsum_measure_compl_inter_ne_top_of_mem_ae hE_sum hG, ?_⟩
   -- For all large `T`, on the good event of round `T`, the estimate after `T` rounds is in `U` and
   -- the proportions of pulls are `η`-close to `w(θ)`.
@@ -339,11 +339,10 @@ theorem eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTight
     eventually_natCeil_mul_le_mul ha.le ha1, haT.eventually_ge_atTop (1 / (4 * ε ^ 2)),
     tendsto_natCast_atTop_atTop.eventually_ge_atTop (1 / ε),
     eventually_ge_atTop ((Fintype.card α + 2) ^ 2)]
-    with T hET h3ε hT_le ht₀ hεT hKT ω ⟨hωE, hω_forced, hω_track, hω_pull⟩
+    with T hET h3ε hT_le ht₀ hεT hKT ω ⟨hωE, hω_forced, hω_track, hω_expl⟩
   have hT_le' : ⌈a * T⌉₊ ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
   have hω_est (k : ℕ) (hk : ⌈a * T⌉₊ ≤ k) := hET ω hωE k (Nat.ceil_le.1 hk)
-  refine ⟨(hω_est T hT_le').1, hηV (Metric.mem_ball.2 ?_),
-    history_mem_exploredHist_iff.2 (hω_pull T hKT)⟩
+  refine ⟨(hω_est T hT_le').1, hηV (Metric.mem_ball.2 ?_), hω_expl T hKT⟩
   exact dist_pullCount_div_lt hw_mem hε (le_of_eq (by simp only [ε, K]; field_simp))
     (fun k hk ↦ (hω_est k hk).2) hω_forced hω_track (ht₀.trans (Nat.le_ceil _)) hT_le' h3ε
     (by rwa [div_le_iff₀' hε] at hεT)
@@ -387,14 +386,11 @@ theorem eventually_expectedStoppingTime_trackAndStop_le (hT : ∀ a c, ¬ T a =�
       (Environment.bandit (task.ν μ)) ≤ c * ENNReal.ofReal (log (1 / δ)) := by
   have hseq := IT.isAlgEnvSeq_trajMeasure (dTracking (fun n h ↦ w (empMean' n h)) hw)
     (Environment.bandit (task.ν μ))
-  refine task.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn hseq hw_mem
-    hw_cont hrec_eq h_lsc (fun U hU ε hε ↦ ?_) hc
+  have h_est := exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist
+    hseq measurable_id hT hμ hν (DTracking.ae_history_mem_exploredHist hseq)
+  exact task.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn hseq hw_mem
+    hw_cont hrec_eq h_lsc h_est hc
     ((isAsymptoticallyTightOn_univ_of_le_log_div hr hβ).mono fun _ ↦ Set.subset_univ _)
-  obtain ⟨E, hE_sum, hE⟩ :=
-    exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist hseq
-      measurable_id hT hμ hν ((DTracking.sqrt_div_two_le_pullCount hseq).mono fun _ hω n hn ↦
-        history_mem_exploredHist_iff.2 (hω n hn)) hε hU
-  exact ⟨E, hE_sum, Eventually.of_forall hE⟩
 
 /-- **Sample complexity of Track-and-Stop at the characteristic time** [GK16, Theorem 14], the
 upper bound `𝔼[τ_δ] ≤ c log (1 / δ)` with `c > T*(μ)`. Let the rewards of each arm `a`
@@ -647,7 +643,7 @@ theorem eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTigh
   obtain ⟨E, hE_sum, hE⟩ := h_est _ (inter_mem hU (hw_tendsto
     (thickening_mem_nhdsSet C (by positivity : 0 < η / 4)))) a ha
   have hG := (CTracking.abs_pullCount_sub_sum_le_mul_one_add_sqrt hw0 hw1 hseq).and
-    (CTracking.sqrt_div_two_le_pullCount hw0 hw1 hseq)
+    (CTracking.ae_history_mem_exploredHist hw0 hw1 hseq)
   refine ⟨fun T ↦ E T ∩ {ω | _}, tsum_measure_compl_inter_ne_top_of_mem_ae hE_sum hG, ?_⟩
   -- For all large `T`, on the good event of round `T`, the estimate after `T` rounds is in `U` and
   -- the proportions of pulls are `η`-close to `C`, as the tracking error is `o(T)`.
@@ -656,12 +652,12 @@ theorem eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTigh
     (tendsto_one_add_sqrt_div_atTop.comp tendsto_natCast_atTop_atTop).eventually_le_const
       (by positivity : 0 < η / (4 * K)),
     eventually_gt_atTop 0, eventually_ge_atTop (16 * Fintype.card α ^ 2)]
-    with T hET h_t₀ hT_le h_sqrt_le hT0 hKT ω ⟨hωE, hω_track, hω_pull⟩
+    with T hET h_t₀ hT_le h_sqrt_le hT0 hKT ω ⟨hωE, hω_track, hω_expl⟩
   have hT_le' : ⌈a * T⌉₊ ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
   have hω_est (k : ℕ) (hk : ⌈a * T⌉₊ ≤ k) := hET ω hωE k (Nat.ceil_le.1 hk)
   exact ⟨(hω_est T hT_le').1, hηV (pullCount_div_mem_thickening_of_le (fun _ ↦ hw_mem _) hC_conv
     hB hCB (fun k hk ↦ (hω_est k hk).2) (hω_track T) hT_le' hη hT0 h_sqrt_le h_t₀),
-    history_mem_exploredHist_iff.2 (hω_pull T hKT)⟩
+    hω_expl T hKT⟩
 
 /-- **Sample complexity of Track-and-Stop with C-tracking at the characteristic time, for a general
 estimator** [DK19, Theorem 7]. Consider a run of the C-tracking rule with targets `w(θ̂)` in `env`,
@@ -733,15 +729,11 @@ private lemma exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_cTrack
       (Environment.bandit (task.ν μ)) P) :
     ∀ U ∈ 𝓝 μ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
       ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
-        empMean' t (history O A Y t ω) ∈ U := by
-  intro U hU ε hε
-  obtain ⟨E, hE_sum, hE⟩ :=
-    exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist hseq
-      measurable_id hT hμ hν
-      ((CTracking.sqrt_div_two_le_pullCount (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).1)
-        (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).2) hseq).mono fun _ hω n hn ↦
-          history_mem_exploredHist_iff.2 (hω n hn)) hε hU
-  exact ⟨E, hE_sum, Eventually.of_forall hE⟩
+        empMean' t (history O A Y t ω) ∈ U :=
+  exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist (g := id)
+    hseq measurable_id hT hμ hν
+    (CTracking.ae_history_mem_exploredHist (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).1)
+      (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).2) hseq)
 
 /-- **Sample complexity of Track-and-Stop with C-tracking** [DK19, Lemma 6 and Theorem 7]. Let the
 rewards of each arm `a` of the model `μ` be dominated on `Set.univ` by the member of mean `μ a`

@@ -95,10 +95,14 @@ lemma empVar'_history_eq_sub_sq {Ω : Type*} (O : ℕ → Ω → 𝓞) (A : ℕ 
     empVar' t (history O A R t ω) a =
       empMean' t (history O A (fun n ω ↦ R n ω ^ 2) t ω) a -
         empMean' t (history O A R t ω) a ^ 2 := by
-  rw [empVar'_eq_sub_sq]
-  simp only [empMean', sumRewards', pullCount', history, Round.action_mk, Round.feedback_mk]
-  -- the two sides differ in the decidability instances of the conditions `A s ω = a`
-  congr!
+  -- the sum of the squared rewards in the history is that of the run
+  have h_sum : (∑ s, if (history O A R t ω s).action = a then (history O A R t ω s).feedback ^ 2
+      else 0) = sumRewards A (fun n ω ↦ R n ω ^ 2) a t ω := by
+    rw [sumRewards, ← Fin.sum_univ_eq_sum_range fun s ↦ if A s ω = a then R s ω ^ 2 else 0]
+    exact sum_congr rfl fun s _ ↦ if_congr (by rw [history_apply, Round.action_mk])
+      (by rw [history_apply, Round.feedback_mk]) rfl
+  rw [empVar'_eq_sub_sq, h_sum, ← pullCount_eq_pullCount' (O := O), ← empMean,
+    empMean_eq_empMean' (O := O)]
 
 /-- The empirical variance of an arm is a measurable function of the history. -/
 @[fun_prop]

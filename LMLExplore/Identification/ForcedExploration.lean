@@ -72,11 +72,13 @@ The bound holds at all rounds `t ≥ t₀` at once, with no upper horizon, which
 * `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem`: the same conclusion at every round
   `t ≥ ε T`, if for some `ε' ≤ min ε 1` and all large `T` every arm has at least `m T` pulls at the
   rounds `t ∈ [ε' T, T]` on the events `G T`.
-  `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist` is the case
-  of the sampling rules with forced exploration, almost surely at least `√n / 2` pulls of every arm
-  after `n` rounds for every `n ≥ n₀`.
   `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_mem_nhds_integral`
   applies to every nondegenerate statistic with exponential moments near `0`.
+* `exists_tendsto_div_log_forall_le_pullCount_of_ae_mem_exploredHist`: sampling rules with forced
+  exploration, almost surely at least `√n / 2` pulls of every arm after `n` rounds for every
+  `n ≥ n₀`, satisfy this assumption of exploration, for every `ε' > 0`.
+  `exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist` is the
+  resulting convergence of the empirical means, for all large `T`.
 
 ## References
 
@@ -372,62 +374,76 @@ theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem [Finite α]
   refine ⟨E, hE_sum, fun T ω hω t ht ↦ hE T ω hω t (Nat.ceil_le.2 ?_)⟩
   exact le_trans (by gcongr) ht
 
+omit [Fintype α] [StandardBorelSpace 𝓨] [Countable α] [IsProbabilityMeasure P] mα m𝓧
+  [MeasurableSpace 𝓨] [MeasurableSingletonClass α] in
+/-- **Forced exploration is sufficient exploration.** If almost surely every arm has at least
+`√n / 2` pulls after `n` rounds, for every `n ≥ n₀`, then for every `ε > 0` there are numbers of
+pulls `m T` with `m T / log T → ∞` and events `G T` with `∑ T, P((G T)ᶜ) < ∞` on which, for all
+large `T`, every arm has at least `m T` pulls at every round `t ≥ ε T`. -/
+theorem exists_tendsto_div_log_forall_le_pullCount_of_ae_mem_exploredHist {n₀ : ℕ}
+    (h_expl : ∀ᵐ ω ∂P, ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n) {ε : ℝ} (hε : 0 < ε) :
+    ∃ m : ℕ → ℕ, Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop ∧
+      ∃ G : ℕ → Set Ω, ∑' T, P (G T)ᶜ ≠ ∞ ∧ ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t : ℕ, ε * T ≤ t →
+        ∀ a, m T ≤ pullCount A a t ω := by
+  refine ⟨fun T ↦ ⌈√(⌈ε * T⌉₊ : ℝ) / 2⌉₊, ?_,
+    fun _ ↦ {ω | ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n}, ?_, ?_⟩
+  · refine tendsto_atTop_mono (fun T ↦ ?_)
+      ((tendsto_sqrt_natCeil_mul_div_log hε).const_mul_atTop one_half_pos)
+    rw [← mul_div_assoc, one_div_mul_eq_div]
+    gcongr
+    exact Nat.le_ceil _
+  · simp only [mem_ae_iff.1 h_expl, tsum_zero, ne_eq, ENNReal.zero_ne_top, not_false_eq_true]
+  · filter_upwards [(tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop (n₀ : ℝ)]
+      with T hT ω hω t ht a
+    refine Nat.ceil_le.2 (le_trans ?_
+      (history_mem_exploredHist_iff.1 (hω t (Nat.cast_le.1 (hT.trans ht))) a))
+    gcongr
+    exact Nat.ceil_le.2 ht
+
 omit [Fintype α] in
 /-- **Convergence of the empirical means under forced exploration of rate `√n / 2`**
 [GK16, Lemma 19]. In a run of any algorithm against the stochastic bandit `Environment.bandit ν`,
 let the statistic `g` of an observation of each arm `a` be dominated on `Set.univ` by the member of
 mean `μ a` of the nondegenerate exponential family `(ρ a, T a)`. If almost surely every arm has at
-least `√n / 2` pulls after `n` rounds, for every `n ≥ n₀`, then for every `ε > 0` and every
-neighbourhood `W` of `μ` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which the empirical
-means of `g` are in `W` at every round `t ≥ ε T`. -/
+least `√n / 2` pulls after `n` rounds, for every `n ≥ n₀`, then for every neighbourhood `W` of `μ`
+and every `ε > 0` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the
+empirical means of `g` are in `W` at every round `t ≥ ε T`. This is the convergence of the estimates
+that the sample complexity bounds of `Identification/TrackAndStop.lean` assume. -/
 theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist
     [Finite α] (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (hg : Measurable g)
     (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c) (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
     (hν : ∀ a, MGFDominatedOn g (ν a) (T a)
       ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
-    {n₀ : ℕ} (h_expl : ∀ᵐ ω ∂P, ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n)
-    {ε : ℝ} (hε : 0 < ε) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
-    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
-      empMean' t (history O A (fun n ω ↦ g (R n ω)) t ω) ∈ W := by
-  -- the exploration at the round `⌈ε T⌉`, with no pull required before the round `n₀`
-  set m : ℕ → ℕ := fun T ↦ if n₀ ≤ ⌈ε * T⌉₊ then ⌈√(⌈ε * T⌉₊ : ℝ) / 2⌉₊ else 0
-  have hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop := by
-    refine tendsto_atTop_mono' _ ?_
-      ((tendsto_sqrt_natCeil_mul_div_log hε).const_mul_atTop one_half_pos)
-    filter_upwards [(tendsto_natCast_atTop_atTop.const_mul_atTop hε).eventually_ge_atTop (n₀ : ℝ)]
-      with T hT
-    have hT' : n₀ ≤ ⌈ε * T⌉₊ := Nat.cast_le.1 (hT.trans (Nat.le_ceil _))
-    simp only [m, ite_eq_left hT']
-    rw [← mul_div_assoc, one_div_mul_eq_div]
-    gcongr
-    exact Nat.le_ceil _
-  have hG (T : ℕ) (ω : Ω) (hω : ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n) (a : α) :
-      m T ≤ pullCount A a ⌈ε * T⌉₊ ω := by
-    by_cases hT' : n₀ ≤ ⌈ε * T⌉₊
-    · simpa only [m, ite_eq_left hT'] using
-        Nat.ceil_le.2 (history_mem_exploredHist_iff.1 (hω _ hT') a)
-    · simp only [m, ite_eq_right hT', Nat.zero_le]
-  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem_of_le_pullCount
-    (G := fun _ ↦ {ω | ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n})
-    (t₀ := fun T ↦ ⌈ε * T⌉₊) h hg hT hμ hν
-    (by simp only [mem_ae_iff.1 h_expl, tsum_zero, ne_eq, ENNReal.zero_ne_top, not_false_eq_true])
-    hG hm hW
-  exact ⟨E, hE_sum, fun T ω hω t ht ↦ hE T ω hω t (Nat.ceil_le.2 ht)⟩
+    {n₀ : ℕ} (h_expl : ∀ᵐ ω ∂P, ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n) :
+    ∀ W ∈ 𝓝 μ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
+        empMean' t (history O A (fun n ω ↦ g (R n ω)) t ω) ∈ W := by
+  intro W hW ε hε
+  obtain ⟨m, hm, G, hG_sum, hG⟩ :=
+    exists_tendsto_div_log_forall_le_pullCount_of_ae_mem_exploredHist h_expl (lt_min hε one_pos)
+  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h hg hT hμ
+    hν (min_le_left _ _) (min_le_right _ _) hG_sum
+    (hG.mono fun _ hGT ω hω t _ ht ↦ hGT ω hω t ht) hm hW
+  exact ⟨E, hE_sum, Eventually.of_forall hE⟩
 
 omit [Fintype α] in
-/-- **Convergence of the empirical means of a statistic with exponential moments under forced
+/-- **Convergence of the empirical means of a statistic with exponential moments under sufficient
 exploration** [GK16, Lemma 19]. In a run of any algorithm against the stochastic bandit
 `Environment.bandit ν`, let the statistic `g` of an observation of each arm have exponential moments
-near `0` and not be almost surely constant. If almost surely every arm has at least `√n / 2` pulls
-after `n` rounds, for every `n ≥ n₀`, then for every `ε > 0` and every neighbourhood `W` of the
-vector of means `∫ y, g y ∂(ν a)` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which the
-empirical means of `g` are in `W` at every round `t ≥ ε T`. -/
+near `0` and not be almost surely constant. Let `ε' ≤ ε` and `ε' ≤ 1`, and suppose that on events
+`G T` with `∑ T, P((G T)ᶜ) < ∞` and for all large `T`, every arm has at least `m T` pulls at every
+round `t ∈ [ε' T, T]`, with `m T / log T → ∞`. Then for every neighbourhood `W` of the vector of
+means `∫ y, g y ∂(ν a)` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which the empirical
+means of `g` are in `W` at every round `t ≥ ε T`. -/
 theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_mem_nhds_integral
     [Finite α] (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (hg : Measurable g)
     (hg_const : ∀ a c, ¬ g =ᵐ[ν a] fun _ ↦ c)
     (hg_exp : ∀ a, 0 ∈ interior (integrableExpSet g (ν a)))
-    {n₀ : ℕ} (h_expl : ∀ᵐ ω ∂P, ∀ n ≥ n₀, history O A R n ω ∈ exploredHist α 𝓨 n)
-    {ε : ℝ} (hε : 0 < ε) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 fun a ↦ ∫ y, g y ∂(ν a)) :
+    {ε ε' : ℝ} (hε : ε' ≤ ε) (hε' : ε' ≤ 1) {G : ℕ → Set Ω} (hG_sum : ∑' T, P (G T)ᶜ ≠ ∞)
+    {m : ℕ → ℕ} (hG : ∀ᶠ T : ℕ in atTop, ∀ ω ∈ G T, ∀ t ≤ T, ε' * T ≤ t →
+      ∀ a, m T ≤ pullCount A a t ω)
+    (hm : Tendsto (fun T : ℕ ↦ (m T : ℝ) / log T) atTop atTop)
+    {W : Set (α → ℝ)} (hW : W ∈ 𝓝 fun a ↦ ∫ y, g y ∂(ν a)) :
     ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧ ∀ T : ℕ, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
       empMean' t (history O A (fun n ω ↦ g (R n ω)) t ω) ∈ W := by
   -- the law of each arm is the member of natural parameter `0` of the exponential family it
@@ -435,9 +451,9 @@ theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_mem_nhds_
   have h_mem (a : α) :
       ν a ∈ (ν a).expFamily g '' interior (integrableExpSet g (ν a)) :=
     ⟨0, hg_exp a, Measure.expFamily_zero (ν a) g⟩
-  exact exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist h hg
-    hg_const (fun a ↦ Measure.integral_mem_expFamilyMeans_of_mem_image (h_mem a))
+  exact exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem h hg hg_const
+    (fun a ↦ Measure.integral_mem_expFamilyMeans_of_mem_image (h_mem a))
     (fun a ↦ mgfDominatedOn_expFamily_natParam_integral_of_mem_image (hg_const a) (h_mem a) _)
-    h_expl hε hW
+    hε hε' hG_sum hG hm hW
 
 end LMLExplore.Identification
