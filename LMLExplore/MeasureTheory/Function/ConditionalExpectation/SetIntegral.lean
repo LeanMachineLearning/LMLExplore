@@ -8,7 +8,7 @@ module
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 
 /-!
-# Signs of conditional expectations from set integrals
+# Conditional expectations and set integrals
 
 Let `m` be a sub-σ-algebra and `f` an integrable real function. If `∫ x in s, f x ∂μ ≤ 0` for
 every `m`-measurable set `s`, then the conditional expectation `μ[f | m]` is nonpositive almost
@@ -18,6 +18,10 @@ indicators, and the inequality extends to all such weights. If the set integrals
 the conditional expectation, and `∫ x, h x * f x ∂μ = 0` for every `m`-measurable `h` with
 `h * f` integrable, of either sign.
 
+For `f` with values in a Banach space and a constant `c`, the set integrals of `f - c` over disjoint
+`m`-measurable sets also bound the distance of `μ[f | m]` to `c` in `L¹` from below: the sum of
+their norms is at most `‖μ[f | m] - c‖₁`.
+
 ## Main statements
 
 * `LMLExplore.condExp_nonpos_of_forall_setIntegral_nonpos`,
@@ -26,6 +30,9 @@ the conditional expectation, and `∫ x, h x * f x ∂μ = 0` for every `m`-meas
 * `LMLExplore.integral_mul_nonpos_of_forall_setIntegral_nonpos`,
   `LMLExplore.integral_mul_eq_zero_of_forall_setIntegral_eq_zero`: the integrals against
   almost everywhere `m`-measurable weights.
+* `LMLExplore.tsum_eNorm_setIntegral_sub_smul_le_eLpNorm_condExp_sub`: the sum of the norms of
+  `∫ x in s k, f x ∂μ - μ (s k) • c` over disjoint `m`-measurable sets `s k` is at most the `L¹`
+  norm of `μ[f | m] - c`.
 -/
 
 public section
@@ -85,5 +92,28 @@ theorem integral_mul_eq_zero_of_forall_setIntegral_eq_zero (hm : m ≤ mΩ)
   simp only [Pi.mul_def] at hx
   rw [hx]
   simp [hfx]
+
+/-- The sum of the norms of `∫ x in s k, f x ∂μ - μ (s k) • c`, over any family of pairwise disjoint
+`m`-measurable sets `s k`, is at most the `L¹` norm of `μ[f | m] - c`, for an integrable `f` and a
+constant `c`. -/
+theorem tsum_eNorm_setIntegral_sub_smul_le_eLpNorm_condExp_sub {E κ : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] [IsFiniteMeasure μ] (hm : m ≤ mΩ)
+    {f : Ω → E} (hf : Integrable f μ) (c : E) {s : κ → Set Ω} (hs : ∀ k, MeasurableSet[m] (s k))
+    (hd : Pairwise (Function.onFun Disjoint s)) :
+    ∑' k, ‖∫ x in s k, f x ∂μ - μ.real (s k) • c‖ₑ ≤ eLpNorm (fun x ↦ (μ[f | m]) x - c) 1 μ := by
+  have h (k : κ) : ∫ x in s k, f x ∂μ - μ.real (s k) • c = ∫ x in s k, ((μ[f | m]) x - c) ∂μ := by
+    rw [integral_sub integrable_condExp.integrableOn (integrable_const c).integrableOn,
+      setIntegral_condExp hm hf (hs k), setIntegral_const]
+  -- the integrals of `‖μ[f | m] - c‖` over the sets `s k` are their masses for a measure
+  let ν : Measure Ω := μ.withDensity fun x ↦ ‖(μ[f | m]) x - c‖ₑ
+  calc ∑' k, ‖∫ x in s k, f x ∂μ - μ.real (s k) • c‖ₑ
+  _ ≤ ∑' k, ν (s k) := tsum_le_tsum fun k ↦ by
+    rw [h, withDensity_apply _ (hm _ (hs k))]
+    exact eNorm_integral_le_lintegral_eNorm _
+  _ ≤ ν (⋃ k, s k) := tsum_meas_le_meas_iUnion_of_disjoint ν (fun k ↦ hm _ (hs k)) hd
+  _ ≤ ν Set.univ := measure_mono (Set.subset_univ _)
+  _ ≤ eLpNorm (fun x ↦ (μ[f | m]) x - c) 1 μ := by
+    rw [withDensity_apply _ .univ, Measure.restrict_univ]
+    exact lintegral_eNorm_le_eLpNorm_one
 
 end LMLExplore
