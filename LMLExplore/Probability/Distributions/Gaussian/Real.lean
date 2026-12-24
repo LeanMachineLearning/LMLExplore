@@ -27,6 +27,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   `LMLExplore.cgf_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, `exp (t (X - μ) ^ 2)` is integrable
   iff `2 v t < 1`, and then `𝔼[exp (t (X - μ) ^ 2)] = (√(1 - 2 v t))⁻¹`; for `v ≠ 0`, the set of
   these `t` is `(-∞, (2 v)⁻¹)`.
+* `LMLExplore.zero_mem_interior_integrableExpSet_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every
+  `x₀`, `(X - x₀) ^ 2` has exponential moments of all orders in a neighbourhood of `0`.
 * `LMLExplore.lintegral_ofReal_exp_mul_gaussianReal`: the moment generating function
   `exp (μ t + v t ^ 2 / 2)` of `𝒩(μ, v)`, as a lower integral.
 * `LMLExplore.tilted_mul_sub_sq_gaussianReal`: for `2 v t < 1`, tilting `𝒩(μ, v)` by
@@ -175,6 +177,26 @@ lemma integrableExpSet_sub_sq_gaussianReal (μ : ℝ) (hv : v ≠ 0) :
   ext t
   rw [Set.mem_Iio, lt_inv_two_mul_iff hv]
   exact integrable_exp_mul_sub_sq_gaussianReal_iff μ v t
+
+/-- For `X ∼ 𝒩(μ, v)` and every `x₀`, the square `(X - x₀) ^ 2` has exponential moments of all
+orders in a neighbourhood of `0`. -/
+lemma zero_mem_interior_integrableExpSet_sub_sq_gaussianReal (x₀ μ : ℝ) (v : ℝ≥0) :
+    0 ∈ interior (integrableExpSet (fun x ↦ (x - x₀) ^ 2) (gaussianReal μ v)) := by
+  rw [mem_interior_iff_mem_nhds]
+  have h_lim : Tendsto (fun t : ℝ ↦ 2 * v * (2 * |t|)) (𝓝 0) (𝓝 0) := by
+    have h : Continuous fun t : ℝ ↦ 2 * (v : ℝ) * (2 * |t|) := by fun_prop
+    simpa using h.tendsto 0
+  filter_upwards [h_lim.eventually_lt_const one_pos] with t ht
+  -- `t (x - x₀)² ≤ 2 |t| (x - μ)² + 2 |t| (μ - x₀)²`
+  refine ((integrable_exp_mul_sub_sq_gaussianReal_iff μ v (2 * |t|)).2 ht).const_mul
+    (exp (2 * |t| * (μ - x₀) ^ 2)) |>.mono' (by fun_prop) (ae_of_all _ fun x ↦ ?_)
+  rw [norm_of_nonneg (exp_pos _).le, ← exp_add]
+  gcongr
+  calc t * (x - x₀) ^ 2 ≤ |t| * (x - x₀) ^ 2 := by gcongr; exact le_abs_self t
+  _ ≤ |t| * (2 * (μ - x₀) ^ 2 + 2 * (x - μ) ^ 2) := by
+    gcongr
+    nlinarith [sq_nonneg ((x - μ) - (μ - x₀))]
+  _ = 2 * |t| * (μ - x₀) ^ 2 + 2 * |t| * (x - μ) ^ 2 := by ring
 
 /-- The moment generating function of `(X - μ) ^ 2` for `X ∼ 𝒩(μ, v)` is
 `t ↦ (√(1 - 2 v t))⁻¹` on `2 v t < 1`. -/

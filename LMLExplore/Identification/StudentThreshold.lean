@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.PairwiseGLRT
-public import LMLExplore.Identification.Task.GaussianUnknownVariance
+public import LMLExplore.Identification.Task.GaussianUnknownVariance.Basic
 public import LMLExplore.Probability.Distributions.Gaussian.SampleVariance
 public import LMLExplore.SequentialLearning.EmpiricalVariance
 public import Mathlib.NumberTheory.LSeries.RiemannZeta
@@ -125,6 +125,9 @@ lemma measurable_unknownVarEvidence {mα : MeasurableSpace α} [MeasurableSingle
 the model `θ : α → ℝ × ℝ≥0` of Gaussian arms with unknown variances. -/
 noncomputable def empMeanVar (n : ℕ) (h : Hist Unit α ℝ n) (a : α) : ℝ × ℝ≥0 :=
   (empMean' n h a, (empVar' n h a).toNNReal)
+
+lemma empMeanVar_apply (n : ℕ) (h : Hist Unit α ℝ n) (a : α) :
+    empMeanVar n h a = (empMean' n h a, (empVar' n h a).toNNReal) := (rfl)
 
 @[simp]
 lemma fst_empMeanVar (n : ℕ) (h : Hist Unit α ℝ n) (a : α) :
