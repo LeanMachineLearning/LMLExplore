@@ -142,6 +142,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.measurePreserving_pi_comp_equiv`: for an equivalence `e`, `x ↦ x ∘ e` carries
   `Measure.pi μ` to `Measure.pi fun i ↦ μ (e i)`.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
+* `MeasureTheory.Measure.ae_injective_pi`: almost every point of a product of σ-finite measures
+  that give mass `0` to singletons has distinct coordinates.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
   `∑ σ, (∏ i, w i (σ i)) • Measure.pi fun i ↦ μ i (σ i)`.
 * `MeasureTheory.Measure.lintegral_pi_sum_smul`: the integral of `F` under
@@ -348,6 +350,25 @@ lemma pi_map_eval_prod [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, Sig
     ← map_map measurable_fst (MeasurableEquiv.measurable _),
     (measurePreserving_piEquivPiSubtypeProd μ p).map_eq, map_fst_prod]
   rw [Measure.map_smul _ hf.aemeasurable, h_pair, pi_univ, h_prod]
+
+/-- **Almost every tuple has distinct coordinates** under a product of σ-finite measures that give
+mass `0` to singletons, on a space with measurable diagonal. -/
+lemma ae_injective_pi {α : Type*} [MeasurableSpace α] [MeasurableEq α] (μ : ι → Measure α)
+    [∀ i, SigmaFinite (μ i)] [∀ i, NullSingletonClass (μ i)] :
+    ∀ᵐ x ∂Measure.pi μ, Function.Injective x := by
+  classical
+  have hdiag : MeasurableSet {p : α × α | p.1 = p.2} :=
+    measurableSet_eq_fun measurable_fst measurable_snd
+  simp only [Function.Injective, ae_all_iff]
+  intro i j
+  by_cases hij : i = j
+  · exact ae_of_all _ fun _ _ ↦ hij
+  have h : (Measure.pi μ).map (fun x ↦ (x i, x j)) {p | p.1 = p.2} = 0 := by
+    have h0 : ((μ i).prod (μ j)) {p | p.1 = p.2} = 0 := by simp [Measure.prod_apply hdiag]
+    rw [pi_map_eval_prod μ hij, smul_apply, h0, smul_zero]
+  rw [map_apply (by fun_prop) hdiag] at h
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 h] with x hx hxij
+  exact absurd hxij hx
 
 /-- The mass of a point under a product of finite measures, as the product of the real masses of
 its coordinates. -/
