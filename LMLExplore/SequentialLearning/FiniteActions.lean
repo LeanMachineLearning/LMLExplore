@@ -27,6 +27,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `sum_range_ite_action_eq`: a sum over the rounds that play arm `a` of a function of the number
   of previous pulls of `a` is the sum of that function over the pull counts
   `0, …, pullCount A a n - 1`.
+* `sum_range_ite_action_eq_mul_le`: a sum over the rounds `t < n` that play arm `a` of a product
+  `f (pullCount A a t) * f' (pullCount A b t)` is at most `(∑ s < n, f s) (∑ s < n, f' s)`.
 * `card_filter_action_eq_and_pullCount_lt_le`: at most `k` rounds play an arm that was pulled fewer
   than `k` times before.
 * `exists_lt_action_eq_and_pullCount_eq`: an arm pulled more than `k` times was played at some
@@ -117,6 +119,27 @@ lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a :
   | succ n ih =>
     rw [sum_range_succ, ih, pullCount_add_one]
     split_ifs <;> simp [sum_range_succ]
+
+/-- For functions `f` and `f'` with values in a canonically ordered semiring and arms `a` and `b`,
+the sum over the rounds `t < n` that play arm `a` of
+`f (pullCount A a t ω) * f' (pullCount A b t ω)` is at most the product of the sums of `f` and `f'`
+over `range n`. -/
+lemma sum_range_ite_action_eq_mul_le {M : Type*} [CommSemiring M] [PartialOrder M]
+    [IsOrderedRing M] [CanonicallyOrderedAdd M] (f f' : ℕ → M) (a b : α) (n : ℕ) (ω : Ω) :
+    ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) * f' (pullCount A b t ω) else 0) ≤
+      (∑ s ∈ range n, f s) * ∑ s ∈ range n, f' s := by
+  calc _ ≤ ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 0) *
+          ∑ s ∈ range n, f' s := by
+        refine sum_le_sum fun t ht ↦ ?_
+        split_ifs
+        · gcongr
+          exact single_le_sum (f := f') (fun _ _ ↦ zero_le)
+            (mem_range.2 ((pullCount_le b t ω).trans_lt (mem_range.1 ht)))
+        · exact zero_le
+    _ ≤ _ := by
+        rw [← sum_mul, sum_range_ite_action_eq]
+        exact mul_le_mul_left
+          (sum_le_sum_of_subset (range_subset_range.mpr (pullCount_le a n ω))) _
 
 /-- At most `k` rounds play an arm `a` that was pulled fewer than `k` times before. -/
 lemma card_filter_action_eq_and_pullCount_lt_le (a : α) (k n : ℕ) (ω : Ω) :
