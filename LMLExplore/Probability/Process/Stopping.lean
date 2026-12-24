@@ -318,12 +318,13 @@ theorem Adapted.extend {β : Type*} [MeasurableSpace β] [Zero β] {E : ℕ → 
     exact measurable_const
 
 /-- **The first block end after a stopping time.** For a strictly increasing sequence `t` of block
-ends and a stopping time `τ` of `ℱ` that is finite everywhere, there is a stopping time `κ ≤ τ` of
-the reduced filtration `ℱ.comp ht.monotone`, whose time `k` is `ℱ (t k)`, such that every process
-`E` with values in `ℝ≥0∞` is at `κ` at least its lift `Function.extend t E 0` at `τ`. -/
+ends and a stopping time `τ` of `ℱ` that is finite everywhere, there is a stopping time
+`κ ≤ τ - t 0` of the reduced filtration `ℱ.comp ht.monotone`, whose time `k` is `ℱ (t k)`, such that
+every process `E` with values in `ℝ≥0∞` is at `κ` at least its lift `Function.extend t E 0` at `τ`.
+The subtraction is truncated: `κ = 0` where `τ ≤ t 0`. -/
 theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : StrictMono t)
     {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (hτ_top : ∀ ω, τ ω ≠ ⊤) :
-    ∃ κ : Ω → WithTop ℕ, IsStoppingTime (ℱ.comp ht.monotone) κ ∧ (∀ ω, κ ω ≤ τ ω) ∧
+    ∃ κ : Ω → WithTop ℕ, IsStoppingTime (ℱ.comp ht.monotone) κ ∧ (∀ ω, κ ω ≤ τ ω - t 0) ∧
       ∀ (E : ℕ → Ω → ℝ≥0∞) (ω : Ω),
         stoppedValue (Function.extend t E 0) τ ω ≤ stoppedValue E κ ω := by
   -- `κ ω` is the index of the first block end at or after `τ ω`
@@ -344,9 +345,12 @@ theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : S
     rw [h_eq]
     exact (Filtration.measurableSet_comp_iff ℱ ht.monotone k).2
       (hτ.measurableSet_le_natCast (t k))
-  · -- `τ ω = n` is at most the block end `t n`
-    calc κ ω ≤ (τ ω).untopA := (hκ_le ω _).2 (hτ_le ω)
-      _ = τ ω := WithTop.natCast_untopA (hτ_top ω)
+  · -- `τ ω = n` is at most the block end `t (n - t 0)`
+    obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top (hτ_top ω)
+    have hsub : ((n - t 0 : ℕ) : WithTop ℕ) = n - t 0 := by
+      simp only [Nat.cast_withTop, WithTop.coe_sub]
+    rw [hn, ← hsub, hκ_le, hn]
+    exact Nat.cast_le.2 (le_tsub_add.trans (ht.add_le_nat (n - t 0) 0))
   · simp only [stoppedValue]
     by_cases hj : ∃ k, t k = (τ ω).untopA
     · obtain ⟨k, hk⟩ := hj
