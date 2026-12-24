@@ -251,6 +251,17 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
   have h_le := hμ _ hY
   rwa [h_div, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
 
+/-- For a density `c ≤ a` with respect to a member `μ` of the effective null, every e-variable has
+mean at most `a` under `μ.withDensity c`. -/
+theorem lintegral_withDensity_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {X : Ω → ℝ≥0∞}
+    (hX : IsEVar X S) {c : Ω → ℝ≥0∞} {a : ℝ≥0∞} (hca : ∀ᵐ ω ∂μ, c ω ≤ a) :
+    ∫⁻ ω, X ω ∂μ.withDensity c ≤ a :=
+  calc ∫⁻ ω, X ω ∂μ.withDensity c
+      ≤ ∫⁻ ω, X ω ∂a • μ :=
+        lintegral_mono' ((withDensity_mono hca).trans_eq (withDensity_const a)) le_rfl
+    _ = a * ∫⁻ ω, X ω ∂μ := lintegral_smul_measure _ _
+    _ ≤ a := mul_le_of_le_one_right' (hμ X hX)
+
 /-- **Events under the effective null** (one inequality of [RR26, Lemma 3.8]). Every member of the
 effective null of `S` gives a measurable set at most the supremum of its measures under the
 members of `S`. -/

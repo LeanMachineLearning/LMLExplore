@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.ConstraintNull.CompleteClass
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.Numeraire.Completion
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 
@@ -39,18 +40,18 @@ logarithm of an e-variable, which Statlib's numeraire [LRR25] attains, and split
   expected logarithms, and the three quantities are infinite.
 * Otherwise a measurable set `Y` carries the null and `Q`, and the constraints admit no arbitrage
   on `Y`. On `Y` every e-variable is at most a bet, by the complete class theorem
-  [LRR26, Theorem 3.1], which gives the second equality. For the
-  first, let `E` be the numeraire. The measure with density `1 / E` with respect to `Q`, the
-  reverse information projection [LRR25], is damped by `1 + δ ∑ i, |g i|`, so that it integrates the
-  constraints, and scaled by `1 - ε`. It is then completed into a member of the null by a finitely
-  supported measure on `Y`: the complete class theorem [LRR26, Theorem 3.1], applied to the
-  constraints shifted by their means under the damped projection, gives the points and the
-  weights. The relative entropy
-  from `Q` to that member of the null is at most the largest expected logarithm plus
-  `E_Q[log (1 + δ ∑ i, |g i|)] - log (1 - ε)`, which tends to `0` with `δ` and `ε`.
+  [LRR26, Theorem 3.1], which gives the second equality. The first is the dual formula for the
+  nulls that complete the measures integrating `∑ i, |g i|`
+  (`HasCompletions.klInf_eq_maxEPower_of_integrable_log`): the reverse information projection
+  [LRR25] is damped, so that it integrates the constraints, and completed into a member of the null
+  by a finitely supported measure on `Y`. The complete class theorem [LRR26, Theorem 3.1], applied
+  to the constraints shifted by their means under the damped projection, gives the points and the
+  weights.
 
 ## Main statements
 
+* `ProbabilityTheory.hasCompletions_constraintNull_of_noArbitrageOn`: on a set without arbitrage
+  that carries the null, the null completes the measures integrating `∑ i, |g i|`.
 * `ProbabilityTheory.maxEPower_constraintNull_eq_iSup_eintegral_log`: the largest e-power of the
   null equals the supremum of the expected logarithms of the bets.
 * `ProbabilityTheory.klInf_constraintNull_eq_maxEPower`: the smallest relative entropy to the null
@@ -80,7 +81,7 @@ logarithm of an e-variable, which Statlib's numeraire [LRR25] attains, and split
 
 public section
 
-open MeasureTheory Set InformationTheory LMLExplore
+open MeasureTheory Set
 open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
@@ -88,197 +89,27 @@ namespace ProbabilityTheory
 variable {𝓧 ι : Type*} [Fintype ι] [MeasurableSpace 𝓧] {g : ι → 𝓧 → ℝ} {Y : Set 𝓧}
   {Q : Measure 𝓧}
 
-/-! ### The damped reverse information projection -/
+/-! ### The nontrivial inequality of the dual formula, on a set without arbitrage -/
 
-/-- The density with respect to `Q` of the reverse information projection `Q / E` damped by
-`1 + δ ∑ i, |g i|` and scaled by `1 - ε`: `x ↦ (1 - ε) / (E x * (1 + δ ∑ i, |g i x|))`. -/
-private noncomputable def dampedDensity (E : 𝓧 → ℝ≥0∞) (g : ι → 𝓧 → ℝ) (δ ε : ℝ) (x : 𝓧) :
-    ℝ≥0∞ :=
-  (E x)⁻¹ * ENNReal.ofReal ((1 - ε) / (1 + δ * ∑ j, |g j x|))
-
-private lemma measurable_dampedDensity {E : 𝓧 → ℝ≥0∞} (hE : Measurable E)
-    (hg : ∀ i, Measurable (g i)) (δ ε : ℝ) : Measurable (dampedDensity E g δ ε) := by
-  unfold dampedDensity
-  fun_prop
-
-omit [MeasurableSpace 𝓧] in
-private lemma dampedDensity_ne_zero {E : 𝓧 → ℝ≥0∞} {δ ε : ℝ} (hδ : 0 ≤ δ) (hε1 : ε < 1) {x : 𝓧}
-    (hx : E x ≠ ∞) : dampedDensity E g δ ε x ≠ 0 := by
-  simp only [dampedDensity, ne_eq, mul_eq_zero, ENNReal.inv_eq_zero, hx, ENNReal.ofReal_eq_zero,
-    not_le, false_or]
-  exact div_pos (by linarith) (by positivity)
-
-/-- The reverse information projection `Q / E` damped by `1 + δ ∑ i, |g i|` and scaled by `1 - ε`
-integrates the constraints, as soon as `∫ 1 / E ∂Q` is finite. -/
-private lemma integrable_withDensity_inv_mul_ofReal_div {E : 𝓧 → ℝ≥0∞} (hE : Measurable E)
-    (hg : ∀ i, Measurable (g i)) (hEinv : ∫⁻ x, (E x)⁻¹ ∂Q ≠ ∞) {δ ε : ℝ} (hδ : 0 < δ)
-    (hε : 0 ≤ ε) (hε1 : ε ≤ 1) (i : ι) :
-    Integrable (g i) (Q.withDensity (dampedDensity E g δ ε)) := by
-  refine ⟨(hg i).aestronglyMeasurable, ?_⟩
-  rw [HasFiniteIntegral, lintegral_withDensity_eq_lintegral_mul _
-    (measurable_dampedDensity hE hg δ ε) (by fun_prop)]
-  calc ∫⁻ x, (dampedDensity E g δ ε * fun x ↦ ‖g i x‖ₑ) x ∂Q
-      ≤ ∫⁻ x, ENNReal.ofReal (1 / δ) * (E x)⁻¹ ∂Q := by
-        refine lintegral_mono fun x ↦ ?_
-        have hh0 : 0 < 1 + δ * ∑ j, |g j x| := by positivity
-        have hgi : |g i x| ≤ ∑ j, |g j x| :=
-          Finset.single_le_sum (f := fun j ↦ |g j x|) (fun j _ ↦ abs_nonneg _)
-            (Finset.mem_univ i)
-        have h1 : (1 - ε) / (1 + δ * ∑ j, |g j x|) * |g i x| ≤ 1 / δ := by
-          rw [div_mul_eq_mul_div, div_le_div_iff₀ hh0 hδ, one_mul]
-          have h2 : (1 - ε) * |g i x| * δ ≤ δ * |g i x| := by
-            nlinarith [mul_nonneg (mul_nonneg hε hδ.le) (abs_nonneg (g i x))]
-          have h3 : δ * |g i x| ≤ δ * ∑ j, |g j x| := mul_le_mul_of_nonneg_left hgi hδ.le
-          linarith
-        calc (dampedDensity E g δ ε * fun x ↦ ‖g i x‖ₑ) x
-            = (E x)⁻¹ * (ENNReal.ofReal ((1 - ε) / (1 + δ * ∑ j, |g j x|)) * ‖g i x‖ₑ) := by
-              simp only [Pi.mul_apply, dampedDensity, mul_assoc]
-          _ = (E x)⁻¹ * ENNReal.ofReal ((1 - ε) / (1 + δ * ∑ j, |g j x|) * |g i x|) := by
-              rw [Real.eNorm_eq_ofReal_abs, ← ENNReal.ofReal_mul
-                (div_nonneg (by linarith) hh0.le)]
-          _ ≤ (E x)⁻¹ * ENNReal.ofReal (1 / δ) := by gcongr
-          _ = ENNReal.ofReal (1 / δ) * (E x)⁻¹ := mul_comm _ _
-    _ = ENNReal.ofReal (1 / δ) * ∫⁻ x, (E x)⁻¹ ∂Q :=
-        lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-    _ < ⊤ := ENNReal.mul_lt_top ENNReal.ofReal_lt_top hEinv.lt_top
-
-/-- The mean of a function under the damped and scaled reverse information projection is at most
-`1 - ε` times its mean divided by `E` under `Q`. -/
-private lemma lintegral_withDensity_inv_mul_ofReal_div_le {E F : 𝓧 → ℝ≥0∞} (hE : Measurable E)
-    (hF : Measurable F) (hg : ∀ i, Measurable (g i)) {δ ε : ℝ} (hδ : 0 ≤ δ) (hε1 : ε ≤ 1) :
-    ∫⁻ x, F x ∂(Q.withDensity (dampedDensity E g δ ε))
-      ≤ ENNReal.ofReal (1 - ε) * ∫⁻ x, F x / E x ∂Q := by
-  rw [lintegral_withDensity_eq_lintegral_mul _ (measurable_dampedDensity hE hg δ ε) hF,
-    ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-  refine lintegral_mono fun x ↦ ?_
-  have : ENNReal.ofReal ((1 - ε) / (1 + δ * ∑ j, |g j x|)) ≤ ENNReal.ofReal (1 - ε) :=
-    ENNReal.ofReal_le_ofReal (div_le_self (by linarith) (le_add_of_nonneg_right (by positivity)))
-  calc (dampedDensity E g δ ε * F) x
-      = (E x)⁻¹ * ENNReal.ofReal ((1 - ε) / (1 + δ * ∑ j, |g j x|)) * F x := by
-        simp only [Pi.mul_apply, dampedDensity]
-    _ ≤ (E x)⁻¹ * ENNReal.ofReal (1 - ε) * F x := by gcongr
-    _ = ENNReal.ofReal (1 - ε) * (F x / E x) := by rw [div_eq_mul_inv]; ring
-
-/-- The logarithm of the likelihood ratio of `Q` to the damped and scaled reverse information
-projection is `log E + log (1 + δ ∑ i, |g i|) - log (1 - ε)`, `Q`-almost everywhere. -/
-private lemma log_inv_rnDeriv_withDensity_inv_mul_ofReal_div [SigmaFinite Q] {E : 𝓧 → ℝ≥0∞}
-    (hE : Measurable E) (hg : ∀ i, Measurable (g i)) {δ ε : ℝ}
-    (hδ : 0 ≤ δ) (hε1 : ε < 1) :
-    ∀ᵐ x ∂Q, ENNReal.log (((Q.withDensity (dampedDensity E g δ ε)).rnDeriv Q)⁻¹ x) =
-      ENNReal.log (E x) +
-        ((Real.log (1 + δ * ∑ j, |g j x|) - Real.log (1 - ε) : ℝ) : EReal) := by
-  filter_upwards [Measure.rnDeriv_withDensity Q (measurable_dampedDensity hE hg δ ε)] with x hx
-  have hh0 : 0 < 1 + δ * ∑ j, |g j x| := by positivity
-  have hpos : 0 < (1 - ε) / (1 + δ * ∑ j, |g j x|) := div_pos (by linarith) hh0
-  -- the likelihood ratio is `E x * (1 + δ ∑ j, |g j x|) / (1 - ε)`
-  have hinv : (dampedDensity E g δ ε x)⁻¹ =
-      E x * ENNReal.ofReal ((1 + δ * ∑ j, |g j x|) / (1 - ε)) := by
-    rw [dampedDensity, ENNReal.mul_inv (.inr ENNReal.ofReal_ne_top)
-      (.inr (ENNReal.ofReal_pos.2 hpos).ne'), inv_inv, ← ENNReal.ofReal_inv_of_pos hpos, inv_div]
-  rw [Pi.inv_apply, hx, hinv, ENNReal.log_mul_add,
-    ENNReal.log_ofReal_of_pos (div_pos hh0 (by linarith)), Real.log_div hh0.ne' (by linarith)]
-
-/-- **Completion of the damped reverse information projection**: when `Q` is carried by a set `Y`
-without arbitrage that carries the null, and `E` is such that `∫ F / E ∂Q ≤ 1` for every
-e-variable `F`, as the numeraire is [LRR25], the reverse information projection `Q / E` damped by
-`1 + δ ∑ i, |g i|` and scaled by `1 - ε` becomes a member of the null once a finitely supported
-measure is added. -/
-private lemma exists_withDensity_inv_mul_ofReal_div_add_sum_smul_dirac_mem_constraintNull
-    (hg : ∀ i, Measurable (g i)) (hY : NoArbitrageOn g Y)
-    (hYμ : ∀ ν ∈ constraintNull (range g), ν Yᶜ = 0) [IsProbabilityMeasure Q] (hQY : Q Yᶜ = 0)
-    {E : 𝓧 → ℝ≥0∞} (hE : Measurable E)
-    (hEF : ∀ F, IsEVar F (constraintNull (range g)) → ∫⁻ x, F x / E x ∂Q ≤ 1) {δ ε : ℝ}
-    (hδ : 0 < δ) (hε : 0 < ε) (hε1 : ε < 1) :
-    ∃ (α : Type) (_ : Fintype α) (x : α → 𝓧) (w : α → ℝ),
-      Q.withDensity (dampedDensity E g δ ε) +
-        ∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k) ∈ constraintNull (range g) := by
+/-- **Completion on a set without arbitrage**: when a measure `Q ≠ 0` is carried by a set `Y`
+without arbitrage that carries the null, every finite measure absolutely continuous with
+respect to `Q` that integrates `∑ i, |g i|`, and under which the means of the e-variables are at
+most some `a < 1`, is at most a member of the null. -/
+theorem hasCompletions_constraintNull_of_noArbitrageOn (hg : ∀ i, Measurable (g i))
+    (hY : NoArbitrageOn g Y) (hYμ : ∀ ν ∈ constraintNull (range g), ν Yᶜ = 0) [NeZero Q]
+    (hQY : Q Yᶜ = 0) :
+    HasCompletions Q (constraintNull (range g)) fun x ↦ ∑ i, |g i x| := by
+  refine hasCompletions_iff.2 fun μ _ hμQ hint ⟨a, ha, hμE⟩ ↦ ?_
   have hYne : Y.Nonempty := by
     by_contra h
     rw [not_nonempty_iff_eq_empty] at h
-    simp [h] at hQY
-  have h1 : IsEVar 1 (constraintNull (range g)) :=
-    isEVar_one fun _ hν ↦ (isProbabilityMeasure_of_mem_constraintNull hν).measure_univ.le
-  have hEinv : ∫⁻ x, (E x)⁻¹ ∂Q ≤ 1 := by simpa using hEF 1 h1
-  set μ := Q.withDensity (dampedDensity E g δ ε)
-  have hμE : ∀ F, IsEVar F (constraintNull (range g)) →
-      ∫⁻ x, F x ∂μ ≤ ENNReal.ofReal (1 - ε) := fun F hF ↦
-    (lintegral_withDensity_inv_mul_ofReal_div_le hE hF.measurable hg hδ.le hε1.le).trans
-      (mul_le_of_le_one_right' (hEF F hF))
-  have : IsFiniteMeasure μ :=
-    ⟨by simpa using (hμE 1 h1).trans_lt ENNReal.ofReal_lt_top⟩
-  obtain ⟨α, _, x, w, -, hP⟩ := exists_add_sum_smul_dirac_mem_constraintNull hg hY hYμ hYne
-    (withDensity_absolutelyContinuous Q _ hQY)
-    (integrable_withDensity_inv_mul_ofReal_div hE hg (hEinv.trans_lt ENNReal.one_lt_top).ne hδ
-      hε.le hε1.le) (ENNReal.ofReal_lt_one.2 (by linarith)) hμE
-  exact ⟨α, inferInstance, x, w, hP⟩
-
-/-! ### The nontrivial inequality of the dual formula, on a set without arbitrage -/
-
-/-- The nontrivial inequality of the dual formula, up to a damping `δ` and a slack `ε`: when `Q`
-is carried by a set `Y` without arbitrage that carries the null, and the largest expected
-logarithm `s` of an e-variable is finite, the reverse information projection `Q / E`, for the
-numeraire `E`, damped by `1 + δ ∑ i, |g i|` so that it integrates the constraints, and scaled by
-`1 - ε`, is completed into a member of the null by a finitely supported measure, at a relative
-entropy at most `s + E_Q[log (1 + δ ∑ i, |g i|)] - log (1 - ε)`. -/
-private lemma klInf_constraintNull_le_maxEPower_add (hg : ∀ i, Measurable (g i))
-    (hY : NoArbitrageOn g Y) (hYμ : ∀ ν ∈ constraintNull (range g), ν Yᶜ = 0)
-    [IsProbabilityMeasure Q] (hQY : Q Yᶜ = 0)
-    (hQ : Integrable (fun x ↦ Real.log (1 + ∑ i, |g i x|)) Q)
-    (hs : maxEPower Q (constraintNull (range g)) ≠ ⊤) {δ ε : ℝ} (hδ : 0 < δ)
-    (hδ1 : δ ≤ 1) (hε : 0 < ε) (hε1 : ε < 1) :
-    klInf Q (constraintNull (range g)) ≤
-      maxEPower Q (constraintNull (range g)) +
-        ((∫ x, Real.log (1 + δ * ∑ i, |g i x|) ∂Q - Real.log (1 - ε) : ℝ) : EReal) := by
-  have hS : ∀ μ ∈ constraintNull (range g), μ univ ≤ 1 :=
-    fun _ hμ ↦ (isProbabilityMeasure_of_mem_constraintNull hμ).measure_univ.le
-  set s := maxEPower Q (constraintNull (range g)) with hs_def
-  set E := numeraire Q (constraintNull (range g)) with hE_def
-  have hEnum := isNumeraire_numeraire Q hS
-  have hEm : Measurable E := hEnum.isEVar.measurable
-  have hsE : s = ∫ᵉ x, ENNReal.log (E x) ∂Q := maxEPower_eq_eintegral_numeraire hS
-  have hE_top : ∀ᵐ x ∂Q, E x ≠ ∞ := by
-    have := ae_ne_top_of_eintegral_ne_top (by fun_prop) (hEnum.eintegrable_log hS) (hsE ▸ hs)
-    filter_upwards [this] with x hx
-    simpa using hx
-  -- the damped and scaled reverse information projection, and its completion into a member `P`
-  -- of the null
-  obtain ⟨α, _, x, w, hP⟩ :=
-    exists_withDensity_inv_mul_ofReal_div_add_sum_smul_dirac_mem_constraintNull hg hY hYμ hQY hEm
-      (fun F hF ↦ hEnum.lintegral_div_le_one hF) hδ hε hε1
-  set μ := Q.withDensity (dampedDensity E g δ ε) with hμ_def
-  set P := μ + ∑ k, ENNReal.ofReal (w k) • Measure.dirac (x k) with hP_def
-  have := isProbabilityMeasure_of_mem_constraintNull hP
-  have hμP : μ ≤ P := Measure.le_add_right le_rfl
-  have : IsFiniteMeasure μ := isFiniteMeasure_of_le P hμP
-  refine (klInf_le_klIntegral hP).trans ?_
-  rw [← maxEPower_singleton measure_univ.le]
-  have hμeff : μ ∈ effectiveSet {P} := fun X hX ↦
-    calc ∫⁻ x, X x ∂μ ≤ ∫⁻ x, X x ∂P := lintegral_mono' hμP le_rfl
-      _ ≤ 1 := hX.lintegral_le_one rfl
-  have hac : Q ≪ μ := withDensity_absolutelyContinuous'
-    (measurable_dampedDensity hEm hg δ ε).aemeasurable
-    (by filter_upwards [hE_top] with x hx using dampedDensity_ne_zero hδ.le hε1 hx)
-  have hlogh0 : Integrable (fun x ↦ Real.log (1 + δ * ∑ i, |g i x|)) Q :=
-    hQ.log_one_add_const_mul (by fun_prop) (fun x ↦ by positivity) hδ.le hδ1
-  have hlogh : Integrable
-      (fun x ↦ Real.log (1 + δ * ∑ i, |g i x|) - Real.log (1 - ε)) Q :=
-    hlogh0.sub (integrable_const _)
-  -- the relative entropy from `Q` to `P` is at most that of the likelihood ratio of `Q` to `μ`
-  refine maxEPower_le_iff.2 fun X hX ↦
-    (eintegral_log_isEVar_le_eintegral_rnDeriv hμeff hac hX).trans ?_
-  have hI := eintegral_eq_integral hlogh
-  have hI_bot : ∫ᵉ x, ((Real.log (1 + δ * ∑ i, |g i x|) - Real.log (1 - ε) : ℝ) : EReal) ∂Q ≠
-      ⊥ := by
-    rw [hI]
-    exact EReal.coe_ne_bot _
-  have hI_top : ∫ᵉ x, ((Real.log (1 + δ * ∑ i, |g i x|) - Real.log (1 - ε) : ℝ) : EReal) ∂Q ≠
-      ⊤ := by
-    rw [hI]
-    exact EReal.coe_ne_top _
-  rw [eintegral_congr_ae (log_inv_rnDeriv_withDensity_inv_mul_ofReal_div hEm hg hδ.le hε1),
-    eintegral_add (by fun_prop) (by fun_prop) (eintegrable_of_eintegral_ne_bot hI_bot)
-      (.inr hI_top) (.inr hI_bot), hI, ← hsE, integral_sub hlogh0 (integrable_const _)]
-  simp
+    simp [h, NeZero.ne Q] at hQY
+  have hgμ (i : ι) : Integrable (g i) μ :=
+    hint.mono' (hg i).aestronglyMeasurable (ae_of_all _ fun x ↦
+      Finset.single_le_sum (f := fun j ↦ |g j x|) (fun j _ ↦ abs_nonneg _) (Finset.mem_univ i))
+  obtain ⟨α, _, x, w, -, hP⟩ :=
+    exists_add_sum_smul_dirac_mem_constraintNull hg hY hYμ hYne (hμQ hQY) hgμ ha hμE
+  exact ⟨_, hP, Measure.le_add_right le_rfl⟩
 
 /-- **The smallest relative entropy is at most the largest expected logarithm, on a set without
 arbitrage**: when `Q` is carried by a set `Y` without
@@ -289,42 +120,11 @@ theorem klInf_constraintNull_le_maxEPower_of_noArbitrageOn (hg : ∀ i, Measurab
     (hY : NoArbitrageOn g Y) (hYμ : ∀ ν ∈ constraintNull (range g), ν Yᶜ = 0)
     [IsProbabilityMeasure Q] (hQY : Q Yᶜ = 0)
     (hQ : Integrable (fun x ↦ Real.log (1 + ∑ i, |g i x|)) Q) :
-    klInf Q (constraintNull (range g)) ≤ maxEPower Q (constraintNull (range g)) := by
-  have hS : ∀ μ ∈ constraintNull (range g), μ univ ≤ 1 :=
-    fun _ hμ ↦ (isProbabilityMeasure_of_mem_constraintNull hμ).measure_univ.le
-  set s := maxEPower Q (constraintNull (range g)) with hs_def
-  rcases eq_or_ne s ⊤ with hs | hs
-  · rw [hs]
-    exact le_top
-  have hsE : s = ∫ᵉ x, ENNReal.log (numeraire Q (constraintNull (range g)) x) ∂Q :=
-    maxEPower_eq_eintegral_numeraire hS
-  have hs0 : (0 : EReal) ≤ s := hsE ▸ (isNumeraire_numeraire Q hS).eintegral_log_nonneg hS
-  have hs_bot : s ≠ ⊥ := ne_bot_of_le_ne_bot (by simp) hs0
-  have hδ1 : ∀ n : ℕ, 1 / ((n : ℝ) + 1) ≤ 1 := fun n ↦ div_le_one_of_le₀ (by simp) (by positivity)
-  -- the damping tends to zero, by dominated convergence
-  have hlim := hQ.tendsto_integral_log_one_add_mul (by fun_prop) (fun x ↦ by positivity)
-    tendsto_one_div_add_atTop_nhds_zero_nat (.of_forall fun n ↦ by positivity)
-  -- choose the damping and the slack for a given margin
-  rw [← EReal.le_of_forall_lt_iff_le]
-  intro z hz
-  have hs_eq : s = ((s.toReal : ℝ) : EReal) := (EReal.coe_toReal hs hs_bot).symm
-  rw [hs_eq, EReal.coe_lt_coe_iff] at hz
-  set η := z - s.toReal with hη_def
-  have hη : 0 < η := by linarith
-  obtain ⟨n, hn⟩ := (hlim.eventually (gt_mem_nhds (half_pos hη))).exists
-  set ε := 1 - Real.exp (-(η / 2)) with hε_def
-  have hε : 0 < ε := by
-    have : Real.exp (-(η / 2)) < 1 := Real.exp_lt_one_iff.2 (by linarith)
-    linarith
-  have hε1 : ε < 1 := by
-    have := Real.exp_pos (-(η / 2))
-    linarith
-  have hlogε : Real.log (1 - ε) = -(η / 2) := by
-    rw [hε_def, sub_sub_cancel, Real.log_exp]
-  refine (klInf_constraintNull_le_maxEPower_add hg hY hYμ hQY hQ hs
-    (δ := 1 / ((n : ℝ) + 1)) (by positivity) (hδ1 n) hε hε1).trans ?_
-  rw [← hs_def, hs_eq, ← EReal.coe_add, EReal.coe_le_coe_iff, hlogε]
-  linarith
+    klInf Q (constraintNull (range g)) ≤ maxEPower Q (constraintNull (range g)) :=
+  have h := hasCompletions_constraintNull_of_noArbitrageOn hg hY hYμ hQY
+  (h.klInf_eq_maxEPower_of_integrable_log
+    (fun _ hμ ↦ (isProbabilityMeasure_of_mem_constraintNull hμ).measure_univ.le) (by fun_prop)
+    (fun x ↦ by positivity) hQ).le
 
 /-! ### E-variables and bets -/
 

@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
+public import LMLExplore.Order.Filter.CompleteClass
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.DPI
@@ -100,6 +101,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
 * `ProbabilityTheory.maxEPower_eq_eintegral_numeraire`: the numeraire attains the largest e-power.
+* `ProbabilityTheory.isGreatest_maxEPower_of_isCompleteClass`: every class of e-variables in which
+  every e-variable has an upper bound, `Q`-almost surely, contains one with the largest e-power.
 * `ProbabilityTheory.maxEPower_prod_eq_add`: additivity of `maxEPower` on products of nulls.
 * `ProbabilityTheory.maxEPower_map_le`, `MeasurableEmbedding.maxEPower_map_eq` and
   `MeasurableEquiv.maxEPower_map_eq`: data processing for `maxEPower` along a measurable map, with
@@ -267,6 +270,20 @@ finite measure. This is Statlib's `maxUtility_eq_eintegral_numeraire`. -/
 theorem maxEPower_eq_eintegral_numeraire [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
     maxEPower Q S = ∫ᵉ ω, ENNReal.log (numeraire Q S ω) ∂Q :=
   maxUtility_eq_eintegral_numeraire Q hS
+
+/-- **A complete class of e-variables contains one with the largest e-power**: if every e-variable
+for a null `S` of measures of mass at most one is at most a member of the class `𝓒` of e-variables,
+almost surely under the finite measure `Q`, then some member of `𝓒` attains the largest e-power
+under `Q`. No integrability is assumed, and the value may be `⊤`. -/
+theorem isGreatest_maxEPower_of_isCompleteClass [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    {𝓒 : Set (Ω → ℝ≥0∞)} (h𝓒 : (ae Q).IsCompleteClass {X | IsEVar X S} 𝓒) :
+    IsGreatest ((fun X : Ω → ℝ≥0∞ ↦ ∫ᵉ ω, ENNReal.log (X ω) ∂Q) '' 𝓒) (maxEPower Q S) := by
+  refine (h𝓒.isGreatest_image_iff fun X Y hXY ↦
+    eintegral_mono_ae (hXY.mono fun _ h ↦ ENNReal.log_le_log h)).2
+      ⟨⟨numeraire Q S, (isNumeraire_numeraire Q hS).isEVar,
+        (maxEPower_eq_eintegral_numeraire hS).symm⟩, ?_⟩
+  rintro _ ⟨X, hX, rfl⟩
+  exact hX.eintegral_log_le_maxEPower Q
 
 /-- The empty null has infinite largest e-power under a nonzero measure: every measurable function,
 `∞` included, is an e-variable for it. -/
