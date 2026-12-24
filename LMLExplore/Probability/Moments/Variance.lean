@@ -55,6 +55,10 @@ Apache 2.0).
 * `ProbabilityTheory.abs_integral_sub_integral_le_of_abs_sub_le`: a Bernstein-type bound
   `|∫ Y dμ - ∫ Y dν| ≤ a √Var[Y; μ] + b` transfers to every `X` uniformly within `d` of `Y`, at
   the cost of `(2 + a) d`.
+* `ProbabilityTheory.abs_integral_sub_integral_le_of_abs_measureReal_singleton_sub_le`: on a finite
+  space, Bernstein-type bounds `|μ {i} - ν {i}| ≤ √(2 μ {i} x) + x / 3` on the masses of the points
+  give `|∫ f dμ - ∫ f dν| ≤ a ∫ f dμ + B ((2 a)⁻¹ + 1 / 3) n x` for every `a > 0` and every
+  function `f` with values in `[0, B]`, where `n` is the number of points.
 * `ProbabilityTheory.variance_le_integral_sub_sq`: `Var[X; μ] ≤ ∫ (X - c) ^ 2 ∂μ`.
 * `ProbabilityTheory.variance_le_mul_integral_sub`: `X ∈ [c, d]` gives
   `Var[X; μ] ≤ (d - c) (𝔼 X - c)`.
@@ -222,6 +226,49 @@ theorem abs_integral_sub_integral_le_of_abs_sub_le {ν : Measure β} [IsProbabil
     _ ≤ |∫ x, X x ∂μ - ∫ x, Y x ∂μ| + |∫ x, X x ∂ν - ∫ x, Y x ∂ν| +
           |∫ x, Y x ∂μ - ∫ x, Y x ∂ν| := (abs_add_le _ _).trans (by gcongr; exact abs_sub _ _)
     _ ≤ a * √Var[X; μ] + (2 + a) * d + b := by linarith
+
+/-- **From the masses of the points to the integrals.** Let two finite measures on a finite type
+satisfy the Bernstein-type bounds `|μ {i} - ν {i}| ≤ √(2 μ {i} x) + x / 3` at every point `i`. Then
+for every function `f` with values in `[0, B]` and every `a > 0`,
+`|∫ f dμ - ∫ f dν| ≤ a ∫ f dμ + B ((2 a)⁻¹ + 1 / 3) n x`, where `n` is the number of points: the
+deviation is a small multiple of the integral itself, up to a term of order `x`. -/
+theorem abs_integral_sub_integral_le_of_abs_measureReal_singleton_sub_le {ι : Type*} [Fintype ι]
+    [MeasurableSpace ι] [MeasurableSingletonClass ι] {μ ν : Measure ι} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] {f : ι → ℝ} {B a x : ℝ} (hf : ∀ i, f i ∈ Set.Icc 0 B) (ha : 0 < a)
+    (h : ∀ i, |μ.real {i} - ν.real {i}| ≤ √(2 * μ.real {i} * x) + x / 3) :
+    |∫ i, f i ∂μ - ∫ i, f i ∂ν| ≤
+      a * ∫ i, f i ∂μ + B * ((2 * a)⁻¹ + 1 / 3) * Fintype.card ι * x := by
+  rcases isEmpty_or_nonempty ι with _ | ⟨⟨i₀⟩⟩
+  · simp [Measure.eq_zero_of_isEmpty]
+  -- for `x < 0`, the bound at `i₀` would be negative
+  have hx : 0 ≤ x := by
+    by_contra! hx
+    have h₀ := (abs_nonneg _).trans (h i₀)
+    rw [Real.sqrt_eq_zero_of_nonpos (mul_nonpos_of_nonneg_of_nonpos (by positivity) hx.le)] at h₀
+    linarith
+  -- `√(2 m x) ≤ a m + x / (2 a)` by the inequality of arithmetic and geometric means
+  have h_amgm (i : ι) : √(2 * μ.real {i} * x) ≤ a * μ.real {i} + (2 * a)⁻¹ * x := by
+    refine Real.sqrt_le_iff.2 ⟨by positivity, ?_⟩
+    have h_eq : 4 * (a * μ.real {i}) * ((2 * a)⁻¹ * x) = 2 * μ.real {i} * x := by field_simp; ring
+    linarith [four_mul_le_sq_add (a * μ.real {i}) ((2 * a)⁻¹ * x)]
+  have h_term (i : ι) : |(μ.real {i} - ν.real {i}) * f i| ≤
+      a * (μ.real {i} * f i) + B * ((2 * a)⁻¹ + 1 / 3) * x := by
+    rw [abs_mul, abs_of_nonneg (hf i).1]
+    calc _ ≤ (a * μ.real {i} + ((2 * a)⁻¹ + 1 / 3) * x) * f i := by
+          gcongr
+          · exact (hf i).1
+          · linarith [h i, h_amgm i]
+      _ = a * (μ.real {i} * f i) + f i * (((2 * a)⁻¹ + 1 / 3) * x) := by ring
+      _ ≤ a * (μ.real {i} * f i) + B * (((2 * a)⁻¹ + 1 / 3) * x) := by
+          gcongr
+          exact (hf i).2
+      _ = _ := by ring
+  simp only [integral_fintype Integrable.of_finite, smul_eq_mul]
+  rw [← Finset.sum_sub_distrib]
+  simp only [← sub_mul]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun i _ ↦ h_term i).trans_eq ?_)
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  ring
 
 /-- The variance is the least centred second moment: `Var[X; μ] ≤ ∫ (X - c) ^ 2 ∂μ` for every
 `c`. -/

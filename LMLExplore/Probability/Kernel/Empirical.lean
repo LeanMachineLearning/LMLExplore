@@ -14,6 +14,7 @@ public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import LMLExplore.Probability.Moments.SubGaussian.EmpiricalLaw
 public import TauCeti.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.Moments.Bernstein
+import LMLExplore.Probability.Moments.Variance
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
 
 /-!
@@ -53,7 +54,8 @@ holds for a random function `W ω` with values in `[l, u]` that is independent o
 `(ω i a)_i` of the key `a`, as for a function computed from the samples of the other keys: for
 countably many values, `N ≠ 0` and every `x`, `|∫ W ω d(ν a) - ∫ W ω d(empiricalKernel N ω a)|` is
 at least `√(2 Var[W ω; ν a] x / N) + (u - l) x / (3 N)` with probability at most `2 exp (-x)`.
-This is the decoupling device of [AKY20, Lemma 6].
+This is the decoupling device of [AKY20, Lemma 6]. For the indicators of the points of a finite
+type, Bernstein's inequality and a union bound control the frequencies of all the values of a key.
 
 ## Main definitions
 
@@ -89,6 +91,8 @@ This is the decoupling device of [AKY20, Lemma 6].
 * `LMLExplore.measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le`:
   Bernstein's inequality for the empirical means of a bounded function, with its variance under
   `ν a`.
+* `LMLExplore.measureReal_exists_sqrt_add_le_abs_measureReal_singleton_sub_empiricalKernel_le`:
+  Bernstein's inequality for the probabilities of all the values of a key.
 * `measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le_of_indepFun`:
   Bernstein's inequality for the empirical means of a random function independent of the samples
   of the key.
@@ -350,6 +354,44 @@ theorem measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKern
   refine le_trans (measureReal_mono fun ω hω ↦ ?_) h
   rwa [Set.mem_ofPred_eq, integral_empiricalKernel N ω a hf.stronglyMeasurable, smul_eq_mul]
     at hω
+
+/-- **Bernstein's inequality for the probabilities of the values.** Under the stream model
+`streamMeasure ν` of a Markov kernel `ν` with values in a finite type `β`, for `N ≠ 0` and every
+`x`, the probability that some value `b` has an empirical frequency among the first `N` samples of
+the key `a` that deviates from its probability `p b = ν a {b}` by at least
+`√(2 (p b) x / N) + x / (3 N)` is at most `2 card β exp (-x)`. -/
+theorem measureReal_exists_sqrt_add_le_abs_measureReal_singleton_sub_empiricalKernel_le [Fintype β]
+    [MeasurableSingletonClass β] (ν : Kernel α β) [IsMarkovKernel ν] (a : α) (N : ℕ) [NeZero N]
+    (x : ℝ) :
+    (streamMeasure ν).real {ω | ∃ b, √(2 * (ν a).real {b} * x / N) + x / (3 * N) ≤
+      |(ν a).real {b} - (empiricalKernel N ω a).real {b}|} ≤ 2 * Fintype.card β * exp (-x) := by
+  -- the frequency of `b` is the empirical mean of the indicator of `{b}`
+  have h_b (b : β) : (streamMeasure ν).real {ω | √(2 * (ν a).real {b} * x / N) + x / (3 * N) ≤
+      |(ν a).real {b} - (empiricalKernel N ω a).real {b}|} ≤ 2 * exp (-x) := by
+    have hf : Measurable (({b} : Set β).indicator (1 : β → ℝ)) :=
+      measurable_one.indicator (measurableSet_singleton b)
+    have hfb (y : β) : ({b} : Set β).indicator (1 : β → ℝ) y ∈ Set.Icc 0 1 :=
+      ⟨Set.indicator_nonneg (fun _ _ ↦ zero_le_one) y,
+        Set.indicator_le_self' (fun _ _ ↦ zero_le_one) y⟩
+    have h_var : Var[({b} : Set β).indicator 1; ν a] ≤ (ν a).real {b} := by
+      simpa [integral_indicator_one] using
+        variance_le_mul_integral_sub hf.aemeasurable (.of_forall hfb)
+    refine le_trans (measureReal_mono (fun ω hω ↦ ?_) (measure_ne_top _ _))
+      (measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le ν hf
+        zero_lt_one (a := a) (.of_forall hfb) N x)
+    simp only [Set.mem_ofPred_eq, integral_indicator_one (measurableSet_singleton b), sub_zero,
+      one_mul] at hω ⊢
+    refine le_trans (add_le_add_left ?_ _) hω
+    rcases le_total 0 x with hx | hx
+    · gcongr
+    · rw [Real.sqrt_eq_zero_of_nonpos (div_nonpos_of_nonpos_of_nonneg
+        (mul_nonpos_of_nonneg_of_nonpos (mul_nonneg zero_le_two (variance_nonneg _ _)) hx)
+        N.cast_nonneg)]
+      exact Real.sqrt_nonneg _
+  rw [Set.ofPred_exists]
+  refine (measureReal_iUnion_fintype_le _).trans ((sum_le_sum fun b _ ↦ h_b b).trans_eq ?_)
+  rw [sum_const, card_univ, nsmul_eq_mul]
+  ring
 
 /-- **Bernstein's inequality for the empirical means of a random function independent of the
 samples.** Under the stream model `streamMeasure ν` with countably many values, let `W ω` be a

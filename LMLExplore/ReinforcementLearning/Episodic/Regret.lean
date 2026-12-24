@@ -46,6 +46,9 @@ and `M.episodeEnv H μ`, in which the realized initial state of episode `k` is t
 
 ## Main statements
 
+* `Learning.MDP.Episodic.EpisodicMDP.expectedRegret_le_sum_integral_add`: a bound on the
+  suboptimality of the policies on a confidence event bounds the expected regret, up to `K H` times
+  the probability that the event fails.
 * `Learning.MDP.Episodic.EpisodicMDP.measureReal_le_abs_regret_sub_pseudoRegret_le_statesEnv`,
   `Learning.MDP.Episodic.EpisodicMDP.measureReal_le_abs_regret_sub_pseudoRegret_le_episodeEnv`:
   the tail bound `P(ε ≤ |regret - pseudoRegret|) ≤ 2 exp (-2 ε ^ 2 / (K H ^ 2))`.
@@ -205,6 +208,43 @@ lemma expectedRegret_le [IsProbabilityMeasure μ] [IsProbabilityMeasure P] :
   refine (integral_mono_of_nonneg (.of_forall fun _ ↦ pseudoRegret_nonneg hM)
     (integrable_const ((K : ℝ) * H)) (.of_forall fun _ ↦ pseudoRegret_le hM)).trans_eq ?_
   simp
+
+/-- **Expected regret from a confidence event.** Let the rewards lie in `[0, 1]`, let `μ` be a
+probability measure and `P` a finite measure. Suppose that almost surely, in every episode `k < K`
+for which the confidence event `G k ω` holds, the suboptimality of the policy `X k ω` is at most
+`W k ω`, with `W k` almost surely nonnegative, and integrable. If the event that `G k` fails for
+some `k < K` has measure at most `δ`, then the expected regret after `K` episodes is at most
+`∑_{k < K} E[W k] + K H δ`. -/
+theorem expectedRegret_le_sum_integral_add [Finite 𝓢] [MeasurableSingletonClass 𝓐]
+    [IsProbabilityMeasure μ] [IsFiniteMeasure P] (hX : ∀ k, Measurable (X k))
+    {G : ℕ → Ω → Prop} {W : ℕ → Ω → ℝ} {δ : ℝ} (hW : ∀ k < K, Integrable (W k) P)
+    (hW0 : ∀ᵐ ω ∂P, ∀ k < K, 0 ≤ W k ω)
+    (hGW : ∀ᵐ ω ∂P, ∀ k < K, G k ω → ∫ s, M.optValue H 0 s ∂μ -
+      ∫ s, M.value H ((X k ω).toKernel fun _ ↦ measurable_of_countable _) 0 s ∂μ ≤ W k ω)
+    (hG : P.real {ω | ∃ k < K, ¬ G k ω} ≤ δ) :
+    M.expectedRegret H μ P X K ≤ ∑ k ∈ range K, ∫ ω, W k ω ∂P + K * H * δ := by
+  set bad := toMeasurable P {ω | ∃ k < K, ¬ G k ω}
+  have hW' (k : ℕ) (hk : k ∈ range K) : Integrable (W k) P := hW k (mem_range.1 hk)
+  have h_bad : Integrable (bad.indicator fun _ ↦ (K * H : ℝ)) P :=
+    (integrable_const _).indicator (measurableSet_toMeasurable _ _)
+  -- the regret is at most the sum of the `W k` on the confidence event, and at most `K H` elsewhere
+  have h_path : ∀ᵐ ω ∂P, M.pseudoRegret H μ (fun k ↦ X k ω) K ≤
+      ∑ k ∈ range K, W k ω + bad.indicator (fun _ ↦ (K * H : ℝ)) ω := by
+    filter_upwards [hGW, hW0] with ω hω' hW0
+    by_cases hω : ω ∈ bad
+    · rw [Set.indicator_of_mem hω]
+      exact (pseudoRegret_le hM).trans
+        (le_add_of_nonneg_left (sum_nonneg fun k hk ↦ hW0 k (mem_range.1 hk)))
+    · have hG' : ∀ k < K, G k ω := by simpa using fun h ↦ hω (subset_toMeasurable P _ h)
+      rw [Set.indicator_of_notMem hω, add_zero, pseudoRegret_def]
+      exact sum_le_sum fun k hk ↦ hω' k (mem_range.1 hk) (hG' k (mem_range.1 hk))
+  rw [expectedRegret_def]
+  refine (integral_mono_ae (integrable_pseudoRegret hM hX)
+    ((integrable_finsetSum _ hW').add h_bad) h_path).trans ?_
+  rw [integral_add' (integrable_finsetSum _ hW') h_bad, integral_finsetSum _ hW',
+    integral_indicator_const _ (measurableSet_toMeasurable _ _), smul_eq_mul, measureReal_def,
+    measure_toMeasurable, ← measureReal_def, mul_comm (P.real _)]
+  gcongr
 
 end Defs
 
