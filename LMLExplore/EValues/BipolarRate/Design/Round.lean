@@ -8,9 +8,9 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
 public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.Probability.ProductMeasure.Table
-import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Prod
 
 /-!
 # The Wald inequality with a design, for a round on a table of observations
@@ -47,19 +47,21 @@ larger expected logarithm, by Jensen's inequality.
 
 * `ProbabilityTheory.map_arrayLaw_tableOfArray`: the table of the design `n` has the law
   `designLaw ν n` and is independent of the seeds.
-* `ProbabilityTheory.eintegral_log_le_designValue`: a function of the seeds and of the first
-  `n a` observations of each source `a`, with expectation at most `1` under the instances of `Λ`,
-  has expected logarithm at most the value `designValue μ Λ n` of the design `n` under `μ`: the
-  seeds have the same law under every instance, so they do not help.
 * `ProbabilityTheory.lintegral_arrayLaw_eq_lintegral_designLaw`,
-  `ProbabilityTheory.integral_log_le_integral_log_lintegral_arrayOfTable`: such a function has the
-  expectation, and at most the expected logarithm when it lies in `[b, B]` with `b > 0`, of its mean
-  over the seeds under the law of the table of `n`.
+  `ProbabilityTheory.eintegral_log_le_eintegral_log_lintegral_arrayOfTable`: a function of the seeds
+  and of the first `n a` observations of each source `a` has the expectation, and at most the
+  expected logarithm, of its mean over the seeds under the law of the table of the design `n`.
+* `ProbabilityTheory.eintegral_log_le_designValue`: such a function, with expectation at most `1`
+  under the instances of `Λ`, has expected logarithm at most the value `designValue μ Λ n` of the
+  design `n` under `μ`: the seeds have the same law under every instance, so they do not help.
 * `ProbabilityTheory.lintegral_restartBet_le_one`: the bet on restarted rounds whose payoff has
   expectation at most `1` has expectation at most `1`.
 * `ProbabilityTheory.le_eintegral_log_restartBet`: its expected logarithm is at least
   `m 𝔼_μ[truncLog c V] - log 2 - m C P_μ(the rounds do not fit in the table of n)`, for a payoff
   `V ≥ δ > 0` and `C = max |log δ| |c|`.
+* `ProbabilityTheory.mul_sub_le_eintegral_log_restartBet`: it is at least `m 𝔼_μ[truncLog c V]`
+  minus a constant that does not depend on `m`, if the round reads at most `K` observations of each
+  source and the design `n` is large enough for `m` rounds.
 * `ProbabilityTheory.integral_truncLog_le_designGrowth`: the Wald inequality with a design for a
   round that reads at most `K` observations of each source, with payoff at least `δ > 0`, with the
   growth `G` of the designs proportional to the expected numbers of observations.
@@ -74,7 +76,8 @@ fit with high probability in the table of the design `⌈m (x + ε 𝟙_{supp x}
 (`ProbabilityTheory.proportionalDesign`), on which the bet `ProbabilityTheory.restartBet` is an
 e-variable. Its expected logarithm is at least `m 𝔼_μ[truncLog c V]` up to a constant, which
 gives the bound with `G x` (`ProbabilityTheory.le_designGrowth_of_forall_sub_le`); the bound with
-`D*` follows from `ProbabilityTheory.designGrowth_le_designRate_mul`.
+`D*` follows from `ProbabilityTheory.designGrowth_le_designRate_mul`. The mean of the bet over the
+seeds, a bet on the table of the design, is in `LMLExplore.EValues.BipolarRate.Design.TableBet`.
 
 The proofs are adapted from the draft `notes/lean-wip/SeveralArmsRound.lean` of the paper project
 `RemyDegenne/evalues_research`, which formalizes [EVR26, Note 41]. The integration of the seeds is
@@ -113,59 +116,6 @@ theorem map_arrayLaw_tableOfArray (ρ : Measure 𝓤) [IsProbabilityMeasure ρ] 
     ← Measure.map_prod_map _ _ (measurable_tableOfArray n) measurable_id, map_tableOfArray,
     Measure.map_id, designLaw_def]
 
-/-- **The seeds are integrated out.** A function `Z` of the seeds and of the first `n a`
-observations of each source `a`, with expectation at most `1` under the instances of `Λ`, has
-expected logarithm under `μ` at most the value of the design `n`. -/
-theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
-    (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {n : α → ℕ}
-    {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
-    (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
-      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
-    (h_null : ∀ ν ∈ Λ, ∫⁻ ω, Z ω ∂arrayLaw ρ ν ≤ 1) :
-    ∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ μ ≤ designValue μ Λ n := by
-  classical
-  -- an empty space of tables carries only the zero measure
-  rcases isEmpty_or_nonempty (ℕ → α → 𝓧) with hE | hne
-  · rw [Measure.eq_zero_of_isEmpty (arrayLaw ρ μ), eintegral_zero_measure]
-    exact designValue_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) n
-  obtain ⟨x₀⟩ := hne
-  set Pu := Measure.infinitePi fun _ : ℕ ↦ ρ
-  -- the table of the design `n` and the seeds
-  let π : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ((Σ a, Fin (n a)) → 𝓧) × (ℕ → 𝓤) :=
-    fun ω ↦ (tableOfArray n ω.2, ω.1)
-  have hπ : Measurable π :=
-    ((measurable_tableOfArray n).comp measurable_snd).prodMk measurable_fst
-  -- `Z` is a function of the table of the design `n` and of the seeds
-  let ext : ((Σ a, Fin (n a)) → 𝓧) × (ℕ → 𝓤) → (ℕ → 𝓤) × (ℕ → α → 𝓧) :=
-    fun q ↦ (q.2, arrayOfTable n x₀ q.1)
-  have hext : Measurable ext :=
-    measurable_snd.prodMk ((measurable_arrayOfTable n x₀).comp measurable_fst)
-  have hZ' : Measurable (Z ∘ ext) := hZ.comp hext
-  have hZ_eq (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : Z ω = (Z ∘ ext) (π ω) :=
-    (apply_arrayOfTable_tableOfArray hZn x₀ ω).symm
-  -- it is an e-variable for the laws of the table of `n` and of the seeds
-  have hS : ∀ P ∈ (fun ν ↦ designLaw ν n) '' Λ, P Set.univ ≤ 1 := by
-    rintro _ ⟨ν, hν, rfl⟩
-    have := hΛ ν hν
-    exact prob_le_one
-  have hE : IsEVar (Z ∘ ext) (Set.image2 Measure.prod ((fun ν ↦ designLaw ν n) '' Λ) {Pu}) := by
-    refine ⟨hZ', ?_⟩
-    rintro _ ⟨_, ⟨ν, hν, rfl⟩, _, rfl, rfl⟩
-    have := hΛ ν hν
-    rw [← map_arrayLaw_tableOfArray ρ ν n, lintegral_map hZ' hπ]
-    exact (lintegral_congr fun ω ↦ (hZ_eq ω).symm).trans_le (h_null ν hν)
-  calc ∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ μ
-  _ = ∫ᵉ q, ENNReal.log ((Z ∘ ext) q) ∂((designLaw μ n).prod Pu) := by
-    rw [← map_arrayLaw_tableOfArray ρ μ n, eintegral_map (hZ'.ennreal_log) hπ]
-    exact eintegral_congr fun ω ↦ by rw [hZ_eq ω]
-  _ ≤ maxEPower ((designLaw μ n).prod Pu)
-      (Set.image2 Measure.prod ((fun ν ↦ designLaw ν n) '' Λ) {Pu}) :=
-    hE.eintegral_log_le_maxEPower _
-  _ = designValue μ Λ n := by
-    rw [maxEPower_prod_eq_add hS (by simp), maxEPower_singleton_eq_klDiv, klDiv_self,
-      EReal.coe_ennreal_zero, add_zero, designValue_def]
-
 /-- **The seeds integrated out.** Under `arrayLaw ρ ν`, the expectation of a measurable function `Z`
 of the seeds and of the first `n a` observations of each source `a` is the expectation, under the
 law of the table of the design `n`, of its mean over the seeds at that table, completed by `x₀`. -/
@@ -186,65 +136,62 @@ theorem lintegral_arrayLaw_eq_lintegral_designLaw (ρ : Measure 𝓤) [IsProbabi
     rw [← map_arrayLaw_tableOfArray, lintegral_map hF (by fun_prop)]
   _ = _ := lintegral_prod _ hF.aemeasurable
 
-/-- **Jensen's inequality over the seeds.** Let `Z` be a measurable function of the seeds and of
-the first `n a` observations of each source `a`, with values in `[b, B]` for some `b > 0`. Under
-`arrayLaw ρ ν`, its expected logarithm is at most the expected logarithm, under the law of the
-table of the design `n`, of its mean over the seeds at that table, completed by `x₀`. -/
-theorem integral_log_le_integral_log_lintegral_arrayOfTable (ρ : Measure 𝓤)
+/-- **Jensen's inequality over the seeds.** Under `arrayLaw ρ ν`, the expected logarithm of a
+measurable function `Z` of the seeds and of the first `n a` observations of each source `a` is at
+most the expected logarithm, under the law of the table of the design `n`, of its mean over the
+seeds at that table, completed by `x₀`. -/
+theorem eintegral_log_le_eintegral_log_lintegral_arrayOfTable (ρ : Measure 𝓤)
     [IsProbabilityMeasure ρ] (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν a)] {n : α → ℕ}
     (x₀ : ℕ → α → 𝓧) {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
     (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
-      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
-    {b B : ℝ} (hb : 0 < b) (hZb : ∀ ω, ENNReal.ofReal b ≤ Z ω)
-    (hZB : ∀ ω, Z ω ≤ ENNReal.ofReal B) :
-    ∫ ω, Real.log (Z ω).toReal ∂arrayLaw ρ ν ≤
-      ∫ y, Real.log (∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi (fun _ : ℕ ↦ ρ)).toReal
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω') :
+    ∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ ν ≤
+      ∫ᵉ y, ENNReal.log (∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi (fun _ : ℕ ↦ ρ))
         ∂designLaw ν n := by
-  set Pu := Measure.infinitePi fun _ : ℕ ↦ ρ
-  have hZtop (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : Z ω ≠ ∞ :=
-    ne_top_of_le_ne_top ENNReal.ofReal_ne_top (hZB ω)
-  have hZb' (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : b ≤ (Z ω).toReal :=
-    (ENNReal.ofReal_le_iff_le_toReal (hZtop ω)).1 (hZb ω)
-  have hZB' (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : (Z ω).toReal ≤ B :=
-    ENNReal.toReal_le_of_le_ofReal (ENNReal.ofReal_pos.1
-      ((ENNReal.ofReal_pos.2 hb).trans_le ((hZb ω).trans (hZB ω)))).le (hZB ω)
-  have hlog {x : ℝ} (hx : x ∈ Set.Icc b B) : Real.log x ∈ Set.Icc (Real.log b) (Real.log B) :=
-    ⟨Real.log_le_log hb hx.1, Real.log_le_log (hb.trans_le hx.1) hx.2⟩
+  rcases eq_or_ne (∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ ν) ⊥ with h_bot | h_bot
+  · rw [h_bot]
+    exact bot_le
   -- the expectation under `arrayLaw ρ ν` is the expectation over the seeds, then over the table
-  set F : ((Σ a, Fin (n a)) → 𝓧) × (ℕ → 𝓤) → ℝ := fun q ↦ (Z (q.2, arrayOfTable n x₀ q.1)).toReal
-  have hFm : Measurable F := (hZ.comp (by fun_prop)).ennreal_toReal
-  have h_eq : ∫ ω, Real.log (Z ω).toReal ∂arrayLaw ρ ν =
-      ∫ y, ∫ u, Real.log (F (y, u)) ∂Pu ∂designLaw ν n := by
-    rw [integral_congr_ae (g := fun ω ↦ Real.log (F (tableOfArray n ω.2, ω.1)))
-        (ae_of_all _ fun ω ↦ by simp only [F, apply_arrayOfTable_tableOfArray hZn]),
-      ← integral_map (f := fun q ↦ Real.log (F q)) (by fun_prop)
-        hFm.log.aestronglyMeasurable, map_arrayLaw_tableOfArray,
-      integral_prod _ (Integrable.of_mem_Icc _ _ hFm.log.aemeasurable
-        (ae_of_all _ fun q ↦ hlog ⟨hZb' _, hZB' _⟩))]
-  -- for each table, Jensen's inequality for the concave logarithm over the seeds
-  have hFy (y : (Σ a, Fin (n a)) → 𝓧) : Measurable fun u ↦ F (y, u) :=
-    hFm.comp (measurable_const.prodMk measurable_id)
-  have hmean (y : (Σ a, Fin (n a)) → 𝓧) :
-      (∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Pu).toReal = ∫ u, F (y, u) ∂Pu :=
-    (integral_toReal (hZ.comp (by fun_prop)).aemeasurable
-      (ae_of_all _ fun u ↦ (hZtop _).lt_top)).symm
-  have hFb (y : (Σ a, Fin (n a)) → 𝓧) : ∫ u, F (y, u) ∂Pu ∈ Set.Icc b B :=
-    integral_mem_Icc_of_ae_mem_Icc (hFy y).aemeasurable (ae_of_all _ fun u ↦ ⟨hZb' _, hZB' _⟩)
-  rw [h_eq]
-  refine integral_mono (Integrable.of_mem_Icc _ _ hFm.log.aemeasurable
-    (ae_of_all _ fun q ↦ hlog ⟨hZb' _, hZB' _⟩)).integral_prod_left
-    (Integrable.of_mem_Icc (Real.log b) (Real.log B)
-      (hZ.lintegral_prodMk_arrayOfTable Pu n x₀).ennreal_toReal.log.aemeasurable
-      (ae_of_all _ fun y ↦ ?_)) fun y ↦ ?_
-  · rw [hmean]
-    exact hlog (hFb y)
-  rw [hmean]
-  exact (strictConcaveOn_log_Ioi.concaveOn.subset (fun x hx ↦ hb.trans_le hx)
-    (convex_Ici b)).le_map_integral (Real.continuousOn_log.mono fun x hx ↦ (hb.trans_le hx).ne')
-    isClosed_Ici (ae_of_all _ fun u ↦ hZb' _)
-    (Integrable.of_mem_Icc b B (hFy y).aemeasurable (ae_of_all _ fun u ↦ ⟨hZb' _, hZB' _⟩))
-    (Integrable.of_mem_Icc _ _ (hFy y).log.aemeasurable
-      (ae_of_all _ fun u ↦ hlog ⟨hZb' _, hZB' _⟩))
+  set F : ((Σ a, Fin (n a)) → 𝓧) × (ℕ → 𝓤) → EReal := fun q ↦
+    ENNReal.log (Z (q.2, arrayOfTable n x₀ q.1))
+  have hF : Measurable F := (hZ.comp (by fun_prop)).ennreal_log
+  have h_eq : ∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ ν =
+      ∫ᵉ q, F q ∂(designLaw ν n).prod (Measure.infinitePi fun _ : ℕ ↦ ρ) := by
+    rw [← map_arrayLaw_tableOfArray, eintegral_map hF (by fun_prop)]
+    exact eintegral_congr fun ω ↦ by simp only [F, apply_arrayOfTable_tableOfArray hZn]
+  rw [h_eq] at h_bot ⊢
+  rw [eintegral_prod F hF.aemeasurable (eintegrable_of_eintegral_ne_bot h_bot)]
+  -- for each table, Jensen's inequality over the seeds
+  refine eintegral_mono fun y ↦ ?_
+  have hZy : Measurable fun u ↦ Z (u, arrayOfTable n x₀ y) := hZ.comp (by fun_prop)
+  simpa only [F, logUtility_apply] using logUtility.eintegral_le_map hZy.aemeasurable
+
+/-- **The seeds do not help.** A function `Z` of the seeds and of the first `n a` observations of
+each source `a`, with expectation at most `1` under the instances of `Λ`, has expected logarithm
+under `μ` at most the value of the design `n`. -/
+theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {n : α → ℕ}
+    {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
+    (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
+    (h_null : ∀ ν ∈ Λ, ∫⁻ ω, Z ω ∂arrayLaw ρ ν ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (Z ω) ∂arrayLaw ρ μ ≤ designValue μ Λ n := by
+  -- an empty space of tables carries only the zero measure
+  rcases isEmpty_or_nonempty (ℕ → α → 𝓧) with hE | ⟨⟨x₀⟩⟩
+  · rw [Measure.eq_zero_of_isEmpty (arrayLaw ρ μ), eintegral_zero_measure]
+    exact designValue_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) n
+  -- the mean of `Z` over the seeds is an e-variable of the table of `n`
+  have hX : IsEVar (fun y ↦ ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ)
+      ((fun ν ↦ designLaw ν n) '' Λ) := by
+    refine ⟨hZ.lintegral_prodMk_arrayOfTable _ n x₀, ?_⟩
+    rintro _ ⟨ν, hν, rfl⟩
+    have := hΛ ν hν
+    rw [← lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ hZ hZn]
+    exact h_null ν hν
+  rw [designValue_def]
+  exact (eintegral_log_le_eintegral_log_lintegral_arrayOfTable ρ μ x₀ hZ hZn).trans
+    (hX.eintegral_log_le_maxEPower _)
 
 /-! ### The bet on restarted rounds -/
 
@@ -431,6 +378,38 @@ theorem le_eintegral_log_restartBet [Finite α] (ρ : Measure 𝓤) [IsProbabili
     (eintegral_eq_integral hint).symm
   _ ≤ _ := eintegral_mono hlog
 
+/-- **The expected logarithm of the bet, when the restarted rounds fit in the table.** Let a round
+read at most `K` observations of each source, and `x a` of the source `a` in expectation under the
+instance `μ`, with a payoff `V ≥ δ > 0`. If the design `n` has `n a ≥ m (x a + ε)` for every source
+with `x a ≠ 0`, with `ε > 0`, then the expected logarithm of the bet on `m` restarted rounds within
+the table of `n` is at least `m` times the expected truncated logarithm of `V`, minus the constant
+`log 2 + max |log δ| |c| * (|α| K² / ε²)`, which does not depend on `m`. -/
+theorem mul_sub_le_eintegral_log_restartBet (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] (hσm : Measurable σ)
+    (hσ : DependsOnBelow σ σ) (hVm : Measurable V) {K : ℕ} (hσK : ∀ ω a, (σ ω).2 a ≤ K) {δ : ℝ}
+    (hδ : 0 < δ) (hVδ : ∀ ω, ENNReal.ofReal δ ≤ V ω) (c : ℝ) {ε : ℝ} (hε : 0 < ε)
+    (hn : ∀ a, ∫ ω, ((σ ω).2 a : ℝ) ∂arrayLaw ρ μ ≠ 0 →
+      m * (∫ ω, ((σ ω).2 a : ℝ) ∂arrayLaw ρ μ + ε) ≤ n a) :
+    ((m * ∫ ω, truncLog c (V ω) ∂arrayLaw ρ μ - (Real.log 2 + max |Real.log δ| |c| *
+        (Fintype.card α * (K : ℝ) ^ 2 / ε ^ 2)) : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (restartBet σ V m n ω) ∂arrayLaw ρ μ := by
+  refine le_trans (EReal.coe_le_coe_iff.2 ?_)
+    (le_eintegral_log_restartBet ρ μ hσm hσ hVm hδ hVδ c m n)
+  set p := (arrayLaw ρ μ).real {ω | ¬ (restartShape σ m ω).2 ≤ n}
+  set C := max |Real.log δ| |c|
+  have h : m * C * p ≤ C * (Fintype.card α * (K : ℝ) ^ 2 / ε ^ 2) := by
+    rcases m.eq_zero_or_pos with rfl | hm
+    · simp only [Nat.cast_zero, zero_mul]
+      positivity
+    have hmr : (0 : ℝ) < m := by exact_mod_cast hm
+    calc m * C * p
+    -- Chebyshev's inequality for the restarted rounds
+    _ ≤ m * C * (Fintype.card α * (K : ℝ) ^ 2 / (m * ε ^ 2)) := by
+      gcongr
+      exact measureReal_not_restartShape_snd_le ρ μ hσm hσ hσK hm hε hn
+    _ = C * (Fintype.card α * (K : ℝ) ^ 2 / ε ^ 2) := by field_simp
+  linarith
+
 end RestartBet
 
 section Wald
@@ -438,37 +417,16 @@ section Wald
 variable {σ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℕ × (α → ℕ)}
   {V : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞}
 
-/-- **The value of a design and the restarted rounds.** Let the payoff `V ≥ δ > 0` of a round
-have expectation at most `1` under the instances of `Λ`. The value of the design `n` is at least
-`m` times the expected truncated logarithm of `V` under `μ`, minus `log 2` and the contribution of
-the event that `m` restarted rounds do not fit in the table of `n`. -/
-private lemma mul_integral_truncLog_sub_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
-    (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (hσm : Measurable σ) (hσ : DependsOnBelow σ σ)
-    (hVm : Measurable V) (hV : DependsOnBelow σ V)
-    (h_null : ∀ ν ∈ Λ, ∫⁻ ω, V ω ∂arrayLaw ρ ν ≤ 1) {δ : ℝ} (hδ : 0 < δ)
-    (hVδ : ∀ ω, ENNReal.ofReal δ ≤ V ω) (c : ℝ) (m : ℕ) (n : α → ℕ) :
-    ((m * ∫ ω, truncLog c (V ω) ∂arrayLaw ρ μ - Real.log 2 -
-        m * max |Real.log δ| |c| *
-          (arrayLaw ρ μ).real {ω | ¬ (restartShape σ m ω).2 ≤ n} : ℝ) : EReal) ≤
-      designValue μ Λ n :=
-  (le_eintegral_log_restartBet ρ μ hσm hσ hVm hδ hVδ c m n).trans <|
-    eintegral_log_le_designValue ρ μ hΛ (measurable_restartBet hσm hVm) (restartBet_congr hσ hV)
-      fun ν hν ↦
-        have := hΛ ν hν
-        lintegral_restartBet_le_one ρ ν hσm hσ hVm hV (h_null ν hν) m n
-
-/-- **The design proportional to the mean numbers of observations.** For `m ≥ 1` and `ε > 0`, the
-design `⌈m (x + ε 𝟙_{supp x})⌉`, with `x a = 𝔼_μ[(σ ω).2 a]` the mean number of observations of
-the source `a` in a round, has value at least `m 𝔼_μ[truncLog c V] - log 2 - C`, with a constant
-`C` that does not depend on `m`: the `m` restarted rounds fit in its table with probability at
-least `1 - |α| K² / (m ε²)`. -/
+/-- **The design proportional to the mean numbers of observations.** For `ε > 0`, the design
+`⌈m (x + ε 𝟙_{supp x})⌉`, with `x a = 𝔼_μ[(σ ω).2 a]` the mean number of observations of the source
+`a` in a round, has value at least `m 𝔼_μ[truncLog c V] - log 2 - C`, with a constant `C` that does
+not depend on `m`. -/
 private lemma sub_le_designValue_proportionalDesign (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
     (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (hσm : Measurable σ) (hσ : DependsOnBelow σ σ)
     (hVm : Measurable V) (hV : DependsOnBelow σ V) {K : ℕ} (hσK : ∀ ω a, (σ ω).2 a ≤ K)
     (h_null : ∀ ν ∈ Λ, ∫⁻ ω, V ω ∂arrayLaw ρ ν ≤ 1) {δ : ℝ} (hδ : 0 < δ)
-    (hVδ : ∀ ω, ENNReal.ofReal δ ≤ V ω) (c : ℝ) {m : ℕ} (hm : 0 < m) {ε : ℝ≥0} (hε : 0 < ε) :
+    (hVδ : ∀ ω, ENNReal.ofReal δ ≤ V ω) (c : ℝ) (m : ℕ) {ε : ℝ≥0} (hε : 0 < ε) :
     ((m * ∫ ω, truncLog c (V ω) ∂arrayLaw ρ μ - (Real.log 2 + max |Real.log δ| |c| *
         (Fintype.card α * (K : ℝ) ^ 2 / (ε : ℝ) ^ 2)) : ℝ) : EReal) ≤
       designValue μ Λ (proportionalDesign
@@ -476,24 +434,18 @@ private lemma sub_le_designValue_proportionalDesign (ρ : Measure 𝓤) [IsProba
   set x : α → ℝ≥0 := fun a ↦ (∫ ω, ((σ ω).2 a : ℝ) ∂arrayLaw ρ μ).toNNReal with hx_def
   have hx (a : α) : (x a : ℝ) = ∫ ω, ((σ ω).2 a : ℝ) ∂arrayLaw ρ μ :=
     Real.coe_toNNReal _ (integral_nonneg fun ω ↦ Nat.cast_nonneg _)
-  refine le_trans (EReal.coe_le_coe_iff.2 ?_) (mul_integral_truncLog_sub_le_designValue ρ μ
-    hΛ hσm hσ hVm hV h_null hδ hVδ c m (proportionalDesign x ε m))
-  -- Chebyshev's inequality for the restarted rounds
-  have hp := measureReal_not_restartShape_snd_le ρ μ hσm hσ hσK hm (NNReal.coe_pos.2 hε)
-    (n := proportionalDesign x ε m) fun a ha ↦ by
-      have hxa : x a ≠ 0 := by
-        rw [← NNReal.coe_ne_zero, hx]
-        exact ha
-      rw [← hx]
-      exact_mod_cast le_proportionalDesign (m := m) hxa
-  have hmr : (0 : ℝ) < m := by exact_mod_cast hm
-  set p := (arrayLaw ρ μ).real {ω | ¬ (restartShape σ m ω).2 ≤ proportionalDesign x ε m}
-  set C := max |Real.log δ| |c|
-  have h1 : m * C * p ≤ C * (Fintype.card α * (K : ℝ) ^ 2 / (ε : ℝ) ^ 2) := by
-    calc m * C * p
-    _ ≤ m * C * (Fintype.card α * (K : ℝ) ^ 2 / (m * (ε : ℝ) ^ 2)) := by gcongr
-    _ = C * (Fintype.card α * (K : ℝ) ^ 2 / (ε : ℝ) ^ 2) := by field_simp
-  linarith
+  -- the bet on `m` restarted rounds is an e-variable of the table of the design
+  refine (mul_sub_le_eintegral_log_restartBet ρ μ hσm hσ hVm hσK hδ hVδ c (NNReal.coe_pos.2 hε)
+    (n := proportionalDesign x ε m) fun a ha ↦ ?_).trans
+      (eintegral_log_le_designValue ρ μ hΛ (measurable_restartBet hσm hVm) (restartBet_congr hσ hV)
+        fun ν hν ↦
+          have := hΛ ν hν
+          lintegral_restartBet_le_one ρ ν hσm hσ hVm hV (h_null ν hν) m _)
+  have hxa : x a ≠ 0 := by
+    rw [← NNReal.coe_ne_zero, hx]
+    exact ha
+  rw [← hx]
+  exact_mod_cast le_proportionalDesign (m := m) hxa
 
 /-- **The Wald inequality with a design, for a bounded round** [DS26, Theorem 6.3]. Let
 `σ` be the shape and `V ≥ δ > 0` the payoff of a round, both determined by the seeds and the
@@ -510,8 +462,8 @@ theorem integral_truncLog_le_designGrowth (ρ : Measure 𝓤) [IsProbabilityMeas
     (hδ : 0 < δ) (hVδ : ∀ ω, ENNReal.ofReal δ ≤ V ω) (c : ℝ) :
     ((∫ ω, truncLog c (V ω) ∂arrayLaw ρ μ : ℝ) : EReal) ≤
       designGrowth μ Λ fun a ↦ (∫ ω, ((σ ω).2 a : ℝ) ∂arrayLaw ρ μ).toNNReal :=
-  le_designGrowth_of_forall_sub_le fun _ hε ↦ ⟨_, fun _ hm ↦
-    sub_le_designValue_proportionalDesign ρ μ hΛ hσm hσ hVm hV hσK h_null hδ hVδ c hm hε⟩
+  le_designGrowth_of_forall_sub_le fun _ hε ↦ ⟨_, fun m _ ↦
+    sub_le_designValue_proportionalDesign ρ μ hΛ hσm hσ hVm hV hσK h_null hδ hVδ c m hε⟩
 
 /-- **The Wald inequality with a design, for a bounded round, with the rate of the designs**
 [DS26, Theorem 6.3]. Under the hypotheses of
