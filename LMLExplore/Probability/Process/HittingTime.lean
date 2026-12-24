@@ -50,7 +50,8 @@ occurs.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
 * `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
-  measurable functions is measurable.
+  measurable functions is measurable, and `MeasureTheory.aemeasurable_hittingAfter` is the same with
+  almost everywhere measurable functions.
 * `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
   a process lies in its set at time `k` is at most `m` times the hitting time of that set.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
@@ -151,6 +152,15 @@ theorem measurable_hittingAfter {mΩ : MeasurableSpace Ω} {β : Type*} [Measura
     {u : ℕ → Ω → β} (hu : ∀ i, Measurable (u i)) {s : Set β} (hs : MeasurableSet s) {n : ℕ} :
     Measurable (hittingAfter u s n) :=
   (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ mΩ le_rfl) hu hs).measurable'
+
+/-- The hitting time after `n` of a measurable set by a sequence of almost everywhere measurable
+functions is almost everywhere measurable. -/
+theorem aemeasurable_hittingAfter {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {β : Type*}
+    [MeasurableSpace β] {u : ℕ → Ω → β} (hu : ∀ i, AEMeasurable (u i) μ) {s : Set β}
+    (hs : MeasurableSet s) {n : ℕ} : AEMeasurable (hittingAfter u s n) μ := by
+  refine ⟨_, measurable_hittingAfter (fun i ↦ (hu i).measurable_mk) hs (n := n), ?_⟩
+  filter_upwards [ae_all_iff.2 fun i ↦ (hu i).ae_eq_mk] with ω hω
+  exact hittingAfter_apply_congr fun i _ ↦ by rw [hω i]
 
 /-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If a time `t` is at most
 `k m` whenever the process `S` lies in `s` at a time `k`, then `t` is at most `m` times the hitting

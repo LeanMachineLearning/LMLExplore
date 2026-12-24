@@ -52,6 +52,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
+* `ENNReal.le_liminf_div_toENNReal_log_inv`: a function that is at least `log (1/α) * r` for small
+  `α` has `r ≤ liminf_{α → 0} f α / log (1/α)`.
 * `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
   at most `A + B log x` is `o(x)` as `x → ∞`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
@@ -312,6 +314,18 @@ lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ
   calc limsup (fun α ↦ f α / B α) (𝓝[>] 0)
   _ ≤ limsup (fun α ↦ K / B α + r) (𝓝[>] 0) := limsup_le_limsup hbound
   _ = r := hlim.limsup_eq
+
+/-- A function that is at least `log (1/α) * r` for all small `α > 0` has
+`r ≤ liminf_{α → 0} f α / log (1/α)`. -/
+lemma le_liminf_div_toENNReal_log_inv {f : ℝ≥0∞ → ℝ≥0∞} {r : ℝ≥0∞}
+    (hf : ∀ᶠ α in 𝓝[>] 0, (log α⁻¹).toENNReal * r ≤ f α) :
+    r ≤ liminf (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  refine le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [hf, Ioo_mem_nhdsGT zero_lt_one] with α hα ⟨hα0, hα1⟩
+  have h0 : (log α⁻¹).toENNReal ≠ 0 :=
+    EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
+  have htop : (log α⁻¹).toENNReal ≠ ∞ := by simpa using hα0.ne'
+  rwa [ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop), mul_comm]
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/
