@@ -97,6 +97,12 @@ actions give both, and so do bounded rewards and a bounded measurable value func
   `Learning.MDP.isBlackwell_bellmanEval`, `Learning.MDP.contractingWith_bellmanEval`: on a finite
   state space, the operators satisfy Blackwell's conditions and are `γ`-contractions of `𝓢 → ℝ`
   with the sup norm.
+* `Learning.MDP.integral_add_mul_prod`: the lookahead `M.lookahead γ v p` is the mean of the
+  one-step target `x + γ * v s`, for a reward `x` and an independent next state `s` drawn at `p`.
+* `Learning.MDP.condExp_add_mul_ae_eq_lookahead`: for a transition `((s, a), r, s')` of law
+  `ν ⊗ₘ (M.R ×ₖ M.P)`, the lookahead `M.lookahead γ v (s, a)` is the conditional expectation of the
+  one-step target `r + γ * v s'` given `(s, a)`; `Learning.MDP.ae_add_mul_mem_Icc`: the range of
+  this target for bounded `r` and `v`.
 * `Learning.MDP.condExp_feedback_add_mul_obs_add_one`: along a run in the environment of `M`,
   the lookahead `M.lookahead γ V (O n, A n)` is the conditional expectation of the one-step target
   `Y n + γ * V (O (n + 1))` given the history up to the action of round `n`, for a finite state
@@ -590,6 +596,67 @@ theorem contractingWith_bellmanEval [Fintype 𝓢] [IsMarkovKernel π]
 
 end Finite
 
+/-! ### The mean of the one-step target -/
+
+/-- **The lookahead is the mean of the one-step target**: for a reward `x` drawn from `M.R p` and
+an independent next state `s` drawn from `M.P p`, the target `x + γ * v s` has mean
+`M.lookahead γ v p = r p + γ * ∫ v dP p`. -/
+lemma integral_add_mul_prod {p : 𝓢 × 𝓐} (hR : Integrable (fun x ↦ x) (M.R p))
+    (hv : Integrable v (M.P p)) :
+    ∫ z : ℝ × 𝓢, (z.1 + γ * v z.2) ∂((M.R p).prod (M.P p)) = M.lookahead γ v p := by
+  rw [integral_add (hR.comp_fst _) ((hv.comp_snd _).const_mul _), integral_const_mul,
+    integral_fun_fst (fun x : ℝ ↦ x), integral_fun_snd v, lookahead_def, meanReward_def]
+  simp
+
+section Transition
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {ν : Measure (𝓢 × 𝓐)} [SFinite ν]
+  {Z : Ω → (𝓢 × 𝓐) × ℝ × 𝓢}
+
+/-- For a transition `Z = ((s, a), r, s')` of law `ν ⊗ₘ (M.R ×ₖ M.P)`, with rewards in `[a, b]`, and
+a measurable `v` with values in `[c, d]`, the one-step target `r + γ * v s'` lies almost surely in
+`[a + γ * c, b + γ * d]`. -/
+lemma ae_add_mul_mem_Icc {a b c d : ℝ} (hR : ∀ p, ∀ᵐ x ∂(M.R p), x ∈ Icc a b)
+    (hZ : HasLaw Z (ν ⊗ₘ (M.R ×ₖ M.P)) P) (hv : Measurable v) (hvB : ∀ s, v s ∈ Icc c d) :
+    ∀ᵐ ω ∂P, (Z ω).2.1 + γ * v (Z ω).2.2 ∈ Icc (a + γ * c) (b + γ * d) := by
+  refine hZ.hasCondDistrib_of_compProd.ae_mem
+    (t := {z | z.1 + γ * v z.2 ∈ Icc (a + γ * c) (b + γ * d)})
+    ((by fun_prop : Measurable fun z : ℝ × 𝓢 ↦ z.1 + γ * v z.2) measurableSet_Icc)
+    (ae_of_all _ fun ω ↦ ?_)
+  have h : ∀ᵐ z ∂((M.R ×ₖ M.P) (Z ω).1), z.1 ∈ Icc a b := by
+    rw [Kernel.prod_apply]
+    exact Measure.quasiMeasurePreserving_fst.ae (hR _)
+  filter_upwards [h] with z hz
+  have hvz := hvB z.2
+  exact ⟨by gcongr; exacts [hz.1, hvz.1], by gcongr; exacts [hz.2, hvz.2]⟩
+
+/-- **The lookahead is the regression function of the one-step target**: for a transition
+`Z = ((s, a), r, s')` of law `ν ⊗ₘ (M.R ×ₖ M.P)` and a measurable `v`, with `r` and `v s'`
+integrable, the target `r + γ * v s'` has conditional expectation `M.lookahead γ v (s, a)` given the
+pair `(s, a)`. -/
+theorem condExp_add_mul_ae_eq_lookahead [IsFiniteMeasure P] (hZm : Measurable fun ω ↦ (Z ω).1)
+    (hZ : HasLaw Z (ν ⊗ₘ (M.R ×ₖ M.P)) P) (hv : Measurable v)
+    (hr_int : Integrable (fun ω ↦ (Z ω).2.1) P) (hv_int : Integrable (fun ω ↦ v (Z ω).2.2) P) :
+    P[fun ω ↦ (Z ω).2.1 + γ * v (Z ω).2.2 | MeasurableSpace.comap (fun ω ↦ (Z ω).1) inferInstance]
+      =ᵐ[P] fun ω ↦ M.lookahead γ v (Z ω).1 := by
+  have hcd := hZ.hasCondDistrib_of_compProd
+  have hr := (hcd.integrable_comp_prodMk_iff (g := fun z ↦ z.2.1)
+    measurable_snd.fst.aestronglyMeasurable).1 hr_int
+  have hv' := (hcd.integrable_comp_prodMk_iff (g := fun z ↦ v z.2.2)
+    (hv.comp measurable_snd.snd).aestronglyMeasurable).1 hv_int
+  -- the reward and the value of the next state are integrable at almost every pair `(s, a)`
+  have hr_ae := ae_of_ae_map hZm.aemeasurable ((Measure.integrable_compProd_iff hr.1).1 hr).1
+  have hv_ae := ae_of_ae_map hZm.aemeasurable ((Measure.integrable_compProd_iff hv'.1).1 hv').1
+  filter_upwards [hcd.condExp_prod_ae_eq_integral hZm (hr.add (hv'.const_mul (γ : ℝ))), hr_ae,
+    hv_ae] with ω hω hrω hvω
+  rw [Kernel.prod_apply] at hrω hvω
+  refine hω.trans ?_
+  simp only [Pi.add_apply, Kernel.prod_apply]
+  exact integral_add_mul_prod (hrω.of_comp_fst (IsProbabilityMeasure.ne_zero _))
+    (hvω.of_comp_snd (IsProbabilityMeasure.ne_zero _))
+
+end Transition
+
 /-! ### The lookahead along runs -/
 
 section Runs
@@ -630,19 +697,9 @@ theorem condExp_feedback_add_mul_obs_add_one [Finite 𝓢] [MeasurableSingletonC
   filter_upwards [hcd.condExp_prod_ae_eq_integral hX hint] with ω hω
   refine hω.trans ?_
   -- the conditional mean is the integral against the product law
-  set p := (O n ω, A n ω)
-  have hR_int : Integrable (fun z : ℝ × 𝓢 ↦ z.1) ((M.R p).prod (M.P p)) :=
-    Integrable.comp_fst (Integrable.of_bound aestronglyMeasurable_id C
-      (by simpa [Real.norm_eq_abs] using hR p)) _
-  have hP_int : Integrable (fun z : ℝ × 𝓢 ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) z.2)
-      ((M.R p).prod (M.P p)) :=
-    Integrable.comp_snd (f := fun s ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) s)
-      .of_finite _
   simp only [g, Kernel.comap_apply, Kernel.prod_apply, Function.comp_apply]
-  rw [integral_add hR_int hP_int, integral_fun_fst (fun y : ℝ ↦ y),
-    integral_fun_snd (fun s ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) s), lookahead_def,
-    meanReward_def, integral_const_mul]
-  simp
+  exact integral_add_mul_prod (.of_bound aestronglyMeasurable_id C
+    (by simpa [Real.norm_eq_abs] using hR (O n ω, A n ω))) .of_finite
 
 end Runs
 

@@ -10,6 +10,7 @@ public import Mathlib.Probability.Moments.Variance
 import Mathlib.Algebra.QuadraticDiscriminant
 import LMLExplore.Algebra.Order.Ring.Abs
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # Variances under a kernel, and of bounded random variables
@@ -43,6 +44,8 @@ Apache 2.0).
 
 * `Measurable.variance_kernel`: `b ↦ Var[X; η b]` is measurable.
 * `ProbabilityTheory.sq_integral_le_integral_sq`: Jensen's inequality `(∫ X dμ) ^ 2 ≤ ∫ X ^ 2 dμ`.
+* `ProbabilityTheory.integral_abs_le_sqrt_mul_integral_sq_of_le_smul`:
+  `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a probability measure `μ ≤ c • ν`.
 * `ProbabilityTheory.variance_le_sq_of_abs_le`: `|X| ≤ B` almost surely gives `Var[X; μ] ≤ B ^ 2`.
 * `ProbabilityTheory.sqrt_variance_le_of_abs_le`: `|X| ≤ B` almost surely gives `√Var[X; μ] ≤ B`.
 * `ProbabilityTheory.sq_covariance_le_variance_mul_variance`: the Cauchy–Schwarz inequality
@@ -131,6 +134,19 @@ theorem sq_integral_le_integral_sq (hX : MemLp X 2 μ) : (∫ b, X b ∂μ) ^ 2 
   have h := variance_nonneg X μ
   rw [variance_eq_sub hX] at h
   simpa using h
+
+/-- **Change of measure at the cost of a bounded density**: if the probability measure `μ` is at
+most `c • ν`, then `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a real random variable `X` that is
+square-integrable under `ν`. -/
+theorem integral_abs_le_sqrt_mul_integral_sq_of_le_smul {ν : Measure β} {c : NNReal}
+    (h : μ ≤ c • ν) (hX : MemLp X 2 ν) : ∫ b, |X b| ∂μ ≤ √(c * ∫ b, X b ^ 2 ∂ν) := by
+  have hXc : MemLp X 2 (c • ν) := hX.smul_measure ENNReal.coe_ne_top
+  refine Real.le_sqrt_of_sq_le ?_
+  calc (∫ b, |X b| ∂μ) ^ 2 ≤ ∫ b, |X b| ^ 2 ∂μ :=
+        sq_integral_le_integral_sq (hXc.mono_measure h).abs
+    _ = ∫ b, X b ^ 2 ∂μ := by simp_rw [sq_abs]
+    _ ≤ c * ∫ b, X b ^ 2 ∂ν :=
+        integral_le_mul_integral_of_le_smul h (.of_forall fun _ ↦ sq_nonneg _) hXc.integrable_sq
 
 /-- A real random variable bounded by `B` in absolute value almost surely has variance at most
 `B ^ 2`. -/

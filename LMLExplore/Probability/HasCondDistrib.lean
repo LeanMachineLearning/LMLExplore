@@ -63,6 +63,9 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
+* `ProbabilityTheory.HasLaw.fst_of_compProd`, `ProbabilityTheory.HasLaw.hasCondDistrib_of_compProd`:
+  if a pair has law `μ ⊗ₘ η`, for a Markov kernel `η`, then its first coordinate has law `μ`, and
+  its second coordinate has conditional distribution `η` given the first one.
 * `ProbabilityTheory.hasCondDistrib_snd_compProd_comap`: under `μ ⊗ₘ η.comap f`, the second
   coordinate has conditional distribution `η` given `f` of the first coordinate.
 * `ProbabilityTheory.hasCondDistrib_compProd_of_forall_sectR`: if `Y a` has conditional
@@ -313,6 +316,25 @@ section CompProd
 
 variable {α β γ : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
   {mγ : MeasurableSpace γ}
+
+/-- The first coordinate of a pair with law `μ ⊗ₘ η`, for a Markov kernel `η`, has law `μ`. -/
+lemma HasLaw.fst_of_compProd {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {Z : Ω → α × β}
+    {μ : Measure α} [SFinite μ] {η : Kernel α β} [IsMarkovKernel η] (h : HasLaw Z (μ ⊗ₘ η) P) :
+    HasLaw (fun ω ↦ (Z ω).1) μ P where
+  aemeasurable := h.aemeasurable.fst
+  map_eq := by
+    refine (AEMeasurable.map_map_of_aemeasurable measurable_fst.aemeasurable
+      h.aemeasurable).symm.trans ?_
+    rw [h.map_eq, ← Measure.fst, Measure.fst_compProd]
+
+/-- The second coordinate of a pair with law `μ ⊗ₘ η`, for a Markov kernel `η`, has conditional
+distribution `η` given the first one. -/
+lemma HasLaw.hasCondDistrib_of_compProd {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+    {Z : Ω → α × β} {μ : Measure α} [SFinite μ] {η : Kernel α β} [IsMarkovKernel η]
+    (h : HasLaw Z (μ ⊗ₘ η) P) :
+    HasCondDistrib (fun ω ↦ (Z ω).2) (fun ω ↦ (Z ω).1) η P := by
+  rw [HasCondDistrib, h.fst_of_compProd.map_eq]
+  exact h
 
 /-- Under `μ ⊗ₘ η.comap f`, the second coordinate has conditional distribution `η` given `f` of
 the first coordinate, when `η` is a probability measure at every point of the range of `f`. -/
