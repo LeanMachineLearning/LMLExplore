@@ -200,16 +200,10 @@ private lemma eventually_le_minTestSize (Q₁ : Measure 𝓧) [IsProbabilityMeas
   -- the bets `exp (n r) 𝟙_{C n}` are `n`-sample e-variables
   set M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞ := fun n ↦
     (C n).indicator fun _ ↦ ENNReal.ofReal (Real.exp (n * r))
-  have hM (n : ℕ) : IsEVar (M n) (sampleNull S₁ n) := by
-    refine ⟨measurable_const.indicator (hC n).1, fun μ hμ ↦ ?_⟩
-    · rw [lintegral_indicator_const (hC n).1]
-      calc ENNReal.ofReal (Real.exp (n * r)) * μ (C n)
-      _ ≤ ENNReal.ofReal (Real.exp (n * r)) * ENNReal.ofReal (Real.exp (-(n * r))) := by
-        gcongr
-        exact (le_biSup (fun μ : Measure (Fin n → 𝓧) ↦ μ (C n)) hμ).trans (hC n).2
-      _ = 1 := by
-        rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
-        simp
+  have hM (n : ℕ) : IsEVar (M n) (sampleNull S₁ n) :=
+    (isEVar_indicator_const_iff (hC n).1).2 fun μ hμ ↦ by
+      rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg]
+      exact (le_biSup (fun μ : Measure (Fin n → 𝓧) ↦ μ (C n)) hμ).trans (hC n).2
   -- almost surely, the first `n` observations are eventually outside `C n`
   have hae : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), ∀ᶠ n : ℕ in atTop,
       initSeg n ω ∉ C n := by

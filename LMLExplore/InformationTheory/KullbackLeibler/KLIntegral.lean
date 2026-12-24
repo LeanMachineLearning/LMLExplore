@@ -52,6 +52,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
   and `P'` with `Q ≪ P'` and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'`
   with respect to a σ-finite measure, `∫ log (p' / p) dQ = klIntegral Q P - klIntegral Q P'`.
+* `ProbabilityTheory.klIntegral_le_log_inv_of_smul_le`: for a probability measure `μ` and
+  `c • μ ≤ ν`, `klIntegral μ ν ≤ log (1 / c)`.
 * `ProbabilityTheory.klIntegral_pi`: the tensorization
   `klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`, for probability
   measures `μ i` and finite measures `ν i` indexed by a finite type.
@@ -345,6 +347,17 @@ theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteM
     ENNReal.log_pos_real hp'0.ne' hp']
   norm_cast
   ring
+
+/-- The divergence from a probability measure `μ` to a finite measure that is at least `c • μ` is at
+most `log (1 / c)`. The bound is infinite for `c = 0`. -/
+theorem klIntegral_le_log_inv_of_smul_le [IsProbabilityMeasure μ] [IsFiniteMeasure ν] {c : ℝ≥0∞}
+    (h : c • μ ≤ ν) : klIntegral μ ν ≤ ENNReal.log c⁻¹ := by
+  rcases eq_or_ne c 0 with rfl | hc0
+  · simp
+  have hc : c ≠ ∞ := ne_top_of_le_ne_top (measure_ne_top ν univ) (by simpa using h univ)
+  refine (klIntegral_anti_right h).trans_eq ?_
+  rw [klIntegral_smul_right_self hc0 hc, ENNReal.log_inv, ENNReal.log_pos_real hc0 hc]
+  simp
 
 /-- **Tensorization of `klIntegral`.** For probability measures `μ i` and finite measures `ν i`
 indexed by a finite type, the divergence between the products is the sum of the divergences,

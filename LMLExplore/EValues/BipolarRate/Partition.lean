@@ -107,8 +107,8 @@ theorem bipolarRate_eq_iSup_iInf_klDiv_map (Q₁ : Measure 𝓧) [IsProbabilityM
     refine le_iSup_of_le k (le_iSup_of_le m (le_iSup_of_le f (le_iSup_of_le hf ?_)))
     refine EReal.div_le_div_right_of_nonneg (hk0 k).le ?_
     rw [← klInf_map_sampleNull Q₁ hS₁ f]
-    exact maxEPower_le_klInf (measure_univ_le_one_of_mem_mapNull
-      (measure_univ_le_one_of_mem_sampleNull hS₁' _))
+    exact maxEPower_le_klInf fun μ hμ ↦ ⟨(measure_univ_le_one_of_mem_mapNull
+      (measure_univ_le_one_of_mem_sampleNull hS₁' _) μ hμ).trans_lt ENNReal.one_lt_top⟩
   · -- collapse the blocks of `k + 1` observations to the cells of the partition
     have hcells := bipolarRate_eq_klInf_of_finite ((Measure.pi fun _ ↦ Q₁).map f)
       (mapNull f (sampleNull S₁ (k + 1))) (isProbabilityMeasure_of_mem_mapNull

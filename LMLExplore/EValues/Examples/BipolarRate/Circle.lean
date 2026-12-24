@@ -9,7 +9,6 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Probability.UniformOn
 import LMLExplore.EValues.EffectiveSet.Basic
-import LMLExplore.EValues.Utility.Basic
 import LMLExplore.MeasureTheory.Group.AddCircle
 import LMLExplore.MeasureTheory.Integral.IntervalIntegral.Periodic
 import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
@@ -52,9 +51,9 @@ but bipolar rate `0` (`ProbabilityTheory.bipolarRate_finitelySupported_mixtures_
 The lower bound on the bipolar rate tests the tuples whose pairwise differences are irrational,
 which have probability `1` under `volume ^ n`. Under the `n`-fold product of a member of the null,
 two coordinates drawn from the coset part differ by a rational, so such a tuple has at most one
-coordinate in the coset: its probability is at most `n ε ^ (n - 1)`. The indicator of these
-tuples divided by `n ε ^ (n - 1)` is an `n`-sample e-variable with expected logarithm
-`(n - 1) log (1 / ε) - log n`.
+coordinate in the coset: its probability is at most `n ε ^ (n - 1)`. A set that carries `volume ^ n`
+and has mass at most `1 / c` under the null gives the lower bound `log c` on the largest e-power
+(`ProbabilityTheory.log_le_maxEPower_of_forall_measure_le`), here `(n - 1) log (1 / ε) - log n`.
 
 The instance is [EVR26, Note 19]. Its statements and proofs are adapted from
 `EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the paper project
@@ -85,18 +84,6 @@ private def ratCircle : Set UnitAddCircle := Set.range fun q : ℚ ↦ ((q : ℝ
 /-- The tuples of points of the circle whose pairwise differences are irrational. -/
 private def pairwiseIrrational (n : ℕ) : Set (Fin n → UnitAddCircle) :=
   {x | ∀ i j, i ≠ j → x i - x j ∉ ratCircle}
-
-/-- The tuples with pairwise irrational differences form a measurable set. -/
-private lemma measurableSet_pairwiseIrrational (n : ℕ) :
-    MeasurableSet (pairwiseIrrational n) := by
-  have h : pairwiseIrrational n =
-      ⋂ i, ⋂ j, ⋂ (_ : i ≠ j), (fun x : Fin n → UnitAddCircle ↦ x i - x j) ⁻¹' ratCircleᶜ := by
-    ext x
-    simp [pairwiseIrrational]
-  rw [h]
-  exact .iInter fun i ↦ .iInter fun j ↦ .iInter fun _ ↦
-    ((measurable_pi_apply i).sub (measurable_pi_apply j))
-      (Set.countable_range _).measurableSet.compl
 
 /-- An i.i.d. uniform sample on the circle has pairwise irrational differences almost surely. -/
 private lemma volume_pi_compl_pairwiseIrrational (n : ℕ) :
@@ -164,27 +151,20 @@ private lemma measure_pi_pairwiseIrrational_le {P : Measure UnitAddCircle}
   _ = n * ε ^ (n - 1) := by simp
 
 /-- For a null whose members give mass at least `1 - ε` to sets whose points differ by
-rationals, the indicator of the tuples with pairwise irrational differences, divided by
-`n ε ^ (n - 1)`, gives the lower bound `log (1 / (n ε ^ (n - 1)))` on the growth of `n`
-observations. -/
+rationals, the growth of `n ≠ 0` observations is at least `log (1 / (n ε ^ (n - 1)))`: the tuples
+with pairwise irrational differences carry `volume ^ n` and have mass at most `n ε ^ (n - 1)` under
+the null. -/
 private lemma log_le_maxLogGrowth {S : Set (Measure UnitAddCircle)}
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle) {n : ℕ} (hn : n ≠ 0) :
     ENNReal.log ((n * ε ^ (n - 1))⁻¹) ≤ maxLogGrowth volume S n := by
-  set c := ((n : ℝ≥0∞) * ε ^ (n - 1))⁻¹
-  have hA := measurableSet_pairwiseIrrational n
-  have hX : IsEVar ((pairwiseIrrational n).indicator fun _ ↦ c) (sampleNull S n) := by
-    refine ⟨measurable_const.indicator hA, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
-    have := hS P hP
-    obtain ⟨C, hPC, hC⟩ := hSC P hP
-    rw [lintegral_indicator_const hA]
-    calc c * (Measure.pi fun _ : Fin n ↦ P) (pairwiseIrrational n)
-    _ ≤ c * (n * ε ^ (n - 1)) := by gcongr; exact measure_pi_pairwiseIrrational_le hPC hC hn
-    _ ≤ 1 := ENNReal.inv_mul_le_one _
   rw [maxLogGrowth_def]
-  refine le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower _)
-  simpa [Function.comp_def, logUtility_apply] using
-    (logUtility.eintegral_comp_indicator_const (volume_pi_compl_pairwiseIrrational n) c).symm
+  refine log_le_maxEPower_of_forall_measure_le (volume_pi_compl_pairwiseIrrational n)
+    (forall_mem_sampleNull.2 fun P hP ↦ ?_)
+  have := hS P hP
+  obtain ⟨C, hPC, hC⟩ := hSC P hP
+  rw [inv_inv]
+  exact measure_pi_pairwiseIrrational_le hPC hC hn
 
 /-! ### The cosets -/
 

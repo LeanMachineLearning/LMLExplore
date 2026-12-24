@@ -104,23 +104,8 @@ theorem klDiv_le_klDiv_add_log_inv_mul_of_smul_le {μ ν ν' : Measure 𝓧} [Is
 `c = 0`. -/
 theorem coe_klDiv_le_log_inv_of_smul_le {μ ν : Measure 𝓧} [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] {c : ℝ≥0∞} (h : c • μ ≤ ν) :
-    (klDiv μ ν : EReal) ≤ ENNReal.log c⁻¹ := by
-  rcases eq_or_ne c 0 with rfl | hc0
-  · simp
-  have hc1 : c ≤ 1 := by simpa using h Set.univ
-  lift c to ℝ≥0 using (hc1.trans_lt ENNReal.one_lt_top).ne
-  rw [ENNReal.coe_ne_zero] at hc0
-  rw [← ENNReal.smul_def] at h
-  have hkl := klDiv_le_klDiv_add_log_inv_mul_of_smul_le (μ := μ) hc0 h (by simp)
-  rw [klDiv_self, zero_add, measure_univ, mul_one] at hkl
-  have hlog : 0 ≤ Real.log (c : ℝ)⁻¹ :=
-    Real.log_nonneg ((one_le_inv₀ (by positivity)).2 (by exact_mod_cast hc1))
-  calc (klDiv μ ν : EReal)
-  _ ≤ (ENNReal.ofReal (Real.log (c : ℝ)⁻¹) : ℝ≥0∞) := EReal.coe_ennreal_le_coe_ennreal_iff.2 hkl
-  _ = (Real.log (c : ℝ)⁻¹ : ℝ) := by rw [EReal.coe_ennreal_ofReal, max_eq_left hlog]
-  _ = ENNReal.log (c : ℝ≥0∞)⁻¹ := by
-    rw [← ENNReal.log_ofReal_of_pos (by positivity), ENNReal.ofReal_inv_of_pos (by positivity),
-      ENNReal.ofReal_coe_nnreal]
+    (klDiv μ ν : EReal) ≤ ENNReal.log c⁻¹ :=
+  (klIntegral_eq_klDiv (by simp)).symm.trans_le (klIntegral_le_log_inv_of_smul_le h)
 
 /-- The relative entropy from a probability measure `μ` to its mixture `(1 - ε) ν + ε μ` with a
 probability measure `ν` singular to `μ` is `log (1 / ε)`, for `ε ≤ 1`. It is infinite for

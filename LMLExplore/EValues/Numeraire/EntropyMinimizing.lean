@@ -397,7 +397,7 @@ theorem klIntegral_ripr_eq_klInf [IsProbabilityMeasure Q] [SigmaFinite μ]
   refine le_antisymm ?_ ?_
   · -- the reverse information projection minimizes over the larger effective null
     rw [← maxUtility_eq_klIntegral_ripr hS, ← maxEPower_def]
-    exact maxEPower_le_klInf hS
+    exact maxEPower_le_klInf fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
   -- Step 1: a minimizing sequence `P n`.
   obtain ⟨P₀, hP₀, -⟩ := klInf_lt_top_iff.1 (lt_top_iff_ne_top.2 hfin)
   obtain ⟨K, -, hK, hK_mem⟩ := exists_seq_tendsto_sInf (⟨_, mem_image_of_mem _ hP₀⟩ :

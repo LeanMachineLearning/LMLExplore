@@ -10,6 +10,7 @@ public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
+import LMLExplore.EValues.Utility.Basic
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
@@ -55,6 +56,12 @@ the API of LMLExplore: the source bounds the expected logarithm of one e-variabl
 probability measures by the supremum of the smallest relative entropies to the images, and the
 statement here is the equality for the largest e-powers of the images, for a null of measures of
 mass at most one.
+The four bounds from masses, from `ProbabilityTheory.log_le_maxEPower_of_forall_measure_le` to
+`ProbabilityTheory.klInf_le_log_of_smul_le`, are adapted from
+`EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` (commit `6db2ef6`) of the same project,
+where `c` is a positive real number, the sets that carry `Q` are measurable, the members of the null
+in the lower bound of `klInf` have mass at most one, and the upper bound of `maxEPower` assumes that
+every set charged by `Q` contains a point of mass at least `1 / c`.
 
 A finite `klIntegral Q P` transfers logarithmic integrability from `P` to `Q`
 [EVR26, Note 20, Corollary]. For a probability measure `Q` and a measure `P` of mass at most one,
@@ -89,7 +96,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_effectiveSet`: a null and its effective null have the same largest
   e-power.
 * `ProbabilityTheory.maxEPower_eq_klInf_effectiveSet`: Statlib's duality,
-  `maxEPower Q S = klInf Q (effectiveSet S)`, and `ProbabilityTheory.maxEPower_le_klInf`.
+  `maxEPower Q S = klInf Q (effectiveSet S)`, and `ProbabilityTheory.maxEPower_le_klInf`: weak
+  duality, `maxEPower Q S ≤ klInf Q S` for a null of finite measures.
 * `ProbabilityTheory.maxEPower_singleton`: the simple null, `maxEPower Q {P} = klIntegral Q P` for
   `P` of mass at most one, and `ProbabilityTheory.maxEPower_singleton_eq_klDiv`, its value
   `klDiv Q P` for a probability measure `P`.
@@ -106,6 +114,15 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   equality along a measurable embedding or a measurable equivalence.
 * `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`: the largest e-power is the supremum, over the
   finite measurable partitions `f : Ω → Fin m`, of the largest e-powers of the images.
+* `ProbabilityTheory.log_le_maxEPower_of_forall_measure_le`: for a probability measure `Q`, if a set
+  carries `Q` and has mass at most `1 / c` under every member of the null, then
+  `log c ≤ maxEPower Q S`; and `ProbabilityTheory.maxEPower_le_log_of_forall_inv_le_iSup_measure`:
+  if every measurable set charged by `Q` has mass at least `1 / c` under the members of the null, in
+  supremum, then `maxEPower Q S ≤ log c`.
+* `ProbabilityTheory.log_le_klInf_of_forall_exists_measure_le`: for a probability measure `Q` and a
+  null of finite measures, if for every member `P` some set carries `Q` and has mass at most `1 / c`
+  under `P`, then `log c ≤ klInf Q S`; and `ProbabilityTheory.klInf_le_log_of_smul_le`: if a finite
+  measure of the null is at least `c⁻¹ • Q`, then `klInf Q S ≤ log c`.
 * `ProbabilityTheory.integrable_posLog_of_klIntegral_ne_top`: for finite measures `Q` and `P`, if
   `P` integrates `f` and `klIntegral Q P` is finite, then `log⁺ |f|` is `Q`-integrable.
 * `ProbabilityTheory.coe_klDiv_smul_right_self_lt_maxEPower`: `klDiv` cannot replace `klIntegral` in
@@ -302,10 +319,20 @@ theorem maxEPower_eq_klInf_effectiveSet [IsProbabilityMeasure Q] (hS : ∀ P ∈
     maxEPower Q S = klInf Q (effectiveSet S) :=
   maxUtility_eq_iInf_klIntegral_effectiveSet hS
 
-/-- **Weak duality**: the largest e-power of `S` is at most the smallest relative entropy to `S`. -/
-theorem maxEPower_le_klInf [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
-    maxEPower Q S ≤ klInf Q S :=
-  (maxEPower_eq_klInf_effectiveSet hS).trans_le (klInf_anti subset_effectiveSet)
+/-- **Weak duality**: for a probability measure `Q` and a null `S` of finite measures, the largest
+e-power of `S` is at most the smallest relative entropy to `S`. -/
+theorem maxEPower_le_klInf [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsFiniteMeasure P) :
+    maxEPower Q S ≤ klInf Q S := by
+  refine maxEPower_le_iff.2 fun X hX ↦ le_klInf_iff.2 fun P hP ↦ ?_
+  have := hS P hP
+  by_cases h_ac : Q ≪ P
+  swap
+  · simp [klIntegral_of_not_ac h_ac]
+  by_cases h_int : Integrable (llr Q P) Q
+  swap
+  · simp [klIntegral_of_not_integrable h_int]
+  rw [klIntegral_eq_eintegral_log_inv_rnDeriv h_ac h_int]
+  exact eintegral_log_isEVar_le_eintegral_rnDeriv (subset_effectiveSet hP) h_ac hX
 
 /-- If the largest e-power of a null `S` of measures of mass at most one under `Q` is finite, then
 `Q` is absolutely continuous with respect to `S`: every measurable set that is null for every
@@ -330,8 +357,8 @@ logarithm. Statlib's `maxUtility_singleton_eq_klDiv` is the case of a probabilit
 the proof follows its proof. -/
 theorem maxEPower_singleton [IsProbabilityMeasure Q] (hP : P univ ≤ 1) :
     maxEPower Q {P} = klIntegral Q P := by
-  refine le_antisymm ((maxEPower_le_klInf (by simpa using hP)).trans_eq klInf_singleton) ?_
   have : IsFiniteMeasure P := ⟨hP.trans_lt ENNReal.one_lt_top⟩
+  refine le_antisymm ((maxEPower_le_klInf (by simpa)).trans_eq klInf_singleton) ?_
   by_cases h_ac : Q ≪ P
   · exact le_of_eq_of_le (klIntegral_eq_eintegral_log_rnDeriv h_ac)
       ((isEVar_rnDeriv prob_le_one).eintegral_log_le_maxEPower Q)
@@ -480,6 +507,53 @@ theorem _root_.MeasurableEquiv.maxEPower_map_eq (e : Ω ≃ᵐ Ω') (Q : Measure
   have h := maxEPower_map_le (Q.map e) (S := mapNull e S) e.symm.measurable
   rwa [Measure.map_map e.symm.measurable e.measurable, mapNull_mapNull e.symm.measurable
     e.measurable, e.symm_comp_self, Measure.map_id, mapNull_id] at h
+
+/-! ### Bounds from masses -/
+
+/-- Let `Q` be a probability measure. If a set `N` carries `Q` and has mass at most `1 / c` under
+every member of the null, then the largest e-power is at least `log c`. The set `N` need not be
+measurable. -/
+theorem log_le_maxEPower_of_forall_measure_le [IsProbabilityMeasure Q] {N : Set Ω} (hN : Q Nᶜ = 0)
+    {c : ℝ≥0∞} (h : ∀ P ∈ S, P N ≤ c⁻¹) : ENNReal.log c ≤ maxEPower Q S := by
+  -- `c` times the indicator of a measurable subset of `N` that carries `Q` is an e-variable
+  set N' := (toMeasurable Q Nᶜ)ᶜ
+  have hN' : MeasurableSet N' := (measurableSet_toMeasurable Q Nᶜ).compl
+  have hQN' : Q N'ᶜ = 0 := by rwa [compl_compl, measure_toMeasurable]
+  have hE : IsEVar (N'.indicator fun _ ↦ c) S := (isEVar_indicator_const_iff hN').2 fun P hP ↦
+    (measure_mono (compl_subset_comm.1 (subset_toMeasurable Q Nᶜ))).trans (h P hP)
+  rw [maxEPower_def, ← logUtility_apply, ← logUtility.eintegral_comp_indicator_const hQN']
+  exact hE.eintegral_le_maxUtility Q logUtility
+
+/-- Let `Q` be a probability measure. If every measurable set charged by `Q` has mass at least
+`1 / c` under the members of the null, in supremum, then the largest e-power is at most `log c`. The
+hypothesis holds in particular when every such set contains a point of mass at least `1 / c` under
+some member of the null. -/
+theorem maxEPower_le_log_of_forall_inv_le_iSup_measure [IsProbabilityMeasure Q] {c : ℝ≥0∞}
+    (h : ∀ B, MeasurableSet B → Q B ≠ 0 → c⁻¹ ≤ ⨆ P ∈ S, P B) :
+    maxEPower Q S ≤ ENNReal.log c := by
+  refine maxEPower_le_iff.2 fun E hE ↦ ?_
+  calc ∫ᵉ ω, ENNReal.log (E ω) ∂Q
+  _ ≤ ∫ᵉ _, ENNReal.log c ∂Q := eintegral_mono_ae <|
+    (hE.ae_le_of_forall_inv_le_iSup_measure h).mono fun _ ↦ ENNReal.log_le_log
+  _ = ENNReal.log c := by simp
+
+/-- Let `Q` be a probability measure and `S` a null of finite measures. If for every member `P` of
+`S` some set carries `Q` and has mass at most `1 / c` under `P`, then the smallest relative entropy
+to `S` is at least `log c`. The sets need not be measurable. -/
+theorem log_le_klInf_of_forall_exists_measure_le [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsFiniteMeasure P) {c : ℝ≥0∞} (h : ∀ P ∈ S, ∃ N, Q Nᶜ = 0 ∧ P N ≤ c⁻¹) :
+    ENNReal.log c ≤ klInf Q S := by
+  refine le_klInf_iff.2 fun P hP ↦ ?_
+  obtain ⟨N, hN, hPN⟩ := h P hP
+  rw [← klInf_singleton]
+  exact (log_le_maxEPower_of_forall_measure_le hN (by simpa using hPN)).trans
+    (maxEPower_le_klInf (by simpa using hS P hP))
+
+/-- Let `Q` be a probability measure. If a finite measure of the null is at least `c⁻¹ • Q`, then
+the smallest relative entropy to the null is at most `log c`. -/
+theorem klInf_le_log_of_smul_le [IsProbabilityMeasure Q] [IsFiniteMeasure P] (hP : P ∈ S)
+    {c : ℝ≥0∞} (h : c⁻¹ • Q ≤ P) : klInf Q S ≤ ENNReal.log c :=
+  (klInf_le_klIntegral hP).trans (by simpa using klIntegral_le_log_inv_of_smul_le h)
 
 /-! ### A finite relative entropy transfers logarithmic integrability -/
 
