@@ -11,6 +11,7 @@ public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
 public import TauCeti.Probability.Ergodic.BernoulliShift
+import LMLExplore.MeasureTheory.Constructions.Cylinders
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
@@ -113,6 +114,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   coordinate.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
   the coordinates in a set only depends on the factors of these coordinates.
+* `MeasureTheory.Measure.infinitePi_map_domRestrict_prod`: under a product of probability measures,
+  the joint law of the restrictions to two disjoint sets of coordinates is the product of the
+  products of the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -595,6 +599,24 @@ theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (
   exact funext fun i ↦ h i i.property
 
 end Update
+
+open ProbabilityTheory in
+/-- **Disjoint sets of coordinates are independent under a product of probability measures `μ i`.**
+For disjoint sets `s` and `t` of coordinates, of any cardinality, the joint law of the restrictions
+to `s` and to `t` is the product of two measures: the product of the `μ i` for `i ∈ s`, and that of
+the `μ i` for `i ∈ t`. -/
+theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
+    (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)] {s t : Set ι}
+    (hst : Disjoint s t) :
+    (infinitePi μ).map (fun x ↦ (s.domRestrict x, t.domRestrict x)) =
+      (infinitePi fun i : s ↦ μ i).prod (infinitePi fun i : t ↦ μ i) := by
+  have h : IndepFun s.domRestrict t.domRestrict (infinitePi μ) := by
+    rw [IndepFun_iff_Indep, comap_domRestrict_eq_cylinderEvents,
+      comap_domRestrict_eq_cylinderEvents]
+    exact indep_iSup_of_disjoint (fun i ↦ (measurable_pi_apply i).comap_le)
+      (iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).iIndep hst
+  rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
+    infinitePi_map_restrict']
 
 end MeasureTheory.Measure
 
