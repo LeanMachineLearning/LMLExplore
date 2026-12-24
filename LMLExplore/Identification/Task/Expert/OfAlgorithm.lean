@@ -11,7 +11,7 @@ public import LMLExplore.Identification.Task.Expert.Basic
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Stopping
 import LMLExplore.Data.ENat.Basic
-import LMLExplore.EValues.BipolarRate.Design.TableBet
+import LMLExplore.EValues.BipolarRate.Design.Table.Bet
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 
@@ -60,7 +60,7 @@ gives such levels `δ` for every `t < D*(θ, ¬i)`, since `kl(δ, 1 - δ) / log 
 ## Implementation notes
 
 [EVR26, Note 55] restarts the runs stopped at `τ`. The bets on the tables of the designs
-(`LMLExplore.EValues.BipolarRate.Design.TableBet`) are for rounds that read a bounded number of
+(`LMLExplore.EValues.BipolarRate.Design.Table.Bet`) are for rounds that read a bounded number of
 observations, hence the runs stopped at `min τ k`, at the cost `2 P_θ(τ > k) log ((1 - δ) / δ)`.
 The levels are `δ = 1 / (r + 3)` for `r : ℕ`, so that the experts are countably many, and the zero
 experts `(j, 1, 0)` give the values below `0`. The algorithms run in LML's array model

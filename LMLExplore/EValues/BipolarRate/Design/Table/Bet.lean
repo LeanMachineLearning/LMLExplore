@@ -43,6 +43,8 @@ by the entries that the round reads.
 
 ## Main statements
 
+* `ProbabilityTheory.restartTableBet_congr`: the bet on the table does not depend on the array `x₀`
+  that completes the table.
 * `ProbabilityTheory.lintegral_restartTableBet_le_one` and
   `ProbabilityTheory.isEVar_restartTableBet`: the bet on the table is an e-variable if the payoff of
   the round is.
@@ -88,8 +90,8 @@ variable {α 𝓤 𝓧 : Type*} {m𝓤 : MeasurableSpace 𝓤} {m𝓧 : Measurab
 
 /-- The bet on `m` rounds restarted within the table of the design `n`, as a function of this table:
 the mean of `restartBet σ V m n` over the seeds, which are independent with law `ρ`. The array `x₀`
-completes the table; under the hypotheses of `ProbabilityTheory.restartBet_congr`, the bet does not
-depend on it. -/
+completes the table; if the shape `σ` and the payoff `V` are determined by the entries that the
+round reads, the bet does not depend on it (`ProbabilityTheory.restartTableBet_congr`). -/
 noncomputable def restartTableBet (ρ : Measure 𝓤) (σ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℕ × (α → ℕ))
     (V : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞) (m : ℕ) (n : α → ℕ) (x₀ : ℕ → α → 𝓧)
     (y : (Σ a, Fin (n a)) → 𝓧) : ℝ≥0∞ :=
@@ -102,6 +104,25 @@ lemma restartTableBet_def (ρ : Measure 𝓤) (σ : (ℕ → 𝓤) × (ℕ → �
     restartTableBet ρ σ V m n x₀ y =
       ∫⁻ u, restartBet σ V m n (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ :=
   (rfl)
+
+/-- If the shape and the payoff of a round are determined by the entries that it reads, the bet on
+the table of a design does not depend on the array that completes the table. -/
+lemma restartTableBet_congr (ρ : Measure 𝓤) (hσ : DependsOnBelow σ σ) (hV : DependsOnBelow σ V)
+    (x₀ x₀' : ℕ → α → 𝓧) (y : (Σ a, Fin (n a)) → 𝓧) :
+    restartTableBet ρ σ V m n x₀ y = restartTableBet ρ σ V m n x₀' y := by
+  simp_rw [restartTableBet_def]
+  exact lintegral_congr fun u ↦ restartBet_congr hσ hV _ _ rfl fun a i hi ↦ by simp [hi]
+
+/-- If the shape and the payoff of a round are determined by the entries that it reads, the bet on
+the table of the design `n` read in the infinite table `x` is the mean over the seeds of the bet on
+the restarted rounds at `x`. -/
+lemma restartTableBet_tableOfArray (ρ : Measure 𝓤) (hσ : DependsOnBelow σ σ)
+    (hV : DependsOnBelow σ V) (x₀ x : ℕ → α → 𝓧) :
+    restartTableBet ρ σ V m n x₀ (tableOfArray n x) =
+      ∫⁻ u, restartBet σ V m n (u, x) ∂Measure.infinitePi fun _ : ℕ ↦ ρ := by
+  rw [restartTableBet_def]
+  exact lintegral_congr fun u ↦
+    apply_arrayOfTable_tableOfArray (restartBet_congr hσ hV) x₀ (u, x)
 
 variable {ρ : Measure 𝓤} [IsProbabilityMeasure ρ]
 
@@ -199,25 +220,6 @@ theorem mul_sub_le_eintegral_log_restartTableBet (hσm : Measurable σ) (hσ : D
   (mul_sub_le_eintegral_log_restartBet ρ μ hσm hσ hVm hσK hδ hVδ c hε hn).trans
     (eintegral_log_restartBet_le_eintegral_log_restartTableBet ρ μ hσm hσ hVm hV m n x₀)
 
-/-- For `x : α → ℝ` with nonnegative values, `m ≥ 1` and `ε > 0`, the design `⌈m (x + ε)⌉` is not
-zero, and its number of observations differs from `m ∑ a, x a` by at most `(m ε + 1) |α|`. -/
-private lemma natCeil_design_ne_zero_and_abs_sub_le [Nonempty α] {x : α → ℝ} (hx : ∀ a, 0 ≤ x a)
-    (hm : 0 < m) {ε : ℝ} (hε : 0 < ε) :
-    (fun a ↦ ⌈(m : ℝ) * (x a + ε)⌉₊) ≠ 0 ∧
-      |((∑ a, ⌈(m : ℝ) * (x a + ε)⌉₊ : ℕ) : ℝ) - m * ∑ a, x a| ≤
-        (m * ε + 1) * Fintype.card α := by
-  have hmr : (0 : ℝ) < m := Nat.cast_pos.2 hm
-  have hpos (a : α) : 0 < m * (x a + ε) := mul_pos hmr (add_pos_of_nonneg_of_pos (hx a) hε)
-  refine ⟨fun h ↦ (Nat.ceil_pos.2 (hpos (Classical.arbitrary α))).ne' (congr_fun h _), ?_⟩
-  push_cast
-  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_card_nsmul _ _ (m * ε + 1)
-    fun a _ ↦ abs_le.2 ⟨?_, ?_⟩).trans_eq ?_)
-  · nlinarith [Nat.le_ceil ((m : ℝ) * (x a + ε)), mul_pos hmr hε]
-  · nlinarith [Nat.ceil_lt_add_one (hpos a).le]
-  · rw [Finset.card_univ, nsmul_eq_mul]
-    ring
-
 /-- **Bets on fixed designs do as well as a round.** Let there be at least one source, and let a
 round read at most `K` observations of each source, with a payoff `V ≥ δ > 0`. If the expected
 logarithm of `V` under the instance `μ`, truncated at `c`, is greater than `t` times the expected
@@ -250,9 +252,10 @@ theorem exists_mul_lt_eintegral_log_restartTableBet [Nonempty α] (hσm : Measur
   have hmr : (0 : ℝ) < m := lt_of_le_of_lt (by positivity) hm
   rw [div_lt_iff₀ hΔ] at hm
   -- the design `⌈m (x + ε)⌉`
-  obtain ⟨hn0, hn⟩ := natCeil_design_ne_zero_and_abs_sub_le (x := x)
-    (fun a ↦ integral_nonneg fun ω ↦ Nat.cast_nonneg _) (Nat.cast_pos.1 hmr) hε
-  refine ⟨m, _, hn0, lt_of_lt_of_le (EReal.coe_lt_coe_iff.2 ?_)
+  have hx (a : α) : 0 ≤ x a := integral_nonneg fun ω ↦ Nat.cast_nonneg _
+  have hn := abs_sum_ceil_mul_add_sub_le hx m hε.le
+  refine ⟨m, _, ceil_mul_add_ne_zero (hx (Classical.arbitrary α)) (Nat.cast_pos.1 hmr).ne' hε,
+    lt_of_lt_of_le (EReal.coe_lt_coe_iff.2 ?_)
     (mul_sub_le_eintegral_log_restartTableBet ρ μ hσm hσ hVm hV hσK hδ hVδ c hε
       (fun a _ ↦ Nat.le_ceil _) x₀)⟩
   -- its number of observations `S` has `t S ≤ t m ∑ a, x a + |t| (m ε + 1) N`
