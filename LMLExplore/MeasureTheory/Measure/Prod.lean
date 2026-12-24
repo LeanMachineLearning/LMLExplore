@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Prod
+import LMLExplore.MeasureTheory.Measure.Singletons
 import TauCeti.MeasureTheory.Measure.Prod
 
 /-!
@@ -146,12 +147,8 @@ theorem snd_real_singleton [Fintype α] (b : β) (h : ∀ a, ρ {(a, b)} ≠ ∞
 continuous with respect to the product of its marginals. -/
 theorem absolutelyContinuous_fst_prod_snd [Countable α] [Countable β] [SFinite ρ] :
     ρ ≪ ρ.fst.prod ρ.snd := by
-  refine .mk fun s _ hs ↦ ?_
-  rw [← biUnion_of_singleton s, measure_biUnion_null_iff s.to_countable]
-  intro p hp
-  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by
-    rw [← prod_prod, singleton_prod_singleton]
-    exact measure_mono_null (singleton_subset_iff.2 hp) hs
+  refine absolutelyContinuous_iff_forall_singleton.2 fun p hp ↦ ?_
+  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by rwa [← prod_prod, singleton_prod_singleton]
   rcases mul_eq_zero.1 h with h | h
   · rw [fst_apply (measurableSet_singleton _)] at h
     exact measure_mono_null (by simp) h

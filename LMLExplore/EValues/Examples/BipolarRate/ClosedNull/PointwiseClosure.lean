@@ -90,9 +90,7 @@ theorem tendsto_cond_dirac_mixtures_singleton [IsProbabilityMeasure Q] (x : ℕ)
   -- the mass of the complement of `j` tends to one
   have h0 : Tendsto (fun j : ℕ ↦ Q {j}) atTop (𝓝 0) := by
     refine ENNReal.tendsto_atTop_zero_of_tsum_ne_top ?_
-    have h := Measure.tsum_indicator_apply_singleton Q univ MeasurableSet.univ
-    rw [indicator_univ] at h
-    rw [h]
+    rw [Measure.tsum_measure_singleton]
     exact measure_ne_top Q univ
   have h1 : Tendsto (fun j : ℕ ↦ (Q {j}ᶜ)⁻¹) atTop (𝓝 1) := by
     simp_rw [prob_compl_eq_one_sub (measurableSet_singleton _)]
