@@ -6,13 +6,16 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
-public import TauCeti.Analysis.SpecialFunctions.Beta.Basic
+public import LMLExplore.InformationTheory.MethodOfTypes
+public import LMLExplore.MeasureTheory.Measure.Weighted
 public import LMLExplore.Probability.Distributions.Beta
-public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
 public import LMLExplore.Probability.Distributions.Dirichlet
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.MeasureTheory.Constructions.Pi
+import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 
 /-!
@@ -22,7 +25,8 @@ The *Krichevsky–Trofimov distribution* [KT81] on `{0, 1} ^ n` mixes the likeli
 `p_u(x) = u ^ k (1 - u) ^ m` of the Bernoulli laws, where `k` and `m` are the numbers of ones and
 zeros of `x`, over the arcsine law `Beta(1/2, 1/2)` of the mean `u`:
 `kt(x) = ∫ u ^ k (1 - u) ^ m d Beta(1/2, 1/2)(u)`. It is a universal distribution: it approximates
-every Bernoulli likelihood within a factor `2 √n` [GK16, Lemma 11], uniformly in the sequence `x`.
+every Bernoulli likelihood within a factor `√(π (n + 1/2))`, and within a factor `2 √n` for `n ≥ 1`
+[GK16, Lemma 11], uniformly in the sequence `x`.
 In the form of log-likelihood ratios, `n d(k / n, p) ≤ log (2 √n kt(k, m) / (p ^ k (1 - p) ^ m))`
 for every `p ∈ (0, 1)`, where `d` is the binary relative entropy: this is what turns the mixture of
 the likelihood ratios of the Bernoulli laws into a deviation inequality for the empirical mean of
@@ -38,20 +42,19 @@ parameters `1/2`: a word with `k a` occurrences of each letter `a` has the proba
 `√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`, which grows like `n ^ ((m - 1)/2)`. In particular the two
 have the same exponential growth rate.
 
+These are the probabilities of the words `z : κ → α` under one probability measure for each finite
+type `κ` of positions: the law of the words whose letters are drawn independently from a law `u`,
+which itself has the Dirichlet law. The letters read at some of the positions of such a word have
+the law of the words on these positions.
+
 ## Main definitions
 
 * `LMLExplore.krichevskyTrofimovMixture`: the Krichevsky–Trofimov mixture on a finite alphabet, as a
   function of the counts of the letters.
+* `LMLExplore.krichevskyTrofimovMeasure κ α`: the Krichevsky–Trofimov law of the words `κ → α`.
 
 ## Main statements
 
-* `LMLExplore.div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure`: the maximum
-  likelihood `(k / n) ^ k (m / n) ^ m` is at most `2 √n kt(k, m)` [GK16, Lemma 11].
-* `LMLExplore.pow_mul_one_sub_pow_le_two_mul_sqrt_mul_integral_betaMeasure`: for every
-  `u ∈ [0, 1]`, `u ^ k (1 - u) ^ m ≤ 2 √n kt(k, m)` [GK16, Lemma 11].
-* `LMLExplore.mul_klBerReal_div_le_log_two_mul_sqrt_mul_integral_betaMeasure_div`: the bound in the
-  form `n d(k / n, p) ≤ log (2 √n kt(k, m) / (p ^ k (1 - p) ^ m))` of a log-likelihood ratio, for
-  `p ∈ (0, 1)`.
 * `LMLExplore.krichevskyTrofimovMixture_eq_Gamma`, `LMLExplore.krichevskyTrofimovMixture_eq_prod`:
   the mixture in closed form, the second one on a nonempty alphabet.
 * `LMLExplore.krichevskyTrofimovMixture_le`,
@@ -59,19 +62,39 @@ have the same exponential growth rate.
   and at least the maximum likelihood divided by `√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`.
 * `LMLExplore.tendsto_log_krichevskyTrofimovMixture_div`: its exponential growth rate along counts
   whose frequencies converge.
+* `LMLExplore.measureReal_krichevskyTrofimovMeasure_singleton`,
+  `LMLExplore.sum_krichevskyTrofimovMixture_typeCount`: a word `z` has the probability
+  `KT(typeCount z)` under the Krichevsky–Trofimov law, and on a nonempty alphabet these
+  probabilities have sum one.
+* `LMLExplore.map_krichevskyTrofimovMeasure_of_injective`: the letters at the positions `e i`, for
+  an injective `e`, have the Krichevsky–Trofimov law.
+* `LMLExplore.krichevskyTrofimovMixture_fin_two`: on two letters, the mixture is `kt`.
+* `LMLExplore.pow_mul_one_sub_pow_le_sqrt_mul_integral_betaMeasure`: for every `u ∈ [0, 1]`,
+  `u ^ k (1 - u) ^ m ≤ √(π (n + 1/2)) kt(k, m)`, for every `n = k + m`.
+* `LMLExplore.div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure`: the maximum
+  likelihood `(k / n) ^ k (m / n) ^ m` is at most `2 √n kt(k, m)`, for `n ≥ 1` [GK16, Lemma 11].
+* `LMLExplore.pow_mul_one_sub_pow_le_two_mul_sqrt_mul_integral_betaMeasure`: for every
+  `u ∈ [0, 1]`, `u ^ k (1 - u) ^ m ≤ 2 √n kt(k, m)`, for `n ≥ 1` [GK16, Lemma 11].
+* `LMLExplore.mul_klBerReal_div_le_log_two_mul_sqrt_mul_integral_betaMeasure_div`: the bound in the
+  form `n d(k / n, p) ≤ log (2 √n kt(k, m) / (p ^ k (1 - p) ^ m))` of a log-likelihood ratio, for
+  `n ≥ 1` and `p ∈ (0, 1)`.
 
 ## Implementation notes
 
-The proof of the bound is the induction of [WST95, Appendix]: by the recursion of the beta
-function, `kt(k, m + 1) = kt(k, m) (m + 1 / 2) / (k + m + 1)`, and the ratio between the maximum
-likelihood `(k / n) ^ k (m / n) ^ m` and `kt(k, m)` grows by a factor at most `√((n + 1) / n)` at
-each step, which reduces to the two inequalities
-`(m + 1) log (m + 1) - m log m - log (m + 1 / 2) ≤ 1` and `1 ≤ (n + 1 / 2) log (1 + 1 / n)`.
 The bound for a finite alphabet is the vertex lemma for the Gamma function
-(`Real.prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div`) in terms of the mixture.
+(`Real.prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div`) in terms of the mixture. On
+two letters its factor is `√π Γ(n + 1) / Γ(n + 1/2)`, the ratio of the maximum likelihood to `kt`
+for the words with one letter only, and the factors `√(π (n + 1/2))` and `2 √n` are upper bounds of
+it: the first one is equivalent to it as `n` tends to infinity, so the constant `√π` is sharp, and
+the second one is equal to it for `n = 1`. The proof of the bound with `2 √n` in [WST95, Appendix]
+is an induction on `n` instead.
 
-The part on two letters is adapted from `InformationTheory/KrichevskyTrofimov.lean` of the
-formalization in RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `ForLMLExplore/`).
+The bounds with the factor `2 √n` are adapted from `InformationTheory/KrichevskyTrofimov.lean` of
+the formalization in RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `ForLMLExplore/`).
+The sum over the words and the bound with the constant `√π` are adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/KrichevskyTrofimovWords.lean` and
+`EValuesResearch/ForLMLExplore/InformationTheory/KrichevskyTrofimovBinary.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -88,150 +111,6 @@ public section
 open MeasureTheory InformationTheory ProbabilityTheory Real Set Filter Topology
 
 namespace LMLExplore
-
-/-- The step of the induction: `(m + 1) ^ (m + 1) √n n ^ n ≤ √(n + 1) (m + 1 / 2) m ^ m (n + 1) ^ n`
-for `n ≥ 1`. -/
-private lemma add_one_pow_mul_sqrt_mul_pow_le (m n : ℕ) (hn : 1 ≤ n) :
-    ((m : ℝ) + 1) ^ (m + 1) * √(n : ℝ) * (n : ℝ) ^ n ≤
-      √((n : ℝ) + 1) * ((m : ℝ) + 1 / 2) * (m : ℝ) ^ m * ((n : ℝ) + 1) ^ n := by
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hmm : (0 : ℝ) < (m : ℝ) ^ m := by
-    rcases Nat.eq_zero_or_pos m with rfl | hm
-    · simp
-    · exact pow_pos (by exact_mod_cast hm) m
-  have hL : 0 < ((m : ℝ) + 1) ^ (m + 1) * √(n : ℝ) * (n : ℝ) ^ n := by positivity
-  have hR : 0 < √((n : ℝ) + 1) * ((m : ℝ) + 1 / 2) * (m : ℝ) ^ m * ((n : ℝ) + 1) ^ n := by
-    positivity
-  rw [← log_le_log_iff hL hR]
-  simp (disch := positivity) only [log_mul, log_pow, log_sqrt]
-  have hG := add_one_mul_log_sub_le_one (Nat.cast_nonneg (α := ℝ) m)
-  have hH := Real.one_le_add_half_mul_log_one_add_inv hn'
-  have e : log (1 + (n : ℝ)⁻¹) = log ((n : ℝ) + 1) - log n := by
-    rw [inv_eq_one_div, log_one_add_div hn'.ne' (by positivity)]
-  rw [e] at hH
-  push_cast
-  nlinarith
-
-/-! ### The Krichevsky–Trofimov bound -/
-
-/-- One more zero in the sequence: `B(1/2 + k, 1/2 + (m + 1)) = (m + 1/2) / (k + m + 1) B(1/2 + k,
-1/2 + m)`. -/
-private lemma beta_one_half_add_add_one (k m : ℕ) :
-    beta (1 / 2 + k) (1 / 2 + (m + 1)) =
-      ((m : ℝ) + 1 / 2) / ((k : ℝ) + m + 1) * beta (1 / 2 + k) (1 / 2 + m) := by
-  rw [beta_comm, beta_comm (1 / 2 + (k : ℝ))]
-  have : (1 / 2 : ℝ) + ((m : ℝ) + 1) = (1 / 2 + m) + 1 := by ring
-  rw [this, beta_add_one_left (by positivity) (by positivity)]
-  congr 1
-  ring
-
-/-- The step of the induction of `pow_mul_pow_mul_beta_le`, adding one zero to the sequence. -/
-private lemma pow_mul_pow_mul_beta_le_succ {k m : ℕ} (hn : 1 ≤ k + m)
-    (h : (k : ℝ) ^ k * (m : ℝ) ^ m * beta (1 / 2) (1 / 2) ≤
-      2 * √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) * beta (1 / 2 + k) (1 / 2 + m)) :
-    (k : ℝ) ^ k * ((m + 1 : ℕ) : ℝ) ^ (m + 1) * beta (1 / 2) (1 / 2) ≤
-      2 * √((k : ℝ) + (m + 1 : ℕ)) * ((k : ℝ) + (m + 1 : ℕ)) ^ (k + (m + 1)) *
-        beta (1 / 2 + k) (1 / 2 + (m + 1 : ℕ)) := by
-  push_cast
-  rw [beta_one_half_add_add_one]
-  have hs := add_one_pow_mul_sqrt_mul_pow_le m (k + m) hn
-  push_cast at hs
-  have hn' : (0 : ℝ) < k + m := by exact_mod_cast hn
-  have hpos : 0 < √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) := by positivity
-  have hB : 0 ≤ beta (1 / 2) (1 / 2) := (beta_pos (by norm_num) (by norm_num)).le
-  refine le_of_mul_le_mul_left ?_ hpos
-  calc √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) *
-        ((k : ℝ) ^ k * ((m : ℝ) + 1) ^ (m + 1) * beta (1 / 2) (1 / 2))
-      = (k : ℝ) ^ k * beta (1 / 2) (1 / 2) *
-        (((m : ℝ) + 1) ^ (m + 1) * √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m)) := by ring
-    _ ≤ (k : ℝ) ^ k * beta (1 / 2) (1 / 2) * (√((k : ℝ) + m + 1) * ((m : ℝ) + 1 / 2) *
-        (m : ℝ) ^ m * ((k : ℝ) + m + 1) ^ (k + m)) := by gcongr
-    _ = √((k : ℝ) + m + 1) * ((m : ℝ) + 1 / 2) * ((k : ℝ) + m + 1) ^ (k + m) *
-        ((k : ℝ) ^ k * (m : ℝ) ^ m * beta (1 / 2) (1 / 2)) := by ring
-    _ ≤ √((k : ℝ) + m + 1) * ((m : ℝ) + 1 / 2) * ((k : ℝ) + m + 1) ^ (k + m) *
-        (2 * √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) * beta (1 / 2 + k) (1 / 2 + m)) := by
-      gcongr
-    _ = √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) *
-        (2 * √((k : ℝ) + (m + 1)) * ((k : ℝ) + (m + 1)) ^ (k + (m + 1)) *
-          (((m : ℝ) + 1 / 2) / ((k : ℝ) + m + 1) * beta (1 / 2 + k) (1 / 2 + m))) := by
-      have : (k : ℝ) + m + 1 ≠ 0 := by positivity
-      rw [← add_assoc, ← Nat.add_assoc, pow_succ]
-      field_simp
-
-/-- The Krichevsky–Trofimov bound in the form of [WST95]:
-`k ^ k m ^ m B(1/2, 1/2) ≤ 2 √n n ^ n B(1/2 + k, 1/2 + m)` for `n = k + m ≥ 1`. -/
-private lemma pow_mul_pow_mul_beta_le (k m : ℕ) (hn : 1 ≤ k + m) :
-    (k : ℝ) ^ k * (m : ℝ) ^ m * beta (1 / 2) (1 / 2) ≤
-      2 * √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) * beta (1 / 2 + k) (1 / 2 + m) := by
-  set P : ℕ → ℕ → Prop := fun k m ↦ (k : ℝ) ^ k * (m : ℝ) ^ m * beta (1 / 2) (1 / 2) ≤
-      2 * √((k : ℝ) + m) * ((k : ℝ) + m) ^ (k + m) * beta (1 / 2 + k) (1 / 2 + m) with hP
-  have step : ∀ k m, 1 ≤ k + m → P k m → P k (m + 1) := fun _ _ hn h ↦
-    pow_mul_pow_mul_beta_le_succ hn h
-  have symm : ∀ k m, P k m → P m k := by
-    intro k m h
-    simp only [hP] at h ⊢
-    rw [add_comm (m : ℝ), add_comm m, beta_comm (1 / 2 + (m : ℝ))]
-    linarith
-  have base : P 0 1 := by
-    simp only [hP]
-    have := beta_one_half_add_add_one 0 0
-    simp only [Nat.cast_zero, Nat.cast_one, add_zero, zero_add, pow_zero, pow_one, one_mul,
-      mul_one, sqrt_one] at this ⊢
-    rw [this]
-    linarith
-  have h0 : ∀ m, 1 ≤ m → P 0 m := fun m hm ↦
-    Nat.le_induction base (fun m hm h ↦ step 0 m (by omega) h) m hm
-  rcases Nat.eq_zero_or_pos k with rfl | hk
-  · exact h0 m (by omega)
-  induction m with
-  | zero => exact symm 0 k (h0 k hk)
-  | succ m ih => exact step k m (by omega) (ih (by omega))
-
-/-- **The Krichevsky–Trofimov bound** [GK16, Lemma 11]: the maximum likelihood
-`(k / n) ^ k (m / n) ^ m` of a sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros
-is at most `2 √n` times its Krichevsky–Trofimov probability
-`kt(k, m) = ∫ u ^ k (1 - u) ^ m d Beta(1/2, 1/2)(u)`. -/
-theorem div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure {k m n : ℕ}
-    (hkm : k + m = n) (hn : 0 < n) :
-    ((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m ≤
-      2 * √(n : ℝ) * ∫ u, u ^ k * (1 - u) ^ m ∂betaMeasure (1 / 2) (1 / 2) := by
-  have h := pow_mul_pow_mul_beta_le k m (by omega)
-  have hkm' : (k : ℝ) + m = n := by exact_mod_cast hkm
-  rw [hkm', hkm] at h
-  rw [integral_pow_mul_one_sub_pow_betaMeasure (by norm_num) (by norm_num), div_pow, div_pow,
-    div_mul_div_comm, ← pow_add, hkm]
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hB := beta_pos (α := 1 / 2) (β := 1 / 2) (by norm_num) (by norm_num)
-  rw [div_le_iff₀ (by positivity), mul_div_assoc', mul_comm _ ((n : ℝ) ^ n),
-    ← mul_div_assoc, le_div_iff₀ hB]
-  linarith
-
-/-- **The Krichevsky–Trofimov bound for the log-likelihood ratio** [GK16, Lemma 11]: for a
-sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros and `p ∈ (0, 1)`,
-`n d(k / n, p) ≤ log (2 √n kt(k, m) / (p ^ k (1 - p) ^ m))`, where
-`kt(k, m) / (p ^ k (1 - p) ^ m)` is the likelihood ratio of the Krichevsky–Trofimov mixture against
-the Bernoulli law of mean `p`. -/
-theorem mul_klBerReal_div_le_log_two_mul_sqrt_mul_integral_betaMeasure_div {k m n : ℕ}
-    (hkm : k + m = n) (hn : 0 < n) {p : ℝ} (hp : p ∈ Ioo 0 1) :
-    (n : ℝ) * klBerReal (k / n) p ≤
-      log (2 * √(n : ℝ) * ((∫ u, u ^ k * (1 - u) ^ m ∂betaMeasure (1 / 2) (1 / 2)) /
-        (p ^ k * (1 - p) ^ m))) := by
-  rw [mul_klBerReal_div_eq_log hkm hn hp, ← mul_div_assoc]
-  have hq : 0 < p ^ k * (1 - p) ^ m := mul_pos (pow_pos hp.1 _) (pow_pos (sub_pos.2 hp.2) _)
-  exact log_le_log (div_pos (div_pow_mul_div_pow_pos k m hn) hq)
-    (div_le_div_of_nonneg_right (div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure
-      hkm hn) hq.le)
-
-/-- **The Krichevsky–Trofimov bound** [GK16, Lemma 11]: for every `u ∈ [0, 1]`, the likelihood
-`u ^ k (1 - u) ^ m` of a sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros under
-the Bernoulli law of mean `u` is at most `2 √n` times its Krichevsky–Trofimov probability
-`kt(k, m) = ∫ v ^ k (1 - v) ^ m d Beta(1/2, 1/2)(v)`. -/
-theorem pow_mul_one_sub_pow_le_two_mul_sqrt_mul_integral_betaMeasure {k m n : ℕ}
-    (hkm : k + m = n) (hn : 0 < n) {u : ℝ} (hu : u ∈ Icc 0 1) :
-    u ^ k * (1 - u) ^ m ≤
-      2 * √(n : ℝ) * ∫ v, v ^ k * (1 - v) ^ m ∂betaMeasure (1 / 2) (1 / 2) :=
-  (pow_mul_one_sub_pow_le_div_pow_mul_div_pow hkm hu).trans
-    (div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure hkm hn)
 
 /-! ### Finite alphabets -/
 
@@ -376,5 +255,172 @@ theorem tendsto_log_krichevskyTrofimovMixture_div {k : ℕ → α → ℕ} {x : 
     · exact krichevskyTrofimovMixture_le _
 
 end FiniteAlphabet
+
+/-! ### The law of the words -/
+
+section Words
+
+variable {κ κ' α : Type*} [Fintype κ] [Fintype κ'] [Fintype α]
+
+section Measure
+
+variable [MeasurableSpace α]
+
+variable (κ α) in
+/-- The **Krichevsky–Trofimov law** of the words `z : κ → α` whose letters are indexed by a finite
+type `κ`, for instance `Fin n` for the words of length `n`: the letters are drawn independently from
+a law `u` on the alphabet, which itself has the Dirichlet law with all parameters `1/2`. A word `z`
+has the probability `krichevskyTrofimovMixture (typeCount z)`
+(`measureReal_krichevskyTrofimovMeasure_singleton`). -/
+noncomputable def krichevskyTrofimovMeasure : Measure (κ → α) :=
+  (dirichletMeasurePi fun _ : α ↦ 1 / 2).bind fun u ↦ Measure.pi fun _ : κ ↦ weightedMeasure u
+
+variable (κ α) in
+lemma krichevskyTrofimovMeasure_def : krichevskyTrofimovMeasure κ α =
+    (dirichletMeasurePi fun _ : α ↦ 1 / 2).bind
+      fun u ↦ Measure.pi fun _ : κ ↦ weightedMeasure u := (rfl)
+
+/-- The law of independent letters depends almost everywhere measurably on the vector of their
+probabilities. -/
+private lemma aemeasurable_pi_weightedMeasure (ν : Measure (α → ℝ)) :
+    AEMeasurable (fun u ↦ Measure.pi fun _ : κ ↦ weightedMeasure u) ν :=
+  Measure.aemeasurable_pi (fun _ ↦ measurable_weightedMeasure) fun _ ↦ .of_forall inferInstance
+
+/-- The Krichevsky–Trofimov law of the words over a nonempty alphabet is a probability measure. -/
+instance isProbabilityMeasure_krichevskyTrofimovMeasure [Nonempty α] :
+    IsProbabilityMeasure (krichevskyTrofimovMeasure κ α) := by
+  have := isProbabilityMeasure_dirichletMeasurePi (ι := α) fun _ ↦ one_half_pos
+  refine isProbabilityMeasure_bind (aemeasurable_pi_weightedMeasure _) ?_
+  filter_upwards [ae_mem_simplex_dirichletMeasurePi _] with u hu
+  have := isProbabilityMeasure_weightedMeasure hu
+  infer_instance
+
+/-- **The Krichevsky–Trofimov mixture is a law of words**: under the Krichevsky–Trofimov law, a
+word `z` has the probability `krichevskyTrofimovMixture (typeCount z)`, a function of the numbers
+of occurrences of the letters in `z`. -/
+@[simp]
+theorem measureReal_krichevskyTrofimovMeasure_singleton [MeasurableSingletonClass α]
+    [DecidableEq α] (z : κ → α) :
+    (krichevskyTrofimovMeasure κ α).real {z} = krichevskyTrofimovMixture (typeCount z) := by
+  have hm := aemeasurable_pi_weightedMeasure (κ := κ) (dirichletMeasurePi fun _ : α ↦ 1 / 2)
+  have hz : AEMeasurable (fun u ↦ Measure.pi (fun _ : κ ↦ weightedMeasure u) {z})
+      (dirichletMeasurePi fun _ : α ↦ 1 / 2) :=
+    (Measure.measurable_coe (.singleton z)).comp_aemeasurable hm
+  rw [measureReal_def, krichevskyTrofimovMeasure_def, Measure.bind_apply (.singleton z) hm,
+    ← integral_toReal hz (.of_forall fun _ ↦ measure_lt_top _ _)]
+  rw [krichevskyTrofimovMixture_def]
+  refine integral_congr_ae ?_
+  filter_upwards [ae_mem_simplex_dirichletMeasurePi _] with u hu
+  rw [mem_simplex_iff] at hu
+  simp [ENNReal.toReal_prod, ENNReal.toReal_ofReal (hu.1 _), prod_comp_eq_prod_pow_typeCount]
+
+/-- **The Krichevsky–Trofimov laws are consistent and exchangeable**: for an injective map
+`e : κ' → κ`, the word `i ↦ z (e i)` read at the positions `e i` in a word `z : κ → α` drawn from
+the Krichevsky–Trofimov law has the Krichevsky–Trofimov law. With `e = Fin.castSucc`, the first `n`
+letters of a word of length `n + 1` have the law of the words of length `n`, and with a permutation
+`e`, the law is invariant under the permutations of the letters. -/
+theorem map_krichevskyTrofimovMeasure_of_injective {e : κ' → κ} (he : Function.Injective e) :
+    (krichevskyTrofimovMeasure κ α).map (fun z i ↦ z (e i)) = krichevskyTrofimovMeasure κ' α := by
+  rw [krichevskyTrofimovMeasure_def, krichevskyTrofimovMeasure_def, Measure.map_bind
+    (aemeasurable_pi_weightedMeasure _) (Measurable.aemeasurable (by fun_prop))]
+  refine Measure.bind_congr_right ?_
+  filter_upwards [ae_mem_simplex_dirichletMeasurePi _] with u hu
+  have := isProbabilityMeasure_weightedMeasure hu
+  simp_rw [← Measure.infinitePi_eq_pi]
+  exact Measure.map_infinitePi_infinitePi_of_inj he
+
+end Measure
+
+/-- **The Krichevsky–Trofimov probabilities of the words have sum one**: over a nonempty alphabet,
+`∑ z : κ → α, krichevskyTrofimovMixture (typeCount z) = 1` for every finite type `κ` of positions,
+where `typeCount z` is the vector of the numbers of occurrences of the letters in `z`. -/
+theorem sum_krichevskyTrofimovMixture_typeCount [Nonempty α] [DecidableEq κ] [DecidableEq α] :
+    ∑ z : κ → α, krichevskyTrofimovMixture (typeCount z) = 1 := by
+  let _ : MeasurableSpace α := ⊤
+  simp_rw [← measureReal_krichevskyTrofimovMeasure_singleton]
+  rw [sum_measureReal_singleton, Finset.coe_univ, probReal_univ]
+
+end Words
+
+/-! ### Two letters -/
+
+/-- **The Krichevsky–Trofimov mixture on two letters** is the mixture over the arcsine law
+`Beta(1/2, 1/2)`: a word with the counts `k 0` and `k 1` of the two letters has the probability
+`∫ v ^ k 0 (1 - v) ^ k 1 d Beta(1/2, 1/2)(v)`. -/
+theorem krichevskyTrofimovMixture_fin_two (k : Fin 2 → ℕ) :
+    krichevskyTrofimovMixture k =
+      ∫ v, v ^ k 0 * (1 - v) ^ k 1 ∂betaMeasure (1 / 2) (1 / 2) := by
+  rw [krichevskyTrofimovMixture_def, dirichletMeasurePi_fin_two fun _ ↦ one_half_pos,
+    integral_map (Measurable.aemeasurable (by fun_prop))
+      (Measurable.aestronglyMeasurable (by fun_prop))]
+  simp [Fin.prod_univ_two]
+
+/-- The maximum likelihood `(k / n) ^ k (m / n) ^ m` of a sequence of `n = k + m` observations with
+`k` ones and `m` zeros is at most `c` times its Krichevsky–Trofimov probability, if
+`√π Γ(n + 1) ≤ c Γ(n + 1/2)`. -/
+private lemma div_pow_mul_div_pow_le_mul_integral_betaMeasure {k m n : ℕ} (hkm : k + m = n) {c : ℝ}
+    (hc : √π * Gamma (n + 1) ≤ c * Gamma (n + 1 / 2)) :
+    ((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m ≤
+      c * ∫ u, u ^ k * (1 - u) ^ m ∂betaMeasure (1 / 2) (1 / 2) := by
+  have hcard : (Fintype.card (Fin 2) : ℝ) / 2 = 1 := by simp
+  have h := prod_div_pow_le_mul_krichevskyTrofimovMixture (α := Fin 2) ![k, m]
+  simp only [krichevskyTrofimovMixture_fin_two, Fin.prod_univ_two, Fin.sum_univ_two,
+    Matrix.cons_val_zero, Matrix.cons_val_one, hkm, hcard, Gamma_one, one_mul] at h
+  refine h.trans (mul_le_mul_of_nonneg_right ?_
+    (integral_pow_mul_one_sub_pow_betaMeasure_pos one_half_pos one_half_pos k m).le)
+  rwa [div_le_iff₀ (Gamma_pos_of_pos (by positivity))]
+
+/-- **The Krichevsky–Trofimov bound with the constant `√π`**: for every `u ∈ [0, 1]`, the
+likelihood `u ^ k (1 - u) ^ m` of a sequence of `n = k + m` observations with `k` ones and `m` zeros
+under the Bernoulli law of mean `u` is at most `√(π (n + 1/2))`, hence at most `√(π (n + 1))`, times
+its Krichevsky–Trofimov probability `kt(k, m) = ∫ v ^ k (1 - v) ^ m d Beta(1/2, 1/2)(v)`. The factor
+`2 √n` of [GK16, Lemma 11]
+(`pow_mul_one_sub_pow_le_two_mul_sqrt_mul_integral_betaMeasure`) is smaller for `n = 1`, and larger
+for `n ≥ 2`. -/
+theorem pow_mul_one_sub_pow_le_sqrt_mul_integral_betaMeasure {k m n : ℕ} (hkm : k + m = n) {u : ℝ}
+    (hu : u ∈ Icc 0 1) :
+    u ^ k * (1 - u) ^ m ≤
+      √(π * (n + 1 / 2)) * ∫ v, v ^ k * (1 - v) ^ m ∂betaMeasure (1 / 2) (1 / 2) := by
+  have hn : -(1 / 2) < (n : ℝ) := by linarith [n.cast_nonneg (α := ℝ)]
+  exact (pow_mul_one_sub_pow_le_div_pow_mul_div_pow hkm hu).trans
+    (div_pow_mul_div_pow_le_mul_integral_betaMeasure hkm
+      (sqrt_pi_mul_Gamma_add_one_le_sqrt_pi_mul hn))
+
+/-- **The Krichevsky–Trofimov bound** [GK16, Lemma 11]: the maximum likelihood
+`(k / n) ^ k (m / n) ^ m` of a sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros
+is at most `2 √n` times its Krichevsky–Trofimov probability
+`kt(k, m) = ∫ u ^ k (1 - u) ^ m d Beta(1/2, 1/2)(u)`. -/
+theorem div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure {k m n : ℕ}
+    (hkm : k + m = n) (hn : 0 < n) :
+    ((k : ℝ) / n) ^ k * ((m : ℝ) / n) ^ m ≤
+      2 * √(n : ℝ) * ∫ u, u ^ k * (1 - u) ^ m ∂betaMeasure (1 / 2) (1 / 2) :=
+  div_pow_mul_div_pow_le_mul_integral_betaMeasure hkm (sqrt_pi_mul_Gamma_natCast_add_one_le hn.ne')
+
+/-- **The Krichevsky–Trofimov bound for the log-likelihood ratio** [GK16, Lemma 11]: for a
+sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros and `p ∈ (0, 1)`,
+`n d(k / n, p) ≤ log (2 √n kt(k, m) / (p ^ k (1 - p) ^ m))`, where
+`kt(k, m) / (p ^ k (1 - p) ^ m)` is the likelihood ratio of the Krichevsky–Trofimov mixture against
+the Bernoulli law of mean `p`. -/
+theorem mul_klBerReal_div_le_log_two_mul_sqrt_mul_integral_betaMeasure_div {k m n : ℕ}
+    (hkm : k + m = n) (hn : 0 < n) {p : ℝ} (hp : p ∈ Ioo 0 1) :
+    (n : ℝ) * klBerReal (k / n) p ≤
+      log (2 * √(n : ℝ) * ((∫ u, u ^ k * (1 - u) ^ m ∂betaMeasure (1 / 2) (1 / 2)) /
+        (p ^ k * (1 - p) ^ m))) := by
+  rw [mul_klBerReal_div_eq_log hkm hn hp, ← mul_div_assoc]
+  have hq : 0 < p ^ k * (1 - p) ^ m := mul_pos (pow_pos hp.1 _) (pow_pos (sub_pos.2 hp.2) _)
+  exact log_le_log (div_pos (div_pow_mul_div_pow_pos k m hn) hq)
+    (div_le_div_of_nonneg_right (div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure
+      hkm hn) hq.le)
+
+/-- **The Krichevsky–Trofimov bound** [GK16, Lemma 11]: for every `u ∈ [0, 1]`, the likelihood
+`u ^ k (1 - u) ^ m` of a sequence of `n = k + m ≥ 1` observations with `k` ones and `m` zeros under
+the Bernoulli law of mean `u` is at most `2 √n` times its Krichevsky–Trofimov probability
+`kt(k, m) = ∫ v ^ k (1 - v) ^ m d Beta(1/2, 1/2)(v)`. -/
+theorem pow_mul_one_sub_pow_le_two_mul_sqrt_mul_integral_betaMeasure {k m n : ℕ}
+    (hkm : k + m = n) (hn : 0 < n) {u : ℝ} (hu : u ∈ Icc 0 1) :
+    u ^ k * (1 - u) ^ m ≤
+      2 * √(n : ℝ) * ∫ v, v ^ k * (1 - v) ^ m ∂betaMeasure (1 / 2) (1 / 2) :=
+  (pow_mul_one_sub_pow_le_div_pow_mul_div_pow hkm hu).trans
+    (div_pow_mul_div_pow_le_two_mul_sqrt_mul_integral_betaMeasure hkm hn)
 
 end LMLExplore
