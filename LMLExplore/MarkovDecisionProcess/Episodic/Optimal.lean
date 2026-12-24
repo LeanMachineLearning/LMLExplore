@@ -468,14 +468,14 @@ end Greedy
 /-- **The optimal values are attained** [P, Theorems 4.3.3, 4.4.2]. For rewards in `[-C, C]`, a
 nonempty finite action set and an initial law `μ` concentrated on the step `h`, the integral of the
 optimal value `V*_h` against `μ` is the largest undiscounted `(H - h)`-step return of an algorithm
-in the augmented MDP, without terminal reward. The Markov policy playing the greedy optimal policy
-`M.optPolicy H` has this return (`value_optPolicy`, `runReturn_augmented_markov`). -/
+in the augmented MDP, without terminal reward. -/
 theorem isGreatest_runReturn_augmented [Finite 𝓐] [Nonempty 𝓐] [Nonempty 𝓢] {C : ℝ}
     (hM : M.RewardsIn (Set.Icc (-C) C)) {μ : Measure (𝓢 × ℕ)} [IsProbabilityMeasure μ]
     (hμ : ∀ᵐ p ∂μ, p.2 = h) :
     IsGreatest (Set.range fun alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ ↦
       M.augmented.runReturn 1 (H - h) 0 alg μ) (∫ p, M.optValue H h p.1 ∂μ) := by
   have := Fintype.ofFinite 𝓐
+  -- the maximum is attained by the Markov policy playing the greedy optimal policy `M.optPolicy H`
   refine ⟨⟨_, (runReturn_augmented_markov hM hμ (π := fun h ↦
       Kernel.deterministic (M.optPolicy H h) (measurable_optPolicy h))).trans ?_⟩,
     Set.forall_mem_range.2 (runReturn_augmented_le_integral_optValue hM hμ)⟩
