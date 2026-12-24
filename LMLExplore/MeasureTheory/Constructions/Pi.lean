@@ -157,10 +157,17 @@ with positive probability exactly when it is not a point mass; this is adapted f
   copies of `Q`.
 * `MeasureTheory.Measure.pi_eval_preimage_le`: for measures of mass at most `1`, the product
   measure of the cylinder `{y | y i ∈ s}` is at most `μ i s`, for every set `s`.
+* `MeasureTheory.Measure.pi_setOf_forall_le`: for σ-finite measures, `{x | ∀ i, x i ≤ c i}` has
+  product measure `∏ i, μ i (Iic (c i))`.
+* `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
+  `{x | z < x j ∧ ∀ i ≠ j, x i ≤ c i}` has product measure `μ j (Ioi z) * ∏ i ≠ j, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
 * `MeasureTheory.Measure.measurable_pi_comp`: `x ↦ Measure.pi fun i ↦ G i (x i)` is measurable.
+* `MeasureTheory.Measure.measurable_pi_setOf_forall_le`: the mass of `{y | ∀ i, y i ≤ c i}` under
+  `Measure.pi (F x)` is a measurable function of `x`, for measurable maps `x ↦ F x i` to σ-finite
+  measures.
 * `MeasureTheory.Measure.aemeasurable_pi`: `b ↦ Measure.pi fun i ↦ κ i b` is almost everywhere
   measurable where the `κ i b` are almost everywhere finite.
 * `MeasureTheory.Measure.aemeasurable_pi_self`: `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere
@@ -625,6 +632,36 @@ lemma pi_eval_preimage_le {μ : ∀ i, Measure (Ω i)} [∀ i, IsZeroOrProbabili
     Finset.prod_eq_mul_prod_sdiff_singleton_of_mem (Finset.mem_univ i), Function.update_self]
   exact mul_le_of_le_one_right' (Finset.prod_le_one fun j _ ↦ prob_le_one)
 
+/-- The product of σ-finite measures gives to the set of the points whose coordinates are all at
+most those of `c` the product of the measures of the intervals `Iic (c i)`. -/
+lemma pi_setOf_forall_le [∀ i, Preorder (Ω i)] (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)]
+    (c : ∀ i, Ω i) :
+    Measure.pi μ {x | ∀ i, x i ≤ c i} = ∏ i, μ i (Set.Iic (c i)) := by
+  rw [← Measure.pi_pi]
+  congr 1
+  ext x
+  simp [Pi.le_def]
+
+/-- The product of σ-finite measures gives to the set of the points whose coordinate `j` exceeds `z`
+and whose other coordinates are at most those of `c` the mass
+`μ j (Ioi z) * ∏ i ≠ j, μ i (Iic (c i))`. -/
+lemma pi_setOf_lt_and_forall_ne_le [DecidableEq ι] [∀ i, Preorder (Ω i)] (μ : ∀ i, Measure (Ω i))
+    [∀ i, SigmaFinite (μ i)] (j : ι) (z : Ω j) (c : ∀ i, Ω i) :
+    Measure.pi μ {x | z < x j ∧ ∀ i ≠ j, x i ≤ c i} =
+      μ j (Set.Ioi z) * ∏ i ∈ Finset.univ.erase j, μ i (Set.Iic (c i)) := by
+  have hset : {x : ∀ i, Ω i | z < x j ∧ ∀ i ≠ j, x i ≤ c i} =
+      Set.univ.pi (Function.update (fun i ↦ Set.Iic (c i)) j (Set.Ioi z)) := by
+    ext x
+    refine ⟨fun ⟨hj, h⟩ i _ ↦ ?_, fun h ↦ ⟨by simpa using h j (Set.mem_univ j), fun i hi ↦ by
+      simpa [hi] using h i (Set.mem_univ i)⟩⟩
+    rcases eq_or_ne i j with rfl | hi
+    · simpa using hj
+    · simpa [hi] using h i hi
+  rw [hset, Measure.pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j), Function.update_self]
+  congr 1
+  exact Finset.prod_congr rfl fun i hi ↦ by
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+
 /-- **Bounding a product measure by its lines.** Under a product of probability measures, a
 measurable set `E` whose lines `{t | update x i t ∈ E}` along one coordinate `i` all have
 `μ i`-measure at most `c` has measure at most `c`: resampling the coordinate `i` preserves the
@@ -653,6 +690,15 @@ lemma measurable_pi_comp {G : ∀ i, Ω i → Measure (𝓨 i)} [∀ i x, IsFini
   · rintro _ ⟨s, hs, rfl⟩
     exact h_box s fun i ↦ hs i (Set.mem_univ i)
   · simpa using h_box (fun _ ↦ Set.univ) fun _ ↦ .univ
+
+/-- If the σ-finite measures `F x i` depend measurably on `x`, then so does the mass that their
+product gives to the set of the points whose coordinates are all at most those of `c`. -/
+lemma measurable_pi_setOf_forall_le [∀ i, Preorder (Ω i)] [∀ i, TopologicalSpace (Ω i)]
+    [∀ i, ClosedIicTopology (Ω i)] [∀ i, OpensMeasurableSpace (Ω i)] {F : β → ∀ i, Measure (Ω i)}
+    [∀ x i, SigmaFinite (F x i)] (hF : ∀ i, Measurable fun x ↦ F x i) (c : ∀ i, Ω i) :
+    Measurable fun x ↦ Measure.pi (F x) {y | ∀ i, y i ≤ c i} := by
+  simp_rw [pi_setOf_forall_le]
+  exact Finset.measurable_fun_prod _ fun i _ ↦ (measurable_coe measurableSet_Iic).comp (hF i)
 
 /-- The product of the measures `κ i b` depends almost everywhere measurably on `b` when each `κ i`
 is measurable and almost every `κ i b` is finite. For instance, `μ ↦ Measure.pi fun _ ↦ μ` is

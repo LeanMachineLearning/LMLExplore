@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Design.Table
+public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.EffectiveSet.Basic

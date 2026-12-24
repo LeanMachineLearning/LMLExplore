@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.EValues.BipolarRate.Basic
-public import LMLExplore.EValues.BipolarRate.Design.Table
+public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
@@ -23,7 +23,7 @@ is a family `μ : α → Measure 𝓧` of laws, one for each source, and a set o
 covered. A design `n : α → ℕ` observes the source `a` exactly `n a` times, with no adaptivity. Its
 observations form a table indexed by the entries `⟨a, i⟩` with `i < n a`, a point of
 `(Σ a, Fin (n a)) → 𝓧`, whose law under the instance `μ` is the product `designLaw μ n`, studied in
-`LMLExplore.EValues.BipolarRate.Design.Table`.
+`LMLExplore.EValues.BipolarRate.Design.Table.Basic`.
 
 The value `designValue μ Λ n` of the design `n` is the largest expected logarithm under `μ` of an
 e-variable of its table for the instances of `Λ`, and the rate `designRate μ Λ` of the designs is
