@@ -175,9 +175,9 @@ theorem measureReal_Ici_gammaMeasure_le {x : ℝ} (ha : 0 < a) (hr : 0 < r)
 lemma integral_id_gammaMeasure_pos (ha : 0 < a) (hr : 0 < r) : 0 < (gammaMeasure a r)[id] := by
   simpa only [id_eq, TauCeti.Probability.integral_id_gammaMeasure ha hr] using div_pos ha hr
 
-/-- **Gamma laws of the same shape dominate each other**: for `0 < s ≤ r`, the density of the gamma
-law of shape `a` and rate `r` is at most `(r / s) ^ a` times that of the gamma law of shape `a` and
-rate `s`. -/
+/-- **A gamma law is dominated by the gamma law of the same shape and a smaller rate**: for
+`0 < s ≤ r`, the gamma law of shape `a > 0` and rate `r` is at most `(r / s) ^ a` times the gamma
+law of shape `a` and rate `s`. -/
 theorem gammaMeasure_le_smul_gammaMeasure (ha : 0 < a) {s : ℝ} (hs : 0 < s) (hsr : s ≤ r) :
     gammaMeasure a r ≤ ENNReal.ofReal ((r / s) ^ a) • gammaMeasure a s := by
   have hr : 0 < r := hs.trans_le hsr
