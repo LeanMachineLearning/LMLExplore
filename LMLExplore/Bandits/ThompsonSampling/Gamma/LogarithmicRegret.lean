@@ -51,6 +51,9 @@ the logarithmic bound.
 * `exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le`: for a
   gamma arm `i`, a level `c` above its mean `μ_i` and `0 < β < d_i(μ_i, c)`,
   `∑_{s < n} P(G_{i s} > 1 / n) ≤ log n / β + C` for every `n`.
+* `ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`: the expected number of
+  rounds at which every sampled mean is at most `c` is bounded uniformly in the horizon, for a level
+  `c > 0` below the means of two gamma arms.
 * `ExpFamilyTS.exists_integral_pullCount_le_mul_one_add_log_gammaMeasure`: a gamma arm whose
   mean is smaller than that of another gamma arm is pulled at most `C (1 + log n)` times in
   expectation during the first `n` rounds.
@@ -200,6 +203,38 @@ variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpa
   [MeasurableSingletonClass α] {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
   {ν : Kernel α ℝ} [IsMarkovKernel ν] {κ r l : α → ℝ}
+
+/-- **The rounds at which every sampled mean of the gamma arms is small.** In a run of Thompson
+sampling with the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the
+stochastic bandit `Environment.bandit ν`, let the arms `i ≠ j` have the gamma laws of shapes `κ i`,
+`κ j` and rates `l i`, `l j`, and let `c > 0` be a level below both means. The expected number of
+rounds `t < n` at which no perturbation exceeds `c` is bounded uniformly in `n`. -/
+theorem ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
+      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
+    {i j : α} (hij : i ≠ j) (hκ : ∀ a ∈ ({i, j} : Finset α), 0 < κ a)
+    (hr : ∀ a ∈ ({i, j} : Finset α), 0 < r a) (hl : ∀ a ∈ ({i, j} : Finset α), 0 < l a)
+    (hν : ∀ a ∈ ({i, j} : Finset α), ν a = gammaMeasure (κ a) (l a)) {c : ℝ} (hc : 0 < c)
+    (hcl : ∀ a ∈ ({i, j} : Finset α), c < κ a / l a) :
+    ∃ C ≥ 0, ∀ n : ℕ, ∑ t ∈ Finset.range n, ∫⁻ ω, Measure.pi (expFamilyTSLaw
+      (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
+        (history O A R t ω)) {θ | ∀ a, θ a ≤ (c : EReal)} ∂P ≤ ENNReal.ofReal C := by
+  have hsum (a : α) (ha : a ∈ ({i, j} : Finset α)) :=
+    exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le
+      (p := 2⁻¹) (hκ a ha) (hr a ha) (hl a ha) (hν a ha) hc (hcl a ha) (by norm_num) (by norm_num)
+  obtain ⟨Ci, hCi, hi⟩ := hsum i (by simp)
+  obtain ⟨Cj, hCj, hj⟩ := hsum j (by simp)
+  refine ⟨2 * (Ci * Cj), by positivity, fun n ↦ ?_⟩
+  rw [expFamilyTS_def] at h
+  refine (PerturbedLeader.sum_lintegral_measure_pi_forall_le_le_mul h
+    (fun a ↦ expFamilyTSStackLaw (gammaMeasure (κ a) (r a))
+      ((gammaMeasure (κ a) (r a)).jeffreysPrior id))
+    (fun a ↦ measurable_expFamilyTSStackLaw _ _) (fun t x a ↦ expFamilyTSLaw_def _ _ t x.1 a) hij
+    c n).trans ?_
+  rw [ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_mul hCi, ENNReal.ofReal_ofNat]
+  gcongr
+  · exact hi n
+  · exact hj n
 
 /-- **Logarithmic number of pulls of a suboptimal gamma arm.** In a run of Thompson sampling with
 the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the stochastic bandit

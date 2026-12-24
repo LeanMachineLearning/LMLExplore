@@ -39,8 +39,8 @@ is why the analysis of [KKM13] does not apply to gamma arms. Their square roots 
 expectation, which decays exponentially with the number of rewards. The rewards of `j` and `k` are
 independent, and the comparison of `i` with both arms bounds the cost of their starvation by the
 product of the sums `∑_s E[(1 / G_{j s} - 1) ^ (1 / 2)]` and `∑_s E[(1 / G_{k s} - 1) ^ (1 / 2)]`
-(`ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`), which does not depend on
-the horizon.
+(`ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`, in
+`Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`), which does not depend on the horizon.
 
 ## Main statements
 

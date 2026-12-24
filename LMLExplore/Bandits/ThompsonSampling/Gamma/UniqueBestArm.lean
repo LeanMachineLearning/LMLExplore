@@ -41,9 +41,6 @@ them, costs at least the gap `Δ_a`.
   `0 < z ≤ κ / l` with probability at most `((4 l z / κ) ^ κ) ^ s`, and
   `eventually_sum_mul_lintegral_streamMeasure_expFamilyTSStackLaw_gammaMeasure_Iic_le`: the sums
   over `s` of these probabilities, with weights `k + m s + 1`, are small for small `z`.
-* `ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`: the expected number of
-  rounds at which every sampled mean is at most `c` is bounded uniformly in the horizon, for a level
-  `c > 0` below the means of two gamma arms.
 * `ExpFamilyTS.eventually_mul_log_le_sum_measureReal_pullCount_eq_gammaMeasure`: for `k ≠ 0` and
   `y < q ^ k`, the expected number of rounds before `n` that the unique best arm spends at `k` pulls
   is at least `y log n` for every large `n`.
@@ -183,40 +180,6 @@ section Run
 
 variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpace α]
   [MeasurableSingletonClass α] {κ r l : α → ℝ} {ν : Kernel α ℝ} [IsMarkovKernel ν]
-
-/-- **The rounds at which every sampled mean of the gamma arms is small.** In a run of Thompson
-sampling with the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the
-stochastic bandit `Environment.bandit ν`, let the arms `i ≠ j` have the gamma laws of shapes `κ i`,
-`κ j` and rates `l i`, `l j`, and let `c > 0` be a level below both means. The expected number of
-rounds `t < n` at which no perturbation exceeds `c` is bounded uniformly in `n`. -/
-theorem ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure {Ω : Type*}
-    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit}
-    {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
-    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
-      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
-    {i j : α} (hij : i ≠ j) (hκ : ∀ a ∈ ({i, j} : Finset α), 0 < κ a)
-    (hr : ∀ a ∈ ({i, j} : Finset α), 0 < r a) (hl : ∀ a ∈ ({i, j} : Finset α), 0 < l a)
-    (hν : ∀ a ∈ ({i, j} : Finset α), ν a = gammaMeasure (κ a) (l a)) {c : ℝ} (hc : 0 < c)
-    (hcl : ∀ a ∈ ({i, j} : Finset α), c < κ a / l a) :
-    ∃ C ≥ 0, ∀ n : ℕ, ∑ t ∈ range n, ∫⁻ ω, Measure.pi (expFamilyTSLaw
-      (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
-        (history O A R t ω)) {θ | ∀ a, θ a ≤ (c : EReal)} ∂P ≤ ENNReal.ofReal C := by
-  have hsum (a : α) (ha : a ∈ ({i, j} : Finset α)) :=
-    exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le
-      (p := 2⁻¹) (hκ a ha) (hr a ha) (hl a ha) (hν a ha) hc (hcl a ha) (by norm_num) (by norm_num)
-  obtain ⟨Ci, hCi, hi⟩ := hsum i (by simp)
-  obtain ⟨Cj, hCj, hj⟩ := hsum j (by simp)
-  refine ⟨2 * (Ci * Cj), by positivity, fun n ↦ ?_⟩
-  rw [expFamilyTS_def] at h
-  refine (PerturbedLeader.sum_lintegral_measure_pi_forall_le_le_mul h
-    (fun a ↦ expFamilyTSStackLaw (gammaMeasure (κ a) (r a))
-      ((gammaMeasure (κ a) (r a)).jeffreysPrior id))
-    (fun a ↦ measurable_expFamilyTSStackLaw _ _) (fun t x a ↦ expFamilyTSLaw_def _ _ t x.1 a) hij
-    c n).trans ?_
-  rw [ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_mul hCi, ENNReal.ofReal_ofNat]
-  gcongr
-  · exact hi n
-  · exact hj n
 
 /-- The number of rounds that an arm `b` spends at `k ≠ 0` pulls, at a fixed horizon `n`, among at
 least two arms. Let the arm `b` have the gamma law of shape `κ b` and rate `l b`. Let
