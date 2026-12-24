@@ -39,7 +39,8 @@ is why the analysis of [KKM13] does not apply to gamma arms. Their square roots 
 expectation, which decays exponentially with the number of rewards. The rewards of `j` and `k` are
 independent, and the comparison of `i` with both arms bounds the cost of their starvation by the
 product of the sums `∑_s E[(1 / G_{j s} - 1) ^ (1 / 2)]` and `∑_s E[(1 / G_{k s} - 1) ^ (1 / 2)]`
-(`ExpFamilyTS.lintegral_pullCount_le_mul`), which does not depend on the horizon.
+(`ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`), which does not depend on
+the horizon.
 
 ## Main statements
 
@@ -92,47 +93,40 @@ theorem ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add_gammaMeasure
     (hβd : β < (gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] c) :
     ∃ C : ℝ, ∀ n : ℕ,
       ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤ ENNReal.ofReal (Real.log n / β + C) := by
-  have hmean {a : α} {l : ℝ} (hκ : 0 < κ a) (hl : 0 < l) (hν : ν a = gammaMeasure (κ a) l) :
-      (ν a)[id] = κ a / l := by
-    simp only [hν, id_eq, TauCeti.Probability.integral_id_gammaMeasure hκ hl]
+  choose! l hl hν using hν
+  have hmean (a : α) (ha : a ∈ ({i, j, k} : Finset α)) : (ν a)[id] = κ a / l a := by
+    simp only [hν a ha, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a ha) (hl a ha)]
   -- Step 1: the over-sampling of `i`
-  have hκi := hκ i (by simp)
-  obtain ⟨li, hli, hνi⟩ := hν i (by simp)
-  rw [hmean hκi hli hνi] at hic hβd
-  have hc : 0 < c := (div_pos hκi hli).trans hic
+  have hi : i ∈ ({i, j, k} : Finset α) := by simp
+  rw [hmean i hi] at hic hβd
+  have hc : 0 < c := (div_pos (hκ i hi) (hl i hi)).trans hic
   obtain ⟨C₁, hC₁⟩ :=
-    exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le hκi
-      (hr i (by simp)) hli hνi hic hβ hβd
+    exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le (hκ i hi)
+      (hr i hi) (hl i hi) (hν i hi) hic hβ hβd
   -- Step 2: the under-sampling of `j` and `k`
-  have hsum (a : α) (ha : a ∈ ({i, j, k} : Finset α)) (hca : c < (ν a)[id]) :
-      ∃ C ≥ 0, ∀ n : ℕ, ∑ s ∈ range n, ∫⁻ x, ((expFamilyTSStackLaw (gammaMeasure (κ a) (r a))
-          ((gammaMeasure (κ a) (r a)).jeffreysPrior id) s (∑ m ∈ range s, x m a)
-            (Set.Ioi (c : EReal)))⁻¹ - 1) ^ (2⁻¹ : ℝ) ∂(streamMeasure ν) ≤ ENNReal.ofReal C := by
-    obtain ⟨l, hl, hνa⟩ := hν a ha
-    exact
-      exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le
-        (hκ a ha) (hr a ha) hl hνa hc (hmean (hκ a ha) hl hνa ▸ hca) (by norm_num)
-        (by norm_num)
-  obtain ⟨Cj, hCj, hj⟩ := hsum j (by simp) hcj
-  obtain ⟨Ck, hCk, hk⟩ := hsum k (by simp) hck
-  -- Step 3: the comparison of `i` with `j` and `k`
-  refine ⟨1 + 2 * (Cj * Ck) + max C₁ 0, fun n ↦ ?_⟩
+  have hsub (a : α) (ha : a ∈ ({j, k} : Finset α)) : a ∈ ({i, j, k} : Finset α) :=
+    mem_insert_of_mem ha
+  obtain ⟨C₂, hC₂, hjk_le⟩ := exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure h hjk
+    (fun a ha ↦ hκ a (hsub a ha)) (fun a ha ↦ hr a (hsub a ha)) (fun a ha ↦ hl a (hsub a ha))
+    (fun a ha ↦ hν a (hsub a ha)) hc fun a ha ↦ by
+      rw [← hmean a (hsub a ha)]
+      rcases mem_insert.1 ha with rfl | ha
+      · exact hcj
+      · exact mem_singleton.1 ha ▸ hck
+  -- Step 3: the sum of the two bounds
+  refine ⟨1 + C₂ + max C₁ 0, fun n ↦ ?_⟩
   have hL : 0 ≤ Real.log n / β := div_nonneg (Real.log_natCast_nonneg n) hβ.le
   have hC₁0 : 0 ≤ max C₁ 0 := le_max_right _ _
   calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P
-      ≤ 1 + 2 * (ENNReal.ofReal Cj * ENNReal.ofReal Ck) +
-          ENNReal.ofReal (Real.log n / β + max C₁ 0) := by
-        refine (ExpFamilyTS.lintegral_pullCount_le_mul h i hjk c n).trans ?_
+      ≤ 1 + ENNReal.ofReal C₂ + ENNReal.ofReal (Real.log n / β + max C₁ 0) := by
+        refine (lintegral_pullCount_le_sum_lintegral_add_sum h i c n).trans ?_
         gcongr
-        · exact hj n
-        · exact hk n
+        · exact hjk_le n
         · exact (hC₁ n).trans (ENNReal.ofReal_le_ofReal (by gcongr; exact le_max_left _ _))
-    _ = ENNReal.ofReal (1 + 2 * (Cj * Ck) + (Real.log n / β + max C₁ 0)) := by
-        rw [ENNReal.ofReal_add (p := 1 + _) (by positivity) (by positivity),
-          ENNReal.ofReal_add zero_le_one (by positivity), ENNReal.ofReal_mul zero_le_two,
-          ENNReal.ofReal_mul hCj]
-        simp
-    _ = ENNReal.ofReal (Real.log n / β + (1 + 2 * (Cj * Ck) + max C₁ 0)) := by ring_nf
+    _ = ENNReal.ofReal (1 + C₂ + (Real.log n / β + max C₁ 0)) := by
+        rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one hC₂,
+          ← ENNReal.ofReal_add (by positivity) (by positivity)]
+    _ = ENNReal.ofReal (Real.log n / β + (1 + C₂ + max C₁ 0)) := by ring_nf
 
 /-- **Asymptotic number of pulls of a gamma arm with two better arms.** In a run of Thompson
 sampling with the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the

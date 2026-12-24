@@ -11,6 +11,7 @@ public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.SequentialLearning.SumRewards
 public import TauCeti.MeasureTheory.Measure.ProductKernel
 import LeanMachineLearning.Online.Bandit.Concentration
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
@@ -77,6 +78,8 @@ model `streamMeasure ν`.
   at which no perturbation exceeds `c` is at most `∑_{s < n} E[min (G_{j s}⁻¹ - 1) n]`;
 * `sum_lintegral_measure_pi_forall_le_le_mul`: for arms `j ≠ k`, it is at most
   `2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])`;
+* `lintegral_pullCount_le_sum_lintegral_add_sum`: for an arm `i`, `E[T_i(n)]` is at most
+  `1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`;
 * `lintegral_pullCount_le`: [LS, Theorem 36.2] against a stochastic bandit,
   `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`. The
   truncation of the odds `G_{j s}⁻¹ - 1` at the horizon `n` is not in [LS];
@@ -165,37 +168,6 @@ lemma measure_pi_argmax_eq_le_add [TopologicalSpace β] [OpensMeasurableSpace β
     · exact Or.inr (hba.trans_lt (not_le.mp hc))
   exact (measure_mono hsub).trans (measure_union_le _ _)
 
-omit [Nonempty α] [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- For independent perturbations `θ b ∼ μ b` and a level `c`, the probability that no perturbation
-exceeds `c` is the product of the probabilities `P(θ a ≤ c)`. -/
-lemma measure_pi_forall_le (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (c : β) :
-    Measure.pi μ {θ | ∀ a, θ a ≤ c} = ∏ a, μ a (Set.Iic c) := by
-  rw [← Measure.pi_pi]
-  congr 1
-  ext θ
-  simp [Pi.le_def]
-
-omit [Nonempty α] [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- For independent perturbations `θ b ∼ μ b`, an arm `j` and levels `z` and `c`, the probability
-that `θ j` exceeds `z` while no other perturbation exceeds `c` is
-`P(θ j > z) ∏_{a ≠ j} P(θ a ≤ c)`. -/
-lemma measure_pi_lt_and_forall_ne_le [DecidableEq α] (μ : α → Measure β)
-    [∀ a, IsProbabilityMeasure (μ a)] (j : α) (z c : β) :
-    Measure.pi μ {θ | z < θ j ∧ ∀ a ≠ j, θ a ≤ c} =
-      μ j (Set.Ioi z) * ∏ a ∈ Finset.univ.erase j, μ a (Set.Iic c) := by
-  have hset : {θ : α → β | z < θ j ∧ ∀ a ≠ j, θ a ≤ c} =
-      Set.univ.pi (Function.update (fun _ ↦ Set.Iic c) j (Set.Ioi z)) := by
-    ext θ
-    refine ⟨fun ⟨hj, h⟩ a _ ↦ ?_, fun h ↦ ⟨by simpa using h j (Set.mem_univ j), fun a ha ↦ by
-      simpa [ha] using h a (Set.mem_univ a)⟩⟩
-    rcases eq_or_ne a j with rfl | ha
-    · simpa using hj
-    · simpa [ha] using h a ha
-  rw [hset, Measure.pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j), Function.update_self]
-  congr 1
-  exact Finset.prod_congr rfl fun a ha ↦ by
-    rw [Function.update_of_ne (Finset.ne_of_mem_erase ha)]
-
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- For independent perturbations `θ b ∼ μ b`, an arm `j` and a level `c`,
 `P(θ j > c) ∏_{a ≠ j} P(θ a ≤ c) ≤ P(argmax θ = j)`. -/
@@ -203,7 +175,7 @@ lemma mul_prod_erase_le_measure_pi_argmax_eq [DecidableEq α] (μ : α → Measu
     [∀ a, IsProbabilityMeasure (μ a)] (j : α) (c : β) :
     μ j (Set.Ioi c) * ∏ a ∈ Finset.univ.erase j, μ a (Set.Iic c) ≤
       Measure.pi μ {θ | argmax θ = j} := by
-  rw [← measure_pi_lt_and_forall_ne_le]
+  rw [← Measure.pi_setOf_lt_and_forall_ne_le μ j c fun _ ↦ c]
   refine measure_mono fun θ ⟨hj, hθ⟩ ↦ ?_
   by_contra hne
   exact ((hθ _ hne).trans_lt hj).not_ge (isMaxOn_argmax θ (Set.mem_univ j))
@@ -219,7 +191,8 @@ lemma mul_measure_pi_forall_le_le_mul (μ : α → Measure β) [∀ a, IsProbabi
     μ j (Set.Ioi c) * Measure.pi μ {θ | ∀ a, θ a ≤ c} ≤
       μ j (Set.Iic c) * Measure.pi μ {θ | argmax θ = j} := by
   classical
-  rw [measure_pi_forall_le, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j), mul_left_comm]
+  rw [Measure.pi_setOf_forall_le μ fun _ ↦ c, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j),
+    mul_left_comm]
   gcongr
   exact mul_prod_erase_le_measure_pi_argmax_eq μ j c
 
@@ -343,26 +316,16 @@ lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopo
     calc _ = (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) := by
           rw [h1, one_mul]
       _ ≤ _ := by
-          rw [add_mul, measure_pi_forall_le, ← Finset.mul_prod_erase _ _ (Finset.mem_univ b)]
+          rw [add_mul, Measure.pi_setOf_forall_le μ fun _ ↦ c,
+            ← Finset.mul_prod_erase _ _ (Finset.mem_univ b)]
           gcongr
           exact mul_prod_erase_le_measure_pi_argmax_eq μ b c
   refine (measure_mono hsub).trans ((measure_union_le _ _).trans ?_)
   refine add_le_add ((measure_union_le _ _).trans (add_le_add ?_ ?_)) ?_
   · exact ((measurePreserving_eval μ b).measure_preimage measurableSet_Ioi.nullMeasurableSet).le
-  · rw [measure_pi_lt_and_forall_ne_le]
+  · rw [Measure.pi_setOf_lt_and_forall_ne_le μ b z fun _ ↦ c]
     gcongr
   · exact ((measurePreserving_eval μ a).measure_preimage measurableSet_Iic.nullMeasurableSet).le
-
-omit [Nonempty α] [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- If the laws `F x a` of independent perturbations depend measurably on `x`, then so does the
-probability that none of them exceeds a level `c`. -/
-lemma measurable_measure_pi_forall_le [TopologicalSpace β] [OrderClosedTopology β]
-    [OpensMeasurableSpace β] (hF : ∀ a, Measurable fun x ↦ F x a)
-    (hP : ∀ x a, IsProbabilityMeasure (F x a)) (c : β) :
-    Measurable fun x ↦ Measure.pi (F x) {θ | ∀ a, θ a ≤ c} := by
-  simp_rw [measure_pi_forall_le]
-  exact Finset.measurable_fun_prod _ fun a _ ↦
-    (Measure.measurable_coe measurableSet_Iic).comp (hF a)
 
 variable {𝓞 𝓨 : Type*} [MeasurableSpace 𝓞] [MeasurableSpace 𝓨]
   {F : (n : ℕ) → Hist 𝓞 α 𝓨 n × 𝓞 → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
@@ -475,8 +438,9 @@ lemma measure_action_eq_le_lintegral_add [IsProbabilityMeasure P] [TopologicalSp
         refine (measure_pi_argmax_eq_le_forall_le_add_ite_add (F t (X ω)) i c δ).trans_eq ?_
         simp [u, Set.indicator_apply]
     _ = _ := by
+        have := hP t
         have hQ : Measurable fun ω ↦ Measure.pi (F t (X ω)) {θ | ∀ a, θ a ≤ c} :=
-          (measurable_measure_pi_forall_le (hF t) (hP t) c).comp hX
+          (Measure.measurable_pi_setOf_forall_le (hF t) fun _ ↦ c).comp hX
         rw [lintegral_add_right _ measurable_const, lintegral_add_left hQ, lintegral_const,
           measure_univ, mul_one, h₂]
 
@@ -770,7 +734,7 @@ omit [IsFiniteMeasure P] in
 /-- [LS, Theorem 36.2] against a stochastic bandit, before the comparison with other arms: in the
 setting of `sum_lintegral_measure_pi_forall_le_le`, for an arm `i`, `E[T_i(n)]` is at most
 `1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`. -/
-private lemma lintegral_pullCount_le_sum_lintegral_add_sum
+lemma lintegral_pullCount_le_sum_lintegral_add_sum
     (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
     (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
     (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
@@ -907,8 +871,9 @@ theorem lintegral_streamMeasure_le_sum_measure_pullCount_eq_add [Nontrivial α]
     (h.measurable_history t).prodMk (h.measurable_obs t)
   have hp (t : ℕ) : Measurable (p t) :=
     (measurable_measure_pi_argmax_eq (hF t) (hP t) b).comp (hpast t)
-  have hQ (t : ℕ) : Measurable (Q t) :=
-    (measurable_measure_pi_forall_le (hF t) (hP t) c).comp (hpast t)
+  have hQ (t : ℕ) : Measurable (Q t) := by
+    have := hP t
+    exact (Measure.measurable_pi_setOf_forall_le (hF t) fun _ ↦ c).comp (hpast t)
   have hk : MeasurableSet {q : α → ℕ × ℝ | (q b).1 = k} :=
     ((measurable_fst.comp (measurable_pi_apply b)) (measurableSet_singleton k))
   have hrunw (t : ℕ) := lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq h t
@@ -987,9 +952,14 @@ theorem lintegral_streamMeasure_le_sum_measure_pullCount_eq_add [Nontrivial α]
         rw [lintegral_add_left hsum, lintegral_add_left (hI t), lintegral_const_mul K hIpQ,
           lintegral_add_left hIp, hIt,
           lintegral_finsetSum _ fun a _ ↦ hH a t]
+    _ = ∑ t ∈ Finset.range n, P {ω | pullCount A b t ω = k} +
+          K * (∑ t ∈ Finset.range n, ∫⁻ ω, I t ω * p t ω ∂P +
+            ∑ t ∈ Finset.range n, ∫⁻ ω, Q t ω ∂P) +
+          ∑ a ∈ Finset.univ.erase b, ∑ t ∈ Finset.range n, ∫⁻ ω, H a t ω ∂P := by
+        rw [Finset.sum_comm (s := Finset.univ.erase b)]
+        simp only [Finset.sum_add_distrib, Finset.mul_sum, mul_add]
     _ ≤ _ := by
-        rw [Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
-          Finset.sum_add_distrib, Finset.sum_comm, Finset.mul_sum]
+        rw [Finset.mul_sum]
         gcongr with a ha
         exact herr a ha
 

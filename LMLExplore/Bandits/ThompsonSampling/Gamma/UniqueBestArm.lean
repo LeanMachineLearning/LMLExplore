@@ -308,15 +308,14 @@ private lemma one_sub_mul_le_sum_measureReal_pullCount_eq_add [Nontrivial α] {�
   have hreal : E.toReal ≤ ∑ t ∈ range n, P.real {ω | pullCount A b t ω = k} +
       (c / z) ^ (κ b * k) * (1 + C) + E.toReal * η +
         δ⁻¹ * P.real {ω | pullCount A b n ω ≤ k} := by
-    refine ENNReal.toReal_le_of_le_ofReal (by positivity) (hmain.trans ?_)
-    rw [ENNReal.ofReal_add (by positivity) (by positivity),
-      ENNReal.ofReal_add (by positivity) (by positivity),
-      ENNReal.ofReal_add (by positivity) (by positivity),
-      ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ measureReal_nonneg, ENNReal.ofReal_mul (by positivity),
-      ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_mul (by positivity),
-      ENNReal.ofReal_toReal hEtop, ENNReal.ofReal_add zero_le_one hC, ENNReal.ofReal_one]
-    gcongr
-    all_goals rw [ofReal_measureReal]
+    have hle : E ≤ ∑ t ∈ range n, P {ω | pullCount A b t ω = k} +
+        ENNReal.ofReal ((c / z) ^ (κ b * k)) * (1 + ENNReal.ofReal C) + E * ENNReal.ofReal η +
+          ENNReal.ofReal δ⁻¹ * P {ω | pullCount A b n ω ≤ k} := hmain.trans (by gcongr)
+    have hsum : ∑ t ∈ range n, P {ω | pullCount A b t ω = k} ≠ ∞ :=
+      ENNReal.sum_ne_top.2 fun _ _ ↦ measure_ne_top _ _
+    refine (ENNReal.toReal_mono (by finiteness) hle).trans_eq ?_
+    simp (disch := first | positivity | finiteness) only [ENNReal.toReal_add, ENNReal.toReal_mul,
+      ENNReal.toReal_sum, ENNReal.toReal_ofReal, ENNReal.toReal_one, measureReal_def]
   have hE' := (ENNReal.ofReal_le_iff_le_toReal hEtop).1 hE
   have h1 := mul_le_mul_of_nonneg_left hE' (sub_pos.2 hη1).le
   linarith
