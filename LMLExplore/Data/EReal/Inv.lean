@@ -9,7 +9,7 @@ public import Mathlib.Data.EReal.Inv
 import Statlib.ForMathlib.EReal
 
 /-!
-# Dividing an extended real by a real
+# Division of extended reals
 
 ## Main statements
 

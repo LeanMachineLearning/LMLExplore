@@ -13,11 +13,12 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
+import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Dynamics.BirkhoffSum.Integrable
 import Mathlib.Dynamics.Ergodic.Function
 import Statlib.ForMathlib.EReal
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # Kingman's subadditive ergodic theorem
@@ -291,12 +292,6 @@ private lemma aemeasurable_superadditiveLimit (k : ℕ → α → ℝ≥0∞) :
     AEMeasurable (superadditiveLimit T μ k) μ :=
   ((measurable_superadditiveLimit k).mono (MeasurableSpace.invariants_le T) le_rfl).aemeasurable
 
-/-- The integral of a function with values in `[0, ∞]` divided by `n + 1`. -/
-private lemma lintegral_div_natCast_succ (f : α → ℝ≥0∞) (n : ℕ) :
-    ∫⁻ x, f x / (n + 1 : ℕ) ∂μ = (∫⁻ x, f x ∂μ) / (n + 1 : ℕ) := by
-  simp only [ENNReal.div_eq_inv_mul]
-  exact lintegral_const_mul' _ _ (by simp)
-
 /-- The set of the points where `k n x ≥ b n - C` for some `C` and infinitely many `n` is null
 measurable. -/
 private lemma nullMeasurableSet_frequently_le (hk : ∀ n ≠ 0, AEMeasurable (k n) μ) (b : ℝ≥0) :
@@ -348,7 +343,7 @@ private lemma mul_measure_le_setLIntegral (hT : MeasurePreserving T μ μ)
   · rw [Measure.restrict_apply_univ] at h
     refine (mul_le_mul_right hd.le _).trans (h.trans (iSup_le fun n ↦ ?_))
     rw [← setLIntegral_condLExp (MeasurableSpace.invariants_le T) μ _
-      (MeasurableSpace.measurableSet_invariants.2 ⟨hs, hTs⟩), ← lintegral_div_natCast_succ]
+      (MeasurableSpace.measurableSet_invariants.2 ⟨hs, hTs⟩), ← lintegral_div_const _ (by simp)]
     exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
   · filter_upwards [ae_restrict_of_ae hb, ae_restrict_mem hs] with x hx hxs
     obtain ⟨C, hC⟩ := hx hxs
@@ -464,7 +459,8 @@ private lemma lintegral_superadditiveLimit_le_liminf (hT : MeasurePreserving T �
     (hsup : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, k m x + k n (T^[m] x) ≤ k (m + n) x) :
     ∫⁻ x, superadditiveLimit T μ k x ∂μ ≤
       liminf (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) atTop := by
-  simp only [← lintegral_div_natCast_succ]
+  have hn (n : ℕ) : ((n + 1 : ℕ) : ℝ≥0∞) ≠ 0 := by simp
+  simp only [← lintegral_div_const _ (hn _)]
   refine (lintegral_congr_ae ?_).trans_le
     (lintegral_liminf_le' fun n ↦ (hk _ n.succ_ne_zero).div_const _)
   filter_upwards [hT.ae_tendsto_div_of_superadditive hk hsup] with x hx
@@ -478,7 +474,7 @@ private lemma lintegral_superadditiveLimit (hT : MeasurePreserving T μ μ)
   refine le_antisymm ((hT.lintegral_superadditiveLimit_le_liminf hk hsup).trans
     (liminf_le_of_frequently_le' (.of_forall fun n ↦
       le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n))) (iSup_le fun n ↦ ?_)
-  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_natCast_succ]
+  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_const _ (by simp)]
   exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
 
 end Superadditive
@@ -558,11 +554,8 @@ private lemma iInf_eintegral_div_eq (hT : MeasurePreserving T μ μ) {f : α →
   have hint : ∫ᵉ x, g (n + 1) x ∂μ =
       ((n + 1 : ℕ) * ∫ x, f x ∂μ : ℝ) - ((∫⁻ x, k (n + 1) x ∂μ : ℝ≥0∞) : EReal) := by
     rw [eintegral_congr_ae (hgk.mono fun x hx ↦ hx _ n.succ_ne_zero),
-      eintegral_sub hS.aemeasurable.coe_real_ereal (hk _ n.succ_ne_zero).coe_ereal_ennreal
-        (eintegrable_of_nonneg fun x ↦ EReal.coe_ennreal_nonneg _) (.inl ?_) (.inl ?_),
-      eintegral_eq_integral hS, eintegral_coe_ennreal]
-    · rw [hT.integral_birkhoffSum hf, nsmul_eq_mul]
-    all_goals simp [eintegral_eq_integral hS]
+      eintegral_coe_sub_coe_ennreal hS (hk _ n.succ_ne_zero), hT.integral_birkhoffSum hf,
+      nsmul_eq_mul]
   have hn : (0 : ℝ) < (n + 1 : ℕ) := by positivity
   rw [hint, EReal.sub_div_of_nonneg_right (Nat.cast_nonneg' _),
     EReal.coe_ennreal_div (by exact_mod_cast n.succ_ne_zero)]
@@ -606,14 +599,9 @@ theorem exists_ae_tendsto_div_of_subadditive (hT : MeasurePreserving T μ μ)
       (measurable_superadditiveLimit k).coe_ereal_ennreal, fun x ↦ ?_,
     hT.ae_tendsto_div_condExp_sub hf hk hsup hgk, ?_⟩
   · exact (EReal.sub_le_sub le_rfl (EReal.coe_ennreal_nonneg _)).trans_lt (by simp)
-  · have hE : Integrable μ[f | MeasurableSpace.invariants T] μ := integrable_condExp
-    rw [hT.iInf_eintegral_div_eq hf hk hgk, ← hT.lintegral_superadditiveLimit hk hsup,
+  · rw [hT.iInf_eintegral_div_eq hf hk hgk, ← hT.lintegral_superadditiveLimit hk hsup,
       ← integral_condExp (MeasurableSpace.invariants_le T)]
-    rw [eintegral_sub hE.aemeasurable.coe_real_ereal
-        (aemeasurable_superadditiveLimit k).coe_ereal_ennreal
-        (eintegrable_of_nonneg fun x ↦ EReal.coe_ennreal_nonneg _) (.inl ?_) (.inl ?_),
-      eintegral_eq_integral hE, eintegral_coe_ennreal]
-    all_goals simp [eintegral_eq_integral hE]
+    exact eintegral_coe_sub_coe_ennreal integrable_condExp (aemeasurable_superadditiveLimit k)
 
 end Subadditive
 
