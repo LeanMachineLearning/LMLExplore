@@ -43,8 +43,9 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
   implies `μ = ν`.
 * `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map.
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
-  `klIntegral`, and `ProbabilityTheory.klIntegral_anti_right`: the antitonicity of `klIntegral` in
-  its second argument.
+  `klIntegral`.
+* `ProbabilityTheory.klIntegral_anti_right`: for an s-finite `μ` and a finite `ν'` with `ν ≤ ν'`,
+  `klIntegral μ ν' ≤ klIntegral μ ν`.
 * `ProbabilityTheory.klIntegral_smul_right`: for a σ-finite `ν` and `c ∈ (0, ∞)`,
   `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`.
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_rnDeriv`: for `μ ≪ ν`, `klIntegral μ ν` is the
@@ -270,18 +271,21 @@ theorem klIntegral_eq_iSup_integral_sub_integral_exp_add :
     exact (EReal.coe_le_coe_iff.2 htg.le).trans
       (le_iSup₂_of_le g hg (le_iSup_of_le ⟨N, hgN⟩ le_rfl))
 
-omit [IsFiniteMeasure ν] in
-/-- `klIntegral μ ν` is antitone in `ν`, on finite measures: a larger reference measure gives a
-smaller divergence. -/
-theorem klIntegral_anti_right {ν' : Measure Ω} [IsFiniteMeasure ν'] (h : ν ≤ ν') :
+omit [IsFiniteMeasure μ] [IsFiniteMeasure ν] in
+/-- `klIntegral μ ν` is antitone in `ν`: for an s-finite measure `μ`, a larger finite reference
+measure gives a smaller divergence. -/
+theorem klIntegral_anti_right {ν' : Measure Ω} [SFinite μ] [IsFiniteMeasure ν'] (h : ν ≤ ν') :
     klIntegral μ ν' ≤ klIntegral μ ν := by
-  have : IsFiniteMeasure ν := isFiniteMeasure_of_le ν' h
-  rw [klIntegral_eq_iSup_integral_sub_integral_exp_add,
-    klIntegral_eq_iSup_integral_sub_integral_exp_add]
-  refine iSup₂_mono fun f hf ↦ iSup_mono fun ⟨C, hC⟩ ↦ EReal.coe_le_coe_iff.2 ?_
-  have := integral_mono_measure h (ae_of_all _ fun x ↦ (Real.exp_pos (f x)).le)
-    (LMLExplore.integrable_exp_of_abs_le hf hC _)
-  linarith
+  rcases eq_or_ne (klIntegral μ ν) ⊤ with h_top | h_top
+  · rw [h_top]
+    exact le_top
+  have h_ac : μ ≪ ν := absolutelyContinuous_of_klIntegral_ne_top h_top
+  have h_ac' : μ ≪ ν' := h_ac.trans h.absolutelyContinuous
+  have h_int : Integrable (llr μ ν) μ := integrable_llr_of_klIntegral_ne_top h_top
+  have h_le : llr μ ν' ≤ᵐ[μ] llr μ ν := llr_anti_right h_ac h
+  have h_int' : Integrable (llr μ ν') μ := integrable_llr_of_ae_le h_ac' h_int h_le
+  rw [klIntegral_of_ac_of_integrable h_ac' h_int', klIntegral_of_ac_of_integrable h_ac h_int]
+  exact EReal.coe_le_coe_iff.2 (integral_mono_ae h_int' h_int h_le)
 
 omit [IsFiniteMeasure ν] in
 /-- Multiplying the reference measure by a constant `c ∈ (0, ∞)` subtracts `log c * μ univ` from
