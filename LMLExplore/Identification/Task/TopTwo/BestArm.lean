@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Task.BestArm.Basic
+public import LMLExplore.Identification.Task.BestArm.ExpFamily
 public import LMLExplore.Identification.Task.TopTwo.Basic
 
 /-!
@@ -19,16 +19,16 @@ family with divergence `d`, at a vector of means `μ` of the family with unique 
 for `β > 0`, there is at most one `β`-optimal allocation, and exactly one for `β ∈ (0, 1]` as soon
 as there are two arms, and that it is characterized by the equality of the costs of the pairs
 `(a, b)`, `b ≠ a` [R16, Proposition 7]. That a `β`-optimal allocation equalizes these costs,
-`LMLExplore.Identification.betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc`, is proved in
-`LMLExplore/Identification/Task/BestArm/Basic.lean`, where it gives the equalization property of the
-optimal allocation [GK16, Lemma 4] as the case `β = w a`.
+`betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc`,
+is proved in `LMLExplore/Identification/Task/BestArm/ExpFamily.lean`, next to the equalization
+property of the optimal allocation [GK16, Lemma 4], the case `β = w a`.
 
 By the closed form [GK16, Lemma 3] of the cost of the alternatives, on the allocations with
 `w a = β`, `D(μ, w, ¬a) = min_{b ≠ a} C_b(w b)`, where `C_b(x) = β d(μ a, m_b) + x d(μ b, m_b)`
 with `m_b = (β μ a + x μ b) / (β + x)` is the cost of the alternatives in which `b` beats `a`. Each
-`C_b` is strictly increasing (`MeasureTheory.Measure.strictMonoOn_expFamilyPairCost`), so that the
-weights of an allocation that equalizes these costs are determined by their common value, and the
-constraint `∑ b ≠ a, w b = 1 - β` determines that value.
+`C_b` is strictly increasing (`LMLExplore.Identification.strictMonoOn_expFamilyPairCost`), so that
+the weights of an allocation that equalizes these costs are determined by their common value, and
+the constraint `∑ b ≠ a, w b = 1 - β` determines that value.
 
 For `β ∈ (0, 1)`, the `β`-value `D_β(μ, ¬a)`, the inverse of the `β`-characteristic time, is
 positive, and the `β`-optimal allocation gives a positive proportion to every arm. The `β`-optimal
@@ -91,14 +91,16 @@ theorem betaAnswerValue_baiTask_restrict_pos (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ �
     (ha : ∀ b ≠ a, μ b < μ a) (hba : b ≠ a) (hβ : β ∈ Set.Ioo 0 1) :
     0 < ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).betaAnswerValue μ a a β :=
   (ENNReal.mul_pos (by simpa using lt_min hβ.1 (sub_pos.2 hβ.2))
-    (answerValue_baiTask_restrict_pos ν hT hμ hν ha).ne').trans_le
+    (answerValue_baiTask_restrict_pos ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hμ hν ha).ne').trans_le
     (IdentTask.ofReal_min_mul_answerValue_le_betaAnswerValue _ hba μ a β)
 
 /-- For arms in an exponential family (as in `altCost_baiTask_restrict_eq_iInf_expFamilyPairCost`),
 a vector of means `μ` of the family with unique best arm `a` and `β > 0`, the costs
 `β d(μ a, m_b) + w b d(μ b, m_b)` and `β d(μ a, m'_c) + w' c d(μ c, m'_c)` of the pairs `(a, b)`
 and `(a, c)`, `b, c ≠ a`, at two `β`-optimal allocations `w` and `w'` are equal: both are the
-`β`-value `D_β(μ, ¬a)` (`betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc`). -/
+`β`-value `D_β(μ, ¬a)`
+(`betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc`). -/
 theorem expFamilyPairCost_eq_of_mem_betaOptAlloc_baiTask_restrict
     (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T)
     (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
@@ -113,8 +115,10 @@ theorem expFamilyPairCost_eq_of_mem_betaOptAlloc_baiTask_restrict
   have hw0' := (mem_simplex_iff.1 ((IdentTask.mem_betaOptAlloc_iff _).1 hw').1).1
   exact (ENNReal.ofReal_eq_ofReal_iff (expFamilyPairCost_nonneg (hμ a) (hμ b) hβ.le (hw0 b))
     (expFamilyPairCost_nonneg (hμ a) (hμ c) hβ.le (hw0' c))).1
-    ((betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc ν hT hμ hν ha hβ hw hba).symm.trans
-      (betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc ν hT hμ hν ha hβ hw' hca))
+    ((betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc ν hT hμ hν ha hβ
+      hw hba).symm.trans
+        (betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc ν hT hμ hν ha
+          hβ hw' hca))
 
 /-- **The `β`-optimal allocations of best arm identification** [R16, Proposition 7]. For arms in
 an exponential family (as in `altCost_baiTask_restrict_eq_iInf_expFamilyPairCost`), a vector of
@@ -139,7 +143,9 @@ theorem mem_betaOptAlloc_baiTask_restrict_iff (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ �
   have hw0 := (mem_simplex_iff.1 hws).1
   -- A `β`-optimal allocation `u` exists, since the cost of the alternatives is continuous in the
   -- allocation and `w` has `w a = β`.
-  obtain ⟨u, hu_mem, hu_max⟩ := ((continuousOn_altCost_baiTask_restrict_left ν hT hμ hν ha').mono
+  obtain ⟨u, hu_mem, hu_max⟩ := ((continuousOn_altCost_baiTask_restrict_left ν
+    (fun _ ↦ isDivergenceOn_expFamilyDiv hT) Measure.convex_expFamilyMeans.ordConnected
+    hμ hν ha').mono
     ((Set.sep_subset _ _).trans simplex_subset_nonneg)).upperSemicontinuousOn.exists_isMaxOn
     ⟨w, Set.mem_sep_iff.2 ⟨hws, hwa⟩⟩ (isCompact_setOf_mem_simplex_apply_eq a β)
   have hu := task.mem_betaOptAlloc_iff_isMaxOn.2 ⟨hu_mem, hu_max⟩
@@ -148,8 +154,8 @@ theorem mem_betaOptAlloc_baiTask_restrict_iff (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ �
   refine task.mem_betaOptAlloc_iff_isMaxOn.2 ⟨Set.mem_sep_iff.2 ⟨hws, hwa⟩, fun v hv ↦ ?_⟩
   refine (isMaxOn_iff.1 hu_max v hv).trans ?_
   dsimp only
-  rw [altCost_baiTask_restrict_eq_inf ν hT hμ hν ha' hu0, hua,
-    altCost_baiTask_restrict_eq_inf ν hT hμ hν ha' hw0, hwa]
+  rw [altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha' hu0, hua,
+    altCost_baiTask_restrict_eq_inf_expFamilyPairCost ν hT hμ hν ha' hw0, hwa]
   refine Finset.le_inf fun b hb ↦ ?_
   have hba := (Finset.mem_filter.1 hb).2
   refine (Finset.inf_le hb).trans (ENNReal.ofReal_le_ofReal (not_lt.1 fun hlt ↦ ?_))
@@ -199,8 +205,9 @@ theorem subsingleton_betaOptAlloc_baiTask_restrict (hT : ∀ c, ¬ T =ᵐ[ρ] fu
 exponential family (as in `altCost_baiTask_restrict_eq_iInf_expFamilyPairCost`), a vector of means
 `μ` of the family with unique best arm `a` and `β ∈ (0, 1]`, there is exactly one `β`-optimal
 allocation of the answer `a` with the arm `a`, as soon as there is an arm `b ≠ a`. It equalizes the
-costs of the pairs of arms (`betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc`) and, for
-`β < 1`, has positive entries (`pos_of_mem_betaOptAlloc_baiTask_restrict`). -/
+costs of the pairs of arms
+(`betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc`) and, for `β < 1`, has
+positive entries (`pos_of_mem_betaOptAlloc_baiTask_restrict`). -/
 theorem exists_betaOptAlloc_baiTask_restrict_eq_singleton (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
     (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T)
     (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ ρ.expFamilyMeans T) →
@@ -210,7 +217,8 @@ theorem exists_betaOptAlloc_baiTask_restrict_eq_singleton (hT : ∀ c, ¬ T =ᵐ
       {w} := by
   have ha' := apply_le_of_forall_ne_lt ha
   obtain ⟨w, hw⟩ := IdentTask.betaOptAlloc_nonempty _
-    ((continuousOn_altCost_baiTask_restrict_left ν hT hμ hν ha').mono
+    ((continuousOn_altCost_baiTask_restrict_left ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hμ hν ha').mono
       simplex_subset_nonneg).upperSemicontinuousOn hba (Set.Ioc_subset_Icc_self hβ)
   exact ⟨w, (subsingleton_betaOptAlloc_baiTask_restrict ν hT hμ hν ha hβ.1).eq_singleton_of_mem hw⟩
 
@@ -230,7 +238,8 @@ theorem pos_of_mem_betaOptAlloc_baiTask_restrict (hT : ∀ c, ¬ T =ᵐ[ρ] fun 
   · exact hwa ▸ hβ.1
   -- If `w c = 0`, the pair `(a, c)` costs nothing, so that the `β`-value vanishes.
   refine ((mem_simplex_iff.1 hws).1 c).lt_of_ne' fun hc ↦ ?_
-  have h := betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc ν hT hμ hν ha hβ.1 hw hca
+  have h := betaAnswerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_betaOptAlloc ν hT hμ hν ha
+    hβ.1 hw hca
   rw [hc, expFamilyPairCost_eq_zero (Or.inr rfl), ENNReal.ofReal_zero] at h
   exact (betaAnswerValue_baiTask_restrict_pos ν hT hμ hν ha hca hβ).ne' h
 

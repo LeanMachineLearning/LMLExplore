@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.Instances
-public import LMLExplore.Identification.Task.BestArm.Basic
+public import LMLExplore.Identification.Task.BestArm.ExpFamily
 public import LMLExplore.Identification.Task.GaussianLinear
 import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 import LMLExplore.Algebra.Order.Field.Basic
@@ -159,7 +159,9 @@ theorem charTime_baiTask_gaussianBandit_ne_top (hσ2 : σ2 ≠ 0) (ha : ∀ b �
     (baiTask (Bandits.gaussianBandit · σ2) id).charTime μ ≠ ∞ := by
   rw [charTime_baiTask_eq_inv_answerValue _ id ha, ne_eq, ENNReal.inv_eq_top,
     ← restrict_baiTask_gaussianBandit hσ2]
-  exact (answerValue_baiTask_restrict_pos _ (not_ae_eq_const_gaussianReal 0 hσ2)
+  exact (answerValue_baiTask_restrict_pos _
+    (fun _ ↦ isDivergenceOn_expFamilyDiv (not_ae_eq_const_gaussianReal 0 hσ2))
+    Measure.convex_expFamilyMeans.ordConnected
     (fun c ↦ mem_expFamilyMeans_gaussianReal 0 hσ2 (μ c))
     (fun μ' _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ') ha).ne'
 
