@@ -357,8 +357,8 @@ private lemma exists_tsum_measure_compl_ne_top_empMean'_mem_Ioo_and_mul_expFamil
           ENNReal.ofReal (subLogInv ((1 + 1) * log n)) := by
   have := Fintype.ofFinite α
   have hE₁ := tsum_measure_exists_exists_le_pullCount_and_empMean_notMem_Ioo_ne_top
-    (m := fun n ↦ ⌈δ * n⌉₊) h (fun c ↦ hν c) hμ (fun c ↦ (hr_mem c).1) (fun c ↦ (hr_mem c).2)
-    (fun c ↦ sub_lt_self _ hr) (fun c ↦ lt_add_of_pos_right _ hr)
+    (m := fun n ↦ ⌈δ * n⌉₊) h measurable_id (fun c ↦ hν c) hμ (fun c ↦ (hr_mem c).1)
+    (fun c ↦ (hr_mem c).2) (fun c ↦ sub_lt_self _ hr) (fun c ↦ lt_add_of_pos_right _ hr)
     (tendsto_natCeil_mul_div_log hδ)
   have hE₂ := ne_top_of_le_ne_top ENNReal.ofReal_ne_top
     (tsum_measure_exists_mem_exists_subLogInv_le_pullCount_mul_expFamilyRate_le h univ

@@ -10,6 +10,7 @@ public import LMLExplore.Analysis.InnerProductSpace.RankOne
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousLinearMap
 public import TauCeti.Analysis.InnerProductSpace.Frame
 public import TauCeti.Analysis.InnerProductSpace.Spectrum
+import LMLExplore.Analysis.Normed.Group.Basic
 
 /-!
 # Design operators of regularized least squares
@@ -293,8 +294,7 @@ theorem det_designOp_le_of_norm_le (hV₀ : V₀.IsPositive) (x : ℕ → E) {t 
     LinearMap.det (designOp V₀ x t : E →ₗ[ℝ] E) ≤
       ((LinearMap.trace ℝ E (V₀ : E →ₗ[ℝ] E) + t * L ^ 2) / finrank ℝ E) ^ finrank ℝ E := by
   have hsum : ∑ s ∈ range t, ‖x s‖ ^ 2 ≤ t * L ^ 2 := by
-    simpa using sum_le_card_nsmul (range t) _ (L ^ 2) fun s hs ↦
-      pow_le_pow_left₀ (norm_nonneg _) (hx s (mem_range.1 hs)) 2
+    simpa using sum_norm_sq_le_card_mul (range t) fun s hs ↦ hx s (mem_range.1 hs)
   refine (det_designOp_le hV₀ x t).trans (pow_le_pow_left₀ ?_ ?_ _)
   · exact div_nonneg (add_nonneg hV₀.toLinearMap.trace_nonneg (sum_nonneg fun _ _ ↦ by positivity))
       (Nat.cast_nonneg _)

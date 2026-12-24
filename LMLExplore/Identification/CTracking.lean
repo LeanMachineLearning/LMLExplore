@@ -52,7 +52,8 @@ In the namespace `LMLExplore.Identification.CTracking`, along every run of `cTra
 * `abs_pullCount_sub_sum_le_mul_one_add_sqrt`, `sqrt_add_sub_le_pullCount`: the guarantees of
   C-tracking [GK16, Lemma 7].
 * `sqrt_div_two_le_pullCount`: almost surely, after `n ≥ 16 K²` rounds, every arm has at least
-  `√n / 2` pulls.
+  `√n / 2` pulls; `ae_history_mem_exploredHist` states it as the membership of the histories of
+  the run in `exploredHist`.
 * `tendsto_pullCount_atTop`: almost surely, every arm is pulled infinitely often.
 * `tendsto_pullCount_div_sub_inv_mul_sum`, `tendsto_pullCount_div`: almost surely, the
   proportions of pulls get close to the averages of the targets, and converge to the limit of the
@@ -212,6 +213,14 @@ theorem sqrt_div_two_le_pullCount (h : IsAlgEnvSeq O A Y (cTracking w hw) env P)
     Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg _))
   linarith [hω n a]
 
+/-- **Forced exploration of C-tracking**, in terms of histories. If the targets are allocations,
+then almost surely, for every `n ≥ 16 K²`, every arm has at least `√n / 2` pulls in the history of
+the first `n` rounds. -/
+theorem ae_history_mem_exploredHist (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
+    ∀ᵐ ω ∂P, ∀ n ≥ 16 * Fintype.card α ^ 2, history O A Y n ω ∈ exploredHist α 𝓨 n :=
+  (sqrt_div_two_le_pullCount hw0 hw1 h).mono fun _ hω n hn ↦
+    history_mem_exploredHist_iff.2 (hω n hn)
+
 /-- If the targets are allocations, then almost surely, C-tracking pulls every arm infinitely
 often. -/
 theorem tendsto_pullCount_atTop (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
@@ -277,9 +286,10 @@ theorem tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top (hw0 : ∀ n h a, 0 ≤
       Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg _))
     linarith [hω (t₀ T) a]
   -- Forced exploration is sufficient exploration on the sure event.
-  simpa only [Set.univ_inter] using Identification.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top
-    h hν hμ hl hu hlμ hμu (G := fun _ ↦ Set.univ)
-    (fun T ↦ (h_forced T).mono fun _ hω _ ↦ hω) (Real.tendsto_natCeil_sub_div_log _ ht₀)
+  simpa only [Set.univ_inter, id_eq] using
+    Identification.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top
+      h measurable_id hν hμ hl hu hlμ hμu (G := fun _ ↦ Set.univ)
+      (fun T ↦ (h_forced T).mono fun _ hω _ ↦ hω) (Real.tendsto_natCeil_sub_div_log _ ht₀)
 
 end CTracking
 

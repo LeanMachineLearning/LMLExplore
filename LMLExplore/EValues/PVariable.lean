@@ -77,6 +77,8 @@ p-variable is stochastically larger than the uniform law on `[0, 1]`.
   (`ProbabilityTheory.setLIntegral_Icc_min_one_div`), which is the calibration behind the
   FDR-linking theorem of [Su18], and `ProbabilityTheory.IsPVar.lintegral_min_inv_le`: for `a ≥ 1`,
   the expectation of `min p⁻¹ a` is at most `1 + log a`.
+* `ProbabilityTheory.IsPVar.lintegral_inv_rpow_le`: for `0 ≤ r < 1`, the expectation of `p⁻¹ ^ r`
+  is at most `1 / (1 - r)`.
 
 ## References
 
@@ -577,5 +579,20 @@ theorem IsPVar.lintegral_min_inv_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P un
         simpa [ENNReal.toReal_ofReal ha0.le] using h
     _ = ENNReal.ofReal (1 + Real.log a) := by
         rw [← ENNReal.ofReal_mul ha0.le, mul_inv_cancel_left₀ ha0.ne']
+
+/-- **Moments of the inverse of a p-variable.** For a p-variable `p`, a measure of the null of mass
+at most one and `0 ≤ r < 1`, the expectation of `p⁻¹ ^ r` is at most `1 / (1 - r)`, its value for a
+uniform variable on `[0, 1]`. -/
+theorem IsPVar.lintegral_inv_rpow_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ ≤ 1) {r : ℝ}
+    (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    ∫⁻ ω, (p ω)⁻¹ ^ r ∂P ≤ ENNReal.ofReal (1 - r)⁻¹ := by
+  refine (hp.lintegral_comp_le hP hP1 (f := fun x ↦ x⁻¹ ^ r) fun x y hxy ↦ by
+    dsimp only
+    gcongr).trans_eq ?_
+  rw [← setLIntegral_congr Ioo_ae_eq_Icc, setLIntegral_congr_fun measurableSet_Ioo
+    (g := fun x ↦ ENNReal.ofReal (x ^ (-r))) fun x hx ↦ by
+      rw [ENNReal.inv_rpow, ← ENNReal.rpow_neg, ENNReal.ofReal_rpow_of_pos hx.1],
+    TauCeti.lintegral_ofReal_rpow_Ioo (by linarith) zero_le_one]
+  rw [Real.one_rpow, one_div, neg_add_eq_sub]
 
 end ProbabilityTheory
