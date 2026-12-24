@@ -12,13 +12,13 @@ public import Mathlib.Topology.UniformSpace.Cauchy
 
 ## Main statements
 
-* `IsComplete.inter_isClosed`: the intersection of a complete set and a closed set is complete.
+* `IsComplete.inter_right`: the intersection of a complete set and a closed set is complete.
 -/
 
 public section
 
 /-- The intersection of a complete set and a closed set is complete. -/
-theorem IsComplete.inter_isClosed {α : Type*} [UniformSpace α] {s t : Set α} (hs : IsComplete s)
+theorem IsComplete.inter_right {α : Type*} [UniformSpace α] {s t : Set α} (hs : IsComplete s)
     (ht : IsClosed t) : IsComplete (s ∩ t) := by
   intro f hf hfst
   obtain ⟨x, hxs, hfx⟩ := hs f hf (hfst.trans (Filter.principal_mono.2 Set.inter_subset_left))

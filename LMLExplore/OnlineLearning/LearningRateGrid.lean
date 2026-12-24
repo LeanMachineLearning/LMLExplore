@@ -57,7 +57,7 @@ The descents are indexed from `0`: the radius `R * 2 ^ j` is that of the descent
 [Ora, Algorithm 6.5]. The book takes `V` to be the whole space `ℝ ^ d`; here `V` is any complete
 convex set containing `0`, in any real inner product space. The bound of [Ora, Theorem 6.37] is
 `max (2 ‖u‖) R * L * (√n * (1 + 2 √(3 + log n)) + 15 + 5 log n)`. The constants here are smaller,
-because the regret bound `regret_run_multiScaleExperts_le_sqrt` of the experts algorithm has a
+because the regret bound `regret_run_tunedMultiScaleExperts_le_sqrt` of the experts algorithm has a
 better second-order term than that of [Ora, Section 6.9], for a slightly different learning rate,
 and because `1 + log (2 ^ N - 1) ≤ (5 + log n) / 2` for the number `N = ⌈log₂ √n⌉ + 1` of descents.
 
@@ -84,21 +84,17 @@ variable {C E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [Fint
 projected online subgradient descent from `0` on the points of `V` of norm at most `d j`, with the
 learning rate `d j / (L √n)`. All the descents receive the feedback `g` of the combination, a
 subgradient of the loss at its play. The combination is that of the multi-scale experts learner
-with the scales `L * d j`, for the losses `⟪g, x j⟫` of the plays `x j` of the descents, with the
-initial weights and the learning rate of `regret_run_multiScaleExperts_le_sqrt`. The index `i` is
-intended to be that of the smallest radius. -/
+tuned to the horizon `n` (`tunedMultiScaleExperts`) with the scales `L * d j`, for the losses
+`⟪g, x j⟫` of the plays `x j` of the descents. The index `i` is intended to be that of the smallest
+radius. -/
 noncomputable def multiScaleSubgradientDescent (V : Set E) (L : ℝ) (d : ι → ℝ) (i : ι) (n : ℕ) :
     OnlineLearner C E E :=
-  (multiScaleExperts (fun j ↦ L * d j)
-    (1 / (2 + √(n / (1 + log ((∑ j, L * d j) / (L * d i))))))
-    (multiScalePrior (fun j ↦ L * d j) i)).combination (fun g ↦ innerₛₗ ℝ g)
+  (tunedMultiScaleExperts (fun j ↦ L * d j) i n).combination (fun g ↦ innerₛₗ ℝ g)
     fun j ↦ onlineSubgradientDescent (V ∩ closedBall 0 (d j)) (fun _ ↦ d j / (L * √n)) 0
 
 lemma multiScaleSubgradientDescent_def (V : Set E) (L : ℝ) (d : ι → ℝ) (i : ι) (n : ℕ) :
     multiScaleSubgradientDescent (C := C) V L d i n =
-      (multiScaleExperts (fun j ↦ L * d j)
-        (1 / (2 + √(n / (1 + log ((∑ j, L * d j) / (L * d i))))))
-        (multiScalePrior (fun j ↦ L * d j) i)).combination (fun g ↦ innerₛₗ ℝ g)
+      (tunedMultiScaleExperts (fun j ↦ L * d j) i n).combination (fun g ↦ innerₛₗ ℝ g)
         fun j ↦ onlineSubgradientDescent (V ∩ closedBall 0 (d j)) (fun _ ↦ d j / (L * √n)) 0 :=
   (rfl)
 
@@ -107,10 +103,8 @@ lemma run_multiScaleSubgradientDescent_mem (hV : Convex ℝ V) (hV0 : 0 ∈ V) (
     (hd : ∀ j, 0 < d j) (hi : ∀ j, d i ≤ d j) (c : ℕ → C) (g : ℕ → E) (t : ℕ) :
     (multiScaleSubgradientDescent V L d i n).run c g t ∈ V := by
   rw [multiScaleSubgradientDescent_def, run_combination]
-  have hp := mem_simplex_iff.1 <| run_multiScaleExperts_mem (c := fun j ↦ L * d j)
-    (η := 1 / (2 + √(n / (1 + log ((∑ j, L * d j) / (L * d i))))))
-    (multiScalePrior_mem_simplex (fun j ↦ mul_pos hL (hd j))
-      fun j ↦ mul_le_mul_of_nonneg_left (hi j) hL.le) c
+  have hp := mem_simplex_iff.1 <| run_tunedMultiScaleExperts_mem (c := fun j ↦ L * d j)
+    (fun j ↦ mul_pos hL (hd j)) (fun j ↦ mul_le_mul_of_nonneg_left (hi j) hL.le) n c
     (fun s k ↦ innerₛₗ ℝ (g s) ((onlineSubgradientDescent (V ∩ closedBall 0 (d k))
       (fun _ ↦ d k / (L * √n)) 0).run c g s)) t
   refine hV.sum_mem (fun j _ ↦ hp.1 j) hp.2 fun j _ ↦ ?_
@@ -132,20 +126,21 @@ theorem regret_run_multiScaleSubgradientDescent_le (hVc : IsComplete V) (hV : Co
     regret ℓ ((multiScaleSubgradientDescent V L d i n).run c g) u n ≤
       d j * L * (√n * (1 + 2 * √(1 + log ((∑ k, d k) / d i))) +
         2 * (1 + log ((∑ k, d k) / d i))) := by
-  -- Step 1: linearize the losses at the plays of the combination
-  have h_lin := sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt ℓ _ _ hg hu
-  rw [regret_def]
-  refine h_lin.trans ?_
   rcases hL.eq_or_lt with rfl | hL0
-  · rw [mul_zero, zero_mul]
-    exact (sum_eq_zero fun t ht ↦ by simp [norm_le_zero_iff.1 (hgL t (mem_range.1 ht))]).le
+  · -- the subgradients vanish
+    rw [mul_zero, zero_mul]
+    exact regret_nonpos_of_hasSubgradientWithinAt_zero
+      (fun t ht ↦ by simpa [norm_le_zero_iff.1 (hgL t ht)] using hg t ht) hu
+  -- Step 1: linearize the losses at the plays of the combination
+  rw [regret_def]
+  refine (sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt ℓ _ _ hg hu).trans ?_
   let A (k : ι) : OnlineLearner C E E :=
     onlineSubgradientDescent (V ∩ closedBall 0 (d k)) (fun _ ↦ d k / (L * √n)) 0
   have hA0 (k : ι) : (0 : E) ∈ V ∩ closedBall 0 (d k) := ⟨hV0, mem_closedBall_self (hd k).le⟩
   have hA (k : ι) (t : ℕ) : (A k).run c g t ∈ V ∩ closedBall 0 (d k) :=
     run_onlineSubgradientDescent_mem (hA0 k) c g t
   -- Step 2: the regret of the experts algorithm against the expert `j`, of scale `L * d j`
-  have h_meta := regret_run_multiScaleExperts_le_sqrt (c := fun k ↦ L * d k) (i := i)
+  have h_meta := regret_run_tunedMultiScaleExperts_le_sqrt (c := fun k ↦ L * d k) (i := i)
     (fun k ↦ mul_pos hL0 (hd k)) (fun k ↦ mul_le_mul_of_nonneg_left (hi k) hL) (n := n) c
     (ℓ := fun t k ↦ innerₛₗ ℝ (g t) ((A k).run c g t))
     (fun t ht k ↦ (abs_real_inner_le_norm _ _).trans <|
@@ -157,12 +152,11 @@ theorem regret_run_multiScaleSubgradientDescent_le (hVc : IsComplete V) (hV : Co
     (fun _ _ ↦ hasSubgradientWithinAt_linear _) hgL
     (fun t _ ↦ ⟨hA j (t + 1),
       isMinOn_run_onlineSubgradientDescent_of_complete_convex ⟨0, hA0 j⟩
-        (hVc.inter_isClosed isClosed_closedBall) (hV.inter (convex_closedBall 0 (d j))) c g t⟩)
+        (hVc.inter_right isClosed_closedBall) (hV.inter (convex_closedBall 0 (d j))) c g t⟩)
     ⟨hu, mem_closedBall_zero_iff.2 huj⟩ (by simpa [A] using huj)
   -- Step 4: add the two regrets
-  have h_split := regret_run_combination (multiScaleExperts (fun k ↦ L * d k)
-    (1 / (2 + √(n / (1 + log ((∑ k, L * d k) / (L * d i))))))
-    (multiScalePrior (fun k ↦ L * d k) i)) (fun g ↦ innerₛₗ ℝ g) A c g u n j
+  have h_split := regret_run_combination (tunedMultiScaleExperts (fun k ↦ L * d k) i n)
+    (fun g ↦ innerₛₗ ℝ g) A c g u n j
   have h_ratio : (∑ k, L * d k) / (L * d i) = (∑ k, d k) / d i := by
     rw [← mul_sum, mul_div_mul_left _ _ hL0.ne']
   have h_scale : ∑ k, (Pi.single j 1 : ι → ℝ) k * (L * d k) = L * d j := by simp [Pi.single_apply]
@@ -171,7 +165,7 @@ theorem regret_run_multiScaleSubgradientDescent_le (hVc : IsComplete V) (hV : Co
   simp only [regret_def, innerₛₗ_apply_apply, innerSL_apply_apply, ← inner_sub_right]
     at h_split h_meta h_base ⊢
   rw [h_ratio, sqrt_mul n.cast_nonneg] at h_meta
-  rw [h_split, h_ratio]
+  rw [h_split]
   linarith
 
 /-- For a grid of radii `R * 2 ^ j`, `j ≤ ⌈log₂ √n⌉`, and `r ≤ R √n`, some radius lies between `r`

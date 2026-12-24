@@ -63,6 +63,8 @@ constant and with nonincreasing learning rates.
 * `sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt`: the regret of losses with subgradients
   at the plays is at most the regret of the linearized losses, and
   `dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt` its form for the dynamic regret.
+* `regret_nonpos_of_hasSubgradientWithinAt_zero`: if `0` is a subgradient of each loss at the
+  play, the regret is at most `0`.
 * `isMirrorDescentStep_norm_sq_div_two_iff`: the mirror descent steps for the potential
   `‖b‖ ^ 2 / 2` and the loss `⟪g, ·⟫` from `a` are the points of `K` nearest to `a - η • g`.
 * `exists_isMirrorDescentStep_norm_sq_div_two`: in a Hilbert space, these steps exist on nonempty
@@ -153,6 +155,13 @@ theorem sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt (f : ℕ → E → �
   have h := dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt f g a hg (u := fun _ ↦ u)
     fun _ _ ↦ hu
   rwa [dynRegret_def] at h
+
+/-- If, for each `t < n`, `0` is a subgradient of `f t` within `K` at `a t`, then the regret of the
+losses `f t` against every `u ∈ K` is at most `0`. -/
+theorem regret_nonpos_of_hasSubgradientWithinAt_zero {f : ℕ → E → ℝ} {a : ℕ → E}
+    (hf : ∀ t < n, HasSubgradientWithinAt (f t) (0 : E →L[ℝ] ℝ) K (a t)) (hu : u ∈ K) :
+    regret f a u n ≤ 0 := by
+  simpa [regret_def] using sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f (fun _ ↦ 0) a hf hu
 
 end NormedSpace
 
@@ -332,9 +341,9 @@ theorem onlineSubgradientDescent_regret_le_mul_sqrt (hK : Convex ℝ K) {d L : �
   · simp
   rcases hL.eq_or_lt with rfl | hL0
   · -- the subgradients vanish
-    rw [regret_def, mul_zero, zero_mul]
-    refine (sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu).trans ?_
-    exact (sum_eq_zero fun t ht ↦ by simp [norm_le_zero_iff.1 (hgL t (mem_range.1 ht))]).le
+    rw [mul_zero, zero_mul]
+    exact regret_nonpos_of_hasSubgradientWithinAt_zero
+      (fun t ht ↦ by simpa [norm_le_zero_iff.1 (hgL t ht)] using hg t ht) hu
   have hs : 0 < √(n : ℝ) := Real.sqrt_pos.2 (by exact_mod_cast hn)
   have hη : 0 < d / (L * √n) := by positivity
   have h_sq : ∑ t ∈ range n, ‖g t‖ ^ 2 ≤ √n ^ 2 * L ^ 2 := by
@@ -434,23 +443,19 @@ theorem onlineSubgradientDescent_regret_le_sqrt (hK : Convex ℝ K) {D G : ℝ}
     fun t ht ↦ isMirrorDescentStep_norm_sq_div_two_iff.mpr (ha t ht)
   have hD : 0 ≤ D := (norm_nonneg _).trans (hKD u hu u hu)
   have hG : 0 ≤ G := (norm_nonneg _).trans (hgG 0 n.succ_pos)
-  have h_lin := sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu
   rcases hD.eq_or_lt with hD0 | hD0
   · -- if `D = 0`, then `K` is the single point `u` and every round has zero regret
-    refine h_lin.trans ?_
+    refine (sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt f _ a hg hu).trans ?_
     simp only [← hD0, mul_zero, zero_mul]
     refine sum_nonpos fun t ht ↦ ?_
     have h_dist := hKD (a t) (h_mem t (mem_range.mp ht).le) u hu
     rw [← hD0, norm_le_zero_iff, sub_eq_zero] at h_dist
     simp [h_dist]
-  rcases hG.eq_or_lt with hG0 | hG0
-  · -- if `G = 0`, then every subgradient vanishes and every round has zero regret
-    refine h_lin.trans ?_
-    simp only [← hG0, mul_zero, zero_mul]
-    refine sum_nonpos fun t ht ↦ ?_
-    have h_norm := hgG t (mem_range.mp ht)
-    rw [← hG0, norm_le_zero_iff] at h_norm
-    simp [h_norm]
+  rcases hG.eq_or_lt with rfl | hG0
+  · -- if `G = 0`, then every subgradient vanishes
+    rw [mul_zero, zero_mul, ← regret_def]
+    exact regret_nonpos_of_hasSubgradientWithinAt_zero
+      (fun t ht ↦ by simpa [norm_le_zero_iff.1 (hgG t ht)] using hg t ht) hu
   have h := onlineSubgradientDescent_regret_le hK (fun t ↦ by positivity)
     (Real.antitone_div_mul_sqrt_add_one hD hG0) hKD f g a hg ha0 ha hu
   -- the tuning of a `1`-strongly convex potential, with penalty `D ^ 2 / 2`
