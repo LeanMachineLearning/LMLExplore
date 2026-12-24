@@ -6,12 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
+public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import TauCeti.InformationTheory.KullbackLeibler.ChangeOfReference
 
 /-!
-# Log-likelihood ratios: mean absolute value, extended logarithm and change of reference
+# Log-likelihood ratios: mean absolute value, extended logarithm, change of reference and products
 
 For a σ-finite `μ` and a finite `ν` with `μ ≪ ν` and `llr μ ν` integrable under `μ`, the mean
 under `μ` of `|llr μ ν|` is at most the mean of `llr μ ν` plus twice the mass of `ν`: the
@@ -27,6 +29,9 @@ likelihood ratios are written in the theory of e-values.
 Against a measure `ν.withDensity f` with a density, the log-likelihood ratio of `μ` is that
 against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `TauCeti.llr_add_llr`.
 
+Where the log-likelihood ratio is at most `a`, the measure `μ ≪ ν` is at most `exp a • ν`, and the
+log-likelihood ratio of two finite products is the sum of those of the factors.
+
 ## Main statements
 
 * `MeasureTheory.integral_abs_llr_le`:
@@ -35,6 +40,10 @@ against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `Ta
   `μ`-almost everywhere, when `μ ≪ ν`.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
   `μ`-almost everywhere, when `μ ≪ ν.withDensity f`.
+* `MeasureTheory.restrict_setOf_llr_le_le_smul`: the restriction of `μ` to `{x | llr μ ν x ≤ a}` is
+  at most `exp a • ν`, when `μ ≪ ν`.
+* `MeasureTheory.llr_pi_ae_eq`: `llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)`
+  for `Measure.pi μ`-almost every `x`, when `μ i ≪ ν i` for every `i`.
 
 ## Implementation notes
 
@@ -44,6 +53,10 @@ The bound is adapted from the helper `log_toReal_density_facts` of
 reference `llr_withDensity_ae_eq` is extracted from the proof of
 `ProbabilityTheory.klIntegral_withDensity_prod_rpow`, adapted from the same paper project at
 commit `83205cb` (see `LMLExplore/EValues/BipolarRate/Saturation.lean` for its sources).
+`restrict_setOf_llr_le_le_smul` and `llr_pi_ae_eq` are extracted from the lemma
+`restrict_pi_le_smul_pi` of
+`EValuesResearch/ForLMLExplore/Probability/ProductMeasure/ChangeOfMeasure.lean` in the same project
+at commit `6db2ef6`.
 -/
 
 public section
@@ -105,5 +118,43 @@ theorem llr_withDensity_ae_eq [SigmaFinite μ] [SigmaFinite ν] {f : α → ℝ�
   beta_reduce
   rw [h2]
   ring
+
+/-- **Change of measure where the log-likelihood ratio is bounded.** If `μ ≪ ν`, the restriction of
+`μ` to the set where `llr μ ν` is at most `a` is at most `exp a • ν`. -/
+theorem restrict_setOf_llr_le_le_smul [SigmaFinite μ] [μ.HaveLebesgueDecomposition ν]
+    (hμν : μ ≪ ν) (a : ℝ) :
+    μ.restrict {x | llr μ ν x ≤ a} ≤ ENNReal.ofReal (exp a) • ν := by
+  have hs : MeasurableSet {x | llr μ ν x ≤ a} :=
+    measurableSet_le (measurable_llr μ ν) measurable_const
+  calc μ.restrict {x | llr μ ν x ≤ a}
+  _ = (ν.restrict {x | llr μ ν x ≤ a}).withDensity (μ.rnDeriv ν) := by
+    rw [← restrict_withDensity hs, Measure.withDensity_rnDeriv_eq μ ν hμν]
+  _ ≤ (ν.restrict {x | llr μ ν x ≤ a}).withDensity fun _ ↦ ENNReal.ofReal (exp a) := by
+    refine withDensity_mono ((ae_restrict_iff' hs).2 ?_)
+    filter_upwards [Measure.rnDeriv_lt_top μ ν] with x hx hxs
+    rw [← ENNReal.ofReal_toReal hx.ne]
+    exact ENNReal.ofReal_le_ofReal ((le_exp_log _).trans (exp_le_exp.2 hxs))
+  _ ≤ ENNReal.ofReal (exp a) • ν := by
+    rw [withDensity_const]
+    gcongr
+    exact Measure.restrict_le_self
+
+/-- **The log-likelihood ratio of two products is the sum of the log-likelihood ratios of the
+factors**: for σ-finite measures `μ i ≪ ν i` indexed by a finite type,
+`llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)` for `Measure.pi μ`-almost
+every `x`. -/
+theorem llr_pi_ae_eq {ι : Type*} [Fintype ι] {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
+    {μ ν : (i : ι) → Measure (X i)} [∀ i, SigmaFinite (μ i)] [∀ i, SigmaFinite (ν i)]
+    (hμν : ∀ i, μ i ≪ ν i) :
+    llr (Measure.pi μ) (Measure.pi ν) =ᵐ[Measure.pi μ] fun x ↦ ∑ i, llr (μ i) (ν i) (x i) := by
+  have hne (i : ι) : ∀ᵐ x ∂μ i, ((μ i).rnDeriv (ν i) x).toReal ≠ 0 := by
+    filter_upwards [Measure.rnDeriv_pos (hμν i),
+      (hμν i).ae_le (Measure.rnDeriv_lt_top (μ i) (ν i))] with x h0 htop
+    exact (ENNReal.toReal_pos h0.ne' htop.ne).ne'
+  filter_upwards [
+    (Measure.AbsolutelyContinuous.pi' hμν).ae_le (Measure.rnDeriv_pi (μ := μ) (ν := ν)),
+    ae_all_iff.2 fun i ↦ (Measure.quasiMeasurePreserving_eval (μ := μ) i).ae (hne i)] with x hx h0
+  simp only [llr_def]
+  rw [hx, ENNReal.toReal_prod, log_prod fun i _ ↦ h0 i]
 
 end MeasureTheory

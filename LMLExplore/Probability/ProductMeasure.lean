@@ -480,11 +480,6 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     [∀ i, IsProbabilityMeasure (μ i)] (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν] :
     infinitePi (Function.update μ j ν) =
       ((infinitePi μ).prod ν).map fun p ↦ Function.update p.1 j p.2 := by
-  have : ∀ i, IsProbabilityMeasure (Function.update μ j ν i) := fun i ↦ by
-    rcases eq_or_ne i j with rfl | h
-    · rwa [Function.update_self]
-    · rw [Function.update_of_ne h]
-      infer_instance
   refine (eq_infinitePi _ fun s t ht ↦ ?_).symm
   rw [map_apply measurable_update' (.pi s.countable_toSet fun i _ ↦ ht i)]
   have h_pre : (fun p : (Π i, X i) × X j ↦ Function.update p.1 j p.2) ⁻¹' (s : Set ι).pi t =
