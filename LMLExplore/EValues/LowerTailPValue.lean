@@ -31,8 +31,8 @@ odds `min (Q (Iic x)⁻¹ - 1) a` or a power `r < 1` of the odds, under the expo
 observations less likely, by the factor `exp (t x₀ - Λ(t))` at least below a level `x₀`, for the
 cumulant generating function `Λ` of `Q`; above `x₀` the odds are at most
 `Q (Ioi x₀) / Q (Iic x₀)`. For the gamma law `Q` of shape `k` and rate `l`, whose tilts are the
-gamma laws of shape `k` and smaller rates, both terms decay exponentially in `k` for a suitable
-level `x₀`.
+gamma laws of shape `k` and smaller rates, this factor and this bound on the odds both decay
+exponentially in `k` for a suitable level `x₀`.
 
 ## Main statements
 
@@ -41,8 +41,11 @@ level `x₀`.
 * `ProbabilityTheory.lintegral_tilted_comp_inv_measure_Iic_sub_one_le`: the expectation of
   `φ (Q (Iic x)⁻¹ - 1)` under `Q.tilted (t * ·)`, for `t ≥ 0` and a monotone `φ`, is at most
   `exp (t x₀ - Λ(t)) E_Q[φ (Q (Iic x)⁻¹)] + φ (Q (Ioi x₀) / Q (Iic x₀))` for every level `x₀`.
-* `ProbabilityTheory.exists_lintegral_comp_inv_gammaMeasure_Iic_sub_one_le`: its form for gamma laws
-  of rates `0 < l' < l`, with both terms decaying exponentially in the shape.
+* `ProbabilityTheory.exists_lintegral_comp_inv_gammaMeasure_Iic_sub_one_le`: its form for gamma
+  laws. For rates `0 < l' < l`, `Q = gammaMeasure k l` and a monotone `φ`, the expectation of
+  `φ (Q (Iic x)⁻¹ - 1)` under `gammaMeasure k l'` is at most
+  `exp (-δ k) E_Q[φ (Q (Iic x)⁻¹)] + φ (C exp (-δ k))`, with constants `C` and `δ > 0` that depend
+  neither on `φ` nor on the shape `k ≥ κ`, for a lower bound `κ > 0`.
 * `ProbabilityTheory.exists_lintegral_min_inv_gammaMeasure_Iic_sub_one_le`: for rates
   `0 < l' < l`, the expectation of `min (gammaMeasure k l (Iic x)⁻¹ - 1) n` under
   `gammaMeasure k l'` is at most `C exp (-δ k) (1 + log n)`, with constants `C` and `δ > 0` that

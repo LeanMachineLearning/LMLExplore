@@ -719,8 +719,7 @@ horizon `n`, write `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the 
 + ∑_{s < n} P(G_{i s} > 1 / n)`.
 
 This bound is useful when `G_{j s}⁻¹` and `G_{k s}⁻¹` are not integrable while their square roots
-are: `i` can only be played with a perturbation at most `c` if those of `j` and `k` are both at most
-`c`, and the rewards of `j` and `k` are independent. -/
+are. -/
 theorem lintegral_pullCount_le_mul [DecidableEq α] [IsProbabilityMeasure P] [TopologicalSpace β]
     [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
     {ν : Kernel α ℝ} [IsMarkovKernel ν] {O : ℕ → Ω → Unit} {Y : ℕ → Ω → ℝ}
@@ -775,7 +774,8 @@ theorem lintegral_pullCount_le_mul [DecidableEq α] [IsProbabilityMeasure P] [To
   have hfin : S j ≠ ∞ ∨ S k ≠ ∞ := by
     by_contra! hcon
     simp [hcon] at htop
-  -- Step 2: the per-round bounds with `δ = 1 / n`, for the comparison with `j` and `k`
+  -- Step 2: the per-round bounds with `δ = 1 / n`, for the comparison with `j` and `k`: if `i` is
+  -- played with a perturbation at most `c`, then those of `j` and `k` are both at most `c`
   have hround (t : ℕ) (ht : t < n) : P (A t ⁻¹' {i}) ≤
       ∫⁻ ω in A t ⁻¹' {j}, w j (pullCount A j t ω) (sumRewards A Y j t ω) *
           w k (pullCount A k t ω) (sumRewards A Y k t ω) ∂P +
@@ -792,7 +792,8 @@ theorem lintegral_pullCount_le_mul [DecidableEq α] [IsProbabilityMeasure P] [To
       · filter_upwards [hzero k hS] with ω hω using Or.inr (hω t ht)
     simpa only [hF_run, w, mul_comm] using
       measure_action_eq_le_rpow_mul_rpow_of_ae_ne_zero h hij hik hjk c (n : ℝ≥0∞)⁻¹ t h0
-  -- Step 3: sum over the rounds and transfer to the reward-stack model
+  -- Step 3: sum over the rounds and transfer to the reward-stack model, in which the rewards of `j`
+  -- and `k` are independent, hence the product `S j * S k`
   calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P = ∑ t ∈ Finset.range n, P (A t ⁻¹' {i}) :=
         lintegral_pullCount_eq_sum h.measurable_action i n
     _ ≤ _ := Finset.sum_le_sum fun t ht ↦ hround t (Finset.mem_range.1 ht)
