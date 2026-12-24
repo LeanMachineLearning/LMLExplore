@@ -63,6 +63,9 @@ policy reproduces (`exists_isDeterministic_forall_exists_map_ne`).
 
 ## Main statements
 
+* `Learning.MDP.stateMarginal_congr`: the state marginal of round `n` depends on the policy only
+  through its decisions before round `n`.
+
 For every run `IsAlgEnvSeq O A Y (Algorithm.markov π) (M.env μ) P` from a probability measure `μ`:
 * `Learning.MDP.hasLaw_obs_markov`: the state `O n` has law
   `stateMarginal (fun _ ↦ M.P) π μ n`;
@@ -230,6 +233,16 @@ lemma stateMarginal_zero : stateMarginal P π μ 0 = μ :=
 lemma stateMarginal_add_one (n : ℕ) :
     stateMarginal P π μ (n + 1) = P n ∘ₘ (stateMarginal P π μ n ⊗ₘ π n) :=
   (rfl)
+
+variable {P π μ} in
+/-- The state marginal of round `n` depends on the policy only through its decisions before
+round `n`. -/
+lemma stateMarginal_congr {π' : ℕ → Kernel 𝓢 𝓐} {n : ℕ} (h : ∀ m < n, π m = π' m) :
+    stateMarginal P π μ n = stateMarginal P π' μ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [stateMarginal_add_one, stateMarginal_add_one, ih fun m hm ↦ h m (by lia), h n (by lia)]
 
 instance [SFinite μ] [∀ n, IsSFiniteKernel (P n)] (n : ℕ) : SFinite (stateMarginal P π μ n) := by
   induction n with

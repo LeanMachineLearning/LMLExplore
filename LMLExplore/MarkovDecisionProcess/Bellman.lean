@@ -97,6 +97,8 @@ actions give both, and so do bounded rewards and a bounded measurable value func
   `Learning.MDP.isBlackwell_bellmanEval`, `Learning.MDP.contractingWith_bellmanEval`: on a finite
   state space, the operators satisfy Blackwell's conditions and are `γ`-contractions of `𝓢 → ℝ`
   with the sup norm.
+* `Learning.MDP.integral_add_mul_prod`: the lookahead `M.lookahead γ v p` is the mean of the
+  one-step target `x + γ * v s`, for a reward `x` and an independent next state `s` drawn at `p`.
 * `Learning.MDP.condExp_feedback_add_mul_obs_add_one`: along a run in the environment of `M`,
   the lookahead `M.lookahead γ V (O n, A n)` is the conditional expectation of the one-step target
   `Y n + γ * V (O (n + 1))` given the history up to the action of round `n`, for a finite state
@@ -590,6 +592,18 @@ theorem contractingWith_bellmanEval [Fintype 𝓢] [IsMarkovKernel π]
 
 end Finite
 
+/-! ### The mean of the one-step target -/
+
+/-- **The lookahead is the mean of the one-step target**: for a reward `x` drawn from `M.R p` and
+an independent next state `s` drawn from `M.P p`, the target `x + γ * v s` has mean
+`M.lookahead γ v p = r p + γ * ∫ v dP p`. -/
+lemma integral_add_mul_prod {p : 𝓢 × 𝓐} (hR : Integrable (fun x ↦ x) (M.R p))
+    (hv : Integrable v (M.P p)) :
+    ∫ z : ℝ × 𝓢, (z.1 + γ * v z.2) ∂((M.R p).prod (M.P p)) = M.lookahead γ v p := by
+  rw [integral_add (hR.comp_fst _) ((hv.comp_snd _).const_mul _), integral_const_mul,
+    integral_fun_fst (fun x : ℝ ↦ x), integral_fun_snd v, lookahead_def, meanReward_def]
+  simp
+
 /-! ### The lookahead along runs -/
 
 section Runs
@@ -630,19 +644,9 @@ theorem condExp_feedback_add_mul_obs_add_one [Finite 𝓢] [MeasurableSingletonC
   filter_upwards [hcd.condExp_prod_ae_eq_integral hX hint] with ω hω
   refine hω.trans ?_
   -- the conditional mean is the integral against the product law
-  set p := (O n ω, A n ω)
-  have hR_int : Integrable (fun z : ℝ × 𝓢 ↦ z.1) ((M.R p).prod (M.P p)) :=
-    Integrable.comp_fst (Integrable.of_bound aestronglyMeasurable_id C
-      (by simpa [Real.norm_eq_abs] using hR p)) _
-  have hP_int : Integrable (fun z : ℝ × 𝓢 ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) z.2)
-      ((M.R p).prod (M.P p)) :=
-    Integrable.comp_snd (f := fun s ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) s)
-      .of_finite _
   simp only [g, Kernel.comap_apply, Kernel.prod_apply, Function.comp_apply]
-  rw [integral_add hR_int hP_int, integral_fun_fst (fun y : ℝ ↦ y),
-    integral_fun_snd (fun s ↦ (γ : ℝ) * v ((history O A Y n ω, O n ω), A n ω) s), lookahead_def,
-    meanReward_def, integral_const_mul]
-  simp
+  exact integral_add_mul_prod (.of_bound aestronglyMeasurable_id C
+    (by simpa [Real.norm_eq_abs] using hR (O n ω, A n ω))) .of_finite
 
 end Runs
 
