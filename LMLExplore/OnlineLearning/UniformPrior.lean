@@ -38,10 +38,10 @@ predictions that need not be that of `V`, and losses Lipschitz in the parameter 
 
 * `LMLExplore.ExpConcaveOn.mixLoss_uniformConvexMeasure_le`,
   `LipschitzOnWith.mixLoss_uniformConvexMeasure_le`: the mix loss of the uniform law on `V`.
-* `LMLExplore.OnlineLearning.sum_apply_le_sum_apply_add_of_expConcaveOn_uniform`,
+* `LMLExplore.OnlineLearning.sum_apply_le_sum_apply_add_of_expConcaveOn_uniformConvexMeasure`,
   `OnlineLearner.hasRegretBound_weightedAverage_uniformConvexMeasure`: [Ora, Theorem 11.5] the
   Weighted Average Algorithm.
-* `LMLExplore.OnlineLearning.sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniform`,
+* `LMLExplore.OnlineLearning.sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniformConvexMeasure`,
   `OnlineLearner.hasRegretBound_aggregating_uniformConvexMeasure`: [Ora, Theorem 11.12] the
   Aggregating Algorithm.
 
@@ -188,9 +188,9 @@ nondecreasing with `α⁻¹ ≤ lam t`. If each play `x t` is the mean of the Gi
 cumulative losses `∑ s < t, ℓ s` at the temperature `lam t` for the uniform prior on `V`, then the
 total loss of the plays exceeds that of every `u ∈ V` by at most
 `lam (n - 1) * (d * (1 + log (n / d + 1)))`. -/
-theorem sum_apply_le_sum_apply_add_of_expConcaveOn_uniform (hVk : IsCompact V) (hα : 0 < α)
-    (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam) (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t))
-    (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
+theorem sum_apply_le_sum_apply_add_of_expConcaveOn_uniformConvexMeasure (hVk : IsCompact V)
+    (hα : 0 < α) (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam)
+    (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t)) (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
     (hx : ∀ t < n, x t = ∫ y, y ∂(V.uniformConvexMeasure.gibbs (∑ s ∈ range t, ℓ s) (lam t)))
     (hu : u ∈ V) :
     ∑ t ∈ range n, ℓ t (x t) ≤ ∑ t ∈ range n, ℓ t u + lam (n - 1) *
@@ -235,7 +235,7 @@ theorem OnlineLearner.hasRegretBound_weightedAverage_uniformConvexMeasure {C : T
   rw [hasRegretBound_iff]
   intro c ℓ n hadm u hu
   rw [regret_def, Finset.sum_sub_distrib, sub_le_iff_le_add']
-  exact sum_apply_le_sum_apply_add_of_expConcaveOn_uniform hVk hα hlam hmono
+  exact sum_apply_le_sum_apply_add_of_expConcaveOn_uniformConvexMeasure hVk hα hlam hmono
     (fun t ht ↦ (hadm t ht).1) (fun t ht ↦ (hadm t ht).2) (fun t _ ↦ run_weightedAverage c ℓ t) hu
 
 end WeightedAverage
@@ -256,7 +256,7 @@ a.e.-measurable for the distribution of `γ t`. Let the loss `θ ↦ loss (γ t 
 each prediction `x t` is that of the Aggregating Algorithm with the uniform prior on `V`, then the
 total loss of the predictions exceeds that of every expert `u ∈ V` by at most
 `lam (n - 1) * (d * (1 + log (max 1 ((∑ t < n, K t) * diam V / (lam (n - 1) * d)))))`. -/
-theorem sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniform {loss : Γ → Ω → ℝ}
+theorem sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniformConvexMeasure {loss : Γ → Ω → ℝ}
     {s : Measure Γ → Γ} {γ : ℕ → E → Γ} {ω : ℕ → Ω} {x : ℕ → Γ} {K : ℕ → ℝ≥0}
     (hV : Convex ℝ V) (hVk : IsCompact V) (hs : IsSubstitutionOn S η loss s) (hη : 0 < η)
     (hlam : ∀ t, η⁻¹ ≤ lam t) (hmono : Monotone lam) (hS : MeasurableSet S)
@@ -299,8 +299,8 @@ theorem OnlineLearner.hasRegretBound_aggregating_uniformConvexMeasure {loss : E 
   intro g ω n hadm u hu
   rw [regret_def, Finset.sum_sub_distrib, sub_le_iff_le_add']
   have hγ (t : ℕ) (ht : t < n) : g t = id := (hadm t ht).1
-  have h := sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniform (γ := g) (ω := ω) (n := n)
-    hV hVk hs hη hlam hmono hVk.measurableSet
+  have h := sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniformConvexMeasure (γ := g)
+    (ω := ω) (n := n) hV hVk hs hη hlam hmono hVk.measurableSet
     (fun t ht ↦ by rw [hγ t ht]; exact aemeasurable_id) (fun t ht θ hθ ↦ by rwa [hγ t ht])
     (fun t ht ↦ by
       rw [hγ t ht, Measure.map_id]

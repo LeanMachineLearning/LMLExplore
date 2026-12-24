@@ -34,15 +34,25 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : Set E}
 private noncomputable def vectorSpanAddConst (s : Set E) (x : E) : vectorSpan ℝ s →ᵃ[ℝ] E :=
   (vectorSpan ℝ s).subtype.toAffineMap + AffineMap.const ℝ _ x
 
+@[simp]
+private lemma vectorSpanAddConst_apply (s : Set E) (x : E) (v : vectorSpan ℝ s) :
+    vectorSpanAddConst s x v = v + x := by
+  simp [vectorSpanAddConst]
+
+@[simp]
+private lemma linear_vectorSpanAddConst (s : Set E) (x : E) :
+    (vectorSpanAddConst s x).linear = (vectorSpan ℝ s).subtype := by
+  simp [vectorSpanAddConst]
+
 /-- A set `s` containing `x` is the image of its preimage under `v ↦ v + x`. -/
 private lemma image_preimage_vectorSpanAddConst {x : E} (hx : x ∈ s) :
     vectorSpanAddConst s x '' (vectorSpanAddConst s x ⁻¹' s) = s :=
   image_preimage_eq_of_subset fun y hy ↦
-    ⟨⟨y - x, vsub_mem_vectorSpan ℝ hy hx⟩, by simp [vectorSpanAddConst]⟩
+    ⟨⟨y - x, vsub_mem_vectorSpan ℝ hy hx⟩, by simp⟩
 
 private lemma isometry_vectorSpanAddConst (s : Set E) (x : E) :
     Isometry (vectorSpanAddConst s x) :=
-  Isometry.of_dist_eq fun v w ↦ by simp [vectorSpanAddConst, Subtype.dist_eq]
+  Isometry.of_dist_eq fun v w ↦ by simp [Subtype.dist_eq]
 
 variable [MeasurableSpace E] [BorelSpace E]
 
@@ -70,11 +80,11 @@ theorem Convex.hausdorffMeasure_finrank_vectorSpan_pos [FiniteDimensional ℝ (v
   rw [← hausdorffMeasure_preimage_vectorSpanAddConst (Nat.cast_nonneg _) hx]
   -- the preimage of `s` is convex and spans the direction, so it has an interior point
   refine Measure.measure_pos_of_nonempty_interior _ ?_
-  have hne : (vectorSpanAddConst s x ⁻¹' s).Nonempty := ⟨0, by simpa [vectorSpanAddConst] using hx⟩
+  have hne : (vectorSpanAddConst s x ⁻¹' s).Nonempty := ⟨0, by simpa using hx⟩
   rw [(hs.affine_preimage _).interior_nonempty_iff_affineSpan_eq_top,
     AffineSubspace.affineSpan_eq_top_iff_vectorSpan_eq_top_of_nonempty _ _ _ hne]
   refine Submodule.map_injective_of_injective (vectorSpan ℝ s).subtype_injective ?_
   have h := (vectorSpanAddConst s x).map_vectorSpan
     (s := vectorSpanAddConst s x ⁻¹' s)
   rw [image_preimage_vectorSpanAddConst hx] at h
-  simpa [vectorSpanAddConst] using h
+  simpa using h

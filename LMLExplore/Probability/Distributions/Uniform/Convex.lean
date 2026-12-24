@@ -63,6 +63,13 @@ noncomputable def uniformConvexMeasure (V : Set E) : Measure E :=
 lemma uniformConvexMeasure_def (V : Set E) :
     V.uniformConvexMeasure = (μH[finrank ℝ (vectorSpan ℝ V)] : Measure E)[|V] := (rfl)
 
+/-- The measure of a set `s` under the uniform law on a measurable set `V`: the inverse of the
+Hausdorff measure of `V`, in the dimension of its affine span, times that of `V ∩ s`. -/
+lemma uniformConvexMeasure_apply (hV : MeasurableSet V) (s : Set E) :
+    V.uniformConvexMeasure s =
+      (μH[finrank ℝ (vectorSpan ℝ V)] V)⁻¹ * μH[finrank ℝ (vectorSpan ℝ V)] (V ∩ s) := by
+  rw [uniformConvexMeasure_def, ProbabilityTheory.cond_apply hV]
+
 /-- The uniform law on a point is the point mass. -/
 @[simp]
 lemma uniformConvexMeasure_singleton (x : E) :
@@ -138,14 +145,16 @@ theorem uniformConvexMeasure_real_image_homothety [FiniteDimensional ℝ (vector
     have hd : finrank ℝ (vectorSpan ℝ V) ≠ 0 := by
       rwa [Ne, Submodule.finrank_eq_zero, vectorSpan_eq_bot_iff_subsingleton, not_subsingleton_iff]
     have := Measure.nullSingletonClass_hausdorff E (Nat.cast_pos.2 (pos_iff_ne_zero.2 hd))
-    rw [himage, uniformConvexMeasure_def, measureReal_def,
-      ProbabilityTheory.cond_absolutelyContinuous (measure_singleton u), ENNReal.toReal_zero,
-      zero_pow hd]
-  · have hpos := hV.hausdorffMeasure_finrank_vectorSpan_pos ⟨u, hu⟩
-    rw [uniformConvexMeasure_def, measureReal_def, ProbabilityTheory.cond_apply hm,
-      inter_eq_right.2 hsub, hausdorffMeasure_homothety_image (Nat.cast_nonneg _) u hr0.ne',
-      ENNReal.smul_def, smul_eq_mul, mul_left_comm,
-      ENNReal.inv_mul_cancel hpos.ne' hb.hausdorffMeasure_finrank_vectorSpan_lt_top.ne]
-    simp [abs_of_pos hr0]
+    have hnull : V.uniformConvexMeasure {u} = 0 := by
+      rw [uniformConvexMeasure_def]
+      exact ProbabilityTheory.cond_absolutelyContinuous (measure_singleton u)
+    rw [himage]
+    simp [measureReal_def, hnull, hd]
+  · have hpos : (μH[finrank ℝ (vectorSpan ℝ V)] V).toReal ≠ 0 :=
+      (ENNReal.toReal_pos (hV.hausdorffMeasure_finrank_vectorSpan_pos ⟨u, hu⟩).ne'
+        hb.hausdorffMeasure_finrank_vectorSpan_lt_top.ne).ne'
+    rw [measureReal_def, uniformConvexMeasure_apply hm, inter_eq_right.2 hsub,
+      hausdorffMeasure_homothety_image (Nat.cast_nonneg _) u hr0.ne']
+    simp [ENNReal.smul_def, abs_of_pos hr0, mul_left_comm, hpos]
 
 end Convex
