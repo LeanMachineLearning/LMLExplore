@@ -31,7 +31,8 @@ trivial and `piLT (n + 1) = piLE n`.
 Functions of the first coordinates are measurable and adapted for `piLT`, and random times that
 are functions of the first `k` coordinates and are at least `k` are stopping times. For
 Mathlib's filtration `Filtration.piLE` of the first coordinates of a sequence, whose time `n` has
-seen the coordinates `0, …, n`, the first `n + 1` coordinates are measurable at time `n`.
+seen the coordinates `0, …, n`, the first `n + 1` coordinates are measurable at time `n`. All the
+times of `Filtration.piLE` together generate the product σ-algebra.
 
 A filtration read along a monotone map of its times is a filtration: along `k ↦ 2 * k`, it is the
 filtration of a statistician who sees the observations by pairs.
@@ -90,6 +91,8 @@ filtration of a statistician who sees the observations by pairs.
   `MeasureTheory.Filtration.isStoppingTime_piLT_comp_initSeg`: functions of the first `n` terms
   form a process adapted to `piLT`, and a function of the first `k` terms that is at least `k` is a
   stopping time of `piLT`.
+* `MeasureTheory.Filtration.iSup_piLE`: the supremum of the σ-algebras of `Filtration.piLE` is the
+  product σ-algebra.
 * `MeasureTheory.Filtration.measurable_piLE_initSeg`: the first `k` terms are measurable at time
   `n` of `Filtration.piLE` for `k ≤ n + 1`.
 -/
@@ -428,6 +431,13 @@ end piLTNat
 /-! ### The filtration of the first coordinates -/
 
 section piLE
+
+/-- The σ-algebras of the filtration `Filtration.piLE` of the coordinates of a product `Π i, X i`
+generate the product σ-algebra: their supremum is `MeasurableSpace.pi`. -/
+@[simp]
+lemma iSup_piLE {X : ι → Type*} [∀ i, MeasurableSpace (X i)] :
+    ⨆ i, piLE (X := X) i = MeasurableSpace.pi :=
+  le_antisymm (iSup_le piLE.le) <| iSup_mono fun _ ↦ (measurable_piLE_apply le_rfl).comap_le
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
