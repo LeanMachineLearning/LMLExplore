@@ -44,11 +44,16 @@ both endpoints of the means (`tendsto_expFamilyDiv_gaussianReal_atBot`,
 * `LMLExplore.Identification.IsDivergenceOn d S`: the function `d : ℝ → ℝ → ℝ` is a divergence on
   the open set `S`: continuous on `S ×ˢ S`, zero exactly on the diagonal of `S`, and, on `S`,
   monotone in each argument on each side of the other.
+* `LMLExplore.Identification.IsDifferentiableDivergenceOn d S`: a divergence on `S` such that every
+  function `d(x, ·)`, `x ∈ S`, is differentiable on `S`, with a derivative that vanishes only at
+  `x`.
 
 ## Main statements
 
 * `LMLExplore.Identification.isDivergenceOn_expFamilyDiv`: the divergence `d(μ, μ')` of an
-  exponential family in the mean parametrization is a divergence on its means.
+  exponential family in the mean parametrization is a divergence on its means;
+  `LMLExplore.Identification.isDifferentiableDivergenceOn_expFamilyDiv`: it is differentiable in its
+  second argument.
 * `LMLExplore.Identification.klDiv_eq_ofReal_expFamilyDiv`: for arms in exponential families in
   the mean parametrization, the divergence between the arms of two vectors of means is the
   divergence of the families.
@@ -181,6 +186,13 @@ lemma continuousAt_left (h : IsDivergenceOn d S) (hx : x ∈ S) (hy : y ∈ S) :
   (h.continuousOn.continuousAt ((h.isOpen.prod h.isOpen).mem_nhds ⟨hx, hy⟩)).comp
     (f := fun x ↦ (x, y)) (Continuous.prodMk_left y).continuousAt
 
+/-- The derivative of a divergence on `S` in its second argument vanishes on the diagonal of `S`,
+where the divergence is minimal. -/
+lemma deriv_right_self (h : IsDivergenceOn d S) (hx : x ∈ S) : deriv (d x) x = 0 := by
+  refine IsLocalMin.deriv_eq_zero ?_
+  filter_upwards [h.isOpen.mem_nhds hx] with y hy
+  exact (h.apply_self hx).trans_le (h.nonneg hx hy)
+
 /-- The divergence from `x` grows as the second argument moves away from `x`: for `γ` between `x`
 and `y`, `d(x, γ) ≤ d(x, y)`. -/
 lemma le_of_mem_uIcc (h : IsDivergenceOn d S) (hx : x ∈ S) (hγ : γ ∈ S) (hy : y ∈ S)
@@ -235,6 +247,21 @@ theorem exists_mem_nhds_forall_exists_isCompact (h : IsDivergenceOn d S) (hS : S
 
 end IsDivergenceOn
 
+/-- **A divergence differentiable in its second argument.** The function `d : ℝ → ℝ → ℝ` is a
+divergence on the open set `S ⊆ ℝ` (`IsDivergenceOn`) such that, for `x ∈ S`, `d x ·` is
+differentiable on `S` with a derivative that vanishes at `x` only. When two divergences have this
+property, for `x₁ ≠ x₂`, a point `z` that minimizes a combination `w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` with
+positive weights differs from `x₁` and from `x₂`, and it determines the ratio of the weights. The
+divergences of exponential families in the mean parametrization have it
+(`isDifferentiableDivergenceOn_expFamilyDiv`). -/
+structure IsDifferentiableDivergenceOn (d : ℝ → ℝ → ℝ) (S : Set ℝ) : Prop
+    extends IsDivergenceOn d S where
+  /-- The divergence is differentiable in the second argument. -/
+  differentiableAt_right ⦃x : ℝ⦄ (hx : x ∈ S) ⦃y : ℝ⦄ (hy : y ∈ S) : DifferentiableAt ℝ (d x) y
+  /-- The derivative of the divergence in the second argument vanishes on the diagonal only. -/
+  eq_of_deriv_right_eq_zero ⦃x : ℝ⦄ (hx : x ∈ S) ⦃y : ℝ⦄ (hy : y ∈ S) (h : deriv (d x) y = 0) :
+    x = y
+
 /-- **Unboundedness below from a limit at the lower endpoint.** If for every `x ∈ S` the function
 `d(x, ·)` tends to infinity along a filter `l` (such as `atBot` or `𝓝[>] a` for the lower endpoint
 `a` of an interval `S`) along which eventually `y ∈ S` and `y < x`, then `d(x, ·)` is unbounded on
@@ -271,6 +298,19 @@ theorem isDivergenceOn_expFamilyDiv {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧
   antitoneOn_right x _ := (strictAntiOn_expFamilyDiv_right hT x).antitoneOn
   monotoneOn_left _ hy := (strictMonoOn_expFamilyDiv_left hT hy).monotoneOn
   antitoneOn_left _ hy := (strictAntiOn_expFamilyDiv_left hT hy).antitoneOn
+
+/-- The divergence `d(μ, μ')` of the exponential family of `ρ` and `T`, in the mean
+parametrization, is a divergence differentiable in its second argument on the means of the family:
+its derivative at `μ'` is `(μ' - μ) / ψ''(η(μ'))`. -/
+theorem isDifferentiableDivergenceOn_expFamilyDiv {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
+    {ρ : Measure 𝓧} {T : 𝓧 → ℝ} (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) :
+    IsDifferentiableDivergenceOn (ρ.expFamilyDiv T) (ρ.expFamilyMeans T) where
+  toIsDivergenceOn := isDivergenceOn_expFamilyDiv hT
+  differentiableAt_right x _ _ hy := (hasDerivAt_expFamilyDiv_right hT x hy).differentiableAt
+  eq_of_deriv_right_eq_zero x _ y hy h := by
+    rw [(hasDerivAt_expFamilyDiv_right hT x hy).deriv, div_eq_zero_iff, sub_eq_zero] at h
+    exact (h.resolve_right (iteratedDeriv_two_cgf_pos hT
+      (natParam_mem_interior_integrableExpSet hy)).ne').symm
 
 /-- For arms in exponential families in the mean parametrization, the divergence between the arms
 of two vectors of means is the divergence `d` of the families:

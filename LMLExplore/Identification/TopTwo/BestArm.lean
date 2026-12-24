@@ -249,7 +249,8 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
     (O := O) (A := A) (Y := Y) hL ha hε (h_explore ε hε) fun U hU ↦ h_mean hε hU
   refine limsup_expectedStoppingTime_div_log_le fun c hc ↦ ?_
   refine task.eventually_expectedStoppingTime_topTwo_le_of_betaCharTime_lt empMean'
-    (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha
+    (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν
+      (fun _ ↦ isDivergenceOn_expFamilyDiv hT) Measure.convex_expFamilyMeans.ordConnected hν hμ ha
       (task.mem_betaOptAlloc_iff.1 hw).1).lowerSemicontinuousWithinAt
     (eventually_eq_of_forall_mem_correct_baiTask_restrict ν continuous_apply
       (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds (fun _ ↦ hT) hμ) hrec_correct ha)

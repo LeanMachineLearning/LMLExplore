@@ -128,10 +128,6 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   mean of the family.
 * `MeasureTheory.Measure.mul_expFamilyDiv_add_mul_expFamilyDiv_le_of_mul_eq`: the two-point case
   of `sum_mul_expFamilyDiv_le`.
-* `MeasureTheory.Measure.expFamilyPairCost_le_mul_expFamilyDiv_add_mul_expFamilyDiv`: for
-  `μ₂ ≤ μ₁` and nonnegative weights, `w₁ d(μ₁, x) + w₂ d(μ₂, y)` at means `x ≤ y` is at least its
-  value `expFamilyPairCost` at `x = y = m`, the weighted mean of `μ₁` and `μ₂`; when
-  `w₁ + w₂ > 0`, this is the minimum over these pairs.
 * `MeasureTheory.Measure.expFamilyPairCost_le_of_mem_expFamilyMeans`: for nonnegative weights,
   `expFamilyPairCost` is at most `w₁ d(μ₁, z) + w₂ d(μ₂, z)` at every mean `z`, whatever the order
   of `μ₁` and `μ₂`.
@@ -150,8 +146,6 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   `MeasureTheory.Measure.expFamilyPairCost_eq_zero`, `MeasureTheory.Measure.expFamilyPairCost_mul`:
   the cost of moving two means to their weighted mean is nonnegative, positive for distinct means
   and positive weights, zero when a weight vanishes, and homogeneous in the weights.
-* `MeasureTheory.Measure.mul_eq_mul_of_expFamilyPairCost_midpoint_eq`: if that cost takes the
-  same value at two pairs of weights and at their midpoint, then the two pairs are proportional.
 * `MeasureTheory.Measure.continuousOn_expFamilyPairCost`: that cost is continuous in the means and
   the nonnegative weights.
 * `MeasureTheory.Measure.sum_mul_expFamilyDiv_left_eq`: the compensation identity with the free
@@ -855,44 +849,6 @@ lemma expFamilyPairCost_def (ρ : Measure 𝓧) (T : 𝓧 → ℝ) (μ₁ μ₂ 
         w₂ * ρ.expFamilyDiv T μ₂ ((w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)) :=
   (rfl)
 
-/-- For means `μ₂ ≤ μ₁` and nonnegative weights `w₁, w₂`, the weighted divergence
-`w₁ d(μ₁, x) + w₂ d(μ₂, y)` at a pair of means `x ≤ y` is at least its value
-`expFamilyPairCost ρ T μ₁ μ₂ w₁ w₂` at `x = y = m`, where `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)` is the
-mean of `μ₁` and `μ₂` weighted by `w₁` and `w₂`. When
-`w₁ + w₂ > 0`, `m` is a mean of the family, so this value is the minimum over these pairs. -/
-theorem expFamilyPairCost_le_mul_expFamilyDiv_add_mul_expFamilyDiv
-    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {μ₁ μ₂ w₁ w₂ x y : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
-    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ₂₁ : μ₂ ≤ μ₁) (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂)
-    (hx : x ∈ ρ.expFamilyMeans T) (hy : y ∈ ρ.expFamilyMeans T) (hxy : x ≤ y) :
-    ρ.expFamilyPairCost T μ₁ μ₂ w₁ w₂ ≤
-      w₁ * ρ.expFamilyDiv T μ₁ x + w₂ * ρ.expFamilyDiv T μ₂ y := by
-  rw [expFamilyPairCost_def]
-  set m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) with hm_def
-  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hW | hW
-  · obtain ⟨rfl, rfl⟩ : w₁ = 0 ∧ w₂ = 0 := ⟨by linarith, by linarith⟩
-    simp
-  -- The weighted mean `m` lies between `μ₂` and `μ₁` and is a mean of the family.
-  have hm₂ : μ₂ ≤ m := by rw [hm_def, le_div_iff₀ hW]; nlinarith
-  have hm₁ : m ≤ μ₁ := by rw [hm_def, div_le_iff₀ hW]; nlinarith
-  have hm_mem : m ∈ ρ.expFamilyMeans T := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁ hw₂ hW
-  -- It minimizes `z ↦ w₁ d(μ₁, z) + w₂ d(μ₂, z)`.
-  have hm : (w₁ + w₂) * m = w₁ * μ₁ + w₂ * μ₂ := by rw [hm_def]; field_simp
-  have h_min (z : ℝ) (hz : z ∈ ρ.expFamilyMeans T) :=
-    mul_expFamilyDiv_add_mul_expFamilyDiv_le_of_mul_eq hw₁ hw₂ hm hm_mem hz
-  -- Move `x` and `y` towards `m` without increasing their divergences: `d(μ₁, ·)` is antitone
-  -- below `μ₁` and `d(μ₂, ·)` is monotone above `μ₂`.
-  have h_anti := (strictAntiOn_expFamilyDiv_right hT μ₁).antitoneOn
-  have h_mono := (strictMonoOn_expFamilyDiv_right hT μ₂).monotoneOn
-  rcases le_total m x with hmx | hxm
-  · refine (h_min x hx).trans (add_le_add_right (mul_le_mul_of_nonneg_left ?_ hw₂) _)
-    exact h_mono ⟨hx, hm₂.trans hmx⟩ ⟨hy, (hm₂.trans hmx).trans hxy⟩ hxy
-  rcases le_total y m with hym | hmy
-  · refine (h_min y hy).trans (add_le_add_left (mul_le_mul_of_nonneg_left ?_ hw₁) _)
-    exact h_anti ⟨hx, (hxy.trans hym).trans hm₁⟩ ⟨hy, hym.trans hm₁⟩ hxy
-  exact add_le_add
-    (mul_le_mul_of_nonneg_left (h_anti ⟨hx, hxm.trans hm₁⟩ ⟨hm_mem, hm₁⟩ hxm) hw₁)
-    (mul_le_mul_of_nonneg_left (h_mono ⟨hm_mem, hm₂⟩ ⟨hy, hm₂.trans hmy⟩ hmy) hw₂)
-
 /-- For nonnegative weights `w₁, w₂` and means `μ₁, μ₂` of the family, in either order, the cost of
 moving `μ₁` and `μ₂` to their weighted mean is at most `w₁ d(μ₁, z) + w₂ d(μ₂, z)` for every mean
 `z` of the family: it is the minimum of these weighted divergences, hence a minimum of functions
@@ -1028,52 +984,6 @@ theorem strictMonoOn_expFamilyPairCost {μ₁ μ₂ w₁ : ℝ} (hμ₁ : μ₁ 
   have h_lt := mul_lt_mul_of_pos_right hyy' (expFamilyDiv_div_pos hμ₁ hμ₂ hμ hw₁ hy')
   rw [expFamilyPairCost_def ρ T μ₁ μ₂ w₁ y']
   linarith
-
-/-- If the cost of moving two distinct means to their weighted mean, at the midpoint of two pairs
-of weights, equals its cost at both pairs, then the two pairs of weights are proportional. This
-is a consequence of the strict concavity of the cost along the directions that change the ratio of
-the weights. -/
-lemma mul_eq_mul_of_expFamilyPairCost_midpoint_eq {μ₁ μ₂ x₁ y₁ x₂ y₂ : ℝ}
-    (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T) (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ : μ₁ ≠ μ₂)
-    (hx₁ : 0 ≤ x₁) (hy₁ : 0 ≤ y₁) (hx₂ : 0 ≤ x₂) (hy₂ : 0 ≤ y₂) (h₁ : 0 < x₁ + y₁)
-    (h₂ : 0 < x₂ + y₂)
-    (he₁ : ρ.expFamilyPairCost T μ₁ μ₂ ((x₁ + x₂) / 2) ((y₁ + y₂) / 2) =
-      ρ.expFamilyPairCost T μ₁ μ₂ x₁ y₁)
-    (he₂ : ρ.expFamilyPairCost T μ₁ μ₂ ((x₁ + x₂) / 2) ((y₁ + y₂) / 2) =
-      ρ.expFamilyPairCost T μ₁ μ₂ x₂ y₂) :
-    x₁ * y₂ = x₂ * y₁ := by
-  set x := (x₁ + x₂) / 2
-  set y := (y₁ + y₂) / 2
-  have h : 0 < x + y := by simp only [x, y]; linarith
-  set m := (x * μ₁ + y * μ₂) / (x + y) with hm_def
-  have hm : m ∈ ρ.expFamilyMeans T := div_mem_expFamilyMeans hμ₁ hμ₂ (by positivity)
-    (by positivity) h
-  have hm₁ := div_mem_expFamilyMeans hμ₁ hμ₂ hx₁ hy₁ h₁
-  have hm₂ := div_mem_expFamilyMeans hμ₁ hμ₂ hx₂ hy₂ h₂
-  -- By the compensation identity at `m`, the cost at the midpoint is the average of the costs at
-  -- the two pairs plus nonnegative terms, which must vanish: the weighted means are all `m`.
-  have e₁ := mul_expFamilyDiv_add_mul_expFamilyDiv_eq (ρ := ρ) (T := T) (μ₁ := μ₁) (μ₂ := μ₂)
-    h₁.ne' m
-  have e₂ := mul_expFamilyDiv_add_mul_expFamilyDiv_eq (ρ := ρ) (T := T) (μ₁ := μ₁) (μ₂ := μ₂)
-    h₂.ne' m
-  have e : ρ.expFamilyPairCost T μ₁ μ₂ x y =
-      x * ρ.expFamilyDiv T μ₁ m + y * ρ.expFamilyDiv T μ₂ m :=
-    expFamilyPairCost_def ρ T μ₁ μ₂ x y
-  have hd₁ := mul_nonneg h₁.le (expFamilyDiv_nonneg hm₁ hm)
-  have hd₂ := mul_nonneg h₂.le (expFamilyDiv_nonneg hm₂ hm)
-  have k₁ : (x₁ + y₁) * ρ.expFamilyDiv T ((x₁ * μ₁ + y₁ * μ₂) / (x₁ + y₁)) m = 0 := by
-    simp only [x, y] at e he₁ he₂
-    linarith
-  have k₂ : (x₂ + y₂) * ρ.expFamilyDiv T ((x₂ * μ₁ + y₂ * μ₂) / (x₂ + y₂)) m = 0 := by
-    simp only [x, y] at e he₁ he₂
-    linarith
-  have hm₁m := (expFamilyDiv_eq_zero_iff hm₁ hm).1 ((mul_eq_zero.1 k₁).resolve_left h₁.ne')
-  have hm₂m := (expFamilyDiv_eq_zero_iff hm₂ hm).1 ((mul_eq_zero.1 k₂).resolve_left h₂.ne')
-  -- Equal weighted means of two distinct means have proportional weights.
-  have h_eq := hm₁m.trans hm₂m.symm
-  rw [div_eq_div_iff h₁.ne' h₂.ne'] at h_eq
-  have : (x₁ * y₂ - x₂ * y₁) * (μ₁ - μ₂) = 0 := by linear_combination h_eq
-  exact sub_eq_zero.1 ((mul_eq_zero.1 this).resolve_right (sub_ne_zero.2 hμ))
 
 /-- The cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving two means to their weighted mean
 `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)`, the minimum over the means `z` of

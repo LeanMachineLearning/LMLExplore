@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Task.BestArm.Basic
+public import LMLExplore.Identification.Task.BestArm.ExpFamily
 public import LMLExplore.Identification.Task.TopTwo.Basic
 
 /-!
@@ -20,8 +20,8 @@ for `β > 0`, there is at most one `β`-optimal allocation, and exactly one for 
 as there are two arms, and that it is characterized by the equality of the costs of the pairs
 `(a, b)`, `b ≠ a` [R16, Proposition 7]. That a `β`-optimal allocation equalizes these costs,
 `LMLExplore.Identification.betaAnswerValue_baiTask_restrict_eq_of_mem_betaOptAlloc`, is proved in
-`LMLExplore/Identification/Task/BestArm/Basic.lean`, where it gives the equalization property of the
-optimal allocation [GK16, Lemma 4] as the case `β = w a`.
+`LMLExplore/Identification/Task/BestArm/ExpFamily.lean`, next to the equalization property of the
+optimal allocation [GK16, Lemma 4], the case `β = w a`.
 
 By the closed form [GK16, Lemma 3] of the cost of the alternatives, on the allocations with
 `w a = β`, `D(μ, w, ¬a) = min_{b ≠ a} C_b(w b)`, where `C_b(x) = β d(μ a, m_b) + x d(μ b, m_b)`
@@ -91,7 +91,8 @@ theorem betaAnswerValue_baiTask_restrict_pos (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ �
     (ha : ∀ b ≠ a, μ b < μ a) (hba : b ≠ a) (hβ : β ∈ Set.Ioo 0 1) :
     0 < ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).betaAnswerValue μ a a β :=
   (ENNReal.mul_pos (by simpa using lt_min hβ.1 (sub_pos.2 hβ.2))
-    (answerValue_baiTask_restrict_pos ν hT hμ hν ha).ne').trans_le
+    (answerValue_baiTask_restrict_pos ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hμ hν ha).ne').trans_le
     (IdentTask.ofReal_min_mul_answerValue_le_betaAnswerValue _ hba μ a β)
 
 /-- For arms in an exponential family (as in `altCost_baiTask_restrict_eq_iInf_expFamilyPairCost`),
@@ -139,7 +140,9 @@ theorem mem_betaOptAlloc_baiTask_restrict_iff (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ �
   have hw0 := (mem_simplex_iff.1 hws).1
   -- A `β`-optimal allocation `u` exists, since the cost of the alternatives is continuous in the
   -- allocation and `w` has `w a = β`.
-  obtain ⟨u, hu_mem, hu_max⟩ := ((continuousOn_altCost_baiTask_restrict_left ν hT hμ hν ha').mono
+  obtain ⟨u, hu_mem, hu_max⟩ := ((continuousOn_altCost_baiTask_restrict_left ν
+    (fun _ ↦ isDivergenceOn_expFamilyDiv hT) Measure.convex_expFamilyMeans.ordConnected
+    hμ hν ha').mono
     ((Set.sep_subset _ _).trans simplex_subset_nonneg)).upperSemicontinuousOn.exists_isMaxOn
     ⟨w, Set.mem_sep_iff.2 ⟨hws, hwa⟩⟩ (isCompact_setOf_mem_simplex_apply_eq a β)
   have hu := task.mem_betaOptAlloc_iff_isMaxOn.2 ⟨hu_mem, hu_max⟩
@@ -210,7 +213,8 @@ theorem exists_betaOptAlloc_baiTask_restrict_eq_singleton (hT : ∀ c, ¬ T =ᵐ
       {w} := by
   have ha' := apply_le_of_forall_ne_lt ha
   obtain ⟨w, hw⟩ := IdentTask.betaOptAlloc_nonempty _
-    ((continuousOn_altCost_baiTask_restrict_left ν hT hμ hν ha').mono
+    ((continuousOn_altCost_baiTask_restrict_left ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hμ hν ha').mono
       simplex_subset_nonneg).upperSemicontinuousOn hba (Set.Ioc_subset_Icc_self hβ)
   exact ⟨w, (subsingleton_betaOptAlloc_baiTask_restrict ν hT hμ hν ha hβ.1).eq_singleton_of_mem hw⟩
 
