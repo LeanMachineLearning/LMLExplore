@@ -19,16 +19,19 @@ multiplication by a scalar of `ℝ≥0`.
 
 ## Main statements
 
-* `birkhoffAverage_indicator`: the Birkhoff averages of the restriction of `f` to an invariant set
-  are the restrictions of the Birkhoff averages of `f`.
-* `birkhoffAverage_nnreal_eq_ofReal_toReal`: a Birkhoff average of a function with values in
-  `ℝ≥0∞`, finite at the points of the orbit that the average uses, is that of its real values.
+* `LMLExplore.birkhoffAverage_indicator`: the Birkhoff averages of the restriction of `f` to
+  an invariant set are the restrictions of the Birkhoff averages of `f`.
+* `LMLExplore.birkhoffAverage_nnreal_eq_ofReal_toReal`: a Birkhoff average of a function
+  with values in `ℝ≥0∞`, finite at the points of the orbit that the average uses, is that of its
+  real values.
 -/
 
 public section
 
 open Set
 open scoped ENNReal NNReal
+
+namespace LMLExplore
 
 variable {α M : Type*} {T : α → α}
 
@@ -53,3 +56,5 @@ theorem birkhoffAverage_nnreal_eq_ofReal_toReal {f : α → ℝ≥0∞} {n : ℕ
   rw [birkhoffAverage, birkhoffAverage, smul_eq_mul, ENNReal.ofReal_mul (by positivity)]
   simp only [birkhoffSum, hsum, ENNReal.smul_def, smul_eq_mul]
   rw [← ENNReal.ofReal_coe_nnreal, NNReal.coe_inv, NNReal.coe_natCast]
+
+end LMLExplore

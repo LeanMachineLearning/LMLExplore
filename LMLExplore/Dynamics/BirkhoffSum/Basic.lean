@@ -19,10 +19,10 @@ with no other structure.
 
 ## Main statements
 
-* `birkhoffSum_indicator`: the Birkhoff sums of the restriction of `f` to an invariant set are the
-  restrictions of the Birkhoff sums of `f`.
-* `bddAbove_range_birkhoffSum_apply_iff`: the Birkhoff sums of `f` are bounded above along the
-  orbit of `T x` if and only if they are along the orbit of `x`.
+* `LMLExplore.birkhoffSum_indicator`: the Birkhoff sums of the restriction of `f` to an
+  invariant set are the restrictions of the Birkhoff sums of `f`.
+* `LMLExplore.bddAbove_range_birkhoffSum_apply_iff`: the Birkhoff sums of `f` are bounded
+  above along the orbit of `T x` if and only if they are along the orbit of `x`.
 
 ## Implementation notes
 
@@ -34,6 +34,8 @@ Both statements are adapted from
 public section
 
 open Set
+
+namespace LMLExplore
 
 variable {α M : Type*} {T : α → α}
 
@@ -59,3 +61,5 @@ theorem bddAbove_range_birkhoffSum_apply_iff [AddCommGroup M] [Preorder M] [IsDi
   rw [← (OrderIso.addLeft (f x)).bddAbove_image, ← h,
     ← Nat.range_of_succ fun n ↦ birkhoffSum T f n x, bddAbove_union]
   simp [Function.comp_def]
+
+end LMLExplore

@@ -88,7 +88,7 @@ The real case and its ergodic version are adapted from
 
 public section
 
-open Filter Set
+open Filter LMLExplore Set
 open scoped ENNReal NNReal Topology
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ : MeasureTheory.Measure α} {T : α → α}
@@ -178,8 +178,6 @@ private lemma ae_eventually_birkhoffAverage_lt (hT : MeasurePreserving T μ μ)
     (measurableSet_spanningSets (μ.trim hle) i)
   have h (i : ℕ) :
       ∀ᵐ x ∂μ.restrict (S i), ∀ ε > 0, ∀ᶠ n in atTop, birkhoffAverage ℝ T f n x < ε := by
-    have : IsFiniteMeasure (μ.restrict (S i)) :=
-      isFiniteMeasure_restrict.2 ((le_trim hle).trans_lt (measure_spanningSets_lt_top _ i)).ne
     have hT' := hT.restrict_preimage (hSm i).1
     rw [(hSm i).2] at hT'
     refine hT'.ae_eventually_birkhoffAverage_lt_of_isFiniteMeasure hf.integrableOn fun s hsm hs ↦ ?_
@@ -275,7 +273,7 @@ private lemma ae_condLExp_le_liminf_birkhoffAverage (hT : MeasurePreserving T μ
   set h : ℕ → α → ℝ≥0∞ := fun k ↦ (S k).indicator fun x ↦ min (f x) k
   have hhm (k : ℕ) : AEMeasurable (h k) μ := (hf.min aemeasurable_const).indicator (hSm k)
   have hhi (k : ℕ) : ∫⁻ x, h k x ∂μ ≠ ∞ := by
-    have hS : μ (S k) ≠ ∞ := ((le_trim hle).trans_lt (measure_spanningSets_lt_top _ k)).ne
+    have hS : μ (S k) ≠ ∞ := (measure_spanningSets_trim_lt_top hle μ k).ne
     refine ne_top_of_le_ne_top (ENNReal.mul_ne_top (ENNReal.natCast_ne_top k) hS) ?_
     rw [lintegral_indicator (hSm k), ← setLIntegral_const]
     exact lintegral_mono fun x ↦ min_le_right _ _
@@ -287,7 +285,7 @@ private lemma ae_condLExp_le_liminf_birkhoffAverage (hT : MeasurePreserving T μ
     refine le_antisymm (iSup_le fun k ↦ hhle k x) (le_of_forall_lt fun c hc ↦ ?_)
     obtain ⟨i, hi⟩ := ENNReal.exists_nat_gt hc.ne_top
     set k := max i (spanningSetsIndex (μ.trim hle) x)
-    have hx : x ∈ S k := monotone_spanningSets _ (le_max_right _ _) (mem_spanningSetsIndex _ x)
+    have hx : x ∈ S k := mem_spanningSets_of_index_le _ x (le_max_right _ _)
     refine (lt_min hc (hi.trans_le ?_)).trans_le
       ((indicator_of_mem hx _).symm.trans_le (le_iSup (h · x) k))
     exact_mod_cast le_max_left _ _
@@ -319,8 +317,8 @@ theorem ae_tendsto_birkhoffAverage_condLExp (hT : MeasurePreserving T μ μ)
   have hSm (i : ℕ) : MeasurableSet[MeasurableSpace.invariants T] (S i) :=
     (measurableSet_spanningSets _ i).inter (measurable_condLExp _ μ f measurableSet_Iic)
   have hSi (i : ℕ) : ∫⁻ x, (S i).indicator f x ∂μ ≠ ∞ := by
-    have hS : μ (S i) ≠ ∞ := ((measure_mono inter_subset_left).trans_lt
-      ((le_trim hle).trans_lt (measure_spanningSets_lt_top _ i))).ne
+    have hS : μ (S i) ≠ ∞ :=
+      ((measure_mono inter_subset_left).trans_lt (measure_spanningSets_trim_lt_top hle μ i)).ne
     refine ne_top_of_le_ne_top (ENNReal.mul_ne_top (ENNReal.natCast_ne_top i) hS) ?_
     rw [lintegral_indicator (hle _ (hSm i)), ← setLIntegral_condLExp hle μ f (hSm i),
       ← setLIntegral_const]
@@ -336,7 +334,7 @@ theorem ae_tendsto_birkhoffAverage_condLExp (hT : MeasurePreserving T μ μ)
   · obtain ⟨j, hj⟩ := ENNReal.exists_nat_gt hE
     set i := max j (spanningSetsIndex (μ.trim hle) x)
     have hji : (j : ℝ≥0∞) ≤ i := by exact_mod_cast le_max_left _ _
-    have hi : x ∈ S i := ⟨monotone_spanningSets _ (le_max_right _ _) (mem_spanningSetsIndex _ x),
+    have hi : x ∈ S i := ⟨mem_spanningSets_of_index_le _ x (le_max_right _ _),
       mem_preimage.2 (mem_Iic.2 (hj.le.trans hji))⟩
     have hTi : T ⁻¹' S i = S i := (MeasurableSpace.measurableSet_invariants.1 (hSm i)).2
     simpa only [birkhoffAverage_indicator ℝ≥0 hTi, hx3 i, indicator_of_mem hi] using hx2 i
