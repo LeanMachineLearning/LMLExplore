@@ -11,21 +11,25 @@ import LMLExplore.MeasureTheory.Measure.Continuity
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 
 /-!
-# Outer regular measures on second countable spaces
+# Null sets of outer regular measures, and comparison with them
 
 On a second countable space, two properties of an outer regular measure `ν` reduce to countably many
-open sets. The null sets of `ν` are all contained in the members of one jointly measurable family of
-null sets, indexed by the Cantor space `ℕ → Bool`. A measure is at most `ν` as soon as it is at most
-`ν` on the finite unions of the sets of a countable basis. The measures need not be finite, nor
-σ-finite.
+open sets. The null sets of `ν` are all contained in the sections of one Borel subset of
+`(ℕ → Bool) × X` whose sections are null, where `ℕ → Bool` is the Cantor space. A measure is at most
+`ν` as soon as it is at most `ν` on the finite unions of the sets of a countable basis. On any
+topological space, it is enough to compare the measures on the open sets. The measures need not be
+finite, nor σ-finite, and the open sets need not be measurable.
 
 ## Main statements
 
 * `MeasureTheory.Measure.exists_measurableSet_prod_forall_measure_eq_zero_subset`: for an outer
-  regular measure, some measurable subset of `(ℕ → Bool) × X` has null sections, such that every
-  null set is contained in one of them.
+  regular measure on a second countable space, some Borel subset of `(ℕ → Bool) × X` has null
+  sections, such that every null set is contained in one of them.
+* `MeasureTheory.Measure.le_of_forall_isOpen_le`: if `μ` is at most `ν` on the open sets, and `ν` is
+  outer regular, then `μ ≤ ν`.
 * `TopologicalSpace.IsTopologicalBasis.measure_le_of_forall_finite_sUnion_le`: if `μ` is at most `ν`
-  on the finite unions of the sets of a basis, and `ν` is outer regular, then `μ ≤ ν`.
+  on the finite unions of the sets of a basis of a hereditarily Lindelöf space, and `ν` is outer
+  regular, then `μ ≤ ν`.
 * `MeasureTheory.Measure.exists_countable_isOpen_forall_measure_le_imp_le`: a countable family of
   open sets determines the inequality `μ ≤ ν` between measures with `ν` outer regular.
 
@@ -52,14 +56,16 @@ namespace MeasureTheory.Measure
 
 variable {X : Type*} [TopologicalSpace X] {mX : MeasurableSpace X} {μ ν : Measure X}
 
-/-- **A measurable family of null sets that contain all null sets.** For an outer regular measure
-`μ` on a second countable space `X` whose open sets are measurable, there is a measurable subset of
-`(ℕ → Bool) × X` with `μ`-null sections, such that every `μ`-null set, measurable or not, is
-contained in one of the sections. -/
+/-- **A Borel family of null sets that contain all null sets.** For an outer regular measure `μ` on
+a second countable space `X`, there is a Borel subset of `(ℕ → Bool) × X` with `μ`-null sections,
+such that every `μ`-null set, measurable or not, is contained in one of the sections.
+
+The σ-algebra of `X` need not be the Borel one. If the open sets of `X` are measurable, then the
+Borel subset is also measurable for the product σ-algebra (`OpensMeasurableSpace.borel_le`). -/
 theorem exists_measurableSet_prod_forall_measure_eq_zero_subset [SecondCountableTopology X]
-    [OpensMeasurableSpace X] (μ : Measure X) [μ.OuterRegular] :
-    ∃ s : Set ((ℕ → Bool) × X), MeasurableSet s ∧ (∀ c, μ (Prod.mk c ⁻¹' s) = 0) ∧
-      ∀ t, μ t = 0 → ∃ c, t ⊆ Prod.mk c ⁻¹' s := by
+    (μ : Measure X) [μ.OuterRegular] :
+    ∃ s : Set ((ℕ → Bool) × X), MeasurableSet[borel ((ℕ → Bool) × X)] s ∧
+      (∀ c, μ (Prod.mk c ⁻¹' s) = 0) ∧ ∀ t, μ t = 0 → ∃ c, t ⊆ Prod.mk c ⁻¹' s := by
   classical
   -- the open set number `n` coded by `c` is the union of the basic open sets in `I n c`
   let I (n : ℕ) (c : ℕ → Bool) : Set (countableBasis X) := {i | c (encode (n, i)) = true}
@@ -73,13 +79,17 @@ theorem exists_measurableSet_prod_forall_measure_eq_zero_subset [SecondCountable
       x ∈ Prod.mk c ⁻¹' s ↔ (∀ n : ℕ, μ (O n c) ≤ (n : ℝ≥0∞)⁻¹) ∧ ∀ n, x ∈ O n c := by
     simp only [s, mem_preimage, mem_ofPred_eq]
   refine ⟨s, ?_, fun c ↦ ?_, fun t ht ↦ ?_⟩
-  · have h_le (n : ℕ) : MeasurableSet {p : (ℕ → Bool) × X | μ (O n p.1) ≤ (n : ℝ≥0∞)⁻¹} :=
-      measurableSet_le ((measurable_measure_biUnion μ _).comp ((hI n).comp measurable_fst))
+  · -- the product carries its Borel σ-algebra here, not the product with the σ-algebra of `X`
+    let : MeasurableSpace ((ℕ → Bool) × X) := borel _
+    have : BorelSpace ((ℕ → Bool) × X) := ⟨rfl⟩
+    have h_fst : Measurable (Prod.fst : (ℕ → Bool) × X → ℕ → Bool) := continuous_fst.measurable
+    have h_le (n : ℕ) : MeasurableSet {p : (ℕ → Bool) × X | μ (O n p.1) ≤ (n : ℝ≥0∞)⁻¹} :=
+      measurableSet_le ((measurable_measure_biUnion μ _).comp ((hI n).comp h_fst))
         measurable_const
     have h_mem (n : ℕ) : MeasurableSet {p : (ℕ → Bool) × X | p.2 ∈ O n p.1} := by
       simp only [O, mem_iUnion, exists_prop, ofPred_exists, ofPred_and]
-      exact .iUnion fun i ↦ (measurable_fst ((hI n) (measurableSet_mem i))).inter
-        (measurable_snd (isOpen_of_mem_countableBasis i.prop).measurableSet)
+      exact .iUnion fun i ↦ (h_fst ((hI n) (measurableSet_mem i))).inter
+        ((isOpen_of_mem_countableBasis i.prop).preimage continuous_snd).measurableSet
     simp only [s, ofPred_and, ofPred_forall]
     exact (MeasurableSet.iInter h_le).inter (.iInter h_mem)
   · refine nonpos_iff_eq_zero.1 (ge_of_tendsto' ENNReal.tendsto_inv_nat_nhds_zero fun n ↦ ?_)
@@ -104,6 +114,13 @@ theorem exists_measurableSet_prod_forall_measure_eq_zero_subset [SecondCountable
     · simpa only [hO] using (hμU n).le
     · simpa only [hO] using htU n hx
 
+/-- **Comparison with an outer regular measure on the open sets.** If `μ` is at most `ν` on the open
+sets, and `ν` is outer regular, then `μ ≤ ν`. -/
+theorem le_of_forall_isOpen_le [ν.OuterRegular] (h : ∀ U, IsOpen U → μ U ≤ ν U) : μ ≤ ν := by
+  refine le_iff.2 fun s _ ↦ ?_
+  rw [s.measure_eq_iInf_isOpen ν]
+  exact le_iInf₂ fun U hsU ↦ le_iInf fun hU ↦ (measure_mono hsU).trans (h U hU)
+
 /-- **Comparison with an outer regular measure on the finite unions of the sets of a basis.** On a
 hereditarily Lindelöf space, in particular on a second countable space, let `B` be a basis of the
 topology, countable or not. If `μ` is at most `ν` on the finite unions of sets of `B`, and `ν` is
@@ -111,21 +128,18 @@ outer regular, then `μ ≤ ν`. -/
 theorem _root_.TopologicalSpace.IsTopologicalBasis.measure_le_of_forall_finite_sUnion_le
     [HereditarilyLindelofSpace X] {B : Set (Set X)} (hB : IsTopologicalBasis B) [ν.OuterRegular]
     (h : ∀ S ⊆ B, S.Finite → μ (⋃₀ S) ≤ ν (⋃₀ S)) : μ ≤ ν := by
-  have h_open (U : Set X) (hU : IsOpen U) : μ U ≤ ν U := by
-    obtain ⟨S, hSB, rfl⟩ := hB.open_eq_sUnion hU
-    obtain ⟨T, hT, hTS⟩ := eq_open_union_countable (fun i : S ↦ (i : Set X))
-      fun i ↦ hB.isOpen (hSB i.prop)
-    have := hT.to_subtype
-    rw [sUnion_eq_iUnion, ← hTS, biUnion_eq_iUnion, measure_iUnion_eq_iSup_finset,
-      measure_iUnion_eq_iSup_finset]
-    refine iSup_mono fun t ↦ ?_
-    have := h ((fun i : T ↦ (i.val : Set X)) '' t) ?_ (t.finite_toSet.image _)
-    · simpa only [sUnion_image, Finset.mem_coe] using this
-    · rintro _ ⟨i, -, rfl⟩
-      exact hSB i.val.prop
-  refine le_iff.2 fun s _ ↦ ?_
-  rw [s.measure_eq_iInf_isOpen ν]
-  exact le_iInf₂ fun U hsU ↦ le_iInf fun hU ↦ (measure_mono hsU).trans (h_open U hU)
+  refine le_of_forall_isOpen_le fun U hU ↦ ?_
+  obtain ⟨S, hSB, rfl⟩ := hB.open_eq_sUnion hU
+  obtain ⟨T, hT, hTS⟩ := eq_open_union_countable (fun i : S ↦ (i : Set X))
+    fun i ↦ hB.isOpen (hSB i.prop)
+  have := hT.to_subtype
+  rw [sUnion_eq_iUnion, ← hTS, biUnion_eq_iUnion, measure_iUnion_eq_iSup_finset,
+    measure_iUnion_eq_iSup_finset]
+  refine iSup_mono fun t ↦ ?_
+  have := h ((fun i : T ↦ (i.val : Set X)) '' t) ?_ (t.finite_toSet.image _)
+  · simpa only [sUnion_image, Finset.mem_coe] using this
+  · rintro _ ⟨i, -, rfl⟩
+    exact hSB i.val.prop
 
 /-- **Countably many open sets determine whether a measure is at most an outer regular one.** On a
 second countable space, there is a countable family of open sets such that, for all measures `μ` and
