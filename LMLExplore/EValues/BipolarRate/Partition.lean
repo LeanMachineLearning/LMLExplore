@@ -75,8 +75,7 @@ private lemma klInf_map_sampleNull (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q
       ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal) := by
   have h_null : mapNull f (sampleNull S₁ n) =
       (fun P ↦ (Measure.pi fun _ : Fin n ↦ P).map f) '' S₁ := by
-    ext
-    simp [mem_mapNull]
+    rw [sampleNull_def, mapNull_image fun _ _ ↦ rfl]
   rw [klInf_eq_iInf_klDiv fun μ hμ ↦ by
       have := isProbabilityMeasure_of_mem_mapNull
         (isProbabilityMeasure_of_mem_sampleNull hS₁ n) μ hμ
