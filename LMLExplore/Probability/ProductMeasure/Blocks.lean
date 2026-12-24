@@ -37,17 +37,17 @@ The `j`-th block of `m` terms of a sequence `ω : ℕ → 𝓧` is `seqBlock m j
 `k * m` terms.
 
 Under a product `Measure.infinitePi μ` of probability measures, the blocks of `m` terms are
-independent, the block `j` with the law `Measure.pi fun i : Fin m ↦ μ (j * m + i)`: the sequence of
-the blocks is the currying of the reindexing `(j, i) ↦ j * m + i` of the terms, which is
-injective. Under the i.i.d. law `Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the
-blocks are therefore i.i.d. with law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation
-of a product over `k` blocks is the `k`-th power of the expectation of one factor, the strong law
-of large numbers holds along the blocks, and so do Hoeffding's inequality, Wald's bound on first
-passage times and the summability of the lower deviations of the sums over the blocks of a bounded
-function. Since the shifts preserve the i.i.d. law, the same holds for the blocks after the first
-`s` terms, for every offset `s`. A random time that is at most `k m` once the sum of a function
-over the first `k` blocks reaches a level then satisfies Wald's bound, and a process that is at
-least such a sum up to `o(n)` grows in expectation at least at the mean of the function per term.
+independent, the block `j` with the law `Measure.pi fun i : Fin m ↦ μ (j * m + i)`: the blocks read
+the terms at the indices `j * m + i`, which are distinct. Under the i.i.d. law
+`Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the blocks are therefore i.i.d. with
+law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation of a product over `k` blocks is
+the `k`-th power of the expectation of one factor, the strong law of large numbers holds along the
+blocks, and so do Hoeffding's inequality, Wald's bound on first passage times and the summability
+of the lower deviations of the sums over the blocks of a bounded function. Since the shifts
+preserve the i.i.d. law, the same holds for the blocks after the first `s` terms, for every offset
+`s`. A random time that is at most `k m` once the sum of a function over the first `k` blocks
+reaches a level then satisfies Wald's bound, and a process that is at least such a sum up to `o(n)`
+grows in expectation at least at the mean of the function per term.
 
 ## Main definitions
 
@@ -102,8 +102,8 @@ least such a sum up to `o(n)` grows in expectation at least at the mean of the f
 
 The definitions and their first lemmas are adapted from
 `EValuesResearch/Results/NumeraireAux.lean` (commit `dd4072f`) in the paper project
-`RemyDegenne/evalues_research`; the laws of the blocks are proved here through Mathlib's
-`Measure.map_infinitePi_infinitePi_of_inj` and `Measure.infinitePi_map_curry`.
+`RemyDegenne/evalues_research`; the laws of the blocks are proved here through
+`MeasureTheory.Measure.infinitePi_map_rows_of_inj`.
 -/
 
 public section
@@ -240,22 +240,16 @@ theorem measurePreserving_seqBlock_infinitePi (μ : ℕ → Measure 𝓧)
     MeasurePreserving (fun ω j ↦ seqBlock m j ω) (Measure.infinitePi μ)
       (Measure.infinitePi fun j ↦ Measure.pi fun i : Fin m ↦ μ (j * m + i)) := by
   refine ⟨Measurable.of_eval (measurable_seqBlock m), ?_⟩
-  -- the blocks curry the reindexing `(j, i) ↦ j * m + i`, which is injective
+  -- the blocks read the terms at the distinct indices `j * m + i`
   have hinj : Function.Injective fun p : ℕ × Fin m ↦ p.1 * m + (p.2 : ℕ) := by
     rcases Nat.eq_zero_or_pos m with rfl | hm
     · exact fun p ↦ p.2.elim0
     · have : NeZero m := ⟨hm.ne'⟩
       exact (Nat.divModEquiv m).symm.injective
-  have h : (fun (ω : ℕ → 𝓧) j ↦ seqBlock m j ω) =
-      MeasurableEquiv.curry ℕ (Fin m) 𝓧 ∘ fun ω p ↦ ω (p.1 * m + p.2) := by
-    rw [MeasurableEquiv.coe_curry]
-    funext ω j i
-    rw [Function.comp_apply, Function.curry_apply, seqBlock_apply]
-  have hm : Measurable fun (ω : ℕ → 𝓧) (p : ℕ × Fin m) ↦ ω (p.1 * m + p.2) :=
-    Measurable.of_eval fun _ ↦ measurable_pi_apply _
-  rw [h, ← Measure.map_map (MeasurableEquiv.measurable _) hm,
-    Measure.map_infinitePi_infinitePi_of_inj hinj,
-    Measure.infinitePi_map_curry (fun (j : ℕ) (i : Fin m) ↦ μ (j * m + i))]
+  have h : (fun (ω : ℕ → 𝓧) j ↦ seqBlock m j ω) = fun ω j i ↦ ω (j * m + i) := by
+    ext ω j i
+    rw [seqBlock_apply]
+  rw [h, Measure.infinitePi_map_rows_of_inj μ (g := fun j (i : Fin m) ↦ j * m + i) hinj]
   simp only [Measure.infinitePi_eq_pi]
 
 /-- Under the product `Measure.infinitePi μ` of probability measures, the `j`-th block of `m`

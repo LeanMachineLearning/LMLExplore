@@ -50,6 +50,8 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
 * `ProbabilityTheory.tableOfArray n x`: the first `n a` observations of each source, as a point of
   `(Σ a, Fin (n a)) → 𝓧`, and `ProbabilityTheory.arrayOfTable n x₀ y`: the table with these first
   observations, completed by a default table `x₀`.
+* `ProbabilityTheory.blocksOfArray r x`: the sequence of the blocks of `r a` observations of each
+  source `a`.
 
 ## Main statements
 
@@ -70,8 +72,10 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
 
 The definitions and proofs are adapted from the draft `notes/lean-wip/SeveralArmsRound.lean` of
 the paper project `RemyDegenne/evalues_research`, which proves the Wald inequality with a design
-of [EVR26, Note 41]. The one-stream analogue, a single i.i.d. sequence restarted at a stopping
-time, is `LMLExplore.Probability.ProductMeasure.Restart`.
+of [EVR26, Note 41]. The blocks `ProbabilityTheory.blocksOfArray` are adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/BlockSeq.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The one-stream analogue, a single i.i.d.
+sequence restarted at a stopping time, is `LMLExplore.Probability.ProductMeasure.Restart`.
 
 ## References
 
@@ -107,19 +111,16 @@ lemma measurable_shiftTable (n : α → ℕ) : Measurable (shiftTable (𝓧 := �
 lemma map_shiftTable (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν a)] (n : α → ℕ) :
     (Measure.infinitePi fun _ : ℕ ↦ Measure.infinitePi ν).map (shiftTable n) =
       Measure.infinitePi fun _ : ℕ ↦ Measure.infinitePi ν := by
-  set C := MeasurableEquiv.curry ℕ α 𝓧
   have hφ : Function.Injective fun p : ℕ × α ↦ (p.1 + n p.2, p.2) := by
     rintro ⟨i, a⟩ ⟨j, b⟩ h
     simp only [Prod.mk.injEq] at h
     obtain ⟨h1, rfl⟩ := h
     simpa using h1
-  have h_comp : shiftTable n ∘ C = C ∘ fun (y : ℕ × α → 𝓧) p ↦ y (p.1 + n p.2, p.2) := by
-    ext y i a
-    simp [C, MeasurableEquiv.coe_curry]
-  rw [← Measure.infinitePi_map_curry (fun (_ : ℕ) (a : α) ↦ ν a),
-    Measure.map_map (measurable_shiftTable n) C.measurable, h_comp,
-    ← Measure.map_map C.measurable (by fun_prop),
-    Measure.map_infinitePi_infinitePi_of_inj (P := fun p : ℕ × α ↦ ν p.2) hφ]
+  have h : shiftTable n = fun (x : ℕ → α → 𝓧) i a ↦ x (i + n a) a := by
+    ext x i a
+    rw [shiftTable_apply]
+  rw [h, Measure.infinitePi_infinitePi_map_rows_of_inj (fun _ : ℕ ↦ ν)
+    (g := fun i a ↦ (i + n a, a)) hφ]
 
 /-! ### The table of a fixed size -/
 
@@ -142,19 +143,33 @@ lemma map_tableOfArray [Fintype α] (ν : α → Measure 𝓧) [∀ a, IsProbabi
     (n : α → ℕ) :
     (Measure.infinitePi fun _ : ℕ ↦ Measure.infinitePi ν).map (tableOfArray n) =
       Measure.pi fun p : Σ a, Fin (n a) ↦ ν p.1 := by
-  set C := MeasurableEquiv.curry ℕ α 𝓧
   have hφ : Function.Injective fun p : Σ a, Fin (n a) ↦ ((p.2 : ℕ), p.1) := by
     rintro ⟨a, i⟩ ⟨b, j⟩ h
     simp only [Prod.mk.injEq] at h
     obtain ⟨h1, rfl⟩ := h
     rw [Fin.ext h1]
-  have h_comp : tableOfArray n ∘ C = fun (y : ℕ × α → 𝓧) p ↦ y ((p.2 : ℕ), p.1) := by
-    ext y p
-    simp [C, MeasurableEquiv.coe_curry]
-  rw [← Measure.infinitePi_map_curry (fun (_ : ℕ) (a : α) ↦ ν a),
-    Measure.map_map (measurable_tableOfArray n) C.measurable, h_comp,
-    Measure.map_infinitePi_infinitePi_of_inj (P := fun p : ℕ × α ↦ ν p.2) hφ,
-    Measure.infinitePi_eq_pi]
+  have h : tableOfArray n = fun (x : ℕ → α → 𝓧) (p : Σ a, Fin (n a)) ↦ x p.2 p.1 := by
+    ext x p
+    rw [tableOfArray_apply]
+  rw [h, Measure.infinitePi_infinitePi_map_of_inj (fun _ : ℕ ↦ ν)
+    (g := fun p : Σ a, Fin (n a) ↦ ((p.2 : ℕ), p.1)) hφ, Measure.infinitePi_eq_pi]
+
+/-- The blocks of the table `x` with `r a` observations of each source `a`: the block number `k`
+contains the observations `k * r a, …, k * r a + r a - 1` of each source `a`. -/
+def blocksOfArray (r : α → ℕ) (x : ℕ → α → 𝓧) : ℕ → (Σ a, Fin (r a)) → 𝓧 :=
+  fun k p ↦ x (k * r p.1 + p.2) p.1
+
+/-- The observation number `i` of the source `a` in the block number `k` is the observation number
+`k * r a + i` of this source in the table. -/
+@[simp]
+lemma blocksOfArray_apply (r : α → ℕ) (x : ℕ → α → 𝓧) (k : ℕ) (p : Σ a, Fin (r a)) :
+    blocksOfArray r x k p = x (k * r p.1 + p.2) p.1 :=
+  (rfl)
+
+@[fun_prop]
+lemma measurable_blocksOfArray (r : α → ℕ) : Measurable (blocksOfArray (𝓧 := 𝓧) r) :=
+  measurable_pi_iff.2 fun k ↦ measurable_pi_iff.2 fun p ↦
+    (measurable_pi_apply p.1).comp (measurable_pi_apply (k * r p.1 + p.2))
 
 /-- The table of all the observations whose first `n a` observations of each source `a` are read
 in `y`, completed after them by the default table `x₀`. -/

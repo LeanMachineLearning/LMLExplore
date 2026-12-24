@@ -356,11 +356,9 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   by_cases h0 : ∃ i, ν i = 0
   · -- a factor `ν i` is zero, and both sides are `⊤`
     obtain ⟨i, hi⟩ := h0
-    have hpi : Measure.pi ν = 0 := by
-      rw [← Measure.measure_univ_eq_zero, Measure.pi_univ]
-      exact Finset.prod_eq_zero (Finset.mem_univ i) (by simp [hi])
-    rw [hpi, klIntegral_zero_right, ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi,
-      klIntegral_zero_right, EReal.top_add_of_ne_bot]
+    rw [Measure.pi_eq_zero hi, klIntegral_zero_right,
+      ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi, klIntegral_zero_right,
+      EReal.top_add_of_ne_bot]
     exact EReal.sum_ne_bot.2 fun j _ ↦ klIntegral_ne_bot _ _
   simp only [not_exists] at h0
   -- write `ν i = c i • P i` with a probability measure `P i`
@@ -372,9 +370,8 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
     ⟨by simp [P, c, ENNReal.inv_mul_cancel (hc0 i) (hc i)]⟩
   have hνP (i : ι) : ν i = c i • P i := by
     simp only [P, smul_smul, ENNReal.mul_inv_cancel (hc0 i) (hc i), one_smul]
-  have (i : ι) : IsFiniteMeasure (c i • P i) := by rw [← hνP i]; infer_instance
   have hpi : Measure.pi ν = (∏ i, c i) • Measure.pi P := by
-    rw [← Measure.pi_smul]
+    rw [← Measure.pi_smul hc]
     exact congrArg Measure.pi (funext hνP)
   -- `klIntegral (μ i) (c i • P i) = klDiv (μ i) (P i) - log (c i)`, also for the products
   have hlog : -Real.log (∏ i, c i).toReal = ∑ i, -Real.log (c i).toReal := by
