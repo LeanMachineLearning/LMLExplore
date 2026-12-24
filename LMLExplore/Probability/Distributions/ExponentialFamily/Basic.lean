@@ -102,6 +102,14 @@ lemma expFamily_zero (ρ : Measure 𝓧) [IsProbabilityMeasure ρ] (T : 𝓧 →
     ρ.expFamily T 0 = ρ := by
   simp [expFamily_def]
 
+/-- If the statistic is `ρ`-almost everywhere constant, all the members of the exponential family
+are equal. -/
+lemma expFamily_eq_expFamily_of_ae_eq_const {c : ℝ} (hT : T =ᵐ[ρ] fun _ ↦ c) (η η' : ℝ) :
+    ρ.expFamily T η = ρ.expFamily T η' := by
+  have h (η : ℝ) : ρ.expFamily T η = (ρ univ)⁻¹ • ρ := by
+    rw [expFamily_def, tilted_congr (hT.mono fun x hx ↦ by rw [hx]), tilted_const']
+  rw [h, h]
+
 /-- The density of `ρ_η` with respect to `ρ` is `x ↦ exp (η T(x) - cgf T ρ η)`. -/
 lemma expFamily_apply [SFinite ρ] (hη : η ∈ integrableExpSet T ρ) (s : Set 𝓧) :
     ρ.expFamily T η s = ∫⁻ x in s, ENNReal.ofReal (exp (η * T x - cgf T ρ η)) ∂ρ :=
