@@ -20,13 +20,19 @@ of the source `a`. A stopping time `τ` of the filtration of the run
 (`Bandits.ArrayModel.runFiltration`) reads the seeds and the observations that the algorithm has
 read so far. This file shows that the run stopped at `min τ k` is a bounded round of the table, in
 the sense of `ProbabilityTheory.DependsOnBelow`: its shape, the numbers of seeds and of
-observations of each source that it reads, and the variables known at time `τ` on `{τ ≤ k}`, are
-determined by the entries below that shape.
+observations of each source that it reads, and the variables known at time `τ` on `{τ ≤ k}`, with
+values in a space whose singletons are measurable, are determined by the entries below that shape.
 
 The link between the filtration and the entries of the table is the pointwise notion of a stopped
 variable, `Bandits.ArrayModel.IsStoppedVar`: at two points with the same seeds and the same history
-up to the time `τ`, the time and the variable have the same values. For measurable functions it is
-measurability with respect to the filtration, up to the values of the variable on `{τ = ⊤}`.
+up to the time `τ`, the time and the variable have the same values. For countably many sources, it
+is related to the filtration in two directions. A stopping time and a variable known at that time
+form a stopped variable if the variable has values in a space whose singletons are measurable.
+Conversely, if `τ` and `f` are measurable and form a stopped variable, then `τ` is a stopping time
+and `f`, replaced by `0` on `{τ = ⊤}`, is known at that time.
+
+The filtration of the run is defined for countably many sources, and all statements about it assume
+`[Countable α]`.
 
 ## Main definitions
 
@@ -38,15 +44,17 @@ measurability with respect to the filtration, up to the values of the variable o
 ## Main statements
 
 * `MeasureTheory.IsStoppingTime.isStoppedVar`: a stopping time of the filtration of the run and a
-  variable known at that time form a stopped variable.
+  variable known at that time, with values in a space whose singletons are measurable, form a
+  stopped variable.
 * `Bandits.ArrayModel.IsStoppedVar.isStoppingTime`,
   `Bandits.ArrayModel.IsStoppedVar.measurable_indicator_ne_top`: conversely, if `τ` and `f` form a
   stopped variable and are measurable, `τ` is a stopping time of the filtration of the run and `f`,
   replaced by `0` on `{τ = ⊤}`, is known at that time.
 * `MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedShape`,
   `MeasureTheory.IsStoppingTime.dependsOnBelow_indicator`: for a stopping time `τ` of the
-  filtration of the run, the shape of the run stopped at `min τ k`, and a variable known at the
-  time `τ` on `{τ ≤ k}`, are determined by the entries below that shape.
+  filtration of the run, the shape of the run stopped at `min τ k`, and, on `{τ ≤ k}`, a variable
+  known at the time `τ` with values in a space whose singletons are measurable, are determined by
+  the entries below that shape.
 * `Bandits.ArrayModel.arrayMeasure_eq_arrayLaw`: the array measure of LML is
   `ProbabilityTheory.arrayLaw` for the uniform law of the seeds.
 
@@ -77,9 +85,9 @@ variable {α 𝓧 β : Type*} [DecidableEq α] [Nonempty α] {mα : MeasurableSp
 /-! ### Stopping times and stopped variables in the array model -/
 
 /-- In the array model, `τ` and `f` are determined, on the event `{τ = t}`, by the seeds
-`ω.1 0, …, ω.1 t` and the history of the first `t` rounds of the algorithm `alg`. This is the
-pointwise form of a stopping time of the filtration of the run and of a variable known at that time
-(`MeasureTheory.IsStoppingTime.isStoppedVar`). -/
+`ω.1 0, …, ω.1 t` and the history of the first `t` rounds of the algorithm `alg`. See
+`MeasureTheory.IsStoppingTime.isStoppedVar` and `Bandits.ArrayModel.IsStoppedVar.isStoppingTime`
+for the relation to the stopping times of the filtration of the run. -/
 def IsStoppedVar (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ)
     (f : ProbSpace α 𝓧 → β) : Prop :=
   ∀ (ω ω' : ProbSpace α 𝓧) (t : ℕ), τ ω = t → (∀ i ≤ t, ω.1 i = ω'.1 i) →
@@ -90,9 +98,9 @@ lemma isStoppedVar_iff {f : ProbSpace α 𝓧 → β} :
       (∀ i ≤ t, ω.1 i = ω'.1 i) → hist alg ω t = hist alg ω' t → τ ω' = t ∧ f ω' = f ω :=
   Iff.rfl
 
-/-- A stopping time of the filtration of a run and a variable known at that time form a stopped
-variable: they are determined, on the event `{τ = t}`, by the seeds up to time `t` and the history
-of the first `t` rounds. -/
+/-- A stopping time of the filtration of a run and a variable known at that time, with values in a
+space whose singletons are measurable, form a stopped variable: they are determined, on the event
+`{τ = t}`, by the seeds up to time `t` and the history of the first `t` rounds. -/
 lemma _root_.MeasureTheory.IsStoppingTime.isStoppedVar [Countable α] [MeasurableSpace β]
     [MeasurableSingletonClass β] {f : ProbSpace α 𝓧 → β}
     (hτ : IsStoppingTime (runFiltration alg) τ) (hf : Measurable[hτ.measurableSpace] f) :
@@ -224,8 +232,9 @@ lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedShape [Countable
   funext a
   rw [pullCount_action_eq, pullCount_action_eq, hhist]
 
-/-- A variable known at a stopping time `τ` of the filtration of the run is determined, on the
-event `{τ ≤ k}`, by the entries below the shape of the run stopped at `min τ k`. -/
+/-- A variable known at a stopping time `τ` of the filtration of the run, with values in a space
+whose singletons are measurable, is determined, on the event `{τ ≤ k}`, by the entries below the
+shape of the run stopped at `min τ k`. -/
 lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α] [Zero β]
     [MeasurableSpace β] [MeasurableSingletonClass β] {f : ProbSpace α 𝓧 → β}
     (hτ : IsStoppingTime (runFiltration alg) τ) (hf : Measurable[hτ.measurableSpace] f) (k : ℕ) :

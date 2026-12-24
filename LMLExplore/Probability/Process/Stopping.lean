@@ -108,7 +108,9 @@ theorem IsStoppingTime.measurable_comp (hτ : IsStoppingTime f τ)
   have hφ_iSup : Measurable[⨆ i, g i, ⨆ i, f i] φ := by
     rw [measurable_iff_comap_le, MeasurableSpace.comap_iSup]
     exact iSup_mono fun i ↦ (hφ i).comap_le
-  exact fun s hs ↦ ⟨hφ_iSup hs.1, fun i ↦ hφ i (hs.2 i)⟩
+  intro s hs
+  have h := (hτ.measurableSet s).1 hs
+  exact ((hτ.comp hφ).measurableSet _).2 ⟨hφ_iSup h.1, fun i ↦ hφ i (h.2 i)⟩
 
 end Comp
 
