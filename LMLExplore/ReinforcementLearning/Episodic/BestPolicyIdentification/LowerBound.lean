@@ -104,9 +104,7 @@ theorem ofReal_mul_log_one_div_le_expectedStoppingTime_hardMDP [Nonempty (HardKe
   · -- an episode of the policy `π` is only informative about the decision `k π`
     simp only [p, (hk π _).2, sum_ite_eq', mem_univ, ↓reduceIte]
     rw [hq, hp₀]
-    refine (klBer_le_ofReal_sq_sub_div (by norm_num) ⟨by linarith, by linarith⟩).trans_eq ?_
-    congr 1
-    ring
+    exact klBer_one_div_two_one_div_two_add_le ⟨by linarith, hx⟩
 
 end HardMDP
 
@@ -121,11 +119,15 @@ private lemma mul_log_one_div_le_of_le {m H ε δ x : ℝ} {E : ℝ≥0∞} (hm 
       E * ENNReal.ofReal (x ^ 2 / ((1 / 2 + x) * (1 / 2 - x))) +
         ENNReal.ofReal (m * Real.log 2)) :
     H ^ 2 / (3456 * ε ^ 2) * (16 * m) * Real.log (1 / δ) ≤ E.toReal := by
+  -- the information of an episode is of the order of `(ε / H)²`
+  replace h : ENNReal.ofReal ((m - 1) * Real.log (1 / δ)) ≤
+      E * ENNReal.ofReal (x ^ 2 / (3 / 16)) + ENNReal.ofReal (m * Real.log 2) := by
+    refine h.trans ?_
+    gcongr
+    nlinarith
   -- the hypothesis in real numbers
   obtain ⟨t, ht, rfl⟩ : ∃ t : ℝ, 0 ≤ t ∧ E = ENNReal.ofReal t :=
     ⟨E.toReal, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hE).symm⟩
-  have hinfo : 0 ≤ x ^ 2 / ((1 / 2 + x) * (1 / 2 - x)) :=
-    div_nonneg (sq_nonneg x) (mul_nonneg (by linarith) (by linarith))
   have hlog2 : 0 ≤ m * Real.log 2 := by positivity
   rw [← ENNReal.ofReal_mul ht, ← ENNReal.ofReal_add (by positivity) hlog2,
     ENNReal.ofReal_le_ofReal_iff (by positivity)] at h
@@ -137,17 +139,13 @@ private lemma mul_log_one_div_le_of_le {m H ε δ x : ℝ} {E : ℝ≥0∞} (hm 
     rw [le_one_div (by positivity) hδ0]
     exact hδ.trans (by norm_num)
   have hL0 : 0 ≤ Real.log (1 / δ) := le_trans (by positivity) hL
-  have hmL : 5 / 8 * m * Real.log (1 / δ) ≤ t * (x ^ 2 / ((1 / 2 + x) * (1 / 2 - x))) := by
+  have hmL : 5 / 8 * m * Real.log (1 / δ) ≤ t * (x ^ 2 / (3 / 16)) := by
     nlinarith [mul_le_mul_of_nonneg_left hL (by linarith : 0 ≤ m),
       mul_nonneg (sub_nonneg.2 hm) hL0]
-  -- the information of an episode is of the order of `(ε / H)²`
-  have hc : x ^ 2 / ((1 / 2 + x) * (1 / 2 - x)) ≤ x ^ 2 / (3 / 16) := by
-    gcongr
-    nlinarith
   calc H ^ 2 / (3456 * ε ^ 2) * (16 * m) * Real.log (1 / δ)
       = H ^ 2 / (135 * ε ^ 2) * (5 / 8 * m * Real.log (1 / δ)) := by ring
     _ ≤ H ^ 2 / (135 * ε ^ 2) * (t * (x ^ 2 / (3 / 16))) :=
-        mul_le_mul_of_nonneg_left (hmL.trans (by gcongr)) (by positivity)
+        mul_le_mul_of_nonneg_left hmL (by positivity)
     _ = 16 / 3 * (x * H) ^ 2 / (135 * ε ^ 2) * t := by ring
     _ ≤ 16 / 3 * (9 / 2 * ε) ^ 2 / (135 * ε ^ 2) * t := by gcongr
     _ = 4 / 5 * t := by field_simp; ring

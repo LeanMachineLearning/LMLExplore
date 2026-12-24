@@ -172,10 +172,7 @@ theorem exists_le_expectedRegret_hardMDP [Nonempty 𝓢] [Fintype 𝓐] {𝓨 : 
   let q : I := ⟨1 / 2 + ε, by linarith, by linarith⟩
   have hc0 : 0 ≤ ε ^ 2 / ((1 / 2 + ε) * (1 / 2 - ε)) :=
     div_nonneg (sq_nonneg ε) (mul_nonneg (by linarith) (by linarith))
-  have hkl : klBer (1 / 2) (1 / 2 + ε) ≤
-      ENNReal.ofReal (ε ^ 2 / ((1 / 2 + ε) * (1 / 2 - ε))) := by
-    refine (klBer_le_ofReal_sq_sub_div (by norm_num) ⟨by linarith, by linarith⟩).trans_eq ?_
-    congr 2 <;> ring
+  have hkl := klBer_one_div_two_one_div_two_add_le (x := ε) ⟨by linarith, by linarith⟩
   -- the decision `k π` of each policy `π`, and the MDP `p i` of each decision `i`
   choose k hk using exists_decision_hardMDP (e := e) (f := f) (H := H) hT hTH hW hA
   let p (i : HardKey A n W 𝓐) : ℕ × Fin n × 𝓐 → I := Function.update (fun _ ↦ p₀) i.decision q
