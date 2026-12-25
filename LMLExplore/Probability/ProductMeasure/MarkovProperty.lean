@@ -46,8 +46,7 @@ from them is `σ (Z ω)`, for a family of random times `σ z`. Two cases are:
   Given the first `n` terms, the next ones have the law `Measure.infinitePi fun k ↦ μ (k + n)`.
 * `ProbabilityTheory.setLIntegral_prodMk_comp_add_right_infinitePi`: the integral of
   `f (Z ω, fun k ↦ ω (k + n))` over an event `A` of the first `n` terms is that of the integral of
-  `f (Z ω, ·)` under the law of the next terms;
-  `ProbabilityTheory.setLIntegral_prodMk_shift_iterate_infinitePi` is the case of an i.i.d. law.
+  `f (Z ω, ·)` under the law of the next terms.
 * `ProbabilityTheory.infinitePi_inter_preimage_prodMk_comp_add_right`: the same for the probability
   of an event of `Z` and of the next terms.
 * `ProbabilityTheory.setLIntegral_toENNReal_natCast_add_infinitePi`: the mean, over an event `A` of
@@ -67,7 +66,7 @@ at a stopping time in `LMLExplore/Probability/ProductMeasure/Restart.lean`.
 public section
 
 open MeasureTheory
-open TauCeti.Probability (shift shift_iterate_eq_reindex)
+open TauCeti.Probability (shift)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -149,10 +148,12 @@ theorem infinitePi_inter_preimage_prodMk_comp_add_right {A : Set (Π i, X i)}
         ∂Measure.infinitePi μ := by
   have hY : Measurable fun ω : Π i, X i ↦ (Z ω, fun k ↦ ω (k + n)) :=
     (hZ.mono (Filtration.piLT.le n) le_rfl).prodMk (by fun_prop)
-  have h := setLIntegral_prodMk_comp_add_right_infinitePi μ hA hZ (measurable_one.indicator hs)
   rw [Set.inter_comm, ← Measure.restrict_apply (hY hs), ← lintegral_indicator_one (hY hs)]
-  -- the indicator of a preimage is, by definition, the composition of the indicator with the map
-  exact h.trans (lintegral_congr fun ω ↦ lintegral_indicator_one (measurable_prodMk_left hs))
+  have h := setLIntegral_prodMk_comp_add_right_infinitePi μ hA hZ (measurable_one.indicator hs)
+  simp only [← Set.indicator_comp_right fun ω : Π i, X i ↦ (Z ω, fun k ↦ ω (k + n)),
+    ← Set.indicator_comp_right (Prod.mk _), Pi.one_comp,
+    lintegral_indicator_one (measurable_prodMk_left hs)] at h
+  exact h
 
 /-- **The mean of a random time that waits for `n` terms.** Let `A` be an event of the first `n`
 terms, `Z` a variable that is measurable for these terms, and `σ z` random times on the next terms,
@@ -172,20 +173,5 @@ theorem setLIntegral_toENNReal_natCast_add_infinitePi {A : Set (Π i, X i)}
   congr 1
   exact setLIntegral_prodMk_comp_add_right_infinitePi μ hA hZ
     ((measurable_of_countable fun t : WithTop ℕ ↦ ENat.toENNReal t).comp hσ)
-
-/-- **The Markov property at the time `n` of an i.i.d. sequence, for functions chosen from the first
-`n` terms.** Under the i.i.d. law of a probability measure `P`, for an event `A` of the first `n`
-terms, a variable `Z` that is measurable for these terms and a measurable `f ≥ 0`, the integral over
-`A` of `f (Z ω, ·)` at the shifted sequence is the integral over `A` of its mean under the same
-i.i.d. law. -/
-theorem setLIntegral_prodMk_shift_iterate_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧]
-    (P : Measure 𝓧) [IsProbabilityMeasure P] {A : Set (ℕ → 𝓧)}
-    (hA : MeasurableSet[Filtration.piLT n] A) {Z : (ℕ → 𝓧) → α}
-    (hZ : Measurable[Filtration.piLT n] Z) {f : α × (ℕ → 𝓧) → ℝ≥0∞} (hf : Measurable f) :
-    ∫⁻ ω in A, f (Z ω, (shift 𝓧)^[n] ω) ∂Measure.infinitePi (fun _ ↦ P) =
-      ∫⁻ ω in A, ∫⁻ ω', f (Z ω, ω') ∂Measure.infinitePi (fun _ ↦ P)
-        ∂Measure.infinitePi (fun _ ↦ P) := by
-  rw [shift_iterate_eq_reindex]
-  exact setLIntegral_prodMk_comp_add_right_infinitePi (fun _ ↦ P) hA hZ hf
 
 end ProbabilityTheory

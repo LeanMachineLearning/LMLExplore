@@ -24,7 +24,7 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
 * `ENat.one_le_toNat_min`: the minimum of `t ≥ 1` and `n ≥ 1`, as a natural number, is at
   least `1`.
 * `ENat.toENNReal_withTop_add`: `ENat.toENNReal (s + t) = ENat.toENNReal s + ENat.toENNReal t` for
-  `s t : WithTop ℕ`; `ENat.toENNReal_add_one` is the case `t = 1`.
+  `s t : WithTop ℕ`.
 * `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0`
   for `t = ⊤`.
 * `ENat.toNat_withTop_natCast`, `ENat.toENNReal_withTop_natCast`: the values of `ENat.toNat` and
@@ -96,12 +96,6 @@ values in `WithTop ℕ`: `simp` does not apply `ENat.toENNReal_add` to such term
 theorem toENNReal_withTop_add (s t : WithTop ℕ) :
     ENat.toENNReal (s + t : WithTop ℕ) = ENat.toENNReal s + ENat.toENNReal t :=
   ENat.toENNReal_add s t
-
-/-- The successor `t + 1` of `t : WithTop ℕ` maps to `ENat.toENNReal t + 1`: the case of
-`ENat.toENNReal_withTop_add` for `τ ω + 1`, with `τ` a random time. -/
-theorem toENNReal_add_one (t : WithTop ℕ) :
-    ENat.toENNReal (t + 1 : WithTop ℕ) = ENat.toENNReal t + 1 := by
-  simp
 
 /-- The real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0` for `t = ⊤`. -/
 @[simp]
