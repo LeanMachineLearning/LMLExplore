@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Algebra.BigOperators.Expect
 public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Moments.Basic
 public import Mathlib.Probability.ProductMeasure
@@ -60,7 +61,9 @@ order in question. This covers the bounded random variables, which are in all th
 
 ## Implementation notes
 
-The empirical mean and the empirical central moments are `0` for `n = 0`. The process
+The empirical mean is Mathlib's average `𝔼 i ∈ Finset.range n, x i` (`Finset.expect`), and
+`ProbabilityTheory.empiricalMean_def` gives it as a quotient, the form of the strong law. The
+empirical mean and the empirical central moments are `0` for `n = 0`. The process
 `ProbabilityTheory.sampleMean` of the file `LMLExplore.Probability.Martingale.SampleMean` is the
 empirical mean with a shift of the time: `sampleMean n x = empiricalMean x (n + 1)`.
 
@@ -76,7 +79,7 @@ at commit `6db2ef6`, where the random variables are bounded.
 public section
 
 open MeasureTheory Filter Finset
-open scoped Function Topology
+open scoped BigOperators Function Topology
 
 namespace ProbabilityTheory
 
@@ -87,21 +90,23 @@ variable {x y : ℕ → ℝ} {a b : ℝ} {k n : ℕ}
 /-- The **empirical mean** `(x 0 + ⋯ + x (n - 1)) / n` of the first `n` terms of a real sequence
 `x`. It is `0` for `n = 0`. -/
 noncomputable def empiricalMean (x : ℕ → ℝ) (n : ℕ) : ℝ :=
-  (∑ i ∈ range n, x i) / n
+  𝔼 i ∈ range n, x i
 
-/-- The defining formula of the empirical mean. -/
-lemma empiricalMean_def (x : ℕ → ℝ) (n : ℕ) : empiricalMean x n = (∑ i ∈ range n, x i) / n :=
+/-- The empirical mean as Mathlib's average over `Finset.range n`. -/
+lemma empiricalMean_eq_expect (x : ℕ → ℝ) (n : ℕ) : empiricalMean x n = 𝔼 i ∈ range n, x i :=
   (rfl)
+
+/-- The empirical mean as a quotient. -/
+lemma empiricalMean_def (x : ℕ → ℝ) (n : ℕ) : empiricalMean x n = (∑ i ∈ range n, x i) / n := by
+  rw [empiricalMean_eq_expect, expect_eq_sum_div_card, card_range]
 
 /-- The empirical mean of no term is `0`. -/
 @[simp]
-lemma empiricalMean_zero (x : ℕ → ℝ) : empiricalMean x 0 = 0 := by simp [empiricalMean_def]
+lemma empiricalMean_zero (x : ℕ → ℝ) : empiricalMean x 0 = 0 := by simp [empiricalMean_eq_expect]
 
 /-- `n` times the empirical mean of the first `n` terms is their sum. -/
 lemma mul_empiricalMean (x : ℕ → ℝ) (n : ℕ) : n * empiricalMean x n = ∑ i ∈ range n, x i := by
-  rcases eq_or_ne n 0 with rfl | hn
-  · simp
-  · rw [empiricalMean_def, mul_div_cancel₀ _ (Nat.cast_ne_zero.2 hn)]
+  simpa [empiricalMean_eq_expect] using card_mul_expect (range n) x
 
 /-- The empirical mean of the first `n + 1` terms, from the empirical mean of the first `n`. -/
 lemma empiricalMean_succ (x : ℕ → ℝ) (n : ℕ) :
@@ -128,21 +133,22 @@ lemma measurable_empiricalMean (n : ℕ) : Measurable fun x : ℕ → ℝ ↦ em
 @[gcongr]
 lemma empiricalMean_le_empiricalMean (h : ∀ i < n, x i ≤ y i) :
     empiricalMean x n ≤ empiricalMean y n := by
-  simp_rw [empiricalMean_def]
-  gcongr with i hi
-  exact h i (mem_range.1 hi)
+  simp_rw [empiricalMean_eq_expect]
+  exact expect_le_expect fun i hi ↦ h i (mem_range.1 hi)
 
 /-- For `n ≠ 0`, the empirical mean of `n` terms in `[a, b]` is in `[a, b]`. -/
 lemma empiricalMean_mem_Icc (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Set.Icc a b) :
     empiricalMean x n ∈ Set.Icc a b := by
-  simpa [empiricalMean_def] using
-    sum_div_card_mem_Icc (nonempty_range_iff.2 hn) fun i hi ↦ hx i (mem_range.1 hi)
+  rw [empiricalMean_eq_expect]
+  exact ⟨le_expect (nonempty_range_iff.2 hn) fun i hi ↦ (hx i (mem_range.1 hi)).1,
+    expect_le (nonempty_range_iff.2 hn) fun i hi ↦ (hx i (mem_range.1 hi)).2⟩
 
 /-- For `n ≠ 0`, the empirical mean of an affine image of a sequence is the image of its empirical
 mean. -/
 lemma empiricalMean_affine (x : ℕ → ℝ) (a b : ℝ) (hn : n ≠ 0) :
     empiricalMean (fun i ↦ a + b * x i) n = a + b * empiricalMean x n := by
-  simp [empiricalMean_def, sum_add_distrib, ← mul_sum, add_div, mul_div_assoc, hn]
+  simp [empiricalMean_eq_expect, expect_add_distrib, ← mul_expect,
+    expect_const (nonempty_range_iff.2 hn)]
 
 /-- **Change of the center of the powers**: the mean of the powers `(x i - θ) ^ k` of the first `n`
 terms is a combination of the means of the powers `(x i - c) ^ j` with `j ≤ k`, for any two centers
@@ -151,11 +157,7 @@ lemma empiricalMean_sub_pow (x : ℕ → ℝ) (c θ : ℝ) (k n : ℕ) :
     empiricalMean (fun i ↦ (x i - θ) ^ k) n = ∑ j ∈ range (k + 1),
       empiricalMean (fun i ↦ (x i - c) ^ j) n * (c - θ) ^ (k - j) * k.choose j := by
   have h (i : ℕ) : x i - θ = (x i - c) + (c - θ) := by ring
-  simp_rw [empiricalMean_def, h, add_pow]
-  rw [sum_comm, sum_div]
-  refine sum_congr rfl fun j _ ↦ ?_
-  rw [← sum_mul, ← sum_mul]
-  ring
+  simp_rw [empiricalMean_eq_expect, h, add_pow, expect_sum_comm, expect_mul]
 
 /-! ### The empirical central moments -/
 
@@ -180,16 +182,14 @@ lemma empiricalCentralMoment_zero_right (x : ℕ → ℝ) (k : ℕ) :
 @[simp]
 lemma empiricalCentralMoment_zero_left (x : ℕ → ℝ) (hn : n ≠ 0) :
     empiricalCentralMoment x 0 n = 1 := by
-  simp [empiricalCentralMoment_def, empiricalMean_def _ n, hn]
+  simp [empiricalCentralMoment_def, empiricalMean_eq_expect _ n, hn]
 
 /-- The empirical central moment of order `1` is `0`: the deviations from the empirical mean sum to
 `0`. -/
 @[simp]
 lemma empiricalCentralMoment_one (x : ℕ → ℝ) (n : ℕ) : empiricalCentralMoment x 1 n = 0 := by
-  rcases eq_or_ne n 0 with rfl | hn
-  · simp
-  · simpa [empiricalCentralMoment_def, neg_add_eq_sub] using
-      empiricalMean_affine x (-empiricalMean x n) 1 hn
+  simp only [empiricalCentralMoment_def, pow_one]
+  rw [empiricalMean_def, empiricalMean_eq_expect, sum_sub_expect, zero_div]
 
 /-- The empirical central moment of order `k` of the values of a real function `f` at the first `n`
 terms of a sequence is the central moment of order `k` of `f` for the empirical measure of these
@@ -211,17 +211,17 @@ lemma measurable_empiricalCentralMoment (k n : ℕ) :
 /-- The empirical central moments of even order are nonnegative. -/
 lemma empiricalCentralMoment_nonneg (hk : Even k) (x : ℕ → ℝ) (n : ℕ) :
     0 ≤ empiricalCentralMoment x k n := by
-  rw [empiricalCentralMoment_def, empiricalMean_def]
-  exact div_nonneg (sum_nonneg fun _ _ ↦ hk.pow_nonneg _) n.cast_nonneg
+  rw [empiricalCentralMoment_def, empiricalMean_eq_expect]
+  exact expect_nonneg fun _ _ ↦ hk.pow_nonneg _
 
 /-- The empirical central moments of an affine image of a sequence. -/
 lemma empiricalCentralMoment_affine (x : ℕ → ℝ) (a b : ℝ) (k n : ℕ) :
     empiricalCentralMoment (fun i ↦ a + b * x i) k n = b ^ k * empiricalCentralMoment x k n := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp
-  simp_rw [empiricalCentralMoment_def, empiricalMean_affine x a b hn, add_sub_add_left_eq_sub,
+  simp only [empiricalCentralMoment_def, empiricalMean_affine x a b hn, add_sub_add_left_eq_sub,
     ← mul_sub, mul_pow]
-  simpa using empiricalMean_affine (fun i ↦ (x i - empiricalMean x n) ^ k) 0 (b ^ k) hn
+  simp_rw [empiricalMean_eq_expect _ n, mul_expect]
 
 /-- **Bias and variance**: the sum of the squares of the differences of the first `n` terms with
 `θ` is `n` times the sum of the empirical variance and of the square of the difference of the
