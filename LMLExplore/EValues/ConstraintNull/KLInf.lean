@@ -51,7 +51,8 @@ logarithm of an e-variable, which Statlib's numeraire [LRR25] attains, and split
 ## Main statements
 
 * `ProbabilityTheory.hasCompletions_constraintNull_of_noArbitrageOn`: on a set without arbitrage
-  that carries the null, the null completes the measures integrating `∑ i, |g i|`.
+  that carries the null and a measure `Q ≠ 0`, the null completes, for `Q`, the measures
+  integrating `∑ i, |g i|`.
 * `ProbabilityTheory.maxEPower_constraintNull_eq_iSup_eintegral_log`: the largest e-power of the
   null equals the supremum of the expected logarithms of the bets.
 * `ProbabilityTheory.klInf_constraintNull_eq_maxEPower`: the smallest relative entropy to the null

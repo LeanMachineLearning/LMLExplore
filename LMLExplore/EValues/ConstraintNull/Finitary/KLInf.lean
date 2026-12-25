@@ -32,8 +32,9 @@ proves two parts of the dual formula for that null.
 * `ProbabilityTheory.isGreatest_maxEPower_generatorMixture`: the largest e-power of the null is the
   maximum of the e-powers of the members of the class (part of [EVR26, Note 72, Theorem 5]).
 * `ProbabilityTheory.exists_mem_constraintNull_le_of_forall_lintegral_lt_one`: a finite measure that
-  integrates the constraints, with integrals of the `s t` continuous in `t`, and under which every
-  member of the class has a mean less than `1`, is at most a member of the null.
+  integrates the constraints, with integrals of the `s t` continuous in `t` and `(t, x) ↦ s t x`
+  integrable under its products with the finite measures on `T`, and under which every member of the
+  class has a mean less than `1`, is at most a member of the null.
 * `ProbabilityTheory.hasCompletions_constraintNull_union_range`: for `T` metrizable, the null has
   completions of the measures that integrate a function `H` with `|s t| ≤ H` for every `t`, and
   `|ℓ| ≤ C H`, for some `C`, for every `ℓ ∈ L`.
