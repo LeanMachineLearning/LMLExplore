@@ -91,6 +91,8 @@ else: no domination, convexity or compactness.
   null `{P}` of a measure of mass at most one is `n * klIntegral Q₁ P`.
 * `ProbabilityTheory.bipolarRate_singleton`: for a simple null `{P}`, the bipolar rate is
   `klDiv Q₁ P`.
+* `ProbabilityTheory.bipolarRate_dirac`: at the point mass at `x`, the bipolar rate is
+  `log (1 / ⨆ P ∈ S₁, P {x})`.
 * `ProbabilityTheory.le_bipolarRate_of_tendsto`: a lower bound on the bipolar rate from real lower
   bounds on `maxLogGrowth Q₁ S₁ (n + 1)` whose quotients by `n + 1` converge.
 * `ProbabilityTheory.log_inv_le_bipolarRate_of_forall_le_maxLogGrowth`: for `ε ≤ 1`, the lower
@@ -553,6 +555,25 @@ theorem bipolarRate_singleton (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁
   refine le_antisymm (bipolarRate_le_klDiv Q₁ (Set.mem_singleton P)) ?_
   rw [← maxEPower_singleton_eq_klDiv, ← maxLogGrowth_one]
   exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
+
+/-- **The bipolar rate at a point mass** at `x` is `log (1 / c)`, where `c` is the supremum of the
+masses that the members of the null give to `x`. The e-variable `𝟙{x} / c` of one observation
+attains it. -/
+theorem bipolarRate_dirac [MeasurableSingletonClass 𝓧] (x : 𝓧)
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    bipolarRate (Measure.dirac x) S₁ = ENNReal.log (⨆ P ∈ S₁, P {x})⁻¹ := by
+  refine le_antisymm ?_ ?_
+  · simp_rw [ENNReal.inv_iSup, ← ENNReal.logOrderIso_apply, OrderIso.map_iInf]
+    refine le_iInf₂ fun P hP ↦ ?_
+    have := hS₁ P hP
+    calc bipolarRate (Measure.dirac x) S₁
+      _ ≤ maxEPower (Measure.dirac x) {P} := by
+        rw [maxEPower_singleton_eq_klDiv]
+        exact bipolarRate_le_klDiv _ hP
+      _ = ENNReal.logOrderIso (P {x})⁻¹ := by
+        rw [maxEPower_dirac, iSup_singleton, ENNReal.logOrderIso_apply]
+  · rw [← maxEPower_dirac, ← maxLogGrowth_one]
+    exact maxLogGrowth_one_le_bipolarRate _ S₁
 
 /-- A real lower bound on the growth of `n + 1` observations, divided by `n + 1`, that converges
 to `L` gives the lower bound `L` on the bipolar rate. -/
