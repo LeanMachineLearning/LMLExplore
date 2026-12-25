@@ -13,6 +13,7 @@ import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 import LMLExplore.Probability.LargeDeviations.Cramer
 import TauCeti.MeasureTheory.Integral.Pi
 
@@ -188,17 +189,6 @@ private lemma rateFunction_zero_le [IsProbabilityMeasure μ]
     ofReal_integral_eq_lintegral_ofReal hθ (.of_forall fun _ ↦ (Real.exp_pos _).le)]
   exact hρ θ
 
-/-- A measure that charges `(-∞, 0)` charges `(-∞, -η]` for some `η > 0`. -/
-private lemma exists_measure_Iic_neg_ne_zero (hneg : μ (Set.Iio 0) ≠ 0) :
-    ∃ η : ℝ≥0, 0 < η ∧ μ (Set.Iic (-η)) ≠ 0 := by
-  by_contra! hcon
-  refine hneg (measure_mono_null (fun x hx ↦ ?_)
-    (measure_iUnion_null fun n : ℕ ↦ hcon (1 / (n + 1)) (by positivity)))
-  obtain ⟨n, hn⟩ := exists_nat_one_div_lt (neg_pos.2 (Set.mem_Iio.1 hx))
-  refine Set.mem_iUnion.2 ⟨n, Set.mem_Iic.2 ?_⟩
-  push_cast
-  linarith
-
 /-- When the rate function is finite at some level below `0`, the lower bound at the level `0`
 holds on the closed half-line. -/
 private lemma neg_rateFunction_zero_le_expGrowthInf [IsProbabilityMeasure μ] {η : ℝ≥0} (hη : 0 < η)
@@ -260,11 +250,15 @@ private lemma log_iInf_le_expGrowthInf [IsProbabilityMeasure μ] :
           lintegral_strict_mono (NeZero.ne μ) aemeasurable_const
             ((lintegral_mono_ae (hlt.mono fun _ ↦ le_of_lt)).trans_lt (by simp)).ne hlt
       _ = 1 := by simp
-  obtain ⟨η, hη, hη0⟩ := exists_measure_Iic_neg_ne_zero hneg
+  -- `μ` charges `(-∞, -η]` for some `η > 0`
+  obtain ⟨η, hη, hη0⟩ := exists_gt_measure_setOf_le_ne_zero (f := fun x ↦ -x) (a := 0)
+    (by simpa [Set.Iio_def] using hneg)
+  lift η to ℝ≥0 using hη.le
+  simp only [le_neg (a := (η : ℝ))] at hη0
   have hI : rateFunction id μ (-η) ≠ ∞ := rateFunction_ne_top hη0 fun h ↦ hpos <|
     measure_mono_null (fun x hx ↦ (neg_nonpos.2 η.coe_nonneg).trans hx) h
   exact (EReal.le_neg_of_le_neg (rateFunction_zero_le hθ)).trans
-    (neg_rateFunction_zero_le_expGrowthInf hη hI)
+    (neg_rateFunction_zero_le_expGrowthInf (NNReal.coe_pos.1 hη) hI)
 
 /-! ### Chernoff's theorem -/
 
