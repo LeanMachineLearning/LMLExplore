@@ -86,11 +86,13 @@ private noncomputable def extendₗ (hLμ : ∀ ℓ ∈ L, Integrable ℓ μ) : 
   toFun ℓ := extend μ ℓ
   map_add' ℓ₁ ℓ₂ := by
     ext (_ | x)
-    · exact integral_add (hLμ _ ℓ₁.property) (hLμ _ ℓ₂.property)
+    · simp only [extend_none, Submodule.coe_add, Pi.add_apply]
+      exact integral_add (hLμ _ ℓ₁.property) (hLμ _ ℓ₂.property)
     · rfl
   map_smul' c ℓ := by
     ext (_ | x)
-    · exact integral_const_mul c _
+    · simp only [extend_none, Submodule.coe_smul, Pi.smul_apply, smul_eq_mul, RingHom.id_apply]
+      exact integral_const_mul c _
     · rfl
 
 private lemma extendₗ_apply (hLμ : ∀ ℓ ∈ L, Integrable ℓ μ) (ℓ : L) :
@@ -240,7 +242,8 @@ theorem exists_mem_constraintNull_le_of_forall_lintegral_lt_one [T2Space T] [IsF
     refine ⟨LMLExplore.integrable_sum_smul_dirac hf.stronglyMeasurable
       (fun x : w.support ↦ w x) _, ?_⟩
     rw [LMLExplore.integral_sum_smul_dirac (w := fun x : w.support ↦ w x)
-      (fun x ↦ add_nonneg (hb0 x) (mul_nonneg hc0 (hp0 x))) hf.stronglyMeasurable, ← hsum]
+      (fun x ↦ add_nonneg (hb0 x) (mul_nonneg hc0 (hp0 x))) hf.stronglyMeasurable, ← hsum,
+      Finsupp.sum]
     exact Finset.sum_coe_sort w.support fun x ↦ w x * f x
   have hρf : IsFiniteMeasure ρ :=
     (integrable_const_iff_isFiniteMeasure (one_ne_zero (α := ℝ))).1 (hρ measurable_const).1

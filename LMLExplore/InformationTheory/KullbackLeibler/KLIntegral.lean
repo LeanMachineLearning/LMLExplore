@@ -53,6 +53,9 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
   and `P'` with `Q ≪ P'` and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'`
   with respect to a σ-finite measure, `∫ log (p' / p) dQ = klIntegral Q P - klIntegral Q P'`.
+* `ProbabilityTheory.lintegral_toENNReal_log_inv_min_one_rnDeriv_ne_top`: for σ-finite measures, if
+  `klIntegral Q ν` and `klIntegral Q R` are finite, then the negative part of `log (dR/dν)` has a
+  finite integral under `Q`.
 * `ProbabilityTheory.klIntegral_pi`: the tensorization
   `klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`, for probability
   measures `μ i` and finite measures `ν i` indexed by a finite type.
@@ -69,6 +72,9 @@ design on a countable space.
 `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub` is adapted from the lemma of the
 same name in `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the
 paper project `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
+`ProbabilityTheory.lintegral_toENNReal_log_inv_min_one_rnDeriv_ne_top` is adapted from the lemma of
+the same name in `EValuesResearch/ForLMLExplore/EValues/KLInf/Truncation.lean` of
+`RemyDegenne/evalues_research` (commit `6db2ef6`), stated there for finite measures.
 -/
 
 public section
@@ -332,6 +338,28 @@ theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteM
     ENNReal.log_pos_real hp'0.ne' hp']
   norm_cast
   ring
+
+/-- If the relative entropies from `Q` to `ν` and to `R` are finite, the negative part of the
+logarithm of the density of `R` with respect to `ν` has a finite integral under `Q`. The three
+measures are σ-finite. -/
+theorem lintegral_toENNReal_log_inv_min_one_rnDeriv_ne_top [SigmaFinite Q] [SigmaFinite ν]
+    {R : Measure Ω} [SigmaFinite R] (hν : klIntegral Q ν ≠ ⊤) (hR : klIntegral Q R ≠ ⊤) :
+    ∫⁻ ω, (ENNReal.log (min 1 (R.rnDeriv ν ω))⁻¹).toENNReal ∂Q ≠ ⊤ := by
+  have hQν := absolutelyContinuous_of_klIntegral_ne_top hν
+  have hQR := absolutelyContinuous_of_klIntegral_ne_top hR
+  have hint := (integrable_llr_of_klIntegral_ne_top hR).sub (integrable_llr_of_klIntegral_ne_top hν)
+  refine ne_top_of_le_ne_top hint.lintegral_lt_top.ne (lintegral_mono_ae ?_)
+  filter_upwards [Measure.rnDeriv_mul_rnDeriv' (μ := R) hQν, Measure.inv_rnDeriv hQR,
+    coe_llr_ae_eq_log_rnDeriv hQR, coe_llr_ae_eq_log_rnDeriv hQν] with ω h1 h2 h3 h4
+  -- `dR/dν = (dQ/dR)⁻¹ * dQ/dν`
+  have h : ENNReal.log (R.rnDeriv ν ω)⁻¹ = ((llr Q R ω - llr Q ν ω : ℝ) : EReal) := by
+    rw [← h1, Pi.mul_apply, ← h2, Pi.inv_apply, ENNReal.log_inv, ENNReal.log_mul_add,
+      ENNReal.log_inv, ← h3, ← h4]
+    norm_cast
+    ring
+  rcases le_total 1 (R.rnDeriv ν ω) with h' | h'
+  · simp [h']
+  · rw [min_eq_right h', h, Pi.sub_apply, EReal.real_coe_toENNReal]
 
 /-- **Tensorization of `klIntegral`.** For probability measures `μ i` and finite measures `ν i`
 indexed by a finite type, the divergence between the products is the sum of the divergences,
