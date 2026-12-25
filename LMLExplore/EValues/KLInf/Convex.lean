@@ -9,7 +9,6 @@ public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 
 /-!
 # The smallest relative entropy to a convex null is convex
@@ -23,8 +22,6 @@ convex.
 
 ## Main statements
 
-* `ProbabilityTheory.klInf_ne_bot`: `klInf Q S` is not `⊥` if the masses of the members of `S` are
-  bounded.
 * `ProbabilityTheory.klInf_finsetSum_smul_le`: for a convex null `S` of finite measures and weights
   of sum `1`, `klInf (∑ i ∈ s, c i • Q i) S ≤ ∑ i ∈ s, c i * klInf (Q i) S`, provided that the
   values `klInf (Q i) S` do not include both `⊥` and `⊤`.
@@ -37,7 +34,8 @@ convex.
 occur. If `S` is the null of the finite multiples of a probability measure `P`, then
 `klInf P S = ⊥`, and for a probability measure `Q` singular to `P`, the smallest relative entropies
 from `Q` and from `(P + Q) / 2` to `S` are `⊤`. The two values do not both occur if the members of
-`S` have bounded masses, in particular for a null of measures of mass at most one.
+`S` have bounded masses (`ProbabilityTheory.klInf_ne_bot`), in particular for a null of measures of
+mass at most one.
 
 `ProbabilityTheory.klInf_finsetSum_smul_le` is adapted from `iInf_klDiv_sum_smul_le` of
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/Mixture.lean` in
@@ -52,16 +50,6 @@ open scoped ENNReal NNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {S : Set (Measure Ω)} {C : ℝ≥0∞}
-
-/-- The smallest relative entropy from a finite measure to a null whose members have bounded masses
-is not `⊥`. -/
-theorem klInf_ne_bot {Q : Measure Ω} [IsFiniteMeasure Q] (hC : C ≠ ∞) (hS : ∀ P ∈ S, P univ ≤ C) :
-    klInf Q S ≠ ⊥ := by
-  refine ne_bot_of_le_ne_bot (EReal.coe_ne_bot (Q.real univ - C.toReal))
-    (le_klInf_iff.2 fun P hP ↦ ?_)
-  have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt hC.lt_top⟩
-  refine le_trans ?_ measureReal_univ_sub_le_klIntegral
-  exact EReal.coe_le_coe_iff.2 (sub_le_sub_left (ENNReal.toReal_mono hC (hS P hP)) _)
 
 /-- **Convexity of the smallest relative entropy to a convex null, for finite mixtures.** Let `S` be
 a convex null of finite measures. For finite measures `Q i` and weights `c i ≥ 0` of sum `1`, the
