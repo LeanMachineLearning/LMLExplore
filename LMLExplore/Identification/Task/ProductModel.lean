@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.BestArm.Basic
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 
 /-!
