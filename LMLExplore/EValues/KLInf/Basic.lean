@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
+public import LMLExplore.Order.Filter.CompleteClass
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.DPI
@@ -55,6 +56,9 @@ the API of LMLExplore: the source bounds the expected logarithm of one e-variabl
 probability measures by the supremum of the smallest relative entropies to the images, and the
 statement here is the equality for the largest e-powers of the images, for a null of measures of
 mass at most one.
+`ProbabilityTheory.klInf_le_klIntegral_add_eintegral_log_inv` is adapted from
+`klInf_le_maxEPower_add_lintegral` of `EValuesResearch/ForLMLExplore/EValues/KLInf/Truncation.lean`
+(commit `6db2ef6`) of the same project, stated there for the reverse information projection.
 
 A finite `klIntegral Q P` transfers logarithmic integrability from `P` to `Q`
 [EVR26, Note 20, Corollary]. For a probability measure `Q` and a measure `P` of mass at most one,
@@ -101,7 +105,13 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
+* `ProbabilityTheory.klInf_le_klIntegral_add_eintegral_log_inv`: for a probability measure `Q` and
+  a measure `ν` of mass at most one, if `ν.withDensity c`, for a measurable density `c ≤ 1`, is at
+  most a member of `S` of mass at most one, then `klInf Q S ≤ klIntegral Q ν + ∫ᵉ log c⁻¹ ∂Q`.
 * `ProbabilityTheory.maxEPower_eq_eintegral_numeraire`: the numeraire attains the largest e-power.
+* `ProbabilityTheory.isGreatest_maxEPower_of_isCompleteClass`: for a null of measures of mass at
+  most one and a finite measure `Q`, if every e-variable is, `Q`-almost surely, at most a member of
+  a class of e-variables, then some member of the class has the largest e-power.
 * `ProbabilityTheory.maxEPower_prod_eq_add`: additivity of `maxEPower` on products of nulls.
 * `ProbabilityTheory.maxEPower_map_le`, `MeasurableEmbedding.maxEPower_map_eq` and
   `MeasurableEquiv.maxEPower_map_eq`: data processing for `maxEPower` along a measurable map, with
@@ -280,6 +290,20 @@ theorem maxEPower_eq_eintegral_numeraire [IsFiniteMeasure Q] (hS : ∀ P ∈ S, 
     maxEPower Q S = ∫ᵉ ω, ENNReal.log (numeraire Q S ω) ∂Q :=
   maxUtility_eq_eintegral_numeraire Q hS
 
+/-- **A complete class of e-variables contains one with the largest e-power**: if every e-variable
+for a null `S` of measures of mass at most one is at most a member of the class `𝓒` of e-variables,
+almost surely under the finite measure `Q`, then some member of `𝓒` attains the largest e-power
+under `Q`. No integrability is assumed, and the value may be `⊤`. -/
+theorem isGreatest_maxEPower_of_isCompleteClass [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    {𝓒 : Set (Ω → ℝ≥0∞)} (h𝓒 : (ae Q).IsCompleteClass {X | IsEVar X S} 𝓒) :
+    IsGreatest ((fun X : Ω → ℝ≥0∞ ↦ ∫ᵉ ω, ENNReal.log (X ω) ∂Q) '' 𝓒) (maxEPower Q S) := by
+  refine (h𝓒.isGreatest_image_iff fun X Y hXY ↦
+    eintegral_mono_ae (hXY.mono fun _ h ↦ ENNReal.log_le_log h)).2
+      ⟨⟨numeraire Q S, (isNumeraire_numeraire Q hS).isEVar,
+        (maxEPower_eq_eintegral_numeraire hS).symm⟩, ?_⟩
+  rintro _ ⟨X, hX, rfl⟩
+  exact hX.eintegral_log_le_maxEPower Q
+
 /-- The empty null has infinite largest e-power under a nonzero measure: every measurable function,
 `∞` included, is an e-variable for it. -/
 @[simp]
@@ -419,6 +443,27 @@ theorem maxEPower_singleton_le_add_eintegral_log_inv {m : Measure Ω} {c : Ω �
           (.inr h_top) (.inr (EReal.ne_bot_of_nonneg (eintegral_nonneg hlog_nonneg)))
     _ ≤ maxEPower Q {ν} + ∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q :=
         add_le_add_left (hcE.eintegral_log_le_maxEPower Q) _
+
+/-- If the measure of density `c ≤ 1` with respect to `ν` is at most a member of `S`, the smallest
+relative entropy from a probability measure `Q` to `S` is at most the relative entropy to `ν` plus
+the expectation of `log c⁻¹`. The measures `ν` and `P` have mass at most one. -/
+theorem klInf_le_klIntegral_add_eintegral_log_inv [IsProbabilityMeasure Q] (hν : ν univ ≤ 1)
+    {c : Ω → ℝ≥0∞} (hc : Measurable c) (hc1 : ∀ ω, c ω ≤ 1) (hP : P ∈ S)
+    (hP1 : P univ ≤ 1) (hle : ν.withDensity c ≤ P) :
+    klInf Q S ≤ klIntegral Q ν + ∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q := by
+  have h0 (ω : Ω) : 0 ≤ ENNReal.log (c ω)⁻¹ :=
+    ENNReal.zero_le_log_iff.2 (ENNReal.one_le_inv.2 (hc1 ω))
+  rcases eq_or_ne (∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q) ⊤ with htop | htop
+  · rw [htop, EReal.add_top_of_ne_bot (klIntegral_ne_bot Q ν)]
+    exact le_top
+  have hc0 : ∀ᵐ ω ∂Q, c ω ≠ 0 := by
+    filter_upwards [ae_ne_top_of_eintegral_ne_top (by fun_prop) (eintegrable_of_nonneg h0) htop]
+      with ω hω h
+    simp [h] at hω
+  rw [← maxEPower_singleton hν]
+  calc klInf Q S ≤ klIntegral Q P := klInf_le_klIntegral hP
+    _ = maxEPower Q {P} := (maxEPower_singleton hP1).symm
+    _ ≤ _ := maxEPower_singleton_le_add_eintegral_log_inv hc hc1 hc0 hle htop
 
 /-- **Additivity on products of nulls**: the largest e-power of the products of the members of
 two nulls, under a product of probability measures, is the sum of the largest e-powers. This is
