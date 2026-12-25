@@ -76,6 +76,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 
 * `ProbabilityTheory.klInf_nonneg` and `ProbabilityTheory.maxEPower_nonneg`: nonnegativity when
   the members of the null have mass at most that of `Q` (at most one, for `maxEPower`).
+* `ProbabilityTheory.klInf_ne_bot`: `klInf Q S` is not `⊥` for a finite measure `Q` and a null whose
+  members have bounded masses.
 * `ProbabilityTheory.absolutelyContinuousSet_of_klInf_ne_top`: a finite `klInf Q S` gives
   `Q.AbsolutelyContinuousSet S`, and so does a finite `maxEPower Q S`, for a null of measures of
   mass at most one (`ProbabilityTheory.absolutelyContinuousSet_of_maxEPower_ne_top`).
@@ -214,6 +216,16 @@ theorem klInf_nonneg [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ Q univ) :
   le_klInf_iff.2 fun P hP ↦
     have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt (measure_lt_top Q univ)⟩
     klIntegral_nonneg (hS P hP)
+
+/-- The smallest relative entropy from a finite measure to a null whose members have bounded masses
+is not `⊥`. -/
+theorem klInf_ne_bot [IsFiniteMeasure Q] {C : ℝ≥0∞} (hC : C ≠ ∞) (hS : ∀ P ∈ S, P univ ≤ C) :
+    klInf Q S ≠ ⊥ := by
+  refine ne_bot_of_le_ne_bot (EReal.coe_ne_bot (Q.real univ - C.toReal))
+    (le_klInf_iff.2 fun P hP ↦ ?_)
+  have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt hC.lt_top⟩
+  refine le_trans ?_ measureReal_univ_sub_le_klIntegral
+  exact EReal.coe_le_coe_iff.2 (sub_le_sub_left (ENNReal.toReal_mono hC (hS P hP)) _)
 
 /-- The smallest relative entropy from `n ≠ 0` observations of law `Q` to the `n`-sample null of a
 null of probability measures is `n` times the smallest relative entropy from `Q` to the null, by
