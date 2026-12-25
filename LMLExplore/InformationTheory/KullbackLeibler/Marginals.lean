@@ -8,6 +8,7 @@ module
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.Divergence.MutualInformation.Basic
+import LMLExplore.Data.Finset.Pi
 import LMLExplore.InformationTheory.KullbackLeibler.ChainRule
 import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.MeasureTheory.Constructions.Cylinders
@@ -100,9 +101,9 @@ theorem monotone_klDiv_map_domRestrict (μ ν : Measure (∀ i, 𝓧 i)) [IsFini
 `Measure.pi fun i : s ↦ ν i` (`MeasureTheory.Measure.infinitePi_map_restrict`). -/
 theorem monotone_klDiv_map_restrict (μ ν : Measure (∀ i, 𝓧 i)) [IsFiniteMeasure μ]
     [IsFiniteMeasure ν] :
-    Monotone fun s : Finset ι ↦ klDiv (μ.map s.restrict) (ν.map s.restrict) := fun _ _ hst ↦
-  -- `s.restrict` is `(s : Set ι).domRestrict`, by definition
-  monotone_klDiv_map_domRestrict μ ν (Finset.coe_subset.2 hst)
+    Monotone fun s : Finset ι ↦ klDiv (μ.map s.restrict) (ν.map s.restrict) := fun _ _ hst ↦ by
+  simpa only [Finset.restrict_eq_domRestrict] using
+    monotone_klDiv_map_domRestrict μ ν (Finset.coe_subset.2 hst)
 
 /-- **The relative entropy is the supremum of those of the finite marginals**, for two finite
 measures on a product with any index type. -/
@@ -238,9 +239,9 @@ theorem klDiv_map_restrict_add_le [DecidableEq ι] [IsFiniteMeasure μ] (s t : F
         klDiv (μ.map (s ∩ t).restrict) (Measure.pi fun i : ↥(s ∩ t) ↦ ν i) := by
   have h := klDiv_map_domRestrict_add_le μ ν s t
   rw [← Finset.coe_union, ← Finset.coe_inter] at h
-  simp_rw [← Measure.infinitePi_eq_pi]
-  -- `s.restrict` is `(s : Set ι).domRestrict`, by definition
-  exact h
+  -- write the products as marginals of `Measure.infinitePi ν`
+  simpa only [← Measure.infinitePi_map_restrict ν, ← Measure.infinitePi_map_restrict' ν,
+    Finset.restrict_eq_domRestrict] using h
 
 /-- The compensation identity `klDiv_infinitePi_eq_tsum_klDiv_map_eval_add` for the marginals on a
 finite set of coordinates. -/
@@ -278,12 +279,12 @@ theorem klDiv_infinitePi_eq_tsum_klDiv_map_eval_add [IsProbabilityMeasure μ] :
     klDiv μ (Measure.infinitePi ν) = ∑' i, klDiv (μ.map fun x ↦ x i) (ν i) +
       klDiv μ (Measure.infinitePi fun i ↦ μ.map fun x ↦ x i) := by
   set ρ := Measure.infinitePi fun i ↦ μ.map fun x ↦ x i
-  -- `s.restrict` is `(s : Set ι).domRestrict`, by definition
   have h (s : Finset ι) : klDiv (μ.map s.restrict) ((Measure.infinitePi ν).map s.restrict) =
       ∑ i ∈ s, klDiv (μ.map fun x ↦ x i) (ν i) + klDiv (μ.map s.restrict) (ρ.map s.restrict) := by
     have h := klDiv_map_domRestrict_eq_sum_klDiv_map_eval_add μ ν s
     rwa [← Measure.infinitePi_map_restrict',
-      ← Measure.infinitePi_map_restrict' (fun i ↦ μ.map fun x ↦ x i)] at h
+      ← Measure.infinitePi_map_restrict' (fun i ↦ μ.map fun x ↦ x i),
+      ← Finset.restrict_eq_domRestrict] at h
   rw [klDiv_eq_iSup_klDiv_map_restrict μ, klDiv_eq_iSup_klDiv_map_restrict μ, tsum_eq_iSup_sum,
     ENNReal.iSup_add_iSup_of_monotone (fun s t hst ↦ Finset.sum_le_sum_of_subset hst)
       (monotone_klDiv_map_restrict μ ρ)]

@@ -11,7 +11,6 @@ public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
 public import TauCeti.Probability.Ergodic.BernoulliShift
-import LMLExplore.MeasureTheory.Constructions.Cylinders
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
@@ -594,11 +593,10 @@ theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, 
     (hst : Disjoint s t) :
     (infinitePi μ).map (fun x ↦ (s.domRestrict x, t.domRestrict x)) =
       (infinitePi fun i : s ↦ μ i).prod (infinitePi fun i : t ↦ μ i) := by
-  have h : IndepFun s.domRestrict t.domRestrict (infinitePi μ) := by
-    rw [IndepFun_iff_Indep, comap_domRestrict_eq_cylinderEvents,
-      comap_domRestrict_eq_cylinderEvents]
-    exact indep_iSup_of_disjoint (fun i ↦ (measurable_pi_apply i).comap_le)
-      (iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).iIndep hst
+  -- `s.domRestrict` is `fun x (i : s) ↦ x i` (`Set.domRestrict_def`)
+  have h : IndepFun s.domRestrict t.domRestrict (infinitePi μ) :=
+    (iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun_set s t hst
+      measurable_pi_apply
   rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
     infinitePi_map_restrict']
 
