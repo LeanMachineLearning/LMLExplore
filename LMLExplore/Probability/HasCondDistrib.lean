@@ -11,6 +11,7 @@ public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -79,6 +80,9 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
+* `ProbabilityTheory.HasCondDistrib.prodMkRight_of_prodMkRight`: if `Y` has conditional
+  distribution `κ` given `X`, and that of `Z` given `X` and `Y` depends on `X` only, then `Y` has
+  conditional distribution `κ` given `X` and `Z`.
 * `ProbabilityTheory.HasLaw.fst_of_compProd`, `ProbabilityTheory.HasLaw.hasCondDistrib_of_compProd`:
   if a pair has law `μ ⊗ₘ η`, for a Markov kernel `η`, then its first coordinate has law `μ`, and
   its second coordinate has conditional distribution `η` given the first one.
@@ -437,6 +441,18 @@ lemma HasCondDistrib.prodMkLeft_of_comp {κ : Kernel α β} [IsSFiniteKernel κ]
   have h2 := h.comp_left (f := fun z ↦ (f z, z)) (by fun_prop)
   rw [Kernel.map_comp, hη, ← Kernel.compProd_prodMkLeft_eq_comp] at h2
   exact h2.of_compProd
+
+/-- **Symmetry of conditional independence, with kernels.** If `Y` has conditional distribution `κ`
+given `X`, and the conditional distribution of `Z` given `X` and `Y` is a kernel `η` applied to `X`
+only, then the conditional distribution of `Y` given `X` and `Z` is `κ` applied to `X`. -/
+lemma HasCondDistrib.prodMkRight_of_prodMkRight {Y : Ω → β} {κ : Kernel α β} [IsMarkovKernel κ]
+    {η : Kernel α γ} [IsSFiniteKernel η] (hY : HasCondDistrib Y X κ P)
+    (hZ : HasCondDistrib Z (fun ω ↦ (X ω, Y ω)) (η.prodMkRight β) P) :
+    HasCondDistrib Y (fun ω ↦ (X ω, Z ω)) (κ.prodMkRight γ) P := by
+  have h := (hY.compProd hZ).comp_left measurable_swap
+  rw [Kernel.compProd_prodMkRight_eq_prod, Kernel.map_prod_swap,
+    ← Kernel.compProd_prodMkRight_eq_prod] at h
+  exact h.of_compProd
 
 end Comp
 
