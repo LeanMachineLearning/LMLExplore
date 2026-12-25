@@ -232,7 +232,11 @@ lemma sum_sub_sq_eq_mul_empiricalCentralMoment_add (x : ℕ → ℝ) (θ : ℝ) 
   rcases eq_or_ne n 0 with rfl | hn
   · simp
   rw [← mul_empiricalMean, empiricalMean_sub_pow x (empiricalMean x n) θ]
-  simp [← empiricalCentralMoment_def, sum_range_succ, hn, add_comm]
+  -- in the binomial formula, the term of order `1` is `0` and the one of order `0` is the square
+  simp only [sum_range_succ, sum_range_zero, ← empiricalCentralMoment_def]
+  rw [empiricalCentralMoment_zero_left x hn, empiricalCentralMoment_one, Nat.choose_zero_right,
+    Nat.choose_self]
+  ring
 
 /-- For `n ≠ 0` terms in `[a, b]` with empirical mean `m`, the empirical variance is at most
 `(b - m) (m - a)`: the **inequality of Bhatia and Davis** for the empirical measure. -/
