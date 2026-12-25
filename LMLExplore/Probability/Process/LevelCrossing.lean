@@ -17,9 +17,11 @@ import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.Independence.FirstPassage
+import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.HittingTime
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.MeasureTheory.Integral.Lebesgue.Add
+import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # The time for a growing process to reach a level
@@ -47,6 +49,11 @@ observations of every sequential test of level `α` (for i.i.d. nulls,
 thresholding such an e-process is first-order optimal as `α → 0`. Without the integrability of the
 index `N`, the expected stopping times may be infinite [ARR26, Section 4].
 
+**Products of independent factors.** If the logarithms of independent factors `F k`, truncated at a
+level `C`, have means at least `a > 0`, then the product `∏ k < n, F k` reaches a level `b ≥ 1` in
+expected time at most `(log b + C) / a`, a non-asymptotic bound for factors that need not be
+identically distributed.
+
 **Products of i.i.d. factors.** For a product `∏ k < n, X k` of independent, identically
 distributed factors whose logarithm has a positive mean `D = 𝔼[log (X 0)]`, possibly infinite,
 the first time `τ α` at which the product reaches `α⁻¹` satisfies `𝔼[τ α] / log (1/α) → 1 / D`.
@@ -69,8 +76,19 @@ for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as i
   path where `L ≤ liminf (1/n) log (E n ω)`, `limsup_{α → 0} τ α ω / log (1/α) ≤ 1 / L`.
 * `ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le`: under the integrable convergence,
   `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`.
+* `ProbabilityTheory.hittingAfter_prod_le_hittingAfter_sum`: a product of factors reaches a level
+  `c > 1` no later than a sum of lower bounds of their logarithms reaches `log c`.
+* `ProbabilityTheory.iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min`: Wald's bound
+  `(log b + C) / a` on the expected time for a product of independent factors to reach `b ≥ 1`,
+  when their logarithms truncated at `C` have means at least `a > 0`.
 * `ProbabilityTheory.iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log`: for a product of
   i.i.d. factors, `𝔼[τ α] / log (1/α) → 1 / 𝔼[log (X 0)]`.
+
+## Implementation notes
+
+`ProbabilityTheory.iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/EDetector/BlockShiryaevRoberts.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -171,6 +189,82 @@ theorem limsup_lintegral_hittingAfter_div_log_le {Q : Measure Ω} [IsProbability
   _ = ∫⁻ ω, (N ω : ℝ≥0∞) ∂Q + 1 + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
     rw [lintegral_add_right _ measurable_const, lintegral_const, measure_univ, mul_one,
       add_assoc]
+
+/-! ### Products of independent factors -/
+
+/-- **A product reaches a level no later than a sum below its logarithm.** Let `X k` be real numbers
+with `X k ≤ log (F k)` at the point `ω`, for factors `F k` with values in `ℝ≥0∞`. For `c > 1`, the
+first number `n ≥ 1` of factors whose product `∏ k < n, F k` is at least `c` is at most the first
+`n ≥ 0` for which the sum `∑ k < n, X k` is at least `log c`. -/
+theorem hittingAfter_prod_le_hittingAfter_sum {F : ℕ → Ω → ℝ≥0∞} {X : ℕ → Ω → ℝ} {ω : Ω}
+    (h : ∀ k, (X k ω : EReal) ≤ ENNReal.log (F k ω)) {c : ℝ} (hc : 1 < c) :
+    hittingAfter (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω) (Set.Ici (ENNReal.ofReal c)) 1 ω ≤
+      hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω) (Set.Ici (Real.log c)) 0 ω := by
+  rcases eq_or_ne (hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω)
+    (Set.Ici (Real.log c)) 0 ω) ⊤ with htop | htop
+  · rw [htop]
+    exact le_top
+  have hsum := Set.mem_Ici.1 (hittingAfter_mem_set_of_ne_top htop)
+  rw [← WithTop.natCast_untopA htop]
+  set n := (hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω)
+    (Set.Ici (Real.log c)) 0 ω).untopA
+  -- the sum of no term is `0 < log c`
+  have hn : n ≠ 0 := fun hn ↦ (Real.log_pos hc).not_ge (by simpa [hn] using hsum)
+  refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 hn)
+    (Set.mem_Ici.2 (ENNReal.log_le_log_iff.1 ?_))
+  calc ENNReal.log (ENNReal.ofReal c)
+  _ = (Real.log c : EReal) := ENNReal.log_ofReal_of_pos (one_pos.trans hc)
+  _ ≤ ((∑ k ∈ Finset.range n, X k ω : ℝ) : EReal) := EReal.coe_le_coe_iff.2 hsum
+  _ = ∑ k ∈ Finset.range n, (X k ω : EReal) := EReal.coe_finsetSum _ _
+  _ ≤ ∑ k ∈ Finset.range n, ENNReal.log (F k ω) := Finset.sum_le_sum fun k _ ↦ h k
+  _ = ENNReal.log (∏ k ∈ Finset.range n, F k ω) := (ENNReal.log_prod _ _).symm
+
+/-- **Wald's bound for a product of independent factors.** Let `F k` be independent random variables
+with values in `ℝ≥0∞`, whose logarithms truncated at a level `C`, `min (log (F k)) C`, have means at
+least `a > 0`, as Statlib's extended integral. The first number `n ≥ 1` of factors whose product
+`∏ k < n, F k` is at least `b`, for a level `b ≥ 1`, has expectation at most `(log b + C) / a`. For
+factors at most `exp C`, the truncated logarithm is the logarithm. The factors need not be
+identically distributed, and may be infinite. The hypothesis on the means forces them to be almost
+surely nonzero. -/
+theorem iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min {μ : Measure Ω}
+    {F : ℕ → Ω → ℝ≥0∞} (hF : iIndepFun F μ) (hFm : ∀ k, Measurable (F k)) {a C : ℝ} (ha : 0 < a)
+    (haF : ∀ k, (a : EReal) ≤ ∫ᵉ ω, min (ENNReal.log (F k ω)) C ∂μ) {b : ℝ} (hb : 1 ≤ b) :
+    ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω)
+        (Set.Ici (ENNReal.ofReal b)) 1 ω) ∂μ ≤ ENNReal.ofReal ((Real.log b + C) / a) := by
+  have := hF.isProbabilityMeasure
+  -- the truncated logarithms `X k`, as real numbers
+  set g : ℝ≥0∞ → EReal := fun x ↦ min (ENNReal.log x) C
+  have hgm : Measurable g := ENNReal.measurable_log.min measurable_const
+  have hgle (x : ℝ≥0∞) : g x ≤ C := min_le_right _ _
+  have hgFm (k : ℕ) : AEMeasurable (fun ω ↦ g (F k ω)) μ := (hgm.comp (hFm k)).aemeasurable
+  set X : ℕ → Ω → ℝ := fun k ω ↦ (g (F k ω)).toReal
+  have hbot (k : ℕ) : ∫ᵉ ω, g (F k ω) ∂μ ≠ ⊥ := ((EReal.bot_lt_coe a).trans_le (haF k)).ne'
+  have htop (k : ℕ) : ∫ᵉ ω, g (F k ω) ∂μ ≠ ⊤ :=
+    (eintegral_lt_top_of_le (ae_of_all _ fun ω ↦ hgle _) (EReal.coe_ne_top C)).ne
+  have haX (k : ℕ) : a ≤ ∫ ω, X k ω ∂μ := EReal.coe_le_coe_iff.1
+    ((haF k).trans_eq (eintegral_eq_integral_toReal (hgFm k) (hbot k) (htop k)))
+  have hXF : ∀ᵐ ω ∂μ, ∀ k, (X k ω : EReal) = g (F k ω) := ae_all_iff.2 fun k ↦ by
+    filter_upwards [ae_ne_bot_of_eintegral_ne_bot (hgFm k) (hbot k)] with ω hω
+    exact EReal.coe_toReal (ne_top_of_le_ne_top (EReal.coe_ne_top C) (hgle _)) hω
+  have hXC (k : ℕ) : ∀ᵐ ω ∂μ, X k ω ≤ C :=
+    hXF.mono fun ω hω ↦ EReal.coe_le_coe_iff.1 ((hω k).trans_le (hgle _))
+  -- for `c > b`, the product reaches `b` no later than the sum of the `X k` reaches `log c`
+  have key (c : ℝ) (hbc : b < c) : ∫⁻ ω, ENat.toENNReal (hittingAfter
+      (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω) (Set.Ici (ENNReal.ofReal b)) 1 ω) ∂μ ≤
+        ENNReal.ofReal ((Real.log c + C) / a) := by
+    refine (lintegral_mono_ae (hXF.mono fun ω hω ↦ ENat.toENNReal_le.2 ?_)).trans
+      ((hF.comp (fun _ x ↦ (g x).toReal) fun _ ↦ hgm.ereal_toReal).lintegral_hittingAfter_sum_le
+        (fun k ↦ (hgm.comp (hFm k)).ereal_toReal) ha haX hXC (Real.log c))
+    exact (hittingAfter_apply_anti _ _ _
+      (Set.Ici_subset_Ici.2 (ENNReal.ofReal_le_ofReal hbc.le))).trans
+        (hittingAfter_prod_le_hittingAfter_sum (fun k ↦ (hω k).trans_le (min_le_left _ _))
+          (hb.trans_lt hbc))
+  -- let `c` decrease to `b`
+  have hlim : Tendsto (fun c ↦ ENNReal.ofReal ((Real.log c + C) / a)) (𝓝[>] b)
+      (𝓝 (ENNReal.ofReal ((Real.log b + C) / a))) :=
+    ENNReal.tendsto_ofReal ((((Real.continuousAt_log (by linarith)).tendsto.mono_left
+      nhdsWithin_le_nhds).add_const C).div_const a)
+  exact ge_of_tendsto hlim (eventually_nhdsWithin_of_forall key)
 
 /-! ### Products of independent, identically distributed factors -/
 

@@ -13,6 +13,7 @@ public import LMLExplore.Bandits.ThompsonSampling.Gaussian
 public import LMLExplore.Bandits.ThompsonSampling.InverseGaussian
 public import LMLExplore.Bandits.ThompsonSampling.Optimality
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Poisson
+import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Analysis.Asymptotics.Lemmas
 import TauCeti.Probability.Distributions.InverseGaussian.Moments
 
@@ -124,8 +125,8 @@ asymptotically optimal on the inverse Gaussian bandits with known shapes too.
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log`: [KKM13, Theorem 1]: on each of them,
   the expected regret of Thompson sampling with the Jeffreys priors is `c* log n + o(log n)`, with
   `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`. The statement of [KKM13] does not assume that the
-  Jeffreys priors are finite below every mean, and is false for gamma arms of a common known shape
-  if the best arm is unique (`Bandits/ThompsonSampling/Gamma/Optimality.lean`).
+  Jeffreys priors are finite below every mean, and is false for gamma arms of known shapes if
+  the best arm is unique (`Bandits/ThompsonSampling/Gamma/Optimality.lean`).
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_bernoulliBandit`,
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_bernoulliBandit`: the Bernoulli instance,
   on a Bernoulli bandit with means `p_a ∈ (0, 1)`, with `c* = ∑_{a : Δ_a > 0} Δ_a / d(p_a, μ*)`.
@@ -528,11 +529,11 @@ theorem tendsto_klucbFam_gammaMeasure_regret_div_log {κ r : α → ℝ} (s : α
     expFamilyMeans_gammaMeasure (hκ a) (hs a)
   have hmem (a : α) : ν a ∈ (gammaMeasure (κ a) (s a)).expFamily id ''
       interior (integrableExpSet id (gammaMeasure (κ a) (s a))) := by
-    rw [image_expFamily_gammaMeasure (hκ a) (hs a), hν a]
-    exact ⟨r a, hr a, rfl⟩
+    rw [hν a]
+    exact gammaMeasure_mem_image_expFamily_gammaMeasure (hκ a) (hs a) (hr a)
   have hpos (a : α) : 0 < (ν a)[id] := by
-    simp only [hν a, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a) (hr a)]
-    exact div_pos (hκ a) (hr a)
+    rw [hν a]
+    exact integral_id_gammaMeasure_pos (hκ a) (hr a)
   -- The constants agree term by term, by the closed form of the divergence of the gamma family.
   convert tendsto_klucbFam_regret_div_log (fun a b ↦ (hmeans a).trans (hmeans b).symm) hmem h
     using 3 with a

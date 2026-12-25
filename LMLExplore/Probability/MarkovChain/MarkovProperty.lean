@@ -7,7 +7,10 @@ module
 
 public import LMLExplore.Probability.Kernel.Operator
 public import Mathlib.Probability.HasCondDistrib
+public import TauCeti.Probability.MarkovChain.Filtered.Basic
 public import TauCeti.Probability.MarkovChain.MarkovProperty
+
+import TauCeti.Probability.MarkovChain.Filtered.Path
 
 /-!
 # Means and conditional laws of the states of a Markov chain
@@ -20,9 +23,9 @@ measurable functions, and states the law of the next state given the past as a c
 distribution. The Markov property in conditional-expectation form,
 `E[f (X (n + 1)) | X 0, …, X n] = ∫ f dκ (X n)` for bounded measurable `f`, is Tau Ceti's
 `TauCeti.Probability.isMarkovChain_markovChainLaw` (field `IsMarkovChain.condExp_eq`, and
-`IsMarkovChain.condExp_add` for `k` steps). On a countable space, the chain almost surely makes only
-transitions of nonzero probability, and on a finite space the mean of a function of its first states
-is a finite sum.
+`IsMarkovChain.condExp_add` for `k` steps); this file adds the version for a function of two
+successive states. On a countable space, the chain almost surely makes only transitions of nonzero
+probability, and on a finite space the mean of a function of its first states is a finite sum.
 
 ## Main statements
 
@@ -34,10 +37,14 @@ is a finite sum.
   measurable singletons.
 * `ProbabilityTheory.Kernel.markovChainKernel_map_shift_iterate`: started from `x`, the path
   shifted by `n` steps is the chain started from the law `(κ ^ n) x`.
+* `MeasureTheory.Measure.lintegral_markovChainLaw`: the integral of a function `f ≥ 0` of the path
+  is the integral over the initial law of its integrals for the chains started at fixed states.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
   chain almost surely makes only transitions of nonzero probability.
+* `TauCeti.Probability.IsMarkovChain.condExp_pair_succ`: given the past up to time `n`, the mean of
+  `F (X n) (X (n + 1))` is `∫ y, F (X n) y ∂κ (X n)`, for a bounded measurable `F`.
 * `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
   function of the first states, as a sum.
 -/
@@ -106,6 +113,16 @@ open ProbabilityTheory Kernel
 variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKernel κ]
   {ν : Measure α} [IsProbabilityMeasure ν]
 
+/-- The integral of a function `f ≥ 0` of the path of the chain with initial law `ν` is the integral
+over `ν` of its integrals for the chains started at fixed states. The initial measure `ν` is
+arbitrary. -/
+theorem lintegral_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkovKernel κ]
+    {f : (ℕ → α) → ℝ≥0∞} (hf : AEMeasurable f (markovChainLaw ν κ)) :
+    ∫⁻ ω, f ω ∂markovChainLaw ν κ = ∫⁻ x, ∫⁻ ω, f ω ∂markovChainLaw (Measure.dirac x) κ ∂ν := by
+  rw [Measure.markovChainLaw_eq_comp] at hf ⊢
+  simpa only [markovChainKernel_apply] using
+    Measure.lintegral_bind κ.markovChainKernel.aemeasurable hf
+
 /-- The next state of the chain has conditional law `κ` from the last state, given the prefix of
 the path: the conditional-distribution form of
 `TauCeti.Probability.markovChainLaw_map_prefix_succ_eq_compProd`. -/
@@ -133,6 +150,28 @@ end MeasureTheory.Measure
 namespace TauCeti.Probability
 
 open ProbabilityTheory
+
+/-- **The conditional mean of a function of two successive states of a Markov chain**: for a bounded
+measurable `F`, `E[F (X n) (X (n + 1)) | ℱ n] = ∫ y, F (X n) y ∂κ (X n)` almost everywhere. -/
+theorem IsMarkovChain.condExp_pair_succ {Ω α : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace α]
+    {μ : Measure Ω} {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → α} {κ : Kernel α α} [IsMarkovKernel κ]
+    (h : IsMarkovChain ℱ X κ μ) (n : ℕ) {F : α → α → ℝ} (hF : Measurable (Function.uncurry F))
+    (hFb : ∃ C : ℝ, ∀ x y, ‖F x y‖ ≤ C) :
+    μ[fun ω ↦ F (X n ω) (X (n + 1) ω) | ℱ n] =ᵐ[μ] fun ω ↦ ∫ y, F (X n ω) y ∂κ (X n ω) := by
+  obtain ⟨C, hC⟩ := hFb
+  have hm : Measurable fun w : ℕ → α ↦ (w 0, w 1) := by fun_prop
+  -- the first two states of the chain started at `x` have the law `δ_x ⊗ κ`
+  have hint (x : α) : ∫ w, F (w 0) (w 1) ∂markovChainLaw (Measure.dirac x) κ =
+      ∫ y, F x y ∂κ x := by
+    have hi : Integrable (Function.uncurry F) (Measure.dirac x ⊗ₘ κ) :=
+      .of_bound hF.aestronglyMeasurable C (ae_of_all _ fun p ↦ hC p.1 p.2)
+    have hlaw := markovChainLaw_map_pair_succ (ν := Measure.dirac x) (κ := κ) 0
+    rw [markovChainLaw_map_eval_zero] at hlaw
+    refine (integral_map hm.aemeasurable hF.aestronglyMeasurable).symm.trans ?_
+    rw [hlaw, Measure.integral_compProd hi]
+    exact integral_dirac' _ x hF.stronglyMeasurable.integral_kernel_prod_right
+  simpa [hint] using h.condExp_processShift n (f := fun w ↦ F (w 0) (w 1)) (hF.comp hm)
+    ⟨C, fun w ↦ hC _ _⟩
 
 /-- **Expectations of functions of the first states of a Markov chain on a finite space**: the
 expectation of a function of the first `n + 1` states is its sum over the words `v` of length
