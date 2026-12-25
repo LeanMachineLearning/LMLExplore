@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Statlib.EValues.RIPr
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
@@ -242,14 +242,11 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
   -- `φ / (c + ε)` is an e-variable for `S`
   have hd0 : c + ε ≠ 0 := by simpa using fun _ ↦ hε.ne'
   have hd_top : c + ε ≠ ∞ := ENNReal.add_ne_top.2 ⟨hc.ne, ENNReal.coe_ne_top⟩
-  have h_div (ν : Measure Ω) : ∫⁻ ω, φ ω / (c + ε) ∂ν = (∫⁻ ω, φ ω ∂ν) / (c + ε) := by
-    simp_rw [div_eq_mul_inv]
-    exact lintegral_mul_const _ hφ
   have hY : IsEVar (fun ω ↦ φ ω / (c + ε)) S := ⟨hφ.div_const _, fun P hP ↦ by
-    rw [h_div, ENNReal.div_le_iff hd0 hd_top, one_mul]
+    rw [lintegral_div_const _ hd0, ENNReal.div_le_iff hd0 hd_top, one_mul]
     exact (h P hP).trans le_self_add⟩
   have h_le := hμ _ hY
-  rwa [h_div, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
+  rwa [lintegral_div_const _ hd0, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
 
 /-- For a density `c ≤ a` with respect to a member `μ` of the effective null, every e-variable has
 mean at most `a` under `μ.withDensity c`. -/

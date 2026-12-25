@@ -19,6 +19,8 @@ import Mathlib.Topology.Semicontinuity.Basic
 * `MeasureTheory.lintegral_finsetSum_indicator_one`: the Lebesgue integral of a finite sum of
   indicators of measurable sets is the sum of their measures, and
   `MeasureTheory.lintegral_finsetSum_indicator_one₀`, its version for null measurable sets.
+* `MeasureTheory.lintegral_div_const`: the Lebesgue integral of a function divided by a nonzero
+  constant is its integral divided by the constant, with no measurability assumption.
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
@@ -83,6 +85,13 @@ measures. -/
 lemma lintegral_finsetSum_indicator_one (hS : ∀ i ∈ s, MeasurableSet (S i)) :
     ∫⁻ a, ∑ i ∈ s, (S i).indicator 1 a ∂μ = ∑ i ∈ s, μ (S i) :=
   lintegral_finsetSum_indicator_one₀ fun i hi ↦ (hS i hi).nullMeasurableSet
+
+/-- The Lebesgue integral of a function divided by a nonzero constant is its integral divided by the
+constant. The function need not be measurable. -/
+lemma lintegral_div_const (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc : c ≠ 0) :
+    ∫⁻ a, f a / c ∂μ = (∫⁻ a, f a ∂μ) / c := by
+  simp only [div_eq_mul_inv]
+  exact lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 hc)
 
 /-- The Lebesgue integral of a finite sum of almost everywhere measurable functions divided by a
 constant is the sum of their integrals divided by the constant. -/

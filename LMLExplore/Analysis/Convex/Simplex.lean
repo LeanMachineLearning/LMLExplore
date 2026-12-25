@@ -18,8 +18,10 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Topology.Instances.Real.Lemmas
+import LMLExplore.Basic.ENNReal.BigOperators
 import Mathlib.Analysis.Convex.Combination
 import Mathlib.Data.Finset.CastCard
+import Mathlib.Topology.Instances.ENNReal.Lemmas
 
 /-!
 # The probability simplex
@@ -130,6 +132,9 @@ supported distributions, not a subset of `α → ℝ`.
   nonzero multiple of a vector of the simplex.
 * `LMLExplore.iSup_simplex_ofReal_dotProduct`: the supremum of `w ↦ w ⬝ᵥ y` over the simplex is
   the supremum of the entries of `y`, in `ℝ≥0∞`.
+* `LMLExplore.iSup_simplex_iInf_sum_ofReal_mul_sep_ne_top`: for costs `k i a` in `ℝ≥0∞`, removing
+  from a set `T` the elements `i` with an infinite cost `k i a` does not change
+  `sup_{w ∈ Δ} inf_{i ∈ T} ∑ a, w a * k i a`.
 * `LMLExplore.convex_setOf_nonneg_support_subset_sum_eq_one`: the finitely supported probability
   weights with support in a set form a convex set.
 * `LMLExplore.convex_setOf_mem_simplex_apply_eq`, `LMLExplore.isCompact_setOf_mem_simplex_apply_eq`:
@@ -451,6 +456,34 @@ lemma iSup_simplex_ofReal_dotProduct (y : α → ℝ) :
       (dotProduct_le_of_mem_simplex hw fun a ↦ hb a (Finset.mem_univ a)))
   · refine le_iSup₂_of_le (Pi.single a 1) (single_mem_simplex a) ?_
     rw [single_dotProduct, one_mul]
+
+/-- For costs `k i a` in `ℝ≥0∞`, the elements `i` of a set `T` with an infinite cost `k i a` can be
+removed from `T` without changing the supremum over the vectors `w` of the simplex of the smallest
+average cost `∑ a, w a * k i a`, `i ∈ T`. For a single `w` with a zero entry, removing them can
+change the smallest average cost, as `0 * ∞ = 0`. -/
+lemma iSup_simplex_iInf_sum_ofReal_mul_sep_ne_top {ι : Type*} (T : Set ι) (k : ι → α → ENNReal) :
+    ⨆ w ∈ simplex α, ⨅ i ∈ {i ∈ T | ∀ a, k i a ≠ ⊤}, ∑ a, ENNReal.ofReal (w a) * k i a =
+      ⨆ w ∈ simplex α, ⨅ i ∈ T, ∑ a, ENNReal.ofReal (w a) * k i a := by
+  refine le_antisymm (iSup₂_le fun w hw ↦ ?_)
+    (iSup₂_mono fun w _ ↦ biInf_mono (Set.sep_subset _ _))
+  -- Compare `w` with a vector `v` of the simplex with `c w a < v a` for all `a`, where `c < 1`.
+  refine ENNReal.le_of_forall_lt_one_mul_le fun c hc ↦ ?_
+  lift c to NNReal using hc.ne_top
+  have hc1 : (c : ℝ) < 1 := by exact_mod_cast hc
+  have := nonempty_of_mem_simplex hw
+  have hcw (a : α) : 0 ≤ (c : ℝ) * w a := mul_nonneg c.coe_nonneg (hw.1 a)
+  obtain ⟨v, hv, hwv⟩ := exists_mem_simplex_lt hcw (by rwa [← Finset.mul_sum, hw.2, mul_one])
+  refine (ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul (r := fun a ↦ ENNReal.ofReal (v a))
+    fun a ↦ ?_).trans (le_iSup₂_of_le v hv (le_iInf₂ fun i hi ↦ ?_))
+  · rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul c.coe_nonneg]
+    exact ENNReal.ofReal_le_ofReal (hwv a).le
+  by_cases hfin : ∀ a, k i a ≠ ⊤
+  · exact iInf₂_le i ⟨hi, hfin⟩
+  -- The entries of `v` are positive, so an infinite cost gives an infinite average.
+  obtain ⟨a, ha⟩ := not_forall_not.1 hfin
+  have hva : ENNReal.ofReal (v a) ≠ 0 := (ENNReal.ofReal_pos.2 ((hcw a).trans_lt (hwv a))).ne'
+  rw [ENNReal.sum_eq_top.2 ⟨a, Finset.mem_univ a, by rw [ha, ENNReal.mul_top hva]⟩]
+  exact le_top
 
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/

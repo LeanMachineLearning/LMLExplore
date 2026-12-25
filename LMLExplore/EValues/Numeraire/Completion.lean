@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import Mathlib.Analysis.Convex.Basic
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.EValues.EffectiveSet.Basic
