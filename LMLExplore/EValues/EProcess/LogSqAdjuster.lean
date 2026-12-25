@@ -20,7 +20,8 @@ An adjuster `A` turns the running maximum of an e-process `E` into the e-process
 `A (max 1 (partialSups E n))` (`ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups`). The
 function `x ↦ 2 x / (2 + log x) ^ 2` is an admissible adjuster. In logarithm it costs only
 `2 log (2 + log x) - log 2`, so it keeps the exponential rates of the sequences that are at least
-`1`, and the adjusted running maximum of a process has the exponential rate of the process.
+`1`. So the adjusted running maximum of a process has the exponential rate `ℓ` of the process, for
+`ℓ ≥ 0` and if an infinite value of the process forces `ℓ = ∞`.
 
 ## Main definitions
 
@@ -125,6 +126,33 @@ private lemma monotoneOn_logSqAdjuster : MonotoneOn logSqAdjuster (Ici 1) := by
   · simpa using ENNReal.toReal_mono hxt hx
   · simpa using ENNReal.toReal_mono hyt hy
 
+/-- The logarithmic adjuster is continuous at every point of `[1, ∞]`. -/
+lemma continuousAt_logSqAdjuster (hx : 1 ≤ x) : ContinuousAt logSqAdjuster x := by
+  rcases eq_or_ne x ∞ with rfl | hxt
+  · -- unfold `ContinuousAt` to a limit: `A (exp (t - 2)) = 2 exp (-2) exp t / t ^ 2` tends to `∞`
+    -- with `t`, and `A` is monotone
+    rw [ContinuousAt, logSqAdjuster_top, ENNReal.tendsto_nhds_top_iff_nnreal]
+    intro c
+    obtain ⟨t, htc, ht⟩ := (((Real.tendsto_mul_exp_add_div_pow_atTop (2 * Real.exp (-2)) 0 2
+      (by positivity)).eventually_gt_atTop (c : ℝ)).and (eventually_ge_atTop 2)).exists
+    have h1 : 1 ≤ ENNReal.ofReal (Real.exp (t - 2)) := by simpa using ht
+    filter_upwards [Ioi_mem_nhds (ENNReal.ofReal_lt_top (r := Real.exp (t - 2)))] with y hy
+    rw [mem_Ioi] at hy
+    refine lt_of_lt_of_le ?_ (monotoneOn_logSqAdjuster h1 (h1.trans hy.le) hy.le)
+    rw [logSqAdjuster_ofReal (Real.exp_pos _).le, Real.log_exp, ← ENNReal.ofReal_coe_nnreal]
+    refine (ENNReal.ofReal_lt_ofReal_iff_of_nonneg c.coe_nonneg).2 (htc.trans_eq ?_)
+    rw [sub_eq_neg_add, Real.exp_add]
+    ring
+  · have hx1 : 1 ≤ x.toReal := by simpa using ENNReal.toReal_mono hxt hx
+    have h_log := Real.log_nonneg hx1
+    have h := ENNReal.continuousAt_toReal hxt
+    have h_cont : ContinuousAt
+        (fun y : ℝ≥0∞ ↦ ENNReal.ofReal (2 * y.toReal / (2 + Real.log y.toReal) ^ 2)) x :=
+      ENNReal.continuous_ofReal.continuousAt.comp ((h.const_mul 2).div
+        ((continuousAt_const.add (h.log (by linarith))).pow 2) (by positivity))
+    refine h_cont.congr ?_
+    filter_upwards [isOpen_ne.mem_nhds hxt] with y hy using (logSqAdjuster_of_ne_top hy).symm
+
 /-- The integral `∫₁^∞ A x / x ^ 2 dx` of the logarithmic adjuster is `1`. -/
 private lemma setLIntegral_logSqAdjuster :
     ∫⁻ x in Ioi (1 : ℝ), logSqAdjuster (ENNReal.ofReal x) / ENNReal.ofReal (x ^ 2) = 1 := by
@@ -164,19 +192,7 @@ private lemma setLIntegral_logSqAdjuster :
 theorem isAdmissibleAdjuster_logSqAdjuster : IsAdmissibleAdjuster logSqAdjuster where
   monotoneOn := monotoneOn_logSqAdjuster
   lintegral_le_one := setLIntegral_logSqAdjuster.le
-  continuousWithinAt_Ioi x hx := by
-    rcases eq_or_ne x ∞ with rfl | hxt
-    · simp [ContinuousWithinAt]
-    have hx1 : 1 ≤ x.toReal := by simpa using ENNReal.toReal_mono hxt hx
-    have h_log := Real.log_nonneg hx1
-    refine ContinuousAt.continuousWithinAt ?_
-    have h_cont : ContinuousAt
-        (fun y : ℝ≥0∞ ↦ ENNReal.ofReal (2 * y.toReal / (2 + Real.log y.toReal) ^ 2)) x := by
-      have h := ENNReal.continuousAt_toReal hxt
-      refine ENNReal.continuous_ofReal.continuousAt.comp ((h.const_mul 2).div
-        ((continuousAt_const.add (h.log (by linarith))).pow 2) (by positivity))
-    refine h_cont.congr ?_
-    filter_upwards [isOpen_ne.mem_nhds hxt] with y hy using (logSqAdjuster_of_ne_top hy).symm
+  continuousWithinAt_Ioi _ hx := (continuousAt_logSqAdjuster hx).continuousWithinAt
   apply_top := logSqAdjuster_top
   lintegral_eq_one := setLIntegral_logSqAdjuster
 
@@ -258,17 +274,24 @@ theorem tendsto_log_logSqAdjuster_max_one_partialSups_div (htop : ∀ k, M k = �
       (𝓝 (ℓ / m)) := by
   have h_max := tendsto_log_max_one_partialSups_div htop h
   rw [max_eq_right hℓ] at h_max
-  have h_one : ∀ᶠ k in atTop, 1 ≤ max 1 (partialSups M k) := .of_forall fun k ↦ le_max_left _ _
-  have h_adj : Tendsto (fun k : ℕ ↦ ENNReal.log (logSqAdjuster (max 1 (partialSups M k))) / k)
-      atTop (𝓝 ℓ) :=
-    tendsto_of_le_liminf_of_limsup_le
-      ((expGrowthInf_logSqAdjuster h_one).trans h_max.liminf_eq).ge
-      ((expGrowthSup_logSqAdjuster h_one).trans h_max.limsup_eq).le
+  have h_mono : Monotone fun k ↦ max 1 (partialSups M k) :=
+    monotone_const.max (partialSups M).monotone
+  have h_one : ∀ᶠ n in atTop, 1 ≤ max 1 (partialSups M (n / m)) :=
+    .of_forall fun n ↦ le_max_left _ _
   have h_div : Tendsto (fun n : ℕ ↦ ((n / m : ℕ) : EReal) / n) atTop (𝓝 ((m : ℝ)⁻¹ : ℝ)) :=
     (EReal.tendsto_coe.2 LMLExplore.tendsto_nat_div_div_atTop).congr fun n ↦ by
       rw [EReal.coe_div, EReal.coe_natCast, EReal.coe_natCast]
-  have h_comp := tendsto_log_comp_div h_adj h_div (by simpa using hm)
-    (.inl (EReal.coe_ne_top _))
-  rwa [EReal.coe_inv, EReal.coe_natCast, ← EReal.div_eq_inv_mul] at h_comp
+  have h_inv0 : (((m : ℝ)⁻¹ : ℝ) : EReal) ≠ 0 := by simpa using hm
+  have h_inv : (((m : ℝ)⁻¹ : ℝ) : EReal) * ℓ = ℓ / m := by
+    rw [EReal.coe_inv, EReal.coe_natCast, ← EReal.div_eq_inv_mul]
+  rw [← h_inv]
+  -- the adjuster keeps the growth of the running maximum, read at the times `n / m`
+  refine tendsto_of_le_liminf_of_limsup_le (Eq.ge ?_) (Eq.le ?_)
+  · exact (expGrowthInf_logSqAdjuster h_one).trans
+      ((h_mono.expGrowthInf_comp h_div h_inv0 (EReal.coe_ne_top _)).trans
+        (congrArg _ h_max.liminf_eq))
+  · exact (expGrowthSup_logSqAdjuster h_one).trans
+      ((h_mono.expGrowthSup_comp h_div h_inv0 (EReal.coe_ne_top _)).trans
+        (congrArg _ h_max.limsup_eq))
 
 end ProbabilityTheory

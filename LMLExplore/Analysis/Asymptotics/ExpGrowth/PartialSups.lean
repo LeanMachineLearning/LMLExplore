@@ -9,13 +9,12 @@ public import Mathlib.Analysis.Asymptotics.ExpGrowth
 public import Mathlib.Order.PartialSups
 
 /-!
-# Exponential growth of running maxima and of subsequences
+# Exponential growth of running maxima
 
 The exponential rate of a sequence `u : ℕ → ℝ≥0∞` is the limit of `log (u n) / n` in `EReal`, finite
 or infinite, when it exists. Mathlib's `ExpGrowth.expGrowthInf u` and `ExpGrowth.expGrowthSup u` are
 the lower and the upper limits of `log (u n) / n`. This file gives the rate of the running maximum
-`partialSups u n = ⨆ k ≤ n, u k`, taken with `1`, and the rate of a sequence read at the times `v n`
-of a sequence of integers.
+`partialSups u n = ⨆ k ≤ n, u k`, taken with `1`.
 
 ## Main statements
 
@@ -24,10 +23,6 @@ of a sequence of integers.
 * `ExpGrowth.tendsto_log_max_one_partialSups_div`: if `log (u n) / n` tends to `a` and an infinite
   value of `u` forces `a = ⊤`, then `log (max 1 (partialSups u n)) / n` tends to `max 0 a`. So the
   running maximum keeps every rate `a ≥ 0`.
-* `ExpGrowth.tendsto_log_comp_div`: if `log (u n) / n` tends to `a` and `v n / n` to `b ≠ 0`, then
-  `log (u (v n)) / n` tends to `b * a`, for `b ≠ ⊤` or `a ≠ 0`. Mathlib's
-  `Monotone.expGrowthInf_comp` and `Monotone.expGrowthSup_comp` are the statements on the lower and
-  the upper growth of a monotone `u`.
 
 ## Implementation notes
 
@@ -42,14 +37,12 @@ and `expGrowthSup`.
 
 public section
 
-open ENNReal EReal Filter LinearGrowth
+open ENNReal EReal Filter
 open scoped Topology
 
 namespace ExpGrowth
 
-variable {u : ℕ → ℝ≥0∞} {a b : EReal}
-
-/-! ### The running maximum -/
+variable {u : ℕ → ℝ≥0∞} {a : EReal}
 
 /-- **The upper exponential growth of a running maximum.** If `u` has an infinite value only when
 its upper exponential growth is `⊤`, then the running maximum of `u`, taken with `1`, has the upper
@@ -92,23 +85,5 @@ theorem tendsto_log_max_one_partialSups_div (htop : ∀ k, u k = ∞ → a = ⊤
           max_le (expGrowthInf_monotone fun n ↦ le_max_left _ _)
             (expGrowthInf_monotone fun n ↦ (le_partialSups u n).trans (le_max_right _ _))
   · exact hsup ▸ (expGrowthSup_max_one_partialSups fun k hk ↦ hsup.trans (htop k hk)).le
-
-/-! ### Subsequences -/
-
-/-- **The exponential rate along a sequence of times.** If `log (u n) / n` tends to `a` and
-`v n / n` tends to `b ≠ 0`, with `b ≠ ⊤` or `a ≠ 0`, then `log (u (v n)) / n` tends to `b * a`. -/
-theorem tendsto_log_comp_div {v : ℕ → ℕ} (h : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a))
-    (hv : Tendsto (fun n ↦ (v n : EReal) / n) atTop (𝓝 b)) (hb : b ≠ 0)
-    (hb' : b ≠ ⊤ ∨ a ≠ 0) :
-    Tendsto (fun n : ℕ ↦ log (u (v n)) / n) atTop (𝓝 (b * a)) := by
-  have hv' : Tendsto v atTop atTop :=
-    tendsto_atTop_of_linearGrowthInf_natCast_pos (hv.liminf_eq.trans_ne hb)
-  have hb0 : b ≠ ⊥ := fun h0 ↦
-    (h0 ▸ ge_of_tendsto' hv fun n ↦ EReal.div_nonneg (by positivity) (by positivity)).not_gt
-      bot_lt_zero
-  refine (EReal.Tendsto.mul hv (h.comp hv') (.inl hb) (.inl hb) (.inl hb0) hb').congr' ?_
-  filter_upwards [hv'.eventually_ne_atTop 0] with n hn
-  rw [Function.comp_apply, mul_comm, EReal.div_mul_div_cancel (natCast_ne_bot _) (natCast_ne_top _)
-    (by exact_mod_cast hn)]
 
 end ExpGrowth

@@ -31,9 +31,9 @@ show how evidence moves to a finer filtration.
   `A (max 1 (partialSups E n))`: the adjusted running maximum is an e-process for `ℱ`. The case
   `𝒢 = ℱ` is the classical adjustment of the running maximum of a test supermartingale
   [ShSVV11, Theorem 4; DdRSSVV11, Theorem 1].
-* **Admissible adjusters** are the adjusters that are right-continuous on `[1, ∞]`, with value `∞`
-  at `∞` and integral `1`. Through `p = x⁻¹` they are the admissible p-to-e calibrators, those that
-  no other calibrator dominates.
+* **Admissible adjusters** [CR26, §2.3; DdRSSVV11, Theorem 1] are the adjusters that are
+  right-continuous on `[1, ∞]`, with value `∞` at `∞` and integral `1`. Through `p = x⁻¹` they are
+  the admissible p-to-e calibrators, those that no other calibrator dominates [CR26, §2.4].
 * **Only adjusters lift** [CR26, Theorem 3]. Conversely, a function monotone on `[1, ∞]` that
   turns the running maximum of every test supermartingale into a variable of expectation at most
   `1` is an adjuster. The test martingale on `Fin K` that multiplies its value by
@@ -55,7 +55,7 @@ show how evidence moves to a finer filtration.
   correspond through `p = x⁻¹` [CR26, §2.4].
 * `ProbabilityTheory.IsAdjuster.le_self`: an adjuster is at most the identity on `[1, ∞]`.
 * `ProbabilityTheory.isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`: admissible adjusters and
-  admissible p-to-e calibrators correspond through `p = x⁻¹`.
+  admissible p-to-e calibrators correspond through `p = x⁻¹` [CR26, §2.4].
 * `ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups`: e-lifting [CR26, Theorem 2].
 * `ProbabilityTheory.IsTestSupermartingale.isEProcess_comp_max_partialSups`,
   `ProbabilityTheory.IsTestSupermartingale.exists_isTestSupermartingale_ae_le_comp_max_partialSups`:
@@ -78,7 +78,7 @@ probability spaces in `Type`, which contains the finite spaces of the constructi
 ## References
 
 * [CR26] Y. J. Choe and A. Ramdas, *Combining evidence across filtrations*, arXiv:2402.09698v5,
-  to appear in J. R. Stat. Soc. Ser. B: Lemma 1, Theorems 1–3, §2.4.
+  to appear in J. R. Stat. Soc. Ser. B: Lemma 1, Theorems 1–3, §§2.3–2.4.
 * [DdRSSVV11] A. P. Dawid, S. de Rooij, G. Shafer, A. Shen, N. Vereshchagin and V. Vovk, *Insuring
   against loss of evidence in game-theoretic probability*, Statist. Probab. Lett. 81 (2011):
   Theorem 1.
@@ -158,10 +158,10 @@ theorem IsAdjuster.le_self (hA : IsAdjuster A) {x : ℝ≥0∞} (hx : 1 ≤ x) :
 
 /-! ### Admissible adjusters -/
 
-/-- An **admissible adjuster** is an adjuster `A` that is right-continuous on `[1, ∞]`, with
-`A ∞ = ∞` and `∫₁^∞ A x / x ^ 2 dx = 1`. Through `p = x⁻¹`, the admissible adjusters are the
-admissible p-to-e calibrators, those that no other calibrator dominates
-(`isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`). -/
+/-- An **admissible adjuster** [CR26, §2.3; DdRSSVV11, Theorem 1] is an adjuster `A` that is
+right-continuous on `[1, ∞]`, with `A ∞ = ∞` and `∫₁^∞ A x / x ^ 2 dx = 1`. Through `p = x⁻¹`,
+the admissible adjusters are the admissible p-to-e calibrators, those that no other calibrator
+dominates (`isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`). -/
 structure IsAdmissibleAdjuster (A : ℝ≥0∞ → ℝ≥0∞) : Prop extends IsAdjuster A where
   continuousWithinAt_Ioi : ∀ x, 1 ≤ x → ContinuousWithinAt A (Ioi x) x
   apply_top : A ∞ = ∞
@@ -191,9 +191,9 @@ private lemma isLeftContinuous_indicator_Iic_comp_inv_iff :
     filter_upwards [Ioi_mem_nhds hp] with q hq
     exact (indicator_of_notMem (mt mem_Iic.1 (not_le.2 hq)) _).symm
 
-/-- **Admissible adjusters and admissible calibrators.** A function `A` is an admissible adjuster
-exactly when `p ↦ A p⁻¹`, on `[0, 1]` and zero on `(1, ∞]`, is an admissible p-to-e calibrator, a
-calibrator that no other calibrator dominates. -/
+/-- **Admissible adjusters and admissible calibrators** [CR26, §2.4]. A function `A` is an
+admissible adjuster exactly when `p ↦ A p⁻¹`, on `[0, 1]` and zero on `(1, ∞]`, is an admissible
+p-to-e calibrator, a calibrator that no other calibrator dominates. -/
 theorem isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator :
     IsAdmissibleAdjuster A ↔ IsAdmissiblePToECalibrator ((Iic 1).indicator fun p ↦ A p⁻¹) := by
   rw [isAdmissiblePToECalibrator_iff, ← isAdjuster_iff_isPToECalibrator,
