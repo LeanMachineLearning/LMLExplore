@@ -8,8 +8,8 @@ module
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Occupation
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.StochasticApproximation.RobbinsMonro
-import TauCeti.Probability.MarkovChain.Filtered.Basic
 import TauCeti.Probability.MarkovChain.Invariant
 
 /-!
@@ -34,9 +34,9 @@ law `π ⊗ₘ κ` of two consecutive states of the stationary chain. The chain 
 The first statement is Tau Ceti's `MeasureTheory.Measure.ae_tendsto_visitCount_div_markovChainLaw`,
 which counts the visits at the times `1, …, n` and does not mention the invariant law, with Kac's
 formula. For the second one, given the past, the indicator of the transition `(b, a)` at time `k`
-has the mean `𝟙{X k = b} * κ b {a}` (Tau Ceti's
-`TauCeti.Probability.IsMarkovChain.condExp_indicator_add`), and the averages of the differences
-converge to `0` by the strong law of large numbers for martingale differences.
+has the mean `𝟙{X k = b} * κ b {a}` (`TauCeti.Probability.IsMarkovChain.condExp_pair_succ`), and the
+averages of the differences converge to `0` by the strong law of large numbers for martingale
+differences.
 -/
 
 public section
@@ -108,32 +108,22 @@ private lemma condExp_transition_sub (ν : Measure α) [IsFiniteMeasure ν] (n :
     (markovChainLaw ν κ)[fun x : ℕ → α ↦ (if x n = b then (1 : ℝ) else 0) *
       ((if x (n + 1) = a then 1 else 0) - (κ b).real {a}) | Filtration.piLE n]
       =ᵐ[markovChainLaw ν κ] 0 := by
-  have hind : ((fun x : ℕ → α ↦ x (n + 1)) ⁻¹' {a}).indicator (fun _ ↦ (1 : ℝ)) =
-      fun x ↦ if x (n + 1) = a then 1 else 0 := by
-    ext x
-    by_cases h : x (n + 1) = a <;> simp [h]
-  have hint : Integrable (fun x : ℕ → α ↦ if x (n + 1) = a then (1 : ℝ) else 0)
-      (markovChainLaw ν κ) :=
-    .of_bound ((measurable_eval_ite (n + 1) a).mono (Filtration.piLE.le _)
-      le_rfl).aestronglyMeasurable 1 (ae_of_all _ fun x ↦ by split_ifs <;> simp)
-  have hmarkov := (isMarkovChain_markovChainLaw ν κ).condExp_indicator_add n 1
-    (measurableSet_singleton a)
-  rw [hind] at hmarkov
-  filter_upwards [condExp_mul_of_stronglyMeasurable_left
-      (measurable_eval_ite n b).stronglyMeasurable
-      (.of_bound ((measurable_transition_sub (κ := κ) n b a).mono (Filtration.piLE.le _)
-        le_rfl).aestronglyMeasurable 1 (ae_of_all _ fun x ↦ norm_ite_mul_ite_sub_le_one ..))
-      (hint.sub (integrable_const _)),
-    condExp_sub hint (integrable_const ((κ b).real {a})) (Filtration.piLE n), hmarkov]
-    with x hmul hsub hx
-  refine hmul.trans ?_
-  rw [Pi.mul_apply]
-  split_ifs with hb
-  · rw [one_mul]
-    refine hsub.trans ?_
-    rw [Pi.sub_apply, hx, condExp_const (Filtration.piLE.le n), pow_one, hb, sub_self,
-      Pi.zero_apply]
-  · simp
+  have hF : Measurable (Function.uncurry fun y z : α ↦ (if y = b then (1 : ℝ) else 0) *
+      ((if z = a then 1 else 0) - (κ b).real {a})) :=
+    (Measurable.ite (measurable_fst (measurableSet_singleton b)) measurable_const
+      measurable_const).mul ((Measurable.ite (measurable_snd (measurableSet_singleton a))
+        measurable_const measurable_const).sub_const _)
+  filter_upwards [(isMarkovChain_markovChainLaw ν κ).condExp_pair_succ n hF
+    ⟨1, norm_ite_mul_ite_sub_le_one b a⟩] with x hx
+  have ha : (fun z ↦ if z = a then (1 : ℝ) else 0) = ({a} : Set α).indicator fun _ ↦ 1 := by
+    ext z
+    simp [Set.indicator_apply]
+  have hint : Integrable (fun z ↦ if z = a then (1 : ℝ) else 0) (κ (x n)) := by
+    rw [ha]
+    exact (integrable_const 1).indicator (measurableSet_singleton a)
+  rw [hx, integral_const_mul, integral_sub hint (integrable_const _), ha,
+    integral_indicator_const _ (measurableSet_singleton a)]
+  by_cases hb : x n = b <;> simp [hb]
 
 /-- The averages of the martingale differences `𝟙{X k = b} (𝟙{X (k + 1) = a} - κ b {a})` of the
 transitions of a Markov chain from `b` to `a` converge almost surely to `0`. -/
