@@ -67,7 +67,9 @@ the p-process `E⁻¹` (`ProbabilityTheory.IsEProcess.measure_exists_inv_le_le`,
 * `ProbabilityTheory.IsEProcess.lintegral_le_one`,
   `ProbabilityTheory.IsEProcess.lintegral_le_one_of_ae`: under every member `P` of the null, an
   e-process has expectation at most `1` at every stopping time that is finite everywhere, and at
-  every stopping time that is finite `P`-almost surely.
+  every stopping time that is finite `P`-almost surely;
+  `ProbabilityTheory.IsEProcess.setLIntegral_le_one`: at every stopping time `τ`, it has integral at
+  most `1` over the event that `τ` is finite.
 * `ProbabilityTheory.IsEProcess.of_isEVar_stoppedValue`: an adapted process whose value at every
   stopping time that is finite everywhere is an e-variable is an e-process.
 * `ProbabilityTheory.isEProcess_iff_lintegral_le_one`,
@@ -215,14 +217,23 @@ theorem lintegral_le_one (hE : IsEProcess E ℱ S) (hτ : IsStoppingTime ℱ τ)
     (hτ_top : ∀ ω, τ ω ≠ ⊤) (hP : P ∈ S) : ∫⁻ ω, stoppedValue E τ ω ∂P ≤ 1 :=
   (hE.isEVar_stoppedValue hτ hτ_top).lintegral_le_one hP
 
+/-- Under every member of the null, the value of an e-process at a stopping time `τ` has integral at
+most `1` over the event that `τ` is finite. -/
+theorem setLIntegral_le_one (hE : IsEProcess E ℱ S) (hτ : IsStoppingTime ℱ τ) (hP : P ∈ S) :
+    ∫⁻ ω in {ω | τ ω ≠ ⊤}, stoppedValue E τ ω ∂P ≤ 1 := by
+  have hs : MeasurableSet {ω | τ ω ≠ ⊤} := (measurableSet_singleton ⊤).compl.preimage hτ.measurable'
+  rw [← lintegral_indicator hs]
+  -- on `{τ < ∞}`, `E_τ` is the e-variable of `E` at `τ` with the `liminf` convention
+  refine (lintegral_mono fun ω ↦ ?_).trans
+    ((hE.isEVar_stoppedValue_liminf hτ).lintegral_le_one hP)
+  by_cases h : τ ω = ⊤ <;> simp [h]
+
 /-- Under every member `P` of the null, an e-process has expectation at most `1` at every stopping
 time that is finite `P`-almost surely. -/
 theorem lintegral_le_one_of_ae (hE : IsEProcess E ℱ S) (hτ : IsStoppingTime ℱ τ)
     (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤) (hP : P ∈ S) : ∫⁻ ω, stoppedValue E τ ω ∂P ≤ 1 := by
-  refine le_of_eq_of_le (lintegral_congr_ae ?_)
-    ((hE.isEVar_stoppedValue_liminf hτ).lintegral_le_one hP)
-  filter_upwards [hτ_top] with ω hω
-  simp [hω]
+  rw [← Measure.restrict_eq_self_of_ae_mem (s := {ω | τ ω ≠ ⊤}) hτ_top]
+  exact hE.setLIntegral_le_one hτ hP
 
 /-- An adapted process whose value at every stopping time that is finite everywhere is an
 e-variable is an e-process. -/

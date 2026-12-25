@@ -19,6 +19,7 @@ import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
+import Statlib.ForMathlib.MeasureTheory.Measure.Trim
 import TauCeti.Data.EReal.Operations
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
@@ -98,6 +99,9 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
   expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
   averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
+* `ProbabilityTheory.eintegral_log_le_klDiv_trim`: the expected logarithm under `Q` of a function
+  measurable for a sub-σ-algebra, with integral at most `1` under `P`, is at most the relative
+  entropy between the restrictions of `Q` and `P` to this σ-algebra.
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
@@ -358,6 +362,23 @@ entropy `klDiv Q P`. This is Statlib's `maxUtility_singleton_eq_klDiv`. -/
 theorem maxEPower_singleton_eq_klDiv (Q P : Measure Ω) [IsProbabilityMeasure Q]
     [IsProbabilityMeasure P] : maxEPower Q {P} = klDiv Q P :=
   maxUtility_singleton_eq_klDiv Q P
+
+/-- **Observing less.** Let `Q` and `P` be probability measures and `X ≥ 0` a function that is
+measurable for a sub-σ-algebra `m`, with integral at most `1` under `P`. Then the expected logarithm
+of `X` under `Q` is at most the relative entropy between the restrictions of `Q` and `P` to `m`. -/
+theorem eintegral_log_le_klDiv_trim {m : MeasurableSpace Ω} (hm : m ≤ mΩ) [IsProbabilityMeasure Q]
+    [IsProbabilityMeasure P] {X : Ω → ℝ≥0∞} (hX : Measurable[m] X) (hX1 : ∫⁻ ω, X ω ∂P ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (X ω) ∂Q ≤ klDiv (Q.trim hm) (P.trim hm) := by
+  have hE : IsEVar (m𝓧 := m) X {P.trim hm} := by
+    refine ⟨hX, ?_⟩
+    rintro μ rfl
+    rwa [lintegral_trim hm hX]
+  have hQ : ∫ᵉ ω, ENNReal.log (X ω) ∂Q.trim hm = ∫ᵉ ω, ENNReal.log (X ω) ∂Q := by
+    rw [trim_eq_map hm,
+      eintegral_map (mβ := m) (@Measurable.ennreal_log _ m _ hX) (measurable_id'' hm)]
+    simp only [id_eq]
+  rw [← hQ, ← maxEPower_singleton_eq_klDiv]
+  exact hE.eintegral_log_le_maxEPower (Q.trim hm)
 
 /-- **The mixture method.** Let `P` and `Q` be families of probability measures indexed by `T`,
 almost everywhere measurable for a probability measure `ρ` on `T`. For every e-variable `X` for the

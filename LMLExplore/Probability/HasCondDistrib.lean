@@ -68,6 +68,9 @@ given the past of a sequence of observations.
   distribution of `Y` given `X` under the restriction of `P` to an event `X ⁻¹' s`.
 * `ProbabilityTheory.HasCondDistrib.ae_mem`: if almost every conditional law is concentrated on a
   measurable set, then `Y` lies in that set almost surely.
+* `ProbabilityTheory.HasCondDistrib.piecewise`: a conditional distribution `κ` under the
+  restriction of `P` to `X ⁻¹' s` and `η` under the restriction to its complement glue into
+  `Kernel.piecewise hs κ η` under `P`.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
   conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
@@ -323,6 +326,43 @@ lemma HasCondDistrib.ae_mem (h : HasCondDistrib Y X κ P) {t : Set 𝓨} (ht : M
       ((ae_map_iff h.aemeasurable_fst h_meas).2 hκ)
   rw [← h.map_eq] at h_ae
   exact ae_of_ae_map h.aemeasurable h_ae
+
+/-- If `κ` is the conditional distribution of `Y` given `X` under the restriction of `P` to the
+event `X ⁻¹' s`, for a measurable set `s`, and `η` is the one under the restriction of `P` to the
+complement of this event, then the kernel equal to `κ` on `s` and to `η` elsewhere is the
+conditional distribution of `Y` given `X` under `P`. -/
+lemma HasCondDistrib.piecewise {η : Kernel 𝓧 𝓨} [IsSFiniteKernel η] {s : Set 𝓧}
+    [DecidablePred (· ∈ s)] (hs : MeasurableSet s)
+    (h : HasCondDistrib Y X κ (P.restrict (X ⁻¹' s)))
+    (h' : HasCondDistrib Y X η (P.restrict (X ⁻¹' s)ᶜ)) :
+    HasCondDistrib Y X (Kernel.piecewise hs κ η) P := by
+  have hXY : AEMeasurable (fun ω ↦ (X ω, Y ω)) P := by
+    simpa using aemeasurable_union_iff.2 ⟨h.aemeasurable, h'.aemeasurable⟩
+  have hX : AEMeasurable X P := hXY.fst
+  -- the piecewise kernel is `κ` for the law of `X` restricted to `s`, and `η` on the complement
+  have h1 : (P.restrict (X ⁻¹' s)).map X ⊗ₘ κ =
+      (P.restrict (X ⁻¹' s)).map X ⊗ₘ Kernel.piecewise hs κ η := by
+    refine Measure.compProd_congr ?_
+    rw [← Measure.restrict_map_of_aemeasurable hX hs]
+    exact (ae_restrict_mem hs).mono fun x hx ↦ by simp [Kernel.piecewise_apply, hx]
+  have h2 : (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ η =
+      (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ Kernel.piecewise hs κ η := by
+    refine Measure.compProd_congr ?_
+    rw [← Set.preimage_compl, ← Measure.restrict_map_of_aemeasurable hX hs.compl]
+    exact (ae_restrict_mem hs.compl).mono fun x hx ↦ by
+      simp [Kernel.piecewise_apply, Set.notMem_of_mem_compl hx]
+  refine ⟨hXY, ?_⟩
+  calc P.map (fun ω ↦ (X ω, Y ω))
+      = (P.restrict (X ⁻¹' s)).map (fun ω ↦ (X ω, Y ω)) +
+          (P.restrict (X ⁻¹' s)ᶜ).map (fun ω ↦ (X ω, Y ω)) := by
+        rw [← AEMeasurable.map_add₀ h.aemeasurable h'.aemeasurable,
+          Measure.restrict_add_restrict_compl₀ (hX.nullMeasurable hs)]
+    _ = ((P.restrict (X ⁻¹' s)).map X + (P.restrict (X ⁻¹' s)ᶜ).map X) ⊗ₘ
+          Kernel.piecewise hs κ η := by
+        rw [h.map_eq, h'.map_eq, h1, h2, Measure.compProd_add_left]
+    _ = P.map X ⊗ₘ Kernel.piecewise hs κ η := by
+        rw [← AEMeasurable.map_add₀ h.aemeasurable_fst h'.aemeasurable_fst,
+          Measure.restrict_add_restrict_compl₀ (hX.nullMeasurable hs)]
 
 /-- If `κ` is the conditional distribution of `Y` given `X`, then `κ x` is the law of `Y` under
 `P` conditioned on the event `X = x`, for every `x` of positive finite mass. -/

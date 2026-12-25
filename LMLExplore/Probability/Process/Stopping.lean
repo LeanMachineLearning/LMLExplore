@@ -46,6 +46,9 @@ which the process dominates its lift.
   event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
+* `MeasureTheory.IsStoppingTime.sub_one`, `MeasureTheory.IsStoppingTime.measurableSpace_le_sub_one`:
+  for such filtrations, `τ - 1` is a stopping time of `ℱ` if `τ` is one of `𝒢`, and what is known of
+  `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`.
 * `MeasureTheory.isStoppingTime_natCast_add_comp`: if `Y` is what comes after time `n` and `Z` is
   known at time `n`, then `n + σ (Z ω) (Y ω)` is a stopping time, for random times `σ z` such that
   the events `σ z ω' ≤ k` are jointly measurable;
@@ -219,6 +222,27 @@ theorem isStoppingTime_add_one_iff {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 
       exact lt_of_lt_of_le (by simp) le_add_self
     · rw [← Nat.cast_withTop, h, hset]
       exact hτ.measurableSet_le_natCast n
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, if
+`τ` is a stopping time of `𝒢`, then `τ - 1`, which is `0` where `τ = 0`, is a stopping time of
+`ℱ`. -/
+theorem IsStoppingTime.sub_one {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 (n + 1) = ℱ n)
+    (hτ : IsStoppingTime 𝒢 τ) : IsStoppingTime ℱ fun ω ↦ τ ω - 1 := by
+  intro n
+  rw [← h, ← Nat.cast_withTop]
+  simpa only [tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using
+    hτ.measurableSet_le_natCast (n + 1)
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
+stopping time `τ` of `𝒢`, an event known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`. -/
+theorem IsStoppingTime.measurableSpace_le_sub_one {𝒢 : Filtration ℕ mΩ}
+    (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
+    hτ.measurableSpace ≤ (hτ.sub_one h).measurableSpace := by
+  refine fun s hs ↦ ((hτ.sub_one h).measurableSet s).2 ⟨?_, fun n ↦ ?_⟩
+  · exact iSup_mono' (fun n ↦ ⟨n, (𝒢.mono n.le_succ).trans_eq (h n)⟩) s hs.1
+  · have h1 := hs.2 (n + 1)
+    rw [h, ← Nat.cast_withTop] at h1
+    simpa only [← Nat.cast_withTop, tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using h1
 
 /-- **Waiting for `n` steps, and then stopping at a time chosen from the information at `n`.** Let
 `ℱ` and `𝒢` be filtrations indexed by `ℕ`, and let `Y` be a map such that what `𝒢` knows of `Y` at
