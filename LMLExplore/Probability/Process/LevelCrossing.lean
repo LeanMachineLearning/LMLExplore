@@ -224,7 +224,8 @@ with values in `ℝ≥0∞`, whose logarithms truncated at a level `C`, `min (lo
 least `a > 0`, as Statlib's extended integral. The first number `n ≥ 1` of factors whose product
 `∏ k < n, F k` is at least `b`, for a level `b ≥ 1`, has expectation at most `(log b + C) / a`. For
 factors at most `exp C`, the truncated logarithm is the logarithm. The factors need not be
-identically distributed, and may be `0` or infinite. -/
+identically distributed, and may be infinite. The hypothesis on the means forces them to be almost
+surely nonzero. -/
 theorem iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min {μ : Measure Ω}
     {F : ℕ → Ω → ℝ≥0∞} (hF : iIndepFun F μ) (hFm : ∀ k, Measurable (F k)) {a C : ℝ} (ha : 0 < a)
     (haF : ∀ k, (a : EReal) ≤ ∫ᵉ ω, min (ENNReal.log (F k ω)) C ∂μ) {b : ℝ} (hb : 1 ≤ b) :

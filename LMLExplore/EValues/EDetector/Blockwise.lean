@@ -219,14 +219,15 @@ lemma blockShiryaevRoberts_of_notMem_range (F : ℕ → Ω → ℝ≥0∞) {n : 
 
 /-- The statistic is `0` at the start `t 0` of the first block. -/
 @[simp]
-lemma blockShiryaevRoberts_apply_zero (ht : t.Injective) (F : ℕ → Ω → ℝ≥0∞) :
+lemma blockShiryaevRoberts_blockEnd_zero (ht : t.Injective) (F : ℕ → Ω → ℝ≥0∞) :
     blockShiryaevRoberts t F (t 0) = 0 := by
   ext ω
   simp [blockShiryaevRoberts_apply_blockEnd ht]
 
 /-- **The recursion of the statistic from one block end to the next**:
 `R (t (k + 1)) = (R (t k) + 1) * F k`. -/
-lemma blockShiryaevRoberts_apply_succ (ht : t.Injective) (F : ℕ → Ω → ℝ≥0∞) (k : ℕ) (ω : Ω) :
+lemma blockShiryaevRoberts_apply_blockEnd_succ (ht : t.Injective) (F : ℕ → Ω → ℝ≥0∞) (k : ℕ)
+    (ω : Ω) :
     blockShiryaevRoberts t F (t (k + 1)) ω = (blockShiryaevRoberts t F (t k) ω + 1) * F k ω := by
   simp only [blockShiryaevRoberts_apply_blockEnd ht, shiryaevRoberts_prod_Ico_succ]
 
