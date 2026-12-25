@@ -6,12 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.FiniteActions
+public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.SequentialLearning.Algorithm
 public import LMLExplore.SequentialLearning.FiniteActions
-public import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
+import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Process.StoppedValue
+import LMLExplore.SequentialLearning.Means
 
 /-!
 # Wald's identities for sequential algorithms
@@ -27,6 +29,17 @@ actions and `f = 1`, it is Wald's identity for the number of rounds `𝔼[τ] = 
 decomposition of bandit lower bounds and the sample complexity of identification algorithms are
 built on them.
 
+*Wald's identity for one action* is about the feedbacks that a fixed action `a` receives. Let `𝓕`
+be a filtration such that it is known at time `t` whether the action of round `t` is `a`, and such
+that the conditional law of the feedback `Y_t` given `𝓕 t` is a fixed measure `μ` when it is. For an
+almost surely finite stopping time `τ` of `𝓕`, the sum of a function `f` of the feedbacks over the
+rounds `t < τ` that play `a` has expectation `𝔼[N_a(τ)] ∫ f dμ`. For `f ≥ 0` there is no assumption
+on the means, and for a `μ`-integrable `f` with values in a normed space, `𝔼[N_a(τ)]` has to be
+finite, as when `τ` has a finite mean. With `IsAlgEnvSeq.filtrationAction` and
+`Learning.IsAlgEnvSeq.hasCondLaw_feedback`, it applies to a run against any environment whose
+feedback for the action `a` has a fixed law. A filtration that also contains the seeds of the
+algorithm gives the identity in the array model (`LMLExplore.Bandits.ArrayModel.Wald`).
+
 Let now `A`, `Y` be the actions and feedbacks of an algorithm run against any environment `env`,
 with feedbacks in a separable Banach space such as `ℝ`. For a random time `τ` of finite expectation
 such that the event `{t < τ}` is known when the action of round `t` is chosen (a stopping time of
@@ -36,13 +49,12 @@ feedback* states `𝔼[∑_{t < τ} Y_t] = 𝔼[∑_{t < τ} m_t(A_t)]`, where `
 is the conditional mean of the feedback of round `t` given the history, the observation and the
 action `a`.
 Against a stationary environment `Environment.bandit ν` with finitely many actions and integrable
-real reward distributions `ν a` of means `μ_a`, the conditional means are the `μ_a`, and regrouping
-the rounds by the action played gives *Wald's identity for the rewards*
-`𝔼[∑_{t < τ} Y_t] = ∑ a, 𝔼[N_a(τ)] μ_a`.
+real reward distributions `ν a` of means `μ_a`, the sum over the actions of Wald's identities for
+one action is *Wald's identity for the rewards* `𝔼[∑_{t < τ} Y_t] = ∑ a, 𝔼[N_a(τ)] μ_a`.
 
-The identity rests on conditioning on the information available when the action of a round is
-chosen: on an event of `IsAlgEnvSeq.filtrationAction n`, the feedback `Y_n` can be replaced by its
-conditional mean `m_n(A_n)` (`Learning.IsAlgEnvSeq.setIntegral_feedback`).
+The identity for the feedback rests on conditioning on the information available when the action of
+a round is chosen: on an event of `IsAlgEnvSeq.filtrationAction n`, the feedback `Y_n` can be
+replaced by its conditional mean `m_n(A_n)` (`Learning.IsAlgEnvSeq.setIntegral_feedback`).
 
 ## Main statements
 
@@ -55,12 +67,27 @@ conditional mean `m_n(A_n)` (`Learning.IsAlgEnvSeq.setIntegral_feedback`).
 * `LMLExplore.natCast_pullCount_toNat_le`: `N_a(n) ≤ n` for `n : WithTop ℕ`.
 * `LMLExplore.lintegral_toENNReal_eq_sum_lintegral_pullCount`: Wald's identity
   `𝔼[τ] = ∑ a, 𝔼[N_a(τ)]` for an almost surely finite measurable random time `τ`.
+* `Learning.lintegral_pullCount_toNat_eq_tsum`, `Learning.integral_pullCount_toNat_eq_tsum`:
+  `𝔼[N_a(τ)] = ∑ t, P(t < τ, A t = a)` for an almost surely finite random time `τ`, in `ℝ≥0∞`, and
+  in `ℝ` when it is finite.
+* `Learning.lintegral_sumRewards_comp_eq_mul`: Wald's identity for one action, for `f` with values
+  in `ℝ≥0∞`.
+* `Learning.integrable_sumRewards_comp`, `Learning.integral_sumRewards_comp_eq_smul`: the
+  integrability of the sum and Wald's identity for one action, for an integrable `f` with values in
+  a normed space.
 * `Learning.IsAlgEnvSeq.integral_sum_feedback_eq_integral_sum_means`: Wald's identity for the
   feedback `𝔼[∑_{t < τ} Y_t] = 𝔼[∑_{t < τ} m_t(A_t)]`, for every environment.
 * `Learning.IsAlgEnvSeq.integrable_feedback_bandit`: the rewards are integrable when the
   reward distributions are.
 * `Learning.IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul`: Wald's identity for
   the rewards `𝔼[∑_{t < τ} Y_t] = ∑ a, 𝔼[N_a(τ)] μ_a` against a stationary environment.
+
+## Implementation notes
+
+Wald's identity for one action is adapted from
+`EValuesResearch/ForLMLExplore/Bandits/ArrayModel/Wald.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where it is proved in the array model for real-valued functions and stopping times
+of finite mean.
 
 ## References
 
@@ -148,8 +175,173 @@ lemma lintegral_toENNReal_eq_sum_lintegral_pullCount [MeasurableSingletonClass �
 
 end LMLExplore
 
-
 namespace Learning
+
+section OneAction
+
+/-! ### Wald's identity for one action -/
+
+variable {𝓐 𝓨 Ω : Type*} [DecidableEq 𝓐] {m𝓨 : MeasurableSpace 𝓨} {mΩ : MeasurableSpace Ω}
+  {P : Measure Ω} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {a : 𝓐} {τ : Ω → WithTop ℕ}
+
+private lemma sumRewards_eq_sum_indicator {M : Type*} [AddCommMonoid M] (A : ℕ → Ω → 𝓐) (a : 𝓐)
+    (R : ℕ → Ω → M) (t : ℕ) (ω : Ω) :
+    sumRewards A R a t ω = ∑ s ∈ range t, (A s ⁻¹' {a}).indicator (R s) ω := by
+  simp [sumRewards, Set.indicator]
+
+/-- The expected number of pulls of `a` before an a.e.-measurable, almost surely finite random time
+`τ` is `∑ t, P(t < τ, A t = a)`, in `ℝ≥0∞`. -/
+lemma lintegral_pullCount_toNat_eq_tsum (hA : ∀ t, MeasurableSet (A t ⁻¹' {a}))
+    (hτ : AEMeasurable τ P) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤) :
+    ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P =
+      ∑' t : ℕ, P ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) := by
+  have h (ω : Ω) : (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) =
+      ∑ t ∈ range (ENat.toNat (τ ω)), (A t ⁻¹' {a}).indicator 1 ω := by
+    simp [pullCount_eq_sum, Set.indicator]
+  simp_rw [h]
+  rw [lintegral_sum_range_toNat_eq_tsum hτ hτ_top fun t ↦
+    (measurable_one.indicator (hA t)).aemeasurable]
+  exact tsum_congr fun t ↦ by
+    rw [lintegral_indicator_one (hA t), Measure.restrict_apply (hA t), Set.inter_comm]
+
+/-- If the expected number of pulls of `a` before an a.e.-measurable, almost surely finite random
+time `τ` is finite, it is `∑ t, P(t < τ, A t = a)`, in `ℝ`. -/
+lemma integral_pullCount_toNat_eq_tsum (hA : ∀ t, MeasurableSet (A t ⁻¹' {a}))
+    (hτ : AEMeasurable τ P) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤)
+    (hτ_int : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞) :
+    ∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P =
+      ∑' t : ℕ, P.real ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) := by
+  have h (ω : Ω) : (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) =
+      ∑ t ∈ range (ENat.toNat (τ ω)), (A t ⁻¹' {a}).indicator 1 ω := by
+    simp [pullCount_eq_sum, Set.indicator]
+  simp_rw [h]
+  rw [integral_sum_range_toNat_eq_tsum hτ hτ_top fun t ↦
+    (stronglyMeasurable_one.indicator (hA t)).aestronglyMeasurable]
+  · exact tsum_congr fun t ↦ by
+      rw [integral_indicator_one (hA t), measureReal_restrict_apply (hA t), Set.inter_comm]
+  · rw [lintegral_pullCount_toNat_eq_tsum hA hτ hτ_top] at hτ_int
+    refine ne_of_eq_of_ne (tsum_congr fun t ↦ ?_) hτ_int
+    simp [eNorm_indicator_eq_indicator_eNorm, hA t, Set.inter_comm]
+
+variable {𝓕 : Filtration ℕ mΩ} {κ : ℕ → Ω → Measure 𝓨} {μ : Measure 𝓨}
+
+omit [DecidableEq 𝓐] in
+/-- On the event `{t < τ, A t = a}`, known when the action of round `t` is chosen, the feedback of
+round `t` has the law `μ`. -/
+private lemma map_restrict_lt_eq_smul (hτ : IsStoppingTime 𝓕 τ)
+    (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a})) (hY : ∀ t, AEMeasurable (Y t) P)
+    (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P) (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ)
+    (t : ℕ) :
+    ((P.restrict {ω | (t : WithTop ℕ) < τ ω}).restrict (A t ⁻¹' {a})).map (Y t) =
+      P ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) • μ := by
+  rw [Measure.restrict_restrict (𝓕.le t _ (hA t)), Set.inter_comm]
+  exact (hκ t).map_restrict_eq_smul (𝓕.le t) (hY t)
+    ((hτ.measurableSet_natCast_lt t).inter (hA t)) ((hμ t).mono fun ω hω hωs ↦ hω hωs.2)
+
+/-- **Wald's identity for one action, in `ℝ≥0∞`.** Let `A` and `Y` be sequences of actions and
+of a.e.-measurable feedbacks, and `𝓕` a filtration such that the event `{A t = a}` is known at time
+`t`, and such that, given `𝓕 t`, the feedback `Y t` has a conditional law that is almost surely `μ`
+on that event. For an almost surely finite stopping time `τ` of `𝓕` and an a.e.-measurable `f ≥ 0`,
+the sum of the `f (Y t)` over the rounds `t < τ` that play `a` has expectation `𝔼[N_a(τ)] ∫ f dμ`,
+where `N_a(τ)` is the number of these rounds. Both factors may be infinite. -/
+theorem lintegral_sumRewards_comp_eq_mul (hτ : IsStoppingTime 𝓕 τ) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤)
+    (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a})) (hY : ∀ t, AEMeasurable (Y t) P)
+    (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P) (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ)
+    {f : 𝓨 → ℝ≥0∞} (hf : AEMeasurable f μ) :
+    ∫⁻ ω, sumRewards A (fun t ω ↦ f (Y t ω)) a (ENat.toNat (τ ω)) ω ∂P =
+      (∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P) * ∫⁻ y, f y ∂μ := by
+  have hA' (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := 𝓕.le t _ (hA t)
+  have hY' (t : ℕ) : AEMeasurable (Y t)
+      ((P.restrict {ω | (t : WithTop ℕ) < τ ω}).restrict (A t ⁻¹' {a})) := (hY t).restrict.restrict
+  have h_map := map_restrict_lt_eq_smul hτ hA hY hκ hμ
+  have hf' (t : ℕ) : AEMeasurable f (((P.restrict {ω | (t : WithTop ℕ) < τ ω}).restrict
+      (A t ⁻¹' {a})).map (Y t)) := by
+    rw [h_map]
+    exact hf.smul_measure _
+  simp_rw [sumRewards_eq_sum_indicator]
+  rw [lintegral_pullCount_toNat_eq_tsum hA' hτ.measurable'.aemeasurable hτ_top,
+    ← ENNReal.tsum_mul_right]
+  refine (lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦
+    (aemeasurable_indicator_iff (hA' t)).2 ((hf' t).comp_aemeasurable (hY' t))).trans
+    (tsum_congr fun t ↦ ?_)
+  rw [lintegral_indicator (hA' t)]
+  simp only [Function.comp_apply]
+  rw [← lintegral_map' (hf' t) (hY' t), h_map, lintegral_smul_measure, smul_eq_mul]
+
+variable {E : Type*} [NormedAddCommGroup E] {f : 𝓨 → E}
+
+/-- The terms of the sum of the `f (Y t)` over the rounds `t < τ` that play `a` are a.e.-strongly
+measurable, and the series of the integrals of their norms is finite. -/
+private lemma aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top (hτ : IsStoppingTime 𝓕 τ)
+    (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤)
+    (hτ_int : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞)
+    (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a})) (hY : ∀ t, AEMeasurable (Y t) P)
+    (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P) (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ)
+    (hf : Integrable f μ) :
+    (∀ t : ℕ, AEStronglyMeasurable ((A t ⁻¹' {a}).indicator fun ω ↦ f (Y t ω))
+      (P.restrict {ω | (t : WithTop ℕ) < τ ω})) ∧
+    ∑' t : ℕ, ∫⁻ ω in {ω | (t : WithTop ℕ) < τ ω},
+      ‖(A t ⁻¹' {a}).indicator (fun ω ↦ f (Y t ω)) ω‖ₑ ∂P ≠ ∞ := by
+  have hg (t : ℕ) : AEStronglyMeasurable ((A t ⁻¹' {a}).indicator fun ω ↦ f (Y t ω))
+      (P.restrict {ω | (t : WithTop ℕ) < τ ω}) := by
+    refine (aestronglyMeasurable_indicator_iff (𝓕.le t _ (hA t))).2
+      (AEStronglyMeasurable.comp_aemeasurable ?_ (hY t).restrict.restrict)
+    rw [map_restrict_lt_eq_smul hτ hA hY hκ hμ]
+    exact hf.aestronglyMeasurable.smul_measure _
+  refine ⟨hg, ?_⟩
+  -- the series is the expectation of the sum of the `‖f (Y t)‖`
+  rw [← lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦ (hg t).eNorm]
+  simp_rw [eNorm_indicator_eq_indicator_eNorm, ← sumRewards_eq_sum_indicator]
+  rw [lintegral_sumRewards_comp_eq_mul hτ hτ_top hA hY hκ hμ hf.aestronglyMeasurable.eNorm]
+  exact ENNReal.mul_ne_top hτ_int hf.2.ne
+
+/-- In the setting of Wald's identity for one action (`lintegral_sumRewards_comp_eq_mul`), let `f`
+be a `μ`-integrable function with values in a normed space. If the expected number of pulls of `a`
+before the almost surely finite stopping time `τ` is finite, as when `τ` has a finite mean, then
+the sum of the `f (Y t)` over the rounds `t < τ` that play `a` is integrable. -/
+theorem integrable_sumRewards_comp (hτ : IsStoppingTime 𝓕 τ) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤)
+    (hτ_int : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞)
+    (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a})) (hY : ∀ t, AEMeasurable (Y t) P)
+    (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P) (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ)
+    (hf : Integrable f μ) :
+    Integrable (fun ω ↦ sumRewards A (fun t ω ↦ f (Y t ω)) a (ENat.toNat (τ ω)) ω) P := by
+  obtain ⟨hg, hg'⟩ :=
+    aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top hτ hτ_top hτ_int hA hY hκ hμ hf
+  simp_rw [sumRewards_eq_sum_indicator]
+  exact integrable_sum_range_toNat hτ.measurable'.aemeasurable hτ_top hg hg'
+
+/-- **Wald's identity for one action.** Let `A` and `Y` be sequences of actions and of
+a.e.-measurable feedbacks, and `𝓕` a filtration such that the event `{A t = a}` is known at time
+`t`, and such that, given `𝓕 t`, the feedback `Y t` has a conditional law that is almost surely `μ`
+on that event. Let `τ` be an almost surely finite stopping time of `𝓕` and `N_a(τ)` the number of
+rounds `t < τ` that play `a`, with `𝔼[N_a(τ)] < ∞`, as when `τ` has a finite mean. For a
+`μ`-integrable `f` with values in a normed space, the sum of the `f (Y t)` over these rounds has
+expectation `𝔼[N_a(τ)] ∫ f dμ`. -/
+theorem integral_sumRewards_comp_eq_smul [NormedSpace ℝ E] (hτ : IsStoppingTime 𝓕 τ)
+    (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤)
+    (hτ_int : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞)
+    (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a})) (hY : ∀ t, AEMeasurable (Y t) P)
+    (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P) (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ)
+    (hf : Integrable f μ) :
+    ∫ ω, sumRewards A (fun t ω ↦ f (Y t ω)) a (ENat.toNat (τ ω)) ω ∂P =
+      (∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P) • ∫ y, f y ∂μ := by
+  have hA' (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := 𝓕.le t _ (hA t)
+  have hτ' := hτ.measurable'.aemeasurable (μ := P)
+  obtain ⟨hg, hg'⟩ :=
+    aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top hτ hτ_top hτ_int hA hY hκ hμ hf
+  have h_map := map_restrict_lt_eq_smul hτ hA hY hκ hμ
+  simp_rw [sumRewards_eq_sum_indicator]
+  rw [integral_sum_range_toNat_eq_tsum hτ' hτ_top hg hg',
+    integral_pullCount_toNat_eq_tsum hA' hτ' hτ_top hτ_int, ← Summable.tsum_smul_const]
+  · refine tsum_congr fun t ↦ ?_
+    rw [integral_indicator (hA' t), ← integral_map (hY t).restrict.restrict, h_map,
+      integral_smul_measure, measureReal_def]
+    rw [h_map]
+    exact hf.aestronglyMeasurable.smul_measure _
+  · rw [lintegral_pullCount_toNat_eq_tsum hA' hτ' hτ_top] at hτ_int
+    exact ENNReal.summable_toReal hτ_int
+
+end OneAction
 
 section AnyEnvironment
 
@@ -197,31 +389,19 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_integral_sum_means [IsFiniteMeasure
     refine tsum_le_tsum fun t ↦ ?_
     rw [← setLIntegral_const]
     exact setLIntegral_mono_ae' (hS t) ((hC t).mono fun ω hω _ ↦ hω)
-  have hY_sum : ∑' t, ∫⁻ ω, ‖(S t).indicator (Y t) ω‖ₑ ∂P ≠ ∞ := by
-    refine ne_of_eq_of_ne (tsum_congr fun t ↦ ?_) hB
-    simp_rw [eNorm_indicator_eq_indicator_eNorm, lintegral_indicator (hS t)]
-    exact h.setLIntegral_comp_feedback (hS_F t) measurable_eNorm
-  have hm_sum : ∑' t, ∫⁻ ω, ‖(S t).indicator (m t) ω‖ₑ ∂P ≠ ∞ := by
-    refine ne_top_of_le_ne_top hB (tsum_le_tsum fun t ↦ ?_)
-    simp_rw [eNorm_indicator_eq_indicator_eNorm, lintegral_indicator (hS t)]
-    exact lintegral_mono fun ω ↦ eNorm_integral_le_lintegral_eNorm _
+  have hY_sum : ∑' t, ∫⁻ ω in S t, ‖Y t ω‖ₑ ∂P ≠ ∞ :=
+    ne_of_eq_of_ne (tsum_congr fun t ↦ h.setLIntegral_comp_feedback (hS_F t) measurable_eNorm) hB
+  have hm_sum : ∑' t, ∫⁻ ω in S t, ‖m t ω‖ₑ ∂P ≠ ∞ :=
+    ne_top_of_le_ne_top hB
+      (tsum_le_tsum fun t ↦ lintegral_mono fun ω ↦ eNorm_integral_le_lintegral_eNorm _)
   have hm_meas (t : ℕ) : StronglyMeasurable (m t) :=
     (h.stronglyAdapted_means_filtrationAction t).mono (h.filtrationAction.le t)
-  calc ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω ∂P
-      = ∫ ω, ∑' t, (S t).indicator (Y t) ω ∂P := integral_congr_ae (by
-        filter_upwards [hτ_fin] with ω hω using
-          (LMLExplore.tsum_indicator_natCast_lt_eq_sum_range hω fun t ↦ Y t ω).symm)
-    _ = ∑' t, ∫ ω, (S t).indicator (Y t) ω ∂P := integral_tsum (fun t ↦
-        ((h.measurable_feedback t).indicator (hS t)).aestronglyMeasurable) hY_sum
-    -- on `{t < τ}`, the feedback `Y t` can be replaced by its conditional mean `m t`
-    _ = ∑' t, ∫ ω, (S t).indicator (m t) ω ∂P := tsum_congr fun t ↦ by
-        rw [integral_indicator (hS t), integral_indicator (hS t),
-          h.setIntegral_feedback (hY_int t) (hS_F t)]
-    _ = ∫ ω, ∑' t, (S t).indicator (m t) ω ∂P := (integral_tsum (fun t ↦
-        ((hm_meas t).indicator (hS t)).aestronglyMeasurable) hm_sum).symm
-    _ = ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), m t ω ∂P := integral_congr_ae (by
-        filter_upwards [hτ_fin] with ω hω using
-          LMLExplore.tsum_indicator_natCast_lt_eq_sum_range hω fun t ↦ m t ω)
+  rw [integral_sum_range_toNat_eq_tsum hτ_meas.aemeasurable hτ_fin
+      (fun t ↦ (h.measurable_feedback t).aestronglyMeasurable) hY_sum,
+    integral_sum_range_toNat_eq_tsum hτ_meas.aemeasurable hτ_fin
+      (fun t ↦ (hm_meas t).aestronglyMeasurable) hm_sum]
+  -- on `{t < τ}`, the feedback `Y t` can be replaced by its conditional mean `m t`
+  exact tsum_congr fun t ↦ h.setIntegral_feedback (hY_int t) (hS_F t)
 
 end AnyEnvironment
 
@@ -265,22 +445,28 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul
     (hν : ∀ a, Integrable id (ν a)) :
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω ∂P =
       ∑ a, (∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P) * ∫ y, y ∂(ν a) := by
-  have hν_top : ∑ a, ∫⁻ y, ‖y‖ₑ ∂(ν a) ≠ ∞ := ENNReal.sum_ne_top.2 fun a _ ↦ (hν a).2.ne
-  have hτ_meas := hτ.measurable'
-  have hN_int (a : 𝓐) : Integrable (fun ω ↦ (pullCount A a (ENat.toNat (τ ω)) ω : ℝ)) P := by
-    refine ⟨(Measurable.of_discrete.comp (measurable_uncurry_pullCount_comp h.measurable_action
-      measurable_const (Measurable.of_discrete.comp hτ_meas))).aestronglyMeasurable, ?_⟩
-    refine (lintegral_mono fun ω ↦ ?_).trans_lt hτ_int.lt_top
-    rw [Real.eNorm_natCast]
-    exact LMLExplore.natCast_pullCount_toNat_le a (τ ω) ω
-  -- the conditional absolute means are bounded by `∑ a, ∫ |y| dν(a)`
-  rw [h.integral_sum_feedback_eq_integral_sum_means hτ hτ_int
-    (C := (∑ a, ∫⁻ y, ‖y‖ₑ ∂(ν a)).toNNReal) fun n ↦ ae_of_all _ fun ω ↦ by
-      rw [ENNReal.coe_toNNReal hν_top]
-      exact lintegral_enorm_feedbackKernel_bandit_le n ω]
-  simp_rw [means_bandit, id_eq, ← sum_pullCount_mul (A := A) _ (fun a ↦ ∫ y, y ∂(ν a))]
-  rw [integral_finsetSum _ fun a _ ↦ (hN_int a).mul_const _]
-  exact sum_congr rfl fun a _ ↦ integral_mul_const _ _
+  have hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤ :=
+    ae_ne_top_of_lintegral_toENNReal_ne_top hτ.measurable'.aemeasurable hτ_int
+  have hN (a : 𝓐) : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞ :=
+    ne_top_of_le_ne_top hτ_int
+      (lintegral_mono fun ω ↦ LMLExplore.natCast_pullCount_toNat_le a (τ ω) ω)
+  have hA (a : 𝓐) (t : ℕ) : MeasurableSet[h.filtrationAction t] (A t ⁻¹' {a}) :=
+    h.adapted_action_filtrationAction t (measurableSet_singleton a)
+  have hY (t : ℕ) := (h.measurable_feedback t).aemeasurable (μ := P)
+  have hκ (a : 𝓐) (t : ℕ) : ∀ᵐ ω ∂P, A t ω = a →
+      (Environment.bandit ν).feedbackKernel O A Y t ω (A t ω) = ν a :=
+    ae_of_all _ fun ω hω ↦ by rw [Environment.feedbackKernel_bandit, hω]
+  -- the rewards before `τ` are the rewards of each action before `τ`, added over the actions
+  have h_sum (ω : Ω) : ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω =
+      ∑ a, sumRewards A Y a (ENat.toNat (τ ω)) ω := by
+    simp only [sumRewards]
+    rw [sum_comm]
+    simp
+  simp_rw [h_sum]
+  refine (integral_finsetSum _ fun a _ ↦ integrable_sumRewards_comp hτ hτ_top (hN a) (hA a) hY
+    h.hasCondLaw_feedback (hκ a) (hν a)).trans (sum_congr rfl fun a _ ↦ ?_)
+  exact integral_sumRewards_comp_eq_smul hτ hτ_top (hN a) (hA a) hY h.hasCondLaw_feedback (hκ a)
+    (hν a)
 
 end Bandit
 

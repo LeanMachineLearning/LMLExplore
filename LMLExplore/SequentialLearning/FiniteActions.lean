@@ -63,6 +63,7 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   history.
 * `pullCount'_div_mem_simplex`: after `n ≠ 0` rounds, the proportions of pulls of a history are a
   vector of the probability simplex.
+* `prod_range_ite_action_eq`: the multiplicative form of `sum_range_ite_action_eq`.
 * `prod_comp_pullCount`: a product over the rounds of a function of the number of previous pulls
   of the arm played, regrouped arm by arm, the multiplicative form of LML's `sum_comp_pullCount`;
   in particular `prod_range_pullCount_action_add_one`: `∏_{s < t} (N_s(A_s) + 1) = ∏_a N_t(a)!`.
@@ -109,16 +110,21 @@ lemma pullCount_eq_one_iff :
   simp [pullCount, card_eq_one, eq_singleton_iff_unique_mem, and_assoc]
 
 /-- The rounds `t < n` that play arm `a` see the pull counts `pullCount A a t ω = 0, 1, …,
-pullCount A a n ω - 1`, each exactly once. Hence a sum over those rounds of a function of the
-number of previous pulls of `a` is the sum of that function over `range (pullCount A a n ω)`. -/
-lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a : α) (n : ℕ) (ω : Ω) :
-    ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 0) =
-      ∑ j ∈ range (pullCount A a n ω), f j := by
+pullCount A a n ω - 1`, each exactly once. Hence a product over those rounds of a function of the
+number of previous pulls of `a` is the product of that function over
+`range (pullCount A a n ω)`. -/
+@[to_additive /-- The rounds `t < n` that play arm `a` see the pull counts
+`pullCount A a t ω = 0, 1, …, pullCount A a n ω - 1`, each exactly once. Hence a sum over those
+rounds of a function of the number of previous pulls of `a` is the sum of that function over
+`range (pullCount A a n ω)`. -/]
+lemma prod_range_ite_action_eq {M : Type*} [CommMonoid M] (f : ℕ → M) (a : α) (n : ℕ) (ω : Ω) :
+    ∏ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 1) =
+      ∏ j ∈ range (pullCount A a n ω), f j := by
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [sum_range_succ, ih, pullCount_add_one]
-    split_ifs <;> simp [sum_range_succ]
+    rw [prod_range_succ, ih, pullCount_add_one]
+    split_ifs <;> simp [prod_range_succ]
 
 /-- For functions `f` and `f'` with values in a canonically ordered semiring and arms `a` and `b`,
 the sum over the rounds `t < n` that play arm `a` of
