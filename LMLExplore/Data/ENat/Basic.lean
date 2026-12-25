@@ -29,6 +29,8 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
 * `ENat.toNat_withTop_natCast`, `ENat.toENNReal_withTop_natCast`: the values of `ENat.toNat` and
   `ENat.toENNReal` at the cast `(n : WithTop ℕ)` of a natural number; `ENat.toENNReal_withTop_zero`
   and `ENat.toENNReal_withTop_one` are the cases of `0` and `1`.
+* `ENat.toENNReal_withTop_sub`: `ENat.toENNReal (s - t) = ENat.toENNReal s - ENat.toENNReal t` for
+  `s t : WithTop ℕ`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
   `ℕ → WithTop ℕ` on finite values.
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
@@ -74,6 +76,14 @@ theorem toENNReal_withTop_zero : ENat.toENNReal (0 : WithTop ℕ) = 0 :=
 @[simp]
 theorem toENNReal_withTop_one : ENat.toENNReal (1 : WithTop ℕ) = 1 :=
   ENat.toENNReal_one
+
+/-- The truncated difference `s - t` in `WithTop ℕ` maps to `ENat.toENNReal s - ENat.toENNReal t`.
+This is `ENat.toENNReal_sub` with the subtraction of `WithTop ℕ`, as in the time `τ ω - n` that a
+random time `τ` takes after the time `n`. -/
+@[simp]
+theorem toENNReal_withTop_sub (s t : WithTop ℕ) :
+    ENat.toENNReal (s - t : WithTop ℕ) = ENat.toENNReal s - ENat.toENNReal t :=
+  ENat.toENNReal_sub s t
 
 /-- The minimum of `t : WithTop ℕ` and the cast `(n : WithTop ℕ)` is finite, so its value as a
 natural number casts back to it. -/
