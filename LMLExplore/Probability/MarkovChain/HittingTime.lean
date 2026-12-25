@@ -35,8 +35,10 @@ measure `μ.occupation X τ`. It satisfies
 `(mean number of visits to x before τ) * r x + E[m {x} (X 0)] = E[τ] + E[m {x} (X τ)]`, an identity
 in `[0, ∞]` with no condition on the chain or on `τ`, which may be infinite. For an irreducible
 chain on a finite space with invariant probability measure `π`, the mean number of visits is
-therefore `π {x} (E[τ] + E[m {x} (X τ)] - E[m {x} (X 0)])`, and it is at most
-`π {x} (E[τ] + sup_y m {x} y)`.
+therefore `π {x} (E[τ] + E[m {x} (X τ)] - E[m {x} (X 0)])`. If `μ` is a probability measure, then
+for an irreducible chain with invariant probability measure `π`, on a finite space or not, the mean
+number of visits is at most `π {x} (E[τ] + sup_y m {x} y)`. The results about a state `x` assume
+that singletons are measurable.
 
 The chain with initial law `ν` on the space of sequences, with law `markovChainLaw ν κ` and the
 filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
