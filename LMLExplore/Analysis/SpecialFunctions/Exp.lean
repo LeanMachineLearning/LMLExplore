@@ -15,6 +15,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
+import TauCeti.Analysis.Calculus.Taylor.Basic
 
 /-!
 # Sums of exponentials and quadratic bounds on the exponential
@@ -65,6 +66,10 @@ compare the moment generating functions of two-point laws with sub-ψ bounds. So
 `(exp x - 1 - x) / x ^ 2`, extended by `1 / 2` at `0` (`Real.expSubOneSubDivSq`), is continuous;
 it writes the normalized compensated exponentials of the sub-Gaussian and two-sided sub-ψ nulls in
 a form continuous at the parameter `0`.
+
+At any order, Taylor's formula with Lagrange's remainder gives the sign of the difference between
+the exponential and its Taylor polynomial at `0`: for `t ≥ 0`, the partial sums of the series of
+`exp (-t)` are alternately below and above it.
 
 By the convexity of the exponential, a sum of exponentials is at least its number of terms times
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
@@ -119,6 +124,10 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `Real.continuous_expSubOneSubDivSq`: the extended quotient `F = expSubOneSubDivSq` has
   `x ^ 2 F x = exp x - 1 - x` at every `x`, makes `1 - b F (-b)`, which is `(1 - exp (-b)) / b` for
   `b ≠ 0`, positive, and is continuous.
+* `Real.exists_exp_sub_sum_range_eq`: `exp x - ∑_{k < n} x ^ k / k! = exp ξ * x ^ n / n!` for some
+  `ξ` between `0` and `x`.
+* `Real.neg_one_pow_mul_exp_neg_sub_sum_range_nonneg`: for `t ≥ 0`, the partial sums of the series
+  of `exp (-t)` are alternately below and above `exp (-t)`.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
 * `Real.exp_mul_le_one_sub_add_mul_exp`: `exp (t x) ≤ 1 - x + x exp t` for `x ∈ [0, 1]`.
 * `Real.one_sub_add_mul_exp_pos`: `0 < 1 - p + p exp t` for `p ∈ [0, 1]`.
@@ -152,6 +161,9 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
 * [BLM13] S. Boucheron, G. Lugosi and P. Massart, *Concentration Inequalities*, Oxford University
   Press, 2013.
+* `Real.neg_one_pow_mul_exp_neg_sub_sum_range_nonneg` is adapted from
+  `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/TaylorBounds.lean` in
+  `RemyDegenne/evalues_research` at commit `6db2ef6`.
 * `Real.one_add_sq_div_two_le_cosh`, `Real.sum_inv_two_pow_mul_exp_mul_sum_sign` and
   `Real.tendsto_mul_sub_sq_div_two_atTop` are adapted from the Lean proof in
   `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
@@ -457,28 +469,41 @@ theorem continuous_expSubOneSubDivSq : Continuous expSubOneSubDivSq := by
     exact ((continuous_exp.sub continuous_const).sub continuous_id).continuousAt.div
       (continuous_pow 2).continuousAt (pow_ne_zero 2 hx)
 
+/-- **Taylor's formula for the exponential**, with Lagrange's remainder: for every real `x` and
+every number `n` of terms, `exp x - ∑_{k < n} x ^ k / k! = exp ξ * x ^ n / n!` for some `ξ` between
+`0` and `x`. -/
+theorem exists_exp_sub_sum_range_eq (x : ℝ) (n : ℕ) :
+    ∃ ξ ∈ Set.uIcc 0 x, exp x - ∑ k ∈ range n, x ^ k / k.factorial =
+      exp ξ * x ^ n / n.factorial := by
+  rcases eq_or_ne x 0 with rfl | hx
+  · refine ⟨0, Set.left_mem_uIcc, ?_⟩
+    rcases n with _ | n
+    · simp
+    · simp [sum_range_succ']
+  rcases n with _ | n
+  · exact ⟨x, Set.right_mem_uIcc, by simp⟩
+  obtain ⟨ξ, hξ, h⟩ := taylor_mean_remainder_lagrange_iteratedDeriv (f := exp) (n := n) hx.symm
+    contDiff_exp.contDiffOn
+  refine ⟨ξ, Set.uIoo_subset_uIcc_self hξ, ?_⟩
+  rw [TauCeti.taylorWithinEval_uIcc_eq_univ hx.symm contDiff_exp.contDiffAt] at h
+  simpa [taylor_within_apply, iteratedDeriv_eq_iterate, div_eq_inv_mul] using h
+
+/-- **The partial sums of the series of `exp (-t)` are alternately below and above `exp (-t)`**:
+for `t ≥ 0`, the sum of the first `n` terms is at most `exp (-t)` if `n` is even, and at least
+`exp (-t)` if `n` is odd. For `t < 0` all the terms are positive, and every partial sum is below. -/
+theorem neg_one_pow_mul_exp_neg_sub_sum_range_nonneg (n : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    0 ≤ (-1) ^ n * (exp (-t) - ∑ k ∈ range n, (-t) ^ k / k.factorial) := by
+  obtain ⟨ξ, -, h⟩ := exists_exp_sub_sum_range_eq (-t) n
+  rw [h, mul_div_assoc', mul_left_comm, ← mul_pow, neg_one_mul, neg_neg]
+  positivity
+
 /-- The exponential lies above its Taylor polynomial of degree `3` at `0`:
 `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x` for every real `x`. -/
 theorem cubic_le_exp (x : ℝ) : 1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x := by
-  rcases le_total 0 x with hx | hx
-  · have h := sum_le_exp_of_nonneg hx 4
-    norm_num [Finset.sum_range_succ, Nat.factorial] at h
-    linarith
-  -- on `(-∞, 0]`, the difference has the nonpositive derivative `exp y - (1 + y + y ^ 2 / 2)`
-  have hanti : AntitoneOn (fun y ↦ exp y - (1 + y + y ^ 2 / 2 + y ^ 3 / 6)) (Set.Iic 0) := by
-    refine antitoneOn_of_hasDerivWithinAt_nonpos (convex_Iic 0) (by fun_prop)
-      (f' := fun y ↦ exp y - (1 + y + y ^ 2 / 2)) (fun y _ ↦ ?_) fun y hy ↦ ?_
-    · have h := ((hasDerivAt_exp y).sub ((((hasDerivAt_id y).const_add 1).add
-        ((hasDerivAt_pow 2 y).div_const 2)).add ((hasDerivAt_pow 3 y).div_const 6)))
-      convert h.hasDerivWithinAt using 1
-      · ext z
-        simp only [Pi.sub_apply, Pi.add_apply, id]
-      · norm_num
-        ring
-    · rw [interior_Iic] at hy
-      linarith [exp_le_one_add_add_sq_div_two_of_nonpos (Set.mem_Iio.1 hy).le]
-  have h := hanti (Set.mem_Iic.2 hx) (Set.mem_Iic.2 le_rfl) hx
-  norm_num at h
+  obtain ⟨ξ, -, h⟩ := exists_exp_sub_sum_range_eq x 4
+  have h0 : 0 ≤ exp ξ * x ^ 4 / Nat.factorial 4 := by positivity
+  rw [← h] at h0
+  norm_num [sum_range_succ, Nat.factorial] at h0
   linarith
 
 /-- **Inversion of the sub-gamma bound**, Chernoff's choice of parameter in Bernstein's
