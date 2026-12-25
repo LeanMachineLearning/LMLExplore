@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Mathlib.Probability.Process.HittingTime

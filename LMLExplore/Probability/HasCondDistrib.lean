@@ -45,6 +45,8 @@ given the past of a sequence of observations.
   measurable `g ≥ 0` characterizes the conditional distribution.
 * `ProbabilityTheory.HasCondDistrib.integral_comp_prodMk_eq_integral_integral`: the Bochner form
   `∫ ω, g (X ω, Y ω) ∂P = ∫ ω, ∫ y, g (X ω, y) ∂(κ (X ω)) ∂P` for integrable `g`.
+* `ProbabilityTheory.HasCondDistrib.ae_comp_prodMk_iff`: a measurable property of `(X, Y)` holds
+  almost surely if and only if it holds for almost every `y` under almost every conditional law.
 * `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff`: `g (X, Y)` is integrable if and
   only if `g` is integrable for the joint law `P.map X ⊗ₘ κ`.
 * `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff_ae_integrable`: for a strongly
@@ -208,6 +210,17 @@ lemma HasCondDistrib.integrable_comp_prodMk_iff {E : Type*} [NormedAddCommGroup 
     Integrable (fun ω ↦ g (X ω, Y ω)) P ↔ Integrable g (P.map X ⊗ₘ κ) := by
   rw [← h.map_eq] at hg ⊢
   exact (integrable_map_measure hg h.aemeasurable).symm
+
+/-- **Almost sure properties under a conditional distribution.** If `κ` is the conditional
+distribution of `Y` given `X`, then a measurable property `p` of the pair `(X, Y)` holds almost
+surely if and only if, for almost every `ω`, `p (X ω, y)` holds for `κ (X ω)`-almost every `y`. -/
+lemma HasCondDistrib.ae_comp_prodMk_iff (h : HasCondDistrib Y X κ P) {p : 𝓧 × 𝓨 → Prop}
+    (hp : MeasurableSet {q | p q}) :
+    (∀ᵐ ω ∂P, p (X ω, Y ω)) ↔ ∀ᵐ ω ∂P, ∀ᵐ y ∂(κ (X ω)), p (X ω, y) := by
+  have hset : MeasurableSet {x | ∀ᵐ y ∂(κ x), p (x, y)} :=
+    measurableSet_eq_fun (Kernel.measurable_kernel_prodMk_left hp.compl) measurable_const
+  rw [← ae_map_iff h.aemeasurable hp, h.map_eq, Measure.ae_compProd_iff hp,
+    ae_map_iff h.aemeasurable_fst hset]
 
 /-- **Integrability under a conditional distribution.** If `κ` is the conditional distribution of
 `Y` given `X`, then for a strongly measurable function `g` of both, `g (X, Y)` is integrable if and

@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Kernel.CondLaw
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Analysis.Convex.Integral
 import Mathlib.Probability.Kernel.CompProdEqIff
 
 /-!
@@ -48,6 +49,8 @@ are the values of Mathlib's `condDistrib` at the past: `G n ω` is the condition
   past and of the observation, in the form of `ProbabilityTheory.HasCondLaw`;
   `ProbabilityTheory.hasCondLaws_of_hasCondLaw`: conversely, random measures `G n` that are
   `ℱ n`-measurable and satisfy it are the conditional laws of `X`.
+* `ProbabilityTheory.HasCondLaws.ae_comp_iff`: a property of the past and of the observation holds
+  almost surely if and only if it holds almost everywhere for almost every conditional law.
 * `ProbabilityTheory.HasCondLaws.integral_comp`,
   `ProbabilityTheory.HasCondLaws.integrable_comp_iff`: the integration rule for integrable
   functions, and the characterization of their integrability through the conditional laws.
@@ -163,6 +166,29 @@ theorem HasCondLaws.aemeasurable_condLaw (h : HasCondLaws X G ℱ P) (n : ℕ) :
     AEMeasurable (G n) P := by
   obtain ⟨κ, _, hκG⟩ := h.exists_hasCondDistrib n
   exact ⟨κ, κ.measurable.mono (ℱ.le n) le_rfl, hκG.symm⟩
+
+/-- **Almost sure properties of the next observation.** A property `p` of the past `ℱ n` and of an
+observation, jointly measurable, holds almost surely at `X n` if and only if, for almost every `ω`,
+`p ω x` holds for almost every `x` under the conditional law `G n ω`. -/
+theorem HasCondLaws.ae_comp_iff (h : HasCondLaws X G ℱ P) {p : Ω → 𝓧 → Prop}
+    (hp : MeasurableSet[(ℱ n).prod m𝓧] {q : Ω × 𝓧 | p q.1 q.2}) :
+    (∀ᵐ ω ∂P, p ω (X n ω)) ↔ ∀ᵐ ω ∂P, ∀ᵐ x ∂(G n ω), p ω x := by
+  have := h.isProbabilityMeasure
+  obtain ⟨κ, _, hκ, hκG⟩ := h.exists_isMarkovKernel_hasCondDistrib n
+  refine (hκ.ae_comp_prodMk_iff (p := fun q ↦ p q.1 q.2) hp).trans ?_
+  exact Filter.eventually_congr (hκG.mono fun ω hω ↦ by simp only [id, hω])
+
+/-- If the value at `X n` of a function `f` of the past `ℱ n` and of an observation lies in `[a, b]`
+almost surely, then the mean of `f` under the conditional law `G n` lies in `[a, b]` almost
+surely. -/
+theorem HasCondLaws.ae_integral_mem_Icc (h : HasCondLaws X G ℱ P) {f : Ω → 𝓧 → ℝ} {a b : ℝ}
+    (hf : Measurable[(ℱ n).prod m𝓧] (Function.uncurry f))
+    (hfab : ∀ᵐ ω ∂P, f ω (X n ω) ∈ Set.Icc a b) :
+    ∀ᵐ ω ∂P, ∫ x, f ω x ∂(G n ω) ∈ Set.Icc a b := by
+  filter_upwards [h.ae_isProbabilityMeasure n,
+    (h.ae_comp_iff (p := fun ω x ↦ f ω x ∈ Set.Icc a b) (hf measurableSet_Icc)).1 hfab] with ω _ hω
+  have hfω : Measurable (f ω) := hf.comp (measurable_prodMk_left (m := ℱ n))
+  exact integral_mem_Icc_of_ae_mem_Icc hfω.aemeasurable hω
 
 /-- **Conditional laws from the integration rule.** If the observations `X n` are
 `ℱ (n + 1)`-measurable and the random measures `G n` are `ℱ n`-measurable and satisfy the
