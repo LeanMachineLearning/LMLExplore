@@ -22,6 +22,7 @@ namespace MeasurableEquiv
 variable {ι : Type*} {X Y : ι → Type*} [∀ i, MeasurableSpace (X i)] [∀ i, MeasurableSpace (Y i)]
 
 /-- The equivalence `MeasurableEquiv.piCongrRight e` applies `e i` to the coordinate `i`. -/
+@[simp]
 lemma coe_piCongrRight (e : ∀ i, X i ≃ᵐ Y i) : ⇑(piCongrRight e) = fun x i ↦ e i (x i) :=
   (rfl)
 
