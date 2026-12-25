@@ -8,9 +8,11 @@ module
 public import LMLExplore.Probability.ProductMeasure
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
@@ -292,8 +294,8 @@ lemma exists_lintegral_mul_le_lintegral_bind [MeasurableSpace.CountablyGenerated
       hψ.aemeasurable).symm
 
 /-- `ae_eventually_le_exp_of_lintegral_bind_le` on a countably generated space: the domination of
-the mixture (`exists_lintegral_mul_le_lintegral_bind`), Markov's inequality, the Borel–Cantelli
-lemma and the strong law of large numbers. -/
+the mixture (`exists_lintegral_mul_le_lintegral_bind`), the growth of functions of bounded means
+(`MeasureTheory.ae_expGrowthSup_nonpos_of_lintegral_le`) and the strong law of large numbers. -/
 private lemma ae_eventually_le_exp_of_lintegral_bind_le_of_countablyGenerated
     [MeasurableSpace.CountablyGenerated 𝓨]
     (Q : Measure 𝓨) [IsProbabilityMeasure Q] (ν : Measure (Measure 𝓨)) [IsFiniteMeasure ν]
@@ -314,12 +316,15 @@ private lemma ae_eventually_le_exp_of_lintegral_bind_le_of_countablyGenerated
   -- the strong law of large numbers for `g`
   have hlt : -(3 * ε / 8) < ∫ y, g y ∂Q := by linarith
   obtain ⟨N, hN⟩ := exists_nat_gt (8 * |Real.log c| / ε)
-  -- Markov's inequality and the Borel–Cantelli lemma for `ψ n * h n`
-  filter_upwards [ae_eventually_lt_exp_of_lintegral_le Q (F := fun n y ↦ ψ n y * h n y)
-      (fun n ↦ ((hψ n).mul (hhm n)).aemeasurable) hC
-      (fun n ↦ (hdom n (ψ n) (hψ n)).trans (hψC n)) (half_pos hε),
+  -- the functions `ψ n * h n` have bounded means
+  have hψh (n : ℕ) : Measurable fun y ↦ ψ n y * h n y := (hψ n).mul (hhm n)
+  filter_upwards [ae_expGrowthSup_nonpos_of_lintegral_le
+      (fun n ↦ ((hψh n).comp (measurable_initSeg n)).aemeasurable) hC (.of_forall fun n ↦
+        ((measurePreserving_initSeg (fun _ ↦ Q) n).lintegral_comp (hψh n)).trans_le
+          ((hdom n (ψ n) (hψ n)).trans (hψC n))),
     TauCeti.Probability.strong_law_ae_infinitePi Q hgi] with ω hω1 hω2
-  filter_upwards [hω1, hω2.eventually (lt_mem_nhds hlt), eventually_ge_atTop (N + 1)]
+  filter_upwards [ExpGrowth.expGrowthSup_le_iff_forall_real.1 hω1 (ε / 2)
+      (mod_cast half_pos hε), hω2.eventually (lt_mem_nhds hlt), eventually_ge_atTop (N + 1)]
     with n hn1 hn2 hn3
   have hn0 : (0 : ℝ) < n := by exact_mod_cast (Nat.succ_pos N).trans_le hn3
   rw [smul_eq_mul, lt_inv_mul_iff₀ hn0] at hn2
@@ -347,7 +352,7 @@ private lemma ae_eventually_le_exp_of_lintegral_bind_le_of_countablyGenerated
     gcongr
     calc ψ n (initSeg n ω) * ENNReal.ofReal (Real.exp (-(n * (ε / 2))))
     _ ≤ ψ n (initSeg n ω) * h n (initSeg n ω) := by gcongr
-    _ ≤ ENNReal.ofReal (Real.exp (n * (ε / 2))) := hn1.le
+    _ ≤ ENNReal.ofReal (Real.exp (n * (ε / 2))) := hn1
   _ = ENNReal.ofReal (Real.exp (n * ε)) := by
     rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
     ring_nf

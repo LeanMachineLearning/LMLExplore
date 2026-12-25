@@ -7,15 +7,22 @@ module
 
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import Mathlib.Probability.HasLaw
+public import Mathlib.Topology.Algebra.ContinuousAffineMap
+import Mathlib.Analysis.InnerProductSpace.EuclideanDist
+import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 /-!
-# Standard Gaussian vectors from independent real Gaussian variables
+# Standard Gaussian vectors, and Gaussian laws in finite dimension
 
 Complements to Mathlib's `ProbabilityTheory.stdGaussian`, the standard Gaussian law on a
-finite-dimensional inner product space.
+finite-dimensional inner product space: how to obtain it from independent real Gaussian variables,
+and how to obtain every Gaussian law in finite dimension from it.
 
 ## Main statements
 
+* `ProbabilityTheory.IsGaussian.exists_eq_map_stdGaussian`: every Gaussian law on a
+  finite-dimensional real normed space is the image of a standard Gaussian law by a continuous
+  affine map.
 * `ProbabilityTheory.iIndepFun.hasLaw_toLp_standardize_stdGaussian`: for a finite family of
   independent variables `X i` of laws `𝒩(μ i, v i)` with `v i ≠ 0`, the vector of the standardized
   variables `(X i - μ i) / √(v i)` has the standard Gaussian law on `EuclideanSpace ℝ ι`.
@@ -26,7 +33,27 @@ public section
 open MeasureTheory
 open scoped NNReal
 
-namespace ProbabilityTheory.iIndepFun
+namespace ProbabilityTheory
+
+/-- Every Gaussian law on a real normed space of finite dimension `d`, with any covariance, is the
+image of the standard Gaussian law on `EuclideanSpace ℝ (Fin d)` by a continuous affine map. -/
+theorem IsGaussian.exists_eq_map_stdGaussian {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] (P : Measure E) [IsGaussian P] :
+    ∃ f : EuclideanSpace ℝ (Fin (Module.finrank ℝ E)) →ᴬ[ℝ] E, P = (stdGaussian _).map f := by
+  let e : E ≃L[ℝ] EuclideanSpace ℝ (Fin (Module.finrank ℝ E)) := toEuclidean
+  obtain ⟨m, A, hQ⟩ : ∃ (m : _) (A : _ →L[ℝ] _), P.map e = (stdGaussian _).map fun x ↦ m + A x := by
+    have h := TauCeti.Probability.eq_multivariateGaussian_covMatrix (P.map e)
+    rw [multivariateGaussian] at h
+    exact ⟨_, _, h⟩
+  refine ⟨e.symm.toContinuousLinearMap.toContinuousAffineMap.comp
+    (.const ℝ _ m + A.toContinuousAffineMap), ?_⟩
+  calc P = (P.map e).map e.symm := by
+        rw [Measure.map_map (by fun_prop) (by fun_prop), e.symm_comp_self, Measure.map_id]
+    _ = (stdGaussian _).map (e.symm ∘ fun x ↦ m + A x) := by
+        rw [hQ, Measure.map_map (by fun_prop) (by fun_prop)]
+    _ = _ := congrArg (stdGaussian _).map (funext fun x ↦ by simp)
+
+namespace iIndepFun
 
 /-- For a finite family of independent variables `X i` of laws `𝒩(μ i, v i)` with `v i ≠ 0`, the
 vector of the standardized variables `(X i - μ i) / √(v i)` is a standard Gaussian vector. -/
@@ -45,4 +72,6 @@ theorem hasLaw_toLp_standardize_stdGaussian {ι Ω : Type*} [Fintype ι] {mΩ : 
   rw [← map_pi_eq_stdGaussian]
   exact (HasLaw.mk (by fun_prop) rfl).fun_comp (h_indep.hasLaw_pi hZ)
 
-end ProbabilityTheory.iIndepFun
+end iIndepFun
+
+end ProbabilityTheory

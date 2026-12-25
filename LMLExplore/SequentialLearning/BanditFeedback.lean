@@ -6,9 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.ConditionalProbability
+public import LMLExplore.Probability.Martingale.CondEVariable
+public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Martingale.Hoeffding
+import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
+import LMLExplore.Probability.Martingale.SubGaussian
+import LMLExplore.SequentialLearning.Means
 
 /-!
 # Feedbacks of a stochastic bandit along a run
@@ -39,6 +44,17 @@ are martingale differences, and the Azuma–Hoeffding inequality bounds their su
 quantity realized along the run with its version averaged over the feedbacks given the actions,
 such as a regret at the realized feedbacks with a pseudo-regret.
 
+**Maximal inequalities after a given round, on an event of the past.** Let `f a` be a function of
+the feedback of the arm `a`, and `F` an event known when the action of round `u` is chosen. Along a
+run of any algorithm, the sums `∑ k < n, f (A (u + k)) (Y (u + k))` over the rounds that follow `u`
+satisfy two maximal inequalities on `F`: one at all times if `exp (f a)` has mean at most `1` under
+`ν a` for every arm `a`, and one up to a number `N` of rounds if every `f a` is sub-Gaussian under
+`ν a`. The bounds are proportional to `P(F)`. As `F` is arbitrary, they bound the conditional
+probability given the past, and they can be summed over the values `u` of a stopping time. This
+controls the noise of a run between two times in the second-order analysis of identification
+[EVR26, Note 67]. The weighted noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is
+the case `f a y = w a * (y - m a)`.
+
 ## Main statements
 
 * `Learning.IsAlgEnvSeq.measure_inter_forall_feedback_mem_bandit`:
@@ -57,15 +73,47 @@ such as a regret at the realized feedbacks with a pseudo-regret.
 * `Learning.IsAlgEnvSeq.le_measureReal_abs_sum_integral_sub_le_bandit`: its `1 - δ` form, with
   probability at least `1 - δ` the sum of the deviations is at most
   `√(∑ k < n, (b k - a k) ^ 2 * log (2 / δ) / 2)` in absolute value.
+* `Learning.IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit`: for `g ≥ 0` with
+  `∫⁻ y, g (a, y) ∂(ν a) ≤ 1` for every arm `a`, `g (A n, Y n)` is a conditional e-variable given
+  the past and the action of round `n`.
+* `Learning.IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit`: if `f a` is `c`-sub-Gaussian
+  under `ν a` for every arm `a`, then `f (A n) (Y n)` is conditionally `c`-sub-Gaussian given the
+  past and the action of round `n`.
+* `Learning.IsAlgEnvSeq.measure_inter_exists_le_sum_le_bandit`: if `∫⁻ y, exp (f a y) ∂(ν a) ≤ 1`
+  for every arm `a`, and `F` is known when the action of round `u` is chosen,
+  `P(F ∩ {∃ n, x ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-x) P(F)`.
+* `Learning.IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit`: if `f a` is
+  `c`-sub-Gaussian under `ν a` for every arm `a`, for the same events `F` and `ε ≥ 0`,
+  `P(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-ε ^ 2 / (2 N c)) P(F)`.
+
+## Implementation notes
+
+The maximal inequalities are adapted from
+`EValuesResearch/ForLMLExplore/SequentialLearning/BanditNoise.lean` and
+`EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the sub-Gaussian one is stated for
+weighted real feedbacks. They are special cases of inequalities for any filtration,
+`LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar` and
+`LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian`, which also apply to functions that
+depend on the past.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 67, *The second order of best-arm identification: adaptive proportions
+  beat the optimal proportions*, inequality (E) in the proof of Lemma 5.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory Finset Real
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace Learning
+
+open LMLExplore
 
 variable {𝓐 𝓨 Ω : Type*} {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : MeasurableSpace 𝓨}
   {mΩ : MeasurableSpace Ω} {P : Measure Ω}
@@ -237,8 +285,7 @@ theorem IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit [IsProbability
       2 * exp (-2 * ε ^ 2 / ∑ k ∈ range n, (b k - a k) ^ 2) := by
   -- `g k (A k, Y k)` is known after round `k`, that is when the action of round `k + 1` is chosen
   have hX : ∀ k, Measurable[h.filtrationAction (k + 1)] fun ω ↦ g k (A k ω, Y k ω) := fun k ↦
-    ((hg k).comp ((h.adapted_action k).prodMk (h.adapted_feedback k))).mono
-      (h.filtration_le_filtrationAction_succ k) le_rfl
+    (hg k).comp (h.measurable_action_feedback_filtrationAction_of_lt k.lt_succ_self)
   have hce : ∀ k, P[fun ω ↦ g k (A k ω, Y k ω) | h.filtrationAction k] =ᵐ[P]
       fun ω ↦ ∫ y, g k (A k ω, y) ∂(ν (A k ω)) := fun k ↦
     h.condExp_comp_action_feedback_bandit k (hg k)
@@ -291,5 +338,68 @@ theorem IsAlgEnvSeq.le_measureReal_abs_sum_integral_sub_le_bandit [IsProbability
     field_simp
   have htail := h.measureReal_le_abs_sum_integral_sub_le_bandit hg hgab n (ε := ε) (by positivity)
   linarith
+
+/-! ### Maximal inequalities after a given round, on an event of the past -/
+
+/-- **Conditional e-variables of a bandit run.** Along a run against the stochastic bandit
+`Environment.bandit ν`, let `g ≥ 0` be a measurable function of the action and the feedback with
+`∫⁻ y, g (a, y) ∂(ν a) ≤ 1` for every arm `a`. Then `g (A n, Y n)` is a conditional e-variable given
+the past and the action of round `n`. -/
+theorem IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → ℝ≥0∞}
+    (hg : Measurable g) (hg1 : ∀ a, ∫⁻ y, g (a, y) ∂(ν a) ≤ 1) :
+    IsCondEVar (fun ω ↦ g (A n ω, Y n ω)) (h.filtrationAction n) {P} := by
+  -- the feedback has conditional law `ν (A n)` given the past and the action
+  have hκ : HasCondLaw (Y n) (fun ω ↦ ν (A n ω)) (h.filtrationAction n) P := by
+    simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback n
+  exact hκ.isCondEVar_comp (r := fun ω y ↦ g (A n ω, y)) (h.filtrationAction.le n)
+    (h.measurable_feedback n)
+    (hg.comp (((h.adapted_action_filtrationAction n).comp measurable_fst).prodMk measurable_snd))
+    (ae_of_all _ fun ω ↦ hg1 (A n ω))
+
+/-- **The noise of a bandit run is conditionally sub-Gaussian.** Along a run against the stochastic
+bandit `Environment.bandit ν`, let `f` be a measurable function of the action and the feedback such
+that `f a` is `c`-sub-Gaussian under `ν a` for every arm `a`. Then `f (A n) (Y n)` is conditionally
+`c`-sub-Gaussian given the past and the action of round `n`. -/
+theorem IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {c : ℝ≥0} (hfc : ∀ a, HasSubgaussianMGF (f a) c (ν a)) :
+    IsCondSubgaussian (h.filtrationAction n) (fun ω ↦ f (A n ω) (Y n ω)) c P :=
+  isCondSubgaussian_iff.2 fun t ↦ h.isCondEVar_comp_action_feedback_bandit n
+    ((hf.const_mul t).sub_const (c * t ^ 2 / 2)).exp.ennreal_ofReal
+    fun a ↦ (hfc a).lintegral_exp_mul_sub_le_one t
+
+/-- **Ville's inequality given the past, along a bandit run.** Along a run of any algorithm against
+the stochastic bandit `Environment.bandit ν`, let `f` be a measurable function of the action and
+the feedback with `∫⁻ y, exp (f a y) ∂(ν a) ≤ 1` for every arm `a`. Then for every event `F` known
+when the action of round `u` is chosen and every `x : ℝ`,
+`P(F ∩ {∃ n, x ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-x) P(F)`. -/
+theorem IsAlgEnvSeq.measure_inter_exists_le_sum_le_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f))
+    (hf1 : ∀ a, ∫⁻ y, ENNReal.ofReal (exp (f a y)) ∂(ν a) ≤ 1) {u : ℕ} {F : Set Ω}
+    (hF : MeasurableSet[h.filtrationAction u] F) (x : ℝ) :
+    P (F ∩ {ω | ∃ n, x ≤ ∑ k ∈ range n, f (A (u + k) ω) (Y (u + k) ω)}) ≤
+      ENNReal.ofReal (exp (-x)) * P F :=
+  measure_inter_exists_le_sum_le_of_isCondEVar (Z := fun n ω ↦ f (A n ω) (Y n ω))
+    (fun n _ ↦ hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
+    (fun n _ ↦ h.isCondEVar_comp_action_feedback_bandit n hf.exp.ennreal_ofReal hf1) hF x
+
+/-- **Maximal inequality for the sub-Gaussian noise of a bandit run, given the past.** Along a run
+of any algorithm against the stochastic bandit `Environment.bandit ν`, let `f` be a measurable
+function of the action and the feedback such that `f a` is `c`-sub-Gaussian under `ν a` for every
+arm `a`. Then for every event `F` known when the action of round `u` is chosen, every `ε ≥ 0` and
+every number `N` of rounds,
+`P(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-ε ^ 2 / (2 N c)) P(F)`. -/
+theorem IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {c : ℝ≥0} (hfc : ∀ a, HasSubgaussianMGF (f a) c (ν a))
+    {u : ℕ} {F : Set Ω} (hF : MeasurableSet[h.filtrationAction u] F) {ε : ℝ} (hε : 0 ≤ ε)
+    (N : ℕ) :
+    P (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, f (A (u + k) ω) (Y (u + k) ω)}) ≤
+      ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) * P F :=
+  measure_inter_exists_le_sum_le_of_isCondSubgaussian (Y := fun n ω ↦ f (A n ω) (Y n ω))
+    (fun n _ ↦ hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
+    (fun n _ ↦ h.isCondSubgaussian_comp_action_feedback_bandit n hf hfc) hF hε N
 
 end Learning

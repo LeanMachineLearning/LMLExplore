@@ -7,6 +7,8 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
@@ -26,6 +28,12 @@ functions `f i`, bounded by a constant, converge `μ`-almost everywhere to `g`, 
 Vitali–Hahn–Saks theorem) is needed. For a fixed bounded measurable function, the integrals
 converge along any filter.
 
+Random measures may converge almost surely on each measurable set, on an event that depends on the
+set, and converge setwise on no event of positive probability: the empirical measures of an i.i.d.
+sample of a law without atoms, on a space with measurable singletons, are an example. The integrals
+of each bounded strongly measurable function with values in a Banach space converge almost surely
+for such measures too.
+
 With Fubini's theorem, the dominated convergence theorem shows that setwise convergence passes to
 products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 `(μs i).prod (νs i) → μ.prod ν` setwise, and by induction the finite products
@@ -38,6 +46,12 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
+* `MeasureTheory.SimpleFunc.tendsto_integral_of_tendsto_measure_preimage_singleton`: the integrals
+  of an integrable simple function converge, along any filter, when the masses of the fibres of its
+  nonzero values do.
+* `MeasureTheory.ae_tendsto_integral_of_forall_ae_tendsto_measure`: if random measures converge
+  almost surely on each measurable set, the integrals of each bounded strongly measurable function
+  with values in a Banach space converge almost surely.
 * `MeasureTheory.lintegral_le_of_tendsto_measure`: setwise convergence preserves the upper bounds on
   the integral of a nonnegative measurable function.
 * `MeasureTheory.setLIntegral_le_setLIntegral_of_tendsto_measure`: setwise convergence preserves
@@ -58,7 +72,8 @@ measures, functions converging everywhere and the powers `Measure.pi fun _ : Fin
 rewritten here on the API of LMLExplore: the proofs go through Fatou's lemma along varying
 measures, built on the lower semicontinuity of the Lebesgue integral
 `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`,
-instead of a uniform approximation by functions with finitely many values.
+instead of a uniform approximation by functions with finitely many values. The section on random
+measures is not adapted from that file.
 
 ## References
 
@@ -314,6 +329,33 @@ theorem tendsto_integral_of_tendsto_measure [IsFiniteMeasure μ]
   · exact tendsto_lintegral_of_tendsto_measure hμ hf.neg.ennreal_ofReal ENNReal.ofReal_ne_top
       (eventually_ae_ofReal_le (f := fun _ x ↦ -f x) (by simpa only [norm_neg] using hfC))
 
+/-- **Convergence of the masses of the fibres gives the convergence of the integrals of a simple
+function.** If a simple function `g` with values in a Banach space is integrable for `μ`, and the
+masses `μs i (g ⁻¹' {y})` tend to `μ (g ⁻¹' {y})` along a filter for every nonzero value `y` of `g`,
+then `∫ g ∂μs i → ∫ g ∂μ`. -/
+theorem SimpleFunc.tendsto_integral_of_tendsto_measure_preimage_singleton {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] (g : SimpleFunc α E)
+    (hg : Integrable g μ)
+    (h : ∀ y ∈ g.range, y ≠ 0 → Tendsto (fun i ↦ μs i (g ⁻¹' {y})) l (𝓝 (μ (g ⁻¹' {y})))) :
+    Tendsto (fun i ↦ ∫ x, g x ∂μs i) l (𝓝 (∫ x, g x ∂μ)) := by
+  have hμ := SimpleFunc.integrable_iff.1 hg
+  -- the fibres of the nonzero values eventually have finite mass, so `g` is integrable
+  have hgs : ∀ᶠ i in l, Integrable g (μs i) := by
+    have h' : ∀ᶠ i in l, ∀ y ∈ g.range, y ≠ 0 → μs i (g ⁻¹' {y}) < ∞ :=
+      (Finset.eventually_all _).2 fun y hy ↦ eventually_imp_distrib_left.2 fun h0 ↦
+        (h y hy h0).eventually_lt_const (hμ y h0)
+    filter_upwards [h'] with i hi
+    refine SimpleFunc.integrable_iff.2 fun y h0 ↦ ?_
+    by_cases hy : y ∈ g.range
+    · exact hi y hy h0
+    · simp [(g.preimage_eq_empty_iff y).2 hy]
+  rw [g.integral_eq_sum hg]
+  refine (tendsto_finsetSum _ fun y hy ↦ ?_).congr' (hgs.mono fun i hi ↦
+    (g.integral_eq_sum hi).symm)
+  rcases eq_or_ne y 0 with rfl | h0
+  · simp [tendsto_const_nhds]
+  · exact ((ENNReal.tendsto_toReal (hμ y h0).ne).comp (h y hy h0)).smul_const y
+
 /-- The almost everywhere limit `g` of measurable real functions `f i`, eventually bounded by a
 constant `μs i`-almost everywhere, is `μ`-integrable when `μs i → μ` setwise, by Fatou's lemma for
 `‖f i‖ₑ`. -/
@@ -365,6 +407,68 @@ theorem tendsto_integral_of_tendsto_measure_of_tendsto [l.IsCountablyGenerated]
       (hfg.mono fun x hx ↦ ENNReal.tendsto_ofReal hx.neg)
 
 end Convergence
+
+section RandomMeasures
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+/-- **Random measures that converge almost surely on each measurable set.** Let `νs i` be random
+measures and `μ` a finite measure such that, for every measurable set `s`, almost surely,
+`νs i s` tends to `μ s` along a filter. Then, for every bounded strongly measurable function `f`
+with values in a Banach space, almost surely, `∫ f ∂νs i` tends to `∫ f ∂μ`. The event may depend on
+`s`, and on `f`: in general the `νs i` do not converge setwise on one almost sure event. -/
+theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure μ] {νs : ι → Ω → Measure α}
+    (hν : ∀ s, MeasurableSet s → ∀ᵐ ω ∂P, Tendsto (fun i ↦ νs i ω s) l (𝓝 (μ s))) {f : α → E}
+    (hf : StronglyMeasurable f) {C : ℝ} (hfC : ∀ x, ‖f x‖ ≤ C) :
+    ∀ᵐ ω ∂P, Tendsto (fun i ↦ ∫ x, f x ∂νs i ω) l (𝓝 (∫ x, f x ∂μ)) := by
+  rcases isEmpty_or_nonempty α with hα | ⟨⟨x₀⟩⟩
+  · simp [integral_of_isEmpty, tendsto_const_nhds]
+  have hC : 0 ≤ C := (norm_nonneg _).trans (hfC x₀)
+  set ε : ℕ → ℝ := fun m ↦ 1 / ((m : ℝ) + 1)
+  have hε (m : ℕ) : 0 < ε m := by positivity
+  choose g hgC hg using fun m ↦
+    (hf.aestronglyMeasurable (μ := μ)).exists_simpleFunc_measureReal_lt hC (.of_forall hfC) (hε m)
+      (hε m)
+  set B : ℕ → Set α := fun m ↦ {x | ε m ≤ ‖f x - g m x‖}
+  have hB (m : ℕ) : MeasurableSet (B m) :=
+    measurableSet_le measurable_const (hf.sub (g m).stronglyMeasurable).norm.measurable
+  -- almost surely, the measures converge on the sets `B m` and on the fibres of the `g m`
+  have hgν : ∀ᵐ ω ∂P, ∀ m, ∀ y ∈ (g m).range,
+      Tendsto (fun i ↦ νs i ω (g m ⁻¹' {y})) l (𝓝 (μ (g m ⁻¹' {y}))) :=
+    ae_all_iff.2 fun m ↦ (ae_ball_iff (g m).range.countable_toSet).2 fun y _ ↦
+      hν _ ((g m).measurableSet_fiber y)
+  filter_upwards [hν _ .univ, ae_all_iff.2 fun m ↦ hν _ (hB m), hgν] with ω hu hBω hgω
+  have hreal {s : Set α} (h : Tendsto (fun i ↦ νs i ω s) l (𝓝 (μ s))) :
+      Tendsto (fun i ↦ (νs i ω).real s) l (𝓝 (μ.real s)) :=
+    (ENNReal.tendsto_toReal (measure_ne_top μ s)).comp h
+  have hfin : ∀ᶠ i in l, IsFiniteMeasure (νs i ω) :=
+    (hu.eventually (gt_mem_nhds (measure_lt_top μ univ))).mono fun _ h ↦ ⟨h⟩
+  refine Metric.tendsto_nhds.2 fun δ hδ ↦ ?_
+  obtain ⟨m, hm⟩ : ∃ m, ε m * (2 * (μ.real univ + 2 * C)) < δ := by
+    have h := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).mul_const
+      (2 * (μ.real univ + 2 * C))
+    rw [zero_mul] at h
+    exact (h.eventually (gt_mem_nhds hδ)).exists
+  -- the distance between the integrals of `f` is at most the sum of three terms with a small limit
+  set c := ε m * μ.real univ + 2 * C * μ.real (B m)
+  have hc : c + 0 + c < δ := by
+    have h : 2 * C * μ.real (B m) ≤ 2 * C * ε m := by gcongr; exact (hg m).le
+    linarith
+  have hlim : Tendsto (fun i ↦ (ε m * (νs i ω).real univ + 2 * C * (νs i ω).real (B m)) +
+      dist (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) + c) l (𝓝 (c + 0 + c)) :=
+    ((((hreal hu).const_mul _).add ((hreal (hBω m)).const_mul _)).add
+      (tendsto_iff_dist_tendsto_zero.1
+        ((g m).tendsto_integral_of_tendsto_measure_preimage_singleton
+          (g m).integrable_of_isFiniteMeasure fun y hy _ ↦ hgω m y hy))).add_const c
+  filter_upwards [hlim.eventually (gt_mem_nhds hc), hfin] with i hi _
+  refine ((dist_triangle4 _ (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) _).trans ?_).trans_lt hi
+  rw [dist_eq_norm (∫ x, f x ∂νs i ω), dist_comm (∫ x, g m x ∂μ) (∫ x, f x ∂μ),
+    dist_eq_norm (∫ x, f x ∂μ)]
+  gcongr <;> exact norm_integral_sub_integral_le_add hf.aestronglyMeasurable
+    (g m).stronglyMeasurable.aestronglyMeasurable (.of_forall hfC) (.of_forall (hgC m)) (hε m).le
+
+end RandomMeasures
 
 section Products
 
