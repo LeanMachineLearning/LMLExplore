@@ -70,6 +70,10 @@ By the convexity of the exponential, a sum of exponentials is at least its numbe
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
 `∑ i D i` across the terms of a sum of Bretagnolle–Huber bounds `∑ i exp (-D i)`.
 
+The absolute value of `x` is bounded by exponentials with any offset `y`,
+`|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`. This turns bounds on the exponential moments of a
+variable compensated by a random `y` into a bound on its mean absolute value.
+
 Mathlib bounds a finite product `∏ i ∈ s, (1 + f i)` of factors with `f ≥ 0` by
 `exp (∑ i ∈ s, f i)`; for summable `f` this gives the uniform bound `exp (∑' i, f i)`, which
 bounds the running products `∏ k < n, (1 + a k)` of the Robbins–Siegmund theorem.
@@ -114,6 +118,9 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_exp_sub_one_sub_id_sub_sq_div_two_le`: `|exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3` for
   `|x| ≤ 1`.
 * `Real.exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x exp x`.
+* `Real.abs_le_exp_sub_add_exp_neg_sub_div_two_add`:
+  `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`.
+* `Real.log_mul_exp_neg_mul_le`: `log x * exp (-(c x)) ≤ exp (-1) / c` for `x ≥ 0` and `c > 0`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
 * `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
   `Real.continuous_expSubOneSubDivSq`: the extended quotient `F = expSubOneSubDivSq` has
@@ -395,6 +402,22 @@ theorem abs_exp_sub_one_sub_id_sub_sq_div_two_le {x : ℝ} (hx : |x| ≤ 1) :
 /-- `exp x - 1 ≤ x exp x` for every real `x`. -/
 theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
   nlinarith [add_one_le_exp (-x), exp_pos x, show exp (-x) * exp x = 1 by rw [← exp_add]; simp]
+
+/-- The absolute value `|x|` is at most `y` plus the mean of `exp (x - y)` and `exp (-x - y)`, for
+all real `x` and `y`. -/
+theorem abs_le_exp_sub_add_exp_neg_sub_div_two_add (x y : ℝ) :
+    |x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y := by
+  have h1 := two_mul_le_exp (x := x - y)
+  have h2 := two_mul_le_exp (x := -x - y)
+  exact abs_le'.2 ⟨by linarith [exp_pos (-x - y)], by linarith [exp_pos (x - y)]⟩
+
+/-- For `x ≥ 0` and `c > 0`, `log x * exp (-(c * x)) ≤ exp (-1) / c`. -/
+theorem log_mul_exp_neg_mul_le {x c : ℝ} (hx : 0 ≤ x) (hc : 0 < c) :
+    log x * exp (-(c * x)) ≤ exp (-1) / c := by
+  calc log x * exp (-(c * x))
+  _ ≤ x * exp (-(c * x)) := by gcongr; exact log_le_self hx
+  _ = c * x * exp (-(c * x)) / c := by field_simp
+  _ ≤ exp (-1) / c := by gcongr; exact mul_exp_neg_le_exp_neg_one _
 
 /-- `1 - exp (-a) ≠ 0` for `a ≠ 0`. -/
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=

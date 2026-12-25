@@ -26,6 +26,11 @@ The proof uses Statlib's variational form of the relative entropy, the largest e
 of an e-variable for the simple null `{ν}` (`ProbabilityTheory.maxUtility_singleton_eq_klDiv`):
 when `0 < ∫ f dν < ∞`, the function `f / ∫ f dν` is such an e-variable.
 
+The linearized form `∫ g dμ - ∫ (exp g - 1) dν ≤ KL(μ ‖ ν)` of the inequality, without the
+logarithm (`TauCeti.ofReal_integral_sub_integral_exp_sub_one_le_klDiv`), at `g = f - m` for a
+number `m`, bounds `∫ f dμ` by `KL(μ ‖ ν) + exp (-m) ∫ exp f dν` up to an explicit constant. It is
+linear in `∫ exp f dν`, so that it can be averaged over a parameter of `f` or of `ν`.
+
 For a set `s`, the entropy inequality `t μ(s) - (exp t - 1) ν(s) ≤ KL(μ ‖ ν)`
 (`TauCeti.ofReal_mul_measureReal_sub_le_klDiv`) at `t = log (1 / ν(s))` is a change of measure:
 a set of positive `μ`-probability has `ν`-probability at least `exp (- (KL(μ ‖ ν) + 1) / μ(s))`.
@@ -41,6 +46,9 @@ are the weighted sums of relative entropies of families of probability measures.
 
 ## Main statements
 
+* `InformationTheory.ofReal_integral_add_sub_le_klDiv_add_mul_lintegral_exp`: for finite measures
+  `μ` and `ν`, a `μ`-integrable `f`, almost everywhere measurable under `ν`, and a real `m`,
+  `∫ f dμ + ν(univ) - m μ(univ) ≤ KL(μ ‖ ν) + exp (-m) ∫⁻ exp f dν`.
 * `InformationTheory.eintegral_log_le_log_lintegral_add_klDiv`: for `μ ≪ ν`,
   `∫ᵉ log f dμ ≤ log (∫⁻ f dν) + klDiv μ ν`.
 * `InformationTheory.log_inv_measureReal_le_toReal_klDiv_add_one_div`: the change of measure
@@ -81,6 +89,35 @@ open scoped ENNReal NNReal
 namespace InformationTheory
 
 variable {α : Type*} {mα : MeasurableSpace α}
+
+/-- **The linearized Donsker–Varadhan inequality.** Let `μ` and `ν` be finite measures, `f` a real
+function integrable under `μ` and almost everywhere measurable under `ν`, and `m` a real number.
+Then `∫ f dμ + ν(univ) - m μ(univ) ≤ KL(μ ‖ ν) + exp (-m) ∫⁻ exp f dν`. The right side may be
+infinite. -/
+theorem ofReal_integral_add_sub_le_klDiv_add_mul_lintegral_exp {μ ν : Measure α} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] {f : α → ℝ} (hf : Integrable f μ) (hfν : AEMeasurable f ν) (m : ℝ) :
+    ENNReal.ofReal (∫ x, f x ∂μ + ν.real Set.univ - m * μ.real Set.univ) ≤
+      klDiv μ ν + ENNReal.ofReal (Real.exp (-m)) * ∫⁻ x, ENNReal.ofReal (Real.exp (f x)) ∂ν := by
+  by_cases htop : ∫⁻ x, ENNReal.ofReal (Real.exp (f x)) ∂ν = ∞
+  · rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne', add_top]
+    exact le_top
+  have hexp : Integrable (fun x ↦ Real.exp (f x)) ν :=
+    (lintegral_ofReal_ne_top_iff_integrable hfν.exp.aestronglyMeasurable
+      (ae_of_all _ fun x ↦ (Real.exp_pos _).le)).1 htop
+  have hsub (x : α) : Real.exp (f x - m) = Real.exp (-m) * Real.exp (f x) := by
+    rw [← Real.exp_add, neg_add_eq_sub]
+  have hDV := TauCeti.ofReal_integral_sub_integral_exp_sub_one_le_klDiv (μ := μ) (ν := ν)
+    (f := fun x ↦ f x - m) (hf.sub (integrable_const m))
+    (by simpa only [Function.comp_def, hsub] using hexp.const_mul (Real.exp (-m)))
+  simp_rw [hsub] at hDV
+  rw [integral_sub hf (integrable_const m), integral_sub (hexp.const_mul _) (integrable_const 1),
+    integral_const_mul] at hDV
+  rw [← ofReal_integral_eq_lintegral_ofReal hexp (ae_of_all _ fun x ↦ (Real.exp_pos _).le),
+    ← ENNReal.ofReal_mul (Real.exp_pos _).le]
+  refine le_trans (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
+    (ENNReal.ofReal_add_le.trans (add_le_add_left hDV _))
+  simp only [integral_const, smul_eq_mul]
+  ring
 
 /-- **The Donsker–Varadhan inequality** for the logarithm of a nonnegative function: for
 probability measures `μ ≪ ν` and an almost everywhere measurable `f`,
