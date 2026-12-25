@@ -383,10 +383,20 @@ private noncomputable def vecMeanOpenPartialHomeomorph (hT : ρ.IsMinimalVecExpF
     (fun _ hη ↦ (analyticAt_vecMeanMap hη).continuousAt.continuousWithinAt)
     (isOpenMap_domRestrict_vecMeanMap hT) isOpen_interior
 
+private lemma vecMeanOpenPartialHomeomorph_target (hT : ρ.IsMinimalVecExpFamily T) :
+    (vecMeanOpenPartialHomeomorph hT).target = ρ.vecExpFamilyMeans T := rfl
+
+private lemma coe_vecMeanOpenPartialHomeomorph (hT : ρ.IsMinimalVecExpFamily T) :
+    ⇑(vecMeanOpenPartialHomeomorph hT) = ρ.vecMeanMap T := rfl
+
+private lemma coe_vecMeanOpenPartialHomeomorph_symm (hT : ρ.IsMinimalVecExpFamily T) :
+    ⇑(vecMeanOpenPartialHomeomorph hT).symm = ρ.vecNatParam T := rfl
+
 /-- **The means of a minimal family form an open set.** -/
 theorem isOpen_vecExpFamilyMeans (hT : ρ.IsMinimalVecExpFamily T) :
-    IsOpen (ρ.vecExpFamilyMeans T) :=
-  (vecMeanOpenPartialHomeomorph hT).open_target
+    IsOpen (ρ.vecExpFamilyMeans T) := by
+  rw [← vecMeanOpenPartialHomeomorph_target hT]
+  exact (vecMeanOpenPartialHomeomorph hT).open_target
 
 /-- **The natural parameter is an analytic function of the mean** in a minimal family. In
 particular it is smooth on the open set of the means. -/
@@ -394,8 +404,11 @@ theorem analyticAt_vecNatParam (hT : ρ.IsMinimalVecExpFamily T) (hm : m ∈ ρ.
     AnalyticAt ℝ (ρ.vecNatParam T) m := by
   have hη := vecNatParam_mem_interior_vecIntegrableExpSet hm
   obtain ⟨A, hA⟩ := isInvertible_fderiv_vecMeanMap hT hη
-  -- By definition, `ρ.vecNatParam T` is the inverse of this homeomorphism, with target the means.
-  exact (vecMeanOpenPartialHomeomorph hT).analyticAt_symm hm (analyticAt_vecMeanMap hη) hA.symm
+  rw [← vecMeanOpenPartialHomeomorph_target hT] at hm
+  rw [← coe_vecMeanOpenPartialHomeomorph_symm hT] at hη ⊢
+  refine (vecMeanOpenPartialHomeomorph hT).analyticAt_symm (i := A) hm ?_ ?_ <;>
+    rw [coe_vecMeanOpenPartialHomeomorph]
+  exacts [analyticAt_vecMeanMap hη, hA.symm]
 
 /-- The derivative of the natural parameter in the mean is the inverse of the derivative of the mean
 map, that is of the covariance of the statistic (`hasFDerivAt_vecMeanMap`), in a minimal family. -/
@@ -404,10 +417,13 @@ theorem hasFDerivAt_vecNatParam (hT : ρ.IsMinimalVecExpFamily T)
     HasFDerivAt (ρ.vecNatParam T) (fderiv ℝ (ρ.vecMeanMap T) (ρ.vecNatParam T m)).inverse m := by
   have hη := vecNatParam_mem_interior_vecIntegrableExpSet hm
   obtain ⟨A, hA⟩ := isInvertible_fderiv_vecMeanMap hT hη
-  rw [← hA, ContinuousLinearMap.inverse_equiv]
-  -- By definition, `ρ.vecNatParam T` is the inverse of this homeomorphism, with target the means.
-  exact (vecMeanOpenPartialHomeomorph hT).hasFDerivAt_symm hm
-    (hA ▸ (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt)
+  have h : HasFDerivAt (ρ.vecMeanMap T) (A : E →L[ℝ] E) (ρ.vecNatParam T m) := by
+    rw [hA]
+    exact (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt
+  rw [← hA, ContinuousLinearMap.inverse_equiv, ← coe_vecMeanOpenPartialHomeomorph_symm hT]
+  rw [← vecMeanOpenPartialHomeomorph_target hT] at hm
+  rw [← coe_vecMeanOpenPartialHomeomorph hT, ← coe_vecMeanOpenPartialHomeomorph_symm hT] at h
+  exact (vecMeanOpenPartialHomeomorph hT).hasFDerivAt_symm hm h
 
 end FiniteDimensional
 

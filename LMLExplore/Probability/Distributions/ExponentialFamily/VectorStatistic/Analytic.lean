@@ -6,7 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
+import LMLExplore.Analysis.Analytic.ConvergenceRadius
 import LMLExplore.Analysis.Analytic.ParametricIntegral
+import LMLExplore.Analysis.Normed.Algebra.Exponential
 import Mathlib.Analysis.SpecialFunctions.Complex.Analytic
 
 /-!
@@ -52,21 +54,6 @@ namespace MeasureTheory.Measure
 variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   {ρ : Measure 𝓧} {T : 𝓧 → E} {η : E}
 
-/-- The norm of the term of degree `n` of the power series of `u ↦ exp ⟪y, u⟫` at `0` is at most
-`‖y‖ ^ n / n!`. -/
-private lemma norm_expSeries_compContinuousLinearMap_innerSL_le (n : ℕ) (y : E) :
-    ‖(NormedSpace.expSeries ℝ ℝ).compContinuousLinearMap (innerSL ℝ y) n‖ ≤
-      ‖y‖ ^ n / n.factorial := by
-  refine (FormalMultilinearSeries.norm_compContinuousLinearMap_le _ _ n).trans_eq ?_
-  rw [NormedSpace.expSeries_eq_ofScalars, FormalMultilinearSeries.ofScalars_norm]
-  simp [div_eq_inv_mul]
-
-private lemma continuous_expSeries_compContinuousLinearMap_innerSL (n : ℕ) :
-    Continuous fun y : E ↦
-      (NormedSpace.expSeries ℝ ℝ).compContinuousLinearMap (innerSL ℝ y) n :=
-  (ContinuousMultilinearMap.compContinuousLinearMapLRight (𝕜 := ℝ) (E := fun _ : Fin n ↦ E)
-    (NormedSpace.expSeries ℝ ℝ n)).cont.comp (continuous_pi fun _ ↦ (innerSL ℝ).continuous)
-
 /-- **Power series of the Laplace transform of a statistic.** If `x ↦ exp (⟪η, T x⟫ + ε ‖T x‖)` is
 `ρ`-integrable for some `ε > 0`, the Laplace transform `η' ↦ ∫ exp ⟪η', T x⟫ ∂ρ` has on the ball of
 center `η` and radius `ε` the power series whose term of degree `n` is the integral of
@@ -85,11 +72,16 @@ theorem hasFPowerSeriesOnBall_integral_exp_inner {ε : ℝ≥0} (hε : 0 < ε)
     (fun n ↦ ae_of_all _ fun x ↦ ?_) (ae_of_all _ fun x ↦ (h_sum _ _).summable) ?_
     fun u _ ↦ ae_of_all _ fun x ↦ ?_
   · exact (continuous_exp.comp_aestronglyMeasurable hT.const_inner).smul
-      ((continuous_expSeries_compContinuousLinearMap_innerSL n).comp_aestronglyMeasurable hT)
-  · rw [norm_smul, norm_of_nonneg (exp_pos _).le, mul_assoc, mul_pow, mul_comm (_ ^ n) (‖T x‖ ^ n),
-      ← div_mul_eq_mul_div]
+      (((FormalMultilinearSeries.continuous_compContinuousLinearMap _ n).comp
+        (innerSL ℝ).continuous).comp_aestronglyMeasurable hT)
+  · rw [norm_smul, norm_of_nonneg (exp_pos _).le, mul_assoc]
     gcongr
-    exact norm_expSeries_compContinuousLinearMap_innerSL_le n (T x)
+    calc ‖(NormedSpace.expSeries ℝ ℝ).compContinuousLinearMap (innerSL ℝ (T x)) n‖ * (ε : ℝ) ^ n
+      _ ≤ ‖T x‖ ^ n / n.factorial * ε ^ n := by
+        gcongr
+        simpa only [innerSL_apply_norm] using
+          NormedSpace.norm_expSeries_compContinuousLinearMap_le (innerSL ℝ (T x)) n
+      _ = (ε * ‖T x‖) ^ n / n.factorial := by ring
   · simpa only [(h_sum _ _).tsum_eq] using h_int
   · simpa only [smul_apply, inner_add_left, smul_eq_mul,
       FormalMultilinearSeries.compContinuousLinearMap_apply, Function.comp_def, innerSL_apply_apply,
