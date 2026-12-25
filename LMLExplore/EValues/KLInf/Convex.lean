@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
@@ -14,9 +14,12 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 /-!
 # The smallest relative entropy to a convex null is convex
 
-For a convex null `S` of finite measures, the smallest relative entropy `klInf Q S` is a convex
-function of the finite measure `Q`: a mixture of members of `S` that are almost optimal for the
-components is a member of `S`, and the relative entropy is jointly convex.
+For a convex null `S` whose members have bounded masses, the smallest relative entropy `klInf Q S`
+is a convex function of the finite measure `Q`. For a convex null of finite measures, with no bound
+on the masses, the convexity inequality holds for the finite mixtures of finite measures `Q i` such
+that the values `klInf (Q i) S` do not include both `⊥` and `⊤`. Indeed, a mixture of members of `S`
+that are almost optimal for the components is a member of `S`, and the relative entropy is jointly
+convex.
 
 ## Main statements
 

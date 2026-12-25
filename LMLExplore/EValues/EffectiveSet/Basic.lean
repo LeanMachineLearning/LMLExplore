@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Statlib.EValues.RIPr
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
