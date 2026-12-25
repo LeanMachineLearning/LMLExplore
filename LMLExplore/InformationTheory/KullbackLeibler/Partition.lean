@@ -6,11 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
-import LMLExplore.MeasureTheory.Function.EssSup
-import Mathlib.Analysis.Convex.SpecificFunctions.Basic
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.MeasureTheory.Function.EssSup.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Projection
-import TauCeti.Probability.Moments.Azuma
 
 /-!
 # The relative entropy lost along a partition or a map
@@ -46,7 +44,7 @@ relative entropy at a log-density `l ∈ [c - a, c + a]` by `exp l * a ^ 2 / 2 +
 where `b` depends on `a` and `c` only. With `a` and `c` functions of `g x`, so is `b`, and the
 integral of the second term is zero. A suitable `b` comes from the chord of the exponential, and the
 constant `a ^ 2 / 2 = (2 * a) ^ 2 / 8` from Hoeffding's lemma for a law on two points, in the form
-of Tau Ceti's `TauCeti.Probability.chord_le_exp`.
+of `Real.div_sinh_mul_cosh_le` and `Real.add_div_sinh_mul_exp_neg_le`.
 
 Two hypotheses cannot be dropped.
 * `ν ≪ μ`: for probability measures with `ν = (1 - ε) • μ + ε • ρ`, `0 < ε < 1` and `ρ` singular
@@ -81,59 +79,6 @@ namespace InformationTheory
 
 /-! ### The pointwise inequality -/
 
-/-- Hoeffding's lemma for the two-point laws on an interval of length `2 * a`, at the law for which
-it is the tightest: `r * cosh a ≤ 1 + log r + a ^ 2 / 2` for `r = a / sinh a` and `0 < a`. -/
-private lemma div_sinh_mul_cosh_le {a : ℝ} (ha : 0 < a) :
-    a / Real.sinh a * Real.cosh a ≤ 1 + Real.log (a / Real.sinh a) + a ^ 2 / 2 := by
-  have hs : 0 < Real.sinh a := Real.sinh_pos_iff.2 ha
-  have hr : 0 < a / Real.sinh a := div_pos ha hs
-  have hrs : a / Real.sinh a * Real.sinh a = a := div_mul_cancel₀ a hs.ne'
-  generalize a / Real.sinh a = r at hr hrs ⊢
-  obtain ⟨t, ht⟩ : ∃ t, t = r * Real.cosh a - 1 := ⟨_, rfl⟩
-  -- The interval `[-a + t, a + t]` contains `0`: this is the inequality `h` at `a` and at `-a`.
-  have h (x : ℝ) : x * (Real.cosh x - Real.sinh x) ≤ Real.sinh x := by
-    have h' := mul_le_mul_of_nonneg_right (Real.add_one_le_exp (2 * x)) (Real.exp_pos (-x)).le
-    rw [← Real.exp_add, show 2 * x + -x = x by ring] at h'
-    rw [Real.cosh_sub_sinh, Real.sinh_eq]
-    linarith
-  have ht₁ := mul_le_mul_of_nonneg_left (h a) hr.le
-  have ht₂ := mul_le_mul_of_nonneg_left (h (-a)) hr.le
-  rw [Real.cosh_neg, Real.sinh_neg] at ht₂
-  have hchord := TauCeti.Probability.chord_le_exp (a := -a + t) (b := a + t) (by nlinarith)
-    (by nlinarith) (by linarith) 1
-  -- The chord of the exponential over this interval has the value `exp t / r` at `0`.
-  have hl : ((a + t) * Real.exp (1 * (-a + t)) - (-a + t) * Real.exp (1 * (a + t))) /
-      (a + t - (-a + t)) = Real.exp (t - Real.log r) := by
-    rw [Real.exp_sub, Real.exp_log hr, div_eq_div_iff (by linarith) hr.ne']
-    simp only [one_mul, Real.exp_add, ← Real.cosh_add_sinh a, ← Real.cosh_sub_sinh a]
-    linear_combination -(2 * a * Real.exp t) * ht - 2 * t * Real.exp t * hrs
-  have hr' : (‖a + t - (-a + t)‖₊ / 2 : ℝ) ^ 2 * 1 ^ 2 / 2 = a ^ 2 / 2 := by
-    rw [coe_nnNorm, Real.norm_eq_abs, div_pow, sq_abs]
-    ring
-  rw [hl, hr', Real.exp_le_exp] at hchord
-  linarith
-
-/-- There is a measurable `r : ℝ → ℝ`, with values in `(0, 1]` on `[0, ∞)`, such that
-`x + r a * exp (-x) ≤ 1 + log (r a) + a ^ 2 / 2` for all `x ∈ [-a, a]`. -/
-private lemma exists_measurable_add_mul_exp_le : ∃ r : ℝ → ℝ, Measurable r ∧
-    ∀ a, 0 ≤ a → 0 < r a ∧ r a ≤ 1 ∧
-      ∀ x, |x| ≤ a → x + r a * Real.exp (-x) ≤ 1 + Real.log (r a) + a ^ 2 / 2 := by
-  refine ⟨fun a ↦ if a = 0 then 1 else a / Real.sinh a,
-    .ite (measurableSet_singleton 0) measurable_const
-      (measurable_id.div Real.measurable_sinh), fun a ha ↦ ?_⟩
-  rcases ha.eq_or_lt with rfl | ha
-  · simp +contextual
-  simp only [ha.ne', ite_false]
-  have hs : 0 < Real.sinh a := Real.sinh_pos_iff.2 ha
-  refine ⟨div_pos ha hs, (div_le_one hs).2 (Real.self_le_sinh_iff.2 ha.le), fun x hx ↦ ?_⟩
-  have h := Real.exp_mul_le_cosh_add_mul_sinh (t := -x / a)
-    (by rwa [abs_div, abs_neg, abs_of_pos ha, div_le_one ha]) a
-  rw [div_mul_cancel₀ _ ha.ne'] at h
-  calc x + a / Real.sinh a * Real.exp (-x)
-  _ ≤ x + a / Real.sinh a * (Real.cosh a + -x / a * Real.sinh a) := by gcongr
-  _ = a / Real.sinh a * Real.cosh a := by field_simp; ring
-  _ ≤ _ := div_sinh_mul_cosh_le ha
-
 /-- There is a measurable `k ≥ 0` such that, for all `l ∈ [c - a, c + a]`,
 `klFun (exp l) ≤ exp l * a ^ 2 / 2 + (k (a, c) - 1) * (exp l - 1)`, written here without
 subtraction, and `k (a, c) ≤ exp l * (2 + a ^ 2)`. -/
@@ -142,7 +87,18 @@ private lemma exists_measurable_klFun_exp_add_le_real : ∃ k : ℝ × ℝ → �
       klFun (Real.exp l) + (k (a, c) + Real.exp l) ≤
         Real.exp l * (a ^ 2 / 2 + k (a, c)) + 1 ∧
       k (a, c) ≤ Real.exp l * (2 * (1 + a ^ 2 / 2)) := by
-  obtain ⟨r, hrm, hr⟩ := exists_measurable_add_mul_exp_le
+  -- The factor `a / sinh a` of `Real.add_div_sinh_mul_exp_neg_le`, extended by `1` at `0`.
+  obtain ⟨r, hrm, hr⟩ : ∃ r : ℝ → ℝ, Measurable r ∧ ∀ a, 0 ≤ a → 0 < r a ∧ r a ≤ 1 ∧
+      ∀ x, |x| ≤ a → x + r a * Real.exp (-x) ≤ 1 + Real.log (r a) + a ^ 2 / 2 := by
+    refine ⟨fun a ↦ if a = 0 then 1 else a / Real.sinh a,
+      .ite (measurableSet_singleton 0) measurable_const
+        (measurable_id.div Real.measurable_sinh), fun a ha ↦ ?_⟩
+    rcases ha.eq_or_lt with rfl | ha
+    · simp +contextual
+    simp only [ha.ne', ite_false]
+    have hs : 0 < Real.sinh a := Real.sinh_pos_iff.2 ha
+    exact ⟨div_pos ha hs, (div_le_one hs).2 (Real.self_le_sinh_iff.2 ha.le), fun x hx ↦
+      Real.add_div_sinh_mul_exp_neg_le (hx.trans (le_abs_self a))⟩
   refine ⟨fun p ↦ r p.1 * Real.exp p.2, by fun_prop, fun a c l hl ↦ ?_⟩
   obtain ⟨hr₀, hr₁, h⟩ := hr a ((abs_nonneg _).trans hl)
   have h₁ := h _ hl
