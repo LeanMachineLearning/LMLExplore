@@ -52,8 +52,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
 * `MeasureTheory.exists_measure_lt_ne_zero_and_cond_le`: if `n / ε * μ univ < ∫⁻ f ∂μ`, then
   there is `k` with `μ {k < f} ≠ 0` and `μ[{f ≤ k + n} | {k < f}] ≤ ε`.
-* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
-  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`.
+* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
+  `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
+  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
   `WithTop ℕ` that is infinite on a set of positive measure has infinite integral.
 * `MeasureTheory.mul_measure_univ_le_lintegral_toENNReal`: a lower bound `c * μ {f ≠ ⊤}` on the
@@ -222,6 +223,17 @@ lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k 
       (Measurable.of_discrete.comp_aemeasurable hf) (ε := k + 1) (by positivity) (by simp))
   calc (k : ℝ≥0∞) + 1 = ENat.toENNReal (k + 1 : WithTop ℕ) := by simp
   _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (ENat.natCast_add_one_le_iff.2 hω)
+
+/-- **Markov's inequality for a function with values in `WithTop ℕ`**, for the complementary set:
+for an a.e.-measurable `f` and a natural number `k`,
+`μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`. -/
+lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : ℕ) :
+    μ Set.univ - (∫⁻ ω, ENat.toENNReal (f ω) ∂μ) / (k + 1) ≤ μ {ω | f ω ≤ k} := by
+  have h : μ Set.univ ≤ μ {ω | f ω ≤ k} + μ {ω | (k : WithTop ℕ) < f ω} :=
+    (measure_mono fun ω _ ↦ le_or_gt (f ω) k).trans (measure_union_le _ _)
+  exact tsub_le_iff_right.2 (h.trans (by
+    gcongr
+    exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
 
 /-- An a.e.-measurable function with values in `WithTop ℕ` that is infinite on a set of positive
 measure, such as a random time that is infinite with positive probability, has infinite
