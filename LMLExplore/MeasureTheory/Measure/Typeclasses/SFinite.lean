@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 public import Mathlib.MeasureTheory.Measure.Typeclasses.SFinite
+import LMLExplore.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 
 /-!
 # σ-finite images
@@ -33,10 +34,8 @@ theorem Measurable.sigmaFinite_map_of_le_eventuallyMeasurableSpace [SigmaFinite 
     (hf : Measurable f) (hgen : mα ≤ eventuallyMeasurableSpace (mβ.comap f) (ae μ)) :
     SigmaFinite (μ.map f) := by
   -- the spanning sets of `μ` are the preimages of sets `B n`, up to null sets
-  have hB (n : ℕ) : ∃ B, MeasurableSet B ∧ spanningSets μ n =ᵐ[μ] f ⁻¹' B := by
-    obtain ⟨-, ⟨B, hB, rfl⟩, hn⟩ := hgen _ (measurableSet_spanningSets μ n)
-    exact ⟨B, hB, hn⟩
-  choose B hBm hB using hB
+  choose B hBm hB using fun n ↦ measurableSet_eventuallyMeasurableSpace_comap_iff.1
+    (hgen _ (measurableSet_spanningSets μ n))
   have hU : ⋃ n, f ⁻¹' B n =ᵐ[μ] univ := by
     rw [← iUnion_spanningSets μ]
     exact (Filter.EventuallyEqSet.countable_iUnion hB).symm
