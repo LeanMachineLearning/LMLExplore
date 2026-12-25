@@ -41,7 +41,7 @@ measures (`ProbabilityTheory.klIntegral_pi`), with no correction for the masses.
 
 For σ-finite measures, `klIntegral μ ν` does not change when a measure singular to `μ` is added to
 `ν`. In particular, `ν` can be replaced by its part that is absolutely continuous with respect to a
-measure that dominates `μ`.
+measure that dominates `μ`, and by its restriction to a set that carries `μ`.
 
 The data processing inequality is an equality along a map `g` when the density of `μ` with respect
 to `ν` is a function of `g`, and also when `g` generates the σ-algebra up to the null sets of a
@@ -73,12 +73,15 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.klIntegral_withDensity_rnDeriv`: for an s-finite `μ`, a σ-finite `ν` and a
   measure `ρ` with `μ ≪ ρ` and a Lebesgue decomposition of `ν` with respect to `ρ`,
   `klIntegral μ (ρ.withDensity (ν.rnDeriv ρ)) = klIntegral μ ν`.
+* `ProbabilityTheory.klIntegral_restrict_right`: for an s-finite `μ`, a σ-finite `ν` and a set `s`
+  with `μ sᶜ = 0`, `klIntegral μ (ν.restrict s) = klIntegral μ ν`.
 * `ProbabilityTheory.klIntegral_map_of_eq_withDensity_comp`: for measurable `g` and `h` with
   `μ = ν.withDensity (h ∘ g)` and `ν.map g` σ-finite,
   `klIntegral (μ.map g) (ν.map g) = klIntegral μ ν`.
 * `ProbabilityTheory.klIntegral_map_of_le_eventuallyMeasurableSpace`: the same equality for an
   s-finite `μ`, a σ-finite `ν` and a measurable map that generates the σ-algebra up to the null sets
-  of a measure that dominates `μ` and `ν`.
+  of a measure that dominates `μ` and `ν`, and `ProbabilityTheory.klIntegral_map_of_le_comap`: its
+  case of a map that generates the σ-algebra, such as a measurable embedding.
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_rnDeriv`: for `μ ≪ ν`, `klIntegral μ ν` is the
   expected logarithm of the likelihood ratio `μ.rnDeriv ν` under `μ`.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
@@ -103,6 +106,9 @@ design on a countable space.
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/AbsolutelyContinuousPart.lean` and
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/Comap.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the last two are for finite measures.
+`ProbabilityTheory.klIntegral_restrict_right` is adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/Restrict.lean` at the same commit,
+where the measures are finite and the set is measurable.
 `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub` is adapted from the lemma of the
 same name in `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the
 paper project `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
@@ -370,6 +376,19 @@ theorem klIntegral_withDensity_rnDeriv {ρ : Measure Ω} [SFinite μ] [SigmaFini
     ((ν.mutuallySingular_singularPart ρ).mono_ac .rfl hμ).symm
   rw [← klIntegral_add_right_of_mutuallySingular h_sing, ν.rnDeriv_add_singularPart ρ]
 
+/-- **The divergence only sees the reference measure on a set that carries `μ`.** For an s-finite
+measure `μ`, a σ-finite measure `ν` and a set `s` with `μ sᶜ = 0`, the divergence from `μ` to the
+restriction of `ν` to `s` is the divergence from `μ` to `ν`. The set `s` need not be measurable. -/
+theorem klIntegral_restrict_right [SFinite μ] [SigmaFinite ν] {s : Set Ω} (hs : μ sᶜ = 0) :
+    klIntegral μ (ν.restrict s) = klIntegral μ ν := by
+  rw [← Measure.restrict_toMeasurable_of_sfinite s]
+  have ht := measurableSet_toMeasurable ν s
+  have h_sing : μ ⟂ₘ ν.restrict (toMeasurable ν s)ᶜ :=
+    ⟨(toMeasurable ν s)ᶜ, ht.compl,
+      measure_mono_null (compl_subset_compl.2 (subset_toMeasurable ν s)) hs, by
+      rw [Measure.restrict_apply ht.compl.compl, compl_inter_self, measure_empty]⟩
+  rw [← klIntegral_add_right_of_mutuallySingular h_sing, Measure.restrict_add_restrict_compl ht]
+
 /-- **The divergence along a sufficient statistic.** If `μ` has density `h ∘ g` with respect to `ν`,
 for measurable functions `g` and `h`, and the image of `ν` by `g` is σ-finite, then the divergence
 between the images by `g` is the divergence between `μ` and `ν`. This is the form for `klIntegral`
@@ -424,6 +443,16 @@ theorem klIntegral_map_of_le_eventuallyMeasurableSpace {ρ : Measure Ω} [SFinit
     obtain ⟨B, hB, hAB⟩ := measurableSet_eventuallyMeasurableSpace_comap_iff.1 (hgen A hA)
     rw [measure_congr (hμ.ae_le hAB), ← Measure.map_apply hg hB]
     exact h_map (by rw [Measure.map_apply hg hB, ← measure_congr (hν.ae_le hAB), hνA])
+
+/-- **The divergence along a map that generates the σ-algebra**: if every measurable set is the
+preimage by the measurable map `g` of a measurable set, then the divergence from an s-finite measure
+`μ` to a σ-finite measure `ν` is the divergence between their images by `g`. This is the case of a
+measurable embedding, by `MeasurableEmbedding.comap_eq`. -/
+theorem klIntegral_map_of_le_comap [SFinite μ] [SigmaFinite ν] {g : Ω → Ω'} (hg : Measurable g)
+    (hgen : mΩ ≤ mΩ'.comap g) : klIntegral (μ.map g) (ν.map g) = klIntegral μ ν :=
+  klIntegral_map_of_le_eventuallyMeasurableSpace (ρ := μ + ν) hg
+    (hgen.trans le_eventuallyMeasurableSpace) (Measure.AbsolutelyContinuous.rfl.add_right ν)
+    (add_comm ν μ ▸ Measure.AbsolutelyContinuous.rfl.add_right μ)
 
 /-- **Differences of relative entropies.** For finite measures `Q`, `P` and `P'` with `Q ≪ P'`
 and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'` with respect to a
