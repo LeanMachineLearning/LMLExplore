@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.InstanceDependentLowerBound
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Bandits.BipolarRate.LowerBound
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.CountablyGenerated

@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Subadditive
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Statlib.Divergence.KullbackLeibler.CondKL
