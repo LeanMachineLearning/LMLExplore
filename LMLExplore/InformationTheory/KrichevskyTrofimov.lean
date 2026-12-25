@@ -15,6 +15,7 @@ import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.Real
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 
@@ -338,7 +339,7 @@ theorem sum_krichevskyTrofimovMixture_typeCount [Nonempty α] [DecidableEq κ] [
     ∑ z : κ → α, krichevskyTrofimovMixture (typeCount z) = 1 := by
   let _ : MeasurableSpace α := ⊤
   simp_rw [← measureReal_krichevskyTrofimovMeasure_singleton]
-  rw [sum_measureReal_singleton, Finset.coe_univ, probReal_univ]
+  exact sum_measureReal_singleton_eq_one _
 
 end Words
 
