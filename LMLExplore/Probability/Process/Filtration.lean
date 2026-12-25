@@ -94,8 +94,9 @@ filtration of a statistician who sees the observations by pairs.
   `MeasureTheory.Filtration.isStoppingTime_piLT_comp_initSeg`: functions of the first `n` terms
   form a process adapted to `piLT`, and a function of the first `k` terms that is at least `k` is a
   stopping time of `piLT`.
-* `MeasureTheory.Filtration.iSup_piLE`: the supremum of the σ-algebras of `Filtration.piLE` is the
-  product σ-algebra.
+* `MeasureTheory.Filtration.iSup_piLT`, `MeasureTheory.Filtration.iSup_piLE`: the supremum of the
+  σ-algebras of `Filtration.piLT`, if the index set has no largest element, and that of the
+  σ-algebras of `Filtration.piLE` are the product σ-algebra.
 * `MeasureTheory.Filtration.measurable_piLE_initSeg`: the first `k` terms are measurable at time
   `n` of `Filtration.piLE` for `k ≤ n + 1`.
 -/
@@ -246,6 +247,14 @@ lemma indep_piLT_of_ae_forall_lt_eq {μ : Measure (Π i, X i)} [IsProbabilityMea
     · have ht' : μ t = 0 := measure_eq_zero_iff_ae_notMem.2 (hmem.mono fun _ h' ↦ mt h'.1 hω)
       rw [ht', mul_zero, measure_inter_null_of_null_right _ ht']
   exact fun m ↦ (Indep_iff _ _ _).2 fun s t _ ht ↦ key s t ht
+
+/-- If the index set has no largest element, the σ-algebras of the strict past of the coordinates of
+a product `Π i, X i` generate the product σ-algebra: their supremum is `MeasurableSpace.pi`. -/
+@[simp]
+lemma iSup_piLT [NoMaxOrder ι] : ⨆ i, piLT (X := X) i = MeasurableSpace.pi := by
+  refine le_antisymm (iSup_le piLT.le) (iSup_le fun j ↦ ?_)
+  obtain ⟨i, hji⟩ := exists_gt j
+  exact (measurable_piLT_apply hji).comap_le.trans (le_iSup (fun i ↦ piLT (X := X) i) i)
 
 end piLT
 

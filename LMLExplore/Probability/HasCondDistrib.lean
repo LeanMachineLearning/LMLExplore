@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.HasCondDistrib
 public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
 
@@ -41,12 +42,16 @@ given the past of a sequence of observations.
   `∫⁻ ω, g (X ω, Y ω) ∂P = ∫⁻ ω, ∫⁻ y, g (X ω, y) ∂(κ (X ω)) ∂P`.
 * `ProbabilityTheory.HasCondDistrib.lintegral_mul_apply_eq_setLIntegral_preimage`:
   `∫⁻ ω, f (X ω) * κ (X ω) t ∂P = ∫⁻ ω in Y ⁻¹' t, f (X ω) ∂P`.
+* `ProbabilityTheory.HasCondDistrib.lintegral_div_apply_singleton_le`: for a countable space of
+  `Y`, `∫⁻ ω, g (X ω, Y ω) / κ (X ω) {Y ω} ∂P ≤ ∫⁻ ω, ∑' y, g (X ω, y) ∂P`.
 * `ProbabilityTheory.hasCondDistrib_iff_forall_lintegral_eq`: conversely, this identity for every
   measurable `g ≥ 0` characterizes the conditional distribution.
 * `ProbabilityTheory.HasCondDistrib.integral_comp_prodMk_eq_integral_integral`: the Bochner form
   `∫ ω, g (X ω, Y ω) ∂P = ∫ ω, ∫ y, g (X ω, y) ∂(κ (X ω)) ∂P` for integrable `g`.
 * `ProbabilityTheory.HasCondDistrib.ae_comp_prodMk_iff`: a measurable property of `(X, Y)` holds
   almost surely if and only if it holds for almost every `y` under almost every conditional law.
+* `ProbabilityTheory.HasCondDistrib.ae_apply_singleton_ne_zero`: for a countable space of `Y`,
+  almost surely the conditional mass `κ (X ω) {Y ω}` of the observed value of `Y` is positive.
 * `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff`: `g (X, Y)` is integrable if and
   only if `g` is integrable for the joint law `P.map X ⊗ₘ κ`.
 * `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff_ae_integrable`: for a strongly
@@ -179,6 +184,19 @@ lemma HasCondDistrib.lintegral_mul_apply_eq_setLIntegral_preimage (h : HasCondDi
   refine (h_eq.trans (lintegral_congr fun ω ↦ ?_)).symm
   exact lintegral_indicator_const ht (f (X ω))
 
+/-- **Division by the conditional probability of the observed value.** If `κ` is the conditional
+distribution of `Y` given `X`, for `Y` with values in a countable space with measurable singletons,
+then for a measurable function `g ≥ 0` of both, the integral of `g (X, Y) / κ (X) {Y}` is at most
+that of the sum `∑ y, g (X, y)` over all the values of `Y`. -/
+lemma HasCondDistrib.lintegral_div_apply_singleton_le [Countable 𝓨] [MeasurableSingletonClass 𝓨]
+    (h : HasCondDistrib Y X κ P) {g : 𝓧 × 𝓨 → ℝ≥0∞} (hg : Measurable g) :
+    ∫⁻ ω, g (X ω, Y ω) / κ (X ω) {Y ω} ∂P ≤ ∫⁻ ω, ∑' y, g (X ω, y) ∂P := by
+  rw [h.lintegral_comp_prodMk_eq_lintegral_lintegral (g := fun p ↦ g p / κ p.1 {p.2})
+    (hg.div κ.measurable_apply_singleton)]
+  refine lintegral_mono fun ω ↦ ?_
+  rw [lintegral_countable']
+  exact tsum_le_tsum fun y ↦ ENNReal.mul_le_of_le_div le_rfl
+
 /-- A kernel `κ` is the conditional distribution of `Y` given `X` if and only if, for every
 measurable function `g ≥ 0` of both, `∫ g(X, Y) dP = ∫ (∫ g(X, y) dκ(X)(y)) dP`. -/
 lemma hasCondDistrib_iff_forall_lintegral_eq (hX : AEMeasurable X P) (hY : AEMeasurable Y P) :
@@ -221,6 +239,15 @@ lemma HasCondDistrib.ae_comp_prodMk_iff (h : HasCondDistrib Y X κ P) {p : 𝓧 
     measurableSet_eq_fun (Kernel.measurable_kernel_prodMk_left hp.compl) measurable_const
   rw [← ae_map_iff h.aemeasurable hp, h.map_eq, Measure.ae_compProd_iff hp,
     ae_map_iff h.aemeasurable_fst hset]
+
+/-- If `κ` is the conditional distribution of `Y` given `X`, for `Y` with values in a countable
+space with measurable singletons, then almost surely the conditional probability `κ (X ω) {Y ω}` of
+the observed value of `Y` is positive. -/
+lemma HasCondDistrib.ae_apply_singleton_ne_zero [Countable 𝓨] [MeasurableSingletonClass 𝓨]
+    (h : HasCondDistrib Y X κ P) : ∀ᵐ ω ∂P, κ (X ω) {Y ω} ≠ 0 :=
+  (h.ae_comp_prodMk_iff (p := fun p ↦ κ p.1 {p.2} ≠ 0)
+    (κ.measurable_apply_singleton (measurableSet_singleton 0).compl)).2
+    (ae_of_all _ fun _ ↦ ae_iff_of_countable.2 fun _ hy ↦ hy)
 
 /-- **Integrability under a conditional distribution.** If `κ` is the conditional distribution of
 `Y` given `X`, then for a strongly measurable function `g` of both, `g (X, Y)` is integrable if and
