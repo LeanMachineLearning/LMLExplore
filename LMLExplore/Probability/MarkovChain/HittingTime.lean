@@ -13,6 +13,7 @@ import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
+import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import TauCeti.Probability.MarkovChain.Filtered.StrongMarkov
 
 /-!
@@ -265,40 +266,11 @@ end ProbabilityTheory.Kernel
 
 namespace TauCeti.Probability.IsMarkovChain
 
-open ProbabilityTheory Kernel Finset
+open ProbabilityTheory Kernel
 
 variable {Ω α : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace α] {ℱ : Filtration ℕ mΩ}
   {X : ℕ → Ω → α} {κ : Kernel α α} [IsMarkovKernel κ] {μ : Measure Ω} {τ : Ω → WithTop ℕ}
   {A : Set α}
-
-/-- A telescoping sum up to a time `t` that may be infinite: if `a n + b n = 1 + a (n + 1)` for
-every `n`, then `t + a t` is `a 0` plus the sum of the `b n` over the `n < t`. Both sides are
-infinite for `t = ⊤`. -/
-private lemma toENNReal_add_eq_add_tsum {a b : ℕ → ℝ≥0∞} (h : ∀ n, a n + b n = 1 + a (n + 1))
-    (t : WithTop ℕ) :
-    ENat.toENNReal t + a t.untopA =
-      a 0 + ∑' n : ℕ, {n : ℕ | (n : WithTop ℕ) < t}.indicator b n := by
-  have hs (n : ℕ) : n + a n = a 0 + ∑ k ∈ range n, b k := by
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      calc (n + 1 : ℕ) + a (n + 1) = n + (1 + a (n + 1)) := by push_cast; ring
-      _ = (n + a n) + b n := by rw [← h, add_assoc]
-      _ = _ := by rw [ih, sum_range_succ, add_assoc]
-  rcases eq_or_ne t ⊤ with rfl | ht
-  · -- the sum is at least every `n`
-    refine ((congrArg (· + _) ENat.toENNReal_top).trans (top_add _)).trans
-      (ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_).symm
-    obtain ⟨n, hn⟩ := exists_nat_ge r
-    calc (r : ℝ≥0∞) ≤ n := mod_cast hn
-    _ ≤ a 0 + ∑ k ∈ range n, b k := le_self_add.trans (hs n).le
-    _ ≤ _ := by
-      gcongr
-      simpa using sum_le_tsum (f := b) (range n)
-  · obtain ⟨n, rfl⟩ := WithTop.exists_eq_natCast_of_ne_top ht
-    have hset : {k : ℕ | (k : WithTop ℕ) < (n : WithTop ℕ)} = range n := by ext; simp
-    rw [hset, ← _root_.tsum_subtype, (range n).tsum_subtype' b, ← hs]
-    simp
 
 omit mΩ [MeasurableSpace α] in
 /-- The equation of the hitting times of `A` for one path: with `F n` and `G n` the first times
@@ -420,8 +392,12 @@ theorem lintegral_meanHittingTime_add_setLIntegral_occupation (h : IsMarkovChain
     ← lintegral_add_lintegral_hittingAfter_stoppedValue h hτ hA]
   rw [← lintegral_add_left hF, ← lintegral_add_left hτm]
   -- the equality of the integrands is the telescoping sum of the equation for one path
-  exact lintegral_congr fun ω ↦ (toENNReal_add_eq_add_tsum
-    (toENNReal_hittingAfter_processShift_add X A · ω) (τ ω)).symm
+  refine lintegral_congr fun ω ↦ ?_
+  have hsum := ENNReal.mul_toENNReal_add_eq_add_tsum_indicator one_ne_zero
+    (toENNReal_hittingAfter_processShift_add X A · ω) (τ ω)
+  rw [one_mul] at hsum
+  -- the value at `τ ω` is the stopped value, by definition
+  exact hsum.symm
 
 variable [MeasurableSingletonClass α]
 
