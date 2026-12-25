@@ -33,7 +33,8 @@ last term vanishes.
 
 In the namespace `MeasureTheory.Measure`:
 
-* `ofReal_inner_sub_vecLogPartition_le_klDiv`: the variational lower bound on `KL(R, ρ_η)`.
+* `ofReal_inner_sub_vecLogPartition_le_klDiv`: the variational lower bound on `KL(R, ρ_η)`, for a
+  statistic with values in any real Hilbert space.
 * `klDiv_vecExpFamily_le_klDiv_of_integral_eq`: `ρ_η₀` minimizes the relative entropy to a member
   among the laws with its mean of the statistic.
 * `klDiv_vecExpFamily_eq_zero_iff`: `KL(ρ_η, ρ_η') = 0` if and only if `⟪η' - η, T⟫` is almost
@@ -106,17 +107,14 @@ theorem klDiv_vecExpFamily_eq_zero_iff (hη : η ∈ ρ.vecIntegrableExpSet T)
     rw [add_sub_cancel] at h
     exact h.symm
 
-section FiniteDimensional
+/-! ### The variational lower bound -/
 
-variable [FiniteDimensional ℝ E]
-
-/-! ### The variational lower bound and the minimality at a fixed mean -/
-
-/-- **The variational lower bound on the relative entropy to a member.** For a probability measure
-`R` that integrates the statistic, and `η` and `η'` with integrable exponential moments,
-`⟪η' - η, ∫ T dR⟫ - (ψ(η') - ψ(η)) ≤ KL(R, ρ_η)`. -/
-theorem ofReal_inner_sub_vecLogPartition_le_klDiv [IsProbabilityMeasure R] (hT : Integrable T R)
-    (hη : η ∈ ρ.vecIntegrableExpSet T) (hη' : η' ∈ ρ.vecIntegrableExpSet T) :
+/-- **The variational lower bound on the relative entropy to a member.** For a statistic with values
+in a real Hilbert space, a probability measure `R` that integrates it, and `η` and `η'` with
+integrable exponential moments, `⟪η' - η, ∫ T dR⟫ - (ψ(η') - ψ(η)) ≤ KL(R, ρ_η)`. -/
+theorem ofReal_inner_sub_vecLogPartition_le_klDiv [CompleteSpace E] [IsProbabilityMeasure R]
+    (hT : Integrable T R) (hη : η ∈ ρ.vecIntegrableExpSet T)
+    (hη' : η' ∈ ρ.vecIntegrableExpSet T) :
     ENNReal.ofReal (⟪η' - η, ∫ x, T x ∂R⟫ -
       (ρ.vecLogPartition T η' - ρ.vecLogPartition T η)) ≤ klDiv R (ρ.vecExpFamily T η) := by
   rcases eq_zero_or_neZero ρ with rfl | hρ
@@ -128,6 +126,12 @@ theorem ofReal_inner_sub_vecLogPartition_le_klDiv [IsProbabilityMeasure R] (hT :
       (by rwa [vecIntegrableExpSet_vecExpFamily hη, mem_preimage]))
   rwa [integral_inner hT, ← vecLogPartition_def, vecLogPartition_vecExpFamily hη hmem,
     add_sub_cancel] at h
+
+section FiniteDimensional
+
+variable [FiniteDimensional ℝ E]
+
+/-! ### The minimality at a fixed mean -/
 
 /-- The relative entropy between two members through the mean of the statistic, a finite value. -/
 private lemma klDiv_vecExpFamily_eq_ofReal_inner (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
