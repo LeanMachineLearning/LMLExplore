@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LeanMachineLearning.ForMathlib.Probability.Kernel.IonescuTulcea.Traj
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 public import Mathlib.Probability.ProductMeasure
@@ -42,6 +43,10 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
 
 * `ProbabilityTheory.wordProb_eq_measure_preimage_initSeg`, `ProbabilityTheory.wordProb_eq_map`: it
   is the mass of a cylinder, and the mass of a word under the law of the first `n` letters.
+* `ProbabilityTheory.wordProb_smul`, `ProbabilityTheory.wordProb_sum`: the probability of a word
+  under a multiple and under a sum of measures, hence under a mixture of countably many laws.
+* `ProbabilityTheory.wordProb_trajMeasureFin`: for letters with given conditional laws, Markov
+  kernels, it is the product of the conditional probabilities of the letters.
 * `ProbabilityTheory.wordProb_infinitePi`: for independent letters it is the product of the
   probabilities of the letters.
 * `ProbabilityTheory.tsum_wordProb_update`: on a countable alphabet, the probabilities of the words
@@ -71,7 +76,8 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
 
 The definition, its first properties and the two inequalities are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/WordProb.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`.
+at commit `6db2ef6`, and the probability of a word under `Kernel.trajMeasureFin` from
+`EValuesResearch/Results/DependentNulls/Universal.lean` at the same commit.
 -/
 
 public section
@@ -127,11 +133,44 @@ lemma wordProb_ne_top (P : Measure (ℕ → A)) [IsFiniteMeasure P] (n : ℕ) (�
     wordProb P n ω ≠ ∞ :=
   measure_ne_top _ _
 
+/-- Multiplying a measure by a constant multiplies the probabilities of the words. -/
+@[simp]
+lemma wordProb_smul (c : ℝ≥0∞) (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) :
+    wordProb (c • P) n ω = c * wordProb P n ω := by
+  simp [wordProb_def]
+
+/-- The probability of a word under a sum of measures is the sum of its probabilities. -/
+lemma wordProb_sum [MeasurableSingletonClass A] {ι : Type*} (P : ι → Measure (ℕ → A)) (n : ℕ)
+    (ω : ℕ → A) : wordProb (Measure.sum P) n ω = ∑' i, wordProb (P i) n ω := by
+  simp_rw [wordProb_eq_measure_preimage_initSeg]
+  exact Measure.sum_apply _ (measurable_initSeg n (measurableSet_singleton _))
+
 /-- The probability of the first `n` letters of a sequence only depends on these letters. -/
 lemma dependsOn_wordProb (P : Measure (ℕ → A)) (n : ℕ) : DependsOn (wordProb P n) (Iio n) := by
   intro ω ω' h
   rw [wordProb_eq_measure_preimage_initSeg, wordProb_eq_measure_preimage_initSeg,
     dependsOn_initSeg n h]
+
+/-- **Letters with given conditional laws.** Under LML's law `Kernel.trajMeasureFin κ`, for which
+the letter `t` has the conditional law `κ t` given the first `t` letters, the probability of a word
+is the product of the conditional probabilities of its letters. -/
+lemma wordProb_trajMeasureFin [MeasurableSingletonClass A] (κ : (n : ℕ) → Kernel (Fin n → A) A)
+    [∀ n, IsMarkovKernel (κ n)] (n : ℕ) (ω : ℕ → A) :
+    wordProb (Kernel.trajMeasureFin (X := fun _ ↦ A) κ) n ω =
+      ∏ t ∈ Finset.range n, κ t (initSeg t ω) {ω t} := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have h_inter : {η : ℕ → A | ∀ i < n + 1, η i = ω i} =
+        initSeg n ⁻¹' {initSeg n ω} ∩ (fun η ↦ η n) ⁻¹' {ω n} := by
+      ext η
+      simp only [mem_ofPred_eq, Nat.forall_lt_succ_right]
+      simp [funext_iff, Fin.forall_iff]
+    have h_cond := Kernel.hasCondDistrib_trajMeasureFin (X := fun _ ↦ A) (κ' := κ) n
+    rw [← initSeg_def] at h_cond
+    rw [Finset.prod_range_succ, ← ih, wordProb_def, h_inter, wordProb_eq_measure_preimage_initSeg]
+    exact h_cond.measure_inter_preimage_eq_mul_of_eqOn_const (measurableSet_singleton _) (by simp)
+      (measurableSet_singleton _)
 
 /-- **Independent letters.** If the letters are independent, the letter `i` with law `μ i`, the
 probability of a word is the product of the probabilities of its letters. For an i.i.d. sequence,

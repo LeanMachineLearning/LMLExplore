@@ -13,6 +13,7 @@ import LMLExplore.InformationTheory.KrichevskyTrofimov
 import LMLExplore.InformationTheory.MethodOfTypes
 import LMLExplore.MeasureTheory.Function.LocallyIntegrable
 import LMLExplore.MeasureTheory.SpecificCodomains.Pi
+import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 
 /-!
 # Portfolio selection and Cover's universal portfolio
@@ -481,38 +482,26 @@ private lemma prod_le_choose_mul_integral_prod_dirichletMeasurePi_one (hu : u �
   have := nonempty_of_mem_simplex hu
   set k := Fintype.card α
   have hk : 1 ≤ k := Fintype.card_pos
-  -- the method of types
-  refine (prod_apply_le_prod_typeCount_div_pow (mem_simplex_iff.1 hu).1
-    (mem_simplex_iff.1 hu).2.le j).trans ?_
   -- the mean of the wealths on the Kelly market `j` is a moment of the Dirichlet law, which is
-  -- `(k - 1)! ∏ a, (typeCount j a)! / (n + k - 1)!`
-  simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
-  rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_pos) (typeCount j)]
-  have hG (m : ℕ) : Gamma ((m : ℝ) + 1) = m ! := Gamma_nat_eq_factorial m
-  have hk' : (∑ _a : α, (1 : ℝ)) = ((k - 1 : ℕ) : ℝ) + 1 := by
-    rw [Nat.cast_sub hk]
-    simp [k]
-  have hkn : ((k - 1 : ℕ) : ℝ) + 1 + ∑ a, (typeCount j a : ℝ) = ((n + k - 1 : ℕ) : ℝ) + 1 := by
-    rw [← Nat.cast_sum, sum_typeCount, Fintype.card_fin, Nat.cast_sub hk]
-    rw [Nat.cast_sub (by omega)]
-    push_cast
-    ring
-  rw [hk', hkn, hG, hG]
-  simp only [add_comm (1 : ℝ), hG, Gamma_one, div_one]
-  -- the multinomial bound
-  have hm := Nat.prod_div_pow_le_prod_factorial_div (R := ℝ) univ (typeCount j)
-  rw [sum_typeCount, Fintype.card_fin] at hm
-  refine hm.trans (le_of_eq ?_)
-  have hc := Nat.choose_mul_factorial_mul_factorial (show k - 1 ≤ n + k - 1 by omega)
-  rw [show n + k - 1 - (k - 1) = n by omega] at hc
-  have hc' : ((n + k - 1).choose (k - 1) : ℝ) * (k - 1)! * n ! = (n + k - 1)! := by
-    exact_mod_cast hc
-  have h₁ : ((n + k - 1)! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
-  have h₂ : (n ! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
-  have h₃ : ((n + k - 1).choose (k - 1) : ℝ) ≠ 0 :=
-    Nat.cast_ne_zero.2 (Nat.choose_pos (by omega)).ne'
-  rw [← hc']
-  field_simp
+  -- `∏ a, (typeCount j a)! / (k ⋯ (k + n - 1))`
+  have h_int : ∫ y, ∏ i, y (j i) ∂dirichletMeasurePi (fun _ : α ↦ (1 : ℝ)) =
+      (∏ a, ((typeCount j a)! : ℝ)) / k.ascFactorial n := by
+    have hG := prod_range_add_mul_Gamma (s := (k : ℝ)) (by positivity) n
+    have hG_pos : 0 < Gamma (k : ℝ) := Gamma_pos_of_pos (by positivity)
+    have hG_nat (m : ℕ) : Gamma (1 + (m : ℝ)) = m ! := by rw [add_comm, Gamma_nat_eq_factorial]
+    have h_card : ∑ _a : α, (1 : ℝ) = k := by simp [k]
+    have h_sum : ∑ a, (typeCount j a : ℝ) = n := by
+      rw [← Nat.cast_sum, sum_typeCount, Fintype.card_fin]
+    simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
+    rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_pos) (typeCount j), h_card, h_sum, ← hG]
+    simp_rw [hG_nat, Gamma_one, div_one, Nat.ascFactorial_eq_prod_range, Nat.cast_prod,
+      Nat.cast_add]
+    field_simp
+  have h := Nat.prod_pow_le_choose_mul_prod_factorial_div_ascFactorial univ (typeCount j)
+    (fun a _ ↦ (mem_simplex_iff.1 hu).1 a) (mem_simplex_iff.1 hu).2.le
+  rw [sum_typeCount, Fintype.card_fin, card_univ, ← prod_comp_eq_prod_pow_typeCount] at h
+  rwa [h_int, show n + k - 1 = n + (k - 1) by omega, ← Nat.choose_symm_add,
+    show n + (k - 1) = k + n - 1 by omega]
 
 /-- **The universal portfolio with the uniform prior** [Ora, Theorem 10.1]. Let the market vectors
 `w t` be nonnegative, and let each portfolio `x t` be the mean of the constantly rebalanced
