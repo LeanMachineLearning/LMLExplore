@@ -39,9 +39,10 @@ bandits `ν θ` with seeds of law `π`, by `LMLExplore.Identification.IsDeltaCor
   `LMLExplore.Identification.outputMeasure_comapDelayObs_seededBandit`: the expected stopping times,
   the joint laws of the stopped history and of the output, and the laws of the output agree.
 * `Learning.IdentAlg.IsRun.bandit_of_comapObs`,
-  `LMLExplore.Identification.expectedStoppingTime_comapObs_seededBandit_eq_bandit`,
-  `LMLExplore.Identification.map_histOutputMeasure_comapObs_seededBandit_eq_bandit`: the same for an
-  algorithm that ignores the seeds.
+  `LMLExplore.Identification.expectedStoppingTime_comapObs_seededBandit`,
+  `LMLExplore.Identification.map_histOutputMeasure_comapObs_seededBandit`,
+  `LMLExplore.Identification.outputMeasure_comapObs_seededBandit`: the same for an algorithm that
+  ignores the seeds.
 
 ## Implementation notes
 
@@ -76,8 +77,7 @@ theorem bandit_of_comapObs {A : IdentAlg Unit 𝓐 𝓨 𝓓}
     A.IsRun (Environment.bandit ν) (noObs Ω) X Y out P := by
   have h_seq := h.isAlgEnvSeq
   rw [alg_comapObs] at h_seq
-  -- by definition, `Hist.mapObs` maps the history to that of the images of the observations
-  exact h.of_comap h_seq.bandit_of_comapObs fun _ _ ↦ rfl
+  exact h.of_comap h_seq.bandit_of_comapObs (Hist.mapObs_unit_history O X Y)
 
 /-- **Seeds seen after the action.** A run in the bandit with seeds of an identification algorithm
 that uses the seed of a round only after the action of this round is a run, with the same output, in
@@ -102,21 +102,30 @@ variable (π ν) (A : IdentAlg Unit 𝓐 𝓨 𝓓)
 
 /-- The expected stopping time in the bandit with seeds of the algorithm that ignores the seeds and
 applies `A` is that of `A` in the bandit without seeds. -/
-theorem expectedStoppingTime_comapObs_seededBandit_eq_bandit :
+theorem expectedStoppingTime_comapObs_seededBandit :
     expectedStoppingTime (A.comapObs fun _ ↦ ()) (Environment.seededBandit π ν) =
       expectedStoppingTime A (Environment.bandit ν) :=
   have h := isRun_runMeasure (A.comapObs fun _ ↦ ()) (Environment.seededBandit π ν)
-  expectedStoppingTime_comap h.isAlgEnvSeq h.bandit_of_comapObs.isAlgEnvSeq fun _ _ ↦ rfl
+  expectedStoppingTime_comap h.isAlgEnvSeq h.bandit_of_comapObs.isAlgEnvSeq
+    (Hist.mapObs_unit_history _ _ _)
 
 /-- The joint law of the stopped history and of the output of `A` in the bandit without seeds is the
 image, by the map that forgets the seeds, of that of the algorithm that ignores the seeds and
 applies `A` in the bandit with seeds. -/
-theorem map_histOutputMeasure_comapObs_seededBandit_eq_bandit :
+theorem map_histOutputMeasure_comapObs_seededBandit :
     (histOutputMeasure (A.comapObs fun _ ↦ ()) (Environment.seededBandit π ν)).map
         (Prod.map (Sigma.map id fun _ ↦ Hist.mapObs fun _ ↦ ()) id) =
       histOutputMeasure A (Environment.bandit ν) :=
   have h := isRun_runMeasure (A.comapObs fun _ ↦ ()) (Environment.seededBandit π ν)
-  h.map_histOutputMeasure_comap h.bandit_of_comapObs.isAlgEnvSeq fun _ _ ↦ rfl
+  h.map_histOutputMeasure_comap h.bandit_of_comapObs.isAlgEnvSeq
+    (Hist.mapObs_unit_history _ _ _)
+
+/-- The law of the output in the bandit with seeds of the algorithm that ignores the seeds and
+applies `A` is that of `A` in the bandit without seeds. -/
+theorem outputMeasure_comapObs_seededBandit :
+    (A.comapObs fun _ ↦ ()).outputMeasure (Environment.seededBandit π ν) =
+      A.outputMeasure (Environment.bandit ν) :=
+  outputMeasure_comap (map_histOutputMeasure_comapObs_seededBandit π ν A)
 
 end IgnoreSeeds
 

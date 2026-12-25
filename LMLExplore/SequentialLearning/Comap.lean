@@ -98,6 +98,12 @@ observations of the actions `A` and of the pairs of `Y` and `O`. -/
 lemma Hist.delayObs_history (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → 𝓐) (Y : ℕ → Ω → 𝓨) (n : ℕ) (ω : Ω) :
     (history O A Y n ω).delayObs = history (noObs Ω) A (fun n ω ↦ (Y n ω, O n ω)) n ω := (rfl)
 
+/-- Forgetting the observations maps the history of the processes `O`, `A`, `Y` to the history
+without observations of the actions `A` and of the feedbacks `Y`. -/
+@[simp]
+lemma Hist.mapObs_unit_history (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → 𝓐) (Y : ℕ → Ω → 𝓨) (n : ℕ) (ω : Ω) :
+    (history O A Y n ω).mapObs (fun _ ↦ ()) = history (noObs Ω) A Y n ω := (rfl)
+
 /-! ### Algorithms -/
 
 /-- The algorithm with observations that plays `alg` on the past rounds, with the pairs of a

@@ -109,7 +109,10 @@ noncomputable abbrev comapObs (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (f : 𝓞' → 
     (hf : Measurable f := by fun_prop) : IdentAlg 𝓞' 𝓐 𝓨 𝓓 :=
   A.comap (fun _ ↦ Hist.mapObs f) (fun _ ↦ by fun_prop) f hf
 
+-- `alg_comapObs` and `alg_comapDelayObs` have a high priority: `comapObs` and `comapDelayObs` are
+-- reducible, so `alg_comap` applies to them too
 /-- The sampling rule of `A.comapObs f hf` is `A.alg.comapObs f hf`. -/
+@[simp high]
 lemma alg_comapObs : (A.comapObs f hf).alg = A.alg.comapObs f hf := (rfl)
 
 /-- The identification algorithm with observations that applies the rules of `A` to the past rounds,
@@ -119,6 +122,7 @@ noncomputable abbrev comapDelayObs (A : IdentAlg Unit 𝓐 (𝓨 × 𝓞) 𝓓) 
   A.comap (fun _ ↦ Hist.delayObs) (fun _ ↦ by fun_prop) (fun _ ↦ ()) measurable_const
 
 /-- The sampling rule of `A.comapDelayObs` is `A.alg.comapDelayObs`. -/
+@[simp high]
 lemma alg_comapDelayObs (A : IdentAlg Unit 𝓐 (𝓨 × 𝓞) 𝓓) :
     A.comapDelayObs.alg = A.alg.comapDelayObs := by
   rw [alg_comap, Algorithm.comapDelayObs_def]
