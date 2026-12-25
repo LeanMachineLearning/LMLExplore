@@ -75,6 +75,7 @@ noncomputable def after (alg : Algorithm 𝓞 𝓐 𝓨) (x : Hist 𝓞 𝓐 �
   policy n := (alg.policy (m + n)).comap (fun p ↦ (Fin.append x p.1, p.2)) (by fun_prop)
 
 /-- The policy at round `n` of the algorithm after a history `x` of `m` rounds. -/
+@[simp]
 lemma policy_after_apply (alg : Algorithm 𝓞 𝓐 𝓨) (x : Hist 𝓞 𝓐 𝓨 m) (h : Hist 𝓞 𝓐 𝓨 n) (o : 𝓞) :
     (alg.after x).policy n (h, o) = alg.policy (m + n) (Fin.append x h, o) :=
   (rfl)
@@ -94,11 +95,13 @@ noncomputable def after (env : Environment 𝓞 𝓐 𝓨) (x : Hist 𝓞 𝓐 �
     (by fun_prop)
 
 /-- The law of the observation of round `n` in the environment after a history `x` of `m` rounds. -/
+@[simp]
 lemma obs_after_apply (env : Environment 𝓞 𝓐 𝓨) (x : Hist 𝓞 𝓐 𝓨 m) (h : Hist 𝓞 𝓐 𝓨 n) :
     (env.after x).obs n h = env.obs (m + n) (Fin.append x h) :=
   (rfl)
 
 /-- The law of the feedback of round `n` in the environment after a history `x` of `m` rounds. -/
+@[simp]
 lemma feedback_after_apply (env : Environment 𝓞 𝓐 𝓨) (x : Hist 𝓞 𝓐 𝓨 m) (h : Hist 𝓞 𝓐 𝓨 n)
     (o : 𝓞) (a : 𝓐) :
     (env.after x).feedback n ((h, o), a) = env.feedback (m + n) ((Fin.append x h, o), a) :=

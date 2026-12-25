@@ -18,9 +18,14 @@ explores for `m` rounds and then commits to a choice made from its observations 
 Its first `m` rounds have the policies of `alg` (`Learning.Algorithm.policy_switch_of_lt`), so that
 they are a run of `alg` in every environment, by LML's
 `Learning.IsAlgEnvSeq.isAlgEnvSeqUntil_of_policy_eq`. After the history `x` of these rounds it
-continues as `alg' x` (`Learning.Algorithm.after_switch`). So, given an event of the first `m`
-rounds on which the algorithm chosen is a fixed one, the next rounds are a run of this algorithm, by
-`Learning.IsAlgEnvSeq.shift_cond`, in the environment that is present after the round `m`.
+continues as `alg' x` (`Learning.Algorithm.after_switch`).
+
+Consider a run in an environment `env`, and the event that the history of the first `m` rounds lies
+in a measurable set `s` such that, for all `x ∈ s`, `alg' x` is a fixed algorithm `alg''` and `env`
+continues as a fixed environment `env'`, that is, `env.after x = env'`. Given this event, the next
+rounds are a run of `alg''` in `env'`, by `Learning.IsAlgEnvSeq.shift_cond`. The condition on `env`
+holds for example if the kernels of `env` are those of a stationary environment `env'` from the
+round `m` on (`Learning.Environment.after_eq_of_forall_ge`).
 
 ## Main definitions
 
@@ -79,7 +84,9 @@ noncomputable def switch (alg : Algorithm 𝓞 𝓐 𝓨) (m : ℕ) (alg' : Hist
     else alg.policy n
   isMarkovKernel_policy n := by
     split_ifs with hn
-    · exact ⟨fun p ↦ ((alg' _).isMarkovKernel_policy (n - m)).isProbabilityMeasure _⟩
+    · refine ⟨fun p ↦ ?_⟩
+      rw [Kernel.comap_apply, Kernel.coe_mk]
+      infer_instance
     · infer_instance
 
 variable {alg : Algorithm 𝓞 𝓐 𝓨} {alg' : Hist 𝓞 𝓐 𝓨 m → Algorithm 𝓞 𝓐 𝓨}
@@ -87,11 +94,13 @@ variable {alg : Algorithm 𝓞 𝓐 𝓨} {alg' : Hist 𝓞 𝓐 𝓨 m → Algo
 
 /-- Before the round `m`, the policies of the algorithm that switches after `m` rounds are those of
 the first algorithm. -/
+@[simp]
 lemma policy_switch_of_lt (hn : n < m) : (alg.switch m alg' halg').policy n = alg.policy n := by
   simp only [switch, hn.not_ge, dite_false]
 
 /-- From the round `m` on, the policies of the algorithm that switches after `m` rounds are those of
 the algorithm chosen by the history of the first `m` rounds, for the rounds since then. -/
+@[simp]
 lemma policy_switch_apply_of_le (hn : m ≤ n) (h : Hist 𝓞 𝓐 𝓨 n) (o : 𝓞) :
     (alg.switch m alg' halg').policy n (h, o) =
       (alg' fun i ↦ h (Fin.castLE hn i)).policy (n - m)

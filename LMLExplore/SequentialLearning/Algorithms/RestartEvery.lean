@@ -84,6 +84,7 @@ noncomputable def restartEvery (alg : Algorithm 𝓞 𝓐 𝓨) (N : ℕ) : Algo
 
 /-- At round `n`, the algorithm that starts again every `N` rounds has the policy of the round
 `n % N`, for the last `n % N` rounds. -/
+@[simp]
 lemma policy_restartEvery_apply (alg : Algorithm 𝓞 𝓐 𝓨) (N : ℕ) (h : Hist 𝓞 𝓐 𝓨 n) (o : 𝓞) :
     (alg.restartEvery N).policy n (h, o) = alg.policy (n % N)
       (fun i ↦ h ⟨n - n % N + i, by have := n.mod_le N; omega⟩, o) :=
