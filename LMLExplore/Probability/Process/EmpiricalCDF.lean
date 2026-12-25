@@ -47,9 +47,9 @@ of the first `t` measures, and the empirical measure for `empiricalCDF x t`.
 * `ProbabilityTheory.measure_averageCDF`, `ProbabilityTheory.measure_empiricalCDF`: the measures of
   these Stieltjes functions are the average of the first `t` probability measures and the empirical
   measure.
-* `Measurable.averageCDF`, `Measurable.empiricalCDF`: measurability of the values at a point, in the
-  measures and in the terms of the sequence. For a sequence whose term `X n` is known at time
-  `n + 1`, the empirical distribution function is adapted
+* `ProbabilityTheory.measurable_averageCDF`, `ProbabilityTheory.measurable_empiricalCDF`:
+  measurability of the values at a point, in the measures and in the terms of the sequence. For a
+  sequence whose term `X n` is known at time `n + 1`, the empirical distribution function is adapted
   (`ProbabilityTheory.adapted_empiricalCDF`), and for an adapted sequence of random measures, as the
   conditional laws given the past, the average of the first `t + 1` distribution functions is
   measurable at time `t` (`ProbabilityTheory.measurable_averageCDF_add_one`).
@@ -213,24 +213,24 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → ℝ} {H : �
 
 /-- The average at `v` of the distribution functions of `t` random probability measures is
 measurable. -/
-lemma _root_.Measurable.averageCDF [∀ s ω, IsProbabilityMeasure (H s ω)]
+lemma measurable_averageCDF [∀ s ω, IsProbabilityMeasure (H s ω)]
     (hH : ∀ s < t, Measurable (H s)) (v : ℝ) : Measurable fun ω ↦ averageCDF (H · ω) t v := by
   simp_rw [averageCDF_apply]
   exact (Finset.measurable_fun_sum _ fun s hs ↦ (hH s (mem_range.1 hs)).cdf v).div_const _
 
 /-- The empirical distribution function at `v` of the first `t` terms of a random sequence is
 measurable. -/
-lemma _root_.Measurable.empiricalCDF (hX : ∀ s < t, Measurable (X s)) (v : ℝ) :
+lemma measurable_empiricalCDF (hX : ∀ s < t, Measurable (X s)) (v : ℝ) :
     Measurable fun ω ↦ empiricalCDF (X · ω) t v := by
   simp_rw [empiricalCDF_def]
-  exact Measurable.averageCDF (H := fun s ω ↦ Measure.dirac (X s ω))
+  exact measurable_averageCDF (H := fun s ω ↦ Measure.dirac (X s ω))
     (fun s hs ↦ Measure.measurable_dirac.comp (hX s hs)) v
 
 /-- If the terms `X n` of a sequence are `ℱ (n + 1)`-measurable, then the empirical distribution
 function of the first `t` terms is `ℱ t`-measurable. -/
 lemma adapted_empiricalCDF {ℱ : Filtration ℕ mΩ} (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (v : ℝ) :
     Adapted ℱ fun t ω ↦ empiricalCDF (X · ω) t v := fun _ ↦
-  Measurable.empiricalCDF (fun s hs ↦ (hX s).mono (ℱ.mono (Nat.succ_le_of_lt hs)) le_rfl) v
+  measurable_empiricalCDF (fun s hs ↦ (hX s).mono (ℱ.mono (Nat.succ_le_of_lt hs)) le_rfl) v
 
 /-- If the random probability measures `H n` are `ℱ n`-measurable, for instance the conditional laws
 given `ℱ n` of the terms of a sequence, then the average of the first `t + 1` distribution functions
@@ -238,7 +238,7 @@ is `ℱ t`-measurable. -/
 lemma measurable_averageCDF_add_one [∀ s ω, IsProbabilityMeasure (H s ω)] {ℱ : Filtration ℕ mΩ}
     (hH : Adapted ℱ H) (t : ℕ) (v : ℝ) :
     Measurable[ℱ t] fun ω ↦ averageCDF (H · ω) (t + 1) v :=
-  Measurable.averageCDF (fun _ hs ↦ hH.measurable_le (Nat.lt_succ_iff.1 hs)) v
+  measurable_averageCDF (fun _ hs ↦ hH.measurable_le (Nat.lt_succ_iff.1 hs)) v
 
 /-! ### Suprema over the points -/
 
@@ -264,7 +264,7 @@ theorem measurable_ciSup_empiricalCDF_averageCDF {φ : ℝ → ℝ → ℝ} (hφ
     Measurable fun ω ↦ ⨆ v, φ (empiricalCDF (X · ω) t v) (averageCDF (H · ω) t v) := by
   simp_rw [ciSup_empiricalCDF_averageCDF_eq_ciSup_ratCast hφ]
   exact .iSup fun q ↦ hφ.measurable.comp
-    ((Measurable.empiricalCDF hX q).prodMk (Measurable.averageCDF hH q))
+    ((measurable_empiricalCDF hX q).prodMk (measurable_averageCDF hH q))
 
 /-! ### Cuts of the line -/
 
@@ -282,7 +282,7 @@ lemma measurable_quantile_measure_averageCDF
   have hpair : Measurable fun ω : Ω ↦ (ω, (⟨u, hu⟩ : Set.Ioo (0 : ℝ) 1)) :=
     measurable_id.prodMk measurable_const
   have hquantile := Measure.measurable_quantile_cdf_family _ hmeas hprob
-  exact (hquantile.comp hpair :)
+  simpa only [Function.comp_def] using hquantile.comp hpair
 
 /-- **Cuts of the line.** Let `F` be the average of the distribution functions of `t` random
 measures. For `k ≠ 0` there are `k - 1` random points, in nondecreasing order, that cut the line
@@ -304,7 +304,7 @@ theorem exists_measurable_cut_averageCDF (hH : ∀ v, Measurable fun ω ↦ aver
     fun I hI h ↦ hI.measureReal_le_one_div_of_forall_quantile_notMem hk fun i hi hik ↦ ?_⟩⟩
   · refine Measure.monotoneOn_quantile _ (hlevel i) (hlevel j) ?_
     gcongr
-    exact hij
+    exact Fin.val_fin_le.2 hij
   · simpa [Nat.sub_add_cancel hi] using h ⟨i - 1, by omega⟩
 
 end Measurability
