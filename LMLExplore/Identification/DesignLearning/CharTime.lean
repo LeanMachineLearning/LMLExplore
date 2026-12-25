@@ -5,15 +5,21 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Bandits.Instances
 public import LMLExplore.Identification.DesignLearning.Classes
 public import LMLExplore.Identification.Task.RealLaws
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
+public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 import LMLExplore.Identification.Task.BestArm.Basic
 import LMLExplore.Identification.Task.BestArm.DesignRate
 import LMLExplore.Identification.Task.BestArm.RealLaws
 import LMLExplore.Identification.Task.DesignRate.ExpFamily
+import LMLExplore.Identification.Task.DesignRate.VecExpFamily
 import LMLExplore.Identification.Task.Expert.ExpFamily
+import LMLExplore.Identification.Task.Expert.VecExpFamily
+import LMLExplore.Identification.Task.GaussianUnknownVariance.BestArm
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Gaussian
 
 /-!
 # Algorithms that attain the characteristic time
@@ -37,6 +43,10 @@ many arms, at least one:
   admissible vectors of means with a single correct answer if the divergences of the families are
   unbounded, and at all the vectors of means with a unique best arm for best arm identification in
   one family [DS26, Corollary 6.21]. Nothing is assumed of the optimal allocations;
+* tasks whose arms are in exponential families with vector statistics, with natural parameters in
+  the interior, at every admissible model with a single correct answer, and best arm identification
+  among Gaussian arms with unknown means and unknown positive variances, at every model. In the
+  latter the algorithms are `δ`-PAC for every `δ > 0` [EVR26, Note 71];
 * best arm identification on a class of real laws with finite means that is convex, and compact for
   the topology of convergence in distribution, and on which the mean is continuous, such as the laws
   on `[0, 1]`, at all the models [DS26, Corollary 6.19]. There the characteristic time is
@@ -58,6 +68,11 @@ In the namespace `LMLExplore.Identification`:
   `IdentTask.exists_identAlg_attainsCharTime_expFamily_of_unbounded`,
   `exists_identAlg_attainsCharTime_baiTask_restrict`: one family of algorithms attains the
   characteristic time on exponential families, in the three cases above.
+* `IdentTask.exists_identAlg_attainsCharTime_vecExpFamily`: one family of algorithms attains the
+  characteristic time on exponential families with vector statistics.
+* `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_gaussianMeanVarBandit_restrict`: one family of
+  algorithms, `δ`-PAC for every `δ > 0`, attains the characteristic time at every model of best arm
+  identification among Gaussian arms with unknown variances.
 * `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_lawBandit_restrict`,
   `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_unitIntervalLaws`: one family of algorithms,
   `δ`-PAC for every `δ > 0`, attains the characteristic time at every model of best arm
@@ -75,6 +90,9 @@ has the experts only, for best arm identification in one family.
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 71.
 -/
 
 public section
@@ -180,6 +198,38 @@ theorem exists_identAlg_attainsCharTime_expFamily_of_unbounded (hT : ∀ a, Meas
 
 end ExpFamily
 
+section VecExpFamily
+
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [Nonempty α] [MeasurableSpace α] [MeasurableSingletonClass α]
+  {m𝓨 : MeasurableSpace 𝓨} [Countable ℐ] [Nonempty ℐ] [MeasurableSpace ℐ]
+  [MeasurableSingletonClass ℐ] {E : α → Type*} [∀ a, NormedAddCommGroup (E a)]
+  [∀ a, InnerProductSpace ℝ (E a)] [∀ a, FiniteDimensional ℝ (E a)] [∀ a, MeasurableSpace (E a)]
+  [∀ a, BorelSpace (E a)] (task : IdentTask α Θ ℐ 𝓨) {ρ : α → Measure 𝓨} {T : (a : α) → 𝓨 → E a}
+  {η : Θ → (a : α) → E a} {S : Set Θ}
+
+/-- **One family of algorithms attains the characteristic time for arms with vector statistics**
+[EVR26, Note 71]. For a task with at least one arm and a nonempty countable set of answers, whose
+arms are at the models of `S` in exponential families with measurable vector statistics, with
+natural parameters in the interior, let the alternatives to every answer be in `S`. There are one
+sampling rule `alg` and identification algorithms `A δ` with that sampling rule, `δ`-correct when
+they stop for every `δ ≥ 0`, which attain the characteristic time at every admissible model of `S`
+with a single correct answer. -/
+theorem exists_identAlg_attainsCharTime_vecExpFamily (hT : ∀ a, Measurable (T a))
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
+    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (h_alt : ∀ j, task.alt j ⊆ S) :
+    ∃ (alg : Algorithm Unit α 𝓨) (A : ℝ → IdentAlg Unit α 𝓨 ℐ), (∀ δ, (A δ).alg = alg) ∧
+      (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
+      ∀ θ ∈ task.M, θ ∈ S → ∀ i, task.correct θ = {i} → task.AttainsCharTime A θ := by
+  obtain ⟨j, N, g, hj, hdet⟩ :=
+    task.exists_isExpert_determinesDesignRate_vecExpFamily hT hν hη h_alt
+  obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
+  exact ⟨alg, A, hA, hcorrect, fun θ hθ hθS i hi ↦ (attainsDesignRate_iff_attainsCharTime
+    (designRate_eq_inv_charTime_vecExpFamily hi hT hν hη (h_alt i) hθS)).1
+    (h θ hθ i hi (hdet θ hθS i))⟩
+
+end VecExpFamily
+
 end IdentTask
 
 /-! ### Best arm identification -/
@@ -269,6 +319,45 @@ theorem exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_unitIntervalLaws :
   exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_lawBandit_restrict isCompact_unitIntervalLaws
     continuousOn_integral_id_unitIntervalLaws convex_image_toMeasure_unitIntervalLaws
     fun _ ↦ integrable_id_of_mem_unitIntervalLaws
+
+/-- **One family of algorithms attains the characteristic time of best arm identification among
+Gaussian arms with unknown variances** [EVR26, Note 71]. In best arm identification, with at least
+one arm, on a set `S` of models of Gaussian arms with unknown means and variances, with positive
+variances, there are one sampling rule `alg` and identification algorithms `A δ` with that sampling
+rule, `δ`-PAC for every `δ > 0`, which attain the characteristic time at every model. -/
+theorem exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_gaussianMeanVarBandit_restrict
+    {S : Set (α → ℝ × ℝ≥0)} (hS : ∀ θ ∈ S, ∀ a, (θ a).2 ≠ 0) :
+    ∃ (alg : Algorithm Unit α ℝ) (A : ℝ → IdentAlg Unit α ℝ α), (∀ δ, (A δ).alg = alg) ∧
+      (∀ δ, 0 < δ → ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict
+        S).IsDeltaPAC (A δ) δ) ∧
+      ∀ θ ∈ ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict S).M,
+        ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict
+          S).AttainsCharTime A θ := by
+  obtain ⟨alg, A, hA, hcorrect, h⟩ := IdentTask.exists_identAlg_attainsCharTime_vecExpFamily
+    ((baiTask (Bandits.gaussianMeanVarBandit (α := α)) fun θ a ↦ (θ a).1).restrict S) (S := S)
+    (ρ := fun _ ↦ gaussianReal 0 1) (T := fun _ ↦ gaussianMeanVarStat)
+    (η := fun θ a ↦ gaussianMeanVarNatParam (θ a).1 (θ a).2)
+    (fun _ ↦ measurable_gaussianMeanVarStat)
+    (fun θ hθ a ↦ by simp [vecExpFamily_gaussianMeanVarNatParam _ (hS θ hθ a)])
+    (fun θ hθ a ↦ gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet _ (hS θ hθ a))
+    fun j ↦ by rw [IdentTask.alt_restrict]; exact Set.inter_subset_right
+  -- every model has a unique best arm, hence a finite characteristic time
+  have h_best (θ) (hθ : θ ∈ ((baiTask Bandits.gaussianMeanVarBandit
+      fun (θ : α → ℝ × ℝ≥0) a ↦ (θ a).1).restrict S).M) :
+      θ ∈ S ∧ ∃ i, ∀ b ≠ i, (θ b).1 < (θ i).1 := by
+    rw [IdentTask.M_restrict, M_baiTask] at hθ
+    exact ⟨hθ.2, hθ.1⟩
+  have h_att (θ) (hθ : θ ∈ ((baiTask Bandits.gaussianMeanVarBandit
+      fun (θ : α → ℝ × ℝ≥0) a ↦ (θ a).1).restrict S).M) :
+      ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict
+        S).AttainsCharTime A θ := by
+    obtain ⟨hθS, i, hi⟩ := h_best θ hθ
+    exact h θ hθ hθS i (by rwa [IdentTask.correct_restrict, correct_baiTask_eq_singleton_iff])
+  refine ⟨alg, A, hA, fun δ hδ ↦ (hcorrect δ hδ.le).isDeltaPAC
+    (fun _ _ ↦ (Set.to_countable _).measurableSet) fun θ hθ ↦ ?_, h_att⟩
+  obtain ⟨hθS, i, hi⟩ := h_best θ hθ
+  exact (h_att θ hθ).stopsAS
+    (charTime_baiTask_gaussianMeanVarBandit_restrict_ne_top hS (hS θ hθS) hi) δ hδ
 
 end BestArm
 
