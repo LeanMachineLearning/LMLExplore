@@ -121,6 +121,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `b ≠ 0`, positive, and is continuous.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
 * `Real.exp_mul_le_one_sub_add_mul_exp`: `exp (t x) ≤ 1 - x + x exp t` for `x ∈ [0, 1]`.
+* `Real.one_sub_add_mul_exp_pos`: `0 < 1 - p + p exp t` for `p ∈ [0, 1]`.
 * `Real.exp_mul_le_one_add_mul_add_mul_sq`: Bennett's bound
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
 * `Real.one_sub_add_mul_exp_le_exp_mul_add`: the moment generating function `1 - p + p exp t` of a
@@ -541,6 +542,12 @@ theorem exp_mul_le_one_sub_add_mul_exp {x : ℝ} (hx : x ∈ Set.Icc 0 1) (t : �
   simpa using convexOn_exp.2 (Set.mem_univ 0) (Set.mem_univ t) (sub_nonneg.2 hx.2) hx.1
     (sub_add_cancel 1 x)
 
+/-- For `p ∈ [0, 1]` and every `t`, the moment generating function `1 - p + p exp t` of a Bernoulli
+law of mean `p` is positive. -/
+theorem one_sub_add_mul_exp_pos {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t : ℝ) :
+    0 < 1 - p + p * exp t :=
+  (exp_pos _).trans_le (exp_mul_le_one_sub_add_mul_exp hp t)
+
 /-- **Bennett's bound on the exponential.** For `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`. -/
 theorem exp_mul_le_one_add_mul_add_mul_sq {b l x : ℝ} (hb : 0 < b) (hl : 0 ≤ l) (hx : x ≤ b) :
@@ -585,7 +592,8 @@ theorem one_sub_add_mul_exp_le_exp_mul_add {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t
       _ = exp (u * q) * (q * exp (u * (1 - q)) + (1 - q) * exp (u * -q)) := by
         have h₂ : exp (u * q) * exp (u * (1 - q)) = exp u := by
           rw [← exp_add]
-          ring_nf
+          congr 1
+          ring
         have h₃ : exp (u * q) * exp (u * -q) = 1 := by
           rw [← exp_add, mul_neg, add_neg_cancel, exp_zero]
         linear_combination -q * h₂ - (1 - q) * h₃
@@ -606,7 +614,8 @@ theorem one_sub_add_mul_exp_le_exp_mul_add {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t
       _ ≤ _ := h
       _ = _ := by
         rw [← exp_add]
-        ring_nf
+        congr 1
+        ring
 
 /-- For `x ≥ -1`, `exp (-x) ≤ 1 - x + x ^ 2`: Bennett's bound `exp u ≤ 1 + u + (e - 2) u ^ 2` for
 `u ≤ 1`, with `e - 2 ≤ 1`. -/

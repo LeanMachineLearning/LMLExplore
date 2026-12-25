@@ -90,9 +90,8 @@ theorem measure_exists_sum_lt_half_mul_sum_sub_le [IsProbabilityMeasure μ] {ℱ
   refine ⟨Set.mem_univ ω, n, Nat.zero_le n, ?_⟩
   -- `log (1 - p + p e⁻¹) ≤ -p + p e⁻¹ ≤ -p / 2`
   have hlog (i : ℕ) : log (1 - P i ω + P i ω * exp (-1)) ≤ -(1 / 2 * P i ω) := by
-    have hpos := (exp_pos _).trans_le (exp_mul_le_one_sub_add_mul_exp (hω i) (-1))
     have hexp := mul_le_mul_of_nonneg_left exp_neg_one_lt_half.le (hω i).1
-    linarith [log_le_sub_one_of_pos hpos]
+    linarith [log_le_sub_one_of_pos (one_sub_add_mul_exp_pos (hω i) (-1))]
   calc log (1 / δ)
     _ ≤ ∑ i ∈ range n, (-1 * X i ω + 1 / 2 * P i ω) := by
       rw [sum_add_distrib, ← mul_sum, ← mul_sum]

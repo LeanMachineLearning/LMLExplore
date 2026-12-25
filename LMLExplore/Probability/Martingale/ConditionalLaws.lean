@@ -36,20 +36,22 @@ the time `k`, is stated separately: `N` is the number of observations with `X k 
 
 ## Main statements
 
-* `ProbabilityTheory.HasCondLaws.isTestSupermartingale_prod_Ico`: the products
-  `∏ k ∈ [m, n), f k (X k)` form a test supermartingale.
-* `ProbabilityTheory.HasCondLaws.measure_inter_exists_le_prod_le`: Ville's inequality for these
-  products, conditionally on the past at the time `m`.
-* `ProbabilityTheory.HasCondLaws.measure_inter_exists_le_sum_mul_sub_log_le`: the exponential
-  inequality for the sums of the `f k (X k) ∈ [0, 1]`, at any real parameter `t`.
-* `ProbabilityTheory.HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sub_le`: Freedman's
-  inequality with the sum of the conditional Bernoulli variances.
-* `ProbabilityTheory.HasCondLaws.measure_inter_exists_observedVariance_le_abs_sub_le`:
-  Freedman's inequality with the observed variance.
-* `ProbabilityTheory.HasCondLaws.measure_inter_exists_le_sum_mul_indicator_sub_log_le`,
-  `ProbabilityTheory.HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_indicator_sub_le`,
-  `ProbabilityTheory.HasCondLaws.measure_inter_exists_observedVariance_indicator_le_abs_sub_le`: the
-  last three inequalities for the number of observations in predictable random sets.
+In the namespace `ProbabilityTheory.HasCondLaws`:
+
+* `isTestSupermartingale_prod_Ico`: the products `∏ k ∈ [m, n), f k (X k)` form a test
+  supermartingale.
+* `measure_inter_exists_le_prod_le`: Ville's inequality for these products, conditionally on the
+  past at the time `m`.
+* `measure_inter_exists_le_sum_mul_sub_log_le`: the exponential inequality for the sums of the
+  `f k (X k) ∈ [0, 1]`, at any real parameter `t`.
+* `measure_inter_exists_add_mul_sum_le_mul_sub_le`: Freedman's inequality with the sum of the
+  conditional Bernoulli variances.
+* `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_le`: Freedman's inequality with the
+  observed variance.
+* `measure_inter_exists_le_sum_mul_indicator_sub_log_le`,
+  `measure_inter_exists_add_mul_sum_le_mul_indicator_sub_le`,
+  `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le`: the last three
+  inequalities for the number of observations in predictable random sets.
 
 ## Implementation notes
 
@@ -214,8 +216,8 @@ theorem HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sub_le (h : HasCondL
     (h.measure_inter_exists_le_sum_mul_sub_log_le hf hf01 hp hℓ hs t)
   filter_upwards [h.ae_forall_mem_Icc_of_integral_eq hf hf01 hp] with ω hpω ⟨hωs, n, hn, hle⟩
   refine ⟨hωs, n, hn, ?_⟩
-  have hlog (k : ℕ) (hk : k ∈ Finset.Ico m n) := (log_le_iff_le_exp ((exp_pos _).trans_le
-    (exp_mul_le_one_sub_add_mul_exp (hpω k (Finset.mem_Ico.1 hk).1) t))).2
+  have hlog (k : ℕ) (hk : k ∈ Finset.Ico m n) := (log_le_iff_le_exp
+    (one_sub_add_mul_exp_pos (hpω k (Finset.mem_Ico.1 hk).1) t)).2
       (one_sub_add_mul_exp_le_exp_mul_add (hpω k (Finset.mem_Ico.1 hk).1) t)
   have hsum := Finset.sum_le_sum hlog
   rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum] at hsum
@@ -230,7 +232,7 @@ observations of index in `[m, n)`, let `N = ∑ k ∈ [m, n), f k (X k)`, with t
 level `ℓ` known at the time `m` and every event `s` of `ℱ m`, the probability of `s` and of
 `φ N (1 - N / T) + ℓ ≤ (lam - φ) |N - A|` for some `n ≥ m` is at most
 `2 ∫⁻ ω in s, exp (-ℓ ω) ∂P`. -/
-theorem HasCondLaws.measure_inter_exists_observedVariance_le_abs_sub_le
+theorem HasCondLaws.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_le
     (h : HasCondLaws X G ℱ P) (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
     (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
     (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hℓ : Measurable[ℱ m] ℓ)
@@ -333,7 +335,7 @@ the sum of the conditional probabilities. For `lam ≥ 0` and `φ = exp lam - 1 
 known at the time `m` and every event `s` of the past `ℱ m`, the probability of `s` and of
 `φ N (1 - N / T) + ℓ ≤ (lam - φ) |N - A|` for some `n ≥ m` is at most `2 ∫⁻ ω in s, exp (-ℓ ω) ∂P`.
 -/
-theorem HasCondLaws.measure_inter_exists_observedVariance_indicator_le_abs_sub_le
+theorem HasCondLaws.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le
     (h : HasCondLaws X G ℱ P)
     (hB : ∀ k ≥ m, MeasurableSet[(ℱ k).prod m𝓧] {q : Ω × 𝓧 | q.2 ∈ B k q.1})
     (hℓ : Measurable[ℱ m] ℓ) (hs : MeasurableSet[ℱ m] s) {lam : ℝ} (hlam : 0 ≤ lam) :
@@ -343,7 +345,8 @@ theorem HasCondLaws.measure_inter_exists_observedVariance_indicator_le_abs_sub_l
       (lam - (exp lam - 1 - lam)) * |∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) -
         ∑ k ∈ Finset.Ico m n, (G k ω).real (B k ω)|}) ≤
       2 * ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P :=
-  h.measure_inter_exists_observedVariance_le_abs_sub_le (measurable_uncurry_indicator_one hB)
+  h.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_le
+    (measurable_uncurry_indicator_one hB)
     (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
     (ae_integral_indicator_one_eq_measureReal hB) hℓ hs hlam
 

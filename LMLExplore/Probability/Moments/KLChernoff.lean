@@ -147,9 +147,7 @@ theorem hasMGFBound_log_one_sub_integral_add_integral_mul_exp [IsProbabilityMeas
     HasMGFBound X (fun t ↦ log (1 - μ[X] + μ[X] * exp t)) Set.univ μ where
   integrable_exp_mul _ _ := integrable_exp_mul_of_mem_Icc hXm hX
   mgf_le t _ := by
-    have hpos : 0 < 1 - μ[X] + μ[X] * exp t := (exp_pos _).trans_le
-      (exp_mul_le_one_sub_add_mul_exp (integral_mem_Icc_of_ae_mem_Icc hXm hX) t)
-    rw [exp_log hpos]
+    rw [exp_log (one_sub_add_mul_exp_pos (integral_mem_Icc_of_ae_mem_Icc hXm hX) t)]
     exact mgf_le_one_sub_integral_add_integral_mul_exp hXm hX t
 
 /-- **Moment generating function of a `[0, 1]`-valued variable**: if `X ∈ [0, 1]` almost surely
