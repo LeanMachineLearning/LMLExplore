@@ -16,8 +16,8 @@ import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
-truncations from above, of logarithms `log (1 + h / c)`, under combinations of measures and under
-Dirac measures
+truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, under
+combinations of measures and under Dirac measures
 
 ## Main statements
 
@@ -56,6 +56,10 @@ Dirac measures
   increments of a random walk whose positive steps need not be integrable.
 * `MeasureTheory.Integrable.tendsto_integral_min`: the means of the truncations `min f n` of an
   integrable real function tend to its mean, under any measure.
+* `MeasureTheory.norm_integral_sub_integral_smul_le`: under a finite measure `μ`, for an almost
+  everywhere strongly measurable function `f` with `‖f‖ ≤ C` almost everywhere and an integrable
+  real weight `χ` that is almost everywhere at most `1`, the integrals of `f` and of `χ • f` differ
+  by at most `(μ.real univ - ∫ χ) * C`.
 * `MeasureTheory.posPart_integral_le_integral_posPart`: the positive part of an integral is at
   most the integral of the positive part.
 * `MeasureTheory.integral_posPart_sub_posPart_le`: under a probability measure,
@@ -497,6 +501,29 @@ theorem Integrable.tendsto_integral_min {f : Ω → ℝ} (hf : Integrable f μ) 
     exact min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))
 
 end Truncation
+
+section Weight
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {μ : Measure α} {f : α → E} {χ : α → ℝ} {C : ℝ}
+
+/-- Under a finite measure `μ`, multiplying an almost everywhere strongly measurable function `f`
+with `‖f‖ ≤ C` almost everywhere by an integrable real weight `χ` that is almost everywhere at most
+`1` changes its integral by at most `(μ.real univ - ∫ χ) * C`. -/
+theorem norm_integral_sub_integral_smul_le [IsFiniteMeasure μ] (hf : AEStronglyMeasurable f μ)
+    (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hχ : Integrable χ μ) (hχ1 : ∀ᵐ x ∂μ, χ x ≤ 1) :
+    ‖∫ x, f x ∂μ - ∫ x, χ x • f x ∂μ‖ ≤ (μ.real Set.univ - ∫ x, χ x ∂μ) * C := by
+  have h1 : μ.real Set.univ - ∫ x, χ x ∂μ = ∫ x, 1 - χ x ∂μ := by
+    simp [integral_sub (integrable_const _) hχ]
+  have hχf : Integrable (fun x ↦ χ x • f x) μ := hχ.smul_bdd C hf hfC
+  rw [← integral_sub (.of_bound hf C hfC) hχf, h1, ← integral_mul_const]
+  refine norm_integral_le_of_norm_le (((integrable_const _).sub hχ).mul_const C) ?_
+  filter_upwards [hfC, hχ1] with x hx hx1
+  have h2 : f x - χ x • f x = (1 - χ x) • f x := by rw [sub_smul, one_smul]
+  rw [h2, norm_smul, Real.norm_of_nonneg (sub_nonneg.2 hx1)]
+  exact mul_le_mul_of_nonneg_left hx (sub_nonneg.2 hx1)
+
+end Weight
 
 section Dirac
 
