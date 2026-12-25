@@ -148,7 +148,7 @@ theorem integral_pi_empiricalMeasureOfFintype [DecidableEq ι] (y : κ → α) {
   simp
 
 /-- The empirical measure, as a measure, is a measurable function of the population. -/
-private lemma measurable_toMeasure_empiricalMeasureOfFintype :
+theorem measurable_toMeasure_empiricalMeasureOfFintype :
     Measurable fun y : κ → α ↦ (empiricalMeasureOfFintype y : Measure α) :=
   measurable_subtypeVal.comp measurable_empiricalMeasureOfFintype
 
