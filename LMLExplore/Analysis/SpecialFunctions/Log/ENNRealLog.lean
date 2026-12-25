@@ -14,6 +14,7 @@ import Mathlib.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.Order.Filter.ENNReal
 import Statlib.ForMathlib.EReal
 
 /-!
@@ -299,27 +300,9 @@ lemma tendsto_toENNReal_log_inv_nhdsGT_zero :
 `log (1/α)`, which tends to `∞`. -/
 lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ≥0∞} (hK : K ≠ ∞)
     (hf : ∀ α, 0 < α → α < 1 → f α ≤ K + (log α⁻¹).toENNReal * r) :
-    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r := by
-  set B : ℝ≥0∞ → ℝ≥0∞ := fun α ↦ (log α⁻¹).toENNReal
-  have hB : Tendsto B (𝓝[>] 0) (𝓝 ⊤) := by
-    have h : Continuous B :=
-      EReal.continuous_toENNReal.comp (continuous_log.comp continuous_inv)
-    simpa [B] using (h.tendsto 0).mono_left nhdsWithin_le_nhds
-  have hlim : Tendsto (fun α ↦ K / B α + r) (𝓝[>] 0) (𝓝 r) := by
-    have h := (ENNReal.Tendsto.const_mul (tendsto_inv_iff.2 hB) (.inr hK)).add_const r
-    simpa [div_eq_mul_inv] using h
-  have hbound : ∀ᶠ α in 𝓝[>] (0 : ℝ≥0∞), f α / B α ≤ K / B α + r := by
-    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩
-    have hB0 : B α ≠ 0 :=
-      EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
-    have hBtop : B α ≠ ⊤ := by simpa [B] using hα0.ne'
-    calc f α / B α
-    _ ≤ (K + B α * r) / B α := by gcongr; exact hf α hα0 hα1
-    _ = K / B α + r := by
-      rw [ENNReal.add_div, mul_comm, ENNReal.mul_div_cancel_right hB0 hBtop]
-  calc limsup (fun α ↦ f α / B α) (𝓝[>] 0)
-  _ ≤ limsup (fun α ↦ K / B α + r) (𝓝[>] 0) := limsup_le_limsup hbound
-  _ = r := hlim.limsup_eq
+    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r :=
+  limsup_div_le_of_eventually_le_add_mul tendsto_toENNReal_log_inv_nhdsGT_zero hK (by
+    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩ using hf α hα0 hα1)
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/
