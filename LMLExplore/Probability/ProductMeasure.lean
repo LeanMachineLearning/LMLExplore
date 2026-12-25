@@ -107,10 +107,11 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
   measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
   of these terms that contains `ω`.
-* `MeasureTheory.Measure.infinitePi_update`, `MeasureTheory.Measure.lintegral_infinitePi_update`:
+* `MeasureTheory.Measure.infinitePi_update`, `MeasureTheory.Measure.infinitePi_update_apply`,
+  `MeasureTheory.Measure.lintegral_infinitePi_update`:
   a product with the factor `j` replaced by `ν` is the law of a point of the product with the
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
-  coordinate.
+  coordinate, for the mass of a measurable set and for an integral.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
   the coordinates in a set only depends on the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
@@ -551,6 +552,17 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
   · rw [ite_eq_right hj, measure_univ, mul_one, Finset.erase_eq_of_notMem hj]
     exact Finset.prod_congr rfl fun i hi ↦ by
       rw [Function.update_of_ne (ne_of_mem_of_not_mem hi hj)]
+
+/-- The mass of a measurable set under a product of probability measures in which the factor `j` is
+`ν` is the integral, over `x` of law `ν`, of the mass under the product of the `μ i` of the points
+that are in the set once their coordinate `j` is replaced by `x`. -/
+theorem infinitePi_update_apply [DecidableEq ι] (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν]
+    {s : Set (Π i, X i)} (hs : MeasurableSet s) :
+    infinitePi (Function.update μ j ν) s =
+      ∫⁻ x, infinitePi μ ((Function.update · j x) ⁻¹' s) ∂ν := by
+  rw [infinitePi_update, map_apply measurable_update' hs, prod_apply_symm (measurable_update' hs)]
+  simp only [Set.preimage_preimage]
 
 /-- **Tonelli's theorem at one coordinate.** The integral under a product of probability measures
 in which the factor `j` is `ν` is the integral, in the coordinate `j` under `ν`, of the integral

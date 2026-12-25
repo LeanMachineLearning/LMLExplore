@@ -8,6 +8,9 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.KLInf.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Constructions.Pi
+import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
 # The bipolar rate through finite partitions of blocks
@@ -38,10 +41,34 @@ for a weakly closed null on `ℕ` (`LMLExplore.EValues.Examples.BipolarRate.Clos
   (`ProbabilityTheory.bipolarRate_map_le`), and on the finite set of the cells the rate is the
   smallest relative entropy (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`).
 
+For a fixed block length `n`, `blockPartitionDivergence Q₁ S₁ n` is the supremum over `π` alone,
+`⨆ π, ⨅ P ∈ S₁, H_π(Q₁ ^ n | P ^ n)`. Divided by `n`, it is the best rate of the partitions of the
+blocks of `n` observations, and the bipolar rate is the supremum of these rates. As the function
+`maxLogGrowth` of the e-variables, the sequence `blockPartitionDivergence Q₁ S₁` is superadditive.
+The file `LMLExplore.EValues.Examples.BipolarRate.BlockLength` has a null for which every one of
+these rates is less than the bipolar rate.
+
+## Main definitions
+
+* `ProbabilityTheory.blockPartitionDivergence Q₁ S₁ n`: the supremum, over the finite measurable
+  partitions of the blocks of `n` observations, of the smallest relative entropy, on the cells, from
+  the `n`-fold product of `Q₁` to the `n`-fold products of the laws in `S₁`.
+
 ## Main statements
 
 * `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`: the bipolar rate as a supremum over the
   finite measurable partitions of the blocks [DS26, Theorem 4.16].
+* `ProbabilityTheory.blockPartitionDivergence_div_le_bipolarRate`,
+  `ProbabilityTheory.bipolarRate_eq_iSup_blockPartitionDivergence_div`: the bipolar rate is the
+  supremum over `n` of `blockPartitionDivergence Q₁ S₁ n / n`.
+* `ProbabilityTheory.iInf_klDiv_map_le_blockPartitionDivergence`: the cells of a partition can be
+  indexed by any finite type with measurable singletons.
+* `ProbabilityTheory.blockPartitionDivergence_add_le`,
+  `ProbabilityTheory.monotone_blockPartitionDivergence`: for a null of probability measures,
+  `blockPartitionDivergence Q₁ S₁` is superadditive and monotone.
+* `ProbabilityTheory.log_inv_le_blockPartitionDivergence_of_forall_measure_le`: a set of tuples that
+  carries `Q₁ ^ n`, and has mass at most `c` under every `P ^ n`, gives the lower bound
+  `log (1 / c)`.
 
 ## Implementation notes
 
@@ -52,6 +79,11 @@ partition is the relative entropy `klDiv` of the images. The statement is writte
 from `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
+The function `ProbabilityTheory.blockPartitionDivergence` is not divided by `n`, as `maxLogGrowth`
+is not. It is adapted from `EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` (commit
+`6db2ef6`) in the same project, which defines the quotient by `n`. The lower bound by a set of
+tuples generalizes a step of the proof of that file for a null on the circle.
+
 ## References
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
@@ -61,10 +93,11 @@ from `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the pape
 public section
 
 open MeasureTheory InformationTheory
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
-variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
+variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ T₁ : Set (Measure 𝓧)} {n : ℕ}
 
 /-- On the cells of a finite partition `f` of the blocks of `n` observations, the smallest
 relative entropy from the image of `Q₁ ^ n` to the image of the `n`-sample null of a null of
@@ -119,5 +152,161 @@ theorem bipolarRate_eq_iSup_iInf_klDiv_map (Q₁ : Measure 𝓧) [IsProbabilityM
     rw [hcells, klInf_map_sampleNull Q₁ hS₁ f,
       bipolarRate_pi_sampleNull Q₁ hS₁' k.succ_ne_zero] at hle
     exact (EReal.div_le_iff_le_mul (hk0 k) (hktop k)).2 hle
+
+/-! ### The best partitions of the blocks of a fixed length -/
+
+/-- The largest divergence on the cells of a partition of the blocks of `n` observations: the
+supremum, over the finite measurable partitions of `Fin n → 𝓧`, written as measurable maps `f` to
+`Fin m`, of the smallest relative entropy from the image by `f` of `Q₁ ^ n` to the image of `P ^ n`,
+`P ∈ S₁`. Divided by `n`, it is the best rate of the partitions of the blocks of `n` observations,
+and the supremum of these rates is the bipolar rate
+(`ProbabilityTheory.bipolarRate_eq_iSup_blockPartitionDivergence_div`). -/
+noncomputable def blockPartitionDivergence (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
+    EReal :=
+  ⨆ (m : ℕ) (f : (Fin n → 𝓧) → Fin m) (_ : Measurable f),
+    ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal)
+
+lemma blockPartitionDivergence_def (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
+    blockPartitionDivergence Q₁ S₁ n =
+      ⨆ (m : ℕ) (f : (Fin n → 𝓧) → Fin m) (_ : Measurable f),
+        ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal) :=
+  (rfl)
+
+/-- `blockPartitionDivergence Q₁ S₁ n` is at most `c` if and only if, on the cells of every finite
+measurable partition of the blocks of `n` observations, the smallest relative entropy is at most
+`c`. -/
+lemma blockPartitionDivergence_le_iff {Q₁ : Measure 𝓧} {c : EReal} :
+    blockPartitionDivergence Q₁ S₁ n ≤ c ↔
+      ∀ (m : ℕ) (f : (Fin n → 𝓧) → Fin m), Measurable f →
+        ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal)
+          ≤ c := by
+  simp only [blockPartitionDivergence, iSup_le_iff]
+
+/-- For finite measures, the cells of a partition of the blocks of `n` observations can be indexed
+by any finite type `ι` with measurable singletons: the smallest relative entropy on the cells of a
+measurable map to `ι` is at most `blockPartitionDivergence Q₁ S₁ n`. -/
+lemma iInf_klDiv_map_le_blockPartitionDivergence (Q₁ : Measure 𝓧) [IsFiniteMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {ι : Type*} [Finite ι] [MeasurableSpace ι]
+    [MeasurableSingletonClass ι] {f : (Fin n → 𝓧) → ι} (hf : Measurable f) :
+    ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal) ≤
+      blockPartitionDivergence Q₁ S₁ n := by
+  obtain ⟨m, ⟨e⟩⟩ := Finite.exists_equiv_fin ι
+  let e' : ι ≃ᵐ Fin m := ⟨e, measurable_of_finite _, measurable_of_finite _⟩
+  refine le_trans (iInf₂_mono fun P hP ↦ ?_)
+    (blockPartitionDivergence_le_iff.1 le_rfl m (e' ∘ f) (e'.measurable.comp hf))
+  have := hS₁ P hP
+  rw [← Measure.map_map e'.measurable hf, ← Measure.map_map e'.measurable hf,
+    klDiv_map_measurableEquiv]
+
+/-- The largest divergence on the cells of a partition of the blocks is nonnegative. -/
+lemma blockPartitionDivergence_nonneg (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
+    0 ≤ blockPartitionDivergence Q₁ S₁ n :=
+  (le_iInf₂ fun _ _ ↦ EReal.coe_ennreal_nonneg _).trans
+    (blockPartitionDivergence_le_iff.1 le_rfl 1 (fun _ ↦ 0) measurable_const)
+
+/-- The largest divergence on the cells of a partition of the blocks is antitone in the null. -/
+@[gcongr]
+lemma blockPartitionDivergence_anti {Q₁ : Measure 𝓧} (h : S₁ ⊆ T₁) :
+    blockPartitionDivergence Q₁ T₁ n ≤ blockPartitionDivergence Q₁ S₁ n :=
+  iSup_mono fun _ ↦ iSup₂_mono fun _ _ ↦ biInf_mono h
+
+/-- For a nonempty null, with no observation, the largest divergence on the cells of a partition of
+the blocks vanishes. -/
+@[simp]
+lemma blockPartitionDivergence_zero (Q₁ : Measure 𝓧) (hS₁ : S₁.Nonempty) :
+    blockPartitionDivergence Q₁ S₁ 0 = 0 := by
+  refine le_antisymm (blockPartitionDivergence_le_iff.2 fun m f _ ↦ ?_)
+    (blockPartitionDivergence_nonneg Q₁ S₁ 0)
+  obtain ⟨P, hP⟩ := hS₁
+  refine (iInf₂_le P hP).trans_eq ?_
+  rw [Measure.pi_of_empty (fun _ ↦ Q₁), Measure.pi_of_empty (fun _ ↦ P), klDiv_self,
+    EReal.coe_ennreal_zero]
+
+/-- **Superadditivity in the block length.** For a probability measure `Q₁` and a null of
+probability measures, the largest divergence on the cells of a partition of the blocks of `m + n`
+observations is at least the sum of those for the blocks of `m` and of `n` observations. -/
+theorem blockPartitionDivergence_add_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (m n : ℕ) :
+    blockPartitionDivergence Q₁ S₁ m + blockPartitionDivergence Q₁ S₁ n ≤
+      blockPartitionDivergence Q₁ S₁ (m + n) := by
+  refine EReal.add_le_of_forall_lt fun a ha b hb ↦ ?_
+  simp only [blockPartitionDivergence_def, lt_iSup_iff] at ha hb
+  obtain ⟨r, f, hf, ha⟩ := ha
+  obtain ⟨s, g, hg, hb⟩ := hb
+  -- the pairs of the cell of the first `m` observations and of the cell of the last `n`
+  let e := MeasurableEquiv.piFinAppend 𝓧 m n
+  have hfg : Measurable (Prod.map f g ∘ e.symm) := (hf.prodMap hg).comp e.symm.measurable
+  have h (P : Measure 𝓧) [IsProbabilityMeasure P] :
+      (Measure.pi fun _ : Fin (m + n) ↦ P).map (Prod.map f g ∘ e.symm) =
+        ((Measure.pi fun _ ↦ P).map f).prod ((Measure.pi fun _ ↦ P).map g) := by
+    rw [← Measure.map_map (hf.prodMap hg) e.symm.measurable,
+      ((measurePreserving_piFinAppend P m n).symm _).map_eq, Measure.map_prod_map _ _ hf hg]
+  refine le_trans (le_iInf₂ fun P hP ↦ ?_) (iInf_klDiv_map_le_blockPartitionDivergence Q₁
+    (fun P hP ↦ have := hS₁ P hP; inferInstance) hfg)
+  have := hS₁ P hP
+  rw [h Q₁, h P, TauCeti.klDiv_prod_prod, EReal.coe_ennreal_add]
+  exact add_le_add (ha.le.trans (iInf₂_le P hP)) (hb.le.trans (iInf₂_le P hP))
+
+/-- For a probability measure `Q₁` and a null of probability measures, the largest divergence on the
+cells of a partition of the blocks is monotone in the block length. -/
+theorem monotone_blockPartitionDivergence (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) : Monotone (blockPartitionDivergence Q₁ S₁) :=
+  monotone_nat_of_le_succ fun n ↦ (le_add_of_nonneg_right
+    (blockPartitionDivergence_nonneg Q₁ S₁ 1)).trans (blockPartitionDivergence_add_le Q₁ hS₁ n 1)
+
+/-- **The best rate of the partitions of blocks of a fixed length is at most the bipolar rate**, for
+a probability measure `Q₁` and a null of probability measures. For `n = 0`, the quotient is `0`. -/
+theorem blockPartitionDivergence_div_le_bipolarRate (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (n : ℕ) :
+    blockPartitionDivergence Q₁ S₁ n / n ≤ bipolarRate Q₁ S₁ := by
+  cases n with
+  | zero =>
+    rw [Nat.cast_zero, EReal.div_zero]
+    exact bipolarRate_nonneg Q₁ fun P hP ↦ (hS₁ P hP).measure_univ.le
+  | succ k =>
+    have hk0 : (0 : EReal) < ((k + 1 : ℕ) : EReal) := by exact_mod_cast k.succ_pos
+    rw [EReal.div_le_iff_le_mul hk0 (EReal.natCast_ne_top _), blockPartitionDivergence_le_iff]
+    intro m f hf
+    rw [← EReal.div_le_iff_le_mul hk0 (EReal.natCast_ne_top _),
+      bipolarRate_eq_iSup_iInf_klDiv_map Q₁ hS₁]
+    exact le_iSup₂_of_le k m (le_iSup₂_of_le f hf le_rfl)
+
+/-- **The bipolar rate is the supremum over the block lengths** of the best rates of the partitions
+of the blocks [DS26, Theorem 4.16], for a probability measure `Q₁` and a null of probability
+measures. -/
+theorem bipolarRate_eq_iSup_blockPartitionDivergence_div (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    bipolarRate Q₁ S₁ = ⨆ n : ℕ, blockPartitionDivergence Q₁ S₁ n / n := by
+  refine le_antisymm ?_ (iSup_le (blockPartitionDivergence_div_le_bipolarRate Q₁ hS₁))
+  rw [bipolarRate_eq_iSup_iInf_klDiv_map Q₁ hS₁]
+  refine iSup_le fun k ↦ iSup₂_le fun m f ↦ iSup_le fun hf ↦ le_iSup_of_le (k + 1) ?_
+  exact EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' _)
+    (blockPartitionDivergence_le_iff.1 le_rfl m f hf)
+
+/-- **A set of tuples that carries `Q₁ ^ n`.** Let `Q₁` be a probability measure and `S₁` a null of
+probability measures. If the complement of a set `A` of `n`-tuples is null for `Q₁ ^ n`, and `A` has
+mass at most `c` under `P ^ n` for every `P ∈ S₁`, then the largest divergence on the cells of a
+partition of the blocks of `n` observations is at least `log (1 / c)`. The set `A` need not be
+measurable. -/
+theorem log_inv_le_blockPartitionDivergence_of_forall_measure_le {Q₁ : Measure 𝓧}
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {A : Set (Fin n → 𝓧)}
+    (hQA : Measure.pi (fun _ ↦ Q₁) Aᶜ = 0) {c : ℝ≥0∞}
+    (hA : ∀ P ∈ S₁, Measure.pi (fun _ ↦ P) A ≤ c) :
+    ENNReal.log c⁻¹ ≤ blockPartitionDivergence Q₁ S₁ n := by
+  -- a measurable subset `Bᶜ` of `A` that also carries `Q₁ ^ n`
+  obtain ⟨B, hAB, hB, hQB⟩ := exists_measurable_superset_of_null hQA
+  have hf : Measurable fun x ↦ x ∈ B := measurableSet_setOfPred.1 hB
+  refine le_trans (le_iInf₂ fun P hP ↦ ?_) (iInf_klDiv_map_le_blockPartitionDivergence Q₁
+    (fun P hP ↦ have := hS₁ P hP; inferInstance) hf)
+  have := hS₁ P hP
+  refine le_trans (ENNReal.log_monotone (ENNReal.inv_le_inv.2 ?_))
+    (log_inv_measure_le_klDiv_of_measure_compl_eq_zero (s := {False}) ?_)
+  · rw [Measure.map_apply hf (measurableSet_singleton _)]
+    refine (measure_mono fun x hx ↦ ?_).trans (hA P hP)
+    by_contra hxA
+    exact (by simpa using hx : x ∉ B) (hAB hxA)
+  · rw [Measure.map_apply hf (measurableSet_singleton _).compl]
+    refine measure_mono_null (fun x hx ↦ ?_) hQB
+    simpa using hx
 
 end ProbabilityTheory

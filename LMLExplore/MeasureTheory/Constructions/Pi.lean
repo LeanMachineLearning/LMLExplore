@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
+import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.Measure.Prod
@@ -56,6 +57,16 @@ every probability measure `Q` with `Q + ∑ i, b i • P i = ∑ i, c i • P i`
 This polarization argument is the proof of [EVR26, Note 03, Theorem 1], and the lemmas are
 adapted from `EValuesResearch/Results/TestMartingaleConverse.lean` (commit `6f05c5f`) in the
 paper project `RemyDegenne/evalues_research`.
+
+For any measures, σ-finite or not, the product of the sums `μ i + ν i` is at least the product of
+the `μ i` plus, for every `i`, the product of the `μ j` in which the factor `μ i` is replaced by
+`ν i`. Under a product of σ-finite measures, the set of the points with at most one coordinate `x i`
+in a set `C i` has at most the mass of the points with no such coordinate plus, for every `i`, that
+of the points with the coordinate `i` only. These two bounds are adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/Pi.lean` and
+`EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the paper
+project `RemyDegenne/evalues_research`, where the first one is for copies of a mixture
+`s • μ + t • ν` and the second one is for the powers of a law on the circle.
 
 Under a product of probability measures, a measurable set whose lines along one coordinate `i`
 all have `μ i`-measure at most `c` has product measure at most `c`, by resampling the coordinate
@@ -147,6 +158,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.lintegral_pi_sum_smul`: the integral of `F` under
   `Measure.pi (fun _ ↦ ∑ k, w k • R k)` is
   `∑ e, (∏ i, w (e i)) * ∫⁻ x, F x ∂Measure.pi (fun i ↦ R (e i))`.
+* `MeasureTheory.Measure.pi_add_sum_pi_update_le`:
+  `Measure.pi μ + ∑ i, Measure.pi (Function.update μ i (ν i)) ≤ Measure.pi fun i ↦ μ i + ν i`.
 * `MeasureTheory.Measure.lintegral_pi_eq_of_add_sum_eq_sum`: if `Q + ∑ i, b i • P i =
   ∑ i, c i • P i`, two functions with equal integrals under the products of copies of every convex
   combination of the `P i`, finite for the first one, have equal integrals under the product of
@@ -157,6 +170,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   product measure `∏ i, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
   `{x | z < x j ∧ ∀ i ≠ j, x i ≤ c i}` has product measure `μ j (Ioi z) * ∏ i ≠ j, μ i (Iic (c i))`.
+* `MeasureTheory.Measure.pi_setOf_subsingleton_le`: for σ-finite measures, the set of the points `x`
+  with `x i ∈ C i` for at most one `i` has product measure at most
+  `∏ i, μ i (C i)ᶜ + ∑ i, μ i (C i) * ∏ j ≠ i, μ j (C j)ᶜ`.
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
@@ -481,6 +497,26 @@ lemma lintegral_pi_sum_smul [DecidableEq ι] {α κ : Type*} {mα : MeasurableSp
   rw [pi_sum_smul (fun _ k ↦ (w k : ℝ≥0∞)) (fun _ ↦ R)]
   simp only [lintegral_finsetSum_measure, lintegral_smul_measure, smul_eq_mul]
 
+/-- **Terms with at most one factor `ν i` of a product of sums.** The product of the measures
+`μ i + ν i` is at least the product of the `μ i` plus, for every `i`, the product of the `μ j` in
+which the factor `μ i` is replaced by `ν i`. The measures need not be σ-finite. -/
+lemma pi_add_sum_pi_update_le [DecidableEq ι] (μ ν : ∀ i, Measure (Ω i)) :
+    Measure.pi μ + ∑ i, Measure.pi (Function.update μ i (ν i)) ≤
+      Measure.pi fun i ↦ μ i + ν i := by
+  refine le_pi_iff.2 fun s hs ↦ ?_
+  simp only [add_apply, _root_.sum_apply]
+  calc Measure.pi μ (Set.univ.pi s) + ∑ i, Measure.pi (Function.update μ i (ν i)) (Set.univ.pi s)
+  _ ≤ ∏ i, μ i (s i) + ∑ i, ∏ j, Function.update μ i (ν i) j (s j) := by
+    gcongr <;> exact pi_pi_le _ hs
+  _ = ∏ i, μ i (s i) + ∑ i, ν i (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
+    congr 1
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
+    congr 1
+    exact Finset.prod_congr rfl fun j hj ↦ by
+      rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+  _ ≤ ∏ i, (μ i (s i) + ν i (s i)) := Finset.prod_add_sum_mul_prod_erase_le_prod_add _ _ _
+
 /-- **Identity theorem for the polynomials of the polarization.** Two families `a` and `a'` of
 finite coefficients indexed by `ι → Bool` whose polynomials
 `t ↦ ∑ e, (∏ i, bif e i then t else 1) * a e` agree for every `t > 1` agree for every `t ≥ 0`. -/
@@ -629,6 +665,28 @@ lemma pi_setOf_lt_and_forall_ne_le [DecidableEq ι] [∀ i, Preorder (Ω i)] (μ
   congr 1
   exact Finset.prod_congr rfl fun i hi ↦ by
     rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+
+/-- **At most one coordinate in a given set.** Under a product of σ-finite measures, the set of the
+points `x` with `x i ∈ C i` for at most one `i` has mass at most
+`∏ i, μ i (C i)ᶜ + ∑ i, μ i (C i) * ∏ j ≠ i, μ j (C j)ᶜ`. The sets `C i` need not be measurable. -/
+lemma pi_setOf_subsingleton_le [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)]
+    (C : ∀ i, Set (Ω i)) :
+    Measure.pi μ {x | {i | x i ∈ C i}.Subsingleton} ≤
+      ∏ i, μ i (C i)ᶜ + ∑ i, μ i (C i) * ∏ j ∈ Finset.univ.erase i, μ j (C j)ᶜ := by
+  have hsub : {x : ∀ i, Ω i | {i | x i ∈ C i}.Subsingleton} ⊆ (Set.univ.pi fun i ↦ (C i)ᶜ) ∪
+      ⋃ i, Set.univ.pi (Function.update (fun j ↦ (C j)ᶜ) i (C i)) := by
+    intro x hx
+    rcases {i | x i ∈ C i}.eq_empty_or_nonempty with h | ⟨i, hi⟩
+    · exact .inl fun i _ hi ↦ h.subset hi
+    · refine .inr (Set.mem_iUnion.2 ⟨i, fun j _ ↦ ?_⟩)
+      rcases eq_or_ne j i with rfl | hji
+      · simpa using hi
+      · simpa [hji] using fun hj ↦ hji (hx hj hi)
+  refine (measure_mono hsub).trans ((measure_union_le _ _).trans (add_le_add (pi_pi _ _).le ?_))
+  refine (measure_iUnion_fintype_le _ _).trans (Finset.sum_le_sum fun i _ ↦ ?_)
+  rw [pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
+  gcongr with j hj
+  rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
 
 /-- **Bounding a product measure by its lines.** Under a product of probability measures, a
 measurable set `E` whose lines `{t | update x i t ∈ E}` along one coordinate `i` all have
