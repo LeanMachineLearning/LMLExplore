@@ -11,8 +11,8 @@ public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.SequentialLearning.SumRewards
 public import TauCeti.MeasureTheory.Measure.ProductKernel
 import LeanMachineLearning.Online.Bandit.Concentration
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Follow-the-perturbed-leader policies
@@ -38,18 +38,18 @@ policy, with `F n (h, o) a` the posterior law of the mean of arm `a`.
 * `measure_pi_argmax_eq_le_add`: for independent perturbations `θ b ∼ μ b`, every arm `b` and
   level `c`, `P(argmax θ = a) ≤ P(θ a ≥ c) + P(θ b < c)`, since the `argmax` has the largest
   perturbation.
-* `measure_pi_argmax_eq_le_lintegral`: for independent perturbations and arms `a ≠ b`,
-  `P(argmax θ = b) ≤ E[P(θ b ≥ θ a | θ a)]`.
-* `mul_measure_pi_argmax_eq_and_le_le_mul`: the key inequality of the analysis of
-  [LS, Theorem 36.2], [LS, (36.5)]: for independent perturbations `θ b ∼ μ b`, arms `i ≠ j`, a
-  level `c` and `G = P(θ j > c)`, `G * P(argmax θ = i, θ i ≤ c) ≤ (1 - G) * P(argmax θ = j)`.
-* `measure_pi_argmax_eq_and_le_le_inv_sub_one_mul`: with `G_b = P(θ b > c)` and `G_j ≠ 0`,
-  `P(argmax θ = i, θ i ≤ c) ≤ (G_j⁻¹ - 1) P(argmax θ = j)`.
-* `measure_pi_argmax_eq_and_le_le_rpow_mul_rpow_mul`: for arms `j` and `k` other than `i`, with
-  `G_j ≠ 0` or `G_k ≠ 0`, `P(argmax θ = i, θ i ≤ c)` is at most
+* `mul_measure_pi_forall_le_le_mul`: the key inequality of the analysis of [LS, Theorem 36.2], a
+  stronger form of [LS, (36.5)]: for independent perturbations `θ b ∼ μ b`, an arm `j`, a level `c`
+  and `G = P(θ j > c)`, `G * P(∀ a, θ a ≤ c) ≤ (1 - G) * P(argmax θ = j)`.
+* `measure_pi_forall_le_le_inv_sub_one_mul`: with `G_b = P(θ b > c)` and `G_j ≠ 0`,
+  `P(∀ a, θ a ≤ c) ≤ (G_j⁻¹ - 1) P(argmax θ = j)`.
+* `measure_pi_forall_le_le_rpow_mul_rpow_mul`: for arms `j` and `k` with `G_j ≠ 0` or `G_k ≠ 0`,
+  `P(∀ a, θ a ≤ c)` is at most
   `(G_j⁻¹ - 1) ^ (1 / 2) (G_k⁻¹ - 1) ^ (1 / 2) (P(argmax θ = j) + P(argmax θ = k))`.
-* `measure_pi_argmax_eq_le_add_ite_add`: for every threshold `δ`,
-  `P(argmax θ = i) ≤ P(argmax θ = i, θ i ≤ c) + 𝟙{δ < G_i} P(argmax θ = i) + δ`.
+* `measure_pi_argmax_eq_le_forall_le_add_ite_add`: for every threshold `δ`,
+  `P(argmax θ = i) ≤ P(∀ a, θ a ≤ c) + 𝟙{δ < G_i} P(argmax θ = i) + δ`.
+* `measure_pi_argmax_eq_le_add_mul_add`: for levels `z` and `c` and every arm `a`,
+  `P(argmax θ = b) ≤ P(θ b > c) + P(θ b > z) (P(argmax θ = b) + P(∀ a, θ a ≤ c)) + P(θ a ≤ z)`.
 
 In the namespace `LMLExplore.Bandits.PerturbedLeader`, for a run of `perturbedLeaderAlgorithm`:
 * `measure_preimage_inter_action_eq`: the run lemma in integral form, for a measurable set `s` of
@@ -58,31 +58,38 @@ In the namespace `LMLExplore.Bandits.PerturbedLeader`, for a run of `perturbedLe
 * `measure_preimage_inter_action_eq_zero`: if at every past in a measurable set `s` there are an
   arm `b` and a level `c` with `θ a < c ≤ θ b` almost surely, then `a` is almost surely not played
   while the past is in `s`;
-* `measure_action_eq_le_sum`: the per-round bound of the proof of [LS, Theorem 36.2] for the
-  comparison of the arm `i` with a finite set of arms, with a weight for each of them;
-* `measure_action_eq_le`: the per-round bound of the proof of [LS, Theorem 36.2], for a measurable
-  set `s` of pasts at which `G_j ≠ 0`: `P(A t = i)` is at most
-  `E[𝟙{A t = j, past ∈ s} (G_j⁻¹ - 1)] + P(past ∉ s) + P(A t = i, G_i > δ) + δ`;
-* `measure_action_eq_le_of_ae_ne_zero`: the per-round bound of the proof of [LS, Theorem 36.2],
-  `P(A t = i) ≤ E[𝟙{A t = j} (G_j⁻¹ - 1)] + P(A t = i, G_i > δ) + δ` if `G_j ≠ 0` almost surely;
-* `measure_action_eq_le_rpow_mul_rpow_of_ae_ne_zero`: the per-round bound for the comparison of `i`
-  with two arms `j` and `k`, with the weight `(G_j⁻¹ - 1) ^ (1 / 2) (G_k⁻¹ - 1) ^ (1 / 2)`;
+* `lintegral_mul_measure_pi_argmax_eq`: the run lemma weighted by a function `W` of the past,
+  `E[W(past) (⊗ b, F n (past) b) {argmax = a}] = E[𝟙{A n = a} W(past)]`;
+* `measure_action_eq_le_lintegral_add`: with `G_i = P(θ i > c)` for the perturbation laws of round
+  `t`, `P(A t = i) ≤ E[P(∀ a, θ a ≤ c)] + P(A t = i, G_i > δ) + δ`;
+* `lintegral_pullCount_le_sum_lintegral_add`: its sum over the rounds, with `δ = 1 / n`, a bound on
+  `E[T_i(n)]`;
 * `lintegral_pullCount_le_of_ae_ne_zero`: [LS, Theorem 36.2] along the run, against any
   environment: with `G_b(t) = P(θ b > c)` for the perturbation laws of round `t`, if `G_j(t) ≠ 0`
   almost surely, then `E[T_i(n)] ≤ 1 + E[∑_{t < n, A t = j} (G_j(t)⁻¹ - 1)] +
-  ∑_{t < n} P(A t = i, G_i(t) > 1 / n)`;
-* `lintegral_pullCount_le`: [LS, Theorem 36.2] against a stochastic bandit, for perturbation laws
-  `Φ a s x` that depend on the history only through the number of pulls `s` of the arm `a` and the
-  sum `x` of its rewards: with `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the
-  reward-stack model `streamMeasure ν`,
-  `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`. Conjugate
-  posterior updates, as in Thompson sampling with Gaussian or Beta priors, have this form. The
+  ∑_{t < n} P(A t = i, G_i(t) > 1 / n)`.
+
+The following statements are about a run against a stochastic bandit, for perturbation laws
+`Φ a s x` that depend on the history only through the number of pulls `s` of the arm `a` and the sum
+`x` of its rewards. Conjugate posterior updates, as in Thompson sampling with Gaussian or Beta
+priors, have this form. Write `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the reward-stack
+model `streamMeasure ν`.
+* `sum_lintegral_measure_pi_forall_le_le`: for every arm `j`, the expected number of rounds `t < n`
+  at which no perturbation exceeds `c` is at most `∑_{s < n} E[min (G_{j s}⁻¹ - 1) n]`;
+* `sum_lintegral_measure_pi_forall_le_le_mul`: for arms `j ≠ k`, it is at most
+  `2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])`;
+* `lintegral_pullCount_le_sum_lintegral_add_sum`: for an arm `i`, `E[T_i(n)]` is at most
+  `1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`;
+* `lintegral_pullCount_le`: [LS, Theorem 36.2] against a stochastic bandit,
+  `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`. The
   truncation of the odds `G_{j s}⁻¹ - 1` at the horizon `n` is not in [LS];
-* `lintegral_pullCount_le_mul`: in the same setting, for distinct arms `i`, `j` and `k`,
-  `E[T_i(n)]` is at most
+* `lintegral_pullCount_le_mul`: for arms `i` and `j ≠ k`, `E[T_i(n)]` is at most
   `1 + 2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)]) +
   ∑_{s < n} P(G_{i s} > 1 / n)`. This is not in [LS]; it is useful when the odds have an infinite
-  expectation but their square roots do not.
+  expectation but their square roots do not;
+* `lintegral_streamMeasure_le_sum_measure_pullCount_eq_add`: a bound in the other direction: the
+  expected number of rounds `t < n` before which an arm `b` was pulled `k` times is at least the
+  expectation of `G_{b k}⁻¹`, truncated at a level, up to error terms.
 
 The conditional law of the action of round `n` given the past is
 `(perturbedLeaderAlgorithm F …).policy n = perturbedLeaderKernel (F n) _ _`, by LML's
@@ -135,6 +142,14 @@ lemma perturbedLeaderKernel_apply_singleton [MeasurableSingletonClass α] (x : X
   rw [perturbedLeaderKernel_apply, Measure.map_apply measurable_argmax (measurableSet_singleton a)]
   rfl
 
+/-- If the laws `F x a` of independent perturbations depend measurably on `x`, then so does the
+probability that `a` is their `argmax`. -/
+lemma measurable_measure_pi_argmax_eq [MeasurableSingletonClass α]
+    (hF : ∀ a, Measurable fun x ↦ F x a) (hP : ∀ x a, IsProbabilityMeasure (F x a)) (a : α) :
+    Measurable fun x ↦ Measure.pi (F x) {θ | argmax θ = a} := by
+  simpa only [perturbedLeaderKernel_apply_singleton] using
+    (perturbedLeaderKernel F hF hP).measurable_coe (measurableSet_singleton a)
+
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- The `argmax` of independent perturbations `θ b ∼ μ b` has the largest perturbation: for every
 arm `b` and every level `c`, `P(argmax θ = a) ≤ P(c ≤ θ a) + P(θ b < c)`. -/
@@ -154,132 +169,83 @@ lemma measure_pi_argmax_eq_le_add [TopologicalSpace β] [OpensMeasurableSpace β
   exact (measure_mono hsub).trans (measure_union_le _ _)
 
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- For arms `a ≠ b` and independent perturbations `θ c ∼ μ c`, the `argmax` is `b` only if
-`θ a ≤ θ b`: `P(argmax θ = b) ≤ E[μ_b [θ a, ∞)]`. Unlike the bound
-`measure_pi_argmax_eq_le_add` at a fixed level, this bound averages over the level `θ a`. -/
-lemma measure_pi_argmax_eq_le_lintegral [TopologicalSpace β] [OrderClosedTopology β]
-    [SecondCountableTopology β] [OpensMeasurableSpace β] (μ : α → Measure β)
-    [∀ a, IsProbabilityMeasure (μ a)] {a b : α} (hab : a ≠ b) :
-    Measure.pi μ {θ | argmax θ = b} ≤ ∫⁻ y, μ b (Set.Ici y) ∂μ a := by
-  have hS : MeasurableSet {p : β × β | p.1 ≤ p.2} := measurableSet_le measurable_fst measurable_snd
-  have hsub : {θ : α → β | argmax θ = b} ⊆ (fun θ ↦ (θ a, θ b)) ⁻¹' {p : β × β | p.1 ≤ p.2} :=
-    fun θ hθ ↦ by
-      rw [Set.mem_ofPred_eq] at hθ
-      simpa [hθ] using isMaxOn_argmax θ (Set.mem_univ a)
-  refine (measure_mono hsub).trans_eq ?_
-  rw [(TauCeti.measurePreserving_eval_pair μ hab).measure_preimage
-    hS.nullMeasurableSet, Measure.prod_apply hS]
-  simp only [Set.preimage_ofPred_eq, Set.Ici_def]
+/-- For independent perturbations `θ b ∼ μ b`, an arm `j` and a level `c`,
+`P(θ j > c) ∏_{a ≠ j} P(θ a ≤ c) ≤ P(argmax θ = j)`. -/
+lemma mul_prod_erase_le_measure_pi_argmax_eq [DecidableEq α] (μ : α → Measure β)
+    [∀ a, IsProbabilityMeasure (μ a)] (j : α) (c : β) :
+    μ j (Set.Ioi c) * ∏ a ∈ Finset.univ.erase j, μ a (Set.Iic c) ≤
+      Measure.pi μ {θ | argmax θ = j} := by
+  rw [← Measure.pi_setOf_lt_and_forall_ne_le μ j c fun _ ↦ c]
+  refine measure_mono fun θ ⟨hj, hθ⟩ ↦ ?_
+  by_contra hne
+  exact ((hθ _ hne).trans_lt hj).not_ge (isMaxOn_argmax θ (Set.mem_univ j))
 
-open Finset in
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- The key inequality of the analysis of follow-the-perturbed-leader [LS, (36.5)]: for arms
-`i ≠ j`, a level `c` and independent perturbations `θ b ∼ μ b`, with `G = P(θ j > c)` the
-probability that the perturbation of `j` exceeds `c`,
-`G * P(argmax θ = i, θ i ≤ c) ≤ (1 - G) * P(argmax θ = j)`. -/
-lemma mul_measure_pi_argmax_eq_and_le_le_mul [TopologicalSpace β] [OrderClosedTopology β]
-    [SecondCountableTopology β] [OpensMeasurableSpace β] (μ : α → Measure β)
-    [∀ a, IsProbabilityMeasure (μ a)] {i j : α} (hij : i ≠ j) (c : β) :
-    μ j (Set.Ioi c) * Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c} ≤
+/-- The key inequality of the analysis of follow-the-perturbed-leader, a stronger form of
+[LS, (36.5)]: for an arm `j`, a level `c` and independent perturbations `θ b ∼ μ b`, with
+`G = P(θ j > c)` the probability that the perturbation of `j` exceeds `c`,
+`G * P(∀ a, θ a ≤ c) ≤ (1 - G) * P(argmax θ = j)`. In [LS], the event `∀ a, θ a ≤ c` is replaced by
+the smaller event that `θ i ≤ c` is the largest perturbation, for an arm `i ≠ j`. -/
+lemma mul_measure_pi_forall_le_le_mul (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)]
+    (j : α) (c : β) :
+    μ j (Set.Ioi c) * Measure.pi μ {θ | ∀ a, θ a ≤ c} ≤
       μ j (Set.Iic c) * Measure.pi μ {θ | argmax θ = j} := by
   classical
-  -- `i` is the `argmax` with `θ i ≤ c` only if `θ i ≤ c` is the largest perturbation among the
-  -- arms other than `j` and `θ j ≤ c`, while `j` is the `argmax` as soon as that same event holds
-  -- with `θ j > c` instead; the perturbation of `j` is independent of the others.
-  -- the perturbations of the arms other than `j`, and the event that `θ i ≤ c` is the largest
-  let R : (α → β) → (↥(univ.erase j) → β) := fun θ k ↦ θ k
-  have hi : i ∈ univ.erase j := mem_erase.2 ⟨hij, mem_univ i⟩
-  let B : Set (↥(univ.erase j) → β) := {g | g ⟨i, hi⟩ ≤ c ∧ ∀ k, g k ≤ g ⟨i, hi⟩}
-  have hB : MeasurableSet B := by
-    simp only [B, Set.ofPred_and, Set.ofPred_forall]
-    exact (measurableSet_le (measurable_pi_apply _) measurable_const).inter
-      (MeasurableSet.iInter fun k ↦ measurableSet_le (measurable_pi_apply k)
-        (measurable_pi_apply _))
-  -- the perturbation of `j` is independent of the others
-  have hind : IndepFun (fun θ : α → β ↦ θ j) R (Measure.pi μ) := by
-    have h0 := (iIndepFun_pi (μ := μ) (X := fun _ y ↦ y) fun _ ↦ aemeasurable_id).indepFun_finset
-      {j} (univ.erase j) (by simp) fun b ↦ measurable_pi_apply b
-    have hφ : Measurable fun g : ↥({j} : Finset α) → β ↦ g ⟨j, mem_singleton_self j⟩ :=
-      measurable_pi_apply _
-    exact h0.comp hφ measurable_id
-  have hmul {S : Set β} (hS : MeasurableSet S) :
-      Measure.pi μ ((fun θ ↦ θ j) ⁻¹' S ∩ R ⁻¹' B) =
-        μ j S * Measure.pi μ (R ⁻¹' B) := by
-    rw [hind.measure_inter_preimage_eq_mul _ _ hS hB,
-      ← (measurePreserving_eval μ j).measure_preimage hS.nullMeasurableSet]
-  have h_sub_i : {θ : α → β | argmax θ = i ∧ θ i ≤ c} ⊆
-      (fun θ ↦ θ j) ⁻¹' Set.Iic c ∩ R ⁻¹' B := by
-    rintro θ ⟨hθ, hc⟩
-    have hmax (b : α) : θ b ≤ θ i := hθ ▸ isMaxOn_argmax θ (Set.mem_univ b)
-    exact ⟨(hmax j).trans hc, hc, fun k ↦ hmax k⟩
-  have h_sub_j : (fun θ ↦ θ j) ⁻¹' Set.Ioi c ∩ R ⁻¹' B ⊆ {θ : α → β | argmax θ = j} := by
-    rintro θ ⟨hj, hc, hmax⟩
-    -- every arm `b ≠ j` has a perturbation at most `c < θ j`
-    have hlt (b : α) (hb : b ≠ j) : θ b < θ j :=
-      ((hmax ⟨b, mem_erase.2 ⟨hb, mem_univ b⟩⟩).trans hc).trans_lt hj
-    by_contra hne
-    exact (hlt _ hne).not_ge (isMaxOn_argmax θ (Set.mem_univ j))
-  calc μ j (Set.Ioi c) * Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c}
-      ≤ μ j (Set.Ioi c) * (μ j (Set.Iic c) * Measure.pi μ (R ⁻¹' B)) := by
-        rw [← hmul measurableSet_Iic]
-        gcongr
-    _ = μ j (Set.Iic c) * Measure.pi μ ((fun θ ↦ θ j) ⁻¹' Set.Ioi c ∩ R ⁻¹' B) := by
-        rw [hmul measurableSet_Ioi, mul_left_comm]
-    _ ≤ μ j (Set.Iic c) * Measure.pi μ {θ | argmax θ = j} := by
-        gcongr
+  rw [Measure.pi_setOf_forall_le μ fun _ ↦ c, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j),
+    mul_left_comm]
+  gcongr
+  exact mul_prod_erase_le_measure_pi_argmax_eq μ j c
 
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- The key inequality [LS, (36.5)] in terms of odds: for arms `i ≠ j`, a level `c` and independent
-perturbations `θ b ∼ μ b`, with `G = P(θ j > c) ≠ 0`,
-`P(argmax θ = i, θ i ≤ c) ≤ (G⁻¹ - 1) P(argmax θ = j)`. -/
-lemma measure_pi_argmax_eq_and_le_le_inv_sub_one_mul [TopologicalSpace β] [OrderClosedTopology β]
-    [SecondCountableTopology β] [OpensMeasurableSpace β] (μ : α → Measure β)
-    [∀ a, IsProbabilityMeasure (μ a)] {i j : α} (hij : i ≠ j) (c : β)
+/-- The key inequality `mul_measure_pi_forall_le_le_mul` in terms of odds: for an arm `j`, a level
+`c` and independent perturbations `θ b ∼ μ b`, with `G = P(θ j > c) ≠ 0`,
+`P(∀ a, θ a ≤ c) ≤ (G⁻¹ - 1) P(argmax θ = j)`. -/
+lemma measure_pi_forall_le_le_inv_sub_one_mul [TopologicalSpace β] [OrderClosedTopology β]
+    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] {j : α} (c : β)
     (hj : μ j (Set.Ioi c) ≠ 0) :
-    Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c} ≤
+    Measure.pi μ {θ | ∀ a, θ a ≤ c} ≤
       ((μ j (Set.Ioi c))⁻¹ - 1) * Measure.pi μ {θ | argmax θ = j} := by
   have hG := measure_ne_top (μ j) (Set.Ioi c)
   have hcoef : (μ j (Set.Ioi c))⁻¹ * μ j (Set.Iic c) = (μ j (Set.Ioi c))⁻¹ - 1 := by
     rw [← Set.compl_Ioi, prob_compl_eq_one_sub measurableSet_Ioi,
       ENNReal.mul_sub fun _ _ ↦ ENNReal.inv_ne_top.mpr hj, mul_one, ENNReal.inv_mul_cancel hj hG]
-  calc Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c}
-      = (μ j (Set.Ioi c))⁻¹ * (μ j (Set.Ioi c) * Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c}) := by
+  calc Measure.pi μ {θ | ∀ a, θ a ≤ c}
+      = (μ j (Set.Ioi c))⁻¹ * (μ j (Set.Ioi c) * Measure.pi μ {θ | ∀ a, θ a ≤ c}) := by
         rw [← mul_assoc, ENNReal.inv_mul_cancel hj hG, one_mul]
     _ ≤ (μ j (Set.Ioi c))⁻¹ * (μ j (Set.Iic c) * Measure.pi μ {θ | argmax θ = j}) := by
-        exact mul_le_mul_right (mul_measure_pi_argmax_eq_and_le_le_mul μ hij c) _
+        exact mul_le_mul_right (mul_measure_pi_forall_le_le_mul μ j c) _
     _ = ((μ j (Set.Ioi c))⁻¹ - 1) * Measure.pi μ {θ | argmax θ = j} := by rw [← mul_assoc, hcoef]
 
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
-/-- **Comparison with two arms.** For an arm `i` different from `j` and `k`, a level `c` and
-independent perturbations `θ b ∼ μ b`, with `G_b = P(θ b > c)` and `G_j`, `G_k` not both `0`,
-`P(argmax θ = i, θ i ≤ c)` is at most the geometric mean of the odds `G_j⁻¹ - 1` and `G_k⁻¹ - 1`,
-times `P(argmax θ = j) + P(argmax θ = k)`. -/
-lemma measure_pi_argmax_eq_and_le_le_rpow_mul_rpow_mul [TopologicalSpace β]
-    [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
-    (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] {i j k : α} (hij : i ≠ j) (hik : i ≠ k)
+/-- **Comparison with two arms.** For arms `j` and `k`, a level `c` and independent perturbations
+`θ b ∼ μ b`, with `G_b = P(θ b > c)` and `G_j`, `G_k` not both `0`, `P(∀ a, θ a ≤ c)` is at most the
+geometric mean of the odds `G_j⁻¹ - 1` and `G_k⁻¹ - 1`, times
+`P(argmax θ = j) + P(argmax θ = k)`. -/
+lemma measure_pi_forall_le_le_rpow_mul_rpow_mul [TopologicalSpace β] [OrderClosedTopology β]
+    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] {j k : α}
     (c : β) (hjk : μ j (Set.Ioi c) ≠ 0 ∨ μ k (Set.Ioi c) ≠ 0) :
-    Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c} ≤
+    Measure.pi μ {θ | ∀ a, θ a ≤ c} ≤
       ((μ j (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) * ((μ k (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) *
         (Measure.pi μ {θ | argmax θ = j} + Measure.pi μ {θ | argmax θ = k}) := by
-  set x := Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c}
+  set x := Measure.pi μ {θ | ∀ a, θ a ≤ c}
   set p := Measure.pi μ {θ | argmax θ = j} + Measure.pi μ {θ | argmax θ = k} with hp
-  have hle (l : α) (hil : i ≠ l) (hl : Measure.pi μ {θ | argmax θ = l} ≤ p)
-      (h0 : μ l (Set.Ioi c) ≠ 0) : x ≤ ((μ l (Set.Ioi c))⁻¹ - 1) * p :=
-    (measure_pi_argmax_eq_and_le_le_inv_sub_one_mul μ hil c h0).trans (by gcongr)
+  have hle (l : α) (hl : Measure.pi μ {θ | argmax θ = l} ≤ p) (h0 : μ l (Set.Ioi c) ≠ 0) :
+      x ≤ ((μ l (Set.Ioi c))⁻¹ - 1) * p :=
+    (measure_pi_forall_le_le_inv_sub_one_mul μ c h0).trans (by gcongr)
   have hj : Measure.pi μ {θ | argmax θ = j} ≤ p := le_self_add
   have hk : Measure.pi μ {θ | argmax θ = k} ≤ p := le_add_self
   have hxp (hp0 : p = 0) : x = 0 := by
     rcases hjk with h | h
-    · simpa [hp0] using hle j hij hj h
-    · simpa [hp0] using hle k hik hk h
+    · simpa [hp0] using hle j hj h
+    · simpa [hp0] using hle k hk h
   -- the comparison with one arm `l`, also valid when `G_l = 0` since its odds are then infinite
-  have hle' (l : α) (hil : i ≠ l) (hl : Measure.pi μ {θ | argmax θ = l} ≤ p) :
+  have hle' (l : α) (hl : Measure.pi μ {θ | argmax θ = l} ≤ p) :
       x ≤ ((μ l (Set.Ioi c))⁻¹ - 1) * p := by
     by_cases h0 : μ l (Set.Ioi c) = 0
     · by_cases hp0 : p = 0
       · simp [hxp hp0]
       · simp [h0, ENNReal.top_mul hp0]
-    · exact hle l hil hl h0
+    · exact hle l hl h0
   have hr : (0 : ℝ) ≤ 2⁻¹ := by norm_num
   have hsq (y : ℝ≥0∞) : y ^ (2⁻¹ : ℝ) * y ^ (2⁻¹ : ℝ) = y := by
     rw [← ENNReal.rpow_add_of_nonneg _ _ hr hr]
@@ -288,8 +254,8 @@ lemma measure_pi_argmax_eq_and_le_le_rpow_mul_rpow_mul [TopologicalSpace β]
     _ ≤ (((μ j (Set.Ioi c))⁻¹ - 1) * p) ^ (2⁻¹ : ℝ) *
           (((μ k (Set.Ioi c))⁻¹ - 1) * p) ^ (2⁻¹ : ℝ) := by
         gcongr
-        · exact hle' j hij hj
-        · exact hle' k hik hk
+        · exact hle' j hj
+        · exact hle' k hk
     _ = _ := by
         rw [ENNReal.mul_rpow_of_nonneg _ _ hr, ENNReal.mul_rpow_of_nonneg _ _ hr,
           mul_mul_mul_comm, hsq]
@@ -297,18 +263,18 @@ lemma measure_pi_argmax_eq_and_le_le_rpow_mul_rpow_mul [TopologicalSpace β]
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- For an arm `i`, a level `c`, a threshold `δ` and independent perturbations `θ b ∼ μ b`, with
 `G_i = P(θ i > c)`,
-`P(argmax θ = i) ≤ P(argmax θ = i, θ i ≤ c) + 𝟙{δ < G_i} P(argmax θ = i) + δ`. -/
-lemma measure_pi_argmax_eq_le_add_ite_add [TopologicalSpace β] [OrderClosedTopology β]
+`P(argmax θ = i) ≤ P(∀ a, θ a ≤ c) + 𝟙{δ < G_i} P(argmax θ = i) + δ`. -/
+lemma measure_pi_argmax_eq_le_forall_le_add_ite_add [TopologicalSpace β] [OrderClosedTopology β]
     [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (i : α) (c : β)
     (δ : ℝ≥0∞) :
-    Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c} +
+    Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | ∀ a, θ a ≤ c} +
       (if δ < μ i (Set.Ioi c) then Measure.pi μ {θ | argmax θ = i} else 0) + δ := by
-  have hsplit : Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | argmax θ = i ∧ θ i ≤ c} +
+  have hsplit : Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | ∀ a, θ a ≤ c} +
       Measure.pi μ {θ | argmax θ = i ∧ c < θ i} := by
     refine (measure_mono ?_).trans (measure_union_le _ _)
     intro θ (hθ : argmax θ = i)
     rcases le_or_gt (θ i) c with hc | hc
-    · exact Or.inl ⟨hθ, hc⟩
+    · exact Or.inl fun a ↦ (hθ ▸ isMaxOn_argmax θ (Set.mem_univ a) : θ a ≤ θ i).trans hc
     · exact Or.inr ⟨hθ, hc⟩
   rw [add_assoc]
   refine hsplit.trans (add_le_add_right ?_ _)
@@ -320,6 +286,46 @@ lemma measure_pi_argmax_eq_le_add_ite_add [TopologicalSpace β] [OrderClosedTopo
       _ = μ i (Set.Ioi c) :=
         (measurePreserving_eval μ i).measure_preimage measurableSet_Ioi.nullMeasurableSet
       _ ≤ 0 + δ := by rw [zero_add]; exact not_lt.mp hδ
+
+omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
+/-- An upper bound on the probability of playing an arm `b`, in terms of the probabilities
+`G_b(c) = P(θ b > c)` and `G_b(z) = P(θ b > z)` that its perturbation exceeds two levels `c` and
+`z`: for independent perturbations `θ a ∼ μ a` and every arm `a`,
+`P(argmax θ = b) ≤ G_b(c) + G_b(z) (P(argmax θ = b) + P(∀ a, θ a ≤ c)) + P(θ a ≤ z)`.
+The bound is useful for a small `z`, when `G_b(z)` is at most a constant times `G_b(c)`. -/
+lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopology β]
+    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (a b : α)
+    (z c : β) :
+    Measure.pi μ {θ | argmax θ = b} ≤ μ b (Set.Ioi c) + μ b (Set.Ioi z) *
+      (Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c}) + μ a (Set.Iic z) := by
+  classical
+  have hsub : {θ : α → β | argmax θ = b} ⊆ Function.eval b ⁻¹' Set.Ioi c ∪
+      {θ | z < θ b ∧ ∀ d ≠ b, θ d ≤ c} ∪ Function.eval a ⁻¹' Set.Iic z := by
+    intro θ (hθ : argmax θ = b)
+    have hmax (d : α) : θ d ≤ θ b := hθ ▸ isMaxOn_argmax θ (Set.mem_univ d)
+    rcases lt_or_ge c (θ b) with hc | hc
+    · exact Or.inl (Or.inl hc)
+    rcases lt_or_ge z (θ b) with hz | hz
+    · exact Or.inl (Or.inr ⟨hz, fun d _ ↦ (hmax d).trans hc⟩)
+    · exact Or.inr ((hmax a).trans hz)
+  -- the others are at most `c` with probability at most `P(argmax θ = b) + P(∀ a, θ a ≤ c)`
+  have hprod : ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) ≤
+      Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c} := by
+    have h1 : μ b (Set.Ioi c) + μ b (Set.Iic c) = 1 := by
+      rw [← Set.compl_Iic, add_comm, prob_add_prob_compl measurableSet_Iic]
+    calc _ = (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) := by
+          rw [h1, one_mul]
+      _ ≤ _ := by
+          rw [add_mul, Measure.pi_setOf_forall_le μ fun _ ↦ c,
+            ← Finset.mul_prod_erase _ _ (Finset.mem_univ b)]
+          gcongr
+          exact mul_prod_erase_le_measure_pi_argmax_eq μ b c
+  refine (measure_mono hsub).trans ((measure_union_le _ _).trans ?_)
+  refine add_le_add ((measure_union_le _ _).trans (add_le_add ?_ ?_)) ?_
+  · exact ((measurePreserving_eval μ b).measure_preimage measurableSet_Ioi.nullMeasurableSet).le
+  · rw [Measure.pi_setOf_lt_and_forall_ne_le μ b z fun _ ↦ c]
+    gcongr
+  · exact ((measurePreserving_eval μ a).measure_preimage measurableSet_Iic.nullMeasurableSet).le
 
 variable {𝓞 𝓨 : Type*} [MeasurableSpace 𝓞] [MeasurableSpace 𝓨]
   {F : (n : ℕ) → Hist 𝓞 α 𝓨 n × 𝓞 → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
@@ -386,188 +392,77 @@ lemma measure_preimage_inter_action_eq_zero [TopologicalSpace β] [OpensMeasurab
   have hle := measure_pi_argmax_eq_le_add (F n (history O A Y n ω, O n ω)) a b c
   rwa [hac, hbc, add_zero, nonpos_iff_eq_zero] at hle
 
+/-- The run lemma of a follow-the-perturbed-leader algorithm, weighted by a measurable function `W`
+of the past (history and observation) of round `n`: for an arm `a`,
+`E[W(past) P(argmax θ = a)] = E[𝟙{A n = a} W(past)]`, for independent perturbations `θ b` of laws
+`F n (past) b`. -/
+lemma lintegral_mul_measure_pi_argmax_eq
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (n : ℕ)
+    {W : Hist 𝓞 α 𝓨 n × 𝓞 → ℝ≥0∞} (hW : Measurable W) (a : α) :
+    ∫⁻ ω, W (history O A Y n ω, O n ω) *
+        Measure.pi (F n (history O A Y n ω, O n ω)) {θ | argmax θ = a} ∂P =
+      ∫⁻ ω in A n ⁻¹' {a}, W (history O A Y n ω, O n ω) ∂P := by
+  rw [← (h.hasCondDistrib_action n).lintegral_mul_apply_eq_setLIntegral_preimage hW
+    (measurableSet_singleton a)]
+  simp_rw [perturbedLeaderAlgorithm_policy, perturbedLeaderKernel_apply_singleton]
+
 omit [IsFiniteMeasure P] in
-/-- **The per-round bound of the proof of [LS, Theorem 36.2]**, along a run of a
-follow-the-perturbed-leader algorithm against any environment, for a comparison of `i` with a finite
-set `J` of arms. For a level `c`, a threshold `δ` and a round `t`, let `G_i = P(θ i > c)` for the
-perturbation laws of round `t`. Let `s` be a measurable set of pasts of round `t` at which
-`P(argmax θ = i, θ i ≤ c) ≤ ∑_{j ∈ J} W_j P(argmax θ = j)`, for measurable weights `W_j` of the
-past. Then `P(A t = i)` is at most
-`∑_{j ∈ J} E[𝟙{A t = j} W_j] + P(past ∉ s) + P(A t = i, G_i > δ) + δ`. -/
-lemma measure_action_eq_le_sum [IsProbabilityMeasure P] [TopologicalSpace β]
+/-- **The first per-round bound of the proof of [LS, Theorem 36.2]**, along a run of a
+follow-the-perturbed-leader algorithm against any environment. For an arm `i`, a level `c`, a
+threshold `δ` and a round `t`, let `G_i = P(θ i > c)` for the perturbation laws of round `t`. Then
+`P(A t = i) ≤ E[P(∀ a, θ a ≤ c)] + P(A t = i, G_i > δ) + δ`. -/
+lemma measure_action_eq_le_lintegral_add [IsProbabilityMeasure P] [TopologicalSpace β]
     [OrderClosedTopology β] [OpensMeasurableSpace β]
-    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) {i : α} (J : Finset α)
-    (c : β) (δ : ℝ≥0∞) (t : ℕ) {s : Set (Hist 𝓞 α 𝓨 t × 𝓞)} (hs : MeasurableSet s)
-    {W : α → Hist 𝓞 α 𝓨 t × 𝓞 → ℝ≥0∞} (hW : ∀ j ∈ J, Measurable (W j))
-    (hle : ∀ x ∈ s, Measure.pi (F t x) {θ | argmax θ = i ∧ θ i ≤ c} ≤
-      ∑ j ∈ J, W j x * Measure.pi (F t x) {θ | argmax θ = j}) :
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (i : α) (c : β) (δ : ℝ≥0∞)
+    (t : ℕ) :
     P (A t ⁻¹' {i}) ≤
-      ∑ j ∈ J, ∫⁻ ω in A t ⁻¹' {j}, W j (history O A Y t ω, O t ω) ∂P +
-        P ((fun ω ↦ (history O A Y t ω, O t ω)) ⁻¹' sᶜ) +
+      ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P +
         P {ω | A t ω = i ∧ δ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} + δ := by
   set X : Ω → Hist 𝓞 α 𝓨 t × 𝓞 := fun ω ↦ (history O A Y t ω, O t ω)
   have hX : Measurable X := (h.measurable_history t).prodMk (h.measurable_obs t)
-  set κ := perturbedLeaderKernel (F t) (hF t) (hP t)
-  have hκ (a : α) (x : Hist 𝓞 α 𝓨 t × 𝓞) : κ x {a} = Measure.pi (F t x) {θ | argmax θ = a} :=
-    perturbedLeaderKernel_apply_singleton x a
-  have hcd : HasCondDistrib (A t) X κ P := h.hasCondDistrib_action t
   set u : Set (Hist 𝓞 α 𝓨 t × 𝓞) := {x | δ < F t x i (Set.Ioi c)}
   have hu : MeasurableSet u :=
     measurableSet_lt measurable_const ((Measure.measurable_coe measurableSet_Ioi).comp (hF t i))
-  have hf (j : α) (hj : j ∈ J) : Measurable fun ω ↦ W j (X ω) * κ (X ω) {j} :=
-    ((hW j hj).comp hX).mul ((κ.measurable_coe (measurableSet_singleton j)).comp hX)
-  have hf₁ : Measurable fun ω ↦ ∑ j ∈ J, W j (X ω) * κ (X ω) {j} := Finset.measurable_fun_sum J hf
-  have hf₂ : Measurable fun ω ↦ ∑ j ∈ J, W j (X ω) * κ (X ω) {j} + (X ⁻¹' sᶜ).indicator 1 ω :=
-    hf₁.add (measurable_one.indicator (hX hs.compl))
-  -- Step 1: the first term, from `P(A t = j | past) = κ (past) {j}`
-  have h₁ : ∫⁻ ω, ∑ j ∈ J, W j (X ω) * κ (X ω) {j} ∂P =
-      ∑ j ∈ J, ∫⁻ ω in A t ⁻¹' {j}, W j (X ω) ∂P := by
-    rw [lintegral_finsetSum J hf]
-    exact Finset.sum_congr rfl fun j hj ↦
-      hcd.lintegral_mul_apply_eq_setLIntegral_preimage (hW j hj) (measurableSet_singleton j)
-  -- Step 2: the third term, by the run lemma on the set of pasts at which `δ < G_i`
-  have h₂ : ∫⁻ ω, (X ⁻¹' u).indicator (fun ω ↦ κ (X ω) {i}) ω ∂P =
+  -- the run lemma on the set of pasts at which `δ < G_i`
+  have h₂ : ∫⁻ ω, (X ⁻¹' u).indicator (fun ω ↦ Measure.pi (F t (X ω)) {θ | argmax θ = i}) ω ∂P =
       P {ω | A t ω = i ∧ δ < F t (X ω) i (Set.Ioi c)} := by
-    rw [lintegral_indicator (hX hu), ← hcd.measure_preimage_inter_eq_setLIntegral hu
-      (measurableSet_singleton i)]
+    rw [lintegral_indicator (hX hu), ← measure_preimage_inter_action_eq h t hu i]
     congr 1 with ω
     simp [u, X, and_comm]
-  -- Step 3: integrate the per-past inequality: on `s`, it follows from the assumption on the
-  -- weights, and elsewhere it is the trivial bound `1`
-  calc P (A t ⁻¹' {i}) = ∫⁻ ω, κ (X ω) {i} ∂P := by
-        simpa [hκ] using measure_action_eq h t i
-    _ ≤ ∫⁻ ω, (∑ j ∈ J, W j (X ω) * κ (X ω) {j} + (X ⁻¹' sᶜ).indicator 1 ω +
-          (X ⁻¹' u).indicator (fun ω ↦ κ (X ω) {i}) ω + δ) ∂P := by
+  calc P (A t ⁻¹' {i}) = ∫⁻ ω, Measure.pi (F t (X ω)) {θ | argmax θ = i} ∂P :=
+        measure_action_eq h t i
+    _ ≤ ∫⁻ ω, (Measure.pi (F t (X ω)) {θ | ∀ a, θ a ≤ c} +
+          (X ⁻¹' u).indicator (fun ω ↦ Measure.pi (F t (X ω)) {θ | argmax θ = i}) ω + δ) ∂P := by
         refine lintegral_mono fun ω ↦ ?_
-        by_cases hω : X ω ∈ s
-        · have := hP t (X ω)
-          rw [Set.indicator_of_notMem (by simpa using hω), add_zero]
-          refine (hκ i _).trans_le
-            ((measure_pi_argmax_eq_le_add_ite_add (F t (X ω)) i c δ).trans ?_)
-          refine add_le_add (add_le_add ?_ (le_of_eq ?_)) le_rfl
-          · simpa only [hκ] using hle _ hω
-          · simp [hκ, u, Set.indicator_apply]
-        · rw [Set.indicator_of_mem (Set.mem_preimage.2 hω), Pi.one_apply, add_assoc, add_assoc]
-          exact prob_le_one.trans (le_add_left (le_add_right le_rfl))
+        have := hP t (X ω)
+        refine (measure_pi_argmax_eq_le_forall_le_add_ite_add (F t (X ω)) i c δ).trans_eq ?_
+        simp [u, Set.indicator_apply]
     _ = _ := by
-        rw [lintegral_add_right _ measurable_const, lintegral_add_left hf₂,
-          lintegral_add_left hf₁, lintegral_indicator_one (hX hs.compl), lintegral_const,
-          measure_univ, mul_one, h₁, h₂]
+        have := hP t
+        have hQ : Measurable fun ω ↦ Measure.pi (F t (X ω)) {θ | ∀ a, θ a ≤ c} :=
+          (Measure.measurable_pi_setOf_forall_le (hF t) fun _ ↦ c).comp hX
+        rw [lintegral_add_right _ measurable_const, lintegral_add_left hQ, h₂]
+        simp [X]
 
 omit [IsFiniteMeasure P] in
-/-- The per-round bound of the proof of [LS, Theorem 36.2] along a run of a
-follow-the-perturbed-leader algorithm, against any environment, on a set of pasts. For arms `i ≠ j`,
-a level `c`, a threshold `δ` and a round `t`, write `G_b = P(θ b > c)` for the perturbation laws of
-round `t`. Let `s` be a measurable set of pasts of round `t` at which `G_j ≠ 0`. Then `P(A t = i)`
-is at most
-`E[𝟙{A t = j, past ∈ s} (G_j⁻¹ - 1)] + P(past ∉ s) + P(A t = i, G_i > δ) + δ`. -/
-lemma measure_action_eq_le [IsProbabilityMeasure P] [TopologicalSpace β]
-    [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
-    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) {i j : α} (hij : i ≠ j)
-    (c : β) (δ : ℝ≥0∞) (t : ℕ) {s : Set (Hist 𝓞 α 𝓨 t × 𝓞)} (hs : MeasurableSet s)
-    (hj : ∀ x ∈ s, F t x j (Set.Ioi c) ≠ 0) :
-    P (A t ⁻¹' {i}) ≤
-      ∫⁻ ω in A t ⁻¹' {j}, s.indicator (fun x ↦ (F t x j (Set.Ioi c))⁻¹ - 1)
-          (history O A Y t ω, O t ω) ∂P +
-        P ((fun ω ↦ (history O A Y t ω, O t ω)) ⁻¹' sᶜ) +
-        P {ω | A t ω = i ∧ δ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} + δ := by
-  have hG : Measurable fun x ↦ F t x j (Set.Ioi c) :=
-    (Measure.measurable_coe measurableSet_Ioi).comp (hF t j)
-  simpa using measure_action_eq_le_sum h {j} c δ t hs
-    (W := fun _ ↦ s.indicator fun x ↦ (F t x j (Set.Ioi c))⁻¹ - 1)
-    (fun _ _ ↦ (hG.inv.sub_const 1).indicator hs) fun x hx ↦ by
-      have := hP t x
-      simpa [Set.indicator_of_mem hx] using
-        measure_pi_argmax_eq_and_le_le_inv_sub_one_mul (F t x) hij c (hj x hx)
-
-omit [IsFiniteMeasure P] in
-/-- The per-round bound of the proof of [LS, Theorem 36.2] along a run of a
-follow-the-perturbed-leader algorithm, against any environment. For arms `i ≠ j`, a level `c`, a
-threshold `δ` and a round `t`, write `G_b = P(θ b > c)` for the perturbation laws of round `t`. If
-`G_j ≠ 0` almost surely, then `P(A t = i) ≤ E[𝟙{A t = j} (G_j⁻¹ - 1)] + P(A t = i, G_i > δ) + δ`. -/
-lemma measure_action_eq_le_of_ae_ne_zero [IsProbabilityMeasure P] [TopologicalSpace β]
-    [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
-    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) {i j : α} (hij : i ≠ j)
-    (c : β) (δ : ℝ≥0∞) (t : ℕ)
-    (hj : ∀ᵐ ω ∂P, F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0) :
-    P (A t ⁻¹' {i}) ≤
-      ∫⁻ ω in A t ⁻¹' {j}, (F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1 ∂P +
-        P {ω | A t ω = i ∧ δ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} + δ := by
-  -- the pasts at which `G_j ≠ 0` have full probability
-  have hs : MeasurableSet {x : Hist 𝓞 α 𝓨 t × 𝓞 | F t x j (Set.Ioi c) ≠ 0} :=
-    ((Measure.measurable_coe measurableSet_Ioi).comp (hF t j)) (measurableSet_singleton 0).compl
-  refine (measure_action_eq_le h hij c δ t hs fun _ hx ↦ hx).trans ?_
-  rw [measure_eq_zero_iff_ae_notMem.2 ?_, add_zero]
-  · gcongr
-    exact Set.indicator_le_self _ _ _
-  · filter_upwards [hj] with ω hω using by simpa using hω
-
-omit [IsFiniteMeasure P] in
-/-- The per-round bound for the comparison with two arms, along a run of a
-follow-the-perturbed-leader algorithm against any environment. For distinct arms `i`, `j` and `k`, a
-level `c`, a threshold `δ` and a round `t`, write `G_b = P(θ b > c)` for the perturbation laws of
-round `t`, and `W = (G_j⁻¹ - 1) ^ (1 / 2) (G_k⁻¹ - 1) ^ (1 / 2)`. If almost surely `G_j` and `G_k`
-are not both `0`, then
-`P(A t = i) ≤ E[𝟙{A t = j} W] + E[𝟙{A t = k} W] + P(A t = i, G_i > δ) + δ`. -/
-lemma measure_action_eq_le_rpow_mul_rpow_of_ae_ne_zero [IsProbabilityMeasure P]
-    [TopologicalSpace β] [OrderClosedTopology β] [SecondCountableTopology β]
-    [OpensMeasurableSpace β] (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P)
-    {i j k : α} (hij : i ≠ j) (hik : i ≠ k) (hjk : j ≠ k) (c : β) (δ : ℝ≥0∞) (t : ℕ)
-    (h0 : ∀ᵐ ω ∂P, F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0 ∨
-      F t (history O A Y t ω, O t ω) k (Set.Ioi c) ≠ 0) :
-    P (A t ⁻¹' {i}) ≤
-      ∫⁻ ω in A t ⁻¹' {j}, ((F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) *
-          ((F t (history O A Y t ω, O t ω) k (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) ∂P +
-        ∫⁻ ω in A t ⁻¹' {k}, ((F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) *
-          ((F t (history O A Y t ω, O t ω) k (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) ∂P +
-        P {ω | A t ω = i ∧ δ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} + δ := by
-  classical
-  have hG (a : α) : Measurable fun x ↦ F t x a (Set.Ioi c) :=
-    (Measure.measurable_coe measurableSet_Ioi).comp (hF t a)
-  -- the pasts at which `G_j ≠ 0` or `G_k ≠ 0` have full probability
-  set s : Set (Hist 𝓞 α 𝓨 t × 𝓞) := {x | F t x j (Set.Ioi c) ≠ 0 ∨ F t x k (Set.Ioi c) ≠ 0}
-  have hs : MeasurableSet s :=
-    (hG j (measurableSet_singleton 0)).compl.union (hG k (measurableSet_singleton 0)).compl
-  have hle := measure_action_eq_le_sum h {j, k} c δ t hs (i := i)
-    (W := fun _ x ↦ ((F t x j (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ) *
-      ((F t x k (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ))
-    (fun _ _ ↦ (((hG j).inv.sub_const 1).pow_const _).mul (((hG k).inv.sub_const 1).pow_const _))
-    fun x hx ↦ by
-      have := hP t x
-      rw [Finset.sum_pair hjk, ← mul_add]
-      exact measure_pi_argmax_eq_and_le_le_rpow_mul_rpow_mul (F t x) hij hik c hx
-  have hnull : P ((fun ω ↦ (history O A Y t ω, O t ω)) ⁻¹' sᶜ) = 0 := by
-    rw [measure_eq_zero_iff_ae_notMem]
-    filter_upwards [h0] with ω hω using by simpa [s, imp_iff_not_or] using hω
-  rwa [Finset.sum_pair hjk, hnull, add_zero] at hle
-
-omit [IsFiniteMeasure P] in
-/-- **[LS, Theorem 36.2], in terms of the perturbation laws along the run.** For a run of a
-follow-the-perturbed-leader algorithm against any environment, arms `i ≠ j`, a level `c` and a
-horizon `n`, write `G_b(t) = P(θ b > c)` for the perturbation laws of round `t`. If `G_j(t) ≠ 0`
-almost surely at every round `t < n`, then
-`E[T_i(n)] ≤ 1 + E[∑_{t < n, A t = j} (G_j(t)⁻¹ - 1)] + ∑_{t < n} P(A t = i, G_i(t) > 1 / n)`. -/
-theorem lintegral_pullCount_le_of_ae_ne_zero [DecidableEq α] [IsProbabilityMeasure P]
-    [TopologicalSpace β] [OrderClosedTopology β] [SecondCountableTopology β]
-    [OpensMeasurableSpace β] (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P)
-    {i j : α} (hij : i ≠ j) (c : β) (n : ℕ)
-    (hj : ∀ t < n, ∀ᵐ ω ∂P, F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0) :
+/-- **[LS, Theorem 36.2] before the comparison with an optimal arm.** For a run of a
+follow-the-perturbed-leader algorithm against any environment, an arm `i`, a level `c` and a horizon
+`n`, let `θ` be independent perturbations of the laws of round `t` and `G_i(t) = P(θ i > c)`. Then
+`E[T_i(n)] ≤ 1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{t < n} P(A t = i, G_i(t) > 1 / n)`. -/
+lemma lintegral_pullCount_le_sum_lintegral_add [DecidableEq α] [IsProbabilityMeasure P]
+    [TopologicalSpace β] [OrderClosedTopology β] [OpensMeasurableSpace β]
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (i : α) (c : β) (n : ℕ) :
     ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
       1 + ∑ t ∈ Finset.range n,
-          ∫⁻ ω in A t ⁻¹' {j}, (F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1 ∂P +
+          ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P +
         ∑ t ∈ Finset.range n,
           P {ω | A t ω = i ∧ (n : ℝ≥0∞)⁻¹ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} := by
   -- sum the per-round bounds over the rounds: the terms `1 / n` add up to at most `1`
   calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P = ∑ t ∈ Finset.range n, P (A t ⁻¹' {i}) :=
         lintegral_pullCount_eq_sum h.measurable_action i n
-    _ ≤ ∑ t ∈ Finset.range n,
-          (∫⁻ ω in A t ⁻¹' {j}, (F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1 ∂P +
-            P {ω | A t ω = i ∧ (n : ℝ≥0∞)⁻¹ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} +
-              (n : ℝ≥0∞)⁻¹) :=
-        Finset.sum_le_sum fun t ht ↦
-          measure_action_eq_le_of_ae_ne_zero h hij c _ t (hj t (Finset.mem_range.mp ht))
+    _ ≤ _ := Finset.sum_le_sum fun t _ ↦ measure_action_eq_le_lintegral_add h i c (n : ℝ≥0∞)⁻¹ t
     _ = n * (n : ℝ≥0∞)⁻¹ + ∑ t ∈ Finset.range n,
-          ∫⁻ ω in A t ⁻¹' {j}, (F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1 ∂P +
+          ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P +
         ∑ t ∈ Finset.range n,
           P {ω | A t ω = i ∧ (n : ℝ≥0∞)⁻¹ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} := by
       rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_const, Finset.card_range,
@@ -576,6 +471,30 @@ theorem lintegral_pullCount_le_of_ae_ne_zero [DecidableEq α] [IsProbabilityMeas
     _ ≤ _ := by
       gcongr
       exact ENNReal.mul_inv_le_one _
+
+omit [IsFiniteMeasure P] in
+/-- **[LS, Theorem 36.2], in terms of the perturbation laws along the run.** For a run of a
+follow-the-perturbed-leader algorithm against any environment, arms `i` and `j`, a level `c` and a
+horizon `n`, write `G_b(t) = P(θ b > c)` for the perturbation laws of round `t`. If `G_j(t) ≠ 0`
+almost surely at every round `t < n`, then
+`E[T_i(n)] ≤ 1 + E[∑_{t < n, A t = j} (G_j(t)⁻¹ - 1)] + ∑_{t < n} P(A t = i, G_i(t) > 1 / n)`. -/
+theorem lintegral_pullCount_le_of_ae_ne_zero [DecidableEq α] [IsProbabilityMeasure P]
+    [TopologicalSpace β] [OrderClosedTopology β] [OpensMeasurableSpace β]
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (i : α) {j : α} (c : β)
+    (n : ℕ) (hj : ∀ t < n, ∀ᵐ ω ∂P, F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0) :
+    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
+      1 + ∑ t ∈ Finset.range n,
+          ∫⁻ ω in A t ⁻¹' {j}, (F t (history O A Y t ω, O t ω) j (Set.Ioi c))⁻¹ - 1 ∂P +
+        ∑ t ∈ Finset.range n,
+          P {ω | A t ω = i ∧ (n : ℝ≥0∞)⁻¹ < F t (history O A Y t ω, O t ω) i (Set.Ioi c)} := by
+  refine (lintegral_pullCount_le_sum_lintegral_add h i c n).trans ?_
+  refine add_le_add_left (add_le_add_right (Finset.sum_le_sum fun t ht ↦ ?_) _) _
+  rw [← lintegral_mul_measure_pi_argmax_eq h t (W := fun x ↦ (F t x j (Set.Ioi c))⁻¹ - 1)
+    (((Measure.measurable_coe measurableSet_Ioi).comp (hF t j)).inv.sub_const 1)]
+  refine lintegral_mono_ae ?_
+  filter_upwards [hj t (Finset.mem_range.1 ht)] with ω hω
+  have := hP t (history O A Y t ω, O t ω)
+  exact measure_pi_forall_le_le_inv_sub_one_mul _ c hω
 
 omit [MeasurableEq β] [MeasurableSup₂ β] in
 /-- The probability that a perturbation of law `Φ s y` exceeds a level is a measurable function of
@@ -598,65 +517,84 @@ private lemma apply_history_eq [DecidableEq α] {O : ℕ → Ω → Unit} {Y : �
       Φ a (pullCount A a t ω) (sumRewards A Y a t ω) := by
   rw [hFΦ, pullCount_eq_pullCount' (O := O) (R' := Y), sumRewards_eq_sumRewards' (O := O)]
 
-omit [IsFiniteMeasure P] in
-/-- **[LS, Theorem 36.2], with odds truncated at the horizon.** Consider a run of a
-follow-the-perturbed-leader algorithm against the stochastic bandit `Environment.bandit ν`, whose
-perturbation law of each arm `a` depends on the history only through the number of pulls `s` of `a`
-and the sum `x` of its rewards, as `Φ a s x`. For arms `i ≠ j`, a level `c` and a horizon `n`, write
-`G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the reward-stack model `streamMeasure ν`, where
-`X_k a` is the `(k + 1)`-th reward of arm `a`. Then
-`E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`.
+section Bandit
 
-[LS] takes `j` optimal and `c = μ_j - ε`, and does not truncate the odds `G_{j s}⁻¹ - 1`; the
-inequality holds for all arms `i ≠ j` and all levels `c`. The truncation expresses that the arm `j`
-has a given number of pulls during at most `n` rounds. It matters when `G_{j s}⁻¹` is not
-integrable. -/
-theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [TopologicalSpace β]
-    [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
-    {ν : Kernel α ℝ} [IsMarkovKernel ν] {O : ℕ → Ω → Unit} {Y : ℕ → Ω → ℝ}
-    {F : (n : ℕ) → Hist Unit α ℝ n × Unit → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
-    {hP : ∀ n x a, IsProbabilityMeasure (F n x a)}
+variable [DecidableEq α] [IsProbabilityMeasure P] [TopologicalSpace β] [OrderClosedTopology β]
+  [OpensMeasurableSpace β] {ν : Kernel α ℝ} [IsMarkovKernel ν] {O : ℕ → Ω → Unit} {Y : ℕ → Ω → ℝ}
+  {F : (n : ℕ) → Hist Unit α ℝ n × Unit → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
+  {hP : ∀ n x a, IsProbabilityMeasure (F n x a)}
+
+omit [IsFiniteMeasure P] [IsMarkovKernel ν] [TopologicalSpace β] [OrderClosedTopology β]
+  [OpensMeasurableSpace β] in
+/-- The weighted run lemma `lintegral_mul_measure_pi_argmax_eq`, for a weight that is a measurable
+function `G` of the numbers of pulls of the arms and of the sums of their rewards. -/
+lemma lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq {env : Environment Unit α ℝ}
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (t : ℕ)
+    {G : (α → ℕ × ℝ) → ℝ≥0∞} (hG : Measurable G) (a : α) :
+    ∫⁻ ω, G (fun b ↦ (pullCount A b t ω, sumRewards A Y b t ω)) *
+        Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = a} ∂P =
+      ∫⁻ ω in A t ⁻¹' {a}, G (fun b ↦ (pullCount A b t ω, sumRewards A Y b t ω)) ∂P := by
+  have hm : Measurable fun x : Hist Unit α ℝ t × Unit ↦
+      fun b ↦ (pullCount' t x.1 b, sumRewards' t x.1 b) :=
+    .of_eval fun b ↦ ((measurable_pullCount' t b).comp measurable_fst).prodMk
+      ((measurable_sumRewards' t b).comp measurable_fst)
+  have hrun := lintegral_mul_measure_pi_argmax_eq h t (hG.comp hm) a
+  simpa only [Function.comp_apply, ← pullCount_eq_pullCount', ← sumRewards_eq_sumRewards']
+    using hrun
+
+omit [IsFiniteMeasure P] in
+/-- **The rounds at which no perturbation exceeds a level, compared with one arm.** Consider a run
+of a follow-the-perturbed-leader algorithm against the stochastic bandit `Environment.bandit ν`,
+whose perturbation law of each arm `a` depends on the history only through the number of pulls `s`
+of `a` and the sum `x` of its rewards, as `Φ a s x`. For an arm `j`, a level `c` and a horizon `n`,
+write `G_{j s} = Φ j s (X₀ j + ⋯ + X_{s-1} j) (Ioi c)` in the reward-stack model `streamMeasure ν`,
+where `X_k j` is the `(k + 1)`-th reward of arm `j`. The expected number of rounds `t < n` at which
+no perturbation exceeds `c` is at most `∑_{s < n} E[min (G_{j s}⁻¹ - 1) n]`. -/
+theorem sum_lintegral_measure_pi_forall_le_le
     (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
     (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
     (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
-    {i j : α} (hij : i ≠ j) (c : β) (n : ℕ) :
-    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
-      1 + ∑ s ∈ Finset.range n,
-          ∫⁻ x, min ((Φ j s (∑ k ∈ Finset.range s, x k j) (Set.Ioi c))⁻¹ - 1) n
-            ∂(streamMeasure ν) +
-        ∑ s ∈ Finset.range n,
-          streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} := by
-  have hG (a : α) := measurable_apply_Ioi (hΦ a) c
+    (j : α) (c : β) (n : ℕ) :
+    ∑ t ∈ Finset.range n,
+        ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P ≤
+      ∑ s ∈ Finset.range n, ∫⁻ x,
+        min ((Φ j s (∑ k ∈ Finset.range s, x k j) (Set.Ioi c))⁻¹ - 1) n ∂(streamMeasure ν) := by
   -- along the run, the perturbation law of `a` is `Φ a` at the pull count and sum of rewards of `a`
   have hF_run := apply_history_eq (O := O) (A := A) (Y := Y) hFΦ
   -- the odds of `j` after `s` pulls with sum of rewards `y`, and the same odds where at most `n`
   set w : ℕ → ℝ → ℝ≥0∞ := fun s y ↦ (Φ j s y (Set.Ioi c))⁻¹ - 1
-  have hw : Measurable fun q : ℕ × ℝ ↦ w q.1 q.2 := (hG j).inv.sub_const 1
+  have hw : Measurable fun q : ℕ × ℝ ↦ w q.1 q.2 :=
+    (measurable_apply_Ioi (hΦ j) c).inv.sub_const 1
   set W : ℕ → ℝ → ℝ≥0∞ := fun s ↦ {y | w s y ≤ n}.indicator (w s)
   have hW : Measurable fun q : ℕ × ℝ ↦ W q.1 q.2 :=
     hw.indicator (measurableSet_le hw measurable_const)
-  -- Step 1: the per-round bounds with `δ = 1 / n`, whose terms `1 / n` add up to at most `1`, on
-  -- the pasts at which the odds of `j` are at most `n`
-  have hround (t : ℕ) : P (A t ⁻¹' {i}) ≤
-      ∫⁻ ω in A t ⁻¹' {j}, W (pullCount A j t ω) (sumRewards A Y j t ω) ∂P +
-        P {ω | (n : ℝ≥0∞) < w (pullCount A j t ω) (sumRewards A Y j t ω)} +
-        P {ω | A t ω = i ∧
-          (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} +
-        (n : ℝ≥0∞)⁻¹ := by
-    set u : Set (Hist Unit α ℝ t × Unit) := {x | (F t x j (Set.Ioi c))⁻¹ - 1 ≤ n}
-    have hu : MeasurableSet u :=
-      measurableSet_le (((Measure.measurable_coe measurableSet_Ioi).comp (hF t j)).inv.sub_const 1)
-        measurable_const
-    -- the odds of `j` and the set `u` along the run
-    have hodds (ω : Ω) : u.indicator (fun x ↦ (F t x j (Set.Ioi c))⁻¹ - 1)
-        (history O A Y t ω, O t ω) = W (pullCount A j t ω) (sumRewards A Y j t ω) := by
-      simp [u, W, w, Set.indicator_apply, hF_run]
-    have hcompl : (fun ω ↦ (history O A Y t ω, O t ω)) ⁻¹' uᶜ =
-        {ω | (n : ℝ≥0∞) < w (pullCount A j t ω) (sumRewards A Y j t ω)} := by
-      ext ω
-      simp [u, w, hF_run, lt_tsub_iff_right]
-    have hle := measure_action_eq_le h hij c (n : ℝ≥0∞)⁻¹ t hu fun x hx h0 ↦ by simp [u, h0] at hx
-    simpa only [hodds, hcompl, hF_run] using hle
+  -- Step 1: the comparison with `j` on the pasts at which the odds of `j` are at most `n`
+  have hround (t : ℕ) :
+      ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P ≤
+        ∫⁻ ω in A t ⁻¹' {j}, W (pullCount A j t ω) (sumRewards A Y j t ω) ∂P +
+          P {ω | (n : ℝ≥0∞) < w (pullCount A j t ω) (sumRewards A Y j t ω)} := by
+    have hE : MeasurableSet {ω | (n : ℝ≥0∞) < w (pullCount A j t ω) (sumRewards A Y j t ω)} :=
+      measurableSet_lt measurable_const (hw.comp
+        ((measurable_pullCount h.measurable_action j t).prodMk
+          (measurable_sumRewards h.measurable_action h.measurable_feedback j t)))
+    have hrun := lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq h t
+      (G := fun q ↦ W (q j).1 (q j).2) (hW.comp (measurable_pi_apply j)) j
+    rw [← hrun, ← lintegral_indicator_one hE, ← lintegral_add_right _
+      (measurable_one.indicator hE)]
+    refine lintegral_mono fun ω ↦ ?_
+    have := hP t (history O A Y t ω, O t ω)
+    by_cases hω : w (pullCount A j t ω) (sumRewards A Y j t ω) ≤ n
+    · have h0 : F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0 := by
+        intro h0
+        rw [hF_run] at h0
+        simp [w, h0] at hω
+      refine (measure_pi_forall_le_le_inv_sub_one_mul _ c h0).trans (le_add_right ?_)
+      have hW' : W (pullCount A j t ω) (sumRewards A Y j t ω) =
+          w (pullCount A j t ω) (sumRewards A Y j t ω) :=
+        Set.indicator_of_mem (s := {y | w (pullCount A j t ω) y ≤ n}) hω _
+      simp only [hW', w, hF_run, le_refl]
+    · refine prob_le_one.trans (le_add_left ?_)
+      simp [not_le.1 hω]
   -- Step 2: the odds exceed `n` at a round `t < n` with at most the sum over `s < n` of the
   -- probabilities that they do after `s` pulls
   have hlarge (t : ℕ) (ht : t < n) :
@@ -675,76 +613,45 @@ theorem lintegral_pullCount_le [DecidableEq α] [IsProbabilityMeasure P] [Topolo
     rw [lintegral_min_const_eq_add hws,
       ← lintegral_indicator (measurableSet_le hws measurable_const)]
     simp only [W, Set.indicator_apply, Set.mem_ofPred_eq]
-  calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P = ∑ t ∈ Finset.range n, P (A t ⁻¹' {i}) :=
-        lintegral_pullCount_eq_sum h.measurable_action i n
-    _ ≤ ∑ t ∈ Finset.range n,
+  calc _ ≤ ∑ t ∈ Finset.range n,
           (∫⁻ ω in A t ⁻¹' {j}, W (pullCount A j t ω) (sumRewards A Y j t ω) ∂P +
             ∑ s ∈ Finset.range n,
-              streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)} +
-            P {ω | A t ω = i ∧
-              (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} +
-              (n : ℝ≥0∞)⁻¹) := by
-        refine Finset.sum_le_sum fun t ht ↦ (hround t).trans ?_
-        gcongr
-        exact hlarge t (Finset.mem_range.1 ht)
-    _ = n * (n : ℝ≥0∞)⁻¹ + (∑ t ∈ Finset.range n,
-          ∫⁻ ω in A t ⁻¹' {j}, W (pullCount A j t ω) (sumRewards A Y j t ω) ∂P +
-          n * ∑ s ∈ Finset.range n,
-            streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)}) +
-        ∑ t ∈ Finset.range n, P {ω | A t ω = i ∧
-          (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} := by
-      simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-      ring
-    _ ≤ 1 + ∑ s ∈ Finset.range n, (∫⁻ x, W s (∑ k ∈ Finset.range s, x k j) ∂(streamMeasure ν) +
-          n * streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)}) +
-        ∑ s ∈ Finset.range n, streamMeasure ν
-          {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} := by
-      rw [Finset.sum_add_distrib, ← Finset.mul_sum]
-      gcongr ?_ + (?_ + _) + ?_
-      · exact ENNReal.mul_inv_le_one _
-      · exact sum_setLIntegral_action_eq_pullCount_sumRewards_le h j n hW
-      · exact sum_measure_action_eq_and_pullCount_sumRewards_le h i n
-          (p := fun s y ↦ (n : ℝ≥0∞)⁻¹ < Φ i s y (Set.Ioi c))
-          (measurableSet_setOfPred.mp (measurableSet_lt measurable_const (hG i)))
+              streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)}) :=
+        Finset.sum_le_sum fun t ht ↦ (hround t).trans
+          (add_le_add_right (hlarge t (Finset.mem_range.1 ht)) _)
+    _ ≤ ∑ s ∈ Finset.range n, (∫⁻ x, W s (∑ k ∈ Finset.range s, x k j) ∂(streamMeasure ν) +
+          n * streamMeasure ν {x | (n : ℝ≥0∞) < w s (∑ k ∈ Finset.range s, x k j)}) := by
+        simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+          Finset.mul_sum]
+        exact add_le_add_left
+          (sum_setLIntegral_action_eq_pullCount_sumRewards_le h j n hW) _
     _ = _ := by simp_rw [hmin, w]
 
 omit [IsFiniteMeasure P] in
-/-- **[LS, Theorem 36.2] for the comparison with two arms.** Consider a run of a
-follow-the-perturbed-leader algorithm against the stochastic bandit `Environment.bandit ν`, whose
-perturbation law of each arm `a` depends on the history only through the number of pulls `s` of `a`
-and the sum `x` of its rewards, as `Φ a s x`. For distinct arms `i`, `j` and `k`, a level `c` and a
-horizon `n`, write `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the reward-stack model
-`streamMeasure ν`, where `X_k a` is the `(k + 1)`-th reward of arm `a`. Then `E[T_i(n)]` is at most
-`1 + 2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])
-+ ∑_{s < n} P(G_{i s} > 1 / n)`.
-
-This bound is useful when `G_{j s}⁻¹` and `G_{k s}⁻¹` are not integrable while their square roots
-are. -/
-theorem lintegral_pullCount_le_mul [DecidableEq α] [IsProbabilityMeasure P] [TopologicalSpace β]
-    [OrderClosedTopology β] [SecondCountableTopology β] [OpensMeasurableSpace β]
-    {ν : Kernel α ℝ} [IsMarkovKernel ν] {O : ℕ → Ω → Unit} {Y : ℕ → Ω → ℝ}
-    {F : (n : ℕ) → Hist Unit α ℝ n × Unit → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
-    {hP : ∀ n x a, IsProbabilityMeasure (F n x a)}
+/-- **The rounds at which no perturbation exceeds a level, compared with two arms.** In the setting
+of `sum_lintegral_measure_pi_forall_le_le`, for arms `j ≠ k`, a level `c` and a horizon `n`, with
+`G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)`, the expected number of rounds `t < n` at which no
+perturbation exceeds `c` is at most
+`2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])`. -/
+theorem sum_lintegral_measure_pi_forall_le_le_mul
     (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
     (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
     (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
-    {i j k : α} (hij : i ≠ j) (hik : i ≠ k) (hjk : j ≠ k) (c : β) (n : ℕ) :
-    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
-      1 + 2 * ((∑ s ∈ Finset.range n, ∫⁻ x,
+    {j k : α} (hjk : j ≠ k) (c : β) (n : ℕ) :
+    ∑ t ∈ Finset.range n,
+        ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P ≤
+      2 * ((∑ s ∈ Finset.range n, ∫⁻ x,
             ((Φ j s (∑ m ∈ Finset.range s, x m j) (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ)
               ∂(streamMeasure ν)) *
           ∑ s ∈ Finset.range n, ∫⁻ x,
             ((Φ k s (∑ m ∈ Finset.range s, x m k) (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ)
-              ∂(streamMeasure ν)) +
-        ∑ s ∈ Finset.range n,
-          streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ m ∈ Finset.range s, x m i) (Set.Ioi c)} := by
-  have hG (a : α) := measurable_apply_Ioi (hΦ a) c
+              ∂(streamMeasure ν)) := by
   -- along the run, the perturbation law of `a` is `Φ a` at the pull count and sum of rewards of `a`
   have hF_run := apply_history_eq (O := O) (A := A) (Y := Y) hFΦ
   -- the square root of the odds of `a` after `s` pulls with sum of rewards `y`
   set w : α → ℕ → ℝ → ℝ≥0∞ := fun a s y ↦ ((Φ a s y (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ)
   have hw (a : α) : Measurable fun q : ℕ × ℝ ↦ w a q.1 q.2 :=
-    ((hG a).inv.sub_const 1).pow_const _
+    ((measurable_apply_Ioi (hΦ a) c).inv.sub_const 1).pow_const _
   set S : α → ℝ≥0∞ := fun a ↦
     ∑ s ∈ Finset.range n, ∫⁻ x, w a s (∑ m ∈ Finset.range s, x m a) ∂(streamMeasure ν)
   -- Step 1: if `S a` is finite, then almost surely `G_a ≠ 0` at every round `t < n`
@@ -766,49 +673,299 @@ theorem lintegral_pullCount_le_mul [DecidableEq α] [IsProbabilityMeasure P] [To
         Φ a (pullCount A a t ω) (sumRewards A Y a t ω) (Set.Ioi c) = 0} = 0 :=
       nonpos_iff_eq_zero.1 (h_le.trans_eq (by simpa [ae_iff] using hstream))
     simpa [ae_iff] using h_null
-  suffices hS : ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤ 1 + 2 * (S j * S k) +
-      ∑ s ∈ Finset.range n, streamMeasure ν
-        {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ m ∈ Finset.range s, x m i) (Set.Ioi c)} from hS
+  suffices hS : ∑ t ∈ Finset.range n, ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω))
+      {θ | ∀ a, θ a ≤ c} ∂P ≤ 2 * (S j * S k) from hS
   rcases eq_or_ne (S j * S k) ∞ with htop | htop
   · simp [htop]
   have hfin : S j ≠ ∞ ∨ S k ≠ ∞ := by
     by_contra! hcon
     simp [hcon] at htop
-  -- Step 2: the per-round bounds with `δ = 1 / n`, for the comparison with `j` and `k`: if `i` is
-  -- played with a perturbation at most `c`, then those of `j` and `k` are both at most `c`
-  have hround (t : ℕ) (ht : t < n) : P (A t ⁻¹' {i}) ≤
-      ∫⁻ ω in A t ⁻¹' {j}, w j (pullCount A j t ω) (sumRewards A Y j t ω) *
-          w k (pullCount A k t ω) (sumRewards A Y k t ω) ∂P +
-        ∫⁻ ω in A t ⁻¹' {k}, w k (pullCount A k t ω) (sumRewards A Y k t ω) *
-          w j (pullCount A j t ω) (sumRewards A Y j t ω) ∂P +
-        P {ω | A t ω = i ∧
-          (n : ℝ≥0∞)⁻¹ < Φ i (pullCount A i t ω) (sumRewards A Y i t ω) (Set.Ioi c)} +
-        (n : ℝ≥0∞)⁻¹ := by
-    have h0 : ∀ᵐ ω ∂P, F t (history O A Y t ω, O t ω) j (Set.Ioi c) ≠ 0 ∨
-        F t (history O A Y t ω, O t ω) k (Set.Ioi c) ≠ 0 := by
-      simp only [hF_run]
+  -- Step 2: the comparison with `j` and `k` at every round: if no perturbation exceeds `c`, then
+  -- those of `j` and `k` do not
+  have hround (t : ℕ) (ht : t < n) :
+      ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P ≤
+        ∫⁻ ω in A t ⁻¹' {j}, w j (pullCount A j t ω) (sumRewards A Y j t ω) *
+            w k (pullCount A k t ω) (sumRewards A Y k t ω) ∂P +
+          ∫⁻ ω in A t ⁻¹' {k}, w k (pullCount A k t ω) (sumRewards A Y k t ω) *
+            w j (pullCount A j t ω) (sumRewards A Y j t ω) ∂P := by
+    have h0 : ∀ᵐ ω ∂P, Φ j (pullCount A j t ω) (sumRewards A Y j t ω) (Set.Ioi c) ≠ 0 ∨
+        Φ k (pullCount A k t ω) (sumRewards A Y k t ω) (Set.Ioi c) ≠ 0 := by
       rcases hfin with hS | hS
       · filter_upwards [hzero j hS] with ω hω using Or.inl (hω t ht)
       · filter_upwards [hzero k hS] with ω hω using Or.inr (hω t ht)
-    simpa only [hF_run, w, mul_comm] using
-      measure_action_eq_le_rpow_mul_rpow_of_ae_ne_zero h hij hik hjk c (n : ℝ≥0∞)⁻¹ t h0
+    -- the product of the square roots, a function of the numbers of pulls and sums of rewards
+    set G : (α → ℕ × ℝ) → ℝ≥0∞ := fun q ↦ w j (q j).1 (q j).2 * w k (q k).1 (q k).2
+    have hG : Measurable G := ((hw j).comp (measurable_pi_apply j)).mul
+      ((hw k).comp (measurable_pi_apply k))
+    set q : Ω → α → ℕ × ℝ := fun ω b ↦ (pullCount A b t ω, sumRewards A Y b t ω)
+    have hrun (a : α) := lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq h t hG a
+    calc _ ≤ ∫⁻ ω, (G (q ω) * Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = j} +
+            G (q ω) * Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = k}) ∂P := by
+          refine lintegral_mono_ae ?_
+          filter_upwards [h0] with ω hω
+          have := hP t (history O A Y t ω, O t ω)
+          rw [← hF_run, ← hF_run] at hω
+          rw [← mul_add]
+          simpa only [hF_run] using measure_pi_forall_le_le_rpow_mul_rpow_mul _ c hω
+      _ = _ := by
+          have hm : Measurable q := .of_eval fun b ↦
+            (measurable_pullCount h.measurable_action b t).prodMk
+              (measurable_sumRewards h.measurable_action h.measurable_feedback b t)
+          have hκ : Measurable fun ω ↦
+              Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = j} :=
+            (measurable_measure_pi_argmax_eq (hF t) (hP t) j).comp
+              ((h.measurable_history t).prodMk (h.measurable_obs t))
+          have hGκ : Measurable fun ω ↦
+              G (q ω) * Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = j} :=
+            (hG.comp hm).mul hκ
+          rw [lintegral_add_left hGκ, hrun, hrun]
+          simp only [G, mul_comm (w k _ _)]
   -- Step 3: sum over the rounds and transfer to the reward-stack model, in which the rewards of `j`
   -- and `k` are independent, hence the product `S j * S k`
-  calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P = ∑ t ∈ Finset.range n, P (A t ⁻¹' {i}) :=
-        lintegral_pullCount_eq_sum h.measurable_action i n
-    _ ≤ _ := Finset.sum_le_sum fun t ht ↦ hround t (Finset.mem_range.1 ht)
-    _ ≤ (S j * S k + S k * S j) + ∑ s ∈ Finset.range n, streamMeasure ν
-          {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ m ∈ Finset.range s, x m i) (Set.Ioi c)} + 1 := by
-      simp only [Finset.sum_add_distrib]
-      refine add_le_add (add_le_add (add_le_add ?_ ?_) ?_) ?_
-      · exact sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le h hjk n (hw j) (hw k)
-      · exact sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le h hjk.symm n (hw k) (hw j)
-      · exact sum_measure_action_eq_and_pullCount_sumRewards_le h i n
-          (p := fun s y ↦ (n : ℝ≥0∞)⁻¹ < Φ i s y (Set.Ioi c))
-          (measurableSet_setOfPred.mp (measurableSet_lt measurable_const (hG i)))
-      · simpa only [Finset.sum_const, Finset.card_range, nsmul_eq_mul] using
-          ENNReal.mul_inv_le_one (n : ℝ≥0∞)
+  calc _ ≤ _ := Finset.sum_le_sum fun t ht ↦ hround t (Finset.mem_range.1 ht)
+    _ ≤ S j * S k + S k * S j := by
+      rw [Finset.sum_add_distrib]
+      exact add_le_add
+        (sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le h hjk n (hw j) (hw k))
+        (sum_setLIntegral_action_eq_mul_pullCount_sumRewards_le h hjk.symm n (hw k) (hw j))
     _ = _ := by ring
+
+omit [IsFiniteMeasure P] in
+/-- [LS, Theorem 36.2] against a stochastic bandit, before the comparison with other arms: in the
+setting of `sum_lintegral_measure_pi_forall_le_le`, for an arm `i`, `E[T_i(n)]` is at most
+`1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`. -/
+lemma lintegral_pullCount_le_sum_lintegral_add_sum
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
+    (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
+    (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
+    (i : α) (c : β) (n : ℕ) :
+    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
+      1 + ∑ t ∈ Finset.range n,
+          ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P +
+        ∑ s ∈ Finset.range n,
+          streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} := by
+  refine (lintegral_pullCount_le_sum_lintegral_add h i c n).trans (add_le_add_right ?_ _)
+  simp only [apply_history_eq (O := O) (A := A) (Y := Y) hFΦ]
+  exact sum_measure_action_eq_and_pullCount_sumRewards_le h i n
+    (p := fun s y ↦ (n : ℝ≥0∞)⁻¹ < Φ i s y (Set.Ioi c))
+    (measurableSet_setOfPred.mp (measurableSet_lt measurable_const (measurable_apply_Ioi (hΦ i) c)))
+
+omit [IsFiniteMeasure P] in
+/-- **[LS, Theorem 36.2], with odds truncated at the horizon.** Consider a run of a
+follow-the-perturbed-leader algorithm against the stochastic bandit `Environment.bandit ν`, whose
+perturbation law of each arm `a` depends on the history only through the number of pulls `s` of `a`
+and the sum `x` of its rewards, as `Φ a s x`. For arms `i` and `j`, a level `c` and a horizon `n`,
+write `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the reward-stack model `streamMeasure ν`,
+where `X_k a` is the `(k + 1)`-th reward of arm `a`. Then
+`E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + ∑_{s < n} P(G_{i s} > 1 / n)`.
+
+[LS] takes `j` optimal and `c = μ_j - ε`, and does not truncate the odds `G_{j s}⁻¹ - 1`; the
+inequality holds for all arms `i` and `j` and all levels `c`. The truncation expresses that the arm
+`j` has a given number of pulls during at most `n` rounds. It matters when `G_{j s}⁻¹` is not
+integrable. -/
+theorem lintegral_pullCount_le
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
+    (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
+    (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
+    (i j : α) (c : β) (n : ℕ) :
+    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
+      1 + ∑ s ∈ Finset.range n,
+          ∫⁻ x, min ((Φ j s (∑ k ∈ Finset.range s, x k j) (Set.Ioi c))⁻¹ - 1) n
+            ∂(streamMeasure ν) +
+        ∑ s ∈ Finset.range n,
+          streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} := by
+  refine (lintegral_pullCount_le_sum_lintegral_add_sum h Φ hΦ hFΦ i c n).trans ?_
+  refine add_le_add_left (add_le_add_right ?_ _) _
+  exact sum_lintegral_measure_pi_forall_le_le h Φ hΦ hFΦ j c n
+
+omit [IsFiniteMeasure P] in
+/-- **[LS, Theorem 36.2] for the comparison with two arms.** Consider a run of a
+follow-the-perturbed-leader algorithm against the stochastic bandit `Environment.bandit ν`, whose
+perturbation law of each arm `a` depends on the history only through the number of pulls `s` of `a`
+and the sum `x` of its rewards, as `Φ a s x`. For arms `i` and `j ≠ k`, a level `c` and a
+horizon `n`, write `G_{a s} = Φ a s (X₀ a + ⋯ + X_{s-1} a) (Ioi c)` in the reward-stack model
+`streamMeasure ν`, where `X_k a` is the `(k + 1)`-th reward of arm `a`. Then `E[T_i(n)]` is at most
+`1 + 2 (∑_{s < n} E[(G_{j s}⁻¹ - 1) ^ (1 / 2)]) (∑_{s < n} E[(G_{k s}⁻¹ - 1) ^ (1 / 2)])
++ ∑_{s < n} P(G_{i s} > 1 / n)`.
+
+This bound is useful when `G_{j s}⁻¹` and `G_{k s}⁻¹` are not integrable while their square roots
+are. -/
+theorem lintegral_pullCount_le_mul
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
+    (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
+    (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
+    (i : α) {j k : α} (hjk : j ≠ k) (c : β) (n : ℕ) :
+    ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
+      1 + 2 * ((∑ s ∈ Finset.range n, ∫⁻ x,
+            ((Φ j s (∑ m ∈ Finset.range s, x m j) (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ)
+              ∂(streamMeasure ν)) *
+          ∑ s ∈ Finset.range n, ∫⁻ x,
+            ((Φ k s (∑ m ∈ Finset.range s, x m k) (Set.Ioi c))⁻¹ - 1) ^ (2⁻¹ : ℝ)
+              ∂(streamMeasure ν)) +
+        ∑ s ∈ Finset.range n,
+          streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ < Φ i s (∑ m ∈ Finset.range s, x m i) (Set.Ioi c)} := by
+  refine (lintegral_pullCount_le_sum_lintegral_add_sum h Φ hΦ hFΦ i c n).trans ?_
+  refine add_le_add_left (add_le_add_right ?_ _) _
+  exact sum_lintegral_measure_pi_forall_le_le_mul h Φ hΦ hFΦ hjk c n
+
+omit [Nonempty α] [MeasurableSpace α] [MeasurableSingletonClass α] in
+/-- If an arm `b` was pulled `k` times before round `t`, then some other arm `a` was pulled at least
+`(t - k) / |α|` times. -/
+private lemma exists_ne_lt_mul_pullCount [Nontrivial α] (A : ℕ → Ω → α) (b : α) (t : ℕ) (ω : Ω) :
+    ∃ a ≠ b, t < pullCount A b t ω + Fintype.card α * pullCount A a t ω + 1 := by
+  obtain ⟨a, ha, hmax⟩ := (Finset.univ.erase b).exists_max_image (fun a ↦ pullCount A a t ω)
+    ((exists_ne b).imp fun a ha ↦ Finset.mem_erase.2 ⟨ha, Finset.mem_univ a⟩)
+  refine ⟨a, Finset.ne_of_mem_erase ha, Nat.lt_succ_of_le ?_⟩
+  calc t = pullCount A b t ω + ∑ d ∈ Finset.univ.erase b, pullCount A d t ω := by
+        rw [Finset.add_sum_erase _ (fun d ↦ pullCount A d t ω) (Finset.mem_univ b), sum_pullCount]
+    _ ≤ pullCount A b t ω + (Finset.univ.erase b).card * pullCount A a t ω := by
+        rw [← smul_eq_mul]
+        exact Nat.add_le_add_left (Finset.sum_le_card_nsmul _ _ _ hmax) _
+    _ ≤ _ := by
+        gcongr
+        exact Finset.card_le_univ _
+
+omit [IsFiniteMeasure P] in
+/-- **The number of rounds that an arm spends at a given number of pulls.** In the setting of
+`sum_lintegral_measure_pi_forall_le_le`, with at least two arms, let `b` be an arm, `k` a number of
+pulls, `z` and `c` levels, and `n` a horizon. Let `S_{a s} = X₀ a + ⋯ + X_{s-1} a` in the
+reward-stack model `streamMeasure ν`. Let the weight `0 ≤ w ≤ W` be a measurable function of the sum
+of the rewards such that `w y P(θ b > c) ≤ 1` and `w y P(θ b > z) ≤ K` for the perturbation law
+`Φ b k y` of `b`. Then `E[w (S_{b k})]` is at most the expected number of rounds `t < n` before
+which `b` was pulled `k` times, plus
+* `K` times `1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)]`,
+* `E[w (S_{b k})]` times
+  `∑_{a ≠ b} ∑_{s < n} (k + |α| s + 1) E[Φ a s S_{a s} (Iic z)]`,
+* `W` times the probability that `b` was pulled at most `k` times before round `n`.
+
+For the weight `w y = P(θ b > c)⁻¹`, truncated at `W`, this bounds the expected number of rounds
+that `b` spends at `k` pulls from below by the expectation of the inverse of the probability that
+its perturbation exceeds `c`, up to three error terms. -/
+theorem lintegral_streamMeasure_le_sum_measure_pullCount_eq_add [Nontrivial α]
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) (Environment.bandit ν) P)
+    (Φ : α → ℕ → ℝ → Measure β) (hΦ : ∀ a s, Measurable (Φ a s))
+    (hFΦ : ∀ t x a, F t x a = Φ a (pullCount' t x.1 a) (sumRewards' t x.1 a))
+    (b : α) (k n : ℕ) (z c : β) {w : ℝ → ℝ≥0∞} (hw : Measurable w) {K W : ℝ≥0∞}
+    (hwc : ∀ y, w y * Φ b k y (Set.Ioi c) ≤ 1) (hwz : ∀ y, w y * Φ b k y (Set.Ioi z) ≤ K)
+    (hwW : ∀ y, w y ≤ W) :
+    ∫⁻ x, w (∑ i ∈ Finset.range k, x i b) ∂(streamMeasure ν) ≤
+      ∑ t ∈ Finset.range n, P {ω | pullCount A b t ω = k} +
+        K * (1 + ∑ t ∈ Finset.range n,
+          ∫⁻ ω, Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c} ∂P) +
+        (∫⁻ x, w (∑ i ∈ Finset.range k, x i b) ∂(streamMeasure ν)) *
+          ∑ a ∈ Finset.univ.erase b, ∑ s ∈ Finset.range n, (k + Fintype.card α * s + 1 : ℕ) *
+            ∫⁻ x, Φ a s (∑ i ∈ Finset.range s, x i a) (Set.Iic z) ∂(streamMeasure ν) +
+        W * P {ω | pullCount A b n ω ≤ k} := by
+  have hF_run := apply_history_eq (O := O) (A := A) (Y := Y) hFΦ
+  have hN (a : α) (t : ℕ) := measurable_pullCount h.measurable_action a t
+  have hS (a : α) (t : ℕ) := measurable_sumRewards h.measurable_action h.measurable_feedback a t
+  -- the weights of the rounds before which `b` was pulled `k` times, and their run lemmas
+  set I : ℕ → Ω → ℝ≥0∞ := fun t ω ↦ if pullCount A b t ω = k then 1 else 0
+  have hE (t : ℕ) : MeasurableSet {ω | pullCount A b t ω = k} := hN b t (measurableSet_singleton k)
+  have hI (t : ℕ) : Measurable (I t) := .ite (hE t) measurable_const measurable_const
+  set p : ℕ → Ω → ℝ≥0∞ := fun t ω ↦
+    Measure.pi (F t (history O A Y t ω, O t ω)) {θ | argmax θ = b}
+  set Q : ℕ → Ω → ℝ≥0∞ := fun t ω ↦
+    Measure.pi (F t (history O A Y t ω, O t ω)) {θ | ∀ a, θ a ≤ c}
+  have hpast (t : ℕ) : Measurable fun ω ↦ (history O A Y t ω, O t ω) :=
+    (h.measurable_history t).prodMk (h.measurable_obs t)
+  have hp (t : ℕ) : Measurable (p t) :=
+    (measurable_measure_pi_argmax_eq (hF t) (hP t) b).comp (hpast t)
+  have hQ (t : ℕ) : Measurable (Q t) := by
+    have := hP t
+    exact (Measure.measurable_pi_setOf_forall_le (hF t) fun _ ↦ c).comp (hpast t)
+  have hk : MeasurableSet {q : α → ℕ × ℝ | (q b).1 = k} :=
+    ((measurable_fst.comp (measurable_pi_apply b)) (measurableSet_singleton k))
+  have hrunw (t : ℕ) := lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq h t
+    (G := fun q ↦ if (q b).1 = k then w (q b).2 else 0)
+    (.ite hk (hw.comp (measurable_snd.comp (measurable_pi_apply b))) measurable_const) b
+  have hrunI (t : ℕ) := lintegral_comp_pullCount_sumRewards_mul_measure_pi_argmax_eq h t
+    (G := fun q ↦ if (q b).1 = k then 1 else 0) (.ite hk measurable_const measurable_const) b
+  -- the error term of the arm `a`, at the rounds at which `a` was pulled often enough
+  set H : α → ℕ → Ω → ℝ≥0∞ := fun a t ω ↦
+    if pullCount A b t ω = k ∧ t < k + Fintype.card α * pullCount A a t ω + 1 then
+      w (sumRewards A Y b t ω) * Φ a (pullCount A a t ω) (sumRewards A Y a t ω) (Set.Iic z) else 0
+  -- Step 1: the per-round inequality
+  have hround (t : ℕ) (ω : Ω) :
+      (if pullCount A b t ω = k then w (sumRewards A Y b t ω) else 0) * p t ω ≤
+        I t ω + K * (I t ω * p t ω + Q t ω) + ∑ a ∈ Finset.univ.erase b, H a t ω := by
+    by_cases hbk : pullCount A b t ω = k
+    swap
+    · simp [hbk]
+    obtain ⟨a, hab, hat⟩ := exists_ne_lt_mul_pullCount A b t ω
+    have := hP t (history O A Y t ω, O t ω)
+    set y := sumRewards A Y b t ω
+    have hle := measure_pi_argmax_eq_le_add_mul_add (F t (history O A Y t ω, O t ω)) a b z c
+    rw [hF_run t ω b, hF_run t ω a, hbk] at hle
+    have hHa : w y * Φ a (pullCount A a t ω) (sumRewards A Y a t ω) (Set.Iic z) = H a t ω :=
+      (ite_eq_left ⟨hbk, hbk ▸ hat⟩).symm
+    simp only [I, hbk, ite_true, one_mul]
+    calc w y * p t ω ≤ w y * (Φ b k y (Set.Ioi c) + Φ b k y (Set.Ioi z) * (p t ω + Q t ω) +
+          Φ a (pullCount A a t ω) (sumRewards A Y a t ω) (Set.Iic z)) := by gcongr
+      _ = w y * Φ b k y (Set.Ioi c) + w y * Φ b k y (Set.Ioi z) * (p t ω + Q t ω) + H a t ω := by
+          rw [mul_add, mul_add, hHa, mul_assoc]
+      _ ≤ _ := by
+          gcongr
+          · exact hwc y
+          · exact hwz y
+          · exact Finset.single_le_sum (f := fun a ↦ H a t ω) (fun _ _ ↦ zero_le)
+              (Finset.mem_erase.2 ⟨hab, Finset.mem_univ a⟩)
+  -- Step 2: `b` is pulled after `k` pulls at most once
+  have hone : ∑ t ∈ Finset.range n, ∫⁻ ω, I t ω * p t ω ∂P ≤ 1 := by
+    refine (Finset.sum_congr rfl fun t _ ↦ hrunI t).trans_le
+      ((sum_setLIntegral_action_eq_pullCount_sumRewards_le h b n
+        (g := fun s _ ↦ if s = k then 1 else 0)
+        (.ite (measurable_fst (measurableSet_singleton k)) measurable_const
+          measurable_const)).trans ?_)
+    simp only [lintegral_const, measure_univ, mul_one, Finset.sum_ite_eq']
+    split_ifs <;> simp
+  -- Step 3: the error terms, by the independence of the rewards of `a` and `b`
+  have hΦz (a : α) : Measurable fun q : ℕ × ℝ ↦ Φ a q.1 q.2 (Set.Iic z) :=
+    measurable_from_prod_countable_right fun s ↦
+      (Measure.measurable_coe measurableSet_Iic).comp (hΦ a s)
+  have hH (a : α) (t : ℕ) : Measurable (H a t) :=
+    .ite ((hE t).inter (hN a t (.of_discrete (s := {s | t < k + Fintype.card α * s + 1}))))
+      ((hw.comp (hS b t)).mul ((hΦz a).comp ((hN a t).prodMk (hS a t)))) measurable_const
+  have herr (a : α) (ha : a ∈ Finset.univ.erase b) :=
+    sum_lintegral_ite_pullCount_eq_mul_le h (Finset.ne_of_mem_erase ha) k n
+      (fun s ↦ k + Fintype.card α * s + 1) hw (g' := fun s y ↦ Φ a s y (Set.Iic z)) (hΦz a)
+  -- Step 4: sum over the rounds
+  refine (lintegral_streamMeasure_le_sum_setLIntegral_action_eq_add h b k n hw hwW).trans
+    (add_le_add_left ?_ _)
+  calc _ = ∑ t ∈ Finset.range n, ∫⁻ ω,
+          (if pullCount A b t ω = k then w (sumRewards A Y b t ω) else 0) * p t ω ∂P :=
+        Finset.sum_congr rfl fun t _ ↦ (hrunw t).symm
+    _ ≤ ∑ t ∈ Finset.range n, ∫⁻ ω, (I t ω + K * (I t ω * p t ω + Q t ω) +
+          ∑ a ∈ Finset.univ.erase b, H a t ω) ∂P :=
+        Finset.sum_le_sum fun t _ ↦ lintegral_mono (hround t)
+    _ = ∑ t ∈ Finset.range n, (P {ω | pullCount A b t ω = k} +
+          K * (∫⁻ ω, I t ω * p t ω ∂P + ∫⁻ ω, Q t ω ∂P) +
+          ∑ a ∈ Finset.univ.erase b, ∫⁻ ω, H a t ω ∂P) := by
+        refine Finset.sum_congr rfl fun t _ ↦ ?_
+        have hIp : Measurable fun ω ↦ I t ω * p t ω := (hI t).mul (hp t)
+        have hIpQ : Measurable fun ω ↦ I t ω * p t ω + Q t ω := hIp.add (hQ t)
+        have hsum : Measurable fun ω ↦ I t ω + K * (I t ω * p t ω + Q t ω) :=
+          (hI t).add (hIpQ.const_mul K)
+        have hIt : ∫⁻ ω, I t ω ∂P = P {ω | pullCount A b t ω = k} := by
+          rw [← lintegral_indicator_one (hE t)]
+          simp only [I, Set.indicator_apply, Set.mem_ofPred_eq, Pi.one_apply]
+        have hK : ∫⁻ ω, K * (I t ω * p t ω + Q t ω) ∂P =
+            K * (∫⁻ ω, I t ω * p t ω ∂P + ∫⁻ ω, Q t ω ∂P) := by
+          rw [lintegral_const_mul K hIpQ, lintegral_add_left hIp]
+        rw [lintegral_add_left hsum, lintegral_finsetSum _ fun a _ ↦ hH a t,
+          lintegral_add_left (hI t), hIt, hK]
+    _ = ∑ t ∈ Finset.range n, P {ω | pullCount A b t ω = k} +
+          K * (∑ t ∈ Finset.range n, ∫⁻ ω, I t ω * p t ω ∂P +
+            ∑ t ∈ Finset.range n, ∫⁻ ω, Q t ω ∂P) +
+          ∑ a ∈ Finset.univ.erase b, ∑ t ∈ Finset.range n, ∫⁻ ω, H a t ω ∂P := by
+        rw [Finset.sum_comm (s := Finset.univ.erase b)]
+        simp only [Finset.sum_add_distrib, Finset.mul_sum, mul_add]
+    _ ≤ _ := by
+        rw [Finset.mul_sum]
+        gcongr with a ha
+        exact herr a ha
+
+end Bandit
 
 end PerturbedLeader
 

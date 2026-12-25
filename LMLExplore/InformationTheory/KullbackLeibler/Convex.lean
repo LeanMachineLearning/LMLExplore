@@ -7,19 +7,24 @@ module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
+public import Statlib.EValues.RIPr
+import LMLExplore.Data.EReal.BigOperators
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import Statlib.Divergence.KullbackLeibler.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 import TauCeti.MeasureTheory.Integral.Bind
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
-# Convexity of the relative entropy in its second argument, for mixtures
+# Convexity of the relative entropy, for mixtures
 
-For a finite measure `μ` and a mixture `π.bind κ` of finite measures `κ a` under a probability
-measure `π`, the relative entropy from `μ` to the mixture is at most the average relative entropy
-from `μ` to the components: `KL(μ ‖ ∫ κ a dπ(a)) ≤ ∫ KL(μ ‖ κ a) dπ(a)`. This is the integral form
-of the convexity of `klDiv μ`; the form for two measures is the case `μ₁ = μ₂` of Tau Ceti's joint
-convexity `TauCeti.klDiv_smul_add_smul_smul_add_smul_le`.
+**In the second argument, for `klDiv`.** For a finite measure `μ` and a mixture `π.bind κ` of finite
+measures `κ a` under a probability measure `π`, the relative entropy from `μ` to the mixture is at
+most the average relative entropy from `μ` to the components:
+`KL(μ ‖ ∫ κ a dπ(a)) ≤ ∫ KL(μ ‖ κ a) dπ(a)`. This is the integral form of the convexity of
+`klDiv μ`; the form for two measures is the case `μ₁ = μ₂` of Tau Ceti's joint convexity
+`TauCeti.klDiv_smul_add_smul_smul_add_smul_le`.
 
 The proof uses Tau Ceti's variational formula with the mass correction,
 `klDiv μ ν = sup_f (∫ f dμ - ∫ (exp f - 1) dν)` over the bounded measurable `f`
@@ -27,18 +32,25 @@ The proof uses Tau Ceti's variational formula with the mass correction,
 so its value at the mixture is the average of its values at the components, each at most the
 relative entropy to the component.
 
+**In both arguments, for `klIntegral`.** Statlib's `klIntegral`, which has no correction for the
+masses, differs from `klDiv` by the difference of the masses, a linear function of the pair of
+measures. So it is jointly convex too, like `klDiv` (Statlib's
+`ProbabilityTheory.klDiv_finsetSum_smul_le`). As for `klDiv`, the weights need not have sum `1`.
+
 ## Main statements
 
 * `InformationTheory.klDiv_bind_le_lintegral`: `klDiv μ (π.bind κ) ≤ ∫⁻ a, klDiv μ (κ a) ∂π`.
+* `ProbabilityTheory.klIntegral_finsetSum_smul_le`: for finite measures and weights in `ℝ≥0`,
+  `klIntegral (∑ i ∈ s, c i • μ i) (∑ i ∈ s, c i • ν i) ≤ ∑ i ∈ s, c i * klIntegral (μ i) (ν i)`.
 
 ## Implementation notes
 
-The average is a lower integral, so `a ↦ klDiv μ (κ a)` need not be measurable, and `κ` need
-only be almost everywhere measurable. The statement is adapted from the lemma of the same name in
-`EValuesResearch/Results/Numeraire.lean` (commit `9eee1f2`) of the paper project
-`RemyDegenne/evalues_research`, stated there for probability measures and proved through the
-Donsker–Varadhan formula and Jensen's inequality, where it bounds the regret of the mixture
-numeraires [EVR26, Note 14].
+In `InformationTheory.klDiv_bind_le_lintegral`, the average is a lower integral, so
+`a ↦ klDiv μ (κ a)` need not be measurable, and `κ` need only be almost everywhere measurable. The
+statement is adapted from the lemma of the same name in `EValuesResearch/Results/Numeraire.lean`
+(commit `9eee1f2`) of the paper project `RemyDegenne/evalues_research`, stated there for probability
+measures and proved through the Donsker–Varadhan formula and Jensen's inequality, where it bounds
+the regret of the mixture numeraires [EVR26, Note 14].
 
 ## References
 
@@ -49,8 +61,8 @@ numeraires [EVR26, Note 14].
 
 public section
 
-open MeasureTheory
-open scoped ENNReal
+open MeasureTheory InformationTheory
+open scoped ENNReal NNReal
 
 namespace InformationTheory
 
@@ -97,3 +109,33 @@ theorem klDiv_bind_le_lintegral {μ : Measure β} [IsFiniteMeasure μ] {π : Mea
     exact TauCeti.ofReal_integral_sub_integral_exp_sub_one_le_klDiv (hfi μ) (hefi (κ a))
 
 end InformationTheory
+
+namespace ProbabilityTheory
+
+/-- **Joint convexity** of the relative entropy `klIntegral`, for a finite mixture: for finite
+measures `μ i`, `ν i` and weights `c i ≥ 0`, not necessarily of sum `1`,
+`klIntegral (∑ i ∈ s, c i • μ i) (∑ i ∈ s, c i • ν i) ≤ ∑ i ∈ s, c i * klIntegral (μ i) (ν i)`. -/
+theorem klIntegral_finsetSum_smul_le {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ ν : ι → Measure Ω}
+    [∀ i, IsFiniteMeasure (μ i)] [∀ i, IsFiniteMeasure (ν i)] (s : Finset ι) (c : ι → ℝ≥0) :
+    klIntegral (∑ i ∈ s, (c i : ℝ≥0∞) • μ i) (∑ i ∈ s, (c i : ℝ≥0∞) • ν i) ≤
+      ∑ i ∈ s, ((c i : ℝ≥0∞) : EReal) * klIntegral (μ i) (ν i) := by
+  have (i : ι) := (μ i).smul_finite (ENNReal.coe_ne_top (r := c i))
+  have (i : ι) := (ν i).smul_finite (ENNReal.coe_ne_top (r := c i))
+  -- `klIntegral` is `klDiv` plus the difference of the masses, which is linear
+  have h_eq (μ ν : Measure Ω) [IsFiniteMeasure μ] [IsFiniteMeasure ν] :
+      klIntegral μ ν = klDiv μ ν + ((μ.real .univ - ν.real .univ : ℝ) : EReal) := by
+    rw [klIntegral_eq_klDiv_add_sub, EReal.coe_sub, sub_eq_add_neg, sub_eq_add_neg, add_assoc]
+  have h_mass (ρ : ι → Measure Ω) [∀ i, IsFiniteMeasure (ρ i)] :
+      (∑ i ∈ s, (c i : ℝ≥0∞) • ρ i).real .univ = ∑ i ∈ s, c i * (ρ i).real .univ := by
+    simp [measureReal_def, ENNReal.toReal_sum, ENNReal.mul_ne_top]
+  have h_term (i : ι) : ((c i : ℝ≥0∞) : EReal) * klIntegral (μ i) (ν i) =
+      ((c i * klDiv (μ i) (ν i) : ℝ≥0∞) : EReal) +
+        ((c i * (μ i).real .univ - c i * (ν i).real .univ : ℝ) : EReal) := by
+    rw [h_eq, EReal.left_distrib_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp),
+      ← mul_sub, EReal.coe_mul, EReal.coe_ennreal_mul, EReal.coe_nnreal_eq_coe_real]
+  simp only [h_term, Finset.sum_add_distrib, ← EReal.coe_finsetSum, ← EReal.coe_ennreal_finsetSum]
+  rw [h_eq, h_mass, h_mass, Finset.sum_sub_distrib]
+  gcongr
+  exact klDiv_finsetSum_smul_le s c
+
+end ProbabilityTheory

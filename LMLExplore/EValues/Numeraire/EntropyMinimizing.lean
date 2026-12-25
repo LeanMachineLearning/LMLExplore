@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Numeraire.Duality
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
 import LMLExplore.EValues.Numeraire.LogOptimal

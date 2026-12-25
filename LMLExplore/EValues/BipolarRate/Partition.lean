@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.EValues.BipolarRate.Finite
-import LMLExplore.EValues.KLInf
+import LMLExplore.EValues.KLInf.Basic
 
 /-!
 # The bipolar rate through finite partitions of blocks

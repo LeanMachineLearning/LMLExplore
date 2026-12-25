@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Statlib.EValues.RIPr
+import LMLExplore.InformationTheory.KullbackLeibler.WithDensity
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
@@ -290,24 +291,10 @@ omit [IsFiniteMeasure ν] in
 the divergence: `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`. -/
 theorem klIntegral_smul_right [SigmaFinite ν] {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
     klIntegral μ (c • ν) = klIntegral μ ν - ((Real.log c.toReal * μ.real univ : ℝ) : EReal) := by
-  by_cases h_ac : μ ≪ ν
-  swap
-  · rw [klIntegral_of_not_ac h_ac, klIntegral_of_not_ac fun h ↦ h_ac
-      (h.trans Measure.smul_absolutelyContinuous), EReal.top_sub_coe]
-  have h_eq := llr_smul_right h_ac c hc0 hc
-  by_cases h_int : Integrable (llr μ ν) μ
-  · have h_int' : Integrable (llr μ (c • ν)) μ :=
-      (integrable_congr h_eq).2 (h_int.sub (integrable_const _))
-    rw [klIntegral_of_ac_of_integrable (h_ac.trans (Measure.absolutelyContinuous_smul hc0)) h_int',
-      klIntegral_of_ac_of_integrable h_ac h_int, integral_congr_ae h_eq,
-      integral_sub h_int (integrable_const _)]
-    simp [mul_comm]
-  · -- the log-likelihood ratios differ by a constant, so neither is integrable
-    have h_int' : ¬ Integrable (llr μ (c • ν)) μ := fun h ↦ h_int <|
-      (((integrable_congr h_eq).1 h).add (integrable_const (Real.log c.toReal))).congr
-        (ae_of_all _ fun x ↦ sub_add_cancel _ _)
-    rw [klIntegral_of_not_integrable h_int', klIntegral_of_not_integrable h_int,
-      EReal.top_sub_coe]
+  have : SigmaFinite (ν.withDensity fun _ ↦ c) := .withDensity_of_ne_top' fun _ ↦ hc
+  rw [← withDensity_const, klIntegral_withDensity_right aemeasurable_const
+    (ae_of_all _ fun _ ↦ hc0) (integrable_const _)]
+  simp [mul_comm]
 
 end KLIntegral
 
