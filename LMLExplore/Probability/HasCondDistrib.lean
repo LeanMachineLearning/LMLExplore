@@ -66,6 +66,10 @@ given the past of a sequence of observations.
   `P[g (X, Y) | σ(X)] = ∫ y, g (X, y) ∂(κ X)` almost everywhere, for integrable `g`.
 * `ProbabilityTheory.HasCondDistrib.restrict_preimage`: `κ` is still the conditional
   distribution of `Y` given `X` under the restriction of `P` to an event `X ⁻¹' s`.
+* `ProbabilityTheory.HasCondDistrib.cond_preimage`: `κ` is still the conditional distribution of
+  `Y` given `X` under `P` conditioned on an event `X ⁻¹' s`; if `κ` is `η ∘ f` on `s`, then `η` is
+  the conditional distribution of `Y` given `f ∘ X` under this law
+  (`ProbabilityTheory.HasCondDistrib.comp_cond_preimage`).
 * `ProbabilityTheory.HasCondDistrib.ae_mem`: if almost every conditional law is concentrated on a
   measurable set, then `Y` lies in that set almost surely.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
@@ -308,6 +312,35 @@ lemma HasCondDistrib.restrict_preimage (h : HasCondDistrib Y X κ P) {s : Set �
         rw [h.map_eq, Measure.compProd_restrict_left _ _ hs]
     _ = (P.restrict (X ⁻¹' s)).map X ⊗ₘ κ := by
         rw [Measure.restrict_map_of_aemeasurable h.aemeasurable_fst hs]
+
+/-- If `κ` is the conditional distribution of `Y` given `X` under `P`, it is also the conditional
+distribution of `Y` given `X` under `P` conditioned on an event `X ⁻¹' s` determined by `X`. -/
+lemma HasCondDistrib.cond_preimage (h : HasCondDistrib Y X κ P) {s : Set 𝓧}
+    (hs : MeasurableSet s) :
+    HasCondDistrib Y X κ P[|X ⁻¹' s] := by
+  have h' := h.restrict_preimage hs
+  refine ⟨h'.aemeasurable.smul_measure _, ?_⟩
+  -- `P[|s]` is `(P s)⁻¹ • P.restrict s` by definition
+  rw [cond, Measure.map_smul _ h'.aemeasurable, h'.map_eq, Measure.map_smul _ h'.aemeasurable_fst,
+    Measure.compProd_smul_left]
+
+/-- Let `κ` be the conditional distribution of `Y` given `X` under `P`, and `s` a measurable set on
+which `κ x` is `η (f x)`, for a measurable function `f` and a kernel `η`. Then `η` is the
+conditional distribution of `Y` given `f ∘ X` under `P` conditioned on the event `X ⁻¹' s`. For a
+constant `f`, this is LML's `HasCondDistrib.hasLaw_cond`. -/
+lemma HasCondDistrib.comp_cond_preimage {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩}
+    (h : HasCondDistrib Y X κ P) {s : Set 𝓧} (hs : MeasurableSet s) {f : 𝓧 → 𝓩}
+    (hf : Measurable f) {η : Kernel 𝓩 𝓨} [IsSFiniteKernel η] (hκ : ∀ x ∈ s, κ x = η (f x)) :
+    HasCondDistrib Y (f ∘ X) η P[|X ⁻¹' s] := by
+  have h' := h.cond_preimage hs
+  refine HasCondDistrib.comp_right (hf := hf) ⟨h'.aemeasurable, ?_⟩
+  rw [h'.map_eq]
+  refine Measure.compProd_congr ?_
+  -- under `P[|X ⁻¹' s]`, the law of `X` is a multiple of the restriction to `s` of `P.map X`
+  rw [cond, Measure.map_smul _ h.aemeasurable_fst.restrict,
+    ← Measure.restrict_map_of_aemeasurable h.aemeasurable_fst hs]
+  exact Measure.ae_smul_measure (ae_restrict_of_forall_mem hs fun x hx ↦ by
+    rw [hκ x hx, Kernel.comap_apply]) _
 
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- If `κ` is the conditional distribution of `Y` given `X` and the measure `κ (X ω)` is
