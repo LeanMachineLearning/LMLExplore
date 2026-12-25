@@ -12,11 +12,13 @@ public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import Mathlib.Probability.Martingale.Basic
 public import TauCeti.Probability.MarkovChain.Filtered.Basic
 
+import LMLExplore.Algebra.BigOperators.Intervals
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import LMLExplore.Probability.Kernel.Matrix
+import LMLExplore.Probability.MarkovChain.RecurrentClass
 import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
-import TauCeti.MeasureTheory.Integral.Bind
 import TauCeti.Probability.MarkovChain.Filtered.Path
 
 /-!
@@ -32,8 +34,9 @@ with `κ F - g = u - κ u`, where `κ F` is the function `x ↦ ∫ y, F x y ∂
 `F (X k) (X (k + 1)) + u (X (k + 1)) - (g (X k) + u (X k))` of `M` are centered given the past. If
 the values of `u` differ by at most `b`, and those of `y ↦ F x y + u y` by at most `d` for every
 `x`, then `P(s + b ≤ |∑ k < n, (F (X k) (X (k + 1)) - g (X k))|) ≤ 2 exp (-2 s ^ 2 / (n d ^ 2))` for
-`s ≥ 0`, also for the maximum over the times up to `n`. The chain is any process with the Markov
-property for a filtration.
+`s ≥ 0`, also for the maximum over the times up to `n`. The probabilities that the average
+`(1 / n) ∑ k < n, (F (X k) (X (k + 1)) - g (X k))` is at least `ε > 0` in absolute value thus have a
+finite sum over `n`. The chain is any process with the Markov property for a filtration.
 
 **Finite spaces.** On a finite space, with any communicating classes and any period, the equation
 has a solution with `g` harmonic, `κ g = g`, for every `F`
@@ -41,7 +44,9 @@ has a solution with `g` harmonic, `κ g = g`, for every `F`
 that depend only on `κ` and `F`, not on the chain or its initial law. A harmonic function is
 constant on each closed communicating class
 (`ProbabilityTheory.Kernel.eq_of_integral_eq_of_mem_communicatingClass`), but it can take different
-values on two of them.
+values on two of them. The function `g` is the only harmonic function whose integral for every
+invariant probability measure `π` is that of `F` under `π ⊗ κ`
+(`ProbabilityTheory.Kernel.eq_of_forall_invariant_integral_eq`).
 
 **Functions of one state, centered at a constant.** Let now `X` be the coordinate process on path
 space `ℕ → α` under the law `markovChainLaw ν κ` of the chain with initial law `ν`, with its natural
@@ -67,8 +72,13 @@ not go through regular conditional distributions.
 * `TauCeti.Probability.IsMarkovChain.measureReal_exists_le_sum_sub_le`,
   `TauCeti.Probability.IsMarkovChain.measureReal_exists_le_abs_sum_sub_le`: the Hoeffding bounds for
   the additive functionals of two successive states.
+* `TauCeti.Probability.IsMarkovChain.measureReal_le_abs_average_sub_le`,
+  `TauCeti.Probability.IsMarkovChain.tsum_measure_le_abs_average_sub_ne_top`: the Hoeffding bound
+  for their averages, and the finite sum over `n` of the probabilities of a deviation by `ε > 0`.
 * `ProbabilityTheory.Kernel.exists_harmonic_measureReal_exists_le_abs_sum_sub_le`: the Hoeffding
   bound on a finite space, with a harmonic function.
+* `TauCeti.Probability.IsMarkovChain.tsum_measure_le_abs_average_sub_harmonic_ne_top`: the
+  summable deviations on a finite space, for this harmonic function.
 * `ProbabilityTheory.Kernel.sum_sub_eq_add_sum_sub_integralCLM`: the path-level decomposition for a
   function of one state.
 * `MeasureTheory.Measure.martingale_sum_sub_integralCLM`: `M` is a martingale.
@@ -209,9 +219,69 @@ theorem measureReal_exists_le_abs_sum_sub_le (h : IsMarkovChain ℱ X κ μ)
   refine (le_abs.1 hω).imp (fun hω ↦ ⟨n, hn, hω⟩) fun hω ↦ ⟨n, hn, ?_⟩
   simpa only [neg_sub_neg, ← sum_neg_distrib, neg_sub] using hω
 
+/-- **Hoeffding's inequality for the average of an additive functional of a Markov chain.** Let `F`
+and `u` be measurable functions of two states and of one state that solve the Poisson equation
+`κ F - g = u - κ u`, that is, `∫ y, (F x y + u y) ∂κ x = g x + u x` for every `x`. If the values of
+`u` differ by at most `b`, and those of `y ↦ F x y + u y` by at most `d` for every `x`, then
+`P(ε ≤ |(1 / n) ∑ k < n, (F (X k) (X (k + 1)) - g (X k))|) ≤ 2 exp (-2 (n ε - b)₊ ^ 2 / (n d ^ 2))`
+for every `n` and `ε`. -/
+theorem measureReal_le_abs_average_sub_le (h : IsMarkovChain ℱ X κ μ)
+    (hF : Measurable (Function.uncurry F)) (hu : Measurable u)
+    (hg : ∀ x, ∫ y, (F x y + u y) ∂κ x = g x + u x) (hb : ∀ x y, u x - u y ≤ b)
+    (hd : ∀ x y z, F x y + u y - (F x z + u z) ≤ d) (n : ℕ) (ε : ℝ) :
+    μ.real {ω | ε ≤ |(n : ℝ)⁻¹ * ∑ k ∈ range n, (F (X k ω) (X (k + 1) ω) - g (X k ω))|} ≤
+      2 * Real.exp (-2 * max (n * ε - b) 0 ^ 2 / (n * d ^ 2)) := by
+  rcases le_or_gt (n * ε - b) 0 with hnε | hnε
+  · rw [max_eq_right hnε]
+    simpa using (measureReal_le_one (μ := μ)).trans one_le_two
+  rw [max_eq_left hnε.le]
+  refine (measureReal_mono fun ω hω ↦ ?_).trans
+    (h.measureReal_exists_le_abs_sum_sub_le hF hu hg hb hd n hnε.le)
+  rw [Set.mem_ofPred_eq, abs_mul, abs_inv, Nat.abs_cast] at hω
+  refine ⟨n, le_rfl, ?_⟩
+  rw [sub_add_cancel]
+  refine (mul_le_mul_of_nonneg_left hω n.cast_nonneg).trans ?_
+  rw [← mul_assoc]
+  exact mul_le_of_le_one_left (abs_nonneg _) mul_inv_le_one
+
+/-- **Summable deviations for the averages of an additive functional of a Markov chain.** Let `F`
+and `u` be measurable functions of two states and of one state that solve the Poisson equation
+`κ F - g = u - κ u`, that is, `∫ y, (F x y + u y) ∂κ x = g x + u x` for every `x`. If the values of
+`u` differ by at most `b`, and those of `y ↦ F x y + u y` by at most `d` for every `x`, then for
+every `ε > 0` the probabilities of
+`ε ≤ |(1 / n) ∑ k < n, (F (X k) (X (k + 1)) - g (X k))|` have a finite sum over `n`. -/
+theorem tsum_measure_le_abs_average_sub_ne_top (h : IsMarkovChain ℱ X κ μ)
+    (hF : Measurable (Function.uncurry F)) (hu : Measurable u)
+    (hg : ∀ x, ∫ y, (F x y + u y) ∂κ x = g x + u x) (hb : ∀ x y, u x - u y ≤ b)
+    (hd : ∀ x y z, F x y + u y - (F x z + u z) ≤ d) {ε : ℝ} (hε : 0 < ε) :
+    ∑' n : ℕ, μ {ω | ε ≤
+      |(n : ℝ)⁻¹ * ∑ k ∈ range n, (F (X k ω) (X (k + 1) ω) - g (X k ω))|} ≠ ∞ := by
+  have hs : Summable fun n : ℕ ↦
+      2 * Real.exp (-2 * max (n * ε - b) 0 ^ 2 / (n * max d 1 ^ 2)) := by
+    refine ((Real.summable_exp_neg_mul_sq_max_sub_div b (c := 2 / max d 1 ^ 2) (by positivity)
+      hε).mul_left 2).congr fun n ↦ ?_
+    congr 2
+    ring
+  refine ne_top_of_le_ne_top hs.tsum_ofReal_ne_top (tsum_le_tsum fun n ↦ ?_)
+  rw [← ofReal_measureReal]
+  exact ENNReal.ofReal_le_ofReal (h.measureReal_le_abs_average_sub_le hF hu hg hb
+    (fun x y z ↦ (hd x y z).trans (le_max_left _ _)) n ε)
+
 end TauCeti.Probability.IsMarkovChain
 
 namespace ProbabilityTheory.Kernel
+
+/-- Constants of the Hoeffding bounds for a function `F` of two states and a function `u` of one
+state, on a finite space. -/
+private lemma exists_forall_sub_le {α : Type*} [Finite α] (F : α → α → ℝ) (u : α → ℝ) :
+    ∃ b d : ℝ, 0 ≤ b ∧ 0 < d ∧ (∀ x y, u x - u y ≤ b) ∧
+      ∀ x y z, F x y + u y - (F x z + u z) ≤ d := by
+  obtain ⟨b, hb⟩ := Finite.exists_le fun p : α × α ↦ u p.1 - u p.2
+  obtain ⟨d, hd⟩ := Finite.exists_le fun p : α × α × α ↦
+    F p.1 p.2.1 + u p.2.1 - (F p.1 p.2.2 + u p.2.2)
+  exact ⟨max b 0, max d 1, le_max_right _ _, by positivity,
+    fun x y ↦ (hb (x, y)).trans (le_max_left _ _),
+    fun x y z ↦ (hd (x, y, z)).trans (le_max_left _ _)⟩
 
 variable {α : Type*} [MeasurableSpace α] [Finite α] [MeasurableSingletonClass α]
 
@@ -234,23 +304,35 @@ theorem exists_harmonic_measureReal_exists_le_abs_sum_sub_le (κ : Kernel α α)
               |∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))|} ≤
             2 * Real.exp (-s ^ 2 / (c * N)) := by
   obtain ⟨h, u, hh, hu⟩ := κ.exists_eq_harmonic_add_sub fun x ↦ ∫ y, F x y ∂κ x
-  obtain ⟨b, hb⟩ := Finite.exists_le fun p : α × α ↦ u p.1 - u p.2
-  obtain ⟨d, hd⟩ := Finite.exists_le fun p : α × α × α ↦
-    F p.1 p.2.1 + u p.2.1 - (F p.1 p.2.2 + u p.2.2)
-  refine ⟨h, max b 0, max d 1 ^ 2 / 2, hh, fun π _ hπ ↦ ?_, le_max_right _ _, by positivity,
-    fun hX N s hs ↦ ?_⟩
-  · have hκu : ∫ x, ∫ y, u y ∂κ x ∂π = ∫ x, u x ∂π := by
-      rw [← Measure.integral_bind κ.aemeasurable .of_finite, hπ.def]
-    simp_rw [hu]
-    rw [integral_add .of_finite .of_finite, integral_sub .of_finite .of_finite, hκu, sub_self,
-      add_zero]
-  · have hH := hX.measureReal_exists_le_abs_sum_sub_le
-      (F := F) (g := h) (u := u) (b := max b 0) (d := max d 1) .of_discrete .of_discrete
-      (fun x ↦ by rw [integral_add .of_finite .of_finite, hu]; ring)
-      (fun x y ↦ (hb (x, y)).trans (le_max_left _ _))
-      (fun x y z ↦ (hd (x, y, z)).trans (le_max_left _ _)) N hs
-    have hexp : -s ^ 2 / (max d 1 ^ 2 / 2 * N) = -2 * s ^ 2 / (N * max d 1 ^ 2) := by ring
-    rwa [hexp]
+  obtain ⟨b, d, hb0, hd0, hb, hd⟩ := exists_forall_sub_le F u
+  refine ⟨h, b, d ^ 2 / 2, hh, fun π _ hπ ↦ hπ.integral_eq_of_eq_add_sub .of_finite .of_finite hu,
+    hb0, by positivity, fun hX N s hs ↦ ?_⟩
+  have hH := hX.measureReal_exists_le_abs_sum_sub_le (F := F) (g := h) .of_discrete .of_discrete
+    (fun x ↦ by rw [integral_add .of_finite .of_finite, hu]; ring) hb hd N hs
+  have hexp : -s ^ 2 / (d ^ 2 / 2 * N) = -2 * s ^ 2 / (N * d ^ 2) := by ring
+  rwa [hexp]
+
+/-- **Summable deviations for the additive functionals of a finite Markov chain**, with any
+communicating classes and any period. Let `F` be a function of two states and `h` a harmonic
+function, `κ h = h`, with the same integral as `F` for every invariant law: `∫ h dπ` is the integral
+of `F` under `π ⊗ κ` for every invariant probability measure `π`. This is the function `h` of
+`ProbabilityTheory.Kernel.exists_harmonic_measureReal_exists_le_abs_sum_sub_le`, and the only one
+(`ProbabilityTheory.Kernel.eq_of_forall_invariant_integral_eq`). Then, for every Markov chain
+`X` with transition kernel `κ` on a probability space, for any filtration and any initial law, and
+every `ε > 0`, the probabilities of `ε ≤ |(1 / n) ∑ t < n, (F (X t) (X (t + 1)) - h (X t))|` have a
+finite sum over `n`. -/
+theorem _root_.TauCeti.Probability.IsMarkovChain.tsum_measure_le_abs_average_sub_harmonic_ne_top
+    {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsProbabilityMeasure μ]
+    {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → α} {κ : Kernel α α} [IsMarkovKernel κ]
+    (hX : IsMarkovChain ℱ X κ μ) {F : α → α → ℝ} {h : α → ℝ} (hh : ∀ x, ∫ y, h y ∂κ x = h x)
+    (hF : ∀ (π : Measure α) [IsProbabilityMeasure π], κ.Invariant π →
+      ∫ x, ∫ y, F x y ∂κ x ∂π = ∫ x, h x ∂π) {ε : ℝ} (hε : 0 < ε) :
+    ∑' n : ℕ, μ {ω | ε ≤
+      |(n : ℝ)⁻¹ * ∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))|} ≠ ∞ := by
+  obtain ⟨u, hu⟩ := (exists_eq_add_sub_iff_forall_invariant hh).2 hF
+  obtain ⟨b, d, -, -, hb, hd⟩ := exists_forall_sub_le F u
+  exact hX.tsum_measure_le_abs_average_sub_ne_top .of_discrete .of_discrete
+    (fun x ↦ by rw [integral_add .of_finite .of_finite, hu]; ring) hb hd hε
 
 end ProbabilityTheory.Kernel
 
@@ -390,93 +472,45 @@ theorem measureReal_le_abs_average_sub_le
     (markovChainLaw ν κ).real
         {ω | ε ≤ |(n : ℝ)⁻¹ * ∑ k ∈ range n, (f : ℓ^∞(α, ℝ)) (ω k) - c|} ≤
       2 * Real.exp (-2 * max (n * ε - b) 0 ^ 2 / (n * b ^ 2)) := by
-  rcases le_or_gt (n * ε - b) 0 with hnε | hnε
-  · rw [max_eq_right hnε]
-    simpa using (measureReal_le_one (μ := markovChainLaw ν κ)).trans one_le_two
-  rw [max_eq_left hnε.le]
-  -- `n ε > b ≥ 0`, so that `n ≠ 0`
-  have hn : (0 : ℝ) < n := by
-    rcases Nat.eq_zero_or_pos n with rfl | hn
-    · rw [CharP.cast_eq_zero, zero_mul, zero_sub] at hnε
-      linarith [(orderUnitOsc_nonneg (1 : boundedMeasurable α) g).trans hb]
-    · exact_mod_cast hn
+  rcases eq_or_ne n 0 with rfl | hn
+  · -- both sides are trivial
+    have hb0 := (orderUnitOsc_nonneg (1 : boundedMeasurable α) g).trans hb
+    simpa [hb0] using (measureReal_le_one (μ := markovChainLaw ν κ)).trans one_le_two
   have hosc (y z : α) : (g : ℓ^∞(α, ℝ)) y - (g : ℓ^∞(α, ℝ)) z ≤ b :=
     (boundedMeasurable.sub_apply_le_orderUnitOsc_one g y z).trans hb
-  have h := (isMarkovChain_markovChainLaw ν κ).measureReal_exists_le_abs_sum_sub_le
-    (F := fun x _ ↦ (f : ℓ^∞(α, ℝ)) x) (g := fun _ ↦ c) (u := (g : ℓ^∞(α, ℝ))) (d := b)
-    ((boundedMeasurable.measurable f).comp measurable_fst) (boundedMeasurable.measurable g)
-    (integral_add_eq_of_sub_integralCLM_eq hg) hosc (fun x y z ↦ by linarith [hosc y z]) n hnε.le
-  rw [sub_add_cancel] at h
-  refine (measureReal_mono ?_).trans h
-  intro ω hω
-  rw [Set.mem_ofPred_eq] at hω ⊢
-  refine ⟨n, le_rfl, ?_⟩
-  -- the centered sum is `n` times the centered average
-  have hsum : ∑ k ∈ range n, ((f : ℓ^∞(α, ℝ)) (ω k) - c) =
-      n * ((n : ℝ)⁻¹ * ∑ k ∈ range n, (f : ℓ^∞(α, ℝ)) (ω k) - c) := by
-    rw [sum_sub_distrib, Finset.sum_const, card_range, nsmul_eq_mul]
-    field_simp
-  rw [hsum, abs_mul, Nat.abs_cast]
-  gcongr
+  simpa only [inv_mul_sum_range_sub_const hn] using
+    (isMarkovChain_markovChainLaw ν κ).measureReal_le_abs_average_sub_le
+      (F := fun x _ ↦ (f : ℓ^∞(α, ℝ)) x) (g := fun _ ↦ c) (u := (g : ℓ^∞(α, ℝ))) (d := b)
+      ((boundedMeasurable.measurable f).comp measurable_fst) (boundedMeasurable.measurable g)
+      (integral_add_eq_of_sub_integralCLM_eq hg) hosc (fun x y z ↦ by linarith [hosc y z]) n ε
 
 /-! ### The law of large numbers -/
-
-/-- The Hoeffding bound of `measureReal_le_abs_average_sub_le` is summable in `n` for `ε, b > 0`:
-it is at most `2 exp (4 ε / b) exp (-2 ε ^ 2 / b ^ 2) ^ n`. -/
-private lemma summable_two_mul_exp {b ε : ℝ} (hb : 0 < b) (hε : 0 < ε) :
-    Summable fun n : ℕ ↦ 2 * Real.exp (-2 * max (n * ε - b) 0 ^ 2 / (n * b ^ 2)) := by
-  have hr : Real.exp (-2 * ε ^ 2 / b ^ 2) < 1 := Real.exp_lt_one_iff.2 (by
-    have : 0 < ε ^ 2 / b ^ 2 := by positivity
-    rw [mul_div_assoc]; linarith)
-  refine .of_nonneg_of_le (fun _ ↦ by positivity) (fun n ↦ ?_)
-    (((summable_geometric_of_lt_one (Real.exp_pos _).le hr).mul_left
-      (2 * Real.exp (4 * ε / b))))
-  rw [mul_assoc, ← Real.exp_natCast_mul, ← Real.exp_add]
-  gcongr
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp only [CharP.cast_eq_zero, zero_mul, div_zero, add_zero]
-    positivity
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  -- `2 n ^ 2 ε ^ 2 - 2 (n ε - b)₊ ^ 2 ≤ 4 n ε b`, in both cases of the positive part
-  have key : -2 * max (n * ε - b) 0 ^ 2 ≤ 4 * ε * b * n - 2 * n ^ 2 * ε ^ 2 := by
-    rcases le_or_gt (n * ε - b) 0 with hnε | hnε
-    · rw [max_eq_right hnε]
-      nlinarith [mul_pos hn' hε]
-    · rw [max_eq_left hnε.le]
-      nlinarith
-  calc -2 * max (n * ε - b) 0 ^ 2 / (n * b ^ 2)
-      ≤ (4 * ε * b * n - 2 * n ^ 2 * ε ^ 2) / (n * b ^ 2) :=
-        div_le_div_of_nonneg_right key (by positivity)
-    _ = 4 * ε / b + n * (-2 * ε ^ 2 / b ^ 2) := by
-        field_simp
-        ring
 
 /-- **Law of large numbers for a Markov chain.** If `g - κ g = f - c` for bounded measurable `f`
 and `g`, then the averages `(1 / n) ∑ k < n, f (X k)` converge to `c` almost surely. -/
 theorem ae_tendsto_average_markovChainLaw (hg : g - κ.integralCLM g = f - c • 1) :
     ∀ᵐ ω ∂(markovChainLaw ν κ),
       Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ k ∈ range n, (f : ℓ^∞(α, ℝ)) (ω k)) atTop (𝓝 c) := by
-  set b := orderUnitOsc 1 g + 1
-  have hb : 0 < b := by positivity [orderUnitOsc_nonneg (1 : boundedMeasurable α) g]
+  have hosc (y z : α) : (g : ℓ^∞(α, ℝ)) y - (g : ℓ^∞(α, ℝ)) z ≤ orderUnitOsc 1 g :=
+    boundedMeasurable.sub_apply_le_orderUnitOsc_one g y z
   -- for each `ε = 1 / (j + 1)`, Borel–Cantelli: eventually `|average - c| < ε`
-  have hε (j : ℕ) : ∀ᵐ ω ∂(markovChainLaw ν κ), ∀ᶠ n : ℕ in atTop,
-      ω ∉ {ω | 1 / ((j : ℝ) + 1) ≤
-        |(n : ℝ)⁻¹ * ∑ k ∈ range n, (f : ℓ^∞(α, ℝ)) (ω k) - c|} := by
+  have hε (j : ℕ) : ∀ᵐ ω ∂(markovChainLaw ν κ), ∀ᶠ n : ℕ in atTop, ω ∉ {ω | 1 / ((j : ℝ) + 1) ≤
+      |(n : ℝ)⁻¹ * ∑ k ∈ range n, ((f : ℓ^∞(α, ℝ)) (ω k) - c)|} := by
     refine ae_eventually_notMem ?_
-    have hs := summable_two_mul_exp hb (ε := 1 / ((j : ℝ) + 1)) (by positivity)
-    refine ne_top_of_le_ne_top (ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ by positivity) hs ▸
-      ENNReal.ofReal_ne_top) (tsum_le_tsum fun n ↦ ?_)
-    rw [← ofReal_measureReal (measure_ne_top _ _)]
-    exact ENNReal.ofReal_le_ofReal (measureReal_le_abs_average_sub_le hg (by linarith) n _)
+    exact (isMarkovChain_markovChainLaw ν κ).tsum_measure_le_abs_average_sub_ne_top
+      (F := fun x _ ↦ (f : ℓ^∞(α, ℝ)) x) (g := fun _ ↦ c) (u := (g : ℓ^∞(α, ℝ)))
+      ((boundedMeasurable.measurable f).comp measurable_fst) (boundedMeasurable.measurable g)
+      (integral_add_eq_of_sub_integralCLM_eq hg) hosc (fun x y z ↦ by linarith [hosc y z])
+      (by positivity)
   filter_upwards [ae_all_iff.2 hε] with ω hω
   refine Metric.tendsto_atTop.2 fun ε hεpos ↦ ?_
   obtain ⟨j, hj⟩ := exists_nat_one_div_lt hεpos
-  obtain ⟨N, hN⟩ := (hω j).exists_forall_of_atTop
+  obtain ⟨N, hN⟩ := ((hω j).and (eventually_ne_atTop 0)).exists_forall_of_atTop
   refine ⟨N, fun n hn ↦ ?_⟩
-  have := hN n hn
-  simp only [not_le] at this
+  obtain ⟨hlt, hn0⟩ := hN n hn
+  rw [not_le, inv_mul_sum_range_sub_const hn0] at hlt
   rw [Real.dist_eq]
-  exact this.trans hj
+  exact hlt.trans hj
 
 /-- **Mean-square law of large numbers for a Markov chain.** If `g - κ g = f - c` for bounded
 measurable `f` and `g`, then `E[((1 / n) ∑ k < n, f (X k) - c) ^ 2] → 0`. -/
