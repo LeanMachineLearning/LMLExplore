@@ -51,7 +51,8 @@ within `ε` of given values `a i`, from both sides.
 * `ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le`: the
   same around values within `δ' < δ` of the means.
 * `ProbabilityTheory.tendsto_measure_pi_lt_abs_sum_div_sub`: the weak law of large numbers for an
-  integrable function.
+  integrable function; `ProbabilityTheory.tendsto_measure_pi_mul_lt_sum` is its one-sided form,
+  `Q ^ m (∑ j, g (x j) > m r) → 0` for `r > ∫ g dQ`.
 
 ## Implementation notes
 
@@ -331,5 +332,19 @@ theorem tendsto_measure_pi_lt_abs_sum_div_sub {Q : Measure 𝓧} [IsProbabilityM
   simp only [initSeg_def, not_lt, smul_eq_mul] at hm ⊢
   rw [Fin.sum_univ_eq_sum_range (fun i ↦ g (ω i)) m, div_eq_inv_mul]
   exact hm.le
+
+/-- **One-sided weak law of large numbers** for an integrable function: if `∫ g dQ < r`, the
+probability under `Q ^ m` that the sum of the `g (x j)` exceeds `m r` tends to `0`. -/
+theorem tendsto_measure_pi_mul_lt_sum {Q : Measure 𝓧} [IsProbabilityMeasure Q] {g : 𝓧 → ℝ}
+    (hg : Measurable g) (hgQ : Integrable g Q) {r : ℝ} (hr : ∫ y, g y ∂Q < r) :
+    Tendsto (fun m : ℕ ↦ (Measure.pi fun _ : Fin m ↦ Q) {x | m * r < ∑ j, g (x j)}) atTop
+      (𝓝 0) := by
+  have h := tendsto_measure_pi_lt_abs_sum_div_sub hg hgQ (q := ∫ y, g y ∂Q)
+    (ε := r - ∫ y, g y ∂Q) (by simpa using hr)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h
+    (.of_forall fun _ ↦ zero_le) ?_
+  filter_upwards [eventually_gt_atTop 0] with m hm
+  refine measure_mono (Set.ofPred_subset_ofPred.2 fun x hx ↦ lt_of_lt_of_le ?_ (le_abs_self _))
+  rwa [sub_lt_sub_iff_right, lt_div_iff₀' (Nat.cast_pos.2 hm)]
 
 end ProbabilityTheory

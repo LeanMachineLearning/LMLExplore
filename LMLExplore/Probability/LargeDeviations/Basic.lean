@@ -15,7 +15,7 @@ public import TauCeti.Probability.LargeDeviations.Basic
 public import LMLExplore.Data.EReal.Basic
 public import LMLExplore.Data.EReal.Inv
 public import LMLExplore.Topology.Semicontinuity.ENNReal
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 
 /-!
 # Large deviation principles
@@ -87,32 +87,6 @@ namespace LMLExplore
 
 /-! ### Exponential bounds -/
 
-/-- The logarithm of `exp (-(n r))` is `-r n`, as an extended real. -/
-private lemma log_ofReal_exp (n : ℕ) (r : ℝ) :
-    ENNReal.log (ENNReal.ofReal (Real.exp (-(n * r)))) = ((-r : ℝ) : EReal) * n := by
-  rw [ENNReal.log_ofReal_exp, ← EReal.coe_natCast, ← EReal.coe_mul, neg_mul, mul_comm]
-
-/-- `log C / n - r` tends to `-r`, as an extended real. -/
-private lemma tendsto_coe_div_sub (C r : ℝ) :
-    Tendsto (fun n : ℕ ↦ ((C / n - r : ℝ) : EReal)) atTop (𝓝 (-(r : EReal))) := by
-  rw [← EReal.coe_neg]
-  refine EReal.tendsto_coe.2 ?_
-  simpa using (tendsto_const_div_atTop_nhds_zero_nat C).sub_const r
-
-/-- The logarithm of `C exp (-(n r))`, divided by `n`, is `log C / n - r`, for a finite `C > 0`. -/
-private lemma log_mul_exp_div {C : ℝ≥0∞} (hC0 : C ≠ 0) (hC : C ≠ ⊤) {n : ℕ} (hn : 1 ≤ n)
-    (r : ℝ) :
-    ENNReal.log (C * ENNReal.ofReal (Real.exp (-(n * r)))) / n =
-      ((Real.log C.toReal / n - r : ℝ) : EReal) := by
-  have hn' : (n : ℝ) ≠ 0 := by positivity
-  rw [ENNReal.log_mul_add, ← ENNReal.ofReal_toReal hC,
-    ENNReal.log_ofReal_of_pos (ENNReal.toReal_pos hC0 hC), log_ofReal_exp, ENNReal.toReal_ofReal
-    ENNReal.toReal_nonneg, ← EReal.coe_natCast, ← EReal.coe_mul, ← EReal.coe_add,
-    ← EReal.coe_div]
-  congr 1
-  field_simp
-  ring
-
 /-- **Exponential upper bounds give the upper bound of a large deviation principle.** If for every
 real `r < c` there is a finite `C` with `u n ≤ C exp (-(n r))` eventually, then
 `limsup_n (1 / n) log u n ≤ -c`. -/
@@ -121,19 +95,14 @@ lemma limsup_inv_mul_log_le_neg_of_le_mul_exp {u : ℕ → ℝ≥0∞} {c : ℝ�
       ∀ᶠ n : ℕ in atTop, u n ≤ C * ENNReal.ofReal (Real.exp (-(n * r)))) :
     limsup (fun n : ℕ ↦ (((n⁻¹ : ℝ≥0) : ℝ) : EReal) * ENNReal.log (u n)) atTop ≤
       -(c : EReal) := by
-  simp_rw [EReal.coe_nnreal_inv_natCast_mul]
-  rw [EReal.le_neg]
-  refine EReal.ge_of_forall_gt_iff_ge.1 fun r hr ↦ ?_
-  rw [EReal.le_neg]
-  obtain ⟨C, hC, hu⟩ := h r hr
-  have hC0 : max C 1 ≠ 0 := (zero_lt_one.trans_le (le_max_right C 1)).ne'
-  have hCtop : max C 1 ≠ ⊤ := max_ne_top hC ENNReal.one_ne_top
-  rw [← (tendsto_coe_div_sub (Real.log (max C 1).toReal) r).limsup_eq]
-  refine limsup_le_limsup ?_
-  filter_upwards [hu, eventually_ge_atTop 1] with n hn hn1
-  rw [← log_mul_exp_div hC0 hCtop hn1]
-  refine EReal.div_le_div_right_of_nonneg (by exact_mod_cast n.cast_nonneg) ?_
-  exact ENNReal.log_monotone (hn.trans (by gcongr; exact le_max_left _ _))
+  simp only [EReal.coe_nnreal_inv_natCast_mul]
+  rw [← ExpGrowth.expGrowthSup]
+  refine EReal.le_of_forall_lt_iff_le.1 fun r hr ↦ ?_
+  obtain ⟨C, hC, hu⟩ := h (-r) (by rwa [EReal.coe_neg, EReal.neg_lt_comm])
+  simp only [mul_neg, neg_neg] at hu
+  -- the constant `C` does not change the growth rate `r` of the exponential
+  exact (ExpGrowth.expGrowthSup_le_of_eventually_le hC hu).trans
+    (ExpGrowth.tendsto_log_div_iff_expGrowth.1 (ExpGrowth.tendsto_log_ofReal_exp_div r)).2
 
 /-- **Exponential lower bounds give the lower bound of a large deviation principle.** If for every
 real `r > c` there is a nonzero `C` with `C exp (-(n r)) ≤ u n` eventually, then
@@ -142,21 +111,13 @@ lemma neg_le_liminf_inv_mul_log_of_mul_exp_le {u : ℕ → ℝ≥0∞} {c : ℝ�
     (h : ∀ r : ℝ, (c : EReal) < r → ∃ C : ℝ≥0∞, C ≠ 0 ∧
       ∀ᶠ n : ℕ in atTop, C * ENNReal.ofReal (Real.exp (-(n * r))) ≤ u n) :
     -(c : EReal) ≤ liminf (fun n : ℕ ↦ (((n⁻¹ : ℝ≥0) : ℝ) : EReal) * ENNReal.log (u n)) atTop := by
-  simp_rw [EReal.coe_nnreal_inv_natCast_mul]
-  rw [EReal.neg_le]
-  refine EReal.le_of_forall_lt_iff_le.1 fun r hr ↦ ?_
-  rw [EReal.neg_le]
-  obtain ⟨C, hC, hu⟩ := h r hr
-  have hC0 : min C 1 ≠ 0 := by simp [hC]
-  have hCtop : min C 1 ≠ ⊤ := ((min_le_right C 1).trans_lt ENNReal.one_lt_top).ne
-  rw [← (tendsto_coe_div_sub (Real.log (min C 1).toReal) r).liminf_eq]
-  refine liminf_le_liminf ?_
-  filter_upwards [hu, eventually_ge_atTop 1] with n hn hn1
-  rw [← log_mul_exp_div hC0 hCtop hn1]
-  refine EReal.div_le_div_right_of_nonneg (by exact_mod_cast n.cast_nonneg) ?_
-  refine ENNReal.log_monotone (le_trans ?_ hn)
-  gcongr
-  exact min_le_left _ _
+  simp only [EReal.coe_nnreal_inv_natCast_mul]
+  rw [← ExpGrowth.expGrowthInf]
+  refine EReal.ge_of_forall_gt_iff_ge.1 fun r hr ↦ ?_
+  obtain ⟨C, hC, hu⟩ := h (-r) (by rwa [EReal.coe_neg, EReal.lt_neg_comm])
+  simp only [mul_neg, neg_neg] at hu
+  exact (ExpGrowth.tendsto_log_div_iff_expGrowth.1 (ExpGrowth.tendsto_log_ofReal_exp_div r)).1.trans
+    (ExpGrowth.expGrowthInf_of_eventually_ge hC hu)
 
 /-! ### Exponential bounds from the bounds of a large deviation principle -/
 
@@ -166,15 +127,10 @@ lemma eventually_le_exp_of_limsup_inv_mul_log_le {u : ℕ → ℝ≥0∞} {c : �
     (h : limsup (fun n : ℕ ↦ (((n⁻¹ : ℝ≥0) : ℝ) : EReal) * ENNReal.log (u n)) atTop ≤
       -(c : EReal)) {r : ℝ} (hr : (r : EReal) < c) :
     ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (-(n * r))) := by
-  simp_rw [EReal.coe_nnreal_inv_natCast_mul] at h
-  have h' : limsup (fun n : ℕ ↦ ENNReal.log (u n) / n) atTop < ((-r : ℝ) : EReal) := by
-    rw [EReal.coe_neg]
-    exact h.trans_lt (EReal.neg_lt_neg_iff.2 hr)
-  filter_upwards [eventually_lt_of_limsup_lt h', eventually_ge_atTop 1] with n hn hn1
-  have hn0 : (0 : EReal) < n := by exact_mod_cast hn1
-  rw [EReal.div_lt_iff hn0 (EReal.natCast_ne_top n), ← log_ofReal_exp,
-    ENNReal.log_strictMono.lt_iff_lt] at hn
-  exact hn.le
+  simp only [EReal.coe_nnreal_inv_natCast_mul] at h
+  rw [← ExpGrowth.expGrowthSup] at h
+  simpa only [mul_neg] using ExpGrowth.expGrowthSup_le_iff_forall_real.1 h (-r)
+    (by rwa [EReal.coe_neg, EReal.neg_lt_neg_iff])
 
 /-- **Exponential lower bounds from the lower bound of a large deviation principle.** If
 `-c ≤ liminf_n (1 / n) log u n`, then `exp (-(n r)) ≤ u n` eventually, for every real `r > c`. -/
@@ -183,15 +139,10 @@ lemma eventually_exp_le_of_neg_le_liminf_inv_mul_log {u : ℕ → ℝ≥0∞} {c
       liminf (fun n : ℕ ↦ (((n⁻¹ : ℝ≥0) : ℝ) : EReal) * ENNReal.log (u n)) atTop) {r : ℝ}
     (hr : (c : EReal) < r) :
     ∀ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (-(n * r))) ≤ u n := by
-  simp_rw [EReal.coe_nnreal_inv_natCast_mul] at h
-  have h' : ((-r : ℝ) : EReal) < liminf (fun n : ℕ ↦ ENNReal.log (u n) / n) atTop := by
-    rw [EReal.coe_neg]
-    exact (EReal.neg_lt_neg_iff.2 hr).trans_le h
-  filter_upwards [eventually_lt_of_lt_liminf h', eventually_ge_atTop 1] with n hn hn1
-  have hn0 : (0 : EReal) < n := by exact_mod_cast hn1
-  rw [EReal.lt_div_iff hn0 (EReal.natCast_ne_top n), ← log_ofReal_exp,
-    ENNReal.log_strictMono.lt_iff_lt] at hn
-  exact hn.le
+  simp only [EReal.coe_nnreal_inv_natCast_mul] at h
+  rw [← ExpGrowth.expGrowthInf] at h
+  simpa only [mul_neg] using ExpGrowth.le_expGrowthInf_iff_forall_real.1 h (-r)
+    (by rwa [EReal.coe_neg, EReal.neg_lt_neg_iff])
 
 end LMLExplore
 
