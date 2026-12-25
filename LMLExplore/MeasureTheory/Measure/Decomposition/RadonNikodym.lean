@@ -47,6 +47,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
   `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.rnDeriv_add_right_of_mutuallySingular_left`: for `μ ≪ ν` and `μ ⟂ₘ ν'`,
+  `μ.rnDeriv (ν + ν')` is `μ`-a.e. equal to `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
   σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
 * `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
@@ -140,6 +142,25 @@ theorem rnDeriv_div_ae_le_rnDeriv [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite
   filter_upwards [hν.ae_le hf, rnDeriv_eq_div' (μ := μ) hν] with x h1 h2
   rw [h2]
   exact ENNReal.div_le_div_left h1 _
+
+/-- For an s-finite measure `μ` and σ-finite measures `ν` and `ν'` with `μ ≪ ν` and `μ ⟂ₘ ν'`, the
+Radon–Nikodym derivatives of `μ` with respect to `ν + ν'` and to `ν` are equal `μ`-almost
+everywhere. Unlike in `MeasureTheory.Measure.rnDeriv_add_right_of_mutuallySingular`, `ν` and `ν'`
+need not be mutually singular. -/
+theorem rnDeriv_add_right_of_mutuallySingular_left {ν' : Measure α} [SFinite μ] [SigmaFinite ν]
+    [SigmaFinite ν'] (hμν : μ ≪ ν) (hμν' : μ ⟂ₘ ν') : μ.rnDeriv (ν + ν') =ᵐ[μ] μ.rnDeriv ν := by
+  -- `s` carries `μ` and is `ν'`-null
+  set s := hμν'.nullSetᶜ
+  have hs : MeasurableSet s := hμν'.measurableSet_nullSet.compl
+  have hμs : ∀ᵐ x ∂μ, x ∈ s := compl_mem_ae_iff.2 hμν'.measure_nullSet
+  have hμ : (ν + ν').withDensity (s.indicator (μ.rnDeriv ν)) = μ := by
+    rw [withDensity_indicator hs, restrict_add, restrict_eq_zero.2 hμν'.measure_compl_nullSet,
+      add_zero]
+    rw [← restrict_withDensity hs, withDensity_rnDeriv_eq _ _ hμν, restrict_eq_self_of_ae_mem hμs]
+  have h := rnDeriv_withDensity (ν + ν') ((μ.measurable_rnDeriv ν).indicator hs)
+  rw [hμ] at h
+  filter_upwards [(hμν.add_right ν').ae_le h, hμs] with x hx hxs
+  rw [hx, Set.indicator_of_mem hxs]
 
 /-- A measure below `ν.withDensity f` has a Radon–Nikodym derivative with respect to `ν` that is
 `ν`-almost everywhere at most `f`. Mathlib's `MeasureTheory.Measure.rnDeriv_le_one_of_le` is the

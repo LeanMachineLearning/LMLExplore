@@ -1,0 +1,167 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import Mathlib.Analysis.Asymptotics.ExpGrowth
+import Statlib.ForMathlib.EReal
+
+/-!
+# Limits of exponential rates
+
+The exponential rate of a sequence `u : ℕ → ℝ≥0∞` is the limit of `log (u n) / n` in `EReal`, finite
+or infinite, when it exists. Mathlib's `ExpGrowth.expGrowthInf u` and `ExpGrowth.expGrowthSup u` are
+the lower and the upper limits of `log (u n) / n`, with their calculus. This file adds the
+statements on limits, and the characterizations by the exponentials `exp (n r)` of real rates `r`.
+
+A constant in `(0, ∞)` has rate `0`: this is Mathlib's
+`EReal.tendsto_const_div_atTop_nhds_zero_nat` for the limit, and `ExpGrowth.expGrowthInf_const`,
+`ExpGrowth.expGrowthSup_const` for the two growths.
+
+## Main statements
+
+* `ExpGrowth.tendsto_log_div_iff_expGrowth`: `log (u n) / n` tends to `a` if and only if
+  `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a`.
+* `ExpGrowth.le_expGrowthInf_iff_forall_real`, `ExpGrowth.expGrowthSup_le_iff_forall_real`: the
+  bounds `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a` are the eventual bounds
+  `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
+* `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
+  exponential bounds hold.
+* `ExpGrowth.tendsto_log_pow_div`: the powers `x ^ n` have rate `log x`, and
+  `ExpGrowth.tendsto_log_ofReal_exp_div`: the exponentials `exp (n r)` have rate `r`.
+* `ExpGrowth.tendsto_log_natCast_pow_div`: the powers `n ^ k`, for a fixed `k`, have rate `0`.
+* `ExpGrowth.tendsto_log_mul_div`: the rate of a product is the sum of the rates, when this is not
+  the sum of `⊥` and `⊤`.
+* `ExpGrowth.tendsto_log_mul_div_iff`: a factor of rate `0` does not change the rate `a`, finite or
+  infinite, and `ExpGrowth.tendsto_log_const_mul_div_iff` is the case of a constant factor.
+
+## Implementation notes
+
+Adapted from `EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/ENNRealLogRate.lean` and
+`EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/ENNRealLogExp.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and restated on top of Mathlib's `expGrowthInf`
+and `expGrowthSup`.
+-/
+
+public section
+
+open ENNReal Filter
+open scoped Topology
+
+namespace ExpGrowth
+
+variable {u v : ℕ → ℝ≥0∞} {a b : EReal}
+
+/-- The limit of `log (u n) / n` is `a` if and only if `a` is at most the lower exponential growth
+of `u` and at least its upper exponential growth. -/
+lemma tendsto_log_div_iff_expGrowth :
+    Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a) ↔
+      a ≤ expGrowthInf u ∧ expGrowthSup u ≤ a := by
+  rw [expGrowthInf, expGrowthSup]
+  exact ⟨fun h ↦ ⟨h.liminf_eq.ge, h.limsup_eq.le⟩,
+    fun h ↦ tendsto_of_le_liminf_of_limsup_le h.1 h.2⟩
+
+/-! ### Exponential bounds -/
+
+/-- The exponential of `r n`, taken in `EReal`, is the real number `exp (n r)`. -/
+private lemma exp_coe_mul_natCast (r : ℝ) (n : ℕ) :
+    EReal.exp (r * n) = ENNReal.ofReal (Real.exp (n * r)) := by
+  rw [← EReal.exp_coe, mul_comm (n : ℝ), EReal.coe_mul, EReal.coe_natCast]
+
+/-- The lower exponential growth of `u` is at least `a` if and only if, for every real `r < a`,
+`exp (n r) ≤ u n` eventually. -/
+lemma le_expGrowthInf_iff_forall_real :
+    a ≤ expGrowthInf u ↔ ∀ r : ℝ, r < a →
+      ∀ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * r)) ≤ u n := by
+  simp only [le_expGrowthInf_iff, ← exp_coe_mul_natCast]
+  refine ⟨fun h r ↦ h r, fun h b hb ↦ ?_⟩
+  obtain ⟨r, hbr, hra⟩ := EReal.lt_iff_exists_real_btwn.1 hb
+  filter_upwards [h r hra] with n hn
+  exact le_trans (by gcongr) hn
+
+/-- The upper exponential growth of `u` is at most `a` if and only if, for every real `r > a`,
+`u n ≤ exp (n r)` eventually. -/
+lemma expGrowthSup_le_iff_forall_real :
+    expGrowthSup u ≤ a ↔ ∀ r : ℝ, a < r →
+      ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r)) := by
+  simp only [expGrowthSup_le_iff, ← exp_coe_mul_natCast]
+  refine ⟨fun h r ↦ h r, fun h b hb ↦ ?_⟩
+  obtain ⟨r, har, hrb⟩ := EReal.lt_iff_exists_real_btwn.1 hb
+  filter_upwards [h r har] with n hn
+  exact hn.trans (by gcongr)
+
+/-- **The limit of an exponential rate and exponential bounds.** For every `a`, finite or infinite,
+`log (u n) / n` tends to `a` if and only if `exp (n r) ≤ u n` eventually for every real `r < a`, and
+`u n ≤ exp (n r)` eventually for every real `r > a`. -/
+theorem tendsto_log_div_iff :
+    Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a) ↔
+      (∀ r : ℝ, r < a → ∀ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * r)) ≤ u n) ∧
+        ∀ r : ℝ, a < r → ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r)) := by
+  rw [tendsto_log_div_iff_expGrowth, le_expGrowthInf_iff_forall_real,
+    expGrowthSup_le_iff_forall_real]
+
+/-! ### Powers -/
+
+/-- The powers `x ^ n` have the exponential rate `log x`, also when `x` is `0` or `∞`. -/
+lemma tendsto_log_pow_div (x : ℝ≥0∞) :
+    Tendsto (fun n : ℕ ↦ log (x ^ n) / n) atTop (𝓝 (log x)) :=
+  tendsto_log_div_iff_expGrowth.2 ⟨expGrowthInf_pow.ge, expGrowthSup_pow.le⟩
+
+/-- The exponentials `exp (n r)` have the exponential rate `r`. -/
+lemma tendsto_log_ofReal_exp_div (r : ℝ) :
+    Tendsto (fun n : ℕ ↦ log (ENNReal.ofReal (Real.exp (n * r))) / n) atTop (𝓝 r) := by
+  simp only [← exp_coe_mul_natCast]
+  exact tendsto_log_div_iff_expGrowth.2 ⟨expGrowthInf_exp.ge, expGrowthSup_exp.le⟩
+
+/-- The powers `n ^ k` of the index, for a fixed exponent `k`, have the exponential rate `0`. -/
+lemma tendsto_log_natCast_pow_div (k : ℕ) :
+    Tendsto (fun n : ℕ ↦ log ((n : ℝ≥0∞) ^ k) / n) atTop (𝓝 0) := by
+  have h : Tendsto (fun n : ℕ ↦ k * (Real.log n / n)) atTop (𝓝 0) := by
+    simpa using (Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp
+      tendsto_natCast_atTop_atTop).const_mul (k : ℝ)
+  refine (EReal.tendsto_coe.2 h).congr' ?_
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  rw [log_pow, log_pos_real (by simpa) (by simp), toReal_natCast, ← mul_div_assoc]
+  norm_cast
+
+/-! ### Products -/
+
+/-- The exponential rate of a product is the sum of the rates, finite or infinite, when it is
+neither `⊥ + ⊤` nor `⊤ + ⊥`. -/
+lemma tendsto_log_mul_div (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a))
+    (hv : Tendsto (fun n : ℕ ↦ log (v n) / n) atTop (𝓝 b)) (h : a ≠ ⊤ ∨ b ≠ ⊥)
+    (h' : a ≠ ⊥ ∨ b ≠ ⊤) :
+    Tendsto (fun n : ℕ ↦ log (u n * v n) / n) atTop (𝓝 (a + b)) := by
+  refine ((EReal.continuousAt_add (p := (a, b)) h h').tendsto.comp (hu.prodMk_nhds hv)).congr
+    fun n ↦ ?_
+  rw [Function.comp_apply, log_mul_add, EReal.add_div_of_nonneg_right n.cast_nonneg']
+
+/-- **A factor of exponential rate `0` does not change an exponential rate**, finite or
+infinite. -/
+lemma tendsto_log_mul_div_iff (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :
+    Tendsto (fun n : ℕ ↦ log (u n * v n) / n) atTop (𝓝 a) ↔
+      Tendsto (fun n : ℕ ↦ log (v n) / n) atTop (𝓝 a) := by
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · -- `v n = (u n)⁻¹ * (u n * v n)` as soon as `u n` is neither `0` nor `∞`
+    have hinv : Tendsto (fun n : ℕ ↦ log (u n)⁻¹ / n) atTop (𝓝 0) := by
+      simpa [log_inv, EReal.neg_div] using hu.neg
+    have h' := tendsto_log_mul_div hinv h (by simp) (by simp)
+    rw [zero_add] at h'
+    refine h'.congr' ?_
+    filter_upwards [hu.eventually_ne EReal.zero_ne_bot, hu.eventually_ne EReal.zero_ne_top,
+      eventually_gt_atTop 0] with n hbot htop hn
+    have hn' : (0 : EReal) < n := by exact_mod_cast hn
+    have h0 : u n ≠ 0 := fun h0 ↦ hbot (by simp [h0, EReal.bot_div_of_pos_ne_top hn'])
+    have hT : u n ≠ ∞ := fun hT ↦ htop (by simp [hT, EReal.top_div_of_pos_ne_top hn'])
+    rw [← mul_assoc, ENNReal.inv_mul_cancel h0 hT, one_mul]
+  · simpa using tendsto_log_mul_div hu h (by simp) (by simp)
+
+/-- A constant factor in `(0, ∞)` does not change an exponential rate, finite or infinite. -/
+lemma tendsto_log_const_mul_div_iff {c : ℝ≥0∞} (h0 : c ≠ 0) (htop : c ≠ ∞) :
+    Tendsto (fun n : ℕ ↦ log (c * u n) / n) atTop (𝓝 a) ↔
+      Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a) :=
+  tendsto_log_mul_div_iff (EReal.tendsto_const_div_atTop_nhds_zero_nat (by simpa) (by simpa))
+
+end ExpGrowth

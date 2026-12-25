@@ -6,15 +6,19 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+public import Mathlib.Probability.ProductMeasure
 public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 public import Statlib.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.InformationTheory.KullbackLeibler.Marginals
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
+import LMLExplore.Probability.ProductMeasure
 import Statlib.Divergence.KullbackLeibler.CondKL
+import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
-# The relative entropy over the marginals and the blocks of a product
+# The relative entropy over the marginals, the blocks and one factor of a product
 
 The relative entropy from a law to a product law is at least the sum of the relative entropies of
 its marginals to the factors. For two factors, this is the value of Statlib's
@@ -31,6 +35,11 @@ at most the relative entropy of the images under any finer map. This is adapted 
 `EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`.
 
+The relative entropy between two products of probability measures that differ by one factor, over
+any index type, is the relative entropy between these factors. This is adapted from
+`EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Update.lean` (commit `6db2ef6`) in the
+same paper project.
+
 ## Main statements
 
 * `InformationTheory.klDiv_fst_add_klDiv_snd_le`: the relative entropy to a product law is at
@@ -41,6 +50,8 @@ at most the relative entropy of the images under any finer map. This is adapted 
 * `InformationTheory.mul_klDiv_map_le_klDiv_map`: between i.i.d. laws, `L` times the relative
   entropy of the image of a block of `n` observations under `f` is at most the relative entropy of
   the image of `L * n` observations under a map that determines `f` on each of the `L` blocks.
+* `InformationTheory.klDiv_infinitePi_update_update`: the relative entropy between two products
+  that differ by one factor is that between these factors.
 
 ## References
 
@@ -100,5 +111,23 @@ lemma mul_klDiv_map_le_klDiv_map (Q P : Measure 𝓧) [IsProbabilityMeasure Q]
           (((Measure.pi fun _ : Fin K ↦ P).map G).map c) := by
         rw [h Q, h P, klDiv_pi_const, Fintype.card_fin]
     _ ≤ _ := klDiv_map_le _ _ hc_meas
+
+/-- **Relative entropy between two products that differ by one factor.** The relative entropy
+between the products of the probability measures `μ i`, `i` in any index type, in which the factor
+`j` is replaced by `ν` and by `ν'`, is the relative entropy between `ν` and `ν'`, also when it is
+infinite. For `ν = μ j` the first product is `Measure.infinitePi μ`, by `Function.update_eq_self`,
+and similarly for `ν'`. -/
+@[simp]
+theorem klDiv_infinitePi_update_update {ι : Type*} [DecidableEq ι] {𝓧 : ι → Type*}
+    [∀ i, MeasurableSpace (𝓧 i)] (μ : (i : ι) → Measure (𝓧 i)) [∀ i, IsProbabilityMeasure (μ i)]
+    (j : ι) (ν ν' : Measure (𝓧 j)) [IsProbabilityMeasure ν] [IsProbabilityMeasure ν'] :
+    klDiv (Measure.infinitePi (Function.update μ j ν))
+      (Measure.infinitePi (Function.update μ j ν')) = klDiv ν ν' := by
+  refine le_antisymm ?_ ?_
+  · rw [Measure.infinitePi_update, Measure.infinitePi_update]
+    exact (klDiv_map_le _ _ measurable_update').trans_eq (by simp)
+  · simpa [Measure.infinitePi_map_eval] using
+      klDiv_map_le (Measure.infinitePi (Function.update μ j ν))
+        (Measure.infinitePi (Function.update μ j ν')) (measurable_pi_apply j)
 
 end InformationTheory

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Numeraire.LogOptimal
