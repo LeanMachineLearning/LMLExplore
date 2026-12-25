@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Martingale.Basic
 public import LMLExplore.Probability.Process.Adapted
 public import LMLExplore.Probability.Process.Stopping
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Test supermartingales and wealth processes
@@ -101,6 +102,15 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
 * `ProbabilityTheory.exists_isTestSupermartingale_forall_mul_le`,
   `ProbabilityTheory.exists_isTestMartingale_forall_mul_le`: some test (super)martingale is at least
   a positive multiple of each member of a countable family.
+
+## Implementation notes
+
+The combinations of countably many test (super)martingales are adapted from
+`EValuesResearch/ForLMLExplore/EValues/TestSupermartingale/CountableMixture.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. There
+`ProbabilityTheory.exists_isTestSupermartingale_forall_mul_le` and
+`ProbabilityTheory.exists_isTestMartingale_forall_mul_le` assume that the measures of the null are
+s-finite.
 
 ## References
 
@@ -985,29 +995,16 @@ section CountableMixture
 
 variable [Countable ι] {c : ι → ℝ≥0∞} {M : ι → ℕ → Ω → ℝ≥0∞}
 
-/-- `Measurable.tsum` for a σ-algebra that is not the ambient one. -/
-private lemma measurable_tsum_ennreal {m : MeasurableSpace Ω} {X : ι → Ω → ℝ≥0∞}
-    (hX : ∀ i, Measurable (X i)) : Measurable fun ω ↦ ∑' i, X i ω :=
-  Measurable.tsum hX
-
 /-- **Countable sums of `ℝ≥0∞`-valued supermartingales** are supermartingales. Unlike for
 `isENNSupermartingale_lintegral`, nothing is assumed on the measures of the null. -/
 theorem isENNSupermartingale_tsum (hM : ∀ i, IsENNSupermartingale (M i) ℱ S) :
     IsENNSupermartingale (fun n ω ↦ ∑' i, M i n ω) ℱ S := by
-  refine ⟨fun n ↦ measurable_tsum_ennreal fun i ↦ (hM i).adapted n, fun P hP n s hs ↦ ?_⟩
+  -- `Measurable.tsum` takes the σ-algebra as an anonymous instance, so `ℱ n` is installed as one
+  refine ⟨fun n ↦ letI := ℱ n; Measurable.tsum fun i ↦ (hM i).adapted n,
+    fun P hP n s hs ↦ ?_⟩
   rw [lintegral_tsum fun i ↦ ((hM i).measurable _).aemeasurable,
     lintegral_tsum fun i ↦ ((hM i).measurable _).aemeasurable]
   exact tsum_le_tsum fun i ↦ (hM i).setLIntegral_succ_le P hP n s hs
-
-/-- A countable combination with weights of sum at most one of functions with expectation at most
-`1` has expectation at most `1`. -/
-private lemma lintegral_tsum_mul_le_one (hc : ∑' i, c i ≤ 1) {X : ι → Ω → ℝ≥0∞}
-    (hX : ∀ i, Measurable (X i)) (h : ∀ i, ∫⁻ ω, X i ω ∂P ≤ 1) :
-    ∫⁻ ω, ∑' i, c i * X i ω ∂P ≤ 1 := by
-  rw [lintegral_tsum fun i ↦ ((hX i).const_mul _).aemeasurable]
-  refine (tsum_le_tsum fun i ↦ ?_).trans hc
-  rw [lintegral_const_mul _ (hX i)]
-  exact mul_le_of_le_one_right' (h i)
 
 /-- **Countable mixtures of test supermartingales.** A combination of countably many test
 supermartingales with weights of sum at most one is a test supermartingale
@@ -1016,21 +1013,20 @@ theorem isTestSupermartingale_tsum_mul (hc : ∑' i, c i ≤ 1)
     (hM : ∀ i, IsTestSupermartingale (M i) ℱ S) :
     IsTestSupermartingale (fun n ω ↦ ∑' i, c i * M i n ω) ℱ S :=
   ⟨isENNSupermartingale_tsum fun i ↦ (hM i).toIsENNSupermartingale.const_mul (c i), fun P hP ↦
-    lintegral_tsum_mul_le_one hc (fun i ↦ (hM i).measurable 0) fun i ↦
-      (hM i).lintegral_zero_le P hP⟩
+    lintegral_tsum_mul_le (fun i ↦ ((hM i).measurable 0).aemeasurable)
+      (fun i ↦ (hM i).lintegral_zero_le P hP) hc⟩
 
 /-- **Countable mixtures of test martingales.** A combination of countably many test martingales
 with weights of sum at most one is a test martingale [EVR26, e-values atlas]. -/
 theorem isTestMartingale_tsum_mul (hc : ∑' i, c i ≤ 1) (hM : ∀ i, IsTestMartingale (M i) ℱ S) :
     IsTestMartingale (fun n ω ↦ ∑' i, c i * M i n ω) ℱ S := by
-  refine ⟨fun n ↦ measurable_tsum_ennreal fun i ↦ ((hM i).adapted n).const_mul (c i), fun P hP ↦
-    lintegral_tsum_mul_le_one hc (fun i ↦ (hM i).measurable 0) fun i ↦
-      (hM i).lintegral_zero_le P hP, fun P hP n s hs ↦ ?_⟩
-  rw [lintegral_tsum fun i ↦ (((hM i).measurable _).const_mul _).aemeasurable,
-    lintegral_tsum fun i ↦ (((hM i).measurable _).const_mul _).aemeasurable]
-  refine tsum_congr fun i ↦ ?_
-  rw [lintegral_const_mul _ ((hM i).measurable _), lintegral_const_mul _ ((hM i).measurable _),
-    (hM i).setLIntegral_succ_eq P hP n s hs]
+  -- `Measurable.tsum` takes the σ-algebra as an anonymous instance, so `ℱ n` is installed as one
+  refine ⟨fun n ↦ letI := ℱ n; Measurable.tsum fun i ↦ ((hM i).adapted n).const_mul (c i),
+    fun P hP ↦ lintegral_tsum_mul_le (fun i ↦ ((hM i).measurable 0).aemeasurable)
+      (fun i ↦ (hM i).lintegral_zero_le P hP) hc, fun P hP n s hs ↦ ?_⟩
+  rw [lintegral_tsum_const_mul c fun i ↦ ((hM i).measurable _).aemeasurable,
+    lintegral_tsum_const_mul c fun i ↦ ((hM i).measurable _).aemeasurable]
+  exact tsum_congr fun i ↦ by rw [(hM i).setLIntegral_succ_eq P hP n s hs]
 
 variable (M) in
 /-- For countably many test supermartingales, some test supermartingale is at least a positive
