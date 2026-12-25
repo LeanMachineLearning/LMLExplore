@@ -29,6 +29,9 @@ density and the integrand, inverting a density, and normalizing a density by its
 that integral is finite, which holds whether or not that integral vanishes (the form of Bayes'
 formula, where the normalizing constant is the marginal density of the data).
 
+For two measures `μ ≤ ν`, a density with the same finite integral against both shows that they agree
+where it does not vanish.
+
 ## Main statements
 
 * `MeasureTheory.withDensity_trim_le_withDensity_trim_iff`,
@@ -57,6 +60,11 @@ formula, where the normalizing constant is the marginal density of the data).
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
+* `MeasureTheory.withDensity_inv_same_eq_restrict_support`: for `f` finite almost everywhere, the
+  measure of density `f⁻¹` with respect to `μ.withDensity f` is the restriction of `μ` to the
+  support of `f`.
+* `MeasureTheory.restrict_support_eq_of_le_of_lintegral_le`: if `μ ≤ ν` and
+  `∫⁻ f ∂ν ≤ ∫⁻ f ∂μ < ∞`, then `μ` and `ν` have the same restriction to the support of `f`.
 * `MeasureTheory.MeasurePreserving.map_withDensity_of_involutive`: for a measure-preserving
   involution `T`, the image of the measure of density `f` is the measure of density `f ∘ T`.
 * `MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two`: for a measure-preserving
@@ -224,6 +232,41 @@ theorem withDensity_inv_div (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, 
   · simp [h₀]
   rw [indicator_of_mem h₀, Pi.mul_apply, ENNReal.inv_div (.inr hω.ne) (.inr h₀),
     ENNReal.mul_div_cancel h₀ hω.ne]
+
+/-- For a density `f` finite `μ`-almost everywhere, the measure of density `f⁻¹` with respect to
+`μ.withDensity f` is the restriction of `μ` to the support of `f`. If `f` vanishes almost nowhere,
+this is `MeasureTheory.withDensity_inv_same₀`. -/
+theorem withDensity_inv_same_eq_restrict_support (hf : AEMeasurable f μ)
+    (hf_ne_top : ∀ᵐ ω ∂μ, f ω ≠ ∞) :
+    (μ.withDensity f).withDensity (fun ω ↦ (f ω)⁻¹) = μ.restrict (support f) := by
+  have hsupp : support (hf.mk f) =ᵐ[μ] support f := by
+    filter_upwards [hf.ae_eq_mk] with ω hω
+    simp [support, hω]
+  rw [← withDensity_mul₀ hf hf.fun_inv, ← Measure.restrict_congr_set hsupp,
+    ← withDensity_indicator_one (measurableSet_support hf.measurable_mk)]
+  refine withDensity_congr_ae ?_
+  filter_upwards [hf.ae_eq_mk, hf_ne_top] with ω hω hω_top
+  rcases eq_or_ne (f ω) 0 with h₀ | h₀
+  · simp [h₀, ← hω]
+  · simp [h₀, ← hω, ENNReal.mul_inv_cancel h₀ hω_top]
+
+/-- If `μ ≤ ν` and the integral of `f` against `ν` is at most its integral against `μ`, which is
+finite, then `μ` and `ν` have the same restriction to the support of `f`. With `f = 1` this is
+`MeasureTheory.Measure.eq_of_le_of_measure_univ_eq`. -/
+theorem restrict_support_eq_of_le_of_lintegral_le {ν : Measure Ω} (h : μ ≤ ν)
+    (hf : AEMeasurable f ν) (hfμ : ∫⁻ ω, f ω ∂μ ≠ ∞) (hle : ∫⁻ ω, f ω ∂ν ≤ ∫⁻ ω, f ω ∂μ) :
+    μ.restrict (support f) = ν.restrict (support f) := by
+  have : IsFiniteMeasure (μ.withDensity f) := isFiniteMeasure_withDensity hfμ
+  have hdens : μ.withDensity f = ν.withDensity f := by
+    refine Measure.eq_of_le_of_measure_univ_eq (Measure.le_iff.2 fun s hs ↦ ?_) ?_
+    · rw [withDensity_apply _ hs, withDensity_apply _ hs]
+      exact lintegral_mono' (Measure.restrict_mono_measure h s) le_rfl
+    · rw [withDensity_apply_univ, withDensity_apply_univ]
+      exact (lintegral_mono' h le_rfl).antisymm hle
+  rw [← withDensity_inv_same_eq_restrict_support (hf.mono_measure h)
+      ((ae_lt_top' (hf.mono_measure h) hfμ).mono fun _ ↦ LT.lt.ne),
+    ← withDensity_inv_same_eq_restrict_support hf
+      ((ae_lt_top' hf (ne_top_of_le_ne_top hfμ hle)).mono fun _ ↦ LT.lt.ne), hdens]
 
 /-- Normalizing an almost everywhere measurable density `f` with finite integral
 `c = ∫⁻ f ∂μ` by `c`, the integral of `g` against the normalized measure `μ.withDensity (f / c)`,
