@@ -146,6 +146,8 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.tendsto_mul_sub_sq_div_two_atTop`: the exponent `t x - t ^ 2 / 2` of a sub-Gaussian
   exponential tends to `-∞` as `t → ∞`.
 * `ENNReal.ofReal_exp_sum`: `ofReal (exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ofReal (exp (f i))`.
+* `ENNReal.tsum_ofReal_exp_neg_mul_natCast_le`: `∑_{n ≥ 0} exp (-c n) ≤ 1 + 1 / c` in `ℝ≥0∞`, for
+  `c > 0`.
 
 ## References
 
@@ -720,5 +722,12 @@ exponentials of the terms. -/
 theorem ofReal_exp_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ) :
     ENNReal.ofReal (Real.exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ENNReal.ofReal (Real.exp (f i)) := by
   rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos (f i)).le]
+
+/-- For `c > 0`, `∑_{n ≥ 0} exp (-c n) ≤ 1 + 1 / c`, as extended nonnegative reals. -/
+theorem tsum_ofReal_exp_neg_mul_natCast_le {c : ℝ} (hc : 0 < c) :
+    ∑' n : ℕ, ENNReal.ofReal (Real.exp (-(c * n))) ≤ ENNReal.ofReal (1 + c⁻¹) := by
+  refine tsum_le_of_sum_range_le fun n ↦ ?_
+  rw [← ofReal_sum_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
+  exact ofReal_le_ofReal (Real.sum_range_exp_neg_mul_le_one_add hc n)
 
 end ENNReal
