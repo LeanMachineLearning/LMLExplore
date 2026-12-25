@@ -6,8 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
-import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Function.EssSup.Basic
+import LMLExplore.Probability.Moments.TwoPoint
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import TauCeti.InformationTheory.KullbackLeibler.Projection
 
 /-!
