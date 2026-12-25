@@ -21,7 +21,6 @@ import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import Mathlib.Analysis.PSeries
 import Mathlib.MeasureTheory.Integral.Pi
-import Mathlib.MeasureTheory.Integral.Prod
 import TauCeti.MeasureTheory.Integral.Lebesgue.Subsequence
 import TauCeti.Probability.PopulationSampling.Finite
 
@@ -256,20 +255,6 @@ section Moments
 
 variable [Fintype ι] {Q : Measure α} [IsProbabilityMeasure Q]
 
-/-- A strongly measurable function at bounded distance of a constant is integrable. -/
-private lemma integrable_of_norm_sub_le {β E : Type*} {mβ : MeasurableSpace β}
-    [NormedAddCommGroup E] (P : Measure β) [IsFiniteMeasure P] {f : β → E}
-    (hf : StronglyMeasurable f) {D : ℝ} {θ : E} (hD : ∀ x, ‖f x - θ‖ ≤ D) : Integrable f P :=
-  .of_bound hf.aestronglyMeasurable (D + ‖θ‖) (.of_forall fun x ↦
-    (norm_le_norm_sub_add _ θ).trans (add_le_add_left (hD x) _))
-
-/-- The mean of a function at distance at most `D` of `θ` is at distance at most `D` of `θ`. -/
-private lemma norm_integral_sub_le {β : Type*} {mβ : MeasurableSpace β} (P : Measure β)
-    [IsProbabilityMeasure P] {f : β → E} (hf : StronglyMeasurable f) {D : ℝ} {θ : E}
-    (hD : ∀ x, ‖f x - θ‖ ≤ D) : ‖∫ x, f x ∂P - θ‖ ≤ D := by
-  rw [← integral_sub_const (integrable_of_norm_sub_le P hf hD)]
-  simpa using norm_integral_le_of_norm_le_const (μ := P) (.of_forall hD)
-
 /-- The proportion of the index maps `ι → κ` that are not injective is at most the number of pairs
 of elements of `ι` divided by the size of `κ`. The proportion is multiplied by a constant `D`. -/
 private lemma inv_pow_mul_sum_indicator_not_injective_le [DecidableEq ι] {D : ℝ} (hD : 0 ≤ D) :
@@ -318,14 +303,15 @@ theorem norm_integral_integral_pi_empiricalMeasureOfFintype_sub_le {H : (ι → 
     · have h : ∫ y : κ → α, H (y ∘ i) ∂Measure.pi (fun _ ↦ Q) = θ :=
         integral_pi_comp_embedding (fun _ : κ ↦ Q) ⟨i, hi⟩ hH.aestronglyMeasurable
       simp [S, h, hi]
-    · simpa [S, hi] using norm_integral_sub_le (Measure.pi fun _ : κ ↦ Q) (hHi i)
-        fun y ↦ hD (y ∘ i)
+    · simpa [S, hi] using norm_integral_sub_le_of_norm_sub_le_const
+        (P := Measure.pi fun _ : κ ↦ Q) (hHi i).aestronglyMeasurable (.of_forall fun y ↦ hD (y ∘ i))
   have hθ : c • ∑ _i : ι → κ, θ = θ := by
     rw [sum_const, card_univ, ← Nat.cast_smul_eq_nsmul ℝ, smul_smul]
     simp [hc]
   simp only [integral_pi_empiricalMeasureOfFintype _ hH]
   rw [integral_smul, integral_finsetSum _ fun i _ ↦
-    integrable_of_norm_sub_le _ (hHi i) fun y ↦ hD (y ∘ i)]
+    integrable_of_norm_sub_le (hHi i).aestronglyMeasurable (integrable_const θ) (integrable_const D)
+      (.of_forall fun y ↦ by rw [norm_sub_rev]; exact hD (y ∘ i))]
   calc ‖c • ∑ i : ι → κ, ∫ y : κ → α, H (y ∘ i) ∂Measure.pi (fun _ ↦ Q) - θ‖
       = ‖c • ∑ i : ι → κ, (∫ y : κ → α, H (y ∘ i) ∂Measure.pi (fun _ ↦ Q) - θ)‖ := by
         rw [sum_sub_distrib, smul_sub, hθ]
@@ -335,17 +321,6 @@ theorem norm_integral_integral_pi_empiricalMeasureOfFintype_sub_le {H : (ι → 
         exact (norm_sum_le _ _).trans (sum_le_sum fun i _ ↦ hterm i)
     _ ≤ D * ((Fintype.card ι).choose 2 / Fintype.card κ) :=
         inv_pow_mul_sum_indicator_not_injective_le hD0
-
-/-- The squared norm of the integral of `G` under `P ^ n` is the integral under `P ^ (2 n)` of the
-inner product of the values of `G` at the two halves of the observations. -/
-private lemma integral_inner_comp_inl_comp_inr (P : Measure α) [IsProbabilityMeasure P]
-    {G : (ι → α) → F} (hG : Integrable G (Measure.pi fun _ : ι ↦ P)) :
-    ∫ w : ι ⊕ ι → α, ⟪G (w ∘ Sum.inl), G (w ∘ Sum.inr)⟫ ∂Measure.pi (fun _ ↦ P) =
-      ‖∫ x, G x ∂Measure.pi (fun _ : ι ↦ P)‖ ^ 2 := by
-  have h := (measurePreserving_sumPiEquivProdPi fun _ : ι ⊕ ι ↦ P).integral_comp'
-    (fun p : (ι → α) × (ι → α) ↦ ⟪G p.1, G p.2⟫)
-  refine h.trans ((integral_prod_bilin (innerSL ℝ) hG hG).trans ?_)
-  rw [innerSL_apply_apply, real_inner_self_eq_norm_sq]
 
 /-- **The mean square error of a V-statistic.** Let `U` be the empirical measure of an i.i.d. sample
 of size `N` of law `Q`, and `H` a strongly measurable function of `n` observations with values in a
@@ -366,9 +341,13 @@ theorem integral_norm_integral_pi_empiricalMeasureOfFintype_sub_sq_le {H : (ι �
     (hG.comp_measurable (by fun_prop)).inner (hG.comp_measurable (by fun_prop))
   have hKP (P : Measure α) [IsProbabilityMeasure P] :
       ∫ w, K w ∂Measure.pi (fun _ ↦ P) = ‖∫ x, H x ∂Measure.pi (fun _ : ι ↦ P) - θ‖ ^ 2 := by
-    have hi := integrable_of_norm_sub_le (Measure.pi fun _ : ι ↦ P) hH hD
-    rw [hK, integral_inner_comp_inl_comp_inr P (G := fun x ↦ H x - θ)
-      (hi.sub (integrable_const θ)), integral_sub_const hi]
+    have hi : Integrable H (Measure.pi fun _ : ι ↦ P) :=
+      integrable_of_norm_sub_le hH.aestronglyMeasurable (integrable_const θ) (integrable_const D)
+        (.of_forall fun x ↦ by rw [norm_sub_rev]; exact hD x)
+    have hiG : Integrable (fun x ↦ H x - θ) (Measure.pi fun _ : ι ↦ P) :=
+      hi.sub (integrable_const θ)
+    rw [hK, integral_inner_comp_inl_comp_inr (fun _ ↦ P) hiG hiG, real_inner_self_eq_norm_sq,
+      integral_sub_const hi]
   have hK0 : ∫ w, K w ∂Measure.pi (fun _ ↦ Q) = 0 := by
     rw [hKP Q, hθ, sub_self, norm_zero, zero_pow two_ne_zero]
   have hKD (w : ι ⊕ ι → α) : ‖K w - ∫ w, K w ∂Measure.pi (fun _ ↦ Q)‖ ≤ D ^ 2 := by
@@ -407,7 +386,7 @@ private lemma ae_tendsto_integral_pi_of_summable [IsProbabilityMeasure Q] {κ : 
   have hfD (k : ℕ) (y : κ k → α) : ‖f k y‖ ≤ D ^ 2 := by
     rw [norm_pow, norm_norm]
     gcongr
-    exact norm_integral_sub_le _ hH hD
+    exact norm_integral_sub_le_of_norm_sub_le_const hH.aestronglyMeasurable (.of_forall hD)
   -- the mean square errors are summable
   have hle (k : ℕ) : ∫⁻ ω, ENNReal.ofReal (f k (X k ω)) ∂P ≤
       ENNReal.ofReal (c * (Fintype.card (κ k) : ℝ)⁻¹) := by

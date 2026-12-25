@@ -7,10 +7,10 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
-import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
-import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
 /-!
@@ -382,40 +382,6 @@ section RandomMeasures
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- The integrals of two functions bounded by `C` differ by at most `ε * μ univ`, plus `2 * C` times
-the mass of the set where the functions are at distance at least `ε`. -/
-private lemma norm_integral_sub_integral_le_add [IsFiniteMeasure μ] {f g : α → E}
-    (hf : StronglyMeasurable f) (hg : StronglyMeasurable g) {C ε : ℝ} (hfC : ∀ x, ‖f x‖ ≤ C)
-    (hgC : ∀ x, ‖g x‖ ≤ C) (hε : 0 ≤ ε) :
-    ‖∫ x, f x ∂μ - ∫ x, g x ∂μ‖ ≤ ε * μ.real univ + 2 * C * μ.real {x | ε ≤ ‖f x - g x‖} := by
-  set s := {x | ε ≤ ‖f x - g x‖}
-  have hs : MeasurableSet s := measurableSet_le measurable_const (hf.sub hg).norm.measurable
-  have hi : Integrable (s.indicator fun _ ↦ 2 * C) μ := (integrable_const _).indicator hs
-  rw [← integral_sub (.of_bound hf.aestronglyMeasurable C (.of_forall hfC))
-    (.of_bound hg.aestronglyMeasurable C (.of_forall hgC))]
-  calc ‖∫ x, f x - g x ∂μ‖
-      ≤ ∫ x, ε + s.indicator (fun _ ↦ 2 * C) x ∂μ := by
-        refine norm_integral_le_of_norm_le ((integrable_const _).add hi) (.of_forall fun x ↦ ?_)
-        by_cases hx : x ∈ s
-        · rw [indicator_of_mem hx]
-          linarith [norm_sub_le_of_le (hfC x) (hgC x)]
-        · rw [indicator_of_notMem hx, add_zero]
-          exact (not_le.1 hx).le
-    _ = _ := by
-        rw [integral_add (integrable_const _) hi, integral_indicator_const _ hs]
-        simp [mul_comm]
-
-/-- A bounded strongly measurable function is at distance less than `ε` of a simple function with
-the same bound, outside a set of small mass. -/
-private lemma exists_simpleFunc_measureReal_lt [IsFiniteMeasure μ] {f : α → E}
-    (hf : StronglyMeasurable f) {C ε : ℝ} (hC : 0 ≤ C) (hfC : ∀ x, ‖f x‖ ≤ C) (hε : 0 < ε) :
-    ∃ g : SimpleFunc α E, (∀ x, ‖g x‖ ≤ C) ∧ μ.real {x | ε ≤ ‖f x - g x‖} < ε := by
-  have h := tendstoInMeasure_iff_measureReal_norm.1 (tendstoInMeasure_of_tendsto_ae (μ := μ)
-    (fun n ↦ (hf.approxBounded C n).stronglyMeasurable.aestronglyMeasurable)
-    (.of_forall fun x ↦ hf.tendsto_approxBounded_of_norm_le (hfC x))) ε hε
-  obtain ⟨n, hn⟩ := (h.eventually (gt_mem_nhds hε)).exists
-  exact ⟨hf.approxBounded C n, hf.norm_approxBounded_le hC n, by simpa only [norm_sub_rev] using hn⟩
-
 /-- The integrals of a simple function converge when the masses of its fibres do. -/
 private lemma tendsto_integral_simpleFunc [CompleteSpace E] [IsFiniteMeasure μ]
     (hfin : ∀ᶠ i in l, IsFiniteMeasure (μs i)) (g : SimpleFunc α E)
@@ -444,7 +410,9 @@ theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω :
   have hC : 0 ≤ C := (norm_nonneg _).trans (hfC x₀)
   set ε : ℕ → ℝ := fun m ↦ 1 / ((m : ℝ) + 1)
   have hε (m : ℕ) : 0 < ε m := by positivity
-  choose g hgC hg using fun m ↦ exists_simpleFunc_measureReal_lt (μ := μ) hf hC hfC (hε m)
+  choose g hgC hg using fun m ↦
+    (hf.aestronglyMeasurable (μ := μ)).exists_simpleFunc_measureReal_lt hC (.of_forall hfC) (hε m)
+      (hε m)
   set B : ℕ → Set α := fun m ↦ {x | ε m ≤ ‖f x - g m x‖}
   have hB (m : ℕ) : MeasurableSet (B m) :=
     measurableSet_le measurable_const (hf.sub (g m).stronglyMeasurable).norm.measurable
@@ -479,8 +447,8 @@ theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω :
   refine ((dist_triangle4 _ (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) _).trans ?_).trans_lt hi
   rw [dist_eq_norm (∫ x, f x ∂νs i ω), dist_comm (∫ x, g m x ∂μ) (∫ x, f x ∂μ),
     dist_eq_norm (∫ x, f x ∂μ)]
-  gcongr <;> exact norm_integral_sub_integral_le_add hf (g m).stronglyMeasurable hfC (hgC m)
-    (hε m).le
+  gcongr <;> exact norm_integral_sub_integral_le_add hf.aestronglyMeasurable
+    (g m).stronglyMeasurable.aestronglyMeasurable (.of_forall hfC) (.of_forall (hgC m)) (hε m).le
 
 end RandomMeasures
 
