@@ -472,27 +472,28 @@ private lemma lintegral_superadditiveLimit_le_liminf (hT : MeasurePreserving T �
   filter_upwards [hT.ae_tendsto_div_of_superadditive hk hsup] with x hx
   exact ((tendsto_add_atTop_iff_nat 1).2 hx).liminf_eq.symm
 
+/-- For all `n ≥ 1`, `(∫ k n) / n` is at most the integral of the limit. -/
+private lemma lintegral_div_le_lintegral_superadditiveLimit (k : ℕ → α → ℝ≥0∞) (n : ℕ) :
+    (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) ≤ ∫⁻ x, superadditiveLimit T μ k x ∂μ := by
+  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_const _ (by simp)]
+  exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
+
 /-- The integral of the limit is the supremum over `n ≥ 1` of `(∫ k n) / n`. -/
 private lemma lintegral_superadditiveLimit (hT : MeasurePreserving T μ μ)
     (hk : ∀ n ≠ 0, AEMeasurable (k n) μ)
     (hsup : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, k m x + k n (T^[m] x) ≤ k (m + n) x) :
-    ∫⁻ x, superadditiveLimit T μ k x ∂μ = ⨆ n : ℕ, (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) := by
-  refine le_antisymm ((hT.lintegral_superadditiveLimit_le_liminf hk hsup).trans
+    ∫⁻ x, superadditiveLimit T μ k x ∂μ = ⨆ n : ℕ, (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) :=
+  le_antisymm ((hT.lintegral_superadditiveLimit_le_liminf hk hsup).trans
     (liminf_le_of_frequently_le' (.of_forall fun n ↦
-      le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n))) (iSup_le fun n ↦ ?_)
-  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_const _ (by simp)]
-  exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
+      le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n)))
+    (iSup_le (lintegral_div_le_lintegral_superadditiveLimit k))
 
 /-- If the integral of the limit is finite, so are the integrals of the `k n / n`. -/
-private lemma lintegral_div_natCast_succ_ne_top (hT : MeasurePreserving T μ μ)
-    (hk : ∀ n ≠ 0, AEMeasurable (k n) μ)
-    (hsup : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, k m x + k n (T^[m] x) ≤ k (m + n) x)
+private lemma lintegral_div_natCast_succ_ne_top
     (hfin : ∫⁻ x, superadditiveLimit T μ k x ∂μ ≠ ∞) (n : ℕ) :
     ∫⁻ x, k (n + 1) x / (n + 1 : ℕ) ∂μ ≠ ∞ := by
-  rw [hT.lintegral_superadditiveLimit hk hsup] at hfin
   rw [lintegral_div_const _ (by simp)]
-  exact ne_top_of_le_ne_top hfin
-    (le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n)
+  exact ne_top_of_le_ne_top hfin (lintegral_div_le_lintegral_superadditiveLimit k n)
 
 /-- If the integral of the limit is finite, the convergence of `k n / n` holds in `L¹`. -/
 private lemma tendsto_eLpNorm_div_sub_superadditiveLimit (hT : MeasurePreserving T μ μ)
@@ -506,10 +507,9 @@ private lemma tendsto_eLpNorm_div_sub_superadditiveLimit (hT : MeasurePreserving
   · filter_upwards [hT.ae_tendsto_div_of_superadditive hk hsup] with x hx
     exact (tendsto_add_atTop_iff_nat 1).2 hx
   · simp only [lintegral_div_const _ (Nat.cast_ne_zero.2 (Nat.succ_ne_zero _))]
-    refine tendsto_of_le_liminf_of_limsup_le (hT.lintegral_superadditiveLimit_le_liminf hk hsup)
-      (limsup_le_of_le (by isBoundedDefault) (.of_forall fun n ↦ ?_))
-    rw [hT.lintegral_superadditiveLimit hk hsup]
-    exact le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n
+    exact tendsto_of_le_liminf_of_limsup_le (hT.lintegral_superadditiveLimit_le_liminf hk hsup)
+      (limsup_le_of_le (by isBoundedDefault)
+        (.of_forall (lintegral_div_le_lintegral_superadditiveLimit k)))
 
 end Superadditive
 
@@ -658,7 +658,7 @@ theorem tendsto_eLpNorm_div_sub_of_subadditive [IsFiniteMeasure μ] (hT : Measur
     simp at hbot
   have hkfin : ∀ᵐ x ∂μ, ∀ n : ℕ, k (n + 1) x / (n + 1 : ℕ) < ∞ := ae_all_iff.2 fun n ↦
     ae_lt_top' ((hk _ n.succ_ne_zero).div_const _)
-      (hT.lintegral_div_natCast_succ_ne_top hk hsup hfin n)
+      (lintegral_div_natCast_succ_ne_top hfin n)
   have hbirk := hT.tendsto_eLpNorm_birkhoffAverage_sub_condExp le_rfl ENNReal.one_ne_top
     (memLp_one_iff_integrable.2 hf)
   have h := ((tendsto_add_atTop_iff_nat 1).2 hbirk).add

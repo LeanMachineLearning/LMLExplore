@@ -14,11 +14,12 @@ import TauCeti.MeasureTheory.Integral.Scheffe
 /-!
 # Scheffé's lemma for functions with values in `[0, ∞]`
 
-**Scheffé's lemma**: if measurable functions `f i` with values in `[0, ∞]` converge almost
-everywhere to `g`, along a countably generated filter, and if their integrals converge to that of
-`g`, which is finite, then `f i` converges to `g` in `L¹`. Tau Ceti has this statement for
-integrable real functions (`TauCeti.MeasureTheory.Integral.Scheffe`). Here the integrals of
-finitely many functions of a sequence may be infinite.
+**Scheffé's lemma**: if almost everywhere measurable functions `f i` with values in `[0, ∞]`
+converge almost everywhere to `g`, along a countably generated filter `l`, and if their integrals
+converge to that of `g`, which is finite, then the real values of `f i` converge to those of `g` in
+`L¹`. Tau Ceti has this statement for integrable real functions
+(`TauCeti.MeasureTheory.Integral.Scheffe`). Here the integral of `f i` may be infinite for some `i`,
+but it is finite eventually along `l`.
 
 ## Main statements
 
