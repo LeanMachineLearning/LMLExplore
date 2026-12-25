@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Measure.Map
 public import Mathlib.Algebra.Order.Antidiag.Prod
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 public import Mathlib.MeasureTheory.Measure.Real
+public import Mathlib.MeasureTheory.Measure.WithDensity
 
 /-!
 # Measures through their masses on points
@@ -21,7 +22,9 @@ every point charges the complement of each point; on a countable additive monoid
 antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
 point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite measure `ν`,
 `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
-respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point.
+respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a countable
+space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and it is `μ`
+if `μ ≪ ν` and the points have finite mass under `ν`.
 
 ## Main statements
 
@@ -34,6 +37,10 @@ respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every po
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
   `x.1 + x.2` is `∑ x ∈ antidiagonal s, μ {x}`.
+* `MeasureTheory.Measure.withDensity_measure_singleton_div_le`,
+  `MeasureTheory.Measure.withDensity_measure_singleton_div_eq`: on a countable space, the measure of
+  density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, with equality if `μ ≪ ν` and
+  `ν {x} ≠ ∞` for every `x`.
 * `MeasureTheory.exists_finset_measureReal_compl_lt`: on a countable space, a finite measure puts
   arbitrarily small mass off some finite set.
 * `MeasureTheory.lintegral_ofReal_div_measureReal_le`,
@@ -44,6 +51,7 @@ respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every po
 public section
 
 open Set Finset
+open scoped ENNReal
 
 namespace MeasureTheory.Measure
 
@@ -78,6 +86,32 @@ theorem map_add_singleton_eq_sum_antidiagonal {M : Type*} [AddMonoid M] [HasAnti
   congr 1
   ext x
   simp
+
+section RatioOfMasses
+
+variable {α : Type*} [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α]
+
+/-- On a countable space, the measure whose density with respect to `ν` is the ratio
+`x ↦ μ {x} / ν {x}` of the masses of the points is at most `μ`, for any measures `μ` and `ν`. -/
+theorem withDensity_measure_singleton_div_le (μ ν : Measure α) :
+    ν.withDensity (fun x ↦ μ {x} / ν {x}) ≤ μ := by
+  refine Measure.le_iff.2 fun s hs ↦ ?_
+  rw [withDensity_apply _ hs, lintegral_countable _ s.to_countable, ← setLIntegral_one,
+    lintegral_countable _ s.to_countable]
+  refine tsum_le_tsum fun x ↦ ?_
+  rw [one_mul]
+  exact ENNReal.mul_le_of_le_div le_rfl
+
+/-- On a countable space, a measure `μ` that is absolutely continuous with respect to `ν` has the
+ratio `x ↦ μ {x} / ν {x}` of the masses of the points as density with respect to `ν`, if every point
+has finite mass under `ν`. -/
+theorem withDensity_measure_singleton_div_eq {μ ν : Measure α} (h : μ ≪ ν)
+    (hν : ∀ x, ν {x} ≠ ∞) : ν.withDensity (fun x ↦ μ {x} / ν {x}) = μ := by
+  refine Measure.ext_of_singleton fun x ↦ ?_
+  rw [withDensity_apply _ (measurableSet_singleton x), lintegral_singleton]
+  exact ENNReal.div_mul_cancel' (fun h0 ↦ h h0) fun htop ↦ absurd htop (hν x)
+
+end RatioOfMasses
 
 end MeasureTheory.Measure
 

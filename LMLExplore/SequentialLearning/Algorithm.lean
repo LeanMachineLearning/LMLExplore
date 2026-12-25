@@ -81,6 +81,8 @@ the whole trajectory.
   is the integral of `f (past, ·)` against the policy of round `n`.
 * `Learning.IsAlgEnvSeq.measurable_action_filtrationObs_of_lt`: the action of a round `m < n` is
   measurable with respect to the past `h.filtrationObs n` of round `n`.
+* `Learning.IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt`: the action and the
+  feedback of a round `m < n` are measurable with respect to `h.filtrationAction n`.
 * `Learning.IsAlgEnvSeq.measurable_comp_feedback_filtrationAction`: a measurable function of the
   feedbacks that depends on the feedbacks before round `n` only is measurable with respect to
   `h.filtrationAction n`.
@@ -367,6 +369,15 @@ lemma IsAlgEnvSeq.measurable_action_filtrationObs_of_lt (h : IsAlgEnvSeq O X Y a
     Measurable[h.filtrationObs n] (X m) :=
   (h.adapted_action m).mono
     ((h.filtration_le_filtrationObs_succ m).trans (h.filtrationObs.mono hmn)) le_rfl
+
+/-- Along a run of an algorithm, the pair of the action and the feedback of a round `m < n` is
+measurable with respect to the information `h.filtrationAction n` available when the action of round
+`n` is chosen. -/
+lemma IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt
+    (h : IsAlgEnvSeq O X Y alg env P') {m n : ℕ} (hmn : m < n) :
+    Measurable[h.filtrationAction n] fun ω ↦ (X m ω, Y m ω) :=
+  ((h.adapted_action m).prodMk (h.adapted_feedback m)).mono
+    ((h.filtration_le_filtrationAction_succ m).trans (h.filtrationAction.mono hmn)) le_rfl
 
 /-- Along a run of an algorithm, a measurable function of the feedbacks before round `n`, that is a
 function of their sequence measurable at time `n` of `Filtration.piLT`, is measurable with respect

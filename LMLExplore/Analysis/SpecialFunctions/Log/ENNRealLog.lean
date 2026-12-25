@@ -15,6 +15,7 @@ import Mathlib.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.Order.Filter.ENNReal
 import Statlib.ForMathlib.EReal
 
 /-!
@@ -55,6 +56,7 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
+* `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
@@ -343,30 +345,19 @@ lemma tendsto_toReal_log_inv_nhdsGT_zero :
     (ne_bot_of_le_ne_bot (EReal.coe_ne_bot M) hle)]
   exact hle
 
+/-- The level `log (1/α)`, in `ℝ≥0∞`, tends to `∞` as `α` tends to `0` from above. -/
+lemma tendsto_toENNReal_log_inv_nhdsGT_zero :
+    Tendsto (fun α : ℝ≥0∞ ↦ (log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 ∞) := by
+  simpa using (continuous_toENNReal_log_inv.tendsto 0).mono_left nhdsWithin_le_nhds
+
 /-- A function bounded by `K + log (1/α) * r` on `(0, 1)`, with `K` finite, has
 `limsup_{α → 0} f α / log (1/α) ≤ r`: the constant `K` is negligible against the level
 `log (1/α)`, which tends to `∞`. -/
 lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ≥0∞} (hK : K ≠ ∞)
     (hf : ∀ α, 0 < α → α < 1 → f α ≤ K + (log α⁻¹).toENNReal * r) :
-    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r := by
-  set B : ℝ≥0∞ → ℝ≥0∞ := fun α ↦ (log α⁻¹).toENNReal
-  have hB : Tendsto B (𝓝[>] 0) (𝓝 ⊤) := by
-    simpa [B] using (continuous_toENNReal_log_inv.tendsto 0).mono_left nhdsWithin_le_nhds
-  have hlim : Tendsto (fun α ↦ K / B α + r) (𝓝[>] 0) (𝓝 r) := by
-    have h := (ENNReal.Tendsto.const_mul (tendsto_inv_iff.2 hB) (.inr hK)).add_const r
-    simpa [div_eq_mul_inv] using h
-  have hbound : ∀ᶠ α in 𝓝[>] (0 : ℝ≥0∞), f α / B α ≤ K / B α + r := by
-    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩
-    have hB0 : B α ≠ 0 :=
-      EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
-    have hBtop : B α ≠ ⊤ := by simpa [B] using hα0.ne'
-    calc f α / B α
-    _ ≤ (K + B α * r) / B α := by gcongr; exact hf α hα0 hα1
-    _ = K / B α + r := by
-      rw [ENNReal.add_div, mul_comm, ENNReal.mul_div_cancel_right hB0 hBtop]
-  calc limsup (fun α ↦ f α / B α) (𝓝[>] 0)
-  _ ≤ limsup (fun α ↦ K / B α + r) (𝓝[>] 0) := limsup_le_limsup hbound
-  _ = r := hlim.limsup_eq
+    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r :=
+  limsup_div_le_of_eventually_le_add_mul tendsto_toENNReal_log_inv_nhdsGT_zero hK (by
+    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩ using hf α hα0 hα1)
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/

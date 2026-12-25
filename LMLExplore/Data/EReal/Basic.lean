@@ -8,6 +8,7 @@ module
 public import Mathlib.Data.EReal.BigOperators
 public import Mathlib.Data.EReal.Inv
 public import Mathlib.Basic.ENNReal.BigOperators
+import LMLExplore.Data.EReal.BigOperators
 
 /-!
 # Comparing reals with extended nonnegative reals in `EReal`, and order-connected images
@@ -18,8 +19,9 @@ time to reach a level compares real rates with an extended real rate. This file 
 such comparisons.
 
 * A real `r` below a finite sum `∑ a ∈ s, f a` of values in `ℝ≥0∞` splits into reals `g a` below
-  each `f a` with `r < ∑ a ∈ s, g a`, and symmetrically above. This divides an exponent of a
-  product of measures between its factors.
+  each `f a` with `r < ∑ a ∈ s, g a`, and symmetrically above, where the `f a` may be extended reals
+  that do not include both `⊥` and `⊤`. This divides an exponent of a product of measures between
+  its factors.
 * A real `r` is below `w * c`, for `w > 0` and `c : ℝ≥0∞`, if and only if `r / w` is below `c`,
   and similarly above. This rescales an exponent when the speed of a principle changes.
 * The inverse `L.toENNReal⁻¹` of an extended real `L` is the infimum of the inverses `c⁻¹` of the
@@ -35,8 +37,8 @@ order-connected.
 
 * `EReal.exists_forall_lt_and_lt_sum`: if `r < ∑ a ∈ s, f a`, there are reals `g a < f a` with
   `r < ∑ a ∈ s, g a`.
-* `EReal.exists_forall_gt_and_sum_lt`: if `∑ a ∈ s, f a < r`, there are reals `g a > f a` with
-  `∑ a ∈ s, g a < r`.
+* `EReal.exists_forall_gt_and_sum_lt`: if `∑ a ∈ s, f a < b`, for extended reals `f a` that do not
+  include both `⊥` and `⊤`, there are reals `g a > f a` with `∑ a ∈ s, g a < b`.
 * `EReal.coe_ennreal_ofReal_mul_coe`: `ofReal w * c = w * c` in `EReal`, for `w ≥ 0` and `c : ℝ≥0`.
 * `EReal.coe_ennreal_ofReal_mul`: `ofReal w * c = w * c` in `EReal`, for `w ≥ 0` and `c : ℝ≥0∞`.
 * `EReal.coe_lt_coe_ennreal_ofReal_mul_iff`: `r < w * c ↔ r / w < c` for `w > 0`.
@@ -96,22 +98,33 @@ lemma exists_forall_lt_and_lt_sum (h : (r : EReal) < ((∑ a ∈ s, f a : ℝ≥
     rw [← coe_ennreal_toReal (hf a ha), EReal.coe_lt_coe_iff]
     linarith
 
-/-- **Splitting a real above a sum.** If the sum `∑ a ∈ s, f a` of values in `ℝ≥0∞` is below a
-real `r`, then there are reals `g a`, each above `f a`, whose sum is still below `r`. -/
-lemma exists_forall_gt_and_sum_lt (h : ((∑ a ∈ s, f a : ℝ≥0∞) : EReal) < r) :
-    ∃ g : ι → ℝ, (∀ a ∈ s, (f a : EReal) < g a) ∧ ∑ a ∈ s, g a < r := by
-  have htop : ∑ a ∈ s, f a ≠ ∞ := fun h' ↦ by simp [h'] at h
-  have hf : ∀ a ∈ s, f a ≠ ∞ := fun a ha h' ↦ htop (ENNReal.sum_eq_top.2 ⟨a, ha, h'⟩)
-  rw [← coe_ennreal_toReal htop, EReal.coe_lt_coe_iff, ENNReal.toReal_sum hf] at h
-  -- Lower the negated terms below the negated sum.
-  obtain ⟨δ, hδ, hδr⟩ := exists_pos_lt_sum_sub (x := fun a ↦ -(f a).toReal) (r := -r)
-    (by rw [sum_neg_distrib]; linarith)
-  refine ⟨fun a ↦ (f a).toReal + δ, fun a ha ↦ ?_, ?_⟩
-  · rw [← coe_ennreal_toReal (hf a ha), EReal.coe_lt_coe_iff]
-    linarith
-  · simp only [← neg_add', sum_neg_distrib] at hδr
-    have : ∑ a ∈ s, ((f a).toReal + δ) < r := by linarith
-    exact_mod_cast this
+/-- **Splitting a value above a sum.** If a sum `∑ a ∈ s, f a` of extended reals, which do not
+include both `⊥` and `⊤`, is below `b`, then there are reals `g a`, each above `f a`, whose sum is
+still below `b`. -/
+lemma exists_forall_gt_and_sum_lt {f : ι → EReal} {b : EReal}
+    (h : (∀ a ∈ s, f a ≠ ⊥) ∨ ∀ a ∈ s, f a ≠ ⊤) (hb : ∑ a ∈ s, f a < b) :
+    ∃ g : ι → ℝ, (∀ a ∈ s, f a < g a) ∧ ((∑ a ∈ s, g a : ℝ) : EReal) < b := by
+  classical
+  induction s using Finset.induction_on generalizing b with
+  | empty => exact ⟨0, by simpa using hb⟩
+  | insert j s hj ih =>
+    simp only [Finset.forall_mem_insert] at h
+    rw [sum_insert hj] at hb
+    -- Lower `b` to a sum `x + y` with `x` above `f j` and `y` above the other terms.
+    have h_bot : f j ≠ ⊥ ∨ ∑ a ∈ s, f a ≠ ⊤ :=
+      h.imp (·.1) fun h ↦ sum_induction _ (· ≠ ⊤) (fun _ _ ↦ add_ne_top) zero_ne_top h.2
+    have h_top : f j ≠ ⊤ ∨ ∑ a ∈ s, f a ≠ ⊥ := h.symm.imp (·.1) fun h ↦ sum_ne_bot.2 h.2
+    obtain ⟨x, hx, y, hy, hxy⟩ : ∃ x > f j, ∃ y > ∑ a ∈ s, f a, x + y < b := by
+      by_contra! H
+      exact hb.not_ge (le_add_of_forall_gt h_bot h_top H)
+    obtain ⟨g, hg, hgy⟩ := ih (h.imp (·.2) (·.2)) hy
+    obtain ⟨r, hr, hrx⟩ := lt_iff_exists_real_btwn.1 hx
+    have hne (a : ι) (ha : a ∈ s) : a ≠ j := fun haj ↦ hj (haj ▸ ha)
+    refine ⟨Function.update g j r, ?_, ?_⟩
+    · simp only [Finset.forall_mem_insert, Function.update_self]
+      exact ⟨hr, fun a ha ↦ by simpa [hne a ha] using hg a ha⟩
+    · rw [sum_insert hj, Function.update_self, sum_update_of_notMem hj, coe_add]
+      exact (add_le_add hrx.le hgy.le).trans_lt hxy
 
 /-- For `w ≥ 0` and `c : ℝ≥0`, the product `w * c` in `ℝ≥0∞`, cast to `EReal`, is the real
 `w * c`. -/

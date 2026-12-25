@@ -303,10 +303,8 @@ theorem ofReal_exp_mul_designLaw_testBoxEvent_le_one [Fintype α]
   -- the test functions along the entries of the rows are integrable under `μ`
   have hint (a : α) {g : 𝓧 → ℝ} (hg : g ∈ F a) (i : Fin (n a)) :
       Integrable (fun x : Fin (n a) → 𝓧 ↦ g (x i)) (μ.map (row a)) := by
-    have h1 : Integrable (fun y : (Σ a, Fin (n a)) → 𝓧 ↦ g (y ⟨a, i⟩)) P := by
-      rw [show P = Measure.pi fun p : Σ a, Fin (n a) ↦ ν p.1 from designLaw_def ν n]
-      exact (measurePreserving_eval (fun p : Σ a, Fin (n a) ↦ ν p.1) ⟨a, i⟩
-        ).integrable_comp_of_integrable (hFν a g hg)
+    have h1 : Integrable (fun y : (Σ a, Fin (n a)) → 𝓧 ↦ g (y ⟨a, i⟩)) P :=
+      (measurePreserving_designLaw_eval ν ⟨a, i⟩).integrable_comp_of_integrable (hFν a g hg)
     exact (integrable_map_measure ((hFm a g hg).comp (measurable_pi_apply i)).aestronglyMeasurable
       (hrow a).aemeasurable).2 (h1.cond A)
   -- the instance `R`: the average of the marginals of each observed row, a point of the box

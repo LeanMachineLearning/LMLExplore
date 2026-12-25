@@ -45,8 +45,13 @@ given the past of a sequence of observations.
   measurable `g ≥ 0` characterizes the conditional distribution.
 * `ProbabilityTheory.HasCondDistrib.integral_comp_prodMk_eq_integral_integral`: the Bochner form
   `∫ ω, g (X ω, Y ω) ∂P = ∫ ω, ∫ y, g (X ω, y) ∂(κ (X ω)) ∂P` for integrable `g`.
+* `ProbabilityTheory.HasCondDistrib.ae_comp_prodMk_iff`: a measurable property of `(X, Y)` holds
+  almost surely if and only if it holds for almost every `y` under almost every conditional law.
 * `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff`: `g (X, Y)` is integrable if and
   only if `g` is integrable for the joint law `P.map X ⊗ₘ κ`.
+* `ProbabilityTheory.HasCondDistrib.integrable_comp_prodMk_iff_ae_integrable`: for a strongly
+  measurable `g`, this holds if and only if `g (X, ·)` is `κ X`-integrable almost everywhere and
+  `∫ y, ‖g (X, y)‖ ∂(κ X)` is integrable.
 * `ProbabilityTheory.HasCondDistrib.integrable_integral_comp_prodMk`: if `g (X, Y)` is
   integrable, so is the conditional mean `∫ y, g (X, y) ∂(κ X)`.
 * `ProbabilityTheory.HasCondDistrib.integrable_and_integral_comp_prodMk_eq_of_ae_integral_eq`:
@@ -60,9 +65,14 @@ given the past of a sequence of observations.
   measurable set, then `Y` lies in that set almost surely.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
   conditioned on the event `X = x`, when this event has positive finite mass.
+* `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
+  `(X, Y)`, then the conditional distribution of `Y` given `X` and `Z` is the one given `X`.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
+* `ProbabilityTheory.HasLaw.fst_of_compProd`, `ProbabilityTheory.HasLaw.hasCondDistrib_of_compProd`:
+  if a pair has law `μ ⊗ₘ η`, for a Markov kernel `η`, then its first coordinate has law `μ`, and
+  its second coordinate has conditional distribution `η` given the first one.
 * `ProbabilityTheory.hasCondDistrib_snd_compProd_comap`: under `μ ⊗ₘ η.comap f`, the second
   coordinate has conditional distribution `η` given `f` of the first coordinate.
 * `ProbabilityTheory.hasCondDistrib_compProd_of_forall_sectR`: if `Y a` has conditional
@@ -82,6 +92,8 @@ given the past of a sequence of observations.
   its law as constant conditional distribution given `m`.
 * `ProbabilityTheory.HasCondDistrib.id_of_le_comap`: a conditional distribution `η` given a random
   variable `R` gives the conditional distribution `η.comap R` given the σ-algebra of `R`.
+* `ProbabilityTheory.HasCondDistrib.id_sup_of_indep`: a conditional distribution of `X` given `m` is
+  one given `m ⊔ m'` when `m'` is independent of `m` and `X` jointly.
 * `ProbabilityTheory.hasCondDistrib_piLT_condDistrib`: on sequences in a standard Borel space,
   `condDistrib` of a coordinate given the previous ones is a conditional distribution given
   `Filtration.piLT`.
@@ -199,6 +211,35 @@ lemma HasCondDistrib.integrable_comp_prodMk_iff {E : Type*} [NormedAddCommGroup 
   rw [← h.map_eq] at hg ⊢
   exact (integrable_map_measure hg h.aemeasurable).symm
 
+/-- **Almost sure properties under a conditional distribution.** If `κ` is the conditional
+distribution of `Y` given `X`, then a measurable property `p` of the pair `(X, Y)` holds almost
+surely if and only if, for almost every `ω`, `p (X ω, y)` holds for `κ (X ω)`-almost every `y`. -/
+lemma HasCondDistrib.ae_comp_prodMk_iff (h : HasCondDistrib Y X κ P) {p : 𝓧 × 𝓨 → Prop}
+    (hp : MeasurableSet {q | p q}) :
+    (∀ᵐ ω ∂P, p (X ω, Y ω)) ↔ ∀ᵐ ω ∂P, ∀ᵐ y ∂(κ (X ω)), p (X ω, y) := by
+  have hset : MeasurableSet {x | ∀ᵐ y ∂(κ x), p (x, y)} :=
+    measurableSet_eq_fun (Kernel.measurable_kernel_prodMk_left hp.compl) measurable_const
+  rw [← ae_map_iff h.aemeasurable hp, h.map_eq, Measure.ae_compProd_iff hp,
+    ae_map_iff h.aemeasurable_fst hset]
+
+/-- **Integrability under a conditional distribution.** If `κ` is the conditional distribution of
+`Y` given `X`, then for a strongly measurable function `g` of both, `g (X, Y)` is integrable if and
+only if `y ↦ g (X ω, y)` is `κ (X ω)`-integrable for almost every `ω` and the conditional mean of
+the norm, `ω ↦ ∫ ‖g (X ω, y)‖ dκ(X ω)(y)`, is integrable. -/
+lemma HasCondDistrib.integrable_comp_prodMk_iff_ae_integrable {E : Type*} [NormedAddCommGroup E]
+    (h : HasCondDistrib Y X κ P) {g : 𝓧 × 𝓨 → E} (hg : StronglyMeasurable g) :
+    Integrable (fun ω ↦ g (X ω, Y ω)) P ↔
+      (∀ᵐ ω ∂P, Integrable (fun y ↦ g (X ω, y)) (κ (X ω))) ∧
+        Integrable (fun ω ↦ ∫ y, ‖g (X ω, y)‖ ∂(κ (X ω))) P := by
+  have hset : MeasurableSet {x | Integrable (fun y ↦ g (x, y)) (κ x)} :=
+    measurableSet_kernel_integrable (f := fun x y ↦ g (x, y)) hg
+  have hnorm : AEStronglyMeasurable (fun x ↦ ∫ y, ‖g (x, y)‖ ∂(κ x)) (P.map X) :=
+    (hg.norm.integral_kernel_prod_right' (κ := κ)).aestronglyMeasurable
+  rw [h.integrable_comp_prodMk_iff hg.aestronglyMeasurable,
+    Measure.integrable_compProd_iff hg.aestronglyMeasurable, ae_map_iff h.aemeasurable_fst hset,
+    integrable_map_measure hnorm h.aemeasurable_fst]
+  simp only [Function.comp_def]
+
 /-- If `κ` is the conditional distribution of `Y` given `X` and `g (X, Y)` is integrable, for a
 function `g` of both that is a.e.-strongly measurable for the joint law `P.map X ⊗ₘ κ`, then the
 conditional mean `ω ↦ ∫ g (X ω, y) dκ(X ω)(y)` is integrable. -/
@@ -277,6 +318,36 @@ lemma HasCondDistrib.map_cond_preimage_singleton [MeasurableSingletonClass 𝓧]
   rw [cond, Measure.map_smul _ h'.aemeasurable_snd, h_restrict]
   simp [smul_smul, ENNReal.inv_mul_cancel hx hx']
 
+/-- **Independent information.** If `κ` is the conditional distribution of `Y` given `X` and `Z` is
+independent of the pair `(X, Y)`, under a finite measure, then the conditional distribution of `Y`
+given `X` and `Z` is `κ X`: the kernel `κ.prodMkRight 𝓩` ignores the value of `Z`. -/
+lemma HasCondDistrib.prodMkRight_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩}
+    [IsFiniteMeasure P] {Z : Ω → 𝓩} (h : HasCondDistrib Y X κ P) (hZ : AEMeasurable Z P)
+    (hind : IndepFun (fun ω ↦ (X ω, Y ω)) Z P) :
+    HasCondDistrib Y (fun ω ↦ (X ω, Z ω)) (κ.prodMkRight 𝓩) P := by
+  have hX := h.aemeasurable_fst
+  refine (hasCondDistrib_iff_forall_lintegral_eq (hX.prodMk hZ) h.aemeasurable_snd).2
+    fun g hg ↦ ?_
+  have hg₁ : Measurable fun p : (𝓧 × 𝓨) × 𝓩 ↦ g ((p.1.1, p.2), p.1.2) := by fun_prop
+  have hg₂ : Measurable fun p : 𝓧 × 𝓩 ↦ ∫⁻ y, g (p, y) ∂(κ.prodMkRight 𝓩 p) :=
+    hg.lintegral_kernel_prod_right'
+  -- both sides are integrals for a product of laws, of `(X, Y)` and `Z` and of `X` and `Z`
+  calc ∫⁻ ω, g ((X ω, Z ω), Y ω) ∂P
+      = ∫⁻ p, g ((p.1.1, p.2), p.1.2) ∂(P.map fun ω ↦ ((X ω, Y ω), Z ω)) :=
+        (lintegral_map' hg₁.aemeasurable (h.aemeasurable.prodMk hZ)).symm
+    _ = ∫⁻ z, ∫⁻ q, g ((q.1, z), q.2) ∂(P.map X ⊗ₘ κ) ∂(P.map Z) := by
+        rw [(indepFun_iff_map_prod_eq_prod_map_map h.aemeasurable hZ).1 hind,
+          lintegral_prod_symm' _ hg₁, h.map_eq]
+    _ = ∫⁻ z, ∫⁻ x, ∫⁻ y, g ((x, z), y) ∂(κ x) ∂(P.map X) ∂(P.map Z) :=
+        lintegral_congr fun z ↦ Measure.lintegral_compProd
+          (f := fun q : 𝓧 × 𝓨 ↦ g ((q.1, z), q.2)) (by fun_prop)
+    _ = ∫⁻ p, ∫⁻ y, g (p, y) ∂(κ.prodMkRight 𝓩 p) ∂(P.map fun ω ↦ (X ω, Z ω)) := by
+        rw [(indepFun_iff_map_prod_eq_prod_map_map hX hZ).1
+          (hind.comp measurable_fst measurable_id), lintegral_prod_symm' _ hg₂]
+        simp only [Kernel.prodMkRight_apply]
+    _ = ∫⁻ ω, ∫⁻ y, g ((X ω, Z ω), y) ∂(κ.prodMkRight 𝓩 (X ω, Z ω)) ∂P :=
+        lintegral_map' hg₂.aemeasurable (hX.prodMk hZ)
+
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- A conditional distribution under a nonzero measure is an s-finite kernel. -/
 lemma HasCondDistrib.isSFiniteKernel [NeZero P] (h : HasCondDistrib Y X κ P) :
@@ -313,6 +384,25 @@ section CompProd
 
 variable {α β γ : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
   {mγ : MeasurableSpace γ}
+
+/-- The first coordinate of a pair with law `μ ⊗ₘ η`, for a Markov kernel `η`, has law `μ`. -/
+lemma HasLaw.fst_of_compProd {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {Z : Ω → α × β}
+    {μ : Measure α} [SFinite μ] {η : Kernel α β} [IsMarkovKernel η] (h : HasLaw Z (μ ⊗ₘ η) P) :
+    HasLaw (fun ω ↦ (Z ω).1) μ P where
+  aemeasurable := h.aemeasurable.fst
+  map_eq := by
+    refine (AEMeasurable.map_map_of_aemeasurable measurable_fst.aemeasurable
+      h.aemeasurable).symm.trans ?_
+    rw [h.map_eq, ← Measure.fst, Measure.fst_compProd]
+
+/-- The second coordinate of a pair with law `μ ⊗ₘ η`, for a Markov kernel `η`, has conditional
+distribution `η` given the first one. -/
+lemma HasLaw.hasCondDistrib_of_compProd {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+    {Z : Ω → α × β} {μ : Measure α} [SFinite μ] {η : Kernel α β} [IsMarkovKernel η]
+    (h : HasLaw Z (μ ⊗ₘ η) P) :
+    HasCondDistrib (fun ω ↦ (Z ω).2) (fun ω ↦ (Z ω).1) η P := by
+  rw [HasCondDistrib, h.fst_of_compProd.map_eq]
+  exact h
 
 /-- Under `μ ⊗ₘ η.comap f`, the second coordinate has conditional distribution `η` given `f` of
 the first coordinate, when `η` is a probability measure at every point of the range of `f`. -/
@@ -460,6 +550,24 @@ lemma HasCondDistrib.id_of_le_comap [IsFiniteMeasure P] {R : Ω → 𝓨} {η : 
     obtain ⟨s', hs', rfl⟩ := hmR s hs
     exact h.measure_preimage_inter_eq_setLIntegral hs' ht
 
+/-- **Independent information, given a σ-algebra.** If the s-finite kernel `η` from `(Ω, m)` is a
+conditional distribution of `X` given `m` under the finite measure `P`, then it is also one given
+`m ⊔ m'`, for every sub-σ-algebra `m'` that is independent of `m` and `X` jointly. -/
+lemma HasCondDistrib.id_sup_of_indep [IsFiniteMeasure P] {m' : MeasurableSpace Ω} (hm : m ≤ mΩ)
+    (hm' : m' ≤ mΩ) {η : Kernel[m] Ω 𝓧} [IsSFiniteKernel η]
+    (h : HasCondDistrib (m𝓧 := m) X id η P) (hind : Indep (m ⊔ m𝓧.comap X) m' P) :
+    HasCondDistrib (m𝓧 := m ⊔ m') X id
+      (Kernel.comap (mα := m) (mγ := m ⊔ m') η id (measurable_id'' le_sup_left)) P := by
+  have h' := h.prodMkRight_of_indepFun (m𝓩 := m') (Z := id) ⟨id, measurable_id'' hm', .rfl⟩ (by
+    rw [IndepFun_iff_Indep (mβ := m.prod m𝓧) (mγ := m'), MeasurableSpace.comap_id,
+      MeasurableSpace.comap_prodMk, MeasurableSpace.comap_id]
+    exact hind)
+  have hsup := MeasurableSpace.comap_prodMk (mβ := m) (mγ := m') (id : Ω → Ω) id
+  rw [MeasurableSpace.comap_id, MeasurableSpace.comap_id] at hsup
+  -- both kernels have the value `η ω` at `ω`, by definition
+  exact h'.id_of_le_comap (sup_le hm hm')
+    ((measurable_id'' le_sup_left).prodMk (measurable_id'' le_sup_right)) hsup.ge
+
 /-- **The conditional law of a coordinate given the strict past.** For a finite measure `P` on
 sequences in a standard Borel space, Mathlib's `condDistrib` of the coordinate `ω k` given the
 first `k` coordinates `initSeg k ω`, composed with `initSeg k`, is a conditional distribution of
@@ -481,14 +589,10 @@ variable {E : Type*} [NormedAddCommGroup E] {η : Kernel[m] Ω 𝓧} [IsSFiniteK
 /-- **Integrability under a conditional distribution given a σ-algebra.** If the s-finite kernel
 `η` from `(Ω, m)` is a conditional distribution of `X` given `m` and `f (X)` is integrable, then
 `f` is `η ω`-integrable for almost every `ω`. -/
-lemma HasCondDistrib.ae_integrable_id [SFinite P] (hm : m ≤ mΩ)
-    (h : HasCondDistrib (m𝓧 := m) X id η P) (hf : StronglyMeasurable f)
-    (hint : Integrable (fun ω ↦ f (X ω)) P) :
-    ∀ᵐ ω ∂P, Integrable f (η ω) := by
-  have hg := (hf.comp_measurable (@measurable_snd Ω 𝓧 m m𝓧)).aestronglyMeasurable
-    (μ := @Measure.map Ω Ω mΩ m id P ⊗ₘ η)
-  exact ae_of_ae_map ⟨id, measurable_id'' hm, .rfl⟩
-    ((Measure.integrable_compProd_iff hg).1 ((h.integrable_comp_prodMk_iff hg).1 hint)).1
+lemma HasCondDistrib.ae_integrable_id [SFinite P] (h : HasCondDistrib (m𝓧 := m) X id η P)
+    (hf : StronglyMeasurable f) (hint : Integrable (fun ω ↦ f (X ω)) P) :
+    ∀ᵐ ω ∂P, Integrable f (η ω) :=
+  ((h.integrable_comp_prodMk_iff_ae_integrable (hf.comp_measurable measurable_snd)).1 hint).1
 
 /-- **Conditional expectations given a σ-algebra.** If the s-finite kernel `η` from `(Ω, m)` is a
 conditional distribution of `X` given `m` under the finite measure `P` and `f (X)` is integrable,
