@@ -11,6 +11,7 @@ public import Mathlib.Probability.Kernel.Composition.Prod
 
 import LMLExplore.MeasureTheory.Measure.Support
 import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Kernel.Composition.MeasureComp
 import LMLExplore.Probability.Moments.Variance
 
 /-!
@@ -35,8 +36,6 @@ total variation, and `N` is the numeraire of one observation.
 
 ## Main statements
 
-* `ProbabilityTheory.Kernel.lintegral_comp_prod_mul`: the integral of a product of two functions of
-  one observation each against a mixture of product measures.
 * `ProbabilityTheory.Kernel.ae_measure_inter_support_eq_of_prod_le_comp_prod`: for each event `A`,
   `κ k` and `m` give the same mass to `A ∩ {x | N x ≠ 0}`, for `π`-almost every `k`. No topology on
   `K` is used.
@@ -76,20 +75,8 @@ open scoped ENNReal
 
 namespace ProbabilityTheory.Kernel
 
-variable {K 𝓧 𝓨 : Type*} {mK : MeasurableSpace K} {m𝓧 : MeasurableSpace 𝓧}
-  {m𝓨 : MeasurableSpace 𝓨} {π : Measure K}
-
-/-- The integral of `f x * g y` against the mixture `(κ ×ₖ η) ∘ₘ π` of the product measures
-`κ k ⊗ η k` is the mean under `π` of the products of the integrals of `f` and of `g`. -/
-lemma lintegral_comp_prod_mul (κ : Kernel K 𝓧) [IsSFiniteKernel κ] (η : Kernel K 𝓨)
-    [IsSFiniteKernel η] {f : 𝓧 → ℝ≥0∞} {g : 𝓨 → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) :
-    ∫⁻ p, f p.1 * g p.2 ∂((κ ×ₖ η) ∘ₘ π) = ∫⁻ k, (∫⁻ x, f x ∂κ k) * ∫⁻ y, g y ∂η k ∂π := by
-  rw [Measure.lintegral_bind (Kernel.aemeasurable _) (by fun_prop)]
-  refine lintegral_congr fun k ↦ ?_
-  rw [prod_apply, lintegral_prod_mul hf.aemeasurable hg.aemeasurable]
-
-variable {κ : Kernel K 𝓧} [IsSFiniteKernel κ] {m : Measure 𝓧} [IsProbabilityMeasure π]
-  {N : 𝓧 → ℝ≥0∞}
+variable {K 𝓧 : Type*} {mK : MeasurableSpace K} {m𝓧 : MeasurableSpace 𝓧} {π : Measure K}
+  [IsProbabilityMeasure π] {κ : Kernel K 𝓧} [IsSFiniteKernel κ] {m : Measure 𝓧} {N : 𝓧 → ℝ≥0∞}
 
 /-- If `m ⊗ m` is at most the mixture `(κ ×ₖ κ) ∘ₘ π`, and `N` has mean `1` under `m` and at most
 `1` under `κ k` for almost every `k`, then `m ⊗ m` and the mixture give the same integral to
