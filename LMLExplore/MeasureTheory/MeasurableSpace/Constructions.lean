@@ -30,6 +30,7 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   `c : α → G`, the function `(p, b) ↦ c b / p b` on `(α → G) × α` is measurable.
 * `MeasureTheory.measurable_eval_apply`: for a countable type `α` with measurable singletons,
   evaluating row `i` of a table `x : ι → α → β` at `a : α` is measurable in the pair `(x, a)`.
+* `Measurable.finSnoc`: appending a measurable entry to a measurable tuple is measurable.
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
@@ -90,6 +91,15 @@ lemma _root_.Measurable.iSup_apply_prodMk [Countable α] {δ β γ : Type*} {mδ
     [OrderTopology γ] [SecondCountableTopology γ] [BorelSpace γ] {q : δ → α × β → γ} {o : δ → α}
     (hq : Measurable q) (ho : Measurable o) : Measurable fun x ↦ ⨆ b, q x (o x, b) :=
   (Measurable.of_eval fun a ↦ .iSup fun b ↦ (measurable_pi_apply (a, b)).comp hq).eval_index ho
+
+/-- Appending a measurable entry to a measurable tuple with `Fin.snoc` is measurable. On the
+histories of a sequential learning problem, it appends a round to a history of `n` rounds. -/
+@[fun_prop]
+lemma _root_.Measurable.finSnoc {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace 𝓧]
+    {n : ℕ} {f : Ω → Fin n → 𝓧} {g : Ω → 𝓧} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ (Fin.snoc (f ω) (g ω) : Fin (n + 1) → 𝓧) := by
+  refine Measurable.of_eval fun i ↦ Fin.lastCases ?_ (fun i ↦ ?_) i <;>
+    simp only [Fin.snoc_last, Fin.snoc_castSucc] <;> fun_prop
 
 /-- The map `Fin.init` dropping the last entry of a tuple of length `n + 1` is measurable. On the
 histories of a sequential learning problem, it maps the history of the first `n + 1` rounds to
