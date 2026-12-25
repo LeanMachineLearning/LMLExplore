@@ -25,6 +25,9 @@ different spaces are compared, neither of which has to be a function of the othe
   at most that between the images under `g`.
 * `InformationTheory.klDiv_map_eq_klDiv_map_of_comap_eq`: if the two σ-algebras are equal, so are
   the relative entropies.
+* `InformationTheory.klDiv_map_prodMk_le_of_comap_le`: conditioning increases the relative entropy
+  to a fixed law. The relative entropy of the law of `(f, X)` with respect to the product of the law
+  of `f` and of a fixed measure increases with the σ-algebra pulled back along `f`.
 -/
 
 public section
@@ -33,8 +36,8 @@ open MeasureTheory ProbabilityTheory
 
 namespace InformationTheory
 
-variable {α β γ : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
-  {mγ : MeasurableSpace γ} {f : α → β} {g : α → γ}
+variable {α β γ 𝓨 : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
+  {mγ : MeasurableSpace γ} {m𝓨 : MeasurableSpace 𝓨} {f : α → β} {g : α → γ}
 
 /-- **Data processing for two maps.** If the σ-algebra pulled back along the measurable map `f` is
 contained in the one pulled back along the measurable map `g`, then the relative entropy between the
@@ -52,5 +55,36 @@ theorem klDiv_map_eq_klDiv_map_of_comap_eq (μ ν : Measure α) [IsFiniteMeasure
     klDiv (μ.map f) (ν.map f) = klDiv (μ.map g) (ν.map g) :=
   le_antisymm (klDiv_map_le_klDiv_map_of_comap_le μ ν hf hg h.le)
     (klDiv_map_le_klDiv_map_of_comap_le μ ν hg hf h.ge)
+
+/-- The relative entropy of the joint law of `f` and `X` with respect to the product of the law of
+`f` and of `ν`, as a relative entropy between images of measures on `α × 𝓨` that do not depend on
+`f`. -/
+private lemma klDiv_map_prodMk_eq (μ : Measure α) (ν : Measure 𝓨)
+    [IsFiniteMeasure ν] (hf : Measurable f) {X : α → 𝓨} (hX : Measurable X) :
+    klDiv (μ.map fun a ↦ (f a, X a)) ((μ.map f).prod ν) =
+      klDiv ((μ.map fun a ↦ (a, X a)).map (Prod.map f id)) ((μ.prod ν).map (Prod.map f id)) := by
+  rw [← Measure.map_prod_map _ _ hf measurable_id, Measure.map_id,
+    Measure.map_map (hf.prodMap measurable_id) (by fun_prop)]
+  simp only [Function.comp_def, Prod.map_apply, id_eq]
+
+/-- **Conditioning increases the relative entropy to a fixed law.** Let `f`, `g` and `X` be
+measurable maps on a space with a finite measure `μ`, and `ν` a finite measure. If the σ-algebra
+pulled back along `f` is contained in the one pulled back along `g`, then the relative entropy of
+the joint law of `f` and `X` with respect to the product of the law of `f` and of `ν` is at most the
+same quantity for `g`. -/
+theorem klDiv_map_prodMk_le_of_comap_le (μ : Measure α) [IsFiniteMeasure μ] (ν : Measure 𝓨)
+    [IsFiniteMeasure ν] (hf : Measurable f) (hg : Measurable g) (h : mβ.comap f ≤ mγ.comap g)
+    {X : α → 𝓨} (hX : Measurable X) :
+    klDiv (μ.map fun a ↦ (f a, X a)) ((μ.map f).prod ν) ≤
+      klDiv (μ.map fun a ↦ (g a, X a)) ((μ.map g).prod ν) := by
+  rw [klDiv_map_prodMk_eq μ ν hf hX, klDiv_map_prodMk_eq μ ν hg hX]
+  refine klDiv_map_le_klDiv_map_of_comap_le _ _ (hf.prodMap measurable_id)
+    (hg.prodMap measurable_id) ?_
+  -- the σ-algebra pulled back along `Prod.map u id` is the supremum of those of the two components
+  refine (MeasurableSpace.comap_prodMk (fun p : α × 𝓨 ↦ f p.1) Prod.snd).trans_le ?_
+  refine (sup_le_sup_right ?_ _).trans
+    (MeasurableSpace.comap_prodMk (fun p : α × 𝓨 ↦ g p.1) Prod.snd).ge
+  simpa only [MeasurableSpace.comap_comp, Function.comp_def] using
+    MeasurableSpace.comap_mono (g := Prod.fst) h
 
 end InformationTheory

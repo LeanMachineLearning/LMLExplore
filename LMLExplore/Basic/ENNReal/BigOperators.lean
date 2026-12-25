@@ -42,6 +42,9 @@ import Mathlib.Algebra.BigOperators.Intervals
   `ENNReal.sum_div_card_le_sum_div_card_of_forall_ge`: enlarging a finite set by elements whose
   values are at least the mean `(∑ i ∈ s, f i) / #s` does not decrease the mean, and enlarging it
   by elements whose values are at most the mean does not increase it.
+* `ENNReal.exists_lt_le_div_and_add_le`: a nondecreasing sequence of `N` terms with sum at most `K`
+  has an index `i < J` at which it is at most `K / L` and increases by at most `m * K / (J * L)` in
+  the next `m` steps, if `J + m + L ≤ N` with `J` and `L` positive.
 -/
 
 public section
@@ -185,5 +188,44 @@ lemma sum_div_card_le_sum_div_card_of_forall_ge {ι : Type*} {s t : Finset ι} {
   rw [mul_comm, ← nsmul_eq_mul]
   exact Finset.sum_le_card_nsmul _ _ _ fun j hj ↦
     h j (Finset.mem_sdiff.1 hj).1 (Finset.mem_sdiff.1 hj).2
+
+/-- **An index after which a monotone sequence stays almost constant.** Let `w` be nondecreasing on
+the indices less than `N`, with `∑ j ∈ range N, w j ≤ K`. If `J + m + L ≤ N` with `J` and `L`
+positive, there is an index `i < J` at which `w i ≤ K / L`, and at which `w` increases by at most
+`m * K / (J * L)` in the next `m` steps. -/
+lemma exists_lt_le_div_and_add_le {w : ℕ → ℝ≥0∞} {N J m L : ℕ} (hw : MonotoneOn w (Set.Iio N))
+    {K : ℝ≥0∞} (hK : ∑ j ∈ Finset.range N, w j ≤ K) (hN : J + m + L ≤ N) (hJ : J ≠ 0)
+    (hL : L ≠ 0) :
+    ∃ i < J, w i ≤ K / L ∧ w (i + m) ≤ w i + m * (K / (J * L)) := by
+  -- each of the first `J + m` terms is at most each of the last `L` terms
+  have hle {j : ℕ} (hj : j < J + m) : w j ≤ K / L := by
+    rw [ENNReal.le_div_iff_mul_le (by simp [hL]) (by simp), mul_comm]
+    calc (L : ℝ≥0∞) * w j = ∑ _k ∈ Finset.Ico (N - L) N, w j := by
+          rw [Finset.sum_const, Nat.card_Ico, Nat.sub_sub_self (by lia), nsmul_eq_mul]
+    _ ≤ ∑ k ∈ Finset.Ico (N - L) N, w k := Finset.sum_le_sum fun k hk ↦ by
+          rw [Finset.mem_Ico] at hk
+          exact hw (Set.mem_Iio.2 (by lia)) (Set.mem_Iio.2 hk.2) (by lia)
+    _ ≤ ∑ k ∈ Finset.range N, w k := Finset.sum_le_sum_of_subset fun k hk ↦ by simp_all
+    _ ≤ K := hK
+  by_contra! h
+  have hlt : ∑ i ∈ Finset.range J, (w i + m * (K / (J * L))) <
+      ∑ i ∈ Finset.range J, w (i + m) :=
+    ENNReal.sum_lt_sum_of_nonempty (Finset.nonempty_range_iff.2 hJ) fun i hi ↦
+      h i (Finset.mem_range.1 hi) (hle (by grind))
+  refine hlt.not_ge ?_
+  -- the sum of the increments over the first `J` indices telescopes
+  calc ∑ i ∈ Finset.range J, w (i + m)
+      ≤ ∑ i ∈ Finset.range m, w i + ∑ i ∈ Finset.range J, w (m + i) := by
+        simp_rw [add_comm _ m]; exact le_add_self
+  _ = ∑ i ∈ Finset.range J, w i + ∑ i ∈ Finset.range m, w (J + i) := by
+        rw [← Finset.sum_range_add, ← Finset.sum_range_add, add_comm]
+  _ ≤ ∑ i ∈ Finset.range J, w i + ∑ _i ∈ Finset.range m, K / L := by
+        gcongr with i hi
+        exact hle (by grind)
+  _ = ∑ i ∈ Finset.range J, (w i + m * (K / (J * L))) := by
+        rw [Finset.sum_add_distrib, Finset.sum_const, Finset.sum_const, Finset.card_range,
+          Finset.card_range]
+        rw [nsmul_eq_mul, nsmul_eq_mul, mul_left_comm, ← mul_div_assoc (J : ℝ≥0∞) K,
+          ENNReal.mul_div_mul_left _ _ (by simpa using hJ) (natCast_ne_top J)]
 
 end ENNReal
