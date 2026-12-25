@@ -7,6 +7,7 @@ module
 
 public import Statlib.EValues.Utility.Log
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Basic.ENNReal.Real
 
 /-!
@@ -35,6 +36,8 @@ from a logarithmic condition, which is concave in the alternative measure, to th
   `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` (proof of
   [LRR25, Theorem 4.7]). Negated, this is [RW, Theorem 3.14, (3.2)] with `λ` restricted to
   `(0, 1)`: `1 < ∫⁻ f ∂Q` exactly when `0 < ∫ log (1 - t + t f) ∂Q` for some `t ∈ (0, 1)`.
+* `ProbabilityTheory.eintegral_log_mul_nonpos`: if `f` and `g` have expectations at most `1`, the
+  expected logarithm of `f * g` is nonpositive, although `f * g` can have a large expectation.
 
 ## Implementation notes
 
@@ -240,5 +243,51 @@ lemma lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbab
     ∫⁻ ω, f ω ∂Q ≤ 1 ↔ ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0 :=
   ⟨fun h _ ht ↦ eintegral_log_one_sub_add_mul_nonpos hf h ht.2.le,
     lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos hf⟩
+
+/-- The logarithm of a function with a finite expectation has an integral in the extended reals. -/
+lemma eintegrable_log_of_lintegral_ne_top (h : ∫⁻ ω, f ω ∂Q ≠ ∞) :
+    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q := by
+  refine .inl (ne_top_of_le_ne_top h (lintegral_mono fun ω ↦ ?_))
+  simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
+
+/-- The logarithm of a product is twice the logarithm of the geometric mean of the factors. -/
+private lemma log_mul_eq_two_mul_log_rpow (x y : ℝ≥0∞) :
+    ENNReal.log (x * y) = ((2 : ℝ) : EReal) * ENNReal.log ((x * y) ^ (2⁻¹ : ℝ)) := by
+  rw [← ENNReal.log_rpow, ← ENNReal.rpow_mul]
+  norm_num
+
+/-- The integral of the geometric mean of two functions is at most the mean of their integrals. -/
+private lemma lintegral_mul_rpow_le {g : Ω → ℝ≥0∞} (hf : AEMeasurable f Q) :
+    ∫⁻ ω, (f ω * g ω) ^ (2⁻¹ : ℝ) ∂Q ≤ 2⁻¹ * ∫⁻ ω, f ω ∂Q + 2⁻¹ * ∫⁻ ω, g ω ∂Q := by
+  rw [← lintegral_const_mul' _ _ (by simp), ← lintegral_const_mul' _ _ (by simp),
+    ← lintegral_add_left' (hf.const_mul _)]
+  refine lintegral_mono fun ω ↦ ?_
+  rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num)]
+  simpa using ENNReal.geom_mean_le_arith_mean2_weighted 2⁻¹ 2⁻¹ (f ω) (g ω) (by norm_num)
+
+/-- The logarithm of the product of two functions with finite expectations has an integral in the
+extended reals. -/
+lemma eintegrable_log_mul {g : Ω → ℝ≥0∞} (hf : AEMeasurable f Q)
+    (hf' : ∫⁻ ω, f ω ∂Q ≠ ∞) (hg' : ∫⁻ ω, g ω ∂Q ≠ ∞) :
+    EIntegrable (fun ω ↦ ENNReal.log (f ω * g ω)) Q := by
+  simp_rw [log_mul_eq_two_mul_log_rpow]
+  refine (eintegrable_log_of_lintegral_ne_top (ne_top_of_le_ne_top ?_
+    (lintegral_mul_rpow_le hf))).real_const_mul 2
+  exact ENNReal.add_ne_top.2 ⟨ENNReal.mul_ne_top (by simp) hf', ENNReal.mul_ne_top (by simp) hg'⟩
+
+/-- **The expected logarithm of a product.** If `f` and `g` have expectations at most `1` under a
+probability measure, the expected logarithm of `f * g` is nonpositive, although `f * g` can have a
+large expectation: the geometric mean of `f` and `g` has an expectation at most `1`. -/
+lemma eintegral_log_mul_nonpos [IsProbabilityMeasure Q] {g : Ω → ℝ≥0∞} (hf : AEMeasurable f Q)
+    (hg : AEMeasurable g Q) (hf1 : ∫⁻ ω, f ω ∂Q ≤ 1) (hg1 : ∫⁻ ω, g ω ∂Q ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (f ω * g ω) ∂Q ≤ 0 := by
+  have h1 : ∫⁻ ω, (f ω * g ω) ^ (2⁻¹ : ℝ) ∂Q ≤ 1 := by
+    refine (lintegral_mul_rpow_le hf).trans ?_
+    calc 2⁻¹ * ∫⁻ ω, f ω ∂Q + 2⁻¹ * ∫⁻ ω, g ω ∂Q ≤ 2⁻¹ * 1 + 2⁻¹ * 1 := by gcongr
+      _ = 1 := by rw [mul_one, ENNReal.inv_two_add_inv_two]
+  simp_rw [log_mul_eq_two_mul_log_rpow]
+  rw [eintegral_real_const_mul_of_nonneg zero_le_two]
+  exact mul_nonpos_of_nonneg_of_nonpos (by exact_mod_cast zero_le_two)
+    (eintegral_log_nonpos_of_lintegral_le_one ((hf.mul hg).pow_const _) h1)
 
 end ProbabilityTheory

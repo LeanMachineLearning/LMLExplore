@@ -24,6 +24,9 @@ import Mathlib.Topology.Semicontinuity.Basic
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
+* `MeasureTheory.sum_lintegral_le_lintegral_sum`, `MeasureTheory.tsum_lintegral_le_lintegral_tsum`:
+  the lower Lebesgue integral is superadditive on the families of functions of any index type, with
+  no measurability assumption.
 * `MeasureTheory.lintegral_tsum_const_mul`: the Lebesgue integral of a countable weighted sum
   `∑' i, w i * f i` of almost everywhere measurable functions is the weighted sum of their
   integrals.
@@ -99,6 +102,25 @@ lemma lintegral_finsetSum_div {f : ι → α → ℝ≥0∞} (hf : ∀ i ∈ s, 
     (c : ℝ≥0∞) : ∫⁻ a, ∑ i ∈ s, f i a / c ∂μ = (∑ i ∈ s, ∫⁻ a, f i a ∂μ) / c := by
   simp_rw [div_eq_mul_inv, ← Finset.sum_mul]
   rw [lintegral_mul_const'' _ (Finset.aemeasurable_fun_sum s hf), lintegral_finsetSum' s hf]
+
+/-- **Superadditivity of the lower Lebesgue integral**: the sum of the integrals of finitely many
+functions, not assumed to be measurable, is at most the integral of their sum. -/
+lemma sum_lintegral_le_lintegral_sum (μ : Measure α) (s : Finset ι) (f : ι → α → ℝ≥0∞) :
+    ∑ i ∈ s, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑ i ∈ s, f i x ∂μ := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact (add_le_add le_rfl ih).trans (le_lintegral_add _ _)
+
+/-- **Superadditivity of the lower Lebesgue integral**, for a family of functions of any index type,
+not assumed to be measurable. -/
+lemma tsum_lintegral_le_lintegral_tsum (μ : Measure α) (f : ι → α → ℝ≥0∞) :
+    ∑' i, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑' i, f i x ∂μ := by
+  rw [tsum_eq_iSup_sum]
+  exact iSup_le fun s ↦ (sum_lintegral_le_lintegral_sum μ s f).trans
+    (lintegral_mono fun x ↦ sum_le_tsum s)
 
 /-- The Lebesgue integral of a countable weighted sum `∑' i, w i * f i` of almost everywhere
 measurable functions is the weighted sum `∑' i, w i * ∫⁻ a, f i a ∂μ` of their integrals. -/
