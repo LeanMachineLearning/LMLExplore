@@ -74,7 +74,7 @@ variable {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α] {κ : K
 
 /-- The cycle occupation measure at a recurrent state is carried by the communicating class of this
 state. -/
-theorem IsRecurrent.cycleOccupation_compl_communicatingClass [Countable α]
+theorem IsRecurrent.cycleOccupation_compl_communicatingClass_eq_zero [Countable α]
     (hz : κ.IsRecurrent z) : κ.cycleOccupation z (κ.communicatingClass z)ᶜ = 0 := by
   refine (measure_null_iff_singleton (Set.to_countable _)).2 fun y hy ↦ ?_
   rw [cycleOccupation_apply_singleton, tsum_eq_zero_iff]
@@ -88,7 +88,7 @@ theorem IsRecurrent.cycleOccupation_compl_communicatingClass [Countable α]
 
 /-- If a finite invariant measure charges a communicating class, the states of this class are
 positive recurrent. -/
-theorem Invariant.isPositiveRecurrent_of_communicatingClass_ne_zero [Countable α]
+theorem Invariant.isPositiveRecurrent_of_apply_communicatingClass_ne_zero [Countable α]
     [IsFiniteMeasure π] (hπ : κ.Invariant π) (hz : π (κ.communicatingClass z) ≠ 0) :
     κ.IsPositiveRecurrent z := by
   obtain ⟨y, hy, hπy⟩ : ∃ y ∈ κ.communicatingClass z, π {y} ≠ 0 := by
@@ -106,7 +106,7 @@ theorem Invariant.apply_singleton_eq_inv_meanReturnTime_of_mem [Countable α]
   have hm : MeasurableSet (κ.communicatingClass z) := κ.measurableSet_communicatingClass z
   have hz1 : π (κ.communicatingClass z) = 1 := (prob_compl_eq_zero_iff hm).1 hz
   have hcl : κ.IsClosedSet (κ.communicatingClass z) :=
-    (hπ.isPositiveRecurrent_of_communicatingClass_ne_zero
+    (hπ.isPositiveRecurrent_of_apply_communicatingClass_ne_zero
       (hz1 ▸ one_ne_zero)).isRecurrent.isClosedSet_communicatingClass
   -- the restriction of the chain to the class is irreducible, with invariant law `π`
   have : IsMarkovKernel (κ.subtype hm) := (isMarkovKernel_subtype_iff_isClosedSet hm).2 hcl
@@ -128,7 +128,7 @@ theorem IsPositiveRecurrent.existsUnique_invariant_communicatingClass [Countable
   have hprob := hz.isProbabilityMeasure_inv_meanReturnTime_smul_cycleOccupation
   have hinv := hz.invariant_inv_meanReturnTime_smul_cycleOccupation
   have hcarr : ((κ.meanReturnTime z)⁻¹ • κ.cycleOccupation z) (κ.communicatingClass z)ᶜ = 0 := by
-    simp [hz.isRecurrent.cycleOccupation_compl_communicatingClass]
+    simp [hz.isRecurrent.cycleOccupation_compl_communicatingClass_eq_zero]
   refine ⟨_, ⟨hprob, hinv, hcarr⟩, fun π ⟨_, hπ, hπz⟩ ↦ Measure.ext_of_singleton fun y ↦ ?_⟩
   by_cases hy : y ∈ κ.communicatingClass z
   · rw [hπ.apply_singleton_eq_inv_meanReturnTime_of_mem hπz hy,
