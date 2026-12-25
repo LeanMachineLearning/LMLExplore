@@ -135,13 +135,10 @@ allocations. -/
 private lemma image_val_isMaxOn_altCostSimplex (θ : Θ) :
     Subtype.val '' {v : simplex α | v ∈ univ ∧ IsMaxOn (altCostSimplex task i θ) univ v} =
       task.optAlloc θ i := by
+  have h (v : simplex α) : IsMaxOn (altCostSimplex task i θ) univ v ↔ ↑v ∈ task.optAlloc θ i := by
+    simp only [task.coe_mem_optAlloc_iff_isMaxOn_univ, isMaxOn_iff, altCostSimplex]
   ext w
-  rw [task.mem_optAlloc_iff_isMaxOn]
-  constructor
-  · rintro ⟨v, ⟨-, hv⟩, rfl⟩
-    exact ⟨v.property, fun w' hw' ↦ hv (mem_univ ⟨w', hw'⟩)⟩
-  · rintro ⟨hw, hmax⟩
-    exact ⟨⟨w, hw⟩, ⟨mem_univ _, fun v _ ↦ hmax v.property⟩, rfl⟩
+  simpa [h, -mem_optAlloc_iff] using fun hw ↦ (task.mem_optAlloc_iff.1 hw).1
 
 variable [TopologicalSpace Θ] {s : Set Θ}
 

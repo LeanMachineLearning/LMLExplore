@@ -91,9 +91,6 @@ theorem exists_measurable_forall_mem_optAlloc {s : Set Θ}
   have : CompactSpace (simplex α) := isCompact_iff_compactSpace.1 (isCompact_simplex α)
   have : PolishSpace (simplex α) := (isClosed_simplex α).polishSpace
   have : Nonempty (simplex α) := (simplex_nonempty α).to_subtype
-  have hopt (θ : Θ) (w : simplex α) :
-      ↑w ∈ task.optAlloc θ i ↔ IsMaxOn (fun w : simplex α ↦ task.altCost θ w i) univ w := by
-    simp [mem_optAlloc_iff_isMaxOn, -mem_optAlloc_iff, isMaxOn_iff]
   -- Select on the subtype `s` a maximizer of the cost over the simplex.
   obtain ⟨v, hv, -, hvs⟩ := isClosed_univ.exists_measurable_forall_mem_isMaxOn
     (f := fun (θ : s) (w : simplex α) ↦ task.altCost θ w i)
@@ -101,11 +98,12 @@ theorem exists_measurable_forall_mem_optAlloc {s : Set Θ}
       fun p _ ↦ ⟨p.1.property, p.2.property⟩) measurable_id fun θ ↦ by
     obtain ⟨w, hw⟩ := task.optAlloc_nonempty (h.comp (g := fun w ↦ (θ.val, w)) (by fun_prop)
       fun w hw ↦ ⟨θ.property, hw⟩)
-    exact ⟨⟨w, (task.mem_optAlloc_iff.1 hw).1⟩, mem_univ _, by simpa using (hopt θ _).1 hw⟩
+    exact ⟨⟨w, (task.mem_optAlloc_iff.1 hw).1⟩, mem_univ _,
+      task.coe_mem_optAlloc_iff_isMaxOn_univ.1 hw⟩
   -- A measurable map from the subtype `s` to the simplex extends to a measurable map on `Θ`.
   obtain ⟨w, hw, rfl⟩ := hv.exists_eq_measurable_comp
   exact ⟨fun θ ↦ w θ, hw.subtypeVal, fun θ ↦ (w θ).property,
-    fun θ hθ ↦ (hopt θ _).2 (by simpa using (hvs ⟨θ, hθ⟩).2)⟩
+    fun θ hθ ↦ task.coe_mem_optAlloc_iff_isMaxOn_univ.2 (by simpa using (hvs ⟨θ, hθ⟩).2)⟩
 
 /-- **Measurable target maps for the plug-in rules.** Let the set of arms be finite and nonempty,
 let `rec` be a measurable map from the models to countably many answers, and let the cost of the
