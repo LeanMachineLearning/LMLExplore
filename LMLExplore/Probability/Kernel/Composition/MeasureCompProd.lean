@@ -10,7 +10,7 @@ public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
-# Composition-products: pointwise congruence and constant kernels
+# Composition-products: pointwise congruence, constant kernels and masses of points
 
 The value of a composition-product of kernels `κ ⊗ₖ η` at a point `a` is the composition-product
 of measures `κ a ⊗ₘ η.sectR a`, so it depends only on `κ a` and on the measures `η (a, b)`.
@@ -23,6 +23,7 @@ The composition-product `μ ⊗ₘ Kernel.const α ν` of a measure with a const
   for all `b`, then `(κ ⊗ₖ η) a = (κ' ⊗ₖ η') a`.
 * `MeasureTheory.Integrable.comp_snd_compProd_const`: if `f` is integrable for `ν`, then
   `fun p ↦ f p.2` is integrable for `μ ⊗ₘ Kernel.const α ν`, for a finite measure `μ`.
+* `MeasureTheory.Measure.compProd_apply_singleton`: `(μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2}`.
 -/
 
 public section
@@ -59,3 +60,16 @@ lemma comp_snd_compProd_const [SFinite ν] (hf : Integrable f ν) (μ : Measure 
   exact hf.comp_snd μ
 
 end MeasureTheory.Integrable
+
+namespace MeasureTheory.Measure
+
+/-- The mass of a point under the composition-product of a measure and a kernel. -/
+lemma compProd_apply_singleton {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
+    [MeasurableSingletonClass α] [MeasurableSingletonClass β] (μ : Measure α) [SFinite μ]
+    (κ : Kernel α β) [IsSFiniteKernel κ] (p : α × β) :
+    (μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2} := by
+  have hp : ({p} : Set (α × β)) = {p.1} ×ˢ {p.2} := by simp
+  rw [hp, compProd_apply_prod (measurableSet_singleton _) (measurableSet_singleton _),
+    lintegral_singleton, mul_comm]
+
+end MeasureTheory.Measure
