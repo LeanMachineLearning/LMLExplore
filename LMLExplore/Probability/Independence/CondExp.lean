@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basic
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.Real
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import LMLExplore.MeasureTheory.Function.LpSeminorm.CompareExp
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
@@ -149,32 +150,6 @@ section Convergence
 
 variable [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
-/-- The centred conditional expectation of `f` has a norm in `Lᵖ` of at most twice that of `f`, for
-`1 ≤ p`. -/
-private lemma eLpNorm_condExp_sub_integral_le [IsProbabilityMeasure μ] (f : Ω → E) {p : ℝ≥0∞}
-    (hp : 1 ≤ p) : eLpNorm (fun ω ↦ (μ[f | m₁]) ω - μ[f]) p μ ≤ 2 * eLpNorm f p μ := by
-  have h : ‖μ[f]‖ₑ ≤ eLpNorm f p μ :=
-    (eNorm_integral_le_lintegral_eNorm f).trans (lintegral_eNorm_le_eLpNorm_one.trans
-      (eLpNorm_le_eLpNorm_of_exponent_le hp))
-  calc eLpNorm (fun ω ↦ (μ[f | m₁]) ω - μ[f]) p μ
-  _ ≤ eLpNorm (μ[f | m₁]) p μ + eLpNorm (fun _ ↦ μ[f]) p μ := eLpNorm_sub_le hp
-  _ ≤ eLpNorm f p μ + eLpNorm f p μ := by
-    gcongr
-    · exact eLpNorm_condExp_le_eLpNorm f hp
-    · simpa [eLpNorm_const _ (one_pos.trans_le hp).ne' (IsProbabilityMeasure.ne_zero μ)] using h
-  _ = 2 * eLpNorm f p μ := (two_mul _).symm
-
-/-- The norm in `Lᵖ`, `1 ≤ p`, of the centred conditional expectation is subadditive. -/
-private lemma eLpNorm_condExp_add_sub_integral_le {f g : Ω → E}
-    (hf : Integrable f μ) (hg : Integrable g μ) {p : ℝ≥0∞} (hp : 1 ≤ p) :
-    eLpNorm (fun ω ↦ (μ[f + g | m₁]) ω - μ[f + g]) p μ ≤
-      eLpNorm (fun ω ↦ (μ[f | m₁]) ω - μ[f]) p μ +
-        eLpNorm (fun ω ↦ (μ[g | m₁]) ω - μ[g]) p μ := by
-  refine (eLpNorm_congr_ae ?_).trans_le (eLpNorm_add_le hp)
-  filter_upwards [condExp_add hf hg m₁] with ω hω
-  rw [integral_add' hf hg]
-  simp only [hω, Pi.add_apply, add_sub_add_comm]
-
 /-- The convergence of `μ[f | m i]` to `μ[f]` in `Lᵖ`, `1 ≤ p < ∞`, for `f = 𝟙_A • c`. -/
 private lemma tendsto_eLpNorm_condExp_indicator_sub_integral [IsProbabilityMeasure μ]
     (hm : ∀ i, m i ≤ mΩ) (hindep : Pairwise fun i j ↦ Indep (m i) (m j) μ) {p : ℝ≥0∞}
@@ -234,7 +209,7 @@ theorem tendsto_eLpNorm_condExp_sub_integral_of_pairwise [IsProbabilityMeasure �
   let T (g : Ω → E) (i : ι) : ℝ≥0∞ := eLpNorm (fun ω ↦ (μ[g | m i]) ω - μ[g]) p μ
   have hadd {g h : Ω → E} (hg : MemLp g p μ) (hh : MemLp h p μ) (i : ι) :
       T (g + h) i ≤ T g i + T h i :=
-    eLpNorm_condExp_add_sub_integral_le (hg.integrable hp1) (hh.integrable hp1) hp1
+    LMLExplore.eLpNorm_condExp_add_sub_integral_le (hg.integrable hp1) (hh.integrable hp1) hp1
   let P (g : Ω → E) : Prop := MemLp g p μ ∧ Tendsto (T g) cofinite (𝓝 0)
   have hPadd (g h : Ω → E) (hg : P g) (hh : P h) : P (g + h) := by
     refine ⟨MemLp.add hg.1 hh.1, ?_⟩
@@ -255,7 +230,7 @@ theorem tendsto_eLpNorm_condExp_sub_integral_of_pairwise [IsProbabilityMeasure �
   _ ≤ T (f - g) i + T g i := hadd (hf.sub hg) hg i
   _ ≤ 2 * (ε / 3) + ε / 3 := by
     gcongr
-    exact (eLpNorm_condExp_sub_integral_le _ hp1).trans (by gcongr)
+    exact (LMLExplore.eLpNorm_condExp_sub_integral_le _ hp1).trans (by gcongr)
   _ = ε := by rw [two_mul, ENNReal.add_thirds]
 
 end Convergence
