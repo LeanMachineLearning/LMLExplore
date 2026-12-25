@@ -98,19 +98,15 @@ theorem multivariateGaussianPDFReal_le_of_le_eigenvalues {ι : Type*} [Fintype �
           rw [mul_rpow (by positivity) hlam.le, ← rpow_natCast_mul hlam.le]
           congr 2
           ring
-  · -- the Cauchy–Schwarz inequality for the form of `S`, at `u` and `z = S⁻¹ (x - m)`
+  · -- the Cauchy–Schwarz inequality for the forms of `S` and `S⁻¹`, at `u` and `x - m`
     have hT := hS'.isPositive_toEuclideanCLM
-    set z := S⁻¹.toEuclideanLin (x - m)
-    have hSz : S.toEuclideanLin z = x - m := by
-      simpa only [Matrix.toEuclideanCLM_apply] using
-        Matrix.toEuclideanCLM_apply_toEuclideanCLM_nonsing_inv_apply hS'.det_pos.ne' (x - m)
-    have h := hT.sq_inner_apply_le u z
+    have h := hT.sq_inner_le_mul_inner_ringInverse hS'.isUnit_toEuclideanCLM u (x - m)
     have hu := hT.inner_nonneg_right u
-    have hz := hT.inner_nonneg_right z
-    simp only [Matrix.toEuclideanCLM_apply, hSz, real_inner_comm (x - m) z] at h hu hz
-    have hq : ⟪u, x - m⟫ ^ 2 / ⟪u, S.toEuclideanLin u⟫ ≤ ⟪x - m, z⟫ :=
-      div_le_of_le_mul₀ hu hz (h.trans_eq (mul_comm _ _))
-    calc -⟪x - m, z⟫ / 2 ≤ -(⟪u, x - m⟫ ^ 2 / ⟪u, S.toEuclideanLin u⟫) / 2 := by gcongr
+    have hxm := hT.ringInverse.inner_nonneg_right (x - m)
+    simp only [← Matrix.toEuclideanCLM_inv, Matrix.toEuclideanCLM_apply] at h hu hxm
+    have hq := div_le_of_le_mul₀ hu hxm (h.trans_eq (mul_comm _ _))
+    calc -⟪x - m, S⁻¹.toEuclideanLin (x - m)⟫ / 2
+        ≤ -(⟪u, x - m⟫ ^ 2 / ⟪u, S.toEuclideanLin u⟫) / 2 := by gcongr
       _ = -⟪u, x - m⟫ ^ 2 / (2 * ⟪u, S.toEuclideanLin u⟫) := by ring
 
 end LMLExplore
