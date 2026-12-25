@@ -9,7 +9,8 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import Statlib.ForMathlib.Probability.Process.Stopping
+import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Process.ChangeOfMeasure
 
 /-!
 # One process that bounds all the e-processes and all the tests
@@ -240,35 +241,29 @@ theorem isEProcessLogBound_llr_trim [SigmaFiniteFiltration P ℱ] [SigmaFiniteFi
   have hZ : Adapted ℱ Z := fun n ↦ Measure.measurable_rnDeriv _ _
   have hZ_top : ∀ᵐ ω ∂Q, ∀ n, Z n ω ≠ ∞ :=
     ae_all_iff.2 fun n ↦ ae_of_ae_trim (ℱ.le n) (Measure.rnDeriv_ne_top _ _)
+  have hZ_trim (n : ℕ) : (Q.withDensity (Z n)).trim (ℱ.le n) = P.trim (ℱ.le n) := by
+    rw [trim_withDensity (ℱ.le n) (hZ n), Measure.withDensity_rnDeriv_eq _ _ (hPQ n)]
   have hΞ : Adapted ℱ fun n ↦ llr (P.trim (ℱ.le n)) (Q.trim (ℱ.le n)) :=
     fun n ↦ measurable_llr _ _
-  refine isEProcessLogBound_iff_forall_isEProcess.2 ⟨hΞ, fun W hW ↦ ?_⟩
-  have hD : Adapted ℱ fun n ω ↦ W n ω *
-      ENNReal.ofReal (Real.exp (-llr (P.trim (ℱ.le n)) (Q.trim (ℱ.le n)) ω)) :=
-    fun n ↦ (hW.adapted n).mul (hΞ n).neg.exp.ennreal_ofReal
-  refine .of_lintegral_le_one hD fun τ hτ N hτN R hR ↦ ?_
-  rw [mem_singleton_iff.1 hR]
-  have hWτ := (hW.isEVar_stoppedValue_of_le hτ hτN).lintegral_le_one (mem_singleton Q)
-  obtain ⟨σ, rfl⟩ := WithTop.exists_eq_natCast_of_forall_ne_top
-    fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)
-  have hZσ := hZ.measurable_stoppedValue hτ
-  have hDσ := hD.measurable_stoppedValue hτ
-  rw [stoppedValue_natCast] at hZσ hDσ hWτ ⊢
-  -- on the σ-algebra at `σ`, the value of `Z` at `σ` is the density of `P` with respect to `Q`
-  rw [← lintegral_trim hτ.measurableSpace_le hDσ, trim_stoppingTime_eq_withDensity hZ
-    (fun n ↦ (Measure.withDensity_rnDeriv_eq _ _ (hPQ n)).symm) hτ]
-  rw [lintegral_withDensity_eq_lintegral_mul _ hZσ hDσ,
-    lintegral_trim hτ.measurableSpace_le (hZσ.mul hDσ)]
-  -- where `Z` is finite, `Z * exp (-log Z)` is `1`, or `0` where `Z = 0`
-  refine (lintegral_mono_ae ?_).trans hWτ
-  filter_upwards [hZ_top] with ω hω
-  specialize hω (σ ω)
-  simp only [Pi.mul_apply, llr]
-  rcases eq_or_ne (Z (σ ω) ω) 0 with h0 | h0
+  refine ⟨hΞ, fun τ hτ Y hY hYτ ↦ ?_⟩
+  have hYΞ : Measurable[hτ.measurableSpace] fun ω ↦ Y ω * ENNReal.ofReal
+      (Real.exp (-stoppedValue (fun n ↦ llr (P.trim (ℱ.le n)) (Q.trim (ℱ.le n))) τ ω)) :=
+    hYτ.mul (hΞ.measurable_stoppedValue hτ).neg.exp.ennreal_ofReal
+  -- on the σ-algebra at `τ`, the value of `Z` at `τ` is the density of `P` with respect to `Q`
+  rw [← lintegral_mul_eq_lintegral_of_trim_withDensity_eq hτ.measurableSpace_le
+    ((hZ.measurable_stoppedValue hτ).mono hτ.measurableSpace_le le_rfl).aemeasurable
+    (hτ.trim_withDensity_stoppedValue_eq hZ_trim) hYΞ]
+  refine (lintegral_mono_ae ?_).trans
+    ((setLIntegral_le_lintegral _ _).trans (hY.lintegral_le_one (mem_singleton Q)))
+  -- where `Z` is finite, `exp (-log Z) * Z` is `1`, or `0` where `Z = 0`
+  filter_upwards [ae_restrict_of_ae hZ_top] with ω hω
+  specialize hω (τ ω).untopA
+  simp only [stoppedValue, llr]
+  rcases eq_or_ne (Z (τ ω).untopA ω) 0 with h0 | h0
   · simp [h0]
   have h_pos := ENNReal.toReal_pos h0 hω
   rw [Real.exp_neg, Real.exp_log h_pos, ENNReal.ofReal_inv_of_pos h_pos, ENNReal.ofReal_toReal hω]
-  rw [mul_left_comm, ENNReal.mul_inv_cancel h0 hω, mul_one]
+  rw [mul_assoc, ENNReal.inv_mul_cancel h0 hω, mul_one]
 
 /-- **The absolute continuity that a simple null needs.** For measures `P` and `Q` that are σ-finite
 on the filtration, the e-processes for the simple null `{Q}` have a log-bound under `P` exactly when
