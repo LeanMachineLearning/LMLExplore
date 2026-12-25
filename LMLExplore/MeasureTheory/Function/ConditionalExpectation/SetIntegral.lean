@@ -18,9 +18,9 @@ indicators, and the inequality extends to all such weights. If the set integrals
 the conditional expectation, and `∫ x, h x * f x ∂μ = 0` for every `m`-measurable `h` with
 `h * f` integrable, of either sign.
 
-For `f` with values in a Banach space and a constant `c`, the set integrals of `f - c` over disjoint
-`m`-measurable sets also bound the distance of `μ[f | m]` to `c` in `L¹` from below: the sum of
-their norms is at most `‖μ[f | m] - c‖₁`.
+For an integrable `f` with values in a Banach space and a constant `c`, under a finite measure, the
+set integrals of `f - c` over disjoint `m`-measurable sets also bound the distance of `μ[f | m]` to
+`c` in `L¹` from below: the sum of their norms is at most `‖μ[f | m] - c‖₁`.
 
 ## Main statements
 

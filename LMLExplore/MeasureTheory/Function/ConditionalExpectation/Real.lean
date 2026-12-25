@@ -20,8 +20,8 @@ For instance, the conditional mean of a variable with values in `[0, 1]` cannot 
 by a negative constant, nor below by a constant larger than `1`.
 
 For `f` with values in a Banach space and `1 ≤ p`, the `Lᵖ` norm of the centred conditional
-expectation `μ[f | m] - μ[f]` is subadditive in `f` and, under a probability measure, at most twice
-the `Lᵖ` norm of `f`.
+expectation `μ[f | m] - μ[f]` is subadditive on integrable functions `f`. Under a probability
+measure, it is at most twice the `Lᵖ` norm of `f`, for every `f`.
 
 ## Main statements
 
