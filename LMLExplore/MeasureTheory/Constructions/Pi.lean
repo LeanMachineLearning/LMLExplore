@@ -12,6 +12,7 @@ public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
@@ -337,11 +338,14 @@ images. The measures need not be σ-finite. -/
 lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
     (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
       Measure.pi fun i ↦ (μ i).map (e i) := by
-  refine le_antisymm (pi_map_pi_le μ fun i ↦ (e i).measurable) ?_
+  refine le_antisymm ?_ ?_
+  · rw [MeasurableEquiv.coe_piCongrRight]
+    exact pi_map_pi_le μ fun i ↦ (e i).measurable
   -- the other inequality is the first one for the inverse equivalences
   have h : (Measure.pi fun i ↦ (μ i).map (e i)).map (MeasurableEquiv.piCongrRight e).symm ≤
-      Measure.pi μ :=
-    (pi_map_pi_le _ fun i ↦ (e i).symm.measurable).trans_eq
+      Measure.pi μ := by
+    rw [MeasurableEquiv.piCongrRight_symm, MeasurableEquiv.coe_piCongrRight]
+    exact (pi_map_pi_le _ fun i ↦ (e i).symm.measurable).trans_eq
       (by simp only [MeasurableEquiv.map_symm_map])
   simpa only [MeasurableEquiv.map_map_symm] using
     map_mono h (MeasurableEquiv.piCongrRight e).measurable

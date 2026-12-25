@@ -17,6 +17,7 @@ import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The optimal growth rate of e-variables against an i.i.d. null
@@ -420,9 +421,8 @@ theorem _root_.MeasurableEquiv.maxLogGrowth_map_eq {𝓨 : Type*} {m𝓨 : Measu
     maxLogGrowth (Q₁.map e) (mapNull e S₁) n = maxLogGrowth Q₁ S₁ n := by
   -- the coordinatewise equivalence carries the `n`-sample laws to those of the images
   have h_map (P : Measure 𝓧) := Measure.pi_map_piCongrRight (fun _ : Fin n ↦ P) fun _ ↦ e
-  rw [maxLogGrowth_def, maxLogGrowth_def, ← h_map Q₁,
-    sampleNull_mapNull (φ := e) fun P _ ↦ h_map P]
-  -- by definition, `MeasurableEquiv.piCongrRight fun _ ↦ e` is `fun x i ↦ e (x i)`
+  rw [maxLogGrowth_def, maxLogGrowth_def, ← h_map Q₁, sampleNull_mapNull (φ := e) fun P _ ↦ by
+    rw [← h_map P, MeasurableEquiv.coe_piCongrRight], ← MeasurableEquiv.coe_piCongrRight]
   exact MeasurableEquiv.maxEPower_map_eq _ _ _
 
 /-- **The bipolar rate does not change along a measurable equivalence.** -/

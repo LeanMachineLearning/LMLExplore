@@ -309,18 +309,24 @@ section Comp
 variable {β : Type*} {f : β → α} {n : α → ℕ}
 
 /-- For an injective map `f : β → α` and a design `n` that observes only sources in the range of
+`f`, the entries of the table of `n` are the entries `⟨f b, i⟩`, each for one pair `⟨b, i⟩`. -/
+private lemma bijective_sigmaMap_id (hf : Function.Injective f)
+    (hn : ∀ a ∉ Set.range f, n a = 0) :
+    Function.Bijective (Sigma.map f fun _ ↦ id : (Σ b, Fin (n (f b))) → Σ a, Fin (n a)) := by
+  refine ⟨hf.sigma_map fun _ ↦ Function.injective_id, fun ⟨a, i⟩ ↦ ?_⟩
+  obtain ⟨b, rfl⟩ : a ∈ Set.range f := by
+    by_contra ha
+    exact (Fin.cast (hn a ha) i).elim0
+  exact ⟨⟨b, i⟩, rfl⟩
+
+/-- For an injective map `f : β → α` and a design `n` that observes only sources in the range of
 `f`, the table of `n` as a table of the design `b ↦ n (f b)` for the sources `b : β`: the
 observations of the source `b` are those of the source `f b`. -/
 noncomputable def designCompEquiv (hf : Function.Injective f)
     (hn : ∀ a ∉ Set.range f, n a = 0) :
     ((Σ a, Fin (n a)) → 𝓧) ≃ᵐ ((Σ b, Fin (n (f b))) → 𝓧) :=
-  (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) (Equiv.ofBijective
-    (Sigma.map f fun _ ↦ id : (Σ b, Fin (n (f b))) → Σ a, Fin (n a))
-    ⟨hf.sigma_map fun _ ↦ Function.injective_id, fun ⟨a, i⟩ ↦ by
-      obtain ⟨b, rfl⟩ : a ∈ Set.range f := by
-        by_contra ha
-        exact (Fin.cast (hn a ha) i).elim0
-      exact ⟨⟨b, i⟩, rfl⟩⟩)).symm
+  (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧)
+    (Equiv.ofBijective _ (bijective_sigmaMap_id hf hn))).symm
 
 /-- The entry `q` of the table for the sources `b : β` is an entry of the source `f q.1`. -/
 @[simp]
@@ -336,8 +342,12 @@ lemma measurePreserving_designCompEquiv [Fintype α] [Fintype β] (μ : α → M
     (hf : Function.Injective f) (hn : ∀ a ∉ Set.range f, n a = 0) :
     MeasurePreserving (designCompEquiv (m𝓧 := m𝓧) hf hn) (designLaw μ n)
       (designLaw (fun b ↦ μ (f b)) fun b ↦ n (f b)) := by
-  rw [designLaw_def, designLaw_def]
-  exact measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1) _
+  have h : ⇑(designCompEquiv (m𝓧 := m𝓧) hf hn) = fun y q ↦ y ⟨f q.1, q.2⟩ := by
+    ext y q
+    rw [designCompEquiv_apply]
+  rw [designLaw_def, designLaw_def, h]
+  simpa only [Equiv.ofBijective_apply, Sigma.map, id] using measurePreserving_pi_comp_equiv
+    (fun p : Σ a, Fin (n a) ↦ μ p.1) (Equiv.ofBijective _ (bijective_sigmaMap_id hf hn))
 
 /-- For a design `n` that observes only sources in the range of an injective map `f`, the null of
 the tables of `n` under the instances of `Λ` is, up to relabelling, the null of the tables for the
