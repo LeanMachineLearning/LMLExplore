@@ -19,6 +19,10 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 
 ## Main statements
 
+* `ProbabilityTheory.cond_apply₀'`: `μ[t | s] = (μ s)⁻¹ * μ (s ∩ t)` for a null-measurable set `t`
+  and any set `s`.
+* `ProbabilityTheory.measure_sdiff_le_of_le_cond`: if `ε ≤ μ[t | s]`, then
+  `μ (s \ t) ≤ (1 - ε) * μ s`.
 * `ProbabilityTheory.cond_smul`: conditioning a measure on a set does not change when the measure
   is multiplied by a constant `c ∉ {0, ∞}`.
 * `ProbabilityTheory.restrict_absolutelyContinuous_cond`: the restriction of a measure to a set of
@@ -45,6 +49,32 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω}
+
+/-- The conditional probability of a null-measurable set `t` given any set `s` is
+`(μ s)⁻¹ * μ (s ∩ t)`. This extends Mathlib's `ProbabilityTheory.cond_apply'`, stated for a
+measurable set `t`. -/
+lemma cond_apply₀' {μ : Measure Ω} {s t : Set Ω} (ht : NullMeasurableSet t (μ.restrict s)) :
+    μ[t | s] = (μ s)⁻¹ * μ (s ∩ t) := by
+  rw [cond, smul_apply, Measure.restrict_apply₀ ht, Set.inter_comm, smul_eq_mul]
+
+/-- If a null-measurable set `t` has conditional probability at least `ε` given `s`, then the
+measure of `s \ t` is at most `(1 - ε) * μ s`. The set `s` may have measure `0` or `∞`. -/
+lemma measure_sdiff_le_of_le_cond {μ : Measure Ω} {s t : Set Ω} (ht : NullMeasurableSet t μ)
+    {ε : ℝ≥0∞} (h : ε ≤ μ[t | s]) : μ (s \ t) ≤ (1 - ε) * μ s := by
+  rcases eq_or_ne (μ s) ∞ with hs | hs
+  · -- given a set of infinite measure, every conditional probability is `0`
+    have hε : ε = 0 := by simpa [cond_eq_zero.2 (.inl hs)] using h
+    simpa [hε] using measure_mono Set.sdiff_subset
+  have hε : ε * μ s ≤ μ (s ∩ t) := by
+    refine ENNReal.mul_le_of_le_div ?_
+    rwa [div_eq_mul_inv, mul_comm,
+      ← cond_apply₀' (ht.mono_ac Measure.restrict_le_self.absolutelyContinuous)]
+  rw [ENNReal.sub_mul fun _ _ ↦ hs, one_mul]
+  refine ENNReal.le_sub_of_add_le_right
+    (ne_top_of_le_ne_top hs (hε.trans (measure_mono Set.inter_subset_left))) ?_
+  calc μ (s \ t) + ε * μ s
+  _ ≤ μ (s \ t) + μ (s ∩ t) := by gcongr
+  _ = μ s := by rw [add_comm, measure_inter_add_sdiff₀ s ht]
 
 /-- Conditioning a measure on a set does not change when the measure is multiplied by a constant
 `c ∉ {0, ∞}`. -/

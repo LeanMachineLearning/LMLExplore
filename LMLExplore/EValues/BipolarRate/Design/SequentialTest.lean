@@ -221,33 +221,24 @@ private lemma hasLaw_blockSeq_arrayMeasure [DecidableEq α] [Nonempty α] [Stand
   -- different entries
   have hc : Function.Injective fun t ↦ (c (s t) t, s t) :=
     LMLExplore.injective_pullCount_action (fun u (_ : Unit) ↦ s u) ()
-  -- the entries read by the blocks
-  set g : ℕ × (Σ a, Fin (r a)) → ℕ × α := fun q ↦ (c q.2.1 (blockRound r q), q.2.1)
-  have hg : Function.Injective g := by
-    have : g = (fun t ↦ (c (s t) t, s t)) ∘ blockRound r := by
+  -- the entry `p` of the block `j` is the observation number `g j p` of its source
+  set g : ℕ → (Σ a, Fin (r a)) → ℕ := fun j p ↦ c p.1 (blockRound r (j, p))
+  have hg : Function.Injective fun q : ℕ × (Σ a, Fin (r a)) ↦ (g q.1 q.2, q.2.1) := by
+    have : (fun q : ℕ × (Σ a, Fin (r a)) ↦ (g q.1 q.2, q.2.1)) =
+        (fun t ↦ (c (s t) t, s t)) ∘ blockRound r := by
       ext q <;> simp [g, s, blockSchedule_blockRound]
     rw [this]
     exact hc.comp (blockRound r).injective
-  -- reading the i.i.d. table at the entries `g` gives i.i.d. blocks of shape `r`
-  have hlaw : (Bandits.streamMeasure ν).map (fun x j p ↦ x (g (j, p)).1 (g (j, p)).2) =
+  -- reading the i.i.d. table at these entries gives i.i.d. blocks of shape `r`
+  have hlaw : (Bandits.streamMeasure ν).map (fun x j p ↦ x (g j p) p.1) =
       Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ ν a) r := by
-    have h_eq : (fun (x : ℕ → α → 𝓧) j p ↦ x (g (j, p)).1 (g (j, p)).2) =
-        (MeasurableEquiv.curry ℕ (Σ a, Fin (r a)) 𝓧) ∘ (fun z q ↦ z (g q)) ∘
-          (MeasurableEquiv.curry ℕ α 𝓧).symm := by
-      ext x j p
-      simp [MeasurableEquiv.coe_curry, MeasurableEquiv.coe_curry_symm, Function.uncurry_def]
-    rw [h_eq, ← Measure.map_map (MeasurableEquiv.measurable _) (by fun_prop),
-      ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _), Bandits.streamMeasure,
-      Measure.infinitePi_map_curry_symm (fun (_ : ℕ) (a : α) ↦ ν a),
-      Measure.map_infinitePi_infinitePi_of_inj hg,
-      Measure.infinitePi_map_curry (fun (_ : ℕ) (p : Σ a, Fin (r a)) ↦ ν p.1)]
-    simp_rw [designLaw_def, Measure.infinitePi_eq_pi]
+    rw [Bandits.streamMeasure]
+    exact map_infinitePi_designLaw_of_inj (fun a ↦ ν a) hg
   have hsnd : HasLaw Prod.snd (Bandits.streamMeasure ν) (Bandits.ArrayModel.arrayMeasure ν) := by
     rw [Bandits.ArrayModel.arrayMeasure]
     exact hasLaw_snd_prod _ _
-  have hmeas : Measurable fun (x : ℕ → α → 𝓧) j p ↦ x (g (j, p)).1 (g (j, p)).2 :=
-    Measurable.of_eval fun j ↦ Measurable.of_eval fun p ↦
-      (measurable_pi_apply _).comp (measurable_pi_apply _)
+  have hmeas : Measurable fun (x : ℕ → α → 𝓧) j (p : Σ a, Fin (r a)) ↦ x (g j p) p.1 := by
+    fun_prop
   have hact := (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit
     (Algorithm.ofSeq (blockSchedule r) : Algorithm Unit α 𝓧) ν).action_ofSeq_ae_all_eq
   refine ((⟨hmeas.aemeasurable, hlaw⟩ : HasLaw _ _ _).comp hsnd).congr ?_

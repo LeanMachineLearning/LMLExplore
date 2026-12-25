@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Algebra.BigOperators.Expect

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Statlib.EValues.RIPr
+import LMLExplore.InformationTheory.KullbackLeibler.WithDensity
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
@@ -288,24 +289,10 @@ omit [IsFiniteMeasure ν] in
 the divergence: `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`. -/
 theorem klIntegral_smul_right [SigmaFinite ν] {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
     klIntegral μ (c • ν) = klIntegral μ ν - ((Real.log c.toReal * μ.real univ : ℝ) : EReal) := by
-  by_cases h_ac : μ ≪ ν
-  swap
-  · rw [klIntegral_of_not_ac h_ac, klIntegral_of_not_ac fun h ↦ h_ac
-      (h.trans Measure.smul_absolutelyContinuous), EReal.top_sub_coe]
-  have h_eq := llr_smul_right h_ac c hc0 hc
-  by_cases h_int : Integrable (llr μ ν) μ
-  · have h_int' : Integrable (llr μ (c • ν)) μ :=
-      (integrable_congr h_eq).2 (h_int.sub (integrable_const _))
-    rw [klIntegral_of_ac_of_integrable (h_ac.trans (Measure.absolutelyContinuous_smul hc0)) h_int',
-      klIntegral_of_ac_of_integrable h_ac h_int, integral_congr_ae h_eq,
-      integral_sub h_int (integrable_const _)]
-    simp [mul_comm]
-  · -- the log-likelihood ratios differ by a constant, so neither is integrable
-    have h_int' : ¬ Integrable (llr μ (c • ν)) μ := fun h ↦ h_int <|
-      (((integrable_congr h_eq).1 h).add (integrable_const (Real.log c.toReal))).congr
-        (ae_of_all _ fun x ↦ sub_add_cancel _ _)
-    rw [klIntegral_of_not_integrable h_int', klIntegral_of_not_integrable h_int,
-      EReal.top_sub_coe]
+  have : SigmaFinite (ν.withDensity fun _ ↦ c) := .withDensity_of_ne_top' fun _ ↦ hc
+  rw [← withDensity_const, klIntegral_withDensity_right aemeasurable_const
+    (ae_of_all _ fun _ ↦ hc0) (integrable_const _)]
+  simp [mul_comm]
 
 end KLIntegral
 
@@ -356,11 +343,9 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   by_cases h0 : ∃ i, ν i = 0
   · -- a factor `ν i` is zero, and both sides are `⊤`
     obtain ⟨i, hi⟩ := h0
-    have hpi : Measure.pi ν = 0 := by
-      rw [← Measure.measure_univ_eq_zero, Measure.pi_univ]
-      exact Finset.prod_eq_zero (Finset.mem_univ i) (by simp [hi])
-    rw [hpi, klIntegral_zero_right, ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi,
-      klIntegral_zero_right, EReal.top_add_of_ne_bot]
+    rw [Measure.pi_eq_zero hi, klIntegral_zero_right,
+      ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi, klIntegral_zero_right,
+      EReal.top_add_of_ne_bot]
     exact EReal.sum_ne_bot.2 fun j _ ↦ klIntegral_ne_bot _ _
   simp only [not_exists] at h0
   -- write `ν i = c i • P i` with a probability measure `P i`
@@ -372,9 +357,8 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
     ⟨by simp [P, c, ENNReal.inv_mul_cancel (hc0 i) (hc i)]⟩
   have hνP (i : ι) : ν i = c i • P i := by
     simp only [P, smul_smul, ENNReal.mul_inv_cancel (hc0 i) (hc i), one_smul]
-  have (i : ι) : IsFiniteMeasure (c i • P i) := by rw [← hνP i]; infer_instance
   have hpi : Measure.pi ν = (∏ i, c i) • Measure.pi P := by
-    rw [← Measure.pi_smul]
+    rw [← Measure.pi_smul hc]
     exact congrArg Measure.pi (funext hνP)
   -- `klIntegral (μ i) (c i • P i) = klDiv (μ i) (P i) - log (c i)`, also for the products
   have hlog : -Real.log (∏ i, c i).toReal = ∑ i, -Real.log (c i).toReal := by

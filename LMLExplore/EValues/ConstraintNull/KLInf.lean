@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.ConstraintNull.CompleteClass
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 
