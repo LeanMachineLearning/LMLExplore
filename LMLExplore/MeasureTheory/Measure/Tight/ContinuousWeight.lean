@@ -41,7 +41,7 @@ open scoped ENNReal NNReal Topology
 namespace MeasureTheory
 
 variable {X ι : Type*} [TopologicalSpace X] {mX : MeasurableSpace X} [RegularSpace X]
-  [LocallyCompactSpace X] [BorelSpace X] {μs : ι → Measure X}
+  [LocallyCompactSpace X] [OpensMeasurableSpace X] {μs : ι → Measure X}
 
 /-- For measures `μs i` with bounded masses on each compact set, some continuous function with
 compact support is positive on the compact set `K`, is at most `ε`, and has an integral at most `ε`

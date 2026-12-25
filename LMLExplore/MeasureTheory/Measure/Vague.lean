@@ -8,13 +8,14 @@ module
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.Regular
 public import Mathlib.Topology.ContinuousMap.CompactlySupported
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.Regular
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.Tight.ContinuousWeight
 import Mathlib.MeasureTheory.Integral.CompactlySupported
 import Mathlib.MeasureTheory.Integral.Regular
 import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 import Mathlib.Topology.Metrizable.Urysohn
-import Mathlib.Topology.UrysohnsLemma
 import TauCeti.MeasureTheory.Measure.Prokhorov
 
 /-!
@@ -78,7 +79,7 @@ every locally finite measure is regular, and the regularity assumptions are inst
 public section
 
 open Filter Set TopologicalSpace
-open scoped BoundedContinuousFunction CompactlySupported ENNReal Topology
+open scoped CompactlySupported ENNReal Topology
 
 namespace MeasureTheory
 
@@ -207,43 +208,7 @@ theorem FiniteMeasure.tendstoVaguely_of_tendsto {μs : ι → FiniteMeasure X} {
     (h : Tendsto μs l (𝓝 μ)) : TendstoVaguely (fun i ↦ (μs i : Measure X)) l μ :=
   fun f ↦ tendsto_iff_forall_integral_tendsto.1 h f.toBoundedContinuousFunction
 
-/-- Multiplying `f` by a function `χ` with values in `[0, 1]` changes its integral by at most the
-product of `‖f‖` and of the integral of `1 - χ`. -/
-private lemma abs_integral_sub_integral_mul_le [IsFiniteMeasure ν] (f : X →ᵇ ℝ) {χ : C_c(X, ℝ)}
-    (hχ : ∀ x, χ x ∈ Icc 0 1) :
-    |∫ x, f x ∂ν - ∫ x, χ x * f x ∂ν| ≤ ‖f‖ * (ν.real univ - ∫ x, χ x ∂ν) := by
-  have hf : Integrable f ν := f.integrable ν
-  have hχf : Integrable (fun x ↦ χ x * f x) ν :=
-    hf.bdd_mul (c := 1) χ.continuous.aestronglyMeasurable (.of_forall fun x ↦ by
-      simpa [abs_le] using ⟨by linarith [(hχ x).1], (hχ x).2⟩)
-  have h1χ : Integrable (fun x ↦ 1 - χ x) ν := (integrable_const _).sub χ.integrable
-  have h1 : ν.real univ - ∫ x, χ x ∂ν = ∫ x, 1 - χ x ∂ν := by
-    simp [integral_sub (integrable_const _) (χ.integrable (μ := ν))]
-  rw [← integral_sub hf hχf, h1, ← integral_const_mul, ← Real.norm_eq_abs]
-  refine norm_integral_le_of_norm_le (h1χ.const_mul _) (.of_forall fun x ↦ ?_)
-  have h2 : f x - χ x * f x = f x * (1 - χ x) := by ring
-  rw [h2, norm_mul, Real.norm_of_nonneg (sub_nonneg.2 (hχ x).2)]
-  exact mul_le_mul_of_nonneg_right (f.norm_coe_le_norm x) (sub_nonneg.2 (hχ x).2)
-
 variable [RegularSpace X] [LocallyCompactSpace X]
-
-/-- The mass of a finite measure is approximated by the integrals of the continuous functions with
-compact support and values in `[0, 1]`. -/
-private lemma exists_measureReal_univ_sub_integral_lt [IsFiniteMeasure ν]
-    [ν.InnerRegularCompactLTTop] {η : ℝ} (hη : 0 < η) :
-    ∃ χ : C_c(X, ℝ), (∀ x, χ x ∈ Icc 0 1) ∧ ν.real univ - ∫ x, χ x ∂ν < η := by
-  obtain ⟨K, -, hK, hKη⟩ := MeasurableSet.univ.exists_isCompact_lt_add (measure_ne_top ν univ)
-    (ENNReal.ofReal_pos.2 hη).ne'
-  obtain ⟨χ, hχ1, hχ⟩ : ∃ χ : C_c(X, ℝ), EqOn χ 1 K ∧ ∀ x, χ x ∈ Icc 0 1 :=
-    let ⟨χ, hχ1, hχc, _, hχ⟩ :=
-      exists_continuousMap_one_of_isCompact_subset_isOpen hK isOpen_univ (subset_univ K)
-    ⟨⟨χ, hχc⟩, hχ1, hχ⟩
-  refine ⟨χ, hχ, sub_lt_iff_lt_add'.2 ?_⟩
-  refine ENNReal.toReal_lt_of_lt_ofReal ?_
-  rw [ENNReal.ofReal_add (integral_nonneg fun x ↦ (hχ x).1) hη.le]
-  refine hKη.trans_le ?_
-  gcongr
-  exact χ.integrable.measure_le_integral (.of_forall fun x ↦ (hχ x).1) fun x hx ↦ (hχ1 hx).ge
 
 /-- **Vague convergence and convergence of the masses.** On a locally compact regular space, finite
 measures converge in distribution to a finite measure `μ`, inner regular for compact sets, if and
@@ -258,19 +223,27 @@ theorem FiniteMeasure.tendsto_iff_tendstoVaguely_and_tendsto_mass {μs : ι → 
     simpa using NNReal.tendsto_coe.2 hm
   -- A function `χ` with compact support whose integral is close to the mass of the limit.
   obtain ⟨η, hη, hηε⟩ := exists_pos_mul_lt (by positivity : 0 < ε / 4) ‖f‖
-  obtain ⟨χ, hχ, hχμ⟩ := exists_measureReal_univ_sub_integral_lt (ν := (μ : Measure X)) hη
-  have hχε : ‖f‖ * ((μ : Measure X).real univ - ∫ x, χ x ∂μ) < ε / 4 := by
+  obtain ⟨χ, -, hχ, hχμ⟩ := isOpen_univ.exists_compactlySupported_measureReal_sub_integral_lt
+    (measure_ne_top (μ : Measure X) univ) hη
+  have hχε : ((μ : Measure X).real univ - ∫ x, χ x ∂μ) * ‖f‖ < ε / 4 := by
+    rw [mul_comm]
     refine lt_of_le_of_lt ?_ hηε
     gcongr
+  -- Multiplying `f` by `χ` changes its integral by at most the mass that `χ` misses.
+  have hfχ (ν : Measure X) [IsFiniteMeasure ν] :
+      |∫ x, f x ∂ν - ∫ x, χ x * f x ∂ν| ≤ (ν.real univ - ∫ x, χ x ∂ν) * ‖f‖ :=
+    norm_integral_sub_integral_smul_le (f.integrable ν).aestronglyMeasurable
+      (.of_forall f.norm_coe_le_norm) χ.integrable (.of_forall fun x ↦ (hχ x).2)
   let g : C_c(X, ℝ) := ⟨χ.toContinuousMap * f.toContinuousMap, χ.hasCompactSupport.mul_right⟩
-  filter_upwards [((hm'.sub (h χ)).const_mul ‖f‖).eventually_lt_const hχε,
+  filter_upwards [((hm'.sub (h χ)).mul_const ‖f‖).eventually_lt_const hχε,
     Metric.tendsto_nhds.1 (h g) (ε / 2) (half_pos hε)] with i hi hgi
-  have h1 := abs_integral_sub_integral_mul_le (ν := (μs i : Measure X)) f hχ
-  have h2 := abs_integral_sub_integral_mul_le (ν := (μ : Measure X)) f hχ
   have hg (ν : Measure X) : ∫ x, g x ∂ν = ∫ x, χ x * f x ∂ν := by simp [g]
   rw [Real.dist_eq] at hgi ⊢
   rw [hg, hg] at hgi
-  simp only [abs_lt, abs_le] at *
+  -- The three errors are less than `ε / 4`, `ε / 2` and `ε / 4`.
+  have h1 := (hfχ (μs i)).trans_lt hi
+  have h2 := (hfχ μ).trans_lt hχε
+  rw [abs_lt] at h1 h2 hgi ⊢
   constructor <;> linarith
 
 /-- On a locally compact regular space, probability measures converge in distribution to a
