@@ -118,12 +118,15 @@ members have bounded masses, for example probability measures, the smallest rela
 theorem convexOn_klInf (hC : C ≠ ∞) (hS : ∀ P ∈ S, P univ ≤ C) (hS_conv : Convex ℝ≥0∞ S) :
     ConvexOn ℝ≥0∞ {Q | IsFiniteMeasure Q} fun Q ↦ klInf Q S := by
   have hS_fin (P : Measure Ω) (hP : P ∈ S) : IsFiniteMeasure P := ⟨(hS P hP).trans_lt hC.lt_top⟩
-  refine ⟨fun Q₀ (_ : IsFiniteMeasure Q₀) Q₁ (_ : IsFiniteMeasure Q₁) a b _ _ hab ↦ ?_,
-    fun Q₀ (_ : IsFiniteMeasure Q₀) Q₁ (_ : IsFiniteMeasure Q₁) a b _ _ hab ↦ ?_⟩
+  refine ⟨fun Q₀ hQ₀ Q₁ hQ₁ a b _ _ hab ↦ ?_, fun Q₀ hQ₀ Q₁ hQ₁ a b _ _ hab ↦ ?_⟩
   all_goals
+    rw [Set.mem_ofPred_eq] at hQ₀ hQ₁
     lift a to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add)
     lift b to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self)
-  · exact inferInstanceAs (IsFiniteMeasure (a • Q₀ + b • Q₁))
+  · have := Q₀.smul_finite (ENNReal.coe_ne_top (r := a))
+    have := Q₁.smul_finite (ENNReal.coe_ne_top (r := b))
+    rw [Set.mem_ofPred_eq]
+    infer_instance
   · have (i : Fin 2) : IsFiniteMeasure (![Q₀, Q₁] i) := by fin_cases i <;> assumption
     simpa using klInf_finsetSum_smul_le hS_fin hS_conv (Q := ![Q₀, Q₁]) (s := .univ)
       (c := ![a, b]) (by simpa using mod_cast hab) (.inl fun _ _ ↦ klInf_ne_bot hC hS)
