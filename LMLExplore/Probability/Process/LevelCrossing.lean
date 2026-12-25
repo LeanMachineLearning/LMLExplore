@@ -188,8 +188,8 @@ private lemma toENNReal_log_inv_mul_le_toENNReal_hittingAfter {c : ℝ} (hc : 0 
   calc (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹
   _ ≤ ENNReal.ofReal (c * n) * ENNReal.ofReal c⁻¹ := by gcongr
   _ = ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) := by
-    rw [hn, ENat.toENNReal_withTop_natCast, ← ENNReal.ofReal_mul (by positivity),
-      mul_right_comm, mul_inv_cancel₀ hc.ne', one_mul, ENNReal.ofReal_natCast]
+    rw [hn, ← ENNReal.ofReal_mul (by positivity)]
+    simp [mul_right_comm, hc.ne']
 
 /-- **A process that grows slowly reaches the levels late, pathwise.** If the logarithm of `E n ω`
 grows at most at the rate `L`, in the sense that `limsup (1/n) log (E n ω) ≤ L`, and every value
