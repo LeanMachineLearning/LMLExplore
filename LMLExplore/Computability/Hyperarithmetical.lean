@@ -8,6 +8,8 @@ module
 public import Mathlib.Computability.Reduce
 public import TauCeti.Computability.Hierarchy.Basic
 public import TauCeti.SetTheory.Descriptive.Tree
+import LMLExplore.Computability.Reduce
+import LMLExplore.Computability.SingleOracle.Evaln
 import TauCeti.Computability.Hierarchy.One
 import TauCeti.Computability.RE
 import TauCeti.Computability.SingleOracle.Primrec
@@ -133,12 +135,10 @@ theorem isSigmaOneOne_iff_exists_branch : IsSigmaOneOne p ↔
   have hT (a : α) (s : List ℕ) : s ∈ T a ↔ ∀ t, t <+: s → R (a, t) := Iff.rfl
   refine ⟨T, ?_, fun a ↦ (hp a).trans (.trans ?_ Tree.not_isWellFounded_iff.symm)⟩
   · have h1 : ComputablePred fun x : (α × List ℕ) × ℕ ↦ ¬ R (x.1.1, x.1.2.take x.2) :=
-      (ComputablePred.computable_of_manyOneReducible (.mk R
-        ((Primrec.fst.comp Primrec.fst).pair
-          (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to_comp) hR).not
-    refine (ComputablePred.computable_of_manyOneReducible (.mk _
-      (Primrec.id.pair (Primrec.succ.comp (Primrec.list_length.comp Primrec.snd))).to_comp)
-      (h1.exists_lt (p := fun x n ↦ ¬ R (x.1, x.2.take n)))).not.of_eq fun x ↦ ?_
+      (hR.comp ((Primrec.fst.comp Primrec.fst).pair
+        (Primrec.list_take.comp Primrec.snd (Primrec.snd.comp Primrec.fst))).to_comp).not
+    refine ((h1.exists_lt (p := fun x n ↦ ¬ R (x.1, x.2.take n))).comp (Primrec.id.pair
+      (Primrec.succ.comp (Primrec.list_length.comp Primrec.snd))).to_comp).not.of_eq fun x ↦ ?_
     simp only [hT, not_exists, not_and, not_not, id, Nat.lt_succ_iff]
     refine ⟨fun h t ht ↦ ?_, fun h n _ ↦ h _ (x.2.take_prefix n)⟩
     rw [List.prefix_iff_eq_take.1 ht]
@@ -160,13 +160,11 @@ lemma IsSigmaOneOne.of_eq (hp : IsSigmaOneOne p) (hpq : ∀ a, p a ↔ q a) : Is
 lemma IsSigmaOneOne.preimage (hp : IsSigmaOneOne p) {f : β → α} (hf : Computable f) :
     IsSigmaOneOne fun b ↦ p (f b) := by
   obtain ⟨T, hT, hp⟩ := hp
-  exact ⟨fun b ↦ T (f b), ComputablePred.computable_of_manyOneReducible
-    (.mk (fun x : α × List ℕ ↦ x.2 ∈ T x.1) ((hf.comp .fst).pair .snd)) hT, fun b ↦ hp (f b)⟩
+  exact ⟨fun b ↦ T (f b), hT.comp ((hf.comp .fst).pair .snd), fun b ↦ hp (f b)⟩
 
 /-- A computable predicate is `Σ¹₁`. -/
 lemma _root_.ComputablePred.isSigmaOneOne (hp : ComputablePred p) : IsSigmaOneOne p :=
-  isSigmaOneOne_iff_exists_branch.2 ⟨fun x ↦ p x.1,
-    ComputablePred.computable_of_manyOneReducible (.mk p .fst) hp, fun a ↦ by simp⟩
+  isSigmaOneOne_iff_exists_branch.2 ⟨fun x ↦ p x.1, hp.comp .fst, fun a ↦ by simp⟩
 
 /-- If `p` is `Σ¹₁` and `f` is a computable function with optional values, then "`p (a, c)` holds
 for the value `c` of `f a`, if there is one" is `Σ¹₁`. -/
@@ -176,8 +174,8 @@ private lemma IsSigmaOneOne.forall_mem_option {p : α × β → Prop} (hp : IsSi
   refine isSigmaOneOne_iff_exists_branch.2 ⟨fun x ↦ ∀ c ∈ f x.1, R ((x.1, c), x.2), ?_, fun a ↦ ?_⟩
   · refine (ComputablePred.exists_eq_some_and (f := fun x : α × List ℕ ↦ f x.1)
       (q := fun x c ↦ ¬ R ((x.1, c), x.2)) (hf.comp .fst) ?_).not.of_eq fun x ↦ by simp
-    exact (ComputablePred.computable_of_manyOneReducible (.mk R (((Primrec.fst.comp
-      Primrec.fst).pair Primrec.snd).pair (Primrec.snd.comp Primrec.fst)).to_comp) hR).not
+    exact (hR.comp (((Primrec.fst.comp Primrec.fst).pair Primrec.snd).pair
+      (Primrec.snd.comp Primrec.fst)).to_comp).not
   · cases h : f a with
     | none => simp [h]
     | some c => simpa [h] using hp (a, c)
@@ -206,10 +204,10 @@ theorem IsSigmaOneOne.exists_branch {p : α × List ℕ → Prop} (hp : IsSigmaO
     v x.2.length.unpair.1 x.2.length.unpair.2 x.2), ?_, fun a ↦ ?_⟩
   · have h1 : Primrec fun x : α × List ℕ ↦ x.2.length.unpair :=
       Primrec.unpair.comp (Primrec.list_length.comp Primrec.snd)
-    refine ComputablePred.computable_of_manyOneReducible (.mk R (Primrec.to_comp
+    refine hR.comp (Primrec.to_comp
       ((Primrec.fst.pair (Primrec.list_map (Primrec.list_take.comp (Primrec.fst.comp h1)
         Primrec.snd) (Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)).to₂)).pair
-        (Primrec.list_map (Primrec.list_range.comp (Primrec.snd.comp h1)) ?_)))) hR
+        (Primrec.list_map (Primrec.list_range.comp (Primrec.snd.comp h1)) ?_)))
     exact Primrec.snd.comp (Primrec.unpair.comp ((Primrec.list_getD 0).comp
       (Primrec.snd.comp Primrec.fst)
       (Primrec₂.natPair.comp (Primrec.fst.comp (h1.comp Primrec.fst)) Primrec.snd)))
@@ -342,32 +340,6 @@ section Oracle
 
 open TauCeti.Oracle.Single
 
-/-- The values of a program relative to an oracle `O` are the outputs of its bounded runs against
-the finite tables of optional answers in which every answer is a value of `O`. -/
-private lemma mem_eval_iff_exists_table {O : ℕ →. ℕ} {c : Code} {n y : ℕ} :
-    y ∈ Code.eval O c n ↔ ∃ t : List (Option ℕ) × ℕ,
-      (∀ w : ℕ × ℕ, t.1.getD w.1 none = some w.2 → w.2 ∈ O w.1) ∧
-        (Code.evaln (fun z ↦ t.1.getD z none) t.2 c n).map Code.Halt.output = some y := by
-  classical
-  simp only [Option.map_eq_some_iff]
-  constructor
-  · intro h
-    obtain ⟨k, d, hd, hdy⟩ := Code.exists_evaln_eq_some_of_mem_eval
-      (σ := fun z ↦ (O z).toOption) (fun z y ↦ Part.mem_toOption.2) h
-    have hget {z : ℕ} (hz : z < k) :
-        ((List.range k).map fun z ↦ (O z).toOption).getD z none = (O z).toOption := by
-      simp [List.getD_eq_getElem?_getD, hz]
-    refine ⟨((List.range k).map fun z ↦ (O z).toOption, k), fun w hw ↦ ?_, d,
-      Code.evaln_eq_some_of_eqOn hd fun z hz ↦ ?_, hdy⟩
-    · have hk : w.1 < k := by
-        by_contra hk
-        simp [List.getD_eq_getElem?_getD, hk] at hw
-      rw [hget hk] at hw
-      exact Part.mem_toOption.1 hw
-    · exact (hget ((Set.mem_Iio.1 hz).trans_le (Code.evaln_use_le hd))).symm
-  · rintro ⟨t, ht, d, hd, rfl⟩
-    exact Code.evaln_sound hd fun z _ y hy ↦ ht (z, y) hy
-
 /-- **Computability from a `Σ¹₁` oracle.** If the graph of the partial function `g` is `Σ¹₁`, the
 graph of every partial function recursive in `g` is `Σ¹₁`. -/
 theorem isSigmaOneOne_graph_of_recursiveIn {g : ℕ →. ℕ}
@@ -392,9 +364,10 @@ theorem isSigmaOneOne_graph_of_recursiveIn {g : ℕ →. ℕ}
         ((Primrec.const c).pair (Primrec.encode.comp (Primrec.fst.comp Primrec.fst))))))
       (Code.Halt.primrec_output.comp Primrec.snd).to₂) (Primrec.option_some.comp
         (Primrec.encode.comp (Primrec.snd.comp Primrec.fst)))).computablePred
-  refine (h1.and h2.isSigmaOneOne).exists.of_eq fun x ↦
-    (mem_eval_iff_exists_table (n := encode x.1) (y := encode x.2)).symm.trans ?_
-  simp [hc]
+  refine (h1.and h2.isSigmaOneOne).exists.of_eq fun x ↦ ?_
+  have hx : encode x.2 ∈ Code.eval g c (encode x.1) ↔ x.2 ∈ f x.1 := by simp [hc]
+  rw [← hx, Code.mem_eval_iff_exists_evaln_getD]
+  simp only [Prod.exists, Prod.forall, Option.map_eq_some_iff]
 
 /-- **A predicate computable from a hyperarithmetical oracle is hyperarithmetical.** The oracle is a
 partial function `g` with a `Σ¹₁` graph. For a total `g` this asks that the graph is
