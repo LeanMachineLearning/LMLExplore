@@ -37,6 +37,8 @@ probability, and on a finite space the mean of a function of its first states is
   measurable singletons.
 * `ProbabilityTheory.Kernel.markovChainKernel_map_shift_iterate`: started from `x`, the path
   shifted by `n` steps is the chain started from the law `(κ ^ n) x`.
+* `MeasureTheory.Measure.lintegral_markovChainLaw`: the integral of a function `f ≥ 0` of the path
+  is the integral over the initial law of its integrals for the chains started at fixed states.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
@@ -110,6 +112,16 @@ open ProbabilityTheory Kernel
 
 variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKernel κ]
   {ν : Measure α} [IsProbabilityMeasure ν]
+
+/-- The integral of a function `f ≥ 0` of the path of the chain with initial law `ν` is the integral
+over `ν` of its integrals for the chains started at fixed states. The initial measure `ν` is
+arbitrary. -/
+theorem lintegral_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkovKernel κ]
+    {f : (ℕ → α) → ℝ≥0∞} (hf : AEMeasurable f (markovChainLaw ν κ)) :
+    ∫⁻ ω, f ω ∂markovChainLaw ν κ = ∫⁻ x, ∫⁻ ω, f ω ∂markovChainLaw (Measure.dirac x) κ ∂ν := by
+  rw [Measure.markovChainLaw_eq_comp] at hf ⊢
+  simpa only [markovChainKernel_apply] using
+    Measure.lintegral_bind κ.markovChainKernel.aemeasurable hf
 
 /-- The next state of the chain has conditional law `κ` from the last state, given the prefix of
 the path: the conditional-distribution form of
