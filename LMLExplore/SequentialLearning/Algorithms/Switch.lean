@@ -113,9 +113,12 @@ the algorithm `alg' x` that it chooses. -/
 lemma after_switch (x : Hist 𝓞 𝓐 𝓨 m) : (alg.switch m alg' halg').after x = alg' x := by
   refine Algorithm.ext (funext fun n ↦ Kernel.ext fun (h, o) ↦ ?_)
   have hx : (fun i ↦ Fin.append x h (Fin.castLE (Nat.le_add_right m n) i)) = x :=
-    funext fun i ↦ Fin.append_left x h i
+    funext fun i ↦ Fin.append_left' x h i
   rw [policy_after_apply, policy_switch_apply_of_le (Nat.le_add_right m n), hx]
-  exact policy_apply_congr _ (Nat.add_sub_cancel_left ..) (fun i ↦ Fin.append_right x h _) o
+  refine policy_apply_congr _ (Nat.add_sub_cancel_left ..) (fun i ↦ ?_) o
+  rw [← Fin.append_right x h]
+  refine congrArg (Fin.append x h) (Fin.ext ?_)
+  simp only [Fin.val_natAdd, Fin.val_cast]
 
 /-- **A choice among countably many algorithms.** For a measurable index `d` with values in a
 countable type, the policies of the algorithm `alg (d x)` depend measurably on `x` and on the
