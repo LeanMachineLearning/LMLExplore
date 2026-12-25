@@ -10,6 +10,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.Null.PrefixBet
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 
 /-!
 # E-processes for an i.i.d. null grow at most at the bipolar rate, almost surely
@@ -724,29 +725,9 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
       (adapted_shiftMixture hF) hae
     rw [← hdeq, EReal.coe_le_coe_iff] at h
     linarith
-  have key' : ∀ᵐ ω ∂μ, ∀ k : ℕ, ∀ᶠ n in atTop,
-      F n ω < ENNReal.ofReal (Real.exp (n * (d + 1 / ((k : ℝ) + 1)))) :=
-    ae_all_iff.2 fun k ↦ key _ (lt_add_of_pos_right _ (by positivity))
-  filter_upwards [key'] with ω hω
-  refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
-  induction c using EReal.rec with
-  | bot => exact absurd hc not_lt_bot
-  | top => exact le_top
-  | coe c =>
-    rw [← hdeq, EReal.coe_lt_coe_iff] at hc
-    obtain ⟨k, hk⟩ := exists_nat_one_div_lt (sub_pos.2 hc)
-    refine limsup_le_of_le (by isBoundedDefault) (((hω k).and (eventually_ge_atTop 1)).mono
-      fun n hn ↦ ?_)
-    obtain ⟨hn, hn1⟩ := hn
-    rw [EReal.div_le_iff_le_mul (by exact_mod_cast hn1) (EReal.natCast_ne_top n)]
-    calc ENNReal.log (F n ω)
-    _ ≤ ENNReal.log (ENNReal.ofReal (Real.exp (n * (d + 1 / ((k : ℝ) + 1))))) :=
-      ENNReal.log_le_log hn.le
-    _ = ((n * (d + 1 / ((k : ℝ) + 1)) : ℝ) : EReal) := by
-      rw [ENNReal.log_ofReal_exp]
-    _ ≤ n * c := by
-      rw [← EReal.coe_natCast, ← EReal.coe_mul, EReal.coe_le_coe_iff]
-      exact mul_le_mul_of_nonneg_left (by linarith) (Nat.cast_nonneg n)
+  -- the upper limit is `expGrowthSup (F · ω)` by definition
+  exact ae_expGrowthSup_le_iff.2 fun L hL ↦
+    (key L (by rwa [← hdeq, EReal.coe_lt_coe_iff] at hL)).mono fun _ hω ↦ hω.mono fun _ ↦ le_of_lt
 
 /-- **No sequence of `n`-sample e-variables grows faster than the bipolar rate, almost surely.**
 For every sequence of `n`-sample e-variables `M n` for the i.i.d. laws of the members of `S₁`,

@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
-import LMLExplore.EValues.Utility.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
@@ -24,10 +23,7 @@ logarithm.
 
 For probability measures `μ` and `ν` with `ν` singular to `μ`, and `ε ≤ 1`, the relative entropy
 from `μ` to the mixture `(1 - ε) ν + ε μ` is equal to `log (1 / ε)`: the density of `μ` with respect
-to the mixture is `1 / ε` on a set that carries `μ` and that `ν` does not charge. The lower bound
-uses Statlib's variational form of the relative entropy, the maximal expected logarithm of an
-e-variable for the singleton null (`maxUtility_singleton_eq_klDiv`): `1 / ε` times the indicator of
-that set is an e-variable for the mixture.
+to the mixture is `1 / ε` on a set that carries `μ` and that `ν` does not charge.
 
 In the other direction, the relative entropy from the mixture `(1 - ε) ν + ε μ` to its component
 `ν` is `o(ε)` as `ε → 0⁺` when `KL(μ ‖ ν)` is finite. With `r` the density of `μ` with respect to
@@ -52,13 +48,14 @@ the perturbation does not contribute at first order.
 
 ## Implementation notes
 
-`klDiv_mixture_of_mutuallySingular` and its proof are adapted from the helper
-`klDiv_mixture_eq_log_inv` of `EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the
-paper project `RemyDegenne/evalues_research` (same author), with its separating set replaced by the
-hypothesis `ν ⟂ₘ μ`. `klDiv_le_klDiv_add_log_inv_mul_of_smul_le` is adapted from the helper
-`klDiv_le_klDiv_add_log_of_smul_le` of `EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`)
-in the same project, which is for probability measures on `ℝ`; the proof here uses the monotonicity
-of `klIntegral` in its second argument instead of e-variables.
+`klDiv_mixture_of_mutuallySingular` is adapted from the helper `klDiv_mixture_eq_log_inv` of
+`EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the paper project
+`RemyDegenne/evalues_research` (same author), with its separating set replaced by the hypothesis
+`ν ⟂ₘ μ`; the proof here replaces an e-variable by the fact that `klIntegral μ` depends on the
+mixture only through its part `ε • μ`. `klDiv_le_klDiv_add_log_inv_mul_of_smul_le` is adapted from
+the helper `klDiv_le_klDiv_add_log_of_smul_le` of `EValuesResearch/Results/DesignWeak.lean` (commit
+`cb8238f`) in the same project, which is for probability measures on `ℝ`; the proof here uses the
+monotonicity of `klIntegral` in its second argument instead of e-variables.
 -/
 
 public section
@@ -113,22 +110,13 @@ probability measure `ν` singular to `μ` is `log (1 / ε)`, for `ε ≤ 1`. It 
 theorem klDiv_mixture_of_mutuallySingular {μ ν : Measure 𝓧} [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] (hνμ : ν ⟂ₘ μ) {ε : ℝ≥0∞} (hε : ε ≤ 1) :
     ((klDiv μ ((1 - ε) • ν + ε • μ) : ℝ≥0∞) : EReal) = ENNReal.log ε⁻¹ := by
-  set P := (1 - ε) • ν + ε • μ with hP_def
-  have hP : IsProbabilityMeasure P := ⟨by simp [P, tsub_add_cancel_of_le hε]⟩
-  set t := hνμ.nullSet
-  have ht : MeasurableSet t := hνμ.measurableSet_nullSet
-  refine le_antisymm (coe_klDiv_le_log_inv_of_smul_le (Measure.le_add_left le_rfl)) ?_
-  -- `1 / ε` times the indicator of the set `t` charged by `μ` alone is an e-variable
-  have hX : IsEVar (t.indicator fun _ ↦ ε⁻¹) {P} := by
-    refine ⟨measurable_const.indicator ht, fun P' hP' ↦ ?_⟩
-    rw [Set.mem_singleton_iff.1 hP', lintegral_indicator_const ht]
-    calc ε⁻¹ * P t
-    _ = ε⁻¹ * (ε * μ t) := by simp [P, t, hνμ.measure_nullSet]
-    _ ≤ ε⁻¹ * ε := by gcongr; exact mul_le_of_le_one_right' prob_le_one
-    _ ≤ 1 := ENNReal.inv_mul_le_one ε
-  rw [← maxUtility_singleton_eq_klDiv]
-  exact (logUtility.eintegral_comp_indicator_const hνμ.measure_compl_nullSet ε⁻¹).symm.trans_le
-    (hX.eintegral_le_maxUtility μ logUtility)
+  have hε_top : ε ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hε
+  have := μ.smul_finite hε_top
+  have := ν.smul_finite (ENNReal.sub_ne_top ENNReal.one_ne_top : 1 - ε ≠ ∞)
+  -- the divergence to the mixture is the divergence to its part `ε • μ`
+  have h_sing : μ ⟂ₘ (1 - ε) • ν := hνμ.symm.mono_ac .rfl Measure.smul_absolutelyContinuous
+  rw [← klIntegral_eq_klDiv (by simp [tsub_add_cancel_of_le hε]), add_comm,
+    klIntegral_add_right_of_mutuallySingular h_sing, klIntegral_smul_right_self_eq_log_inv hε_top]
 
 /-- The relative entropy from the mixture `(1 - ε) • ν + ε • μ` to `ν`, for `μ ≪ ν` and `ε ≤ 1`, is
 the integral of `klFun` of its density `1 - ε + ε dμ/dν` with respect to `ν`. -/

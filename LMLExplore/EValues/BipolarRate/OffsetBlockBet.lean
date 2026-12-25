@@ -19,6 +19,7 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Analysis.PSeries
 
@@ -660,21 +661,11 @@ lemma ae_limsup_log_expBlockMixture_le (Q : Measure 𝓧) [IsProbabilityMeasure 
     (hr : ∀ j, (∫ x, v j x ∂Measure.pi (fun _ : Fin (m j) ↦ Q)) / m j ≤ r) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
       limsup (fun n : ℕ ↦ ENNReal.log (expBlockMixture m v B n ω) / (n : EReal)) atTop ≤ r := by
-  -- along the margins `ε = 1 / (p + 1)`
-  have hall : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ p : ℕ, ∀ᶠ n in atTop,
-      expBlockMixture m v B n ω ≤ ENNReal.ofReal (Real.exp (n * (r + 1 / (p + 1)))) :=
-    ae_all_iff.2 fun p ↦ ae_eventually_expBlockMixture_le Q hm hvm hvB hB hr0 hr (by positivity)
-  filter_upwards [hall] with ω hω
-  have hlim : Tendsto (fun p : ℕ ↦ (((r + 1 / (p + 1) : ℝ)) : EReal)) atTop (𝓝 (r : EReal)) := by
-    have h := tendsto_const_nhds (x := r).add (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))
-    rw [add_zero] at h
-    exact (continuous_coe_real_ereal.tendsto _).comp h
-  refine ge_of_tendsto' hlim fun p ↦ limsup_le_of_le (by isBoundedDefault) ?_
-  filter_upwards [hω p, eventually_gt_atTop 0] with n hn hn0
-  have hn0' : (0 : EReal) < n := by exact_mod_cast hn0
-  rw [EReal.div_le_iff_le_mul hn0' (EReal.natCast_ne_top n)]
-  refine (ENNReal.log_le_log hn).trans_eq ?_
-  rw [ENNReal.log_ofReal_exp, ← EReal.coe_natCast, ← EReal.coe_mul]
+  -- the upper limit is `expGrowthSup (expBlockMixture m v B · ω)` by definition
+  refine ae_expGrowthSup_le_iff.2 fun L hL ↦ ?_
+  have h := ae_eventually_expBlockMixture_le Q hm hvm hvB hB hr0 hr
+    (sub_pos.2 (EReal.coe_lt_coe_iff.1 hL))
+  simpa only [add_sub_cancel] using h
 
 end Growth
 
