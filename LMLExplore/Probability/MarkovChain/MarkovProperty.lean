@@ -10,6 +10,7 @@ public import Mathlib.Probability.HasCondDistrib
 public import TauCeti.Probability.MarkovChain.Filtered.Basic
 public import TauCeti.Probability.MarkovChain.MarkovProperty
 
+import LMLExplore.Probability.HasCondDistrib
 import TauCeti.Probability.MarkovChain.Filtered.Path
 
 /-!
@@ -139,11 +140,9 @@ theorem ae_forall_singleton_ne_zero_markovChainLaw {α : Type*} [MeasurableSpace
     [MeasurableSingletonClass α] [Countable α] (ν : Measure α) [SFinite ν] (κ : Kernel α α)
     [IsMarkovKernel κ] : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ (x n) {x (n + 1)} ≠ 0 := by
   refine ae_all_iff.2 fun n ↦ ?_
-  have h : ∀ᵐ z ∂(((markovChainLaw ν κ).map fun x ↦ x n) ⊗ₘ κ), κ z.1 {z.2} ≠ 0 :=
-    Measure.ae_compProd_of_ae_ae .of_discrete
-      (ae_of_all _ fun a ↦ (ae_iff_of_countable).2 fun _ hb ↦ hb)
-  rw [← markovChainLaw_map_pair_succ] at h
-  exact ae_of_ae_map (f := fun x : ℕ → α ↦ (x n, x (n + 1))) (by fun_prop) h
+  have h : HasCondDistrib (fun x : ℕ → α ↦ x (n + 1)) (fun x ↦ x n) κ (markovChainLaw ν κ) :=
+    ⟨by fun_prop, markovChainLaw_map_pair_succ ν κ n⟩
+  exact h.ae_apply_singleton_ne_zero
 
 end MeasureTheory.Measure
 
