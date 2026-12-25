@@ -95,6 +95,12 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
 * `ProbabilityTheory.isTestSupermartingale_lintegral`,
   `ProbabilityTheory.isTestMartingale_lintegral`: mixtures over a probability measure, for a null
   of s-finite measures.
+* `ProbabilityTheory.isTestSupermartingale_tsum_mul`,
+  `ProbabilityTheory.isTestMartingale_tsum_mul`: combinations of countably many test
+  (super)martingales with weights of sum at most one, for every null.
+* `ProbabilityTheory.exists_isTestSupermartingale_forall_mul_le`,
+  `ProbabilityTheory.exists_isTestMartingale_forall_mul_le`: some test (super)martingale is at least
+  a positive multiple of each member of a countable family.
 
 ## References
 
@@ -110,6 +116,9 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
   portfolio-based e-processes and their sequential hypothesis tests*, arXiv:2504.02818.
 * [HRMS20] S. R. Howard, A. Ramdas, J. McAuliffe and J. Sekhon, *Time-uniform Chernoff bounds via
   nonnegative supermartingales*, Probability Surveys 17 (2020), 257–317.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes, e-values
+  atlas and the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026;
+  written and refereed by AI agents.
 -/
 
 public section
@@ -971,5 +980,78 @@ theorem isTestMartingale_lintegral [IsProbabilityMeasure π] (hS : ∀ P ∈ S, 
   exact lintegral_congr fun θ ↦ (hM θ).setLIntegral_succ_eq P hP n s hs
 
 end Mixture
+
+section CountableMixture
+
+variable [Countable ι] {c : ι → ℝ≥0∞} {M : ι → ℕ → Ω → ℝ≥0∞}
+
+/-- `Measurable.tsum` for a σ-algebra that is not the ambient one. -/
+private lemma measurable_tsum_ennreal {m : MeasurableSpace Ω} {X : ι → Ω → ℝ≥0∞}
+    (hX : ∀ i, Measurable (X i)) : Measurable fun ω ↦ ∑' i, X i ω :=
+  Measurable.tsum hX
+
+/-- **Countable sums of `ℝ≥0∞`-valued supermartingales** are supermartingales. Unlike for
+`isENNSupermartingale_lintegral`, nothing is assumed on the measures of the null. -/
+theorem isENNSupermartingale_tsum (hM : ∀ i, IsENNSupermartingale (M i) ℱ S) :
+    IsENNSupermartingale (fun n ω ↦ ∑' i, M i n ω) ℱ S := by
+  refine ⟨fun n ↦ measurable_tsum_ennreal fun i ↦ (hM i).adapted n, fun P hP n s hs ↦ ?_⟩
+  rw [lintegral_tsum fun i ↦ ((hM i).measurable _).aemeasurable,
+    lintegral_tsum fun i ↦ ((hM i).measurable _).aemeasurable]
+  exact tsum_le_tsum fun i ↦ (hM i).setLIntegral_succ_le P hP n s hs
+
+/-- A countable combination with weights of sum at most one of functions with expectation at most
+`1` has expectation at most `1`. -/
+private lemma lintegral_tsum_mul_le_one (hc : ∑' i, c i ≤ 1) {X : ι → Ω → ℝ≥0∞}
+    (hX : ∀ i, Measurable (X i)) (h : ∀ i, ∫⁻ ω, X i ω ∂P ≤ 1) :
+    ∫⁻ ω, ∑' i, c i * X i ω ∂P ≤ 1 := by
+  rw [lintegral_tsum fun i ↦ ((hX i).const_mul _).aemeasurable]
+  refine (tsum_le_tsum fun i ↦ ?_).trans hc
+  rw [lintegral_const_mul _ (hX i)]
+  exact mul_le_of_le_one_right' (h i)
+
+/-- **Countable mixtures of test supermartingales.** A combination of countably many test
+supermartingales with weights of sum at most one is a test supermartingale
+[EVR26, e-values atlas]. -/
+theorem isTestSupermartingale_tsum_mul (hc : ∑' i, c i ≤ 1)
+    (hM : ∀ i, IsTestSupermartingale (M i) ℱ S) :
+    IsTestSupermartingale (fun n ω ↦ ∑' i, c i * M i n ω) ℱ S :=
+  ⟨isENNSupermartingale_tsum fun i ↦ (hM i).toIsENNSupermartingale.const_mul (c i), fun P hP ↦
+    lintegral_tsum_mul_le_one hc (fun i ↦ (hM i).measurable 0) fun i ↦
+      (hM i).lintegral_zero_le P hP⟩
+
+/-- **Countable mixtures of test martingales.** A combination of countably many test martingales
+with weights of sum at most one is a test martingale [EVR26, e-values atlas]. -/
+theorem isTestMartingale_tsum_mul (hc : ∑' i, c i ≤ 1) (hM : ∀ i, IsTestMartingale (M i) ℱ S) :
+    IsTestMartingale (fun n ω ↦ ∑' i, c i * M i n ω) ℱ S := by
+  refine ⟨fun n ↦ measurable_tsum_ennreal fun i ↦ ((hM i).adapted n).const_mul (c i), fun P hP ↦
+    lintegral_tsum_mul_le_one hc (fun i ↦ (hM i).measurable 0) fun i ↦
+      (hM i).lintegral_zero_le P hP, fun P hP n s hs ↦ ?_⟩
+  rw [lintegral_tsum fun i ↦ (((hM i).measurable _).const_mul _).aemeasurable,
+    lintegral_tsum fun i ↦ (((hM i).measurable _).const_mul _).aemeasurable]
+  refine tsum_congr fun i ↦ ?_
+  rw [lintegral_const_mul _ ((hM i).measurable _), lintegral_const_mul _ ((hM i).measurable _),
+    (hM i).setLIntegral_succ_eq P hP n s hs]
+
+variable (M) in
+/-- For countably many test supermartingales, some test supermartingale is at least a positive
+multiple of each of them [EVR26, e-values atlas]. -/
+theorem exists_isTestSupermartingale_forall_mul_le (hM : ∀ i, IsTestSupermartingale (M i) ℱ S) :
+    ∃ M' : ℕ → Ω → ℝ≥0∞, IsTestSupermartingale M' ℱ S ∧
+      ∀ i, ∃ c : ℝ≥0∞, c ≠ 0 ∧ ∀ n ω, c * M i n ω ≤ M' n ω := by
+  obtain ⟨c, hc0, hc⟩ := ENNReal.exists_pos_sum_of_countable' one_ne_zero ι
+  exact ⟨_, isTestSupermartingale_tsum_mul hc.le hM, fun i ↦ ⟨c i, (hc0 i).ne', fun n ω ↦
+    le_tsum (fun i ↦ c i * M i n ω) i⟩⟩
+
+variable (M) in
+/-- For countably many test martingales, some test martingale is at least a positive multiple of
+each of them [EVR26, e-values atlas]. -/
+theorem exists_isTestMartingale_forall_mul_le (hM : ∀ i, IsTestMartingale (M i) ℱ S) :
+    ∃ M' : ℕ → Ω → ℝ≥0∞, IsTestMartingale M' ℱ S ∧
+      ∀ i, ∃ c : ℝ≥0∞, c ≠ 0 ∧ ∀ n ω, c * M i n ω ≤ M' n ω := by
+  obtain ⟨c, hc0, hc⟩ := ENNReal.exists_pos_sum_of_countable' one_ne_zero ι
+  exact ⟨_, isTestMartingale_tsum_mul hc.le hM, fun i ↦ ⟨c i, (hc0 i).ne', fun n ω ↦
+    le_tsum (fun i ↦ c i * M i n ω) i⟩⟩
+
+end CountableMixture
 
 end ProbabilityTheory
