@@ -279,10 +279,8 @@ private lemma dist_pullCount_div_lt {Ω : Type*} {A : ℕ → Ω → α} {ω : �
   have hg (k : ℕ) (hk : t₀ ≤ k) : √(k : ℝ) - Fintype.card α / 2 ≤ 2 * ε * k := by
     have hk' : 1 / (4 * ε ^ 2) ≤ (k : ℝ) := ht₀.trans (Nat.cast_le.2 hk)
     rw [div_le_iff₀ (by positivity)] at hk'
-    have hsq : √(k : ℝ) ≤ 2 * ε * k := by
-      rw [sqrt_le_left (by positivity)]
-      nlinarith [Nat.cast_nonneg (α := ℝ) k]
-    linarith [show (0 : ℝ) ≤ Fintype.card α / 2 by positivity]
+    exact (sub_le_self _ (by positivity)).trans
+      (sqrt_le_mul_of_one_le_sq_mul (by positivity) (by linarith))
   refine (dist_pi_lt_iff (hε.trans_le (le_mul_of_one_le_left hε.le ?_) |>.trans_le hεη)).2
     fun a ↦ ?_
   · have : (1 : ℝ) ≤ Fintype.card α := Nat.one_le_cast.2 Fintype.card_pos

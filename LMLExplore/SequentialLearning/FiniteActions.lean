@@ -35,6 +35,7 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   round before which it had been pulled exactly `k` times.
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
+* `pullCount_add_le`: an arm is pulled at most `m` times during `m` rounds.
 * `pullCount_eq_card_filter_fin`: the number of pulls of an arm before round `n` is the number of
   rounds `i : Fin n` that play it.
 * `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
@@ -163,6 +164,15 @@ lemma exists_lt_action_eq_and_pullCount_eq {k : ℕ} (hk : k < pullCount A a n �
       split_ifs at hk with ha
       · exact ⟨n, n.lt_succ_self, ha, by omega⟩
       · omega
+
+/-- An arm is pulled at most `m` times during `m` rounds. -/
+lemma pullCount_add_le (a : α) (n m : ℕ) (ω : Ω) :
+    pullCount A a (n + m) ω ≤ pullCount A a n ω + m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [← add_assoc, pullCount_add_one]
+    split_ifs <;> omega
 
 /-- The number of pulls of arm `a` before round `n` is the number of rounds `i : Fin n` that play
 `a`. -/
