@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.SubGaussian.Null
 import LMLExplore.EValues.ConstraintNull.SharpTail
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
