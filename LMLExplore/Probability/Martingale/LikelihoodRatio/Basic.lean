@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.MeasureTheory.Measure.Decomposition.RNDerivTrim
+public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 import TauCeti.MeasureTheory.Measure.ProjectiveLimit.Nat
 
@@ -40,6 +41,10 @@ continuous probability measures.
   measure `Q` with `Q univ ≤ 1` against `P` is a test supermartingale for `P`.
 * `ProbabilityTheory.isTestMartingale_rnDeriv_trim`: it is a test martingale when `Q` is locally
   absolutely continuous with respect to `P`.
+* `ProbabilityTheory.isTestSupermartingale_likelihoodRatio_trim`,
+  `ProbabilityTheory.isTestMartingale_likelihoodRatio_trim`: the same statements for the version of
+  the process given by `MeasureTheory.likelihoodRatio`, which is infinite where only `Q` has a
+  density.
 * `ProbabilityTheory.IsTestMartingale.exists_trim_piLE_eq_withDensity`,
   `ProbabilityTheory.IsTestMartingale.exists_rnDeriv_trim_piLE_ae_eq`: every test martingale on a
   sequence space whose coordinates after the first are standard Borel, with initial expectation
@@ -106,6 +111,32 @@ theorem isTestMartingale_rnDeriv_trim [SigmaFiniteFiltration P ℱ] (hQ : Q univ
   rintro _ rfl n s hs
   rw [Measure.setLIntegral_rnDeriv_trim (ℱ.le (n + 1)) (hQP (n + 1)) (ℱ.mono n.le_succ s hs),
     Measure.setLIntegral_rnDeriv_trim (ℱ.le n) (hQP n) hs]
+
+/-- The two versions of the likelihood ratio process are equal almost surely under `P`. -/
+private lemma rnDeriv_trim_eventuallyEq_likelihoodRatio_trim [IsFiniteMeasure Q]
+    [SigmaFiniteFiltration P ℱ] (n : ℕ) :
+    (Q.trim (ℱ.le n)).rnDeriv (P.trim (ℱ.le n)) =ᶠ[quasiSure {P}]
+      likelihoodRatio (Q.trim (ℱ.le n)) (P.trim (ℱ.le n)) := by
+  rw [quasiSure_singleton]
+  exact ae_of_ae_trim (ℱ.le n) (likelihoodRatio_ae_eq_rnDeriv _ _).symm
+
+/-- **Likelihood ratio processes are test supermartingales** [RW, §7.5], for the version
+`MeasureTheory.likelihoodRatio` of the likelihood ratio, which is infinite where only `Q` has a
+density. No absolute continuity is assumed. -/
+theorem isTestSupermartingale_likelihoodRatio_trim [SigmaFiniteFiltration P ℱ] (hQ : Q univ ≤ 1) :
+    IsTestSupermartingale (fun n ↦ likelihoodRatio (Q.trim (ℱ.le n)) (P.trim (ℱ.le n))) ℱ {P} := by
+  have : IsFiniteMeasure Q := ⟨hQ.trans_lt ENNReal.one_lt_top⟩
+  exact (isTestSupermartingale_rnDeriv_trim hQ).congr (fun _ ↦ measurable_likelihoodRatio _ _)
+    rnDeriv_trim_eventuallyEq_likelihoodRatio_trim
+
+/-- **Likelihood ratio processes are test martingales** under local absolute continuity
+[RW, §7.5], for the version `MeasureTheory.likelihoodRatio` of the likelihood ratio. -/
+theorem isTestMartingale_likelihoodRatio_trim [SigmaFiniteFiltration P ℱ] (hQ : Q univ ≤ 1)
+    (hQP : ∀ n, Q.trim (ℱ.le n) ≪ P.trim (ℱ.le n)) :
+    IsTestMartingale (fun n ↦ likelihoodRatio (Q.trim (ℱ.le n)) (P.trim (ℱ.le n))) ℱ {P} := by
+  have : IsFiniteMeasure Q := ⟨hQ.trans_lt ENNReal.one_lt_top⟩
+  exact (isTestMartingale_rnDeriv_trim hQ hQP).congr (fun _ ↦ measurable_likelihoodRatio _ _)
+    rnDeriv_trim_eventuallyEq_likelihoodRatio_trim
 
 end LikelihoodRatio
 
