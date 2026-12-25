@@ -17,6 +17,7 @@ import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The optimal growth rate of e-variables against an i.i.d. null
@@ -75,6 +76,8 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.maxLogGrowth_map_le`, `ProbabilityTheory.bipolarRate_map_le`,
   `ProbabilityTheory.bipolarRate_trim_le`: data processing, along a measurable map or a
   sub-σ-algebra.
+* `MeasurableEquiv.maxLogGrowth_map_eq`, `MeasurableEquiv.bipolarRate_map_eq`: both are invariant
+  under a measurable equivalence, for any alternative and any null.
 * `ProbabilityTheory.maxLogGrowth_map_eq_maxEPower_map`: the growth of `n` observations of the
   images by a measurable map `φ` is the largest e-power of the images of the `n`-sample laws by
   `φ` applied to each coordinate.
@@ -111,6 +114,10 @@ The block lemmas `ProbabilityTheory.maxLogGrowth_pi_sampleNull` and
 `EValuesResearch/Results/Envelopes.lean` (both at commit `83205cb`), in the paper project
 `RemyDegenne/evalues_research`; they serve the comparison of the bipolar rate with the envelopes of
 the smallest relative entropy [EVR26, Note 15].
+
+The invariance under a measurable equivalence is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Basic.lean` in the same project at commit
+`6db2ef6`, where the measures are finite.
 
 `ProbabilityTheory.klBer_max_div_le_bipolarRate` is adapted from
 `Ramdas2026Complete/Ram2026/BoundedBet.lean` and `Ramdas2026Complete/Ram2026/Theorem3_23.lean`
@@ -274,11 +281,8 @@ theorem maxLogGrowth_add_eq_maxEPower_prod (Q₁ : Measure 𝓧) [SigmaFinite Q�
       (Measure.pi fun _ : Fin (m + n) ↦ P).map e =
         (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P) :=
     ((measurePreserving_piFinAppend P m n).symm _).map_eq
-  have h_null := mapNull_sampleNull_image (f := fun P ↦ P) (I := S₁) (φ := e)
-    (g := fun P ↦ (Measure.pi fun _ : Fin m ↦ P).prod (Measure.pi fun _ : Fin n ↦ P))
-    fun P hP ↦ have := hS₁ P hP; h_map P
-  rw [Set.image_id'] at h_null
-  rw [maxLogGrowth_def, ← e.maxEPower_map_eq, h_map, h_null]
+  rw [maxLogGrowth_def, sampleNull_def, ← e.maxEPower_map_eq]
+  rw [h_map, mapNull_image fun P hP ↦ have := hS₁ P hP; h_map P]
 
 /-- **Superadditivity** of the maximal expected logarithm of e-variables for an i.i.d. null
 [RR26, Lemma 3.2]: the product of an `m`-sample e-variable and an `n`-sample e-variable, on
@@ -376,15 +380,7 @@ theorem maxLogGrowth_map_eq_maxEPower_map {𝓨 : Type*} {m𝓨 : MeasurableSpac
       (Measure.pi fun _ : Fin n ↦ P).map (fun x i ↦ φ (x i)) =
         Measure.pi fun _ : Fin n ↦ P.map φ :=
     Measure.pi_map_pi fun _ ↦ hφ.aemeasurable
-  have h_null := mapNull_sampleNull_image (f := fun P ↦ P) (I := S₁)
-    (g := fun P ↦ Measure.pi fun _ : Fin n ↦ P.map φ) (φ := fun x i ↦ φ (x i))
-    fun P hP ↦ have := hS₁ P hP; h_map P
-  rw [Set.image_id'] at h_null
-  have h_sample : sampleNull (mapNull φ S₁) n =
-      (fun P ↦ Measure.pi fun _ : Fin n ↦ P.map φ) '' S₁ := by
-    ext
-    simp [mem_mapNull]
-  rw [maxLogGrowth_def, ← h_map Q₁, h_sample, ← h_null]
+  rw [maxLogGrowth_def, h_map Q₁, sampleNull_mapNull fun P hP ↦ have := hS₁ P hP; h_map P]
 
 /-- **Data processing** for the growth of `n` observations: pushing the alternative and the null
 forward along a measurable map `φ` does not increase `maxLogGrowth`. An `n`-sample e-variable of
@@ -417,6 +413,23 @@ theorem bipolarRate_map_le {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ :
     (hφ : Measurable φ) : bipolarRate (Q₁.map φ) (mapNull φ S₁) ≤ bipolarRate Q₁ S₁ :=
   iSup_mono fun _ ↦ EReal.div_le_div_right_of_nonneg (by positivity)
     (maxLogGrowth_map_le Q₁ hS₁ hφ _)
+
+/-- The maximal expected logarithm of an `n`-sample e-variable does not change along a measurable
+equivalence. -/
+theorem _root_.MeasurableEquiv.maxLogGrowth_map_eq {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    (e : 𝓧 ≃ᵐ 𝓨) (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
+    maxLogGrowth (Q₁.map e) (mapNull e S₁) n = maxLogGrowth Q₁ S₁ n := by
+  -- the coordinatewise equivalence carries the `n`-sample laws to those of the images
+  have h_map (P : Measure 𝓧) := Measure.pi_map_piCongrRight (fun _ : Fin n ↦ P) fun _ ↦ e
+  rw [maxLogGrowth_def, maxLogGrowth_def, ← h_map Q₁, sampleNull_mapNull (φ := e) fun P _ ↦ by
+    rw [← h_map P, MeasurableEquiv.coe_piCongrRight], ← MeasurableEquiv.coe_piCongrRight]
+  exact MeasurableEquiv.maxEPower_map_eq _ _ _
+
+/-- **The bipolar rate does not change along a measurable equivalence.** -/
+theorem _root_.MeasurableEquiv.bipolarRate_map_eq {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    (e : 𝓧 ≃ᵐ 𝓨) (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) :
+    bipolarRate (Q₁.map e) (mapNull e S₁) = bipolarRate Q₁ S₁ := by
+  simp_rw [bipolarRate_def, e.maxLogGrowth_map_eq]
 
 /-- **Data processing** for the bipolar rate along a sub-σ-algebra: restricting the alternative and
 the null to a sub-σ-algebra `m` does not increase the bipolar rate. -/
