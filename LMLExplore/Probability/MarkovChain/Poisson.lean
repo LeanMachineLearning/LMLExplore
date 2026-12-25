@@ -38,9 +38,10 @@ property for a filtration.
 **Finite spaces.** On a finite space, with any communicating classes and any period, the equation
 has a solution with `g` harmonic, `κ g = g`, for every `F`
 (`ProbabilityTheory.Kernel.exists_eq_harmonic_add_sub`). This gives a Hoeffding bound with constants
-that do not depend on the initial law. A harmonic function is constant on each closed communicating
-class (`ProbabilityTheory.Kernel.eq_of_integral_eq_of_mem_communicatingClass`), but it can take
-different values on two of them.
+that depend only on `κ` and `F`, not on the chain or its initial law. A harmonic function is
+constant on each closed communicating class
+(`ProbabilityTheory.Kernel.eq_of_integral_eq_of_mem_communicatingClass`), but it can take different
+values on two of them.
 
 **Functions of one state, centered at a constant.** Let now `X` be the coordinate process on path
 space `ℕ → α` under the law `markovChainLaw ν κ` of the chain with initial law `ν`, with its natural
@@ -66,8 +67,8 @@ not go through regular conditional distributions.
 * `TauCeti.Probability.IsMarkovChain.measureReal_exists_le_sum_sub_le`,
   `TauCeti.Probability.IsMarkovChain.measureReal_exists_le_abs_sum_sub_le`: the Hoeffding bounds for
   the additive functionals of two successive states.
-* `ProbabilityTheory.Kernel.exists_harmonic_measureReal_le_abs_sum_sub_le`: the Hoeffding bound on a
-  finite space, with a harmonic function.
+* `ProbabilityTheory.Kernel.exists_harmonic_measureReal_exists_le_abs_sum_sub_le`: the Hoeffding
+  bound on a finite space, with a harmonic function.
 * `ProbabilityTheory.Kernel.sum_sub_eq_add_sum_sub_integralCLM`: the path-level decomposition for a
   function of one state.
 * `MeasureTheory.Measure.martingale_sum_sub_integralCLM`: `M` is a martingale.
@@ -216,39 +217,40 @@ variable {α : Type*} [MeasurableSpace α] [Finite α] [MeasurableSingletonClass
 
 /-- **Hoeffding's inequality for the additive functionals of a finite Markov chain**, with any
 communicating classes and any period. For every function `F` of two states there are a harmonic
-function `h`, `κ h = h`, and constants `b ≥ 0` and `c > 0` such that, for every initial law, every
-`n` and every `s ≥ 0`, the probability of `s + b ≤ |∑ t < n, (F (X t) (X (t + 1)) - h (X t))|` is at
-most `2 exp (-s ^ 2 / (c n))`. For every finite invariant measure `π`, `h` has the same integral
-under `π` as `F` under `π ⊗ κ`. -/
-theorem exists_harmonic_measureReal_le_abs_sum_sub_le (κ : Kernel α α) [IsMarkovKernel κ]
+function `h`, `κ h = h`, and constants `b ≥ 0` and `c > 0` such that, for every Markov chain `X`
+with transition kernel `κ` on a probability space, for any filtration and any initial law, every `N`
+and every `s ≥ 0`, the probability that `s + b ≤ |∑ t < n, (F (X t) (X (t + 1)) - h (X t))|` for
+some `n ≤ N` is at most `2 exp (-s ^ 2 / (c N))`. For every finite invariant measure `π`, `h` has
+the same integral under `π` as `F` under `π ⊗ κ`. -/
+theorem exists_harmonic_measureReal_exists_le_abs_sum_sub_le (κ : Kernel α α) [IsMarkovKernel κ]
     (F : α → α → ℝ) :
     ∃ (h : α → ℝ) (b c : ℝ), (∀ x, ∫ y, h y ∂κ x = h x) ∧
       (∀ (π : Measure α) [IsFiniteMeasure π], κ.Invariant π →
         ∫ x, ∫ y, F x y ∂κ x ∂π = ∫ x, h x ∂π) ∧ 0 ≤ b ∧ 0 < c ∧
-      ∀ (ν : Measure α) [IsProbabilityMeasure ν] (n : ℕ) {s : ℝ}, 0 ≤ s →
-        (markovChainLaw ν κ).real
-            {ω | s + b ≤ |∑ t ∈ range n, (F (ω t) (ω (t + 1)) - h (ω t))|} ≤
-          2 * Real.exp (-s ^ 2 / (c * n)) := by
+      ∀ {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsProbabilityMeasure μ]
+        {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → α}, IsMarkovChain ℱ X κ μ →
+        ∀ (N : ℕ) {s : ℝ}, 0 ≤ s →
+          μ.real {ω | ∃ n ≤ N, s + b ≤
+              |∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))|} ≤
+            2 * Real.exp (-s ^ 2 / (c * N)) := by
   obtain ⟨h, u, hh, hu⟩ := κ.exists_eq_harmonic_add_sub fun x ↦ ∫ y, F x y ∂κ x
   obtain ⟨b, hb⟩ := Finite.exists_le fun p : α × α ↦ u p.1 - u p.2
   obtain ⟨d, hd⟩ := Finite.exists_le fun p : α × α × α ↦
     F p.1 p.2.1 + u p.2.1 - (F p.1 p.2.2 + u p.2.2)
   refine ⟨h, max b 0, max d 1 ^ 2 / 2, hh, fun π _ hπ ↦ ?_, le_max_right _ _, by positivity,
-    fun ν _ n s hs ↦ ?_⟩
+    fun hX N s hs ↦ ?_⟩
   · have hκu : ∫ x, ∫ y, u y ∂κ x ∂π = ∫ x, u x ∂π := by
       rw [← Measure.integral_bind κ.aemeasurable .of_finite, hπ.def]
     simp_rw [hu]
     rw [integral_add .of_finite .of_finite, integral_sub .of_finite .of_finite, hκu, sub_self,
       add_zero]
-  · have hH := (isMarkovChain_markovChainLaw ν κ).measureReal_exists_le_abs_sum_sub_le
+  · have hH := hX.measureReal_exists_le_abs_sum_sub_le
       (F := F) (g := h) (u := u) (b := max b 0) (d := max d 1) .of_discrete .of_discrete
       (fun x ↦ by rw [integral_add .of_finite .of_finite, hu]; ring)
       (fun x y ↦ (hb (x, y)).trans (le_max_left _ _))
-      (fun x y z ↦ (hd (x, y, z)).trans (le_max_left _ _)) n hs
-    have hexp : -s ^ 2 / (max d 1 ^ 2 / 2 * n) = -2 * s ^ 2 / (n * max d 1 ^ 2) := by ring
-    rw [hexp]
-    refine (measureReal_mono ?_).trans hH
-    exact fun ω hω ↦ ⟨n, le_rfl, hω⟩
+      (fun x y z ↦ (hd (x, y, z)).trans (le_max_left _ _)) N hs
+    have hexp : -s ^ 2 / (max d 1 ^ 2 / 2 * N) = -2 * s ^ 2 / (N * max d 1 ^ 2) := by ring
+    rwa [hexp]
 
 end ProbabilityTheory.Kernel
 
