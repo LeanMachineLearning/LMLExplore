@@ -9,13 +9,12 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Analysis.SpecialFunctions.Pow.Deriv
+import LMLExplore.Dynamics.BirkhoffSum.Maximal
 import LMLExplore.MeasureTheory.Function.LpSeminorm.Clipping
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.ProductMeasure
-import Mathlib.Dynamics.BirkhoffSum.Maximal
 import Mathlib.Probability.HasLaw
 import Mathlib.Probability.Independence.Integration
-import TauCeti.MeasureTheory.Function.Lp.Order
 
 /-!
 # The moments of the supremum of a random walk with negative drift
@@ -74,12 +73,7 @@ integrable when `g` has a finite absolute moment of order `p`. -/
 private lemma integrable_birkhoffMax_rpow [IsFiniteMeasure μ] (hf : MeasurePreserving f μ μ)
     {p q : ℝ} (hq : 0 ≤ q) (hqp : q ≤ p) (hg : MemLp g (ENNReal.ofReal p) μ) (n : ℕ) :
     Integrable (fun x ↦ birkhoffMax f g n x ^ q) μ := by
-  have hM : MemLp (birkhoffMax f g n) (ENNReal.ofReal p) μ := by
-    rw [birkhoffMax]
-    -- `birkhoffSum f g j` is the sum of the functions `g ∘ f^[k]`, `k < j`
-    exact MemLp.partialSups fun j _ ↦ memLp_finsetSum _ fun k _ ↦
-      hg.comp_measurePreserving (hf.iterate k)
-  have h := hM.mono_exponent (ENNReal.ofReal_le_ofReal hqp)
+  have h := (hf.memLp_birkhoffMax hg n).mono_exponent (ENNReal.ofReal_le_ofReal hqp)
   simpa only [ENNReal.toReal_ofReal hq, Real.norm_of_nonneg birkhoffMax_nonneg] using
     h.integrable_norm_rpow'
 
@@ -221,11 +215,9 @@ theorem iIndepFun.lintegral_iSup_sum_rpow_ne_top (hindep : iIndepFun X P)
   -- Step 2: the sequence of the truncated increments has the i.i.d. law of the first one
   set ρ := P.map fun ω ↦ max (X 0 ω) (-K)
   have hYm (i : ℕ) : AEMeasurable (fun ω ↦ max (X i ω) (-K)) P := hT.comp_aemeasurable (hXm i)
-  have hlaw : HasLaw (fun ω i ↦ max (X i ω) (-K)) (Measure.infinitePi fun _ : ℕ ↦ ρ) P := by
-    refine ⟨aemeasurable_pi_iff.2 hYm, ?_⟩
-    rw [(hindep.comp (fun _ x ↦ max x (-K)) fun _ ↦ hT).map_fun_eq_infinitePi_map₀' hYm]
-    congr with i : 1
-    exact ((hident i).comp hT).map_eq
+  have hlaw : HasLaw (fun ω i ↦ max (X i ω) (-K)) (Measure.infinitePi fun _ : ℕ ↦ ρ) P :=
+    (hindep.comp (fun _ x ↦ max x (-K)) fun _ ↦ hT).hasLaw_infinitePi
+      (fun i ↦ ⟨hYm i, ((hident i).comp hT).map_eq⟩) (aemeasurable_pi_iff.2 hYm)
   -- Step 3: the partial sums are Birkhoff sums of the shift
   have hsum (ω : ℕ → ℝ) (n : ℕ) :
       birkhoffSum (shift ℝ) (fun ω ↦ ω 0) n ω = ∑ i ∈ Finset.range n, ω i := by
@@ -233,7 +225,7 @@ theorem iIndepFun.lintegral_iSup_sum_rpow_ne_top (hindep : iIndepFun X P)
   have hind : IndepFun (fun ω : ℕ → ℝ ↦ ω 0) (shift ℝ) (Measure.infinitePi fun _ : ℕ ↦ ρ) := by
     have h := indepFun_initSeg_shift_iterate ρ 1
     rw [Function.iterate_one, initSeg_def] at h
-    exact h.comp (measurable_pi_apply (0 : Fin 1)) measurable_id
+    simpa [Function.comp_def] using h.comp (measurable_pi_apply (0 : Fin 1)) measurable_id
   have h0 : Measurable fun ω : ℕ → ℝ ↦ ω 0 := measurable_pi_apply 0
   have hLp : MemLp (fun ω : ℕ → ℝ ↦ ω 0) (ENNReal.ofReal (r + 1))
       (Measure.infinitePi fun _ : ℕ ↦ ρ) := by

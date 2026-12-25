@@ -12,7 +12,8 @@ import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 /-!
 # Clipping from below a function with a `p`-integrable positive part
 
-A complement to `TauCeti/MeasureTheory/Function/LpSeminorm/Clipping.lean`.
+A complement to `TauCeti.MeasureTheory.Function.LpSeminorm.Clipping`, the module of Tau Ceti which
+proves that clipping a function in `ℒᵖ` to a symmetric interval preserves membership in `ℒᵖ`.
 
 ## Main statements
 
