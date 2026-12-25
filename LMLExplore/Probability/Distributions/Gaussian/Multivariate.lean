@@ -8,7 +8,9 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Topology.Algebra.ContinuousAffineMap
+import LMLExplore.Probability.Moments.CovarianceBilin
 import Mathlib.Analysis.InnerProductSpace.EuclideanDist
+import Mathlib.Probability.Distributions.Gaussian.Fernique
 import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 /-!
@@ -16,13 +18,16 @@ import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 Complements to Mathlib's `ProbabilityTheory.stdGaussian`, the standard Gaussian law on a
 finite-dimensional inner product space: how to obtain it from independent real Gaussian variables,
-and how to obtain every Gaussian law in finite dimension from it.
+how to obtain every Gaussian law in finite dimension from it, and the existence of a Gaussian law
+with a given covariance.
 
 ## Main statements
 
 * `ProbabilityTheory.IsGaussian.exists_eq_map_stdGaussian`: every Gaussian law on a
   finite-dimensional real normed space is the image of a standard Gaussian law by a continuous
   affine map.
+* `ProbabilityTheory.exists_isGaussian_covarianceBilin_eq`: on a finite-dimensional real inner
+  product space, some centered Gaussian law has the covariance of a given square integrable law.
 * `ProbabilityTheory.iIndepFun.hasLaw_toLp_standardize_stdGaussian`: for a finite family of
   independent variables `X i` of laws `𝒩(μ i, v i)` with `v i ≠ 0`, the vector of the standardized
   variables `(X i - μ i) / √(v i)` has the standard Gaussian law on `EuclideanSpace ℝ ι`.
@@ -52,6 +57,33 @@ theorem IsGaussian.exists_eq_map_stdGaussian {E : Type*} [NormedAddCommGroup E] 
     _ = (stdGaussian _).map (e.symm ∘ fun x ↦ m + A x) := by
         rw [hQ, Measure.map_map (by fun_prop) (by fun_prop)]
     _ = _ := congrArg (stdGaussian _).map (funext fun x ↦ by simp)
+
+/-- Every square integrable law on a finite-dimensional real inner product space has the covariance
+of a centered Gaussian law. -/
+theorem exists_isGaussian_covarianceBilin_eq {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (μ : Measure E) [IsFiniteMeasure μ] (hμ : MemLp id 2 μ) :
+    ∃ ν : Measure E, IsGaussian ν ∧ ∫ x, x ∂ν = 0 ∧ covarianceBilin ν = covarianceBilin μ := by
+  let e := (stdOrthonormalBasis ℝ E).repr
+  have he : MemLp id 2 (μ.map e) := (memLp_map_measure_iff (by fun_prop) (by fun_prop)).2
+    (e.toContinuousLinearEquiv.toContinuousLinearMap.comp_memLp' hμ)
+  have hS := TauCeti.posSemidef_covMatrix _ he
+  set ν := multivariateGaussian 0 (TauCeti.covMatrix (μ.map e))
+  refine ⟨ν.map e.symm, isGaussian_map_equiv e.symm.toContinuousLinearEquiv, ?_, ?_⟩
+  · rw [integral_map (by fun_prop) (by fun_prop)]
+    refine (e.symm.toContinuousLinearEquiv.integral_comp_comm _).trans ?_
+    simp [ν]
+  · have hν : covarianceBilin ν = covarianceBilin (μ.map e) := by
+      ext x y
+      rw [TauCeti.covarianceBilin_eq_covMatrix _ he,
+        TauCeti.covarianceBilin_eq_covMatrix _ IsGaussian.memLp_two_id,
+        TauCeti.Probability.covMatrix_multivariateGaussian _ hS]
+    ext x y
+    calc covarianceBilin (ν.map e.symm) x y = covarianceBilin ν (e x) (e y) := by
+          rw [covarianceBilin_map_linearIsometryEquiv IsGaussian.memLp_two_id, e.symm_symm]
+      _ = covarianceBilin μ x y := by
+          rw [hν, covarianceBilin_map_linearIsometryEquiv hμ, e.symm_apply_apply,
+            e.symm_apply_apply]
 
 namespace iIndepFun
 
