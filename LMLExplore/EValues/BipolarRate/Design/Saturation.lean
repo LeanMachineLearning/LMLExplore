@@ -9,7 +9,9 @@ public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
+import LMLExplore.MeasureTheory.Integral.MeanInequalities
 
 /-!
 # The design saturation of a set of instances
@@ -29,6 +31,11 @@ and the component `S a` of a member is in the effective null of the laws `ν a`,
 source, since the design of one observation of `a` is among the designs. So the components have mass
 at most one if the measures of the instances have, and the divergences `klIntegral Q (S a)` from
 probability measures are then nonnegative.
+
+The design saturation is closed under geometric mixtures: if the families
+`a ↦ (ρ a).withDensity (s i a)` are members, for finitely many `i`, so is the family of the measures
+of densities `∏ i, s i a ^ w i`, with weights `w i ≥ 0` that sum to one and do not depend on the
+source.
 
 A design that does not observe some sources gives no information on them. For an injective map
 `f : β → α`, the design saturation of the set of the restrictions `b ↦ ν (f b)`, `ν ∈ Λ`, is the set
@@ -54,6 +61,8 @@ is extended by the measure `0` at the other sources.
 * `ProbabilityTheory.measure_univ_le_one_of_mem_designSaturation`,
   `ProbabilityTheory.klIntegral_nonneg_of_mem_designSaturation`: the components have mass at most
   one, and the divergences from probability measures to them are nonnegative.
+* `ProbabilityTheory.withDensity_prod_rpow_mem_designSaturation`: the design saturation is closed
+  under geometric mixtures.
 * `ProbabilityTheory.designSaturation_image_comp`: the design saturation for some of the sources.
 
 ## Implementation notes
@@ -69,8 +78,9 @@ Every source is observed by some design, so the definition constrains every comp
 type of the sources may be empty: its only family is then in the design saturation.
 
 The statements and proofs are adapted from
-`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Saturation.lean` and
-`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Subtype.lean` in
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Saturation.lean`,
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Subtype.lean` and
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/GeometricMixture.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the instances are families of σ-finite
 measures and the observed sources are given by a predicate.
 
@@ -81,7 +91,7 @@ measures and the observed sources are given by a predicate.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 58, *The bipolar rate is a single-letter relative entropy, on every measurable
-  space*, Sections 1 and 2.
+  space*, Sections 1, 2 and 8.
 -/
 
 public section
@@ -231,6 +241,25 @@ theorem nonempty_of_mem_designSaturation_of_ne_zero (hS : S ∈ designSaturation
   rw [← ne_empty_iff_nonempty]
   rintro rfl
   exact h0 (by simpa using hS)
+
+/-! ### Geometric mixtures -/
+
+/-- **The design saturation is closed under geometric mixtures** [EVR26, Note 58, Section 8]. If
+the families `a ↦ (ρ a).withDensity (s i a)`, `i ∈ t`, are in the design saturation of `Λ`, with
+`ρ a` σ-finite, and if the weights `w i ≥ 0` sum to one, then the family
+`a ↦ (ρ a).withDensity (∏ i ∈ t, s i a ^ w i)` is in the design saturation of `Λ`. -/
+theorem withDensity_prod_rpow_mem_designSaturation {ι : Type*} {ρ : α → Measure 𝓧}
+    [∀ a, SigmaFinite (ρ a)] {s : ι → α → 𝓧 → ℝ≥0∞} {t : Finset ι} {w : ι → ℝ}
+    (hs : ∀ i ∈ t, ∀ a, AEMeasurable (s i a) (ρ a))
+    (hsS : ∀ i ∈ t, (fun a ↦ (ρ a).withDensity (s i a)) ∈ designSaturation Λ)
+    (hw : ∑ i ∈ t, w i = 1) (hw0 : ∀ i ∈ t, 0 ≤ w i) :
+    (fun a ↦ (ρ a).withDensity fun x ↦ ∏ i ∈ t, s i a x ^ w i) ∈ designSaturation Λ := by
+  refine ⟨fun a ↦ isFiniteMeasure_withDensity_prod_rpow t (fun i hi ↦ hs i hi a) hw hw0
+    fun i hi ↦ (hsS i hi).1 a, fun n hn ↦ ?_⟩
+  simp only [designLaw_def]
+  refine pi_withDensity_prod_rpow_mem_effectiveSet (s := fun i (p : Σ a, Fin (n a)) ↦ s i p.1)
+    (fun i hi p ↦ hs i hi p.1) (fun i hi p ↦ (hsS i hi).1 p.1) (fun i hi ↦ ?_) hw hw0
+  simpa only [designLaw_def] using (hsS i hi).2 n hn
 
 /-! ### Some of the sources -/
 
