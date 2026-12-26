@@ -38,6 +38,8 @@ natural exponential family of the law of `T`.
   then `interior (integrableExpSet X P)` is the whole line.
 * `LMLExplore.integrable_exp_mul_sub_iff`: `exp (t (X - x))` is integrable exactly when
   `exp (t X)` is, and `LMLExplore.integrable_exp_mul_sub`: it is for `t ∈ integrableExpSet X P`.
+* `LMLExplore.integrable_exp_neg_of_nonneg`: `exp (-X)` is integrable under a finite measure if
+  `X ≥ 0` almost surely.
 * `LMLExplore.integrable_exp_neg_div_mono`: if `exp (-L / lam')` is integrable under a finite
   measure, so is `exp (-L / lam)` for every `lam ≥ lam' > 0`.
 * `LMLExplore.integral_exp_mul_sub_eq_exp`: for `t ∈ integrableExpSet X P`,
@@ -90,6 +92,11 @@ lemma integrable_exp_mul_sub_iff :
 lemma integrable_exp_mul_sub (ht : t ∈ integrableExpSet X P) (x : ℝ) :
     Integrable (fun ω ↦ exp (t * (X ω - x))) P :=
   integrable_exp_mul_sub_iff.2 ht
+
+/-- If `X ≥ 0` almost surely, then `exp (-X)` is integrable under a finite measure. -/
+lemma integrable_exp_neg_of_nonneg [IsFiniteMeasure P] (hX : AEMeasurable X P)
+    (h : ∀ᵐ ω ∂P, 0 ≤ X ω) : Integrable (fun ω ↦ exp (-X ω)) P := by
+  simpa using integrable_exp_mul_of_le 1 0 zero_le_one hX.neg (h.mono fun _ ↦ neg_nonpos.2)
 
 /-- If `exp (-L / lam')` is integrable under a finite measure, so is `exp (-L / lam)` at every
 temperature `lam ≥ lam' > 0`. -/

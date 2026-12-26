@@ -18,10 +18,19 @@ by a projection on the orthogonal complement of one vector.
 ## Main statements
 
 * `Submodule.starProjection_orthogonal_sup`: the projection on `(K ⊔ L)ᗮ` in two steps.
+* `Submodule.starProjection_orthogonal_span_insert`: the case of the span of a set and of one more
+  vector.
 * `Submodule.starProjection_orthogonal_singleton`: the projection on the orthogonal complement of a
   vector.
-* `Submodule.norm_add_smul_sq_eq`: the squared norm of `v + t • b`, from the projection of `v` on
-  the orthogonal complement of `b`.
+* `Submodule.norm_add_smul_sq_eq_norm_sq_starProjection_orthogonal_add`: the squared norm of
+  `v + t • b`, from the projection of `v` on the orthogonal complement of `b`.
+
+## Implementation notes
+
+Adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and stated here for any subspaces and over `ℝ`
+or `ℂ`.
 -/
 
 public section
@@ -64,6 +73,23 @@ theorem starProjection_orthogonal_sup (K L : Submodule 𝕜 E) [Kᗮ.HasOrthogon
     rw [← sub_add_sub_cancel z (Kᗮ.starProjection z) R, inner_add_left,
       starProjection_inner_eq_zero z w hw.1, starProjection_inner_eq_zero _ w hwM, add_zero]
 
+/-- The projection on the orthogonal complement of the span of a set `s` and of a vector `c`, as the
+projection on the orthogonal complement of the span of `s`, followed by the projection on the
+orthogonal complement of the image of `c` by the first projection. -/
+theorem starProjection_orthogonal_span_insert (c : E) (s : Set E)
+    [(span 𝕜 s)ᗮ.HasOrthogonalProjection] [(span 𝕜 (insert c s))ᗮ.HasOrthogonalProjection]
+    (z : E) :
+    (span 𝕜 (insert c s))ᗮ.starProjection z =
+      (𝕜 ∙ (span 𝕜 s)ᗮ.starProjection c)ᗮ.starProjection ((span 𝕜 s)ᗮ.starProjection z) := by
+  have hL : (𝕜 ∙ c).map ((span 𝕜 s)ᗮ.starProjection : E →ₗ[𝕜] E) =
+      𝕜 ∙ (span 𝕜 s)ᗮ.starProjection c := by
+    rw [map_span, Set.image_singleton, ContinuousLinearMap.coe_coe]
+  have h : span 𝕜 (insert c s) = span 𝕜 s ⊔ 𝕜 ∙ c := by rw [span_insert, sup_comm]
+  have : (span 𝕜 s ⊔ 𝕜 ∙ c)ᗮ.HasOrthogonalProjection := h ▸ inferInstance
+  have : ((𝕜 ∙ c).map ((span 𝕜 s)ᗮ.starProjection : E →ₗ[𝕜] E))ᗮ.HasOrthogonalProjection :=
+    hL ▸ inferInstance
+  simp only [h, starProjection_orthogonal_sup, hL]
+
 /-- The projection on the orthogonal complement of a vector. -/
 theorem starProjection_orthogonal_singleton (b z : E) :
     (𝕜 ∙ b)ᗮ.starProjection z = z - (⟪b, z⟫ / ((‖b‖ ^ 2 : ℝ) : 𝕜)) • b := by
@@ -71,7 +97,7 @@ theorem starProjection_orthogonal_singleton (b z : E) :
 
 /-- The squared norm of `v + t • b`, from the projection of `v` on the orthogonal complement of `b`.
 -/
-theorem norm_add_smul_sq_eq (b v : E) (t : 𝕜) :
+theorem norm_add_smul_sq_eq_norm_sq_starProjection_orthogonal_add (b v : E) (t : 𝕜) :
     ‖v + t • b‖ ^ 2 =
       ‖(𝕜 ∙ b)ᗮ.starProjection v‖ ^ 2 +
         ‖t + ⟪b, v⟫ / ((‖b‖ ^ 2 : ℝ) : 𝕜)‖ ^ 2 * ‖b‖ ^ 2 := by

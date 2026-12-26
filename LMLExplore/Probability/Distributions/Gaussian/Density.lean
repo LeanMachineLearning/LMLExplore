@@ -30,6 +30,12 @@ of the covariance and `u` is a unit eigenvector for `lam`, then `σ² = lam`. Fo
 `(2π lam)^(-d/2)`, since a quotient by `0` is `0`. A Gaussian law with a degenerate covariance is
 carried by an affine hyperplane: see `ProbabilityTheory.not_nondegenerate_covarianceBilin_iff`.
 
+Finally, it computes the standard Gaussian law with the weight `exp (-t ‖x‖² / 2)`, for `t > -1`:
+this is a multiple of the law `N(0, (1 + t)⁻¹ I)`. The weight has mean `(1 + t)^(-d/2)`, and it
+multiplies by this constant the integral of every function of the direction of `x`. These weights
+appear for the Gaussian vectors in the orthogonal complement of random vectors
+(`ProbabilityTheory.lintegral_exp_mul_eq_mul_lintegral_starProjection`).
+
 ## Main statements
 
 * `LMLExplore.map_smul_add_stdGaussian_eq_withDensity_norm`: for `c ≠ 0`, the law of `c Z + m`
@@ -41,9 +47,12 @@ carried by an affine hyperplane: see `ProbabilityTheory.not_nondegenerate_covari
 * `ProbabilityTheory.IsGaussian.le_withDensity_of_le_covarianceBilin`: the bound for a Gaussian law
   on a finite-dimensional real inner product space, as an inequality of measures.
 * `ProbabilityTheory.withDensity_exp_neg_mul_norm_sq_stdGaussian`: the standard Gaussian law with
-  the weight `exp (-t ‖x‖² / 2)`, for `t ≥ 0`, is a multiple of a centred isotropic Gaussian law.
-* `ProbabilityTheory.lintegral_exp_neg_mul_norm_sq_mul_stdGaussian`: this weight gives a constant
-  factor in the integral of a function of the direction.
+  the weight `exp (-t ‖x‖² / 2)`, for `t > -1`, is a multiple of a centred isotropic Gaussian law.
+* `ProbabilityTheory.lintegral_exp_neg_mul_norm_sq_mul_stdGaussian`: for `t > -1`, this weight gives
+  the factor `(1 + t)^(-d/2)` in the integral of a function which is invariant by the positive
+  dilations.
+* `ProbabilityTheory.lintegral_exp_neg_mul_norm_sq_stdGaussian`: for `t > -1`, this weight has mean
+  `(1 + t)^(-d/2)`.
 
 ## Implementation notes
 
@@ -176,9 +185,9 @@ section ExpNormSq
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
 
-/-- The weight `exp (-t ‖x‖² / 2)` changes the standard Gaussian law into a multiple of its image by
-a homothety. -/
-theorem withDensity_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : 0 ≤ t) :
+/-- For `t > -1`, the standard Gaussian law in dimension `n` with the density `exp (-t ‖x‖² / 2)` is
+`(1 + t) ^ (-n / 2)` times its image by the homothety of ratio `(1 + t) ^ (-1 / 2)`. -/
+theorem withDensity_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : -1 < t) :
     (stdGaussian E).withDensity (fun x ↦ ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2)))) =
       ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) •
         (stdGaussian E).map ((√(1 + t))⁻¹ • ·) := by
@@ -201,9 +210,10 @@ theorem withDensity_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : 0 ≤ t) :
   field_simp
   ring
 
-/-- The direction of a standard Gaussian vector does not depend on its norm: for a function which is
-invariant by the dilations, the weight `exp (-t ‖x‖² / 2)` gives a constant factor. -/
-theorem lintegral_exp_neg_mul_norm_sq_mul_stdGaussian {t : ℝ} (ht : 0 ≤ t) {g : E → ℝ≥0∞}
+/-- For `t > -1` and a measurable function `g` which is invariant by the positive dilations, the
+integral of `exp (-t ‖x‖² / 2) * g x` under the standard Gaussian law in dimension `n` is
+`(1 + t) ^ (-n / 2)` times the integral of `g`. -/
+theorem lintegral_exp_neg_mul_norm_sq_mul_stdGaussian {t : ℝ} (ht : -1 < t) {g : E → ℝ≥0∞}
     (hg : Measurable g) (hg' : ∀ r : ℝ, 0 < r → ∀ x, g (r • x) = g x) :
     ∫⁻ x, ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2))) * g x ∂stdGaussian E =
       ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) * ∫⁻ x, g x ∂stdGaussian E := by
@@ -215,8 +225,9 @@ theorem lintegral_exp_neg_mul_norm_sq_mul_stdGaussian {t : ℝ} (ht : 0 ≤ t) {
     lintegral_map hg (by fun_prop), smul_eq_mul]
   simp only [hg' _ hc]
 
-/-- The weight `exp (-t ‖x‖² / 2)` has mean `(1 + t) ^ (-n / 2)` in dimension `n`. -/
-theorem lintegral_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : 0 ≤ t) :
+/-- For `t > -1`, the weight `exp (-t ‖x‖² / 2)` has mean `(1 + t) ^ (-n / 2)` under the standard
+Gaussian law in dimension `n`. -/
+theorem lintegral_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : -1 < t) :
     ∫⁻ x, ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2))) ∂stdGaussian E =
       ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) := by
   simpa using lintegral_exp_neg_mul_norm_sq_mul_stdGaussian (E := E) ht (g := 1) measurable_const

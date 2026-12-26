@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
+import Mathlib.Analysis.InnerProductSpace.Dual
 
 /-!
 # Continuous linear functionals on inner product spaces
@@ -23,6 +24,10 @@ point `z` outside this closure, a subgradient of the distance to `V` at `z` with
 has norm at most `1` and takes the value `‖z - x‖` at `z - x`
 (`HasSubgradientWithinAt.apply_sub_eq_norm_of_infDist_eq`), so it is the inner product
 `⟪(z - x) / ‖z - x‖, ·⟫` with the unit vector from `x` to `z`.
+
+A continuous linear functional on a finite product of Hilbert spaces is a sum of inner products with
+fixed vectors, one for each factor. This is the Fréchet–Riesz representation for the product with
+its supremum norm, which is not an inner product space.
 
 A set contained in the finite-dimensional span of a set `s` of vectors is bounded as soon as each
 functional `⟪·, v⟫`, for `v ∈ s`, is bounded on it.
@@ -42,10 +47,18 @@ two-sided sub-ψ nulls.
 * `OrthonormalBasis.sum_apply_smul_innerSL`: `∑ i, y (b i) • innerSL 𝕜 (b i) = y`.
 * `ContinuousLinearMap.eq_innerSL_of_norm_le_one`: a functional of norm at most `1` taking the
   value `1` at a unit vector `e` is `innerSL ℝ e`.
+* `ContinuousLinearMap.exists_forall_eq_sum_inner`: a functional on a finite product of Hilbert
+  spaces is `x ↦ ∑ i, ⟪v i, x i⟫` for some vectors `v i`.
 * `LMLExplore.isBounded_of_forall_exists_abs_inner_le`: a set in the finite-dimensional span of `s`
   on which the inner products with the vectors of `s` are bounded is bounded.
 * `LMLExplore.innerFunctions_real`: on the line, `innerFunctions ℝ` is the span `ℝ ∙ id` of the
   identity.
+
+## Implementation notes
+
+`ContinuousLinearMap.exists_forall_eq_sum_inner` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -104,6 +117,16 @@ theorem eq_innerSL_of_norm_le_one {q : E →L[ℝ] ℝ} {e : E} (hq : ‖q‖ �
   have hv : v = w + ⟪e, v⟫ • e := by rw [hw_def, sub_add_cancel]
   rw [hv]
   simp [hqw, hqe, inner_add_right, inner_smul_right, hew, he]
+
+/-- A continuous linear functional on a finite product of Hilbert spaces is a sum of inner products
+with fixed vectors. -/
+theorem exists_forall_eq_sum_inner {ι 𝕜 : Type*} [Fintype ι] [RCLike 𝕜] {E : ι → Type*}
+    [∀ i, NormedAddCommGroup (E i)] [∀ i, InnerProductSpace 𝕜 (E i)] [∀ i, CompleteSpace (E i)]
+    (L : (∀ i, E i) →L[𝕜] 𝕜) :
+    ∃ v : ∀ i, E i, ∀ x, L x = ∑ i, inner 𝕜 (v i) (x i) := by
+  classical
+  refine ⟨fun i ↦ (InnerProductSpace.toDual 𝕜 (E i)).symm (L.comp (.single 𝕜 E i)), fun x ↦ ?_⟩
+  simp only [InnerProductSpace.toDual_symm_apply, sum_comp_single]
 
 end ContinuousLinearMap
 
