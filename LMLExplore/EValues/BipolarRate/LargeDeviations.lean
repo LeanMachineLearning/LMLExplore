@@ -8,8 +8,8 @@ module
 public import LMLExplore.EValues.BipolarRate.Envelope
 public import LMLExplore.EValues.Null.Polar
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
 
 /-!
@@ -26,7 +26,7 @@ functions. Let `c δ` be the infimum of `klInf R T` over the probability measure
 neighbourhood (`MeasureTheory.tauNbhdInf`). Then [EVR26, Note 15]:
 
 * `π m ≤ exp (- m c δ)` for every `m` and every `δ`, by the Sanov-type bound
-  `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, so that the lower exponent
+  `ProbabilityTheory.measure_pi_forall_abs_sum_div_sub_le_le_exp`, so that the lower exponent
   `liminf (1/m) log (1 / π m)` is at least `c δ`;
 * for `δ' < δ`, the upper exponent `limsup (1/m) log (1 / π m)` is at most `c δ'`: under the
   powers of a law `R` of the smaller neighbourhood the event has probability tending to one, by
@@ -202,59 +202,33 @@ lemma log_inv_nbhdUpperProb_le_of_klDiv_ne_top {P R : Measure Ω} [IsProbability
 /-! ### The lower exponent -/
 
 /-- **The upper probability decays at least at the rate of the neighbourhood** [EVR26, Note 15].
-For a null `T` of probability measures, bounded measurable `g i` and any `δ`, the upper
-probability `nbhdUpperProb T Q g δ m` that the empirical averages of the `g i` are within `δ` of
-their means under `Q` is at most `exp (- m c)`, with `c` the infimum of
-`klInf R T` over the probability measures `R` whose integrals of the `g i` are within `δ` of
-those of `Q`. -/
+For a null `T` of probability measures, measurable `g i` and any `δ`, the upper probability
+`nbhdUpperProb T Q g δ m` that the empirical averages of the `g i` are within `δ` of their means
+under `Q` is at most `exp (- m c)`, with `c` the infimum of `klInf R T` over the probability
+measures `R` whose integrals of the `g i` are within `δ` of those of `Q`. -/
 theorem nbhdUpperProb_le_exp (hT : ∀ P ∈ T, IsProbabilityMeasure P) (hg : ∀ i, Measurable (g i))
-    (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C) (δ : ℝ) (m : ℕ) :
+    (δ : ℝ) (m : ℕ) :
     nbhdUpperProb T Q g δ m ≤ EReal.exp (-(m * tauNbhdInf (fun R ↦ klInf R T) Q g δ)) := by
-  rcases eq_or_ne m 0 with rfl | hm
-  · simpa using nbhdUpperProb_le_one (fun P hP ↦ (hT P hP).measure_univ.le)
-  choose C hC using hgb
   refine nbhdUpperProb_le_iff.2 fun P hP ↦ ?_
   have := hT P hP
-  have hm' : (0 : ℝ) < m := Nat.cast_pos.2 (Nat.pos_of_ne_zero hm)
-  set A := {x : Fin m → Ω | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ}
-  set c := tauNbhdInf (fun R ↦ klInf R T) Q g δ
-  -- in logarithmic form, `m c ≤ log (1 / P ^ m (A))`
-  rw [← ENNReal.log_le_log_iff, EReal.log_exp, EReal.le_neg, ← ENNReal.log_inv]
-  have hlog0 : 0 ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
-    ENNReal.zero_le_log_iff.2 (ENNReal.one_le_inv.2 prob_le_one)
-  refine le_of_forall_lt_imp_le_of_dense fun b hb ↦ ?_
-  rcases le_or_gt b 0 with hb0 | hb0
-  · exact hb0.trans hlog0
-  obtain ⟨b, rfl⟩ : ∃ x : ℝ, (x : EReal) = b :=
-    ⟨b.toReal, EReal.coe_toReal (ne_top_of_lt hb) (ne_bot_of_gt hb0)⟩
-  have hb0' : 0 < b := EReal.coe_pos.1 hb0
-  -- the level `b / m` is below the infimum of `klInf · T` over the neighbourhood
-  have hbc : ((b / m : ℝ) : EReal) < c := by
-    rw [EReal.coe_div, EReal.coe_natCast, EReal.div_lt_iff (by exact_mod_cast hm')
-      (EReal.natCast_ne_top m), mul_comm]
-    exact hb
-  -- a law of the neighbourhood is at relative entropy at least `b / m` from the null
-  have h := ofReal_exp_mul_measure_pi_le_one_of_le_klInf hg hC hP (a := fun i ↦ ∫ x, g i x ∂Q)
-    (ε := δ) (fun R hR hRg ↦ (hbc.trans_le (tauNbhdInf_le hR hRg)).le) m
-  rw [show (m : ℝ) * (b / m) = b by field_simp] at h
-  calc (b : EReal) = ENNReal.log (ENNReal.ofReal (Real.exp b)) := (ENNReal.log_ofReal_exp b).symm
-  _ ≤ ENNReal.log ((Measure.pi fun _ : Fin m ↦ P) A)⁻¹ :=
-    ENNReal.log_le_log (ENNReal.le_inv_iff_mul_le.2 h)
+  refine measure_pi_forall_abs_sum_div_sub_le_le_exp hg (fun R hR hRg ↦ ?_) m
+  have h := (tauNbhdInf_le (Φ := fun R ↦ klInf R T) hR fun i ↦ (hRg i).2).trans
+    (klInf_le_klIntegral hP)
+  rwa [klIntegral_eq_klDiv (by simp)] at h
 
 /-- **The lower exponent of the upper probability** [EVR26, Note 15]. For a null `T` of
-probability measures, bounded measurable `g i` and any `δ`, the lower exponent
-`liminf (1/m) log (1 / π m)` of the upper probability under the null that the empirical
-averages of the `g i` are within `δ` of their means under `Q` is at least the infimum of
-`klInf R T` over the probability measures `R` whose integrals of the `g i` are within `δ` of
-those of `Q`. -/
+probability measures, measurable `g i` and any `δ`, the lower exponent `liminf (1/m) log (1 / π m)`
+of the upper probability under the null that the empirical averages of the `g i` are within `δ` of
+their means under `Q` is at least the infimum of `klInf R T` over the probability measures `R` whose
+integrals of the `g i` are within `δ` of those of `Q`. -/
 theorem tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div (hT : ∀ P ∈ T, IsProbabilityMeasure P)
-    (hg : ∀ i, Measurable (g i)) (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C) (δ : ℝ) :
+    (hg : ∀ i, Measurable (g i)) (δ : ℝ) :
     tauNbhdInf (fun R ↦ klInf R T) Q g δ ≤
       liminf (fun m : ℕ ↦ ENNReal.log (nbhdUpperProb T Q g δ m)⁻¹ / m) atTop := by
   refine le_liminf_of_le (by isBoundedDefault) ?_
   filter_upwards [eventually_ge_atTop 1] with m hm
   have hmE : (0 : EReal) < m := by exact_mod_cast hm
-  have h := ENNReal.log_le_log (nbhdUpperProb_le_exp hT hg hgb δ m (Q := Q))
+  have h := ENNReal.log_le_log (nbhdUpperProb_le_exp hT hg δ m (Q := Q))
   rw [EReal.log_exp, EReal.le_neg] at h
   rwa [EReal.le_div_iff_mul_le hmE (EReal.natCast_ne_top m), mul_comm, ENNReal.log_inv]
 
@@ -270,23 +244,10 @@ theorem tendsto_nbhdUpperProb_atTop_nhds_one (hT : ∀ P ∈ T, P Set.univ ≤ 1
     (hPg : ∀ i, |∫ x, g i x ∂P - ∫ x, g i x ∂Q| ≤ δ') :
     Tendsto (nbhdUpperProb T Q g δ) atTop (𝓝 1) := by
   choose C hC using hgb
-  have hgL (i : Fin k) : MemLp (g i) 2 P :=
-    .of_bound (hg i).aestronglyMeasurable (C i) (.of_forall fun x ↦ (hC i x).trans' (by simp))
-  set D := ∑ i, Var[g i; P] / (δ - δ') ^ 2
-  have hlow (m : ℕ) (hm : m ≠ 0) : ENNReal.ofReal (1 - D / m) ≤ nbhdUpperProb T Q g δ m := by
-    refine (ENNReal.ofReal_le_ofReal
-      (one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le hgL hδ' hPg hm)).trans
-      ?_
-    rw [ofReal_measureReal (by simp)]
-    exact measure_pi_le_nbhdUpperProb hP
-  have hlim : Tendsto (fun m : ℕ ↦ ENNReal.ofReal (1 - D / m)) atTop (𝓝 1) := by
-    have h := ((tendsto_const_nhds (x := D)).div_atTop tendsto_natCast_atTop_atTop).const_sub 1
-    rw [sub_zero] at h
-    simpa [Function.comp_def] using (ENNReal.continuous_ofReal.tendsto 1).comp h
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlim tendsto_const_nhds ?_
-    (.of_forall fun m ↦ nbhdUpperProb_le_one hT)
-  filter_upwards [eventually_ge_atTop 1] with m hm
-  exact hlow m (by omega)
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le
+    (tendsto_measure_pi_forall_abs_sum_div_sub_le hg
+      (fun i ↦ LMLExplore.integrable_of_abs_le (hg i) (hC i) P) fun i ↦ (hPg i).trans_lt hδ')
+    tendsto_const_nhds (fun _ ↦ measure_pi_le_nbhdUpperProb hP) fun _ ↦ nbhdUpperProb_le_one hT
 
 /-- **The upper exponent of the upper probability** [EVR26, Note 15]. For a null `T` of
 probability measures, bounded measurable `g i` and `δ' < δ`, the upper exponent
@@ -363,7 +324,7 @@ theorem iSup_liminf_log_inv_nbhdUpperProb_div_eq_tauEnvelope (Q : Measure Ω)
   · exact (liminf_le_limsup (by isBoundedDefault) (by isBoundedDefault)).trans
       ((limsup_log_inv_nbhdUpperProb_div_le_tauNbhdInf hT hg hgb (half_lt_self hδ)).trans
         (tauNbhdInf_le_tauEnvelope hg hgb (half_pos hδ)))
-  · exact (tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div hT hg hgb δ).trans
+  · exact (tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div hT hg δ).trans
       (le_iSup_of_le k (le_iSup_of_le g (le_iSup_of_le hg (le_iSup_of_le hgb
         (le_iSup_of_le δ (le_iSup_of_le hδ le_rfl))))))
 
@@ -382,7 +343,7 @@ theorem iSup_limsup_log_inv_nbhdUpperProb_div_eq_tauEnvelope (Q : Measure Ω)
     iSup_le fun δ ↦ iSup_le fun hδ ↦ ?_) (tauEnvelope_le_iff.2 fun k g hg hgb δ hδ ↦ ?_)
   · exact (limsup_log_inv_nbhdUpperProb_div_le_tauNbhdInf hT hg hgb (half_lt_self hδ)).trans
       (tauNbhdInf_le_tauEnvelope hg hgb (half_pos hδ))
-  · exact ((tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div hT hg hgb δ).trans
+  · exact ((tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div hT hg δ).trans
       (liminf_le_limsup (by isBoundedDefault) (by isBoundedDefault))).trans
       (le_iSup_of_le k (le_iSup_of_le g (le_iSup_of_le hg (le_iSup_of_le hgb
         (le_iSup_of_le δ (le_iSup_of_le hδ le_rfl))))))
