@@ -8,7 +8,7 @@ module
 public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Process.Stopping
-import LMLExplore.MeasureTheory.Function.L2Space
+import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Martingale.L2Convergence
 import LMLExplore.Probability.Process.Stopping
@@ -127,6 +127,25 @@ lemma IsStoppingTime.memLp_two_indicator_natCast_lt [IsFiniteMeasure P] (hτ : I
 
 variable [InnerProductSpace ℝ E] [CompleteSpace E] [IsFiniteMeasure P]
 
+/-- The stopped increments `𝟙{t < τ} ζ t` form an almost everywhere convergent orthogonal series:
+they are pairwise orthogonal in `L²`, the sum of their second moments is finite, and almost
+everywhere they add up to `∑ t < τ, ζ t`. -/
+private lemma IsStoppingTime.orthogonal_series_indicator_natCast_lt (hτ : IsStoppingTime ℱ τ)
+    (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤) (hζ : ∀ t, AEStronglyMeasurable[ℱ (t + 1)] (ζ t) P)
+    (hζ_mean : ∀ t : ℕ, P[{ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t) | ℱ t] =ᵐ[P] 0)
+    (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), P⁻[fun ω ↦ ‖ζ t ω‖ₑ ^ 2 | ℱ t] ω ∂P ≠ ∞) :
+    (Pairwise fun i j : ℕ ↦ ∫ ω, ⟪{ω | (i : WithTop ℕ) < τ ω}.indicator (ζ i) ω,
+        {ω | (j : WithTop ℕ) < τ ω}.indicator (ζ j) ω⟫ ∂P = 0) ∧
+      ∑' t : ℕ, ∫⁻ ω, ‖{ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t) ω‖ₑ ^ 2 ∂P ≠ ∞ ∧
+      ∀ᵐ ω ∂P, HasSum (fun t : ℕ ↦ {ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t) ω)
+        (∑ t ∈ range (ENat.toNat (τ ω)), ζ t ω) :=
+  ⟨pairwise_integral_inner_eq_zero_of_condExp_eq_zero
+      (hτ.aestronglyMeasurable_indicator_natCast_lt hζ)
+      (hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin) hζ_mean,
+    (hτ.tsum_lintegral_enorm_sq_indicator_natCast_lt hτ_top hζ).trans_ne hfin,
+    -- at a fixed `ω`, the indicators in `ω` and in `t` are both `if t < τ ω then ζ t ω else 0`
+    hτ_top.mono fun ω hω ↦ hasSum_indicator_natCast_lt hω fun t ↦ ζ t ω⟩
+
 /-- **Sums of martingale increments up to a stopping time are square integrable.** Under a finite
 measure, let `τ` be an almost surely finite stopping time of `ℱ`, and let `ζ t`, with values in a
 real Hilbert space, be almost everywhere strongly measurable for `ℱ (t + 1)`, with
@@ -137,13 +156,10 @@ theorem IsStoppingTime.memLp_two_sum_range_of_condExp_eq_zero (hτ : IsStoppingT
     (hζ_mean : ∀ t : ℕ, P[{ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t) | ℱ t] =ᵐ[P] 0)
     (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), P⁻[fun ω ↦ ‖ζ t ω‖ₑ ^ 2 | ℱ t] ω ∂P ≠ ∞) :
     MemLp (fun ω ↦ ∑ t ∈ range (ENat.toNat (τ ω)), ζ t ω) 2 P := by
-  have hL2 := hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin
-  -- at a fixed `ω`, the indicators in `ω` and in `t` are both `if t < τ ω then ζ t ω else 0`
-  exact (exists_hasSum_toLp_of_pairwise_integral_inner_eq_zero hL2
-    (pairwise_integral_inner_eq_zero_of_condExp_eq_zero
-      (hτ.aestronglyMeasurable_indicator_natCast_lt hζ) hL2 hζ_mean)
-    ((hτ.tsum_lintegral_enorm_sq_indicator_natCast_lt hτ_top hζ).trans_ne hfin)
-    (hτ_top.mono fun ω hω ↦ hasSum_indicator_natCast_lt hω fun t ↦ ζ t ω)).1
+  obtain ⟨horth, hsq, hsum⟩ :=
+    hτ.orthogonal_series_indicator_natCast_lt hτ_top hζ hζ_mean hfin
+  exact (exists_hasSum_toLp_of_pairwise_integral_inner_eq_zero
+    (hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin) horth hsq hsum).1
 
 /-- **Sums of martingale increments up to a stopping time have mean zero.** Under a finite measure,
 let `τ` be an almost surely finite stopping time of `ℱ`, and let `ζ t`, with values in a real
@@ -155,12 +171,10 @@ theorem IsStoppingTime.integral_sum_range_eq_zero_of_condExp_eq_zero (hτ : IsSt
     (hζ_mean : ∀ t : ℕ, P[{ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t) | ℱ t] =ᵐ[P] 0)
     (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), P⁻[fun ω ↦ ‖ζ t ω‖ₑ ^ 2 | ℱ t] ω ∂P ≠ ∞) :
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), ζ t ω ∂P = 0 := by
-  have hL2 := hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin
-  have h := hasSum_integral_of_pairwise_integral_inner_eq_zero hL2
-    (pairwise_integral_inner_eq_zero_of_condExp_eq_zero
-      (hτ.aestronglyMeasurable_indicator_natCast_lt hζ) hL2 hζ_mean)
-    ((hτ.tsum_lintegral_enorm_sq_indicator_natCast_lt hτ_top hζ).trans_ne hfin)
-    (hτ_top.mono fun ω hω ↦ hasSum_indicator_natCast_lt hω fun t ↦ ζ t ω)
+  obtain ⟨horth, hsq, hsum⟩ :=
+    hτ.orthogonal_series_indicator_natCast_lt hτ_top hζ hζ_mean hfin
+  have h := hasSum_integral_of_pairwise_integral_inner_eq_zero
+    (hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin) horth hsq hsum
   -- each stopped increment has mean zero
   refine h.unique (hasSum_zero.congr_fun fun t ↦ ?_)
   rw [← integral_condExp (ℱ.le t)]
@@ -177,13 +191,11 @@ theorem IsStoppingTime.lintegral_enorm_sq_sum_range_of_condExp_eq_zero (hτ : Is
     (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), P⁻[fun ω ↦ ‖ζ t ω‖ₑ ^ 2 | ℱ t] ω ∂P ≠ ∞) :
     ∫⁻ ω, ‖∑ t ∈ range (ENat.toNat (τ ω)), ζ t ω‖ₑ ^ 2 ∂P =
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), P⁻[fun ω ↦ ‖ζ t ω‖ₑ ^ 2 | ℱ t] ω ∂P := by
-  have hL2 := hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin
-  have hsum := hτ.tsum_lintegral_enorm_sq_indicator_natCast_lt hτ_top hζ
-  rw [← hsum]
-  exact lintegral_enorm_sq_eq_tsum_of_pairwise_integral_inner_eq_zero hL2
-    (pairwise_integral_inner_eq_zero_of_condExp_eq_zero
-      (hτ.aestronglyMeasurable_indicator_natCast_lt hζ) hL2 hζ_mean)
-    (hsum.trans_ne hfin) (hτ_top.mono fun ω hω ↦ hasSum_indicator_natCast_lt hω fun t ↦ ζ t ω)
+  obtain ⟨horth, hsq, hsum⟩ :=
+    hτ.orthogonal_series_indicator_natCast_lt hτ_top hζ hζ_mean hfin
+  rw [← hτ.tsum_lintegral_enorm_sq_indicator_natCast_lt hτ_top hζ]
+  exact lintegral_enorm_sq_eq_tsum_of_pairwise_integral_inner_eq_zero
+    (hτ.memLp_two_indicator_natCast_lt hτ_top hζ hfin) horth hsq hsum
 
 end Increments
 

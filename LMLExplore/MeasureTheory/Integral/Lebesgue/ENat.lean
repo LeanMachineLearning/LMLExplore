@@ -136,12 +136,6 @@ namespace MeasureTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {f : Ω → WithTop ℕ}
 
-/-- The set where an a.e.-measurable function with values in `WithTop ℕ` exceeds a natural number is
-null measurable. -/
-private lemma nullMeasurableSet_natCast_lt (hf : AEMeasurable f μ) (t : ℕ) :
-    NullMeasurableSet {ω | (t : WithTop ℕ) < f ω} μ :=
-  hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (t : WithTop ℕ)))
-
 /-- **Tail-sum formula** (discrete layer cake formula): the integral of an a.e.-measurable
 function with values in `WithTop ℕ` is the sum of the measures of the sets where it exceeds each
 natural number. This extends Tau Ceti's `lintegral_enat_eq_tsum`, stated for `ℕ∞`-valued functions
@@ -249,7 +243,8 @@ lemma exists_measure_lt_ne_zero_and_cond_le (hf : AEMeasurable f μ) {n : ℕ} {
   have hn : n ≠ 0 := by
     rintro rfl
     have hnull : μ[{ω | f ω ≤ (k₀ + 0 : ℕ)} | {ω | (k₀ : WithTop ℕ) < f ω}] = 0 := by
-      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ (nullMeasurableSet_natCast_lt hf k₀)
+      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀
+        (nullMeasurableSet_lt aemeasurable_const hf)
     exact (hcon k₀ hk₀).ne_bot hnull
   -- Step 3: the measures of the sets `{k n < f}` decrease geometrically, with ratio `1 - ε`
   have hstep (k : ℕ) : μ {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ≤
@@ -415,7 +410,8 @@ theorem lintegral_sum_range_toNat_eq_tsum (hf : AEMeasurable f μ) (hf_top : ∀
     {g : ℕ → Ω → ℝ≥0∞} (hg : ∀ t, AEMeasurable (g t) (μ.restrict {ω | (t : WithTop ℕ) < f ω})) :
     ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (f ω)), g t ω ∂μ =
       ∑' t : ℕ, ∫⁻ ω in {ω | (t : WithTop ℕ) < f ω}, g t ω ∂μ := by
-  have hs := nullMeasurableSet_natCast_lt hf
+  have hs (t : ℕ) : NullMeasurableSet {ω | (t : WithTop ℕ) < f ω} μ :=
+    nullMeasurableSet_lt aemeasurable_const hf
   simp_rw [← lintegral_indicator₀ (hs _)]
   rw [← lintegral_tsum fun t ↦ (aemeasurable_indicator_iff₀ (hs t)).2 (hg t)]
   exact lintegral_congr_ae (hf_top.mono fun ω hω ↦

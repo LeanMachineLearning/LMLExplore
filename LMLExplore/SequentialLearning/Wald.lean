@@ -265,7 +265,6 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω ∂P =
       ∑ a, (∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P) * ∫ y, y ∂(ν a) := by
   have hν_top : ∑ a, ∫⁻ y, ‖y‖ₑ ∂(ν a) ≠ ∞ := ENNReal.sum_ne_top.2 fun a _ ↦ (hν a).2.ne
-  have hτ_meas := hτ.measurable'
   have hN_int (a : 𝓐) : Integrable (fun ω ↦ (pullCount A a (ENat.toNat (τ ω)) ω : ℝ)) P := by
     refine ⟨(measurable_from_nat.comp (LMLExplore.measurable_pullCount_comp h.measurable_action
       hτ.measurable_toNat a)).aestronglyMeasurable, ?_⟩
