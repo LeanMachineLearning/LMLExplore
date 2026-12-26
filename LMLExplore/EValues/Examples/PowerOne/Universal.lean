@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.PowerOne.FiniteBlock
 import LMLExplore.Algebra.Order.Group.Indicator
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 
 /-!

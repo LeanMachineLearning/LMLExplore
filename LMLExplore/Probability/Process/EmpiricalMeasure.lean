@@ -15,7 +15,7 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.Nat.Sqrt
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
