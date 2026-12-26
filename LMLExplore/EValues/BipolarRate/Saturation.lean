@@ -14,6 +14,7 @@ import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.ConvexSample
 import LMLExplore.EValues.EffectiveSet.CountableSample
+import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -24,7 +25,6 @@ import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
-import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # The i.i.d. saturation of a null
@@ -311,40 +311,17 @@ variable {ι : Type*} {ρ : Measure 𝓧} {s : ι → 𝓧 → ℝ≥0∞} {t : 
 Proposition 1]. If the measures `ρ.withDensity (s i)`, `i ∈ t`, with `ρ` σ-finite, are in the
 saturation, and the weights `w i ≥ 0` sum to one, then the measure
 `ρ.withDensity (∏ i ∈ t, s i ^ w i)` is in the saturation. Its `n`-fold product has, with respect
-to `ρ ^ n`, the geometric mixture of the densities of the `n`-fold products, and Hölder's
-inequality (`lintegral_withDensity_prod_rpow_le`) bounds the expectation of an `n`-sample
-e-variable under it by the weighted geometric mean of its expectations under the products. -/
+to `ρ ^ n`, the geometric mixture of the densities of the `n`-fold products, and the effective nulls
+of the `n`-sample nulls are closed under geometric mixtures
+(`pi_withDensity_prod_rpow_mem_effectiveSet`). -/
 theorem withDensity_prod_rpow_mem_iidSaturation [SigmaFinite ρ]
     (hs : ∀ i ∈ t, AEMeasurable (s i) ρ)
     (hsS : ∀ i ∈ t, ρ.withDensity (s i) ∈ iidSaturation S₁) (hw : ∑ i ∈ t, w i = 1)
     (hw0 : ∀ i ∈ t, 0 ≤ w i) :
-    ρ.withDensity (fun x ↦ ∏ i ∈ t, s i x ^ w i) ∈ iidSaturation S₁ := by
-  have hgm : AEMeasurable (fun x ↦ ∏ i ∈ t, s i x ^ w i) ρ :=
-    Finset.aemeasurable_fun_prod _ fun i hi ↦ (hs i hi).pow_const _
-  have hG := isFiniteMeasure_withDensity_prod_rpow t hs hw hw0 fun i hi ↦ (hsS i hi).1
-  refine ⟨hG, fun n hn ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩
-  -- the densities of the `n`-fold products with respect to `ρ ^ n`
-  set D : ι → (Fin n → 𝓧) → ℝ≥0∞ := fun i x ↦ ∏ j, s i (x j)
-  have hDm (i : ι) (hi : i ∈ t) : AEMeasurable (D i) (Measure.pi fun _ : Fin n ↦ ρ) :=
-    Finset.aemeasurable_fun_prod _ fun j _ ↦
-      (hs i hi).comp_quasiMeasurePreserving (Measure.quasiMeasurePreserving_eval _ j)
-  have hpi (i : ι) (hi : i ∈ t) : (Measure.pi fun _ : Fin n ↦ ρ.withDensity (s i)) =
-      (Measure.pi fun _ : Fin n ↦ ρ).withDensity (D i) := by
-    have := (hsS i hi).1
-    exact TauCeti.pi_withDensity₀ _ fun _ ↦ hs i hi
-  have hpiG : (Measure.pi fun _ : Fin n ↦ ρ.withDensity fun x ↦ ∏ i ∈ t, s i x ^ w i) =
-      (Measure.pi fun _ : Fin n ↦ ρ).withDensity fun x ↦ ∏ i ∈ t, D i x ^ w i := by
-    rw [TauCeti.pi_withDensity₀ _ fun _ ↦ hgm]
-    congr 1
-    funext x
-    rw [Finset.prod_comm]
-    exact Finset.prod_congr rfl fun i hi ↦ ENNReal.prod_rpow_of_nonneg (hw0 i hi)
-  rw [hpiG]
-  refine (lintegral_withDensity_prod_rpow_le t hDm hw hw0
-    hX.measurable.aemeasurable).trans (Finset.prod_le_one fun i hi ↦ ENNReal.rpow_le_one ?_
-      (hw0 i hi))
-  rw [← hpi i hi]
-  exact mem_effectiveSet_iff.1 ((hsS i hi).2 n hn) X hX
+    ρ.withDensity (fun x ↦ ∏ i ∈ t, s i x ^ w i) ∈ iidSaturation S₁ :=
+  ⟨isFiniteMeasure_withDensity_prod_rpow t hs hw hw0 fun i hi ↦ (hsS i hi).1, fun n hn ↦
+    pi_withDensity_prod_rpow_mem_effectiveSet (fun i hi _ ↦ hs i hi) (fun i hi _ ↦ (hsS i hi).1)
+      (fun i hi ↦ (hsS i hi).2 n hn) hw hw0⟩
 
 /-- **The divergence is affine along geometric mixtures** [EVR26, Note 43, Proposition 1]. For a
 finite measure `Q`, finite measures `ρ.withDensity (s i)`, `i ∈ t`, with `ρ` σ-finite, and weights
