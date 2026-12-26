@@ -111,7 +111,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.Measure.lintegral_infinitePi_update`:
   a product with the factor `j` replaced by `ν` is the law of a point of the product with the
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
-  coordinate, for the mass of a measurable set and for an integral.
+  coordinate, for the mass of a measurable set and for an integral;
+  `MeasureTheory.Measure.pi_update_apply` is the form for the mass of a measurable set under a
+  finite product `Measure.pi`.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
   the coordinates in a set only depends on the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
@@ -563,6 +565,16 @@ theorem infinitePi_update_apply [DecidableEq ι] (μ : (i : ι) → Measure (X i
       ∫⁻ x, infinitePi μ ((Function.update · j x) ⁻¹' s) ∂ν := by
   rw [infinitePi_update, map_apply measurable_update' hs, prod_apply_symm (measurable_update' hs)]
   simp only [Set.preimage_preimage]
+
+/-- The mass of a measurable set under a finite product of probability measures in which the factor
+`j` is `ν` is the integral, over `x` of law `ν`, of the mass under the product of the `μ i` of the
+points that are in the set once their coordinate `j` is replaced by `x`. -/
+theorem pi_update_apply [Fintype ι] [DecidableEq ι] (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν]
+    {s : Set (Π i, X i)} (hs : MeasurableSet s) :
+    Measure.pi (Function.update μ j ν) s =
+      ∫⁻ x, Measure.pi μ ((Function.update · j x) ⁻¹' s) ∂ν := by
+  simp only [← infinitePi_eq_pi, infinitePi_update_apply μ j ν hs]
 
 /-- **Tonelli's theorem at one coordinate.** The integral under a product of probability measures
 in which the factor `j` is `ν` is the integral, in the coordinate `j` under `ν`, of the integral

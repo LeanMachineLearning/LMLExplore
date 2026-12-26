@@ -8,8 +8,12 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.KLInf.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.TauEnvelope
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
+import LMLExplore.Probability.ProductMeasure
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
@@ -69,6 +73,9 @@ these rates is less than the bipolar rate.
 * `ProbabilityTheory.log_inv_le_blockPartitionDivergence_of_forall_measure_le`: a set of tuples that
   carries `Q₁ ^ n`, and has mass at most `c` under every `P ^ n`, gives the lower bound
   `log (1 / c)`.
+* `ProbabilityTheory.blockPartitionDivergence_le_log_inv_of_forall_exists_mixture`: for a null that
+  contains the mixtures `(1 - ε) U + ε Q₁` for probability measures `U` that meet every basic
+  neighbourhood of `Q₁`, the upper bound `log (1 / (ε ^ n + n ε ^ (n - 1) (1 - ε)))`.
 
 ## Implementation notes
 
@@ -82,7 +89,19 @@ from `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the pape
 The function `ProbabilityTheory.blockPartitionDivergence` is not divided by `n`, as `maxLogGrowth`
 is not. It is adapted from `EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` (commit
 `6db2ef6`) in the same project, which defines the quotient by `n`. The lower bound by a set of
-tuples generalizes a step of the proof of that file for a null on the circle.
+tuples and the upper bound for a null of mixtures generalize steps of the proofs of that file, and
+of `EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (same commit), for a null on the
+circle.
+
+For this upper bound, the `n`-fold product of `(1 - ε) U + ε Q₁` is at least the sum of the terms of
+its expansion with at most one factor `U`
+(`MeasureTheory.Measure.smul_pi_add_sum_smul_pi_update_le`). The mass of a set `A` of tuples under
+the product with one factor `U` is the integral under `U` of a bounded measurable function, the mass
+of a slice of `A`, whose integral under `Q₁` is `Q₁ ^ n A`
+(`MeasureTheory.Measure.pi_update_apply`). A finite partition has finitely many unions of cells, so
+for `c < 1` some `U` gives to all these integrals at least `c` times their value under `Q₁`
+(`MeasureTheory.exists_forall_mul_lintegral_le_lintegral`). The law of the cell under the null is
+then at least `c (ε ^ n + n ε ^ (n - 1) (1 - ε))` times that under `Q₁ ^ n`, and `c` tends to `1`.
 
 ## References
 
@@ -92,8 +111,8 @@ tuples generalizes a step of the proof of that file for a null on the circle.
 
 public section
 
-open MeasureTheory InformationTheory
-open scoped ENNReal
+open MeasureTheory InformationTheory Filter
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -308,5 +327,51 @@ theorem log_inv_le_blockPartitionDivergence_of_forall_measure_le {Q₁ : Measure
   · rw [Measure.map_apply hf (measurableSet_singleton _).compl]
     refine measure_mono_null (fun x hx ↦ ?_) hQB
     simpa using hx
+
+/-- **An upper bound for a null of mixtures with laws that approach `Q₁`.** Let `Q₁` be a
+probability measure, `ε ≤ 1` and `𝓤` a set of probability measures that meets every basic
+neighbourhood of `Q₁`: for finitely many bounded measurable functions `g i` and `δ > 0`, some
+`U ∈ 𝓤` has `|∫ g i ∂U - ∫ g i ∂Q₁| ≤ δ` for every `i`. If the null `S₁` contains the mixtures
+`(1 - ε) U + ε Q₁`, `U ∈ 𝓤`, then the largest divergence on the cells of a partition of the blocks
+of `n` observations is at most `log (1 / (ε ^ n + n ε ^ (n - 1) (1 - ε)))`. -/
+theorem blockPartitionDivergence_le_log_inv_of_forall_exists_mixture {Q₁ : Measure 𝓧}
+    [IsProbabilityMeasure Q₁] {ε : ℝ≥0∞} (hε : ε ≤ 1) {𝓤 : Set (Measure 𝓧)}
+    (h𝓤 : ∀ U ∈ 𝓤, IsProbabilityMeasure U) (hS₁ : ∀ U ∈ 𝓤, (1 - ε) • U + ε • Q₁ ∈ S₁)
+    (h : ∀ (k : ℕ) (g : Fin k → 𝓧 → ℝ), (∀ i, Measurable (g i)) → (∀ i, ∃ C, ∀ x, |g i x| ≤ C) →
+      ∀ δ, 0 < δ → ∃ U ∈ 𝓤, ∀ i, |∫ x, g i x ∂U - ∫ x, g i x ∂Q₁| ≤ δ) (n : ℕ) :
+    blockPartitionDivergence Q₁ S₁ n ≤
+      ENNReal.log (ε ^ n + n * ε ^ (n - 1) * (1 - ε))⁻¹ := by
+  refine blockPartitionDivergence_le_iff.2 fun r f hf ↦ ?_
+  -- it is enough to prove the bound with a factor `c < 1` in the logarithm
+  set b := ε ^ n + n * ε ^ (n - 1) * (1 - ε) with hb
+  have hlim : Tendsto (fun c ↦ ENNReal.log (c * b)⁻¹) (𝓝[<] 1) (𝓝 (ENNReal.log b⁻¹)) := by
+    have hεt : ε ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hε
+    have hbt : b ≠ ∞ := by finiteness
+    have : Continuous fun c ↦ ENNReal.log (c * b)⁻¹ :=
+      ENNReal.continuous_log.comp (continuous_inv.comp (ENNReal.continuous_mul_const hbt))
+    simpa using (this.tendsto 1).mono_left nhdsWithin_le_nhds
+  refine ge_of_tendsto hlim (eventually_nhdsWithin_of_forall fun c (hc : c < 1) ↦ ?_)
+  -- a law `U ∈ 𝓤` that gives to the slices of the unions of cells almost their mean masses
+  have hs (s : Set (Fin r)) : MeasurableSet (f ⁻¹' s) := hf .of_discrete
+  obtain ⟨U, hU, hUc⟩ := exists_forall_mul_lintegral_le_lintegral h
+    (g := fun (q : Set (Fin r) × Fin n) y ↦
+      Measure.pi (fun _ ↦ Q₁) ((Function.update · q.2 y) ⁻¹' (f ⁻¹' q.1)))
+    (fun q ↦ measurable_measure_prodMk_right (measurable_update' (hs q.1)))
+    (fun q ↦ ⟨1, ENNReal.one_ne_top, fun y ↦ prob_le_one⟩) hc
+  have := h𝓤 U hU
+  have hP : IsProbabilityMeasure ((1 - ε) • U + ε • Q₁) := ⟨by simp [tsub_add_cancel_of_le hε]⟩
+  -- the law of the cells under the mixture is at least `c * b` times that under `Q₁ ^ n`
+  refine (iInf₂_le _ (hS₁ U hU)).trans (coe_klDiv_le_log_inv_of_smul_le (Measure.le_iff.2
+    fun s _ ↦ ?_))
+  rw [smul_apply, smul_eq_mul, Measure.map_apply hf .of_discrete, Measure.map_apply hf .of_discrete]
+  have hsum : b = ∏ _i : Fin n, ε + ∑ i : Fin n, (1 - ε) * ∏ _j ∈ Finset.univ.erase i, ε := by
+    simp [hb, mul_comm, mul_left_comm]
+  rw [hsum, add_comm ((1 - ε) • U)]
+  refine Measure.mul_pi_le_pi_smul_add_smul _ _ hc.le fun i ↦ ?_
+  -- both masses are integrals of the masses of the slices, under `Q₁` and under `U`
+  have hQ := Measure.pi_update_apply (fun _ ↦ Q₁) i Q₁ (hs s)
+  rw [Function.update_eq_self] at hQ
+  rw [hQ, Measure.pi_update_apply _ i U (hs s)]
+  exact hUc (s, i)
 
 end ProbabilityTheory

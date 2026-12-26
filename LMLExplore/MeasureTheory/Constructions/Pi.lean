@@ -60,13 +60,14 @@ paper project `RemyDegenne/evalues_research`.
 
 For any measures, σ-finite or not, the product of the sums `μ i + ν i` is at least the product of
 the `μ i` plus, for every `i`, the product of the `μ j` in which the factor `μ i` is replaced by
-`ν i`. Under a product of σ-finite measures, the set of the points with at most one coordinate `x i`
-in a set `C i` has at most the mass of the points with no such coordinate plus, for every `i`, that
-of the points with the coordinate `i` only. These two bounds are adapted from
+`ν i`, and the same holds with weights for the mixtures `s i • μ i + t i • ν i`. Under a product of
+σ-finite measures, the set of the points with at most one coordinate `x i` in a set `C i` has at
+most the mass of the points with no such coordinate plus, for every `i`, that of the points with the
+coordinate `i` only. These bounds are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/Pi.lean` and
 `EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the paper
-project `RemyDegenne/evalues_research`, where the first one is for copies of a mixture
-`s • μ + t • ν` and the second one is for the powers of a law on the circle.
+project `RemyDegenne/evalues_research`, where the bounds on products of sums are for copies of one
+mixture `s • μ + t • ν` and the last one is for the powers of a law on the circle.
 
 Under a product of probability measures, a measurable set whose lines along one coordinate `i`
 all have `μ i`-measure at most `c` has product measure at most `c`, by resampling the coordinate
@@ -148,6 +149,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|univ.pi B]`.
 * `MeasureTheory.Measure.pi_smul`:
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ` for finite constants `c i`.
+* `MeasureTheory.Measure.prod_smul_pi_le`:
+  `(∏ i, c i) • Measure.pi μ ≤ Measure.pi (fun i ↦ c i • μ i)` for all constants `c i`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
 * `MeasureTheory.measurePreserving_pi_comp_equiv`: for an equivalence `e`, `x ↦ x ∘ e` carries
@@ -160,6 +163,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `∑ e, (∏ i, w (e i)) * ∫⁻ x, F x ∂Measure.pi (fun i ↦ R (e i))`.
 * `MeasureTheory.Measure.pi_add_sum_pi_update_le`:
   `Measure.pi μ + ∑ i, Measure.pi (Function.update μ i (ν i)) ≤ Measure.pi fun i ↦ μ i + ν i`.
+* `MeasureTheory.Measure.smul_pi_add_sum_smul_pi_update_le`,
+  `MeasureTheory.Measure.mul_pi_le_pi_smul_add_smul`: the same bound for the product of the mixtures
+  `s i • μ i + t i • ν i`, with the weights of the terms, and the lower bound that it gives on the
+  mass of a set.
 * `MeasureTheory.Measure.lintegral_pi_eq_of_add_sum_eq_sum`: if `Q + ∑ i, b i • P i =
   ∑ i, c i • P i`, two functions with equal integrals under the products of copies of every convex
   combination of the `P i`, finite for the first one, have equal integrals under the product of
@@ -268,23 +275,25 @@ lemma pi_mono {μ ν : ∀ i, Measure (Ω i)} (h : ∀ i, μ i ≤ ν i) :
     Measure.pi μ ≤ Measure.pi ν :=
   le_pi_iff.2 fun s hs ↦ (pi_pi_le μ hs).trans (Finset.prod_le_prod fun i _ ↦ h i (s i))
 
+/-- The product of the multiples `c i • μ i` is at least `∏ i, c i` times the product of the `μ i`.
+For finite constants it is an equality, `MeasureTheory.Measure.pi_smul`. -/
+lemma prod_smul_pi_le (c : ι → ℝ≥0∞) (μ : ∀ i, Measure (Ω i)) :
+    (∏ i, c i) • Measure.pi μ ≤ Measure.pi fun i ↦ c i • μ i := le_pi_iff.2 fun s hs ↦ by
+  simp only [smul_apply, smul_eq_mul, Finset.prod_mul_distrib]
+  gcongr
+  exact pi_pi_le μ hs
+
 /-- The product of the multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of
 the `μ i`. -/
 lemma pi_smul {c : ι → ℝ≥0∞} (hc : ∀ i, c i ≠ ∞) (μ : ∀ i, Measure (Ω i)) :
     Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ := by
-  -- one inequality holds for all constants
-  have key (b : ι → ℝ≥0∞) (ν : ∀ i, Measure (Ω i)) :
-      (∏ i, b i) • Measure.pi ν ≤ Measure.pi fun i ↦ b i • ν i := le_pi_iff.2 fun s hs ↦ by
-    simp only [smul_apply, smul_eq_mul, Finset.prod_mul_distrib]
-    gcongr
-    exact pi_pi_le ν hs
   by_cases h0 : ∃ i, c i = 0
   · obtain ⟨i, hi⟩ := h0
     rw [pi_eq_zero (i := i) (by simp [hi]), Finset.prod_eq_zero (Finset.mem_univ i) hi, zero_smul]
   simp only [not_exists] at h0
-  refine le_antisymm ?_ (key c μ)
-  -- the other one is the same inequality for the inverses of the constants
-  have h := key (fun i ↦ (c i)⁻¹) fun i ↦ c i • μ i
+  refine le_antisymm ?_ (prod_smul_pi_le c μ)
+  -- the other inequality is the same inequality for the inverses of the constants
+  have h := prod_smul_pi_le (fun i ↦ (c i)⁻¹) fun i ↦ c i • μ i
   simp only [smul_smul, ENNReal.inv_mul_cancel (h0 _) (hc _), one_smul] at h
   calc Measure.pi (fun i ↦ c i • μ i)
   _ = (∏ i, c i) • (∏ i, (c i)⁻¹) • Measure.pi fun i ↦ c i • μ i := by
@@ -516,6 +525,51 @@ lemma pi_add_sum_pi_update_le [DecidableEq ι] (μ ν : ∀ i, Measure (Ω i)) :
     exact Finset.prod_congr rfl fun j hj ↦ by
       rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
   _ ≤ ∏ i, (μ i (s i) + ν i (s i)) := Finset.prod_add_sum_mul_prod_erase_le_prod_add _ _ _
+
+/-- **Terms with at most one factor `ν i` of a product of mixtures.** The product of the measures
+`s i • μ i + t i • ν i` is at least the sum of the terms of its expansion with at most one factor
+`ν i`: `∏ i, s i` times the product of the `μ i` plus, for every `i`, `t i * ∏ j ≠ i, s j` times the
+product of the `μ j` in which the factor `μ i` is replaced by `ν i`. The measures need not be
+σ-finite, nor the weights finite. -/
+lemma smul_pi_add_sum_smul_pi_update_le [DecidableEq ι] (s t : ι → ℝ≥0∞)
+    (μ ν : ∀ i, Measure (Ω i)) :
+    (∏ i, s i) • Measure.pi μ + ∑ i, (t i * ∏ j ∈ Finset.univ.erase i, s j) •
+        Measure.pi (Function.update μ i (ν i)) ≤
+      Measure.pi fun i ↦ s i • μ i + t i • ν i := by
+  refine le_trans ?_ (pi_add_sum_pi_update_le (fun i ↦ s i • μ i) fun i ↦ t i • ν i)
+  gcongr with i
+  · exact prod_smul_pi_le s μ
+  -- the weights of the product with the factor `i` replaced are the `s j`, with `t i` at `i`
+  have hw : t i * ∏ j ∈ Finset.univ.erase i, s j = ∏ j, Function.update s i (t i) j := by
+    rw [Finset.prod_update_of_mem (Finset.mem_univ i), Finset.sdiff_singleton_eq_erase]
+  have hμ : Function.update (fun j ↦ s j • μ j) i (t i • ν i) =
+      fun j ↦ Function.update s i (t i) j • Function.update μ i (ν i) j := by
+    ext1 j
+    exact (Function.apply_update₂ (fun _ (a : ℝ≥0∞) (ρ : Measure _) ↦ a • ρ) _ _ i _ _ j).symm
+  rw [hw, hμ]
+  exact prod_smul_pi_le _ _
+
+/-- If the products of the `μ i` with one factor `μ i` replaced by `ν i` give to a set `A` at least
+`c` times its mass under the product of the `μ i`, with `c ≤ 1`, then the product of the measures
+`s i • μ i + t i • ν i` gives to `A` at least `c * (∏ i, s i + ∑ i, t i * ∏ j ≠ i, s j)` times this
+mass. -/
+lemma mul_pi_le_pi_smul_add_smul [DecidableEq ι] (s t : ι → ℝ≥0∞) {μ ν : ∀ i, Measure (Ω i)}
+    {c : ℝ≥0∞} (hc : c ≤ 1) {A : Set (∀ i, Ω i)}
+    (h : ∀ i, c * Measure.pi μ A ≤ Measure.pi (Function.update μ i (ν i)) A) :
+    c * (∏ i, s i + ∑ i, t i * ∏ j ∈ Finset.univ.erase i, s j) * Measure.pi μ A ≤
+      Measure.pi (fun i ↦ s i • μ i + t i • ν i) A := by
+  refine le_trans ?_ (smul_pi_add_sum_smul_pi_update_le s t μ ν A)
+  simp only [add_apply, smul_apply, _root_.sum_apply, smul_eq_mul]
+  calc c * (∏ i, s i + ∑ i, t i * ∏ j ∈ Finset.univ.erase i, s j) * Measure.pi μ A
+  _ = (∏ i, s i) * (c * Measure.pi μ A) +
+      ∑ i, (t i * ∏ j ∈ Finset.univ.erase i, s j) * (c * Measure.pi μ A) := by
+    rw [← Finset.sum_mul]
+    ring
+  _ ≤ (∏ i, s i) * Measure.pi μ A + ∑ i, (t i * ∏ j ∈ Finset.univ.erase i, s j) *
+      Measure.pi (Function.update μ i (ν i)) A := by
+    gcongr with i
+    · exact mul_le_of_le_one_left' hc
+    · exact h i
 
 /-- **Identity theorem for the polynomials of the polarization.** Two families `a` and `a'` of
 finite coefficients indexed by `ι → Bool` whose polynomials
