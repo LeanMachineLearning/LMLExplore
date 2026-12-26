@@ -45,6 +45,8 @@ the same e-variables and the same effective null.
 * `ProbabilityTheory.isSigmaConvex_effectiveSet`: the effective null contains the countable
   mixtures of its members.
 * `ProbabilityTheory.isLowerSet_effectiveSet`: the effective null is solid.
+* `ProbabilityTheory.smul_mem_effectiveSet_smul`: the effective null of `c • S` contains the
+  multiples `c • μ` of the members `μ` of the effective null of `S`, for every `c`.
 * `ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`,
   `ProbabilityTheory.mem_effectiveSet_of_tendsto`: the effective null is closed under setwise
   convergence, along any filter, and more generally contains every measure `μ` with
@@ -126,7 +128,7 @@ public section
 
 open MeasureTheory Filter Set
 
-open scoped ENNReal Topology
+open scoped ENNReal Pointwise Topology
 
 namespace ProbabilityTheory
 
@@ -189,6 +191,16 @@ theorem isLowerSet_effectiveSet : IsLowerSet (effectiveSet S) := by
 /-- A measure below a member of the effective null is a member of the effective null. -/
 theorem mem_effectiveSet_of_le (hν : ν ∈ effectiveSet S) (hμν : μ ≤ ν) : μ ∈ effectiveSet S :=
   isLowerSet_effectiveSet hμν hν
+
+/-- For every `c`, the effective null of the set `c • S` of the multiples `c • P` of the members of
+a null `S` contains the multiples `c • μ` of the members of the effective null of `S`. -/
+theorem smul_mem_effectiveSet_smul (c : ℝ≥0∞) (hμ : μ ∈ effectiveSet S) :
+    c • μ ∈ effectiveSet (c • S) := by
+  intro X hX
+  have h := hμ (fun ω ↦ c * X ω) ⟨hX.measurable.const_mul c, fun P hP ↦ by
+    rw [lintegral_const_mul c hX.measurable, ← smul_eq_mul, ← lintegral_smul_measure]
+    exact hX.lintegral_le_one (Set.smul_mem_smul_set hP)⟩
+  rwa [lintegral_const_mul c hX.measurable, ← smul_eq_mul, ← lintegral_smul_measure] at h
 
 /-- If `μs i` is eventually in the effective null along a filter, and `μ s` is at most the limit
 inferior of `μs i s` for every measurable set `s`, then `μ` is in the effective null. -/

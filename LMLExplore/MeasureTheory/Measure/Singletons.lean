@@ -23,7 +23,8 @@ point `s` the total mass of the pairs with sum `s`; and on a finite type, for a 
 `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
 respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a countable
 space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and it is `μ`
-if `μ ≪ ν` and the points have finite mass under `ν`.
+if `μ ≪ ν` and the points have finite mass under `ν`. On a countable space with measurable
+singletons, measures are ordered as their masses on points.
 
 ## Main statements
 
@@ -32,6 +33,8 @@ if `μ ≪ ν` and the points have finite mass under `ν`.
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
   `x.1 + x.2` is `∑ x ∈ antidiagonal s, μ {x}`.
+* `MeasureTheory.Measure.le_iff_singleton`: on a countable space with measurable singletons, `μ ≤ ν`
+  exactly when `μ {x} ≤ ν {x}` for every `x`.
 * `MeasureTheory.Measure.withDensity_measure_singleton_div_le`,
   `MeasureTheory.Measure.withDensity_measure_singleton_div_eq`: on a countable space, the measure of
   density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, with equality if `μ ≪ ν` and
@@ -73,15 +76,19 @@ section RatioOfMasses
 
 variable {α : Type*} [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α]
 
+/-- On a countable space with measurable singletons, a measure `μ` is at most `ν` if and only if it
+is on singletons. This is the order version of Mathlib's `Measure.ext_iff_singleton`. -/
+theorem le_iff_singleton {μ ν : Measure α} : μ ≤ ν ↔ ∀ x, μ {x} ≤ ν {x} := by
+  refine ⟨fun h x ↦ h {x}, fun h ↦ Measure.le_iff.2 fun s hs ↦ ?_⟩
+  rw [← tsum_indicator_apply_singleton μ s hs, ← tsum_indicator_apply_singleton ν s hs]
+  exact tsum_le_tsum fun x ↦ indicator_le_indicator (h x)
+
 /-- On a countable space, the measure whose density with respect to `ν` is the ratio
 `x ↦ μ {x} / ν {x}` of the masses of the points is at most `μ`, for any measures `μ` and `ν`. -/
 theorem withDensity_measure_singleton_div_le (μ ν : Measure α) :
     ν.withDensity (fun x ↦ μ {x} / ν {x}) ≤ μ := by
-  refine Measure.le_iff.2 fun s hs ↦ ?_
-  rw [withDensity_apply _ hs, lintegral_countable _ s.to_countable, ← setLIntegral_one,
-    lintegral_countable _ s.to_countable]
-  refine tsum_le_tsum fun x ↦ ?_
-  rw [one_mul]
+  refine le_iff_singleton.2 fun x ↦ ?_
+  rw [withDensity_apply _ (measurableSet_singleton x), lintegral_singleton]
   exact ENNReal.mul_le_of_le_div le_rfl
 
 /-- On a countable space, a measure `μ` that is absolutely continuous with respect to `ν` has the

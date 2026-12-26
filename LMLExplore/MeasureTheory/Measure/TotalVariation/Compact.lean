@@ -9,6 +9,7 @@ public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 public import Mathlib.Topology.EMetricSpace.Defs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import Mathlib.Topology.Sequences
 
 /-!
@@ -46,14 +47,19 @@ to the sets compact in total variation, through `MeasureTheory.IsTVCompact.exist
   such a map on a compact extended metric space.
 * `MeasureTheory.IsTVCompact.isTVSeparable`: a set compact in total variation is separable in total
   variation.
+* `MeasureTheory.continuous_measure_of_etvDist_le_mul_edist`: for a map `κ` with
+  `etvDist (κ k) (κ k') ≤ C * edist k k'` and a finite `C`, `κ k s` is continuous in `k` for every
+  measurable `s`.
 
 ## Implementation notes
 
 The definition is stated with sequences, as `MeasureTheory.IsTVSeparable` is stated with a countable
 subset, so that no topology or type synonym for the measures is needed.
 
-The definition, the lemmas on the members and on the finite sets and
-`MeasureTheory.IsTVCompact.exists_compactSpace` are adapted from
+The definition, the lemmas on the members and on the finite sets,
+`MeasureTheory.IsTVCompact.exists_compactSpace` and
+`MeasureTheory.continuous_measure_of_etvDist_le_mul_edist`, stated there for a map that preserves
+the distances, are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/TotalVariation/Compact.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
@@ -148,5 +154,18 @@ lemma IsTVCompact.isTVSeparable (h : IsTVCompact 𝒬) : IsTVSeparable 𝒬 := b
   rintro _ ⟨k, rfl⟩ ε hε
   obtain ⟨d, hd, hkd⟩ := EMetric.mem_closure_iff.1 (hD k) ε hε
   exact ⟨κ d, mem_image_of_mem κ hd, (hκ k d).symm.trans_lt hkd⟩
+
+/-- **Setwise continuity from the total variation distance.** For a map `κ` from an extended
+pseudometric space to the measures such that `etvDist (κ k) (κ k') ≤ C * edist k k'` for a finite
+`C`, the measure `κ k s` of a measurable set `s` is a continuous function of `k`. -/
+theorem continuous_measure_of_etvDist_le_mul_edist {K : Type*} [PseudoEMetricSpace K]
+    {κ : K → Measure X} {C : ℝ≥0∞} (hC : C ≠ ∞)
+    (hκ : ∀ k k', etvDist (κ k) (κ k') ≤ C * edist k k') {s : Set X} (hs : MeasurableSet s) :
+    Continuous fun k ↦ κ k s := by
+  refine continuous_iff_continuousAt.2 fun k ↦ tendsto_measure_of_tendsto_etvDist ?_ hs
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le)
+    fun k' ↦ hκ k' k
+  simpa using ENNReal.Tendsto.const_mul (tendsto_iff_edist_tendsto_0.1 (tendsto_id (x := 𝓝 k)))
+    (.inr hC)
 
 end MeasureTheory
