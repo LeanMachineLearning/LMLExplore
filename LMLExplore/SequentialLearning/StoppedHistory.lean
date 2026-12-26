@@ -483,6 +483,24 @@ lemma truncHist_of_le {M : ℕ} {h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n} (hM : h.
   refine Sigma.ext (min_eq_right hM) ((Fin.heq_fun_iff (min_eq_right hM)).2 fun i ↦ ?_)
   exact Fin.take_apply (min M n) (min_le_right M n) x i
 
+/-- For `m ≤ n`, the truncation of a history of `n` rounds to at most `m` rounds is its prefix of
+length `m`. -/
+lemma truncHist_mk_of_le {m : ℕ} (hm : m ≤ n) (h : Hist 𝓞 𝓐 𝓨 n) :
+    truncHist m ⟨n, h⟩ = ⟨m, fun i ↦ h (Fin.castLE hm i)⟩ := by
+  rw [truncHist_def]
+  exact Sigma.ext (min_eq_left hm) ((Fin.heq_fun_iff (min_eq_left hm)).2 fun i ↦
+    Fin.take_apply (min m n) (min_le_right m n) h i)
+
+/-- Truncating a history to at most `N` rounds and then to at most `M` rounds amounts to truncating
+it to at most `min M N` rounds. -/
+@[simp]
+lemma truncHist_truncHist (M N : ℕ) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
+    truncHist M (truncHist N h) = truncHist (min M N) h := by
+  obtain ⟨n, x⟩ := h
+  have hmin : min M (min N n) = min (min M N) n := (min_assoc M N n).symm
+  simp only [truncHist_def]
+  exact Sigma.ext hmin ((Fin.heq_fun_iff hmin).2 fun i ↦ by simp [Fin.take_apply, Fin.castLE])
+
 /-- The truncation of histories of variable length is measurable. -/
 @[fun_prop]
 lemma measurable_truncHist (M : ℕ) : Measurable (truncHist (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨) M) :=
