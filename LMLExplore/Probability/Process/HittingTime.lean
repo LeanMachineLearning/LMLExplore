@@ -55,6 +55,8 @@ occurs.
   `MeasureTheory.hittingAfter_add_one_apply_of_notMem`: the hitting time after `n` is `n` if the
   process lies in the set at time `n`, and for a sequence it is otherwise the hitting time after
   `n + 1`.
+* `MeasureTheory.measurable_hittingBtwn`: the hitting time between two times of a measurable set by
+  a sequence of measurable functions is measurable.
 * `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
   measurable functions is measurable, and `MeasureTheory.aemeasurable_hittingAfter` is the same with
   almost everywhere measurable functions.
@@ -193,6 +195,16 @@ theorem hittingAfter_add_one_apply_of_notMem {β : Type*} {u : ℕ → Ω → β
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     have hne : n ≠ i := fun hni ↦ h (hni ▸ his)
     exact (hittingAfter_le_of_mem (by grind) his).trans (mod_cast hi.2)
+
+/-- The hitting time between `n` and `m` of a measurable set by a sequence of measurable functions
+is measurable. -/
+theorem measurable_hittingBtwn {mΩ : MeasurableSpace Ω} {β : Type*} [MeasurableSpace β]
+    {u : ℕ → Ω → β} (hu : ∀ i, Measurable (u i)) {s : Set β} (hs : MeasurableSet s) {n m : ℕ} :
+    Measurable (hittingBtwn u s n m) := by
+  let 𝒢 : Filtration ℕ mΩ := Filtration.const ℕ mΩ le_rfl
+  refine measurable_of_Iic fun i ↦ ?_
+  simpa only [WithTop.coe_le_coe, Set.preimage, Set.mem_Iic] using
+    𝒢.le i _ (Adapted.isStoppingTime_hittingBtwn (f := 𝒢) hu hs i)
 
 /-- The hitting time after `n` of a measurable set by a sequence of measurable functions is
 measurable. -/

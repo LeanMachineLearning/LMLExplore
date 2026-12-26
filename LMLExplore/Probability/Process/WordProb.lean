@@ -72,12 +72,18 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
 * `ProbabilityTheory.setLIntegral_mul_stoppedValue_wordProb_div_le`,
   `ProbabilityTheory.setLIntegral_mul_stoppedValue_wordProb_div_eq`: the change of measure at a
   stopping time, as an inequality and as an equality.
+* `ProbabilityTheory.setLIntegral_inv_stoppedValue_wordProb_div_le`: for a finite measure `Q`, the
+  mean under `Q` of the inverse of the ratio `wordProb Q n / wordProb P n` at a stopping time `τ`,
+  on `{τ ≠ ⊤}`, is at most `P {τ ≠ ⊤}`.
 
 ## Implementation notes
 
-The definition, its first properties and the two inequalities are adapted from
+The definition, its first properties and the inequalities `lintegral_mul_wordProb_div_le` and
+`setLIntegral_mul_stoppedValue_wordProb_div_le` are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/WordProb.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`.
+at commit `6db2ef6`. The inequality `setLIntegral_inv_stoppedValue_wordProb_div_le` is adapted from
+`setLIntegral_ratio_le` in `EValuesResearch/Results/DependentNulls/Lemmas.lean` at the same commit,
+which is for a law `P` chosen among finitely many.
 -/
 
 public section
@@ -338,6 +344,20 @@ theorem setLIntegral_mul_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A)
   lintegral_mul_le_lintegral_of_trim_withDensity_le hτ.measurableSpace_le
     (measurable_stoppedValue_wordProb_div P Q hτ).aemeasurable
     (hτ.trim_withDensity_stoppedValue_le fun n ↦ trim_withDensity_wordProb_div_le P Q n) hf
+
+/-- **The inverse of a likelihood ratio at a stopping time.** Let `P` be a measure, `Q` a finite
+measure and `τ` a stopping time of `Filtration.piLT`. On the event `{τ ≠ ⊤}`, the integral under `Q`
+of the inverse of the ratio of the probabilities of the first `τ` letters under `Q` and `P` is at
+most the mass under `P` of this event. -/
+theorem setLIntegral_inv_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A)) [IsFiniteMeasure Q]
+    (hτ : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ A)) τ) :
+    ∫⁻ ω in {ω | τ ω ≠ ⊤}, (stoppedValue (fun n ω ↦ wordProb Q n ω / wordProb P n ω) τ ω)⁻¹ ∂Q ≤
+      P {ω | τ ω ≠ ⊤} := by
+  have h := setLIntegral_mul_stoppedValue_wordProb_div_le P Q hτ (f := fun _ ↦ 1) measurable_const
+  simp only [one_mul, setLIntegral_one] at h
+  refine le_trans (lintegral_mono_ae (ae_restrict_of_ae ?_)) h
+  filter_upwards [ae_forall_wordProb_ne_zero Q] with ω hω
+  exact (ENNReal.inv_div (.inr (wordProb_ne_top Q _ ω)) (.inr (hω _))).le
 
 /-- **Change of measure at a stopping time.** Let `Q` be a finite measure and `P` a measure that,
 for every `n`, is absolutely continuous with respect to `Q` on the first `n` letters. Let `τ` be a

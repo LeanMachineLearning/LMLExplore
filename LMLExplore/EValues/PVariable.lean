@@ -456,11 +456,10 @@ theorem min_one_inv_le_of_isPVar_comp
   have hA : MeasurableSet A := measurableSet_le ENNReal.measurable_ofReal measurable_const
   have hA_eq : volume.restrict (Icc (0 : ℝ) 1) A = min 1 t⁻¹ := by
     rw [volume_restrict_Icc_ofReal_le, min_comm]
-  have hE : IsEVar (A.indicator fun _ ↦ t) {volume.restrict (Icc 0 1)} := by
-    refine ⟨measurable_const.indicator hA, fun P hP ↦ ?_⟩
-    rw [mem_singleton_iff.1 hP, lintegral_indicator_const hA, hA_eq]
-    calc t * min 1 t⁻¹ ≤ t * t⁻¹ := by gcongr; exact min_le_right _ _
-      _ ≤ 1 := ENNReal.mul_inv_le_one t
+  have hE : IsEVar (A.indicator fun _ ↦ t) {volume.restrict (Icc 0 1)} :=
+    (isEVar_indicator_const_iff hA).2 fun P hP ↦ by
+      rw [mem_singleton_iff.1 hP, hA_eq]
+      exact min_le_right _ _
   calc min 1 t⁻¹ = volume.restrict (Icc (0 : ℝ) 1) A := hA_eq.symm
     _ ≤ volume.restrict (Icc (0 : ℝ) 1) {x | (f ∘ A.indicator fun _ ↦ t) x ≤ f t} :=
         measure_mono fun x hx ↦ by simp [indicator_of_mem hx]
