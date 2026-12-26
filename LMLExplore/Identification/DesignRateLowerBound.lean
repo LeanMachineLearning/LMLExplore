@@ -11,10 +11,10 @@ public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.TestBet
 import LMLExplore.Probability.HasLaw
+import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
 # The lower bounds with the designs, for algorithms `δ`-correct when they stop
@@ -343,19 +343,14 @@ theorem IsDeltaCorrectOnStop.klBer_le_designGrowth [DecidableEq α]
             ∂trajMeasure A.alg (Environment.bandit (task.ν θ))).toNNReal := by
   have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ))
   have hstop := StopsAS.of_expectedStoppingTime_ne_top hτ
-  have hτae := hstop.ae_stoppingTime_ne_top hseq
   rw [expectedStoppingTime_def, IdentAlg.stoppingTime_def] at hτ
   refine hA.klBer_le_of_forall_pos (fun ε hε0 hε hAε ↦ ?_) hδ
   obtain ⟨Y, hYm, hYalt, hY⟩ := hAε.exists_klBer_le_eintegral_log hε0 hε hθ hi hstop
   refine hY.trans ((hseq.eintegral_log_le_designGrowth (Λ := task.ν '' task.alt i)
     (by rintro _ ⟨θ', -, rfl⟩; infer_instance) A.measurableSet_stopSet hYm hYalt hτ).trans_eq ?_)
   rw [Set.image_image]
-  -- the numbers of pulls before the stopping time agree where it is finite, almost surely
-  congr 1
-  funext a
-  congr 1
-  refine lintegral_congr_ae (hτae.mono fun ω hω ↦ ?_)
-  obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-  simp only [← IdentAlg.stoppingTime_def, ht, WithTop.untopA_natCast, ENat.toNat_withTop_natCast]
+  -- both expected numbers of pulls are those of the stopped history
+  simp_rw [hstop.lintegral_pullCount_eq_lintegral_pullCount',
+    hseq.lintegral_pullCount_hittingAfter A.measurableSet_stopSet]
 
 end LMLExplore.Identification.IdentTask

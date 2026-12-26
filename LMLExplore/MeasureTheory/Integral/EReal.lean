@@ -18,7 +18,7 @@ import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
-# Finite sums, monotone convergence and Fatou's lemma for the extended integral
+# Finite sums, differences, monotone convergence and Fatou's lemma for the extended integral
 
 Statlib's extended integral `∫ᵉ x, f x ∂μ` of a function `f` with values in `EReal` is the
 difference of the lower Lebesgue integrals of its positive and negative parts. Truncating `f`
@@ -57,6 +57,9 @@ adapted from a step of
 
 * `MeasureTheory.eintegral_finsetSum`: the extended integral of a finite sum of functions whose
   extended integrals are not `⊥` is the sum of their extended integrals.
+* `MeasureTheory.eintegral_coe_sub_coe_ennreal`: the extended integral of `f - k`, for an integrable
+  real function `f` and an almost everywhere measurable `k` with values in `[0, ∞]`, is
+  `∫ f - ∫⁻ k`.
 * `MeasureTheory.eintegral_le_of_forall_min_le`: if the extended integrals of the truncations
   `min f k`, `k ∈ ℕ`, are at most `D`, so is the extended integral of `f`.
 * `MeasureTheory.eintegral_min_log_le_integral_truncLog_sub`: under a probability measure, the
@@ -141,6 +144,18 @@ theorem eintegral_finsetSum {Ω ι : Type*} [MeasurableSpace Ω] {μ : Measure �
     simp_rw [Finset.sum_insert ha]
     rw [eintegral_add hf.1 (Finset.aemeasurable_fun_sum s hf.2)
       (eintegrable_of_eintegral_ne_bot hsum_bot) (.inl hf_bot.1) (.inr hsum_bot), ih hf.2 hf_bot.2]
+
+/-- The extended integral of the difference of an integrable real function `f` and of an almost
+everywhere measurable function `k` with values in `[0, ∞]` is the difference of the integral of `f`
+and of the lower Lebesgue integral of `k`. It is `-∞` when the latter is infinite. -/
+theorem eintegral_coe_sub_coe_ennreal {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {f : Ω → ℝ}
+    {k : Ω → ℝ≥0∞} (hf : Integrable f μ) (hk : AEMeasurable k μ) :
+    ∫ᵉ x, ((f x : EReal) - (k x : EReal)) ∂μ =
+      ((∫ x, f x ∂μ : ℝ) : EReal) - ((∫⁻ x, k x ∂μ : ℝ≥0∞) : EReal) := by
+  have hfe := eintegral_eq_integral hf
+  rw [eintegral_sub hf.aemeasurable.coe_real_ereal hk.coe_ereal_ennreal
+    (eintegrable_of_nonneg fun x ↦ EReal.coe_ennreal_nonneg _) (.inl (by simp [hfe]))
+    (.inl (by simp [hfe])), hfe, eintegral_coe_ennreal]
 
 /-- **Monotone convergence for truncations.** If the extended integrals of the truncations
 `min f k`, `k ∈ ℕ`, are at most `D`, so is the extended integral of `f`. No measurability

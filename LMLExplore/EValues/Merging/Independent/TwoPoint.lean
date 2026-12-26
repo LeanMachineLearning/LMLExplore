@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.Merging.Independent
 public import Mathlib.Probability.Distributions.Bernoulli
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.ProductMeasure
 
@@ -225,21 +226,16 @@ private lemma lintegral_pi_le_one_of_forall_lintegral_pi_bernoulliMeasure_le_one
     exact h x y p hmean
   | insert i s hi ih =>
     -- Replacing the law of the coordinate `i` by a probability measure `ν`.
-    have hupd (ν : Measure ℝ≥0∞) [IsProbabilityMeasure ν] :
-        ∀ j, IsProbabilityMeasure (Function.update μ i ν j) :=
-      (Function.forall_update_iff μ fun _ m ↦ IsProbabilityMeasure m).2 ⟨‹_›, fun j _ ↦ hμ j⟩
     have heq (ν : Measure ℝ≥0∞) [IsProbabilityMeasure ν] :
         ∫⁻ e, F e ∂Measure.pi (Function.update μ i ν) =
           ∫⁻ z, ∫⁻ e, F (Function.update e i z) ∂Measure.pi μ ∂ν := by
-      have := hμ
-      have := hupd ν
       rw [← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
       exact Measure.lintegral_infinitePi_update μ i ν hF
     rw [← Function.update_eq_self i μ, heq]
     refine lintegral_le_one_of_forall_lintegral_bernoulliMeasure_le_one (fun x y p hp ↦ ?_)
       (hmean i)
     rw [← heq]
-    refine ih _ (hupd _) (fun j ↦ ?_) fun j hj ↦ ?_ <;> rcases eq_or_ne j i with rfl | hji
+    refine ih _ inferInstance (fun j ↦ ?_) fun j hj ↦ ?_ <;> rcases eq_or_ne j i with rfl | hji
     · simpa using hp
     · simpa [Function.update_of_ne hji] using hmean j
     · exact ⟨x, y, p, Function.update_self ..⟩
