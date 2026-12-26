@@ -67,17 +67,14 @@ private lemma ae_sumRewards_eq_sum_range {M : Type*} [AddCommMonoid M]
       sumRewards (action alg) (fun t ω ↦ f (reward alg t ω)) a (ENat.toNat (τ ω)) ω =
         ∑ i ∈ range (pullCount (action alg) a (τ ω).untopA ω), f (ω.2 i a) := by
   filter_upwards [hτ_top] with ω hω
-  obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-  rw [hn, ENat.toNat_withTop_natCast, WithTop.untopA_natCast, sum_range_pullCount_action,
-    sumRewards]
+  rw [WithTop.untopA_eq_toNat hω, sum_range_pullCount_action, sumRewards]
 
 omit [Countable α] [IsMarkovKernel ν] in
 private lemma ae_pullCount_toNat_eq (hτ_top : ∀ᵐ ω ∂arrayMeasure ν, τ ω ≠ ⊤) :
     ∀ᵐ ω ∂arrayMeasure ν, pullCount (action alg) a (ENat.toNat (τ ω)) ω =
       pullCount (action alg) a (τ ω).untopA ω := by
   filter_upwards [hτ_top] with ω hω
-  obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-  rw [hn, ENat.toNat_withTop_natCast, WithTop.untopA_natCast]
+  rw [WithTop.untopA_eq_toNat hω]
 
 private lemma measurableSet_action_preimage_runFiltration (alg : Algorithm Unit α 𝓧) (a : α)
     (t : ℕ) : MeasurableSet[runFiltration alg t] (action alg t ⁻¹' {a}) :=

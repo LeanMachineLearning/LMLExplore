@@ -114,7 +114,8 @@ this way.
   `measure_exists_pullCount_sumRewards_le` and `measure_exists_lt_pullCount_sumRewards_le`: the
   event transfers for properties of the numbers of pulls and the sums of rewards.
 * `sumRewards_eq_sum_filter_fin`: the sum of the rewards of an arm before round `n` is their sum
-  over the rounds `i : Fin n` that play it.
+  over the rounds `i : Fin n` that play it, and `sumRewards_eq_sum_indicator`: it is the sum over
+  the rounds `s < n` of the reward on the event that round `s` plays the arm.
 * `empMean_mem_Icc`: rewards in `[l, u]` give empirical means in `[l, u]`.
 * `measurable_empMean_pi`: the vector of the empirical means of all arms is measurable.
 * `sum_ite_mul_add_one_sub_mul`: the sum over the pulls of an arm of an affine function
@@ -210,6 +211,13 @@ that play `a`. -/
 lemma sumRewards_eq_sum_filter_fin {𝓨 : Type*} [AddCommMonoid 𝓨] {R : ℕ → Ω → 𝓨} (a : α) (n : ℕ)
     (ω : Ω) : sumRewards A R a n ω = ∑ i ∈ univ.filter (fun i : Fin n ↦ A i ω = a), R i ω := by
   rw [sumRewards, sum_filter, Fin.sum_univ_eq_sum_range (fun i ↦ if A i ω = a then R i ω else 0)]
+
+/-- The sum of the rewards of arm `a` before round `n` is the sum over the rounds `s < n` of the
+indicator functions of the events that round `s` plays `a`, with the reward of round `s` as
+value. -/
+lemma sumRewards_eq_sum_indicator {𝓨 : Type*} [AddCommMonoid 𝓨] {R : ℕ → Ω → 𝓨} (a : α) (n : ℕ)
+    (ω : Ω) : sumRewards A R a n ω = ∑ s ∈ range n, (A s ⁻¹' {a}).indicator (R s) ω := by
+  simp [sumRewards, Set.indicator]
 
 /-- An empirical mean outside `(l, u)` after `s` pulls: the sum `y` of the rewards satisfies
 `y ≤ s l` or `s u ≤ y`. With no pull, the empirical mean is `0` and the condition holds. -/

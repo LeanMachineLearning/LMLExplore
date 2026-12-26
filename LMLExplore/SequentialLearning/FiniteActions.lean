@@ -8,6 +8,8 @@ module
 public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
 public import TauCeti.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.MeasureTheory.Integral.Bochner.Set
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Counting the pulls of each arm
@@ -46,6 +48,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   the actions of the rounds before `t`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
   to an additive monoid with one.
+* `natCast_pullCount_eq_sum_indicator`: the number of pulls of `a` before round `n`, cast to an
+  additive commutative monoid with one, is the sum over `t < n` of the indicators of `{A t = a}`.
 * `pullCount_eq_visitCount`: the number of pulls of an arm is the number of visits of the sequence
   of actions to it, Tau Ceti's `TauCeti.visitCount`.
 * `measurable_pullCount_of_forall_lt`: the number of pulls of an arm before round `n` is measurable
@@ -242,6 +246,13 @@ lemma cast_pullCount_action_add_one {R : Type*} [AddMonoidWithOne R] :
     (pullCount A (A n ω) (n + 1) ω : R) = pullCount A (A n ω) n ω + 1 := by
   rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one]
 
+/-- The number of pulls of `a` before round `n`, cast to an additive commutative monoid with one, is
+the sum over the rounds `t < n` of the indicators of the events that round `t` plays `a`. -/
+lemma natCast_pullCount_eq_sum_indicator {R : Type*} [AddCommMonoidWithOne R] (A : ℕ → Ω → α)
+    (a : α) (n : ℕ) (ω : Ω) :
+    (pullCount A a n ω : R) = ∑ t ∈ range n, (A t ⁻¹' {a}).indicator 1 ω := by
+  simp [pullCount_eq_sum, Set.indicator]
+
 /-- The events that the action of round `n` is `p.1` and that `p.1` was pulled `p.2` times before
 round `n` are pairwise disjoint. -/
 lemma pairwise_disjoint_action_eq_and_pullCount_eq (A : ℕ → Ω → α) (n : ℕ) :
@@ -409,30 +420,15 @@ variable {α Ω : Type*} [DecidableEq α] [MeasurableSpace α] [MeasurableSingle
 /-- The expected number of pulls of `a` before `n` is `∑_{t < n} P(A t = a)`. -/
 theorem integral_pullCount_eq_sum [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)
     (n : ℕ) : ∫ ω, (pullCount A a n ω : ℝ) ∂P = ∑ t ∈ range n, P.real (A t ⁻¹' {a}) := by
-  have hs (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := hA t (measurableSet_singleton a)
-  have h (ω : Ω) : (pullCount A a n ω : ℝ) =
-      ∑ t ∈ range n, (A t ⁻¹' {a}).indicator (fun _ ↦ (1 : ℝ)) ω := by
-    rw [pullCount_eq_sum]
-    push_cast
-    refine sum_congr rfl fun t _ ↦ ?_
-    by_cases hω : A t ω = a <;> simp [hω]
-  simp_rw [h]
-  rw [integral_finsetSum _ fun t _ ↦ (integrable_const (1 : ℝ)).indicator (hs t)]
-  exact sum_congr rfl fun t _ ↦ by rw [integral_indicator_const _ (hs t), smul_eq_mul, mul_one]
+  simp_rw [natCast_pullCount_eq_sum_indicator]
+  exact integral_finsetSum_indicator_one (fun t _ ↦ hA t (measurableSet_singleton a))
+    fun _ _ ↦ measure_ne_top _ _
 
 /-- The expected number of pulls of `a` before `n` is `∑_{t < n} P(A t = a)`, in `ℝ≥0∞`. -/
 theorem lintegral_pullCount_eq_sum (hA : ∀ t, Measurable (A t)) (a : α) (n : ℕ) :
     ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P = ∑ t ∈ range n, P (A t ⁻¹' {a}) := by
-  have hs (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := hA t (measurableSet_singleton a)
-  have h (ω : Ω) : (pullCount A a n ω : ℝ≥0∞) =
-      ∑ t ∈ range n, (A t ⁻¹' {a}).indicator 1 ω := by
-    rw [pullCount_eq_sum]
-    push_cast
-    refine sum_congr rfl fun t _ ↦ ?_
-    by_cases hω : A t ω = a <;> simp [hω]
-  simp_rw [h]
-  rw [lintegral_finsetSum _ fun t _ ↦ measurable_one.indicator (hs t)]
-  exact sum_congr rfl fun t _ ↦ lintegral_indicator_one (hs t)
+  simp_rw [natCast_pullCount_eq_sum_indicator]
+  exact lintegral_finsetSum_indicator_one fun t _ ↦ hA t (measurableSet_singleton a)
 
 /-- The expected number of rounds before `n` that do not play `a` is `∑_{t < n} P(A t ≠ a)`. -/
 theorem sum_probReal_preimage_compl_eq_sub_integral_pullCount [IsProbabilityMeasure P]

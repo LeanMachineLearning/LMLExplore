@@ -92,8 +92,14 @@ private lemma truncRow_preimage_inter (n : ℕ) (a : 𝓐) (m : ℕ)
     rcases eq_or_ne b a with rfl | hb
     · exact hω2_eq i (h.2 ▸ hi)
     · exact hω2_ne i b hb
-  have h_seed : (truncRow a m ω).1 = ω.1 := rfl
+  have h_seed : (truncRow a m ω).1 = ω.1 := by simp [truncRow]
   rw [← h_hist, (hE.1 h).1, h.1, h_seed]
+
+/-- The seeds of all rounds, the history of the first `n` rounds and the source chosen at round `n`
+are a measurable function of the run. -/
+private lemma measurable_seeds_hist_action (n : ℕ) :
+    Measurable fun ω : ProbSpace 𝓐 𝓡 ↦ ((ω.1, hist alg ω n), action alg n ω) :=
+  (measurable_fst.prodMk (measurable_hist alg n)).prodMk (measurable_action alg n)
 
 /-- **The conditional law of the observation in the array model, given all the seeds.** For
 observations in any measurable space, under `ArrayModel.arrayMeasure ν`, the conditional law of the
@@ -105,8 +111,7 @@ theorem hasCondDistrib_reward_seeds_hist_action (n : ℕ) :
   set P := arrayMeasure ν
   set Φ : ProbSpace 𝓐 𝓡 → ((ℕ → unitInterval) × Hist Unit 𝓐 𝓡 n) × 𝓐 :=
     fun ω ↦ ((ω.1, hist alg ω n), action alg n ω)
-  have hΦ : Measurable Φ :=
-    (measurable_fst.prodMk (measurable_hist alg n)).prodMk (measurable_action alg n)
+  have hΦ : Measurable Φ := measurable_seeds_hist_action alg n
   refine ⟨(hΦ.prodMk (measurable_reward alg n)).aemeasurable,
     Measure.ext_prod fun {s t} hs ht ↦ ?_⟩
   rw [Measure.map_apply (hΦ.prodMk (measurable_reward alg n)) (hs.prod ht), Set.mk_preimage_prod,
@@ -161,8 +166,7 @@ theorem hasCondLaw_reward_runFiltration (n : ℕ) :
       (arrayMeasure ν) := by
   set R : ProbSpace 𝓐 𝓡 → ((ℕ → unitInterval) × Hist Unit 𝓐 𝓡 n) × 𝓐 :=
     fun ω ↦ ((ω.1, hist alg ω n), action alg n ω)
-  have hR : Measurable R :=
-    (measurable_fst.prodMk (measurable_hist alg n)).prodMk (measurable_action alg n)
+  have hR : Measurable R := measurable_seeds_hist_action alg n
   have h := ((hasCondDistrib_reward_seeds_hist_action alg ν n).id_of_le_comap
     (m := MeasurableSpace.comap R inferInstance) hR.comap_le (comap_measurable R) le_rfl).hasCondLaw
   refine h.of_le ?_

@@ -14,6 +14,7 @@ public import LMLExplore.SequentialLearning.FiniteActions
 import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Process.StoppedValue
 import LMLExplore.SequentialLearning.Means
+import LMLExplore.SequentialLearning.SumRewards
 
 /-!
 # Wald's identities for sequential algorithms
@@ -184,21 +185,13 @@ section OneAction
 variable {𝓐 𝓨 Ω : Type*} [DecidableEq 𝓐] {m𝓨 : MeasurableSpace 𝓨} {mΩ : MeasurableSpace Ω}
   {P : Measure Ω} {A : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {a : 𝓐} {τ : Ω → WithTop ℕ}
 
-private lemma sumRewards_eq_sum_indicator {M : Type*} [AddCommMonoid M] (A : ℕ → Ω → 𝓐) (a : 𝓐)
-    (R : ℕ → Ω → M) (t : ℕ) (ω : Ω) :
-    sumRewards A R a t ω = ∑ s ∈ range t, (A s ⁻¹' {a}).indicator (R s) ω := by
-  simp [sumRewards, Set.indicator]
-
 /-- The expected number of pulls of `a` before an a.e.-measurable, almost surely finite random time
 `τ` is `∑ t, P(t < τ, A t = a)`, in `ℝ≥0∞`. -/
 lemma lintegral_pullCount_toNat_eq_tsum (hA : ∀ t, MeasurableSet (A t ⁻¹' {a}))
     (hτ : AEMeasurable τ P) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤) :
     ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P =
       ∑' t : ℕ, P ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) := by
-  have h (ω : Ω) : (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) =
-      ∑ t ∈ range (ENat.toNat (τ ω)), (A t ⁻¹' {a}).indicator 1 ω := by
-    simp [pullCount_eq_sum, Set.indicator]
-  simp_rw [h]
+  simp_rw [LMLExplore.natCast_pullCount_eq_sum_indicator]
   rw [lintegral_sum_range_toNat_eq_tsum hτ hτ_top fun t ↦
     (measurable_one.indicator (hA t)).aemeasurable]
   exact tsum_congr fun t ↦ by
@@ -211,10 +204,7 @@ lemma integral_pullCount_toNat_eq_tsum (hA : ∀ t, MeasurableSet (A t ⁻¹' {a
     (hτ_int : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞) :
     ∫ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) ∂P =
       ∑' t : ℕ, P.real ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) := by
-  have h (ω : Ω) : (pullCount A a (ENat.toNat (τ ω)) ω : ℝ) =
-      ∑ t ∈ range (ENat.toNat (τ ω)), (A t ⁻¹' {a}).indicator 1 ω := by
-    simp [pullCount_eq_sum, Set.indicator]
-  simp_rw [h]
+  simp_rw [LMLExplore.natCast_pullCount_eq_sum_indicator]
   rw [integral_sum_range_toNat_eq_tsum hτ hτ_top fun t ↦
     (stronglyMeasurable_one.indicator (hA t)).aestronglyMeasurable]
   · exact tsum_congr fun t ↦ by
@@ -258,7 +248,7 @@ theorem lintegral_sumRewards_comp_eq_mul (hτ : IsStoppingTime 𝓕 τ) (hτ_top
       (A t ⁻¹' {a})).map (Y t)) := by
     rw [h_map]
     exact hf.smul_measure _
-  simp_rw [sumRewards_eq_sum_indicator]
+  simp_rw [LMLExplore.sumRewards_eq_sum_indicator]
   rw [lintegral_pullCount_toNat_eq_tsum hA' hτ.measurable'.aemeasurable hτ_top,
     ← ENNReal.tsum_mul_right]
   refine (lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦
@@ -291,7 +281,7 @@ private lemma aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top (hτ : IsStop
   refine ⟨hg, ?_⟩
   -- the series is the expectation of the sum of the `‖f (Y t)‖`
   rw [← lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦ (hg t).eNorm]
-  simp_rw [eNorm_indicator_eq_indicator_eNorm, ← sumRewards_eq_sum_indicator]
+  simp_rw [eNorm_indicator_eq_indicator_eNorm, ← LMLExplore.sumRewards_eq_sum_indicator]
   rw [lintegral_sumRewards_comp_eq_mul hτ hτ_top hA hY hκ hμ hf.aestronglyMeasurable.eNorm]
   exact ENNReal.mul_ne_top hτ_int hf.2.ne
 
@@ -307,7 +297,7 @@ theorem integrable_sumRewards_comp (hτ : IsStoppingTime 𝓕 τ) (hτ_top : ∀
     Integrable (fun ω ↦ sumRewards A (fun t ω ↦ f (Y t ω)) a (ENat.toNat (τ ω)) ω) P := by
   obtain ⟨hg, hg'⟩ :=
     aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top hτ hτ_top hτ_int hA hY hκ hμ hf
-  simp_rw [sumRewards_eq_sum_indicator]
+  simp_rw [LMLExplore.sumRewards_eq_sum_indicator]
   exact integrable_sum_range_toNat hτ.measurable'.aemeasurable hτ_top hg hg'
 
 /-- **Wald's identity for one action.** Let `A` and `Y` be sequences of actions and of
@@ -330,7 +320,7 @@ theorem integral_sumRewards_comp_eq_smul [NormedSpace ℝ E] (hτ : IsStoppingTi
   obtain ⟨hg, hg'⟩ :=
     aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top hτ hτ_top hτ_int hA hY hκ hμ hf
   have h_map := map_restrict_lt_eq_smul hτ hA hY hκ hμ
-  simp_rw [sumRewards_eq_sum_indicator]
+  simp_rw [LMLExplore.sumRewards_eq_sum_indicator]
   rw [integral_sum_range_toNat_eq_tsum hτ' hτ_top hg hg',
     integral_pullCount_toNat_eq_tsum hA' hτ' hτ_top hτ_int, ← Summable.tsum_smul_const]
   · refine tsum_congr fun t ↦ ?_
