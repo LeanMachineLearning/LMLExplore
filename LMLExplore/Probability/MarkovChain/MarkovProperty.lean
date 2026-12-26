@@ -44,6 +44,8 @@ probability, and on a finite space the mean of a function of its first states is
   state `X (n + 1)` has conditional law `κ (X n)`.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
   chain almost surely makes only transitions of nonzero probability.
+* `MeasureTheory.Measure.ae_forall_eq_imp_shift_iterate`: a property that holds almost surely for
+  the paths started from a state `z` holds almost surely for the path after each visit to `z`.
 * `TauCeti.Probability.IsMarkovChain.condExp_pair_succ`: given the past up to time `n`, the mean of
   `F (X n) (X (n + 1))` is `∫ y, F (X n) y ∂κ (X n)`, for a bounded measurable `F`.
 * `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
@@ -143,6 +145,37 @@ theorem ae_forall_singleton_ne_zero_markovChainLaw {α : Type*} [MeasurableSpace
   have h : HasCondDistrib (fun x : ℕ → α ↦ x (n + 1)) (fun x ↦ x n) κ (markovChainLaw ν κ) :=
     ⟨by fun_prop, markovChainLaw_map_pair_succ ν κ n⟩
   exact h.ae_apply_singleton_ne_zero
+
+/-- **The Markov property at the visits of a state**: a property of the path that is almost sure for
+the chain started at `z` holds almost surely, for every initial measure, for the path from any time
+at which it is at `z`. -/
+theorem ae_forall_eq_imp_shift_iterate {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
+    (ν : Measure α) {κ : Kernel α α} [IsMarkovKernel κ] {z : α} {p : (ℕ → α) → Prop}
+    (hp : ∀ᵐ x ∂markovChainLaw (dirac z) κ, p x) :
+    ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, x n = z → p ((shift α)^[n] x) := by
+  obtain ⟨B, hB, hBm, hBp⟩ := hp.exists_measurable_mem
+  have hm : MeasurableSet {x : ℕ → α | x 0 = z → x ∈ B} :=
+    ((measurable_pi_apply 0) (measurableSet_singleton z)).imp hBm
+  -- it suffices to treat the chain started at a state `w`, and one time `n`
+  suffices h : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, x n = z → (shift α)^[n] x ∈ B by
+    filter_upwards [h] with x hx n hn using hBp _ (hx n hn)
+  refine ae_all_iff.2 fun n ↦ ?_
+  have hmn : MeasurableSet {x : ℕ → α | x n = z → (shift α)^[n] x ∈ B} :=
+    ((measurable_pi_apply n) (measurableSet_singleton z)).imp (measurable_shift_iterate n hBm)
+  rw [markovChainLaw_eq_comp]
+  refine ae_comp_of_ae_ae hmn (ae_of_all _ fun w ↦ ?_)
+  -- the path from the time `n` on is the chain started from the law of the state at the time `n`
+  have hn : ∀ᵐ x ∂(markovChainLaw (dirac w) κ).map (shift α)^[n], x 0 = z → x ∈ B := by
+    rw [markovChainLaw_map_shift_iterate, markovChainLaw_eq_comp]
+    refine ae_comp_of_ae_ae hm (ae_of_all _ fun v ↦ ?_)
+    rw [markovChainKernel_apply]
+    rcases eq_or_ne v z with rfl | hv
+    · filter_upwards [hB] with x hx _ using hx
+    · filter_upwards [markovChainLaw_dirac_ae_apply_zero κ v] with x hx h0
+      exact absurd (hx.symm.trans h0) hv
+  rw [markovChainKernel_apply]
+  filter_upwards [ae_of_ae_map (measurable_shift_iterate n).aemeasurable hn] with x hx hxn
+  exact hx (by rw [shift_iterate_apply, zero_add, hxn])
 
 end MeasureTheory.Measure
 
