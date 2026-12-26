@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.Kernel.Operator
 public import Mathlib.Probability.HasCondDistrib
 public import TauCeti.Probability.MarkovChain.Filtered.Basic
@@ -126,15 +127,16 @@ theorem lintegral_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkov
   simpa only [markovChainKernel_apply] using
     Measure.lintegral_bind κ.markovChainKernel.aemeasurable hf
 
-/-- For any finite initial measure `ν`, the next state of the chain has conditional law `κ` from the
-last state, given the prefix of the path: the conditional-distribution form of
+/-- The next state of the chain has conditional law `κ` from the last state, given the prefix of
+the path, for an s-finite initial measure: the conditional-distribution form of
 `TauCeti.Probability.markovChainLaw_map_prefix_succ_eq_compProd`. -/
-theorem hasCondDistrib_eval_succ_markovChainLaw (ν : Measure α) [IsFiniteMeasure ν] (n : ℕ) :
-    HasCondDistrib (fun ω : ℕ → α ↦ ω (n + 1)) (fun ω (i : Fin (n + 1)) ↦ ω i)
+theorem hasCondDistrib_eval_succ_markovChainLaw {ν : Measure α} [SFinite ν] (n : ℕ) :
+    HasCondDistrib (fun ω : ℕ → α ↦ ω (n + 1)) (initSeg (n + 1))
       (κ.comap (fun w : Fin (n + 1) → α ↦ w (Fin.last n)) (measurable_pi_apply _))
       (markovChainLaw ν κ) where
   aemeasurable := by fun_prop
-  map_eq := markovChainLaw_map_prefix_succ_eq_compProd ν κ n
+  map_eq := by
+    simpa only [initSeg_def] using markovChainLaw_map_prefix_succ_eq_compProd ν κ n
 
 /-- Almost surely, a Markov chain on a countable space only makes transitions of nonzero
 probability. -/

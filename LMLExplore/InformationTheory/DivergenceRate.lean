@@ -325,10 +325,8 @@ theorem klStep_markovChainLaw [MeasurableSpace.CountablyGenerated A] (ν : Measu
     (n : ℕ) :
     klStep (markovChainLaw ν η) κ n =
       ∫ᵉ x, klIntegral (η x) (κ x) ∂(markovChainLaw ν η).map fun ω ↦ ω n := by
-  have hq : HasCondDistrib (fun ω : ℕ → A ↦ ω (n + 1)) (initSeg (n + 1))
-      (η.comap (fun w ↦ w (Fin.last n)) (measurable_pi_apply _)) (markovChainLaw ν η) := by
-    simpa only [initSeg_def] using Measure.hasCondDistrib_eval_succ_markovChainLaw ν n
-  rw [klStep_eq_eintegral hq, eintegral_map (measurable_klIntegral _ _) (measurable_pi_apply n)]
+  rw [klStep_eq_eintegral (Measure.hasCondDistrib_eval_succ_markovChainLaw n),
+    eintegral_map (measurable_klIntegral _ _) (measurable_pi_apply n)]
   simp only [Kernel.comap_apply, initSeg_apply, Fin.val_last]
 
 /-- **The relative entropy rate of a stationary Markov chain.** For a Markov kernel `η` with an
