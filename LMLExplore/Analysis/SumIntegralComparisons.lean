@@ -60,7 +60,7 @@ for `q ≥ 0`, `q ≠ 1`, and over all `j` for `q > 1`.
 * `AntitoneOn.sum_range_add_natCast_le`: for `f` antitone on `[x, x + n]`,
   `∑_{j < n} f (x + j) ≤ f x - f (x + n) + ∫_x^{x + n} f`. The bound from below by the integral is
   Mathlib's `AntitoneOn.integral_le_sum`.
-* `AntitoneOn.sum_range_add_natCast_le_integral_Ioi`, `AntitoneOn.summable_add_natCast`,
+* `AntitoneOn.sum_range_add_natCast_le_add_integral_Ioi`, `AntitoneOn.summable_add_natCast`,
   `AntitoneOn.tsum_add_natCast_le`: for `f` antitone on `[x, ∞)` and integrable on `(x, ∞)`, the
   finite sums of `f (x + j)` are at most `f x + ∫_x^∞ f`, the series converges, and its sum has the
   same bound.
@@ -260,7 +260,7 @@ theorem sum_range_add_natCast_le (hf : AntitoneOn f (Icc x (x + n))) :
 
 /-- The finite sums of an antitone function are bounded by its integral over a half-line: for `f`
 antitone on `[x, ∞)` and integrable on `(x, ∞)`, `∑_{j < n} f (x + j) ≤ f x + ∫_x^∞ f`. -/
-theorem sum_range_add_natCast_le_integral_Ioi (hf : AntitoneOn f (Ici x))
+theorem sum_range_add_natCast_le_add_integral_Ioi (hf : AntitoneOn f (Ici x))
     (hfi : IntegrableOn f (Ioi x)) (n : ℕ) :
     ∑ j ∈ range n, f (x + j) ≤ f x + ∫ t in Ioi x, f t := by
   have hxn : x ≤ x + n := le_add_of_nonneg_right n.cast_nonneg
@@ -277,14 +277,14 @@ theorem summable_add_natCast (hf : AntitoneOn f (Ici x)) (hfi : IntegrableOn f (
     Summable fun j : ℕ ↦ f (x + j) :=
   summable_of_sum_range_le
     (fun j ↦ hf.nonneg_of_integrableOn_Ioi hfi (le_add_of_nonneg_right j.cast_nonneg))
-    (hf.sum_range_add_natCast_le_integral_Ioi hfi)
+    (hf.sum_range_add_natCast_le_add_integral_Ioi hfi)
 
 /-- **The sum of an antitone function is at most its first term plus its integral**: for `f`
 antitone on `[x, ∞)` and integrable on `(x, ∞)`, `∑_{j ≥ 0} f (x + j) ≤ f x + ∫_x^∞ f`. -/
 theorem tsum_add_natCast_le (hf : AntitoneOn f (Ici x)) (hfi : IntegrableOn f (Ioi x)) :
     ∑' j : ℕ, f (x + j) ≤ f x + ∫ t in Ioi x, f t :=
   (hf.summable_add_natCast hfi).tsum_le_of_sum_range_le
-    (hf.sum_range_add_natCast_le_integral_Ioi hfi)
+    (hf.sum_range_add_natCast_le_add_integral_Ioi hfi)
 
 /-- **The sum of an antitone function is at least its integral**: for `f` antitone on `[x, ∞)`,
 `∫_x^∞ f ≤ ∑_{j ≥ 0} f (x + j)`.

@@ -218,7 +218,7 @@ private lemma integrableOn_tailBound_and_integral_le (hσ2 : σ2 ≠ 0) (hε : 0
 antitone and at most `1`, the sum is at most `1 + ∫ t in Ioi 0, tailBound σ2 ε c t`. -/
 private lemma sum_tailBound_le (hσ2 : σ2 ≠ 0) (hε : 0 < ε) (hc : 0 ≤ c) (n : ℕ) :
     ∑ s ∈ range n, tailBound σ2 ε c s ≤ 1 + ∫ t in Ioi 0, tailBound σ2 ε c t := by
-  have h := ((antitone_tailBound σ2 hε.le c).antitoneOn _).sum_range_add_natCast_le_integral_Ioi
+  have h := ((antitone_tailBound σ2 hε.le c).antitoneOn _).sum_range_add_natCast_le_add_integral_Ioi
     (integrableOn_tailBound_and_integral_le hσ2 hε hc).1 n
   simp only [zero_add] at h
   exact h.trans (add_le_add_left (tailBound_le_one σ2 ε c 0) _)

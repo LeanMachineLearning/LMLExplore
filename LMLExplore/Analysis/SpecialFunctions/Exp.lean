@@ -13,6 +13,7 @@ public import Mathlib.Analysis.SpecialFunctions.Exp
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import LMLExplore.Analysis.SpecialFunctions.Integrals.Basic
 import LMLExplore.Analysis.SumIntegralComparisons
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
@@ -182,9 +183,7 @@ private lemma antitone_exp_neg_mul {c : ℝ} (hc : 0 ≤ c) : Antitone fun t ↦
 /-- The integral of `exp (-c t)` over `[x, y]`, for `c ≠ 0`. -/
 private lemma integral_exp_neg_mul {c : ℝ} (hc : c ≠ 0) (x y : ℝ) :
     ∫ t in x..y, exp (-c * t) = (exp (-c * x) - exp (-c * y)) / c := by
-  rw [intervalIntegral.integral_comp_mul_left _ (neg_ne_zero.2 hc), integral_exp, smul_eq_mul]
-  field_simp
-  ring
+  rw [integral_exp_mul (neg_ne_zero.2 hc), div_neg, ← neg_div, neg_sub]
 
 /-- For `c > 0` and a real `x`, the sum `∑_{j < n} exp (-c (x + j))` is at most
 `exp (-c x) - exp (-c (x + n))` plus the integral `(exp (-c x) - exp (-c (x + n))) / c` of
