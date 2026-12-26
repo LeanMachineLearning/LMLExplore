@@ -9,6 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.Moments.SubGaussian
 public import TauCeti.Probability.Distributions.Gaussian.ChiSquared
+import TauCeti.Probability.Distributions.Gaussian.Basic
 
 /-!
 # Real Gaussian distributions: density, moments, tilts and sub-Gaussianity
@@ -19,6 +20,10 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   polynomial.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
+* `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
+  `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
+* `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`, with
+  the integrability statement `LMLExplore.integrable_sub_gaussianReal`.
 * `LMLExplore.integral_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`,
   `𝔼[(X - c) ^ 2] = v + (μ - c) ^ 2`, with the integrability statement
   `LMLExplore.integrable_sub_sq_gaussianReal`.
@@ -27,6 +32,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   `LMLExplore.cgf_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, `exp (t (X - μ) ^ 2)` is integrable
   iff `2 v t < 1`, and then `𝔼[exp (t (X - μ) ^ 2)] = (√(1 - 2 v t))⁻¹`; for `v ≠ 0`, the set of
   these `t` is `(-∞, (2 v)⁻¹)`.
+* `LMLExplore.zero_mem_interior_integrableExpSet_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every
+  `x₀`, `(X - x₀) ^ 2` has exponential moments of all orders in a neighbourhood of `0`.
 * `LMLExplore.lintegral_ofReal_exp_mul_gaussianReal`: the moment generating function
   `exp (μ t + v t ^ 2 / 2)` of `𝒩(μ, v)`, as a lower integral.
 * `LMLExplore.tilted_mul_sub_sq_gaussianReal`: for `2 v t < 1`, tilting `𝒩(μ, v)` by
@@ -116,6 +123,31 @@ lemma integrable_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) :
   rw [this]
   exact ((integrable_mul_exp_neg_mul_sq (by positivity)).comp_sub_right μ).const_mul _
 
+/-- A function that is integrable for a real Gaussian law of nonzero variance is locally integrable
+for the Lebesgue measure. -/
+lemma _root_.MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal {F : Type*}
+    [NormedAddCommGroup F] [NormedSpace ℝ F] {f : ℝ → F} (hf : Integrable f (gaussianReal μ v))
+    (hv : v ≠ 0) :
+    LocallyIntegrable f := by
+  have hc : Continuous fun x ↦ (gaussianPDFReal μ v x)⁻¹ :=
+    Continuous.inv₀ (by rw [gaussianPDFReal_def]; fun_prop)
+      fun x ↦ (gaussianPDFReal_pos μ v x hv).ne'
+  refine (((TauCeti.Probability.integrable_gaussianReal_iff_integrable_gaussianPDFReal_smul
+    hv).1 hf).locallyIntegrable.continuous_smul hc).congr (ae_of_all _ fun x ↦ ?_)
+  simp [inv_smul_smul₀ (gaussianPDFReal_pos μ v x hv).ne']
+
+/-- The difference to any point is integrable under `𝒩(μ, v)`. -/
+lemma integrable_sub_gaussianReal (c : ℝ) :
+    Integrable (fun x ↦ x - c) (gaussianReal μ v) :=
+  ((memLp_id_gaussianReal 1).integrable le_rfl).sub (integrable_const c)
+
+/-- The mean of the difference to any point `c` under `𝒩(μ, v)` is `μ - c`. -/
+@[simp]
+lemma integral_sub_gaussianReal (c : ℝ) :
+    ∫ x, x - c ∂gaussianReal μ v = μ - c := by
+  simpa using integral_sub ((memLp_id_gaussianReal (μ := μ) (v := v) 1).integrable le_rfl)
+    (integrable_const c)
+
 /-- The square of the distance to any point is integrable under `𝒩(μ, v)`. -/
 lemma integrable_sub_sq_gaussianReal (c : ℝ) :
     Integrable (fun x ↦ (x - c) ^ 2) (gaussianReal μ v) :=
@@ -175,6 +207,26 @@ lemma integrableExpSet_sub_sq_gaussianReal (μ : ℝ) (hv : v ≠ 0) :
   ext t
   rw [Set.mem_Iio, lt_inv_two_mul_iff hv]
   exact integrable_exp_mul_sub_sq_gaussianReal_iff μ v t
+
+/-- For `X ∼ 𝒩(μ, v)` and every `x₀`, the square `(X - x₀) ^ 2` has exponential moments of all
+orders in a neighbourhood of `0`. -/
+lemma zero_mem_interior_integrableExpSet_sub_sq_gaussianReal (x₀ μ : ℝ) (v : ℝ≥0) :
+    0 ∈ interior (integrableExpSet (fun x ↦ (x - x₀) ^ 2) (gaussianReal μ v)) := by
+  rw [mem_interior_iff_mem_nhds]
+  have h_lim : Tendsto (fun t : ℝ ↦ 2 * v * (2 * |t|)) (𝓝 0) (𝓝 0) := by
+    have h : Continuous fun t : ℝ ↦ 2 * (v : ℝ) * (2 * |t|) := by fun_prop
+    simpa using h.tendsto 0
+  filter_upwards [h_lim.eventually_lt_const one_pos] with t ht
+  -- `t (x - x₀)² ≤ 2 |t| (x - μ)² + 2 |t| (μ - x₀)²`
+  refine ((integrable_exp_mul_sub_sq_gaussianReal_iff μ v (2 * |t|)).2 ht).const_mul
+    (exp (2 * |t| * (μ - x₀) ^ 2)) |>.mono' (by fun_prop) (ae_of_all _ fun x ↦ ?_)
+  rw [norm_of_nonneg (exp_pos _).le, ← exp_add]
+  gcongr
+  calc t * (x - x₀) ^ 2 ≤ |t| * (x - x₀) ^ 2 := by gcongr; exact le_abs_self t
+  _ ≤ |t| * (2 * (μ - x₀) ^ 2 + 2 * (x - μ) ^ 2) := by
+    gcongr
+    nlinarith [sq_nonneg ((x - μ) - (μ - x₀))]
+  _ = 2 * |t| * (μ - x₀) ^ 2 + 2 * |t| * (x - μ) ^ 2 := by ring
 
 /-- The moment generating function of `(X - μ) ^ 2` for `X ∼ 𝒩(μ, v)` is
 `t ↦ (√(1 - 2 v t))⁻¹` on `2 v t < 1`. -/

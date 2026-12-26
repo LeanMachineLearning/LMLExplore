@@ -57,8 +57,10 @@ radius `R` containing `y`.
 
 Finally, an exp-concave function lies above a quadratic in the direction of its subgradients
 [Ora, Example 7.39]: if `f` is `γ`-exp-concave on `V`, `g` is a subgradient of `f` within `V` at
-`x`, and `γ * |g (y - x)| ≤ 1`, then `f x + g (y - x) + γ / 4 * g (y - x) ^ 2 ≤ f y`. This is the
-curvature that the Online Newton Step exploits, with `γ = min α B⁻¹` when `|g (y - x)| ≤ B`.
+`x`, and `-(γ * g (y - x)) ≤ Y` with `0 ≤ Y`, then
+`f x + g (y - x) + γ / (2 * (1 + Y)) * g (y - x) ^ 2 ≤ f y`. At `Y = 1` the constant is `γ / 4`:
+this is the curvature that the Online Newton Step exploits, with `γ = min α B⁻¹` when
+`|g (y - x)| ≤ B`.
 Jensen's inequality for `exp (-(α * f))` is stated for the lower integral, so that the integrability
 of this function is a conclusion; the Weighted Average and Aggregating Algorithms use it.
 
@@ -73,6 +75,7 @@ of this function is a conclusion; the Weighted Average and Aggregating Algorithm
 * `LMLExplore.ExpConcaveOn.add`, `LMLExplore.ExpConcaveOn.fun_sum`,
   `LMLExplore.ExpConcaveOn.fun_sum_mul`: sums and nonnegative combinations.
 * `LMLExplore.ExpConcaveOn.convexOn`: [Ora, Proposition 7.34] exp-concave functions are convex.
+* `LMLExplore.ExpConcaveOn.apply_lineMap_le`: the increase of an exp-concave function near a point.
 * `Convex.expConcaveOn_of_hasFDerivWithinAt2_mul_apply_sq_le`,
   `LMLExplore.ExpConcaveOn.mul_apply_sq_le_of_hasFDerivWithinAt2`,
   `Convex.expConcaveOn_iff_forall_mul_apply_sq_le`: [Ora, Theorem 7.35] the Hessian criterion.
@@ -81,7 +84,8 @@ of this function is a conclusion; the Weighted Average and Aggregating Algorithm
   [Ora, Example 7.36] the bounded squared loss.
 * `LMLExplore.ExpConcaveOn.add_apply_add_mul_sq_le_of_hasSubgradientWithinAt`,
   `LMLExplore.ExpConcaveOn.add_apply_add_min_mul_sq_le_of_hasSubgradientWithinAt`:
-  [Ora, Example 7.39] the quadratic lower bound.
+  [Ora, Example 7.39] the quadratic lower bound, with a bound `Y` on `-(γ * g (y - x))` as a
+  parameter, and in the form of the book.
 * `LMLExplore.ExpConcaveOn.lintegral_ofReal_exp_neg_mul_le`: Jensen's inequality
   `∫⁻ exp (-(α * f x)) dP ≤ exp (-(α * f (∫ x dP)))`.
 
@@ -242,6 +246,21 @@ theorem convexOn (hf : ExpConcaveOn V α f) (hα : 0 < α) : ConvexOn ℝ V f :=
   simp only [smul_eq_mul]
   nlinarith
 
+/-- **Exp-concave functions near a point**: for `α > 0` and an `α`-exp-concave function `f` on `V`,
+moving from `u ∈ V` toward a point `y ∈ V` by a fraction `r ∈ [0, 1)` of the way increases `f` by at
+most `α⁻¹ * log (1 / (1 - r))`, whatever the point `y`. -/
+theorem apply_lineMap_le (hf : ExpConcaveOn V α f) (hα : 0 < α) {u y : E} (hu : u ∈ V)
+    (hy : y ∈ V) {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    f (AffineMap.lineMap u y r) ≤ f u - α⁻¹ * log (1 - r) := by
+  have h := (expConcaveOn_iff.1 hf).2 hu hy (sub_nonneg.2 hr1.le) hr0 (sub_add_cancel 1 r)
+  simp only [smul_eq_mul, ← AffineMap.lineMap_apply_module] at h
+  have hlog := log_le_log (mul_pos (sub_pos.2 hr1) (exp_pos _))
+    ((le_add_of_nonneg_right (mul_nonneg hr0 (exp_pos _).le)).trans h)
+  rw [log_mul (sub_pos.2 hr1).ne' (exp_pos _).ne', log_exp, log_exp] at hlog
+  refine le_of_mul_le_mul_left ?_ hα
+  rw [mul_sub, mul_inv_cancel_left₀ hα.ne']
+  linarith
+
 end ExpConcaveOn
 
 /-- A function is `0`-exp-concave on `V` if and only if `V` is convex. -/
@@ -270,17 +289,22 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {V : Set E} {α 
 
 namespace ExpConcaveOn
 
-/-- **The quadratic lower bound of exp-concave functions** [Ora, Example 7.39]. Let `f` be
-`γ`-exp-concave on `V` and let `g` be a subgradient of `f` within `V` at `x ∈ V`. For `y ∈ V` with
-`γ * |g (y - x)| ≤ 1`, `f x + g (y - x) + γ / 4 * g (y - x) ^ 2 ≤ f y`. -/
-theorem add_apply_add_mul_sq_le_of_hasSubgradientWithinAt (hf : ExpConcaveOn V γ f)
-    (hx : x ∈ V) (hg : HasSubgradientWithinAt f g V x) (hy : y ∈ V) (hgy : γ * |g (y - x)| ≤ 1) :
-    f x + g (y - x) + γ / 4 * g (y - x) ^ 2 ≤ f y := by
+/-- **The quadratic lower bound of exp-concave functions**, a generalization of
+[Ora, Example 7.39]. Let `f` be `γ`-exp-concave on `V` and let `g` be a subgradient of `f` within
+`V` at `x ∈ V`. For `y ∈ V` and `Y ≥ 0` with `-(γ * g (y - x)) ≤ Y`,
+`f x + g (y - x) + γ / (2 * (1 + Y)) * g (y - x) ^ 2 ≤ f y`. The constant of the book is the one of
+`Y = 1`, `γ / 4`. -/
+theorem add_apply_add_mul_sq_le_of_hasSubgradientWithinAt {Y : ℝ} (hf : ExpConcaveOn V γ f)
+    (hx : x ∈ V) (hg : HasSubgradientWithinAt f g V x) (hy : y ∈ V) (hY : 0 ≤ Y)
+    (hgy : -(γ * g (y - x)) ≤ Y) :
+    f x + g (y - x) + γ / (2 * (1 + Y)) * g (y - x) ^ 2 ≤ f y := by
   have hsub := hg y hy
   simp only [bregDiv] at hsub
   -- for `γ ≤ 0` the quadratic term is nonpositive, so the subgradient inequality suffices
   rcases le_or_gt γ 0 with hγ | hγ
-  · nlinarith [sq_nonneg (g (y - x))]
+  · have := mul_nonpos_of_nonpos_of_nonneg
+      (div_nonpos_of_nonpos_of_nonneg hγ (by positivity : 0 ≤ 2 * (1 + Y))) (sq_nonneg (g (y - x)))
+    linarith
   set c := g (y - x)
   set h : E → ℝ := fun z ↦ exp (-(γ * f z)) with hh
   -- Step 1: `h y ≤ h x * (1 - γ * c)`. Along the segment `z t = x + t • (y - x)`, concavity gives
@@ -315,15 +339,14 @@ theorem add_apply_add_mul_sq_le_of_hasSubgradientWithinAt (hf : ExpConcaveOn V �
     exact (this.const_add 1).const_mul (h x)
   have h1 : h y ≤ h x * (1 + -(γ * c)) := ge_of_tendsto hlim (by
     filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with t ht using hstep t ht)
-  -- Step 2: take logarithms, with `log (1 + u) ≤ u - u ^ 2 / 4` for `u = -(γ * c) ∈ (-1, 1]`.
+  -- Step 2: take logarithms, with `log (1 + u) ≤ u - u ^ 2 / (2 * (1 + Y))` for
+  -- `u = -(γ * c) ∈ (-1, Y]`.
   have hu : 0 < 1 + -(γ * c) := pos_of_mul_pos_right ((exp_pos _).trans_le h1) (exp_pos _).le
-  have hu₁ : -(γ * c) ≤ 1 := by
-    have := neg_abs_le c
-    nlinarith
   have hlog := Real.log_le_log (exp_pos _) h1
   rw [Real.log_mul (exp_pos _).ne' hu.ne', Real.log_exp, Real.log_exp] at hlog
-  have hq := Real.log_one_add_le_sub_sq_div_four (by linarith) hu₁
-  have key : γ * (f x + c + γ / 4 * c ^ 2) ≤ γ * f y := by nlinarith
+  have hq := Real.log_one_add_le_sub_sq_div_two_mul_one_add hY (by linarith) hgy
+  have key : γ * (f x + c + γ / (2 * (1 + Y)) * c ^ 2) ≤ γ * f y := by
+    linear_combination hlog + hq
   exact le_of_mul_le_mul_left key hγ
 
 /-- **The quadratic lower bound of exp-concave functions** in the form of [Ora, Example 7.39].
@@ -339,9 +362,15 @@ theorem add_apply_add_min_mul_sq_le_of_hasSubgradientWithinAt (hf : ExpConcaveOn
     have hsub := hg y hy
     simp only [bregDiv] at hsub
     nlinarith [sq_nonneg (g (y - x))]
-  refine (hf.mono hmin.le (min_le_left _ _)).add_apply_add_mul_sq_le_of_hasSubgradientWithinAt
-    hx hg hy ?_
-  calc min α B⁻¹ * |g (y - x)| ≤ B⁻¹ * |g (y - x)| := by gcongr; exact min_le_right _ _
+  -- the previous bound with `Y = 1`
+  have h := (hf.mono hmin.le (min_le_left _ _)).add_apply_add_mul_sq_le_of_hasSubgradientWithinAt
+    hx hg hy zero_le_one ?_
+  · rwa [show 2 * (1 + 1) = (4 : ℝ) by norm_num] at h
+  calc -(min α B⁻¹ * g (y - x)) ≤ min α B⁻¹ * |g (y - x)| := by
+        rw [← mul_neg]
+        gcongr
+        exact neg_le_abs _
+    _ ≤ B⁻¹ * |g (y - x)| := by gcongr; exact min_le_right _ _
     _ ≤ 1 := by
       rcases hB.eq_or_lt with rfl | hB
       · simp

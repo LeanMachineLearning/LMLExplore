@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MarkovDecisionProcess.BackwardInduction
 public import LMLExplore.MarkovDecisionProcess.Episodic.Value.Basic
 import LMLExplore.Order.ConditionallyCompleteLattice.Basic
 
@@ -19,15 +20,23 @@ optimal action values `Q*_h` are defined by the optimality equations, by backwar
 
 For a finite action set, the greedy deterministic Markov policy `π*`, which plays at the step `h`
 an action maximizing `Q*_h (s, ·)` (chosen by LML's measurable `argmax`), has the value `V*_h` at
-every step. For bounded rewards and a nonempty countable action set, no Markov policy has a larger
-value: `V^π_h ≤ V*_h` for every Markov policy `π`. These are the comparisons that the regret and
-sample complexity bounds of episodic learning start from: the regret of a learner is the sum over
-the episodes of `V*_0 - V^{π_k}_0` for the policies `π_k` it plays.
+every step.
 
 In the time-augmented MDP `M.augmented`, `Q*_h (s, a)` is the one-step lookahead of the optimal
 values at the augmented state `(s, h)` (`lookahead_augmented_optValue`), the optimality equation
 is the Bellman optimality operator of `M.augmented` (`optValue_eq_bellman_augmented`), and `π*` is
-the greedy policy `MDP.greedy` of `M.augmented` for the optimal values.
+the greedy policy `MDP.greedy` of `M.augmented` for the optimal values. Hence `V*_h s` is the value
+at `(s, h)` of the `(H - h)`-th iterate of that operator from the terminal value `0`
+(`optValue_eq_bellman_iterate_augmented`), and the optimality of backward induction in
+`M.augmented` (`LMLExplore.MarkovDecisionProcess.BackwardInduction`) applies: for bounded rewards
+and a nonempty countable action set, `V*_h s` is the supremum over all algorithms, that is over all
+history-dependent policies, of the expected reward of the `H - h` remaining steps from `(s, h)`
+(`iSup_runReturn_augmented_eq_optValue`).
+
+In particular no Markov policy has a larger value: `V^π_h ≤ V*_h` for every Markov policy `π`.
+These are the comparisons that the regret and sample complexity bounds of episodic learning start
+from: the regret of a learner is the sum over the episodes of `V*_0 - V^{π_k}_0` for the policies
+`π_k` it plays.
 
 The greedy optimal policy `optPolicy` follows, in its construction as an `argmax` of the
 backed-up action values at each step and state, the policy `greedy` of the formalization
@@ -41,6 +50,8 @@ by Rémy Degenne, Apache 2.0), which is its entropic analogue.
   `Q*_h (s, a)`.
 * `Learning.MDP.Episodic.EpisodicMDP.optPolicy M H h s`: the action of the greedy optimal policy
   at the step `h` and the state `s`, for a finite action set.
+* `Learning.MDP.Episodic.EpisodicMDP.IsEpsOptimal M H μ ε π`: the Markov policy `π` is `ε`-optimal
+  from the initial law `μ`, `∫ V*_0 dμ ≤ ∫ V^π_0 dμ + ε`.
 
 ## Main statements
 
@@ -56,11 +67,23 @@ by Rémy Degenne, Apache 2.0), which is its entropic analogue.
   `Learning.MDP.Episodic.EpisodicMDP.measurable_optQValue`: for a countable action set, the
   optimal values are measurable.
 * `Learning.MDP.Episodic.EpisodicMDP.lookahead_augmented_optValue`,
-  `Learning.MDP.Episodic.EpisodicMDP.optValue_eq_bellman_augmented`: for a countable action set,
-  the optimal action values and the optimality equation in the augmented MDP.
+  `Learning.MDP.Episodic.EpisodicMDP.optValue_eq_bellman_augmented`: the optimal action values and
+  the optimality equation in the augmented MDP.
+* `Learning.MDP.Episodic.EpisodicMDP.optValue_eq_bellman_iterate_augmented`: the optimal values are
+  iterates of the Bellman optimality operator of the augmented MDP.
 * `Learning.MDP.Episodic.EpisodicMDP.optValue_mem_Icc`: for rewards in `[a, b]` and a nonempty
   countable action set, the optimal value at the step `h` lies in `[(H - h) a, (H - h) b]`, and in
-  `[0, H]` for rewards in `[0, 1]` (`optValue_mem_Icc_zero_horizon`).
+  `[0, H]` for rewards in `[0, 1]` (`optValue_mem_Icc_zero_horizon`). The optimal action values
+  before the horizon (`optQValue_mem_Icc_zero_horizon`) and the gaps `V*_h - V^π_h` of the Markov
+  policies (`optValue_sub_value_mem_Icc_zero_horizon`) then also lie in `[0, H]`.
+* `Learning.MDP.Episodic.EpisodicMDP.runReturn_augmented_le_integral_optValue`,
+  `Learning.MDP.Episodic.EpisodicMDP.runReturn_augmented_dirac_le_optValue`: for bounded rewards
+  and a nonempty countable action set, the return of the remaining steps of every algorithm in the
+  augmented MDP, from an initial law concentrated on the step `h`, is at most the optimal value.
+* `Learning.MDP.Episodic.EpisodicMDP.iSup_runReturn_augmented_eq_optValue`: under the same
+  assumptions, the optimal value is the supremum of these returns over all algorithms;
+  `Learning.MDP.Episodic.EpisodicMDP.isGreatest_runReturn_augmented`: for a nonempty finite action
+  set, it is the largest of them.
 * `Learning.MDP.Episodic.EpisodicMDP.value_le_optValue`,
   `Learning.MDP.Episodic.EpisodicMDP.qValue_le_optQValue`: for bounded rewards and a nonempty
   countable action set, the values of every Markov policy are at most the optimal values.
@@ -71,12 +94,13 @@ by Rémy Degenne, Apache 2.0), which is its entropic analogue.
   action attains the optimal value.
 * `Learning.MDP.Episodic.EpisodicMDP.value_optPolicy`,
   `Learning.MDP.Episodic.EpisodicMDP.qValue_optPolicy`: for a finite action set, the values of
-  the greedy optimal policy are the optimal values at every step.
+  the greedy optimal policy are the optimal values at every step. It is thus `ε`-optimal for every
+  `ε ≥ 0` (`isEpsOptimal_optPolicy`).
 
 ## References
 
 * [P] M. L. Puterman, *Markov Decision Processes: Discrete Stochastic Dynamic Programming*,
-  Wiley, 1994, §4.3 and Theorem 4.3.3.
+  Wiley, 1994, §4.3, Theorems 4.3.2 and 4.3.3, and Theorem 4.4.2.
 * [AJKS] A. Agarwal, N. Jiang, S. M. Kakade and W. Sun, *Reinforcement Learning: Theory and
   Algorithms*, 2022, §1.2.
 -/
@@ -161,6 +185,35 @@ theorem optQValue_of_le_add_one (hh : H ≤ h + 1) (s : 𝓢) (a : 𝓐) :
     M.optQValue H h s a = M.meanReward h s a := by
   simp [optQValue_def, optValue_of_le hh]
 
+/-! ### The optimality equations in the augmented MDP -/
+
+variable (M H) in
+/-- The optimal action value is the one-step lookahead, in the augmented MDP and without discount,
+of the optimal values read at the step of the augmented state. -/
+theorem lookahead_augmented_optValue (s : 𝓢) (h : ℕ) (a' : 𝓐) :
+    M.augmented.lookahead 1 (fun q ↦ M.optValue H q.2 q.1) ((s, h), a') = M.optQValue H h s a' := by
+  rw [lookahead_augmented, NNReal.coe_one, one_mul, optQValue_def]
+
+/-- **The optimality equation in the augmented MDP.** Before the horizon, the optimal value is the
+Bellman optimality operator of the augmented MDP, without discount, applied to the optimal values
+read at the step of the augmented state. -/
+theorem optValue_eq_bellman_augmented (hh : h < H) (s : 𝓢) :
+    M.optValue H h s = M.augmented.bellman 1 (fun q ↦ M.optValue H q.2 q.1) (s, h) := by
+  simp only [MDP.bellman_def, lookahead_augmented_optValue, optValue_of_lt hh]
+
+variable (M H) in
+/-- **The optimal values by backward induction in the augmented MDP.** The optimal value at the
+step `h` and the state `s` is the value at the augmented state `(s, h)` of the `(H - h)`-th iterate
+of the Bellman optimality operator of the augmented MDP, without discount, from the terminal value
+`0`. -/
+theorem optValue_eq_bellman_iterate_augmented (h : ℕ) (s : 𝓢) :
+    M.optValue H h s = (M.augmented.bellman 1)^[H - h] 0 (s, h) := by
+  by_cases hh : h < H
+  · rw [Function.iterate_sub_eq_apply _ _ hh, optValue_eq_bellman_augmented hh]
+    simp only [MDP.bellman_def, lookahead_augmented, optValue_eq_bellman_iterate_augmented (h + 1)]
+  · simp [optValue_of_le (not_lt.1 hh), Nat.sub_eq_zero_of_le (not_lt.1 hh)]
+termination_by H - h
+
 /-! ### Measurability and bounds -/
 
 section Countable
@@ -190,22 +243,6 @@ function on the augmented states. -/
 private lemma measurable_optValue_augmented :
     Measurable fun q : 𝓢 × ℕ ↦ M.optValue H q.2 q.1 :=
   measurable_from_prod_countable_left fun h ↦ measurable_optValue h
-
-variable (M H) in
-/-- The optimal action value is the one-step lookahead, in the augmented MDP and without discount,
-of the optimal values read at the step of the augmented state. -/
-theorem lookahead_augmented_optValue (s : 𝓢) (h : ℕ) (a' : 𝓐) :
-    M.augmented.lookahead 1 (fun q ↦ M.optValue H q.2 q.1) ((s, h), a') = M.optQValue H h s a' := by
-  simp only [MDP.lookahead_def, meanReward_augmented, augmented_P_apply, NNReal.coe_one, one_mul,
-    optQValue_def, integral_map measurable_prodMk_right.aemeasurable
-      measurable_optValue_augmented.aestronglyMeasurable]
-
-/-- **The optimality equation in the augmented MDP.** Before the horizon, the optimal value is the
-Bellman optimality operator of the augmented MDP, without discount, applied to the optimal values
-read at the step of the augmented state. -/
-theorem optValue_eq_bellman_augmented (hh : h < H) (s : 𝓢) :
-    M.optValue H h s = M.augmented.bellman 1 (fun q ↦ M.optValue H q.2 q.1) (s, h) := by
-  simp only [MDP.bellman_def, lookahead_augmented_optValue, optValue_of_lt hh]
 
 variable {a b : ℝ}
 
@@ -256,6 +293,14 @@ theorem optValue_mem_Icc_zero_horizon (hM : M.RewardsIn (Set.Icc 0 1)) (h : ℕ)
     M.optValue H h s ∈ Set.Icc 0 (H : ℝ) :=
   ⟨optValue_nonneg hM h s, (optValue_le hM h s).trans (by exact_mod_cast Nat.sub_le H h)⟩
 
+/-- For rewards in `[0, 1]` and a nonempty countable action set, the optimal action value at a step
+`h < H` lies in `[0, H]`. -/
+theorem optQValue_mem_Icc_zero_horizon (hM : M.RewardsIn (Set.Icc 0 1)) (hh : h < H) (s : 𝓢)
+    (a' : 𝓐) : M.optQValue H h s a' ∈ Set.Icc 0 (H : ℝ) := by
+  have hQ := optQValue_mem_Icc hM hh s a'
+  rw [mul_zero, mul_one] at hQ
+  exact ⟨hQ.1, hQ.2.trans (by exact_mod_cast Nat.sub_le H h)⟩
+
 /-- For bounded rewards, every optimal action value before the horizon is at most the optimal
 value. -/
 theorem optQValue_le_optValue (hM : M.RewardsIn (Set.Icc a b)) (hh : h < H) (s : 𝓢) (a' : 𝓐) :
@@ -263,44 +308,74 @@ theorem optQValue_le_optValue (hM : M.RewardsIn (Set.Icc a b)) (hh : h < H) (s :
   rw [optValue_of_lt hh]
   exact le_ciSup ⟨_, Set.forall_mem_range.2 fun a'' ↦ (optQValue_mem_Icc hM hh s a'').2⟩ a'
 
+/-! ### Optimality among all algorithms -/
+
+section Algorithms
+
+variable [Nonempty 𝓢] {C : ℝ}
+
+/-- **No algorithm does better than the optimal values.** For rewards in `[-C, C]`, a nonempty
+countable action set and an initial law `μ` concentrated on the step `h`, the undiscounted
+`(H - h)`-step return of every algorithm in the augmented MDP, without terminal reward, is at most
+the integral of the optimal value `V*_h` against `μ`. -/
+theorem runReturn_augmented_le_integral_optValue (hM : M.RewardsIn (Set.Icc (-C) C))
+    {μ : Measure (𝓢 × ℕ)} [IsProbabilityMeasure μ] (hμ : ∀ᵐ p ∂μ, p.2 = h)
+    (alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ) :
+    M.augmented.runReturn 1 (H - h) 0 alg μ ≤ ∫ p, M.optValue H h p.1 ∂μ := by
+  refine (MDP.runReturn_le_integral_bellman_iterate hM.ae_abs_augmented_R_le measurable_zero
+    (B := 0) (by simp) alg).trans_eq (integral_congr_ae (hμ.mono ?_))
+  rintro ⟨s, _⟩ rfl
+  exact (optValue_eq_bellman_iterate_augmented M H _ s).symm
+
+/-- For rewards in `[-C, C]` and a nonempty countable action set, the undiscounted `(H - h)`-step
+return in the augmented MDP, without terminal reward, of every algorithm started at the state `s`
+and the step `h` is at most the optimal value `V*_h s`. -/
+theorem runReturn_augmented_dirac_le_optValue (hM : M.RewardsIn (Set.Icc (-C) C)) (h : ℕ) (s : 𝓢)
+    (alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ) :
+    M.augmented.runReturn 1 (H - h) 0 alg (Measure.dirac (s, h)) ≤ M.optValue H h s :=
+  (runReturn_augmented_le_integral_optValue hM (h := h)
+    ((ae_dirac_iff (measurableSet_eq_fun measurable_snd measurable_const)).2 rfl) alg).trans_eq
+    (integral_dirac' (fun p : 𝓢 × ℕ ↦ M.optValue H h p.1) _
+      ((measurable_optValue h).comp measurable_fst).stronglyMeasurable)
+
+/-- **The optimal values are optimal among all algorithms** [P, Theorem 4.3.2]. For rewards in
+`[-C, C]` and a nonempty countable action set, the optimal value `V*_h s` is the supremum over all
+algorithms, that is over all history-dependent policies, of the expected reward of the `H - h`
+remaining steps from the state `s` at the step `h`: their undiscounted `(H - h)`-step return in the
+augmented MDP, without terminal reward. -/
+theorem iSup_runReturn_augmented_eq_optValue (hM : M.RewardsIn (Set.Icc (-C) C)) (h : ℕ)
+    (s : 𝓢) :
+    ⨆ alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ, M.augmented.runReturn 1 (H - h) 0 alg (Measure.dirac (s, h)) =
+      M.optValue H h s := by
+  rw [MDP.iSup_runReturn_eq_bellman_iterate hM.ae_abs_augmented_R_le measurable_zero (B := 0)
+    (by simp), optValue_eq_bellman_iterate_augmented]
+
+end Algorithms
+
 /-! ### Optimality among Markov policies -/
 
 variable {π : ℕ → Kernel 𝓢 𝓐} [∀ h, IsMarkovKernel (π h)]
 
-/-- If the value of `π` at the step `h + 1` is at most the optimal value, then so is its action
-value at the step `h`. -/
-private lemma qValue_le_optQValue_of (hM : M.RewardsIn (Set.Icc a b))
-    (hV : ∀ s', M.value H π (h + 1) s' ≤ M.optValue H (h + 1) s') (s : 𝓢) (a' : 𝓐) :
-    M.qValue H π h s a' ≤ M.optQValue H h s a' := by
-  rw [qValue_def, optQValue_def]
-  gcongr M.meanReward h s a' + ?_
-  exact integral_mono (integrable_value hM (h + 1)) (integrable_optValue hM (h + 1)) hV
-
-/-- **Optimality of the optimal values.** For bounded rewards and a nonempty countable action
-set, the value of every Markov policy is at most the optimal value, at every step and state:
-`V^π_h ≤ V*_h`. -/
+/-- **Optimality of the optimal values among Markov policies.** For bounded rewards and a nonempty
+countable action set, the value of every Markov policy is at most the optimal value, at every step
+and state: `V^π_h ≤ V*_h`. -/
 theorem value_le_optValue (hM : M.RewardsIn (Set.Icc a b)) (h : ℕ) (s : 𝓢) :
     M.value H π h s ≤ M.optValue H h s := by
-  by_cases hh : h < H
-  · -- every action value of `π` is at most the optimal action value, hence at most `V*_h s`
-    have hQ : ∀ a', M.qValue H π h s a' ≤ M.optValue H h s := fun a' ↦
-      (qValue_le_optQValue_of hM (fun s' ↦ value_le_optValue hM (h + 1) s') s a').trans
-        (optQValue_le_optValue hM hh s a')
-    have hint : Integrable (M.qValue H π h s) (π h s) :=
-      .of_mem_Icc _ _ ((measurable_qValue h).comp measurable_prodMk_left).aemeasurable
-        (.of_forall (qValue_mem_Icc hM hh s))
-    rw [value_of_lt hh]
-    calc ∫ a', M.qValue H π h s a' ∂(π h s)
-        ≤ ∫ _, M.optValue H h s ∂(π h s) := integral_mono hint (integrable_const _) hQ
-      _ = M.optValue H h s := by simp
-  · rw [value_of_le (not_lt.1 hh), optValue_of_le (not_lt.1 hh)]
-termination_by H - h
+  have : Nonempty 𝓢 := ⟨s⟩
+  have hM' : M.RewardsIn (Set.Icc (-max |a| |b|) (max |a| |b|)) :=
+    hM.mono fun x hx ↦ abs_le.1 (abs_le_max_abs_abs hx.1 hx.2)
+  -- `V^π_h s` is the return of an algorithm in the augmented MDP
+  rw [← runReturn_augmented_markov_dirac hM']
+  exact runReturn_augmented_dirac_le_optValue hM' h s _
 
 /-- For bounded rewards and a nonempty countable action set, the action value of every Markov
 policy is at most the optimal action value: `Q^π_h ≤ Q*_h`. -/
 theorem qValue_le_optQValue (hM : M.RewardsIn (Set.Icc a b)) (h : ℕ) (s : 𝓢) (a' : 𝓐) :
-    M.qValue H π h s a' ≤ M.optQValue H h s a' :=
-  qValue_le_optQValue_of hM (value_le_optValue hM (h + 1)) s a'
+    M.qValue H π h s a' ≤ M.optQValue H h s a' := by
+  rw [qValue_def, optQValue_def]
+  gcongr M.meanReward h s a' + ?_
+  exact integral_mono (integrable_value hM (h + 1)) (integrable_optValue hM (h + 1))
+    (value_le_optValue hM (h + 1))
 
 /-- For rewards in `[a, b]`, the gap `V*_h s - V^π_h s` of every Markov policy `π` lies in
 `[0, (H - h) (b - a)]`. -/
@@ -309,6 +384,14 @@ theorem optValue_sub_value_mem_Icc (hM : M.RewardsIn (Set.Icc a b)) (h : ℕ) (s
   ⟨sub_nonneg.2 (value_le_optValue hM h s), by
     rw [mul_sub]
     linarith [(optValue_mem_Icc (H := H) hM h s).2, (value_mem_Icc (H := H) (π := π) hM h s).1]⟩
+
+/-- For rewards in `[0, 1]`, the gap `V*_h s - V^π_h s` of every Markov policy `π` lies in
+`[0, H]`. -/
+theorem optValue_sub_value_mem_Icc_zero_horizon (hM : M.RewardsIn (Set.Icc 0 1)) (h : ℕ) (s : 𝓢) :
+    M.optValue H h s - M.value H π h s ∈ Set.Icc 0 (H : ℝ) := by
+  have hD := optValue_sub_value_mem_Icc (H := H) (π := π) hM h s
+  rw [sub_zero, mul_one] at hD
+  exact ⟨hD.1, hD.2.trans (by exact_mod_cast Nat.sub_le H h)⟩
 
 /-- If the values of a Markov policy `π` at the step `h + 1` are within `c` of the optimal values,
 then so are its action values at the step `h`: `V*_{h+1} - c ≤ V^π_{h+1}` gives
@@ -400,5 +483,60 @@ theorem value_optPolicy_congr {M₁ M₂ : EpisodicMDP 𝓢 𝓐} {h₀ : ℕ}
     optPolicy_congr (h₀ := h₀) htrans hr hh']
 
 end Greedy
+
+/-! ### The optimal values are attained -/
+
+/-- **The optimal values are attained** [P, Theorems 4.3.3, 4.4.2]. For rewards in `[-C, C]`, a
+nonempty finite action set and an initial law `μ` concentrated on the step `h`, the integral of the
+optimal value `V*_h` against `μ` is the largest undiscounted `(H - h)`-step return of an algorithm
+in the augmented MDP, without terminal reward. -/
+theorem isGreatest_runReturn_augmented [Finite 𝓐] [Nonempty 𝓐] [Nonempty 𝓢] {C : ℝ}
+    (hM : M.RewardsIn (Set.Icc (-C) C)) {μ : Measure (𝓢 × ℕ)} [IsProbabilityMeasure μ]
+    (hμ : ∀ᵐ p ∂μ, p.2 = h) :
+    IsGreatest (Set.range fun alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ ↦
+      M.augmented.runReturn 1 (H - h) 0 alg μ) (∫ p, M.optValue H h p.1 ∂μ) := by
+  have := Fintype.ofFinite 𝓐
+  -- the maximum is attained by the Markov policy playing the greedy optimal policy `M.optPolicy H`
+  refine ⟨⟨_, (runReturn_augmented_markov hM hμ (π := fun h ↦
+      Kernel.deterministic (M.optPolicy H h) (measurable_optPolicy h))).trans ?_⟩,
+    Set.forall_mem_range.2 (runReturn_augmented_le_integral_optValue hM hμ)⟩
+  simp_rw [value_optPolicy]
+
+/-! ### `ε`-optimal policies -/
+
+section EpsOptimal
+
+variable (M H) in
+/-- The Markov policy `π` is **`ε`-optimal** for the horizon `H` and the initial law `μ`: its value
+at the step `0`, averaged over `μ`, is within `ε` of the optimal one,
+`∫ V*_0 dμ ≤ ∫ V^π_0 dμ + ε`. -/
+def IsEpsOptimal (μ : Measure 𝓢) (ε : ℝ) (π : ℕ → Kernel 𝓢 𝓐) : Prop :=
+  ∫ s, M.optValue H 0 s ∂μ ≤ ∫ s, M.value H π 0 s ∂μ + ε
+
+variable {μ : Measure 𝓢} {ε ε' : ℝ} {π : ℕ → Kernel 𝓢 𝓐}
+
+lemma isEpsOptimal_iff : M.IsEpsOptimal H μ ε π ↔
+    ∫ s, M.optValue H 0 s ∂μ ≤ ∫ s, M.value H π 0 s ∂μ + ε :=
+  .rfl
+
+/-- From the fixed initial state `s`, the policy `π` is `ε`-optimal iff `V*_0 s ≤ V^π_0 s + ε`. -/
+@[simp]
+lemma isEpsOptimal_dirac_iff [MeasurableSingletonClass 𝓢] {s : 𝓢} :
+    M.IsEpsOptimal H (Measure.dirac s) ε π ↔ M.optValue H 0 s ≤ M.value H π 0 s + ε := by
+  rw [isEpsOptimal_iff, integral_dirac, integral_dirac]
+
+/-- An `ε`-optimal policy is `ε'`-optimal for every `ε' ≥ ε`. -/
+lemma IsEpsOptimal.mono (h : M.IsEpsOptimal H μ ε π) (hε : ε ≤ ε') : M.IsEpsOptimal H μ ε' π :=
+  isEpsOptimal_iff.2 ((isEpsOptimal_iff.1 h).trans (by gcongr))
+
+/-- For a finite action set, the greedy optimal policy is `ε`-optimal for every `ε ≥ 0` and every
+initial law. -/
+lemma isEpsOptimal_optPolicy [Fintype 𝓐] [Nonempty 𝓐] (hε : 0 ≤ ε) :
+    M.IsEpsOptimal H μ ε
+      fun h ↦ Kernel.deterministic (M.optPolicy H h) (measurable_optPolicy h) := by
+  simp_rw [isEpsOptimal_iff, value_optPolicy]
+  linarith
+
+end EpsOptimal
 
 end Learning.MDP.Episodic.EpisodicMDP

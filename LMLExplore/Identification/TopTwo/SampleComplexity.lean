@@ -240,14 +240,14 @@ theorem eventually_expectedStoppingTime_topTwo_le
   simp only [topTwo_def]
   refine task.eventually_expectedStoppingTime_glrt_plugInCost_le est (R.toAlgorithm hβ) h
     (isCompact_singleton (x := w)) (fun v hv ↦ (Set.mem_singleton_iff.1 hv) ▸ h_lsc) hrec_eq ?_
-    (by rwa [_root_.iInf_singleton]) hf hthr
+    (by rwa [_root_.iInf_singleton]) (isAsymptoticallyTightOn_univ_of_le_log_add hf hthr)
   intro U hU V hV
   obtain ⟨G, hG_sum, hG⟩ := h_est U hU
   obtain ⟨E, hE_sum, hE⟩ := TopTwoRule.exists_tsum_measure_compl_ne_top_pullCount_div_mem h hw hwa
     h_leader h_challenger (nhdsSet_singleton (x := w) ▸ hV)
   refine ⟨_, tsum_measure_compl_inter_ne_top hG_sum hE_sum, ?_⟩
   filter_upwards [hG, hE] with T hGT hET ω hω
-  exact ⟨hGT ω hω.1, hET ω hω.2⟩
+  exact ⟨hGT ω hω.1, hET ω hω.2, Set.mem_univ _⟩
 
 end
 

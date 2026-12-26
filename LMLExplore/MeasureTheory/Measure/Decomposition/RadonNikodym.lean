@@ -11,6 +11,7 @@ import Mathlib.MeasureTheory.Measure.Sub
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.IntegralRPowRNDeriv
 
 /-!
@@ -46,6 +47,10 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
   `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.rnDeriv_add_right_of_mutuallySingular_left`: for `μ ≪ ν` and `μ ⟂ₘ ν'`,
+  `μ.rnDeriv (ν + ν')` is `μ`-a.e. equal to `μ.rnDeriv ν`.
+* `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
+  σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
 * `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
   in the measure, below a finite measure.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
@@ -87,6 +92,23 @@ namespace MeasureTheory.Measure
 
 variable {α : Type*} {mα : MeasurableSpace α} {μ ν ξ : Measure α}
 
+/-- **The two terms of a sum of measures have complementary densities.** If `μ + ν` is σ-finite,
+then for some measurable `h ≤ 1`, `μ` has density `h` and `ν` has density `1 - h` with respect to
+`μ + ν`. -/
+theorem exists_withDensity_eq_and_withDensity_one_sub_eq (μ ν : Measure α)
+    [SigmaFinite (μ + ν)] : ∃ h : α → ℝ≥0∞, Measurable h ∧ h ≤ 1 ∧
+      (μ + ν).withDensity h = μ ∧ (μ + ν).withDensity (1 - h) = ν := by
+  have hle : μ ≤ μ + ν := Measure.le_add_right le_rfl
+  have : SigmaFinite μ := sigmaFinite_of_le _ hle
+  have hh : Measurable fun x ↦ min (μ.rnDeriv (μ + ν) x) 1 := by fun_prop
+  have hh1 : (fun x ↦ min (μ.rnDeriv (μ + ν) x) 1) ≤ 1 := fun _ ↦ min_le_right _ _
+  have h1 : ((μ + ν).withDensity fun x ↦ min (μ.rnDeriv (μ + ν) x) 1) = μ := by
+    refine (withDensity_congr_ae ?_).trans (withDensity_rnDeriv_eq _ _ hle.absolutelyContinuous)
+    filter_upwards [rnDeriv_le_one_of_le hle] with x hx using min_eq_left hx
+  have h_add := withDensity_add_withDensity_one_sub (μ := μ + ν) hh (.of_forall hh1)
+  rw [h1] at h_add
+  exact ⟨_, hh, hh1, h1, (Measure.add_right_inj μ _ _).1 h_add⟩
+
 /-- If `μ ≪ ξ` and the density of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then
 `μ ≪ ν`. -/
 theorem absolutelyContinuous_of_ae_rnDeriv_ne_zero (hμξ : μ ≪ ξ)
@@ -120,6 +142,25 @@ theorem rnDeriv_div_ae_le_rnDeriv [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite
   filter_upwards [hν.ae_le hf, rnDeriv_eq_div' (μ := μ) hν] with x h1 h2
   rw [h2]
   exact ENNReal.div_le_div_left h1 _
+
+/-- For an s-finite measure `μ` and σ-finite measures `ν` and `ν'` with `μ ≪ ν` and `μ ⟂ₘ ν'`, the
+Radon–Nikodym derivatives of `μ` with respect to `ν + ν'` and to `ν` are equal `μ`-almost
+everywhere. Unlike in `MeasureTheory.Measure.rnDeriv_add_right_of_mutuallySingular`, `ν` and `ν'`
+need not be mutually singular. -/
+theorem rnDeriv_add_right_of_mutuallySingular_left {ν' : Measure α} [SFinite μ] [SigmaFinite ν]
+    [SigmaFinite ν'] (hμν : μ ≪ ν) (hμν' : μ ⟂ₘ ν') : μ.rnDeriv (ν + ν') =ᵐ[μ] μ.rnDeriv ν := by
+  -- `s` carries `μ` and is `ν'`-null
+  set s := hμν'.nullSetᶜ
+  have hs : MeasurableSet s := hμν'.measurableSet_nullSet.compl
+  have hμs : ∀ᵐ x ∂μ, x ∈ s := compl_mem_ae_iff.2 hμν'.measure_nullSet
+  have hμ : (ν + ν').withDensity (s.indicator (μ.rnDeriv ν)) = μ := by
+    rw [withDensity_indicator hs, restrict_add, restrict_eq_zero.2 hμν'.measure_compl_nullSet,
+      add_zero]
+    rw [← restrict_withDensity hs, withDensity_rnDeriv_eq _ _ hμν, restrict_eq_self_of_ae_mem hμs]
+  have h := rnDeriv_withDensity (ν + ν') ((μ.measurable_rnDeriv ν).indicator hs)
+  rw [hμ] at h
+  filter_upwards [(hμν.add_right ν').ae_le h, hμs] with x hx hxs
+  rw [hx, Set.indicator_of_mem hxs]
 
 /-- A measure below `ν.withDensity f` has a Radon–Nikodym derivative with respect to `ν` that is
 `ν`-almost everywhere at most `f`. Mathlib's `MeasureTheory.Measure.rnDeriv_le_one_of_le` is the

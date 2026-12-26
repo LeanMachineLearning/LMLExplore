@@ -9,6 +9,7 @@ public import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.Bandits.WeightAlgorithm
 public import LMLExplore.Identification.GLR
 public import LMLExplore.SequentialLearning.ActionDeviation
+import LMLExplore.Probability.Kernel.Basic
 
 /-!
 # Top Two sampling rules
@@ -30,7 +31,9 @@ The choices of [JDBdHK22, Figure 2] are instances:
   minimizing a cost (`TopTwoRule.ofIndexCost`);
 * the *Thompson sampling* leader, the `argmax` of a sample from a posterior, and the re-sampling
   challenger are randomized, with the probabilities of Markov kernels (`TopTwoRule.ofKernel`); the
-  Thompson sampling leader is `Bandits.perturbedLeaderKernel` of the posterior laws.
+  Thompson sampling leader is `Bandits.perturbedLeaderKernel` of the posterior laws. With a
+  transportation cost challenger (`TopTwoRule.ofKernelCost`), it is the rule T3C [SdHMKV20], studied
+  for Gaussian arms in `LMLExplore/Identification/TopTwo/ThompsonSampling.lean`.
 
 **Generic properties** [JDBdHK22, Section C.2]. Write `ψ_t` for the probabilities of round `t`,
 `Ψ_a(n) = ∑ t < n, ψ_t a` for their cumulative version and `N_a(n)` for the number of pulls of the
@@ -52,6 +55,11 @@ sampling rule gives a fixed-confidence identification algorithm (`IdentTask.topT
 model, whatever the leader and the challenger, provided it stops almost surely and the sets of
 correct answers are measurable (`IdentTask.isDeltaPAC_topTwo`). Its expected stopping time is
 bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
+`LMLExplore/Identification/TopTwo/Exploration.lean` proves that, on good events, every arm is pulled
+often enough under a condition on the leader and the challenger, and that every arm is pulled
+linearly often for a consistent leader (`LMLExplore/Identification/TopTwo/Leader.lean`), such as the
+empirical best arm, with a transportation cost challenger, when `β ∈ (0, 1)` and the rewards are
+dominated by an exponential family with pairwise distinct means.
 
 ## Main definitions
 
@@ -66,6 +74,8 @@ bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
   algorithm.
 * `TopTwoRule.ofKernel L C hC`: the rule whose leader and challenger have the laws of the Markov
   kernels `L` and `C`.
+* `TopTwoRule.ofKernelCost L cost hcost`: the rule whose leader has the law of the Markov kernel `L`
+  and whose challenger is the other arm of smallest cost `cost` from the leader.
 * `TopTwoRule.ofIndexCost idx cost hidx hcost`: the rule whose leader is the arm of largest index
   `idx` and whose challenger is the other arm of smallest cost `cost` from the leader.
 * `LMLExplore.Identification.IdentTask.topTwo`: the GLRT with a Top Two sampling rule.
@@ -76,6 +86,8 @@ bounded in `LMLExplore/Identification/TopTwo/SampleComplexity.lean`.
 * `topTwoWeights_eq_add_sum_erase`: `ψ i = β ℓ i + (1 - β) ∑ b ≠ i, ℓ b c b i` [JDBdHK22, (14)].
 * `abs_topTwoWeights_sub_le`: `|ψ a - β| ≤ max β (1 - β) (1 - ℓ a)`.
 * `topTwoWeights_le_of_ne`: for `i ≠ a`, `ψ i ≤ (1 - ℓ a) + (1 - β) ℓ a c a i`.
+* `mul_le_topTwoWeights`, `mul_mul_le_topTwoWeights`: `β ℓ i ≤ ψ i` and
+  `(1 - β) ℓ b c b i ≤ ψ i` for every arm `b`.
 * `div_card_le_topTwoWeights`, `div_card_mul_le_topTwoWeights`: the effective leader is played
   with probability at least `β / K` and the effective challenger with probability at least
   `(1 - β) / (K (K - 1))` [JDBdHK22, Lemma 6].
@@ -105,6 +117,9 @@ counts by at most `K`.
   Operations Research 68 (2020).
 * [JDBdHK22] M. Jourdan, R. Degenne, D. Baudry, R. de Heide and E. Kaufmann, *Top two algorithms
   revisited*, NeurIPS 2022. Figures, equations and lemmas in the numbering of arXiv:2206.05979v2.
+* [SdHMKV20] X. Shang, R. de Heide, P. Ménard, E. Kaufmann and M. Valko, *Fixed-confidence
+  guarantees for Bayesian best-arm identification*, AISTATS 2020. Sections in the numbering of
+  arXiv:1910.10945v3.
 -/
 
 public section
@@ -161,6 +176,15 @@ lemma mul_le_topTwoWeights (hβ : β ≤ 1) (hℓ : ∀ b, 0 ≤ ℓ b) (hc : �
   rw [topTwoWeights_def]
   exact le_add_of_nonneg_right
     (mul_nonneg (sub_nonneg.2 hβ) (sum_nonneg fun b _ ↦ mul_nonneg (hℓ b) (hc b)))
+
+/-- The arm `i` is played with probability at least `(1 - β) ℓ b c b i`, when the leader is `b` and
+`i` is its challenger. -/
+lemma mul_mul_le_topTwoWeights {b : α} (hβ : β ∈ Set.Icc 0 1) (hℓ : ∀ b', 0 ≤ ℓ b')
+    (hc : ∀ b', 0 ≤ c b' i) : (1 - β) * (ℓ b * c b i) ≤ topTwoWeights β ℓ c i := by
+  rw [topTwoWeights_def]
+  have h := single_le_sum (f := fun b' ↦ ℓ b' * c b' i)
+    (fun b' _ ↦ mul_nonneg (hℓ b') (hc b')) (mem_univ b)
+  nlinarith [hβ.1, hβ.2, hℓ i]
 
 /-- The probability that the leader is not `a` and the challenger is `i` is at most the
 probability `1 - ℓ a` that the leader is not `a`. -/
@@ -232,13 +256,7 @@ lemma div_card_mul_le_topTwoWeights {b j : α} (hβ : β ∈ Set.Icc 0 1) (hℓ 
     by_contra hK
     nlinarith [hc b]
   have hK : (0 : ℝ) < Fintype.card α := by linarith
-  -- the arm `j` is played at least when the leader is `b` and `j` is its challenger
-  have hle : (1 - β) * (ℓ b * c b j) ≤ topTwoWeights β ℓ c j := by
-    rw [topTwoWeights_def]
-    have h := single_le_sum (f := fun b' ↦ ℓ b' * c b' j)
-      (fun b' _ ↦ mul_nonneg (hℓ0 b') (hc b')) (mem_univ b)
-    nlinarith [hβ.1, hβ.2, hℓ0 j]
-  refine le_trans ?_ hle
+  refine le_trans ?_ (mul_mul_le_topTwoWeights (b := b) hβ hℓ0 hc)
   rw [div_le_iff₀ (mul_pos hK hK1)]
   have h1 : 1 ≤ (Fintype.card α * ℓ b) * ((Fintype.card α - 1) * c b j) := by nlinarith
   nlinarith [hβ.2]
@@ -471,6 +489,33 @@ lemma challenger_ofKernel (n : ℕ) (h : Hist Unit α 𝓨 n) (b i : α) :
 
 variable [DecidableEq α] [Nontrivial α]
 
+/-- The Top Two rule whose leader after `n` rounds with history `h` has the law `L n h`, for a
+Markov kernel `L n`, and whose challenger, given the leader `b`, is the arm `j ≠ b` of smallest cost
+`cost n h b j` (`costChallenger`). The rule T3C [SdHMKV20, Section 3] is the case of a Thompson
+sampling leader and of the empirical transportation costs. -/
+noncomputable def ofKernelCost (L : (n : ℕ) → Kernel (Hist Unit α 𝓨 n) α)
+    [∀ n, IsMarkovKernel (L n)]
+    (cost : (n : ℕ) → Hist Unit α 𝓨 n → α → α → ℝ≥0∞)
+    (hcost : ∀ n b j, Measurable fun h ↦ cost n h b j) : TopTwoRule α 𝓨 :=
+  ofKernel L (fun n ↦ Kernel.deterministic (fun x ↦ costChallenger (cost n x.1) x.2)
+      (measurable_from_prod_countable_left fun b ↦ measurable_costChallenger (hcost n b)))
+    fun n h b ↦
+      (Kernel.deterministic_apply_singleton_eq_zero_iff _).2 (costChallenger_ne (cost n h) b)
+
+variable {cost : (n : ℕ) → Hist Unit α 𝓨 n → α → α → ℝ≥0∞}
+  {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j}
+
+@[simp]
+lemma leader_ofKernelCost (n : ℕ) (h : Hist Unit α 𝓨 n) (b : α) :
+    (ofKernelCost L cost hcost).leader n h b = (L n h).real {b} := (rfl)
+
+@[simp]
+lemma challenger_ofKernelCost (n : ℕ) (h : Hist Unit α 𝓨 n) (b : α) :
+    (ofKernelCost L cost hcost).challenger n h b =
+      Pi.single (costChallenger (cost n h) b) 1 := by
+  ext i
+  rw [ofKernelCost, challenger_ofKernel, Kernel.deterministic_real_singleton]
+
 /-- The Top Two rule with deterministic leader and challenger whose leader after `n` rounds with
 history `h` is the arm of largest index `idx n h`, ties being broken by LML's `argmax`, and whose
 challenger, given the leader `b`, is the arm `j ≠ b` of smallest cost `cost n h b j`
@@ -480,30 +525,27 @@ transportation cost challengers TC and TCI [JDBdHK22, Figure 2] are the costs `W
 noncomputable def ofIndexCost (idx : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ)
     (cost : (n : ℕ) → Hist Unit α 𝓨 n → α → α → ℝ≥0∞)
     (hidx : ∀ n b, Measurable fun h ↦ idx n h b)
-    (hcost : ∀ n b j, Measurable fun h ↦ cost n h b j) : TopTwoRule α 𝓨 where
-  leader n h := Pi.single (argmax (idx n h)) 1
-  challenger n h b := Pi.single (costChallenger (cost n h) b) 1
-  measurable_leader n b := (measurable_of_countable fun i : α ↦ (Pi.single i 1 : α → ℝ) b).comp
-    (measurable_argmax.comp (Measurable.of_eval (hidx n)))
-  measurable_challenger n b i :=
-    (measurable_of_countable fun j : α ↦ (Pi.single j 1 : α → ℝ) i).comp
-      (measurable_costChallenger (hcost n b))
-  leader_mem_simplex _ _ := single_mem_simplex _
-  challenger_mem_simplex _ _ _ := single_mem_simplex _
-  challenger_self n h b := Pi.single_eq_of_ne (costChallenger_ne (cost n h) b).symm 1
+    (hcost : ∀ n b j, Measurable fun h ↦ cost n h b j) : TopTwoRule α 𝓨 :=
+  ofKernelCost (fun n ↦ Kernel.deterministic (fun h ↦ argmax (idx n h))
+    (measurable_argmax.comp (Measurable.of_eval (hidx n)))) cost hcost
 
-variable {idx : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ}
-  {cost : (n : ℕ) → Hist Unit α 𝓨 n → α → α → ℝ≥0∞}
-  {hidx : ∀ n b, Measurable fun h ↦ idx n h b} {hcost : ∀ n b j, Measurable fun h ↦ cost n h b j}
+variable {idx : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ} {hidx : ∀ n b, Measurable fun h ↦ idx n h b}
+
+lemma ofIndexCost_def : ofIndexCost idx cost hidx hcost =
+    ofKernelCost (fun n ↦ Kernel.deterministic (fun h ↦ argmax (idx n h))
+      (measurable_argmax.comp (Measurable.of_eval (hidx n)))) cost hcost := (rfl)
 
 @[simp]
 lemma leader_ofIndexCost (n : ℕ) (h : Hist Unit α 𝓨 n) :
-    (ofIndexCost idx cost hidx hcost).leader n h = Pi.single (argmax (idx n h)) 1 := (rfl)
+    (ofIndexCost idx cost hidx hcost).leader n h = Pi.single (argmax (idx n h)) 1 := by
+  ext b
+  rw [ofIndexCost_def, leader_ofKernelCost, Kernel.deterministic_real_singleton]
 
 @[simp]
 lemma challenger_ofIndexCost (n : ℕ) (h : Hist Unit α 𝓨 n) (b : α) :
     (ofIndexCost idx cost hidx hcost).challenger n h b =
-      Pi.single (costChallenger (cost n h) b) 1 := (rfl)
+      Pi.single (costChallenger (cost n h) b) 1 := by
+  rw [ofIndexCost_def, challenger_ofKernelCost]
 
 end TopTwoRule
 

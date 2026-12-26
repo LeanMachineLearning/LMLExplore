@@ -19,9 +19,9 @@ In best arm identification with arms in the exponential family of a measure `ρ`
 statistic `T` that is not `ρ`-almost everywhere constant, on the vectors of means of the family
 (`(baiTask ν id).restrict`, with `ν μ c` the member of mean `μ c`), the cost `D(μ', w, ¬a)` of the
 alternatives is continuous in `μ'` at every vector of means `μ` with unique best arm `a`
-(`LMLExplore.Identification.continuousWithinAt_altCost_baiTask_restrict`, from the closed form of
-[GK16, Lemma 3]). Hence this task is a case of the results on the designs of the tasks on per-arm
-exponential families (`LMLExplore/Identification/Task/DesignRate/ExpFamily.lean`,
+(`LMLExplore.Identification.continuousWithinAt_altCost_baiTask_restrict`). Hence this task is a case
+of the results on the designs of the tasks on per-arm exponential families
+(`LMLExplore/Identification/Task/DesignRate/ExpFamily.lean`,
 `LMLExplore/Identification/Task/Expert/ExpFamily.lean`), with no assumption on the divergence `d` of
 the family at the endpoints of the means [DS26, Corollary 6.21]: at `μ`, against the laws of
 the arms at the alternatives to `a`, the growth of the designs proportional to `x` is
@@ -75,7 +75,8 @@ private lemma lowerSemicontinuousWithinAt_altCost_baiTask_restrict
       ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).altCost μ' w a)
       (univ.pi fun _ ↦ ρ.expFamilyMeans T) μ := by
   refine IdentTask.lowerSemicontinuousWithinAt_altCost_of_forall_mem_simplex _ (fun v hv ↦ ?_) hw
-  have hcont := continuousWithinAt_altCost_baiTask_restrict ν hT
+  have hcont := continuousWithinAt_altCost_baiTask_restrict ν
+    (fun _ ↦ isDivergenceOn_expFamilyDiv hT) Measure.convex_expFamilyMeans.ordConnected
     (fun μ μ' hμ hμ' ↦ klDiv_eq_ofReal_expFamilyDiv hν μ' hμ' μ hμ) hμ ha hv
   exact (hcont.comp (f := fun μ' ↦ (μ', v)) (Continuous.prodMk_left v).continuousWithinAt
     fun μ' _ ↦ ⟨mem_univ μ', hv⟩).lowerSemicontinuousWithinAt

@@ -18,8 +18,9 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `MeasureTheory.initSeg n`: the first `n` terms of a sequence, as a function on `Fin n`.
 * `MeasureTheory.appendSeq x y`: the sequence that starts with a tuple `x : Fin k → 𝓧` and
   continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x`,
-  `MeasureTheory.appendSeq_add` reads `y` from index `k` on, and
-  `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its first `k` terms and the rest.
+  `MeasureTheory.appendSeq_add` reads `y` from index `k` on, `MeasureTheory.appendSeq_cons` splits
+  off the first term of `x`, and `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its
+  first `k` terms and the rest.
 * `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
   `x₀`, that is `appendSeq y` of the constant sequence `x₀`; `MeasureTheory.initSeg_padSeq`
   recovers `y`.
@@ -32,10 +33,15 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   evaluating row `i` of a table `x : ι → α → β` at `a : α` is measurable in the pair `(x, a)`.
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
+* `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
   terms of a sequence.
+* `MeasureTheory.initSeg_succ`: the initial segment of `n + 1` terms is that of `n` terms followed
+  by the term `n`.
+* `MeasureTheory.initSeg_succ_preimage_singleton_snoc`: a cylinder of the first `n + 1` terms is
+  the intersection of a cylinder of the first `n` terms and of an event of the term `n`.
 * `MeasureTheory.exists_measurable_eq_comp_initSeg`: conversely, a measurable function of the first
   `n` terms of a sequence factors measurably through the initial segment `initSeg n`.
 * `MeasurableSpace.measurableSet_comap_top_iff`: the measurable sets of the σ-algebra
@@ -96,6 +102,15 @@ that of the first `n` rounds. -/
 lemma measurable_finInit {n : ℕ} {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] :
     Measurable (Fin.init : ((i : Fin (n + 1)) → β i) → (i : Fin n) → β i.castSucc) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+/-- The concatenation `Fin.append` of two measurable tuples is measurable. On the histories of a
+sequential learning problem, it appends a history of `n` rounds to a history of `m` rounds. -/
+@[fun_prop]
+lemma _root_.Measurable.finAppend {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace 𝓧]
+    {m n : ℕ} {f : Ω → Fin m → 𝓧} {g : Ω → Fin n → 𝓧} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ Fin.append (f ω) (g ω) := by
+  refine Measurable.of_eval fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
+    simp only [Fin.append_left, Fin.append_right] <;> fun_prop
 
 /-- Reassembling a dependent tuple from its entry at `i` and its other entries, the inverse of
 `Equiv.piSplitAt i β`, is measurable. -/
@@ -237,6 +252,19 @@ lemma measurable_initSeg (n : ℕ) : Measurable (initSeg (𝓧 := 𝓧) n) :=
 lemma dependsOn_initSeg (n : ℕ) : DependsOn (initSeg (𝓧 := 𝓧) n) (Set.Iio n) :=
   fun _ _ h ↦ funext fun i ↦ h i i.isLt
 
+/-- The first `n + 1` terms of a sequence are its first `n` terms followed by its term `n`. -/
+lemma initSeg_succ (n : ℕ) (ω : ℕ → 𝓧) : initSeg (n + 1) ω = Fin.snoc (initSeg n ω) (ω n) :=
+  funext fun i ↦ Fin.lastCases (by simp) (fun i ↦ by simp) i
+
+/-- **Cylinders of `n + 1` terms.** The sequences whose first `n + 1` terms are the tuple `c`
+followed by `x` are those whose first `n` terms are `c` and whose term `n` is `x`. -/
+lemma initSeg_succ_preimage_singleton_snoc {n : ℕ} (c : Fin n → 𝓧) (x : 𝓧) :
+    initSeg (n + 1) ⁻¹' {Fin.snoc c x} = initSeg n ⁻¹' {c} ∩ (fun ω : ℕ → 𝓧 ↦ ω n) ⁻¹' {x} := by
+  ext ω
+  simp only [Set.mem_preimage, Set.mem_singleton_iff, Set.mem_inter_iff, funext_iff,
+    Fin.forall_fin_succ', initSeg_apply, Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc,
+    Fin.val_last]
+
 /-- The sequence that starts with the tuple `x : Fin k → 𝓧` and continues with the sequence `y`:
 its term `i` is `x i` for `i < k` and `y (i - k)` otherwise. -/
 def appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) : ℕ → 𝓧 :=
@@ -271,6 +299,20 @@ lemma appendSeq_add {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) (i : ℕ) 
 @[simp]
 lemma appendSeq_left_nil (x : Fin 0 → 𝓧) (y : ℕ → 𝓧) : appendSeq x y = y :=
   funext fun i ↦ by rw [appendSeq_of_le x y (Nat.zero_le i), Nat.sub_zero]
+
+/-- A sequence that starts with the tuple `Fin.cons a x` is the sequence that starts with the term
+`a` and continues with the sequence that starts with the tuple `x`. -/
+lemma appendSeq_cons {k : ℕ} (a : 𝓧) (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
+    appendSeq (Fin.cons a x : Fin (k + 1) → 𝓧) y = appendSeq ![a] (appendSeq x y) := by
+  ext i
+  rcases i with _ | i
+  · rw [appendSeq_of_lt _ _ k.succ_pos, appendSeq_of_lt _ _ one_pos]
+    simp
+  · rw [appendSeq_of_le _ (appendSeq x y) (Nat.le_add_left 1 i), Nat.add_sub_cancel]
+    rcases lt_or_ge i k with hi | hi
+    · rw [appendSeq_of_lt _ _ (Nat.succ_lt_succ hi), appendSeq_of_lt _ _ hi,
+        ← Fin.succ_mk _ _ hi, Fin.cons_succ]
+    · rw [appendSeq_of_le _ _ (Nat.succ_le_succ hi), appendSeq_of_le _ _ hi, Nat.succ_sub_succ]
 
 /-- The first `k` terms of `appendSeq x y` are `x`. -/
 @[simp]

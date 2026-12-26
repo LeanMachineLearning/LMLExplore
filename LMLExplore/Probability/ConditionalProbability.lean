@@ -19,6 +19,10 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 
 ## Main statements
 
+* `ProbabilityTheory.cond_apply₀'`: `μ[t | s] = (μ s)⁻¹ * μ (s ∩ t)` for a null-measurable set `t`
+  and any set `s`.
+* `ProbabilityTheory.measure_sdiff_le_of_le_cond`: if `ε ≤ μ[t | s]`, then
+  `μ (s \ t) ≤ (1 - ε) * μ s`.
 * `ProbabilityTheory.cond_smul`: conditioning a measure on a set does not change when the measure
   is multiplied by a constant `c ∉ {0, ∞}`.
 * `ProbabilityTheory.restrict_absolutelyContinuous_cond`: the restriction of a measure to a set of
@@ -27,11 +31,15 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   measure conditioned on any set.
 * `ProbabilityTheory.integral_condExp_cond`: under a measure conditioned on an `m`-measurable set, a
   function has the same integral as its conditional expectation given `m`.
+* `ProbabilityTheory.cond_prod_preimage_snd`: conditioning `μ.prod ν`, with `μ` a probability
+  measure, on an event of the second coordinate conditions `ν`.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
   measure conditioned on the preimage of that set.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
   `P(F ∩ {∀ i, Z i ∈ B i}) = P(F) ∏ i, μ i (B i)` for all measurable boxes `B`, then `Z` has law
   `Measure.pi μ` under `P` conditioned on `F`.
+* `ProbabilityTheory.indepFun_of_forall_hasLaw_cond`: if `Y` has the same law under `P` conditioned
+  on every event of `X` of positive probability, then `X` and `Y` are independent.
 -/
 
 public section
@@ -43,6 +51,32 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω}
+
+/-- The conditional probability of a null-measurable set `t` given any set `s` is
+`(μ s)⁻¹ * μ (s ∩ t)`. This extends Mathlib's `ProbabilityTheory.cond_apply'`, stated for a
+measurable set `t`. -/
+lemma cond_apply₀' {μ : Measure Ω} {s t : Set Ω} (ht : NullMeasurableSet t (μ.restrict s)) :
+    μ[t | s] = (μ s)⁻¹ * μ (s ∩ t) := by
+  rw [cond, smul_apply, Measure.restrict_apply₀ ht, Set.inter_comm, smul_eq_mul]
+
+/-- If a null-measurable set `t` has conditional probability at least `ε` given `s`, then the
+measure of `s \ t` is at most `(1 - ε) * μ s`. The set `s` may have measure `0` or `∞`. -/
+lemma measure_sdiff_le_of_le_cond {μ : Measure Ω} {s t : Set Ω} (ht : NullMeasurableSet t μ)
+    {ε : ℝ≥0∞} (h : ε ≤ μ[t | s]) : μ (s \ t) ≤ (1 - ε) * μ s := by
+  rcases eq_or_ne (μ s) ∞ with hs | hs
+  · -- given a set of infinite measure, every conditional probability is `0`
+    have hε : ε = 0 := by simpa [cond_eq_zero.2 (.inl hs)] using h
+    simpa [hε] using measure_mono Set.sdiff_subset
+  have hε : ε * μ s ≤ μ (s ∩ t) := by
+    refine ENNReal.mul_le_of_le_div ?_
+    rwa [div_eq_mul_inv, mul_comm,
+      ← cond_apply₀' (ht.mono_ac Measure.restrict_le_self.absolutelyContinuous)]
+  rw [ENNReal.sub_mul fun _ _ ↦ hs, one_mul]
+  refine ENNReal.le_sub_of_add_le_right
+    (ne_top_of_le_ne_top hs (hε.trans (measure_mono Set.inter_subset_left))) ?_
+  calc μ (s \ t) + ε * μ s
+  _ ≤ μ (s \ t) + μ (s ∩ t) := by gcongr
+  _ = μ s := by rw [add_comm, measure_inter_add_sdiff₀ s ht]
 
 /-- Conditioning a measure on a set does not change when the measure is multiplied by a constant
 `c ∉ {0, ∞}`. -/
@@ -67,6 +101,16 @@ lemma cond_map {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω} {f :
     (μ.map f)[|s] = (μ[|f ⁻¹' s]).map f := by
   rw [cond, cond, Measure.map_smul _ (hf.mono_measure Measure.restrict_le_self),
     Measure.restrict_map_of_aemeasurable hf hs, Measure.map_apply_of_aemeasurable hf hs]
+
+/-- Conditioning a product measure, with a first factor of mass one, on an event of the second
+coordinate conditions the second factor. -/
+lemma cond_prod_preimage_snd {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
+    (μ : Measure α) [IsProbabilityMeasure μ] (ν : Measure β) [SFinite ν] (s : Set β) :
+    (μ.prod ν)[|Prod.snd ⁻¹' s] = μ.prod ν[|s] := by
+  have h := Measure.prod_restrict (μ := μ) (ν := ν) Set.univ s
+  rw [Measure.restrict_univ, Set.univ_prod] at h
+  rw [cond, cond, Measure.prod_smul_right, h, ← Set.univ_prod, Measure.prod_prod, measure_univ,
+    one_mul]
 
 /-- A function integrable under `μ` is integrable under `μ` conditioned on any set `s`: the
 conditioned measure is `0` or `(μ s)⁻¹ • μ.restrict s` with `(μ s)⁻¹ ≠ ∞`. -/
@@ -101,5 +145,20 @@ lemma hasLaw_pi_cond_of_measure_inter_forall_mem {ι : Type*} [Fintype ι] {𝓨
   rw [Measure.map_apply hZ (.univ_pi hB), cond_apply' (hZ (.univ_pi hB))]
   simp only [Set.preimage, Set.mem_univ_pi]
   rw [h B hB, ← mul_assoc, ENNReal.inv_mul_cancel hPF hPF_top, one_mul]
+
+/-- If a random variable `Y` has the law `ν` under a probability measure `P` conditioned on every
+event `X ⁻¹' s` of positive probability, with `s` a measurable set, then `X` and `Y` are
+independent. -/
+lemma indepFun_of_forall_hasLaw_cond {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧] [MeasurableSpace 𝓨]
+    {P : Measure Ω} [IsProbabilityMeasure P] {X : Ω → 𝓧} {Y : Ω → 𝓨} {ν : Measure 𝓨}
+    (hX : Measurable X)
+    (h : ∀ s, MeasurableSet s → P (X ⁻¹' s) ≠ 0 → HasLaw Y ν P[|X ⁻¹' s]) : X ⟂ᵢ[P] Y := by
+  have hY : HasLaw Y ν P := by
+    simpa only [Set.preimage_univ, cond_univ] using h Set.univ .univ (by simp)
+  refine indepFun_iff_measure_inter_preimage_eq_mul.2 fun s t hs ht ↦ ?_
+  have h_eq {Q : Measure Ω} (hQ : HasLaw Y ν Q) : Q (Y ⁻¹' t) = ν t := hQ.measure_eq ht
+  rcases eq_or_ne (P (X ⁻¹' s)) 0 with h0 | h0
+  · rw [h0, zero_mul, measure_inter_null_of_null_left _ h0]
+  · rw [← cond_mul_eq_inter (hX hs), h_eq (h s hs h0), h_eq hY, mul_comm]
 
 end ProbabilityTheory

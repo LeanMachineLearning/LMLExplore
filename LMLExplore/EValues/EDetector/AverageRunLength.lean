@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EDetector.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.MeasureTheory.Function.EssSup
 import LMLExplore.Probability.Process.HittingTime
 
@@ -83,6 +84,9 @@ robust average run length of [Ram26, Definition 4.1].
 * `ProbabilityTheory.lordenDelay_le_lintegral`, `ProbabilityTheory.lintegral_le_lordenDelay`: a
   pathwise bound on the robust Lorden delay, and the bound of the delay below by the expected alarm
   time under `Q^∞`.
+* `ProbabilityTheory.lintegral_toENNReal_appendSeq_sub_le_div`: an alarm raised at the latest at the
+  end of the first block of `m` post-change observations in `B` has conditional expected delay at
+  most `m / Q ^ m (B)`.
 
 ## Implementation notes
 
@@ -407,6 +411,21 @@ theorem lordenDelay_le_lintegral {F : (ℕ → 𝓧) → ℝ≥0∞}
     lordenDelay A S₁ Q ≤ ∫⁻ y, F y ∂Measure.infinitePi fun _ : ℕ ↦ Q :=
   lordenDelay_le_iff.2 fun _ _ k ↦ essSup_le_of_ae_le _ (ae_of_all _ fun x ↦
     lintegral_mono (h k x))
+
+/-- **The delay until a block falls in an event.** Let `B` be a measurable set of `m ≠ 0`
+observations. If, after the `k` pre-change observations `x`, the alarm `A` is raised at the latest
+at the end of every block of `m` post-change observations that is in `B`, then its conditional
+expected delay given `x` is at most `m / Q ^ m (B)`. -/
+theorem lintegral_toENNReal_appendSeq_sub_le_div (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    (hm : m ≠ 0) {B : Set (Fin m → 𝓧)} (hB : MeasurableSet B) {k : ℕ} {x : Fin k → 𝓧}
+    (h : ∀ q y, seqBlock m q y ∈ B → A (appendSeq x y) ≤ (k + (q + 1) * m : ℕ)) :
+    ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      m / Measure.pi (fun _ : Fin m ↦ Q) B := by
+  refine le_of_eq_of_le (lintegral_congr fun y ↦ ?_)
+    (lintegral_toENNReal_le_div_of_seqBlock_mem Q hm hB
+      (τ := fun y ↦ A (appendSeq x y) - (k : WithTop ℕ)) fun q y hq ↦ ?_)
+  · rw [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
+  · exact tsub_le_iff_left.2 ((h q y hq).trans_eq (Nat.cast_add _ _))
 
 /-- **The robust Lorden delay bounds the expected alarm time** under the post-change law: for a
 nonempty null, `𝔼_{Q^∞} A` is at most the robust Lorden delay, of which it is the term of a change

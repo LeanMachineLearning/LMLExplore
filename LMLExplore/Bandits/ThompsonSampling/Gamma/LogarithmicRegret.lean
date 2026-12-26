@@ -13,17 +13,17 @@ import LMLExplore.Bandits.ThompsonSampling.Gamma.Basic
 import LMLExplore.Bandits.ThompsonSampling.Jeffreys
 import LMLExplore.EValues.LowerTailPValue
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
-import TauCeti.Probability.Distributions.Gamma.Sum
 
 /-!
 # Logarithmic regret of Thompson sampling with the Jeffreys prior for gamma arms
 
 The gamma laws of a known shape form a one-dimensional natural exponential family, on which
 Thompson sampling with the Jeffreys prior does not have the asymptotically optimal regret stated in
-[KKM13, Theorem 1] (`Bandits/ThompsonSampling/Gamma/Basic.lean`). This file proves that its regret
-is nevertheless logarithmic: on every bandit whose arms have gamma laws of known shapes,
-`E[R_n] ≤ C (1 + log n)` for every horizon `n`, with a constant `C` that depends on the bandit. In
-particular the algorithm is consistent over these bandits.
+[KKM13, Theorem 1] when the best arm is unique
+(`Bandits/ThompsonSampling/Gamma/Optimality.lean`). This file proves that its regret is nevertheless
+logarithmic: on every bandit whose arms have gamma laws of known shapes, `E[R_n] ≤ C (1 + log n)`
+for every horizon `n`, with a constant `C` that depends on the bandit. In particular the algorithm
+is consistent over these bandits.
 
 By [LS, Theorem 36.2] with odds truncated at the horizon, the number of pulls of a suboptimal arm
 `i` is controlled by `∑_{s < n} E[min (1 / G_{j s} - 1) n]`, where `G_{j s}` is the probability that
@@ -37,9 +37,23 @@ the logarithmic bound.
 
 ## Main statements
 
+* `lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one`: the law of the
+  odds `1 / G_{j s} - 1` of a gamma arm `j`.
+* `sum_lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le`: if
+  `φ 0 = 0` and the expectation of `φ` at the odds is at most `C exp (-δ k)` for gamma laws of every
+  shape `k ≥ κ`, then `∑_{s < n} E[φ (1 / G_{j s} - 1)] ≤ C (1 + 1 / (δ κ))` for every `n`.
 * `exists_sum_lintegral_streamMeasure_min_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le`:
   for a gamma arm `j` and a level `c` below its mean,
   `∑_{s < n} E[min (1 / G_{j s} - 1) n] ≤ C (1 + log n)` for every `n`.
+* `exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le`: for
+  such an arm and such a level, and an exponent `0 < p < 1`, `∑_{s < n} E[(1 / G_{j s} - 1) ^ p]` is
+  bounded uniformly in `n`.
+* `exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le`: for a
+  gamma arm `i`, a level `c` above its mean `μ_i` and `0 < β < d_i(μ_i, c)`,
+  `∑_{s < n} P(G_{i s} > 1 / n) ≤ log n / β + C` for every `n`.
+* `ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`: the expected number of
+  rounds at which every sampled mean is at most `c` is bounded uniformly in the horizon, for a level
+  `c > 0` below the means of two gamma arms.
 * `ExpFamilyTS.exists_integral_pullCount_le_mul_one_add_log_gammaMeasure`: a gamma arm whose
   mean is smaller than that of another gamma arm is pulled at most `C (1 + log n)` times in
   expectation during the first `n` rounds.
@@ -65,6 +79,58 @@ namespace LMLExplore.Bandits
 
 variable {κ r l c : ℝ}
 
+/-- **The law of the odds of a gamma arm in the reward-stack model.** Let the rewards of the arm `j`
+have the gamma law of shape `κ` and rate `l`, and let `G_s` be the probability that the perturbation
+of `j` after its first `s ≠ 0` rewards, in Thompson sampling with the Jeffreys prior, exceeds the
+level `c > 0`. Then `G_s⁻¹ - 1` has the law of `Q (Iic y)⁻¹ - 1`, for the gamma law `Q` of shape
+`κ s` and rate `κ / c` and an observation `y` with the gamma law of shape `κ s` and rate `l`. -/
+lemma lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one {α : Type*}
+    [MeasurableSpace α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {j : α} (hκ : 0 < κ) (hr : 0 < r)
+    (hl : 0 < l) (hν : ν j = gammaMeasure κ l) (hc : 0 < c) {s : ℕ} (hs : s ≠ 0)
+    {φ : ℝ≥0∞ → ℝ≥0∞} (hφ : Measurable φ) :
+    ∫⁻ x, φ ((expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
+        (∑ k ∈ Finset.range s, x k j) (Set.Ioi (c : EReal)))⁻¹ - 1) ∂(streamMeasure ν) =
+      ∫⁻ y, φ ((gammaMeasure (κ * s) (κ / c) (Set.Iic y))⁻¹ - 1) ∂(gammaMeasure (κ * s) l) := by
+  have hm : Measurable fun y ↦ φ ((gammaMeasure (κ * s) (κ / c) (Set.Iic y))⁻¹ - 1) :=
+    hφ.comp ((measurable_measure_Iic _).inv.sub_const 1)
+  rw [← (hasLaw_sum_streamMeasure_gammaMeasure hκ hl hν hs).lintegral_comp hm.aemeasurable]
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_pos_sum_streamMeasure_gammaMeasure hκ hl hν hs] with x hx
+  rw [expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi hκ hr hs hx hc]
+
+/-- **Sums of functions of the odds of a gamma arm in the reward-stack model.** Let the rewards of
+the arm `j` have the gamma law of shape `κ` and rate `l`, and let `G_s` be the probability that the
+perturbation of `j` after its first `s` rewards, in Thompson sampling with the Jeffreys prior,
+exceeds the level `c > 0`. Let `φ` be measurable with `φ 0 = 0`. If for every shape `k ≥ κ`, the
+expectation of `φ (Q (Iic y)⁻¹ - 1)`, for the gamma law `Q` of shape `k` and rate `κ / c` and `y`
+with the gamma law of shape `k` and rate `l`, is at most `C exp (-δ k)`, then
+`∑_{s < n} E[φ (G_s⁻¹ - 1)] ≤ C (1 + 1 / (δ κ))` for every `n`. -/
+theorem sum_lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le
+    {α : Type*} [MeasurableSpace α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {j : α} (hκ : 0 < κ)
+    (hr : 0 < r) (hl : 0 < l) (hν : ν j = gammaMeasure κ l) (hc : 0 < c) {φ : ℝ≥0∞ → ℝ≥0∞}
+    (hφ : Measurable φ) (hφ0 : φ 0 = 0) {δ C : ℝ} (hδ : 0 < δ) (hC : 0 ≤ C)
+    (h : ∀ k ≥ κ, ∫⁻ y, φ ((gammaMeasure k (κ / c) (Set.Iic y))⁻¹ - 1) ∂(gammaMeasure k l) ≤
+      ENNReal.ofReal (C * exp (-(δ * k)))) (n : ℕ) :
+    ∑ s ∈ Finset.range n, ∫⁻ x,
+        φ ((expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
+          (∑ k ∈ Finset.range s, x k j) (Set.Ioi (c : EReal)))⁻¹ - 1) ∂(streamMeasure ν) ≤
+      ENNReal.ofReal (C * (1 + (δ * κ)⁻¹)) := by
+  -- the term of the sample size `s`
+  have hterm (s : ℕ) : ∫⁻ x,
+      φ ((expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
+        (∑ k ∈ Finset.range s, x k j) (Set.Ioi (c : EReal)))⁻¹ - 1) ∂(streamMeasure ν) ≤
+      ENNReal.ofReal (C * exp (-(δ * κ * s))) := by
+    rcases eq_or_ne s 0 with rfl | hs
+    · simp [expFamilyTSStackLaw_zero, hφ0]
+    have hs1 : (1 : ℝ) ≤ s := Nat.one_le_cast.2 (Nat.pos_of_ne_zero hs)
+    rw [lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one hκ hr hl hν hc
+      hs hφ]
+    simpa only [mul_assoc] using h (κ * s) (le_mul_of_one_le_right hκ.le hs1)
+  refine (Finset.sum_le_sum fun s _ ↦ hterm s).trans ?_
+  rw [← ENNReal.ofReal_sum_of_nonneg fun s _ ↦ by positivity, ← Finset.mul_sum]
+  gcongr
+  exact sum_range_exp_neg_mul_le_one_add (mul_pos hδ hκ) n
+
 /-- **Under-sampling of a gamma arm by Thompson sampling with the Jeffreys prior, in the
 reward-stack model.** Let the rewards of the arm `j` have the gamma law of shape `κ` and rate `l`,
 and let `0 < c < κ / l` be a level below its mean. In the reward-stack model `streamMeasure ν`,
@@ -82,45 +148,93 @@ theorem exists_sum_lintegral_streamMeasure_min_inv_expFamilyTSStackLaw_gammaMeas
     exists_lintegral_min_inv_gammaMeasure_Iic_sub_one_le hκ hl ((lt_div_comm₀ hc hl).1 hcl)
   refine ⟨C * (1 + (δ * κ)⁻¹), by positivity, fun n ↦ ?_⟩
   have hL : 0 ≤ log n := log_natCast_nonneg n
-  -- the term of the sample size `s`
-  have hterm (s : ℕ) : ∫⁻ x,
-      min ((expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
-        (∑ k ∈ Finset.range s, x k j) (Set.Ioi (c : EReal)))⁻¹ - 1) n ∂(streamMeasure ν) ≤
-      ENNReal.ofReal (C * exp (-(δ * κ * s)) * (1 + log n)) := by
-    rcases eq_or_ne s 0 with rfl | hs
-    · simp [expFamilyTSStackLaw_zero]
-    have hs1 : (1 : ℝ) ≤ s := Nat.one_le_cast.2 (Nat.pos_of_ne_zero hs)
-    -- the sum of the first `s` rewards has the gamma law of shape `κ s` and rate `l`
-    have hsum : HasLaw (fun x : ℕ → α → ℝ ↦ ∑ k ∈ Finset.range s, x k j) (gammaMeasure (κ * s) l)
-        (streamMeasure ν) := by
-      have h := iIndepFun.hasLaw_sum_gammaMeasure (iIndepFun_eval_streamMeasure'' ν j) hl
-        (Finset.nonempty_range_iff.2 hs) (fun _ _ ↦ hκ)
-        fun k _ ↦ hν ▸ hasLaw_eval_eval_streamMeasure ν k j
-      simpa [mul_comm] using h
-    have hm : Measurable fun y ↦
-        min ((gammaMeasure (κ * s) (κ / c) (Set.Iic y))⁻¹ - 1) (n : ℝ≥0∞) :=
-      ((measurable_measure_Iic _).inv.sub_const 1).min measurable_const
-    have hpos : ∀ᵐ x ∂streamMeasure ν, 0 < ∑ k ∈ Finset.range s, x k j :=
-      hsum.ae_iff (p := fun y ↦ 0 < y) (measurableSet_setOfPred.1 measurableSet_Ioi) |>.2
-        (TauCeti.Probability.ae_pos_gammaMeasure _ _)
-    calc _ = ∫⁻ x, min ((gammaMeasure (κ * s) (κ / c)
-          (Set.Iic (∑ k ∈ Finset.range s, x k j)))⁻¹ - 1) n ∂(streamMeasure ν) := by
-          refine lintegral_congr_ae ?_
-          filter_upwards [hpos] with x hx
-          rw [expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi hκ hr hs hx hc]
-      _ = ∫⁻ y, min ((gammaMeasure (κ * s) (κ / c) (Set.Iic y))⁻¹ - 1) n
-            ∂(gammaMeasure (κ * s) l) := hsum.lintegral_comp hm.aemeasurable
-      _ ≤ _ := by
-          simpa only [mul_assoc] using h (κ * s) (le_mul_of_one_le_right hκ.le hs1) n
-  refine (Finset.sum_le_sum fun s _ ↦ hterm s).trans ?_
-  rw [← ENNReal.ofReal_sum_of_nonneg fun s _ ↦ by positivity, ← Finset.sum_mul, ← Finset.mul_sum]
-  gcongr
-  exact sum_range_exp_neg_mul_le_one_add (mul_pos hδ hκ) n
+  refine (sum_lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le
+    hκ hr hl hν hc (φ := fun y ↦ min y n) (measurable_id.min measurable_const) (by simp) hδ
+    (C := C * (1 + log n)) (by positivity) (fun k hk ↦ (h k hk n).trans_eq ?_) n).trans_eq ?_
+  · rw [mul_right_comm]
+  · rw [mul_right_comm]
+
+/-- **Powers of the odds of a gamma arm in the reward-stack model.** Let the rewards of the arm `j`
+have the gamma law of shape `κ` and rate `l`, and let `0 < c < κ / l` be a level below its mean. In
+the reward-stack model `streamMeasure ν`, write `G_s` for the probability that the perturbation of
+`j` after its first `s` rewards, in Thompson sampling with the Jeffreys prior, exceeds `c`. Then for
+every exponent `0 < p < 1`, there is a constant `C ≥ 0` such that
+`∑_{s < n} E[(G_s⁻¹ - 1) ^ p] ≤ C` for every `n`. -/
+theorem exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le
+    {α : Type*} [MeasurableSpace α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {j : α} {κ r l c p : ℝ}
+    (hκ : 0 < κ) (hr : 0 < r) (hl : 0 < l) (hν : ν j = gammaMeasure κ l) (hc : 0 < c)
+    (hcl : c < κ / l) (hp0 : 0 < p) (hp1 : p < 1) :
+    ∃ C ≥ 0, ∀ n : ℕ, ∑ s ∈ Finset.range n, ∫⁻ x,
+        ((expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
+          (∑ m ∈ Finset.range s, x m j) (Set.Ioi (c : EReal)))⁻¹ - 1) ^ p ∂(streamMeasure ν) ≤
+      ENNReal.ofReal C := by
+  obtain ⟨δ, hδ, C, hC, h⟩ := exists_lintegral_inv_gammaMeasure_Iic_sub_one_rpow_le hκ hl
+    ((lt_div_comm₀ hc hl).1 hcl) hp0 hp1
+  exact ⟨C * (1 + (δ * κ)⁻¹), by positivity,
+    sum_lintegral_streamMeasure_comp_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le
+      hκ hr hl hν hc (φ := fun y ↦ y ^ p) (measurable_id.pow_const p) (ENNReal.zero_rpow_of_pos hp0)
+      hδ hC h⟩
+
+/-- **Over-sampling of a gamma arm by Thompson sampling with the Jeffreys prior, in the reward-stack
+model.** Let the rewards of the arm `i` have the gamma law of shape `κ` and rate `l`, and let `c` be
+a level above its mean `κ / l`. In the reward-stack model `streamMeasure ν`, write `G_s` for the
+probability that the perturbation of `i` after its first `s` rewards exceeds `c`. Then for every
+`0 < β < d(κ / l, c)`, there is a constant `C` such that for every `n`, the expected number of
+sample sizes `s < n` with `G_s > 1 / n` is at most `log n / β + C`. -/
+theorem exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le
+    {α : Type*} [MeasurableSpace α] {ν : Kernel α ℝ} [IsMarkovKernel ν] {i : α} (hκ : 0 < κ)
+    (hr : 0 < r) (hl : 0 < l) (hν : ν i = gammaMeasure κ l) (hlc : κ / l < c) {β : ℝ} (hβ : 0 < β)
+    (hβd : β < (gammaMeasure κ r).expFamilyDiv id (κ / l) c) :
+    ∃ C : ℝ, ∀ n : ℕ, ∑ s ∈ Finset.range n, streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ <
+        expFamilyTSStackLaw (gammaMeasure κ r) ((gammaMeasure κ r).jeffreysPrior id) s
+          (∑ k ∈ Finset.range s, x k i) (Set.Ioi (c : EReal))} ≤
+      ENNReal.ofReal (log n / β + C) := by
+  have hμ : 0 < κ / l := div_pos hκ hl
+  have hmeans := expFamilyMeans_gammaMeasure hκ hr
+  refine exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_jeffreysPrior_Ioi_le (μ := κ / l) ?_
+    (not_ae_eq_const_gammaMeasure hκ hr) (by rwa [hmeans]) (by rw [hmeans]; exact hμ.trans hlc) hlc
+    ⟨1, 1, (isProbabilityMeasure_expFamilyPosterior_gammaMeasure_jeffreysPrior hκ hr one_ne_zero
+      one_pos).ne_zero⟩ hβ hβd
+  -- the law of `i` is the member of mean `κ / l`
+  rw [expFamily_natParam_gammaMeasure hκ hr hμ, div_div_cancel₀ hκ.ne', ← hν]
+  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
 
 variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpace α]
   [MeasurableSingletonClass α] {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
   {ν : Kernel α ℝ} [IsMarkovKernel ν] {κ r l : α → ℝ}
+
+/-- **The rounds at which every sampled mean of the gamma arms is small.** In a run of Thompson
+sampling with the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the
+stochastic bandit `Environment.bandit ν`, let the arms `i ≠ j` have the gamma laws of shapes `κ i`,
+`κ j` and rates `l i`, `l j`, and let `c > 0` be a level below both means. The expected number of
+rounds `t < n` at which no perturbation exceeds `c` is bounded uniformly in `n`. -/
+theorem ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
+      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
+    {i j : α} (hij : i ≠ j) (hκ : ∀ a ∈ ({i, j} : Finset α), 0 < κ a)
+    (hr : ∀ a ∈ ({i, j} : Finset α), 0 < r a) (hl : ∀ a ∈ ({i, j} : Finset α), 0 < l a)
+    (hν : ∀ a ∈ ({i, j} : Finset α), ν a = gammaMeasure (κ a) (l a)) {c : ℝ} (hc : 0 < c)
+    (hcl : ∀ a ∈ ({i, j} : Finset α), c < κ a / l a) :
+    ∃ C ≥ 0, ∀ n : ℕ, ∑ t ∈ Finset.range n, ∫⁻ ω, Measure.pi (expFamilyTSLaw
+      (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
+        (history O A R t ω)) {θ | ∀ a, θ a ≤ (c : EReal)} ∂P ≤ ENNReal.ofReal C := by
+  have hsum (a : α) (ha : a ∈ ({i, j} : Finset α)) :=
+    exists_sum_lintegral_streamMeasure_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_rpow_le
+      (p := 2⁻¹) (hκ a ha) (hr a ha) (hl a ha) (hν a ha) hc (hcl a ha) (by norm_num) (by norm_num)
+  obtain ⟨Ci, hCi, hi⟩ := hsum i (by simp)
+  obtain ⟨Cj, hCj, hj⟩ := hsum j (by simp)
+  refine ⟨2 * (Ci * Cj), by positivity, fun n ↦ ?_⟩
+  rw [expFamilyTS_def] at h
+  refine (PerturbedLeader.sum_lintegral_measure_pi_forall_le_le_mul h
+    (fun a ↦ expFamilyTSStackLaw (gammaMeasure (κ a) (r a))
+      ((gammaMeasure (κ a) (r a)).jeffreysPrior id))
+    (fun a ↦ measurable_expFamilyTSStackLaw _ _) (fun t x a ↦ expFamilyTSLaw_def _ _ t x.1 a) hij
+    c n).trans ?_
+  rw [ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_mul hCi, ENNReal.ofReal_ofNat]
+  gcongr
+  · exact hi n
+  · exact hj n
 
 /-- **Logarithmic number of pulls of a suboptimal gamma arm.** In a run of Thompson sampling with
 the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the stochastic bandit
@@ -135,9 +249,6 @@ theorem ExpFamilyTS.exists_integral_pullCount_le_mul_one_add_log_gammaMeasure
     (hli : 0 < li) (hlj : 0 < lj) (hνi : ν i = gammaMeasure (κ i) li)
     (hνj : ν j = gammaMeasure (κ j) lj) (hij : (ν i)[id] < (ν j)[id]) :
     ∃ C ≥ 0, ∀ n : ℕ, P[fun ω ↦ (pullCount A i n ω : ℝ)] ≤ C * (1 + log n) := by
-  have hne : i ≠ j := by
-    rintro rfl
-    exact lt_irrefl _ hij
   have hmean {a : α} {l : ℝ} (hκ : 0 < κ a) (hl : 0 < l) (hν : ν a = gammaMeasure (κ a) l) :
       (ν a)[id] = κ a / l := by
     simp only [hν, id_eq, TauCeti.Probability.integral_id_gammaMeasure hκ hl]
@@ -147,17 +258,11 @@ theorem ExpFamilyTS.exists_integral_pullCount_le_mul_one_add_log_gammaMeasure
   obtain ⟨c, hic, hcj⟩ := exists_between hij
   have hc : 0 < c := hμi.trans hic
   have hmeans := expFamilyMeans_gammaMeasure hκi hri
-  have hμ : κ i / li ∈ (gammaMeasure (κ i) (r i)).expFamilyMeans id := by rwa [hmeans]
-  have hcm : c ∈ (gammaMeasure (κ i) (r i)).expFamilyMeans id := by rwa [hmeans]
-  obtain ⟨β, hβ, hβd⟩ := exists_between (Measure.expFamilyDiv_pos hμ hcm hic.ne)
-  have hdom : MGFDominatedOn id (ν i) id ((gammaMeasure (κ i) (r i)).expFamily id
-      ((gammaMeasure (κ i) (r i)).natParam id (κ i / li))) Set.univ := by
-    rw [expFamily_natParam_gammaMeasure hκi hri hμi, div_div_cancel₀ hκi.ne', ← hνi]
-    exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
-  obtain ⟨C₁, hC₁⟩ := exists_lintegral_pullCount_le_add_log h hne hdom
-    (not_ae_eq_const_gammaMeasure hκi hri) hμ hcm hic
-    ⟨1, 1, (isProbabilityMeasure_expFamilyPosterior_gammaMeasure_jeffreysPrior hκi hri
-      one_ne_zero one_pos).ne_zero⟩ hβ hβd
+  obtain ⟨β, hβ, hβd⟩ := exists_between (Measure.expFamilyDiv_pos (ρ := gammaMeasure (κ i) (r i))
+    (T := id) (by rwa [hmeans]) (by rwa [hmeans]) hic.ne)
+  obtain ⟨C₁, hC₁⟩ :=
+    exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le hκi hri
+      hli hνi hic hβ hβd
   obtain ⟨C₂, hC₂, h₂⟩ :=
     exists_sum_lintegral_streamMeasure_min_inv_expFamilyTSStackLaw_gammaMeasure_Ioi_sub_one_le hκj
       hrj hlj hνj hc hcj
@@ -174,9 +279,10 @@ theorem ExpFamilyTS.exists_integral_pullCount_le_mul_one_add_log_gammaMeasure
       ≤ ENNReal.ofReal 1 + ENNReal.ofReal (C₂ * (1 + log n)) +
           ENNReal.ofReal ((β⁻¹ + |C₁|) * (1 + log n)) := by
         rw [ENNReal.ofReal_one]
-        refine (hC₁ n).trans ?_
+        refine (ExpFamilyTS.lintegral_pullCount_le h i j c n).trans ?_
         gcongr
-        exact h₂ n
+        · exact h₂ n
+        · exact (hC₁ n).trans (ENNReal.ofReal_le_ofReal hle)
     _ ≤ ENNReal.ofReal ((1 + C₂ + (β⁻¹ + |C₁|)) * (1 + log n)) := by
         rw [← ENNReal.ofReal_add zero_le_one (by positivity),
           ← ENNReal.ofReal_add (by positivity) (by positivity)]
@@ -219,14 +325,11 @@ theorem isConsistent_expFamilyTS_jeffreysPrior_gammaMeasure (hκ : ∀ a, 0 < κ
       {ν : Kernel α ℝ | ∀ a, ν a ∈ (gammaMeasure (κ a) (r a)).expFamily id ''
         interior (integrableExpSet id (gammaMeasure (κ a) (r a)))} := by
   refine isConsistent_of_eventually_le_mul_log fun ν hν _ ↦ ?_
-  have hrate (a : α) : ∃ l > 0, ν a = gammaMeasure (κ a) l := by
-    have h := hν a
-    rw [image_expFamily_gammaMeasure (hκ a) (hr a)] at h
-    obtain ⟨l, hl, h⟩ := h
-    exact ⟨l, hl, h.symm⟩
+  have hrate (a : α) : ∃ l > 0, gammaMeasure (κ a) l = ν a := by
+    simpa only [image_expFamily_gammaMeasure (hκ a) (hr a), Set.mem_image, Set.mem_Ioi] using hν a
   choose l hl hνl using hrate
   obtain ⟨C, hC, hCn⟩ := exists_expFamilyTS_jeffreysPrior_regret_le_mul_one_add_log_gammaMeasure
-    hκ hr hl hνl (IT.isAlgEnvSeq_trajMeasure _ (Environment.bandit ν))
+    hκ hr hl (fun a ↦ (hνl a).symm) (IT.isAlgEnvSeq_trajMeasure _ (Environment.bandit ν))
   refine ⟨2 * C, ?_⟩
   -- `1 + log n ≤ 2 log n` as soon as `log n ≥ 1`
   filter_upwards [(tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually_ge_atTop 1]

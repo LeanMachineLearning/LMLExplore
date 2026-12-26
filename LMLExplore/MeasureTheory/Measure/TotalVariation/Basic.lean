@@ -14,6 +14,7 @@ import Mathlib.MeasureTheory.Integral.IntegrableOn
 import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.MeasureTheory.Measure.TotalVariation.Basic
 import Mathlib.MeasureTheory.VectorMeasure.Integral
+import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
@@ -56,8 +57,8 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   and nonnegative `f`, `g` with `c ≤ f + g`, `c * (μ univ - tvDist μ ν / 2) ≤ ∫ f dμ + ∫ g dν`.
 * `MeasureTheory.measure_le_add_etvDist`: `μ s ≤ ν s + etvDist μ ν` for every measurable `s`, and
   `MeasureTheory.measure_le_add_of_etvDist_le` its form `μ s ≤ ν s + ε` when `etvDist ν μ ≤ ε`.
-* `MeasureTheory.limsup_measure_le_of_tendsto_etvDist`: if `μs i` tends to `ν` in total
-  variation, then `limsup μs i s ≤ ν s` for every measurable `s`.
+* `MeasureTheory.tendsto_measure_of_tendsto_etvDist`: if `μs i` tends to `ν` in total variation,
+  then `μs i s` tends to `ν s` for every measurable `s`.
 * `MeasureTheory.isProbabilityMeasure_of_forall_exists_etvDist_lt`: a limit in total variation of
   probability measures is a probability measure.
 * `MeasureTheory.exists_le_le_add_etvDist`: two finite measures have a common minorant `ρ` with
@@ -85,7 +86,8 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   probability measures with weights `α i → 0` tend to `μ` in total variation.
 * `MeasureTheory.lintegral_eNorm_toReal_rnDeriv_sub_le_etvDist`: for every σ-finite `ξ`, the
   `L¹(ξ)` distance of the densities of `μ` and `ν` with respect to `ξ` is at most
-  `etvDist μ ν`.
+  `etvDist μ ν`, and `MeasureTheory.etvDist_eq_lintegral_eNorm_toReal_rnDeriv_sub`: it is equal to
+  it when `μ` and `ν` are finite and absolutely continuous with respect to `ξ`.
 * `MeasureTheory.exists_seq_tendsto_ae_rnDeriv_of_tendsto_etvDist`: along a subsequence of a
   sequence converging in total variation, the densities with respect to any σ-finite measure
   converge almost everywhere.
@@ -266,18 +268,17 @@ theorem measure_le_add_of_etvDist_le {μ ν : Measure 𝓧} {s : Set 𝓧} {ε :
   (measure_le_add_etvDist μ ν hs).trans (add_le_add le_rfl ((etvDist_comm μ ν).trans_le h))
 
 /-- **Events of measures converging in total variation**: if `μs i` tends to `ν` in total
-variation, then `limsup μs i s ≤ ν s` for every measurable event `s`. No finiteness is assumed. -/
-theorem limsup_measure_le_of_tendsto_etvDist {ι : Type*} {l : Filter ι} {μs : ι → Measure 𝓧}
+variation, then `μs i s` tends to `ν s` for every measurable event `s`. No finiteness is assumed. -/
+theorem tendsto_measure_of_tendsto_etvDist {ι : Type*} {l : Filter ι} {μs : ι → Measure 𝓧}
     (h : Filter.Tendsto (fun i ↦ etvDist (μs i) ν) l (nhds 0)) {s : Set 𝓧} (hs : MeasurableSet s) :
-    Filter.limsup (fun i ↦ μs i s) l ≤ ν s := by
-  rcases l.eq_or_neBot with rfl | _
-  · simp
-  have htend : Filter.Tendsto (fun i ↦ ν s + etvDist (μs i) ν) l (nhds (ν s)) := by
+    Filter.Tendsto (fun i ↦ μs i s) l (nhds (ν s)) := by
+  have h_sub : Filter.Tendsto (fun i ↦ ν s - etvDist (μs i) ν) l (nhds (ν s)) := by
+    simpa using ENNReal.Tendsto.sub tendsto_const_nhds h (.inr ENNReal.zero_ne_top)
+  have h_add : Filter.Tendsto (fun i ↦ ν s + etvDist (μs i) ν) l (nhds (ν s)) := by
     simpa using tendsto_const_nhds.add h
-  calc Filter.limsup (fun i ↦ μs i s) l
-      ≤ Filter.limsup (fun i ↦ ν s + etvDist (μs i) ν) l :=
-        Filter.limsup_le_limsup (Filter.Eventually.of_forall fun i ↦ measure_le_add_etvDist _ _ hs)
-    _ = ν s := htend.limsup_eq
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le h_sub h_add
+    (fun i ↦ tsub_le_iff_right.2 (measure_le_add_of_etvDist_le hs le_rfl))
+    fun i ↦ measure_le_add_etvDist _ _ hs
 
 /-- A limit in total variation of probability measures is a probability measure. -/
 theorem isProbabilityMeasure_of_forall_exists_etvDist_lt {S : Set (Measure 𝓧)} {Q : Measure 𝓧}
@@ -510,7 +511,8 @@ private theorem setLIntegral_tsub_rnDeriv_le_iSup (μ ν ξ : Measure 𝓧) [IsF
 `L¹(ξ)` distance of the densities of `μ` and `ν` with respect to `ξ` is at most their total
 variation distance. Neither measure need be absolutely continuous with respect to `ξ`, and no
 finiteness is assumed: the total variation distance is `∞` unless both measures are finite.
-When both are finite and absolutely continuous with respect to `ξ` the two sides are equal. -/
+When both are finite and absolutely continuous with respect to `ξ` the two sides are equal
+(`MeasureTheory.etvDist_eq_lintegral_eNorm_toReal_rnDeriv_sub`). -/
 theorem lintegral_eNorm_toReal_rnDeriv_sub_le_etvDist (μ ν ξ : Measure 𝓧) [SigmaFinite ξ] :
     ∫⁻ x, ‖(μ.rnDeriv ξ x).toReal - (ν.rnDeriv ξ x).toReal‖ₑ ∂ξ ≤ etvDist μ ν := by
   by_cases h : IsFiniteMeasure μ ∧ IsFiniteMeasure ν
@@ -526,15 +528,37 @@ theorem lintegral_eNorm_toReal_rnDeriv_sub_le_etvDist (μ ν ξ : Measure 𝓧) 
   · calc ∫⁻ x in A, ‖(f x).toReal - (g x).toReal‖ₑ ∂ξ = ∫⁻ x in A, f x - g x ∂ξ := by
           refine setLIntegral_congr_fun_ae hA ?_
           filter_upwards [μ.rnDeriv_ne_top ξ, ν.rnDeriv_ne_top ξ] with x hf hg hx
-          rw [← ENNReal.toReal_sub_of_le hx hf, Real.eNorm_of_nonneg ENNReal.toReal_nonneg,
-            ENNReal.ofReal_toReal (by finiteness)]
+          rw [mem_ofPred_eq] at hx
+          rw [ENNReal.eNorm_toReal_sub_toReal hf hg, tsub_eq_zero_of_le hx, add_zero]
       _ ≤ _ := setLIntegral_tsub_rnDeriv_le_iSup μ ν ξ hA fun x hx ↦ hx
   · calc ∫⁻ x in Aᶜ, ‖(f x).toReal - (g x).toReal‖ₑ ∂ξ = ∫⁻ x in Aᶜ, g x - f x ∂ξ := by
           refine setLIntegral_congr_fun_ae hA.compl ?_
           filter_upwards [μ.rnDeriv_ne_top ξ, ν.rnDeriv_ne_top ξ] with x hf hg hx
-          rw [eNorm_sub_rev, ← ENNReal.toReal_sub_of_le (not_le.1 hx).le hg,
-            Real.eNorm_of_nonneg ENNReal.toReal_nonneg, ENNReal.ofReal_toReal (by finiteness)]
+          rw [ENNReal.eNorm_toReal_sub_toReal hf hg, tsub_eq_zero_of_le (not_le.1 hx).le, zero_add]
       _ ≤ _ := setLIntegral_tsub_rnDeriv_le_iSup ν μ ξ hA.compl fun x hx ↦ (not_le.1 hx).le
+
+/-- **Total variation as the `L¹` distance of densities**: for finite measures `μ` and `ν`
+absolutely continuous with respect to a σ-finite measure `ξ`, the total variation distance of `μ`
+and `ν` is the `L¹(ξ)` distance of their densities with respect to `ξ`. -/
+theorem etvDist_eq_lintegral_eNorm_toReal_rnDeriv_sub {ξ : Measure 𝓧} [SigmaFinite ξ]
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν] (hμ : μ ≪ ξ) (hν : ν ≪ ξ) :
+    etvDist μ ν = ∫⁻ x, ‖(μ.rnDeriv ξ x).toReal - (ν.rnDeriv ξ x).toReal‖ₑ ∂ξ := by
+  refine le_antisymm ?_ (lintegral_eNorm_toReal_rnDeriv_sub_le_etvDist μ ν ξ)
+  have key {ρ σ : Measure 𝓧} [IsFiniteMeasure ρ] [IsFiniteMeasure σ] (hρ : ρ ≪ ξ) (hσ : σ ≪ ξ)
+      {s : Set 𝓧} (hs : MeasurableSet s) :
+      ρ s ≤ σ s + ∫⁻ x, ρ.rnDeriv ξ x - σ.rnDeriv ξ x ∂ξ := by
+    rw [← Measure.setLIntegral_rnDeriv hρ, ← Measure.setLIntegral_rnDeriv hσ]
+    calc ∫⁻ x in s, ρ.rnDeriv ξ x ∂ξ
+        ≤ ∫⁻ x in s, σ.rnDeriv ξ x + (ρ.rnDeriv ξ x - σ.rnDeriv ξ x) ∂ξ :=
+          lintegral_mono fun _ ↦ le_add_tsub
+      _ = ∫⁻ x in s, σ.rnDeriv ξ x ∂ξ + ∫⁻ x in s, ρ.rnDeriv ξ x - σ.rnDeriv ξ x ∂ξ :=
+          lintegral_add_left (Measure.measurable_rnDeriv _ _) _
+      _ ≤ _ := by gcongr; exact Measure.restrict_le_self
+  refine (etvDist_le_of_forall_le_add (fun s hs ↦ key hμ hν hs) fun s hs ↦ key hν hμ hs).trans_eq ?_
+  rw [← lintegral_add_left (by fun_prop)]
+  refine lintegral_congr_ae ?_
+  filter_upwards [μ.rnDeriv_ne_top ξ, ν.rnDeriv_ne_top ξ] with x hf hg
+  exact (ENNReal.eNorm_toReal_sub_toReal hf hg).symm
 
 /-- **Almost everywhere convergence of the densities along a subsequence**: if `μs n` tends to
 `ν` in total variation, then for every σ-finite measure `ξ` some subsequence of the densities of

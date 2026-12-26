@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.Order.Filter.ENNReal
 import LMLExplore.Probability.Process.Filtration
 
 /-!
@@ -237,50 +238,21 @@ theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div
         ENNReal.ofReal (Real.log γ)) atTop := by
   by_cases hd : bipolarRate Q₁ S₁ = ⊤
   · simp [hd]
-  have hS₁ne := nonempty_of_bipolarRate_ne_top hd
-  set d := (bipolarRate Q₁ S₁).toReal
-  have hd0 : 0 ≤ d :=
-    EReal.toReal_nonneg (bipolarRate_nonneg Q₁ fun P hP ↦ (hS₁ P hP).measure_univ.le)
-  have hdE : (bipolarRate Q₁ S₁).toENNReal = ENNReal.ofReal d := EReal.toENNReal_of_ne_top hd
-  refine ENNReal.le_of_forall_nnreal_lt fun b hb ↦ ?_
-  -- Step 1: `b d < 1`
-  have hbd : (b : ℝ) * d < 1 := by
-    rcases hd0.eq_or_lt with h0 | h0
-    · rw [← h0, mul_zero]
-      exact one_pos
-    · rw [hdE, ← ENNReal.ofReal_inv_of_pos h0, ← ENNReal.ofReal_coe_nnreal,
-        ENNReal.ofReal_lt_ofReal_iff (inv_pos.2 h0)] at hb
-      calc (b : ℝ) * d < d⁻¹ * d := mul_lt_mul_of_pos_right hb h0
-      _ = 1 := inv_mul_cancel₀ h0.ne'
-  -- Step 2: some `ε > 0` with `b (d + ε) < 1`
-  obtain ⟨ε, hε, hε0⟩ : ∃ ε : ℝ, (b : ℝ) * (d + ε) < 1 ∧ 0 < ε := by
-    have hlim : Tendsto (fun ε : ℝ ↦ (b : ℝ) * (d + ε)) (𝓝[>] 0) (𝓝 ((b : ℝ) * d)) := by
-      have hc : ContinuousAt (fun ε : ℝ ↦ (b : ℝ) * (d + ε)) 0 := by fun_prop
-      simpa using hc.tendsto.mono_left nhdsWithin_le_nhds
-    exact ((hlim.eventually (gt_mem_nhds hbd)).and self_mem_nhdsWithin).exists
-  have hgap : 0 < 1 - (b : ℝ) * (d + ε) := by linarith
-  -- Step 3: for `γ` large, `b log γ ≤ 𝔼 (T γ)`, from `log γ ≤ d μ + log μ + 1` and
-  -- `log μ ≤ ε μ - log ε - 1`
-  refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [hT, hfix, eventually_gt_atTop 1,
-    Real.tendsto_log_atTop.eventually_ge_atTop (-Real.log ε / (1 - b * (d + ε)))]
-    with γ hTγ hfixγ hγ hK
-  set μT := ∫⁻ ω, ENat.toENNReal (T γ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
-  have hlog : 0 < Real.log γ := Real.log_pos hγ
-  by_cases hμ : μT = ⊤
-  · rw [hμ, ENNReal.top_div_of_ne_top ENNReal.ofReal_ne_top]
-    exact le_top
-  have hm1 : 1 ≤ μT.toReal :=
-    one_le_toReal_lintegral_of_measure_le_div Q₁ hS₁ hS₁ne hTγ hfixγ hμ
-  have h1 := log_le_mul_add_log_add_one_of_measure_le_div Q₁ hS₁ (by linarith) hTγ hfixγ hμ hd
-  have h2 : Real.log (ε * μT.toReal) ≤ ε * μT.toReal - 1 :=
-    Real.log_le_sub_one_of_pos (by positivity)
-  rw [Real.log_mul hε0.ne' (by linarith)] at h2
-  rw [div_le_iff₀ hgap] at hK
-  have hbm : (b : ℝ) * Real.log γ ≤ μT.toReal := by
-    have : (d + ε) * ((b : ℝ) * Real.log γ) ≤ (d + ε) * μT.toReal := by nlinarith
-    exact le_of_mul_le_mul_left this (by linarith)
-  rw [ENNReal.le_div_iff_mul_le (.inl (ENNReal.ofReal_pos.2 hlog).ne') (.inl ENNReal.ofReal_ne_top)]
-  simpa [ENNReal.ofReal_mul, hμ] using ENNReal.ofReal_le_ofReal hbm
+  -- `log γ ≤ d μ + log μ + 1`, where `log μ + 1` is negligible with respect to `μ`
+  refine ENNReal.inv_toENNReal_le_liminf_div_of_eventually_le_mul_add
+    (g := fun x ↦ Real.log x + 1) (ENNReal.tendsto_ofReal_atTop.comp Real.tendsto_log_atTop)
+    (.of_forall fun _ ↦ ENNReal.ofReal_ne_top) (fun ε hε ↦ ?_) ?_
+  · obtain ⟨K, hK⟩ := Real.exists_forall_mul_log_one_add_le 1 hε
+    refine ⟨K + 1, fun x hx ↦ ?_⟩
+    have h : Real.log x ≤ Real.log (1 + x) := by
+      rcases hx.eq_or_lt with rfl | hx0
+      · simp
+      · exact Real.log_le_log hx0 (by linarith)
+    linarith [hK x hx]
+  · filter_upwards [hT, hfix, eventually_ge_atTop 1] with γ hTγ hfixγ hγ hμ
+    have h := log_le_mul_add_log_add_one_of_measure_le_div Q₁ hS₁ (by linarith) hTγ hfixγ hμ hd
+    rw [← coe_toReal_bipolarRate (fun P hP ↦ (hS₁ P hP).measure_univ.le) hd,
+      ← EReal.coe_ennreal_toReal hμ, EReal.coe_ennreal_ofReal, max_eq_left (Real.log_nonneg hγ)]
+    exact_mod_cast h.trans_eq (add_assoc _ _ _)
 
 end ProbabilityTheory

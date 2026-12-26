@@ -10,6 +10,7 @@ public import Mathlib.Probability.Moments.Variance
 import Mathlib.Algebra.QuadraticDiscriminant
 import LMLExplore.Algebra.Order.Ring.Abs
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # Variances under a kernel, and of bounded random variables
@@ -39,10 +40,19 @@ the paper project Essakine2026Tight (`github.com/RemyDegenne/Essakine2026Tight`,
 `Essakine2026Tight/ForLMLExplore/Probability/Moments/VarianceTransport.lean`, by Rémy Degenne,
 Apache 2.0).
 
+A random variable whose second moment is at most the square of its mean is almost surely constant.
+The form for random variables with values in `ℝ≥0∞` is adapted from a step of
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/ProductMixture.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
+
 ## Main statements
 
 * `Measurable.variance_kernel`: `b ↦ Var[X; η b]` is measurable.
 * `ProbabilityTheory.sq_integral_le_integral_sq`: Jensen's inequality `(∫ X dμ) ^ 2 ≤ ∫ X ^ 2 dμ`.
+* `ProbabilityTheory.ae_eq_lintegral_of_lintegral_sq_le`: a random variable with values in `ℝ≥0∞`,
+  of finite mean `c` and of second moment at most `c ^ 2`, is almost surely equal to `c`.
+* `ProbabilityTheory.integral_abs_le_sqrt_mul_integral_sq_of_le_smul`:
+  `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a probability measure `μ ≤ c • ν`.
 * `ProbabilityTheory.variance_le_sq_of_abs_le`: `|X| ≤ B` almost surely gives `Var[X; μ] ≤ B ^ 2`.
 * `ProbabilityTheory.sqrt_variance_le_of_abs_le`: `|X| ≤ B` almost surely gives `√Var[X; μ] ≤ B`.
 * `ProbabilityTheory.sq_covariance_le_variance_mul_variance`: the Cauchy–Schwarz inequality
@@ -55,6 +65,10 @@ Apache 2.0).
 * `ProbabilityTheory.abs_integral_sub_integral_le_of_abs_sub_le`: a Bernstein-type bound
   `|∫ Y dμ - ∫ Y dν| ≤ a √Var[Y; μ] + b` transfers to every `X` uniformly within `d` of `Y`, at
   the cost of `(2 + a) d`.
+* `ProbabilityTheory.abs_integral_sub_integral_le_of_abs_measureReal_singleton_sub_le`: on a finite
+  space, Bernstein-type bounds `|μ {i} - ν {i}| ≤ √(2 μ {i} x) + x / 3` on the masses of the points
+  give `|∫ f dμ - ∫ f dν| ≤ a ∫ f dμ + B ((2 a)⁻¹ + 1 / 3) n x` for every `a > 0` and every
+  function `f` with values in `[0, B]`, where `n` is the number of points.
 * `ProbabilityTheory.variance_le_integral_sub_sq`: `Var[X; μ] ≤ ∫ (X - c) ^ 2 ∂μ`.
 * `ProbabilityTheory.variance_le_mul_integral_sub`: `X ∈ [c, d]` gives
   `Var[X; μ] ≤ (d - c) (𝔼 X - c)`.
@@ -72,6 +86,7 @@ Apache 2.0).
 public section
 
 open MeasureTheory ProbabilityTheory
+open scoped ENNReal
 
 variable {β δ : Type*} {mβ : MeasurableSpace β} {mδ : MeasurableSpace δ}
 
@@ -127,6 +142,42 @@ theorem sq_integral_le_integral_sq (hX : MemLp X 2 μ) : (∫ b, X b ∂μ) ^ 2 
   have h := variance_nonneg X μ
   rw [variance_eq_sub hX] at h
   simpa using h
+
+/-- A random variable with values in `ℝ≥0∞`, of finite mean and with a second moment at most the
+square of its mean, is almost surely equal to its mean. -/
+theorem ae_eq_lintegral_of_lintegral_sq_le {f : β → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (hf_fin : ∫⁻ b, f b ∂μ ≠ ∞) (h : ∫⁻ b, f b ^ 2 ∂μ ≤ (∫⁻ b, f b ∂μ) ^ 2) :
+    ∀ᵐ b ∂μ, f b = ∫⁻ b, f b ∂μ := by
+  have hfin : ∀ᵐ b ∂μ, f b < ∞ := ae_lt_top' hf hf_fin
+  have hmean : ∫ b, (f b).toReal ∂μ = (∫⁻ b, f b ∂μ).toReal := integral_toReal hf hfin
+  have hsq : ∫ b, (f b).toReal ^ 2 ∂μ = (∫⁻ b, f b ^ 2 ∂μ).toReal := by
+    simp_rw [← ENNReal.toReal_pow]
+    exact integral_toReal (hf.pow_const 2) (hfin.mono fun b hb ↦ ENNReal.pow_lt_top hb)
+  have hL2 : MemLp (fun b ↦ (f b).toReal) 2 μ := by
+    rw [memLp_two_iff_integrable_sq hf.ennreal_toReal.aestronglyMeasurable]
+    simp_rw [← ENNReal.toReal_pow]
+    exact integrable_toReal_of_lintegral_ne_top (hf.pow_const 2)
+      (ne_top_of_le_ne_top (ENNReal.pow_ne_top hf_fin) h)
+  have hvar : Var[fun b ↦ (f b).toReal; μ] = 0 := by
+    refine le_antisymm ?_ (variance_nonneg _ _)
+    rw [variance_eq_sub hL2]
+    simpa [hmean, hsq] using ENNReal.toReal_mono (ENNReal.pow_ne_top hf_fin) h
+  filter_upwards [ae_eq_integral_of_variance_eq_zero hL2 hvar, hfin] with b hb hb_fin
+  rw [hmean] at hb
+  exact (ENNReal.toReal_eq_toReal_iff' hb_fin.ne hf_fin).1 hb
+
+/-- **Change of measure at the cost of a bounded density**: if the probability measure `μ` is at
+most `c • ν`, then `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a real random variable `X` that is
+square-integrable under `ν`. -/
+theorem integral_abs_le_sqrt_mul_integral_sq_of_le_smul {ν : Measure β} {c : NNReal}
+    (h : μ ≤ c • ν) (hX : MemLp X 2 ν) : ∫ b, |X b| ∂μ ≤ √(c * ∫ b, X b ^ 2 ∂ν) := by
+  have hXc : MemLp X 2 (c • ν) := hX.smul_measure ENNReal.coe_ne_top
+  refine Real.le_sqrt_of_sq_le ?_
+  calc (∫ b, |X b| ∂μ) ^ 2 ≤ ∫ b, |X b| ^ 2 ∂μ :=
+        sq_integral_le_integral_sq (hXc.mono_measure h).abs
+    _ = ∫ b, X b ^ 2 ∂μ := by simp_rw [sq_abs]
+    _ ≤ c * ∫ b, X b ^ 2 ∂ν :=
+        integral_le_mul_integral_of_le_smul h (.of_forall fun _ ↦ sq_nonneg _) hXc.integrable_sq
 
 /-- A real random variable bounded by `B` in absolute value almost surely has variance at most
 `B ^ 2`. -/
@@ -222,6 +273,49 @@ theorem abs_integral_sub_integral_le_of_abs_sub_le {ν : Measure β} [IsProbabil
     _ ≤ |∫ x, X x ∂μ - ∫ x, Y x ∂μ| + |∫ x, X x ∂ν - ∫ x, Y x ∂ν| +
           |∫ x, Y x ∂μ - ∫ x, Y x ∂ν| := (abs_add_le _ _).trans (by gcongr; exact abs_sub _ _)
     _ ≤ a * √Var[X; μ] + (2 + a) * d + b := by linarith
+
+/-- **From the masses of the points to the integrals.** Let two finite measures on a finite type
+satisfy the Bernstein-type bounds `|μ {i} - ν {i}| ≤ √(2 μ {i} x) + x / 3` at every point `i`. Then
+for every function `f` with values in `[0, B]` and every `a > 0`,
+`|∫ f dμ - ∫ f dν| ≤ a ∫ f dμ + B ((2 a)⁻¹ + 1 / 3) n x`, where `n` is the number of points: the
+deviation is a small multiple of the integral itself, up to a term of order `x`. -/
+theorem abs_integral_sub_integral_le_of_abs_measureReal_singleton_sub_le {ι : Type*} [Fintype ι]
+    [MeasurableSpace ι] [MeasurableSingletonClass ι] {μ ν : Measure ι} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] {f : ι → ℝ} {B a x : ℝ} (hf : ∀ i, f i ∈ Set.Icc 0 B) (ha : 0 < a)
+    (h : ∀ i, |μ.real {i} - ν.real {i}| ≤ √(2 * μ.real {i} * x) + x / 3) :
+    |∫ i, f i ∂μ - ∫ i, f i ∂ν| ≤
+      a * ∫ i, f i ∂μ + B * ((2 * a)⁻¹ + 1 / 3) * Fintype.card ι * x := by
+  rcases isEmpty_or_nonempty ι with _ | ⟨⟨i₀⟩⟩
+  · simp [Measure.eq_zero_of_isEmpty]
+  -- for `x < 0`, the bound at `i₀` would be negative
+  have hx : 0 ≤ x := by
+    by_contra! hx
+    have h₀ := (abs_nonneg _).trans (h i₀)
+    rw [Real.sqrt_eq_zero_of_nonpos (mul_nonpos_of_nonneg_of_nonpos (by positivity) hx.le)] at h₀
+    linarith
+  -- `√(2 m x) ≤ a m + x / (2 a)` by the inequality of arithmetic and geometric means
+  have h_amgm (i : ι) : √(2 * μ.real {i} * x) ≤ a * μ.real {i} + (2 * a)⁻¹ * x := by
+    refine Real.sqrt_le_iff.2 ⟨by positivity, ?_⟩
+    have h_eq : 4 * (a * μ.real {i}) * ((2 * a)⁻¹ * x) = 2 * μ.real {i} * x := by field_simp; ring
+    linarith [four_mul_le_sq_add (a * μ.real {i}) ((2 * a)⁻¹ * x)]
+  have h_term (i : ι) : |(μ.real {i} - ν.real {i}) * f i| ≤
+      a * (μ.real {i} * f i) + B * ((2 * a)⁻¹ + 1 / 3) * x := by
+    rw [abs_mul, abs_of_nonneg (hf i).1]
+    calc _ ≤ (a * μ.real {i} + ((2 * a)⁻¹ + 1 / 3) * x) * f i := by
+          gcongr
+          · exact (hf i).1
+          · linarith [h i, h_amgm i]
+      _ = a * (μ.real {i} * f i) + f i * (((2 * a)⁻¹ + 1 / 3) * x) := by ring
+      _ ≤ a * (μ.real {i} * f i) + B * (((2 * a)⁻¹ + 1 / 3) * x) := by
+          gcongr
+          exact (hf i).2
+      _ = _ := by ring
+  simp only [integral_fintype Integrable.of_finite, smul_eq_mul]
+  rw [← Finset.sum_sub_distrib]
+  simp only [← sub_mul]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun i _ ↦ h_term i).trans_eq ?_)
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  ring
 
 /-- The variance is the least centred second moment: `Var[X; μ] ≤ ∫ (X - c) ^ 2 ∂μ` for every
 `c`. -/

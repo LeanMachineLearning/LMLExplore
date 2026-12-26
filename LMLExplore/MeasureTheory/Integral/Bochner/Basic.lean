@@ -11,12 +11,15 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
+import Mathlib.Data.Fintype.Order
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
-truncations from above, of logarithms `log (1 + h / c)` and under combinations of measures
+truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, of functions
+that are close outside a small set, under combinations of measures and under Dirac measures
 
 ## Main statements
 
@@ -24,6 +27,10 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.integral_iSup_eq_iff_ae_eq`, `MeasureTheory.lt_integral_iSup_iff_not_ae_eq`: for
+  finitely many integrable real functions with the same integral `m`, at least one, the integral of
+  the pointwise supremum is `m` if the functions are almost everywhere equal, and is larger than
+  `m` otherwise.
 * `MeasureTheory.integral_finsuppSum_mul`: the integral of a sum of integrable functions weighted
   by a finitely supported function is the weighted sum of their integrals.
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
@@ -40,6 +47,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   equal to `c`.
 * `MeasureTheory.integral_sub_const`, `MeasureTheory.integral_const_sub`: under a probability
   measure, the integral of `f - c` is `∫ f - c`, and that of `c - f` is `c - ∫ f`.
+* `MeasureTheory.norm_integral_sub_le_of_norm_sub_le_const`: under a probability measure, the
+  integral of an almost everywhere strongly measurable function with values in a Banach space, at
+  distance at most `D` of `c` almost surely, is at distance at most `D` of `c`.
 * `MeasureTheory.one_sub_le_integral_one_sub`: under a probability measure, if `Y ∈ [0, 1]`
   almost surely has mean at most `m`, then `1 - Y` has mean at least `1 - m`.
 * `MeasureTheory.integral_const_sub_sum`: under a probability measure, the expectation of
@@ -55,6 +65,13 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   increments of a random walk whose positive steps need not be integrable.
 * `MeasureTheory.Integrable.tendsto_integral_min`: the means of the truncations `min f n` of an
   integrable real function tend to its mean, under any measure.
+* `MeasureTheory.norm_integral_sub_integral_smul_le`: under a finite measure `μ`, for an almost
+  everywhere strongly measurable function `f` with `‖f‖ ≤ C` almost everywhere and an integrable
+  real weight `χ` that is almost everywhere at most `1`, the integrals of `f` and of `χ • f` differ
+  by at most `(μ.real univ - ∫ χ) * C`.
+* `MeasureTheory.norm_integral_sub_integral_le_add`: under a finite measure `μ`, for `ε ≥ 0`, the
+  integrals of two almost everywhere strongly measurable functions `f` and `g` bounded by `C` almost
+  everywhere differ by at most `ε * μ.real univ + 2 * C * μ.real {x | ε ≤ ‖f x - g x‖}`.
 * `MeasureTheory.posPart_integral_le_integral_posPart`: the positive part of an integral is at
   most the integral of the positive part.
 * `MeasureTheory.integral_posPart_sub_posPart_le`: under a probability measure,
@@ -63,7 +80,9 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   for `2 C ≤ c` and a real function `h` with `|h| ≤ C` almost everywhere,
   `𝔼 h / c - (C / c) ^ 2 ≤ 𝔼 log (1 + h / c)`;
   `MeasureTheory.integral_div_two_mul_le_integral_log_one_add_div`: if moreover
-  `2 C ^ 2 ≤ c 𝔼 h`, then `𝔼 h / (2 c) ≤ 𝔼 log (1 + h / c)`.
+  `2 C ^ 2 ≤ c 𝔼 h`, then `𝔼 h / (2 c) ≤ 𝔼 log (1 + h / c)`;
+  `MeasureTheory.three_div_sixteen_mul_sq_le_integral_log_one_add_div`: if `𝔼 h ≥ Δ > 0` and
+  `2 C ^ 2 ≤ c Δ ≤ 4 C ^ 2`, then `3 / 16 * (Δ / C) ^ 2 ≤ 𝔼 log (1 + h / c)`.
 * `MeasureTheory.ae_of_mem_span`, `MeasureTheory.isFiniteMeasure_of_mem_span`,
   `MeasureTheory.integrable_of_mem_span`: almost everywhere properties, finiteness and
   integrability pass from a set `S` of measures to the finite nonnegative combinations of members
@@ -74,11 +93,17 @@ truncations from above, of logarithms `log (1 + h / c)` and under combinations o
   (at least `c`) under the finite nonnegative (convex) combinations of members of `S`. They are
   used to bound integrals against signed combinations by the total variation
   (`ProbabilityTheory.le_mul_tvDist_of_isExactEVar`).
+* `MeasureTheory.AEStronglyMeasurable.integral_dirac`: the integral under the Dirac measure at `a`
+  of a function that is almost everywhere strongly measurable for this measure is its value at `a`,
+  also when the singleton `{a}` is not measurable.
 
 ## Implementation notes
 
 The weighted comparison lemma `lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos` is adapted
-from the paper project `nickwkoning/lean_utility_optimal`.
+from the paper project `nickwkoning/lean_utility_optimal`. The lemmas `integral_iSup_eq_iff_ae_eq`
+and `lt_integral_iSup_iff_not_ae_eq` are adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Integral/Bochner/ISup.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -110,7 +135,33 @@ lemma iSup_integral_le (hf : ∀ i, Integrable (f i) μ) :
   rcases isEmpty_or_nonempty ι with hι | hι
   · simp
   exact ciSup_le fun i ↦ integral_mono (hf i) (Integrable.iSup hf) fun ω ↦
-    le_ciSup (Set.finite_range fun i ↦ f i ω).bddAbove i
+    Finite.le_ciSup (f · ω) i
+
+/-- For finitely many integrable real functions with the same integral `m`, at least one, the
+integral of their pointwise supremum is `m` if and only if the functions are almost everywhere
+equal. -/
+lemma integral_iSup_eq_iff_ae_eq [Nonempty ι] {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
+    (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
+    ∫ ω, ⨆ i, f i ω ∂μ = m ↔ ∀ᵐ ω ∂μ, ∀ i j, f i ω = f j ω := by
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · have hi (i : ι) : f i =ᵐ[μ] fun ω ↦ ⨆ i, f i ω :=
+      (integral_eq_iff_of_ae_le (hf i) (Integrable.iSup hf)
+        (ae_of_all _ fun ω ↦ Finite.le_ciSup (f · ω) i)).1 ((hm i).trans h.symm)
+    filter_upwards [ae_all_iff.2 hi] with ω hω i j
+    exact (hω i).trans (hω j).symm
+  · rw [← hm (Classical.arbitrary ι)]
+    refine integral_congr_ae ?_
+    filter_upwards [h] with ω hω
+    simp [hω _ (Classical.arbitrary ι)]
+
+/-- For finitely many integrable real functions with the same integral `m`, at least one, the
+integral of their pointwise supremum is larger than `m` if and only if the functions are not almost
+everywhere equal. -/
+lemma lt_integral_iSup_iff_not_ae_eq [Nonempty ι] {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
+    (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
+    m < ∫ ω, ⨆ i, f i ω ∂μ ↔ ¬ ∀ᵐ ω ∂μ, ∀ i j, f i ω = f j ω := by
+  have hle : m ≤ ∫ ω, ⨆ i, f i ω ∂μ := by simpa [hm] using iSup_integral_le hf
+  rw [hle.lt_iff_ne', ne_eq, integral_iSup_eq_iff_ae_eq hf hm]
 
 end Supremum
 
@@ -225,6 +276,16 @@ lemma integral_const_sub (c : E) (hf : Integrable f P) :
     ∫ ω, (c - f ω) ∂P = c - ∫ ω, f ω ∂P := by
   rw [integral_sub (integrable_const c) hf, integral_const, probReal_univ, one_smul]
 
+/-- Under a probability measure, if an almost everywhere strongly measurable function with values in
+a Banach space is almost surely at distance at most `D` of `c`, then its integral is at distance at
+most `D` of `c`. -/
+lemma norm_integral_sub_le_of_norm_sub_le_const (hf : AEStronglyMeasurable f P) {c : E} {D : ℝ}
+    (hD : ∀ᵐ ω ∂P, ‖f ω - c‖ ≤ D) : ‖∫ ω, f ω ∂P - c‖ ≤ D := by
+  have hi : Integrable f P := integrable_of_norm_sub_le hf (integrable_const c) (integrable_const D)
+    (hD.mono fun ω hω ↦ by rwa [norm_sub_rev])
+  rw [← integral_sub_const hi]
+  simpa using norm_integral_le_of_norm_le_const hD
+
 end Const
 
 /-- Under a probability measure, if `Y ∈ [0, 1]` almost surely has mean at most `m`, then `1 - Y`
@@ -316,6 +377,30 @@ lemma integral_div_two_mul_le_integral_log_one_add_div {h : Ω → ℝ} {C c : �
     rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity)]
     nlinarith
   linarith [(by field_simp : (∫ ω, h ω ∂P) / c = 2 * ((∫ ω, h ω ∂P) / (2 * c)))]
+
+/-- Under a probability measure, let `h` be an almost everywhere measurable real function with
+`|h| ≤ C` almost everywhere and mean at least `Δ > 0`. For a scale `c` with
+`2 C ^ 2 ≤ c Δ ≤ 4 C ^ 2`, the logarithm of `1 + h / c` has mean at least `3 / 16 * (Δ / C) ^ 2`. -/
+lemma three_div_sixteen_mul_sq_le_integral_log_one_add_div {h : Ω → ℝ} {C c Δ : ℝ}
+    (hh : AEMeasurable h P) (hhC : ∀ᵐ ω ∂P, |h ω| ≤ C) (hΔ : 0 < Δ) (hΔh : Δ ≤ ∫ ω, h ω ∂P)
+    (hc : 2 * C ^ 2 ≤ c * Δ) (hc' : c * Δ ≤ 4 * C ^ 2) :
+    3 / 16 * (Δ / C) ^ 2 ≤ ∫ ω, Real.log (1 + h ω / c) ∂P := by
+  have hΔC : Δ ≤ C := hΔh.trans ((le_abs_self _).trans
+    (by simpa using norm_integral_le_of_norm_le_const (f := h) hhC))
+  have hC : 0 < C := hΔ.trans_le hΔC
+  have hc0 : 0 < c := pos_of_mul_pos_left ((by positivity : 0 < 2 * C ^ 2).trans_le hc) hΔ.le
+  refine le_trans ?_ (integral_div_sub_sq_le_integral_log_one_add_div hh (by nlinarith) hhC)
+  calc 3 / 16 * (Δ / C) ^ 2
+  _ ≤ Δ / c - (C / c) ^ 2 := by
+    -- with `y = c Δ`, this is `(3 y - 4 C ^ 2) (4 C ^ 2 - y) ≥ 0`
+    rw [← sub_nonneg]
+    have h : Δ / c - (C / c) ^ 2 - 3 / 16 * (Δ / C) ^ 2 =
+        (3 * (c * Δ) - 4 * C ^ 2) * (4 * C ^ 2 - c * Δ) / (16 * c ^ 2 * C ^ 2) := by
+      field_simp
+      ring
+    rw [h]
+    exact div_nonneg (mul_nonneg (by nlinarith) (by linarith)) (by positivity)
+  _ ≤ (∫ ω, h ω ∂P) / c - (C / c) ^ 2 := by gcongr
 
 section Combination
 
@@ -467,5 +552,79 @@ theorem Integrable.tendsto_integral_min {f : Ω → ℝ} (hf : Integrable f μ) 
     exact min_eq_left ((Nat.le_ceil _).trans (mod_cast hn))
 
 end Truncation
+
+section Weight
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {μ : Measure α} {f : α → E} {χ : α → ℝ} {C : ℝ}
+
+/-- Under a finite measure `μ`, multiplying an almost everywhere strongly measurable function `f`
+with `‖f‖ ≤ C` almost everywhere by an integrable real weight `χ` that is almost everywhere at most
+`1` changes its integral by at most `(μ.real univ - ∫ χ) * C`. -/
+theorem norm_integral_sub_integral_smul_le [IsFiniteMeasure μ] (hf : AEStronglyMeasurable f μ)
+    (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hχ : Integrable χ μ) (hχ1 : ∀ᵐ x ∂μ, χ x ≤ 1) :
+    ‖∫ x, f x ∂μ - ∫ x, χ x • f x ∂μ‖ ≤ (μ.real Set.univ - ∫ x, χ x ∂μ) * C := by
+  have h1 : μ.real Set.univ - ∫ x, χ x ∂μ = ∫ x, 1 - χ x ∂μ := by
+    simp [integral_sub (integrable_const _) hχ]
+  have hχf : Integrable (fun x ↦ χ x • f x) μ := hχ.smul_bdd C hf hfC
+  rw [← integral_sub (.of_bound hf C hfC) hχf, h1, ← integral_mul_const]
+  refine norm_integral_le_of_norm_le (((integrable_const _).sub hχ).mul_const C) ?_
+  filter_upwards [hfC, hχ1] with x hx hx1
+  have h2 : f x - χ x • f x = (1 - χ x) • f x := by rw [sub_smul, one_smul]
+  rw [h2, norm_smul, Real.norm_of_nonneg (sub_nonneg.2 hx1)]
+  exact mul_le_mul_of_nonneg_left hx (sub_nonneg.2 hx1)
+
+end Weight
+
+section BoundedFunctions
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {μ : Measure α} {f g : α → E} {C ε : ℝ}
+
+/-- Under a finite measure `μ`, the integrals of two almost everywhere strongly measurable functions
+bounded by `C` almost everywhere differ by at most `ε * μ.real univ`, plus `2 * C` times the mass of
+the set where the functions are at distance at least `ε`, for `ε ≥ 0`. -/
+theorem norm_integral_sub_integral_le_add [IsFiniteMeasure μ] (hf : AEStronglyMeasurable f μ)
+    (hg : AEStronglyMeasurable g μ) (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hgC : ∀ᵐ x ∂μ, ‖g x‖ ≤ C)
+    (hε : 0 ≤ ε) :
+    ‖∫ x, f x ∂μ - ∫ x, g x ∂μ‖ ≤
+      ε * μ.real Set.univ + 2 * C * μ.real {x | ε ≤ ‖f x - g x‖} := by
+  set s := {x | ε ≤ ‖f x - g x‖}
+  have hs : NullMeasurableSet s μ :=
+    nullMeasurableSet_le aemeasurable_const (hf.sub hg).norm.aemeasurable
+  have hi : Integrable (s.indicator fun _ ↦ 2 * C) μ := (integrable_const _).indicator₀ hs
+  rw [← integral_sub (.of_bound hf C hfC) (.of_bound hg C hgC)]
+  calc ‖∫ x, f x - g x ∂μ‖
+      ≤ ∫ x, ε + s.indicator (fun _ ↦ 2 * C) x ∂μ := by
+        refine norm_integral_le_of_norm_le ((integrable_const _).add hi) ?_
+        filter_upwards [hfC, hgC] with x hfx hgx
+        by_cases hx : x ∈ s
+        · rw [Set.indicator_of_mem hx]
+          linarith [norm_sub_le_of_le hfx hgx]
+        · rw [Set.indicator_of_notMem hx, add_zero]
+          exact (not_le.1 hx).le
+    _ = _ := by
+        rw [integral_add (integrable_const _) hi, integral_indicator₀ hs, setIntegral_const]
+        simp [mul_comm]
+
+end BoundedFunctions
+
+section Dirac
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [CompleteSpace E] {f : α → E} {a : α}
+
+/-- The integral under the Dirac measure at `a` of a function that is almost everywhere strongly
+measurable for this measure is its value at `a`. The singleton `{a}` need not be measurable. -/
+theorem AEStronglyMeasurable.integral_dirac (hf : AEStronglyMeasurable f (Measure.dirac a)) :
+    ∫ x, f x ∂(Measure.dirac a) = f a := by
+  rw [integral_congr_ae hf.ae_eq_mk, integral_dirac' _ _ hf.stronglyMeasurable_mk]
+  -- a set of outer measure zero for the Dirac measure at `a` does not contain `a`
+  by_contra h
+  have h_le := Measure.le_dirac_apply (s := {x | f x ≠ hf.mk f x}) (a := a)
+  rw [Set.indicator_of_mem (by simpa using Ne.symm h), ae_iff.1 hf.ae_eq_mk] at h_le
+  simp at h_le
+
+end Dirac
 
 end MeasureTheory

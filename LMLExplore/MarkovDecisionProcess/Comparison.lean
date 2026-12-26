@@ -56,6 +56,9 @@ Here `T` is the Bellman optimality operator `M.bellman γ` and `v*` the optimal 
 * `Learning.MDP.runValue_markov_const`: the value of the runs of a stationary policy `π` from `μ`
   is `∫ v^π dμ`, and `Learning.MDP.runValue_markov_const_dirac`: from the state `s`, it is `v^π s`;
   `Learning.MDP.value_le_optValue`: `v^π ≤ v*`.
+* `Learning.MDP.integral_sub_integral_value_le_of_forall_integral_le`: if the loss `v - T_π v` has
+  integral at most `W` against the law of the state of every round of `π`, then
+  `∫ v dμ - ∫ v^π dμ ≤ W / (1 - γ)`.
 * `Learning.MDP.bellmanEval_iterate_succ_sub`, `Learning.MDP.bellmanEval_iterate_eq_add_sum`: the
   increments of the iterates of `T_π` are `T_π^[n + 1] v - T_π^[n] v = (γ P_π) ^ n (T_π v - v)`,
   so `T_π^[n] v = v + ∑ k < n, (γ P_π) ^ k (T_π v - v)`.
@@ -262,6 +265,39 @@ theorem runValue_markov_const {μ : Measure 𝓢} [IsProbabilityMeasure μ] (hγ
     (abs_value_le hγ hR), bellmanEval_value hγ hR]
   simp
 
+omit [Nonempty 𝓢] in
+/-- **Bounding the suboptimality round by round**: with bounded rewards and `γ < 1`, if the loss
+`v - T_π v` of a bounded measurable `v` under the evaluation operator of the stationary policy `π`
+has integral at most `W` against the law `P_π ^ n ∘ₘ μ` of the state of every round `n`, then
+`∫ v dμ - ∫ v^π dμ ≤ W / (1 - γ)`. -/
+theorem integral_sub_integral_value_le_of_forall_integral_le {μ : Measure 𝓢}
+    [IsProbabilityMeasure μ] (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
+    (hvB : ∀ s, |v s| ≤ B) {W : ℝ}
+    (hW : ∀ n, ∫ s, (v s - M.bellmanEval γ π v s) ∂((M.stateKernel π ^ n : Kernel 𝓢 𝓢) ∘ₘ μ) ≤ W) :
+    ∫ s, v s ∂μ - ∫ s, M.value γ π s ∂μ ≤ W / (1 - γ) := by
+  have : Nonempty 𝓢 := nonempty_of_isProbabilityMeasure μ
+  set gap : ℕ → ℝ := fun n ↦
+    ∫ s, (M.bellmanEval γ π v s - v s) ∂((M.stateKernel π ^ n : Kernel 𝓢 𝓢) ∘ₘ μ)
+  have hgap (n : ℕ) : -W ≤ gap n := by
+    rw [neg_le, ← integral_neg]
+    simpa only [neg_sub] using hW n
+  have hgapB (n : ℕ) : |gap n| ≤ C + γ * B + B :=
+    abs_integral_le_of_abs_le fun s ↦
+      (abs_sub _ _).trans (add_le_add (abs_bellmanEval_le hR hvB s) (hvB s))
+  have hgeom := hasSum_geometric_of_lt_one γ.coe_nonneg (NNReal.coe_lt_one.2 hγ)
+  have hsum : Summable fun n ↦ (γ : ℝ) ^ n * gap n :=
+    .of_norm_bounded (hgeom.summable.mul_right (C + γ * B + B)) fun n ↦ by
+      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (by positivity)]
+      gcongr
+      exact hgapB n
+  have h_tsum : (1 - γ : ℝ)⁻¹ * -W ≤ ∑' n, (γ : ℝ) ^ n * gap n :=
+    hasSum_le (fun n ↦ mul_le_mul_of_nonneg_left (hgap n) (by positivity))
+      (hgeom.mul_right (-W)) hsum.hasSum
+  have h := runValue_markov_const_eq_integral_add_tsum (μ := μ) (π := π) hγ hR hv hvB
+  rw [runValue_markov_const hγ hR] at h
+  rw [div_eq_inv_mul]
+  linarith
+
 /-- With bounded rewards and `γ < 1`, the discounted value of the runs of the stationary policy
 `π` from the state `s` is the value `v^π s`. -/
 theorem runValue_markov_const_dirac (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (s : 𝓢) :
@@ -289,8 +325,7 @@ theorem bellmanEval_iterate_succ_sub (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C
     (measurable_bellmanEval hv).sub hv
   have hgi (μ : Measure 𝓢) [IsFiniteMeasure μ] :
       Integrable (fun s' ↦ M.bellmanEval γ π v s' - v s') μ :=
-    (integrable_of_abs_le (measurable_bellmanEval hv) (abs_bellmanEval_le hR hvB) _).sub
-      (integrable_of_abs_le hv hvB _)
+    (integrable_bellmanEval hR hv hvB _).sub (integrable_of_abs_le hv hvB _)
   induction n generalizing s with
   | zero =>
     simp only [zero_add, Function.iterate_one, Function.iterate_zero, id_eq, pow_zero, one_mul,

@@ -20,12 +20,17 @@ inequality `(μ.withDensity f).trim hm ≤ (μ.withDensity g).trim hm` between t
 two measures with densities to `m`, and it extends from indicators to every `m`-measurable weight
 `Y : Ω → ℝ≥0∞`: `∫⁻ Y * f ≤ ∫⁻ Y * g`. This is how a known factor is pulled out of a conditional
 expectation in `ℝ≥0∞`, the step behind every bound on a product of a predictable factor and a
-conditionally bounded increment.
+conditionally bounded increment. In the same way, if the measure of density `f` with respect to `ν`
+is at most `μ` on `m`, then `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for every `m`-measurable `Y`: this is a change
+of measure for the functions known at `m`.
 
 The file also collects integration identities against measures with density: exchanging the
 density and the integrand, inverting a density, and normalizing a density by its integral when
 that integral is finite, which holds whether or not that integral vanishes (the form of Bayes'
 formula, where the normalizing constant is the marginal density of the data).
+
+For two measures `μ ≤ ν`, a density with the same finite integral against both shows that they agree
+where it does not vanish.
 
 ## Main statements
 
@@ -38,15 +43,28 @@ formula, where the normalizing constant is the marginal density of the data).
 * `MeasureTheory.setLIntegral_mul_le_setLIntegral_mul_of_forall_setLIntegral_le`,
   `MeasureTheory.setLIntegral_mul_eq_setLIntegral_mul_of_forall_setLIntegral_eq`: the same over an
   `m`-measurable set.
+* `MeasureTheory.lintegral_mul_le_lintegral_of_trim_withDensity_le`,
+  `MeasureTheory.lintegral_mul_eq_lintegral_of_trim_withDensity_eq`: if the restriction to `m` of
+  the measure of density `f` with respect to `ν` is at most that of `μ`, then
+  `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for every `m`-measurable `Y`, and the same with equalities.
 * `MeasureTheory.lintegral_withDensity_inv_eq_lintegral_div`: integrating against the measure of
   density `X⁻¹` is integrating `Y / X`.
 * `MeasureTheory.lintegral_withDensity_comm`: integrating `f` against the measure of density `g`
   is integrating `g` against the measure of density `f`.
+* `MeasureTheory.withDensity_add_withDensity_one_sub`: the densities `h ≤ 1` and `1 - h` split a
+  measure into two.
+* `MeasureTheory.isFiniteMeasure_withDensity_of_le_one`: a density at most `1` with respect to a
+  finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
+* `MeasureTheory.withDensity_inv_same_eq_restrict_support`: for `f` finite almost everywhere, the
+  measure of density `f⁻¹` with respect to `μ.withDensity f` is the restriction of `μ` to the
+  support of `f`.
+* `MeasureTheory.restrict_support_eq_of_le_of_lintegral_le`: if `μ ≤ ν` and
+  `∫⁻ f ∂ν ≤ ∫⁻ f ∂μ < ∞`, then `μ` and `ν` have the same restriction to the support of `f`.
 * `MeasureTheory.MeasurePreserving.map_withDensity_of_involutive`: for a measure-preserving
   involution `T`, the image of the measure of density `f` is the measure of density `f ∘ T`.
 * `MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two`: for a measure-preserving
@@ -150,6 +168,23 @@ theorem setLIntegral_mul_eq_setLIntegral_mul_of_forall_setLIntegral_eq (hm : m �
   simp_rw [indicator_mul_left]
   exact lintegral_mul_eq_lintegral_mul_of_forall_setLIntegral_eq hm hf hg h (hY.indicator hs)
 
+/-- **Change of measure on a sub-σ-algebra, without absolute continuity.** If on the σ-algebra `m`
+the measure of density `f` with respect to `ν` is at most `μ`, then `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for
+every `m`-measurable `Y : Ω → ℝ≥0∞`. -/
+theorem lintegral_mul_le_lintegral_of_trim_withDensity_le {ν : Measure Ω} (hm : m ≤ mΩ)
+    (hf : AEMeasurable f ν) (h : (ν.withDensity f).trim hm ≤ μ.trim hm) (hY : Measurable[m] Y) :
+    ∫⁻ ω, Y ω * f ω ∂ν ≤ ∫⁻ ω, Y ω ∂μ := by
+  rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY, ← lintegral_trim hm hY]
+  exact lintegral_mono' h le_rfl
+
+/-- **Change of measure on a sub-σ-algebra.** If on the σ-algebra `m` the measure of density `f`
+with respect to `ν` is `μ`, then `∫⁻ Y * f ∂ν = ∫⁻ Y ∂μ` for every `m`-measurable
+`Y : Ω → ℝ≥0∞`. -/
+theorem lintegral_mul_eq_lintegral_of_trim_withDensity_eq {ν : Measure Ω} (hm : m ≤ mΩ)
+    (hf : AEMeasurable f ν) (h : (ν.withDensity f).trim hm = μ.trim hm) (hY : Measurable[m] Y) :
+    ∫⁻ ω, Y ω * f ω ∂ν = ∫⁻ ω, Y ω ∂μ := by
+  rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY, h, lintegral_trim hm hY]
+
 /-- The integral of `Y` against the measure of density `X⁻¹` with respect to `μ` is the integral of
 `Y / X` against `μ`. -/
 theorem lintegral_withDensity_inv_eq_lintegral_div {X : Ω → ℝ≥0∞} (hX : AEMeasurable X μ)
@@ -164,6 +199,20 @@ theorem lintegral_withDensity_comm (hf : AEMeasurable f μ) (hg : AEMeasurable g
     ∫⁻ ω, f ω ∂(μ.withDensity g) = ∫⁻ ω, g ω ∂(μ.withDensity f) := by
   rw [lintegral_withDensity_eq_lintegral_mul₀ hg hf, lintegral_withDensity_eq_lintegral_mul₀ hf hg,
     mul_comm]
+
+/-- A measurable density `h`, at most `1` almost everywhere, and the density `1 - h` split the
+measure `μ` into two. -/
+theorem withDensity_add_withDensity_one_sub {h : Ω → ℝ≥0∞} (hh : Measurable h) (hh1 : h ≤ᵐ[μ] 1) :
+    μ.withDensity h + μ.withDensity (1 - h) = μ := by
+  rw [← withDensity_add_left hh]
+  refine (withDensity_congr_ae ?_).trans withDensity_one
+  filter_upwards [hh1] with ω hω using add_tsub_cancel_of_le hω
+
+/-- The measure of a density at most `1` almost everywhere, with respect to a finite measure, is
+finite. -/
+theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → ℝ≥0∞}
+    (hh1 : h ≤ᵐ[μ] 1) : IsFiniteMeasure (μ.withDensity h) :=
+  isFiniteMeasure_of_le μ ((withDensity_mono hh1).trans_eq withDensity_one)
 
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
@@ -183,6 +232,41 @@ theorem withDensity_inv_div (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, 
   · simp [h₀]
   rw [indicator_of_mem h₀, Pi.mul_apply, ENNReal.inv_div (.inr hω.ne) (.inr h₀),
     ENNReal.mul_div_cancel h₀ hω.ne]
+
+/-- For a density `f` finite `μ`-almost everywhere, the measure of density `f⁻¹` with respect to
+`μ.withDensity f` is the restriction of `μ` to the support of `f`. If `f` vanishes almost nowhere,
+this is `MeasureTheory.withDensity_inv_same₀`. -/
+theorem withDensity_inv_same_eq_restrict_support (hf : AEMeasurable f μ)
+    (hf_ne_top : ∀ᵐ ω ∂μ, f ω ≠ ∞) :
+    (μ.withDensity f).withDensity (fun ω ↦ (f ω)⁻¹) = μ.restrict (support f) := by
+  have hsupp : support (hf.mk f) =ᵐ[μ] support f := by
+    filter_upwards [hf.ae_eq_mk] with ω hω
+    simp [support, hω]
+  rw [← withDensity_mul₀ hf hf.fun_inv, ← Measure.restrict_congr_set hsupp,
+    ← withDensity_indicator_one (measurableSet_support hf.measurable_mk)]
+  refine withDensity_congr_ae ?_
+  filter_upwards [hf.ae_eq_mk, hf_ne_top] with ω hω hω_top
+  rcases eq_or_ne (f ω) 0 with h₀ | h₀
+  · simp [h₀, ← hω]
+  · simp [h₀, ← hω, ENNReal.mul_inv_cancel h₀ hω_top]
+
+/-- If `μ ≤ ν` and the integral of `f` against `ν` is at most its integral against `μ`, which is
+finite, then `μ` and `ν` have the same restriction to the support of `f`. With `f = 1` this is
+`MeasureTheory.Measure.eq_of_le_of_measure_univ_eq`. -/
+theorem restrict_support_eq_of_le_of_lintegral_le {ν : Measure Ω} (h : μ ≤ ν)
+    (hf : AEMeasurable f ν) (hfμ : ∫⁻ ω, f ω ∂μ ≠ ∞) (hle : ∫⁻ ω, f ω ∂ν ≤ ∫⁻ ω, f ω ∂μ) :
+    μ.restrict (support f) = ν.restrict (support f) := by
+  have : IsFiniteMeasure (μ.withDensity f) := isFiniteMeasure_withDensity hfμ
+  have hdens : μ.withDensity f = ν.withDensity f := by
+    refine Measure.eq_of_le_of_measure_univ_eq (Measure.le_iff.2 fun s hs ↦ ?_) ?_
+    · rw [withDensity_apply _ hs, withDensity_apply _ hs]
+      exact lintegral_mono' (Measure.restrict_mono_measure h s) le_rfl
+    · rw [withDensity_apply_univ, withDensity_apply_univ]
+      exact (lintegral_mono' h le_rfl).antisymm hle
+  rw [← withDensity_inv_same_eq_restrict_support (hf.mono_measure h)
+      ((ae_lt_top' (hf.mono_measure h) hfμ).mono fun _ ↦ LT.lt.ne),
+    ← withDensity_inv_same_eq_restrict_support hf
+      ((ae_lt_top' hf (ne_top_of_le_ne_top hfμ hle)).mono fun _ ↦ LT.lt.ne), hdens]
 
 /-- Normalizing an almost everywhere measurable density `f` with finite integral
 `c = ∫⁻ f ∂μ` by `c`, the integral of `g` against the normalized measure `μ.withDensity (f / c)`,

@@ -167,8 +167,10 @@ theorem ae_le_essSupFamily [SFinite μ] (hf : ∀ i, AEMeasurable (f i) μ) (i :
   ae_le_essSupFamily_of_exists (exists_seq_forall_ae_le_iSup hf) i
 
 /-- The essential supremum of a family is almost everywhere below every function that dominates
-every member almost everywhere. -/
-theorem essSupFamily_ae_le (hh : ∀ i, f i ≤ᵐ[μ] h) : essSupFamily f μ ≤ᵐ[μ] h := by
+every member almost everywhere. Here "almost everywhere" may refer to any measure `ν`, not only to
+the measure `μ` of the essential supremum. -/
+theorem essSupFamily_ae_le {ν : Measure Ω} (hh : ∀ i, f i ≤ᵐ[ν] h) :
+    essSupFamily f μ ≤ᵐ[ν] h := by
   obtain ⟨C, hC, hC_eq⟩ := exists_countable_essSupFamily_eq f μ
   have : Countable C := hC.to_subtype
   filter_upwards [ae_all_iff.2 fun i : C ↦ hh i] with ω hω

@@ -22,9 +22,12 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 
 * `Real.min_one_le_two_mul_log_one_add`: `min 1 u ≤ 2 log (1 + u)` for `u ≥ 0`.
 * `Real.abs_log_one_add_le_log_two`: `|log (1 + x)| ≤ log 2` for `|x| ≤ 1 / 2`.
-* `Real.sub_sq_le_log_one_add`, `Real.log_one_add_le_sub_sq_div_four`: the quadratic bounds
-  `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / 4` for `-1 < x ≤ 1`, which
-  linearize logarithmic losses and log-wealths in online learning [Ora, Example 7.39, §13.7].
+* `Real.sub_sq_le_log_one_add`, `Real.log_one_add_le_sub_sq_div_two_mul_one_add`: the quadratic
+  bounds `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
+  `-1 < x ≤ Y` and `0 ≤ Y`, which linearize logarithmic losses and log-wealths in online learning
+  [Ora, Example 7.39, §13.7].
+* `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
+  `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
 * `Real.log_natCast_le_log_natCast`: `log` is monotone on natural numbers.
 * `Real.one_le_log_natCast_of_three_le`: `1 ≤ log n` for a natural number `n ≥ 3`.
@@ -55,6 +58,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.tendsto_log_add_one_div_natCast`: if `u n / n` converges, for a nonnegative sequence `u`,
   then `log (u n + 1) / n → 0`.
 * `Real.mul_log_add_lt`: `a log x + b < x` as soon as `x ≥ 2 a log (2 a) + 2 b`, for `a, x > 0`.
+* `Real.exists_forall_mul_log_one_add_le`: for every real `a` and every `ε > 0`, there is `K` with
+  `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`.
 * `Real.log_one_add_div`: `log (1 + y / x) = log (x + y) - log x` for `x ≠ 0` and `x + y ≠ 0`.
 * `Real.log_one_add_sq_le_two_mul_log_add_one`: `log (1 + z²) ≤ 2 log (z + 1)` for `z ≥ 0`.
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
@@ -84,6 +89,9 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.tendsto_log_natCast_add_one_div_natCast`: `log (n + 1) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natCast_mul_add_one_div_natCast`: `log (n (n + 1)) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natFloor_log_div_log`: `log ⌊log n⌋₊ / log n → 0` as `n → ∞`.
+* `Real.exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul`: for `1 < κ c` and a small
+  enough `ε > 0`, for all small enough `δ` the thresholds `(1 + ε) log (1 / δ) + ε T` are below
+  `κ T` from a round `N ≤ c log (1 / δ)` on.
 * `Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul`: for `1 < κ c` and
   `f T = o(T)` from above, for all small enough `δ` the thresholds `log (1 / δ) + f T` are below
   `κ T` from a round `N ≤ c log (1 / δ)` on.
@@ -137,9 +145,18 @@ The two forms of [LRR25, (4.5)] are adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 
+`Real.log_one_add_le_sub_sq_div_two_mul_one_add` and
+`Real.one_add_le_exp_sub_sq_div_two_mul_one_add` are adapted from
+`EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/Basic.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
+
 `Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
 from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
+
+`Real.exists_forall_mul_log_one_add_le` generalizes a lemma on `2 log (1 + x)` of
+`EValuesResearch/ForLMLExplore/EValues/EDetector/LogDelay.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -220,38 +237,45 @@ theorem sub_sq_le_log_one_add {x : ℝ} (hx : -1 / 2 ≤ x) : x - x ^ 2 ≤ log 
     sub_self, neg_zero, neg_add_rev, neg_sub] at h
   linarith
 
-/-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / 4` for `-1 < x ≤ 1`.
+/-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
+`-1 < x ≤ Y` and `0 ≤ Y`.
 
-It turns exp-concavity into the quadratic lower bound on the losses that the Online Newton Step
-uses [Ora, Example 7.39]. -/
-theorem log_one_add_le_sub_sq_div_four {x : ℝ} (hx₁ : -1 < x) (hx₂ : x ≤ 1) :
-    log (1 + x) ≤ x - x ^ 2 / 4 := by
-  -- `y ↦ log (1 + y) + y² / 4 - y` has derivative `-y (1 - y) / (2 (1 + y))`: it increases on
-  -- `(-1, 0]` and decreases on `[0, 1]`, so it is at most its value `0` at `0`
-  have hd' : ∀ y : ℝ, -1 < y → (1 + y)⁻¹ + (y / 2 - 1) = -(y * (1 - y)) / (2 * (1 + y)) :=
-    fun y hy ↦ by
-      have : 1 + y ≠ 0 := by linarith
-      field_simp
-      ring
-  have hd : ∀ y ∈ Set.uIcc x 0, HasDerivAt (fun z ↦ log (1 + z) + (z ^ 2 / 4 - z))
-      ((1 + y)⁻¹ + (y / 2 - 1)) y := fun y hy ↦
-    hasDerivAt_log_one_add_add (p := fun z ↦ z ^ 2 / 4 - z)
-      ((((hasDerivAt_pow 2 y).div_const 4).sub (hasDerivAt_id y)).congr_deriv (by simp; ring))
-      (by rcases Set.mem_uIcc.1 hy with hy | hy <;> linarith [hy.1, hy.2])
+At `Y = 1`, the bound `log (1 + x) ≤ x - x² / 4` turns exp-concavity into the quadratic lower bound
+on the losses that the Online Newton Step uses [Ora, Example 7.39]. -/
+theorem log_one_add_le_sub_sq_div_two_mul_one_add {x Y : ℝ} (hY : 0 ≤ Y) (hx : -1 < x)
+    (hxY : x ≤ Y) : log (1 + x) ≤ x - x ^ 2 / (2 * (1 + Y)) := by
+  -- `y ↦ log (1 + y) + y² / (2 (1 + Y)) - y` has derivative `-y (Y - y) / ((1 + y) (1 + Y))`: it
+  -- increases on `(-1, 0]` and decreases on `[0, Y]`, so it is at most its value `0` at `0`
+  have hd (y : ℝ) (hy : -1 < y) : HasDerivAt (fun z ↦ log (1 + z) + (z ^ 2 / (2 * (1 + Y)) - z))
+      (-(y * (Y - y)) / ((1 + y) * (1 + Y))) y := by
+    have hy' : 1 + y ≠ 0 := by linarith
+    refine (hasDerivAt_log_one_add_add (p := fun z ↦ z ^ 2 / (2 * (1 + Y)) - z)
+      (((hasDerivAt_pow 2 y).div_const _).sub (hasDerivAt_id y)) hy).congr_deriv ?_
+    push_cast
+    field_simp
+    ring
+  have hx₀ (y : ℝ) (hy : y ∈ Set.uIcc x 0) : -1 < y := by
+    rcases Set.mem_uIcc.1 hy with hy | hy <;> linarith [hy.1]
   have h := LMLExplore.apply_le_apply_of_hasDerivAt_of_nonneg_of_nonpos
-    (f := fun z ↦ log (1 + z) + (z ^ 2 / 4 - z))
-    (f' := fun y ↦ (1 + y)⁻¹ + (y / 2 - 1)) (x := x) (x₀ := 0)
-    (fun y hy ↦ (hd y hy).continuousAt.continuousWithinAt)
-    (fun y hy ↦ hd y (Set.uIoo_subset_uIcc_self hy))
-    (fun y hy ↦ by
-      rw [hd' y (hx₁.trans hy.1)]
-      exact div_nonneg (by nlinarith [hy.1, hy.2]) (by linarith [hx₁.trans hy.1]))
-    (fun y hy ↦ by
-      rw [hd' y (by linarith [hy.1])]
-      exact div_nonpos_of_nonpos_of_nonneg (by nlinarith [hy.1, hy.2]) (by linarith [hy.1]))
+    (f := fun z ↦ log (1 + z) + (z ^ 2 / (2 * (1 + Y)) - z))
+    (f' := fun y ↦ -(y * (Y - y)) / ((1 + y) * (1 + Y))) (x := x) (x₀ := 0)
+    (fun y hy ↦ (hd y (hx₀ y hy)).continuousAt.continuousWithinAt)
+    (fun y hy ↦ hd y (hx₀ y (Set.uIoo_subset_uIcc_self hy)))
+    (fun y hy ↦ div_nonneg (by nlinarith [hy.1, hy.2]) (by nlinarith [hy.1, hy.2]))
+    (fun y hy ↦ div_nonpos_of_nonpos_of_nonneg (by nlinarith [hy.1, hy.2])
+      (by nlinarith [hy.1, hy.2]))
   simp only [add_zero, log_one, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
     zero_div, sub_self] at h
   linarith
+
+/-- **A quadratic upper bound on `1 + x` in exponential form**:
+`1 + x ≤ exp (x - x² / (2 (1 + Y)))` for `x ≤ Y` and `0 ≤ Y`. -/
+theorem one_add_le_exp_sub_sq_div_two_mul_one_add {x Y : ℝ} (hY : 0 ≤ Y) (hxY : x ≤ Y) :
+    1 + x ≤ exp (x - x ^ 2 / (2 * (1 + Y))) := by
+  rcases le_or_gt x (-1) with hx | hx
+  · exact (by linarith : 1 + x ≤ 0).trans (exp_pos _).le
+  · exact (log_le_iff_le_exp (by linarith)).1
+      (log_one_add_le_sub_sq_div_two_mul_one_add hY hx hxY)
 
 /-- The function `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`. It is the logarithm of the
 exploration function `f(x) = 1 + x log² x` of the asymptotically optimal UCB and KL-UCB
@@ -554,6 +578,24 @@ theorem mul_log_add_lt {a b x : ℝ} (ha : 0 < a) (hx : 0 < x)
     exact this
   linarith
 
+/-- A multiple of `log (1 + x)` is negligible with respect to any linear function: for every real
+`a` and every `ε > 0`, some constant `K` satisfies `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`. -/
+theorem exists_forall_mul_log_one_add_le (a : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ K, ∀ x, 0 ≤ x → a * log (1 + x) ≤ ε * x + K := by
+  rcases le_or_gt a 0 with ha | ha
+  · refine ⟨0, fun x hx ↦ ?_⟩
+    linarith [mul_nonpos_of_nonpos_of_nonneg ha (log_nonneg (by linarith : 1 ≤ 1 + x)),
+      mul_nonneg hε.le hx]
+  refine ⟨ε + a * log (2 * (a / ε)), fun x hx ↦ ?_⟩
+  have h := mul_log_add_lt (a := a / ε) (b := -(a / ε * log (2 * (a / ε)))) (x := 1 + x)
+    (div_pos ha hε) (by linarith) (by linarith)
+  calc a * log (1 + x)
+  _ = ε * (a / ε * log (1 + x) + -(a / ε * log (2 * (a / ε)))) + a * log (2 * (a / ε)) := by
+    field_simp
+    ring
+  _ ≤ ε * (1 + x) + a * log (2 * (a / ε)) := by gcongr
+  _ = ε * x + (ε + a * log (2 * (a / ε))) := by ring
+
 /-- For `δ ∈ (0, 1]`, `log (x / δ) ≤ log (1 / δ) + log x`, with equality for `x ≠ 0`. The
 thresholds `log (r n / δ)` of fixed-confidence identification are thus at most
 `log (1 / δ) + log (r n)`. -/
@@ -722,30 +764,38 @@ theorem tendsto_log_natFloor_log_div_log :
   gcongr
   exact Nat.floor_le (by linarith)
 
-/-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**
-(the counting step of the asymptotic sample complexity of the GLRT, [GK16, proof of Theorem 14]).
-Let `1 < κ c`, and let `f T ≤ ε T` eventually for every `ε > 0`. For every round `T₀` and every
-finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with `N + S ≤ c log (1 / δ)`
-such that `log (1 / δ) + f T < κ T` for every `T ≥ N`. -/
-lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0} (hκc : 1 < κ * c)
-    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T) (T₀ : ℕ) {S : ℝ≥0∞} (hS : S ≠ ∞) :
-    ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧
-      ∀ T ≥ N, ENNReal.ofReal (log (1 / δ) + f T) < κ * T := by
+/-- **The crossing time of the thresholds `(1 + ε) log (1 / δ) + ε T` by a statistic growing like
+`κ T`** (the counting step of the asymptotic sample complexity of the GLRT,
+[GK16, proof of Theorem 14]). Let `1 < κ c`. There is an `ε > 0` such that, for every round `T₀`
+and every finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with
+`N + S ≤ c log (1 / δ)` such that `ε log (1 / δ) ≤ T` and `(1 + ε) log (1 / δ) + ε T < κ T` for
+every `T ≥ N`. -/
+lemma exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul {κ c : ℝ≥0}
+    (hκc : 1 < κ * c) :
+    ∃ ε > 0, ∀ (T₀ : ℕ) {S : ℝ≥0∞}, S ≠ ∞ →
+      ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧ ∀ T : ℕ, N ≤ T →
+        ε * log (1 / δ) ≤ T ∧ ENNReal.ofReal ((1 + ε) * log (1 / δ) + ε * T) < κ * T := by
   have hκc' : 1 < (κ : ℝ) * c := mod_cast hκc
   have hc : 0 < (c : ℝ) := pos_of_mul_pos_right (one_pos.trans hκc') κ.coe_nonneg
-  -- Choose `η` with `1 / c < η < κ`: if `log (1 / δ) ≤ η T`, the threshold is below `κ T`.
+  -- Choose `η` with `1 / c < η < κ`, and `ε` with `(1 + ε) η + ε < κ`: if `log (1 / δ) ≤ η T`,
+  -- the threshold is below `κ T`.
   obtain ⟨η, hcη, hηκ⟩ : ∃ η, (c : ℝ)⁻¹ < η ∧ η < κ :=
     exists_between ((inv_lt_iff_one_lt_mul₀' hc).2 (by linarith))
   have hη : 0 < η := (inv_pos.2 hc).trans hcη
   have hκ : 0 < (κ : ℝ) := hη.trans hηκ
   have hηc : 0 < (c : ℝ) - η⁻¹ := sub_pos.2 (inv_lt_of_inv_lt₀ hc hcη)
-  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hf ((κ - η) / 2) (by linarith))
-  set M := max (max T₀ T₁) 1
+  obtain ⟨ε, hε, hε_lt⟩ := exists_between
+    (lt_min (div_pos (sub_pos.2 hηκ) (by positivity : 0 < 1 + η)) (inv_pos.2 hη))
+  obtain ⟨hεκ, hεη⟩ := lt_min_iff.1 hε_lt
+  rw [lt_div_iff₀ (by positivity)] at hεκ
+  have hεη' : ε * η ≤ 1 := by simpa [hη.ne'] using mul_le_mul_of_nonneg_right hεη.le hη.le
+  refine ⟨ε, hε, fun T₀ S hS ↦ ?_⟩
+  set M := max T₀ 1
   have hL := tendsto_log_one_div_nhdsGT_zero
   filter_upwards [hL.eventually_ge_atTop ((M + 1 + S.toReal) / (c - η⁻¹)),
     hL.eventually_ge_atTop 0] with δ hLδ hL0
   set L := log (1 / δ)
-  -- From `N = max M ⌈L / η⌉` rounds on, `L ≤ η T`, so that `L + f T < κ T`.
+  -- From `N = max M ⌈L / η⌉` rounds on, `L ≤ η T`.
   set N := max M ⌈L / η⌉₊
   refine ⟨N, by omega, ?_, fun T hT ↦ ?_⟩
   · -- `N + S ≤ M + L / η + 1 + S ≤ c L`.
@@ -766,13 +816,34 @@ lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0}
     have hLT : L ≤ η * T := by
       rw [← div_le_iff₀' hη]
       exact (Nat.le_ceil _).trans (mod_cast (le_max_right _ _).trans hT)
-    have hfT := hT₁ T (by omega)
-    calc ENNReal.ofReal (L + f T)
-    _ < ENNReal.ofReal (κ * T) := by
-      refine (ENNReal.ofReal_lt_ofReal_iff (mul_pos hκ (by linarith))).2 ?_
-      nlinarith
-    _ = κ * T := by
-      rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+    refine ⟨?_, ?_⟩
+    · calc ε * L ≤ ε * (η * T) := by gcongr
+      _ = ε * η * T := by ring
+      _ ≤ 1 * T := by gcongr
+      _ = T := one_mul _
+    · calc ENNReal.ofReal ((1 + ε) * L + ε * T)
+      _ < ENNReal.ofReal (κ * T) := by
+        refine (ENNReal.ofReal_lt_ofReal_iff (mul_pos hκ (by linarith))).2 ?_
+        have h1 : (1 + ε) * L ≤ (1 + ε) * (η * T) := by gcongr
+        nlinarith
+      _ = κ * T := by
+        rw [ENNReal.ofReal_mul κ.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+
+/-- **The crossing time of the thresholds `log (1 / δ) + f T` by a statistic growing like `κ T`**.
+Let `1 < κ c`, and let `f T ≤ ε T` eventually for every `ε > 0`. For every round `T₀` and every
+finite `S`, for all small enough `δ`, there is a round `N ≥ T₀` with `N + S ≤ c log (1 / δ)`
+such that `log (1 / δ) + f T < κ T` for every `T ≥ N`. -/
+lemma eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul {κ c : ℝ≥0} (hκc : 1 < κ * c)
+    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T) (T₀ : ℕ) {S : ℝ≥0∞} (hS : S ≠ ∞) :
+    ∀ᶠ δ in 𝓝[>] 0, ∃ N ≥ T₀, N + S ≤ c * ENNReal.ofReal (log (1 / δ)) ∧
+      ∀ T ≥ N, ENNReal.ofReal (log (1 / δ) + f T) < κ * T := by
+  obtain ⟨ε, hε, h⟩ := exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul hκc
+  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hf ε hε)
+  filter_upwards [h (max T₀ T₁) hS, tendsto_log_one_div_nhdsGT_zero.eventually_ge_atTop 0]
+    with δ ⟨N, hN, hNc, hNlt⟩ hδ
+  refine ⟨N, le_of_max_le_left hN, hNc, fun T hT ↦ (ENNReal.ofReal_le_ofReal ?_).trans_lt
+    (hNlt T hT).2⟩
+  nlinarith [hT₁ T ((le_of_max_le_right hN).trans hT)]
 
 /-- **The crossing time of the thresholds `log (1 / δ) + K` by a statistic growing like `κ T`**: for
 `1 < κ c`, a round `T₀` and a finite `S`, for all small enough `δ > 0` there is a round `N ≥ T₀`

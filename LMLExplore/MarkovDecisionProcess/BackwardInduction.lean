@@ -184,8 +184,7 @@ theorem integral_sub_sum_le_runReturn_markov (hR : ∀ p, ∀ᵐ x ∂(M.R p), |
   gcongr
   calc -ε n = ∫ _, -ε n ∂(stateMarginal (fun _ ↦ M.P) π μ n) := by simp
     _ ≤ _ := integral_mono (integrable_const _)
-      ((integrable_of_abs_le (measurable_bellmanEval (hw _)) (abs_bellmanEval_le hR (hwK _))
-        _).sub (integrable_of_abs_le (hw n) (hwK n) _))
+      ((integrable_bellmanEval hR (hw _) (hwK _) _).sub (integrable_of_abs_le (hw n) (hwK n) _))
       fun s ↦ by simp only [Pi.sub_apply]; linarith [hle n (mem_range.1 hn) s]
 
 /-- **Policy evaluation in finite horizon**: with bounded rewards, if bounded measurable `w n`

@@ -91,7 +91,8 @@ theorem IsEProcess.extend (ht : StrictMono t) (hE : IsEProcess E (ℱ.comp ht.mo
   obtain ⟨κ, hκ, hκτ, hle⟩ := hτ.exists_isStoppingTime_comp_stoppedValue_extend_le ht
     fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)
   exact (lintegral_mono (hle E)).trans
-    ((hE.isEVar_stoppedValue_of_le hκ fun ω ↦ (hκτ ω).trans (hτN ω)).lintegral_le_one hP)
+    ((hE.isEVar_stoppedValue_of_le hκ fun ω ↦
+      ((hκτ ω).trans tsub_le_self).trans (hτN ω)).lintegral_le_one hP)
 
 /-- **Blockwise e-processes are lifted e-processes.** For a strictly increasing sequence `t` of
 block ends, a process `E` is an e-process for the reduced filtration `ℱ.comp ht.monotone` exactly

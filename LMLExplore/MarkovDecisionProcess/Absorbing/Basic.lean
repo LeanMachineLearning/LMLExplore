@@ -213,9 +213,9 @@ theorem abs_value_redirect_sub_value_redirect_le [IsMarkovKernel π] (hγ : γ <
   simpa using abs_value_sub_value_le hγ (ae_abs_redirect_R_le hS hR) (ae_abs_redirect_R_le hS hR)
     (abs_meanReward_redirect_sub_le hS c') (abs_integral_redirect_P_sub_le M hS c c' _) s'
 
-variable [Nonempty 𝓢] [Nonempty 𝓐] [Finite 𝓐]
+variable [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐]
 
-/-- **The optimal action values are Lipschitz in the reward of the redirection**: with finitely
+/-- **The optimal action values are Lipschitz in the reward of the redirection**: with countably
 many actions, bounded rewards and `γ < 1`, the optimal action values of the redirections of `M` on
 `S` to `s` with rewards `c` and `c'` differ by at most `|c - c'| / (1 - γ)`. -/
 theorem abs_optQValue_redirect_sub_optQValue_redirect_le (hγ : γ < 1)
@@ -226,7 +226,7 @@ theorem abs_optQValue_redirect_sub_optQValue_redirect_le (hγ : γ < 1)
     (ae_abs_redirect_R_le hS hR) (abs_meanReward_redirect_sub_le hS c')
     (abs_integral_redirect_P_sub_le M hS c c' _) q
 
-/-- **The optimal values are Lipschitz in the reward of the redirection**: with finitely many
+/-- **The optimal values are Lipschitz in the reward of the redirection**: with countably many
 actions, bounded rewards and `γ < 1`, the optimal values of the redirections of `M` on `S` to `s`
 with rewards `c` and `c'` differ by at most `|c - c'| / (1 - γ)`. -/
 theorem abs_optValue_redirect_sub_optValue_redirect_le (hγ : γ < 1)
@@ -431,11 +431,7 @@ theorem abs_value_sub_value_absorbing_le [IsMarkovKernel π] (hγ : γ < 1)
 
 section Optimal
 
-variable [Nonempty 𝓢] [Nonempty 𝓐]
-
-section Countable
-
-variable [Countable 𝓐]
+variable [Nonempty 𝓢] [Nonempty 𝓐] [Countable 𝓐]
 
 /-- With countably many actions, bounded rewards and `γ < 1`, the optimal value of
 `M.absorbing s c` at the absorbing state is `c / (1 - γ)`. -/
@@ -479,12 +475,8 @@ theorem optQValue_absorbing_optValue_of_ne (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x 
   rw [optQValue_eq_lookahead, optQValue_eq_lookahead, optValue_absorbing_optValue hγ hR,
     lookahead_absorbing_of_ne hp]
 
-end Countable
-
-variable [Finite 𝓐]
-
 /-- **The optimal action values are Lipschitz in the absorbing reward** [AKY20, Lemma 8]: with
-finitely many actions, bounded rewards and `γ < 1`, the optimal action values of the `s`-absorbing
+countably many actions, bounded rewards and `γ < 1`, the optimal action values of the `s`-absorbing
 modifications of `M` with rewards `c` and `c'` differ by at most `|c - c'| / (1 - γ)`. For
 `c = (1 - γ) u` and `c' = (1 - γ) u'`, this is `|u - u'|`. -/
 theorem abs_optQValue_absorbing_sub_optQValue_absorbing_le (hγ : γ < 1)
@@ -493,7 +485,7 @@ theorem abs_optQValue_absorbing_sub_optQValue_absorbing_le (hγ : γ < 1)
       |c - c'| / (1 - γ) :=
   abs_optQValue_redirect_sub_optQValue_redirect_le _ hγ hR c c' p
 
-/-- **The optimal values are Lipschitz in the absorbing reward** [AKY20, Lemma 8]: with finitely
+/-- **The optimal values are Lipschitz in the absorbing reward** [AKY20, Lemma 8]: with countably
 many actions, bounded rewards and `γ < 1`, the optimal values of the `s`-absorbing modifications
 of `M` with rewards `c` and `c'` differ by at most `|c - c'| / (1 - γ)`. -/
 theorem abs_optValue_absorbing_sub_optValue_absorbing_le (hγ : γ < 1)
@@ -502,7 +494,7 @@ theorem abs_optValue_absorbing_sub_optValue_absorbing_le (hγ : γ < 1)
       |c - c'| / (1 - γ) :=
   abs_optValue_redirect_sub_optValue_redirect_le _ hγ hR c c' s'
 
-/-- With finitely many actions, bounded rewards and `γ < 1`, the optimal values of `M` and of the
+/-- With countably many actions, bounded rewards and `γ < 1`, the optimal values of `M` and of the
 `s`-absorbing modification of `M` with reward `(1 - γ) u` differ by at most `|v* s - u|`: the
 error of the modification is controlled by the error of `u` at `s` alone. -/
 theorem abs_optValue_sub_optValue_absorbing_le (hγ : γ < 1)

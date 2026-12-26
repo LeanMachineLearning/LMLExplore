@@ -10,9 +10,12 @@ public import LMLExplore.Bandits.AsymptoticallyOptimalUCB
 public import LMLExplore.Bandits.KLUCB
 public import LMLExplore.Bandits.LaiRobbins
 public import LMLExplore.Bandits.ThompsonSampling.Gaussian
+public import LMLExplore.Bandits.ThompsonSampling.InverseGaussian
 public import LMLExplore.Bandits.ThompsonSampling.Optimality
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Poisson
+import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Analysis.Asymptotics.Lemmas
+import TauCeti.Probability.Distributions.InverseGaussian.Moments
 
 /-!
 # Consistency and asymptotic optimality of UCB-type algorithms and Thompson sampling
@@ -43,15 +46,19 @@ with `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`, the Lai–Robbins con
 [BK96]. The common set of means makes the largest mean `μ*` a mean of the family of every arm, so
 that `c*` is finite.
 
-Thompson sampling with the Jeffreys priors of these families has the same asymptotic regret
-[KKM13, Theorem 1], when the Jeffreys posteriors are proper after some observations and the
-Jeffreys priors are finite on the natural parameters of the means at most `m`, for every mean `m`
-of the families: its upper bound is `expFamilyTS_jeffreysPrior_regret_eventually_le`, which makes
-it consistent, and the Lai–Robbins lower bound matches it. The Bernoulli family, whose Jeffreys
-prior is finite and whose Thompson sampling draws the means from beta laws [KKM13, Figure 1], is
-an instance, on the Bernoulli bandits with means in `(0, 1)`. So is the Poisson family, whose
-Jeffreys prior `x ^ (-1 / 2) dx` on the means is finite on every interval `(0, m]` and whose
-Thompson sampling draws the means from gamma laws, on the Poisson bandits with positive rates.
+Thompson sampling with the Jeffreys priors of these families has the same asymptotic regret [KKM13,
+Theorem 1], when the Jeffreys posteriors are proper after some observations and the Jeffreys priors
+are finite on the natural parameters of the means at most `m`, for every mean `m` of the families:
+its upper bound is `expFamilyTS_jeffreysPrior_regret_eventually_le`, which makes it consistent, and
+the Lai–Robbins lower bound matches it. The Bernoulli family, whose Jeffreys prior is finite and
+whose Thompson sampling draws the means from beta laws [KKM13, Figure 1], is an instance, on the
+Bernoulli bandits with means in `(0, 1)`. So is the Poisson family, whose Jeffreys prior
+`x ^ (-1 / 2) dx` on the means is finite on every interval `(0, m]` and whose Thompson sampling
+draws the means from gamma laws, on the Poisson bandits with positive rates. The Jeffreys prior
+`√lam x ^ (-3 / 2) dx` of the inverse Gaussian family of shape `lam` is infinite on every interval
+`(0, m]`, but the optimal arm is still rarely underestimated
+(`Bandits/ThompsonSampling/InverseGaussian.lean`), so Thompson sampling with this prior is
+asymptotically optimal on the inverse Gaussian bandits with known shapes too.
 
 ## Main statements
 
@@ -81,6 +88,10 @@ Thompson sampling draws the means from gamma laws, on the Poisson bandits with p
 * `tendsto_klucb_regret_div_log_bernoulliBandit_of_card_eq_two`: on a two-armed Bernoulli bandit
   with means `p_a < p_b`, the expected regret of `klucb` satisfies
   `E[R_n] / log n → (p_b - p_a) / d(p_a, p_b)`.
+* `tendsto_integral_regret_div_log_of_forall_eventually_le`: for families with a common set of
+  means, an algorithm whose expected regret is, on every bandit whose arms are members of the
+  families, eventually at most `c log n` for every `c > c*`, satisfies `E[R_n] / log n → c*` on
+  these bandits, with `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
 * `klucbFam_regret_eventually_le_of_mem_image_expFamily`: on a bandit whose arms are members of
   exponential families, where `μ*` is a mean of the family of every arm `a` with positive gap and
   `μ_a` a mean of the family of the best arm, the expected regret of `klucbFam ρ` satisfies
@@ -114,8 +125,8 @@ Thompson sampling draws the means from gamma laws, on the Poisson bandits with p
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log`: [KKM13, Theorem 1]: on each of them,
   the expected regret of Thompson sampling with the Jeffreys priors is `c* log n + o(log n)`, with
   `c* = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`. The statement of [KKM13] does not assume that the
-  Jeffreys priors are finite below every mean, and is false for gamma arms of
-  known shape (`Bandits/ThompsonSampling/Gamma/Basic.lean`).
+  Jeffreys priors are finite below every mean, and is false for gamma arms of known shapes if
+  the best arm is unique (`Bandits/ThompsonSampling/Gamma/Optimality.lean`).
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_bernoulliBandit`,
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_bernoulliBandit`: the Bernoulli instance,
   on a Bernoulli bandit with means `p_a ∈ (0, 1)`, with `c* = ∑_{a : Δ_a > 0} Δ_a / d(p_a, μ*)`.
@@ -123,6 +134,11 @@ Thompson sampling draws the means from gamma laws, on the Poisson bandits with p
   `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_poissonMeasure`: the Poisson instance,
   on a bandit whose arm `a` has law `Po(ℝ, μ_a)` with `μ_a > 0`, with
   `c* = ∑_{a : Δ_a > 0} Δ_a / (μ_a log (μ_a / μ*) - μ_a + μ*)`.
+* `expFamilyTS_jeffreysPrior_regret_eventually_le_inverseGaussianMeasure`,
+  `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_inverseGaussianMeasure`,
+  `isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_inverseGaussianMeasure`: the upper bound
+  and the asymptotic regret on a bandit whose arm `a` has the inverse Gaussian law of mean `μ_a > 0`
+  and known shape `lam_a > 0`, with `c* = ∑_{a : Δ_a > 0} 2 μ_a μ*² / (lam_a Δ_a)`.
 
 In the Bernoulli statements, `Δ_a / d(p_a, μ*)` is computed from the real number
 `d(p_a, μ*).toReal`, as in `klucb_regret_eventually_le`. For an arm with positive gap it is `0`
@@ -338,6 +354,38 @@ section ExpFamily
 
 variable {ρ : α → Measure ℝ} {ν : Kernel α ℝ} [IsMarkovKernel ν]
 
+omit [DecidableEq α] in
+/-- **Asymptotic optimality on exponential families from a regret upper bound.** Let `ρ a` be a
+measure on `ℝ` for every arm `a`, all with the same set of means. Suppose that on every bandit `ν'`
+whose arm `a` has a law in the exponential family of `ρ a`, for every `c` larger than the
+Lai–Robbins constant `∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)` of `ν'`, the expected regret of the
+algorithm `alg` is eventually at most `c log n`. Then on each of these bandits, the expected regret
+of `alg` satisfies `E[R_n] / log n → ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`. -/
+theorem tendsto_integral_regret_div_log_of_forall_eventually_le {alg : Algorithm Unit α ℝ}
+    (hM : ∀ a b, (ρ a).expFamilyMeans id = (ρ b).expFamilyMeans id)
+    (hle : ∀ (ν' : Kernel α ℝ) [IsMarkovKernel ν'],
+      (∀ a, ν' a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a))) →
+      ∀ c, ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν' a),
+          gap ν' a / (ρ a).expFamilyDiv id (ν' a)[id] (ν' (bestArm ν'))[id] < c →
+        ∀ᶠ n : ℕ in atTop,
+          ∫ ω, regret ν' IT.action n ω ∂(trajMeasure alg (Environment.bandit ν')) ≤ c * log n)
+    (hν : ∀ a, ν a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a)))
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) :
+    Tendsto (fun n : ℕ ↦ P[regret ν A n] / log n) atTop
+      (𝓝 (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])) := by
+  classical
+  simp only [h.integral_regret_eq_integral_trajMeasure]
+  -- The upper bound makes `alg` consistent, so that the Lai–Robbins lower bound applies.
+  have hcons : IsConsistent alg
+      {ν | ∀ a, ν a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a))} :=
+    isConsistent_of_eventually_le_mul_log fun ν' hν' _ ↦ ⟨_, hle ν' hν' _ (lt_add_one _)⟩
+  exact tendsto_div_of_eventually_mul_le
+    ((eventually_gt_atTop 1).mono fun n hn ↦ log_pos (by exact_mod_cast hn))
+    (fun c hc ↦ eventually_mul_log_le_integral_regret_expFamily hcons hν
+      (fun a _ ↦ hM (bestArm ν) a ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν _)) hc)
+    (hle ν hν)
+
 /-- **Asymptotic regret of KL-UCB on exponential families.** Let `ρ a` be a measure on `ℝ` for
 every arm `a`, and let the law of every arm `a` be a member `(ρ a)_η` of the exponential family of
 `ρ a`, with `η` in the interior of `integrableExpSet id (ρ a)`. Assume that for every arm `a` with
@@ -399,18 +447,12 @@ theorem tendsto_klucbFam_regret_div_log
     (h : IsAlgEnvSeq O A R (klucbFam ρ) (Environment.bandit ν) P) :
     Tendsto (fun n : ℕ ↦ P[regret ν A n] / log n) atTop
       (𝓝 (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
-        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])) := by
-  -- The upper bound is `klucbFam_regret_eventually_le_of_mem_image_expFamily`; the lower bound is
-  -- the Lai–Robbins lower bound.
-  have hμs (a : α) (_ : 0 < gap ν a) : (ν (bestArm ν))[id] ∈ (ρ a).expFamilyMeans id :=
-    hM (bestArm ν) a ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν _)
-  refine tendsto_div_of_eventually_mul_le
-    ((eventually_gt_atTop 1).mono fun n hn ↦ log_pos (by exact_mod_cast hn)) (fun c hc ↦ ?_)
-    fun c hc ↦ klucbFam_regret_eventually_le_of_mem_image_expFamily hν hμs
-      (fun a _ ↦ hM a (bestArm ν) ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν a)) h hc
-  filter_upwards [eventually_mul_log_le_integral_regret_expFamily (KLUCBFam.isConsistent hM) hν
-    hμs hc] with n hn
-  rwa [← h.integral_regret_eq_integral_trajMeasure] at hn
+        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])) :=
+  tendsto_integral_regret_div_log_of_forall_eventually_le hM
+    (fun _ _ hν' _ hc ↦ klucbFam_regret_eventually_le_of_mem_image_expFamily hν'
+      (fun a _ ↦ hM (bestArm _) a ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν' _))
+      (fun a _ ↦ hM a (bestArm _) ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν' a))
+      (IT.isAlgEnvSeq_trajMeasure _ _) hc) hν h
 
 /-- **Asymptotic optimality of KL-UCB for exponential families** [GC11; CGMMS13; LS, §16.2].
 Let `ρ a` be a measure on `ℝ` for every arm `a`, all with the same set of means, and let the law
@@ -487,11 +529,11 @@ theorem tendsto_klucbFam_gammaMeasure_regret_div_log {κ r : α → ℝ} (s : α
     expFamilyMeans_gammaMeasure (hκ a) (hs a)
   have hmem (a : α) : ν a ∈ (gammaMeasure (κ a) (s a)).expFamily id ''
       interior (integrableExpSet id (gammaMeasure (κ a) (s a))) := by
-    rw [image_expFamily_gammaMeasure (hκ a) (hs a), hν a]
-    exact ⟨r a, hr a, rfl⟩
+    rw [hν a]
+    exact gammaMeasure_mem_image_expFamily_gammaMeasure (hκ a) (hs a) (hr a)
   have hpos (a : α) : 0 < (ν a)[id] := by
-    simp only [hν a, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a) (hr a)]
-    exact div_pos (hκ a) (hr a)
+    rw [hν a]
+    exact integral_id_gammaMeasure_pos (hκ a) (hr a)
   -- The constants agree term by term, by the closed form of the divergence of the gamma family.
   convert tendsto_klucbFam_regret_div_log (fun a b ↦ (hmeans a).trans (hmeans b).symm) hmem h
     using 3 with a
@@ -657,17 +699,10 @@ theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log
       P) :
     Tendsto (fun n : ℕ ↦ P[regret ν A n] / log n) atTop
       (𝓝 (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
-        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])) := by
-  -- The upper bound is `expFamilyTS_jeffreysPrior_regret_eventually_le_of_common_means`; the
-  -- lower bound is the Lai–Robbins lower bound.
-  have hμs (a : α) (_ : 0 < gap ν a) : (ν (bestArm ν))[id] ∈ (ρ a).expFamilyMeans id :=
-    hM (bestArm ν) a ▸ Measure.integral_mem_expFamilyMeans_of_mem_image (hν _)
-  refine tendsto_div_of_eventually_mul_le
-    ((eventually_gt_atTop 1).mono fun n hn ↦ log_pos (by exact_mod_cast hn)) (fun c hc ↦ ?_)
-    fun c hc ↦ expFamilyTS_jeffreysPrior_regret_eventually_le_of_common_means hM hprop hπ hν h hc
-  filter_upwards [eventually_mul_log_le_integral_regret_expFamily
-    (ExpFamilyTS.isConsistent_jeffreysPrior hM hprop hπ) hν hμs hc] with n hn
-  rwa [← h.integral_regret_eq_integral_trajMeasure] at hn
+        gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])) :=
+  tendsto_integral_regret_div_log_of_forall_eventually_le hM
+    (fun _ _ hν' _ hc ↦ expFamilyTS_jeffreysPrior_regret_eventually_le_of_common_means hM hprop hπ
+      hν' (IT.isAlgEnvSeq_trajMeasure _ _) hc) hν h
 
 /-- **Asymptotic optimality of Thompson sampling with the Jeffreys prior on exponential families**
 [KKM13, Theorem 1]. Under the assumptions of `tendsto_expFamilyTS_jeffreysPrior_regret_div_log`,
@@ -811,5 +846,128 @@ theorem isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_poissonMeasure (h
     (tendsto_expFamilyTS_jeffreysPrior_regret_div_log_poissonMeasure hr hμ hν h)
 
 end PoissonTS
+
+section InverseGaussianTS
+
+open TauCeti.Probability (inverseGaussianMeasure integral_id_inverseGaussianMeasure)
+
+variable {ν : Kernel α ℝ} [IsMarkovKernel ν] {μ lam : α → ℝ}
+
+omit [IsMarkovKernel ν] [StandardBorelSpace α] [DecidableEq α] in
+/-- The Lai–Robbins constant of the inverse Gaussian families of shapes `lam a > 0`, for arms with
+positive means, is `∑_{a : Δ_a > 0} 2 μ_a μ*² / (lam_a Δ_a)`. -/
+private lemma sum_gap_div_expFamilyDiv_inverseGaussianMeasure {m : α → ℝ} (hm : ∀ a, 0 < m a)
+    (hlam : ∀ a, 0 < lam a) (hpos : ∀ a, 0 < (ν a)[id]) :
+    ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), gap ν a /
+        (inverseGaussianMeasure (m a) (lam a)).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id] =
+      ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+        2 * (ν a)[id] * (ν (bestArm ν))[id] ^ 2 / (lam a * gap ν a) := by
+  refine sum_congr rfl fun a ha ↦ ?_
+  have hgap := (mem_filter.1 ha).2
+  have h1 := hpos a
+  have h2 := hpos (bestArm ν)
+  have h3 := hlam a
+  rw [expFamilyDiv_inverseGaussianMeasure (hm a) h3 h1 h2, sub_sq_comm, ← gap_eq_bestArm_sub]
+  field_simp
+
+/-- **Asymptotic regret of Thompson sampling with the Jeffreys prior on inverse Gaussian bandits**:
+the upper bound of [KKM13, Theorem 1]. Let the law of every arm `a` be the inverse Gaussian law
+`inverseGaussianMeasure (μ a) (lam a)` of mean `μ a > 0` and shape `lam a > 0`. For every
+`c > ∑_{a : Δ_a > 0} 2 μ_a μ*² / (lam_a Δ_a)`, the expected regret at horizon `n` of Thompson
+sampling with the Jeffreys priors of the inverse Gaussian families of shapes `lam a`, generated by
+any members `inverseGaussianMeasure (m a) (lam a)` with `m a > 0`, is eventually at most
+`c log n`. -/
+theorem expFamilyTS_jeffreysPrior_regret_eventually_le_inverseGaussianMeasure (m : α → ℝ)
+    (hm : ∀ a, 0 < m a) (hlam : ∀ a, 0 < lam a) (hμ : ∀ a, 0 < μ a)
+    (hν : ∀ a, ν a = inverseGaussianMeasure (μ a) (lam a))
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ inverseGaussianMeasure (m a) (lam a))
+      fun a ↦ (inverseGaussianMeasure (m a) (lam a)).jeffreysPrior id) (Environment.bandit ν) P)
+    {c : ℝ} (hc : ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+      2 * (ν a)[id] * (ν (bestArm ν))[id] ^ 2 / (lam a * gap ν a) < c) :
+    ∀ᶠ n : ℕ in atTop, P[regret ν A n] ≤ c * log n := by
+  -- Every family has the means `(0, ∞)`, and `ν a` is the member of mean `μ a` of the `a`-th one.
+  have hmean (a : α) : (ν a)[id] = μ a := by
+    rw [hν a]
+    exact integral_id_inverseGaussianMeasure (hμ a) (hlam a)
+  have hpos (a : α) : 0 < (ν a)[id] := hmean a ▸ hμ a
+  have hmeans (a b : α) :
+      (ν b)[id] ∈ (inverseGaussianMeasure (m a) (lam a)).expFamilyMeans id := by
+    rw [expFamilyMeans_inverseGaussianMeasure (hm a) (hlam a)]
+    exact hpos b
+  have hdom (a : α) (Λ : Set ℝ) :
+      MGFDominatedOn id (ν a) id (inverseGaussianMeasure (ν a)[id] (lam a)) Λ := by
+    rw [hmean a, hν a]
+    exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
+  refine expFamilyTS_jeffreysPrior_regret_eventually_le_of_isRarelyUnderestimated h
+    (fun a _ ↦ hmeans a a)
+    (fun a _ ↦ by
+      rw [expFamily_natParam_inverseGaussianMeasure (hm a) (hlam a) (hpos a)]
+      exact hdom a _)
+    (fun a _ ↦ ⟨1, 1, (isProbabilityMeasure_expFamilyPosterior_inverseGaussianMeasure_jeffreysPrior
+      (hm a) (hlam a) one_ne_zero one_pos).ne_zero⟩)
+    (fun a _ ↦ hmeans a _) ?_
+    ((sum_gap_div_expFamilyDiv_inverseGaussianMeasure hm hlam hpos).trans_lt hc)
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  exact isRarelyUnderestimated_inverseGaussianMeasure_jeffreysPrior (hm _) (hlam _) (hpos _)
+    (hdom _ _) hx
+
+/-- **Asymptotic optimality of Thompson sampling with the Jeffreys prior for inverse Gaussian
+bandits with known shapes**: the conclusion of [KKM13, Theorem 1]. Let the law of every arm `a` be
+the inverse Gaussian law `inverseGaussianMeasure (μ a) (lam a)` of mean `μ a > 0` and shape
+`lam a > 0`. The expected regret of Thompson sampling with the Jeffreys priors of the inverse
+Gaussian families of shapes `lam a`, generated by any members `inverseGaussianMeasure (m a) (lam a)`
+with `m a > 0`, satisfies `E[R_n] / log n → ∑_{a : Δ_a > 0} 2 μ_a μ*² / (lam_a Δ_a)`, the
+Lai–Robbins constant of the inverse Gaussian bandits with these shapes. The Jeffreys priors are
+infinite below every mean, so that `tendsto_expFamilyTS_jeffreysPrior_regret_div_log` does not
+apply. -/
+theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_inverseGaussianMeasure (m : α → ℝ)
+    (hm : ∀ a, 0 < m a) (hlam : ∀ a, 0 < lam a) (hμ : ∀ a, 0 < μ a)
+    (hν : ∀ a, ν a = inverseGaussianMeasure (μ a) (lam a))
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ inverseGaussianMeasure (m a) (lam a))
+      fun a ↦ (inverseGaussianMeasure (m a) (lam a)).jeffreysPrior id) (Environment.bandit ν)
+      P) :
+    Tendsto (fun n : ℕ ↦ P[regret ν A n] / log n) atTop
+      (𝓝 (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+        2 * (ν a)[id] * (ν (bestArm ν))[id] ^ 2 / (lam a * gap ν a))) := by
+  have hmeans (a : α) := expFamilyMeans_inverseGaussianMeasure (hm a) (hlam a)
+  have himage (a : α) := image_expFamily_inverseGaussianMeasure (hm a) (hlam a)
+  have hpos {ν' : Kernel α ℝ} (hν' : ∀ a, ν' a ∈ (inverseGaussianMeasure (m a) (lam a)).expFamily id
+      '' interior (integrableExpSet id (inverseGaussianMeasure (m a) (lam a)))) (a : α) :
+      0 < (ν' a)[id] := by
+    have := Measure.integral_mem_expFamilyMeans_of_mem_image (hν' a)
+    rwa [hmeans] at this
+  have hmem (a : α) : ν a ∈ (inverseGaussianMeasure (m a) (lam a)).expFamily id ''
+      interior (integrableExpSet id (inverseGaussianMeasure (m a) (lam a))) := by
+    rw [himage]
+    exact ⟨μ a, hμ a, (hν a).symm⟩
+  rw [← sum_gap_div_expFamilyDiv_inverseGaussianMeasure hm hlam (hpos hmem)]
+  refine tendsto_integral_regret_div_log_of_forall_eventually_le
+    (fun a b ↦ (hmeans a).trans (hmeans b).symm) (fun ν' _ hν' c hc ↦ ?_) hmem h
+  -- The law of every arm of `ν'` is the inverse Gaussian law of its mean.
+  rw [sum_gap_div_expFamilyDiv_inverseGaussianMeasure hm hlam (hpos hν')] at hc
+  simp only [himage] at hν'
+  choose μ' hμ' hν'' using hν'
+  exact expFamilyTS_jeffreysPrior_regret_eventually_le_inverseGaussianMeasure m hm hlam hμ'
+    (fun a ↦ (hν'' a).symm) (IT.isAlgEnvSeq_trajMeasure _ _) hc
+
+/-- **Asymptotic optimality of Thompson sampling with the Jeffreys prior for inverse Gaussian
+bandits with known shapes**: the conclusion of [KKM13, Theorem 1]. Under the assumptions of
+`tendsto_expFamilyTS_jeffreysPrior_regret_div_log_inverseGaussianMeasure`, the expected regret is
+`c* log n + o(log n)`, where `c* = ∑_{a : Δ_a > 0} 2 μ_a μ*² / (lam_a Δ_a)` is the Lai–Robbins
+constant of the inverse Gaussian bandits with these shapes. -/
+theorem isLittleO_expFamilyTS_jeffreysPrior_regret_sub_mul_log_inverseGaussianMeasure (m : α → ℝ)
+    (hm : ∀ a, 0 < m a) (hlam : ∀ a, 0 < lam a) (hμ : ∀ a, 0 < μ a)
+    (hν : ∀ a, ν a = inverseGaussianMeasure (μ a) (lam a))
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ inverseGaussianMeasure (m a) (lam a))
+      fun a ↦ (inverseGaussianMeasure (m a) (lam a)).jeffreysPrior id) (Environment.bandit ν)
+      P) :
+    (fun n : ℕ ↦ P[regret ν A n] - (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
+        2 * (ν a)[id] * (ν (bestArm ν))[id] ^ 2 / (lam a * gap ν a)) * log n)
+      =o[atTop] fun n : ℕ ↦ log n :=
+  (isLittleO_sub_mul_iff_tendsto_div
+    ((eventually_gt_atTop 1).mono fun n hn ↦ (log_pos (by exact_mod_cast hn)).ne')).mpr
+    (tendsto_expFamilyTS_jeffreysPrior_regret_div_log_inverseGaussianMeasure m hm hlam hμ hν h)
+
+end InverseGaussianTS
 
 end LMLExplore.Bandits

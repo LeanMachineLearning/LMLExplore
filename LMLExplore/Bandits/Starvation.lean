@@ -6,8 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LaiRobbins
-import LMLExplore.Analysis.PSeries
-import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.SequentialLearning.DivergenceDecomposition
@@ -19,14 +17,14 @@ import LMLExplore.SequentialLearning.StoppedHistory
 The Lai–Robbins lower bound [LS, Theorem 16.2] says that a consistent algorithm has regret at least
 `L log n` up to lower order terms, where `L = ∑_{a : Δ_a > 0} Δ_a / d_inf(ν a, μ*)`. It accounts for
 the rounds spent on telling the arms apart. Suppose that the algorithm also *starves* the best arm
-`b` with a small probability: for some fixed `k`, `b` was pulled fewer than `k` times before round
-`n` with probability at least `x / n`. The rounds at which `b` is starved cost
-`Δ ∑_{t < n} x / t ≈ Δ x log n` in expectation, where `Δ` is the smallest gap of the other arms.
-Both costs are of order `log n`, and this file proves that they add up: the regret is at least
-`(L + x Δ) log n` up to lower order terms, so that the algorithm is not asymptotically optimal.
+`b`: for some fixed `k`, the expected number of rounds `t < n` before which `b` was pulled fewer
+than `k` times is at least `x log n`. At least that many rounds, up to `k` of them, play another
+arm, and they cost `Δ x log n`, where `Δ` is the smallest gap of the other arms. Both costs are of
+order `log n`, and this file proves that they add up: the regret is at least `(L + x Δ) log n` up to
+lower order terms. For `x > 0`, the algorithm is not asymptotically optimal.
 
-This applies to Thompson sampling with the Jeffreys prior for gamma arms of known shape
-(`Bandits/ThompsonSampling/Gamma/Basic.lean`).
+This applies to Thompson sampling with the Jeffreys prior for gamma arms of known shapes, when the
+best arm is unique (`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`).
 
 ## Main statements
 
@@ -41,18 +39,18 @@ This applies to Thompson sampling with the Jeffreys prior for gamma arms of know
   follow round `u n` in the runs that starve the best arm at that round.
 * `sum_gap_mul_integral_pullCount_add_le_integral_regret`: the regret is at least the regret before
   that time, plus `Δ` times the expected number of later rounds at which the best arm is starved.
-* `eventually_mul_log_le_integral_regret_of_le_measureReal_pullCount_lt`: the lower bound
+* `eventually_mul_log_le_integral_regret_of_mul_log_le_sum_measureReal`: the lower bound
   `liminf_n E[R_n] / log n ≥ L + x Δ` for unstructured classes of bandits.
-* `eventually_mul_log_le_integral_regret_expFamily_of_le_measureReal_pullCount_lt`: the same bound
+* `eventually_mul_log_le_integral_regret_expFamily_of_mul_log_le_sum_measureReal`: the same bound
   for arms in exponential families, with `L = ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*)`.
 
 ## Implementation notes
 
-The two costs add up because they are incurred at different times. With `u n = ⌊log n⌋`, stop a run
-at round `u n` if the best arm was pulled fewer than `k` times before it. A consistent algorithm
+The two costs add up because they are incurred at different times. With `u n = ⌊√(log n)⌋`, stop a
+run at round `u n` if the best arm was pulled fewer than `k` times before it. A consistent algorithm
 rarely stops, so that the change of measure still gives the Lai–Robbins constant for the pulls
 before the stop, while the rounds between `u n` and `n` at which the best arm is starved all come
-after the stop, and cost `Δ x (log n - log (u n))`, with `log (u n) = o(log n)`.
+after the stop, and cost `Δ (x log n - u n)`, with `u n = o(log n)`.
 
 ## References
 
@@ -381,26 +379,31 @@ theorem eventually_mul_log_le_integral_pullCount_ite_of_isConsistent {a : α}
 /-- **Lower bound on the regret of a consistent algorithm that starves the best arm.** Let `alg` be
 consistent over the bandits whose arm `a` has a law in `M a`, for sets `M a` of probability
 measures, and let `ν` be a bandit of that class in which all the arms other than `b` have gap at
-least `Δ > 0`. Suppose that, for some `x ≥ 0` and every large `n`, `b` was pulled fewer than `k`
-times before round `n` with probability at least `x / n`. Then
+least `Δ > 0`. Suppose that, for some `x` and every large `n`, the expected number of rounds `t < n`
+before which `b` was pulled fewer than `k` times is at least `x log n`. Then
 `liminf_n E[R_n] / log n ≥ ∑_{a : Δ_a > 0} Δ_a / d_inf(ν a, μ*) + x Δ`: for every `c` below the sum
 and every `c' < x Δ`, eventually `(c + c') log n ≤ E[R_n]`. -/
-theorem eventually_mul_log_le_integral_regret_of_le_measureReal_pullCount_lt [Fintype α]
+theorem eventually_mul_log_le_integral_regret_of_mul_log_le_sum_measureReal [Fintype α]
     (hM : ∀ a, ∀ Q ∈ M a, IsProbabilityMeasure Q) (halg : IsConsistent alg {ν | ∀ a, ν a ∈ M a})
-    (hν : ∀ a, ν a ∈ M a) (hΔ0 : 0 < Δ) (hΔ : ∀ a ≠ b, Δ ≤ gap ν a) {x : ℝ} (hx : 0 ≤ x)
-    (hstarve : ∀ᶠ n : ℕ in atTop, x / n ≤ (trajMeasure alg (Environment.bandit ν)).real
-      {ω | pullCount IT.action b n ω < k})
+    (hν : ∀ a, ν a ∈ M a) (hΔ0 : 0 < Δ) (hΔ : ∀ a ≠ b, Δ ≤ gap ν a) {x : ℝ}
+    (hstarve : ∀ᶠ n : ℕ in atTop, x * log n ≤ ∑ t ∈ range n,
+      (trajMeasure alg (Environment.bandit ν)).real {ω | pullCount IT.action b t ω < k})
     {c c' : ℝ} (hc : ENNReal.ofReal c < ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
       ENNReal.ofReal (gap ν a) / dInf (M a) (ν a) (⨆ b, (ν b)[id])) (hc' : c' < x * Δ) :
     ∀ᶠ n : ℕ in atTop, (c + c') * log n ≤
       ∫ ω, regret ν IT.action n ω ∂(trajMeasure alg (Environment.bandit ν)) := by
   set P := trajMeasure alg (Environment.bandit ν)
-  -- Step 1: the early stop at `u n = ⌊log n⌋` if the arm `b` was pulled fewer than `k` times
-  set u : ℕ → ℕ := fun n ↦ ⌊log n⌋₊
+  -- Step 1: the early stop at `u n = ⌊√(log n)⌋` if the arm `b` was pulled fewer than `k` times
+  set u : ℕ → ℕ := fun n ↦ ⌊√(log n)⌋₊
+  have hlog_tendsto : Tendsto (fun n : ℕ ↦ log n) atTop atTop :=
+    tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
   have hu' : Tendsto u atTop atTop :=
-    tendsto_nat_floor_atTop.comp (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
-  have hu : ∀ᶠ n in atTop, u n ≤ n := .of_forall fun n ↦
-    Nat.floor_le_of_le (log_le_self n.cast_nonneg)
+    tendsto_nat_floor_atTop.comp (tendsto_sqrt_atTop.comp hlog_tendsto)
+  have hu_le (n : ℕ) : (u n : ℝ) ≤ √(log n) := Nat.floor_le (sqrt_nonneg _)
+  have hu : ∀ᶠ n in atTop, u n ≤ n := by
+    filter_upwards [hlog_tendsto.eventually_ge_atTop 1] with n hn
+    have h1 : √(log n) ≤ log n := (sqrt_le_left (by linarith)).2 (by nlinarith)
+    exact_mod_cast (hu_le n).trans (h1.trans (log_le_self n.cast_nonneg))
   set T : ℕ → (ℕ → Round Unit α ℝ) → ℕ := fun n ω ↦
     if pullCount IT.action b (u n) ω < k then u n else n
   -- Step 2: the regret before the early stop
@@ -411,28 +414,26 @@ theorem eventually_mul_log_le_integral_regret_of_le_measureReal_pullCount_lt [Fi
     (fun _ _ _ ↦ integral_nonneg fun _ ↦ Nat.cast_nonneg _) _
     (fun a _ ha c hc ↦ eventually_mul_log_le_integral_pullCount_ite_of_isConsistent (hM a) halg
       hν ha hΔ0 hΔ k hu hu' hc) hc
-  -- Step 3: the regret after the early stop, `Δ x (log n - log (u n)) - Δ k` up to negligible terms
-  have hrest : ∀ᶠ n : ℕ in atTop, c' * log n ≤ Δ * (x * (log n - log (u n)) - k) := by
-    have h0 : Tendsto (fun n : ℕ ↦ Δ * x * (log (u n) / log n) + Δ * k / log n) atTop (𝓝 0) := by
-      simpa using (tendsto_log_natFloor_log_div_log.const_mul (Δ * x)).add
-        ((tendsto_const_nhds (x := Δ * k)).div_atTop
-          (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop))
-    filter_upwards [h0.eventually_le_const (sub_pos.2 hc'), eventually_ge_atTop 3] with n hn hn3
-    have hlog : 0 < log n := one_pos.trans_le (one_le_log_natCast_of_three_le hn3)
+  -- Step 3: the regret after the early stop, `Δ (x log n - u n - k)` up to negligible terms
+  have hrest : ∀ᶠ n : ℕ in atTop, c' * log n ≤ Δ * (x * log n - √(log n) - k) := by
+    have h0 : Tendsto (fun n : ℕ ↦ Δ * (√(log n))⁻¹ + Δ * k / log n) atTop (𝓝 0) := by
+      simpa using ((tendsto_inv_atTop_zero.comp
+        (tendsto_sqrt_atTop.comp hlog_tendsto)).const_mul Δ).add
+        ((tendsto_const_nhds (x := Δ * k)).div_atTop hlog_tendsto)
+    filter_upwards [h0.eventually_le_const (sub_pos.2 hc'), hlog_tendsto.eventually_gt_atTop 0]
+      with n hn hlog
     have h := mul_le_mul_of_nonneg_right hn hlog.le
-    rw [add_mul, mul_assoc, div_mul_cancel₀ _ hlog.ne', div_mul_cancel₀ _ hlog.ne'] at h
+    rw [add_mul, mul_assoc, inv_mul_eq_div, div_sqrt, div_mul_cancel₀ _ hlog.ne'] at h
     linarith
-  obtain ⟨N, hN⟩ := eventually_atTop.1 hstarve
-  filter_upwards [hstop, hrest, hu, hu'.eventually_ge_atTop N] with n h1 h2 hun huN
+  filter_upwards [hstop, hrest, hu, hstarve] with n h1 h2 hun hn
   refine le_trans ?_ (sum_gap_mul_integral_pullCount_add_le_integral_regret (P := P) hΔ0.le hΔ
     IT.measurable_action hun k)
-  have hsum : x * (log n - log (u n)) ≤
-      ∑ t ∈ Ico (u n) n, P.real {ω | pullCount IT.action b t ω < k} :=
-    calc x * (log n - log (u n)) ≤ x * ∑ t ∈ Ico (u n) n, (t : ℝ)⁻¹ := by
-          gcongr
-          exact log_sub_log_le_sum_Ico_inv _ _
-      _ = ∑ t ∈ Ico (u n) n, x / t := by simp_rw [mul_sum, div_eq_mul_inv]
-      _ ≤ _ := sum_le_sum fun t ht ↦ hN t (huN.trans (mem_Ico.1 ht).1)
+  have hsum : x * log n - √(log n) ≤
+      ∑ t ∈ Ico (u n) n, P.real {ω | pullCount IT.action b t ω < k} := by
+    have hle : ∑ t ∈ range (u n), P.real {ω | pullCount IT.action b t ω < k} ≤ u n := by
+      simpa using sum_le_card_nsmul (range (u n)) _ 1 fun _ _ ↦ measureReal_le_one
+    rw [← sum_range_add_sum_Ico _ hun] at hn
+    linarith [hu_le n]
   have h3 := mul_le_mul_of_nonneg_left (sub_le_sub_right hsum (k : ℝ)) hΔ0.le
   rw [add_mul]
   exact add_le_add h1 (h2.trans h3)
@@ -442,19 +443,19 @@ families.** Let `alg` be consistent over the bandits with at least two arms whos
 in the exponential family of `ρ a`, a member `(ρ a)_η` with `η` in the interior of
 `integrableExpSet id (ρ a)`. Let `ν` be a bandit of that class in which all the arms other than `b`
 have gap at least `Δ > 0`, and whose largest mean `μ*` is a mean of the family of every arm with
-positive gap. Suppose that, for some `x ≥ 0` and every large `n`, `b` was pulled fewer than `k`
-times before round `n` with probability at least `x / n`. Then
+positive gap. Suppose that, for some `x` and every large `n`, the expected number of rounds `t < n`
+before which `b` was pulled fewer than `k` times is at least `x log n`. Then
 `liminf_n E[R_n] / log n ≥ ∑_{a : Δ_a > 0} Δ_a / d_{ρ a}(μ_a, μ*) + x Δ`: for every `c` below that
 constant, eventually `c log n ≤ E[R_n]`. -/
-theorem eventually_mul_log_le_integral_regret_expFamily_of_le_measureReal_pullCount_lt
+theorem eventually_mul_log_le_integral_regret_expFamily_of_mul_log_le_sum_measureReal
     [Fintype α] [Nontrivial α] {ρ : α → Measure ℝ}
     (halg : IsConsistent alg
       {ν | ∀ a, ν a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a))})
     (hν : ∀ a, ν a ∈ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a)))
     (hμs : ∀ a, 0 < gap ν a → (ν (bestArm ν))[id] ∈ (ρ a).expFamilyMeans id)
-    (hΔ0 : 0 < Δ) (hΔ : ∀ a ≠ b, Δ ≤ gap ν a) {x : ℝ} (hx : 0 ≤ x)
-    (hstarve : ∀ᶠ n : ℕ in atTop, x / n ≤ (trajMeasure alg (Environment.bandit ν)).real
-      {ω | pullCount IT.action b n ω < k})
+    (hΔ0 : 0 < Δ) (hΔ : ∀ a ≠ b, Δ ≤ gap ν a) {x : ℝ}
+    (hstarve : ∀ᶠ n : ℕ in atTop, x * log n ≤ ∑ t ∈ range n,
+      (trajMeasure alg (Environment.bandit ν)).real {ω | pullCount IT.action b t ω < k})
     {c : ℝ} (hc : c < ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a),
       gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id] + x * Δ) :
     ∀ᶠ n : ℕ in atTop, c * log n ≤
@@ -472,11 +473,11 @@ theorem eventually_mul_log_le_integral_regret_expFamily_of_le_measureReal_pullCo
   -- split the slack between the two terms
   set ε := (L + x * Δ - c) / 2 with hε_def
   have hε : 0 < ε := by linarith
-  have h := eventually_mul_log_le_integral_regret_of_le_measureReal_pullCount_lt (b := b)
+  have h := eventually_mul_log_le_integral_regret_of_mul_log_le_sum_measureReal (b := b)
     (M := fun a ↦ (ρ a).expFamily id '' interior (integrableExpSet id (ρ a)))
     (fun a _ hQ ↦ Measure.isProbabilityMeasure_of_mem_image_expFamily
       (Set.mem_range_of_mem_image _ _ (hν a)) (Set.image_mono interior_subset hQ))
-    halg hν hΔ0 hΔ hx hstarve (c := L - ε) (c' := x * Δ - ε)
+    halg hν hΔ0 hΔ hstarve (c := L - ε) (c' := x * Δ - ε)
     (by rw [sum_ofReal_gap_div_dInf_expFamily hν hμs, ← hL_def, ENNReal.ofReal_lt_ofReal_iff hL]
         linarith)
     (by linarith)

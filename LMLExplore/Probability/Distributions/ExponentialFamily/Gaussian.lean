@@ -88,6 +88,8 @@ Fixed variance, statistic `id`:
   tends to `-∞` or `∞`.
 * `LMLExplore.expFamilyRate_gaussianReal`: for `v ≠ 0`, the extended divergence is
   `dbar(x, μ) = (x - μ)² / (2 v)`.
+* `LMLExplore.expFamilyPairCost_gaussianReal`: for `v ≠ 0` and nonnegative weights, the cost of
+  moving `μ₁` and `μ₂` to their weighted mean is `w₁ w₂ (μ₁ - μ₂)² / (2 v (w₁ + w₂))`.
 * `LMLExplore.expFamilyUpper_gaussianReal`, `LMLExplore.expFamilyUpper_top_gaussianReal`: for
   `v ≠ 0`, the upper confidence level is `U(x, c) = x + √(2 v c)` for finite `c`, and
   `U(x, ∞) = ∞`. `LMLExplore.expFamilyUpper_ofReal_gaussianReal` is the finite case for a real
@@ -108,7 +110,7 @@ Fixed mean, statistic `x ↦ (x - m) ^ 2`:
   of the exponential family of `𝒩(m, v)` is `𝒩(m, v / (1 - 2 v η))`.
 * `LMLExplore.deriv_cgf_sub_sq_gaussianReal`: the mean map of the family is
   `η ↦ v / (1 - 2 v η)` on `2 v η < 1`.
-* `LMLExplore.not_ae_eq_const_sub_sq_gaussianReal`: for `v ≠ 0`, `x ↦ (x - m) ^ 2` is not almost
+* `LMLExplore.not_ae_eq_const_sub_sq_gaussianReal`: for `v ≠ 0`, `x ↦ (x - x₀) ^ 2` is not almost
   everywhere constant under `𝒩(m, v)`.
 * `LMLExplore.expFamilyMeans_sub_sq_gaussianReal`: for `v ≠ 0`, the means of the family are
   `(0, ∞)`.
@@ -283,6 +285,22 @@ theorem expFamilyRate_gaussianReal (m : ℝ) (hv : v ≠ 0) (x μ : ℝ) :
   rw [Measure.expFamilyRate_eq_ofReal_expFamilyDiv (mem_expFamilyMeans_gaussianReal m hv x)
     (mem_expFamilyMeans_gaussianReal m hv μ), expFamilyDiv_gaussianReal m hv]
 
+/-- For `v ≠ 0` and nonnegative weights, the cost of moving two means `μ₁` and `μ₂` to their
+weighted mean, in the exponential family of `𝒩(m, v)`, is `w₁ w₂ (μ₁ - μ₂)² / (2 v (w₁ + w₂))`. -/
+@[simp]
+theorem expFamilyPairCost_gaussianReal (m : ℝ) (hv : v ≠ 0) {w₁ w₂ : ℝ} (hw₁ : 0 ≤ w₁)
+    (hw₂ : 0 ≤ w₂) (μ₁ μ₂ : ℝ) :
+    (gaussianReal m v).expFamilyPairCost id μ₁ μ₂ w₁ w₂ =
+      w₁ * w₂ * (μ₁ - μ₂) ^ 2 / (2 * v * (w₁ + w₂)) := by
+  rcases (add_nonneg hw₁ hw₂).eq_or_lt with hw | hw
+  · obtain ⟨rfl, rfl⟩ : w₁ = 0 ∧ w₂ = 0 := ⟨by linarith, by linarith⟩
+    simp [Measure.expFamilyPairCost_eq_zero]
+  · have hv' : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv
+    rw [Measure.expFamilyPairCost_def, expFamilyDiv_gaussianReal m hv,
+      expFamilyDiv_gaussianReal m hv]
+    field_simp
+    ring
+
 /-- For `v ≠ 0` and a finite budget `c`, the upper confidence level of the exponential family of
 `𝒩(m, v)` is `U(x, c) = x + √(2 v c)`, the index of asymptotically optimal UCB. -/
 @[simp]
@@ -445,18 +463,18 @@ theorem deriv_cgf_sub_sq_gaussianReal (m : ℝ) (v : ℝ≥0) (hη : 2 * v * η 
     Real.coe_toNNReal _ (by positivity)]
   ring
 
-/-- For `v ≠ 0`, the squared deviation `x ↦ (x - m) ^ 2` is not almost everywhere constant under
-`𝒩(m, v)`: it takes each value at most at two points, and the Gaussian law has no atoms. This is
-the nondegeneracy assumption of the mean parametrization of the exponential family of `𝒩(m, v)`
-with this statistic. -/
-lemma not_ae_eq_const_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (c : ℝ) :
-    ¬ (fun x ↦ (x - m) ^ 2) =ᵐ[gaussianReal m v] fun _ ↦ c := by
+/-- For `v ≠ 0`, the squared deviation `x ↦ (x - x₀) ^ 2` from any point `x₀` is not almost
+everywhere constant under `𝒩(m, v)`: it takes each value at most at two points, and the Gaussian law
+has no atoms. This is the nondegeneracy assumption of the mean parametrization of the exponential
+family of `𝒩(m, v)` with this statistic. -/
+lemma not_ae_eq_const_sub_sq_gaussianReal (x₀ m : ℝ) (hv : v ≠ 0) (c : ℝ) :
+    ¬ (fun x ↦ (x - x₀) ^ 2) =ᵐ[gaussianReal m v] fun _ ↦ c := by
   have := nullSingletonClass_gaussianReal (μ := m) hv
   intro h
   obtain ⟨x, hx, hx₁, hx₂⟩ :=
-    (h.and ((Measure.ae_ne _ (m + √c)).and (Measure.ae_ne _ (m - √c)))).exists
-  have hx' : (x - m) ^ 2 = c := hx
-  have hc : (x - m) ^ 2 = √c ^ 2 := by rw [sq_sqrt (hx' ▸ sq_nonneg _), hx']
+    (h.and ((Measure.ae_ne _ (x₀ + √c)).and (Measure.ae_ne _ (x₀ - √c)))).exists
+  have hx' : (x - x₀) ^ 2 = c := hx
+  have hc : (x - x₀) ^ 2 = √c ^ 2 := by rw [sq_sqrt (hx' ▸ sq_nonneg _), hx']
   rcases sq_eq_sq_iff_eq_or_eq_neg.1 hc with h' | h'
   · exact hx₁ (by linarith)
   · exact hx₂ (by linarith)
@@ -511,7 +529,7 @@ theorem natParam_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (hμ : 0 < μ) :
     (gaussianReal m v).natParam (fun x ↦ (x - m) ^ 2) μ = ((v : ℝ)⁻¹ - μ⁻¹) / 2 := by
   have h := two_mul_mul_inv_sub_inv_lt_one hv hμ
   have h_deriv := deriv_cgf_sub_sq_gaussianReal_natParam m hv hμ
-  rw [← h_deriv, Measure.natParam_deriv_cgf (not_ae_eq_const_sub_sq_gaussianReal m hv)
+  rw [← h_deriv, Measure.natParam_deriv_cgf (not_ae_eq_const_sub_sq_gaussianReal m m hv)
     ((mem_interior_integrableExpSet_sub_sq_gaussianReal m hv).2 h), h_deriv]
 
 /-- For `v ≠ 0`, the member of mean `μ > 0` of the exponential family of `𝒩(m, v)` with statistic
@@ -539,7 +557,7 @@ theorem expFamilyDiv_sub_sq_gaussianReal (m : ℝ) (hv : v ≠ 0) (hμ : 0 < μ)
     rwa [expFamilyMeans_sub_sq_gaussianReal m one_ne_zero]
   -- `𝒩(m, v)` is the member of mean `v` of the family of `𝒩(m, 1)`.
   rw [← Real.toNNReal_coe (r := v), ← expFamily_natParam_sub_sq_gaussianReal m one_ne_zero hv',
-    Measure.expFamilyDiv_expFamily (not_ae_eq_const_sub_sq_gaussianReal m one_ne_zero)
+    Measure.expFamilyDiv_expFamily (not_ae_eq_const_sub_sq_gaussianReal m m one_ne_zero)
       (interior_subset (Measure.natParam_mem_interior_integrableExpSet (h_means hv')))
       (h_means hμ) (h_means hμ'),
     ← Measure.expFamilyDiv_id_map (by fun_prop), gaussianReal_map_sub_sq,

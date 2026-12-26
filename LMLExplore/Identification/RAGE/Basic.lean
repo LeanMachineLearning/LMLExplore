@@ -30,8 +30,9 @@ plays each arm `a` of its support `⌈c_r w(a)⌉` times, where
 `θ̂_r` of `θ` from the observations of the phase only (`RAGE.estimate`) and keeps the answers
 `i ∈ S_r` with `⟪z j - z i, θ̂_r⟫ < ε_r` for every `j ∈ S_r` (`RAGE.elim`). It stops when at most
 one answer is active, and outputs it. The design `w S` is a parameter: an XY-optimal design
-minimizes `ρ(S)`, which governs the sample complexity [FJJR19], while the correctness below holds
-for every design whose XY-value is finite, that is, whose design operator has the differences of
+minimizes `ρ(S)`, which governs the sample complexity [FJJR19]
+(`LMLExplore/Identification/RAGE/SampleComplexity.lean`), while the correctness below holds for
+every design whose XY-value is finite, that is, whose design operator has the differences of
 the active answers in its range (`RAGE.xyValue_ne_top_iff`).
 
 **Correctness** (the correctness part of [FJJR19, Theorem 2]). Since the pulls of a phase are
@@ -69,8 +70,9 @@ In the namespace `LMLExplore.Identification`:
 
 ## Main statements
 
-* `RAGE.xyValue_le_ofReal_iff`, `RAGE.xyValue_ne_top_iff`: the XY-value is at most `c ≥ 0` iff
-  the differences of the answers lie in the range of the design operator with weighted norms at
+* `RAGE.xyValue_le_iff`, `RAGE.xyValue_le_ofReal_iff`, `RAGE.xyValue_ne_top_iff`: the XY-value is
+  at most `c` iff the squared norms `invNormSq` of the differences of the answers are; it is at most
+  a real `c ≥ 0` iff the differences lie in the range of the design operator with weighted norms at
   most `c`, and it is finite iff they lie in that range.
 * `RAGE.mem_activeSet_succ_iff`: the answers kept at the end of phase `r`.
 * `RAGE.mem_activeSet_succ_of_forall_inner_sub_lt`,
@@ -147,6 +149,15 @@ lemma xyValue_def (w : StdSimplex ℝ α) (S : Finset ι) :
     xyValue φ z w S = gValue ((fun p : ι × ι ↦ z p.1 - z p.2) '' ↑(S ×ˢ S)) (w.map φ) := (rfl)
 
 variable {φ z}
+
+/-- The XY-value of a design is at most `c` iff the squared norm `‖z i - z j‖²_{V(w)⁻¹}` of the
+difference of every two answers of `S` is at most `c`. -/
+lemma xyValue_le_iff {w : StdSimplex ℝ α} {S : Finset ι} {c : ℝ≥0∞} :
+    xyValue φ z w S ≤ c ↔ ∀ i ∈ S, ∀ j ∈ S,
+      invNormSq (designOperator (w.map φ) : E →ₗ[ℝ] E) (z i - z j) ≤ c := by
+  simp only [xyValue_def, gValue_eq_iSup_invNormSq, iSup₂_le_iff, Set.forall_mem_image,
+    coe_product, Set.mem_prod, mem_coe, Prod.forall, and_imp]
+  exact ⟨fun h i hi j hj ↦ h i j hi hj, fun h i j hi hj ↦ h i hi j hj⟩
 
 /-- The XY-value of a design is at most `c ≥ 0` iff the difference of every two answers of `S`
 lies in the range of the design operator with weighted norm at most `c`. -/
