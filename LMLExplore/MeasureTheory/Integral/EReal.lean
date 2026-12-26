@@ -94,6 +94,8 @@ adapted from a step of
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_add_const`: under a probability measure, the extended integral of
+  `f + c`, for a constant `c ≠ ⊥, ⊤`, is that of `f` plus `c`.
 * `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
   `log (c * f)`, for a constant `c ≠ 0, ∞`, is that of `log f` plus `log c`.
 * `MeasureTheory.eintegral_log_ofReal_mul_pow_toNat`: under a probability measure, the extended
@@ -410,18 +412,22 @@ theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace �
   filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
   exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
 
+/-- Under a probability measure, the extended integral of `f + c`, for a constant `c ≠ ⊥, ⊤`, is
+the extended integral of `f` plus `c`. -/
+theorem eintegral_add_const {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → EReal} (hf : AEMeasurable f μ) {c : EReal} (hc_bot : c ≠ ⊥)
+    (hc_top : c ≠ ⊤) : ∫ᵉ x, f x + c ∂μ = ∫ᵉ x, f x ∂μ + c := by
+  rw [eintegral_add' hf aemeasurable_const (by simpa) (by simpa)]
+  simp
+
 /-- Under a probability measure, the extended integral of `log (c * f)`, for a constant
 `c ≠ 0, ∞`, is the extended integral of `log f` plus `log c`. -/
 theorem eintegral_log_const_mul {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     [IsProbabilityMeasure μ] {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
     (hf : AEMeasurable f μ) :
     ∫ᵉ x, ENNReal.log (c * f x) ∂μ = ∫ᵉ x, ENNReal.log (f x) ∂μ + ENNReal.log c := by
-  have hconst : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by
-    rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
   simp_rw [ENNReal.log_mul_add, add_comm (ENNReal.log c)]
-  rw [eintegral_add' (f := fun x ↦ ENNReal.log (f x)) (g := fun _ ↦ ENNReal.log c)
-    (ENNReal.measurable_log.comp_aemeasurable hf) aemeasurable_const (by simp [hconst, hc])
-    (by simp [hconst, hc₀]), hconst]
+  exact eintegral_add_const (ENNReal.measurable_log.comp_aemeasurable hf) (by simpa) (by simpa)
 
 /-- **The expected logarithm of a geometric function of a random time.** Under a probability
 measure, for an a.e.-measurable `f` with values in `WithTop ℕ` and with a finite mean, and for
