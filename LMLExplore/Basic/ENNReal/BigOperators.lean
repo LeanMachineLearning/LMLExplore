@@ -33,6 +33,8 @@ import Mathlib.Algebra.BigOperators.Intervals
   bound for two independent events.
 * `ENNReal.one_sub_prod_le_sum_one_sub`: `1 - ∏ i ∈ s, m i ≤ ∑ i ∈ s, (1 - m i)`, the union
   bound for independent events of probabilities `1 - m i`.
+* `ENNReal.prod_add_add_one_le`: `∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)` for
+  `u i ≤ 1`: adding the `v i` to the factors increases the product most at `u = 1`.
 * `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `m ≤ n`, the sum of the gaps
   `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n` telescopes:
   `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`.
@@ -42,6 +44,12 @@ import Mathlib.Algebra.BigOperators.Intervals
   `ENNReal.sum_div_card_le_sum_div_card_of_forall_ge`: enlarging a finite set by elements whose
   values are at least the mean `(∑ i ∈ s, f i) / #s` does not decrease the mean, and enlarging it
   by elements whose values are at most the mean does not increase it.
+
+## Implementation notes
+
+`prod_add_add_one_le` is adapted from the lemma of the same name for real numbers in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Integral/PiGeometricMixture.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -130,6 +138,38 @@ lemma one_sub_prod_le_sum_one_sub {ι : Type*} (s : Finset ι) (m : ι → ℝ�
   | insert j s hj ih =>
     rw [Finset.prod_insert hj, Finset.sum_insert hj]
     exact (one_sub_mul_le_one_sub_add_one_sub _ _).trans (by gcongr)
+
+/-- For numbers `u i ≤ 1`, the increase of the product `∏ i ∈ s, u i` when numbers `v i` are added
+to its factors is largest at `u = 1`:
+`∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)`. -/
+lemma prod_add_add_one_le {ι : Type*} (s : Finset ι) {u v : ι → ℝ≥0∞}
+    (hu : ∀ i ∈ s, u i ≤ 1) :
+    ∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i) := by
+  classical
+  induction s using Finset.cons_induction with
+  | empty => simp
+  | cons a s ha ih =>
+    have hs (i : ι) (hi : i ∈ s) : i ∈ Finset.cons a s ha := Finset.mem_cons_of_mem hi
+    have h := ih fun i hi ↦ hu i (hs i hi)
+    have hU : ∏ i ∈ s, u i ≤ 1 := Finset.prod_le_one fun i hi ↦ hu i (hs i hi)
+    have hW : 1 ≤ ∏ i ∈ s, (1 + v i) := Finset.one_le_prod fun i _ ↦ le_self_add
+    rw [Finset.prod_cons, Finset.prod_cons, Finset.prod_cons]
+    obtain ⟨a', ha'⟩ := exists_add_of_le (hu a (Finset.mem_cons_self a s))
+    rcases eq_or_ne (v a) ∞ with hv | hv
+    · have htop : (1 + v a) * ∏ i ∈ s, (1 + v i) = ∞ := by
+        rw [hv, add_top, ENNReal.top_mul (zero_lt_one.trans_le hW).ne']
+      rw [htop, add_top]
+      exact le_top
+    refine (ENNReal.add_le_add_iff_right hv).1 ?_
+    calc (u a + v a) * ∏ i ∈ s, (u i + v i) + 1 + v a
+    _ = (u a + v a) * ∏ i ∈ s, (u i + v i) + (u a + a') + v a := by rw [← ha']
+    _ = (u a + v a) * (∏ i ∈ s, (u i + v i) + 1) + a' * 1 := by ring
+    _ ≤ (u a + v a) * (∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)) + a' * ∏ i ∈ s, (1 + v i) := by gcongr
+    _ = u a * ∏ i ∈ s, u i + (u a + a' + v a) * ∏ i ∈ s, (1 + v i) + v a * ∏ i ∈ s, u i := by ring
+    _ ≤ _ := by
+      rw [← ha']
+      gcongr
+      exact mul_le_of_le_one_right' hU
 
 /-- For `m ≤ n`, the gaps `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n`
 telescope: `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`. -/

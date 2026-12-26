@@ -14,7 +14,7 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
