@@ -6,17 +6,20 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.Design.Saturation
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.CountableSample
+import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
@@ -42,6 +45,11 @@ of an `n`-sample e-variable under it by the weighted geometric mean of its expec
 products. Along geometric mixtures the divergence `klIntegral Q` is affine, since the
 log-likelihood ratios are (`llr_withDensity_ae_eq`).
 
+The i.i.d. saturation is the design saturation `ProbabilityTheory.designSaturation` of
+`LMLExplore.EValues.BipolarRate.Design.Saturation` for one source
+(`ProbabilityTheory.mem_designSaturation_iff_of_unique`). Its properties that hold for several
+sources, such as the solidity and the case of the empty null, are deduced from the general case.
+
 For a null of probability measures, the `n`-sample nulls of `S₁` and of the probability measures
 of its saturation have the same e-variables, for every `n`. For a probability measure `Q₁` and a
 null of measures of mass at most one, the bipolar rate `d = bipolarRate Q₁ S₁` is at most
@@ -52,12 +60,14 @@ largest e-power under a probability measure vanishes exactly on the effective nu
 (`maxEPower_eq_zero_iff_mem_effectiveSet`): this is the equivalence of conditions (2) and (4) of
 [RR26, Theorem 3.14], written with the saturation.
 
-A probability measure `Q` is in the saturation of its conditional laws `Q[|F i]` given
-pairwise independent events `F i`, for `i` in an infinite type, whose probabilities are bounded
-away from `0`, as in the proof of [Ram26, Example 4.21]: the products `E i` of `n` copies of the
-events `F i` are pairwise independent under `Q ^ n`, so that
-the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
-(`ProbabilityTheory.tendsto_cond_apply_of_pairwise`), and these are the products `Q[|F i] ^ n`.
+For σ-finite members `P i` of the null and a countably generated filter, a finite measure `R` with
+`R s ≤ liminf (P i s)` for every measurable set `s` is in the saturation, since these bounds pass to
+the finite products (`MeasureTheory.measure_pi_le_liminf_measure_pi`). This has two cases. On a
+countable space, the members of the pointwise closure of a null are pointwise limits of sequences,
+and Fatou's lemma gives the bounds. A probability measure `Q` is in the saturation of its
+conditional laws `Q[|F i]` given pairwise independent events `F i`, for `i` in an infinite type,
+whose probabilities are bounded away from `0`, as in the proof of [Ram26, Example 4.21]: these laws
+converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
 
 ## Main definitions
 
@@ -71,6 +81,9 @@ the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
   singletons, the saturation of a null of measures of mass at most one contains its pointwise
   closure [DS26, Theorem 4.14].
+* `ProbabilityTheory.mem_iidSaturation_of_measure_le_liminf`: the saturation of a null of σ-finite
+  measures contains the finite measures `R` with `R s ≤ liminf (P i s)` for every measurable set
+  `s`, for `P i` eventually in the null along a countably generated filter.
 * `ProbabilityTheory.mem_iidSaturation_range_cond`: a probability measure is in the saturation of
   its conditional laws given pairwise independent events of probabilities bounded away from `0`
   (generalizing the proof of [Ram26, Example 4.21]).
@@ -86,6 +99,10 @@ the conditional laws `(Q ^ n)[|E i]` converge setwise to `Q ^ n`
   divergence to every member of the saturation.
 * `ProbabilityTheory.bipolarRate_eq_zero_iff_mem_iidSaturation`: the bipolar rate is zero exactly
   when the alternative is in the saturation (part of [RR26, Theorem 3.14]).
+* `ProbabilityTheory.mem_designSaturation_iff_of_unique`: with one source, a family is in the design
+  saturation of a set of instances exactly when its measure is in the i.i.d. saturation of the laws
+  of the source.
+* `ProbabilityTheory.iidSaturation_empty`: the i.i.d. saturation of `∅` is `{0}`.
 
 ## Implementation notes
 
@@ -93,6 +110,9 @@ As in [EVR26, Note 43], the saturation is a set of finite measures, not of proba
 and `n = 0` is excluded from its definition. The divergence is Statlib's `klIntegral`, with no
 correction for the mass: Mathlib's `klDiv Q₁ R` is smaller by the missing mass `1 - R univ`, and
 the bipolar rate can exceed it on a member of mass below one [EVR26, Note 43, Example 3].
+`ProbabilityTheory.mem_designSaturation_iff_of_unique` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Saturation.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the instances are σ-finite.
 The statements and proofs are adapted from `EValuesResearch/Results/PartitionRate.lean`,
 `EValuesResearch/Results/Saturation.lean`, `EValuesResearch/Results/SaturationAux.lean` and
 `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
@@ -101,6 +121,16 @@ API of LMLExplore. `ProbabilityTheory.mem_iidSaturation_range_cond` is adapted f
 `bipolarRate_lawQ_eq_zero` in `Ramdas2026Complete/Ram2026/Example4_21.lean` at commit `9770e47` of
 `RemyDegenne/Ramdas2026Complete` (Apache 2.0), stated there for the laws of [Ram26, Example 4.21]
 only.
+
+`ProbabilityTheory.mem_iidSaturation_of_measure_le_liminf` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/SaturationLimit.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the null consists of probability measures.
+It fails along a general filter, unlike `ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`
+for one observation. In the example of the implementation notes of
+`LMLExplore.MeasureTheory.Measure.SetwiseConvergence`, the uniform measure `μ` on the circle is a
+setwise limit of members of the null of the probability measures carried by a coset of `H`, and
+`∞ * 𝟙{x 0 - x 1 ∉ H}` is an e-variable for two observations with an infinite expectation under the
+product of two copies of `μ`.
 
 ## References
 
@@ -144,13 +174,47 @@ Proposition 1]. -/
 theorem subset_iidSaturation (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) : S₁ ⊆ iidSaturation S₁ :=
   fun P hP ↦ ⟨hS₁ P hP, fun _ _ ↦ subset_effectiveSet (pi_mem_sampleNull hP)⟩
 
+/-- **One source.** With one source, a family is in the design saturation of a set `Λ` of instances
+exactly when the measure of the source is in the i.i.d. saturation of the laws of the source in
+`Λ`. -/
+theorem mem_designSaturation_iff_of_unique {α : Type*} [Unique α] [Fintype α]
+    {Λ : Set (α → Measure 𝓧)} {S : α → Measure 𝓧} :
+    S ∈ designSaturation Λ ↔ S default ∈ iidSaturation ((fun ν ↦ ν default) '' Λ) := by
+  -- the tables of a design are, up to relabelling, the samples of its observations of the source
+  have key (n : α → ℕ) : designLaw S n ∈ effectiveSet ((fun ν ↦ designLaw ν n) '' Λ) ↔
+      (Measure.pi fun _ : Fin (n default) ↦ S default) ∈
+        effectiveSet (sampleNull ((fun ν ↦ ν default) '' Λ) (n default)) := by
+    rw [← mapNull_designLaw_unique, ← (measurePreserving_designLaw_unique S n).map_eq,
+      MeasurableEquiv.map_mem_effectiveSet_mapNull_iff]
+  rw [mem_designSaturation_iff, mem_iidSaturation_iff, Unique.forall_iff]
+  refine and_congr_right fun _ ↦ ⟨fun h n hn ↦ (key fun _ ↦ n).1 (h _ fun h0 ↦ hn ?_),
+    fun h n hn ↦ (key n).2 (h _ fun h0 ↦ hn ?_)⟩
+  · simpa using congrFun h0 default
+  · exact funext (Unique.forall_iff.2 h0)
+
+/-- The i.i.d. saturation of a null `S₁` is the design saturation for one source, whose laws are the
+members of `S₁`. -/
+theorem const_mem_designSaturation_iff {α : Type*} [Unique α] [Fintype α] :
+    (fun _ : α ↦ R) ∈ designSaturation ((fun P _ ↦ P) '' S₁) ↔ R ∈ iidSaturation S₁ := by
+  simp [mem_designSaturation_iff_of_unique, image_image]
+
+/-- The measure `0` is in the i.i.d. saturation of every null. -/
+@[simp]
+theorem zero_mem_iidSaturation (S₁ : Set (Measure 𝓧)) : (0 : Measure 𝓧) ∈ iidSaturation S₁ :=
+  const_mem_designSaturation_iff.1 (zero_mem_designSaturation ((fun P (_ : Unit) ↦ P) '' S₁))
+
+/-- The i.i.d. saturation of the empty null contains only the measure `0`. -/
+@[simp]
+theorem iidSaturation_empty : iidSaturation (∅ : Set (Measure 𝓧)) = {0} := by
+  ext R
+  simp [← const_mem_designSaturation_iff (α := Unit), funext_iff]
+
 /-- **The i.i.d. saturation is solid** [EVR26, Note 43, Proposition 1]: a measure below a member
 is a member, as the effective nulls are solid and the product of finite measures is monotone. -/
 theorem isLowerSet_iidSaturation : IsLowerSet (iidSaturation S₁) := by
   intro R R' hR'R hR
-  have := hR.1
-  exact ⟨isFiniteMeasure_of_le R hR'R, fun n hn ↦
-    mem_effectiveSet_of_le (hR.2 n hn) (Measure.pi_mono fun _ ↦ hR'R)⟩
+  rw [← const_mem_designSaturation_iff (α := Unit)] at hR ⊢
+  exact isLowerSet_designSaturation (fun _ ↦ hR'R) hR
 
 /-- A measure below a member of the i.i.d. saturation is a member. -/
 theorem mem_iidSaturation_of_le (hR : R ∈ iidSaturation S₁) (hR' : R' ≤ R) :
@@ -165,6 +229,16 @@ theorem measure_univ_le_one_of_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, P univ
   have h := mem_effectiveSet_iff.1 (hR.2 1 one_ne_zero) 1
     (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ 1))
   simpa [Measure.pi_univ] using h
+
+/-- **Lower setwise limits are in the i.i.d. saturation.** Let `P i` be eventually in a null `S₁` of
+σ-finite measures along a countably generated filter. A finite measure `R` with
+`R s ≤ liminf (P i s)` for every measurable set `s` is in the i.i.d. saturation of `S₁`. -/
+theorem mem_iidSaturation_of_measure_le_liminf {ι : Type*} {l : Filter ι} [l.NeBot]
+    [l.IsCountablyGenerated] [IsFiniteMeasure R] {P : ι → Measure 𝓧}
+    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hP : ∀ᶠ i in l, P i ∈ S₁)
+    (h : ∀ s, MeasurableSet s → R s ≤ liminf (fun i ↦ P i s) l) : R ∈ iidSaturation S₁ :=
+  mem_iidSaturation_iff.2 ⟨inferInstance, fun n _ ↦
+    pi_mem_effectiveSet_sampleNull_of_measure_le_liminf hS₁ hP h n⟩
 
 /-- **The pointwise closure lies in the i.i.d. saturation** [DS26, Theorem 4.14]. On a
 countable space with measurable singletons, for a null `S₁` of measures of mass at most one, the
@@ -185,23 +259,15 @@ theorem mem_iidSaturation_range_cond {ι : Type*} [Infinite ι] (Q : Measure �
     (hindep : Pairwise fun i j ↦ IndepSet (F i) (F j) Q) {c : ℝ≥0∞} (hc : c ≠ 0)
     (hcF : ∀ᶠ i in cofinite, c ≤ Q (F i)) :
     Q ∈ iidSaturation (range fun i ↦ Q[|F i]) := by
-  refine ⟨inferInstance, fun n _ ↦ ?_⟩
-  set μ := Measure.pi fun _ : Fin n ↦ Q
-  -- Step 1: the `n`-fold products `E i` of the events `F i` are pairwise independent under `μ`
-  set E : ι → Set (Fin n → 𝓧) := fun i ↦ univ.pi fun _ ↦ F i
-  have hE (i : ι) : MeasurableSet (E i) := .univ_pi fun _ ↦ hF i
-  have hμE (i : ι) : μ (E i) = Q (F i) ^ n := by simp [μ, E, Measure.pi_pi]
-  have hindepE : Pairwise fun i j ↦ IndepSet (E i) (E j) μ := fun i j hij ↦ by
-    refine (indepSet_iff_measure_inter_eq_mul (hE i) (hE j) μ).2 ?_
-    simp only [hμE, μ, E, ← pi_inter_distrib, Measure.pi_pi, (hindep hij).measure_inter_eq_mul,
-      Finset.prod_const, Finset.card_univ, Fintype.card_fin, mul_pow]
-  -- Step 2: the conditional laws `Q[|F i] ^ n = μ[|E i]` converge setwise to `μ`
-  refine mem_effectiveSet_of_tendsto (l := cofinite)
-    (μs := fun i ↦ Measure.pi fun _ : Fin n ↦ Q[|F i])
-    (.of_forall fun i ↦ subset_effectiveSet (pi_mem_sampleNull (mem_range_self i))) fun A hA ↦ ?_
-  simp_rw [Measure.pi_cond fun _ ↦ measure_ne_top Q _]
-  exact tendsto_cond_apply_of_pairwise hE hindepE hA (pow_ne_zero n hc)
-    (hcF.mono fun i hi ↦ by rw [hμE]; exact pow_le_pow_left' hi n)
+  -- the conditional laws given a sequence of the events converge setwise to `Q`
+  have e : ℕ ↪ ι := Infinite.natEmbedding ι
+  have hlim (s : Set 𝓧) (hs : MeasurableSet s) :
+      Tendsto (fun k ↦ Q[|F (e k)] s) atTop (𝓝 (Q s)) := by
+    rw [← Nat.cofinite_eq_atTop]
+    exact tendsto_cond_apply_of_pairwise (fun k ↦ hF (e k)) (hindep.comp_of_injective e.injective)
+      hs hc (e.injective.tendsto_cofinite.eventually hcF)
+  exact mem_iidSaturation_of_measure_le_liminf (forall_mem_range.2 fun i ↦ inferInstance)
+    (.of_forall fun k ↦ mem_range_self (e k)) (measure_le_liminf_of_tendsto_measure hlim)
 
 /-! ### Geometric mixtures -/
 
@@ -364,11 +430,8 @@ theorem isEVar_sampleNull_iidSaturation_iff (hS₁ : ∀ P ∈ S₁, IsProbabili
   · -- with no observation, every product is the same Dirac mass
     obtain ⟨P, hP⟩ : S₁.Nonempty := by
       -- the saturation of the empty null has no member of positive mass
-      refine ne_empty_iff_nonempty.1 fun h ↦ ?_
-      subst h
-      have h1 := mem_effectiveSet_iff.1 (hR.2 1 one_ne_zero) (fun _ ↦ ∞)
-        (by rw [sampleNull_empty]; exact isEVar_empty measurable_const)
-      simp at h1
+      refine ne_empty_iff_nonempty.1 fun h ↦ IsProbabilityMeasure.ne_zero R ?_
+      simpa [h] using hR
     rw [Measure.pi_of_empty, ← Measure.pi_of_empty fun _ : Fin 0 ↦ P]
     exact hX.lintegral_le_one (pi_mem_sampleNull hP)
   · exact mem_effectiveSet_iff.1 (hR.2 n hn) X hX

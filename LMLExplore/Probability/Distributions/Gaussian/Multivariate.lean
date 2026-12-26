@@ -18,11 +18,14 @@ import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 Complements to Mathlib's `ProbabilityTheory.stdGaussian`, the standard Gaussian law on a
 finite-dimensional inner product space: how to obtain it from independent real Gaussian variables,
-how to obtain every Gaussian law in finite dimension from it, and the existence of a Gaussian law
-with a given covariance.
+how to obtain every Gaussian law in finite dimension from it, and its covariances with the linear
+forms. In finite dimension, there is a Gaussian law with the covariance of any given square
+integrable law.
 
 ## Main statements
 
+* `ProbabilityTheory.covariance_innerSL_stdGaussian`: for the standard Gaussian law, the covariance
+  of `⟪a, ·⟫` and of a continuous linear form `M` is `M a`.
 * `ProbabilityTheory.IsGaussian.exists_eq_map_stdGaussian`: every Gaussian law on a
   finite-dimensional real normed space is the image of a standard Gaussian law by a continuous
   affine map.
@@ -39,6 +42,16 @@ open MeasureTheory
 open scoped NNReal
 
 namespace ProbabilityTheory
+
+/-- For the standard Gaussian law of a Euclidean space, the covariance of `⟪a, ·⟫` and of a linear
+form `M` is `M a`: the vector `a` represents the covariances with `⟪a, ·⟫`. -/
+theorem covariance_innerSL_stdGaussian {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] (a : E) (M : StrongDual ℝ E) :
+    cov[innerSL ℝ a, M; stdGaussian E] = M a := by
+  have h := TauCeti.Probability.covariance_inner_stdGaussian a
+    ((InnerProductSpace.toDual ℝ E).symm M)
+  rw [real_inner_comm] at h
+  simpa only [coe_innerSL_apply, InnerProductSpace.toDual_symm_apply] using h
 
 /-- Every Gaussian law on a real normed space of finite dimension `d`, with any covariance, is the
 image of the standard Gaussian law on `EuclideanSpace ℝ (Fin d)` by a continuous affine map. -/

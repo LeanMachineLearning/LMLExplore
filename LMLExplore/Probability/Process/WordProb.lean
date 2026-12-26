@@ -46,6 +46,8 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
   probabilities of the letters.
 * `ProbabilityTheory.tsum_wordProb_update`: on a countable alphabet, the probabilities of the words
   of `n + 1` letters that extend a word of `n` letters sum to the probability of that word.
+* `ProbabilityTheory.tsum_wordProb_appendSeq`: on a countable alphabet, the probabilities of all the
+  words of `n` letters sum to the total mass.
 * `ProbabilityTheory.adapted_wordProb`, `ProbabilityTheory.adapted_wordProb_div`,
   `ProbabilityTheory.measurable_wordProb`: on a countable alphabet, the process
   `n ↦ wordProb P n` and the process of the ratios `wordProb P n / wordProb Q n` are adapted to
@@ -162,6 +164,13 @@ lemma tsum_wordProb_update (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) 
     (fun a b hab ↦ ((pairwise_disjoint_fiber _) hab).mono inter_subset_right inter_subset_right)
     fun a ↦ (measurable_initSeg n (measurableSet_singleton _)).inter
       (measurable_pi_apply n (measurableSet_singleton a)), ← inter_iUnion, h_univ, inter_univ]
+
+/-- **The sum over all the words.** The probabilities of all the words of `n` letters, each read off
+a sequence `appendSeq u η` that starts with the word `u`, sum to the total mass. -/
+lemma tsum_wordProb_appendSeq (P : Measure (ℕ → A)) (n : ℕ) (η : ℕ → A) :
+    ∑' u : Fin n → A, wordProb P n (appendSeq u η) = P univ := by
+  have h := (P.map (initSeg n)).tsum_indicator_apply_singleton univ .univ
+  simpa [wordProb_eq_map, Measure.map_apply (measurable_initSeg n)] using h
 
 /-- The process of the probabilities of the first letters is adapted to `Filtration.piLT`: the
 probability of the first `n` letters is measurable at time `n`. -/

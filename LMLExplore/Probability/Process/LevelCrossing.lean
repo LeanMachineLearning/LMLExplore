@@ -35,16 +35,24 @@ at least linearly at a rate `L`, the test stops after about `log (1/α) / L` obs
 * **Pathwise.** If `c n ≤ log (E n ω)` for every `n ≥ n₀`, with `c > 0`, then
   `τ α ω ≤ n₀ + ⌈log (1/α) / c⌉`.
 * **Almost surely.** If `L ≤ liminf (1/n) log (E n ω)`, then
-  `limsup_{α → 0} τ α ω / log (1/α) ≤ 1 / L`.
+  `limsup_{α → 0} τ α ω / log (1/α) ≤ 1 / L`. Conversely, if `limsup (1/n) log (E n ω) ≤ L` and
+  every `E n ω` is finite, then `1 / L ≤ liminf_{α → 0} τ α ω / log (1/α)`, so that
+  `τ α ω / log (1/α) → 1 / L` where `(1/n) log (E n ω) → L`. An infinite value `E n ω` bounds
+  `τ α ω` by `n` at every level, so finiteness is needed for `L < ∞`; for `L = ∞` the bound is `0`.
 * **In expectation.** If, for every rate `0 < c < L`, the first index `N ω` after which
   `c n ≤ log (E n ω)` has a finite mean under a probability measure `Q` (the integrable convergence
-  of [ARR26]), then `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`.
+  of [ARR26]), then `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`. The converse needs no
+  integrability: if `limsup (1/n) log (E n) ≤ L` almost surely under a measure `Q`, for a random
+  rate `L`, and the `E n` are almost surely finite, then
+  `𝔼_Q[1 / L] ≤ liminf_{α → 0} 𝔼_Q[τ α] / log (1/α)`. For a constant `L` and a probability measure,
+  the two bounds give `𝔼_Q[τ α] / log (1/α) → 1 / L`.
 
-Nothing is assumed of `E`: the bounds are statements about the time a sequence takes to reach a
-level, and they hold for every process and every filtration. For an e-process of a null `S`
-growing at the rate `L = KL_inf(Q, S)` under an alternative `Q`, the bound in expectation matches
-the lower bound `log (1/α) / KL_inf(Q, S)` of [ARR26, Theorem 3.1] on the expected number of
-observations of every sequential test of level `α` (for i.i.d. nulls,
+The bounds are statements about the time a sequence takes to reach a level: they hold for every
+process and every filtration, and only the lower bound in expectation asks that the `E n` be
+measurable. For an e-process of a null `S` growing at the rate `L = KL_inf(Q, S)` under an
+alternative `Q`, the upper bound in expectation matches the lower bound
+`log (1/α) / KL_inf(Q, S)` of [ARR26, Theorem 3.1] on the expected number of observations of every
+sequential test of level `α` (for i.i.d. nulls,
 `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral` contains it), so that
 thresholding such an e-process is first-order optimal as `α → 0`. Without the integrability of the
 index `N`, the expected stopping times may be infinite [ARR26, Section 4].
@@ -68,12 +76,26 @@ The rate `L` is an extended real, and `1 / L` is `L.toENNReal⁻¹`: it is `0` f
 for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as in
 `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`.
 
+`ProbabilityTheory.inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log` and
+`ProbabilityTheory.tendsto_toENNReal_hittingAfter_div_log` are adapted from
+`EValuesResearch/ForLMLExplore/Probability/Process/LevelCrossing.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
+
 ## Main statements
 
 * `ProbabilityTheory.hittingAfter_Ici_inv_le_add_ceil`: the pathwise bound
   `τ α ω ≤ n₀ + ⌈log (1/α) / c⌉`.
 * `ProbabilityTheory.limsup_toENNReal_hittingAfter_div_log_le`: almost surely, or rather on every
   path where `L ≤ liminf (1/n) log (E n ω)`, `limsup_{α → 0} τ α ω / log (1/α) ≤ 1 / L`.
+* `ProbabilityTheory.inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log`: on every path of
+  finite values where `limsup (1/n) log (E n ω) ≤ L`,
+  `1 / L ≤ liminf_{α → 0} τ α ω / log (1/α)`.
+* `ProbabilityTheory.tendsto_toENNReal_hittingAfter_div_log`: on every path where
+  `(1/n) log (E n ω) → L`, of finite values if `L ≠ ⊤`, `τ α ω / log (1/α) → 1 / L`.
+* `ProbabilityTheory.lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log`: for almost
+  everywhere measurable `E n`, if almost surely `limsup (1/n) log (E n) ≤ L`, for a random rate
+  `L`, and the values `E n` are finite where `L ≠ ⊤`, then
+  `𝔼_Q[1 / L] ≤ liminf_{α → 0} 𝔼_Q[τ α] / log (1/α)`.
 * `ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le`: under the integrable convergence,
   `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`.
 * `ProbabilityTheory.hittingAfter_prod_le_hittingAfter_sum`: a product of factors reaches a level
@@ -162,6 +184,97 @@ theorem limsup_toENNReal_hittingAfter_div_log_le {L : EReal} {ω : Ω}
   obtain ⟨hlt, hk0⟩ := hn₀ k hk
   rw [mul_comm]
   exact ((EReal.coe_lt_div_natCast_iff hk0).1 hlt).le
+
+/-- The pathwise bound from below: if the logarithm of `E k ω` is at most `c k` for every `k ≥ n₀`,
+with `c > 0`, and `E` does not reach `α⁻¹` before `n₀`, then `log (1/α) / c ≤ τ α ω`. -/
+private lemma toENNReal_log_inv_mul_le_toENNReal_hittingAfter {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
+    (h : ∀ k ≥ n₀, ENNReal.log (E k ω) ≤ ((c * k : ℝ) : EReal)) {α : ℝ≥0∞}
+    (hα : ∀ k < n₀, E k ω < α⁻¹) :
+    (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ ≤
+      ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) := by
+  by_cases htop : hittingAfter E (Set.Ici α⁻¹) 0 ω = ⊤
+  · exact le_top.trans_eq (ENat.toENNReal_eq_top.2 htop).symm
+  obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top htop
+  have hmem : α⁻¹ ≤ E n ω := by
+    simpa [hn] using hittingAfter_mem_set_of_ne_top htop
+  have hn₀ : n₀ ≤ n := by
+    by_contra hlt
+    exact (hα n (not_le.1 hlt)).not_ge hmem
+  have hlog : (ENNReal.log α⁻¹).toENNReal ≤ ENNReal.ofReal (c * n) :=
+    (EReal.toENNReal_le_toENNReal ((ENNReal.log_le_log hmem).trans (h n hn₀))).trans_eq
+      (EReal.real_coe_toENNReal _)
+  calc (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹
+  _ ≤ ENNReal.ofReal (c * n) * ENNReal.ofReal c⁻¹ := by gcongr
+  _ = ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) := by
+    rw [hn, ← ENNReal.ofReal_mul (by positivity)]
+    simp [mul_right_comm, hc.ne']
+
+/-- **A process that grows slowly reaches the levels late, pathwise.** If the logarithm of `E n ω`
+grows at most at the rate `L`, in the sense that `limsup (1/n) log (E n ω) ≤ L`, and every value
+`E n ω` is finite, then the first time `τ α ω` at which `E` reaches `α⁻¹` satisfies
+`1 / L ≤ liminf_{α → 0} τ α ω / log (1/α)`. For `L = ⊤` the bound is `0` and the values may be
+infinite; for `L ≤ 0` it is `⊤`. -/
+theorem inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log {L : EReal} {ω : Ω}
+    (h : limsup (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop ≤ L)
+    (hE : L ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
+    L.toENNReal⁻¹ ≤ liminf (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+      (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  refine EReal.inv_toENNReal_le_iff.2 fun c hc hLc ↦ ?_
+  obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 ((eventually_lt_of_limsup_lt (h.trans_lt hLc)).and
+    (eventually_gt_atTop 0))
+  refine ENNReal.le_liminf_div_toENNReal_log_inv ?_
+  -- for small `α`, the finitely many finite values `E k ω`, `k < n₀`, are below `α⁻¹`
+  have hsmall : ∀ᶠ α in 𝓝[>] (0 : ℝ≥0∞), ∀ k ∈ Finset.range n₀, E k ω < α⁻¹ := by
+    refine (Finset.eventually_all _).2 fun k _ ↦ nhdsWithin_le_nhds ?_
+    filter_upwards [gt_mem_nhds (ENNReal.inv_pos.2 (hE hLc.ne_top k))] with α hα
+    exact ENNReal.lt_inv_iff_lt_inv.1 hα
+  filter_upwards [hsmall] with α hα
+  refine toENNReal_log_inv_mul_le_toENNReal_hittingAfter hc (fun k hk ↦ ?_)
+    fun k hk ↦ hα k (Finset.mem_range.2 hk)
+  obtain ⟨hlt, hk0⟩ := hn₀ k hk
+  rw [mul_comm]
+  exact ((EReal.div_natCast_lt_coe_iff hk0).1 hlt).le
+
+/-- **The time to reach a level, pathwise.** If `(1/n) log (E n ω)` tends to `L`, and every value
+`E n ω` is finite unless `L = ⊤`, then the first time `τ α ω` at which `E` reaches `α⁻¹` satisfies
+`τ α ω / log (1/α) → 1 / L` as `α → 0`. The limit is `0` for `L = ⊤`, and `⊤` for `L ≤ 0`. -/
+theorem tendsto_toENNReal_hittingAfter_div_log {L : EReal} {ω : Ω}
+    (h : Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop (𝓝 L))
+    (hE : L ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
+    Tendsto (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+      (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 L.toENNReal⁻¹) :=
+  tendsto_of_le_liminf_of_limsup_le
+    (inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log h.limsup_eq.le hE)
+    (limsup_toENNReal_hittingAfter_div_log_le h.liminf_eq.ge)
+
+/-- **A process that grows slowly reaches the levels late, in expectation.** Let the `E n` be almost
+everywhere measurable under a measure `Q`, and `L ω` a random rate, not necessarily measurable, such
+that, for almost every `ω`, `limsup (1/n) log (E n ω) ≤ L ω` and the values `E n ω` are finite
+unless `L ω = ⊤`. Then the first time `τ α` at which `E` reaches `α⁻¹` satisfies
+`𝔼_Q[1 / L] ≤ liminf_{α → 0} 𝔼_Q[τ α] / log (1/α)`. No integrability is assumed. For a probability
+measure `Q` and a constant rate `L`, the left side is `1 / L`, the bound of
+`limsup_lintegral_hittingAfter_div_log_le` on the limit superior. -/
+theorem lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log {Q : Measure Ω}
+    {L : Ω → EReal} (hEm : ∀ n, AEMeasurable (E n) Q)
+    (h : ∀ᵐ ω ∂Q, limsup (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop ≤ L ω)
+    (hE : ∀ᵐ ω ∂Q, L ω ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
+    ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q ≤
+      liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  have hτ (α : ℝ≥0∞) :
+      AEMeasurable (fun ω ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)) Q :=
+    Measurable.of_discrete.comp_aemeasurable (aemeasurable_hittingAfter hEm measurableSet_Ici)
+  -- Fatou's lemma, along the countably generated filter `𝓝[>] 0`
+  calc ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q
+  _ ≤ ∫⁻ ω, liminf (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+        (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ∂Q := by
+    refine lintegral_mono_ae ?_
+    filter_upwards [h, hE] with ω hω hωE
+    exact inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log hω hωE
+  _ ≤ liminf (fun α ↦ ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+        (ENNReal.log α⁻¹).toENNReal ∂Q) (𝓝[>] 0) :=
+    lintegral_liminf_le' fun α ↦ (hτ α).div_const _
+  _ = _ := by simp_rw [div_eq_mul_inv, lintegral_mul_const'' _ (hτ _)]
 
 /-- **Tests thresholding a growing process stop early, in expectation** [ARR26, Theorem 4.1]. Let
 `Q` be a probability measure and `L` a rate such that, for every real `0 < c < L`, there is an
