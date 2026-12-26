@@ -24,8 +24,9 @@ Without a change, the observations are i.i.d. with a law `P ∈ S₁`, so that t
 `image2 Measure.prod {π} (iidNull S₁)`. The average run length `ProbabilityTheory.robustARL` and the
 validity notions `ProbabilityTheory.IsOptionallyARLValid` and
 `ProbabilityTheory.IsFixedHorizonARLValid` are for any filtration and any null, and they apply as
-they are. For an alarm that does not read `u`, they do not depend on the auxiliary variables
-(`ProbabilityTheory.robustARL_comp_snd`, `ProbabilityTheory.IsOptionallyARLValid.comp_snd` and
+they are. For an alarm that does not read `u`, the average run length does not change when the
+auxiliary variables are added (`ProbabilityTheory.robustARL_comp_snd`), and an alarm that is valid
+without them remains valid with them (`ProbabilityTheory.IsOptionallyARLValid.comp_snd` and
 `ProbabilityTheory.IsFixedHorizonARLValid.comp_snd`).
 
 This file defines the law `changeLaw P Q k` of the observations with a change after `k` of them, the
@@ -292,18 +293,23 @@ theorem seededPollakDelay_le_seededLordenDelay
   exact le_iSup₂_of_le _ (hT.measurableSet_natCast_lt k) le_rfl
 
 /-- **The delay of Pollak bounds the expected alarm time** under the post-change law: for a nonempty
-`S₁` and a time `T ≥ 1`, the mean of `T` when all the observations have law `Q` is at most the delay
-of Pollak, of which it is the term of a change before the first observation. -/
+`S₁`, the mean of `T` when all the observations have law `Q` is at most the delay of Pollak. -/
 theorem lintegral_le_seededPollakDelay [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
-    (hP : P ∈ S₁) (hT : ∀ ω, 1 ≤ T ω) :
+    (hP : P ∈ S₁) :
     ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) ≤
       seededPollakDelay T π S₁ Q := by
-  have h0 : {ω | ((0 : ℕ) : WithTop ℕ) < T ω} = univ :=
-    eq_univ_of_forall fun ω ↦ lt_of_lt_of_le (by exact_mod_cast zero_lt_one) (hT ω)
   rw [seededPollakDelay_def]
   refine le_iSup₂_of_le P hP (le_iSup_of_le 0 ?_)
-  rw [h0]
-  simp
+  simp only [changeLaw_zero, Nat.cast_zero, tsub_zero]
+  set μ := π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)
+  -- `T` vanishes outside the event `{0 < T}`, whose probability is at most `1`
+  have hsupp : (fun ω ↦ ENat.toENNReal (T ω)).support ⊆ {ω | 0 < T ω} := by
+    intro ω hω
+    rw [mem_ofPred_eq]
+    by_contra! h
+    exact hω (by simp [nonpos_iff_eq_zero.1 h])
+  rw [← setLIntegral_eq_of_support_subset hsupp, cond, lintegral_smul_measure]
+  exact le_mul_of_one_le_left' (ENNReal.one_le_inv.2 prob_le_one)
 
 /-- **The delay of Lorden bounds the expected alarm time** under the post-change law: for a nonempty
 `S₁`, the mean of `T` when all the observations have law `Q` is at most the delay of Lorden, of
