@@ -29,6 +29,8 @@ when `0 < ∫ f dν < ∞`, the function `f / ∫ f dν` is such an e-variable.
 For a set `s`, the entropy inequality `t μ(s) - (exp t - 1) ν(s) ≤ KL(μ ‖ ν)`
 (`TauCeti.ofReal_mul_measureReal_sub_le_klDiv`) at `t = log (1 / ν(s))` is a change of measure:
 a set of positive `μ`-probability has `ν`-probability at least `exp (- (KL(μ ‖ ν) + 1) / μ(s))`.
+For a set that carries `μ`, the first inequality at the indicator of `s` gives the sharp form
+`log (1 / ν(s)) ≤ KL(μ ‖ ν)`.
 
 Applied to the logarithm of the likelihood ratio on a finite set `F` of atoms charged by both
 laws, Tau Ceti's real form of the Donsker–Varadhan inequality
@@ -45,6 +47,8 @@ are the weighted sums of relative entropies of families of probability measures.
   `∫ᵉ log f dμ ≤ log (∫⁻ f dν) + klDiv μ ν`.
 * `InformationTheory.log_inv_measureReal_le_toReal_klDiv_add_one_div`: the change of measure
   `log (1 / ν(s)) ≤ (KL(μ ‖ ν) + 1) / μ(s)` for finite measures with `KL(μ ‖ ν) < ∞`.
+* `InformationTheory.log_inv_measure_le_klDiv_of_measure_compl_eq_zero`: for probability measures
+  and a set `s` with `μ sᶜ = 0`, `log (1 / ν(s)) ≤ KL(μ ‖ ν)`.
 * `InformationTheory.ofReal_sum_mul_log_sub_log_two_le_klDiv`: for probability measures `Q` and
   `P` and a finite set `F` of points charged by both,
   `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - log 2 ≤ KL(Q ‖ P)`.
@@ -119,6 +123,29 @@ theorem eintegral_log_le_log_lintegral_add_klDiv {μ ν : Measure α} [IsProbabi
     eintegral_log_const_mul h0 htop (by fun_prop)
   _ ≤ klDiv μ ν + ENNReal.log c := by gcongr
   _ = ENNReal.log c + klDiv μ ν := add_comm _ _
+
+/-- **A set that carries `μ`.** For probability measures `μ` and `ν` and a set `s` with `μ sᶜ = 0`,
+`log (1 / ν(s)) ≤ KL(μ ‖ ν)`. Both sides may be infinite, and `s` need not be measurable. -/
+lemma log_inv_measure_le_klDiv_of_measure_compl_eq_zero {μ ν : Measure α} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {s : Set α} (hμs : μ sᶜ = 0) :
+    ENNReal.log (ν s)⁻¹ ≤ (klDiv μ ν : EReal) := by
+  by_cases hμν : μ ≪ ν
+  swap
+  · simp [klDiv_of_not_ac hμν]
+  -- a measurable subset `tᶜ` of `s` that also carries `μ`
+  obtain ⟨t, hst, ht, hμt⟩ := exists_measurable_superset_of_null hμs
+  refine (ENNReal.log_monotone (ENNReal.inv_le_inv.2
+    (measure_mono (Set.compl_subset_comm.1 hst)))).trans ?_
+  have h := eintegral_log_le_log_lintegral_add_klDiv hμν
+    (measurable_one.indicator ht.compl).aemeasurable
+  -- the logarithm of the indicator of `tᶜ` is `0` almost everywhere under `μ`
+  have h0 : ∫ᵉ x, ENNReal.log (tᶜ.indicator 1 x) ∂μ = 0 := by
+    rw [eintegral_congr_ae (g := fun _ ↦ 0), eintegral_const, zero_mul]
+    filter_upwards [measure_eq_zero_iff_ae_notMem.1 hμt] with x hx
+    simp [hx]
+  rw [h0, lintegral_indicator_one ht.compl] at h
+  rw [ENNReal.log_inv, ← zero_sub]
+  exact EReal.sub_le_of_le_add' h
 
 /-- **Change of measure for a set.** For finite measures `μ`, `ν` with `KL(μ ‖ ν) < ∞` and a set
 `s` of positive `μ`-measure, `log (1 / ν(s)) ≤ (KL(μ ‖ ν) + 1) / μ(s)`. -/

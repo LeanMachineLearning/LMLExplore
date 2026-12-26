@@ -6,6 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Probability.Kernel.Basic
+import Mathlib.Probability.Kernel.Composition.MapComap
+import Mathlib.Probability.Kernel.MeasurableLIntegral
 
 /-!
 # Kernels and families of measures
@@ -16,6 +18,8 @@ public import Mathlib.Probability.Kernel.Basic
   `f` gives mass `0` to `{b}` at `a` if and only if `f a ≠ b`.
 * `ProbabilityTheory.Kernel.deterministic_real_singleton`: the real mass that the deterministic
   kernel of `f` gives to `{b}` at `a` is `Pi.single (f a) 1 b`.
+* `ProbabilityTheory.Kernel.measurable_apply_singleton`: for an s-finite kernel `κ` to a space with
+  a measurable diagonal, `(x, y) ↦ κ x {y}` is measurable.
 * `ProbabilityTheory.Kernel.setOf_forall_mem_range_eq_range`: the kernels whose values all lie in
   the range of a family `f` of measures are the range of a parametrization `κ` of the kernels
   `a ↦ f (x a)`.
@@ -50,6 +54,17 @@ theorem deterministic_real_singleton {α β : Type*} {_ : MeasurableSpace α} {_
     [MeasurableSingletonClass β] [DecidableEq β] {f : α → β} (hf : Measurable f) (a : α) (b : β) :
     (deterministic f hf a).real {b} = (Pi.single (f a) 1 : β → ℝ) b := by
   simp [deterministic_apply, Set.indicator_apply, Pi.single_apply, eq_comm]
+
+/-- The mass `κ x {y}` that an s-finite kernel gives to the points is a measurable function of the
+pair `(x, y)`, for a target space with a measurable diagonal, such as a countable space with
+measurable singletons or a standard Borel space. -/
+theorem measurable_apply_singleton {α β : Type*} {_ : MeasurableSpace α} {_ : MeasurableSpace β}
+    [MeasurableEq β] (κ : Kernel α β) [IsSFiniteKernel κ] :
+    Measurable fun p : α × β ↦ κ p.1 {p.2} := by
+  have h : MeasurableSet {q : (α × β) × β | q.2 = q.1.2} :=
+    measurableSet_eq_fun (by fun_prop) (by fun_prop)
+  -- the section of this set at the pair `p` is `{p.2}`
+  exact measurable_kernel_prodMk_left (κ := κ.comap Prod.fst measurable_fst) h
 
 /-- The kernels whose values all lie in the range of a family `f` of measures are the range of a
 parametrization `κ` of the kernels `a ↦ f (x a)`. -/
