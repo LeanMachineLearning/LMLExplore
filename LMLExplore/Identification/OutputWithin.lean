@@ -45,7 +45,9 @@ rounds, for example tests.
   canonical run of `A` in an environment.
 * `Learning.IdentAlg.IsRun.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin`: along every
   run, the mean of the kernel is the probability that `A` stops within `n` rounds with an output in
-  a given set.
+  a given set, and
+  `Learning.IdentAlg.IsRun.measureReal_stoppingTime_le_and_mem_eq_integral_outputWithin` its form
+  with real values and the law of the history.
 
 ## Implementation notes
 
@@ -195,6 +197,21 @@ theorem IsRun.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin [IsProba
     hseq.measurable_action hseq.measurable_feedback, inter_univ, hτ,
     ← h.hasCondDistrib_output.measure_preimage_inter_eq_setLIntegral hE hC, ← hτ, ofPred_and]
   simp only [preimage]
+
+/-- The probability to stop within `n` rounds with an output in `C`, as the integral of the kernel
+`A.outputWithin n` with respect to the law of the history of the first `n` rounds. -/
+theorem IsRun.measureReal_stoppingTime_le_and_mem_eq_integral_outputWithin [IsProbabilityMeasure P]
+    {env : Environment 𝓞 𝓐 𝓨} (h : A.IsRun env O X Y out P) (n : ℕ) {C : Set 𝓓}
+    (hC : MeasurableSet C) :
+    P.real {ω | A.stoppingTime O X Y ω ≤ n ∧ out ω ∈ C} =
+      ∫ x, (A.outputWithin n x).real C ∂P.map (history O X Y n) := by
+  have hseq := h.isAlgEnvSeq
+  have hH : Measurable (history O X Y n) :=
+    measurable_history hseq.measurable_obs hseq.measurable_action hseq.measurable_feedback n
+  have hm : Measurable fun x ↦ A.outputWithin n x C := (A.outputWithin n).measurable_coe hC
+  simp only [measureReal_def]
+  rw [integral_toReal hm.aemeasurable (ae_of_all _ fun x ↦ measure_lt_top _ _),
+    lintegral_map hm hH, h.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin n hC]
 
 end Learning.IdentAlg
 
