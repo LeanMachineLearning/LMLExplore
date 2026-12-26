@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
@@ -25,7 +26,7 @@ import all Mathlib.MeasureTheory.Constructions.Pi
 
 /-!
 # Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
-factors, mixtures, bounds by lines, binds and blocks
+factors, mixtures, bounds by lines and on boxes, binds and blocks
 
 The product `Measure.pi μ` is the largest measure that gives to every measurable box at most the
 product of the masses of its sides (`MeasureTheory.Measure.le_pi_iff`). So, for any measures,
@@ -63,6 +64,16 @@ paper project `RemyDegenne/evalues_research`.
 Under a product of probability measures, a measurable set whose lines along one coordinate `i`
 all have `μ i`-measure at most `c` has product measure at most `c`, by resampling the coordinate
 `i` and integrating the measures of the lines.
+
+For finitely many σ-finite measures `P i` and `ρ i` and measurable sets `A i` with `P i (A i) ≤ 1`
+(for example for probability measures `P i`), if every measurable subset of `A i` of `ρ i`-measure
+at most `θ i` has `P i`-measure at most `η i`, for every `i`, then on the box of the `A i` the
+product of the `P i` is at most `∑ i, η i` plus `∏ i, (θ i)⁻¹` times the product of the `ρ i`. This
+is the local form, at one scale per factor, of the uniform absolute continuity of products
+(`LMLExplore/MeasureTheory/Measure/UniformlyAC.lean`). It is adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/PiSmallSets.lean` (commit `6db2ef6`) in
+the paper project `RemyDegenne/evalues_research`, where the `P i` are probability measures, the
+`ρ i (A i)` are finite, the `θ i` are finite and nonzero, and the `η i` are equal.
 
 For measurable maps `G i` to finite measures, the product `Measure.pi fun i ↦ G i (x i)` depends
 measurably on `x`, and binding a product measure along it gives the product of the binds: an
@@ -171,6 +182,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
+* `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`: for σ-finite measures and
+  measurable sets `A i` with `P i (A i) ≤ 1`, if the measurable subsets of `A i` of `ρ i`-measure at
+  most `θ i` have `P i`-measure at most `η i`, then
+  `Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` for every `B ⊆ univ.pi A`.
 * `MeasureTheory.Measure.measurable_pi_comp`: `x ↦ Measure.pi fun i ↦ G i (x i)` is measurable.
 * `MeasureTheory.Measure.measurable_pi_setOf_forall_le`: the mass of `{y | ∀ i, y i ≤ c i}` under
   `Measure.pi (F x)` is a measurable function of `x`, for measurable maps `x ↦ F x i` to σ-finite
@@ -716,6 +731,60 @@ lemma pi_le_of_forall_measure_update_preimage_le [DecidableEq ι] {μ : ∀ i, M
   rw [← (TauCeti.measurePreserving_update_prod_pi μ i).measure_preimage hE.nullMeasurableSet,
     Measure.prod_apply (measurable_update' hE)]
   exact (lintegral_mono fun x ↦ h x).trans_eq (by simp)
+
+/-- **Uniform absolute continuity of a product on a box, at one scale.** For `i` in a finite type,
+let `P i` and `ρ i` be σ-finite measures and let `A i` be measurable sets with `P i (A i) ≤ 1`,
+which is automatic for probability measures `P i`. If every measurable subset of `A i` of
+`ρ i`-measure at most `θ i` has `P i`-measure at most `η i`, then a subset `B` of the box of the
+`A i`, measurable or not, has measure at most `∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` under the
+product of the `P i`. For one `η` in place of the `η i`, the sum is `η` times the number of
+factors. -/
+theorem pi_le_sum_add_prod_inv_mul_pi {P ρ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (P i)]
+    [∀ i, SigmaFinite (ρ i)] {A : ∀ i, Set (Ω i)} (hA : ∀ i, MeasurableSet (A i))
+    (hPA : ∀ i, P i (A i) ≤ 1) {θ η : ι → ℝ≥0∞}
+    (h : ∀ i, ∀ B ⊆ A i, MeasurableSet B → ρ i B ≤ θ i → P i B ≤ η i) {B : Set (∀ i, Ω i)}
+    (hBA : B ⊆ Set.univ.pi A) :
+    Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+  classical
+  choose D hDA hD hDη g hg hgθ hPD using fun i ↦
+    exists_measure_sdiff_le_restrict_eq_withDensity (hA i) (hPA i) (h i)
+  have hsub : B ⊆ (⋃ i, Set.univ.pi (Function.update A i (A i \ D i))) ∪ (B ∩ Set.univ.pi D) := by
+    intro x hx
+    by_cases hxD : x ∈ Set.univ.pi D
+    · exact .inr ⟨hx, hxD⟩
+    · obtain ⟨i, hi⟩ : ∃ i, x i ∉ D i := by simpa [Set.mem_univ_pi] using hxD
+      refine .inl (Set.mem_iUnion.2 ⟨i, fun j _ ↦ ?_⟩)
+      obtain rfl | hj := eq_or_ne j i
+      · simpa using ⟨hBA hx j (Set.mem_univ j), hi⟩
+      · simpa [hj] using hBA hx j (Set.mem_univ j)
+  -- Outside of the box of the `D i`, one coordinate is in `A i \ D i`.
+  have h_out (i : ι) : Measure.pi P (Set.univ.pi (Function.update A i (A i \ D i))) ≤ η i := by
+    calc Measure.pi P (Set.univ.pi (Function.update A i (A i \ D i)))
+    _ = ∏ j, P j (Function.update A i (A i \ D i) j) := pi_pi _ _
+    _ ≤ ∏ j, if j = i then η j else 1 := by
+      gcongr with j
+      obtain rfl | hj := eq_or_ne j i
+      · simpa using hDη j
+      · simpa [hj] using hPA j
+    _ = η i := by simp
+  -- On the box of the `D i`, the density of each `P i` is at most `(θ i)⁻¹`.
+  have h_in : Measure.pi P (B ∩ Set.univ.pi D) ≤ (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+    have (i : ι) : SigmaFinite ((ρ i).withDensity (g i)) := by rw [← hPD i]; infer_instance
+    have h_restrict : (Measure.pi P).restrict (Set.univ.pi D) =
+        (Measure.pi ρ).withDensity fun x ↦ ∏ i, g i (x i) := by
+      rw [restrict_pi_pi, funext hPD, TauCeti.pi_withDensity ρ hg]
+    calc Measure.pi P (B ∩ Set.univ.pi D)
+    _ = (Measure.pi ρ).withDensity (fun x ↦ ∏ i, g i (x i)) B := by
+      rw [← h_restrict, restrict_apply' (.univ_pi hD)]
+    _ ≤ (Measure.pi ρ).withDensity (fun _ ↦ ∏ i, (θ i)⁻¹) B :=
+      withDensity_mono (.of_forall fun x ↦ Finset.prod_le_prod fun i _ ↦ hgθ i (x i)) B
+    _ = (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by simp [withDensity_const]
+  calc Measure.pi P B
+  _ ≤ Measure.pi P (⋃ i, Set.univ.pi (Function.update A i (A i \ D i)))
+      + Measure.pi P (B ∩ Set.univ.pi D) := (measure_mono hsub).trans (measure_union_le _ _)
+  _ ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+    gcongr
+    exact (measure_iUnion_fintype_le _ _).trans (Finset.sum_le_sum fun i _ ↦ h_out i)
 
 /-! ### Binds of products -/
 
