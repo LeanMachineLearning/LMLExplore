@@ -217,10 +217,18 @@ theorem map_restrict_runMeasure_eq_compProd_outputWithin (A : IdentAlg 𝓞 𝓐
   have hout : HasCondDistrib Prod.snd (fun p : (ℕ → Round 𝓞 𝓐 𝓨) × 𝓓 ↦
       (A.stoppedHist IT.obs IT.action IT.feedback p.1, IT.hist n p.1))
       (A.output.prodMkRight (Hist 𝓞 𝓐 𝓨 n)) (runMeasure A env) := by
-    rw [runMeasure_def]
+    have hstop := A.measurable_stoppedHist IT.measurable_obs IT.measurable_action
+      IT.measurable_feedback
+    -- The output rule does not use the first `n` rounds, which can be added to the conditioning.
+    have hker : A.output.comap (A.stoppedHist IT.obs IT.action IT.feedback) hstop =
+        (A.output.prodMkRight (Hist 𝓞 𝓐 𝓨 n)).comap
+          (fun ω ↦ (A.stoppedHist IT.obs IT.action IT.feedback ω, IT.hist n ω))
+          (hstop.prodMk (IT.measurable_hist n)) := by
+      ext ω : 1
+      simp only [Kernel.comap_apply, Kernel.prodMkRight_apply]
+    rw [runMeasure_def, hker]
     exact hasCondDistrib_snd_compProd_comap (trajMeasure A.alg env)
-      (A.output.prodMkRight (Hist 𝓞 𝓐 𝓨 n)) ((A.measurable_stoppedHist IT.measurable_obs
-        IT.measurable_action IT.measurable_feedback).prodMk (IT.measurable_hist n))
+      (A.output.prodMkRight (Hist 𝓞 𝓐 𝓨 n)) (hstop.prodMk (IT.measurable_hist n))
       fun _ ↦ inferInstance
   rw [← fst_runMeasure A env, Measure.fst, Measure.map_map (IT.measurable_hist n) measurable_fst]
   -- By definition, `IT.hist` is the history of the canonical processes, and the history, the
