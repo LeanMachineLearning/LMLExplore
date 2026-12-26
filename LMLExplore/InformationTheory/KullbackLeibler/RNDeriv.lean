@@ -15,18 +15,18 @@ import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 
 Two facts on the relative entropy `klIntegral μ ν` and the density `dμ/dν`.
 
-* If `klIntegral μ ν` and `klIntegral μ ρ` are finite, their difference is the integral of
-  `log (dρ/dν)` under `μ`. The measure `ρ` does not have to be absolutely continuous with respect
-  to `ν`, by contrast with `ProbabilityTheory.klIntegral_withDensity_right`.
+* For σ-finite measures, if `klIntegral μ ν` and `klIntegral μ ρ` are finite, their difference is
+  the integral of `log (dρ/dν)` under `μ`. The measure `ρ` does not have to be absolutely continuous
+  with respect to `ν`, by contrast with `ProbabilityTheory.klIntegral_withDensity_right`.
 * If `μ ≪ ν` are finite measures and `dμ/dν` is square integrable for `ν`, then `klIntegral μ ν` is
   finite.
 
 ## Main statements
 
-* `ProbabilityTheory.integrable_log_rnDeriv_of_klIntegral_ne_top`: the integrability of
-  `log (dρ/dν)`.
-* `ProbabilityTheory.integral_log_rnDeriv_eq_toReal_klIntegral_sub`: the difference of two relative
-  entropies.
+* `ProbabilityTheory.integrable_log_rnDeriv_of_klIntegral_ne_top`: for σ-finite measures with
+  `klIntegral μ ν` and `klIntegral μ ρ` finite, the integrability of `log (dρ/dν)` under `μ`.
+* `ProbabilityTheory.integral_log_rnDeriv_eq_toReal_klIntegral_sub`: under the same assumptions,
+  the difference of the two relative entropies.
 * `ProbabilityTheory.klIntegral_ne_top_of_lintegral_rnDeriv_sq_ne_top`: for finite measures
   `μ ≪ ν`, a square integrable density gives a finite relative entropy.
 
@@ -46,8 +46,8 @@ namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω}
 
-/-- If the relative entropies from `μ` to `ν` and to `ρ` are finite, the logarithm of the density of
-`ρ` with respect to `ν` is `μ`-integrable. -/
+/-- For σ-finite measures, if the relative entropies from `μ` to `ν` and to `ρ` are finite, the
+logarithm of the density of `ρ` with respect to `ν` is `μ`-integrable. -/
 theorem integrable_log_rnDeriv_of_klIntegral_ne_top {ρ : Measure Ω} [SigmaFinite μ] [SigmaFinite ν]
     [SigmaFinite ρ] (hν : klIntegral μ ν ≠ ⊤) (hρ : klIntegral μ ρ ≠ ⊤) :
     Integrable (fun x ↦ Real.log (ρ.rnDeriv ν x).toReal) μ :=

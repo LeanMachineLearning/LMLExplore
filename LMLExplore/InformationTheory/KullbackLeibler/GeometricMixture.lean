@@ -76,7 +76,7 @@ private lemma lintegral_rnDeriv_withDensity_div_integral_sq_ne_top [IsFiniteMeas
 truncated logarithm of the density of `T` is at least `∫ q` times the difference of the relative
 entropies from `μ` to `S` and to `T`. -/
 private lemma integral_mul_toReal_klIntegral_sub_le [IsFiniteMeasure S] [IsFiniteMeasure T]
-    [IsFiniteMeasure μ] (hq : Measurable q) (hq0 : ∀ x, 0 ≤ q x) (hI : ∫ x, q x ∂S ≠ 0)
+    [IsFiniteMeasure μ] (hq0 : ∀ x, 0 ≤ q x) (hI : ∫ x, q x ∂S ≠ 0)
     (hμ : μ = S.withDensity fun x ↦ ENNReal.ofReal (q x / ∫ y, q y ∂S))
     (hS : klIntegral μ S ≠ ⊤) (hT : klIntegral μ T ≠ ⊤) {c : ℝ} (hc : 0 < c) :
     (∫ x, q x ∂S) * ((klIntegral μ S).toReal - (klIntegral μ T).toReal) ≤
@@ -97,11 +97,9 @@ private lemma integral_mul_toReal_klIntegral_sub_le [IsFiniteMeasure S] [IsFinit
       hint.sup (integrable_const _)
     exact mul_le_mul_of_nonneg_left (integral_mono hint hsup fun x ↦ le_max_left _ _) hI0.le
   _ = ∫ x, q x * Real.log (max (T.rnDeriv S x).toReal c) ∂S := by
-    rw [hμ, integral_withDensity_eq_integral_toReal_smul (hq.div_const I).ennreal_ofReal
-      (ae_of_all _ fun x ↦ ENNReal.ofReal_lt_top), ← integral_const_mul]
-    refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
-    simp only [ENNReal.toReal_ofReal (div_nonneg (hq0 x) hI0.le), smul_eq_mul]
-    field_simp
+    simpa only [hμ, smul_eq_mul] using integral_smul_integral_withDensity_ofReal_div_integral
+      (ae_of_all _ hq0) (Integrable.of_integral_ne_zero hI)
+      fun x ↦ Real.log (max (T.rnDeriv S x).toReal c)
 
 end Density
 
@@ -189,7 +187,7 @@ theorem exists_convexCombination_integral_negPart_log_rnDeriv_le [∀ a, Nonempt
     rw [ha, zero_mul, integral_eq_zero_of_ae]
     filter_upwards [h0] with x hx
     simp only [hx, Pi.zero_apply, zero_mul]
-  · exact integral_mul_toReal_klIntegral_sub_le (hq a) (hq0 a) ha (hμ a ha) (hS_top a ha)
+  · exact integral_mul_toReal_klIntegral_sub_le (hq0 a) ha (hμ a ha) (hS_top a ha)
       (hT_top a ha) hc
 
 end ProbabilityTheory
