@@ -59,21 +59,6 @@ open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
-/-- A transition that occurs among the first `n` transitions of a sequence. -/
-private lemma exists_eq_of_visitCount_ne_zero {α : Type*} {x : ℕ → α} {p : α × α} {n : ℕ}
-    (h : visitCount (fun k ↦ (x k, x (k + 1))) p n ≠ 0) : ∃ t < n, (x t, x (t + 1)) = p := by
-  classical
-  rw [visitCount_eq_count, Nat.count_eq_card_filter_range, Finset.card_ne_zero] at h
-  obtain ⟨t, ht⟩ := h
-  exact ⟨t, by simpa using ht⟩
-
-/-- The logarithm of a ratio of positive finite extended nonnegative reals. -/
-private lemma log_div_eq_coe {a b : ℝ≥0∞} (ha : a ≠ 0) (ha' : a ≠ ∞) (hb : b ≠ 0) (hb' : b ≠ ∞) :
-    ENNReal.log (a / b) = ((Real.log a.toReal - Real.log b.toReal : ℝ) : EReal) := by
-  rw [ENNReal.log_pos_real (ENNReal.div_ne_zero.2 ⟨ha, hb'⟩) (ENNReal.div_ne_top ha' hb),
-    ENNReal.toReal_div, Real.log_div (ENNReal.toReal_ne_zero.2 ⟨ha, ha'⟩)
-      (ENNReal.toReal_ne_zero.2 ⟨hb, hb'⟩)]
-
 variable {α : Type*} [MeasurableSpace α] [MeasurableSingletonClass α]
 
 /-! ### The probability of the first letters -/
@@ -98,10 +83,8 @@ lemma wordProb_markovChainLaw_add_one_eq_prod_pow [Fintype α] (μ : Measure α)
   classical
   rw [wordProb_markovChainLaw_add_one]
   congr 1
-  rw [← Finset.prod_fiberwise (range n) (fun t ↦ (x t, x (t + 1)))]
-  refine Finset.prod_congr rfl fun p _ ↦ ?_
-  rw [visitCount_eq_count, Nat.count_eq_card_filter_range, ← Finset.prod_const]
-  exact Finset.prod_congr rfl fun t ht ↦ by rw [← (Finset.mem_filter.1 ht).2]
+  rw [← Finset.prod_fiberwise' (range n) (fun t ↦ (x t, x (t + 1))) fun p ↦ κ p.1 {p.2}]
+  simp only [Finset.prod_const, visitCount_eq_count, Nat.count_eq_card_filter_range]
 
 /-- The log-likelihood of the first `n + 1` letters of a sequence under a Markov law on a finite
 space is affine in the numbers of the transitions, if these letters have a positive probability. -/
@@ -162,8 +145,9 @@ theorem ae_tendsto_log_wordProb_div_wordProb_markovChainLaw [IsFiniteMeasure ν]
   have hsupp (p : α × α) (hp : (η.limitLaw x ⊗ₘ η) {p} ≠ 0) : κ p.1 {p.2} ≠ 0 := by
     have hpos : 0 < (η.limitLaw x ⊗ₘ η).real {p} := ENNReal.toReal_pos hp (measure_ne_top _ _)
     obtain ⟨n, hn⟩ := ((hx p).eventually_const_lt hpos).exists
-    obtain ⟨t, -, rfl⟩ := exists_eq_of_visitCount_ne_zero (n := n) (x := x) (p := p) fun h ↦ by
-      simp [h] at hn
+    have hcount : 0 < visitCount (fun k ↦ (x k, x (k + 1))) p n :=
+      Nat.pos_of_ne_zero fun h ↦ by simp [h] at hn
+    obtain ⟨t, -, rfl⟩ := visitCount_pos_iff.1 hcount
     exact (forall_wordProb_markovChainLaw_ne_zero_iff.1 hP).2 t
   rw [← ENNReal.ofReal_toReal (condKL_ne_top_of_forall_singleton hsupp),
     EReal.coe_ennreal_ofReal, max_eq_left ENNReal.toReal_nonneg, toReal_condKL_eq_sum hsupp,
@@ -181,8 +165,9 @@ theorem ae_tendsto_log_wordProb_div_wordProb_markovChainLaw [IsFiniteMeasure ν]
   refine (EReal.tendsto_coe.2 hlim).congr' ?_
   filter_upwards [eventually_gt_atTop 0] with n hn
   have hn' : (n : ℝ) ≠ 0 := by positivity
-  rw [log_div_eq_coe (hQ _) (wordProb_ne_top _ _ _) (hP _) (wordProb_ne_top _ _ _),
-    log_toReal_wordProb_markovChainLaw_add_one (hQ _) (measure_ne_top _ _),
+  rw [ENNReal.log_div, ENNReal.log_pos_real (hQ _) (wordProb_ne_top _ _ _),
+    ENNReal.log_pos_real (hP _) (wordProb_ne_top _ _ _), ← EReal.coe_sub]
+  rw [log_toReal_wordProb_markovChainLaw_add_one (hQ _) (measure_ne_top _ _),
     log_toReal_wordProb_markovChainLaw_add_one (hP _) (measure_ne_top _ _),
     ← EReal.coe_coe_eq_natCast, ← EReal.coe_div, EReal.coe_eq_coe_iff]
   simp only [mul_sub, Finset.sum_sub_distrib, div_mul_eq_mul_div, ← Finset.sum_div]
