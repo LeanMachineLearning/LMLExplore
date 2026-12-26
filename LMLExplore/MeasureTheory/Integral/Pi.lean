@@ -20,8 +20,9 @@ import TauCeti.MeasureTheory.Integral.Pi
 # Integrals against product measures
 
 An integral against a product of two σ-finite measures indexed by `Fin 2` is an iterated
-integral. Against a product of finitely many σ-finite measures, the integral of a function of the
-images of the coordinates under maps to finite types is a sum over the masses of the fibres.
+integral. So is an integral against a product indexed by `Fin (n + 1)`, over the first coordinate
+and the `n` others. Against a product of finitely many σ-finite measures, the integral of a function
+of the images of the coordinates under maps to finite types is a sum over the masses of the fibres.
 
 Under a product of probability measures, the Bochner integral of a function of the coordinates
 selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
@@ -41,6 +42,8 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 
 * `MeasureTheory.lintegral_pi_fin_two`:
   `∫⁻ e, F e ∂Measure.pi μ = ∫⁻ x, ∫⁻ y, F ![x, y] ∂μ 1 ∂μ 0` for `μ : Fin 2 → Measure α`.
+* `MeasureTheory.lintegral_pi_fin_succ`: for `μ : Fin (n + 1) → Measure α`, the integral of `F` is
+  the iterated integral of `F (Fin.cons x y)`, first in `x` and then in `y`.
 * `MeasureTheory.lintegral_pi_fin_two_mul`: the integral of `u (e 0) * v (e 1)` is the product of
   the integrals of `u` and `v`.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
@@ -65,7 +68,9 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 
 `integral_sub_mul_sub_pi_fin_two` and `integral_indicator_sub_mul_indicator_sub_pi_fin_two` are
 adapted from `integral_independenceScore` in `Ram2026/Example5_3.lean` (commit `8f331f5`) in the
-paper project `RemyDegenne/Ramdas2026Complete`.
+paper project `RemyDegenne/Ramdas2026Complete`. `lintegral_pi_fin_succ` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -91,6 +96,17 @@ lemma lintegral_pi_fin_two (μ : Fin 2 → Measure α) [∀ i, SigmaFinite (μ i
   · refine lintegral_congr fun x ↦ lintegral_congr fun y ↦ congrArg F ?_
     ext i
     fin_cases i <;> simp [MeasurableEquiv.piFinTwo_symm_apply]
+  · exact (h.aemeasurable_comp_iff (MeasurableEquiv.measurableEmbedding _)).2 hF
+
+/-- The integral against a product of `n + 1` σ-finite measures, indexed by `Fin (n + 1)`, is an
+iterated integral, over the coordinate `0` first and then over the `n` others. -/
+lemma lintegral_pi_fin_succ {n : ℕ} (μ : Fin (n + 1) → Measure α) [∀ i, SigmaFinite (μ i)]
+    {F : (Fin (n + 1) → α) → ℝ≥0∞} (hF : AEMeasurable F (Measure.pi μ)) :
+    ∫⁻ e, F e ∂Measure.pi μ =
+      ∫⁻ y, ∫⁻ x, F (Fin.cons x y) ∂μ 0 ∂Measure.pi fun i : Fin n ↦ μ i.succ := by
+  have h := (measurePreserving_piFinSuccAbove μ 0).symm
+  rw [← h.lintegral_comp_emb (MeasurableEquiv.measurableEmbedding _), lintegral_prod_symm]
+  · simp [MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv]
   · exact (h.aemeasurable_comp_iff (MeasurableEquiv.measurableEmbedding _)).2 hF
 
 /-- The integral of `u (e 0) * v (e 1)` against a product of two σ-finite measures is the

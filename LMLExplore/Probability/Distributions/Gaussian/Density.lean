@@ -30,6 +30,12 @@ of the covariance and `u` is a unit eigenvector for `lam`, then `σ² = lam`. Fo
 `(2π lam)^(-d/2)`, since a quotient by `0` is `0`. A Gaussian law with a degenerate covariance is
 carried by an affine hyperplane: see `ProbabilityTheory.not_nondegenerate_covarianceBilin_iff`.
 
+Finally, it computes the standard Gaussian law with the weight `exp (-t ‖x‖² / 2)`, for `t > -1`:
+this is a multiple of the law `N(0, (1 + t)⁻¹ I)`. The weight has mean `(1 + t)^(-d/2)`, and it
+multiplies by this constant the integral of every function of the direction of `x`. These weights
+appear for the Gaussian vectors in the orthogonal complement of random vectors
+(`ProbabilityTheory.lintegral_exp_mul_eq_mul_lintegral_starProjection`).
+
 ## Main statements
 
 * `LMLExplore.map_smul_add_stdGaussian_eq_withDensity_norm`: for `c ≠ 0`, the law of `c Z + m`
@@ -40,12 +46,19 @@ carried by an affine hyperplane: see `ProbabilityTheory.not_nondegenerate_covari
   `lam > 0`.
 * `ProbabilityTheory.IsGaussian.le_withDensity_of_le_covarianceBilin`: the bound for a Gaussian law
   on a finite-dimensional real inner product space, as an inequality of measures.
+* `ProbabilityTheory.withDensity_exp_neg_mul_norm_sq_stdGaussian`: the standard Gaussian law with
+  the weight `exp (-t ‖x‖² / 2)`, for `t > -1`, is a multiple of a centred isotropic Gaussian law.
+* `ProbabilityTheory.lintegral_exp_neg_mul_norm_sq_mul_stdGaussian`: for `t > -1`, this weight gives
+  the factor `(1 + t)^(-d/2)` in the integral of a function which is invariant by the positive
+  dilations.
+* `ProbabilityTheory.lintegral_exp_neg_mul_norm_sq_stdGaussian`: for `t > -1`, this weight has mean
+  `(1 + t)^(-d/2)`.
 
 ## Implementation notes
 
-The bounds of the density are adapted from
-`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/SmallestEigenvalue.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`. By
+The bounds of the density and the weights are adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/SmallestEigenvalue.lean` and
+`RandomOrthogonal.lean` in `RemyDegenne/evalues_research` at commit `6db2ef6`. By
 `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`, the inequality of measures gives the same
 bound for the density `P.rnDeriv volume`, almost everywhere.
 -/
@@ -164,5 +177,62 @@ theorem IsGaussian.le_withDensity_of_le_covarianceBilin {E : Type*} [NormedAddCo
     _ = volume.withDensity g := by
         rw [Measure.map_withDensity_comp (by fun_prop) (by fun_prop),
           L.symm.measurePreserving.map_eq]
+
+/-! ### Exponential weights of the squared norm -/
+
+section ExpNormSq
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+  [MeasurableSpace E] [BorelSpace E]
+
+/-- For `t > -1`, the standard Gaussian law in dimension `n` with the density `exp (-t ‖x‖² / 2)` is
+`(1 + t) ^ (-n / 2)` times its image by the homothety of ratio `(1 + t) ^ (-1 / 2)`. -/
+theorem withDensity_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : -1 < t) :
+    (stdGaussian E).withDensity (fun x ↦ ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2)))) =
+      ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) •
+        (stdGaussian E).map ((√(1 + t))⁻¹ • ·) := by
+  have h1 : 0 < 1 + t := by linarith
+  have hc : (√(1 + t))⁻¹ ≠ 0 := inv_ne_zero (sqrt_pos.2 h1).ne'
+  rw [TauCeti.Probability.map_smul_stdGaussian_eq_withDensity_norm E hc,
+    TauCeti.Probability.stdGaussian_eq_withDensity_norm,
+    ← withDensity_mul _ (by fun_prop) (by fun_prop), ← withDensity_smul _ (by fun_prop)]
+  congr 1
+  ext x
+  rw [Pi.mul_apply, Pi.smul_apply, smul_eq_mul, ← ENNReal.ofReal_mul (by positivity),
+    ← ENNReal.ofReal_mul (by positivity)]
+  congr 1
+  have h2 : ((√(1 + t))⁻¹) ^ 2 = (1 + t)⁻¹ := by rw [inv_pow, sq_sqrt h1.le]
+  rw [h2, mul_rpow (x := 2 * π) (y := (1 + t)⁻¹) (by positivity) (by positivity),
+    inv_rpow h1.le, ← mul_assoc, ← mul_assoc,
+    mul_comm ((1 + t) ^ _), mul_assoc _ ((1 + t) ^ _),
+    mul_inv_cancel₀ (rpow_pos_of_pos h1 _).ne', mul_one, mul_assoc, ← exp_add]
+  congr 2
+  field_simp
+  ring
+
+/-- For `t > -1` and a measurable function `g` which is invariant by the positive dilations, the
+integral of `exp (-t ‖x‖² / 2) * g x` under the standard Gaussian law in dimension `n` is
+`(1 + t) ^ (-n / 2)` times the integral of `g`. -/
+theorem lintegral_exp_neg_mul_norm_sq_mul_stdGaussian {t : ℝ} (ht : -1 < t) {g : E → ℝ≥0∞}
+    (hg : Measurable g) (hg' : ∀ r : ℝ, 0 < r → ∀ x, g (r • x) = g x) :
+    ∫⁻ x, ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2))) * g x ∂stdGaussian E =
+      ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) * ∫⁻ x, g x ∂stdGaussian E := by
+  have hc : 0 < (√(1 + t))⁻¹ := inv_pos.2 (sqrt_pos.2 (by linarith))
+  have h1 := lintegral_withDensity_eq_lintegral_mul (stdGaussian E)
+    (f := fun x ↦ ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2)))) (by fun_prop) hg
+  simp only [Pi.mul_apply] at h1
+  rw [← h1, withDensity_exp_neg_mul_norm_sq_stdGaussian ht, lintegral_smul_measure,
+    lintegral_map hg (by fun_prop), smul_eq_mul]
+  simp only [hg' _ hc]
+
+/-- For `t > -1`, the weight `exp (-t ‖x‖² / 2)` has mean `(1 + t) ^ (-n / 2)` under the standard
+Gaussian law in dimension `n`. -/
+theorem lintegral_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : -1 < t) :
+    ∫⁻ x, ENNReal.ofReal (exp (-(t * ‖x‖ ^ 2 / 2))) ∂stdGaussian E =
+      ENNReal.ofReal ((1 + t) ^ (-(Module.finrank ℝ E : ℝ) / 2)) := by
+  simpa using lintegral_exp_neg_mul_norm_sq_mul_stdGaussian (E := E) ht (g := 1) measurable_const
+    (by simp)
+
+end ExpNormSq
 
 end ProbabilityTheory

@@ -19,14 +19,16 @@ import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 Complements to Mathlib's `ProbabilityTheory.stdGaussian`, the standard Gaussian law on a
 finite-dimensional inner product space: how to obtain it from independent real Gaussian variables,
-how to obtain every Gaussian law in finite dimension from it, and its covariances with the linear
-forms. In finite dimension, there is a Gaussian law with the covariance of any given square
-integrable law.
+how to obtain every Gaussian law in finite dimension from it, its covariances with the linear
+forms, and the characteristic function of a finite family of independent standard Gaussian vectors.
+In finite dimension, there is a Gaussian law with the covariance of any given square integrable law.
 
 ## Main statements
 
 * `ProbabilityTheory.covariance_innerSL_stdGaussian`: for the standard Gaussian law, the covariance
   of `⟪a, ·⟫` and of a continuous linear form `M` is `M a`.
+* `ProbabilityTheory.integral_cexp_sum_inner_pi_stdGaussian`: for independent standard Gaussian
+  vectors `x i`, the mean of `exp (I * ∑ i, ⟪x i, v i⟫)` is `exp (-(∑ i, ‖v i‖ ^ 2) / 2)`.
 * `ProbabilityTheory.IsGaussian.exists_eq_map_stdGaussian`: every Gaussian law on a
   finite-dimensional real normed space is the image of a standard Gaussian law by a continuous
   affine map.
@@ -38,12 +40,18 @@ integrable law.
 * `ProbabilityTheory.iIndepFun.hasLaw_toLp_standardize_stdGaussian`: for a finite family of
   independent variables `X i` of laws `𝒩(μ i, v i)` with `v i ≠ 0`, the vector of the standardized
   variables `(X i - μ i) / √(v i)` has the standard Gaussian law on `EuclideanSpace ℝ ι`.
+
+## Implementation notes
+
+`ProbabilityTheory.integral_cexp_sum_inner_pi_stdGaussian` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
 
 open MeasureTheory
-open scoped NNReal
+open scoped NNReal RealInnerProductSpace
 
 namespace ProbabilityTheory
 
@@ -56,6 +64,24 @@ theorem covariance_innerSL_stdGaussian {E : Type*} [NormedAddCommGroup E] [Inner
     ((InnerProductSpace.toDual ℝ E).symm M)
   rw [real_inner_comm] at h
   simpa only [coe_innerSL_apply, InnerProductSpace.toDual_symm_apply] using h
+
+/-- The characteristic function of a finite family of independent standard Gaussian vectors: the
+mean of `exp (I * ∑ i, ⟪x i, v i⟫)` is `exp (-(∑ i, ‖v i‖ ^ 2) / 2)`. -/
+theorem integral_cexp_sum_inner_pi_stdGaussian {ι E : Type*} [Fintype ι] [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (v : ι → E) :
+    ∫ x, Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) ∂Measure.pi (fun _ : ι ↦ stdGaussian E) =
+      ((Real.exp (-(∑ i, ‖v i‖ ^ 2) / 2) : ℝ) : ℂ) := by
+  have h (x : ι → E) : Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) =
+      ∏ i, Complex.exp ((⟪x i, v i⟫ : ℝ) * Complex.I) := by
+    rw [← Complex.exp_sum, ← Finset.sum_mul, ← Complex.ofReal_sum]
+  simp only [h]
+  rw [integral_fintype_prod_eq_prod (𝕜 := ℂ)
+    (f := fun i (y : E) ↦ Complex.exp ((⟪y, v i⟫ : ℝ) * Complex.I))]
+  simp only [← charFun_apply, charFun_stdGaussian]
+  rw [← Complex.exp_sum]
+  push_cast
+  rw [← Finset.sum_div, Finset.sum_neg_distrib]
 
 /-- Every Gaussian law on a real normed space of finite dimension `d`, with any covariance, is the
 image of the standard Gaussian law on `EuclideanSpace ℝ (Fin d)` by a continuous affine map. -/
