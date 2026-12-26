@@ -278,6 +278,7 @@ noncomputable def Kernel.wordKernel (κ : Kernel (Fin k → A) A) : Kernel (Fin 
   (Kernel.id ×ₖ κ).map fun p ↦ nextWord p.1 p.2
 
 /-- From the word `w`, the next word is `nextWord w a` for a letter `a` of law `κ w`. -/
+@[simp]
 lemma Kernel.wordKernel_apply (κ : Kernel (Fin k → A) A) [IsSFiniteKernel κ] (w : Fin k → A) :
     κ.wordKernel w = (κ w).map (nextWord w) := by
   rw [wordKernel, Kernel.map_apply _ (measurable_nextWord k), Kernel.prod_apply]

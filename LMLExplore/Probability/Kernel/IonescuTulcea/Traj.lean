@@ -142,7 +142,7 @@ theorem exists_hasCondDistrib_initSeg (μ : Measure (Fin k → A)) [SFinite μ]
     have h := Kernel.hasCondDistrib_traj_comp (X := fun _ ↦ A) (κ := η) (Nat.le_of_lt_succ hn)
       ((μ ⊗ₘ κ k).map e)
     simp only [η, hn.le, ite_true] at h
-    rw [initSeg_def]
+    rw [initSeg_def, ← MeasurableEquiv.finSuccPiIic_symm_comp_frestrictLe (X := fun _ ↦ A)]
     exact h.comp_right
 
 /-- **Existence and uniqueness of the law of a sequence with given conditional laws.** For a finite
