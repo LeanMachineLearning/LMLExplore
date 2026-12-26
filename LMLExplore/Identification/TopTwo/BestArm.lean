@@ -113,7 +113,9 @@ theorem exists_costChallenger_ne_of_mem_betaOptAlloc
               (pullCount' n h a) (pullCount' n h j) + g n))) →
         ∀ i ≠ a, (w i + ε) * n ≤ pullCount' n h i → TopTwoRule.costChallenger cost a ≠ i := by
   obtain ⟨κ, hκ, h_gap⟩ :=
-    exists_forall_exists_expFamilyPairCost_add_lt_of_mem_betaOptAlloc ν hT hμ hν ha hβ hw hε
+    exists_forall_exists_pairCost_add_lt_of_mem_betaOptAlloc ν
+      (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hμ hν ha hβ hw hε
   have h_best : ∀ᶠ μ' : α → ℝ in 𝓝 μ, ∀ c, μ' c ≤ μ' a := by
     filter_upwards [eventually_forall_ne_lt_of_tendsto (fun c ↦ (continuous_apply c).tendsto μ) ha]
       with μ' h c
@@ -130,6 +132,8 @@ theorem exists_costChallenger_ne_of_mem_betaOptAlloc
   obtain ⟨j, hja, hj⟩ := hU_gap p (pullCount'_div_mem_simplex h hn.ne') (by
       rw [div_sub' hn'.ne', abs_div, abs_of_pos hn', div_le_iff₀ hn', mul_comm (n : ℝ)]
       exact hna) i hi ((le_div_iff₀ hn').2 hni)
+  rw [pairCost_expFamilyDiv hT (hU_mem a) (hU_mem j) (by positivity) (by positivity),
+    pairCost_expFamilyDiv hT (hU_mem a) (hU_mem i) (by positivity) (by positivity)] at hj
   have h_cost (b : α) : ρ.expFamilyPairCost T (empMean' n h a) (empMean' n h b) (pullCount' n h a)
       (pullCount' n h b) =
         n * ρ.expFamilyPairCost T (empMean' n h a) (empMean' n h b) (p a) (p b) := by
@@ -234,8 +238,9 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
     rw [IdentTask.correct_restrict, correct_baiTask_eq_singleton_iff]
     exact ha
   obtain ⟨b, hba⟩ := exists_ne a
-  obtain ⟨w, hw_eq⟩ := exists_betaOptAlloc_baiTask_restrict_eq_singleton ν hT hμ (hν μ · hμ) ha hba
-    ⟨hβ0, hβ.2⟩
+  obtain ⟨w, hw_eq⟩ := exists_betaOptAlloc_baiTask_restrict_eq_singleton ν
+    (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv hT)
+    Measure.convex_expFamilyMeans.ordConnected hμ (hν μ · hμ) ha hba ⟨hβ0, hβ.2⟩
   have hw : w ∈ task.betaOptAlloc μ a a β := hw_eq ▸ Set.mem_singleton w
   -- Step 1: on good events, the empirical means are close to `μ` from round `ε T` on.
   have h_mean {ε : ℝ} (hε : 0 < ε) {U : Set (α → ℝ)} (hU : U ∈ 𝓝 μ) :
@@ -249,7 +254,8 @@ theorem limsup_expectedStoppingTime_topTwo_baiTask_restrict_div_log_le_of_le_pul
     (O := O) (A := A) (Y := Y) hL ha hε (h_explore ε hε) fun U hU ↦ h_mean hε hU
   refine limsup_expectedStoppingTime_div_log_le fun c hc ↦ ?_
   refine task.eventually_expectedStoppingTime_topTwo_le_of_betaCharTime_lt empMean'
-    (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha
+    (T₀ := n₀) h hcorrect hw (continuousWithinAt_altCost_baiTask_restrict ν
+      (fun _ ↦ isDivergenceOn_expFamilyDiv hT) Measure.convex_expFamilyMeans.ordConnected hν hμ ha
       (task.mem_betaOptAlloc_iff.1 hw).1).lowerSemicontinuousWithinAt
     (eventually_eq_of_forall_mem_correct_baiTask_restrict ν continuous_apply
       (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds (fun _ ↦ hT) hμ) hrec_correct ha)

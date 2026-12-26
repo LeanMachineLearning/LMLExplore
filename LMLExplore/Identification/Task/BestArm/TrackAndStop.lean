@@ -31,8 +31,8 @@ admissible models are those with a unique best arm `a`.
 * Targets `w(μ') ∈ w*(μ', ¬a)` that are optimal allocations near `μ` are continuous at `μ`, since
   the optimal allocation is unique [GK16, Proposition 6]
   (`continuousAt_of_mem_optAlloc_baiTask_restrict`).
-* The cost of the alternatives is continuous at `μ` in the model and the allocation, from its
-  closed form [GK16, Lemma 3] (`continuousWithinAt_altCost_baiTask_restrict`).
+* The cost of the alternatives is continuous at `μ` in the model and the allocation
+  (`continuousWithinAt_altCost_baiTask_restrict`).
 * The value `D(μ, ¬a)` of the game is positive (`answerValue_baiTask_restrict_pos`), so that
   `T*(μ) = D(μ, ¬a)⁻¹` is finite.
 
@@ -133,10 +133,13 @@ theorem limsup_expectedStoppingTime_trackAndStop_baiTask_restrict_div_log_le
   have h := task.eventually_expectedStoppingTime_trackAndStop_le_of_charTime_lt
     (mℐ := mα) (hw := hw) (hrec := hrec) (ρ := fun _ ↦ ρ) (T := fun _ ↦ T) (hstop := hstop)
     (fun _ ↦ hT) hμ (hνt ▸ hνμ) hcorrect
-    hw_opt.self_of_nhds (continuousAt_of_mem_optAlloc_baiTask_restrict ν hT hν hμ ha hw_opt)
+    hw_opt.self_of_nhds (continuousAt_of_mem_optAlloc_baiTask_restrict ν
+      (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hν hμ ha hw_opt)
     (eventually_eq_of_forall_mem_correct_baiTask_restrict ν continuous_apply
       (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds (fun _ ↦ hT) hμ) hrec_correct ha)
-    (continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha
+    (continuousWithinAt_altCost_baiTask_restrict ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hν hμ ha
       ((IdentTask.mem_optAlloc_iff _).1 hw_opt.self_of_nhds).1).lowerSemicontinuousWithinAt
     hc hr hβ
   simpa only [hνt] using h
@@ -175,7 +178,9 @@ theorem limsup_expectedStoppingTime_cTrackAndStop_baiTask_restrict_div_log_le
     (fun _ ↦ hT) hμ (hνt ▸ hνμ) hcorrect
     hw_mem hw_opt (eventually_eq_of_forall_mem_correct_baiTask_restrict ν continuous_apply
       (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds (fun _ ↦ hT) hμ) hrec_correct ha)
-    (fun _ hv ↦ continuousWithinAt_altCost_baiTask_restrict ν hT hν hμ ha hv) hc hr hβ
+    (fun _ hv ↦ continuousWithinAt_altCost_baiTask_restrict ν
+      (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
+      Measure.convex_expFamilyMeans.ordConnected hν hμ ha hv) hc hr hβ
   simpa only [hνt] using h
 
 end ExpFamily
@@ -203,7 +208,8 @@ private lemma continuousWithinAt_altCost_baiTask_gaussianBandit (hσ2 : σ2 ≠ 
         (baiTask (Bandits.gaussianBandit · σ2) id).altCost q.1 q.2 a)
       (Set.univ ×ˢ simplex α) (μ, v) := by
   have h := continuousWithinAt_altCost_baiTask_restrict (Bandits.gaussianBandit · σ2)
-    (not_ae_eq_const_gaussianReal 0 hσ2)
+    (fun _ ↦ isDivergenceOn_expFamilyDiv (not_ae_eq_const_gaussianReal 0 hσ2))
+    Measure.convex_expFamilyMeans.ordConnected
     (fun μ μ' _ _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ')
     (fun c ↦ mem_expFamilyMeans_gaussianReal 0 hσ2 (μ c)) ha hv
   simpa only [restrict_baiTask_gaussianBandit hσ2] using h
@@ -221,7 +227,9 @@ private lemma continuousAt_of_forall_mem_optAlloc_baiTask_gaussianBandit (hσ2 :
     ContinuousAt w θ := by
   have hf := eventually_mem_optAlloc_baiTask (mean := id) _ continuous_apply hrec_correct hw_opt hθ
   rw [← restrict_baiTask_gaussianBandit hσ2] at hf
-  exact continuousAt_of_mem_optAlloc_baiTask_restrict _ (not_ae_eq_const_gaussianReal 0 hσ2)
+  exact continuousAt_of_mem_optAlloc_baiTask_restrict _
+    (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv (not_ae_eq_const_gaussianReal 0 hσ2))
+    Measure.convex_expFamilyMeans.ordConnected
     (fun μ μ' _ _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ')
     (fun c ↦ mem_expFamilyMeans_gaussianReal 0 hσ2 (θ c))
     (by simpa using hrec_correct _ hθ) hf

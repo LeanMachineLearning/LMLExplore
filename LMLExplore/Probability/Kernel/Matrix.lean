@@ -9,6 +9,8 @@ public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import TauCeti.Probability.Kernel.ClosedClass.Basic
 public import TauCeti.Probability.Kernel.Matrix.Basic
 
+import LMLExplore.Analysis.Matrix.LimitingMatrix
+
 /-!
 # The real transition matrix of a kernel on a finite space
 
@@ -19,12 +21,17 @@ A finite kernel `κ` on a finite space `α` with measurable singletons has the t
 masses `(κ a).real {b}`, its `mulVec` is integration against `κ`, the matrix of `κ ^ n` is its
 `n`-th power, and it is row-stochastic for a Markov kernel.
 
-It also proves the *maximum principle* on closed classes: a function `g` that is harmonic for a
-Markov kernel, `P g = g`, is constant on every closed communicating class. In particular a
-kernel under which every state reaches every other state (an irreducible kernel, by Tau Ceti's
-`ProbabilityTheory.Kernel.isIrreducible_count_iff_forall_reaches`) has only constant harmonic
-functions. These facts describe the fixed vectors of `P`, such as the long-run averages
-`P* r` of a finite Markov chain.
+It also proves two facts on the *harmonic* functions of a Markov kernel, the functions `h` with
+`κ h = h`, where `κ h` is the function `x ↦ ∫ y, h y ∂κ x`. The kernel can have several closed
+communicating classes, and any period.
+* Every function `f` is `h + (u - κ u)` for a harmonic function `h` and some function `u`. This is
+  the Poisson equation `u - κ u = f - h`, with a harmonic function in place of a constant.
+* The *maximum principle*: a harmonic function that is maximal at a state of a closed set, among the
+  states of this set, takes the same value at the states reached from it. It is thus constant on
+  every closed communicating class. In particular a kernel under which every state reaches every
+  other state (an irreducible kernel, by Tau Ceti's
+  `ProbabilityTheory.Kernel.isIrreducible_count_iff_forall_reaches`) has only constant harmonic
+  functions.
 
 ## Main statements
 
@@ -33,10 +40,21 @@ functions. These facts describe the fixed vectors of `P`, such as the long-run a
 * `ProbabilityTheory.Kernel.pow_add_apply_real_singleton`: the Chapman–Kolmogorov equation for the
   real masses `((κ ^ (m + n)) a).real {b}`.
 * `ProbabilityTheory.Kernel.toMatrix_map_coe_mem_rowStochastic`: `P` is row-stochastic.
-* `ProbabilityTheory.Kernel.eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass`: a
-  harmonic function is constant on each closed communicating class, and
-  `ProbabilityTheory.Kernel.eq_of_toMatrix_map_coe_mulVec_eq_of_forall_reaches`: it is constant
-  when every state reaches every other state.
+* `ProbabilityTheory.Kernel.exists_eq_harmonic_add_sub`: every function on the space is
+  `h + (u - κ u)` with `κ h = h`.
+* `ProbabilityTheory.Kernel.eq_of_reaches_of_isMaxOn`: the maximum principle on a closed set.
+* `ProbabilityTheory.Kernel.eq_of_integral_eq_of_mem_communicatingClass`: a harmonic function is
+  constant on each closed communicating class, and
+  `ProbabilityTheory.Kernel.eq_of_integral_eq_of_forall_reaches`: it is constant when every state
+  reaches every other state.
+
+## Implementation notes
+
+The function `h` of `ProbabilityTheory.Kernel.exists_eq_harmonic_add_sub` is `P* f`, with `P*` the
+limiting matrix of `P`, and `u` is `D f`, with `D` the deviation matrix (`Matrix.limitingMatrix`,
+`Matrix.deviationMatrix`). The statement, with a different proof, is adapted from
+`EValuesResearch/ForLMLExplore/Probability/MarkovChain/FiniteChain.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -51,6 +69,8 @@ open MeasureTheory Finset Matrix
 open scoped NNReal
 
 namespace ProbabilityTheory.Kernel
+
+section Fintype
 
 variable {α : Type*} [MeasurableSpace α] [Fintype α] [MeasurableSingletonClass α]
   (κ : Kernel α α)
@@ -67,6 +87,20 @@ theorem toMatrix_map_coe_mulVec [IsFiniteKernel κ] (f : α → ℝ) (a : α) :
     (κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) *ᵥ f) a = ∫ x, f x ∂(κ a) := by
   simp only [integral_fintype (.of_finite), mulVec, dotProduct, toMatrix_map_coe_apply,
     smul_eq_mul]
+
+/-- `(1 - P) g = 0` is the harmonicity `∫ y, g y ∂κ x = g x` of `g`. -/
+theorem one_sub_toMatrix_map_coe_mulVec_eq_zero_iff [DecidableEq α] [IsFiniteKernel κ]
+    {g : α → ℝ} :
+    (1 - κ.toMatrix.map ((↑) : ℝ≥0 → ℝ)) *ᵥ g = 0 ↔ ∀ x, ∫ y, g y ∂κ x = g x := by
+  simp only [sub_mulVec, one_mulVec, sub_eq_zero, funext_iff, toMatrix_map_coe_mulVec, eq_comm]
+
+/-- `g + (1 - P) h = r` is the pointwise equation `g x + h x = r x + ∫ y, h y ∂κ x`. -/
+theorem add_one_sub_toMatrix_map_coe_mulVec_eq_iff [DecidableEq α] [IsFiniteKernel κ]
+    {g h r : α → ℝ} :
+    g + (1 - κ.toMatrix.map ((↑) : ℝ≥0 → ℝ)) *ᵥ h = r ↔
+      ∀ x, g x + h x = r x + ∫ y, h y ∂κ x := by
+  simp only [sub_mulVec, one_mulVec, ← add_sub_assoc, sub_eq_iff_eq_add, funext_iff, Pi.add_apply,
+    toMatrix_map_coe_mulVec]
 
 /-- The real transition matrix of `κ ^ n` is the `n`-th power of that of `κ`. -/
 theorem toMatrix_map_coe_pow [DecidableEq α] [IsFiniteKernel κ] (n : ℕ) :
@@ -100,11 +134,39 @@ theorem toMatrix_map_coe_pow_mulVec_eq [IsFiniteKernel κ] {g : α → ℝ}
   | zero => simp
   | succ n ih => rw [pow_succ, ← Matrix.mulVec_mulVec, hg, ih]
 
-/-- Under a kernel whose mass stays in a closed set `s`, a harmonic function that is maximal on
-`s` at `z ∈ s` takes the value `g z` at every state of `s` reachable from `z`. -/
-private lemma eq_of_reaches_of_isMaxOn [IsMarkovKernel κ] {g : α → ℝ}
-    (hg : κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) *ᵥ g = g) {s : Set α} (hs : κ.IsClosedSet s)
-    {z w : α} (hz : z ∈ s) (hmax : IsMaxOn g s z) (hzw : κ.Reaches z w) : g w = g z := by
+end Fintype
+
+/-! ### Harmonic functions -/
+
+section Harmonic
+
+variable {α : Type*} [MeasurableSpace α] [Finite α] [MeasurableSingletonClass α]
+
+/-- **The decomposition of a function into a harmonic function and a coboundary.** For a Markov
+kernel `κ` on a finite space, with any communicating classes and any period, every function `f` is
+`h + (u - κ u)` with `κ h = h`. -/
+theorem exists_eq_harmonic_add_sub (κ : Kernel α α) [IsMarkovKernel κ] (f : α → ℝ) :
+    ∃ h u : α → ℝ, (∀ x, ∫ y, h y ∂κ x = h x) ∧ ∀ x, f x = h x + (u x - ∫ y, u y ∂κ x) := by
+  classical
+  have := Fintype.ofFinite α
+  -- the evaluation equations for `h = P* f` and `u = D f`
+  obtain ⟨hh, hu, -⟩ := (eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
+    (toMatrix_map_coe_mem_rowStochastic κ) (r := f)).1 ⟨rfl, rfl⟩
+  rw [one_sub_toMatrix_map_coe_mulVec_eq_zero_iff] at hh
+  rw [add_one_sub_toMatrix_map_coe_mulVec_eq_iff] at hu
+  exact ⟨_, _, hh, fun x ↦ (eq_sub_of_add_eq (hu x).symm).trans (add_sub_assoc ..)⟩
+
+variable {κ : Kernel α α} [IsMarkovKernel κ] {g : α → ℝ}
+
+/-- **The maximum principle**: if a function `g` harmonic for a Markov kernel on a finite space,
+`κ g = g`, is maximal on a closed set `s` at `z ∈ s`, then it takes the value `g z` at every state
+reachable from `z`. -/
+theorem eq_of_reaches_of_isMaxOn (hg : ∀ x, ∫ y, g y ∂κ x = g x) {s : Set α}
+    (hs : κ.IsClosedSet s) {z w : α} (hz : z ∈ s) (hmax : IsMaxOn g s z) (hzw : κ.Reaches z w) :
+    g w = g z := by
+  have := Fintype.ofFinite α
+  replace hg : κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) *ᵥ g = g :=
+    funext fun x ↦ (toMatrix_map_coe_mulVec κ g x).trans (hg x)
   obtain ⟨n, hn⟩ := (reaches_def z w).1 hzw
   -- `g z` is the `κ ^ n z`-average of `g`, whose terms are at most `g z`
   have havg : ∑ t, ((κ ^ n) z).real {t} * (g z - g t) = 0 := by
@@ -124,9 +186,8 @@ private lemma eq_of_reaches_of_isMaxOn [IsMarkovKernel κ] {g : α → ℝ}
   exact hw.symm
 
 /-- **The maximum principle on closed classes**: a function harmonic for a Markov kernel on a
-finite space, `P g = g`, is constant on every closed communicating class. -/
-theorem eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass [IsMarkovKernel κ]
-    {g : α → ℝ} (hg : κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) *ᵥ g = g) {x y : α}
+finite space, `κ g = g`, is constant on every closed communicating class. -/
+theorem eq_of_integral_eq_of_mem_communicatingClass (hg : ∀ x, ∫ y, g y ∂κ x = g x) {x y : α}
     (hx : κ.IsClosedSet (κ.communicatingClass x)) (hy : y ∈ κ.communicatingClass x) :
     g y = g x := by
   obtain ⟨z, hz, hmax⟩ := Set.exists_max_image _ g (Set.toFinite (κ.communicatingClass x))
@@ -138,14 +199,15 @@ theorem eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass [IsMarkovKern
 
 /-- **The maximum principle**: a function harmonic for a Markov kernel on a finite space in which
 every state reaches every other state is constant. -/
-theorem eq_of_toMatrix_map_coe_mulVec_eq_of_forall_reaches [IsMarkovKernel κ]
-    {g : α → ℝ} (hg : κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) *ᵥ g = g) (hκ : ∀ x y, κ.Reaches x y)
-    (x y : α) : g y = g x := by
+theorem eq_of_integral_eq_of_forall_reaches (hg : ∀ x, ∫ y, g y ∂κ x = g x)
+    (hκ : ∀ x y, κ.Reaches x y) (x y : α) : g y = g x := by
   have huniv : κ.communicatingClass x = Set.univ :=
     Set.eq_univ_of_forall fun w ↦ (mem_communicatingClass_iff x w).2 <|
       (communicates_def x w).2 ⟨hκ x w, hκ w x⟩
-  refine eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass hg ?_ (huniv ▸ Set.mem_univ y)
+  refine eq_of_integral_eq_of_mem_communicatingClass hg ?_ (huniv ▸ Set.mem_univ y)
   rw [isClosedSet_def, huniv]
   simp
+
+end Harmonic
 
 end ProbabilityTheory.Kernel

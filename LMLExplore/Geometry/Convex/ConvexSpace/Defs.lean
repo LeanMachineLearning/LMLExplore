@@ -43,6 +43,9 @@ exactly the vectors of `LMLExplore.simplex α`, the vectors with nonnegative ent
   `Convexity.StdSimplex.sum_mul_weights_sum_mul`: expectations `w.weights.sum fun x r ↦ r * f x`
   under a finitely supported probability measure are affine in `f`;
   `Convexity.StdSimplex.weights_sum_mul_mem_Icc`: they lie in `[l, u]` if `f` does on the support.
+* `Convexity.StdSimplex.weights_convexCombPair_sum_ofReal_mul`: expectations
+  `w.weights.sum fun x r ↦ ENNReal.ofReal r * f x` of functions with values in `[0, ∞]` are affine
+  in `w`.
 * `Convexity.StdSimplex.weights_mem_simplex`, `LMLExplore.simplex_eq_range_weights`: on a finite
   type `α`, the weight vectors of the finitely supported probability measures are exactly the
   vectors of `LMLExplore.simplex α`, so that a vector of the simplex (an allocation of samples to
@@ -163,6 +166,29 @@ theorem weights_sum_mul_mem_Icc [IsOrderedRing R] {w : StdSimplex R X} {f : X �
     exact Finsupp.sum_le_sum fun x hx ↦ mul_le_mul_of_nonneg_left (hf x hx).1 (w.nonneg x)
   · rw [← weights_sum_mul_const w u]
     exact Finsupp.sum_le_sum fun x hx ↦ mul_le_mul_of_nonneg_left (hf x hx).2 (w.nonneg x)
+
+open scoped ENNReal in
+/-- The expectation of a function `f` with values in `[0, ∞]` under the convex combination
+`s • w + t • w'` is the combination of its expectations under `w` and `w'`. -/
+theorem weights_convexCombPair_sum_ofReal_mul (s t : ℝ) (hs : 0 ≤ s) (ht : 0 ≤ t) (hst : s + t = 1)
+    (w w' : StdSimplex ℝ X) (f : X → ℝ≥0∞) :
+    ((convexCombPair s t hs ht hst w w').weights.sum fun x r ↦ ENNReal.ofReal r * f x) =
+      ENNReal.ofReal s * (w.weights.sum fun x r ↦ ENNReal.ofReal r * f x) +
+        ENNReal.ofReal t * (w'.weights.sum fun x r ↦ ENNReal.ofReal r * f x) := by
+  classical
+  -- All the expectations are sums over the union of the two supports.
+  have h {v : X →₀ ℝ} (hv : v.support ⊆ w.weights.support ∪ w'.weights.support) :
+      (v.sum fun x r ↦ ENNReal.ofReal r * f x) =
+        ∑ x ∈ w.weights.support ∪ w'.weights.support, ENNReal.ofReal (v x) * f x :=
+    v.sum_of_support_subset hv _ fun x _ ↦ by simp
+  rw [h (mod_cast support_weights_convexCombPair_subset s t hs ht hst w w'),
+    h Finset.subset_union_left, h Finset.subset_union_right]
+  simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  simp only [weights_convexCombPair, Finsupp.add_apply, Finsupp.smul_apply, smul_eq_mul]
+  rw [ENNReal.ofReal_add (mul_nonneg hs (w.weights_nonneg x)) (mul_nonneg ht (w'.weights_nonneg x)),
+    ENNReal.ofReal_mul hs, ENNReal.ofReal_mul ht]
+  ring
 
 end Expectation
 

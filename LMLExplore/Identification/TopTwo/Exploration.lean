@@ -9,6 +9,7 @@ public import LMLExplore.Identification.ForcedExploration
 public import LMLExplore.Identification.TopTwo.Leader
 import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+import LMLExplore.Identification.Task.PairCost
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Topology.Instances.Real.Lemmas
 
@@ -147,18 +148,22 @@ private lemma exists_pos_forall_le_expFamilyPairCost [Finite α] (hT : ∀ c, ¬
       ∀ b j, b ≠ j → ∀ x ∈ Set.Ioo (μ b - r) (μ b + r), ∀ y ∈ Set.Ioo (μ j - r) (μ j + r),
         (x < y → x + r ≤ y) ∧ κ ≤ ρ.expFamilyPairCost T x y 1 1 := by
   -- the cost at the true means is larger than some `κ > 0`
+  have h_pos {b j : α} (hbj : b ≠ j) : 0 < ρ.expFamilyPairCost T (μ b) (μ j) 1 1 := by
+    have hd := isDivergenceOn_expFamilyDiv hT
+    rw [← pairCost_expFamilyDiv hT (hμ b) (hμ j) zero_le_one zero_le_one]
+    exact hd.pairCost_pos hd Measure.convex_expFamilyMeans.ordConnected (hμ b) (hμ j)
+      (hμ_inj.ne hbj) one_pos one_pos
   obtain ⟨κ, hκ_lt, hκ⟩ : ∃ κ : ℝ, (∀ b j, b ≠ j → κ < ρ.expFamilyPairCost T (μ b) (μ j) 1 1) ∧
       0 < κ := by
     refine ((eventually_all.2 fun b ↦ eventually_all.2 fun j ↦ ?_).and
       (self_mem_nhdsWithin (s := Set.Ioi 0))).exists (f := 𝓝[>] (0 : ℝ))
     rcases eq_or_ne b j with rfl | hbj
     · simp
-    · filter_upwards [Ioo_mem_nhdsGT (Measure.expFamilyPairCost_pos (hμ b) (hμ j)
-        (hμ_inj.ne hbj) one_pos one_pos)] with κ hκ _ using hκ.2
+    · filter_upwards [Ioo_mem_nhdsGT (h_pos hbj)] with κ hκ _ using hκ.2
   -- and it stays so in balls around them, by continuity
   have h_cont (b j : α) : ContinuousAt (fun q : ℝ × ℝ ↦ ρ.expFamilyPairCost T q.1 q.2 1 1)
       (μ b, μ j) := by
-    have h := (Measure.continuousOn_expFamilyPairCost hT).continuousAt
+    have h := (continuousOn_expFamilyPairCost hT).continuousAt
       (x := ((μ b, μ j), ((1 : ℝ), (1 : ℝ)))) (prod_mem_nhds
         (prod_mem_nhds (Measure.expFamilyMeans_mem_nhds hT (hμ b))
           (Measure.expFamilyMeans_mem_nhds hT (hμ j)))

@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
-public import LMLExplore.MeasureTheory.Function.EssSupFamily
+public import LMLExplore.MeasureTheory.Function.EssSup.Family
 public import LMLExplore.Probability.Martingale.OptionalStopping
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
 
