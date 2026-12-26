@@ -36,6 +36,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 * `ExpGrowth.tendsto_log_natCast_pow_div`: the powers `n ^ k`, for a fixed `k`, have rate `0`.
 * `ExpGrowth.tendsto_log_mul_div`: the rate of a product is the sum of the rates, when this is not
   the sum of `⊥` and `⊤`.
+* `ExpGrowth.expGrowthInf_mul_of_tendsto_zero`, `ExpGrowth.expGrowthSup_mul_of_tendsto_zero`: a
+  factor of rate `0` does not change the lower and the upper exponential growth.
 * `ExpGrowth.tendsto_log_mul_div_iff`: a factor of rate `0` does not change the rate `a`, finite or
   infinite, and `ExpGrowth.tendsto_log_const_mul_div_iff` is the case of a constant factor.
 
@@ -146,25 +148,31 @@ lemma tendsto_log_mul_div (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (�
     fun n ↦ ?_
   rw [Function.comp_apply, log_mul_add, EReal.add_div_of_nonneg_right n.cast_nonneg']
 
+/-- A factor of exponential rate `0` does not change the lower exponential growth. -/
+lemma expGrowthInf_mul_of_tendsto_zero (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :
+    expGrowthInf (u * v) = expGrowthInf v := by
+  have hinf : expGrowthInf u = 0 := by rw [expGrowthInf, hu.liminf_eq]
+  have hsup : expGrowthSup u = 0 := by rw [expGrowthSup, hu.limsup_eq]
+  apply le_antisymm
+  · simpa [hsup] using expGrowthInf_mul_le (u := u) (v := v) (by simp [hsup]) (by simp [hsup])
+  · simpa [hinf] using le_expGrowthInf_mul (u := u) (v := v)
+
+/-- A factor of exponential rate `0` does not change the upper exponential growth. -/
+lemma expGrowthSup_mul_of_tendsto_zero (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :
+    expGrowthSup (u * v) = expGrowthSup v := by
+  have hinf : expGrowthInf u = 0 := by rw [expGrowthInf, hu.liminf_eq]
+  have hsup : expGrowthSup u = 0 := by rw [expGrowthSup, hu.limsup_eq]
+  apply le_antisymm
+  · simpa [hsup] using expGrowthSup_mul_le (u := u) (v := v) (by simp [hsup]) (by simp [hsup])
+  · simpa [hinf] using le_expGrowthSup_mul' (u := u) (v := v)
+
 /-- **A factor of exponential rate `0` does not change an exponential rate**, finite or
 infinite. -/
 lemma tendsto_log_mul_div_iff (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :
     Tendsto (fun n : ℕ ↦ log (u n * v n) / n) atTop (𝓝 a) ↔
       Tendsto (fun n : ℕ ↦ log (v n) / n) atTop (𝓝 a) := by
-  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · -- `v n = (u n)⁻¹ * (u n * v n)` as soon as `u n` is neither `0` nor `∞`
-    have hinv : Tendsto (fun n : ℕ ↦ log (u n)⁻¹ / n) atTop (𝓝 0) := by
-      simpa [log_inv, EReal.neg_div] using hu.neg
-    have h' := tendsto_log_mul_div hinv h (by simp) (by simp)
-    rw [zero_add] at h'
-    refine h'.congr' ?_
-    filter_upwards [hu.eventually_ne EReal.zero_ne_bot, hu.eventually_ne EReal.zero_ne_top,
-      eventually_gt_atTop 0] with n hbot htop hn
-    have hn' : (0 : EReal) < n := by exact_mod_cast hn
-    have h0 : u n ≠ 0 := fun h0 ↦ hbot (by simp [h0, EReal.bot_div_of_pos_ne_top hn'])
-    have hT : u n ≠ ∞ := fun hT ↦ htop (by simp [hT, EReal.top_div_of_pos_ne_top hn'])
-    rw [← mul_assoc, ENNReal.inv_mul_cancel h0 hT, one_mul]
-  · simpa using tendsto_log_mul_div hu h (by simp) (by simp)
+  simp only [← Pi.mul_apply, tendsto_log_div_iff_expGrowth, expGrowthInf_mul_of_tendsto_zero hu,
+    expGrowthSup_mul_of_tendsto_zero hu]
 
 /-- A constant factor in `(0, ∞)` does not change an exponential rate, finite or infinite. -/
 lemma tendsto_log_const_mul_div_iff {c : ℝ≥0∞} (h0 : c ≠ 0) (htop : c ≠ ∞) :

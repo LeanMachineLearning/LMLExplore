@@ -8,7 +8,7 @@ module
 public import Mathlib.Probability.Moments.CovarianceBilin
 
 /-!
-# Laws with a degenerate covariance
+# The covariance of a law, and laws with a degenerate covariance
 
 Complements to Mathlib's `ProbabilityTheory.covarianceBilin`, the covariance of a law on a real
 Hilbert space as a continuous bilinear form. For `x ≠ 0`, the covariance of a law with a finite
@@ -18,8 +18,17 @@ when the law is carried by an affine hyperplane. The second moment is finite for
 (`ProbabilityTheory.IsGaussian.memLp_two_id`). For a Gaussian law with a covariance bounded below,
 `ProbabilityTheory.IsGaussian.le_withDensity_of_le_covarianceBilin` bounds the density.
 
+The covariance of the law of a random vector `Y` at `(s, t)` is the covariance of `⟪Y, s⟫` and
+`⟪Y, t⟫`, and the covariance is transported by the linear isometric equivalences.
+
 ## Main statements
 
+* `ProbabilityTheory.covarianceBilin_map_apply_eq_cov`: the covariance of the law of a square
+  integrable random vector `Y` at `(s, t)` is the covariance of `⟪Y, s⟫` and `⟪Y, t⟫`.
+* `ProbabilityTheory.covarianceBilin_map_self`: the covariance of the law of a square integrable
+  random vector `Y` at `(t, t)` is the variance of `⟪Y, t⟫`.
+* `ProbabilityTheory.covarianceBilin_map_linearIsometryEquiv`: the covariance of the image of a law
+  with a finite second moment by a linear isometric equivalence.
 * `ProbabilityTheory.covarianceBilin_self_eq_zero_iff`: for a finite measure `μ` with a finite
   second moment, `covarianceBilin μ x x = 0` if and only if `⟪x, z⟫ = ⟪x, ∫ y, y ∂μ⟫` for
   `μ`-almost every `z`.
@@ -42,7 +51,39 @@ open scoped RealInnerProductSpace
 namespace ProbabilityTheory
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
-  [MeasurableSpace E] [BorelSpace E] {μ : Measure E} [IsFiniteMeasure μ]
+  [MeasurableSpace E] [BorelSpace E] {μ : Measure E}
+
+/-- The covariance of a square integrable random vector `Y` at `(s, t)` is the covariance of the
+projections `⟪Y, s⟫` and `⟪Y, t⟫`. -/
+lemma covarianceBilin_map_apply_eq_cov [SecondCountableTopology E] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {Y : Ω → E} (hY : MemLp Y 2 P)
+    (s t : E) :
+    covarianceBilin (P.map Y) s t = cov[fun ω ↦ ⟪Y ω, s⟫, fun ω ↦ ⟪Y ω, t⟫; P] := by
+  have hYm : AEMeasurable Y P := hY.aestronglyMeasurable.aemeasurable
+  rw [covarianceBilin_apply_eq_cov ((memLp_map_measure_iff (by fun_prop) hYm).2 hY),
+    covariance_map_fun (by fun_prop) (by fun_prop) hYm]
+  simp only [real_inner_comm]
+
+/-- The covariance of a square integrable random vector `Y` at `(t, t)` is the variance of the
+projection `⟪Y, t⟫`. -/
+lemma covarianceBilin_map_self [SecondCountableTopology E] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {Y : Ω → E} (hY : MemLp Y 2 P)
+    (t : E) :
+    covarianceBilin (P.map Y) t t = Var[fun ω ↦ ⟪Y ω, t⟫; P] := by
+  have hYm : AEMeasurable Y P := hY.aestronglyMeasurable.aemeasurable
+  rw [covarianceBilin_map_apply_eq_cov hY, covariance_self (by fun_prop)]
+
+/-- The covariance of the image of a law by a linear isometric equivalence `e` is the covariance of
+the law at the preimages. -/
+lemma covarianceBilin_map_linearIsometryEquiv {F : Type*} [NormedAddCommGroup F]
+    [InnerProductSpace ℝ F] [CompleteSpace F] [SecondCountableTopology F] [MeasurableSpace F]
+    [BorelSpace F] {μ : Measure E} [IsFiniteMeasure μ] (hμ : MemLp id 2 μ) (e : E ≃ₗᵢ[ℝ] F)
+    (x y : F) :
+    covarianceBilin (μ.map e) x y = covarianceBilin μ (e.symm x) (e.symm y) := by
+  have h := covarianceBilin_map hμ (e.toContinuousLinearEquiv : E →L[ℝ] F) x y
+  rwa [LinearIsometryEquiv.adjoint_eq_symm] at h
+
+variable [IsFiniteMeasure μ]
 
 /-- The covariance of a finite measure `μ` with a finite second moment vanishes at `(x, x)` if and
 only if `μ` is carried by the set of the points `z` with `⟪x, z⟫ = ⟪x, m⟫`, where `m` is the
