@@ -19,7 +19,6 @@ import LMLExplore.Identification.MultipleAnswerLowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!

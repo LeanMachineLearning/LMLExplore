@@ -74,9 +74,9 @@ divergence of the log-partition function (A. Banerjee, S. Merugu, I. S. Dhillon 
 * `MeasureTheory.Measure.withDensity_vecExpFamily`: for `η` and `η'` in `ρ.vecIntegrableExpSet T`,
   `ρ_η` has the density `x ↦ exp (⟪η - η', T x⟫ + ψ(η') - ψ(η))` with respect to `ρ_η'`.
 * `MeasureTheory.Measure.measurable_vecLogPartition`,
-  `MeasureTheory.Measure.measurableSet_vecIntegrableExpSet`: for an s-finite measure and a
-  measurable statistic in a second-countable space, the log-partition function and the set of
-  integrable exponential moments are measurable.
+  `MeasureTheory.Measure.measurableSet_vecIntegrableExpSet`: for an s-finite measure and
+  an a.e.-measurable statistic in a second-countable space, the log-partition function and the set
+  of the parameters with an integrable exponential moment are measurable.
 * `MeasureTheory.Measure.klDiv_vecExpFamily`: in finite dimension, `KL(ρ_η, ρ_η')` is the
   Bregman divergence `ψ(η') - ψ(η) - Dψ(η) (η' - η)` of the log-partition function.
 
@@ -135,6 +135,20 @@ lemma vecLogPartition_def (ρ : Measure 𝓧) (T : 𝓧 → E) (η : E) :
     ρ.vecLogPartition T η = log (∫ x, exp ⟪η, T x⟫ ∂ρ) := (rfl)
 
 /-! ### Basic properties -/
+
+/-- The set of the parameters with an integrable exponential moment depends on the statistic only
+up to a.e. equality. -/
+lemma vecIntegrableExpSet_congr {T' : 𝓧 → E} (h : T =ᵐ[ρ] T') :
+    ρ.vecIntegrableExpSet T = ρ.vecIntegrableExpSet T' := by
+  ext η
+  exact integrable_congr (h.fun_comp fun y ↦ exp ⟪η, y⟫)
+
+/-- The log-partition function depends on the statistic only up to a.e. equality. -/
+lemma vecLogPartition_congr {T' : 𝓧 → E} (h : T =ᵐ[ρ] T') :
+    ρ.vecLogPartition T = ρ.vecLogPartition T' := by
+  ext η
+  rw [vecLogPartition_def, vecLogPartition_def]
+  exact congrArg log (integral_congr_ae (h.fun_comp fun y ↦ exp ⟪η, y⟫))
 
 @[simp]
 lemma vecExpFamily_zero_measure (T : 𝓧 → E) (η : E) : (0 : Measure 𝓧).vecExpFamily T η = 0 := by
@@ -208,20 +222,22 @@ section Measurable
 
 variable [MeasurableSpace E] [OpensMeasurableSpace E] [SecondCountableTopology E]
 
-/-- For an s-finite measure and a measurable statistic, the set of the parameters with an integrable
-exponential moment is measurable. -/
+/-- For an s-finite measure and an a.e.-measurable statistic, the set of the parameters with an
+integrable exponential moment is measurable. -/
 @[measurability]
-lemma measurableSet_vecIntegrableExpSet [SFinite ρ] (hT : Measurable T) :
-    MeasurableSet (ρ.vecIntegrableExpSet T) :=
-  measurableSet_integrable
-    (measurable_fst.inner (hT.comp measurable_snd)).exp.stronglyMeasurable
+lemma measurableSet_vecIntegrableExpSet [SFinite ρ] (hT : AEMeasurable T ρ) :
+    MeasurableSet (ρ.vecIntegrableExpSet T) := by
+  rw [vecIntegrableExpSet_congr hT.ae_eq_mk]
+  exact measurableSet_integrable
+    (measurable_fst.inner (hT.measurable_mk.comp measurable_snd)).exp.stronglyMeasurable
 
-/-- For an s-finite measure and a measurable statistic, the log-partition function is measurable. -/
+/-- For an s-finite measure and an a.e.-measurable statistic, the log-partition function is
+measurable. -/
 @[fun_prop]
-lemma measurable_vecLogPartition [SFinite ρ] (hT : Measurable T) :
+lemma measurable_vecLogPartition [SFinite ρ] (hT : AEMeasurable T ρ) :
     Measurable (ρ.vecLogPartition T) := by
-  simp_rw [funext (vecLogPartition_def ρ T)]
-  exact ((measurable_fst.inner (hT.comp measurable_snd)).exp.stronglyMeasurable
+  rw [vecLogPartition_congr hT.ae_eq_mk, funext (vecLogPartition_def ρ _)]
+  exact ((measurable_fst.inner (hT.measurable_mk.comp measurable_snd)).exp.stronglyMeasurable
     |>.integral_prod_right').measurable.log
 
 end Measurable

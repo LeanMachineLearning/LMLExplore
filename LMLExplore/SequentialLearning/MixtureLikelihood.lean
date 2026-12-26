@@ -156,7 +156,7 @@ private lemma measurable_logDensity [Countable α] [MeasurableSingletonClass α]
   have h : Measurable fun q : ((a : α) → E a) × 𝓨 ↦ q.1 a :=
     (measurable_pi_apply a).comp measurable_fst
   exact (h.inner ((hT a).comp measurable_snd)).sub
-    ((Measure.measurable_vecLogPartition (ρ := ρ a) (hT a)).comp h)
+    ((Measure.measurable_vecLogPartition (ρ := ρ a) (hT a).aemeasurable).comp h)
 
 /-- The **likelihood ratio of an observation** `y` of the arm `a` between the vectors of natural
 parameters `φ` and `η`: `exp (⟪φ(a) - η(a), T_a(y)⟫ + ψ_a(η(a)) - ψ_a(φ(a)))`, with
