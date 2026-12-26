@@ -11,6 +11,7 @@ public import Mathlib.Topology.Instances.EReal.Lemmas
 public import Mathlib.Topology.Semicontinuity.Defs
 public import Statlib.EValues.RIPr
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.Real
 import Mathlib.Topology.Semicontinuity.Basic
@@ -38,8 +39,9 @@ additive part of `m` adds nothing.
   value on `E`.
 
 The divergence on one finite partition is lower semicontinuous in the set function, for the
-convergence on every set, where the cells have finite masses: by the variational formula for
-`klIntegral`, it is a supremum of continuous functions of the finitely many cell masses.
+convergence on every set, where the cells have finite masses: the cell measures then converge
+setwise, and `klIntegral` is lower semicontinuous for setwise convergence
+(`ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`).
 
 ## Main definitions
 
@@ -275,30 +277,14 @@ theorem lowerSemicontinuousOn_klIntegral_cellMeasure (R : Measure Ω) [IsFiniteM
     (f : Ω → Fin k) :
     LowerSemicontinuousOn (fun ν : Set Ω → ℝ≥0∞ ↦ klIntegral (R.map f) (cellMeasure ν f))
       {ν | ∀ j, ν (f ⁻¹' {j}) ≠ ∞} := by
-  set s := {ν : Set Ω → ℝ≥0∞ | ∀ j, ν (f ⁻¹' {j}) ≠ ∞}
-  -- by the variational formula for `klIntegral`, the divergence is the supremum over
-  -- `g : Fin k → ℝ` of `∫ g d(R.map f) - ∑ j, exp (g j) ν (f ⁻¹' {j}) + R univ`, which are
-  -- continuous functions of the finitely many cell masses where these are finite
-  set T : (Fin k → ℝ) → (Set Ω → ℝ≥0∞) → EReal := fun g ν ↦
-    ((∫ j, g j ∂R.map f - ∑ j, (ν (f ⁻¹' {j})).toReal * Real.exp (g j) + (R.map f).real univ :
-      ℝ) : EReal)
-  have hT (g : Fin k → ℝ) : ContinuousOn (T g) s := by
-    refine continuous_coe_real_ereal.comp_continuousOn
-      ((continuousOn_const.sub (continuousOn_finsetSum _ fun j _ ↦ ?_)).add continuousOn_const)
-    exact (ENNReal.continuousOn_toReal.comp (continuous_apply _).continuousOn
-      fun ν (hν : ν ∈ s) ↦ hν j).mul continuousOn_const
-  have heq : EqOn (fun ν ↦ ⨆ g, T g ν) (fun ν ↦ klIntegral (R.map f) (cellMeasure ν f)) s := by
-    intro ν hν
-    have := isFiniteMeasure_cellMeasure hν
-    dsimp only
-    rw [klIntegral_eq_iSup_integral_sub_integral_exp_add]
-    refine iSup_congr fun g ↦ ?_
-    rw [iSup_pos (measurable_of_finite g), iSup_pos (Finite.exists_le fun j ↦ |g j|),
-      integral_fintype (μ := cellMeasure ν f) Integrable.of_finite]
-    simp [T, measureReal_def, mul_comm]
-  exact fun ν hν ↦ LowerSemicontinuousWithinAt.congr_of_eventuallyEq
-    (lowerSemicontinuousOn_iSup (fun g ↦ (hT g).lowerSemicontinuousOn) ν hν) hν
-    (eventually_nhdsWithin_of_forall heq)
+  intro ν hν
+  have := isFiniteMeasure_cellMeasure hν
+  -- the cell measures converge setwise, since each of their masses is a finite sum of cell masses
+  refine lowerSemicontinuousWithinAt_iff_le_liminf.2 (klIntegral_le_liminf_of_tendsto_measure
+    (fun _ _ ↦ tendsto_const_nhds) fun A hA ↦ ?_)
+  simp only [cellMeasure_def, Measure.sum_apply _ hA, smul_apply, smul_eq_mul, tsum_fintype]
+  exact tendsto_finsetSum _ fun j _ ↦ ENNReal.Tendsto.mul_const
+    ((continuous_apply _).continuousWithinAt.tendsto) (.inr (measure_ne_top _ A))
 
 /-! ### Finite measurable partitions -/
 

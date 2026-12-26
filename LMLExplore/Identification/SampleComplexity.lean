@@ -8,6 +8,8 @@ module
 public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.SequentialLearning.Wald
+import LMLExplore.Data.ENat.Basic
+import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
 # Sample complexity of identification algorithms and Wald's identities
@@ -70,6 +72,9 @@ time of an identification algorithm.
   rewards, `𝔼[∑_{t < τ} Y_t] = ∑ a, 𝔼[N_a(τ)] μ_a`, at the stopping time `τ` of an identification
   algorithm with `𝔼[τ] < ∞` in a stationary environment with integrable reward distributions.
 * `LMLExplore.Identification.lintegral_pullCount_le_expectedStoppingTime`: `𝔼[N_a(τ)] ≤ 𝔼[τ]`.
+* `LMLExplore.Identification.StopsAS.lintegral_pullCount_eq_lintegral_pullCount'`: for an
+  algorithm that stops almost surely, `𝔼[N_a(τ)]` is the mean number of pulls of `a` in the stopped
+  history, under its law `stoppedHistMeasure A.alg env A.stopSet`.
 * `LMLExplore.Identification.expectedStoppingTime_mul_ofReal_expectedPullProportion`,
   `LMLExplore.Identification.sum_expectedPullProportion`: if `𝔼[τ] < ∞`, then
   `𝔼[τ] (𝔼[N_a(τ)] / 𝔼[τ]) = 𝔼[N_a(τ)]`, and if moreover `𝔼[τ] ≠ 0`, the expected proportions of
@@ -187,12 +192,7 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
       ← IdentAlg.stoppingTime_def, ← IdentAlg.stoppedHist_def,
       Measure.map_apply (A.measurable_stoppedHist hseq.measurable_obs hseq.measurable_action
         hseq.measurable_feedback) hB]
-    refine measure_mono fun ω hω ↦ ?_
-    have hne : τ ω ≠ ⊤ := ne_top_of_le_ne_top (WithTop.coe_ne_top) hω
-    refine ⟨IdentAlg.stoppedHist_mem_stopSet_iff.2 hne, ?_⟩
-    -- the length of the stopped history is the stopping time
-    rw [IdentAlg.fst_stoppedHist]
-    exact WithTop.coe_le_coe.1 ((WithTop.natCast_untopA hne).trans_le hω)
+    exact measure_mono fun ω hω ↦ IdentAlg.stoppedHist_mem_stopSet_and_fst_le_iff.2 hω
   have h_compl : 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} ≤
       trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by
     calc 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T}
@@ -320,6 +320,23 @@ lemma lintegral_pullCount_le_expectedStoppingTime (a : 𝓐) :
       (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω)) ω : ℝ≥0∞)
         ∂(trajMeasure A.alg env) ≤ expectedStoppingTime A env :=
   lintegral_mono fun ω ↦ LMLExplore.natCast_pullCount_toNat_le a _ ω
+
+omit [Fintype 𝓐] in
+/-- For an algorithm that stops almost surely, the expected number of pulls of an action before the
+stopping time is its expected number of pulls in the stopped history, under the law of the stopped
+history. -/
+lemma StopsAS.lintegral_pullCount_eq_lintegral_pullCount' (hA : StopsAS A env) (a : 𝓐) :
+    ∫⁻ ω, (pullCount IT.action a
+      (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω)) ω : ℝ≥0∞)
+        ∂(trajMeasure A.alg env) =
+      ∫⁻ x, (pullCount' x.1 x.2 a : ℝ≥0∞) ∂stoppedHistMeasure A.alg env A.stopSet := by
+  have hseq := IT.isAlgEnvSeq_trajMeasure A.alg env
+  rw [← hseq.lintegral_pullCount_hittingAfter A.measurableSet_stopSet a,
+    ← IdentAlg.stoppingTime_def]
+  -- the two readings of the stopping time as a natural number agree where it is finite
+  refine lintegral_congr_ae ((hA.ae_stoppingTime_ne_top hseq).mono fun ω hω ↦ ?_)
+  obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω
+  simp only [ht, WithTop.untopA_natCast, ENat.toNat_withTop_natCast]
 
 /-! ### The expected proportions of pulls -/
 

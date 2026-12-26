@@ -6,9 +6,18 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import LMLExplore.Analysis.SumIntegralComparisons
+import Mathlib.Analysis.PSeries
 
 /-!
-# Cesàro averages: comparison of eventually ordered sequences, and the size of the terms
+# Partial sums of `O(g)` sequences, and Cesàro averages
+
+If `f = O(g)` along `ℕ` for a nonnegative sequence `g ≠ 0`, the partial sums of `f` are `O` of those
+of `g`. Mathlib's `Asymptotics.IsLittleO.sum_range` is the same statement for `o`, where the partial
+sums of `g` must diverge. For `g n = n ^ r` with `r > -1`, the partial sums of `g` are
+`O(n ^ (r + 1))` and diverge, so the partial sums of a sequence `O(n ^ r)` are `O(n ^ (r + 1))`, and
+those of a sequence `o(n ^ r)` are `o(n ^ (r + 1))`.
 
 Averages `(1/n) ∑ i < n, y i` ignore finitely many terms (`Filter.Tendsto.cesaro`), so an
 eventual inequality `z i ≤ y i` between two real sequences passes to their averages up to a
@@ -19,6 +28,12 @@ strong law of large numbers.
 
 ## Main statements
 
+* `Asymptotics.IsBigO.sum_range`: if `f = O(g)` with `0 ≤ g` and `g ≠ 0`, then
+  `∑ i < n, f i = O(∑ i < n, g i)`.
+* `Real.isBigO_sum_range_rpow`: `∑ i < n, i ^ r = O(n ^ (r + 1))` for `r > -1`.
+* `Asymptotics.IsBigO.sum_range_rpow`, `Asymptotics.IsLittleO.sum_range_rpow`: for `r > -1`, if
+  `f n` is `O(n ^ r)` (respectively `o(n ^ r)`), then `∑ i < n, f i` is `O(n ^ (r + 1))`
+  (respectively `o(n ^ (r + 1))`).
 * `LMLExplore.exists_tendsto_zero_add_average_le`: if `z i ≤ y i` eventually, the average of `y`
   is at least the average of `z` plus a sequence tending to `0`.
 * `LMLExplore.eventually_lt_average_of_eventually_le`,
@@ -29,11 +44,72 @@ strong law of large numbers.
   of `z` tend to `+∞`, so do the averages of `y`.
 * `LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average`: if the averages of a sequence `x` in a
   real normed space converge, then `(1/n) • x n → 0`.
+
+## Implementation notes
+
+`Asymptotics.IsBigO.sum_range_rpow` is adapted from
+`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/SumRpow.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`.
 -/
 
 public section
 
 open Filter Topology
+
+/-! ### Partial sums -/
+
+/-- If `f = O(g)` along `ℕ`, for a sequence `g ≥ 0` that is not identically `0`, then
+`∑ i < n, f i = O(∑ i < n, g i)`. The partial sums of `g` may converge. -/
+theorem Asymptotics.IsBigO.sum_range {E : Type*} [SeminormedAddCommGroup E] {f : ℕ → E} {g : ℕ → ℝ}
+    (h : f =O[atTop] g) (hg : 0 ≤ g) (hg' : g ≠ 0) :
+    (fun n ↦ ∑ i ∈ Finset.range n, f i) =O[atTop] fun n ↦ ∑ i ∈ Finset.range n, g i := by
+  obtain ⟨C, hC0, hC⟩ := h.exists_nonneg
+  obtain ⟨N, hN⟩ := eventually_atTop.1 hC.bound
+  obtain ⟨m, hm⟩ := Function.ne_iff.1 hg'
+  have hm : 0 < g m := (hg m).lt_of_ne' hm
+  refine IsBigO.of_bound ((∑ i ∈ Finset.range N, ‖f i‖) / g m + C) ?_
+  filter_upwards [eventually_ge_atTop N, eventually_gt_atTop m] with n hNn hmn
+  have hmS : g m ≤ ∑ i ∈ Finset.range n, g i :=
+    Finset.single_le_sum (fun i _ ↦ hg i) (Finset.mem_range.2 hmn)
+  rw [Real.norm_of_nonneg (hm.le.trans hmS), ← Finset.sum_range_add_sum_Ico _ hNn, add_mul]
+  refine (norm_add_le _ _).trans (add_le_add ?_ ?_)
+  -- the terms before `N` are finitely many, and `g m` is at most the partial sum of `g`
+  · calc ‖∑ i ∈ Finset.range N, f i‖
+        ≤ ∑ i ∈ Finset.range N, ‖f i‖ := norm_sum_le _ _
+      _ = (∑ i ∈ Finset.range N, ‖f i‖) / g m * g m := (div_mul_cancel₀ _ hm.ne').symm
+      _ ≤ _ := by gcongr
+  -- the terms from `N` on are bounded one by one
+  · rw [Finset.mul_sum]
+    calc ‖∑ i ∈ Finset.Ico N n, f i‖ ≤ ∑ i ∈ Finset.Ico N n, C * g i := by
+          refine norm_sum_le_of_le _ fun i hi ↦ (hN i (Finset.mem_Ico.1 hi).1).trans_eq ?_
+          rw [Real.norm_of_nonneg (hg i)]
+      _ ≤ _ := Finset.sum_le_sum_of_subset_of_nonneg
+          (fun i hi ↦ Finset.mem_range.2 (Finset.mem_Ico.1 hi).2) fun i _ _ ↦ mul_nonneg hC0 (hg i)
+
+/-- For `r > -1`, `∑ i < n, i ^ r = O(n ^ (r + 1))`. -/
+theorem Real.isBigO_sum_range_rpow {r : ℝ} (hr : -1 < r) :
+    (fun n : ℕ ↦ ∑ i ∈ Finset.range n, (i : ℝ) ^ r) =O[atTop] fun n ↦ (n : ℝ) ^ (r + 1) := by
+  refine .of_bound (r + 1)⁻¹ (.of_forall fun n ↦ ?_)
+  rw [norm_of_nonneg (by positivity), norm_of_nonneg (by positivity), ← div_eq_inv_mul]
+  exact sum_range_rpow_le hr n
+
+/-- If `f n = O(n ^ r)` with `r > -1`, then `∑ i < n, f i = O(n ^ (r + 1))`. -/
+theorem Asymptotics.IsBigO.sum_range_rpow {E : Type*} [SeminormedAddCommGroup E] {f : ℕ → E}
+    {r : ℝ} (h : f =O[atTop] fun n ↦ (n : ℝ) ^ r) (hr : -1 < r) :
+    (fun n ↦ ∑ i ∈ Finset.range n, f i) =O[atTop] fun n ↦ (n : ℝ) ^ (r + 1) :=
+  (h.sum_range (fun n ↦ by positivity) fun h1 ↦ by simpa using congrFun h1 1).trans
+    (Real.isBigO_sum_range_rpow hr)
+
+/-- If `f n = o(n ^ r)` with `r > -1`, then `∑ i < n, f i = o(n ^ (r + 1))`. -/
+theorem Asymptotics.IsLittleO.sum_range_rpow {E : Type*} [NormedAddCommGroup E] {f : ℕ → E}
+    {r : ℝ} (h : f =o[atTop] fun n ↦ (n : ℝ) ^ r) (hr : -1 < r) :
+    (fun n ↦ ∑ i ∈ Finset.range n, f i) =o[atTop] fun n ↦ (n : ℝ) ^ (r + 1) := by
+  have h0 (n : ℕ) : 0 ≤ (n : ℝ) ^ r := by positivity
+  refine (h.sum_range h0 ?_).trans_isBigO (Real.isBigO_sum_range_rpow hr)
+  exact (not_summable_iff_tendsto_nat_atTop_of_nonneg h0).1
+    (mt Real.summable_nat_rpow.1 hr.not_gt)
+
+/-! ### Cesàro averages -/
 
 namespace LMLExplore
 
