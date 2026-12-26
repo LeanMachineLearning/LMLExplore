@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.ForMathlib.MeasureTheory.Measure.Trim
 
 /-!
@@ -81,9 +82,7 @@ lemma seqLogGrowth_le_iff {c : EReal} :
   rw [seqLogGrowth_def, maxEPower_le_iff]
   simp only [isEVar_mapNull_id_iff (ℱ.le i), and_imp]
   refine forall₃_congr fun E _ hE ↦ ?_
-  rw [trim_eq_map (ℱ.le i),
-    eintegral_map (mβ := ℱ i) (@Measurable.ennreal_log _ (ℱ i) _ hE) (measurable_id'' (ℱ.le i))]
-  simp only [id_eq]
+  rw [eintegral_trim (ℱ.le i) hE.ennreal_log]
 
 /-- The largest expected logarithm at time `i` exceeds `c` exactly when some `ℱ i`-measurable
 e-variable for `N` has expected logarithm above `c`. -/

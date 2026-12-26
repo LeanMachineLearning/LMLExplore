@@ -154,7 +154,7 @@ theorem klDiv_trim_stoppingTime_eq_add_tsum {σ : (ℕ → A) → WithTop ℕ}
     obtain ⟨s, hs, hsσ⟩ := h
     exact ⟨s, hs, fun ω ↦ Set.ext_iff.1 hsσ ω⟩
   choose s hs hsσ using hs
-  have hS : Measurable (stoppedSeq σ) := hσ.measurable_stoppedSeq.mono hσ.measurableSpace_le le_rfl
+  have hS : Measurable (stoppedSeq σ) := hσ.measurable_stoppedSeq'
   -- the conditional laws of the stopped sequence, under each of the two measures
   have hcond {R : Measure (ℕ → A)} [IsFiniteMeasure R] {θ : ∀ n, Kernel (Fin (n + 1) → A) A}
       [∀ n, IsMarkovKernel (θ n)]
@@ -166,7 +166,7 @@ theorem klDiv_trim_stoppingTime_eq_add_tsum {σ : (ℕ → A) → WithTop ℕ}
       (R.map (stoppedSeq σ)).map (fun ω ↦ ω 0) = R.map fun ω ↦ ω 0 := by
     rw [Measure.map_map (measurable_pi_apply 0) hS]
     congr 1 with ω
-    exact stoppedSeq_apply_of_le zero_le
+    exact stoppedSeq_zero σ ω
   rw [klDiv_trim_eq_klDiv_map Q P hS hσ.measurableSpace_eq_comap_stoppedSeq,
     klDiv_eq_add_tsum (hcond hQ) (hcond hP), h0, h0]
   refine congrArg _ (tsum_congr fun k ↦ ?_)

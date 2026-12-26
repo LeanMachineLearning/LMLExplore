@@ -463,11 +463,7 @@ theorem eintegral_log_le_klDiv_trim {m : MeasurableSpace Ω} (hm : m ≤ mΩ) [I
     refine ⟨hX, ?_⟩
     rintro μ rfl
     rwa [lintegral_trim hm hX]
-  have hQ : ∫ᵉ ω, ENNReal.log (X ω) ∂Q.trim hm = ∫ᵉ ω, ENNReal.log (X ω) ∂Q := by
-    rw [trim_eq_map hm,
-      eintegral_map (mβ := m) (@Measurable.ennreal_log _ m _ hX) (measurable_id'' hm)]
-    simp only [id_eq]
-  rw [← hQ, ← maxEPower_singleton_eq_klDiv]
+  rw [← eintegral_trim hm hX.ennreal_log, ← maxEPower_singleton_eq_klDiv]
   exact hE.eintegral_log_le_maxEPower (Q.trim hm)
 
 /-- **The mixture method.** Let `P` and `Q` be families of probability measures indexed by `T`,
