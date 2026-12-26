@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.KLInf.Basic
+public import LMLExplore.EValues.SequenceNull.LogGrowth
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.ProductMeasure.Periodic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -38,11 +38,14 @@ constant sequence `x₀` and, for every `i : ℕ`, the mixture that gives weight
 
 With blocks of `i + 1` letters and weights `1 / (i + 1)`, the largest e-power for `n ≠ 0` letters is
 at most `log n`, and level-`α` tests with `α < 1` need at least `1 / (2 * α)` observations on
-average under `Q`. For independent observations of the same law, on a pseudo-metrizable space, the
-largest e-power grows linearly with the number of observations when the null for one observation is
-weakly compact and at positive relative entropy
-(`ProbabilityTheory.bipolarRate_eq_klInf_of_isCompact`). Here the members are stationary and at
-infinite relative entropy, and the growth is at most logarithmic.
+average under `Q`. Compare with a null of laws of independent observations of the same law, on a
+pseudo-metrizable space with its Borel σ-algebra. If the set of the laws of one observation is
+weakly compact, then the largest e-power for `n` observations, divided by `n`, tends to the smallest
+relative entropy from `μ` to this set
+(`ProbabilityTheory.tendsto_maxLogGrowth_div_bipolarRate`,
+`ProbabilityTheory.bipolarRate_eq_klInf_of_isCompact`), so the growth is at least linear when this
+relative entropy is positive. Here the members are stationary and at infinite relative entropy, and
+the growth is at most logarithmic.
 
 ## Main definitions
 
@@ -56,12 +59,12 @@ For a probability measure `μ`:
 
 * `ProbabilityTheory.measurePreserving_shift_of_mem_periodicNull`: the members of the null are
   invariant by the shift.
-* `ProbabilityTheory.isCompact_setOf_coe_mem_periodicNull`: if the weights are at most `1` and tend
+* `ProbabilityTheory.isCompact_setOfPred_mem_periodicNull`: if the weights are at most `1` and tend
   to `0`, the null is weakly compact.
 * `ProbabilityTheory.eventually_klDiv_map_initSeg_eq_top_of_mem_periodicNull`: if `μ` gives a
   probability in `(0, 1)` to a measurable set and `L i ≠ 0` for every `i`, every member of the null
   is at infinite relative entropy from independent letters, for the first `n` letters and `n` large.
-* `ProbabilityTheory.maxEPower_mapNull_initSeg_periodicNull_le`: for `w i ≤ 1` and `n ≤ L i`, the
+* `ProbabilityTheory.seqLogGrowth_piLT_periodicNull_le`: for `w i ≤ 1` and `n ≤ L i`, the
   largest e-power for the first `n` letters is at most `log (1 / w i)`.
 * `ProbabilityTheory.IsLevelStoppingTime.mul_measure_le_le_of_periodicNull`: for `n ≤ L i`, a
   level-`α` sequential test stops after at most `n` independent letters with a probability `p` such
@@ -69,8 +72,8 @@ For a probability measure `μ`:
 * `ProbabilityTheory.IsLevelStoppingTime.inv_two_mul_le_lintegral_of_periodicNull`: for blocks of
   `i + 1` letters with weights `1 / (i + 1)`, a level-`α` sequential test with `α < 1` has an
   expected number of observations of at least `1 / (2 * α)` for independent letters.
-* `ProbabilityTheory.exists_isCompact_measurePreserving_shift_maxEPower_le_log`: the example, for a
-  probability measure `μ` that gives a probability in `(0, 1)` to a measurable set
+* `ProbabilityTheory.exists_isCompact_measurePreserving_shift_seqLogGrowth_le_log`: the example,
+  for a probability measure `μ` that gives a probability in `(0, 1)` to a measurable set
   [EVR26, Note 62, Proposition 8 (1)].
 
 ## Implementation notes
@@ -171,7 +174,7 @@ lemma measurePreserving_shift_of_mem_periodicNull (hP : P ∈ periodicNull μ x�
   · exact (h.smul_measure _).add_measure ((μ.measurePreserving_shift_periodicLaw _).smul_measure _)
 
 /-- If the weights are at most `1` and tend to `0`, the null is weakly compact. -/
-theorem isCompact_setOf_coe_mem_periodicNull [TopologicalSpace 𝓧] [OpensMeasurableSpace (ℕ → 𝓧)]
+theorem isCompact_setOfPred_mem_periodicNull [TopologicalSpace 𝓧] [OpensMeasurableSpace (ℕ → 𝓧)]
     (hw : ∀ i, w i ≤ 1) (hw0 : Tendsto w atTop (𝓝 0)) :
     IsCompact {P : ProbabilityMeasure (ℕ → 𝓧) | (P : Measure (ℕ → 𝓧)) ∈ periodicNull μ x₀ w L} := by
   let δ : ProbabilityMeasure (ℕ → 𝓧) := ⟨Measure.dirac fun _ ↦ x₀, inferInstance⟩
@@ -231,11 +234,12 @@ lemma smul_map_initSeg_infinitePi_le (hn : n ≤ L i) :
 blocks of the member `i` of the null have at least `n` letters, every e-variable of `n` letters for
 the null has an expected logarithm of at most `log (1 / w i)` under the law of `n` independent
 letters. -/
-theorem maxEPower_mapNull_initSeg_periodicNull_le (hw : w i ≤ 1) (hn : n ≤ L i) :
-    maxEPower ((Measure.infinitePi fun _ ↦ μ).map (initSeg n))
-      (mapNull (initSeg n) (periodicNull μ x₀ w L)) ≤ ENNReal.log (w i)⁻¹ := by
+theorem seqLogGrowth_piLT_periodicNull_le (hw : w i ≤ 1) (hn : n ≤ L i) :
+    seqLogGrowth (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (Measure.infinitePi fun _ ↦ μ)
+      (periodicNull μ x₀ w L) n ≤ ENNReal.log (w i)⁻¹ := by
   have := TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul (tsub_add_cancel_of_le hw)
     (Measure.dirac fun _ ↦ x₀) (μ.periodicLaw (L i))
+  rw [seqLogGrowth_piLT]
   refine (maxEPower_anti (Set.singleton_subset_iff.2
     (map_mem_mapNull (mixture_mem_periodicNull μ x₀ w L i)))).trans ?_
   rw [maxEPower_singleton_eq_klDiv]
@@ -292,15 +296,15 @@ the sequences, weakly compact, such that
 * for every `n ≠ 0`, the largest e-power for the first `n` letters under `Q` is at most `log n`;
 * every level-`α` sequential test for `N`, with `α < 1`, has an expected number of observations
   under `Q` of at least `1 / (2 * α)`. -/
-theorem exists_isCompact_measurePreserving_shift_maxEPower_le_log [TopologicalSpace 𝓧]
+theorem exists_isCompact_measurePreserving_shift_seqLogGrowth_le_log [TopologicalSpace 𝓧]
     [OpensMeasurableSpace (ℕ → 𝓧)] (μ : Measure 𝓧) [IsProbabilityMeasure μ] {s : Set 𝓧}
     (hs : MeasurableSet s) (hμs : μ s ≠ 0) (hμs' : μ sᶜ ≠ 0) :
     ∃ N : Set (Measure (ℕ → 𝓧)), N.Nonempty ∧ (∀ P ∈ N, IsProbabilityMeasure P) ∧
       IsCompact {P : ProbabilityMeasure (ℕ → 𝓧) | (P : Measure (ℕ → 𝓧)) ∈ N} ∧
       (∀ P ∈ N, MeasurePreserving (shift 𝓧) P P ∧ ∀ᶠ n in atTop,
         klDiv ((Measure.infinitePi fun _ ↦ μ).map (initSeg n)) (P.map (initSeg n)) = ∞) ∧
-      (∀ n ≠ 0, maxEPower ((Measure.infinitePi fun _ ↦ μ).map (initSeg n)) (mapNull (initSeg n) N) ≤
-        ENNReal.log n) ∧
+      (∀ n ≠ 0, seqLogGrowth (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (Measure.infinitePi fun _ ↦ μ)
+        N n ≤ ENNReal.log n) ∧
       ∀ α < 1, ∀ τ : (ℕ → 𝓧) → WithTop ℕ,
         IsLevelStoppingTime τ (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) N α →
           (2 * α)⁻¹ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi fun _ ↦ μ := by
@@ -311,12 +315,12 @@ theorem exists_isCompact_measurePreserving_shift_maxEPower_le_log [TopologicalSp
       ENNReal.tendsto_inv_nat_nhds_zero.comp (tendsto_add_atTop_nat 1)
   refine ⟨periodicNull μ x₀ (fun i ↦ (i + 1 : ℝ≥0∞)⁻¹) (· + 1),
     ⟨_, dirac_mem_periodicNull μ x₀ _ _⟩, isProbabilityMeasure_of_mem_periodicNull hw,
-    isCompact_setOf_coe_mem_periodicNull hw hw0,
+    isCompact_setOfPred_mem_periodicNull hw hw0,
     fun P hP ↦ ⟨measurePreserving_shift_of_mem_periodicNull hP,
       eventually_klDiv_map_initSeg_eq_top_of_mem_periodicNull hs hμs hμs' (by simp) hP⟩,
     fun n hn ↦ ?_, fun α hα τ hτ ↦ hτ.inv_two_mul_le_lintegral_of_periodicNull hα⟩
   obtain ⟨i, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
-  simpa using maxEPower_mapNull_initSeg_periodicNull_le (μ := μ) (x₀ := x₀) (L := (· + 1))
+  simpa using seqLogGrowth_piLT_periodicNull_le (μ := μ) (x₀ := x₀) (L := (· + 1))
     (w := fun i ↦ (i + 1 : ℝ≥0∞)⁻¹) (hw i) le_rfl
 
 end ProbabilityTheory

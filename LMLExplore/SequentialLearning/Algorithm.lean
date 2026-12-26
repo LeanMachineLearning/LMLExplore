@@ -69,6 +69,9 @@ the whole trajectory.
 * `Learning.IsAlgEnvSeq.exists_comp_action_bandit`: a run against `Environment.bandit ν` in which
   the law of the arm `a` is `ν' (f a)` is, for the actions `f(A)`, a run of some algorithm against
   `Environment.bandit ν'`.
+* `Learning.Algorithm.policy_apply_congr`: the law of the action of round `n` given a history of `n`
+  rounds depends on `n` only through its value: it is the same for a history of `n' = n` rounds
+  with the same rounds.
 * `Learning.init_history`: the history of the first `n` rounds is the initial segment `Fin.init`
   of the history of the first `n + 1` rounds.
 * `Learning.actionSeq_history_of_lt`, `Learning.feedbackSeq_history_of_lt`: before time `n`, the
@@ -113,6 +116,9 @@ the whole trajectory.
   `(alg', env')` elsewhere.
 
 The transport lemma is adapted from the LMLPapers project (same author).
+`Learning.Algorithm.policy_apply_congr` is adapted from
+`EValuesResearch/ForLMLExplore/SequentialLearning/Algorithms/Restart.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -128,6 +134,15 @@ variable {𝓞 𝓐 𝓨 Ω Ω' : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 :
   {alg : Algorithm 𝓞 𝓐 𝓨} {env : Environment 𝓞 𝓐 𝓨}
   {P : Measure Ω} {P' : Measure Ω'} {g : Ω → Ω'}
   {O : ℕ → Ω' → 𝓞} {X : ℕ → Ω' → 𝓐} {Y : ℕ → Ω' → 𝓨}
+
+/-- The laws of the action of an algorithm at two rounds with equal numbers `n = n'` agree, given
+two histories with the same rounds and the same observation. -/
+lemma Algorithm.policy_apply_congr (alg : Algorithm 𝓞 𝓐 𝓨) {n n' : ℕ} (hn : n = n')
+    {h : Hist 𝓞 𝓐 𝓨 n} {h' : Hist 𝓞 𝓐 𝓨 n'} (hh : ∀ i, h i = h' (Fin.cast hn i)) (o : 𝓞) :
+    alg.policy n (h, o) = alg.policy n' (h', o) := by
+  subst hn
+  rw [funext hh]
+  simp only [Fin.cast_refl, id_eq]
 
 /-- An algorithm-environment sequence is transported along a measurable map `g` carrying `P`
 to `P'`. -/

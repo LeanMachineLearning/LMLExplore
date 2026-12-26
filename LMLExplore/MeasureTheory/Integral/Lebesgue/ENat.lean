@@ -36,9 +36,11 @@ time of expectation larger than `n / ε` is, at some time `k`, unlikely to stop 
 exceeds `k`, it is at most `k + n` with conditional probability at most `ε`.
 
 In the other direction, a random time that is at most `t` with probability at most `t γ`, for every
-`t`, has expectation at least `1 / (2 γ)`: it is unlikely to stop before the time `1 / γ`. This is
-the bound on the expected number of observations of a sequential test when, for each `t`, a law of
-the null hypothesis is close to the alternative for `t` observations.
+`t`, has expectation at least `1 / (2 γ)` under a probability measure: it is unlikely to stop at
+times much smaller than `1 / γ`. For instance, if for each `t ≠ 0` the law of the first `t`
+observations under some member of a null hypothesis is at least `1 / t` times their law under the
+alternative, then a sequential test of level `γ` stops by the time `t` with probability at most
+`t γ` under the alternative.
 
 The generating function `∫_{f < ∞} r ^ f ∂μ` of `f`, for `r < 1`, is the sum
 `∑ t, (1 - r) r ^ t μ {f ≤ t}` (summation by parts). A random time with `μ {f ≤ t} ≤ t / γ` for
@@ -61,8 +63,11 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
 * `MeasureTheory.exists_measure_lt_ne_zero_and_cond_le`: if `n / ε * μ univ < ∫⁻ f ∂μ`, then
   there is `k` with `μ {k < f} ≠ 0` and `μ[{f ≤ k + n} | {k < f}] ≤ ε`.
-* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
-  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`.
+* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
+  `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
+  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
+* `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
+  `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
   `WithTop ℕ` that is infinite on a set of positive measure has infinite integral.
 * `MeasureTheory.mul_measure_univ_le_lintegral_toENNReal`: a lower bound `c * μ {f ≠ ⊤}` on the
@@ -100,6 +105,9 @@ probability measures.
 `MeasureTheory.sq_measure_univ_div_le_lintegral_toENNReal_add_tsum` is adapted from
 `inv_two_mul_le_lintegral_add` in `EValuesResearch/Results/DependentNulls/PeriodicNulls.lean` of the
 same project at the same commit, stated there for probability measures.
+`MeasureTheory.lintegral_toENNReal_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in the same project at the same commit,
+where it is stated for probability measures.
 
 ## References
 
@@ -257,6 +265,27 @@ lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k 
       (Measurable.of_discrete.comp_aemeasurable hf) (ε := k + 1) (by positivity) (by simp))
   calc (k : ℝ≥0∞) + 1 = ENat.toENNReal (k + 1 : WithTop ℕ) := by simp
   _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (ENat.natCast_add_one_le_iff.2 hω)
+
+/-- **Markov's inequality for a function with values in `WithTop ℕ`**, for the complementary set:
+for an a.e.-measurable `f` and a natural number `k`,
+`μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`. -/
+lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : ℕ) :
+    μ Set.univ - (∫⁻ ω, ENat.toENNReal (f ω) ∂μ) / (k + 1) ≤ μ {ω | f ω ≤ k} := by
+  have h : μ Set.univ ≤ μ {ω | f ω ≤ k} + μ {ω | (k : WithTop ℕ) < f ω} :=
+    (measure_mono fun ω _ ↦ le_or_gt (f ω) k).trans (measure_union_le _ _)
+  exact tsub_le_iff_right.2 (h.trans (by
+    gcongr
+    exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
+
+/-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
+function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`
+times the total mass. -/
+lemma lintegral_toENNReal_min_natCast (hf : μ {ω | f ω < ⊤} = 0) (c : ℕ) :
+    ∫⁻ ω, ENat.toENNReal (min (f ω) c : WithTop ℕ) ∂μ = c * μ Set.univ := by
+  rw [← lintegral_const]
+  refine lintegral_congr_ae ?_
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hf] with ω hω
+  rw [not_lt_top_iff.1 hω, min_eq_right le_top, ENat.toENNReal_withTop_natCast]
 
 /-- An a.e.-measurable function with values in `WithTop ℕ` that is infinite on a set of positive
 measure, such as a random time that is infinite with positive probability, has infinite

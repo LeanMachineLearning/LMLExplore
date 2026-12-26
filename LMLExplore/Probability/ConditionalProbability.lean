@@ -38,6 +38,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
   `P(F ∩ {∀ i, Z i ∈ B i}) = P(F) ∏ i, μ i (B i)` for all measurable boxes `B`, then `Z` has law
   `Measure.pi μ` under `P` conditioned on `F`.
+* `ProbabilityTheory.indepFun_of_forall_hasLaw_cond`: if `Y` has the same law under `P` conditioned
+  on every event of `X` of positive probability, then `X` and `Y` are independent.
 -/
 
 public section
@@ -143,5 +145,20 @@ lemma hasLaw_pi_cond_of_measure_inter_forall_mem {ι : Type*} [Fintype ι] {𝓨
   rw [Measure.map_apply hZ (.univ_pi hB), cond_apply' (hZ (.univ_pi hB))]
   simp only [Set.preimage, Set.mem_univ_pi]
   rw [h B hB, ← mul_assoc, ENNReal.inv_mul_cancel hPF hPF_top, one_mul]
+
+/-- If a random variable `Y` has the law `ν` under a probability measure `P` conditioned on every
+event `X ⁻¹' s` of positive probability, with `s` a measurable set, then `X` and `Y` are
+independent. -/
+lemma indepFun_of_forall_hasLaw_cond {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧] [MeasurableSpace 𝓨]
+    {P : Measure Ω} [IsProbabilityMeasure P] {X : Ω → 𝓧} {Y : Ω → 𝓨} {ν : Measure 𝓨}
+    (hX : Measurable X)
+    (h : ∀ s, MeasurableSet s → P (X ⁻¹' s) ≠ 0 → HasLaw Y ν P[|X ⁻¹' s]) : X ⟂ᵢ[P] Y := by
+  have hY : HasLaw Y ν P := by
+    simpa only [Set.preimage_univ, cond_univ] using h Set.univ .univ (by simp)
+  refine indepFun_iff_measure_inter_preimage_eq_mul.2 fun s t hs ht ↦ ?_
+  have h_eq {Q : Measure Ω} (hQ : HasLaw Y ν Q) : Q (Y ⁻¹' t) = ν t := hQ.measure_eq ht
+  rcases eq_or_ne (P (X ⁻¹' s)) 0 with h0 | h0
+  · rw [h0, zero_mul, measure_inter_null_of_null_left _ h0]
+  · rw [← cond_mul_eq_inter (hX hs), h_eq (h s hs h0), h_eq hY, mul_comm]
 
 end ProbabilityTheory

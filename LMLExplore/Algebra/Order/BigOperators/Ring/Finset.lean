@@ -10,6 +10,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Algebra.Order.Ring.Defs
 import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.Ring.Canonical
 
 /-!
 # Inequalities for sums of products
@@ -27,6 +28,10 @@ A backward recursion `u i ≤ c i + q * u (i + 1)` with `q ≥ 0` over `n` steps
 `u 0 ≤ ∑ i < n, q ^ i * c i + q ^ n * u n`. This is how the values of a policy are compared over the
 steps of an episode, from the last one to the first one.
 
+In a canonically ordered commutative semiring such as `ℝ≥0∞`, a product of sums
+`∏ i ∈ s, (f i + g i)` is at least the sum of the terms of its expansion with at most one factor
+`g i`.
+
 ## Main statements
 
 * `Finset.sum_mul_nonpos`: `∑ i ∈ s, c i * v i ≤ 0`.
@@ -34,6 +39,8 @@ steps of an episode, from the last one to the first one.
   `c i * v i = 0` for every `i ∈ s`.
 * `Finset.sum_mul_nonpos_of_forall_sum_eq_one`: a homogeneous linear inequality under homogeneous
   linear constraints extends from the weights of total mass `1` to all nonnegative weights.
+* `Finset.prod_add_sum_mul_prod_erase_le_prod_add`:
+  `∏ i ∈ s, f i + ∑ i ∈ s, g i * ∏ j ∈ s.erase i, f j ≤ ∏ i ∈ s, (f i + g i)`.
 * `Fin.le_sum_pow_mul_add_pow_mul`: a backward recursion over `n` steps, unrolled.
 -/
 
@@ -78,6 +85,29 @@ theorem sum_mul_nonpos_of_forall_sum_eq_one {𝕜 : Type*} [Semifield 𝕜] [Lin
     fun g hg ↦ (hmul g).trans_le (mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.2 hW.le) (hwG g hg))
   rw [hmul] at h1
   exact nonpos_of_mul_nonpos_right h1 (inv_pos.2 hW)
+
+/-- In a canonically ordered commutative semiring, a product of sums is at least the sum of the
+terms of its expansion with at most one factor `g i`. -/
+theorem prod_add_sum_mul_prod_erase_le_prod_add {R : Type*} [CommSemiring R] [PartialOrder R]
+    [CanonicallyOrderedAdd R] [DecidableEq ι] (s : Finset ι) (f g : ι → R) :
+    ∏ i ∈ s, f i + ∑ i ∈ s, g i * ∏ j ∈ s.erase i, f j ≤ ∏ i ∈ s, (f i + g i) := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert k s hk ih =>
+    have h (i : ι) (hi : i ∈ s) : g i * ∏ j ∈ (insert k s).erase i, f j =
+        f k * (g i * ∏ j ∈ s.erase i, f j) := by
+      rw [erase_insert_of_ne (ne_of_mem_of_not_mem hi hk).symm,
+        prod_insert fun h ↦ hk (mem_of_mem_erase h), mul_left_comm]
+    rw [prod_insert hk, prod_insert hk, sum_insert hk, erase_insert hk]
+    calc f k * ∏ i ∈ s, f i +
+          (g k * ∏ i ∈ s, f i + ∑ i ∈ s, g i * ∏ j ∈ (insert k s).erase i, f j)
+    _ = f k * (∏ i ∈ s, f i + ∑ i ∈ s, g i * ∏ j ∈ s.erase i, f j) + g k * ∏ i ∈ s, f i := by
+      rw [sum_congr rfl h, ← mul_sum, add_comm (g k * _)]
+      rw [mul_add, add_assoc]
+    _ ≤ f k * ∏ i ∈ s, (f i + g i) + g k * ∏ i ∈ s, (f i + g i) := by
+      gcongr
+      exact le_self_add
+    _ = (f k + g k) * ∏ i ∈ s, (f i + g i) := by rw [add_mul]
 
 end Finset
 
