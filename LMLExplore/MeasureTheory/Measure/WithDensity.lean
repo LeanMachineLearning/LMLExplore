@@ -5,9 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.WithDensity
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import TauCeti.MeasureTheory.Measure.WithDensity
 
 /-!
@@ -57,6 +59,12 @@ where it does not vanish.
   finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
+* `MeasureTheory.isProbabilityMeasure_withDensity_ofReal_div_integral`: a real function that is
+  almost everywhere nonnegative and has a nonzero integral, divided by this integral, is the density
+  of a probability measure.
+* `MeasureTheory.integral_smul_integral_withDensity_ofReal_div_integral`: for `q` integrable and
+  almost everywhere nonnegative, the Bochner integral of `g` against the measure of density
+  `q / ∫ q`, times `∫ q`, is `∫ q • g`. This holds also when `∫ q = 0`.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
@@ -217,6 +225,36 @@ theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → �
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
   rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+
+/-- If a real function `q` is almost everywhere nonnegative and has a nonzero integral, the measure
+of density `q / ∫ q` is a probability measure. -/
+theorem isProbabilityMeasure_withDensity_ofReal_div_integral {q : Ω → ℝ} (hq : 0 ≤ᵐ[μ] q)
+    (hI : ∫ ω, q ω ∂μ ≠ 0) :
+    IsProbabilityMeasure (μ.withDensity fun ω ↦ ENNReal.ofReal (q ω / ∫ ω', q ω' ∂μ)) := by
+  constructor
+  have hq' : 0 ≤ᵐ[μ] fun ω ↦ q ω / ∫ ω', q ω' ∂μ :=
+    hq.mono fun ω hω ↦ div_nonneg hω (integral_nonneg_of_ae hq)
+  rw [withDensity_apply_univ,
+    ← ofReal_integral_eq_lintegral_ofReal ((Integrable.of_integral_ne_zero hI).div_const _) hq',
+    integral_div, div_self hI, ENNReal.ofReal_one]
+
+/-- Normalizing an integrable and almost everywhere nonnegative real function `q` by its integral,
+the integral of `g` against the measure of density `q / ∫ q`, multiplied by `∫ q`, is the integral
+of `q • g`. This holds also when `∫ q = 0`, where both sides vanish. -/
+theorem integral_smul_integral_withDensity_ofReal_div_integral {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] {q : Ω → ℝ} (hq : 0 ≤ᵐ[μ] q) (hqi : Integrable q μ) (g : Ω → E) :
+    (∫ ω, q ω ∂μ) • ∫ ω, g ω ∂(μ.withDensity fun ω ↦ ENNReal.ofReal (q ω / ∫ ω', q ω' ∂μ)) =
+      ∫ ω, q ω • g ω ∂μ := by
+  rcases eq_or_ne (∫ ω, q ω ∂μ) 0 with hI | hI
+  · rw [hI, zero_smul, integral_eq_zero_of_ae]
+    filter_upwards [(integral_eq_zero_iff_of_nonneg_ae hq hqi).1 hI] with ω hω
+    simp [hω]
+  rw [integral_withDensity_eq_integral_toReal_smul₀ (hqi.aemeasurable.div_const _).ennreal_ofReal
+    (ae_of_all _ fun ω ↦ ENNReal.ofReal_lt_top), ← integral_smul]
+  refine integral_congr_ae ?_
+  filter_upwards [hq] with ω hω
+  rw [ENNReal.toReal_ofReal (div_nonneg hω (integral_nonneg_of_ae hq)), smul_smul,
+    mul_div_cancel₀ _ hI]
 
 /-- For a density `f` finite `μ`-almost everywhere, the measure of density `(f / g)⁻¹` with respect
 to `μ.withDensity f` is the measure of density `g` on the support of `f`, and `0` elsewhere, with
