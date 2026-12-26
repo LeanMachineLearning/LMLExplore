@@ -16,7 +16,7 @@ import LMLExplore.EValues.Utility.Basic
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -39,7 +39,7 @@ duality between e-variables and relative entropies:
 Both are `EReal`-valued. The divergence is Statlib's `klIntegral Q P = ∫ log (dQ/dP) dQ`, not
 Mathlib's `klDiv`. The two agree for measures of equal mass. On measures of different masses,
 `klDiv Q P = klIntegral Q P + P univ - Q univ` (`ProbabilityTheory.coe_klDiv_eq_klIntegral_add_sub`,
-which `LMLExplore.InformationTheory.KullbackLeibler.KLIntegral` proves with the other general
+which `LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic` proves with the other general
 properties of `klIntegral`), and only `klIntegral` is the divergence that the duality produces. An
 effective null has sub-probability members, so the duality needs it there.
 For `S = {c • Q}` with `0 < c < 1`, the largest e-power is `-log c`, while `klDiv Q (c • Q)` is

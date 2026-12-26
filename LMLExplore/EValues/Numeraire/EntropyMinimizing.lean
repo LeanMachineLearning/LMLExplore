@@ -9,7 +9,7 @@ public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Numeraire.Duality
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
 import LMLExplore.EValues.Numeraire.LogOptimal
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Function.LpSpace.Complete
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
