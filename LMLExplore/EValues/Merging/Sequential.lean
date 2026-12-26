@@ -192,10 +192,8 @@ theorem map_mem_sequentialLaws {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Meas
   subst hμ
   have hs' : MeasurableSet s := (piLT (X := fun _ : Fin K ↦ ℝ≥0∞)).le k s hs
   -- the preimage of a set of the strict past is `m k`-measurable
-  have hpre : MeasurableSet[m k] ((fun ω k ↦ E k ω) ⁻¹' s) := by
-    refine Measurable.of_comap_le ?_ hs
-    simp only [piLT_apply, MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp]
-    exact iSup₂_le fun j hj ↦ (hEm j k hj).comap_le
+  have hpre : MeasurableSet[m k] ((fun ω k ↦ E k ω) ⁻¹' s) :=
+    measurable_piLT_iff.2 (fun j hj ↦ hEm j k hj) hs
   rw [setLIntegral_map hs' (measurable_pi_apply k) hmeas, Measure.map_apply hmeas hs']
   exact (hE k).setLIntegral_le P rfl _ hpre
 

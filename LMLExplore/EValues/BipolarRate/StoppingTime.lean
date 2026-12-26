@@ -284,19 +284,10 @@ theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (Q₁ : Measure �
     (bipolarRate Q₁ S₁).toENNReal⁻¹ ≤
       liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
-  refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [Ioo_mem_nhdsGT (lt_min ha zero_lt_one)] with α ⟨hα0, hα⟩
-  have h := toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁
-    (hτ α ⟨hα0, hα.trans_le (min_le_left _ _)⟩)
-  -- for `0 < α < 1`, `log (1/α)` is finite and positive
-  set B := (ENNReal.log α⁻¹).toENNReal
-  have hB0 : B ≠ 0 := EReal.toENNReal_ne_zero_iff.2
-    (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 (hα.trans_le (min_le_right _ _))))
-  have hBtop : B ≠ ⊤ := by simpa [B] using hα0.ne'
-  calc (bipolarRate Q₁ S₁).toENNReal⁻¹
-  _ = B / (bipolarRate Q₁ S₁).toENNReal / B := by
-    rw [div_eq_mul_inv B, mul_comm B, ENNReal.mul_div_cancel_right hB0 hBtop]
-  _ ≤ _ := ENNReal.div_le_div_right h B
+  refine ENNReal.le_liminf_div_toENNReal_log_inv ?_
+  filter_upwards [Ioo_mem_nhdsGT ha] with α hα
+  rw [← div_eq_mul_inv]
+  exact toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁ (hτ α hα)
 
 /-! ### Sequential tests of small levels stop late, almost surely -/
 
