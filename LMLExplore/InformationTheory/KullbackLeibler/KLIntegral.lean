@@ -10,15 +10,14 @@ public import Statlib.EValues.RIPr
 import LMLExplore.InformationTheory.KullbackLeibler.WithDensity
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Function.StronglyMeasurable.Completion
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Measure.Typeclasses.SFinite
-import Mathlib.MeasureTheory.Function.FactorsThrough
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.InformationTheory.KullbackLeibler.Variational
-import TauCeti.MeasureTheory.Function.StronglyMeasurable.Completion
 import TauCeti.MeasureTheory.Measure.WithDensity
 
 /-!
@@ -454,12 +453,10 @@ theorem klIntegral_map_of_le_eventuallyMeasurableSpace {ρ : Measure Ω} [SFinit
     have hgenν : mΩ ≤ eventuallyMeasurableSpace (mΩ'.comap g) (ae ν) :=
       hgen.trans (eventuallyMeasurableSpace_anti_right hν.ae_le)
     have := hg.sigmaFinite_map_of_le_eventuallyMeasurableSpace hgenν
-    have hd : AEStronglyMeasurable[mΩ'.comap g] (μ.rnDeriv ν) ν :=
-      TauCeti.MeasureTheory.aestronglyMeasurable_eventuallyMeasurableSpace_iff.1
-        ((μ.measurable_rnDeriv ν).stronglyMeasurable.mono hgenν).aestronglyMeasurable
-    obtain ⟨h, hh, hdh⟩ := hd.stronglyMeasurable_mk.exists_eq_measurable_comp
+    obtain ⟨h, hh, hdh⟩ := (μ.measurable_rnDeriv ν).aestronglyMeasurable
+      |>.exists_ae_eq_comp_of_le_eventuallyMeasurableSpace hgenν
     refine klIntegral_map_of_eq_withDensity_comp hh.measurable hg ?_
-    rw [← hdh, ← withDensity_congr_ae hd.ae_eq_mk, Measure.withDensity_rnDeriv_eq μ ν h_ac]
+    rw [← withDensity_congr_ae hdh, Measure.withDensity_rnDeriv_eq μ ν h_ac]
   · -- a `ν`-null set that `μ` charges is, up to a null set, the preimage of such a set
     rw [klIntegral_of_not_ac h_ac, klIntegral_of_not_ac]
     refine fun h_map ↦ h_ac (.mk fun A hA hνA ↦ ?_)

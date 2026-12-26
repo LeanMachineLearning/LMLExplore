@@ -8,16 +8,16 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
-import Mathlib.MeasureTheory.Function.FactorsThrough
+import LMLExplore.MeasureTheory.Function.StronglyMeasurable.Completion
 import Mathlib.MeasureTheory.Measure.Count
-import TauCeti.MeasureTheory.Function.StronglyMeasurable.Completion
 
 /-!
 # The smallest relative entropy and the largest e-power along a map
 
 Replacing an observation by a measurable function `φ` of it loses information: the smallest relative
 entropy `klInf` from the image of `Q` to the image `mapNull φ S` of a null is at most the one from
-`Q` to `S`, and so is the largest e-power (`ProbabilityTheory.maxEPower_map_le`).
+`Q` to `S`, for finite measures. So is the largest e-power, for all measures
+(`ProbabilityTheory.maxEPower_map_le`).
 
 Nothing is lost if `φ` generates the σ-algebra, that is, if every measurable set is the preimage by
 `φ` of a measurable set. More generally, it is enough that every measurable set is equal to such a
@@ -36,15 +36,17 @@ an example is the map to `ℕ → Prop` given by a sequence of sets that generat
   preserves the smallest relative entropy and the largest e-power.
 * `ProbabilityTheory.klInf_map_of_le_comap`, `ProbabilityTheory.maxEPower_map_of_le_comap`: the case
   of a measurable map that generates the σ-algebra, with no dominating measure.
-* `MeasurableEmbedding.klInf_map_eq`: the case of a measurable embedding, for the smallest relative
-  entropy.
+* `MeasurableEmbedding.klInf_map_eq`, `MeasurableEmbedding.maxEPower_map_eq`: the case of a
+  measurable embedding, and `MeasurableEquiv.maxEPower_map_eq`: the case of a measurable
+  equivalence, for the largest e-power.
 
 ## Implementation notes
 
 The hypothesis on the map is written with Mathlib's `eventuallyMeasurableSpace`, as in
 `ProbabilityTheory.klIntegral_map_of_le_eventuallyMeasurableSpace`. The statements about the largest
-e-power hold for all measures. Those about the smallest relative entropy are for an s-finite `Q` and
-σ-finite members of the null.
+e-power hold for all measures. The equalities for the smallest relative entropy are for an s-finite
+`Q` and σ-finite members of the null, and the data processing inequality
+`ProbabilityTheory.klInf_map_le` is for finite measures.
 
 Adapted from `EValuesResearch/ForLMLExplore/EValues/KLInf/Map.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the map generates the σ-algebra exactly
@@ -115,11 +117,8 @@ theorem maxEPower_map_of_le_eventuallyMeasurableSpace (hφ : Measurable φ)
     (hSρ : ∀ P ∈ S, P ≪ ρ) : maxEPower (Q.map φ) (mapNull φ S) = maxEPower Q S := by
   refine le_antisymm (maxEPower_map_le Q hφ) (maxEPower_le_iff.2 fun X hX ↦ ?_)
   -- the e-variable `X` is `ρ`-almost everywhere a function `Y` of `φ`
-  have hXφ : AEStronglyMeasurable[mΩ'.comap φ] X ρ :=
-    TauCeti.MeasureTheory.aestronglyMeasurable_eventuallyMeasurableSpace_iff.1
-      (hX.measurable.stronglyMeasurable.mono hgen).aestronglyMeasurable
-  obtain ⟨Y, hY, hXY⟩ := hXφ.stronglyMeasurable_mk.exists_eq_measurable_comp
-  have hX_ae : X =ᵐ[ρ] Y ∘ φ := hXY ▸ hXφ.ae_eq_mk
+  obtain ⟨Y, hY, hX_ae⟩ :=
+    hX.measurable.aestronglyMeasurable.exists_ae_eq_comp_of_le_eventuallyMeasurableSpace hgen
   -- `Y` is an e-variable for the image of the null, with the same expected logarithm
   have hYe : IsEVar Y (mapNull φ S) := (isEVar_mapNull_iff hφ hY.measurable).2
     ⟨hY.measurable.comp hφ, fun P hP ↦
@@ -129,7 +128,7 @@ theorem maxEPower_map_of_le_eventuallyMeasurableSpace (hφ : Measurable φ)
   exact eintegral_congr_ae ((hQ.ae_eq hX_ae).fun_comp ENNReal.log)
 
 /-- **The largest e-power along a map that generates the σ-algebra** is preserved, for every measure
-and every null. For a measurable embedding, this is `MeasurableEmbedding.maxEPower_map_eq`. -/
+and every null. -/
 theorem maxEPower_map_of_le_comap (Q : Measure Ω) (S : Set (Measure Ω)) (hφ : Measurable φ)
     (hgen : mΩ ≤ mΩ'.comap φ) : maxEPower (Q.map φ) (mapNull φ S) = maxEPower Q S := by
   -- every measure is absolutely continuous with respect to the counting measure
@@ -137,5 +136,19 @@ theorem maxEPower_map_of_le_comap (Q : Measure Ω) (S : Set (Measure Ω)) (hφ :
     rw [Measure.count_eq_zero_iff.1 hs, measure_empty]
   exact maxEPower_map_of_le_eventuallyMeasurableSpace hφ (hgen.trans le_eventuallyMeasurableSpace)
     (h Q) fun P _ ↦ h P
+
+/-- Pushing the measure and the null forward along a measurable embedding preserves the largest
+e-power. Statlib's `MeasurableEmbedding.maxUtility_map_eq` is the same statement for any utility, on
+a nonempty space. -/
+theorem _root_.MeasurableEmbedding.maxEPower_map_eq (hφ : MeasurableEmbedding φ) (Q : Measure Ω)
+    (S : Set (Measure Ω)) : maxEPower (Q.map φ) (mapNull φ S) = maxEPower Q S :=
+  maxEPower_map_of_le_comap Q S hφ.measurable hφ.comap_eq.ge
+
+/-- Pushing the measure and the null forward along a measurable equivalence preserves the largest
+e-power. -/
+theorem _root_.MeasurableEquiv.maxEPower_map_eq (e : Ω ≃ᵐ Ω') (Q : Measure Ω)
+    (S : Set (Measure Ω)) :
+    maxEPower (Q.map e) (mapNull e S) = maxEPower Q S :=
+  e.measurableEmbedding.maxEPower_map_eq Q S
 
 end ProbabilityTheory
