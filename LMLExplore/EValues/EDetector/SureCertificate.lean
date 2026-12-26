@@ -25,9 +25,10 @@ tests of level zero [Ram26, Corollary 4.19; EVR26, Note 65, Section 1].
 **From a certificate to alarms.** For countably many events `B i` of `n i` observations, let
 `blockAlarm B` be the first time at which the last `n i` observations are in `B i`, for some `i`. It
 is almost surely infinite under a law for which the events are null, and its robust Lorden delay
-under `Q` is at most `n i / Q ^ n i (B i)` for every `i`. The minimum of this alarm and of a time
-`c` has mean `c` under the null, it is optional-horizon ARL-valid at the scale `c`, and its delay is
-not larger.
+under `Q` is at most `n i / Q ^ n i (B i)` for every `i` with `n i ≠ 0`. The minimum of this alarm
+and of a time `c ≠ 0` has mean `c` under the null
+(`MeasureTheory.lintegral_toENNReal_min_natCast`), it is optional-horizon ARL-valid at the scale `c`
+(`ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`), and its delay is not larger.
 
 **From alarms to a certificate.** Let the alarms `T k` be at most `n` with probabilities that tend
 to `0` as `k → ∞`, uniformly over the null. Then one event `B` of `n` observations is null under
@@ -41,15 +42,13 @@ the upper limit of the delays of the `T k`. The event does not depend on `Q`.
 
 ## Main statements
 
+* `ProbabilityTheory.blockAlarm_le_natCast_iff`: the alarm `blockAlarm B` is raised by time `t`
+  exactly when, at some time `1 ≤ s ≤ t`, the last observations are in one of the events `B i`.
 * `ProbabilityTheory.infinitePi_blockAlarm_lt_top_eq_zero`,
   `ProbabilityTheory.lordenDelay_blockAlarm_le`: under the i.i.d. law of a probability measure for
   which the events are null, the alarm `blockAlarm B` is almost surely never raised; its robust
   Lorden delay under a probability measure `Q` is at most `n i / Q ^ n i (B i)` for every `i` with
   `n i ≠ 0`.
-* `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`,
-  `ProbabilityTheory.lintegral_toENNReal_min_natCast`: for an alarm that is almost surely never
-  raised under the null, its minimum with `c ≠ 0` is optional-horizon ARL-valid at every scale
-  `γ ≤ c`, with mean exactly `c` under every probability measure of the null.
 * `ProbabilityTheory.exists_measurableSet_pi_eq_zero_and_one_sub_limsup_lordenDelay_div_le`: from
   stopping times with the fixed-horizon bound, at scales that tend to infinity, to one event of `n`
   observations for each `n`, for a null of probability measures.
@@ -68,7 +67,8 @@ the form with countably many events.
 
 `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_pi_eq_zero` gives the alarms of a sure
 certificate as threshold rules of one e-detector, with a delay at most `2 n i / Q ^ n i (B i)`. The
-alarms of this file are not of this form, and their delays do not have the factor `2`.
+alarms of this file are defined directly, as the minimum of `blockAlarm B` and of a fixed time, and
+the bound on their delays does not have the factor `2`.
 
 The statements are adapted from `EValuesResearch/Results/DelayCertificates.lean` and
 `EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in `RemyDegenne/evalues_research` at
@@ -85,7 +85,7 @@ commit `6db2ef6`, where the alarms can also use auxiliary variables.
 public section
 
 open MeasureTheory Filter Set
-open TauCeti.Probability (shift shift_iterate_apply)
+open TauCeti.Probability (shift)
 open scoped ENNReal Topology
 
 namespace ProbabilityTheory
@@ -112,6 +112,14 @@ theorem blockAlarm_lt_top_iff {ω : ℕ → 𝓧} :
       ∃ t ≥ 1, ∃ i, n i ≤ t ∧ initSeg (n i) ((shift 𝓧)^[t - n i] ω) ∈ B i :=
   hittingAfter_indicator_lt_top_iff _ 1 ω
 
+/-- The alarm `blockAlarm B` is raised by time `t` exactly when, at some time `s` with
+`1 ≤ s ≤ t`, the last observations are in one of the events `B i`. -/
+theorem blockAlarm_le_natCast_iff {ω : ℕ → 𝓧} {t : ℕ} :
+    blockAlarm B ω ≤ t ↔
+      ∃ s, 1 ≤ s ∧ s ≤ t ∧ ∃ i, n i ≤ s ∧ initSeg (n i) ((shift 𝓧)^[s - n i] ω) ∈ B i := by
+  rw [blockAlarm, Nat.cast_withTop, hittingAfter_le_iff]
+  simp [and_assoc]
+
 /-- Whatever the first `k` observations `x`, the alarm `blockAlarm B` is raised at the latest at the
 end of every block of `n i ≠ 0` of the next observations `y` that is in `B i`. -/
 theorem blockAlarm_appendSeq_le {i : ι} (hn : n i ≠ 0) {k q : ℕ} {x : Fin k → 𝓧} {y : ℕ → 𝓧}
@@ -119,17 +127,10 @@ theorem blockAlarm_appendSeq_le {i : ι} (hn : n i ≠ 0) {k q : ℕ} {x : Fin k
     blockAlarm B (appendSeq x y) ≤ (k + (q + 1) * n i : ℕ) := by
   have hpos : 0 < (q + 1) * n i := by positivity
   have hle : n i ≤ (q + 1) * n i := Nat.le_mul_of_pos_left _ q.succ_pos
-  -- the block of the last `n i` observations at the time `k + (q + 1) * n i`
-  have hblock : initSeg (n i) ((shift 𝓧)^[k + (q + 1) * n i - n i] (appendSeq x y)) =
-      seqBlock (n i) q y := by
-    ext j
-    rw [initSeg_apply, shift_iterate_apply, seqBlock_apply,
-      show (j : ℕ) + (k + (q + 1) * n i - n i) = k + (q * n i + j) by rw [add_one_mul]; omega,
-      appendSeq_add]
-  refine (hittingAfter_le_of_mem (i := k + (q + 1) * n i) (by omega) ?_).trans_eq
-    (Nat.cast_withTop _).symm
-  refine mem_singleton_iff.2 (indicator_of_mem ?_ _)
-  exact ⟨i, by omega, by rwa [hblock]⟩
+  refine blockAlarm_le_natCast_iff.2 ⟨k + (q + 1) * n i, by omega, le_rfl, i, by omega, ?_⟩
+  -- the last `n i` observations at the time `k + (q + 1) * n i` are the block `q` of `y`
+  rwa [show k + (q + 1) * n i - n i = k + q * n i by rw [add_one_mul]; omega,
+    ← seqBlock_shift_iterate, shift_iterate_appendSeq]
 
 /-- For countably many measurable events, `blockAlarm B` is an alarm of the observations. -/
 theorem isAlarm_blockAlarm [Countable ι] (hB : ∀ i, MeasurableSet (B i)) :
@@ -165,43 +166,6 @@ theorem lordenDelay_blockAlarm_le {i : ι} (hn : n i ≠ 0) (hB : MeasurableSet 
 
 end BlockAlarm
 
-/-! ### Alarms raised at a fixed time at the latest -/
-
-section Min
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {ℱ : Filtration ℕ mΩ} {S : Set (Measure Ω)}
-  {T : Ω → WithTop ℕ}
-
-/-- **The minimum of a time `c ≠ 0` and of an alarm that the null never raises** is optional-horizon
-ARL-valid at every scale `γ ≤ c`. -/
-theorem IsAlarm.isOptionallyARLValid_min_natCast (hT : IsAlarm T ℱ)
-    (hnull : ∀ P ∈ S, P {ω | T ω < ⊤} = 0) {c : ℕ} (hc : c ≠ 0) {γ : ℝ≥0∞} (hγ : γ ≤ c) :
-    IsOptionallyARLValid (fun ω ↦ min (T ω) c) ℱ S γ := by
-  refine ⟨⟨hT.isStoppingTime.min (isStoppingTime_natCast c), fun ω ↦ le_min (hT.one_le ω) ?_⟩,
-    fun σ hσ P hP ↦ ?_⟩
-  · exact_mod_cast Nat.one_le_iff_ne_zero.2 hc
-  · -- `T` is infinite almost surely, so the alarm is at most `σ` only if `c` is
-    calc γ * P {ω | min (T ω) c ≤ σ ω ∧ min (T ω) c < ⊤}
-    _ ≤ c * P {ω | (c : ℝ≥0∞) ≤ ENat.toENNReal (σ ω)} := by
-      refine mul_le_mul' hγ (measure_mono_ae ?_)
-      filter_upwards [measure_eq_zero_iff_ae_notMem.1 (hnull P hP)] with ω hω hmem
-      have htop : T ω = ⊤ := not_lt_top_iff.1 hω
-      have hle : (c : WithTop ℕ) ≤ σ ω := by simpa [htop] using hmem.1
-      simpa using ENat.toENNReal_le.2 hle
-    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
-      mul_meas_ge_le_lintegral (Measurable.of_discrete.comp hσ.measurable') _
-
-/-- The mean of the minimum of a time `c` and of an almost surely infinite time is `c` times the
-mass of the measure. -/
-theorem lintegral_toENNReal_min_natCast {P : Measure Ω} (hnull : P {ω | T ω < ⊤} = 0) (c : ℕ) :
-    ∫⁻ ω, ENat.toENNReal (min (T ω) c : WithTop ℕ) ∂P = c * P univ := by
-  rw [← lintegral_const]
-  refine lintegral_congr_ae ?_
-  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hnull] with ω hω
-  rw [not_lt_top_iff.1 hω, min_eq_right le_top, ENat.toENNReal_withTop_natCast]
-
-end Min
-
 /-! ### Events of finitely many observations from alarms -/
 
 /-- **From alarms to one event.** Let the stopping times `T k` of the observations be at most `n`
@@ -219,16 +183,13 @@ theorem exists_measurableSet_pi_eq_zero_and_one_sub_limsup_lintegral_div_le
         1 - limsup (fun k ↦ ∫⁻ ω, ENat.toENNReal (T k ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q) atTop /
           (n + 1) ≤ Measure.pi (fun _ : Fin n ↦ Q) B := by
   -- the event `{T k ≤ n}` is an event `A k` of the first `n` observations
-  have hA (k : ℕ) : ∃ A : Set (Fin n → 𝓧), MeasurableSet A ∧
-      initSeg n ⁻¹' A = {ω | T k ω ≤ n} := by
-    have h := (hT k).measurableSet_le_natCast n
-    rwa [Filtration.piLT_eq_comap_initSeg, MeasurableSpace.measurableSet_comap] at h
-  choose A hAm hA using hA
+  choose A hAm hA using fun k ↦
+    exists_measurableSet_pi_eq_infinitePi_of_piLT ((hT k).measurableSet_le_natCast n)
   have hAR (k : ℕ) (R : Measure 𝓧) [IsProbabilityMeasure R] :
       ∫⁻ x, (A k).indicator 1 x ∂Measure.pi (fun _ : Fin n ↦ R) =
         Measure.infinitePi (fun _ : ℕ ↦ R) {ω | T k ω ≤ n} := by
-    rw [lintegral_indicator_one (hAm k), ← hA, (measurePreserving_initSeg (fun _ ↦ R)
-      n).measure_preimage (hAm k).nullMeasurableSet]
+    rw [lintegral_indicator_one (hAm k)]
+    exact hA k fun _ ↦ R
   obtain ⟨B, hB, hB0, hBlim⟩ := exists_measurableSet_measure_eq_zero_and_liminf_lintegral_le
     (φ := fun k ↦ (A k).indicator 1) (S := sampleNull S₁ n)
     (fun k ↦ measurable_one.indicator (hAm k)) (fun k ↦ indicator_le_self' fun _ _ ↦ zero_le) ha

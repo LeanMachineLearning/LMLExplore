@@ -62,6 +62,9 @@ robust average run length of [Ram26, Definition 4.1].
 
 ## Main statements
 
+* `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`: for an alarm that is almost surely
+  never raised under the null, its minimum with a time `c ≠ 0` is optional-horizon valid at every
+  scale `γ ≤ c`.
 * `ProbabilityTheory.IsOptionallyARLValid.mul_measure_univ_le_lintegral`: an optional-horizon valid
   alarm at scale `γ` has expectation at least `γ * P univ` under every member `P` of the null.
 * `ProbabilityTheory.IsOptionallyARLValid.isFixedHorizonARLValid`: optional-horizon validity
@@ -100,6 +103,9 @@ the validity notions are stated for i.i.d. observations only. The calibrated fam
 adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`, where the optional-horizon validity of the family and
 the calibration of its average run lengths are separate.
+`ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where the scale is `c`.
 
 ## References
 
@@ -236,6 +242,25 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
   refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le _ (isStoppingTime_natCast n) P
     hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
+
+/-- **The minimum of a time `c ≠ 0` and of an alarm that the null never raises** is optional-horizon
+ARL-valid at every scale `γ ≤ c`. -/
+theorem IsAlarm.isOptionallyARLValid_min_natCast (hT : IsAlarm T ℱ)
+    (hnull : ∀ P ∈ S, P {ω | T ω < ⊤} = 0) {c : ℕ} (hc : c ≠ 0) (hγ : γ ≤ c) :
+    IsOptionallyARLValid (fun ω ↦ min (T ω) c) ℱ S γ := by
+  refine ⟨⟨hT.isStoppingTime.min_natCast c, fun ω ↦ le_min (hT.one_le ω) ?_⟩,
+    fun σ hσ P hP ↦ ?_⟩
+  · exact_mod_cast Nat.one_le_iff_ne_zero.2 hc
+  · -- `T` is infinite almost surely, so the alarm is at most `σ` only if `c` is
+    calc γ * P {ω | min (T ω) c ≤ σ ω ∧ min (T ω) c < ⊤}
+    _ ≤ c * P {ω | (c : ℝ≥0∞) ≤ ENat.toENNReal (σ ω)} := by
+      refine mul_le_mul' hγ (measure_mono_ae ?_)
+      filter_upwards [measure_eq_zero_iff_ae_notMem.1 (hnull P hP)] with ω hω hmem
+      have htop : T ω = ⊤ := not_lt_top_iff.1 hω
+      have hle : (c : WithTop ℕ) ≤ σ ω := by simpa [htop] using hmem.1
+      simpa using ENat.toENNReal_le.2 hle
+    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
+      mul_meas_ge_le_lintegral (Measurable.of_discrete.comp hσ.measurable') _
 
 /-! ### Calibrated families of alarms -/
 
