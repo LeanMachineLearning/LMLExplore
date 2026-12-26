@@ -8,7 +8,6 @@ module
 public import LMLExplore.InformationTheory.KullbackLeibler.CondMarginals
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Probability.Exchangeability.Classes
-import Statlib.Divergence.KullbackLeibler.Basic
 
 /-!
 # The past of a law that is exchangeable within classes
@@ -199,20 +198,8 @@ theorem exists_klDiv_map_domRestrict_prodMk_le
   have ht : t.Injective := fun p q h ↦ by
     simp only [t, Prod.mk.injEq, Fin.mk.injEq, Nat.add_left_cancel_iff] at h
     exact Prod.ext (Fin.ext h.1) h.2
-  by_cases hK : klDiv V (Measure.pi ν) = ∞
-  · obtain rfl | hm := eq_or_ne m 0
-    · -- there are no observations: the two measures are equal
-      rw [Measure.pi_of_empty, Measure.prod_dirac, Measure.map_map (by fun_prop) (by fun_prop)]
-      refine (le_of_eq ?_).trans zero_le
-      convert klDiv_self (V.map fun y ↦ ({p | p.1 < i}.domRestrict y,
-        fun p : Fin 0 × β ↦ y (⟨i + p.1, by lia⟩, p.2))) using 3
-      exact funext fun y ↦ Prod.ext rfl (Subsingleton.elim _ _)
-    · simp [hK, ENNReal.top_div, ENNReal.mul_eq_top, hm]
-  refine (klDiv_map_prodMk_comp_le_sum_condKLEval V ν (t := t) ht (by simp [t, Fin.le_def])
-    ?_).trans (sum_condKLEval_next_le lam hV hij hj (fun _ ↦ rfl) fun _ ↦ rfl)
-  rw [← Measure.infinitePi_map_restrict' ν]
-  exact ((klDiv_map_le _ _ (measurable_restrict _)).trans_lt
-    (by rwa [Measure.infinitePi_eq_pi, lt_top_iff_ne_top])).ne
+  exact (klDiv_map_prodMk_comp_le_sum_condKLEval V ν _ ht).trans
+    (sum_condKLEval_next_le lam hV hij hj (fun _ ↦ rfl) fun _ ↦ rfl)
 
 end Blocks
 

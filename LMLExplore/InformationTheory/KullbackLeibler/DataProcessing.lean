@@ -82,12 +82,9 @@ theorem klDiv_map_prodMk_le_of_comap_le (μ : Measure α) [IsFiniteMeasure μ] (
   rw [klDiv_map_prodMk_eq μ ν hf hX, klDiv_map_prodMk_eq μ ν hg hX]
   refine klDiv_map_le_klDiv_map_of_comap_le _ _ (hf.prodMap measurable_id)
     (hg.prodMap measurable_id) ?_
-  -- the σ-algebra pulled back along `Prod.map u id` is the supremum of those of the two components
-  refine (MeasurableSpace.comap_prodMk (fun p : α × 𝓨 ↦ f p.1) Prod.snd).trans_le ?_
-  refine (sup_le_sup_right ?_ _).trans
-    (MeasurableSpace.comap_prodMk (fun p : α × 𝓨 ↦ g p.1) Prod.snd).ge
-  simpa only [MeasurableSpace.comap_comp, Function.comp_def] using
-    MeasurableSpace.comap_mono (g := Prod.fst) h
+  rw [Prod.instMeasurableSpace, Prod.instMeasurableSpace, MeasurableSpace.comap_prodMap,
+    MeasurableSpace.comap_prodMap]
+  exact sup_le_sup_right (MeasurableSpace.comap_mono h) _
 
 /-- The relative entropy between the restrictions of two measures to a σ-algebra that is equal to
 the ambient one is the relative entropy between the measures. -/

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
+public import Mathlib.MeasureTheory.Measure.Map
 import LMLExplore.Logic.Equiv.Fintype
 
 /-!
@@ -22,10 +22,11 @@ The index type and the measurable space `𝓧` are arbitrary, and `V` is any mea
 
 ## Main statements
 
-* `ProbabilityTheory.map_comp_eq_map_comp_of_injective`: two injective finite families of
-  coordinates with the same classes have the same joint law.
-* `ProbabilityTheory.map_domRestrict_prodMk_eval_eq`: two coordinates of the same class have the
-  same joint law with the coordinates of any set that contains neither.
+* `ProbabilityTheory.map_domRestrict_prodMk_comp_eq_of_injective`: two injective finite families of
+  coordinates with the same classes have the same joint law with the coordinates of any set that
+  contains none of them. Two special cases are
+  `ProbabilityTheory.map_comp_eq_map_comp_of_injective`, for the empty set, and
+  `ProbabilityTheory.map_domRestrict_prodMk_eval_eq`, for two coordinates of the same class.
 
 ## Implementation notes
 
@@ -43,6 +44,35 @@ namespace ProbabilityTheory
 
 variable {ι α 𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {c : ι → α} {V : Measure (ι → 𝓧)}
 
+/-- **The law of finitely many coordinates given others depends only on their classes.** Let `V` be
+a measure on `ι → 𝓧` that is invariant under the permutations of the coordinates that preserve the
+classes given by `c`. If `f` and `g` are injective finite families of coordinates that are not in
+`s`, with the same classes, then the coordinates `f k` and the coordinates `g k` have the same joint
+law with the coordinates in `s` under `V`. -/
+theorem map_domRestrict_prodMk_comp_eq_of_injective (hV : ∀ σ : Equiv.Perm ι, c ∘ σ = c →
+    V.map (fun y ↦ y ∘ σ) = V) {s : Set ι} {κ : Type*} [Finite κ] {f g : κ → ι}
+    (hf : f.Injective) (hg : g.Injective) (hfs : ∀ k, f k ∉ s) (hgs : ∀ k, g k ∉ s)
+    (h : c ∘ f = c ∘ g) :
+    V.map (fun y ↦ (s.domRestrict y, y ∘ f)) = V.map fun y ↦ (s.domRestrict y, y ∘ g) := by
+  classical
+  -- a permutation that preserves the classes and sends `f` to `g`, with each element of `s` as a
+  -- class of its own
+  let c' (i : ι) : ι ⊕ α := if i ∈ s then .inl i else .inr (c i)
+  obtain ⟨σ, hσ, rfl⟩ := Equiv.Perm.exists_extending_pair_of_comp_eq (c := c') hf hg
+    (funext fun k ↦ by simpa [c', hfs, hgs] using congrFun h k)
+  have hσs (i : ι) (hi : i ∈ s) : σ i = i := by
+    have := congrFun hσ i
+    by_cases hi' : σ i ∈ s <;> simp_all [c']
+  have hσc : c ∘ σ = c := funext fun i ↦ by
+    have := congrFun hσ i
+    by_cases hi : i ∈ s <;> by_cases hi' : σ i ∈ s <;> simp_all [c']
+  calc V.map (fun y ↦ (s.domRestrict y, y ∘ f))
+      = (V.map fun y ↦ y ∘ σ).map fun y ↦ (s.domRestrict y, y ∘ f) := by rw [hV σ hσc]
+  _ = V.map fun y ↦ (s.domRestrict y, y ∘ σ ∘ f) := by
+    rw [Measure.map_map (by fun_prop) (by fun_prop)]
+    refine congrArg (V.map ·) (funext fun y ↦ Prod.ext (funext fun k ↦ ?_) rfl)
+    simp [hσs k k.property]
+
 /-- **The law of finitely many coordinates depends only on their classes.** Let `V` be a measure on
 `ι → 𝓧` that is invariant under the permutations of the coordinates that preserve the classes given
 by `c`. If `f` and `g` are injective finite families of coordinates with the same classes, then the
@@ -51,9 +81,10 @@ theorem map_comp_eq_map_comp_of_injective (hV : ∀ σ : Equiv.Perm ι, c ∘ σ
     V.map (fun y ↦ y ∘ σ) = V) {κ : Type*} [Finite κ] {f g : κ → ι} (hf : f.Injective)
     (hg : g.Injective) (h : c ∘ f = c ∘ g) :
     V.map (fun y ↦ y ∘ f) = V.map fun y ↦ y ∘ g := by
-  obtain ⟨σ, hσ, rfl⟩ := Equiv.Perm.exists_extending_pair_of_comp_eq hf hg h
-  calc V.map (fun y ↦ y ∘ f) = (V.map fun y ↦ y ∘ σ).map fun y ↦ y ∘ f := by rw [hV σ hσ]
-  _ = V.map fun y ↦ y ∘ σ ∘ f := Measure.map_map (by fun_prop) (by fun_prop)
+  have h' := congrArg (Measure.map Prod.snd) (map_domRestrict_prodMk_comp_eq_of_injective hV
+    (s := ∅) hf hg (fun _ ↦ notMem_empty _) (fun _ ↦ notMem_empty _) h)
+  rwa [Measure.map_map (by fun_prop) (by fun_prop),
+    Measure.map_map (by fun_prop) (by fun_prop)] at h'
 
 /-- Let `V` be a measure on `ι → 𝓧` that is invariant under the permutations of the coordinates that
 preserve the classes given by `c`. If `i` and `j` are two coordinates of the same class, neither of
@@ -61,20 +92,11 @@ which is in `s`, then they have the same joint law with the coordinates in `s` u
 theorem map_domRestrict_prodMk_eval_eq (hV : ∀ σ : Equiv.Perm ι, c ∘ σ = c →
     V.map (fun y ↦ y ∘ σ) = V) {s : Set ι} {i j : ι} (hi : i ∉ s) (hj : j ∉ s) (h : c i = c j) :
     V.map (fun y ↦ (s.domRestrict y, y i)) = V.map fun y ↦ (s.domRestrict y, y j) := by
-  classical
-  have hc : c ∘ Equiv.swap i j = c := funext fun k ↦ by
-    rw [Function.comp_apply, Equiv.swap_apply_def]
-    split_ifs <;> simp_all
-  calc V.map (fun y ↦ (s.domRestrict y, y i))
-      = (V.map fun y ↦ y ∘ Equiv.swap i j).map fun y ↦ (s.domRestrict y, y i) := by rw [hV _ hc]
-  _ = V.map fun y ↦ (s.domRestrict y, y j) := by
-    rw [Measure.map_map (by fun_prop) (by fun_prop)]
-    -- the transposition of `i` and `j` does not move the elements of `s`
-    refine congrArg (V.map ·) (funext fun y ↦ ?_)
-    rw [Function.comp_apply, Prod.mk.injEq]
-    refine ⟨funext fun k ↦ ?_, ?_⟩
-    · simp [Equiv.swap_apply_of_ne_of_ne (ne_of_mem_of_not_mem k.property hi)
-        (ne_of_mem_of_not_mem k.property hj)]
-    · simp
+  have h' := congrArg (Measure.map (Prod.map id fun z : Unit → 𝓧 ↦ z ()))
+    (map_domRestrict_prodMk_comp_eq_of_injective hV (f := fun _ ↦ i) (g := fun _ ↦ j)
+      (Function.injective_of_subsingleton _) (Function.injective_of_subsingleton _)
+      (fun _ ↦ hi) (fun _ ↦ hj) (funext fun _ ↦ h))
+  rwa [Measure.map_map (by fun_prop) (by fun_prop),
+    Measure.map_map (by fun_prop) (by fun_prop)] at h'
 
 end ProbabilityTheory
