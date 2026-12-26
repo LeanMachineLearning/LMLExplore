@@ -15,15 +15,16 @@ public import Mathlib.MeasureTheory.Measure.WithDensity
 # Measures through their masses on points
 
 Facts about measures read off their masses on points: a Dirac mass is absolutely continuous with
-respect to the measures that charge its point; if there are at least two points, a measure
-that charges every point charges the complement of each point; on a countable space, a finite
-measure puts arbitrarily small mass off some finite set; on a countable additive monoid with an
-antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
-point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite measure `ν`,
-`a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
-respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a countable
-space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and it is `μ`
-if `μ ≪ ν` and the points have finite mass under `ν`.
+respect to the measures that charge its point; if there are at least two points, a measure that
+charges every point charges the complement of each point; on a countable space, a finite measure
+puts arbitrarily small mass off some finite set; on a finite type, the masses of the points under a
+finite measure that charges every point have a positive lower bound; on a countable additive monoid
+with an antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs
+gives a point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite
+measure `ν`, `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector
+`p` with respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a
+countable space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and
+it is `μ` if `μ ≪ ν` and the points have finite mass under `ν`.
 
 ## Main statements
 
@@ -38,6 +39,8 @@ if `μ ≪ ν` and the points have finite mass under `ν`.
   `ν {x} ≠ ∞` for every `x`.
 * `MeasureTheory.exists_finset_measureReal_compl_lt`: on a countable space, a finite measure puts
   arbitrarily small mass off some finite set.
+* `MeasureTheory.exists_pos_forall_le_measureReal_singleton`: on a finite type, the masses of the
+  points under a finite measure that charges every point are at least some `q > 0`.
 * `MeasureTheory.lintegral_ofReal_div_measureReal_le`,
   `MeasureTheory.lintegral_ofReal_div_measureReal_eq`: for a nonnegative vector `p`,
   `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, with equality if `ν` charges every point.
@@ -128,6 +131,15 @@ theorem exists_finset_measureReal_compl_lt [Countable α] [MeasurableSingletonCl
   obtain ⟨s, hs⟩ := (h.eventually (lt_mem_nhds (sub_lt_self _ hδ))).exists
   simp only [Function.comp_apply, sum_measure_singleton, ← measureReal_def] at hs
   exact ⟨s, by rw [measureReal_compl s.measurableSet]; linarith⟩
+
+/-- On a finite type, the masses of the points under a finite measure that charges every point are
+at least some `q > 0`. The singletons need not be measurable. -/
+theorem exists_pos_forall_le_measureReal_singleton [Finite α] (hν : ∀ a, ν {a} ≠ 0) :
+    ∃ q, 0 < q ∧ ∀ a, q ≤ ν.real {a} := by
+  rcases isEmpty_or_nonempty α with hα | hα
+  · exact ⟨1, one_pos, fun a ↦ hα.elim a⟩
+  obtain ⟨a₀, ha₀⟩ := Finite.exists_min fun a ↦ ν.real {a}
+  exact ⟨_, ENNReal.toReal_pos (hν a₀) (measure_ne_top _ _), ha₀⟩
 
 variable [Fintype α] [MeasurableSingletonClass α]
 
