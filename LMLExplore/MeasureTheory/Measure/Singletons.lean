@@ -15,9 +15,10 @@ public import Mathlib.MeasureTheory.Measure.WithDensity
 # Measures through their masses on points
 
 Facts about measures read off their masses on points: a Dirac mass is absolutely continuous with
-respect to the measures that charge its point; if there are at least two points, a measure
-that charges every point charges the complement of each point; on a countable space, a finite
-measure puts arbitrarily small mass off some finite set; on a countable additive monoid with an
+respect to the measures that charge its point; on a countable space, absolute continuity is read
+off the points, the total mass is the sum of the masses of the points, and a finite measure puts
+arbitrarily small mass off some finite set; if there are at least two points, a measure that charges
+every point charges the complement of each point; on a countable additive monoid with an
 antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
 point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite measure `ν`,
 `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
@@ -28,6 +29,10 @@ if `μ ≪ ν` and the points have finite mass under `ν`.
 ## Main statements
 
 * `MeasureTheory.Measure.dirac_absolutelyContinuous_iff`: `dirac x ≪ μ` exactly when `μ {x} ≠ 0`.
+* `MeasureTheory.Measure.absolutelyContinuous_iff_forall_singleton`: on a countable space, `μ ≪ ν`
+  exactly when every point of mass `0` under `ν` has mass `0` under `μ`.
+* `MeasureTheory.Measure.tsum_measure_singleton`: on a countable space with measurable singletons,
+  the masses of the points sum to the total mass.
 * `MeasureTheory.measure_compl_singleton_ne_zero`: if there are at least two points, a measure that
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
@@ -58,6 +63,19 @@ theorem dirac_absolutelyContinuous_iff {α : Type*} [MeasurableSpace α] {μ : M
   · simpa [dirac_apply_of_mem (mem_singleton x)] using h hx
   · rw [dirac_apply' _ hs, indicator_of_notMem]
     exact fun hxs ↦ hx (measure_mono_null (singleton_subset_iff.2 hxs) hs0)
+
+/-- On a countable space, `μ` is absolutely continuous with respect to `ν` exactly when every point
+of mass `0` under `ν` has mass `0` under `μ`. The singletons need not be measurable. -/
+theorem absolutelyContinuous_iff_forall_singleton {α : Type*} [MeasurableSpace α] [Countable α]
+    {μ ν : Measure α} : μ ≪ ν ↔ ∀ x, ν {x} = 0 → μ {x} = 0 :=
+  ⟨fun h _ hx ↦ h hx, fun h s hs ↦ (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
+    h x ((measure_null_iff_singleton s.to_countable).1 hs x hx)⟩
+
+/-- On a countable space with measurable singletons, the masses of the points sum to the total
+mass. -/
+theorem tsum_measure_singleton {α : Type*} [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] (μ : Measure α) : ∑' x, μ {x} = μ univ := by
+  simpa using μ.tsum_indicator_apply_singleton univ .univ
 
 /-- On a countable additive monoid with an antidiagonal, the mass of a point `s` under the law of
 the sum of the coordinates is the sum of the masses of the pairs with sum `s`. -/
@@ -121,10 +139,8 @@ some finite set a mass less than any `δ > 0`. -/
 theorem exists_finset_measureReal_compl_lt [Countable α] [MeasurableSingletonClass α] {δ : ℝ}
     (hδ : 0 < δ) : ∃ s : Finset α, ν.real (s : Set α)ᶜ < δ := by
   -- the masses `ν s` of the finite sets, partial sums of the masses of the points, tend to `ν univ`
-  have hsum : ∑' x, ν {x} = ν univ := by
-    simpa using Measure.tsum_indicator_apply_singleton ν univ MeasurableSet.univ
   have h := (ENNReal.tendsto_toReal (measure_ne_top ν univ)).comp
-    (hsum ▸ CompleteLattice.summable.hasSum)
+    (ν.tsum_measure_singleton ▸ CompleteLattice.summable.hasSum)
   obtain ⟨s, hs⟩ := (h.eventually (lt_mem_nhds (sub_lt_self _ hδ))).exists
   simp only [Function.comp_apply, sum_measure_singleton, ← measureReal_def] at hs
   exact ⟨s, by rw [measureReal_compl s.measurableSet]; linarith⟩
