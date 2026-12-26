@@ -68,6 +68,11 @@ In all of them, `E` is finite-dimensional.
   `MeasureTheory.Measure.vecNatParam_eq_natParam`: for a real statistic, the family is minimal if
   and only if the statistic is not almost everywhere constant, and the means and the natural
   parameters are those of the one-parameter family.
+* `MeasureTheory.Measure.analyticAt_natParam`, `AnalyticAt.expFamilyDiv`,
+  `AnalyticAt.expFamilyPairCost`: for a real statistic that is not almost everywhere constant, the
+  natural parameter is an analytic function of the mean, the divergence of the family is an analytic
+  function of the two means, and so is the cost of moving two means to their weighted mean, as a
+  function of the means and of the weights.
 
 ## Implementation notes
 
@@ -446,5 +451,49 @@ lemma vecNatParam_eq_natParam (ρ : Measure 𝓧) (T : 𝓧 → ℝ) : ρ.vecNat
   ext m
   rw [vecNatParam_def, natParam_def, vecIntegrableExpSet_eq_integrableExpSet,
     EqOn.invFunOn_eq fun _ ↦ vecMeanMap_eq_deriv_cgf]
+
+section Analytic
+
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] {T : 𝓧 → ℝ} {f g v w : F → ℝ} {x : F}
+
+/-- **The natural parameter is an analytic function of the mean**, for a real statistic that is not
+`ρ`-almost everywhere constant. -/
+theorem analyticAt_natParam (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {μ : ℝ}
+    (hμ : μ ∈ ρ.expFamilyMeans T) : AnalyticAt ℝ (ρ.natParam T) μ := by
+  rw [← vecNatParam_eq_natParam]
+  exact analyticAt_vecNatParam (isMinimalVecExpFamily_real_iff.2 hT)
+    ((vecExpFamilyMeans_eq_expFamilyMeans ρ T).superset hμ)
+
+/-- **The divergence `d(μ, μ')` is an analytic function of the two means**, for a real statistic
+that is not `ρ`-almost everywhere constant: if `f` and `g` are analytic at `x`, and `f x` and `g x`
+are means of the family, then `d(f, g)` is analytic at `x`. -/
+theorem _root_.AnalyticAt.expFamilyDiv (hf : AnalyticAt ℝ f x) (hg : AnalyticAt ℝ g x)
+    (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (hfx : f x ∈ ρ.expFamilyMeans T)
+    (hgx : g x ∈ ρ.expFamilyMeans T) : AnalyticAt ℝ (fun y ↦ ρ.expFamilyDiv T (f y) (g y)) x := by
+  have hη {h : F → ℝ} (hh : AnalyticAt ℝ h x) (hhx : h x ∈ ρ.expFamilyMeans T) :
+      AnalyticAt ℝ (fun y ↦ ρ.natParam T (h y)) x :=
+    (analyticAt_natParam hT hhx).comp_of_eq hh rfl
+  have hψ {h : F → ℝ} (hh : AnalyticAt ℝ h x) (hhx : h x ∈ ρ.expFamilyMeans T) :
+      AnalyticAt ℝ (fun y ↦ cgf T ρ (ρ.natParam T (h y))) x :=
+    (analyticAt_cgf (natParam_mem_interior_integrableExpSet hhx)).comp_of_eq (hη hh hhx) rfl
+  simp_rw [expFamilyDiv_def]
+  exact ((hψ hg hgx).sub (hψ hf hfx)).sub (hf.mul ((hη hg hgx).sub (hη hf hfx)))
+
+/-- **The cost of moving two means to their weighted mean is an analytic function of the means and
+of the weights**, for a real statistic that is not `ρ`-almost everywhere constant: if `f`, `g`, `v`
+and `w` are analytic at `x`, where `f x` and `g x` are means of the family and the weights `v x` and
+`w x` are nonnegative and not both zero, then `v d(f, m) + w d(g, m)` is analytic at `x`, with
+`m = (v f + w g) / (v + w)`. -/
+theorem _root_.AnalyticAt.expFamilyPairCost (hf : AnalyticAt ℝ f x) (hg : AnalyticAt ℝ g x)
+    (hv : AnalyticAt ℝ v x) (hw : AnalyticAt ℝ w x) (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
+    (hfx : f x ∈ ρ.expFamilyMeans T) (hgx : g x ∈ ρ.expFamilyMeans T) (hvx : 0 ≤ v x)
+    (hwx : 0 ≤ w x) (hvw : 0 < v x + w x) :
+    AnalyticAt ℝ (fun y ↦ ρ.expFamilyPairCost T (f y) (g y) (v y) (w y)) x := by
+  have hm := ((hv.fun_mul hf).fun_add (hw.fun_mul hg)).fun_div (hv.fun_add hw) hvw.ne'
+  have hmx := div_mem_expFamilyMeans hfx hgx hvx hwx hvw
+  simp only [expFamilyPairCost_def]
+  exact (hv.mul (hf.expFamilyDiv hm hT hfx hmx)).add (hw.mul (hg.expFamilyDiv hm hT hgx hmx))
+
+end Analytic
 
 end MeasureTheory.Measure

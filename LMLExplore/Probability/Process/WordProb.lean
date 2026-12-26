@@ -8,11 +8,13 @@ module
 public import LeanMachineLearning.ForMathlib.Probability.Kernel.IonescuTulcea.Traj
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
+public import Mathlib.Probability.HasCondDistrib
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.ChangeOfMeasure
 import LMLExplore.Probability.ProductMeasure
+import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import TauCeti.Probability.Process.StoppedValue
@@ -45,10 +47,14 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
   is the mass of a cylinder, and the mass of a word under the law of the first `n` letters.
 * `ProbabilityTheory.wordProb_smul`, `ProbabilityTheory.wordProb_sum`: the probability of a word
   under a multiple and under a sum of measures, hence under a mixture of countably many laws.
-* `ProbabilityTheory.wordProb_trajMeasureFin`: for letters with given conditional laws, Markov
-  kernels, it is the product of the conditional probabilities of the letters.
 * `ProbabilityTheory.wordProb_infinitePi`: for independent letters it is the product of the
   probabilities of the letters.
+* `ProbabilityTheory.HasCondDistrib.wordProb_succ`: under an s-finite measure for which the letter
+  `n` has conditional law `κ` given the first `n` letters, for an s-finite kernel `κ`, the
+  probability of `n + 1` letters is that of the first `n` letters times that of the last one under
+  `κ`.
+* `ProbabilityTheory.wordProb_trajMeasureFin`: for letters with given conditional laws, Markov
+  kernels, it is the product of the conditional probabilities of the letters.
 * `ProbabilityTheory.tsum_wordProb_update`: on a countable alphabet, the probabilities of the words
   of `n + 1` letters that extend a word of `n` letters sum to the probability of that word.
 * `ProbabilityTheory.tsum_wordProb_appendSeq`: on a countable alphabet, the probabilities of all the
@@ -71,13 +77,20 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
 * `ProbabilityTheory.setLIntegral_mul_stoppedValue_wordProb_div_le`,
   `ProbabilityTheory.setLIntegral_mul_stoppedValue_wordProb_div_eq`: the change of measure at a
   stopping time, as an inequality and as an equality.
+* `ProbabilityTheory.setLIntegral_inv_stoppedValue_wordProb_div_le`: for a finite measure `Q`, the
+  mean under `Q` of the inverse of the ratio `wordProb Q n / wordProb P n` at a stopping time `τ`,
+  on `{τ ≠ ⊤}`, is at most `P {τ ≠ ⊤}`.
 
 ## Implementation notes
 
-The definition, its first properties and the two inequalities are adapted from
+The definition, its first properties and the inequalities `lintegral_mul_wordProb_div_le` and
+`setLIntegral_mul_stoppedValue_wordProb_div_le` are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/WordProb.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`, and the probability of a word under `Kernel.trajMeasureFin` from
-`EValuesResearch/Results/DependentNulls/Universal.lean` at the same commit.
+at commit `6db2ef6`. The inequality `setLIntegral_inv_stoppedValue_wordProb_div_le` is adapted from
+`setLIntegral_ratio_le` in `EValuesResearch/Results/DependentNulls/Lemmas.lean` at the same commit,
+which is for a law `P` chosen among finitely many. The probability of a word under
+`Kernel.trajMeasureFin` is adapted from `EValuesResearch/Results/DependentNulls/Universal.lean` at
+the same commit.
 -/
 
 public section
@@ -151,27 +164,6 @@ lemma dependsOn_wordProb (P : Measure (ℕ → A)) (n : ℕ) : DependsOn (wordPr
   rw [wordProb_eq_measure_preimage_initSeg, wordProb_eq_measure_preimage_initSeg,
     dependsOn_initSeg n h]
 
-/-- **Letters with given conditional laws.** Under LML's law `Kernel.trajMeasureFin κ`, for which
-the letter `t` has the conditional law `κ t` given the first `t` letters, the probability of a word
-is the product of the conditional probabilities of its letters. -/
-lemma wordProb_trajMeasureFin [MeasurableSingletonClass A] (κ : (n : ℕ) → Kernel (Fin n → A) A)
-    [∀ n, IsMarkovKernel (κ n)] (n : ℕ) (ω : ℕ → A) :
-    wordProb (Kernel.trajMeasureFin (X := fun _ ↦ A) κ) n ω =
-      ∏ t ∈ Finset.range n, κ t (initSeg t ω) {ω t} := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    have h_inter : {η : ℕ → A | ∀ i < n + 1, η i = ω i} =
-        initSeg n ⁻¹' {initSeg n ω} ∩ (fun η ↦ η n) ⁻¹' {ω n} := by
-      ext η
-      simp only [mem_ofPred_eq, Nat.forall_lt_succ_right]
-      simp [funext_iff, Fin.forall_iff]
-    have h_cond := Kernel.hasCondDistrib_trajMeasureFin (X := fun _ ↦ A) (κ' := κ) n
-    rw [← initSeg_def] at h_cond
-    rw [Finset.prod_range_succ, ← ih, wordProb_def, h_inter, wordProb_eq_measure_preimage_initSeg]
-    exact h_cond.measure_inter_preimage_eq_mul_of_eqOn_const (measurableSet_singleton _) (by simp)
-      (measurableSet_singleton _)
-
 /-- **Independent letters.** If the letters are independent, the letter `i` with law `μ i`, the
 probability of a word is the product of the probabilities of its letters. For an i.i.d. sequence,
 `μ` is constant. -/
@@ -182,6 +174,33 @@ lemma wordProb_infinitePi [MeasurableSingletonClass A] (μ : ℕ → Measure A)
     ← Fin.prod_univ_eq_prod_range fun i ↦ μ i {ω i}]
   simp only [initSeg_apply]
 
+/-- **The probability of the next letter.** If the letter `n` has conditional law `κ` given the
+first `n` letters, for an s-finite kernel `κ` and under an s-finite measure `P`, then the
+probability of the first `n + 1` letters of `ω` is the probability of the first `n` letters times
+the probability of the letter `ω n` under `κ` at these letters. -/
+lemma HasCondDistrib.wordProb_succ [MeasurableSingletonClass A] {P : Measure (ℕ → A)} [SFinite P]
+    {n : ℕ} {κ : Kernel (Fin n → A) A} [IsSFiniteKernel κ]
+    (h : HasCondDistrib (fun ω ↦ ω n) (initSeg n) κ P) (ω : ℕ → A) :
+    wordProb P (n + 1) ω = wordProb P n ω * κ (initSeg n ω) {ω n} := by
+  rw [wordProb_eq_measure_preimage_initSeg, wordProb_eq_measure_preimage_initSeg, initSeg_succ,
+    initSeg_succ_preimage_singleton_snoc]
+  exact h.measure_inter_preimage_eq_mul_of_eqOn_const (measurableSet_singleton _) (by simp)
+    (measurableSet_singleton _)
+
+/-- **Letters with given conditional laws.** Under LML's law `Kernel.trajMeasureFin κ`, for which
+the letter `t` has the conditional law `κ t` given the first `t` letters, the probability of a word
+is the product of the conditional probabilities of its letters. -/
+lemma wordProb_trajMeasureFin [MeasurableSingletonClass A] (κ : (n : ℕ) → Kernel (Fin n → A) A)
+    [∀ n, IsMarkovKernel (κ n)] (n : ℕ) (ω : ℕ → A) :
+    wordProb (Kernel.trajMeasureFin (X := fun _ ↦ A) κ) n ω =
+      ∏ t ∈ Finset.range n, κ t (initSeg t ω) {ω t} := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have h_cond := Kernel.hasCondDistrib_trajMeasureFin (X := fun _ ↦ A) (κ' := κ) n
+    rw [← initSeg_def] at h_cond
+    rw [h_cond.wordProb_succ, ih, Finset.prod_range_succ]
+
 variable [Countable A] [MeasurableSingletonClass A]
 
 /-- **The sum over the next letter.** The probabilities of the words made of the first `n` letters
@@ -190,10 +209,8 @@ of `ω` and of a letter `a`, summed over `a`, give the probability of the first 
 lemma tsum_wordProb_update (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) :
     ∑' a, wordProb P (n + 1) (Function.update ω n a) = wordProb P n ω := by
   have h_snoc (a : A) : initSeg (n + 1) (Function.update ω n a) = Fin.snoc (initSeg n ω) a := by
-    ext i
-    refine Fin.lastCases ?_ (fun i ↦ ?_) i
-    · simp
-    · simp [Function.update_of_ne i.isLt.ne]
+    rw [initSeg_succ, Function.update_self,
+      dependsOn_initSeg n fun i (hi : i < n) ↦ Function.update_of_ne hi.ne a ω]
   -- the cylinder of the first `n` letters splits according to the letter of index `n`
   have h_univ : ⋃ a, (fun η : ℕ → A ↦ η n) ⁻¹' {a} = univ := by
     ext η
@@ -360,6 +377,20 @@ theorem setLIntegral_mul_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A)
   lintegral_mul_le_lintegral_of_trim_withDensity_le hτ.measurableSpace_le
     (measurable_stoppedValue_wordProb_div P Q hτ).aemeasurable
     (hτ.trim_withDensity_stoppedValue_le fun n ↦ trim_withDensity_wordProb_div_le P Q n) hf
+
+/-- **The inverse of a likelihood ratio at a stopping time.** Let `P` be a measure, `Q` a finite
+measure and `τ` a stopping time of `Filtration.piLT`. On the event `{τ ≠ ⊤}`, the integral under `Q`
+of the inverse of the ratio of the probabilities of the first `τ` letters under `Q` and `P` is at
+most the mass under `P` of this event. -/
+theorem setLIntegral_inv_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A)) [IsFiniteMeasure Q]
+    (hτ : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ A)) τ) :
+    ∫⁻ ω in {ω | τ ω ≠ ⊤}, (stoppedValue (fun n ω ↦ wordProb Q n ω / wordProb P n ω) τ ω)⁻¹ ∂Q ≤
+      P {ω | τ ω ≠ ⊤} := by
+  have h := setLIntegral_mul_stoppedValue_wordProb_div_le P Q hτ (f := fun _ ↦ 1) measurable_const
+  simp only [one_mul, setLIntegral_one] at h
+  refine le_trans (lintegral_mono_ae (ae_restrict_of_ae ?_)) h
+  filter_upwards [ae_forall_wordProb_ne_zero Q] with ω hω
+  exact (ENNReal.inv_div (.inr (wordProb_ne_top Q _ ω)) (.inr (hω _))).le
 
 /-- **Change of measure at a stopping time.** Let `Q` be a finite measure and `P` a measure that,
 for every `n`, is absolutely continuous with respect to `Q` on the first `n` letters. Let `τ` be a

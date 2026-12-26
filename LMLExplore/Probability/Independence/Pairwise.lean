@@ -8,17 +8,19 @@ module
 public import Mathlib.Order.Filter.Cofinite
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
-import LMLExplore.Probability.Moments.Covariance
+import LMLExplore.Probability.Independence.Basic
+import LMLExplore.Probability.Independence.CondExp
 
 /-!
 # Pairwise independent events are asymptotically independent of every event
 
-Let `E i` be pairwise independent events of a probability space `(Ω, μ)`. Their centred
-indicators `𝟙_{E i} - μ(E i)` are pairwise orthogonal in `L²(μ)`, of norm at most one, so
-Bessel's inequality makes the inner products `⟪𝟙_A, 𝟙_{E i} - μ(E i)⟫ = μ(A ∩ E i) - μ(A) μ(E i)`
-square-summable for every measurable event `A`: they tend to `0` along the cofinite filter, and
-`A` is asymptotically independent of the events `E i`. When the probabilities of the `E i` are
-bounded away from `0`, the conditional laws `μ[|E i]` then converge setwise to `μ`.
+Let `E i` be pairwise independent measurable events of a probability space `(Ω, μ)`. Every
+measurable event `A` is asymptotically independent of the events `E i`: the differences
+`μ(A ∩ E i) - μ(A) μ(E i)` tend to `0` along the cofinite filter. This is the case of the random
+variables `(· ∈ E i)`, with values in `Prop`, of the convergence for pairwise independent random
+variables with values in finite types (`LMLExplore/Probability/Independence/CondExp.lean`). When the
+probabilities of the `E i` are bounded away from `0`, the conditional laws `μ[|E i]` then converge
+setwise to `μ`.
 
 ## Main statements
 
@@ -30,9 +32,8 @@ bounded away from `0`, the conditional laws `μ[|E i]` then converge setwise to 
 
 ## Implementation notes
 
-The first statement is
-`ProbabilityTheory.tendsto_covariance_cofinite_zero_of_pairwise`, for pairwise uncorrelated
-variables of bounded variance, applied to the indicators of the events. It is adapted from
+The first statement is deduced from
+`ProbabilityTheory.tendsto_sum_abs_measureReal_inter_sub_mul_of_pairwise`. It is adapted from
 `tendsto_measureReal_inter_of_pairwise` in
 `Ramdas2026Complete/ForLMLExplore/Probability/Independence/PairwiseLimit.lean` at commit
 `9770e47` of `RemyDegenne/Ramdas2026Complete` (Apache 2.0), which assumes that the events have a
@@ -63,17 +64,15 @@ theorem tendsto_measureReal_inter_sub_mul_of_pairwise [IsProbabilityMeasure μ]
     (hE : ∀ i, MeasurableSet (E i)) (hindep : Pairwise fun i j ↦ IndepSet (E i) (E j) μ)
     (hA : MeasurableSet A) :
     Tendsto (fun i ↦ μ.real (A ∩ E i) - μ.real A * μ.real (E i)) cofinite (𝓝 0) := by
-  have hL2 {s : Set Ω} (hs : MeasurableSet s) : MemLp (s.indicator (1 : Ω → ℝ)) 2 μ :=
-    memLp_indicator_const 2 hs.nullMeasurableSet 1 (.inr (measure_ne_top μ s))
-  have h := tendsto_covariance_cofinite_zero_of_pairwise (X := fun i ↦ (E i).indicator 1) (C := 1)
-    (fun i ↦ hL2 (hE i)) (fun i j hij ↦ ?_) (.of_forall fun i ↦ ?_) (hL2 hA)
-  · exact h.congr fun i ↦ covariance_indicator_one_indicator_one hA (hE i)
-  · refine (covariance_indicator_one_indicator_one (hE i) (hE j)).trans ?_
-    rw [measureReal_def, (hindep hij).measure_inter_eq_mul, ENNReal.toReal_mul]
-    exact sub_self _
-  · rw [← covariance_self (hL2 (hE i)).aemeasurable,
-      covariance_indicator_one_indicator_one (hE i) (hE i), inter_self]
-    nlinarith [measureReal_le_one (μ := μ) (s := E i), measureReal_nonneg (μ := μ) (s := E i)]
+  -- the sum over the two values `True` and `False` of `(· ∈ E i)` tends to `0`
+  have h := tendsto_sum_abs_measureReal_inter_sub_mul_of_pairwise (Y := fun i ↦ (· ∈ E i))
+    (fun i ↦ (hE i).mem) (fun i j hij ↦ indepSet_iff_indepFun_mem.1 (hindep hij)) hA
+  refine squeeze_zero_norm (fun i ↦ ?_) h
+  have hE_pre : (· ∈ E i) ⁻¹' {True} = E i := by
+    ext
+    simp
+  simp only [Fintype.sum_Prop, hE_pre, Real.norm_eq_abs]
+  exact le_add_of_nonneg_right (abs_nonneg _)
 
 /-- **Conditioning on pairwise independent events is asymptotically harmless**: if the
 measurable events `E i` are pairwise independent under a probability measure `μ`, with

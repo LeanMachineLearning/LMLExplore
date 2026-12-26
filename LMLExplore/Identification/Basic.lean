@@ -8,6 +8,7 @@ module
 public import LeanMachineLearning.ForMathlib.Probability.Kernel.Sigma
 public import LeanMachineLearning.SequentialLearning.IdentificationAlg
 public import LMLExplore.SequentialLearning.Algorithm
+import LMLExplore.Data.ENat.Basic
 
 /-!
 # Identification algorithms: per-length rules, stopping times, canonical runs
@@ -34,6 +35,8 @@ Markov kernel `A.output` on histories of variable length.
   rule.
 * `Learning.IdentAlg.stoppedHist_mem_stopSet_iff`: the history at the stopping time belongs to the
   stopping rule iff the stopping time is finite.
+* `Learning.IdentAlg.stoppedHist_mem_stopSet_and_fst_le_iff`: the history at the stopping time
+  belongs to the stopping rule and has at most `n` rounds iff the stopping time is at most `n`.
 * `Learning.IdentAlg.stoppedHist_eq_of_stoppingTime_eq`: the history at a finite stopping time.
 * `Learning.IdentAlg.measurable_stoppingTime`, `Learning.IdentAlg.measurable_stoppedHist`.
 * `Learning.IdentAlg.isStoppingTime_filtrationAction_stoppingTime`: the stopping time is a stopping
@@ -176,6 +179,17 @@ lemma stoppedHist_mem_stopSet_iff :
   refine ⟨fun h htop ↦ ?_, stoppedHist_mem_stopSet_of_ne_top⟩
   simp only [stoppedHist_def, stoppedValue, htop, sigmaHistory_apply] at h
   exact stoppingTime_eq_top_iff.1 htop _ h
+
+/-- The history at the stopping time belongs to the stopping rule and has at most `n` rounds iff the
+stopping time is at most `n`. -/
+lemma stoppedHist_mem_stopSet_and_fst_le_iff :
+    A.stoppedHist O X Y ω ∈ A.stopSet ∧ (A.stoppedHist O X Y ω).1 ≤ n ↔
+      A.stoppingTime O X Y ω ≤ n := by
+  rw [stoppedHist_mem_stopSet_iff, fst_stoppedHist]
+  refine ⟨fun ⟨hne, hle⟩ ↦ ?_, fun hle ↦ ?_⟩
+  · exact (WithTop.natCast_untopA hne).symm.trans_le (Nat.cast_le.2 hle)
+  · have hne := WithTop.ne_top_of_le_natCast hle
+    exact ⟨hne, Nat.cast_le.1 ((WithTop.natCast_untopA hne).trans_le hle)⟩
 
 section Measurability
 

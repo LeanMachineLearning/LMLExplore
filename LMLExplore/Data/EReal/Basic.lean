@@ -31,7 +31,8 @@ such comparisons.
 * A bound `c < 1 / x` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in `EReal`. This
   turns a bound on the inverse of a rate into a bound on the rate.
 
-The image in `EReal` of an order-connected set of reals, such as a convex set of parameters, is
+The minimum of an extended real and of a real, a truncation, is a real unless the first is `⊥`. The
+image in `EReal` of an order-connected set of reals, such as a convex set of parameters, is
 order-connected.
 
 ## Main statements
@@ -50,6 +51,7 @@ order-connected.
   above `L`.
 * `EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv`: if `ENNReal.ofReal c < x⁻¹` for a real `c`
   and `x : ℝ≥0∞`, then `c x < 1` in `EReal`.
+* `EReal.coe_toReal_min_coe`: the minimum of an extended real `x ≠ ⊥` and of a real is a real.
 * `EReal.ordConnected_image_coe`: the image in `EReal` of an order-connected set of reals is
   order-connected.
 -/
@@ -217,6 +219,12 @@ theorem coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv {c : ℝ} {x : ℝ≥0∞}
     rwa [← ENNReal.lt_div_iff_mul_lt (.inr ENNReal.ofReal_ne_top) (.inr (by simp [hc])), one_div]
   rw [← max_eq_left hc.le, ← coe_ennreal_ofReal, ← coe_ennreal_mul, ← coe_ennreal_one]
   exact coe_ennreal_lt_coe_ennreal_iff.2 h1
+
+/-- The minimum of an extended real `x ≠ ⊥` and of a real `c` is a real. -/
+lemma coe_toReal_min_coe {x : EReal} (hx : x ≠ ⊥) (c : ℝ) :
+    ((min x c).toReal : EReal) = min x c :=
+  coe_toReal ((min_le_right _ _).trans_lt (coe_lt_top c)).ne
+    (lt_min (bot_lt_iff_ne_bot.2 hx) (bot_lt_coe c)).ne'
 
 /-- The image in `EReal` of an order-connected set of reals is order-connected. -/
 theorem ordConnected_image_coe {s : Set ℝ} (hs : s.OrdConnected) :

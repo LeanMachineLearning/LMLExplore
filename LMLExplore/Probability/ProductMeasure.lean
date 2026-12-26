@@ -104,12 +104,18 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
   measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
   of these terms that contains `ω`.
-* `MeasureTheory.Measure.infinitePi_update`, `MeasureTheory.Measure.lintegral_infinitePi_update`:
+* `MeasureTheory.Measure.infinitePi_update`, `MeasureTheory.Measure.infinitePi_update_apply`,
+  `MeasureTheory.Measure.lintegral_infinitePi_update`:
   a product with the factor `j` replaced by `ν` is the law of a point of the product with the
   coordinate `j` replaced by an independent draw from `ν`, and Tonelli's theorem at that
-  coordinate.
+  coordinate, for the mass of a measurable set and for an integral;
+  `MeasureTheory.Measure.pi_update_apply` is the form for the mass of a measurable set under a
+  finite product `Measure.pi`.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
   the coordinates in a set only depends on the factors of these coordinates.
+* `MeasureTheory.Measure.infinitePi_map_domRestrict_prod`: under a product of probability measures,
+  the joint law of the restrictions to two disjoint sets of coordinates is the product of the
+  products of the factors of these coordinates.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -544,6 +550,27 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     exact Finset.prod_congr rfl fun i hi ↦ by
       rw [Function.update_of_ne (ne_of_mem_of_not_mem hi hj)]
 
+/-- The mass of a measurable set under a product of probability measures in which the factor `j` is
+`ν` is the integral, over `x` of law `ν`, of the mass under the product of the `μ i` of the points
+that are in the set once their coordinate `j` is replaced by `x`. -/
+theorem infinitePi_update_apply [DecidableEq ι] (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν]
+    {s : Set (Π i, X i)} (hs : MeasurableSet s) :
+    infinitePi (Function.update μ j ν) s =
+      ∫⁻ x, infinitePi μ ((Function.update · j x) ⁻¹' s) ∂ν := by
+  rw [infinitePi_update, map_apply measurable_update' hs, prod_apply_symm (measurable_update' hs)]
+  simp only [Set.preimage_preimage]
+
+/-- The mass of a measurable set under a finite product of probability measures in which the factor
+`j` is `ν` is the integral, over `x` of law `ν`, of the mass under the product of the `μ i` of the
+points that are in the set once their coordinate `j` is replaced by `x`. -/
+theorem pi_update_apply [Fintype ι] [DecidableEq ι] (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν]
+    {s : Set (Π i, X i)} (hs : MeasurableSet s) :
+    Measure.pi (Function.update μ j ν) s =
+      ∫⁻ x, Measure.pi μ ((Function.update · j x) ⁻¹' s) ∂ν := by
+  simp only [← infinitePi_eq_pi, infinitePi_update_apply μ j ν hs]
+
 /-- **Tonelli's theorem at one coordinate.** The integral under a product of probability measures
 in which the factor `j` is `ν` is the integral, in the coordinate `j` under `ν`, of the integral
 under the product of the `μ i` with the coordinate `j` replaced. -/
@@ -579,6 +606,23 @@ theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (
   exact funext fun i ↦ h i i.property
 
 end Update
+
+open ProbabilityTheory in
+/-- **Disjoint sets of coordinates are independent under a product of probability measures `μ i`.**
+For disjoint sets `s` and `t` of coordinates, of any cardinality, the joint law of the restrictions
+to `s` and to `t` is the product of two measures: the product of the `μ i` for `i ∈ s`, and that of
+the `μ i` for `i ∈ t`. -/
+theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
+    (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)] {s t : Set ι}
+    (hst : Disjoint s t) :
+    (infinitePi μ).map (fun x ↦ (s.domRestrict x, t.domRestrict x)) =
+      (infinitePi fun i : s ↦ μ i).prod (infinitePi fun i : t ↦ μ i) := by
+  -- `s.domRestrict` is `fun x (i : s) ↦ x i` (`Set.domRestrict_def`)
+  have h : IndepFun s.domRestrict t.domRestrict (infinitePi μ) :=
+    (iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun_set s t hst
+      measurable_pi_apply
+  rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
+    infinitePi_map_restrict']
 
 end MeasureTheory.Measure
 
