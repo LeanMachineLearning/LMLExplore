@@ -36,16 +36,16 @@ The measures are σ-finite in all the statements.
   Radon–Nikodym derivative `Q.rnDeriv P`.
 * `MeasureTheory.likelihoodRatio_ae_eq_ofReal_exp_llr`: when `Q ≪ P`, it is almost everywhere under
   `Q` the exponential of the log-likelihood ratio.
-* `MeasureTheory.likelihoodRatio_inv_ae_eq`: its inverse is the likelihood ratio of `P` against `Q`.
+* `MeasureTheory.inv_likelihoodRatio_ae_eq`: its inverse is the likelihood ratio of `P` against `Q`.
 * `MeasureTheory.ae_likelihoodRatio_ne_top`, `MeasureTheory.ae_likelihoodRatio_ne_zero`: it is
   finite almost everywhere under `P` and positive almost everywhere under `Q`.
   `MeasureTheory.absolutelyContinuous_iff_ae_likelihoodRatio_ne_top`: it is finite almost everywhere
   under `Q` exactly when `Q ≪ P`.
 * `MeasureTheory.withDensity_likelihoodRatio`: where it is finite, it is the density of `Q` with
   respect to `P`. Hence `MeasureTheory.withDensity_likelihoodRatio_le` and
-  `MeasureTheory.withDensity_likelihoodRatio_inv_le`: the measures `(q / p) P` and `(p / q) Q` are
+  `MeasureTheory.withDensity_inv_likelihoodRatio_le`: the measures `(q / p) P` and `(p / q) Q` are
   at most `Q` and `P`.
-* `MeasureTheory.lintegral_mul_likelihoodRatio_add_setLIntegral`: the change of measure for
+* `MeasureTheory.lintegral_likelihoodRatio_mul_add_setLIntegral`: the change of measure for
   integrals, with a term for the set where the likelihood ratio is infinite.
 * `MeasureTheory.likelihoodRatio_eq_div_of_measure_singleton_ne_zero`: at an atom of `Q + P`, it is
   the quotient of the masses.
@@ -84,30 +84,13 @@ lemma likelihoodRatio_def (Q P : Measure Ω) :
 lemma measurable_likelihoodRatio (Q P : Measure Ω) : Measurable (likelihoodRatio Q P) :=
   (Measure.measurable_rnDeriv _ _).div (Measure.measurable_rnDeriv _ _)
 
-private lemma absolutelyContinuous_add_left (Q P : Measure Ω) : Q ≪ Q + P :=
-  Measure.absolutelyContinuous_of_le (Measure.le_add_right le_rfl)
-
-private lemma absolutelyContinuous_add_right (Q P : Measure Ω) : P ≪ Q + P :=
-  Measure.absolutelyContinuous_of_le (Measure.le_add_left le_rfl)
-
-/-- The densities of two measures with respect to their sum have sum `1`. -/
-private lemma ae_rnDeriv_add_eq_one (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
-    ∀ᵐ ω ∂(Q + P), Q.rnDeriv (Q + P) ω + P.rnDeriv (Q + P) ω = 1 := by
-  filter_upwards [Measure.rnDeriv_add' Q P (Q + P), Measure.rnDeriv_self (Q + P)] with ω h1 h2
-  rw [← h2, h1, Pi.add_apply]
-
 /-- **The likelihood ratio does not depend on the reference measure**: for every σ-finite measure
 `ξ` that dominates `Q` and `P`, it is almost everywhere, under `Q` and under `P`, the quotient of
 their densities with respect to `ξ`. -/
 theorem likelihoodRatio_ae_eq_rnDeriv_div_rnDeriv [SigmaFinite Q] [SigmaFinite P] {ξ : Measure Ω}
     [SigmaFinite ξ] (hQ : Q ≪ ξ) (hP : P ≪ ξ) :
-    likelihoodRatio Q P =ᵐ[Q + P] fun ω ↦ Q.rnDeriv ξ ω / P.rnDeriv ξ ω := by
-  have h : Q + P ≪ ξ := .add_left hQ hP
-  filter_upwards [h.ae_le (Measure.rnDeriv_mul_rnDeriv (absolutelyContinuous_add_left Q P)),
-    h.ae_le (Measure.rnDeriv_mul_rnDeriv (absolutelyContinuous_add_right Q P)),
-    Measure.rnDeriv_pos h, h.ae_le (Measure.rnDeriv_lt_top (Q + P) ξ)] with ω h1 h2 h3 h4
-  rw [← h1, ← h2, Pi.mul_apply, Pi.mul_apply, ENNReal.mul_div_mul_right _ _ h3.ne' h4.ne,
-    likelihoodRatio_def]
+    likelihoodRatio Q P =ᵐ[Q + P] fun ω ↦ Q.rnDeriv ξ ω / P.rnDeriv ξ ω :=
+  (Measure.rnDeriv_div_rnDeriv_eq_div_rnDeriv_add hQ hP).symm
 
 /-- The likelihood ratio of two measures given by densities `f` and `g` with respect to a common
 measure is `f / g`, almost everywhere under both. -/
@@ -125,9 +108,9 @@ theorem likelihoodRatio_withDensity_ae_eq {ξ : Measure Ω} [SigmaFinite ξ] {f 
 
 /-- The inverse of the likelihood ratio of `Q` against `P` is the likelihood ratio of `P` against
 `Q`, almost everywhere under both. -/
-theorem likelihoodRatio_inv_ae_eq (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
+theorem inv_likelihoodRatio_ae_eq (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) =ᵐ[Q + P] likelihoodRatio P Q := by
-  filter_upwards [ae_rnDeriv_add_eq_one Q P] with ω h
+  filter_upwards [Measure.rnDeriv_add_rnDeriv_ae_eq_one Q P] with ω h
   have hq : Q.rnDeriv (Q + P) ω ≠ ∞ := fun hq ↦ by simp [hq] at h
   have hp : P.rnDeriv (Q + P) ω ≠ ∞ := fun hp ↦ by simp [hp] at h
   rw [likelihoodRatio_def, likelihoodRatio_def, add_comm P Q]
@@ -138,14 +121,15 @@ theorem likelihoodRatio_inv_ae_eq (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinit
 /-- The likelihood ratio of a measure against itself is almost everywhere `1`. -/
 theorem likelihoodRatio_self_ae_eq (P : Measure Ω) [SigmaFinite P] :
     likelihoodRatio P P =ᵐ[P] 1 := by
-  filter_upwards [(absolutelyContinuous_add_left P P).ae_le (ae_rnDeriv_add_eq_one P P)] with ω h
+  filter_upwards [(Measure.AbsolutelyContinuous.rfl.add_right P).ae_le
+    (Measure.rnDeriv_add_rnDeriv_ae_eq_one P P)] with ω h
   exact ENNReal.div_self (fun h0 ↦ by simp [h0] at h) fun h0 ↦ by simp [h0] at h
 
 /-- Almost everywhere under `P`, the likelihood ratio of `Q` against `P` is the Radon–Nikodym
 derivative `Q.rnDeriv P`. -/
 theorem likelihoodRatio_ae_eq_rnDeriv (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     likelihoodRatio Q P =ᵐ[P] Q.rnDeriv P :=
-  (Measure.rnDeriv_eq_div' (absolutelyContinuous_add_right Q P)).symm
+  (Measure.rnDeriv_eq_div' (Measure.AbsolutelyContinuous.rfl.add_right' Q)).symm
 
 /-- The likelihood ratio of `Q` against `P` is finite almost everywhere under `P`. -/
 theorem ae_likelihoodRatio_ne_top (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
@@ -157,7 +141,8 @@ theorem ae_likelihoodRatio_ne_top (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinit
 theorem ae_likelihoodRatio_ne_zero (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     ∀ᵐ ω ∂Q, likelihoodRatio Q P ω ≠ 0 := by
   filter_upwards [ae_likelihoodRatio_ne_top P Q,
-    (absolutelyContinuous_add_left Q P).ae_le (likelihoodRatio_inv_ae_eq Q P)] with ω h1 h2
+    (Measure.AbsolutelyContinuous.rfl.add_right P).ae_le (inv_likelihoodRatio_ae_eq Q P)]
+    with ω h1 h2
   rwa [← h2, ENNReal.inv_ne_top] at h1
 
 /-- The set where the likelihood ratio is finite is measurable. -/
@@ -170,8 +155,8 @@ ratio of `Q` against `P` is finite has the likelihood ratio as density with resp
 theorem withDensity_likelihoodRatio (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     P.withDensity (likelihoodRatio Q P) = Q.restrict {ω | likelihoodRatio Q P ω ≠ ∞} := by
   have hs := measurableSet_likelihoodRatio_ne_top Q P
-  have hQ := absolutelyContinuous_add_left Q P
-  have hP := absolutelyContinuous_add_right Q P
+  have hQ : Q ≪ Q + P := .add_right .rfl P
+  have hP : P ≪ Q + P := .add_right' .rfl Q
   -- both measures have a density with respect to `Q + P`
   have h1 : P.withDensity (likelihoodRatio Q P) =
       (Q + P).withDensity (P.rnDeriv (Q + P) * likelihoodRatio Q P) := by
@@ -196,15 +181,15 @@ theorem withDensity_likelihoodRatio_le (Q P : Measure Ω) [SigmaFinite Q] [Sigma
 
 /-- The measure with density the inverse of the likelihood ratio of `Q` against `P` with respect to
 `Q` is at most `P`. -/
-theorem withDensity_likelihoodRatio_inv_le (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
+theorem withDensity_inv_likelihoodRatio_le (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) ≤ P :=
-  (withDensity_congr_ae ((absolutelyContinuous_add_left Q P).ae_le
-    (likelihoodRatio_inv_ae_eq Q P))).trans_le (withDensity_likelihoodRatio_le P Q)
+  (withDensity_congr_ae ((Measure.AbsolutelyContinuous.rfl.add_right P).ae_le
+    (inv_likelihoodRatio_ae_eq Q P))).trans_le (withDensity_likelihoodRatio_le P Q)
 
 /-- **Change of measure without absolute continuity**: an integral under `Q` is the integral under
 `P` with the likelihood ratio as a factor, plus the integral under `Q` on the set where the
 likelihood ratio is infinite. -/
-theorem lintegral_mul_likelihoodRatio_add_setLIntegral (Q P : Measure Ω) [SigmaFinite Q]
+theorem lintegral_likelihoodRatio_mul_add_setLIntegral (Q P : Measure Ω) [SigmaFinite Q]
     [SigmaFinite P] {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P) :
     ∫⁻ ω, likelihoodRatio Q P ω * f ω ∂P + ∫⁻ ω in {ω | likelihoodRatio Q P ω = ∞}, f ω ∂Q =
       ∫⁻ ω, f ω ∂Q := by

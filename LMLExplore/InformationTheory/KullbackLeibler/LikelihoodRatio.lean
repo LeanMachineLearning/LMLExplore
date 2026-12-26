@@ -54,7 +54,7 @@ theorem lintegral_toENNReal_neg_log_likelihoodRatio_le (Q P : Measure Ω) [Sigma
       ((EReal.sub_le_sub le_rfl zero_le_one).trans_eq (sub_zero _)))).trans_eq EReal.toENNReal_coe
   _ = Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) univ := by
     rw [withDensity_apply _ .univ, Measure.restrict_univ]
-  _ ≤ P univ := withDensity_likelihoodRatio_inv_le Q P _
+  _ ≤ P univ := withDensity_inv_likelihoodRatio_le Q P _
 
 /-- **The relative entropy is the mean of the logarithm of the likelihood ratio**, for all finite
 measures `Q` and `P`: both sides are `⊤` when `Q` is not absolutely continuous with respect to

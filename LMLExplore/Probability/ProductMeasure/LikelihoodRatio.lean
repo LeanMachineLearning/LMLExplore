@@ -8,10 +8,12 @@ module
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Process.ChangeOfMeasure
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.Probability.Process.StoppedValue
 
 /-!
 # Changes of measure for independent observations
@@ -74,20 +76,15 @@ section Density
 variable [∀ k, IsProbabilityMeasure (Q k)]
 
 /-- The integral of a function of the first `n` observations with the factor `∏ k < n, g k (ω k)`
-is its integral for the product of the measures of densities `g k`. -/
+is its integral for the measure that has this product as density with respect to their law. -/
 private lemma lintegral_comp_initSeg_mul_prod (hg : ∀ k, Measurable (g k))
-    [∀ k, SigmaFinite ((Q k).withDensity (g k))] {F : (Fin n → 𝓧) → ℝ≥0∞} (hF : Measurable F) :
+    {F : (Fin n → 𝓧) → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ ω, F (initSeg n ω) * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q =
-      ∫⁻ x, F x ∂Measure.pi fun k : Fin n ↦ (Q k).withDensity (g k) := by
+      ∫⁻ x, F x ∂(Measure.pi fun k : Fin n ↦ Q k).withDensity fun x ↦ ∏ k : Fin n, g k (x k) := by
   have hprod : Measurable fun x : Fin n → 𝓧 ↦ ∏ k : Fin n, g k (x k) := by fun_prop
-  calc ∫⁻ ω, F (initSeg n ω) * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q
-  _ = ∫⁻ x, F x * ∏ k : Fin n, g k (x k) ∂(Measure.pi fun k : Fin n ↦ Q k) := by
-    refine Eq.trans ?_ ((measurePreserving_initSeg Q n).lintegral_comp (hF.mul hprod))
-    simp [prod_range]
-  _ = ∫⁻ x, F x ∂Measure.pi fun k : Fin n ↦ (Q k).withDensity (g k) := by
-    rw [TauCeti.pi_withDensity (fun k : Fin n ↦ Q k) fun k ↦ hg k,
-      lintegral_withDensity_eq_lintegral_mul _ hprod hF]
-    simp [mul_comm]
+  rw [lintegral_withDensity_eq_lintegral_mul _ hprod hF,
+    ← (measurePreserving_initSeg Q n).lintegral_comp (hprod.mul hF)]
+  simp [prod_range, mul_comm]
 
 /-- **Change of measure for densities.** If `P k` has the density `g k` with respect to `Q k` for
 every `k`, then for every function `f` of the first `n` observations, the integral of
@@ -100,8 +97,10 @@ theorem lintegral_mul_prod_eq_of_withDensity_eq [∀ k, IsProbabilityMeasure (P 
       ∫⁻ ω, f ω ∂Measure.infinitePi P := by
   obtain rfl : (fun k ↦ (Q k).withDensity (g k)) = P := funext h
   obtain ⟨F, hF, rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
-  exact (lintegral_comp_initSeg_mul_prod hg hF).trans
-    ((measurePreserving_initSeg (fun k ↦ (Q k).withDensity (g k)) n).lintegral_comp hF).symm
+  simp only [Function.comp_apply]
+  rw [lintegral_comp_initSeg_mul_prod hg hF,
+    ← TauCeti.pi_withDensity (fun k : Fin n ↦ Q k) fun k ↦ hg k]
+  exact ((measurePreserving_initSeg (fun k ↦ (Q k).withDensity (g k)) n).lintegral_comp hF).symm
 
 /-- **Change of measure for densities, as an inequality.** If the measure of density `g k` with
 respect to `Q k` is at most `P k` for every `k`, then for every function `f` of the first `n`
@@ -113,62 +112,41 @@ theorem lintegral_mul_prod_le_of_withDensity_le [∀ k, IsProbabilityMeasure (P 
     ∫⁻ ω, f ω * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q ≤
       ∫⁻ ω, f ω ∂Measure.infinitePi P := by
   obtain ⟨F, hF, rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
-  have (k : ℕ) := isFiniteMeasure_of_le (P k) (h k)
-  calc ∫⁻ ω, F (initSeg n ω) * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q
-  _ = ∫⁻ x, F x ∂Measure.pi fun k : Fin n ↦ (Q k).withDensity (g k) :=
-    lintegral_comp_initSeg_mul_prod hg hF
-  _ ≤ ∫⁻ x, F x ∂(Measure.pi fun k : Fin n ↦ P k) :=
-    lintegral_mono' (Measure.pi_mono fun k : Fin n ↦ h k) le_rfl
-  _ = ∫⁻ ω, F (initSeg n ω) ∂Measure.infinitePi P :=
-    ((measurePreserving_initSeg P n).lintegral_comp hF).symm
+  simp only [Function.comp_apply]
+  rw [lintegral_comp_initSeg_mul_prod hg hF, (measurePreserving_initSeg P n).lintegral_comp hF]
+  exact lintegral_mono' (Measure.withDensity_prod_le_pi (fun k : Fin n ↦ hg k) fun k ↦ h k)
+    le_rfl
 
 end Density
 
-section StoppingTime
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {ℱ : Filtration ℕ mΩ} {τ : Ω → WithTop ℕ}
-
-/-- A function measurable at a stopping time `τ`, cut to the event `{τ = n}`, is measurable at time
-`n`. -/
-private lemma measurable_indicator_setOf_eq (hτ : IsStoppingTime ℱ τ) {f : Ω → ℝ≥0∞}
-    (hf : Measurable[hτ.measurableSpace] f) (n : ℕ) :
-    Measurable[ℱ n] ({ω | τ ω = n}.indicator f) := fun s hs ↦ by
-  rw [Set.indicator_preimage, Set.ite]
-  exact ((hτ.measurableSet_inter_eq_iff _ n).1
-    ((hf hs).inter (hτ.measurableSet_eq_of_countable' n))).union
-    (((measurable_const (a := (0 : ℝ≥0∞))) hs).diff (hτ.measurableSet_eq n))
-
-/-- An integral of `f` times a process stopped at `τ`, on the event that `τ` is finite, as a sum
-over the values of `τ`. -/
-private lemma setLIntegral_mul_stoppedValue_eq_tsum (hτ : IsStoppingTime ℱ τ) (μ : Measure Ω)
-    (f : Ω → ℝ≥0∞) (M : ℕ → Ω → ℝ≥0∞) :
-    ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω * stoppedValue M τ ω ∂μ =
-      ∑' n : ℕ, ∫⁻ ω, {ω | τ ω = n}.indicator f ω * M n ω ∂μ := by
-  have hm (n : ℕ) : MeasurableSet {ω | τ ω = n} := ℱ.le n _ (hτ.measurableSet_eq n)
-  have h : {ω | τ ω ≠ ⊤} = ⋃ n : ℕ, {ω | τ ω = n} := by
-    ext ω
-    simp [WithTop.ne_top_iff_exists, eq_comm]
-  rw [h, lintegral_iUnion hm fun i j hij ↦ Set.disjoint_left.2 fun ω hi hj ↦ hij
-    (WithTop.coe_injective ((show τ ω = i from hi).symm.trans hj))]
-  refine tsum_congr fun n ↦ ?_
-  rw [← lintegral_indicator (hm n)]
-  refine lintegral_congr fun ω ↦ ?_
-  by_cases hω : τ ω = n
-  · simp [Set.indicator, stoppedValue, hω, WithTop.untopA_natCast]
-  · simp [Set.indicator, hω]
-
-/-- An integral on the event that `τ` is finite, as a sum over the values of `τ`. -/
-private lemma setLIntegral_ne_top_eq_tsum (hτ : IsStoppingTime ℱ τ) (μ : Measure Ω)
-    (f : Ω → ℝ≥0∞) :
-    ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂μ = ∑' n : ℕ, ∫⁻ ω, {ω | τ ω = n}.indicator f ω ∂μ := by
-  simpa [stoppedValue] using setLIntegral_mul_stoppedValue_eq_tsum hτ μ f fun _ _ ↦ 1
-
-end StoppingTime
-
 section DensityStoppingTime
+
+/-- The product `∏ k < n, g k (ω k)` is known at time `n`. -/
+private lemma adapted_prod_piLT (hg : ∀ k, Measurable (g k)) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) fun n ω ↦ ∏ k ∈ range n, g k (ω k) := fun _ ↦
+  Finset.measurable_fun_prod _ fun k hk ↦ (hg k).comp
+    (Filtration.measurable_piLT_apply (mem_range.1 hk))
+
+/-- The mass of an event of time `n` for the measure whose density is the product of the first `n`
+densities, as the integral of this product times the indicator of the event. -/
+private lemma trim_withDensity_prod_apply (Q : ℕ → Measure 𝓧) (g : ℕ → 𝓧 → ℝ≥0∞)
+    {s : Set (ℕ → 𝓧)} (hs : MeasurableSet[Filtration.piLT n] s) :
+    ((Measure.infinitePi Q).withDensity fun ω ↦ ∏ k ∈ range n, g k (ω k)).trim
+        (Filtration.piLT.le n) s =
+      ∫⁻ ω, s.indicator 1 ω * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q := by
+  have hs' := Filtration.piLT.le n s hs
+  rw [trim_measurableSet_eq _ hs, withDensity_apply _ hs', ← lintegral_indicator hs']
+  refine lintegral_congr fun ω ↦ ?_
+  by_cases hω : ω ∈ s <;> simp [hω]
 
 variable [∀ k, IsProbabilityMeasure (Q k)] [∀ k, IsProbabilityMeasure (P k)]
   {τ : (ℕ → 𝓧) → WithTop ℕ}
+
+/-- The product of the densities of the observations before a stopping time is measurable. -/
+private lemma measurable_stoppedValue_prod (hg : ∀ k, Measurable (g k))
+    (hτ : IsStoppingTime Filtration.piLT τ) :
+    Measurable (stoppedValue (fun n (ω : ℕ → 𝓧) ↦ ∏ k ∈ range n, g k (ω k)) τ) :=
+  (Adapted.measurable_stoppedValue (adapted_prod_piLT hg) hτ).mono hτ.measurableSpace_le le_rfl
 
 /-- **Change of measure for densities at a stopping time.** If `P k` has the density `g k` with
 respect to `Q k` for every `k`, then for every function `f` measurable at a stopping time `τ`, the
@@ -180,9 +158,14 @@ theorem setLIntegral_mul_stoppedValue_prod_eq_of_withDensity_eq (hg : ∀ k, Mea
     ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω * stoppedValue (fun n ω ↦ ∏ k ∈ range n, g k (ω k)) τ ω
         ∂Measure.infinitePi Q =
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂Measure.infinitePi P := by
-  rw [setLIntegral_mul_stoppedValue_eq_tsum hτ, setLIntegral_ne_top_eq_tsum hτ]
-  exact tsum_congr fun n ↦
-    lintegral_mul_prod_eq_of_withDensity_eq hg h (measurable_indicator_setOf_eq hτ hf n)
+  refine lintegral_mul_eq_lintegral_of_trim_withDensity_eq hτ.measurableSpace_le
+    (measurable_stoppedValue_prod hg hτ).aemeasurable
+    (hτ.trim_withDensity_stoppedValue_eq fun n ↦ ?_) hf
+  refine @Measure.ext _ (Filtration.piLT n) _ _ fun s hs ↦ ?_
+  rw [trim_withDensity_prod_apply Q g hs, trim_measurableSet_eq _ hs,
+    ← lintegral_indicator_one (Filtration.piLT.le n s hs)]
+  exact lintegral_mul_prod_eq_of_withDensity_eq hg h
+    (Measurable.indicator (m := Filtration.piLT n) measurable_const hs)
 
 /-- **Change of measure for densities at a stopping time, as an inequality.** If the measure of
 density `g k` with respect to `Q k` is at most `P k` for every `k`, then for every function `f`
@@ -195,9 +178,14 @@ theorem setLIntegral_mul_stoppedValue_prod_le_of_withDensity_le (hg : ∀ k, Mea
     ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω * stoppedValue (fun n ω ↦ ∏ k ∈ range n, g k (ω k)) τ ω
         ∂Measure.infinitePi Q ≤
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂Measure.infinitePi P := by
-  rw [setLIntegral_mul_stoppedValue_eq_tsum hτ, setLIntegral_ne_top_eq_tsum hτ]
-  exact tsum_le_tsum fun n ↦
-    lintegral_mul_prod_le_of_withDensity_le hg h (measurable_indicator_setOf_eq hτ hf n)
+  refine lintegral_mul_le_lintegral_of_trim_withDensity_le hτ.measurableSpace_le
+    (measurable_stoppedValue_prod hg hτ).aemeasurable
+    (hτ.trim_withDensity_stoppedValue_le fun n ↦ ?_) hf
+  refine Measure.le_iff.2 fun s hs ↦ ?_
+  rw [trim_withDensity_prod_apply Q g hs, trim_measurableSet_eq _ hs,
+    ← lintegral_indicator_one (Filtration.piLT.le n s hs)]
+  exact lintegral_mul_prod_le_of_withDensity_le hg h
+    (Measurable.indicator (m := Filtration.piLT n) measurable_const hs)
 
 end DensityStoppingTime
 
@@ -209,9 +197,8 @@ variable [∀ k, IsProbabilityMeasure (Q k)] [∀ k, IsProbabilityMeasure (P k)]
 /-- The product of the likelihood ratios of the first `n` observations is known at time `n`. -/
 theorem adapted_prod_likelihoodRatio (Q P : ℕ → Measure 𝓧) :
     Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧))
-      fun n ω ↦ ∏ k ∈ range n, likelihoodRatio (Q k) (P k) (ω k) := fun _ ↦
-  Finset.measurable_fun_prod _ fun k hk ↦ (measurable_likelihoodRatio (Q k) (P k)).comp
-    (Filtration.measurable_piLT_apply (mem_range.1 hk))
+      fun n ω ↦ ∏ k ∈ range n, likelihoodRatio (Q k) (P k) (ω k) :=
+  adapted_prod_piLT fun k ↦ measurable_likelihoodRatio (Q k) (P k)
 
 /-- **Change of measure without absolute continuity.** For every function `f` of the first `n`
 observations, the integral under the laws `P k` of `f` multiplied by the product of the likelihood
@@ -247,8 +234,8 @@ private lemma ae_inv_prod_likelihoodRatio_eq :
       (likelihoodRatio (Q k) (P k) (ω k))⁻¹ = likelihoodRatio (P k) (Q k) (ω k) :=
     (measurePreserving_eval_infinitePi Q k).quasiMeasurePreserving.ae
       ((ae_likelihoodRatio_ne_zero (Q k) (P k)).and
-        ((Measure.absolutelyContinuous_of_le (Measure.le_add_right le_rfl)).ae_le
-          (likelihoodRatio_inv_ae_eq (Q k) (P k))))
+        ((Measure.AbsolutelyContinuous.rfl.add_right (P k)).ae_le
+          (inv_likelihoodRatio_ae_eq (Q k) (P k))))
   filter_upwards [ae_all_iff.2 h] with ω hω n
   rw [ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inl (hω i).1]
   exact prod_congr rfl fun k _ ↦ (hω k).2

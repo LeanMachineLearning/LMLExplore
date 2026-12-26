@@ -11,18 +11,18 @@ public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 /-!
 # The numeraire of a simple null as a likelihood ratio
 
-The numeraire of a simple null `{P}` against a finite measure `Q` is the likelihood ratio
-`MeasureTheory.likelihoodRatio Q P`, divided by the mass that `Q` gives to the set where it is
-finite. This needs no absolute continuity, and no choice of a `P`-null set that carries the singular
-part of `Q`, unlike `ProbabilityTheory.isNumeraire_piecewise_rnDeriv_cond`: the likelihood ratio is
-infinite on such a set.
+The numeraire of a simple null `{P}`, for a σ-finite measure `P`, against a finite measure `Q` is
+the likelihood ratio `MeasureTheory.likelihoodRatio Q P`, divided by the mass that `Q` gives to the
+set where it is finite. This needs no absolute continuity, and no choice of a `P`-null set that
+carries the singular part of `Q`, unlike `ProbabilityTheory.isNumeraire_piecewise_rnDeriv_cond`: the
+likelihood ratio is infinite on such a set.
 
 ## Main statements
 
 * `ProbabilityTheory.isNumeraire_likelihoodRatio_div`: the numeraire of a simple null [LRR25,
   Corollary 3.15].
-* `ProbabilityTheory.isNumeraire_likelihoodRatio`: for probability measures `Q ≪ P`, it is the
-  likelihood ratio [RW, Theorem 3.20].
+* `ProbabilityTheory.isNumeraire_likelihoodRatio`: for a probability measure `Q` and a σ-finite
+  measure `P` with `Q ≪ P`, it is the likelihood ratio [RW, Theorem 3.20].
 
 ## References
 
@@ -42,12 +42,11 @@ namespace ProbabilityTheory
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q P : Measure Ω}
 
 /-- **The numeraire of a simple null** [LRR25, Corollary 3.15], as a function of the likelihood
-ratio: for a finite measure `Q` and a probability measure `P`, it is the likelihood ratio of `Q`
+ratio: for a finite measure `Q` and a σ-finite measure `P`, it is the likelihood ratio of `Q`
 against `P` divided by the mass that `Q` gives to the set where this ratio is finite. No absolute
 continuity is assumed. If `Q` and `P` are mutually singular, that mass is `0`, and the numeraire is
 `∞` almost everywhere under `Q`. -/
-theorem isNumeraire_likelihoodRatio_div (Q P : Measure Ω) [IsFiniteMeasure Q]
-    [IsProbabilityMeasure P] :
+theorem isNumeraire_likelihoodRatio_div (Q P : Measure Ω) [IsFiniteMeasure Q] [SigmaFinite P] :
     IsNumeraire (fun ω ↦ likelihoodRatio Q P ω / Q {ω | likelihoodRatio Q P ω ≠ ∞}) {P} Q := by
   set c := Q {ω | likelihoodRatio Q P ω ≠ ∞} with hc
   set X : Ω → ℝ≥0∞ := fun ω ↦ likelihoodRatio Q P ω / c with hX_def
@@ -79,15 +78,16 @@ theorem isNumeraire_likelihoodRatio_div (Q P : Measure Ω) [IsFiniteMeasure Q]
     gcongr
     · calc (Q X.fsupport)⁻¹ * c ≤ (Q X.fsupport)⁻¹ * Q X.fsupport := by gcongr
       _ ≤ 1 := by rw [mul_comm]; exact ENNReal.mul_inv_le_one _
-    · exact withDensity_likelihoodRatio_inv_le Q P
+    · exact withDensity_inv_likelihoodRatio_le Q P
   _ = P s := one_mul _
 
-/-- **Likelihood ratios are numeraires** [RW, Theorem 3.20]: for probability measures `Q ≪ P`, the
-likelihood ratio of `Q` against `P` is the numeraire of the simple null `{P}`. -/
-theorem isNumeraire_likelihoodRatio [IsProbabilityMeasure Q] [IsProbabilityMeasure P]
+/-- **Likelihood ratios are numeraires** [RW, Theorem 3.20], stated there for probability measures:
+for a probability measure `Q` and a σ-finite measure `P` with `Q ≪ P`, the likelihood ratio of `Q`
+against `P` is the numeraire of the simple null `{P}`. -/
+theorem isNumeraire_likelihoodRatio [IsProbabilityMeasure Q] [SigmaFinite P]
     (hQP : Q ≪ P) : IsNumeraire (likelihoodRatio Q P) {P} Q := by
   have h1 : Q {ω | likelihoodRatio Q P ω ≠ ∞} = 1 :=
-    prob_compl_eq_zero_iff (measurableSet_likelihoodRatio_ne_top Q P) |>.1
+    (ae_iff_prob_eq_one (by fun_prop)).1
       (absolutelyContinuous_iff_ae_likelihoodRatio_ne_top.1 hQP)
   simpa [h1] using isNumeraire_likelihoodRatio_div Q P
 
