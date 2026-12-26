@@ -27,6 +27,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 * `ExpGrowth.le_expGrowthInf_iff_forall_real`, `ExpGrowth.expGrowthSup_le_iff_forall_real`: the
   bounds `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a` are the eventual bounds
   `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
+* `ExpGrowth.expGrowthSup_nonpos_of_eventually_le`: a sequence eventually at most a finite constant
+  has a nonpositive upper exponential growth.
 * `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
   exponential bounds hold.
 * `ExpGrowth.tendsto_log_pow_div`: the powers `x ^ n` have rate `log x`, and
@@ -91,6 +93,12 @@ lemma expGrowthSup_le_iff_forall_real :
   obtain ⟨r, har, hrb⟩ := EReal.lt_iff_exists_real_btwn.1 hb
   filter_upwards [h r har] with n hn
   exact hn.trans (by gcongr)
+
+/-- A sequence eventually at most a constant `C < ∞` has a nonpositive upper exponential growth. -/
+lemma expGrowthSup_nonpos_of_eventually_le {C : ℝ≥0∞} (hC : C ≠ ∞) (h : ∀ᶠ n in atTop, u n ≤ C) :
+    expGrowthSup u ≤ 0 :=
+  (expGrowthSup_le_of_eventually_le (v := 1) hC (by simpa using h)).trans_eq
+    (expGrowthSup_const one_ne_zero one_ne_top)
 
 /-- **The limit of an exponential rate and exponential bounds.** For every `a`, finite or infinite,
 `log (u n) / n` tends to `a` if and only if `exp (n r) ≤ u n` eventually for every real `r < a`, and

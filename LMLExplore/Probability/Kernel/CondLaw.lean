@@ -29,6 +29,8 @@ with `id` the identity of `Ω` into `(Ω, m)`.
 * `ProbabilityTheory.HasCondLaw.setLIntegral_comp`: the identity on every `m`-measurable set.
 * `ProbabilityTheory.HasCondLaw.congr`, `ProbabilityTheory.HasCondLaw.congr_law`: conditional laws
   are invariant under almost everywhere equality of the random variable and of the conditional law.
+* `ProbabilityTheory.HasCondLaw.map`: the conditional law of the image `f ω (X ω)` of `X` by a map
+  that depends on the information in `m` is the image of the conditional law.
 * `ProbabilityTheory.HasCondLaw.of_le`: the defining identity given `m'` implies the one given a
   coarser σ-algebra `m ≤ m'`.
 * `ProbabilityTheory.HasCondLaw.finsetSum_smul`: a family that agrees `Q i`-almost surely with a
@@ -127,6 +129,17 @@ theorem HasCondLaw.congr_law (h : HasCondLaw X κ m P) {η : Ω → Measure 𝓧
     HasCondLaw X η m P where
   lintegral_comp g hg := (h.lintegral_comp g hg).trans <| lintegral_congr_ae <|
     hκη.mono fun ω hω ↦ by simp only [hω]
+
+/-- **Images of a conditional law.** If `κ` is a conditional law of `X` given `m`, and `f` is
+measurable for `m` and the σ-algebra of `𝓧` jointly, then the image of `κ ω` by `f ω` is a
+conditional law of `f ω (X ω)` given `m`. -/
+theorem HasCondLaw.map {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (h : HasCondLaw X κ m P)
+    {f : Ω → 𝓧 → 𝓨} (hf : Measurable[m.prod m𝓧] (Function.uncurry f)) :
+    HasCondLaw (fun ω ↦ f ω (X ω)) (fun ω ↦ (κ ω).map (f ω)) m P where
+  lintegral_comp g hg := by
+    refine (h.lintegral_comp (fun ω x ↦ g ω (f ω x)) (hg.comp (measurable_fst.prodMk hf))).trans
+      (lintegral_congr fun ω ↦ ?_)
+    exact (lintegral_map (hg.comp measurable_prodMk_left) (hf.comp measurable_prodMk_left)).symm
 
 /-- A conditional law of `X` given `m'` satisfies the defining identity of a conditional law given
 every coarser σ-algebra `m ≤ m'`, for which it need not be measurable. -/
