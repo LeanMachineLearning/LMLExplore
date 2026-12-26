@@ -9,9 +9,9 @@ public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
 public import LeanMachineLearning.SequentialLearning.StoppedHistory
 public import Mathlib.Data.Fin.Tuple.Take
-public import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
 
 /-!
@@ -161,18 +161,13 @@ lemma tsum_setLIntegral_notStoppedSet {P : Measure Ω} (hO : ∀ n, Measurable (
     ∑' t, ∫⁻ ω in history O X Y t ⁻¹' notStoppedSet S t, f t ω ∂P =
       ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (hittingAfter (sigmaHistory O X Y) S 0 ω)), f t ω
         ∂P := by
-  have hmeas (t : ℕ) : MeasurableSet (history O X Y t ⁻¹' notStoppedSet S t) :=
-    measurable_history hO hX hY t (measurableSet_notStoppedSet hS t)
-  simp_rw [← lintegral_indicator (hmeas _)]
-  rw [← lintegral_tsum fun t ↦ ((hf t).indicator (hmeas t)).aemeasurable]
-  refine lintegral_congr_ae ?_
-  filter_upwards [hτ] with ω hω
-  have h_ind (t : ℕ) : (history O X Y t ⁻¹' notStoppedSet S t).indicator (f t) ω =
-      {t : ℕ | (t : WithTop ℕ) < hittingAfter (sigmaHistory O X Y) S 0 ω}.indicator
-        (fun t ↦ f t ω) t := by
-    simp only [indicator, mem_preimage, history_mem_notStoppedSet_iff, mem_ofPred_eq]
-  simp_rw [h_ind]
-  exact LMLExplore.tsum_indicator_natCast_lt_eq_sum_range hω fun t ↦ f t ω
+  have h_set (t : ℕ) : history O X Y t ⁻¹' notStoppedSet S t =
+      {ω | (t : WithTop ℕ) < hittingAfter (sigmaHistory O X Y) S 0 ω} :=
+    Set.ext fun _ ↦ history_mem_notStoppedSet_iff
+  simp_rw [h_set]
+  exact (lintegral_sum_range_toNat_eq_tsum
+    (measurable_hittingAfter_sigmaHistory hO hX hY hS).aemeasurable hτ
+    fun t ↦ (hf t).aemeasurable).symm
 
 section Congr
 

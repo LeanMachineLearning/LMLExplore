@@ -53,10 +53,10 @@ arms. These moments control the noise of a run in the second-order analysis of i
 ## Implementation notes
 
 The moments of the noise are those of a sum of martingale increments up to a stopping time,
-`LMLExplore.lintegral_enorm_sq_sum_range_stoppingTime_of_condExp_eq_zero`. For infinitely many arms
-and `E[τ] < ∞`, a common bound on the second moments of the functions `f a` is enough for the
+`MeasureTheory.IsStoppingTime.lintegral_enorm_sq_sum_range_of_condExp_eq_zero`. For infinitely many
+arms and `E[τ] < ∞`, a common bound on the second moments of the functions `f a` is enough for the
 expected sum of the second moments to be finite: this is
-`LMLExplore.lintegral_sum_range_toNat_le_mul`.
+`MeasureTheory.lintegral_sum_range_toNat_le_mul`.
 
 Adapted from `EValuesResearch/ForLMLExplore/SequentialLearning/BanditCentralLimit.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the functions are real, the stopping time
@@ -75,7 +75,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Finset LMLExplore
 
-open scoped ENNReal NNReal
+open scoped ENNReal
 
 namespace Learning
 
@@ -134,7 +134,7 @@ private lemma IsAlgEnvSeq.condExp_indicator_natCast_lt_eq_zero_bandit
       ∫⁻ y, ‖f (A t ω, y)‖ₑ ^ 2 ∂(ν (A t ω)) ∂P ≠ ∞) (t : ℕ) :
     P[{ω | (t : WithTop ℕ) < τ ω}.indicator (fun ω ↦ f (A t ω, Y t ω)) | h.filtrationAction t]
       =ᵐ[P] 0 := by
-  have hL2 := memLp_two_indicator_natCast_lt hτ hτ_top
+  have hL2 := hτ.memLp_two_indicator_natCast_lt hτ_top
     (h.aestronglyMeasurable_comp_action_feedback_succ hf)
     ((h.lintegral_sum_range_condLExp_enorm_sq_bandit hf).trans_ne hfin) t
   refine (h.condExp_indicator_comp_action_feedback_bandit (hτ.measurableSet_natCast_lt t) hf
@@ -154,7 +154,7 @@ theorem IsAlgEnvSeq.memLp_two_sum_range_stoppingTime_bandit
     (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)),
       ∫⁻ y, ‖f (A t ω, y)‖ₑ ^ 2 ∂(ν (A t ω)) ∂P ≠ ∞) :
     MemLp (fun ω ↦ ∑ t ∈ range (ENat.toNat (τ ω)), f (A t ω, Y t ω)) 2 P :=
-  memLp_two_sum_range_stoppingTime_of_condExp_eq_zero hτ hτ_top
+  hτ.memLp_two_sum_range_of_condExp_eq_zero hτ_top
     (h.aestronglyMeasurable_comp_action_feedback_succ hf)
     (h.condExp_indicator_natCast_lt_eq_zero_bandit hτ hτ_top hf h0 hfin)
     ((h.lintegral_sum_range_condLExp_enorm_sq_bandit hf).trans_ne hfin)
@@ -172,7 +172,7 @@ theorem IsAlgEnvSeq.integral_sum_range_stoppingTime_eq_zero_bandit
     (hfin : ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)),
       ∫⁻ y, ‖f (A t ω, y)‖ₑ ^ 2 ∂(ν (A t ω)) ∂P ≠ ∞) :
     ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), f (A t ω, Y t ω) ∂P = 0 :=
-  integral_sum_range_stoppingTime_eq_zero_of_condExp_eq_zero hτ hτ_top
+  hτ.integral_sum_range_eq_zero_of_condExp_eq_zero hτ_top
     (h.aestronglyMeasurable_comp_action_feedback_succ hf)
     (h.condExp_indicator_natCast_lt_eq_zero_bandit hτ hτ_top hf h0 hfin)
     ((h.lintegral_sum_range_condLExp_enorm_sq_bandit hf).trans_ne hfin)
@@ -192,7 +192,7 @@ theorem IsAlgEnvSeq.lintegral_enorm_sq_sum_range_stoppingTime_bandit
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat (τ ω)), ∫⁻ y, ‖f (A t ω, y)‖ₑ ^ 2 ∂(ν (A t ω)) ∂P := by
   have hsum := h.lintegral_sum_range_condLExp_enorm_sq_bandit (τ := τ) hf
   rw [← hsum]
-  exact lintegral_enorm_sq_sum_range_stoppingTime_of_condExp_eq_zero hτ hτ_top
+  exact hτ.lintegral_enorm_sq_sum_range_of_condExp_eq_zero hτ_top
     (h.aestronglyMeasurable_comp_action_feedback_succ hf)
     (h.condExp_indicator_natCast_lt_eq_zero_bandit hτ hτ_top hf h0 hfin) (hsum.trans_ne hfin)
 
@@ -238,18 +238,18 @@ theorem IsAlgEnvSeq.integral_norm_sq_sum_range_stoppingTime_eq_sum_bandit [Finty
   have hN (a : 𝓐) : ∫⁻ ω, (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) ∂P ≠ ∞ :=
     ne_top_of_le_ne_top hτ_int (lintegral_mono fun ω ↦ natCast_pullCount_toNat_le a (τ ω) ω)
   have hNm (a : 𝓐) : Measurable fun ω ↦ (pullCount A a (ENat.toNat (τ ω)) ω : ℝ≥0∞) :=
-    (measurable_of_countable _).comp (measurable_uncurry_pullCount_comp h.measurable_action
-      measurable_const hτ.measurable_toNat)
-  refine (integral_norm_sq_eq_toReal_lintegral_enorm_sq
-    (h.memLp_two_sum_range_stoppingTime_bandit hτ hτ_top hf h0 hfin).aestronglyMeasurable).trans ?_
+    measurable_from_nat.comp (measurable_pullCount_comp h.measurable_action hτ.measurable_toNat a)
+  refine (h.memLp_two_sum_range_stoppingTime_bandit hτ hτ_top hf h0
+    hfin).aestronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq.trans ?_
   rw [h.lintegral_enorm_sq_sum_range_stoppingTime_bandit hτ hτ_top hf h0 hfin,
     ← sum_lintegral_pullCount_mul (P := P) h.measurable_action hτ.measurable_toNat
       fun a ↦ ∫⁻ y, ‖f (a, y)‖ₑ ^ 2 ∂(ν a),
     ENNReal.toReal_sum fun a _ ↦
       ENNReal.mul_ne_top (hN a) (hf2 a).lintegral_enorm_sq_ne_top]
   refine sum_congr rfl fun a _ ↦ ?_
-  rw [ENNReal.toReal_mul, ← integral_norm_sq_eq_toReal_lintegral_enorm_sq
-    (hf2 a).aestronglyMeasurable, ← integral_toReal (hNm a).aemeasurable (by simp)]
+  rw [ENNReal.toReal_mul,
+    ← (hf2 a).aestronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq,
+    ← integral_toReal (hNm a).aemeasurable (by simp)]
   simp
 
 end Hilbert

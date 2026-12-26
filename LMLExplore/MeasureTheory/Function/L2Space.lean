@@ -34,8 +34,12 @@ under a finite measure, `𝔼 S = ∑ i, 𝔼 (X i)`.
   with `𝔼 ‖X‖² < ∞`, under a finite measure.
 * `MeasureTheory.MemLp.lintegral_enorm_sq_ne_top`: the second moment in `[0, ∞]` of a
   square-integrable function is finite.
-* `MeasureTheory.integral_norm_sq_eq_toReal_lintegral_enorm_sq`: the real second moment `𝔼 ‖f‖²`
-  is the image under `ENNReal.toReal` of the second moment in `[0, ∞]`.
+* `MeasureTheory.AEStronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq`: the real
+  second moment `𝔼 ‖f‖²` is the image under `ENNReal.toReal` of the second moment in `[0, ∞]`.
+* `MeasureTheory.MemLp.lintegral_enorm_sq_eq_ofReal_norm_toLp_sq`: the second moment in
+  `[0, ∞]` of a square-integrable function is the square of the norm of its class in `L²`.
+* `MeasureTheory.pairwise_inner_toLp_eq_zero`: the classes in `L²` of pairwise orthogonal functions
+  are pairwise orthogonal.
 * `MeasureTheory.exists_hasSum_toLp_of_pairwise_integral_inner_eq_zero`: a series of pairwise
   orthogonal functions with summable second moments that converges almost everywhere converges to
   the same sum in `L²`.
@@ -76,8 +80,9 @@ theorem MemLp.lintegral_enorm_sq_ne_top {Ω E : Type*} {mΩ : MeasurableSpace Ω
 
 /-- For an a.e. strongly measurable `f`, the integral of `‖f‖ ^ 2` is the image under
 `ENNReal.toReal` of the integral of `‖f‖ₑ ^ 2`. -/
-theorem integral_norm_sq_eq_toReal_lintegral_enorm_sq {Ω E : Type*} {mΩ : MeasurableSpace Ω}
-    {μ : Measure Ω} [NormedAddCommGroup E] {f : Ω → E} (hf : AEStronglyMeasurable f μ) :
+theorem AEStronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq {Ω E : Type*}
+    {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [NormedAddCommGroup E] {f : Ω → E}
+    (hf : AEStronglyMeasurable f μ) :
     ∫ ω, ‖f ω‖ ^ 2 ∂μ = (∫⁻ ω, ‖f ω‖ₑ ^ 2 ∂μ).toReal := by
   rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun _ ↦ sq_nonneg _) (hf.norm.pow 2)]
   simp [ENNReal.ofReal_pow]
@@ -88,16 +93,16 @@ variable {Ω E ι : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [NormedA
   {X : ι → Ω → E} {S : Ω → E}
 
 /-- The second moment of a square-integrable function is the square of its `L²` norm. -/
-private lemma lintegral_enorm_sq_eq_ofReal_norm_toLp_sq {f : Ω → E} (hf : MemLp f 2 μ) :
+theorem MemLp.lintegral_enorm_sq_eq_ofReal_norm_toLp_sq {f : Ω → E} (hf : MemLp f 2 μ) :
     ∫⁻ ω, ‖f ω‖ₑ ^ 2 ∂μ = ENNReal.ofReal (‖hf.toLp f‖ ^ 2) := by
-  rw [hf.norm_toLp_sq, integral_norm_sq_eq_toReal_lintegral_enorm_sq hf.aestronglyMeasurable,
+  rw [hf.norm_toLp_sq, hf.aestronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq,
     ENNReal.ofReal_toReal hf.lintegral_enorm_sq_ne_top]
 
 variable [InnerProductSpace ℝ E]
 
 /-- The classes in `L²` of functions that are pairwise orthogonal in `L²` are pairwise
 orthogonal. -/
-private lemma pairwise_inner_toLp_eq_zero (hX : ∀ i, MemLp (X i) 2 μ)
+theorem pairwise_inner_toLp_eq_zero (hX : ∀ i, MemLp (X i) 2 μ)
     (horth : Pairwise fun i j ↦ ∫ ω, ⟪X i ω, X j ω⟫ ∂μ = 0) :
     Pairwise fun i j ↦ ⟪(hX i).toLp (X i), (hX j).toLp (X j)⟫ = 0 := by
   intro i j hij
@@ -115,7 +120,7 @@ theorem exists_hasSum_toLp_of_pairwise_integral_inner_eq_zero (hX : ∀ i, MemLp
     (hfin : ∑' i, ∫⁻ ω, ‖X i ω‖ₑ ^ 2 ∂μ ≠ ∞) (hS : ∀ᵐ ω ∂μ, HasSum (fun i ↦ X i ω) (S ω)) :
     ∃ hS2 : MemLp S 2 μ, HasSum (fun i ↦ (hX i).toLp (X i)) (hS2.toLp S) := by
   have hsq : Summable fun i ↦ ‖(hX i).toLp (X i)‖ ^ 2 := by
-    simp_rw [lintegral_enorm_sq_eq_ofReal_norm_toLp_sq (hX _)] at hfin
+    simp_rw [(hX _).lintegral_enorm_sq_eq_ofReal_norm_toLp_sq] at hfin
     exact (ENNReal.summable_toReal hfin).congr fun i ↦ ENNReal.toReal_ofReal (sq_nonneg _)
   -- The series converges in `L²`, to a limit that agrees almost everywhere with `S`.
   obtain ⟨v, hv⟩ : Summable fun i ↦ (hX i).toLp (X i) :=
@@ -141,8 +146,8 @@ theorem lintegral_enorm_sq_eq_tsum_of_pairwise_integral_inner_eq_zero (hX : ∀ 
   obtain ⟨hS2, hsum⟩ := exists_hasSum_toLp_of_pairwise_integral_inner_eq_zero hX horth hfin hS
   have h := TauCeti.hasSum_norm_sq_of_pairwise_inner_eq_zero (𝕜 := ℝ)
     (pairwise_inner_toLp_eq_zero hX horth) hsum
-  simp_rw [lintegral_enorm_sq_eq_ofReal_norm_toLp_sq (hX _),
-    lintegral_enorm_sq_eq_ofReal_norm_toLp_sq hS2]
+  simp_rw [(hX _).lintegral_enorm_sq_eq_ofReal_norm_toLp_sq,
+    hS2.lintegral_enorm_sq_eq_ofReal_norm_toLp_sq]
   rw [← h.tsum_eq, ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ sq_nonneg _) h.summable]
 
 /-- **The integral of an orthogonal series.** Under a finite measure, let `X i`, for `i` in a

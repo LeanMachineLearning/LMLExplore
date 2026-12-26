@@ -86,8 +86,7 @@ lemma tsum_lintegral_pullCount_mul [Countable 𝓐] [MeasurableSingletonClass �
     ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a =
       ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P := by
   have hmeas (a : 𝓐) : Measurable fun ω ↦ (Learning.pullCount A a (g ω) ω : ℝ≥0∞) :=
-    (measurable_of_countable _).comp
-      (Learning.measurable_uncurry_pullCount_comp hA measurable_const hg)
+    measurable_from_nat.comp (measurable_pullCount_comp hA hg a)
   calc ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a
       = ∫⁻ ω, ∑' a, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) * f a ∂P := by
         rw [lintegral_tsum fun a ↦ ((hmeas a).mul_const _).aemeasurable]
@@ -268,8 +267,8 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul
   have hν_top : ∑ a, ∫⁻ y, ‖y‖ₑ ∂(ν a) ≠ ∞ := ENNReal.sum_ne_top.2 fun a _ ↦ (hν a).2.ne
   have hτ_meas := hτ.measurable'
   have hN_int (a : 𝓐) : Integrable (fun ω ↦ (pullCount A a (ENat.toNat (τ ω)) ω : ℝ)) P := by
-    refine ⟨(Measurable.of_discrete.comp (measurable_uncurry_pullCount_comp h.measurable_action
-      measurable_const (Measurable.of_discrete.comp hτ_meas))).aestronglyMeasurable, ?_⟩
+    refine ⟨(measurable_from_nat.comp (LMLExplore.measurable_pullCount_comp h.measurable_action
+      hτ.measurable_toNat a)).aestronglyMeasurable, ?_⟩
     refine (lintegral_mono fun ω ↦ ?_).trans_lt hτ_int.lt_top
     rw [Real.eNorm_natCast]
     exact LMLExplore.natCast_pullCount_toNat_le a (τ ω) ω

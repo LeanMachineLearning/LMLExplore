@@ -50,6 +50,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   of actions to it, Tau Ceti's `TauCeti.visitCount`.
 * `measurable_pullCount_of_forall_lt`: the number of pulls of an arm before round `n` is measurable
   as soon as the actions of the first `n` rounds are.
+* `measurable_pullCount_comp`: the number of pulls of an arm before a measurable random time is
+  measurable, for any measurable space of arms with measurable singletons.
 * `sum_pullCount_le`: the arms of a finite set have been pulled at most `n` times in total before
   round `n`.
 * `sum_natCast_pullCount`: the pull counts of all arms before `K` add up to `K`, cast to an
@@ -294,6 +296,15 @@ lemma measurable_pullCount_of_forall_lt {m : MeasurableSpace Ω} [MeasurableSpac
   exact Finset.measurable_sum _ fun s hs ↦ Measurable.ite
     (hA s (mem_range.1 hs) (measurableSet_singleton a)) measurable_const measurable_const
 
+/-- The number of pulls of an arm before a measurable random time is measurable. LML's
+`measurable_uncurry_pullCount_comp`, where the arm is random too, asks for countably many arms. -/
+@[fun_prop]
+lemma measurable_pullCount_comp [MeasurableSpace Ω] [MeasurableSpace α] [MeasurableSingletonClass α]
+    (hA : ∀ t, Measurable (A t)) {τ : Ω → ℕ} (hτ : Measurable τ) (a : α) :
+    Measurable fun ω ↦ pullCount A a (τ ω) ω :=
+  (measurable_from_prod_countable_right (f := fun p : ℕ × Ω ↦ pullCount A a p.1 p.2)
+    (measurable_pullCount hA a)).comp (hτ.prodMk measurable_id)
+
 /-- `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f`: a sum over the rounds
 of a function of the arm played, regrouped arm by arm, for any set of arms. For finitely many arms,
 this is LML's `sum_pullCount_mul`. -/
@@ -481,11 +492,8 @@ theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable
 /-- The number of pulls of an arm before a measurable random time `τ ≤ n` is integrable. -/
 theorem integrable_pullCount_of_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)
     {τ : Ω → ℕ} (hτ : Measurable τ) {n : ℕ} (hτn : ∀ ω, τ ω ≤ n) :
-    Integrable (fun ω ↦ (pullCount A a (τ ω) ω : ℝ)) P := by
-  have hm : Measurable fun ω ↦ pullCount A a (τ ω) ω :=
-    (measurable_from_prod_countable_right (f := fun p : ℕ × Ω ↦ pullCount A a p.1 p.2)
-      (measurable_pullCount hA a)).comp (hτ.prodMk measurable_id)
-  exact .of_bound (measurable_from_nat.comp hm).aestronglyMeasurable n
+    Integrable (fun ω ↦ (pullCount A a (τ ω) ω : ℝ)) P :=
+  .of_bound (measurable_from_nat.comp (measurable_pullCount_comp hA hτ a)).aestronglyMeasurable n
     (ae_of_all _ fun ω ↦ by simpa using (pullCount_le a _ ω).trans (hτn ω))
 
 /-- **Markov's inequality for the rounds that do not play an arm.** If the rounds before `n ≠ 0`
