@@ -10,6 +10,7 @@ public import LMLExplore.Probability.ProductMeasure.Restart
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Process.StoppedValue
 
@@ -269,10 +270,8 @@ private lemma eintegral_log_renewalBet_add_eq (hσ : DependsOnBefore σ σ)
   set R := ∫⁻ ω, l ((shift 𝓧)^[restartTime σ (restartCount σ n ω) ω] ω) ∂μ
   have hV : ∫ᵉ ω, ENNReal.log (V ω) ∂μ = ((∫⁻ ω, l ω ∂μ : ℝ≥0∞) : EReal) + ENNReal.log δ := by
     simp_rw [ENNReal.log_eq_toENNReal_log_div_add hδ0 (hδ _)]
-    rw [eintegral_add' hl.coe_ereal_ennreal.aemeasurable aemeasurable_const
-      (by simpa [eintegral_const] using hδtop) (by simpa [eintegral_const] using hδ0),
-      eintegral_coe_ennreal, eintegral_const]
-    simp
+    rw [eintegral_add_const hl.coe_ereal_ennreal.aemeasurable (by simpa using hδ0)
+      (by simpa using hδtop), eintegral_coe_ennreal]
   -- Wald's identity, the unfinished round being the last one of the sum
   have hW : S + R = (∫⁻ ω, l ω ∂μ) * m := by
     have h := lintegral_sum_range_restartCount_add_one hσ hσm hσ1 Q hl n

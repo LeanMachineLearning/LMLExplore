@@ -75,10 +75,16 @@ most `M` rounds.
   stopped history on the event that `S` stops, the expected hitting time of `S` when it is
   almost surely finite, and the expected number of times that an action is chosen before it, are
   expectations under the law of the stopped history.
+* `Learning.hittingAfter_sigmaHistory_eq_zero_iff`: a stopping rule stops before the first round
+  exactly when it contains the empty history.
 * `Learning.stoppedHistMeasure_setOf_fst_eq`: the law of the history stopped by the rule
   `{x | x.1 = n}`, which stops after exactly `n` rounds, is the law of the history of the first
   `n` rounds; `Learning.stoppedHistMeasure_setOf_fst_eq_image_sigmaMk` reads it on an event of
   the histories of `n` rounds.
+* `Learning.IsAlgEnvSeq.measure_exists_history_mem`: the probability that the history of a run is
+  ever in `S` is the mass of `S` under the law of the history stopped by `S`.
+* `Learning.IsAlgEnvSeq.measure_exists_inv_le_le`: Ville's inequality, for a function of the history
+  with an expectation at most `1` at the history stopped when it reaches `1 / δ`.
 * `Learning.map_stoppedProcess_sigmaHistory_eq_add`,
   `Learning.map_stoppedProcess_sigmaHistory_succ_eq_add`: the laws of the histories stopped at the
   times `M` and `M + 1` split according to whether round `M` is played.
@@ -483,6 +489,24 @@ lemma truncHist_of_le {M : ℕ} {h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n} (hM : h.
   refine Sigma.ext (min_eq_right hM) ((Fin.heq_fun_iff (min_eq_right hM)).2 fun i ↦ ?_)
   exact Fin.take_apply (min M n) (min_le_right M n) x i
 
+/-- For `m ≤ n`, the truncation of a history of `n` rounds to at most `m` rounds is its prefix of
+length `m`. -/
+lemma truncHist_mk_of_le {m : ℕ} (hm : m ≤ n) (h : Hist 𝓞 𝓐 𝓨 n) :
+    truncHist m ⟨n, h⟩ = ⟨m, fun i ↦ h (Fin.castLE hm i)⟩ := by
+  rw [truncHist_def]
+  exact Sigma.ext (min_eq_left hm) ((Fin.heq_fun_iff (min_eq_left hm)).2 fun i ↦
+    Fin.take_apply (min m n) (min_le_right m n) h i)
+
+/-- Truncating a history to at most `N` rounds and then to at most `M` rounds amounts to truncating
+it to at most `min M N` rounds. -/
+@[simp]
+lemma truncHist_truncHist (M N : ℕ) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
+    truncHist M (truncHist N h) = truncHist (min M N) h := by
+  obtain ⟨n, x⟩ := h
+  have hmin : min M (min N n) = min (min M N) n := (min_assoc M N n).symm
+  simp only [truncHist_def]
+  exact Sigma.ext hmin ((Fin.heq_fun_iff hmin).2 fun i ↦ by simp [Fin.take_apply, Fin.castLE])
+
 /-- The truncation of histories of variable length is measurable. -/
 @[fun_prop]
 lemma measurable_truncHist (M : ℕ) : Measurable (truncHist (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨) M) :=
@@ -692,6 +716,16 @@ lemma hittingAfter_sigmaHistory_setOf_fst_eq (n : ℕ) (ω : Ω) :
     hittingAfter (sigmaHistory O X Y) {x | x.1 = n} 0 ω = n :=
   hittingAfter_eq_coe_iff.2 ⟨n.zero_le, fst_sigmaHistory n ω, fun _ hj ↦ hj.2.ne⟩
 
+/-- The stopping rule `S` stops before the first round exactly when it contains the empty
+history. -/
+@[simp]
+lemma hittingAfter_sigmaHistory_eq_zero_iff :
+    hittingAfter (sigmaHistory O X Y) S 0 ω = 0 ↔
+      (⟨0, default⟩ : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) ∈ S := by
+  -- the `0` of `WithTop ℕ` is the coercion of the natural number `0`
+  refine (hittingAfter_eq_coe_iff (i := 0)).trans ?_
+  simp [sigmaHistory_apply, history_zero]
+
 /-- The history stopped by the stopping rule `{x | x.1 = n}` is the history of the first `n`
 rounds. -/
 @[simp]
@@ -753,6 +787,30 @@ lemma IsAlgEnvSeq.setLIntegral_comp_stoppedValue_sigmaHistory (h : IsAlgEnvSeq O
       indicator_of_mem (stoppedValue_hittingAfter_zero_mem_iff.2 hω)]
   · rw [indicator_of_notMem (s := {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤}) hω,
       indicator_of_notMem (mt stoppedValue_hittingAfter_zero_mem_iff.1 hω)]
+
+/-- The probability that the history of a run is in `S` after some round is the probability that the
+stopping rule `S` stops, under the law of the history that it stops. -/
+lemma IsAlgEnvSeq.measure_exists_history_mem (h : IsAlgEnvSeq O X Y alg env P)
+    (hS : MeasurableSet S) :
+    P {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} = stoppedHistMeasure alg env S S := by
+  have h_event : {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} =
+      {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} := by
+    ext ω
+    simp [← lt_top_iff_ne_top, hittingAfter_lt_top_iff, sigmaHistory_apply]
+  rw [h_event, ← setLIntegral_one, ← setLIntegral_one,
+    ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
+
+/-- **Ville's inequality for a function of the history.** Let `f ≥ 0` be a measurable function of
+the history. If its expectation at the history stopped when `f` reaches `1 / δ`, on the event that
+this happens, is at most `1`, then the probability that `f` ever reaches `1 / δ` along a run is at
+most `δ`. -/
+lemma IsAlgEnvSeq.measure_exists_inv_le_le (h : IsAlgEnvSeq O X Y alg env P)
+    {f : (Σ n, Hist 𝓞 𝓐 𝓨 n) → ℝ≥0∞} (hf : Measurable f) {δ : ℝ≥0∞}
+    (hf1 : ∫⁻ x in {x | δ⁻¹ ≤ f x}, f x ∂stoppedHistMeasure alg env {x | δ⁻¹ ≤ f x} ≤ 1) :
+    P {ω | ∃ n, δ⁻¹ ≤ f ⟨n, history O X Y n ω⟩} ≤ δ := by
+  have h_le := (mul_meas_ge_le_lintegral hf δ⁻¹).trans hf1
+  rw [Measure.restrict_apply_self, mul_comm, ← ENNReal.le_inv_iff_mul_le, inv_inv] at h_le
+  exact (h.measure_exists_history_mem (measurableSet_le measurable_const hf)).trans_le h_le
 
 /-- If the hitting time of `S` is almost surely finite, its expectation is the expected length of
 the stopped history under its law. -/
