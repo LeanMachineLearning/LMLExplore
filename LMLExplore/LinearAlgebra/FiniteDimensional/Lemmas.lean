@@ -7,8 +7,8 @@ module
 
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Data.Fintype.BigOperators
+public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
-import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 import Mathlib.LinearAlgebra.Finsupp.LinearCombination
 
 /-!
@@ -22,15 +22,37 @@ vanishing at finitely many well chosen points of `Y` vanishes on `Y`.
 In an ordered ring, two combinations, one at most the other on `Y`, whose sums over these
 finitely many points are in the opposite order, are then equal on `Y`.
 
+Conversely, a space of functions whose members are determined by their values at finitely many
+points is finite-dimensional.
+
 ## Main statements
 
 * `exists_finset_forall_sum_mul_eq_zero`: finitely many points of `Y` detect the combinations of
   the functions `a i` that vanish on `Y`.
 * `forall_sum_mul_eq_of_forall_le_of_sum_le`: two combinations, one at most the other on `Y`, with
   sums over the detecting points in the opposite order, are equal on `Y`.
+* `Submodule.finiteDimensional_of_forall_eq_zero`: a space of functions in which only `0` vanishes
+  at given finitely many points is finite-dimensional.
+
+## Implementation notes
+
+`Submodule.finiteDimensional_of_forall_eq_zero` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Finitary/Completion.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
+
+/-- A space `L` of functions in which only `0` vanishes at the points of a finite set `A` is
+finite-dimensional. -/
+theorem Submodule.finiteDimensional_of_forall_eq_zero {X K : Type*} [DivisionRing K]
+    {L : Submodule K (X → K)} {A : Set X} (hA : A.Finite)
+    (hL : ∀ ℓ ∈ L, (∀ x ∈ A, ℓ x = 0) → ℓ = 0) : FiniteDimensional K L := by
+  have := hA.to_subtype
+  -- the restriction to `A` is injective on `L`
+  refine .of_injective (LinearMap.funLeft K K ((↑) : A → X) ∘ₗ L.subtype)
+    (LinearMap.ker_eq_bot.1 (LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦ ?_))
+  exact Subtype.ext (hL ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩)
 
 namespace LMLExplore
 
