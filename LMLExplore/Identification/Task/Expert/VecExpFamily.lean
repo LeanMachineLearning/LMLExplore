@@ -14,9 +14,9 @@ import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 /-!
 # Experts for tasks on exponential families with vector statistics
 
-Consider an identification task with countably many answers and a set `S` of models at which every
-arm has a law in an exponential family with a vector statistic, with a natural parameter in the
-interior of the natural parameters
+Consider an identification task with countably many answers, at least one, and finitely many arms,
+at least one, and a set `S` of models at which every arm has a law in an exponential family with a
+measurable vector statistic, with a natural parameter in the interior of the natural parameters
 (`LMLExplore/Identification/Task/DesignRate/VecExpFamily.lean`). Let the alternatives to every
 answer be in `S`. One sequence of experts determines the rate `D*(θ, ¬i)` of the designs at every
 model `θ ∈ S`, for every answer `i`: the experts of the boxes of the coordinates of the statistics
@@ -49,10 +49,10 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
   {S : Set Θ}
 
 /-- **Experts for arms with vector statistics** [EVR26, Note 71]. For a task with at least one arm
-and a nonempty countable set of answers, whose arms are in exponential families with measurable
-vector statistics at the models of `S`, let the alternatives to every answer be in `S`. Some
-sequence of experts, depending on the task and the statistics only, determines `D*` at every model
-of `S`, for every answer. -/
+and a nonempty countable set of answers, whose arms are at the models of `S` in exponential families
+with measurable vector statistics, with natural parameters in the interior, let the alternatives to
+every answer be in `S`. Some sequence of experts, depending on the task and the statistics only,
+determines `D*` at every model of `S`, for every answer. -/
 theorem exists_isExpert_determinesDesignRate_vecExpFamily [Nonempty α] [Countable ℐ] [Nonempty ℐ]
     (hT : ∀ a, Measurable (T a))
     (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))

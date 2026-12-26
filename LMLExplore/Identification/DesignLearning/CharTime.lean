@@ -43,10 +43,10 @@ many arms, at least one:
   admissible vectors of means with a single correct answer if the divergences of the families are
   unbounded, and at all the vectors of means with a unique best arm for best arm identification in
   one family [DS26, Corollary 6.21]. Nothing is assumed of the optimal allocations;
-* tasks whose arms are in exponential families with vector statistics, with natural parameters in
-  the interior, at every admissible model with a single correct answer, and best arm identification
-  among Gaussian arms with unknown means and unknown positive variances, at every model. In the
-  latter the algorithms are `δ`-PAC for every `δ > 0` [EVR26, Note 71];
+* tasks whose arms are in exponential families with measurable vector statistics, with natural
+  parameters in the interior, at every admissible model with a single correct answer, and best arm
+  identification among Gaussian arms with unknown means and unknown positive variances, at every
+  model. In the latter the algorithms are `δ`-PAC for every `δ > 0` [EVR26, Note 71];
 * best arm identification on a class of real laws with finite means that is convex, and compact for
   the topology of convergence in distribution, and on which the mean is continuous, such as the laws
   on `[0, 1]`, at all the models [DS26, Corollary 6.19]. There the characteristic time is
@@ -72,7 +72,7 @@ In the namespace `LMLExplore.Identification`:
   characteristic time on exponential families with vector statistics.
 * `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_gaussianMeanVarBandit_restrict`: one family of
   algorithms, `δ`-PAC for every `δ > 0`, attains the characteristic time at every model of best arm
-  identification among Gaussian arms with unknown variances.
+  identification among Gaussian arms with unknown positive variances.
 * `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_lawBandit_restrict`,
   `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_unitIntervalLaws`: one family of algorithms,
   `δ`-PAC for every `δ > 0`, attains the characteristic time at every model of best arm
