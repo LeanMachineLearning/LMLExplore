@@ -143,9 +143,8 @@ variable {Ω' : Type*} {mΩ' : MeasurableSpace Ω'}
 σ-algebra at time `i` is the product of `ℱ i` and `𝒢 i`. -/
 def prod (ℱ : Filtration ι mΩ) (𝒢 : Filtration ι mΩ') : Filtration ι (mΩ.prod mΩ') where
   seq i := (ℱ i).prod (𝒢 i)
-  mono' _ _ hij := sup_le_sup (MeasurableSpace.comap_mono (ℱ.mono hij))
-    (MeasurableSpace.comap_mono (𝒢.mono hij))
-  le' i := sup_le_sup (MeasurableSpace.comap_mono (ℱ.le i)) (MeasurableSpace.comap_mono (𝒢.le i))
+  mono' _ _ hij := MeasurableSpace.prod_mono (ℱ.mono hij) (𝒢.mono hij)
+  le' i := MeasurableSpace.prod_mono (ℱ.le i) (𝒢.le i)
 
 /-- Time `i` of the product of two filtrations is the product of their σ-algebras at time `i`. -/
 @[simp]
@@ -157,7 +156,7 @@ lemma prod_apply (ℱ : Filtration ι mΩ) (𝒢 : Filtration ι mΩ') (i : ι) 
 @[gcongr]
 lemma prod_mono {ℱ ℱ' : Filtration ι mΩ} {𝒢 𝒢' : Filtration ι mΩ'} (hℱ : ℱ ≤ ℱ') (h𝒢 : 𝒢 ≤ 𝒢') :
     ℱ.prod 𝒢 ≤ ℱ'.prod 𝒢' :=
-  fun i ↦ sup_le_sup (MeasurableSpace.comap_mono (hℱ i)) (MeasurableSpace.comap_mono (h𝒢 i))
+  fun i ↦ MeasurableSpace.prod_mono (hℱ i) (h𝒢 i)
 
 /-- The first projection is measurable from time `i` of `ℱ.prod 𝒢` to time `i` of `ℱ`. -/
 lemma measurable_prod_fst (ℱ : Filtration ι mΩ) (𝒢 : Filtration ι mΩ') (i : ι) :
