@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 import LMLExplore.SequentialLearning.Means
 
 /-!

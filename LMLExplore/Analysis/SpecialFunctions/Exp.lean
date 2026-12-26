@@ -80,6 +80,10 @@ contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
 Mathlib's bound `(1 + 1 / n) ^ n ≤ e` also bounds the smaller powers `(1 + 1 / n) ^ m`, `m ≤ n`.
 These are the factors that a recursion over `n` steps with the factor `1 + 1 / n` accumulates.
 
+The numbers `exp (-c (n ε - b)₊ ^ 2 / n)`, for `c, ε > 0` and a real `b`, have a finite sum over
+`n`. They bound the probabilities that an average of `n` terms deviates by `ε`, when the sum of the
+terms has sub-Gaussian tails after an offset `b`.
+
 In `ℝ≥0∞`, the exponential of a finite sum is the product of the exponentials of its terms. This is
 the form in which products of exponential bets and of likelihood ratios are written.
 
@@ -104,6 +108,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.exp_neg_mul_div_one_sub_exp_neg_nonneg`: the terms `exp (-x d) / (1 - exp (-d))` of these
   tail sums are nonnegative for `d ≥ 0`.
 * `Real.summable_exp_neg_of_tendsto_div_log`: `∑ n, exp (-f n) < ∞` if `f n / log n → ∞`.
+* `Real.summable_exp_neg_mul_sq_max_sub_div`: `∑ n, exp (-c (n ε - b)₊ ^ 2 / n) < ∞` for `c, ε > 0`.
 * `Real.exp_div_one_add_le_one_add`: `exp (x / (1 + l)) ≤ 1 + x` for `0 ≤ x ≤ 2 l`.
 * `Real.hasSum_pow_add_two_div_factorial`: `∑_j x ^ (j + 2) / (j + 2)! = exp x - 1 - x`.
 * `Real.exp_sub_one_sub_id_div_sq_nonneg`: `0 ≤ (exp x - 1 - x) / y ^ 2`.
@@ -326,6 +331,27 @@ theorem summable_exp_neg_of_tendsto_div_log {f : ℕ → ℝ}
   rw [norm_of_nonneg (exp_pos _).le, one_div, ← exp_log (zero_lt_one.trans hn1), ← exp_natCast_mul,
     ← exp_neg, Nat.cast_ofNat]
   exact exp_le_exp.2 (neg_le_neg hn)
+
+/-- For `c, ε > 0` and any real `b`, the terms `exp (-c (n ε - b)₊ ^ 2 / n)` are summable. Such
+terms bound the probabilities that the average of `n` terms deviates by `ε`, when their sum has
+sub-Gaussian tails after an offset `b`. -/
+theorem summable_exp_neg_mul_sq_max_sub_div (b : ℝ) {c ε : ℝ} (hc : 0 < c) (hε : 0 < ε) :
+    Summable fun n : ℕ ↦ exp (-c * max (n * ε - b) 0 ^ 2 / n) := by
+  -- for `n ≠ 0`, the terms are at most `exp (2 c ε b) * exp (-c ε ^ 2) ^ n`
+  have hr : exp (-(c * ε ^ 2)) < 1 := exp_lt_one_iff.2 (neg_lt_zero.2 (by positivity))
+  refine .of_norm_bounded_eventually_nat
+    ((summable_geometric_of_lt_one (exp_pos _).le hr).mul_left (exp (2 * c * ε * b))) ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  rw [norm_of_nonneg (exp_pos _).le, ← exp_natCast_mul, ← exp_add, exp_le_exp]
+  refine (div_le_iff₀ hn').2 ?_
+  have key : n * ε * (n * ε - 2 * b) ≤ max (n * ε - b) 0 ^ 2 := by
+    rcases le_total (n * ε - b) 0 with h | h
+    · rw [max_eq_right h]
+      nlinarith [mul_pos hn' hε]
+    · rw [max_eq_left h]
+      nlinarith [sq_nonneg b]
+  linarith [mul_le_mul_of_nonneg_left key hc.le]
 
 /-- For `0 ≤ x ≤ 2 l`, `exp (x / (1 + l)) ≤ 1 + x` [LS, Lemma 12.5]. -/
 theorem exp_div_one_add_le_one_add {x l : ℝ} (hx : 0 ≤ x) (hxl : x ≤ 2 * l) :
