@@ -15,10 +15,10 @@ import Mathlib.Analysis.SpecificLimits.Normed
 # The last time a random walk with bounded increments is below a line
 
 Let `X 0, X 1, …` be independent real random variables with values in `[l, u]` and means at least
-`m`, and let `c < m`. By Hoeffding's inequality
-(`LMLExplore.measureReal_le_abs_sum_sub_integral_le`), the walk `∑ i < k, X i` is below `c k` at
-time `k` with probability at most `2 r ^ k`, for `r = exp (-2 (m - c)² / (u - l)²) < 1` when
-`u > l`, so that the series `∑' k, (k + 1) * P (∑ i < k, X i < c k)` converges. By the
+`m`, and let `c < m`. By Hoeffding's inequality for the lower tail
+(`ProbabilityTheory.iIndepFun.measureReal_sum_le_card_mul_sub_le`), the walk `∑ i < k, X i` is
+below `c k` at time `k` with probability at most `r ^ k`, for `r = exp (-2 (m - c)² / (u - l)²) < 1`
+when `u > l`, so that the series `∑' k, (k + 1) * P (∑ i < k, X i < c k)` converges. By the
 Borel–Cantelli lemma with a time of finite mean
 (`MeasureTheory.exists_lintegral_le_tsum_forall_ge_notMem`), finitely many such walks are then
 all above `c k` from a time of finite mean on: the last time one of them is below the line has a
@@ -37,8 +37,8 @@ growing process takes to reach a level
 
 The statements are adapted from the helper `exists_forall_ge_mul_le_sum` of
 `EValuesResearch/Results/ConvexPieces.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`, rewritten with the two-sided Hoeffding inequality of LMLExplore
-and stated for independent increments that need not be identically distributed.
+`RemyDegenne/evalues_research`, rewritten with Hoeffding's inequality of LMLExplore and stated for
+independent increments that need not be identically distributed.
 
 ## References
 
@@ -73,42 +73,23 @@ theorem tsum_mul_measure_sum_lt_mul_ne_top {X : ℕ → Ω → ℝ} (h_indep : i
   set r := Real.exp (-(2 * δ ^ 2 / (u' - l) ^ 2))
   have hr0 : 0 ≤ r := (Real.exp_pos _).le
   have hr1 : r < 1 := Real.exp_lt_one_iff.2 (neg_neg_of_pos (by positivity))
-  -- Hoeffding's inequality: the walk is below `c k` with probability at most `2 r ^ k`
-  have hp (k : ℕ) : μ {ω | ∑ i ∈ Finset.range k, X i ω < c * k} ≤ ENNReal.ofReal (2 * r ^ k) := by
-    rcases Nat.eq_zero_or_pos k with rfl | hk
-    · simp
-    have hH := LMLExplore.measureReal_le_abs_sum_sub_integral_le h_indep (s := Finset.range k)
-      (fun i _ ↦ hXm i) (l := fun _ ↦ l) (u := fun _ ↦ u') (fun i _ ↦ hX' i)
-      (t := δ * k) (by positivity)
-    have hsub : {ω | ∑ i ∈ Finset.range k, X i ω < c * k} ⊆
-        {ω | δ * k ≤ |∑ i ∈ Finset.range k, (X i ω - μ[X i])|} := by
-      intro ω (hω : _ < _)
-      have hmean : (k : ℝ) * m ≤ ∑ i ∈ Finset.range k, μ[X i] := by
-        simpa using Finset.card_nsmul_le_sum (Finset.range k) _ m fun i _ ↦ hm i
-      refine le_trans ?_ (neg_le_abs (∑ i ∈ Finset.range k, (X i ω - μ[X i])))
-      rw [Finset.sum_sub_distrib]
-      simp only [δ]
-      linarith
-    have hexp : 2 * Real.exp (-(2 * (δ * k) ^ 2 / ∑ i ∈ Finset.range k, (u' - l) ^ 2)) =
-        2 * r ^ k := by
-      rw [← Real.exp_natCast_mul, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-      congr 2
-      have hk0 : (k : ℝ) ≠ 0 := by exact_mod_cast hk.ne'
-      field_simp
-    calc μ {ω | ∑ i ∈ Finset.range k, X i ω < c * k}
-        ≤ μ {ω | δ * k ≤ |∑ i ∈ Finset.range k, (X i ω - μ[X i])|} := measure_mono hsub
-      _ = ENNReal.ofReal (μ.real {ω | δ * k ≤ |∑ i ∈ Finset.range k, (X i ω - μ[X i])|}) :=
-        (ENNReal.ofReal_toReal (measure_ne_top _ _)).symm
-      _ ≤ ENNReal.ofReal (2 * r ^ k) := ENNReal.ofReal_le_ofReal (hH.trans hexp.le)
-  -- the series `∑ (k + 1) 2 r ^ k` converges
-  have hsumm : Summable fun k : ℕ ↦ ((k : ℝ) + 1) * (2 * r ^ k) := by
+  -- Hoeffding's inequality: the walk is below `c k` with probability at most `r ^ k`
+  have hp (k : ℕ) : μ {ω | ∑ i ∈ Finset.range k, X i ω < c * k} ≤ ENNReal.ofReal (r ^ k) := by
+    have hH := h_indep.measureReal_sum_le_card_mul_sub_le (s := Finset.range k)
+      (fun i _ ↦ hXm i) (fun i _ ↦ hX' i) (fun i _ ↦ hm i) hδ.le
+    have hexp : Real.exp (-(2 * δ ^ 2 * k / (u' - l) ^ 2)) = r ^ k := by
+      rw [← Real.exp_natCast_mul]
+      ring_nf
+    rw [Finset.card_range, sub_sub_cancel, hexp] at hH
+    rw [← ofReal_measureReal]
+    refine ENNReal.ofReal_le_ofReal ((measureReal_mono fun ω hω ↦ ?_).trans hH)
+    rw [mem_ofPred_eq] at hω ⊢
+    exact hω.le.trans_eq (mul_comm _ _)
+  -- the series `∑ (k + 1) r ^ k` converges
+  have hsumm : Summable fun k : ℕ ↦ ((k : ℝ) + 1) * r ^ k := by
     have h1 := summable_pow_mul_geometric_of_norm_lt_one 1
       (by rwa [Real.norm_eq_abs, abs_of_nonneg hr0] : ‖r‖ < 1)
-    simp only [pow_one] at h1
-    have := (h1.add (summable_geometric_of_lt_one hr0 hr1)).mul_left 2
-    convert this using 1
-    ext k
-    ring
+    simpa only [pow_one, add_mul, one_mul] using h1.add (summable_geometric_of_lt_one hr0 hr1)
   refine ne_top_of_le_ne_top ENNReal.ofReal_ne_top (le_of_le_of_eq
     (tsum_le_tsum fun k ↦ ?_) (ENNReal.ofReal_tsum_of_nonneg (fun k ↦ by positivity)
       hsumm).symm)

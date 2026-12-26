@@ -16,6 +16,7 @@ import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Probability.Process.Stopping
 
 /-!
 # Expected stopping times are governed by the bipolar rate
@@ -76,9 +77,10 @@ the bipolar rate (`ProbabilityTheory.designRate_unique`). The transport goes fro
 of the observations to that of the run: in LML's array model with the single source `Unit`, the
 run of an algorithm reads the observations `ω.2 i ()` in order (`Bandits.ArrayModel.reward_unique`),
 so a stopping time of `Filtration.piLT` and a variable known at it, composed with these
-observations, are a stopping time of the run and a variable known at it
-(`Bandits.ArrayModel.IsStoppedVar`), and the observations have the i.i.d. law under the array
-measure of every instance (`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
+observations, are a stopping time of the filtration of the run
+(`Bandits.ArrayModel.runFiltration`) and a variable known at it, and the observations have the
+i.i.d. law under the array measure of every instance
+(`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
 
 For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}` by
 the validity of e-processes with the `liminf` convention
@@ -158,20 +160,21 @@ theorem eintegral_log_le_lintegral_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
   set obs : Bandits.ArrayModel.ProbSpace Unit 𝓧 → ℕ → 𝓧 := fun ω i ↦ ω.2 i ()
   have hlaw := hasLaw_oneSource Q₁
   have hobs : Measurable obs := by fun_prop
-  have hstop : Bandits.ArrayModel.IsStoppedVar (oneSourceAlg (m𝓧 := m𝓧))
-      (fun ω ↦ τ (obs ω)) (fun ω ↦ Y (obs ω)) := by
-    refine Bandits.ArrayModel.isStoppedVar_iff.2 fun ω ω' t ht _ hhist ↦ ?_
-    -- `τ` and `Y` are determined, on the event `{τ = t}`, by the observations before `t`
-    have hobs_eq : ∀ i < t, obs ω i = obs ω' i := fun i hi ↦ by
-      have h := congrFun hhist ⟨i, hi⟩
-      rw [Bandits.ArrayModel.hist_eq, Bandits.ArrayModel.hist_eq] at h
-      simp only [Prod.mk.injEq, true_and] at h
-      rwa [Bandits.ArrayModel.reward_unique, Bandits.ArrayModel.reward_unique] at h
-    exact ⟨hτ.eq_of_forall_lt ht hobs_eq, hY.eq_of_forall_lt_of_isStoppingTime hτ ht hobs_eq⟩
+  set alg : Learning.Algorithm Unit Unit 𝓧 := oneSourceAlg
+  have hobs_run (t : ℕ) :
+      Measurable[Bandits.ArrayModel.runFiltration alg t, Filtration.piLT t] obs := by
+    -- the first `t` observations are those of the history of `t` rounds
+    have h_eq : initSeg t ∘ obs = (fun h : Learning.Hist Unit Unit 𝓧 t ↦ fun i ↦ (h i).feedback) ∘
+        fun ω ↦ Bandits.ArrayModel.hist alg ω t := by
+      funext ω i
+      simp [obs, Bandits.ArrayModel.hist_eq, Bandits.ArrayModel.reward_unique]
+    rw [Filtration.piLT_eq_comap_initSeg, measurable_comap_iff, h_eq]
+    exact Measurable.comp (by fun_prop)
+      (Bandits.ArrayModel.measurable_hist_runFiltration alg le_rfl)
   have h := Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral
-    (alg := oneSourceAlg (m𝓧 := m𝓧)) (Kernel.const Unit Q₁) (Λ := Kernel.const Unit '' S₁)
+    (alg := alg) (Kernel.const Unit Q₁) (Λ := Kernel.const Unit '' S₁)
     (by rintro _ ⟨P, hP, rfl⟩; have := hS₁ P hP; infer_instance) (hS₁ne.image _)
-    (hτm.comp hobs) (hYm.comp hobs) hstop ?_ ?_
+    (hτ.comp hobs_run) (hY.comp (hτ.measurable_comp hobs_run)) ?_ ?_
   · -- the rate of the designs with one source is the bipolar rate
     simp only [Function.comp_apply] at h
     rw [hlaw.eintegral_comp (f := fun x ↦ ENNReal.log (Y x))
@@ -281,19 +284,10 @@ theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (Q₁ : Measure �
     (bipolarRate Q₁ S₁).toENNReal⁻¹ ≤
       liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
-  refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [Ioo_mem_nhdsGT (lt_min ha zero_lt_one)] with α ⟨hα0, hα⟩
-  have h := toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁
-    (hτ α ⟨hα0, hα.trans_le (min_le_left _ _)⟩)
-  -- for `0 < α < 1`, `log (1/α)` is finite and positive
-  set B := (ENNReal.log α⁻¹).toENNReal
-  have hB0 : B ≠ 0 := EReal.toENNReal_ne_zero_iff.2
-    (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 (hα.trans_le (min_le_right _ _))))
-  have hBtop : B ≠ ⊤ := by simpa [B] using hα0.ne'
-  calc (bipolarRate Q₁ S₁).toENNReal⁻¹
-  _ = B / (bipolarRate Q₁ S₁).toENNReal / B := by
-    rw [div_eq_mul_inv B, mul_comm B, ENNReal.mul_div_cancel_right hB0 hBtop]
-  _ ≤ _ := ENNReal.div_le_div_right h B
+  refine ENNReal.le_liminf_div_toENNReal_log_inv ?_
+  filter_upwards [Ioo_mem_nhdsGT ha] with α hα
+  rw [← div_eq_mul_inv]
+  exact toENNReal_log_inv_div_bipolarRate_le_lintegral Q₁ hS₁ (hτ α hα)
 
 /-! ### Sequential tests of small levels stop late, almost surely -/
 

@@ -67,10 +67,15 @@ does not read the auxiliary variables keeps its robust average run length and it
 
 ## Main statements
 
+* `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`: for an alarm that is almost surely
+  never raised under the null, its minimum with a time `c ≠ 0` is optional-horizon valid at every
+  scale `γ ≤ c`.
 * `ProbabilityTheory.IsOptionallyARLValid.mul_measure_univ_le_lintegral`: an optional-horizon valid
   alarm at scale `γ` has expectation at least `γ * P univ` under every member `P` of the null.
 * `ProbabilityTheory.IsOptionallyARLValid.isFixedHorizonARLValid`: optional-horizon validity
   implies fixed-horizon validity, for a null of probability measures.
+* `ProbabilityTheory.IsFixedHorizonARLValid.measure_le_natCast_le_div`: a fixed-horizon valid alarm
+  at scale `γ` comes by time `n` with probability at most `n / γ` under the null.
 * `ProbabilityTheory.IsEDetector.isOptionallyARLValid_hittingAfter`: the threshold rule of an
   e-detector is optional-horizon valid.
 * `ProbabilityTheory.IsEDetector.isCalibratedAlarmFamily_hittingAfter`: the threshold rules of an
@@ -107,9 +112,12 @@ in `RemyDegenne/Ramdas2026Complete` at commit `ed1af87c3ae391e09d9ada4de0975748b
 the validity notions are stated for i.i.d. observations only. The calibrated families of alarms are
 adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`, where the optional-horizon validity of the family and
-the calibration of its average run lengths are separate. The statements on auxiliary variables are
-adapted from `EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are for i.i.d. observations.
+the calibration of its average run lengths are separate.
+`ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where the scale is `c`. The statements on auxiliary variables are adapted from
+`EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in the same repository at the same
+commit, where they are for i.i.d. observations.
 
 ## References
 
@@ -145,7 +153,7 @@ theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω �
 alarm. -/
 theorem IsAlarm.comp {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {𝒢 : Filtration ℕ mΩ'} {φ : Ω' → Ω}
     (hT : IsAlarm T ℱ) (hφ : ∀ n, Measurable[𝒢 n, ℱ n] φ) : IsAlarm (fun ω ↦ T (φ ω)) 𝒢 :=
-  ⟨fun n ↦ hφ n (hT.isStoppingTime n), fun ω ↦ hT.one_le (φ ω)⟩
+  ⟨hT.isStoppingTime.comp hφ, fun ω ↦ hT.one_le (φ ω)⟩
 
 /-- An alarm is never raised at time `0`. -/
 theorem IsAlarm.setOf_le_zero (hT : IsAlarm T ℱ) : {ω | T ω ≤ (0 : ℕ)} = ∅ :=
@@ -223,6 +231,17 @@ theorem IsFixedHorizonARLValid.anti_set (hSS' : S ⊆ S') (hT : IsFixedHorizonAR
   ⟨hT.isAlarm, hT.le_robustARL.trans (robustARL_anti_set hSS'), fun n P hP ↦
     hT.mul_measure_le n P (hSS' hP)⟩
 
+/-- A fixed-horizon ARL-valid alarm at scale `γ` comes by time `n` with probability at most `n / γ`
+under every member of the null, the form of the bound in [Ram26, Definition 4.4]. -/
+theorem IsFixedHorizonARLValid.measure_le_natCast_le_div (hT : IsFixedHorizonARLValid T ℱ S γ)
+    (hP : P ∈ S) (n : ℕ) : P {ω | T ω ≤ n} ≤ n / γ := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · rw [hT.isAlarm.setOf_le_zero, measure_empty]
+    exact zero_le
+  · rw [ENNReal.le_div_iff_mul_le (.inr (by exact_mod_cast hn)) (.inr (ENNReal.natCast_ne_top n)),
+      mul_comm]
+    exact hT.mul_measure_le n P hP
+
 /-- An optional-horizon ARL-valid alarm at scale `γ` has expectation at least `γ * P univ` under
 every member `P` of the null. -/
 theorem IsOptionallyARLValid.mul_measure_univ_le_lintegral (hT : IsOptionallyARLValid T ℱ S γ)
@@ -252,6 +271,25 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
   refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le _ (isStoppingTime_natCast n) P
     hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
+
+/-- **The minimum of a time `c ≠ 0` and of an alarm that the null never raises** is optional-horizon
+ARL-valid at every scale `γ ≤ c`. -/
+theorem IsAlarm.isOptionallyARLValid_min_natCast (hT : IsAlarm T ℱ)
+    (hnull : ∀ P ∈ S, P {ω | T ω < ⊤} = 0) {c : ℕ} (hc : c ≠ 0) (hγ : γ ≤ c) :
+    IsOptionallyARLValid (fun ω ↦ min (T ω) c) ℱ S γ := by
+  refine ⟨⟨hT.isStoppingTime.min_natCast c, fun ω ↦ le_min (hT.one_le ω) ?_⟩,
+    fun σ hσ P hP ↦ ?_⟩
+  · exact_mod_cast Nat.one_le_iff_ne_zero.2 hc
+  · -- `T` is infinite almost surely, so the alarm is at most `σ` only if `c` is
+    calc γ * P {ω | min (T ω) c ≤ σ ω ∧ min (T ω) c < ⊤}
+    _ ≤ c * P {ω | (c : ℝ≥0∞) ≤ ENat.toENNReal (σ ω)} := by
+      refine mul_le_mul' hγ (measure_mono_ae ?_)
+      filter_upwards [measure_eq_zero_iff_ae_notMem.1 (hnull P hP)] with ω hω hmem
+      have htop : T ω = ⊤ := not_lt_top_iff.1 hω
+      have hle : (c : WithTop ℕ) ≤ σ ω := by simpa [htop] using hmem.1
+      simpa using ENat.toENNReal_le.2 hle
+    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
+      mul_meas_ge_le_lintegral (Measurable.of_discrete.comp hσ.measurable') _
 
 /-! ### Independent auxiliary variables
 
@@ -492,7 +530,7 @@ theorem lintegral_toENNReal_appendSeq_sub_le_div (Q : Measure 𝓧) [IsProbabili
   refine le_of_eq_of_le (lintegral_congr fun y ↦ ?_)
     (lintegral_toENNReal_le_div_of_seqBlock_mem Q hm hB
       (τ := fun y ↦ A (appendSeq x y) - (k : WithTop ℕ)) fun q y hq ↦ ?_)
-  · exact ((ENat.toENNReal_sub _ _).trans (congrArg _ (ENat.toENNReal_withTop_natCast k))).symm
+  · rw [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
   · exact tsub_le_iff_left.2 ((h q y hq).trans_eq (Nat.cast_add _ _))
 
 /-- **The robust Lorden delay bounds the expected alarm time** under the post-change law: for a

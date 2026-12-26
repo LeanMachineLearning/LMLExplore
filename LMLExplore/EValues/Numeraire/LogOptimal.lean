@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral

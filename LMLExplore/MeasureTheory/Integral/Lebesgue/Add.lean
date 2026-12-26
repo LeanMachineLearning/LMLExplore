@@ -19,6 +19,10 @@ import Mathlib.Topology.Semicontinuity.Basic
 * `MeasureTheory.lintegral_finsetSum_indicator_one`: the Lebesgue integral of a finite sum of
   indicators of measurable sets is the sum of their measures, and
   `MeasureTheory.lintegral_finsetSum_indicator_one₀`, its version for null measurable sets.
+* `MeasureTheory.sum_range_lintegral_indicator_setOf_eq`: the integrals of a function on the level
+  sets `{T = t}`, `t ≤ N`, of a function `T` with values in `ℕ` sum to its integral on `{T ≤ N}`.
+* `MeasureTheory.lintegral_div_const`: the Lebesgue integral of a function divided by a nonzero
+  constant is its integral divided by the constant, with no measurability assumption.
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
@@ -83,6 +87,23 @@ measures. -/
 lemma lintegral_finsetSum_indicator_one (hS : ∀ i ∈ s, MeasurableSet (S i)) :
     ∫⁻ a, ∑ i ∈ s, (S i).indicator 1 a ∂μ = ∑ i ∈ s, μ (S i) :=
   lintegral_finsetSum_indicator_one₀ fun i hi ↦ (hS i hi).nullMeasurableSet
+
+/-- For an almost everywhere measurable function `T` with values in `ℕ`, the integrals of an almost
+everywhere measurable `f` on the sets `{T = t}`, `t ≤ N`, sum to its integral on `{T ≤ N}`. -/
+lemma sum_range_lintegral_indicator_setOf_eq {T : α → ℕ} (hT : AEMeasurable T μ) {f : α → ℝ≥0∞}
+    (hf : AEMeasurable f μ) (N : ℕ) :
+    ∑ t ∈ Finset.range (N + 1), ∫⁻ a, {a | T a = t}.indicator f a ∂μ =
+      ∫⁻ a, {a | T a ≤ N}.indicator f a ∂μ := by
+  rw [← lintegral_finsetSum' (f := fun t ↦ {a | T a = t}.indicator f) _ fun t _ ↦
+    hf.indicator₀ (hT.nullMeasurableSet_preimage (measurableSet_singleton t))]
+  simp [Set.indicator_apply]
+
+/-- The Lebesgue integral of a function divided by a nonzero constant is its integral divided by the
+constant. The function need not be measurable. -/
+lemma lintegral_div_const (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc : c ≠ 0) :
+    ∫⁻ a, f a / c ∂μ = (∫⁻ a, f a ∂μ) / c := by
+  simp only [div_eq_mul_inv]
+  exact lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 hc)
 
 /-- The Lebesgue integral of a finite sum of almost everywhere measurable functions divided by a
 constant is the sum of their integrals divided by the constant. -/

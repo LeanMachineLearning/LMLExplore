@@ -13,7 +13,7 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Identification.Correctness.Basic
 import LMLExplore.Probability.Martingale.ExactVille
 import LMLExplore.Probability.ProductMeasure
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # The algorithm that learns the design is `δ`-correct when it stops
@@ -122,15 +122,10 @@ theorem lintegral_mul_comp_seq_readBlock [IsFiniteMeasure P] {alg : Algorithm Un
     simp only [initSeg_apply, readBlock_apply, e, hσ, add_assoc]
   have hlaw : MeasurePreserving e (Measure.pi fun q ↦ ν (σ.symm q).2.1)
       (Measure.pi fun _ : Fin m ↦ designLaw (fun a ↦ ν a) s) := by
-    have he' : e = MeasurableEquiv.curry (Fin m) (Σ a, Fin (s a)) 𝓨 ∘ fun x p ↦ x (σ p) := by
-      ext x l p
-      simp only [e, Function.comp_apply, MeasurableEquiv.coe_curry, Function.curry_apply]
     refine ⟨by fun_prop, ?_⟩
-    rw [he', ← Measure.map_map (MeasurableEquiv.measurable _) (by fun_prop),
-      ← Measure.infinitePi_eq_pi, Measure.map_infinitePi_infinitePi_of_inj σ.injective]
-    simp_rw [Equiv.symm_apply_apply]
-    rw [Measure.infinitePi_map_curry (fun (_ : Fin m) (p : Σ a, Fin (s a)) ↦ ν p.1)]
-    simp_rw [designLaw_def, Measure.infinitePi_eq_pi]
+    rw [← Measure.infinitePi_eq_pi,
+      Measure.infinitePi_map_rows_of_inj _ (g := fun l p ↦ σ (l, p)) σ.injective]
+    simp_rw [Equiv.symm_apply_apply, designLaw_def, Measure.infinitePi_eq_pi]
   simp_rw [Function.comp_apply, he]
   rw [h.lintegral_mul_comp_feedback_bandit (G := fun x ↦ F (e x))
     (h.measurable_comp_feedback_filtrationAction hZ) (a := fun q ↦ (σ.symm q).2.1)

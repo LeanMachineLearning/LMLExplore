@@ -7,11 +7,13 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.WithTop
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
+public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Topology.Algebra.InfiniteSum.NatInt
 public import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.Probability.ConditionalProbability
 
 /-!
 # Lebesgue integral of a `WithTop ℕ`-valued function
@@ -26,6 +28,12 @@ at most `T` on an event `E T` for every `T ≥ T₀` has expectation at most
 the expected stopping time of sequential algorithms are proved: the events `E T` are good events of
 the first `T` rounds on which the algorithm must have stopped.
 
+If the probability that a random time exceeds `s + k m` is multiplied by at most `q < 1` from each
+`k` to the next, the terms of the tail sum after `s` decrease geometrically along the blocks of `m`
+integers, and they add at most `m μ {s < f} / (1 - q)` to the expectation. It follows that a random
+time of expectation larger than `n / ε` is, at some time `k`, unlikely to stop soon: given that it
+exceeds `k`, it is at most `k + n` with conditional probability at most `ε`.
+
 The generating function `∫_{f < ∞} r ^ f ∂μ` of `f`, for `r < 1`, is the sum
 `∑ t, (1 - r) r ^ t μ {f ≤ t}` (summation by parts). A random time with `μ {f ≤ t} ≤ t / γ` for
 every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, therefore has
@@ -39,8 +47,16 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ` for a.e.-measurable `f`.
 * `MeasureTheory.lintegral_toENNReal_le_add_tsum_measure_compl`: if `f ≤ T` on `E T` for every
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
-* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
-  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`.
+* `MeasureTheory.lintegral_toENNReal_le_sum_measure_lt_add_mul_div`: if
+  `μ {s + (k + 1) m < f} ≤ q μ {s + k m < f}` for every `k`, then
+  `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
+* `MeasureTheory.exists_measure_lt_ne_zero_and_cond_le`: if `n / ε * μ univ < ∫⁻ f ∂μ`, then
+  there is `k` with `μ {k < f} ≠ 0` and `μ[{f ≤ k + n} | {k < f}] ≤ ε`.
+* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
+  `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
+  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
+* `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
+  `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
   `WithTop ℕ` that is infinite on a set of positive measure has infinite integral.
 * `MeasureTheory.mul_measure_univ_le_lintegral_toENNReal`: a lower bound `c * μ {f ≠ ⊤}` on the
@@ -69,6 +85,14 @@ are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/Alar
 `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add` is adapted from a step of
 `exists_test_of_isFixedHorizonARLValid` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the same
 project at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
+`MeasureTheory.lintegral_toENNReal_le_sum_measure_lt_add_mul_div` and
+`MeasureTheory.exists_measure_lt_ne_zero_and_cond_le` are adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Integral/Lebesgue/ENat.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. There the first one assumes
+`μ {t + m < f} ≤ q μ {t < f}` for every `t`, and the second one is stated for `n ≠ 0`, `ε ≤ 1` and
+probability measures. `MeasureTheory.lintegral_toENNReal_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in the same project at the same commit,
+where it is stated for probability measures.
 
 ## References
 
@@ -78,7 +102,7 @@ project at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 
 public section
 
-open scoped ENNReal
+open scoped ENNReal ProbabilityTheory
 
 namespace MeasureTheory
 
@@ -130,6 +154,70 @@ lemma lintegral_toENNReal_le_add_tsum_measure_compl [IsZeroOrProbabilityMeasure 
   · -- From `T₀` on, `f` exceeds `T` only outside `E T`.
     exact fun ω hω hωE ↦ (hE (T + T₀) (Nat.le_add_left _ _) ω hωE).not_gt hω
 
+/-- **Expectation of a random time with a geometric tail along blocks.** Let `f` be a.e.-measurable
+with values in `WithTop ℕ` and `m ≠ 0`. If `μ {s + (k + 1) * m < f} ≤ q * μ {s + k * m < f}` for
+every `k`, in particular if `μ {t + m < f} ≤ q * μ {t < f}` for every `t ≥ s`, then the integral of
+`f` is at most `∑ t < s, μ {t < f} + m * μ {s < f} / (1 - q)`. The bound is useful for `q < 1`: the
+second term is infinite for `q ≥ 1`, unless `μ {s < f} = 0`. -/
+lemma lintegral_toENNReal_le_sum_measure_lt_add_mul_div (hf : AEMeasurable f μ) {m : ℕ}
+    (hm : m ≠ 0) {q : ℝ≥0∞} {s : ℕ}
+    (hq : ∀ k : ℕ, μ {ω | ((s + (k + 1) * m : ℕ) : WithTop ℕ) < f ω} ≤
+      q * μ {ω | ((s + k * m : ℕ) : WithTop ℕ) < f ω}) :
+    ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤ ∑ t ∈ Finset.range s, μ {ω | (t : WithTop ℕ) < f ω} +
+      m * μ {ω | (s : WithTop ℕ) < f ω} / (1 - q) := by
+  have hanti : Antitone fun i : ℕ ↦ μ {ω | ((s + i : ℕ) : WithTop ℕ) < f ω} := fun i j hij ↦
+    measure_mono (Set.ofPred_subset_ofPred.2 fun ω ↦
+      (Nat.cast_le.2 (Nat.add_le_add_left hij s)).trans_lt)
+  rw [lintegral_toENNReal_eq_tsum_measure_lt hf,
+    ← Summable.sum_add_tsum_nat_add' (k := s) CompleteLattice.summable]
+  gcongr
+  simp_rw [add_comm _ s]
+  exact hanti.tsum_le_mul_div_one_sub hm hq
+
+/-- **A random time of large expectation is, at some time, unlikely to stop soon.** Let `f` be
+a.e.-measurable with values in `WithTop ℕ`. If its integral is larger than `n / ε * μ univ`, that is
+`n / ε` for a probability measure, then there is a natural number `k` such that `{k < f}` has a
+positive measure and the conditional probability of `{f ≤ k + n}` given `{k < f}` is at most `ε`. -/
+lemma exists_measure_lt_ne_zero_and_cond_le (hf : AEMeasurable f μ) {n : ℕ} {ε : ℝ≥0∞}
+    (h : n / ε * μ Set.univ < ∫⁻ ω, ENat.toENNReal (f ω) ∂μ) :
+    ∃ k : ℕ, μ {ω | (k : WithTop ℕ) < f ω} ≠ 0 ∧
+      μ[{ω | f ω ≤ (k + n : ℕ)} | {ω | (k : WithTop ℕ) < f ω}] ≤ ε := by
+  -- Step 1: `f` exceeds some natural number with positive measure, otherwise its integral vanishes
+  obtain ⟨k₀, hk₀⟩ : ∃ k : ℕ, μ {ω | (k : WithTop ℕ) < f ω} ≠ 0 := by
+    by_contra! h0
+    simp [lintegral_toENNReal_eq_tsum_measure_lt hf, h0] at h
+  -- Step 2: if the conclusion fails, then `ε < 1` and `n ≠ 0`
+  by_contra! hcon
+  have hε : ε < 1 := (hcon k₀ hk₀).trans_le prob_le_one
+  have hn : n ≠ 0 := by
+    rintro rfl
+    have hnull : μ[{ω | f ω ≤ (k₀ + 0 : ℕ)} | {ω | (k₀ : WithTop ℕ) < f ω}] = 0 := by
+      have hlt : NullMeasurableSet {ω | (k₀ : WithTop ℕ) < f ω} μ :=
+        hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (k₀ : WithTop ℕ)))
+      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ hlt
+    exact (hcon k₀ hk₀).ne_bot hnull
+  -- Step 3: the measures of the sets `{k n < f}` decrease geometrically, with ratio `1 - ε`
+  have hstep (k : ℕ) : μ {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ≤
+      (1 - ε) * μ {ω | (k : WithTop ℕ) < f ω} := by
+    have hsub : {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ⊆
+        {ω | (k : WithTop ℕ) < f ω} \ {ω | f ω ≤ (k + n : ℕ)} := fun ω hω ↦ by
+      simp only [Set.mem_sdiff, Set.mem_ofPred_eq, not_le] at hω ⊢
+      exact ⟨(Nat.cast_le.2 (Nat.le_add_right k n)).trans_lt hω, hω⟩
+    rcases eq_or_ne (μ {ω | (k : WithTop ℕ) < f ω}) 0 with h0 | h0
+    · exact (measure_mono_null (hsub.trans Set.sdiff_subset) h0).trans_le zero_le
+    have hle : NullMeasurableSet {ω | f ω ≤ (k + n : ℕ)} μ :=
+      hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Iic ((k + n : ℕ) : WithTop ℕ)))
+    exact (measure_mono hsub).trans
+      (ProbabilityTheory.measure_sdiff_le_of_le_cond hle (hcon k h0).le)
+  -- Step 4: so the integral of `f` is at most `n / ε * μ univ`
+  refine h.not_ge ((lintegral_toENNReal_le_sum_measure_lt_add_mul_div hf hn (s := 0) (q := 1 - ε)
+    fun k ↦ ?_).trans ?_)
+  · simpa only [zero_add, add_one_mul] using hstep (k * n)
+  · rw [Finset.sum_range_zero, zero_add, ENNReal.sub_sub_cancel ENNReal.one_ne_top hε.le,
+      ENNReal.mul_div_right_comm]
+    gcongr
+    exact Set.subset_univ _
+
 /-- **Markov's inequality for a function with values in `WithTop ℕ`**: for an a.e.-measurable `f`
 and a natural number `k`, `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`. -/
 lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k : ℕ) :
@@ -139,6 +227,27 @@ lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k 
       (Measurable.of_discrete.comp_aemeasurable hf) (ε := k + 1) (by positivity) (by simp))
   calc (k : ℝ≥0∞) + 1 = ENat.toENNReal (k + 1 : WithTop ℕ) := by simp
   _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (ENat.natCast_add_one_le_iff.2 hω)
+
+/-- **Markov's inequality for a function with values in `WithTop ℕ`**, for the complementary set:
+for an a.e.-measurable `f` and a natural number `k`,
+`μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`. -/
+lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : ℕ) :
+    μ Set.univ - (∫⁻ ω, ENat.toENNReal (f ω) ∂μ) / (k + 1) ≤ μ {ω | f ω ≤ k} := by
+  have h : μ Set.univ ≤ μ {ω | f ω ≤ k} + μ {ω | (k : WithTop ℕ) < f ω} :=
+    (measure_mono fun ω _ ↦ le_or_gt (f ω) k).trans (measure_union_le _ _)
+  exact tsub_le_iff_right.2 (h.trans (by
+    gcongr
+    exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
+
+/-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
+function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`
+times the total mass. -/
+lemma lintegral_toENNReal_min_natCast (hf : μ {ω | f ω < ⊤} = 0) (c : ℕ) :
+    ∫⁻ ω, ENat.toENNReal (min (f ω) c : WithTop ℕ) ∂μ = c * μ Set.univ := by
+  rw [← lintegral_const]
+  refine lintegral_congr_ae ?_
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hf] with ω hω
+  rw [not_lt_top_iff.1 hω, min_eq_right le_top, ENat.toENNReal_withTop_natCast]
 
 /-- An a.e.-measurable function with values in `WithTop ℕ` that is infinite on a set of positive
 measure, such as a random time that is infinite with positive probability, has infinite
