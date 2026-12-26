@@ -76,6 +76,11 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.maxLogGrowth_map_le`, `ProbabilityTheory.bipolarRate_map_le`,
   `ProbabilityTheory.bipolarRate_trim_le`: data processing, along a measurable map or a
   sub-σ-algebra.
+* `MeasurableEmbedding.maxLogGrowth_map_left`, `MeasurableEmbedding.bipolarRate_map_left`: for a
+  measurable embedding `φ`, the values of `Q₁.map φ` against a null `S` are those of `Q₁` against
+  the restrictions `P.comap φ`, `P ∈ S`, for any alternative and any null.
+* `MeasurableEmbedding.bipolarRate_map_eq`: the bipolar rate does not change when the alternative
+  and the null are pushed forward along a measurable embedding.
 * `MeasurableEquiv.maxLogGrowth_map_eq`, `MeasurableEquiv.bipolarRate_map_eq`: both are invariant
   under a measurable equivalence, for any alternative and any null.
 * `ProbabilityTheory.maxLogGrowth_map_eq_maxEPower_map`: the growth of `n` observations of the
@@ -115,9 +120,12 @@ The block lemmas `ProbabilityTheory.maxLogGrowth_pi_sampleNull` and
 `RemyDegenne/evalues_research`; they serve the comparison of the bipolar rate with the envelopes of
 the smallest relative entropy [EVR26, Note 15].
 
-The invariance under a measurable equivalence is adapted from
+The statements along a measurable embedding and a measurable equivalence are adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` and
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Basic.lean` in the same project at commit
-`6db2ef6`, where the measures are finite.
+`6db2ef6`, where the measures are finite. They have no hypothesis on the masses, since `Measure.pi`
+commutes with images and restrictions along measurable embeddings for all measures
+(`MeasureTheory.Measure.pi_map_piMap`, `MeasureTheory.Measure.pi_comap_piMap`).
 
 `ProbabilityTheory.klBer_max_div_le_bipolarRate` is adapted from
 `Ramdas2026Complete/Ram2026/BoundedBet.lean` and `Ramdas2026Complete/Ram2026/Theorem3_23.lean`
@@ -242,14 +250,10 @@ lemma maxLogGrowth_anti (h : S₁ ⊆ T₁) : maxLogGrowth Q₁ T₁ n ≤ maxLo
 lemma maxLogGrowth_one (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) :
     maxLogGrowth Q₁ S₁ 1 = maxEPower Q₁ S₁ := by
   rw [maxLogGrowth_def]
-  rcases isEmpty_or_nonempty 𝓧 with h𝓧 | h𝓧
-  · -- on an empty space every measure is `0`, and both sides vanish
-    rw [Measure.eq_zero_of_isEmpty (Measure.pi fun _ : Fin 1 ↦ Q₁),
-      Measure.eq_zero_of_isEmpty Q₁, maxEPower_zero_measure, maxEPower_zero_measure]
   set e := (MeasurableEquiv.funUnique (Fin 1) 𝓧).symm
   have h_map (P : Measure 𝓧) : P.map e = Measure.pi fun _ : Fin 1 ↦ P :=
     (measurePreserving_funUnique P (Fin 1)).symm.map_eq
-  rw [← e.measurableEmbedding.maxEPower_map_eq, h_map]
+  rw [← e.maxEPower_map_eq, h_map]
   congr 1
   ext μ
   simp only [mem_sampleNull, mem_mapNull, h_map]
@@ -414,22 +418,41 @@ theorem bipolarRate_map_le {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ :
   iSup_mono fun _ ↦ EReal.div_le_div_right_of_nonneg (by positivity)
     (maxLogGrowth_map_le Q₁ hS₁ hφ _)
 
+/-- For a measurable embedding `φ`, the maximal expected logarithm under the image `Q₁.map φ` of an
+`n`-sample e-variable for a null `S` is that under `Q₁` of an `n`-sample e-variable for the
+restrictions `P.comap φ` of the members `P` of `S`. -/
+theorem _root_.MeasurableEmbedding.maxLogGrowth_map_left {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (Q₁ : Measure 𝓧) (S : Set (Measure 𝓨)) (n : ℕ) :
+    maxLogGrowth (Q₁.map φ) S n = maxLogGrowth Q₁ (Measure.comap φ '' S) n := by
+  rw [maxLogGrowth_def, maxLogGrowth_def, ← Measure.pi_map_piMap _ fun _ ↦ hφ,
+    hφ.sampleNull_image_comap, (measurableEmbedding_piMap fun _ ↦ hφ).maxEPower_map_left]
+
+/-- **The bipolar rate of a measure carried by the range of a measurable embedding** `φ` against a
+null `S` is the rate against the restrictions `P.comap φ` of the members `P` of `S` to this
+range. -/
+theorem _root_.MeasurableEmbedding.bipolarRate_map_left {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (Q₁ : Measure 𝓧) (S : Set (Measure 𝓨)) :
+    bipolarRate (Q₁.map φ) S = bipolarRate Q₁ (Measure.comap φ '' S) := by
+  simp_rw [bipolarRate_def, hφ.maxLogGrowth_map_left]
+
+/-- **The bipolar rate does not change along a measurable embedding** of the observations. -/
+theorem _root_.MeasurableEmbedding.bipolarRate_map_eq {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) :
+    bipolarRate (Q₁.map φ) (mapNull φ S₁) = bipolarRate Q₁ S₁ := by
+  rw [hφ.bipolarRate_map_left, hφ.image_comap_mapNull]
+
 /-- The maximal expected logarithm of an `n`-sample e-variable does not change along a measurable
 equivalence. -/
 theorem _root_.MeasurableEquiv.maxLogGrowth_map_eq {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
     (e : 𝓧 ≃ᵐ 𝓨) (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
     maxLogGrowth (Q₁.map e) (mapNull e S₁) n = maxLogGrowth Q₁ S₁ n := by
-  -- the coordinatewise equivalence carries the `n`-sample laws to those of the images
-  have h_map (P : Measure 𝓧) := Measure.pi_map_piCongrRight (fun _ : Fin n ↦ P) fun _ ↦ e
-  rw [maxLogGrowth_def, maxLogGrowth_def, ← h_map Q₁, sampleNull_mapNull (φ := e) fun P _ ↦ by
-    rw [← h_map P, MeasurableEquiv.coe_piCongrRight], ← MeasurableEquiv.coe_piCongrRight]
-  exact MeasurableEquiv.maxEPower_map_eq _ _ _
+  rw [e.measurableEmbedding.maxLogGrowth_map_left, e.measurableEmbedding.image_comap_mapNull]
 
 /-- **The bipolar rate does not change along a measurable equivalence.** -/
 theorem _root_.MeasurableEquiv.bipolarRate_map_eq {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
     (e : 𝓧 ≃ᵐ 𝓨) (Q₁ : Measure 𝓧) (S₁ : Set (Measure 𝓧)) :
-    bipolarRate (Q₁.map e) (mapNull e S₁) = bipolarRate Q₁ S₁ := by
-  simp_rw [bipolarRate_def, e.maxLogGrowth_map_eq]
+    bipolarRate (Q₁.map e) (mapNull e S₁) = bipolarRate Q₁ S₁ :=
+  e.measurableEmbedding.bipolarRate_map_eq Q₁ S₁
 
 /-- **Data processing** for the bipolar rate along a sub-σ-algebra: restricting the alternative and
 the null to a sub-σ-algebra `m` does not increase the bipolar rate. -/

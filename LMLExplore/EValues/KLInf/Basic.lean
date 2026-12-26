@@ -116,6 +116,10 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_map_le`, `MeasurableEmbedding.maxEPower_map_eq` and
   `MeasurableEquiv.maxEPower_map_eq`: data processing for `maxEPower` along a measurable map, with
   equality along a measurable embedding or a measurable equivalence.
+* `MeasurableEmbedding.maxEPower_map_left`: for a measurable embedding `φ`, the largest e-power of
+  `Q.map φ` against `S` is that of `Q` against the restrictions `P.comap φ`, `P ∈ S`; adapted from
+  `EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` in
+  `RemyDegenne/evalues_research` at commit `6db2ef6`.
 * `ProbabilityTheory.maxEPower_eq_iSup_maxEPower_map`: the largest e-power is the supremum, over the
   finite measurable partitions `f : Ω → Fin m`, of the largest e-powers of the images.
 * `ProbabilityTheory.integrable_posLog_of_klIntegral_ne_top`: for finite measures `Q` and `P`, if
@@ -520,23 +524,33 @@ theorem maxEPower_eq_iSup_maxEPower_map (Q : Measure Ω) [IsProbabilityMeasure Q
   rw [integral_sub hgint (integrable_const _), integral_const, probReal_univ, one_smul] at hle
   linarith
 
+/-- **The largest e-power of a measure carried by the range of a measurable embedding** `φ` is that
+against the restrictions `P.comap φ` of the members `P` of the null to this range. -/
+theorem _root_.MeasurableEmbedding.maxEPower_map_left {φ : Ω → Ω'} (hφ : MeasurableEmbedding φ)
+    (Q : Measure Ω) (S : Set (Measure Ω')) :
+    maxEPower (Q.map φ) S = maxEPower Q (Measure.comap φ '' S) := by
+  refine le_antisymm (maxEPower_le_iff.2 fun Y hY ↦ ?_) (maxEPower_le_iff.2 fun X hX ↦ ?_)
+  · rw [eintegral_map hY.measurable.ennreal_log hφ.measurable]
+    exact (hY.comp_measurableEmbedding hφ).eintegral_log_le_maxEPower Q
+  · have hX' := hX.extend_zero hφ
+    refine le_of_eq_of_le ?_ (hX'.eintegral_log_le_maxEPower _)
+    rw [eintegral_map hX'.measurable.ennreal_log hφ.measurable]
+    simp_rw [hφ.injective.extend_apply]
+
 /-- Pushing the measure and the null forward along a measurable embedding preserves the largest
-e-power. This is Statlib's `MeasurableEmbedding.maxUtility_map_eq`. -/
-theorem _root_.MeasurableEmbedding.maxEPower_map_eq [Nonempty Ω] {φ : Ω → Ω'}
-    (hφ : MeasurableEmbedding φ) (Q : Measure Ω) (S : Set (Measure Ω)) :
-    maxEPower (Q.map φ) (mapNull φ S) = maxEPower Q S :=
-  mapNull_def φ S ▸ MeasurableEmbedding.maxUtility_map_eq φ hφ Q S
+e-power. Statlib's `MeasurableEmbedding.maxUtility_map_eq` is the same statement for any utility, on
+a nonempty space. -/
+theorem _root_.MeasurableEmbedding.maxEPower_map_eq {φ : Ω → Ω'} (hφ : MeasurableEmbedding φ)
+    (Q : Measure Ω) (S : Set (Measure Ω)) :
+    maxEPower (Q.map φ) (mapNull φ S) = maxEPower Q S := by
+  rw [hφ.maxEPower_map_left, hφ.image_comap_mapNull]
 
 /-- Pushing the measure and the null forward along a measurable equivalence preserves the largest
-e-power. Unlike `MeasurableEmbedding.maxEPower_map_eq`, no point of `Ω` is needed: the inverse
-carries the e-variables back. -/
+e-power. -/
 theorem _root_.MeasurableEquiv.maxEPower_map_eq (e : Ω ≃ᵐ Ω') (Q : Measure Ω)
     (S : Set (Measure Ω)) :
-    maxEPower (Q.map e) (mapNull e S) = maxEPower Q S := by
-  refine le_antisymm (maxEPower_map_le Q e.measurable) ?_
-  have h := maxEPower_map_le (Q.map e) (S := mapNull e S) e.symm.measurable
-  rwa [Measure.map_map e.symm.measurable e.measurable, mapNull_mapNull e.symm.measurable
-    e.measurable, e.symm_comp_self, Measure.map_id, mapNull_id] at h
+    maxEPower (Q.map e) (mapNull e S) = maxEPower Q S :=
+  e.measurableEmbedding.maxEPower_map_eq Q S
 
 /-! ### A finite relative entropy transfers logarithmic integrability -/
 
