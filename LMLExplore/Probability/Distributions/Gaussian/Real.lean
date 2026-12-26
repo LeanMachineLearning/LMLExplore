@@ -10,6 +10,7 @@ public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.Moments.SubGaussian
 public import TauCeti.Probability.Distributions.Gaussian.ChiSquared
 import TauCeti.Probability.Distributions.Gaussian.Basic
+import TauCeti.Probability.Distributions.Tilted
 
 /-!
 # Real Gaussian distributions: density, moments, tilts and sub-Gaussianity
@@ -44,6 +45,10 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   variances are mutually absolutely continuous.
 * `LMLExplore.rnDeriv_gaussianReal_gaussianReal`: the Radon-Nikodym derivative of `𝒩(μ₁, v₁)` with
   respect to `𝒩(μ₂, v₂)`, for `v₂ ≠ 0`, is the ratio of their densities.
+* `LMLExplore.withDensity_ofReal_exp_gaussianReal`: for `v ≠ 0`, `𝒩(μ, v)` has the density
+  `y ↦ exp ((μ - m) (y - (m + μ) / 2) / v)` with respect to `𝒩(m, v)`.
+* `LMLExplore.lintegral_ofReal_exp_gaussianReal_self`: the integral of this density under `𝒩(μ, v)`,
+  which is its second moment under `𝒩(m, v)`, is `exp ((μ - m) ^ 2 / v)`.
 * `LMLExplore.hasSubgaussianMGF_sub_of_hasLaw_gaussianReal`: a random variable with law `𝒩(μ, v)`
   is `v`-sub-Gaussian around its mean, in the sense of `ProbabilityTheory.HasSubgaussianMGF`.
 * `LMLExplore.gaussianReal_map_sub_sq`: the law of `(X - m) ^ 2` for `X ∼ 𝒩(m, 1)` is the gamma
@@ -336,6 +341,45 @@ lemma rnDeriv_gaussianReal_gaussianReal (μ₁ : ℝ) (v₁ : ℝ≥0) (μ₂ : 
     (ae_of_all _ fun x ↦ (gaussianPDF_pos μ₂ hv₂ x).ne') (ae_of_all _ fun _ ↦ gaussianPDF_ne_top),
     rnDeriv_gaussianReal μ₁ v₁] with x hx hx'
   rw [hx, hx']
+
+/-- **The likelihood ratio of two real Gaussian laws of the same variance** `v ≠ 0`: `𝒩(μ, v)` has
+the density `y ↦ exp ((μ - m) (y - (m + μ) / 2) / v)` with respect to `𝒩(m, v)`. This density is
+continuous in `(μ, m, y)`. -/
+lemma withDensity_ofReal_exp_gaussianReal (m μ : ℝ) (hv : v ≠ 0) :
+    (gaussianReal m v).withDensity
+      (fun y ↦ ENNReal.ofReal (exp ((μ - m) * (y - (m + μ) / 2) / v))) = gaussianReal μ v := by
+  have hv' : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv
+  have hμ : μ = m + v * ((μ - m) / v) := by rw [mul_div_cancel₀ _ hv', add_sub_cancel]
+  have hZ : ∫ y, exp ((μ - m) / v * y) ∂gaussianReal m v =
+      exp (m * ((μ - m) / v) + v * ((μ - m) / v) ^ 2 / 2) := by
+    simpa [mgf] using congrFun (mgf_id_gaussianReal (μ := m) (v := v)) ((μ - m) / v)
+  conv_rhs => rw [hμ, ← TauCeti.Probability.gaussianReal_tilted_mul, Measure.tilted, hZ]
+  congr 1 with y
+  rw [← exp_sub]
+  congr 2
+  field_simp
+  ring
+
+/-- The integral under `𝒩(μ, v)` of the density `y ↦ exp ((μ - m) (y - (m + μ) / 2) / v)` of
+`𝒩(μ, v)` with respect to `𝒩(m, v)` is `exp ((μ - m) ^ 2 / v)`. This is `1` plus the chi-square
+divergence between the two laws. For `v = 0`, both sides are `1`. -/
+lemma lintegral_ofReal_exp_gaussianReal_self (m μ : ℝ) (v : ℝ≥0) :
+    ∫⁻ y, ENNReal.ofReal (exp ((μ - m) * (y - (m + μ) / 2) / v)) ∂gaussianReal μ v =
+      ENNReal.ofReal (exp ((μ - m) ^ 2 / v)) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp
+  have hv' : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv
+  have h (y : ℝ) : ENNReal.ofReal (exp ((μ - m) * (y - (m + μ) / 2) / v)) =
+      ENNReal.ofReal (exp (-((μ - m) * ((m + μ) / 2) / v))) *
+        ENNReal.ofReal (exp ((μ - m) / v * y)) := by
+    rw [← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add]
+    ring_nf
+  simp_rw [h]
+  rw [lintegral_const_mul _ (by fun_prop), lintegral_ofReal_exp_mul_gaussianReal,
+    ← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add]
+  congr 2
+  field_simp
+  ring
 
 end TwoGaussians
 
