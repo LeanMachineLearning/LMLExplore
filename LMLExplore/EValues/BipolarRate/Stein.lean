@@ -52,11 +52,8 @@ converse.
   `0`. Eventually it is below `β`, so that eventually no test of power at least `β` has size at
   most `exp (- n r)`.
 
-The members of the null must be probability measures, and not only finite measures: for a real
-`c > 0`, replacing the simple null `{P}` by `{c • P}` multiplies the size of every test of `n`
-observations by `c ^ n`, while it changes neither the `n`-sample e-variables nor the bipolar rate.
-The alternative must be a probability measure as well: for `Q₁ = 0`, `β > 0` and `n ≥ 1`, no test
-has power `β`, so that `α*_n(β) = ∞` and the quotient is `⊥`.
+The alternative must be a probability measure: for `Q₁ = 0`, `β > 0` and `n ≥ 1`, no test has power
+`β`, so that `α*_n(β) = ∞` and the quotient is `⊥`.
 
 ## Main definitions
 

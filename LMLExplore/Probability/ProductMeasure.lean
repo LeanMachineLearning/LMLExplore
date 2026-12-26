@@ -95,6 +95,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
   the expectation of the product of a function of the first `t` terms and a function of the terms
   after them is the product of the expectations.
+* `MeasureTheory.lintegral_prod_comp_shift_iterate_sum`,
+  `MeasureTheory.infinitePi_setOf_forall_shift_iterate_sum_mem`: under an i.i.d. law, the
+  expectation of a product of functions read on consecutive blocks of terms is the product of the
+  expectations, and events of consecutive blocks are independent.
 * `MeasureTheory.Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure`: the infinite product
   is `0` as soon as one factor is not a probability measure.
 * `MeasureTheory.Measure.absolutelyContinuous_trim_piLT_infinitePi`,
@@ -283,6 +287,59 @@ lemma lintegral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure 
   rw [← (measurePreserving_shift_iterate P t).lintegral_comp hg]
   exact lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun (hF.comp (measurable_initSeg t))
     (hg.comp (measurable_shift_iterate t)) ((indepFun_initSeg_shift_iterate P t).comp hF hg)
+
+open Finset in
+/-- **Products over consecutive blocks.** Let `g k`, for `k < n`, be a function of the first `m k`
+terms, and read `g 0, …, g (n - 1)` on consecutive blocks of `m 0, …, m (n - 1)` terms. Under an
+i.i.d. law, the expectation of their product is the product of their expectations. -/
+lemma lintegral_prod_comp_shift_iterate_sum (P : Measure 𝓧) [IsProbabilityMeasure P] {m : ℕ → ℕ}
+    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} {n : ℕ} (hg : ∀ k < n, Measurable[Filtration.piLT (m k)] (g k)) :
+    ∫⁻ ω, ∏ k ∈ range n, g k ((shift 𝓧)^[∑ i ∈ range k, m i] ω)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
+      ∏ k ∈ range n, ∫⁻ ω, g k ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hprod : Measurable[Filtration.piLT (∑ i ∈ range n, m i)] fun ω ↦
+        ∏ k ∈ range n, g k ((shift 𝓧)^[∑ i ∈ range k, m i] ω) := by
+      refine Finset.measurable_fun_prod _ fun k hk ↦
+        (hg k ?_).comp (measurable_piLT_shift_iterate ?_)
+      · exact (mem_range.1 hk).trans n.lt_succ_self
+      · rw [← sum_range_succ]
+        exact sum_le_sum_of_subset (range_subset_range.2 (mem_range.1 hk))
+    simp_rw [prod_range_succ]
+    rw [lintegral_mul_comp_shift_iterate P hprod
+      ((hg n n.lt_succ_self).mono (Filtration.piLT.le _) le_rfl),
+      ih fun k hk ↦ hg k (hk.trans n.lt_succ_self)]
+
+open Finset in
+/-- **Events of consecutive blocks are independent.** Let `A k`, for `k < n`, be an event of the
+first `m k` terms, and read `A 0, …, A (n - 1)` on consecutive blocks of `m 0, …, m (n - 1)` terms.
+Under an i.i.d. law, the probability that they all occur is the product of their probabilities. -/
+lemma infinitePi_setOf_forall_shift_iterate_sum_mem (P : Measure 𝓧) [IsProbabilityMeasure P]
+    {m : ℕ → ℕ} {A : ℕ → Set (ℕ → 𝓧)} {n : ℕ}
+    (hA : ∀ k < n, MeasurableSet[Filtration.piLT (m k)] (A k)) :
+    Measure.infinitePi (fun _ : ℕ ↦ P)
+        {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} =
+      ∏ k ∈ range n, Measure.infinitePi (fun _ : ℕ ↦ P) (A k) := by
+  have hA' (k : ℕ) (hk : k ∈ range n) : MeasurableSet (A k) :=
+    Filtration.piLT.le _ _ (hA k (mem_range.1 hk))
+  have hset : {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} =
+      ⋂ k ∈ range n, (shift 𝓧)^[∑ i ∈ range k, m i] ⁻¹' A k := by
+    ext ω
+    simp
+  have hmeas : MeasurableSet {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} := by
+    rw [hset]
+    exact Finset.measurableSet_biInter _ fun k hk ↦ measurable_shift_iterate _ (hA' k hk)
+  have h := lintegral_prod_comp_shift_iterate_sum P (g := fun k ↦ (A k).indicator 1)
+    fun k hk ↦ Measurable.indicator measurable_const (hA k hk)
+  rw [prod_congr rfl fun k hk ↦ lintegral_indicator_one (hA' k hk)] at h
+  rw [← h, ← lintegral_indicator_one hmeas, hset]
+  refine lintegral_congr fun ω ↦ ?_
+  have hprod := prod_indicator_const_apply (range n)
+    (fun k ↦ (shift 𝓧)^[∑ i ∈ range k, m i] ⁻¹' A k) (1 : (ℕ → 𝓧) → ℝ≥0∞) ω
+  rw [one_pow] at hprod
+  exact hprod.symm
 
 /-- Under an i.i.d. law, the expectation of the product of a real function of the first `t` terms
 and a real function of the terms after them is the product of their expectations. -/

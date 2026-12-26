@@ -7,7 +7,10 @@ module
 
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.Probability.ProductMeasure
+public import TauCeti.MeasureTheory.MeasurableSpace.Option
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Map
+import LMLExplore.MeasureTheory.Measure.Option
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
@@ -54,6 +57,9 @@ unless every factor is a probability measure.
   measurable embedding `φ`, an e-variable for `S` composed with `φ` is an e-variable for the
   restrictions `P.comap φ`, `P ∈ S`, and an e-variable for these restrictions, extended by `0`
   outside the range of `φ`, is an e-variable for `S`.
+* `ProbabilityTheory.IsTest.extend_zero`: the same extension by `0` for a test of level `α`.
+* `ProbabilityTheory.exists_isProbabilityMeasure_image_comap_some_eq`: a null of measures of mass at
+  most one on `Ω` is the set of the restrictions of a null of probability measures on `Option Ω`.
 * `MeasurableEmbedding.image_comap_mapNull`, `MeasurableEmbedding.sampleNull_image_comap`: the
   restrictions of the members of the image of `S` by `φ` are the members of `S`, and the samples of
   the restrictions of the members of `S` are the restrictions of the samples of `S`.
@@ -226,12 +232,34 @@ theorem IsEVar.extend_zero {S : Set (Measure Ω')} {X : Ω → ℝ≥0∞}
     (hX : IsEVar X (Measure.comap φ '' S)) (hφ : MeasurableEmbedding φ) :
     IsEVar (Function.extend φ X 0) S := by
   refine ⟨hφ.measurable_extend hX.measurable measurable_const, fun P hP ↦ ?_⟩
-  have h_supp : Function.support (Function.extend φ X 0) ⊆ range φ := fun y hy ↦ by
-    by_contra h
-    exact hy (Function.extend_apply' _ _ _ h)
-  rw [← setLIntegral_eq_of_support_subset h_supp, ← hφ.map_comap, hφ.lintegral_map]
-  simp_rw [hφ.injective.extend_apply]
+  rw [hφ.lintegral_extend_zero]
   exact hX.lintegral_le_one (mem_image_of_mem _ hP)
+
+/-- **Extension of a test by zero.** For a measurable embedding `φ`, a test of level `α` for the
+restrictions `P.comap φ` of the members `P` of a null `S`, extended by `0` outside the range of `φ`,
+is a test of level `α` for `S`. -/
+theorem IsTest.extend_zero {S : Set (Measure Ω')} {ψ : Ω → ℝ≥0∞} {α : ℝ≥0∞}
+    (hψ : IsTest ψ (Measure.comap φ '' S) α) (hφ : MeasurableEmbedding φ) :
+    IsTest (Function.extend φ ψ 0) S α where
+  measurable := hφ.measurable_extend hψ.measurable measurable_const
+  le_one y := by
+    rcases em (∃ x, φ x = y) with ⟨x, rfl⟩ | hy
+    · exact (hφ.injective.extend_apply ψ 0 x).trans_le (hψ.le_one x)
+    · rw [Function.extend_apply' _ _ _ hy]
+      exact zero_le_one
+  lintegral_le P hP := by
+    rw [hφ.lintegral_extend_zero]
+    exact hψ.lintegral_le _ (mem_image_of_mem _ hP)
+
+/-- Every null of measures of mass at most one is the set of the restrictions to `Ω` of a null of
+probability measures on `Option Ω`, which has one more point. -/
+theorem exists_isProbabilityMeasure_image_comap_some_eq (hS : ∀ P ∈ S, P univ ≤ 1) :
+    ∃ T : Set (Measure (Option Ω)), (∀ P ∈ T, IsProbabilityMeasure P) ∧
+      Measure.comap some '' T = S := by
+  refine ⟨{P | IsProbabilityMeasure P ∧ P.comap some ∈ S}, fun P hP ↦ hP.1, ?_⟩
+  refine Subset.antisymm (image_subset_iff.2 fun P hP ↦ hP.2) fun P hP ↦ ?_
+  obtain ⟨P', hP', h⟩ := exists_isProbabilityMeasure_comap_some_eq (hS P hP)
+  exact ⟨P', ⟨hP', by rwa [h]⟩, h⟩
 
 end MapNull
 
