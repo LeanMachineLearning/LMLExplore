@@ -101,6 +101,10 @@ powers of the members of `ν` (`Measure.bind` along a map that is not almost eve
 measurable is `0`). In particular `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere measurable for
 a measure on the measures that charges only finite ones.
 
+A product of finite measures in which one factor is replaced by a finite measure `ν` is the mixture
+over `ν` of the products in which this factor is a point mass. The integral of a function is
+therefore affine in each factor, with a coefficient that is a measurable function of one point.
+
 A function of the images of the coordinates under measurable maps to finite types is measurable.
 
 Countably many measurable sets of finite powers `ι k → α` are determined by countably many
@@ -222,6 +226,11 @@ with positive probability exactly when it is not a point mass; this is adapted f
   measure differ with positive probability exactly when it is not a point mass.
 * `MeasureTheory.Measure.pi_bind_pi`: binding `Measure.pi μ` along
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
+* `MeasureTheory.Measure.measurable_pi_update_dirac`: the product in which the factor `i` is
+  replaced by the point mass at `x` depends measurably on `x`.
+* `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
+  integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
+  mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
   measurable maps `φ i` to finite types.
 * `MeasureTheory.measurePreserving_piFinProdFin`: `MeasurableEquiv.piFinProdFin` carries the
@@ -976,6 +985,52 @@ lemma pi_bind_pi {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)]
   rw [TauCeti.lintegral_fintype_prod_eq_prod μ (f := fun i x ↦ G i x (s i))
     fun i ↦ (measurable_coe (hs i)).comp (hG i)]
   exact Finset.prod_congr rfl fun i _ ↦ (bind_apply (hs i) (hG i).aemeasurable).symm
+
+/-! ### Replacing one factor of a product -/
+
+section Update
+
+variable [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, IsFiniteMeasure (μ i)] (i : ι)
+
+omit [Fintype ι] in
+/-- A family of finite measures in which one measure is replaced by a finite measure is a family
+of finite measures. -/
+instance isFiniteMeasure_update (ν : Measure (Ω i)) [IsFiniteMeasure ν] (j : ι) :
+    IsFiniteMeasure (Function.update μ i ν j) :=
+  (Function.forall_update_iff μ fun _ m ↦ IsFiniteMeasure m).2 ⟨‹_›, fun _ _ ↦ inferInstance⟩ j
+
+/-- The product of finite measures `μ j` in which the factor `i` is replaced by the point mass at
+`x` depends measurably on `x`. -/
+lemma measurable_pi_update_dirac :
+    Measurable fun x ↦ Measure.pi (Function.update μ i (dirac x)) := by
+  refine (measurable_pi_comp (Ω := fun _ ↦ Ω i)
+    (G := fun j x ↦ Function.update μ i (dirac x) j) fun j ↦ ?_).comp
+      (.of_eval fun _ ↦ measurable_id)
+  rcases eq_or_ne j i with rfl | hj
+  · simpa using measurable_dirac
+  · simp [hj]
+
+/-- **Tonelli's theorem at one factor.** For finite measures `μ j` and `ν`, the integral of `f`
+under the product in which the factor `i` is `ν` is the integral, over `x` under `ν`, of the
+integral of `f` under the product in which the factor `i` is the point mass at `x`. -/
+lemma lintegral_lintegral_pi_update_dirac (ν : Measure (Ω i)) [IsFiniteMeasure ν]
+    {f : (∀ i, Ω i) → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ x, ∫⁻ y, f y ∂Measure.pi (Function.update μ i (dirac x)) ∂ν =
+      ∫⁻ y, f y ∂Measure.pi (Function.update μ i ν) := by
+  -- the masses of the boxes under a product with the factor `i` replaced
+  have h_box (ρ : Measure (Ω i)) [IsFiniteMeasure ρ] (s : ∀ i, Set (Ω i)) :
+      ∏ j, Function.update μ i ρ j (s j) = ρ (s i) * ∏ j ∈ Finset.univ \ {i}, μ j (s j) := by
+    rw [← Finset.prod_update_of_mem (Finset.mem_univ i)]
+    exact Finset.prod_congr rfl fun j _ ↦
+      Function.apply_update (fun j (m : Measure (Ω j)) ↦ m (s j)) μ i ρ j
+  have hm := measurable_pi_update_dirac μ i
+  rw [← lintegral_bind hm.aemeasurable hf.aemeasurable]
+  congr 1
+  refine (Measure.pi_eq fun s hs ↦ ?_).symm
+  simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, h_box, dirac_apply' _ (hs i)]
+  rw [lintegral_mul_const _ (measurable_one.indicator (hs i)), lintegral_indicator_one (hs i)]
+
+end Update
 
 /-- On a space with measurable diagonal, two independent observations of a probability measure
 `μ` differ with positive probability exactly when `μ` is not a point mass. -/

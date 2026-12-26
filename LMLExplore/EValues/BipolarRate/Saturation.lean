@@ -12,6 +12,7 @@ public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.EffectiveSet.ConvexSample
 import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
@@ -37,7 +38,9 @@ at most `1`. The **i.i.d. saturation** `iidSaturation S₁` is the set of the fi
 `n`-sample null has an expectation larger than `α` (`exists_powered_test_iff`), for any `n`.
 
 The saturation contains `S₁` when the members of `S₁` are finite measures, is solid, and its
-members have mass at most one when those of `S₁` have. It is closed under geometric mixtures: if
+members have mass at most one when those of `S₁` have. It is contained in the effective null
+`effectiveSet S₁` of one observation, and equal to it when `S₁` is a convex set of measures of mass
+at most one [EVR26, Note 72, Theorem 2]. It is closed under geometric mixtures: if
 the measures `ρ.withDensity (s i)` are in it, `ρ` σ-finite, and the weights `w i ≥ 0` sum to one,
 then so is `ρ.withDensity (∏ i, s i ^ w i)`. On `n` observations its density is the geometric
 mixture of the densities of the `n`-fold products, and Hölder's inequality bounds the expectation
@@ -78,6 +81,10 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
 * `ProbabilityTheory.subset_iidSaturation`, `ProbabilityTheory.isLowerSet_iidSaturation`,
   `ProbabilityTheory.measure_univ_le_one_of_mem_iidSaturation`: the saturation contains a null of
   finite measures, is solid, and has members of mass at most one when the null has.
+* `ProbabilityTheory.iidSaturation_subset_effectiveSet`: the saturation is contained in the
+  effective null of one observation.
+* `ProbabilityTheory.iidSaturation_eq_effectiveSet_of_convex`: **the saturation of a convex null**
+  of measures of mass at most one, on any measurable space, is its effective null.
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
   singletons, the saturation of a null of measures of mass at most one contains its pointwise
   closure [DS26, Theorem 4.14].
@@ -120,7 +127,9 @@ The statements and proofs are adapted from `EValuesResearch/Results/PartitionRat
 API of LMLExplore. `ProbabilityTheory.mem_iidSaturation_range_cond` is adapted from the proof of
 `bipolarRate_lawQ_eq_zero` in `Ramdas2026Complete/Ram2026/Example4_21.lean` at commit `9770e47` of
 `RemyDegenne/Ramdas2026Complete` (Apache 2.0), stated there for the laws of [Ram26, Example 4.21]
-only.
+only. `ProbabilityTheory.iidSaturation_eq_effectiveSet_of_convex` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Convex.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`.
 
 `ProbabilityTheory.mem_iidSaturation_of_measure_le_liminf` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/SaturationLimit.lean` in
@@ -141,7 +150,8 @@ product of two copies of `μ`.
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
-  by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, Proposition 1.
+  by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, Proposition 1,
+  and Note 72, *The dual formula for `KL_inf` with infinitely many constraints*, Theorem 2.
 -/
 
 public section
@@ -221,14 +231,36 @@ theorem mem_iidSaturation_of_le (hR : R ∈ iidSaturation S₁) (hR' : R' ≤ R)
     R' ∈ iidSaturation S₁ :=
   isLowerSet_iidSaturation hR' hR
 
+/-- The i.i.d. saturation of any null is contained in its effective null, the measures under which
+every e-variable of one observation has expectation at most one. -/
+theorem iidSaturation_subset_effectiveSet : iidSaturation S₁ ⊆ effectiveSet S₁ := by
+  intro R hR
+  -- an e-variable for one observation, read on the samples of size one
+  have h_int (P : Measure 𝓧) {E : 𝓧 → ℝ≥0∞} (hE : Measurable E) :
+      ∫⁻ x, E (x 0) ∂(Measure.pi fun _ : Fin 1 ↦ P) = ∫⁻ x, E x ∂P :=
+    (measurePreserving_funUnique P (Fin 1)).lintegral_comp hE
+  refine mem_effectiveSet_iff.2 fun E hE ↦ ?_
+  rw [← h_int R hE.measurable]
+  refine mem_effectiveSet_iff.1 ((mem_iidSaturation_iff.1 hR).2 1 one_ne_zero) _
+    ⟨hE.measurable.comp (measurable_pi_apply 0), forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
+  rw [h_int P hE.measurable]
+  exact hE.lintegral_le_one hP
+
+/-- **The i.i.d. saturation of a convex null is its effective null** [EVR26, Note 72, Theorem 2]:
+on any measurable space, for a convex null `S₁` of measures of mass at most one, the measures whose
+`n`-fold products are in the effective null of the `n`-sample null, for every `n ≥ 1`, are those
+for which `n = 1` is enough. -/
+theorem iidSaturation_eq_effectiveSet_of_convex (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+    (hconv : Convex ℝ≥0∞ S₁) : iidSaturation S₁ = effectiveSet S₁ :=
+  iidSaturation_subset_effectiveSet.antisymm fun _ hR ↦
+    mem_iidSaturation_iff.2 ⟨isFiniteMeasure_of_mem_effectiveSet hS₁ hR,
+      fun _ hn ↦ pi_mem_effectiveSet_sampleNull_of_convex hS₁ hconv hR (.inl hn)⟩
+
 /-- The members of the i.i.d. saturation of a null of measures of mass at most one have mass at
-most one: the constant `1` is an e-variable for the `1`-sample null. -/
+most one. -/
 theorem measure_univ_le_one_of_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
-    (hR : R ∈ iidSaturation S₁) : R univ ≤ 1 := by
-  have := hR.1
-  have h := mem_effectiveSet_iff.1 (hR.2 1 one_ne_zero) 1
-    (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ 1))
-  simpa [Measure.pi_univ] using h
+    (hR : R ∈ iidSaturation S₁) : R univ ≤ 1 :=
+  measure_univ_le_one_of_mem_effectiveSet hS₁ (iidSaturation_subset_effectiveSet hR)
 
 /-- **Lower setwise limits are in the i.i.d. saturation.** Let `P i` be eventually in a null `S₁` of
 σ-finite measures along a countably generated filter. A finite measure `R` with
