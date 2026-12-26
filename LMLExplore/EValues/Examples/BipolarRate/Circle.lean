@@ -6,11 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.Partition
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Probability.UniformOn
 import LMLExplore.EValues.EffectiveSet.Basic
-import LMLExplore.EValues.Utility.Basic
 import LMLExplore.MeasureTheory.Group.AddCircle
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.IntervalIntegral.Periodic
 import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.Haar.UnitAddTorus
@@ -46,25 +47,36 @@ but bipolar rate `0` (`ProbabilityTheory.bipolarRate_finitelySupported_mixtures_
 * `ProbabilityTheory.bipolarRate_coset_mixtures_pos`: for `ε < 1`, the bipolar rate is positive.
 * `ProbabilityTheory.klInf_coset_mixtures`: the smallest relative entropy from `volume` to
   the null is `log (1 / ε)`.
+* `ProbabilityTheory.log_inv_le_blockPartitionDivergence_coset_mixtures`: the largest divergence
+  on the cells of a partition of the blocks of `n` observations is at least
+  `log (1 / (ε ^ n + n ε ^ (n - 1) (1 - ε)))`. The equality is in
+  `LMLExplore.EValues.Examples.BipolarRate.BlockLength`.
 
 ## Implementation notes
 
 The lower bound on the bipolar rate tests the tuples whose pairwise differences are irrational,
 which have probability `1` under `volume ^ n`. Under the `n`-fold product of a member of the null,
 two coordinates drawn from the coset part differ by a rational, so such a tuple has at most one
-coordinate in the coset: its probability is at most `n ε ^ (n - 1)`. The indicator of these
-tuples divided by `n ε ^ (n - 1)` is an `n`-sample e-variable with expected logarithm
-`(n - 1) log (1 / ε) - log n`.
+coordinate in the coset: its probability is at most `n ε ^ (n - 1)`. A set that carries `volume ^ n`
+and has mass at most `1 / c` under the null gives the lower bound `log c` on the largest e-power
+(`ProbabilityTheory.log_le_maxEPower_of_forall_measure_le`), here `(n - 1) log (1 / ε) - log n`.
 
 The instance is [EVR26, Note 19]. Its statements and proofs are adapted from
 `EValuesResearch/Results/RateVersusKL.lean` (commit `dd4072f`) in the paper project
 `RemyDegenne/evalues_research` (same author), which defines the coset law and the null instead
 of writing them in the statements.
 
+The lower bound for the partitions of the blocks tests the same tuples, with the sharp bound
+`ε ^ n + n ε ^ (n - 1) (1 - ε)` on their probability, that no coordinate or exactly one is in the
+coset. It is adapted from `EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` and
+`EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the same
+project.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 34 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026.
+  71, and the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026;
+  written and refereed by AI agents.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 -/
 
@@ -85,18 +97,6 @@ private def ratCircle : Set UnitAddCircle := Set.range fun q : ℚ ↦ ((q : ℝ
 /-- The tuples of points of the circle whose pairwise differences are irrational. -/
 private def pairwiseIrrational (n : ℕ) : Set (Fin n → UnitAddCircle) :=
   {x | ∀ i j, i ≠ j → x i - x j ∉ ratCircle}
-
-/-- The tuples with pairwise irrational differences form a measurable set. -/
-private lemma measurableSet_pairwiseIrrational (n : ℕ) :
-    MeasurableSet (pairwiseIrrational n) := by
-  have h : pairwiseIrrational n =
-      ⋂ i, ⋂ j, ⋂ (_ : i ≠ j), (fun x : Fin n → UnitAddCircle ↦ x i - x j) ⁻¹' ratCircleᶜ := by
-    ext x
-    simp [pairwiseIrrational]
-  rw [h]
-  exact .iInter fun i ↦ .iInter fun j ↦ .iInter fun _ ↦
-    ((measurable_pi_apply i).sub (measurable_pi_apply j))
-      (Set.countable_range _).measurableSet.compl
 
 /-- An i.i.d. uniform sample on the circle has pairwise irrational differences almost surely. -/
 private lemma volume_pi_compl_pairwiseIrrational (n : ℕ) :
@@ -125,66 +125,58 @@ private lemma volume_pi_compl_pairwiseIrrational (n : ℕ) :
   -- for fixed `y`, the points `x` with `x - y` rational form a countable set
   exact ((Set.countable_range _).preimage (sub_left_injective (b := y))).measure_zero _
 
+/-- Let `C` be a set of points of the circle that differ by rationals. Under the `n`-fold product
+of a law that gives mass `p` to the complement of `C`, the tuples with pairwise irrational
+differences have at most one coordinate in `C`, hence probability at most
+`p ^ n + n p ^ (n - 1) (1 - p)`. -/
+private lemma measure_pi_pairwiseIrrational_le_pow_add {P : Measure UnitAddCircle}
+    [IsProbabilityMeasure P] {C : Set UnitAddCircle}
+    (hC : ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle) (n : ℕ) :
+    (Measure.pi fun _ : Fin n ↦ P) (pairwiseIrrational n) ≤
+      P Cᶜ ^ n + n * P Cᶜ ^ (n - 1) * (1 - P Cᶜ) := by
+  -- a measurable subset of `C` whose complement has the same mass as `Cᶜ`
+  set D := (toMeasurable P Cᶜ)ᶜ with hD
+  have hDC : D ⊆ C := Set.compl_subset_comm.1 (subset_toMeasurable P Cᶜ)
+  have hPDc : P Dᶜ = P Cᶜ := by rw [hD, compl_compl, measure_toMeasurable]
+  have hPD : P D = 1 - P Cᶜ := by
+    rw [hD, prob_compl_eq_one_sub (measurableSet_toMeasurable _ _), measure_toMeasurable]
+  have hsub : pairwiseIrrational n ⊆ {x | {i | x i ∈ D}.Subsingleton} :=
+    fun x hx i hi j hj ↦ by_contra fun hij ↦ hx i j hij (hC _ (hDC hi) _ (hDC hj))
+  refine (measure_mono hsub).trans
+    ((Measure.pi_setOf_subsingleton_le (fun _ ↦ P) fun _ ↦ D).trans_eq ?_)
+  simp [hPDc, hPD, mul_assoc, mul_comm (1 - P Cᶜ)]
+
 /-- Under the `n`-fold product of a law that gives mass at least `1 - ε` to a set `C` whose
-points differ by rationals, the tuples with pairwise irrational differences have at most one
-coordinate in `C`, hence probability at most `n ε ^ (n - 1)`. -/
+points differ by rationals, the tuples with pairwise irrational differences have probability at
+most `n ε ^ (n - 1)`. -/
 private lemma measure_pi_pairwiseIrrational_le {P : Measure UnitAddCircle}
     [IsProbabilityMeasure P] {C : Set UnitAddCircle} (hPC : P Cᶜ ≤ ε)
     (hC : ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle) {n : ℕ} (hn : n ≠ 0) :
     (Measure.pi fun _ : Fin n ↦ P) (pairwiseIrrational n) ≤ n * ε ^ (n - 1) := by
-  classical
-  have hsub : pairwiseIrrational n ⊆
-      ⋃ k, Set.univ.pi (Function.update (fun _ : Fin n ↦ Cᶜ) k Set.univ) := by
-    intro x hx
-    -- `k` is the coordinate in `C`, if there is one
-    obtain ⟨k, hk⟩ : ∃ k, ∀ i ≠ k, x i ∉ C := by
-      by_cases h : ∃ k, x k ∈ C
-      · obtain ⟨k, hk⟩ := h
-        exact ⟨k, fun i hik hi ↦ hx i k hik (hC _ hi _ hk)⟩
-      · push Not at h
-        exact ⟨⟨0, Nat.pos_of_ne_zero hn⟩, fun i _ ↦ h i⟩
-    refine Set.mem_iUnion.2 ⟨k, fun i _ ↦ ?_⟩
-    by_cases hik : i = k
-    · subst hik
-      simp
-    · rw [Function.update_of_ne hik]
-      exact hk i hik
   calc (Measure.pi fun _ : Fin n ↦ P) (pairwiseIrrational n)
-  _ ≤ ∑ k, (Measure.pi fun _ : Fin n ↦ P)
-      (Set.univ.pi (Function.update (fun _ : Fin n ↦ Cᶜ) k Set.univ)) :=
-    (measure_mono hsub).trans (measure_iUnion_fintype_le _ _)
-  _ ≤ ∑ _k : Fin n, ε ^ (n - 1) := by
-    refine Finset.sum_le_sum fun k _ ↦ ?_
-    rw [Measure.pi_pi]
-    simp_rw [Function.apply_update (fun _ s ↦ P s)]
-    have hcard : (Finset.univ \ {k}).card = n - 1 := by simp [Finset.card_sdiff]
-    rw [Finset.prod_update_of_mem (Finset.mem_univ k), measure_univ, one_mul, Finset.prod_const,
-      hcard]
+  _ ≤ P Cᶜ ^ n + n * P Cᶜ ^ (n - 1) * (1 - P Cᶜ) := measure_pi_pairwiseIrrational_le_pow_add hC n
+  _ ≤ n * P Cᶜ ^ (n - 1) * P Cᶜ + n * P Cᶜ ^ (n - 1) * (1 - P Cᶜ) := by
+    rw [mul_assoc _ _ (P Cᶜ), pow_sub_one_mul hn]
     gcongr
-  _ = n * ε ^ (n - 1) := by simp
+    exact le_mul_of_one_le_left' (by exact_mod_cast Nat.one_le_iff_ne_zero.2 hn)
+  _ = n * P Cᶜ ^ (n - 1) := by rw [← mul_add, add_tsub_cancel_of_le prob_le_one, mul_one]
+  _ ≤ n * ε ^ (n - 1) := by gcongr
 
 /-- For a null whose members give mass at least `1 - ε` to sets whose points differ by
-rationals, the indicator of the tuples with pairwise irrational differences, divided by
-`n ε ^ (n - 1)`, gives the lower bound `log (1 / (n ε ^ (n - 1)))` on the growth of `n`
-observations. -/
+rationals, the growth of `n ≠ 0` observations is at least `log (1 / (n ε ^ (n - 1)))`: the tuples
+with pairwise irrational differences carry `volume ^ n` and have mass at most `n ε ^ (n - 1)` under
+the null. -/
 private lemma log_le_maxLogGrowth {S : Set (Measure UnitAddCircle)}
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle) {n : ℕ} (hn : n ≠ 0) :
     ENNReal.log ((n * ε ^ (n - 1))⁻¹) ≤ maxLogGrowth volume S n := by
-  set c := ((n : ℝ≥0∞) * ε ^ (n - 1))⁻¹
-  have hA := measurableSet_pairwiseIrrational n
-  have hX : IsEVar ((pairwiseIrrational n).indicator fun _ ↦ c) (sampleNull S n) := by
-    refine ⟨measurable_const.indicator hA, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
-    have := hS P hP
-    obtain ⟨C, hPC, hC⟩ := hSC P hP
-    rw [lintegral_indicator_const hA]
-    calc c * (Measure.pi fun _ : Fin n ↦ P) (pairwiseIrrational n)
-    _ ≤ c * (n * ε ^ (n - 1)) := by gcongr; exact measure_pi_pairwiseIrrational_le hPC hC hn
-    _ ≤ 1 := ENNReal.inv_mul_le_one _
   rw [maxLogGrowth_def]
-  refine le_of_eq_of_le ?_ (hX.eintegral_log_le_maxEPower _)
-  simpa [Function.comp_def, logUtility_apply] using
-    (logUtility.eintegral_comp_indicator_const (volume_pi_compl_pairwiseIrrational n) c).symm
+  refine log_le_maxEPower_of_forall_measure_le (volume_pi_compl_pairwiseIrrational n)
+    (forall_mem_sampleNull.2 fun P hP ↦ ?_)
+  have := hS P hP
+  obtain ⟨C, hPC, hC⟩ := hSC P hP
+  rw [inv_inv]
+  exact measure_pi_pairwiseIrrational_le hPC hC hn
 
 /-! ### The cosets -/
 
@@ -215,6 +207,23 @@ lemma isProbabilityMeasure_of_mem_coset_mixtures (hε : ε ≤ 1) {P : Measure U
     IsProbabilityMeasure P := by
   obtain ⟨x₀, N, rfl⟩ := hP
   exact isProbabilityMeasure_coset_mixture hε x₀ N
+
+/-- A member `(1 - ε) U + ε volume` of the coset null gives mass `ε` to the complement of a set
+whose points differ by rationals, the coset of `U`. -/
+private lemma exists_measure_compl_eq_of_mem_coset_mixtures {P : Measure UnitAddCircle}
+    (hP : P ∈ {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+      (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)}) :
+    ∃ C, P Cᶜ = ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle := by
+  obtain ⟨x₀, N, rfl⟩ := hP
+  have hfin := UnitAddCircle.finite_coset x₀ N
+  refine ⟨{x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}, ?_,
+    fun a ha b hb ↦ zmultiples_subset_ratCircle N
+      (by simpa using sub_mem (Set.mem_ofPred.1 ha) (Set.mem_ofPred.1 hb))⟩
+  have h : (volume : Measure UnitAddCircle)
+      {x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}ᶜ = 1 :=
+    (prob_compl_eq_one_iff hfin.measurableSet).2 (hfin.measure_zero _)
+  simp only [add_apply, smul_apply, smul_eq_mul, h, mul_one,
+    (uniformOn_eq_zero_iff hfin).2 (Set.inter_compl_self _), mul_zero, zero_add]
 
 /-- For `N = 1`, the coset `x₀ + ℤ` of the circle is the point `x₀`. -/
 private lemma uniformOn_coset_one (x₀ : UnitAddCircle) :
@@ -283,15 +292,8 @@ theorem bipolarRate_coset_mixtures (hε : ε ≤ 1) :
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)}
   have hS : ∀ P ∈ S, IsProbabilityMeasure P := fun P hP ↦
     isProbabilityMeasure_of_mem_coset_mixtures hε hP
-  have hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle := by
-    rintro _ ⟨x₀, N, rfl⟩
-    refine ⟨{x | x - x₀ ∈ AddSubgroup.zmultiples (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)}, ?_,
-      fun a ha b hb ↦ zmultiples_subset_ratCircle N
-        (by simpa using sub_mem (Set.mem_ofPred.1 ha) (Set.mem_ofPred.1 hb))⟩
-    simp only [add_apply, smul_apply, smul_eq_mul,
-      (uniformOn_eq_zero_iff (UnitAddCircle.finite_coset x₀ N)).2 (Set.inter_compl_self _),
-      mul_zero, zero_add]
-    exact mul_le_of_le_one_right' prob_le_one
+  have hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle := fun P hP ↦
+    (exists_measure_compl_eq_of_mem_coset_mixtures hP).imp fun _ ↦ .imp_left le_of_eq
   exact le_antisymm ((bipolarRate_le_klInf volume hS).trans_eq
     (klInf_coset_mixtures hε))
     (log_inv_le_bipolarRate_of_forall_le_maxLogGrowth hε fun n hn ↦ log_le_maxLogGrowth hS hSC hn)
@@ -304,5 +306,22 @@ theorem bipolarRate_coset_mixtures_pos (hε : ε < 1) :
     0 < bipolarRate volume {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
       (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)} := by
   rwa [bipolarRate_coset_mixtures hε.le, ENNReal.zero_lt_log_iff, ENNReal.one_lt_inv]
+
+/-- **A lower bound on the best partitions of the blocks of `n` observations** against the coset
+null, one half of [EVR26, Note 71, Theorem 5]. For `ε ≤ 1` and every block length `n`, at Lebesgue
+measure on the circle and against the null of the mixtures `(1 - ε) U + ε volume`, with `U` uniform
+on a coset `x₀ + (1 / N) ℤ`, the largest divergence on the cells of a partition of the blocks of `n`
+observations is at least `log (1 / (ε ^ n + n ε ^ (n - 1) (1 - ε)))`. It is an equality
+(`ProbabilityTheory.blockPartitionDivergence_coset_mixtures`). -/
+theorem log_inv_le_blockPartitionDivergence_coset_mixtures (hε : ε ≤ 1) (n : ℕ) :
+    ENNReal.log (ε ^ n + n * ε ^ (n - 1) * (1 - ε))⁻¹ ≤
+      blockPartitionDivergence volume {(1 - ε) • uniformOn {x | x - x₀ ∈ AddSubgroup.zmultiples
+        (((N : ℝ)⁻¹ : ℝ) : UnitAddCircle)} + ε • volume | (x₀ : UnitAddCircle) (N : ℕ)} n := by
+  refine log_inv_le_blockPartitionDivergence_of_forall_measure_le (fun P hP ↦ ?_)
+    (volume_pi_compl_pairwiseIrrational n) fun P hP ↦ ?_
+  · exact isProbabilityMeasure_of_mem_coset_mixtures hε hP
+  · have := isProbabilityMeasure_of_mem_coset_mixtures hε hP
+    obtain ⟨C, hPC, hC⟩ := exists_measure_compl_eq_of_mem_coset_mixtures hP
+    simpa only [hPC] using measure_pi_pairwiseIrrational_le_pow_add (P := P) hC n
 
 end ProbabilityTheory

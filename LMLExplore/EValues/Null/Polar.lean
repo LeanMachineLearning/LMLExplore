@@ -6,9 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EVariable
-public import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 public import LMLExplore.MeasureTheory.Measure.SigmaConvex
 public import Statlib.EValues.RIPr
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 
 /-!
 # The polarity between nulls and bets
@@ -227,7 +227,7 @@ sequentially closed. -/
 theorem mem_polarNull_of_tendsto {ι : Type*} {l : Filter ι} [l.NeBot] {μs : ι → Measure Ω}
     (hμs : ∀ᶠ i in l, μs i ∈ polarNull 𝓔)
     (h : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) : μ ∈ polarNull 𝓔 :=
-  mem_polarNull_of_measure_le_liminf hμs fun s hs ↦ (h s hs).liminf_eq.ge
+  mem_polarNull_of_measure_le_liminf hμs (measure_le_liminf_of_tendsto_measure h)
 
 /-- When the constant `1` is a bet, every member of the polar has mass at most one. -/
 theorem measure_univ_le_one_of_mem_polarNull (h1 : 1 ∈ 𝓔) (hμ : μ ∈ polarNull 𝓔) :

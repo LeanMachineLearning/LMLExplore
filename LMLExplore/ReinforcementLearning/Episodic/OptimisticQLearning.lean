@@ -15,7 +15,7 @@ import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.ReinforcementLearning.Episodic.Visit.Stream
 import LMLExplore.SequentialLearning.Algorithm
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 import LMLExplore.SequentialLearning.Pigeonhole
 
 /-!

@@ -15,7 +15,7 @@ import LMLExplore.Data.EReal.BigOperators
 
 Real numbers and values in `ℝ≥0∞` are compared in `EReal`: the bounds of a large deviation
 principle compare real exponents `r` with values of a rate function in `ℝ≥0∞`, and a bound on the
-time to reach a level compares real rates with an extended real rate. This file collects four
+time to reach a level compares real rates with an extended real rate. This file collects five
 such comparisons.
 
 * A real `r` below a finite sum `∑ a ∈ s, f a` of values in `ℝ≥0∞` splits into reals `g a` below
@@ -25,12 +25,17 @@ such comparisons.
 * A real `r` is below `w * c`, for `w > 0` and `c : ℝ≥0∞`, if and only if `r / w` is below `c`,
   and similarly above. This rescales an exponent when the speed of a principle changes.
 * The inverse `L.toENNReal⁻¹` of an extended real `L` is the infimum of the inverses `c⁻¹` of the
-  reals `0 < c < L`. A bound `1 / c` on a time to reach a level, proved for every rate `c` below
-  `L`, gives the bound `1 / L`.
+  reals `0 < c < L`, and the supremum of the inverses of the reals `c > 0` above `L`. A bound
+  `1 / c` on a time to reach a level, from above for every rate `c` below `L` or from below for
+  every rate `c` above `L`, gives the bound `1 / L`.
 * A bound `c < 1 / x` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in `EReal`. This
   turns a bound on the inverse of a rate into a bound on the rate.
+* A value `t : ℝ≥0∞` is below the positive part of an extended real `x` if and only if it is below
+  `x`. The superlevel sets of a function with extended real values are thus those of its positive
+  part, at nonnegative levels.
 
-The image in `EReal` of an order-connected set of reals, such as a convex set of parameters, is
+The minimum of an extended real and of a real, a truncation, is a real unless the first is `⊥`. The
+image in `EReal` of an order-connected set of reals, such as a convex set of parameters, is
 order-connected.
 
 ## Main statements
@@ -45,8 +50,12 @@ order-connected.
 * `EReal.coe_ennreal_ofReal_mul_lt_coe_iff`: `w * c < r ↔ c < r / w` for `w > 0`.
 * `EReal.le_inv_toENNReal_iff`: `x ≤ L.toENNReal⁻¹` if and only if `x ≤ c⁻¹` for every real
   `0 < c < L`.
+* `EReal.inv_toENNReal_le_iff`: `L.toENNReal⁻¹ ≤ x` if and only if `c⁻¹ ≤ x` for every real `c > 0`
+  above `L`.
 * `EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv`: if `ENNReal.ofReal c < x⁻¹` for a real `c`
   and `x : ℝ≥0∞`, then `c x < 1` in `EReal`.
+* `EReal.lt_toENNReal_iff`: `t < x.toENNReal` if and only if `t < x` in `EReal`, for `t : ℝ≥0∞`.
+* `EReal.coe_toReal_min_coe`: the minimum of an extended real `x ≠ ⊥` and of a real is a real.
 * `EReal.ordConnected_image_coe`: the image in `EReal` of an order-connected set of reals is
   order-connected.
 -/
@@ -183,6 +192,26 @@ lemma le_inv_toENNReal_iff {x : ℝ≥0∞} {L : EReal} :
   rw [ENNReal.ofReal_inv_of_pos hc]
   exact ENNReal.inv_lt_iff_inv_lt.1 hxc
 
+/-- An element `x` of `ℝ≥0∞` is at least the inverse of `L.toENNReal`, for an extended real `L`, if
+and only if it is at least `c⁻¹` for every real `c > 0` with `L < c`. For `L = ⊤` both sides hold
+for every `x`, and for `L ≤ 0` they say that `x = ∞`. -/
+lemma inv_toENNReal_le_iff {x : ℝ≥0∞} {L : EReal} :
+    L.toENNReal⁻¹ ≤ x ↔ ∀ c : ℝ, 0 < c → L < c → ENNReal.ofReal c⁻¹ ≤ x := by
+  refine ⟨fun h c hc hLc ↦ le_trans ?_ h, fun h ↦ ?_⟩
+  · rw [ENNReal.ofReal_inv_of_pos hc, ENNReal.inv_le_inv]
+    simpa using toENNReal_le_toENNReal hLc.le
+  by_contra hx
+  push Not at hx
+  -- a real `c` with `L.toENNReal < c < x⁻¹` contradicts the bound `c⁻¹ ≤ x`
+  obtain ⟨c, -, hLc, hcx⟩ := ENNReal.lt_iff_exists_real_btwn.1 (ENNReal.lt_inv_iff_lt_inv.1 hx)
+  have hc : 0 < c := ENNReal.ofReal_pos.1 (zero_le.trans_lt hLc)
+  have hLc' : L < c := by
+    by_contra hcL
+    simpa using hLc.trans_le (toENNReal_le_toENNReal (not_lt.1 hcL))
+  refine (h c hc hLc').not_gt ?_
+  rw [ENNReal.ofReal_inv_of_pos hc]
+  exact ENNReal.lt_inv_iff_lt_inv.1 hcx
+
 /-- A bound `ENNReal.ofReal c < x⁻¹` in `ℝ≥0∞`, for a real `c` and `x : ℝ≥0∞`, gives `c x < 1` in
 `EReal`. The converse fails for `c ≤ 0` and `x = ∞`. -/
 theorem coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv {c : ℝ} {x : ℝ≥0∞}
@@ -194,6 +223,18 @@ theorem coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv {c : ℝ} {x : ℝ≥0∞}
     rwa [← ENNReal.lt_div_iff_mul_lt (.inr ENNReal.ofReal_ne_top) (.inr (by simp [hc])), one_div]
   rw [← max_eq_left hc.le, ← coe_ennreal_ofReal, ← coe_ennreal_mul, ← coe_ennreal_one]
   exact coe_ennreal_lt_coe_ennreal_iff.2 h1
+
+/-- A value `t : ℝ≥0∞` is below the positive part of an extended real `x` if and only if it is
+below `x`. -/
+lemma lt_toENNReal_iff {t : ℝ≥0∞} {x : EReal} : t < x.toENNReal ↔ (t : EReal) < x := by
+  rw [← coe_ennreal_lt_coe_ennreal_iff, coe_toENNReal_eq_max, lt_max_iff,
+    or_iff_right (coe_ennreal_nonneg t).not_gt]
+
+/-- The minimum of an extended real `x ≠ ⊥` and of a real `c` is a real. -/
+lemma coe_toReal_min_coe {x : EReal} (hx : x ≠ ⊥) (c : ℝ) :
+    ((min x c).toReal : EReal) = min x c :=
+  coe_toReal ((min_le_right _ _).trans_lt (coe_lt_top c)).ne
+    (lt_min (bot_lt_iff_ne_bot.2 hx) (bot_lt_coe c)).ne'
 
 /-- The image in `EReal` of an order-connected set of reals is order-connected. -/
 theorem ordConnected_image_coe {s : Set ℝ} (hs : s.OrdConnected) :
