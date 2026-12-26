@@ -66,6 +66,9 @@ most `M` rounds.
 * `Learning.map_stoppedProcess_sigmaHistory_eq_map_truncHist`: for an almost surely finite `τ`,
   the law of the history stopped at the time `M` is the image of the law of the stopped history by
   `truncHist M`.
+* `Learning.measurable_sigma_pullCount'`, `Learning.measurableSet_forall_le_pullCount'`: the
+  number of times that an action is chosen in a history of variable length is measurable, and so is
+  the event that every action is chosen at least `r` times, for countably many actions.
 * `Learning.IsAlgEnvSeq.setLIntegral_comp_stoppedValue_sigmaHistory`,
   `Learning.IsAlgEnvSeq.lintegral_toENNReal_hittingAfter`,
   `Learning.IsAlgEnvSeq.lintegral_pullCount_hittingAfter`: the expectation of a function of the
@@ -763,6 +766,21 @@ lemma IsAlgEnvSeq.lintegral_toENNReal_hittingAfter (h : IsAlgEnvSeq O X Y alg en
   rw [fst_stoppedValue_sigmaHistory]
   conv_lhs => rw [← WithTop.natCast_untopA hω, ENat.toENNReal_withTop_natCast]
 
+/-- The number of times that the action `a` is chosen in a history of variable length is a
+measurable function of the history. -/
+@[fun_prop]
+lemma measurable_sigma_pullCount' [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] (a : 𝓐) :
+    Measurable fun x : Σ n, Hist 𝓞 𝓐 𝓨 n ↦ pullCount' x.1 x.2 a :=
+  measurable_sigma fun n ↦ measurable_pullCount' n a
+
+/-- For countably many actions, the set of the histories in which every action was chosen at least
+`r` times is measurable. -/
+lemma measurableSet_forall_le_pullCount' [Countable 𝓐] [DecidableEq 𝓐]
+    [MeasurableSingletonClass 𝓐] (r : ℝ) :
+    MeasurableSet {x : Σ n, Hist 𝓞 𝓐 𝓨 n | ∀ a, r ≤ pullCount' x.1 x.2 a} := by
+  simp only [Set.ofPred_forall]
+  exact .iInter fun a ↦ measurableSet_le measurable_const (by fun_prop)
+
 /-- The expected number of times that the action `a` is chosen before the hitting time of `S` is
 its expected number of occurrences in the stopped history, under the law of the stopped
 history. Where `S` never stops, the hitting time is `⊤` and both counts are `0`. -/
@@ -771,7 +789,7 @@ lemma IsAlgEnvSeq.lintegral_pullCount_hittingAfter [DecidableEq 𝓐] [Measurabl
     ∫⁻ ω, (pullCount X a (hittingAfter (sigmaHistory O X Y) S 0 ω).untopA ω : ℝ≥0∞) ∂P =
       ∫⁻ x, (pullCount' x.1 x.2 a : ℝ≥0∞) ∂stoppedHistMeasure alg env S := by
   have hf : Measurable fun x : (Σ n, Hist 𝓞 𝓐 𝓨 n) ↦ (pullCount' x.1 x.2 a : ℝ≥0∞) :=
-    measurable_sigma fun n ↦ measurable_from_nat.comp (measurable_pullCount' n a)
+    measurable_from_nat.comp (measurable_sigma_pullCount' a)
   refine Eq.trans ?_ ((h.hasLaw_stoppedValue_sigmaHistory hS).lintegral_comp hf.aemeasurable)
   refine lintegral_congr fun ω ↦ ?_
   rw [pullCount_eq_pullCount' (O := O) (R' := Y), stoppedValue, sigmaHistory_apply]
