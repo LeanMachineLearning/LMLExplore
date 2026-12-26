@@ -9,14 +9,15 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.AttainsRate
+import LMLExplore.EValues.EProcess.Closure
 
 /-!
 # The bipolar rate against a union of two nulls, and against a finite null
 
 The bipolar rate of a probability measure `Q` against the union of two nulls of probability
 measures is the smaller of its two rates. Against each null, some e-process attains the rate of `Q`
-almost surely. The minimum of the two e-processes is made of e-variables for the union, and no such
-sequence grows faster than the rate against the union.
+almost surely. The minimum of the two e-processes is an e-process for the union, and no such process
+grows faster than the rate against the union.
 
 So the bipolar rate against a finite set of probability measures is the smallest relative entropy to
 its members, with no hypothesis on the space or on `Q`. The rate against an infinite null can be
@@ -37,7 +38,10 @@ This file is adapted from `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Uni
 
 ## References
 
-* [EVR26] *E-values research*, notes of the repository `RemyDegenne/evalues_research`, 2026.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 60, *The second-order term of the rate: numeraires, stopping times, least
+  favorable laws*.
 -/
 
 public section
@@ -50,7 +54,7 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
 /-- **The bipolar rate against a union of two nulls** of probability measures is the smaller of the
-two rates [EVR26, Note 60]. -/
+two rates. [EVR26, Note 60, Section 4] has the case of finite nulls. -/
 theorem bipolarRate_union (Q : Measure 𝓧) [IsProbabilityMeasure Q] {S T : Set (Measure 𝓧)}
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
     bipolarRate Q (S ∪ T) = min (bipolarRate Q S) (bipolarRate Q T) := by
@@ -60,25 +64,19 @@ theorem bipolarRate_union (Q : Measure 𝓧) [IsProbabilityMeasure Q] {S T : Set
     (Set.countable_singleton Q)
   obtain ⟨F, hF, hFQ⟩ := exists_isEProcess_attainsBipolarRate_of_countable hT
     (Set.countable_singleton Q)
-  have hmin (n : ℕ) : IsEVar (fun ω ↦ min (E n ω) (F n ω)) (iidNull (S ∪ T)) := by
-    refine ⟨(hE.isEVar n).measurable.min (hF.isEVar n).measurable,
-      forall_mem_iidNull.2 fun P hP ↦ ?_⟩
-    rcases hP with hP | hP
-    · exact (lintegral_mono fun ω ↦ min_le_left _ _).trans
-        ((hE.isEVar n).lintegral_le_one (infinitePi_mem_iidNull hP))
-    · exact (lintegral_mono fun ω ↦ min_le_right _ _).trans
-        ((hF.isEVar n).lintegral_le_one (infinitePi_mem_iidNull hP))
-  have h := ae_limsup_log_div_le_bipolarRate_of_adapted Q (S₁ := S ∪ T)
-    (fun P hP ↦ hP.elim (hS P) (hT P))
-    (fun n ↦ (hE.adapted n).min (hF.adapted n)) hmin
+  have hEF : IsEProcess (E ⊓ F) Filtration.piLT (iidNull (S ∪ T)) := by
+    rw [iidNull_union]
+    exact hE.inf hF
+  have hST : ∀ P ∈ S ∪ T, IsProbabilityMeasure P := fun P hP ↦ hP.elim (hS P) (hT P)
+  have h := hEF.ae_limsup_log_div_le_bipolarRate Q hST
   obtain ⟨ω, h1, h2, h3⟩ := (h.and ((hEQ.ae_tendsto Q rfl).and (hFQ.ae_tendsto Q rfl))).exists
   refine le_of_eq_of_le (Tendsto.limsup_eq ((h2.min h3).congr fun n ↦ ?_)).symm h1
-  have hmono : Monotone fun x : ℝ≥0∞ ↦ ENNReal.log x / (n : EReal) := fun x y hxy ↦
-    EReal.div_le_div_right_of_nonneg (by positivity) (ENNReal.log_le_log hxy)
+  have hmono : Monotone fun x : ℝ≥0∞ ↦ ENNReal.log x / (n : EReal) :=
+    (EReal.monotone_div_right_of_nonneg (by positivity)).comp ENNReal.log_monotone
   exact (hmono.map_min).symm
 
 /-- **The bipolar rate against a finite null** of probability measures is the smallest relative
-entropy to its members. -/
+entropy to its members [EVR26, Note 60, Section 4]. -/
 theorem bipolarRate_eq_klInf_of_setFinite {S₁ : Set (Measure 𝓧)} (hfin : S₁.Finite)
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
     bipolarRate Q S₁ = klInf Q S₁ := by

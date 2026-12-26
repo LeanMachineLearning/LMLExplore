@@ -423,6 +423,10 @@ theorem iidNull_insert (P : Measure 𝓧) (S₁ : Set (Measure 𝓧)) :
     iidNull (insert P S₁) = insert (Measure.infinitePi fun _ : ℕ ↦ P) (iidNull S₁) :=
   image_insert_eq
 
+theorem iidNull_union (S₁ T₁ : Set (Measure 𝓧)) :
+    iidNull (S₁ ∪ T₁) = iidNull S₁ ∪ iidNull T₁ :=
+  image_union _ _ _
+
 /-- The members of the i.i.d. null of a null of probability measures are probability measures. -/
 theorem isProbabilityMeasure_of_mem_iidNull (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
     ∀ μ ∈ iidNull S₁, IsProbabilityMeasure μ := by

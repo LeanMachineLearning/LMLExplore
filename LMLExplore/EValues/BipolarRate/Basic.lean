@@ -91,7 +91,8 @@ else: no domination, convexity or compactness.
   null `{P}` of a measure of mass at most one is `n * klIntegral Q₁ P`.
 * `ProbabilityTheory.bipolarRate_singleton`: for a simple null `{P}`, the bipolar rate is
   `klDiv Q₁ P`.
-* `ProbabilityTheory.bipolarRate_dirac`: at the point mass at `x`, the bipolar rate is
+* `ProbabilityTheory.bipolarRate_dirac`: at the point mass at `x`, on a space with measurable
+  singletons and against a null of σ-finite measures, the bipolar rate is
   `log (1 / ⨆ P ∈ S₁, P {x})`.
 * `ProbabilityTheory.le_bipolarRate_of_tendsto`: a lower bound on the bipolar rate from real lower
   bounds on `maxLogGrowth Q₁ S₁ (n + 1)` whose quotients by `n + 1` converge.
@@ -556,22 +557,21 @@ theorem bipolarRate_singleton (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁
   rw [← maxEPower_singleton_eq_klDiv, ← maxLogGrowth_one]
   exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
 
-/-- **The bipolar rate at a point mass** at `x` is `log (1 / c)`, where `c` is the supremum of the
-masses that the members of the null give to `x`. The e-variable `𝟙{x} / c` of one observation
-attains it. -/
-theorem bipolarRate_dirac [MeasurableSingletonClass 𝓧] (x : 𝓧)
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+/-- **The bipolar rate at a point mass** at `x`, on a space with measurable singletons and against a
+null of σ-finite measures, is `log (1 / c)`, where `c` is the supremum of the masses that the
+members of the null give to `x`. -/
+theorem bipolarRate_dirac [MeasurableSingletonClass 𝓧] (x : 𝓧) (hS₁ : ∀ P ∈ S₁, SigmaFinite P) :
     bipolarRate (Measure.dirac x) S₁ = ENNReal.log (⨆ P ∈ S₁, P {x})⁻¹ := by
   refine le_antisymm ?_ ?_
   · simp_rw [ENNReal.inv_iSup, ← ENNReal.logOrderIso_apply, OrderIso.map_iInf]
     refine le_iInf₂ fun P hP ↦ ?_
     have := hS₁ P hP
-    calc bipolarRate (Measure.dirac x) S₁
-      _ ≤ maxEPower (Measure.dirac x) {P} := by
-        rw [maxEPower_singleton_eq_klDiv]
-        exact bipolarRate_le_klDiv _ hP
-      _ = ENNReal.logOrderIso (P {x})⁻¹ := by
-        rw [maxEPower_dirac, iSup_singleton, ENNReal.logOrderIso_apply]
+    -- against the simple null `{P}`, the growth of `n` observations is `n * log (P {x})⁻¹`
+    refine (bipolarRate_anti (Set.singleton_subset_iff.2 hP)).trans
+      (bipolarRate_le_iff.2 fun n _ ↦ ?_)
+    rw [maxLogGrowth_def, sampleNull_singleton, ← Measure.infinitePi_eq_pi,
+      Measure.infinitePi_dirac, maxEPower_dirac]
+    simp [ENNReal.logOrderIso_apply, ENNReal.log_inv, ENNReal.log_pow]
   · rw [← maxEPower_dirac, ← maxLogGrowth_one]
     exact maxLogGrowth_one_le_bipolarRate _ S₁
 
