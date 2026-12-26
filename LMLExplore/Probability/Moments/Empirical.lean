@@ -42,6 +42,8 @@ order in question. This covers the bounded random variables, which are in all th
 * `ProbabilityTheory.empiricalMean_comp_eq_integral`,
   `ProbabilityTheory.empiricalCentralMoment_comp_eq_centralMoment`: the empirical mean and the
   empirical central moments are an integral and a central moment for the empirical measure.
+* `ProbabilityTheory.sum_sub_eq_mul_empiricalMean_sub`: the sum of the differences `x i - θ` of the
+  first `n` terms is `n` times the difference between the empirical mean and `θ`.
 * `ProbabilityTheory.empiricalMean_sub_pow`: the change of the center `c` in the means of the powers
   `(x i - c) ^ k`.
 * `ProbabilityTheory.sum_sub_sq_eq_mul_empiricalCentralMoment_add`: the sum of the squares
@@ -107,6 +109,13 @@ lemma empiricalMean_zero (x : ℕ → ℝ) : empiricalMean x 0 = 0 := by simp [e
 /-- `n` times the empirical mean of the first `n` terms is their sum. -/
 lemma mul_empiricalMean (x : ℕ → ℝ) (n : ℕ) : n * empiricalMean x n = ∑ i ∈ range n, x i := by
   simpa [empiricalMean_eq_expect] using card_mul_expect (range n) x
+
+/-- The sum of the differences of the first `n` terms with `θ` is `n` times the difference of the
+empirical mean with `θ`. -/
+lemma sum_sub_eq_mul_empiricalMean_sub (x : ℕ → ℝ) (θ : ℝ) (n : ℕ) :
+    ∑ i ∈ range n, (x i - θ) = n * (empiricalMean x n - θ) := by
+  rw [sum_sub_distrib, ← mul_empiricalMean, mul_sub]
+  simp
 
 /-- The empirical mean of the first `n + 1` terms, from the empirical mean of the first `n`. -/
 lemma empiricalMean_succ (x : ℕ → ℝ) (n : ℕ) :
