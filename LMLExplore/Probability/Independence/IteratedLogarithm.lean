@@ -12,9 +12,9 @@ import LMLExplore.Probability.BorelCantelli
 import LMLExplore.Probability.CentralLimitTheorem
 import LMLExplore.Probability.Distributions.Gaussian.Tail
 import LMLExplore.Probability.Independence.DisjointBlocks
+import LMLExplore.Probability.StrongLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.Order.SuccPred.IntervalSucc
-import TauCeti.Probability.Moments.Variance
 
 /-!
 # The law of the iterated logarithm: the lower half
@@ -253,35 +253,6 @@ private lemma eventually_boundary_le {c c₂ u D : ℝ} (hc : 0 < c) (hc₂ : c 
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {X : ℕ → Ω → ℝ}
 
-/-- For centered i.i.d. square integrable variables, almost surely the sum of the first `N k` of
-them is smaller than `√(L k)` in absolute value for a large `k`, if the ratios `N k / L k` are
-summable. -/
-private lemma ae_eventually_abs_sum_lt (hX : iIndepFun X P)
-    (hid : ∀ i, IdentDistrib (X i) (X 0) P P) (hL2 : MemLp (X 0) 2 P) (hm : P[X 0] = 0)
-    {N L : ℕ → ℕ} (hL : ∀ᶠ k in atTop, 0 < L k) (hNL : Summable fun k ↦ (N k / L k : ℝ)) :
-    ∀ᵐ ω ∂P, ∀ᶠ k in atTop, |∑ i ∈ Finset.range (N k), X i ω| < √(L k) := by
-  have := hX.isProbabilityMeasure
-  have hmem (i : ℕ) : MemLp (X i) 2 P := (hid i).memLp_iff.2 hL2
-  set Y : ℕ → Ω → ℝ := fun k ω ↦ (√(L k))⁻¹ * ∑ i ∈ Finset.range (N k), X i ω
-  have hY (k : ℕ) : MemLp (Y k) 2 P := (memLp_finsetSum _ fun i _ ↦ hmem i).const_mul _
-  have hYm (k : ℕ) : P[Y k] = 0 := by
-    simp only [Y, integral_const_mul]
-    rw [integral_finsetSum _ fun i _ ↦ (hmem i).integrable one_le_two]
-    simp [(hid _).integral_eq, hm]
-  have hYv (k : ℕ) : Var[Y k; P] = Var[X 0; P] * (N k / L k) := by
-    have hsum : Var[fun ω ↦ ∑ i ∈ Finset.range (N k), X i ω; P] = N k * Var[X 0; P] := by
-      rw [← Finset.sum_fn, IndepFun.variance_sum (fun i _ ↦ hmem i)
-        fun i _ j _ hij ↦ hX.indepFun hij]
-      simp [(hid _).variance_eq]
-    rw [variance_const_mul, hsum, inv_pow, sq_sqrt (Nat.cast_nonneg _)]
-    ring
-  filter_upwards [TauCeti.Probability.ae_tendsto_sub_integral_of_summable_variance hY
-    (by simpa only [hYv] using hNL.mul_left _)] with ω hω
-  simp only [hYm, sub_zero] at hω
-  filter_upwards [hω.abs.eventually (gt_mem_nhds (by simp : |(0 : ℝ)| < 1)), hL] with k hk hLk
-  have hs : 0 < √(L k : ℝ) := by positivity
-  rwa [abs_mul, abs_of_pos (inv_pos.2 hs), inv_mul_lt_one₀ hs] at hk
-
 /-- The probabilities that the sums over the stages exceed `M k * (u √(L k))` have an infinite sum,
 for i.i.d. variables of mean `0` and variance `v ≠ 0`, if `q < P(N(0, v) > u)` and
 `∑ k, q ^ M k = ∞`. -/
@@ -327,14 +298,22 @@ private lemma ae_frequently_lt_sum_stage (hX : iIndepFun X P)
     rw [← tsum_measure_stage_eq_top hX hid hv hm hM hL hq0 hq hqM]
     exact tsum_congr fun k ↦
       (hX.identDistrib_finsetSum_of_card_eq hid (by simp [S])).measure_mem_eq measurableSet_Ioi
+  -- the sum of the terms before the stage `k`, divided by `√(L k)`, tends to `0`
+  have hL2 : MemLp (X 0) 2 P := memLp_two_of_variance_ne_zero (hmX 0).aestronglyMeasurable hv
+  have hstart := ae_tendsto_inv_mul_sum_sub_of_summable_variance (s := fun k ↦ Finset.range (N k))
+    (b := fun k ↦ √(L k)) (fun i ↦ (hid i).memLp_iff.2 hL2) (fun i j hij ↦ hX.indepFun hij) (by
+      simpa [(hid _).variance_eq, mul_div_right_comm] using hNL.mul_right Var[X 0; P])
   filter_upwards [(hX.iIndepFun_finsetSum₀ hS hmX).ae_frequently_mem_of_tsum_eq_top
       (fun k ↦ Finset.aemeasurable_fun_sum _ fun i _ ↦ hmX i) (fun _ ↦ measurableSet_Ioi) hsum,
-    ae_eventually_abs_sum_lt hX hid (memLp_two_of_variance_ne_zero (hmX 0).aestronglyMeasurable hv)
-      hm (hL.eventually_gt_atTop 0) hNL] with ω hω1 hω2
-  refine (hω1.and_eventually hω2).mono fun k ⟨h1, h2⟩ ↦ ?_
+    hstart] with ω hω1 hω2
+  refine (hω1.and_eventually ((hω2.eventually (lt_mem_nhds neg_one_lt_zero)).and
+    (hL.eventually_gt_atTop 0))).mono fun k ⟨h1, h2, hLk⟩ ↦ ?_
+  have hs : 0 < √(L k : ℝ) := by positivity
+  simp only [(hid _).integral_eq, hm, sub_zero] at h2
+  rw [inv_mul_eq_div, lt_div_iff₀ hs] at h2
   rw [mem_Ioi] at h1
   rw [← Finset.sum_range_add_sum_Ico _ (Nat.le_add_right (N k) (M k * L k))]
-  linarith [(abs_lt.1 h2).1]
+  linarith
 
 /-! ### The lower half of the law of the iterated logarithm -/
 

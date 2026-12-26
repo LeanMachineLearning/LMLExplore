@@ -19,10 +19,11 @@ import LMLExplore.Probability.BorelCantelli
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.Indicator
 import TauCeti.Probability.Independence.InfinitePi
+import TauCeti.Probability.Moments.Variance
 import TauCeti.Probability.StrongLaw
 
 /-!
-# The strong law with an infinite mean, its converse, and products of i.i.d. factors
+# Strong laws: infinite means, the converse, normalized sums, and products of i.i.d. factors
 
 Under `Measure.infinitePi (fun _ : ℕ ↦ μ)`, the coordinates are i.i.d. of law `μ`, so Tau Ceti's
 strong laws `TauCeti.Probability.strong_law_ae_infinitePi` (finite mean) and
@@ -35,6 +36,11 @@ real normed space whose common law is not integrable have averages that diverge 
 since `∫⁻ ‖X 0‖ ≤ ∑' n, P (n < ‖X 0‖)` (`MeasureTheory.lintegral_enorm_le_tsum_measure_lt`), the
 independent events `{n < ‖X n‖}` have probabilities that are not summable, so infinitely many of
 them occur (the second Borel–Cantelli lemma), while convergent averages force `(1/n) • X n → 0`.
+
+**Normalized sums over finite sets.** For pairwise independent, square integrable real random
+variables `X i`, finite sets `s k` of indices and real numbers `b k`, the centered sums
+`∑ i ∈ s k, (X i - E[X i])` divided by `b k` tend to `0` almost surely if their variances
+`(∑ i ∈ s k, Var[X i]) / b k ^ 2` are summable. The variables need not be identically distributed.
 
 **Products of i.i.d. factors.** For pairwise independent, identically distributed factors
 `X k : Ω → ℝ≥0∞`, the strong law for their logarithms gives the almost sure growth rate of the
@@ -59,6 +65,9 @@ the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-int
 * `ProbabilityTheory.ae_tendsto_average_add_atTop_infinitePi`: if `ψ` is integrable and `χ` is
   measurable, with a negative part of finite mean and a positive part of infinite mean, then
   almost surely the averages of `ψ (x i) + χ (x i)` tend to `+∞`.
+* `ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance`: for pairwise independent,
+  square integrable `X i`, if `∑ k, (∑ i ∈ s k, Var[X i]) / b k ^ 2` converges, then almost surely
+  `(1 / b k) ∑ i ∈ s k, (X i - E[X i]) → 0`.
 * `ProbabilityTheory.ae_eintegral_log_le_liminf_log_prod_div`: almost surely,
   `∫ᵉ log (X 0) ≤ liminf (1/n) log (∏ k < n, X k)`, with no integrability assumption.
 * `ProbabilityTheory.ae_limsup_log_prod_div_le_eintegral_log`: almost surely,
@@ -87,6 +96,11 @@ finiteness of the mean of the negative part of the logarithm. The upper bound is
 for the inverses `(X k)⁻¹`, whose logarithms are `-log (X k)`. Independence is only used through
 the strong law, so pairwise independence suffices, and no measurability of the factors is
 assumed beyond the almost everywhere measurability that their identical distribution carries.
+
+`ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance` generalizes a step of the proof
+in `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the variables are i.i.d. and the sets are
+initial segments of `ℕ`.
 
 ## References
 
@@ -153,6 +167,26 @@ theorem ae_not_tendsto_average_of_not_integrable {Ω E : Type*} {mΩ : Measurabl
   have hpos : (0 : ℝ) < n := Nat.cast_pos.2 (Nat.pos_of_ne_zero hn0)
   rw [norm_smul, norm_inv, Real.norm_natCast, inv_mul_lt_one₀ hpos] at hnY
   exact lt_asymm hn hnY
+
+/-- For pairwise independent, square integrable real random variables `X i`, finite sets `s k` of
+indices and real numbers `b k`, almost surely `(1 / b k) ∑ i ∈ s k, (X i - E[X i])` tends to `0`
+as `k → ∞`, if the variances `(∑ i ∈ s k, Var[X i]) / b k ^ 2` of these sums are summable. -/
+theorem ae_tendsto_inv_mul_sum_sub_of_summable_variance {Ω ι : Type*} {mΩ : MeasurableSpace Ω}
+    {μ : Measure Ω} [IsFiniteMeasure μ] {X : ι → Ω → ℝ} (hX : ∀ i, MemLp (X i) 2 μ)
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ) {s : ℕ → Finset ι} {b : ℕ → ℝ}
+    (hvar : Summable fun k ↦ (∑ i ∈ s k, Var[X i; μ]) / b k ^ 2) :
+    ∀ᵐ ω ∂μ, Tendsto (fun k ↦ (b k)⁻¹ * ∑ i ∈ s k, (X i ω - μ[X i])) atTop (𝓝 0) := by
+  have hY (k : ℕ) : MemLp (fun ω ↦ (b k)⁻¹ * ∑ i ∈ s k, X i ω) 2 μ :=
+    (memLp_finsetSum _ fun i _ ↦ hX i).const_mul _
+  have hYv (k : ℕ) :
+      Var[fun ω ↦ (b k)⁻¹ * ∑ i ∈ s k, X i ω; μ] = (∑ i ∈ s k, Var[X i; μ]) / b k ^ 2 := by
+    rw [variance_const_mul, ← Finset.sum_fn, IndepFun.variance_sum (fun i _ ↦ hX i)
+      fun i _ j _ hij ↦ hindep hij, inv_pow, inv_mul_eq_div]
+  filter_upwards [TauCeti.Probability.ae_tendsto_sub_integral_of_summable_variance hY
+    (by simpa only [hYv] using hvar)] with ω hω
+  refine hω.congr fun k ↦ ?_
+  rw [integral_const_mul, integral_finsetSum _ fun i _ ↦ (hX i).integrable one_le_two,
+    Finset.sum_sub_distrib, mul_sub]
 
 /-- The truncations of an integrable function tend to it in `L¹`: `∫ |f - truncation f A| → 0`
 as `A → ∞`, by dominated convergence (compare `tendsto_integral_truncation`). -/
