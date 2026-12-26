@@ -51,8 +51,8 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
 /-- **Experts for arms with vector statistics** [EVR26, Note 71]. For a task with at least one arm
 and a nonempty countable set of answers, whose arms are at the models of `S` in exponential families
 with measurable vector statistics, with natural parameters in the interior, let the alternatives to
-every answer be in `S`. Some sequence of experts, depending on the task and the statistics only,
-determines `D*` at every model of `S`, for every answer. -/
+every answer be in `S`. Some sequence of experts determines `D*` at every model of `S`, for every
+answer. -/
 theorem exists_isExpert_determinesDesignRate_vecExpFamily [Nonempty α] [Countable ℐ] [Nonempty ℐ]
     (hT : ∀ a, Measurable (T a))
     (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
