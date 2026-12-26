@@ -49,11 +49,11 @@ theorem iSup_apply_of_directed (h : Directed (· ≤ ·) μs) {s : Set α} (hs :
   exact le_antisymm ((hρ s).trans_eq (Measure.ofMeasurable_apply s hs))
     (iSup_le fun i ↦ le_iSup μs i s)
 
-/-- If a monotone family of measures `μs i` converges to `μ` on every measurable set, then
-`μs i ≤ μ` for every `i`. -/
-theorem le_of_monotone_of_tendsto [SemilatticeSup ι] {μ : Measure α} (hμs : Monotone μs)
-    (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) atTop (𝓝 (μ s))) (i : ι) :
-    μs i ≤ μ :=
+/-- If a monotone family of measures `μs i`, indexed by a directed preorder, converges to `μ` on
+every measurable set, then `μs i ≤ μ` for every `i`. -/
+theorem le_of_monotone_of_tendsto [Preorder ι] [IsDirectedOrder ι] {μ : Measure α}
+    (hμs : Monotone μs) (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) atTop (𝓝 (μ s)))
+    (i : ι) : μs i ≤ μ :=
   Measure.le_iff.2 fun s hs ↦ Monotone.ge_of_tendsto (fun _ _ hij ↦ hμs hij s) (hμ s hs) i
 
 end MeasureTheory.Measure

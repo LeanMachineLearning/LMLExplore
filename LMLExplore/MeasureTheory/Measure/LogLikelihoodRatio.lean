@@ -21,9 +21,11 @@ mean at most the mass of `ν`. For probability measures, the mean of `|llr μ ν
 `(klDiv μ ν).toReal + 2`: a bound on the relative entropy controls the whole log-likelihood
 ratio in `L¹`, not only its mean.
 
-For `μ ≪ ν`, the log-likelihood ratio `llr μ ν` decreases when `ν` increases. For a finite `ν`, its
-negative part has a finite mean under `μ`, so that it is integrable as soon as it is at most an
-integrable function.
+For an s-finite `μ` with `μ ≪ ν`, the log-likelihood ratio `llr μ ν` decreases when `ν` increases,
+below a σ-finite measure. For a finite `ν`, its negative part has a finite mean under `μ`, so that
+it is integrable as soon as it is at most an integrable function. Both statements only need a
+Lebesgue decomposition of `μ` with respect to the larger, respectively the finite, reference
+measure, which every s-finite measure has.
 
 For `μ ≪ ν`, the log-likelihood ratio, as an extended real, is `μ`-almost everywhere the extended
 logarithm `ENNReal.log` of the Radon-Nikodym derivative, which is how expected logarithms of
@@ -34,16 +36,19 @@ against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `Ta
 
 ## Main statements
 
-* `MeasureTheory.integral_abs_llr_le`:
-  `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
+* `MeasureTheory.integral_abs_llr_le`: for a σ-finite `μ` and a finite `ν` with `μ ≪ ν` and
+  `llr μ ν` integrable under `μ`, `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
 * `MeasureTheory.llr_anti_right`: `llr μ ν' ≤ llr μ ν`, `μ`-almost everywhere, when `μ ≪ ν ≤ ν'`
-  with `ν'` σ-finite.
-* `MeasureTheory.integrable_llr_of_ae_le`: for a finite `ν` with `μ ≪ ν`, `llr μ ν` is integrable
-  under `μ` when it is `μ`-almost everywhere at most an integrable function.
+  with `ν'` σ-finite, for a `μ` that has a Lebesgue decomposition with respect to `ν'`.
+* `MeasureTheory.integrable_llr_of_ae_le`: for a finite `ν` with `μ ≪ ν` and with respect to which
+  `μ` has a Lebesgue decomposition, `llr μ ν` is integrable under `μ` when it is `μ`-almost
+  everywhere at most an integrable function.
 * `MeasureTheory.coe_llr_ae_eq_log_rnDeriv`: `llr μ ν = ENNReal.log (μ.rnDeriv ν)` in `EReal`,
-  `μ`-almost everywhere, when `μ ≪ ν`.
+  `μ`-almost everywhere, when `μ ≪ ν`, for a σ-finite `μ` that has a Lebesgue decomposition with
+  respect to `ν`.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
-  `μ`-almost everywhere, when `μ ≪ ν.withDensity f`.
+  `μ`-almost everywhere, when `μ ≪ ν.withDensity f`, for σ-finite `μ`, `ν` and `ν.withDensity f`
+  and an almost everywhere measurable `f`.
 
 ## Implementation notes
 

@@ -17,12 +17,12 @@ import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.IntegralRPowRNDeri
 /-!
 # Radon–Nikodym derivatives as ratios of densities, and affinities
 
-For measures `μ`, `ν` and `ξ` with `ν ≪ ξ`, the Radon–Nikodym derivative `μ.rnDeriv ν` is
-`ν`-almost everywhere the ratio `μ.rnDeriv ξ / ν.rnDeriv ξ` of the densities of `μ` and `ν` with
-respect to `ξ`. Mathlib's `MeasureTheory.Measure.rnDeriv_eq_div` also assumes `μ ≪ ξ`; this is
-not needed, since the part of `μ` that is singular with respect to `ξ` is also singular with
-respect to `ν`. This is the form in which likelihood ratios are computed from densities with
-respect to a reference measure that need not dominate the alternative.
+For an s-finite measure `μ` and σ-finite measures `ν` and `ξ` with `ν ≪ ξ`, the Radon–Nikodym
+derivative `μ.rnDeriv ν` is `ν`-almost everywhere the ratio `μ.rnDeriv ξ / ν.rnDeriv ξ` of the
+densities of `μ` and `ν` with respect to `ξ`. Mathlib's `MeasureTheory.Measure.rnDeriv_eq_div` also
+assumes `μ ≪ ξ`; this is not needed, since the part of `μ` that is singular with respect to `ξ` is
+also singular with respect to `ν`. This is the form in which likelihood ratios are computed from
+densities with respect to a reference measure that need not dominate the alternative.
 
 Dividing instead by an upper envelope `f` of the density of `ν` can only decrease the ratio: it is
 `ν`-almost everywhere at most `μ.rnDeriv ν`. This is the domination behind universal inference,
@@ -31,8 +31,10 @@ members.
 
 For σ-finite measures, the density `ν.rnDeriv ξ` is monotone in `ν`, and the density `μ.rnDeriv ν`
 is antitone in the reference measure `ν`. Along an increasing sequence of measures `νs n` with a
-σ-finite setwise limit `ν`, the densities `(νs n).rnDeriv ξ` converge almost everywhere to
-`ν.rnDeriv ξ`, and the densities `μ.rnDeriv (νs n)` converge almost everywhere to `μ.rnDeriv ν`.
+σ-finite setwise limit `ν`, the densities `(νs n).rnDeriv ξ` with respect to a σ-finite measure `ξ`
+converge `ξ`-almost everywhere to `ν.rnDeriv ξ`, and the densities `μ.rnDeriv (νs n)` of a measure
+`μ` that has a Lebesgue decomposition with respect to `ν` (always, for an s-finite `μ`) converge
+`ν`-almost everywhere to `μ.rnDeriv ν`.
 
 The affinity of order `a` between `μ` and `ν` is `∫⁻ (dμ/dν) ^ a dν`. For `a < 1` and
 `ν = μ.withDensity f` with `f` almost everywhere finite, it is `∫⁻ f ^ (1 - a) dμ`. For
@@ -46,30 +48,34 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 * `MeasureTheory.Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero`: for `μ ≪ ξ`, if the density
   of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then `μ ≪ ν`.
-* `MeasureTheory.Measure.rnDeriv_eq_div'`: for `ν ≪ ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
+* `MeasureTheory.Measure.rnDeriv_eq_div'`: for σ-finite `ν` and `ξ` with `ν ≪ ξ` and a `μ`
+  that has a Lebesgue decomposition with respect to `ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
-* `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for `ν ≪ ξ` and `ν.rnDeriv ξ ≤ f`
-  `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
-* `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
-  `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for the same measures and
+  `ν.rnDeriv ξ ≤ f` `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
+* `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for a σ-finite `ν` and
+  `μ ≤ ν.withDensity f`, `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
 * `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
   σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
-* `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
-  in the measure, below a σ-finite measure.
+* `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to a σ-finite
+  measure `ξ` is monotone in the measure, below a σ-finite measure.
 * `MeasureTheory.Measure.rnDeriv_anti_right`: the density of `μ` is antitone in the reference
   measure, below a σ-finite measure `ξ` with respect to which `μ` has a Lebesgue decomposition.
 * `MeasureTheory.Measure.tendsto_rnDeriv_of_monotone`: along an increasing sequence of measures
-  `νs n` with a σ-finite setwise limit `ν`, `(νs n).rnDeriv ξ` tends to `ν.rnDeriv ξ`, `ξ`-a.e.
-* `MeasureTheory.Measure.tendsto_rnDeriv_right_of_monotone`: along the same sequence,
-  `μ.rnDeriv (νs n)` tends to `μ.rnDeriv ν`, `ν`-a.e.
+  `νs n` with a σ-finite setwise limit `ν`, and for a σ-finite `ξ`, `(νs n).rnDeriv ξ` tends to
+  `ν.rnDeriv ξ`, `ξ`-a.e.
+* `MeasureTheory.Measure.tendsto_rnDeriv_right_of_monotone`: along the same sequence, for a
+  `μ` that has a Lebesgue decomposition with respect to `ν`, `μ.rnDeriv (νs n)` tends to
+  `μ.rnDeriv ν`, `ν`-a.e.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
   finite measures, with finite weights, is the mixture of the densities.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul_self`: the density of a mixture `a • ν + b • μ` of
   finite measures with respect to its component `ν` is `a + b * μ.rnDeriv ν`.
-* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for an almost everywhere finite
-  density `f` and `a < 1`, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`,
-  the affinity of order `a` between `μ` and a measure with a density with respect to it.
-* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`: for `a ∈ (0, 1)`,
+* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for a σ-finite `μ`, an almost
+  everywhere measurable and finite density `f` and `a < 1`,
+  `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`, the affinity of order `a`
+  between `μ` and a measure with a density with respect to it.
+* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`: for σ-finite `μ` and `ν` and `a ∈ (0, 1)`,
   `∫⁻ (dμ/dν) ^ a dν = ∫⁻ (dν/dμ) ^ (1 - a) dμ`, the symmetry of the affinity.
 * `MeasureTheory.Measure.eq_of_isMaxOn_lintegral_rpow_rnDeriv`: for `a ∈ (0, 1)` and a finite
   measure `ν`, the affinity `ρ ↦ ∫⁻ (dρ/dν) ^ a dν` has at most one maximizer over a convex set of
