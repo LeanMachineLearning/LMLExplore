@@ -11,6 +11,7 @@ import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Identification.SampleComplexity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+import LMLExplore.SequentialLearning.SumRewards
 import Mathlib.Analysis.Complex.ExponentialBounds
 import TauCeti.MeasureTheory.Integral.Exp.Decay
 import TauCeti.MeasureTheory.Integral.Pi
@@ -155,20 +156,27 @@ lemma exp_estimationTest_of_forall_le (hρ : 0 < ρ) (hb : 0 < b)
     field_simp [(hN c).ne']
   rw [hS, abs_mul, abs_of_pos (hN c), div_mul_eq_mul_div]
 
+omit [Fintype α] in
+/-- The noise term `|S_c - N_c μ_c| / √b` of the arm `c` is jointly measurable in the vector of
+means and the history. -/
+private lemma measurable_abs_sumRewards'_sub_div_sqrt [MeasurableSingletonClass α] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {f : Ω → α → ℝ} {g : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hf : Measurable f)
+    (hg : Measurable g) (c : α) : Measurable fun ω ↦
+      |sumRewards' (g ω).1 (g ω).2 c - pullCount' (g ω).1 (g ω).2 c * f ω c| / √b := by
+  have h1 : Measurable fun ω ↦ sumRewards' (g ω).1 (g ω).2 c :=
+    (measurable_sigma_sumRewards' c).comp hg
+  have h2 : Measurable fun ω ↦ pullCount' (g ω).1 (g ω).2 c :=
+    (measurable_sigma_pullCount' c).comp hg
+  fun_prop
+
 /-- The estimation test is jointly measurable in the vector of means and the history. -/
 @[fun_prop]
 lemma _root_.Measurable.estimationTest [MeasurableSingletonClass α] {Ω : Type*}
     {mΩ : MeasurableSpace Ω} {f : Ω → α → ℝ} {g : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hf : Measurable f)
     (hg : Measurable g) : Measurable fun ω ↦ estimationTest ρ b (f ω) (g ω) := by
-  have h (c : α) : Measurable fun ω ↦
-      |sumRewards' (g ω).1 (g ω).2 c - pullCount' (g ω).1 (g ω).2 c * f ω c| / √b := by
-    have h1 : Measurable fun ω ↦ sumRewards' (g ω).1 (g ω).2 c :=
-      (measurable_sigma_sumRewards' c).comp hg
-    have h2 : Measurable fun ω ↦ pullCount' (g ω).1 (g ω).2 c :=
-      (measurable_sigma_pullCount' c).comp hg
-    fun_prop
-  exact ((measurable_const.sub (Finset.measurable_sum _ fun c _ ↦ h c)).indicator
-    (hg (measurableSet_forall_le_pullCount' (ρ * b))) :)
+  exact ((measurable_const.sub (Finset.measurable_sum _ fun c _ ↦
+    measurable_abs_sumRewards'_sub_div_sqrt hf hg c)).indicator
+      (hg (measurableSet_forall_le_pullCount' (ρ * b))) :)
 
 /-! ### The average of the exponential of the test over the means -/
 
@@ -263,7 +271,7 @@ omit m𝓞 mα in
 /-- For `K` arms, the estimation test is at least
 `(K / 2) log b - ∑ c, |S_c - N_c μ_c| / √b`, minus `(K / 2) log b` if some arm was pulled less than
 `ρ b` times. -/
-lemma sub_indicator_sub_sum_le_estimationTest (x : Σ n : ℕ, Hist 𝓞 α ℝ n) :
+private lemma sub_indicator_sub_sum_le_estimationTest (x : Σ n : ℕ, Hist 𝓞 α ℝ n) :
     Fintype.card α * (Real.log b / 2) - {x : Σ n : ℕ, Hist 𝓞 α ℝ n |
         ∀ c, ρ * b ≤ pullCount' x.1 x.2 c}ᶜ.indicator
           (fun _ ↦ Fintype.card α * (Real.log b / 2)) x -
@@ -273,29 +281,30 @@ lemma sub_indicator_sub_sum_le_estimationTest (x : Σ n : ℕ, Hist 𝓞 α ℝ 
   · rw [estimationTest_of_not_forall_le h, Set.indicator_of_mem h, sub_self, zero_sub]
     exact neg_nonpos.2 (sum_nonneg fun c _ ↦ by positivity)
 
-/-- For `b ≥ 1`, the estimation test of `μ` on a random history with numbers of pulls `N_c` and sums
-of rewards `S_c` is integrable if `|S_c - N_c μ_c| / √b` has a finite mean for every arm `c`. -/
+omit [Fintype α] in
+/-- The noise term `|S_c - N_c μ_c| / √b` of the arm `c` on a random history is integrable if it has
+a finite mean. -/
+private lemma integrable_abs_sumRewards'_sub_div_sqrt [MeasurableSingletonClass α] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} {H : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hH : Measurable H)
+    {c : α} (hS : ∫⁻ ω, ENNReal.ofReal
+      (|sumRewards' (H ω).1 (H ω).2 c - pullCount' (H ω).1 (H ω).2 c * μ c| / √b) ∂P ≠ ∞) :
+    Integrable (fun ω ↦
+      |sumRewards' (H ω).1 (H ω).2 c - pullCount' (H ω).1 (H ω).2 c * μ c| / √b) P :=
+  (lintegral_ofReal_ne_top_iff_integrable
+    (measurable_abs_sumRewards'_sub_div_sqrt measurable_const hH c).aestronglyMeasurable
+    (ae_of_all _ fun ω ↦ by positivity)).1 hS
+
+/-- The estimation test of `μ` on a random history with numbers of pulls `N_c` and sums of rewards
+`S_c` is integrable if `|S_c - N_c μ_c| / √b` has a finite mean for every arm `c`. -/
 lemma integrable_estimationTest [MeasurableSingletonClass α] {Ω : Type*} {mΩ : MeasurableSpace Ω}
     {P : Measure Ω} [IsFiniteMeasure P] {H : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hH : Measurable H)
-    (hb : 1 ≤ b) (hS : ∀ c, ∫⁻ ω, ENNReal.ofReal
+    (hS : ∀ c, ∫⁻ ω, ENNReal.ofReal
       (|sumRewards' (H ω).1 (H ω).2 c - pullCount' (H ω).1 (H ω).2 c * μ c| / √b) ∂P ≠ ∞) :
-    Integrable (fun ω ↦ estimationTest ρ b μ (H ω)) P := by
-  set Y : α → Ω → ℝ :=
-    fun c ω ↦ |sumRewards' (H ω).1 (H ω).2 c - pullCount' (H ω).1 (H ω).2 c * μ c| / √b
-  have hYm (c : α) : Measurable (Y c) :=
-    (by fun_prop : Measurable fun x : Σ n : ℕ, Hist 𝓞 α ℝ n ↦
-      |sumRewards' x.1 x.2 c - pullCount' x.1 x.2 c * μ c| / √b).comp hH
-  have hY0 (c : α) : 0 ≤ᵐ[P] Y c := ae_of_all _ fun ω ↦ by positivity
-  have hY (c : α) : Integrable (Y c) P :=
-    (lintegral_ofReal_ne_top_iff_integrable (hYm c).aestronglyMeasurable (hY0 c)).1 (hS c)
-  -- the test is between two integrable functions
-  exact integrable_of_le_of_le (measurable_const.estimationTest hH).aestronglyMeasurable
-    (ae_of_all _ fun ω ↦ sub_indicator_sub_sum_le_estimationTest (H ω))
-    (ae_of_all _ fun ω ↦ estimationTest_le hb)
-    (((integrable_const _).sub ((integrable_const _).indicator
-      (hH (measurableSet_forall_le_pullCount' _).compl))).sub
-        (integrable_finsetSum _ fun c _ ↦ hY c))
-    (integrable_const _)
+    Integrable (fun ω ↦ estimationTest ρ b μ (H ω)) P :=
+  -- by definition, the test is an indicator function composed with `H`
+  (((integrable_const _).sub (integrable_finsetSum _ fun c _ ↦
+    integrable_abs_sumRewards'_sub_div_sqrt hH (hS c))).indicator
+      (hH (measurableSet_forall_le_pullCount' (ρ * b))) :)
 
 /-- **The expectation of the estimation test.** Let `H` be a random history with `K` arms on a
 probability space, with numbers of pulls `N_c` and sums of rewards `S_c`, and let `b ≥ 1`. Suppose
@@ -318,16 +327,12 @@ theorem le_integral_estimationTest [MeasurableSingletonClass α] {Ω : Type*}
     fun c ω ↦ |sumRewards' (H ω).1 (H ω).2 c - pullCount' (H ω).1 (H ω).2 c * μ c| / √b
   have hC : MeasurableSet C := hH (measurableSet_forall_le_pullCount' _).compl
   -- Step 1: the noise terms are integrable, with integrals at most `1 + R c`
-  have hYm (c : α) : Measurable (Y c) :=
-    (by fun_prop : Measurable fun x : Σ n : ℕ, Hist 𝓞 α ℝ n ↦
-      |sumRewards' x.1 x.2 c - pullCount' x.1 x.2 c * μ c| / √b).comp hH
-  have hY0 (c : α) : 0 ≤ᵐ[P] Y c := ae_of_all _ fun ω ↦ by positivity
   have hRtop (c : α) : 1 + R c ≠ ∞ := ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top, hR c⟩
   have hYi (c : α) : Integrable (Y c) P :=
-    (lintegral_ofReal_ne_top_iff_integrable (hYm c).aestronglyMeasurable (hY0 c)).1
-      (ne_top_of_le_ne_top (hRtop c) (hS c))
+    integrable_abs_sumRewards'_sub_div_sqrt hH (ne_top_of_le_ne_top (hRtop c) (hS c))
   have hYle (c : α) : ∫ ω, Y c ω ∂P ≤ 1 + (R c).toReal := by
-    rw [integral_eq_lintegral_of_nonneg_ae (hY0 c) (hYm c).aestronglyMeasurable,
+    rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun ω ↦ by positivity)
+        (hYi c).aestronglyMeasurable,
       ← ENNReal.toReal_one, ← ENNReal.toReal_add ENNReal.one_ne_top (hR c)]
     exact ENNReal.toReal_mono (hRtop c) (hS c)
   -- Step 2: the test is at least `L - L 𝟙_C - ∑ c, Y c`
@@ -336,7 +341,7 @@ theorem le_integral_estimationTest [MeasurableSingletonClass α] {Ω : Type*}
   have hsum : Integrable (fun ω ↦ ∑ c, Y c ω) P := integrable_finsetSum _ fun c _ ↦ hYi c
   have hlow (ω : Ω) : L - C.indicator (fun _ ↦ L) ω - ∑ c, Y c ω ≤ estimationTest ρ b μ (H ω) :=
     sub_indicator_sub_sum_le_estimationTest (H ω)
-  refine le_trans ?_ (integral_mono (hLC.sub hsum) (integrable_estimationTest hH hb fun c ↦
+  refine le_trans ?_ (integral_mono (hLC.sub hsum) (integrable_estimationTest hH fun c ↦
     ne_top_of_le_ne_top (hRtop c) (hS c)) hlow)
   -- Step 3: the integral of the lower bound
   have h1 : P.real C * L ≤ K * (K + 1) := by
@@ -365,8 +370,9 @@ omit m𝓞 mα in
 Let `b ≥ 0`, and let `E` be a measurable event with `P(E) ≥ 1 - exp (-b)` and
 `P(E, N_c < ρ b) ≤ exp (-b / 4)` for every arm `c`. Then some arm was pulled less than `ρ b` times
 with probability at most `(K + 1) exp (-b / 4)`. -/
-lemma measureReal_preimage_compl_forall_le_pullCount'_le {Ω : Type*} {mΩ : MeasurableSpace Ω}
-    {P : Measure Ω} [IsProbabilityMeasure P] {H : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hb : 0 ≤ b)
+private lemma measureReal_preimage_compl_forall_le_pullCount'_le {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+    {H : Ω → Σ n : ℕ, Hist 𝓞 α ℝ n} (hb : 0 ≤ b)
     {E : Set Ω} (hE : MeasurableSet E) (hPE : 1 - Real.exp (-b) ≤ P.real E)
     (hN : ∀ c, P.real {ω ∈ E | (pullCount' (H ω).1 (H ω).2 c : ℝ) < ρ * b} ≤ Real.exp (-b / 4)) :
     P.real (H ⁻¹' {x | ∀ c, ρ * b ≤ pullCount' x.1 x.2 c}ᶜ) ≤
@@ -453,7 +459,7 @@ theorem ofReal_le_sum_mul_add_lintegral_exp_estimationTest
       ← hA.lintegral_pullCount_eq_lintegral_pullCount', mul_comm (ENNReal.ofReal _)] at h
     rwa [← fst_histOutputMeasure, Measure.fst, lintegral_map (by fun_prop) measurable_fst] at h
   have hGi : Integrable (fun p ↦ estimationTest ρ b μ p.1) P :=
-    integrable_estimationTest measurable_fst hb fun c ↦
+    integrable_estimationTest measurable_fst fun c ↦
       ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top, hR' c⟩) (hS c)
   have hG := le_integral_estimationTest measurable_fst hb
     (measureReal_preimage_compl_forall_le_pullCount'_le (zero_le_one.trans hb) hE hPE hN) hR' hS

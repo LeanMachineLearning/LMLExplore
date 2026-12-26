@@ -10,6 +10,7 @@ public import LeanMachineLearning.SequentialLearning.SumRewards
 public import Mathlib.Probability.Moments.SubGaussian
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Moments.SubGaussian.Basic
+import LMLExplore.SequentialLearning.SumRewards
 
 /-!
 # The noise of an arm at the stopping time of a bandit run
@@ -29,11 +30,6 @@ the noise must first be shown to be square integrable at a random time.
 
 ## Main statements
 
-* `LMLExplore.sum_ite_action_eq_mul_sumRewards'_sub_sub`: the sum over the rounds of a history of
-  `θ (y - m) - w` at the pulls of the arm `c`, as a function of the number of pulls and the sum of
-  the rewards of `c`.
-* `Learning.measurable_sigma_sumRewards'`: the sum of the rewards of an arm in a history of variable
-  length is measurable.
 * `Learning.setLIntegral_stoppedHistMeasure_exp_sumRewards'_sub_le_one`: for a sub-Gaussian arm,
   `E[exp (θ M - N_c(τ) v θ² / 2); τ < ∞] ≤ 1`.
 * `Learning.setLIntegral_stoppedHistMeasure_abs_sumRewards'_sub_div_le`: for a sub-Gaussian arm and
@@ -46,36 +42,11 @@ open MeasureTheory ProbabilityTheory Learning Finset
 
 open scoped ENNReal NNReal
 
-namespace LMLExplore
-
-/-- The sum over the rounds of a history of `θ (y - m) - w` at the pulls of the arm `c`, with
-observations `y`, is `θ (S_c - N_c m) - N_c w` for the number of pulls `N_c` and the sum of the
-rewards `S_c` of `c`. -/
-lemma sum_ite_action_eq_mul_sumRewards'_sub_sub {𝓞 α : Type*} [DecidableEq α] {n : ℕ}
-    (h : Hist 𝓞 α ℝ n) (c : α) (m θ w : ℝ) :
-    ∑ t, (if (h t).action = c then θ * ((h t).feedback - m) - w else 0) =
-      θ * (sumRewards' n h c - pullCount' n h c * m) - pullCount' n h c * w := by
-  rw [sumRewards', pullCount'_eq_sum]
-  push_cast
-  simp only [sum_mul, ← sum_sub_distrib, mul_sum]
-  refine sum_congr rfl fun t _ ↦ ?_
-  split_ifs <;> simp
-
-end LMLExplore
-
 namespace Learning
 
 open LMLExplore
 
 variable {α : Type*} {mα : MeasurableSpace α} [DecidableEq α] [MeasurableSingletonClass α]
-
-/-- The sum of the rewards of the arm `c` in a history of variable length is a measurable function
-of the history. -/
-@[fun_prop]
-lemma measurable_sigma_sumRewards' {𝓞 𝓨 : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓨 : MeasurableSpace 𝓨}
-    [AddCommMonoid 𝓨] [MeasurableAdd₂ 𝓨] (c : α) :
-    Measurable fun x : Σ n : ℕ, Hist 𝓞 α 𝓨 n ↦ sumRewards' x.1 x.2 c :=
-  measurable_sigma fun n ↦ measurable_sumRewards' n c
 
 variable {κ : Kernel α ℝ} [IsMarkovKernel κ] {alg : Algorithm Unit α ℝ}
   {S : Set (Σ n : ℕ, Hist Unit α ℝ n)} {c : α} {m : ℝ} {v : ℝ≥0}
