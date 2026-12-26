@@ -69,6 +69,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `μ.rnDeriv (ν + ν')` is `μ`-a.e. equal to `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
   σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
+* `MeasureTheory.Measure.rnDeriv_add_rnDeriv_ae_eq_one`: the densities of two σ-finite measures with
+  respect to their sum add up to `1`.
 * `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to a σ-finite
   measure `ξ` is monotone in the measure, below a σ-finite measure.
 * `MeasureTheory.Measure.rnDeriv_anti_right`: the density of `μ` is antitone in the reference
@@ -143,6 +145,13 @@ theorem exists_withDensity_eq_and_withDensity_one_sub_eq (μ ν : Measure α)
   have h_add := withDensity_add_withDensity_one_sub (μ := μ + ν) hh (.of_forall hh1)
   rw [h1] at h_add
   exact ⟨_, hh, hh1, h1, (Measure.add_right_inj μ _ _).1 h_add⟩
+
+/-- The densities of two σ-finite measures with respect to their sum add up to `1`, almost
+everywhere under both. -/
+theorem rnDeriv_add_rnDeriv_ae_eq_one (μ ν : Measure α) [SigmaFinite μ] [SigmaFinite ν] :
+    ∀ᵐ x ∂(μ + ν), μ.rnDeriv (μ + ν) x + ν.rnDeriv (μ + ν) x = 1 := by
+  filter_upwards [rnDeriv_add' μ ν (μ + ν), rnDeriv_self (μ + ν)] with x h1 h2
+  rw [← h2, h1, Pi.add_apply]
 
 /-- If `μ ≪ ξ` and the density of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then
 `μ ≪ ν`. -/
