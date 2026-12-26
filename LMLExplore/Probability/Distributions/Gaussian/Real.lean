@@ -22,6 +22,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
 * `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
   `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
+* `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`, with
+  the integrability statement `LMLExplore.integrable_sub_gaussianReal`.
 * `LMLExplore.integral_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`,
   `𝔼[(X - c) ^ 2] = v + (μ - c) ^ 2`, with the integrability statement
   `LMLExplore.integrable_sub_sq_gaussianReal`.
@@ -133,6 +135,18 @@ lemma _root_.MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal {F : Typ
   refine (((TauCeti.Probability.integrable_gaussianReal_iff_integrable_gaussianPDFReal_smul
     hv).1 hf).locallyIntegrable.continuous_smul hc).congr (ae_of_all _ fun x ↦ ?_)
   simp [inv_smul_smul₀ (gaussianPDFReal_pos μ v x hv).ne']
+
+/-- The difference to any point is integrable under `𝒩(μ, v)`. -/
+lemma integrable_sub_gaussianReal (c : ℝ) :
+    Integrable (fun x ↦ x - c) (gaussianReal μ v) :=
+  ((memLp_id_gaussianReal 1).integrable le_rfl).sub (integrable_const c)
+
+/-- The mean of the difference to any point `c` under `𝒩(μ, v)` is `μ - c`. -/
+@[simp]
+lemma integral_sub_gaussianReal (c : ℝ) :
+    ∫ x, x - c ∂gaussianReal μ v = μ - c := by
+  simpa using integral_sub ((memLp_id_gaussianReal (μ := μ) (v := v) 1).integrable le_rfl)
+    (integrable_const c)
 
 /-- The square of the distance to any point is integrable under `𝒩(μ, v)`. -/
 lemma integrable_sub_sq_gaussianReal (c : ℝ) :

@@ -27,6 +27,7 @@ regression is zero.
 
 ## Main statements
 
+* `ProbabilityTheory.apply_eq_variance_of_apply_eq_covariance`: `L h = Var[L]`, for any measure.
 * `ProbabilityTheory.IsGaussian.eq_zero_of_variance_eq_zero`: if `Var[L] = 0`, then `h = 0`.
 * `ProbabilityTheory.IsGaussian.indepFun_sub_smul`: `L` is independent of the residual
   `x - (L x - P[L]) / Var[L] • h`.
@@ -49,10 +50,20 @@ public section
 
 open MeasureTheory
 
-namespace ProbabilityTheory.IsGaussian
+namespace ProbabilityTheory
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace E] [BorelSpace E]
-  {P : Measure E} [IsGaussian P] {L : StrongDual ℝ E} {h : E}
+  {P : Measure E} {L : StrongDual ℝ E} {h : E}
+
+/-- Let `h` be the vector such that `M h` is the covariance of the continuous linear forms `L` and
+`M` for a measure `P`, for all `M`. Then `L h` is the variance of `L`. -/
+lemma apply_eq_variance_of_apply_eq_covariance (hh : ∀ M : StrongDual ℝ E, M h = cov[L, M; P]) :
+    L h = Var[L; P] := by
+  rw [hh, covariance_self (by fun_prop)]
+
+namespace IsGaussian
+
+variable [IsGaussian P]
 
 /-- Let `h` be the vector such that `M h` is the covariance of the continuous linear forms `L` and
 `M` for the Gaussian law `P`, for all `M`. If `L` has variance zero, then `h = 0`. -/
@@ -72,7 +83,7 @@ of the residual `x - (L x - P[L]) / Var[L] • h`. -/
 theorem indepFun_sub_smul (hh : ∀ M : StrongDual ℝ E, M h = cov[L, M; P]) :
     IndepFun L (fun x ↦ x - ((L x - P[L]) / Var[L; P]) • h) P := by
   set m := P[L]
-  set c := Var[L; P] with hc
+  set c := Var[L; P]
   have hch (M : StrongDual ℝ E) : c⁻¹ * M h * c = M h := by
     by_cases hc0 : c = 0
     · simp [eq_zero_of_variance_eq_zero hh hc0]
@@ -92,7 +103,7 @@ theorem indepFun_sub_smul (hh : ∀ M : StrongDual ℝ E, M h = cov[L, M; P]) :
     have hL2 := memLp_dual P L 2 (by simp)
     rw [h1, h2, covariance_const_mul_left, covariance_fun_sub_right hL2
       (memLp_dual P M 2 (by simp)) (hL2.const_mul _)]
-    rw [covariance_const_mul_right, ← hh, covariance_self (by fun_prop), ← hc, hch]
+    rw [covariance_const_mul_right, ← hh, ← hh, apply_eq_variance_of_apply_eq_covariance hh, hch]
     simp
   have h3 := (hG.indepFun_of_covariance_strongDual hcov).comp
     (φ := id) (ψ := fun y ↦ y + (m / c) • h) (by fun_prop) (by fun_prop)
@@ -113,7 +124,7 @@ theorem exists_measurePreserving_add_smul (hh : ∀ M : StrongDual ℝ E, M h = 
   have hind := indepFun_sub_smul hh
   have hconst : Var[L; P] = 0 → ∀ᵐ x ∂P, L x = P[L] :=
     ae_eq_integral_of_variance_eq_zero (memLp_dual P L 2 (by simp))
-  have hLh : L h = Var[L; P] := by rw [hh, covariance_self (by fun_prop)]
+  have hLh := apply_eq_variance_of_apply_eq_covariance hh
   have hc : 0 ≤ Var[L; P] := variance_nonneg _ _
   set m := P[L]
   set c := Var[L; P]
@@ -143,4 +154,6 @@ theorem exists_measurePreserving_add_smul (hh : ∀ M : StrongDual ℝ E, M h = 
     ext x
     simp
 
-end ProbabilityTheory.IsGaussian
+end IsGaussian
+
+end ProbabilityTheory

@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Calculus.LineDeriv.Basic
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.AbsolutelyContinuousFun
 import Mathlib.Probability.Distributions.Gaussian.Fernique
 import LMLExplore.Analysis.Calculus.LineDeriv.Basic
+import LMLExplore.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.Probability.Distributions.Gaussian.Regression
 import LMLExplore.Probability.Distributions.Gaussian.Tail
 
@@ -69,16 +70,6 @@ namespace ProbabilityTheory
 
 variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
 
-/-- `x ↦ x - m` is integrable for the law `N(m, v)`. -/
-private lemma integrable_sub_gaussianReal (m : ℝ) (v : ℝ≥0) :
-    Integrable (fun x ↦ x - m) (gaussianReal m v) :=
-  ((memLp_id_gaussianReal 1).integrable le_rfl).sub (integrable_const _)
-
-/-- The mean of `x ↦ x - m` for the law `N(m, v)` is zero. -/
-private lemma integral_sub_gaussianReal (m : ℝ) (v : ℝ≥0) :
-    ∫ x, x - m ∂gaussianReal m v = 0 := by
-  simpa [average_eq_integral] using integral_sub_average (gaussianReal m v) id
-
 /-- For the law `N(m, v)` with density `φ`, the integral of `|x - m|` over the points `x` such that
 `s` is between `m` and `x` is `v φ(s)`. -/
 private lemma integral_indicator_abs_sub_gaussianReal (m : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (s : ℝ) :
@@ -100,7 +91,7 @@ private lemma integral_indicator_abs_sub_gaussianReal (m : ℝ) {v : ℝ≥0} (h
   · have hset : {x | s ∈ Ι m x} = Iio s := by ext x; simp [mem_uIoc, hs, hs.not_gt]
     have htot : ∫ x, (x - m) * gaussianPDFReal m v x = 0 := by
       simpa [integral_gaussianReal_eq_integral_smul hv, mul_comm] using
-        integral_sub_gaussianReal m v
+        LMLExplore.integral_sub_gaussianReal (μ := m) (v := v) m
     have hIic := intervalIntegral.integral_Iic_add_Ioi (b := s) hint.integrableOn hint.integrableOn
     rw [htot, hIoi] at hIic
     rw [← neg_eq_of_add_eq_zero_right hIic, hset, hT measurableSet_Iio,
@@ -123,7 +114,7 @@ private lemma integrable_indicator_abs_sub_smul (m : ℝ) {v : ℝ≥0} (hv : v 
   refine (integrable_prod_iff' ?_).2 ⟨ae_of_all _ fun s ↦ ?_, ?_⟩
   · exact hkm.aestronglyMeasurable.smul
       (hg'.aestronglyMeasurable.mono_ac (gaussianReal_absolutelyContinuous' m hv)).comp_snd
-  · refine Integrable.smul_const ((integrable_sub_gaussianReal m v).mono
+  · refine Integrable.smul_const ((LMLExplore.integrable_sub_gaussianReal m).mono
       (hkm.comp measurable_prodMk_right).aestronglyMeasurable (ae_of_all _ fun x ↦ ?_)) (g' s)
     simpa using norm_indicator_le_norm_self (fun x ↦ |x - m|) x
   · have hk0 (x s : ℝ) : 0 ≤ {x | s ∈ Ι m x}.indicator (fun x ↦ |x - m|) x :=
@@ -166,8 +157,9 @@ theorem integral_sub_smul_eq_smul_integral_gaussianReal_of_integral_eq_sub {m : 
       = ∫ x, (x - m) • (g x - g m) ∂gaussianReal m v := by
     have h : Integrable (fun x ↦ (x - m) • (g x - g m)) (gaussianReal m v) := by
       simpa only [Function.uncurry_apply_pair, hs] using hprod.integral_prod_left
-    have h0 := integral_add h ((integrable_sub_gaussianReal m v).smul_const (g m))
-    rw [integral_smul_const, integral_sub_gaussianReal, zero_smul, add_zero] at h0
+    have h0 := integral_add h ((LMLExplore.integrable_sub_gaussianReal m).smul_const (g m))
+    rw [integral_smul_const, LMLExplore.integral_sub_gaussianReal, sub_self, zero_smul,
+      add_zero] at h0
     simpa [← smul_add] using h0
   -- Step 3: the integral in `x`
   calc ∫ x, (x - m) • g x ∂gaussianReal m v
@@ -227,7 +219,6 @@ theorem integral_sub_smul_eq_integral_of_ae_integral_eq_sub
       with x hx hfx
     simpa [hx, hh0, eq_comm] using hfx (by simp [hh0]) 1
   obtain ⟨ν, hν, hνL, hψ⟩ := exists_measurePreserving_add_smul hh
-  have hLh : L h = Var[L; P] := by rw [hh, covariance_self (by fun_prop)]
   have hv : Var[L; P].toNNReal⁻¹ ≠ 0 := by simpa using (variance_nonneg L P).lt_of_ne' hL
   set γ := gaussianReal 0 Var[L; P].toNNReal⁻¹
   -- Step 1: the integrals for `P` as iterated integrals
@@ -244,7 +235,7 @@ theorem integral_sub_smul_eq_integral_of_ae_integral_eq_sub
     (intervalIntegral_add_smul_eq_sub (hyi.locallyIntegrable_of_gaussianReal hv) t₀ hy) hyi
   have h2 (t : ℝ) : (L (y + t • h) - P[L]) • f (y + t • h)
       = Var[L; P] • (t - 0) • f (y + t • h) := by
-    simp [hyL, hLh, smul_smul, mul_comm]
+    simp [hyL, apply_eq_variance_of_apply_eq_covariance hh, smul_smul, mul_comm]
   simp_rw [h2, integral_smul]
   rw [h1, smul_smul, NNReal.coe_inv, Real.coe_toNNReal _ (variance_nonneg _ _),
     mul_inv_cancel₀ hL, one_smul]
@@ -293,16 +284,6 @@ open scoped RealInnerProductSpace
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
-
-/-- For the standard Gaussian law of a Euclidean space, the covariance of `⟪a, ·⟫` and of a linear
-form `M` is `M a`: the vector `a` represents the covariances with `⟪a, ·⟫`. -/
-theorem covariance_innerSL_stdGaussian (a : E) (M : StrongDual ℝ E) :
-    cov[innerSL ℝ a, M; stdGaussian E] = M a := by
-  obtain ⟨b, rfl⟩ := (InnerProductSpace.toDual ℝ E).surjective M
-  have h := covarianceBilin_apply_eq_cov (IsGaussian.memLp_two_id (μ := stdGaussian E)) a b
-  rw [covarianceBilin_stdGaussian, innerSL_apply_apply] at h
-  rw [InnerProductSpace.toDual_apply_apply, real_inner_comm, h]
-  congr with x
 
 /-- **Integration by parts for a standard Gaussian vector `Z`** in the direction of any vector `a`:
 `E[⟪a, Z⟫ f(Z)] = E[∂_a f(Z)]`. The function `f` is differentiable in the direction `a` at every
