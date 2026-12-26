@@ -16,14 +16,14 @@ import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 # Markov's inequality for counts, negative powers and nonincreasing functions
 
 If each event of a finite family has probability at most `η`, then by Markov's inequality for the
-number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m`
-of them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
+number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m` of
+them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
 scaled by `d > 0`, is at most `C` reaches `K` with probability at most `C / (d K)`. A function
 nonincreasing on `[a, b]` is at least `f u` on `[a, u]`, so `(u - a) f u` is at most its integral
-over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to
-`0` in probability, also when they are defined on different spaces. A function whose negative power
-`f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power, hence almost
-everywhere nonzero.
+over `[a, b]`. A function with values in `[0, 1]` and a large integral is seldom small. If the mean
+of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to `0` in probability, also
+when they are defined on different spaces. A function whose negative power `f ^ p`, `p < 0`, has a
+finite integral is almost everywhere finite in that power, hence almost everywhere nonzero.
 
 ## Main statements
 
@@ -32,6 +32,8 @@ everywhere nonzero.
   at most `c η`.
 * `MeasureTheory.measure_natCast_le_le_of_mul_lintegral_le`: if `d ∫⁻ U ≤ C` and `C ≤ d K ε`
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
+* `MeasureTheory.lintegral_add_meas_le_le_of_le_one`: if `f` is almost everywhere measurable and at
+  most `1`, then `∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ`.
 * `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`: convergence in mean to `0`
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
@@ -92,6 +94,21 @@ lemma measure_natCast_le_le_of_mul_lintegral_le {U : Ω → ℝ≥0∞} (hU : AE
     _ = x * ε := by
         rw [ENNReal.ofReal_mul (mul_nonneg hd.le (Nat.cast_nonneg _)),
           ENNReal.ofReal_mul hd.le, ENNReal.ofReal_natCast, ENNReal.ofReal_coe_nnreal]
+
+/-- **Markov's inequality for `1 - f`.** If `f ≤ 1` almost everywhere, then
+`∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ` for every level `t`: a function with values in
+`[0, 1]` and a large integral is seldom at most `t`. -/
+lemma lintegral_add_meas_le_le_of_le_one {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P)
+    (hf1 : ∀ᵐ ω ∂P, f ω ≤ 1) (t : ℝ≥0∞) :
+    ∫⁻ ω, f ω ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P Set.univ := by
+  rw [← lintegral_indicator_one₀ (nullMeasurableSet_le hf aemeasurable_const),
+    ← lintegral_add_left' hf, ← lintegral_const]
+  refine lintegral_mono_ae (hf1.mono fun ω hω ↦ ?_)
+  by_cases h : f ω ≤ t
+  · rw [Set.indicator_of_mem (s := {ω | f ω ≤ t}) h, add_comm]
+    exact add_le_add le_rfl h
+  · rw [Set.indicator_of_notMem (s := {ω | f ω ≤ t}) h, add_zero]
+    exact hω.trans le_self_add
 
 /-- **Convergence in mean implies convergence in probability**, for functions `f i` defined on
 spaces that may depend on `i`, such as a triangular array: if `∫⁻ ‖f i‖ₑ` tends to `0`, the measure
