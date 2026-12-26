@@ -11,21 +11,25 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.RNDeriv
 import LMLExplore.MeasureTheory.Function.L2Space.ConvexCombination
 import LMLExplore.MeasureTheory.Function.SpecialFunctions.Log
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # Geometric mixtures from inequalities between relative entropies
 
-Let `S a`, for `a` in a finite type, be finite measures, and `T i`, `i : ι`, families of measures
-`T i a` of mass at most one. Suppose that for all weights `x a ≥ 0` and all probability measures
-`μ a` with a square integrable density with respect to `S a`, some family `T i` is at least as close
-to `μ` as `S`, for the weighted sum of the relative entropies: `∑ a, x a * klIntegral (μ a) (T i a)`
-is at most `∑ a, x a * klIntegral (μ a) (S a)`. Then `S` is almost below a geometric mixture of the
-families `T i`: some convex combination of the logarithms of the densities of `T i a` with respect
-to `S a`, truncated from below, has a negative part with an arbitrarily small integral.
+Let `S a`, for `a` in a finite type, be finite measures on nonempty spaces, and `T i`, `i : ι`,
+families of finite measures `T i a`. Suppose that for all weights `x a ≥ 0` and all probability
+measures `μ a` such that `μ a` has a square integrable density with respect to `S a` when `x a ≠ 0`,
+some family `T i` is at least as close to `μ` as `S`, for the weighted sum of the relative
+entropies: `∑ a, x a * klIntegral (μ a) (T i a)` is at most `∑ a, x a * klIntegral (μ a) (S a)`.
+Then `S` is almost below a geometric mixture of the families `T i`: some convex combination of the
+logarithms of the densities of `T i a` with respect to `S a`, truncated from below, has a negative
+part with an arbitrarily small integral.
 
 ## Main statements
 
-* `ProbabilityTheory.exists_convexCombination_log_rnDeriv`: the geometric mixture.
+* `ProbabilityTheory.exists_convexCombination_integral_negPart_log_rnDeriv_le`: the geometric
+  mixture.
 
 ## Implementation notes
 
@@ -57,17 +61,6 @@ section Density
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {μ S T : Measure 𝓧} {q : 𝓧 → ℝ}
 
-/-- The measure with density `q / ∫ q`, for a nonnegative square integrable function `q` with a
-nonzero integral, is a probability measure. -/
-private lemma isProbabilityMeasure_withDensity_div_integral [IsFiniteMeasure S]
-    (hq0 : ∀ x, 0 ≤ q x) (hq2 : MemLp q 2 S) (hI : ∫ x, q x ∂S ≠ 0) :
-    IsProbabilityMeasure (S.withDensity fun x ↦ ENNReal.ofReal (q x / ∫ y, q y ∂S)) := by
-  constructor
-  rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ,
-    ← ofReal_integral_eq_lintegral_ofReal ((hq2.integrable one_le_two).div_const _)
-      (ae_of_all _ fun x ↦ div_nonneg (hq0 x) (integral_nonneg hq0)),
-    integral_div, div_self hI, ENNReal.ofReal_one]
-
 /-- The density of the measure with density `q / ∫ q` is square integrable. -/
 private lemma lintegral_rnDeriv_withDensity_div_integral_sq_ne_top [IsFiniteMeasure S]
     (hq : Measurable q) (hq0 : ∀ x, 0 ≤ q x) (hq2 : MemLp q 2 S) :
@@ -89,19 +82,13 @@ private lemma integral_mul_toReal_klIntegral_sub_le [IsFiniteMeasure S] [IsFinit
     (∫ x, q x ∂S) * ((klIntegral μ S).toReal - (klIntegral μ T).toReal) ≤
       ∫ x, q x * Real.log (max (T.rnDeriv S x).toReal c) ∂S := by
   have hint := integrable_log_rnDeriv_of_klIntegral_ne_top hS hT
-  have hac := absolutelyContinuous_of_klIntegral_ne_top hS
   set I := ∫ y, q y ∂S
   have hI0 : 0 < I := (integral_nonneg hq0).lt_of_ne' hI
-  -- the density of `T` is positive `μ`-almost everywhere
-  have hpos : ∀ᵐ x ∂μ, 0 < (T.rnDeriv S x).toReal := by
-    have hμT := absolutelyContinuous_of_klIntegral_ne_top hT
-    filter_upwards [hac.ae_le (Measure.rnDeriv_mul_rnDeriv (κ := S) hμT), Measure.rnDeriv_pos hac,
-      hac.ae_le (Measure.rnDeriv_ne_top T S)] with x h1 h2 h3
-    rw [← h1, Pi.mul_apply] at h2
-    exact ENNReal.toReal_pos (right_ne_zero_of_mul h2.ne') h3
   have hmax : (fun x ↦ Real.log (max (T.rnDeriv S x).toReal c)) =ᵐ[μ]
       fun x ↦ max (Real.log (T.rnDeriv S x).toReal) (Real.log c) := by
-    filter_upwards [hpos] with x hx
+    -- the density of `T` is positive `μ`-almost everywhere
+    filter_upwards [Measure.ae_toReal_rnDeriv_pos (absolutelyContinuous_of_klIntegral_ne_top hT)
+      (absolutelyContinuous_of_klIntegral_ne_top hS)] with x hx
     exact Real.strictMonoOn_log.monotoneOn.map_max hx hc
   calc I * ((klIntegral μ S).toReal - (klIntegral μ T).toReal)
   _ ≤ I * ∫ x, Real.log (max (T.rnDeriv S x).toReal c) ∂μ := by
@@ -123,11 +110,11 @@ variable {α ι : Type*} [Fintype α] {𝓧 : α → Type*} {m𝓧 : ∀ a, Meas
 
 /-- The integral form of an inequality between weighted sums of relative entropies: if
 `∑ a, I a * klIntegral (μ a) (R a) ≤ ∑ a, I a * klIntegral (μ a) (S a)` with weights `I a ≥ 0`,
-nonnegative terms on the left, and finite relative entropies from `μ a` to `S a` when `I a ≠ 0`,
-then the relative entropies on the left are finite too when `I a ≠ 0`, and the inequality holds for
-the real numbers. -/
+relative entropies that are not `⊥`, and finite relative entropies from `μ a` to `S a` when
+`I a ≠ 0`, then the relative entropies on the left are finite too when `I a ≠ 0`, and the inequality
+holds for the real numbers. -/
 private lemma ne_top_and_sum_mul_toReal_sub_nonneg {I : α → ℝ} (hI0 : ∀ a, 0 ≤ I a)
-    {s t : α → EReal} (hs : ∀ a, I a ≠ 0 → s a ≠ ⊤) (hs' : ∀ a, s a ≠ ⊥) (ht : ∀ a, 0 ≤ t a)
+    {s t : α → EReal} (hs : ∀ a, I a ≠ 0 → s a ≠ ⊤) (hs' : ∀ a, s a ≠ ⊥) (ht : ∀ a, t a ≠ ⊥)
     (h : ∑ a, (I a : EReal) * t a ≤ ∑ a, (I a : EReal) * s a) :
     (∀ a, I a ≠ 0 → t a ≠ ⊤) ∧ 0 ≤ ∑ a, I a * ((s a).toReal - (t a).toReal) := by
   have hcoe {u : α → EReal} (hu : ∀ a, I a ≠ 0 → u a ≠ ⊤) (hu' : ∀ a, u a ≠ ⊥) (a : α) :
@@ -138,26 +125,26 @@ private lemma ne_top_and_sum_mul_toReal_sub_nonneg {I : α → ℝ} (hI0 : ∀ a
   simp only [hcoe hs hs', ← EReal.coe_finsetSum] at h
   have ht_top (a : α) (ha : I a ≠ 0) : t a ≠ ⊤ := by
     intro htop
-    have h1 := (Finset.single_le_sum (f := fun a ↦ (I a : EReal) * t a)
-      (fun a _ ↦ mul_nonneg (EReal.coe_nonneg.2 (hI0 a)) (ht a)) (Finset.mem_univ a)).trans h
-    rw [htop, EReal.coe_mul_top_of_pos ((hI0 a).lt_of_ne' ha), top_le_iff] at h1
-    exact EReal.coe_ne_top _ h1
+    have hbot (a : α) (_ : a ∈ Finset.univ) : (I a : EReal) * t a ≠ ⊥ :=
+      (EReal.mul_ne_bot _ _).2 (by simp [ht a, hI0 a])
+    refine ne_top_of_le_ne_top (EReal.coe_ne_top _) h ((EReal.sum_eq_top_iff hbot).2 ⟨a, ?_, ?_⟩)
+    · exact Finset.mem_univ a
+    · rw [htop, EReal.coe_mul_top_of_pos ((hI0 a).lt_of_ne' ha)]
   refine ⟨ht_top, ?_⟩
-  simp only [hcoe ht_top fun a ↦ ne_bot_of_le_ne_bot EReal.zero_ne_bot (ht a),
-    ← EReal.coe_finsetSum, EReal.coe_le_coe_iff] at h
+  simp only [hcoe ht_top ht, ← EReal.coe_finsetSum, EReal.coe_le_coe_iff] at h
   simpa only [mul_sub, Finset.sum_sub_distrib, sub_nonneg] using h
 
 /-- **Geometric mixtures from inequalities between relative entropies.** Let `S a`, for `a` in a
-finite type, be finite measures, and `T i`, `i : ι`, families of measures `T i a` of mass at most
-one. Suppose that for all weights `x a ≥ 0` and all probability measures `μ a` such that `μ a` has a
-square integrable density with respect to `S a` when `x a ≠ 0`, there is an index `i` with
+finite type, be finite measures on nonempty spaces, and `T i`, `i : ι`, families of finite measures
+`T i a`. Suppose that for all weights `x a ≥ 0` and all probability measures `μ a` such that `μ a`
+has a square integrable density with respect to `S a` when `x a ≠ 0`, there is an index `i` with
 `∑ a, x a * klIntegral (μ a) (T i a) ≤ ∑ a, x a * klIntegral (μ a) (S a)`. Then for all levels
 `c > 0` and `ε > 0`, there is a convex combination of the functions
 `log (max (d(T i a)/d(S a)) c)`, with the same indices and weights for all `a`, whose negative part
 has an integral at most `ε` for each of the measures `S a`
 [EVR26, Note 58, proof of Theorem 9]. -/
-theorem exists_convexCombination_log_rnDeriv [∀ a, Nonempty (𝓧 a)] [∀ a, IsFiniteMeasure (S a)]
-    (hT : ∀ i a, T i a univ ≤ 1)
+theorem exists_convexCombination_integral_negPart_log_rnDeriv_le [∀ a, Nonempty (𝓧 a)]
+    [∀ a, IsFiniteMeasure (S a)] [∀ i a, IsFiniteMeasure (T i a)]
     (h : ∀ (x : α → ℝ≥0) (μ : ∀ a, Measure (𝓧 a)), (∀ a, IsProbabilityMeasure (μ a)) →
       (∀ a, x a ≠ 0 → μ a ≪ S a ∧ ∫⁻ z, (μ a).rnDeriv (S a) z ^ 2 ∂S a ≠ ⊤) →
       ∃ i, ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (T i a) ≤
@@ -166,7 +153,6 @@ theorem exists_convexCombination_log_rnDeriv [∀ a, Nonempty (𝓧 a)] [∀ a, 
     ∃ (s : Finset ι) (w : ι → ℝ), (∀ i ∈ s, 0 ≤ w i) ∧ ∑ i ∈ s, w i = 1 ∧
       ∀ a, ∫ x, max (-∑ i ∈ s, w i * Real.log (max ((T i a).rnDeriv (S a) x).toReal c)) 0 ∂S a ≤
         ε := by
-  have hTfin (i : ι) (a : α) : IsFiniteMeasure (T i a) := ⟨(hT i a).trans_lt ENNReal.one_lt_top⟩
   refine exists_convexCombination_integral_negPart_le
     (f := fun i a x ↦ Real.log (max ((T i a).rnDeriv (S a) x).toReal c))
     (fun i a ↦ Measure.integrable_toReal_rnDeriv.memLp_log_max hc ENNReal.ofNat_ne_top)
@@ -188,14 +174,14 @@ theorem exists_convexCombination_log_rnDeriv [∀ a, Nonempty (𝓧 a)] [∀ a, 
     · simp only [μ, ite_eq_left ha]
       infer_instance
     · rw [hμ a ha]
-      exact isProbabilityMeasure_withDensity_div_integral (hq0 a) (hq2 a) ha
+      exact isProbabilityMeasure_withDensity_ofReal_div_integral (ae_of_all _ (hq0 a)) ha
   have hS_top (a : α) (ha : I a ≠ 0) : klIntegral (μ a) (S a) ≠ ⊤ :=
     klIntegral_ne_top_of_lintegral_rnDeriv_sq_ne_top (hμS a ha).1 (hμS a ha).2
   obtain ⟨i, hi⟩ := h (fun a ↦ (I a).toNNReal) μ hprob fun a ha ↦
     hμS a fun h ↦ ha (by simp [h])
   simp only [Real.coe_toNNReal _ (hI0 _)] at hi
   obtain ⟨hT_top, hsum⟩ := ne_top_and_sum_mul_toReal_sub_nonneg hI0 hS_top
-    (fun a ↦ klIntegral_ne_bot _ _) (fun a ↦ klIntegral_nonneg (by simpa using hT i a)) hi
+    (fun a ↦ klIntegral_ne_bot _ _) (fun a ↦ klIntegral_ne_bot _ _) hi
   refine ⟨i, hsum.trans (Finset.sum_le_sum fun a _ ↦ ?_)⟩
   by_cases ha : I a = 0
   · -- a weight with a zero integral is zero almost everywhere

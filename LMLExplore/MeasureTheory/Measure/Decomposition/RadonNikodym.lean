@@ -41,6 +41,9 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 * `MeasureTheory.Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero`: for `μ ≪ ξ`, if the density
   of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then `μ ≪ ν`.
+* `MeasureTheory.Measure.ae_toReal_rnDeriv_pos`: for `μ ≪ ν` and `μ ≪ ξ`, with `ν` σ-finite with a
+  Lebesgue decomposition with respect to `ξ`, the density of `ν` with respect to `ξ`, as a real
+  number, is `μ`-almost everywhere positive.
 * `MeasureTheory.Measure.rnDeriv_eq_div'`: for `ν ≪ ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
 * `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for `ν ≪ ξ` and `ν.rnDeriv ξ ≤ f`
@@ -122,6 +125,16 @@ theorem absolutelyContinuous_of_ae_rnDeriv_ne_zero (hμξ : μ ≪ ξ)
   rw [measure_eq_zero_iff_ae_notMem]
   filter_upwards [hμξ.ae_le h0, h] with x hx hne hxs
   exact hne (hx hxs)
+
+/-- If `μ` is absolutely continuous with respect to a σ-finite measure `ν` and to `ξ`, and `ν` has a
+Lebesgue decomposition with respect to `ξ`, the density of `ν` with respect to `ξ`, as a real
+number, is `μ`-almost everywhere positive. -/
+theorem ae_toReal_rnDeriv_pos [SigmaFinite ν] [ν.HaveLebesgueDecomposition ξ] (hμν : μ ≪ ν)
+    (hμξ : μ ≪ ξ) : ∀ᵐ x ∂μ, 0 < (ν.rnDeriv ξ x).toReal := by
+  have hpos : ∀ᵐ x ∂ξ.withDensity (ν.rnDeriv ξ), ν.rnDeriv ξ x ≠ 0 :=
+    (ae_withDensity_iff (measurable_rnDeriv ν ξ)).2 (ae_of_all _ fun _ hx ↦ hx)
+  filter_upwards [(hμν.withDensity_rnDeriv hμξ).ae_le hpos, hμξ.ae_le (rnDeriv_ne_top ν ξ)]
+    with x h0 htop using ENNReal.toReal_pos h0 htop
 
 /-- For a measure `ξ` dominating `ν`, the Radon–Nikodym derivative of `μ` with respect to `ν` is
 `ν`-almost everywhere the ratio of the Radon–Nikodym derivatives of `μ` and `ν` with respect to

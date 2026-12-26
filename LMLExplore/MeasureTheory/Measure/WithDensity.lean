@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.WithDensity
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
@@ -57,6 +58,9 @@ where it does not vanish.
   finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
+* `MeasureTheory.isProbabilityMeasure_withDensity_ofReal_div_integral`: a real function that is
+  almost everywhere nonnegative and has a nonzero integral, divided by this integral, is the density
+  of a probability measure.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
@@ -217,6 +221,18 @@ theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → �
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
   rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+
+/-- If a real function `q` is almost everywhere nonnegative and has a nonzero integral, the measure
+of density `q / ∫ q` is a probability measure. -/
+theorem isProbabilityMeasure_withDensity_ofReal_div_integral {q : Ω → ℝ} (hq : 0 ≤ᵐ[μ] q)
+    (hI : ∫ ω, q ω ∂μ ≠ 0) :
+    IsProbabilityMeasure (μ.withDensity fun ω ↦ ENNReal.ofReal (q ω / ∫ ω', q ω' ∂μ)) := by
+  constructor
+  have hq' : 0 ≤ᵐ[μ] fun ω ↦ q ω / ∫ ω', q ω' ∂μ :=
+    hq.mono fun ω hω ↦ div_nonneg hω (integral_nonneg_of_ae hq)
+  rw [withDensity_apply_univ,
+    ← ofReal_integral_eq_lintegral_ofReal ((Integrable.of_integral_ne_zero hI).div_const _) hq',
+    integral_div, div_self hI, ENNReal.ofReal_one]
 
 /-- For a density `f` finite `μ`-almost everywhere, the measure of density `(f / g)⁻¹` with respect
 to `μ.withDensity f` is the measure of density `g` on the support of `f`, and `0` elsewhere, with

@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import TauCeti.InformationTheory.KullbackLeibler.ChangeOfReference
@@ -26,6 +27,9 @@ For `μ ≪ ν`, the log-likelihood ratio, as an extended real, is `μ`-almost e
 logarithm `ENNReal.log` of the Radon-Nikodym derivative, which is how expected logarithms of
 likelihood ratios are written in the theory of e-values.
 
+If `μ` is absolutely continuous with respect to `ν` and `ρ`, then `llr ρ ν` is `μ`-almost everywhere
+the difference `llr μ ν - llr μ ρ`, although `ρ` may have a part singular with respect to `ν`.
+
 Against a measure `ν.withDensity f` with a density, the log-likelihood ratio of `μ` is that
 against `ν` minus `log f`, `μ`-almost everywhere, by Tau Ceti's chain rule `TauCeti.llr_add_llr`.
 
@@ -38,6 +42,8 @@ log-likelihood ratio of two finite products is the sum of those of the factors.
   `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
 * `MeasureTheory.coe_llr_ae_eq_log_rnDeriv`: `llr μ ν = ENNReal.log (μ.rnDeriv ν)` in `EReal`,
   `μ`-almost everywhere, when `μ ≪ ν`.
+* `MeasureTheory.llr_ae_eq_llr_sub_llr`: `llr ρ ν = llr μ ν - llr μ ρ`, `μ`-almost everywhere, when
+  `μ ≪ ν` and `μ ≪ ρ`, for σ-finite measures.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
   `μ`-almost everywhere, when `μ ≪ ν.withDensity f`.
 * `MeasureTheory.restrict_setOf_llr_le_le_smul`: the restriction of `μ` to `{x | llr μ ν x ≤ a}` is
@@ -104,6 +110,13 @@ theorem coe_llr_ae_eq_log_rnDeriv [SigmaFinite μ] [μ.HaveLebesgueDecomposition
   filter_upwards [Measure.rnDeriv_pos hμν, hμν.ae_le (Measure.rnDeriv_lt_top μ ν)] with x h0 htop
   rw [ENNReal.log_pos_real h0.ne' htop.ne, llr_def]
 
+/-- For σ-finite measures with `μ ≪ ν` and `μ ≪ ρ`, the log-likelihood ratio `llr ρ ν` is
+`μ`-almost everywhere the difference of `llr μ ν` and `llr μ ρ`. -/
+theorem llr_ae_eq_llr_sub_llr {ρ : Measure α} [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite ρ]
+    (hμν : μ ≪ ν) (hμρ : μ ≪ ρ) : llr ρ ν =ᵐ[μ] fun x ↦ llr μ ν x - llr μ ρ x := by
+  filter_upwards [TauCeti.llr_add_llr hμρ hμν] with x hx
+  rw [← hx, Pi.add_apply, add_sub_cancel_left]
+
 /-- **The log-likelihood ratio against a measure with a density.** If `μ ≪ ν.withDensity f`,
 then `llr μ (ν.withDensity f) = llr μ ν - log f`, `μ`-almost everywhere: by the chain rule
 `TauCeti.llr_add_llr`, the log-likelihood ratio against `ν` is that against `ν.withDensity f`
@@ -147,10 +160,8 @@ theorem llr_pi_ae_eq {ι : Type*} [Fintype ι] {X : ι → Type*} [∀ i, Measur
     {μ ν : (i : ι) → Measure (X i)} [∀ i, SigmaFinite (μ i)] [∀ i, SigmaFinite (ν i)]
     (hμν : ∀ i, μ i ≪ ν i) :
     llr (Measure.pi μ) (Measure.pi ν) =ᵐ[Measure.pi μ] fun x ↦ ∑ i, llr (μ i) (ν i) (x i) := by
-  have hne (i : ι) : ∀ᵐ x ∂μ i, ((μ i).rnDeriv (ν i) x).toReal ≠ 0 := by
-    filter_upwards [Measure.rnDeriv_pos (hμν i),
-      (hμν i).ae_le (Measure.rnDeriv_lt_top (μ i) (ν i))] with x h0 htop
-    exact (ENNReal.toReal_pos h0.ne' htop.ne).ne'
+  have hne (i : ι) : ∀ᵐ x ∂μ i, ((μ i).rnDeriv (ν i) x).toReal ≠ 0 :=
+    (Measure.ae_toReal_rnDeriv_pos .rfl (hμν i)).mono fun _ hx ↦ hx.ne'
   filter_upwards [
     (Measure.AbsolutelyContinuous.pi' hμν).ae_le (Measure.rnDeriv_pi (μ := μ) (ν := ν)),
     ae_all_iff.2 fun i ↦ (Measure.quasiMeasurePreserving_eval (μ := μ) i).ae (hne i)] with x hx h0
