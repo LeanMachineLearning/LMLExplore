@@ -55,8 +55,8 @@ theorem isNumeraire_likelihoodRatio_div (Q P : Measure Ω) [IsFiniteMeasure Q] [
     refine ⟨by fun_prop, ?_⟩
     rintro _ rfl
     simp only [hX_def, div_eq_mul_inv]
-    rw [lintegral_mul_const _ (measurable_likelihoodRatio Q _), ← setLIntegral_univ,
-      ← withDensity_apply _ .univ, withDensity_likelihoodRatio, Measure.restrict_apply_univ, ← hc]
+    rw [lintegral_mul_const _ (measurable_likelihoodRatio Q _), ← withDensity_apply_univ,
+      withDensity_likelihoodRatio, Measure.restrict_apply_univ, ← hc]
     exact ENNReal.mul_inv_le_one c
   -- the set where `X` is positive and finite carries the mass of `Q` where the ratio is finite
   have hc_le : c ≤ Q X.fsupport := by
@@ -65,21 +65,13 @@ theorem isNumeraire_likelihoodRatio_div (Q P : Measure Ω) [IsFiniteMeasure Q] [
     refine measure_mono_ae ?_
     filter_upwards [ae_likelihoodRatio_ne_zero Q P] with ω hω hω'
     exact ⟨(ENNReal.div_lt_top hω' h0).ne, (ENNReal.div_pos hω hc_top).ne'⟩
-  refine isNumeraire_of_smul_withDensity_inv_le hX (subset_effectiveSet (mem_singleton P))
-    fun s ↦ ?_
+  refine isNumeraire_of_withDensity_inv_le_smul hX (subset_effectiveSet (mem_singleton P)) hc_le ?_
   have h_inv : (fun ω ↦ (X ω)⁻¹) =ᵐ[Q] c • fun ω ↦ (likelihoodRatio Q P ω)⁻¹ := by
     filter_upwards [ae_likelihoodRatio_ne_zero Q P] with ω hω
     simp only [hX_def, Pi.smul_apply, smul_eq_mul]
     rw [ENNReal.inv_div (.inl hc_top) (.inr hω), div_eq_mul_inv]
-  rw [withDensity_congr_ae h_inv, withDensity_smul c (measurable_likelihoodRatio Q P).fun_inv,
-    smul_apply, smul_apply, smul_eq_mul, smul_eq_mul, ← mul_assoc]
-  calc (Q X.fsupport)⁻¹ * c * Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) s
-  _ ≤ 1 * P s := by
-    gcongr
-    · calc (Q X.fsupport)⁻¹ * c ≤ (Q X.fsupport)⁻¹ * Q X.fsupport := by gcongr
-      _ ≤ 1 := by rw [mul_comm]; exact ENNReal.mul_inv_le_one _
-    · exact withDensity_inv_likelihoodRatio_le Q P
-  _ = P s := one_mul _
+  rw [withDensity_congr_ae h_inv, withDensity_smul c (measurable_likelihoodRatio Q P).fun_inv]
+  grw [withDensity_inv_likelihoodRatio_le Q P]
 
 /-- **Likelihood ratios are numeraires** [RW, Theorem 3.20], stated there for probability measures:
 for a probability measure `Q` and a σ-finite measure `P` with `Q ≪ P`, the likelihood ratio of `Q`

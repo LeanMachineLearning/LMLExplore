@@ -10,6 +10,7 @@ public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # The relative entropy as the mean of the logarithm of the likelihood ratio
@@ -50,10 +51,9 @@ theorem lintegral_toENNReal_neg_log_likelihoodRatio_le (Q P : Measure Ω) [Sigma
   _ ≤ ∫⁻ ω, (likelihoodRatio Q P ω)⁻¹ ∂Q := by
     refine lintegral_mono fun ω ↦ ?_
     rw [← ENNReal.log_inv]
-    exact (EReal.toENNReal_le_toENNReal ((ENNReal.log_le_sub_one _).trans
-      ((EReal.sub_le_sub le_rfl zero_le_one).trans_eq (sub_zero _)))).trans_eq EReal.toENNReal_coe
-  _ = Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) univ := by
-    rw [withDensity_apply _ .univ, Measure.restrict_univ]
+    simpa using ENNReal.toENNReal_log_le_div_add (a := (likelihoodRatio Q P ω)⁻¹) one_pos
+      ENNReal.one_ne_top
+  _ = Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) univ := withDensity_apply_univ.symm
   _ ≤ P univ := withDensity_inv_likelihoodRatio_le Q P _
 
 /-- **The relative entropy is the mean of the logarithm of the likelihood ratio**, for all finite
