@@ -9,6 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.Moments.SubGaussian
 public import TauCeti.Probability.Distributions.Gaussian.ChiSquared
+import TauCeti.Probability.Distributions.Gaussian.Moments
 import TauCeti.Probability.Distributions.Gaussian.Basic
 
 /-!
@@ -27,6 +28,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 * `LMLExplore.integral_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`,
   `𝔼[(X - c) ^ 2] = v + (μ - c) ^ 2`, with the integrability statement
   `LMLExplore.integrable_sub_sq_gaussianReal`.
+* `LMLExplore.integral_abs_sub_pow_three_gaussianReal_le`: for `X ∼ 𝒩(μ, v)`,
+  `𝔼[|X - μ| ^ 3] ≤ 2 v √v`.
 * `LMLExplore.integrable_exp_mul_sub_sq_gaussianReal_iff`,
   `LMLExplore.integrableExpSet_sub_sq_gaussianReal`, `LMLExplore.mgf_sub_sq_gaussianReal`,
   `LMLExplore.cgf_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, `exp (t (X - μ) ^ 2)` is integrable
@@ -163,6 +166,17 @@ lemma integral_sub_sq_gaussianReal (c : ℝ) :
   rw [← gaussianReal_map_sub_const c] at hvar
   rw [integral_map (by fun_prop) (by fun_prop)] at hvar
   linarith
+
+/-- For `X ∼ 𝒩(μ, v)`, `𝔼[|X - μ| ^ 3] ≤ 2 v √v`. -/
+lemma integral_abs_sub_pow_three_gaussianReal_le (μ : ℝ) (v : ℝ≥0) :
+    ∫ x, |x - μ| ^ 3 ∂gaussianReal μ v ≤ 2 * v * √v := by
+  have h : (2 * (v : ℝ)) ^ (((3 : ℕ) : ℝ) / 2) = 2 * v * √(2 * v) := by
+    rw [rpow_div_two_eq_sqrt _ (by positivity), rpow_natCast, pow_succ, sq_sqrt (by positivity)]
+  have h2 : Gamma ((((3 : ℕ) : ℝ) + 1) / 2) = 1 := by norm_num
+  rw [TauCeti.Probability.integral_abs_sub_pow_gaussianReal, h, h2, mul_one,
+    div_le_iff₀ (by positivity), mul_assoc _ (√_), ← sqrt_mul v.coe_nonneg, mul_comm 2 (v : ℝ)]
+  gcongr
+  linarith [two_le_pi]
 
 /-! ### Exponential moments of the squared deviation -/
 
