@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import LMLExplore.InformationTheory.KullbackLeibler.Pinsker
@@ -33,6 +35,10 @@ Pinsker inequality `TauCeti.etvDist_sq_le_two_mul_klDiv`, in its real form
 relative entropy of `x` with respect to `z`. In particular, the relative entropy of two
 probability vectors vanishes only when they are equal.
 
+The integral term `klIntegral U P = ∫ log (dU/dP) dU` of the relative entropy of finite measures
+`U` and `P` has no mass correction: it is minus the entropy of `U` minus the logarithm of the
+likelihood `∏ a, P {a} ^ U {a}`, also when `U` is not absolutely continuous with respect to `P`.
+
 The **Gibbs variational principle** describes the log-partition function of a vector `v` under a
 probability vector `p` with positive coordinates as a maximum over probability vectors `q`:
 `log (∑ a, p a * exp (v a)) = max_q (∑ a, q a * v a - ∑ a, q a * log (q a / p a))`, attained at the
@@ -48,6 +54,8 @@ exponential weights in online learning.
   correction.
 * `LMLExplore.integral_log_measureReal_div_eq_toReal_klDiv`: for probability measures `μ ≪ ν`,
   the expected logarithm of the ratio of their masses under `μ` is the Kullback–Leibler divergence.
+* `ProbabilityTheory.klIntegral_eq_sub_log_prod`: the relative entropy `klIntegral` of finite
+  measures on a finite type, through the likelihood.
 * `LMLExplore.sum_mul_log_div_nonneg`: Gibbs' inequality.
 * `LMLExplore.sq_sum_abs_sub_le_two_mul_sum_mul_log_div`: Pinsker's inequality for probability
   vectors.
@@ -68,6 +76,10 @@ to finite measures, from the formalization Essakine2026Tight
 `ForLMLExplore/InformationTheory/KullbackLeibler/Fintype.lean`, commit
 `520dd39a55fa4e9a62a4a2d51f48163926176a5d`, by Rémy Degenne, Apache 2.0) of A. Essakine and
 C. Vernade, *Tight sample complexity bounds for entropic best policy identification*, COLT 2026.
+
+`ProbabilityTheory.klIntegral_eq_sub_log_prod` is adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/MaxLikelihood.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -229,3 +241,51 @@ theorem isGreatest_sum_mul_sub_sum_mul_log_div {p : α → ℝ} (hp : p ∈ simp
     exact sum_mul_sub_sum_mul_log_div_le_log_sum_mul_exp hp hq (fun a h ↦ absurd h (hp0 a).ne') v
 
 end LMLExplore
+
+namespace ProbabilityTheory
+
+variable {α : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
+
+/-- **The relative entropy on a finite alphabet through the likelihood**: for finite measures,
+`klIntegral U P = - H(U) - log (∏ a, P {a} ^ U {a})`, with `H(U) = ∑ a, negMulLog (U {a})`. Both
+sides are `∞` if `P` gives mass zero to a letter that `U` charges. -/
+lemma klIntegral_eq_sub_log_prod (U P : Measure α) [IsFiniteMeasure U] [IsFiniteMeasure P] :
+    klIntegral U P = ((-∑ a, Real.negMulLog (U.real {a}) : ℝ) : EReal) -
+      ENNReal.log (∏ a, P {a} ^ U.real {a}) := by
+  by_cases hac : U ≪ P
+  · have hP {a : α} (ha : U.real {a} ≠ 0) : 0 < P.real {a} :=
+      measureReal_nonneg.lt_of_ne' fun h ↦
+        ha ((measureReal_eq_zero_iff).2 (hac ((measureReal_eq_zero_iff).1 h)))
+    have hpos (a : α) : 0 < P.real {a} ^ U.real {a} := by
+      by_cases ha : U.real {a} = 0
+      · simp [ha]
+      · exact Real.rpow_pos_of_pos (hP ha) _
+    have hprod : ∏ a, P {a} ^ U.real {a} = ENNReal.ofReal (∏ a, P.real {a} ^ U.real {a}) := by
+      rw [ENNReal.ofReal_prod_of_nonneg fun a _ ↦ (hpos a).le]
+      refine Finset.prod_congr rfl fun a _ ↦ ?_
+      rw [← ENNReal.ofReal_rpow_of_nonneg measureReal_nonneg measureReal_nonneg, ofReal_measureReal]
+    have hkl : klIntegral U P =
+        ((∑ a, U.real {a} * Real.log (U.real {a} / P.real {a}) : ℝ) : EReal) := by
+      rw [klIntegral_eq_klDiv_add_sub, ← EReal.coe_ennreal_toReal (klDiv_ne_top hac .of_finite),
+        LMLExplore.toReal_klDiv_eq_sum_mul_log_div hac]
+      norm_cast
+      ring
+    rw [hkl, hprod, ENNReal.log_ofReal_of_pos (Finset.prod_pos fun a _ ↦ hpos a),
+      Real.log_prod fun a _ ↦ (hpos a).ne', ← EReal.coe_sub, ← Finset.sum_neg_distrib,
+      ← Finset.sum_sub_distrib]
+    congr 1
+    refine Finset.sum_congr rfl fun a _ ↦ ?_
+    by_cases ha : U.real {a} = 0
+    · simp [ha]
+    · rw [Real.log_div ha (hP ha).ne', Real.log_rpow (hP ha), Real.negMulLog]
+      ring
+  · obtain ⟨a, hPa, hUa⟩ : ∃ a, P {a} = 0 ∧ U {a} ≠ 0 := by
+      by_contra! h
+      refine hac fun s hs ↦ (measure_null_iff_singleton s.to_countable).2 fun a ha ↦ ?_
+      exact h a (measure_mono_null (Set.singleton_subset_iff.2 ha) hs)
+    have h0 : ∏ a, P {a} ^ U.real {a} = 0 := Finset.prod_eq_zero (Finset.mem_univ a) <| by
+      rw [hPa, ENNReal.zero_rpow_of_pos (measureReal_nonneg.lt_of_ne' fun h ↦
+        hUa ((measureReal_eq_zero_iff).1 h))]
+    rw [klIntegral_of_not_ac hac, h0, ENNReal.log_zero, EReal.coe_sub_bot]
+
+end ProbabilityTheory

@@ -62,6 +62,23 @@ noncomputable def maxRpowLikelihood (T : Set (Measure ι)) (v : ι → ℝ) : �
 lemma maxRpowLikelihood_def (T : Set (Measure ι)) (v : ι → ℝ) :
     maxRpowLikelihood T v = ⨆ P ∈ T, ∏ a, P {a} ^ v a := (rfl)
 
+/-- The likelihood of the exponents under a member of `T` is at most the largest likelihood. -/
+lemma prod_rpow_le_maxRpowLikelihood {P : Measure ι} (hP : P ∈ T) (v : ι → ℝ) :
+    ∏ a, P {a} ^ v a ≤ maxRpowLikelihood T v :=
+  le_iSup₂ (f := fun (P : Measure ι) (_ : P ∈ T) ↦ ∏ a, P {a} ^ v a) P hP
+
+/-- The largest likelihood is at most `c` if and only if the likelihood under every member of `T`
+is. -/
+lemma maxRpowLikelihood_le_iff {c : ℝ≥0∞} :
+    maxRpowLikelihood T v ≤ c ↔ ∀ P ∈ T, ∏ a, P {a} ^ v a ≤ c :=
+  iSup₂_le_iff
+
+/-- The largest likelihood is monotone in the set of measures. -/
+@[gcongr]
+lemma maxRpowLikelihood_mono {S : Set (Measure ι)} (hST : S ⊆ T) :
+    maxRpowLikelihood S v ≤ maxRpowLikelihood T v :=
+  biSup_mono hST
+
 @[simp]
 lemma maxRpowLikelihood_empty (v : ι → ℝ) : maxRpowLikelihood ∅ v = 0 := by
   simp [maxRpowLikelihood_def]
@@ -70,6 +87,17 @@ lemma maxRpowLikelihood_empty (v : ι → ℝ) : maxRpowLikelihood ∅ v = 0 := 
 lemma maxRpowLikelihood_singleton (P : Measure ι) (v : ι → ℝ) :
     maxRpowLikelihood {P} v = ∏ a, P {a} ^ v a := by
   simp [maxRpowLikelihood_def]
+
+/-- The largest likelihood of the zero exponents under a nonempty set is one. -/
+@[simp]
+lemma maxRpowLikelihood_zero (hT : T.Nonempty) : maxRpowLikelihood T 0 = 1 := by
+  simp [maxRpowLikelihood_def, biSup_const hT]
+
+/-- The largest likelihood of the zero exponents under a nonempty set is one, with the exponents
+written as a constant function, as they are for the counts of the letters in the empty word. -/
+@[simp]
+lemma maxRpowLikelihood_fun_zero (hT : T.Nonempty) : maxRpowLikelihood T (fun _ ↦ 0) = 1 :=
+  maxRpowLikelihood_zero hT
 
 /-- For natural exponents, the largest likelihood is a supremum of products of powers. -/
 lemma maxRpowLikelihood_natCast (T : Set (Measure ι)) (c : ι → ℕ) :
@@ -96,7 +124,7 @@ lemma maxRpowLikelihood_anti (hT : ∀ P ∈ T, P univ ≤ 1) (hvw : v ≤ w) :
 one. -/
 lemma maxRpowLikelihood_le_one (hT : ∀ P ∈ T, P univ ≤ 1) (hv : 0 ≤ v) :
     maxRpowLikelihood T v ≤ 1 :=
-  iSup₂_le fun P hP ↦ Finset.prod_le_one fun a _ ↦
+  maxRpowLikelihood_le_iff.2 fun P hP ↦ Finset.prod_le_one fun a _ ↦
     ENNReal.rpow_le_one ((measure_mono (subset_univ _)).trans (hT P hP)) (hv a)
 
 /-- **Continuity of the largest likelihood** in the exponents. For measures of mass at most one, if
