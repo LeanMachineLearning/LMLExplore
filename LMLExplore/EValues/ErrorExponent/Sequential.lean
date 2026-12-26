@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.ErrorExponent.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.EValues.TestSupermartingale.FinalWealth
-import LMLExplore.MeasureTheory.Measure.Trim
+import Statlib.ForMathlib.MeasureTheory.Measure.Trim
 
 /-!
 # The largest exponent of the type II error of adaptive bets
@@ -68,10 +68,6 @@ restrictions of the two measures to `ℱ t`. -/
 theorem IsTestSupermartingale.chernoffSteinExponent_le_klDiv_trim {S : Set (Measure Ω)}
     {M : ℕ → Ω → ℝ≥0∞} (hM : IsTestSupermartingale M ℱ S) (hP : P ∈ S) (t : ℕ) :
     chernoffSteinExponent (M t) Q ≤ klDiv (P.trim (ℱ.le t)) (Q.trim (ℱ.le t)) := by
-  have hP' : IsProbabilityMeasure (P.trim (ℱ.le t)) :=
-    (isProbabilityMeasure_trim_iff (ℱ.le t)).2 inferInstance
-  have hQ' : IsProbabilityMeasure (Q.trim (ℱ.le t)) :=
-    (isProbabilityMeasure_trim_iff (ℱ.le t)).2 inferInstance
   have hMt : @IsEVar Ω (ℱ t) (M t) {P.trim (ℱ.le t)} := by
     refine ⟨hM.adapted t, fun μ hμ ↦ ?_⟩
     rw [Set.mem_singleton_iff.1 hμ, lintegral_trim (ℱ.le t) (hM.adapted t)]
@@ -93,19 +89,15 @@ theorem iSup_chernoffSteinExponent_prod_eq_klDiv_trim
         klDiv (P.trim (ℱ.le t)) (Q.trim (ℱ.le t)) := by
   refine le_antisymm (iSup₂_le fun E hE_meas ↦ iSup_le fun hE ↦
     (isTestSupermartingale_prod (by simp) hE_meas hE).chernoffSteinExponent_le_klDiv_trim rfl t) ?_
-  have hP' : IsProbabilityMeasure (P.trim (ℱ.le t)) :=
-    (isProbabilityMeasure_trim_iff (ℱ.le t)).2 inferInstance
-  have hQ' : IsProbabilityMeasure (Q.trim (ℱ.le t)) :=
-    (isProbabilityMeasure_trim_iff (ℱ.le t)).2 inferInstance
-  refine klDiv_le_of_forall_chernoffSteinExponent_le fun V hV ⟨a, ha, haV⟩ ⟨b, hb, hVb⟩ ↦ ?_
+  refine klDiv_le_of_forall_chernoffSteinExponent_le fun V hV ⟨a, ha, haV⟩ _ ↦ ?_
   -- `V` is the final wealth of a betting sequence
   have hV' : IsEVar V {P} := by
     refine ⟨hV.measurable.mono (ℱ.le t) le_rfl, fun μ hμ ↦ ?_⟩
     rw [Set.mem_singleton_iff.1 hμ, ← lintegral_trim (ℱ.le t) hV.measurable]
     exact hV.lintegral_le_one rfl
   obtain ⟨E, hE_meas, hE, hEV⟩ :=
-    (isCondEVar_of_forall_measure_eq_zero_or_one (by simpa using hℱ) hV').exists_prod_range_eq
-      ht hV.measurable ha hb haV hVb
+    (hV'.isCondEVar_of_forall_measure_eq_zero_or_one (by simpa using hℱ)).exists_prod_range_eq
+      ht hV.measurable fun ω ↦ (ha.bot_lt.trans_le (haV ω)).ne'
   rw [chernoffSteinExponent_trim (ℱ.le t) hV.measurable, ← funext hEV]
   exact le_iSup₂_of_le E hE_meas (le_iSup_of_le hE le_rfl)
 

@@ -9,6 +9,7 @@ public import LMLExplore.EValues.ErrorExponent.Sequential
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Mathlib.MeasureTheory.Function.EssSup
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import Statlib.ForMathlib.Probability.Distributions.Bernoulli
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
@@ -97,10 +98,17 @@ lemma twoStepFiltration_zero : twoStepFiltration 𝓧 𝓨 0 = ⊥ := (rfl)
 lemma twoStepFiltration_one :
     twoStepFiltration 𝓧 𝓨 1 = MeasurableSpace.comap Prod.fst inferInstance := (rfl)
 
+/-- Both observations are known from time `2` on. -/
+lemma twoStepFiltration_of_two_le {n : ℕ} (hn : 2 ≤ n) :
+    twoStepFiltration 𝓧 𝓨 n = Prod.instMeasurableSpace :=
+  match n, hn with
+  | _ + 2, _ => (rfl)
+
 /-- Both observations are known at time `2`. -/
 @[simp]
 lemma twoStepFiltration_two :
-    twoStepFiltration 𝓧 𝓨 2 = Prod.instMeasurableSpace := (rfl)
+    twoStepFiltration 𝓧 𝓨 2 = Prod.instMeasurableSpace :=
+  twoStepFiltration_of_two_le 𝓧 𝓨 le_rfl
 
 variable {𝓧 𝓨}
 
@@ -119,15 +127,8 @@ theorem iSup_chernoffSteinExponent_prod_twoStepFiltration
       (μ₀ ⊗ₘ κ₀) s = 0 ∨ (μ₀ ⊗ₘ κ₀) s = 1 := by
     rw [twoStepFiltration_zero, MeasurableSpace.measurableSet_bot_iff] at hs
     rcases hs with rfl | rfl <;> simp
-  have h2 (μ ν : Measure (𝓧 × 𝓨)) : klDiv (μ.trim ((twoStepFiltration 𝓧 𝓨).le 2))
-      (ν.trim ((twoStepFiltration 𝓧 𝓨).le 2)) = klDiv μ ν := by
-    have h {m : MeasurableSpace (𝓧 × 𝓨)} (hm : m = Prod.instMeasurableSpace) :
-        klDiv (μ.trim hm.le) (ν.trim hm.le) = klDiv μ ν := by
-      subst hm
-      simp
-    exact h (twoStepFiltration_two 𝓧 𝓨)
   rw [iSup_chernoffSteinExponent_prod_div_eq_klDiv_trim_div h0 two_ne_zero,
-    h2, TauCeti.klDiv_compProd_eq_add_lintegral]
+    klDiv_trim_of_eq _ _ (twoStepFiltration_two 𝓧 𝓨), TauCeti.klDiv_compProd_eq_add_lintegral]
   norm_cast
 
 end TwoObservations

@@ -25,6 +25,8 @@ different spaces are compared, neither of which has to be a function of the othe
   at most that between the images under `g`.
 * `InformationTheory.klDiv_map_eq_klDiv_map_of_comap_eq`: if the two σ-algebras are equal, so are
   the relative entropies.
+* `InformationTheory.klDiv_trim_of_eq`: the restrictions of two measures to a σ-algebra equal to
+  the ambient one have the relative entropy of the measures.
 -/
 
 public section
@@ -52,5 +54,12 @@ theorem klDiv_map_eq_klDiv_map_of_comap_eq (μ ν : Measure α) [IsFiniteMeasure
     klDiv (μ.map f) (ν.map f) = klDiv (μ.map g) (ν.map g) :=
   le_antisymm (klDiv_map_le_klDiv_map_of_comap_le μ ν hf hg h.le)
     (klDiv_map_le_klDiv_map_of_comap_le μ ν hg hf h.ge)
+
+/-- The relative entropy between the restrictions of two measures to a σ-algebra that is equal to
+the ambient one is the relative entropy between the measures. -/
+theorem klDiv_trim_of_eq (μ ν : Measure α) {m : MeasurableSpace α} (hm : m = mα) :
+    klDiv (μ.trim hm.le) (ν.trim hm.le) = klDiv μ ν := by
+  subst hm
+  simp
 
 end InformationTheory

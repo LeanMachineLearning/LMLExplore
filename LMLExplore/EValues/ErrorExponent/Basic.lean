@@ -11,7 +11,7 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
-import Mathlib.Probability.Moments.SubGaussian
+import LMLExplore.Probability.Moments.SubGaussian.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
@@ -177,9 +177,35 @@ theorem IsEVar.chernoffSteinExponent_le_klDiv [IsProbabilityMeasure P] [IsProbab
   rw [add_comm] at h1
   simpa using EReal.sub_le_of_le_add h1
 
-/-- For a measurable `f` with `|f| ≤ C` and `t > 0`, the function
-`V = exp (-t (f - ∫ f ∂P) - C ^ 2 t ^ 2 / 2)` is an e-variable for `P` that is bounded away from `0`
-and `∞`, and its Chernoff–Stein exponent under `Q` is at least
+/-- For `t > 0`, the term `s = 1 / t` of the Chernoff–Stein exponent under `Q` of
+`exp (-t (f - m) - c t ^ 2 / 2)` is `m - log ∫ exp f ∂Q - c t / 2`, which is therefore at most this
+exponent. -/
+private lemma ofReal_sub_log_integral_exp_le_chernoffSteinExponent [NeZero Q] {f : Ω → ℝ}
+    (hf : Integrable (fun ω ↦ Real.exp (f ω)) Q) (m c : ℝ) {t : ℝ} (ht : 0 < t) :
+    ENNReal.ofReal (m - Real.log (∫ ω, Real.exp (f ω) ∂Q) - c * t / 2) ≤
+      chernoffSteinExponent
+        (fun ω ↦ ENNReal.ofReal (Real.exp (-t * (f ω - m) - c * t ^ 2 / 2))) Q := by
+  have h := neg_log_lintegral_rpow_neg_le_chernoffSteinExponent
+    (fun ω ↦ ENNReal.ofReal (Real.exp (-t * (f ω - m) - c * t ^ 2 / 2))) Q (t⁻¹).toNNReal
+  rw [Real.coe_toNNReal _ (by positivity)] at h
+  have hrw (ω : Ω) : ENNReal.ofReal (Real.exp (-t * (f ω - m) - c * t ^ 2 / 2)) ^ (-t⁻¹) =
+      ENNReal.ofReal (Real.exp (f ω) * Real.exp (-m + c * t / 2)) := by
+    rw [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul, ← Real.exp_add]
+    congr 2
+    field_simp
+    ring
+  have hpos : 0 < ∫ ω, Real.exp (f ω) ∂Q := integral_exp_pos hf
+  rw [lintegral_congr hrw, ← ofReal_integral_eq_lintegral_ofReal (hf.mul_const _)
+    (.of_forall fun ω ↦ by positivity), integral_mul_const,
+    ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hpos.ne' (Real.exp_pos _).ne',
+    Real.log_exp, ← EReal.coe_neg] at h
+  refine le_trans (le_of_eq ?_) ((EReal.toENNReal_le_toENNReal h).trans_eq EReal.toENNReal_coe)
+  rw [EReal.toENNReal_of_ne_top (EReal.coe_ne_top _), EReal.toReal_coe]
+  congr 1
+  ring
+
+/-- For a measurable `f` with `|f| ≤ C` and `t > 0`, there is an e-variable `V` for `P` that is
+bounded away from `0` and `∞`, and whose Chernoff–Stein exponent under `Q` is at least
 `∫ f ∂P - log ∫ exp f ∂Q - C ^ 2 t / 2`. -/
 private lemma exists_isEVar_ofReal_le_chernoffSteinExponent [IsProbabilityMeasure P]
     [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf : Measurable f) {C : ℝ} (hC : ∀ ω, |f ω| ≤ C) {t : ℝ}
@@ -187,66 +213,32 @@ private lemma exists_isEVar_ofReal_le_chernoffSteinExponent [IsProbabilityMeasur
     ∃ V, IsEVar V {P} ∧ (∃ a ≠ 0, ∀ ω, a ≤ V ω) ∧ (∃ b ≠ ∞, ∀ ω, V ω ≤ b) ∧
       ENNReal.ofReal (∫ ω, f ω ∂P - Real.log (∫ ω, Real.exp (f ω) ∂Q) - C ^ 2 * t / 2) ≤
         chernoffSteinExponent V Q := by
-  set m := ∫ ω, f ω ∂P with hm
-  have hC0 : 0 ≤ C := by
-    obtain ⟨ω⟩ := P.nonempty_of_neZero
-    exact (abs_nonneg _).trans (hC ω)
+  -- `V = exp h`, with `h = -t (f - ∫ f ∂P) - C ^ 2 t ^ 2 / 2`
+  set m := ∫ ω, f ω ∂P
   have hmC : |m| ≤ C := by
     simpa using norm_integral_le_of_norm_le_const (μ := P) (f := f) (.of_forall hC)
   let h : Ω → ℝ := fun ω ↦ -t * (f ω - m) - C ^ 2 * t ^ 2 / 2
-  have hh : Measurable h := by fun_prop
   have hhB (ω : Ω) : |h ω| ≤ t * (2 * C) + C ^ 2 * t ^ 2 / 2 := by
     refine (abs_sub _ _).trans ?_
     rw [abs_mul, abs_neg, abs_of_pos ht, abs_of_nonneg (by positivity : 0 ≤ C ^ 2 * t ^ 2 / 2)]
     gcongr
     exact (abs_sub _ _).trans (by linarith [hC ω])
-  -- Hoeffding's lemma
-  have hsub := hasSubgaussianMGF_of_mem_Icc (μ := P) (a := -C) (b := C) hf.aemeasurable
-    (.of_forall fun ω ↦ abs_le.1 (hC ω))
+  -- Hoeffding's lemma: the mean of `V` under `P` is at most `1`
+  have hV := (hasSubgaussianMGF_of_mem_Icc (μ := P) (a := -C) (b := C) hf.aemeasurable
+    (.of_forall fun ω ↦ abs_le.1 (hC ω))).lintegral_exp_mul_sub_le_one (-t)
   have hK : (((‖C - -C‖₊ / 2) ^ 2 : ℝ≥0) : ℝ) = C ^ 2 := by
-    simp [← two_mul, abs_of_nonneg hC0]
-  refine ⟨fun ω ↦ ENNReal.ofReal (Real.exp (h ω)), ⟨by fun_prop, ?_⟩,
+    simp [← two_mul, abs_of_nonneg ((abs_nonneg m).trans hmC)]
+  rw [hK, neg_sq] at hV
+  have hfe : Integrable (fun ω ↦ Real.exp (f ω)) Q :=
+    .of_bound hf.exp.aestronglyMeasurable (Real.exp C) (.of_forall fun ω ↦ by
+      simpa using le_of_abs_le (hC ω))
+  exact ⟨fun ω ↦ ENNReal.ofReal (Real.exp (h ω)),
+    ⟨by fun_prop, fun μ hμ ↦ by rwa [Set.mem_singleton_iff.1 hμ]⟩,
     ⟨_, by simp [Real.exp_pos], fun ω ↦ ENNReal.ofReal_le_ofReal
       (Real.exp_le_exp.2 (neg_le_of_abs_le (hhB ω)))⟩,
     ⟨_, ENNReal.ofReal_ne_top, fun ω ↦ ENNReal.ofReal_le_ofReal
-      (Real.exp_le_exp.2 (le_of_abs_le (hhB ω)))⟩, ?_⟩
-  · intro μ hμ
-    rw [Set.mem_singleton_iff.1 hμ]
-    have h1 := hsub.mgf_le (-t)
-    rw [hK, neg_sq] at h1
-    have h2 (ω : Ω) : Real.exp (h ω) =
-        Real.exp (-t * (f ω - m)) * Real.exp (-(C ^ 2 * t ^ 2 / 2)) := by
-      rw [← Real.exp_add, ← sub_eq_add_neg]
-    rw [← ofReal_integral_eq_lintegral_ofReal, ENNReal.ofReal_le_one]
-    · simp_rw [h2]
-      rw [integral_mul_const, Real.exp_neg, ← div_eq_mul_inv, div_le_one (Real.exp_pos _)]
-      simpa [mgf] using h1
-    · simp_rw [h2]
-      exact (hsub.integrable_exp_mul (-t)).mul_const _
-    · exact .of_forall fun ω ↦ (Real.exp_pos _).le
-  · -- the term `s = 1 / t` of the exponent
-    have h1 := neg_log_lintegral_rpow_neg_le_chernoffSteinExponent
-      (fun ω ↦ ENNReal.ofReal (Real.exp (h ω))) Q (t⁻¹).toNNReal
-    rw [Real.coe_toNNReal _ (by positivity)] at h1
-    have hrw (ω : Ω) : ENNReal.ofReal (Real.exp (h ω)) ^ (-t⁻¹) =
-        ENNReal.ofReal (Real.exp (f ω) * Real.exp (-m + C ^ 2 * t / 2)) := by
-      rw [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul, ← Real.exp_add]
-      congr 2
-      simp only [h]
-      field_simp
-      ring
-    have hfe : Integrable (fun ω ↦ Real.exp (f ω)) Q :=
-      .of_bound hf.exp.aestronglyMeasurable (Real.exp C) (.of_forall fun ω ↦ by
-        simpa using le_of_abs_le (hC ω))
-    have hpos : 0 < ∫ ω, Real.exp (f ω) ∂Q := integral_exp_pos hfe
-    rw [lintegral_congr hrw, ← ofReal_integral_eq_lintegral_ofReal (hfe.mul_const _)
-      (.of_forall fun ω ↦ by positivity), integral_mul_const,
-      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hpos.ne' (Real.exp_pos _).ne',
-      Real.log_exp, ← EReal.coe_neg] at h1
-    refine le_trans (le_of_eq ?_) ((EReal.toENNReal_le_toENNReal h1).trans_eq EReal.toENNReal_coe)
-    rw [EReal.toENNReal_of_ne_top (EReal.coe_ne_top _), EReal.toReal_coe]
-    congr 1
-    ring
+      (Real.exp_le_exp.2 (le_of_abs_le (hhB ω)))⟩,
+    ofReal_sub_log_integral_exp_le_chernoffSteinExponent hfe m (C ^ 2) ht⟩
 
 /-- For probability measures `P` and `Q`, if the Chernoff–Stein exponent under `Q` of every
 e-variable for `P` that is bounded away from `0` and `∞` is at most `c`, then `KL(P ‖ Q) ≤ c`. -/
