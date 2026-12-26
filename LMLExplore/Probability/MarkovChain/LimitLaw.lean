@@ -1,0 +1,315 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
+public import TauCeti.Probability.Kernel.Reachability
+public import TauCeti.Probability.MarkovChain.Classification
+public import TauCeti.Probability.MarkovChain.Occupation
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
+import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
+import LMLExplore.Probability.Kernel.Matrix
+import LMLExplore.Probability.MarkovChain.MarkovProperty
+import LMLExplore.Probability.MarkovChain.Poisson
+import LMLExplore.Probability.MarkovChain.RecurrentClass
+import LMLExplore.Probability.MarkovChain.TransitionFrequency
+import TauCeti.Probability.Process.SuccessiveVisits
+
+/-!
+# The invariant law of the class in which the path of a Markov chain ends
+
+Let `κ` be a Markov kernel on a countable space, and `x : ℕ → α` a sequence of states. The measure
+`κ.limitLaw x` gives the mass `(κ.meanReturnTime y)⁻¹` to every state `y` that `x` visits infinitely
+often, and the mass `0` to the others. If these states form one communicating class that carries an
+invariant probability measure `π`, then `κ.limitLaw x = π`, by Kac's formula.
+
+On a finite space this happens for almost every path of a chain with transition kernel `κ`, for any
+initial measure, any communicating classes and any period. So `κ.limitLaw x` is then an invariant
+probability measure, and the limit of the frequencies of the states of the path. It is random when
+the chain has several closed classes. For a chain on a finite space, this file proves that
+* the frequencies of the states `x t` and of the transitions `(x t, x (t + 1))`, `t < n`, converge
+  almost surely to their masses under `κ.limitLaw x` and `κ.limitLaw x ⊗ₘ κ`;
+* for every `ε > 0`, the probabilities that the frequency of one of the transitions is at a distance
+  at least `ε` from its limit have a finite sum over `n`, for an initial probability measure. The
+  limit is that of the path, and the time before the path enters its last class is not removed.
+
+## Main definitions
+
+* `ProbabilityTheory.Kernel.limitLaw`: the measure above, a measurable function of the path.
+
+## Main statements
+
+In the namespace `ProbabilityTheory.Kernel`:
+
+* `Invariant.limitLaw_eq`: the invariant probability measure of the class in which a path ends.
+* `ae_isProbabilityMeasure_limitLaw`, `ae_invariant_limitLaw`: on a finite space, `κ.limitLaw x` is
+  almost surely an invariant probability measure.
+* `ae_tendsto_visitCount_div_limitLaw`: the frequencies of the states of a finite chain.
+* `ae_tendsto_visitCount_transition_div_limitLaw`,
+  `tsum_measure_exists_le_abs_visitCount_div_sub_ne_top`: the frequencies of the transitions of a
+  finite chain, and their deviations.
+
+## Implementation notes
+
+The deviations are those of an additive functional from the sum of a harmonic function
+(`TauCeti.Probability.IsMarkovChain.tsum_measure_le_abs_average_sub_harmonic_ne_top`), which is
+constant after the first visit to a recurrent state. The results on finite spaces are adapted from
+`EValuesResearch/ForLMLExplore/Probability/MarkovChain/TransitionFrequency.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the measure is chosen as the invariant law
+of a closed class.
+
+## References
+
+* [J. R. Norris, *Markov Chains*, 1997][Nor97], Sections 1.5, 1.7 and 1.10
+-/
+
+public section
+
+open MeasureTheory Filter Topology TauCeti TauCeti.Probability
+open Finset (range)
+open scoped ENNReal
+
+namespace ProbabilityTheory.Kernel
+
+variable {α : Type*} [MeasurableSpace α] {κ : Kernel α α} [IsMarkovKernel κ]
+  {π : Measure α} {x : ℕ → α} {y z : α}
+
+/-- **The invariant law of the class in which a path ends.** It gives the mass
+`(κ.meanReturnTime y)⁻¹` to each state `y` that the sequence `x` visits infinitely often, and the
+mass `0` to the other states. For almost every path of a chain with transition kernel `κ` on a
+finite space, it is the invariant probability measure of the closed class in which the path ends
+(`ProbabilityTheory.Kernel.Invariant.limitLaw_eq`). -/
+noncomputable def limitLaw (κ : Kernel α α) [IsMarkovKernel κ] (x : ℕ → α) : Measure α :=
+  Measure.sum fun y ↦
+    {y | {k | x k = y}.Infinite}.indicator (fun y ↦ (κ.meanReturnTime y)⁻¹) y • Measure.dirac y
+
+/-- Unfolding lemma for `limitLaw`. -/
+lemma limitLaw_def (κ : Kernel α α) [IsMarkovKernel κ] (x : ℕ → α) :
+    κ.limitLaw x = Measure.sum fun y ↦
+      {y | {k | x k = y}.Infinite}.indicator (fun y ↦ (κ.meanReturnTime y)⁻¹) y •
+        Measure.dirac y := (rfl)
+
+variable [MeasurableSingletonClass α]
+
+/-- The mass of a state is the inverse of its mean return time if the sequence visits it infinitely
+often, and `0` otherwise. -/
+@[simp]
+lemma limitLaw_apply_singleton (κ : Kernel α α) [IsMarkovKernel κ] (x : ℕ → α) (y : α) :
+    κ.limitLaw x {y} =
+      {y | {k | x k = y}.Infinite}.indicator (fun y ↦ (κ.meanReturnTime y)⁻¹) y := by
+  classical
+  rw [limitLaw_def, Measure.sum_apply _ (measurableSet_singleton y), tsum_eq_single y]
+  · simp
+  · intro z hz
+    simp [Measure.dirac_apply' z (measurableSet_singleton y), hz]
+
+/-- `κ.limitLaw x` is carried by the set of the states that `x` visits infinitely often. -/
+lemma limitLaw_compl_setOf_infinite [Countable α] (κ : Kernel α α) [IsMarkovKernel κ]
+    (x : ℕ → α) : κ.limitLaw x {y | {k | x k = y}.Infinite}ᶜ = 0 := by
+  refine (measure_null_iff_singleton (Set.to_countable _)).2 fun y hy ↦ ?_
+  rw [limitLaw_apply_singleton, Set.indicator_of_notMem hy]
+
+/-- `κ.limitLaw x` is a measurable function of the sequence `x`, on a countable space. -/
+@[fun_prop]
+lemma measurable_limitLaw [Countable α] (κ : Kernel α α) [IsMarkovKernel κ] :
+    Measurable κ.limitLaw := by
+  refine Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_
+  simp_rw [limitLaw_def, Measure.sum_apply _ hs, smul_apply, smul_eq_mul]
+  refine Measurable.tsum fun y ↦ Measurable.mul_const ?_ _
+  exact Measurable.ite (measurableSet_setOf_infinite_setOf_eq (X := fun k (x : ℕ → α) ↦ x k)
+    measurable_pi_apply (measurableSet_singleton y)) measurable_const measurable_const
+
+/-- **The invariant law of the class in which a path ends.** If the states that the sequence `x`
+visits infinitely often form a communicating class, which carries an invariant probability measure
+`π`, then `κ.limitLaw x = π`. -/
+theorem Invariant.limitLaw_eq [Countable α] [IsProbabilityMeasure π] (hπ : κ.Invariant π)
+    (hx : {y | {k | x k = y}.Infinite} = κ.communicatingClass z)
+    (hπx : π {y | {k | x k = y}.Infinite}ᶜ = 0) : κ.limitLaw x = π := by
+  refine Measure.ext_of_singleton fun y ↦ ?_
+  rw [limitLaw_apply_singleton]
+  by_cases hy : y ∈ {y | {k | x k = y}.Infinite}
+  · rw [Set.indicator_of_mem hy,
+      hπ.apply_singleton_eq_inv_meanReturnTime_of_mem (hx ▸ hπx) (hx ▸ hy)]
+  · rw [Set.indicator_of_notMem hy, measure_mono_null (Set.singleton_subset_iff.2 hy) hπx]
+
+/-! ### Finite spaces -/
+
+section Finite
+
+variable [Finite α] (κ) (ν : Measure α)
+
+/-- The states that the path of a finite chain visits infinitely often form a class that carries an
+invariant probability measure, which is `κ.limitLaw x`. -/
+private lemma ae_isProbabilityMeasure_and_invariant_limitLaw :
+    ∀ᵐ x ∂markovChainLaw ν κ, IsProbabilityMeasure (κ.limitLaw x) ∧
+      κ.Invariant (κ.limitLaw x) := by
+  filter_upwards [κ.ae_exists_isClosedSet_setOf_infinite_eq ν] with x ⟨z, hz, hxz⟩
+  obtain ⟨π, ⟨hprob, hπ, hπz⟩, -⟩ := (isPositiveRecurrent_of_finite_communicatingClass
+    (Set.toFinite _) hz).existsUnique_invariant_communicatingClass
+  rw [hπ.limitLaw_eq hxz (hxz ▸ hπz)]
+  exact ⟨hprob, hπ⟩
+
+/-- For almost every path of a chain on a finite space, with any initial measure, `κ.limitLaw x` is
+a probability measure. -/
+theorem ae_isProbabilityMeasure_limitLaw :
+    ∀ᵐ x ∂markovChainLaw ν κ, IsProbabilityMeasure (κ.limitLaw x) :=
+  (κ.ae_isProbabilityMeasure_and_invariant_limitLaw ν).mono fun _ h ↦ h.1
+
+/-- For almost every path of a chain with transition kernel `κ` on a finite space, with any initial
+measure, `κ.limitLaw x` is invariant for `κ`. -/
+theorem ae_invariant_limitLaw : ∀ᵐ x ∂markovChainLaw ν κ, κ.Invariant (κ.limitLaw x) :=
+  (κ.ae_isProbabilityMeasure_and_invariant_limitLaw ν).mono fun _ h ↦ h.2
+
+/-- **Frequencies of the states of a finite Markov chain**, with any initial measure and any
+communicating classes: almost surely, the frequency of every state `b` among the first `n` states of
+the path `x` converges to its mass under `κ.limitLaw x`. -/
+theorem ae_tendsto_visitCount_div_limitLaw :
+    ∀ᵐ x ∂markovChainLaw ν κ, ∀ b,
+      Tendsto (fun n : ℕ ↦ (visitCount x b n : ℝ) / n) atTop (𝓝 ((κ.limitLaw x).real {b})) := by
+  filter_upwards [κ.ae_forall_invariant_tendsto_visitCount_div ν,
+    κ.ae_isProbabilityMeasure_limitLaw ν, κ.ae_invariant_limitLaw ν] with x hx _ hπ
+  exact hx _ hπ (κ.limitLaw_compl_setOf_infinite x)
+
+/-- **Frequencies of the transitions of a finite Markov chain**, with any finite initial measure and
+any communicating classes: almost surely, the frequency of every transition `p` among the first `n`
+transitions of the path `x` converges to its mass under `κ.limitLaw x ⊗ₘ κ`. -/
+theorem ae_tendsto_visitCount_transition_div_limitLaw [IsFiniteMeasure ν] :
+    ∀ᵐ x ∂markovChainLaw ν κ, ∀ p : α × α,
+      Tendsto (fun n : ℕ ↦ (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n) atTop
+        (𝓝 ((κ.limitLaw x ⊗ₘ κ).real {p})) := by
+  filter_upwards [κ.ae_forall_invariant_tendsto_visitCount_transition_div ν,
+    κ.ae_isProbabilityMeasure_limitLaw ν, κ.ae_invariant_limitLaw ν] with x hx _ hπ
+  exact hx _ hπ (κ.limitLaw_compl_setOf_infinite x)
+
+/-- For almost every path `x` of a chain on a finite space, the integral of a harmonic function `h`,
+`κ h = h`, with respect to `κ.limitLaw x` is its value at every recurrent state of the path. The
+null set does not depend on `h`. -/
+theorem ae_forall_isRecurrent_integral_limitLaw_eq :
+    ∀ᵐ x ∂markovChainLaw ν κ, ∀ h : α → ℝ, (∀ y, ∫ z, h z ∂κ y = h y) →
+      ∀ n, κ.IsRecurrent (x n) → ∫ y, h y ∂κ.limitLaw x = h (x n) := by
+  filter_upwards [κ.ae_forall_isRecurrent_setOf_infinite_eq ν, κ.ae_isProbabilityMeasure_limitLaw ν]
+    with x hx _ h hh n hn
+  have hae : ∀ᵐ y ∂κ.limitLaw x, h y = h (x n) := by
+    have h0 : ∀ᵐ y ∂κ.limitLaw x, y ∈ {y | {k | x k = y}.Infinite} :=
+      κ.limitLaw_compl_setOf_infinite x
+    filter_upwards [h0] with y hy
+    exact κ.eq_of_integral_eq_of_mem_communicatingClass hh hn.isClosedSet_communicatingClass
+      (hx n hn ▸ hy)
+  simp [integral_congr_ae hae]
+
+omit [MeasurableSingletonClass α] [Finite α] in
+/-- For a function `h` with the value `f` at the recurrent states of the sequence `x`, the sum of
+`h (x t) - f` over `t < n` is bounded by the number of visits to the other states. -/
+private lemma abs_sum_range_sub_le {h : α → ℝ} {f C : ℝ} (hC : ∀ y, |h y - f| ≤ C)
+    (hf : ∀ t, κ.IsRecurrent (x t) → h (x t) = f) (hx : {t | ¬ κ.IsRecurrent (x t)}.Finite)
+    (n : ℕ) :
+    |∑ t ∈ range n, (h (x t) - f)| ≤ C * ({t | ¬ κ.IsRecurrent (x t)}.ncard : ℝ) := by
+  classical
+  have hC0 : 0 ≤ C := (abs_nonneg _).trans (hC (x 0))
+  have hcard : ((range n).filter fun t ↦ ¬ κ.IsRecurrent (x t)).card ≤
+      {t | ¬ κ.IsRecurrent (x t)}.ncard := by
+    rw [← Set.ncard_coe_finset]
+    exact Set.ncard_le_ncard (fun t ht ↦ (Finset.mem_filter.1 ht).2) hx
+  rw [← Finset.sum_filter_of_ne (p := fun t ↦ ¬ κ.IsRecurrent (x t))
+    fun t _ ht hrec ↦ ht (sub_eq_zero.2 (hf t hrec))]
+  calc |∑ t ∈ range n with ¬ κ.IsRecurrent (x t), (h (x t) - f)|
+  _ ≤ ∑ t ∈ range n with ¬ κ.IsRecurrent (x t), C :=
+    (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun t _ ↦ hC (x t))
+  _ ≤ C * ({t | ¬ κ.IsRecurrent (x t)}.ncard : ℝ) := by
+    rw [Finset.sum_const, nsmul_eq_mul, mul_comm]
+    gcongr
+
+/-- For every constant `C ≥ 0`, the probabilities that `n` is smaller than `C * N + 1`, for `N` the
+number of visits to the states that are not recurrent, have a finite sum over `n`. -/
+private lemma tsum_measure_lt_mul_ncard_add_one_ne_top [IsProbabilityMeasure ν] {C : ℝ}
+    (hC : 0 ≤ C) :
+    ∑' n : ℕ, markovChainLaw ν κ
+      {x | (n : ℝ) < C * ({t | ¬ κ.IsRecurrent (x t)}.ncard : ℝ) + 1} ≠ ∞ := by
+  have hprob : IsProbabilityMeasure (markovChainLaw ν κ) := inferInstance
+  -- Mathlib states the summability of the tails for the measure of a `MeasureSpace`
+  let _ : MeasureSpace (ℕ → α) := ⟨markovChainLaw ν κ⟩
+  exact (tsum_prob_mem_Ioi_lt_top
+    (((κ.integrable_ncard_setOf_not_isRecurrent ν).const_mul C).add (integrable_const 1))
+      fun x ↦ by simp only [Pi.zero_apply, Pi.add_apply]; positivity).ne
+
+/-- The deviations of the frequency of one transition. -/
+private lemma tsum_measure_le_abs_visitCount_div_sub_ne_top [IsProbabilityMeasure ν] (p : α × α)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∑' n : ℕ, markovChainLaw ν κ {x | ε ≤ |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n -
+      (κ.limitLaw x ⊗ₘ κ).real {p}|} ≠ ∞ := by
+  classical
+  -- Step 1: the number of the transitions `p` is an additive functional, whose deviations from the
+  -- sum of a harmonic function `h` are summable
+  set F : α → α → ℝ := fun y z ↦ ({p} : Set (α × α)).indicator 1 (y, z) with hF
+  obtain ⟨h, -, -, hh, hFh, -⟩ :=
+    exists_harmonic_measureReal_exists_le_abs_sum_sub_le.{_, 0} κ F
+  have h1 := (isMarkovChain_markovChainLaw ν κ).tsum_measure_le_abs_average_sub_harmonic_ne_top
+    hh (fun π _ hπ ↦ hFh π hπ) (half_pos hε)
+  obtain ⟨B, hB0, hB⟩ := (Set.finite_range fun y ↦ |h y|).bddAbove.exists_ge 0
+  -- Step 2: `h` differs from the limit only at the states that are not recurrent, whose number of
+  -- visits is integrable
+  have h2 := κ.tsum_measure_lt_mul_ncard_add_one_ne_top ν (C := (B + 1) / (ε / 2)) (by positivity)
+  refine ne_top_of_le_ne_top (tsum_measure_union_ne_top h1 h2)
+    (tsum_le_tsum fun n ↦ measure_mono_ae ?_)
+  filter_upwards [κ.ae_forall_isRecurrent_integral_limitLaw_eq ν,
+    κ.ae_isProbabilityMeasure_limitLaw ν, κ.ae_invariant_limitLaw ν,
+    ae_finite_setOfPred_mem (κ.tsum_measure_not_isRecurrent_ne_top ν)]
+    with x hx _ hπ hfin (hn : ε ≤ _)
+  set f := (κ.limitLaw x ⊗ₘ κ).real {p} with hf
+  have hhf (t : ℕ) (ht : κ.IsRecurrent (x t)) : h (x t) = f := by
+    rw [← hx h hh t ht, ← hFh _ hπ, hf,
+      Measure.integral_integral_indicator_one (measurableSet_singleton p)]
+  have hC (y : α) : |h y - f| ≤ B + 1 := by
+    have hf1 : |f| ≤ 1 := by
+      rw [abs_of_nonneg measureReal_nonneg]
+      exact measureReal_le_one
+    exact (abs_sub _ _).trans (add_le_add (hB _ ⟨y, rfl⟩) hf1)
+  have hsum := κ.abs_sum_range_sub_le hC hhf hfin n
+  -- Step 3: one of the two parts of the deviation is at least `ε / 2`
+  by_contra hcon
+  simp only [Set.mem_union, Set.mem_ofPred_eq, not_or, not_le, not_lt] at hcon
+  have hn0 : (0 : ℝ) < n := lt_of_lt_of_le (by positivity) hcon.2
+  have hdecomp : (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n - f =
+      (n : ℝ)⁻¹ * ∑ t ∈ range n, (F (x t) (x (t + 1)) - h (x t)) +
+        (n : ℝ)⁻¹ * ∑ t ∈ range n, (h (x t) - f) := by
+    have hcount : (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) =
+        ∑ t ∈ range n, F (x t) (x (t + 1)) := by
+      simp [visitCount_eq_sum, hF, Set.indicator_apply]
+    rw [hcount, ← mul_add, ← Finset.sum_add_distrib]
+    simp only [sub_add_sub_cancel, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
+      nsmul_eq_mul]
+    field_simp
+  have h4 : |(n : ℝ)⁻¹ * ∑ t ∈ range n, (h (x t) - f)| ≤ ε / 2 := by
+    rw [abs_mul, abs_of_nonneg (by positivity), inv_mul_le_iff₀ hn0]
+    have h5 := le_sub_iff_add_le.2 hcon.2
+    rw [div_mul_eq_mul_div, div_le_iff₀ (half_pos hε)] at h5
+    linarith
+  rw [hdecomp] at hn
+  linarith [abs_add_le ((n : ℝ)⁻¹ * ∑ t ∈ range n, (F (x t) (x (t + 1)) - h (x t)))
+    ((n : ℝ)⁻¹ * ∑ t ∈ range n, (h (x t) - f)), hcon.1]
+
+/-- **Summable deviations of the frequencies of the transitions of a finite Markov chain**, with any
+initial probability measure and any communicating classes. For every `ε > 0`, the probabilities that
+the frequency of some transition among the first `n` transitions of the path `x` is at a distance at
+least `ε` from its limit, the mass of the transition under `κ.limitLaw x ⊗ₘ κ`, have a finite sum
+over `n`. -/
+theorem tsum_measure_exists_le_abs_visitCount_div_sub_ne_top [IsProbabilityMeasure ν] {ε : ℝ}
+    (hε : 0 < ε) :
+    ∑' n : ℕ, markovChainLaw ν κ {x | ∃ p : α × α, ε ≤
+      |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n - (κ.limitLaw x ⊗ₘ κ).real {p}|} ≠
+        ∞ := by
+  have := Fintype.ofFinite α
+  refine ne_top_of_le_ne_top (ENNReal.sum_ne_top.2 fun p (_ : p ∈ Finset.univ) ↦
+    κ.tsum_measure_le_abs_visitCount_div_sub_ne_top ν p hε) ?_
+  rw [← Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable]
+  refine tsum_le_tsum fun n ↦ ?_
+  rw [Set.ofPred_exists]
+  exact measure_iUnion_fintype_le _ _
+
+end Finite
+
+end ProbabilityTheory.Kernel
