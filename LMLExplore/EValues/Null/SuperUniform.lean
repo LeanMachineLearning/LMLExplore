@@ -38,6 +38,14 @@ calibration theorem [VW21, Proposition 2.1].
 
 ## Main statements
 
+* `ProbabilityTheory.mem_superUniformNull_of_average`: for a nonempty finite index type
+  `ι`, a measurable space `Ω`, measurable extended-nonnegative
+  statistics `p i`, a probability measure `P`, and the aggregate bound
+  that for every `t : ℝ≥0∞` with `t < 1` the sum over all `i : ι` of
+  `P {ω | p i ω ≤ t}` is at most `(Fintype.card ι : ℝ≥0∞) * t`, the
+  normalized average of the pushforward laws of the `p i` is
+  super-uniform.
+
 * `ProbabilityTheory.subset_superUniformNull_iff`: the super-uniform null is the largest null of
   probability measures on `ℝ≥0∞` for which the identity is a p-variable.
 * `ProbabilityTheory.isPVar_iff_mapNull_subset_superUniformNull`: a measurable `p` is a p-variable
@@ -94,6 +102,64 @@ theorem isProbabilityMeasure_of_mem_superUniformNull (hμ : μ ∈ superUniformN
 theorem measure_Iic_le_of_mem_superUniformNull (hμ : μ ∈ superUniformNull) (α : ℝ≥0∞) :
     μ (Iic α) ≤ α :=
   hμ.2 α
+
+/-- The normalized average of the pushforward laws of measurable
+`ℝ≥0∞`-valued statistics is super-uniform when the aggregate tail
+probabilities are bounded by the number of statistics times the
+threshold. -/
+theorem mem_superUniformNull_of_average {ι Ω : Type*} [Fintype ι]
+    [MeasurableSpace Ω] {p : ι → Ω → ℝ≥0∞} (hp : ∀ i, Measurable (p i))
+    {P : Measure Ω} [IsProbabilityMeasure P]
+    (hagg : ∀ t : ℝ≥0∞, t < 1 →
+      ∑ i : ι, P {ω | p i ω ≤ t} ≤
+        (Fintype.card ι : ℝ≥0∞) * t)
+    [Nonempty ι] :
+    ((Fintype.card ι : ℝ≥0∞)⁻¹ • ∑ i : ι, Measure.map (p i) P) ∈
+      superUniformNull := by
+  have hKpos : 0 < (Fintype.card ι : ℝ≥0∞) := by
+    exact_mod_cast Fintype.card_pos
+  have hKne : (Fintype.card ι : ℝ≥0∞) ≠ 0 := ne_of_gt hKpos
+  have hKtop : (Fintype.card ι : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have huniv : ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+        ∑ i : ι, Measure.map (p i) P) univ = 1 := by
+    simp only [smul_apply, smul_eq_mul, sum_apply]
+    have hsum : ∑ i : ι, Measure.map (p i) P univ =
+        (Fintype.card ι : ℝ≥0∞) := by
+      rw [Finset.sum_congr rfl (g := fun _ => (1 : ℝ≥0∞)) (by
+        intro i _
+        simp [Measure.map_apply (hp i) MeasurableSet.univ])]
+      simp
+    rw [hsum]
+    exact ENNReal.inv_mul_cancel hKne hKtop
+  rw [mem_superUniformNull]
+  refine ⟨⟨huniv⟩, ?_⟩
+  intro t
+  by_cases ht : t < 1
+  · have hmap : ∀ i : ι,
+        Measure.map (p i) P {x | x ≤ t} =
+          P {ω | p i ω ≤ t} :=
+      fun i => Measure.map_apply (hp i) measurableSet_Iic
+    calc ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+            ∑ i : ι, Measure.map (p i) P) {x | x ≤ t}
+        = (Fintype.card ι : ℝ≥0∞)⁻¹ *
+            ∑ i : ι, P {ω | p i ω ≤ t} := by
+          simp only [smul_apply, smul_eq_mul, sum_apply]
+          congr 1
+          exact Finset.sum_congr rfl fun i _ => hmap i
+      _ ≤ (Fintype.card ι : ℝ≥0∞)⁻¹ *
+            ((Fintype.card ι : ℝ≥0∞) * t) := by
+          gcongr
+          exact hagg t ht
+      _ = t := by
+          rw [← mul_assoc, ENNReal.inv_mul_cancel hKne hKtop, one_mul]
+  · have ht1 : 1 ≤ t := not_lt.mp ht
+    calc ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+            ∑ i : ι, Measure.map (p i) P) {x | x ≤ t}
+        ≤ ((Fintype.card ι : ℝ≥0∞)⁻¹ •
+            ∑ i : ι, Measure.map (p i) P) univ :=
+          measure_mono (subset_univ _)
+      _ = 1 := huniv
+      _ ≤ t := ht1
 
 /-- A super-uniform law gives no mass to `0`. -/
 theorem measure_singleton_zero_of_mem_superUniformNull (hμ : μ ∈ superUniformNull) : μ {0} = 0 :=
