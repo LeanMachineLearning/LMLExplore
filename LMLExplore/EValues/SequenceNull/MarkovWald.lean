@@ -163,7 +163,7 @@ theorem IsEProcess.eintegral_log_stoppedValue_le_klDiv_add_condKL_mul [IsProbabi
   · filter_upwards [hτ_top] with ω hω
     simp [hω]
   · rw [lintegral_indicator (hτ.measurableSpace_le _ hs)]
-    exact hM.setLIntegral_le_one hτ hN
+    exact hM.setLIntegral_stoppedValue_le_one hτ hN
 
 /-- **The lower bound on the expected number of observations, for an irreducible Markov
 alternative.** On a countable space with measurable singletons, let `η` be an irreducible Markov

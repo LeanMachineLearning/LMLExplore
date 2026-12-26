@@ -83,8 +83,8 @@ i.i.d. law under the array measure of every instance
 (`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
 
 For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}`
-(`ProbabilityTheory.IsEProcess.setLIntegral_le_one`). For a sequential test of level `α`,
-`Y` is the constant `1/α`, whose expectation on `{τ < ∞}` is `P^ℕ (τ < ∞) / α ≤ 1`; when
+(`ProbabilityTheory.IsEProcess.setLIntegral_stoppedValue_le_one`). For a sequential test of level
+`α`, `Y` is the constant `1/α`, whose expectation on `{τ < ∞}` is `P^ℕ (τ < ∞) / α ≤ 1`; when
 `𝔼_Q[τ] < ∞`, the test stops almost surely under `Q`.
 
 For the almost sure bound, let `c d < 1` and `ε > 0` small. The mixture
@@ -218,7 +218,7 @@ theorem IsEProcess.eintegral_log_stoppedValue_le_mul_bipolarRate (Q₁ : Measure
         bipolarRate Q₁ S₁ := by
   exact eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hτ
     (hE.adapted.measurable_stoppedValue hτ)
-    (fun _ hP ↦ hE.setLIntegral_le_one hτ (infinitePi_mem_iidNull hP)) hτ_top
+    (fun _ hP ↦ hE.setLIntegral_stoppedValue_le_one hτ (infinitePi_mem_iidNull hP)) hτ_top
 
 /-! ### Expected stopping times of sequential tests -/
 

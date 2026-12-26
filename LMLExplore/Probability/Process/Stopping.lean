@@ -40,6 +40,8 @@ which the process dominates its lift.
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
+* `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
+  measurable.
 * `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
   union of the sets `{τ ≤ n}` over `n : ℕ`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
@@ -56,6 +58,8 @@ which the process dominates its lift.
   `σ z`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_one_le`: if `𝒢 0 = ⊥`, a stopping time of `𝒢` is `0`
   everywhere or at least `1` everywhere.
+* `MeasureTheory.IsStoppingTime.one_le_of_measure_le_zero_lt`: if `𝒢 0 = ⊥`, a stopping time of `𝒢`
+  is at least `1` everywhere if, under some measure, it is not almost surely `0`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_exists_eq_add_one`: if moreover `𝒢 (n + 1) = ℱ n`, a
   stopping time of `𝒢` is `0` everywhere or `σ + 1` for a stopping time `σ` of `ℱ`.
 * `MeasureTheory.Adapted.shift`, `MeasureTheory.adapted_shift_iff`: for filtrations with
@@ -154,6 +158,12 @@ theorem IsStoppingTime.measurableSet_natCast_lt (hτ : IsStoppingTime ℱ τ) (n
     MeasurableSet[ℱ n] {ω | (n : WithTop ℕ) < τ ω} := by
   rw [Nat.cast_withTop]
   exact hτ.measurableSet_gt n
+
+/-- For a stopping time `τ` with values in `WithTop ℕ`, the natural number `ENat.toNat (τ ω)`, which
+is `τ ω` when it is finite, is measurable. -/
+theorem IsStoppingTime.measurable_toNat (hτ : IsStoppingTime ℱ τ) :
+    Measurable fun ω ↦ ENat.toNat (τ ω) :=
+  (measurable_of_countable fun n : WithTop ℕ ↦ ENat.toNat n).comp hτ.measurable'
 
 /-- The constant time `(n : WithTop ℕ)` is a stopping time. -/
 theorem isStoppingTime_natCast (n : ℕ) : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := by
@@ -287,9 +297,9 @@ theorem isStoppingTime_natCast_add_comp_of_countable {Ω' α : Type*} {mΩ' : Me
   exact measurableSet_setOfPred.2 <| measurable_from_prod_countable_right fun z ↦
     measurableSet_setOfPred.1 ((hσ z).measurableSet_le_natCast k)
 
-/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT` and `Filtration.piLE`, a stopping
-time `τ` of `𝒢` is `0` everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time
-`0`, so it is empty or everything. -/
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is `0`
+everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time `0`, so it is empty or
+everything. -/
 theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
     (hτ : IsStoppingTime 𝒢 τ) : τ = 0 ∨ ∀ ω, 1 ≤ τ ω := by
   have h0 := hτ.measurableSet_le_natCast 0
@@ -298,10 +308,17 @@ theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : �
   · refine .inr fun ω ↦ ?_
     have hω : ω ∉ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.notMem_empty ω
     simp only [Set.mem_ofPred_eq, Nat.cast_zero, nonpos_iff_eq_zero] at hω
-    exact (Order.one_le_iff_ne_zero (α := ℕ∞)).2 hω
+    exact WithTop.one_le_iff_ne_zero.2 hω
   · refine .inl (funext fun ω ↦ ?_)
     have hω : ω ∈ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.mem_univ ω
     simpa using hω
+
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is at
+least `1` everywhere if some measure gives the event `{τ ≤ 0}` less than its total mass. -/
+theorem IsStoppingTime.one_le_of_measure_le_zero_lt {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
+    (hτ : IsStoppingTime 𝒢 τ) {μ : Measure Ω} (hμ : μ {ω | τ ω ≤ (0 : ℕ)} < μ Set.univ) (ω : Ω) :
+    1 ≤ τ ω :=
+  (hτ.eq_zero_or_one_le h₀).resolve_left (fun h ↦ hμ.ne (by simp [h])) ω
 
 /-- For filtrations with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and
 `Filtration.piLE`, a stopping time `τ` of `𝒢` is `0` everywhere or the time `σ + 1` for a stopping
