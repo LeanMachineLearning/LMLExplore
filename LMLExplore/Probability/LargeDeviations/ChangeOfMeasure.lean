@@ -7,7 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Statlib.EValues.RIPr
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd

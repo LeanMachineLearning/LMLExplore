@@ -5,14 +5,14 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import Mathlib.Probability.HasCondDistrib
 public import Mathlib.Probability.Kernel.Invariance
 public import TauCeti.Probability.Process.MarkovChain
 public import TauCeti.Probability.Process.PathLaw.Basic
-import LMLExplore.InformationTheory.KullbackLeibler.CondKLIntegral
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegralLimit
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Cond
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Limit
 import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import TauCeti.Probability.Kernel.Composition.Power
 
@@ -29,9 +29,10 @@ A sequence `ω : ℕ → A` has no infinite past. The definition uses the pasts 
 `klStep Q κ n` is the conditional relative entropy of the letter `ω (n + 1)` given the `n + 1`
 letters before it, with respect to the kernel `κ` applied to the last one, `ω n`, and `klRate Q κ`
 is the supremum of the `klStep Q κ n`. If `Q` is stationary, these increase with `n`, and
-`klRate Q κ` is their limit. If a letter `Y` after an infinite past `Z` is such that the last
-letters of `Z` followed by `Y` have the law of the first letters under `Q`, then `klRate Q κ` is the
-conditional relative entropy of `Y` given the whole of `Z`.
+`klRate Q κ` is their limit (`ProbabilityTheory.tendsto_klStep_klRate`). If a letter `Y` after an
+infinite past `Z` is such that the last letters of `Z` followed by `Y` have the law of the first
+letters under `Q`, then `klRate Q κ` is the conditional relative entropy of `Y` given the whole
+of `Z`.
 
 ## Main definitions
 
@@ -45,10 +46,11 @@ The measure `Q` and the kernel `κ` are finite.
 * `ProbabilityTheory.klStep_eq_eintegral`: `klStep Q κ n` is the mean of the relative entropy of the
   conditional law of the letter `ω (n + 1)` given the past with respect to `κ (ω n)`, on an
   alphabet with a countably generated σ-algebra.
-* `ProbabilityTheory.klStep_eq_iSup_integral`: `klStep Q κ n` is the largest mean of a bounded bet
-  on the next letter, a function `g` of the `n + 1` letters of the past and of the next one, with
-  `∫ exp (g (w, y)) dκ(w_n)(y) ≤ 1` for every past `w`.
-* `ProbabilityTheory.monotone_klStep`: `klStep Q κ n` increases with `n` if `Q` is stationary.
+* `ProbabilityTheory.klStep_eq_iSup_integral`: `klStep Q κ n` is the supremum of the means of the
+  bounded bets on the next letter, the functions `g` of the `n + 1` letters of the past and of the
+  next one, with `∫ exp (g (w, y)) dκ(w_n)(y) ≤ 1` for every past `w`.
+* `ProbabilityTheory.monotone_klStep`: `klStep Q κ n` increases with `n` if `Q` is stationary,
+  and `ProbabilityTheory.tendsto_klStep_klRate`: it then tends to `klRate Q κ`.
 * `ProbabilityTheory.klRate_eq_klIntegral_of_map_eq`,
   `ProbabilityTheory.klRate_eq_eintegral_of_map_eq`: `klRate Q κ` as the conditional relative
   entropy of a letter given an infinite past, the second one as a mean, on an alphabet with a
@@ -79,8 +81,8 @@ The measure `Q` and the kernel `κ` are finite.
 
 public section
 
-open MeasureTheory Set TauCeti.Probability
-open scoped ENNReal
+open Filter MeasureTheory Set TauCeti.Probability
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -111,6 +113,10 @@ private lemma measurable_initSeg_prodMk (n : ℕ) :
 private lemma fst_map_initSeg_prodMk (Q : Measure (ℕ → A)) (n : ℕ) :
     (Q.map fun ω ↦ (initSeg (n + 1) ω, ω (n + 1))).fst = Q.map (initSeg (n + 1)) :=
   Measure.fst_map_prodMk (measurable_initSeg _) (measurable_pi_apply _)
+
+/-- The relative entropy of a letter given the past is never `⊥`. -/
+lemma klStep_ne_bot (Q : Measure (ℕ → A)) (κ : Kernel A A) (n : ℕ) : klStep Q κ n ≠ ⊥ :=
+  klIntegral_ne_bot _ _
 
 /-- If the rows of `κ` have mass at most `1` and `Q` is finite, the relative entropy of a letter
 given the past is nonnegative. -/
@@ -143,7 +149,7 @@ theorem klStep_eq_eintegral [MeasurableSpace.CountablyGenerated A] [IsFiniteMeas
     eintegral_map (measurable_klIntegral _ _) (measurable_initSeg _)]
   simp only [Kernel.comap_apply, initSeg_apply, Fin.val_last]
 
-/-- **The relative entropy given the past as the best bet on the next letter.** For a finite measure
+/-- **The relative entropy given the past as a supremum over bets.** For a finite measure
 `Q` and a finite kernel `κ`, `klStep Q κ n` is the supremum of the means under `Q` of the bounded
 measurable functions `g` of the `n + 1` letters `w` of the past and of the next letter `y`, such
 that `exp (g (w, y))` has integral at most `1` in `y` under `κ w_n`, for every past `w`, with `w_n`
@@ -189,7 +195,7 @@ theorem monotone_klStep [IsFiniteMeasure Q] [IsFiniteKernel κ]
 /-- **The relative entropy rate** `D(Q | κ)` of a measure `Q` on the sequences of letters from a
 kernel `κ`, seen as a transition matrix [EVR26, Note 62]: the supremum over `n` of the relative
 entropies `klStep Q κ n` of a letter given a past of `n + 1` letters. For a stationary `Q` it is
-their limit (`monotone_klStep`). -/
+their limit (`tendsto_klStep_klRate`). -/
 noncomputable def klRate (Q : Measure (ℕ → A)) (κ : Kernel A A) : EReal := ⨆ n, klStep Q κ n
 
 /-- Unfolding lemma for `klRate`. -/
@@ -198,6 +204,17 @@ lemma klRate_def (Q : Measure (ℕ → A)) (κ : Kernel A A) : klRate Q κ = ⨆
 /-- The relative entropy given a past of `n + 1` letters is at most the relative entropy rate. -/
 lemma klStep_le_klRate (Q : Measure (ℕ → A)) (κ : Kernel A A) (n : ℕ) : klStep Q κ n ≤ klRate Q κ :=
   le_iSup (klStep Q κ) n
+
+/-- **The relative entropy rate as a limit.** For a finite measure `Q` on the sequences that is
+stationary, that is, preserved by the shift, and a finite kernel `κ`, the relative entropy of a
+letter given a past of `n + 1` letters tends to `klRate Q κ` as `n` tends to infinity. -/
+theorem tendsto_klStep_klRate [IsFiniteMeasure Q] [IsFiniteKernel κ]
+    (hQ : MeasurePreserving (shift A) Q Q) : Tendsto (klStep Q κ) atTop (𝓝 (klRate Q κ)) :=
+  tendsto_atTop_iSup (monotone_klStep hQ)
+
+/-- The relative entropy rate is never `⊥`. -/
+lemma klRate_ne_bot (Q : Measure (ℕ → A)) (κ : Kernel A A) : klRate Q κ ≠ ⊥ :=
+  ne_bot_of_le_ne_bot (klStep_ne_bot Q κ 0) (klStep_le_klRate Q κ 0)
 
 /-- If the rows of `κ` have mass at most `1` and `Q` is finite, the relative entropy rate is
 nonnegative. -/
@@ -249,14 +266,14 @@ private lemma iSup_comap_prodMap_rev :
   simp
 
 /-- **The relative entropy rate as a divergence given an infinite past.** Let `Z` be an infinite
-past, with `Z ω i` the letter `i + 1` steps before the letter `Y ω`, under a finite measure `P`, and
-suppose that for every `n` the `n + 1` last letters of `Z`, in the order of time, followed by `Y`
-have the law of the first `n + 2` letters under `Q`. Then, for a finite kernel `κ`, `klRate Q κ` is
-the divergence of the joint law of `Z` and `Y` from the law in which `Y` has the conditional law
-`κ (Z ω 0)` given the past. -/
+past, with `Z ω i` the letter `i + 1` steps before the letter `Y ω`, under a finite measure `P` for
+which `Z` and `Y` are almost everywhere measurable, and suppose that for every `n` the `n + 1` last
+letters of `Z`, in the order of time, followed by `Y` have the law of the first `n + 2` letters
+under `Q`. Then, for a finite kernel `κ`, `klRate Q κ` is the divergence of the joint law of `Z` and
+`Y` from the law in which `Y` has the conditional law `κ (Z ω 0)` given the past. -/
 theorem klRate_eq_klIntegral_of_map_eq {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-    [IsFiniteMeasure P] [IsFiniteKernel κ] {Z : Ω → ℕ → A} {Y : Ω → A} (hZ : Measurable Z)
-    (hY : Measurable Y)
+    [IsFiniteMeasure P] [IsFiniteKernel κ] {Z : Ω → ℕ → A} {Y : Ω → A} (hZ : AEMeasurable Z P)
+    (hY : AEMeasurable Y P)
     (hQ : ∀ n, P.map (fun ω ↦ (fun i : Fin (n + 1) ↦ Z ω i.rev, Y ω)) =
       Q.map fun ω ↦ (initSeg (n + 1) ω, ω (n + 1))) :
     klRate Q κ = klIntegral (P.map fun ω ↦ (Z ω, Y ω))
@@ -265,8 +282,8 @@ theorem klRate_eq_klIntegral_of_map_eq {Ω : Type*} {mΩ : MeasurableSpace Ω} {
   let r (n : ℕ) (z : ℕ → A) (i : Fin (n + 1)) : A := z i.rev
   have hr (n : ℕ) : Measurable (r n) := by fun_prop
   have hQ1 (n : ℕ) : Q.map (initSeg (n + 1)) = (P.map Z).map (r n) := by
-    rw [← fst_map_initSeg_prodMk, ← hQ, Measure.map_map (hr n) hZ]
-    exact Measure.fst_map_prodMk ((hr n).comp hZ) hY
+    rw [← fst_map_initSeg_prodMk, ← hQ, (hr n).aemeasurable.map_map_of_aemeasurable hZ]
+    exact Measure.fst_map_prodMk₀ ((hr n).comp_aemeasurable hZ) hY
   rw [klIntegral_eq_iSup_map (fun n ↦ (hr n).prodMap measurable_id) monotone_comap_prodMap_rev
     iSup_comap_prodMap_rev, klRate]
   refine iSup_congr fun n ↦ ?_
@@ -275,8 +292,8 @@ theorem klRate_eq_klIntegral_of_map_eq {Ω : Type*} {mΩ : MeasurableSpace Ω} {
         (r n) (hr n) := by
     ext z : 1
     simp [r, Kernel.comap_apply]
-  rw [klStep, ← hQ, hQ1, Measure.map_map ((hr n).prodMap measurable_id) (hZ.prodMk hY), hκ,
-    Measure.map_prodMap_compProd_comap]
+  rw [klStep, ← hQ, hQ1, hκ, ((hr n).prodMap measurable_id).aemeasurable.map_map_of_aemeasurable
+    (hZ.prodMk hY), Measure.map_prodMap_compProd_comap]
   -- the two maps to the words and the next letter are equal by unfolding `r`, `∘` and `Prod.map`
   rfl
 
@@ -287,13 +304,14 @@ are as in `klRate_eq_klIntegral_of_map_eq`, the measure `P` and the kernels `κ`
 and the σ-algebra of the alphabet is countably generated. -/
 theorem klRate_eq_eintegral_of_map_eq [MeasurableSpace.CountablyGenerated A] {Ω : Type*}
     {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] [IsFiniteKernel κ]
-    {Z : Ω → ℕ → A} {Y : Ω → A} {q : Kernel (ℕ → A) A} [IsFiniteKernel q] (hZ : Measurable Z)
-    (hY : Measurable Y) (hq : HasCondDistrib Y Z q P)
+    {Z : Ω → ℕ → A} {Y : Ω → A} {q : Kernel (ℕ → A) A} [IsFiniteKernel q]
+    (hq : HasCondDistrib Y Z q P)
     (hQ : ∀ n, P.map (fun ω ↦ (fun i : Fin (n + 1) ↦ Z ω i.rev, Y ω)) =
       Q.map fun ω ↦ (initSeg (n + 1) ω, ω (n + 1))) :
     klRate Q κ = ∫ᵉ ω, klIntegral (q (Z ω)) (κ (Z ω 0)) ∂P := by
-  rw [klRate_eq_klIntegral_of_map_eq hZ hY hQ, hq.map_eq, klIntegral_compProd_eq_eintegral,
-    eintegral_map (measurable_klIntegral _ _) hZ]
+  rw [klRate_eq_klIntegral_of_map_eq hq.aemeasurable_fst hq.aemeasurable_snd hQ, hq.map_eq,
+    klIntegral_compProd_eq_eintegral,
+    eintegral_map' (measurable_klIntegral _ _).aemeasurable hq.aemeasurable_fst]
   simp only [Kernel.comap_apply]
 
 /-! ### Markov chains -/

@@ -11,7 +11,7 @@ public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!

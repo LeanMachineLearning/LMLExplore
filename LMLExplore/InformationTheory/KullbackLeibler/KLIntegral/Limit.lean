@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import Statlib.Divergence.FDiv.TrimApprox
 import Statlib.Divergence.KullbackLeibler.Basic
 

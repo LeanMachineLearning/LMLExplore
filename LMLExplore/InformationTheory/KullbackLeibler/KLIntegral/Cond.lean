@@ -5,9 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import Mathlib.Probability.Kernel.Integral
 import Statlib.Divergence.KullbackLeibler.CondKL
 
 /-!
@@ -22,7 +23,7 @@ with no correction for the missing mass.
 
 If `ρ` is the joint law of two variables `X` and `Y`, a *bet* on `Y` given `X` is a bounded
 measurable function `g` such that `exp (g (x, ·))` has integral at most `1` under `η x` for every
-`x`. The largest mean of a bet under `ρ` is the conditional relative entropy
+`x`. The supremum of the means of the bets under `ρ` is the conditional relative entropy
 `klIntegral ρ (ρ.fst ⊗ₘ η)` of the conditional law of `Y` given `X` with respect to `η`.
 
 ## Main statements
@@ -77,14 +78,14 @@ theorem klIntegral_compProd_eq_eintegral [IsFiniteMeasure μ]
     [MeasurableSpace.CountableOrCountablyGenerated α β] :
     klIntegral (μ ⊗ₘ κ) (μ ⊗ₘ η) = ∫ᵉ x, klIntegral (κ x) (η x) ∂μ := by
   -- the masses of the kernels are integrable, and `condKL` is the integral of `klDiv`
-  have hint (ξ : Kernel α β) [IsFiniteKernel ξ] : Integrable (fun x ↦ (ξ x).real univ) μ := by
-    simpa using (integrable_const (μ := μ ⊗ₘ ξ) (1 : ℝ)).integral_compProd'
+  have hκ := Kernel.IsFiniteKernel.integrable μ κ .univ
+  have hη := Kernel.IsFiniteKernel.integrable μ η .univ
   have hreal (ξ : Kernel α β) [IsFiniteKernel ξ] :
       (μ ⊗ₘ ξ).real univ = ∫ x, (ξ x).real univ ∂μ := by
     simpa using Measure.integral_compProd (integrable_const (μ := μ ⊗ₘ ξ) (1 : ℝ))
-  have hsub : Integrable (fun x ↦ (κ x).real univ - (η x).real univ) μ := (hint κ).sub (hint η)
+  have hsub : Integrable (fun x ↦ (κ x).real univ - (η x).real univ) μ := hκ.sub hη
   simp_rw [klIntegral_eq_klDiv_add_sub, hreal, add_sub_assoc, ← EReal.coe_sub]
-  rw [← condKL, condKL_eq_lintegral, ← integral_sub (hint κ) (hint η),
+  rw [← condKL, condKL_eq_lintegral, ← integral_sub hκ hη,
     ← eintegral_eq_integral hsub, ← eintegral_coe_ennreal, eintegral_add'
       (measurable_klDiv κ η).coe_ereal_ennreal.aemeasurable hsub.aemeasurable.coe_real_ereal]
   · rw [eintegral_eq_integral hsub]
@@ -174,10 +175,10 @@ private lemma exists_bet_of_lt [IsFiniteKernel η] {f : α × β → ℝ} (hf : 
     rw [integral_sub (LMLExplore.integrable_of_abs_le hf hC ρ) hlogi]
     linarith
 
-/-- **The conditional relative entropy as the best bet.** For a finite measure `ρ` on `α × β` and a
-finite kernel `η` from `α` to `β`, `klIntegral ρ (ρ.fst ⊗ₘ η)` is the supremum of the integrals
-`∫ g ∂ρ` of the bounded measurable functions `g` such that `exp (g (x, ·))` has integral at most `1`
-under `η x` for every `x`. -/
+/-- **The conditional relative entropy as a supremum over bets.** For a finite measure `ρ` on
+`α × β` and a finite kernel `η` from `α` to `β`, `klIntegral ρ (ρ.fst ⊗ₘ η)` is the supremum of the
+integrals `∫ g ∂ρ` of the bounded measurable functions `g` such that `exp (g (x, ·))` has integral
+at most `1` under `η x` for every `x`. -/
 theorem klIntegral_fst_compProd_eq_iSup_integral (ρ : Measure (α × β)) [IsFiniteMeasure ρ]
     (η : Kernel α β) [IsFiniteKernel η] :
     klIntegral ρ (ρ.fst ⊗ₘ η) = ⨆ (g : α × β → ℝ) (_ : Measurable g) (_ : ∃ C, ∀ p, |g p| ≤ C)
