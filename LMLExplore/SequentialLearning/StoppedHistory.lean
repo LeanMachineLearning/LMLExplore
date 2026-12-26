@@ -66,12 +66,17 @@ most `M` rounds.
 * `Learning.map_stoppedProcess_sigmaHistory_eq_map_truncHist`: for an almost surely finite `τ`,
   the law of the history stopped at the time `M` is the image of the law of the stopped history by
   `truncHist M`.
+* `Learning.measurable_sigma_pullCount'`, `Learning.measurableSet_forall_le_pullCount'`: the
+  number of times that an action is chosen in a history of variable length is measurable, and so is
+  the event that every action is chosen at least `r` times, for countably many actions.
 * `Learning.IsAlgEnvSeq.setLIntegral_comp_stoppedValue_sigmaHistory`,
   `Learning.IsAlgEnvSeq.lintegral_toENNReal_hittingAfter`,
   `Learning.IsAlgEnvSeq.lintegral_pullCount_hittingAfter`: the expectation of a function of the
   stopped history on the event that `S` stops, the expected hitting time of `S` when it is
   almost surely finite, and the expected number of times that an action is chosen before it, are
   expectations under the law of the stopped history.
+* `Learning.hittingAfter_sigmaHistory_eq_zero_iff`: a stopping rule stops before the first round
+  exactly when it contains the empty history.
 * `Learning.stoppedHistMeasure_setOf_fst_eq`: the law of the history stopped by the rule
   `{x | x.1 = n}`, which stops after exactly `n` rounds, is the law of the history of the first
   `n` rounds; `Learning.stoppedHistMeasure_setOf_fst_eq_image_sigmaMk` reads it on an event of
@@ -475,6 +480,24 @@ lemma truncHist_of_le {M : ℕ} {h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n} (hM : h.
   refine Sigma.ext (min_eq_right hM) ((Fin.heq_fun_iff (min_eq_right hM)).2 fun i ↦ ?_)
   exact Fin.take_apply (min M n) (min_le_right M n) x i
 
+/-- For `m ≤ n`, the truncation of a history of `n` rounds to at most `m` rounds is its prefix of
+length `m`. -/
+lemma truncHist_mk_of_le {m : ℕ} (hm : m ≤ n) (h : Hist 𝓞 𝓐 𝓨 n) :
+    truncHist m ⟨n, h⟩ = ⟨m, fun i ↦ h (Fin.castLE hm i)⟩ := by
+  rw [truncHist_def]
+  exact Sigma.ext (min_eq_left hm) ((Fin.heq_fun_iff (min_eq_left hm)).2 fun i ↦
+    Fin.take_apply (min m n) (min_le_right m n) h i)
+
+/-- Truncating a history to at most `N` rounds and then to at most `M` rounds amounts to truncating
+it to at most `min M N` rounds. -/
+@[simp]
+lemma truncHist_truncHist (M N : ℕ) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
+    truncHist M (truncHist N h) = truncHist (min M N) h := by
+  obtain ⟨n, x⟩ := h
+  have hmin : min M (min N n) = min (min M N) n := (min_assoc M N n).symm
+  simp only [truncHist_def]
+  exact Sigma.ext hmin ((Fin.heq_fun_iff hmin).2 fun i ↦ by simp [Fin.take_apply, Fin.castLE])
+
 /-- The truncation of histories of variable length is measurable. -/
 @[fun_prop]
 lemma measurable_truncHist (M : ℕ) : Measurable (truncHist (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨) M) :=
@@ -684,6 +707,16 @@ lemma hittingAfter_sigmaHistory_setOf_fst_eq (n : ℕ) (ω : Ω) :
     hittingAfter (sigmaHistory O X Y) {x | x.1 = n} 0 ω = n :=
   hittingAfter_eq_coe_iff.2 ⟨n.zero_le, fst_sigmaHistory n ω, fun _ hj ↦ hj.2.ne⟩
 
+/-- The stopping rule `S` stops before the first round exactly when it contains the empty
+history. -/
+@[simp]
+lemma hittingAfter_sigmaHistory_eq_zero_iff :
+    hittingAfter (sigmaHistory O X Y) S 0 ω = 0 ↔
+      (⟨0, default⟩ : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) ∈ S := by
+  -- the `0` of `WithTop ℕ` is the coercion of the natural number `0`
+  refine (hittingAfter_eq_coe_iff (i := 0)).trans ?_
+  simp [sigmaHistory_apply, history_zero]
+
 /-- The history stopped by the stopping rule `{x | x.1 = n}` is the history of the first `n`
 rounds. -/
 @[simp]
@@ -758,6 +791,21 @@ lemma IsAlgEnvSeq.lintegral_toENNReal_hittingAfter (h : IsAlgEnvSeq O X Y alg en
   rw [fst_stoppedValue_sigmaHistory]
   conv_lhs => rw [← WithTop.natCast_untopA hω, ENat.toENNReal_withTop_natCast]
 
+/-- The number of times that the action `a` is chosen in a history of variable length is a
+measurable function of the history. -/
+@[fun_prop]
+lemma measurable_sigma_pullCount' [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐] (a : 𝓐) :
+    Measurable fun x : Σ n, Hist 𝓞 𝓐 𝓨 n ↦ pullCount' x.1 x.2 a :=
+  measurable_sigma fun n ↦ measurable_pullCount' n a
+
+/-- For countably many actions, the set of the histories in which every action was chosen at least
+`r` times is measurable. -/
+lemma measurableSet_forall_le_pullCount' [Countable 𝓐] [DecidableEq 𝓐]
+    [MeasurableSingletonClass 𝓐] (r : ℝ) :
+    MeasurableSet {x : Σ n, Hist 𝓞 𝓐 𝓨 n | ∀ a, r ≤ pullCount' x.1 x.2 a} := by
+  simp only [Set.ofPred_forall]
+  exact .iInter fun a ↦ measurableSet_le measurable_const (by fun_prop)
+
 /-- The expected number of times that the action `a` is chosen before the hitting time of `S` is
 its expected number of occurrences in the stopped history, under the law of the stopped
 history. Where `S` never stops, the hitting time is `⊤` and both counts are `0`. -/
@@ -766,7 +814,7 @@ lemma IsAlgEnvSeq.lintegral_pullCount_hittingAfter [DecidableEq 𝓐] [Measurabl
     ∫⁻ ω, (pullCount X a (hittingAfter (sigmaHistory O X Y) S 0 ω).untopA ω : ℝ≥0∞) ∂P =
       ∫⁻ x, (pullCount' x.1 x.2 a : ℝ≥0∞) ∂stoppedHistMeasure alg env S := by
   have hf : Measurable fun x : (Σ n, Hist 𝓞 𝓐 𝓨 n) ↦ (pullCount' x.1 x.2 a : ℝ≥0∞) :=
-    measurable_sigma fun n ↦ measurable_from_nat.comp (measurable_pullCount' n a)
+    measurable_from_nat.comp (measurable_sigma_pullCount' a)
   refine Eq.trans ?_ ((h.hasLaw_stoppedValue_sigmaHistory hS).lintegral_comp hf.aemeasurable)
   refine lintegral_congr fun ω ↦ ?_
   rw [pullCount_eq_pullCount' (O := O) (R' := Y), stoppedValue, sigmaHistory_apply]
