@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.EValues.MultipleTesting.Rounding.Program
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 

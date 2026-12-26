@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 
 /-!
 # The Simes p-value, and the Benjamini–Hochberg procedure at random times
