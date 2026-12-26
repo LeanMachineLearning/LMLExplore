@@ -101,8 +101,8 @@ the Bellman optimality operator, `|T v - v| ≤ D`, then the iterate `T^[n] v` i
 theorem abs_bellman_iterate_sub_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B) (hD : ∀ s, |M.bellman γ v s - v s| ≤ D) (n : ℕ)
     (s : 𝓢) : |(M.bellman γ)^[n] v s - M.optValue γ s| ≤ γ ^ n * D / (1 - γ) :=
-  abs_bellman_iterate_sub_le hγ hR hv hvB (measurable_optValue hγ hR) (abs_optValue_le hγ hR)
-    (bellman_optValue hγ hR) hD n s
+  abs_bellman_iterate_sub_le hγ hR (measurable_bellman_iterate hv) hvB (measurable_optValue hγ hR)
+    (abs_optValue_le hγ hR) (bellman_optValue hγ hR) hD n s
 
 /-- **A posteriori bound for the optimal value**: with countably many actions, rewards bounded by
 `C` and `γ < 1`, if a bounded measurable `w` moves by at most `D` under the Bellman optimality

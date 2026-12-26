@@ -44,7 +44,8 @@ masses `μs i univ`.
 
 On a countable space, setwise continuity of a family of probability measures follows from the lower
 semicontinuity of the masses of the points: the masses of all sets are then lower semicontinuous,
-and the masses of a set and of its complement add up to `1`.
+which gives the bounds `κ x s ≤ liminf (κ y s)` as `y → x`, and the mass of the whole space is
+constant.
 
 ## Main statements
 
@@ -630,11 +631,7 @@ theorem continuous_measure_of_lowerSemicontinuous_singleton {X : Type*} [Topolog
     by_cases ha : a ∈ t
     · simpa [ha] using h a
     · simpa [ha] using lowerSemicontinuous_const
-  have hcompl : (fun x ↦ κ x s) = fun x ↦ 1 - κ x sᶜ := funext fun x ↦ by
-    rw [← prob_compl_eq_one_sub s.to_countable.measurableSet.compl, compl_compl]
-  refine continuous_iff_lower_upperSemicontinuous.2 ⟨hlsc s, ?_⟩
-  rw [hcompl]
-  exact (ENNReal.continuous_sub_left ENNReal.one_ne_top).comp_lowerSemicontinuous_antitone
-    (hlsc sᶜ) fun _ _ h ↦ tsub_le_tsub_left h 1
+  exact continuous_iff_continuousAt.2 fun x ↦ tendsto_measure_of_measure_le_liminf (by simp)
+    (fun t _ ↦ (hlsc t).le_liminf x) s.to_countable.measurableSet
 
 end MeasureTheory
