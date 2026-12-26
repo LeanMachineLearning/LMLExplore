@@ -92,15 +92,15 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 /-! ### Delays of the e-detector of countably many bets -/
 
 /-- **One e-detector with the delays of countably many bets** [Ram26, proof of Theorem 4.8]. Let
-`exp (g i)` be e-variables for the `m i`-sample nulls of a null `S₁` of probability measures, with
-`m i ≠ 0` and `g i` measurable and bounded above. For every `η > 0`, there is an e-detector `D` for
-the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated with slack `η` and has
-robust Lorden delays with
+`exp (g i)` be e-variables for the `m i`-sample nulls of a null `S₁`, with `m i ≠ 0` and `g i`
+measurable and bounded above. For every `η > 0`, there is an e-detector `D` for the i.i.d. null,
+vanishing at time `0`, whose threshold family is calibrated with slack `η` and has robust Lorden
+delays with
 `limsup_{γ → ∞} (delay at γ) / log γ ≤ 1 / sup_i ((∫ g i ∂Q ^ m i) / m i)` for every probability
 measure `Q`. -/
-theorem exists_isEDetector_limsup_lordenDelay_div_log_le (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0) {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ}
-    (hg : ∀ i, Measurable (g i)) (hgb : ∀ i, ∃ C, ∀ x, g i x ≤ C)
+theorem exists_isEDetector_limsup_lordenDelay_div_log_le {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0)
+    {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ} (hg : ∀ i, Measurable (g i))
+    (hgb : ∀ i, ∃ C, ∀ x, g i x ≤ C)
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
@@ -113,16 +113,17 @@ theorem exists_isEDetector_limsup_lordenDelay_div_log_le (hS₁ : ∀ P ∈ S₁
             EReal)).toENNReal⁻¹ := by
   choose C hC using hgb
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ :=
-    exists_isEDetector_lordenDelay_le_of_bets hS₁ hm hg hC hge hη
+    exists_isEDetector_lordenDelay_le_of_bets hm hg hC hge hη
   refine ⟨D, hD, hD0, hcal, fun Q _ ↦ EReal.le_inv_toENNReal_iff.2 fun c hc hcsup ↦ ?_⟩
-  -- a bet with a normalized mean above `c` has delay at most `(log γ + K) / c` at the scale `γ`
+  -- a bet with a normalized mean above `c` has delay at most `(log γ + K) / c` at the scale `γ`,
+  -- with `K = C i + log (1 + η⁻¹) + (i + 1) * log 2`
   obtain ⟨i, hi⟩ := lt_iSup_iff.1 hcsup
-  obtain ⟨K, -, hK⟩ := hdelay i
   have hm0 : (0 : ℝ) < m i := by exact_mod_cast Nat.pos_of_ne_zero (hm i)
   rw [EReal.coe_lt_coe_iff, lt_div_iff₀ hm0] at hi
-  refine ENNReal.limsup_div_ofReal_log_le (A := c⁻¹ * K) ?_
+  refine ENNReal.limsup_div_ofReal_log_le
+    (A := c⁻¹ * (C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2)) ?_
   filter_upwards [eventually_ge_atTop 1] with γ hγ
-  refine (hK (c * m i) (by positivity) Q hi.le γ hγ).trans_eq (congrArg ENNReal.ofReal ?_)
+  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ).trans_eq (congrArg ENNReal.ofReal ?_)
   field_simp
   ring
 
@@ -184,7 +185,7 @@ theorem exists_limsup_lordenDelay_div_log_le_tfae (hS₁ : ∀ P ∈ S₁, IsPro
   tfae_have 1 ↔ 2 := isAttainableProfile_iff_exists_le_iSup_integral_div hS₁
   tfae_have 2 → 4 := by
     rintro ⟨len, g, hlen, hgm, hgb, hge, hle⟩ η hη
-    obtain ⟨D, hD, hD0, hcal, hlim⟩ := exists_isEDetector_limsup_lordenDelay_div_log_le hS₁
+    obtain ⟨D, hD, hD0, hcal, hlim⟩ := exists_isEDetector_limsup_lordenDelay_div_log_le
       (fun i ↦ Nat.one_le_iff_ne_zero.1 (hlen i)) hgm
       (fun i ↦ (hgb i).imp fun C hC x ↦ (le_abs_self _).trans (hC x)) hge hη
     refine ⟨D, hD, hD0, hcal, fun Q _ hQ ↦ (hlim Q).trans ?_⟩
