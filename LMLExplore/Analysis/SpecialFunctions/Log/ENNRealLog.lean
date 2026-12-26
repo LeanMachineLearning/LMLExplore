@@ -43,6 +43,7 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.toENNReal_log_pow`: the positive part of `log (x ^ n)` is `n` times that of `log x`.
 * `ENNReal.mul_log_add_mul_log_le_log`: the concavity of the logarithm on `ℝ≥0∞`,
   `s log x + t log y ≤ log (s x + t y)` for weights `s, t : ℝ≥0` of sum `1`.
+* `ENNReal.log_mul_le_two_mul_log`: `log (x y) ≤ 2 log ((x + y) / 2)`.
 * `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log`: the inequality [LRR25, (4.5)] for
   positive finite `a` and `b`, with `m = (a + b) / 2`,
   `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`.
@@ -222,6 +223,18 @@ lemma mul_log_add_mul_log_le_log {s t : ℝ≥0} (hst : s + t = 1) (x y : ℝ≥
     ((s : ℝ) : EReal) * log x + ((t : ℝ) : EReal) * log y ≤ log (s * x + t * y) := by
   rw [← log_rpow, ← log_rpow, ← log_mul_add]
   exact log_monotone (geom_mean_le_arith_mean2_weighted s t x y hst)
+
+/-- The logarithm of a product is at most twice the logarithm of the mean of the factors:
+`log (x y) ≤ 2 log ((x + y) / 2)`. -/
+lemma log_mul_le_two_mul_log (x y : ℝ≥0∞) :
+    log (x * y) ≤ ((2 : ℝ) : EReal) * log (2⁻¹ * x + 2⁻¹ * y) := by
+  have h : (x * y) ^ (2⁻¹ : ℝ) ≤ 2⁻¹ * x + 2⁻¹ * y := by
+    rw [mul_rpow_of_nonneg _ _ (by norm_num)]
+    simpa using geom_mean_le_arith_mean2_weighted 2⁻¹ 2⁻¹ x y (by norm_num)
+  calc log (x * y) = ((2 : ℝ) : EReal) * log ((x * y) ^ (2⁻¹ : ℝ)) := by
+        rw [← log_rpow, ← rpow_mul]
+        norm_num
+    _ ≤ _ := mul_le_mul_of_nonneg_left (log_monotone h) (by exact_mod_cast zero_le_two)
 
 /-- **The inequality [LRR25, (4.5)]** for positive finite `a` and `b` in `ℝ≥0∞`: with
 `m = (a + b) / 2`, `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`, the

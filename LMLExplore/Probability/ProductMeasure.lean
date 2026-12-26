@@ -101,6 +101,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`: restricted to the first `n` terms, the
   product of the laws `μ i` is absolutely continuous with respect to that of the laws `ν i` when
   `μ i ≪ ν i` for `i < n`, and its Radon–Nikodym derivative is `∏ i < n, ∂(μ i)/∂(ν i) (ω i)`.
+* `MeasureTheory.Measure.setLIntegral_prod_range_le_infinitePi`: if `(μ i).withDensity (f i) ≤ ν i`
+  for `i < n`, with `f i` measurable, then on the events of the first `n` terms the product of the
+  laws `ν i` has a density at least `∏ i < n, f i (ω i)` with respect to that of the laws `μ i`.
 * `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
   measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
   of these terms that contains `ω`.
@@ -497,6 +500,33 @@ theorem rnDeriv_trim_piLT_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧] (μ �
     (rnDeriv_pi (μ := fun i : Fin n ↦ μ i) (ν := fun i : Fin n ↦ ν i))] with ω hω
   rw [hω, ← Fin.prod_univ_eq_prod_range fun i ↦ (μ i).rnDeriv (ν i) (ω i)]
   simp only [initSeg_apply]
+
+/-- **Densities of independent observations.** If the measure of density `f i` with respect to
+`μ i` is at most `ν i` for `i < n`, with `f i` measurable, then on the events of the first `n`
+terms, time `n` of `Filtration.piLT`, the law of independent observations of laws `ν i` has a
+density at least `ω ↦ ∏ i < n, f i (ω i)` with respect to that of independent observations of laws
+`μ i`. -/
+theorem setLIntegral_prod_range_le_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ ν : ℕ → Measure 𝓧} [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)]
+    {f : ℕ → 𝓧 → ℝ≥0∞} {n : ℕ} (hf : ∀ i < n, Measurable (f i))
+    (h : ∀ i < n, (μ i).withDensity (f i) ≤ ν i) {s : Set (ℕ → 𝓧)}
+    (hs : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) n] s) :
+    ∫⁻ ω in s, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ) ≤ infinitePi ν s := by
+  rw [Filtration.piLT_eq_comap_initSeg] at hs
+  obtain ⟨B, hB, rfl⟩ := hs
+  have hprod : Measurable fun x : Fin n → 𝓧 ↦ ∏ i : Fin n, f i (x i) :=
+    Finset.measurable_fun_prod _ fun i _ ↦ (hf i i.isLt).comp (measurable_pi_apply i)
+  calc ∫⁻ ω in initSeg n ⁻¹' B, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ)
+      = ∫⁻ ω in initSeg n ⁻¹' B, ∏ i : Fin n, f i (initSeg n ω i) ∂(infinitePi μ) := by
+        simp only [Finset.prod_range, initSeg_apply]
+    _ = (Measure.pi fun i : Fin n ↦ μ i).withDensity (fun x ↦ ∏ i : Fin n, f i (x i)) B := by
+        rw [(measurePreserving_initSeg μ n).setLIntegral_comp_preimage hB hprod,
+          withDensity_apply _ hB]
+    _ ≤ (Measure.pi fun i : Fin n ↦ ν i) B :=
+        withDensity_prod_le_pi (f := fun i : Fin n ↦ f i) (fun i ↦ hf i i.isLt)
+          (fun i ↦ h i i.isLt) B
+    _ = infinitePi ν (initSeg n ⁻¹' B) :=
+        ((measurePreserving_initSeg ν n).measure_preimage hB.nullMeasurableSet).symm
 
 /-- **A product charges the histories of the atoms of its factors.** If the first `n` factors of a
 product of probability measures charge the first `n` terms of a sequence `ω`, then the product

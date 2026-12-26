@@ -7,6 +7,7 @@ module
 
 public import Statlib.EValues.Utility.Log
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Basic.ENNReal.Real
 
 /-!
@@ -19,7 +20,7 @@ but it holds along segments: for an almost everywhere measurable `f`, `∫⁻ f 
 derivative at `t = 0` of the expected logarithm is `∫ (f - 1) ∂Q`, so that a nonpositive expected
 logarithm along the whole segment forces `∫⁻ f ∂Q ≤ 1`.
 
-Throughout, `f : Ω → ℝ≥0∞` is almost everywhere measurable with respect to `Q`.
+Unless stated otherwise, `f : Ω → ℝ≥0∞` is almost everywhere measurable with respect to `Q`.
 
 This is the form in which the first-order conditions of the reverse information projection pass
 from a logarithmic condition, which is concave in the alternative measure, to the linear condition
@@ -35,6 +36,8 @@ from a logarithmic condition, which is concave in the alternative measure, to th
   `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)` (proof of
   [LRR25, Theorem 4.7]). Negated, this is [RW, Theorem 3.14, (3.2)] with `λ` restricted to
   `(0, 1)`: `1 < ∫⁻ f ∂Q` exactly when `0 < ∫ log (1 - t + t f) ∂Q` for some `t ∈ (0, 1)`.
+* `ProbabilityTheory.eintegral_log_mul_nonpos`: if `f` and `g` have expectations at most `1`, the
+  expected logarithm of `f * g` is nonpositive, although `f * g` can have a large expectation.
 
 ## Implementation notes
 
@@ -240,5 +243,50 @@ lemma lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbab
     ∫⁻ ω, f ω ∂Q ≤ 1 ↔ ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0 :=
   ⟨fun h _ ht ↦ eintegral_log_one_sub_add_mul_nonpos hf h ht.2.le,
     lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos hf⟩
+
+/-- The logarithm of a function with a finite expectation has an integral in the extended reals,
+with no measurability assumption. -/
+lemma eintegrable_log_of_lintegral_ne_top (h : ∫⁻ ω, f ω ∂Q ≠ ∞) :
+    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q := by
+  refine .inl (ne_top_of_le_ne_top h (lintegral_mono fun ω ↦ ?_))
+  simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
+
+/-- The logarithm of the product of two functions with finite expectations has an integral in the
+extended reals. Only `f` is assumed to be almost everywhere measurable. -/
+lemma eintegrable_log_mul {g : Ω → ℝ≥0∞} (hf : AEMeasurable f Q)
+    (hf' : ∫⁻ ω, f ω ∂Q ≠ ∞) (hg' : ∫⁻ ω, g ω ∂Q ≠ ∞) :
+    EIntegrable (fun ω ↦ ENNReal.log (f ω * g ω)) Q := by
+  -- the positive part is at most twice that of the logarithm of the mean of `f` and `g`
+  refine .inl (ne_top_of_le_ne_top (ENNReal.add_ne_top.2 ⟨hf', hg'⟩) ?_)
+  rw [← lintegral_add_left' hf]
+  refine lintegral_mono fun ω ↦ ?_
+  calc (ENNReal.log (f ω * g ω)).toENNReal
+      ≤ 2 * (ENNReal.log (2⁻¹ * f ω + 2⁻¹ * g ω)).toENNReal := by
+        refine (EReal.toENNReal_le_toENNReal (ENNReal.log_mul_le_two_mul_log _ _)).trans_eq ?_
+        rw [EReal.toENNReal_mul (by exact_mod_cast zero_le_two)]
+        simp
+    _ ≤ 2 * (2⁻¹ * f ω + 2⁻¹ * g ω) := by
+        gcongr
+        simpa using ENNReal.toENNReal_log_le_div_add one_pos ENNReal.one_ne_top
+    _ = f ω + g ω := by
+        rw [← mul_add, ← mul_assoc, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top,
+          one_mul]
+
+/-- **The expected logarithm of a product.** If `f` and `g` have expectations at most `1` under a
+probability measure, the expected logarithm of `f * g` is nonpositive, although `f * g` can have a
+large expectation. -/
+lemma eintegral_log_mul_nonpos [IsProbabilityMeasure Q] {g : Ω → ℝ≥0∞} (hf : AEMeasurable f Q)
+    (hg : AEMeasurable g Q) (hf1 : ∫⁻ ω, f ω ∂Q ≤ 1) (hg1 : ∫⁻ ω, g ω ∂Q ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (f ω * g ω) ∂Q ≤ 0 := by
+  -- the mean of `f` and `g` has an expectation at most `1`
+  have h1 : ∫⁻ ω, 2⁻¹ * f ω + 2⁻¹ * g ω ∂Q ≤ 1 := by
+    rw [lintegral_add_left' (hf.const_mul _), lintegral_const_mul' _ _ (by simp),
+      lintegral_const_mul' _ _ (by simp)]
+    calc 2⁻¹ * ∫⁻ ω, f ω ∂Q + 2⁻¹ * ∫⁻ ω, g ω ∂Q ≤ 2⁻¹ * 1 + 2⁻¹ * 1 := by gcongr
+      _ = 1 := by rw [mul_one, ENNReal.inv_two_add_inv_two]
+  refine (eintegral_mono fun ω ↦ ENNReal.log_mul_le_two_mul_log (f ω) (g ω)).trans ?_
+  rw [eintegral_real_const_mul_of_nonneg zero_le_two]
+  exact mul_nonpos_of_nonneg_of_nonpos (by exact_mod_cast zero_le_two)
+    (eintegral_log_nonpos_of_lintegral_le_one ((hf.const_mul _).add (hg.const_mul _)) h1)
 
 end ProbabilityTheory
