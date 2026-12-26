@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Saturation
-import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 
