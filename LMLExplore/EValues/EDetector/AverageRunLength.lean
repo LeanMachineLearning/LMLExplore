@@ -411,7 +411,7 @@ theorem lintegral_toENNReal_appendSeq_sub_le_div (Q : Measure 𝓧) [IsProbabili
   refine le_of_eq_of_le (lintegral_congr fun y ↦ ?_)
     (lintegral_toENNReal_le_div_of_seqBlock_mem Q hm hB
       (τ := fun y ↦ A (appendSeq x y) - (k : WithTop ℕ)) fun q y hq ↦ ?_)
-  · exact ((ENat.toENNReal_sub _ _).trans (congrArg _ (ENat.toENNReal_withTop_natCast k))).symm
+  · rw [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
   · exact tsub_le_iff_left.2 ((h q y hq).trans_eq (Nat.cast_add _ _))
 
 /-- **The robust Lorden delay bounds the expected alarm time** under the post-change law: for a

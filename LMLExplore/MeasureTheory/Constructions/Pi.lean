@@ -11,7 +11,10 @@ public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
@@ -23,15 +26,16 @@ import all Mathlib.MeasureTheory.Constructions.Pi
 
 /-!
 # Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
-factors, mixtures, bounds by lines, binds and blocks
+factors, mixtures, bounds by lines and on boxes, binds and blocks
 
 The product `Measure.pi μ` is the largest measure that gives to every measurable box at most the
 product of the masses of its sides (`MeasureTheory.Measure.le_pi_iff`). So, for any measures,
 σ-finite or not, it is monotone in its factors, it is `0` if one factor is, the product of the
-multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of the `μ i`, and
-reindexing the coordinates reindexes the factors. In particular, if each `μ i` with density `f i`
-lies below a finite `ν i`, the product `Measure.pi μ` with density `x ↦ ∏ i, f i (x i)` lies below
-`Measure.pi ν`.
+multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of the `μ i`,
+reindexing the coordinates reindexes the factors, and the image of the product by measurable
+embeddings of the coordinates is the product of the images. In particular, if each `μ i` with
+density `f i` lies below a finite `ν i`, the product `Measure.pi μ` with density
+`x ↦ ∏ i, f i (x i)` lies below `Measure.pi ν`.
 
 The mass of a point under a product of finite measures is the product of the real masses of its
 coordinates, as an extended nonnegative real. The law of two coordinates `i ≠ j` under a product of
@@ -60,6 +64,16 @@ paper project `RemyDegenne/evalues_research`.
 Under a product of probability measures, a measurable set whose lines along one coordinate `i`
 all have `μ i`-measure at most `c` has product measure at most `c`, by resampling the coordinate
 `i` and integrating the measures of the lines.
+
+For finitely many σ-finite measures `P i` and `ρ i` and measurable sets `A i` with `P i (A i) ≤ 1`
+(for example for probability measures `P i`), if every measurable subset of `A i` of `ρ i`-measure
+at most `θ i` has `P i`-measure at most `η i`, for every `i`, then on the box of the `A i` the
+product of the `P i` is at most `∑ i, η i` plus `∏ i, (θ i)⁻¹` times the product of the `ρ i`. This
+is the local form, at one scale per factor, of the uniform absolute continuity of products
+(`LMLExplore/MeasureTheory/Measure/UniformlyAC.lean`). It is adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/PiSmallSets.lean` (commit `6db2ef6`) in
+the paper project `RemyDegenne/evalues_research`, where the `P i` are probability measures, the
+`ρ i (A i)` are finite, the `θ i` are finite and nonzero, and the `η i` are equal.
 
 For measurable maps `G i` to finite measures, the product `Measure.pi fun i ↦ G i (x i)` depends
 measurably on `x`, and binding a product measure along it gives the product of the binds: an
@@ -133,14 +147,18 @@ with positive probability exactly when it is not a point mass; this is adapted f
   copies of finite measures.
 * `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
   `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
-* `MeasureTheory.Measure.pi_cond`:
-  `Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|univ.pi B]`.
 * `MeasureTheory.Measure.pi_smul`:
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ` for finite constants `c i`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
+* `MeasureTheory.Measure.pi_comap_piMap`, `MeasureTheory.Measure.pi_map_piMap`: the restriction and
+  the image of a product along measurable embeddings of the coordinates are the products of the
+  restrictions and of the images, for any measures.
 * `MeasureTheory.measurePreserving_pi_comp_equiv`: for an equivalence `e`, `x ↦ x ∘ e` carries
   `Measure.pi μ` to `Measure.pi fun i ↦ μ (e i)`.
+* `MeasureTheory.Measure.pi_map_pi_le`: the image of `Measure.pi μ` by measurable maps `f i` of the
+  coordinates is at most `Measure.pi fun i ↦ (μ i).map (f i)`;
+  `MeasureTheory.Measure.pi_map_piCongrRight`: for measurable equivalences they are equal.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
   `∑ σ, (∏ i, w i (σ i)) • Measure.pi fun i ↦ μ i (σ i)`.
@@ -153,10 +171,21 @@ with positive probability exactly when it is not a point mass; this is adapted f
   copies of `Q`.
 * `MeasureTheory.Measure.pi_eval_preimage_le`: for measures of mass at most `1`, the product
   measure of the cylinder `{y | y i ∈ s}` is at most `μ i s`, for every set `s`.
+* `MeasureTheory.Measure.pi_setOf_forall_le`: for σ-finite measures, `{x | ∀ i, x i ≤ c i}` has
+  product measure `∏ i, μ i (Iic (c i))`.
+* `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
+  `{x | z < x j ∧ ∀ i ≠ j, x i ≤ c i}` has product measure `μ j (Ioi z) * ∏ i ≠ j, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
+* `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`: for σ-finite measures and
+  measurable sets `A i` with `P i (A i) ≤ 1`, if the measurable subsets of `A i` of `ρ i`-measure at
+  most `θ i` have `P i`-measure at most `η i`, then
+  `Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` for every `B ⊆ univ.pi A`.
 * `MeasureTheory.Measure.measurable_pi_comp`: `x ↦ Measure.pi fun i ↦ G i (x i)` is measurable.
+* `MeasureTheory.Measure.measurable_pi_setOf_forall_le`: the mass of `{y | ∀ i, y i ≤ c i}` under
+  `Measure.pi (F x)` is a measurable function of `x`, for measurable maps `x ↦ F x i` to σ-finite
+  measures.
 * `MeasureTheory.Measure.aemeasurable_pi`: `b ↦ Measure.pi fun i ↦ κ i b` is almost everywhere
   measurable where the `κ i b` are almost everywhere finite.
 * `MeasureTheory.Measure.aemeasurable_pi_self`: `μ ↦ Measure.pi fun _ ↦ μ` is almost everywhere
@@ -186,6 +215,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
 Mathlib does not expose the definition of `Measure.pi`, and states its characterization for σ-finite
 measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definition, through
 `import all`; the other results use `le_pi_iff` or the public lemmas of Mathlib.
+
+`MeasureTheory.Measure.pi_comap_piMap` is adapted from `MeasurableEmbedding.map_pi_comap` in
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` of the paper project
+`RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for the powers of a finite measure.
 
 ## References
 
@@ -275,6 +308,71 @@ lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) (s
     Measure.pi (fun _ : ι ↦ s • ν) = s ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ ν) := by
   simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ ENNReal.coe_ne_top) (fun _ ↦ ν), Finset.prod_const,
     Finset.card_univ, ENNReal.coe_pow]
+
+/-- The image of a product of measures, σ-finite or not, by measurable maps of the coordinates is at
+most the product of the images. If the images are σ-finite it is an equality,
+`MeasureTheory.Measure.pi_map_pi`. -/
+lemma pi_map_pi_le (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i} (hf : ∀ i, Measurable (f i)) :
+    (Measure.pi μ).map (fun x i ↦ f i (x i)) ≤ Measure.pi fun i ↦ (μ i).map (f i) := by
+  refine le_pi_iff.2 fun s hs ↦ ?_
+  have h : (fun (x : ∀ i, Ω i) i ↦ f i (x i)) ⁻¹' Set.univ.pi s =
+      Set.univ.pi fun i ↦ f i ⁻¹' s i := by
+    ext x
+    simp
+  rw [map_apply (by fun_prop) (.univ_pi hs), h]
+  refine (pi_pi_le μ fun i ↦ hf i (hs i)).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
+  rw [map_apply (hf i) (hs i)]
+
+/-- **The restriction of a product along measurable embeddings** of the coordinates is the product
+of the restrictions. The measures need not be σ-finite. -/
+lemma pi_comap_piMap (μ : ∀ i, Measure (𝓨 i)) {f : ∀ i, Ω i → 𝓨 i}
+    (hf : ∀ i, MeasurableEmbedding (f i)) :
+    (Measure.pi μ).comap (Pi.map f) = Measure.pi fun i ↦ (μ i).comap (f i) := by
+  have hF := measurableEmbedding_piMap hf
+  refine le_antisymm (le_pi_iff.2 fun s hs ↦ ?_) ?_
+  · rw [hF.comap_apply, Set.piMap_image_univ_pi]
+    simp_rw [(hf _).comap_apply]
+    exact pi_pi_le μ fun i ↦ (hf i).measurableSet_image.2 (hs i)
+  -- the other inequality, for the images by the embedding
+  have h : (Measure.pi fun i ↦ (μ i).comap (f i)).map (Pi.map f) ≤ Measure.pi μ :=
+    (pi_map_pi_le _ fun i ↦ (hf i).measurable).trans
+      (pi_mono fun i ↦ ((hf i).map_comap (μ i)).trans_le restrict_le_self)
+  refine Measure.le_iff'.2 fun t ↦ ?_
+  simpa only [hF.map_apply, Set.preimage_image_eq _ hF.injective, hF.comap_apply] using
+    h (Pi.map f '' t)
+
+/-- **The image of a product by measurable embeddings** of the coordinates is the product of the
+images. The measures need not be σ-finite. -/
+lemma pi_map_piMap (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i}
+    (hf : ∀ i, MeasurableEmbedding (f i)) :
+    (Measure.pi μ).map (Pi.map f) = Measure.pi fun i ↦ (μ i).map (f i) := by
+  classical
+  -- the product of the images is carried by the range of the embedding
+  have h_range : ∀ᵐ x ∂Measure.pi fun i ↦ (μ i).map (f i), x ∈ Set.range (Pi.map f) := by
+    simp_rw [Set.range_piMap, Set.mem_univ_pi]
+    refine ae_all_iff.2 fun i ↦ ?_
+    have h_box : {x : ∀ i, 𝓨 i | x i ∉ Set.range (f i)} =
+        Set.univ.pi (Function.update (fun _ ↦ Set.univ) i (Set.range (f i))ᶜ) := by
+      rw [← Set.eval_preimage]
+      ext x
+      simp
+    rw [ae_iff, h_box, ← nonpos_iff_eq_zero]
+    refine (pi_pi_le _ fun j ↦ ?_).trans_eq (Finset.prod_eq_zero (Finset.mem_univ i) ?_)
+    · rcases eq_or_ne j i with rfl | hj
+      · simpa using (hf j).measurableSet_range
+      · simp [hj]
+    · simp [(hf i).map_apply]
+  rw [← restrict_eq_self_of_ae_mem h_range, ← (measurableEmbedding_piMap hf).map_comap,
+    pi_comap_piMap _ hf]
+  simp_rw [(hf _).comap_map]
+
+/-- **The image of a product by measurable equivalences** of the coordinates is the product of the
+images. The measures need not be σ-finite. -/
+lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
+    (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
+      Measure.pi fun i ↦ (μ i).map (e i) := by
+  rw [MeasurableEquiv.coe_piCongrRight]
+  exact pi_map_piMap μ fun i ↦ (e i).measurableEmbedding
 
 /-- **Reindexing a product measure.** For an equivalence `e`, the map `x ↦ x ∘ e` carries the
 product of the `μ i` to the product of the `μ (e i)`. For σ-finite measures, this is the inverse of
@@ -438,16 +536,6 @@ lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {�
   rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
     ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
 
-open ProbabilityTheory in
-/-- The product of the conditional measures `(μ i)[|B i]` on sets `B i` of finite measure is the
-product measure conditioned on the box `univ.pi B`. -/
-lemma pi_cond {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {B : ∀ i, Set (Ω i)}
-    (hB : ∀ i, μ i (B i) ≠ ∞) :
-    Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|Set.univ.pi B] := by
-  refine Measure.pi_eq fun s hs ↦ ?_
-  simp only [cond_apply' (.univ_pi hs), cond_apply' (hs _), ← Set.pi_inter_distrib, Measure.pi_pi,
-    ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inr (hB j), Finset.prod_mul_distrib]
-
 /-- **Products of finite mixtures.** The product of the finite mixtures `∑ k, w i k • μ i k` is the
 mixture of the products `Measure.pi fun i ↦ μ i (σ i)` over the choices `σ` of a component for
 each coordinate, with weights `∏ i, w i (σ i)`. -/
@@ -593,6 +681,36 @@ lemma pi_eval_preimage_le {μ : ∀ i, Measure (Ω i)} [∀ i, IsZeroOrProbabili
     Finset.prod_eq_mul_prod_sdiff_singleton_of_mem (Finset.mem_univ i), Function.update_self]
   exact mul_le_of_le_one_right' (Finset.prod_le_one fun j _ ↦ prob_le_one)
 
+/-- The product of σ-finite measures gives to the set of the points whose coordinates are all at
+most those of `c` the product of the measures of the intervals `Iic (c i)`. -/
+lemma pi_setOf_forall_le [∀ i, Preorder (Ω i)] (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)]
+    (c : ∀ i, Ω i) :
+    Measure.pi μ {x | ∀ i, x i ≤ c i} = ∏ i, μ i (Set.Iic (c i)) := by
+  rw [← Measure.pi_pi]
+  congr 1
+  ext x
+  simp [Pi.le_def]
+
+/-- The product of σ-finite measures gives to the set of the points whose coordinate `j` exceeds `z`
+and whose other coordinates are at most those of `c` the mass
+`μ j (Ioi z) * ∏ i ≠ j, μ i (Iic (c i))`. -/
+lemma pi_setOf_lt_and_forall_ne_le [DecidableEq ι] [∀ i, Preorder (Ω i)] (μ : ∀ i, Measure (Ω i))
+    [∀ i, SigmaFinite (μ i)] (j : ι) (z : Ω j) (c : ∀ i, Ω i) :
+    Measure.pi μ {x | z < x j ∧ ∀ i ≠ j, x i ≤ c i} =
+      μ j (Set.Ioi z) * ∏ i ∈ Finset.univ.erase j, μ i (Set.Iic (c i)) := by
+  have hset : {x : ∀ i, Ω i | z < x j ∧ ∀ i ≠ j, x i ≤ c i} =
+      Set.univ.pi (Function.update (fun i ↦ Set.Iic (c i)) j (Set.Ioi z)) := by
+    ext x
+    refine ⟨fun ⟨hj, h⟩ i _ ↦ ?_, fun h ↦ ⟨by simpa using h j (Set.mem_univ j), fun i hi ↦ by
+      simpa [hi] using h i (Set.mem_univ i)⟩⟩
+    rcases eq_or_ne i j with rfl | hi
+    · simpa using hj
+    · simpa [hi] using h i hi
+  rw [hset, Measure.pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j), Function.update_self]
+  congr 1
+  exact Finset.prod_congr rfl fun i hi ↦ by
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+
 /-- **Bounding a product measure by its lines.** Under a product of probability measures, a
 measurable set `E` whose lines `{t | update x i t ∈ E}` along one coordinate `i` all have
 `μ i`-measure at most `c` has measure at most `c`: resampling the coordinate `i` preserves the
@@ -604,6 +722,60 @@ lemma pi_le_of_forall_measure_update_preimage_le [DecidableEq ι] {μ : ∀ i, M
   rw [← (TauCeti.measurePreserving_update_prod_pi μ i).measure_preimage hE.nullMeasurableSet,
     Measure.prod_apply (measurable_update' hE)]
   exact (lintegral_mono fun x ↦ h x).trans_eq (by simp)
+
+/-- **Uniform absolute continuity of a product on a box, at one scale.** For `i` in a finite type,
+let `P i` and `ρ i` be σ-finite measures and let `A i` be measurable sets with `P i (A i) ≤ 1`,
+which is automatic for probability measures `P i`. If every measurable subset of `A i` of
+`ρ i`-measure at most `θ i` has `P i`-measure at most `η i`, then a subset `B` of the box of the
+`A i`, measurable or not, has measure at most `∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` under the
+product of the `P i`. For one `η` in place of the `η i`, the sum is `η` times the number of
+factors. -/
+theorem pi_le_sum_add_prod_inv_mul_pi {P ρ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (P i)]
+    [∀ i, SigmaFinite (ρ i)] {A : ∀ i, Set (Ω i)} (hA : ∀ i, MeasurableSet (A i))
+    (hPA : ∀ i, P i (A i) ≤ 1) {θ η : ι → ℝ≥0∞}
+    (h : ∀ i, ∀ B ⊆ A i, MeasurableSet B → ρ i B ≤ θ i → P i B ≤ η i) {B : Set (∀ i, Ω i)}
+    (hBA : B ⊆ Set.univ.pi A) :
+    Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+  classical
+  choose D hDA hD hDη g hg hgθ hPD using fun i ↦
+    exists_measure_sdiff_le_restrict_eq_withDensity (hA i) (hPA i) (h i)
+  have hsub : B ⊆ (⋃ i, Set.univ.pi (Function.update A i (A i \ D i))) ∪ (B ∩ Set.univ.pi D) := by
+    intro x hx
+    by_cases hxD : x ∈ Set.univ.pi D
+    · exact .inr ⟨hx, hxD⟩
+    · obtain ⟨i, hi⟩ : ∃ i, x i ∉ D i := by simpa [Set.mem_univ_pi] using hxD
+      refine .inl (Set.mem_iUnion.2 ⟨i, fun j _ ↦ ?_⟩)
+      obtain rfl | hj := eq_or_ne j i
+      · simpa using ⟨hBA hx j (Set.mem_univ j), hi⟩
+      · simpa [hj] using hBA hx j (Set.mem_univ j)
+  -- Outside of the box of the `D i`, one coordinate is in `A i \ D i`.
+  have h_out (i : ι) : Measure.pi P (Set.univ.pi (Function.update A i (A i \ D i))) ≤ η i := by
+    calc Measure.pi P (Set.univ.pi (Function.update A i (A i \ D i)))
+    _ = ∏ j, P j (Function.update A i (A i \ D i) j) := pi_pi _ _
+    _ ≤ ∏ j, if j = i then η j else 1 := by
+      gcongr with j
+      obtain rfl | hj := eq_or_ne j i
+      · simpa using hDη j
+      · simpa [hj] using hPA j
+    _ = η i := by simp
+  -- On the box of the `D i`, the density of each `P i` is at most `(θ i)⁻¹`.
+  have h_in : Measure.pi P (B ∩ Set.univ.pi D) ≤ (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+    have (i : ι) : SigmaFinite ((ρ i).withDensity (g i)) := by rw [← hPD i]; infer_instance
+    have h_restrict : (Measure.pi P).restrict (Set.univ.pi D) =
+        (Measure.pi ρ).withDensity fun x ↦ ∏ i, g i (x i) := by
+      rw [restrict_pi_pi, funext hPD, TauCeti.pi_withDensity ρ hg]
+    calc Measure.pi P (B ∩ Set.univ.pi D)
+    _ = (Measure.pi ρ).withDensity (fun x ↦ ∏ i, g i (x i)) B := by
+      rw [← h_restrict, restrict_apply' (.univ_pi hD)]
+    _ ≤ (Measure.pi ρ).withDensity (fun _ ↦ ∏ i, (θ i)⁻¹) B :=
+      withDensity_mono (.of_forall fun x ↦ Finset.prod_le_prod fun i _ ↦ hgθ i (x i)) B
+    _ = (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by simp [withDensity_const]
+  calc Measure.pi P B
+  _ ≤ Measure.pi P (⋃ i, Set.univ.pi (Function.update A i (A i \ D i)))
+      + Measure.pi P (B ∩ Set.univ.pi D) := (measure_mono hsub).trans (measure_union_le _ _)
+  _ ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
+    gcongr
+    exact (measure_iUnion_fintype_le _ _).trans (Finset.sum_le_sum fun i _ ↦ h_out i)
 
 /-! ### Binds of products -/
 
@@ -621,6 +793,15 @@ lemma measurable_pi_comp {G : ∀ i, Ω i → Measure (𝓨 i)} [∀ i x, IsFini
   · rintro _ ⟨s, hs, rfl⟩
     exact h_box s fun i ↦ hs i (Set.mem_univ i)
   · simpa using h_box (fun _ ↦ Set.univ) fun _ ↦ .univ
+
+/-- If the σ-finite measures `F x i` depend measurably on `x`, then so does the mass that their
+product gives to the set of the points whose coordinates are all at most those of `c`. -/
+lemma measurable_pi_setOf_forall_le [∀ i, Preorder (Ω i)] [∀ i, TopologicalSpace (Ω i)]
+    [∀ i, ClosedIicTopology (Ω i)] [∀ i, OpensMeasurableSpace (Ω i)] {F : β → ∀ i, Measure (Ω i)}
+    [∀ x i, SigmaFinite (F x i)] (hF : ∀ i, Measurable fun x ↦ F x i) (c : ∀ i, Ω i) :
+    Measurable fun x ↦ Measure.pi (F x) {y | ∀ i, y i ≤ c i} := by
+  simp_rw [pi_setOf_forall_le]
+  exact Finset.measurable_fun_prod _ fun i _ ↦ (measurable_coe measurableSet_Iic).comp (hF i)
 
 /-- The product of the measures `κ i b` depends almost everywhere measurably on `b` when each `κ i`
 is measurable and almost every `κ i b` is finite. For instance, `μ ↦ Measure.pi fun _ ↦ μ` is
@@ -757,9 +938,7 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
 def _root_.MeasurableEquiv.piFinAppend (X : Type*) [MeasurableSpace X] (m n : ℕ) :
     (Fin m → X) × (Fin n → X) ≃ᵐ (Fin (m + n) → X) where
   toEquiv := Fin.appendEquiv m n
-  measurable_toFun := by
-    refine measurable_pi_iff.2 fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
-      simp only [Fin.appendEquiv_apply, Fin.append_left, Fin.append_right] <;> fun_prop
+  measurable_toFun := measurable_fst.finAppend measurable_snd
   measurable_invFun := by
     simp only [Fin.appendEquiv, Equiv.coe_fn_symm_mk]
     fun_prop

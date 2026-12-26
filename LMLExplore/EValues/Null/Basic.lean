@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.Probability.ProductMeasure
+import LMLExplore.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
@@ -41,12 +42,21 @@ unless every factor is a probability measure.
 
 ## Main statements
 
+* `ProbabilityTheory.mapNull_image`: the image by `φ` of a null `f '' I` is `g '' I` when `φ`
+  carries `f i` to `g i` for every `i ∈ I`.
 * `ProbabilityTheory.isEVar_mapNull_iff`, `ProbabilityTheory.isPVar_mapNull_iff`: for measurable
   `φ` and `X`, `X` is an e-variable (a p-variable) for the image of `S` by `φ` exactly when
   `X ∘ φ` is one for `S`.
 * `ProbabilityTheory.isEVar_mapNull_id_iff`: the e-variables of the null trimmed to a
   sub-σ-algebra `m`, its image by the identity of `Ω` into `(Ω, m)`, are the `m`-measurable
   e-variables of the null.
+* `ProbabilityTheory.IsEVar.comp_measurableEmbedding`, `ProbabilityTheory.IsEVar.extend_zero`: for a
+  measurable embedding `φ`, an e-variable for `S` composed with `φ` is an e-variable for the
+  restrictions `P.comap φ`, `P ∈ S`, and an e-variable for these restrictions, extended by `0`
+  outside the range of `φ`, is an e-variable for `S`.
+* `MeasurableEmbedding.image_comap_mapNull`, `MeasurableEmbedding.sampleNull_image_comap`: the
+  restrictions of the members of the image of `S` by `φ` are the members of `S`, and the samples of
+  the restrictions of the members of `S` are the restrictions of the samples of `S`.
 * `ProbabilityTheory.IsEVar.pi`, `ProbabilityTheory.IsExactEVar.pi`: for nulls of σ-finite
   measures, the product `x ↦ ∏ i, E i (x i)` of (exact) e-variables for the `S i` is an (exact)
   e-variable for `piNull S`.
@@ -73,7 +83,10 @@ unless every factor is a probability measure.
 The definitions follow the prototypes of `notes/book/Suggested.lean` (commit `88fb487`) in the
 paper project `RemyDegenne/evalues_research` (Apache 2.0). `IsEVar.prod_sampleNull` is adapted
 from the lemma of the same name in the file
-`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` of that project.
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` of that project. The
+statements on measurable embeddings are adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` of that project (commit
+`6db2ef6`), where the measures are finite.
 -/
 
 public section
@@ -123,6 +136,13 @@ theorem mapNull_singleton : mapNull φ {P} = {P.map φ} :=
 
 theorem mapNull_union : mapNull φ (S ∪ T) = mapNull φ S ∪ mapNull φ T :=
   image_union _ _ _
+
+/-- If a map `φ` carries the measure `f i` to `g i` for every `i ∈ I`, then the image by `φ` of the
+null `f '' I` is the null `g '' I`. -/
+theorem mapNull_image {ι : Type*} {f : ι → Measure Ω} {g : ι → Measure Ω'} {I : Set ι}
+    (h : ∀ i ∈ I, (f i).map φ = g i) : mapNull φ (f '' I) = g '' I := by
+  rw [mapNull, image_image]
+  exact image_congr h
 
 @[simp]
 theorem mapNull_id : mapNull id S = S := by
@@ -181,6 +201,37 @@ theorem isPVar_mapNull_iff (hφ : Measurable φ) {p : Ω' → ℝ≥0∞} (hp : 
   rintro _ ⟨P, hP, rfl⟩ α
   rw [Measure.map_apply hφ (measurableSet_le hp measurable_const)]
   exact h.measure_le_le P hP α
+
+/-- For a measurable embedding `φ`, the restrictions `μ.comap φ` of the members `μ` of the image of
+`S` by `φ` are the members of `S`. -/
+@[simp]
+theorem _root_.MeasurableEmbedding.image_comap_mapNull (hφ : MeasurableEmbedding φ)
+    (S : Set (Measure Ω)) : Measure.comap φ '' mapNull φ S = S := by
+  simp [mapNull, image_image, hφ.comap_map]
+
+/-- **Restriction of an e-variable.** For a measurable embedding `φ`, if `X` is an e-variable for a
+null `S`, then `X ∘ φ` is an e-variable for the restrictions `P.comap φ` of the members `P` of
+`S`. -/
+theorem IsEVar.comp_measurableEmbedding {S : Set (Measure Ω')} {X : Ω' → ℝ≥0∞} (hX : IsEVar X S)
+    (hφ : MeasurableEmbedding φ) : IsEVar (X ∘ φ) (Measure.comap φ '' S) := by
+  refine ⟨hX.measurable.comp hφ.measurable, forall_mem_image.2 fun P hP ↦ ?_⟩
+  simp_rw [Function.comp_apply]
+  rw [← hφ.lintegral_map, hφ.map_comap]
+  exact (setLIntegral_le_lintegral _ _).trans (hX.lintegral_le_one hP)
+
+/-- **Extension of an e-variable by zero.** For a measurable embedding `φ`, an e-variable for the
+restrictions `P.comap φ` of the members `P` of a null `S`, extended by `0` outside the range of `φ`,
+is an e-variable for `S`. -/
+theorem IsEVar.extend_zero {S : Set (Measure Ω')} {X : Ω → ℝ≥0∞}
+    (hX : IsEVar X (Measure.comap φ '' S)) (hφ : MeasurableEmbedding φ) :
+    IsEVar (Function.extend φ X 0) S := by
+  refine ⟨hφ.measurable_extend hX.measurable measurable_const, fun P hP ↦ ?_⟩
+  have h_supp : Function.support (Function.extend φ X 0) ⊆ range φ := fun y hy ↦ by
+    by_contra h
+    exact hy (Function.extend_apply' _ _ _ h)
+  rw [← setLIntegral_eq_of_support_subset h_supp, ← hφ.map_comap, hφ.lintegral_map]
+  simp_rw [hφ.injective.extend_apply]
+  exact hX.lintegral_le_one (mem_image_of_mem _ hP)
 
 end MapNull
 
@@ -326,8 +377,18 @@ by `φ` of the samples of the null `f '' I` is the null `g '' I`. -/
 theorem mapNull_sampleNull_image {ι : Type*} {f : ι → Measure 𝓧} {g : ι → Measure Ω'} {I : Set ι}
     {φ : (Fin n → 𝓧) → Ω'} (h : ∀ i ∈ I, (Measure.pi fun _ : Fin n ↦ f i).map φ = g i) :
     mapNull φ (sampleNull (f '' I) n) = g '' I := by
-  simp only [mapNull, sampleNull_def, image_image]
-  exact image_congr h
+  rw [sampleNull_def, image_image]
+  exact mapNull_image h
+
+/-- If a map `φ`, applied to each observation, carries the `n`-sample law of every member `P` of
+`S₁` to the `n`-sample law of `P.map φ`, then the samples of the image of `S₁` by `φ` are the images
+of the samples of `S₁`. -/
+theorem sampleNull_mapNull {φ : 𝓧 → Ω'}
+    (h : ∀ P ∈ S₁, (Measure.pi fun _ : Fin n ↦ P).map (fun x i ↦ φ (x i)) =
+      Measure.pi fun _ : Fin n ↦ P.map φ) :
+    sampleNull (mapNull φ S₁) n = mapNull (fun x i ↦ φ (x i)) (sampleNull S₁ n) := by
+  rw [sampleNull_def, sampleNull_def, mapNull_image h]
+  simp only [mapNull, image_image]
 
 @[gcongr]
 theorem sampleNull_mono (hST : S₁ ⊆ T₁) (n : ℕ) : sampleNull S₁ n ⊆ sampleNull T₁ n :=
@@ -351,6 +412,14 @@ theorem sampleNull_singleton (P : Measure 𝓧) (n : ℕ) :
 theorem sampleNull_insert (P : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (n : ℕ) :
     sampleNull (insert P S₁) n = insert (Measure.pi fun _ : Fin n ↦ P) (sampleNull S₁ n) :=
   image_insert_eq
+
+/-- For a measurable embedding `φ`, the samples of the restrictions `P.comap φ` of the members `P`
+of `S` are the restrictions of the samples of `S` along `φ` applied to each observation. -/
+theorem _root_.MeasurableEmbedding.sampleNull_image_comap {φ : 𝓧 → Ω'}
+    (hφ : MeasurableEmbedding φ) (S : Set (Measure Ω')) (n : ℕ) :
+    sampleNull (Measure.comap φ '' S) n =
+      Measure.comap (Pi.map fun _ ↦ φ) '' sampleNull S n := by
+  simp only [sampleNull_def, image_image, Measure.pi_comap_piMap _ fun _ ↦ hφ]
 
 /-- A sample of `n` i.i.d. observations with law in `S₁` is a family of `n` independent
 observations with laws in `S₁`. -/
