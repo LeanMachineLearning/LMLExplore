@@ -108,9 +108,7 @@ theorem IndepFun.ae_ne [IsFiniteMeasure μ] [MeasurableEq α] {Y : Ω → α} (h
     (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ) [NullSingletonClass (μ.map X)] :
     ∀ᵐ ω ∂μ, X ω ≠ Y ω := by
   have h0 (y : α) : μ {ω | X ω = y} = 0 := by
-    -- The event `{X = y}` is the preimage `X ⁻¹' {y}`.
-    have h := measure_singleton (μ := μ.map X) y
-    rwa [Measure.map_apply_of_aemeasurable hX (measurableSet_singleton y)] at h
+    simpa [ae_iff] using ae_of_ae_map hX (Measure.ae_ne (μ.map X) y)
   simpa [ae_iff, h0] using hXY.measure_prodMk_mem_eq_lintegral hX hY measurableSet_diagonal
 
 /-- For an independent family of measurable random variables `f`, a member `f i` is independent of

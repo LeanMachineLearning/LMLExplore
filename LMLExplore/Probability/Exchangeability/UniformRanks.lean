@@ -12,9 +12,9 @@ public import Mathlib.Probability.ProductMeasure
 public import TauCeti.Probability.Exchangeability.Family
 import LMLExplore.Data.Finset.Card
 import LMLExplore.Probability.Independence.Basic
-import Mathlib.Data.Fin.Tuple.Sort
 import Mathlib.MeasureTheory.Constructions.UnitInterval
 import Mathlib.Probability.Process.FiniteDimensionalLaws
+import TauCeti.Data.Fin.Tuple.Sort
 import TauCeti.MeasureTheory.MeasurableSpace.StrictMono
 import TauCeti.Probability.Exchangeability.IID
 import TauCeti.Probability.Independence.InfinitePi
@@ -124,8 +124,8 @@ lemma congr (h : HasUniformRanks X P) (hXY : ∀ i, X i =ᵐ[P] Y i) : HasUnifor
 probability `1 / 2`. -/
 lemma measure_setOf_lt (h : HasUniformRanks X P) {i j : ι} (hij : i ≠ j) :
     P {ω | X i ω < X j ω} = 2⁻¹ := by
-  have hk : Injective ![i, j] := by simp [Injective, Fin.forall_fin_two, hij, hij.symm]
-  simpa [Fin.strictMono_iff_lt_succ] using h.measure_setOf_strictMono hk
+  simpa [Fin.strictMono_iff_lt_succ] using
+    h.measure_setOf_strictMono (Matrix.injective_pair_iff_ne.2 hij)
 
 end HasUniformRanks
 
@@ -166,8 +166,7 @@ theorem map_comparisons_eq_sum_smul_dirac {n : ℕ} {X : Fin n → Ω → α}
   -- The events `C σ` are a partition of `Ω`, up to a null set.
   have hcover : ∀ᵐ ω ∂P, ω ∈ ⋃ σ, C σ := by
     filter_upwards [hinj] with ω hω
-    exact Set.mem_iUnion.2 ⟨Tuple.sort (X · ω), (Tuple.monotone_sort _).strictMono_of_injective
-      (hω.comp (Tuple.sort _).injective)⟩
+    exact Set.mem_iUnion.2 ⟨Tuple.sort (X · ω), Tuple.strictMono_comp_sort hω⟩
   have hsum : P = Measure.sum fun σ ↦ P.restrict (C σ) := by
     rw [← Measure.restrict_iUnion_ae
       (fun σ τ h ↦ (pairwise_disjoint_setOf_strictMono_perm X h).aedisjoint) hC,
@@ -279,7 +278,7 @@ surely different. -/
 lemma ae_ne {X : ι → Ω → α} (h : HasUniformRanks X P) {i j : ι} (hij : i ≠ j)
     (hi : AEMeasurable (X i) P) (hj : AEMeasurable (X j) P) : ∀ᵐ ω ∂P, X i ω ≠ X j ω := by
   have := h.isProbabilityMeasure
-  have hk : Injective ![i, j] := by simp [Injective, Fin.forall_fin_two, hij, hij.symm]
+  have hk : Injective ![i, j] := Matrix.injective_pair_iff_ne.2 hij
   filter_upwards [ae_injective_of_forall_perm (X := fun a ↦ X (![i, j] a))
     (by simp [Fin.forall_fin_two, hi, hj])
     fun σ ↦ h.measure_setOf_strictMono (hk.comp σ.injective)] with ω hω
