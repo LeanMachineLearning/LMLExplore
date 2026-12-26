@@ -11,6 +11,7 @@ import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.Probability.ConditionalProbability
 
 /-!
 # Log-optimal e-variables are numeraires
@@ -168,8 +169,7 @@ theorem isNumeraire_of_ae_ne_zero_of_setEIntegral_log_div_nonpos [IsFiniteMeasur
     rw [h_eq]
     exact mul_nonpos_of_nonneg_of_nonpos (EReal.coe_ennreal_nonneg _)
       (h _ (convex_isEVar S hX hY zero_le zero_le (tsub_add_cancel_of_le ht.2.le)))
-  rwa [cond, lintegral_smul_measure, smul_eq_mul, ENNReal.inv_mul_le_iff h0 (measure_ne_top _ _),
-    mul_one] at h_cond
+  simpa using (lintegral_cond_le_iff (measure_ne_top _ _)).1 h_cond
 
 /-- **Uniqueness of log-optimal e-variables**, the uniqueness part of
 [LRR25, Proposition 2.4]. For a finite measure `Q` and any null, two `Q`-almost surely positive
