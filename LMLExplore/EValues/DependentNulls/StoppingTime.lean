@@ -9,7 +9,7 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.Process.WordProb
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
-import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.MeasureTheory.Measure.SigmaConvex
 import LMLExplore.Probability.Process.StoppingTimeRate
 import Mathlib.Analysis.Asymptotics.ExpGrowth
 
@@ -59,43 +59,8 @@ open scoped ENNReal
 
 namespace ProbabilityTheory
 
-/-- A mixture `P` of countably many laws of a null `N`: the events of probability at most `α` under
-all the laws of `N` have probability at most `α` under `P`, which is at least a positive multiple of
-each of the laws. -/
-private lemma exists_mixture {Ω : Type*} {mΩ : MeasurableSpace Ω} {N S : Set (Measure Ω)}
-    (hS : S.Countable) (hne : S.Nonempty) (hSN : S ⊆ N) :
-    ∃ P : Measure Ω, (∀ (s : Set Ω) (α : ℝ≥0∞), MeasurableSet s →
-      (∀ P' ∈ N, P' s ≤ α) → P s ≤ α) ∧
-      ∀ P' ∈ S, ∃ w : ℝ≥0∞, w ≠ 0 ∧ w ≠ ∞ ∧ w • P' ≤ P := by
-  obtain ⟨p, rfl⟩ := hS.exists_eq_range hne
-  refine ⟨Measure.sum fun j ↦ (2⁻¹ : ℝ≥0∞) ^ (j + 1) • p j, fun s α hs h ↦ ?_, ?_⟩
-  · rw [Measure.sum_apply _ hs]
-    calc ∑' j, ((2⁻¹ : ℝ≥0∞) ^ (j + 1) • p j) s
-    _ ≤ ∑' j : ℕ, (2⁻¹ : ℝ≥0∞) ^ (j + 1) * α :=
-      tsum_le_tsum fun j ↦ by
-        rw [smul_apply, smul_eq_mul]
-        gcongr
-        exact h _ (hSN ⟨j, rfl⟩)
-    _ = α := by rw [ENNReal.tsum_mul_right, ENNReal.tsum_geometric_two_add_one, one_mul]
-  · rintro _ ⟨j, rfl⟩
-    exact ⟨2⁻¹ ^ (j + 1), by simp, by simp,
-      Measure.le_sum (fun j ↦ (2⁻¹ : ℝ≥0∞) ^ (j + 1) • p j) j⟩
-
 variable {A : Type*} [MeasurableSpace A] [Countable A] [MeasurableSingletonClass A]
   {N S : Set (Measure (ℕ → A))} {Q : Measure (ℕ → A)} {L : (ℕ → A) → EReal}
-
-/-- The mean under `Q` of the inverse of the ratio `Q / P` of the probabilities of the letters
-observed at a stopping time is at most the probability under `P` that the time is finite. -/
-private lemma setLIntegral_inv_stoppedValue_wordProb_div_le (P Q : Measure (ℕ → A))
-    [IsFiniteMeasure Q] {τ : (ℕ → A) → WithTop ℕ}
-    (hτ : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ A)) τ) :
-    ∫⁻ ω in {ω | τ ω ≠ ⊤}, (stoppedValue (fun n ω ↦ wordProb Q n ω / wordProb P n ω) τ ω)⁻¹ ∂Q ≤
-      P {ω | τ ω ≠ ⊤} := by
-  have h := setLIntegral_mul_stoppedValue_wordProb_div_le P Q hτ (f := fun _ ↦ 1) measurable_const
-  simp only [one_mul, setLIntegral_one] at h
-  refine le_trans (lintegral_mono_ae (ae_restrict_of_ae ?_)) h
-  filter_upwards [ae_forall_wordProb_ne_zero Q] with ω hω
-  exact (ENNReal.inv_div (.inr (wordProb_ne_top Q _ ω)) (.inr (hω _))).le
 
 omit [Countable A] [MeasurableSingletonClass A] in
 /-- If the ratio `Q / P` of the probabilities of the first letters grows at most at the rate
@@ -129,7 +94,7 @@ private lemma exists_law [IsFiniteMeasure Q] (hS : S.Countable) (hSN : S ⊆ N)
   rcases S.eq_empty_or_nonempty with rfl | hne
   · obtain rfl : Q = 0 := by simpa using hL
     exact ⟨0, by simp, by simp, by simp⟩
-  obtain ⟨P, hPN, hPS⟩ := exists_mixture hS hne hSN
+  obtain ⟨P, hP, hPS⟩ := hS.exists_mem_sigmaConvexHull_smul_le hne
   have hPL : ∀ᵐ ω ∂Q, limsup (fun n : ℕ ↦
       ENNReal.log (wordProb Q n ω / wordProb P n ω) / (n : EReal)) atTop ≤ L ω := by
     filter_upwards [hL] with ω ⟨P', hP', hω⟩
@@ -146,9 +111,8 @@ private lemma exists_law [IsFiniteMeasure Q] (hS : S.Countable) (hSN : S ⊆ N)
   refine ⟨P, fun τ α hτ ↦ ?_, hPL, ?_⟩
   · rw [one_mul]
     refine (setLIntegral_inv_stoppedValue_wordProb_div_le P Q hτ.isStoppingTime).trans ?_
-    refine hPN _ α ((measurableSet_singleton ⊤).compl.preimage hτ.isStoppingTime.measurable')
-      fun P' hP' ↦ ?_
-    simpa only [lt_top_iff_ne_top] using hτ.measure_lt_top_le P' hP'
+    refine measure_le_of_mem_sigmaConvexHull (fun P' hP' ↦ ?_) hP
+    simpa only [lt_top_iff_ne_top] using hτ.measure_lt_top_le P' (hSN hP')
   · filter_upwards [hPL, ae_forall_wordProb_ne_zero Q] with ω h1 h2 hω
     exact wordProb_div_ne_top P h2 hω h1
 
@@ -170,8 +134,8 @@ theorem ae_inv_toENNReal_le_liminf_div_log_of_isLevelStoppingTime (hS : S.Counta
       liminf (fun k ↦ ENat.toENNReal (τ k ω) / (ENNReal.log (α k)⁻¹).toENNReal) atTop := by
   obtain ⟨P, hPτ, hPL, hP⟩ := exists_law hS hSN hL
   exact ae_inv_toENNReal_le_liminf_div_log
-    (fun n ↦ (measurable_wordProb Q n).div (measurable_wordProb P n))
-    (fun k ↦ (hτ k).isStoppingTime.measurable') ENNReal.one_ne_top hα0 hα
+    (fun n ↦ ((measurable_wordProb Q n).div (measurable_wordProb P n)).aemeasurable)
+    (fun k ↦ (hτ k).isStoppingTime.measurable'.aemeasurable) ENNReal.one_ne_top hα0 hα
     (fun k ↦ hPτ _ _ (hτ k)) hPL hP
 
 /-- **Tests of a null of laws of sequences stop late, in expectation.** Let `S` be a countable part
@@ -191,8 +155,8 @@ theorem lintegral_inv_toENNReal_le_liminf_lintegral_div_log_of_isLevelStoppingTi
         (𝓝[>] 0) := by
   obtain ⟨P, hPτ, hPL, hP⟩ := exists_law hS hSN hL
   exact lintegral_inv_toENNReal_le_liminf_lintegral_div_log
-    (fun n ↦ (measurable_wordProb Q n).div (measurable_wordProb P n))
-    (hτ.mono fun α h ↦ h.isStoppingTime.measurable') ENNReal.one_ne_top
+    (fun n ↦ ((measurable_wordProb Q n).div (measurable_wordProb P n)).aemeasurable)
+    (hτ.mono fun α h ↦ h.isStoppingTime.measurable'.aemeasurable) ENNReal.one_ne_top
     (hτ.mono fun α h ↦ hPτ _ _ h) hPL hP
 
 end ProbabilityTheory
