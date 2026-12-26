@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Moments
 import TauCeti.Probability.Distributions.Gaussian.Multivariate
@@ -75,10 +76,8 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {Y Z M : Ω �
 variance. They need not be jointly Gaussian. -/
 theorem variance_eq_of_ae_le (hY : HasGaussianLaw Y P) (hM : HasGaussianLaw M P)
     (h : Y ≤ᵐ[P] M) : Var[Y; P] = Var[M; P] := by
-  have hY' : HasLaw Y (gaussianReal P[Y] Var[Y; P].toNNReal) P :=
-    ⟨hY.aemeasurable, hY.map_eq_gaussianReal⟩
-  have hM' : HasLaw M (gaussianReal P[M] Var[M; P].toNNReal) P :=
-    ⟨hM.aemeasurable, hM.map_eq_gaussianReal⟩
+  have hY' := hY.hasLaw_gaussianReal
+  have hM' := hM.hasLaw_gaussianReal
   -- Compare the moment generating functions of `Y` and `M` at `t` and at `-t`.
   have key (t : ℝ) (ht : 0 < t) : |Var[Y; P] - Var[M; P]| * t ≤ 2 * (P[M] - P[Y]) := by
     have h1 := mgf_mono_of_nonneg h ht.le (hM'.integrable_comp (integrable_exp_mul_gaussianReal t))
@@ -162,9 +161,8 @@ theorem integral_max (hYZ : HasGaussianLaw (fun ω ↦ (Y ω, Z ω)) P) (hY : P[
     (hZ : P[Z] = m) :
     ∫ ω, max (Y ω) (Z ω) ∂P = m + √Var[Y - Z; P] / √(2 * π) := by
   have hsub : HasLaw (Y - Z) (gaussianReal 0 Var[Y - Z; P].toNNReal) P := by
-    refine ⟨hYZ.sub.aemeasurable, ?_⟩
-    rw [hYZ.sub.map_eq_gaussianReal, integral_sub' hYZ.fst.integrable hYZ.snd.integrable, hY, hZ,
-      sub_self]
+    simpa only [integral_sub' hYZ.fst.integrable hYZ.snd.integrable, hY, hZ, sub_self] using
+      hYZ.sub.hasLaw_gaussianReal
   have habs : ∫ ω, |Y ω - Z ω| ∂P = 2 * (√Var[Y - Z; P] / √(2 * π)) := by
     calc ∫ ω, |Y ω - Z ω| ∂P = ∫ x, |x| ∂gaussianReal 0 Var[Y - Z; P].toNNReal :=
           hsub.integral_comp (f := fun x ↦ |x|) (by fun_prop)
