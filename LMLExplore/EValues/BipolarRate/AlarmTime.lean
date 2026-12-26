@@ -126,10 +126,9 @@ private lemma one_le_toReal_lintegral_of_measure_le_div (Q₁ : Measure 𝓧) [I
   -- if `T` vanishes somewhere, it vanishes everywhere, against the bound at `n = 0`
   have hT1 (ω : ℕ → 𝓧) : (1 : ℝ≥0∞) ≤ ENat.toENNReal (T ω) := by
     have h : 1 ≤ T ω := by
-      refine (Order.one_le_iff_ne_zero (α := ℕ∞)).2 fun h0 ↦ ?_
+      refine WithTop.one_le_iff_ne_zero.2 fun h0 ↦ ?_
       have hall (ω' : ℕ → 𝓧) : T ω' = 0 :=
-        -- `h0` is stated in `ℕ∞`, which is `WithTop ℕ` with the same `0`
-        hT.eq_of_forall_lt (n := 0) (by rw [Nat.cast_zero]; exact h0)
+        hT.eq_of_forall_lt (n := 0) (by rwa [Nat.cast_zero])
           (fun i hi ↦ absurd hi i.not_lt_zero)
       simpa [hall] using hfix P hP 0
     calc (1 : ℝ≥0∞) = ENat.toENNReal (1 : WithTop ℕ) := ENat.toENNReal_withTop_one.symm
