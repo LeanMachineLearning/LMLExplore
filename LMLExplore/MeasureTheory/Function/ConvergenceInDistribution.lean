@@ -9,8 +9,9 @@ public import Mathlib.MeasureTheory.Function.ConvergenceInDistribution
 public import Mathlib.MeasureTheory.Function.UniformIntegrable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Data.EReal.Basic
+import LMLExplore.MeasureTheory.Function.UniformIntegrable
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.MeasureTheory.OptimalTransport.Wasserstein.KantorovichRubinstein
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.MeasureTheory.Measure.Portmanteau
@@ -182,7 +183,7 @@ theorem eventually_lt_integral_of_forall_measure_lt_le_liminf_measure
     (hc : c < ∫ ω, Z ω ∂μ') : ∀ᶠ i in l, c < ∫ ω, X i ω ∂μ i := by
   have key := eintegral_le_liminf_eintegral_of_forall_measure_lt_le_liminf_measure (l := l)
     (fun i ↦ (hX i).coe_real_ereal) hZ.aemeasurable.coe_real_ereal (by simpa using h)
-    (by exact_mod_cast htail)
+    (by simpa only [← EReal.coe_neg, EReal.coe_le_coe_iff, EReal.real_coe_toENNReal] using htail)
   rw [eintegral_eq_integral hZ] at key
   filter_upwards [eventually_lt_of_lt_liminf ((EReal.coe_lt_coe_iff.2 hc).trans_le key), hXi]
     with i hi hi'
@@ -261,24 +262,6 @@ theorem exists_setLIntegral_eNorm_le_of_unifIntegrable {Ω : Type*} {mΩ : Measu
     Measure.map_apply_of_aemeasurable (h.forall_aemeasurable i) hs] at hi
   simpa using hi
 
-/-- Variables whose tails are uniformly small have, eventually, uniformly bounded norms in `L¹`. -/
-private lemma exists_eventually_lintegral_eNorm_le
-    (htail : ∀ ε : ℝ≥0∞, 0 < ε → ∃ R : ℝ≥0, ∀ᶠ i in l,
-      ∫⁻ ω in {ω | R ≤ ‖X i ω‖₊}, ‖X i ω‖ₑ ∂μ i ≤ ε) :
-    ∃ C : ℝ≥0, ∀ᶠ i in l, ∫⁻ ω, ‖X i ω‖ₑ ∂μ i ≤ C := by
-  obtain ⟨R, hR⟩ := htail 1 one_pos
-  refine ⟨R + 1, hR.mono fun i hi ↦ ?_⟩
-  calc ∫⁻ ω, ‖X i ω‖ₑ ∂μ i
-  _ ≤ ∫⁻ ω, R + {ω | R ≤ ‖X i ω‖₊}.indicator (fun ω ↦ ‖X i ω‖ₑ) ω ∂μ i := by
-    refine lintegral_mono fun ω ↦ ?_
-    by_cases hω : R ≤ ‖X i ω‖₊
-    · simp [hω]
-    · exact le_add_right (by simpa [eNorm_eq_nnNorm] using (not_le.1 hω).le)
-  _ ≤ R + 1 := by
-    rw [lintegral_add_left measurable_const, lintegral_const, measure_univ, mul_one]
-    gcongr
-    exact (lintegral_indicator_le _ _).trans hi
-
 variable [SecondCountableTopology E]
 
 /-- If the variables `X i` converge in distribution to `Z` along a nontrivial filter, and if for
@@ -288,7 +271,9 @@ theorem integrable_of_forall_exists_setLIntegral_eNorm_le [l.NeBot]
     (h : TendstoInDistribution X l Z μ μ')
     (htail : ∀ ε : ℝ≥0∞, 0 < ε → ∃ R : ℝ≥0, ∀ᶠ i in l,
       ∫⁻ ω in {ω | R ≤ ‖X i ω‖₊}, ‖X i ω‖ₑ ∂μ i ≤ ε) : Integrable Z μ' := by
-  obtain ⟨C, hC⟩ := exists_eventually_lintegral_eNorm_le htail
+  obtain ⟨R, hR⟩ := htail 1 one_pos
+  obtain ⟨C, hC⟩ := exists_eventually_lintegral_eNorm_le_of_eventually_setLIntegral_eNorm_le
+    ENNReal.one_ne_top (.of_forall fun i ↦ prob_le_one) ENNReal.one_ne_top hR
   exact ⟨h.aemeasurable_limit.aestronglyMeasurable, h.lintegral_eNorm_le_liminf.trans_lt <|
     (liminf_le_of_frequently_le' hC.frequently).trans_lt ENNReal.coe_lt_top⟩
 
@@ -307,7 +292,9 @@ theorem tendsto_integral_of_forall_exists_setLIntegral_eNorm_le [NormedSpace ℝ
   have hZ := h.aemeasurable_limit
   have hZi := h.integrable_of_forall_exists_setLIntegral_eNorm_le htail
   have hXi : ∀ᶠ i in l, Integrable (X i) (μ i) := by
-    obtain ⟨C, hC⟩ := exists_eventually_lintegral_eNorm_le htail
+    obtain ⟨R, hR⟩ := htail 1 one_pos
+    obtain ⟨C, hC⟩ := exists_eventually_lintegral_eNorm_le_of_eventually_setLIntegral_eNorm_le
+      ENNReal.one_ne_top (.of_forall fun i ↦ prob_le_one) ENNReal.one_ne_top hR
     exact hC.mono fun i hi ↦ ⟨(hX i).aestronglyMeasurable, hi.trans_lt ENNReal.coe_lt_top⟩
   have hd : Measurable fun y : E ↦ edist 0 y ^ (1 : ℝ≥0∞).toReal :=
     ((continuous_const.edist continuous_id).measurable).pow_const _
@@ -330,11 +317,12 @@ theorem tendsto_integral_of_forall_exists_setLIntegral_eNorm_le [NormedSpace ℝ
         hZi.hasFiniteIntegral.ne) hlim
   refine tendsto_iff_edist_tendsto_0.2 <| tendsto_of_tendsto_of_tendsto_of_le_of_le'
     tendsto_const_nhds hW (.of_forall fun i ↦ zero_le) (hXi.mono fun i hi ↦ ?_)
-  have key := LipschitzWith.id.eNorm_integral_sub_integral_le_wassersteinEDist_one
+  have key := LipschitzWith.id.eNorm_integral_sub_integral_le_mul_wassersteinEDist_one one_ne_zero
     ((integrable_map_measure aestronglyMeasurable_id (hX i)).2 hi)
     ((integrable_map_measure aestronglyMeasurable_id hZ).2 hZi)
   rw [integral_map (hX i) aestronglyMeasurable_id, integral_map hZ aestronglyMeasurable_id] at key
-  simpa only [eDist_eq_eNorm_sub, id_eq, ProbabilityMeasure.coe_mk] using key
+  simpa only [eDist_eq_eNorm_sub, id_eq, ProbabilityMeasure.coe_mk, ENNReal.coe_one, one_mul]
+    using key
 
 section UnifIntegrable
 

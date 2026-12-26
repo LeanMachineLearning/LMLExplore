@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EVariable
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+import LMLExplore.MeasureTheory.Integral.Layercake
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import TauCeti.Analysis.SpecialFunctions.Pow.Integral
 
@@ -501,14 +502,10 @@ theorem IsPVar.lintegral_comp_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ 
     ∫⁻ ω, f (p ω) ∂P ≤ ∫⁻ x in Icc (0 : ℝ) 1, f (ENNReal.ofReal x) := by
   -- the layer cake formula on both sides reduces the claim to the superlevel sets of `f`, which
   -- are lower sets since `f` is antitone
-  have h_cake_P := TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul P
-    (hf.measurable.comp hp.measurable).aemeasurable one_pos
-  have h_cake_U := TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul
-    (volume.restrict (Icc (0 : ℝ) 1))
-    (hf.measurable.comp ENNReal.measurable_ofReal).aemeasurable one_pos
-  simp only [ENNReal.rpow_one, ENNReal.ofReal_one, one_mul, sub_self, Real.rpow_zero,
-    mul_one, Function.comp_apply] at h_cake_P h_cake_U
-  rw [h_cake_P, h_cake_U]
+  have hfp : Measurable fun ω ↦ f (p ω) := hf.measurable.comp hp.measurable
+  have hfU : Measurable fun x ↦ f (ENNReal.ofReal x) := hf.measurable.comp ENNReal.measurable_ofReal
+  rw [lintegral_eq_lintegral_measure_ofReal_lt P hfp.aemeasurable,
+    lintegral_eq_lintegral_measure_ofReal_lt _ hfU.aemeasurable]
   exact lintegral_mono fun t ↦ hp.measure_preimage_le hP hP1
     (L := {y | ENNReal.ofReal t < f y}) fun _ _ hxy hy ↦ hy.trans_le (hf hxy)
 
