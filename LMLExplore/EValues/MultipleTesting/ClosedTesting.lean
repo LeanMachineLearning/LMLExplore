@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.MultipleTesting.ClosedEBH
-public import LMLExplore.EValues.PostHoc
+public import LMLExplore.EValues.PostHoc.Basic
 import LMLExplore.EValues.EProcess.SequentialTest
 public import Mathlib.Probability.Independence.Integration
 import LMLExplore.Probability.Independence.Basic
