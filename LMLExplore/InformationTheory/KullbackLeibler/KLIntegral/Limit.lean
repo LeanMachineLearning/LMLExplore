@@ -6,8 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
-import Statlib.Divergence.FDiv.TrimApprox
-import Statlib.Divergence.KullbackLeibler.Basic
+import LMLExplore.Data.EReal.Operations
+import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.MapSequence
 
 /-!
 # Limits of the relative entropy `klIntegral`
@@ -26,15 +26,14 @@ supremum of the divergences between the laws of the first letters.
 
 ## Implementation notes
 
-The convergence is Statlib's `ProbabilityTheory.tendsto_fDiv_map_of_iSup_comap_eq` for
-`f`-divergences, transferred to `klIntegral`, which differs from Mathlib's `klDiv` by the difference
-of the masses; the images have the masses of `μ` and `ν`.
+The statement is LML's `InformationTheory.klDiv_eq_iSup_map`, transferred from Mathlib's `klDiv` to
+`klIntegral`. The two divergences differ by the difference of the masses of the measures, and the
+images have the masses of `μ` and `ν`.
 -/
 
 public section
 
-open MeasureTheory InformationTheory Filter Set
-open scoped Topology
+open MeasureTheory InformationTheory Set
 
 namespace ProbabilityTheory
 
@@ -46,16 +45,9 @@ theorem klIntegral_eq_iSup_map {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : 
     {g : ∀ n, Ω → β n} (hg : ∀ n, Measurable (g n))
     (h_mono : Monotone fun n ↦ (mβ n).comap (g n)) (h_sup : ⨆ n, (mβ n).comap (g n) = mΩ) :
     klIntegral μ ν = ⨆ n, klIntegral (μ.map (g n)) (ν.map (g n)) := by
-  refine le_antisymm ?_ (iSup_le fun n ↦ klIntegral_map_le (hg n))
   have hreal (ρ : Measure Ω) (n : ℕ) : (ρ.map (g n)).real univ = ρ.real univ := by
     simp [map_measureReal_apply (hg n) .univ]
-  have hlim : Tendsto (fun n ↦ klIntegral (μ.map (g n)) (ν.map (g n))) atTop
-      (𝓝 (klIntegral μ ν)) := by
-    simp_rw [klIntegral_eq_klDiv_add_sub, hreal, add_sub_assoc, ← EReal.coe_sub, klDiv_eq_fDiv]
-    have h := (continuous_coe_ennreal_ereal.tendsto _).comp
-      (tendsto_fDiv_map_of_iSup_comap_eq (f := klDivFun) (μ := μ) (ν := ν) hg h_mono h_sup)
-    exact (EReal.continuousAt_add (.inr (EReal.coe_ne_bot _))
-      (.inr (EReal.coe_ne_top _))).tendsto.comp (h.prodMk_nhds tendsto_const_nhds)
-  exact le_of_tendsto' hlim fun n ↦ le_iSup (fun n ↦ klIntegral (μ.map (g n)) (ν.map (g n))) n
+  simp_rw [klIntegral_eq_klDiv_add_sub, hreal, add_sub_assoc, ← EReal.coe_sub]
+  rw [klDiv_eq_iSup_map hg h_mono h_sup, EReal.coe_ennreal_iSup, EReal.iSup_add_coe]
 
 end ProbabilityTheory

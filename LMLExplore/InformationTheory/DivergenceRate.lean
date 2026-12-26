@@ -65,9 +65,9 @@ The measure `Q` and the kernel `κ` are finite.
   this file then hold on any measurable alphabet. On a countable alphabet with measurable singletons
   every matrix with summable rows is a kernel, by `ProbabilityTheory.Kernel.ofFunOfCountable`.
 * The divergence is Statlib's `ProbabilityTheory.klIntegral`, in `EReal`, and not Mathlib's
-  `InformationTheory.klDiv`, which adds the missing mass `1 - κ x univ` of the rows. The definition
-  compares the joint law of the past and of the next letter with the law `Q.map _ ⊗ₘ κ`. It uses no
-  regular conditional law, whose existence needs hypotheses on `A`.
+  `InformationTheory.klDiv`, which subtracts the missing mass `1 - κ x univ` of the rows. The
+  definition compares the joint law of the past and of the next letter with the law `Q.map _ ⊗ₘ κ`.
+  It uses no regular conditional law, whose existence needs hypotheses on `A`.
 * The file is adapted from `EValuesResearch/Results/DependentNulls/CountableBasic.lean` in
   `RemyDegenne/evalues_research` at commit `6db2ef6`, where the alphabet is countable, the matrices
   are functions and the conditional laws are ratios of probabilities of words.
