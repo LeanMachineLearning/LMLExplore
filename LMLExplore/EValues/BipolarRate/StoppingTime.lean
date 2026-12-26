@@ -82,10 +82,9 @@ observations, are a stopping time of the filtration of the run
 i.i.d. law under the array measure of every instance
 (`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
 
-For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}` by
-the validity of e-processes with the `liminf` convention
-(`ProbabilityTheory.IsEProcess.isEVar_stoppedValue_liminf`). For a sequential test of level `α`,
-`Y` is the constant `1/α`, whose expectation on `{τ < ∞}` is `P^ℕ (τ < ∞) / α ≤ 1`; when
+For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}`
+(`ProbabilityTheory.IsEProcess.setLIntegral_stoppedValue_le_one`). For a sequential test of level
+`α`, `Y` is the constant `1/α`, whose expectation on `{τ < ∞}` is `P^ℕ (τ < ∞) / α ≤ 1`; when
 `𝔼_Q[τ] < ∞`, the test stops almost surely under `Q`.
 
 For the almost sure bound, let `c d < 1` and `ε > 0` small. The mixture
@@ -217,19 +216,9 @@ theorem IsEProcess.eintegral_log_stoppedValue_le_mul_bipolarRate (Q₁ : Measure
     ∫ᵉ ω, ENNReal.log (stoppedValue E τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
       ((∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) : ℝ≥0∞) : EReal) *
         bipolarRate Q₁ S₁ := by
-  refine eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hτ
-    (hE.adapted.measurable_stoppedValue hτ) (fun P hP ↦ ?_) hτ_top
-  -- on `{τ < ∞}`, `E_τ` is the e-variable of `E` at `τ` with the `liminf` convention
-  have hs : MeasurableSet {ω | τ ω ≠ ⊤} :=
-    (measurableSet_singleton ⊤).compl.preimage hτ.measurable'
-  calc ∫⁻ ω in {ω | τ ω ≠ ⊤}, stoppedValue E τ ω ∂Measure.infinitePi (fun _ ↦ P)
-  _ = ∫⁻ ω in {ω | τ ω ≠ ⊤}, (if τ ω = ⊤ then liminf (fun n ↦ E n ω) atTop
-        else stoppedValue E τ ω) ∂Measure.infinitePi (fun _ ↦ P) :=
-    setLIntegral_congr_fun hs fun ω hω ↦ by simp [show τ ω ≠ ⊤ from hω]
-  _ ≤ ∫⁻ ω, (if τ ω = ⊤ then liminf (fun n ↦ E n ω) atTop
-        else stoppedValue E τ ω) ∂Measure.infinitePi (fun _ ↦ P) :=
-    setLIntegral_le_lintegral _ _
-  _ ≤ 1 := (hE.isEVar_stoppedValue_liminf hτ).lintegral_le_one (infinitePi_mem_iidNull hP)
+  exact eintegral_log_le_lintegral_mul_bipolarRate Q₁ hS₁ hS₁ne hτ
+    (hE.adapted.measurable_stoppedValue hτ)
+    (fun _ hP ↦ hE.setLIntegral_stoppedValue_le_one hτ (infinitePi_mem_iidNull hP)) hτ_top
 
 /-! ### Expected stopping times of sequential tests -/
 
