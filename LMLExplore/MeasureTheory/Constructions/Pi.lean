@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
@@ -237,6 +238,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
 * `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
   of the products of `m` and of `n` copies of `μ` to the product of `m + n` copies.
+* `MeasureTheory.measurePreserving_finSuccProd`: `MeasurableEquiv.finSuccProd` carries the product
+  of `n + 1` copies of a σ-finite measure `μ` to the product of the product of `n` copies and `μ`.
 * `MeasureTheory.measure_piFinAppend_image_prod`: the product of `m + n` copies of `μ` gives to the
   concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
 * `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
@@ -1144,6 +1147,15 @@ lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measur
   rw [h]
   exact (measurePreserving_piCongrLeft (fun _ ↦ μ) finSumFinEquiv).comp
     (measurePreserving_sumPiEquivProdPi_symm fun _ ↦ μ)
+
+/-- `n` independent terms of law `μ` and one more are `n + 1` independent terms of law `μ`:
+`MeasurableEquiv.finSuccProd`, which splits off the last entry of a tuple, carries the product of
+`n + 1` copies of a σ-finite measure `μ` to the product of the product of `n` copies and of `μ`. -/
+lemma measurePreserving_finSuccProd {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [SigmaFinite μ] (n : ℕ) :
+    MeasurePreserving (MeasurableEquiv.finSuccProd X n) (Measure.pi fun _ ↦ μ)
+      ((Measure.pi fun _ ↦ μ).prod μ) :=
+  Measure.measurePreserving_swap.comp (measurePreserving_piFinSuccAbove (fun _ ↦ μ) (Fin.last n))
 
 /-- The product of `m + n` copies of a σ-finite measure `μ` gives to the set of the concatenations
 of a point of `A` and of a point of `B` the product of the masses of `A` and `B`, for all sets `A`
