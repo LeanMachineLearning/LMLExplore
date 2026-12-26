@@ -69,6 +69,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
   `klIntegral μ ν' ≤ klIntegral μ ν`.
 * `ProbabilityTheory.klIntegral_smul_right`: for a σ-finite `ν` and `c ∈ (0, ∞)`,
   `klIntegral μ (c • ν) = klIntegral μ ν - log c * μ univ`.
+* `ProbabilityTheory.klIntegral_smul_right_self_eq_log_inv`: for a probability measure `Q` and
+  `c ≠ ∞`, `klIntegral Q (c • Q) = log (1 / c)`.
 * `ProbabilityTheory.klIntegral_add_right_of_mutuallySingular`: for an s-finite `μ` and σ-finite
   `ν` and `ν'` with `μ ⟂ₘ ν'`, `klIntegral μ (ν + ν') = klIntegral μ ν`.
 * `ProbabilityTheory.klIntegral_withDensity_rnDeriv`: for an s-finite `μ`, a σ-finite `ν` and a
@@ -85,6 +87,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
   and `P'` with `Q ≪ P'` and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'`
   with respect to a σ-finite measure, `∫ log (p' / p) dQ = klIntegral Q P - klIntegral Q P'`.
+* `ProbabilityTheory.klIntegral_le_log_inv_of_smul_le`: for a probability measure `μ` and
+  `c • μ ≤ ν`, `klIntegral μ ν ≤ log (1 / c)`.
 * `ProbabilityTheory.lintegral_toENNReal_log_inv_min_one_rnDeriv_ne_top`: for σ-finite measures, if
   `klIntegral Q ν` and `klIntegral Q R` are finite, then the negative part of `log (dR/dν)` has a
   finite integral under `Q`.
@@ -350,6 +354,15 @@ theorem klIntegral_smul_right_self [IsFiniteMeasure Q] {c : ℝ≥0∞} (hc0 : c
   rw [klIntegral_smul_right hc0 hc, klIntegral_self, zero_sub]
   rw [← EReal.coe_neg, neg_mul]
 
+/-- The divergence from a probability measure `Q` to a finite multiple `c • Q` of itself is
+`log (1 / c)`. It is infinite for `c = 0`. -/
+theorem klIntegral_smul_right_self_eq_log_inv [IsProbabilityMeasure Q] {c : ℝ≥0∞} (hc : c ≠ ∞) :
+    klIntegral Q (c • Q) = ENNReal.log c⁻¹ := by
+  rcases eq_or_ne c 0 with rfl | hc0
+  · simp
+  rw [klIntegral_smul_right_self hc0 hc, ENNReal.log_inv, ENNReal.log_pos_real hc0 hc]
+  simp
+
 /-- **The divergence only sees the part of the reference measure that is not singular.** For an
 s-finite measure `μ` and σ-finite measures `ν` and `ν'` with `μ ⟂ₘ ν'`, the divergence to `ν + ν'`
 is the divergence to `ν`. -/
@@ -464,6 +477,14 @@ theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteM
     ENNReal.log_pos_real hp'0.ne' hp']
   norm_cast
   ring
+
+/-- The divergence from a probability measure `μ` to a finite measure that is at least `c • μ` is at
+most `log (1 / c)`. The bound is infinite for `c = 0`. -/
+theorem klIntegral_le_log_inv_of_smul_le [IsProbabilityMeasure μ] [IsFiniteMeasure ν] {c : ℝ≥0∞}
+    (h : c • μ ≤ ν) : klIntegral μ ν ≤ ENNReal.log c⁻¹ := by
+  have hc : c ≠ ∞ := ne_top_of_le_ne_top (measure_ne_top ν univ) (by simpa using h univ)
+  have := μ.smul_finite hc
+  exact (klIntegral_anti_right h).trans_eq (klIntegral_smul_right_self_eq_log_inv hc)
 
 /-- If the relative entropies from `Q` to `ν` and to `R` are finite, the negative part of the
 logarithm of the density of `R` with respect to `ν` has a finite integral under `Q`. The three
