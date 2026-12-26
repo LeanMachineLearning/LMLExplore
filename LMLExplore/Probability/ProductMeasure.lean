@@ -120,6 +120,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.infinitePi_map_domRestrict_prod`: under a product of probability measures,
   the joint law of the restrictions to two disjoint sets of coordinates is the product of the
   products of the factors of these coordinates.
+* `MeasureTheory.Measure.infinitePi_map_domRestrict_prodMk_eval`: the same for a set of coordinates
+  and one coordinate that is not in it.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -646,6 +648,19 @@ theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, 
       measurable_pi_apply
   rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
     infinitePi_map_restrict']
+
+/-- Under a product of probability measures, the joint law of the coordinates in a set `t` and of a
+coordinate `i ∉ t` is the product of the product of the factors of the coordinates in `t` and of the
+factor `i`. -/
+theorem infinitePi_map_domRestrict_prodMk_eval {ι : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    {t : Set ι} {i : ι} (hi : i ∉ t) :
+    (infinitePi μ).map (fun x ↦ (t.domRestrict x, x i)) =
+      (infinitePi fun j : t ↦ μ j).prod (μ i) := by
+  have h := congrArg (Measure.map (Prod.map id fun y ↦ y ⟨i, rfl⟩))
+    (infinitePi_map_domRestrict_prod μ (t := {i}) (by simpa using hi))
+  rwa [map_map (by fun_prop) (by fun_prop), ← map_prod_map _ _ measurable_id (by fun_prop),
+    map_id, infinitePi_map_eval] at h
 
 end MeasureTheory.Measure
 
