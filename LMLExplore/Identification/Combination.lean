@@ -36,19 +36,20 @@ For `A.mapOutput κ`:
   law of the output, and its joint law with the stopped history.
 * `Learning.IdentAlg.expectedStoppingTime_mapOutput`: the expected stopping time is that of `A`.
 * `LMLExplore.Identification.IsDeltaCorrectOnStop.mapOutput`: if `A` is `δ`-correct when it stops
-  and `κ` sends the good outputs of `A` to a bad output with probability at most `ε`, then
-  `A.mapOutput κ` is `(δ + ε)`-correct when it stops.
+  and `κ` sends the good outputs of `A` to a bad output with probability at most `ε`, with
+  measurable sets of bad outputs after `κ`, then `A.mapOutput κ` is `(δ + ε)`-correct when it stops.
 
 For `A.firstToStop B`:
 * `Learning.IdentAlg.stoppingTime_firstToStop`: its stopping time is the minimum of those of `A` and
   `B`.
 * `LMLExplore.Identification.expectedStoppingTime_firstToStop_le_min`: its expected stopping time is
-  at most those of `A` and `B`.
+  at most those of `A` and `B`, if the sampling rules are the same.
 * `LMLExplore.Identification.StopsAS.firstToStop_left`,
-  `LMLExplore.Identification.StopsAS.firstToStop_right`: it stops almost surely if `A` or `B` does.
-* `LMLExplore.Identification.IsDeltaCorrectOnStop.firstToStop`: if `A` is `δ₁`-correct when it stops
-  and `B` is `δ₂`-correct when it stops, then `A.firstToStop B` is `(δ₁ + δ₂)`-correct when it
-  stops.
+  `LMLExplore.Identification.StopsAS.firstToStop_right`: it stops almost surely if `A` does,
+  and if `B` does when the sampling rules are the same.
+* `LMLExplore.Identification.IsDeltaCorrectOnStop.firstToStop`: if the sampling rules are the same,
+  `A` is `δ₁`-correct when it stops and `B` is `δ₂`-correct when it stops, with measurable sets of
+  bad outputs, then `A.firstToStop B` is `(δ₁ + δ₂)`-correct when it stops.
 
 ## Implementation notes
 
@@ -117,8 +118,7 @@ theorem IsRun.mapOutput {A : IdentAlg 𝓞 𝓐 𝓨 𝓓} {κ : Kernel 𝓓 �
 @[simp]
 lemma outputMeasure_mapOutput :
     (A.mapOutput κ).outputMeasure env = κ ∘ₘ A.outputMeasure env := by
-  rw [outputMeasure, outputMeasure, Measure.comp_assoc]
-  rfl
+  simp only [outputMeasure, alg_mapOutput, stopSet_mapOutput, output_mapOutput, Measure.comp_assoc]
 
 /-- The expected stopping time of `A.mapOutput κ` is that of `A`. -/
 @[simp]
@@ -136,22 +136,21 @@ lemma stopsAS_mapOutput_iff : StopsAS (A.mapOutput κ) env ↔ StopsAS A env := 
 lemma histOutputMeasure_mapOutput :
     histOutputMeasure (A.mapOutput κ) env =
       (Kernel.id ∥ₖ κ) ∘ₘ histOutputMeasure A env := by
-  rw [histOutputMeasure_def, histOutputMeasure_def, Measure.parallelComp_comp_compProd]
-  rfl
+  simp only [histOutputMeasure_def, alg_mapOutput, stopSet_mapOutput, output_mapOutput,
+    Measure.parallelComp_comp_compProd]
 
 /-- The probability that `A.mapOutput κ` stops with an output in `s` is the mean of `κ d s`, for `d`
 the output of `A`, on the event that `A` stops. -/
 lemma histOutputMeasure_mapOutput_mem_stopSet_and_mem {s : Set 𝓓'} (hs : MeasurableSet s) :
     histOutputMeasure (A.mapOutput κ) env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} =
       ∫⁻ p in {p | p.1 ∈ A.stopSet}, κ p.2 s ∂histOutputMeasure A env := by
-  have hE : {p : (Σ n, Hist 𝓞 𝓐 𝓨 n) × 𝓓' | p.1 ∈ A.stopSet ∧ p.2 ∈ s} = A.stopSet ×ˢ s := rfl
   have hE' : MeasurableSet {p : (Σ n, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet} :=
     measurable_fst A.measurableSet_stopSet
-  rw [histOutputMeasure_mapOutput, hE,
+  rw [histOutputMeasure_mapOutput, A.ofPred_mem_stopSet_and_mem_eq_prod,
     Measure.bind_apply (A.measurableSet_stopSet.prod hs) (Kernel.aemeasurable _),
     ← lintegral_indicator hE']
   refine lintegral_congr fun p ↦ ?_
-  rw [Kernel.parallelComp_apply, Kernel.id_apply, Measure.prod_prod,
+  rw [Kernel.parallelComp_apply_prod, Kernel.id_apply,
     Measure.dirac_apply' _ A.measurableSet_stopSet]
   by_cases hp : p.1 ∈ A.stopSet <;> simp [hp]
 
@@ -210,26 +209,26 @@ lemma alg_firstToStop : (A.firstToStop B).alg = A.alg := (rfl)
 lemma stopSet_firstToStop : (A.firstToStop B).stopSet = A.stopSet ∪ B.stopSet := (rfl)
 
 /-- The output of `A.firstToStop B` is that of `A` if `A` stops. -/
+@[simp]
 lemma output_firstToStop_of_mem {h : Σ n, Hist 𝓞 𝓐 𝓨 n} (hA : h ∈ A.stopSet) :
     (A.firstToStop B).output h = A.output h := by
   classical
   exact (Kernel.piecewise_apply (hs := A.measurableSet_stopSet) h).trans (ite_eq_left hA)
 
 /-- The output of `A.firstToStop B` is that of `B` if `A` does not stop. -/
+@[simp]
 lemma output_firstToStop_of_notMem {h : Σ n, Hist 𝓞 𝓐 𝓨 n} (hA : h ∉ A.stopSet) :
     (A.firstToStop B).output h = B.output h := by
   classical
   exact (Kernel.piecewise_apply (hs := A.measurableSet_stopSet) h).trans (ite_eq_right hA)
 
 /-- The stopping time of `A.firstToStop B` is the minimum of those of `A` and `B`. -/
+@[simp]
 theorem stoppingTime_firstToStop :
     (A.firstToStop B).stoppingTime O X Y ω =
       min (A.stoppingTime O X Y ω) (B.stoppingTime O X Y ω) := by
-  refine le_antisymm (le_min ?_ ?_) ?_
-  · simp only [stoppingTime_def]
-    exact hittingAfter_anti _ 0 (stopSet_firstToStop A B ▸ Set.subset_union_left) ω
-  · simp only [stoppingTime_def]
-    exact hittingAfter_anti _ 0 (stopSet_firstToStop A B ▸ Set.subset_union_right) ω
+  refine le_antisymm (le_min (stoppingTime_le_of_stopSet_subset (by simp))
+    (stoppingTime_le_of_stopSet_subset (by simp))) ?_
   by_cases htop : (A.firstToStop B).stoppingTime O X Y ω = ⊤
   · exact htop ▸ le_top
   obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 htop
@@ -250,14 +249,6 @@ lemma stoppedHist_firstToStop_of_ge (h : B.stoppingTime O X Y ω ≤ A.stoppingT
     (A.firstToStop B).stoppedHist O X Y ω = B.stoppedHist O X Y ω := by
   simp only [stoppedHist_def, stoppedValue, stoppingTime_firstToStop, min_eq_right h]
 
-/-- If `B` stops before `A`, then `A` does not stop after the stopped history of `B`. -/
-lemma stoppedHist_notMem_stopSet_of_lt (h : B.stoppingTime O X Y ω < A.stoppingTime O X Y ω) :
-    B.stoppedHist O X Y ω ∉ A.stopSet := by
-  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 h.ne_top
-  rw [stoppedHist_eq_of_stoppingTime_eq hn.symm]
-  rw [← hn] at h
-  exact fun hA ↦ (stoppingTime_le_of_mem_stopSet hA).not_gt h
-
 end FirstToStop
 
 end Learning.IdentAlg
@@ -269,7 +260,8 @@ open Learning Learning.IdentAlg
 variable {A B : IdentAlg 𝓞 𝓐 𝓨 𝓓} {env : Environment 𝓞 𝓐 𝓨}
 
 /-- If `A` is `δ`-correct when it stops and `κ` sends every output of `A` that is not bad to a bad
-output with probability at most `ε`, then `A.mapOutput κ` is `(δ + ε)`-correct when it stops. -/
+output with probability at most `ε ≥ 0`, for a measurable set of bad outputs of `A.mapOutput κ`,
+then `A.mapOutput κ` is `(δ + ε)`-correct when it stops. -/
 theorem IsDeltaCorrectOnStop.mapOutput {env : Θ → Environment 𝓞 𝓐 𝓨} {bad : Θ → 𝓓 → Prop}
     {bad' : Θ → 𝓓' → Prop} {δ ε : ℝ} {κ : Kernel 𝓓 𝓓'} [IsMarkovKernel κ]
     (hA : IsDeltaCorrectOnStop A env bad δ) (hbad' : ∀ θ, MeasurableSet {d | bad' θ d})
@@ -281,23 +273,7 @@ theorem IsDeltaCorrectOnStop.mapOutput {env : Θ → Environment 𝓞 𝓐 𝓨}
       rw [← ofReal_measureReal]
       exact ENNReal.ofReal_le_ofReal (h θ d hd)
   refine le_trans ?_ (add_le_add (isDeltaCorrectOnStop_iff.1 hA θ) (ENNReal.toReal_ofReal hε).le)
-  rw [measureReal_def, measureReal_def,
-    ← ENNReal.toReal_add (measure_ne_top _ _) ENNReal.ofReal_ne_top]
-  exact ENNReal.toReal_mono (ENNReal.add_ne_top.2 ⟨measure_ne_top _ _, ENNReal.ofReal_ne_top⟩) h1
-
-/-- The probability that an algorithm stops with an output in `s`, as an integral along any
-algorithm-environment sequence of its sampling rule. -/
-lemma histOutputMeasure_mem_stopSet_and_mem_eq_lintegral [IsProbabilityMeasure P]
-    (h : IsAlgEnvSeq O X Y A.alg env P) {s : Set 𝓓} (hs : MeasurableSet s) :
-    histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} =
-      ∫⁻ ω, A.stopSet.indicator (fun h ↦ A.output h s) (A.stoppedHist O X Y ω) ∂P := by
-  have hset : {p : (Σ n, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 ∈ s} = A.stopSet ×ˢ s := rfl
-  have hm : Measurable (A.stopSet.indicator fun h ↦ A.output h s) :=
-    (A.output.measurable_coe hs).indicator A.measurableSet_stopSet
-  rw [hset, histOutputMeasure_def, Measure.compProd_apply_prod A.measurableSet_stopSet hs,
-    ← lintegral_indicator A.measurableSet_stopSet]
-  exact ((h.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).lintegral_comp
-    hm.aemeasurable).symm
+  exact ENNReal.toReal_le_add h1 (measure_ne_top _ _) ENNReal.ofReal_ne_top
 
 /-- The expected stopping time of `A.firstToStop B` is at most those of `A` and `B`, if the sampling
 rules are the same. -/
@@ -305,34 +281,22 @@ theorem expectedStoppingTime_firstToStop_le_min (h : B.alg = A.alg) :
     expectedStoppingTime (A.firstToStop B) env ≤
       min (expectedStoppingTime A env) (expectedStoppingTime B env) :=
   le_min
-    (expectedStoppingTime_le_of_stopSet_subset (alg_firstToStop A B)
-      ((stopSet_firstToStop A B).symm ▸ Set.subset_union_left))
-    (expectedStoppingTime_le_of_stopSet_subset ((alg_firstToStop A B).trans h.symm)
-      ((stopSet_firstToStop A B).symm ▸ Set.subset_union_right))
+    (expectedStoppingTime_le_of_stopSet_subset (alg_firstToStop A B) (by simp))
+    (expectedStoppingTime_le_of_stopSet_subset ((alg_firstToStop A B).trans h.symm) (by simp))
 
 /-- `A.firstToStop B` stops almost surely if `A` does. -/
 lemma StopsAS.firstToStop_left (hA : StopsAS A env) (B : IdentAlg 𝓞 𝓐 𝓨 𝓓) :
-    StopsAS (A.firstToStop B) env := by
-  have hseq := IT.isAlgEnvSeq_trajMeasure A.alg env
-  rw [stopsAS_iff_ae_stoppingTime_ne_top (A := A.firstToStop B) hseq]
-  filter_upwards [hA.ae_stoppingTime_ne_top hseq] with ω hω
-  rw [stoppingTime_firstToStop]
-  exact ne_top_of_le_ne_top hω (min_le_left _ _)
+    StopsAS (A.firstToStop B) env :=
+  hA.of_stopSet_subset (alg_firstToStop A B) (by simp)
 
 /-- `A.firstToStop B` stops almost surely if `B` does and the sampling rules are the same. -/
 lemma StopsAS.firstToStop_right (hB : StopsAS B env) (h : B.alg = A.alg) :
-    StopsAS (A.firstToStop B) env := by
-  have hseq := IT.isAlgEnvSeq_trajMeasure A.alg env
-  have hseqB : IsAlgEnvSeq IT.obs IT.action IT.feedback B.alg env (trajMeasure A.alg env) := by
-    rw [h]
-    exact hseq
-  rw [stopsAS_iff_ae_stoppingTime_ne_top (A := A.firstToStop B) hseq]
-  filter_upwards [hB.ae_stoppingTime_ne_top hseqB] with ω hω
-  rw [stoppingTime_firstToStop]
-  exact ne_top_of_le_ne_top hω (min_le_right _ _)
+    StopsAS (A.firstToStop B) env :=
+  hB.of_stopSet_subset ((alg_firstToStop A B).trans h.symm) (by simp)
 
-/-- **The error of the first algorithm to stop**: the probability that `A.firstToStop B` stops with
-an output in `s` is at most the sum of those of `A` and `B`. -/
+/-- **The error of the first algorithm to stop**: if `A` and `B` have the same sampling rule, the
+probability that `A.firstToStop B` stops with an output in the measurable set `s` is at most the sum
+of those of `A` and `B`. -/
 theorem histOutputMeasure_firstToStop_le (h : B.alg = A.alg) {s : Set 𝓓} (hs : MeasurableSet s) :
     histOutputMeasure (A.firstToStop B) env {p | p.1 ∈ (A.firstToStop B).stopSet ∧ p.2 ∈ s} ≤
       histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} +
@@ -343,7 +307,7 @@ theorem histOutputMeasure_firstToStop_le (h : B.alg = A.alg) {s : Set 𝓓} (hs 
     exact hseq
   have hmA : Measurable fun ω ↦ A.stopSet.indicator (fun h ↦ A.output h s)
       (A.stoppedHist (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action IT.feedback ω) :=
-    ((A.output.measurable_coe hs).indicator A.measurableSet_stopSet).comp
+    (A.measurable_indicator_output hs).comp
       (A.measurable_stoppedHist IT.measurable_obs IT.measurable_action IT.measurable_feedback)
   rw [histOutputMeasure_mem_stopSet_and_mem_eq_lintegral (A := A.firstToStop B) hseq hs,
     histOutputMeasure_mem_stopSet_and_mem_eq_lintegral hseq hs,
@@ -367,18 +331,16 @@ theorem histOutputMeasure_firstToStop_le (h : B.alg = A.alg) {s : Set 𝓓} (hs 
       Set.indicator_of_mem (stoppedHist_mem_stopSet_iff.2 hlt.ne_top) (f := fun h ↦ B.output h s)]
     exact le_add_self
 
-/-- **The first of two correct algorithms to stop is correct**: if `A` is `δ₁`-correct when it stops
-and `B` is `δ₂`-correct when it stops, then `A.firstToStop B` is `(δ₁ + δ₂)`-correct when it
-stops. -/
+/-- **The first of two correct algorithms to stop is correct**: if `A` and `B` have the same
+sampling rule, `A` is `δ₁`-correct when it stops and `B` is `δ₂`-correct when it stops, for a
+measurable set of bad outputs, then `A.firstToStop B` is `(δ₁ + δ₂)`-correct when it stops. -/
 theorem IsDeltaCorrectOnStop.firstToStop {env : Θ → Environment 𝓞 𝓐 𝓨} {bad : Θ → 𝓓 → Prop}
     {δ₁ δ₂ : ℝ} (hA : IsDeltaCorrectOnStop A env bad δ₁) (hB : IsDeltaCorrectOnStop B env bad δ₂)
     (h : B.alg = A.alg) (hbad : ∀ θ, MeasurableSet {d | bad θ d}) :
     IsDeltaCorrectOnStop (A.firstToStop B) env bad (δ₁ + δ₂) := by
   refine isDeltaCorrectOnStop_iff.2 fun θ ↦ le_trans ?_
     (add_le_add (isDeltaCorrectOnStop_iff.1 hA θ) (isDeltaCorrectOnStop_iff.1 hB θ))
-  rw [measureReal_def, measureReal_def, measureReal_def,
-    ← ENNReal.toReal_add (measure_ne_top _ _) (measure_ne_top _ _)]
-  exact ENNReal.toReal_mono (ENNReal.add_ne_top.2 ⟨measure_ne_top _ _, measure_ne_top _ _⟩)
-    (histOutputMeasure_firstToStop_le h (hbad θ))
+  exact ENNReal.toReal_le_add (histOutputMeasure_firstToStop_le h (hbad θ)) (measure_ne_top _ _)
+    (measure_ne_top _ _)
 
 end LMLExplore.Identification
