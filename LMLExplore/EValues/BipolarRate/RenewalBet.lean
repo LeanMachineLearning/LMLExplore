@@ -63,8 +63,8 @@ The bet and the two theorems on it are adapted from
 commit `6db2ef6`, where the payoffs are real and bounded, the bet is defined by recursion on the
 number of observations left, and the proofs are by strong induction on this number. Here the bet is
 written with the number of completed rounds `restartCount σ n`, and the proofs go round by round.
-The proof of the Wald inequality uses another bet, `ProbabilityTheory.restartBet`: it plays a fixed
-number `m` of rounds, for several sources, and pays `1/2` when they do not fit in the observations.
+It is not to be confused with `ProbabilityTheory.restartBet`, which plays a fixed number of rounds
+and pays `1/2` when they do not fit in the observations.
 
 For the validity, the expectation of `B j + A (j + 1)` is at most that of `A j`, where `A j` is the
 payoff of the first `j` rounds on the event that they are completed, and `B j` is the bet on the
@@ -83,7 +83,7 @@ event that exactly `j` rounds are completed. For the growth, Wald's identity
 public section
 
 open MeasureTheory
-open TauCeti.Probability (shift measurable_shift_iterate)
+open TauCeti.Probability (shift)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -198,8 +198,7 @@ private lemma one_add_lintegral_restartCount_ne_top (μ : Measure (ℕ → 𝓧)
 
 /-- The logarithm of the bet: each of the `K + 1` rounds that start within the `n` observations
 counts for `log δ`, and each of the `K` completed ones for `log (V / δ) ≥ 0` in addition. -/
-private lemma log_renewalBet (hδ0 : δ ≠ 0) (hδtop : δ ≠ ∞) (hδ : ∀ ω, δ ≤ V ω) (n : ℕ)
-    (ω : ℕ → 𝓧) :
+private lemma log_renewalBet (hδ0 : δ ≠ 0) (hδ : ∀ ω, δ ≤ V ω) (n : ℕ) (ω : ℕ → 𝓧) :
     ENNReal.log (renewalBet σ V δ n ω) =
       ((∑ j ∈ Finset.range (restartCount σ n ω),
         (ENNReal.log (V ((shift 𝓧)^[restartTime σ j ω] ω) / δ)).toENNReal : ℝ≥0∞) : EReal) +
@@ -211,7 +210,7 @@ private lemma log_renewalBet (hδ0 : δ ≠ 0) (hδtop : δ ≠ ∞) (hδ : ∀ 
     rw [renewalBet_def, ENNReal.log_mul_add, restartPayoff_eq_prod, ENNReal.log_prod]
   _ = ∑ j ∈ Finset.range (restartCount σ n ω),
         ((l ((shift 𝓧)^[restartTime σ j ω] ω) : EReal) + ENNReal.log δ) + ENNReal.log δ := by
-    rw [Finset.sum_congr rfl fun j _ ↦ ENNReal.log_eq_toENNReal_log_div_add hδ0 hδtop (hδ _)]
+    rw [Finset.sum_congr rfl fun j _ ↦ ENNReal.log_eq_toENNReal_log_div_add hδ0 (hδ _)]
   _ = _ := by
     rw [Finset.sum_add_distrib, add_assoc, Finset.sum_const, ← succ_nsmul]
     simp [EReal.nsmul_eq_mul, EReal.coe_ennreal_finsetSum, mul_comm, add_comm, l]
@@ -232,8 +231,8 @@ private lemma eintegral_log_renewalBet (hσm : Measurable σ) (hVm : Measurable 
   have hS : Measurable fun ω ↦ ∑ j ∈ Finset.range (restartCount σ n ω),
       (ENNReal.log (V ((shift 𝓧)^[restartTime σ j ω] ω) / δ)).toENNReal :=
     measurable_apply_of_countable (u := fun k ω ↦ ∑ j ∈ Finset.range k, _)
-      (fun k ↦ Finset.measurable_sum _ fun j _ ↦ measurable_apply_of_countable
-        (fun t ↦ hl.comp (measurable_shift_iterate t)) (measurable_restartTime hσm j)) hK
+      (fun k ↦ Finset.measurable_sum _ fun j _ ↦
+        measurable_comp_shift_iterate (fun _ ↦ hl) (measurable_restartTime hσm j)) hK
   set m := 1 + ∫⁻ ω, (restartCount σ n ω : ℝ≥0∞) ∂μ
   have hint : ∫ᵉ ω, ENNReal.log δ * ((1 + restartCount σ n ω : ℝ≥0∞) : EReal) ∂μ =
       ENNReal.log δ * (m : EReal) := by
@@ -246,7 +245,7 @@ private lemma eintegral_log_renewalBet (hσm : Measurable σ) (hVm : Measurable 
       (((ENNReal.log δ).toReal * m.toReal : ℝ) : EReal) := by
     rw [EReal.coe_mul, EReal.coe_ennreal_toReal (one_add_lintegral_restartCount_ne_top μ n),
       EReal.coe_toReal (by simpa using hδtop) (by simpa using hδ0)]
-  simp_rw [log_renewalBet hδ0 hδtop hδ]
+  simp_rw [log_renewalBet hδ0 hδ]
   rw [eintegral_add' hS.coe_ereal_ennreal.aemeasurable (hKm.const_mul _).aemeasurable
     (by rw [hint, hreal]; exact EReal.coe_ne_top _) (by rw [hint, hreal]; exact EReal.coe_ne_bot _),
     hint, eintegral_coe_ennreal]
@@ -269,7 +268,7 @@ private lemma eintegral_log_renewalBet_add_eq (hσ : DependsOnBefore σ σ)
   set S := ∫⁻ ω, ∑ j ∈ Finset.range (restartCount σ n ω), l ((shift 𝓧)^[restartTime σ j ω] ω) ∂μ
   set R := ∫⁻ ω, l ((shift 𝓧)^[restartTime σ (restartCount σ n ω) ω] ω) ∂μ
   have hV : ∫ᵉ ω, ENNReal.log (V ω) ∂μ = ((∫⁻ ω, l ω ∂μ : ℝ≥0∞) : EReal) + ENNReal.log δ := by
-    simp_rw [ENNReal.log_eq_toENNReal_log_div_add hδ0 hδtop (hδ _)]
+    simp_rw [ENNReal.log_eq_toENNReal_log_div_add hδ0 (hδ _)]
     rw [eintegral_add' hl.coe_ereal_ennreal.aemeasurable aemeasurable_const
       (by simpa [eintegral_const] using hδtop) (by simpa [eintegral_const] using hδ0),
       eintegral_coe_ennreal, eintegral_const]
@@ -279,7 +278,7 @@ private lemma eintegral_log_renewalBet_add_eq (hσ : DependsOnBefore σ σ)
     have h := lintegral_sum_range_restartCount_add_one hσ hσm hσ1 Q hl n
     simp_rw [Finset.sum_range_succ] at h
     have hR : Measurable fun ω ↦ l ((shift 𝓧)^[restartTime σ (restartCount σ n ω) ω] ω) :=
-      measurable_apply_of_countable (fun t ↦ hl.comp (measurable_shift_iterate t))
+      measurable_comp_shift_iterate (fun _ ↦ hl)
         (measurable_apply_of_countable (measurable_restartTime hσm)
           (measurable_restartCount hσm n))
     rwa [lintegral_add_right _ hR] at h

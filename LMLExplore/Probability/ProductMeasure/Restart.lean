@@ -193,6 +193,13 @@ theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → WithTop
 
 /-! ### The strong Markov property at a stopping time -/
 
+/-- A measurable function of the observations after a measurable random time `T`, which may depend
+on the value of `T`, is measurable. -/
+lemma measurable_comp_shift_iterate {β : Type*} [MeasurableSpace β] {f : ℕ → (ℕ → 𝓧) → β}
+    {T : (ℕ → 𝓧) → ℕ} (hf : ∀ t, Measurable (f t)) (hT : Measurable T) :
+    Measurable fun ω ↦ f (T ω) ((shift 𝓧)^[T ω] ω) :=
+  measurable_apply_of_countable (fun t ↦ (hf t).comp (measurable_shift_iterate t)) hT
+
 namespace DependsOnBefore
 
 variable {σ : (ℕ → 𝓧) → ℕ}
@@ -384,15 +391,15 @@ lemma measurable_restartTime (hσm : Measurable σ) (j : ℕ) : Measurable (rest
   induction j with
   | zero => exact measurable_const
   | succ j ih =>
-    exact ih.add (measurable_apply_of_countable (fun t ↦ hσm.comp (measurable_shift_iterate t)) ih)
+    exact ih.add (measurable_comp_shift_iterate (fun _ ↦ hσm) ih)
 
 /-- The products of the payoffs of the restarted rounds are measurable. -/
 lemma measurable_restartPayoff (hσm : Measurable σ) (hVm : Measurable V) (j : ℕ) :
     Measurable (restartPayoff σ V j) := by
   induction j with
   | zero => exact measurable_const
-  | succ j ih => exact ih.mul (measurable_apply_of_countable
-      (fun t ↦ hVm.comp (measurable_shift_iterate t)) (measurable_restartTime hσm j))
+  | succ j ih =>
+    exact ih.mul (measurable_comp_shift_iterate (fun _ ↦ hVm) (measurable_restartTime hσm j))
 
 /-- **The restart times are determined by the observations before them.** If the duration `σ` of
 a round is determined by the observations before it, so is the number of observations used by the
@@ -574,8 +581,8 @@ theorem lintegral_sum_range_restartCount_add_one (hσ : DependsOnBefore σ σ) (
         (fun ω ↦ f ((shift 𝓧)^[restartTime σ j ω] ω)) ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
     refine (lintegral_congr fun ω ↦ sum_range_restartCount_add_one hσ1 n ω
       fun j ω ↦ f ((shift 𝓧)^[restartTime σ j ω] ω)).trans (lintegral_finsetSum _ fun j _ ↦ ?_)
-    exact (measurable_apply_of_countable (fun t ↦ hf.comp (measurable_shift_iterate t))
-      (hTm j)).indicator (hTm j measurableSet_Iic)
+    exact (measurable_comp_shift_iterate (fun _ ↦ hf) (hTm j)).indicator
+      (hTm j measurableSet_Iic)
   _ = (∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) * ∑ j ∈ Finset.range (n + 1),
         Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | restartTime σ j ω ≤ n} := by
     rw [Finset.mul_sum]
@@ -648,8 +655,8 @@ theorem lintegral_comp_shift_iterate_restartTime_restartCount_le (hσ : DependsO
   _ ≤ ∑ j ∈ Finset.range (n + 1), ∫⁻ ω, {ω | restartTime σ j ω ≤ n}.indicator
         (fun ω ↦ g (n - restartTime σ j ω) ((shift 𝓧)^[restartTime σ j ω] ω)) ω ∂μ := by
     refine (lintegral_mono hpt).trans_eq (lintegral_finsetSum _ fun j _ ↦ ?_)
-    exact (measurable_apply_of_countable (fun t ↦ (hg (n - t)).comp (measurable_shift_iterate t))
-      (hTm j)).indicator (hTm j measurableSet_Iic)
+    exact (measurable_comp_shift_iterate (fun t ↦ hg (n - t)) (hTm j)).indicator
+      (hTm j measurableSet_Iic)
   _ = ∑ t ∈ Finset.range (n + 1), (∑ j ∈ Finset.range (n + 1), μ {ω | restartTime σ j ω = t}) *
         ∫⁻ ω, g (n - t) ω ∂μ := by
     simp_rw [Finset.sum_mul]

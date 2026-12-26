@@ -27,8 +27,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
-* `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with `y`
-  positive and finite, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
+* `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with
+  `y ≠ 0`, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
   `(log (x / z))⁺ ≤ (log (y / z))⁺ + (log (x / y))⁺`.
 * `ENNReal.le_neg_log_div_of_le_ofReal_exp`: for `0 < n`, if `x ≤ exp (-(n r))`, then
   `r ≤ -(log x) / n`.
@@ -124,10 +124,12 @@ lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}
   _ = log y + c := by
     rw [log_mul_add, log_ofReal_exp, add_comm]
 
-/-- For `x ≥ y` with `y` positive and finite, `log x` is the sum of the nonnegative
-`log (x / y)` and of `log y`. -/
-lemma log_eq_toENNReal_log_div_add {x y : ℝ≥0∞} (h0 : y ≠ 0) (htop : y ≠ ∞) (h : y ≤ x) :
+/-- For `x ≥ y` with `y ≠ 0`, `log x` is the sum of the positive part of `log (x / y)` and of
+`log y`. For `y = ∞`, both sides are `⊤`. -/
+lemma log_eq_toENNReal_log_div_add {x y : ℝ≥0∞} (h0 : y ≠ 0) (h : y ≤ x) :
     log x = ((log (x / y)).toENNReal : EReal) + log y := by
+  rcases eq_or_ne y ∞ with rfl | htop
+  · simp [top_le_iff.1 h]
   rw [EReal.coe_toENNReal (zero_le_log_iff.2 ((ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop)).2
     (by rwa [one_mul]))), ← log_mul_add, ENNReal.div_mul_cancel h0 htop]
 
