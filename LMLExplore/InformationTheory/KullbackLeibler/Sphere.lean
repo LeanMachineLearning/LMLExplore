@@ -19,9 +19,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.MulLog
 
 Let `Q` be a probability measure of full support on a finite type `𝓨`. This file describes the
 probability measures `P` with `KL(Q, P) = κ`, for `κ > 0`, and shows that, in the coordinates of
-their log-densities, they form a set that is strictly convex and smooth in the sense of convex
-analysis, that is, with the lower and upper bounds displayed below. Differentiability is not
-studied.
+their log-densities, they form a set that is strictly convex, with the quadratic lower and upper
+bounds displayed below. Differentiability is not studied.
 
 The functions `𝓨 → ℝ` with mean zero under `Q` are a subspace of `L²(Q)`, of dimension one less than
 the number of points. Coordinates on this space are given by a function `ζ` from `𝓨` to an inner
@@ -35,6 +34,10 @@ a positive multiple of `u`, and `klSphereCoord ζ κ u` is the coordinate `w` of
 main result is that, for unit vectors `u` and `v` and constants `0 < c ≤ C` that depend on `Q`,
 `ζ` and `κ` only,
 `c * ‖u - v‖ ^ 2 ≤ ⟪u, klSphereCoord ζ κ u - klSphereCoord ζ κ v⟫ ≤ C * ‖u - v‖ ^ 2`.
+Every point of the sphere is `klSphereCoord ζ κ v` for a unit vector `v`, so the lower bound says
+that the point in the direction `u` is the only one that maximizes the linear function `⟪u, ·⟫` on
+the sphere: this is the strict convexity.
+
 For independent observations `Y i`, the log-likelihood ratio between the laws of the directions `u`
 and `v` is `⟪S, klSphereCoord ζ κ u - klSphereCoord ζ κ v⟫` with `S = ∑ i, ζ (Y i)`: the law of the
 sphere with the largest likelihood is the one in the direction of `S`, and the other laws lose a
@@ -65,8 +68,7 @@ the others (`InformationTheory.IsCenteredCoord.measure_singleton_ne_zero`).
 * `InformationTheory.IsCenteredCoord.isProbabilityMeasure_and_klDiv_eq_iff`: the probability
   measures `P` with `KL(Q, P) = κ` are the laws `klSphereLaw Q ζ κ u`, for the unit vectors `u`.
 * `InformationTheory.IsCenteredCoord.exists_mul_sq_norm_sub_le_inner`,
-  `InformationTheory.IsCenteredCoord.exists_inner_le_mul_sq_norm_sub`: the strict convexity of the
-  sphere and its smoothness in the sense of convex analysis, that is, the lower and the upper bound
+  `InformationTheory.IsCenteredCoord.exists_inner_le_mul_sq_norm_sub`: the lower and the upper bound
   above.
 * `InformationTheory.IsCenteredCoord.exists_lipschitzOnWith_klSphereCoord`: the coordinate of the
   log-density is a Lipschitz function of the direction.
@@ -480,7 +482,7 @@ theorem exists_norm_eq_one_klSphereCoord_eq (h : IsCenteredCoord Q ζ) (hκ : 0 
   refine h.klSphereCoord_eq hz0 fun y ↦ ?_
   rw [hzw y, real_inner_smul_left, mul_inv_cancel_left₀ hz0.ne']
 
-/-! ### Convexity and smoothness of the sphere -/
+/-! ### Quadratic bounds and regularity in the direction -/
 
 /-- Bounds that hold for all the points of the sphere. -/
 private lemma exists_uniform_bounds (h : IsCenteredCoord Q ζ) (hκ : 0 < κ) :
@@ -530,9 +532,11 @@ private lemma mul_norm_smul_sub_le {a : E} {m B R r s : ℝ} (hB : 0 < B) (hr0 :
       _ ≤ _ := by gcongr
 
 /-- **The sphere of the relative entropy is strictly convex in the coordinates of the
-log-densities**: for some `c > 0`, the point in the direction `u` is, among the points of the
-sphere, the furthest one in the direction `u`, by at least `c * ‖u - v‖ ^ 2` compared to the point
-in the direction `v`. -/
+log-densities**: for some `c > 0` and all unit vectors `u` and `v`, the point in the direction `u`
+exceeds the point in the direction `v`, in the direction `u`, by at least `c * ‖u - v‖ ^ 2`. Every
+point of the sphere is the point in the direction of some unit vector
+(`exists_norm_eq_one_klSphereCoord_eq`), so the point in the direction `u` is the only one that is
+the furthest in this direction. -/
 theorem exists_mul_sq_norm_sub_le_inner (h : IsCenteredCoord Q ζ) (hκ : 0 < κ) :
     ∃ c, 0 < c ∧ ∀ u v : E, ‖u‖ = 1 → ‖v‖ = 1 →
       c * ‖u - v‖ ^ 2 ≤ ⟪u, klSphereCoord ζ κ u - klSphereCoord ζ κ v⟫ := by
@@ -581,9 +585,9 @@ theorem exists_lipschitzOnWith_klSphereCoord (h : IsCenteredCoord Q ζ) (hκ : 0
     le_div_iff₀' (by positivity), pow_two, mul_assoc]
   exact (mul_le_mul_of_nonneg_left h3 hm.le).trans h4
 
-/-- **The sphere of the relative entropy is smooth, in the sense of convex analysis, in the
-coordinates of the log-densities**: for some `C`, the point in the direction `u` exceeds the point
-in the direction `v`, in the direction `u`, by at most `C * ‖u - v‖ ^ 2`. -/
+/-- **Quadratic upper bound on the sphere of the relative entropy, in the coordinates of the
+log-densities**: for some `C` and all unit vectors `u` and `v`, the point in the direction `u`
+exceeds the point in the direction `v`, in the direction `u`, by at most `C * ‖u - v‖ ^ 2`. -/
 theorem exists_inner_le_mul_sq_norm_sub (h : IsCenteredCoord Q ζ) (hκ : 0 < κ) :
     ∃ C, ∀ u v : E, ‖u‖ = 1 → ‖v‖ = 1 →
       ⟪u, klSphereCoord ζ κ u - klSphereCoord ζ κ v⟫ ≤ C * ‖u - v‖ ^ 2 := by
