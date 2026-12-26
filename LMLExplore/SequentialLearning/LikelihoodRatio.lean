@@ -8,7 +8,7 @@ module
 public import LMLExplore.Probability.Martingale.Mixture
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.SequentialLearning.Algorithm
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # Likelihood ratio supermartingales along a bandit run

@@ -40,6 +40,8 @@ which the process dominates its lift.
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
+* `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
+  measurable.
 * `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
   union of the sets `{τ ≤ n}` over `n : ℕ`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
@@ -151,6 +153,12 @@ theorem IsStoppingTime.measurableSet_natCast_lt (hτ : IsStoppingTime ℱ τ) (n
     MeasurableSet[ℱ n] {ω | (n : WithTop ℕ) < τ ω} := by
   rw [Nat.cast_withTop]
   exact hτ.measurableSet_gt n
+
+/-- For a stopping time `τ` with values in `WithTop ℕ`, the natural number `ENat.toNat (τ ω)`, which
+is `τ ω` when it is finite, is measurable. -/
+theorem IsStoppingTime.measurable_toNat (hτ : IsStoppingTime ℱ τ) :
+    Measurable fun ω ↦ ENat.toNat (τ ω) :=
+  (measurable_of_countable fun n : WithTop ℕ ↦ ENat.toNat n).comp hτ.measurable'
 
 /-- The constant time `(n : WithTop ℕ)` is a stopping time. -/
 theorem isStoppingTime_natCast (n : ℕ) : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := by
