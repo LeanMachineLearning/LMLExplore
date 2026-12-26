@@ -36,6 +36,8 @@ bets `w` that dominate a given bet, it takes one with the largest value at a wel
   the whole space and valid wherever the relation has a solution.
 * `IsClosed.exists_measurable_forall_mem_isMaxOn`: a measurable choice of the maximizers of an upper
   semicontinuous function under closed constraints, with a measurable maximal value.
+* `IsClosed.exists_measurable_infDist_eq_dist`: a measurable choice of the projections on a nonempty
+  closed subset of a proper metric space.
 
 ## Implementation notes
 
@@ -52,7 +54,10 @@ The selection from a closed relation is adapted from
 `ForLMLExplore/MeasureTheory/Constructions/Polish/ClosedSelection.lean`, and the theorem on
 maximizers from the proof of `ProbabilityTheory.exists_measurable_mem_maximalBets` in
 `ForLMLExplore/EValues/MeanNull/Maximal.lean`, in `RemyDegenne/Clerico2026Sequential` at commit
-`c62c15f484dbc113a95b01a1b12ee7ddc786f87c`.
+`c62c15f484dbc113a95b01a1b12ee7ddc786f87c`. The theorem on projections generalizes
+`exists_measurable_isMinOn_truncatedSimplex` of
+`EValuesResearch/ForLMLExplore/Identification/SumTracking.lean`, in `RemyDegenne/evalues_research`
+at commit `6db2ef6`.
 
 ## References
 
@@ -139,3 +144,16 @@ theorem IsClosed.exists_measurable_forall_mem_isMaxOn {Ω γ : Type*} [Measurabl
     fun ω ↦ ⟨(hgF ω).1, fun w hw ↦ (hm ω w hw).trans (hgF ω).2⟩⟩
   convert hval using 2 with ω
   exact le_antisymm (hm ω _ (hgF ω).1) (hgF ω).2
+
+/-- **Measurable projections.** For a nonempty closed subset `s` of a proper metric space, there is
+a measurable map that sends every point `x` to a point of `s` at smallest distance from `x`. Such a
+point is not unique in general. -/
+theorem IsClosed.exists_measurable_infDist_eq_dist {X : Type*} [MetricSpace X] [ProperSpace X]
+    [MeasurableSpace X] [BorelSpace X] {s : Set X} (hs : IsClosed s) (hne : s.Nonempty) :
+    ∃ g : X → X, Measurable g ∧ ∀ x, g x ∈ s ∧ Metric.infDist x s = dist x (g x) := by
+  have : Nonempty X := hne.to_type
+  have hF : IsClosed {p : X × X | p.2 ∈ s ∧ Metric.infDist p.1 s = dist p.1 p.2} :=
+    (hs.preimage continuous_snd).inter
+      (isClosed_eq ((Metric.continuous_infDist_pt s).comp continuous_fst) continuous_dist)
+  obtain ⟨g, hg, hgF⟩ := hF.exists_measurable_forall_mem
+  exact ⟨g, hg, fun x ↦ hgF x (hs.exists_infDist_eq_dist hne x)⟩

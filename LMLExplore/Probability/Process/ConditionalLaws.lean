@@ -9,6 +9,7 @@ public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Kernel.CondLaw
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Analysis.Convex.Integral
+import LMLExplore.Probability.Kernel.Basic
 import Mathlib.Probability.Kernel.CompProdEqIff
 
 /-!
@@ -60,6 +61,13 @@ are the values of Mathlib's `condDistrib` at the past: `G n ω` is the condition
   versions that are Markov kernels from `(Ω, ℱ n)`.
 * `ProbabilityTheory.exists_isMarkovKernel_hasCondLaws`: conditional laws exist on a standard Borel
   space.
+* `ProbabilityTheory.hasCondLaws_of_indep`, `ProbabilityTheory.hasCondLaws_infinitePi`: the laws of
+  observations that are independent of the past, and of the coordinates under a product measure, are
+  their conditional laws.
+* `ProbabilityTheory.HasCondLaws.map`: the conditional laws of the images `f n ω (X n ω)` of the
+  observations by maps that depend on the past are the images of the conditional laws.
+* `ProbabilityTheory.HasCondLaws.comp_hasLaw`: conditional laws on another probability space,
+  through a random variable `φ` with law `P`, for the inverse image of the filtration by `φ`.
 * `ProbabilityTheory.HasCondLaws.ae_eq`: they are unique up to null sets if the σ-algebra of the
   observations is countably generated.
 * `ProbabilityTheory.HasCondLaws.of_le`: conditional laws given `ℱ` that are measurable for a
@@ -84,7 +92,9 @@ filtration.
 
 The definition and the lemmas on its integrals are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalLaws.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. `ProbabilityTheory.HasCondLaws.map` generalizes
+a lemma of `EValuesResearch/Results/DistributionBands/TwoPointLaw.lean` there, for observations with
+two possible values.
 -/
 
 public section
@@ -215,6 +225,60 @@ theorem exists_isMarkovKernel_hasCondLaws [StandardBorelSpace 𝓧] [IsProbabili
   choose κ hκ hκX using fun n ↦ exists_isMarkovKernel_hasCondDistrib_id P (ℱ.le n)
     ((hX n).mono (ℱ.le _) le_rfl).aemeasurable
   exact ⟨κ, hκ, inferInstance, hX, fun n ↦ ⟨κ n, hκX n, .rfl⟩⟩
+
+/-- **Observations that are independent of the past.** If every `X n` is `ℱ (n + 1)`-measurable,
+independent of `ℱ n` and has law `μ n`, then the constant random measures `μ n` are the conditional
+laws of `X`. -/
+theorem hasCondLaws_of_indep [IsProbabilityMeasure P] {μ : ℕ → Measure 𝓧}
+    (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (hind : ∀ n, Indep (m𝓧.comap (X n)) (ℱ n) P)
+    (hlaw : ∀ n, HasLaw (X n) (μ n) P) : HasCondLaws X (fun n _ ↦ μ n) ℱ P :=
+  hasCondLaws_of_hasCondLaw hX (fun _ ↦ measurable_const) fun n ↦
+    hasCondLaw_of_indep (ℱ.le n) (hind n) (hlaw n)
+
+/-- **Independent sequences.** Under a product `Measure.infinitePi μ` of probability measures, the
+conditional law of a coordinate given the previous ones is its law. -/
+theorem hasCondLaws_infinitePi (μ : ℕ → Measure 𝓧) [∀ n, IsProbabilityMeasure (μ n)] :
+    HasCondLaws (fun n ω ↦ ω n) (fun n _ ↦ μ n) Filtration.piLT (Measure.infinitePi μ) := by
+  refine hasCondLaws_of_indep
+    (fun n ↦ Filtration.measurable_piLT_apply (X := fun _ : ℕ ↦ 𝓧) n.lt_succ_self) (fun n ↦ ?_)
+    fun n ↦ (measurePreserving_eval_infinitePi μ n).hasLaw
+  rw [Filtration.piLT_eq_naturalLT]
+  exact Filtration.indep_naturalLT_infinitePi μ n
+
+/-- **Images of the conditional laws.** For functions `f n` of the past `ℱ n` and of an observation,
+jointly measurable, the images of the conditional laws `G n ω` by the maps `f n ω` are the
+conditional laws of the observations `f n ω (X n ω)`. -/
+theorem HasCondLaws.map {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (h : HasCondLaws X G ℱ P)
+    {f : ℕ → Ω → 𝓧 → 𝓨} (hf : ∀ n, Measurable[(ℱ n).prod m𝓧] (Function.uncurry (f n))) :
+    HasCondLaws (fun n ω ↦ f n ω (X n ω)) (fun n ω ↦ (G n ω).map (f n ω)) ℱ P := by
+  have := h.isProbabilityMeasure
+  choose κ _ _ hκG using h.exists_isMarkovKernel_hasCondDistrib
+  refine (hasCondLaws_of_hasCondLaw (G := fun n ω ↦ (κ n ω).map (f n ω)) (fun n ↦ ?_) (fun n ↦ ?_)
+    fun n ↦ ((h.hasCondLaw n).congr_law (hκG n).symm).map (hf n)).congr fun n ↦ ?_
+  · exact (hf n).comp ((measurable_id'' (ℱ.mono n.le_succ)).prodMk (h.measurable n))
+  · exact Kernel.measurable_map_of_measurable_uncurry (κ n) (hf n)
+  · filter_upwards [hκG n] with ω hω
+    rw [hω]
+
+/-- **Conditional laws on another probability space.** Let `φ : Ω' → Ω` have law `P` under `P'`, and
+let `𝒢 n` be the inverse image of `ℱ n` by `φ`. If `G` are the conditional laws of `X` for `ℱ` under
+`P`, then `G n (φ ω)` are the conditional laws of the observations `X n (φ ω)` for `𝒢` under `P'`.
+For instance, conditional laws of the coordinates under the law of a sequence give conditional laws
+of the sequence. -/
+theorem HasCondLaws.comp_hasLaw {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {P' : Measure Ω'}
+    {𝒢 : Filtration ℕ mΩ'} (h : HasCondLaws X G ℱ P) {φ : Ω' → Ω} (hφ : HasLaw φ P P')
+    (h𝒢 : ∀ n, 𝒢 n = (ℱ n).comap φ) :
+    HasCondLaws (fun n ω ↦ X n (φ ω)) (fun n ω ↦ G n (φ ω)) 𝒢 P' := by
+  have := h.isProbabilityMeasure
+  have : IsProbabilityMeasure P' := hφ.isProbabilityMeasure
+  have hφ' (n : ℕ) : Measurable[𝒢 n, ℱ n] φ := by
+    rw [h𝒢]
+    exact comap_measurable φ
+  refine ⟨inferInstance, fun n ↦ (h.measurable n).comp (hφ' (n + 1)), fun n ↦ ?_⟩
+  obtain ⟨κ, _, hκ, hκG⟩ := h.exists_isMarkovKernel_hasCondDistrib n
+  have hκG' : ∀ᵐ ω ∂P', κ (φ ω) = G n (φ ω) :=
+    ae_of_ae_map (p := fun ω ↦ κ ω = G n ω) hφ.aemeasurable (hφ.map_eq ▸ hκG)
+  exact ⟨_, (hκ.comp_hasLaw hφ).id_of_le_comap (𝒢.le n) (hφ' n) (h𝒢 n).le, hκG'⟩
 
 /-- **Uniqueness of the conditional laws.** If the σ-algebra of `𝓧` is countably generated, as on a
 standard Borel space, two families of conditional laws of `X` for the filtration `ℱ` are almost

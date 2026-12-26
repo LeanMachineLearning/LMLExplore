@@ -20,6 +20,8 @@ import Mathlib.Probability.Kernel.MeasurableLIntegral
   kernel of `f` gives to `{b}` at `a` is `Pi.single (f a) 1 b`.
 * `ProbabilityTheory.Kernel.measurable_apply_singleton`: for an s-finite kernel `κ` to a space with
   a measurable diagonal, `(x, y) ↦ κ x {y}` is measurable.
+* `ProbabilityTheory.Kernel.measurable_map_of_measurable_uncurry`: for an s-finite kernel `κ` and a
+  jointly measurable `f`, the image of `κ a` by `f a` is a measurable function of `a`.
 * `ProbabilityTheory.Kernel.setOf_forall_mem_range_eq_range`: the kernels whose values all lie in
   the range of a family `f` of measures are the range of a parametrization `κ` of the kernels
   `a ↦ f (x a)`.
@@ -65,6 +67,20 @@ theorem measurable_apply_singleton {α β : Type*} {_ : MeasurableSpace α} {_ :
     measurableSet_eq_fun (by fun_prop) (by fun_prop)
   -- the section of this set at the pair `p` is `{p.2}`
   exact measurable_kernel_prodMk_left (κ := κ.comap Prod.fst measurable_fst) h
+
+/-- For an s-finite kernel `κ` and a jointly measurable function `f`, the image of the measure `κ a`
+by the map `f a` is a measurable function of `a`. This is Tau Ceti's
+`TauCeti.MeasureTheory.measurable_map_of_measurable_uncurry` with a measure that depends
+on `a`. -/
+theorem measurable_map_of_measurable_uncurry {α β γ : Type*} {_ : MeasurableSpace α}
+    {_ : MeasurableSpace β} {_ : MeasurableSpace γ} (κ : Kernel α β) [IsSFiniteKernel κ]
+    {f : α → β → γ} (hf : Measurable (Function.uncurry f)) :
+    Measurable fun a ↦ (κ a).map (f a) := by
+  refine Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_
+  have h (a : α) : (κ a).map (f a) s = κ a (Prod.mk a ⁻¹' (Function.uncurry f ⁻¹' s)) :=
+    Measure.map_apply (hf.comp measurable_prodMk_left) hs
+  simp_rw [h]
+  exact measurable_kernel_prodMk_left (hf hs)
 
 /-- The kernels whose values all lie in the range of a family `f` of measures are the range of a
 parametrization `κ` of the kernels `a ↦ f (x a)`. -/

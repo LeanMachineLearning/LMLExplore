@@ -10,10 +10,12 @@ public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
-# Composition-products: pointwise congruence and constant kernels
+# Composition-products: pointwise congruence, piecewise kernels, constant kernels and masses
 
 The value of a composition-product of kernels `κ ⊗ₖ η` at a point `a` is the composition-product
 of measures `κ a ⊗ₘ η.sectR a`, so it depends only on `κ a` and on the measures `η (a, b)`.
+The composition-product of the restriction of a measure to a set `s` with a kernel equal to `κ` on
+`s` and to `η` elsewhere is the one with `κ`, and on the complement of `s` it is the one with `η`.
 The composition-product `μ ⊗ₘ Kernel.const α ν` of a measure with a constant kernel is the product
 `μ.prod ν`, so a function integrable for `ν` is integrable in the second coordinate for it.
 
@@ -21,8 +23,14 @@ The composition-product `μ ⊗ₘ Kernel.const α ν` of a measure with a const
 
 * `ProbabilityTheory.Kernel.compProd_apply_congr`: if `κ a = κ' a` and `η (a, b) = η' (a, b)`
   for all `b`, then `(κ ⊗ₖ η) a = (κ' ⊗ₖ η') a`.
+* `MeasureTheory.Measure.restrict_compProd_piecewise`,
+  `MeasureTheory.Measure.restrict_compl_compProd_piecewise`: the composition-products of the
+  restrictions of a measure to `s` and to `sᶜ` with `Kernel.piecewise hs κ η`.
 * `MeasureTheory.Integrable.comp_snd_compProd_const`: if `f` is integrable for `ν`, then
   `fun p ↦ f p.2` is integrable for `μ ⊗ₘ Kernel.const α ν`, for a finite measure `μ`.
+* `MeasureTheory.Measure.compProd_apply_singleton`: `(μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2}`.
+* `MeasureTheory.Measure.absolutelyContinuous_compProd_of_forall_singleton`: on countable spaces,
+  `μ ⊗ₘ κ ≪ μ ⊗ₘ η` if `η a {b} ≠ 0` for every pair `(a, b)` with a positive mass under `μ ⊗ₘ κ`.
 -/
 
 public section
@@ -46,6 +54,28 @@ lemma compProd_apply_congr [IsSFiniteKernel κ] [IsSFiniteKernel κ'] [IsSFinite
 
 end ProbabilityTheory.Kernel
 
+namespace MeasureTheory.Measure
+
+variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {s : Set α}
+  [DecidablePred (· ∈ s)]
+
+/-- On `s`, the kernel equal to `κ` on `s` and to `η` elsewhere can be replaced by `κ` in a
+composition-product. -/
+lemma restrict_compProd_piecewise (μ : Measure α) (κ η : Kernel α β) [IsSFiniteKernel κ]
+    [IsSFiniteKernel η] (hs : MeasurableSet s) :
+    μ.restrict s ⊗ₘ Kernel.piecewise hs κ η = μ.restrict s ⊗ₘ κ :=
+  compProd_congr ((ae_restrict_mem hs).mono fun x hx ↦ by simp [Kernel.piecewise_apply, hx])
+
+/-- On the complement of `s`, the kernel equal to `κ` on `s` and to `η` elsewhere can be replaced by
+`η` in a composition-product. -/
+lemma restrict_compl_compProd_piecewise (μ : Measure α) (κ η : Kernel α β) [IsSFiniteKernel κ]
+    [IsSFiniteKernel η] (hs : MeasurableSet s) :
+    μ.restrict sᶜ ⊗ₘ Kernel.piecewise hs κ η = μ.restrict sᶜ ⊗ₘ η :=
+  compProd_congr ((ae_restrict_mem hs.compl).mono fun x hx ↦ by
+    simp [Kernel.piecewise_apply, Set.notMem_of_mem_compl hx])
+
+end MeasureTheory.Measure
+
 namespace MeasureTheory.Integrable
 
 variable {α β E : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β} [NormedAddCommGroup E]
@@ -59,3 +89,32 @@ lemma comp_snd_compProd_const [SFinite ν] (hf : Integrable f ν) (μ : Measure 
   exact hf.comp_snd μ
 
 end MeasureTheory.Integrable
+
+namespace MeasureTheory.Measure
+
+variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {μ : Measure α}
+  {κ η : Kernel α β}
+
+/-- The mass of a point under the composition-product of a measure and a kernel. -/
+lemma compProd_apply_singleton [MeasurableSingletonClass α] [MeasurableSingletonClass β]
+    (μ : Measure α) [SFinite μ] (κ : Kernel α β) [IsSFiniteKernel κ] (p : α × β) :
+    (μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2} := by
+  have hp : ({p} : Set (α × β)) = {p.1} ×ˢ {p.2} := by simp
+  rw [hp, compProd_apply_prod (measurableSet_singleton _) (measurableSet_singleton _),
+    lintegral_singleton, mul_comm]
+
+/-- On countable spaces, `μ ⊗ₘ κ ≪ μ ⊗ₘ η` if `η a {b} ≠ 0` for every pair `(a, b)` with a positive
+mass under `μ ⊗ₘ κ`. -/
+lemma absolutelyContinuous_compProd_of_forall_singleton [MeasurableSingletonClass α]
+    [MeasurableSingletonClass β] [Countable α] [Countable β] [SFinite μ] [IsSFiniteKernel κ]
+    [IsSFiniteKernel η] (h : ∀ p : α × β, (μ ⊗ₘ κ) {p} ≠ 0 → η p.1 {p.2} ≠ 0) :
+    μ ⊗ₘ κ ≪ μ ⊗ₘ η := by
+  intro s hs
+  refine (measure_null_iff_singleton s.to_countable).2 fun p hp ↦ ?_
+  have h1 := measure_mono_null (Set.singleton_subset_iff.2 hp) hs
+  by_contra h2
+  have h3 := h2
+  rw [compProd_apply_singleton] at h1 h3
+  exact mul_ne_zero (left_ne_zero_of_mul h3) (h p h2) h1
+
+end MeasureTheory.Measure
