@@ -75,7 +75,9 @@ of the terms of the sample.
   the V-statistics of a bounded function, along the first terms of an i.i.d. sequence.
 * `TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`: the case of a set of tuples.
 * `TauCeti.Probability.pi_empiricalMeasureOfFintype_le_pi_sum_smul_add`: the comparison of the
-  products of the empirical measure and of a mixture of laws near the points of the population.
+  products of the empirical measure and of a mixture of laws near the points of the population, and
+  `TauCeti.Probability.liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul`: its limit for
+  populations whose sizes tend to infinity.
 
 ## Implementation notes
 
@@ -595,6 +597,34 @@ theorem pi_empiricalMeasureOfFintype_le_pi_sum_smul_add (y : κ → α) {R : κ 
         lintegral_indicator_one .of_discrete]
       simp
     _ ≤ _ := by gcongr; exact uniformOn_not_injective_le
+
+/-- **Lower limits, from empirical measures to mixtures of laws near their points.** Along a filter,
+let `y b` be populations whose sizes tend to infinity, `R b j` probability measures, `δ b` numbers
+that tend to `0` and `A` a measurable set of tuples. Suppose that eventually, for every injective
+choice `e` of indices of `y b` with `y b ∘ e ∈ A`, the product of the laws `R b (e i)` gives mass at
+most `δ b` to the complement of `A`. Then the lower limit of the masses of `A` under the products of
+the empirical measures of `y b` is at most that of its masses under the products of the averages of
+the `R b j`. -/
+theorem liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul {β : Type*} {l : Filter β}
+    {κ : β → Type*} [∀ b, Fintype (κ b)] [∀ b, Nonempty (κ b)]
+    (hκ : Tendsto (fun b ↦ Fintype.card (κ b)) l atTop) (y : ∀ b, κ b → α)
+    {R : ∀ b, κ b → Measure α} [∀ b j, IsProbabilityMeasure (R b j)] {A : Set (ι → α)}
+    (hA : MeasurableSet A) {δ : β → ℝ≥0∞} (hδ : Tendsto δ l (𝓝 0))
+    (h : ∀ᶠ b in l, ∀ e : ι → κ b, Function.Injective e → y b ∘ e ∈ A →
+      Measure.pi (fun i ↦ R b (e i)) Aᶜ ≤ δ b) :
+    liminf (fun b ↦ Measure.pi (fun _ : ι ↦ (empiricalMeasureOfFintype (y b) : Measure α)) A) l ≤
+      liminf (fun b ↦
+        Measure.pi (fun _ : ι ↦ ∑ j, (Fintype.card (κ b) : ℝ≥0∞)⁻¹ • R b j) A) l := by
+  have hchoose : Tendsto (fun b ↦ ((Fintype.card ι).choose 2 / Fintype.card (κ b) : ℝ≥0∞)) l
+      (𝓝 0) := by
+    simpa using ENNReal.Tendsto.const_div (a := (Fintype.card ι).choose 2)
+      (ENNReal.tendsto_nat_nhds_top.comp hκ) (.inr (by simp))
+  have h0 := hδ.add hchoose
+  rw [add_zero] at h0
+  refine (liminf_le_liminf (h.mono fun b hb ↦ ?_)).trans_eq
+    (ENNReal.liminf_add_of_right_tendsto_zero h0 _)
+  rw [Pi.add_apply, ← add_assoc]
+  exact pi_empiricalMeasureOfFintype_le_pi_sum_smul_add (y b) hA hb
 
 end Mixture
 
