@@ -31,6 +31,8 @@ that are close outside a small set, under combinations of measures and under Dir
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
   `MeasureTheory.mul_integral_le_integral_of_smul_le`: comparing integrals of a nonnegative real
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
+* `MeasureTheory.measureReal_singleton_mul_le_integral`: the integral of an almost everywhere
+  nonnegative integrable real function `f` is at least `μ.real {a} * f a` for every point `a`.
 * `MeasureTheory.lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos`: for an almost everywhere
   nonnegative weight `r` with almost everywhere measurable products `r Z` and `r X` and finite
   integral of `r Z`, a nonpositive integral of `r (Z.toReal - X.toReal)` gives
@@ -180,6 +182,14 @@ lemma mul_integral_le_integral_of_smul_le (h : c • μ ≤ ν) (hf0 : 0 ≤ᵐ[
     rw [integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul]
 
 end SMulMeasure
+
+/-- The integral of an almost everywhere nonnegative integrable real function `f` is at least the
+contribution `μ.real {a} * f a` of each point `a`. -/
+lemma measureReal_singleton_mul_le_integral {α : Type*} {mα : MeasurableSpace α}
+    [MeasurableSingletonClass α] {μ : Measure α} {f : α → ℝ} (hf : Integrable f μ)
+    (hf0 : 0 ≤ᵐ[μ] f) (a : α) : μ.real {a} * f a ≤ ∫ x, f x ∂μ := by
+  rw [← smul_eq_mul, ← integral_singleton]
+  exact setIntegral_le_integral hf hf0
 
 section WeightedComparison
 
