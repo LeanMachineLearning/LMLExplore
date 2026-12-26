@@ -8,9 +8,11 @@ module
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
+public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
 import Mathlib.MeasureTheory.Measure.AEMeasurable
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Conditional probability measures
@@ -40,6 +42,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   `Measure.pi μ` under `P` conditioned on `F`.
 * `ProbabilityTheory.indepFun_of_forall_hasLaw_cond`: if `Y` has the same law under `P` conditioned
   on every event of `X` of positive probability, then `X` and `Y` are independent.
+* `ProbabilityTheory.tvDist_cond_compl`: the total variation distance between a law and the law
+  conditioned on the complement of `s` is twice the probability of `s`.
 -/
 
 public section
@@ -160,5 +164,31 @@ lemma indepFun_of_forall_hasLaw_cond {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧] 
   rcases eq_or_ne (P (X ⁻¹' s)) 0 with h0 | h0
   · rw [h0, zero_mul, measure_inter_null_of_null_left _ h0]
   · rw [← cond_mul_eq_inter (hX hs), h_eq (h s hs h0), h_eq hY, mul_comm]
+
+/-- **The total variation distance between a law and the law conditioned on `sᶜ`** is twice the
+probability of `s`, if `s` does not have probability one. If it does, `Q[|sᶜ]` is `0`. -/
+lemma tvDist_cond_compl (Q : Measure Ω) [IsProbabilityMeasure Q] {s : Set Ω}
+    (hs : MeasurableSet s) (hs1 : Q s ≠ 1) : tvDist Q Q[|sᶜ] = 2 * Q.real s := by
+  have h0 : Q sᶜ ≠ 0 := by
+    rw [prob_compl_eq_one_sub hs]
+    exact (tsub_pos_of_lt (prob_le_one.lt_of_ne hs1)).ne'
+  have := cond_isProbabilityMeasure h0
+  have hreal (t : Set Ω) : Q[|sᶜ].real t = (Q.real sᶜ)⁻¹ * Q.real (sᶜ ∩ t) := by
+    simp only [measureReal_def, cond_apply hs.compl, ENNReal.toReal_mul, ENNReal.toReal_inv]
+  refine le_antisymm ((tvDist_le_two_mul_iff (by simp)).2 fun t ht ↦ ?_) ?_
+  · have h1 : Q.real (t ∩ sᶜ) ≤ Q[|sᶜ].real t := by
+      rw [hreal, Set.inter_comm]
+      exact le_mul_of_one_le_left measureReal_nonneg
+        ((one_le_inv₀ (ENNReal.toReal_pos h0 (measure_ne_top _ _))).2 measureReal_le_one)
+    have h2 : Q.real t ≤ Q.real (t ∩ sᶜ) + Q.real s := by
+      refine (measureReal_mono (s₂ := (t ∩ sᶜ) ∪ s) fun x hx ↦ ?_).trans (measureReal_union_le _ _)
+      by_cases hxs : x ∈ s
+      · exact .inr hxs
+      · exact .inl ⟨hx, hxs⟩
+    linarith
+  · have h1 : Q[|sᶜ].real s = 0 := by simp [hreal]
+    have h2 := abs_measureReal_sub_measureReal_le_tvDist_div_two (μ := Q) (ν := Q[|sᶜ]) (by simp) hs
+    rw [h1, sub_zero, abs_of_nonneg measureReal_nonneg] at h2
+    linarith
 
 end ProbabilityTheory
