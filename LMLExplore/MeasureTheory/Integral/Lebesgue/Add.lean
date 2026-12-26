@@ -10,6 +10,7 @@ public import Mathlib.Order.Filter.ENNReal
 public import Mathlib.Topology.Semicontinuity.Defs
 public import TauCeti.Topology.Instances.ENNReal
 import Mathlib.Topology.Semicontinuity.Basic
+import LMLExplore.Topology.Semicontinuity.ENNReal
 
 /-!
 # Lebesgue integrals of sums, weighted truncations and mixtures, and lower semicontinuity
@@ -39,6 +40,11 @@ import Mathlib.Topology.Semicontinuity.Basic
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
 * `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
   the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
+* `MeasureTheory.lintegral_min_const_div`: for `0 < c < ∞`, the integral of `min f c` divided by `c`
+  is the integral of `min (f / c) 1`, with no measurability assumption.
+* `MeasureTheory.lintegral_min_div_zero`, `MeasureTheory.lowerSemicontinuous_lintegral_min_div`: for
+  an almost everywhere measurable `f`, the integral of `min (f / c) 1` is lower semicontinuous in
+  `c : ℝ≥0∞`, and is the measure of `{f ≠ 0}` at `c = 0`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -277,5 +283,36 @@ theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_
     exact le_iSup (fun n ↦ (SimpleFunc.eapprox f n).lintegral (μs i)) n
 
 end Setwise
+
+/-! ### The integral of `min (f / c) 1` as a function of the level `c` -/
+
+section MinDiv
+
+variable {f : α → ℝ≥0∞}
+
+/-- For a level `0 < c < ∞`, the integral of `min f c` divided by `c` is that of `min (f / c) 1`. -/
+theorem lintegral_min_const_div (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
+    (∫⁻ x, min (f x) c ∂μ) / c = ∫⁻ x, min (f x / c) 1 ∂μ := by
+  rw [← lintegral_div_const _ hc0]
+  have hmono : Monotone fun a : ℝ≥0∞ ↦ a / c := fun _ _ h ↦ ENNReal.div_le_div_right h c
+  exact lintegral_congr fun x ↦ by rw [hmono.map_min, ENNReal.div_self hc0 hc]
+
+/-- For an almost everywhere measurable `f`, the integral of `min (f / c) 1` at the level `c = 0` is
+the measure of the set where `f` is not `0`. -/
+theorem lintegral_min_div_zero (hf : AEMeasurable f μ) :
+    ∫⁻ x, min (f x / 0) 1 ∂μ = μ {x | f x ≠ 0} := by
+  have h (x : α) : min (f x / 0) 1 = {x | f x ≠ 0}.indicator 1 x := by
+    by_cases hx : f x = 0 <;> simp [hx, ENNReal.div_zero]
+  simp_rw [h]
+  exact lintegral_indicator_one₀ (hf.nullMeasurableSet_preimage (measurableSet_singleton 0).compl)
+
+/-- For an almost everywhere measurable `f`, the integral of `min (f / c) 1` is a lower
+semicontinuous function of the level `c`. -/
+theorem lowerSemicontinuous_lintegral_min_div (hf : AEMeasurable f μ) :
+    LowerSemicontinuous fun c ↦ ∫⁻ x, min (f x / c) 1 ∂μ :=
+  lowerSemicontinuous_lintegral (fun c ↦ (hf.div_const c).min aemeasurable_const)
+    fun x ↦ (ENNReal.lowerSemicontinuous_const_div (f x)).inf lowerSemicontinuous_const
+
+end MinDiv
 
 end MeasureTheory

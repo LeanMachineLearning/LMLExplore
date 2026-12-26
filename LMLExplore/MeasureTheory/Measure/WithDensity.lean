@@ -57,6 +57,8 @@ where it does not vanish.
   finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
+* `MeasureTheory.ae_withDensity_ne_zero_and_ne_top`: a density `f` with a finite integral is
+  positive and finite almost everywhere for the measure of density `f`.
 * `MeasureTheory.withDensity_inv_div`: for `f` finite almost everywhere, the measure of density
   `(f / g)⁻¹` with respect to `μ.withDensity f` has density `g` on the support of `f` with respect
   to `μ`.
@@ -217,6 +219,13 @@ theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → �
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
   rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+
+/-- An almost everywhere measurable density `f` with a finite integral is positive and finite almost
+everywhere for the measure of density `f`. -/
+theorem ae_withDensity_ne_zero_and_ne_top (hf : AEMeasurable f μ) (hf_top : ∫⁻ ω, f ω ∂μ ≠ ∞) :
+    ∀ᵐ ω ∂μ.withDensity f, f ω ≠ 0 ∧ f ω ≠ ∞ := by
+  rw [ae_withDensity_iff' hf]
+  filter_upwards [ae_lt_top' hf hf_top] with ω hω h0 using ⟨h0, hω.ne⟩
 
 /-- For a density `f` finite `μ`-almost everywhere, the measure of density `(f / g)⁻¹` with respect
 to `μ.withDensity f` is the measure of density `g` on the support of `f`, and `0` elsewhere, with
