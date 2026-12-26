@@ -41,8 +41,7 @@ likelihood ratio of `Q` to `P`.
 
 `ProbabilityTheory.isEProcess_rnDeriv_trim_div` is universal inference for a filtered space and a
 null of finite measures that are locally dominated by one measure. On a countable alphabet, the
-statements of this file need neither the domination nor the finiteness of the members of the null,
-and they hold for every sequence rather than for almost every one.
+statements of this file need neither the domination nor the finiteness of the members of the null.
 
 Adapted from `EValuesResearch/Results/DependentNulls/Basic.lean` and
 `EValuesResearch/Results/DependentNulls/Lemmas.lean` in `RemyDegenne/evalues_research` at commit
