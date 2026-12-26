@@ -8,7 +8,7 @@ module
 public import LMLExplore.MarkovDecisionProcess.Episodic.EpisodeEnv
 public import LMLExplore.MarkovDecisionProcess.Episodic.Optimal
 import LMLExplore.Probability.HasCondDistrib
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # The regret of online episodic learning

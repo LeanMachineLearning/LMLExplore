@@ -66,6 +66,8 @@ robust average run length of [Ram26, Definition 4.1].
   alarm at scale `γ` has expectation at least `γ * P univ` under every member `P` of the null.
 * `ProbabilityTheory.IsOptionallyARLValid.isFixedHorizonARLValid`: optional-horizon validity
   implies fixed-horizon validity, for a null of probability measures.
+* `ProbabilityTheory.IsFixedHorizonARLValid.measure_le_natCast_le_div`: a fixed-horizon valid alarm
+  at scale `γ` comes by time `n` with probability at most `n / γ` under the null.
 * `ProbabilityTheory.IsEDetector.isOptionallyARLValid_hittingAfter`: the threshold rule of an
   e-detector is optional-horizon valid.
 * `ProbabilityTheory.IsEDetector.isCalibratedAlarmFamily_hittingAfter`: the threshold rules of an
@@ -206,6 +208,17 @@ theorem IsFixedHorizonARLValid.anti_set (hSS' : S ⊆ S') (hT : IsFixedHorizonAR
     IsFixedHorizonARLValid T ℱ S γ :=
   ⟨hT.isAlarm, hT.le_robustARL.trans (robustARL_anti_set hSS'), fun n P hP ↦
     hT.mul_measure_le n P (hSS' hP)⟩
+
+/-- A fixed-horizon ARL-valid alarm at scale `γ` comes by time `n` with probability at most `n / γ`
+under every member of the null, the form of the bound in [Ram26, Definition 4.4]. -/
+theorem IsFixedHorizonARLValid.measure_le_natCast_le_div (hT : IsFixedHorizonARLValid T ℱ S γ)
+    (hP : P ∈ S) (n : ℕ) : P {ω | T ω ≤ n} ≤ n / γ := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · rw [hT.isAlarm.setOf_le_zero, measure_empty]
+    exact zero_le
+  · rw [ENNReal.le_div_iff_mul_le (.inr (by exact_mod_cast hn)) (.inr (ENNReal.natCast_ne_top n)),
+      mul_comm]
+    exact hT.mul_measure_le n P hP
 
 /-- An optional-horizon ARL-valid alarm at scale `γ` has expectation at least `γ * P univ` under
 every member `P` of the null. -/
