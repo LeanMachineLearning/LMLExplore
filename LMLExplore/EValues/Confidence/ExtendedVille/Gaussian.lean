@@ -22,10 +22,11 @@ density of one observation is log-concave [CKC25].
 
 ## Main statements
 
-* `ProbabilityTheory.isConfSeq_extendedVilleSet_gaussianPDF`: for `v ≠ 0` and an s-finite prior that
-  is not zero and has an almost everywhere finite marginal density, the extended Ville sets of the
-  first `n ≥ 1` observations are a confidence sequence for the mean `θ` of the laws under which the
-  conditional law of every observation given the past is `gaussianReal θ v`.
+* `ProbabilityTheory.isConfSeq_extendedVilleSet_gaussianPDF`: for `v ≠ 0`, an adapted
+  sequence of observations and an s-finite prior that is not zero and has an almost everywhere
+  finite marginal density, the extended Ville sets of the first `n` observations, with `ℝ` at
+  `n = 0`, are a confidence sequence for the mean `θ` of the laws under which the conditional law
+  of every observation given the past is `gaussianReal θ v`.
 * `ProbabilityTheory.ordConnected_extendedVilleSet_gaussianPDF`: for an s-finite prior with a
   log-concave marginal density, the extended Ville sets are intervals, for every level and every
   finite sample.

@@ -65,10 +65,10 @@ rejects the null as soon as the evidence exceeds `α⁻¹`.
   is a function of the past at the time `m`.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_lt`: from an event of time `m` of
   positive finite measure on which `M m < c`, the supermartingale reaches `c` on a smaller part.
-* `ProbabilityTheory.IsENNSupermartingale.measure_exists_lintegral_min_div_le_le`: the values after
-  the time `m` of the bound of the extended Ville inequality, as a function of the level, at the
-  supermartingale itself are ever at most `α` with probability at most `α`, for a supermartingale
-  that is almost surely positive and finite at the time `m`.
+* `ProbabilityTheory.IsENNSupermartingale.measure_exists_lintegral_min_div_le_le`: under a
+  measure that is σ-finite on the filtration, for a supermartingale that is almost surely positive
+  and finite at the time `m`, the bound of the extended Ville inequality as a function of the level,
+  evaluated at the values `M n` for `n ≥ m`, is ever at most `α` with probability at most `α`.
 * `ProbabilityTheory.IsENNSupermartingale.measure_exists_le_le`,
   `ProbabilityTheory.IsTestSupermartingale.measure_exists_le_le`,
   `ProbabilityTheory.IsTestSupermartingale.measure_exists_inv_le_le`: Ville's inequality.

@@ -8,7 +8,9 @@ module
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.ConditionalLaws
 public import LMLExplore.Probability.Process.Filtration
+public import TauCeti.Analysis.Convex.LogConcave
 
+import LMLExplore.Analysis.Convex.LogConcave
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 
@@ -35,6 +37,9 @@ likelihood of one parameter.
 
 * `ProbabilityTheory.mixtureLikelihoodRatio_eq_lintegral`: where the likelihood of `θ₀` does not
   vanish, the ratio is the mixture of the likelihood ratios `∏ i, f θ (y i) / f θ₀ (y i)`.
+* `ProbabilityTheory.logConcave_inv_mixtureLikelihoodRatio`: if the densities at the points of the
+  sample are finite and log-concave functions of the parameter, then the inverse of the ratio is a
+  log-concave function of `θ₀`.
 * `ProbabilityTheory.isENNSupermartingale_mixtureLikelihoodRatio`: for densities of total mass at
   most `1`, jointly measurable in the parameter and the observation, and an s-finite prior, the
   ratio of the first `n` observations is an `ℝ≥0∞`-valued supermartingale when the conditional law
@@ -103,6 +108,32 @@ theorem measurable_mixtureLikelihoodRatio [SFinite π] (hf : Measurable (uncurry
       hf.comp (measurable_fst.prodMk ((measurable_pi_apply i).comp measurable_snd))
   simp_rw [mixtureLikelihoodRatio_def]
   exact h.lintegral_prod_left'.div (h.comp measurable_prodMk_left)
+
+/-- For densities that are measurable functions of the parameter at the points of a sample, the
+mixture likelihood ratio of this sample is a measurable function of the parameter `θ₀`. -/
+@[fun_prop]
+theorem measurable_mixtureLikelihoodRatio_right {y : ι → 𝓨}
+    (hf : ∀ i, Measurable fun θ ↦ f θ (y i)) (π : Measure Θ) :
+    Measurable (mixtureLikelihoodRatio f π y) := by
+  simp_rw [funext (mixtureLikelihoodRatio_def f π y)]
+  exact measurable_const.div (Finset.measurable_fun_prod _ fun i _ ↦ hf i)
+
+/-- If the densities at the points of a sample `y` are finite and log-concave functions of the
+parameter, then the inverse of the mixture likelihood ratio of `y` against `θ₀` is a log-concave
+function of `θ₀`. -/
+theorem logConcave_inv_mixtureLikelihoodRatio [AddCommGroup Θ] [Module ℝ Θ] (π : Measure Θ)
+    {y : ι → 𝓨} (hf_top : ∀ θ i, f θ (y i) ≠ ∞)
+    (hf : ∀ i, TauCeti.LogConcave fun θ ↦ f θ (y i)) :
+    TauCeti.LogConcave fun θ₀ ↦ (mixtureLikelihoodRatio f π y θ₀)⁻¹ := by
+  by_cases h0 : ∫⁻ θ, ∏ i, f θ (y i) ∂π = 0
+  · simpa [mixtureLikelihoodRatio_def, h0] using TauCeti.logConcave_const ∞
+  have h (θ₀ : Θ) : (mixtureLikelihoodRatio f π y θ₀)⁻¹ =
+      (∏ i, f θ₀ (y i)) * (∫⁻ θ, ∏ i, f θ (y i) ∂π)⁻¹ := by
+    rw [mixtureLikelihoodRatio_def,
+      ENNReal.inv_div (.inl (ENNReal.prod_ne_top fun i _ ↦ hf_top θ₀ i)) (.inr h0),
+      div_eq_mul_inv]
+  simp_rw [h]
+  exact (TauCeti.LogConcave.finsetProd fun i _ ↦ hf i).mul (TauCeti.logConcave_const _)
 
 /-- **The mixture likelihood ratio is a supermartingale** [WR23]. Let the densities `f θ` be jointly
 measurable in the parameter and the observation, with total mass at most `1` for `ρ`, and let the

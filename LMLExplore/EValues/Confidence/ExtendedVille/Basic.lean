@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.Confidence.Sequence
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
-public import LMLExplore.Probability.Martingale.LikelihoodRatio.MixtureDensity
+public import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture.Density
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.WithDensity
@@ -33,8 +33,9 @@ calibration `g θ₀ c`, the mean of `min (L 1 θ₀ / c) 1` for one observation
 
 ## Main statements
 
-* `ProbabilityTheory.extendedVilleCalibration_eq_lintegral_min`: for a measurable and finite density
-  `f θ₀`, the calibration is `∫⁻ z, min (f θ₀ z) (c⁻¹ * ∫⁻ θ, f θ z ∂π) ∂ρ`.
+* `ProbabilityTheory.extendedVilleCalibration_eq_lintegral_min`: for a density `f θ₀` that is
+  almost everywhere measurable and almost everywhere finite for `ρ`, the calibration is
+  `∫⁻ z, min (f θ₀ z) (c⁻¹ * ∫⁻ θ, f θ z ∂π) ∂ρ`.
 * `ProbabilityTheory.measure_exists_notMem_extendedVilleSet_le`: let the densities be jointly
   measurable in the parameter and the observation, with total mass at most `1`, let the prior be
   s-finite, and let the marginal density `∫⁻ θ, f θ z ∂π` of one observation be positive and finite
@@ -117,18 +118,20 @@ theorem extendedVilleCalibration_zero [SFinite π] (hf : Measurable (uncurry f))
       ρ.withDensity (f θ₀) {z | mixtureLikelihoodRatio f π (fun _ : Fin 1 ↦ z) θ₀ ≠ 0} :=
   lintegral_min_div_zero (by fun_prop)
 
-/-- For a density `f θ₀` that is measurable and finite, the calibration is the integral with respect
-to `ρ` of the minimum of `f θ₀` and of the marginal density divided by the level. -/
-theorem extendedVilleCalibration_eq_lintegral_min (hf : Measurable (f θ₀))
-    (hf_top : ∀ z, f θ₀ z ≠ ∞) (ρ : Measure 𝓨) (π : Measure Θ) (c : ℝ≥0∞) :
+/-- For a density `f θ₀` that is almost everywhere measurable and almost everywhere finite for `ρ`,
+the calibration is the integral with respect to `ρ` of the minimum of `f θ₀` and of the marginal
+density divided by the level. -/
+theorem extendedVilleCalibration_eq_lintegral_min (hf : AEMeasurable (f θ₀) ρ)
+    (hf_top : ∀ᵐ z ∂ρ, f θ₀ z ≠ ∞) (π : Measure Θ) (c : ℝ≥0∞) :
     extendedVilleCalibration ρ f π θ₀ c = ∫⁻ z, min (f θ₀ z) (c⁻¹ * ∫⁻ θ, f θ z ∂π) ∂ρ := by
-  rw [extendedVilleCalibration_def, lintegral_withDensity_eq_lintegral_mul_non_measurable _ hf
-    (ae_of_all _ fun z ↦ (hf_top z).lt_top)]
-  refine lintegral_congr fun z ↦ ?_
+  rw [extendedVilleCalibration_def, lintegral_withDensity_eq_lintegral_mul_non_measurable₀ _ hf
+    (hf_top.mono fun _ hz ↦ hz.lt_top)]
+  refine lintegral_congr_ae ?_
+  filter_upwards [hf_top] with z hz
   rcases eq_or_ne (f θ₀ z) 0 with h0 | h0
   · simp [h0]
   · simp only [Pi.mul_apply, mixtureLikelihoodRatio_unique, mul_min, mul_one]
-    rw [min_comm, ← mul_div_assoc, ENNReal.mul_div_cancel h0 (hf_top z), div_eq_mul_inv, mul_comm]
+    rw [min_comm, ← mul_div_assoc, ENNReal.mul_div_cancel h0 hz, div_eq_mul_inv, mul_comm]
 
 /-! ### The sets -/
 
