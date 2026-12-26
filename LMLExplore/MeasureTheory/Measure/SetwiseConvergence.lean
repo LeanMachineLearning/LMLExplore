@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Integral.Layercake
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
@@ -49,6 +49,12 @@ constant.
 
 ## Main statements
 
+* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`:
+  if `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`, then
+  `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`; in particular the Lebesgue integral
+  is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
+  counterpart of the portmanteau inequality
+  `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
 * `MeasureTheory.lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure`: Fatou's
   lemma along measures whose values on measurable sets are lower semicontinuous.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
@@ -149,6 +155,17 @@ private lemma eventually_ae_ofReal_le {f : ι → α → ℝ} {C : ℝ}
 end Setwise
 
 section Fatou
+
+/-- **Lower semicontinuity of the Lebesgue integral.** If `μ s ≤ liminf (μs i s)` along a filter
+for every measurable set `s`, then `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`. This
+covers the setwise convergence of measures along any filter, so it holds for nets of measures and
+not only for sequences. -/
+theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure
+    {f : α → ℝ≥0∞} (hf : Measurable f)
+    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
+    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l :=
+  lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure
+    (fun _ ↦ hf.aemeasurable) hf.aemeasurable fun _ ↦ h _ (measurableSet_lt measurable_const hf)
 
 /-- Fatou's lemma along a sequence of measures whose values on measurable sets are lower
 semicontinuous. -/

@@ -14,6 +14,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.LargeDeviations.Cramer
 import TauCeti.MeasureTheory.Integral.Pi
 
@@ -157,15 +158,11 @@ private lemma zero_le_expGrowthInf_of_lintegral_exp_lt_one [IsProbabilityMeasure
   rw [← expGrowthInf_const (tsub_pos_of_lt h).ne' (tsub_le_self.trans_lt ENNReal.one_lt_top).ne]
   refine expGrowthInf_eventually_monotone ?_
   filter_upwards [eventually_ne_atTop 0] with t ht
-  have hmeas : MeasurableSet {y : Fin t → ℝ | ∑ i, y i ≤ 0} :=
-    measurableSet_le (by fun_prop) measurable_const
   have hc : {y : Fin t → ℝ | ∑ i, y i ≤ 0}ᶜ ⊆ {y | 0 ≤ ∑ i, θ * y i} := fun y hy ↦ by
     simp only [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le, ← Finset.mul_sum] at hy ⊢
     positivity
-  rw [tsub_le_iff_right, ← prob_add_prob_compl hmeas (μ := Measure.pi fun _ : Fin t ↦ μ)]
-  gcongr
-  exact ((measure_mono hc).trans (pi_sum_mul_nonneg_le t θ)).trans
-    (pow_le_of_le_one zero_le h.le ht)
+  exact one_sub_le_prob_of_prob_compl_le (((measure_mono hc).trans
+    (pi_sum_mul_nonneg_le t θ)).trans (pow_le_of_le_one zero_le h.le ht))
 
 /-- When `E[exp (θ X)] ≥ 1` for every `θ > 0`, the rate function at `0` is at most `-log ρ`. -/
 private lemma rateFunction_zero_le [IsProbabilityMeasure μ]
