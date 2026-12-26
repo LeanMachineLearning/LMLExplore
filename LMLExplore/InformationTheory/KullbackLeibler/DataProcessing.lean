@@ -28,6 +28,8 @@ different spaces are compared, neither of which has to be a function of the othe
 * `InformationTheory.klDiv_map_prodMk_le_of_comap_le`: conditioning increases the relative entropy
   to a fixed law. The relative entropy of the law of `(f, X)` with respect to the product of the law
   of `f` and of a fixed measure increases with the σ-algebra pulled back along `f`.
+* `InformationTheory.klDiv_trim_of_eq`: the restrictions of two measures to a σ-algebra equal to
+  the ambient one have the relative entropy of the measures.
 -/
 
 public section
@@ -86,5 +88,12 @@ theorem klDiv_map_prodMk_le_of_comap_le (μ : Measure α) [IsFiniteMeasure μ] (
     (MeasurableSpace.comap_prodMk (fun p : α × 𝓨 ↦ g p.1) Prod.snd).ge
   simpa only [MeasurableSpace.comap_comp, Function.comp_def] using
     MeasurableSpace.comap_mono (g := Prod.fst) h
+
+/-- The relative entropy between the restrictions of two measures to a σ-algebra that is equal to
+the ambient one is the relative entropy between the measures. -/
+theorem klDiv_trim_of_eq (μ ν : Measure α) {m : MeasurableSpace α} (hm : m = mα) :
+    klDiv (μ.trim hm.le) (ν.trim hm.le) = klDiv μ ν := by
+  subst hm
+  simp
 
 end InformationTheory

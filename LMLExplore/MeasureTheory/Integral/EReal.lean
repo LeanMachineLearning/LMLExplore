@@ -6,9 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.SpecialFunctions.Log.TruncLog
+public import Mathlib.Basic.Real.ENatENNReal
+public import Mathlib.MeasureTheory.Constructions.BorelSpace.WithTop
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -45,7 +48,10 @@ The extended integral of a finite sum is the sum of the extended integrals when 
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the same project
 at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
 `lintegral_min_abs_log_sub_sq_div_nine_le` from the lemma of the same name there, stated for
-`(a + b) / 2` rather than `2⁻¹ * a + 2⁻¹ * b`.
+`(a + b) / 2` rather than `2⁻¹ * a + 2⁻¹ * b`. The lemma `eintegral_log_ofReal_mul_pow_toNat` is
+adapted from a step of
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in the paper project
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 
 ## Main statements
 
@@ -88,8 +94,13 @@ at commit `d4a60a9b6c32`, which states it for an almost everywhere limit, and
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_add_const`: under a probability measure, the extended integral of
+  `f + c`, for a constant `c ≠ ⊥, ⊤`, is that of `f` plus `c`.
 * `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
   `log (c * f)`, for a constant `c ≠ 0, ∞`, is that of `log f` plus `log c`.
+* `MeasureTheory.eintegral_log_ofReal_mul_pow_toNat`: under a probability measure, the extended
+  integral of `log (c * r ^ f)`, for `c, r > 0` and a function `f` with values in `WithTop ℕ` and
+  with a finite mean, such as an alarm time, is `log c + (∫⁻ f) * log r`.
 
 ## References
 
@@ -401,17 +412,44 @@ theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace �
   filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
   exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
 
+/-- Under a probability measure, the extended integral of `f + c`, for a constant `c ≠ ⊥, ⊤`, is
+the extended integral of `f` plus `c`. -/
+theorem eintegral_add_const {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → EReal} (hf : AEMeasurable f μ) {c : EReal} (hc_bot : c ≠ ⊥)
+    (hc_top : c ≠ ⊤) : ∫ᵉ x, f x + c ∂μ = ∫ᵉ x, f x ∂μ + c := by
+  rw [eintegral_add' hf aemeasurable_const (by simpa) (by simpa)]
+  simp
+
 /-- Under a probability measure, the extended integral of `log (c * f)`, for a constant
 `c ≠ 0, ∞`, is the extended integral of `log f` plus `log c`. -/
 theorem eintegral_log_const_mul {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     [IsProbabilityMeasure μ] {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} (hc₀ : c ≠ 0) (hc : c ≠ ∞)
     (hf : AEMeasurable f μ) :
     ∫ᵉ x, ENNReal.log (c * f x) ∂μ = ∫ᵉ x, ENNReal.log (f x) ∂μ + ENNReal.log c := by
-  have hconst : ∫ᵉ _, ENNReal.log c ∂μ = ENNReal.log c := by
-    rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one]
   simp_rw [ENNReal.log_mul_add, add_comm (ENNReal.log c)]
-  rw [eintegral_add' (f := fun x ↦ ENNReal.log (f x)) (g := fun _ ↦ ENNReal.log c)
-    (ENNReal.measurable_log.comp_aemeasurable hf) aemeasurable_const (by simp [hconst, hc])
-    (by simp [hconst, hc₀]), hconst]
+  exact eintegral_add_const (ENNReal.measurable_log.comp_aemeasurable hf) (by simpa) (by simpa)
+
+/-- **The expected logarithm of a geometric function of a random time.** Under a probability
+measure, for an a.e.-measurable `f` with values in `WithTop ℕ` and with a finite mean, and for
+`c, r > 0`, the extended integral of `log (c * r ^ f)` is `log c + (∫⁻ f) * log r`. -/
+theorem eintegral_log_ofReal_mul_pow_toNat {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsProbabilityMeasure μ] {f : Ω → WithTop ℕ} (hf : AEMeasurable f μ)
+    (hfμ : ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≠ ∞) {c r : ℝ} (hc : 0 < c) (hr : 0 < r) :
+    ∫ᵉ ω, ENNReal.log (ENNReal.ofReal c * ENNReal.ofReal r ^ ENat.toNat (f ω)) ∂μ =
+      ((Real.log c + (∫⁻ ω, ENat.toENNReal (f ω) ∂μ).toReal * Real.log r : ℝ) : EReal) := by
+  have hfe : AEMeasurable (fun ω ↦ ENat.toENNReal (f ω)) μ :=
+    Measurable.of_discrete.comp_aemeasurable hf
+  have hlog (ω : Ω) : ENNReal.log (ENNReal.ofReal c * ENNReal.ofReal r ^ ENat.toNat (f ω)) =
+      ((Real.log c + (ENat.toENNReal (f ω)).toReal * Real.log r : ℝ) : EReal) := by
+    rw [← ENNReal.ofReal_pow hr.le, ← ENNReal.ofReal_mul hc.le,
+      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hc.ne' (by positivity)]
+    simp
+  have hint := (integrable_toReal_of_lintegral_ne_top hfe hfμ).mul_const (Real.log r)
+  have hint' : Integrable (fun ω ↦ Real.log c + (ENat.toENNReal (f ω)).toReal * Real.log r) μ :=
+    (integrable_const _).add hint
+  rw [eintegral_congr hlog, eintegral_eq_integral hint', integral_add (integrable_const _) hint,
+    integral_mul_const]
+  rw [integral_toReal hfe (ae_lt_top' hfe hfμ)]
+  simp
 
 end MeasureTheory

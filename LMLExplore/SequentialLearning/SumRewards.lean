@@ -120,6 +120,10 @@ this way.
 * `sum_ite_mul_add_one_sub_mul`: the sum over the pulls of an arm of an affine function
   `R x + (1 - R) y` of the reward is `S x + (N - S) y`, with `S` the sum of the rewards and `N` the
   number of pulls.
+* `sum_ite_action_eq_mul_sumRewards'_sub_sub`: the sum over the rounds of a history of
+  `θ (y - m) - w` at the pulls of an arm is `θ (S - N m) - N w`.
+* `Learning.measurable_sigma_sumRewards'`: the sum of the rewards of an arm in a history of variable
+  length is measurable.
 * `exists_sumRewards_eq_natCast`: with rewards in `{0, 1}`, the sum of the rewards is a natural
   number at most the number of pulls.
 * `sumRewards_le_mul_or_mul_le_sumRewards_of_empMean_notMem_Ioo`: an empirical mean outside
@@ -256,6 +260,27 @@ lemma sum_ite_mul_add_one_sub_mul (a : α) (n : ℕ) (ω : Ω) (x y : ℝ) :
     split_ifs <;> ring
   rw [sum_congr rfl h, sum_add_distrib, ← sum_mul, ← sum_mul, sum_sub_distrib, sumRewards,
     pullCount, natCast_card_filter]
+
+/-- The sum over the rounds of a history of `θ (y - m) - w` at the pulls of the arm `c`, with
+observations `y`, is `θ (S_c - N_c m) - N_c w` for the number of pulls `N_c` and the sum of the
+rewards `S_c` of `c`. -/
+lemma sum_ite_action_eq_mul_sumRewards'_sub_sub {𝓞 : Type*} {n : ℕ} (h : Hist 𝓞 α ℝ n) (c : α)
+    (m θ w : ℝ) :
+    ∑ t, (if (h t).action = c then θ * ((h t).feedback - m) - w else 0) =
+      θ * (sumRewards' n h c - pullCount' n h c * m) - pullCount' n h c * w := by
+  rw [sumRewards', pullCount'_eq_sum]
+  push_cast
+  simp only [sum_mul, ← sum_sub_distrib, mul_sum]
+  refine sum_congr rfl fun t _ ↦ ?_
+  split_ifs <;> simp
+
+/-- The sum of the rewards of the arm `c` in a history of variable length is a measurable function
+of the history. -/
+@[fun_prop]
+lemma _root_.Learning.measurable_sigma_sumRewards' [MeasurableSingletonClass α] {𝓞 𝓨 : Type*}
+    {m𝓞 : MeasurableSpace 𝓞} {m𝓨 : MeasurableSpace 𝓨} [AddCommMonoid 𝓨] [MeasurableAdd₂ 𝓨] (c : α) :
+    Measurable fun x : Σ n : ℕ, Hist 𝓞 α 𝓨 n ↦ sumRewards' x.1 x.2 c :=
+  measurable_sigma fun n ↦ measurable_sumRewards' n c
 
 /-- With rewards in `{0, 1}`, the sum of the rewards of an arm is a natural number, at most its
 number of pulls. -/

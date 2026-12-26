@@ -23,17 +23,27 @@ to bounded measurable functions. They therefore act on the Banach space
 
 On that space they satisfy Blackwell's conditions for the constant function `1`, whose order-unit
 norm is the sup norm, so they are `γ`-contractions [P, Proposition 6.2.4] and Banach's fixed point
-theorem applies. This gives, on a general measurable state space,
-* the pointwise contraction bounds: `|v - w| ≤ D` gives `|T v - T w| ≤ γ * D` for bounded
-  measurable `v` and `w`;
-* a unique bounded measurable solution of the optimality equation `M.bellman γ u = u`, bounded by
-  `C / (1 - γ)` (the fixed-point part of [P, Theorem 6.2.5 (a)], where `𝓢` is countable);
-* the convergence of value iteration `v, T v, T² v, …` to it at the geometric rate
-  `|Tⁿ v - u| ≤ γ ^ n * ‖T v - v‖ / (1 - γ)` [P, Theorem 6.3.3 (d)];
-* the geometric decay of its increments, `|Tⁿ⁺¹ v - Tⁿ v| ≤ γ ^ n * D` where `D` bounds
-  `|T v - v|` at every state [P, Theorem 6.3.1 (b)];
-* monotone iterates: they decrease (resp. increase) from the first one with `T v ≤ v`
-  (resp. `v ≤ T v`) [P, Proposition 6.3.2 (b)].
+theorem applies.
+
+Value iteration is studied pointwise, without the operator on `boundedMeasurable 𝓢`, for every
+nonempty action set and on a general measurable state space. Write `T` for `M.bellman γ`. The
+statements about the iterates of `T` assume that these are measurable, as they are for countably
+many actions (`Learning.MDP.measurable_bellman_iterate`):
+* the contraction bounds: for bounded measurable `v` and `w`, `|v - w| ≤ D` gives
+  `|T v - T w| ≤ γ * D`, and `|Tⁿ v - Tⁿ w| ≤ γ ^ n * D` if the iterates are measurable;
+* the geometric decay of the increments of value iteration: if `v` is bounded and the iterates
+  `Tⁿ v` are measurable, then `|Tⁿ⁺¹ v - Tⁿ v| ≤ γ ^ n * D`, where `D` bounds `|T v - v|` at every
+  state [P, Theorem 6.3.1 (b)];
+* the existence of a solution of the optimality equation `T u = u`: if the iterates `Tⁿ 0` are
+  measurable, they converge uniformly to a measurable solution bounded by `C / (1 - γ)` (the
+  existence part of [P, Theorem 6.2.5 (a)], where `𝓢` is countable);
+* the uniqueness of a bounded measurable solution (the uniqueness part of
+  [P, Theorem 6.2.5 (a)]);
+* the convergence of value iteration `v, T v, T² v, …` to a bounded measurable solution `u`, for
+  bounded `v` with measurable iterates, at the geometric rate `|Tⁿ v - u| ≤ γ ^ n * D / (1 - γ)`,
+  where `D` bounds `|T v - v|` at every state [P, Theorem 6.3.3 (d)];
+* monotone iterates: if they are measurable, they decrease (resp. increase) from the first one with
+  `T v ≤ v` (resp. `v ≤ T v`) [P, Proposition 6.3.2 (b)].
 
 For countably many actions, the evaluation operators of the stationary policies are below the
 optimality operator, and for finitely many actions, at every `v` the greedy policy for `v`, which
@@ -67,14 +77,19 @@ operators an instance of the abstract dynamic programming of `LMLExplore.IsPolic
 * `Learning.MDP.bellmanEvalOp_le_bellmanOp`, `Learning.MDP.bellmanEvalOp_greedy`: the evaluation
   operators of the stationary policies are below the optimality operator, and for finitely many
   actions the greedy policy attains it.
-* `Learning.MDP.exists_bellman_eq`, `Learning.MDP.eq_of_bellman_eq`: the optimality equation has a
-  unique bounded measurable solution, and it is bounded by `C / (1 - γ)`.
-* `Learning.MDP.abs_bellman_iterate_sub_le`: value iteration converges geometrically to it.
-* `Learning.MDP.abs_bellman_iterate_succ_sub_le`: the increments of value iteration decay
-  geometrically; `Learning.MDP.bellman_iterate_succ_le`: the one-sided form
-  `T^[n + 1] v - T^[n] v ≤ γ ^ n * b` when `T v - v ≤ b`.
+* `Learning.MDP.exists_bellman_eq`: if the iterates `T^[n] 0` are measurable, as they are for
+  countably many actions, they converge uniformly to a solution of the optimality equation bounded
+  by `C / (1 - γ)`; `Learning.MDP.eq_of_bellman_eq`: the optimality equation has at most one bounded
+  measurable solution.
+* `Learning.MDP.abs_bellman_iterate_sub_le`: if the iterates `T^[n] v` are measurable, value
+  iteration converges geometrically to the solution.
+* `Learning.MDP.abs_bellman_iterate_sub_bellman_iterate_le`: if the iterates of `v` and `w` are
+  measurable, their distance decays geometrically.
+* `Learning.MDP.abs_bellman_iterate_succ_sub_le`: if the iterates `T^[n] v` are measurable, the
+  increments of value iteration decay geometrically; `Learning.MDP.bellman_iterate_succ_le`: the
+  one-sided form `T^[n + 1] v - T^[n] v ≤ γ ^ n * b` when `T v - v ≤ b`.
 * `Learning.MDP.antitone_bellman_iterate`, `Learning.MDP.monotone_bellman_iterate`: monotone
-  iterates.
+  iterates, if the iterates are measurable.
 
 ## References
 
@@ -84,8 +99,8 @@ operators an instance of the abstract dynamic programming of `LMLExplore.IsPolic
 
 public section
 
-open MeasureTheory ProbabilityTheory Set Function LMLExplore Learning
-open scoped ENNReal NNReal lp
+open MeasureTheory ProbabilityTheory Filter Set Function LMLExplore Learning
+open scoped ENNReal NNReal Topology lp
 
 namespace Learning.MDP
 
@@ -154,120 +169,142 @@ theorem isBlackwell_bellmanOp : IsBlackwell 1 γ (M.bellmanOp γ hR) where
 theorem contractingWith_bellmanOp (hγ : γ < 1) : ContractingWith γ (M.bellmanOp γ hR) :=
   (isBlackwell_bellmanOp hR).contractingWith boundedMeasurable.orderUnitNorm_one_eq_norm hγ
 
-variable {hR}
+end Optimality
 
-/-- With bounded rewards and countably many actions, the optimality operator is a `γ`-contraction
-for the sup norm, stated pointwise: if bounded measurable `v` and `w` satisfy `|v - w| ≤ D`, then
+/-! ### Value iteration -/
+
+section ValueIteration
+
+variable [Nonempty 𝓐]
+
+/-- With bounded rewards, the optimality operator is a `γ`-contraction for the sup norm, stated
+pointwise: if bounded measurable `v` and `w` satisfy `|v - w| ≤ D`, then
 `|M.bellman γ v - M.bellman γ w| ≤ γ * D`. -/
 theorem abs_bellman_sub_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
     (hvB : ∀ s, |v s| ≤ B) (hw : Measurable w) (hwB : ∀ s, |w s| ≤ B')
     (hD : ∀ s, |v s - w s| ≤ D) (s : 𝓢) :
-    |M.bellman γ v s - M.bellman γ w s| ≤ γ * D :=
-  boundedMeasurable.abs_sub_apply_le_of_isBlackwell_of_coeFn_eq (isBlackwell_bellmanOp hR)
-    (coeFn_bellmanOp hR) hv hvB hw hwB hD s
+    |M.bellman γ v s - M.bellman γ w s| ≤ γ * D := by
+  rw [bellman_def, bellman_def]
+  refine abs_ciSup_sub_ciSup_le (bddAbove_range_lookahead hR hwB s) fun a ↦ ?_
+  simp only [lookahead_def, add_sub_add_left_eq_sub, ← mul_sub, abs_mul, NNReal.abs_eq]
+  rw [← integral_sub (integrable_of_abs_le hv hvB _) (integrable_of_abs_le hw hwB _)]
+  gcongr
+  exact abs_integral_le_of_abs_le hD
 
-/-- **The optimality equation has a solution** (the fixed-point part of [P, Theorem 6.2.5 (a)]):
-with rewards bounded by `C`, countably many actions and `γ < 1`, there is a measurable `u` bounded
-by `C / (1 - γ)` with `M.bellman γ u = u`. It is the only bounded measurable one
-(`Learning.MDP.eq_of_bellman_eq`). -/
-theorem exists_bellman_eq (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
-    ∃ u : 𝓢 → ℝ, Measurable u ∧ (∀ s, |u s| ≤ C / (1 - γ)) ∧ M.bellman γ u = u := by
-  have hT := contractingWith_bellmanOp (γ := γ) hR hγ
-  set U := ContractingWith.fixedPoint _ hT
-  refine ⟨U, boundedMeasurable.measurable U, fun s ↦ ?_, ?_⟩
-  · -- `‖U‖ = dist 0 U ≤ ‖T 0‖ / (1 - γ)`, and `T 0` is bounded by `C`.
-    obtain ⟨a⟩ := ‹Nonempty 𝓐›
-    have hC : 0 ≤ C := (abs_nonneg _).trans (abs_meanReward_le hR (s, a))
-    have hT0 : ‖M.bellmanOp γ hR 0‖ ≤ C :=
-      boundedMeasurable.norm_le_of_forall_le hC fun s ↦ by
-        rw [coeFn_bellmanOp]
-        exact (abs_bellman_le hR (B := 0) (fun s ↦ by simp) s).trans_eq (by simp)
-    calc |⇑(U : ℓ^∞(𝓢, ℝ)) s| ≤ ‖U‖ := boundedMeasurable.abs_apply_le_norm U s
-      _ = dist 0 U := by rw [dist_zero_left]
-      _ ≤ dist 0 (M.bellmanOp γ hR 0) / (1 - γ) := hT.dist_fixedPoint_le 0
-      _ ≤ C / (1 - γ) := by
-        rw [dist_zero_left]
-        gcongr
-        exact sub_nonneg.2 (NNReal.coe_le_one.2 hγ.le)
-  · rw [← coeFn_bellmanOp hR]
-    exact congrArg (fun f : boundedMeasurable 𝓢 ↦ ⇑(f : ℓ^∞(𝓢, ℝ))) hT.fixedPoint_isFixedPt
+/-- With bounded rewards, the iterates of the optimality operator `T = M.bellman γ` contract
+geometrically for the sup norm: if bounded `v` and `w` satisfy `|v - w| ≤ D` and their iterates
+`T^[n] v` and `T^[n] w` are measurable, as they are for countably many actions and measurable `v`
+and `w` (`Learning.MDP.measurable_bellman_iterate`), then `|T^[n] v - T^[n] w| ≤ γ ^ n * D`. -/
+theorem abs_bellman_iterate_sub_bellman_iterate_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B)
+    (hw : ∀ n, Measurable ((M.bellman γ)^[n] w)) (hwB : ∀ s, |w s| ≤ B')
+    (hD : ∀ s, |v s - w s| ≤ D) (n : ℕ) (s : 𝓢) :
+    |(M.bellman γ)^[n] v s - (M.bellman γ)^[n] w s| ≤ γ ^ n * D := by
+  choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR hvB
+  choose K' hK' using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR hwB
+  induction n generalizing s with
+  | zero => simpa using hD s
+  | succ n ih =>
+    simpa only [iterate_succ_apply', pow_succ', mul_assoc] using
+      abs_bellman_sub_le hR (hv n) (hK n) (hw n) (hK' n) ih s
 
-/-- **The optimality equation has at most one bounded measurable solution** (the uniqueness part
-of [P, Theorem 6.2.5 (a)]): with bounded rewards, countably many actions and `γ < 1`, two bounded
-measurable solutions of `M.bellman γ v = v` are equal. -/
-theorem eq_of_bellman_eq (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : Measurable u)
-    (huB : ∀ s, |u s| ≤ B) (hu_eq : M.bellman γ u = u) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B')
-    (hv_eq : M.bellman γ v = v) : u = v := by
-  have h := (contractingWith_bellmanOp (γ := γ) hR hγ).fixedPoint_unique'
-    (isFixedPt_bellmanOp_mk hu huB hu_eq) (isFixedPt_bellmanOp_mk hv hvB hv_eq)
-  have h' := congrArg (fun f : boundedMeasurable 𝓢 ↦ ⇑(f : ℓ^∞(𝓢, ℝ))) h
-  simpa only [boundedMeasurable.coeFn_mk] using h'
-
-/-- **Value iteration** [P, Theorem 6.3.3 (d)]: with bounded rewards, countably many actions and
-`γ < 1`, the iterates `(M.bellman γ)^[n] v` of a bounded measurable `v` converge to the bounded
-measurable solution `u` of the optimality equation at the geometric rate
-`|(M.bellman γ)^[n] v - u| ≤ γ ^ n * D / (1 - γ)`, where `D` bounds `|M.bellman γ v - v|`. -/
-theorem abs_bellman_iterate_sub_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
-    (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B) (hu : Measurable u) (huB : ∀ s, |u s| ≤ B')
-    (hu_eq : M.bellman γ u = u) (hD : ∀ s, |M.bellman γ v s - v s| ≤ D) (n : ℕ) (s : 𝓢) :
-    |(M.bellman γ)^[n] v s - u s| ≤ γ ^ n * D / (1 - γ) := by
-  have hT := contractingWith_bellmanOp (γ := γ) hR hγ
-  set V := boundedMeasurable.mk v hv (bddAbove_def.2 ⟨B, forall_mem_range.2 hvB⟩)
-  set U := boundedMeasurable.mk u hu (bddAbove_def.2 ⟨B', forall_mem_range.2 huB⟩)
-  have hU : U = ContractingWith.fixedPoint _ hT :=
-    hT.fixedPoint_unique (isFixedPt_bellmanOp_mk hu huB hu_eq)
-  have hVD : dist V (M.bellmanOp γ hR V) ≤ D :=
-    boundedMeasurable.dist_le_of_forall_abs_sub_le ((abs_nonneg _).trans (hD s)) fun s ↦ by
-      rw [coeFn_bellmanOp, boundedMeasurable.coeFn_mk, abs_sub_comm]
-      exact hD s
-  calc |(M.bellman γ)^[n] v s - u s|
-      = |⇑((M.bellmanOp γ hR)^[n] V : ℓ^∞(𝓢, ℝ)) s - ⇑(U : ℓ^∞(𝓢, ℝ)) s| := by
-        rw [coeFn_bellmanOp_iterate, boundedMeasurable.coeFn_mk, boundedMeasurable.coeFn_mk]
-    _ ≤ dist ((M.bellmanOp γ hR)^[n] V) U := boundedMeasurable.abs_sub_apply_le_dist _ _ s
-    _ ≤ dist V (M.bellmanOp γ hR V) * γ ^ n / (1 - γ) := by
-        rw [hU]; exact hT.apriori_dist_iterate_fixedPoint_le V n
-    _ ≤ γ ^ n * D / (1 - γ) := by
-        rw [mul_comm]
-        gcongr
-        exact sub_nonneg.2 (NNReal.coe_le_one.2 hγ.le)
-
-/-- **The increments of value iteration decay geometrically**: with countably many actions and
-rewards bounded by `C`, if a bounded measurable `v` satisfies `|T v - v| ≤ D`, then
+/-- **The increments of value iteration decay geometrically**: with rewards bounded by `C`, if a
+bounded `v` satisfies `|T v - v| ≤ D` and its iterates `T^[n] v` are measurable, as they are for
+countably many actions and a measurable `v` (`Learning.MDP.measurable_bellman_iterate`), then
 `|T^[n + 1] v - T^[n] v| ≤ γ ^ n * D`. For `γ < 1` and `ε > 0`, the bound `δ = γ ^ n * D` meets
 the stopping rule `2 * γ * δ < ε * (1 - γ)` of value iteration for all large `n`, as in
 [P, Theorem 6.3.1 (b)]. -/
-theorem abs_bellman_iterate_succ_sub_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
-    (hvB : ∀ s, |v s| ≤ B) (hD : ∀ s, |M.bellman γ v s - v s| ≤ D) (n : ℕ) (s : 𝓢) :
+theorem abs_bellman_iterate_succ_sub_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B)
+    (hD : ∀ s, |M.bellman γ v s - v s| ≤ D) (n : ℕ) (s : 𝓢) :
     |(M.bellman γ)^[n + 1] v s - (M.bellman γ)^[n] v s| ≤ γ ^ n * D := by
-  have hT := (isBlackwell_bellmanOp (γ := γ) hR).lipschitzWith
-    boundedMeasurable.orderUnitNorm_one_eq_norm
-  set V := boundedMeasurable.mk v hv (bddAbove_def.2 ⟨B, forall_mem_range.2 hvB⟩)
-  have hVD : dist V (M.bellmanOp γ hR V) ≤ D :=
-    boundedMeasurable.dist_le_of_forall_abs_sub_le ((abs_nonneg _).trans (hD s)) fun s ↦ by
-      rw [coeFn_bellmanOp, boundedMeasurable.coeFn_mk, abs_sub_comm]
-      exact hD s
-  calc |(M.bellman γ)^[n + 1] v s - (M.bellman γ)^[n] v s|
-      = |⇑((M.bellmanOp γ hR)^[n] V : ℓ^∞(𝓢, ℝ)) s -
-          ⇑((M.bellmanOp γ hR)^[n + 1] V : ℓ^∞(𝓢, ℝ)) s| := by
-        rw [coeFn_bellmanOp_iterate, coeFn_bellmanOp_iterate, boundedMeasurable.coeFn_mk,
-          abs_sub_comm]
-    _ ≤ dist ((M.bellmanOp γ hR)^[n] V) ((M.bellmanOp γ hR)^[n + 1] V) :=
-        boundedMeasurable.abs_sub_apply_le_dist _ _ s
-    _ ≤ dist V (M.bellmanOp γ hR V) * γ ^ n := hT.dist_iterate_succ_le_geometric V n
-    _ ≤ γ ^ n * D := by
-        rw [mul_comm]
-        gcongr
+  simpa only [iterate_succ_apply] using abs_bellman_iterate_sub_bellman_iterate_le hR
+    (fun n ↦ by simpa only [iterate_succ_apply] using hv (n + 1)) (abs_bellman_le hR hvB) hv hvB
+    hD n s
 
-/-- With countably many actions and bounded rewards, if a bounded measurable `v` satisfies
-`T v - v ≤ b`, then the increments of value iteration satisfy
+/-- **The optimality equation has a solution** (the fixed-point part of [P, Theorem 6.2.5 (a)]):
+with rewards bounded by `C` and `γ < 1`, if the iterates `T^[n] 0` of the optimality operator
+`T = M.bellman γ` are measurable, as they are for countably many actions
+(`Learning.MDP.measurable_bellman_iterate`), then they converge uniformly to a measurable `u`
+bounded by `C / (1 - γ)` with `T u = u`. It is the only bounded measurable solution
+(`Learning.MDP.eq_of_bellman_eq`). -/
+theorem exists_bellman_eq (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hT : ∀ n, Measurable ((M.bellman γ)^[n] 0)) :
+    ∃ u : 𝓢 → ℝ, Measurable u ∧ (∀ s, |u s| ≤ C / (1 - γ)) ∧ M.bellman γ u = u ∧
+      TendstoUniformly (fun n ↦ (M.bellman γ)^[n] 0) u atTop := by
+  have h0 (s : 𝓢) : |(0 : 𝓢 → ℝ) s| ≤ 0 := by simp
+  choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR h0
+  have hstep (s : 𝓢) (n : ℕ) :
+      dist ((M.bellman γ)^[n] 0 s) ((M.bellman γ)^[n + 1] 0 s) ≤ C * γ ^ n := by
+    rw [dist_comm, Real.dist_eq, mul_comm]
+    exact abs_bellman_iterate_succ_sub_le hR hT h0
+      (fun s ↦ by simpa using abs_bellman_le (γ := γ) hR h0 s) n s
+  -- the iterates converge to some `u`, at a geometric rate which is uniform in the state
+  choose u hu using fun s ↦
+    cauchySeq_tendsto_of_complete (cauchySeq_of_le_geometric _ C hγ (hstep s))
+  have hdist (n : ℕ) (s : 𝓢) : |(M.bellman γ)^[n] 0 s - u s| ≤ C * γ ^ n / (1 - γ) :=
+    dist_le_of_le_geometric_of_tendsto _ C hγ (hstep s) (hu s) n
+  have hrate : Tendsto (fun n : ℕ ↦ C * (γ : ℝ) ^ n / (1 - γ)) atTop (𝓝 0) := by
+    simpa using ((tendsto_pow_atTop_nhds_zero_of_lt_one γ.coe_nonneg hγ).const_mul C).div_const
+      (1 - γ : ℝ)
+  have hum : Measurable u := measurable_of_tendsto_metrizable hT (tendsto_pi_nhds.2 hu)
+  have huB (s : 𝓢) : |u s| ≤ C / (1 - γ) := by simpa using hdist 0 s
+  refine ⟨u, hum, huB, funext fun s ↦ ?_, ?_⟩
+  · -- `T^[n + 1] 0` converges to `T u`, since `T` is a contraction, and to `u`
+    refine tendsto_nhds_unique (tendsto_iff_dist_tendsto_zero.2 ?_)
+      ((tendsto_add_atTop_iff_nat 1).2 (hu s))
+    refine squeeze_zero (fun _ ↦ dist_nonneg) (fun n ↦ ?_) (by simpa using hrate.const_mul (γ : ℝ))
+    rw [iterate_succ_apply', Real.dist_eq]
+    exact abs_bellman_sub_le hR (hT n) (hK n) hum huB (hdist n) s
+  · refine Metric.tendstoUniformly_iff.2 fun ε hε ↦ ?_
+    filter_upwards [hrate.eventually_lt_const hε] with n hn s
+    rw [dist_comm]
+    exact (hdist n s).trans_lt hn
+
+/-- **Value iteration** [P, Theorem 6.3.3 (d)]: with bounded rewards and `γ < 1`, if the iterates
+`(M.bellman γ)^[n] v` of a bounded `v` are measurable, as they are for countably many actions and a
+measurable `v` (`Learning.MDP.measurable_bellman_iterate`), then they converge to the bounded
+measurable solution `u` of the optimality equation at the geometric rate
+`|(M.bellman γ)^[n] v - u| ≤ γ ^ n * D / (1 - γ)`, where `D` bounds `|M.bellman γ v - v|`. -/
+theorem abs_bellman_iterate_sub_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B) (hu : Measurable u)
+    (huB : ∀ s, |u s| ≤ B') (hu_eq : M.bellman γ u = u) (hD : ∀ s, |M.bellman γ v s - v s| ≤ D)
+    (n : ℕ) (s : 𝓢) :
+    |(M.bellman γ)^[n] v s - u s| ≤ γ ^ n * D / (1 - γ) := by
+  have hdist (n : ℕ) : |(M.bellman γ)^[n] v s - u s| ≤ γ ^ n * (B + B') := by
+    simpa only [iterate_fixed hu_eq] using abs_bellman_iterate_sub_bellman_iterate_le hR hv hvB
+      (w := u) (fun n ↦ by rwa [iterate_fixed hu_eq]) huB
+      (fun s ↦ (abs_sub _ _).trans (add_le_add (hvB s) (huB s))) n s
+  have hlim : Tendsto (fun n ↦ (M.bellman γ)^[n] v s) atTop (𝓝 (u s)) :=
+    tendsto_iff_dist_tendsto_zero.2 <| squeeze_zero (fun _ ↦ dist_nonneg) hdist <| by
+      simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one γ.coe_nonneg hγ).mul_const (B + B')
+  rw [mul_comm]
+  refine dist_le_of_le_geometric_of_tendsto (γ : ℝ) D hγ (fun n ↦ ?_) hlim n
+  rw [dist_comm, Real.dist_eq, mul_comm]
+  exact abs_bellman_iterate_succ_sub_le hR hv hvB hD n s
+
+/-- **The optimality equation has at most one bounded measurable solution** (the uniqueness part
+of [P, Theorem 6.2.5 (a)]): with bounded rewards and `γ < 1`, two bounded measurable solutions of
+`M.bellman γ v = v` are equal. -/
+theorem eq_of_bellman_eq (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : Measurable u)
+    (huB : ∀ s, |u s| ≤ B) (hu_eq : M.bellman γ u = u) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B')
+    (hv_eq : M.bellman γ v = v) : u = v := by
+  ext s
+  simpa [sub_eq_zero] using abs_bellman_iterate_sub_le hγ hR
+    (fun n ↦ by rwa [iterate_fixed hu_eq]) huB hv hvB hv_eq (D := 0) (by simp [hu_eq]) 0 s
+
+/-- With bounded rewards, if a bounded `v` satisfies `T v - v ≤ b` and its iterates `T^[n] v` are
+measurable, as they are for countably many actions and a measurable `v`
+(`Learning.MDP.measurable_bellman_iterate`), then the increments of value iteration satisfy
 `T^[n + 1] v - T^[n] v ≤ γ ^ n * b`. This is the one-sided companion of
 `Learning.MDP.abs_bellman_iterate_succ_sub_le`. -/
-theorem bellman_iterate_succ_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
-    (hvB : ∀ s, |v s| ≤ B) (hb : ∀ s, M.bellman γ v s - v s ≤ b) (n : ℕ) (s : 𝓢) :
+theorem bellman_iterate_succ_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B)
+    (hb : ∀ s, M.bellman γ v s - v s ≤ b) (n : ℕ) (s : 𝓢) :
     (M.bellman γ)^[n + 1] v s ≤ (M.bellman γ)^[n] v s + (γ : ℝ) ^ n * b := by
   choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR hvB
   have hint (k : ℕ) (p : 𝓢 × 𝓐) : Integrable ((M.bellman γ)^[k] v) (M.P p) :=
-    integrable_of_abs_le (measurable_bellman_iterate hv k) (hK k) _
+    integrable_of_abs_le (hv k) (hK k) _
   induction n generalizing s with
   | zero => simpa using (sub_le_iff_le_add').1 (hb s)
   | succ n ih =>
@@ -284,39 +321,37 @@ theorem bellman_iterate_succ_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv
           rw [iterate_succ_apply']
           ring
 
-/-- **Monotone iterates, decreasing case** ([P, Proposition 6.3.2 (b)]): with countably many
-actions and bounded rewards, if a bounded measurable `v` satisfies `T v ≤ v`, then the iterates
-`T^[n] v` decrease. Applied to an iterate `v = T^[N] v₀`, the iterates of value iteration decrease
-from the first `N` with `T^[N + 1] v₀ ≤ T^[N] v₀`. -/
-theorem antitone_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
-    (hvB : ∀ s, |v s| ≤ B) (h : M.bellman γ v ≤ v) :
-    Antitone fun n ↦ (M.bellman γ)^[n] v := by
-  set V := boundedMeasurable.mk v hv (bddAbove_def.2 ⟨B, forall_mem_range.2 hvB⟩)
-  have hVv : ⇑(V : ℓ^∞(𝓢, ℝ)) = v := boundedMeasurable.coeFn_mk ..
-  have hV : M.bellmanOp γ hR V ≤ V := boundedMeasurable.le_def.2 fun s ↦ by
-    simpa only [coeFn_bellmanOp, hVv] using h s
-  intro m n hmn s
-  simpa only [coeFn_bellmanOp_iterate, hVv] using
-    boundedMeasurable.le_def.1
-      ((isBlackwell_bellmanOp hR).monotone.antitone_iterate_of_map_le hV hmn) s
+/-- **Monotone iterates, decreasing case** ([P, Proposition 6.3.2 (b)]): with bounded rewards, if a
+bounded `v` satisfies `T v ≤ v` and its iterates `T^[n] v` are measurable, as they are for countably
+many actions and a measurable `v` (`Learning.MDP.measurable_bellman_iterate`), then the iterates
+decrease. Applied to an iterate `v = T^[N] v₀`, the iterates of value iteration decrease from the
+first `N` with `T^[N + 1] v₀ ≤ T^[N] v₀`. -/
+theorem antitone_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B) (h : M.bellman γ v ≤ v) :
+    Antitone fun n ↦ (M.bellman γ)^[n] v :=
+  antitone_nat_of_succ_le fun n s ↦ by
+    simpa using bellman_iterate_succ_le hR hv hvB (fun s ↦ sub_nonpos.2 (h s)) n s
 
-/-- **Monotone iterates, increasing case** ([P, Proposition 6.3.2 (b)]): with countably many
-actions and bounded rewards, if a bounded measurable `v` satisfies `v ≤ T v`, then the iterates
-`T^[n] v` increase. Applied to an iterate `v = T^[N] v₀`, the iterates of value iteration increase
-from the first `N` with `T^[N] v₀ ≤ T^[N + 1] v₀`. -/
-theorem monotone_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v)
-    (hvB : ∀ s, |v s| ≤ B) (h : v ≤ M.bellman γ v) :
+/-- **Monotone iterates, increasing case** ([P, Proposition 6.3.2 (b)]): with bounded rewards, if a
+bounded `v` satisfies `v ≤ T v` and its iterates `T^[n] v` are measurable, as they are for countably
+many actions and a measurable `v` (`Learning.MDP.measurable_bellman_iterate`), then the iterates
+increase. Applied to an iterate `v = T^[N] v₀`, the iterates of value iteration increase from the
+first `N` with `T^[N] v₀ ≤ T^[N + 1] v₀`. -/
+theorem monotone_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+    (hv : ∀ n, Measurable ((M.bellman γ)^[n] v)) (hvB : ∀ s, |v s| ≤ B) (h : v ≤ M.bellman γ v) :
     Monotone fun n ↦ (M.bellman γ)^[n] v := by
-  set V := boundedMeasurable.mk v hv (bddAbove_def.2 ⟨B, forall_mem_range.2 hvB⟩)
-  have hVv : ⇑(V : ℓ^∞(𝓢, ℝ)) = v := boundedMeasurable.coeFn_mk ..
-  have hV : V ≤ M.bellmanOp γ hR V := boundedMeasurable.le_def.2 fun s ↦ by
-    simpa only [coeFn_bellmanOp, hVv] using h s
-  intro m n hmn s
-  simpa only [coeFn_bellmanOp_iterate, hVv] using
-    boundedMeasurable.le_def.1
-      ((isBlackwell_bellmanOp hR).monotone.monotone_iterate_of_le_map hV hmn) s
+  choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR hvB
+  refine monotone_nat_of_le_succ fun n ↦ ?_
+  induction n with
+  | zero => simpa using h
+  | succ n ih =>
+    simp only [iterate_succ_apply'] at ih ⊢
+    exact bellman_mono (fun p ↦ integrable_of_abs_le (hv n) (hK n) _)
+      (fun p ↦ integrable_of_abs_le
+        (by simpa only [iterate_succ_apply'] using hv (n + 1)) (abs_bellman_le hR (hK n)) _)
+      (bddAbove_range_lookahead hR (abs_bellman_le hR (hK n))) ih
 
-end Optimality
+end ValueIteration
 
 /-! ### The evaluation operator on bounded measurable functions -/
 

@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import TauCeti.InformationTheory.KullbackLeibler.ChangeOfReference
@@ -22,6 +23,12 @@ mean at most the mass of `ν`. For probability measures, the mean of `|llr μ ν
 `(klDiv μ ν).toReal + 2`: a bound on the relative entropy controls the whole log-likelihood
 ratio in `L¹`, not only its mean.
 
+For an s-finite `μ` with `μ ≪ ν`, the log-likelihood ratio `llr μ ν` decreases when `ν` increases,
+below a σ-finite measure. For a finite `ν`, its negative part has a finite mean under `μ`, so that
+it is integrable as soon as it is at most an integrable function. Both statements only need a
+Lebesgue decomposition of `μ` with respect to the larger, respectively the finite, reference
+measure, which every s-finite measure has.
+
 For `μ ≪ ν`, the log-likelihood ratio, as an extended real, is `μ`-almost everywhere the extended
 logarithm `ENNReal.log` of the Radon-Nikodym derivative, which is how expected logarithms of
 likelihood ratios are written in the theory of e-values.
@@ -34,12 +41,19 @@ log-likelihood ratio of two finite products is the sum of those of the factors.
 
 ## Main statements
 
-* `MeasureTheory.integral_abs_llr_le`:
-  `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
+* `MeasureTheory.integral_abs_llr_le`: for a σ-finite `μ` and a finite `ν` with `μ ≪ ν` and
+  `llr μ ν` integrable under `μ`, `∫ x, |llr μ ν x| ∂μ ≤ ∫ x, llr μ ν x ∂μ + 2 * ν.real univ`.
+* `MeasureTheory.llr_anti_right`: `llr μ ν' ≤ llr μ ν`, `μ`-almost everywhere, when `μ ≪ ν ≤ ν'`
+  with `ν'` σ-finite, for a `μ` that has a Lebesgue decomposition with respect to `ν'`.
+* `MeasureTheory.integrable_llr_of_ae_le`: for a finite `ν` with `μ ≪ ν` and with respect to which
+  `μ` has a Lebesgue decomposition, `llr μ ν` is integrable under `μ` when it is `μ`-almost
+  everywhere at most an integrable function.
 * `MeasureTheory.coe_llr_ae_eq_log_rnDeriv`: `llr μ ν = ENNReal.log (μ.rnDeriv ν)` in `EReal`,
-  `μ`-almost everywhere, when `μ ≪ ν`.
+  `μ`-almost everywhere, when `μ ≪ ν`, for a σ-finite `μ` that has a Lebesgue decomposition with
+  respect to `ν`.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
-  `μ`-almost everywhere, when `μ ≪ ν.withDensity f`.
+  `μ`-almost everywhere, when `μ ≪ ν.withDensity f`, for σ-finite `μ`, `ν` and `ν.withDensity f`
+  and an almost everywhere measurable `f`.
 * `MeasureTheory.restrict_setOf_llr_le_le_smul`: the restriction of `μ` to `{x | llr μ ν x ≤ a}` is
   at most `exp a • ν`, when `μ ≪ ν`.
 * `MeasureTheory.llr_pi_ae_eq`: `llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)`
@@ -96,6 +110,46 @@ theorem integral_abs_llr_le [SigmaFinite μ] [IsFiniteMeasure ν] (hμν : μ �
     rw [Measure.integral_toReal_rnDeriv']
     have : 0 ≤ (ν.singularPart μ).real Set.univ := measureReal_nonneg
     linarith
+
+/-- **The log-likelihood ratio is antitone in the reference measure.** For `μ ≪ ν ≤ ν'` with a
+σ-finite measure `ν'` with respect to which `μ` has a Lebesgue decomposition (always, for an
+s-finite `μ`), `llr μ ν'` is `μ`-almost everywhere at most `llr μ ν`. -/
+theorem llr_anti_right {ν' : Measure α} [μ.HaveLebesgueDecomposition ν'] [SigmaFinite ν']
+    (hμν : μ ≪ ν) (h : ν ≤ ν') : llr μ ν' ≤ᵐ[μ] llr μ ν := by
+  have : SigmaFinite ν := Measure.sigmaFinite_of_le ν' h
+  have hμν' : μ ≪ ν' := hμν.trans h.absolutelyContinuous
+  filter_upwards [hμν.ae_le (Measure.rnDeriv_eq_div' (μ := μ) h.absolutelyContinuous),
+    hμν.ae_le (Measure.rnDeriv_anti_right (μ := μ) h),
+    hμν'.ae_le (Measure.rnDeriv_ne_top ν ν'),
+    hμν.ae_le (Measure.rnDeriv_pos h.absolutelyContinuous),
+    Measure.rnDeriv_pos hμν'] with x h_div h_le hd_top hd0 h0
+  simp only [llr_def]
+  rcases eq_or_ne (μ.rnDeriv ν' x) ∞ with h_top | h_top
+  · -- both densities are infinite, and both log-likelihood ratios are `0`
+    rw [h_div, h_top, ENNReal.top_div_of_ne_top hd_top]
+  · have h_top' : μ.rnDeriv ν x ≠ ∞ := by
+      rw [h_div]
+      exact ENNReal.div_ne_top h_top hd0.ne'
+    exact log_le_log (ENNReal.toReal_pos h0.ne' h_top) (ENNReal.toReal_mono h_top' h_le)
+
+/-- For a finite measure `ν` with `μ ≪ ν` and with respect to which `μ` has a Lebesgue decomposition
+(always, for an s-finite `μ`), the log-likelihood ratio `llr μ ν` is integrable under `μ` as soon as
+it is `μ`-almost everywhere at most an integrable function. -/
+theorem integrable_llr_of_ae_le [μ.HaveLebesgueDecomposition ν] [IsFiniteMeasure ν] (hμν : μ ≪ ν)
+    {f : α → ℝ} (hf : Integrable f μ) (h : llr μ ν ≤ᵐ[μ] f) : Integrable (llr μ ν) μ := by
+  -- `llr μ ν` is at least minus the inverse of the density, of mean at most the mass of `ν`
+  have h_inv : Integrable (fun x ↦ (μ.rnDeriv ν x)⁻¹.toReal) μ := by
+    refine integrable_toReal_of_lintegral_ne_top (by fun_prop) ?_
+    rw [← lintegral_rnDeriv_mul hμν (by fun_prop)]
+    refine ne_top_of_le_ne_top (measure_ne_top ν Set.univ) ?_
+    rw [← lintegral_one]
+    exact lintegral_mono fun x ↦ ENNReal.mul_inv_le_one _
+  refine integrable_of_le_of_le (measurable_llr μ ν).aestronglyMeasurable (.of_forall fun x ↦ ?_) h
+    h_inv.neg hf
+  have h_log := log_le_self (ENNReal.toReal_nonneg (a := (μ.rnDeriv ν x)⁻¹))
+  rw [ENNReal.toReal_inv, log_inv] at h_log
+  simp only [Pi.neg_apply, llr_def, ENNReal.toReal_inv]
+  linarith
 
 /-- For `μ ≪ ν`, the log-likelihood ratio `llr μ ν`, as an extended real, is `μ`-almost everywhere
 the extended logarithm of the Radon-Nikodym derivative `μ.rnDeriv ν`. -/

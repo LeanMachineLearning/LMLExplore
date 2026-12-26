@@ -8,20 +8,27 @@ module
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 
 /-!
-# Products under a vanishing Lebesgue integral
+# Lebesgue integrals of products and of functions of an indicator
 
 A function `f : α → ℝ≥0∞` with `∫⁻ f ∂μ = 0` vanishes almost everywhere, so the integral of
 `f * g` vanishes for every `g`, with no measurability of `g`. This is the degenerate case of
 normalizing a density by its integral, where the normalizing constant is `0`.
 
+A function `g` of the indicator `s.indicator (fun _ ↦ c)` of a measurable set takes the values
+`g c` on `s` and `g 0` outside `s`, so that its integral is `g c * μ s + g 0 * μ sᶜ`, for example
+for the exponential of a multiple of an indicator.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_mul_eq_zero_of_lintegral_eq_zero`: if `∫⁻ f ∂μ = 0`, then
   `∫⁻ f * g ∂μ = 0`.
+* `MeasureTheory.lintegral_comp_indicator_const`: for a measurable set `s`,
+  `∫⁻ g (s.indicator (fun _ ↦ c)) ∂μ = g c * μ s + g 0 * μ sᶜ`.
 
 ## Implementation notes
 
-Adapted from `Grunwald2024Safe/ForLMLExplore/Probability/Kernel/Posterior.lean` in
+`lintegral_mul_eq_zero_of_lintegral_eq_zero` is adapted from
+`Grunwald2024Safe/ForLMLExplore/Probability/Kernel/Posterior.lean` in
 `RemyDegenne/Grunwald2024Safe` at commit `046a93988376a4016d41d3884eb620bd6a1cb1e5`.
 -/
 
@@ -40,5 +47,14 @@ theorem lintegral_mul_eq_zero_of_lintegral_eq_zero (hf : AEMeasurable f μ)
     ∫⁻ a, f a * g a ∂μ = 0 := by
   rw [lintegral_eq_zero_iff' hf] at hf_zero
   rw [lintegral_congr_ae (g := 0) (hf_zero.mono fun a ha ↦ by simp [ha]), lintegral_zero_fun]
+
+/-- The integral of a function `g` of the indicator of a measurable set `s` with value `c` is
+`g c * μ s + g 0 * μ sᶜ`. -/
+theorem lintegral_comp_indicator_const {β : Type*} [Zero β] (g : β → ℝ≥0∞) (c : β) {s : Set α}
+    (hs : MeasurableSet s) :
+    ∫⁻ a, g (s.indicator (fun _ ↦ c) a) ∂μ = g c * μ s + g 0 * μ sᶜ := by
+  rw [← lintegral_add_compl _ hs, ← setLIntegral_const, ← setLIntegral_const]
+  rw [setLIntegral_congr_fun hs fun a ha ↦ by rw [Set.indicator_of_mem ha],
+    setLIntegral_congr_fun hs.compl fun a ha ↦ by rw [Set.indicator_of_notMem ha]]
 
 end MeasureTheory

@@ -7,27 +7,39 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 public import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
-import Mathlib.MeasureTheory.Measure.Sub
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.Convex.SpecificFunctions.Pow
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
+import LMLExplore.MeasureTheory.Measure.CompleteLattice
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.IntegralRPowRNDeriv
 
 /-!
-# Radon–Nikodym derivatives as ratios of densities, and affinities
+# Radon–Nikodym derivatives as ratios of densities, bounded densities, and affinities
 
-For measures `μ`, `ν` and `ξ` with `ν ≪ ξ`, the Radon–Nikodym derivative `μ.rnDeriv ν` is
-`ν`-almost everywhere the ratio `μ.rnDeriv ξ / ν.rnDeriv ξ` of the densities of `μ` and `ν` with
-respect to `ξ`. Mathlib's `MeasureTheory.Measure.rnDeriv_eq_div` also assumes `μ ≪ ξ`; this is
-not needed, since the part of `μ` that is singular with respect to `ξ` is also singular with
-respect to `ν`. This is the form in which likelihood ratios are computed from densities with
-respect to a reference measure that need not dominate the alternative.
+For an s-finite measure `μ` and σ-finite measures `ν` and `ξ` with `ν ≪ ξ`, the Radon–Nikodym
+derivative `μ.rnDeriv ν` is `ν`-almost everywhere the ratio `μ.rnDeriv ξ / ν.rnDeriv ξ` of the
+densities of `μ` and `ν` with respect to `ξ`. Mathlib's `MeasureTheory.Measure.rnDeriv_eq_div` also
+assumes `μ ≪ ξ`; this is not needed, since the part of `μ` that is singular with respect to `ξ` is
+also singular with respect to `ν`. This is the form in which likelihood ratios are computed from
+densities with respect to a reference measure that need not dominate the alternative.
 
 Dividing instead by an upper envelope `f` of the density of `ν` can only decrease the ratio: it is
 `ν`-almost everywhere at most `μ.rnDeriv ν`. This is the domination behind universal inference,
 where `f` is the maximal likelihood of a composite null, an envelope of the densities of all its
 members.
+
+For σ-finite measures, the density `ν.rnDeriv ξ` is monotone in `ν`, and the density `μ.rnDeriv ν`
+is antitone in the reference measure `ν`. Along an increasing sequence of measures `νs n` with a
+σ-finite setwise limit `ν`, the densities `(νs n).rnDeriv ξ` with respect to a σ-finite measure `ξ`
+converge `ξ`-almost everywhere to `ν.rnDeriv ξ`, and the densities `μ.rnDeriv (νs n)` of a measure
+`μ` that has a Lebesgue decomposition with respect to `ν` (always, for an s-finite `μ`) converge
+`ν`-almost everywhere to `μ.rnDeriv ν`.
+
+Let `μ` have a Lebesgue decomposition with respect to `ν` and let `A` be a measurable set with
+`μ A ≤ 1`. If the measurable subsets of `A` that are small for `ν` are small for `μ`, then `μ` has a
+bounded density with respect to `ν` on `A`, outside of a set that is small for `μ`: the singular
+part of `μ` and the points where the density is large are in such a set, by Markov's inequality.
 
 The affinity of order `a` between `μ` and `ν` is `∫⁻ (dμ/dν) ^ a dν`. For `a < 1` and
 `ν = μ.withDensity f` with `f` almost everywhere finite, it is `∫⁻ f ^ (1 - a) dμ`. For
@@ -41,26 +53,41 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 * `MeasureTheory.Measure.absolutelyContinuous_of_ae_rnDeriv_ne_zero`: for `μ ≪ ξ`, if the density
   of `ν` with respect to `ξ` is `μ`-almost everywhere nonzero, then `μ ≪ ν`.
-* `MeasureTheory.Measure.rnDeriv_eq_div'`: for `ν ≪ ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
+* `MeasureTheory.Measure.rnDeriv_eq_div'`: for σ-finite `ν` and `ξ` with `ν ≪ ξ` and a `μ`
+  that has a Lebesgue decomposition with respect to `ξ`, `μ.rnDeriv ν` is `ν`-a.e. equal to
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
-* `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for `ν ≪ ξ` and `ν.rnDeriv ξ ≤ f`
-  `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
-* `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
-  `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for the same measures and
+  `ν.rnDeriv ξ ≤ f` `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
+* `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for a σ-finite `ν` and
+  `μ ≤ ν.withDensity f`, `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.exists_measure_sdiff_le_restrict_eq_withDensity`: for `μ` with a
+  Lebesgue decomposition with respect to `ν` and a measurable set `A` with `μ A ≤ 1`, if the
+  measurable subsets of `A` of `ν`-measure at most `θ` have `μ`-measure at most `η`, then `μ` has a
+  density with respect to `ν` that is at most `θ⁻¹` on a measurable subset `D` of `A` with
+  `μ (A \ D) ≤ η`.
 * `MeasureTheory.Measure.rnDeriv_add_right_of_mutuallySingular_left`: for `μ ≪ ν` and `μ ⟂ₘ ν'`,
   `μ.rnDeriv (ν + ν')` is `μ`-a.e. equal to `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.exists_withDensity_eq_and_withDensity_one_sub_eq`: the two terms of a
   σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
-* `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to `ξ` is monotone
-  in the measure, below a finite measure.
+* `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to a σ-finite
+  measure `ξ` is monotone in the measure, below a σ-finite measure.
+* `MeasureTheory.Measure.rnDeriv_anti_right`: the density of `μ` is antitone in the reference
+  measure, below a σ-finite measure `ξ` with respect to which `μ` has a Lebesgue decomposition.
+* `MeasureTheory.Measure.tendsto_rnDeriv_of_monotone`: along an increasing sequence of measures
+  `νs n` with a σ-finite setwise limit `ν`, and for a σ-finite `ξ`, `(νs n).rnDeriv ξ` tends to
+  `ν.rnDeriv ξ`, `ξ`-a.e.
+* `MeasureTheory.Measure.tendsto_rnDeriv_right_of_monotone`: along the same sequence, for a
+  `μ` that has a Lebesgue decomposition with respect to `ν`, `μ.rnDeriv (νs n)` tends to
+  `μ.rnDeriv ν`, `ν`-a.e.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul`: the density of a mixture `a • μ + b • ν` of
   finite measures, with finite weights, is the mixture of the densities.
 * `MeasureTheory.Measure.rnDeriv_smul_add_smul_self`: the density of a mixture `a • ν + b • μ` of
   finite measures with respect to its component `ν` is `a + b * μ.rnDeriv ν`.
-* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for an almost everywhere finite
-  density `f` and `a < 1`, `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`,
-  the affinity of order `a` between `μ` and a measure with a density with respect to it.
-* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`: for `a ∈ (0, 1)`,
+* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_withDensity`: for a σ-finite `μ`, an almost
+  everywhere measurable and finite density `f` and `a < 1`,
+  `∫⁻ (dμ/dν) ^ a dν = ∫⁻ f ^ (1 - a) dμ` with `ν = μ.withDensity f`, the affinity of order `a`
+  between `μ` and a measure with a density with respect to it.
+* `MeasureTheory.Measure.lintegral_rpow_rnDeriv_symm`: for σ-finite `μ` and `ν` and `a ∈ (0, 1)`,
   `∫⁻ (dμ/dν) ^ a dν = ∫⁻ (dν/dμ) ^ (1 - a) dμ`, the symmetry of the affinity.
 * `MeasureTheory.Measure.eq_of_isMaxOn_lintegral_rpow_rnDeriv`: for `a ∈ (0, 1)` and a finite
   measure `ν`, the affinity `ρ ↦ ∫⁻ (dρ/dν) ^ a dν` has at most one maximizer over a convex set of
@@ -70,7 +97,9 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
 
 `rnDeriv_le_of_le_withDensity` is adapted from the lemma of the same name in
 `EValuesResearch/Results/TTestGrowAux.lean` (commit `562b62e`) of the paper project
-`RemyDegenne/evalues_research`. `rnDeriv_smul_add_smul_self` generalizes `rnDeriv_midpoint_left`
+`RemyDegenne/evalues_research`. `exists_measure_sdiff_le_restrict_eq_withDensity` is adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/PiSmallSets.lean` (commit `6db2ef6`) of
+the same paper project. `rnDeriv_smul_add_smul_self` generalizes `rnDeriv_midpoint_left`
 of `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`. `lintegral_rpow_rnDeriv_symm` is the
 `ℝ≥0∞`-valued form of Statlib's `MeasureTheory.integral_rpow_rnDeriv_symm`, with no integrability
@@ -82,11 +111,17 @@ and `Larsson2025Numeraire/ForLMLExplore/EValues/Utility/Power.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `1421fd8`. The uniqueness of the maximizer of the
 affinity is the strict concavity of `x ↦ x ^ a` on `[0, ∞)`, at the midpoint of two maximizers,
 through the strict Jensen inequality `StrictConcaveOn.lt_lintegral_comp_mul_add_mul`.
+
+`tendsto_rnDeriv_of_monotone` is adapted from a step of the proof of
+`tendsto_klIntegral_of_monotone` in
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/Monotone.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, which is the case of a finite `ν` and `ξ = ν`.
 -/
 
 public section
 
-open scoped ENNReal NNReal
+open Filter
+open scoped ENNReal NNReal Topology
 
 namespace MeasureTheory.Measure
 
@@ -125,19 +160,40 @@ theorem absolutelyContinuous_of_ae_rnDeriv_ne_zero (hμξ : μ ≪ ξ)
 
 /-- For a measure `ξ` dominating `ν`, the Radon–Nikodym derivative of `μ` with respect to `ν` is
 `ν`-almost everywhere the ratio of the Radon–Nikodym derivatives of `μ` and `ν` with respect to
-`ξ`. Unlike `MeasureTheory.Measure.rnDeriv_eq_div`, `μ` need not be absolutely continuous with
-respect to `ξ`. -/
-theorem rnDeriv_eq_div' [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite ξ] (hν : ν ≪ ξ) :
-    μ.rnDeriv ν =ᵐ[ν] fun x ↦ μ.rnDeriv ξ x / ν.rnDeriv ξ x := by
-  filter_upwards [rnDeriv_mul_rnDeriv' (μ := μ) hν, rnDeriv_pos hν,
-    hν.ae_le (ν.rnDeriv_lt_top ξ)] with x hx hpos htop
-  rw [← hx, Pi.mul_apply, ENNReal.mul_div_cancel_right hpos.ne' htop.ne]
+`ξ`. Unlike in `MeasureTheory.Measure.rnDeriv_eq_div`, `μ` need not be absolutely continuous with
+respect to `ξ`, nor σ-finite: it only needs a Lebesgue decomposition with respect to `ξ`, which
+every s-finite measure has. -/
+theorem rnDeriv_eq_div' [μ.HaveLebesgueDecomposition ξ] [SigmaFinite ν] [SigmaFinite ξ]
+    (hν : ν ≪ ξ) : μ.rnDeriv ν =ᵐ[ν] fun x ↦ μ.rnDeriv ξ x / ν.rnDeriv ξ x := by
+  set s : Set α := {x | ν.rnDeriv ξ x = 0}
+  have hs : MeasurableSet s := measurableSet_eq_fun (by fun_prop) (by fun_prop)
+  -- the parts of `μ` that are singular with respect to `ξ` or carried by `s` are singular
+  -- with respect to `ν`
+  have h_sing : μ.singularPart ξ + (ξ.withDensity (μ.rnDeriv ξ)).restrict s ⟂ₘ ν := by
+    refine ((μ.mutuallySingular_singularPart ξ).mono_ac .rfl hν).add_left ⟨sᶜ, hs.compl, ?_, ?_⟩
+    · rw [restrict_apply hs.compl, Set.compl_inter_self, measure_empty]
+    · rw [compl_compl]
+      exact measure_eq_zero_iff_ae_notMem.2 ((rnDeriv_pos hν).mono fun x hx ↦ hx.ne')
+  -- the rest of `μ` has the ratio as density with respect to `ν`
+  have h_ratio : ν.withDensity (fun x ↦ μ.rnDeriv ξ x / ν.rnDeriv ξ x) =
+      (ξ.withDensity (μ.rnDeriv ξ)).restrict sᶜ := by
+    nth_rw 1 [← withDensity_rnDeriv_eq ν ξ hν]
+    rw [← withDensity_mul ξ (by fun_prop) (by fun_prop), restrict_withDensity hs.compl,
+      ← withDensity_indicator hs.compl]
+    refine withDensity_congr_ae ?_
+    filter_upwards [ν.rnDeriv_ne_top ξ] with x hx
+    by_cases h0 : ν.rnDeriv ξ x = 0
+    · simp [s, h0]
+    · simp [s, h0, ENNReal.mul_div_cancel h0 hx]
+  refine (eq_rnDeriv (by fun_prop) h_sing ?_).symm
+  rw [h_ratio, add_assoc, restrict_add_restrict_compl hs, singularPart_add_rnDeriv]
 
 /-- For a measure `ξ` dominating `ν` and a function `f` that is `ξ`-almost everywhere at least the
 density of `ν` with respect to `ξ`, the density of `μ` with respect to `ξ` divided by `f` is
-`ν`-almost everywhere at most the Radon–Nikodym derivative of `μ` with respect to `ν`. -/
-theorem rnDeriv_div_ae_le_rnDeriv [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite ξ] (hν : ν ≪ ξ)
-    {f : α → ℝ≥0∞} (hf : ν.rnDeriv ξ ≤ᵐ[ξ] f) :
+`ν`-almost everywhere at most the Radon–Nikodym derivative of `μ` with respect to `ν`. The measure
+`μ` only needs a Lebesgue decomposition with respect to `ξ`, which every s-finite measure has. -/
+theorem rnDeriv_div_ae_le_rnDeriv [μ.HaveLebesgueDecomposition ξ] [SigmaFinite ν] [SigmaFinite ξ]
+    (hν : ν ≪ ξ) {f : α → ℝ≥0∞} (hf : ν.rnDeriv ξ ≤ᵐ[ξ] f) :
     (fun x ↦ μ.rnDeriv ξ x / f x) ≤ᵐ[ν] μ.rnDeriv ν := by
   filter_upwards [hν.ae_le hf, rnDeriv_eq_div' (μ := μ) hν] with x h1 h2
   rw [h2]
@@ -170,16 +226,112 @@ theorem rnDeriv_le_of_le_withDensity [SigmaFinite ν] {f : α → ℝ≥0∞} (h
   ae_le_of_forall_setLIntegral_le_of_sigmaFinite (μ.measurable_rnDeriv ν) fun s hs _ ↦
     (setLIntegral_rnDeriv_le s).trans ((h s).trans_eq (withDensity_apply _ hs))
 
-/-- The density with respect to `ξ` is monotone in the measure: a measure below a finite
+/-- **Small sets and bounded densities.** Let `μ` be a measure with a Lebesgue decomposition with
+respect to `ν` and let `A` be a measurable set with `μ A ≤ 1`. If every measurable subset of `A` of
+`ν`-measure at most `θ` has `μ`-measure at most `η`, then `A` has a measurable subset `D` with
+`μ (A \ D) ≤ η` such that `μ` has on `D` a density with respect to `ν` that is at most `θ⁻¹`. -/
+theorem exists_measure_sdiff_le_restrict_eq_withDensity [μ.HaveLebesgueDecomposition ν] {A : Set α}
+    (hA : MeasurableSet A) (hμA : μ A ≤ 1) {θ η : ℝ≥0∞}
+    (h : ∀ B ⊆ A, MeasurableSet B → ν B ≤ θ → μ B ≤ η) :
+    ∃ D ⊆ A, MeasurableSet D ∧ μ (A \ D) ≤ η ∧
+      ∃ g : α → ℝ≥0∞, Measurable g ∧ (∀ x, g x ≤ θ⁻¹) ∧ μ.restrict D = ν.withDensity g := by
+  have hf : Measurable (μ.rnDeriv ν) := μ.measurable_rnDeriv ν
+  -- `N` is null for the singular part of `μ`, and its complement is null for `ν`.
+  obtain ⟨N, hN, hμN, hνN⟩ := μ.mutuallySingular_singularPart ν
+  have hD : MeasurableSet (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}) :=
+    (hA.inter hN).inter (measurableSet_le hf measurable_const)
+  refine ⟨_, Set.inter_subset_left.trans Set.inter_subset_left, hD, ?_, _, hf.indicator hD,
+    fun x ↦ ?_, ?_⟩
+  · refine h _ Set.sdiff_subset (hA.diff hD) ?_
+    have hsub : A \ (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}) ⊆
+        Nᶜ ∪ {x | θ⁻¹ ≤ μ.rnDeriv ν x} ∩ A := by grind
+    have hmarkov : θ⁻¹ * ν ({x | θ⁻¹ ≤ μ.rnDeriv ν x} ∩ A) ≤ 1 := by
+      rw [← restrict_apply' hA]
+      exact (mul_meas_ge_le_lintegral hf _).trans ((μ.setLIntegral_rnDeriv_le A).trans hμA)
+    calc ν (A \ (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}))
+    _ ≤ ν Nᶜ + ν ({x | θ⁻¹ ≤ μ.rnDeriv ν x} ∩ A) :=
+      (measure_mono hsub).trans (measure_union_le _ _)
+    _ = ν ({x | θ⁻¹ ≤ μ.rnDeriv ν x} ∩ A) := by rw [hνN, zero_add]
+    _ ≤ θ := by simpa using ENNReal.le_inv_iff_mul_le.2 ((mul_comm _ _).trans_le hmarkov)
+  · exact Set.indicator_apply_le' (fun hx ↦ by simpa using hx.2) fun _ ↦ zero_le
+  · have hsing : (μ.singularPart ν).restrict (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}) = 0 :=
+      restrict_eq_zero.2 (measure_mono_null (fun x hx ↦ hx.1.2) hμN)
+    calc μ.restrict (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹})
+    _ = (μ.singularPart ν + ν.withDensity (μ.rnDeriv ν)).restrict
+        (A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}) := by rw [← μ.haveLebesgueDecomposition_add ν]
+    _ = ν.withDensity ((A ∩ N ∩ {x | μ.rnDeriv ν x ≤ θ⁻¹}).indicator (μ.rnDeriv ν)) := by
+      rw [restrict_add, hsing, zero_add, restrict_withDensity hD, withDensity_indicator hD]
+
+/-- The density with respect to `ξ` is monotone in the measure: a measure below a σ-finite
 measure `ν` has, `ξ`-almost everywhere, a density below that of `ν`. -/
-theorem rnDeriv_le_rnDeriv_of_le [SigmaFinite ξ] [IsFiniteMeasure ν] (h : μ ≤ ν) :
+theorem rnDeriv_le_rnDeriv_of_le [SigmaFinite ξ] [SigmaFinite ν] (h : μ ≤ ν) :
     μ.rnDeriv ξ ≤ᵐ[ξ] ν.rnDeriv ξ := by
-  have : IsFiniteMeasure μ := isFiniteMeasure_of_le ν h
-  have : IsFiniteMeasure (ν - μ) := isFiniteMeasure_of_le ν sub_le
-  filter_upwards [rnDeriv_add (ν - μ) μ ξ] with x hx
-  rw [sub_add_cancel_of_le h] at hx
-  rw [hx, Pi.add_apply]
-  exact le_add_self
+  have : SigmaFinite μ := sigmaFinite_of_le ν h
+  filter_upwards [rnDeriv_mul_rnDeriv (κ := ξ) h.absolutelyContinuous,
+    ae_rnDeriv_ne_zero_imp_of_ae ξ (rnDeriv_le_one_of_le h)] with x hx h1
+  rw [← hx, Pi.mul_apply]
+  rcases eq_or_ne (ν.rnDeriv ξ x) 0 with h0 | h0
+  · simp [h0]
+  · exact mul_le_of_le_one_left' (h1 h0)
+
+/-- The density of `μ` is antitone in the reference measure: for `ν ≤ ξ` with a σ-finite measure `ξ`
+with respect to which `μ` has a Lebesgue decomposition (always, for an s-finite `μ`), the density of
+`μ` with respect to `ξ` is `ν`-almost everywhere at most its density with respect to `ν`. -/
+theorem rnDeriv_anti_right [μ.HaveLebesgueDecomposition ξ] [SigmaFinite ξ] (h : ν ≤ ξ) :
+    μ.rnDeriv ξ ≤ᵐ[ν] μ.rnDeriv ν := by
+  have : SigmaFinite ν := sigmaFinite_of_le ξ h
+  filter_upwards [rnDeriv_div_ae_le_rnDeriv (μ := μ) h.absolutelyContinuous
+    (rnDeriv_le_one_of_le h)] with x hx
+  simpa using hx
+
+/-- **The densities along an increasing sequence of measures.** If the measures `νs n` increase and
+converge on every measurable set to a σ-finite measure `ν`, then for a σ-finite measure `ξ` the
+densities `(νs n).rnDeriv ξ` converge `ξ`-almost everywhere to `ν.rnDeriv ξ`. -/
+theorem tendsto_rnDeriv_of_monotone [SigmaFinite ν] [SigmaFinite ξ] {νs : ℕ → Measure α}
+    (hνs : Monotone νs) (hν : ∀ s, MeasurableSet s → Tendsto (fun n ↦ νs n s) atTop (𝓝 (ν s))) :
+    ∀ᵐ x ∂ξ, Tendsto (fun n ↦ (νs n).rnDeriv ξ x) atTop (𝓝 (ν.rnDeriv ξ x)) := by
+  have hle (n : ℕ) : νs n ≤ ν := le_of_monotone_of_tendsto hνs hν n
+  have (n : ℕ) : SigmaFinite (νs n) := sigmaFinite_of_le ν (hle n)
+  -- the densities with respect to `ν` increase, and their supremum is `1`
+  have h_sup : 1 ≤ᵐ[ν] fun x ↦ ⨆ n, (νs n).rnDeriv ν x := by
+    refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite measurable_one fun s hs _ ↦ ?_
+    simp only [Pi.one_apply, setLIntegral_one]
+    refine le_of_tendsto' (hν s hs) fun n ↦ ?_
+    rw [← setLIntegral_rnDeriv (hle n).absolutelyContinuous s]
+    exact lintegral_mono fun x ↦ le_iSup (fun n ↦ (νs n).rnDeriv ν x) n
+  have h_one : ∀ᵐ x ∂ν, Tendsto (fun n ↦ (νs n).rnDeriv ν x) atTop (𝓝 1) := by
+    filter_upwards [h_sup, ae_all_iff.2 fun n ↦ rnDeriv_le_one_of_le (hle n),
+      ae_all_iff.2 fun n ↦ rnDeriv_le_rnDeriv_of_le (ξ := ν) (hνs (Nat.le_succ n))]
+      with x h1 h2 h3
+    have h_eq : ⨆ n, (νs n).rnDeriv ν x = 1 := (iSup_le h2).antisymm h1
+    rw [← h_eq]
+    exact tendsto_atTop_iSup (monotone_nat_of_le_succ h3)
+  -- the densities with respect to `ξ` are given by the chain rule
+  filter_upwards [ae_all_iff.2 fun n ↦ rnDeriv_mul_rnDeriv (κ := ξ) (hle n).absolutelyContinuous,
+    ae_rnDeriv_ne_zero_imp_of_ae ξ h_one] with x hx h1
+  simp only [← hx, Pi.mul_apply]
+  rcases eq_or_ne (ν.rnDeriv ξ x) 0 with h0 | h0
+  · simp [h0]
+  · simpa using ENNReal.Tendsto.mul_const (b := ν.rnDeriv ξ x) (h1 h0) (.inl one_ne_zero)
+
+/-- **The densities with respect to an increasing sequence of measures.** If the measures `νs n`
+increase and converge on every measurable set to a σ-finite measure `ν`, then the densities
+`μ.rnDeriv (νs n)` converge `ν`-almost everywhere to `μ.rnDeriv ν`, for a measure `μ` that has a
+Lebesgue decomposition with respect to `ν` (always, for an s-finite `μ`). -/
+theorem tendsto_rnDeriv_right_of_monotone [μ.HaveLebesgueDecomposition ν] [SigmaFinite ν]
+    {νs : ℕ → Measure α} (hνs : Monotone νs)
+    (hν : ∀ s, MeasurableSet s → Tendsto (fun n ↦ νs n s) atTop (𝓝 (ν s))) :
+    ∀ᵐ x ∂ν, Tendsto (fun n ↦ μ.rnDeriv (νs n) x) atTop (𝓝 (μ.rnDeriv ν x)) := by
+  have hle (n : ℕ) : νs n ≤ ν := le_of_monotone_of_tendsto hνs hν n
+  have (n : ℕ) : SigmaFinite (νs n) := sigmaFinite_of_le ν (hle n)
+  -- where the density of `νs n` is not zero, `μ.rnDeriv (νs n)` is a ratio of densities
+  filter_upwards [tendsto_rnDeriv_of_monotone (ξ := ν) hνs hν, rnDeriv_self ν, ae_all_iff.2 fun n ↦
+    ae_rnDeriv_ne_zero_imp_of_ae ν (rnDeriv_eq_div' (μ := μ) (hle n).absolutelyContinuous)]
+    with x h1 h_self h_div
+  rw [h_self] at h1
+  have h := ENNReal.Tendsto.const_div (a := μ.rnDeriv ν x) h1 (.inl ENNReal.one_ne_top)
+  rw [div_one] at h
+  exact h.congr' ((h1.eventually_ne one_ne_zero).mono fun n hn ↦ (h_div n hn).symm)
 
 /-- The density of a mixture is the mixture of the densities: for finite measures `μ` and `ν` and
 finite weights `a b : ℝ≥0∞`, the density of `a • μ + b • ν` with respect to `ξ` is `ξ`-almost

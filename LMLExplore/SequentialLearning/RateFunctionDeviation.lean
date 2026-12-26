@@ -216,10 +216,9 @@ theorem streamMeasure_exists_two_mul_add_le_mul_rateFunction_le {a : α}
     convert h using 1
     · ext k
       rw [mul_assoc, ← exp_add]
-      push_cast
       ring_nf
     · rw [hκ, neg_add, exp_add, exp_neg (log _), exp_log (by positivity)]
-      simp only [CharP.cast_eq_zero, zero_mul, neg_zero, exp_zero]
+      simp only [zero_mul, neg_zero, exp_zero]
       field_simp
   calc _ ≤ streamMeasure ν (⋃ k, E k) := measure_mono h_sub
   _ ≤ ∑' k, streamMeasure ν (E k) := measure_iUnion_le _
