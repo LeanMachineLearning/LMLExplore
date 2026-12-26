@@ -7,10 +7,15 @@ module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
+public import Statlib.EValues.RIPr
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.Topology.Semicontinuity.ENNReal
-import Statlib.EValues.RIPr
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
@@ -25,6 +30,11 @@ expectation under a reference law `ν`, at the price of the relative entropy.
 The proof uses Statlib's variational form of the relative entropy, the largest expected logarithm
 of an e-variable for the simple null `{ν}` (`ProbabilityTheory.maxUtility_singleton_eq_klDiv`):
 when `0 < ∫ f dν < ∞`, the function `f / ∫ f dν` is such an e-variable.
+
+The linearized form `∫ g dμ - ∫ (exp g - 1) dν ≤ KL(μ ‖ ν)` of the inequality, without the
+logarithm (`TauCeti.ofReal_integral_sub_integral_exp_sub_one_le_klDiv`), at `g = f - m` for a
+number `m`, bounds `∫ f dμ` by `KL(μ ‖ ν) + exp (-m) ∫ exp f dν` up to an explicit constant. It is
+linear in `∫ exp f dν`, so that it can be averaged over a parameter of `f` or of `ν`.
 
 For a set `s`, the entropy inequality `t μ(s) - (exp t - 1) ν(s) ≤ KL(μ ‖ ν)`
 (`TauCeti.ofReal_mul_measureReal_sub_le_klDiv`) at `t = log (1 / ν(s))` is a change of measure:
@@ -41,8 +51,16 @@ As a supremum of weakly continuous functions, the relative entropy is jointly lo
 for the convergence in distribution (`TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure`), and so
 are the weighted sums of relative entropies of families of probability measures.
 
+On an arbitrary measurable space, Statlib's `klIntegral` is in the same way a supremum of functions
+that are continuous for the setwise convergence of finite measures, since the integrals of bounded
+measurable functions are. So it is jointly lower semicontinuous for setwise convergence, hence for
+the total variation distance, on finite measures of any masses.
+
 ## Main statements
 
+* `InformationTheory.ofReal_integral_add_sub_le_klDiv_add_mul_lintegral_exp`: for finite measures
+  `μ` and `ν`, a `μ`-integrable `f`, almost everywhere measurable under `ν`, and a real `m`,
+  `∫ f dμ + ν(univ) - m μ(univ) ≤ KL(μ ‖ ν) + exp (-m) ∫⁻ exp f dν`.
 * `InformationTheory.eintegral_log_le_log_lintegral_add_klDiv`: for `μ ≪ ν`,
   `∫ᵉ log f dμ ≤ log (∫⁻ f dν) + klDiv μ ν`.
 * `InformationTheory.log_inv_measureReal_le_toReal_klDiv_add_one_div`: the change of measure
@@ -55,6 +73,10 @@ are the weighted sums of relative entropies of families of probability measures.
 * `InformationTheory.lowerSemicontinuous_sum_mul_klDiv`: on pseudo-metrizable spaces with their
   Borel σ-algebras, `(μ, ν) ↦ ∑ i ∈ s, w i * KL(μ i ‖ ν i)` is jointly lower semicontinuous on
   families of probability measures, for weights `w i : ℝ≥0`.
+* `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`: if `μs i → μ` and `νs i → ν` setwise,
+  with `μ` and `ν` finite, then `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`.
+* `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_etvDist`: the same for the convergence in total
+  variation, with no hypothesis on the measures.
 
 ## Implementation notes
 
@@ -66,6 +88,11 @@ assumes `μ ≪ ν` and an almost everywhere measurable `f`. The lower semiconti
 `lowerSemicontinuous_sum_mul_klDiv` is adapted from a step of
 `EValuesResearch/Results/DesignWeak.lean` (commit `cb8238f`) of the same project
 [EVR26, Note 55], for finite sums over any index type and a space for each index.
+The lower semicontinuity of `klIntegral` in total variation is adapted from
+`ProbabilityTheory.klIntegral_le_of_tendsto_etvDist` of
+`EValuesResearch/ForLMLExplore/EValues/KLInf/Compact.lean` (commit `6db2ef6`) of the same project,
+where the first measure is fixed; here it is deduced from the joint lower semicontinuity for setwise
+convergence.
 
 ## References
 
@@ -85,6 +112,35 @@ open scoped ENNReal NNReal
 namespace InformationTheory
 
 variable {α : Type*} {mα : MeasurableSpace α}
+
+/-- **The linearized Donsker–Varadhan inequality.** Let `μ` and `ν` be finite measures, `f` a real
+function integrable under `μ` and almost everywhere measurable under `ν`, and `m` a real number.
+Then `∫ f dμ + ν(univ) - m μ(univ) ≤ KL(μ ‖ ν) + exp (-m) ∫⁻ exp f dν`. The right side may be
+infinite. -/
+theorem ofReal_integral_add_sub_le_klDiv_add_mul_lintegral_exp {μ ν : Measure α} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] {f : α → ℝ} (hf : Integrable f μ) (hfν : AEMeasurable f ν) (m : ℝ) :
+    ENNReal.ofReal (∫ x, f x ∂μ + ν.real Set.univ - m * μ.real Set.univ) ≤
+      klDiv μ ν + ENNReal.ofReal (Real.exp (-m)) * ∫⁻ x, ENNReal.ofReal (Real.exp (f x)) ∂ν := by
+  by_cases htop : ∫⁻ x, ENNReal.ofReal (Real.exp (f x)) ∂ν = ∞
+  · rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (Real.exp_pos _)).ne', add_top]
+    exact le_top
+  have hexp : Integrable (fun x ↦ Real.exp (f x)) ν :=
+    (lintegral_ofReal_ne_top_iff_integrable hfν.exp.aestronglyMeasurable
+      (ae_of_all _ fun x ↦ (Real.exp_pos _).le)).1 htop
+  have hsub (x : α) : Real.exp (f x - m) = Real.exp (-m) * Real.exp (f x) := by
+    rw [← Real.exp_add, neg_add_eq_sub]
+  have hDV := TauCeti.ofReal_integral_sub_integral_exp_sub_one_le_klDiv (μ := μ) (ν := ν)
+    (f := fun x ↦ f x - m) (hf.sub (integrable_const m))
+    (by simpa only [Function.comp_def, hsub] using hexp.const_mul (Real.exp (-m)))
+  simp_rw [hsub] at hDV
+  rw [integral_sub hf (integrable_const m), integral_sub (hexp.const_mul _) (integrable_const 1),
+    integral_const_mul] at hDV
+  rw [← ofReal_integral_eq_lintegral_ofReal hexp (ae_of_all _ fun x ↦ (Real.exp_pos _).le),
+    ← ENNReal.ofReal_mul (Real.exp_pos _).le]
+  refine le_trans (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
+    (ENNReal.ofReal_add_le.trans (add_le_add_left hDV _))
+  simp only [integral_const, smul_eq_mul]
+  ring
 
 /-- **The Donsker–Varadhan inequality** for the logarithm of a nonnegative function: for
 probability measures `μ ≪ ν` and an almost everywhere measurable `f`,
@@ -247,3 +303,61 @@ theorem lowerSemicontinuous_sum_mul_klDiv {ι : Type*} {𝓧 : ι → Type*}
           (p.1 i, p.2 i))) ENNReal.coe_ne_top
 
 end InformationTheory
+
+namespace ProbabilityTheory
+
+open Filter Topology
+
+variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω} {μs νs : ι → Measure Ω}
+  {l : Filter ι}
+
+/-- **`klIntegral` is jointly lower semicontinuous for setwise convergence.** On any measurable
+space, if the measures `μs i` and `νs i` converge along a filter to finite measures `μ` and `ν` on
+every measurable set, then `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`. -/
+theorem klIntegral_le_liminf_of_tendsto_measure [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+    (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)))
+    (hν : ∀ s, MeasurableSet s → Tendsto (fun i ↦ νs i s) l (𝓝 (ν s))) :
+    klIntegral μ ν ≤ liminf (fun i ↦ klIntegral (μs i) (νs i)) l := by
+  rcases l.eq_or_neBot with rfl | hl
+  · simp
+  -- `klIntegral μ ν` is the supremum over the bounded measurable `f` of
+  -- `∫ f dμ - ∫ exp f dν + μ univ`, and each of these terms converges
+  rw [klIntegral_eq_iSup_integral_sub_integral_exp_add]
+  refine iSup₂_le fun f hf ↦ iSup_le fun ⟨C, hC⟩ ↦ ?_
+  have hexp (x : Ω) : ‖Real.exp (f x)‖ ≤ Real.exp C := by
+    rw [Real.norm_eq_abs, Real.abs_exp]
+    exact Real.exp_le_exp.2 ((le_abs_self _).trans (hC x))
+  have hlim : Tendsto (fun i ↦ ∫ x, f x ∂μs i - ∫ x, Real.exp (f x) ∂νs i + (μs i).real Set.univ) l
+      (𝓝 (∫ x, f x ∂μ - ∫ x, Real.exp (f x) ∂ν + μ.real Set.univ)) :=
+    ((tendsto_integral_of_tendsto_measure hμ hf (.of_forall fun _ ↦ .of_forall hC)).sub
+      (tendsto_integral_of_tendsto_measure hν hf.exp (.of_forall fun _ ↦ .of_forall hexp))).add
+      ((ENNReal.tendsto_toReal (measure_ne_top μ _)).comp (hμ _ .univ))
+  rw [← (EReal.tendsto_coe.2 hlim).liminf_eq]
+  refine liminf_le_liminf ?_
+  filter_upwards [(hμ _ .univ).eventually (gt_mem_nhds (measure_lt_top μ _)),
+    (hν _ .univ).eventually (gt_mem_nhds (measure_lt_top ν _))] with i hμi hνi
+  have : IsFiniteMeasure (μs i) := ⟨hμi⟩
+  have : IsFiniteMeasure (νs i) := ⟨hνi⟩
+  exact integral_sub_integral_exp_add_le_klIntegral (LMLExplore.integrable_of_abs_le hf hC _)
+    (LMLExplore.integrable_exp_of_abs_le hf hC _)
+
+/-- **`klIntegral` is jointly lower semicontinuous for the total variation distance.** On any
+measurable space, if `μs i` tends to `μ` and `νs i` tends to `ν` in total variation along a filter,
+then `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`. For `μs i = μ` a finite measure, this is
+the lower semicontinuity in the second argument. -/
+theorem klIntegral_le_liminf_of_tendsto_etvDist
+    (hμ : Tendsto (fun i ↦ etvDist (μs i) μ) l (𝓝 0))
+    (hν : Tendsto (fun i ↦ etvDist (νs i) ν) l (𝓝 0)) :
+    klIntegral μ ν ≤ liminf (fun i ↦ klIntegral (μs i) (νs i)) l := by
+  rcases l.eq_or_neBot with rfl | hl
+  · simp
+  -- the distance is finite for some `i`, so that `μ` and `ν` are finite measures
+  obtain ⟨i, hμi, hνi⟩ := ((hμ.eventually (gt_mem_nhds ENNReal.zero_lt_top)).and
+    (hν.eventually (gt_mem_nhds ENNReal.zero_lt_top))).exists
+  have := (etvDist_lt_top_iff.1 hμi).2
+  have := (etvDist_lt_top_iff.1 hνi).2
+  exact klIntegral_le_liminf_of_tendsto_measure
+    (fun _ hs ↦ tendsto_measure_of_tendsto_etvDist hμ hs)
+    fun _ hs ↦ tendsto_measure_of_tendsto_etvDist hν hs
+
+end ProbabilityTheory

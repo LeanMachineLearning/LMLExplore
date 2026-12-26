@@ -19,7 +19,6 @@ import LMLExplore.Identification.MultipleAnswerLowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
@@ -210,11 +209,13 @@ exponential family of `ρ a` and `T a`, with a vector of natural parameters in t
 surely natural parameters of the families. Then the mixture likelihood under `π` over the maximum
 likelihood on `C` is an e-process for the alternatives to `i` along every sampling rule. -/
 theorem isAltEProcess_mixLikelihoodRatio [Countable α] [MeasurableSingletonClass α]
-    {ρ : α → Measure 𝓨} [∀ a, SFinite (ρ a)] {T : α → 𝓨 → ℝ} (hT : ∀ a, Measurable (T a))
-    {C : Set (α → ℝ)}
-    (hν : ∀ θ ∈ task.alt i, ∃ η ∈ C, ∀ a, task.ν θ a = (ρ a).expFamily (T a) (η a))
-    {π : Measure (α → ℝ)} (hπ1 : π Set.univ ≤ 1)
-    (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ integrableExpSet (T a) (ρ a)) :
+    {F : α → Type*} [∀ a, NormedAddCommGroup (F a)] [∀ a, InnerProductSpace ℝ (F a)]
+    [∀ a, MeasurableSpace (F a)] [∀ a, OpensMeasurableSpace (F a)]
+    [∀ a, SecondCountableTopology (F a)] {ρ : α → Measure 𝓨} [∀ a, SFinite (ρ a)]
+    {T : (a : α) → 𝓨 → F a} (hT : ∀ a, Measurable (T a)) {C : Set ((a : α) → F a)}
+    (hν : ∀ θ ∈ task.alt i, ∃ η ∈ C, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η a))
+    {π : Measure ((a : α) → F a)} (hπ1 : π Set.univ ≤ 1)
+    (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) :
     task.IsAltEProcess alg i (mixLikelihoodRatio ρ T π C) := by
   have : IsFiniteMeasure π := ⟨hπ1.trans_lt ENNReal.one_lt_top⟩
   refine isAltEProcess_iff.2 ⟨measurable_mixLikelihoodRatio hT π C, ?_⟩
@@ -316,20 +317,16 @@ theorem IsAltEProcess.measure_exists_le_and_sum_le_le [Countable α]
   set S : Set (Σ n, Hist Unit α 𝓨 n) := {x' | x ≤ E x' ∧ Λ x' ≤ γ} with hS_def
   have hS : MeasurableSet S :=
     (measurableSet_le measurable_const hE.measurable).inter (measurableSet_le hΛ measurable_const)
-  -- the event is that `S` stops
+  -- the event is that the history is ever in `S`
   have h_event : {ω | ∃ n, x ≤ E ⟨n, history O X Y n ω⟩ ∧ ∑ t ∈ range n,
       ∑ θ' ∈ q.weights.support, q.weights θ' * llr (task.ν θ (X t ω)) (task.ν θ' (X t ω))
-        (Y t ω) ≤ γ} = {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} := by
+        (Y t ω) ≤ γ} = {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} := by
     ext ω
-    simp only [Set.mem_ofPred_eq, ← lt_top_iff_ne_top, hittingAfter_lt_top_iff, zero_le,
-      true_and, sigmaHistory_apply, hS_def, hΛ_def]
+    simp only [Set.mem_ofPred_eq, hS_def, hΛ_def]
     refine exists_congr fun n ↦ and_congr_right' ?_
     rw [← Fin.sum_univ_eq_sum_range (fun t ↦ ∑ θ' ∈ q.weights.support, q.weights θ' *
       llr (task.ν θ (X t ω)) (task.ν θ' (X t ω)) (Y t ω))]
     simp [history_apply]
-  have h_law : P {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} =
-      ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S := by
-    rw [← setLIntegral_one, ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
   -- under an alternative of the support of `q`, `S` stops with probability at most `1 / x`, by
   -- Markov's inequality for the e-process
   have h_alt (θ' : Θ) (hθ' : θ' ∈ q.weights.support) :
@@ -342,7 +339,7 @@ theorem IsAltEProcess.measure_exists_le_and_sum_le_le [Countable α]
   -- on `S`, the weighted log-likelihood ratio does not exceed `γ`
   have h_empty : S ∩ {x' | γ < Λ x'} = ∅ :=
     Set.eq_empty_of_forall_notMem fun x' hx' ↦ not_lt.2 hx'.1.2 hx'.2
-  rw [h_event, h_law]
+  rw [h_event, h.measure_exists_history_mem hS, ← setLIntegral_one]
   calc ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S
   _ ≤ ENNReal.ofReal (Real.exp γ) * ∑ θ' ∈ q.weights.support, ENNReal.ofReal (q.weights θ') *
           ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (task.ν θ')) S +
@@ -734,54 +731,29 @@ theorem IsCertificate.measure_exists_le_le {alg : Algorithm Unit α 𝓨}
   set c : ℝ≥0∞ := ((Fintype.card ℐ - 1 : ℕ) : ℝ≥0∞)
   set s : Finset ℐ := {i | i ∉ task.correct θ}
   have hs (i : ℐ) (hi : i ∈ s) : i ∉ task.correct θ := (mem_filter.1 hi).2
-  -- the stopping rule `S` of the histories at which an e-process of a wrong answer is large
-  set S : Set (Σ n, Hist Unit α 𝓨 n) := {x | ∃ i ∉ task.correct θ, c / δ ≤ E i x}
-  have hS_eq : S = ⋃ i ∈ s, {x | c / δ ≤ E i x} := by
-    ext x
-    simp [S, s]
-  have hS : MeasurableSet S := by
-    rw [hS_eq]
-    exact Finset.measurableSet_biUnion s fun i _ ↦
-      measurableSet_le measurable_const (hE i).measurable
-  -- the event is that `S` stops
-  have h_event : {ω | ∃ n, ∃ i ∉ task.correct θ, c / δ ≤ E i ⟨n, history O X Y n ω⟩} =
-      {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} := by
-    ext ω
-    simp only [Set.mem_ofPred_eq, ← lt_top_iff_ne_top, hittingAfter_lt_top_iff, zero_le,
-      true_and, sigmaHistory_apply, S]
-  have h_law : P {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} =
-      stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S := by
-    rw [← setLIntegral_one, ← setLIntegral_one,
-      ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
-  rw [h_event, h_law]
   rcases eq_or_ne c 0 with hc | hc
   · -- with a single answer, it is correct
-    have hS_empty : S = ∅ := Set.eq_empty_of_forall_notMem fun x ⟨i, hi, _⟩ ↦
-      hi (mem_correct_of_card_sub_one_eq_zero hne hc i)
-    rw [hS_empty, measure_empty]
-    exact zero_le
-  have hc_top : c ≠ ⊤ := ENNReal.natCast_ne_top _
-  -- the average `∑ i ∈ s, E i / c` of the e-processes of the wrong answers is an e-variable for
-  -- the law of the history stopped by `S`, restricted to the event that `S` stops
-  set ρ := (stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S).restrict S
-  have hF : IsEVar (fun x ↦ ∑ i ∈ s, c⁻¹ * E i x) {ρ} := by
-    refine isEVar_finsetSum_mul s
-      (fun i hi ↦ (hE i).isEVar_restrict (task.mem_alt_iff.2 ⟨hθ, hs i hi⟩) hS) ?_
-    rw [sum_const, nsmul_eq_mul, ← div_eq_mul_inv]
-    exact ENNReal.div_le_of_le_mul (by
-      rw [one_mul]
-      exact Nat.cast_le.2 (card_filter_notMem_correct_le hne))
-  -- Markov's inequality: on `S`, the average is at least `1 / δ`
-  calc stoppedHistMeasure alg (Environment.bandit (task.ν θ)) S S = ρ S :=
-        (Measure.restrict_apply_self _ _).symm
-  _ ≤ ρ {x | δ⁻¹ ≤ ∑ i ∈ s, c⁻¹ * E i x} := by
-        refine measure_mono fun x ⟨i, hi, hix⟩ ↦ ?_
-        calc δ⁻¹ = c⁻¹ * (c / δ) := by
-              rw [div_eq_mul_inv, ← mul_assoc, ENNReal.inv_mul_cancel hc hc_top, one_mul]
-        _ ≤ c⁻¹ * E i x := by gcongr
-        _ ≤ ∑ i ∈ s, c⁻¹ * E i x := single_le_sum (f := fun i ↦ c⁻¹ * E i x)
-              (fun _ _ ↦ zero_le) (mem_filter.2 ⟨mem_univ _, hi⟩)
-  _ ≤ δ := hF.measure_inv_le_le (Set.mem_singleton ρ) δ
+    simp [mem_correct_of_card_sub_one_eq_zero hne hc]
+  -- the average `(∑ i ∈ s, E i) / c` of the e-processes of the wrong answers is at least `1 / δ`
+  -- when one of them is at least `c / δ`
+  have hsum : Measurable fun x ↦ ∑ i ∈ s, E i x :=
+    Finset.measurable_sum s fun i _ ↦ (hE i).measurable
+  refine (measure_mono ?_).trans
+    (h.measure_exists_inv_le_le (f := fun x ↦ c⁻¹ * ∑ i ∈ s, E i x) (hsum.const_mul _) (δ := δ) ?_)
+  · rintro ω ⟨n, i, hi, hin⟩
+    refine ⟨n, ?_⟩
+    calc δ⁻¹ = c⁻¹ * (c / δ) := by
+          rw [div_eq_mul_inv, ← mul_assoc, ENNReal.inv_mul_cancel hc (ENNReal.natCast_ne_top _),
+            one_mul]
+    _ ≤ c⁻¹ * ∑ i ∈ s, E i ⟨n, history O X Y n ω⟩ := by
+          gcongr
+          exact hin.trans (single_le_sum (f := fun i ↦ E i ⟨n, history O X Y n ω⟩)
+            (fun _ _ ↦ zero_le) (mem_filter.2 ⟨mem_univ _, hi⟩))
+  · rw [lintegral_const_mul _ hsum, ← ENNReal.div_eq_inv_mul]
+    refine ENNReal.div_le_of_le_mul ?_
+    rw [one_mul]
+    exact (hE.setLIntegral_sum_le hθ hs (measurableSet_le measurable_const
+      (hsum.const_mul _))).trans (Nat.cast_le.2 (card_filter_notMem_correct_le hne))
 
 /-- At a model with the single correct answer `j` at which `A` stops almost surely, the sum of the
 e-processes of the other answers, divided by `J - 1`, has expectation at most `1` at the stopped
