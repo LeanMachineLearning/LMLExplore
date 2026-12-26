@@ -14,7 +14,12 @@ import LMLExplore.Topology.Order.Compact
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
 
 /-!
-# Convex cones of functions: separation by finitely many coordinates, and domination
+# Convex sets close to a cone, and convex cones of functions
+
+Let `C` be a convex set and `K` a convex cone in a locally convex space. If every continuous linear
+functional that is nonnegative on `K` takes a nonnegative value on `C`, then `C` has points
+arbitrarily close to `K`. The other results of this file are on cones of functions: separation by
+finitely many coordinates, and domination.
 
 On `ι → ℝ` with the product topology, the continuous linear functionals are the finite combinations
 `u ↦ ∑ i, w i * u i` of coordinates, for a finitely supported `w : ι →₀ ℝ`. So Mathlib's
@@ -36,6 +41,8 @@ have their parameters in a compact set.
 
 ## Main statements
 
+* `PointedCone.zero_mem_closure_sub_of_forall_exists_nonneg`: a convex set `C` on which no
+  functional nonnegative on `K` is everywhere negative satisfies `0 ∈ closure (C - K)`.
 * `ProperCone.hyperplane_separation_point_finsupp`: a point outside a closed convex cone of
   `ι → ℝ` is separated from it by a finitely supported `w`, nonnegative against the cone and
   negative against the point.
@@ -126,6 +133,36 @@ theorem mem_of_forall_sum_mul_nonpos (C : ProperCone ℝ (ι → ℝ)) {G : Set 
 end ProperCone
 
 namespace PointedCone
+
+/-- **Convex sets close to a cone.** Let `C` be a convex set and `K` a convex cone that contains
+`0`, in a locally convex space. If every continuous linear functional that is nonnegative
+on `K` takes a nonnegative value on `C`, then `0` is in the closure of `C - K`: there are points of
+`C` arbitrarily close to `K`. -/
+theorem zero_mem_closure_sub_of_forall_exists_nonneg {E : Type*} [AddCommGroup E] [Module ℝ E]
+    [TopologicalSpace E] [IsTopologicalAddGroup E] [ContinuousSMul ℝ E] [LocallyConvexSpace ℝ E]
+    (K : PointedCone ℝ E) {C : Set E} (hC : Convex ℝ C)
+    (h : ∀ ℓ : StrongDual ℝ E, (∀ p ∈ K, 0 ≤ ℓ p) → ∃ c ∈ C, 0 ≤ ℓ c) :
+    (0 : E) ∈ closure (C - (K : Set E)) := by
+  by_contra h0
+  obtain ⟨ℓ, u, hu0, hu⟩ := geometric_hahn_banach_point_closed
+    (hC.sub K.convex).closure isClosed_closure h0
+  rw [map_zero] at hu0
+  have hsub {c p : E} (hc : c ∈ C) (hp : p ∈ K) : u < ℓ c - ℓ p := by
+    rw [← map_sub]
+    exact hu _ (subset_closure (sub_mem_sub hc hp))
+  have hpos {c : E} (hc : c ∈ C) : u < ℓ c := by simpa using hsub hc K.zero_mem
+  obtain ⟨c₀, hc₀, -⟩ := h 0 fun _ _ ↦ le_rfl
+  -- a positive value at a point of the cone is impossible, by scaling
+  have hK (p : E) (hp : p ∈ K) : ℓ p ≤ 0 := by
+    by_contra! hp0
+    have hr : 0 ≤ ℓ c₀ / ℓ p := div_nonneg (hu0.trans (hpos hc₀)).le hp0.le
+    have := hsub hc₀ (K.smul_mem hr hp)
+    rw [map_smul, smul_eq_mul, div_mul_cancel₀ _ hp0.ne', sub_self] at this
+    exact this.not_gt hu0
+  obtain ⟨c, hc, hc0⟩ := h (-ℓ) fun p hp ↦ by simpa using hK p hp
+  have := hpos hc
+  rw [neg_apply] at hc0
+  linarith
 
 variable {X : Type*} {G : Set (X → ℝ)} {K : PointedCone ℝ (X → ℝ)} {A₀ : Finset X}
 
