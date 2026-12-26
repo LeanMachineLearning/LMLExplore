@@ -134,15 +134,11 @@ theorem isEProcessLogBound_iff_forall_isEProcess :
     fun ⟨hΞ, h⟩ ↦ ⟨hΞ, fun τ hτ Y hY hYτ ↦ ?_⟩⟩
   -- the bet `Y` held from time `τ` on is an e-process for `S`, equal to `Y` at `τ`
   have hE := h _ (isEProcess_indicator_le hτ hY hYτ)
-  refine le_trans ?_ ((hE.isEVar_stoppedValue_liminf hτ).lintegral_le_one (mem_singleton P))
-  have hs : MeasurableSet {ω | τ ω ≠ ⊤} :=
-    (measurableSet_singleton ⊤).compl.preimage hτ.measurable'
-  rw [← lintegral_indicator hs]
-  refine lintegral_mono fun ω ↦ ?_
-  by_cases hω : τ ω = ⊤
-  · simp [hω]
-  · obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-    simp [stoppedValue_of_eq_natCast hn, hn]
+  have hs : MeasurableSet {ω | τ ω ≠ ⊤} := hτ.measurableSet_eq_top.compl
+  refine le_of_eq_of_le (setLIntegral_congr_fun hs fun ω hω ↦ ?_)
+    (hE.setLIntegral_stoppedValue_le_one hτ (mem_singleton P))
+  obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top (mem_ofPred.1 hω)
+  simp [stoppedValue_of_eq_natCast hn, hn]
 
 /-- An adapted process that is `P`-almost surely at least a log-bound at every time is a
 log-bound. -/
