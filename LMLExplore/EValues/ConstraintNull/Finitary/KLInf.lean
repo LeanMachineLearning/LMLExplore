@@ -46,12 +46,12 @@ measure `Q` to the null is the largest e-power under `Q`, which is attained in t
 * `ProbabilityTheory.hasCompletions_constraintNull_union_range`: for `T` metrizable, the null has
   completions of the measures that integrate a function `H` with `|s t| ≤ H` for every `t`, and
   `|ℓ| ≤ C H`, for some `C`, for every `ℓ ∈ L`.
-* `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_klInf_ne_top`,
-  `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_integrable_posLog`: **the dual formula for
-  a compact family of constraints**, when `klInf` is finite and under logarithmic integrability
-  (part of [EVR26, Note 72, Theorem 5]).
-* `ProbabilityTheory.maxEPower_constraintNull_ne_top_of_integrable_posLog`: the largest e-power is
-  finite under logarithmic integrability.
+* `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_compactSpace_of_klInf_ne_top`,
+  `ProbabilityTheory.klInf_constraintNull_eq_maxEPower_of_compactSpace_of_integrable_posLog`:
+  **the dual formula for a compact family of constraints**, when `klInf` is finite and under
+  logarithmic integrability (part of [EVR26, Note 72, Theorem 5]).
+* `ProbabilityTheory.maxEPower_constraintNull_ne_top_of_compactSpace_of_integrable_posLog`: the
+  largest e-power is finite under logarithmic integrability.
 
 ## Implementation notes
 
@@ -470,7 +470,8 @@ private lemma hasCompletions_constraintNull_constraintBound [TopologicalSpace.Me
 `isEVar_constraintNull_iff_measurable_and_exists_le_ofReal_generatorMixture`, on a compact
 metrizable space `T`. If the smallest relative entropy from the probability measure `Q` to the null
 is finite, it is the largest e-power. No integrability under `Q` is assumed. -/
-theorem klInf_constraintNull_eq_maxEPower_of_klInf_ne_top [TopologicalSpace.MetrizableSpace T]
+theorem klInf_constraintNull_eq_maxEPower_of_compactSpace_of_klInf_ne_top
+    [TopologicalSpace.MetrizableSpace T]
     (hs : ∀ x, Continuous fun t ↦ s t x)
     (hsm : Measurable (uncurry s)) (hm : ∀ t x, m ≤ s t x) (hLm : ∀ ℓ ∈ L, Measurable ℓ)
     (hL : constraintNull G ⊆ constraintNull (L : Set (X → ℝ)))
@@ -497,8 +498,9 @@ of [EVR26, Note 72, Theorem 5]). Let `G` be a set of constraints with the normal
 metrizable space `T`. If `log⁺ ℓ`, for every `ℓ ∈ L`, and `log⁺ B`, for a common upper bound `B` of
 the `s t`, are integrable under the probability measure `Q`, then the smallest relative entropy from
 `Q` to the null is the largest e-power. Both are finite, by
-`maxEPower_constraintNull_ne_top_of_integrable_posLog`. -/
-theorem klInf_constraintNull_eq_maxEPower_of_integrable_posLog [TopologicalSpace.MetrizableSpace T]
+`maxEPower_constraintNull_ne_top_of_compactSpace_of_integrable_posLog`. -/
+theorem klInf_constraintNull_eq_maxEPower_of_compactSpace_of_integrable_posLog
+    [TopologicalSpace.MetrizableSpace T]
     (hs : ∀ x, Continuous fun t ↦ s t x)
     (hsm : Measurable (uncurry s)) (hm : ∀ t x, m ≤ s t x) (hLm : ∀ ℓ ∈ L, Measurable ℓ)
     (hL : constraintNull G ⊆ constraintNull (L : Set (X → ℝ)))
@@ -526,7 +528,8 @@ theorem klInf_constraintNull_eq_maxEPower_of_integrable_posLog [TopologicalSpace
 metrizable space `T`. If `log⁺ ℓ`, for every `ℓ ∈ L`, and `log⁺ B`, for a common upper bound `B` of
 the `s t`, are integrable under the finite measure `Q`, then the largest e-power of the null is
 finite. -/
-theorem maxEPower_constraintNull_ne_top_of_integrable_posLog [TopologicalSpace.MetrizableSpace T]
+theorem maxEPower_constraintNull_ne_top_of_compactSpace_of_integrable_posLog
+    [TopologicalSpace.MetrizableSpace T]
     (hC : ∀ x, ∃ q ∈ finSuppConstraintLaws G, 0 < q x)
     (hs : ∀ x, Continuous fun t ↦ s t x)
     (hsm : Measurable (uncurry s)) (hm : ∀ t x, m ≤ s t x) (hLm : ∀ ℓ ∈ L, Measurable ℓ)
