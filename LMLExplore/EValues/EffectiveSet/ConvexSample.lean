@@ -110,7 +110,7 @@ private lemma exists_forall_lintegral_pi_comp_le_lintegral_pi_update_comp_add {�
         measure_univ_le_one_of_mem_effectiveSet hS₁ (hR _)⟩ l
   -- one member `P` of the convex hull is good for these finitely many functions
   obtain ⟨P, hP, hψP⟩ := exists_mem_convexHull_forall_lintegral_le_add_of_mem_effectiveSet
-    hS₁ hne (hR a) hψ hψ1 hε
+    ENNReal.one_ne_top hS₁ hne (hR a) hψ hψ1 hε
   have : IsFiniteMeasure P :=
     isFiniteMeasure_of_mem_effectiveSet hS₁ (convexHull_subset_effectiveSet hP)
   refine ⟨P, hP, fun σ ↦ ?_⟩
