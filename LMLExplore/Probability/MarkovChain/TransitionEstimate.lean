@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Kernel.Dobrushin
 public import LMLExplore.Probability.Process.Filtration
 public import TauCeti.Combinatorics.Enumerative.SuccessorArray
 public import TauCeti.Probability.Process.MarkovChain
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.Probability.MarkovChain.BlockAverage
 import TauCeti.Probability.Process.SuccessorArray
 
@@ -72,8 +73,7 @@ theorem Kernel.IsUniformlyErgodic.ae_tendsto_visitCount_transition_div {κ : Ker
   have hiff (k : ℕ) : (fun i : Fin 2 ↦ x (0 + 1 * k + i)) ∈ ({![a, b]} : Set (Fin 2 → α)) ↔
       (x k, x (k + 1)) = (a, b) := by
     simp [funext_iff, Fin.forall_fin_two]
-  simp_rw [visitCount_eq_count, Nat.count_eq_card_filter_range, Finset.card_filter,
-    Set.indicator_apply, hiff, Pi.one_apply]
+  simp_rw [visitCount_eq_sum, Set.indicator_apply, hiff, Pi.one_apply]
   push_cast
   ring
 

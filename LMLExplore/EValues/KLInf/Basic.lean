@@ -15,11 +15,13 @@ public import Statlib.EValues.RIPr
 import LMLExplore.EValues.Utility.Basic
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
+import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
@@ -83,6 +85,11 @@ measurable: it is almost everywhere equal under `P`, hence under `Q`, to a measu
 The statement and its proof are adapted from the Lean library `EValuesResearch` of the paper
 project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26, Note 20].
 
+The bound `ProbabilityTheory.maxEPower_le_eintegral_add` is adapted from
+`maxEPower_le_integral_add` in `EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` (commit
+`6db2ef6`) of the same project, without its assumptions that `f` is integrable and that the members
+of the null have mass at most one.
+
 ## Main definitions
 
 * `ProbabilityTheory.klInf Q S`: the smallest relative entropy `klIntegral Q P` over `P ∈ S`.
@@ -121,6 +128,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
+* `ProbabilityTheory.maxEPower_le_eintegral_add`: if `∫⁻ X * exp (-f) ∂Q ≤ exp c` for every
+  e-variable `X`, for a real function `f`, then the largest e-power is at most `∫ f ∂Q + c`.
 * `ProbabilityTheory.klInf_le_klIntegral_add_eintegral_log_inv`: for a probability measure `Q` and
   a measure `ν` of mass at most one, if `ν.withDensity c`, for a measurable density `c ≤ 1`, is at
   most a member of `S` of mass at most one, then `klInf Q S ≤ klIntegral Q ν + ∫ᵉ log c⁻¹ ∂Q`.
@@ -501,6 +510,18 @@ theorem maxEPower_singleton_le_add_eintegral_log_inv {m : Measure Ω} {c : Ω �
     _ ≤ maxEPower Q {ν} + ∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q :=
         add_le_add_left (hcE.eintegral_log_le_maxEPower Q) _
 
+/-- **One function bounds all the e-variables.** Let `Q` be a probability measure and `f` a real
+function such that the mean under `Q` of every e-variable for `S`, weighted by `exp (-f)`, is at
+most `exp c`. Then the largest e-power, hence the expected logarithm of every e-variable for `S`, is
+at most `∫ f ∂Q + c`. The integral of `f` is taken in `EReal`; for an integrable `f` it is the
+Bochner integral (Statlib's `eintegral_eq_integral`). -/
+theorem maxEPower_le_eintegral_add [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf : AEMeasurable f Q)
+    {c : ℝ} (h : ∀ X, IsEVar X S →
+      ∫⁻ ω, X ω * ENNReal.ofReal (Real.exp (-f ω)) ∂Q ≤ ENNReal.ofReal (Real.exp c)) :
+    maxEPower Q S ≤ ∫ᵉ ω, (f ω : EReal) ∂Q + c :=
+  maxEPower_le_iff.2 fun X hX ↦ eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le
+    hX.measurable.aemeasurable hf (h X hX)
+
 /-- If the measure of density `c ≤ 1` with respect to `ν` is at most a member of `S`, the smallest
 relative entropy from a probability measure `Q` to `S` is at most the relative entropy to `ν` plus
 the expectation of `log c⁻¹`. The measures `ν` and `P` have mass at most one. -/
@@ -704,7 +725,7 @@ private lemma integrable_posLog_of_klIntegral_ne_top_of_le_one {f : Ω → ℝ}
   rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ ↦ Real.posLog_nonneg)]
   refine lt_top_iff_ne_top.2 fun h ↦ hlog (top_le_iff.1 ?_)
   refine le_trans ?_ (eintegral_mono hle)
-  rw [eintegral_add' (by fun_prop) (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
+  rw [eintegral_add_const (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
   simp
 
 /-- **A finite relative entropy transfers logarithmic integrability**: for finite measures `Q` and

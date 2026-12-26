@@ -9,7 +9,7 @@ public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Moments.Variance
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Probability.BorelCantelli
-import LMLExplore.Probability.CentralLimitTheorem
+import LMLExplore.Probability.CentralLimitTheorem.Basic
 import LMLExplore.Probability.Distributions.Gaussian.Tail
 import LMLExplore.Probability.Independence.DisjointBlocks
 import LMLExplore.Probability.StrongLaw

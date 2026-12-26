@@ -8,6 +8,7 @@ module
 public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
 public import TauCeti.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
@@ -300,7 +301,7 @@ lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCo
 actions to this arm at the times `0, …, n - 1`, Tau Ceti's `TauCeti.visitCount`. -/
 lemma pullCount_eq_visitCount (a : α) (n : ℕ) (ω : Ω) :
     pullCount A a n ω = TauCeti.visitCount (fun s ↦ A s ω) a n := by
-  rw [pullCount_eq_sum, TauCeti.visitCount_eq_count, Nat.count_eq_card_filter_range, card_filter]
+  rw [pullCount_eq_sum, TauCeti.visitCount_eq_sum]
 
 /-- The number of pulls of an arm before round `n` is measurable as soon as the actions of the first
 `n` rounds are. LML's `measurable_pullCount` asks for the measurability of all the actions. -/
