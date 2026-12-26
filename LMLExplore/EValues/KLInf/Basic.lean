@@ -21,6 +21,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
@@ -724,7 +725,7 @@ private lemma integrable_posLog_of_klIntegral_ne_top_of_le_one {f : Ω → ℝ}
   rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ ↦ Real.posLog_nonneg)]
   refine lt_top_iff_ne_top.2 fun h ↦ hlog (top_le_iff.1 ?_)
   refine le_trans ?_ (eintegral_mono hle)
-  rw [eintegral_add' (by fun_prop) (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
+  rw [eintegral_add_const (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
   simp
 
 /-- **A finite relative entropy transfers logarithmic integrability**: for finite measures `Q` and
