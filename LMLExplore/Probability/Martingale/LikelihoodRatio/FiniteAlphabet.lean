@@ -28,9 +28,9 @@ of the observations, turns this into time-uniform concentration of the empirical
 the `ξ t`, as for Laplace's rule of succession in `InformationTheory/LaplaceMixture.lean`.
 
 A mixture of fixed alternatives over a prior is the predictor of its posterior predictive laws;
-`SequentialLearning/LikelihoodRatio.lean` treats such mixtures, along a bandit run, through the
-exponentials of sums of log-likelihood ratios instead. A predictor needs no prior, and no integral
-over the alternatives.
+`SequentialLearning/LikelihoodRatio.lean` bounds such mixtures, along a bandit run, as lower
+Lebesgue integrals over the prior of products of `ℝ≥0∞`-valued densities. A predictor needs no
+prior, and no integral over the alternatives.
 
 ## Main statements
 

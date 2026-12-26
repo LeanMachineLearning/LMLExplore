@@ -12,6 +12,7 @@ public import Mathlib.Probability.Kernel.Posterior
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
 import LMLExplore.Probability.Kernel.Posterior
+import LMLExplore.Probability.Martingale.ExactVille
 
 /-!
 # Mixtures of likelihood ratio processes and Bayes factors
@@ -37,6 +38,11 @@ mixture of the likelihood ratios. The mixture is a test supermartingale, and a t
 when the alternatives are probability predictions. No independence, no identical distribution
 and no dominating measure are assumed.
 
+The mixture over an s-finite measure `π` is still a supermartingale, with initial value `π univ`.
+Ville's inequality from a time `u`, on an event `F` known at the time `u`, bounds the measure of the
+part of `F` on which the mixture of the likelihood ratios of the observations after `u` ever reaches
+`c` by `π univ / c` times the measure of `F`.
+
 ## Main statements
 
 * `ProbabilityTheory.isTestMartingale_rnDeriv_trim_comp`: the likelihood ratio process of the
@@ -51,6 +57,11 @@ and no dominating measure are assumed.
   `ProbabilityTheory.isTestMartingale_lintegral_prod_of_hasCondLaw`: the mixture of the
   likelihood ratios of sequential predictors is a test supermartingale, and a test martingale for
   probability predictions.
+* `ProbabilityTheory.isENNSupermartingale_lintegral_prod_of_hasCondLaw`: for an s-finite `π` and any
+  measure `P`, the mixture of the likelihood ratios is an `ℝ≥0∞`-valued supermartingale.
+* `ProbabilityTheory.measure_inter_exists_le_lintegral_prod_le_of_hasCondLaw`: for an s-finite `π`,
+  an event `F` of `ℱ u` and a level `0 < c < ∞`, the maximal inequality
+  `P(F ∩ {∃ n, c ≤ ∫⁻ θ, ∏ k < n, q θ (u + k) ω (X (u + k) ω) ∂π}) ≤ π univ / c * P(F)`.
 * `ProbabilityTheory.prod_posteriorPredictive`,
   `ProbabilityTheory.ae_prod_posteriorPredictive_eq`: the mixture is the likelihood ratio of the
   predictor of the posterior predictive densities.
@@ -65,6 +76,12 @@ and no dominating measure are assumed.
   densities integrate to the weighted mixture divided by the mixture, so they are sub-probability
   densities, probability densities where the mixture is positive and finite, and their likelihood
   ratio is a test supermartingale.
+
+## Implementation notes
+
+The maximal inequality generalizes, from the runs of a bandit to any filtration, a statement adapted
+from `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -351,6 +368,23 @@ private lemma setLIntegral_lintegral_prod_range_succ [SFinite π] [∀ k ω, SFi
   exact lintegral_congr fun ω ↦ lintegral_lintegral_prod_range_mul _
     (measurable_prod_range_apply hX hq n ω).aemeasurable (measurable_uncurry_apply hq n ω)
 
+/-- **Mixtures of sequential predictors over an s-finite measure are supermartingales.** Let `X k`
+be `ℱ (k + 1)`-measurable with conditional law `κ k` given `ℱ k` under the measure `P`, and let
+`q θ k ω` be densities with respect to `κ k ω`, jointly measurable in `θ`, `ω` (for `ℱ k`) and `x`,
+of total mass at most `1` for almost every `ω` and `π`-almost every `θ`. Then the mixture over the
+s-finite measure `π` of the likelihood ratios, `∫⁻ θ, ∏ k < n, q θ k ω (X k ω) ∂π`, is an
+`ℝ≥0∞`-valued supermartingale under `P`. -/
+theorem isENNSupermartingale_lintegral_prod_of_hasCondLaw [SFinite π] [∀ k ω, SFinite (κ k ω)]
+    (hκ : ∀ k, HasCondLaw (X k) (κ k) (ℱ k) P)
+    (hq1 : ∀ k, ∀ᵐ ω ∂P, ∀ᵐ θ ∂π, ∫⁻ x, q θ k ω x ∂(κ k ω) ≤ 1) :
+    IsENNSupermartingale (fun n ω ↦ ∫⁻ θ, ∏ k ∈ range n, q θ k ω (X k ω) ∂π) ℱ {P} := by
+  refine ⟨adapted_lintegral (M := fun θ n ω ↦ ∏ k ∈ range n, q θ k ω (X k ω))
+    (measurable_prod_range hX hq), ?_⟩
+  rintro _ rfl n s hs
+  rw [setLIntegral_lintegral_prod_range_succ hX hq hκ hs]
+  exact lintegral_mono_ae (ae_restrict_of_ae ((hq1 n).mono fun ω hω ↦
+    lintegral_mono_ae (hω.mono fun θ hθ ↦ mul_le_of_le_one_right' hθ)))
+
 /-- **Bayesian mixtures of sequential predictors are test supermartingales** [RW, §3.7, §7.5].
 Let `X k` be `ℱ (k + 1)`-measurable with conditional law `κ k` given `ℱ k` under the probability
 measure `P`, and let `q θ k ω` be densities with respect to `κ k ω`, jointly measurable in
@@ -361,14 +395,9 @@ theorem isTestSupermartingale_lintegral_prod_of_hasCondLaw [IsProbabilityMeasure
     [IsProbabilityMeasure π] [∀ k ω, SFinite (κ k ω)] (hκ : ∀ k, HasCondLaw (X k) (κ k) (ℱ k) P)
     (hq1 : ∀ k, ∀ᵐ ω ∂P, ∀ᵐ θ ∂π, ∫⁻ x, q θ k ω x ∂(κ k ω) ≤ 1) :
     IsTestSupermartingale (fun n ω ↦ ∫⁻ θ, ∏ k ∈ range n, q θ k ω (X k ω) ∂π) ℱ {P} := by
-  refine ⟨⟨adapted_lintegral (M := fun θ n ω ↦ ∏ k ∈ range n, q θ k ω (X k ω))
-    (measurable_prod_range hX hq), ?_⟩, ?_⟩
-  · rintro _ rfl n s hs
-    rw [setLIntegral_lintegral_prod_range_succ hX hq hκ hs]
-    exact lintegral_mono_ae (ae_restrict_of_ae ((hq1 n).mono fun ω hω ↦
-      lintegral_mono_ae (hω.mono fun θ hθ ↦ mul_le_of_le_one_right' hθ)))
-  · rintro _ rfl
-    exact lintegral_lintegral_prod_range_zero.le
+  refine ⟨isENNSupermartingale_lintegral_prod_of_hasCondLaw hX hq hκ hq1, ?_⟩
+  rintro _ rfl
+  exact lintegral_lintegral_prod_range_zero.le
 
 /-- **Bayesian mixtures of probability predictors are test martingales** [RW, §3.7, §7.5;
 HRMS21, Lemma 2]. Let `X k` be `ℱ (k + 1)`-measurable with conditional law `κ k` given `ℱ k`
@@ -416,6 +445,32 @@ theorem isTestSupermartingale_prod_posteriorPredictive [IsProbabilityMeasure P]
   isTestSupermartingale_prod_of_hasCondLaw hX hκ (measurable_posteriorPredictive hX hq)
     fun k ↦ (hq1 k).mono fun ω hω ↦ lintegral_posteriorPredictive_le _
       (measurable_prod_range_apply hX hq k ω).aemeasurable (measurable_uncurry_apply hq k ω) hω
+
+omit hX hq in
+/-- **Maximal inequality for a mixture of likelihood ratios after a time `u`, on an event of the
+past.** Let `X k` be, for `k ≥ u`, `ℱ (k + 1)`-measurable with conditional law `κ k` given `ℱ k`
+under the measure `P`, and let `q θ k ω` be densities with respect to `κ k ω`, jointly measurable in
+`θ`, `ω` (for `ℱ k`) and `x`, of total mass at most `1` for almost every `ω` and `π`-almost every
+`θ`, with `π` an s-finite measure. Then for every event `F` of `ℱ u` and every level `0 < c < ∞`,
+`P(F ∩ {∃ n, c ≤ ∫⁻ θ, ∏ k < n, q θ (u + k) ω (X (u + k) ω) ∂π}) ≤ π univ / c * P(F)`. -/
+theorem measure_inter_exists_le_lintegral_prod_le_of_hasCondLaw [SFinite π]
+    [∀ k ω, SFinite (κ k ω)] {u : ℕ} (hX : ∀ k ≥ u, Measurable[ℱ (k + 1)] (X k))
+    (hq : ∀ k ≥ u, Measurable[mΘ.prod ((ℱ k).prod m𝓧)] fun p : Θ × Ω × 𝓧 ↦ q p.1 k p.2.1 p.2.2)
+    (hκ : ∀ k ≥ u, HasCondLaw (X k) (κ k) (ℱ k) P)
+    (hq1 : ∀ k ≥ u, ∀ᵐ ω ∂P, ∀ᵐ θ ∂π, ∫⁻ x, q θ k ω x ∂(κ k ω) ≤ 1) {F : Set Ω}
+    (hF : MeasurableSet[ℱ u] F) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
+    P (F ∩ {ω | ∃ n, c ≤ ∫⁻ θ, ∏ k ∈ range n, q θ (u + k) ω (X (u + k) ω) ∂π}) ≤
+      π univ / c * P F := by
+  -- the mixtures after `u` are a supermartingale for the filtration `k ↦ ℱ (u + k)`
+  have hM := isENNSupermartingale_lintegral_prod_of_hasCondLaw
+    (ℱ := ℱ.comp (monotone_id.const_add u)) (X := fun k ↦ X (u + k)) (κ := fun k ↦ κ (u + k))
+    (q := fun θ k ↦ q θ (u + k)) (π := π)
+    (fun k ↦ by simpa [add_assoc] using hX (u + k) (Nat.le_add_right u k))
+    (fun k ↦ by rw [Filtration.comp_apply]; exact hq (u + k) (Nat.le_add_right u k))
+    (fun k ↦ by simpa using hκ (u + k) (Nat.le_add_right u k))
+    fun k ↦ hq1 (u + k) (Nat.le_add_right u k)
+  simpa using hM.measure_inter_exists_le_le_div_mul (m := 0) (C := π univ) (mem_singleton P) hc0 hc
+    (s := F) (by simpa using hF) (by simp)
 
 end Predictor
 
