@@ -75,6 +75,8 @@ most `M` rounds.
   stopped history on the event that `S` stops, the expected hitting time of `S` when it is
   almost surely finite, and the expected number of times that an action is chosen before it, are
   expectations under the law of the stopped history.
+* `Learning.hittingAfter_sigmaHistory_eq_zero_iff`: a stopping rule stops before the first round
+  exactly when it contains the empty history.
 * `Learning.stoppedHistMeasure_setOf_fst_eq`: the law of the history stopped by the rule
   `{x | x.1 = n}`, which stops after exactly `n` rounds, is the law of the history of the first
   `n` rounds; `Learning.stoppedHistMeasure_setOf_fst_eq_image_sigmaMk` reads it on an event of
@@ -709,6 +711,16 @@ lemma fst_stoppedValue_sigmaHistory (τ : Ω → WithTop ℕ) (ω : Ω) :
 lemma hittingAfter_sigmaHistory_setOf_fst_eq (n : ℕ) (ω : Ω) :
     hittingAfter (sigmaHistory O X Y) {x | x.1 = n} 0 ω = n :=
   hittingAfter_eq_coe_iff.2 ⟨n.zero_le, fst_sigmaHistory n ω, fun _ hj ↦ hj.2.ne⟩
+
+/-- The stopping rule `S` stops before the first round exactly when it contains the empty
+history. -/
+@[simp]
+lemma hittingAfter_sigmaHistory_eq_zero_iff :
+    hittingAfter (sigmaHistory O X Y) S 0 ω = 0 ↔
+      (⟨0, default⟩ : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) ∈ S := by
+  -- the `0` of `WithTop ℕ` is the coercion of the natural number `0`
+  refine (hittingAfter_eq_coe_iff (i := 0)).trans ?_
+  simp [sigmaHistory_apply, history_zero]
 
 /-- The history stopped by the stopping rule `{x | x.1 = n}` is the history of the first `n`
 rounds. -/
