@@ -181,7 +181,7 @@ theorem pi_mem_effectiveSet_sampleNull_of_convex (hS₁ : ∀ P ∈ S₁, P univ
     have h0 : (Measure.pi fun _ : Fin n ↦ (0 : Measure 𝓧)) = 0 := by
       rw [← Measure.measure_univ_eq_zero, Measure.pi_univ]
       simp [hn]
-    simp [h0, mem_effectiveSet_iff]
+    simp [h0]
   -- otherwise some test of level `α` has a larger expectation than `α`
   by_contra h
   obtain ⟨α, -, -, φ, hφ, hα⟩ := (exists_powered_test_iff _).2 h
