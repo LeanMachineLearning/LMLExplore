@@ -6,8 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.SpecificLimits.Normed
-public import LMLExplore.Identification.SuccessiveRejects
+public import LMLExplore.Data.Finset.RoundRobin
+public import LMLExplore.Identification.Complexity
+public import LMLExplore.Identification.PhasedElimination
 public import LMLExplore.Identification.Task.RealLaws
+public import LMLExplore.MeasureTheory.Order.MeasurableArg
 public import Mathlib.Algebra.Order.Field.GeomSum
 public import Mathlib.Analysis.SpecificLimits.Basic
 
@@ -102,7 +105,7 @@ In the namespace `LMLExplore.Identification`:
 
 All the arms of a phase are pulled the same number of times during the phase, so the eliminations
 compare the sums of rewards during the phase. Ties are broken by LML's `argmin`, through
-`SuccessiveRejects.eliminated`. The surviving arms are pulled in the round robin
+`Finset.argminOfReal`. The surviving arms are pulled in the round robin
 `Finset.roundRobinOn`, and the output rule is `roundRobinOn · 0`, the only element of the final
 active set. The length `#S * t j` of phase `j` only depends on its index, since its active set `S`
 has `armsCount K j` arms, so that the phases start at the same rounds `phaseEnd K t j` along every
@@ -134,16 +137,13 @@ open scoped ENNReal NNReal
 
 namespace LMLExplore.Identification.MedianElimination
 
-open SuccessiveRejects (eliminated eliminated_mem eliminated_congr
-  le_of_mem_of_notMem_erase_eliminated measurable_eliminated)
-
 variable {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
 
 /-! ### Halving a set of arms -/
 
 /-- The step of the halving: remove from `T` an arm with the smallest value `x`. -/
 private noncomputable def halveStep (x : α → ℝ) (T : Finset α) : Finset α :=
-  T.erase (eliminated T x)
+  T.erase (argminOfReal T x)
 
 /-- The arms of `S` that survive the halving by the values `x`: the `⌊#S / 2⌋` arms of `S` with the
 smallest values are removed, one at a time, so that `#S - ⌊#S / 2⌋` arms remain. -/
@@ -164,7 +164,7 @@ private lemma card_iterate_halveStep (S : Finset α) (x : α → ℝ) {n : ℕ} 
   | succ n ih =>
     have ih := ih (by omega)
     rw [Function.iterate_succ_apply', halveStep,
-      card_erase_of_mem (eliminated_mem (card_pos.1 (by omega)) _), ih]
+      card_erase_of_mem (argminOfReal_mem (card_pos.1 (by omega)) _), ih]
     omega
 
 /-- An arm removed by the first `n` steps of the halving has a value at most that of every arm
@@ -176,7 +176,7 @@ private lemma le_of_notMem_iterate_halveStep {S : Finset α} {x : α → ℝ} {n
   | succ n ih =>
     rw [Function.iterate_succ_apply', halveStep] at ha' hb
     by_cases han : a ∈ (halveStep x)^[n] S
-    · exact le_of_mem_of_notMem_erase_eliminated han ha' (mem_of_mem_erase hb)
+    · exact le_of_mem_of_notMem_erase_argminOfReal han ha' (mem_of_mem_erase hb)
     · exact ih han (mem_of_mem_erase hb)
 
 private lemma iterate_halveStep_congr {S : Finset α} {x y : α → ℝ} (h : ∀ a ∈ S, x a = y a)
@@ -185,7 +185,7 @@ private lemma iterate_halveStep_congr {S : Finset α} {x y : α → ℝ} (h : �
   | zero => simp
   | succ n ih =>
     rw [Function.iterate_succ_apply', Function.iterate_succ_apply', ih, halveStep, halveStep,
-      eliminated_congr fun a ha ↦ h a (iterate_halveStep_subset S y n ha)]
+      argminOfReal_congr fun a ha ↦ h a (iterate_halveStep_subset S y n ha)]
 
 lemma halve_subset (S : Finset α) (x : α → ℝ) : halve S x ⊆ S := iterate_halveStep_subset S x _
 
@@ -211,7 +211,7 @@ lemma measurable_halve [MeasurableSpace α] [MeasurableSingletonClass α] (S : F
     | succ n ih =>
       simp_rw [Function.iterate_succ_apply', halveStep, erase_eq]
       exact ih.sdiff_finset ((measurable_of_countable fun a : α ↦ ({a} : Finset α)).comp
-        (measurable_eliminated.comp (ih.prodMk measurable_id)))
+        (measurable_argminOfReal.comp (ih.prodMk measurable_id)))
   exact h_step _
 
 /-! ### Phases -/
