@@ -99,6 +99,9 @@ else: no domination, convexity or compactness.
   null `{P}` of a measure of mass at most one is `n * klIntegral Q₁ P`.
 * `ProbabilityTheory.bipolarRate_singleton`: for a simple null `{P}`, the bipolar rate is
   `klDiv Q₁ P`.
+* `ProbabilityTheory.bipolarRate_dirac`: at the point mass at `x`, on a space with measurable
+  singletons and against a null of σ-finite measures, the bipolar rate is
+  `log (1 / ⨆ P ∈ S₁, P {x})`.
 * `ProbabilityTheory.le_bipolarRate_of_tendsto`: a lower bound on the bipolar rate from real lower
   bounds on `maxLogGrowth Q₁ S₁ (n + 1)` whose quotients by `n + 1` converge.
 * `ProbabilityTheory.log_inv_le_bipolarRate_of_forall_le_maxLogGrowth`: for `ε ≤ 1`, the lower
@@ -589,6 +592,24 @@ theorem bipolarRate_singleton (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁
   refine le_antisymm (bipolarRate_le_klDiv Q₁ (Set.mem_singleton P)) ?_
   rw [← maxEPower_singleton_eq_klDiv, ← maxLogGrowth_one]
   exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
+
+/-- **The bipolar rate at a point mass** at `x`, on a space with measurable singletons and against a
+null of σ-finite measures, is `log (1 / c)`, where `c` is the supremum of the masses that the
+members of the null give to `x`. -/
+theorem bipolarRate_dirac [MeasurableSingletonClass 𝓧] (x : 𝓧) (hS₁ : ∀ P ∈ S₁, SigmaFinite P) :
+    bipolarRate (Measure.dirac x) S₁ = ENNReal.log (⨆ P ∈ S₁, P {x})⁻¹ := by
+  refine le_antisymm ?_ ?_
+  · simp_rw [ENNReal.inv_iSup, ← ENNReal.logOrderIso_apply, OrderIso.map_iInf]
+    refine le_iInf₂ fun P hP ↦ ?_
+    have := hS₁ P hP
+    -- against the simple null `{P}`, the growth of `n` observations is `n * log (P {x})⁻¹`
+    refine (bipolarRate_anti (Set.singleton_subset_iff.2 hP)).trans
+      (bipolarRate_le_iff.2 fun n _ ↦ ?_)
+    rw [maxLogGrowth_def, sampleNull_singleton, ← Measure.infinitePi_eq_pi,
+      Measure.infinitePi_dirac, maxEPower_dirac]
+    simp [ENNReal.logOrderIso_apply, ENNReal.log_inv, ENNReal.log_pow]
+  · rw [← maxEPower_dirac, ← maxLogGrowth_one]
+    exact maxLogGrowth_one_le_bipolarRate _ S₁
 
 /-- A real lower bound on the growth of `n + 1` observations, divided by `n + 1`, that converges
 to `L` gives the lower bound `L` on the bipolar rate. -/

@@ -107,6 +107,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.maxEPower_singleton`: the simple null, `maxEPower Q {P} = klIntegral Q P` for
   `P` of mass at most one, and `ProbabilityTheory.maxEPower_singleton_eq_klDiv`, its value
   `klDiv Q P` for a probability measure `P`.
+* `ProbabilityTheory.maxEPower_dirac`: at the point mass at `x`, on a space with measurable
+  singletons, the largest e-power is `log (1 / ⨆ P ∈ S, P {x})`, for every null.
 * `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
   expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
   averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
@@ -345,6 +347,26 @@ theorem maxEPower_empty [NeZero Q] : maxEPower Q ∅ = ⊤ := by
 @[simp]
 theorem maxEPower_zero_measure (S : Set (Measure Ω)) : maxEPower 0 S = 0 :=
   maxUtility_zero_measure S logUtility
+
+/-- The largest e-power at the point mass at `x`, on a space with measurable singletons, is
+`log (1 / c)`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure Ω)) :
+    maxEPower (Measure.dirac x) S = ENNReal.log (⨆ P ∈ S, P {x})⁻¹ := by
+  set c := ⨆ P ∈ S, P {x}
+  refine le_antisymm (maxEPower_le_iff.2 fun X hX ↦ ?_) ?_
+  · rw [eintegral_dirac, ENNReal.log_le_log_iff, ENNReal.le_inv_iff_mul_le]
+    simp_rw [c, ENNReal.mul_iSup]
+    refine iSup₂_le fun P hP ↦ ?_
+    calc X x * P {x} = ∫⁻ ω in {x}, X ω ∂P := (lintegral_singleton _ _).symm
+    _ ≤ ∫⁻ ω, X ω ∂P := setLIntegral_le_lintegral _ _
+    _ ≤ 1 := hX.lintegral_le_one hP
+  · -- the e-variable `𝟙{x} / c` attains the bound
+    have hX : IsEVar (({x} : Set Ω).indicator fun _ ↦ c⁻¹) S := by
+      refine ⟨measurable_const.indicator (measurableSet_singleton x), fun P hP ↦ ?_⟩
+      rw [lintegral_indicator_const (measurableSet_singleton x)]
+      exact (mul_le_mul_right (le_iSup₂ (f := fun P _ ↦ P {x}) P hP) _).trans
+        (ENNReal.inv_mul_le_one _)
+    simpa [eintegral_dirac] using hX.eintegral_log_le_maxEPower (Measure.dirac x)
 
 /-- `maxEPower` is antitone in the null. -/
 @[gcongr]
