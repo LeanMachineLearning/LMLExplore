@@ -36,18 +36,21 @@ mass less than one.
   closure is the set of the measures whose masses of points are the limits of those of a sequence
   of members of `S`.
 * `ProbabilityTheory.pointwiseClosure_pointwiseClosure`: the pointwise closure is idempotent.
-* `ProbabilityTheory.isCompact_image_pointwiseClosure`,
-  `ProbabilityTheory.exists_mem_pointwiseClosure_tendsto_subseq`: the pointwise closure is compact,
-  and on a countable space every sequence of members of `S` has a subsequence that converges to one
-  of its members, for the masses of the points.
+* `ProbabilityTheory.isCompact_image_pointwiseClosure`: on a space with measurable singletons, the
+  masses of the points of the members of the pointwise closure form a compact subset of
+  `𝓧 → ℝ≥0∞`.
+* `ProbabilityTheory.exists_mem_pointwiseClosure_tendsto_subseq`: on a countable space with
+  measurable singletons, every sequence of members of `S` has a subsequence whose masses of points
+  converge to those of a member of the pointwise closure.
 * `ProbabilityTheory.measure_univ_le_of_mem_pointwiseClosure`: on a countable space with
   measurable singletons, the members of the pointwise closure of a set of measures of mass at most
   `c` have mass at most `c`.
 * `ProbabilityTheory.isFiniteMeasure_of_mem_pointwiseClosure`: for a finite bound `c`, they are
   finite measures.
 * `ProbabilityTheory.measure_univ_eq_of_mem_pointwiseClosure`,
-  `ProbabilityTheory.isProbabilityMeasure_of_mem_pointwiseClosure`: on a finite space, the pointwise
-  closure of a set of measures of mass `c`, or of probability measures, consists of such measures.
+  `ProbabilityTheory.isProbabilityMeasure_of_mem_pointwiseClosure`: on a finite space
+  with measurable singletons, the pointwise closure of a set of measures of mass `c`, or of
+  probability measures, consists of such measures.
 * `ProbabilityTheory.measurableSet_pointwiseClosure`: on a countable space with measurable
   singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
@@ -58,10 +61,17 @@ mass less than one.
 The closure is taken among all measures, with no condition on their masses. It is meant for a
 countable space, where a measure is determined by the masses of its points and the product
 topology of `𝓧 → ℝ≥0∞` is first countable; the bound on the masses also asks for measurable
-singletons, for the mass of a measure to be the sum of the masses of its points. The definition
-and its first lemmas are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
-(commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, which formalizes
-[DS26, Theorem 4.14], rewritten on the API of LMLExplore.
+singletons, for the mass of a measure to be the sum of the masses of its points. The compactness
+asks for them too, on any space, for every function `𝓧 → ℝ≥0∞` to give the masses of the points of
+a measure.
+
+The definition and its first lemmas are adapted from
+`EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
+`RemyDegenne/evalues_research`, which formalizes [DS26, Theorem 4.14], rewritten on the API of
+LMLExplore. The converging subsequences and the results on finite spaces are adapted from
+`EValuesResearch/ForLMLExplore/EValues/Null/PointwiseClosure.lean` (commit `7eebb86`) in the same
+project, which has them for sets of probability measures on a finite alphabet, the subsequences
+with real masses.
 
 ## References
 
@@ -111,14 +121,20 @@ theorem pointwiseClosure_empty : pointwiseClosure (∅ : Set (Measure 𝓧)) = �
   ext R
   simp [mem_pointwiseClosure_iff]
 
+/-- The masses of the points of the members of the pointwise closure of `S` are in the closure of
+those of the members of `S`. It is an equality on a space with measurable singletons
+(`image_pointwiseClosure`). -/
+theorem image_pointwiseClosure_subset :
+    (fun (R : Measure 𝓧) x ↦ R {x}) '' pointwiseClosure S ⊆ closure ((fun P x ↦ P {x}) '' S) :=
+  image_subset_iff.2 fun _ hR ↦ mem_pointwiseClosure_iff.1 hR
+
 /-- The pointwise closure is closed for the pointwise closure. -/
 @[simp]
 theorem pointwiseClosure_pointwiseClosure :
     pointwiseClosure (pointwiseClosure S) = pointwiseClosure S := by
-  refine Subset.antisymm (fun R hR ↦ ?_) subset_pointwiseClosure
-  have h : (fun P x ↦ P {x}) '' pointwiseClosure S ⊆ closure ((fun P x ↦ P {x}) '' S) :=
-    image_subset_iff.2 fun _ hP ↦ hP
-  exact closure_minimal h isClosed_closure hR
+  refine Subset.antisymm (fun R hR ↦ mem_pointwiseClosure_iff.2 ?_) subset_pointwiseClosure
+  exact closure_minimal image_pointwiseClosure_subset isClosed_closure
+    (mem_pointwiseClosure_iff.1 hR)
 
 /-- On a space with measurable singletons, every point of the closure of the masses of points of the
 members of `S` consists of the masses of the points of a measure, a member of the pointwise
@@ -126,7 +142,7 @@ closure. -/
 theorem image_pointwiseClosure [MeasurableSingletonClass 𝓧] :
     (fun (R : Measure 𝓧) x ↦ R {x}) '' pointwiseClosure S =
       closure ((fun P x ↦ P {x}) '' S) := by
-  refine Subset.antisymm (image_subset_iff.2 fun _ hR ↦ hR) fun r hr ↦ ?_
+  refine Subset.antisymm image_pointwiseClosure_subset fun r hr ↦ ?_
   have h : (fun x ↦ Measure.sum (fun a ↦ r a • Measure.dirac a) {x}) = r :=
     funext fun _ ↦ Measure.sum_smul_dirac_singleton
   exact ⟨_, mem_pointwiseClosure_iff.2 (by rwa [h]), h⟩
