@@ -8,7 +8,7 @@ module
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 
 /-!
-# Measurability of semicontinuous and monotone functions on a set, and of lower tails
+# Measurability of semicontinuous and monotone functions on a set, and masses of intervals
 
 A function `f` that is upper semicontinuous on a set `s` is measurable along every measurable map
 `g` with values in `s`: `f ∘ g` is measurable. This extends `UpperSemicontinuous.measurable` from
@@ -18,7 +18,8 @@ A function that is monotone, or antitone, on a measurable set, and equal to a me
 outside of this set, is measurable. This extends `Monotone.measurable` and `Antitone.measurable`
 from the whole space to a set.
 
-The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, hence measurable.
+The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, hence measurable. The
+points `x > a` with `μ (a, x] = 0` form a null set.
 
 ## Main statements
 
@@ -29,6 +30,7 @@ The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, he
   measurable.
 * `MeasureTheory.measurable_measure_Iic`: `x ↦ μ (Iic x)` is measurable, for every measure `μ` on a
   linear order with an order-closed topology whose open sets are measurable.
+* `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`.
 
 ## Implementation notes
 
@@ -81,5 +83,20 @@ theorem measurable_measure_Iic {β : Type*} [LinearOrder β] [TopologicalSpace �
     [OrderClosedTopology β] [MeasurableSpace β] [OpensMeasurableSpace β] (μ : Measure β) :
     Measurable fun x ↦ μ (Set.Iic x) :=
   Monotone.measurable fun _ _ h ↦ measure_mono (Set.Iic_subset_Iic.2 h)
+
+/-- For a measure `μ` on a linear order, `μ`-almost every `x > a` satisfies `μ (a, x] ≠ 0`. -/
+lemma ae_restrict_Ioi_measure_Ioc_ne_zero {α : Type*} [TopologicalSpace α] [LinearOrder α]
+    [OrderTopology α] [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
+    (μ : Measure α) (a : α) : ∀ᵐ x ∂(μ.restrict (Set.Ioi a)), μ (Set.Ioc a x) ≠ 0 := by
+  rw [ae_restrict_iff' measurableSet_Ioi, ae_iff]
+  refine measure_null_of_locally_null _ fun x hx ↦ ?_
+  have hx : a < x ∧ μ (Set.Ioc a x) = 0 := by simpa using hx
+  by_cases h : ∃ y, x < y ∧ μ (Set.Ioc a y) = 0
+  · obtain ⟨y, hxy, hy⟩ := h
+    exact ⟨Set.Ioc a y, mem_nhdsWithin_of_mem_nhds (Ioc_mem_nhds hx.1 hxy), hy⟩
+  · refine ⟨Set.Ioc a x, ?_, hx.2⟩
+    filter_upwards [self_mem_nhdsWithin] with y hy
+    have hy : a < y ∧ μ (Set.Ioc a y) = 0 := by simpa using hy
+    exact ⟨hy.1, not_lt.1 fun hlt ↦ h ⟨y, hlt, hy.2⟩⟩
 
 end MeasureTheory
