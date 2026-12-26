@@ -495,7 +495,8 @@ lemma truncHist_truncHist (M N : ℕ) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
     truncHist M (truncHist N h) = truncHist (min M N) h := by
   obtain ⟨n, x⟩ := h
   have hmin : min M (min N n) = min (min M N) n := (min_assoc M N n).symm
-  exact Sigma.ext hmin ((Fin.heq_fun_iff hmin).2 fun i ↦ rfl)
+  simp only [truncHist_def]
+  exact Sigma.ext hmin ((Fin.heq_fun_iff hmin).2 fun i ↦ by simp [Fin.take_apply, Fin.castLE])
 
 /-- The truncation of histories of variable length is measurable. -/
 @[fun_prop]

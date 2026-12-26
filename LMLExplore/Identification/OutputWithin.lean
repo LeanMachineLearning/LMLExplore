@@ -223,6 +223,9 @@ theorem map_restrict_runMeasure_eq_compProd_outputWithin (A : IdentAlg 𝓞 𝓐
         IT.measurable_action IT.measurable_feedback).prodMk (IT.measurable_hist n))
       fun _ ↦ inferInstance
   rw [← fst_runMeasure A env, Measure.fst, Measure.map_map (IT.measurable_hist n) measurable_fst]
+  -- By definition, `IT.hist` is the history of the canonical processes, and the history, the
+  -- stopping time and the stopped history of these processes composed with `Prod.fst` are, at `p`,
+  -- those of the canonical processes at `p.1`.
   exact IdentAlg.map_restrict_stoppingTime_le_eq_compProd_outputWithin
     (O := fun n (p : (ℕ → Round 𝓞 𝓐 𝓨) × 𝓓) ↦ IT.obs n p.1) (X := fun n p ↦ IT.action n p.1)
     (Y := fun n p ↦ IT.feedback n p.1) (fun n ↦ (IT.measurable_obs n).comp measurable_fst)

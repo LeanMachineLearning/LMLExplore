@@ -74,12 +74,14 @@ lemma stopped_def (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 �
     h.stopped S = truncHist (h.stopRound S) ⟨n, h⟩ :=
   (rfl)
 
-lemma stopRound_le (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) : h.stopRound S ≤ n :=
-  hittingBtwn_le h
+lemma stopRound_le (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) : h.stopRound S ≤ n := by
+  rw [stopRound_def]
+  exact hittingBtwn_le h
 
 lemma stopRound_le_of_mem {m : ℕ} (hm : truncHist m ⟨n, h⟩ ∈ S) : h.stopRound S ≤ m := by
   rcases le_total m n with hmn | hmn
-  · exact hittingBtwn_le_of_mem (Nat.zero_le m) hmn hm
+  · rw [stopRound_def]
+    exact hittingBtwn_le_of_mem (Nat.zero_le m) hmn hm
   · exact (stopRound_le S h).trans hmn
 
 /-- The stopping rule `S` stops along `h` if and only if some prefix of `h` belongs to `S`. -/
@@ -98,8 +100,11 @@ lemma stopped_notMem_iff : h.stopped S ∉ S ↔ h ∈ notStoppedSet S n := by
 
 /-- The stopping rule stops along `h`, or the round `h.stopRound S` is the last one. -/
 lemma stopRound_eq_or_stopped_mem (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) :
-    h.stopRound S = n ∨ h.stopped S ∈ S :=
-  (stopRound_le S h).eq_or_lt.imp_right hittingBtwn_mem_set_of_hittingBtwn_lt
+    h.stopRound S = n ∨ h.stopped S ∈ S := by
+  refine (stopRound_le S h).eq_or_lt.imp_right fun hlt ↦ ?_
+  rw [stopRound_def] at hlt
+  rw [stopped_def, stopRound_def]
+  exact hittingBtwn_mem_set_of_hittingBtwn_lt hlt
 
 /-- The stopped prefix of `h` has `h.stopRound S` rounds. -/
 @[simp]
@@ -128,11 +133,11 @@ lemma stopRound_history (O : ℕ → Ω → 𝓞) (X : ℕ → Ω → 𝓐) (Y :
       min (n : WithTop ℕ) (hittingAfter (sigmaHistory O X Y) S 0 ω) := by
   refine le_antisymm (le_min (WithTop.coe_le_coe.2 (stopRound_le _ _)) ?_) ?_
   · by_contra! hlt
-    obtain ⟨m, hm⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_lt hlt)
-    have hmem := hittingAfter_mem_set_of_ne_top
-      (hm ▸ WithTop.coe_ne_top : hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤)
-    rw [← hm] at hlt hmem
-    have hmn : m < (history O X Y n ω).stopRound S := WithTop.coe_lt_coe.1 hlt
+    obtain ⟨m, hm⟩ := WithTop.exists_eq_natCast_of_ne_top (ne_top_of_lt hlt)
+    have hmem := hittingAfter_mem_set_of_ne_top (ne_top_of_lt hlt)
+    rw [hm, WithTop.untopA_natCast] at hmem
+    rw [hm] at hlt
+    have hmn : m < (history O X Y n ω).stopRound S := Nat.cast_lt.1 hlt
     refine hmn.not_ge (stopRound_le_of_mem ?_)
     rw [truncHist_mk_history_of_le (hmn.le.trans (stopRound_le _ _))]
     exact hmem
