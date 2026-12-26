@@ -15,9 +15,10 @@ import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Basic.ENNReal.Floor
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.ConditionalProbability
+import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
-# Lebesgue integral of a `WithTop ℕ`-valued function
+# Lebesgue integral of a `WithTop ℕ`-valued function, and of a sum up to it
 
 A random time, such as a stopping time of a filtration indexed by `ℕ`, takes values in `WithTop ℕ`
 with its Borel σ-algebra. The expectation of such an `f` is the sum of its tail probabilities:
@@ -46,6 +47,10 @@ The generating function `∫_{f < ∞} r ^ f ∂μ` of `f`, for `r < 1`, is the 
 `∑ t, (1 - r) r ^ t μ {f ≤ t}` (summation by parts). A random time with `μ {f ≤ t} ≤ t / γ` for
 every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, therefore has
 `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` [Ram26, proof of Proposition 4.7].
+
+The integral of a sum `∑ t < f, g t` up to an almost everywhere finite random time `f` is the series
+over `t` of the integrals of `g t` on the events `{t < f}`. If `g t ≤ C` for every `t`, it is at
+most `C ∫⁻ f ∂μ`.
 
 ## Main statements
 
@@ -80,6 +85,11 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`, and
   `MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one`: `∫_{f < ∞} γ (1 - r) / r * r ^ f ∂μ ≤ 1`
   for `r ∈ (0, 1)`.
+* `MeasureTheory.lintegral_sum_range_toNat_eq_tsum`:
+  `∫⁻ ∑ t < f, g t ∂μ = ∑' t, ∫⁻_{t < f} g t ∂μ` for an almost everywhere finite a.e.-measurable `f`
+  and functions `g t` that are a.e.-measurable on `{t < f}`.
+* `MeasureTheory.lintegral_sum_range_toNat_le_mul`: if almost everywhere `g t ≤ C` for every `t`,
+  then `∫⁻ ∑ t < f, g t ∂μ ≤ C ∫⁻ f ∂μ`.
 
 ## Implementation notes
 
@@ -120,11 +130,17 @@ where it is stated for probability measures.
 
 public section
 
-open scoped ENNReal ProbabilityTheory
+open scoped ENNReal NNReal ProbabilityTheory
 
 namespace MeasureTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {f : Ω → WithTop ℕ}
+
+/-- The set where an a.e.-measurable function with values in `WithTop ℕ` exceeds a natural number is
+null measurable. -/
+private lemma nullMeasurableSet_natCast_lt (hf : AEMeasurable f μ) (t : ℕ) :
+    NullMeasurableSet {ω | (t : WithTop ℕ) < f ω} μ :=
+  hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (t : WithTop ℕ)))
 
 /-- **Tail-sum formula** (discrete layer cake formula): the integral of an a.e.-measurable
 function with values in `WithTop ℕ` is the sum of the measures of the sets where it exceeds each
@@ -233,9 +249,7 @@ lemma exists_measure_lt_ne_zero_and_cond_le (hf : AEMeasurable f μ) {n : ℕ} {
   have hn : n ≠ 0 := by
     rintro rfl
     have hnull : μ[{ω | f ω ≤ (k₀ + 0 : ℕ)} | {ω | (k₀ : WithTop ℕ) < f ω}] = 0 := by
-      have hlt : NullMeasurableSet {ω | (k₀ : WithTop ℕ) < f ω} μ :=
-        hf.nullMeasurableSet_preimage (.of_discrete (s := Set.Ioi (k₀ : WithTop ℕ)))
-      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ hlt
+      simpa [ae_iff] using ProbabilityTheory.ae_cond_mem₀ (nullMeasurableSet_natCast_lt hf k₀)
     exact (hcon k₀ hk₀).ne_bot hnull
   -- Step 3: the measures of the sets `{k n < f}` decrease geometrically, with ratio `1 - ε`
   have hstep (k : ℕ) : μ {ω | ((k + n : ℕ) : WithTop ℕ) < f ω} ≤
@@ -393,5 +407,35 @@ lemma setLIntegral_ofReal_mul_pow_toNat_le_one (hf : AEMeasurable f μ) {γ r : 
     not_false_eq_true, ENNReal.toReal_one]
   have : 1 - r ≠ 0 := by linarith
   field_simp
+
+/-- **Integral of a sum up to a random time.** For an a.e.-measurable, almost everywhere finite `f`
+with values in `WithTop ℕ` and functions `g t` with values in `[0, ∞]` that are a.e.-measurable on
+`{t < f}`, the integral of `∑ t < f, g t` is the series of the integrals of `g t` on `{t < f}`. -/
+theorem lintegral_sum_range_toNat_eq_tsum (hf : AEMeasurable f μ) (hf_top : ∀ᵐ ω ∂μ, f ω ≠ ⊤)
+    {g : ℕ → Ω → ℝ≥0∞} (hg : ∀ t, AEMeasurable (g t) (μ.restrict {ω | (t : WithTop ℕ) < f ω})) :
+    ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (f ω)), g t ω ∂μ =
+      ∑' t : ℕ, ∫⁻ ω in {ω | (t : WithTop ℕ) < f ω}, g t ω ∂μ := by
+  have hs := nullMeasurableSet_natCast_lt hf
+  simp_rw [← lintegral_indicator₀ (hs _)]
+  rw [← lintegral_tsum fun t ↦ (aemeasurable_indicator_iff₀ (hs t)).2 (hg t)]
+  exact lintegral_congr_ae (hf_top.mono fun ω hω ↦
+    (LMLExplore.tsum_indicator_natCast_lt_eq_sum_range hω fun t ↦ g t ω).symm)
+
+/-- **Bounded functions up to a random time.** If almost everywhere `g t ≤ C` for every `t`, the
+integral of the sum of the `g t` over `t < f` is at most `C` times the integral of `f`, for any `f`
+with values in `WithTop ℕ`, measurable or not. -/
+lemma lintegral_sum_range_toNat_le_mul {g : ℕ → Ω → ℝ≥0∞} {C : ℝ≥0}
+    (hg : ∀ᵐ ω ∂μ, ∀ t, g t ω ≤ C) (f : Ω → WithTop ℕ) :
+    ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (f ω)), g t ω ∂μ ≤
+      C * ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+  rw [← lintegral_const_mul' _ _ ENNReal.coe_ne_top]
+  refine lintegral_mono_ae (hg.mono fun ω hω ↦ ?_)
+  calc ∑ t ∈ Finset.range (ENat.toNat (f ω)), g t ω
+  _ ≤ (ENat.toNat (f ω) : ℝ≥0∞) * C := by
+    simpa using Finset.sum_le_card_nsmul (Finset.range (ENat.toNat (f ω))) _ _ fun t _ ↦ hω t
+  _ ≤ C * ENat.toENNReal (f ω) := by
+    rw [mul_comm]
+    gcongr
+    exact_mod_cast ENat.toENNReal_mono (ENat.natCast_toNat_le_self (f ω))
 
 end MeasureTheory

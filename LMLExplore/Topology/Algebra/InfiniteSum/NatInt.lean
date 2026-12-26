@@ -14,8 +14,9 @@ import LMLExplore.Data.ENat.Basic
 
 ## Main statements
 
-* `LMLExplore.tsum_indicator_natCast_lt_eq_sum_range`: for a finite `n : WithTop ℕ`, the series of
-  `f` restricted to `{t : ℕ | t < n}` is the finite sum `∑ t ∈ range (ENat.toNat n), f t`.
+* `LMLExplore.hasSum_indicator_natCast_lt`, `LMLExplore.tsum_indicator_natCast_lt_eq_sum_range`: for
+  a finite `n : WithTop ℕ`, the series of `f` restricted to `{t : ℕ | t < n}` has the sum
+  `∑ t ∈ range (ENat.toNat n), f t`.
 * `HasSum.comp_nat_div`, `HasProd.comp_nat_div`: for `m ≠ 0`, if `∑ k, f k = a` then
   `∑ n, f (n / m) = m • a` (and `∏ n, f (n / m) = a ^ m`), as each `k` is the number `n / m` of
   complete blocks of `m` among the first `n` for `m` values of `n`.
@@ -27,15 +28,28 @@ open Finset
 
 namespace LMLExplore
 
+/-- For a finite `n : WithTop ℕ`, the set of the natural numbers `t < n` is
+`range (ENat.toNat n)`. -/
+private lemma setOf_natCast_lt_eq_coe_range {n : WithTop ℕ} (hn : n ≠ ⊤) :
+    {t : ℕ | (t : WithTop ℕ) < n} = range (ENat.toNat n) := by
+  obtain ⟨m, rfl⟩ := WithTop.exists_eq_natCast_of_ne_top hn
+  ext t
+  simp
+
+variable {E : Type*} [AddCommMonoid E] [TopologicalSpace E] {n : WithTop ℕ}
+
+/-- For a finite `n : WithTop ℕ`, the family `f` restricted to the natural numbers `t < n` has a
+sum, the finite sum of `f` over `range (ENat.toNat n)`. -/
+lemma hasSum_indicator_natCast_lt (hn : n ≠ ⊤) (f : ℕ → E) :
+    HasSum ({t : ℕ | (t : WithTop ℕ) < n}.indicator f) (∑ t ∈ range (ENat.toNat n), f t) := by
+  rw [setOf_natCast_lt_eq_coe_range hn, ← hasSum_subtype_iff_indicator]
+  exact Finset.hasSum _ f
+
 /-- For a finite `n : WithTop ℕ`, the series of `f` restricted to the natural numbers `t < n` is the
 finite sum of `f` over `range (ENat.toNat n)`. -/
-lemma tsum_indicator_natCast_lt_eq_sum_range {E : Type*} [AddCommMonoid E] [TopologicalSpace E]
-    {n : WithTop ℕ} (hn : n ≠ ⊤) (f : ℕ → E) :
+lemma tsum_indicator_natCast_lt_eq_sum_range (hn : n ≠ ⊤) (f : ℕ → E) :
     ∑' t : ℕ, {t : ℕ | (t : WithTop ℕ) < n}.indicator f t = ∑ t ∈ range (ENat.toNat n), f t := by
-  obtain ⟨m, rfl⟩ := WithTop.exists_eq_natCast_of_ne_top hn
-  rw [ENat.toNat_withTop_natCast, tsum_eq_sum (s := range m) fun t ht ↦ by
-    simp_all [Set.indicator]]
-  exact sum_congr rfl fun t ht ↦ by simp_all [Set.indicator]
+  rw [setOf_natCast_lt_eq_coe_range hn, ← _root_.tsum_subtype, Finset.tsum_subtype']
 
 end LMLExplore
 
