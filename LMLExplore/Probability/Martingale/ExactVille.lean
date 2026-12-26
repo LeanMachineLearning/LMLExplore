@@ -8,6 +8,8 @@ module
 public import LMLExplore.Probability.Martingale.Centering
 public import LMLExplore.Probability.Martingale.OptionalStopping
 
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+
 /-!
 # The exact Ville identity
 
@@ -61,6 +63,10 @@ rejects the null as soon as the evidence exceeds `α⁻¹`.
   is a function of the past at the time `m`.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_lt`: from an event of time `m` of
   positive finite measure on which `M m < c`, the supermartingale reaches `c` on a smaller part.
+* `ProbabilityTheory.IsENNSupermartingale.measure_exists_lintegral_min_div_le_le`: the values after
+  the time `m` of the bound of the extended Ville inequality, as a function of the level, at the
+  supermartingale itself are ever at most `α` with probability at most `α`, for a supermartingale
+  that is almost surely positive and finite at the time `m`.
 * `ProbabilityTheory.IsENNSupermartingale.measure_exists_le_le`,
   `ProbabilityTheory.IsTestSupermartingale.measure_exists_le_le`,
   `ProbabilityTheory.IsTestSupermartingale.measure_exists_inv_le_le`: Ville's inequality.
@@ -499,6 +505,39 @@ theorem measure_exists_le_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
   have h := hM.measure_inter_exists_le_le (m := 0) hP hc0 hc MeasurableSet.univ
   simp only [univ_inter, ge_iff_le, zero_le, true_and, Measure.restrict_univ] at h
   exact h.trans (ENNReal.div_le_div_right (lintegral_mono fun ω ↦ min_le_left _ _) c)
+
+/-- **The extended Ville inequality as a p-value.** Let `M` be an `ℝ≥0∞`-valued supermartingale
+under a measure `P` that is σ-finite on the filtration, and `m` a time at which `M m` is almost
+surely positive and finite. The bound of the extended Ville inequality at the level `c`,
+`G c = ∫⁻ ω, min (M m ω / c) 1 ∂P`, evaluated at the values `M n` for `n ≥ m`, is ever at most `α`
+with probability at most `α`. -/
+theorem measure_exists_lintegral_min_div_le_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
+    [SigmaFiniteFiltration P ℱ] (h0 : ∀ᵐ ω ∂P, M m ω ≠ 0) (htop : ∀ᵐ ω ∂P, M m ω ≠ ∞) (α : ℝ≥0∞) :
+    P {ω | ∃ n ≥ m, ∫⁻ ω', min (M m ω' / M n ω) 1 ∂P ≤ α} ≤ α := by
+  have hMm : AEMeasurable (M m) P := (hM.measurable m).aemeasurable
+  -- `c` is the smallest level at which the bound of the extended Ville inequality is at most `α`
+  set c := sInf {c | ∫⁻ ω, min (M m ω / c) 1 ∂P ≤ α}
+  have hcα : ∫⁻ ω, min (M m ω / c) 1 ∂P ≤ α :=
+    ((lowerSemicontinuous_lintegral_min_div hMm).isClosed_preimage α).sInf_mem
+      ⟨∞, by simp⟩
+  have hsub : {ω | ∃ n ≥ m, ∫⁻ ω', min (M m ω' / M n ω) 1 ∂P ≤ α} ⊆ {ω | ∃ n ≥ m, c ≤ M n ω} :=
+    fun ω ⟨n, hn, h⟩ ↦ ⟨n, hn, sInf_le h⟩
+  rcases eq_or_ne c 0 with hc0 | hc0
+  · -- at the level `0` the bound is the total mass
+    rw [hc0, lintegral_min_div_zero hMm, measure_congr (eventuallyEqSet_univ.2 h0)] at hcα
+    exact (measure_mono (subset_univ _)).trans hcα
+  rcases eq_or_ne c ∞ with hc | hc
+  · -- the supermartingale stays finite after the time `m`
+    refine (measure_eq_zero_iff_ae_notMem.2 ?_).trans_le zero_le
+    filter_upwards [hM.ae_lt_top_of_lt_top hP, htop] with ω hω hωm h
+    obtain ⟨n, hn, hcn⟩ := hsub h
+    exact ((hω m hωm.lt_top n hn).trans_eq hc.symm).not_ge hcn
+  calc P {ω | ∃ n ≥ m, ∫⁻ ω', min (M m ω' / M n ω) 1 ∂P ≤ α}
+      ≤ P {ω | ∃ n ≥ m, c ≤ M n ω} := measure_mono hsub
+    _ ≤ (∫⁻ ω, min (M m ω) c ∂P) / c := by
+      simpa using hM.measure_inter_exists_le_le hP hc0 hc (m := m) MeasurableSet.univ
+    _ = ∫⁻ ω, min (M m ω / c) 1 ∂P := lintegral_min_const_div _ hc0 hc
+    _ ≤ α := hcα
 
 end IsENNSupermartingale
 

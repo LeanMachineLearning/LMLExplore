@@ -78,7 +78,8 @@ and the sequential constraint null is that of the constraint null, with integrab
   the set-integral form.
 * `ProbabilityTheory.mem_sequentialNull_iff_exists_hasCondLaws`: for an adapted sequence of
   observations, the measures under which it has conditional laws (`ProbabilityTheory.HasCondLaws`)
-  in the one-step nulls almost surely.
+  in the one-step nulls almost surely; `ProbabilityTheory.mem_sequentialNull_singleton_iff`: for
+  the one-step nulls `{G k ω}`, the measures under which it has the conditional laws `G k`.
 * `ProbabilityTheory.ae_mem_of_mem_sequentialNull`: under a member of the sequential null, the
   observations lie almost surely in every measurable set that carries the one-step nulls.
 * `ProbabilityTheory.mem_sequentialNull_of_indep`: a probability measure under which every
@@ -192,6 +193,16 @@ theorem mem_sequentialNull_iff_exists_hasCondLaws (hX : ∀ k, Measurable[ℱ (k
     refine ⟨κ, hκ, ?_⟩
     filter_upwards [hκG, hGS k] with ω h₁ h₂
     rwa [h₁]
+
+/-- For an adapted sequence of observations, `X k` being `ℱ (k + 1)`-measurable for every `k`, the
+sequential null of the one-step nulls `{G k ω}` is the set of the measures under which `X` has the
+conditional laws `G k`. -/
+theorem mem_sequentialNull_singleton_iff {G : ℕ → Ω → Measure 𝓧}
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) :
+    P ∈ sequentialNull (fun k ω ↦ {G k ω}) X ℱ ↔ HasCondLaws X G ℱ P := by
+  rw [mem_sequentialNull_iff_exists_hasCondLaws hX]
+  exact ⟨fun ⟨_, hH, h⟩ ↦ hH.congr fun k ↦ (h k).mono fun _ ↦ mem_singleton_iff.1,
+    fun h ↦ ⟨G, h, fun _ ↦ by simp⟩⟩
 
 /-- Under a member of the sequential null, the observation of round `k` lies almost surely in every
 measurable set that carries all the members of the one-step null `S₁ k ω`, for almost every `ω`. -/

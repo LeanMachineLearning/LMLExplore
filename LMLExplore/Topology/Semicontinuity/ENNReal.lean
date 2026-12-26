@@ -15,6 +15,9 @@ Multiplication by a finite constant `c : ℝ≥0∞` is continuous and monotone,
 and upper semicontinuity of functions to `ℝ≥0∞`. Rescaling a rate function of a large deviation
 principle by a positive weight uses the first, and rescaling a p-to-e calibrator the second.
 
+The quotient `a / c` is a lower semicontinuous function of its denominator `c : ℝ≥0∞`, for every
+numerator `a`, infinite or not.
+
 ## Main statements
 
 * `LowerSemicontinuousWithinAt.ennreal_const_mul`: if `f` is lower semicontinuous at `y` within `s`
@@ -23,6 +26,7 @@ principle by a positive weight uses the first, and rescaling a p-to-e calibrator
   `y ↦ c * f y` is lower semicontinuous.
 * `UpperSemicontinuous.ennreal_const_mul`: if `f` is upper semicontinuous and `c ≠ ∞`, then
   `y ↦ c * f y` is upper semicontinuous.
+* `ENNReal.lowerSemicontinuous_const_div`: `c ↦ a / c` is lower semicontinuous, for every `a`.
 -/
 
 public section
@@ -51,3 +55,18 @@ semicontinuous. -/
 theorem UpperSemicontinuous.ennreal_const_mul (hf : UpperSemicontinuous f) {c : ℝ≥0∞}
     (hc : c ≠ ∞) : UpperSemicontinuous fun y ↦ c * f y :=
   (ENNReal.continuous_const_mul hc).comp_upperSemicontinuous hf fun _ _ h ↦ by dsimp only; gcongr
+
+/-- The quotient `c ↦ a / c` is a lower semicontinuous function of the denominator `c : ℝ≥0∞`, for
+every numerator `a`, infinite or not. -/
+theorem ENNReal.lowerSemicontinuous_const_div (a : ℝ≥0∞) :
+    LowerSemicontinuous fun c : ℝ≥0∞ ↦ a / c := by
+  rcases eq_or_ne a ∞ with rfl | ha
+  · have h : (fun c : ℝ≥0∞ ↦ ∞ / c) = ({∞}ᶜ : Set ℝ≥0∞).indicator fun _ ↦ ∞ := by
+      ext c
+      rcases eq_or_ne c ∞ with rfl | hc
+      · simp
+      · simp [hc, ENNReal.top_div_of_ne_top]
+    rw [h]
+    exact isOpen_compl_singleton.lowerSemicontinuous_indicator zero_le
+  · simp_rw [div_eq_mul_inv]
+    exact ((ENNReal.continuous_const_mul ha).comp continuous_inv).lowerSemicontinuous
