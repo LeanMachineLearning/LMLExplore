@@ -52,9 +52,10 @@ at a stopping time `τ` has expectation at most `1` on the event that `τ` is fi
 * `LMLExplore.histLikelihoodRatio_succ`: the recursion `L_{n+1}(h) = L_n(h|_n) · ρ(a_n, y_n)`.
 * `LMLExplore.measurable_histLikelihoodRatio`: its measurability, for countably many arms.
 * `LMLExplore.measurable_prod_round`, `LMLExplore.measurable_prod_round_param`,
-  `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`: the measurability
-  of a product, also jointly in a parameter, and of a sum of a function of the rounds of a history,
-  and of the weighted log-likelihood ratio of an observation.
+  `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`,
+  `LMLExplore.measurable_sigma_sum_llr`: the measurability of a product, also jointly in a
+  parameter, and of a sum of a function of the rounds of a history, of the weighted log-likelihood
+  ratio of an observation, and of the log-likelihood ratio of a history.
 * `Learning.stepKernel_bandit_eq_withDensity`: if `ν a` has the density `g a` with respect to
   `ν₀ a` for every arm, the step kernel of a run against `ν` is the step kernel against `ν₀` with
   the density `g` of the action and the observation of the round.
@@ -211,6 +212,15 @@ lemma measurable_sum_mul_llr [Countable α] [MeasurableSingletonClass α] {ι : 
     Measurable fun p : α × 𝓨 ↦ ∑ k ∈ s, w k * llr (ν p.1) (κ k p.1) p.2 :=
   measurable_from_prod_countable_right fun a ↦
     Finset.measurable_sum _ fun k _ ↦ (measurable_llr (ν a) (κ k a)).const_mul (w k)
+
+/-- The log-likelihood ratio `∑_t log (dν(a_t) / dκ(a_t))(y_t)` of the observations of a history of
+variable length is measurable, for countably many arms. -/
+lemma measurable_sigma_sum_llr [Countable α] [MeasurableSingletonClass α] {𝓞 : Type*}
+    {m𝓞 : MeasurableSpace 𝓞} (ν κ : Kernel α 𝓨) :
+    Measurable fun x : Σ n : ℕ, Hist 𝓞 α 𝓨 n ↦
+      ∑ t, llr (ν (x.2 t).action) (κ (x.2 t).action) (x.2 t).feedback :=
+  measurable_sigma_sum_round (g := fun a ↦ llr (ν a) (κ a))
+    (measurable_from_prod_countable_right fun a ↦ measurable_llr (ν a) (κ a))
 
 end LMLExplore
 
