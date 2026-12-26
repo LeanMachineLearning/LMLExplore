@@ -38,7 +38,8 @@ nonnegative, because the members of the null have mean `0` and second moment at 
 For `σ2 > 0` and the `σ2`-sub-Gaussian null, `ψ l = σ2 l ^ 2 / 2` on `ℝ`, the largest probability
 of `[t, ∞)` is below Chernoff's bound `exp (-t ^ 2 / (2 σ2))` for every `t > 0`, below Cantelli's
 bound `σ2 / (σ2 + t ^ 2)` for every `t > 0` with `t ^ 2 ≠ σ2`, and equal to `1 / 2` at `t = √σ2`
-([EVR26, Note 56, Corollary 10.1] for `σ2 = 1`).
+([EVR26, Note 56, Corollary 10.1] for `σ2 = 1`). It is also the largest mass that the null gives to
+the point `t`, and to the point `-t`.
 
 ## Main statements
 
@@ -61,6 +62,8 @@ bound `σ2 / (σ2 + t ^ 2)` for every `t > 0` with `t ^ 2 ≠ σ2`, and equal to
   `ProbabilityTheory.iSup_measure_Ici_sqrt_subgaussianNull`: the comparison with the bounds of
   Chernoff and Cantelli for the `σ2`-sub-Gaussian null, `σ2 > 0` ([EVR26, Note 56,
   Corollary 10.1] for `σ2 = 1`).
+* `ProbabilityTheory.iSup_measure_singleton_subgaussianNull`: the supremum of `μ {x}` over the
+  `σ2`-sub-Gaussian null is the supremum of `μ [|x|, ∞)`.
 
 ## Implementation notes
 
@@ -767,6 +770,43 @@ theorem iSup_measure_Ici_sqrt_subgaussianNull (hσ2 : 0 < σ2) :
       rw [show l * -(1 / 2 * √(σ2 : ℝ) / (1 - 1 / 2)) = -(l * √(σ2 : ℝ)) by ring]
       linarith
   rw [hp, ENNReal.ofReal_div_of_pos two_pos, ENNReal.ofReal_one, ENNReal.ofReal_ofNat]
+
+/-- **Largest masses of points.** The supremum of the mass of a point `x` over the
+`σ2`-sub-Gaussian null is the supremum of the mass of the half-line `[|x|, ∞)`. -/
+theorem iSup_measure_singleton_subgaussianNull (σ2 : ℝ≥0) (x : ℝ) :
+    ⨆ μ ∈ subgaussianNull σ2, μ {x} = ⨆ μ ∈ subgaussianNull σ2, μ (Ici |x|) := by
+  -- by reflection, `x` can be replaced with `|x|`
+  have hneg (y : ℝ) : ⨆ μ ∈ subgaussianNull σ2, μ {y} ≤ ⨆ μ ∈ subgaussianNull σ2, μ {-y} :=
+    iSup₂_le fun μ hμ ↦ le_iSup₂_of_le _ (map_neg_mem_subgaussianNull hμ) <| by
+      rw [Measure.map_apply measurable_neg (measurableSet_singleton _)]
+      simp
+  have habs : ⨆ μ ∈ subgaussianNull σ2, μ {x} = ⨆ μ ∈ subgaussianNull σ2, μ {|x|} := by
+    rcases abs_choice x with h | h
+    · rw [h]
+    · rw [h]
+      exact (hneg x).antisymm (by simpa using hneg (-x))
+  rw [habs]
+  refine le_antisymm (iSup₂_mono fun μ _ ↦ measure_mono (by simp)) ?_
+  rcases (abs_nonneg x).eq_or_lt with hx | hx
+  · -- the point mass at `0`
+    rw [← hx]
+    refine (iSup₂_le fun μ hμ ↦ ?_).trans
+      (le_iSup₂_of_le _ (dirac_zero_mem_subgaussianNull σ2) (by simp : (1 : ℝ≥0∞) ≤ _))
+    have := isProbabilityMeasure_of_mem_subgaussianNull hμ
+    exact prob_le_one
+  rcases eq_zero_or_pos σ2 with rfl | hσ2
+  · -- the members of the null of variance `0` are carried by `0`
+    refine iSup₂_le fun μ hμ ↦ (le_of_eq ?_).trans zero_le
+    have h0 : ∀ᵐ y ∂μ, y = 0 := (mem_subgaussianNull_iff_hasSubgaussianMGF.1
+      hμ).2.ae_eq_zero_of_hasSubgaussianMGF_zero
+    refine measure_eq_zero_iff_ae_notMem.2 (h0.mono fun y hy ↦ ?_)
+    simpa [hy] using hx
+  · -- the extremal two-point law
+    obtain ⟨p, ⟨-, hp1⟩, hp, hsup, -, -⟩ := exists_subgaussianNull hσ2 hx
+    rw [hsup, ← meanZeroTwoPoint_singleton hx.ne' hp1.le]
+    refine le_iSup₂_of_le _ ?_ le_rfl
+    rw [subgaussianNull_eq_polarNull_inter]
+    exact ⟨hp, inferInstance⟩
 
 end Subgaussian
 

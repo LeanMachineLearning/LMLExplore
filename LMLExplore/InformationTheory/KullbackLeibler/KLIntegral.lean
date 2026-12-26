@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 public import Statlib.EValues.RIPr
 import LMLExplore.InformationTheory.KullbackLeibler.WithDensity
 import LMLExplore.Data.EReal.BigOperators
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.MeasurableSpace.EventuallyMeasurable
@@ -59,6 +60,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.coe_klDiv_eq_klIntegral_add_sub`:
   `klDiv μ ν = klIntegral μ ν + ν univ - μ univ`, with no absolute continuity or integrability
   hypothesis (both sides are then `⊤`).
+* `ProbabilityTheory.klIntegral_dirac_left`: for a σ-finite `ν`, the divergence from the point mass
+  at `x` to `ν` is `-log (ν {x})`.
 * `ProbabilityTheory.klIntegral_nonneg`: `0 ≤ klIntegral μ ν` when `ν univ ≤ μ univ`.
 * `ProbabilityTheory.eq_of_klIntegral_eq_zero`: for `ν univ ≤ μ univ`, `klIntegral μ ν = 0`
   implies `μ = ν`.
@@ -161,6 +164,23 @@ theorem klIntegral_self (μ : Measure Ω) [SigmaFinite μ] : klIntegral μ μ = 
 @[simp]
 theorem klIntegral_zero_right [NeZero μ] : klIntegral μ 0 = ⊤ :=
   klIntegral_of_not_ac fun h ↦ NeZero.ne μ (Measure.absolutelyContinuous_zero_iff.1 h)
+
+/-- The divergence from the point mass at `x` to a σ-finite measure `ν` is `-log (ν {x})`, infinite
+when `ν {x} = 0`. -/
+@[simp]
+theorem klIntegral_dirac_left [MeasurableSingletonClass Ω] (x : Ω) (ν : Measure Ω)
+    [SigmaFinite ν] : klIntegral (Measure.dirac x) ν = -ENNReal.log (ν {x}) := by
+  by_cases hx : ν {x} = 0
+  · rw [klIntegral_of_not_ac (Measure.dirac_absolutelyContinuous_iff.not_left.2 hx), hx]
+    simp
+  have hac : Measure.dirac x ≪ ν := Measure.dirac_absolutelyContinuous_iff.2 hx
+  have h : (Measure.dirac x).rnDeriv ν x = (ν {x})⁻¹ := by
+    refine ENNReal.eq_inv_of_mul_eq_one_left ?_
+    rw [← lintegral_singleton, Measure.setLIntegral_rnDeriv hac]
+    simp
+  rw [klIntegral_of_ac_of_integrable hac (integrable_dirac (by simp)), integral_dirac,
+    ENNReal.log_pos_real hx measure_singleton_lt_top.ne]
+  simp [llr, h]
 
 section KLIntegral
 

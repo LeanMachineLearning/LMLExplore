@@ -19,6 +19,7 @@ import LMLExplore.MeasureTheory.Integral.Prod
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.Topology.Instances.EReal.Lemmas
+import TauCeti.Probability.Moments.SubGaussian.Basic
 
 /-!
 # The complete class for the two-sided sub-Gaussian null
@@ -95,8 +96,8 @@ multiples `a x` of `x`: the constraints are combinations of the two. The Dirac m
 uniform Slater point, as `k (l, 0) ≤ -1 / 2`, and `a x` is determined by its values on the support
 of a finitely supported law under which it has mean zero
 (`ProbabilityTheory.exists_mem_finSuppConstraintLaws_innerFunctions`). Every point `y` is charged by
-a finitely supported member of the null, the law of `y / n` times a sum of `n ≥ y ^ 2` independent
-signs (`ProbabilityTheory.exists_hasSubgaussianMGF_measure_singleton_pos`).
+a finitely supported member of the null, the law of `y / n` times a sum of `n = ⌈y ^ 2⌉₊`
+independent signs (`ProbabilityTheory.exists_kernel_hasSubgaussianMGF_le_measure_singleton`).
 
 ## References
 
@@ -457,11 +458,13 @@ theorem exists_le_ofReal_one_add_integral_subgaussianCompensatedExp {E : ℝ →
   rw [hnull] at hE
   -- Step 1: every point is charged by a finitely supported member of the null
   have hC (x : ℝ) : ∃ q ∈ finSuppConstraintLaws G, 0 < q x := by
-    obtain ⟨μ, hμ1, hμ, ⟨s, hs⟩, hx⟩ := exists_hasSubgaussianMGF_measure_singleton_pos one_pos x
-    have hμG := mem_subgaussianNull_iff_hasSubgaussianMGF.2 ⟨hμ1, hμ⟩
-    rw [hnull] at hμG
-    obtain ⟨q, hq, hqμ⟩ := exists_mem_finSuppConstraintLaws_of_mem_constraintNull hμG hs
-    exact ⟨q, hq, by rw [hqμ]; exact ENNReal.toReal_pos hx.ne' (measure_ne_top μ _)⟩
+    obtain ⟨κ, _, hκ⟩ := exists_kernel_hasSubgaussianMGF_le_measure_singleton one_pos
+    obtain ⟨hκx, ⟨s, hs⟩, hx⟩ := hκ x
+    have hκG := mem_subgaussianNull_iff_hasSubgaussianMGF.2 ⟨inferInstance, hκx⟩
+    rw [hnull] at hκG
+    obtain ⟨q, hq, hqκ⟩ := exists_mem_finSuppConstraintLaws_of_mem_constraintNull hκG hs
+    have hx0 : κ x {x} ≠ 0 := ((ENNReal.pow_pos (by simp) _).trans_le hx).ne'
+    exact ⟨q, hq, by rw [hqκ]; exact ENNReal.toReal_pos hx0 (measure_ne_top _ _)⟩
   -- Step 2: the constraints are combinations of the compensator `x` and of the generators `2 k`
   have hG : ∀ g ∈ G, ∃ ℓ ∈ ℝ ∙ (id : ℝ → ℝ), ∃ (c : ℝ≥0) (l : EReal),
       g = ℓ + c • fun x ↦ 2 * subgaussianCompensatedExp l x := by

@@ -95,6 +95,8 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
   relative entropy to a nonempty null compact in total variation is attained.
 * `ProbabilityTheory.klInf_eq_iInf_klDiv`: for a null whose members have the mass of `Q`, `klInf`
   is the smallest `klDiv`.
+* `ProbabilityTheory.klInf_dirac`: the smallest relative entropy from the point mass at `x` to a
+  null of σ-finite measures is `-log (⨆ P ∈ S, P {x})`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
   observations to the `n`-sample null is `n` times the smallest relative entropy to the null.
 * `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
@@ -191,6 +193,17 @@ theorem klInf_singleton : klInf Q {P} = klIntegral Q P := by
 
 theorem klInf_union : klInf Q (S ∪ T) = min (klInf Q S) (klInf Q T) :=
   iInf_union
+
+/-- The smallest relative entropy from the point mass at `x` to a null of σ-finite measures is
+`-log c`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem klInf_dirac [MeasurableSingletonClass Ω] (hS : ∀ P ∈ S, SigmaFinite P) (x : Ω) :
+    klInf (Measure.dirac x) S = -ENNReal.log (⨆ P ∈ S, P {x}) := by
+  refine eq_of_forall_le_iff fun c ↦ ?_
+  obtain ⟨m, rfl⟩ : ∃ m, c = -ENNReal.log m := ⟨(-c).exp, by simp⟩
+  rw [le_klInf_iff, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff, iSup₂_le_iff]
+  refine forall₂_congr fun P hP ↦ ?_
+  have := hS P hP
+  rw [klIntegral_dirac_left, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff]
 
 /-- The smallest relative entropy to `S` is finite exactly when some member of `S` is at finite
 relative entropy. -/

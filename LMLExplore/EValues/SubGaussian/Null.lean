@@ -48,6 +48,8 @@ variance `σ2`.
   probability measures under which the identity is `σ2`-sub-Gaussian.
 * `ProbabilityTheory.subgaussianNull_eq_inter_map_neg`: the two-sided null is the set of laws in
   the one-sided null whose reflection is in the one-sided null.
+* `ProbabilityTheory.map_neg_mem_subgaussianNull`, `ProbabilityTheory.comp_mem_subgaussianNull`: the
+  two-sided null is closed under the reflection `x ↦ -x` and under mixtures.
 * `ProbabilityTheory.mem_oneSidedSubgaussianNull_of_forall_rat`: rational exponents suffice for
   the one-sided null.
 
@@ -199,6 +201,28 @@ theorem subgaussianNull_eq_inter_map_neg (σ2 : ℝ≥0) :
   rcases le_total 0 l with hl | hl
   · exact h l hl
   · simpa using h' (-l) (neg_nonneg.2 hl)
+
+/-- The two-sided sub-Gaussian null is closed under the reflection `x ↦ -x`. -/
+theorem map_neg_mem_subgaussianNull (hμ : μ ∈ subgaussianNull σ2) :
+    μ.map Neg.neg ∈ subgaussianNull σ2 := by
+  rw [subgaussianNull_eq_inter_map_neg] at hμ ⊢
+  refine ⟨hμ.2, ?_⟩
+  rw [mem_ofPred_eq, Measure.map_map measurable_neg measurable_neg]
+  simpa using hμ.1
+
+/-- The two-sided sub-Gaussian null contains the mixture `κ ∘ₘ π`, over a probability measure `π`,
+of a kernel `κ` whose values are `π`-almost surely in the null. -/
+theorem comp_mem_subgaussianNull {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
+    [IsProbabilityMeasure π] {κ : Kernel Θ ℝ} (hκ : ∀ᵐ θ ∂π, κ θ ∈ subgaussianNull σ2) :
+    κ ∘ₘ π ∈ subgaussianNull σ2 := by
+  refine mem_subgaussianNull_iff.2 ⟨⟨?_⟩, fun l ↦ ?_⟩
+  · have h : ∀ᵐ θ ∂π, κ θ univ = 1 :=
+      hκ.mono fun θ hθ ↦ (isProbabilityMeasure_of_mem_subgaussianNull hθ).measure_univ
+    rw [Measure.bind_apply .univ κ.aemeasurable, lintegral_congr_ae h]
+    simp
+  · rw [Measure.lintegral_bind κ.aemeasurable (by fun_prop)]
+    exact (lintegral_mono_ae (hκ.mono fun θ hθ ↦ (mem_subgaussianNull_iff.1 hθ).2 l)).trans
+      (by simp)
 
 /-! ### Members -/
 
