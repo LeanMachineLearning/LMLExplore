@@ -44,6 +44,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   `⌈g n⌉₊` times plus the number of `s < n` with `¬ p s`.
 * `pullCount_congr_of_forall_lt`: the number of pulls of an arm before round `t` depends only on
   the actions of the rounds before `t`.
+* `pullCount_comp_stepsUntil`: the counts of a second sequence `B` along the rounds that play `c`
+  are the counts of the pairs `(c, a)`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
   to an additive monoid with one.
 * `pullCount_eq_visitCount`: the number of pulls of an arm is the number of visits of the sequence
@@ -66,6 +68,10 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `prod_comp_pullCount`: a product over the rounds of a function of the number of previous pulls
   of the arm played, regrouped arm by arm, the multiplicative form of LML's `sum_comp_pullCount`;
   in particular `prod_range_pullCount_action_add_one`: `∏_{s < t} (N_s(A_s) + 1) = ∏_a N_t(a)!`.
+* `prod_pow_pullCount`: `∏_a f(a) ^ N_t(a) = ∏_{s < t} f(A_s)`, the multiplicative form of LML's
+  `sum_pullCount_mul`.
+* `sum_pullCount_prodMk`: the numbers of rounds that play the pairs `(c, a)` add up over `a` to the
+  number of rounds that play `c`.
 * `exists_pullCount_eq_zero_of_lt_card`: before round `Fintype.card α`, some arm has not been
   pulled yet.
 * `pullCount_card_eq_one_of_forall_pullCount_action_eq_zero`: if each of the first
@@ -87,6 +93,12 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
 * `exists_ne_integral_pullCount_le`: for every arm `a₁`, some other arm is pulled at most
   `n / (Fintype.card α - 1)` times in expectation before `n`.
+
+## Implementation notes
+
+`prod_pow_pullCount` is adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`.
 -/
 
 public section
@@ -226,6 +238,24 @@ lemma stepsUntil_lt_of_lt_pullCount {i t : ℕ} (hi : i < pullCount A a t ω) :
   exact ((stepsUntil_mono a ω i.succ_ne_zero hi).trans (stepsUntil_pullCount_le ω a t)).trans_lt
     (by exact_mod_cast t.lt_succ_self)
 
+/-- Among the first `N_t(c)` rounds that play `c`, the second sequence `B` is `a` at as many rounds
+as the pair `(c, a)` is played before round `t`. The `(i + 1)`-th round that plays `c` is
+`stepsUntil C c (i + 1)`. -/
+lemma pullCount_comp_stepsUntil {γ : Type*} [DecidableEq γ] (C : ℕ → Ω → γ) (B : ℕ → Ω → α) (c : γ)
+    (a : α) (t : ℕ) (ω : Ω) :
+    pullCount (fun i ω ↦ B (stepsUntil C c (i + 1) ω).toNat ω) a (pullCount C c t ω) ω =
+      pullCount (fun s ω ↦ (C s ω, B s ω)) (c, a) t ω := by
+  induction t with
+  | zero => simp
+  | succ t ih =>
+    rw [pullCount_add_one (A := fun s ω ↦ (C s ω, B s ω)), ← ih]
+    by_cases hc : C t ω = c
+    · subst hc
+      rw [pullCount_action_eq_pullCount_add_one, pullCount_add_one,
+        ← pullCount_action_eq_pullCount_add_one, stepsUntil_pullCount_eq]
+      by_cases ha : B t ω = a <;> simp [ha]
+    · simp [pullCount_eq_pullCount_of_action_ne hc, hc]
+
 /-- `pullCount_add_one`, cast to an additive monoid with one. -/
 lemma cast_pullCount_add_one {R : Type*} [AddMonoidWithOne R] :
     (pullCount A a (n + 1) ω : R) = pullCount A a n ω + if A n ω = a then 1 else 0 := by
@@ -342,6 +372,22 @@ lemma pullCount'_div_mem_simplex {𝓞 𝓨 : Type*} {n : ℕ} (h : Hist 𝓞 α
     (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ simplex α := by
   refine mem_simplex_iff.2 ⟨fun a ↦ by positivity, ?_⟩
   rw [← Finset.sum_div, ← Nat.cast_sum, sum_pullCount', div_self (Nat.cast_ne_zero.2 hn)]
+
+/-- `∏_a f(a) ^ N_t(a) = ∏_{s < t} f(A_s)`: the product over the rounds of a function of the arm
+played, regrouped arm by arm. This is the multiplicative form of LML's `sum_pullCount_mul`. -/
+lemma prod_pow_pullCount {M : Type*} [CommMonoid M] (ω : Ω) (f : α → M) (t : ℕ) :
+    ∏ a, f a ^ pullCount A a t ω = ∏ s ∈ range t, f (A s ω) := by
+  simp_rw [pullCount, ← prod_const]
+  exact prod_fiberwise' (range t) (A · ω) f
+
+/-- `∑_a N_n(c, a) = N_n(c)`: the rounds that play `c` are those that play a pair `(c, a)`, for the
+pairs of the actions `C` and of a second sequence `A`, such as the feedback of the rounds. -/
+lemma sum_pullCount_prodMk {γ : Type*} [DecidableEq γ] (C : ℕ → Ω → γ) (A : ℕ → Ω → α) (c : γ)
+    (n : ℕ) (ω : Ω) :
+    ∑ a, pullCount (fun s ω ↦ (C s ω, A s ω)) (c, a) n ω = pullCount C c n ω := by
+  simp_rw [pullCount_eq_sum, Prod.mk.injEq, ite_and]
+  rw [sum_comm]
+  simp
 
 /-- `∏_{s < t} f(N_s(A_s)) = ∏_a ∏_{j < N_t(a)} f(j)`: the product over the rounds of a function of
 the number of previous pulls of the arm played is, arm by arm, its product over `0, …, N_t(a) - 1`.
