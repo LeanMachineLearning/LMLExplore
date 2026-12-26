@@ -164,7 +164,8 @@ theorem klInf_eq_maxEPower_of_integrable_log [IsProbabilityMeasure Q] (h : HasCo
     (hS : ∀ P ∈ S, P univ ≤ 1) (hH : Measurable H) (hH0 : ∀ ω, 0 ≤ H ω)
     (hlog : Integrable (fun ω ↦ Real.log (1 + H ω)) Q) :
     klInf Q S = maxEPower Q S := by
-  refine le_antisymm ?_ (maxEPower_le_klInf hS)
+  refine le_antisymm ?_ (maxEPower_le_klInf fun P hP ↦
+    ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩)
   rw [maxEPower_def, maxUtility_eq_klIntegral_ripr hS]
   -- the relative entropies to the completions exceed that to the projection by at most `r δ → 0`
   let r : ℝ → ℝ := fun δ ↦ ∫ ω, Real.log (1 + δ * H ω) ∂Q - Real.log (1 - δ)
@@ -197,7 +198,8 @@ theorem klInf_eq_maxEPower_of_klInf_ne_top [IsProbabilityMeasure Q] (h : HasComp
     (hS : ∀ P ∈ S, P univ ≤ 1) (hSc : Convex ℝ≥0∞ S) (hH : Measurable H) (hH0 : ∀ ω, 0 ≤ H ω)
     (hQ : klInf Q S ≠ ⊤) :
     klInf Q S = maxEPower Q S := by
-  refine le_antisymm ?_ (maxEPower_le_klInf hS)
+  refine le_antisymm ?_ (maxEPower_le_klInf fun P hP ↦
+    ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩)
   rw [maxEPower_def, maxUtility_eq_klIntegral_ripr hS]
   have hδ : ∀ᶠ δ : ℝ in 𝓝[>] 0, δ ∈ Ioo 0 1 := Ioo_mem_nhdsGT zero_lt_one
   refine klInf_le_klIntegral_of_tendsto hS hSc hQ (ripr_univ_le_one Q) (l := 𝓝[>] (0 : ℝ))
