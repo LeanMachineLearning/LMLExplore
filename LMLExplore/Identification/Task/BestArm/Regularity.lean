@@ -68,6 +68,14 @@ variable {α 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨 : Meas
     ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (ρ.expFamilyDiv T (μ c) (μ' c)))
   (hμ : ∀ c, μ c ∈ ρ.expFamilyMeans T) (ha : ∀ b ≠ a, μ b < μ a)
 
+omit [Fintype α] in
+include hμ ha in
+/-- If one of at least two arms has the largest mean of a vector of means of an exponential family,
+and no other arm has this mean, then the statistic is not almost everywhere constant. -/
+private lemma not_ae_eq_const_of_forall_ne_lt [Nontrivial α] (c : ℝ) : ¬ T =ᵐ[ρ] fun _ ↦ c := by
+  obtain ⟨b, hb⟩ := exists_ne a
+  exact not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne c
+
 include hν hμ ha
 
 /-- Let the arms belong to one exponential family and let `μ` be a vector of means of the family
@@ -85,6 +93,19 @@ private lemma eventually_baiTask_restrict (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c
     (fun _ ↦ isDivergenceOn_expFamilyDiv hT) convex_expFamilyMeans.ordConnected hμ' (hν μ' · hμ')
     ha' hw⟩
 
+/-- For arms in one exponential family, a vector of means `μ` of the family with unique best arm `a`
+and an optimal allocation `w`, the real value `D(μ, ¬a)` is the cost of every pair `(a, b)` with
+`b ≠ a` at the weights `w a` and `w b`. -/
+private lemma toReal_answerValue_baiTask_restrict_eq_expFamilyPairCost {w : α → ℝ}
+    (hw : w ∈ ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).optAlloc μ a)
+    {b : α} (hb : b ≠ a) :
+    (((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).answerValue μ a).toReal =
+      ρ.expFamilyPairCost T (μ a) (μ b) (w a) (w b) := by
+  have hT := not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne
+  have hw0 := (mem_simplex_iff.1 ((IdentTask.mem_optAlloc_iff _).1 hw).1).1
+  rw [answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ (hν μ · hμ) ha hw
+    hb, ENNReal.toReal_ofReal (expFamilyPairCost_nonneg (hμ a) (hμ b) (hw0 a) (hw0 b))]
+
 /-- For at least two arms in one exponential family, a vector of means `μ` of the family with unique
 best arm `a` and an optimal allocation `w` with positive entries, the ratios `y b = w b / w a` solve
 the system `d(μ a, m b) + y b d(μ b, m b) = D(μ, ¬a) / w a` for all `b ≠ a` and
@@ -101,9 +122,8 @@ private lemma expFamilyPairCost_eq_and_sum_eq_one_of_mem_optAlloc [DecidableEq �
         ρ.expFamilyDiv T (μ b) ((1 * μ a + w b / w a * μ b) / (1 + w b / w a)) = 1 := by
   have hwa := hw0 a
   refine ⟨fun b hb ↦ ?_, ?_⟩
-  · rw [answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ (hν μ · hμ) ha hw
-      (Finset.ne_of_mem_erase hb), ENNReal.toReal_ofReal (expFamilyPairCost_nonneg (hμ a) (hμ b)
-      hwa.le (hw0 b).le), eq_div_iff hwa.ne', mul_comm]
+  · rw [toReal_answerValue_baiTask_restrict_eq_expFamilyPairCost ν hν hμ ha hw
+      (Finset.ne_of_mem_erase hb), eq_div_iff hwa.ne', mul_comm]
     rw [← expFamilyPairCost_mul, mul_one, mul_div_cancel₀ _ hwa.ne']
   · refine (Finset.sum_congr rfl fun b _ ↦ ?_).trans
       ((mem_optAlloc_baiTask_restrict_iff ν hT hμ (hν μ · hμ) ha hb₀).1 hw).2.2.2
@@ -119,7 +139,8 @@ private lemma analyticAt_div_of_mem_optAlloc_baiTask_restrict {f : (α → ℝ) 
       {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).optAlloc μ' a) {b₀ : α} (hb₀ : b₀ ≠ a) :
     AnalyticAt ℝ (fun μ' ↦ f μ' b₀ / f μ' a) μ := by
   classical
-  have hT := not_ae_eq_const_of_mem_expFamilyMeans (hμ b₀) (hμ a) (ha b₀ hb₀).ne
+  have := nontrivial_of_ne b₀ a hb₀
+  have hT := not_ae_eq_const_of_forall_ne_lt hμ ha
   have h_near := eventually_baiTask_restrict ν hν hμ ha hT
   have hf_cont : ContinuousAt f μ := continuousAt_of_mem_optAlloc_baiTask_restrict ν
     (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv hT) convex_expFamilyMeans.ordConnected hν
@@ -173,10 +194,8 @@ theorem analyticAt_of_mem_optAlloc_baiTask_restrict {f : (α → ℝ) → α →
     · filter_upwards [h_sum] with μ' hμ'
       rw [← Fintype.sum_subsingleton (f μ') a, hμ']
       exact one_ne_zero
-    · obtain ⟨b, hb⟩ := exists_ne a
-      filter_upwards [hf, eventually_baiTask_restrict ν hν hμ ha
-        (not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne)] with μ' h1 h2
-        using (h2.2.2 _ h1 a).ne'
+    · filter_upwards [hf, eventually_baiTask_restrict ν hν hμ ha
+        (not_ae_eq_const_of_forall_ne_lt hμ ha)] with μ' h1 h2 using (h2.2.2 _ h1 a).ne'
   -- The allocation is determined by the ratios `f μ' b / f μ' a`, whose sum is `1 / f μ' a`.
   have h_div (b : α) : AnalyticAt ℝ (fun μ' ↦ f μ' b / f μ' a) μ := by
     rcases eq_or_ne b a with rfl | hb
@@ -195,8 +214,7 @@ is analytic at `μ`. -/
 private lemma exists_analyticAt_optAlloc_baiTask_restrict_eq_singleton [Nontrivial α] :
     ∃ f : (α → ℝ) → α → ℝ, AnalyticAt ℝ f μ ∧ ∀ᶠ μ' in 𝓝 μ,
       ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).optAlloc μ' a = {f μ'} := by
-  obtain ⟨b, hb⟩ := exists_ne a
-  have hT := not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne
+  have hT := not_ae_eq_const_of_forall_ne_lt hμ ha
   obtain ⟨f, hf⟩ := ((eventually_baiTask_restrict ν hν hμ ha hT).mono fun μ' h ↦
     exists_optAlloc_baiTask_restrict_eq_singleton ν
       (fun _ ↦ isDifferentiableDivergenceOn_expFamilyDiv hT) convex_expFamilyMeans.ordConnected
@@ -222,7 +240,7 @@ theorem analyticAt_toReal_answerValue_baiTask_restrict :
     simp only [IdentTask.answerValue_eq_top_of_alt_eq_empty _ h_alt]
     exact analyticAt_const
   obtain ⟨b, hb⟩ := exists_ne a
-  have hT := not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne
+  have hT := not_ae_eq_const_of_forall_ne_lt hμ ha
   have h_near := eventually_baiTask_restrict ν hν hμ ha hT
   obtain ⟨f, hf_an, hf⟩ := exists_analyticAt_optAlloc_baiTask_restrict_eq_singleton ν hν hμ ha
   replace hf := hf.mono fun μ' h ↦ h.superset (Set.mem_singleton (f μ'))
@@ -232,10 +250,8 @@ theorem analyticAt_toReal_answerValue_baiTask_restrict :
   refine ((h_apply a).expFamilyPairCost (h_apply b) (analyticAt_pi_iff.1 hf_an a)
     (analyticAt_pi_iff.1 hf_an b) hT (hμ a) (hμ b) (hfμ a).le (hfμ b).le
     (add_pos (hfμ a) (hfμ b))).congr ?_
-  filter_upwards [hf, h_near] with μ' hw ⟨hμ', ha', hpos⟩
-  rw [answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ' (hν μ' · hμ')
-    ha' hw hb, ENNReal.toReal_ofReal (expFamilyPairCost_nonneg (hμ' a) (hμ' b) (hpos _ hw a).le
-    (hpos _ hw b).le)]
+  filter_upwards [hf, h_near] with μ' hw ⟨hμ', ha', _⟩
+    using (toReal_answerValue_baiTask_restrict_eq_expFamilyPairCost ν hν hμ' ha' hw hb).symm
 
 /-- **The condition (R) for best arm identification in one exponential family** [EVR26, Note 67,
 Section 8]. Let the arms, at least two, belong to one exponential family. At a vector of means `μ`
@@ -246,16 +262,15 @@ theorem isRegularAt_baiTask_restrict [Nontrivial α] :
     ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ ρ.expFamilyMeans T}).IsRegularAt μ a := by
   classical
   obtain ⟨b, hb⟩ := exists_ne a
-  have hT := not_ae_eq_const_of_mem_expFamilyMeans (hμ b) (hμ a) (ha b hb).ne
+  have hT := not_ae_eq_const_of_forall_ne_lt hμ ha
   obtain ⟨f, hf_an, hf⟩ := exists_analyticAt_optAlloc_baiTask_restrict_eq_singleton ν hν hμ ha
   have hfμ := hf.self_of_nhds.superset (Set.mem_singleton (f μ))
   refine IdentTask.isRegularAt_of_contDiffAt hf_an.contDiffAt
     ((eventually_baiTask_restrict ν hν hμ ha hT).self_of_nhds.2.2 _ hfμ) hf
     (analyticAt_toReal_answerValue_baiTask_restrict ν hν hμ ha).contDiffAt
     (answerValue_baiTask_restrict_pos ν (fun _ ↦ isDivergenceOn_expFamilyDiv hT)
-      convex_expFamilyMeans.ordConnected hμ (hν μ · hμ) ha).ne' ?_
-  rw [answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ (hν μ · hμ) ha hfμ
-    hb]
-  exact ENNReal.ofReal_ne_top
+      convex_expFamilyMeans.ordConnected hμ (hν μ · hμ) ha).ne'
+    ((answerValue_baiTask_restrict_eq_expFamilyPairCost_of_mem_optAlloc ν hT hμ (hν μ · hμ) ha hfμ
+      hb).trans_ne ENNReal.ofReal_ne_top)
 
 end LMLExplore.Identification
