@@ -40,8 +40,9 @@ gives the deviation inequality of `SequentialLearning/BernoulliDeviation.lean`.
 
 * `LMLExplore.supermartingale_exp_sum_of_lintegral_exp_le_one`: the likelihood ratio
   `exp (∑ k < n, z (A k) (Y k))` is a supermartingale, under a finite measure `P`.
-* `Learning.IsAlgEnvSeq.measure_inter_exists_le_lintegral_prod_le_bandit`: for an s-finite `ρ`, an
-  event `F` known when the action of round `u` is chosen and a level `0 < c < ∞`,
+* `Learning.IsAlgEnvSeq.measure_inter_exists_le_lintegral_prod_le_bandit`: under a finite measure
+  `P`, for an s-finite `ρ`, an event `F` known when the action of round `u` is chosen and a level
+  `0 < c < ∞`,
   `P(F ∩ {∃ n, c ≤ ∫⁻ l, ∏ k < n, q l (A (u + k), Y (u + k)) ∂ρ}) ≤ ρ univ / c * P(F)`.
 
 ## Implementation notes
@@ -89,9 +90,9 @@ lemma supermartingale_exp_sum_of_lintegral_exp_le_one [IsFiniteMeasure P]
     fun n ↦ h.isCondEVar_comp_action_feedback_bandit n hz.exp.ennreal_ofReal hle
 
 /-- **Maximal inequality for mixtures of likelihood ratios along a bandit run, given the past.**
-Along a run of any algorithm against the stochastic bandit `Environment.bandit ν`, let
-`q l (a, y) ≥ 0` depend measurably on a parameter `l`, on the arm and on the feedback, and let `ρ`
-be an s-finite measure on the parameters such that, for every arm `a`,
+Along a run of any algorithm against the stochastic bandit `Environment.bandit ν`, under a finite
+measure `P`, let `q l (a, y) ≥ 0` depend measurably on a parameter `l`, on the arm and on the
+feedback, and let `ρ` be an s-finite measure on the parameters such that, for every arm `a`,
 `∫⁻ y, q l (a, y) ∂(ν a) ≤ 1` for `ρ`-almost every `l`. Then for every event `F` known when the
 action of round `u` is chosen and every level `0 < c < ∞`,
 `P(F ∩ {∃ n, c ≤ ∫⁻ l, ∏ k < n, q l (A (u + k), Y (u + k)) ∂ρ}) ≤ ρ univ / c * P(F)`. -/
