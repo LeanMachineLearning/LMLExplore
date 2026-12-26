@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Moments.MGF.Conditional
+import LMLExplore.Probability.Martingale.ExactVille
 
 /-!
 # Exponential supermartingales of conditionally sub-`ψ` variables
@@ -48,6 +49,11 @@ The first form is enough for weights in `[0, 1]` multiplying the exponents of th
 time-uniform Chernoff bounds of the observations of one arm along a run of any sampling rule, with
 `ψ` the cumulant generating function of a law dominating them.
 
+For the bets of the rounds that follow a time `u`, on an event `F` known at time `u`, the bound is
+proportional to the measure of `F`:
+`μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`. As `F` is arbitrary, this is a bound on the
+conditional probability given the past of `u`.
+
 ## Main statements
 
 * `LMLExplore.HasCondMGFBound.isCondSubPsi`: on a standard Borel space, the bound for the regular
@@ -61,9 +67,18 @@ time-uniform Chernoff bounds of the observations of one arm along a run of any s
   supermartingale under a conditional bound on the moment generating function.
 * `LMLExplore.measure_exists_le_mul_sum_sub_sum_of_hasCondMGFBound`: its time-uniform bound
   `P(∃ n, x ≤ t * ∑ k < n, w k * X k - ∑ k < n, ψ (t * w k)) ≤ exp (-x)`.
+* `LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar`: on any measurable space and under any
+  measure, for bets `exp (Z n)` that are conditional e-variables for `n ≥ u`, and `F` in `ℱ u`,
+  `μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`.
 * `LMLExplore.measure_exists_le_sum_mul_of_isCondEVar`: on any measurable space, for bets
   `exp (Z n)` that are conditional e-variables and adapted weights in `[0, 1]`,
   `P(∃ n, x ≤ ∑ k < n, w k * Z k) ≤ exp (-x)`.
+
+## Implementation notes
+
+The bound after a time `u` generalizes, from the runs of a bandit to any filtration, a statement
+adapted from `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -168,6 +183,31 @@ theorem measure_exists_le_mul_sum_sub_sum_of_hasCondMGFBound [StandardBorelSpace
     hψw).measure_exists_le_le (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
   simpa [← exp_neg] using h
 
+/-- **Maximal inequality for conditional bets after a time `u`, on an event of the past.** Under any
+measure `μ`, let each `Z n` with `n ≥ u` be `ℱ (n + 1)`-measurable such that the bet `exp (Z n)` is
+a conditional e-variable given `ℱ n`. Then for every event `F` of `ℱ u` and every `x : ℝ`,
+`μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`. -/
+theorem measure_inter_exists_le_sum_le_of_isCondEVar {Z : ℕ → Ω → ℝ} {u : ℕ}
+    (hZ : ∀ n ≥ u, Measurable[ℱ (n + 1)] (Z n))
+    (h : ∀ n ≥ u, IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (Z n ω))) (ℱ n) {μ}) {F : Set Ω}
+    (hF : MeasurableSet[ℱ u] F) (x : ℝ) :
+    μ (F ∩ {ω | ∃ n, x ≤ ∑ k ∈ range n, Z (u + k) ω}) ≤ ENNReal.ofReal (exp (-x)) * μ F := by
+  -- the exponentials of the sums after `u` are a supermartingale for the filtration `k ↦ ℱ (u + k)`
+  have hM := isENNSupermartingale_exp_sum (S := {μ}) (Z := fun k ↦ Z (u + k))
+    (ℱ := ℱ.comp (monotone_id.const_add u))
+    (fun k ↦ by simpa [add_assoc] using hZ (u + k) (Nat.le_add_right u k))
+    fun k ↦ by simpa using h (u + k) (Nat.le_add_right u k)
+  -- the extended Ville inequality at the level `exp x`, from the time `0` of this filtration
+  have hville := hM.measure_inter_exists_le_le (m := 0) (Set.mem_singleton μ)
+    (ENNReal.ofReal_pos.2 (exp_pos x)).ne' ENNReal.ofReal_ne_top (s := F) (by simpa using hF)
+  simp only [ge_iff_le, zero_le, true_and, ENNReal.ofReal_le_ofReal_iff (exp_pos _).le,
+    exp_le_exp] at hville
+  refine hville.trans ?_
+  rw [ENNReal.div_eq_inv_mul, ← ENNReal.ofReal_inv_of_pos (exp_pos x), ← exp_neg]
+  gcongr
+  rw [← setLIntegral_one]
+  exact lintegral_mono fun ω ↦ by simp
+
 /-- **Time-uniform Chernoff bound of weighted conditional bets.** Let each `Z n` be
 `ℱ (n + 1)`-measurable such that the bet `exp (Z n)` is a conditional e-variable given `ℱ n`, and
 let the weights `w` be adapted with values in `[0, 1]`. Then for every `x : ℝ`, the probability that
@@ -177,10 +217,8 @@ theorem measure_exists_le_sum_mul_of_isCondEVar [IsProbabilityMeasure μ] {Z : �
     (h : ∀ n, IsCondEVar (fun ω ↦ ENNReal.ofReal (exp (Z n ω))) (ℱ n) {μ})
     (hw : Adapted ℱ w) (hw01 : ∀ n ω, w n ω ∈ Set.Icc 0 1) (x : ℝ) :
     μ {ω | ∃ n, x ≤ ∑ k ∈ range n, w k ω * Z k ω} ≤ ENNReal.ofReal (exp (-x)) := by
-  have h := (supermartingale_exp_sum_of_isCondEVar
-    (fun n ↦ (hw.measurable_le (by omega)).mul (hZ n))
-    fun n ↦ (h n).ofReal_exp_mul (ℱ.le n) (hw n) (hw01 n)).measure_exists_le_le
-      (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
-  simpa [← exp_neg] using h
+  simpa using measure_inter_exists_le_sum_le_of_isCondEVar (u := 0) (Z := fun n ω ↦ w n ω * Z n ω)
+    (fun n _ ↦ (hw.measurable_le (by omega)).mul (hZ n))
+    (fun n _ ↦ (h n).ofReal_exp_mul (ℱ.le n) (hw n) (hw01 n)) .univ x
 
 end LMLExplore

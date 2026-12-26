@@ -45,17 +45,28 @@ occurs.
   which the indicators of the events `{τ ≤ i}` equal `1`.
 * `MeasureTheory.hittingAfter_mul_indicator_setOf_le_apply`: a random time `τ` is the first time
   at which `c * 𝟙{τ ≤ i}` reaches a level `c ≠ 0`.
-* `MeasureTheory.hittingAfter_apply_congr`: two hitting times agree at `ω` when the two processes
-  lie in their sets at the same times.
+* `MeasureTheory.hittingAfter_apply_congr`: the hitting times of two processes, at a point of the
+  space of each, agree when the processes lie in their sets at the same times.
 * `MeasureTheory.hittingAfter_apply_le_of_forall_mem`: a process that lies in its set whenever
   another one does hits it no later.
+* `MeasureTheory.hittingAfter_add_apply`: the hitting time after `n + m` by a sequence is `m` plus
+  the hitting time after `n` by the sequence shifted by `m`.
+* `MeasureTheory.hittingAfter_apply_of_mem`,
+  `MeasureTheory.hittingAfter_add_one_apply_of_notMem`: the hitting time after `n` is `n` if the
+  process lies in the set at time `n`, and for a sequence it is otherwise the hitting time after
+  `n + 1`.
 * `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
-  measurable functions is measurable.
+  measurable functions is measurable, and `MeasureTheory.aemeasurable_hittingAfter` is the same with
+  almost everywhere measurable functions.
 * `MeasureTheory.toENNReal_le_mul_toENNReal_hittingAfter`: a time that is at most `k m` whenever
-  a process lies in its set at time `k` is at most `m` times the hitting time of that set.
+  a process lies in its set at a time `k ≥ n` is at most `m` times the hitting time of that set
+  after `n`.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
   sequence of events is the supremum of the measures of the events read at the bounded stopping
   times [RRLK, Lemma 2].
+* `MeasureTheory.mul_measure_hittingAfter_le_of_forall_isStoppingTime`: if the integral of an
+  adapted process with values in `ℝ≥0∞` is at most `K` at every bounded stopping time `τ ≤ σ`, then
+  the first time `T` at which it reaches a level `c` satisfies `c * μ {T ≤ σ, T < ⊤} ≤ K`.
 * `MeasureTheory.forall_isStoppingTime_measure_le_iff_of_le`: the lifting lemma [CR26, Lemma 1].
 * `MeasureTheory.stoppedEvent_hittingAfter_indicator`,
   `MeasureTheory.exists_isStoppingTime_stoppedEvent_eq_iUnion`: read at the first time that one of
@@ -119,11 +130,12 @@ theorem hittingAfter_apply_eq_of_forall_mem_iff [WellFoundedLT ι] {β : Type*} 
     exact ⟨k, ⟨hnk, le_rfl⟩, (h k hnk).2 htk⟩
 
 /-- The hitting time after `n` at `ω` depends only on the times `i ≥ n` at which the process lies
-in the set: if `u i ω ∈ s ↔ u' i ω ∈ s'` for all `i ≥ n`, the hitting times are equal. -/
-theorem hittingAfter_apply_congr [WellFoundedLT ι] {β β' : Type*} {u : ι → Ω → β}
-    {u' : ι → Ω → β'} {s : Set β} {s' : Set β'} {n : ι} {ω : Ω}
-    (h : ∀ i, n ≤ i → (u i ω ∈ s ↔ u' i ω ∈ s')) :
-    hittingAfter u s n ω = hittingAfter u' s' n ω := by
+in the set: if `u i ω ∈ s ↔ u' i ω' ∈ s'` for all `i ≥ n`, the hitting times at `ω` and `ω'` are
+equal. The two processes may be defined on different spaces. -/
+theorem hittingAfter_apply_congr [WellFoundedLT ι] {Ω' β β' : Type*} {u : ι → Ω → β}
+    {u' : ι → Ω' → β'} {s : Set β} {s' : Set β'} {n : ι} {ω : Ω} {ω' : Ω'}
+    (h : ∀ i, n ≤ i → (u i ω ∈ s ↔ u' i ω' ∈ s')) :
+    hittingAfter u s n ω = hittingAfter u' s' n ω' := by
   -- a hitting time is determined by the times `k` it is at most, through `hittingAfter_le_iff`
   refine eq_of_forall_ge_iff fun k ↦ ?_
   induction k using WithTop.recTopCoe with
@@ -145,6 +157,43 @@ theorem hittingAfter_apply_le_of_forall_mem [WellFoundedLT ι] {β β' : Type*} 
     obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
     exact (hittingAfter_le_of_mem hi.1 (h i hi.1 his)).trans (mod_cast hi.2)
 
+/-- **Hitting times of a shifted sequence.** The hitting time after `n + m` of a set `s` by a
+sequence `u` is `m` plus the hitting time after `n` of `s` by the sequence `k ↦ u (k + m)`. -/
+theorem hittingAfter_add_apply {β : Type*} (u : ℕ → Ω → β) (s : Set β) (n m : ℕ) (ω : Ω) :
+    hittingAfter u s (n + m) ω = hittingAfter (fun k ↦ u (k + m)) s n ω + m := by
+  refine le_antisymm ?_ ?_
+  · induction h : hittingAfter (fun k ↦ u (k + m)) s n ω using WithTop.recTopCoe with
+    | top => simp
+    | coe t =>
+      obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 h.le
+      have hit : i + m ≤ t + m := by grind
+      exact (hittingAfter_le_of_mem (by grind) his).trans (WithTop.coe_le_coe.2 hit)
+  · induction h : hittingAfter u s (n + m) ω using WithTop.recTopCoe with
+    | top => exact le_top
+    | coe t =>
+      obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 h.le
+      obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' (le_of_add_le_right hi.1)
+      have hj : hittingAfter (fun k ↦ u (k + m)) s n ω ≤ j :=
+        hittingAfter_le_of_mem (by grind) his
+      exact (add_le_add_left hj _).trans (WithTop.coe_le_coe.2 hi.2)
+
+/-- A process that is in the set `s` at time `n` has hitting time `n` of `s` after `n`. -/
+theorem hittingAfter_apply_of_mem {β : Type*} {u : ι → Ω → β} {s : Set β} {n : ι} {ω : Ω}
+    (h : u n ω ∈ s) : hittingAfter u s n ω = n :=
+  le_antisymm (hittingAfter_le_of_mem le_rfl h) (le_hittingAfter ω)
+
+/-- A sequence that is not in the set `s` at time `n` has the same hitting time of `s` after `n + 1`
+as after `n`. -/
+theorem hittingAfter_add_one_apply_of_notMem {β : Type*} {u : ℕ → Ω → β} {s : Set β} {n : ℕ}
+    {ω : Ω} (h : u n ω ∉ s) : hittingAfter u s (n + 1) ω = hittingAfter u s n ω := by
+  refine le_antisymm ?_ (hittingAfter_apply_mono u s ω n.le_succ)
+  induction hu : hittingAfter u s n ω using WithTop.recTopCoe with
+  | top => exact le_top
+  | coe t =>
+    obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hu.le
+    have hne : n ≠ i := fun hni ↦ h (hni ▸ his)
+    exact (hittingAfter_le_of_mem (by grind) his).trans (mod_cast hi.2)
+
 /-- The hitting time after `n` of a measurable set by a sequence of measurable functions is
 measurable. -/
 theorem measurable_hittingAfter {mΩ : MeasurableSpace Ω} {β : Type*} [MeasurableSpace β]
@@ -152,20 +201,30 @@ theorem measurable_hittingAfter {mΩ : MeasurableSpace Ω} {β : Type*} [Measura
     Measurable (hittingAfter u s n) :=
   (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ mΩ le_rfl) hu hs).measurable'
 
+/-- The hitting time after `n` of a measurable set by a sequence of almost everywhere measurable
+functions is almost everywhere measurable. -/
+theorem aemeasurable_hittingAfter {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {β : Type*}
+    [MeasurableSpace β] {u : ℕ → Ω → β} (hu : ∀ i, AEMeasurable (u i) μ) {s : Set β}
+    (hs : MeasurableSet s) {n : ℕ} : AEMeasurable (hittingAfter u s n) μ := by
+  refine ⟨_, measurable_hittingAfter (fun i ↦ (hu i).measurable_mk) hs (n := n), ?_⟩
+  filter_upwards [ae_all_iff.2 fun i ↦ (hu i).ae_eq_mk] with ω hω
+  exact hittingAfter_apply_congr fun i _ ↦ by rw [hω i]
+
 /-- **Comparison with a hitting time on a coarser clock.** Let `m ≠ 0`. If a time `t` is at most
-`k m` whenever the process `S` lies in `s` at a time `k`, then `t` is at most `m` times the hitting
-time of `s` by `S` after `0`, as extended nonnegative reals. -/
+`k m` whenever the process `S` lies in `s` at a time `k ≥ n`, then `t` is at most `m` times the
+hitting time of `s` by `S` after `n`, as extended nonnegative reals. -/
 theorem toENNReal_le_mul_toENNReal_hittingAfter {β : Type*} {S : ℕ → Ω → β} {s : Set β}
-    {t : WithTop ℕ} {m : ℕ} {ω : Ω} (hm : m ≠ 0) (h : ∀ k, S k ω ∈ s → t ≤ (k * m : ℕ)) :
-    ENat.toENNReal t ≤ m * ENat.toENNReal (hittingAfter S s 0 ω) := by
-  rcases eq_or_ne (hittingAfter S s 0 ω) ⊤ with hSt | hSt
+    {t : WithTop ℕ} {m n : ℕ} {ω : Ω} (hm : m ≠ 0)
+    (h : ∀ k, n ≤ k → S k ω ∈ s → t ≤ (k * m : ℕ)) :
+    ENat.toENNReal t ≤ m * ENat.toENNReal (hittingAfter S s n ω) := by
+  rcases eq_or_ne (hittingAfter S s n ω) ⊤ with hSt | hSt
   · rw [ENat.toENNReal_eq_top.2 hSt, ENNReal.mul_top (mod_cast hm)]
     exact le_top
   obtain ⟨k, hk⟩ := WithTop.exists_eq_natCast_of_ne_top hSt
   obtain ⟨i, hi, his⟩ := hittingAfter_le_iff.1 hk.le
   calc ENat.toENNReal t
-  _ ≤ ENat.toENNReal ((i * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (h i his)
-  _ ≤ m * ENat.toENNReal (hittingAfter S s 0 ω) := by
+  _ ≤ ENat.toENNReal ((i * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (h i hi.1 his)
+  _ ≤ m * ENat.toENNReal (hittingAfter S s n ω) := by
     rw [hk, ENat.toENNReal_withTop_natCast, ENat.toENNReal_withTop_natCast, mul_comm]
     exact_mod_cast Nat.mul_le_mul_left m hi.2
 
@@ -213,6 +272,41 @@ theorem measure_iUnion_eq_iSup_isStoppingTime {mΩ : MeasurableSpace Ω} {μ : M
   rw [mem_stoppedEvent_of_eq_natCast (τ := fun ω ↦ WithTop.some (hittingBtwn u {1} 0 N ω))
     (ω := ω) (n := hittingBtwn u {1} 0 N ω) (Nat.cast_withTop _).symm]
   simpa [u] using h
+
+/-- **A maximal inequality from bounded stopping times.** Let `M` be an adapted process with values
+in `ℝ≥0∞` and `T` the first time after `n` at which it reaches the level `c`. If the integral of `M`
+is at most `K` at every bounded stopping time that is at most the stopping time `σ`, then
+`c * μ {T ≤ σ, T < ⊤} ≤ K`. -/
+theorem mul_measure_hittingAfter_le_of_forall_isStoppingTime {mΩ : MeasurableSpace Ω}
+    {μ : Measure Ω} {ℱ : Filtration ℕ mΩ} {M : ℕ → Ω → ℝ≥0∞} (hM : Adapted ℱ M)
+    {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) {K : ℝ≥0∞}
+    (h : ∀ τ : Ω → WithTop ℕ, IsStoppingTime ℱ τ → (∃ N : ℕ, ∀ ω, τ ω ≤ N) → τ ≤ σ →
+      ∫⁻ ω, stoppedValue M τ ω ∂μ ≤ K) (c : ℝ≥0∞) (n : ℕ) :
+    c * μ {ω | hittingAfter M (Set.Ici c) n ω ≤ σ ω ∧ hittingAfter M (Set.Ici c) n ω < ⊤} ≤ K := by
+  -- the events that `M` is at least `c` at a time `i ≤ σ`, one of which occurs if `T ≤ σ`
+  set A : ℕ → Set Ω := fun i ↦ {ω | (i : WithTop ℕ) ≤ σ ω} ∩ {ω | c ≤ M i ω} with hA_def
+  have hA (i : ℕ) : MeasurableSet[ℱ i] (A i) :=
+    (hσ.measurableSet_ge i).inter (measurableSet_le measurable_const (hM i))
+  have hsub : {ω | hittingAfter M (Set.Ici c) n ω ≤ σ ω ∧ hittingAfter M (Set.Ici c) n ω < ⊤} ⊆
+      ⋃ i, A i := fun ω ⟨hTσ, hT⟩ ↦ by
+    refine Set.mem_iUnion.2 ⟨(hittingAfter M (Set.Ici c) n ω).untopA, ?_,
+      hittingAfter_mem_set_of_ne_top hT.ne⟩
+    rwa [Set.mem_ofPred_eq, WithTop.natCast_untopA hT.ne]
+  refine (mul_le_mul_right (measure_mono hsub) c).trans ?_
+  rw [measure_iUnion_eq_iSup_isStoppingTime hA]
+  simp_rw [ENNReal.mul_iSup]
+  refine iSup₂_le fun τ hτ ↦ iSup₂_le fun N hτN ↦ ?_
+  -- at a bounded stopping time `τ`, the event `A τ` gives `c ≤ M` at the time `min τ σ`
+  have hτσ : IsStoppingTime ℱ fun ω ↦ min (τ ω) (σ ω) := hτ.min hσ
+  refine (mul_le_mul_right (measure_mono fun ω hω ↦ ?_) c).trans
+    ((mul_meas_ge_le_lintegral (measurable_stoppedValue_of_countable (fun _ ↦ hM.measurable)
+      hτσ.measurable') c).trans
+        (h _ hτσ ⟨N, fun ω ↦ (min_le_left _ _).trans (hτN ω)⟩ fun ω ↦ min_le_right _ _))
+  have hτ_top : τ ω ≠ ⊤ := WithTop.ne_top_of_le_natCast (hτN ω)
+  rw [mem_stoppedEvent_of_ne_top hτ_top, hA_def] at hω
+  obtain ⟨h1, h2⟩ := hω
+  rw [Set.mem_ofPred_eq, WithTop.natCast_untopA hτ_top] at h1
+  simpa only [Set.mem_ofPred_eq, stoppedValue, min_eq_left h1] using h2
 
 /-- **The lifting lemma** [CR26, Lemma 1]. For filtrations `𝒢 ≤ ℱ` and a sequence of events `A n`
 adapted to the coarser filtration `𝒢`, a bound on the measure of the events read at every bounded

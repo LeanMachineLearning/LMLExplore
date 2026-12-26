@@ -461,17 +461,16 @@ theorem exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup
   -- the e-process is the time mixture of the bets of the family
   have hE := isEProcess_timeMixture (isEVar_familyBet hS₁ hge)
   refine ⟨timeMixture (familyBet len g), hE, monotone_timeMixture _, fun Q _ hQ ↦ ⟨?_, ?_⟩⟩
-  · -- Step 1: almost surely, from below for every family of nested tests, from above by the
-    -- growth of the time mixture
-    have hlow := ae_inv_toENNReal_bipolarRate_le_liminf_div_log Q hS₁
-      (τ := fun α ↦ hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0) zero_lt_one
-      (fun α _ ↦ hE.isLevelStoppingTime_hittingAfter α)
-      (fun ω α _ β _ hαβ ↦ hittingAfter_apply_anti _ 0 ω
-        (Set.Ici_subset_Ici.2 (ENNReal.inv_le_inv.2 hαβ)))
-    filter_upwards [hlow, ae_tendsto_log_timeMixture_familyBet_div hS₁ hge Q (hgi Q hQ)
-      (hsup Q hQ)] with ω hωl hωg
-    exact tendsto_of_le_liminf_of_limsup_le hωl
-      (limsup_toENNReal_hittingAfter_div_log_le hωg.liminf_eq.ge)
+  · -- Step 1: almost surely, by the growth of the time mixture, which is nondecreasing in time,
+    -- so that it is finite where its growth rate is
+    filter_upwards [ae_tendsto_log_timeMixture_familyBet_div hS₁ hge Q (hgi Q hQ)
+      (hsup Q hQ)] with ω hω
+    refine tendsto_toENNReal_hittingAfter_div_log hω fun hd n hn ↦ ?_
+    obtain ⟨m, hm, hnm⟩ := ((hω.eventually_lt_const (lt_top_iff_ne_top.2 hd)).and
+      (eventually_gt_atTop n)).exists
+    rw [top_unique (hn.ge.trans (monotone_timeMixture _ hnm.le ω)), ENNReal.log_top,
+      EReal.top_div_of_pos_ne_top (by exact_mod_cast hnm.pos) (EReal.natCast_ne_top m)] at hm
+    exact lt_irrefl _ hm
   refine tendsto_of_le_liminf_of_limsup_le ?_ ?_
   · -- Step 2: in expectation, from below, for every family of tests of level `α`
     exact inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log Q hS₁ zero_lt_one

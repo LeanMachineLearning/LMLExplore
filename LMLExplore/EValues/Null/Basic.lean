@@ -42,6 +42,8 @@ unless every factor is a probability measure.
 
 ## Main statements
 
+* `ProbabilityTheory.mapNull_image`: the image by `φ` of a null `f '' I` is `g '' I` when `φ`
+  carries `f i` to `g i` for every `i ∈ I`.
 * `ProbabilityTheory.isEVar_mapNull_iff`, `ProbabilityTheory.isPVar_mapNull_iff`: for measurable
   `φ` and `X`, `X` is an e-variable (a p-variable) for the image of `S` by `φ` exactly when
   `X ∘ φ` is one for `S`.
@@ -134,6 +136,13 @@ theorem mapNull_singleton : mapNull φ {P} = {P.map φ} :=
 
 theorem mapNull_union : mapNull φ (S ∪ T) = mapNull φ S ∪ mapNull φ T :=
   image_union _ _ _
+
+/-- If a map `φ` carries the measure `f i` to `g i` for every `i ∈ I`, then the image by `φ` of the
+null `f '' I` is the null `g '' I`. -/
+theorem mapNull_image {ι : Type*} {f : ι → Measure Ω} {g : ι → Measure Ω'} {I : Set ι}
+    (h : ∀ i ∈ I, (f i).map φ = g i) : mapNull φ (f '' I) = g '' I := by
+  rw [mapNull, image_image]
+  exact image_congr h
 
 @[simp]
 theorem mapNull_id : mapNull id S = S := by
@@ -368,8 +377,18 @@ by `φ` of the samples of the null `f '' I` is the null `g '' I`. -/
 theorem mapNull_sampleNull_image {ι : Type*} {f : ι → Measure 𝓧} {g : ι → Measure Ω'} {I : Set ι}
     {φ : (Fin n → 𝓧) → Ω'} (h : ∀ i ∈ I, (Measure.pi fun _ : Fin n ↦ f i).map φ = g i) :
     mapNull φ (sampleNull (f '' I) n) = g '' I := by
-  simp only [mapNull, sampleNull_def, image_image]
-  exact image_congr h
+  rw [sampleNull_def, image_image]
+  exact mapNull_image h
+
+/-- If a map `φ`, applied to each observation, carries the `n`-sample law of every member `P` of
+`S₁` to the `n`-sample law of `P.map φ`, then the samples of the image of `S₁` by `φ` are the images
+of the samples of `S₁`. -/
+theorem sampleNull_mapNull {φ : 𝓧 → Ω'}
+    (h : ∀ P ∈ S₁, (Measure.pi fun _ : Fin n ↦ P).map (fun x i ↦ φ (x i)) =
+      Measure.pi fun _ : Fin n ↦ P.map φ) :
+    sampleNull (mapNull φ S₁) n = mapNull (fun x i ↦ φ (x i)) (sampleNull S₁ n) := by
+  rw [sampleNull_def, sampleNull_def, mapNull_image h]
+  simp only [mapNull, image_image]
 
 @[gcongr]
 theorem sampleNull_mono (hST : S₁ ⊆ T₁) (n : ℕ) : sampleNull S₁ n ⊆ sampleNull T₁ n :=

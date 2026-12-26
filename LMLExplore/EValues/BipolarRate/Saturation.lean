@@ -6,12 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.Design.Saturation
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.CountableSample
+import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
@@ -41,6 +43,11 @@ mixture of the densities of the `n`-fold products, and Hölder's inequality boun
 of an `n`-sample e-variable under it by the weighted geometric mean of its expectations under the
 products. Along geometric mixtures the divergence `klIntegral Q` is affine, since the
 log-likelihood ratios are (`llr_withDensity_ae_eq`).
+
+The i.i.d. saturation is the design saturation `ProbabilityTheory.designSaturation` of
+`LMLExplore.EValues.BipolarRate.Design.Saturation` for one source
+(`ProbabilityTheory.mem_designSaturation_iff_of_unique`). Its properties that hold for several
+sources, such as the solidity and the case of the empty null, are deduced from the general case.
 
 For a null of probability measures, the `n`-sample nulls of `S₁` and of the probability measures
 of its saturation have the same e-variables, for every `n`. For a probability measure `Q₁` and a
@@ -91,6 +98,10 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
   divergence to every member of the saturation.
 * `ProbabilityTheory.bipolarRate_eq_zero_iff_mem_iidSaturation`: the bipolar rate is zero exactly
   when the alternative is in the saturation (part of [RR26, Theorem 3.14]).
+* `ProbabilityTheory.mem_designSaturation_iff_of_unique`: with one source, a family is in the design
+  saturation of a set of instances exactly when its measure is in the i.i.d. saturation of the laws
+  of the source.
+* `ProbabilityTheory.iidSaturation_empty`: the i.i.d. saturation of `∅` is `{0}`.
 
 ## Implementation notes
 
@@ -98,6 +109,9 @@ As in [EVR26, Note 43], the saturation is a set of finite measures, not of proba
 and `n = 0` is excluded from its definition. The divergence is Statlib's `klIntegral`, with no
 correction for the mass: Mathlib's `klDiv Q₁ R` is smaller by the missing mass `1 - R univ`, and
 the bipolar rate can exceed it on a member of mass below one [EVR26, Note 43, Example 3].
+`ProbabilityTheory.mem_designSaturation_iff_of_unique` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Saturation.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the instances are σ-finite.
 The statements and proofs are adapted from `EValuesResearch/Results/PartitionRate.lean`,
 `EValuesResearch/Results/Saturation.lean`, `EValuesResearch/Results/SaturationAux.lean` and
 `EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
@@ -159,13 +173,47 @@ Proposition 1]. -/
 theorem subset_iidSaturation (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) : S₁ ⊆ iidSaturation S₁ :=
   fun P hP ↦ ⟨hS₁ P hP, fun _ _ ↦ subset_effectiveSet (pi_mem_sampleNull hP)⟩
 
+/-- **One source.** With one source, a family is in the design saturation of a set `Λ` of instances
+exactly when the measure of the source is in the i.i.d. saturation of the laws of the source in
+`Λ`. -/
+theorem mem_designSaturation_iff_of_unique {α : Type*} [Unique α] [Fintype α]
+    {Λ : Set (α → Measure 𝓧)} {S : α → Measure 𝓧} :
+    S ∈ designSaturation Λ ↔ S default ∈ iidSaturation ((fun ν ↦ ν default) '' Λ) := by
+  -- the tables of a design are, up to relabelling, the samples of its observations of the source
+  have key (n : α → ℕ) : designLaw S n ∈ effectiveSet ((fun ν ↦ designLaw ν n) '' Λ) ↔
+      (Measure.pi fun _ : Fin (n default) ↦ S default) ∈
+        effectiveSet (sampleNull ((fun ν ↦ ν default) '' Λ) (n default)) := by
+    rw [← mapNull_designLaw_unique, ← (measurePreserving_designLaw_unique S n).map_eq,
+      MeasurableEquiv.map_mem_effectiveSet_mapNull_iff]
+  rw [mem_designSaturation_iff, mem_iidSaturation_iff, Unique.forall_iff]
+  refine and_congr_right fun _ ↦ ⟨fun h n hn ↦ (key fun _ ↦ n).1 (h _ fun h0 ↦ hn ?_),
+    fun h n hn ↦ (key n).2 (h _ fun h0 ↦ hn ?_)⟩
+  · simpa using congrFun h0 default
+  · exact funext (Unique.forall_iff.2 h0)
+
+/-- The i.i.d. saturation of a null `S₁` is the design saturation for one source, whose laws are the
+members of `S₁`. -/
+theorem const_mem_designSaturation_iff {α : Type*} [Unique α] [Fintype α] :
+    (fun _ : α ↦ R) ∈ designSaturation ((fun P _ ↦ P) '' S₁) ↔ R ∈ iidSaturation S₁ := by
+  simp [mem_designSaturation_iff_of_unique, image_image]
+
+/-- The measure `0` is in the i.i.d. saturation of every null. -/
+@[simp]
+theorem zero_mem_iidSaturation (S₁ : Set (Measure 𝓧)) : (0 : Measure 𝓧) ∈ iidSaturation S₁ :=
+  const_mem_designSaturation_iff.1 (zero_mem_designSaturation ((fun P (_ : Unit) ↦ P) '' S₁))
+
+/-- The i.i.d. saturation of the empty null contains only the measure `0`. -/
+@[simp]
+theorem iidSaturation_empty : iidSaturation (∅ : Set (Measure 𝓧)) = {0} := by
+  ext R
+  simp [← const_mem_designSaturation_iff (α := Unit), funext_iff]
+
 /-- **The i.i.d. saturation is solid** [EVR26, Note 43, Proposition 1]: a measure below a member
 is a member, as the effective nulls are solid and the product of finite measures is monotone. -/
 theorem isLowerSet_iidSaturation : IsLowerSet (iidSaturation S₁) := by
   intro R R' hR'R hR
-  have := hR.1
-  exact ⟨isFiniteMeasure_of_le R hR'R, fun n hn ↦
-    mem_effectiveSet_of_le (hR.2 n hn) (Measure.pi_mono fun _ ↦ hR'R)⟩
+  rw [← const_mem_designSaturation_iff (α := Unit)] at hR ⊢
+  exact isLowerSet_designSaturation (fun _ ↦ hR'R) hR
 
 /-- A measure below a member of the i.i.d. saturation is a member. -/
 theorem mem_iidSaturation_of_le (hR : R ∈ iidSaturation S₁) (hR' : R' ≤ R) :
@@ -381,11 +429,8 @@ theorem isEVar_sampleNull_iidSaturation_iff (hS₁ : ∀ P ∈ S₁, IsProbabili
   · -- with no observation, every product is the same Dirac mass
     obtain ⟨P, hP⟩ : S₁.Nonempty := by
       -- the saturation of the empty null has no member of positive mass
-      refine ne_empty_iff_nonempty.1 fun h ↦ ?_
-      subst h
-      have h1 := mem_effectiveSet_iff.1 (hR.2 1 one_ne_zero) (fun _ ↦ ∞)
-        (by rw [sampleNull_empty]; exact isEVar_empty measurable_const)
-      simp at h1
+      refine ne_empty_iff_nonempty.1 fun h ↦ IsProbabilityMeasure.ne_zero R ?_
+      simpa [h] using hR
     rw [Measure.pi_of_empty, ← Measure.pi_of_empty fun _ : Fin 0 ↦ P]
     exact hX.lintegral_le_one (pi_mem_sampleNull hP)
   · exact mem_effectiveSet_iff.1 (hR.2 n hn) X hX

@@ -11,7 +11,9 @@ public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
@@ -28,10 +30,11 @@ factors, mixtures, bounds by lines, binds and blocks
 The product `Measure.pi μ` is the largest measure that gives to every measurable box at most the
 product of the masses of its sides (`MeasureTheory.Measure.le_pi_iff`). So, for any measures,
 σ-finite or not, it is monotone in its factors, it is `0` if one factor is, the product of the
-multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of the `μ i`, and
-reindexing the coordinates reindexes the factors. In particular, if each `μ i` with density `f i`
-lies below a finite `ν i`, the product `Measure.pi μ` with density `x ↦ ∏ i, f i (x i)` lies below
-`Measure.pi ν`.
+multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of the `μ i`,
+reindexing the coordinates reindexes the factors, and the image of the product by measurable
+equivalences of the coordinates is the product of the images. In particular, if each `μ i` with
+density `f i` lies below a finite `ν i`, the product `Measure.pi μ` with density
+`x ↦ ∏ i, f i (x i)` lies below `Measure.pi ν`.
 
 The mass of a point under a product of finite measures is the product of the real masses of its
 coordinates, as an extended nonnegative real. The law of two coordinates `i ≠ j` under a product of
@@ -144,6 +147,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   restrictions and of the images, for any measures.
 * `MeasureTheory.measurePreserving_pi_comp_equiv`: for an equivalence `e`, `x ↦ x ∘ e` carries
   `Measure.pi μ` to `Measure.pi fun i ↦ μ (e i)`.
+* `MeasureTheory.Measure.pi_map_pi_le`: the image of `Measure.pi μ` by measurable maps `f i` of the
+  coordinates is at most `Measure.pi fun i ↦ (μ i).map (f i)`;
+  `MeasureTheory.Measure.pi_map_piCongrRight`: for measurable equivalences they are equal.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
   `∑ σ, (∏ i, w i (σ i)) • Measure.pi fun i ↦ μ i (σ i)`.
@@ -384,6 +390,37 @@ lemma _root_.MeasureTheory.measurePreserving_pi_comp_equiv {ι' : Type*} [Fintyp
     ext x i
     simp [MeasurableEquiv.coe_piCongrLeft]
   simpa only [map_map hm (MeasurableEquiv.measurable _), h_id, map_id] using map_mono h hm
+
+/-- The image of a product of measures, σ-finite or not, by measurable maps of the coordinates is at
+most the product of the images. If the images are σ-finite it is an equality,
+`MeasureTheory.Measure.pi_map_pi`. -/
+lemma pi_map_pi_le (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i} (hf : ∀ i, Measurable (f i)) :
+    (Measure.pi μ).map (fun x i ↦ f i (x i)) ≤ Measure.pi fun i ↦ (μ i).map (f i) := by
+  refine le_pi_iff.2 fun s hs ↦ ?_
+  have h : (fun (x : ∀ i, Ω i) i ↦ f i (x i)) ⁻¹' Set.univ.pi s =
+      Set.univ.pi fun i ↦ f i ⁻¹' s i := by
+    ext x
+    simp
+  rw [map_apply (by fun_prop) (.univ_pi hs), h]
+  refine (pi_pi_le μ fun i ↦ hf i (hs i)).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
+  rw [map_apply (hf i) (hs i)]
+
+/-- **The image of a product by measurable equivalences** of the coordinates is the product of the
+images. The measures need not be σ-finite. -/
+lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
+    (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
+      Measure.pi fun i ↦ (μ i).map (e i) := by
+  refine le_antisymm ?_ ?_
+  · rw [MeasurableEquiv.coe_piCongrRight]
+    exact pi_map_pi_le μ fun i ↦ (e i).measurable
+  -- the other inequality is the first one for the inverse equivalences
+  have h : (Measure.pi fun i ↦ (μ i).map (e i)).map (MeasurableEquiv.piCongrRight e).symm ≤
+      Measure.pi μ := by
+    rw [MeasurableEquiv.piCongrRight_symm, MeasurableEquiv.coe_piCongrRight]
+    exact (pi_map_pi_le _ fun i ↦ (e i).symm.measurable).trans_eq
+      (by simp only [MeasurableEquiv.map_symm_map])
+  simpa only [MeasurableEquiv.map_map_symm] using
+    map_mono h (MeasurableEquiv.piCongrRight e).measurable
 
 /-! ### Points, coordinates and densities -/
 
@@ -864,9 +901,7 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
 def _root_.MeasurableEquiv.piFinAppend (X : Type*) [MeasurableSpace X] (m n : ℕ) :
     (Fin m → X) × (Fin n → X) ≃ᵐ (Fin (m + n) → X) where
   toEquiv := Fin.appendEquiv m n
-  measurable_toFun := by
-    refine measurable_pi_iff.2 fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
-      simp only [Fin.appendEquiv_apply, Fin.append_left, Fin.append_right] <;> fun_prop
+  measurable_toFun := measurable_fst.finAppend measurable_snd
   measurable_invFun := by
     simp only [Fin.appendEquiv, Equiv.coe_fn_symm_mk]
     fun_prop
