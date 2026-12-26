@@ -18,11 +18,13 @@ when the law is carried by an affine hyperplane. The second moment is finite for
 (`ProbabilityTheory.IsGaussian.memLp_two_id`). For a Gaussian law with a covariance bounded below,
 `ProbabilityTheory.IsGaussian.le_withDensity_of_le_covarianceBilin` bounds the density.
 
-The covariance of the law of a random vector `Y` at `(t, t)` is the variance of `⟪Y, t⟫`, and the
-covariance is transported by the linear isometric equivalences.
+The covariance of the law of a random vector `Y` at `(s, t)` is the covariance of `⟪Y, s⟫` and
+`⟪Y, t⟫`, and the covariance is transported by the linear isometric equivalences.
 
 ## Main statements
 
+* `ProbabilityTheory.covarianceBilin_map_apply_eq_cov`: the covariance of the law of a square
+  integrable random vector `Y` at `(s, t)` is the covariance of `⟪Y, s⟫` and `⟪Y, t⟫`.
 * `ProbabilityTheory.covarianceBilin_map_self`: the covariance of the law of a square integrable
   random vector `Y` at `(t, t)` is the variance of `⟪Y, t⟫`.
 * `ProbabilityTheory.covarianceBilin_map_linearIsometryEquiv`: the covariance of the image of a law
@@ -51,6 +53,17 @@ namespace ProbabilityTheory
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
   [MeasurableSpace E] [BorelSpace E] {μ : Measure E}
 
+/-- The covariance of a square integrable random vector `Y` at `(s, t)` is the covariance of the
+projections `⟪Y, s⟫` and `⟪Y, t⟫`. -/
+lemma covarianceBilin_map_apply_eq_cov [SecondCountableTopology E] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {Y : Ω → E} (hY : MemLp Y 2 P)
+    (s t : E) :
+    covarianceBilin (P.map Y) s t = cov[fun ω ↦ ⟪Y ω, s⟫, fun ω ↦ ⟪Y ω, t⟫; P] := by
+  have hYm : AEMeasurable Y P := hY.aestronglyMeasurable.aemeasurable
+  rw [covarianceBilin_apply_eq_cov ((memLp_map_measure_iff (by fun_prop) hYm).2 hY),
+    covariance_map_fun (by fun_prop) (by fun_prop) hYm]
+  simp only [real_inner_comm]
+
 /-- The covariance of a square integrable random vector `Y` at `(t, t)` is the variance of the
 projection `⟪Y, t⟫`. -/
 lemma covarianceBilin_map_self [SecondCountableTopology E] {Ω : Type*}
@@ -58,9 +71,7 @@ lemma covarianceBilin_map_self [SecondCountableTopology E] {Ω : Type*}
     (t : E) :
     covarianceBilin (P.map Y) t t = Var[fun ω ↦ ⟪Y ω, t⟫; P] := by
   have hYm : AEMeasurable Y P := hY.aestronglyMeasurable.aemeasurable
-  rw [covarianceBilin_self ((memLp_map_measure_iff (by fun_prop) hYm).2 hY),
-    variance_map (by fun_prop) hYm]
-  exact variance_congr (ae_of_all _ fun ω ↦ real_inner_comm _ _)
+  rw [covarianceBilin_map_apply_eq_cov hY, covariance_self (by fun_prop)]
 
 /-- The covariance of the image of a law by a linear isometric equivalence `e` is the covariance of
 the law at the preimages. -/

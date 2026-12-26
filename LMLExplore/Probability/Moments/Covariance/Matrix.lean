@@ -7,7 +7,7 @@ module
 
 public import Mathlib.LinearAlgebra.Matrix.PosDef
 public import Mathlib.Probability.Moments.Variance
-import LMLExplore.Probability.Moments.Covariance
+import LMLExplore.Probability.Moments.Covariance.Basic
 
 /-!
 # The matrix of the covariances of finitely many random variables

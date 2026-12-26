@@ -5,19 +5,19 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Probability.Distributions.Gaussian.OfCovariance
 public import Mathlib.MeasureTheory.Function.ConvergenceInDistribution
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
+public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.IdentDistrib
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Moments.CovarianceBilin
-public import TauCeti.Probability.Moments.Covariance
-import LMLExplore.Probability.Moments.CovarianceBilin
+import LMLExplore.Probability.Distributions.Gaussian.Multivariate
+import LMLExplore.Probability.Moments.Covariance.Bilin
 import Mathlib.Probability.CentralLimitTheorem
 import Mathlib.Probability.CramerWold
-import Mathlib.Probability.Distributions.Gaussian.Fernique
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
-import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 /-!
 # The central limit theorem for random vectors
@@ -27,6 +27,10 @@ finite-dimensional real inner product space, `(√n)⁻¹ • (∑ k < n, X k - 
 distribution to the centered Gaussian law with the covariance of `X 0`. The covariance may be
 degenerate, and then the limit is carried by a proper subspace.
 
+For finitely many square integrable real functions `f i` of independent observations of law `Q`, the
+normalized sums converge in distribution, jointly in `i`, to the Gaussian vector of law
+`ProbabilityTheory.gaussianOfCov Q f`, with the covariances of the functions.
+
 ## Main statements
 
 * `ProbabilityTheory.tendstoInDistribution_inv_sqrt_smul_sum_sub`: the **central limit theorem** in
@@ -35,6 +39,8 @@ degenerate, and then the limit is carried by a proper subspace.
   `ProbabilityTheory.exists_isGaussian_covarianceBilin_eq`.
 * `ProbabilityTheory.tendstoInDistribution_inv_sqrt_smul_sum_sub_multivariateGaussian`: the theorem
   in `EuclideanSpace ℝ ι`, with the limit law given by the covariance matrix of `X 0`.
+* `ProbabilityTheory.HasLaw.tendstoInDistribution_inv_sqrt_mul_sum_sub_gaussianOfCov`: the theorem
+  for finitely many square integrable functions of i.i.d. observations.
 
 ## Implementation notes
 
@@ -43,7 +49,9 @@ The proof uses Mathlib's theorem on the line
 (`tendstoInDistribution_iff_tendstoInDistribution_inner`).
 
 This file is adapted from
-`EValuesResearch/ForLMLExplore/Probability/CentralLimitTheorem/Multivariate.lean` in
+`EValuesResearch/ForLMLExplore/Probability/CentralLimitTheorem/Multivariate.lean` and, for the
+functions of i.i.d. observations,
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/GaussianOfCov.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
@@ -117,13 +125,60 @@ theorem tendstoInDistribution_inv_sqrt_smul_sum_sub_multivariateGaussian {ι : T
     ext i j
     rw [TauCeti.covMatrix_apply, covariance_map_fun (by fun_prop) (by fun_prop) hXm,
       Matrix.of_apply]
-  have hS := TauCeti.posSemidef_covMatrix _ hX'
   rw [hcov]
   refine tendstoInDistribution_inv_sqrt_smul_sum_sub IsGaussian.hasGaussianLaw_id (by simp) ?_ hX
     hindep hident
-  ext x y
-  rw [Measure.map_id, TauCeti.covarianceBilin_eq_covMatrix _ hX',
-    TauCeti.covarianceBilin_eq_covMatrix _ IsGaussian.memLp_two_id,
-    TauCeti.Probability.covMatrix_multivariateGaussian _ hS]
+  rw [Measure.map_id, covarianceBilin_multivariateGaussian_covMatrix 0 hX']
+
+/-- **The central limit theorem for finitely many functions of i.i.d. observations**: let `X k` be
+independent observations of law `Q`, and `f i` finitely many functions that are square integrable
+under `Q`. The normalized sums `(√n)⁻¹ * (∑ k < n, f i (X k) - n * ∫ x, f i x ∂Q)` converge in
+distribution, jointly in `i`, to the Gaussian vector `Z` of law `gaussianOfCov Q f`. -/
+theorem HasLaw.tendstoInDistribution_inv_sqrt_mul_sum_sub_gaussianOfCov {𝓧 : Type*}
+    {m𝓧 : MeasurableSpace 𝓧} {Q : Measure 𝓧} {ι : Type*} [Finite ι] {f : ι → 𝓧 → ℝ}
+    {X : ℕ → Ω → 𝓧} {Z : Ω' → ι → ℝ}
+    (hZ : HasLaw Z (gaussianOfCov Q f) P') (hX : ∀ k, HasLaw (X k) Q P) (hindep : iIndepFun X P)
+    (hf : ∀ i, MemLp (f i) 2 Q) :
+    TendstoInDistribution
+      (fun (n : ℕ) ω i ↦ (√n)⁻¹ * (∑ k ∈ Finset.range n, f i (X k ω) - n * ∫ x, f i x ∂Q)) atTop Z
+      (fun _ ↦ P) P' := by
+  classical
+  have := Fintype.ofFinite ι
+  have : IsProbabilityMeasure Q := (hX 0).isProbabilityMeasure_iff.1 inferInstance
+  -- the vectors of the functions and of the limit, in the Euclidean space
+  let F : 𝓧 → EuclideanSpace ℝ ι := fun x ↦ WithLp.toLp 2 fun i ↦ f i x
+  let W : Ω' → EuclideanSpace ℝ ι := fun ω ↦ WithLp.toLp 2 fun i ↦ Z ω i
+  have hF : MemLp F 2 Q := memLp_piLp_iff.2 hf
+  have hFm : AEMeasurable F Q := hF.aestronglyMeasurable.aemeasurable
+  have hY2 : MemLp (F ∘ X 0) 2 P := (hX 0).memLp_comp hF
+  have hYi : iIndepFun (fun k ↦ F ∘ X k) P :=
+    hindep.comp₀ (fun _ ↦ F) (fun k ↦ (hX k).aemeasurable) fun k ↦ by rwa [(hX k).map_eq]
+  have hYd (k : ℕ) : IdentDistrib (F ∘ X k) (F ∘ X 0) P P :=
+    (HasLaw.comp ⟨hFm, rfl⟩ (hX k)).identDistrib (HasLaw.comp ⟨hFm, rfl⟩ (hX 0))
+  have hZg : HasGaussianLaw (fun ω ↦ (Z ω ·)) P' := hZ.hasGaussianLaw
+  have hW : HasGaussianLaw W P' := hZg.toLp_pi 2
+  have hW0 : P'[W] = 0 := by
+    ext i
+    rw [eval_integral_piLp fun i ↦ (hZg.eval i).integrable]
+    exact (hZ.integral_comp (measurable_pi_apply i).aestronglyMeasurable).trans
+      (integral_eval_gaussianOfCov Q f i)
+  have hcov : covarianceBilin (P'.map W) = covarianceBilin (P.map (F ∘ X 0)) := by
+    ext x y
+    refine (covarianceBilin_apply_pi (fun i ↦ (hZg.eval i).memLp_two) x y).trans
+      (Eq.trans ?_ (covarianceBilin_apply_pi (fun i ↦ (hX 0).memLp_comp (hf i)) x y).symm)
+    refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
+    rw [(hX 0).covariance_comp (hf i).aestronglyMeasurable.aemeasurable
+        (hf j).aestronglyMeasurable.aemeasurable, ← covariance_eval_gaussianOfCov hf,
+      ← hZ.covariance_fun_comp (measurable_pi_apply i).aemeasurable
+        (measurable_pi_apply j).aemeasurable]
+  have hmean (i : ι) : (∫ ω, F (X 0 ω) ∂P) i = ∫ x, f i x ∂Q := by
+    rw [eval_integral_piLp fun i ↦ (hX 0).integrable_comp ((hf i).integrable one_le_two)]
+    exact (hX 0).integral_comp (hf i).aestronglyMeasurable
+  have h := tendstoInDistribution_inv_sqrt_smul_sum_sub (X := fun k ↦ F ∘ X k) hW hW0 hcov hY2 hYi
+    hYd
+  have hc : Continuous fun v : EuclideanSpace ℝ ι ↦ fun i ↦ v i := by fun_prop
+  refine (h.continuous_comp hc).congr (fun n ↦ ae_of_all _ fun ω ↦ funext fun i ↦ ?_) .rfl
+  simp only [Function.comp_apply, PiLp.smul_apply, PiLp.sub_apply, WithLp.ofLp_sum,
+    Finset.sum_apply, smul_eq_mul, hmean, F]
 
 end ProbabilityTheory
