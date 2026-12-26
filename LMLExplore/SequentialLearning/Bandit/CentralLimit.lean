@@ -12,11 +12,12 @@ public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Process.Stopping
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.MeasureTheory.Measure.CharacteristicFunction.TaylorExpansion
 import LMLExplore.Probability.Martingale.PrincipleOfConditioning
 import LMLExplore.Probability.Process.StoppedValue
 import LMLExplore.Probability.Process.Stopping
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 import Mathlib.MeasureTheory.Measure.CharacteristicFunction.TaylorExpansion
 import Mathlib.MeasureTheory.Measure.LevyConvergence
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
@@ -51,11 +52,12 @@ The hypothesis on the proportions is convergence in probability, written with th
 events `{δ ≤ |N_a(τ n) / T n - w a|}` since the probability space depends on `n`. Convergence in
 mean implies it, by `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`.
 
-The vector-valued theorem gives the joint convergence of the noises of the arms: for real functions
-`g a` of the feedback, take the function `f (a, y) = g a y • e a`, where `e` is the
-orthonormal basis of `EuclideanSpace ℝ 𝓐`. The coordinate `a` of the sum is the sum of the
-`g a (Y s)` over the rounds `s < τ n` at which `a` is played, and the coordinates of the limit are
-independent, with variances `w a Var(g a)`.
+The vector-valued theorem applies to the noises of the arms jointly: for real functions `g a` of the
+feedback, take the function `f (a, y) = g a y • e a`, where `e` is the orthonormal basis of
+`EuclideanSpace ℝ 𝓐`. The coordinate `a` of the sum is the sum of the `g a (Y s)` over the rounds
+`s < τ n` at which `a` is played. The theorem then gives the convergence in distribution to any
+centered Gaussian vector `Z` whose coordinates are independent, with variances `w a Var(g a)`. The
+vector `Z` is a hypothesis of the theorem: its existence is not proved here.
 
 The proof applies the principle of conditioning,
 `ProbabilityTheory.tendsto_integral_prod_range_stoppingTime`: given the past and the action `a` of a
@@ -124,33 +126,34 @@ private lemma prod_range_eq_exp_sum_pullCount {Ω : Type*} (A : ℕ → Ω → �
         push_cast
         field_simp
 
-omit [DecidableEq 𝓐] in
-/-- If random vectors `X i`, indexed by a finite type, converge in probability to a constant `x`
-coordinate by coordinate, and constants `L i` converge to `L₀`, then
-`exp (∑ a, X i a * L i a)` converges in probability to `exp (∑ a, x a * L₀ a)`. -/
-private lemma tendsto_measure_le_norm_exp_sum_sub {ι : Type*} {l : Filter ι} {Ω : ι → Type*}
-    {mΩ : ∀ i, MeasurableSpace (Ω i)} {P : ∀ i, Measure (Ω i)} {X : ∀ i, 𝓐 → Ω i → ℝ} {x : 𝓐 → ℝ}
-    (hX : ∀ a, ∀ δ > 0, Tendsto (fun i ↦ P i {ω | δ ≤ |X i a ω - x a|}) l (𝓝 0))
-    {L : ι → 𝓐 → ℂ} {L₀ : 𝓐 → ℂ} (hL : ∀ a, Tendsto (fun i ↦ L i a) l (𝓝 (L₀ a))) {δ : ℝ}
+/-- Along runs indexed by `i`, with a normalization `T i → ∞`, let `N i` be random numbers of rounds
+such that the proportions `N_a / T i` of plays of the arms before `N i` converge in probability to
+`w a`, and let `φ i a` be nonzero numbers with `T i log (φ i a) → L a`. Then the product of `φ i`
+over the actions played before `N i` converges in probability to `exp (∑ a, w a * L a)`. -/
+private lemma tendsto_measure_le_norm_prod_range_sub {ι : Type*} {l : Filter ι} {Ω : ι → Type*}
+    {mΩ : ∀ i, MeasurableSpace (Ω i)} {P : ∀ i, Measure (Ω i)} {A : ∀ i, ℕ → Ω i → 𝓐}
+    {N : ∀ i, Ω i → ℕ} {T : ι → ℝ} (hT : Tendsto T l atTop) {w : 𝓐 → ℝ}
+    (hw : ∀ a, ∀ δ > 0,
+      Tendsto (fun i ↦ P i {ω | δ ≤ |pullCount (A i) a (N i ω) ω / T i - w a|}) l (𝓝 0))
+    {φ : ι → 𝓐 → ℂ} (hφ : ∀ᶠ i in l, ∀ a, φ i a ≠ 0) {L : 𝓐 → ℂ}
+    (hL : ∀ a, Tendsto (fun i ↦ (T i : ℂ) * Complex.log (φ i a)) l (𝓝 (L a))) {δ : ℝ}
     (hδ : 0 < δ) :
-    Tendsto (fun i ↦ P i {ω | δ ≤ ‖Complex.exp (∑ a, (X i a ω : ℂ) * L i a) -
-        Complex.exp (∑ a, (x a : ℂ) * L₀ a)‖}) l (𝓝 0) := by
-  -- the map `(u, v) ↦ exp (∑ a, u a * v a)` is continuous at `(x, L₀)`
-  have hcont : Continuous fun p : (𝓐 → ℝ) × (𝓐 → ℂ) ↦ Complex.exp (∑ a, (p.1 a : ℂ) * p.2 a) := by
-    fun_prop
-  obtain ⟨η, hη, hη'⟩ := Metric.continuousAt_iff.1 (hcont.continuousAt (x := (x, L₀))) δ hδ
-  have hsum : Tendsto (fun i ↦ ∑ a, P i {ω | η ≤ |X i a ω - x a|}) l (𝓝 0) := by
-    simpa using tendsto_finsetSum univ fun a _ ↦ hX a η hη
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hsum
-    (.of_forall fun _ ↦ zero_le) ?_
-  filter_upwards [Metric.tendsto_nhds.1 (tendsto_pi_nhds.2 hL) η hη] with i hi
-  refine (measure_mono fun ω hω ↦ ?_).trans (measure_biUnion_finset_le univ _)
-  by_contra hcon
-  simp only [mem_univ, Set.iUnion_true, Set.mem_iUnion, Set.mem_ofPred_eq, not_exists,
-    not_le] at hcon
-  have hdist : dist ((fun a ↦ X i a ω, L i) : (𝓐 → ℝ) × (𝓐 → ℂ)) (x, L₀) < η :=
-    max_lt ((dist_pi_lt_iff hη).2 fun a ↦ by simpa [Real.dist_eq] using hcon a) hi
-  exact absurd (hη' hdist) (not_lt.2 (by simpa [dist_eq_norm] using hω))
+    Tendsto (fun i ↦ P i {ω | δ ≤ ‖∏ k ∈ range (N i ω), φ i (A i k ω) -
+      Complex.exp (∑ a, (w a : ℂ) * L a)‖}) l (𝓝 0) := by
+  -- the product is a function of the proportions, which converges as they tend to `w`
+  have hg : Tendsto (fun p : ι × (𝓐 → ℝ) ↦
+      Complex.exp (∑ a, (p.2 a : ℂ) * (T p.1 * Complex.log (φ p.1 a)))) (l ×ˢ 𝓝 w)
+      (𝓝 (Complex.exp (∑ a, (w a : ℂ) * L a))) :=
+    (Complex.continuous_exp.tendsto _).comp (tendsto_finsetSum _ fun a _ ↦
+      (((by fun_prop : Continuous fun u : 𝓐 → ℝ ↦ (u a : ℂ)).tendsto w).comp tendsto_snd).mul
+        ((hL a).comp tendsto_fst))
+  have hX (η : ℝ) (hη : 0 < η) : Tendsto (fun i ↦
+      P i {ω | η ≤ dist (fun a ↦ pullCount (A i) a (N i ω) ω / T i) w}) l (𝓝 0) :=
+    tendsto_measure_le_dist_pi (by simpa only [Real.dist_eq] using hw) hη
+  refine (tendsto_measure_le_dist_comp hX
+    (g := fun i u ↦ Complex.exp (∑ a, (u a : ℂ) * (T i * Complex.log (φ i a)))) hg hδ).congr' ?_
+  filter_upwards [hφ, hT.eventually_gt_atTop 0] with i hi hTi
+  simp_rw [prod_range_eq_exp_sum_pullCount (A i) hi hTi.ne', dist_eq_norm]
 
 /-- **The characteristic functions of the noise of a bandit run.** Along runs of algorithms against
 the stochastic bandit `ν`, one for each index `i` of a filter `l`, let `τ i` be an almost surely
@@ -198,9 +201,8 @@ theorem tendsto_integral_exp_sum_range_mul_I_bandit {ι : Type*} {l : Filter ι}
   have hprod (δ : ℝ) (hδ : 0 < δ) : Tendsto (fun i ↦ P i {ω | δ ≤
       ‖∏ k ∈ range (ENat.toNat (τ i ω)), φ i (A i k ω) -
         Complex.exp (-((∑ a, w a * Var[fun y ↦ f (a, y); ν a]) / 2 : ℝ))‖}) l (𝓝 0) := by
-    refine (tendsto_measure_le_norm_exp_sum_sub hw hL hδ).congr' ?_
-    filter_upwards [hφ0, hT.eventually_gt_atTop 0] with i hi hTi
-    simp_rw [hc, prod_range_eq_exp_sum_pullCount (A i) hi hTi.ne']
+    rw [hc]
+    exact tendsto_measure_le_norm_prod_range_sub hT hw hφ0 hL hδ
   -- Step 3: the principle of conditioning
   refine (tendsto_integral_prod_range_stoppingTime
     (e := fun i k ω ↦ Complex.exp ((√(T i))⁻¹ * f (A i k ω, Y i k ω) * Complex.I))

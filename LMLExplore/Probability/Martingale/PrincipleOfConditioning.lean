@@ -32,6 +32,9 @@ whenever the conditional characteristic functions can be computed.
 * `ProbabilityTheory.tendsto_integral_prod_range_stoppingTime`: the principle of conditioning, for
   products up to almost surely finite stopping times, along any filter, for variables defined
   on probability spaces that may change along the filter.
+* `ProbabilityTheory.norm_integral_prod_range_stoppingTime_sub_le`: a quantitative form on one
+  probability space, which bounds the distance from the expectation of `∏ k < τ, e k` to `c` by the
+  probability that `∏ k < τ, ψ k` is far from `c`.
 
 ## Implementation notes
 
@@ -234,7 +237,7 @@ private lemma norm_sub_mul_div_le {S M c : ℂ} {a δ : ℝ} (hS : ‖S‖ ≤ 1
 almost surely finite stopping time. For `0 < a ≤ 1` and `δ` with `a + δ ≤ ‖c‖`, the expectation of
 `S = ∏ k < τ, e k` is close to `c` if `M = ∏ k < τ, ψ k` is close to `c` with high probability:
 `‖E[S] - c‖ ≤ δ / a + (1 + ‖c‖ / a) P(δ ≤ ‖M - c‖)`. -/
-private lemma norm_integral_prod_range_sub_le [IsProbabilityMeasure P]
+theorem norm_integral_prod_range_stoppingTime_sub_le [IsProbabilityMeasure P]
     (he : ∀ k, StronglyMeasurable[ℱ (k + 1)] (e k)) (he1 : ∀ k, ∀ᵐ ω ∂P, ‖e k ω‖ ≤ 1)
     {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (hτ_top : ∀ᵐ ω ∂P, τ ω ≠ ⊤) {c : ℂ} {a δ : ℝ}
     (ha : 0 < a) (ha1 : a ≤ 1) (hδ : 0 ≤ δ) (haδ : a + δ ≤ ‖c‖) :
@@ -317,8 +320,8 @@ theorem tendsto_integral_prod_range_stoppingTime {ι : Type*} {l : Filter ι} {�
     simp only [hω]
   rw [h_eq] at hi
   rw [dist_eq_norm]
-  refine (norm_integral_prod_range_sub_le (he i) (he1 i) (hτ i) (hτ_top i) ha (min_le_left _ _)
-    hδ.le (by linarith [min_le_left (‖c‖ / 2) (ε / 2 * a)])).trans_lt ?_
+  refine (norm_integral_prod_range_stoppingTime_sub_le (he i) (he1 i) (hτ i) (hτ_top i) ha
+    (min_le_left _ _) hδ.le (by linarith [min_le_left (‖c‖ / 2) (ε / 2 * a)])).trans_lt ?_
   linarith
 
 end ProbabilityTheory

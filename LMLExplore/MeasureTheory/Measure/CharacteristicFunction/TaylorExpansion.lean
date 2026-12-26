@@ -36,8 +36,9 @@ open scoped Topology
 
 namespace MeasureTheory
 
-/-- The logarithm of a characteristic function near zero: if `X` has mean zero and variance `v`,
-then `t log φ (1 / √t) → -v / 2` as `t → ∞`. -/
+/-- The logarithm of a characteristic function near zero: if the probability measure `μ` on `ℝ` has
+mean zero and a finite second moment `v = ∫ x, x ^ 2 ∂μ`, then
+`t log (charFun μ (1 / √t)) → -v / 2` as `t → ∞`. -/
 lemma tendsto_mul_log_charFun_inv_sqrt {μ : Measure ℝ} [IsProbabilityMeasure μ]
     (h2 : MemLp id 2 μ) (h0 : ∫ x, x ∂μ = 0) :
     Tendsto (fun t : ℝ ↦ (t : ℂ) * Complex.log (charFun μ (√t)⁻¹)) atTop
