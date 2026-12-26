@@ -5,7 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.InformationTheory.LaplaceMixture
+public import LMLExplore.InformationTheory.Laplace.Mixture
+public import LMLExplore.Probability.MarkovChain.TransitionEstimate
 public import LMLExplore.Probability.Process.WordProb
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Algebra.Order.Antidiag.FinsuppEquiv
@@ -62,7 +63,10 @@ chains of order `k` the context is the word of the last `k` letters. The word of
 ## Implementation notes
 
 `LMLExplore.markovPredictor` is the rule of Krichevsky and Trofimov for Markov chains of order `1`,
-which adds `1 / 2` instead of `1` to the counts.
+which adds `1 / 2` instead of `1` to the counts. `ProbabilityTheory.laplaceTransition n x a b` is
+Laplace's estimate of the probability of the transition from any state `a` to `b` after `n`
+transitions; `LMLExplore.laplaceMarkovPredictor 1` predicts the next letter with the estimates of
+the transitions from the last one (`LMLExplore.laplaceMarkovPredictor_one_eq_laplaceTransition`).
 
 The definitions and the statements are adapted from
 `EValuesResearch/Results/DependentNulls/Universal.lean` in `RemyDegenne/evalues_research` at commit
@@ -231,6 +235,24 @@ lemma laplaceMarkovPredictor_zero_left (t : ℕ) (x : ℕ → α) (a : α) :
   rw [← condLaplacePredictor_const (default : Fin 0 → α)]
   -- there is only one word of length `0`
   simpa [Subsingleton.elim _ (default : Fin 0 → α)] using laplaceMarkovPredictor_add 0 t x a
+
+/-- Laplace's rule for Markov chains of order `1` predicts the letter `t + 1` with Laplace's
+estimates, from the first `t` transitions, of the probabilities of the transitions from the letter
+`t`. -/
+lemma laplaceMarkovPredictor_one_eq_laplaceTransition (t : ℕ) (x : ℕ → α) (a : α) :
+    laplaceMarkovPredictor 1 (t + 1) x a = laplaceTransition t x (x t) a := by
+  -- a word of length `1` is its letter
+  have h_word (s : ℕ) :
+      initSeg 1 ((shift α)^[s] x) = initSeg 1 ((shift α)^[t] x) ↔ x s = x t := by
+    simp [funext_iff, initSeg_apply, shift_iterate_apply]
+  have h_count (b : α) : pullCount (fun s (x : ℕ → α) ↦ (initSeg 1 ((shift α)^[s] x), x (s + 1)))
+      (initSeg 1 ((shift α)^[t] x), b) t x =
+        TauCeti.visitCount (fun s ↦ (x s, x (s + 1))) (x t, b) t := by
+    rw [← pullCount_eq_visitCount (A := fun s (x : ℕ → α) ↦ (x s, x (s + 1))) (ω := x)]
+    simp_rw [pullCount_eq_sum, Prod.mk.injEq, h_word]
+  rw [laplaceMarkovPredictor_add, condLaplacePredictor_def, laplaceTransition_def,
+    ← sum_pullCount_prodMk (fun s x ↦ initSeg 1 ((shift α)^[s] x)) fun s x ↦ x (s + 1)]
+  simp [h_count, sum_add_distrib]
 
 lemma laplaceMarkovPredictor_pos (k t : ℕ) (x : ℕ → α) (a : α) :
     0 < laplaceMarkovPredictor k t x a := by

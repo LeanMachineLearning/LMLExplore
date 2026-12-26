@@ -17,7 +17,6 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
 import Mathlib.Probability.Independence.InfinitePi
-import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 
 /-!
 # The Krichevsky–Trofimov mixture
@@ -148,15 +147,9 @@ new one. -/
 theorem krichevskyTrofimovMixture_eq_prod [Nonempty α] (k : α → ℕ) :
     krichevskyTrofimovMixture k = (∏ a, ∏ j ∈ Finset.range (k a), ((j : ℝ) + 1 / 2)) /
       ∏ i ∈ Finset.range (∑ a, k a), ((i : ℝ) + Fintype.card α / 2) := by
-  have hG {s : ℝ} (hs : 0 < s) (n : ℕ) :
-      Gamma (s + n) = (∏ j ∈ Finset.range n, ((j : ℝ) + s)) * Gamma s := by
-    simp_rw [← prod_range_add_mul_Gamma hs n, add_comm s]
-  have hm : 0 < (Fintype.card α : ℝ) / 2 := by positivity
-  have hm' := (Gamma_pos_of_pos hm).ne'
-  have h2 := (Gamma_pos_of_pos one_half_pos).ne'
-  rw [krichevskyTrofimovMixture_eq_Gamma, hG hm]
-  simp_rw [hG one_half_pos, mul_div_cancel_right₀ _ h2]
-  field_simp
+  rw [krichevskyTrofimovMixture_def,
+    integral_prod_pow_dirichletMeasurePi_eq_prod fun _ ↦ one_half_pos]
+  simp [add_comm, div_eq_mul_inv]
 
 /-- The Krichevsky–Trofimov probability of the empty word over a nonempty alphabet is `1`. -/
 @[simp]

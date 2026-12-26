@@ -13,24 +13,22 @@ public import Mathlib.Data.Nat.Choose.Multinomial
 # Bounds on binomial and multinomial coefficients
 
 Two classical upper bounds on the number of words with prescribed letter counts, and their
-consequences for binomial coefficients, ascending factorials and maximum likelihoods.
+consequences for binomial coefficients and the likelihoods of words.
 
 * `Nat.choose_le_exp_one_mul_div_pow`: `n.choose k ≤ (e n / k) ^ k`, from Mathlib's
   `Nat.choose_le_pow_div` and `k ^ k / k! ≤ e ^ k`.
 * `Nat.choose_add_le_exp_one_mul_one_add_div_pow`: `binom(n + k, k) ≤ (e (1 + n / k)) ^ k`.
-* `Nat.ascFactorial_div_factorial_le`: `(m + 1)^{(n)} / n! = binom(m + n, m) ≤ (e (1 + n / m)) ^ m`,
-  where `(m + 1)^{(n)} = (m + 1) (m + 2) ⋯ (m + n)` is the ascending factorial.
 * `Nat.multinomial_mul_prod_pow_le_one`: for `p` nonnegative on `s` with sum at most `1`, the term
   `multinomial s f * ∏ i ∈ s, p i ^ f i` of the multinomial expansion of `(∑ i ∈ s, p i) ^ n` is at
   most `1`. For a probability vector `p`, it is the probability of the counts `f` in `n` independent
   draws from `p`.
 * `Nat.prod_pow_le_prod_factorial_div`: for such a `p`, the likelihood `∏ i ∈ s, p i ^ f i` of a
-  word with counts `f` is at most `∏ i ∈ s, (f i)! / n!`, and
-  `Nat.prod_div_pow_le_prod_factorial_div`: so is the maximum likelihood
-  `∏ i ∈ s, (f i / n) ^ f i`.
+  word with counts `f` is at most `∏ i ∈ s, (f i)! / n!`. With `p i = f i / n`, this bounds the
+  maximum likelihood `∏ i ∈ s, (f i / n) ^ f i`.
 * `Nat.prod_pow_le_choose_mul_prod_factorial_div_ascFactorial`: for such a `p` on a set of `m`
   letters, this likelihood is at most `binom(m + n - 1, n)` times `∏ i ∈ s, (f i)! / m^{(n)}`, the
-  probability of the word under Laplace's rule of succession.
+  probability of the word under Laplace's rule of succession, where
+  `m^{(n)} = m (m + 1) ⋯ (m + n - 1)` is the ascending factorial.
 
 These bounds control the likelihood ratios of universal (mixture) predictors against the maximum
 likelihood, as in the analysis of Laplace's rule of succession.
@@ -71,14 +69,6 @@ theorem choose_add_le_exp_one_mul_one_add_div_pow (n k : ℕ) :
     field_simp
     ring
 
-/-- **Ascending factorials over factorials**: `(m + 1)^{(n)} / n! ≤ (e (1 + n / m)) ^ m`, where
-`(m + 1)^{(n)} = (m + 1) (m + 2) ⋯ (m + n)`. The left-hand side is `binom(m + n, m)`. -/
-theorem ascFactorial_div_factorial_le (m n : ℕ) :
-    ((m + 1).ascFactorial n : ℝ) / n ! ≤ (exp 1 * (1 + n / m)) ^ m := by
-  rw [ascFactorial_eq_factorial_mul_choose, cast_mul,
-    mul_div_cancel_left₀ _ (cast_ne_zero.2 n.factorial_ne_zero), add_comm m n, choose_symm_add]
-  exact choose_add_le_exp_one_mul_one_add_div_pow n m
-
 /-- **A multinomial probability is at most one**: for `p` nonnegative on `s` with
 `∑ i ∈ s, p i ≤ 1`, `multinomial s f * ∏ i ∈ s, p i ^ f i ≤ 1`. This term of the multinomial
 expansion of `(∑ i ∈ s, p i) ^ (∑ i ∈ s, f i)` is, if `p` has sum `1`, the probability of the counts
@@ -118,16 +108,6 @@ theorem prod_pow_le_prod_factorial_div {R ι : Type*} [Field R] [LinearOrder R]
       = (∏ i ∈ s, ((f i)! : R)) * (multinomial s f * ∏ i ∈ s, p i ^ f i) := by ring
     _ ≤ ∏ i ∈ s, ((f i)! : R) :=
         mul_le_of_le_one_right h_fact (multinomial_mul_prod_pow_le_one s f hp0 hp1)
-
-/-- **The maximum likelihood of a word is at most its multinomial probability bound**: for counts
-`f` on `s` with sum `n`, `∏ i ∈ s, (f i / n) ^ f i ≤ ∏ i ∈ s, (f i)! / n!`. -/
-theorem prod_div_pow_le_prod_factorial_div {R ι : Type*} [Field R] [LinearOrder R]
-    [IsStrictOrderedRing R] (s : Finset ι) (f : ι → ℕ) :
-    ∏ i ∈ s, ((f i : R) / ∑ j ∈ s, f j) ^ f i ≤
-      (∏ i ∈ s, ((f i)! : R)) / (∑ i ∈ s, f i)! := by
-  refine prod_pow_le_prod_factorial_div s f (fun i _ ↦ by positivity) ?_
-  simp_rw [div_eq_mul_inv, ← Finset.sum_mul, ← cast_sum, ← div_eq_mul_inv]
-  exact div_self_le_one _
 
 /-- **The loss of Laplace's rule of succession, through the counts**: for counts `f` on a set `s` of
 `m` letters with sum `n` and `p` nonnegative on `s` with `∑ i ∈ s, p i ≤ 1`, the likelihood

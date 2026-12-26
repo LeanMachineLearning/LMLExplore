@@ -25,7 +25,7 @@ and if moreover every `q t ω` is a probability vector and `ν` charges every po
 martingale, with mean `1`. Ville's inequality then bounds the probability that `L` ever reaches
 `1 / δ` by `δ`. Choosing a universal predictor, whose likelihood is close to the maximum likelihood
 of the observations, turns this into time-uniform concentration of the empirical distribution of
-the `ξ t`, as for Laplace's rule of succession in `InformationTheory/LaplaceMixture.lean`.
+the `ξ t`, as for Laplace's rule of succession in `InformationTheory/Laplace/Mixture.lean`.
 
 A mixture of fixed alternatives over a prior is the predictor of its posterior predictive laws;
 `SequentialLearning/LikelihoodRatio.lean` bounds such mixtures, along a bandit run, as lower
