@@ -86,9 +86,6 @@ theorem numeraire_sampleNull_ae_eq_prod_of_bipolarRate_le (Q₁ : Measure 𝓧)
     · have hS₁_ne : S₁.Nonempty := ne_empty_iff_nonempty.1 fun h_emp ↦ h_top (by simp [h_emp])
       simp [maxLogGrowth_zero Q₁ hS₁_ne]
     · exact maxLogGrowth_le_mul_bipolarRate Q₁ S₁ hn
-  have h_ne_top : (n : EReal) * bipolarRate Q₁ S₁ ≠ ⊤ := by
-    rw [← coe_toReal_bipolarRate hS₁ h_top]
-    exact_mod_cast EReal.coe_ne_top (n * (bipolarRate Q₁ S₁).toReal)
   -- the product of copies of `E` attains it
   have h_log : (n : EReal) * bipolarRate Q₁ S₁ ≤
       ∫ᵉ x, ENNReal.log (∏ k, E (x k)) ∂(Measure.pi fun _ : Fin n ↦ Q₁) := by
@@ -102,10 +99,11 @@ theorem numeraire_sampleNull_ae_eq_prod_of_bipolarRate_le (Q₁ : Measure 𝓧)
         (fun k _ ↦ (hE.measurable.ennreal_log.comp (measurable_pi_apply k)).aemeasurable)
         (fun k _ ↦ (h_eval k).symm ▸ h_bot)]
     simp [h_eval, EReal.nsmul_eq_mul]
-  rw [maxLogGrowth_def] at h_le
+  have h_ne_top := maxLogGrowth_ne_top_of_bipolarRate_ne_top hS₁ h_top n
+  rw [maxLogGrowth_def] at h_le h_ne_top
   exact (IsEVar.ae_eq_numeraire_of_maxEPower_le (measure_univ_le_one_of_mem_sampleNull hS₁ n)
     (hE.prod_sampleNull (fun P hP ↦ have : IsFiniteMeasure P :=
       ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩; inferInstance) n)
-    (h_le.trans h_log) (ne_top_of_le_ne_top h_ne_top h_le)).symm
+    (h_le.trans h_log) h_ne_top).symm
 
 end ProbabilityTheory
