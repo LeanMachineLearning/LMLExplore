@@ -554,12 +554,12 @@ theorem tendsto_pullCount_div_sub_inv_mul_sum_of_abs_le {w : ℕ → α → ℝ}
 omit [Fintype α] in
 /-- **Convergence of the proportions of pulls of a sublinear tracking.** If
 `|N_a(n) - ∑_{s < n} w s a| ≤ g n` for every `n`, with `g n / n → 0`, and if the targets `w k a`
-converge to `l a`, then the proportions of pulls `N_a(n) / n` converge to `l a`. -/
-theorem tendsto_pullCount_div_of_abs_sub_sum_le {w : ℕ → α → ℝ} {l : α → ℝ} {g : ℕ → ℝ} {a : α}
+converge to `l`, then the proportions of pulls `N_a(n) / n` converge to `l`. -/
+theorem tendsto_pullCount_div_of_abs_sub_sum_le {w : ℕ → α → ℝ} {g : ℕ → ℝ} {a : α} {l : ℝ}
     (h : ∀ n, |(pullCount A a n ω : ℝ) - ∑ s ∈ range n, w s a| ≤ g n)
     (hg : Tendsto (fun n : ℕ ↦ g n / n) atTop (𝓝 0))
-    (hw : Tendsto (fun k ↦ w k a) atTop (𝓝 (l a))) :
-    Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
+    (hw : Tendsto (fun k ↦ w k a) atTop (𝓝 l)) :
+    Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) := by
   simpa using (tendsto_pullCount_div_sub_inv_mul_sum_of_abs_le h hg).add hw.cesaro
 
 /-! ### Cumulative tracking -/

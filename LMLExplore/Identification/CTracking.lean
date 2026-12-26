@@ -38,8 +38,8 @@ allocations stay close to that set, while the targets themselves may oscillate.
 The guarantees of both rules are cases of those of `sumTracking`, for targets at distance at most
 `(K - 1) ε_s` of the original ones. Along every run whose targets are allocations [GK16, Lemma 7]:
 after `n` rounds, every arm has at least `√(n + K²) - 2 K + 1` pulls, and
-`|N_a(n) - ∑_{s < n} w_a(s)| ≤ (K - 1) (1 + √n)`; the proportions of pulls get close to the averages
-of the targets, and converge to the limit of the targets whenever the targets converge.
+`|N_a(n) - ∑_{s < n} w_a(s)| ≤ (K - 1) (1 + √n)`; the proportions of pulls of every arm get close to
+the averages of its targets, and converge to the limit of its targets whenever these converge.
 
 ## Main definitions
 
@@ -70,8 +70,8 @@ In the namespace `LMLExplore.Identification.CTracking`, along every run of `cTra
   the run in `exploredHist`.
 * `tendsto_pullCount_atTop`: almost surely, every arm is pulled infinitely often.
 * `tendsto_pullCount_div_sub_inv_mul_sum`, `tendsto_pullCount_div`: almost surely, the
-  proportions of pulls get close to the averages of the targets, and converge to the limit of the
-  targets whenever the targets converge.
+  proportions of pulls of every arm get close to the averages of its targets, and converge to the
+  limit of its targets whenever these converge.
 * `tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top`: under the forced exploration of C-tracking,
   the empirical means of exponential-family arms stay close to the means after `t₀ T` rounds,
   except on events whose probabilities have a finite sum over `T` [GK16, Lemma 19].
@@ -81,8 +81,8 @@ In the same namespace, along every run of `sumTracking p hp` for projections `p`
 * `abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_infDist_eq_dist` and
   `sqrt_add_sub_le_pullCount_of_mem_truncatedSimplex`: the guarantees of [GK16, Lemma 7]. The second
   one holds for all targets `p` with entries at least `ε_s`.
-* `tendsto_pullCount_div_of_infDist_eq_dist`: almost surely, the proportions of pulls converge to
-  the limit of the targets `w` whenever these targets converge.
+* `tendsto_pullCount_div_of_infDist_eq_dist`: almost surely, the proportions of pulls of every
+  arm converge to the limit of its targets `w` whenever these converge.
 
 ## Implementation notes
 
@@ -279,15 +279,15 @@ lemma tendsto_sum_cTrackingRate {K : ℕ} (hK : 1 ≤ K) :
 
 /-! ### The projections on the truncated simplex -/
 
-variable {m𝓨 : MeasurableSpace 𝓨} {w : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ} [MeasurableSpace α]
-  [Nonempty α]
+variable {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓨 : MeasurableSpace 𝓨}
+  {w : (n : ℕ) → Hist 𝓞 α 𝓨 n → α → ℝ} [MeasurableSpace α] [Nonempty α]
 
 /-- **The projections of [GK16] have a measurable choice.** The projections of the targets `w(s)`,
 for the sup norm, on the truncated simplex of level `ε_s = cTrackingRate K s` are not unique in
 general, and they can be chosen as measurable functions of the history. The rule `sumTracking p`,
 for such a choice `p`, is the C-tracking rule of [GK16, Section 3.1]. -/
 theorem exists_measurable_infDist_truncatedSimplex_eq_dist (hw : ∀ n, Measurable (w n)) :
-    ∃ p : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ, (∀ n, Measurable (p n)) ∧ ∀ n h,
+    ∃ p : (n : ℕ) → Hist 𝓞 α 𝓨 n → α → ℝ, (∀ n, Measurable (p n)) ∧ ∀ n h,
       p n h ∈ truncatedSimplex α (cTrackingRate (Fintype.card α) n) ∧
         Metric.infDist (w n h) (truncatedSimplex α (cTrackingRate (Fintype.card α) n)) =
           dist (w n h) (p n h) := by
@@ -307,8 +307,8 @@ place of projections: the deterministic algorithm that follows the sums of the m
 `w^{ε_s}(s)` of the targets `w(s)` with the uniform allocation (`cTrackingTarget`), with the
 exploration rates `ε_s = cTrackingRate K s`. After `n` rounds with history `h`, it plays an arm
 maximizing `∑_{s ≤ n} w^{ε_s}_a(s) - N_a` (ties broken by LML's `argmax`). -/
-noncomputable def cTracking (w : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ)
-    (hw : ∀ n, Measurable (w n)) : Algorithm Unit α 𝓨 :=
+noncomputable def cTracking (w : (n : ℕ) → Hist 𝓞 α 𝓨 n → α → ℝ)
+    (hw : ∀ n, Measurable (w n)) : Algorithm 𝓞 α 𝓨 :=
   sumTracking (fun n h ↦ cTrackingTarget (cTrackingRate (Fintype.card α) n) (w n h))
     fun n ↦ (measurable_cTrackingTarget _).comp (hw n)
 
@@ -330,8 +330,8 @@ instance : (cTracking w hw).IsDeterministic := by
 
 namespace CTracking
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {env : Environment Unit α 𝓨} {P : Measure Ω}
-  [IsFiniteMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {env : Environment 𝓞 α 𝓨} {P : Measure Ω}
+  [IsFiniteMeasure P] {O : ℕ → Ω → 𝓞} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
 /-! #### Targets close to other ones at the exploration rate
 
@@ -342,7 +342,7 @@ depend on these two properties. -/
 
 section Close
 
-variable {p : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ} {hp : ∀ n, Measurable (p n)}
+variable {p : (n : ℕ) → Hist 𝓞 α 𝓨 n → α → ℝ} {hp : ∀ n, Measurable (p n)}
 
 /-- **Tracking of nearby targets at the exploration rate of C-tracking.** If the targets `p(s)`
 whose sums the rule follows are allocations with `|p_a(s) - w_a(s)| ≤ (K - 1) ε_s` for every arm
@@ -399,7 +399,7 @@ include hw0 hw1
 
 omit [DecidableEq α] [MeasurableSpace α] [Nonempty α] [MeasurableSingletonClass α] in
 /-- The mixtures that C-tracking follows are in the truncated simplex of level `ε_n`. -/
-private lemma cTrackingTarget_cTrackingRate_mem (n : ℕ) (h : Hist Unit α 𝓨 n) :
+private lemma cTrackingTarget_cTrackingRate_mem (n : ℕ) (h : Hist 𝓞 α 𝓨 n) :
     cTrackingTarget (cTrackingRate (Fintype.card α) n) (w n h) ∈
       truncatedSimplex α (cTrackingRate (Fintype.card α) n) :=
   cTrackingTarget_mem_truncatedSimplex (mem_simplex_iff.2 ⟨hw0 n h, hw1 n h⟩)
@@ -443,10 +443,14 @@ theorem sqrt_div_two_le_pullCount (h : IsAlgEnvSeq O A Y (cTracking w hw) env P)
     Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg _))
   linarith [hω n a]
 
+omit hw0 hw1 in
 /-- **Forced exploration of C-tracking**, in terms of histories. If the targets are allocations,
 then almost surely, for every `n ≥ 16 K²`, every arm has at least `√n / 2` pulls in the history of
 the first `n` rounds. -/
-theorem ae_history_mem_exploredHist (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
+theorem ae_history_mem_exploredHist {w : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ}
+    {hw : ∀ n, Measurable (w n)} {env : Environment Unit α 𝓨} {O : ℕ → Ω → Unit}
+    (hw0 : ∀ n h a, 0 ≤ w n h a) (hw1 : ∀ n h, ∑ a, w n h a = 1)
+    (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
     ∀ᵐ ω ∂P, ∀ n ≥ 16 * Fintype.card α ^ 2, history O A Y n ω ∈ exploredHist α 𝓨 n :=
   (sqrt_div_two_le_pullCount hw0 hw1 h).mono fun _ hω n hn ↦
     history_mem_exploredHist_iff.2 (hω n hn)
@@ -476,12 +480,11 @@ theorem tendsto_pullCount_div_sub_inv_mul_sum (h : IsAlgEnvSeq O A Y (cTracking 
     (tendsto_const_mul_cTrackingRate _ _) h
 
 /-- **Convergence of the proportions of pulls of C-tracking.** If the targets are allocations,
-then almost surely, for every `l : α → ℝ`, if the targets `w_a(k)` of the histories of the run
-converge to `l a` for every arm `a`, then the proportions of pulls `N_a(n) / n` converge to
-`l a`. -/
+then almost surely, for every arm `a` and every `l : ℝ`, if the targets `w_a(k)` of the histories
+of the run converge to `l`, then the proportions of pulls `N_a(n) / n` converge to `l`. -/
 theorem tendsto_pullCount_div (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
-    ∀ᵐ ω ∂P, ∀ l : α → ℝ, (∀ a, Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 (l a))) →
-      ∀ a, Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
+    ∀ᵐ ω ∂P, ∀ a (l : ℝ), Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 l) →
+      Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) := by
   rw [cTracking_eq_sumTracking] at h
   exact SumTracking.tendsto_pullCount_div_of_abs_sub_le
     (fun n h ↦ truncatedSimplex_subset_simplex α _ (cTrackingTarget_cTrackingRate_mem hw0 hw1 n h))
@@ -492,7 +495,7 @@ theorem tendsto_pullCount_div (h : IsAlgEnvSeq O A Y (cTracking w hw) env P) :
 
 section Projection
 
-variable {p : (n : ℕ) → Hist Unit α 𝓨 n → α → ℝ} {hp : ∀ n, Measurable (p n)}
+variable {p : (n : ℕ) → Hist 𝓞 α 𝓨 n → α → ℝ} {hp : ∀ n, Measurable (p n)}
   (hp_mem : ∀ n h, p n h ∈ truncatedSimplex α (cTrackingRate (Fintype.card α) n))
   (hp_dist : ∀ n h, Metric.infDist (w n h)
     (truncatedSimplex α (cTrackingRate (Fintype.card α) n)) = dist (w n h) (p n h))
@@ -500,7 +503,7 @@ include hp_dist
 
 omit [DecidableEq α] [MeasurableSpace α] [Nonempty α] [MeasurableSingletonClass α] in
 /-- The projections are `(K - 1) ε_n`-close to the targets. -/
-private lemma abs_sub_le_of_infDist_eq_dist (n : ℕ) (h : Hist Unit α 𝓨 n) (a : α) :
+private lemma abs_sub_le_of_infDist_eq_dist (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) :
     |p n h a - w n h a| ≤ (Fintype.card α - 1) * cTrackingRate (Fintype.card α) n :=
   abs_sub_le_of_infDist_truncatedSimplex_eq_dist (mem_simplex_iff.2 ⟨hw0 n h, hw1 n h⟩)
     (cTrackingRate_nonneg _ n) (mul_cTrackingRate_le_one _ n) (hp_dist n h) a
@@ -523,13 +526,13 @@ theorem abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_infDist_eq_dist
 
 /-- **Convergence of the proportions of pulls of C-tracking with projections.** If the targets
 `w(s)` are allocations, and the rule follows the sums of projections `p(s)` of the `w(s)`, for the
-sup norm, on the truncated simplex of level `cTrackingRate K s`, then almost surely, for every
-`l : α → ℝ`, if the targets `w_a(k)` of the histories of the run converge to `l a` for every arm
-`a`, then the proportions of pulls `N_a(n) / n` converge to `l a`. -/
+sup norm, on the truncated simplex of level `cTrackingRate K s`, then almost surely, for every arm
+`a` and every `l : ℝ`, if the targets `w_a(k)` of the histories of the run converge to `l`, then the
+proportions of pulls `N_a(n) / n` converge to `l`. -/
 theorem tendsto_pullCount_div_of_infDist_eq_dist
     (h : IsAlgEnvSeq O A Y (sumTracking p hp) env P) :
-    ∀ᵐ ω ∂P, ∀ l : α → ℝ, (∀ a, Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 (l a))) →
-      ∀ a, Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) :=
+    ∀ᵐ ω ∂P, ∀ a (l : ℝ), Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 l) →
+      Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) :=
   SumTracking.tendsto_pullCount_div_of_abs_sub_le
     (fun n h ↦ truncatedSimplex_subset_simplex α _ (hp_mem n h))
     (abs_sub_le_of_infDist_eq_dist hw0 hw1 hp_dist) (tendsto_const_mul_cTrackingRate _ _) h

@@ -41,8 +41,8 @@ In the namespace `LMLExplore.Identification.SumTracking`, along every run of `su
 * `abs_pullCount_sub_sum_le`: if the targets are allocations, then almost surely, after `n` rounds,
   `|N_a(n) - ∑_{s < n} w_a(s)| ≤ K - 1`.
 * `tendsto_pullCount_div_sub_inv_mul_sum`, `tendsto_pullCount_div`: almost surely, the
-  proportions of pulls get close to the averages of the targets, and converge to the limit of the
-  targets whenever the targets converge.
+  proportions of pulls of every arm get close to the averages of its targets, and converge to the
+  limit of its targets whenever these converge.
 * `abs_pullCount_sub_sum_le_add_sum`, `tendsto_pullCount_div_sub_inv_mul_sum_of_abs_sub_le`,
   `tendsto_pullCount_div_of_abs_sub_le`: the same three statements for targets `v(s)` at distance
   at most `c(s)` of the targets `w(s)` that the rule follows, with the bound
@@ -186,15 +186,15 @@ theorem tendsto_pullCount_div_sub_inv_mul_sum (h : IsAlgEnvSeq O A Y (sumTrackin
     (tendsto_const_div_atTop_nhds_zero_nat _)
 
 /-- **Convergence of the proportions of pulls when tracking the sums of the targets.** If the
-targets are allocations, then almost surely, for every `l : α → ℝ`, if the targets `w_a(k)` of the
-histories of the run converge to `l a` for every arm `a`, then the proportions of pulls `N_a(n) / n`
-converge to `l a`. -/
+targets are allocations, then almost surely, for every arm `a` and every `l : ℝ`, if the targets
+`w_a(k)` of the histories of the run converge to `l`, then the proportions of pulls `N_a(n) / n`
+converge to `l`. -/
 theorem tendsto_pullCount_div (h : IsAlgEnvSeq O A Y (sumTracking w hw) env P) :
-    ∀ᵐ ω ∂P, ∀ l : α → ℝ, (∀ a, Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 (l a))) →
-      ∀ a, Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
-  filter_upwards [abs_pullCount_sub_sum_le hw_mem h] with ω hω l hl a
+    ∀ᵐ ω ∂P, ∀ a (l : ℝ), Tendsto (fun k ↦ w k (history O A Y k ω) a) atTop (𝓝 l) →
+      Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) := by
+  filter_upwards [abs_pullCount_sub_sum_le hw_mem h] with ω hω a l hl
   exact tendsto_pullCount_div_of_abs_sub_sum_le (hω · a)
-    (tendsto_const_div_atTop_nhds_zero_nat _) (hl a)
+    (tendsto_const_div_atTop_nhds_zero_nat _) hl
 
 section Close
 
@@ -230,17 +230,17 @@ theorem tendsto_pullCount_div_sub_inv_mul_sum_of_abs_sub_le
 
 /-- **Convergence of the proportions of pulls when tracking the sums of nearby targets.** If the
 targets `w(s)` that the rule follows are allocations with `|w_a(s) - v_a(s)| ≤ c s` for every arm
-`a`, and `c s → 0`, then almost surely, for every `l : α → ℝ`, if the values `v_a(k)` of `v` at the
-histories of the run converge to `l a` for every arm `a`, then the proportions of pulls `N_a(n) / n`
-converge to `l a`. -/
+`a`, and `c s → 0`, then almost surely, for every arm `a` and every `l : ℝ`, if the values `v_a(k)`
+of `v` at the histories of the run converge to `l`, then the proportions of pulls `N_a(n) / n`
+converge to `l`. -/
 theorem tendsto_pullCount_div_of_abs_sub_le (hwv : ∀ n h a, |w n h a - v n h a| ≤ c n)
     (hc : Tendsto c atTop (𝓝 0)) (h : IsAlgEnvSeq O A Y (sumTracking w hw) env P) :
-    ∀ᵐ ω ∂P, ∀ l : α → ℝ, (∀ a, Tendsto (fun k ↦ v k (history O A Y k ω) a) atTop (𝓝 (l a))) →
-      ∀ a, Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
-  filter_upwards [tendsto_pullCount_div hw_mem h] with ω hω l hl
+    ∀ᵐ ω ∂P, ∀ a (l : ℝ), Tendsto (fun k ↦ v k (history O A Y k ω) a) atTop (𝓝 l) →
+      Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) := by
+  filter_upwards [tendsto_pullCount_div hw_mem h] with ω hω a l hl
   -- The targets `w(k)` have the same limits as the `v(k)`.
-  refine hω l fun a ↦ ?_
-  simpa using (squeeze_zero_norm (fun k ↦ hwv k (history O A Y k ω) a) hc).add (hl a)
+  refine hω a l ?_
+  simpa using (squeeze_zero_norm (fun k ↦ hwv k (history O A Y k ω) a) hc).add hl
 
 end Close
 
