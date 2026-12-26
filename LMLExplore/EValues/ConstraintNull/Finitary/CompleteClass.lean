@@ -62,6 +62,9 @@ e-variables (part of [EVR26, Note 56, Corollary 6]).
   [EVR26, Note 56, Proposition 5 (c)].
 * `ProbabilityTheory.IsEVar.isAdmissibleEVar_of_forall_mem_finitaryBets_eq`: an e-variable for the
   null such that every finitary bet above it is equal to it is admissible.
+* `ProbabilityTheory.IsAdmissibleEVar.measure_eq_zero_of_forall_neg`: the measure `ν` of an
+  admissible member of the class does not charge the generators that are negative everywhere (part
+  of [EVR26, Note 56, Corollary 6]).
 * `ProbabilityTheory.IsEVar.exists_mem_generatorParams_isAdmissibleEVar_le`,
   `ProbabilityTheory.isMinimalCompleteClass_isAdmissibleEVar_inter_ofReal_generatorMixture`: every
   e-variable is at most an admissible member of the class at every point, and the admissible
@@ -374,6 +377,49 @@ theorem IsEVar.isAdmissibleEVar_of_forall_mem_finitaryBets_eq (hG : ∀ g ∈ G,
     (h : ∀ f ∈ finitaryBets G, E ≤ f → f = E) : IsAdmissibleEVar E (constraintNull G) :=
   isAdmissibleEVar_iff_forall_le.2 ⟨hE, fun F hF hEF ↦
     Filter.EventuallyEq.of_eq (h F (hF.mem_finitaryBets hG) hEF)⟩
+
+omit [T2Space T] in
+/-- **The admissible members of the class do not charge the generators that are negative
+everywhere** (part of [EVR26, Note 56, Corollary 6], for the generators equal to `-1`). Let the
+null `constraintNull G` be nonempty, and let the generators and `L` satisfy the hypotheses of
+`isEVar_ofReal_generatorMixture`, with `t ↦ s t x` continuous for every `x`. If
+`1 + ℓ + ∫ s t ∂ν` is an admissible e-variable, then `ν Z = 0` for every measurable set `Z` of
+parameters `t` with `s t x < 0` for every `x`: without the mass on `Z`, it would be larger. -/
+theorem IsAdmissibleEVar.measure_eq_zero_of_forall_neg (hs : ∀ x, Continuous fun t ↦ s t x)
+    (hsm : Measurable (uncurry s)) (hm : ∀ t x, m ≤ s t x) (hLm : ∀ ℓ ∈ L, Measurable ℓ)
+    (hL : constraintNull G ⊆ constraintNull (L : Set (X → ℝ)))
+    (hsG : constraintNull G ⊆ constraintNull (range s)) (hne : (constraintNull G).Nonempty)
+    {θ : L × FiniteMeasure T} (hθ : θ ∈ generatorParams L s)
+    (hadm : IsAdmissibleEVar (fun x ↦ ENNReal.ofReal (generatorMixture s θ.1 θ.2 x))
+      (constraintNull G)) {Z : Set T} (hZ : MeasurableSet Z) (hsZ : ∀ t ∈ Z, ∀ x, s t x < 0) :
+    (θ.2 : Measure T) Z = 0 := by
+  have hint (x : X) : Integrable (fun t ↦ s t x) (θ.2 : Measure T) :=
+    (BoundedContinuousFunction.mkOfCompact ⟨_, hs x⟩).integrable _
+  -- without the mass on `Z`, the member of the class is larger
+  have heq (x : X) : generatorMixture s θ.1 (θ.2.restrict Zᶜ) x =
+      generatorMixture s θ.1 θ.2 x - ∫ t in Z, s t x ∂(θ.2 : Measure T) := by
+    rw [generatorMixture_apply, generatorMixture_apply, FiniteMeasure.restrict_measure_eq,
+      ← integral_add_compl hZ (hint x)]
+    ring
+  have hnonpos (x : X) : ∫ t in Z, s t x ∂(θ.2 : Measure T) ≤ 0 :=
+    setIntegral_nonpos hZ fun t ht ↦ (hsZ t ht x).le
+  have hle (x : X) : generatorMixture s θ.1 θ.2 x ≤ generatorMixture s θ.1 (θ.2.restrict Zᶜ) x := by
+    linarith [heq x, hnonpos x]
+  have hθ' : (θ.1, θ.2.restrict Zᶜ) ∈ generatorParams L s :=
+    mem_generatorParams_iff.2 fun x ↦ (mem_generatorParams_iff.1 hθ x).trans (hle x)
+  have hq := (isAdmissibleEVar_iff_forall_le.1 hadm).2 _
+    (isEVar_ofReal_generatorMixture hsm hm hLm hL hsG hθ') fun x ↦ ENNReal.ofReal_le_ofReal (hle x)
+  -- so the two are equal at some point, where the integral over `Z` vanishes
+  obtain ⟨μ, hμ⟩ := hne
+  have := isProbabilityMeasure_of_mem_constraintNull hμ
+  obtain ⟨x, hx⟩ := (eventuallyEq_quasiSure_iff.1 hq μ hμ).exists
+  rw [ENNReal.ofReal_eq_ofReal_iff (mem_generatorParams_iff.1 hθ' x)
+    (mem_generatorParams_iff.1 hθ x), heq, sub_eq_self] at hx
+  by_contra h0
+  refine (setIntegral_pos_iff_support_of_nonneg_ae (f := fun t ↦ -s t x)
+    ((ae_restrict_iff' hZ).2 (ae_of_all _ fun t ht ↦ neg_nonneg.2 (hsZ t ht x).le))
+    (hint x).neg.integrableOn).2 ?_ |>.ne' (by rw [integral_neg, hx, neg_zero])
+  rwa [inter_eq_right.2 fun t ht ↦ by simpa using (hsZ t ht x).ne, pos_iff_ne_zero]
 
 /-- **Every e-variable is below an admissible member of the class** (part of [EVR26, Note 56,
 Corollary 6], without its topological hypotheses on `X`). Under the hypotheses of

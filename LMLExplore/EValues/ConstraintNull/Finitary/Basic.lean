@@ -20,6 +20,7 @@ import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
+import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import Mathlib.Topology.Algebra.Module.FiniteDimension
@@ -107,6 +108,9 @@ finitary bets.
   `ProbabilityTheory.metrizableSpace_generatorParams`: the class is continuous in its parameters,
   which form a compact set, metrizable when `T` is, of measures of mass at most `1`
   [EVR26, Note 56, Theorem 4 (ii)].
+* `ProbabilityTheory.continuous_generatorMixture_right`: on a topological space `X`, for jointly
+  continuous generators and a continuous `ℓ`, the member `1 + ℓ + ∫ s t ∂ν` of the class is a
+  continuous function on `X`.
 * `ProbabilityTheory.exists_le_add_integral_of_forall_sum_mul_nonpos`: **domination by the cone of
   the normalized generators**: a real function with nonpositive means under the finitely supported
   laws of `L` and of the `s t` is at most `ℓ + ∫ s t ∂ν` for some `ℓ ∈ L` and `ν`.
@@ -534,6 +538,20 @@ theorem continuous_generatorMixture (hs : ∀ x, Continuous fun t ↦ s t x) :
   simp only [generatorMixture_apply]
   exact (continuous_const.add ((continuous_apply x).comp continuous_fst)).add
     ((continuous_apply x).comp ((continuous_integralVec hs).comp continuous_snd))
+
+/-- **The members of the class are continuous functions.** If `X` is a topological space,
+`(t, x) ↦ s t x` is jointly continuous and `ℓ` is continuous, then `1 + ℓ + ∫ s t ∂ν` is
+continuous, for every finite measure `ν` on the compact space `T`. -/
+theorem continuous_generatorMixture_right [TopologicalSpace X]
+    (hs : Continuous (Function.uncurry s)) {ℓ : X → ℝ} (hℓ : Continuous ℓ) (ν : FiniteMeasure T) :
+    Continuous (generatorMixture s ℓ ν) := by
+  -- `x ↦ s · x` is continuous into `C(T, ℝ)`, on which the integral is continuous
+  let F : C(X, C(T, ℝ)) := ContinuousMap.curry ⟨fun p ↦ s p.2 p.1, hs.comp continuous_swap⟩
+  have hF : Continuous fun x ↦ ∫ t, s t x ∂(ν : Measure T) := by
+    refine (continuous_integral.comp
+      ((ContinuousMap.toLp 1 (ν : Measure T) ℝ).continuous.comp F.continuous)).congr fun x ↦ ?_
+    exact integral_congr_ae (ContinuousMap.coeFn_toLp (𝕜 := ℝ) (ν : Measure T) (F x))
+  exact ((continuous_const.add hℓ).add hF).congr fun x ↦ (generatorMixture_apply ℓ ν x).symm
 
 /-- The parameters of the class of the normalized generators form a closed set. -/
 theorem isClosed_generatorParams (hs : ∀ x, Continuous fun t ↦ s t x) :
