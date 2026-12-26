@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EProcess.SequentialTest
 import LMLExplore.Analysis.SumIntegralComparisons
 import LMLExplore.Probability.Martingale.Finite
+import LMLExplore.Topology.Order.LeftRightLim
 
 /-!
 # Filtrations and adjusters
@@ -30,6 +31,9 @@ show how evidence moves to a finer filtration.
   `A (max 1 (partialSups E n))`: the adjusted running maximum is an e-process for `ℱ`. The case
   `𝒢 = ℱ` is the classical adjustment of the running maximum of a test supermartingale
   [ShSVV11, Theorem 4; DdRSSVV11, Theorem 1].
+* **Admissible adjusters** [CR26, §2.3; DdRSSVV11, Theorem 1] are the adjusters that are
+  right-continuous on `[1, ∞]`, with value `∞` at `∞` and integral `1`. Through `p = x⁻¹` they are
+  the admissible p-to-e calibrators, those that no other calibrator dominates [CR26, §2.4].
 * **Only adjusters lift** [CR26, Theorem 3]. Conversely, a function monotone on `[1, ∞]` that
   turns the running maximum of every test supermartingale into a variable of expectation at most
   `1` is an adjuster. The test martingale on `Fin K` that multiplies its value by
@@ -40,6 +44,8 @@ show how evidence moves to a finer filtration.
 ## Main definitions
 
 * `ProbabilityTheory.IsAdjuster A`: `A` is an adjuster.
+* `ProbabilityTheory.IsAdmissibleAdjuster A`: `A` is an admissible adjuster. An instance is
+  `ProbabilityTheory.logSqAdjuster`, in `EValues/EProcess/LogSqAdjuster`.
 
 ## Main statements
 
@@ -47,6 +53,9 @@ show how evidence moves to a finer filtration.
   on `[1, ∞]` whose restriction to `[1, ∞]` is an e-variable for the laws of inverse p-values, and
   `ProbabilityTheory.isAdjuster_iff_isPToECalibrator`: adjusters and p-to-e calibrators
   correspond through `p = x⁻¹` [CR26, §2.4].
+* `ProbabilityTheory.IsAdjuster.le_self`: an adjuster is at most the identity on `[1, ∞]`.
+* `ProbabilityTheory.isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`: admissible adjusters and
+  admissible p-to-e calibrators correspond through `p = x⁻¹` [CR26, §2.4].
 * `ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups`: e-lifting [CR26, Theorem 2].
 * `ProbabilityTheory.IsTestSupermartingale.isEProcess_comp_max_partialSups`,
   `ProbabilityTheory.IsTestSupermartingale.exists_isTestSupermartingale_ae_le_comp_max_partialSups`:
@@ -69,7 +78,7 @@ probability spaces in `Type`, which contains the finite spaces of the constructi
 ## References
 
 * [CR26] Y. J. Choe and A. Ramdas, *Combining evidence across filtrations*, arXiv:2402.09698v5,
-  to appear in J. R. Stat. Soc. Ser. B: Lemma 1, Theorems 1–3, §2.4.
+  to appear in J. R. Stat. Soc. Ser. B: Lemma 1, Theorems 1–3, §§2.3–2.4.
 * [DdRSSVV11] A. P. Dawid, S. de Rooij, G. Shafer, A. Shen, N. Vereshchagin and V. Vovk, *Insuring
   against loss of evidence in game-theoretic probability*, Statist. Probab. Lett. 81 (2011):
   Theorem 1.
@@ -141,6 +150,64 @@ theorem IsPToECalibrator.isAdjuster_comp_inv {f : ℝ≥0∞ → ℝ≥0∞} (hf
   by_cases hp : p ≤ 1
   · simp [indicator_of_mem (mem_Iic.2 hp)]
   · simp [indicator_of_notMem (show p ∉ Iic 1 from hp), hf.eq_zero_of_one_lt p (not_le.1 hp)]
+
+/-- An adjuster is at most the identity on `[1, ∞]`. -/
+theorem IsAdjuster.le_self (hA : IsAdjuster A) {x : ℝ≥0∞} (hx : 1 ≤ x) : A x ≤ x := by
+  simpa [indicator_of_mem (mem_Iic.2 (ENNReal.inv_le_one.2 hx))] using
+    (isAdjuster_iff_isPToECalibrator.1 hA).le_inv x⁻¹
+
+/-! ### Admissible adjusters -/
+
+/-- An **admissible adjuster** [CR26, §2.3; DdRSSVV11, Theorem 1] is an adjuster `A` that is
+right-continuous on `[1, ∞]`, with `A ∞ = ∞` and `∫₁^∞ A x / x ^ 2 dx = 1`. Through `p = x⁻¹`,
+the admissible adjusters are the admissible p-to-e calibrators, those that no other calibrator
+dominates (`isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`). -/
+structure IsAdmissibleAdjuster (A : ℝ≥0∞ → ℝ≥0∞) : Prop extends IsAdjuster A where
+  continuousWithinAt_Ioi : ∀ x, 1 ≤ x → ContinuousWithinAt A (Ioi x) x
+  apply_top : A ∞ = ∞
+  lintegral_eq_one : ∫⁻ x in Ioi (1 : ℝ), A (ENNReal.ofReal x) / ENNReal.ofReal (x ^ 2) = 1
+
+/-- Through `p = x⁻¹`, a function `A` is right-continuous on `[1, ∞]` exactly when `p ↦ A p⁻¹`, on
+`[0, 1]` and zero on `(1, ∞]`, is left-continuous. -/
+private lemma isLeftContinuous_indicator_Iic_comp_inv_iff :
+    IsLeftContinuous ((Iic 1).indicator fun p ↦ A p⁻¹) ↔
+      ∀ x, 1 ≤ x → ContinuousWithinAt A (Ioi x) x := by
+  refine ⟨fun h x hx ↦ ?_, fun h p ↦ ?_⟩
+  · have h_comp := (h x⁻¹).comp continuous_inv.continuousWithinAt
+      fun y (hy : y ∈ Ioi x) ↦ ENNReal.inv_lt_inv.2 hy
+    refine h_comp.congr_of_insert fun y hy ↦ ?_
+    rw [insert_Ioi, mem_Ici] at hy
+    have hy1 : 1 ≤ y := hx.trans hy
+    simp [indicator_of_mem (mem_Iic.2 (ENNReal.inv_le_one.2 hy1))]
+  rcases le_or_gt p 1 with hp | hp
+  · have h_comp := (h p⁻¹ (ENNReal.one_le_inv.2 hp)).comp continuous_inv.continuousWithinAt
+      fun q (hq : q ∈ Iio p) ↦ ENNReal.inv_lt_inv.2 hq
+    refine h_comp.congr_of_insert fun q hq ↦ ?_
+    rw [insert_Iio, mem_Iic] at hq
+    have hq1 : q ≤ 1 := hq.trans hp
+    simp [indicator_of_mem (mem_Iic.2 hq1)]
+  · -- the function is `0` around `p > 1`
+    refine (continuousAt_const (y := (0 : ℝ≥0∞)) |>.congr ?_).continuousWithinAt
+    filter_upwards [Ioi_mem_nhds hp] with q hq
+    exact (indicator_of_notMem (mt mem_Iic.1 (not_le.2 hq)) _).symm
+
+/-- **Admissible adjusters and admissible calibrators** [CR26, §2.4]. A function `A` is an
+admissible adjuster exactly when `p ↦ A p⁻¹`, on `[0, 1]` and zero on `(1, ∞]`, is an admissible
+p-to-e calibrator, a calibrator that no other calibrator dominates. -/
+theorem isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator :
+    IsAdmissibleAdjuster A ↔ IsAdmissiblePToECalibrator ((Iic 1).indicator fun p ↦ A p⁻¹) := by
+  rw [isAdmissiblePToECalibrator_iff, ← isAdjuster_iff_isPToECalibrator,
+    setLIntegral_indicator_Iic_comp_inv]
+  have h_zero : (Iic 1).indicator (fun p ↦ A p⁻¹) 0 = A ∞ := by simp
+  rw [h_zero]
+  have h_iff (hA : MonotoneOn A (Ici 1)) :
+      UpperSemicontinuous ((Iic 1).indicator fun p ↦ A p⁻¹) ↔
+        ∀ x, 1 ≤ x → ContinuousWithinAt A (Ioi x) x := by
+    rw [hA.antitone_indicator_Iic_comp_inv.upperSemicontinuous_iff_isLeftContinuous,
+      isLeftContinuous_indicator_Iic_comp_inv_iff]
+  exact ⟨fun h ↦ ⟨h.toIsAdjuster, (h_iff h.monotoneOn).2 h.continuousWithinAt_Ioi, h.apply_top,
+      h.lintegral_eq_one⟩,
+    fun ⟨hA, h_usc, h_top, h_int⟩ ↦ ⟨hA, (h_iff hA.monotoneOn).1 h_usc, h_top, h_int⟩⟩
 
 /-! ### Lifting e-processes -/
 

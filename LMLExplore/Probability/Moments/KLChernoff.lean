@@ -7,16 +7,16 @@ module
 
 public import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 public import Mathlib.Probability.Moments.Basic
-public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Analysis.SpecialFunctions.Exp
+public import LMLExplore.Probability.Moments.MGF.Bound
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Bernoulli
-public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import TauCeti.Probability.Distributions.Bernoulli.Basic
 import LMLExplore.Algebra.Order.BigOperators.Expect
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.LargeDeviations.Chernoff
 import LMLExplore.Probability.Martingale.RateFunction
+import LMLExplore.Probability.Moments.SubGaussian.Bounded
 
 /-!
 # Chernoff bounds in relative-entropy form
@@ -60,6 +60,8 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
 
 * `LMLExplore.mgf_le_one_sub_integral_add_integral_mul_exp`: for `X ∈ [0, 1]` a.s. and every
   `t`, `mgf X μ t ≤ 1 - E[X] + E[X] exp t`.
+* `LMLExplore.hasMGFBound_log_one_sub_integral_add_integral_mul_exp`: the same bound as a
+  `LMLExplore.HasMGFBound` at every parameter `t`.
 * `LMLExplore.mgf_le_one_sub_add_mul_exp`: for `X ∈ [0, 1]` a.s. with `E[X] ≤ m` and `t ≥ 0`,
   `mgf X μ t ≤ 1 - m + m exp t`.
 * `LMLExplore.mgfDominatedOn_Ici_bernoulliMeasure`,
@@ -71,8 +73,6 @@ expected number of sample sizes `s` at which `s = 0`, `c ≤ μ̂_s` or `d(μ̂_
   `ofReal r ≤ klBer p m`.
 * `LMLExplore.measureReal_sum_ge_le_exp_klBerReal`: the upper tail
   `P(#s * p ≤ ∑ i ∈ s, X i) ≤ exp (-(#s * d(p, m)))` for `0 < m ≤ p ≤ 1`.
-* `LMLExplore.measureReal_card_mul_add_le_sum_le`: Hoeffding's inequality
-  `P(#s * (m + ε) ≤ ∑ i ∈ s, X i) ≤ exp (-2 ε² #s)` for `ε ≥ 0`.
 * `LMLExplore.measureReal_sum_le_le_exp_of_le_klBer`: [LS, Lemma 10.3], lower tail, at every
   mean `m`: `P(∑ i ∈ s, X i ≤ #s * p) ≤ exp (-(#s * r))` for `0 ≤ p ≤ m` and every real `r` with
   `ofReal r ≤ klBer p m`.
@@ -136,6 +136,16 @@ theorem mgf_le_one_sub_integral_add_integral_mul_exp [IsProbabilityMeasure μ] {
         rw [integral_add h1 (hint.mul_const _),
           integral_sub (integrable_const 1) hint, integral_const, integral_mul_const]
         simp
+
+/-- A `[0, 1]`-valued random variable has its moment generating function bounded by that of the
+Bernoulli law with the same mean: at every `t`, by `exp (log (1 - E[X] + E[X] exp t))`. -/
+theorem hasMGFBound_log_one_sub_integral_add_integral_mul_exp [IsProbabilityMeasure μ] {X : Ω → ℝ}
+    (hXm : AEMeasurable X μ) (hX : ∀ᵐ ω ∂μ, X ω ∈ Set.Icc 0 1) :
+    HasMGFBound X (fun t ↦ log (1 - μ[X] + μ[X] * exp t)) Set.univ μ where
+  integrable_exp_mul _ _ := integrable_exp_mul_of_mem_Icc hXm hX
+  mgf_le t _ := by
+    rw [exp_log (one_sub_add_mul_exp_pos (integral_mem_Icc_of_ae_mem_Icc hXm hX) t)]
+    exact mgf_le_one_sub_integral_add_integral_mul_exp hXm hX t
 
 /-- **Moment generating function of a `[0, 1]`-valued variable**: if `X ∈ [0, 1]` almost surely
 and `E[X] ≤ m`, then for `t ≥ 0`, `mgf X μ t ≤ 1 - m + m exp t`, the moment generating function of
@@ -206,34 +216,6 @@ theorem measureReal_sum_ge_le_exp_klBerReal {X : ι → Ω → ℝ} (h_indep : i
     ⟨fun h ↦ absurd h hm.ne', fun h ↦ le_antisymm hp.2 (h.ge.trans hp.1)⟩
   exact measureReal_sum_ge_le_exp_of_le_klBer h_indep hXm hX hmean hp
     (klBer_eq_ofReal_klBerReal hp' hm' h_fin).ge
-
-/-- **Hoeffding's inequality** for independent random variables `X i ∈ [0, 1]` with means at
-most `m`: for `ε ≥ 0`, `P(#s * (m + ε) ≤ ∑ i ∈ s, X i) ≤ exp (-2 ε² #s)`. -/
-theorem measureReal_card_mul_add_le_sum_le {X : ι → Ω → ℝ} (h_indep : iIndepFun X μ)
-    {s : Finset ι} (hXm : ∀ i ∈ s, AEMeasurable (X i) μ)
-    (hX : ∀ i ∈ s, ∀ᵐ ω ∂μ, X i ω ∈ Set.Icc 0 1) (hmean : ∀ i ∈ s, μ[X i] ≤ m) {ε : ℝ}
-    (hε : 0 ≤ ε) :
-    μ.real {ω | #s * (m + ε) ≤ ∑ i ∈ s, X i ω} ≤ exp (-(2 * ε ^ 2 * #s)) := by
-  have := h_indep.isProbabilityMeasure
-  rcases s.eq_empty_or_nonempty with rfl | hs
-  · simp
-  have hs' : (0 : ℝ) < #s := by exact_mod_cast hs.card_pos
-  -- the centered variables are independent and `1 / 4`-sub-Gaussian
-  have h_indep' : iIndepFun (fun i ω ↦ X i ω - μ[X i]) μ :=
-    h_indep.comp (g := fun i (y : ℝ) ↦ y - ∫ ω, X i ω ∂μ) fun _ ↦ measurable_sub_const _
-  have h_subG : ∀ i ∈ s, HasSubgaussianMGF (fun ω ↦ X i ω - μ[X i]) (1 / 4) μ :=
-    fun i hi ↦ hasSubgaussianMGF_of_mem_Icc_zero_one (hXm i hi) (hX i hi)
-  refine le_trans (measureReal_mono fun ω (hω : _ ≤ _) ↦ ?_)
-    ((HasSubgaussianMGF.measure_sum_ge_le_of_iIndepFun h_indep' h_subG (ε := #s * ε)
-      (by positivity)).trans_eq ?_)
-  · have : ∑ i ∈ s, μ[X i] ≤ #s * m := (sum_le_sum hmean).trans_eq (by simp)
-    simp only [Set.mem_ofPred_eq, sum_sub_distrib]
-    linarith
-  · congr 1
-    simp only [sum_const, nsmul_eq_mul, NNReal.coe_mul, NNReal.coe_natCast]
-    field_simp
-    norm_num
-    ring
 
 /-- **Chernoff bound in relative-entropy form, lower tail, at every mean** ([LS, Lemma 10.3 and
 Note 10.3.1]): for independent random variables `X i ∈ [0, 1]` with means at least `m`, a level
@@ -507,9 +489,9 @@ theorem sum_measureReal_eq_zero_or_le_div_or_klBer_div_le_le {X : ℕ → Ω →
   have h_term (s : ℕ) : μ.real {ω | s = 0 ∨ c ≤ (∑ i ∈ range s, X i ω) / s ∨
       klBer ((∑ i ∈ range s, X i ω) / s) c ≤ ENNReal.ofReal (L / s)} ≤
         if s * D ≤ L then 1 else exp (-(2 * ε ^ 2 * s)) := by
-    have h_hoeffding := measureReal_card_mul_add_le_sum_le h_indep (s := range s)
+    have h_hoeffding := h_indep.measureReal_card_mul_add_le_sum_le (s := range s)
       (fun i _ ↦ hXm i) (fun i _ ↦ hX i) (fun i _ ↦ hmean i) hε.le
-    rw [card_range] at h_hoeffding
+    rw [card_range, sub_zero, one_pow, div_one] at h_hoeffding
     exact measureReal_eq_zero_or_le_div_or_apply_div_le_le_ite (antitoneOn_klBer_left c) hc.le
       (klBer_eq_ofReal_klBerReal hme (Set.Ioo_subset_Icc_self hc') (klBer_ne_top hc')) hL
       h_hoeffding

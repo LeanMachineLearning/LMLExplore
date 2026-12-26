@@ -80,6 +80,10 @@ contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
 Mathlib's bound `(1 + 1 / n) ^ n ≤ e` also bounds the smaller powers `(1 + 1 / n) ^ m`, `m ≤ n`.
 These are the factors that a recursion over `n` steps with the factor `1 + 1 / n` accumulates.
 
+The numbers `exp (-c (n ε - b)₊ ^ 2 / n)`, for `c, ε > 0` and a real `b`, have a finite sum over
+`n`. They bound the probabilities that an average of `n` terms deviates by `ε`, when the sum of the
+terms has sub-Gaussian tails after an offset `b`.
+
 In `ℝ≥0∞`, the exponential of a finite sum is the product of the exponentials of its terms. This is
 the form in which products of exponential bets and of likelihood ratios are written.
 
@@ -104,6 +108,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.exp_neg_mul_div_one_sub_exp_neg_nonneg`: the terms `exp (-x d) / (1 - exp (-d))` of these
   tail sums are nonnegative for `d ≥ 0`.
 * `Real.summable_exp_neg_of_tendsto_div_log`: `∑ n, exp (-f n) < ∞` if `f n / log n → ∞`.
+* `Real.summable_exp_neg_mul_sq_max_sub_div`: `∑ n, exp (-c (n ε - b)₊ ^ 2 / n) < ∞` for `c, ε > 0`.
 * `Real.exp_div_one_add_le_one_add`: `exp (x / (1 + l)) ≤ 1 + x` for `0 ≤ x ≤ 2 l`.
 * `Real.hasSum_pow_add_two_div_factorial`: `∑_j x ^ (j + 2) / (j + 2)! = exp x - 1 - x`.
 * `Real.exp_sub_one_sub_id_div_sq_nonneg`: `0 ≤ (exp x - 1 - x) / y ^ 2`.
@@ -121,8 +126,11 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `b ≠ 0`, positive, and is continuous.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
 * `Real.exp_mul_le_one_sub_add_mul_exp`: `exp (t x) ≤ 1 - x + x exp t` for `x ∈ [0, 1]`.
+* `Real.one_sub_add_mul_exp_pos`: `0 < 1 - p + p exp t` for `p ∈ [0, 1]`.
 * `Real.exp_mul_le_one_add_mul_add_mul_sq`: Bennett's bound
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
+* `Real.one_sub_add_mul_exp_le_exp_mul_add`: the moment generating function `1 - p + p exp t` of a
+  Bernoulli law of mean `p` is at most `exp (t p + (exp |t| - 1 - |t|) p (1 - p))`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
   sub-gamma bound, `L ≤ t (√(2 v L) + b L / 3) - v (exp (t b) - 1 - t b) / b ^ 2` for some `t > 0`.
 * `Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`: Bennett's exponent,
@@ -323,6 +331,27 @@ theorem summable_exp_neg_of_tendsto_div_log {f : ℕ → ℝ}
   rw [norm_of_nonneg (exp_pos _).le, one_div, ← exp_log (zero_lt_one.trans hn1), ← exp_natCast_mul,
     ← exp_neg, Nat.cast_ofNat]
   exact exp_le_exp.2 (neg_le_neg hn)
+
+/-- For `c, ε > 0` and any real `b`, the terms `exp (-c (n ε - b)₊ ^ 2 / n)` are summable. Such
+terms bound the probabilities that the average of `n` terms deviates by `ε`, when their sum has
+sub-Gaussian tails after an offset `b`. -/
+theorem summable_exp_neg_mul_sq_max_sub_div (b : ℝ) {c ε : ℝ} (hc : 0 < c) (hε : 0 < ε) :
+    Summable fun n : ℕ ↦ exp (-c * max (n * ε - b) 0 ^ 2 / n) := by
+  -- for `n ≠ 0`, the terms are at most `exp (2 c ε b) * exp (-c ε ^ 2) ^ n`
+  have hr : exp (-(c * ε ^ 2)) < 1 := exp_lt_one_iff.2 (neg_lt_zero.2 (by positivity))
+  refine .of_norm_bounded_eventually_nat
+    ((summable_geometric_of_lt_one (exp_pos _).le hr).mul_left (exp (2 * c * ε * b))) ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  rw [norm_of_nonneg (exp_pos _).le, ← exp_natCast_mul, ← exp_add, exp_le_exp]
+  refine (div_le_iff₀ hn').2 ?_
+  have key : n * ε * (n * ε - 2 * b) ≤ max (n * ε - b) 0 ^ 2 := by
+    rcases le_total (n * ε - b) 0 with h | h
+    · rw [max_eq_right h]
+      nlinarith [mul_pos hn' hε]
+    · rw [max_eq_left h]
+      nlinarith [sq_nonneg b]
+  linarith [mul_le_mul_of_nonneg_left key hc.le]
 
 /-- For `0 ≤ x ≤ 2 l`, `exp (x / (1 + l)) ≤ 1 + x` [LS, Lemma 12.5]. -/
 theorem exp_div_one_add_le_one_add {x l : ℝ} (hx : 0 ≤ x) (hxl : x ≤ 2 * l) :
@@ -539,6 +568,12 @@ theorem exp_mul_le_one_sub_add_mul_exp {x : ℝ} (hx : x ∈ Set.Icc 0 1) (t : �
   simpa using convexOn_exp.2 (Set.mem_univ 0) (Set.mem_univ t) (sub_nonneg.2 hx.2) hx.1
     (sub_add_cancel 1 x)
 
+/-- For `p ∈ [0, 1]` and every `t`, the moment generating function `1 - p + p exp t` of a Bernoulli
+law of mean `p` is positive. -/
+theorem one_sub_add_mul_exp_pos {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t : ℝ) :
+    0 < 1 - p + p * exp t :=
+  (exp_pos _).trans_le (exp_mul_le_one_sub_add_mul_exp hp t)
+
 /-- **Bennett's bound on the exponential.** For `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`. -/
 theorem exp_mul_le_one_add_mul_add_mul_sq {b l x : ℝ} (hb : 0 < b) (hl : 0 ≤ l) (hx : x ≤ b) :
@@ -565,6 +600,48 @@ theorem exp_mul_le_one_add_mul_add_mul_sq {b l x : ℝ} (hb : 0 < b) (hl : 0 ≤
     have h' : exp (l * x) - 1 - l * x = (exp (l * x) - 1 - l * x) / (l * x) ^ 2 * (l * x) ^ 2 :=
       (div_mul_cancel₀ _ (pow_ne_zero 2 hu.ne')).symm
     nlinarith [sq_nonneg (l * x)]
+
+/-- **Bennett's bound for a Bernoulli law.** For `p ∈ [0, 1]` and every `t`, the moment generating
+function `1 - p + p exp t` of a Bernoulli law of mean `p` is at most
+`exp (t p + (exp |t| - 1 - |t|) p (1 - p))`, where `p (1 - p)` is its variance. -/
+theorem one_sub_add_mul_exp_le_exp_mul_add {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t : ℝ) :
+    1 - p + p * exp t ≤ exp (t * p + (exp |t| - 1 - |t|) * (p * (1 - p))) := by
+  -- for `u ≥ 0`, Bennett's bound at the two values `1 - q` and `-q` of a centred Bernoulli variable
+  have key {u q : ℝ} (hu : 0 ≤ u) (hq : q ∈ Set.Icc 0 1) :
+      1 - q + q * exp u ≤ exp (u * q + (exp u - 1 - u) * (q * (1 - q))) := by
+    have h₁ := mul_le_mul_of_nonneg_left (exp_mul_le_one_add_mul_add_mul_sq one_pos hu
+      (sub_le_self 1 hq.1)) hq.1
+    have h₀ := mul_le_mul_of_nonneg_left (exp_mul_le_one_add_mul_add_mul_sq one_pos hu
+      (show -q ≤ 1 by linarith [hq.1])) (sub_nonneg.2 hq.2)
+    simp only [mul_one, one_pow, div_one] at h₁ h₀
+    calc 1 - q + q * exp u
+      _ = exp (u * q) * (q * exp (u * (1 - q)) + (1 - q) * exp (u * -q)) := by
+        have h₂ : exp (u * q) * exp (u * (1 - q)) = exp u := by
+          rw [← exp_add]
+          congr 1
+          ring
+        have h₃ : exp (u * q) * exp (u * -q) = 1 := by
+          rw [← exp_add, mul_neg, add_neg_cancel, exp_zero]
+        linear_combination -q * h₂ - (1 - q) * h₃
+      _ ≤ exp (u * q) * exp ((exp u - 1 - u) * (q * (1 - q))) := by
+        refine mul_le_mul_of_nonneg_left (le_trans ?_ (add_one_le_exp _)) (exp_pos _).le
+        linarith
+      _ = _ := (exp_add _ _).symm
+  rcases le_total 0 t with ht | ht
+  · simpa only [abs_of_nonneg ht] using key ht hp
+  · -- for `t ≤ 0`, exchange the two values: `1 - Z` is a Bernoulli variable of mean `1 - p`
+    have h := mul_le_mul_of_nonneg_left (key (neg_nonneg.2 ht)
+      (q := 1 - p) ⟨sub_nonneg.2 hp.2, sub_le_self 1 hp.1⟩) (exp_pos t).le
+    rw [abs_of_nonpos ht]
+    calc 1 - p + p * exp t
+      _ = exp t * (1 - (1 - p) + (1 - p) * exp (-t)) := by
+        rw [mul_add, mul_left_comm, ← exp_add, add_neg_cancel, exp_zero]
+        ring
+      _ ≤ _ := h
+      _ = _ := by
+        rw [← exp_add]
+        congr 1
+        ring
 
 /-- For `x ≥ -1`, `exp (-x) ≤ 1 - x + x ^ 2`: Bennett's bound `exp u ≤ 1 + u + (e - 2) u ^ 2` for
 `u ≤ 1`, with `e - 2 ≤ 1`. -/
