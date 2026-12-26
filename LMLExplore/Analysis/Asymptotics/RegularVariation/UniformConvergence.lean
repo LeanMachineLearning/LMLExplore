@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import Mathlib.Topology.UniformSpace.UniformConvergence
+import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 import Mathlib.MeasureTheory.Integral.Indicator
 import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
@@ -29,8 +31,11 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
   `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn_nhdsGT_zero`: the uniform convergence theorem.
 * `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max`,
   `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max_nhdsGT_zero`: Potter's bounds.
-* `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max`: Potter's bounds on all of `(0, ∞)`,
-  for a slowly varying function that is bounded away from `0` and from `∞` on every `(0, R]`.
+* `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max`,
+  `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max_nhdsGT_zero`: Potter's bounds on all
+  of `(0, ∞)`, for a function that is slowly varying at `∞` and bounded away from `0` and from `∞`
+  on every `(0, R]`, `R > 0`, or slowly varying at `0⁺` and bounded in this way on every `[R, ∞)`,
+  `R > 0`.
 * `Asymptotics.IsRegularlyVarying.tendsto_log_div_log`,
   `Asymptotics.IsRegularlyVarying.tendsto_log_div_log_nhdsGT_zero`: `log (f x) / log x → ρ`.
 
@@ -43,9 +48,7 @@ all large `x`. The interval `[x + u, x + 2 * A]` then contains a point where `h`
 less than `ε / 2` from both `h x` and `h (x + u)`. The additive form of Potter's bounds follows by
 steps of length `1`. The statements at `0⁺` are those at `∞` for the function `x ↦ f x⁻¹`.
 
-These theorems replace those for monotone functions of
-`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Monotone.lean` and of
-`NhdsZero.lean`, in the same folder, in `RemyDegenne/evalues_research` at commit `6db2ef6`.
+The function `f` is only assumed to be measurable, as in the definition, and not monotone.
 
 ## References
 
@@ -218,11 +221,7 @@ theorem tendstoUniformlyOn (hf : IsRegularlyVarying f ρ atTop) {K : Set ℝ} (h
   replace hv : ∀ u ∈ Real.log '' K, ρ * u ≤ v := fun u hu ↦ hv (mem_image_of_mem _ hu)
   have h1 := tendstoUniformlyOn_add_sub hf.measurable_log_comp_exp hf.tendsto_log_exp_add_sub
     hL.isBounded
-  have hexp : UniformContinuousOn Real.exp (Iic (v + 1)) :=
-    Complex.uniformContinuous_re.comp_uniformContinuousOn <|
-      (UniformContinuousOn.cexp (v + 1)).comp
-        Complex.isometry_ofReal.uniformContinuous.uniformContinuousOn fun x hx ↦ by simpa using hx
-  have h2 := hexp.comp_tendstoUniformlyOn_eventually
+  have h2 := (Real.uniformContinuousOn_exp_Iic (v + 1)).comp_tendstoUniformlyOn_eventually
     (TendstoUniformlyOn.eventually_forall_le (lt_add_one v) h1 hv)
     (fun u hu ↦ (hv u hu).trans (lt_add_one v).le) h1
   rw [Metric.tendstoUniformlyOn_iff] at h2 ⊢
@@ -252,14 +251,6 @@ theorem tendstoUniformlyOn_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0)
 
 /-! ### Potter's bounds -/
 
-/-- The largest of the powers `ρ + δ` and `ρ - δ` of `r > 0`, for `δ ≥ 0`, is
-`exp (ρ * log r + δ * |log r|)`. -/
-private lemma max_rpow_add_rpow_sub {r : ℝ} (hr : 0 < r) (ρ : ℝ) {δ : ℝ} (hδ : 0 ≤ δ) :
-    max (r ^ (ρ + δ)) (r ^ (ρ - δ)) = Real.exp (ρ * Real.log r + δ * |Real.log r|) := by
-  rw [abs_eq_max_neg, mul_max_of_nonneg _ _ hδ, ← max_add_add_left, Real.exp_monotone.map_max]
-  simp only [Real.rpow_def_of_pos hr]
-  ring_nf
-
 /-- **Potter's bounds**, at `∞` [BGT87, Theorem 1.5.6 (iii)]: if `f` is regularly varying of index
 `ρ` at `∞`, then for every `A > 1` and `δ > 0`,
 `f y / f x ≤ A * max ((y / x) ^ (ρ + δ)) ((y / x) ^ (ρ - δ))` for all large `x` and `y`. -/
@@ -273,7 +264,7 @@ theorem eventually_div_le_mul_max (hf : IsRegularlyVarying f ρ atTop) {A δ : �
     hpos.prod_mk hpos] with ⟨x, y⟩ h2 ⟨⟨hx, hfx⟩, hy, hfy⟩
   simp only [Prod.map_apply, Real.exp_log hx, Real.exp_log hy] at h2
   rw [← Real.log_div hy.ne' hx.ne', ← Real.log_div hfy.ne' hfx.ne'] at h2
-  rw [max_rpow_add_rpow_sub (div_pos hy hx) ρ hδ.le, ← Real.exp_log (zero_lt_one.trans hA),
+  rw [Real.max_rpow_add_rpow_sub (div_pos hy hx) ρ hδ.le, ← Real.exp_log (zero_lt_one.trans hA),
     ← Real.exp_add, ← Real.log_le_iff_le_exp (div_pos hfy hfx)]
   set v := Real.log (y / x)
   have h3 : min δ (Real.log A) * (|v| + 1) ≤ δ * |v| + Real.log A := by
@@ -343,7 +334,7 @@ theorem exists_forall_div_le_mul_max (hf : IsRegularlyVarying f 0 atTop) {δ : �
     rw [Real.log_div hy'.ne' hx'.ne', Real.log_div hy.ne' hx.ne', hlog x hx, hlog y hy]
     exact abs_max_sub_max_le_abs _ _ _
   have hmax {r : ℝ} (hr : 0 < r) : max (r ^ δ) (r ^ (-δ)) = Real.exp (δ * |Real.log r|) := by
-    simpa using max_rpow_add_rpow_sub hr 0 hδ.le
+    simpa using Real.max_rpow_add_rpow_sub hr 0 hδ.le
   simp only [zero_add, zero_sub] at h1
   rw [hmax (div_pos hy' hx'), div_le_iff₀ hfx'] at h1
   rw [hmax (div_pos hy hx), div_le_iff₀ hfx]
@@ -352,6 +343,22 @@ theorem exists_forall_div_le_mul_max (hf : IsRegularlyVarying f 0 atTop) {δ : �
     _ ≤ M / m * (2 * Real.exp (δ * |Real.log (max y Z / max x Z)|) * f (max x Z)) := by gcongr
     _ ≤ M / m * (2 * Real.exp (δ * |Real.log (y / x)|) * (M / m * f x)) := by gcongr
     _ = M / m * 2 * (M / m) * Real.exp (δ * |Real.log (y / x)|) * f x := by ring
+
+/-- **Potter's bounds** on `(0, ∞)`, for slow variation at `0⁺`: if `f` is slowly varying at `0⁺`,
+and bounded away from `0` and from `∞` on `[R, ∞)` for every `R > 0`, then for every `δ > 0` there
+is a constant `A` with `f y / f x ≤ A * max ((y / x) ^ δ) ((y / x) ^ (-δ))` for all `x > 0` and
+`y > 0`. -/
+theorem exists_forall_div_le_mul_max_nhdsGT_zero (hf : IsRegularlyVarying f 0 (𝓝[>] 0)) {δ : ℝ}
+    (hδ : 0 < δ) (hbdd : ∀ R, 0 < R → ∃ m M, 0 < m ∧ ∀ x ∈ Ici R, f x ∈ Icc m M) :
+    ∃ A, ∀ x, 0 < x → ∀ y, 0 < y → f y / f x ≤ A * max ((y / x) ^ δ) ((y / x) ^ (-δ)) := by
+  have hf' : IsRegularlyVarying (fun x ↦ f x⁻¹) 0 atTop := by
+    simpa using isRegularlyVarying_comp_inv_atTop_iff.2 hf
+  obtain ⟨A, hA⟩ := hf'.exists_forall_div_le_mul_max hδ fun R hR ↦ by
+    obtain ⟨m, M, hm, hmM⟩ := hbdd R⁻¹ (inv_pos.2 hR)
+    exact ⟨m, M, hm, fun x hx ↦ hmM x⁻¹ (mem_Ici.2 (inv_anti₀ hx.1 hx.2))⟩
+  refine ⟨A, fun x hx y hy ↦ ?_⟩
+  simpa only [inv_inv, inv_div_inv, Real.rpow_neg_eq_inv_rpow, inv_div, max_comm] using
+    hA x⁻¹ (inv_pos.2 hx) y⁻¹ (inv_pos.2 hy)
 
 /-! ### The logarithm of a regularly varying function -/
 

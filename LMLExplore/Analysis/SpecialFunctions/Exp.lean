@@ -115,6 +115,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `|x| ≤ 1`.
 * `Real.exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x exp x`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
+* `Real.uniformContinuousOn_exp_Iic`: the exponential is uniformly continuous on `(-∞, a]`.
 * `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
   `Real.continuous_expSubOneSubDivSq`: the extended quotient `F = expSubOneSubDivSq` has
   `x ^ 2 F x = exp x - 1 - x` at every `x`, makes `1 - b F (-b)`, which is `(1 - exp (-b)) / b` for
@@ -396,6 +397,13 @@ theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
 /-- `1 - exp (-a) ≠ 0` for `a ≠ 0`. -/
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=
   sub_ne_zero.2 fun h ↦ ha (neg_eq_zero.1 ((exp_eq_one_iff _).1 h.symm))
+
+/-- The exponential is uniformly continuous on `(-∞, a]`. It is the real counterpart of Mathlib's
+`UniformContinuousOn.cexp`. -/
+theorem uniformContinuousOn_exp_Iic (a : ℝ) : UniformContinuousOn exp (Set.Iic a) :=
+  Complex.uniformContinuous_re.comp_uniformContinuousOn <|
+    (UniformContinuousOn.cexp a).comp
+      Complex.isometry_ofReal.uniformContinuous.uniformContinuousOn fun x hx ↦ by simpa using hx
 
 /-- The quotient `(exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`. It writes the
 normalized compensated exponentials of the sub-ψ nulls in a form continuous at the parameter `0`. -/
