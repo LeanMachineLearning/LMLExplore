@@ -102,14 +102,14 @@ private lemma histOutputMeasure_stop_le_eq (env : Environment Unit α 𝓨) (T :
     histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T ∧ p.2 = i} =
       ∫⁻ x in A.stopSet, {x : Σ n : ℕ, Hist Unit α 𝓨 n | x.1 ≤ T}.indicator
         (fun x ↦ A.output x {i}) x ∂stoppedHistMeasure A.alg env A.stopSet := by
-  have hL : MeasurableSet {x : Σ n : ℕ, Hist Unit α 𝓨 n | x.1 ≤ T} := measurableSet_sigma_fst_le T
-  have h_prod : {p : (Σ n : ℕ, Hist Unit α 𝓨 n) × ℐ | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T ∧ p.2 = i} =
-      (A.stopSet ∩ {x | x.1 ≤ T}) ×ˢ {i} := by
-    ext p
-    simp [and_assoc]
-  rw [h_prod, histOutputMeasure_def, Measure.compProd_apply_prod
-    (A.measurableSet_stopSet.inter hL) (measurableSet_singleton i), lintegral_indicator hL,
-    Measure.restrict_restrict hL, Set.inter_comm]
+  have hE : MeasurableSet
+      {p : (Σ n : ℕ, Hist Unit α 𝓨 n) × ℐ | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T ∧ p.2 = i} :=
+    (measurable_fst A.measurableSet_stopSet).inter <|
+      (measurable_fst (measurableSet_sigma_fst_le T)).inter
+        (measurable_snd (measurableSet_singleton i))
+  rw [histOutputMeasure_eq_setLIntegral hE fun p hp ↦ hp.1]
+  refine setLIntegral_congr_fun A.measurableSet_stopSet fun x hx ↦ ?_
+  by_cases hT : x.1 ≤ T <;> simp [hx, hT]
 
 omit [Fintype α] [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
 /-- Along the canonical run, the event that the stopped history has at most `T` rounds and a

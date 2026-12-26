@@ -10,6 +10,9 @@ public import LeanMachineLearning.SequentialLearning.StationaryEnv
 public import LMLExplore.SequentialLearning.StoppedHistory
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 public import Mathlib.Probability.Kernel.Composition.WithDensity
+import LMLExplore.MeasureTheory.Integral.MeanInequalities
+import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Analysis.Convex.Jensen
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 
@@ -39,6 +42,15 @@ for families `g φ` of densities of probability measures, gives the likelihood r
 mixtures, which are e-variables at every stopping time. More generally, for functions `g a ≥ 0` of
 mean at most `1` under the arm laws `ν₀ a`, the product `∏_{t < τ} g(a_t, y_t)` along the history
 at a stopping time `τ` has expectation at most `1` on the event that `τ` is finite.
+
+The change of measure compares the probabilities of an event under two bandits in two other ways.
+By Fatou's lemma, if the densities of the arms of `ν` are at most the lower limits of those of
+bandits `κ i`, then a bound on the probability of an event under every `κ i` holds under `ν`: this
+extends the guarantees of an algorithm from a set of bandits to its limits. By the Cauchy–Schwarz
+inequality, `P_ν(E) ^ 2` is at most the expectation under `ν₀`, on `E`, of the product over the
+rounds of the second moments `∫ g a dν a` of the densities, which are `1` for the arms that have the
+same law in the two bandits. If the bandits differ at one arm only, the number of pulls of that arm
+bounds the cost of the change of measure.
 
 ## Main definitions
 
@@ -74,6 +86,19 @@ at a stopping time `τ` has expectation at most `1` on the event that `τ` is fi
   `E_ν[φ; τ < ∞] ≤ e^γ ∑_k w_k E_{κ k}[φ; τ < ∞] + E_ν[φ; τ < ∞, γ < Λ_τ]`, where `Λ_τ` is the
   weighted log-likelihood ratio of the stopped history. It rests on Jensen's inequality
   `e^{-∑_k w_k log L_k} ≤ ∑_k w_k / L_k`.
+* `Learning.setLIntegral_stoppedHistMeasure_bandit_le_liminf`: Fatou's lemma for bandits: if the
+  densities of the arms satisfy `g a y ≤ liminf_i G i a y` along a countably generated filter, then
+  `E_ν[f(H_τ); τ < ∞] ≤ liminf_i E_{κ i}[f(H_τ); τ < ∞]`.
+* `Learning.sq_setLIntegral_stoppedHistMeasure_bandit_le`: if `∫⁻ g a ∂ν a ≤ D a` for every arm,
+  then `E_ν[f(H_τ); τ < ∞] ^ 2 ≤ E_{ν₀}[∏_{t < τ} D(a_t) f(H_τ) ^ 2; τ < ∞]`.
+
+## Implementation notes
+
+`setLIntegral_stoppedHistMeasure_bandit_le_liminf` is adapted from a step of the proof of
+`setLIntegral_exp_neg_histLogLR_le` in
+`EValuesResearch/Results/SecondOrderIdentification/Lemmas.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where the arms are Gaussian. It is stated along a filter and for densities with
+values in `ℝ≥0∞`, and needs no topology on the set of bandits.
 
 ## References
 
@@ -85,6 +110,8 @@ at a stopping time `τ` has expectation at most `1` on the event that `τ` is fi
 public section
 
 open MeasureTheory ProbabilityTheory Learning Finset
+
+open Filter (liminf liminf_const)
 
 open scoped ENNReal
 
@@ -400,6 +427,89 @@ theorem setLIntegral_stoppedHistMeasure_prod_le_one {g : α → 𝓨 → ℝ≥0
   _ ≤ Measure.dirac () Set.univ := setLIntegral_stoppedHistMeasure_lintegral_prod_le
       (hGm.comp measurable_snd) (ae_of_all _ fun _ ↦ hG1) hS
   _ = 1 := measure_univ
+
+/-- **Fatou's lemma for stochastic bandits.** Run the algorithm `alg` until the stopping rule `S`
+stops, against the stochastic bandits `κ i`, where the arm law `κ i a` has the density `G i a` with
+respect to `ν₀ a`, and against the bandit `ν` with densities `g a`. Suppose that for every arm `a`
+and every observation `y`, `g a y` is at most the lower limit of `G i a y` along a countably
+generated filter `l`. Then, for every measurable function `f ≥ 0` of the stopped history,
+`E_ν[f(H_τ); τ < ∞] ≤ liminf_i E_{κ i}[f(H_τ); τ < ∞]`. So an upper bound on a probability under the
+bandits `κ i` holds in the limit. -/
+theorem setLIntegral_stoppedHistMeasure_bandit_le_liminf {ι : Type*} {l : Filter ι}
+    [l.IsCountablyGenerated] {κ : ι → Kernel α 𝓨} [∀ i, IsMarkovKernel (κ i)]
+    {g : α → 𝓨 → ℝ≥0∞} (hg : Measurable (Function.uncurry g))
+    (hν : ∀ a, ν a = (ν₀ a).withDensity (g a)) {G : ι → α → 𝓨 → ℝ≥0∞}
+    (hG : ∀ i, Measurable (Function.uncurry (G i)))
+    (hκ : ∀ i a, κ i a = (ν₀ a).withDensity (G i a))
+    (hle : ∀ a y, g a y ≤ liminf (fun i ↦ G i a y) l)
+    {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S)
+    {f : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ x in S, f x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤
+      liminf (fun i ↦ ∫⁻ x in S, f x ∂stoppedHistMeasure alg (Environment.bandit (κ i)) S)
+        l := by
+  rcases l.eq_or_neBot with rfl | hl
+  · simp
+  simp_rw [setLIntegral_stoppedHistMeasure_bandit_eq (alg := alg) hg hν hS hf,
+    setLIntegral_stoppedHistMeasure_bandit_eq (alg := alg) (hG _) (hκ _) hS hf]
+  refine (lintegral_mono fun x ↦ ?_).trans (lintegral_liminf_le fun i ↦
+    (measurable_sigma fun n ↦ measurable_prod_round (hG i) n).mul hf)
+  calc (∏ t, g (x.2 t).action (x.2 t).feedback) * f x
+  _ ≤ liminf (fun i ↦ ∏ t, G i (x.2 t).action (x.2 t).feedback) l * liminf (fun _ ↦ f x) l := by
+      rw [liminf_const]
+      gcongr
+      exact (Finset.prod_le_prod fun t _ ↦ hle _ _).trans (ENNReal.le_liminf_finsetProd _ _ _)
+  _ ≤ liminf (fun i ↦ (∏ t, G i (x.2 t).action (x.2 t).feedback) * f x) l := ENNReal.le_liminf_mul
+
+/-- **Change of measure with second moments** at a stopping time. Run the algorithm `alg` until the
+stopping rule `S` stops, against the stochastic bandits `ν` and `ν₀`, where every arm law `ν a` has
+the density `g a` with respect to `ν₀ a`, with `∫ g a dν a ≤ D a`. For every measurable function
+`f ≥ 0` of the stopped history,
+`E_ν[f(H_τ); τ < ∞] ^ 2 ≤ E_{ν₀}[∏_{t < τ} D(a_t) f(H_τ) ^ 2; τ < ∞]`. If the bandits differ at one
+arm `c` only, one can take `D a = 1` for the other arms, and the product is `D c` to the power of
+the number of pulls of `c`. -/
+theorem sq_setLIntegral_stoppedHistMeasure_bandit_le {g : α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable (Function.uncurry g)) (hν : ∀ a, ν a = (ν₀ a).withDensity (g a))
+    {D : α → ℝ≥0∞} (hD : ∀ a, ∫⁻ y, g a y ∂ν a ≤ D a)
+    {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S)
+    {f : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞} (hf : Measurable f) :
+    (∫⁻ x in S, f x ∂stoppedHistMeasure alg (Environment.bandit ν) S) ^ 2 ≤
+      ∫⁻ x in S, (∏ t, D (x.2 t).action) * f x ^ 2
+        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S := by
+  have hD1 (a : α) : 1 ≤ ∫⁻ y, g a y ∂ν a := by
+    rw [hν a]
+    refine one_le_lintegral_withDensity_self hg.of_uncurry_left.aemeasurable ?_
+    rw [← withDensity_apply_univ, ← hν a, measure_univ]
+  -- it is enough to prove the bound for the weights `E a = ∫ g a dν a ≥ 1`
+  set E : α → ℝ≥0∞ := fun a ↦ ∫⁻ y, g a y ∂ν a
+  have hE0 (a : α) : E a ≠ 0 := (zero_lt_one.trans_le (hD1 a)).ne'
+  have hEm : Measurable E := hg.lintegral_kernel_prod_right
+  set P := (stoppedHistMeasure alg (Environment.bandit ν₀) S).restrict S
+  set L : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞ := fun x ↦ ∏ t, g (x.2 t).action (x.2 t).feedback
+  set W : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞ := fun x ↦ ∏ t, E (x.2 t).action
+  have hLm : Measurable L := measurable_sigma fun n ↦ measurable_prod_round hg n
+  have hWm : Measurable W := measurable_sigma fun n ↦
+    measurable_prod_round (g := fun a _ ↦ E a) (hEm.comp measurable_fst) n
+  have hW0 (x : Σ n : ℕ, Hist Unit α 𝓨 n) : W x ≠ 0 := prod_ne_zero_iff.2 fun t _ ↦ hE0 _
+  refine le_trans ?_ (lintegral_mono fun x ↦ mul_le_mul_left (prod_le_prod fun t _ ↦ hD _) _)
+  by_cases htop : ∫⁻ x, W x * f x ^ 2 ∂P = ∞
+  · exact le_top.trans_eq htop.symm
+  -- under `ν`, the likelihood ratio divided by the weights has expectation at most `1`
+  have hLW : ∫⁻ x, L x ^ 2 / W x ∂P ≤ 1 := by
+    have hgE : Measurable (Function.uncurry fun a y ↦ g a y / E a) :=
+      hg.div (hEm.comp measurable_fst)
+    have hprod (x : Σ n : ℕ, Hist Unit α 𝓨 n) : L x ^ 2 / W x =
+        L x * ∏ t, g (x.2 t).action (x.2 t).feedback / E (x.2 t).action := by
+      rw [sq, mul_div_assoc, ENNReal.prod_div_distrib fun _ _ _ _ _ ↦ .inl (hE0 _)]
+    simp_rw [hprod]
+    rw [← setLIntegral_stoppedHistMeasure_bandit_eq hg hν hS
+      (measurable_sigma fun n ↦ measurable_prod_round hgE n)]
+    refine setLIntegral_stoppedHistMeasure_prod_le_one hgE (fun a ↦ ?_) hS
+    simp_rw [div_eq_mul_inv]
+    rw [lintegral_mul_const _ hg.of_uncurry_left]
+    exact ENNReal.mul_inv_le_one _
+  rw [setLIntegral_stoppedHistMeasure_bandit_eq hg hν hS hf]
+  exact (sq_lintegral_mul_le_lintegral_div_mul_lintegral_mul hLm.aemeasurable hf.aemeasurable
+    hWm.aemeasurable (ae_of_all _ hW0) htop).trans (mul_le_of_le_one_left' hLW)
 
 end Learning
 
