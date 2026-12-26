@@ -12,6 +12,7 @@ public import Mathlib.Probability.ProductMeasure
 
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
@@ -176,8 +177,7 @@ private lemma exists_infinitePi_etvDist_dirac_lt {ι : Type*} [Countable ι]
   rw [etvDist_comm, etvDist_dirac_left, mul_comm]
   refine (ENNReal.lt_div_iff_mul_lt (.inl two_ne_zero) (.inl ENNReal.ofNat_ne_top)).1
     (lt_of_le_of_lt ?_ hcompl)
-  rw [tsub_le_iff_left, ← measure_univ (μ := Measure.infinitePi P)]
-  exact measure_univ_le_add_compl _
+  exact one_sub_le_prob_of_prob_compl_le (by rw [compl_compl])
 
 /-- **Independent sequences.** If every point mass is a limit in total variation of members of a
 null `S` of probability measures, on a space with measurable singletons, the e-variables for the

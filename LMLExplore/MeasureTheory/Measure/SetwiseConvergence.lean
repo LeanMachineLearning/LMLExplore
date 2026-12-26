@@ -42,6 +42,11 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 setwise convergence to a finite measure `μ` is this bound together with the convergence of the
 masses `μs i univ`.
 
+On a countable space, setwise continuity of a family of probability measures follows from the lower
+semicontinuity of the masses of the points: the masses of all sets are then lower semicontinuous,
+which gives the bounds `κ x s ≤ liminf (κ y s)` as `y → x`, and the mass of the whole space is
+constant.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure`: Fatou's
@@ -73,10 +78,13 @@ masses `μs i univ`.
 * `MeasureTheory.tendsto_measure_prod_of_tendsto_measure`: setwise convergence of the products of
   two families.
 * `MeasureTheory.tendsto_measure_pi_of_tendsto_measure`: setwise convergence of finite products.
+* `MeasureTheory.continuous_measure_of_lowerSemicontinuous_singleton`: on a countable space, a
+  family of probability measures is continuous for setwise convergence as soon as the masses of the
+  points are lower semicontinuous.
 
 ## Implementation notes
 
-The statements and proofs are adapted from
+Except for the statement on countable spaces, the statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean` (commit `83205cb`)
 in the paper project `RemyDegenne/evalues_research`, stated there for sequences of probability
 measures, functions converging everywhere and the powers `Measure.pi fun _ : Fin n ↦ μs k`, and
@@ -608,5 +616,22 @@ theorem tendsto_measure_pi_of_tendsto_measure [l.IsCountablyGenerated] {κ : Typ
     fun j _ ↦ measure_ne_top _ _
 
 end Products
+
+/-! ### Countable spaces -/
+
+/-- On a countable space, if the masses of the points under a family `κ x` of probability measures
+are lower semicontinuous in `x`, then the masses of all sets are continuous in `x`. -/
+theorem continuous_measure_of_lowerSemicontinuous_singleton {X : Type*} [TopologicalSpace X]
+    [Countable α] [MeasurableSingletonClass α] {κ : X → Measure α}
+    [∀ x, IsProbabilityMeasure (κ x)] (h : ∀ a, LowerSemicontinuous fun x ↦ κ x {a}) (s : Set α) :
+    Continuous fun x ↦ κ x s := by
+  have hlsc (t : Set α) : LowerSemicontinuous fun x ↦ κ x t := by
+    simp_rw [← Measure.tsum_indicator_apply_singleton _ t t.to_countable.measurableSet]
+    refine lowerSemicontinuous_tsum fun a ↦ ?_
+    by_cases ha : a ∈ t
+    · simpa [ha] using h a
+    · simpa [ha] using lowerSemicontinuous_const
+  exact continuous_iff_continuousAt.2 fun x ↦ tendsto_measure_of_measure_le_liminf (by simp)
+    (fun t _ ↦ (hlsc t).le_liminf x) s.to_countable.measurableSet
 
 end MeasureTheory

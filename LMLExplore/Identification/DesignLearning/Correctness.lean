@@ -13,7 +13,7 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Identification.Correctness.Basic
 import LMLExplore.Probability.Martingale.ExactVille
 import LMLExplore.Probability.ProductMeasure
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # The algorithm that learns the design is `δ`-correct when it stops
