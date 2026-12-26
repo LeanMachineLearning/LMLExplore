@@ -12,7 +12,7 @@ public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Process.Stopping
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
+import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Measure.CharacteristicFunction.TaylorExpansion
 import LMLExplore.Probability.Martingale.PrincipleOfConditioning
 import LMLExplore.Probability.Process.StoppedValue

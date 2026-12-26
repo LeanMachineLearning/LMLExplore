@@ -13,7 +13,7 @@ public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
-# Markov's inequality, convergence in probability, negative powers and nonincreasing functions
+# Markov's inequality for counts, negative powers and nonincreasing functions
 
 If each event of a finite family has probability at most `η`, then by Markov's inequality for the
 number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m`
@@ -21,11 +21,9 @@ of them occur with probability at most `#S * η / m`. In the same way, a count `
 scaled by `d > 0`, is at most `C` reaches `K` with probability at most `C / (d K)`. A function
 nonincreasing on `[a, b]` is at least `f u` on `[a, u]`, so `(u - a) f u` is at most its integral
 over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to
-`0` in probability, also when they are defined on different spaces. This convergence in probability
-to a constant, on spaces that change along the filter, holds for a vector when it holds for each of
-its coordinates, and it is preserved by maps that converge at the constant. A function whose
-negative power `f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power,
-hence almost everywhere nonzero.
+`0` in probability, also when they are defined on different spaces. A function whose negative power
+`f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power, hence almost
+everywhere nonzero.
 
 ## Main statements
 
@@ -36,11 +34,6 @@ hence almost everywhere nonzero.
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
 * `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`: convergence in mean to `0`
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
-* `MeasureTheory.tendsto_measure_le_dist_pi`: on such spaces, vectors with finitely many coordinates
-  converge in probability to a constant if each coordinate does.
-* `MeasureTheory.tendsto_measure_le_dist_comp`: on such spaces, if `X i` converges in probability to
-  a constant `x` and `g i z → y` as `i` tends to the filter and `z → x`, then `g i (X i)` converges
-  in probability to `y`.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
@@ -117,45 +110,6 @@ lemma tendsto_measure_le_norm_of_tendsto_lintegral_enorm {E : Type*} {l : Filter
     fun i ↦ ?_
   simpa only [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff (norm_nonneg _)] using
     meas_ge_le_lintegral_div (hf i).eNorm hδ' ENNReal.ofReal_ne_top
-
-/-- **Convergence in probability to a constant, coordinate by coordinate**, for vectors `X i` with
-finitely many coordinates, defined on spaces that may depend on `i`: if the measure of
-`{δ ≤ dist (X i ω k) (x k)}` tends to `0` for every coordinate `k` and every `δ > 0`, the measure of
-`{δ ≤ dist (X i ω) x}` tends to `0` for every `δ > 0`. -/
-lemma tendsto_measure_le_dist_pi {κ : Type*} [Fintype κ] {E : κ → Type*}
-    [∀ k, PseudoMetricSpace (E k)] {l : Filter ι} {α : ι → Type*} {mα : ∀ i, MeasurableSpace (α i)}
-    {μ : ∀ i, Measure (α i)} {X : ∀ i, α i → ∀ k, E k} {x : ∀ k, E k}
-    (hX : ∀ k, ∀ δ > 0, Tendsto (fun i ↦ μ i {ω | δ ≤ dist (X i ω k) (x k)}) l (𝓝 0)) {δ : ℝ}
-    (hδ : 0 < δ) :
-    Tendsto (fun i ↦ μ i {ω | δ ≤ dist (X i ω) x}) l (𝓝 0) := by
-  have hsum : Tendsto (fun i ↦ ∑ k, μ i {ω | δ ≤ dist (X i ω k) (x k)}) l (𝓝 0) := by
-    simpa using tendsto_finsetSum univ fun k _ ↦ hX k δ hδ
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hsum (fun _ ↦ zero_le)
-    fun i ↦ (measure_mono fun ω hω ↦ ?_).trans (measure_biUnion_finset_le univ _)
-  by_contra hcon
-  simp only [mem_univ, Set.iUnion_true, Set.mem_iUnion, Set.mem_ofPred_eq, not_exists,
-    not_le] at hcon
-  exact absurd ((dist_pi_lt_iff hδ).2 hcon) (not_lt.2 hω)
-
-/-- **The continuous mapping theorem for convergence in probability to a constant**, for `X i`
-defined on spaces that may depend on `i`, and maps `g i` that may depend on `i` too: if the measure
-of `{δ ≤ dist (X i ω) x}` tends to `0` for every `δ > 0`, and `g i z` tends to `y` as `i` tends to
-the filter and `z` tends to `x`, the measure of `{δ ≤ dist (g i (X i ω)) y}` tends to `0` for every
-`δ > 0`. For one map `g`, continuous at `x`, the limit is `y = g x`. -/
-lemma tendsto_measure_le_dist_comp {E F : Type*} [PseudoMetricSpace E] [PseudoMetricSpace F]
-    {l : Filter ι} {α : ι → Type*} {mα : ∀ i, MeasurableSpace (α i)} {μ : ∀ i, Measure (α i)}
-    {X : ∀ i, α i → E} {x : E}
-    (hX : ∀ δ > 0, Tendsto (fun i ↦ μ i {ω | δ ≤ dist (X i ω) x}) l (𝓝 0)) {g : ι → E → F} {y : F}
-    (hg : Tendsto (fun p : ι × E ↦ g p.1 p.2) (l ×ˢ 𝓝 x) (𝓝 y)) {δ : ℝ} (hδ : 0 < δ) :
-    Tendsto (fun i ↦ μ i {ω | δ ≤ dist (g i (X i ω)) y}) l (𝓝 0) := by
-  obtain ⟨p, hp, q, hq, hpq⟩ := eventually_prod_iff.1 (Metric.tendsto_nhds.1 hg δ hδ)
-  obtain ⟨η, hη, hηq⟩ := Metric.eventually_nhds_iff.1 hq
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (hX η hη)
-    (.of_forall fun _ ↦ zero_le) ?_
-  filter_upwards [hp] with i hi
-  refine measure_mono fun ω hω ↦ ?_
-  by_contra hcon
-  exact absurd (hpq hi (hηq (not_le.1 hcon))) (not_lt.2 hω)
 
 /-- For `p < 0`, a function `f` whose power `f ^ p` has a finite integral is almost everywhere
 nonzero. -/
