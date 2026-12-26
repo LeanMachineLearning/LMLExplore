@@ -97,11 +97,10 @@ The paper closes attainable profiles under countable suprema through the bounded
 part (i). Here the closure comes directly from the mixture with a cash reserve
 `1/2 + (1/2) ∑ i, w i E i`, with positive weights `w i` of sum at most `1`: its logarithm is at
 least `log (w i / 2) + log (E i)`, and a constant factor does not change a lower rate
-(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). The bipolar rate is attained in
-expectation, on a class on which an e-process attains it almost surely, by the e-process built
-from the family of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`
-(`ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`). The statements and proofs
-are adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
+(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). On a class on which an e-process attains the
+bipolar rate almost surely, the bipolar rate is attainable because it is the profile of the family
+of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`. The statements and proofs are
+adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
 `IsAttainableProfile` of `Ramdas2026Complete/Ram2026/Defs.lean` (commit `de071d9`) in the paper
 project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of LMLExplore.
 
@@ -210,15 +209,11 @@ theorem AttainsBipolarRate.isAttainableProfile (h : AttainsBipolarRate E S₁ �
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
     IsAttainableProfile (fun Q ↦ bipolarRate Q S₁) S₁ 𝒬 := by
-  -- the family of block bets of the class gives an e-process at the rate in expectation
+  -- the bipolar rate is the profile of the family of block bets of the class
   have h13 := (exists_attainsBipolarRate_tfae hS₁ 𝒬).out 1 3
-  obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
-  choose C hC using hgb
-  obtain ⟨F, hF, -, -, -, hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ hge
-    (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _) fun Q _ hQ ↦ (hsup Q hQ).ge
-  exact isAttainableProfile_iff_exists_isEProcess.2
-    ⟨F, hF, fun Q _ hQ ↦ by
-      rw [lowerRate_eq_liminf, (hexp Q hQ).liminf_eq]⟩
+  obtain ⟨len, g, hlen, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
+  exact (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).2
+    ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hsup Q hQ).ge⟩
 
 /-- **Patching countably many alternatives** [Ram26, proof of Proposition 3.27 (ii), (iii)]. For
 an e-process `E` for the i.i.d. null and a countable set `D`, some cash-hedged e-process has a
