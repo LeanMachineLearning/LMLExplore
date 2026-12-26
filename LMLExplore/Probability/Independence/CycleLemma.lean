@@ -13,6 +13,7 @@ public import Mathlib.Probability.Independence.Basic
 public import TauCeti.Probability.Exchangeability.Basic
 import LMLExplore.Algebra.BigOperators.Fin
 import LMLExplore.Algebra.Order.BigOperators.Group.List
+import LMLExplore.Dynamics.Ergodic.MeasurePreserving
 import TauCeti.Data.List.Rotate
 import TauCeti.Probability.Exchangeability.IID
 
@@ -33,9 +34,6 @@ in multiplicative notation, for instance for variables in `ℝ≥0∞`:
 
 ## Main statements
 
-* `ProbabilityTheory.measure_le_mul_of_forall_exists_comp_finRotate_pow_mem`: if a measure `μ` on
-  `Fin t → 𝓧` is invariant under the cyclic shift and every point of `s` has one of its `t`
-  rotations in the null measurable set `u`, then `μ s ≤ t * μ u`.
 * `ProbabilityTheory.measure_prod_le_one_le_mul_measure_partialProd_le_one`,
   `ProbabilityTheory.measure_sum_nonpos_le_mul_measure_partialSum_nonpos`: the bound for a measure
   on `Fin t → M` that is invariant under the cyclic shift.
@@ -59,37 +57,25 @@ open MeasureTheory TauCeti.Probability
 
 namespace ProbabilityTheory
 
-/-- **A union bound over the cyclic rotations.** Let the measure `μ` on `Fin t → 𝓧` be invariant
-under the cyclic shift. If every point of `s` has one of its `t` rotations in the null measurable
-set `u`, then `μ s ≤ t * μ u`. -/
-theorem measure_le_mul_of_forall_exists_comp_finRotate_pow_mem {𝓧 : Type*} [MeasurableSpace 𝓧]
-    {t : ℕ} {μ : Measure (Fin t → 𝓧)} (hμ : MeasurePreserving (fun x ↦ x ∘ finRotate t) μ μ)
-    {s u : Set (Fin t → 𝓧)} (hu : NullMeasurableSet u μ)
-    (h : ∀ x ∈ s, ∃ k < t, x ∘ ⇑(finRotate t ^ k) ∈ u) : μ s ≤ t * μ u := by
-  have hpow (k : ℕ) : MeasurePreserving (fun x ↦ x ∘ ⇑(finRotate t ^ k)) μ μ := by
-    induction k with
-    | zero => simpa [Function.comp_def, Function.id_def] using MeasurePreserving.id μ
-    | succ k ih => simpa [pow_succ', Function.comp_def] using ih.comp hμ
-  calc μ s ≤ μ (⋃ k ∈ Finset.range t, (fun x ↦ x ∘ ⇑(finRotate t ^ k)) ⁻¹' u) :=
-        measure_mono fun x hx ↦ by simpa using h x hx
-    _ ≤ ∑ k ∈ Finset.range t, μ ((fun x ↦ x ∘ ⇑(finRotate t ^ k)) ⁻¹' u) :=
-        measure_biUnion_finset_le _ _
-    _ = t * μ u := by simp [(hpow _).measure_preimage hu]
-
-variable {Ω M : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [CommMonoid M] [LinearOrder M]
-  [TopologicalSpace M] [ClosedIicTopology M] [MeasurableSpace M] [OpensMeasurableSpace M]
-  [MeasurableMul₂ M] {t : ℕ}
-
 /-- The set of the sequences of length `t` with all their partial products at most `1` is
 measurable. -/
 @[to_additive /-- The set of the sequences of length `t` with all their partial sums nonpositive is
 measurable. -/]
-lemma measurableSet_setOf_forall_partialProd_le_one :
-    MeasurableSet {x : Fin t → M | ∀ n, Fin.partialProd x n ≤ 1} := by
-  simp only [Fin.partialProd, List.prod_take_ofFn, Set.ofPred_forall]
-  exact .iInter fun n ↦ measurableSet_Iic.preimage (by fun_prop)
+lemma measurableSet_setOf_forall_partialProd_le_one {M : Type*} [Monoid M] [Preorder M]
+    [TopologicalSpace M] [ClosedIicTopology M] [MeasurableSpace M] [OpensMeasurableSpace M]
+    [MeasurableMul₂ M] {t : ℕ} : MeasurableSet {x : Fin t → M | ∀ n, Fin.partialProd x n ≤ 1} := by
+  have hmeas (n : Fin (t + 1)) : Measurable fun x : Fin t → M ↦ Fin.partialProd x n := by
+    induction n using Fin.induction with
+    | zero => simp
+    | succ n ih =>
+      simp only [Fin.partialProd_succ]
+      fun_prop
+  rw [Set.ofPred_forall]
+  exact .iInter fun n ↦ measurableSet_Iic.preimage (hmeas n)
 
-variable [IsOrderedMonoid M]
+variable {Ω M : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [CommMonoid M] [LinearOrder M]
+  [IsOrderedMonoid M] [TopologicalSpace M] [ClosedIicTopology M] [MeasurableSpace M]
+  [OpensMeasurableSpace M] [MeasurableMul₂ M] {t : ℕ}
 
 /-- **The cycle lemma for a measure on sequences of length `t ≠ 0`** that is invariant under the
 cyclic shift: the mass of the sequences with a product at most `1` is at most `t` times the mass of
@@ -101,14 +87,19 @@ those with all their partial sums nonpositive. -/]
 theorem measure_prod_le_one_le_mul_measure_partialProd_le_one {μ : Measure (Fin t → M)}
     (hμ : MeasurePreserving (fun x ↦ x ∘ finRotate t) μ μ) (ht : t ≠ 0) :
     μ {x | ∏ i, x i ≤ 1} ≤ t * μ {x | ∀ n, Fin.partialProd x n ≤ 1} := by
-  refine measure_le_mul_of_forall_exists_comp_finRotate_pow_mem hμ
+  have hiter (k : ℕ) (x : Fin t → M) :
+      (fun x ↦ x ∘ finRotate t)^[k] x = x ∘ ⇑(finRotate t ^ k) := by
+    induction k with
+    | zero => simp
+    | succ k ih => simp [Function.iterate_succ_apply', ih, pow_succ, Function.comp_assoc]
+  refine hμ.measure_le_mul_of_forall_exists_iterate_mem
     measurableSet_setOf_forall_partialProd_le_one.nullMeasurableSet fun x hx ↦ ?_
   obtain ⟨k, hk⟩ := List.exists_forall_prod_take_rotate_le_one (l := List.ofFn x)
     (by simpa [List.prod_ofFn] using hx)
   refine ⟨k % t, Nat.mod_lt _ (Nat.pos_of_ne_zero ht), fun n ↦ ?_⟩
   have hrot : (List.ofFn x).rotate (k % t) = (List.ofFn x).rotate k := by
     simpa using (List.ofFn x).rotate_mod k
-  rw [Fin.partialProd, List.ofFn_comp_finRotate_pow, hrot]
+  rw [hiter, Fin.partialProd, List.ofFn_comp_finRotate_pow, hrot]
   exact hk n
 
 /-- **The cycle lemma for exchangeable variables.** If the first `t ≠ 0` variables are almost
