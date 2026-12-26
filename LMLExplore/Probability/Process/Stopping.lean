@@ -273,9 +273,9 @@ theorem isStoppingTime_natCast_add_comp_of_countable {Ω' α : Type*} {mΩ' : Me
   exact measurableSet_setOfPred.2 <| measurable_from_prod_countable_right fun z ↦
     measurableSet_setOfPred.1 ((hσ z).measurableSet_le_natCast k)
 
-/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT` and `Filtration.piLE`, a stopping
-time `τ` of `𝒢` is `0` everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time
-`0`, so it is empty or everything. -/
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is `0`
+everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time `0`, so it is empty or
+everything. -/
 theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
     (hτ : IsStoppingTime 𝒢 τ) : τ = 0 ∨ ∀ ω, 1 ≤ τ ω := by
   have h0 := hτ.measurableSet_le_natCast 0
@@ -289,9 +289,8 @@ theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : �
     have hω : ω ∈ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.mem_univ ω
     simpa using hω
 
-/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT` and `Filtration.piLE`, a stopping
-time `τ` of `𝒢` is at least `1` everywhere if some measure gives the event `{τ ≤ 0}` less than its
-total mass. -/
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is at
+least `1` everywhere if some measure gives the event `{τ ≤ 0}` less than its total mass. -/
 theorem IsStoppingTime.one_le_of_measure_le_zero_lt {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
     (hτ : IsStoppingTime 𝒢 τ) {μ : Measure Ω} (hμ : μ {ω | τ ω ≤ (0 : ℕ)} < μ Set.univ) (ω : Ω) :
     1 ≤ τ ω :=

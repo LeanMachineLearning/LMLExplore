@@ -61,7 +61,6 @@ import Statlib.ForMathlib.EReal
   `α` has `r ≤ liminf_{α → 0} f α / log (1/α)`.
 * `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
   at most `A + B log x` is `o(x)` as `x → ∞`.
-* `ENNReal.limsup_div_ofReal_log_le`: such a function has `limsup_{x → ∞} f x / log x ≤ B`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
   `0 < liminf (1/n) log (x n)` tends to `∞`, and
   `ENNReal.tendsto_nhds_zero_of_limsup_log_div_neg`: a sequence with
@@ -79,9 +78,7 @@ import Statlib.ForMathlib.EReal
 `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`).
 `tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log` is adapted from
 `tendsto_div_of_le_add_mul_log` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the paper project
-`RemyDegenne/Ramdas2026Complete` (commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`), and
-`limsup_div_ofReal_log_le` from `limsup_div_log_le_of_le_add_mul_log` in
-`Ramdas2026Complete/Ram2026/Theorem4_8.lean` of the same project, at the same commit.
+`RemyDegenne/Ramdas2026Complete` (commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`).
 
 ## References
 
@@ -361,20 +358,6 @@ lemma tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log {f : ℝ → ℝ≥
     (.of_forall fun _ ↦ zero_le) ?_
   filter_upwards [hf, eventually_gt_atTop 0] with x hx hx0
   rw [ENNReal.ofReal_div_of_pos hx0]
-  gcongr
-
-/-- A function `f` that is eventually at most `A + B log x` has
-`limsup_{x → ∞} f x / log x ≤ B`: the constant `A` is negligible with respect to `log x`. -/
-lemma limsup_div_ofReal_log_le {f : ℝ → ℝ≥0∞} {A B : ℝ}
-    (hf : ∀ᶠ x in atTop, f x ≤ ENNReal.ofReal (A + B * Real.log x)) :
-    limsup (fun x ↦ f x / ENNReal.ofReal (Real.log x)) atTop ≤ ENNReal.ofReal B := by
-  have hlim : Tendsto (fun x ↦ ENNReal.ofReal (A / Real.log x + B)) atTop
-      (𝓝 (ENNReal.ofReal B)) := by
-    simpa using ENNReal.tendsto_ofReal
-      ((tendsto_const_nhds.div_atTop Real.tendsto_log_atTop).add_const B)
-  refine (limsup_le_limsup ?_).trans hlim.limsup_eq.le
-  filter_upwards [hf, Real.tendsto_log_atTop.eventually_gt_atTop 0] with x hx hx0
-  rw [← mul_div_cancel_right₀ B hx0.ne', ← add_div, ENNReal.ofReal_div_of_pos hx0]
   gcongr
 
 /-- A sequence whose logarithm grows at a positive rate, `0 < liminf (1/n) log (x n)`, tends to

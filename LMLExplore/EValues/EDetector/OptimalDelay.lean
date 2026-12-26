@@ -9,7 +9,6 @@ public import LMLExplore.EValues.BipolarRate.RateProfile
 public import LMLExplore.EValues.EDetector.AverageRunLength
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.AlarmTime
 import LMLExplore.EValues.BipolarRate.RateRecovery
@@ -17,6 +16,7 @@ import LMLExplore.EValues.BipolarRate.RestartedTest
 import LMLExplore.EValues.BipolarRate.WeakSemicontinuity
 import LMLExplore.EValues.EDetector.Detectability
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.Order.Filter.ENNReal
 
 /-!
 # Optimal detection delays in i.i.d. models
@@ -120,10 +120,13 @@ theorem exists_isEDetector_limsup_lordenDelay_div_log_le {m : ℕ → ℕ} (hm :
   obtain ⟨i, hi⟩ := lt_iSup_iff.1 hcsup
   have hm0 : (0 : ℝ) < m i := by exact_mod_cast Nat.pos_of_ne_zero (hm i)
   rw [EReal.coe_lt_coe_iff, lt_div_iff₀ hm0] at hi
-  refine ENNReal.limsup_div_ofReal_log_le
-    (A := c⁻¹ * (C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2)) ?_
+  refine ENNReal.limsup_div_le_of_eventually_le_add_mul
+    (K := ENNReal.ofReal (c⁻¹ * (C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2)))
+    (ENNReal.tendsto_ofReal_atTop.comp Real.tendsto_log_atTop) ENNReal.ofReal_ne_top ?_
   filter_upwards [eventually_ge_atTop 1] with γ hγ
-  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ).trans_eq (congrArg ENNReal.ofReal ?_)
+  rw [← ENNReal.ofReal_mul (Real.log_nonneg hγ)]
+  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ).trans
+    (le_of_eq_of_le (congrArg ENNReal.ofReal ?_) ENNReal.ofReal_add_le)
   field_simp
   ring
 
