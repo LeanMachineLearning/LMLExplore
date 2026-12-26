@@ -75,8 +75,9 @@ variable {g : Ω → Ω} {g' : X → X}
 
 /-- **Symmetries of the relative-entropy projection.** Let `π` and `μ` be finite measures and `f` a
 measurable map. If `g` preserves `π`, `g'` preserves `μ` and `f ∘ g = g' ∘ f` holds `π`-almost
-everywhere, then `g` preserves the measure `π.fitLaw f μ`, which is `π` reweighted along `f` so that
-the law of `f` becomes `μ`. -/
+everywhere, then `g` preserves the measure `π.fitLaw f μ`, which is `π` reweighted along `f` by the
+density of `μ` with respect to `π.map f`. The law of `f` under this measure is `μ` if
+`μ ≪ π.map f`, but this absolute continuity is not needed here. -/
 protected theorem fitLaw (hg : MeasurePreserving g π π) (hg' : MeasurePreserving g' μ μ)
     (hf : Measurable f) (hfg : f ∘ g =ᵐ[π] g' ∘ f) :
     MeasurePreserving g (π.fitLaw f μ) (π.fitLaw f μ) := by
@@ -127,19 +128,17 @@ theorem tendsto_klDiv_fitLaw [Finite X] [MeasurableSingletonClass X] {ι : Type*
   -- the masses of the cells are the masses of the points under the laws of `f`
   simp only [← Measure.map_apply hf (measurableSet_singleton _)] at hπ h
   have hπs : ∀ᶠ i in l, IsFiniteMeasure (πs i) := by
-    filter_upwards [(tendsto_measure_of_tendsto_measure_singleton hπ univ).eventually_lt_const
-      (measure_lt_top _ univ)] with i hi
-    rw [Measure.map_apply hf .univ, preimage_univ] at hi
-    exact ⟨hi⟩
-  have hμs : ∀ᶠ i in l, IsFiniteMeasure (μs i) :=
-    ((tendsto_measure_of_tendsto_measure_singleton hμ univ).eventually_lt_const
-      (measure_lt_top μ univ)).mono fun _ hi ↦ ⟨hi⟩
+    refine eventually_isFiniteMeasure_of_tendsto_measure_univ (μ := π) ?_
+    simpa only [Measure.map_apply hf .univ, preimage_univ] using
+      tendsto_measure_of_tendsto_measure_singleton hπ univ
+  have hμs := eventually_isFiniteMeasure_of_tendsto_measure_univ
+    (tendsto_measure_of_tendsto_measure_singleton hμ univ)
   -- the prescribed masses are absolutely continuous, eventually and in the limit
   have hacs := eventually_absolutelyContinuous_of_tendsto_measure_singleton hπ h
   have hac : μ ≪ π.map f := by
     refine eventually_const.1 (eventually_absolutelyContinuous_of_tendsto_measure_singleton (l := l)
       (fun _ ↦ tendsto_const_nhds) fun x hx ↦ .of_forall fun _ ↦ ?_)
-    exact tendsto_nhds_unique_of_eventuallyEq (hμ x) tendsto_const_nhds (h x hx)
+    exact measure_eq_zero_of_tendsto_measure (hμ x) (h x hx)
   rw [TauCeti.klDiv_fitLaw hf hac]
   refine (tendsto_klDiv_of_tendsto_measure_singleton hμ hπ fun x _ ↦ h x).congr' ?_
   filter_upwards [hπs, hμs, hacs] with i _ _ hi

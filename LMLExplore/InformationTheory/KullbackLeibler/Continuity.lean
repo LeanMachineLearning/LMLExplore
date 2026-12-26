@@ -29,15 +29,15 @@ It cannot be removed: for two points `a` and `b`, with the masses `1 / n` and `e
 under two probability measures `μs n` and `νs n`, both sequences converge to the point mass at `b`,
 and the relative entropies tend to `∞`.
 
-The case of an infinite limit does not use that the space is finite. On any measurable space,
-`klDiv (μs i) (νs i)` tends to `∞` if some set has a mass bounded away from `0` under `μs i` and a
-mass that tends to `0` under `νs i`.
+The case of an infinite limit does not use that the space is finite. On any measurable space, for
+eventually finite measures `μs i` and `νs i`, `klDiv (μs i) (νs i)` tends to `∞` if some set has a
+mass bounded away from `0` under `μs i` and a mass that tends to `0` under `νs i`.
 
 ## Main statements
 
-* `InformationTheory.tendsto_klDiv_nhds_top_of_tendsto_measure_zero`: the relative entropies tend to
-  `∞` if the masses of a set are bounded away from `0` under the first measures and tend to `0`
-  under the second ones.
+* `InformationTheory.tendsto_klDiv_nhds_top_of_tendsto_measure_zero`: on any measurable space, the
+  relative entropies of eventually finite measures tend to `∞` if the masses of a set are bounded
+  away from `0` under the first measures and tend to `0` under the second ones.
 * `InformationTheory.tendsto_klDiv_of_tendsto_measure_singleton`: on a finite space, the relative
   entropies converge, infinite values included, when the masses of the points converge and every
   point of mass `0` under both limits has eventually mass `0` under the first measures.
@@ -102,10 +102,8 @@ theorem tendsto_klDiv_of_tendsto_measure_singleton [Finite α] [MeasurableSingle
   have := Fintype.ofFinite α
   have hμ' := tendsto_measure_of_tendsto_measure_singleton hμ
   have hν' := tendsto_measure_of_tendsto_measure_singleton hν
-  have hμs : ∀ᶠ i in l, IsFiniteMeasure (μs i) :=
-    ((hμ' univ).eventually_lt_const (measure_lt_top μ univ)).mono fun _ hi ↦ ⟨hi⟩
-  have hνs : ∀ᶠ i in l, IsFiniteMeasure (νs i) :=
-    ((hν' univ).eventually_lt_const (measure_lt_top ν univ)).mono fun _ hi ↦ ⟨hi⟩
+  have hμs := eventually_isFiniteMeasure_of_tendsto_measure_univ (hμ' univ)
+  have hνs := eventually_isFiniteMeasure_of_tendsto_measure_univ (hν' univ)
   by_cases hac : μ ≪ ν
   swap
   · -- a `ν`-null set that `μ` charges makes the relative entropies tend to `∞`
@@ -117,10 +115,8 @@ theorem tendsto_klDiv_of_tendsto_measure_singleton [Finite α] [MeasurableSingle
     exact tendsto_klDiv_nhds_top_of_tendsto_measure_zero hμs hνs hc0.ne'
       ((hμ' s).eventually_const_le hc) (by simpa only [hνs0] using hν' s)
   -- otherwise the relative entropies are eventually finite sums, which converge term by term
-  have hμr (s : Set α) : Tendsto (fun i ↦ (μs i).real s) l (𝓝 (μ.real s)) :=
-    (ENNReal.tendsto_toReal (measure_ne_top μ s)).comp (hμ' s)
-  have hνr (s : Set α) : Tendsto (fun i ↦ (νs i).real s) l (𝓝 (ν.real s)) :=
-    (ENNReal.tendsto_toReal (measure_ne_top ν s)).comp (hν' s)
+  have hμr (s : Set α) := tendsto_measureReal_of_tendsto_measure (measure_ne_top μ s) (hμ' s)
+  have hνr (s : Set α) := tendsto_measureReal_of_tendsto_measure (measure_ne_top ν s) (hν' s)
   have hterm (x : α) : Tendsto
       (fun i ↦ (μs i).real {x} * Real.log ((μs i).real {x} / (νs i).real {x})) l
       (𝓝 (μ.real {x} * Real.log (μ.real {x} / ν.real {x}))) := by
