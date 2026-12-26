@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.Identification.SampleComplexity
 import LeanMachineLearning.SequentialLearning.Deterministic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
@@ -221,33 +222,24 @@ private lemma hasLaw_blockSeq_arrayMeasure [DecidableEq α] [Nonempty α] [Stand
   -- different entries
   have hc : Function.Injective fun t ↦ (c (s t) t, s t) :=
     LMLExplore.injective_pullCount_action (fun u (_ : Unit) ↦ s u) ()
-  -- the entries read by the blocks
-  set g : ℕ × (Σ a, Fin (r a)) → ℕ × α := fun q ↦ (c q.2.1 (blockRound r q), q.2.1)
-  have hg : Function.Injective g := by
-    have : g = (fun t ↦ (c (s t) t, s t)) ∘ blockRound r := by
+  -- the entry `p` of the block `j` is the observation number `g j p` of its source
+  set g : ℕ → (Σ a, Fin (r a)) → ℕ := fun j p ↦ c p.1 (blockRound r (j, p))
+  have hg : Function.Injective fun q : ℕ × (Σ a, Fin (r a)) ↦ (g q.1 q.2, q.2.1) := by
+    have : (fun q : ℕ × (Σ a, Fin (r a)) ↦ (g q.1 q.2, q.2.1)) =
+        (fun t ↦ (c (s t) t, s t)) ∘ blockRound r := by
       ext q <;> simp [g, s, blockSchedule_blockRound]
     rw [this]
     exact hc.comp (blockRound r).injective
-  -- reading the i.i.d. table at the entries `g` gives i.i.d. blocks of shape `r`
-  have hlaw : (Bandits.streamMeasure ν).map (fun x j p ↦ x (g (j, p)).1 (g (j, p)).2) =
+  -- reading the i.i.d. table at these entries gives i.i.d. blocks of shape `r`
+  have hlaw : (Bandits.streamMeasure ν).map (fun x j p ↦ x (g j p) p.1) =
       Measure.infinitePi fun _ : ℕ ↦ designLaw (fun a ↦ ν a) r := by
-    have h_eq : (fun (x : ℕ → α → 𝓧) j p ↦ x (g (j, p)).1 (g (j, p)).2) =
-        (MeasurableEquiv.curry ℕ (Σ a, Fin (r a)) 𝓧) ∘ (fun z q ↦ z (g q)) ∘
-          (MeasurableEquiv.curry ℕ α 𝓧).symm := by
-      ext x j p
-      simp [MeasurableEquiv.coe_curry, MeasurableEquiv.coe_curry_symm, Function.uncurry_def]
-    rw [h_eq, ← Measure.map_map (MeasurableEquiv.measurable _) (by fun_prop),
-      ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _), Bandits.streamMeasure,
-      Measure.infinitePi_map_curry_symm (fun (_ : ℕ) (a : α) ↦ ν a),
-      Measure.map_infinitePi_infinitePi_of_inj hg,
-      Measure.infinitePi_map_curry (fun (_ : ℕ) (p : Σ a, Fin (r a)) ↦ ν p.1)]
-    simp_rw [designLaw_def, Measure.infinitePi_eq_pi]
+    rw [Bandits.streamMeasure]
+    exact map_infinitePi_designLaw_of_inj (fun a ↦ ν a) hg
   have hsnd : HasLaw Prod.snd (Bandits.streamMeasure ν) (Bandits.ArrayModel.arrayMeasure ν) := by
     rw [Bandits.ArrayModel.arrayMeasure]
     exact hasLaw_snd_prod _ _
-  have hmeas : Measurable fun (x : ℕ → α → 𝓧) j p ↦ x (g (j, p)).1 (g (j, p)).2 :=
-    Measurable.of_eval fun j ↦ Measurable.of_eval fun p ↦
-      (measurable_pi_apply _).comp (measurable_pi_apply _)
+  have hmeas : Measurable fun (x : ℕ → α → 𝓧) j (p : Σ a, Fin (r a)) ↦ x (g j p) p.1 := by
+    fun_prop
   have hact := (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit
     (Algorithm.ofSeq (blockSchedule r) : Algorithm Unit α 𝓧) ν).action_ofSeq_ae_all_eq
   refine ((⟨hmeas.aemeasurable, hlaw⟩ : HasLaw _ _ _).comp hsnd).congr ?_
@@ -442,16 +434,9 @@ theorem tendsto_iInf_expectedStoppingTime_div_log [StandardBorelSpace α] [Nonem
   set D := designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ)
   refine tendsto_of_le_liminf_of_limsup_le ?_ ?_ (by isBoundedDefault) (by isBoundedDefault)
   · -- no test does better than `log (1/δ) / D*`
-    refine le_liminf_of_le (by isBoundedDefault) ?_
-    filter_upwards [Ioo_mem_nhdsGT (zero_lt_one' ℝ≥0∞)] with δ hδ
-    have h0 : (ENNReal.log δ⁻¹).toENNReal ≠ 0 := EReal.toENNReal_ne_zero_iff.2
-      (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hδ.2))
-    have htop : (ENNReal.log δ⁻¹).toENNReal ≠ ⊤ := EReal.toENNReal_ne_top_iff.2
-      (ENNReal.log_eq_top_iff.not.2 (ENNReal.inv_ne_top.2 hδ.1.ne'))
-    rw [ENNReal.le_div_iff_mul_le (Or.inl h0) (Or.inl htop)]
-    refine le_iInf₂ fun A hA ↦ ?_
-    have h := hA.toENNReal_log_inv_div_designRate_le_expectedStoppingTime κ hΛ
-    rwa [ENNReal.div_eq_inv_mul] at h
+    refine ENNReal.le_liminf_div_toENNReal_log_inv (.of_forall fun δ ↦ le_iInf₂ fun A hA ↦ ?_)
+    rw [← div_eq_mul_inv]
+    exact hA.toENNReal_log_inv_div_designRate_le_expectedStoppingTime κ hΛ
   -- the tests in blocks do better than every `c > 1 / D*`
   refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
   rcases eq_or_ne c ⊤ with rfl | hctop

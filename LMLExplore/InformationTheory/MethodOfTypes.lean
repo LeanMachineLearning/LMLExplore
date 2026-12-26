@@ -18,12 +18,12 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 # The method of types and Sanov's bound
 
 Let `α` be a finite type with `m = Fintype.card α` elements. The *type* of a sequence
-`x : Fin n → α` is its vector of counts `LMLExplore.typeCount x : α → ℕ`, `a ↦ #{k | x k = a}`,
-and its empirical distribution is Tau Ceti's empirical measure
-`TauCeti.Probability.empiricalFiniteMeasure x`, which gives each letter `a` the mass
-`typeCount x a / n`. The *type class* of `x` is the set of sequences with the same type as `x`.
-The method of types bounds the probability of a deviation of the empirical distribution of an
-i.i.d. sample by a union bound over the types, which are few [CT, Theorem 11.1.1], of the
+`x : Fin n → α`, or of a family `x : κ → α` indexed by a finite type `κ`, is its vector of counts
+`LMLExplore.typeCount x : α → ℕ`, `a ↦ #{k | x k = a}`. The empirical distribution of a sequence is
+Tau Ceti's empirical measure `TauCeti.Probability.empiricalFiniteMeasure x`, which gives each letter
+`a` the mass `typeCount x a / n`. The *type class* of `x` is the set of sequences with the same type
+as `x`. The method of types bounds the probability of a deviation of the empirical distribution of
+an i.i.d. sample by a union bound over the types, which are few [CT, Theorem 11.1.1], of the
 probabilities of the type classes, which are exponentially small [CT, Theorem 11.1.4].
 
 Let `X : Fin n → Ω → α` be independent with law `ν`, and `p̂ₙ` be the empirical distribution of
@@ -70,39 +70,45 @@ variable {α : Type*} [DecidableEq α] {n : ℕ}
 
 section Types
 
-/-- The *type* of a finite sequence `x : Fin n → α`: the number `#{k | x k = a}` of occurrences
-of each letter `a`. -/
-def typeCount (x : Fin n → α) (a : α) : ℕ := #{k | x k = a}
+section FiniteIndex
 
-lemma typeCount_def (x : Fin n → α) (a : α) : typeCount x a = #{k | x k = a} := (rfl)
+variable {κ : Type*} [Fintype κ]
 
-/-- A letter has a positive count if and only if it occurs in the sequence. -/
-lemma typeCount_pos_iff {x : Fin n → α} {a : α} : 0 < typeCount x a ↔ ∃ k, x k = a := by
+/-- The *type* of a finite family `x : κ → α`, such as a sequence `x : Fin n → α`: the number
+`#{k | x k = a}` of occurrences of each letter `a`. -/
+def typeCount (x : κ → α) (a : α) : ℕ := #{k | x k = a}
+
+lemma typeCount_def (x : κ → α) (a : α) : typeCount x a = #{k | x k = a} := (rfl)
+
+/-- A letter has a positive count if and only if it occurs in the family. -/
+lemma typeCount_pos_iff {x : κ → α} {a : α} : 0 < typeCount x a ↔ ∃ k, x k = a := by
   simp [typeCount_def, card_pos, Finset.Nonempty]
 
-/-- A letter has count zero if and only if it does not occur in the sequence. -/
+/-- A letter has count zero if and only if it does not occur in the family. -/
 @[simp]
-lemma typeCount_eq_zero_iff {x : Fin n → α} {a : α} : typeCount x a = 0 ↔ ∀ k, x k ≠ a := by
+lemma typeCount_eq_zero_iff {x : κ → α} {a : α} : typeCount x a = 0 ↔ ∀ k, x k ≠ a := by
   simp [typeCount_def, filter_eq_empty_iff]
 
-/-- The counts of a sequence of length `n` sum to `n`. -/
+/-- The counts of a family indexed by `κ` sum to the cardinality of `κ`. -/
 @[simp]
-lemma sum_typeCount [Fintype α] (x : Fin n → α) : ∑ a, typeCount x a = n := by
+lemma sum_typeCount [Fintype α] (x : κ → α) : ∑ a, typeCount x a = Fintype.card κ := by
   simp_rw [typeCount_def]
-  rw [← card_eq_sum_card_fiberwise fun k _ ↦ mem_univ (x k), card_univ, Fintype.card_fin]
+  rw [← card_eq_sum_card_fiberwise fun k _ ↦ mem_univ (x k), card_univ]
+
+/-- A product over the terms of a finite family only depends on its type:
+`∏ k, f (x k) = ∏ a, f a ^ typeCount x a`. -/
+lemma prod_comp_eq_prod_pow_typeCount [Fintype α] {M : Type*} [CommMonoid M] (f : α → M)
+    (x : κ → α) : ∏ k, f (x k) = ∏ a, f a ^ typeCount x a := by
+  rw [← prod_fiberwise' univ x f]
+  refine prod_congr rfl fun a _ ↦ ?_
+  rw [prod_const, typeCount_def]
+
+end FiniteIndex
 
 /-- The type of a sequence of length `n` is a vector of natural numbers of sum `n`. -/
 lemma typeCount_mem_piAntidiag [Fintype α] (x : Fin n → α) :
     typeCount x ∈ piAntidiag univ n := by
   simp
-
-/-- A product over the terms of a sequence only depends on its type:
-`∏ k, f (x k) = ∏ a, f a ^ typeCount x a`. -/
-lemma prod_comp_eq_prod_pow_typeCount [Fintype α] {M : Type*} [CommMonoid M] (f : α → M)
-    (x : Fin n → α) : ∏ k, f (x k) = ∏ a, f a ^ typeCount x a := by
-  rw [← prod_fiberwise' univ x f]
-  refine prod_congr rfl fun a _ ↦ ?_
-  rw [prod_const, typeCount_def]
 
 /-- **The probability of a sequence is at most that under its type**, the case of counts of
 [Ora, Lemma 10.3]: for
@@ -114,7 +120,7 @@ lemma prod_apply_le_prod_typeCount_div_pow [Fintype α] {u : α → ℝ} (hu : �
     ∏ k, u (x k) ≤ ∏ a, ((typeCount x a : ℝ) / n) ^ typeCount x a := by
   have h := Real.prod_rpow_le_prod_div_sum_rpow univ (x := fun a ↦ (typeCount x a : ℝ))
     (fun a _ ↦ Nat.cast_nonneg _) (fun a _ ↦ hu a) hsum
-  simp only [rpow_natCast, ← Nat.cast_sum, sum_typeCount] at h
+  simp only [rpow_natCast, ← Nat.cast_sum, sum_typeCount, Fintype.card_fin] at h
   rwa [prod_comp_eq_prod_pow_typeCount]
 
 /-- **The number of types**: the sequences of length `n` with letters in a finite type with `m`

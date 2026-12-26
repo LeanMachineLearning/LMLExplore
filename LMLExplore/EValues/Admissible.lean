@@ -9,7 +9,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.Order.Filter.CompleteClass
 public import Statlib.EValues.Product
 public import LMLExplore.MeasureTheory.Measure.Prod
-import LMLExplore.MeasureTheory.Function.EssSupFamily
+import LMLExplore.MeasureTheory.Function.EssSup.Family
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import TauCeti.Statistics.Experiments.Mixture
 
