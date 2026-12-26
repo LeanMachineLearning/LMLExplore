@@ -7,11 +7,13 @@ module
 
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
+public import Mathlib.Probability.HasCondDistrib
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.ChangeOfMeasure
 import LMLExplore.Probability.ProductMeasure
+import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import TauCeti.Probability.Process.StoppedValue
@@ -44,6 +46,10 @@ fails for the laws of two i.i.d. sequences whose letters have different laws.
   is the mass of a cylinder, and the mass of a word under the law of the first `n` letters.
 * `ProbabilityTheory.wordProb_infinitePi`: for independent letters it is the product of the
   probabilities of the letters.
+* `ProbabilityTheory.HasCondDistrib.wordProb_succ`: under an s-finite measure for which the letter
+  `n` has conditional law `κ` given the first `n` letters, for an s-finite kernel `κ`, the
+  probability of `n + 1` letters is that of the first `n` letters times that of the last one under
+  `κ`.
 * `ProbabilityTheory.tsum_wordProb_update`: on a countable alphabet, the probabilities of the words
   of `n + 1` letters that extend a word of `n` letters sum to the probability of that word.
 * `ProbabilityTheory.tsum_wordProb_appendSeq`: on a countable alphabet, the probabilities of all the
@@ -143,6 +149,19 @@ lemma wordProb_infinitePi [MeasurableSingletonClass A] (μ : ℕ → Measure A)
     ← Fin.prod_univ_eq_prod_range fun i ↦ μ i {ω i}]
   simp only [initSeg_apply]
 
+/-- **The probability of the next letter.** If the letter `n` has conditional law `κ` given the
+first `n` letters, for an s-finite kernel `κ` and under an s-finite measure `P`, then the
+probability of the first `n + 1` letters of `ω` is the probability of the first `n` letters times
+the probability of the letter `ω n` under `κ` at these letters. -/
+lemma HasCondDistrib.wordProb_succ [MeasurableSingletonClass A] {P : Measure (ℕ → A)} [SFinite P]
+    {n : ℕ} {κ : Kernel (Fin n → A) A} [IsSFiniteKernel κ]
+    (h : HasCondDistrib (fun ω ↦ ω n) (initSeg n) κ P) (ω : ℕ → A) :
+    wordProb P (n + 1) ω = wordProb P n ω * κ (initSeg n ω) {ω n} := by
+  rw [wordProb_eq_measure_preimage_initSeg, wordProb_eq_measure_preimage_initSeg, initSeg_succ,
+    initSeg_succ_preimage_singleton_snoc]
+  exact h.measure_inter_preimage_eq_mul_of_eqOn_const (measurableSet_singleton _) (by simp)
+    (measurableSet_singleton _)
+
 variable [Countable A] [MeasurableSingletonClass A]
 
 /-- **The sum over the next letter.** The probabilities of the words made of the first `n` letters
@@ -151,10 +170,8 @@ of `ω` and of a letter `a`, summed over `a`, give the probability of the first 
 lemma tsum_wordProb_update (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) :
     ∑' a, wordProb P (n + 1) (Function.update ω n a) = wordProb P n ω := by
   have h_snoc (a : A) : initSeg (n + 1) (Function.update ω n a) = Fin.snoc (initSeg n ω) a := by
-    ext i
-    refine Fin.lastCases ?_ (fun i ↦ ?_) i
-    · simp
-    · simp [Function.update_of_ne i.isLt.ne]
+    rw [initSeg_succ, Function.update_self,
+      dependsOn_initSeg n fun i (hi : i < n) ↦ Function.update_of_ne hi.ne a ω]
   -- the cylinder of the first `n` letters splits according to the letter of index `n`
   have h_univ : ⋃ a, (fun η : ℕ → A ↦ η n) ⁻¹' {a} = univ := by
     ext η
