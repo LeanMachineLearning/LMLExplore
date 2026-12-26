@@ -21,7 +21,7 @@ import Mathlib.MeasureTheory.Measure.Portmanteau
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
-# Laws with smooth densities on small sets, with the same products on countably many sets
+# Laws with smooth densities on small sets, whose products converge on countably many sets
 
 Let `Q` be a probability measure on a finite-dimensional real normed space `E` of positive
 dimension, with a density with respect to a Haar measure `μ`. Let `A i` be countably many measurable
@@ -225,7 +225,7 @@ private lemma exists_sample [Countable κ] [IsProbabilityMeasure Q] (hQμ : Q �
     hx3⟩
 
 variable (μ) in
-/-- **Smooth laws on a small open set, with the same products on countably many sets.** On a
+/-- **Smooth laws on a small open set, whose products converge on countably many sets.** On a
 finite-dimensional real normed space of positive dimension, let `Q` be a probability measure
 absolutely continuous with respect to a Haar measure `μ`, `U` an open set with `Q Uᶜ = 0`, and `A i`
 countably many measurable sets of tuples, indexed by finite types that may depend on `i`. For every

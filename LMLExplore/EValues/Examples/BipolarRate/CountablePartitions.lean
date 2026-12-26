@@ -15,7 +15,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.Process.SmoothEmpiricalMeasure
-import LMLExplore.Probability.ProductMeasure
 import LeanMachineLearning.ForMathlib.Probability.HasLaw
 
 /-!
@@ -141,7 +140,7 @@ set, for instance without atoms, on any measurable space, and let `f i` be count
 measurable partitions of blocks of `n i` observations. There is a countable null `S` of empirical
 measures of finite sequences of points such that
 * for every `i`, the smallest relative entropy between the laws of the cells of `f i` under
-  `Q ^ n i` and under the members of the null is `0`;
+  `Q ^ n i` and under the powers `P ^ n i` of the members `P` of the null is `0`;
 * for a measurable set `A`, the relative entropy between the laws of the cells of the partition
   `{A, Aᶜ}` of the observations under `Q` and under each member of the null is infinite;
 * the bipolar rate is infinite. -/
@@ -192,7 +191,7 @@ probability measure absolutely continuous with respect to a Haar measure `μ`, `
 There is a countable null `S` of probability measures with densities with respect to `μ` that are
 `C^∞`, with compact supports included in `U`, such that
 * for every `i`, the smallest relative entropy between the laws of the cells of `f i` under
-  `Q ^ n i` and under the members of the null is `0`;
+  `Q ^ n i` and under the powers `P ^ n i` of the members `P` of the null is `0`;
 * for an open set `O`, the relative entropy between the laws of the cells of the partition
   `{O, Oᶜ}` of the observations under `Q` and under each member of the null is infinite;
 * the bipolar rate is infinite. -/
@@ -231,7 +230,7 @@ partitions `f i` of blocks of `n i` real observations, there is a countable null
 measures with `C^∞` densities whose supports are included in `(0, 1)` such that, for the uniform law
 on `[0, 1]`,
 * for every `i`, the smallest relative entropy between the laws of the cells of `f i` under the
-  uniform law and under the members of the null is `0`;
+  `n i`-th power of the uniform law and under the `n i`-th powers of the members of the null is `0`;
 * for an open set `O`, the relative entropy between the laws of the cells of the partition
   `{O, Oᶜ}` of the observations under the uniform law and under each member of the null is infinite;
 * the bipolar rate is infinite. -/
