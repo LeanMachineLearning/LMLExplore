@@ -13,7 +13,7 @@ import LMLExplore.EValues.BipolarRate.Numeraire.Basic
 import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Measure.Decomposition.RNDerivProd
+import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.ProductMeasure
 
@@ -31,7 +31,8 @@ every stopping time, at the horizon `T`, is the infimum over the e-processes of 
 at the times `t ≤ T` (`ProbabilityTheory.anytimePrice`) [EVR26, e-values atlas].
 
 When `a t` is finite, for instance when the bipolar rate `bipolarRate Q S` is finite, the loss of an
-e-process `M` at the time `t` is `a t - E_Q[log (M t)]`, and it is nonnegative. For a nonempty null,
+e-process `M` at the time `t` is `a t - E_Q[log (M t)]`, and it is nonnegative. This uses only that
+`M t` is an e-variable and a function of the first `t` observations. For a nonempty null,
 `a 0 = 0`, so the price is nonnegative, and it is `0` at every horizon when versions of the
 numeraires form an e-process. For a finite null of `k` laws that dominate `Q`, the price is at most
 `log k` at every horizon: this bounds the loss of universal inference [WRB20], the smallest of the
@@ -50,8 +51,11 @@ numeraires form an e-process. For a finite null of `k` laws that dominate `Q`, t
   `maxLogGrowth Q S n`.
 * `ProbabilityTheory.IsEVar.lintegral_div_seqNumeraire_le_one`: the numeraire property of `E* n`
   against the functions of the first `n` observations.
+* `ProbabilityTheory.IsEVar.numeraireLoss_eq`, `ProbabilityTheory.IsEVar.numeraireLoss_nonneg`: the
+  loss at the time `t` of a process whose value at the time `t` is an e-variable and a function of
+  the first `t` observations, when `maxLogGrowth Q S t` is finite.
 * `ProbabilityTheory.IsEProcess.numeraireLoss_eq`,
-  `ProbabilityTheory.IsEProcess.numeraireLoss_nonneg`: the loss of an e-process.
+  `ProbabilityTheory.IsEProcess.numeraireLoss_nonneg`: the same for the loss of an e-process.
 * `ProbabilityTheory.anytimePrice_nonneg`, `ProbabilityTheory.anytimePrice_eq_zero`: for a nonempty
   null, the price is nonnegative, and `0` when versions of the numeraires form an e-process.
 * `ProbabilityTheory.numeraireLoss_biInf_prod_rnDeriv_le`,
@@ -103,7 +107,7 @@ lemma seqNumeraire_apply (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) (
 /-- The numeraires of the first observations form an adapted process. -/
 lemma adapted_seqNumeraire (Q : Measure 𝓧) (S : Set (Measure 𝓧)) :
     Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (seqNumeraire Q S) :=
-  fun _ ↦ (measurable_numeraire _ _).comp (Filtration.measurable_piLT_initSeg le_rfl)
+  Filtration.adapted_piLT_comp_initSeg fun _ ↦ measurable_numeraire _ _
 
 @[fun_prop]
 lemma measurable_seqNumeraire (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) :
@@ -112,11 +116,9 @@ lemma measurable_seqNumeraire (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : �
 
 /-- The numeraire of the first `n` observations is an e-variable for the i.i.d. laws of the members
 of `S`. -/
-lemma isEVar_seqNumeraire (Q : Measure 𝓧) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
-    IsEVar (seqNumeraire Q S n) (iidNull S) := by
-  refine (isEVar_mapNull_iff (measurable_initSeg n) (measurable_numeraire _ _)).1 ?_
-  rw [mapNull_initSeg_iidNull hS n]
-  exact isEVar_numeraire_sampleNull Q (fun P hP ↦ (hS P hP).measure_univ.le) n
+lemma isEVar_seqNumeraire (Q : Measure 𝓧) (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
+    IsEVar (seqNumeraire Q S n) (iidNull S) :=
+  (isEVar_numeraire_sampleNull Q hS n).comp_initSeg
 
 /-- The numeraires of the first observations are almost surely positive. -/
 lemma ae_seqNumeraire_ne_zero [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
@@ -209,10 +211,11 @@ lemma numeraireLoss_eq_zero [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ �
   filter_upwards [hM, ae_seqNumeraire_ne_zero hS t, ae_seqNumeraire_ne_top hS h] with ω hω h0 ht
   rw [hω, ENNReal.div_self h0 ht, ENNReal.log_one]
 
-/-- **The loss of an e-process** at the time `t` is `a t - E_Q[log (M t)]`, with
-`a t = maxLogGrowth Q S t`, when this is finite. -/
-theorem IsEProcess.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : IsEProcess M (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S))
+/-- **The loss at a fixed time**: when `M t` is a function of the first `t` observations and an
+e-variable for the i.i.d. laws of the members of `S`, the loss of `M` at the time `t` is
+`a t - E_Q[log (M t)]`, with `a t = maxLogGrowth Q S t`, when `a t` is finite. -/
+theorem IsEVar.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hM : IsEVar (M t) (iidNull S)) (hMt : Measurable[Filtration.piLT t] (M t))
     (h : maxLogGrowth Q S t ≠ ⊤) :
     numeraireLoss Q S M t = maxLogGrowth Q S t -
       ∫ᵉ ω, ENNReal.log (M t ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
@@ -224,7 +227,7 @@ theorem IsEProcess.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, 
   have hint : EIntegrable (fun ω ↦ ENNReal.log (M t ω / seqNumeraire Q S t ω))
       (Measure.infinitePi fun _ : ℕ ↦ Q) := by
     refine .inl (ne_top_of_le_ne_top ENNReal.one_ne_top ((lintegral_mono fun ω ↦ ?_).trans
-      ((hM.isEVar t).lintegral_div_seqNumeraire_le_one hS (hM.adapted t))))
+      (hM.lintegral_div_seqNumeraire_le_one hS hMt)))
     simpa using ENNReal.toENNReal_log_le_div_add (a := M t ω / seqNumeraire Q S t ω) one_pos
       ENNReal.one_ne_top
   have h1 : numeraireLoss Q S M t = ∫ᵉ ω, -ENNReal.log (M t ω / seqNumeraire Q S t ω)
@@ -235,19 +238,36 @@ theorem IsEProcess.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, 
   have h2 : ∫ᵉ ω, ENNReal.log (M t ω / seqNumeraire Q S t ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
       ∫ᵉ ω, ENNReal.log (M t ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) - maxLogGrowth Q S t := by
     simp_rw [ENNReal.log_div]
-    rw [eintegral_sub' (hM.measurable t).ennreal_log.aemeasurable
+    rw [eintegral_sub' hM.measurable.ennreal_log.aemeasurable
       (measurable_seqNumeraire Q S t).ennreal_log.aemeasurable (hE ▸ h) (hE ▸ h_bot), hE]
   rw [h1, eintegral_neg hint, h2, EReal.neg_sub (.inr h_bot) (.inr h), add_comm, ← sub_eq_add_neg]
+
+/-- **The loss at a fixed time is nonnegative**, when `M t` is a function of the first `t`
+observations and an e-variable for the i.i.d. laws of the members of `S`, and `maxLogGrowth Q S t`
+is finite. -/
+theorem IsEVar.numeraireLoss_nonneg [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hM : IsEVar (M t) (iidNull S)) (hMt : Measurable[Filtration.piLT t] (M t))
+    (h : maxLogGrowth Q S t ≠ ⊤) : 0 ≤ numeraireLoss Q S M t := by
+  rw [hM.numeraireLoss_eq hS hMt h, EReal.sub_nonneg (.inl h) (.inl (ne_bot_of_le_ne_bot
+    EReal.zero_ne_bot (maxLogGrowth_nonneg Q (fun P hP ↦ (hS P hP).measure_univ.le) t)))]
+  exact hM.eintegral_log_le_maxLogGrowth Q hS hMt
+
+/-- **The loss of an e-process** at the time `t` is `a t - E_Q[log (M t)]`, with
+`a t = maxLogGrowth Q S t`, when this is finite. -/
+theorem IsEProcess.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hM : IsEProcess M (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S))
+    (h : maxLogGrowth Q S t ≠ ⊤) :
+    numeraireLoss Q S M t = maxLogGrowth Q S t -
+      ∫ᵉ ω, ENNReal.log (M t ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q :=
+  (hM.isEVar t).numeraireLoss_eq hS (hM.adapted t) h
 
 /-- **The loss of an e-process is nonnegative**, at the times `t` at which `maxLogGrowth Q S t` is
 finite. -/
 theorem IsEProcess.numeraireLoss_nonneg [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hM : IsEProcess M (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S))
-    (h : maxLogGrowth Q S t ≠ ⊤) : 0 ≤ numeraireLoss Q S M t := by
-  rw [hM.numeraireLoss_eq hS h, EReal.sub_nonneg (.inl h) (.inl (ne_bot_of_le_ne_bot
-    EReal.zero_ne_bot (maxLogGrowth_nonneg Q (fun P hP ↦ (hS P hP).measure_univ.le) t)))]
-  exact hM.eintegral_log_le_maxLogGrowth Q hS t
+    (h : maxLogGrowth Q S t ≠ ⊤) : 0 ≤ numeraireLoss Q S M t :=
+  (hM.isEVar t).numeraireLoss_nonneg hS (hM.adapted t) h
 
 /-! ### The price of the validity at every stopping time -/
 
@@ -339,7 +359,7 @@ theorem numeraireLoss_biInf_prod_rnDeriv_le [IsProbabilityMeasure Q]
     _ ≤ ∑ P ∈ hfin.toFinset, 1 := Finset.sum_le_sum fun P hP ↦ by
       rw [Finite.mem_toFinset] at hP
       have := hS P hP
-      exact (Measure.lintegral_mul_inv_prod_rnDeriv_le (fun _ ↦ hQS P hP) hN.measurable).trans
+      exact (Measure.lintegral_mul_inv_prod_rnDeriv_le (fun _ ↦ hQS P hP) _).trans
         (hN.lintegral_le_one (pi_mem_sampleNull hP))
     _ = S.encard := by simp [hfin.encard_eq_coe_toFinset_card]
   have hJ := InformationTheory.eintegral_log_le_log_lintegral_add_klDiv

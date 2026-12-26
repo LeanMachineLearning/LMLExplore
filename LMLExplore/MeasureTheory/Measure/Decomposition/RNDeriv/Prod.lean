@@ -21,9 +21,9 @@ which the density vanishes is lost.
 ## Main statements
 
 * `MeasureTheory.Measure.measurable_prod_rnDeriv`: the product of the densities is measurable.
-* `MeasureTheory.Measure.lintegral_mul_inv_prod_rnDeriv_le`: for σ-finite measures `μ i ≪ ν i` and a
-  measurable `f`, the integral under `Measure.pi μ` of `f` divided by the product of the densities
-  is at most the integral of `f` under `Measure.pi ν`.
+* `MeasureTheory.Measure.lintegral_mul_inv_prod_rnDeriv_le`: for σ-finite measures `μ i ≪ ν i` and
+  any function `f`, measurable or not, the integral under `Measure.pi μ` of `f` divided by the
+  product of the densities is at most the integral of `f` under `Measure.pi ν`.
 
 ## Implementation notes
 
@@ -47,16 +47,14 @@ lemma measurable_prod_rnDeriv (μ ν : (i : ι) → Measure (X i)) :
   Finset.measurable_prod _ fun i _ ↦ (measurable_rnDeriv _ _).comp (measurable_pi_apply i)
 
 /-- **Change of measure for finite products**: for σ-finite measures `μ i ≪ ν i`, the integral under
-`Measure.pi μ` of a function divided by the density of `Measure.pi μ` with respect to
-`Measure.pi ν` is at most the integral of the function under `Measure.pi ν`. -/
+`Measure.pi μ` of a function, measurable or not, divided by the density of `Measure.pi μ` with
+respect to `Measure.pi ν` is at most the integral of the function under `Measure.pi ν`. -/
 theorem lintegral_mul_inv_prod_rnDeriv_le {μ ν : (i : ι) → Measure (X i)} [∀ i, SigmaFinite (μ i)]
-    [∀ i, SigmaFinite (ν i)] (hμν : ∀ i, μ i ≪ ν i) {f : ((i : ι) → X i) → ℝ≥0∞}
-    (hf : Measurable f) :
+    [∀ i, SigmaFinite (ν i)] (hμν : ∀ i, μ i ≪ ν i) (f : ((i : ι) → X i) → ℝ≥0∞) :
     ∫⁻ x, f x * (∏ i, (μ i).rnDeriv (ν i) (x i))⁻¹ ∂Measure.pi μ ≤ ∫⁻ x, f x ∂Measure.pi ν := by
-  have hL := measurable_prod_rnDeriv μ ν
-  have hg : Measurable fun x ↦ f x * (∏ i, (μ i).rnDeriv (ν i) (x i))⁻¹ := hf.mul hL.inv
-  rw [pi_eq_withDensity_prod_rnDeriv hμν, lintegral_withDensity_eq_lintegral_mul _ hL hg]
-  refine lintegral_mono fun x ↦ ?_
+  rw [pi_eq_withDensity_prod_rnDeriv hμν]
+  refine (lintegral_withDensity_le_lintegral_mul _ (measurable_prod_rnDeriv μ ν) _).trans
+    (lintegral_mono fun x ↦ ?_)
   rw [Pi.mul_apply, mul_left_comm]
   exact mul_le_of_le_one_right' (ENNReal.mul_inv_le_one _)
 

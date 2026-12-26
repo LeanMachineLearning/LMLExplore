@@ -11,7 +11,7 @@ public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.MeasureTheory.Measure.Decomposition.RNDerivProd
+import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
 
 /-!
 # Universal inference
