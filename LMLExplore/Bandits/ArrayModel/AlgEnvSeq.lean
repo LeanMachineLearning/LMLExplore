@@ -153,9 +153,18 @@ that source. LML's `Bandits.ArrayModel.hasCondDistrib_reward'` states it for a s
 nonempty space of observations. -/
 theorem hasCondDistrib_reward_hist_action (n : ℕ) :
     HasCondDistrib (reward alg n) (fun ω ↦ (hist alg ω n, action alg n ω))
-      (ν.prodMkLeft _) (arrayMeasure ν) :=
-  HasCondDistrib.comp_right (Z := fun ω : ProbSpace 𝓐 𝓡 ↦ ((ω.1, hist alg ω n), action alg n ω))
-    (hf := measurable_snd.prodMap measurable_id) (hasCondDistrib_reward_seeds_hist_action alg ν n)
+      (ν.prodMkLeft _) (arrayMeasure ν) := by
+  have hf : Measurable (Prod.map Prod.snd id :
+      ((ℕ → unitInterval) × Hist Unit 𝓐 𝓡 n) × 𝓐 → Hist Unit 𝓐 𝓡 n × 𝓐) :=
+    measurable_snd.prodMap measurable_id
+  -- the conditional law given the seeds too does not depend on the seeds
+  have h_eq : ν.prodMkLeft ((ℕ → unitInterval) × Hist Unit 𝓐 𝓡 n) =
+      (ν.prodMkLeft (Hist Unit 𝓐 𝓡 n)).comap _ hf := by
+    ext p
+    simp [Kernel.comap_apply, Kernel.prodMkLeft_apply]
+  have h := hasCondDistrib_reward_seeds_hist_action alg ν n
+  rw [h_eq] at h
+  exact h.comp_right
 
 /-- **The conditional law of the observation given the filtration of the run.** Under
 `ArrayModel.arrayMeasure ν`, the conditional law of the observation of round `n` given time `n` of
@@ -169,7 +178,9 @@ theorem hasCondLaw_reward_runFiltration (n : ℕ) :
   have hR : Measurable R := measurable_seeds_hist_action alg n
   have h := ((hasCondDistrib_reward_seeds_hist_action alg ν n).id_of_le_comap
     (m := MeasurableSpace.comap R inferInstance) hR.comap_le (comap_measurable R) le_rfl).hasCondLaw
-  refine h.of_le ?_
+  -- the conditional law given `R` is `ν` of the source, the last component of `R`
+  refine (h.congr_law (ae_of_all _ fun ω ↦ by
+    simp only [Kernel.comap_apply, Kernel.prodMkLeft_apply, R])).of_le ?_
   rw [runFiltration_eq_comap]
   have h_eq : (fun ω : ProbSpace 𝓐 𝓡 ↦ (fun i : Fin (n + 1) ↦ ω.1 i, hist alg ω n)) =
       (fun p ↦ (fun i : Fin (n + 1) ↦ p.1.1 i, p.1.2)) ∘ R := rfl

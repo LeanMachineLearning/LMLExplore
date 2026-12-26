@@ -228,6 +228,18 @@ private lemma map_restrict_lt_eq_smul (hτ : IsStoppingTime 𝓕 τ)
   exact (hκ t).map_restrict_eq_smul (𝓕.le t) (hY t)
     ((hτ.measurableSet_natCast_lt t).inter (hA t)) ((hμ t).mono fun ω hω hωs ↦ hω hωs.2)
 
+omit [DecidableEq 𝓐] in
+/-- A function that is a.e.-strongly measurable for `μ` is so for the law of the feedback of round
+`t` on the event `{t < τ, A t = a}`. -/
+private lemma aestronglyMeasurable_map_restrict_lt {E : Type*} [TopologicalSpace E] {f : 𝓨 → E}
+    (hτ : IsStoppingTime 𝓕 τ) (hA : ∀ t, MeasurableSet[𝓕 t] (A t ⁻¹' {a}))
+    (hY : ∀ t, AEMeasurable (Y t) P) (hκ : ∀ t, HasCondLaw (Y t) (κ t) (𝓕 t) P)
+    (hμ : ∀ t, ∀ᵐ ω ∂P, A t ω = a → κ t ω = μ) (hf : AEStronglyMeasurable f μ) (t : ℕ) :
+    AEStronglyMeasurable f
+      (((P.restrict {ω | (t : WithTop ℕ) < τ ω}).restrict (A t ⁻¹' {a})).map (Y t)) := by
+  rw [map_restrict_lt_eq_smul hτ hA hY hκ hμ]
+  exact hf.smul_measure _
+
 /-- **Wald's identity for one action, in `ℝ≥0∞`.** Let `A` and `Y` be sequences of actions and
 of a.e.-measurable feedbacks, and `𝓕` a filtration such that the event `{A t = a}` is known at time
 `t`, and such that, given `𝓕 t`, the feedback `Y t` has a conditional law that is almost surely `μ`
@@ -273,11 +285,10 @@ private lemma aestronglyMeasurable_and_tsum_lintegral_enorm_ne_top (hτ : IsStop
     ∑' t : ℕ, ∫⁻ ω in {ω | (t : WithTop ℕ) < τ ω},
       ‖(A t ⁻¹' {a}).indicator (fun ω ↦ f (Y t ω)) ω‖ₑ ∂P ≠ ∞ := by
   have hg (t : ℕ) : AEStronglyMeasurable ((A t ⁻¹' {a}).indicator fun ω ↦ f (Y t ω))
-      (P.restrict {ω | (t : WithTop ℕ) < τ ω}) := by
-    refine (aestronglyMeasurable_indicator_iff (𝓕.le t _ (hA t))).2
-      (AEStronglyMeasurable.comp_aemeasurable ?_ (hY t).restrict.restrict)
-    rw [map_restrict_lt_eq_smul hτ hA hY hκ hμ]
-    exact hf.aestronglyMeasurable.smul_measure _
+      (P.restrict {ω | (t : WithTop ℕ) < τ ω}) :=
+    (aestronglyMeasurable_indicator_iff (𝓕.le t _ (hA t))).2
+      ((aestronglyMeasurable_map_restrict_lt hτ hA hY hκ hμ hf.aestronglyMeasurable
+        t).comp_aemeasurable (hY t).restrict.restrict)
   refine ⟨hg, ?_⟩
   -- the series is the expectation of the sum of the `‖f (Y t)‖`
   rw [← lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦ (hg t).eNorm]
@@ -324,10 +335,9 @@ theorem integral_sumRewards_comp_eq_smul [NormedSpace ℝ E] (hτ : IsStoppingTi
   rw [integral_sum_range_toNat_eq_tsum hτ' hτ_top hg hg',
     integral_pullCount_toNat_eq_tsum hA' hτ' hτ_top hτ_int, ← Summable.tsum_smul_const]
   · refine tsum_congr fun t ↦ ?_
-    rw [integral_indicator (hA' t), ← integral_map (hY t).restrict.restrict, h_map,
+    rw [integral_indicator (hA' t), ← integral_map (hY t).restrict.restrict
+      (aestronglyMeasurable_map_restrict_lt hτ hA hY hκ hμ hf.aestronglyMeasurable t), h_map,
       integral_smul_measure, measureReal_def]
-    rw [h_map]
-    exact hf.aestronglyMeasurable.smul_measure _
   · rw [lintegral_pullCount_toNat_eq_tsum hA' hτ' hτ_top] at hτ_int
     exact ENNReal.summable_toReal hτ_int
 
@@ -447,12 +457,7 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_sum_integral_pullCount_mul
       (Environment.bandit ν).feedbackKernel O A Y t ω (A t ω) = ν a :=
     ae_of_all _ fun ω hω ↦ by rw [Environment.feedbackKernel_bandit, hω]
   -- the rewards before `τ` are the rewards of each action before `τ`, added over the actions
-  have h_sum (ω : Ω) : ∑ t ∈ range (ENat.toNat (τ ω)), Y t ω =
-      ∑ a, sumRewards A Y a (ENat.toNat (τ ω)) ω := by
-    simp only [sumRewards]
-    rw [sum_comm]
-    simp
-  simp_rw [h_sum]
+  simp_rw [← LMLExplore.sum_sumRewards A Y]
   refine (integral_finsetSum _ fun a _ ↦ integrable_sumRewards_comp hτ hτ_top (hN a) (hA a) hY
     h.hasCondLaw_feedback (hκ a) (hν a)).trans (sum_congr rfl fun a _ ↦ ?_)
   exact integral_sumRewards_comp_eq_smul hτ hτ_top (hN a) (hA a) hY h.hasCondLaw_feedback (hκ a)

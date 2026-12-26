@@ -116,6 +116,8 @@ this way.
 * `sumRewards_eq_sum_filter_fin`: the sum of the rewards of an arm before round `n` is their sum
   over the rounds `i : Fin n` that play it, and `sumRewards_eq_sum_indicator`: it is the sum over
   the rounds `s < n` of the reward on the event that round `s` plays the arm.
+* `sum_sumRewards`: for finitely many arms, the sums of the rewards of the arms before round `n`
+  add up to the sum of the rewards of the rounds `s < n`.
 * `empMean_mem_Icc`: rewards in `[l, u]` give empirical means in `[l, u]`.
 * `measurable_empMean_pi`: the vector of the empirical means of all arms is measurable.
 * `sum_ite_mul_add_one_sub_mul`: the sum over the pulls of an arm of an affine function
@@ -218,6 +220,14 @@ value. -/
 lemma sumRewards_eq_sum_indicator {𝓨 : Type*} [AddCommMonoid 𝓨] {R : ℕ → Ω → 𝓨} (a : α) (n : ℕ)
     (ω : Ω) : sumRewards A R a n ω = ∑ s ∈ range n, (A s ⁻¹' {a}).indicator (R s) ω := by
   simp [sumRewards, Set.indicator]
+
+/-- For finitely many arms, the sums of the rewards of the arms before round `n` add up to the sum
+of the rewards of the rounds `s < n`. -/
+lemma sum_sumRewards [Fintype α] {𝓨 : Type*} [AddCommMonoid 𝓨] (A : ℕ → Ω → α) (R : ℕ → Ω → 𝓨)
+    (n : ℕ) (ω : Ω) : ∑ a, sumRewards A R a n ω = ∑ s ∈ range n, R s ω := by
+  simp only [sumRewards]
+  rw [sum_comm]
+  simp
 
 /-- An empirical mean outside `(l, u)` after `s` pulls: the sum `y` of the rewards satisfies
 `y ≤ s l` or `s u ≤ y`. With no pull, the empirical mean is `0` and the condition holds. -/
