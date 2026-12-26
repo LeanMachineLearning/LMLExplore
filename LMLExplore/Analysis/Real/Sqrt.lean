@@ -24,6 +24,8 @@ import TauCeti.Analysis.SpecialFunctions.Sqrt
 * `Real.div_sqrt_add_sqrt_mul_div_two`: `a / η + η b / 2 = √(2 b a)` for `η = √(2 a / b)` and
   `b ≥ 0`. It is the tuning of the learning rate `η` in regret bounds of the form
   `log k / η + η n / 2`, as for exponential weights, Exp3 and Exp4.
+* `Real.sqrt_le_mul_of_one_le_sq_mul`: `√x ≤ c x` for `c ≥ 0` and `1 ≤ c² x`. It bounds the
+  exploration threshold `√k` of D-tracking after `k` rounds by a small multiple of `k`.
 * `Real.sqrt_mul_sqrt_add_one_le`: `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`, the inequality between
   the geometric and arithmetic means of `x` and `x + 1`.
 * `Real.one_div_two_mul_sqrt_add_one_le_sqrt_add_one_sub_sqrt`,
@@ -116,6 +118,13 @@ theorem div_sqrt_add_sqrt_mul_div_two (a : ℝ) {b : ℝ} (hb : 0 ≤ b) :
     field_simp
   rw [h, mul_right_comm 2 b a, ← mul_sqrt_div_eq_sqrt_mul _ hb.le]
   ring
+
+/-- The square root is at most linear with slope `c ≥ 0` from `1 / c ^ 2` on: if `1 ≤ c ^ 2 * x`,
+then `√x ≤ c * x`. -/
+theorem sqrt_le_mul_of_one_le_sq_mul {c x : ℝ} (hc : 0 ≤ c) (h : 1 ≤ c ^ 2 * x) : √x ≤ c * x := by
+  have hx : 0 ≤ x := (pos_of_mul_pos_right (one_pos.trans_le h) (sq_nonneg c)).le
+  rw [sqrt_le_left (by positivity)]
+  nlinarith
 
 /-- The inequality between the geometric and arithmetic means of `x` and `x + 1`:
 `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`. -/
