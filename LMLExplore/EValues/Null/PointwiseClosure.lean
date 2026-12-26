@@ -122,9 +122,8 @@ of measures of mass at most `c` have mass at most `c` [EVR26, Note 43, Section 2
 theorem measure_univ_le_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧]
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hR : R ∈ pointwiseClosure S) : R univ ≤ c := by
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have h := lintegral_le_liminf_of_tendsto_measure_singleton hPR fun _ ↦ 1
-  simp only [lintegral_const, one_mul] at h
-  exact h.trans (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
+  exact (measure_le_liminf_of_tendsto_measure_singleton hPR univ).trans
+    (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
 
 /-- On a countable space with measurable singletons, the members of the pointwise closure of a set
 of measures of mass at most a finite `c` are finite measures. -/

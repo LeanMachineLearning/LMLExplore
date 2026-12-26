@@ -33,6 +33,9 @@ models into a number of samples.
 * `LMLExplore.Identification.klBer_measureReal_histOutputMeasure_le`: the transportation lemma
   `d(P_κ(E), P_κ'(E)) ≤ ∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)` for every measurable event `E` of the
   stopped history and the output.
+* `LMLExplore.Identification.ofReal_measureReal_outputMeasure_mul_log_one_div_le`: its logarithmic
+  form `P_κ(s) log (1 / δ) ≤ ∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a) + log 2` for a set `s` of outputs with
+  `P_κ'(s) ≤ δ`.
 
 The bound for the stopped history alone, for any stopping rule, is
 `Learning.klDiv_stoppedHistMeasure_le`.
@@ -102,5 +105,43 @@ theorem klBer_measureReal_histOutputMeasure_le (A : IdentAlg Unit 𝓐 𝓨 𝓓
         (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω))
         ω : ℝ≥0∞) ∂(trajMeasure A.alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) :=
   (klBer_measureReal_le_klDiv hE).trans (klDiv_histOutputMeasure_le A κ κ' hA)
+
+/-- **Transportation lemma in logarithmic form**, for an event of the output. If `A` stops almost
+surely on the stationary bandit with reward kernel `κ`, and if on the bandit `κ'` its output belongs
+to the measurable set `s` with probability at most `δ`, then on `κ` it does so with a probability
+`p` such that `p log (1 / δ) ≤ ∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a) + log 2`, where `N_a(τ)` is the
+number of pulls of `a` before the stopping time `τ`. -/
+theorem ofReal_measureReal_outputMeasure_mul_log_one_div_le (A : IdentAlg Unit 𝓐 𝓨 𝓓)
+    (κ κ' : Kernel 𝓐 𝓨) [IsMarkovKernel κ] [IsMarkovKernel κ']
+    (hA : StopsAS A (Environment.bandit κ)) {s : Set 𝓓} (hs : MeasurableSet s) {δ : ℝ}
+    (hδ : (A.outputMeasure (Environment.bandit κ')).real s ≤ δ) :
+    ENNReal.ofReal ((A.outputMeasure (Environment.bandit κ)).real s * Real.log (1 / δ)) ≤
+      ∑ a, (∫⁻ ω, (pullCount IT.action a
+        (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω))
+        ω : ℝ≥0∞) ∂(trajMeasure A.alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) +
+        ENNReal.ofReal (Real.log 2) := by
+  rcases (measureReal_nonneg.trans hδ).eq_or_lt with rfl | hδ0
+  · simp
+  set p := (A.outputMeasure (Environment.bandit κ)).real s
+  set q := (A.outputMeasure (Environment.bandit κ')).real s
+  have hq0 : 0 ≤ q := measureReal_nonneg
+  -- `log (1 / δ) ≤ log (1 / q)`, where the right-hand side is `∞` for `q = 0`
+  have hlog : ENNReal.ofReal (Real.log (1 / δ)) ≤
+      (-ENNReal.log (ENNReal.ofReal q)).toENNReal := by
+    rcases hq0.eq_or_lt with hq | hq
+    · simp [← hq]
+    · have hreal : Real.log (1 / δ) ≤ -Real.log q := by
+        simpa using Real.log_le_log hq hδ
+      simpa [ENNReal.log_ofReal_of_pos hq, ← EReal.coe_neg] using ENNReal.ofReal_le_ofReal hreal
+  calc ENNReal.ofReal (p * Real.log (1 / δ))
+      = ENNReal.ofReal p * ENNReal.ofReal (Real.log (1 / δ)) :=
+        ENNReal.ofReal_mul measureReal_nonneg
+    _ ≤ ENNReal.ofReal p * (-ENNReal.log (ENNReal.ofReal q)).toENNReal := by gcongr
+    _ ≤ klBer p q + ENNReal.ofReal (Real.log 2) :=
+        ofReal_mul_neg_log_le_klBer_add_log_two ⟨measureReal_nonneg, measureReal_le_one⟩
+          ⟨hq0, measureReal_le_one⟩
+    _ ≤ _ := by
+        gcongr
+        exact (klBer_measureReal_le_klDiv hs).trans (klDiv_outputMeasure_le A κ κ' hA)
 
 end LMLExplore.Identification

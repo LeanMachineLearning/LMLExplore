@@ -7,11 +7,11 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
-import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Data.EReal.Operations
 
 /-!
@@ -22,7 +22,8 @@ is a family `μ : α → Measure 𝓧` of laws, one for each source, and a set o
 `Λ : Set (α → Measure 𝓧)`: products of models of the sources and structured models are both
 covered. A design `n : α → ℕ` observes the source `a` exactly `n a` times, with no adaptivity. Its
 observations form a table indexed by the entries `⟨a, i⟩` with `i < n a`, a point of
-`(Σ a, Fin (n a)) → 𝓧`, whose law under the instance `μ` is the product `designLaw μ n`.
+`(Σ a, Fin (n a)) → 𝓧`, whose law under the instance `μ` is the product `designLaw μ n`, studied in
+`LMLExplore.EValues.BipolarRate.Design.Table.Basic`.
 
 The value `designValue μ Λ n` of the design `n` is the largest expected logarithm under `μ` of an
 e-variable of its table for the instances of `Λ`, and the rate `designRate μ Λ` of the designs is
@@ -34,10 +35,6 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 ## Main definitions
 
-* `ProbabilityTheory.designLaw μ n`: the law of the table of the design `n` under the instance
-  `μ`, the product of `n a` copies of `μ a` for every source `a`.
-* `ProbabilityTheory.designEntryEquiv n`: an enumeration of the `∑ a, n a` entries of the table of
-  the design `n`.
 * `ProbabilityTheory.designValue μ Λ n`: the value of the design `n`, the largest e-power under
   `designLaw μ n` of the null `{designLaw ν n | ν ∈ Λ}`.
 * `ProbabilityTheory.designRate μ Λ`: the rate of the designs,
@@ -45,13 +42,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.weightedKLInf μ Λ x`: the weighted smallest relative entropy
   `Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, for weights `x : α → ℝ≥0`.
 
-* `ProbabilityTheory.designBlockEquiv r m`: `m` tables of the design `r`, as one table of the
-  design `m • r`.
-
 ## Main statements
 
-* `ProbabilityTheory.measurePreserving_designLaw_row`: the row of a source `a` in the table of a
-  design `n` has the law of `n a` independent observations of `μ a`.
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
   family of sources with probability measures `μ a` is `⊤`.
@@ -74,8 +66,6 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
   is its supremum over the allocations with rational coordinates.
 * `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: the entropy bound on the rate,
   `designRate μ Λ ≤ ⨆ w, Ψ_w(μ)` over the probability vectors `w`.
-* `ProbabilityTheory.measurePreserving_designBlockEquiv`: `m` independent tables of the design `r`
-  have the law of the table of the design `m • r`.
 * `ProbabilityTheory.maxLogGrowth_designLaw`: `m` independent tables of the design `r` are the
   table of the design `m • r`, so the value of `m • r` is the largest expected logarithm of an
   `m`-sample e-variable for the i.i.d. null of the laws `designLaw ν r`, `ν ∈ Λ`.
@@ -84,6 +74,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`: if the bipolar rates
   of the tables of the designs `r ≠ 0` are `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs,
   the rate of the designs is `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a`.
+* `ProbabilityTheory.bipolarRate_designLaw_comp`: the bipolar rate of the tables of a design that
+  observes only sources in the range of an injective map `f` is that of the tables for the sources
+  `b` with the laws `μ (f b)`.
 * `ProbabilityTheory.designRate_unique`: with one source, the rate of the designs is the bipolar
   rate of the law of the source against the laws of the source in `Λ`.
 * `ProbabilityTheory.designValue_eq_maxLogGrowth_of_forall_ne`: if the instances of `Λ` differ
@@ -103,7 +96,10 @@ of the designs from the bipolar rates of the tables
 the additivity of `klIntegral` between the tables (`ProbabilityTheory.klIntegral_designLaw`), here
 derived from the tensorization `ProbabilityTheory.klIntegral_pi`. The weighted smallest relative
 entropy `ProbabilityTheory.weightedKLInf` is adapted from
-`EValuesResearch/Results/DesignTestFunctions.lean` (same commit).
+`EValuesResearch/Results/DesignTestFunctions.lean` (same commit). The bipolar rate of the tables for
+some of the sources (`ProbabilityTheory.bipolarRate_designLaw_comp`) is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Subtype.lean` (commit `6db2ef6`) of the
+same project, where the measures are finite.
 
 ## References
 
@@ -123,63 +119,6 @@ namespace ProbabilityTheory
 
 variable {α 𝓧 : Type*} [Fintype α] {m𝓧 : MeasurableSpace 𝓧} {μ ν : α → Measure 𝓧}
   {Λ Λ' : Set (α → Measure 𝓧)} {n n' : α → ℕ}
-
-/-! ### The table of a design -/
-
-/-- The law of the table of the design `n` under the instance `μ`: the source `a` is observed
-`n a` times, and the observations are independent, those of the source `a` with law `μ a`. The
-table is indexed by the entries `⟨a, i⟩` with `i < n a`. -/
-noncomputable def designLaw (μ : α → Measure 𝓧) (n : α → ℕ) :
-    Measure ((Σ a, Fin (n a)) → 𝓧) :=
-  Measure.pi fun p ↦ μ p.1
-
-lemma designLaw_def (μ : α → Measure 𝓧) (n : α → ℕ) :
-    designLaw μ n = Measure.pi fun p : Σ a, Fin (n a) ↦ μ p.1 :=
-  (rfl)
-
-instance [∀ a, IsProbabilityMeasure (μ a)] : IsProbabilityMeasure (designLaw μ n) := by
-  rw [designLaw_def]
-  infer_instance
-
-/-- An enumeration of the entries of the table of the design `n`: the entry `p` is the
-`designEntryEquiv n p`-th of the `∑ a, n a` entries. -/
-noncomputable def designEntryEquiv (n : α → ℕ) : (Σ a, Fin (n a)) ≃ Fin (∑ a, n a) :=
-  Fintype.equivFinOfCardEq (by simp)
-
-/-- The table of a design under an instance of measures of mass at most `1` has mass at most
-`1`. -/
-lemma designLaw_univ_le_one (hν : ∀ a, ν a Set.univ ≤ 1) (n : α → ℕ) :
-    designLaw ν n Set.univ ≤ 1 := by
-  have (a : α) : IsFiniteMeasure (ν a) := ⟨(hν a).trans_lt ENNReal.one_lt_top⟩
-  rw [designLaw_def, Measure.pi_univ]
-  exact Finset.prod_le_one fun p _ ↦ hν p.1
-
-/-- The table of the empty design is a point mass. -/
-lemma designLaw_zero (ν : α → Measure 𝓧) :
-    designLaw ν 0 = Measure.dirac fun p : Σ a, Fin ((0 : α → ℕ) a) ↦ p.2.elim0 := by
-  have : IsEmpty (Σ a, Fin ((0 : α → ℕ) a)) := ⟨fun p ↦ p.2.elim0⟩
-  rw [designLaw_def]
-  exact Measure.pi_of_empty _ _
-
-/-- The first `n a` observations of each source `a`, read in the table of a larger design `n'`,
-form the table of the design `n`. -/
-lemma map_designLaw_comp_sigmaMap [∀ a, IsProbabilityMeasure (ν a)] (h : n ≤ n') :
-    (designLaw ν n').map (fun y : (Σ a, Fin (n' a)) → 𝓧 ↦
-        y ∘ Sigma.map id fun a : α ↦ (Fin.castLE (h a) : Fin (n a) → Fin (n' a))) =
-      designLaw ν n := by
-  rw [designLaw_def, designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
-  exact Measure.map_infinitePi_infinitePi_of_inj
-    (Function.injective_id.sigma_map fun a ↦ Fin.castLE_injective (h a))
-
-/-- The row of the source `a` of the table of a design `n` has the law of `n a` independent
-observations of `μ a`. -/
-lemma measurePreserving_designLaw_row (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (n : α → ℕ) (a : α) :
-    MeasurePreserving (fun y : (Σ a, Fin (n a)) → 𝓧 ↦ fun i : Fin (n a) ↦ y ⟨a, i⟩)
-      (designLaw μ n) (Measure.pi fun _ : Fin (n a) ↦ μ a) := by
-  refine ⟨by fun_prop, ?_⟩
-  rw [designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
-  exact Measure.map_infinitePi_infinitePi_of_inj sigma_mk_injective
 
 /-! ### The value of a design -/
 
@@ -502,73 +441,6 @@ theorem designRate_le_iSup_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
 
 /-! ### Blocks of observations and the bipolar rate -/
 
-/-- The entries of `m` tables of the design `r` are the entries of the table of the design
-`m • r`: the entry `⟨a, i⟩` of the table number `k` is the entry `⟨a, finProdFinEquiv (k, i)⟩`.
--/
-def designBlockIndexEquiv (r : α → ℕ) (m : ℕ) :
-    Fin m × (Σ a, Fin (r a)) ≃ Σ a, Fin ((m • r) a) :=
-  (Equiv.prodComm _ _).trans ((Equiv.sigmaProdDistrib _ _).trans
-    (Equiv.sigmaCongrRight fun _ ↦ (Equiv.prodComm _ _).trans finProdFinEquiv))
-
-omit [Fintype α] in
-/-- The entry `p` of the table number `k` is the entry `⟨p.1, finProdFinEquiv (k, p.2)⟩`. -/
-@[simp]
-lemma designBlockIndexEquiv_apply (r : α → ℕ) (m : ℕ) (k : Fin m) (p : Σ a, Fin (r a)) :
-    designBlockIndexEquiv r m (k, p) = ⟨p.1, finProdFinEquiv (k, p.2)⟩ :=
-  (rfl)
-
-omit [Fintype α] in
-/-- The entry `q` of the table of `m • r` is an entry of the table number
-`(finProdFinEquiv.symm q.2).1`. -/
-@[simp]
-lemma designBlockIndexEquiv_symm_apply (r : α → ℕ) (m : ℕ) (q : Σ a, Fin ((m • r) a)) :
-    (designBlockIndexEquiv r m).symm q =
-      ((finProdFinEquiv.symm q.2).1, ⟨q.1, (finProdFinEquiv.symm q.2).2⟩) :=
-  (rfl)
-
-/-- `m` tables of the design `r`, as one table of the design `m • r`, through
-`designBlockIndexEquiv`. -/
-def designBlockEquiv (r : α → ℕ) (m : ℕ) :
-    (Fin m → (Σ a, Fin (r a)) → 𝓧) ≃ᵐ ((Σ a, Fin ((m • r) a)) → 𝓧) :=
-  (MeasurableEquiv.curry (Fin m) (Σ a, Fin (r a)) 𝓧).symm.trans
-    (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) (designBlockIndexEquiv r m))
-
-omit [Fintype α] in
-/-- The entry `q` of the table of `m • r` built from `m` tables `x` of `r`. -/
-@[simp]
-lemma designBlockEquiv_apply (r : α → ℕ) (m : ℕ) (x : Fin m → (Σ a, Fin (r a)) → 𝓧)
-    (q : Σ a, Fin ((m • r) a)) :
-    designBlockEquiv (m𝓧 := m𝓧) r m x q =
-      x (finProdFinEquiv.symm q.2).1 ⟨q.1, (finProdFinEquiv.symm q.2).2⟩ := by
-  rw [designBlockEquiv, MeasurableEquiv.trans_apply, MeasurableEquiv.coe_piCongrLeft,
-    Equiv.piCongrLeft_apply_eq_cast, cast_eq, designBlockIndexEquiv_symm_apply,
-    MeasurableEquiv.coe_curry_symm, Function.uncurry_apply_pair]
-
-omit [Fintype α] in
-/-- The entry `p` of the table number `k` read in a table `y` of `m • r`. -/
-@[simp]
-lemma designBlockEquiv_symm_apply (r : α → ℕ) (m : ℕ) (y : (Σ a, Fin ((m • r) a)) → 𝓧)
-    (k : Fin m) (p : Σ a, Fin (r a)) :
-    (designBlockEquiv (m𝓧 := m𝓧) r m).symm y k p = y ⟨p.1, finProdFinEquiv (k, p.2)⟩ :=
-  (rfl)
-
-/-- `m` independent tables of the design `r` have the law of the table of the design `m • r`. -/
-theorem measurePreserving_designBlockEquiv (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (r : α → ℕ) (m : ℕ) :
-    MeasurePreserving (designBlockEquiv (m𝓧 := m𝓧) r m)
-      (Measure.pi fun _ : Fin m ↦ designLaw μ r) (designLaw μ (m • r)) := by
-  refine ⟨(designBlockEquiv r m).measurable, ?_⟩
-  have h_pi : (Measure.pi fun _ : Fin m ↦ designLaw μ r) =
-      Measure.infinitePi fun _ : Fin m ↦ Measure.infinitePi fun p : Σ a, Fin (r a) ↦ μ p.1 := by
-    simp_rw [designLaw_def, Measure.infinitePi_eq_pi]
-  unfold designBlockEquiv
-  rw [h_pi, MeasurableEquiv.coe_trans, ← Measure.map_map (MeasurableEquiv.measurable _)
-    (MeasurableEquiv.measurable _),
-    Measure.infinitePi_map_curry_symm (fun (_ : Fin m) (p : Σ a, Fin (r a)) ↦ μ p.1),
-    designLaw_def, ← Measure.infinitePi_eq_pi]
-  exact Measure.infinitePi_map_piCongrLeft (fun p : Σ a, Fin ((m • r) a) ↦ μ p.1)
-    (designBlockIndexEquiv r m)
-
 /-- **Blocks.** The table of the design `m • r` is made of `m` independent tables of the design
 `r`, so its value is the largest expected logarithm of an `m`-sample e-variable for the i.i.d.
 null of the laws `designLaw ν r` of the tables of `r`, `ν ∈ Λ` [DS26, Proposition 6.2]. -/
@@ -652,31 +524,36 @@ theorem designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq {ι : Type*} (μ : �
   refine h1.trans (h2.trans (mul_le_mul_left ?_ _))
   exact_mod_cast LMLExplore.sum_ceil_mul_le_of_mem_simplex hw m
 
+/-- **The sources that are not observed do not change the bipolar rate of the tables.** For an
+injective map `f : β → α` and a design `n` that observes only sources in the range of `f`, the
+bipolar rate of the tables of the design `b ↦ n (f b)`, for the sources `b : β` and the instances
+`b ↦ ν (f b)`, `ν ∈ Λ`, is the bipolar rate of the tables of `n`. -/
+theorem bipolarRate_designLaw_comp {β : Type*} [Fintype β] {f : β → α}
+    (hf : Function.Injective f) (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
+    (hn : ∀ a ∉ Set.range f, n a = 0) :
+    bipolarRate (designLaw (fun b ↦ μ (f b)) fun b ↦ n (f b))
+        ((fun ν ↦ designLaw ν fun b ↦ n (f b)) '' ((fun ν b ↦ ν (f b)) '' Λ)) =
+      bipolarRate (designLaw μ n) ((fun ν ↦ designLaw ν n) '' Λ) := by
+  rw [← mapNull_designCompEquiv Λ hf hn, ← (measurePreserving_designCompEquiv μ hf hn).map_eq,
+    MeasurableEquiv.bipolarRate_map_eq]
+
 /-! ### One source -/
 
 /-- With one source, the value of a design is the largest expected logarithm of an e-variable of
 that many observations of the source, for the i.i.d. null of the laws of the source in `Λ`. -/
-theorem designValue_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a)) (n : α → ℕ) :
+theorem designValue_unique [Unique α] (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
+    (n : α → ℕ) :
     designValue μ Λ n = maxLogGrowth (μ default) ((fun ν ↦ ν default) '' Λ) (n default) := by
-  set e := MeasurableEquiv.piCongrLeft (fun _ : Σ a, Fin (n a) ↦ 𝓧)
-    (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm
-  have h_map (ν : α → Measure 𝓧) [∀ a, SigmaFinite (ν a)] :
-      (Measure.pi fun _ : Fin (n default) ↦ ν default).map e = designLaw ν n :=
-    (measurePreserving_piCongrLeft (fun p : Σ a, Fin (n a) ↦ ν p.1)
-      (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm).map_eq
-  rw [maxLogGrowth_def, designValue_def, ← h_map μ, ← e.maxEPower_map_eq,
-    mapNull_sampleNull_image fun ν hν ↦ have := hΛ ν hν; h_map ν]
+  rw [maxLogGrowth_def, designValue_def, ← (measurePreserving_designLaw_unique μ n).map_eq,
+    ← mapNull_designLaw_unique]
+  exact (MeasurableEquiv.maxEPower_map_eq _ _ _).symm
 
 /-- **One source.** With one source, the rate of the designs is the bipolar rate of the law of the
 source against the laws of the source in `Λ` [DS26, Proposition 6.2]. -/
-theorem designRate_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
+theorem designRate_unique [Unique α] (μ : α → Measure 𝓧)
     (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) :
     designRate μ Λ = bipolarRate (μ default) ((fun ν ↦ ν default) '' Λ) := by
-  have hΛ' (ν : α → Measure 𝓧) (hν : ν ∈ Λ) (a : α) : SigmaFinite (ν a) :=
-    have : IsFiniteMeasure (ν a) := ⟨(hΛ ν hν a).trans_lt ENNReal.one_lt_top⟩
-    inferInstance
-  simp_rw [designRate_def, designValue_unique μ hΛ', Fintype.sum_unique]
+  simp_rw [designRate_def, designValue_unique, Fintype.sum_unique]
   refine le_antisymm (iSup_le fun n ↦ ?_) ((bipolarRate_def _ _).trans_le (iSup_le fun k ↦ ?_))
   · rcases Nat.eq_zero_or_pos (n default) with h | h
     · refine (le_of_eq (by simp [h])).trans (bipolarRate_nonneg (μ default) ?_)
@@ -742,10 +619,8 @@ theorem designValue_eq_maxLogGrowth_of_forall_ne [∀ b, IsProbabilityMeasure (�
     exact congrArg Measure.pi (funext fun p ↦ hΛa ν hν _ p.property)
   have h_null : mapNull (designSplitEquiv (m𝓧 := m𝓧) n a) ((fun ν ↦ designLaw ν n) '' Λ) =
       Set.image2 Measure.prod (sampleNull ((fun ν ↦ ν a) '' Λ) (n a)) {R} := by
-    ext P
-    simp only [mem_mapNull, Set.image2_singleton_right, sampleNull_def, Set.image_image,
-      Set.mem_image, exists_exists_and_eq_and]
-    exact exists_congr fun ν ↦ and_congr_right fun hν ↦ by rw [h_map ν hν]
+    rw [Set.image2_singleton_right, sampleNull_def, Set.image_image, Set.image_image]
+    exact mapNull_image h_map
   have hS := measure_univ_le_one_of_mem_sampleNull (Set.forall_mem_image.2 hΛ) (n a)
   rw [designValue_def, ← (designSplitEquiv (m𝓧 := m𝓧) n a).maxEPower_map_eq,
     map_designLaw_designSplitEquiv, h_null, maxEPower_prod_eq_add hS (by simp),

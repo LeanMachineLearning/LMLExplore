@@ -8,7 +8,7 @@ module
 public import LMLExplore.Identification.FixedBudget
 public import LMLExplore.SequentialLearning.StoppedHistory
 public import LMLExplore.Data.List.GetD
-public import LMLExplore.SequentialLearning.BanditFeedback
+public import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # Phased elimination
