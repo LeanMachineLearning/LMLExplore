@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
+import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 import Mathlib.MeasureTheory.Measure.AEMeasurable
 
 /-!
@@ -27,6 +28,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   is multiplied by a constant `c ∉ {0, ∞}`.
 * `ProbabilityTheory.restrict_absolutelyContinuous_cond`: the restriction of a measure to a set of
   finite measure is absolutely continuous with respect to the measure conditioned on that set.
+* `ProbabilityTheory.lintegral_cond_le_iff`: the mean of `f` given a set `s` of finite measure is at
+  most `c` if and only if `∫⁻ x in s, f x ∂μ ≤ c * μ s`.
 * `MeasureTheory.Integrable.cond`: a function integrable under a measure is integrable under that
   measure conditioned on any set.
 * `ProbabilityTheory.integral_condExp_cond`: under a measure conditioned on an `m`-measurable set, a
@@ -93,6 +96,14 @@ lemma restrict_absolutelyContinuous_cond {μ : Measure Ω} {s : Set Ω} (hs : μ
   -- `μ[|s]` is `(μ s)⁻¹ • μ.restrict s` by definition of `ProbabilityTheory.cond`
   rw [cond]
   exact Measure.absolutelyContinuous_smul (ENNReal.inv_ne_zero.mpr hs)
+
+/-- The mean of `f` under `μ` conditioned on a set `s` of finite measure is at most `c` if and only
+if the integral of `f` over `s` is at most `c * μ s`. -/
+lemma lintegral_cond_le_iff {μ : Measure Ω} {s : Set Ω} (hs : μ s ≠ ∞) {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} :
+    ∫⁻ ω, f ω ∂μ[|s] ≤ c ↔ ∫⁻ ω in s, f ω ∂μ ≤ c * μ s := by
+  rcases eq_or_ne (μ s) 0 with h0 | h0
+  · simp [h0, lintegral_cond, setLIntegral_measure_zero]
+  · rw [lintegral_cond, ENNReal.inv_mul_le_iff h0 hs, mul_comm]
 
 /-- Conditioning the image of `μ` by `f` on a measurable set `s` is the image by `f` of `μ`
 conditioned on the preimage `f ⁻¹' s`. -/
