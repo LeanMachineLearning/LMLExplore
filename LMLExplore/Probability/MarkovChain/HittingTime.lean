@@ -153,8 +153,8 @@ private lemma toENNReal_hittingAfter_one (A : Set α) (ω : ℕ → α) :
   have h : hittingAfter (fun k (ω : ℕ → α) ↦ ω (k + 1)) A 0 ω =
       hittingAfter (fun n ω ↦ ω n) A 0 (shift α ω) :=
     hittingAfter_apply_congr fun i _ ↦ by rw [shift_apply]
-  rw [← zero_add 1, hittingAfter_add_apply, h, Nat.cast_one]
-  exact (ENat.toENNReal_add_one _).trans (add_comm _ _)
+  rw [← zero_add 1, hittingAfter_add_apply, h, Nat.cast_one, add_comm]
+  simp only [ENat.toENNReal_withTop_add, ENat.toENNReal_withTop_one]
 
 /-- For the chain with initial law `ν`, the mean of the first time `n ≥ 1` in a measurable set `A`
 is the integral over `ν` of `1 + ∫ m A dκ y`, for `m A` the mean hitting times of `A`. -/

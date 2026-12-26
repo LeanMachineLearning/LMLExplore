@@ -160,7 +160,7 @@ lemma glr_plugInCost_bernoulliBaiTask_le {i j : α} (hij : i ≠ j) {qi qj : ℝ
   have hS : IsOpen S := by
     simp only [hS_def, Set.ofPred_forall]
     exact isOpen_iInter_of_finite fun a ↦ isOpen_Ioo.preimage (continuous_apply a)
-  rw [IdentTask.glr_plugInCost, altCost_baiTask_restrict_eq_iInf _ hS
+  rw [IdentTask.glr_plugInCost, altCost_baiTask_restrict_eq_iInf _ .id hS
     ((IdentTask.continuousOn_cost_bernoulliBandit (ν_baiTask ν id)).mono Set.inter_subset_right)]
   refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
   -- the alternative: `λ_i`, `λ_j`, and the other arms moved to `(1 - t) μ̂ + t / 2`
