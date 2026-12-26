@@ -13,6 +13,8 @@ import TauCeti.MeasureTheory.Measure.Prod
 
 ## Main statements
 
+* `MeasureTheory.measurable_setLIntegral_ofPred`: for s-finite `ν`, if `f y x` and the relation
+  `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
 * `MeasureTheory.Measure.prod_preimage_fst`: `μ.prod ν (Prod.fst ⁻¹' s) = ν univ * μ s`, for any
   set `s`, measurable or not.
 * `MeasureTheory.Measure.ae_map_prodMk_right_snd_eq`: under the image of `μ` by `a ↦ (a, b)`,
@@ -47,6 +49,22 @@ public section
 
 open Set
 open scoped ENNReal
+
+/-- The integral `x ↦ ∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable, for an s-finite measure `ν`, a
+jointly measurable function `f` and a jointly measurable relation `x ∈ A y`. -/
+lemma MeasureTheory.measurable_setLIntegral_ofPred {α β : Type*} {mα : MeasurableSpace α}
+    {mβ : MeasurableSpace β} {ν : Measure β} [SFinite ν] {A : β → Set α}
+    (hA : MeasurableSet {p : β × α | p.2 ∈ A p.1}) {f : β → α → ℝ≥0∞}
+    (hf : Measurable (Function.uncurry f)) :
+    Measurable fun x ↦ ∫⁻ y in {y | x ∈ A y}, f y x ∂ν := by
+  classical
+  have hAx (x : α) : MeasurableSet {y | x ∈ A y} := measurable_prodMk_right hA
+  have h (x : α) : ∫⁻ y in {y | x ∈ A y}, f y x ∂ν =
+      ∫⁻ y, {p : α × β | p.1 ∈ A p.2}.indicator (fun p ↦ f p.2 p.1) (x, y) ∂ν := by
+    rw [← lintegral_indicator (hAx x)]
+    simp [indicator_apply]
+  simp_rw [h]
+  exact ((hf.comp measurable_swap).indicator (measurable_swap hA)).lintegral_prod_right'
 
 namespace MeasureTheory.Measure
 

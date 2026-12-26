@@ -68,6 +68,8 @@ which the process dominates its lift.
 * `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times with
   values in `[k, N]`, one for each value of a variable known at time `k` in a space with measurable
   singletons, glue into a stopping time.
+* `MeasureTheory.exists_isStoppingTime_forall_mem_eq`: for finitely many disjoint events `A k`, each
+  known at the time `t k`, some bounded stopping time is `t k` on `A k`.
 * `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
   adapted.
 * `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
@@ -78,7 +80,8 @@ which the process dominates its lift.
 `MeasureTheory.isStoppingTime_natCast_add_comp` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Restart.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which has the case of the coordinates of a
-sequence and of an integer `Z`.
+sequence and of an integer `Z`. `MeasureTheory.exists_isStoppingTime_forall_mem_eq` is adapted from
+`EValuesResearch/Results/Atlas/PriceLowerBound.lean` in the same repository at commit `7eebb86`.
 -/
 
 public section
@@ -382,6 +385,42 @@ theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace
     by_cases hy : Z ω = y <;> simp_all [Set.piecewise]
 
 end Piecewise
+
+/-- **Stopping at disjoint events.** For finitely many disjoint events `A k`, each known at the time
+`t k` of a filtration indexed by a nonempty directed preorder, some bounded stopping time is equal
+to `t k` on `A k` for every `k`. -/
+theorem exists_isStoppingTime_forall_mem_eq {ι κ : Type*} [Preorder ι] [IsDirectedOrder ι]
+    [Nonempty ι] [Finite κ] {𝒢 : Filtration ι mΩ} {t : κ → ι} {A : κ → Set Ω}
+    (hA : ∀ k, MeasurableSet[𝒢 (t k)] (A k)) (hdisj : Pairwise (Function.onFun Disjoint A)) :
+    ∃ (τ : Ω → WithTop ι) (N : ι), IsStoppingTime 𝒢 τ ∧ (∀ ω, τ ω ≤ N) ∧
+      ∀ k, ∀ ω ∈ A k, τ ω = t k := by
+  classical
+  obtain ⟨N, hN⟩ := Finite.exists_le t
+  -- the time `t k` on the event `A k`, and `N` where no event occurs
+  set τ : Ω → WithTop ι := fun ω ↦ if h : ∃ k, ω ∈ A k then (t h.choose : WithTop ι) else N
+  have hτA (k : κ) (ω : Ω) (hω : ω ∈ A k) : τ ω = t k := by
+    have h : ∃ k, ω ∈ A k := ⟨k, hω⟩
+    have hk : h.choose = k := hdisj.eq (Set.not_disjoint_iff.2 ⟨ω, h.choose_spec, hω⟩)
+    simp only [τ, h, dite_true, hk]
+  have hτ_none (ω : Ω) (hω : ¬ ∃ k, ω ∈ A k) : τ ω = N := by simp only [τ, hω, dite_false]
+  have hτN (ω : Ω) : τ ω ≤ N := by
+    by_cases h : ∃ k, ω ∈ A k
+    · obtain ⟨k, hk⟩ := h
+      exact (hτA k ω hk).trans_le (WithTop.coe_le_coe.2 (hN k))
+    · exact (hτ_none ω h).le
+  refine ⟨τ, N, fun n ↦ ?_, hτN, hτA⟩
+  by_cases hn : N ≤ n
+  · simp [(hτN _).trans (WithTop.coe_le_coe.2 hn)]
+  · have : {ω | τ ω ≤ n} = ⋃ k, ⋃ (_ : t k ≤ n), A k := by
+      ext ω
+      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+      refine ⟨fun h ↦ ?_, fun ⟨k, hk, hω⟩ ↦ (hτA k ω hω).trans_le (WithTop.coe_le_coe.2 hk)⟩
+      by_cases hω : ∃ k, ω ∈ A k
+      · obtain ⟨k, hk⟩ := hω
+        exact ⟨k, WithTop.coe_le_coe.1 ((hτA k ω hk).symm.trans_le h), hk⟩
+      · exact absurd (WithTop.coe_le_coe.1 ((hτ_none ω hω).symm.trans_le h)) hn
+    rw [this]
+    exact .iUnion fun k ↦ .iUnion fun hk ↦ 𝒢.mono hk _ (hA k)
 
 /-! ### Lifting a process from the block ends -/
 

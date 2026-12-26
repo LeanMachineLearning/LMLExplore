@@ -47,6 +47,11 @@ where it does not vanish.
   `MeasureTheory.lintegral_mul_eq_lintegral_of_trim_withDensity_eq`: if the restriction to `m` of
   the measure of density `f` with respect to `ν` is at most that of `μ`, then
   `∫⁻ Y * f ∂ν ≤ ∫⁻ Y ∂μ` for every `m`-measurable `Y`, and the same with equalities.
+* `MeasureTheory.lintegral_mul_setLIntegral_le_lintegral_setLIntegral`: if the measures `P u` have
+  densities at least `ℓ u` with respect to `ν` on `m`, then on `m` the mixture
+  `∫ P u (· ∩ A u) ρ(du)` of their restrictions to events `A u` of `m` has a density at least
+  `ω ↦ ∫⁻ u in {u | ω ∈ A u}, ℓ u ω ∂ρ`, for s-finite `ν` and `ρ` and jointly measurable `ℓ` and
+  `A`.
 * `MeasureTheory.lintegral_withDensity_inv_eq_lintegral_div`: integrating against the measure of
   density `X⁻¹` is integrating `Y / X`.
 * `MeasureTheory.lintegral_withDensity_comm`: integrating `f` against the measure of density `g`
@@ -83,6 +88,9 @@ where it does not vanish.
 `MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two` are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Involution.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `98e5f2c17dfcde007e5117c635f041ae1c762c94`.
+`MeasureTheory.lintegral_mul_setLIntegral_le_lintegral_setLIntegral` is adapted from
+`EValuesResearch/Results/Atlas/PriceLowerBound.lean` in `RemyDegenne/evalues_research` at commit
+`7eebb86`.
 -/
 
 public section
@@ -184,6 +192,43 @@ theorem lintegral_mul_eq_lintegral_of_trim_withDensity_eq {ν : Measure Ω} (hm 
     (hf : AEMeasurable f ν) (h : (ν.withDensity f).trim hm = μ.trim hm) (hY : Measurable[m] Y) :
     ∫⁻ ω, Y ω * f ω ∂ν = ∫⁻ ω, Y ω ∂μ := by
   rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY, h, lintegral_trim hm hY]
+
+/-- **Densities of a mixture of restrictions.** If the measures `P u` have densities at least `ℓ u`
+with respect to `ν` on a sub-σ-algebra `m`, then on `m` the measure `∫ P u (· ∩ A u) ρ(du)` has a
+density at least `ω ↦ ∫ ℓ u ω 𝟙{ω ∈ A u} ρ(du)`, for s-finite `ν` and `ρ`, events `A u` of `m`, and
+jointly measurable `ℓ` and `A`. -/
+theorem lintegral_mul_setLIntegral_le_lintegral_setLIntegral {Θ : Type*} {mΘ : MeasurableSpace Θ}
+    (hm : m ≤ mΩ) {ν : Measure Ω} [SFinite ν] {P : Θ → Measure Ω} {ρ : Measure Θ} [SFinite ρ]
+    {A : Θ → Set Ω} (hAm : MeasurableSet {p : Θ × Ω | p.2 ∈ A p.1})
+    (hA : ∀ u, MeasurableSet[m] (A u)) {ℓ : Θ → Ω → ℝ≥0∞} (hℓm : Measurable (uncurry ℓ))
+    (hℓ : ∀ u s, MeasurableSet[m] s → ∫⁻ ω in s, ℓ u ω ∂ν ≤ P u s) (hY : Measurable[m] Y) :
+    ∫⁻ ω, Y ω * ∫⁻ u in {u | ω ∈ A u}, ℓ u ω ∂ρ ∂ν ≤ ∫⁻ u, ∫⁻ ω in A u, Y ω ∂(P u) ∂ρ := by
+  classical
+  have htrim (u : Θ) : (ν.withDensity (ℓ u)).trim hm ≤ (P u).trim hm := by
+    refine Measure.le_iff.2 fun s hs ↦ ?_
+    rw [trim_measurableSet_eq _ hs, trim_measurableSet_eq _ hs, withDensity_apply _ (hm s hs)]
+    exact hℓ u s hs
+  have hAω (ω : Ω) : MeasurableSet {u | ω ∈ A u} := measurable_prodMk_right hAm
+  have hℓω (ω : Ω) : Measurable (ℓ · ω) := hℓm.comp measurable_prodMk_right
+  have hind : (fun p : Ω × Θ ↦ (A p.2).indicator Y p.1) =
+      {p : Ω × Θ | p.1 ∈ A p.2}.indicator fun p ↦ Y p.1 := by
+    ext p
+    simp [indicator_apply]
+  calc ∫⁻ ω, Y ω * ∫⁻ u in {u | ω ∈ A u}, ℓ u ω ∂ρ ∂ν
+      = ∫⁻ ω, ∫⁻ u, (A u).indicator Y ω * ℓ u ω ∂ρ ∂ν := by
+        refine lintegral_congr fun ω ↦ ?_
+        rw [← lintegral_const_mul _ (hℓω ω), ← lintegral_indicator (hAω ω)]
+        simp [indicator_apply]
+    _ = ∫⁻ u, ∫⁻ ω, (A u).indicator Y ω * ℓ u ω ∂ν ∂ρ := by
+        refine lintegral_lintegral_swap (Measurable.aemeasurable ?_)
+        refine Measurable.mul ?_ (hℓm.comp measurable_swap)
+        rw [hind]
+        exact ((hY.mono hm le_rfl).comp measurable_fst).indicator (measurable_swap hAm)
+    _ ≤ ∫⁻ u, ∫⁻ ω in A u, Y ω ∂(P u) ∂ρ := by
+        refine lintegral_mono fun u ↦ ?_
+        rw [← lintegral_indicator (hm _ (hA u))]
+        exact lintegral_mul_le_lintegral_of_trim_withDensity_le hm
+          (hℓm.comp measurable_prodMk_left).aemeasurable (htrim u) (hY.indicator (hA u))
 
 /-- The integral of `Y` against the measure of density `X⁻¹` with respect to `μ` is the integral of
 `Y / X` against `μ`. -/
