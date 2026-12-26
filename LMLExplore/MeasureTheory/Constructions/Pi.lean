@@ -32,7 +32,7 @@ product of the masses of its sides (`MeasureTheory.Measure.le_pi_iff`). So, for 
 σ-finite or not, it is monotone in its factors, it is `0` if one factor is, the product of the
 multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of the `μ i`,
 reindexing the coordinates reindexes the factors, and the image of the product by measurable
-equivalences of the coordinates is the product of the images. In particular, if each `μ i` with
+embeddings of the coordinates is the product of the images. In particular, if each `μ i` with
 density `f i` lies below a finite `ν i`, the product `Measure.pi μ` with density
 `x ↦ ∏ i, f i (x i)` lies below `Measure.pi ν`.
 
@@ -140,8 +140,6 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ` for finite constants `c i`.
 * `MeasureTheory.Measure.pi_const_smul`:
   `Measure.pi (fun _ ↦ s • ν) = s ^ card ι • Measure.pi (fun _ ↦ ν)`.
-* `MeasureTheory.measurableEmbedding_piMap`: a countable product of measurable embeddings is a
-  measurable embedding.
 * `MeasureTheory.Measure.pi_comap_piMap`, `MeasureTheory.Measure.pi_map_piMap`: the restriction and
   the image of a product along measurable embeddings of the coordinates are the products of the
   restrictions and of the images, for any measures.
@@ -206,10 +204,6 @@ measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definiti
 `MeasureTheory.Measure.pi_comap_piMap` is adapted from `MeasurableEmbedding.map_pi_comap` in
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` of the paper project
 `RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for the powers of a finite measure.
-`MeasureTheory.measurableEmbedding_piMap` is Tau Ceti's `MeasurableEmbedding.piMap`, with its proof.
-It is stated again because the module `TauCeti.MeasureTheory.MeasurableSpace.Embedding` cannot be
-imported together with `LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding`:
-both declare `MeasurableEquiv.coe_prodCongr`.
 
 ## References
 
@@ -300,16 +294,19 @@ lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) (s
   simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ ENNReal.coe_ne_top) (fun _ ↦ ν), Finset.prod_const,
     Finset.card_univ, ENNReal.coe_pow]
 
-/-- A countable product of measurable embeddings is a measurable embedding. -/
-lemma _root_.MeasureTheory.measurableEmbedding_piMap {κ : Type*} [Countable κ] {α β : κ → Type*}
-    [mα : ∀ i, MeasurableSpace (α i)] [mβ : ∀ i, MeasurableSpace (β i)] {f : ∀ i, α i → β i}
-    (hf : ∀ i, MeasurableEmbedding (f i)) : MeasurableEmbedding (Pi.map f) := by
-  refine MeasurableEmbedding.iff_comap_eq.2 ⟨.piMap fun i ↦ (hf i).injective, ?_, ?_⟩
-  · simp_rw [MeasurableSpace.pi, MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp,
-      ← (hf _).comap_eq, MeasurableSpace.comap_comp]
-    rfl
-  · rw [Set.range_piMap]
-    exact .univ_pi fun i ↦ (hf i).measurableSet_range
+/-- The image of a product of measures, σ-finite or not, by measurable maps of the coordinates is at
+most the product of the images. If the images are σ-finite it is an equality,
+`MeasureTheory.Measure.pi_map_pi`. -/
+lemma pi_map_pi_le (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i} (hf : ∀ i, Measurable (f i)) :
+    (Measure.pi μ).map (fun x i ↦ f i (x i)) ≤ Measure.pi fun i ↦ (μ i).map (f i) := by
+  refine le_pi_iff.2 fun s hs ↦ ?_
+  have h : (fun (x : ∀ i, Ω i) i ↦ f i (x i)) ⁻¹' Set.univ.pi s =
+      Set.univ.pi fun i ↦ f i ⁻¹' s i := by
+    ext x
+    simp
+  rw [map_apply (by fun_prop) (.univ_pi hs), h]
+  refine (pi_pi_le μ fun i ↦ hf i (hs i)).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
+  rw [map_apply (hf i) (hs i)]
 
 /-- **The restriction of a product along measurable embeddings** of the coordinates is the product
 of the restrictions. The measures need not be σ-finite. -/
@@ -322,15 +319,9 @@ lemma pi_comap_piMap (μ : ∀ i, Measure (𝓨 i)) {f : ∀ i, Ω i → 𝓨 i}
     simp_rw [(hf _).comap_apply]
     exact pi_pi_le μ fun i ↦ (hf i).measurableSet_image.2 (hs i)
   -- the other inequality, for the images by the embedding
-  have h : (Measure.pi fun i ↦ (μ i).comap (f i)).map (Pi.map f) ≤ Measure.pi μ := by
-    refine le_pi_iff.2 fun s hs ↦ ?_
-    have h_pre : Pi.map f ⁻¹' Set.univ.pi s = Set.univ.pi fun i ↦ f i ⁻¹' s i := by
-      ext x
-      simp
-    rw [hF.map_apply, h_pre]
-    refine (pi_pi_le _ fun i ↦ (hf i).measurable (hs i)).trans (Finset.prod_le_prod fun i _ ↦ ?_)
-    rw [(hf i).comap_apply]
-    exact measure_mono (Set.image_preimage_subset _ _)
+  have h : (Measure.pi fun i ↦ (μ i).comap (f i)).map (Pi.map f) ≤ Measure.pi μ :=
+    (pi_map_pi_le _ fun i ↦ (hf i).measurable).trans
+      (pi_mono fun i ↦ ((hf i).map_comap (μ i)).trans_le restrict_le_self)
   refine Measure.le_iff'.2 fun t ↦ ?_
   simpa only [hF.map_apply, Set.preimage_image_eq _ hF.injective, hF.comap_apply] using
     h (Pi.map f '' t)
@@ -359,6 +350,14 @@ lemma pi_map_piMap (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i}
   rw [← restrict_eq_self_of_ae_mem h_range, ← (measurableEmbedding_piMap hf).map_comap,
     pi_comap_piMap _ hf]
   simp_rw [(hf _).comap_map]
+
+/-- **The image of a product by measurable equivalences** of the coordinates is the product of the
+images. The measures need not be σ-finite. -/
+lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
+    (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
+      Measure.pi fun i ↦ (μ i).map (e i) := by
+  rw [MeasurableEquiv.coe_piCongrRight]
+  exact pi_map_piMap μ fun i ↦ (e i).measurableEmbedding
 
 /-- **Reindexing a product measure.** For an equivalence `e`, the map `x ↦ x ∘ e` carries the
 product of the `μ i` to the product of the `μ (e i)`. For σ-finite measures, this is the inverse of
@@ -390,37 +389,6 @@ lemma _root_.MeasureTheory.measurePreserving_pi_comp_equiv {ι' : Type*} [Fintyp
     ext x i
     simp [MeasurableEquiv.coe_piCongrLeft]
   simpa only [map_map hm (MeasurableEquiv.measurable _), h_id, map_id] using map_mono h hm
-
-/-- The image of a product of measures, σ-finite or not, by measurable maps of the coordinates is at
-most the product of the images. If the images are σ-finite it is an equality,
-`MeasureTheory.Measure.pi_map_pi`. -/
-lemma pi_map_pi_le (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i} (hf : ∀ i, Measurable (f i)) :
-    (Measure.pi μ).map (fun x i ↦ f i (x i)) ≤ Measure.pi fun i ↦ (μ i).map (f i) := by
-  refine le_pi_iff.2 fun s hs ↦ ?_
-  have h : (fun (x : ∀ i, Ω i) i ↦ f i (x i)) ⁻¹' Set.univ.pi s =
-      Set.univ.pi fun i ↦ f i ⁻¹' s i := by
-    ext x
-    simp
-  rw [map_apply (by fun_prop) (.univ_pi hs), h]
-  refine (pi_pi_le μ fun i ↦ hf i (hs i)).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
-  rw [map_apply (hf i) (hs i)]
-
-/-- **The image of a product by measurable equivalences** of the coordinates is the product of the
-images. The measures need not be σ-finite. -/
-lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
-    (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
-      Measure.pi fun i ↦ (μ i).map (e i) := by
-  refine le_antisymm ?_ ?_
-  · rw [MeasurableEquiv.coe_piCongrRight]
-    exact pi_map_pi_le μ fun i ↦ (e i).measurable
-  -- the other inequality is the first one for the inverse equivalences
-  have h : (Measure.pi fun i ↦ (μ i).map (e i)).map (MeasurableEquiv.piCongrRight e).symm ≤
-      Measure.pi μ := by
-    rw [MeasurableEquiv.piCongrRight_symm, MeasurableEquiv.coe_piCongrRight]
-    exact (pi_map_pi_le _ fun i ↦ (e i).symm.measurable).trans_eq
-      (by simp only [MeasurableEquiv.map_symm_map])
-  simpa only [MeasurableEquiv.map_map_symm] using
-    map_mono h (MeasurableEquiv.piCongrRight e).measurable
 
 /-! ### Points, coordinates and densities -/
 

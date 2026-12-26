@@ -62,9 +62,11 @@ masses `μs i univ`.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure_of_tendsto`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure_of_tendsto`: the dominated convergence
   theorem along a setwise convergent family of measures.
-* `MeasureTheory.tendsto_measure_of_measure_le_liminf`: if `μ` is finite, `μ s ≤ liminf (μs i s)`
-  for every measurable set `s`, and the masses `μs i univ` tend to `μ univ`, then `μs i` converges
-  setwise to `μ`.
+* `MeasureTheory.measure_le_liminf_of_tendsto_measure`: if `μs i` converges setwise to `μ`, then
+  `μ s ≤ liminf (μs i s)` for every measurable set `s`.
+* `MeasureTheory.tendsto_measure_of_measure_le_liminf`: conversely, if `μ` is finite,
+  `μ s ≤ liminf (μs i s)` for every measurable set `s`, and the masses `μs i univ` tend to `μ univ`,
+  then `μs i` converges setwise to `μ`.
 * `MeasureTheory.measure_prod_le_liminf_measure_prod`,
   `MeasureTheory.measure_pi_le_liminf_measure_pi`: the bounds `μ s ≤ liminf (μs i s)` on measurable
   sets pass to the products of two families and to finite products.
@@ -113,8 +115,9 @@ variable {α β ι : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β
 
 section Setwise
 
-/-- Setwise convergence gives the liminf lower bound of Fatou's lemma along varying measures. -/
-private lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
+/-- If `μs i` converges setwise to `μ`, then `μ s ≤ liminf (μs i s)` for every measurable set `s`,
+which is the hypothesis of Fatou's lemma along varying measures. -/
+lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
     (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) :
     ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l :=
   fun s hs ↦ (hμ s hs).liminf_eq.ge

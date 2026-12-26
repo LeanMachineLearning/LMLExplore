@@ -19,6 +19,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
@@ -266,7 +267,7 @@ theorem mem_iidSaturation_range_cond {ι : Type*} [Infinite ι] (Q : Measure �
     exact tendsto_cond_apply_of_pairwise (fun k ↦ hF (e k)) (hindep.comp_of_injective e.injective)
       hs hc (e.injective.tendsto_cofinite.eventually hcF)
   exact mem_iidSaturation_of_measure_le_liminf (forall_mem_range.2 fun i ↦ inferInstance)
-    (.of_forall fun k ↦ mem_range_self (e k)) fun s hs ↦ (hlim s hs).liminf_eq.ge
+    (.of_forall fun k ↦ mem_range_self (e k)) (measure_le_liminf_of_tendsto_measure hlim)
 
 /-! ### Geometric mixtures -/
 
