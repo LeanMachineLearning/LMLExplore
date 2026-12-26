@@ -10,6 +10,7 @@ import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.RNDeriv
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
