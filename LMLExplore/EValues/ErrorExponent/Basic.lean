@@ -1,0 +1,281 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.EValues.EVariable
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
+public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.EValues.Utility.Log
+import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import Mathlib.Probability.Moments.SubGaussian
+import TauCeti.InformationTheory.KullbackLeibler.Variational
+
+/-!
+# The Chernoff–Stein exponent of an e-variable
+
+An e-variable `E` for a null hypothesis rejects when it is large, and errs under an alternative `Q`
+when it stays small. By Markov's inequality for `E ^ (-s)`, with `s ≥ 0`,
+`Q {E ≤ 1 / α} ≤ α ^ (-s) * ∫⁻ E ^ (-s) ∂Q`. The best rate in these bounds is the
+**Chernoff–Stein exponent** of `E` under `Q` [For26],
+
+  `Λ(E) = ⨆ s ≥ 0, -log (∫⁻ E ^ (-s) ∂Q)`,
+
+with values in `[0, ∞]`. This file defines it and proves that, for two probability measures `P` and
+`Q` on any measurable space, its largest value over the e-variables for `P` is the relative entropy
+`KL(P ‖ Q)`, infinite values included. The order of the arguments is that of Stein's lemma: the
+relative entropy of the null with respect to the alternative, and not the largest expected logarithm
+`KL(Q ‖ P)` of an e-variable under the alternative.
+
+## Main definitions
+
+* `ProbabilityTheory.chernoffSteinExponent E Q`: the exponent `Λ(E)` of `E : Ω → ℝ≥0∞` under `Q`.
+
+## Main statements
+
+* `ProbabilityTheory.coe_chernoffSteinExponent`: under a probability measure, the exponent is the
+  supremum in `EReal` of the `-log (∫⁻ E ^ (-s) ∂Q)`, `s ≥ 0`.
+* `ProbabilityTheory.IsEVar.chernoffSteinExponent_le_klDiv`: the exponent under a probability
+  measure `Q` of an e-variable for a set of measures is at most `KL(P ‖ Q)`, for every probability
+  measure `P` of the set.
+* `ProbabilityTheory.klDiv_le_of_forall_chernoffSteinExponent_le`: for probability measures, a bound
+  on the exponents of the e-variables for `P` that are bounded away from `0` and `∞` is a bound on
+  `KL(P ‖ Q)`.
+* `ProbabilityTheory.iSup_chernoffSteinExponent_eq_klDiv`: for probability measures, the supremum of
+  the exponent over the e-variables for `P` is `KL(P ‖ Q)`.
+
+## Implementation notes
+
+The powers are those of `ℝ≥0∞`: `0 ^ (-s) = ∞` and `∞ ^ (-s) = 0` for `s > 0`, and `x ^ 0 = 1`. The
+exponent is therefore defined for every function to `[0, ∞]`, with no condition on the mean of
+`log E` or on `Q {E = 0}`.
+
+The upper bound is the variational inequality of the relative entropy at `E ^ (-s)`, and Jensen's
+inequality for `log E` under `P`. For the lower bound, the Donsker–Varadhan formula writes
+`KL(P ‖ Q)` as the supremum over the bounded measurable `f` of `∫ f ∂P - log ∫ exp f ∂Q`. If
+`|f| ≤ C`, then `V = exp (-t (f - ∫ f ∂P) - C ^ 2 t ^ 2 / 2)` is an e-variable for `P` by
+Hoeffding's lemma, and its term `s = 1 / t` is this functional of `f` minus `C ^ 2 t / 2`, for every
+`t > 0`.
+
+The proofs are adapted from `EValuesResearch/Results/ErrorExponent.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, with another family of e-variables.
+
+## References
+
+* [For26] P. Forré, *The type-II error of test supermartingales: e-power versus the Chernoff–Stein
+  exponent*, arXiv:2609.27765.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 65.
+-/
+
+public section
+
+open MeasureTheory InformationTheory Filter
+open scoped ENNReal NNReal Topology
+
+namespace ProbabilityTheory
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P Q : Measure Ω} {E F : Ω → ℝ≥0∞}
+
+/-! ### Definition -/
+
+/-- The **Chernoff–Stein exponent** `Λ(E) = ⨆ s ≥ 0, -log (∫⁻ E ^ (-s) ∂Q)` of a function
+`E : Ω → [0, ∞]` under `Q` [For26]. For a probability measure `Q` the term `s = 0` is `0`, so that
+the negative terms, which are replaced by `0` here, do not change the supremum
+(`coe_chernoffSteinExponent`). -/
+noncomputable def chernoffSteinExponent (E : Ω → ℝ≥0∞) (Q : Measure Ω) : ℝ≥0∞ :=
+  ⨆ s : ℝ≥0, (-ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q)).toENNReal
+
+/-- The Chernoff–Stein exponent, unfolded. -/
+lemma chernoffSteinExponent_def (E : Ω → ℝ≥0∞) (Q : Measure Ω) :
+    chernoffSteinExponent E Q =
+      ⨆ s : ℝ≥0, (-ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q)).toENNReal := by
+  rw [chernoffSteinExponent]
+
+/-- Every `-log (∫⁻ E ^ (-s) ∂Q)`, `s ≥ 0`, is at most the Chernoff–Stein exponent of `E`. -/
+lemma neg_log_lintegral_rpow_neg_le_chernoffSteinExponent (E : Ω → ℝ≥0∞) (Q : Measure Ω)
+    (s : ℝ≥0) :
+    -ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) ≤ chernoffSteinExponent E Q := by
+  have h := EReal.coe_ennreal_le_coe_ennreal_iff.2
+    (le_iSup (fun s : ℝ≥0 ↦ (-ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q)).toENNReal) s)
+  rw [EReal.coe_toENNReal_eq_max] at h
+  exact (le_max_right _ _).trans h
+
+/-- The Chernoff–Stein exponent is at most `c` exactly when every `-log (∫⁻ E ^ (-s) ∂Q)`, `s ≥ 0`,
+is at most `c`. -/
+lemma chernoffSteinExponent_le_iff {c : ℝ≥0∞} :
+    chernoffSteinExponent E Q ≤ c ↔
+      ∀ s : ℝ≥0, -ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) ≤ c := by
+  refine ⟨fun h s ↦ (neg_log_lintegral_rpow_neg_le_chernoffSteinExponent E Q s).trans
+    (EReal.coe_ennreal_le_coe_ennreal_iff.2 h), fun h ↦ ?_⟩
+  rw [chernoffSteinExponent_def]
+  exact iSup_le fun s ↦ (EReal.toENNReal_le_toENNReal (h s)).trans_eq EReal.toENNReal_coe
+
+/-- Under a probability measure, the Chernoff–Stein exponent is the supremum in `EReal` of the
+`-log (∫⁻ E ^ (-s) ∂Q)`, `s ≥ 0`. -/
+lemma coe_chernoffSteinExponent [IsProbabilityMeasure Q] :
+    (chernoffSteinExponent E Q : EReal) =
+      ⨆ s : ℝ≥0, -ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) := by
+  have h0 : 0 ≤ ⨆ s : ℝ≥0, -ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) :=
+    le_iSup_of_le 0 (by simp)
+  refine le_antisymm ?_ (iSup_le fun s ↦ neg_log_lintegral_rpow_neg_le_chernoffSteinExponent E Q s)
+  rw [← EReal.coe_toENNReal h0, EReal.coe_ennreal_le_coe_ennreal_iff, chernoffSteinExponent_le_iff]
+  exact fun s ↦ (le_iSup (fun s : ℝ≥0 ↦ -ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q)) s).trans
+    ((le_max_right _ _).trans_eq EReal.coe_toENNReal_eq_max.symm)
+
+/-- The Chernoff–Stein exponent is monotone in the function, up to null sets of `Q`. -/
+lemma chernoffSteinExponent_mono_ae (h : E ≤ᵐ[Q] F) :
+    chernoffSteinExponent E Q ≤ chernoffSteinExponent F Q := by
+  refine chernoffSteinExponent_le_iff.2 fun s ↦
+    le_trans (EReal.neg_le_neg_iff.2 (ENNReal.log_monotone (lintegral_mono_ae ?_)))
+      (neg_log_lintegral_rpow_neg_le_chernoffSteinExponent F Q s)
+  filter_upwards [h] with ω hω
+  rw [ENNReal.rpow_neg, ENNReal.rpow_neg]
+  gcongr
+
+/-- Two functions that are equal `Q`-almost everywhere have the same Chernoff–Stein exponent. -/
+lemma chernoffSteinExponent_congr_ae (h : E =ᵐ[Q] F) :
+    chernoffSteinExponent E Q = chernoffSteinExponent F Q :=
+  le_antisymm (chernoffSteinExponent_mono_ae h.le) (chernoffSteinExponent_mono_ae h.symm.le)
+
+/-- The Chernoff–Stein exponent of an `m`-measurable function depends only on the restriction of the
+measure to `m`. -/
+lemma chernoffSteinExponent_trim {m : MeasurableSpace Ω} (hm : m ≤ mΩ) (hE : Measurable[m] E) :
+    chernoffSteinExponent E (Q.trim hm) = chernoffSteinExponent E Q := by
+  rw [chernoffSteinExponent_def, chernoffSteinExponent_def]
+  exact iSup_congr fun s ↦ by rw [lintegral_trim hm (hE.pow_const _)]
+
+/-! ### The largest exponent is the relative entropy -/
+
+/-- **The Chernoff–Stein exponent of an e-variable is at most a relative entropy.** If `E` is an
+e-variable for the set of measures `S`, the exponent of `E` under a probability measure `Q` is at
+most `KL(P ‖ Q)`, for every probability measure `P ∈ S`. -/
+theorem IsEVar.chernoffSteinExponent_le_klDiv [IsProbabilityMeasure P] [IsProbabilityMeasure Q]
+    {S : Set (Measure Ω)} (hE : IsEVar E S) (hP : P ∈ S) :
+    chernoffSteinExponent E Q ≤ klDiv P Q := by
+  refine chernoffSteinExponent_le_iff.2 fun s ↦ ?_
+  by_cases hPQ : P ≪ Q
+  swap
+  · simp [klDiv_of_not_ac hPQ]
+  have hint : EIntegrable (fun ω ↦ ENNReal.log (E ω)) P := by
+    refine .inl ((lintegral_mono fun ω ↦ ?_).trans_lt
+      ((hE.lintegral_le_one hP).trans_lt ENNReal.one_lt_top)).ne
+    simpa using ENNReal.toENNReal_log_le_div_add (a := E ω) one_pos ENNReal.one_ne_top
+  -- the mean of `log E` under `P` is nonpositive, so that the mean of `log (E ^ (-s))` is not
+  have h0 : 0 ≤ ∫ᵉ ω, ENNReal.log (E ω ^ (-(s : ℝ))) ∂P := by
+    simp_rw [ENNReal.log_rpow]
+    rw [eintegral_real_const_mul _ hint, EReal.coe_neg, neg_mul, EReal.neg_nonneg]
+    exact mul_nonpos_of_nonneg_of_nonpos (by positivity)
+      (eintegral_log_nonpos_of_lintegral_le_one hE.measurable.aemeasurable
+        (hE.lintegral_le_one hP))
+  have h1 := h0.trans
+    (eintegral_log_le_log_lintegral_add_klDiv hPQ (hE.measurable.pow_const _).aemeasurable)
+  rw [add_comm] at h1
+  simpa using EReal.sub_le_of_le_add h1
+
+/-- For a measurable `f` with `|f| ≤ C` and `t > 0`, the function
+`V = exp (-t (f - ∫ f ∂P) - C ^ 2 t ^ 2 / 2)` is an e-variable for `P` that is bounded away from `0`
+and `∞`, and its Chernoff–Stein exponent under `Q` is at least
+`∫ f ∂P - log ∫ exp f ∂Q - C ^ 2 t / 2`. -/
+private lemma exists_isEVar_ofReal_le_chernoffSteinExponent [IsProbabilityMeasure P]
+    [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf : Measurable f) {C : ℝ} (hC : ∀ ω, |f ω| ≤ C) {t : ℝ}
+    (ht : 0 < t) :
+    ∃ V, IsEVar V {P} ∧ (∃ a ≠ 0, ∀ ω, a ≤ V ω) ∧ (∃ b ≠ ∞, ∀ ω, V ω ≤ b) ∧
+      ENNReal.ofReal (∫ ω, f ω ∂P - Real.log (∫ ω, Real.exp (f ω) ∂Q) - C ^ 2 * t / 2) ≤
+        chernoffSteinExponent V Q := by
+  set m := ∫ ω, f ω ∂P with hm
+  have hC0 : 0 ≤ C := by
+    obtain ⟨ω⟩ := P.nonempty_of_neZero
+    exact (abs_nonneg _).trans (hC ω)
+  have hmC : |m| ≤ C := by
+    simpa using norm_integral_le_of_norm_le_const (μ := P) (f := f) (.of_forall hC)
+  let h : Ω → ℝ := fun ω ↦ -t * (f ω - m) - C ^ 2 * t ^ 2 / 2
+  have hh : Measurable h := by fun_prop
+  have hhB (ω : Ω) : |h ω| ≤ t * (2 * C) + C ^ 2 * t ^ 2 / 2 := by
+    refine (abs_sub _ _).trans ?_
+    rw [abs_mul, abs_neg, abs_of_pos ht, abs_of_nonneg (by positivity : 0 ≤ C ^ 2 * t ^ 2 / 2)]
+    gcongr
+    exact (abs_sub _ _).trans (by linarith [hC ω])
+  -- Hoeffding's lemma
+  have hsub := hasSubgaussianMGF_of_mem_Icc (μ := P) (a := -C) (b := C) hf.aemeasurable
+    (.of_forall fun ω ↦ abs_le.1 (hC ω))
+  have hK : (((‖C - -C‖₊ / 2) ^ 2 : ℝ≥0) : ℝ) = C ^ 2 := by
+    simp [← two_mul, abs_of_nonneg hC0]
+  refine ⟨fun ω ↦ ENNReal.ofReal (Real.exp (h ω)), ⟨by fun_prop, ?_⟩,
+    ⟨_, by simp [Real.exp_pos], fun ω ↦ ENNReal.ofReal_le_ofReal
+      (Real.exp_le_exp.2 (neg_le_of_abs_le (hhB ω)))⟩,
+    ⟨_, ENNReal.ofReal_ne_top, fun ω ↦ ENNReal.ofReal_le_ofReal
+      (Real.exp_le_exp.2 (le_of_abs_le (hhB ω)))⟩, ?_⟩
+  · intro μ hμ
+    rw [Set.mem_singleton_iff.1 hμ]
+    have h1 := hsub.mgf_le (-t)
+    rw [hK, neg_sq] at h1
+    have h2 (ω : Ω) : Real.exp (h ω) =
+        Real.exp (-t * (f ω - m)) * Real.exp (-(C ^ 2 * t ^ 2 / 2)) := by
+      rw [← Real.exp_add, ← sub_eq_add_neg]
+    rw [← ofReal_integral_eq_lintegral_ofReal, ENNReal.ofReal_le_one]
+    · simp_rw [h2]
+      rw [integral_mul_const, Real.exp_neg, ← div_eq_mul_inv, div_le_one (Real.exp_pos _)]
+      simpa [mgf] using h1
+    · simp_rw [h2]
+      exact (hsub.integrable_exp_mul (-t)).mul_const _
+    · exact .of_forall fun ω ↦ (Real.exp_pos _).le
+  · -- the term `s = 1 / t` of the exponent
+    have h1 := neg_log_lintegral_rpow_neg_le_chernoffSteinExponent
+      (fun ω ↦ ENNReal.ofReal (Real.exp (h ω))) Q (t⁻¹).toNNReal
+    rw [Real.coe_toNNReal _ (by positivity)] at h1
+    have hrw (ω : Ω) : ENNReal.ofReal (Real.exp (h ω)) ^ (-t⁻¹) =
+        ENNReal.ofReal (Real.exp (f ω) * Real.exp (-m + C ^ 2 * t / 2)) := by
+      rw [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul, ← Real.exp_add]
+      congr 2
+      simp only [h]
+      field_simp
+      ring
+    have hfe : Integrable (fun ω ↦ Real.exp (f ω)) Q :=
+      .of_bound hf.exp.aestronglyMeasurable (Real.exp C) (.of_forall fun ω ↦ by
+        simpa using le_of_abs_le (hC ω))
+    have hpos : 0 < ∫ ω, Real.exp (f ω) ∂Q := integral_exp_pos hfe
+    rw [lintegral_congr hrw, ← ofReal_integral_eq_lintegral_ofReal (hfe.mul_const _)
+      (.of_forall fun ω ↦ by positivity), integral_mul_const,
+      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hpos.ne' (Real.exp_pos _).ne',
+      Real.log_exp, ← EReal.coe_neg] at h1
+    refine le_trans (le_of_eq ?_) ((EReal.toENNReal_le_toENNReal h1).trans_eq EReal.toENNReal_coe)
+    rw [EReal.toENNReal_of_ne_top (EReal.coe_ne_top _), EReal.toReal_coe]
+    congr 1
+    ring
+
+/-- For probability measures `P` and `Q`, if the Chernoff–Stein exponent under `Q` of every
+e-variable for `P` that is bounded away from `0` and `∞` is at most `c`, then `KL(P ‖ Q) ≤ c`. -/
+theorem klDiv_le_of_forall_chernoffSteinExponent_le [IsProbabilityMeasure P]
+    [IsProbabilityMeasure Q] {c : ℝ≥0∞}
+    (h : ∀ V, IsEVar V {P} → (∃ a ≠ 0, ∀ ω, a ≤ V ω) → (∃ b ≠ ∞, ∀ ω, V ω ≤ b) →
+      chernoffSteinExponent V Q ≤ c) :
+    klDiv P Q ≤ c := by
+  rw [TauCeti.klDiv_eq_iSup_integral_sub_log_integral_exp]
+  refine iSup₂_le fun f hf ↦ iSup_le fun ⟨C, hC⟩ ↦ ?_
+  have hlim : Tendsto (fun t : ℝ ↦ ENNReal.ofReal
+      (∫ ω, f ω ∂P - Real.log (∫ ω, Real.exp (f ω) ∂Q) - C ^ 2 * t / 2)) (𝓝[>] 0)
+      (𝓝 (ENNReal.ofReal (∫ ω, f ω ∂P - Real.log (∫ ω, Real.exp (f ω) ∂Q)))) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds (ENNReal.tendsto_ofReal ?_)
+    exact Continuous.tendsto' (by fun_prop) _ _ (by simp)
+  refine le_of_tendsto hlim ?_
+  filter_upwards [self_mem_nhdsWithin] with t ht
+  obtain ⟨V, hV, hVa, hVb, hle⟩ :=
+    exists_isEVar_ofReal_le_chernoffSteinExponent (P := P) (Q := Q) hf hC ht
+  exact hle.trans (h V hV hVa hVb)
+
+/-- **The largest Chernoff–Stein exponent is the relative entropy.** For probability measures `P`
+and `Q`, the supremum over the e-variables `E` for `P` of the exponent of `E` under `Q` is
+`KL(P ‖ Q)`, in `[0, ∞]`. This is the case of one observation of
+[EVR26, Note 65, Theorem 4.4]. -/
+theorem iSup_chernoffSteinExponent_eq_klDiv [IsProbabilityMeasure P] [IsProbabilityMeasure Q] :
+    ⨆ (E : Ω → ℝ≥0∞) (_ : IsEVar E {P}), chernoffSteinExponent E Q = klDiv P Q :=
+  le_antisymm (iSup₂_le fun _ hE ↦ hE.chernoffSteinExponent_le_klDiv rfl)
+    (klDiv_le_of_forall_chernoffSteinExponent_le fun V hV _ _ ↦
+      le_iSup₂_of_le (f := fun E (_ : IsEVar E {P}) ↦ chernoffSteinExponent E Q) V hV le_rfl)
+
+end ProbabilityTheory
