@@ -8,7 +8,6 @@ module
 public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Process.Stopping
 
-import Mathlib.MeasureTheory.Function.FactorsThrough
 import TauCeti.Probability.Process.StoppedValue
 
 /-!
@@ -64,10 +63,13 @@ lemma stoppedSeq_apply (σ : (ℕ → A) → WithTop ℕ) (ω : ℕ → A) (n : 
 lemma stoppedSeq_apply_of_le (h : n ≤ σ ω) : stoppedSeq σ ω n = ω n :=
   stoppedProcess_eq_of_le h
 
+/-- From time `σ ω` on, the letters of the stopped sequence are the letter `ω (σ ω)`. -/
+lemma stoppedSeq_apply_of_ge (h : σ ω ≤ n) : stoppedSeq σ ω n = ω (σ ω).untopA :=
+  stoppedProcess_eq_of_ge h
+
 /-- From time `σ ω` on, the stopped sequence is constant. -/
 lemma stoppedSeq_succ_of_le (h : σ ω ≤ n) : stoppedSeq σ ω (n + 1) = stoppedSeq σ ω n := by
-  rw [stoppedSeq_apply, stoppedSeq_apply, stoppedProcess_eq_of_ge (i := n) h,
-    stoppedProcess_eq_of_ge (i := n + 1) (h.trans (Nat.cast_le.2 n.le_succ))]
+  rw [stoppedSeq_apply_of_ge h, stoppedSeq_apply_of_ge (h.trans (Nat.cast_le.2 n.le_succ))]
 
 /-- A sequence with `σ ω = ⊤` is not modified. -/
 lemma stoppedSeq_of_eq_top (h : σ ω = ⊤) : stoppedSeq σ ω = ω :=

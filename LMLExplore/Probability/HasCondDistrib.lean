@@ -12,6 +12,7 @@ import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -379,15 +380,11 @@ lemma HasCondDistrib.piecewise {η : Kernel 𝓧 𝓨} [IsSFiniteKernel η] {s :
   -- the piecewise kernel is `κ` for the law of `X` restricted to `s`, and `η` on the complement
   have h1 : (P.restrict (X ⁻¹' s)).map X ⊗ₘ κ =
       (P.restrict (X ⁻¹' s)).map X ⊗ₘ Kernel.piecewise hs κ η := by
-    refine Measure.compProd_congr ?_
-    rw [← Measure.restrict_map_of_aemeasurable hX hs]
-    exact (ae_restrict_mem hs).mono fun x hx ↦ by simp [Kernel.piecewise_apply, hx]
+    rw [← Measure.restrict_map_of_aemeasurable hX hs, Measure.restrict_compProd_piecewise]
   have h2 : (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ η =
       (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ Kernel.piecewise hs κ η := by
-    refine Measure.compProd_congr ?_
-    rw [← Set.preimage_compl, ← Measure.restrict_map_of_aemeasurable hX hs.compl]
-    exact (ae_restrict_mem hs.compl).mono fun x hx ↦ by
-      simp [Kernel.piecewise_apply, Set.notMem_of_mem_compl hx]
+    rw [← Set.preimage_compl, ← Measure.restrict_map_of_aemeasurable hX hs.compl,
+      Measure.restrict_compl_compProd_piecewise]
   refine ⟨hXY, ?_⟩
   calc P.map (fun ω ↦ (X ω, Y ω))
       = (P.restrict (X ⁻¹' s)).map (fun ω ↦ (X ω, Y ω)) +

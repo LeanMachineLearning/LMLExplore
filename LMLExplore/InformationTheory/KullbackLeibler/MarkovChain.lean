@@ -9,6 +9,7 @@ public import LMLExplore.Probability.MarkovChain.HittingTime
 public import Statlib.Divergence.KullbackLeibler.CondKL
 
 import LMLExplore.InformationTheory.KullbackLeibler.Sequence
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
@@ -62,16 +63,6 @@ namespace InformationTheory
 variable {α : Type*} [MeasurableSpace α] {ν μ π : Measure α} {η κ : Kernel α α} [IsMarkovKernel η]
   [IsMarkovKernel κ] {σ : (ℕ → α) → WithTop ℕ}
 
-/-- The next state of a Markov chain has conditional law the transition kernel at the last state,
-given the first states as an initial segment of the path. -/
-private lemma hasCondDistrib_initSeg_markovChainLaw (ν : Measure α) [IsFiniteMeasure ν]
-    (η : Kernel α α) [IsMarkovKernel η] (n : ℕ) :
-    HasCondDistrib (fun ω ↦ ω (n + 1)) (initSeg (n + 1))
-      (η.comap (fun w : Fin (n + 1) → α ↦ w (Fin.last n)) (measurable_pi_apply _))
-      (markovChainLaw ν η) := by
-  rw [initSeg_def]
-  exact ⟨by fun_prop, markovChainLaw_map_prefix_succ_eq_compProd ν η n⟩
-
 variable [MeasurableSpace.CountablyGenerated α]
 
 /-- **The relative entropy of two Markov chains observed until a stopping time.** Let `ν` and `μ`
@@ -87,8 +78,8 @@ theorem klDiv_trim_stoppingTime_markovChainLaw (ν μ : Measure α) [IsFiniteMea
         ((markovChainLaw μ κ).trim hσ.measurableSpace_le) =
       klDiv ν μ +
         ∫⁻ x, klDiv (η x) (κ x) ∂(markovChainLaw ν η).occupation (fun n ω ↦ ω n) σ := by
-  rw [klDiv_trim_stoppingTime_eq_add_tsum hσ (hasCondDistrib_initSeg_markovChainLaw ν η)
-      (hasCondDistrib_initSeg_markovChainLaw μ κ),
+  rw [klDiv_trim_stoppingTime_eq_add_tsum hσ Measure.hasCondDistrib_eval_succ_markovChainLaw
+      Measure.hasCondDistrib_eval_succ_markovChainLaw,
     markovChainLaw_map_eval_zero, markovChainLaw_map_eval_zero]
   rw [Measure.occupation_def, lintegral_sum_measure]
   refine congrArg _ (tsum_congr fun k ↦ ?_)

@@ -327,10 +327,7 @@ theorem IsStoppingTime.eq_zero_or_exists_eq_add_one {𝒢 : Filtration ℕ mΩ} 
     (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
     τ = 0 ∨ ∃ σ : Ω → WithTop ℕ, IsStoppingTime ℱ σ ∧ τ = fun ω ↦ σ ω + 1 := by
   refine (hτ.eq_zero_or_one_le h₀).imp_right fun h1 ↦ ?_
-  -- `τ` is at least `1`, and `τ - 1` is a stopping time of `ℱ`
-  have hτ1 (ω : Ω) : τ ω - 1 + 1 = τ ω := tsub_add_cancel_of_le (h1 ω)
-  refine ⟨fun ω ↦ τ ω - 1, (isStoppingTime_add_one_iff h).1 ?_, funext fun ω ↦ (hτ1 ω).symm⟩
-  simpa only [hτ1] using hτ
+  exact ⟨fun ω ↦ τ ω - 1, hτ.sub_one h, funext fun ω ↦ (tsub_add_cancel_of_le (h1 ω)).symm⟩
 
 /-- The shift `fun n ↦ M (n + 1)` of a process adapted to `𝒢` is adapted to any filtration `ℱ`
 with `𝒢 (n + 1) = ℱ n`. -/
