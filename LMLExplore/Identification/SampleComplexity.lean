@@ -43,6 +43,9 @@ time of an identification algorithm.
 
 * `Learning.IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime`: the expected stopping time
   along any algorithm-environment sequence of the sampling rule is `expectedStoppingTime A env`.
+  If it is finite, `Learning.IdentAlg.integrable_toNat_stoppingTime` and
+  `Learning.IdentAlg.integral_toNat_stoppingTime_eq_toReal_expectedStoppingTime` give the
+  integrability and the mean of the stopping time as a real number.
 * `LMLExplore.Identification.StopsAS.of_expectedStoppingTime_ne_top`: an algorithm with
   `𝔼[τ] < ∞` stops almost surely.
 * `LMLExplore.Identification.expectedStoppingTime_le_of_stopSet_subset`: an algorithm with the
@@ -150,8 +153,29 @@ lemma lintegral_stoppingTime_eq_expectedStoppingTime [IsProbabilityMeasure P]
     ∫⁻ ω, ENat.toENNReal (A.stoppingTime O X Y ω) ∂P = expectedStoppingTime A env :=
   h.hasLaw_trajectory.lintegral_comp
     (f := fun ω ↦ ENat.toENNReal (A.stoppingTime IT.obs IT.action IT.feedback ω))
-    (Measurable.of_discrete.comp (A.measurable_stoppingTime IT.measurable_obs
-      IT.measurable_action IT.measurable_feedback)).aemeasurable
+    (A.measurable_toENNReal_stoppingTime IT.measurable_obs IT.measurable_action
+      IT.measurable_feedback).aemeasurable
+
+/-- If the expected stopping time of `A` in `env` is finite, its stopping time, as a real number, is
+integrable along any algorithm-environment sequence of its sampling rule. -/
+lemma integrable_toNat_stoppingTime [IsProbabilityMeasure P] (h : IsAlgEnvSeq O X Y A.alg env P)
+    (hA : expectedStoppingTime A env ≠ ∞) :
+    Integrable (fun ω ↦ (ENat.toNat (A.stoppingTime O X Y ω) : ℝ)) P := by
+  simp_rw [← ENat.toReal_toENNReal]
+  refine integrable_toReal_of_lintegral_ne_top (A.measurable_toENNReal_stoppingTime
+    h.measurable_obs h.measurable_action h.measurable_feedback).aemeasurable ?_
+  rwa [lintegral_stoppingTime_eq_expectedStoppingTime h]
+
+/-- If the expected stopping time of `A` in `env` is finite, it is the mean of its stopping time, as
+a real number, along any algorithm-environment sequence of its sampling rule. -/
+lemma integral_toNat_stoppingTime_eq_toReal_expectedStoppingTime [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O X Y A.alg env P) (hA : expectedStoppingTime A env ≠ ∞) :
+    ∫ ω, (ENat.toNat (A.stoppingTime O X Y ω) : ℝ) ∂P = (expectedStoppingTime A env).toReal := by
+  have hτ := (A.measurable_toENNReal_stoppingTime h.measurable_obs h.measurable_action
+    h.measurable_feedback).aemeasurable (μ := P)
+  rw [← lintegral_stoppingTime_eq_expectedStoppingTime h] at hA ⊢
+  simp_rw [← ENat.toReal_toENNReal]
+  exact integral_toReal hτ (ae_lt_top' hτ hA)
 
 end Learning.IdentAlg
 
@@ -179,28 +203,12 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
   have hτ := A.measurable_stoppingTime hseq.measurable_obs hseq.measurable_action
     hseq.measurable_feedback
   set τ := A.stoppingTime (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action IT.feedback
-  -- the algorithm stops by `T` exactly when the stopped history is in the stopping rule and has
-  -- at most `T` rounds
-  have h_le : trajMeasure A.alg env {ω | τ ω ≤ T} ≤
-      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} := by
-    have hB : MeasurableSet {x : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n | x ∈ A.stopSet ∧ x.1 ≤ T} :=
-      A.measurableSet_stopSet.inter (measurableSet_sigma_fst_le T)
-    rw [← Set.preimage_ofPred_eq (p := fun x : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n ↦ x ∈ A.stopSet ∧ x.1 ≤ T)
-      (f := (Prod.fst : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 → _)), ← Measure.fst_apply hB,
-      fst_histOutputMeasure,
-      ← (hseq.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).map_eq,
-      ← IdentAlg.stoppingTime_def, ← IdentAlg.stoppedHist_def,
-      Measure.map_apply (A.measurable_stoppedHist hseq.measurable_obs hseq.measurable_action
-        hseq.measurable_feedback) hB]
-    exact measure_mono fun ω hω ↦ IdentAlg.stoppedHist_mem_stopSet_and_fst_le_iff.2 hω
-  have h_compl : 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} ≤
+  have h_compl : 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} =
       trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by
-    calc 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T}
-    _ ≤ 1 - trajMeasure A.alg env {ω | τ ω ≤ T} := tsub_le_tsub_left h_le 1
-    _ = trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ :=
-        (prob_compl_eq_one_sub (measurableSet_le hτ measurable_const)).symm
+    rw [← IdentAlg.measure_stoppingTime_le_eq_histOutputMeasure hseq,
+      prob_compl_eq_one_sub (measurableSet_le hτ measurable_const)]
   calc ((T : ℝ≥0∞) + 1) * (1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T})
-  _ ≤ ((T : ℝ≥0∞) + 1) * trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by gcongr
+  _ = ((T : ℝ≥0∞) + 1) * trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by rw [h_compl]
   _ ≤ ∫⁻ ω, ENat.toENNReal (τ ω) ∂trajMeasure A.alg env := by
       refine ENNReal.mul_le_of_le_div' ((measure_mono fun ω hω ↦ ?_).trans
         (measure_natCast_lt_le_lintegral_toENNReal_div hτ.aemeasurable T))

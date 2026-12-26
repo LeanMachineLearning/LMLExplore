@@ -7,12 +7,12 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Function.LpSeminorm.Basic
-import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import TauCeti.MeasureTheory.Integral.Scheffe
 
 /-!
-# Scheffé's lemma for functions with values in `[0, ∞]`
+# Scheffé's lemma for functions with values in `[0, ∞]`, and on varying spaces
 
 **Scheffé's lemma**: if almost everywhere measurable functions `f i` with values in `[0, ∞]`
 converge almost everywhere to `g`, along a countably generated filter `l`, and if their integrals
@@ -21,10 +21,17 @@ converge to that of `g`, which is finite, then the real values of `f i` converge
 (`TauCeti.MeasureTheory.Integral.Scheffe`). Here the integral of `f i` may be infinite for some `i`,
 but it is finite eventually along `l`.
 
+When the limit is a constant `x`, the functions may live on probability spaces that change with `i`:
+if random variables `Z i ≥ 0` are, asymptotically, at least `x` in probability and at most `x` in
+mean, then they converge to `x` in mean.
+
 ## Main statements
 
 * `MeasureTheory.tendsto_eLpNorm_toReal_sub_toReal_of_tendsto_lintegral`: Scheffé's lemma for
   almost everywhere measurable functions with values in `[0, ∞]`.
+* `MeasureTheory.tendsto_integral_abs_sub_of_tendsto_measureReal_le`: if integrable random variables
+  `Z i ≥ 0` satisfy `P(Z i ≤ c) → 0` for every `c < x` and, eventually, `𝔼[Z i] ≤ c` for every
+  `c > x`, then `𝔼|Z i - x| → 0`.
 -/
 
 public section
@@ -73,5 +80,43 @@ lemma tendsto_eLpNorm_toReal_sub_toReal_of_tendsto_lintegral [l.IsCountablyGener
   simp only [← hi]
   exact (ofReal_integral_norm_eq_lintegral_eNorm hsub).trans
     (eLpNorm_one_eq_lintegral_eNorm hsub.aestronglyMeasurable).symm
+
+/-- **Convergence in mean to a constant, on varying spaces.** Let `Z i ≥ 0` be integrable random
+variables on probability spaces that may change with `i`, and let `x ≥ 0`. If the probability that
+`Z i ≤ c` tends to `0` for every `c < x`, and if `𝔼[Z i]` is eventually at most `c` for every
+`c > x`, then `𝔼|Z i - x|` tends to `0`. -/
+lemma tendsto_integral_abs_sub_of_tendsto_measureReal_le {Ω : ι → Type*}
+    {mΩ : ∀ i, MeasurableSpace (Ω i)} {P : ∀ i, Measure (Ω i)} [∀ i, IsProbabilityMeasure (P i)]
+    {Z : ∀ i, Ω i → ℝ} {x : ℝ} (hx : 0 ≤ x) (hZ : ∀ᶠ i in l, Integrable (Z i) (P i))
+    (hZ0 : ∀ᶠ i in l, 0 ≤ᵐ[P i] Z i)
+    (h_lower : ∀ c < x, Tendsto (fun i ↦ (P i).real {ω | Z i ω ≤ c}) l (𝓝 0))
+    (h_upper : ∀ c > x, ∀ᶠ i in l, ∫ ω, Z i ω ∂P i ≤ c) :
+    Tendsto (fun i ↦ ∫ ω, |Z i ω - x| ∂P i) l (𝓝 0) := by
+  refine tendsto_order.2 ⟨fun a ha ↦ .of_forall fun i ↦
+    ha.trans_le (integral_nonneg fun ω ↦ abs_nonneg _), fun ε hε ↦ ?_⟩
+  have hη : ∀ᶠ i in l, 2 * x * (P i).real {ω | Z i ω ≤ x - ε / 4} < ε / 4 := by
+    refine Tendsto.eventually_lt_const (v := 0) (by positivity) ?_
+    simpa using (h_lower (x - ε / 4) (by linarith)).const_mul (2 * x)
+  filter_upwards [hZ, hZ0, hη, h_upper (x + ε / 8) (by linarith)] with i hZi hZ0i hηi hi
+  set E := {ω | Z i ω ≤ x - ε / 4}
+  have hE : NullMeasurableSet E (P i) :=
+    nullMeasurableSet_le hZi.aestronglyMeasurable.aemeasurable aemeasurable_const
+  -- `|z - x| ≤ (z - x) + 2 (x - c) + 2 x 𝟙{z ≤ c}` for `z ≥ 0` and `c ≤ x`
+  have h_int : Integrable (E.indicator fun _ ↦ 2 * x) (P i) := (integrable_const _).indicator₀ hE
+  have h_int' : Integrable (fun ω ↦ Z i ω + (ε / 2 - x)) (P i) := hZi.add (integrable_const _)
+  calc ∫ ω, |Z i ω - x| ∂P i
+  _ ≤ ∫ ω, (Z i ω + (ε / 2 - x) + E.indicator (fun _ ↦ 2 * x) ω) ∂P i := by
+      refine integral_mono_ae (hZi.sub (integrable_const x)).abs (h_int'.add h_int) ?_
+      filter_upwards [hZ0i] with ω (hω : 0 ≤ Z i ω)
+      by_cases hωE : ω ∈ E
+      · rw [Set.indicator_of_mem hωE]
+        exact abs_le.2 ⟨by linarith, by linarith⟩
+      · rw [Set.indicator_of_notMem hωE]
+        have : x - ε / 4 < Z i ω := not_le.1 hωE
+        exact abs_le.2 ⟨by linarith, by linarith⟩
+  _ = ∫ ω, Z i ω ∂P i + (ε / 2 - x) + 2 * x * (P i).real E := by
+      rw [integral_add h_int' h_int, integral_add hZi (integrable_const _), integral_indicator₀ hE]
+      simp [mul_comm]
+  _ < ε := by linarith
 
 end MeasureTheory

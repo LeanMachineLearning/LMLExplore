@@ -32,6 +32,10 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
 
 * `Learning.IdentAlg.IsRun.hasLaw_stoppedHist_output`: the joint law of the stopped history and
   the output of every run of `A` in `env` is `histOutputMeasure A env`.
+* `Learning.IdentAlg.measure_stoppedHist_eq_histOutputMeasure`,
+  `Learning.IdentAlg.measure_stoppingTime_le_eq_histOutputMeasure`: the probabilities of the events
+  of the stopped history, and in particular of stopping after at most `n` rounds, are given by
+  `histOutputMeasure A env` along every algorithm-environment sequence of the sampling rule.
 * `Learning.IdentAlg.IsRun.measureReal_stoppingTime_ne_top_and_notMem_eq`: along every run, the
   probability of stopping with an output outside `s` is given by `histOutputMeasure A env`.
 * `Learning.IdentAlg.measurable_indicator_output`, `Learning.IdentAlg.indicator_output_le_one`:
@@ -131,6 +135,28 @@ lemma IsRun.hasLaw_stoppedHist_output {env : Environment 𝓞 𝓐 𝓨} [IsProb
     (h : A.IsRun env O X Y out P) :
     HasLaw (fun ω ↦ (A.stoppedHist O X Y ω, out ω)) (histOutputMeasure A env) P :=
   h.hasLaw_stoppedHist.prodMk_of_hasCondDistrib h.hasCondDistrib_output
+
+/-- Along any algorithm-environment sequence of the sampling rule of `A` in `env`, the probability
+that the history at the stopping time satisfies `p` is the mass that `histOutputMeasure A env` gives
+to this event. -/
+lemma measure_stoppedHist_eq_histOutputMeasure {env : Environment 𝓞 𝓐 𝓨} [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O X Y A.alg env P) {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) → Prop}
+    (hp : MeasurableSet {x | p x}) :
+    P {ω | p (A.stoppedHist O X Y ω)} = histOutputMeasure A env {q | p q.1} := by
+  rw [stoppedHist_def, stoppingTime_def,
+    (h.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).measure_eq hp,
+    ← fst_histOutputMeasure, Measure.fst_apply hp, Set.preimage_ofPred_eq]
+
+/-- Along any algorithm-environment sequence of the sampling rule of `A` in `env`, the probability
+that `A` stops after at most `n` rounds is the mass that `histOutputMeasure A env` gives to this
+event. -/
+lemma measure_stoppingTime_le_eq_histOutputMeasure {env : Environment 𝓞 𝓐 𝓨}
+    [IsProbabilityMeasure P] (h : IsAlgEnvSeq O X Y A.alg env P) (n : ℕ) :
+    P {ω | A.stoppingTime O X Y ω ≤ n} =
+      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ n} := by
+  simp_rw [← stoppedHist_mem_stopSet_and_fst_le_iff]
+  exact measure_stoppedHist_eq_histOutputMeasure (p := fun x ↦ x ∈ A.stopSet ∧ x.1 ≤ n) h
+    (A.measurableSet_stopSet.inter (measurableSet_sigma_fst_le n))
 
 variable (A) in
 /-- The event "the algorithm has stopped and its output is `d`" of the stopped history and the
