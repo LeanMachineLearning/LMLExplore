@@ -126,10 +126,10 @@ theorem lintegral_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkov
   simpa only [markovChainKernel_apply] using
     Measure.lintegral_bind κ.markovChainKernel.aemeasurable hf
 
-/-- The next state of the chain has conditional law `κ` from the last state, given the prefix of
-the path: the conditional-distribution form of
+/-- For any finite initial measure `ν`, the next state of the chain has conditional law `κ` from the
+last state, given the prefix of the path: the conditional-distribution form of
 `TauCeti.Probability.markovChainLaw_map_prefix_succ_eq_compProd`. -/
-theorem hasCondDistrib_eval_succ_markovChainLaw (n : ℕ) :
+theorem hasCondDistrib_eval_succ_markovChainLaw (ν : Measure α) [IsFiniteMeasure ν] (n : ℕ) :
     HasCondDistrib (fun ω : ℕ → α ↦ ω (n + 1)) (fun ω (i : Fin (n + 1)) ↦ ω i)
       (κ.comap (fun w : Fin (n + 1) → α ↦ w (Fin.last n)) (measurable_pi_apply _))
       (markovChainLaw ν κ) where

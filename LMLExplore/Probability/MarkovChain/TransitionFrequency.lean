@@ -8,6 +8,8 @@ module
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Occupation
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.RecurrentClass
 import LMLExplore.Probability.StochasticApproximation.RobbinsMonro
@@ -25,7 +27,8 @@ converges to `π {b}`, and the frequency of a transition `(b, a)` among the pair
 `(X 0, X 1), …, (X (n - 1), X n)` converges to `π {b} * κ b {a}`, its mass under the law `π ⊗ₘ κ` of
 two consecutive states of the stationary chain. There are two main cases.
 * On a finite space, such a measure `π` almost surely exists. It depends on the path: the states
-  visited infinitely often form a closed communicating class, and `π` is its invariant law.
+  visited infinitely often form a closed communicating class, and `π` is its invariant law,
+  `ProbabilityTheory.Kernel.limitLaw` of `LMLExplore.Probability.MarkovChain.LimitLaw`.
 * If every state reaches every other state and `κ` has an invariant probability measure `π`, all
   the states are almost surely visited infinitely often, and the limits do not depend on the path.
 
@@ -35,8 +38,6 @@ In the namespace `ProbabilityTheory.Kernel`:
 
 * `ae_forall_invariant_tendsto_visitCount_div`: the frequencies of the states.
 * `ae_forall_invariant_tendsto_visitCount_transition_div`: the frequencies of the transitions.
-* `ae_exists_invariant_tendsto_visitCount_transition_div`: the frequencies of the transitions of a
-  chain on a finite space.
 * `Invariant.ae_tendsto_visitCount_div`, `Invariant.ae_tendsto_visitCount_transition_div`: the
   frequencies when every state reaches every other state.
 
@@ -47,10 +48,6 @@ which does not mention the invariant law, with Kac's formula. For the second one
 the indicator of the transition `(b, a)` at time `k` has the mean `𝟙{X k = b} * κ b {a}`
 (`TauCeti.Probability.IsMarkovChain.condExp_pair_succ`), and the averages of the differences
 converge to `0` by the strong law of large numbers for martingale differences.
-
-The statement on finite spaces, with a different proof, is adapted from
-`EValuesResearch/ForLMLExplore/Probability/MarkovChain/TransitionFrequency.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -190,39 +187,16 @@ theorem ae_forall_invariant_tendsto_visitCount_transition_div [Countable α] (κ
   have h := (hY b a).add ((hx π hπ hπx b).mul_const ((κ b).real {a}))
   rw [zero_add] at h
   have hlim : (π ⊗ₘ κ).real {(b, a)} = π.real {b} * (κ b).real {a} := by
-    rw [← Set.singleton_prod_singleton, measureReal_def,
-      Measure.compProd_apply_prod (measurableSet_singleton b) (measurableSet_singleton a),
-      lintegral_singleton, ENNReal.toReal_mul, mul_comm, measureReal_def, measureReal_def]
+    simp only [measureReal_def, Measure.compProd_apply_singleton, ENNReal.toReal_mul]
   rw [hlim]
   refine h.congr fun n ↦ ?_
   have hpair (k : ℕ) : (if (x k, x (k + 1)) = (b, a) then (1 : ℝ) else 0) =
       (if x k = b then 1 else 0) * if x (k + 1) = a then 1 else 0 := by
     by_cases h1 : x k = b <;> by_cases h2 : x (k + 1) = a <;> simp [h1, h2]
-  simp_rw [visitCount_eq_count, Nat.count_eq_card_filter_range, Finset.card_filter]
+  simp_rw [visitCount_eq_sum]
   push_cast
   simp_rw [hpair, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, smul_eq_mul]
   ring
-
-/-- **Frequencies of the transitions of a finite Markov chain**, with any communicating classes. For
-a chain on a finite space and any finite initial measure, almost surely, the set of the states that
-the path visits infinitely often carries an invariant probability measure `π` such that the
-frequency of every transition `(b, a)` among the first `n` transitions converges to its mass
-`π {b} * κ b {a}` under `π ⊗ₘ κ`. This set is almost surely a closed communicating class
-(`ProbabilityTheory.Kernel.ae_exists_isClosedSet_setOf_infinite_eq`), which carries no other
-invariant probability measure
-(`ProbabilityTheory.Kernel.IsPositiveRecurrent.existsUnique_invariant_communicatingClass`). -/
-theorem ae_exists_invariant_tendsto_visitCount_transition_div [Finite α] (κ : Kernel α α)
-    [IsMarkovKernel κ] (ν : Measure α) [IsFiniteMeasure ν] :
-    ∀ᵐ x ∂markovChainLaw ν κ, ∃ π : Measure α, IsProbabilityMeasure π ∧ κ.Invariant π ∧
-      π {y | {k | x k = y}.Infinite}ᶜ = 0 ∧ ∀ p : α × α,
-        Tendsto (fun n : ℕ ↦ (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n) atTop
-          (𝓝 ((π ⊗ₘ κ).real {p})) := by
-  filter_upwards [κ.ae_forall_invariant_tendsto_visitCount_transition_div ν,
-    κ.ae_exists_isClosedSet_setOf_infinite_eq ν] with x hx ⟨z, hz, hxz⟩
-  obtain ⟨π, ⟨hprob, hπ, hπz⟩, -⟩ := (isPositiveRecurrent_of_finite_communicatingClass
-    (Set.toFinite _) hz).existsUnique_invariant_communicatingClass
-  rw [← hxz] at hπz
-  exact ⟨π, hprob, hπ, hπz, hx π hπ hπz⟩
 
 section Irreducible
 

@@ -7,9 +7,12 @@ module
 
 public import TauCeti.Probability.MarkovChain.Classification
 
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.Kernel.Operator
 import LMLExplore.Probability.MarkovChain.MarkovProperty
+import Mathlib.MeasureTheory.MeasurableSpace.NCard
+import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 import TauCeti.Probability.Kernel.ClosedClass.Invariance
 
 /-!
@@ -26,8 +29,9 @@ every state `y` of the class.
 **Paths.** For every initial measure, almost surely, if the path visits a recurrent state `z`, then
 the states that it visits infinitely often are those of the communicating class of `z`. On a finite
 space the path almost surely visits a recurrent state, so that the states visited infinitely often
-form one closed communicating class. On an infinite space this can fail: a path may visit no state
-infinitely often.
+form one closed communicating class, and the expected number of its visits to the states that are
+not recurrent is finite. On an infinite space this can fail: a path may visit no state infinitely
+often.
 
 **Harmonic functions.** On a finite space, a function `h` with `κ h = h` is determined by its
 integrals for the invariant probability measures. The Poisson equation `f - h = u - κ u` has a
@@ -44,6 +48,9 @@ In the namespace `ProbabilityTheory.Kernel`:
   those of the class of any recurrent state of the path.
 * `ae_exists_isClosedSet_setOf_infinite_eq`: on a finite space, almost surely, the states visited
   infinitely often form one closed communicating class.
+* `tsum_measure_not_isRecurrent_ne_top`, `integrable_ncard_setOf_not_isRecurrent`: on a finite
+  space, for a finite initial measure, the expected number of visits to the states that are not
+  recurrent is finite.
 * `eq_of_forall_invariant_integral_eq`: on a finite space, two harmonic functions with the same
   integral for every invariant probability measure are equal.
 * `exists_eq_add_sub_iff_forall_invariant`: on a finite space, the solvability of the Poisson
@@ -193,6 +200,42 @@ theorem ae_exists_isClosedSet_setOf_infinite_eq [Finite α] :
     κ.ae_forall_isRecurrent_setOf_infinite_eq ν] with x ⟨n, hcl, _⟩ hx
   exact ⟨x n, hcl, hx n
     (isPositiveRecurrent_of_finite_communicatingClass (Set.toFinite _) hcl).isRecurrent⟩
+
+/-- On a finite space, a Markov chain with a finite initial measure visits the states that are not
+recurrent a finite expected number of times: the probabilities that `x n` is not recurrent have a
+finite sum over `n`. -/
+theorem tsum_measure_not_isRecurrent_ne_top [Finite α] [IsFiniteMeasure ν] :
+    ∑' n : ℕ, markovChainLaw ν κ {x | ¬ κ.IsRecurrent (x n)} ≠ ∞ := by
+  classical
+  have := Fintype.ofFinite α
+  have hle (n : ℕ) : markovChainLaw ν κ {x | ¬ κ.IsRecurrent (x n)} ≤
+      ∑ y with ¬ κ.IsRecurrent y, ((κ ^ n) ∘ₘ ν) {y} := by
+    calc markovChainLaw ν κ {x | ¬ κ.IsRecurrent (x n)}
+    _ ≤ markovChainLaw ν κ (⋃ y ∈ Finset.univ.filter fun y ↦ ¬ κ.IsRecurrent y, {x | x n = y}) :=
+      measure_mono fun x hx ↦ by simpa using hx
+    _ ≤ _ := (measure_biUnion_finset_le _ _).trans
+      (Finset.sum_le_sum fun y _ ↦ (Measure.markovChainLaw_setOf_apply_eq_comp _ _ n y).le)
+  refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hle)
+  rw [Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable]
+  refine ENNReal.sum_ne_top.2 fun y hy ↦ ?_
+  rw [tsum_pow_comp_apply_singleton]
+  exact ENNReal.mul_ne_top (measure_ne_top _ _) fun htop ↦
+    (Finset.mem_filter.1 hy).2 (isRecurrent_iff_tsum_eq_top.2 htop)
+
+/-- On a finite space, the number of visits of a Markov chain with a finite initial measure to the
+states that are not recurrent is integrable. -/
+theorem integrable_ncard_setOf_not_isRecurrent [Finite α] [IsFiniteMeasure ν] :
+    Integrable (fun x : ℕ → α ↦ ({n | ¬ κ.IsRecurrent (x n)}.ncard : ℝ)) (markovChainLaw ν κ) := by
+  have hm (n : ℕ) : MeasurableSet {x : ℕ → α | ¬ κ.IsRecurrent (x n)} :=
+    measurable_pi_apply (X := fun _ : ℕ ↦ α) n (Set.toFinite {y | ¬ κ.IsRecurrent y}).measurableSet
+  have hmeas : Measurable fun x : ℕ → α ↦ ({n | ¬ κ.IsRecurrent (x n)}.encard : ℝ≥0∞) :=
+    (Measurable.of_discrete (f := ENat.toENNReal)).comp
+      (measurable_encard.comp (Measurable.of_mem fun n ↦ (hm n).mem))
+  have hint := lintegral_encard_setOf_eq_tsum (markovChainLaw ν κ) hm
+  refine (integrable_toReal_of_lintegral_ne_top hmeas.aemeasurable
+    (hint.trans_ne (κ.tsum_measure_not_isRecurrent_ne_top ν))).congr (.of_forall fun x ↦ ?_)
+  simp only [Set.ncard_def]
+  exact ENat.toReal_toENNReal _
 
 /-! ### Harmonic functions and invariant laws -/
 

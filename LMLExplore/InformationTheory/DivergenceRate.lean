@@ -13,6 +13,7 @@ public import TauCeti.Probability.Process.MarkovChain
 public import TauCeti.Probability.Process.PathLaw.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Cond
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Limit
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import TauCeti.Probability.Kernel.Composition.Power
 
@@ -325,9 +326,8 @@ theorem klStep_markovChainLaw [MeasurableSpace.CountablyGenerated A] (ν : Measu
     klStep (markovChainLaw ν η) κ n =
       ∫ᵉ x, klIntegral (η x) (κ x) ∂(markovChainLaw ν η).map fun ω ↦ ω n := by
   have hq : HasCondDistrib (fun ω : ℕ → A ↦ ω (n + 1)) (initSeg (n + 1))
-      (η.comap (fun w ↦ w (Fin.last n)) (measurable_pi_apply _)) (markovChainLaw ν η) :=
-    ⟨by fun_prop, by
-      simpa only [initSeg_def] using markovChainLaw_map_prefix_succ_eq_compProd ν η n⟩
+      (η.comap (fun w ↦ w (Fin.last n)) (measurable_pi_apply _)) (markovChainLaw ν η) := by
+    simpa only [initSeg_def] using Measure.hasCondDistrib_eval_succ_markovChainLaw ν n
   rw [klStep_eq_eintegral hq, eintegral_map (measurable_klIntegral _ _) (measurable_pi_apply n)]
   simp only [Kernel.comap_apply, initSeg_apply, Fin.val_last]
 

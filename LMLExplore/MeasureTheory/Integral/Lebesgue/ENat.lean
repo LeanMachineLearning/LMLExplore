@@ -77,7 +77,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.setLIntegral_pow_toNat_eq_tsum`:
   `∫_{f < ∞} r ^ f ∂μ = ∑ t, (1 - r) r ^ t μ {f ≤ t}` for `r < 1`.
 * `MeasureTheory.setLIntegral_pow_toNat_le_div`: if `μ {f ≤ t} ≤ t / γ` for every `t`, then
-  `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`.
+  `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`, and
+  `MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one`: `∫_{f < ∞} γ (1 - r) / r * r ^ f ∂μ ≤ 1`
+  for `r ∈ (0, 1)`.
 
 ## Implementation notes
 
@@ -90,8 +92,9 @@ and where they apply Mathlib's `ENat.toENNReal_le`, `ENat.toENNReal_eq_top`,
 default transparency. Only `rw` and `simp`, which match up to reducible transparency, need the
 versions for `WithTop ℕ` of `LMLExplore.Data.ENat.Basic`, such as `ENat.toENNReal_withTop_natCast`.
 
-`MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
-are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`MeasureTheory.setLIntegral_pow_toNat_eq_tsum`, `MeasureTheory.setLIntegral_pow_toNat_le_div` and
+`MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one` are adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add` is adapted from a step of
 `exists_test_of_isFixedHorizonARLValid` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the same
@@ -370,5 +373,25 @@ lemma setLIntegral_pow_toNat_le_div (hf : AEMeasurable f μ) {r : ℝ≥0∞} (h
     calc (1 - r) * γ⁻¹ * (r * ((1 - r)⁻¹ ^ 2))
     _ = ((1 - r) * (1 - r)⁻¹) * (r * ((1 - r)⁻¹ * γ⁻¹)) := by ring
     _ = r * ((1 - r)⁻¹ * γ⁻¹) := by rw [ENNReal.mul_inv_cancel h0 htop, one_mul]
+
+/-- **The bet on an alarm time** [Ram26, proof of Proposition 4.7]: if `μ {f ≤ t} ≤ t / γ` for every
+`t`, where `γ > 0`, then `∫_{f < ∞} γ (1 - r) / r * r ^ f ∂μ ≤ 1` for every `r ∈ (0, 1)`. For a
+stopping time `f` with these false-alarm bounds under a null, `γ (1 - r) / r * r ^ f` is thus an
+e-variable at the time `f`. -/
+lemma setLIntegral_ofReal_mul_pow_toNat_le_one (hf : AEMeasurable f μ) {γ r : ℝ} (hγ : 0 < γ)
+    (hr0 : 0 < r) (hr1 : r < 1) (hfγ : ∀ t : ℕ, μ {ω | f ω ≤ t} ≤ t / ENNReal.ofReal γ) :
+    ∫⁻ ω in {ω | f ω ≠ ⊤}, ENNReal.ofReal (γ * ((1 - r) / r)) *
+      ENNReal.ofReal r ^ ENat.toNat (f ω) ∂μ ≤ 1 := by
+  have hc : 0 < γ * ((1 - r) / r) := mul_pos hγ (div_pos (by linarith) hr0)
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine (mul_le_mul_right (setLIntegral_pow_toNat_le_div hf (ENNReal.ofReal_lt_one.2 hr1) hfγ)
+    _).trans_eq ?_
+  -- the real identity `γ ((1 - r) / r) * (r / ((1 - r) γ)) = 1`, transferred by `toReal`
+  rw [← ENNReal.toReal_eq_one_iff]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_ofReal, hc.le, hr0.le,
+    hγ.le, ENNReal.toReal_sub_of_le, ENNReal.ofReal_le_one, hr1.le, ne_eq, ENNReal.one_ne_top,
+    not_false_eq_true, ENNReal.toReal_one]
+  have : 1 - r ≠ 0 := by linarith
+  field_simp
 
 end MeasureTheory
