@@ -1,0 +1,361 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.EValues.PostHoc.Basic
+public import LMLExplore.Topology.Order.Gap
+import LMLExplore.MeasureTheory.Function.EssSup.Family
+
+/-!
+# Post-hoc tests with general losses
+
+The scenarios of a testing problem are the elements `b` of a type `𝓑`, and `L b : ℝ≥0∞` is the loss
+of a rejection of a true null in the scenario `b`. A family of tests `δ : 𝓑 → Ω → ℝ≥0∞`, with values
+in `[0, 1]`, is **type-I risk safe** for a null `S` when `∫⁻ ω, ⨆ b, L b * δ b ω ∂P ≤ 1` for every
+`P ∈ S`: the expected loss is at most one even if the scenario is chosen after seeing the data.
+Post-hoc validity (`ProbabilityTheory.IsPostHocValid`) is the case of the scenarios `α ∈ (0, 1)`
+with the losses `α⁻¹`.
+
+As for post-hoc validity, the e-variables describe the risk safe families. A statistic `E` defines
+the family of tests `min 1 (E / L b)`, which is risk safe when `E` is an e-variable. Conversely, for
+losses in `(0, ∞)` and an s-finite measure `Q`, each test of a risk safe family is `Q`-almost surely
+below the test of one e-variable. Hence the admissibility of a risk safe family for its powers
+against `Q`, scenario by scenario, is a comparison with e-variables only. The type `𝓑` is arbitrary,
+and the supremum over `𝓑` is not assumed to be measurable: its integral `∫⁻` is a lower integral.
+
+## Main definitions
+
+* `ProbabilityTheory.postHocStatistic L δ`: the statistic `⨆ b, L b * δ b` of a family of tests.
+* `ProbabilityTheory.postHocTest L E`: the family of tests `min 1 (E / L b)` of a statistic `E`.
+* `ProbabilityTheory.IsRiskSafe δ S L`: type-I risk safety.
+* `ProbabilityTheory.IsConstAdmissible δ S Q L`: admissibility against the constant adversaries, for
+  the null `S` and the simple alternative `Q`.
+
+## Main statements
+
+* `ProbabilityTheory.isRiskSafe_inv_iff_isPostHocValid`: for measurable tests with values at most
+  `1`, risk safety for the scenarios `α ∈ (0, 1)` and the losses `α⁻¹` is post-hoc validity.
+* `ProbabilityTheory.IsEVar.isRiskSafe_postHocTest`: the family of tests of an e-variable is risk
+  safe, for all losses.
+* `ProbabilityTheory.isRiskSafe_iff_exists_isEVar`: for losses in `(0, ∞)`, a family of measurable
+  tests with values at most `1` whose statistic is measurable, for instance a countable family
+  (`ProbabilityTheory.measurable_postHocStatistic`), is risk safe if and only if it is pointwise
+  below the family of tests of an e-variable.
+* `ProbabilityTheory.IsRiskSafe.exists_isEVar`: for losses in `(0, ∞)`, every null and every
+  s-finite measure `Q`, each test of a risk safe family is `Q`-almost surely below the test of one
+  e-variable, whether the statistic of the family is measurable or not.
+* `ProbabilityTheory.IsRiskSafe.isConstAdmissible_iff_forall_isEVar`,
+  `ProbabilityTheory.isConstAdmissible_postHocTest_iff_forall_isEVar`: for losses in `(0, ∞)` and an
+  s-finite alternative `Q`, the admissibility of a risk safe family, and of the family of tests of
+  an e-variable `E`, is a comparison with the families of tests of the other e-variables. In the
+  second case the comparison is between the integrals `∫⁻ min E (L b) ∂Q`.
+* `ProbabilityTheory.IsConstAdmissible.exists_isEVar_ae_eq`: for losses in `(0, ∞)` and a finite
+  alternative `Q`, an admissible family is `Q`-almost surely the family of tests of an e-variable.
+* `ProbabilityTheory.isGap_insert_zero_range_iff`: the gaps (`Set.IsGap`) of the set of the losses
+  and of `0` are the connected components `Ioo l u`, `l < u`, of `Ioo 0 (⨆ b, L b)` deprived of the
+  closure of the set of losses.
+
+## Implementation notes
+
+Adapted from `EValuesResearch/Results/PostHocAdmissibility/Defs.lean` and
+`EValuesResearch/Results/PostHocAdmissibility/Reduction.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
+
+## References
+
+* [CLRG26] B. Chugg, T. Lardy, A. Ramdas and P. Grünwald, *On admissibility in post-hoc hypothesis
+  testing*, arXiv:2508.00770v3.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 65, Section 2.
+-/
+
+public section
+
+open MeasureTheory Set
+open scoped ENNReal
+
+namespace ProbabilityTheory
+
+variable {Ω 𝓑 : Type*} {mΩ : MeasurableSpace Ω} {S T : Set (Measure Ω)} {Q : Measure Ω}
+  {L : 𝓑 → ℝ≥0∞} {δ φ : 𝓑 → Ω → ℝ≥0∞} {E F : Ω → ℝ≥0∞} {b : 𝓑} {ω : Ω}
+
+/-! ### The statistic of a family of tests and the family of tests of a statistic -/
+
+/-- The statistic `⨆ b, L b * δ b` of a family of tests `δ` for the losses `L` [CLRG26, (2.4)]: the
+largest expected loss, over the scenarios `b`, of the decision at an observation of the null. -/
+noncomputable def postHocStatistic (L : 𝓑 → ℝ≥0∞) (δ : 𝓑 → Ω → ℝ≥0∞) (ω : Ω) : ℝ≥0∞ :=
+  ⨆ b, L b * δ b ω
+
+/-- The family of tests `min 1 (E / L b)` of a statistic `E` for the losses `L`
+[CLRG26, (4.3)]. -/
+noncomputable def postHocTest (L : 𝓑 → ℝ≥0∞) (E : Ω → ℝ≥0∞) (b : 𝓑) (ω : Ω) : ℝ≥0∞ :=
+  min 1 (E ω / L b)
+
+/-- The defining equation of `postHocStatistic`. -/
+theorem postHocStatistic_def (L : 𝓑 → ℝ≥0∞) (δ : 𝓑 → Ω → ℝ≥0∞) (ω : Ω) :
+    postHocStatistic L δ ω = ⨆ b, L b * δ b ω := (rfl)
+
+/-- The defining equation of `postHocTest`. -/
+theorem postHocTest_def (L : 𝓑 → ℝ≥0∞) (E : Ω → ℝ≥0∞) (b : 𝓑) (ω : Ω) :
+    postHocTest L E b ω = min 1 (E ω / L b) := (rfl)
+
+/-- The statistic of a countable family of measurable tests is measurable. -/
+@[fun_prop]
+theorem measurable_postHocStatistic [Countable 𝓑] (hδ : ∀ b, Measurable (δ b)) :
+    Measurable (postHocStatistic L δ) :=
+  Measurable.iSup fun b ↦ (hδ b).const_mul (L b)
+
+/-- The tests of a measurable statistic are measurable. -/
+@[fun_prop]
+theorem measurable_postHocTest (hE : Measurable E) (b : 𝓑) : Measurable (postHocTest L E b) :=
+  measurable_const.min (hE.div_const _)
+
+/-- The statistic of a family of tests is monotone in the family. -/
+@[gcongr]
+theorem postHocStatistic_mono (h : φ ≤ δ) : postHocStatistic L φ ω ≤ postHocStatistic L δ ω :=
+  iSup_mono fun b ↦ mul_le_mul_right (h b ω) (L b)
+
+/-- The tests of a statistic are monotone in the statistic. -/
+@[gcongr]
+theorem postHocTest_mono (h : E ≤ F) : postHocTest L E b ω ≤ postHocTest L F b ω :=
+  min_le_min le_rfl (ENNReal.div_le_div_right (h ω) _)
+
+/-- The tests of a statistic have values at most `1`. -/
+theorem postHocTest_le_one (L : 𝓑 → ℝ≥0∞) (E : Ω → ℝ≥0∞) (b : 𝓑) (ω : Ω) :
+    postHocTest L E b ω ≤ 1 := min_le_left _ _
+
+/-- For a loss `L b ∈ (0, ∞)`, a number is at most `min 1 (E / L b)` if and only if it is at most
+`1` and its product with the loss is at most `E`. -/
+theorem le_postHocTest_iff (hb₀ : L b ≠ 0) (hb : L b ≠ ∞) {t : ℝ≥0∞} :
+    t ≤ postHocTest L E b ω ↔ t ≤ 1 ∧ L b * t ≤ E ω := by
+  rw [postHocTest_def, le_min_iff, ENNReal.le_div_iff_mul_le (.inl hb₀) (.inl hb), mul_comm t]
+
+/-- For a loss `L b ∈ (0, ∞)`, the test `min 1 (E / L b)` is equal to `1` exactly where `E` is at
+least the loss. -/
+theorem postHocTest_eq_one_iff (hb₀ : L b ≠ 0) (hb : L b ≠ ∞) :
+    postHocTest L E b ω = 1 ↔ L b ≤ E ω := by
+  rw [← (postHocTest_le_one L E b ω).ge_iff_eq, le_postHocTest_iff hb₀ hb]
+  simp
+
+/-- For losses in `(0, ∞)` and tests with values at most `1`, the statistic of the family is at most
+`E` if and only if the family is below the family of tests of `E`. -/
+theorem postHocStatistic_le_iff (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) (hδ : ∀ b, δ b ω ≤ 1) :
+    postHocStatistic L δ ω ≤ E ω ↔ ∀ b, δ b ω ≤ postHocTest L E b ω := by
+  simp [postHocStatistic_def, le_postHocTest_iff, hL₀, hL, hδ]
+
+/-- For a finite loss, the product of the loss and of the test `min 1 (E / L b)` is `E` truncated at
+the loss. -/
+theorem mul_postHocTest (hb : L b ≠ ∞) : L b * postHocTest L E b ω = min (E ω) (L b) := by
+  rcases eq_or_ne (L b) 0 with hb₀ | hb₀
+  · simp [hb₀]
+  · rw [postHocTest_def, mul_min, mul_one, ENNReal.mul_div_cancel hb₀ hb, min_comm]
+
+/-- The statistic of the family of tests of `E` is at most `E`. -/
+theorem postHocStatistic_postHocTest_le (L : 𝓑 → ℝ≥0∞) (E : Ω → ℝ≥0∞) (ω : Ω) :
+    postHocStatistic L (postHocTest L E) ω ≤ E ω :=
+  iSup_le fun _ ↦ (mul_le_mul_right (min_le_right _ _) _).trans ENNReal.mul_div_le
+
+/-- For finite losses, the statistic of the family of tests of `E` is `E` truncated at the supremum
+of the losses [CLRG26, (4.4)]. -/
+theorem postHocStatistic_postHocTest (hL : ∀ b, L b ≠ ∞) (E : Ω → ℝ≥0∞) (ω : Ω) :
+    postHocStatistic L (postHocTest L E) ω = min (E ω) (⨆ b, L b) := by
+  simp_rw [postHocStatistic_def, mul_postHocTest (hL _)]
+  exact (inf_iSup_eq _ _).symm
+
+/-- For the scenarios `α ∈ (0, 1)` and the losses `α⁻¹`, the statistic of a family of tests `φ α` is
+`⨆ α ∈ Ioo 0 1, φ α / α`. -/
+theorem postHocStatistic_inv (φ : ℝ≥0∞ → Ω → ℝ≥0∞) (ω : Ω) :
+    postHocStatistic (fun α : Ioo (0 : ℝ≥0∞) 1 ↦ (α : ℝ≥0∞)⁻¹) (fun α ↦ φ α) ω =
+      ⨆ α ∈ Ioo (0 : ℝ≥0∞) 1, φ α ω / α := by
+  simp_rw [postHocStatistic_def, iSup_subtype', ENNReal.div_eq_inv_mul]
+
+/-! ### Type-I risk safety -/
+
+/-- A family `δ` of tests, indexed by any type of scenarios, is **type-I risk safe** for the null
+`S` and the losses `L` [CLRG26, Definition 2.3] when each `δ b` is measurable with values in
+`[0, 1]` and `∫⁻ ω, ⨆ b, L b * δ b ω ∂P ≤ 1` for every `P ∈ S`. The supremum is not assumed to be
+measurable, and the integral is the lower integral. -/
+structure IsRiskSafe (δ : 𝓑 → Ω → ℝ≥0∞) (S : Set (Measure Ω)) (L : 𝓑 → ℝ≥0∞) : Prop where
+  measurable : ∀ b, Measurable (δ b)
+  le_one : ∀ b ω, δ b ω ≤ 1
+  lintegral_postHocStatistic_le_one : ∀ P ∈ S, ∫⁻ ω, postHocStatistic L δ ω ∂P ≤ 1
+
+/-- A family that is risk safe for a null is risk safe for every smaller null. -/
+theorem IsRiskSafe.anti_set (hST : S ⊆ T) (h : IsRiskSafe δ T L) : IsRiskSafe δ S L where
+  measurable := h.measurable
+  le_one := h.le_one
+  lintegral_postHocStatistic_le_one P hP := h.lintegral_postHocStatistic_le_one P (hST hP)
+
+/-- A family of measurable functions below a risk safe family is risk safe. -/
+theorem IsRiskSafe.mono (h : IsRiskSafe δ S L) (hφ : ∀ b, Measurable (φ b)) (hφδ : φ ≤ δ) :
+    IsRiskSafe φ S L where
+  measurable := hφ
+  le_one b ω := (hφδ b ω).trans (h.le_one b ω)
+  lintegral_postHocStatistic_le_one P hP :=
+    (lintegral_mono fun _ ↦ postHocStatistic_mono hφδ).trans
+      (h.lintegral_postHocStatistic_le_one P hP)
+
+/-- Each test `δ b` of a risk safe family is a test of level `(L b)⁻¹` for the null. -/
+theorem IsRiskSafe.isTest (h : IsRiskSafe δ S L) (b : 𝓑) : IsTest (δ b) S (L b)⁻¹ where
+  measurable := h.measurable b
+  le_one := h.le_one b
+  lintegral_le P hP := by
+    rw [ENNReal.le_inv_iff_mul_le, mul_comm, ← lintegral_const_mul _ (h.measurable b)]
+    exact (lintegral_mono fun ω ↦ le_iSup (fun b ↦ L b * δ b ω) b).trans
+      (h.lintegral_postHocStatistic_le_one P hP)
+
+/-- **Post-hoc validity is risk safety for the losses `α⁻¹`.** For tests `φ α`, `α ∈ (0, 1)`, that
+are measurable with values at most `1`, the family is risk safe for the losses `α⁻¹` if and only if
+it is post-hoc valid. -/
+theorem isRiskSafe_inv_iff_isPostHocValid {φ : ℝ≥0∞ → Ω → ℝ≥0∞}
+    (hφ : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, Measurable (φ α))
+    (hφ1 : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, ∀ ω, φ α ω ≤ 1) :
+    IsRiskSafe (fun α : Ioo (0 : ℝ≥0∞) 1 ↦ φ α) S (fun α ↦ (α : ℝ≥0∞)⁻¹) ↔
+      IsPostHocValid φ S := by
+  refine ⟨fun h ↦ ⟨fun P hP ↦ ?_⟩, fun h ↦ ⟨fun α ↦ hφ α α.property, fun α ↦ hφ1 α α.property,
+    fun P hP ↦ ?_⟩⟩
+  · simpa only [postHocStatistic_inv] using h.lintegral_postHocStatistic_le_one P hP
+  · simpa only [postHocStatistic_inv] using h.lintegral_iSup_div_le_one P hP
+
+/-! ### Risk safety and e-variables -/
+
+/-- The family of tests `min 1 (E / L b)` of an e-variable `E` is risk safe, for all losses. -/
+theorem IsEVar.isRiskSafe_postHocTest (hE : IsEVar E S) (L : 𝓑 → ℝ≥0∞) :
+    IsRiskSafe (postHocTest L E) S L where
+  measurable := measurable_postHocTest hE.measurable
+  le_one := postHocTest_le_one L E
+  lintegral_postHocStatistic_le_one _ hP :=
+    (lintegral_mono (postHocStatistic_postHocTest_le L E)).trans (hE.lintegral_le_one hP)
+
+/-- A family of measurable tests with values at most `1` whose statistic `⨆ b, L b * δ b` is
+measurable is risk safe if and only if its statistic is an e-variable. -/
+theorem isRiskSafe_iff_isEVar_postHocStatistic (hδ : ∀ b, Measurable (δ b))
+    (hδ1 : ∀ b ω, δ b ω ≤ 1) (hm : Measurable (postHocStatistic L δ)) :
+    IsRiskSafe δ S L ↔ IsEVar (postHocStatistic L δ) S :=
+  ⟨fun h ↦ isEVar_iff_lintegral_le_one.2 ⟨hm, h.lintegral_postHocStatistic_le_one⟩,
+    fun h ↦ ⟨hδ, hδ1, fun _ hP ↦ h.lintegral_le_one hP⟩⟩
+
+/-- **Risk safety is testing with an e-variable.** For losses in `(0, ∞)`, a family of measurable
+tests with values at most `1` whose statistic `⨆ b, L b * δ b` is measurable is risk safe if and
+only if it is below the family of tests `min 1 (E / L b)` of an e-variable `E`. -/
+theorem isRiskSafe_iff_exists_isEVar (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
+    (hδ : ∀ b, Measurable (δ b)) (hδ1 : ∀ b ω, δ b ω ≤ 1)
+    (hm : Measurable (postHocStatistic L δ)) :
+    IsRiskSafe δ S L ↔ ∃ E, IsEVar E S ∧ δ ≤ postHocTest L E := by
+  refine ⟨fun h ↦ ⟨_, (isRiskSafe_iff_isEVar_postHocStatistic hδ hδ1 hm).1 h, fun b ω ↦ ?_⟩,
+    fun ⟨E, hE, hle⟩ ↦ (hE.isRiskSafe_postHocTest L).mono hδ hle⟩
+  exact (postHocStatistic_le_iff hL₀ hL fun b ↦ hδ1 b ω).1 le_rfl b
+
+/-- For losses in `(0, ∞)`, let `δ` be a family that is risk safe for a null `S`, whose statistic
+does not have to be measurable, and let `Q` be an s-finite measure. There is an e-variable `E` for
+`S`, at most the statistic `⨆ b, L b * δ b`, such that for every `b` the test `δ b` is `Q`-almost
+surely at most `min 1 (E / L b)`. -/
+theorem IsRiskSafe.exists_isEVar (h : IsRiskSafe δ S L) (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
+    (Q : Measure Ω) [SFinite Q] :
+    ∃ E, IsEVar E S ∧ E ≤ postHocStatistic L δ ∧ ∀ b, δ b ≤ᵐ[Q] postHocTest L E b := by
+  have hm (b : 𝓑) : Measurable fun ω ↦ L b * δ b ω := (h.measurable b).const_mul (L b)
+  -- the essential supremum under `Q` is measurable, and it is below the supremum everywhere, not
+  -- only `Q`-almost surely: its integral is at most one under every member of the null
+  have hle : essSupFamily (fun b ω ↦ L b * δ b ω) Q ≤ postHocStatistic L δ :=
+    essSupFamily_le_iSup _ Q
+  refine ⟨essSupFamily (fun b ω ↦ L b * δ b ω) Q, isEVar_iff_lintegral_le_one.2
+    ⟨measurable_essSupFamily hm, fun P hP ↦ ?_⟩, hle, fun b ↦ ?_⟩
+  · exact (lintegral_mono hle).trans (h.lintegral_postHocStatistic_le_one P hP)
+  · filter_upwards [ae_le_essSupFamily (fun b ↦ (hm b).aemeasurable) b] with ω hω
+    exact (le_postHocTest_iff (hL₀ b) (hL b)).2 ⟨h.le_one b ω, hω⟩
+
+/-! ### Admissibility against the constant adversaries -/
+
+/-- **Admissibility against the constant adversaries**, or `const`-admissibility, of a family of
+tests `δ` for the null `S`, the simple alternative `Q` and the losses `L`: `δ` is type-I risk safe,
+and every type-I risk safe family whose power `∫⁻ φ b ∂Q` is at least the power of `δ` in every
+scenario `b` has the same powers. It is a special case of [CLRG26, Definition 2.4], for adversaries
+that choose the scenario before seeing the data, stated as in Section 5.3 there with the powers in
+place of the expected losses of the type-II errors. -/
+structure IsConstAdmissible (δ : 𝓑 → Ω → ℝ≥0∞) (S : Set (Measure Ω)) (Q : Measure Ω)
+    (L : 𝓑 → ℝ≥0∞) : Prop where
+  isRiskSafe : IsRiskSafe δ S L
+  lintegral_eq_of_le : ∀ φ : 𝓑 → Ω → ℝ≥0∞, IsRiskSafe φ S L →
+    (∀ b, ∫⁻ ω, δ b ω ∂Q ≤ ∫⁻ ω, φ b ω ∂Q) → ∀ b, ∫⁻ ω, φ b ω ∂Q = ∫⁻ ω, δ b ω ∂Q
+
+/-- A risk safe family whose powers are at least those of a `const`-admissible family is
+`const`-admissible. -/
+theorem IsConstAdmissible.of_lintegral_le (hδ : IsConstAdmissible δ S Q L)
+    (hφ : IsRiskSafe φ S L) (h : ∀ b, ∫⁻ ω, δ b ω ∂Q ≤ ∫⁻ ω, φ b ω ∂Q) :
+    IsConstAdmissible φ S Q L where
+  isRiskSafe := hφ
+  lintegral_eq_of_le ψ hψ hle b :=
+    (hδ.lintegral_eq_of_le ψ hψ (fun b ↦ (h b).trans (hle b)) b).trans
+      (hδ.lintegral_eq_of_le φ hφ h b).symm
+
+/-- For losses in `(0, ∞)` and an s-finite alternative `Q`, a risk safe family `δ` is
+`const`-admissible if and only if every e-variable whose family of tests has powers at least those
+of `δ` has a family of tests with the powers of `δ`. -/
+theorem IsRiskSafe.isConstAdmissible_iff_forall_isEVar [SFinite Q] (hδ : IsRiskSafe δ S L)
+    (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) :
+    IsConstAdmissible δ S Q L ↔ ∀ F, IsEVar F S →
+      (∀ b, ∫⁻ ω, δ b ω ∂Q ≤ ∫⁻ ω, postHocTest L F b ω ∂Q) →
+      ∀ b, ∫⁻ ω, postHocTest L F b ω ∂Q = ∫⁻ ω, δ b ω ∂Q := by
+  refine ⟨fun h F hF ↦ h.lintegral_eq_of_le _ (hF.isRiskSafe_postHocTest L),
+    fun h ↦ ⟨hδ, fun φ hφ hle b ↦ ?_⟩⟩
+  obtain ⟨F, hF, -, hφF⟩ := hφ.exists_isEVar hL₀ hL Q
+  have hpow (b : 𝓑) : ∫⁻ ω, φ b ω ∂Q ≤ ∫⁻ ω, postHocTest L F b ω ∂Q := lintegral_mono_ae (hφF b)
+  exact ((hpow b).trans (h F hF (fun b ↦ (hle b).trans (hpow b)) b).le).antisymm (hle b)
+
+/-- For losses in `(0, ∞)` and a finite alternative `Q`, a `const`-admissible family is the family
+of tests `min 1 (E / L b)` of an e-variable `E`, `Q`-almost surely for every `b`. It is a form, for
+the constant adversaries, of the canonical representation of [CLRG26, Lemma 4.5]. -/
+theorem IsConstAdmissible.exists_isEVar_ae_eq [IsFiniteMeasure Q] (h : IsConstAdmissible δ S Q L)
+    (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) :
+    ∃ E, IsEVar E S ∧ ∀ b, δ b =ᵐ[Q] postHocTest L E b := by
+  obtain ⟨E, hE, -, hδE⟩ := h.isRiskSafe.exists_isEVar hL₀ hL Q
+  refine ⟨E, hE, fun b ↦ ae_eq_of_ae_le_of_lintegral_le (hδE b) ?_
+    (measurable_postHocTest hE.measurable b).aemeasurable
+    (h.lintegral_eq_of_le _ (hE.isRiskSafe_postHocTest L) (fun b ↦ lintegral_mono_ae (hδE b)) b).le⟩
+  exact ne_top_of_le_ne_top (measure_ne_top Q univ)
+    ((lintegral_mono (h.isRiskSafe.le_one b)).trans_eq lintegral_one)
+
+/-- For a loss `L b ≠ 0`, the power of the test `min 1 (E / L b)` under `Q` is the integral of `E`
+truncated at the loss, divided by the loss. -/
+theorem lintegral_postHocTest (hb₀ : L b ≠ 0) (E : Ω → ℝ≥0∞) (Q : Measure Ω) :
+    ∫⁻ ω, postHocTest L E b ω ∂Q = (∫⁻ ω, min (E ω) (L b) ∂Q) / L b := by
+  rw [div_eq_mul_inv, ← lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 hb₀)]
+  refine lintegral_congr fun ω ↦ ?_
+  rcases eq_or_ne (L b) ∞ with hb | hb
+  · simp [postHocTest_def, hb]
+  · rw [← div_eq_mul_inv, ← mul_postHocTest hb, mul_comm, ENNReal.mul_div_cancel_right hb₀ hb]
+
+/-- For losses in `(0, ∞)` and an s-finite alternative `Q`, the family of tests `min 1 (E / L b)` of
+an e-variable `E` is `const`-admissible if and only if every e-variable `F` such that
+`∫⁻ min F (L b) ∂Q` is at least `∫⁻ min E (L b) ∂Q` for every `b` has the same integrals as `E`. -/
+theorem isConstAdmissible_postHocTest_iff_forall_isEVar [SFinite Q] (hE : IsEVar E S)
+    (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) :
+    IsConstAdmissible (postHocTest L E) S Q L ↔ ∀ F, IsEVar F S →
+      (∀ b, ∫⁻ ω, min (E ω) (L b) ∂Q ≤ ∫⁻ ω, min (F ω) (L b) ∂Q) →
+      ∀ b, ∫⁻ ω, min (F ω) (L b) ∂Q = ∫⁻ ω, min (E ω) (L b) ∂Q := by
+  rw [(hE.isRiskSafe_postHocTest L).isConstAdmissible_iff_forall_isEVar hL₀ hL]
+  simp only [lintegral_postHocTest (hL₀ _), div_eq_mul_inv,
+    ENNReal.mul_le_mul_iff_left (ENNReal.inv_ne_zero.2 (hL _)) (ENNReal.inv_ne_top.2 (hL₀ _)),
+    ENNReal.mul_left_inj (ENNReal.inv_ne_zero.2 (hL _)) (ENNReal.inv_ne_top.2 (hL₀ _))]
+
+/-! ### The gaps of the set of losses -/
+
+/-- For `x ∈ Ioo l u`, the interval `Ioo l u` is a gap of the set of the losses and of `0` if and
+only if it is the connected component of `x` in `Ioo 0 (⨆ b, L b)` deprived of the closure of the
+set of losses [EVR26, Note 65, Section 2]. -/
+theorem isGap_insert_zero_range_iff {l u x : ℝ≥0∞} (hx : x ∈ Ioo l u) :
+    (insert 0 (range L)).IsGap l u ↔
+      connectedComponentIn (Ioo 0 (⨆ b, L b) \ closure (range L)) x = Ioo l u := by
+  have hm : IsGLB (insert 0 (range L)) 0 := by simpa using (isGLB_iInf (f := L)).insert 0
+  have hM : IsLUB (insert 0 (range L)) (⨆ b, L b) := by simpa using (isLUB_iSup (f := L)).insert 0
+  have h : Ioo 0 (⨆ b, L b) \ closure (insert 0 (range L)) =
+      Ioo 0 (⨆ b, L b) \ closure (range L) := by
+    rw [insert_eq, closure_union, closure_singleton, ← sdiff_sdiff]
+    simp
+  rw [isGap_iff_connectedComponentIn_eq hm hM hx, h]
+
+end ProbabilityTheory
