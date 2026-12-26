@@ -31,6 +31,8 @@ with `id` the identity of `Ω` into `(Ω, m)`.
   are invariant under almost everywhere equality of the random variable and of the conditional law.
 * `ProbabilityTheory.HasCondLaw.of_le`: the defining identity given `m'` implies the one given a
   coarser σ-algebra `m ≤ m'`.
+* `ProbabilityTheory.HasCondLaw.piecewise`: the conditional law of a variable equal to `X` on an
+  `m`-measurable set and to `Y` elsewhere.
 * `ProbabilityTheory.HasCondLaw.finsetSum_smul`: a family that agrees `Q i`-almost surely with a
   conditional law under `Q i`, for every `i ∈ s`, is a conditional law under the mixture
   `∑ i ∈ s, p i • Q i`.
@@ -134,6 +136,25 @@ theorem HasCondLaw.of_le {m' : MeasurableSpace Ω} (h : HasCondLaw X κ m' P) (h
     HasCondLaw X κ m P where
   lintegral_comp g hg :=
     h.lintegral_comp g (hg.mono (sup_le_sup (MeasurableSpace.comap_mono hmm') le_rfl) le_rfl)
+
+/-- **Conditional laws of a variable defined piecewise.** On an `m`-measurable set `s`, take `X` and
+its conditional law `κ`, and elsewhere take `Y` and its conditional law `η`: the result is a
+variable and a conditional law of it given `m`. -/
+theorem HasCondLaw.piecewise {Y : Ω → 𝓧} {η : Ω → Measure 𝓧} (hX : HasCondLaw X κ m P)
+    (hY : HasCondLaw Y η m P) (hm : m ≤ mΩ) {s : Set Ω} [DecidablePred (· ∈ s)]
+    (hs : MeasurableSet[m] s) : HasCondLaw (s.piecewise X Y) (s.piecewise κ η) m P where
+  lintegral_comp g hg := by
+    refine (lintegral_add_compl _ (hm s hs)).symm.trans
+      (Eq.trans ?_ (lintegral_add_compl _ (hm s hs)))
+    congr 1
+    · refine (setLIntegral_congr_fun (hm s hs) fun ω hω ↦ ?_).trans
+        ((hX.setLIntegral_comp hm hg hs).trans
+          (setLIntegral_congr_fun (hm s hs) fun ω hω ↦ ?_)) <;>
+      simp only [piecewise_eq_of_mem _ _ _ hω]
+    · refine (setLIntegral_congr_fun (hm s hs).compl fun ω hω ↦ ?_).trans
+        ((hY.setLIntegral_comp hm hg hs.compl).trans
+          (setLIntegral_congr_fun (hm s hs).compl fun ω hω ↦ ?_)) <;>
+      simp only [piecewise_eq_of_notMem _ _ _ hω]
 
 /-- **Conditional laws under a finite mixture.** If `κ` agrees `Q i`-almost surely with a
 conditional law `η i` of `X` given `m` under `Q i`, for every `i ∈ s`, then it is a conditional law
