@@ -11,13 +11,14 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
-truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, under
-combinations of measures and under Dirac measures
+truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, of functions
+that are close outside a small set, under combinations of measures and under Dirac measures
 
 ## Main statements
 
@@ -41,6 +42,9 @@ combinations of measures and under Dirac measures
   equal to `c`.
 * `MeasureTheory.integral_sub_const`, `MeasureTheory.integral_const_sub`: under a probability
   measure, the integral of `f - c` is `∫ f - c`, and that of `c - f` is `c - ∫ f`.
+* `MeasureTheory.norm_integral_sub_le_of_norm_sub_le_const`: under a probability measure, the
+  integral of an almost everywhere strongly measurable function with values in a Banach space, at
+  distance at most `D` of `c` almost surely, is at distance at most `D` of `c`.
 * `MeasureTheory.one_sub_le_integral_one_sub`: under a probability measure, if `Y ∈ [0, 1]`
   almost surely has mean at most `m`, then `1 - Y` has mean at least `1 - m`.
 * `MeasureTheory.integral_const_sub_sum`: under a probability measure, the expectation of
@@ -60,6 +64,9 @@ combinations of measures and under Dirac measures
   everywhere strongly measurable function `f` with `‖f‖ ≤ C` almost everywhere and an integrable
   real weight `χ` that is almost everywhere at most `1`, the integrals of `f` and of `χ • f` differ
   by at most `(μ.real univ - ∫ χ) * C`.
+* `MeasureTheory.norm_integral_sub_integral_le_add`: under a finite measure `μ`, for `ε ≥ 0`, the
+  integrals of two almost everywhere strongly measurable functions `f` and `g` bounded by `C` almost
+  everywhere differ by at most `ε * μ.real univ + 2 * C * μ.real {x | ε ≤ ‖f x - g x‖}`.
 * `MeasureTheory.posPart_integral_le_integral_posPart`: the positive part of an integral is at
   most the integral of the positive part.
 * `MeasureTheory.integral_posPart_sub_posPart_le`: under a probability measure,
@@ -234,6 +241,16 @@ constant minus the integral of the function. -/
 lemma integral_const_sub (c : E) (hf : Integrable f P) :
     ∫ ω, (c - f ω) ∂P = c - ∫ ω, f ω ∂P := by
   rw [integral_sub (integrable_const c) hf, integral_const, probReal_univ, one_smul]
+
+/-- Under a probability measure, if an almost everywhere strongly measurable function with values in
+a Banach space is almost surely at distance at most `D` of `c`, then its integral is at distance at
+most `D` of `c`. -/
+lemma norm_integral_sub_le_of_norm_sub_le_const (hf : AEStronglyMeasurable f P) {c : E} {D : ℝ}
+    (hD : ∀ᵐ ω ∂P, ‖f ω - c‖ ≤ D) : ‖∫ ω, f ω ∂P - c‖ ≤ D := by
+  have hi : Integrable f P := integrable_of_norm_sub_le hf (integrable_const c) (integrable_const D)
+    (hD.mono fun ω hω ↦ by rwa [norm_sub_rev])
+  rw [← integral_sub_const hi]
+  simpa using norm_integral_le_of_norm_le_const hD
 
 end Const
 
@@ -524,6 +541,39 @@ theorem norm_integral_sub_integral_smul_le [IsFiniteMeasure μ] (hf : AEStrongly
   exact mul_le_mul_of_nonneg_left hx (sub_nonneg.2 hx1)
 
 end Weight
+
+section BoundedFunctions
+
+variable {α E : Type*} {mα : MeasurableSpace α} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {μ : Measure α} {f g : α → E} {C ε : ℝ}
+
+/-- Under a finite measure `μ`, the integrals of two almost everywhere strongly measurable functions
+bounded by `C` almost everywhere differ by at most `ε * μ.real univ`, plus `2 * C` times the mass of
+the set where the functions are at distance at least `ε`, for `ε ≥ 0`. -/
+theorem norm_integral_sub_integral_le_add [IsFiniteMeasure μ] (hf : AEStronglyMeasurable f μ)
+    (hg : AEStronglyMeasurable g μ) (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hgC : ∀ᵐ x ∂μ, ‖g x‖ ≤ C)
+    (hε : 0 ≤ ε) :
+    ‖∫ x, f x ∂μ - ∫ x, g x ∂μ‖ ≤
+      ε * μ.real Set.univ + 2 * C * μ.real {x | ε ≤ ‖f x - g x‖} := by
+  set s := {x | ε ≤ ‖f x - g x‖}
+  have hs : NullMeasurableSet s μ :=
+    nullMeasurableSet_le aemeasurable_const (hf.sub hg).norm.aemeasurable
+  have hi : Integrable (s.indicator fun _ ↦ 2 * C) μ := (integrable_const _).indicator₀ hs
+  rw [← integral_sub (.of_bound hf C hfC) (.of_bound hg C hgC)]
+  calc ‖∫ x, f x - g x ∂μ‖
+      ≤ ∫ x, ε + s.indicator (fun _ ↦ 2 * C) x ∂μ := by
+        refine norm_integral_le_of_norm_le ((integrable_const _).add hi) ?_
+        filter_upwards [hfC, hgC] with x hfx hgx
+        by_cases hx : x ∈ s
+        · rw [Set.indicator_of_mem hx]
+          linarith [norm_sub_le_of_le hfx hgx]
+        · rw [Set.indicator_of_notMem hx, add_zero]
+          exact (not_le.1 hx).le
+    _ = _ := by
+        rw [integral_add (integrable_const _) hi, integral_indicator₀ hs, setIntegral_const]
+        simp [mul_comm]
+
+end BoundedFunctions
 
 section Dirac
 

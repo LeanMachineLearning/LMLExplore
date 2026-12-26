@@ -8,7 +8,7 @@ module
 public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 
 /-!
-# Convergence in measure along a filter
+# Convergence in measure along a filter, and approximation by simple functions
 
 Mathlib characterizes convergence in measure of a sequence by subsequences
 (`MeasureTheory.exists_seq_tendstoInMeasure_atTop_iff`): under a finite measure, a sequence
@@ -24,6 +24,10 @@ to a constant `x` is written with the measures of the events `{δ ≤ dist (X i 
 vectors with finitely many coordinates when it holds for each coordinate, and it is preserved by
 maps that converge at the constant.
 
+Under a finite measure, the simple functions that approximate a bounded function almost everywhere
+converge to it in measure. So a bounded function is close to a simple function with the same bound,
+outside a set of small mass.
+
 ## Main statements
 
 * `MeasureTheory.tendstoInMeasure_iff_forall_seq_tendstoInMeasure`: convergence in measure along a
@@ -37,6 +41,10 @@ maps that converge at the constant.
 * `MeasureTheory.tendsto_measure_le_dist_comp`: on such spaces, if `X i` converges in measure to
   a constant `x` and `g i z → y` as `i` tends to the filter and `z → x`, then `g i (X i)` converges
   in measure to `y`.
+* `MeasureTheory.AEStronglyMeasurable.exists_simpleFunc_measureReal_lt`: under a finite measure, an
+  almost everywhere strongly measurable function bounded by `C ≥ 0` almost everywhere is at distance
+  less than `ε` of a simple function bounded by `C`, outside a set of mass less than `δ`, for all
+  positive `ε` and `δ`.
 -/
 
 public section
@@ -115,5 +123,23 @@ lemma tendsto_measure_le_dist_comp {F : Type*} [PseudoMetricSpace E] [PseudoMetr
   refine measure_mono fun ω hω ↦ ?_
   by_contra hcon
   exact absurd (hpq hi (hηq (not_le.1 hcon))) (not_lt.2 hω)
+
+/-- Under a finite measure, an almost everywhere strongly measurable function bounded by `C ≥ 0`
+almost everywhere is at distance less than `ε` of a simple function bounded by `C`, outside a set of
+mass less than `δ`, for all positive `ε` and `δ`. -/
+theorem AEStronglyMeasurable.exists_simpleFunc_measureReal_lt [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [IsFiniteMeasure μ] (hg : AEStronglyMeasurable g μ) {C ε δ : ℝ} (hC : 0 ≤ C)
+    (hgC : ∀ᵐ x ∂μ, ‖g x‖ ≤ C) (hε : 0 < ε) (hδ : 0 < δ) :
+    ∃ s : SimpleFunc α E, (∀ x, ‖s x‖ ≤ C) ∧ μ.real {x | ε ≤ ‖g x - s x‖} < δ := by
+  have hm := hg.stronglyMeasurable_mk
+  have hlim : ∀ᵐ x ∂μ, Tendsto (fun n ↦ hm.approxBounded C n x) atTop (𝓝 (g x)) := by
+    have hmC : ∀ᵐ x ∂μ, ‖hg.mk g x‖ ≤ C := by
+      filter_upwards [hg.ae_eq_mk, hgC] with x hx hxC using hx ▸ hxC
+    filter_upwards [hg.ae_eq_mk, hm.tendsto_approxBounded_ae hmC] with x hx h
+    rwa [hx]
+  have h := tendstoInMeasure_iff_measureReal_norm.1 (tendstoInMeasure_of_tendsto_ae
+    (fun n ↦ (hm.approxBounded C n).stronglyMeasurable.aestronglyMeasurable) hlim) ε hε
+  obtain ⟨n, hn⟩ := (h.eventually (gt_mem_nhds hδ)).exists
+  exact ⟨hm.approxBounded C n, hm.norm_approxBounded_le hC n, by simpa only [norm_sub_rev] using hn⟩
 
 end MeasureTheory
