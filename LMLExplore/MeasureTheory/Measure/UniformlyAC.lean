@@ -9,8 +9,8 @@ public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Function.UniformIntegrable
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
+import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
-import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # Uniform absolute continuity
@@ -31,10 +31,9 @@ other. The powers of the members of one set `R` would not be enough: if the prob
 `Q₁` and `Q₂` are carried by disjoint sets `B₁` and `B₂`, then `B₁ ×ˢ B₂` is null for `Q₁.prod Q₁`
 and for `Q₂.prod Q₂`, but not for the product of two copies of `(Q₁ + Q₂) / 2`.
 
-The local form of this result uses no family. It takes one scale `θ i`, `η i` for each factor and
-the subsets of one set `A i`: if a measurable subset of `A i` of `ρ i`-measure at most `θ i` has
-`P i`-measure at most `η i`, then on the box of the `A i` the product of the `P i` is at most
-`∑ i, η i` plus `∏ i, (θ i)⁻¹` times the product of the `ρ i`.
+The local form of this result, for one measure and one scale per factor and on a box, does not use
+the definition: it is `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`, in
+`LMLExplore/MeasureTheory/Constructions/Pi.lean`.
 
 ## Main definitions
 
@@ -54,22 +53,15 @@ the subsets of one set `A i`: if a measurable subset of `A i` of `ρ i`-measure 
 * `MeasureTheory.UniformlyAC.prod`, `MeasureTheory.UniformlyAC.pi`: products of two and of finitely
   many uniformly absolutely continuous sets of measures of bounded mass, with respect to s-finite
   and σ-finite measures respectively.
-* `MeasureTheory.exists_measure_sdiff_le_restrict_eq_withDensity`: if the measurable subsets of `A`
-  of `ρ`-measure at most `θ` have `P`-measure at most `η`, then `P` has a density with respect to
-  `ρ` that is at most `θ⁻¹` on a measurable subset `D` of `A` with `P (A \ D) ≤ η`, for `P A ≤ 1`.
-* `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`: the local form on boxes, for σ-finite
-  measures with `P i (A i) ≤ 1`.
 
 ## Implementation notes
 
 The definition, the products and the uniformly integrable densities are adapted from
-`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/UniformAbsolutelyContinuous.lean`, and the
-local form from `EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/PiSmallSets.lean`, both
-in `RemyDegenne/evalues_research` at commit `6db2ef6`. The definition there compares two families
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/UniformAbsolutelyContinuous.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The definition there compares two families
 `μ i`, `ν i` with the same index, which is a stronger property. Here the members of `R` are not
 paired with those of `S`, so the proof for products goes through the products `P₁.prod Q₂` of a
-member of `S₁` and a member of `R₂`. The local form is there for probability measures `P i`, finite
-`ρ i (A i)`, finite and nonzero `θ i` and one `η`.
+member of `S₁` and a member of `R₂`.
 -/
 
 public section
@@ -192,54 +184,6 @@ section Products
 
 variable {S₁ R₁ : Set (Measure α)} {S₂ R₂ : Set (Measure β)}
 
-/-- If the points `x` with `t ≤ ν {y | (x, y) ∈ s}` have `μ`-measure at most `a / 2`, then `a / 2`
-times the `ν`-measure of the points `y` with `a ≤ μ {x | (x, y) ∈ s}` is at most `t * μ univ`. -/
-private lemma half_mul_measure_le_mul_measure_univ {μ : Measure α} {ν : Measure β} [SFinite μ]
-    [SFinite ν] {s : Set (α × β)} (hs : MeasurableSet s) {a t : ℝ≥0∞} (ha : a ≠ ∞)
-    (h : μ {x | t ≤ ν (Prod.mk x ⁻¹' s)} ≤ a / 2) :
-    a / 2 * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)} ≤ t * μ univ := by
-  set A : Set α := {x | t ≤ ν (Prod.mk x ⁻¹' s)}
-  have hA : MeasurableSet A :=
-    measurableSet_le measurable_const (measurable_measure_prodMk_left hs)
-  -- Remove from `s` the points whose first coordinate is in `A`.
-  have hs' : MeasurableSet (s \ Prod.fst ⁻¹' A) := hs.diff (measurable_fst hA)
-  calc a / 2 * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)}
-  _ ≤ a / 2 * ν {y | a / 2 ≤ μ ((fun x ↦ (x, y)) ⁻¹' (s \ Prod.fst ⁻¹' A))} := by
-    gcongr a / 2 * ν ?_
-    intro y hy
-    rw [mem_ofPred_eq] at hy ⊢
-    calc a / 2
-    _ = a - a / 2 := (ENNReal.sub_half ha).symm
-    _ ≤ μ ((fun x ↦ (x, y)) ⁻¹' s) - μ A := tsub_le_tsub hy h
-    _ ≤ μ ((fun x ↦ (x, y)) ⁻¹' s \ A) := le_measure_sdiff
-  _ ≤ ∫⁻ y, μ ((fun x ↦ (x, y)) ⁻¹' (s \ Prod.fst ⁻¹' A)) ∂ν :=
-    mul_meas_ge_le_lintegral (measurable_measure_prodMk_right hs') _
-  _ = ∫⁻ x, ν (Prod.mk x ⁻¹' (s \ Prod.fst ⁻¹' A)) ∂μ := by
-    rw [← Measure.prod_apply_symm hs', Measure.prod_apply hs']
-  _ ≤ ∫⁻ _, t ∂μ := by
-    refine lintegral_mono fun x ↦ ?_
-    by_cases hx : x ∈ A
-    · simp [preimage_sdiff, preimage_preimage, hx]
-    · exact (measure_mono (preimage_mono sdiff_subset)).trans (not_le.1 (notMem_ofPred_iff.1 hx)).le
-  _ = t * μ univ := lintegral_const t
-
-/-- The product measure of a measurable set `s` is at most `μ univ` times the `ν`-measure of the
-points `y` with `a ≤ μ {x | (x, y) ∈ s}`, plus `a * ν univ`. -/
-private lemma prod_le_measure_univ_mul_add_mul_measure_univ {μ : Measure α} {ν : Measure β}
-    [SFinite μ] [SFinite ν] {s : Set (α × β)} (hs : MeasurableSet s) (a : ℝ≥0∞) :
-    μ.prod ν s ≤ μ univ * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)} + a * ν univ := by
-  have hm : Measurable fun y ↦ μ ((fun x ↦ (x, y)) ⁻¹' s) := measurable_measure_prodMk_right hs
-  set B : Set β := {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)}
-  have hB : MeasurableSet B := measurableSet_le measurable_const hm
-  calc μ.prod ν s
-  _ = ∫⁻ y, μ ((fun x ↦ (x, y)) ⁻¹' s) ∂ν := Measure.prod_apply_symm hs
-  _ ≤ ∫⁻ y, B.indicator (fun _ ↦ μ univ) y + a ∂ν := by
-    refine lintegral_mono fun y ↦ ?_
-    by_cases hy : y ∈ B
-    · simpa [hy] using le_add_right (measure_mono (subset_univ _))
-    · simpa [hy] using (not_le.1 (notMem_ofPred_iff.1 hy)).le
-  _ = μ univ * ν B + a * ν univ := by simp [lintegral_add_right, lintegral_indicator_const hB]
-
 /-- **Products of two uniformly absolutely continuous sets of measures.** Let `S₁` and `S₂` be sets
 of measures of bounded mass (for example of probability measures) and let the members of `R₂` be
 s-finite. If `S₁` and `S₂` are uniformly absolutely continuous with respect to `R₁` and `R₂`, then
@@ -280,12 +224,15 @@ theorem UniformlyAC.prod (h₁ : UniformlyAC S₁ R₁) (h₂ : UniformlyAC S₂
       rw [← Measure.prod_apply hs]
       exact hR _ (mem_image2_of_mem hQ₁ hQ₂)
     calc a / 2 * Q₂ B
-    _ ≤ t * P₁ univ := half_mul_measure_le_mul_measure_univ hs ENNReal.coe_ne_top hP₁A
+    _ ≤ (a - P₁ {x | t ≤ Q₂ (Prod.mk x ⁻¹' s)}) * Q₂ B := by
+      gcongr
+      exact (ENNReal.sub_half ENNReal.coe_ne_top).ge.trans (tsub_le_tsub_left hP₁A _)
+    _ ≤ t * P₁ univ := Measure.tsub_mul_measure_le_mul_measure_univ hs a t
     _ ≤ t * (C₁ + C₂) := by gcongr; exact (hC₁ P₁ hP₁).trans le_self_add
     _ ≤ a / 2 * δ₂ := htδ.le
   -- Step 3: the measure of `s` under `P₁.prod P₂`.
   calc P₁.prod P₂ s
-  _ ≤ P₁ univ * P₂ B + a * P₂ univ := prod_le_measure_univ_mul_add_mul_measure_univ hs a
+  _ ≤ P₁ univ * P₂ B + a * P₂ univ := Measure.prod_apply_le_mul_measure_add_symm hs a
   _ ≤ C₁ * a + a * C₂ := by gcongr; exacts [hC₁ P₁ hP₁, hC₂ P₂ hP₂]
   _ = a * (C₁ + C₂) := by ring
   _ ≤ ε := haε.le
@@ -363,91 +310,5 @@ theorem UniformlyAC.pi [Fintype ι] {γ : ι → Type*} [∀ i, MeasurableSpace 
     exact ⟨Q', hQ'R, (he Q' fun i ↦ hR i _ (hQ'R i (mem_univ i))).symm⟩
 
 end Products
-
-/-! ### The local form on boxes -/
-
-/-- **Small sets and bounded densities.** Let `P` be a measure with a Lebesgue decomposition with
-respect to `ρ` and let `A` be a measurable set with `P A ≤ 1`. If every measurable subset of `A` of
-`ρ`-measure at most `θ` has `P`-measure at most `η`, then `A` has a measurable subset `D` with
-`P (A \ D) ≤ η` such that `P` has on `D` a density with respect to `ρ` that is at most `θ⁻¹`. -/
-theorem exists_measure_sdiff_le_restrict_eq_withDensity {P ρ : Measure α}
-    [P.HaveLebesgueDecomposition ρ] {A : Set α} (hA : MeasurableSet A) (hPA : P A ≤ 1)
-    {θ η : ℝ≥0∞} (h : ∀ B ⊆ A, MeasurableSet B → ρ B ≤ θ → P B ≤ η) :
-    ∃ D ⊆ A, MeasurableSet D ∧ P (A \ D) ≤ η ∧
-      ∃ g : α → ℝ≥0∞, Measurable g ∧ (∀ x, g x ≤ θ⁻¹) ∧ P.restrict D = ρ.withDensity g := by
-  have hf : Measurable (P.rnDeriv ρ) := P.measurable_rnDeriv ρ
-  -- `N` is null for the singular part of `P`, and its complement is null for `ρ`.
-  obtain ⟨N, hN, hPN, hρN⟩ := P.mutuallySingular_singularPart ρ
-  have hD : MeasurableSet (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}) :=
-    (hA.inter hN).inter (measurableSet_le hf measurable_const)
-  refine ⟨_, inter_subset_left.trans inter_subset_left, hD, ?_, _, hf.indicator hD, fun x ↦ ?_, ?_⟩
-  · refine h _ sdiff_subset (hA.diff hD) ?_
-    have hsub : A \ (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}) ⊆
-        Nᶜ ∪ {x | θ⁻¹ ≤ P.rnDeriv ρ x} ∩ A := by grind
-    have hmarkov : θ⁻¹ * ρ ({x | θ⁻¹ ≤ P.rnDeriv ρ x} ∩ A) ≤ 1 := by
-      rw [← Measure.restrict_apply' hA]
-      exact (mul_meas_ge_le_lintegral hf _).trans ((P.setLIntegral_rnDeriv_le A).trans hPA)
-    calc ρ (A \ (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}))
-    _ ≤ ρ Nᶜ + ρ ({x | θ⁻¹ ≤ P.rnDeriv ρ x} ∩ A) :=
-      (measure_mono hsub).trans (measure_union_le _ _)
-    _ = ρ ({x | θ⁻¹ ≤ P.rnDeriv ρ x} ∩ A) := by rw [hρN, zero_add]
-    _ ≤ θ := by simpa using ENNReal.le_inv_iff_mul_le.2 ((mul_comm _ _).trans_le hmarkov)
-  · exact indicator_apply_le' (fun hx ↦ by simpa using hx.2) fun _ ↦ zero_le
-  · have hsing : (P.singularPart ρ).restrict (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}) = 0 :=
-      Measure.restrict_eq_zero.2 (measure_mono_null (fun x hx ↦ hx.1.2) hPN)
-    calc P.restrict (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹})
-    _ = (P.singularPart ρ + ρ.withDensity (P.rnDeriv ρ)).restrict
-        (A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}) := by rw [← P.haveLebesgueDecomposition_add ρ]
-    _ = ρ.withDensity ((A ∩ N ∩ {x | P.rnDeriv ρ x ≤ θ⁻¹}).indicator (P.rnDeriv ρ)) := by
-      rw [Measure.restrict_add, hsing, zero_add, restrict_withDensity hD, withDensity_indicator hD]
-
-/-- **Uniform absolute continuity of a product on a box, at one scale.** For `i` in a finite type,
-let `P i` and `ρ i` be σ-finite measures and let `A i` be measurable sets with `P i (A i) ≤ 1`,
-which is automatic for probability measures `P i`. If every measurable subset of `A i` of
-`ρ i`-measure at most `θ i` has `P i`-measure at most `η i`, then a subset `B` of the box of the
-`A i`, measurable or not, has measure at most `∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` under the
-product of the `P i`. For one `η` in place of the `η i`, the sum is `η` times the number of
-factors. -/
-theorem Measure.pi_le_sum_add_prod_inv_mul_pi [Fintype ι] {γ : ι → Type*}
-    [∀ i, MeasurableSpace (γ i)] {P ρ : ∀ i, Measure (γ i)} [∀ i, SigmaFinite (P i)]
-    [∀ i, SigmaFinite (ρ i)] {A : ∀ i, Set (γ i)} (hA : ∀ i, MeasurableSet (A i))
-    (hPA : ∀ i, P i (A i) ≤ 1) {θ η : ι → ℝ≥0∞}
-    (h : ∀ i, ∀ B ⊆ A i, MeasurableSet B → ρ i B ≤ θ i → P i B ≤ η i) {B : Set (∀ i, γ i)}
-    (hBA : B ⊆ univ.pi A) :
-    Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
-  classical
-  choose D hDA hD hDη g hg hgθ hPD using fun i ↦
-    exists_measure_sdiff_le_restrict_eq_withDensity (hA i) (hPA i) (h i)
-  have hsub : B ⊆ (⋃ i, univ.pi (Function.update A i (A i \ D i))) ∪ (B ∩ univ.pi D) := by
-    intro x hx
-    by_cases hxD : x ∈ univ.pi D
-    · exact .inr ⟨hx, hxD⟩
-    · obtain ⟨i, hi⟩ : ∃ i, x i ∉ D i := by simpa [mem_univ_pi] using hxD
-      refine .inl (mem_iUnion.2 ⟨i, fun j _ ↦ ?_⟩)
-      obtain rfl | hj := eq_or_ne j i
-      · simpa using ⟨hBA hx j (mem_univ j), hi⟩
-      · simpa [hj] using hBA hx j (mem_univ j)
-  -- Outside of the box of the `D i`, one coordinate is in `A i \ D i`.
-  have h_out (i : ι) : Measure.pi P (univ.pi (Function.update A i (A i \ D i))) ≤ η i := by
-    calc Measure.pi P (univ.pi (Function.update A i (A i \ D i)))
-    _ = ∏ j, P j (Function.update A i (A i \ D i) j) := Measure.pi_pi _ _
-    _ ≤ ∏ j, if j = i then η j else 1 := by
-      gcongr with j
-      obtain rfl | hj := eq_or_ne j i
-      · simpa using hDη j
-      · simpa [hj] using hPA j
-    _ = η i := by simp
-  -- On the box of the `D i`, the density of each `P i` is at most `(θ i)⁻¹`.
-  have h_in : Measure.pi P (B ∩ univ.pi D) ≤ (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
-    have (i : ι) : SigmaFinite ((ρ i).withDensity (g i)) := by rw [← hPD i]; infer_instance
-    rw [← Measure.restrict_apply' (.univ_pi hD), Measure.restrict_pi_pi, funext hPD,
-      TauCeti.pi_withDensity ρ hg, ← smul_eq_mul, ← smul_apply, ← withDensity_const]
-    exact withDensity_mono (.of_forall fun x ↦ Finset.prod_le_prod fun i _ ↦ hgθ i (x i)) B
-  calc Measure.pi P B
-  _ ≤ Measure.pi P (⋃ i, univ.pi (Function.update A i (A i \ D i)))
-      + Measure.pi P (B ∩ univ.pi D) := (measure_mono hsub).trans (measure_union_le _ _)
-  _ ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B := by
-    gcongr
-    exact (measure_iUnion_fintype_le _ _).trans (Finset.sum_le_sum fun i _ ↦ h_out i)
 
 end MeasureTheory

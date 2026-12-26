@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Measure.Prod
 
 /-!
-# Product measures, marginals and pairings with a constant
+# Product measures, bounds by sections, marginals and pairings with a constant
 
 ## Main statements
 
@@ -22,6 +22,13 @@ import TauCeti.MeasureTheory.Measure.Prod
   set has measure at least `c`, then the set has product measure at least `c` times the mass of
   the other factor. For probability measures, a high-probability event given each value of one
   coordinate is a high-probability event of the pair.
+* `MeasureTheory.Measure.prod_apply_le_mul_measure_add`,
+  `MeasureTheory.Measure.prod_apply_le_mul_measure_add_symm`: a measurable set has product measure
+  at most the mass of one factor times the measure of the points whose section has measure at least
+  `a`, plus `a` times the mass of the other factor.
+* `MeasureTheory.Measure.tsub_mul_measure_le_mul_measure_univ`: if the points `x` whose section of a
+  measurable set has `ν`-measure at least `t` have `μ`-measure `m`, then `a - m` times the
+  `ν`-measure of the points `y` whose section has `μ`-measure at least `a` is at most `t * μ univ`.
 * `MeasureTheory.Measure.prod_apply_ne_zero_iff`,
   `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: a product measure charges a measurable set
   exactly when the set of points whose slice of it is charged is charged.
@@ -38,9 +45,12 @@ import TauCeti.MeasureTheory.Measure.Prod
 
 ## Implementation notes
 
-The two lemmas on the diagonal are adapted from `pi_ne_eq_lintegral` and
-`lintegral_compl_singleton_pos` in `Ramdas2026Complete/Ram2026/Example3_11.lean` (commit
-`e49f1dd`) of the paper project `RemyDegenne/Ramdas2026Complete`.
+The bounds by the sections of large measure are adapted from the proof for products in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/UniformAbsolutelyContinuous.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The two lemmas on the diagonal are adapted from
+`pi_ne_eq_lintegral` and `lintegral_compl_singleton_pos` in
+`Ramdas2026Complete/Ram2026/Example3_11.lean` (commit `e49f1dd`) of the paper project
+`RemyDegenne/Ramdas2026Complete`.
 -/
 
 public section
@@ -80,6 +90,62 @@ lemma le_prod_apply_of_ae_le_symm {μ : Measure α} {ν : Measure β} [SFinite �
     (h : ∀ᵐ y ∂ν, c ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)) : c * ν univ ≤ μ.prod ν s := by
   rw [prod_apply_symm hs, ← lintegral_const]
   exact lintegral_mono_ae h
+
+/-- A measurable set `s` has product measure at most `ν univ` times the `μ`-measure of the points
+`x` whose section `{y | (x, y) ∈ s}` has `ν`-measure at least `a`, plus `a * μ univ`. -/
+lemma prod_apply_le_mul_measure_add {μ : Measure α} {ν : Measure β} [SFinite ν] {s : Set (α × β)}
+    (hs : MeasurableSet s) (a : ℝ≥0∞) :
+    μ.prod ν s ≤ ν univ * μ {x | a ≤ ν (Prod.mk x ⁻¹' s)} + a * μ univ := by
+  set A : Set α := {x | a ≤ ν (Prod.mk x ⁻¹' s)}
+  have hA : MeasurableSet A := measurableSet_le measurable_const (measurable_measure_prodMk_left hs)
+  calc μ.prod ν s
+  _ = ∫⁻ x, ν (Prod.mk x ⁻¹' s) ∂μ := prod_apply hs
+  _ ≤ ∫⁻ x, A.indicator (fun _ ↦ ν univ) x + a ∂μ := by
+    refine lintegral_mono fun x ↦ ?_
+    by_cases hx : x ∈ A
+    · simpa [hx] using le_add_right (measure_mono (subset_univ _))
+    · simpa [hx] using (not_le.1 (notMem_ofPred_iff.1 hx)).le
+  _ = ν univ * μ A + a * μ univ := by simp [lintegral_add_right, lintegral_indicator_const hA]
+
+/-- A measurable set `s` has product measure at most `μ univ` times the `ν`-measure of the points
+`y` whose section `{x | (x, y) ∈ s}` has `μ`-measure at least `a`, plus `a * ν univ`. -/
+lemma prod_apply_le_mul_measure_add_symm {μ : Measure α} {ν : Measure β} [SFinite μ] [SFinite ν]
+    {s : Set (α × β)} (hs : MeasurableSet s) (a : ℝ≥0∞) :
+    μ.prod ν s ≤ μ univ * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)} + a * ν univ := by
+  rw [← prod_swap, map_apply measurable_swap hs]
+  simpa only [preimage_preimage, Prod.swap_prod_mk] using
+    prod_apply_le_mul_measure_add (μ := ν) (ν := μ) (measurable_swap hs) a
+
+/-- For a measurable set `s`, let `m` be the `μ`-measure of the points `x` whose section
+`{y | (x, y) ∈ s}` has `ν`-measure at least `t`. Then the `ν`-measure of the points `y` whose
+section `{x | (x, y) ∈ s}` has `μ`-measure at least `a`, multiplied by `a - m`, is at most
+`t * μ univ`. -/
+lemma tsub_mul_measure_le_mul_measure_univ {μ : Measure α} {ν : Measure β} [SFinite μ] [SFinite ν]
+    {s : Set (α × β)} (hs : MeasurableSet s) (a t : ℝ≥0∞) :
+    (a - μ {x | t ≤ ν (Prod.mk x ⁻¹' s)}) * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)}
+      ≤ t * μ univ := by
+  set A : Set α := {x | t ≤ ν (Prod.mk x ⁻¹' s)}
+  have hA : MeasurableSet A := measurableSet_le measurable_const (measurable_measure_prodMk_left hs)
+  -- Remove from `s` the points whose first coordinate is in `A`.
+  have hs' : MeasurableSet (s \ Prod.fst ⁻¹' A) := hs.diff (measurable_fst hA)
+  calc (a - μ A) * ν {y | a ≤ μ ((fun x ↦ (x, y)) ⁻¹' s)}
+  _ ≤ (a - μ A) * ν {y | a - μ A ≤ μ ((fun x ↦ (x, y)) ⁻¹' (s \ Prod.fst ⁻¹' A))} := by
+    gcongr (a - μ A) * ν ?_
+    intro y hy
+    rw [mem_ofPred_eq] at hy ⊢
+    calc a - μ A
+    _ ≤ μ ((fun x ↦ (x, y)) ⁻¹' s) - μ A := tsub_le_tsub_right hy _
+    _ ≤ μ ((fun x ↦ (x, y)) ⁻¹' s \ A) := le_measure_sdiff
+  _ ≤ ∫⁻ y, μ ((fun x ↦ (x, y)) ⁻¹' (s \ Prod.fst ⁻¹' A)) ∂ν :=
+    mul_meas_ge_le_lintegral (measurable_measure_prodMk_right hs') _
+  _ = ∫⁻ x, ν (Prod.mk x ⁻¹' (s \ Prod.fst ⁻¹' A)) ∂μ := by
+    rw [← prod_apply_symm hs', prod_apply hs']
+  _ ≤ ∫⁻ _, t ∂μ := by
+    refine lintegral_mono fun x ↦ ?_
+    by_cases hx : x ∈ A
+    · simp [preimage_sdiff, preimage_preimage, hx]
+    · exact (measure_mono (preimage_mono sdiff_subset)).trans (not_le.1 (notMem_ofPred_iff.1 hx)).le
+  _ = t * μ univ := lintegral_const t
 
 /-- A product measure charges a measurable set `s` exactly when `μ` charges the set of points `x`
 whose slice `Prod.mk x ⁻¹' s` is charged by `ν`. -/
