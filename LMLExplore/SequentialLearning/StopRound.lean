@@ -25,6 +25,11 @@ sequence of rounds, they are the stopping time and the stopped history, both cut
 
 ## Main statements
 
+* `Learning.Hist.stopped_mem_iff`, `Learning.Hist.stopped_notMem_iff`: `S` stops along `h`, that is
+  `h.stopped S ∈ S`, if and only if some prefix of `h` belongs to `S`, and it does not if and only
+  if `h` belongs to `Learning.notStoppedSet S n`.
+* `Learning.Hist.stopped_history_mem_iff`: along the first `n` rounds of a sequence, `S` stops if
+  and only if its hitting time is at most `n`.
 * `Learning.Hist.stopRound_history`, `Learning.Hist.stopped_history`: for the history of the first
   `n` rounds of a sequence, they are `min n τ` and the history stopped at the time `n`, for the
   hitting time `τ` of `S`.
@@ -49,11 +54,15 @@ variable {𝓞 𝓐 𝓨 Ω : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 : Mea
 
 namespace Hist
 
-open scoped Classical in
 /-- The round at which the stopping rule `S` stops along the history `h` of `n` rounds: the smallest
 number of rounds of a prefix of `h` that belongs to `S`, and `n` if there is none. -/
 noncomputable def stopRound (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) : ℕ :=
-  Nat.find (p := fun m ↦ m = n ∨ truncHist m ⟨n, h⟩ ∈ S) ⟨n, .inl rfl⟩
+  hittingBtwn (fun m (x : Hist 𝓞 𝓐 𝓨 n) ↦ truncHist m ⟨n, x⟩) S 0 n h
+
+/-- The defining formula of `Learning.Hist.stopRound`. -/
+lemma stopRound_def (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) :
+    h.stopRound S = hittingBtwn (fun m (x : Hist 𝓞 𝓐 𝓨 n) ↦ truncHist m ⟨n, x⟩) S 0 n h :=
+  (rfl)
 
 /-- The prefix of the history `h` at which the stopping rule `S` stops, and `h` if there is none. -/
 noncomputable def stopped (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) :
@@ -65,19 +74,32 @@ lemma stopped_def (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 �
     h.stopped S = truncHist (h.stopRound S) ⟨n, h⟩ :=
   (rfl)
 
-lemma stopRound_le (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) : h.stopRound S ≤ n := by
-  classical
-  exact Nat.find_min' _ (.inl rfl)
+lemma stopRound_le (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) : h.stopRound S ≤ n :=
+  hittingBtwn_le h
 
 lemma stopRound_le_of_mem {m : ℕ} (hm : truncHist m ⟨n, h⟩ ∈ S) : h.stopRound S ≤ m := by
-  classical
-  exact Nat.find_min' _ (.inr hm)
+  rcases le_total m n with hmn | hmn
+  · exact hittingBtwn_le_of_mem (Nat.zero_le m) hmn hm
+  · exact (stopRound_le S h).trans hmn
+
+/-- The stopping rule `S` stops along `h` if and only if some prefix of `h` belongs to `S`. -/
+lemma stopped_mem_iff : h.stopped S ∈ S ↔ ∃ m ≤ n, truncHist m ⟨n, h⟩ ∈ S := by
+  rw [stopped_def]
+  refine ⟨fun hS ↦ ⟨_, stopRound_le S h, hS⟩, fun ⟨m, hm, hS⟩ ↦ ?_⟩
+  rw [stopRound_def]
+  exact hittingBtwn_mem_set (u := fun m (x : Hist 𝓞 𝓐 𝓨 n) ↦ truncHist m ⟨n, x⟩)
+    ⟨m, ⟨Nat.zero_le m, hm⟩, hS⟩
+
+/-- The stopping rule `S` does not stop along `h` if and only if `h` belongs to
+`notStoppedSet S n`. -/
+lemma stopped_notMem_iff : h.stopped S ∉ S ↔ h ∈ notStoppedSet S n := by
+  simp only [stopped_mem_iff, mem_notStoppedSet_iff, not_exists, not_and]
+  exact forall₂_congr fun m hm ↦ by rw [truncHist_mk_of_le hm]
 
 /-- The stopping rule stops along `h`, or the round `h.stopRound S` is the last one. -/
 lemma stopRound_eq_or_stopped_mem (S : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (h : Hist 𝓞 𝓐 𝓨 n) :
-    h.stopRound S = n ∨ h.stopped S ∈ S := by
-  classical
-  exact Nat.find_spec (p := fun m ↦ m = n ∨ truncHist m ⟨n, h⟩ ∈ S) ⟨n, .inl rfl⟩
+    h.stopRound S = n ∨ h.stopped S ∈ S :=
+  (stopRound_le S h).eq_or_lt.imp_right hittingBtwn_mem_set_of_hittingBtwn_lt
 
 /-- The stopped prefix of `h` has `h.stopRound S` rounds. -/
 @[simp]
@@ -91,6 +113,12 @@ lemma stopped_eq_of_notMem (hS : h.stopped S ∉ S) : h.stopped S = ⟨n, h⟩ :
   exact truncHist_of_le le_rfl
 
 /-! ### Along a sequence of rounds -/
+
+/-- Along the first `n` rounds of a sequence, a stopping rule stops if and only if its hitting time
+is at most `n`. -/
+lemma stopped_history_mem_iff {ω : Ω} :
+    (history O X Y n ω).stopped S ∈ S ↔ hittingAfter (sigmaHistory O X Y) S 0 ω ≤ n := by
+  rw [← not_iff_not, stopped_notMem_iff, history_mem_notStoppedSet_iff, not_le]
 
 /-- Along the first `n` rounds of a sequence, a stopping rule stops at the time `min n τ`, for its
 hitting time `τ`. -/
@@ -120,8 +148,7 @@ lemma stopped_history (O : ℕ → Ω → 𝓞) (X : ℕ → Ω → 𝓐) (Y : �
     (history O X Y n ω).stopped S =
       stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) n ω := by
   rw [stopped_def, truncHist_mk_history_of_le (stopRound_le _ _), stoppedProcess]
-  exact congrArg (fun m : WithTop ℕ ↦ sigmaHistory O X Y m.untopA ω)
-    (stopRound_history O X Y S n ω)
+  rw [← Nat.cast_withTop, ← stopRound_history, WithTop.untopA_natCast]
 
 /-! ### The rounds after the stop play no role -/
 
@@ -152,9 +179,8 @@ lemma stopped_congr (heq : truncHist (h.stopRound S) ⟨n, h'⟩ = h.stopped S) 
 
 @[fun_prop]
 lemma measurable_stopRound (hS : MeasurableSet S) :
-    Measurable (stopRound S : Hist 𝓞 𝓐 𝓨 n → ℕ) := by
-  classical
-  exact measurable_find _ fun m ↦ (MeasurableSet.const _).union (measurable_truncHist_mk n m hS)
+    Measurable (stopRound S : Hist 𝓞 𝓐 𝓨 n → ℕ) :=
+  measurable_hittingBtwn (fun m ↦ measurable_truncHist_mk n m) hS
 
 @[fun_prop]
 lemma measurable_stopped (hS : MeasurableSet S) :
