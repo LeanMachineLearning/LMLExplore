@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Algebra.BigOperators.Perm
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.DominatedConvergence
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Prod
@@ -37,6 +38,12 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 `2 * (R (A ×ˢ B) - R_X (A) * R_Y (B))` of the independence score of [Ram26, Example 5.3], where
 `R_X` and `R_Y` are the marginals of `R`.
 
+For functions `φ k` with values in `[0, 1]`, the product of the `φ k (x i)` over `m` independent
+coordinates `x i` of law `μ` has mean `(∫⁻ φ k ∂μ) ^ m`. When the sum over `k` of these powers is
+finite, these products tend to `0` almost surely. One event of `m` coordinates, that these products
+do not tend to `0`, is thus null for all such `μ`, and its mass for every finite measure `μ` is at
+least the upper limit of the powers.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_pi_fin_two`:
@@ -45,6 +52,10 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
   the integrals of `u` and `v`.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
   to finite types, is `∑ k, g k * ∏ i, μ i (φ i ⁻¹' {k i})`.
+* `MeasureTheory.exists_measurableSet_pi_eq_zero_and_limsup_lintegral_pow_le`: for measurable
+  `φ k ≤ 1`, one measurable set of points of `ι → α` is null under the product of copies of every
+  σ-finite `μ` with `∑' k, (∫⁻ φ k ∂μ) ^ card ι < ∞`, and has mass at least the upper limit of
+  `(∫⁻ φ k ∂μ) ^ card ι` under the product of copies of every finite `μ`.
 * `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
   of the coordinates selected by an embedding `e` has the integral it has under the product of the
   selected factors.
@@ -66,6 +77,9 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 `integral_sub_mul_sub_pi_fin_two` and `integral_indicator_sub_mul_indicator_sub_pi_fin_two` are
 adapted from `integral_independenceScore` in `Ram2026/Example5_3.lean` (commit `8f331f5`) in the
 paper project `RemyDegenne/Ramdas2026Complete`.
+`exists_measurableSet_pi_eq_zero_and_limsup_lintegral_pow_le` is adapted from
+`EValuesResearch/Results/DelayCertificates/IntegerScales.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where it is a step of a proof for two coordinates.
 
 ## References
 
@@ -117,6 +131,30 @@ lemma lintegral_pi_comp_eq_sum {ι : Type*} [Fintype ι] [DecidableEq ι] {Ω κ
     ext e
     simp [funext_iff]
   rw [hpre, Measure.pi_pi]
+
+open Filter in
+/-- **One event of several independent coordinates from functions with summable powers of the
+means.** Let `φ k` be measurable functions on `α` with values in `[0, 1]`, and `ι` a finite type.
+There is a measurable set `B` of points of `ι → α` that is null under the product of copies of every
+σ-finite measure `μ` for which the sum of the powers `(∫⁻ φ k ∂μ) ^ card ι` is finite, and whose
+mass under the product of copies of every finite measure `μ` is at least the upper limit of these
+powers. The set does not depend on `μ`. -/
+theorem exists_measurableSet_pi_eq_zero_and_limsup_lintegral_pow_le {φ : ℕ → α → ℝ≥0∞}
+    (hφ : ∀ k, Measurable (φ k)) (hφ1 : ∀ k, φ k ≤ 1) (ι : Type*) [Fintype ι] :
+    ∃ B : Set (ι → α), MeasurableSet B ∧
+      (∀ (μ : Measure α) [SigmaFinite μ], ∑' k, (∫⁻ x, φ k x ∂μ) ^ Fintype.card ι ≠ ∞ →
+        Measure.pi (fun _ : ι ↦ μ) B = 0) ∧
+      ∀ (μ : Measure α) [IsFiniteMeasure μ],
+        limsup (fun k ↦ (∫⁻ x, φ k x ∂μ) ^ Fintype.card ι) atTop ≤
+          Measure.pi (fun _ : ι ↦ μ) B := by
+  have h (μ : Measure α) [SigmaFinite μ] (k : ℕ) :
+      ∫⁻ z, ∏ i : ι, φ k (z i) ∂Measure.pi (fun _ : ι ↦ μ) = (∫⁻ x, φ k x ∂μ) ^ Fintype.card ι := by
+    simpa using TauCeti.lintegral_fintype_prod_eq_prod (fun _ : ι ↦ μ) fun _ ↦ hφ k
+  obtain ⟨B, hB, hB0, hBlim⟩ := exists_measurableSet_measure_eq_zero_and_limsup_lintegral_le
+    (φ := fun k (z : ι → α) ↦ ∏ i, φ k (z i)) (fun k ↦ by fun_prop)
+    fun k z ↦ Finset.prod_le_one fun i _ ↦ hφ1 k (z i)
+  refine ⟨B, hB, fun μ _ hμ ↦ hB0 _ (by simpa only [h μ] using hμ), fun μ _ ↦ ?_⟩
+  simpa only [h μ] using hBlim (Measure.pi fun _ : ι ↦ μ)
 
 /-- Under a product of probability measures, the integral of a function of the coordinates selected
 by an embedding `e` of index types is its integral under the product of the selected factors. -/

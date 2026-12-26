@@ -6,9 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EDetector.AverageRunLength
+public import LMLExplore.EValues.EDetector.SureCertificate
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.Probability.UniformOn
+import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EDetector.Detectability
+import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
@@ -36,6 +39,13 @@ length is at least `γ`; all other values, and all values after the change, lead
 at most `2` observations in expectation. The average run length is thus carried by an event of
 small probability, and these alarms do not satisfy the fixed-horizon bounds at every scale.
 
+There is no sure certificate for this null and the alternative `Q`: no event of finitely many
+observations separates `Q` from the null, since its probability under `Q ^ n` is at most the
+supremum over `k` of its probabilities under `P_k ^ n`. The null is countable. By
+`ProbabilityTheory.hasSureCertificate_iff_exists_le_robustARL`, for a null that is finite, or whose
+laws are absolutely continuous with respect to one of finitely many of its laws, alarms with average
+run lengths at least `γ` and bounded delays do give a sure certificate.
+
 ## Main statements
 
 * `ProbabilityTheory.exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond`:
@@ -47,6 +57,10 @@ small probability, and these alarms do not satisfy the fixed-horizon bounds at e
 * `ProbabilityTheory.not_exists_tendsto_lordenDelay_div_prod_infinitePi_uniformOn_cond`: for every
   probability measure `ν`, no family of fixed-horizon ARL-valid alarms has a robust Lorden delay
   under `Q` of order `o(γ)`.
+* `ProbabilityTheory.measure_pi_le_iSup_prod_infinitePi_uniformOn_cond`,
+  `ProbabilityTheory.not_hasSureCertificate_prod_infinitePi_uniformOn_cond`: for every probability
+  measure `ν`, no measurable event of finitely many observations separates `Q` from the laws `P_k`,
+  and there is no sure certificate.
 
 ## Implementation notes
 
@@ -55,10 +69,16 @@ The alarms are adapted from `Ramdas2026Complete/Ram2026/Example4_21.lean` in
 `𝓨 = [0, 1]` and `J` is `⌊1 / Y⌋ - 1`. Here `J` is any function with positive probabilities, and for
 `𝓨 = [0, 1]` it comes from the representation of a geometric law as an image of the uniform law.
 
+The absence of a sure certificate is adapted from
+`EValuesResearch/Results/DelayCertificates/FixedBit.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
+
 ## References
 
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026: Note 65, Section 1.
 -/
 
 public section
@@ -389,6 +409,16 @@ theorem exists_le_lintegral_lt_lordenDelay_le_two_prod_infinitePi_uniformOn_cond
   refine fun h ↦ (geometricMeasure_real_singleton_pos hp0 hp1 j).ne' ?_
   rw [measureReal_def, h, ENNReal.toReal_zero]
 
+/-- The conditional law of the product of a probability measure and of independent fair bits given
+that the `k`-th bit is `1` is a probability measure. -/
+private lemma isProbabilityMeasure_prod_infinitePi_uniformOn_cond (ν : Measure 𝓨)
+    [IsProbabilityMeasure ν] (k : ℕ) : IsProbabilityMeasure
+      (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
+        {x | x.2 k = true}] :=
+  cond_isProbabilityMeasure (by
+    rw [prod_infinitePi_uniformOn_setOf_snd_eq_true]
+    simp)
+
 /-- **No detection with fixed-horizon validity** [Ram26, Example 4.21]. Let `Q` be the product of a
 probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`, and let the pre-change
 laws be the conditional laws `Q[|{x | x.2 k = true}]`, `k : ℕ`. No family of alarms that are
@@ -405,12 +435,50 @@ theorem not_exists_tendsto_lordenDelay_div_prod_infinitePi_uniformOn_cond (ν : 
           (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
             {x | x.2 k = true}])
         (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))) /
-          ENNReal.ofReal γ) atTop (𝓝 0) := by
-  refine fun h ↦ ((bipolarRate_pos_iff_exists_tendsto_lordenDelay_div ?_ _).2 h).ne'
+          ENNReal.ofReal γ) atTop (𝓝 0) :=
+  fun h ↦ ((bipolarRate_pos_iff_exists_tendsto_lordenDelay_div
+    (forall_mem_range.2 (isProbabilityMeasure_prod_infinitePi_uniformOn_cond ν)) _).2 h).ne'
     (bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero ν)
-  rintro _ ⟨k, rfl⟩
-  exact cond_isProbabilityMeasure (by
-    rw [prod_infinitePi_uniformOn_setOf_snd_eq_true]
-    simp)
+
+/-- **No event separates the fair bits from the laws with one fixed bit** [Ram26, Example 4.21]. Let
+`Q` be the product of a probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`.
+The probability under `Q ^ n` of a measurable event of `n` observations is at most the supremum
+over `k : ℕ` of its probabilities under the `n`-fold products of the conditional laws
+`Q[|{x | x.2 k = true}]`. -/
+theorem measure_pi_le_iSup_prod_infinitePi_uniformOn_cond (ν : Measure 𝓨) [IsProbabilityMeasure ν]
+    {n : ℕ} {B : Set (Fin n → 𝓨 × (ℕ → Bool))} (hB : MeasurableSet B) :
+    Measure.pi (fun _ : Fin n ↦
+        ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))) B ≤
+      ⨆ k : ℕ, Measure.pi (fun _ : Fin n ↦
+        (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
+          {x | x.2 k = true}]) B := by
+  have := isProbabilityMeasure_prod_infinitePi_uniformOn_cond ν
+  rcases eq_or_ne n 0 with rfl | hn
+  · -- all the laws of an empty sample are equal
+    refine le_iSup_of_le 0 (le_of_eq ?_)
+    rw [Measure.pi_of_empty, Measure.pi_of_empty]
+  · -- `Q` is in the i.i.d. saturation of the null, of bipolar rate zero
+    have hsat := (bipolarRate_eq_zero_iff_mem_iidSaturation _
+      (forall_mem_range.2 fun k ↦ prob_le_one)).1
+      (bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero ν)
+    refine (measure_le_iSup_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hsat).2 n hn)
+      hB).trans_eq ?_
+    rw [sampleNull_def, iSup_image, iSup_range]
+
+/-- **No sure certificate for the laws with one fixed bit** [EVR26, Note 65, Theorem 1.2 (ii)]. Let
+`Q` be the product of a probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`.
+There is no sure certificate for the null of the conditional laws `Q[|{x | x.2 k = true}]`, `k : ℕ`,
+and the alternative `Q`. -/
+theorem not_hasSureCertificate_prod_infinitePi_uniformOn_cond (ν : Measure 𝓨)
+    [IsProbabilityMeasure ν] :
+    ¬ HasSureCertificate
+      (range fun k : ℕ ↦ (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
+        {x | x.2 k = true}])
+      {ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))} := by
+  rw [hasSureCertificate_def]
+  rintro ⟨B, hB, hnull, hpos⟩
+  obtain ⟨n, hn⟩ := hpos _ (mem_singleton _)
+  refine hn (nonpos_iff_eq_zero.1 ((measure_pi_le_iSup_prod_infinitePi_uniformOn_cond ν
+    (hB n)).trans (iSup_le fun k ↦ (hnull n _ (mem_range_self k)).le)))
 
 end ProbabilityTheory

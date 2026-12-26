@@ -52,6 +52,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
+* `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: an event of an independent
+  point, of a given law, and of time `n` of `Filtration.piLT` has for probability the integral of
+  one function of `n` terms, for all sequences of independent observations.
 * `MeasureTheory.infinitePi_initSeg_preimage_singleton`: the mass of a cylinder of the first `n`
   terms is the product of the masses of its terms.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
@@ -90,6 +93,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
   `a` are functions of the first `n ≥ a + L` terms, so that a function measurable at time `L` of
   `Filtration.piLT`, read after the shift by `a`, is measurable at time `n`.
+* `MeasureTheory.measurable_piLT_appendSeq`: the first `k + n` terms of `appendSeq x y`, for a tuple
+  `x` of length `k`, are functions of `x` and of the first `n` terms of `y`.
 * `MeasureTheory.indepFun_initSeg_shift_iterate`: the first `t` terms are independent of the
   terms after them.
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
@@ -133,6 +138,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 `Filtration.piLE`. For `Filtration.piLT` it covers time `0`, at which no term has been seen and the
 derivative is the empty product `1`, and the laws of the terms may differ.
 
+`MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi` is adapted from
+`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`, where it is a step of a proof.
+
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
@@ -173,6 +182,26 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   exact ⟨B, hB, fun μ _ ↦
     ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
+
+/-- **An event of an independent point and of the first `n` terms.** Let `A` be an event of a point
+of a measurable space `Θ`, of law `ρ`, and of time `n` of `Filtration.piLT`, for a sequence of
+independent terms that is independent of the point. Some measurable function `φ ≤ 1` of `n` terms
+has for integral under the law of the first `n` terms the probability of `A`, for every sequence of
+independent terms. -/
+lemma exists_measurable_lintegral_pi_eq_prod_infinitePi {Θ : Type*} {mΘ : MeasurableSpace Θ}
+    (ρ : Measure Θ) [IsZeroOrProbabilityMeasure ρ] {n : ℕ} {A : Set (Θ × (ℕ → 𝓧))}
+    (hA : MeasurableSet[mΘ.prod (Filtration.piLT n)] A) :
+    ∃ φ : (Fin n → 𝓧) → ℝ≥0∞, Measurable φ ∧ φ ≤ 1 ∧
+      ∀ (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)],
+        ∫⁻ x, φ x ∂Measure.pi (fun i : Fin n ↦ μ i) = ρ.prod (Measure.infinitePi μ) A := by
+  -- `A` is the preimage of an event `B` of the past and of the first `n` terms
+  rw [Filtration.piLT_eq_comap_initSeg, ← MeasurableSpace.comap_id (m := mΘ),
+    ← MeasurableSpace.comap_prodMap] at hA
+  obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
+  refine ⟨fun x ↦ ρ ((·, x) ⁻¹' B), measurable_measure_prodMk_right hB, fun x ↦ prob_le_one,
+    fun μ _ ↦ ?_⟩
+  rw [((MeasurePreserving.id ρ).prod (measurePreserving_initSeg μ n)).measure_preimage
+    hB.nullMeasurableSet, Measure.prod_apply_symm hB]
 
 /-- **The mass of a cylinder.** Under a product of probability measures `μ k`, the first `n` terms
 are equal to `c` with probability `∏ i, μ i {c i}`. -/
@@ -262,6 +291,18 @@ lemma measurable_piLT_shift_iterate {a L n : ℕ} (hn : a + L ≤ n) :
   refine Filtration.measurable_piLT_iff.2 fun i hi ↦ ?_
   simp only [shift_iterate_apply]
   exact Filtration.measurable_piLT_apply (by omega)
+
+/-- The first `k + n` terms of the sequence `appendSeq x y`, for a tuple `x` of length `k`, are
+measurable functions of `x` and of the first `n` terms of `y`. -/
+lemma measurable_piLT_appendSeq (k n : ℕ) :
+    Measurable[MeasurableSpace.pi.prod (Filtration.piLT n), Filtration.piLT (k + n)]
+      fun p : (Fin k → 𝓧) × (ℕ → 𝓧) ↦ appendSeq p.1 p.2 := by
+  refine Filtration.measurable_piLT_iff.2 fun i hi ↦ ?_
+  by_cases hik : i < k
+  · simp only [appendSeq_of_lt _ _ hik]
+    exact (measurable_pi_apply _).comp measurable_fst
+  · simp only [appendSeq_of_le _ _ (not_lt.1 hik)]
+    exact (Filtration.measurable_piLT_apply (by omega)).comp measurable_snd
 
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :

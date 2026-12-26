@@ -10,6 +10,7 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.MeasureTheory.Function.EssSup
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
 
 /-!
@@ -90,6 +91,11 @@ robust average run length of [Ram26, Definition 4.1].
 * `ProbabilityTheory.lintegral_toENNReal_appendSeq_sub_le_div`: an alarm raised at the latest at the
   end of the first block of `m` post-change observations in `B` has conditional expected delay at
   most `m / Q ^ m (B)`.
+* `ProbabilityTheory.ae_lintegral_appendSeq_sub_le_lordenDelay`,
+  `ProbabilityTheory.ae_one_sub_lordenDelay_div_le_measure_le`: given almost every tuple of
+  pre-change observations, the expected delay is at most the robust Lorden delay `J` and, for a
+  measurable alarm and a probability measure `Q`, the alarm is raised at most `n` observations after
+  the change with probability at least `1 - J / (n + 1)`.
 
 ## Implementation notes
 
@@ -107,7 +113,10 @@ adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
 the calibration of its average run lengths are separate.
 `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast` is adapted from
 `EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`, where the scale is `c`.
+commit `6db2ef6`, where the scale is `c`, and
+`ProbabilityTheory.ae_one_sub_lordenDelay_div_le_measure_le` from
+`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` at the same commit, where it is a
+step of a proof.
 
 ## References
 
@@ -464,6 +473,39 @@ theorem lintegral_le_lordenDelay (hP₁ : P₁ ∈ S₁) :
     funext fun x ↦ by simp
   refine le_of_eq_of_le ?_ (lordenDelay_le_iff.1 le_rfl P₁ hP₁ 0)
   rw [h0, Measure.pi_of_empty, essSup_const']
+
+/-- For a pre-change law `P ∈ S₁` and almost every tuple `x ∼ P^{⊗k}` of pre-change observations,
+the conditional expected delay given `x` is at most the robust Lorden delay. -/
+theorem ae_lintegral_appendSeq_sub_le_lordenDelay (hP₁ : P₁ ∈ S₁) (k : ℕ) :
+    ∀ᵐ x ∂Measure.pi (fun _ : Fin k ↦ P₁),
+      ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+        lordenDelay A S₁ Q := by
+  filter_upwards [ENNReal.ae_le_essSup fun x : Fin k → 𝓧 ↦
+    ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q] with x hx
+  exact hx.trans (lordenDelay_le_iff.1 le_rfl P₁ hP₁ k)
+
+/-- **A bounded delay makes an alarm soon after the change likely.** For a measurable alarm time
+`A`, a pre-change law `P ∈ S₁`, a probability measure `Q` and almost every tuple `x ∼ P^{⊗k}` of
+pre-change observations, the probability that the alarm is raised at most `n` observations after the
+change to `Q` is at least `1 - J / (n + 1)`, with `J` the robust Lorden delay. -/
+theorem ae_one_sub_lordenDelay_div_le_measure_le (hA : Measurable A) (hP₁ : P₁ ∈ S₁)
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] (k n : ℕ) :
+    ∀ᵐ x ∂Measure.pi (fun _ : Fin k ↦ P₁), 1 - lordenDelay A S₁ Q / (n + 1) ≤
+      Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) ≤ (k + n : ℕ)} := by
+  filter_upwards [ae_lintegral_appendSeq_sub_le_lordenDelay hP₁ k] with x hx
+  have hm : Measurable fun y ↦ A (appendSeq x y) - (k : WithTop ℕ) :=
+    (measurable_of_countable fun t : WithTop ℕ ↦ t - (k : WithTop ℕ)).comp
+      (hA.comp ((measurable_appendSeq k).comp measurable_prodMk_left))
+  calc 1 - lordenDelay A S₁ Q / (n + 1)
+  _ ≤ 1 - (∫⁻ y, ENat.toENNReal (A (appendSeq x y) - (k : WithTop ℕ))
+        ∂Measure.infinitePi fun _ : ℕ ↦ Q) / (n + 1) := by
+    simp only [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
+    gcongr
+  _ ≤ Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) - (k : WithTop ℕ) ≤ n} := by
+    simpa using measure_univ_sub_lintegral_toENNReal_div_le
+      (μ := Measure.infinitePi fun _ : ℕ ↦ Q) hm.aemeasurable n
+  _ = Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) ≤ (k + n : ℕ)} := by
+    simp only [tsub_le_iff_left, Nat.cast_add]
 
 /-- The robust Lorden delay is monotone in the null. -/
 @[gcongr]
