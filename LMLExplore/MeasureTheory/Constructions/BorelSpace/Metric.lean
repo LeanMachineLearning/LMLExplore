@@ -29,8 +29,8 @@ parameter `t` of a separable space, the supremum of the norms `‖f t x‖` is a
 * `MeasureTheory.tendsto_measure_closedBall_nat`: `μ (closedBall x M) → μ univ` as `M → ∞`.
 * `MeasureTheory.exists_measure_univ_lt_measure_closedBall_add`: a finite measure gives a mass
   more than `μ univ - δ` to some closed ball `closedBall x M`, `M : ℕ`.
-* `measurable_ciSup_norm_of_continuous`: the supremum of the norms of a family of measurable
-  functions that is continuous in the parameter is measurable.
+* `MeasureTheory.measurable_ciSup_norm_of_continuous`: the supremum of the norms of a family of
+  measurable functions that is continuous in the parameter is measurable.
 
 ## Implementation notes
 
@@ -44,6 +44,8 @@ public section
 open Set Filter Metric
 
 open scoped ENNReal Topology
+
+namespace MeasureTheory
 
 /-- **The supremum of the norms of a continuous family of measurable functions is measurable.** The
 functions `f t` are measurable, with `t ↦ f t x` continuous for every `x` on a separable space of
@@ -63,8 +65,6 @@ theorem measurable_ciSup_norm_of_continuous {X T E : Type*} [MeasurableSpace X] 
     simp
   rw [h']
   exact h.ennreal_toReal
-
-namespace MeasureTheory
 
 variable {α : Type*} [PseudoMetricSpace α] [MeasurableSpace α]
 
