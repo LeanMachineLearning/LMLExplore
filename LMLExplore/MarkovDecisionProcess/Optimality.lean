@@ -17,8 +17,8 @@ bounded rewards, and let `0 ≤ γ < 1`. Write `T` for the Bellman optimality op
 all history-dependent policies) and `Q* = r + γ P v*` for the optimal action value
 `M.optQValue γ`.
 
-The optimality equation `T v = v` has a unique bounded measurable solution, by Banach's fixed
-point theorem on the bounded measurable functions (`Learning.MDP.exists_bellman_eq`), and every
+The optimality equation `T v = v` has a bounded measurable solution, the uniform limit of value
+iteration (`Learning.MDP.exists_bellman_eq`), and every
 bounded measurable solution is `v*`, by comparison with sub- and supersolutions
 (`Learning.MDP.eq_optValue_of_bellman_eq`). This file draws the consequences for `v*` and for
 the policies of `M`:
@@ -101,13 +101,15 @@ rewards and `γ < 1`, the optimal value is a fixed point of the Bellman optimali
 `Learning.MDP.eq_optValue_of_bellman_eq`, it is its only bounded measurable fixed point. -/
 theorem bellman_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
     M.bellman γ (M.optValue γ) = M.optValue γ := by
-  obtain ⟨u, hu, huB, hu_eq⟩ := exists_bellman_eq (M := M) hγ hR
+  obtain ⟨u, hu, huB, hu_eq, -⟩ :=
+    exists_bellman_eq (M := M) hγ hR (measurable_bellman_iterate measurable_zero)
   rwa [← eq_optValue_of_bellman_eq hγ hR hu huB hu_eq]
 
 /-- With countably many actions, bounded rewards and `γ < 1`, the optimal value is measurable. -/
 theorem measurable_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
     Measurable (M.optValue γ) := by
-  obtain ⟨u, hu, huB, hu_eq⟩ := exists_bellman_eq (M := M) hγ hR
+  obtain ⟨u, hu, huB, hu_eq, -⟩ :=
+    exists_bellman_eq (M := M) hγ hR (measurable_bellman_iterate measurable_zero)
   rwa [← eq_optValue_of_bellman_eq hγ hR hu huB hu_eq]
 
 /-- With countably many actions, bounded rewards and `γ < 1`, the optimal value is integrable for
@@ -187,10 +189,9 @@ many actions, bounded rewards and `γ < 1`, the value of the deterministic stati
 for `v*` is `v*`. -/
 theorem value_greedy_optValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hg : Measurable (M.greedy γ (M.optValue γ))) :
-    M.value γ (Kernel.deterministic (M.greedy γ (M.optValue γ)) hg) = M.optValue γ := by
-  refine (eq_value_of_bellmanEval_eq hγ hR (measurable_optValue hγ hR) (abs_optValue_le hγ hR)
-    ?_).symm
-  rw [bellmanEval_greedy (measurable_optValue hγ hR), bellman_optValue hγ hR]
+    M.value γ (Kernel.deterministic (M.greedy γ (M.optValue γ)) hg) = M.optValue γ :=
+  (eq_value_of_isApproxGreedy hγ hR (measurable_optValue hγ hR) (abs_optValue_le hγ hR)
+    (bellman_optValue hγ hR) hg (isApproxGreedy_greedy _)).symm
 
 /-- With finitely many actions, bounded rewards and `γ < 1`, the action of the greedy policy for
 `v*` at every state `s` has optimal action value `v* s`. -/

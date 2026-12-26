@@ -28,6 +28,9 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
+* `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with
+  `y ≠ 0`, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
+  `(log (x / z))⁺ ≤ (log (y / z))⁺ + (log (x / y))⁺`.
 * `ENNReal.le_neg_log_div_of_le_ofReal_exp`: for `0 < n`, if `x ≤ exp (-(n r))`, then
   `r ≤ -(log x) / n`.
 * `ENNReal.neg_log_div_le_of_ofReal_exp_le`: for `0 < n`, if `exp (-(n r)) ≤ x`, then
@@ -54,6 +57,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
+* `ENNReal.le_liminf_div_toENNReal_log_inv`: a function that is at least `log (1/α) * r` for small
+  `α` has `r ≤ liminf_{α → 0} f α / log (1/α)`.
 * `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
   at most `A + B log x` is `o(x)` as `x → ∞`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
@@ -122,6 +127,30 @@ lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}
   calc log x ≤ log (ENNReal.ofReal (Real.exp c) * y) := log_le_log hle
   _ = log y + c := by
     rw [log_mul_add, log_ofReal_exp, add_comm]
+
+/-- For `x ≥ y` with `y ≠ 0`, `log x` is the sum of the positive part of `log (x / y)` and of
+`log y`. For `y = ∞`, both sides are `⊤`. -/
+lemma log_eq_toENNReal_log_div_add {x y : ℝ≥0∞} (h0 : y ≠ 0) (h : y ≤ x) :
+    log x = ((log (x / y)).toENNReal : EReal) + log y := by
+  rcases eq_or_ne y ∞ with rfl | htop
+  · simp [top_le_iff.1 h]
+  rw [EReal.coe_toENNReal (zero_le_log_iff.2 ((ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop)).2
+    (by rwa [one_mul]))), ← log_mul_add, ENNReal.div_mul_cancel h0 htop]
+
+/-- The triangle inequality for the positive parts of the logarithms of ratios. -/
+lemma toENNReal_log_div_le_add (x y z : ℝ≥0∞) :
+    (log (x / z)).toENNReal ≤ (log (y / z)).toENNReal + (log (x / y)).toENNReal := by
+  rcases eq_or_ne y 0 with rfl | hy0
+  · rcases eq_or_ne x 0 with rfl | hx0
+    · simp
+    · simp [ENNReal.div_zero hx0]
+  rcases eq_or_ne y ∞ with rfl | hy
+  · rcases eq_or_ne z ∞ with rfl | hz
+    · simp
+    · simp [ENNReal.top_div_of_ne_top hz]
+  calc (log (x / z)).toENNReal = (log (y / z) + log (x / y)).toENNReal := by
+        rw [← log_mul_add, mul_comm, ENNReal.div_mul_div_cancel hy0 hy]
+  _ ≤ _ := EReal.toENNReal_add_le
 
 /-- For `0 < n`, an `x` at most `exp (-(n r))` has `r ≤ -(log x) / n`. -/
 lemma le_neg_log_div_of_le_ofReal_exp {x : ℝ≥0∞} {n : ℕ} {r : ℝ} (hn : 0 < n)
@@ -303,6 +332,18 @@ lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ
     limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r :=
   limsup_div_le_of_eventually_le_add_mul tendsto_toENNReal_log_inv_nhdsGT_zero hK (by
     filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩ using hf α hα0 hα1)
+
+/-- A function that is at least `log (1/α) * r` for all small `α > 0` has
+`r ≤ liminf_{α → 0} f α / log (1/α)`. -/
+lemma le_liminf_div_toENNReal_log_inv {f : ℝ≥0∞ → ℝ≥0∞} {r : ℝ≥0∞}
+    (hf : ∀ᶠ α in 𝓝[>] 0, (log α⁻¹).toENNReal * r ≤ f α) :
+    r ≤ liminf (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  refine le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [hf, Ioo_mem_nhdsGT zero_lt_one] with α hα ⟨hα0, hα1⟩
+  have h0 : (log α⁻¹).toENNReal ≠ 0 :=
+    EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
+  have htop : (log α⁻¹).toENNReal ≠ ∞ := by simpa using hα0.ne'
+  rwa [ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop), mul_comm]
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/

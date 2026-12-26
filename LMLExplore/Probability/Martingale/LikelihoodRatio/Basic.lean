@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
-public import LMLExplore.MeasureTheory.Measure.Decomposition.RNDerivTrim
+public import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Trim
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 import TauCeti.MeasureTheory.Measure.ProjectiveLimit.Nat
