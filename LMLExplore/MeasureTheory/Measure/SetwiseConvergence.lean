@@ -7,6 +7,8 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
@@ -26,10 +28,24 @@ functions `f i`, bounded by a constant, converge `μ`-almost everywhere to `g`, 
 Vitali–Hahn–Saks theorem) is needed. For a fixed bounded measurable function, the integrals
 converge along any filter.
 
+Random measures may converge almost surely on each measurable set, on an event that depends on the
+set, and converge setwise on no event of positive probability: the empirical measures of an i.i.d.
+sample of a law without atoms, on a space with measurable singletons, are an example. The integrals
+of each bounded strongly measurable function with values in a Banach space converge almost surely
+for such measures too.
+
 With Fubini's theorem, the dominated convergence theorem shows that setwise convergence passes to
 products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 `(μs i).prod (νs i) → μ.prod ν` setwise, and by induction the finite products
-`Measure.pi (μs i)` converge setwise to `Measure.pi μ`.
+`Measure.pi (μs i)` converge setwise to `Measure.pi μ`. More generally, the bounds
+`μ s ≤ liminf (μs i s)` on measurable sets pass to products, along countably generated filters, and
+setwise convergence to a finite measure `μ` is this bound together with the convergence of the
+masses `μs i univ`.
+
+On a countable space, setwise continuity of a family of probability measures follows from the lower
+semicontinuity of the masses of the points: the masses of all sets are then lower semicontinuous,
+which gives the bounds `κ x s ≤ liminf (κ y s)` as `y → x`, and the mass of the whole space is
+constant.
 
 ## Main statements
 
@@ -38,6 +54,12 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
+* `MeasureTheory.SimpleFunc.tendsto_integral_of_tendsto_measure_preimage_singleton`: the integrals
+  of an integrable simple function converge, along any filter, when the masses of the fibres of its
+  nonzero values do.
+* `MeasureTheory.ae_tendsto_integral_of_forall_ae_tendsto_measure`: if random measures converge
+  almost surely on each measurable set, the integrals of each bounded strongly measurable function
+  with values in a Banach space converge almost surely.
 * `MeasureTheory.lintegral_le_of_tendsto_measure`: setwise convergence preserves the upper bounds on
   the integral of a nonnegative measurable function.
 * `MeasureTheory.setLIntegral_le_setLIntegral_of_tendsto_measure`: setwise convergence preserves
@@ -45,20 +67,43 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure_of_tendsto`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure_of_tendsto`: the dominated convergence
   theorem along a setwise convergent family of measures.
+* `MeasureTheory.measure_le_liminf_of_tendsto_measure`: if `μs i` converges setwise to `μ`, then
+  `μ s ≤ liminf (μs i s)` for every measurable set `s`.
+* `MeasureTheory.tendsto_measure_of_measure_le_liminf`: conversely, if `μ` is finite,
+  `μ s ≤ liminf (μs i s)` for every measurable set `s`, and the masses `μs i univ` tend to `μ univ`,
+  then `μs i` converges setwise to `μ`.
+* `MeasureTheory.measure_prod_le_liminf_measure_prod`,
+  `MeasureTheory.measure_pi_le_liminf_measure_pi`: the bounds `μ s ≤ liminf (μs i s)` on measurable
+  sets pass to the products of two families and to finite products.
 * `MeasureTheory.tendsto_measure_prod_of_tendsto_measure`: setwise convergence of the products of
   two families.
 * `MeasureTheory.tendsto_measure_pi_of_tendsto_measure`: setwise convergence of finite products.
+* `MeasureTheory.continuous_measure_of_lowerSemicontinuous_singleton`: on a countable space, a
+  family of probability measures is continuous for setwise convergence as soon as the masses of the
+  points are lower semicontinuous.
 
 ## Implementation notes
 
-The statements and proofs are adapted from
+Except for the statement on countable spaces, the statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean` (commit `83205cb`)
 in the paper project `RemyDegenne/evalues_research`, stated there for sequences of probability
 measures, functions converging everywhere and the powers `Measure.pi fun _ : Fin n ↦ μs k`, and
 rewritten here on the API of LMLExplore: the proofs go through Fatou's lemma along varying
 measures, built on the lower semicontinuity of the Lebesgue integral
 `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`,
-instead of a uniform approximation by functions with finitely many values.
+instead of a uniform approximation by functions with finitely many values. The section on random
+measures is not adapted from that file.
+
+`MeasureTheory.measure_prod_le_liminf_measure_prod` and
+`MeasureTheory.measure_pi_le_liminf_measure_pi` are adapted from the same file at commit `6db2ef6`,
+where the second one is stated for `Fin n`. Setwise convergence along a general filter does not pass
+to products, even for probability measures. Let `μ` be the uniform measure on the circle and `H` an
+infinite cyclic subgroup, which acts ergodically by rotations. Finitely many measurable sets
+generate a finite partition, and almost every coset of `H` meets each of its cells of positive
+measure, so a probability measure carried by finitely many points of one coset gives to these sets
+their masses under `μ`. Along the directed set of the finite families of measurable sets, these
+measures converge setwise to `μ`, but their squares are carried by `{(x, y) | x - y ∈ H}`, which is
+`μ.prod μ`-null.
 
 ## References
 
@@ -78,8 +123,9 @@ variable {α β ι : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β
 
 section Setwise
 
-/-- Setwise convergence gives the liminf lower bound of Fatou's lemma along varying measures. -/
-private lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
+/-- If `μs i` converges setwise to `μ`, then `μ s ≤ liminf (μs i s)` for every measurable set `s`,
+which is the hypothesis of Fatou's lemma along varying measures. -/
+lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
     (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) :
     ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l :=
   fun s hs ↦ (hμ s hs).liminf_eq.ge
@@ -175,6 +221,25 @@ private lemma tendsto_lintegral_of_le_liminf [IsFiniteMeasure μ]
   filter_upwards [hsum.eventually (gt_mem_nhds hlt'),
     eventually_lt_of_lt_liminf (hb'b.trans_le hb)] with i h₁ h₂
   exact lt_of_add_lt_add_right (h₁.trans_le (add_le_add ha''.le h₂.le))
+
+/-- **A lower setwise limit of the same mass is a setwise limit.** Let `μ` be a finite measure with
+`μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`. If the masses `μs i univ` tend
+to `μ univ`, then `μs i s` tends to `μ s` for every measurable set `s`. -/
+theorem tendsto_measure_of_measure_le_liminf [IsFiniteMeasure μ]
+    (huniv : Tendsto (fun i ↦ μs i univ) l (𝓝 (μ univ)))
+    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) {s : Set α}
+    (hs : MeasurableSet s) : Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)) := by
+  -- the bounds for `s` and for its complement are the bounds for the indicators of the two sets
+  have hcompl (ν : Measure α) : ∫⁻ x, 1 - s.indicator 1 x ∂ν = ν sᶜ := by
+    rw [← lintegral_indicator_one hs.compl]
+    refine lintegral_congr fun x ↦ ?_
+    by_cases hx : x ∈ s <;> simp [hx]
+  have hlim := tendsto_lintegral_of_le_liminf (f := fun _ ↦ s.indicator 1) (C := 1) (a := μ s)
+    (b := μ sᶜ) huniv (fun _ ↦ measurable_one.indicator hs) ENNReal.one_ne_top
+    (.of_forall fun i ↦ ae_of_all _ fun x ↦ indicator_le_self' (fun _ _ ↦ zero_le) x)
+    (by simpa only [lintegral_indicator_one hs] using h s hs)
+    (by simpa only [hcompl] using h _ hs.compl) (by rw [one_mul, measure_add_measure_compl hs])
+  simpa only [lintegral_indicator_one hs] using hlim
 
 /-- **Setwise convergence gives the convergence of the integrals of a bounded measurable
 function.** If measures `μs i` converge setwise to a finite measure `μ` along any filter, and a
@@ -314,6 +379,33 @@ theorem tendsto_integral_of_tendsto_measure [IsFiniteMeasure μ]
   · exact tendsto_lintegral_of_tendsto_measure hμ hf.neg.ennreal_ofReal ENNReal.ofReal_ne_top
       (eventually_ae_ofReal_le (f := fun _ x ↦ -f x) (by simpa only [norm_neg] using hfC))
 
+/-- **Convergence of the masses of the fibres gives the convergence of the integrals of a simple
+function.** If a simple function `g` with values in a Banach space is integrable for `μ`, and the
+masses `μs i (g ⁻¹' {y})` tend to `μ (g ⁻¹' {y})` along a filter for every nonzero value `y` of `g`,
+then `∫ g ∂μs i → ∫ g ∂μ`. -/
+theorem SimpleFunc.tendsto_integral_of_tendsto_measure_preimage_singleton {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] (g : SimpleFunc α E)
+    (hg : Integrable g μ)
+    (h : ∀ y ∈ g.range, y ≠ 0 → Tendsto (fun i ↦ μs i (g ⁻¹' {y})) l (𝓝 (μ (g ⁻¹' {y})))) :
+    Tendsto (fun i ↦ ∫ x, g x ∂μs i) l (𝓝 (∫ x, g x ∂μ)) := by
+  have hμ := SimpleFunc.integrable_iff.1 hg
+  -- the fibres of the nonzero values eventually have finite mass, so `g` is integrable
+  have hgs : ∀ᶠ i in l, Integrable g (μs i) := by
+    have h' : ∀ᶠ i in l, ∀ y ∈ g.range, y ≠ 0 → μs i (g ⁻¹' {y}) < ∞ :=
+      (Finset.eventually_all _).2 fun y hy ↦ eventually_imp_distrib_left.2 fun h0 ↦
+        (h y hy h0).eventually_lt_const (hμ y h0)
+    filter_upwards [h'] with i hi
+    refine SimpleFunc.integrable_iff.2 fun y h0 ↦ ?_
+    by_cases hy : y ∈ g.range
+    · exact hi y hy h0
+    · simp [(g.preimage_eq_empty_iff y).2 hy]
+  rw [g.integral_eq_sum hg]
+  refine (tendsto_finsetSum _ fun y hy ↦ ?_).congr' (hgs.mono fun i hi ↦
+    (g.integral_eq_sum hi).symm)
+  rcases eq_or_ne y 0 with rfl | h0
+  · simp [tendsto_const_nhds]
+  · exact ((ENNReal.tendsto_toReal (hμ y h0).ne).comp (h y hy h0)).smul_const y
+
 /-- The almost everywhere limit `g` of measurable real functions `f i`, eventually bounded by a
 constant `μs i`-almost everywhere, is `μ`-integrable when `μs i → μ` setwise, by Fatou's lemma for
 `‖f i‖ₑ`. -/
@@ -366,7 +458,127 @@ theorem tendsto_integral_of_tendsto_measure_of_tendsto [l.IsCountablyGenerated]
 
 end Convergence
 
+section RandomMeasures
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+/-- **Random measures that converge almost surely on each measurable set.** Let `νs i` be random
+measures and `μ` a finite measure such that, for every measurable set `s`, almost surely,
+`νs i s` tends to `μ s` along a filter. Then, for every bounded strongly measurable function `f`
+with values in a Banach space, almost surely, `∫ f ∂νs i` tends to `∫ f ∂μ`. The event may depend on
+`s`, and on `f`: in general the `νs i` do not converge setwise on one almost sure event. -/
+theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure μ] {νs : ι → Ω → Measure α}
+    (hν : ∀ s, MeasurableSet s → ∀ᵐ ω ∂P, Tendsto (fun i ↦ νs i ω s) l (𝓝 (μ s))) {f : α → E}
+    (hf : StronglyMeasurable f) {C : ℝ} (hfC : ∀ x, ‖f x‖ ≤ C) :
+    ∀ᵐ ω ∂P, Tendsto (fun i ↦ ∫ x, f x ∂νs i ω) l (𝓝 (∫ x, f x ∂μ)) := by
+  rcases isEmpty_or_nonempty α with hα | ⟨⟨x₀⟩⟩
+  · simp [integral_of_isEmpty, tendsto_const_nhds]
+  have hC : 0 ≤ C := (norm_nonneg _).trans (hfC x₀)
+  set ε : ℕ → ℝ := fun m ↦ 1 / ((m : ℝ) + 1)
+  have hε (m : ℕ) : 0 < ε m := by positivity
+  choose g hgC hg using fun m ↦
+    (hf.aestronglyMeasurable (μ := μ)).exists_simpleFunc_measureReal_lt hC (.of_forall hfC) (hε m)
+      (hε m)
+  set B : ℕ → Set α := fun m ↦ {x | ε m ≤ ‖f x - g m x‖}
+  have hB (m : ℕ) : MeasurableSet (B m) :=
+    measurableSet_le measurable_const (hf.sub (g m).stronglyMeasurable).norm.measurable
+  -- almost surely, the measures converge on the sets `B m` and on the fibres of the `g m`
+  have hgν : ∀ᵐ ω ∂P, ∀ m, ∀ y ∈ (g m).range,
+      Tendsto (fun i ↦ νs i ω (g m ⁻¹' {y})) l (𝓝 (μ (g m ⁻¹' {y}))) :=
+    ae_all_iff.2 fun m ↦ (ae_ball_iff (g m).range.countable_toSet).2 fun y _ ↦
+      hν _ ((g m).measurableSet_fiber y)
+  filter_upwards [hν _ .univ, ae_all_iff.2 fun m ↦ hν _ (hB m), hgν] with ω hu hBω hgω
+  have hreal {s : Set α} (h : Tendsto (fun i ↦ νs i ω s) l (𝓝 (μ s))) :
+      Tendsto (fun i ↦ (νs i ω).real s) l (𝓝 (μ.real s)) :=
+    (ENNReal.tendsto_toReal (measure_ne_top μ s)).comp h
+  have hfin : ∀ᶠ i in l, IsFiniteMeasure (νs i ω) :=
+    (hu.eventually (gt_mem_nhds (measure_lt_top μ univ))).mono fun _ h ↦ ⟨h⟩
+  refine Metric.tendsto_nhds.2 fun δ hδ ↦ ?_
+  obtain ⟨m, hm⟩ : ∃ m, ε m * (2 * (μ.real univ + 2 * C)) < δ := by
+    have h := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).mul_const
+      (2 * (μ.real univ + 2 * C))
+    rw [zero_mul] at h
+    exact (h.eventually (gt_mem_nhds hδ)).exists
+  -- the distance between the integrals of `f` is at most the sum of three terms with a small limit
+  set c := ε m * μ.real univ + 2 * C * μ.real (B m)
+  have hc : c + 0 + c < δ := by
+    have h : 2 * C * μ.real (B m) ≤ 2 * C * ε m := by gcongr; exact (hg m).le
+    linarith
+  have hlim : Tendsto (fun i ↦ (ε m * (νs i ω).real univ + 2 * C * (νs i ω).real (B m)) +
+      dist (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) + c) l (𝓝 (c + 0 + c)) :=
+    ((((hreal hu).const_mul _).add ((hreal (hBω m)).const_mul _)).add
+      (tendsto_iff_dist_tendsto_zero.1
+        ((g m).tendsto_integral_of_tendsto_measure_preimage_singleton
+          (g m).integrable_of_isFiniteMeasure fun y hy _ ↦ hgω m y hy))).add_const c
+  filter_upwards [hlim.eventually (gt_mem_nhds hc), hfin] with i hi _
+  refine ((dist_triangle4 _ (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) _).trans ?_).trans_lt hi
+  rw [dist_eq_norm (∫ x, f x ∂νs i ω), dist_comm (∫ x, g m x ∂μ) (∫ x, f x ∂μ),
+    dist_eq_norm (∫ x, f x ∂μ)]
+  gcongr <;> exact norm_integral_sub_integral_le_add hf.aestronglyMeasurable
+    (g m).stronglyMeasurable.aestronglyMeasurable (.of_forall hfC) (.of_forall (hgC m)) (hε m).le
+
+end RandomMeasures
+
 section Products
+
+/-- **Lower setwise limits pass to products.** If `μ s ≤ liminf (μs i s)` and
+`ν t ≤ liminf (νs i t)` along a countably generated filter for all measurable sets `s` and `t`,
+where `ν` and the `νs i` are s-finite, then the products satisfy the same inequality on every
+measurable set. -/
+theorem measure_prod_le_liminf_measure_prod [l.IsCountablyGenerated] {νs : ι → Measure β}
+    {ν : Measure β} [SFinite ν] [∀ i, SFinite (νs i)]
+    (hμ : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l)
+    (hν : ∀ s, MeasurableSet s → ν s ≤ liminf (fun i ↦ νs i s) l) {s : Set (α × β)}
+    (hs : MeasurableSet s) : μ.prod ν s ≤ liminf (fun i ↦ (μs i).prod (νs i) s) l := by
+  simp_rw [Measure.prod_apply hs]
+  exact (lintegral_mono fun x ↦ hν _ (measurable_prodMk_left hs)).trans
+    (lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure hμ
+      fun i ↦ measurable_measure_prodMk_left hs)
+
+/-- Lower setwise limits of the products indexed by `Fin n`. -/
+private lemma measure_pi_fin_le_liminf [l.IsCountablyGenerated] (n : ℕ) :
+    ∀ {γ : Fin n → Type*} [∀ j, MeasurableSpace (γ j)] {μs : ι → (j : Fin n) → Measure (γ j)}
+      {μ : (j : Fin n) → Measure (γ j)} [∀ i j, SigmaFinite (μs i j)] [∀ j, SigmaFinite (μ j)],
+      (∀ j s, MeasurableSet s → μ j s ≤ liminf (fun i ↦ μs i j s) l) →
+      ∀ {s : Set ((j : Fin n) → γ j)}, MeasurableSet s →
+        Measure.pi μ s ≤ liminf (fun i ↦ Measure.pi (μs i) s) l := by
+  induction n with
+  | zero =>
+    intro γ _ μs μ _ _ _ s _
+    have h (ν : (j : Fin 0) → Measure (γ j)) : Measure.pi ν s = Measure.dirac isEmptyElim s := by
+      rw [Measure.pi_of_empty]
+    simp_rw [h]
+    exact le_liminf_of_le (by isBoundedDefault) (.of_forall fun _ ↦ le_rfl)
+  | succ n ih =>
+    intro γ _ μs μ _ _ hμ s hs
+    have h (ν : (j : Fin (n + 1)) → Measure (γ j)) [∀ j, SigmaFinite (ν j)] :
+        Measure.pi ν s = ((ν 0).prod (Measure.pi fun j ↦ ν (Fin.succAbove 0 j)))
+          ((MeasurableEquiv.piFinSuccAbove γ 0).symm ⁻¹' s) :=
+      ((measurePreserving_piFinSuccAbove ν 0).symm.measure_preimage_equiv s).symm
+    simp_rw [h]
+    exact measure_prod_le_liminf_measure_prod (hμ 0)
+      (fun t ht ↦ ih (fun j ↦ hμ (Fin.succAbove 0 j)) ht)
+      ((MeasurableEquiv.piFinSuccAbove γ 0).symm.measurable hs)
+
+/-- **Lower setwise limits pass to finite products.** If, for each `j` of a finite type, σ-finite
+measures satisfy `μ j s ≤ liminf (μs i j s)` along a countably generated filter for every
+measurable set `s`, then their products satisfy
+`Measure.pi μ s ≤ liminf (Measure.pi (μs i) s)` for every measurable set `s`. -/
+theorem measure_pi_le_liminf_measure_pi [l.IsCountablyGenerated] {κ : Type*} [Fintype κ]
+    {γ : κ → Type*} [∀ j, MeasurableSpace (γ j)] {μs : ι → (j : κ) → Measure (γ j)}
+    {μ : (j : κ) → Measure (γ j)} [∀ i j, SigmaFinite (μs i j)] [∀ j, SigmaFinite (μ j)]
+    (hμ : ∀ j s, MeasurableSet s → μ j s ≤ liminf (fun i ↦ μs i j s) l)
+    {s : Set ((j : κ) → γ j)} (hs : MeasurableSet s) :
+    Measure.pi μ s ≤ liminf (fun i ↦ Measure.pi (μs i) s) l := by
+  classical
+  set e := (Fintype.equivFin κ).symm
+  have h (ν : (j : κ) → Measure (γ j)) [∀ j, SigmaFinite (ν j)] :
+      Measure.pi ν s = Measure.pi (fun j ↦ ν (e j)) (MeasurableEquiv.piCongrLeft γ e ⁻¹' s) :=
+    ((measurePreserving_piCongrLeft ν e).measure_preimage_equiv s).symm
+  simp_rw [h]
+  exact measure_pi_fin_le_liminf _ (fun j ↦ hμ (e j))
+    ((MeasurableEquiv.piCongrLeft γ e).measurable hs)
 
 /-- **Setwise convergence of products.** If measures `μs i` and `νs i` converge setwise to
 finite measures `μ` and `ν` along a countably generated filter, the products `(μs i).prod (νs i)`
@@ -376,38 +588,13 @@ theorem tendsto_measure_prod_of_tendsto_measure [l.IsCountablyGenerated] {νs : 
     (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)))
     (hν : ∀ s, MeasurableSet s → Tendsto (fun i ↦ νs i s) l (𝓝 (ν s))) {s : Set (α × β)}
     (hs : MeasurableSet s) : Tendsto (fun i ↦ (μs i).prod (νs i) s) l (𝓝 (μ.prod ν s)) := by
-  simp_rw [Measure.prod_apply hs]
-  refine tendsto_lintegral_of_tendsto_measure_of_tendsto hμ
-    (fun i ↦ measurable_measure_prodMk_left hs)
-    (ENNReal.add_ne_top.2 ⟨measure_ne_top ν univ, ENNReal.one_ne_top⟩) ?_
-    (.of_forall fun x ↦ hν _ (measurable_prodMk_left hs))
-  filter_upwards [eventually_measure_univ_lt (hν _ .univ)] with i hi
-  exact .of_forall fun x ↦ (measure_mono (subset_univ _)).trans hi.le
-
-/-- Setwise convergence of the products indexed by `Fin n`. -/
-private lemma tendsto_measure_pi_fin [l.IsCountablyGenerated] (n : ℕ) :
-    ∀ {γ : Fin n → Type*} [∀ j, MeasurableSpace (γ j)] {μs : ι → (j : Fin n) → Measure (γ j)}
-      {μ : (j : Fin n) → Measure (γ j)} [∀ i j, SigmaFinite (μs i j)] [∀ j, IsFiniteMeasure (μ j)],
-      (∀ j s, MeasurableSet s → Tendsto (fun i ↦ μs i j s) l (𝓝 (μ j s))) →
-      ∀ {s : Set ((j : Fin n) → γ j)}, MeasurableSet s →
-        Tendsto (fun i ↦ Measure.pi (μs i) s) l (𝓝 (Measure.pi μ s)) := by
-  induction n with
-  | zero =>
-    intro γ _ μs μ _ _ _ s _
-    have h (ν : (j : Fin 0) → Measure (γ j)) : Measure.pi ν s = Measure.dirac isEmptyElim s := by
-      rw [Measure.pi_of_empty]
-    simp_rw [h]
-    exact tendsto_const_nhds
-  | succ n ih =>
-    intro γ _ μs μ _ _ hμ s hs
-    have h (ν : (j : Fin (n + 1)) → Measure (γ j)) [∀ j, SigmaFinite (ν j)] :
-        Measure.pi ν s = ((ν 0).prod (Measure.pi fun j ↦ ν (Fin.succAbove 0 j)))
-          ((MeasurableEquiv.piFinSuccAbove γ 0).symm ⁻¹' s) :=
-      ((measurePreserving_piFinSuccAbove ν 0).symm.measure_preimage_equiv s).symm
-    simp_rw [h]
-    exact tendsto_measure_prod_of_tendsto_measure (hμ 0)
-      (fun t ht ↦ ih (fun j ↦ hμ (Fin.succAbove 0 j)) ht)
-      ((MeasurableEquiv.piFinSuccAbove γ 0).symm.measurable hs)
+  rcases l.eq_or_neBot with rfl | hl
+  · exact tendsto_bot
+  refine tendsto_measure_of_measure_le_liminf ?_ (fun t ht ↦ measure_prod_le_liminf_measure_prod
+    (measure_le_liminf_of_tendsto_measure hμ) (measure_le_liminf_of_tendsto_measure hν) ht) hs
+  simp_rw [← univ_prod_univ, Measure.prod_prod]
+  exact ENNReal.Tendsto.mul (hμ _ .univ) (.inr (measure_ne_top ν _)) (hν _ .univ)
+    (.inr (measure_ne_top μ _))
 
 /-- **Setwise convergence of finite products.** If, for each `j` of a finite type, measures
 `μs i j` converge setwise to a finite measure `μ j` along a countably generated filter, the
@@ -420,15 +607,31 @@ theorem tendsto_measure_pi_of_tendsto_measure [l.IsCountablyGenerated] {κ : Typ
     (hμ : ∀ j s, MeasurableSet s → Tendsto (fun i ↦ μs i j s) l (𝓝 (μ j s)))
     {s : Set ((j : κ) → γ j)} (hs : MeasurableSet s) :
     Tendsto (fun i ↦ Measure.pi (μs i) s) l (𝓝 (Measure.pi μ s)) := by
-  classical
-  set e := (Fintype.equivFin κ).symm
-  have h (ν : (j : κ) → Measure (γ j)) [∀ j, SigmaFinite (ν j)] :
-      Measure.pi ν s = Measure.pi (fun j ↦ ν (e j)) (MeasurableEquiv.piCongrLeft γ e ⁻¹' s) :=
-    ((measurePreserving_piCongrLeft ν e).measure_preimage_equiv s).symm
-  simp_rw [h]
-  exact tendsto_measure_pi_fin _ (fun j ↦ hμ (e j))
-    ((MeasurableEquiv.piCongrLeft γ e).measurable hs)
+  rcases l.eq_or_neBot with rfl | hl
+  · exact tendsto_bot
+  refine tendsto_measure_of_measure_le_liminf ?_ (fun t ht ↦ measure_pi_le_liminf_measure_pi
+    (fun j ↦ measure_le_liminf_of_tendsto_measure (hμ j)) ht) hs
+  simp_rw [Measure.pi_univ]
+  exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun j _ ↦ hμ j _ .univ)
+    fun j _ ↦ measure_ne_top _ _
 
 end Products
+
+/-! ### Countable spaces -/
+
+/-- On a countable space, if the masses of the points under a family `κ x` of probability measures
+are lower semicontinuous in `x`, then the masses of all sets are continuous in `x`. -/
+theorem continuous_measure_of_lowerSemicontinuous_singleton {X : Type*} [TopologicalSpace X]
+    [Countable α] [MeasurableSingletonClass α] {κ : X → Measure α}
+    [∀ x, IsProbabilityMeasure (κ x)] (h : ∀ a, LowerSemicontinuous fun x ↦ κ x {a}) (s : Set α) :
+    Continuous fun x ↦ κ x s := by
+  have hlsc (t : Set α) : LowerSemicontinuous fun x ↦ κ x t := by
+    simp_rw [← Measure.tsum_indicator_apply_singleton _ t t.to_countable.measurableSet]
+    refine lowerSemicontinuous_tsum fun a ↦ ?_
+    by_cases ha : a ∈ t
+    · simpa [ha] using h a
+    · simpa [ha] using lowerSemicontinuous_const
+  exact continuous_iff_continuousAt.2 fun x ↦ tendsto_measure_of_measure_le_liminf (by simp)
+    (fun t _ ↦ (hlsc t).le_liminf x) s.to_countable.measurableSet
 
 end MeasureTheory

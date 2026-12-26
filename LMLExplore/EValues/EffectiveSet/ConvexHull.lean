@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.PartitionDivergence
+import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Minimax
 
 /-!
@@ -21,6 +22,11 @@ measurable sets: they are finitely additive measures, in general not countably a
   the effective null `effectiveSet S`. For a nonempty `S` of measures of mass at most one, the
   converse holds: the effective null is the set of the measures below a member of the closed
   convex hull of `S` on the measurable sets.
+* For finitely many measurable functions with values in `[0, 1]`, the integrals under a member of
+  the effective null of such an `S` are at most those under one measure of the convex hull of `S`,
+  up to an arbitrarily small error. For one function a member of `S` is enough
+  (`ProbabilityTheory.lintegral_le_of_mem_effectiveSet`); the convex hull gives one measure for
+  all the functions.
 * For a probability measure `Q` and a null of measures of mass at most one, the smallest relative
   entropy `klInf Q (effectiveSet S)` from `Q` to the effective null is the infimum of the
   divergences `H(Q | ν)` (`ProbabilityTheory.partitionDivergence`) from `Q` to the members `ν` of
@@ -38,6 +44,10 @@ measurable sets: they are finitely additive measures, in general not countably a
   measures of mass at most one, a measure is in the effective null exactly when it is below a
   member of the closed convex hull on the measurable sets (the general form of [EVR26, Note 40,
   Theorem 3 (2)]).
+* `ProbabilityTheory.exists_mem_convexHull_forall_lintegral_le_add_of_mem_effectiveSet`: for a
+  nonempty null of measures of mass at most one, a member of the effective null and finitely many
+  measurable functions with values in `[0, 1]`, some measure of the convex hull of `S` has
+  integrals at least those of the member, up to `ε`.
 * `ProbabilityTheory.klInf_effectiveSet_le_partitionDivergence`: for a finite measure `Q`, the
   smallest relative entropy from `Q` to the effective null is at most the divergence from `Q` to a
   member of finite mass of the closed convex hull.
@@ -76,6 +86,14 @@ projection (Statlib's `ripr_mem_effectiveSet` and `maxUtility_eq_klIntegral_ripr
 some `ν` of the closed convex hull, hence below its countably additive part, the largest measure
 below `ν`, and data processing bounds the divergence to `ν` by the divergence to the projection.
 
+The approximation on finitely many functions is adapted from
+`exists_forall_lintegral_le_add_of_mem_effectiveSet` of
+`EValuesResearch/ForLMLExplore/EValues/EffectiveSet/Convex.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`, stated there for a convex null and proved by a separation argument in finite
+dimension. Here it comes from the closed convex hull: a member `ν` above `μ` is a limit of members
+of the convex hull on the finitely many sets `{j < k * φ i}`, `j < k`, whose masses give the
+integrals up to `1 / k`.
+
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 56 and
@@ -104,11 +122,7 @@ among the set functions, then `μ` is in the effective null of `S`. This is one 
 theorem mem_effectiveSet_of_le_of_mem_closure_convexHull
     (hν : ν ∈ closure (convexHull ℝ≥0∞ ((⇑) '' S))) (hμν : ∀ s, MeasurableSet s → μ s ≤ ν s) :
     μ ∈ effectiveSet S := by
-  -- the convex hull of the set functions of `S` is the set of the set functions of the convex hull
-  -- of `S`, since the coercion of measures to set functions is `ℝ≥0∞`-linear
-  have hlin : IsLinearMap ℝ≥0∞ fun P : Measure Ω ↦ (P : Set Ω → ℝ≥0∞) :=
-    ⟨FunLike.coe_add, FunLike.coe_smul⟩
-  rw [← hlin.image_convexHull] at hν
+  rw [← Measure.image_coe_convexHull] at hν
   -- `μ` is below the limits of the members of the convex hull of `S`, along the filter of the
   -- neighbourhoods of `ν` restricted to them
   let c : Measure Ω → Set Ω → ℝ≥0∞ := fun P ↦ P
@@ -158,6 +172,54 @@ theorem mem_effectiveSet_iff_exists_mem_closure_convexHull (hS : ∀ P ∈ S, P 
   rw [iInf_singleton]
   exact tsub_nonpos.2 (lintegral_le_of_mem_effectiveSet hμ hφ
     fun P hP ↦ le_iSup₂ (f := fun P _ ↦ ∫⁻ x, φ x ∂P) P hP)
+
+/-- **A member of the effective null is almost below a member of the convex hull, on finitely many
+functions**: for a nonempty null `S` of measures of mass at most one, a member `μ` of its effective
+null, finitely many measurable functions `φ i` with values in `[0, 1]` and `ε ≠ 0`, some `P` in the
+convex hull of `S` has `∫⁻ φ i ∂μ ≤ ∫⁻ φ i ∂P + ε` for every `i`. -/
+theorem exists_mem_convexHull_forall_lintegral_le_add_of_mem_effectiveSet {ι : Type*} [Finite ι]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hS_ne : S.Nonempty) (hμ : μ ∈ effectiveSet S)
+    {φ : ι → Ω → ℝ≥0∞} (hφ : ∀ i, Measurable (φ i)) (hφ1 : ∀ i, φ i ≤ 1) {ε : ℝ≥0∞}
+    (hε : ε ≠ 0) :
+    ∃ P ∈ convexHull ℝ≥0∞ S, ∀ i, ∫⁻ ω, φ i ω ∂μ ≤ ∫⁻ ω, φ i ω ∂P + ε := by
+  -- `μ` is below a member `ν` of the closed convex hull of `S`
+  obtain ⟨ν, hν, hμν⟩ := (mem_effectiveSet_iff_exists_mem_closure_convexHull hS hS_ne).1 hμ
+  have hν1 (s : Set Ω) : ν s ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top
+    (apply_le_of_mem_closure_convexHull s
+      (forall_mem_image.2 fun P hP ↦ (measure_mono (subset_univ s)).trans (hS P hP)) hν)
+  -- some `P` in the convex hull is almost at least `ν` on the finitely many levels
+  -- `{j < k φ i}`, `j < k`, for `k ≥ 2 / ε`
+  obtain ⟨k, hk⟩ := ENNReal.exists_inv_nat_lt (ENNReal.half_pos hε).ne'
+  have hk0 : (k : ℝ≥0∞) ≠ 0 := fun h ↦ by simp [h] at hk
+  let A : ι → ℕ → Set Ω := fun i j ↦ {ω | (j : ℝ≥0∞) < k * φ i ω}
+  have hA (i : ι) (j : ℕ) : MeasurableSet (A i j) :=
+    measurableSet_lt measurable_const ((hφ i).const_mul _)
+  have hev : ∀ᶠ f in 𝓝 ν, ∀ p : ι × Fin k, ν (A p.1 p.2) < f (A p.1 p.2) + (k : ℝ≥0∞)⁻¹ :=
+    eventually_all.2 fun p ↦ (((continuous_apply _).add continuous_const).tendsto ν).eventually
+      (lt_mem_nhds (ENNReal.lt_add_right (hν1 _) (by simp)))
+  rw [← Measure.image_coe_convexHull] at hν
+  obtain ⟨_, ⟨P, hP, rfl⟩, hνP⟩ := ((mem_closure_iff_frequently.1 hν).and_eventually hev).exists
+  refine ⟨P, hP, fun i ↦ (ENNReal.mul_le_mul_iff_right hk0 (ENNReal.natCast_ne_top k)).1 ?_⟩
+  -- compare the integrals with the masses of the levels
+  calc k * ∫⁻ ω, φ i ω ∂μ
+  _ ≤ ∑ j ∈ Finset.range k, μ (A i j) :=
+    mul_lintegral_le_sum_measure_lt (hφ i).aemeasurable (hφ1 i) k
+  _ ≤ ∑ j ∈ Finset.range k, (P (A i j) + (k : ℝ≥0∞)⁻¹) := Finset.sum_le_sum fun j hj ↦
+    (hμν _ (hA i j)).trans (hνP (i, ⟨j, Finset.mem_range.1 hj⟩)).le
+  _ = ∑ j ∈ Finset.range k, P (A i j) + 1 := by
+    simp [Finset.sum_add_distrib, ENNReal.mul_inv_cancel hk0]
+  _ ≤ k * ∫⁻ ω, φ i ω ∂P + 1 + 1 := by
+    gcongr
+    refine (sum_measure_lt_le_mul_lintegral_add (hφ i).aemeasurable k).trans ?_
+    gcongr
+    exact measure_univ_le_one_of_mem_effectiveSet hS (convexHull_subset_effectiveSet hP)
+  _ = k * (∫⁻ ω, φ i ω ∂P + 2 * (k : ℝ≥0∞)⁻¹) := by
+    rw [mul_add, mul_left_comm, ENNReal.mul_inv_cancel hk0 (ENNReal.natCast_ne_top k), mul_one,
+      add_assoc, one_add_one_eq_two]
+  _ ≤ k * (∫⁻ ω, φ i ω ∂P + ε) := by
+    gcongr
+    calc 2 * (k : ℝ≥0∞)⁻¹ ≤ 2 * (ε / 2) := by gcongr
+    _ = ε := ENNReal.mul_div_cancel two_ne_zero ENNReal.ofNat_ne_top
 
 /-! ### The smallest divergences to the effective null and to the closed convex hull -/
 

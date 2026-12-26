@@ -7,9 +7,8 @@ module
 
 public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Measure.AddContent
-public import Mathlib.MeasureTheory.Measure.MeasureSpaceDef
+public import Mathlib.MeasureTheory.Measure.Module
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
-import Mathlib.MeasureTheory.Measure.Basic
 import TauCeti.MeasureTheory.SetAlgebra
 
 /-!
@@ -54,6 +53,8 @@ this closure are finitely additive measures, that is, additive contents on the m
   values pass from the set functions of `F` to the closure of their convex hull.
 * `MeasureTheory.apply_union_of_mem_closure_convexHull`: additivity on two sets passes from the set
   functions of `F` to the closure of their convex hull.
+* `MeasureTheory.Measure.image_coe_convexHull`: the set functions of the measures of the convex
+  hull of `S` are the members of the convex hull of the set functions of the members of `S`.
 * `MeasureTheory.exists_addContent_coe_eq_of_mem_closure_convexHull`: the members of the closure of
   the convex hull of a set of measures are additive contents on the measurable sets.
 * `MeasureTheory.closure_convexHull_subset_image_closure_convexHull`: for set functions bounded on
@@ -172,6 +173,12 @@ theorem apply_union_of_mem_closure_convexHull {s t : Set α} (h : ∀ f ∈ F, f
     (LinearMap.eqLocus (π (s ∪ t)) (π s + π t)).convex
   exact closure_minimal (hC.convexHull_subset_iff.2 h)
     (isClosed_eq (continuous_apply _) ((continuous_apply _).add (continuous_apply _))) hμ
+
+/-- The set functions of the members of the convex hull of a set `S` of measures are the members of
+the convex hull of the set functions of the members of `S`. -/
+theorem Measure.image_coe_convexHull {mα : MeasurableSpace α} (S : Set (Measure α)) :
+    (⇑) '' convexHull ℝ≥0∞ S = convexHull ℝ≥0∞ ((⇑) '' S : Set (Set α → ℝ≥0∞)) :=
+  IsLinearMap.image_convexHull ⟨FunLike.coe_add, FunLike.coe_smul⟩ S
 
 /-- **The members of the closed convex hull of a set of measures are finitely additive measures**:
 every member of the closure of the convex hull of a set `S` of measures, among the set functions,
