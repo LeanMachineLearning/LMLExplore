@@ -21,11 +21,13 @@ a small measure under every member of `S`, uniformly: for every `ε > 0` there i
 `Q s ≤ δ` for every `Q ∈ R` implies `P s ≤ ε` for every `P ∈ S`. It is the uniform version of
 `MeasureTheory.Measure.AbsolutelyContinuousSet`.
 
-For one measure `m` in place of `R`, uniform absolute continuity is the uniform integrability of the
-densities with respect to `m`.
+For one measure `m` in place of `R`, and for σ-finite measures with a Lebesgue decomposition with
+respect to `m`, uniform absolute continuity is absolute continuity with respect to `m` together with
+the uniform integrability of the densities.
 
-For sets of measures of bounded mass, uniform absolute continuity passes to finite products: the
-products of the members of the `S i` are uniformly absolutely continuous with respect to the
+Uniform absolute continuity passes to finite products: if each `S i` is a set of measures of bounded
+mass that is uniformly absolutely continuous with respect to a set `R i` of σ-finite measures, then
+the products of the members of the `S i` are uniformly absolutely continuous with respect to the
 products of the members of the `R i`. The members of the `R i` are chosen independently of each
 other. The powers of the members of one set `R` would not be enough: if the probability measures
 `Q₁` and `Q₂` are carried by disjoint sets `B₁` and `B₂`, then `B₁ ×ˢ B₂` is null for `Q₁.prod Q₁`

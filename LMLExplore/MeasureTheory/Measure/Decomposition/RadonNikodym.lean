@@ -29,7 +29,8 @@ Dividing instead by an upper envelope `f` of the density of `ν` can only decrea
 where `f` is the maximal likelihood of a composite null, an envelope of the densities of all its
 members.
 
-If the measurable subsets of a set `A` that are small for `ν` are small for `μ`, then `μ` has a
+Let `μ` have a Lebesgue decomposition with respect to `ν` and let `A` be a measurable set with
+`μ A ≤ 1`. If the measurable subsets of `A` that are small for `ν` are small for `μ`, then `μ` has a
 bounded density with respect to `ν` on `A`, outside of a set that is small for `μ`: the singular
 part of `μ` and the points where the density is large are in such a set, by Markov's inequality.
 
@@ -51,7 +52,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for `μ ≤ ν.withDensity f`,
   `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
-* `MeasureTheory.Measure.exists_measure_sdiff_le_restrict_eq_withDensity`: if `μ A ≤ 1` and the
+* `MeasureTheory.Measure.exists_measure_sdiff_le_restrict_eq_withDensity`: for `μ` with a
+  Lebesgue decomposition with respect to `ν` and a measurable set `A` with `μ A ≤ 1`, if the
   measurable subsets of `A` of `ν`-measure at most `θ` have `μ`-measure at most `η`, then `μ` has a
   density with respect to `ν` that is at most `θ⁻¹` on a measurable subset `D` of `A` with
   `μ (A \ D) ≤ η`.

@@ -65,10 +65,11 @@ Under a product of probability measures, a measurable set whose lines along one 
 all have `μ i`-measure at most `c` has product measure at most `c`, by resampling the coordinate
 `i` and integrating the measures of the lines.
 
-If a measurable subset of a set `A i` of `ρ i`-measure at most `θ i` has `P i`-measure at most
-`η i`, for every `i`, then on the box of the `A i` the product of the `P i` is at most `∑ i, η i`
-plus `∏ i, (θ i)⁻¹` times the product of the `ρ i`. This is the local form, at one scale per
-factor, of the uniform absolute continuity of products
+For finitely many σ-finite measures `P i` and `ρ i` and measurable sets `A i` with `P i (A i) ≤ 1`
+(for example for probability measures `P i`), if every measurable subset of `A i` of `ρ i`-measure
+at most `θ i` has `P i`-measure at most `η i`, for every `i`, then on the box of the `A i` the
+product of the `P i` is at most `∑ i, η i` plus `∏ i, (θ i)⁻¹` times the product of the `ρ i`. This
+is the local form, at one scale per factor, of the uniform absolute continuity of products
 (`LMLExplore/MeasureTheory/Measure/UniformlyAC.lean`). It is adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/PiSmallSets.lean` (commit `6db2ef6`) in
 the paper project `RemyDegenne/evalues_research`, where the `P i` are probability measures, the
@@ -177,9 +178,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
-* `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`: for σ-finite measures with
-  `P i (A i) ≤ 1`, if the measurable subsets of `A i` of `ρ i`-measure at most `θ i` have
-  `P i`-measure at most `η i`, then
+* `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`: for σ-finite measures and
+  measurable sets `A i` with `P i (A i) ≤ 1`, if the measurable subsets of `A i` of `ρ i`-measure at
+  most `θ i` have `P i`-measure at most `η i`, then
   `Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` for every `B ⊆ univ.pi A`.
 * `MeasureTheory.Measure.measurable_pi_comp`: `x ↦ Measure.pi fun i ↦ G i (x i)` is measurable.
 * `MeasureTheory.Measure.measurable_pi_setOf_forall_le`: the mass of `{y | ∀ i, y i ≤ c i}` under

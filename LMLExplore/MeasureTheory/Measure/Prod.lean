@@ -23,12 +23,13 @@ import TauCeti.MeasureTheory.Measure.Prod
   the other factor. For probability measures, a high-probability event given each value of one
   coordinate is a high-probability event of the pair.
 * `MeasureTheory.Measure.prod_apply_le_mul_measure_add`,
-  `MeasureTheory.Measure.prod_apply_le_mul_measure_add_symm`: a measurable set has product measure
-  at most the mass of one factor times the measure of the points whose section has measure at least
-  `a`, plus `a` times the mass of the other factor.
-* `MeasureTheory.Measure.tsub_mul_measure_le_mul_measure_univ`: if the points `x` whose section of a
-  measurable set has `ν`-measure at least `t` have `μ`-measure `m`, then `a - m` times the
-  `ν`-measure of the points `y` whose section has `μ`-measure at least `a` is at most `t * μ univ`.
+  `MeasureTheory.Measure.prod_apply_le_mul_measure_add_symm`: for s-finite measures, a measurable
+  set has product measure at most the mass of one factor times the measure of the points whose
+  section has measure at least `a`, plus `a` times the mass of the other factor.
+* `MeasureTheory.Measure.tsub_mul_measure_le_mul_measure_univ`: for s-finite `μ` and `ν`, if the
+  points `x` whose section of a measurable set has `ν`-measure at least `t` have `μ`-measure `m`,
+  then `a - m` times the `ν`-measure of the points `y` whose section has `μ`-measure at least `a` is
+  at most `t * μ univ`.
 * `MeasureTheory.Measure.prod_apply_ne_zero_iff`,
   `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: a product measure charges a measurable set
   exactly when the set of points whose slice of it is charged is charged.
