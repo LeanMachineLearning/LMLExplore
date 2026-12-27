@@ -7,7 +7,9 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Constructions.Pi
+import LMLExplore.Algebra.Order.Ring.Canonical
 import LMLExplore.Basic.ENNReal.BigOperators
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
@@ -18,10 +20,10 @@ import TauCeti.MeasureTheory.Integral.Pi
 # Integrals over a product measure from bounds with geometric mixtures
 
 Let `S z`, for `z` in a finite type, be finite measures, and `t i z`, `i : ι`, nonnegative functions
-of integral at most one for `S z`. Let `X` be a nonnegative function on the product space with
-`∫ X * ∏ z, t i z ∂(∏ z, S z) ≤ 1` for all `i`. If some convex combinations of the functions
-`log (t i z)`, with the same weights for all `z`, are almost nonnegative, then
-`∫ X ∂(∏ z, S z) ≤ 1`.
+of integral at most one for `S z`, almost everywhere measurable. Let `X` be a nonnegative function
+on the product space, not necessarily measurable, with `∫ X * ∏ z, t i z ∂(∏ z, S z) ≤ 1` for all
+`i`. If some convex combinations of the functions `log (t i z)`, with the same weights for all `z`,
+are almost nonnegative, then `∫ X ∂(∏ z, S z) ≤ 1`.
 
 ## Main statements
 
@@ -60,32 +62,27 @@ namespace MeasureTheory
 variable {Z ι : Type*} [Fintype Z] {𝓧 : Z → Type*} {m𝓧 : ∀ z, MeasurableSpace (𝓧 z)}
   {S : ∀ z, Measure (𝓧 z)} [∀ z, IsFiniteMeasure (S z)]
 
-/-- Let `t z` be nonnegative functions of integral at most one and `X ≤ b` a function on the product
-space with `∫ X * ∏ z, t z ≤ 1`. When a constant `c` is added to the functions `t z`, the integral
-increases by at most `b * (∏ z, (1 + c * S z univ) - 1)`. -/
+/-- Let `t z` be nonnegative almost everywhere measurable functions of integral at most one and
+`X ≤ b` a function on the product space with `∫ X * ∏ z, t z ≤ 1`. When a constant `c` is
+added to the functions `t z`, the integral exceeds `1` by at most
+`b * (∏ z, (1 + c * S z univ) - 1)`. -/
 private lemma lintegral_pi_mul_prod_add_const_add_le {t : ∀ z, 𝓧 z → ℝ≥0∞}
-    (ht : ∀ z, Measurable (t z)) (ht1 : ∀ z, ∫⁻ x, t z x ∂S z ≤ 1) {X : (∀ z, 𝓧 z) → ℝ≥0∞}
-    (hX : Measurable X) {b : ℝ≥0} (hXb : ∀ y, X y ≤ b)
+    (ht : ∀ z, AEMeasurable (t z) (S z)) (ht1 : ∀ z, ∫⁻ x, t z x ∂S z ≤ 1)
+    {X : (∀ z, 𝓧 z) → ℝ≥0∞} {b : ℝ≥0} (hXb : ∀ y, X y ≤ b)
     (hXt : ∫⁻ y, X y * ∏ z, t z (y z) ∂Measure.pi S ≤ 1) (c : ℝ≥0) :
     ∫⁻ y, X y * ∏ z, (t z (y z) + c) ∂Measure.pi S + b ≤ 1 + b * ∏ z, (1 + c * S z univ) := by
-  have htm : Measurable fun y : ∀ z, 𝓧 z ↦ ∏ z, t z (y z) := by fun_prop
-  have htcm : Measurable fun y : ∀ z, 𝓧 z ↦ ∏ z, (t z (y z) + c) := by fun_prop
-  have h1 (y : ∀ z, 𝓧 z) : X y * ∏ z, (t z (y z) + c) + b * ∏ z, t z (y z) ≤
-      b * ∏ z, (t z (y z) + c) + X y * ∏ z, t z (y z) := by
-    obtain ⟨d, hd⟩ := exists_add_of_le (hXb y)
-    obtain ⟨e, he⟩ := exists_add_of_le (Finset.prod_le_prod fun z (_ : z ∈ Finset.univ) ↦
-      le_self_add (a := t z (y z)) (b := (c : ℝ≥0∞)))
-    rw [he, hd]
-    calc X y * (∏ z, t z (y z) + e) + (X y + d) * ∏ z, t z (y z)
-    _ ≤ X y * (∏ z, t z (y z) + e) + (X y + d) * ∏ z, t z (y z) + d * e := le_self_add
-    _ = _ := by ring
-  -- the integrals of the products
-  have h2 := lintegral_mono (μ := Measure.pi S) h1
-  have hXm : Measurable fun y ↦ X y * ∏ z, t z (y z) := hX.mul htm
-  rw [lintegral_add_right _ (htm.const_mul _), lintegral_add_right _ hXm,
-    lintegral_const_mul _ htm, lintegral_const_mul _ htcm,
-    TauCeti.lintegral_fintype_prod_eq_prod S ht,
-    TauCeti.lintegral_fintype_prod_eq_prod S fun z ↦ (ht z).add_const _] at h2
+  have htc (z : Z) : AEMeasurable (fun x ↦ t z x + c) (S z) := (ht z).add_const _
+  have htm := aemeasurable_prod_comp_eval (s := Finset.univ) fun z _ ↦ ht z
+  have htcm := aemeasurable_prod_comp_eval (s := Finset.univ) fun z _ ↦ htc z
+  -- integrate the rearrangement inequality for `X y ≤ b` and `t z (y z) ≤ t z (y z) + c`
+  have h2 := lintegral_mono (μ := Measure.pi S) fun y ↦
+    CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul (hXb y)
+      (Finset.prod_le_prod fun z (_ : z ∈ Finset.univ) ↦
+        le_self_add (a := t z (y z)) (b := (c : ℝ≥0∞)))
+  rw [lintegral_add_right' _ (htm.const_mul _), lintegral_add_right' _ (htcm.const_mul _),
+    lintegral_const_mul'' _ htm, lintegral_const_mul'' _ htcm] at h2
+  rw [TauCeti.lintegral_fintype_prod_eq_prod₀ S ht,
+    TauCeti.lintegral_fintype_prod_eq_prod₀ S htc] at h2
   simp only [lintegral_add_right _ measurable_const, lintegral_const] at h2
   have hfin : (b : ℝ≥0∞) * ∏ z, ∫⁻ x, t z x ∂S z ≠ ∞ :=
     ENNReal.mul_ne_top ENNReal.coe_ne_top
@@ -93,8 +90,8 @@ private lemma lintegral_pi_mul_prod_add_const_add_le {t : ∀ z, 𝓧 z → ℝ�
   refine (ENNReal.add_le_add_iff_right hfin).1 ?_
   calc ∫⁻ y, X y * ∏ z, (t z (y z) + c) ∂Measure.pi S + b + b * ∏ z, ∫⁻ x, t z x ∂S z
   _ = ∫⁻ y, X y * ∏ z, (t z (y z) + c) ∂Measure.pi S + b * ∏ z, ∫⁻ x, t z x ∂S z + b := by ring
-  _ ≤ b * ∏ z, (∫⁻ x, t z x ∂S z + c * S z univ) + 1 + b :=
-    add_le_add (h2.trans (add_le_add le_rfl hXt)) le_rfl
+  _ ≤ 1 + b * ∏ z, (∫⁻ x, t z x ∂S z + c * S z univ) + b :=
+    add_le_add (h2.trans (add_le_add hXt le_rfl)) le_rfl
   _ = b * (∏ z, (∫⁻ x, t z x ∂S z + c * S z univ) + 1) + 1 := by ring
   _ ≤ b * (∏ z, ∫⁻ x, t z x ∂S z + ∏ z, (1 + c * S z univ)) + 1 :=
     add_le_add (mul_le_mul_right (ENNReal.prod_add_add_one_le _ fun z _ ↦ ht1 z) _) le_rfl
@@ -151,31 +148,38 @@ private lemma one_le_sum_mul_prod_add_sum_negPart {s : Finset ι} {w : ι → �
     exact ENNReal.ofReal_toReal_le
 
 /-- **Integrals over a product measure from a bound with a geometric mixture.** Let `S z` be finite
-measures and `t i z`, for `i` in a finite set `s`, nonnegative functions of integral at most one for
-`S z`. Let `X ≤ b` be a function on the product space with `∫ X * ∏ z, t i z ≤ 1` for all `i ∈ s`,
-and `w i`, `i ∈ s`, nonnegative weights of sum one. If for each `z` the negative part of
-`∑ i ∈ s, w i * log (max (t i z) c)` has an integral at most `ε` for `S z`, then `∫ X` exceeds `1`
-by at most `b * (∏ z, (1 + c * S z univ) - 1)` plus `b * ε * ∑ z, ∏ z' ≠ z, S z' univ`
-[EVR26, Note 58, proof of Theorem 9]. -/
+measures and `t i z`, for `i` in a finite set `s`, nonnegative almost everywhere measurable
+functions of integral at most one for `S z`. Let `X ≤ b` be a function on the product space with
+`∫ X * ∏ z, t i z ≤ 1` for all `i ∈ s`, and `w i`, `i ∈ s`, nonnegative weights of sum one. If for
+each `z` the negative part of `∑ i ∈ s, w i * log (max (t i z) c)` has an integral at most `ε` for
+`S z`, where `c > 0`, then `∫ X` exceeds `1` by at most `b * (∏ z, (1 + c * S z univ) - 1)` plus
+`b * ε * ∑ z, ∏ z' ≠ z, S z' univ` [EVR26, Note 58, proof of Theorem 9]. -/
 theorem lintegral_pi_add_le_of_convexCombination_log [DecidableEq Z] {s : Finset ι}
-    {t : ι → ∀ z, 𝓧 z → ℝ≥0∞} (ht : ∀ i ∈ s, ∀ z, Measurable (t i z))
+    {t : ι → ∀ z, 𝓧 z → ℝ≥0∞} (ht : ∀ i ∈ s, ∀ z, AEMeasurable (t i z) (S z))
     (ht1 : ∀ i ∈ s, ∀ z, ∫⁻ x, t i z x ∂S z ≤ 1) {w : ι → ℝ} (hw : ∀ i ∈ s, 0 ≤ w i)
-    (hw1 : ∑ i ∈ s, w i = 1) {X : (∀ z, 𝓧 z) → ℝ≥0∞} (hX : Measurable X) {b : ℝ≥0}
-    (hXb : ∀ y, X y ≤ b) (hXt : ∀ i ∈ s, ∫⁻ y, X y * ∏ z, t i z (y z) ∂Measure.pi S ≤ 1)
+    (hw1 : ∑ i ∈ s, w i = 1) {X : (∀ z, 𝓧 z) → ℝ≥0∞} {b : ℝ≥0} (hXb : ∀ y, X y ≤ b)
+    (hXt : ∀ i ∈ s, ∫⁻ y, X y * ∏ z, t i z (y z) ∂Measure.pi S ≤ 1)
     {c ε : ℝ≥0} (hc : 0 < c) (hε : ∀ z, ∫⁻ x,
       ENNReal.ofReal (max (-∑ i ∈ s, w i * Real.log (max (t i z x).toReal c)) 0) ∂S z ≤ ε) :
     ∫⁻ y, X y ∂Measure.pi S + b ≤ 1 + b * ∏ z, (1 + c * S z univ) +
       b * ∑ z, ε * ∏ z' ∈ Finset.univ.erase z, S z' univ := by
+  -- it suffices to prove the bound for a measurable function below `X` with the same integral
+  wlog hX : Measurable X generalizing X
+  · obtain ⟨X', hX', hle, heq⟩ := exists_measurable_le_lintegral_eq (Measure.pi S) X
+    rw [heq]
+    refine this (fun y ↦ (hle y).trans (hXb y)) (fun i hi ↦ le_trans ?_ (hXt i hi)) hX'
+    gcongr with y
+    exact hle y
   set g : ∀ z, 𝓧 z → ℝ≥0∞ := fun z x ↦
     ENNReal.ofReal (max (-∑ i ∈ s, w i * Real.log (max (t i z x).toReal c)) 0)
-  have hg (z : Z) : Measurable (g z) :=
-    ((Finset.measurable_fun_sum _ fun i hi ↦ (((ht i hi z).ennreal_toReal.max
-      measurable_const).log.const_mul (w i))).neg.max measurable_const).ennreal_ofReal
-  have hgz (z : Z) : Measurable fun y : ∀ z, 𝓧 z ↦ g z (y z) := (hg z).comp (measurable_pi_apply z)
+  have hg (z : Z) : AEMeasurable (g z) (S z) :=
+    ((Finset.aemeasurable_fun_sum _ fun i hi ↦ (((ht i hi z).ennreal_toReal.max
+      aemeasurable_const).log.const_mul (w i))).neg.max aemeasurable_const).ennreal_ofReal
+  have hgz (z : Z) : AEMeasurable (fun y : ∀ z, 𝓧 z ↦ g z (y z)) (Measure.pi S) :=
+    (hg z).comp_quasiMeasurePreserving (Measure.quasiMeasurePreserving_eval S z)
   have htm (i : ι) (hi : i ∈ s) :
-      Measurable fun y : ∀ z, 𝓧 z ↦ X y * ∏ z, (t i z (y z) + c) := by
-    have := ht i hi
-    fun_prop
+      AEMeasurable (fun y : ∀ z, 𝓧 z ↦ X y * ∏ z, (t i z (y z) + c)) (Measure.pi S) :=
+    hX.aemeasurable.mul (aemeasurable_prod_comp_eval fun z _ ↦ (ht i hi z).add_const _)
   have hw1' : ∑ i ∈ s, ENNReal.ofReal (w i) = 1 := by
     rw [← ENNReal.ofReal_sum_of_nonneg hw, hw1, ENNReal.ofReal_one]
   -- the pointwise inequality, multiplied by `X`
@@ -192,7 +196,7 @@ theorem lintegral_pi_add_le_of_convexCombination_log [DecidableEq Z] {s : Finset
   -- the integrals of the negative parts
   have hgint (z : Z) : ∫⁻ y, g z (y z) ∂Measure.pi S ≤
       ε * ∏ z' ∈ Finset.univ.erase z, S z' univ := by
-    rw [lintegral_pi_comp_eval S (hg z).aemeasurable, mul_comm]
+    rw [lintegral_pi_comp_eval S (hg z), mul_comm]
     gcongr
     exact hε z
   calc ∫⁻ y, X y ∂Measure.pi S + b
@@ -202,33 +206,33 @@ theorem lintegral_pi_add_le_of_convexCombination_log [DecidableEq Z] {s : Finset
     exact hpt y
   _ = ∑ i ∈ s, ENNReal.ofReal (w i) * (∫⁻ y, X y * ∏ z, (t i z (y z) + c) ∂Measure.pi S + b) +
       b * ∑ z, ∫⁻ y, g z (y z) ∂Measure.pi S := by
-    rw [lintegral_add_right _ ((Finset.measurable_fun_sum _ fun z _ ↦ hgz z).const_mul _),
-      lintegral_const_mul _ (Finset.measurable_fun_sum _ fun z _ ↦ hgz z),
-      lintegral_finsetSum _ fun z _ ↦ hgz z,
-      lintegral_finsetSum _ fun i hi ↦ (htm i hi).const_mul _,
-      Finset.sum_congr rfl fun i hi ↦ lintegral_const_mul _ (htm i hi)]
+    have hgs := Finset.aemeasurable_fun_sum Finset.univ fun z _ ↦ hgz z
+    rw [lintegral_add_right' _ (hgs.const_mul _), lintegral_const_mul'' _ hgs,
+      lintegral_finsetSum' _ fun z _ ↦ hgz z,
+      lintegral_finsetSum' _ fun i hi ↦ (htm i hi).const_mul _,
+      Finset.sum_congr rfl fun i hi ↦ lintegral_const_mul'' _ (htm i hi)]
     simp only [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, hw1', one_mul]
     ring
   _ ≤ ∑ i ∈ s, ENNReal.ofReal (w i) * (1 + b * ∏ z, (1 + c * S z univ)) +
       b * ∑ z, ε * ∏ z' ∈ Finset.univ.erase z, S z' univ := by
     refine add_le_add (Finset.sum_le_sum fun i hi ↦ mul_le_mul_right ?_ _)
       (mul_le_mul_right (Finset.sum_le_sum fun z _ ↦ hgint z) _)
-    exact lintegral_pi_mul_prod_add_const_add_le (ht i hi) (ht1 i hi) hX hXb (hXt i hi) c
+    exact lintegral_pi_mul_prod_add_const_add_le (ht i hi) (ht1 i hi) hXb (hXt i hi) c
   _ = _ := by rw [← Finset.sum_mul, hw1', one_mul]
 
 /-- **Integrals over a product measure from bounds with geometric mixtures.** Let `S z` be finite
-measures and `t i z` nonnegative functions of integral at most one for `S z`. Suppose that for all
+measures and `t i z` nonnegative almost everywhere measurable functions of integral at most one for
+`S z`. Suppose that for all
 `c > 0` and `ε > 0`, there is a convex combination of the functions `log (max (t i z) c)`, with the
 same weights for all `z`, whose negative part has an integral at most `ε` for each `S z`. Then a
 function `X ≥ 0` on the product space with `∫ X * ∏ z, t i z ≤ 1` for all `i` satisfies `∫ X ≤ 1`
 [EVR26, Note 58, proof of Theorem 9]. -/
 theorem lintegral_pi_le_one_of_forall_exists_convexCombination_log {t : ι → ∀ z, 𝓧 z → ℝ≥0∞}
-    (ht : ∀ i z, Measurable (t i z)) (ht1 : ∀ i z, ∫⁻ x, t i z x ∂S z ≤ 1)
+    (ht : ∀ i z, AEMeasurable (t i z) (S z)) (ht1 : ∀ i z, ∫⁻ x, t i z x ∂S z ≤ 1)
     (h : ∀ c ε : ℝ≥0, 0 < c → 0 < ε → ∃ (s : Finset ι) (w : ι → ℝ), (∀ i ∈ s, 0 ≤ w i) ∧
       ∑ i ∈ s, w i = 1 ∧ ∀ z, ∫⁻ x,
         ENNReal.ofReal (max (-∑ i ∈ s, w i * Real.log (max (t i z x).toReal c)) 0) ∂S z ≤ ε)
-    {X : (∀ z, 𝓧 z) → ℝ≥0∞} (hX : Measurable X)
-    (hXt : ∀ i, ∫⁻ y, X y * ∏ z, t i z (y z) ∂Measure.pi S ≤ 1) :
+    {X : (∀ z, 𝓧 z) → ℝ≥0∞} (hXt : ∀ i, ∫⁻ y, X y * ∏ z, t i z (y z) ∂Measure.pi S ≤ 1) :
     ∫⁻ y, X y ∂Measure.pi S ≤ 1 := by
   classical
   -- it suffices to bound the integrals of the truncations of `X`
@@ -246,8 +250,7 @@ theorem lintegral_pi_le_one_of_forall_exists_convexCombination_log {t : ι → �
       gcongr
       exact min_le_left _ _
     refine (lintegral_pi_add_le_of_convexCombination_log (b := b) (fun i _ ↦ ht i) (fun i _ ↦ ht1 i)
-      hw hw1 (hX.min measurable_const) (fun y ↦ min_le_right _ _) (fun i _ ↦ hXi i) hr
-      hg).trans_eq ?_
+      hw hw1 (fun y ↦ min_le_right _ _) (fun i _ ↦ hXi i) hr hg).trans_eq ?_
     simp [hm]
   -- let `r` tend to zero
   have hlim : Tendsto (fun r : ℝ≥0 ↦
