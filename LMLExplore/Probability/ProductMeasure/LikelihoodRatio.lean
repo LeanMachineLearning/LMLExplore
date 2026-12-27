@@ -9,6 +9,7 @@ public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Process.Adapted
 import LMLExplore.Probability.Process.ChangeOfMeasure
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Integral.Pi
@@ -136,9 +137,9 @@ section DensityStoppingTime
 
 /-- The product `∏ k < n, g k (ω k)` is known at time `n`. -/
 private lemma adapted_prod_piLT (hg : ∀ k, Measurable (g k)) :
-    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) fun n ω ↦ ∏ k ∈ range n, g k (ω k) := fun _ ↦
-  Finset.measurable_fun_prod _ fun k hk ↦ (hg k).comp
-    (Filtration.measurable_piLT_apply (mem_range.1 hk))
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) fun n ω ↦ ∏ k ∈ range n, g k (ω k) := by
+  simpa using adapted_mul_prod_range (M₀ := fun _ ↦ 1) measurable_const
+    fun k ↦ (hg k).comp (Filtration.measurable_piLT_apply k.lt_succ_self)
 
 variable [∀ k, IsProbabilityMeasure (Q k)] [∀ k, IsProbabilityMeasure (P k)]
   {τ : (ℕ → 𝓧) → WithTop ℕ}
