@@ -11,10 +11,13 @@ import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basic
 import TauCeti.MeasureTheory.Function.L2Space
 
 /-!
-# Covariance with an event, and with uncorrelated variables of bounded variance
+# Covariance with an event, on a product space, and with uncorrelated variables of bounded variance
 
 The covariance of the indicator of an event `A` and of an integrable random variable `X` under a
 probability measure `μ` is `∫ ω in A, X ω ∂μ - μ A * μ[X]`.
+
+Under a finite product of probability measures, square-integrable functions of two distinct
+coordinates are uncorrelated.
 
 Pairwise uncorrelated square-integrable random variables `X i` whose variances are bounded are
 orthogonal in `L²(μ)` once centred, so by Bessel's inequality they are asymptotically uncorrelated
@@ -30,6 +33,8 @@ setwise to `μ` (`LMLExplore/Probability/ProductMeasure/Update.lean`).
 * `ProbabilityTheory.covariance_indicator_one_left`,
   `ProbabilityTheory.covariance_indicator_one_indicator_one`: the covariance of the indicator of an
   event with an integrable random variable, and with the indicator of another event.
+* `ProbabilityTheory.covariance_pi`: the covariances of square-integrable functions of the
+  coordinates, one function for each coordinate, under a finite product of probability measures.
 * `ProbabilityTheory.tendsto_covariance_cofinite_zero_of_pairwise`: pairwise uncorrelated
   square-integrable variables of bounded variance are asymptotically uncorrelated with every
   square-integrable variable.
@@ -75,6 +80,22 @@ theorem covariance_indicator_one_indicator_one [IsProbabilityMeasure μ] {A B : 
   rw [covariance_indicator_one_left (X := B.indicator 1) hA ((integrable_const 1).indicator hB),
     setIntegral_indicator hB, integral_indicator_one hB]
   simp
+
+/-- Under a finite product of probability measures `μ i`, the covariance of `X i (ω i)` and
+`X j (ω j)`, for functions `X i` that are square-integrable for `μ i`, is the variance of `X i` if
+`i = j`, and zero otherwise. -/
+theorem covariance_pi [Fintype ι] [DecidableEq ι] {Ω : ι → Type*} {mΩ : ∀ i, MeasurableSpace (Ω i)}
+    {μ : (i : ι) → Measure (Ω i)} [∀ i, IsProbabilityMeasure (μ i)] {X : (i : ι) → Ω i → ℝ}
+    (hX : ∀ i, MemLp (X i) 2 (μ i)) (i j : ι) :
+    cov[fun ω ↦ X i (ω i), fun ω ↦ X j (ω j); Measure.pi μ] =
+      if i = j then Var[X i; μ i] else 0 := by
+  have h (k : ι) : MemLp (fun ω : (i : ι) → Ω i ↦ X k (ω k)) 2 (Measure.pi μ) :=
+    (hX k).comp_measurePreserving (measurePreserving_eval μ k)
+  split_ifs with hij
+  · subst hij
+    rw [covariance_self (h i).aemeasurable]
+    exact (measurePreserving_eval μ i).variance_fun_comp (hX i).aemeasurable
+  · exact ((iIndepFun_pi fun k ↦ (hX k).aemeasurable).indepFun hij).covariance_eq_zero (h i) (h j)
 
 /-- **Uncorrelated variables of bounded variance are asymptotically uncorrelated with every
 variable**: if the square-integrable random variables `X i` are pairwise uncorrelated under a finite

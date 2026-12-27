@@ -13,7 +13,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.Topology.Semicontinuity.ENNReal
 import TauCeti.InformationTheory.KullbackLeibler.Variational

@@ -14,17 +14,16 @@ import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.ConvexSample
 import LMLExplore.EValues.EffectiveSet.CountableSample
+import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
-import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # The i.i.d. saturation of a null
@@ -37,16 +36,16 @@ at most `1`. The **i.i.d. saturation** `iidSaturation S₁` is the set of the fi
 `n ≥ 1` [EVR26, Note 43]: under the `n`-fold product of a member, no level-`α` test for the
 `n`-sample null has an expectation larger than `α` (`exists_powered_test_iff`), for any `n`.
 
-The saturation contains `S₁` when the members of `S₁` are finite measures, is solid, and its
-members have mass at most one when those of `S₁` have. It is contained in the effective null
+The saturation contains `S₁` when the members of `S₁` are finite measures, is solid, and its members
+have mass at most one when those of `S₁` have. It is contained in the effective null
 `effectiveSet S₁` of one observation, and equal to it when `S₁` is a convex set of measures of mass
-at most one [EVR26, Note 72, Theorem 2]. It is closed under geometric mixtures: if
-the measures `ρ.withDensity (s i)` are in it, `ρ` σ-finite, and the weights `w i ≥ 0` sum to one,
-then so is `ρ.withDensity (∏ i, s i ^ w i)`. On `n` observations its density is the geometric
-mixture of the densities of the `n`-fold products, and Hölder's inequality bounds the expectation
-of an `n`-sample e-variable under it by the weighted geometric mean of its expectations under the
-products. Along geometric mixtures the divergence `klIntegral Q` is affine, since the
-log-likelihood ratios are (`llr_withDensity_ae_eq`).
+at most one [EVR26, Note 72, Theorem 2]. It is closed under geometric mixtures: if finitely many
+measures `ρ.withDensity (s i)` are in it, with `ρ` σ-finite and `s i` almost everywhere measurable
+for `ρ`, and the weights `w i ≥ 0` sum to one, then so is `ρ.withDensity (∏ i, s i ^ w i)`. On `n`
+observations its density is the geometric mixture of the densities of the `n`-fold products, and
+Hölder's inequality bounds the expectation of an `n`-sample e-variable under it by the weighted
+geometric mean of its expectations under the products. Along geometric mixtures the divergence
+`klIntegral Q` is affine, since the log-likelihood ratios are (`llr_withDensity_ae_eq`).
 
 The i.i.d. saturation is the design saturation `ProbabilityTheory.designSaturation` of
 `LMLExplore.EValues.BipolarRate.Design.Saturation` for one source
@@ -83,6 +82,9 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
   finite measures, is solid, and has members of mass at most one when the null has.
 * `ProbabilityTheory.iidSaturation_subset_effectiveSet`: the saturation is contained in the
   effective null of one observation.
+* `ProbabilityTheory.measure_pi_le_iSup_of_mem_iidSaturation`: for a nonempty null, no measurable
+  event of finitely many observations separates a member of the saturation from the null: its
+  measure is at most the supremum over the null.
 * `ProbabilityTheory.iidSaturation_eq_effectiveSet_of_convex`: **the saturation of a convex null**
   of measures of mass at most one, on any measurable space, is its effective null.
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
@@ -136,7 +138,7 @@ at commit `6db2ef6`.
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the null consists of probability measures.
 It fails along a general filter, unlike `ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`
 for one observation. In the example of the implementation notes of
-`LMLExplore.MeasureTheory.Measure.SetwiseConvergence`, the uniform measure `μ` on the circle is a
+`LMLExplore.MeasureTheory.Measure.Setwise.Convergence`, the uniform measure `μ` on the circle is a
 setwise limit of members of the null of the probability measures carried by a coset of `H`, and
 `∞ * 𝟙{x 0 - x 1 ∉ H}` is an e-variable for two observations with an infinite expectation under the
 product of two copies of `μ`.
@@ -246,6 +248,21 @@ theorem iidSaturation_subset_effectiveSet : iidSaturation S₁ ⊆ effectiveSet 
   rw [h_int P hE.measurable]
   exact hE.lintegral_le_one hP
 
+/-- **No event separates a member of the i.i.d. saturation from the null.** For a nonempty null `S₁`
+and a member `R` of its i.i.d. saturation, the measure under `R ^ n` of a measurable event of `n`
+observations is at most the supremum of its measures under the `P ^ n`, `P ∈ S₁`. -/
+theorem measure_pi_le_iSup_of_mem_iidSaturation (hS₁ : S₁.Nonempty) (hR : R ∈ iidSaturation S₁)
+    {n : ℕ} {B : Set (Fin n → 𝓧)} (hB : MeasurableSet B) :
+    Measure.pi (fun _ : Fin n ↦ R) B ≤ ⨆ P ∈ S₁, Measure.pi (fun _ : Fin n ↦ P) B := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · -- all the laws of an empty sample are equal
+    obtain ⟨P, hP⟩ := hS₁
+    refine le_iSup₂_of_le P hP (le_of_eq ?_)
+    rw [Measure.pi_of_empty, Measure.pi_of_empty]
+  · refine (measure_le_iSup_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hR).2 n hn)
+      hB).trans_eq ?_
+    rw [sampleNull_def, iSup_image]
+
 /-- **The i.i.d. saturation of a convex null is its effective null** [EVR26, Note 72, Theorem 2]:
 on any measurable space, for a convex null `S₁` of measures of mass at most one, the measures whose
 `n`-fold products are in the effective null of the `n`-sample null, for every `n ≥ 1`, are those
@@ -308,42 +325,18 @@ section GeometricMixture
 variable {ι : Type*} {ρ : Measure 𝓧} {s : ι → 𝓧 → ℝ≥0∞} {t : Finset ι} {w : ι → ℝ}
 
 /-- **The i.i.d. saturation is closed under geometric mixtures** [EVR26, Note 43,
-Proposition 1]. If the measures `ρ.withDensity (s i)`, `i ∈ t`, with `ρ` σ-finite, are in the
-saturation, and the weights `w i ≥ 0` sum to one, then the measure
-`ρ.withDensity (∏ i ∈ t, s i ^ w i)` is in the saturation. Its `n`-fold product has, with respect
-to `ρ ^ n`, the geometric mixture of the densities of the `n`-fold products, and Hölder's
-inequality (`lintegral_withDensity_prod_rpow_le`) bounds the expectation of an `n`-sample
-e-variable under it by the weighted geometric mean of its expectations under the products. -/
+Proposition 1]. Let `ρ` be σ-finite and let `s i`, `i ∈ t`, be densities that are almost everywhere
+measurable for `ρ`. If the measures `ρ.withDensity (s i)` are in the saturation, and the weights
+`w i ≥ 0` sum to one, then the measure `ρ.withDensity (∏ i ∈ t, s i ^ w i)` is in the
+saturation. -/
 theorem withDensity_prod_rpow_mem_iidSaturation [SigmaFinite ρ]
     (hs : ∀ i ∈ t, AEMeasurable (s i) ρ)
     (hsS : ∀ i ∈ t, ρ.withDensity (s i) ∈ iidSaturation S₁) (hw : ∑ i ∈ t, w i = 1)
     (hw0 : ∀ i ∈ t, 0 ≤ w i) :
-    ρ.withDensity (fun x ↦ ∏ i ∈ t, s i x ^ w i) ∈ iidSaturation S₁ := by
-  have hgm : AEMeasurable (fun x ↦ ∏ i ∈ t, s i x ^ w i) ρ :=
-    Finset.aemeasurable_fun_prod _ fun i hi ↦ (hs i hi).pow_const _
-  have hG := isFiniteMeasure_withDensity_prod_rpow t hs hw hw0 fun i hi ↦ (hsS i hi).1
-  refine ⟨hG, fun n hn ↦ mem_effectiveSet_iff.2 fun X hX ↦ ?_⟩
-  -- the densities of the `n`-fold products with respect to `ρ ^ n`
-  set D : ι → (Fin n → 𝓧) → ℝ≥0∞ := fun i x ↦ ∏ j, s i (x j)
-  have hDm (i : ι) (hi : i ∈ t) : AEMeasurable (D i) (Measure.pi fun _ : Fin n ↦ ρ) :=
-    aemeasurable_prod_comp_eval fun _ _ ↦ hs i hi
-  have hpi (i : ι) (hi : i ∈ t) : (Measure.pi fun _ : Fin n ↦ ρ.withDensity (s i)) =
-      (Measure.pi fun _ : Fin n ↦ ρ).withDensity (D i) := by
-    have := (hsS i hi).1
-    exact TauCeti.pi_withDensity₀ _ fun _ ↦ hs i hi
-  have hpiG : (Measure.pi fun _ : Fin n ↦ ρ.withDensity fun x ↦ ∏ i ∈ t, s i x ^ w i) =
-      (Measure.pi fun _ : Fin n ↦ ρ).withDensity fun x ↦ ∏ i ∈ t, D i x ^ w i := by
-    rw [TauCeti.pi_withDensity₀ _ fun _ ↦ hgm]
-    congr 1
-    funext x
-    rw [Finset.prod_comm]
-    exact Finset.prod_congr rfl fun i hi ↦ ENNReal.prod_rpow_of_nonneg (hw0 i hi)
-  rw [hpiG]
-  refine (lintegral_withDensity_prod_rpow_le t hDm hw hw0
-    hX.measurable.aemeasurable).trans (Finset.prod_le_one fun i hi ↦ ENNReal.rpow_le_one ?_
-      (hw0 i hi))
-  rw [← hpi i hi]
-  exact mem_effectiveSet_iff.1 ((hsS i hi).2 n hn) X hX
+    ρ.withDensity (fun x ↦ ∏ i ∈ t, s i x ^ w i) ∈ iidSaturation S₁ :=
+  ⟨isFiniteMeasure_withDensity_prod_rpow t hs hw hw0 fun i hi ↦ (hsS i hi).1, fun n hn ↦
+    pi_withDensity_prod_rpow_mem_effectiveSet (fun i hi _ ↦ hs i hi) (fun i hi _ ↦ (hsS i hi).1)
+      (fun i hi ↦ (hsS i hi).2 n hn) hw hw0⟩
 
 /-- **The divergence is affine along geometric mixtures** [EVR26, Note 43, Proposition 1]. For a
 finite measure `Q`, finite measures `ρ.withDensity (s i)`, `i ∈ t`, with `ρ` σ-finite, and weights

@@ -349,24 +349,21 @@ lemma integral_div_sub_sq_le_integral_log_one_add_div {h : Ω → ℝ} {C c : �
     (hh : AEMeasurable h P) (hCc : 2 * C ≤ c) (hhC : ∀ᵐ ω ∂P, |h ω| ≤ C) :
     (∫ ω, h ω ∂P) / c - (C / c) ^ 2 ≤ ∫ ω, Real.log (1 + h ω / c) ∂P := by
   have hhint : Integrable h P := .of_bound hh.aestronglyMeasurable C hhC
-  have hhalf : ∀ᵐ ω ∂P, |h ω / c| ≤ 1 / 2 := by
+  have hhc : ∀ᵐ ω ∂P, |h ω / c| ≤ C / c ∧ C / c ≤ 1 / 2 := by
     filter_upwards [hhC] with ω hω
-    exact LMLExplore.abs_div_le_half_of_two_mul_abs_le (by linarith)
-  -- pointwise, `log (1 + h / c) ≥ h / c - (h / c) ^ 2 ≥ h / c - (C / c) ^ 2`
-  have hpt : ∀ᵐ ω ∂P, h ω / c - (C / c) ^ 2 ≤ Real.log (1 + h ω / c) := by
-    filter_upwards [hhC, hhalf] with ω hω hu
-    refine le_trans ?_ (Real.sub_sq_le_log_one_add (by linarith [(abs_le.1 hu).1]))
-    have : (h ω / c) ^ 2 ≤ (C / c) ^ 2 := by
-      rw [div_pow, div_pow]
-      exact div_le_div_of_nonneg_right (sq_le_sq' (abs_le.1 hω).1 (abs_le.1 hω).2)
-        (by positivity)
-    linarith
+    have hC : 0 ≤ C := (abs_nonneg _).trans hω
+    have hc : 0 ≤ c := by linarith
+    rw [abs_div, abs_of_nonneg hc]
+    exact ⟨by gcongr, (le_abs_self _).trans
+      (LMLExplore.abs_div_le_half_of_two_mul_abs_le (by rwa [abs_of_nonneg hC]))⟩
+  have hpt : ∀ᵐ ω ∂P, h ω / c - (C / c) ^ 2 ≤ Real.log (1 + h ω / c) :=
+    hhc.mono fun _ hω ↦ Real.sub_sq_le_log_one_add_of_abs_le hω.1 hω.2
   have hlint : Integrable (fun ω ↦ Real.log (1 + h ω / c)) P :=
     .of_bound (Real.measurable_log.comp_aemeasurable
       (aemeasurable_const.add (hh.div_const c))).aestronglyMeasurable (Real.log 2) <| by
-      filter_upwards [hhalf] with ω hu
+      filter_upwards [hhc] with ω hω
       rw [Real.norm_eq_abs]
-      exact Real.abs_log_one_add_le_log_two hu
+      exact Real.abs_log_one_add_le_log_two (hω.1.trans hω.2)
   refine le_of_eq_of_le ?_ (integral_mono_ae (f := fun ω ↦ h ω / c - (C / c) ^ 2)
     ((hhint.div_const c).sub (integrable_const _)) hlint hpt)
   rw [integral_sub_const (hhint.div_const c), integral_div]

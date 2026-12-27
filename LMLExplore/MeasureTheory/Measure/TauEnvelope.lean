@@ -7,7 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.Order.LiminfLimsup
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 
 /-!
 # Lower semicontinuous envelopes of functions of probability measures

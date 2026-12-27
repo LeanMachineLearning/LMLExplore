@@ -12,6 +12,7 @@ public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
 # Exact e-variables, Markov's inequality and products of independent e-variables
@@ -296,7 +297,7 @@ theorem isEVar_div_singleton [MeasurableSingletonClass Ω] [Countable Ω] {Q : M
   refine ⟨Measurable.of_discrete, fun _ h ↦ ?_⟩
   rw [Set.mem_singleton_iff.1 h, lintegral_countable',
     tsum_congr fun ω ↦ ENNReal.div_mul_cancel (hP ω) (measure_ne_top _ _)]
-  simpa using (lintegral_countable' (μ := Q) 1).symm.le
+  simp
 
 /-! ### Mixing with a constant -/
 

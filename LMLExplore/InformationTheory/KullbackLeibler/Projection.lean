@@ -8,7 +8,7 @@ module
 public import Mathlib.Dynamics.Ergodic.MeasurePreserving
 public import TauCeti.InformationTheory.KullbackLeibler.Projection
 import LMLExplore.InformationTheory.KullbackLeibler.Continuity
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import Mathlib.Dynamics.Ergodic.RadonNikodym
 
 /-!

@@ -28,7 +28,8 @@ The integrands are antitone on `[1, ∞)` and on `[3, ∞)` respectively, and th
 the constants with which a union bound over the rounds `n` of thresholds `log (C n ^ p)`, as in the
 exploration rates of [KK13, Theorem 1], is summed.
 
-The terms of index `0` vanish, since `log 0 = 0` and `1 / 0 ^ p = 0`, so the sums are over `ℕ`.
+The terms of index `0` vanish, since `log 0 = 0` and `1 / 0 ^ p = 0`, so the sums are over `ℕ`. In
+`ℝ≥0∞`, where `1 / 0 = ∞`, the convergence for an integer `p > 1` is stated for `1 / (n + 1) ^ p`.
 
 For `p = 2`, the partial sums are at most `π² / 6`. For a numbering `e : α ≃ Fin K` of a finite
 type, the sums `∑_b 1 / (m + e b)²` and `∑_{b ≠ a₀} 1 / e b`, with `e a₀ = 0`, are sums over
@@ -53,6 +54,8 @@ complexities of the bandits with the means in arithmetic progression of the lowe
   `m ≥ 1`.
 * `Equiv.log_card_le_sum_inv_numbering`: `log K ≤ ∑_{b ≠ a₀} 1 / e b` for a numbering
   `e : α ≃ Fin K` and `e a₀ = 0`.
+* `ENNReal.tsum_inv_natCast_add_one_pow_ne_top`: `∑ 1 / (n + 1) ^ p < ∞` in `ℝ≥0∞`, for an integer
+  `p > 1`.
 
 ## References
 
@@ -244,3 +247,17 @@ theorem log_card_le_sum_inv_numbering [DecidableEq α] (e : α ≃ Fin n) {a₀ 
   rwa [Nat.cast_zero, Real.log_zero, sub_zero, ← Finset.range_eq_Ico] at h
 
 end Equiv
+
+namespace ENNReal
+
+open scoped ENNReal
+
+/-- For an integer `p > 1`, the sum of the `1 / (n + 1) ^ p`, `n : ℕ`, is finite in `ℝ≥0∞`. -/
+theorem tsum_inv_natCast_add_one_pow_ne_top {p : ℕ} (hp : 1 < p) :
+    ∑' n : ℕ, ((n : ℝ≥0∞) + 1)⁻¹ ^ p ≠ ∞ := by
+  have h := ((summable_nat_add_iff 1).2 (Real.summable_nat_pow_inv.2 hp)).tsum_ofReal_ne_top
+  convert h using 3 with n
+  rw [ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by positivity),
+    ENNReal.ofReal_natCast, ENNReal.inv_pow, Nat.cast_add_one]
+
+end ENNReal

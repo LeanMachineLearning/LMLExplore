@@ -8,7 +8,7 @@ module
 public import Mathlib.Order.Filter.Cofinite
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.Moments.Covariance.Basic
 import LMLExplore.Probability.Moments.Variance
@@ -24,7 +24,7 @@ family in which the law `μ j` is replaced by another probability measure `ν`. 
 `MeasureTheory.Measure.infinitePi_update`, its product `infinitePi (Function.update μ j ν)` is the
 law of a point drawn from `infinitePi μ` whose coordinate `j` is drawn again from `ν`. This file
 gives its density and two limits, for the setwise convergence (the convergence of the probability of
-every measurable set, as in `LMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean`).
+every measurable set, as in `LMLExplore/MeasureTheory/Measure/Setwise/Convergence.lean`).
 
 * If the factor `j` is fixed and its law converges setwise, along any filter, then so does the
   product.

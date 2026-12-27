@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.CTracking
-public import LMLExplore.Identification.DTracking
+public import LMLExplore.Identification.DTracking.Basic
 public import LMLExplore.Identification.GLR
 public import LMLExplore.Identification.Task.Continuity
 public import LMLExplore.Analysis.Convex.Normed
@@ -20,8 +20,8 @@ that their proportions of pulls follow an optimal allocation at the current esti
 and stops with the generalized likelihood ratio test. For an identification task with models `Θ`
 and observations in `𝓨`, and an estimator `est` of the model, after `n` rounds with history `h`,
 with pull counts `N_a` and estimated model `θ̂ = est n h`, it
-* samples with the D-tracking rule of `Identification/DTracking.lean` or the C-tracking rule of
-  `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
+* samples with the D-tracking rule of `Identification/DTracking/Basic.lean` or the C-tracking rule
+  of `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
   selection of the optimal allocations `w*(θ̂, ¬i)`;
 * recommends the answer `rec(θ̂)`, typically the correct answer of `θ̂`;
 * stops when the GLR statistic of the plug-in statistic
@@ -279,10 +279,8 @@ private lemma dist_pullCount_div_lt {Ω : Type*} {A : ℕ → Ω → α} {ω : �
   have hg (k : ℕ) (hk : t₀ ≤ k) : √(k : ℝ) - Fintype.card α / 2 ≤ 2 * ε * k := by
     have hk' : 1 / (4 * ε ^ 2) ≤ (k : ℝ) := ht₀.trans (Nat.cast_le.2 hk)
     rw [div_le_iff₀ (by positivity)] at hk'
-    have hsq : √(k : ℝ) ≤ 2 * ε * k := by
-      rw [sqrt_le_left (by positivity)]
-      nlinarith [Nat.cast_nonneg (α := ℝ) k]
-    linarith [show (0 : ℝ) ≤ Fintype.card α / 2 by positivity]
+    exact (sub_le_self _ (by positivity)).trans
+      (sqrt_le_mul_of_one_le_sq_mul (by positivity) (by linarith))
   refine (dist_pi_lt_iff (hε.trans_le (le_mul_of_one_le_left hε.le ?_) |>.trans_le hεη)).2
     fun a ↦ ?_
   · have : (1 : ℝ) ≤ Fintype.card α := Nat.one_le_cast.2 Fintype.card_pos

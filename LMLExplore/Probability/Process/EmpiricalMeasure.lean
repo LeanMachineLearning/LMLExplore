@@ -10,17 +10,20 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.Variance
+public import Mathlib.Probability.ProductMeasure
 public import TauCeti.Probability.Process.EmpiricalMeasure
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.Nat.Sqrt
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
+import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.MeasureTheory.Integral.Pi
+import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.MeasureTheory.Integral.Lebesgue.Subsequence
 import TauCeti.Probability.PopulationSampling.Finite
 
@@ -73,9 +76,13 @@ of the terms of the sample.
   the V-statistics of samples whose sizes have summable inverses.
 * `TauCeti.Probability.ae_tendsto_integral_pi_empiricalMeasure`: the strong law of large numbers for
   the V-statistics of a bounded function, along the first terms of an i.i.d. sequence.
-* `TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`: the case of a set of tuples.
+* `TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`: the case of a set of tuples, and
+  `TauCeti.Probability.ae_tendsto_measure_pi_empiricalMeasure_infinitePi`: its form in `ℝ≥0∞` for
+  the coordinates of the product of countably many copies of `Q`.
 * `TauCeti.Probability.pi_empiricalMeasureOfFintype_le_pi_sum_smul_add`: the comparison of the
-  products of the empirical measure and of a mixture of laws near the points of the population.
+  products of the empirical measure and of a mixture of laws near the points of the population, and
+  `TauCeti.Probability.liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul`: its limit for
+  populations whose sizes tend to infinity.
 
 ## Implementation notes
 
@@ -536,6 +543,20 @@ theorem ae_tendsto_measureReal_pi_empiricalMeasure {X : ℕ → Ω → α} (hX :
     (H := A.indicator (1 : (ι → α) → ℝ)) (stronglyMeasurable_one.indicator hA) (C := 1)
     fun x ↦ (norm_indicator_le_norm_self _ _).trans (by simp)
 
+/-- **Products of the empirical measures of a sequence drawn from an infinite product.** Let `Q` be
+a probability measure and `A` a measurable set of `n`-tuples. For almost every sequence `x` under
+the product of the copies of `Q` indexed by `ℕ`, the mass of `A` under the `n`-th power of the
+empirical measure of the first terms of `x` tends to its mass under `Q ^ n`. -/
+theorem ae_tendsto_measure_pi_empiricalMeasure_infinitePi [IsProbabilityMeasure Q]
+    {A : Set (ι → α)} (hA : MeasurableSet A) :
+    ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun n ↦
+      Measure.pi (fun _ : ι ↦ (empiricalMeasure x n : Measure α)) A) atTop
+        (𝓝 (Measure.pi (fun _ : ι ↦ Q) A)) :=
+  (ae_tendsto_measureReal_pi_empiricalMeasure
+    (iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id)
+    (hasLaw_eval_infinitePi fun _ ↦ Q) hA).mono fun _ hx ↦
+      (ENNReal.tendsto_toReal_iff (by finiteness) (by finiteness)).1 hx
+
 end Limits
 
 /-! ### Mixtures of laws near the points of a population -/
@@ -595,6 +616,34 @@ theorem pi_empiricalMeasureOfFintype_le_pi_sum_smul_add (y : κ → α) {R : κ 
         lintegral_indicator_one .of_discrete]
       simp
     _ ≤ _ := by gcongr; exact uniformOn_not_injective_le
+
+/-- **Lower limits, from empirical measures to mixtures of laws near their points.** Along a filter,
+let `y b` be populations whose sizes tend to infinity, `R b j` probability measures, `δ b` numbers
+that tend to `0` and `A` a measurable set of tuples. Suppose that eventually, for every injective
+choice `e` of indices of `y b` with `y b ∘ e ∈ A`, the product of the laws `R b (e i)` gives mass at
+most `δ b` to the complement of `A`. Then the lower limit of the masses of `A` under the products of
+the empirical measures of `y b` is at most that of its masses under the products of the averages of
+the `R b j`. -/
+theorem liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul {β : Type*} {l : Filter β}
+    {κ : β → Type*} [∀ b, Fintype (κ b)] [∀ b, Nonempty (κ b)]
+    (hκ : Tendsto (fun b ↦ Fintype.card (κ b)) l atTop) (y : ∀ b, κ b → α)
+    {R : ∀ b, κ b → Measure α} [∀ b j, IsProbabilityMeasure (R b j)] {A : Set (ι → α)}
+    (hA : MeasurableSet A) {δ : β → ℝ≥0∞} (hδ : Tendsto δ l (𝓝 0))
+    (h : ∀ᶠ b in l, ∀ e : ι → κ b, Function.Injective e → y b ∘ e ∈ A →
+      Measure.pi (fun i ↦ R b (e i)) Aᶜ ≤ δ b) :
+    liminf (fun b ↦ Measure.pi (fun _ : ι ↦ (empiricalMeasureOfFintype (y b) : Measure α)) A) l ≤
+      liminf (fun b ↦
+        Measure.pi (fun _ : ι ↦ ∑ j, (Fintype.card (κ b) : ℝ≥0∞)⁻¹ • R b j) A) l := by
+  have hchoose : Tendsto (fun b ↦ ((Fintype.card ι).choose 2 / Fintype.card (κ b) : ℝ≥0∞)) l
+      (𝓝 0) := by
+    simpa using ENNReal.Tendsto.const_div (a := (Fintype.card ι).choose 2)
+      (ENNReal.tendsto_nat_nhds_top.comp hκ) (.inr (by simp))
+  have h0 := hδ.add hchoose
+  rw [add_zero] at h0
+  refine (liminf_le_liminf (h.mono fun b hb ↦ ?_)).trans_eq
+    (ENNReal.liminf_add_of_right_tendsto_zero h0 _)
+  rw [Pi.add_apply, ← add_assoc]
+  exact pi_empiricalMeasureOfFintype_le_pi_sum_smul_add (y b) hA hb
 
 end Mixture
 

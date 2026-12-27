@@ -24,7 +24,7 @@ weighted mean `(w a μ a + w b μ b) / (w a + w b)` and this is [GK16, Theorem 5
 (`LMLExplore/Identification/Task/BestArm/ExpFamily.lean`). For distinct families, the point `m_b`
 depends on both divergences: for Gaussian arms with arm-dependent known variances `v c` it is the
 mean weighted by the `w c / v c`, and the equation reads `∑_{b ≠ a} w b² / v b = w a² / v a`
-(`LMLExplore/Identification/Task/BestArm/Gaussian.lean`).
+(`LMLExplore/Identification/Task/BestArm/Gaussian/Basic.lean`).
 
 The cost `C_b` is a minimum of functions linear in the allocation. When the equation holds, a
 combination of these linear bounds, with the weights `1 / d_b(μ b, m_b)`, certifies optimality; this

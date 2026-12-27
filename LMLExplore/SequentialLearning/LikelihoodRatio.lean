@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.SequentialLearning.Algorithm
-import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture
+import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture.Basic
 import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!

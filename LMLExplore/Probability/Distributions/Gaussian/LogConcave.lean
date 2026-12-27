@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import TauCeti.Analysis.Convex.LogConcave
 public import TauCeti.MeasureTheory.Integral.PrekopaLeindler.Basic
+import LMLExplore.Analysis.Convex.LogConcave
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Basic
 import LMLExplore.MeasureTheory.Integral.PrekopaLeindler.Basic
 import LMLExplore.Probability.Distributions.Gaussian.Multivariate
@@ -76,10 +77,8 @@ theorem logConcave_uncurry_gaussianPDF (v : ℝ≥0) :
   ring
 
 /-- The Gaussian density is a log-concave function of the point. -/
-theorem logConcave_gaussianPDF (m : ℝ) (v : ℝ≥0) : TauCeti.LogConcave (gaussianPDF m v) := by
-  refine TauCeti.logConcave_def.2 fun x y a b ha hb hab ↦ ?_
-  simpa [← add_mul, hab] using
-    (logConcave_uncurry_gaussianPDF v).rpow_mul_rpow_le (x := (m, x)) (y := (m, y)) ha hb hab
+theorem logConcave_gaussianPDF (m : ℝ) (v : ℝ≥0) : TauCeti.LogConcave (gaussianPDF m v) :=
+  (logConcave_uncurry_gaussianPDF v).comp_prodMk_left m
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]

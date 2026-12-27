@@ -6,9 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
+import LMLExplore.MeasureTheory.OuterMeasure.Basic
 
 /-!
-# Measurability of semicontinuous and monotone functions on a set, and of lower tails
+# Measurability of semicontinuous and monotone functions on a set, and masses of intervals
 
 A function `f` that is upper semicontinuous on a set `s` is measurable along every measurable map
 `g` with values in `s`: `f ∘ g` is measurable. This extends `UpperSemicontinuous.measurable` from
@@ -18,7 +19,9 @@ A function that is monotone, or antitone, on a measurable set, and equal to a me
 outside of this set, is measurable. This extends `Monotone.measurable` and `Antitone.measurable`
 from the whole space to a set.
 
-The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, hence measurable.
+The lower tail `x ↦ μ (Iic x)` of a measure on a linear order with an order-closed topology whose
+open sets are measurable is monotone, hence measurable. If the topology is also second countable,
+then the points `x > a` with `μ (a, x] = 0` form a null set.
 
 ## Main statements
 
@@ -29,6 +32,9 @@ The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, he
   measurable.
 * `MeasureTheory.measurable_measure_Iic`: `x ↦ μ (Iic x)` is measurable, for every measure `μ` on a
   linear order with an order-closed topology whose open sets are measurable.
+* `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`,
+  for every measure `μ` on a linear order with a second-countable order-closed topology whose open
+  sets are measurable.
 
 ## Implementation notes
 
@@ -81,5 +87,15 @@ theorem measurable_measure_Iic {β : Type*} [LinearOrder β] [TopologicalSpace �
     [OrderClosedTopology β] [MeasurableSpace β] [OpensMeasurableSpace β] (μ : Measure β) :
     Measurable fun x ↦ μ (Set.Iic x) :=
   Monotone.measurable fun _ _ h ↦ measure_mono (Set.Iic_subset_Iic.2 h)
+
+/-- For a measure `μ` on a linear order with a second-countable order-closed topology whose open
+sets are measurable, `μ`-almost every `x > a` satisfies `μ (a, x] ≠ 0`. -/
+lemma ae_restrict_Ioi_measure_Ioc_ne_zero {α : Type*} [TopologicalSpace α] [LinearOrder α]
+    [OrderClosedTopology α] [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
+    (μ : Measure α) (a : α) : ∀ᵐ x ∂(μ.restrict (Set.Ioi a)), μ (Set.Ioc a x) ≠ 0 := by
+  rw [ae_iff]
+  refine measure_null_of_forall_measure_Iic_eq_zero fun x hx ↦ ?_
+  rw [Measure.restrict_apply measurableSet_Iic, Set.inter_comm, Set.Ioi_inter_Iic]
+  simpa using hx
 
 end MeasureTheory

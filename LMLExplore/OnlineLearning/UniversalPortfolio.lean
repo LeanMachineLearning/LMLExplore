@@ -380,8 +380,6 @@ end OnlineLearner
 
 section Dirichlet
 
-open scoped Nat
-
 /-- On every Kelly market `j`, the wealth `∏ i, u (j i)` of a portfolio `u` is at most
 `√π Γ(n + k / 2) / (Γ(k / 2) Γ(n + 1 / 2))` times the mean of these wealths under the Dirichlet law
 of parameters `1 / 2`, where `k` is the number of assets. -/
@@ -481,38 +479,13 @@ private lemma prod_le_choose_mul_integral_prod_dirichletMeasurePi_one (hu : u �
   have := nonempty_of_mem_simplex hu
   set k := Fintype.card α
   have hk : 1 ≤ k := Fintype.card_pos
-  -- the method of types
-  refine (prod_apply_le_prod_typeCount_div_pow (mem_simplex_iff.1 hu).1
-    (mem_simplex_iff.1 hu).2.le j).trans ?_
-  -- the mean of the wealths on the Kelly market `j` is a moment of the Dirichlet law, which is
-  -- `(k - 1)! ∏ a, (typeCount j a)! / (n + k - 1)!`
-  simp_rw [prod_comp_eq_prod_pow_typeCount _ j]
-  rw [integral_prod_pow_dirichletMeasurePi (fun _ ↦ one_pos) (typeCount j)]
-  have hG (m : ℕ) : Gamma ((m : ℝ) + 1) = m ! := Gamma_nat_eq_factorial m
-  have hk' : (∑ _a : α, (1 : ℝ)) = ((k - 1 : ℕ) : ℝ) + 1 := by
-    rw [Nat.cast_sub hk]
-    simp [k]
-  have hkn : ((k - 1 : ℕ) : ℝ) + 1 + ∑ a, (typeCount j a : ℝ) = ((n + k - 1 : ℕ) : ℝ) + 1 := by
-    rw [← Nat.cast_sum, sum_typeCount, Fintype.card_fin, Nat.cast_sub hk]
-    rw [Nat.cast_sub (by omega)]
-    push_cast
-    ring
-  rw [hk', hkn, hG, hG]
-  simp only [add_comm (1 : ℝ), hG, Gamma_one, div_one]
-  -- the multinomial bound
-  have hm := Nat.prod_div_pow_le_prod_factorial_div (R := ℝ) univ (typeCount j)
-  rw [sum_typeCount, Fintype.card_fin] at hm
-  refine hm.trans (le_of_eq ?_)
-  have hc := Nat.choose_mul_factorial_mul_factorial (show k - 1 ≤ n + k - 1 by omega)
-  rw [show n + k - 1 - (k - 1) = n by omega] at hc
-  have hc' : ((n + k - 1).choose (k - 1) : ℝ) * (k - 1)! * n ! = (n + k - 1)! := by
-    exact_mod_cast hc
-  have h₁ : ((n + k - 1)! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
-  have h₂ : (n ! : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
-  have h₃ : ((n + k - 1).choose (k - 1) : ℝ) ≠ 0 :=
-    Nat.cast_ne_zero.2 (Nat.choose_pos (by omega)).ne'
-  rw [← hc']
-  field_simp
+  have h := Nat.prod_pow_le_choose_mul_prod_factorial_div_ascFactorial univ (typeCount j)
+    (fun a _ ↦ (mem_simplex_iff.1 hu).1 a) (mem_simplex_iff.1 hu).2.le
+  -- the mean of the wealths on the Kelly market `j` is a moment of the uniform law on the simplex
+  rw [card_univ, ← integral_prod_pow_dirichletMeasurePi_one, sum_typeCount, Fintype.card_fin] at h
+  simp_rw [← prod_comp_eq_prod_pow_typeCount _ j] at h
+  rwa [show n + k - 1 = n + (k - 1) by omega, ← Nat.choose_symm_add,
+    show n + (k - 1) = k + n - 1 by omega]
 
 /-- **The universal portfolio with the uniform prior** [Ora, Theorem 10.1]. Let the market vectors
 `w t` be nonnegative, and let each portfolio `x t` be the mean of the constantly rebalanced

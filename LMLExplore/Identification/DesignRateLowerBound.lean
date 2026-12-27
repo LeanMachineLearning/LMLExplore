@@ -130,8 +130,8 @@ private lemma IsDeltaCorrectOnStop.exists_klBer_le_eintegral_log
   -- the probability `φ h` that `A` stops and answers `i` given the stopped history `h` is a test
   -- of level `δ` against the alternatives to `i`, of power at least `1 - δ` at `θ`
   set φ : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞ := A.stopSet.indicator fun h ↦ A.output h {i}
-  have hφm : Measurable φ := A.measurable_indicator_output i
-  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 := A.indicator_output_le_one i h
+  have hφm : Measurable φ := A.measurable_indicator_output (measurableSet_singleton i)
+  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 := A.indicator_output_le_one {i} h
   have hφθ : ENNReal.ofReal (1 - δ) ≤
       ∫⁻ h, φ h ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet :=
     hA.ofReal_one_sub_le_lintegral_indicator_output hθ hi hstop

@@ -53,6 +53,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
+* `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: an event of an independent
+  point, of a given law, and of time `n` of `Filtration.piLT` has for probability the integral of
+  one function of `n` terms, for all sequences of independent observations.
 * `MeasureTheory.infinitePi_initSeg_preimage_singleton`: the mass of a cylinder of the first `n`
   terms is the product of the masses of its terms.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
@@ -94,6 +97,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
   `a` are functions of the first `n ≥ a + L` terms, so that a function measurable at time `L` of
   `Filtration.piLT`, read after the shift by `a`, is measurable at time `n`.
+* `MeasureTheory.measurable_piLT_appendSeq`: the first `k + n` terms of `appendSeq x y`, for a tuple
+  `x` of length `k`, are functions of `x` and of the first `n` terms of `y`.
 * `MeasureTheory.indepFun_initSeg_shift_iterate`: the first `t` terms are independent of the
   terms after them.
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
@@ -142,6 +147,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 `Filtration.piLE`. For `Filtration.piLT` it covers time `0`, at which no term has been seen and the
 derivative is the empty product `1`, and the laws of the terms may differ.
 
+`MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi` is adapted from
+`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`, where it is a step of a proof.
+
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
@@ -184,6 +193,26 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   exact ⟨B, hB, fun μ _ ↦
     ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
+
+/-- **An event of an independent point and of the first `n` terms.** Let `A` be an event of a point
+of a measurable space `Θ`, of law `ρ`, and of time `n` of `Filtration.piLT`, for a sequence of
+independent terms that is independent of the point. Some measurable function `φ ≤ 1` of `n` terms
+has for integral under the law of the first `n` terms the probability of `A`, for every sequence of
+independent terms. -/
+lemma exists_measurable_lintegral_pi_eq_prod_infinitePi {Θ : Type*} {mΘ : MeasurableSpace Θ}
+    (ρ : Measure Θ) [IsZeroOrProbabilityMeasure ρ] {n : ℕ} {A : Set (Θ × (ℕ → 𝓧))}
+    (hA : MeasurableSet[mΘ.prod (Filtration.piLT n)] A) :
+    ∃ φ : (Fin n → 𝓧) → ℝ≥0∞, Measurable φ ∧ φ ≤ 1 ∧
+      ∀ (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)],
+        ∫⁻ x, φ x ∂Measure.pi (fun i : Fin n ↦ μ i) = ρ.prod (Measure.infinitePi μ) A := by
+  -- `A` is the preimage of an event `B` of the past and of the first `n` terms
+  rw [Filtration.piLT_eq_comap_initSeg, ← MeasurableSpace.comap_id (m := mΘ),
+    ← MeasurableSpace.comap_prodMap] at hA
+  obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
+  refine ⟨fun x ↦ ρ ((·, x) ⁻¹' B), measurable_measure_prodMk_right hB, fun x ↦ prob_le_one,
+    fun μ _ ↦ ?_⟩
+  rw [((MeasurePreserving.id ρ).prod (measurePreserving_initSeg μ n)).measure_preimage
+    hB.nullMeasurableSet, Measure.prod_apply_symm hB]
 
 /-- **The mass of a cylinder.** Under a product of probability measures `μ k`, the first `n` terms
 are equal to `c` with probability `∏ i, μ i {c i}`. -/
@@ -291,6 +320,18 @@ lemma measurable_piLT_shift_iterate {a L n : ℕ} (hn : a + L ≤ n) :
   simp only [shift_iterate_apply]
   exact Filtration.measurable_piLT_apply (by omega)
 
+/-- The first `k + n` terms of the sequence `appendSeq x y`, for a tuple `x` of length `k`, are
+measurable functions of `x` and of the first `n` terms of `y`. -/
+lemma measurable_piLT_appendSeq (k n : ℕ) :
+    Measurable[MeasurableSpace.pi.prod (Filtration.piLT n), Filtration.piLT (k + n)]
+      fun p : (Fin k → 𝓧) × (ℕ → 𝓧) ↦ appendSeq p.1 p.2 := by
+  refine Filtration.measurable_piLT_iff.2 fun i hi ↦ ?_
+  by_cases hik : i < k
+  · simp only [appendSeq_of_lt _ _ hik]
+    exact (measurable_pi_apply _).comp measurable_fst
+  · simp only [appendSeq_of_le _ _ (not_lt.1 hik)]
+    exact (Filtration.measurable_piLT_apply (by omega)).comp measurable_snd
+
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :
     IndepFun (initSeg t) ((shift 𝓧)^[t]) (Measure.infinitePi fun _ : ℕ ↦ P) := by
@@ -373,46 +414,52 @@ theorem ae_of_ae_infinitePi_map {ι : Type*} {X Y : ι → Type*} [∀ i, Measur
 
 section Reindex
 
-variable {ι κ κ' X : Type*} [MeasurableSpace X]
+variable {ι κ κ' : Type*} {X : ι → Type*} [∀ k, MeasurableSpace (X k)]
 
 /-- **Rows of independent variables.** Independent variables read at the distinct indices `g i j`
 are independent rows `i` of independent variables: the image of the product of probability measures
 `μ k` by `x ↦ fun i j ↦ x (g i j)`, for an injective `g`, is the product over `i` of the products
 over `j` of the `μ (g i j)`. -/
-lemma infinitePi_map_rows_of_inj (μ : ι → Measure X) [∀ k, IsProbabilityMeasure (μ k)]
+lemma infinitePi_map_rows_of_inj (μ : ∀ k, Measure (X k)) [∀ k, IsProbabilityMeasure (μ k)]
     {g : κ → κ' → ι} (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi μ).map (fun x i j ↦ x (g i j)) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j) := by
-  have h : (fun (x : ι → X) i j ↦ x (g i j)) =
-      MeasurableEquiv.curry κ κ' X ∘ fun x p ↦ x (g p.1 p.2) := by
+  have h : (fun (x : ∀ k, X k) i j ↦ x (g i j)) =
+      MeasurableEquiv.piCurry (fun i j ↦ X (g i j)) ∘ fun x p ↦ x (g p.1 p.2) := by
     ext x i j
-    simp [MeasurableEquiv.coe_curry]
+    simp [MeasurableEquiv.coe_piCurry, Sigma.curry]
+  have hg' : Function.Injective fun p : (_ : κ) × κ' ↦ g p.1 p.2 :=
+    hg.comp (Equiv.sigmaEquivProd κ κ').injective
   rw [h, ← map_map (MeasurableEquiv.measurable _) (by fun_prop),
-    map_infinitePi_infinitePi_of_inj hg, infinitePi_map_curry fun i j ↦ μ (g i j)]
+    map_infinitePi_infinitePi_of_inj hg', infinitePi_map_piCurry fun i j ↦ μ (g i j)]
 
-variable {ι' : Type*} (μ : ι → ι' → Measure X) [∀ k l, IsProbabilityMeasure (μ k l)]
+variable {ι' : Type*} (μ : ∀ k, ι' → Measure (X k)) [∀ k l, IsProbabilityMeasure (μ k l)]
 
 /-- **Reading a table of independent variables at distinct entries.** The image of the product over
 `k` of the products over `l` of probability measures `μ k l` by the map that reads the entries
-`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries. -/
+`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries.
+The type of the entries may depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_of_inj {g : κ → ι × ι'} (hg : Function.Injective g) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i ↦ x (g i).1 (g i).2) =
       infinitePi fun i ↦ μ (g i).1 (g i).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact map_infinitePi_infinitePi_of_inj (P := fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact map_infinitePi_infinitePi_of_inj (P := fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 /-- **Rows read in a table of independent variables.** The image of the product over `k` of the
 products over `l` of probability measures `μ k l` by the map that reads the entry
 `(g i j).1, (g i j).2` of a table as the term `j` of the row `i`, for an injective `g`, is the
-product over `i` of the products over `j` of the laws of these entries. -/
+product over `i` of the products over `j` of the laws of these entries. The type of the entries may
+depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_rows_of_inj {g : κ → κ' → ι × ι'}
     (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i j ↦ x (g i j).1 (g i j).2) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j).1 (g i j).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact infinitePi_map_rows_of_inj (fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact infinitePi_map_rows_of_inj (fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    (g := fun i j ↦ ⟨(g i j).1, (g i j).2⟩) ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 end Reindex
 

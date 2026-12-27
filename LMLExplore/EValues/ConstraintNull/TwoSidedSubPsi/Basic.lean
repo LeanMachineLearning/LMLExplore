@@ -73,6 +73,8 @@ plus the linear function `⟪l, x⟫` when `‖l‖ < r`.
   and (A2).
 * `ProbabilityTheory.exp_inner_sub_sub_one_eq_ite_add_mul_subPsiKernel`: the constraints through
   the kernel [EVR26, Note 56, §7, (*)].
+* `ProbabilityTheory.measurable_subPsiKernel`: the kernel is jointly measurable on `T × E`, for a
+  second-countable `E`, without any condition on `ψ`.
 * `ProbabilityTheory.continuous_subPsiKernel`: the kernel is jointly continuous on `T × E`
   [EVR26, Note 56, Lemma 9.3 (a)].
 * `ProbabilityTheory.subPsiKernel_zero_right`: the kernel is `-1` at `x = 0`
@@ -401,6 +403,42 @@ theorem exists_forall_neg_le_subPsiKernel (hr : 0 < r) (hc₁ : 0 < c₁)
         calc (1 : ℝ) = 1 / (1 - exp (-m)) * (1 - exp (-m)) := by field_simp
           _ ≤ M * (1 - w) := mul_le_mul (le_max_right _ _) hw1 hm1.le (by positivity)
       nlinarith [exp_pos ⟪l, x⟫, mul_nonneg hw0 (exp_pos ⟪l, x⟫).le]
+
+/-! ### Measurability of the kernel -/
+
+/-- **The kernel is jointly measurable** on the product of the parameter space and `E`, for a
+second-countable `E` with its Borel σ-algebra. No condition on `ψ`, `D` or `r` is needed. -/
+theorem measurable_subPsiKernel [SecondCountableTopology E] [MeasurableSpace E] [BorelSpace E] :
+    Measurable (uncurry ((subPsiParams ψ D r).domRestrict subPsiKernel)) := by
+  borelize ((ℝ × E × ℝ) ⊕ (OnePoint E × ℝ))
+  -- the kernel on the whole coordinate space, from its formulas on two open pieces
+  have he₁ : MeasurableEmbedding fun p : (ℝ × E × ℝ) × E ↦
+      ((.inl p.1, p.2) : ((ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)) × E) :=
+    (IsOpenEmbedding.inl.prodMap IsOpenEmbedding.id).measurableEmbedding
+  have he₂ : MeasurableEmbedding fun p : (E × ℝ) × E ↦
+      ((.inr ((p.1.1 : OnePoint E), p.1.2), p.2) : ((ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)) × E) :=
+    ((IsOpenEmbedding.inr.comp (OnePoint.isOpenEmbedding_coe.prodMap
+      IsOpenEmbedding.id)).prodMap IsOpenEmbedding.id).measurableEmbedding
+  have h₁ : Measurable fun p : (ℝ × E × ℝ) × E ↦ subPsiKernel (.inl p.1) p.2 := by
+    simp only [subPsiKernel]
+    exact Measurable.ite (measurableSet_eq_fun (by fun_prop) (by fun_prop)) (by fun_prop)
+      (by fun_prop)
+  have h₂ : Measurable fun p : (E × ℝ) × E ↦
+      subPsiKernel (.inr ((p.1.1 : OnePoint E), p.1.2)) p.2 := by
+    simp only [subPsiKernel_inr_coe]
+    fun_prop
+  have h : Measurable (uncurry (subPsiKernel (E := E))) := by
+    convert he₁.measurable_extend h₁ (he₂.measurable_extend h₂ (measurable_const (a := (-1 : ℝ))))
+      using 1
+    ext ⟨z, x⟩
+    rcases z with ω | ⟨l, w⟩
+    · exact (he₁.injective.extend_apply (fun p ↦ subPsiKernel (.inl p.1) p.2) _ (ω, x)).symm
+    · rw [extend_apply' _ _ _ (by simp)]
+      cases l with
+      | infty => rw [extend_apply' _ _ _ (by simp), uncurry_apply_pair, subPsiKernel_inr_infty]
+      | coe l => exact (he₂.injective.extend_apply
+          (fun p ↦ subPsiKernel (.inr ((p.1.1 : OnePoint E), p.1.2)) p.2) _ ((l, w), x)).symm
+  exact h.comp (continuous_subtypeVal.prodMap continuous_id).measurable
 
 /-! ### Continuity of the kernel -/
 

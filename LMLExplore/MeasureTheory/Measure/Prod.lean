@@ -6,15 +6,18 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Prod
+import LMLExplore.MeasureTheory.Measure.Singletons
 import TauCeti.MeasureTheory.Measure.Prod
 
 /-!
-# Product measures, bounds by sections, marginals and pairings with a constant
+# Product measures, bounds by sections, marginals, pairings with a constant and random maps
 
 ## Main statements
 
 * `MeasureTheory.measurable_setLIntegral_setOfPred`: for s-finite `ν`, if `f y x` and the relation
   `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
+* `MeasureTheory.ae_map_apply_eq_zero`: a null set has mass `0` for almost every image of an
+  s-finite measure by a jointly measurable random map with absolutely continuous laws.
 * `MeasureTheory.Measure.prod_preimage_fst`: `μ.prod ν (Prod.fst ⁻¹' s) = ν univ * μ s`, for any
   set `s`, measurable or not.
 * `MeasureTheory.Measure.ae_map_prodMk_right_snd_eq`: under the image of `μ` by `a ↦ (a, b)`,
@@ -53,13 +56,16 @@ The bounds by the sections of large measure are adapted from the proof for produ
 `RemyDegenne/evalues_research` at commit `6db2ef6`. The two lemmas on the diagonal are adapted from
 `pi_ne_eq_lintegral` and `lintegral_compl_singleton_pos` in
 `Ramdas2026Complete/Ram2026/Example3_11.lean` (commit `e49f1dd`) of the paper project
-`RemyDegenne/Ramdas2026Complete`.
+`RemyDegenne/Ramdas2026Complete`. `MeasureTheory.ae_map_apply_eq_zero` is adapted from the proof of
+`ae_pi_map_randomDyadicMap_eq_zero` in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/RandomDyadicMap.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, which is for one random map of `ℝ`.
 -/
 
 public section
 
 open Set
-open scoped ENNReal
+open scoped ENNReal MeasureTheory
 
 /-- The integral `x ↦ ∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable, for an s-finite measure `ν`, a
 jointly measurable function `f` and a jointly measurable relation `x ∈ A y`. -/
@@ -76,6 +82,25 @@ lemma MeasureTheory.measurable_setLIntegral_setOfPred {α β : Type*} {mα : Mea
     simp [indicator_apply]
   simp_rw [h]
   exact ((hf.comp measurable_swap).indicator (measurable_swap hA)).lintegral_prod_right'
+
+/-- Let `F` be a jointly measurable random map, whose value at `ρ`-almost every point has a law
+absolutely continuous with respect to `μ`. Then a `μ`-null set `B`, measurable or not, has mass `0`
+for the image of `ρ` by almost every realization of `F`. -/
+theorem MeasureTheory.ae_map_apply_eq_zero {Ω Z X : Type*} [MeasurableSpace Ω] [MeasurableSpace Z]
+    [MeasurableSpace X] {P : Measure Ω} [SFinite P] {ρ : Measure Z} [SFinite ρ] {F : Ω → Z → X}
+    (hF : Measurable (Function.uncurry F)) {μ : Measure X}
+    (hac : ∀ᵐ z ∂ρ, P.map (fun ω ↦ F ω z) ≪ μ) {B : Set X} (hB : μ B = 0) :
+    ∀ᵐ ω ∂P, ρ.map (F ω) B = 0 := by
+  have hT := measurableSet_toMeasurable μ B
+  have h : ∀ᵐ ω ∂P, ∀ᵐ z ∂ρ, F ω z ∈ (toMeasurable μ B)ᶜ := by
+    rw [Measure.ae_ae_comm (hF hT.compl)]
+    filter_upwards [hac] with z hz
+    exact ae_of_ae_map hF.of_uncurry_right.aemeasurable
+      (hz.ae_le (measure_eq_zero_iff_ae_notMem.1 ((measure_toMeasurable B).trans hB)))
+  filter_upwards [h] with ω hω
+  refine measure_mono_null (subset_toMeasurable μ B) ?_
+  rw [Measure.map_apply hF.of_uncurry_left hT]
+  exact measure_eq_zero_iff_ae_notMem.2 hω
 
 namespace MeasureTheory.Measure
 
@@ -231,12 +256,8 @@ theorem snd_real_singleton [Fintype α] (b : β) (h : ∀ a, ρ {(a, b)} ≠ ∞
 continuous with respect to the product of its marginals. -/
 theorem absolutelyContinuous_fst_prod_snd [Countable α] [Countable β] [SFinite ρ] :
     ρ ≪ ρ.fst.prod ρ.snd := by
-  refine .mk fun s _ hs ↦ ?_
-  rw [← biUnion_of_singleton s, measure_biUnion_null_iff s.to_countable]
-  intro p hp
-  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by
-    rw [← prod_prod, singleton_prod_singleton]
-    exact measure_mono_null (singleton_subset_iff.2 hp) hs
+  refine absolutelyContinuous_iff_forall_singleton.2 fun p hp ↦ ?_
+  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by rwa [← prod_prod, singleton_prod_singleton]
   rcases mul_eq_zero.1 h with h | h
   · rw [fst_apply (measurableSet_singleton _)] at h
     exact measure_mono_null (by simp) h

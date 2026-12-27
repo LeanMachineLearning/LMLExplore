@@ -64,6 +64,8 @@ where it does not vanish.
   finite measure defines a finite measure.
 * `MeasureTheory.withDensity_apply_univ`: the total mass of the measure of density `f` is the
   integral of `f`.
+* `MeasureTheory.ae_withDensity_ne_zero_and_ne_top`: an almost everywhere measurable density `f`
+  with a finite integral is positive and finite almost everywhere for the measure of density `f`.
 * `MeasureTheory.isProbabilityMeasure_withDensity_ofReal_div_integral`: a real function that is
   almost everywhere nonnegative and has a nonzero integral, divided by this integral, is the density
   of a probability measure.
@@ -270,6 +272,13 @@ theorem isFiniteMeasure_withDensity_of_le_one [IsFiniteMeasure μ] {h : Ω → �
 /-- The total mass of the measure of density `f` with respect to `μ` is the integral of `f`. -/
 theorem withDensity_apply_univ : μ.withDensity f univ = ∫⁻ ω, f ω ∂μ := by
   rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+
+/-- An almost everywhere measurable density `f` with a finite integral is positive and finite almost
+everywhere for the measure of density `f`. -/
+theorem ae_withDensity_ne_zero_and_ne_top (hf : AEMeasurable f μ) (hf_top : ∫⁻ ω, f ω ∂μ ≠ ∞) :
+    ∀ᵐ ω ∂μ.withDensity f, f ω ≠ 0 ∧ f ω ≠ ∞ := by
+  rw [ae_withDensity_iff' hf]
+  filter_upwards [ae_lt_top' hf hf_top] with ω hω h0 using ⟨h0, hω.ne⟩
 
 /-- If a real function `q` is almost everywhere nonnegative and has a nonzero integral, the measure
 of density `q / ∫ q` is a probability measure. -/

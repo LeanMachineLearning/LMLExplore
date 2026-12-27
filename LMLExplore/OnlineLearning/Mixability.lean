@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.Convex.ExpConcave
 public import LMLExplore.OnlineLearning.GibbsMixture
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
+import LMLExplore.Probability.Moments.IntegrableExpMul
 
 /-!
 # Mixable losses
@@ -198,7 +199,7 @@ theorem mixableOn_iff_exists_le_mixLoss (hη : 0 < η) (hm : ∀ ω, Measurable 
     (inv_pos.2 hη) (hm ω).aemeasurable
   rw [inv_inv] at h
   rw [h]
-  exact and_iff_right (Measure.integrable_exp_neg_div_of_le (hm ω).aemeasurable (inv_pos.2 hη)
+  exact and_iff_right (integrable_exp_neg_div_of_le (hm ω).aemeasurable (inv_pos.2 hη)
     (hPS.mono hc))
 
 /-! ### Exp-concave losses -/

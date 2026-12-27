@@ -91,8 +91,8 @@ theorem lintegral_toENNReal_log_inv_min_one_rnDeriv_ne_top {ρ : Measure Ω} [Si
     (absolutelyContinuous_of_klIntegral_ne_top hν)] with x hx
   rcases le_total 1 (ρ.rnDeriv ν x) with h | h
   · simp [h]
-  · rw [min_eq_right h, ENNReal.log_inv, ENNReal.log_pos_real' hx, ← EReal.coe_neg,
-      EReal.real_coe_toENNReal, Pi.neg_apply]
+  · rw [min_eq_right h, ENNReal.toENNReal_log_inv_of_ne_zero (ENNReal.toReal_pos_iff.1 hx).1.ne',
+      Pi.neg_apply]
 
 /-- **A square integrable density gives a finite relative entropy.** For finite measures with
 `μ ≪ ν`, if the density of `μ` with respect to `ν` is square integrable for `ν`, then

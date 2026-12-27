@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.Convex.ENNReal
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
@@ -206,8 +207,7 @@ private lemma klInf_le_klIntegral_add_log_inv_one_sub [IsProbabilityMeasure Q]
     · filter_upwards [hlim] with ω hω
       have h : Tendsto (fun i ↦ mixDensity ν R θ (c i) ω) l (𝓝 (mixDensity ν R θ 1 ω)) :=
         (ENNReal.Tendsto.const_mul hω (.inl one_ne_zero)).add_const _
-      exact (EReal.continuous_toENNReal.tendsto _).comp
-        ((ENNReal.continuous_log.tendsto _).comp ((continuous_inv.tendsto _).comp h))
+      exact (ENNReal.continuous_toENNReal_log_inv.tendsto _).comp h
   -- Step 2: the limit is at most `log (1 - θ)⁻¹`
   have hbound : ((∫⁻ ω, (ENNReal.log (mixDensity ν R θ 1 ω)⁻¹).toENNReal ∂Q : ℝ≥0∞) : EReal) ≤
       ENNReal.log (1 - θ)⁻¹ := by
@@ -215,7 +215,7 @@ private lemma klInf_le_klIntegral_add_log_inv_one_sub [IsProbabilityMeasure Q]
       EReal.coe_ennreal_le_coe_ennreal_iff]
     refine (lintegral_mono (g := fun _ ↦ (ENNReal.log (1 - θ)⁻¹).toENNReal) fun ω ↦ ?_).trans
       (by simp)
-    refine EReal.toENNReal_le_toENNReal (ENNReal.log_le_log (ENNReal.inv_le_inv.2 ?_))
+    refine ENNReal.antitone_toENNReal_log_inv ?_
     simp [mixDensity]
   have hsum := EReal.Tendsto.add tendsto_const_nhds
     ((continuous_coe_ennreal_ereal.tendsto _).comp hdom) (.inl hQν) (.inl (klIntegral_ne_bot Q ν))

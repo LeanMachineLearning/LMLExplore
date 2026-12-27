@@ -74,7 +74,9 @@ the noise at a stopping time. The absolute values used here only need the expone
 `SequentialLearning/StoppedNoise.lean`, and the bound of the integral over `μ` is the same up to
 the constant. The hypotheses on `E` are stated for one event, without a task: for a `δ`-correct
 algorithm with `δ = exp (-b)`, `E` is the event that it stops and gives the correct answer of `κ`,
-which has probability at most `δ` on every bandit `κ'` for which this answer is wrong.
+which has probability at most `δ` on every bandit `κ'` for which this answer is wrong. They are
+verified for the best arm of Gaussian arms in
+`Identification/Task/BestArm/VariationalLowerBound.lean`.
 
 ## References
 

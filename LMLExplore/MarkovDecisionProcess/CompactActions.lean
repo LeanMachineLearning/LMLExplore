@@ -8,7 +8,7 @@ module
 public import LMLExplore.MarkovDecisionProcess.BackwardInduction
 public import Mathlib.Topology.ContinuousMap.Bounded.Basic
 import LMLExplore.MarkovDecisionProcess.ValueIteration.Basic
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import TauCeti.MeasureTheory.MeasurableSpace.Selection
 
 /-!

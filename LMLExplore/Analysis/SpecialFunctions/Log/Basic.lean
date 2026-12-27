@@ -26,6 +26,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   bounds `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
   `-1 < x ≤ Y` and `0 ≤ Y`, which linearize logarithmic losses and log-wealths in online learning
   [Ora, Example 7.39, §13.7].
+* `Real.sub_sq_le_log_one_add_of_abs_le`: `x - b² ≤ log (1 + x)` for `|x| ≤ b ≤ 1 / 2`.
 * `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
   `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
@@ -238,6 +239,12 @@ theorem sub_sq_le_log_one_add {x : ℝ} (hx : -1 / 2 ≤ x) : x - x ^ 2 ≤ log 
   simp only [add_zero, log_one, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
     sub_self, neg_zero, neg_add_rev, neg_sub] at h
   linarith
+
+/-- For `|x| ≤ b ≤ 1 / 2`, `x - b² ≤ log (1 + x)`. -/
+theorem sub_sq_le_log_one_add_of_abs_le {x b : ℝ} (hx : |x| ≤ b) (hb : b ≤ 1 / 2) :
+    x - b ^ 2 ≤ log (1 + x) := by
+  have hx' := abs_le.1 hx
+  linarith [sub_sq_le_log_one_add (x := x) (by linarith), sq_le_sq' hx'.1 hx'.2]
 
 /-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
 `-1 < x ≤ Y` and `0 ≤ Y`.

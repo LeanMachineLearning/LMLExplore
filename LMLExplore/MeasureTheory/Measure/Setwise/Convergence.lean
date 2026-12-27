@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Layercake
+import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
@@ -27,6 +28,9 @@ functions `f i`, bounded by a constant, converge `μ`-almost everywhere to `g`, 
 `∫ f i ∂μs i → ∫ g ∂μ`. No uniform absolute continuity of the `μs i` (the conclusion of the
 Vitali–Hahn–Saks theorem) is needed. For a fixed bounded measurable function, the integrals
 converge along any filter.
+
+On a space with finitely many measurable sets, for instance a finite space, the same lower bounds
+imply that `μs i` is eventually at least `c • μ`, for every `c < 1`.
 
 Random measures may converge almost surely on each measurable set, on an event that depends on the
 set, and converge setwise on no event of positive probability: the empirical measures of an i.i.d.
@@ -61,6 +65,9 @@ of the points. On a finite space, if these masses converge for `μs i`, and if e
   `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
 * `MeasureTheory.lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure`: Fatou's
   lemma along measures whose values on measurable sets are lower semicontinuous.
+* `MeasureTheory.eventually_smul_le_of_measure_le_liminf`: on a space with finitely many measurable
+  sets, if `μ` is finite and `μ s ≤ liminf (μs i s)` for every measurable `s`, then eventually
+  `c • μ ≤ μs i`, for every `c < 1`.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
@@ -117,7 +124,10 @@ rewritten here on the API of LMLExplore: the proofs go through Fatou's lemma alo
 measures, built on the lower semicontinuity of the Lebesgue integral
 `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`,
 instead of a uniform approximation by functions with finitely many values. The section on random
-measures is not adapted from that file.
+measures is not adapted from that file. The statement on spaces with finitely many measurable sets
+is adapted from a step of the proof of `cellRate_le_neg_log_of_forall_exists` in
+`EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the same
+project.
 
 `MeasureTheory.measure_prod_le_liminf_measure_prod` and
 `MeasureTheory.measure_pi_le_liminf_measure_pi` are adapted from the same file at commit `6db2ef6`,
@@ -179,6 +189,22 @@ private lemma eventually_measure_univ_lt [IsFiniteMeasure μ]
     (hμ : Tendsto (fun i ↦ μs i univ) l (𝓝 (μ univ))) : ∀ᶠ i in l, μs i univ < μ univ + 1 :=
   hμ.eventually (gt_mem_nhds (ENNReal.lt_add_right (measure_ne_top μ univ) one_ne_zero))
 
+/-- **Lower setwise limits on a space with finitely many measurable sets.** Let `μ` be a finite
+measure with `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`. If there are
+finitely many measurable sets, in particular on a finite space, then eventually `c • μ ≤ μs i`, for
+every `c < 1`. -/
+theorem eventually_smul_le_of_measure_le_liminf [IsFiniteMeasure μ]
+    (hα : {s : Set α | MeasurableSet s}.Finite)
+    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) {c : ℝ≥0∞} (hc : c < 1) :
+    ∀ᶠ i in l, c • μ ≤ μs i := by
+  simp only [Measure.le_iff, smul_apply, smul_eq_mul]
+  refine (eventually_all_finite hα).2 fun s hs ↦ ?_
+  rcases eq_or_ne (μ s) 0 with h0 | h0
+  · simp [h0]
+  have hlt : c * μ s < μ s := by
+    simpa using ENNReal.mul_lt_mul_left h0 (measure_ne_top μ s) hc
+  exact (eventually_lt_of_lt_liminf (hlt.trans_le (h s hs))).mono fun _ ↦ le_of_lt
+
 /-- A bound `‖f i x‖ ≤ C` gives the bound `ofReal (f i x) ≤ ofReal C` of the positive part. -/
 private lemma eventually_ae_ofReal_le {f : ι → α → ℝ} {C : ℝ}
     (hfC : ∀ᶠ i in l, ∀ᵐ x ∂μs i, ‖f i x‖ ≤ C) :
@@ -210,9 +236,8 @@ theorem eventually_absolutelyContinuous_of_tendsto_measure_singleton {νs : ι �
     rcases eq_or_ne (μ {x}) 0 with hx | hx
     · exact (h x hx).mono fun i hi _ ↦ hi
     · exact ((hμ x).eventually_ne hx).mono fun i hi h0 ↦ absurd h0 hi
-  filter_upwards [eventually_all.2 h'] with i hi s hs
-  exact (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
-    hi x (measure_mono_null (singleton_subset_iff.2 hx) hs)
+  exact (eventually_all.2 h').mono fun i hi ↦
+    Measure.absolutelyContinuous_iff_forall_singleton.2 hi
 
 end FiniteSpace
 

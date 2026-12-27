@@ -29,10 +29,10 @@ sum over `s ≤ t` of the allocations given to `a`, minus `N_a(t)`.
   with entries at least `ε_s` (`truncatedSimplex`). They are not unique in general, and the
   statements hold for every measurable choice.
 
-Unlike D-tracking (`LMLExplore/Identification/DTracking.lean`), whose proportions of pulls follow
-the current target, the proportions of pulls of C-tracking follow the average of the past targets.
-This is what the analysis of Track-and-Stop needs when the optimal allocations are not unique
-[DK19, Lemma 6 and Theorem 7]: the averages of targets chosen in a convex set of optimal
+Unlike D-tracking (`LMLExplore/Identification/DTracking/Basic.lean`), whose proportions of pulls
+follow the current target, the proportions of pulls of C-tracking follow the average of the past
+targets. This is what the analysis of Track-and-Stop needs when the optimal allocations are not
+unique [DK19, Lemma 6 and Theorem 7]: the averages of targets chosen in a convex set of optimal
 allocations stay close to that set, while the targets themselves may oscillate.
 
 The guarantees of both rules are cases of those of `sumTracking`, for targets at distance at most

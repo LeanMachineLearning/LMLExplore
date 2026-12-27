@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Identification.GaussianThreshold
 public import LMLExplore.Identification.Task.BestArm.Recommendation
-import LMLExplore.Identification.Task.BestArm.Gaussian
+import LMLExplore.Identification.Task.BestArm.Gaussian.Basic
 
 /-!
 # Track-and-Stop on best arm identification

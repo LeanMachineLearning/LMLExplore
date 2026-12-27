@@ -133,9 +133,8 @@ lemma expectedStoppingTime_le_of_stopSet_subset {A' : IdentAlg 𝓞 𝓐 𝓨 �
     (hs : A.stopSet ⊆ A'.stopSet) :
     expectedStoppingTime A' env ≤ expectedStoppingTime A env := by
   rw [expectedStoppingTime_def, expectedStoppingTime_def, halg]
-  refine lintegral_mono fun ω ↦ ENat.toENNReal_le.2 ?_
-  simp only [IdentAlg.stoppingTime_def]
-  exact hittingAfter_anti _ 0 hs ω
+  exact lintegral_mono fun ω ↦
+    ENat.toENNReal_le.2 (IdentAlg.stoppingTime_le_of_stopSet_subset hs)
 
 end LMLExplore.Identification
 

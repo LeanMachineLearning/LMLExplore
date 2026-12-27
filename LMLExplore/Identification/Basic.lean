@@ -33,6 +33,8 @@ Markov kernel `A.output` on histories of variable length.
 * `Learning.IdentAlg.stoppingTime_eq_top_iff`, `Learning.IdentAlg.stoppingTime_eq_coe_iff`,
   `Learning.IdentAlg.stoppingTime_le_of_mem_stopSet`: the stopping time in terms of the stopping
   rule.
+* `Learning.IdentAlg.stoppingTime_le_of_stopSet_subset`: an algorithm that stops after more
+  histories stops no later.
 * `Learning.IdentAlg.stoppedHist_mem_stopSet_iff`: the history at the stopping time belongs to the
   stopping rule iff the stopping time is finite.
 * `Learning.IdentAlg.stoppedHist_mem_stopSet_and_fst_le_iff`: the history at the stopping time
@@ -163,6 +165,13 @@ lemma stoppingTime_le_of_mem_stopSet
     A.stoppingTime O X Y ω ≤ n :=
   hittingAfter_le_of_mem (Nat.zero_le n) h
 
+/-- If `A'` stops after every history after which `A` stops, the stopping time of `A'` is at most
+that of `A`. -/
+lemma stoppingTime_le_of_stopSet_subset {A' : IdentAlg 𝓞 𝓐 𝓨 𝓓} (hs : A.stopSet ⊆ A'.stopSet) :
+    A'.stoppingTime O X Y ω ≤ A.stoppingTime O X Y ω := by
+  simp only [stoppingTime_def]
+  exact hittingAfter_anti _ 0 hs ω
+
 @[simp]
 lemma fst_stoppedHist : (A.stoppedHist O X Y ω).1 = (A.stoppingTime O X Y ω).untopA := rfl
 
@@ -179,6 +188,15 @@ lemma stoppedHist_mem_stopSet_iff :
   refine ⟨fun h htop ↦ ?_, stoppedHist_mem_stopSet_of_ne_top⟩
   simp only [stoppedHist_def, stoppedValue, htop, sigmaHistory_apply] at h
   exact stoppingTime_eq_top_iff.1 htop _ h
+
+/-- If `B` stops before `A`, then `A` does not stop after the stopped history of `B`. -/
+lemma stoppedHist_notMem_stopSet_of_lt {B : IdentAlg 𝓞 𝓐 𝓨 𝓓}
+    (h : B.stoppingTime O X Y ω < A.stoppingTime O X Y ω) :
+    B.stoppedHist O X Y ω ∉ A.stopSet := by
+  obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 h.ne_top
+  rw [stoppedHist_eq_of_stoppingTime_eq hn.symm]
+  rw [← hn] at h
+  exact fun hA ↦ (stoppingTime_le_of_mem_stopSet hA).not_gt h
 
 /-- The history at the stopping time belongs to the stopping rule and has at most `n` rounds iff the
 stopping time is at most `n`. -/
