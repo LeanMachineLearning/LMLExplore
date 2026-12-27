@@ -75,61 +75,66 @@ section Density
 
 variable [∀ k, IsProbabilityMeasure (Q k)] [∀ k, IsProbabilityMeasure (P k)]
 
+/-- The product of the densities of the first `n` observations is measurable. -/
+private lemma measurable_prod_range (hg : ∀ k < n, Measurable (g k)) :
+    Measurable fun ω : ℕ → 𝓧 ↦ ∏ k ∈ range n, g k (ω k) :=
+  Finset.measurable_fun_prod _ fun k hk ↦ (hg k (mem_range.1 hk)).comp (measurable_pi_apply k)
+
 /-- On the events of the first `n` observations, the measure whose density with respect to the law
 of the observations of laws `Q k` is `∏ k < n, g k (ω k)` is at most the law of the observations of
 laws `P k`. -/
-private lemma trim_withDensity_prod_le (hg : ∀ k, Measurable (g k))
-    (h : ∀ k, (Q k).withDensity (g k) ≤ P k) (n : ℕ) :
+private lemma trim_withDensity_prod_le (hg : ∀ k < n, Measurable (g k))
+    (h : ∀ k < n, (Q k).withDensity (g k) ≤ P k) :
     ((Measure.infinitePi Q).withDensity fun ω ↦ ∏ k ∈ range n, g k (ω k)).trim
       (Filtration.piLT.le n) ≤ (Measure.infinitePi P).trim (Filtration.piLT.le n) := by
   refine Measure.le_iff.2 fun s hs ↦ ?_
   rw [trim_measurableSet_eq _ hs, trim_measurableSet_eq _ hs,
     withDensity_apply _ (Filtration.piLT.le n s hs)]
-  exact Measure.setLIntegral_prod_range_le_infinitePi (fun k _ ↦ hg k) (fun k _ ↦ h k) hs
+  exact Measure.setLIntegral_prod_range_le_infinitePi hg h hs
 
 /-- On the events of the first `n` observations, if `P k` has the density `g k` with respect to
-`Q k`, the measure whose density with respect to the law of the observations of laws `Q k` is
-`∏ k < n, g k (ω k)` is the law of the observations of laws `P k`. -/
-private lemma trim_withDensity_prod_eq (hg : ∀ k, Measurable (g k))
-    (h : ∀ k, (Q k).withDensity (g k) = P k) (n : ℕ) :
+`Q k` for every `k < n`, the measure whose density with respect to the law of the observations of
+laws `Q k` is `∏ k < n, g k (ω k)` is the law of the observations of laws `P k`. -/
+private lemma trim_withDensity_prod_eq (hg : ∀ k < n, Measurable (g k))
+    (h : ∀ k < n, (Q k).withDensity (g k) = P k) :
     ((Measure.infinitePi Q).withDensity fun ω ↦ ∏ k ∈ range n, g k (ω k)).trim
       (Filtration.piLT.le n) = (Measure.infinitePi P).trim (Filtration.piLT.le n) := by
-  have hle := trim_withDensity_prod_le hg (fun k ↦ (h k).le) n
+  have hle := trim_withDensity_prod_le hg fun k hk ↦ (h k hk).le
   have := isFiniteMeasure_of_le _ hle
   -- one measure is at most the other and both have total mass `1`
   refine Measure.eq_of_le_of_measure_univ_eq hle ?_
-  have h1 (k : ℕ) : ∫⁻ x, g k x ∂Q k = 1 := by rw [← withDensity_apply_univ, h k, measure_univ]
+  have hg' (k : Fin n) : Measurable (g k) := hg k k.isLt
+  have h1 (k : Fin n) : ∫⁻ x, g k x ∂Q k = 1 := by
+    rw [← withDensity_apply_univ, h k k.isLt, measure_univ]
   have hprod : Measurable fun x : Fin n → 𝓧 ↦ ∏ k : Fin n, g k (x k) := by fun_prop
   rw [trim_measurableSet_eq _ .univ, trim_measurableSet_eq _ .univ, withDensity_apply_univ,
     measure_univ]
-  simpa [prod_range, TauCeti.lintegral_fintype_prod_eq_prod _ fun k : Fin n ↦ hg k, h1] using
+  simpa [prod_range, TauCeti.lintegral_fintype_prod_eq_prod _ hg', h1] using
     (measurePreserving_initSeg Q n).lintegral_comp hprod
 
 /-- **Change of measure for densities.** If `P k` has the density `g k` with respect to `Q k` for
-every `k`, then for every function `f` of the first `n` observations, the integral of
+every `k < n`, then for every function `f` of the first `n` observations, the integral of
 `f * ∏ k < n, g k (ω k)` under the law of the observations of laws `Q k` is the integral of `f`
 under that of the observations of laws `P k`. -/
-theorem lintegral_mul_prod_eq_of_withDensity_eq (hg : ∀ k, Measurable (g k))
-    (h : ∀ k, (Q k).withDensity (g k) = P k) {f : (ℕ → 𝓧) → ℝ≥0∞}
+theorem lintegral_mul_prod_eq_of_withDensity_eq (hg : ∀ k < n, Measurable (g k))
+    (h : ∀ k < n, (Q k).withDensity (g k) = P k) {f : (ℕ → 𝓧) → ℝ≥0∞}
     (hf : Measurable[Filtration.piLT n] f) :
     ∫⁻ ω, f ω * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q =
       ∫⁻ ω, f ω ∂Measure.infinitePi P :=
   lintegral_mul_eq_lintegral_of_trim_withDensity_eq (Filtration.piLT.le n)
-    (Measurable.aemeasurable (by fun_prop))
-    (trim_withDensity_prod_eq hg h n) hf
+    (measurable_prod_range hg).aemeasurable (trim_withDensity_prod_eq hg h) hf
 
 /-- **Change of measure for densities, as an inequality.** If the measure of density `g k` with
-respect to `Q k` is at most `P k` for every `k`, then for every function `f` of the first `n`
+respect to `Q k` is at most `P k` for every `k < n`, then for every function `f` of the first `n`
 observations, the integral of `f * ∏ k < n, g k (ω k)` under the law of the observations of laws
 `Q k` is at most the integral of `f` under that of the observations of laws `P k`. -/
-theorem lintegral_mul_prod_le_of_withDensity_le (hg : ∀ k, Measurable (g k))
-    (h : ∀ k, (Q k).withDensity (g k) ≤ P k) {f : (ℕ → 𝓧) → ℝ≥0∞}
+theorem lintegral_mul_prod_le_of_withDensity_le (hg : ∀ k < n, Measurable (g k))
+    (h : ∀ k < n, (Q k).withDensity (g k) ≤ P k) {f : (ℕ → 𝓧) → ℝ≥0∞}
     (hf : Measurable[Filtration.piLT n] f) :
     ∫⁻ ω, f ω * ∏ k ∈ range n, g k (ω k) ∂Measure.infinitePi Q ≤
       ∫⁻ ω, f ω ∂Measure.infinitePi P :=
   lintegral_mul_le_lintegral_of_trim_withDensity_le (Filtration.piLT.le n)
-    (Measurable.aemeasurable (by fun_prop))
-    (trim_withDensity_prod_le hg h n) hf
+    (measurable_prod_range hg).aemeasurable (trim_withDensity_prod_le hg h) hf
 
 end Density
 
@@ -162,7 +167,8 @@ theorem setLIntegral_mul_stoppedValue_prod_eq_of_withDensity_eq (hg : ∀ k, Mea
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂Measure.infinitePi P :=
   lintegral_mul_eq_lintegral_of_trim_withDensity_eq hτ.measurableSpace_le
     (measurable_stoppedValue_prod hg hτ).aemeasurable
-    (hτ.trim_withDensity_stoppedValue_eq (trim_withDensity_prod_eq hg h)) hf
+    (hτ.trim_withDensity_stoppedValue_eq fun _ ↦
+      trim_withDensity_prod_eq (fun k _ ↦ hg k) fun k _ ↦ h k) hf
 
 /-- **Change of measure for densities at a stopping time, as an inequality.** If the measure of
 density `g k` with respect to `Q k` is at most `P k` for every `k`, then for every function `f`
@@ -177,7 +183,8 @@ theorem setLIntegral_mul_stoppedValue_prod_le_of_withDensity_le (hg : ∀ k, Mea
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂Measure.infinitePi P :=
   lintegral_mul_le_lintegral_of_trim_withDensity_le hτ.measurableSpace_le
     (measurable_stoppedValue_prod hg hτ).aemeasurable
-    (hτ.trim_withDensity_stoppedValue_le (trim_withDensity_prod_le hg h)) hf
+    (hτ.trim_withDensity_stoppedValue_le fun _ ↦
+      trim_withDensity_prod_le (fun k _ ↦ hg k) fun k _ ↦ h k) hf
 
 end DensityStoppingTime
 
@@ -199,8 +206,8 @@ theorem lintegral_mul_prod_likelihoodRatio_le {f : (ℕ → 𝓧) → ℝ≥0∞
     (hf : Measurable[Filtration.piLT n] f) :
     ∫⁻ ω, f ω * ∏ k ∈ range n, likelihoodRatio (Q k) (P k) (ω k) ∂Measure.infinitePi P ≤
       ∫⁻ ω, f ω ∂Measure.infinitePi Q :=
-  lintegral_mul_prod_le_of_withDensity_le (fun k ↦ measurable_likelihoodRatio (Q k) (P k))
-    (fun k ↦ withDensity_likelihoodRatio_le (Q k) (P k)) hf
+  lintegral_mul_prod_le_of_withDensity_le (fun k _ ↦ measurable_likelihoodRatio (Q k) (P k))
+    (fun k _ ↦ withDensity_likelihoodRatio_le (Q k) (P k)) hf
 
 /-- **Change of measure at a stopping time without absolute continuity.** For every function `f`
 measurable at a stopping time `τ`, the integral on `{τ < ∞}`, under the laws `P k`, of `f`
