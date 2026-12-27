@@ -104,6 +104,8 @@ structure RepeatedTest (α 𝓨 ℐ J : Type*) [Fintype α] [MeasurableSpace �
   /-- The laws of the answers are probability measures. -/
   isProbabilityMeasure_out : ∀ k j, IsProbabilityMeasure (out k j)
 
+attribute [instance] RepeatedTest.isProbabilityMeasure_out
+
 namespace RepeatedTest
 
 variable {α 𝓨 ℐ J : Type*} [Fintype α] [MeasurableSpace 𝓨] [MeasurableSpace ℐ]
@@ -362,6 +364,10 @@ lemma samplingRule_def (a₀ : α) :
     R.samplingRule a₀ = Algorithm.deterministic (fun n p ↦ R.arm a₀ n p.1.feedbackSeq)
       fun n ↦ (R.measurable_arm a₀ n).comp ((measurable_feedbackSeq n).comp measurable_fst) :=
   (rfl)
+
+/-- The sampling rule is a deterministic algorithm. -/
+instance (a₀ : α) : (R.samplingRule a₀).IsDeterministic :=
+  inferInstanceAs (Algorithm.deterministic _ _).IsDeterministic
 
 omit [Countable J] [MeasurableSingletonClass J] [MeasurableSpace α] in
 /-- The stopping rule holds after `n` rounds iff the test of some attempt ends there with a
