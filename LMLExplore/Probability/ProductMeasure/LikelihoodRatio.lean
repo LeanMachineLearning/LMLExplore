@@ -230,13 +230,10 @@ is the product of those of `P k` against `Q k`. -/
 private lemma ae_inv_prod_likelihoodRatio_eq :
     ∀ᵐ ω ∂Measure.infinitePi Q, ∀ n, (∏ k ∈ range n, likelihoodRatio (Q k) (P k) (ω k))⁻¹ =
       ∏ k ∈ range n, likelihoodRatio (P k) (Q k) (ω k) := by
-  have h (k : ℕ) : ∀ᵐ ω ∂Measure.infinitePi Q, likelihoodRatio (Q k) (P k) (ω k) ≠ 0 ∧
-      (likelihoodRatio (Q k) (P k) (ω k))⁻¹ = likelihoodRatio (P k) (Q k) (ω k) :=
-    (measurePreserving_eval_infinitePi Q k).quasiMeasurePreserving.ae
-      ((ae_likelihoodRatio_ne_zero (Q k) (P k)).and
-        ((Measure.AbsolutelyContinuous.rfl.add_right (P k)).ae_le
-          (inv_likelihoodRatio_ae_eq (Q k) (P k))))
-  filter_upwards [ae_all_iff.2 h] with ω hω n
+  filter_upwards [Measure.ae_forall_apply_infinitePi Q fun k ↦
+    (ae_likelihoodRatio_ne_zero (Q k) (P k)).and
+      ((Measure.AbsolutelyContinuous.rfl.add_right (P k)).ae_le
+        (inv_likelihoodRatio_ae_eq (Q k) (P k)))] with ω hω n
   rw [ENNReal.prod_inv_distrib fun i _ j _ _ ↦ .inl (hω i).1]
   exact prod_congr rfl fun k _ ↦ (hω k).2
 
