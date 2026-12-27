@@ -10,6 +10,8 @@ public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 public import Mathlib.MeasureTheory.Measure.MutuallySingular
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.AtomlessStandardBorel
+import LMLExplore.MeasureTheory.Measure.Prod
+import LMLExplore.Probability.ProductMeasure
 import Mathlib.Data.DFinsupp.Encodable
 import Mathlib.MeasureTheory.Measure.WithDensityFinite
 import Mathlib.Probability.Independence.InfinitePi
@@ -31,16 +33,13 @@ sets `B j` need not be measurable.
 The law `Q` is the image of a probability measure with the null sets of the restriction of `μ` to
 `A` by a realization of a random map `F` of `X` to itself. The joint law of the values of `F` at any
 finitely many distinct points is absolutely continuous, so by Fubini's theorem almost every
-realization charges none of the `B j`; but every realization takes almost all its values in a null
-set.
+realization charges none of the `B j`; but almost every realization takes almost all its values in a
+null set.
 
 ## Main statements
 
 * `MeasureTheory.Measure.mutuallySingular_map_of_ae_mem`: the image of a measure by a map that takes
   almost all its values in a `ν`-null set is singular to `ν`.
-* `MeasureTheory.ae_map_apply_eq_zero`, `MeasureTheory.ae_pi_map_apply_eq_zero`: a null set has mass
-  `0` for almost every image of a measure by a random map with absolutely continuous laws, and
-  likewise for a null set of tuples and the powers of the image.
 * `MeasureTheory.exists_absolutelyContinuous_ae_mutuallySingular_map`: the random map `F`.
 * `MeasureTheory.exists_mutuallySingular_forall_pi_eq_zero`: the singular law `Q`.
 
@@ -83,48 +82,6 @@ lemma Measure.mutuallySingular_map_of_ae_mem {α β : Type*} [MeasurableSpace α
   refine .symm ⟨_, hT, (measure_toMeasurable s).trans hs, ?_⟩
   rw [Measure.map_apply_of_aemeasurable hf hT.compl]
   exact mem_ae_iff.1 (h.mono fun x hx ↦ subset_toMeasurable ν s hx)
-
-/-! ### Null sets and random maps -/
-
-section RandomMap
-
-variable {Ω Z X : Type*} [MeasurableSpace Ω] [MeasurableSpace Z] [MeasurableSpace X]
-  {P : Measure Ω} [SFinite P] {ρ : Measure Z} {F : Ω → Z → X}
-
-/-- Let `F` be a jointly measurable random map, whose value at `ρ`-almost every point has a law
-absolutely continuous with respect to `μ`. Then a `μ`-null set `B`, measurable or not, has mass `0`
-for the image of `ρ` by almost every realization of `F`. -/
-theorem ae_map_apply_eq_zero [SFinite ρ] (hF : Measurable (uncurry F)) {μ : Measure X}
-    (hac : ∀ᵐ z ∂ρ, P.map (fun ω ↦ F ω z) ≪ μ) {B : Set X} (hB : μ B = 0) :
-    ∀ᵐ ω ∂P, ρ.map (F ω) B = 0 := by
-  have hT := measurableSet_toMeasurable μ B
-  have h : ∀ᵐ ω ∂P, ∀ᵐ z ∂ρ, F ω z ∈ (toMeasurable μ B)ᶜ := by
-    rw [Measure.ae_ae_comm (hF hT.compl)]
-    filter_upwards [hac] with z hz
-    exact ae_of_ae_map hF.of_uncurry_right.aemeasurable
-      (hz.ae_le (measure_eq_zero_iff_ae_notMem.1 ((measure_toMeasurable B).trans hB)))
-  filter_upwards [h] with ω hω
-  refine measure_mono_null (subset_toMeasurable μ B) ?_
-  rw [Measure.map_apply hF.of_uncurry_left hT]
-  exact measure_eq_zero_iff_ae_notMem.2 hω
-
-/-- Let `F` be a jointly measurable random map, such that the joint law of its values at any
-distinct points `z i`, for `i` in the finite type `ι`, is absolutely continuous with respect to `m`.
-Let `ρ` be a finite measure that gives mass `0` to singletons. Then an `m`-null set `B` of tuples,
-measurable or not, has mass `0` for the power of the image of `ρ` by almost every realization of
-`F`. -/
-theorem ae_pi_map_apply_eq_zero [MeasurableEq Z] [IsFiniteMeasure ρ] [NullSingletonClass ρ]
-    {ι : Type*} [Fintype ι] (hF : Measurable (uncurry F)) {m : Measure (ι → X)}
-    (hac : ∀ z : ι → Z, Injective z → P.map (fun ω i ↦ F ω (z i)) ≪ m)
-    {B : Set (ι → X)} (hB : m B = 0) :
-    ∀ᵐ ω ∂P, Measure.pi (fun _ : ι ↦ ρ.map (F ω)) B = 0 := by
-  have hF' : Measurable (uncurry fun ω (z : ι → Z) i ↦ F ω (z i)) := Measurable.of_eval fun i ↦
-    hF.comp (measurable_fst.prodMk ((measurable_pi_apply i).comp measurable_snd))
-  filter_upwards [ae_map_apply_eq_zero hF' ((Measure.ae_injective_pi fun _ ↦ ρ).mono hac) hB]
-    with ω hω
-  rwa [← Measure.pi_map_pi fun _ ↦ hF.of_uncurry_left.aemeasurable]
-
-end RandomMap
 
 /-! ### Sequences of random digits -/
 
@@ -188,25 +145,13 @@ private lemma map_digitsLaw_eq_pi {ι : Type*} [Fintype ι] {c : ι → ℕ → 
     (hc : ∀ k, Injective fun i ↦ c i k) :
     digitsLaw.map (fun ω i k ↦ ω k (c i k)) =
       Measure.pi fun _ : ι ↦ Measure.infinitePi digitLaw := by
-  have hc' : Injective fun p : (_ : ι) × ℕ ↦ (⟨p.2, c p.1 p.2⟩ : (_ : ℕ) × ℕ) := by
+  have hc' : Injective fun p : ι × ℕ ↦ (p.2, c p.1 p.2) := by
     rintro ⟨i, k⟩ ⟨j, l⟩ h
     obtain ⟨rfl, h⟩ : k = l ∧ c i k = c j l := by simpa using h
     rw [hc k h]
-  -- in the two steps closed by `rfl`, `piCurry` sends `y` to `fun a b ↦ y ⟨a, b⟩` by definition
-  calc digitsLaw.map (fun ω i k ↦ ω k (c i k))
-      = (Measure.infinitePi fun p : (_ : ℕ) × ℕ ↦ digitLaw p.1).map
-          fun y i k ↦ y ⟨k, c i k⟩ := by
-        rw [digitsLaw, ← Measure.infinitePi_map_piCurry fun k (_ : ℕ) ↦ digitLaw k,
-          Measure.map_map (by fun_prop) (by fun_prop)]
-        rfl
-    _ = (Measure.infinitePi fun p : (_ : ι) × ℕ ↦ digitLaw p.2).map
-          (MeasurableEquiv.piCurry fun _ k ↦ Fin (4 ^ k)) := by
-        rw [← Measure.map_infinitePi_infinitePi_of_inj
-            (P := fun p : (_ : ℕ) × ℕ ↦ digitLaw p.1) hc',
-          Measure.map_map (by fun_prop) (by fun_prop)]
-        rfl
-    _ = Measure.pi fun _ : ι ↦ Measure.infinitePi digitLaw := by
-        rw [Measure.infinitePi_map_piCurry fun (_ : ι) k ↦ digitLaw k, Measure.infinitePi_eq_pi]
+  rw [digitsLaw, ← Measure.infinitePi_eq_pi]
+  exact Measure.map_infinitePi_infinitePi_table_rows_of_inj (fun k _ ↦ digitLaw k)
+    (g := fun i k ↦ (k, c i k)) hc'
 
 /-- The joint law of the sequences of digits chosen by finitely many distinct sequences is
 absolutely continuous with respect to the law of independent uniform digits. -/
