@@ -120,9 +120,10 @@ private lemma integral_cexp_mul_exp_neg_norm_sum_smul_sq (v : ι → E) (s : ι 
 vectors `x i`. -/
 private lemma integrable_exp_neg_norm_sum_smul_sq (s : ι → ℝ) :
     Integrable (fun x ↦ exp (-(‖∑ i, s i • x i‖ ^ 2 / 2)))
-      (Measure.pi fun _ : ι ↦ stdGaussian E) :=
-  LMLExplore.integrable_exp_neg_of_nonneg (Measurable.aemeasurable (by fun_prop))
-    (ae_of_all _ fun x ↦ by positivity)
+      (Measure.pi fun _ : ι ↦ stdGaussian E) := by
+  simpa only [div_one] using LMLExplore.integrable_exp_neg_div_of_le (c := 0)
+    (L := fun x : ι → E ↦ ‖∑ i, s i • x i‖ ^ 2 / 2) (Measurable.aemeasurable (by fun_prop))
+    one_pos (ae_of_all _ fun x ↦ by positivity)
 
 /-- The real form of `ProbabilityTheory.lintegral_exp_neg_norm_sum_smul_sq`. -/
 private lemma integral_exp_neg_norm_sum_smul_sq (s : ι → ℝ) :
@@ -370,9 +371,9 @@ private lemma lintegral_sub_exp_neg_norm_sum_smul_sq_le (s : ι → ℝ) {η a :
       rw [hW, ← exp_natCast_mul]
       push_cast
       ring_nf
-    simp only [h]
-    exact LMLExplore.integrable_exp_neg_of_nonneg (Measurable.aemeasurable (by fun_prop))
-      (ae_of_all _ fun x ↦ by positivity)
+    simpa only [h, div_one] using LMLExplore.integrable_exp_neg_div_of_le (c := 0)
+      (L := fun x : ι → E ↦ ‖∑ i, s i • x i‖ ^ 2) (Measurable.aemeasurable (by fun_prop))
+      one_pos (ae_of_all _ fun x ↦ by positivity)
   have hsub : Integrable (fun x ↦ a ^ 2 - 2 * a * W x) μ :=
     (integrable_const _).sub ((integrable_exp_neg_norm_sum_smul_sq s).const_mul _)
   have hsq : (fun x ↦ (a - W x) ^ 2) = fun x ↦ a ^ 2 - 2 * a * W x + W x ^ 2 := by ext x; ring
