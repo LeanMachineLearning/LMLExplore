@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
@@ -109,9 +110,7 @@ lemma absolutelyContinuous_compProd_of_forall_singleton [MeasurableSingletonClas
     [MeasurableSingletonClass β] [Countable α] [Countable β] [SFinite μ] [IsSFiniteKernel κ]
     [IsSFiniteKernel η] (h : ∀ p : α × β, (μ ⊗ₘ κ) {p} ≠ 0 → η p.1 {p.2} ≠ 0) :
     μ ⊗ₘ κ ≪ μ ⊗ₘ η := by
-  intro s hs
-  refine (measure_null_iff_singleton s.to_countable).2 fun p hp ↦ ?_
-  have h1 := measure_mono_null (Set.singleton_subset_iff.2 hp) hs
+  refine absolutelyContinuous_iff_forall_singleton.2 fun p h1 ↦ ?_
   by_contra h2
   have h3 := h2
   rw [compProd_apply_singleton] at h1 h3
