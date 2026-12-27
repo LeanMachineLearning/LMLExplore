@@ -7,9 +7,9 @@ module
 
 public import LMLExplore.Probability.Process.Progressive
 public import LMLExplore.Probability.Process.StoppedValue
-public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Map
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Measure.WithDensityFinite
 import TauCeti.Statistics.Experiments.Mixture
 
@@ -154,11 +154,7 @@ instance isProbabilityMeasure_sum_smul_stoppedLaw_const {ρ : Measure ι} [IsPro
     {P : Measure Ω} [IsProbabilityMeasure P] :
     IsProbabilityMeasure (Measure.sum fun i ↦ ρ {i} • stoppedLaw ℱ P fun _ ↦ i) := by
   constructor
-  have h := lintegral_sum_smul_stoppedLaw_const (ℱ := ℱ) ρ P (f := fun _ ↦ 1)
-    (@measurable_const _ _ _ ℱ.progressive _)
-  have hρ := lintegral_countable' (μ := ρ) fun _ ↦ 1
-  simp only [lintegral_const, measure_univ, mul_one, one_mul] at h hρ
-  rw [h, ← hρ]
+  simp
 
 /-- Under the stopped law at a measurable random time `τ` that is finite everywhere, the set of
 stopped paths `(n, ω)` with `ω ∈ B n`, for events `B n` of the filtration, has the mass of the

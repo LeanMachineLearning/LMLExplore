@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Calculus.Deriv.Inverse
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
 public import Mathlib.Analysis.Convex.Deriv
 public import Mathlib.Topology.Order.MonotoneContinuity
+import LMLExplore.Probability.Moments.MGF.Minimizer
 
 /-!
 # The mean parametrization of an exponential family
@@ -58,7 +59,11 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
 `tendsto_cgf_id_sub_mul_cocompact` and
 `mem_expFamilyMeans_id_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero` are adapted from the file
 `Degenne2023Existence/ForLMLExplore/Probability/LargeDeviations/Cramer.lean`, commit
-`5afa57772d415c17cfd89de287fb004ca51d8fb3`, of the same formalization.
+`5afa57772d415c17cfd89de287fb004ca51d8fb3`, of the same formalization. The lemmas
+`hasDerivAt_expFamilyPairCost_right` and `deriv_expFamilyDiv_div_expFamilyDiv_pos` are adapted, from
+the natural parameters to the means, from the file
+`EValuesResearch/Results/SecondOrderIdentification/ExpFamilyRegularity.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## Main definitions
 
@@ -82,7 +87,7 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
 * `MeasureTheory.Measure.mem_image_expFamily_iff`: the members `ρ_η` are the members `ρ_η(μ)` of
   the means `μ` of the family.
 * `MeasureTheory.Measure.mem_expFamilyMeans_id_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero`: for
-  a finite measure on `ℝ` with every exponential moment, every level charged on both sides is a
+  a measure on `ℝ` with every exponential moment, every level charged on both sides is a
   mean of the exponential family of the identity, the minimizer of the coercive function
   `t ↦ cgf id ν t - t x` (`MeasureTheory.Measure.tendsto_cgf_id_sub_mul_cocompact`) being its
   natural parameter.
@@ -149,6 +154,10 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   for nonnegative weights, the cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving two means to their
   weighted mean `m` is nonnegative and monotone in the pair of weights; it is zero when a weight
   vanishes, and homogeneous in the weights.
+* `MeasureTheory.Measure.hasDerivAt_expFamilyPairCost_right`: the derivative of this cost in the
+  weight `w₂` is `d(μ₂, m)`.
+* `MeasureTheory.Measure.deriv_expFamilyDiv_div_expFamilyDiv_pos`: for `μ₂ < μ₁` and positive
+  weights, the ratio `d(μ₁, m) / d(μ₂, m)` has a positive derivative in the weight `w₂`.
 * `MeasureTheory.Measure.sum_mul_expFamilyDiv_left_eq`: the compensation identity with the free
   mean first, `∑ i, w i d(z, μ i) = ∑ i, w i d(x, μ i) + (∑ i, w i) d(z, x)` for
   `(∑ i, w i) η(x) = ∑ i, w i η(μ i)`.
@@ -233,58 +242,20 @@ section BothSides
 
 variable {ν : Measure ℝ} {x : ℝ}
 
-/-- A measure charging a set `s` that avoids `x` charges the points of `s` at distance at least
-`1 / (k + 1)` from `x`, for some `k`. -/
-private lemma exists_measure_diff_ball_ne_zero {s : Set ℝ} (hs : ν s ≠ 0) (hx : x ∉ s) :
-    ∃ k : ℕ, ν (s \ Metric.ball x (1 / (k + 1))) ≠ 0 := by
-  by_contra! h
-  refine hs (measure_mono_null (fun y hy ↦ ?_) (measure_iUnion_null h))
-  obtain ⟨k, hk⟩ := exists_nat_one_div_lt (dist_pos.2 (ne_of_mem_of_not_mem hy hx))
-  exact mem_iUnion.2 ⟨k, hy, fun h' ↦ (Metric.mem_ball.1 h').not_ge hk.le⟩
-
-/-- **Coercivity of `t ↦ cgf id ν t - t x`.** For a finite measure `ν` on `ℝ` with every
-exponential moment that charges both sides of `x`, the function `t ↦ cgf id ν t - t x` tends to
-`∞` at `±∞`: if `ν` gives mass `q > 0` to both `(-∞, x - a]` and `[x + a, ∞)`, then
-`cgf id ν t - t x ≥ log q + a |t|`. -/
-lemma tendsto_cgf_id_sub_mul_cocompact [IsFiniteMeasure ν]
+/-- **Coercivity of `t ↦ cgf id ν t - t x`.** For a measure `ν` on `ℝ` with every exponential
+moment that charges both sides of `x`, the function `t ↦ cgf id ν t - t x` tends to `∞` at
+`±∞`. -/
+lemma tendsto_cgf_id_sub_mul_cocompact
     (h_int : ∀ t, Integrable (fun y ↦ Real.exp (t * y)) ν) (hlt : ν (Iio x) ≠ 0)
     (hgt : ν (Ioi x) ≠ 0) :
     Tendsto (fun t ↦ cgf id ν t - t * x) (cocompact ℝ) atTop := by
-  obtain ⟨k₁, hk₁⟩ := exists_measure_diff_ball_ne_zero hlt (lt_irrefl x)
-  obtain ⟨k₂, hk₂⟩ := exists_measure_diff_ball_ne_zero hgt (lt_irrefl x)
-  set a : ℝ := 1 / (max k₁ k₂ + 1)
-  have ha : 0 < a := by positivity
-  have h_sub (s : Set ℝ) {k : ℕ} (hk : k ≤ max k₁ k₂) :
-      s \ Metric.ball x (1 / (k + 1)) ⊆ s \ Metric.ball x a :=
-    sdiff_subset_sdiff_right (Metric.ball_subset_ball (by simp only [a]; gcongr))
-  set q := min (ν.real (Iio x \ Metric.ball x a)) (ν.real (Ioi x \ Metric.ball x a))
-  have hq : 0 < q := lt_min
-    (ENNReal.toReal_pos (fun h ↦ hk₁ (measure_mono_null (h_sub _ (le_max_left _ _)) h))
-      (measure_ne_top _ _))
-    (ENNReal.toReal_pos (fun h ↦ hk₂ (measure_mono_null (h_sub _ (le_max_right _ _)) h))
-      (measure_ne_top _ _))
-  -- Markov's inequality on the side of `x` towards which `t` points.
-  have h_bound (t : ℝ) : Real.log q + a * |t| ≤ cgf id ν t - t * x := by
-    obtain ⟨s, hqs, hs⟩ : ∃ s, q ≤ ν.real s ∧ ∀ y ∈ s, t * x + a * |t| ≤ t * y := by
-      rcases le_total 0 t with ht | ht
-      · refine ⟨Ioi x \ Metric.ball x a, min_le_right _ _, fun y ⟨hxy, hy⟩ ↦ ?_⟩
-        rw [Metric.mem_ball, Real.dist_eq, abs_of_pos (sub_pos.2 hxy), not_lt] at hy
-        rw [abs_of_nonneg ht]
-        nlinarith
-      · refine ⟨Iio x \ Metric.ball x a, min_le_left _ _, fun y ⟨hxy, hy⟩ ↦ ?_⟩
-        rw [Metric.mem_ball, Real.dist_eq, abs_of_neg (sub_neg.2 hxy), not_lt] at hy
-        rw [abs_of_nonpos ht]
-        nlinarith
-    have h_mgf : Real.exp (t * x + a * |t|) * q ≤ mgf id ν t :=
-      (mul_le_mul_of_nonneg_left (hqs.trans (measureReal_mono fun y hy ↦
-        Real.exp_le_exp.2 (hs y hy))) (Real.exp_pos _).le).trans
-        (mul_meas_ge_le_integral_of_nonneg (ae_of_all _ fun y ↦ (Real.exp_pos _).le) (h_int t) _)
-    have h_log := Real.log_le_log (by positivity) h_mgf
-    rw [Real.log_mul (Real.exp_pos _).ne' hq.ne', Real.log_exp] at h_log
-    rw [cgf]
-    linarith
-  refine tendsto_atTop_mono h_bound (tendsto_atTop_add_const_left _ _ ?_)
-  simpa only [Real.norm_eq_abs] using (tendsto_norm_cocompact_atTop (E := ℝ)).const_mul_atTop ha
+  have : NeZero ν := ⟨fun h ↦ hlt (by simp [h])⟩
+  -- `cgf id ν t - t x` is the logarithm of the moment generating function of `y ↦ y - x`
+  have h_mgf : Tendsto (mgf (fun y ↦ y - x) ν) (cocompact ℝ) atTop :=
+    tendsto_mgf_cocompact (fun t ↦ LMLExplore.integrable_exp_mul_sub (X := id) (h_int t) x)
+      (by simpa only [sub_pos, Ioi_def] using hgt) (by simpa only [sub_neg, Iio_def] using hlt)
+  refine (Real.tendsto_log_atTop.comp h_mgf).congr fun t ↦ ?_
+  simp [LMLExplore.cgf_eq_mul_add_log_integral_exp_mul_sub (X := id) (h_int t) x, mgf]
 
 /-- A measure on `ℝ` charging both sides of `x` is not a Dirac mass: the identity is not almost
 everywhere equal to a constant. -/
@@ -295,11 +266,11 @@ lemma not_ae_eq_const_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero (hlt : ν (I
   · exact hlt (measure_mono_null (fun y (hy : y < x) ↦ (hy.trans_le hxc).ne) (ae_iff.1 hc))
   · exact hgt (measure_mono_null (fun y (hy : x < y) ↦ (hcx.trans hy).ne') (ae_iff.1 hc))
 
-/-- **A level charged on both sides is a mean.** For a finite measure `ν` on `ℝ` with every
-exponential moment that charges both sides of `x`, the level `x` is a mean `ψ'(η)` of the
-exponential family of `ν` and the identity, with `ψ = cgf id ν`: the natural parameter `η` is a
+/-- **A level charged on both sides is a mean.** For a measure `ν` on `ℝ` with every exponential
+moment that charges both sides of `x`, the level `x` is a mean `ψ'(η)` of the exponential family of
+`ν` and the identity, with `ψ = cgf id ν`: the natural parameter `η` is a
 minimizer of the coercive function `t ↦ ψ(t) - t x`. -/
-lemma mem_expFamilyMeans_id_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero [IsFiniteMeasure ν]
+lemma mem_expFamilyMeans_id_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero
     (h_int : ∀ t, Integrable (fun y ↦ Real.exp (t * y)) ν) (hlt : ν (Iio x) ≠ 0)
     (hgt : ν (Ioi x) ≠ 0) :
     x ∈ ν.expFamilyMeans id := by
@@ -982,6 +953,69 @@ lemma expFamilyPairCost_mono {μ₁ μ₂ v₁ v₂ w₁ w₂ : ℝ} (hμ₁ : �
   rw [expFamilyPairCost_def]
   gcongr
   exacts [expFamilyDiv_nonneg hμ₁ hm, expFamilyDiv_nonneg hμ₂ hm]
+
+/-- For weights with `w₁ + w₂ ≠ 0` whose weighted mean `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)` is a mean
+of the family, the cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving `μ₁` and `μ₂` to `m` has the
+derivative `d(μ₂, m)` in the weight `w₂`. -/
+theorem hasDerivAt_expFamilyPairCost_right (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {μ₁ μ₂ w₁ w₂ : ℝ}
+    (hW : w₁ + w₂ ≠ 0) (hm : (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) ∈ ρ.expFamilyMeans T) :
+    HasDerivAt (fun w ↦ ρ.expFamilyPairCost T μ₁ μ₂ w₁ w)
+      (ρ.expFamilyDiv T μ₂ ((w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂))) w₂ := by
+  set m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)
+  -- By the compensation identity at `m`, the cost is a linear function of the weight `w` minus
+  -- `(w₁ + w) d(m', m)`, with `m'` the weighted mean for `w`, and this divergence has derivative
+  -- `0` at `m' = m`.
+  have h_eq : (fun w ↦ ρ.expFamilyPairCost T μ₁ μ₂ w₁ w) =ᶠ[𝓝 w₂] fun w ↦
+      w₁ * ρ.expFamilyDiv T μ₁ m + w * ρ.expFamilyDiv T μ₂ m -
+        (w₁ + w) * ρ.expFamilyDiv T ((w₁ * μ₁ + w * μ₂) / (w₁ + w)) m := by
+    have h_cont : ContinuousAt (fun w ↦ w₁ + w) w₂ := by fun_prop
+    filter_upwards [h_cont.eventually_ne hW] with w hw
+    rw [mul_expFamilyDiv_add_mul_expFamilyDiv_eq hw, add_sub_cancel_right]
+  have h_mean : DifferentiableAt ℝ (fun w ↦ (w₁ * μ₁ + w * μ₂) / (w₁ + w)) w₂ := by
+    fun_prop (disch := exact hW)
+  have h_div := (hasDerivAt_expFamilyDiv_left hT hm m).comp w₂ h_mean.hasDerivAt
+  refine HasDerivAt.congr_of_eventuallyEq ?_ h_eq
+  convert! (((hasDerivAt_id' w₂).mul_const (ρ.expFamilyDiv T μ₂ m)).const_add
+    (w₁ * ρ.expFamilyDiv T μ₁ m)).sub (((hasDerivAt_id' w₂).const_add w₁).mul h_div) using 1
+  simp [m]
+
+/-- For two means `μ₂ < μ₁` of the family and positive weights, the ratio `d(μ₁, m) / d(μ₂, m)` of
+the divergences to the weighted mean `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)` has a positive derivative in
+the weight `w₂`. -/
+lemma deriv_expFamilyDiv_div_expFamilyDiv_pos {μ₁ μ₂ w₁ w₂ : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
+    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ : μ₂ < μ₁) (hw₁ : 0 < w₁) (hw₂ : 0 < w₂) :
+    0 < deriv (fun w ↦ ρ.expFamilyDiv T μ₁ ((w₁ * μ₁ + w * μ₂) / (w₁ + w)) /
+      ρ.expFamilyDiv T μ₂ ((w₁ * μ₁ + w * μ₂) / (w₁ + w))) w₂ := by
+  have hT := not_ae_eq_const_of_mem_expFamilyMeans hμ₂ hμ₁ hμ.ne
+  have hW : 0 < w₁ + w₂ := add_pos hw₁ hw₂
+  have hm := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁.le hw₂.le hW
+  have hB := expFamilyDiv_div_pos hμ₁ hμ₂ hμ.ne' hw₁ hw₂.le
+  have hA := expFamilyDiv_nonneg hμ₁ hm
+  have h_mean : HasDerivAt (fun w ↦ (w₁ * μ₁ + w * μ₂) / (w₁ + w))
+      (-(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) w₂ := by
+    refine ((((hasDerivAt_id' w₂).mul_const μ₂).const_add (w₁ * μ₁)).div
+      ((hasDerivAt_id' w₂).const_add w₁) hW.ne').congr_deriv ?_
+    ring
+  have h₁ : 0 < μ₁ - (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) := by
+    rw [sub_pos, div_lt_iff₀ hW]
+    linarith [mul_lt_mul_of_pos_left hμ hw₂]
+  have h₂ : 0 < (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) - μ₂ := by
+    rw [sub_pos, lt_div_iff₀ hW]
+    linarith [mul_lt_mul_of_pos_left hμ hw₁]
+  set m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)
+  have hV := iteratedDeriv_two_cgf_pos hT (natParam_mem_interior_integrableExpSet hm)
+  set V := iteratedDeriv 2 (cgf T ρ) (ρ.natParam T m)
+  have h_div (x : ℝ) : HasDerivAt (fun w ↦ ρ.expFamilyDiv T x ((w₁ * μ₁ + w * μ₂) / (w₁ + w)))
+      ((m - x) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) w₂ :=
+    HasDerivAt.comp w₂ (h₂ := fun y ↦ ρ.expFamilyDiv T x y)
+      (hasDerivAt_expFamilyDiv_right hT x hm) h_mean
+  have h : (m - μ₁) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2) * ρ.expFamilyDiv T μ₂ m -
+      ρ.expFamilyDiv T μ₁ m * ((m - μ₂) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) =
+      w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2 / V *
+        ((μ₁ - m) * ρ.expFamilyDiv T μ₂ m + (m - μ₂) * ρ.expFamilyDiv T μ₁ m) := by ring
+  have h₃ := sub_pos.2 hμ
+  rw [((h_div μ₁).fun_div (h_div μ₂) hB.ne').deriv, h]
+  positivity
 
 /-! ### Weighted divergences with the free mean first -/
 

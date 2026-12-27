@@ -17,7 +17,9 @@ bounded measurable terminal value. Write `T` for the Bellman optimality operator
 *Backward induction* computes `T^[N] u`; this file proves that it is the optimal `N`-step return
 `M.runReturn γ N u alg μ` over all algorithms, that is over all history-dependent policies, and that
 Markov deterministic policies attain it, exactly for finitely many actions and up to every `ε > 0`
-for countably many.
+for countably many. For general actions, the statements assume that the iterates `T^[n] u` are
+measurable and that the policies they compare are measurable; compact action sets are treated in
+`MarkovDecisionProcess/CompactActions.lean`.
 
 Everything follows from a finite-horizon telescoping identity. Along every run of every algorithm
 in `M.env μ`, with states `S n` and actions `A n`, and for bounded measurable `w n : 𝓢 → ℝ`,
@@ -57,6 +59,9 @@ operator `M.bellmanEval γ (π n)`. This gives
 * `Learning.MDP.integral_bellman_iterate_sub_sum_le_runReturn`: the return of a Markov
   deterministic policy `ε n`-greedy for `T^[N - n - 1] u` at round `n` is at least
   `∫ T^[N] u dμ - ∑ n < N, γ ^ n * ε n` [P, Theorem 4.3.4].
+* `Learning.MDP.runReturn_markov_of_isApproxGreedy`: a Markov deterministic policy greedy for
+  `T^[N - n - 1] u` at round `n` attains `∫ T^[N] u dμ` from every initial law
+  [P, Theorem 4.3.3].
 * `Learning.MDP.iSup_runReturn_eq_bellman_iterate`: for countably many actions, `T^[N] u s` is the
   supremum of the `N`-step returns of all algorithms from `s` [P, Theorem 4.3.2].
 * `Learning.MDP.runReturn_markov_greedy`: for finitely many actions, the Markov deterministic
@@ -236,58 +241,73 @@ end Markov
 
 section Optimality
 
-variable [Countable 𝓐] [Nonempty 𝓐]
+variable [Nonempty 𝓐]
 
-/-- **Upper bound of backward induction**: for countably many actions, bounded rewards and a
-bounded measurable terminal value `u`, the `N`-step return with discount `γ` of every algorithm
-from the probability measure `μ` is at most `∫ T^[N] u dμ`, where `T` is the Bellman optimality
-operator. -/
+/-- **Upper bound of backward induction**: for bounded rewards and a bounded terminal value `u`
+whose iterates `T^[n] u` under the Bellman optimality operator `T` are measurable, the `N`-step
+return with discount `γ` of every algorithm from the probability measure `μ` is at most
+`∫ T^[N] u dμ`. The iterates are measurable for countably many actions and a measurable `u`
+(`Learning.MDP.measurable_bellman_iterate`). -/
 theorem runReturn_le_integral_bellman_iterate [IsProbabilityMeasure μ]
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : Measurable u) (huB : ∀ s, |u s| ≤ B)
-    (alg : Algorithm 𝓢 𝓐 ℝ) :
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : ∀ n, Measurable ((M.bellman γ)^[n] u))
+    (huB : ∀ s, |u s| ≤ B) (alg : Algorithm 𝓢 𝓐 ℝ) :
     M.runReturn γ N u alg μ ≤ ∫ s, (M.bellman γ)^[N] u s ∂μ := by
   choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR huB
   have h := runReturn_le_integral_of_lookahead_le (μ := μ) (N := N)
-    (w := fun n ↦ (M.bellman γ)^[N - n] u) hR (fun n ↦ measurable_bellman_iterate hu (N - n))
+    (w := fun n ↦ (M.bellman γ)^[N - n] u) hR (fun n ↦ hu (N - n))
     (fun n ↦ hK (N - n)) (fun n hn ⟨s, a⟩ ↦ by
       dsimp only
       rw [Function.iterate_sub_eq_apply _ _ hn]
       exact lookahead_le_bellman (bddAbove_range_lookahead hR (hK _) s) a) alg
   simpa only [Nat.sub_self, Function.iterate_zero, id_eq, Nat.sub_zero] using h
 
-/-- **Return of approximately greedy policies** [P, Theorem 4.3.4]: for countably many actions,
-bounded rewards and a bounded measurable terminal value `u`, the Markov deterministic policy that
-plays at round `n < N` a measurable policy `d n` which is `ε n`-greedy for `T^[N - n - 1] u` has an
-`N`-step return from the probability measure `μ` of at least
-`∫ T^[N] u dμ - ∑ n < N, γ ^ n * ε n`, where `T` is the Bellman optimality operator. -/
+/-- **Return of approximately greedy policies** [P, Theorem 4.3.4]: for bounded rewards and a
+bounded terminal value `u` whose iterates `T^[n] u` under the Bellman optimality operator `T` are
+measurable, the Markov deterministic policy that plays at round `n < N` a measurable policy `d n`
+which is `ε n`-greedy for `T^[N - n - 1] u` has an `N`-step return from the probability measure `μ`
+of at least `∫ T^[N] u dμ - ∑ n < N, γ ^ n * ε n`. -/
 theorem integral_bellman_iterate_sub_sum_le_runReturn [IsProbabilityMeasure μ]
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : Measurable u) (huB : ∀ s, |u s| ≤ B)
-    {ε : ℕ → ℝ} {d : ℕ → 𝓢 → 𝓐} (hd : ∀ n, Measurable (d n))
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : ∀ n, Measurable ((M.bellman γ)^[n] u))
+    (huB : ∀ s, |u s| ≤ B) {ε : ℕ → ℝ} {d : ℕ → 𝓢 → 𝓐} (hd : ∀ n, Measurable (d n))
     (hg : ∀ n < N, M.IsApproxGreedy γ (ε n) ((M.bellman γ)^[N - n - 1] u) (d n)) :
     ∫ s, (M.bellman γ)^[N] u s ∂μ - ∑ n ∈ range N, (γ : ℝ) ^ n * ε n ≤
       M.runReturn γ N u (Algorithm.markov fun n ↦ Kernel.deterministic (d n) (hd n)) μ := by
   choose K hK using exists_abs_bellman_iterate_le (M := M) (γ := γ) hR huB
   have h := integral_sub_sum_le_runReturn_markov (μ := μ) (N := N) (ε := ε)
     (π := fun n ↦ Kernel.deterministic (d n) (hd n)) (w := fun n ↦ (M.bellman γ)^[N - n] u) hR
-    (fun n ↦ measurable_bellman_iterate hu (N - n)) (fun n ↦ hK (N - n)) fun n hn s ↦ by
-      rw [bellmanEval_deterministic (measurable_bellman_iterate hu _) (hd n),
-        Function.iterate_sub_eq_apply _ _ hn]
+    (fun n ↦ hu (N - n)) (fun n ↦ hK (N - n)) fun n hn s ↦ by
+      rw [bellmanEval_deterministic (hu _) (hd n), Function.iterate_sub_eq_apply _ _ hn]
       simpa only [Nat.sub_sub] using (isApproxGreedy_def M γ _ _ _).1 (hg n hn) s
   simpa only [Nat.sub_self, Function.iterate_zero, id_eq, Nat.sub_zero] using h
+
+/-- **Optimality of the greedy policies** [P, Theorem 4.3.3]: for bounded rewards and a bounded
+terminal value `u` whose iterates `T^[n] u` under the Bellman optimality operator `T` are
+measurable, a Markov deterministic policy that plays at every round `n < N` a measurable policy
+`d n` greedy for `T^[N - n - 1] u` attains the optimal `N`-step return `∫ T^[N] u dμ` from every
+probability measure `μ`. -/
+theorem runReturn_markov_of_isApproxGreedy [IsProbabilityMeasure μ]
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hu : ∀ n, Measurable ((M.bellman γ)^[n] u))
+    (huB : ∀ s, |u s| ≤ B) {d : ℕ → 𝓢 → 𝓐} (hd : ∀ n, Measurable (d n))
+    (hg : ∀ n < N, M.IsApproxGreedy γ 0 ((M.bellman γ)^[N - n - 1] u) (d n)) :
+    M.runReturn γ N u (Algorithm.markov fun n ↦ Kernel.deterministic (d n) (hd n)) μ =
+      ∫ s, (M.bellman γ)^[N] u s ∂μ := by
+  refine le_antisymm (runReturn_le_integral_bellman_iterate hR hu huB _) ?_
+  simpa using integral_bellman_iterate_sub_sum_le_runReturn (μ := μ) (ε := fun _ ↦ 0) hR hu huB hd
+    hg
 
 /-- **Optimality of backward induction** [P, Theorem 4.3.2]: for countably many actions, bounded
 rewards and a bounded measurable terminal value `u`, the supremum over all algorithms of the
 `N`-step returns with discount `γ` from the state `s` is `T^[N] u s`, where `T` is the Bellman
 optimality operator. The supremum is approached by Markov deterministic policies, through the
 measurable `ε`-greedy policies `M.approxGreedy`. -/
-theorem iSup_runReturn_eq_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
+theorem iSup_runReturn_eq_bellman_iterate [Countable 𝓐] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hu : Measurable u) (huB : ∀ s, |u s| ≤ B) (N : ℕ) (s : 𝓢) :
     ⨆ alg : Algorithm 𝓢 𝓐 ℝ, M.runReturn γ N u alg (Measure.dirac s) = (M.bellman γ)^[N] u s := by
   have hint : ∫ s', (M.bellman γ)^[N] u s' ∂(Measure.dirac s) = (M.bellman γ)^[N] u s :=
     integral_dirac' _ s (measurable_bellman_iterate hu N).stronglyMeasurable
   have hle (alg : Algorithm 𝓢 𝓐 ℝ) : M.runReturn γ N u alg (Measure.dirac s) ≤
       (M.bellman γ)^[N] u s :=
-    hint ▸ runReturn_le_integral_bellman_iterate hR hu huB alg
+    hint ▸ runReturn_le_integral_bellman_iterate hR (measurable_bellman_iterate hu) huB alg
   refine le_antisymm (ciSup_le hle) (le_of_forall_pos_le_add fun ε hε ↦ ?_)
   -- the Markov policy playing `δ`-greedy policies is `(∑ n < N, γ ^ n) * δ`-optimal
   set c : ℝ := ∑ n ∈ range N, (γ : ℝ) ^ n
@@ -300,7 +320,7 @@ theorem iSup_runReturn_eq_bellman_iterate (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| 
   set d : ℕ → 𝓢 → 𝓐 := fun n ↦ M.approxGreedy γ δ ((M.bellman γ)^[N - n - 1] u)
   have hd (n : ℕ) : Measurable (d n) := measurable_approxGreedy (measurable_bellman_iterate hu _)
   have h := integral_bellman_iterate_sub_sum_le_runReturn (μ := Measure.dirac s) (ε := fun _ ↦ δ)
-    hR hu huB hd fun n _ ↦ isApproxGreedy_approxGreedy hδ _
+    hR (measurable_bellman_iterate hu) huB hd fun n _ ↦ isApproxGreedy_approxGreedy hδ _
   rw [hint, ← sum_mul] at h
   calc (M.bellman γ)^[N] u s
       ≤ M.runReturn γ N u (Algorithm.markov fun n ↦ Kernel.deterministic (d n) (hd n))
@@ -320,11 +340,8 @@ theorem runReturn_markov_greedy [Fintype 𝓐] [Nonempty 𝓐] [IsProbabilityMea
     M.runReturn γ N u (Algorithm.markov fun n ↦ Kernel.deterministic
         (M.greedy γ ((M.bellman γ)^[N - n - 1] u))
         (measurable_greedy (measurable_bellman_iterate hu _))) μ =
-      ∫ s, (M.bellman γ)^[N] u s ∂μ := by
-  refine le_antisymm (runReturn_le_integral_bellman_iterate hR hu huB _) ?_
-  have h := integral_bellman_iterate_sub_sum_le_runReturn (μ := μ) (N := N) (γ := γ)
-    (ε := fun _ ↦ 0) hR hu huB (fun n ↦ measurable_greedy (measurable_bellman_iterate hu _))
-    fun n _ ↦ isApproxGreedy_greedy _
-  simpa using h
+      ∫ s, (M.bellman γ)^[N] u s ∂μ :=
+  runReturn_markov_of_isApproxGreedy hR (measurable_bellman_iterate hu) huB _
+    fun _ _ ↦ isApproxGreedy_greedy _
 
 end Learning.MDP

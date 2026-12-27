@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Calculus.LineDeriv.Basic
+import Mathlib.Analysis.Calculus.Deriv.Shift
 
 /-!
 # Line derivatives as derivatives along the line
@@ -13,7 +14,9 @@ public import Mathlib.Analysis.Calculus.LineDeriv.Basic
 Mathlib defines the line derivative of `f` at `x` in the direction `v` within a set `s` as the
 derivative at `0` of `t ↦ f (x + t • v)` within the parameters `t` of the points of `s`. This file
 states this as a lemma, and computes `lineDerivWithin` from `HasLineDerivWithinAt` when these
-parameters have unique derivatives at `0`, as for `t ∈ [0, 1]` along a segment.
+parameters have unique derivatives at `0`, as for `t ∈ [0, 1]` along a segment. It also computes
+the derivative of `t ↦ f (x + t • v)` at any `t`: it is the line derivative of `f` at the point
+`x + t • v` of the line.
 
 ## Main statements
 
@@ -21,6 +24,8 @@ parameters have unique derivatives at `0`, as for `t ∈ [0, 1]` along a segment
   derivative at `0` of `t ↦ f (x + t • v)` within the preimage of `s`.
 * `HasLineDerivWithinAt.lineDerivWithin`: if `f` has the line derivative `f'` within `s`, and the
   preimage of `s` has unique derivatives at `0`, then `lineDerivWithin 𝕜 f s x v = f'`.
+* `LMLExplore.hasLineDerivAt_add_smul_iff` and `LMLExplore.lineDeriv_add_smul`: the line derivative
+  of `f` at `x + t • v` in the direction `v` is the derivative at `t` of `s ↦ f (x + s • v)`.
 -/
 
 public section
@@ -38,6 +43,25 @@ theorem hasLineDerivWithinAt_iff_hasDerivWithinAt :
     HasLineDerivWithinAt 𝕜 f f' s x v ↔
       HasDerivWithinAt (fun t : 𝕜 ↦ f (x + t • v)) f' ((fun t : 𝕜 ↦ x + t • v) ⁻¹' s) 0 :=
   Iff.rfl
+
+/-- `f` has the line derivative `f'` at `x + t • v` in the direction `v` if and only if
+`s ↦ f (x + s • v)` has the derivative `f'` at `t`. -/
+theorem hasLineDerivAt_add_smul_iff {t : 𝕜} :
+    HasLineDerivAt 𝕜 f f' (x + t • v) v ↔ HasDerivAt (fun s : 𝕜 ↦ f (x + s • v)) f' t := by
+  -- `HasLineDerivAt` is by definition the derivative at `0` of `s ↦ f (x + t • v + s • v)`
+  unfold HasLineDerivAt
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · simpa [add_assoc, ← add_smul] using
+      HasDerivAt.comp_const_add (f := fun s : 𝕜 ↦ f (x + t • v + s • v)) (-t) t (by simpa using h)
+  · simpa [add_smul, add_assoc] using
+      HasDerivAt.comp_const_add (f := fun s : 𝕜 ↦ f (x + s • v)) t 0 (by simpa using h)
+
+/-- The line derivative of `f` at `x + t • v` in the direction `v` is the derivative at `t` of
+`s ↦ f (x + s • v)`. -/
+theorem lineDeriv_add_smul (t : 𝕜) :
+    lineDeriv 𝕜 f (x + t • v) v = deriv (fun s : 𝕜 ↦ f (x + s • v)) t := by
+  have h := deriv_comp_const_add (fun s : 𝕜 ↦ f (x + s • v)) t 0
+  simpa [lineDeriv, add_smul, add_assoc] using h
 
 end LMLExplore
 

@@ -35,11 +35,22 @@ mass less than one.
 * `ProbabilityTheory.mem_pointwiseClosure_iff_exists_seq`: on a countable space, the pointwise
   closure is the set of the measures whose masses of points are the limits of those of a sequence
   of members of `S`.
+* `ProbabilityTheory.pointwiseClosure_pointwiseClosure`: the pointwise closure is idempotent.
+* `ProbabilityTheory.isCompact_image_pointwiseClosure`: on a space with measurable singletons, the
+  masses of the points of the members of the pointwise closure form a compact subset of
+  `𝓧 → ℝ≥0∞`.
+* `ProbabilityTheory.exists_mem_pointwiseClosure_tendsto_subseq`: on a countable space with
+  measurable singletons, every sequence of members of `S` has a subsequence whose masses of points
+  converge to those of a member of the pointwise closure.
 * `ProbabilityTheory.measure_univ_le_of_mem_pointwiseClosure`: on a countable space with
   measurable singletons, the members of the pointwise closure of a set of measures of mass at most
   `c` have mass at most `c`.
 * `ProbabilityTheory.isFiniteMeasure_of_mem_pointwiseClosure`: for a finite bound `c`, they are
   finite measures.
+* `ProbabilityTheory.measure_univ_eq_of_mem_pointwiseClosure`,
+  `ProbabilityTheory.isProbabilityMeasure_of_mem_pointwiseClosure`: on a finite space
+  with measurable singletons, the pointwise closure of a set of measures of mass `c`, or of
+  probability measures, consists of such measures.
 * `ProbabilityTheory.measurableSet_pointwiseClosure`: on a countable space with measurable
   singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
@@ -50,10 +61,17 @@ mass less than one.
 The closure is taken among all measures, with no condition on their masses. It is meant for a
 countable space, where a measure is determined by the masses of its points and the product
 topology of `𝓧 → ℝ≥0∞` is first countable; the bound on the masses also asks for measurable
-singletons, for the mass of a measure to be the sum of the masses of its points. The definition
-and its first lemmas are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
-(commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, which formalizes
-[DS26, Theorem 4.14], rewritten on the API of LMLExplore.
+singletons, for the mass of a measure to be the sum of the masses of its points. The compactness
+asks for them too, on any space, for every function `𝓧 → ℝ≥0∞` to give the masses of the points of
+a measure.
+
+The definition and its first lemmas are adapted from
+`EValuesResearch/Results/CountableAlphabetRate.lean` (commit `83205cb`) in the paper project
+`RemyDegenne/evalues_research`, which formalizes [DS26, Theorem 4.14], rewritten on the API of
+LMLExplore. The converging subsequences and the results on finite spaces are adapted from
+`EValuesResearch/ForLMLExplore/EValues/Null/PointwiseClosure.lean` (commit `7eebb86`) in the same
+project, which has them for sets of probability measures on a finite alphabet, the subsequences
+with real masses.
 
 ## References
 
@@ -103,6 +121,40 @@ theorem pointwiseClosure_empty : pointwiseClosure (∅ : Set (Measure 𝓧)) = �
   ext R
   simp [mem_pointwiseClosure_iff]
 
+/-- The masses of the points of the members of the pointwise closure of `S` are in the closure of
+those of the members of `S`. It is an equality on a space with measurable singletons
+(`image_pointwiseClosure`). -/
+theorem image_pointwiseClosure_subset :
+    (fun (R : Measure 𝓧) x ↦ R {x}) '' pointwiseClosure S ⊆ closure ((fun P x ↦ P {x}) '' S) :=
+  image_subset_iff.2 fun _ hR ↦ mem_pointwiseClosure_iff.1 hR
+
+/-- The pointwise closure is closed for the pointwise closure. -/
+@[simp]
+theorem pointwiseClosure_pointwiseClosure :
+    pointwiseClosure (pointwiseClosure S) = pointwiseClosure S := by
+  refine Subset.antisymm (fun R hR ↦ mem_pointwiseClosure_iff.2 ?_) subset_pointwiseClosure
+  exact closure_minimal image_pointwiseClosure_subset isClosed_closure
+    (mem_pointwiseClosure_iff.1 hR)
+
+/-- On a space with measurable singletons, every point of the closure of the masses of points of the
+members of `S` consists of the masses of the points of a measure, a member of the pointwise
+closure. -/
+theorem image_pointwiseClosure [MeasurableSingletonClass 𝓧] :
+    (fun (R : Measure 𝓧) x ↦ R {x}) '' pointwiseClosure S =
+      closure ((fun P x ↦ P {x}) '' S) := by
+  refine Subset.antisymm image_pointwiseClosure_subset fun r hr ↦ ?_
+  have h : (fun x ↦ Measure.sum (fun a ↦ r a • Measure.dirac a) {x}) = r :=
+    funext fun _ ↦ Measure.sum_smul_dirac_singleton
+  exact ⟨_, mem_pointwiseClosure_iff.2 (by rwa [h]), h⟩
+
+/-- **Compactness of the pointwise closure**: on a space with measurable singletons, the masses of
+the points of the members of the pointwise closure form a compact set, for the product topology of
+`𝓧 → ℝ≥0∞`. -/
+theorem isCompact_image_pointwiseClosure [MeasurableSingletonClass 𝓧] :
+    IsCompact ((fun (R : Measure 𝓧) x ↦ R {x}) '' pointwiseClosure S) := by
+  rw [image_pointwiseClosure]
+  exact isClosed_closure.isCompact
+
 /-- On a countable space, the pointwise closure of `S` is the set of the measures whose masses of
 points are the limits of those of a sequence of members of `S` [EVR26, Note 43, Section 2]. -/
 theorem mem_pointwiseClosure_iff_exists_seq [Countable 𝓧] :
@@ -117,14 +169,25 @@ theorem mem_pointwiseClosure_iff_exists_seq [Countable 𝓧] :
   · rintro ⟨P, hPS, hlim⟩
     exact ⟨fun k x ↦ P k {x}, fun k ↦ ⟨P k, hPS k, rfl⟩, tendsto_pi_nhds.2 hlim⟩
 
+/-- **Sequential compactness of the pointwise closure**: on a countable space with measurable
+singletons, every sequence of members of `S` has a subsequence of which the masses of the points
+tend to those of a member of the pointwise closure. No bound on the masses is needed. -/
+theorem exists_mem_pointwiseClosure_tendsto_subseq [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    {P : ℕ → Measure 𝓧} (hP : ∀ k, P k ∈ S) :
+    ∃ R ∈ pointwiseClosure S, ∃ φ : ℕ → ℕ, StrictMono φ ∧
+      ∀ x, Tendsto (fun k ↦ P (φ k) {x}) atTop (𝓝 (R {x})) := by
+  obtain ⟨_, ⟨R, hR, rfl⟩, φ, hφ, hlim⟩ :=
+    (isCompact_image_pointwiseClosure (S := S)).tendsto_subseq fun k ↦
+      mem_image_of_mem (fun (R : Measure 𝓧) x ↦ R {x}) (subset_pointwiseClosure (hP k))
+  exact ⟨R, hR, φ, hφ, tendsto_pi_nhds.1 hlim⟩
+
 /-- On a countable space with measurable singletons, the members of the pointwise closure of a set
 of measures of mass at most `c` have mass at most `c` [EVR26, Note 43, Section 2]. -/
 theorem measure_univ_le_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧]
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hR : R ∈ pointwiseClosure S) : R univ ≤ c := by
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have h := lintegral_le_liminf_of_tendsto_measure_singleton hPR fun _ ↦ 1
-  simp only [lintegral_const, one_mul] at h
-  exact h.trans (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
+  exact (measure_le_liminf_of_tendsto_measure_singleton hPR univ).trans
+    (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
 
 /-- On a countable space with measurable singletons, the members of the pointwise closure of a set
 of measures of mass at most a finite `c` are finite measures. -/
@@ -132,6 +195,23 @@ theorem isFiniteMeasure_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSing
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hc : c ≠ ∞) (hR : R ∈ pointwiseClosure S) :
     IsFiniteMeasure R :=
   ⟨(measure_univ_le_of_mem_pointwiseClosure hS hR).trans_lt hc.lt_top⟩
+
+/-- On a finite space with measurable singletons, no mass escapes: the members of the pointwise
+closure of a set of measures of mass `c` have mass `c`. -/
+theorem measure_univ_eq_of_mem_pointwiseClosure [Finite 𝓧] [MeasurableSingletonClass 𝓧]
+    {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ = c) (hR : R ∈ pointwiseClosure S) : R univ = c := by
+  have := Fintype.ofFinite 𝓧
+  obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
+  have h := tendsto_finsetSum Finset.univ fun x _ ↦ hPR x
+  simp only [sum_measure_singleton, Finset.coe_univ, hS _ (hPS _)] at h
+  exact tendsto_nhds_unique h tendsto_const_nhds
+
+/-- On a finite space with measurable singletons, the members of the pointwise closure of a set of
+probability measures are probability measures. -/
+theorem isProbabilityMeasure_of_mem_pointwiseClosure [Finite 𝓧] [MeasurableSingletonClass 𝓧]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hR : R ∈ pointwiseClosure S) :
+    IsProbabilityMeasure R :=
+  ⟨measure_univ_eq_of_mem_pointwiseClosure (fun P hP ↦ (hS P hP).measure_univ) hR⟩
 
 /-- On a countable space with measurable singletons, the pointwise closure is a measurable set for
 the σ-algebra of the measures. -/

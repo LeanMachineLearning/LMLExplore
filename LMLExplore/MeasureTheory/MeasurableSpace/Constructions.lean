@@ -31,12 +31,16 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
   `c : α → G`, the function `(p, b) ↦ c b / p b` on `(α → G) × α` is measurable.
 * `MeasureTheory.measurable_eval_apply`: for a countable type `α` with measurable singletons,
   evaluating row `i` of a table `x : ι → α → β` at `a : α` is measurable in the pair `(x, a)`.
+* `Measurable.finSnoc`: appending a measurable entry to a measurable tuple is measurable.
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
+* `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
   terms of a sequence.
+* `MeasureTheory.initSeg_succ`: the initial segment of `n + 1` terms is that of `n` terms followed
+  by the term `n`.
 * `MeasureTheory.initSeg_succ_preimage_singleton_snoc`: a cylinder of the first `n + 1` terms is
   the intersection of a cylinder of the first `n` terms and of an event of the term `n`.
 * `MeasureTheory.exists_measurable_eq_comp_initSeg`: conversely, a measurable function of the first
@@ -92,6 +96,16 @@ lemma _root_.Measurable.iSup_apply_prodMk [Countable α] {δ β γ : Type*} {mδ
     (hq : Measurable q) (ho : Measurable o) : Measurable fun x ↦ ⨆ b, q x (o x, b) :=
   (Measurable.of_eval fun a ↦ .iSup fun b ↦ (measurable_pi_apply (a, b)).comp hq).eval_index ho
 
+/-- Appending a measurable entry to a measurable dependent tuple with `Fin.snoc` is measurable. On
+the histories of a sequential learning problem, it appends a round to a history of `n` rounds. -/
+@[fun_prop]
+lemma _root_.Measurable.finSnoc {Ω : Type*} {mΩ : MeasurableSpace Ω} {n : ℕ}
+    {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] {f : Ω → (i : Fin n) → β i.castSucc}
+    {g : Ω → β (Fin.last n)} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ (Fin.snoc (f ω) (g ω) : (i : Fin (n + 1)) → β i) := by
+  refine Measurable.of_eval fun i ↦ Fin.lastCases ?_ (fun i ↦ ?_) i <;>
+    simp only [Fin.snoc_last, Fin.snoc_castSucc] <;> fun_prop
+
 /-- The map `Fin.init` dropping the last entry of a tuple of length `n + 1` is measurable. On the
 histories of a sequential learning problem, it maps the history of the first `n + 1` rounds to
 that of the first `n` rounds. -/
@@ -99,6 +113,15 @@ that of the first `n` rounds. -/
 lemma measurable_finInit {n : ℕ} {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] :
     Measurable (Fin.init : ((i : Fin (n + 1)) → β i) → (i : Fin n) → β i.castSucc) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+/-- The concatenation `Fin.append` of two measurable tuples is measurable. On the histories of a
+sequential learning problem, it appends a history of `n` rounds to a history of `m` rounds. -/
+@[fun_prop]
+lemma _root_.Measurable.finAppend {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace 𝓧]
+    {m n : ℕ} {f : Ω → Fin m → 𝓧} {g : Ω → Fin n → 𝓧} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ Fin.append (f ω) (g ω) := by
+  refine Measurable.of_eval fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
+    simp only [Fin.append_left, Fin.append_right] <;> fun_prop
 
 /-- Reassembling a dependent tuple from its entry at `i` and its other entries, the inverse of
 `Equiv.piSplitAt i β`, is measurable. -/
@@ -239,6 +262,10 @@ lemma measurable_initSeg (n : ℕ) : Measurable (initSeg (𝓧 := 𝓧) n) :=
 /-- The initial segment of length `n` only depends on the first `n` terms of the sequence. -/
 lemma dependsOn_initSeg (n : ℕ) : DependsOn (initSeg (𝓧 := 𝓧) n) (Set.Iio n) :=
   fun _ _ h ↦ funext fun i ↦ h i i.isLt
+
+/-- The first `n + 1` terms of a sequence are its first `n` terms followed by its term `n`. -/
+lemma initSeg_succ (n : ℕ) (ω : ℕ → 𝓧) : initSeg (n + 1) ω = Fin.snoc (initSeg n ω) (ω n) :=
+  funext fun i ↦ Fin.lastCases (by simp) (fun i ↦ by simp) i
 
 /-- **Cylinders of `n + 1` terms.** The sequences whose first `n + 1` terms are the tuple `c`
 followed by `x` are those whose first `n` terms are `c` and whose term `n` is `x`. -/

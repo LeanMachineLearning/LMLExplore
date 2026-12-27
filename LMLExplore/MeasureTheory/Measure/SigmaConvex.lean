@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Measure.Sum
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
+import LMLExplore.Analysis.SpecificLimits.Basic
 
 /-!
 # σ-convex sets of measures
@@ -36,6 +37,10 @@ hypothesis is σ-convex.
 * `MeasureTheory.convexHull_subset_sigmaConvexHull`: the finite mixtures are countable mixtures.
 * `MeasureTheory.isProbabilityMeasure_of_mem_sigmaConvexHull`: the countable mixtures of
   probability measures are probability measures.
+* `MeasureTheory.measure_le_of_mem_sigmaConvexHull`: a bound on the mass of a set under all the
+  members of `𝒞` holds for their countable mixtures.
+* `Set.Countable.exists_mem_sigmaConvexHull_smul_le`: some countable mixture of the members of a
+  nonempty countable set of measures is at least a positive multiple of each of them.
 * `MeasureTheory.isSigmaConvex_setOf_isProbabilityMeasure_measure_eq_zero`: the probability
   measures that vanish on a given set form a σ-convex set.
 * `MeasureTheory.IsSigmaConvex.image_comp`: the image of a σ-convex set of measures under the
@@ -154,6 +159,31 @@ theorem isProbabilityMeasure_of_mem_sigmaConvexHull {𝒞 : Set (Measure Ω)}
   constructor
   rw [Measure.sum_apply _ MeasurableSet.univ]
   simp [fun i ↦ (h𝒞 _ (hQs i)).measure_univ, hw]
+
+/-- If every member of `𝒞` gives a set `s` a mass at most `a`, so do their countable mixtures. The
+set need not be measurable. -/
+theorem measure_le_of_mem_sigmaConvexHull {𝒞 : Set (Measure Ω)} {s : Set Ω} {a : ℝ≥0∞}
+    (h𝒞 : ∀ P ∈ 𝒞, P s ≤ a) {ν : Measure Ω} (hν : ν ∈ sigmaConvexHull 𝒞) : ν s ≤ a := by
+  obtain ⟨w, Qs, hw, hQs, rfl⟩ := mem_sigmaConvexHull_iff.1 hν
+  rw [Measure.sum_apply_of_countable]
+  calc ∑' n, (w n • Qs n) s
+  _ ≤ ∑' n, w n * a := tsum_le_tsum fun n ↦ by
+    rw [smul_apply, smul_eq_mul]
+    gcongr
+    exact h𝒞 _ (hQs n)
+  _ = a := by rw [ENNReal.tsum_mul_right, hw, one_mul]
+
+/-- **A countable mixture that dominates.** For a nonempty countable set `𝒞` of measures, there is a
+countable mixture of members of `𝒞` that is at least a positive multiple of each of them. -/
+theorem _root_.Set.Countable.exists_mem_sigmaConvexHull_smul_le {𝒞 : Set (Measure Ω)}
+    (h𝒞 : 𝒞.Countable) (hne : 𝒞.Nonempty) :
+    ∃ ν ∈ sigmaConvexHull 𝒞, ∀ P ∈ 𝒞, ∃ w : ℝ≥0∞, w ≠ 0 ∧ w ≠ ∞ ∧ w • P ≤ ν := by
+  obtain ⟨p, rfl⟩ := h𝒞.exists_eq_range hne
+  refine ⟨_, mem_sigmaConvexHull_iff.2 ⟨fun n ↦ 2⁻¹ ^ (n + 1), p,
+    ENNReal.tsum_geometric_two_add_one, mem_range_self, rfl⟩, ?_⟩
+  rintro _ ⟨n, rfl⟩
+  exact ⟨2⁻¹ ^ (n + 1), by simp, by simp,
+    Measure.le_sum (fun n ↦ (2⁻¹ : ℝ≥0∞) ^ (n + 1) • p n) n⟩
 
 /-! ### Probability measures that vanish on a set, and Bayes mixtures -/
 

@@ -13,11 +13,14 @@ public import Mathlib.Topology.Order.OrderClosed
 
 On a linear order with a second-countable topology in which the half-lines `(-∞, a]` are closed,
 such as the real line, a set `s` is null for an outer measure as soon as the half-line `[a, ∞)`
-from each of its points `a` is null. No measurability of `s` is needed.
+from each of its points `a` is null. If the half-lines `[a, ∞)` are closed, the same holds with the
+half-lines `(-∞, a]`. No measurability of `s` is needed.
 
 ## Main statements
 
 * `MeasureTheory.measure_null_of_forall_measure_Ici_eq_zero`: if `μ (Ici a) = 0` for every
+  `a ∈ s`, then `μ s = 0`.
+* `MeasureTheory.measure_null_of_forall_measure_Iic_eq_zero`: if `μ (Iic a) = 0` for every
   `a ∈ s`, then `μ s = 0`.
 -/
 
@@ -39,5 +42,12 @@ theorem measure_null_of_forall_measure_Ici_eq_zero {α F : Type*} [FunLike F (Se
   · -- `x` is the least point of `s`
     push Not at hmin
     exact ⟨Ici x, Filter.mem_of_superset self_mem_nhdsWithin hmin, h x hx⟩
+
+/-- If the half-line `Iic a` is null for every point `a` of a set `s`, then `s` is null. -/
+theorem measure_null_of_forall_measure_Iic_eq_zero {α F : Type*} [FunLike F (Set α) ℝ≥0∞]
+    [OuterMeasureClass F α] [LinearOrder α] [TopologicalSpace α] [ClosedIciTopology α]
+    [SecondCountableTopology α] {μ : F} {s : Set α} (h : ∀ a ∈ s, μ (Iic a) = 0) : μ s = 0 :=
+  -- `Iic a` in `α` is `Ici a` in `αᵒᵈ`
+  measure_null_of_forall_measure_Ici_eq_zero (α := αᵒᵈ) h
 
 end MeasureTheory

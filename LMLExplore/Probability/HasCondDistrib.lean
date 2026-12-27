@@ -11,6 +11,8 @@ public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.Probability.Kernel.Composition.KernelLemmas
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -66,8 +68,15 @@ given the past of a sequence of observations.
   `P[g (X, Y) | σ(X)] = ∫ y, g (X, y) ∂(κ X)` almost everywhere, for integrable `g`.
 * `ProbabilityTheory.HasCondDistrib.restrict_preimage`: `κ` is still the conditional
   distribution of `Y` given `X` under the restriction of `P` to an event `X ⁻¹' s`.
+* `ProbabilityTheory.HasCondDistrib.cond_preimage`: `κ` is still the conditional distribution of
+  `Y` given `X` under `P` conditioned on an event `X ⁻¹' s`; if `κ` is `η ∘ f` on `s`, then `η` is
+  the conditional distribution of `Y` given `f ∘ X` under this law
+  (`ProbabilityTheory.HasCondDistrib.comp_cond_preimage`).
 * `ProbabilityTheory.HasCondDistrib.ae_mem`: if almost every conditional law is concentrated on a
   measurable set, then `Y` lies in that set almost surely.
+* `ProbabilityTheory.HasCondDistrib.piecewise`: a conditional distribution `κ` under the
+  restriction of `P` to `X ⁻¹' s` and `η` under the restriction to its complement glue into
+  `Kernel.piecewise hs κ η` under `P`.
 * `ProbabilityTheory.HasCondDistrib.map_cond_preimage_singleton`: `κ x` is the law of `Y`
   conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
@@ -75,6 +84,9 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
+* `ProbabilityTheory.HasCondDistrib.prodMkRight_of_prodMkRight`: if `Y` has conditional
+  distribution `κ` given `X`, and that of `Z` given `X` and `Y` depends on `X` only, then `Y` has
+  conditional distribution `κ` given `X` and `Z`.
 * `ProbabilityTheory.HasLaw.fst_of_compProd`, `ProbabilityTheory.HasLaw.hasCondDistrib_of_compProd`:
   if a pair has law `μ ⊗ₘ η`, for a Markov kernel `η`, then its first coordinate has law `μ`, and
   its second coordinate has conditional distribution `η` given the first one.
@@ -309,6 +321,35 @@ lemma HasCondDistrib.restrict_preimage (h : HasCondDistrib Y X κ P) {s : Set �
     _ = (P.restrict (X ⁻¹' s)).map X ⊗ₘ κ := by
         rw [Measure.restrict_map_of_aemeasurable h.aemeasurable_fst hs]
 
+/-- If `κ` is the conditional distribution of `Y` given `X` under `P`, it is also the conditional
+distribution of `Y` given `X` under `P` conditioned on an event `X ⁻¹' s` determined by `X`. -/
+lemma HasCondDistrib.cond_preimage (h : HasCondDistrib Y X κ P) {s : Set 𝓧}
+    (hs : MeasurableSet s) :
+    HasCondDistrib Y X κ P[|X ⁻¹' s] := by
+  have h' := h.restrict_preimage hs
+  refine ⟨h'.aemeasurable.smul_measure _, ?_⟩
+  -- `P[|s]` is `(P s)⁻¹ • P.restrict s` by definition
+  rw [cond, Measure.map_smul _ h'.aemeasurable, h'.map_eq, Measure.map_smul _ h'.aemeasurable_fst,
+    Measure.compProd_smul_left]
+
+/-- Let `κ` be the conditional distribution of `Y` given `X` under `P`, and `s` a measurable set on
+which `κ x` is `η (f x)`, for a measurable function `f` and a kernel `η`. Then `η` is the
+conditional distribution of `Y` given `f ∘ X` under `P` conditioned on the event `X ⁻¹' s`. For a
+constant `f`, this is LML's `HasCondDistrib.hasLaw_cond`. -/
+lemma HasCondDistrib.comp_cond_preimage {𝓩 : Type*} {m𝓩 : MeasurableSpace 𝓩}
+    (h : HasCondDistrib Y X κ P) {s : Set 𝓧} (hs : MeasurableSet s) {f : 𝓧 → 𝓩}
+    (hf : Measurable f) {η : Kernel 𝓩 𝓨} [IsSFiniteKernel η] (hκ : ∀ x ∈ s, κ x = η (f x)) :
+    HasCondDistrib Y (f ∘ X) η P[|X ⁻¹' s] := by
+  have h' := h.cond_preimage hs
+  refine HasCondDistrib.comp_right (hf := hf) ⟨h'.aemeasurable, ?_⟩
+  rw [h'.map_eq]
+  refine Measure.compProd_congr ?_
+  -- under `P[|X ⁻¹' s]`, the law of `X` is a multiple of the restriction to `s` of `P.map X`
+  rw [cond, Measure.map_smul _ h.aemeasurable_fst.restrict,
+    ← Measure.restrict_map_of_aemeasurable h.aemeasurable_fst hs]
+  exact Measure.ae_smul_measure (ae_restrict_of_forall_mem hs fun x hx ↦ by
+    rw [hκ x hx, Kernel.comap_apply]) _
+
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- If `κ` is the conditional distribution of `Y` given `X` and the measure `κ (X ω)` is
 concentrated on a measurable set `t` for almost every `ω`, then `Y` lies in `t` almost surely. -/
@@ -323,6 +364,39 @@ lemma HasCondDistrib.ae_mem (h : HasCondDistrib Y X κ P) {t : Set 𝓨} (ht : M
       ((ae_map_iff h.aemeasurable_fst h_meas).2 hκ)
   rw [← h.map_eq] at h_ae
   exact ae_of_ae_map h.aemeasurable h_ae
+
+/-- If `κ` is the conditional distribution of `Y` given `X` under the restriction of `P` to the
+event `X ⁻¹' s`, for a measurable set `s`, and `η` is the one under the restriction of `P` to the
+complement of this event, then the kernel equal to `κ` on `s` and to `η` elsewhere is the
+conditional distribution of `Y` given `X` under `P`. -/
+lemma HasCondDistrib.piecewise {η : Kernel 𝓧 𝓨} [IsSFiniteKernel η] {s : Set 𝓧}
+    [DecidablePred (· ∈ s)] (hs : MeasurableSet s)
+    (h : HasCondDistrib Y X κ (P.restrict (X ⁻¹' s)))
+    (h' : HasCondDistrib Y X η (P.restrict (X ⁻¹' s)ᶜ)) :
+    HasCondDistrib Y X (Kernel.piecewise hs κ η) P := by
+  have hXY : AEMeasurable (fun ω ↦ (X ω, Y ω)) P := by
+    simpa using aemeasurable_union_iff.2 ⟨h.aemeasurable, h'.aemeasurable⟩
+  have hX : AEMeasurable X P := hXY.fst
+  -- the piecewise kernel is `κ` for the law of `X` restricted to `s`, and `η` on the complement
+  have h1 : (P.restrict (X ⁻¹' s)).map X ⊗ₘ κ =
+      (P.restrict (X ⁻¹' s)).map X ⊗ₘ Kernel.piecewise hs κ η := by
+    rw [← Measure.restrict_map_of_aemeasurable hX hs, Measure.restrict_compProd_piecewise]
+  have h2 : (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ η =
+      (P.restrict (X ⁻¹' s)ᶜ).map X ⊗ₘ Kernel.piecewise hs κ η := by
+    rw [← Set.preimage_compl, ← Measure.restrict_map_of_aemeasurable hX hs.compl,
+      Measure.restrict_compl_compProd_piecewise]
+  refine ⟨hXY, ?_⟩
+  calc P.map (fun ω ↦ (X ω, Y ω))
+      = (P.restrict (X ⁻¹' s)).map (fun ω ↦ (X ω, Y ω)) +
+          (P.restrict (X ⁻¹' s)ᶜ).map (fun ω ↦ (X ω, Y ω)) := by
+        rw [← AEMeasurable.map_add₀ h.aemeasurable h'.aemeasurable,
+          Measure.restrict_add_restrict_compl₀ (hX.nullMeasurable hs)]
+    _ = ((P.restrict (X ⁻¹' s)).map X + (P.restrict (X ⁻¹' s)ᶜ).map X) ⊗ₘ
+          Kernel.piecewise hs κ η := by
+        rw [h.map_eq, h'.map_eq, h1, h2, Measure.compProd_add_left]
+    _ = P.map X ⊗ₘ Kernel.piecewise hs κ η := by
+        rw [← AEMeasurable.map_add₀ h.aemeasurable_fst h'.aemeasurable_fst,
+          Measure.restrict_add_restrict_compl₀ (hX.nullMeasurable hs)]
 
 /-- If `κ` is the conditional distribution of `Y` given `X`, then `κ x` is the law of `Y` under
 `P` conditioned on the event `X = x`, for every `x` of positive finite mass. -/
@@ -404,6 +478,18 @@ lemma HasCondDistrib.prodMkLeft_of_comp {κ : Kernel α β} [IsSFiniteKernel κ]
   have h2 := h.comp_left (f := fun z ↦ (f z, z)) (by fun_prop)
   rw [Kernel.map_comp, hη, ← Kernel.compProd_prodMkLeft_eq_comp] at h2
   exact h2.of_compProd
+
+/-- **Symmetry of conditional independence, with kernels.** If `Y` has conditional distribution `κ`
+given `X`, and the conditional distribution of `Z` given `X` and `Y` is a kernel `η` applied to `X`
+only, then the conditional distribution of `Y` given `X` and `Z` is `κ` applied to `X`. -/
+lemma HasCondDistrib.prodMkRight_of_prodMkRight {Y : Ω → β} {κ : Kernel α β} [IsMarkovKernel κ]
+    {η : Kernel α γ} [IsSFiniteKernel η] (hY : HasCondDistrib Y X κ P)
+    (hZ : HasCondDistrib Z (fun ω ↦ (X ω, Y ω)) (η.prodMkRight β) P) :
+    HasCondDistrib Y (fun ω ↦ (X ω, Z ω)) (κ.prodMkRight γ) P := by
+  have h := (hY.compProd hZ).comp_left measurable_swap
+  rw [Kernel.compProd_prodMkRight_eq_prod, Kernel.map_prod_swap,
+    ← Kernel.compProd_prodMkRight_eq_prod] at h
+  exact h.of_compProd
 
 end Comp
 
