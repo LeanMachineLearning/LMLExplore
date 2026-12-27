@@ -105,7 +105,9 @@ A product of finite measures in which one factor is replaced by a finite measure
 over `ν` of the products in which this factor is a point mass. The integral of a function is
 therefore affine in each factor, with a coefficient that is a measurable function of one point.
 
-A function of the images of the coordinates under measurable maps to finite types is measurable.
+A function of the images of the coordinates under measurable maps to finite types is measurable. A
+finite product of almost everywhere measurable functions of one coordinate each is almost everywhere
+measurable for a product of σ-finite measures.
 
 Countably many measurable sets of finite powers `ι k → α` are determined by countably many
 measurable sets of `α`: two finite measures that agree on these have products of copies that agree
@@ -233,6 +235,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
   measurable maps `φ i` to finite types.
+* `MeasureTheory.aemeasurable_prod_comp_eval`: `x ↦ ∏ i ∈ s, f i (x i)` is almost everywhere
+  measurable for `Measure.pi μ`, when the measures `μ i` are σ-finite and `f i` is almost everywhere
+  measurable for `μ i`, for every `i ∈ s`.
 * `MeasureTheory.measurePreserving_piFinProdFin`: `MeasurableEquiv.piFinProdFin` carries the
   product of `n` copies of the product of `k` copies of `μ` to the product of `n * k` copies.
 * `MeasureTheory.measurePreserving_piFinAppend`: `MeasurableEquiv.piFinAppend` carries the product
@@ -1057,6 +1062,17 @@ lemma measurable_pi_comp_of_finite {ι : Type*} [Countable ι] {Ω κ : ι → T
     (hφ : ∀ i, Measurable (φ i)) (g : (∀ i, κ i) → β) :
     Measurable fun e : ∀ i, Ω i ↦ g fun i ↦ φ i (e i) :=
   (measurable_of_finite g).comp (.of_eval fun i ↦ (hφ i).comp (measurable_pi_apply i))
+
+/-- A product over a finite set `s` of functions `f i` of the coordinates `i ∈ s`, each almost
+everywhere measurable for `μ i`, is almost everywhere measurable for the product of the σ-finite
+measures `μ i`. -/
+lemma aemeasurable_prod_comp_eval {ι : Type*} [Fintype ι] {Ω : ι → Type*}
+    [∀ i, MeasurableSpace (Ω i)] {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {M : Type*}
+    [CommMonoid M] [MeasurableSpace M] [MeasurableMul₂ M] {s : Finset ι} {f : ∀ i, Ω i → M}
+    (hf : ∀ i ∈ s, AEMeasurable (f i) (μ i)) :
+    AEMeasurable (fun x : ∀ i, Ω i ↦ ∏ i ∈ s, f i (x i)) (Measure.pi μ) :=
+  Finset.aemeasurable_fun_prod _ fun i hi ↦
+    (hf i hi).comp_quasiMeasurePreserving (Measure.quasiMeasurePreserving_eval μ i)
 
 /-- `n` blocks of `k` terms, as one tuple of `n * k` terms: the term `j` of the block `i` is the
 term `finProdFinEquiv (i, j)`. -/
