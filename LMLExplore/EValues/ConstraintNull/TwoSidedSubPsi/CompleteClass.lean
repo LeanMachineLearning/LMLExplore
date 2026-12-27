@@ -506,8 +506,7 @@ theorem isGreatest_maxEPower_generatorMixture_subPsiKernel (hr : 0 < r) (hD : cl
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
   rw [← constraintNull_subPsiConstraints_sdiff,
     image_subPsiClassParams fun h ↦ ∫ᵉ x, ENNReal.log (ENNReal.ofReal (h x)) ∂Q]
-  exact isGreatest_maxEPower_generatorMixture
-    (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs hsm hm hLm hL
+  exact isGreatest_maxEPower_generatorMixture hs hsm hm hLm hL
     (exists_eq_add_smul_subPsiKernel hr hc₁ hψ₁ hψ₂) hsG
     single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq' Q
 
