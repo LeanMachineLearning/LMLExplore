@@ -36,6 +36,10 @@ This file relates the bandits with seeds and the bandits without.
   of this round, `alg.comapDelayObs`, is the algorithm `alg` of the bandit without seeds whose
   feedbacks are the pairs of a feedback and a seed, of law `ν a ⊗ π` for the action `a`
   [EVR26, Note 59].
+* **Actions and feedbacks.** For any algorithm in the bandit with seeds, with actions in a standard
+  Borel space, the actions and the feedbacks alone are a run of some algorithm in the bandit without
+  seeds, whose policies integrate the past seeds out. So a statement on the actions and the
+  feedbacks of all the algorithms without seeds also holds for the algorithms with seeds.
 
 ## Main definitions
 
@@ -55,6 +59,8 @@ This file relates the bandits with seeds and the bandits without.
 * `Learning.IsAlgEnvSeq.bandit_of_comapDelayObs`: a run of an algorithm that uses the seed of a
   round only after the action of this round is a run in the bandit without seeds whose feedbacks are
   the pairs of a feedback and a seed.
+* `Learning.IsAlgEnvSeq.exists_bandit_of_seededBandit`: the actions, in a standard Borel space, and
+  the feedbacks of a run in the bandit with seeds are a run in the bandit without seeds.
 
 ## Implementation notes
 
@@ -210,6 +216,23 @@ theorem bandit_of_comapDelayObs {alg : Algorithm Unit 𝓐 (𝓨 × 𝓢)}
       Kernel.comap_apply, Kernel.const_apply]
   rw [Kernel.compProd_prodMkRight_eq_prod, Kernel.map_prod_swap, obs_seededBandit, h_ker] at hYO
   simpa only [Function.comp_def, Hist.delayObs_history, Prod.swap_prod_mk] using hYO.comp_right
+
+/-- **The actions and the feedbacks of a run with seeds are a run without seeds.** Let the actions
+have values in a standard Borel space. For every run in the bandit with seeds, the actions and the
+feedbacks are a run of some algorithm in the bandit without seeds. This algorithm draws each action
+from its conditional law given the past actions and feedbacks, with the seeds integrated out. -/
+theorem exists_bandit_of_seededBandit [StandardBorelSpace 𝓐] {P : Measure Ω} [IsFiniteMeasure P]
+    {alg : Algorithm 𝓢 𝓐 𝓨} (h : IsAlgEnvSeq O A Y alg (Environment.seededBandit π ν) P) :
+    ∃ alg' : Algorithm Unit 𝓐 𝓨, IsAlgEnvSeq (noObs Ω) A Y alg' (Environment.bandit ν) P := by
+  have : Nonempty 𝓐 := by
+    obtain ⟨s⟩ := π.nonempty_of_neZero
+    exact (alg.policy 0 (default, s)).nonempty_of_neZero
+  refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib h.measurable_action h.measurable_feedback
+    fun n ↦ ?_
+  -- the feedback depends on the past, the seed and the action only through the action
+  exact HasCondDistrib.comp_right (κ := ν.prodMkLeft _) (hf := by fun_prop)
+    (f := fun p : (Hist 𝓢 𝓐 𝓨 n × 𝓢) × 𝓐 ↦ (Hist.mapObs (fun _ ↦ ()) p.1.1, p.2))
+    (h.hasCondDistrib_feedback n)
 
 end IsAlgEnvSeq
 
