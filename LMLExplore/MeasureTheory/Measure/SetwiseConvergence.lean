@@ -79,11 +79,11 @@ of the points. On a finite space, if these masses converge for `μs i`, and if e
   theorem along a setwise convergent family of measures.
 * `MeasureTheory.measure_le_liminf_of_tendsto_measure`: if `μs i` converges setwise to `μ`, then
   `μ s ≤ liminf (μs i s)` for every measurable set `s`.
-* `MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ`: measures whose total masses
-  tend to that of a finite measure are eventually finite.
 * `MeasureTheory.tendsto_measure_of_measure_le_liminf`: conversely, if `μ` is finite,
   `μ s ≤ liminf (μs i s)` for every measurable set `s`, and the masses `μs i univ` tend to `μ univ`,
   then `μs i` converges setwise to `μ`.
+* `MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ`: measures whose total masses
+  tend to that of a finite measure are eventually finite.
 * `MeasureTheory.measure_prod_le_liminf_measure_prod`,
   `MeasureTheory.measure_pi_le_liminf_measure_pi`: the bounds `μ s ≤ liminf (μs i s)` on measurable
   sets pass to the products of two families and to finite products.
@@ -95,8 +95,9 @@ of the points. On a finite space, if these masses converge for `μs i`, and if e
   points are lower semicontinuous.
 * `MeasureTheory.tendsto_measure_of_tendsto_measure_singleton`: on a finite space with measurable
   singletons, the convergence of the masses of the points gives setwise convergence.
-* `MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton`: absolute continuity
-  along measures on a finite space whose masses converge.
+* `MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton`: on a finite space,
+  if the masses of the points under `μs i` tend to those under `μ`, and if every point of mass `0`
+  under `μ` has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
 
 ## Implementation notes
 
@@ -154,7 +155,8 @@ lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
     ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l :=
   fun s hs ↦ (hμ s hs).liminf_eq.ge
 
-/-- A set that is eventually `μs i`-null is `μ`-null when `μs i s → μ s`. -/
+/-- Along a nontrivial filter, if `μs i s` tends to `μ s` and `μs i s = 0` eventually, then
+`μ s = 0`. The set `s` need not be measurable. -/
 lemma measure_eq_zero_of_tendsto_measure [l.NeBot] {s : Set α}
     (hμ : Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) (h : ∀ᶠ i in l, μs i s = 0) : μ s = 0 :=
   tendsto_nhds_unique hμ (tendsto_const_nhds.congr' (h.mono fun _ hi ↦ hi.symm))
