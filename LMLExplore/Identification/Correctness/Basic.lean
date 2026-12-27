@@ -39,6 +39,10 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
   measurable in the history and at most `1`; its expectation under the law of the stopped history
   is the probability of stopping with the output `d`
   (`LMLExplore.Identification.lintegral_indicator_output_eq_histOutputMeasure`).
+* `LMLExplore.Identification.lintegral_indicator_output_eq_histOutputMeasure_mem`,
+  `LMLExplore.Identification.lintegral_indicator_output_stoppedHist_eq_histOutputMeasure_mem`: the
+  same expectation for a measurable set `s` of outputs, under the law of the stopped history and
+  along any algorithm-environment sequence of the sampling rule.
 * `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_le`: an algorithm
   built by `ofStop` with a deterministic output rule `rec` stops with an output outside `s` with
   probability at most that of the event `∃ n, stop n hₙ ∧ rec n hₙ ∉ s`, and
@@ -106,18 +110,39 @@ lemma snd_histOutputMeasure : (histOutputMeasure A env).snd = A.outputMeasure en
   Measure.snd_compProd _ _
 
 variable (A env) in
+/-- The probability that `A` stops with an output in `s` is the expectation, under the law of the
+stopped history `h`, of the probability of `s` under the output rule if `h` is in the stopping rule
+(and `0` otherwise). -/
+lemma lintegral_indicator_output_eq_histOutputMeasure_mem {s : Set 𝓓} (hs : MeasurableSet s) :
+    ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h s) h ∂stoppedHistMeasure A.alg env A.stopSet =
+      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} := by
+  have h_prod : {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 ∈ s} =
+      A.stopSet ×ˢ s := by
+    ext p
+    simp
+  rw [lintegral_indicator A.measurableSet_stopSet, h_prod, histOutputMeasure_def,
+    Measure.compProd_apply_prod A.measurableSet_stopSet hs]
+
+variable (A env) in
 /-- The probability that `A` stops and outputs `d` is the expectation, under the law of the
 stopped history `h`, of the probability of `d` under the output rule if `h` is in the stopping rule
 (and `0` otherwise). -/
 lemma lintegral_indicator_output_eq_histOutputMeasure [MeasurableSingletonClass 𝓓] (d : 𝓓) :
     ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h {d}) h ∂stoppedHistMeasure A.alg env A.stopSet =
       histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 = d} := by
-  have h_prod : {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 = d} =
-      A.stopSet ×ˢ {d} := by
-    ext p
-    simp
-  rw [lintegral_indicator A.measurableSet_stopSet, h_prod, histOutputMeasure_def,
-    Measure.compProd_apply_prod A.measurableSet_stopSet (measurableSet_singleton d)]
+  simpa only [Set.mem_singleton_iff] using
+    lintegral_indicator_output_eq_histOutputMeasure_mem A env (measurableSet_singleton d)
+
+/-- Along any algorithm-environment sequence of the sampling rule of `A`, the expectation of the
+probability of `s` under the output rule at the stopped history, set to `0` if `A` does not stop, is
+the probability that `A` stops with an output in `s`. -/
+lemma lintegral_indicator_output_stoppedHist_eq_histOutputMeasure_mem [IsProbabilityMeasure P]
+    (h : IsAlgEnvSeq O X Y A.alg env P) {s : Set 𝓓} (hs : MeasurableSet s) :
+    ∫⁻ ω, A.stopSet.indicator (fun h ↦ A.output h s) (A.stoppedHist O X Y ω) ∂P =
+      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} := by
+  rw [← lintegral_indicator_output_eq_histOutputMeasure_mem A env hs]
+  exact (h.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).lintegral_comp
+    ((A.output.measurable_coe hs).indicator A.measurableSet_stopSet).aemeasurable
 
 end LMLExplore.Identification
 

@@ -9,6 +9,7 @@ public import LeanMachineLearning.SequentialLearning.Deterministic
 public import LMLExplore.Analysis.InnerProductSpace.LeastSquares
 public import LMLExplore.Analysis.InnerProductSpace.OptimalDesign
 public import LMLExplore.Bandits.LinearBandit.Basic
+import LMLExplore.Data.Nat.Find
 
 /-!
 # Phased elimination with optimal designs
@@ -679,33 +680,26 @@ lemma nextArm_def (y : ℕ → ℝ) (n : ℕ) :
 lemma phaseIndex_le (y : ℕ → ℝ) (n : ℕ) : phaseIndex D σ2 δ y n ≤ n :=
   Nat.findGreatest_le n
 
+/-- The phase of round `n` is `ℓ` iff `t_ℓ ≤ n < t_{ℓ+1}`. -/
+lemma phaseIndex_eq_iff :
+    phaseIndex D σ2 δ y n = ℓ ↔
+      phaseStart D σ2 δ y ℓ ≤ n ∧ n < phaseStart D σ2 δ y (ℓ + 1) :=
+  (strictMono_phaseStart y).findGreatest_eq_iff (by simp)
+
 /-- Round `n` lies after the start of its phase. -/
 lemma phaseStart_phaseIndex_le (y : ℕ → ℝ) (n : ℕ) :
     phaseStart D σ2 δ y (phaseIndex D σ2 δ y n) ≤ n :=
-  Nat.findGreatest_spec (P := fun ℓ ↦ phaseStart D σ2 δ y ℓ ≤ n) (Nat.zero_le n) (by simp)
+  (phaseIndex_eq_iff.1 rfl).1
 
 /-- Round `n` lies before the start of the phase after its phase. -/
 lemma lt_phaseStart_phaseIndex_succ (y : ℕ → ℝ) (n : ℕ) :
-    n < phaseStart D σ2 δ y (phaseIndex D σ2 δ y n + 1) := by
-  by_contra h
-  push Not at h
-  have h1 : phaseIndex D σ2 δ y n + 1 ≤ n := (le_phaseStart y _).trans h
-  have h2 := Nat.le_findGreatest (P := fun ℓ ↦ phaseStart D σ2 δ y ℓ ≤ n) h1 h
-  rw [← phaseIndex_def] at h2
-  lia
+    n < phaseStart D σ2 δ y (phaseIndex D σ2 δ y n + 1) :=
+  (phaseIndex_eq_iff.1 rfl).2
 
 /-- If `t_ℓ ≤ n < t_{ℓ+1}`, round `n` lies in phase `ℓ`. -/
 lemma phaseIndex_eq_of_le_of_lt (h₁ : phaseStart D σ2 δ y ℓ ≤ n)
-    (h₂ : n < phaseStart D σ2 δ y (ℓ + 1)) : phaseIndex D σ2 δ y n = ℓ := by
-  have hmono := (strictMono_phaseStart (D := D) (σ2 := σ2) (δ := δ) y).monotone
-  have h₃ := phaseStart_phaseIndex_le (D := D) (σ2 := σ2) (δ := δ) y n
-  have h₄ := lt_phaseStart_phaseIndex_succ (D := D) (σ2 := σ2) (δ := δ) y n
-  rcases lt_trichotomy (phaseIndex D σ2 δ y n) ℓ with h | h | h
-  · have := hmono (Nat.succ_le_of_lt h)
-    lia
-  · exact h
-  · have := hmono (Nat.succ_le_of_lt h)
-    lia
+    (h₂ : n < phaseStart D σ2 δ y (ℓ + 1)) : phaseIndex D σ2 δ y n = ℓ :=
+  phaseIndex_eq_iff.2 ⟨h₁, h₂⟩
 
 /-- The phase of round `n` only depends on the rewards before `n`. -/
 lemma phaseIndex_congr (hyy' : ∀ s < n, y s = y' s) :
