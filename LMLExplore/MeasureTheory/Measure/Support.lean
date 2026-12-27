@@ -10,6 +10,10 @@ public import Mathlib.MeasureTheory.Measure.Support
 /-!
 # The support of a measure on a Lindelöf space
 
+On a hereditarily Lindelöf space, the support of a measure has full measure, and two continuous
+functions that are almost everywhere equal are equal on it. So a family of such equalities, over any
+index type, holds almost everywhere for all the indices at once.
+
 Mathlib proves that a nonzero measure on a hereditarily Lindelöf space has a nonempty support. This
 holds in every Lindelöf space, hence in every compact space, although the complement of the support
 can then have positive measure.
@@ -18,6 +22,9 @@ can then have positive measure.
 
 * `MeasureTheory.Measure.nonempty_support_of_lindelofSpace`: the support of a nonzero measure on a
   Lindelöf space is nonempty.
+* `MeasureTheory.ae_forall_eq_of_continuous`: on a hereditarily Lindelöf space, if the continuous
+  functions `f i` and `g i` are almost everywhere equal for every `i`, then almost everywhere they
+  are equal for all `i`.
 -/
 
 public section
@@ -34,3 +41,17 @@ lemma nonempty_support_of_lindelofSpace {X : Type*} [TopologicalSpace X] [Lindel
   simp [h, hμ] at h_mem
 
 end MeasureTheory.Measure
+
+namespace MeasureTheory
+
+/-- On a hereditarily Lindelöf space, let `f i` and `g i` be continuous functions with values in a
+Hausdorff space, for `i` in any index type. If `f i` and `g i` are almost everywhere equal for every
+`i`, then almost everywhere they are equal for all `i`. -/
+theorem ae_forall_eq_of_continuous {X Y ι : Type*} [TopologicalSpace X]
+    [HereditarilyLindelofSpace X] {mX : MeasurableSpace X} {μ : Measure X} [TopologicalSpace Y]
+    [T2Space Y] {f g : ι → X → Y} (hf : ∀ i, Continuous (f i)) (hg : ∀ i, Continuous (g i))
+    (h : ∀ i, f i =ᵐ[μ] g i) : ∀ᵐ x ∂μ, ∀ i, f i x = g i x := by
+  filter_upwards [μ.support_mem_ae] with x hx i
+  exact Measure.support_subset_of_isClosed (isClosed_eq (hf i) (hg i)) (h i) hx
+
+end MeasureTheory
