@@ -36,6 +36,8 @@ detected, up to a small probability, by any set of times that is close enough to
 
 * `ProbabilityTheory.IsBrownianReal.measureReal_exists_add_notMem`: for a closed set `K`, it is the
   probability that `m + B` is outside `K` at some time of `T`, for every Brownian motion `B`.
+* `ProbabilityTheory.BrownianReal.measurable_exitProb_Iic`: for a closed set `K`, the exit
+  probability before the time `t` is a measurable function of `t` and of the starting point.
 * `ProbabilityTheory.BrownianReal.integral_exitProb_add`: the Markov property at a fixed time, for a
   closed set `K`.
 * `ProbabilityTheory.BrownianReal.continuous_exitProb_Icc_neg`: continuity in `b` of the exit
@@ -91,6 +93,11 @@ lemma exitProb_nonneg (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : 0 ≤ exitProb
 lemma exitProb_le_one (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : exitProb K T m ≤ 1 :=
   measureReal_le_one
 
+/-- The norm of the exit probability is at most `1`. -/
+lemma norm_exitProb_le_one (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : ‖exitProb K T m‖ ≤ 1 := by
+  rw [Real.norm_of_nonneg (exitProb_nonneg K T m)]
+  exact exitProb_le_one K T m
+
 /-- The exit probability for an empty set of times is `0`. -/
 @[simp]
 lemma exitProb_empty (K : Set ℝ) (m : ℝ) : exitProb K ∅ m = 0 := by
@@ -119,6 +126,15 @@ lemma exitProb_mono (hK : K' ⊆ K) (hT : T ⊆ T') (m : ℝ) : exitProb K T m �
 lemma exitProb_const_add (K : Set ℝ) (T : Set ℝ≥0) (x m : ℝ) :
     exitProb K T (x + m) = exitProb ((x + ·) ⁻¹' K) T m := by
   simp only [exitProb, mem_preimage, add_assoc]
+
+/-- If `K` contains the `δ`-thickening of `K'`, the exit probability of `K` from a point `z` at a
+distance less than `δ` of `m` is at most the exit probability of `K'` from `m`. -/
+lemma exitProb_le_exitProb_of_thickening_subset {δ z : ℝ} (hK : Metric.thickening δ K' ⊆ K)
+    (hz : z ∈ Metric.ball m δ) (T : Set ℝ≥0) : exitProb K T z ≤ exitProb K' T m := by
+  rw [← sub_add_cancel z m, exitProb_const_add]
+  gcongr
+  refine fun y hy ↦ hK (Metric.mem_thickening_iff.2 ⟨y, hy, ?_⟩)
+  simpa [Real.dist_eq] using hz
 
 /-- A Brownian motion started outside `K` is outside `K` at the time `0`. -/
 lemma exitProb_eq_one (h0 : 0 ∈ T) (hm : m ∉ K) : exitProb K T m = 1 := by
@@ -156,6 +172,29 @@ private lemma measurableSet_exists_notMem (hK : IsClosed K) (T : Set ℝ≥0) (m
 @[fun_prop]
 lemma measurable_exitProb (hK : IsClosed K) (T : Set ℝ≥0) : Measurable (exitProb K T) :=
   (measurable_measure_prodMk_left (isOpen_exists_notMem hK T).measurableSet).ennreal_toReal
+
+/-- The exit probability of a closed set is a locally integrable function of the starting point. -/
+lemma locallyIntegrable_exitProb (hK : IsClosed K) (T : Set ℝ≥0) :
+    LocallyIntegrable (exitProb K T) :=
+  (memLp_top_of_bound (measurable_exitProb hK T).aestronglyMeasurable 1
+    (.of_forall (norm_exitProb_le_one K T))).locallyIntegrable le_top
+
+/-- The exit probability of a closed set at the times `u ≤ t` is a measurable function of the pair
+of `t` and of the starting point. -/
+lemma measurable_exitProb_Iic (hK : IsClosed K) :
+    Measurable fun p : ℝ≥0 × ℝ ↦ exitProb K (Iic p.1) p.2 := by
+  -- the times `u ≤ t` are the times `t * v`, `v ≤ 1`, and `w (t * v)` is continuous in `(t, w)`
+  have h (p : ℝ≥0 × ℝ) : {w : C(ℝ≥0, ℝ) | ∃ u ∈ Iic p.1, p.2 + w u ∉ K} =
+      Prod.mk p ⁻¹' ⋃ v ∈ Iic (1 : ℝ≥0),
+        {q : (ℝ≥0 × ℝ) × C(ℝ≥0, ℝ) | q.1.2 + q.2 (q.1.1 * v) ∉ K} := by
+    ext w
+    simp only [mem_Iic, mem_ofPred_eq, preimage_iUnion, mem_iUnion, mem_preimage, exists_prop]
+    refine ⟨fun ⟨u, hu, hw⟩ ↦ ⟨u / p.1, div_le_one_of_le₀ hu zero_le, ?_⟩,
+      fun ⟨v, hv, hw⟩ ↦ ⟨p.1 * v, mul_le_of_le_one_right' hv, hw⟩⟩
+    rwa [mul_div_cancel_of_imp' fun h0 ↦ nonpos_iff_eq_zero.1 (hu.trans_eq h0)]
+  simp only [exitProb, h]
+  exact (measurable_measure_prodMk_left (isOpen_biUnion fun v _ ↦
+    hK.isOpen_compl.preimage (by fun_prop)).measurableSet).ennreal_toReal
 
 /-- **Markov property of the exit probabilities at a fixed time.** For a closed set `K`, the mean of
 the exit probability at the times of `T`, for a Brownian motion started at `m + y` with `y` Gaussian

@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import Mathlib.Topology.UniformSpace.UniformConvergence
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 import Mathlib.MeasureTheory.Integral.Indicator
 import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
@@ -29,6 +30,9 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
 * `Asymptotics.eventually_abs_sub_sub_le`: Potter's bounds in additive form.
 * `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn`,
   `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn_nhdsGT_zero`: the uniform convergence theorem.
+* `Asymptotics.IsRegularlyVarying.tendsto_comp_div`,
+  `Asymptotics.IsRegularlyVarying.tendsto_comp_div_nhdsGT_zero`: if `v i → ∞` (respectively
+  `v i → 0⁺`) and `u i / v i → t > 0`, then `f (u i) / f (v i) → t ^ ρ`.
 * `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max`,
   `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max_nhdsGT_zero`: Potter's bounds.
 * `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max`,
@@ -38,6 +42,9 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
   `R > 0`.
 * `Asymptotics.IsRegularlyVarying.tendsto_log_div_log`,
   `Asymptotics.IsRegularlyVarying.tendsto_log_div_log_nhdsGT_zero`: `log (f x) / log x → ρ`.
+* `Asymptotics.IsRegularlyVarying.tendsto_atTop`,
+  `Asymptotics.IsRegularlyVarying.tendsto_nhdsGT_zero_atTop`: a regularly varying function of index
+  `ρ` tends to `∞` at `∞` if `ρ > 0`, and at `0⁺` if `ρ < 0`.
 
 ## Implementation notes
 
@@ -249,6 +256,33 @@ theorem tendstoUniformlyOn_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0)
   filter_upwards [tendsto_inv_nhdsGT_zero.eventually (h1 ε hε)] with x hx t ht
   simpa only [mul_inv, inv_inv, Real.rpow_neg_eq_inv_rpow] using hx t⁻¹ (mem_image_of_mem _ ht)
 
+/-- If `f` is regularly varying of index `ρ` at `∞`, `v i → ∞` and `u i / v i → t > 0`, then
+`f (u i) / f (v i) → t ^ ρ`. -/
+theorem tendsto_comp_div {ι : Type*} {m : Filter ι} {u v : ι → ℝ}
+    (hf : IsRegularlyVarying f ρ atTop) (hv : Tendsto v m atTop) {t : ℝ} (ht : 0 < t)
+    (huv : Tendsto (fun i ↦ u i / v i) m (𝓝 t)) :
+    Tendsto (fun i ↦ f (u i) / f (v i)) m (𝓝 (t ^ ρ)) := by
+  have hmem : Icc (t / 2) (2 * t) ∈ 𝓝 t := Icc_mem_nhds (by linarith) (by linarith)
+  have h1 := hf.tendstoUniformlyOn (K := Icc (t / 2) (2 * t)) isCompact_Icc
+    fun s hs ↦ (half_pos ht).trans_le hs.1
+  have h2 : TendstoUniformlyOn (fun i s ↦ f (s * v i) / f (v i)) (fun s ↦ s ^ ρ) m
+      (Icc (t / 2) (2 * t)) := fun U hU ↦ hv.eventually (h1 U hU)
+  refine (h2.tendsto_comp (Real.continuousAt_rpow_const t ρ (.inl ht.ne')).continuousWithinAt
+    (tendsto_nhdsWithin_iff.2 ⟨huv, huv.eventually hmem⟩)).congr' ?_
+  filter_upwards [hv.eventually_gt_atTop 0] with i hi
+  rw [div_mul_cancel₀ _ hi.ne']
+
+/-- If `f` is regularly varying of index `ρ` at `0⁺`, `v i → 0⁺` and `u i / v i → t > 0`, then
+`f (u i) / f (v i) → t ^ ρ`. -/
+theorem tendsto_comp_div_nhdsGT_zero {ι : Type*} {m : Filter ι} {u v : ι → ℝ}
+    (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (hv : Tendsto v m (𝓝[>] 0)) {t : ℝ} (ht : 0 < t)
+    (huv : Tendsto (fun i ↦ u i / v i) m (𝓝 t)) :
+    Tendsto (fun i ↦ f (u i) / f (v i)) m (𝓝 (t ^ ρ)) := by
+  have h := (isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_comp_div (u := fun i ↦ (u i)⁻¹)
+    (tendsto_inv_nhdsGT_zero.comp hv) (inv_pos.2 ht)
+    ((huv.inv₀ ht.ne').congr fun i ↦ by simp [div_eq_mul_inv, mul_comm])
+  simpa only [Function.comp_apply, inv_inv, Real.rpow_neg_eq_inv_rpow] using h
+
 /-! ### Potter's bounds -/
 
 /-- **Potter's bounds**, at `∞` [BGT87, Theorem 1.5.6 (iii)]: if `f` is regularly varying of index
@@ -394,6 +428,24 @@ theorem tendsto_log_div_log_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0
     Tendsto (fun x ↦ Real.log (f x) / Real.log x) (𝓝[>] 0) (𝓝 ρ) := by
   have h1 := (isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_log_div_log
   simpa [Function.comp_def, div_neg] using (h1.comp tendsto_inv_nhdsGT_zero).neg
+
+/-! ### Limits -/
+
+/-- A regularly varying function of positive index at `∞` tends to `∞` at `∞`. -/
+lemma tendsto_atTop (hf : IsRegularlyVarying f ρ atTop) (hρ : 0 < ρ) : Tendsto f atTop atTop := by
+  have h : Tendsto (fun x ↦ Real.log (f x)) atTop atTop := by
+    refine (hf.tendsto_log_div_log.pos_mul_atTop hρ Real.tendsto_log_atTop).congr' ?_
+    filter_upwards [eventually_gt_atTop 1] with x hx
+    exact div_mul_cancel₀ _ (Real.log_pos hx).ne'
+  refine (Real.tendsto_exp_atTop.comp h).congr' ?_
+  filter_upwards [hf.eventually_pos] with x hx using Real.exp_log hx
+
+/-- A regularly varying function of negative index at `0⁺` tends to `∞` at `0⁺`. -/
+lemma tendsto_nhdsGT_zero_atTop (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (hρ : ρ < 0) :
+    Tendsto f (𝓝[>] 0) atTop := by
+  have h := ((isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_atTop (neg_pos.2 hρ)).comp
+    tendsto_inv_nhdsGT_zero
+  simpa only [Function.comp_def, inv_inv] using h
 
 end IsRegularlyVarying
 

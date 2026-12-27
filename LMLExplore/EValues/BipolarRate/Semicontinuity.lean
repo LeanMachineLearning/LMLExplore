@@ -77,18 +77,18 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
 /-- **Sanov-type bound under a null.** If every probability measure `R` whose integrals of the
-bounded measurable functions `f i` are within `ε` of the `a i` has `c ≤ klInf R S`, then for every
+measurable functions `f i` are within `ε` of the `a i` has `c ≤ klInf R S`, then for every
 probability measure `P ∈ S`, the probability under `P ^ m` that the empirical averages of the `f i`
-are within `ε` of the `a i` is at most `exp (- m c)`. -/
+are within `ε` of the `a i` is at most `exp (- m c)`. The functions need not be bounded. -/
 lemma ofReal_exp_mul_measure_pi_le_one_of_le_klInf {k : ℕ} {f : Fin k → 𝓧 → ℝ}
-    (hf : ∀ i, Measurable (f i)) {C : Fin k → ℝ} (hfC : ∀ i x, |f i x| ≤ C i) {a : Fin k → ℝ}
-    {ε c : ℝ} {S : Set (Measure 𝓧)} {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S)
+    (hf : ∀ i, Measurable (f i)) {a : Fin k → ℝ} {ε c : ℝ} {S : Set (Measure 𝓧)}
+    {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S)
     (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
       (c : EReal) ≤ klInf R S) (m : ℕ) :
     ENNReal.ofReal (Real.exp (m * c)) *
       (Measure.pi fun _ : Fin m ↦ P) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε} ≤ 1 :=
-  ofReal_exp_mul_measure_pi_le_one hf hfC (fun R hR hRf ↦ by
-    have h := (hU R hR hRf).trans (klInf_le_klIntegral hP)
+  ofReal_exp_mul_measure_pi_le_one hf (fun R hR hRf ↦ by
+    have h := (hU R hR fun i ↦ (hRf i).2).trans (klInf_le_klIntegral hP)
     rw [klIntegral_eq_klDiv (by simp)] at h
     rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
     exact max_le h (EReal.coe_ennreal_nonneg _)) m
@@ -119,7 +119,7 @@ lemma exists_isEVar_exp_and_le_iSup_integral_div {k : ℕ} {f : Fin k → 𝓧 �
       ENNReal.ofReal (Real.exp (((n + 1 : ℕ) : ℝ) * c)) * μ (A n) ≤ 1 := by
     refine forall_mem_sampleNull.2 fun P hP ↦ ?_
     have := hS P hP
-    exact ofReal_exp_mul_measure_pi_le_one_of_le_klInf hf hfC hP hU _
+    exact ofReal_exp_mul_measure_pi_le_one_of_le_klInf hf hP hU _
   choose g hgm hgb hge hgmean using fun n ↦ exists_isEVar_exp_and_sub_log_two_le_integral
     (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS P hP).measure_univ.le) _)
     (measurableSet_setOf_forall_abs_sum_div_sub_le hf a ε (n + 1)) (hsan n)

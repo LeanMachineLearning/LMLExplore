@@ -10,6 +10,7 @@ public import TauCeti.Probability.MarkovChain.Filtered.Basic
 public import TauCeti.Probability.MarkovChain.Invariant
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
@@ -37,8 +38,9 @@ in `[0, ∞]` with no condition on the chain or on `τ`, which may be infinite. 
 chain on a finite space with invariant probability measure `π`, the mean number of visits is
 therefore `π {x} (E[τ] + E[m {x} (X τ)] - E[m {x} (X 0)])`. If `μ` is a probability measure, then
 for an irreducible chain with invariant probability measure `π`, on a finite space or not, the mean
-number of visits is at most `π {x} (E[τ] + sup_y m {x} y)`. The results about a state `x` assume
-that singletons are measurable.
+number of visits is at most `π {x} (E[τ] + sup_y m {x} y)`. On a countable space, the occupation
+measure is therefore at most `(E[τ] + H) π`, for `H` the largest mean hitting time of a state from a
+state. The results about a state `x` assume that singletons are measurable.
 
 The chain with initial law `ν` on the space of sequences, with law `markovChainLaw ν κ` and the
 filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
@@ -48,6 +50,8 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
 
 * `ProbabilityTheory.Kernel.meanHittingTime`: `κ.meanHittingTime A y`, the mean hitting time of the
   set `A` from the state `y`.
+* `ProbabilityTheory.Kernel.maxMeanHittingTime`: `κ.maxMeanHittingTime`, the largest mean hitting
+  time of a state from a state.
 
 ## Main statements
 
@@ -65,6 +69,7 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
   positive recurrent state is finite from every state that it reaches.
 * `ProbabilityTheory.Kernel.meanHittingTime_ne_top_of_finite`: the mean hitting times of an
   irreducible chain on a finite space are finite.
+* `ProbabilityTheory.Kernel.maxMeanHittingTime_ne_top_of_finite`: the largest one is then finite.
 * `ProbabilityTheory.Kernel.cycleOccupation_eq_occupation`: Tau Ceti's cycle occupation measure is
   the occupation measure before the first return time.
 * `TauCeti.Probability.IsMarkovChain.lintegral_meanHittingTime_add_setLIntegral_occupation`: the
@@ -76,6 +81,9 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
   `TauCeti.Probability.IsMarkovChain.occupation_singleton_le_mul`: its forms for an irreducible
   chain with an invariant probability measure: the identity without subtraction, the formula on a
   finite space and the upper bound.
+* `TauCeti.Probability.IsMarkovChain.occupation_le_smul`: on a countable space, the occupation
+  measure of an irreducible chain before `τ` is at most `(E[τ] + H) • π`, for `H` the largest mean
+  hitting time and `π` the invariant probability measure.
 
 ## Implementation notes
 
@@ -87,7 +95,8 @@ strong Markov property at `τ`. No integrability is needed, all the terms being 
 
 Adapted from `EValuesResearch/ForLMLExplore/Probability/MarkovChain/HittingTime.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which proves the equations of the mean hitting
-times and the upper bound on a finite space.
+times and the upper bound on a finite space. The largest mean hitting time is adapted from
+`EValuesResearch/Results/DependentNulls/Markov.lean` in the same project, at the same commit.
 
 ## References
 
@@ -251,6 +260,28 @@ theorem meanHittingTime_ne_top_of_finite [Finite α] (κ : Kernel α α) [IsMark
   exact ne_top_of_le_ne_top ((isPositiveRecurrent_of_finite κ x).meanHittingTime_ne_top
     (isIrreducible_count_iff_forall_reaches.1 ‹_› x y))
     (κ.meanHittingTime_anti y (Set.singleton_subset_iff.2 hx))
+
+/-- The **largest mean hitting time** of the chain with kernel `κ`: the supremum over the states `x`
+and `y` of the mean hitting time of `x` from `y`. -/
+noncomputable def maxMeanHittingTime (κ : Kernel α α) [IsMarkovKernel κ] : ℝ≥0∞ :=
+  ⨆ x, ⨆ y, κ.meanHittingTime {x} y
+
+omit [MeasurableSingletonClass α] in
+/-- The defining formula of the largest mean hitting time. -/
+lemma maxMeanHittingTime_def (κ : Kernel α α) [IsMarkovKernel κ] :
+    κ.maxMeanHittingTime = ⨆ x, ⨆ y, κ.meanHittingTime {x} y := (rfl)
+
+omit [MeasurableSingletonClass α] in
+/-- The mean hitting time of a state from a state is at most the largest one. -/
+lemma meanHittingTime_singleton_le_maxMeanHittingTime (x y : α) :
+    κ.meanHittingTime {x} y ≤ κ.maxMeanHittingTime :=
+  le_iSup₂ (f := fun x y ↦ κ.meanHittingTime {x} y) x y
+
+/-- The largest mean hitting time of an irreducible chain on a finite space is finite. -/
+lemma maxMeanHittingTime_ne_top_of_finite [Finite α] (κ : Kernel α α) [IsMarkovKernel κ]
+    [IsIrreducible Measure.count κ] : κ.maxMeanHittingTime ≠ ∞ :=
+  iSup_ne_top fun x ↦ iSup_ne_top fun y ↦
+    meanHittingTime_ne_top_of_finite κ (Set.singleton_nonempty x) y
 
 /-- **The Poisson equation of the mean hitting times.** For an irreducible chain with invariant
 probability measure `π`, the mean hitting times `m {x}` of a state `x` satisfy
@@ -470,5 +501,17 @@ theorem occupation_singleton_le_mul [IsProbabilityMeasure μ] (h : IsMarkovChain
   calc ∫⁻ ω, κ.meanHittingTime {x} (stoppedValue X τ ω) ∂μ
   _ ≤ ∫⁻ _, ⨆ y, κ.meanHittingTime {x} y ∂μ := lintegral_mono fun ω ↦ le_iSup _ (stoppedValue X τ ω)
   _ = _ := by simp
+
+/-- **An upper bound on the occupation measure.** For an irreducible Markov chain `X` on a countable
+space under a probability measure, with invariant probability measure `π`, any initial law and a
+stopping time `τ`, the occupation measure before `τ` is at most `(E[τ] + H) • π`, for `H` the
+largest mean hitting time of the chain. -/
+theorem occupation_le_smul [Countable α] [IsProbabilityMeasure μ] (h : IsMarkovChain ℱ X κ μ)
+    (hτ : IsStoppingTime ℱ τ) (hπ : κ.Invariant π) :
+    μ.occupation X τ ≤ (∫⁻ ω, ENat.toENNReal (τ ω) ∂μ + κ.maxMeanHittingTime) • π := by
+  refine Measure.le_iff_singleton.2 fun x ↦ (h.occupation_singleton_le_mul hτ hπ x).trans ?_
+  rw [smul_apply, smul_eq_mul, mul_comm]
+  gcongr
+  exact iSup_le (meanHittingTime_singleton_le_maxMeanHittingTime x)
 
 end TauCeti.Probability.IsMarkovChain
