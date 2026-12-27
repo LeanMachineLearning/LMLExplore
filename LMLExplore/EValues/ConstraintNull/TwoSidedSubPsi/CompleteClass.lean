@@ -276,6 +276,13 @@ theorem exists_forall_norm_le_of_mem_subPsiClassParams (hr : 0 < r) (hc₁ : 0 <
   (isCompact_subPsiClassParams hr hc₁ hψ₁ hψ₂ hψ₃).exists_bound_of_continuousOn
     continuous_fst.continuousOn
 
+omit [FiniteDimensional ℝ E] in
+/-- The nonzero constraints generate the two-sided sub-ψ null. -/
+private lemma constraintNull_subPsiConstraints_sdiff [MeasurableSpace E] [BorelSpace E] :
+    constraintNull (subPsiConstraints ψ D \ {0}) =
+      polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ} := by
+  rw [constraintNull_sdiff_singleton_zero, constraintNull_subPsiConstraints]
+
 /-- **Every function with mean at most `1` under the finitely supported members of the
 two-sided sub-ψ null is below a member of the class** [EVR26, Note 56, Theorem 9 (3), finitary
 form]. Let `E` be a finite-dimensional real inner product space with its Borel σ-algebra, `r > 0`,
@@ -298,16 +305,10 @@ theorem exists_le_ofReal_generatorMixture_subPsiKernel [MeasurableSpace E] [Bore
   obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
   -- Step 1: `f` is a finitary bet of the nonzero constraints
-  have hfG : f ∈ finitaryBets (subPsiConstraints ψ D \ {0}) := by
-    refine mem_finitaryBets_iff.2 fun q hq ↦ ?_
-    obtain ⟨hq0, hq1, hqG⟩ := mem_finSuppConstraintLaws_iff.1 hq
-    refine mem_finitaryBets_iff.1 (mem_finitaryBets_of_forall_lintegral_le_one
-      (fun _ hg ↦ measurable_of_mem_subPsiConstraints hg)
-      (by rwa [constraintNull_subPsiConstraints])) q
-      (mem_finSuppConstraintLaws_iff.2 ⟨hq0, hq1, fun g hg ↦ ?_⟩)
-    by_cases hg0 : g = 0
-    · simp [hg0, Finsupp.sum]
-    · exact hqG g ⟨hg, hg0⟩
+  have hfG : f ∈ finitaryBets (subPsiConstraints ψ D \ {0}) :=
+    mem_finitaryBets_of_forall_lintegral_le_one
+      (fun _ hg ↦ measurable_of_mem_subPsiConstraints (sdiff_subset hg))
+      (by rwa [constraintNull_subPsiConstraints_sdiff])
   -- Step 2: the normalized generators theorem
   obtain ⟨θ, hθ, hfθ⟩ := exists_le_ofReal_generatorMixture_of_mem_finitaryBets
     (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs
@@ -335,13 +336,6 @@ theorem continuous_generatorMixture_subPsiKernel (hr : 0 < r) (hc₁ : 0 < c₁)
     (continuous_const.inner continuous_id) θ.2
 
 variable [MeasurableSpace E] [BorelSpace E]
-
-omit [FiniteDimensional ℝ E] in
-/-- The nonzero constraints generate the two-sided sub-ψ null. -/
-private lemma constraintNull_subPsiConstraints_sdiff :
-    constraintNull (subPsiConstraints ψ D \ {0}) =
-      polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ} := by
-  rw [constraintNull_sdiff_singleton_zero, constraintNull_subPsiConstraints]
 
 /-- The hypotheses on the kernel and on the null under which the class of the normalized generators
 consists of e-variables [EVR26, Note 56, Proposition 5]: the kernel is measurable and bounded

@@ -74,7 +74,7 @@ plus the linear function `⟪l, x⟫` when `‖l‖ < r`.
 * `ProbabilityTheory.exp_inner_sub_sub_one_eq_ite_add_mul_subPsiKernel`: the constraints through
   the kernel [EVR26, Note 56, §7, (*)].
 * `ProbabilityTheory.measurable_subPsiKernel`: the kernel is jointly measurable on `T × E`, for a
-  finite-dimensional `E`, without any condition on `ψ`.
+  second-countable `E`, without any condition on `ψ`.
 * `ProbabilityTheory.continuous_subPsiKernel`: the kernel is jointly continuous on `T × E`
   [EVR26, Note 56, Lemma 9.3 (a)].
 * `ProbabilityTheory.subPsiKernel_zero_right`: the kernel is `-1` at `x = 0`
@@ -407,8 +407,8 @@ theorem exists_forall_neg_le_subPsiKernel (hr : 0 < r) (hc₁ : 0 < c₁)
 /-! ### Measurability of the kernel -/
 
 /-- **The kernel is jointly measurable** on the product of the parameter space and `E`, for a
-finite-dimensional `E` with its Borel σ-algebra. No condition on `ψ`, `D` or `r` is needed. -/
-theorem measurable_subPsiKernel [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] :
+second-countable `E` with its Borel σ-algebra. No condition on `ψ`, `D` or `r` is needed. -/
+theorem measurable_subPsiKernel [SecondCountableTopology E] [MeasurableSpace E] [BorelSpace E] :
     Measurable (uncurry ((subPsiParams ψ D r).domRestrict subPsiKernel)) := by
   borelize ((ℝ × E × ℝ) ⊕ (OnePoint E × ℝ))
   -- the kernel on the whole coordinate space, from its formulas on two open pieces
