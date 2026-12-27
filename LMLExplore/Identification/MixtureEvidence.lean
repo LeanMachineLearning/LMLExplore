@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.EvidenceStopping
+public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.SequentialLearning.MixtureLikelihood.LowerBound
 
 /-!
@@ -18,7 +18,8 @@ vectors of natural parameters, the evidence for the answer `i` is the mixture of
 the history over the largest likelihood of an alternative to `i`
 (`LMLExplore.mixLikelihoodRatio ρ T π (η '' task.alt i)`), and the algorithm stops when some
 evidence is at least `1 / δ` (`LMLExplore.Identification.evidenceAlg`) [EVR26, Note 67, Section 8].
-This rule is `δ`-correct (`isDeltaCorrectOnStop_evidenceAlg_mixLikelihoodRatio`).
+This rule is `δ`-correct (`isDeltaCorrectOnStop_evidenceAlg_mixLikelihoodRatio`, in
+`LMLExplore/Identification/EvidenceStopping.lean`).
 
 For finitely many arms and spaces `E a` of finite dimension, with sum of the
 dimensions `d`, and for a prior that gives to small balls a mass at least a constant times their
@@ -64,7 +65,7 @@ vectors of natural parameters as models, and the precision near a fixed model.
 
 public section
 
-open MeasureTheory ProbabilityTheory InformationTheory Learning Module
+open MeasureTheory Learning Module
 
 open scoped ENNReal
 

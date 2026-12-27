@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Probability.Moments.CovarianceBilin
+import LMLExplore.Analysis.Calculus.ContDiff.RCLike
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
 import LMLExplore.Data.Set.Function
 import Mathlib.Analysis.Calculus.FDeriv.OfCompLeft
@@ -184,8 +185,9 @@ theorem analyticAt_vecMeanMap (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
   exact (((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp
     (analyticAt_vecLogPartition hη).fderiv).smul analyticAt_const
 
-/-- The sum of the relative entropies between two members of the family, in the two orders, is
-`⟪m(η') - m(η), η' - η⟫`. -/
+/-- The sum of the relative entropies, in the two orders, between the two members of the family with
+natural parameters `η` and `η'` in the interior of `ρ.vecIntegrableExpSet T`, is
+`⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. -/
 lemma toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily
     (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (hη' : η' ∈ interior (ρ.vecIntegrableExpSet T)) :
     (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal +
@@ -204,9 +206,8 @@ lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsComp
     ∃ L : ℝ≥0, ∀ η ∈ K, ∀ η' ∈ K,
       (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal ≤ L * ‖η' - η‖ ^ 2 := by
   -- the mean map is Lipschitz on `K`
-  obtain ⟨L, hL⟩ := LocallyLipschitzOn.exists_lipschitzOnWith_of_compact hK fun η hη ↦ by
-    obtain ⟨L, s, hs, h⟩ := (analyticAt_vecMeanMap (hKρ hη)).contDiffAt.exists_lipschitzOnWith
-    exact ⟨L, s, mem_nhdsWithin_of_mem_nhds hs, h⟩
+  obtain ⟨L, hL⟩ := hK.exists_lipschitzOnWith_of_contDiffAt (𝕂 := ℝ) fun η hη ↦
+    (analyticAt_vecMeanMap (hKρ hη)).contDiffAt
   refine ⟨L, fun η hη η' hη' ↦ ?_⟩
   calc (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal
   _ ≤ ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
