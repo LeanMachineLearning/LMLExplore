@@ -1,0 +1,289 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.EValues.BipolarRate.RenewalBet
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Data.ENat.Basic
+import LMLExplore.EValues.BipolarRate.StoppingTime
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.Probability.Process.Stopping
+
+/-!
+# The bet that an alarm is raised within a window
+
+Let `T` be a random time with values in `WithTop ℕ`, for instance the time of an alarm. For an
+integer `n` and a real number `t`, `windowBet T n t = 1/2 + (1/2) e^t 𝟙{T ≤ n}` is the bet that `T`
+is at most `n`, with half of the wealth kept in cash. It is an e-variable when `e^t P(T ≤ n) ≤ 1`
+for every law `P` of the null, and if the mean of `T` under a law `Q` is at most `D`, its expected
+logarithm under `Q` is at least `t (1 - D / (n + 1)) - log 2`, by Markov's inequality.
+
+Let now `T` be a stopping time of i.i.d. observations. The bet is known at the time `min T n`. So
+the Wald inequality at the bipolar rate `d` of `Q` against a set `S₁` of probability measures gives
+`t (1 - D / (n + 1)) - log 2 ≤ D d`: an alarm that is rare under every law of the null in one window
+of `n` observations, and quick on average under `Q`, needs a large rate. The bet can also be
+repeated: a round lasts until the alarm and at most `n` observations, and the next round starts on
+fresh observations. This gives a bet on any fixed number `N` of observations, with an expected
+logarithm of at least `(N + 1) r - (t + log 2)` if `r D ≤ t (1 - D / (n + 1)) - log 2` and `r ≥ 0`.
+
+These statements apply to the delay of an alarm after a given past. If `T` is a stopping time of the
+observations and of auxiliary variables, the time `T - k` that it takes after given auxiliary
+variables and `k` given observations is a stopping time of the fresh observations
+(`ProbabilityTheory.isStoppingTime_appendSeq_sub`). In [EVR26, Note 61, Theorem 5], the past is that
+of a detector with a large average run length, at a time from which false alarms are rare.
+
+## Main definitions
+
+* `ProbabilityTheory.windowBet T n t`: the bet `1/2 + (1/2) e^t 𝟙{T ≤ n}`.
+
+## Main statements
+
+* `ProbabilityTheory.isEVar_windowBet`,
+  `ProbabilityTheory.mul_one_sub_div_sub_log_two_le_eintegral_log_windowBet`: the validity and the
+  growth of the bet.
+* `ProbabilityTheory.mul_measureReal_sub_log_two_le_lintegral_mul_bipolarRate`,
+  `ProbabilityTheory.mul_one_sub_div_sub_log_two_le_mul_bipolarRate`: the information bound for one
+  window, with the probability of an alarm under `Q` and with the mean of its time.
+* `ProbabilityTheory.mul_one_sub_div_sub_log_two_le_mul_bipolarRate_of_appendSeq`: the same bound
+  for the delay of an alarm after a given past.
+* `ProbabilityTheory.isEVar_renewalBet_windowBet`,
+  `ProbabilityTheory.add_one_mul_sub_le_eintegral_log_renewalBet_windowBet`: the validity and the
+  growth of the bet made of successive rounds.
+
+## Implementation notes
+
+The bet and the rounds are adapted from
+`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/Round.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are stated for the rounds after a
+given past of a detector with auxiliary variables. The information bounds for one window are new
+here.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 61, `results/61-change-detection-rate.md`.
+-/
+
+public section
+
+open MeasureTheory
+open scoped ENNReal
+
+namespace ProbabilityTheory
+
+variable {Ω 𝓢 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {m𝓢 : MeasurableSpace 𝓢}
+  {m𝓧 : MeasurableSpace 𝓧} {n : ℕ} {t D : ℝ}
+
+/-! ### The bet -/
+
+/-- The bet that the random time `T` is at most `n`, with half of the wealth kept in cash:
+`1/2 + (1/2) e^t 𝟙{T ≤ n}`. -/
+noncomputable def windowBet (T : Ω → WithTop ℕ) (n : ℕ) (t : ℝ) (ω : Ω) : ℝ≥0∞ :=
+  2⁻¹ + 2⁻¹ * {ω | T ω ≤ n}.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω
+
+variable {T : Ω → WithTop ℕ}
+
+lemma windowBet_def (T : Ω → WithTop ℕ) (n : ℕ) (t : ℝ) (ω : Ω) : windowBet T n t ω =
+    2⁻¹ + 2⁻¹ * {ω | T ω ≤ n}.indicator (fun _ ↦ ENNReal.ofReal (Real.exp t)) ω := (rfl)
+
+/-- The bet that `T` is at most `n` pays at least `1/2`. -/
+lemma inv_two_le_windowBet (T : Ω → WithTop ℕ) (n : ℕ) (t : ℝ) (ω : Ω) :
+    2⁻¹ ≤ windowBet T n t ω := le_self_add
+
+/-- For `t ≥ 0`, the bet that `T` is at most `n` pays at most `e^t`. -/
+lemma windowBet_le (ht : 0 ≤ t) (T : Ω → WithTop ℕ) (n : ℕ) (ω : Ω) :
+    windowBet T n t ω ≤ ENNReal.ofReal (Real.exp t) := by
+  have h1 : 1 ≤ ENNReal.ofReal (Real.exp t) := by simpa using ht
+  calc windowBet T n t ω
+  _ ≤ 2⁻¹ * ENNReal.ofReal (Real.exp t) + 2⁻¹ * ENNReal.ofReal (Real.exp t) := by
+    rw [windowBet_def]
+    gcongr
+    · simpa using mul_le_mul_right h1 2⁻¹
+    · exact Set.indicator_le_self' (fun _ _ ↦ zero_le) ω
+  _ = ENNReal.ofReal (Real.exp t) := by
+    rw [← add_mul, ENNReal.inv_two_add_inv_two, one_mul]
+
+@[fun_prop]
+lemma measurable_windowBet (hT : Measurable T) (n : ℕ) (t : ℝ) : Measurable (windowBet T n t) :=
+  measurable_const.add ((measurable_const.indicator
+    (measurableSet_le hT measurable_const)).const_mul _)
+
+/-- **Validity.** If `e^t P(T ≤ n) ≤ 1` for every member `P` of a set `S` of measures of mass at
+most `1`, then the bet that `T` is at most `n` is an e-variable for `S`. -/
+lemma isEVar_windowBet {S : Set (Measure Ω)} (hS : ∀ P ∈ S, P Set.univ ≤ 1) (hT : Measurable T)
+    (hP : ∀ P ∈ S, ENNReal.ofReal (Real.exp t) * P {ω | T ω ≤ n} ≤ 1) :
+    IsEVar (windowBet T n t) S :=
+  isEVar_inv_two_add_inv_two_mul_indicator hS (measurableSet_le hT measurable_const) hP
+
+/-- The expected logarithm under a probability measure `Q` of the bet that `T` is at most `n` is at
+least `t Q(T ≤ n) - log 2`. -/
+lemma mul_measureReal_sub_log_two_le_eintegral_log_windowBet (Q : Measure Ω)
+    [IsProbabilityMeasure Q] (hT : Measurable T) (n : ℕ) (t : ℝ) :
+    ((t * Q.real {ω | T ω ≤ n} - Real.log 2 : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (windowBet T n t ω) ∂Q :=
+  sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator Q
+    (measurableSet_le hT measurable_const) t
+
+/-- **Growth.** If the mean of `T` under a probability measure `Q` is at most `D`, the expected
+logarithm under `Q` of the bet that `T` is at most `n` is at least `t (1 - D / (n + 1)) - log 2`, by
+Markov's inequality. -/
+theorem mul_one_sub_div_sub_log_two_le_eintegral_log_windowBet (Q : Measure Ω)
+    [IsProbabilityMeasure Q] (hT : Measurable T) (ht : 0 ≤ t) (hD₀ : 0 ≤ D)
+    (hD : ∫⁻ ω, ENat.toENNReal (T ω) ∂Q ≤ ENNReal.ofReal D) (n : ℕ) :
+    ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (windowBet T n t ω) ∂Q := by
+  refine le_trans (EReal.coe_le_coe_iff.2 ?_)
+    (mul_measureReal_sub_log_two_le_eintegral_log_windowBet Q hT n t)
+  gcongr
+  exact one_sub_div_le_measureReal_le hT.aemeasurable hD₀ hD n
+
+/-! ### Alarms on i.i.d. observations -/
+
+section Alarm
+
+variable {T : (ℕ → 𝓧) → WithTop ℕ} {S₁ : Set (Measure 𝓧)}
+
+/-- For a stopping time `T`, the bet that `T` is at most `n` is known at the time `min T n`. -/
+lemma dependsOnBefore_windowBet (hT : IsStoppingTime Filtration.piLT T) (n : ℕ) (t : ℝ) :
+    DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ)) (windowBet T n t) := by
+  classical
+  have h : windowBet T n t = (fun p : Prop ↦
+      2⁻¹ + 2⁻¹ * if p then ENNReal.ofReal (Real.exp t) else 0) ∘ fun ω ↦ T ω ≤ n := by
+    ext ω
+    simp [windowBet_def, Set.indicator_apply]
+  exact h ▸ (dependsOnBefore_toNat_min_le hT n).comp_left _
+
+/-- **The information bound for one window** [EVR26, Note 61]. Let `T` be a stopping time with
+`e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of probability measures. For every
+probability measure `Q`, `t Q^ℕ (T ≤ n) - log 2 ≤ 𝔼 (min T n) d`, where the mean is under the i.i.d.
+law of `Q` and `d` is the bipolar rate of `Q` against `S₁`. -/
+theorem mul_measureReal_sub_log_two_le_lintegral_mul_bipolarRate (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
+    (hT : IsStoppingTime Filtration.piLT T)
+    (hP : ∀ P ∈ S₁, ENNReal.ofReal (Real.exp t) *
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ 1) :
+    ((t * (Measure.infinitePi (fun _ : ℕ ↦ Q)).real {ω | T ω ≤ n} - Real.log 2 : ℝ) : EReal) ≤
+      ((∫⁻ ω, ENat.toENNReal (min (T ω) n) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) *
+        bipolarRate Q S₁ := by
+  refine (mul_measureReal_sub_log_two_le_eintegral_log_windowBet _ hT.measurable' n t).trans
+    (eintegral_log_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne (hT.min_natCast n) ?_ (fun P hPS ↦ ?_)
+      (ae_of_all _ fun ω ↦ ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _)))
+  · have h : MeasurableSet[(hT.min_natCast n).measurableSpace] {ω | T ω ≤ n} := by
+      simpa using hT.measurableSet_stopping_time_le (hT.min_natCast n)
+    exact measurable_const.add ((measurable_const.indicator h).const_mul _)
+  · have := hS₁ P hPS
+    exact (setLIntegral_le_lintegral _ _).trans <|
+      (isEVar_windowBet (S := {Measure.infinitePi fun _ : ℕ ↦ P}) (by simp) hT.measurable'
+        (by simpa using hP P hPS)).lintegral_le_one rfl
+
+/-- **The information bound for one window, with the mean of the alarm time** [EVR26, Note 61]. Let
+`T` be a stopping time with `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of
+probability measures, with `t ≥ 0`, and with mean at most `D` under the i.i.d. law of a probability
+measure `Q`. Then `t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of `Q` against
+`S₁`. -/
+theorem mul_one_sub_div_sub_log_two_le_mul_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
+    (hT : IsStoppingTime Filtration.piLT T) (ht : 0 ≤ t)
+    (hP : ∀ P ∈ S₁, ENNReal.ofReal (Real.exp t) *
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ 1) (hD₀ : 0 ≤ D)
+    (hD : ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ ENNReal.ofReal D) :
+    ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal) ≤ (D : EReal) * bipolarRate Q S₁ := by
+  have hd : 0 ≤ bipolarRate Q S₁ := bipolarRate_nonneg _ fun P hP ↦ (hS₁ P hP).measure_univ.le
+  calc ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal)
+  _ ≤ ((t * (Measure.infinitePi (fun _ : ℕ ↦ Q)).real {ω | T ω ≤ n} - Real.log 2 : ℝ) : EReal) := by
+    refine EReal.coe_le_coe_iff.2 ?_
+    gcongr
+    exact one_sub_div_le_measureReal_le hT.measurable'.aemeasurable hD₀ hD n
+  _ ≤ ((∫⁻ ω, ENat.toENNReal (min (T ω) n) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) *
+        bipolarRate Q S₁ :=
+    mul_measureReal_sub_log_two_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne hT hP
+  _ ≤ ((ENNReal.ofReal D : ℝ≥0∞) : EReal) * bipolarRate Q S₁ := by
+    gcongr
+    exact (lintegral_mono fun ω ↦ ENat.toENNReal_mono (min_le_left _ _)).trans hD
+  _ = (D : EReal) * bipolarRate Q S₁ := by rw [EReal.coe_ennreal_ofReal, max_eq_left hD₀]
+
+/-- **The information bound for the delay of an alarm** [EVR26, Note 61]. Let `T` be a stopping time
+of the observations and of auxiliary variables revealed along the filtration `𝓖`. After the
+auxiliary variables `u` and the first `k` observations `x`, suppose that
+`e^t P^ℕ (T ≤ k + n) ≤ 1` for the i.i.d. fresh observations of every law `P` in a nonempty set `S₁`
+of probability measures, with `t ≥ 0`, and that the mean of `(T - k)⁺` is at most `D` for fresh
+observations of law `Q`. Then `t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of
+`Q` against `S₁`. -/
+theorem mul_one_sub_div_sub_log_two_le_mul_bipolarRate_of_appendSeq (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
+    {𝓖 : Filtration ℕ m𝓢} {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
+    (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (u : 𝓢) {k : ℕ} (x : Fin k → 𝓧) (ht : 0 ≤ t)
+    (hP : ∀ P ∈ S₁, ENNReal.ofReal (Real.exp t) * Measure.infinitePi (fun _ : ℕ ↦ P)
+      {y | T (u, appendSeq x y) ≤ ((k + n : ℕ) : WithTop ℕ)} ≤ 1) (hD₀ : 0 ≤ D)
+    (hD : ∫⁻ y, (ENat.toENNReal (T (u, appendSeq x y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      ENNReal.ofReal D) :
+    ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal) ≤ (D : EReal) * bipolarRate Q S₁ :=
+  mul_one_sub_div_sub_log_two_le_mul_bipolarRate Q hS₁ hS₁ne (isStoppingTime_appendSeq_sub hT u x)
+    ht (by simpa only [tsub_le_iff_left, Nat.cast_add] using hP) hD₀
+    (by simpa only [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast] using hD)
+
+/-! ### The bet made of successive rounds of an alarm -/
+
+/-- **Rounds of an alarm, validity** [EVR26, Note 61]. A round lasts until the alarm `T ≥ 1` and at
+most `n ≥ 1` observations, and its payoff is the bet that `T` is at most `n`. If
+`e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a set `S₁` of measures, the bet on `N` observations made of
+successive rounds is an e-variable for the i.i.d. null of `S₁`. -/
+theorem isEVar_renewalBet_windowBet (hT : IsStoppingTime Filtration.piLT T)
+    (hT1 : ∀ ω, 1 ≤ T ω) (hn : 1 ≤ n)
+    (hP : ∀ P ∈ S₁, ENNReal.ofReal (Real.exp t) *
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ 1) (N : ℕ) :
+    IsEVar (renewalBet (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ)) (windowBet T n t) 2⁻¹ N)
+      (iidNull S₁) := by
+  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT n
+  refine isEVar_renewalBet hσ (dependsOnBefore_windowBet hT n t) hσm
+    (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hn) (inv_two_le_windowBet T n t) ?_ N
+  refine isEVar_iidNull_iff.2 ⟨measurable_windowBet hT.measurable' n t, fun P hPS _ ↦ ?_⟩
+  exact (isEVar_windowBet (S := {Measure.infinitePi fun _ : ℕ ↦ P}) (by simp) hT.measurable'
+    (by simpa using hP P hPS)).lintegral_le_one rfl
+
+/-- **Rounds of an alarm, growth** [EVR26, Note 61]. A round lasts until the alarm `T ≥ 1` and at
+most `n ≥ 1` observations, and its payoff is the bet that `T` is at most `n`. If the mean of `T`
+under the i.i.d. law of a probability measure `Q` is at most `D`, and
+`r D ≤ t (1 - D / (n + 1)) - log 2` with `r ≥ 0` and `t ≥ 0`, the expected logarithm under this law
+of the bet on `N` observations made of successive rounds is at least
+`(N + 1) r - (t + log 2)`. -/
+theorem add_one_mul_sub_le_eintegral_log_renewalBet_windowBet (Q : Measure 𝓧)
+    [IsProbabilityMeasure Q] (hT : IsStoppingTime Filtration.piLT T) (hT1 : ∀ ω, 1 ≤ T ω)
+    (hn : 1 ≤ n) (ht : 0 ≤ t) (hD₀ : 0 ≤ D)
+    (hD : ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ ENNReal.ofReal D)
+    {r : ℝ} (hr₀ : 0 ≤ r) (hr : r * D ≤ t * (1 - D / (n + 1)) - Real.log 2) (N : ℕ) :
+    (((N + 1) * r - (t + Real.log 2) : ℝ) : EReal) ≤
+      ∫ᵉ ω, ENNReal.log (renewalBet (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ))
+        (windowBet T n t) 2⁻¹ N ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+  obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT n
+  have h := add_one_mul_sub_le_eintegral_log_renewalBet_of_ae_le hσ hσm
+    (measurable_windowBet hT.measurable' n t) (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hn)
+    (by simp) (inv_two_le_windowBet T n t) Q (EReal.coe_nonneg.2 hr₀) ?_
+    (ae_of_all _ (windowBet_le ht T n)) N
+  · have h2 : ENNReal.log (ENNReal.ofReal (Real.exp t) / 2⁻¹) = ((t + Real.log 2 : ℝ) : EReal) := by
+      rw [← ENNReal.log_ofReal_exp, Real.exp_add, Real.exp_log two_pos,
+        ENNReal.ofReal_mul (Real.exp_nonneg _), ENNReal.ofReal_ofNat, div_eq_mul_inv, inv_inv]
+    have h3 : 0 ≤ t + Real.log 2 := by positivity
+    refine le_of_eq_of_le ?_ h
+    rw [h2, EReal.toENNReal_of_ne_top (EReal.coe_ne_top _), EReal.toReal_coe,
+      EReal.coe_ennreal_ofReal, max_eq_left h3]
+    norm_cast
+  · calc ((∫⁻ ω, (ENat.toNat (min (T ω) n : WithTop ℕ) : ℝ≥0∞)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) * r
+    _ ≤ ((ENNReal.ofReal D : ℝ≥0∞) : EReal) * r := by
+      refine mul_le_mul_of_nonneg_right ?_ (EReal.coe_nonneg.2 hr₀)
+      refine EReal.coe_ennreal_le_coe_ennreal_iff.2 ((lintegral_mono fun ω ↦ ?_).trans hD)
+      rw [← ENat.toENNReal_withTop_natCast, ENat.natCast_toNat_min]
+      exact ENat.toENNReal_mono (min_le_left _ _)
+    _ = ((r * D : ℝ) : EReal) := by
+      rw [EReal.coe_ennreal_ofReal, max_eq_left hD₀, mul_comm, EReal.coe_mul]
+    _ ≤ ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal) := EReal.coe_le_coe_iff.2 hr
+    _ ≤ _ := mul_one_sub_div_sub_log_two_le_eintegral_log_windowBet _ hT.measurable' ht hD₀ hD n
+
+end Alarm
+
+end ProbabilityTheory

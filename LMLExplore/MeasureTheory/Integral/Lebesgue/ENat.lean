@@ -66,6 +66,8 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
   `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
   `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
+* `MeasureTheory.one_sub_div_le_measureReal_le`: Markov's inequality with real numbers: if the mean
+  of `f` under a probability measure `μ` is at most `D`, then `μ {f ≤ k} ≥ 1 - D / (k + 1)`.
 * `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
   `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
@@ -279,6 +281,20 @@ lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : 
   exact tsub_le_iff_right.2 (h.trans (by
     gcongr
     exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
+
+/-- Markov's inequality for a function `f` with values in `WithTop ℕ` whose mean under a probability
+measure `μ` is at most the real number `D`: the probability of `{f ≤ k}` is at least
+`1 - D / (k + 1)`. -/
+lemma one_sub_div_le_measureReal_le [IsProbabilityMeasure μ] (hf : AEMeasurable f μ) {D : ℝ}
+    (hD₀ : 0 ≤ D) (hD : ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤ ENNReal.ofReal D) (k : ℕ) :
+    1 - D / (k + 1) ≤ μ.real {ω | f ω ≤ k} := by
+  have h : 1 - ENNReal.ofReal (D / (k + 1)) ≤ μ {ω | f ω ≤ k} := by
+    refine le_trans ?_ (measure_univ_sub_lintegral_toENNReal_div_le hf k)
+    rw [measure_univ, ENNReal.ofReal_div_of_pos (by positivity)]
+    gcongr
+    simp [ENNReal.ofReal_add]
+  rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (by positivity)] at h
+  exact (ENNReal.ofReal_le_iff_le_toReal (measure_ne_top _ _)).1 h
 
 /-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
 function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`
