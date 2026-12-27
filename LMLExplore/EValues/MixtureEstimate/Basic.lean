@@ -106,6 +106,7 @@ lemma continuous_constBetWealth (x : ℕ → ℝ) (n : ℕ) :
   fun_prop
 
 /-- The symmetry of the wealth of a constant bet under `x ↦ 1 - x`, `l ↦ -l`, `θ ↦ 1 - θ`. -/
+@[simp]
 lemma constBetWealth_neg_one_sub (x : ℕ → ℝ) (n : ℕ) (l θ : ℝ) :
     constBetWealth (fun i ↦ 1 - x i) n (-l) (1 - θ) = constBetWealth x n l θ :=
   Finset.prod_congr rfl fun i _ ↦ by ring
@@ -152,14 +153,11 @@ lemma exp_le_constBetWealth (hx : ∀ i < n, x i ∈ Icc 0 1) (hθ : θ ∈ Icc 
   refine Finset.prod_le_prod₀ (fun i _ ↦ (Real.exp_pos _).le) fun i hi ↦ ?_
   obtain ⟨hx0, hx1⟩ := hx i (Finset.mem_range.1 hi)
   have h1 : |x i - θ| ≤ 1 := abs_le.2 ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
-  have h2 : |l * (x i - θ)| ≤ 1 / 2 := by
+  have h2 : |l * (x i - θ)| ≤ |l| := by
     rw [abs_mul]
-    exact (mul_le_of_le_one_right (abs_nonneg l) h1).trans hl
-  have h3 : (l * (x i - θ)) ^ 2 ≤ l ^ 2 := by
-    rw [mul_pow]
-    exact mul_le_of_le_one_right (sq_nonneg l) ((sq_le_one_iff_abs_le_one _).2 h1)
-  rw [← Real.le_log_iff_exp_le (by linarith [(abs_le.1 h2).1])]
-  linarith [Real.sub_sq_le_log_one_add (x := l * (x i - θ)) (by linarith [(abs_le.1 h2).1])]
+    exact mul_le_of_le_one_right (abs_nonneg l) h1
+  rw [← Real.le_log_iff_exp_le (by linarith [(abs_le.1 h2).1]), ← sq_abs l]
+  exact Real.sub_sq_le_log_one_add_of_abs_le h2 hl
 
 /-! ### The wealth of a mixture -/
 
@@ -183,13 +181,20 @@ lemma mixtureBetWealth_congr (h : ∀ i < n, x i = y i) (π : Measure ℝ) (θ :
     mixtureBetWealth π x n θ = mixtureBetWealth π y n θ := by
   simp only [mixtureBetWealth_def, constBetWealth_congr h]
 
+/-- The wealth of the mixture is nonnegative, for a mixing measure carried by `[-1, 1]` and for
+observations and a mean in `[0, 1]`. -/
+lemma mixtureBetWealth_nonneg (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1) (hx : ∀ i < n, x i ∈ Icc 0 1)
+    (hθ : θ ∈ Icc 0 1) : 0 ≤ mixtureBetWealth π x n θ := by
+  rw [mixtureBetWealth_def]
+  exact integral_nonneg_of_ae (hπ.mono fun _ hl ↦ constBetWealth_nonneg hx hθ hl)
+
 /-- The symmetry of the wealth of the mixture under `x ↦ 1 - x`, `θ ↦ 1 - θ`, with the image of the
 mixing measure under `l ↦ -l`. -/
+@[simp]
 lemma mixtureBetWealth_neg_one_sub (π : Measure ℝ) (x : ℕ → ℝ) (n : ℕ) (θ : ℝ) :
     mixtureBetWealth π.neg (fun i ↦ 1 - x i) n (1 - θ) = mixtureBetWealth π x n θ := by
   rw [mixtureBetWealth_def, mixtureBetWealth_def, Measure.neg_def]
-  -- the map `MeasurableEquiv.neg ℝ` is the negation by definition
-  exact ((MeasurableEquiv.neg ℝ).measurableEmbedding.integral_map _).trans
+  exact (measurableEmbedding_neg.integral_map _).trans
     (integral_congr_ae (.of_forall fun l ↦ constBetWealth_neg_one_sub x n l θ))
 
 section Mixture
@@ -215,9 +220,9 @@ lemma continuous_mixtureBetWealth (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1) (n : 
     fun q ↦ integral_congr_ae (.of_forall fun l ↦ ?_)
   exact Fin.prod_univ_eq_prod_range (fun i ↦ 1 + l * (q.1 i - q.2)) n
 
-/-- For observations in `[0, 1]`, a finite mixing measure carried by `[-1, 1]` and `n ≠ 0`, the
-wealth of the mixture against the empirical mean is at most the mass of the mixing measure. -/
-lemma mixtureBetWealth_empiricalMean_le (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1) (hn : n ≠ 0)
+/-- For observations in `[0, 1]` and a finite mixing measure carried by `[-1, 1]`, the wealth of the
+mixture against the empirical mean is at most the mass of the mixing measure. -/
+lemma mixtureBetWealth_empiricalMean_le (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
     (hx : ∀ i < n, x i ∈ Icc 0 1) :
     mixtureBetWealth π x n (empiricalMean x n) ≤ π.real univ := by
   have h1 : ∫ _, (1 : ℝ) ∂π = π.real univ := by simp
@@ -225,7 +230,7 @@ lemma mixtureBetWealth_empiricalMean_le (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
   refine integral_mono_ae (integrable_constBetWealth hπ x n _) (integrable_const _) ?_
   filter_upwards [hπ] with l hl
   exact constBetWealth_empiricalMean_le_one fun i hi ↦
-    (one_add_mul_sub_mem_Icc (hx i hi) (empiricalMean_mem_Icc hn hx) hl).1
+    (one_add_mul_sub_mem_Icc (hx i hi) (empiricalMean_mem_Icc (Nat.ne_zero_of_lt hi) hx) hl).1
 
 end Mixture
 
@@ -262,6 +267,7 @@ lemma isMixtureEstimate_congr (h : ∀ i < n, x i = y i) :
 
 /-- The symmetry of the mixture estimates under `x ↦ 1 - x`, `t ↦ 1 - t`, with the image of the
 mixing measure under `l ↦ -l`. -/
+@[simp]
 lemma isMixtureEstimate_neg_one_sub_iff :
     IsMixtureEstimate π.neg (fun i ↦ 1 - x i) n (1 - t) ↔ IsMixtureEstimate π x n t := by
   simp only [isMixtureEstimate_iff, mixtureBetWealth_neg_one_sub, ← Icc.mem_iff_one_sub_mem]

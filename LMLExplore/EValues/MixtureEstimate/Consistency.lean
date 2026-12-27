@@ -96,7 +96,7 @@ private lemma eventually_forall_empiricalMean_sub_le [IsFiniteMeasure π]
         linarith [Real.add_one_le_exp (n * (l * (empiricalMean x n - t) - l ^ 2))]
     _ ≤ mixtureBetWealth π x n (empiricalMean x n) :=
         ht.mixtureBetWealth_le (empiricalMean_mem_Icc hn0 hx)
-    _ ≤ π.real univ := mixtureBetWealth_empiricalMean_le hπ hn0 hx
+    _ ≤ π.real univ := mixtureBetWealth_empiricalMean_le hπ hx
 
 /-- **If the mixing measure charges both sides of `0`, the mixture estimates are close to the
 empirical mean**, uniformly over the sequences in `[0, 1]`, for a finite mixing measure carried by

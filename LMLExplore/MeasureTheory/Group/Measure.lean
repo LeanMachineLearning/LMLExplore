@@ -46,6 +46,6 @@ when it holds at `-x` for `μ`-almost every `x`. -/]
 lemma ae_inv_iff [InvolutiveInv G] [MeasurableInv G] {μ : Measure G} {p : G → Prop} :
     (∀ᵐ x ∂μ.inv, p x) ↔ ∀ᵐ x ∂μ, p x⁻¹ := by
   rw [inv_def]
-  exact (MeasurableEquiv.inv G).measurableEmbedding.ae_map_iff
+  exact measurableEmbedding_inv.ae_map_iff
 
 end MeasureTheory.Measure
