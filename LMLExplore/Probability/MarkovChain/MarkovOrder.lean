@@ -11,6 +11,7 @@ public import TauCeti.Probability.Process.MarkovChain
 public import TauCeti.Probability.Process.PathLaw.Shift
 
 import LMLExplore.Probability.Kernel.IonescuTulcea.Traj
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.ProductMeasure
 
 /-!
@@ -216,11 +217,11 @@ theorem isMarkovLaw_one_iff {κ : Kernel A A} [IsMarkovKernel κ] [IsFiniteMeasu
     ext1 w
     simp only [Kernel.comap_apply, lastLetters_apply]
     congr 2
-  refine ⟨fun h ↦ Measure.eq_markovChainLaw _ _ rfl fun n ↦ ?_, fun h n ↦ ⟨by fun_prop, ?_⟩⟩
+  refine ⟨fun h ↦ Measure.eq_markovChainLaw _ _ rfl fun n ↦ ?_, fun h n ↦ ?_⟩
   · rw [← h_comap]
     simpa only [initSeg_def] using (h n).map_eq
-  · rw [h_comap, h, initSeg_def]
-    exact markovChainLaw_map_prefix_succ_eq_compProd _ _ n
+  · rw [h_comap, h]
+    exact Measure.hasCondDistrib_eval_succ_markovChainLaw n
 
 /-! ### The probability of a word -/
 
