@@ -17,6 +17,7 @@ import LMLExplore.Probability.Kernel.Disintegration.Basic
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Kernel.Composition.WithDensity
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.ChainRule
+import TauCeti.MeasureTheory.Measure.Prod
 
 /-!
 # GROW e-variables for a scale family
@@ -193,12 +194,9 @@ theorem measurable_scaleNull (ν : Measure ℝ) [SFinite ν] (π₀ : Measure M)
 independent. -/
 theorem bind_scaleAlt (Q : Measure (ℝ × M)) [SFinite Q] (ρ : Measure ℝ) :
     ρ.bind (scaleAlt Q) = (ρ.prod Q).map fun p ↦ (p.2.1 + p.1, p.2.2) := by
-  have hF : Measurable fun p : ℝ × (ℝ × M) ↦ (p.2.1 + p.1, p.2.2) := by fun_prop
-  ext s hs
-  rw [Measure.bind_apply hs (by fun_prop), Measure.map_apply hF hs,
-    Measure.prod_apply (hF hs)]
-  refine lintegral_congr fun t ↦ ?_
-  rw [scaleAlt_def, Measure.map_apply (by fun_prop) hs, Set.preimage_preimage]
+  simp only [funext (scaleAlt_def Q)]
+  exact (Measure.map_uncurry_prod_eq_bind_map ρ Q
+    (f := fun t x ↦ (x.1 + t, x.2)) (Measurable.aemeasurable (by fun_prop))).symm
 
 /-- The direction has law `Q.snd` under every mixture of the alternatives. -/
 @[simp]

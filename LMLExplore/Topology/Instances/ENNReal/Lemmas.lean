@@ -14,7 +14,7 @@ import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Order.SuccPred.Int
 
 /-!
-# Suprema of `f x / x` over a dense set, ratios to small thresholds, series and limits at `1`
+# Suprema of `f x / x` over a dense set, ratios to small thresholds, series, products and limits
 
 For `f : ℝ≥0∞ → ℝ≥0∞` monotone on an open interval `Ioo a b`, the supremum of `f x / x` over
 `x ∈ Ioo a b` is already the supremum over the points of any dense set: the value at `x` is
@@ -47,6 +47,10 @@ instance.
 A bound `a ^ n * x ≤ y` for every `a < 1` gives `x ≤ y`, by letting `a` increase to `1`: a bound
 on `x` from mixtures that keep a weight `a` on each of `n` factors is the main instance.
 
+The product of the lower limits of finitely many functions is at most the lower limit of their
+product. Fatou's lemma for likelihood ratios, which are products over the observations, is the main
+instance.
+
 ## Main statements
 
 * `ENNReal.biSup_Ioo_div_eq_biSup_inter_of_dense`: for `f` monotone on `Ioo a b` and a dense set
@@ -64,6 +68,7 @@ on `x` from mixtures that keep a weight `a` on each of `n` factors is the main i
 * `ENNReal.le_of_forall_lt_one_pow_mul_le`: if `a ^ n * x ≤ y` for every `a < 1`, then `x ≤ y`.
 * `ENNReal.tendsto_prod_range_nhds_top`: a product of nonzero factors that are eventually at least
   some `c > 1` tends to `∞`.
+* `ENNReal.le_liminf_finsetProd`: `∏ k ∈ s, liminf (u k) l ≤ liminf (fun i ↦ ∏ k ∈ s, u k i) l`.
 -/
 
 public section
@@ -248,5 +253,15 @@ theorem tendsto_prod_range_nhds_top {a : ℕ → ℝ≥0∞} {c : ℝ≥0∞} (h
   rw [← Finset.prod_range_mul_prod_Ico a hJ, ← Nat.card_Ico j₀ J, ← Finset.prod_const]
   gcongr with j hj
   exact hj₀ j (Finset.mem_Ico.1 hj).1
+
+/-- The product of the lower limits of finitely many functions to `ℝ≥0∞` is at most the lower limit
+of their product. The case of two functions is `ENNReal.le_liminf_mul`. -/
+theorem le_liminf_finsetProd {ι κ : Type*} (s : Finset κ) (u : κ → ι → ℝ≥0∞) (l : Filter ι) :
+    ∏ k ∈ s, liminf (u k) l ≤ liminf (fun i ↦ ∏ k ∈ s, u k i) l := by
+  induction s using Finset.cons_induction with
+  | empty => exact le_liminf_of_le (by isBoundedDefault) (by simp)
+  | cons k s hk ih =>
+    simp only [Finset.prod_cons]
+    exact (mul_le_mul_right ih _).trans ENNReal.le_liminf_mul
 
 end ENNReal

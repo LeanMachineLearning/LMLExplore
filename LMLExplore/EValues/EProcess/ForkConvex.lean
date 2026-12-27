@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.TestSupermartingale.ForkConvex
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.Probability.Martingale.CompositeSnellEnvelope
 
 /-!

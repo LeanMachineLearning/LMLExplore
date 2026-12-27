@@ -130,8 +130,8 @@ private lemma IsDeltaCorrectOnStop.exists_klBer_le_eintegral_log
   -- the probability `φ h` that `A` stops and answers `i` given the stopped history `h` is a test
   -- of level `δ` against the alternatives to `i`, of power at least `1 - δ` at `θ`
   set φ : (Σ n : ℕ, Hist Unit α 𝓨 n) → ℝ≥0∞ := A.stopSet.indicator fun h ↦ A.output h {i}
-  have hφm : Measurable φ := A.measurable_indicator_output i
-  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 := A.indicator_output_le_one i h
+  have hφm : Measurable φ := A.measurable_indicator_output (measurableSet_singleton i)
+  have hφ1 (h : Σ n : ℕ, Hist Unit α 𝓨 n) : φ h ≤ 1 := A.indicator_output_le_one {i} h
   have hφθ : ENNReal.ofReal (1 - δ) ≤
       ∫⁻ h, φ h ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet :=
     hA.ofReal_one_sub_le_lintegral_indicator_output hθ hi hstop
@@ -242,10 +242,8 @@ theorem IsDeltaCorrectOnStop.not_stopsAS_of_designRate_eq_zero
     ¬ StopsAS A (Environment.bandit (task.ν θ)) := by
   intro hstop
   have : Nonempty α := nonempty_of_isProbabilityMeasure (A.alg.policyZero ())
-  have halt : (task.alt i).Nonempty := by
-    refine Set.ne_empty_iff_nonempty.1 fun h ↦ ?_
-    rw [h, Set.image_empty, designRate_empty] at h0
-    exact EReal.top_ne_zero h0
+  have halt : (task.alt i).Nonempty :=
+    Set.image_nonempty.1 (nonempty_of_designRate_ne_top (h0.trans_ne EReal.zero_ne_top))
   have h := hA.klBer_le_designRate_mul_expectedStoppingTime hδ.le hθ hi halt hstop
   rw [h0, zero_mul, ← EReal.coe_ennreal_zero, EReal.coe_ennreal_le_coe_ennreal_iff,
     nonpos_iff_eq_zero] at h

@@ -34,19 +34,30 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
   the output of every run of `A` in `env` is `histOutputMeasure A env`.
 * `Learning.IdentAlg.IsRun.measureReal_stoppingTime_ne_top_and_notMem_eq`: along every run, the
   probability of stopping with an output outside `s` is given by `histOutputMeasure A env`.
+* `LMLExplore.Identification.histOutputMeasure_eq_setLIntegral`: the probability of a measurable
+  event `E` on which `A` has stopped is the expectation, under the law of the stopped history `h`,
+  of the probability under the output rule that the output `d` satisfies `(h, d) ∈ E`.
 * `Learning.IdentAlg.measurable_indicator_output`, `Learning.IdentAlg.indicator_output_le_one`:
-  the probability of the output `d` after a history, set to `0` outside the stopping rule, is
-  measurable in the history and at most `1`; its expectation under the law of the stopped history
-  is the probability of stopping with the output `d`
-  (`LMLExplore.Identification.lintegral_indicator_output_eq_histOutputMeasure`).
+  the probability of an output in `s` after a history, set to `0` outside the stopping rule, is
+  measurable in the history if `s` is measurable, and at most `1`.
+* `LMLExplore.Identification.lintegral_indicator_output_eq_histOutputMeasure`,
+  `LMLExplore.Identification.histOutputMeasure_mem_stopSet_and_mem_eq_lintegral`: for a measurable
+  `s`, its expectation, under the law of the stopped history or along any algorithm-environment
+  sequence of the sampling rule, is the probability of stopping with an output in `s`.
 * `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_le`: an algorithm
   built by `ofStop` with a deterministic output rule `rec` stops with an output outside `s` with
-  probability at most that of the event `∃ n, stop n hₙ ∧ rec n hₙ ∉ s`, and
+  probability at most that of the event `∃ n, stop n hₙ ∧ rec n hₙ ∉ s`, for a measurable set `s`.
+  `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_le_of_countable`
+  is the same for any set `s` if the outputs `rec n h` lie in a countable set and the singletons of
+  the output space are measurable, and
   `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_notMem_or_le`
-  bounds in the same way the probability that it does not stop or stops with such an output.
+  bounds in the same way the probability that it does not stop or stops with an output outside a
+  measurable set `s`.
 * `LMLExplore.Identification.stopsAS_iff_ae_stoppingTime_ne_top`: `A` stops almost surely iff its
   stopping time is almost surely finite along any algorithm-environment sequence of its sampling
   rule.
+* `LMLExplore.Identification.StopsAS.of_stopSet_subset`: if `A` stops almost surely, so does an
+  algorithm with the same sampling rule that stops after more histories.
 * `LMLExplore.Identification.StopsAS.measureReal_notMem_stopSet_or_eq`: if `A` stops almost
   surely, not stopping does not contribute to the probability of an event of the output.
 * `LMLExplore.Identification.IsDeltaPAC.isDeltaCorrect`,
@@ -79,9 +90,21 @@ variable {𝓞 𝓐 𝓨 𝓓 Ω Θ Θ' : Type*} {m𝓞 : MeasurableSpace 𝓞} 
   {A : IdentAlg 𝓞 𝓐 𝓨 𝓓} {O : ℕ → Ω → 𝓞} {X : ℕ → Ω → 𝓐} {Y : ℕ → Ω → 𝓨} {out : Ω → 𝓓}
   {P : Measure Ω}
 
-namespace LMLExplore.Identification
-
 /-! ### The joint law of the stopped history and the output -/
+
+namespace Learning.IdentAlg
+
+variable (A) in
+/-- The event "the algorithm has stopped and the second variable is in `s`" of the stopped history
+and of another variable, for example the output, is the product of the stopping rule and `s`. -/
+lemma ofPred_mem_stopSet_and_mem_eq_prod {β : Type*} (s : Set β) :
+    {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × β | p.1 ∈ A.stopSet ∧ p.2 ∈ s} = A.stopSet ×ˢ s := by
+  ext
+  simp
+
+end Learning.IdentAlg
+
+namespace LMLExplore.Identification
 
 /-- The joint law of the history at the stopping time and of the output of the identification
 algorithm `A` in the environment `env`. -/
@@ -105,19 +128,31 @@ lemma fst_histOutputMeasure :
 lemma snd_histOutputMeasure : (histOutputMeasure A env).snd = A.outputMeasure env :=
   Measure.snd_compProd _ _
 
+/-- Let `E` be a measurable event of the stopped history and the output, on which `A` has stopped.
+Its probability is the integral over the stopped histories `h` of the stopping rule, under the law
+of the stopped history, of the probability under the output rule that the output `d` satisfies
+`(h, d) ∈ E`. -/
+lemma histOutputMeasure_eq_setLIntegral {E : Set ((Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓)}
+    (hE : MeasurableSet E) (hES : E ⊆ Prod.fst ⁻¹' A.stopSet) :
+    histOutputMeasure A env E = ∫⁻ h in A.stopSet, A.output h (Prod.mk h ⁻¹' E)
+      ∂stoppedHistMeasure A.alg env A.stopSet := by
+  rw [histOutputMeasure_def, Measure.compProd_apply hE,
+    ← lintegral_indicator A.measurableSet_stopSet]
+  refine lintegral_congr fun h ↦ ?_
+  by_cases hh : h ∈ A.stopSet
+  · rw [Set.indicator_of_mem hh]
+  · have hemp : Prod.mk h ⁻¹' E = ∅ := Set.eq_empty_of_forall_notMem fun d hd ↦ hh (hES hd)
+    rw [Set.indicator_of_notMem hh, hemp, measure_empty]
+
 variable (A env) in
-/-- The probability that `A` stops and outputs `d` is the expectation, under the law of the
-stopped history `h`, of the probability of `d` under the output rule if `h` is in the stopping rule
-(and `0` otherwise). -/
-lemma lintegral_indicator_output_eq_histOutputMeasure [MeasurableSingletonClass 𝓓] (d : 𝓓) :
-    ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h {d}) h ∂stoppedHistMeasure A.alg env A.stopSet =
-      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 = d} := by
-  have h_prod : {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 = d} =
-      A.stopSet ×ˢ {d} := by
-    ext p
-    simp
-  rw [lintegral_indicator A.measurableSet_stopSet, h_prod, histOutputMeasure_def,
-    Measure.compProd_apply_prod A.measurableSet_stopSet (measurableSet_singleton d)]
+/-- The probability that `A` stops with an output in the measurable set `s` is the expectation,
+under the law of the stopped history `h`, of the probability of `s` under the output rule if `h` is
+in the stopping rule (and `0` otherwise). -/
+lemma lintegral_indicator_output_eq_histOutputMeasure {s : Set 𝓓} (hs : MeasurableSet s) :
+    ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h s) h ∂stoppedHistMeasure A.alg env A.stopSet =
+      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} := by
+  rw [lintegral_indicator A.measurableSet_stopSet, A.ofPred_mem_stopSet_and_mem_eq_prod,
+    histOutputMeasure_def, Measure.compProd_apply_prod A.measurableSet_stopSet hs]
 
 end LMLExplore.Identification
 
@@ -147,17 +182,17 @@ lemma measurableSet_mem_stopSet_and_notMem {s : Set 𝓓} (hs : MeasurableSet s)
   (measurable_fst A.measurableSet_stopSet).inter (measurable_snd hs.compl)
 
 variable (A) in
-/-- The probability `A.output h {d}` that the algorithm outputs `d` after the history `h`, set to
-`0` outside the stopping rule, is measurable in `h`. -/
-lemma measurable_indicator_output [MeasurableSingletonClass 𝓓] (d : 𝓓) :
-    Measurable (A.stopSet.indicator fun h ↦ A.output h {d}) :=
-  (A.output.measurable_coe (measurableSet_singleton d)).indicator A.measurableSet_stopSet
+/-- The probability `A.output h s` that the output of the algorithm after the history `h` is in the
+measurable set `s`, set to `0` outside the stopping rule, is measurable in `h`. -/
+lemma measurable_indicator_output {s : Set 𝓓} (hs : MeasurableSet s) :
+    Measurable (A.stopSet.indicator fun h ↦ A.output h s) :=
+  (A.output.measurable_coe hs).indicator A.measurableSet_stopSet
 
 variable (A) in
-/-- The probability `A.output h {d}` that the algorithm outputs `d` after the history `h`, set to
-`0` outside the stopping rule, is at most `1`. -/
-lemma indicator_output_le_one (d : 𝓓) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
-    A.stopSet.indicator (fun h ↦ A.output h {d}) h ≤ 1 :=
+/-- The probability `A.output h s` that the output of the algorithm after the history `h` is in `s`,
+set to `0` outside the stopping rule, is at most `1`. -/
+lemma indicator_output_le_one (s : Set 𝓓) (h : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) :
+    A.stopSet.indicator (fun h ↦ A.output h s) h ≤ 1 :=
   Set.indicator_apply_le' (fun _ ↦ prob_le_one) fun _ ↦ zero_le_one
 
 /-- Along every run of `A` in `env`, the probability that `A` stops with an output outside `s` is
@@ -174,6 +209,17 @@ lemma IsRun.measureReal_stoppingTime_ne_top_and_notMem_eq {env : Environment �
 end Learning.IdentAlg
 
 namespace LMLExplore.Identification
+
+/-- The probability that `A` stops with an output in the measurable set `s`, as an expectation along
+any algorithm-environment sequence of its sampling rule. -/
+lemma histOutputMeasure_mem_stopSet_and_mem_eq_lintegral [IsProbabilityMeasure P]
+    {env : Environment 𝓞 𝓐 𝓨} (h : IsAlgEnvSeq O X Y A.alg env P) {s : Set 𝓓}
+    (hs : MeasurableSet s) :
+    histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.2 ∈ s} =
+      ∫⁻ ω, A.stopSet.indicator (fun h ↦ A.output h s) (A.stoppedHist O X Y ω) ∂P := by
+  rw [← lintegral_indicator_output_eq_histOutputMeasure A env hs]
+  exact ((h.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).lintegral_comp
+    (A.measurable_indicator_output hs).aemeasurable).symm
 
 /-! ### Algorithms with a deterministic output rule -/
 
@@ -224,6 +270,42 @@ theorem measureReal_histOutputMeasure_ofStop_deterministic_le (hseq : IsAlgEnvSe
   obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 (IdentAlg.stoppedHist_mem_stopSet_iff.1 hω_stop)
   rw [IdentAlg.stoppedHist_eq_of_stoppingTime_eq hn.symm] at hω_stop hω_wrong
   exact ⟨n, (mem_stopSet_ofStop _ _ _ _).1 hω_stop, hω_wrong⟩
+
+/-- **Stopping with a wrong deterministic output, for outputs in a countable set.** Let the
+singletons of the output space be measurable. Let an algorithm stop after `n` rounds with history
+`h` if `stop n h` holds, and then output `rec n h`, an element of a countable set `r`. Along any
+algorithm-environment sequence of its sampling rule, for every set `s`, measurable or not, the
+probability that it stops with an output outside `s` is at most the probability that at some round
+`n`, the stopping rule holds and `rec n hₙ ∉ s`. -/
+theorem measureReal_histOutputMeasure_ofStop_deterministic_le_of_countable
+    [MeasurableSingletonClass 𝓓] (hseq : IsAlgEnvSeq O X Y alg env P) {r : Set 𝓓}
+    (hr : r.Countable) (hrec_mem : ∀ n h, rec n h ∈ r) (s : Set 𝓓) :
+    (histOutputMeasure (ofStop alg stop hstop fun n ↦ Kernel.deterministic (rec n) (hrec n))
+        env).real {p | p.1 ∈ (ofStop alg stop hstop fun n ↦
+          Kernel.deterministic (rec n) (hrec n)).stopSet ∧ p.2 ∉ s} ≤
+      P.real {ω | ∃ n, stop n (history O X Y n ω) ∧ rec n (history O X Y n ω) ∉ s} := by
+  set A := ofStop alg stop hstop fun n ↦ Kernel.deterministic (rec n) (hrec n)
+  -- the output is outside `r` with probability `0`, and the set `r \ s` is countable
+  have hr0 : (histOutputMeasure A env).real {p | p.2 ∉ r} = 0 := by
+    refine (measureReal_histOutputMeasure_ofStop_deterministic_eq hseq
+      (measurable_snd hr.measurableSet.compl)).trans ?_
+    exact (congrArg P.real (Set.eq_empty_of_forall_notMem fun _ ↦ not_not.2 (hrec_mem _ _))).trans
+      measureReal_empty
+  calc (histOutputMeasure A env).real {p | p.1 ∈ A.stopSet ∧ p.2 ∉ s}
+  _ ≤ (histOutputMeasure A env).real
+        ({p | p.1 ∈ A.stopSet ∧ p.2 ∉ (r \ s)ᶜ} ∪ {p | p.2 ∉ r}) := by
+      refine measureReal_mono fun p hp ↦ ?_
+      by_cases hpr : p.2 ∈ r
+      · exact Or.inl ⟨hp.1, Set.notMem_compl_iff.2 ⟨hpr, hp.2⟩⟩
+      · exact Or.inr hpr
+  _ ≤ (histOutputMeasure A env).real {p | p.1 ∈ A.stopSet ∧ p.2 ∉ (r \ s)ᶜ} := by
+      simpa only [hr0, add_zero] using measureReal_union_le (μ := histOutputMeasure A env)
+        {p | p.1 ∈ A.stopSet ∧ p.2 ∉ (r \ s)ᶜ} {p | p.2 ∉ r}
+  _ ≤ P.real {ω | ∃ n, stop n (history O X Y n ω) ∧ rec n (history O X Y n ω) ∉ (r \ s)ᶜ} :=
+      measureReal_histOutputMeasure_ofStop_deterministic_le hseq
+        (hr.mono Set.sdiff_subset).measurableSet.compl
+  _ ≤ P.real {ω | ∃ n, stop n (history O X Y n ω) ∧ rec n (history O X Y n ω) ∉ s} :=
+      measureReal_mono fun ω ⟨n, hn, hω⟩ ↦ ⟨n, hn, (Set.notMem_compl_iff.1 hω).2⟩
 
 /-- **Not stopping, or stopping with a wrong deterministic output.** Let an algorithm stop after
 `n` rounds with history `h` if `stop n h` holds, and then output `rec n h`. Along any
@@ -289,6 +371,15 @@ algorithm-environment sequence of its sampling rule in `env`. -/
 lemma StopsAS.ae_stoppingTime_ne_top (hA : StopsAS A env) (h : IsAlgEnvSeq O X Y A.alg env P) :
     ∀ᵐ ω ∂P, A.stoppingTime O X Y ω ≠ ⊤ :=
   (stopsAS_iff_ae_stoppingTime_ne_top h).1 hA
+
+omit [IsProbabilityMeasure P] in
+/-- If `A` stops almost surely in `env`, so does every algorithm `A'` with the same sampling rule
+that stops after every history after which `A` stops. -/
+lemma StopsAS.of_stopSet_subset {A' : IdentAlg 𝓞 𝓐 𝓨 𝓓} (hA : StopsAS A env)
+    (halg : A'.alg = A.alg) (hs : A.stopSet ⊆ A'.stopSet) : StopsAS A' env := by
+  rw [stopsAS_iff_ae_stoppingTime_ne_top (IT.isAlgEnvSeq_trajMeasure A'.alg env), halg]
+  filter_upwards [hA.ae_stoppingTime_ne_top (IT.isAlgEnvSeq_trajMeasure A.alg env)] with ω hω
+  exact ne_top_of_le_ne_top hω (IdentAlg.stoppingTime_le_of_stopSet_subset hs)
 
 /-- If `A` stops almost surely in `env`, its stopping time is finite with probability one along
 every algorithm-environment sequence of its sampling rule in `env`. -/

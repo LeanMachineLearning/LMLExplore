@@ -8,11 +8,12 @@ module
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 
 /-!
-# Lebesgue integrals of products and of functions of an indicator
+# Lebesgue integrals of products, of positive functions and of functions of an indicator
 
 A function `f : α → ℝ≥0∞` with `∫⁻ f ∂μ = 0` vanishes almost everywhere, so the integral of
 `f * g` vanishes for every `g`, with no measurability of `g`. This is the degenerate case of
-normalizing a density by its integral, where the normalizing constant is `0`.
+normalizing a density by its integral, where the normalizing constant is `0`. Conversely, the
+integral of a function which is almost everywhere nonzero is not `0`, for a nonzero measure.
 
 A function `g` of the indicator `s.indicator (fun _ ↦ c)` of a measurable set takes the values
 `g c` on `s` and `g 0` outside `s`, so that its integral is `g c * μ s + g 0 * μ sᶜ`, for example
@@ -22,6 +23,8 @@ for the exponential of a multiple of an indicator.
 
 * `MeasureTheory.lintegral_mul_eq_zero_of_lintegral_eq_zero`: if `∫⁻ f ∂μ = 0`, then
   `∫⁻ f * g ∂μ = 0`.
+* `MeasureTheory.lintegral_ne_zero_of_ae_ne_zero`: if `f ≠ 0` almost everywhere and `μ ≠ 0`, then
+  `∫⁻ f ∂μ ≠ 0`.
 * `MeasureTheory.lintegral_comp_indicator_const`: for a measurable set `s`,
   `∫⁻ g (s.indicator (fun _ ↦ c)) ∂μ = g c * μ s + g 0 * μ sᶜ`.
 
@@ -47,6 +50,15 @@ theorem lintegral_mul_eq_zero_of_lintegral_eq_zero (hf : AEMeasurable f μ)
     ∫⁻ a, f a * g a ∂μ = 0 := by
   rw [lintegral_eq_zero_iff' hf] at hf_zero
   rw [lintegral_congr_ae (g := 0) (hf_zero.mono fun a ha ↦ by simp [ha]), lintegral_zero_fun]
+
+/-- The integral of an almost everywhere measurable function which is almost everywhere nonzero is
+not `0`, for a nonzero measure. -/
+theorem lintegral_ne_zero_of_ae_ne_zero [NeZero μ] (hf : AEMeasurable f μ)
+    (h : ∀ᵐ a ∂μ, f a ≠ 0) : ∫⁻ a, f a ∂μ ≠ 0 := by
+  rw [Ne, lintegral_eq_zero_iff' hf]
+  intro h0
+  obtain ⟨a, ha, ha0⟩ := (h.and h0).exists
+  exact ha ha0
 
 /-- The integral of a function `g` of the indicator of a measurable set `s` with value `c` is
 `g c * μ s + g 0 * μ sᶜ`. -/
