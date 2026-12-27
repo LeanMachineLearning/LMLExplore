@@ -16,6 +16,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.Domination
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
@@ -303,9 +304,7 @@ theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure
   · rw [eintegral_dirac, ENNReal.log_le_log_iff, ENNReal.le_inv_iff_mul_le]
     simp_rw [c, ENNReal.mul_iSup]
     refine iSup₂_le fun P hP ↦ ?_
-    calc X x * P {x} = ∫⁻ ω in {x}, X ω ∂P := (lintegral_singleton _ _).symm
-    _ ≤ ∫⁻ ω, X ω ∂P := setLIntegral_le_lintegral _ _
-    _ ≤ 1 := hX.lintegral_le_one hP
+    exact (mul_measure_singleton_le_lintegral X x).trans (hX.lintegral_le_one hP)
   · -- the e-variable `𝟙{x} / c` attains the bound
     have hX : IsEVar (({x} : Set Ω).indicator fun _ ↦ c⁻¹) S := by
       refine ⟨measurable_const.indicator (measurableSet_singleton x), fun P hP ↦ ?_⟩
