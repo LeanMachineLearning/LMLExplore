@@ -550,7 +550,7 @@ theorem measure_exists_lintegral_min_div_le_le (hM : IsENNSupermartingale M ℱ 
       ≤ P {ω | ∃ n ≥ m, c ≤ M n ω} := measure_mono hsub
     _ ≤ (∫⁻ ω, min (M m ω) c ∂P) / c := by
       simpa using hM.measure_inter_exists_le_le hP hc0 hc (m := m) MeasurableSet.univ
-    _ = ∫⁻ ω, min (M m ω / c) 1 ∂P := lintegral_min_const_div _ hc0 hc
+    _ = ∫⁻ ω, min (M m ω / c) 1 ∂P := lintegral_min_const_div _ hc0
     _ ≤ α := hcα
 
 end IsENNSupermartingale

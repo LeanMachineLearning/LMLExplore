@@ -41,7 +41,7 @@ import LMLExplore.Topology.Semicontinuity.ENNReal
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
 * `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
   the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
-* `MeasureTheory.lintegral_min_const_div`: for `0 < c < ∞`, the integral of `min f c` divided by `c`
+* `MeasureTheory.lintegral_min_const_div`: for `c ≠ 0`, the integral of `min f c` divided by `c`
   is the integral of `min (f / c) 1`, with no measurability assumption.
 * `MeasureTheory.lintegral_min_div_zero`, `MeasureTheory.lowerSemicontinuous_lintegral_min_div`: for
   an almost everywhere measurable `f`, the integral of `min (f / c) 1` is lower semicontinuous in
@@ -273,9 +273,12 @@ section MinDiv
 
 variable {f : α → ℝ≥0∞}
 
-/-- For a level `0 < c < ∞`, the integral of `min f c` divided by `c` is that of `min (f / c) 1`. -/
-theorem lintegral_min_const_div (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) :
+/-- For a level `c ≠ 0`, finite or not, the integral of `min f c` divided by `c` is that of
+`min (f / c) 1`. -/
+theorem lintegral_min_const_div (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc0 : c ≠ 0) :
     (∫⁻ x, min (f x) c ∂μ) / c = ∫⁻ x, min (f x / c) 1 ∂μ := by
+  rcases eq_or_ne c ∞ with rfl | hc
+  · simp
   rw [← lintegral_div_const _ hc0]
   have hmono : Monotone fun a : ℝ≥0∞ ↦ a / c := fun _ _ h ↦ ENNReal.div_le_div_right h c
   exact lintegral_congr fun x ↦ by rw [hmono.map_min, ENNReal.div_self hc0 hc]
