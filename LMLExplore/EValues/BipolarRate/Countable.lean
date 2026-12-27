@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.EValues.BipolarRate.GeneralizedNullLaws
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 
 /-!
 # The bipolar rate on a countable alphabet

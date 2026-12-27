@@ -7,7 +7,9 @@ module
 
 public import Mathlib.Basic.Real.ENatENNReal
 public import Mathlib.Data.ENat.Basic
+public import Mathlib.Data.Finset.Range
 import Mathlib.Data.Nat.Cast.WithTop
+import Mathlib.Order.SuccPred.ENat
 
 /-!
 # Extended natural numbers and natural numbers
@@ -33,13 +35,16 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
 * `ENat.toENNReal_withTop_sub`: `ENat.toENNReal (s - t) = ENat.toENNReal s - ENat.toENNReal t` for
   `s t : WithTop ℕ`.
 * `WithTop.untopA_natCast`, `WithTop.natCast_untopA`: `WithTop.untopA` inverts the cast
-  `ℕ → WithTop ℕ` on finite values.
+  `ℕ → WithTop ℕ` on finite values, on which it is `ENat.toNat` (`WithTop.untopA_eq_toNat`).
 * `WithTop.natCast_untopA_le_toENNReal`: the cast of `t.untopA` to `ℝ≥0∞` is at most
   `ENat.toENNReal t`, for every `t : WithTop ℕ`.
+* `WithTop.one_le_iff_ne_zero`: an element of `WithTop ℕ` is at least `1` iff it is not `0`.
 * `WithTop.ne_top_of_le_natCast`: an element below the cast of a natural number is finite.
 * `WithTop.exists_eq_natCast_of_ne_top`, `WithTop.exists_eq_natCast_of_forall_ne_top`: a finite
   element of `WithTop ℕ` is the cast of a natural number, and a function with finite values in
   `WithTop ℕ` is the cast of a function with values in `ℕ`.
+* `WithTop.setOf_natCast_lt_eq_coe_range`: for a finite `x : WithTop ℕ`, the set of the natural
+  numbers `t < x` is `Finset.range (ENat.toNat x)`.
 
 ## Implementation notes
 
@@ -125,12 +130,22 @@ theorem untopA_natCast (n : ℕ) : (n : WithTop ℕ).untopA = n := by
 theorem natCast_untopA {x : WithTop ℕ} (hx : x ≠ ⊤) : (x.untopA : WithTop ℕ) = x := by
   rw [Nat.cast_withTop, untopA_eq_untop hx, coe_untop]
 
+/-- The value `x.untopA` of a finite `x : WithTop ℕ` is `ENat.toNat x`. -/
+theorem untopA_eq_toNat {x : WithTop ℕ} (hx : x ≠ ⊤) : x.untopA = ENat.toNat x := by
+  rw [← ENat.toNat_withTop_natCast x.untopA, natCast_untopA hx]
+
 /-- The value `t.untopA` of `t : WithTop ℕ`, cast to `ℝ≥0∞`, is at most `ENat.toENNReal t`. -/
 theorem natCast_untopA_le_toENNReal (t : WithTop ℕ) : (t.untopA : ℝ≥0∞) ≤ ENat.toENNReal t := by
   rcases eq_or_ne t ⊤ with rfl | ht
   · exact le_top.trans_eq ENat.toENNReal_top.symm
   · rw [← ENat.toENNReal_withTop_natCast]
     exact ENat.toENNReal_le.2 (natCast_untopA ht).le
+
+/-- An element of `WithTop ℕ` is at least `1` iff it is not `0`. This is `Order.one_le_iff_ne_zero`
+with the order, `0` and `1` of `WithTop ℕ`, as in the values of a random time: `ℕ∞` unfolds to
+`WithTop ℕ`, on which the instance `SuccAddOrder` of `ℕ∞` is not found. -/
+theorem one_le_iff_ne_zero {x : WithTop ℕ} : 1 ≤ x ↔ x ≠ 0 :=
+  Order.one_le_iff_ne_zero (α := ℕ∞)
 
 /-- An element of `WithTop α` below the cast `(n : WithTop α)` of a natural number is finite. -/
 theorem ne_top_of_le_natCast {α : Type*} [AddMonoidWithOne α] [PartialOrder α] {x : WithTop α}
@@ -142,6 +157,14 @@ theorem ne_top_of_le_natCast {α : Type*} [AddMonoidWithOne α] [PartialOrder α
 rewrites terms of type `WithTop ℕ`. -/
 theorem exists_eq_natCast_of_ne_top {x : WithTop ℕ} (hx : x ≠ ⊤) : ∃ n : ℕ, x = n :=
   ⟨x.untopA, (natCast_untopA hx).symm⟩
+
+/-- For a finite `x : WithTop ℕ`, the set of the natural numbers `t < x` is
+`Finset.range (ENat.toNat x)`. -/
+theorem setOf_natCast_lt_eq_coe_range {x : WithTop ℕ} (hx : x ≠ ⊤) :
+    {t : ℕ | (t : WithTop ℕ) < x} = Finset.range (ENat.toNat x) := by
+  obtain ⟨n, rfl⟩ := exists_eq_natCast_of_ne_top hx
+  ext t
+  simp
 
 /-- A function with finite values in `WithTop ℕ` is the cast of a function with values in `ℕ`. -/
 theorem exists_eq_natCast_of_forall_ne_top {α : Type*} {f : α → WithTop ℕ} (h : ∀ a, f a ≠ ⊤) :

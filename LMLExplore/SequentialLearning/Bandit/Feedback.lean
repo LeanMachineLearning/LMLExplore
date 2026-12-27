@@ -9,6 +9,7 @@ public import LMLExplore.Probability.ConditionalProbability
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Moments.SubGaussian.Conditional
 public import LMLExplore.SequentialLearning.Algorithm
+public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Martingale.Hoeffding
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
@@ -37,12 +38,15 @@ This is how the observations of an algorithm that commits to a sequence of arms 
 a phase of a phased-elimination algorithm, are analyzed: given the information at the start of the
 block, the block is a sample from the product of the laws of its arms.
 
-**Concentration around the conditional means.** Given the past and the action `A k` of round
-`k`, a function `g k (A k, Y k)` of the action and the feedback has conditional mean
-`∫ y, g k (A k, y) ∂(ν (A k))`. For bounded functions, the deviations from these conditional means
-are martingale differences, and the Azuma–Hoeffding inequality bounds their sum. This compares a
-quantity realized along the run with its version averaged over the feedbacks given the actions,
-such as a regret at the realized feedbacks with a pseudo-regret.
+**Conditional means.** Given the past and the action `A k` of round `k`, the feedback has
+conditional law `ν (A k)`, and a function `g (A k, Y k)` of the action and the feedback, integrable
+or with values in `[0, ∞]`, has conditional mean `∫ y, g (A k, y) ∂(ν (A k))`.
+
+**Concentration around the conditional means.** For bounded functions `g k (A k, Y k)`, the
+deviations from their conditional means are martingale differences, and the Azuma–Hoeffding
+inequality bounds their sum. This compares a quantity realized along the run with its version
+averaged over the feedbacks given the actions, such as a regret at the realized feedbacks with a
+pseudo-regret.
 
 **Maximal inequalities after a given round, on an event of the past.** Let `f a` be a function of
 the feedback of the arm `a`, and `F` an event known when the action of round `u` is chosen. Along a
@@ -64,9 +68,15 @@ the case `f a y = w a * (y - m a)`.
 * `Learning.IsAlgEnvSeq.lintegral_mul_comp_feedback_bandit`: for `Z ≥ 0` known when the action of
   round `n` is chosen, with the actions of the block predetermined where `Z ≠ 0`,
   `∫ Z G(Y_n, …, Y_{n+L-1}) = ∫ Z * ∫ G d(⊗_j ν (a j))`.
+* `Learning.IsAlgEnvSeq.hasCondLaw_feedback_bandit`: given the past and the action of round `n`,
+  the feedback of round `n` has conditional law `ν (A n)`.
 * `Learning.IsAlgEnvSeq.condExp_comp_action_feedback_bandit`: the conditional expectation of
   `g (A n, Y n)`, with values in a Banach space, given the past and the action of round `n` is
-  `∫ y, g (A n, y) ∂(ν (A n))`.
+  `∫ y, g (A n, y) ∂(ν (A n))`. On an event `F` known when the action of round `n` is chosen, only
+  `𝟙_F g (A n, Y n)` has to be integrable:
+  `Learning.IsAlgEnvSeq.condExp_indicator_comp_action_feedback_bandit`.
+* `Learning.IsAlgEnvSeq.condLExp_comp_action_feedback_bandit`: for `g ≥ 0`, without integrability,
+  the conditional expectation of `g (A n, Y n)` is `∫⁻ y, g (A n, y) ∂(ν (A n))`.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit`: for `g k` with values in
   `[a k, b k]`, the Azuma–Hoeffding bound
   `P(ε ≤ |∑ k < n, (∫ y, g k (A k, y) ∂(ν (A k)) - g k (A k, Y k))|)
@@ -248,29 +258,78 @@ theorem IsAlgEnvSeq.lintegral_mul_comp_feedback_bandit [IsFiniteMeasure P]
       lintegral_iSup (fun k ↦ (hf k).mono hle le_rfl) hmono, ENNReal.iSup_mul]
     exact iSup_congr fun k ↦ hf' k (hfa' k)
 
-/-! ### Concentration around the conditional means -/
+/-! ### Conditional means given the past and the action of the round -/
+
+/-- **Conditional law of the feedback of a stochastic bandit.** Along a run against the stochastic
+bandit `Environment.bandit ν`, under a finite measure, the feedback of round `n` has conditional law
+`ν (A n)` given the past and the action of round `n`. -/
+lemma IsAlgEnvSeq.hasCondLaw_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) :
+    HasCondLaw (Y n) (fun ω ↦ ν (A n ω)) (h.filtrationAction n) P := by
+  simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback n
+
+/-- **Conditional mean of a function of the action and the feedback, on an event of the past.**
+Along a run against the stochastic bandit `Environment.bandit ν`, under a finite measure, let `F` be
+an event known when the action of round `n` is chosen, and let `g`, with values in a Banach space,
+be strongly measurable, such that `𝟙_F g (A n, Y n)` is integrable. Then the conditional expectation
+of `𝟙_F g (A n, Y n)` given the past and the action of round `n` is
+`𝟙_F ∫ y, g (A n, y) ∂(ν (A n))`. -/
+theorem IsAlgEnvSeq.condExp_indicator_comp_action_feedback_bandit [IsFiniteMeasure P]
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {n : ℕ} {F : Set Ω}
+    (hF : MeasurableSet[h.filtrationAction n] F) {g : 𝓐 × 𝓨 → E} (hg : StronglyMeasurable g)
+    (hint : Integrable (F.indicator fun ω ↦ g (A n ω, Y n ω)) P) :
+    P[F.indicator fun ω ↦ g (A n ω, Y n ω) | h.filtrationAction n] =ᵐ[P]
+      F.indicator fun ω ↦ ∫ y, g (A n ω, y) ∂(ν (A n ω)) := by
+  have hX : Measurable fun ω ↦ ((history O A Y n ω, O n ω), A n ω) :=
+    ((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n)
+  -- the feedback has conditional law `ν (A n)` given the past and the action
+  have hcd := h.hasCondDistrib_feedback n
+  rw [feedback_bandit] at hcd
+  rw [h.filtrationAction_eq_comap] at hF ⊢
+  obtain ⟨B, hB, rfl⟩ := hF
+  -- `𝟙_F g (A n, Y n)` is a function of the past, the action and the feedback
+  set G : ((Hist Unit 𝓐 𝓨 n × Unit) × 𝓐) × 𝓨 → E :=
+    (Prod.fst ⁻¹' B).indicator fun z ↦ g (z.1.2, z.2) with hG
+  have hGm : StronglyMeasurable G :=
+    (hg.comp_measurable (measurable_fst.snd.prodMk measurable_snd)).indicator (measurable_fst hB)
+  filter_upwards [hcd.condExp_prod_ae_eq_integral hX
+    ((hcd.integrable_comp_prodMk_iff hGm.aestronglyMeasurable).1 hint)] with ω hω
+  refine hω.trans ?_
+  by_cases hωB : ((history O A Y n ω, O n ω), A n ω) ∈ B <;>
+    simp [hG, Set.indicator, hωB, Kernel.prodMkLeft_apply]
 
 /-- **Conditional mean of a function of the action and the feedback.** Along a run against the
-stochastic bandit `Environment.bandit ν`, given the past and the action of round `n`, the
-function `g (A n, Y n)` of the action and the feedback of round `n`, with values in a Banach space,
-has conditional expectation `∫ y, g (A n, y) ∂(ν (A n))`. -/
+stochastic bandit `Environment.bandit ν`, under a finite measure, let `g`, with values in a Banach
+space, be strongly measurable, such that `g (A n, Y n)` is integrable. Given the past and the action
+of round `n`, the function `g (A n, Y n)` of the action and the feedback of round `n` has
+conditional expectation `∫ y, g (A n, y) ∂(ν (A n))`. -/
 theorem IsAlgEnvSeq.condExp_comp_action_feedback_bandit [IsFiniteMeasure P]
     {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → E}
     (hg : StronglyMeasurable g) (hint : Integrable (fun ω ↦ g (A n ω, Y n ω)) P) :
     P[fun ω ↦ g (A n ω, Y n ω) | h.filtrationAction n] =ᵐ[P]
       fun ω ↦ ∫ y, g (A n ω, y) ∂(ν (A n ω)) := by
-  have hX : Measurable fun ω ↦ ((history O A Y n ω, O n ω), A n ω) :=
-    ((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n)
-  -- the feedback has conditional law `ν (A n)` given the past and the action
-  have hcd := h.hasCondDistrib_feedback n
-  rw [feedback_bandit] at hcd
-  have hg' : StronglyMeasurable fun z : ((Hist Unit 𝓐 𝓨 n × Unit) × 𝓐) × 𝓨 ↦ g (z.1.2, z.2) :=
-    hg.comp_measurable (measurable_fst.snd.prodMk measurable_snd)
-  rw [h.filtrationAction_eq_comap]
-  filter_upwards [hcd.condExp_prod_ae_eq_integral hX
-    ((hcd.integrable_comp_prodMk_iff hg'.aestronglyMeasurable).1 hint)] with ω hω
-  rw [hω, Kernel.prodMkLeft_apply]
+  simpa only [Set.indicator_univ] using
+    h.condExp_indicator_comp_action_feedback_bandit (F := .univ) .univ hg (by simpa using hint)
+
+/-- **Conditional mean of a nonnegative function of the action and the feedback.** Along a run
+against the stochastic bandit `Environment.bandit ν`, under a finite measure, let `g`, with values
+in `[0, ∞]`, be measurable. Given the past and the action of round `n`, the function `g (A n, Y n)`
+of the action and the feedback of round `n` has conditional expectation
+`∫⁻ y, g (A n, y) ∂(ν (A n))`, in the sense of `condLExp`. -/
+theorem IsAlgEnvSeq.condLExp_comp_action_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → ℝ≥0∞}
+    (hg : Measurable g) :
+    P⁻[fun ω ↦ g (A n ω, Y n ω) | h.filtrationAction n] =ᵐ[P]
+      fun ω ↦ ∫⁻ y, g (A n ω, y) ∂(ν (A n ω)) := by
+  have hA := h.adapted_action_filtrationAction n
+  refine (ae_eq_condLExp (h.filtrationAction.le n) P _
+    ((hg.lintegral_kernel_prod_right' (κ := ν)).comp hA) fun s hs ↦ ?_).symm
+  exact ((h.hasCondLaw_feedback_bandit n).setLIntegral_comp (g := fun ω y ↦ g (A n ω, y))
+    (h.filtrationAction.le n) (hg.comp ((hA.comp measurable_fst).prodMk measurable_snd)) hs).symm
+
+/-! ### Concentration around the conditional means -/
 
 /-- **Azuma–Hoeffding inequality for the feedbacks of a stochastic bandit.** Along a run against
 `Environment.bandit ν`, let `g k` be measurable with values in `[a k, b k]`. Then for `ε ≥ 0`, the
@@ -350,12 +409,9 @@ the past and the action of round `n`. -/
 theorem IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit [IsFiniteMeasure P]
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → ℝ≥0∞}
     (hg : Measurable g) (hg1 : ∀ a, ∫⁻ y, g (a, y) ∂(ν a) ≤ 1) :
-    IsCondEVar (fun ω ↦ g (A n ω, Y n ω)) (h.filtrationAction n) {P} := by
-  -- the feedback has conditional law `ν (A n)` given the past and the action
-  have hκ : HasCondLaw (Y n) (fun ω ↦ ν (A n ω)) (h.filtrationAction n) P := by
-    simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback n
-  exact hκ.isCondEVar_comp (r := fun ω y ↦ g (A n ω, y)) (h.filtrationAction.le n)
-    (h.measurable_feedback n)
+    IsCondEVar (fun ω ↦ g (A n ω, Y n ω)) (h.filtrationAction n) {P} :=
+  (h.hasCondLaw_feedback_bandit n).isCondEVar_comp (r := fun ω y ↦ g (A n ω, y))
+    (h.filtrationAction.le n) (h.measurable_feedback n)
     (hg.comp (((h.adapted_action_filtrationAction n).comp measurable_fst).prodMk measurable_snd))
     (ae_of_all _ fun ω ↦ hg1 (A n ω))
 
