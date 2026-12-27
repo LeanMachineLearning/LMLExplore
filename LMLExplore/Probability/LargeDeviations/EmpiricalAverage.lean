@@ -14,6 +14,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.Pi
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.ProductMeasure
+import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.MeasureTheory.Measure.Tight
 import TauCeti.Probability.StrongLaw
 
