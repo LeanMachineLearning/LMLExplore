@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Process.WordProb
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Algebra.Order.Antidiag.FinsuppEquiv
 import LMLExplore.MeasureTheory.Measure.Weighted
+import LMLExplore.Probability.Kernel.Basic
 
 /-!
 # Laplace's rule for Markov chains of any order
@@ -334,21 +335,20 @@ variable (α) in
 /-- The conditional law of the letter `t` given the first `t` letters under Laplace's rule for
 Markov chains of order `k`. The predictor reads the word `u` of the first `t` letters off a sequence
 that starts with `u`. -/
-private noncomputable def laplaceMarkovKernel (k t : ℕ) : Kernel (Fin t → α) α where
-  toFun u := weightedMeasure (laplaceMarkovPredictor k t (padSeq (Classical.arbitrary α) u))
-  measurable' := .of_discrete
+private noncomputable def laplaceMarkovKernel (k t : ℕ) : Kernel (Fin t → α) α :=
+  Kernel.ofFunOfCountable fun u ↦
+    weightedMeasure (laplaceMarkovPredictor k t (padSeq (Classical.arbitrary α) u))
 
 private instance (k t : ℕ) : IsMarkovKernel (laplaceMarkovKernel α k t) :=
-  ⟨fun _ ↦ isProbabilityMeasure_weightedMeasure (laplaceMarkovPredictor_mem_simplex k t _)⟩
+  have (u : Fin t → α) := isProbabilityMeasure_weightedMeasure
+    (laplaceMarkovPredictor_mem_simplex k t (padSeq (Classical.arbitrary α) u))
+  Kernel.isMarkovKernel_ofFunOfCountable _
 
 private lemma laplaceMarkovKernel_initSeg_singleton (k t : ℕ) (x : ℕ → α) (a : α) :
     laplaceMarkovKernel α k t (initSeg t x) {a} =
       ENNReal.ofReal (laplaceMarkovPredictor k t x a) := by
-  -- the value of the kernel, by definition
-  have h : laplaceMarkovKernel α k t (initSeg t x) =
-      weightedMeasure (laplaceMarkovPredictor k t (padSeq (Classical.arbitrary α) (initSeg t x))) :=
-    rfl
-  rw [h, weightedMeasure_singleton, dependsOn_laplaceMarkovPredictor k t fun i hi ↦ ?_]
+  rw [laplaceMarkovKernel, Kernel.ofFunOfCountable_apply, weightedMeasure_singleton,
+    dependsOn_laplaceMarkovPredictor k t fun i hi ↦ ?_]
   rw [padSeq_of_lt _ _ (Set.mem_Iio.1 hi), initSeg_apply]
 
 variable (α) in
