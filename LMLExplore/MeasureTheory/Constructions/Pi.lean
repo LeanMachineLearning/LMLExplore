@@ -235,6 +235,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.Measure.measurable_pi_update_dirac`: the product in which the factor `i` is
   replaced by the point mass at `x` depends measurably on `x`.
+* `MeasureTheory.Measure.map_update_prod_pi`: replacing the coordinate `x i` of a sample of
+  `Measure.pi μ` by `g (x i, y)`, with an independent `y` of law `ν`, replaces the factor `μ i` by
+  the law of `g` under `(μ i).prod ν`.
 * `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
   integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
@@ -269,6 +272,9 @@ measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definiti
 `MeasureTheory.ae_pi_map_apply_eq_zero` is adapted from `ae_pi_map_randomDyadicMap_eq_zero` in
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/RandomDyadicMap.lean` of the same project at
 the same commit, stated there for one random map of `ℝ` and the Lebesgue measure.
+`MeasureTheory.Measure.map_update_prod_pi` generalizes `Measure.map_add_single_prod_pi` in
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Pi.lean` of the same project at
+the same commit, stated there for the sum with an independent variable.
 
 ## References
 
@@ -1076,6 +1082,44 @@ lemma lintegral_lintegral_pi_update_dirac (ν : Measure (Ω i)) [IsFiniteMeasure
   refine (Measure.pi_eq fun s hs ↦ ?_).symm
   simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, h_box, dirac_apply' _ (hs i)]
   rw [lintegral_mul_const _ (measurable_one.indicator (hs i)), lintegral_indicator_one (hs i)]
+
+/-- **Transforming one coordinate with an independent variable.** For finite measures `μ j` and
+`ν`, replacing the coordinate `x i` of `x` by `g (x i, y)`, for `(x, y)` of law
+`(Measure.pi μ).prod ν`, gives the product in which the factor `i` is the law of `g` under
+`(μ i).prod ν`. -/
+lemma map_update_prod_pi {𝓩 : Type*} [MeasurableSpace 𝓩] (ν : Measure 𝓩) [IsFiniteMeasure ν]
+    {g : Ω i × 𝓩 → Ω i} (hg : Measurable g) :
+    ((Measure.pi μ).prod ν).map (fun q ↦ Function.update q.1 i (g (q.1 i, q.2))) =
+      Measure.pi (Function.update μ i (((μ i).prod ν).map g)) := by
+  have hm : Measurable fun q : (∀ j, Ω j) × 𝓩 ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
+    measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
+  refine (Measure.pi_eq fun s hs ↦ ?_).symm
+  have h_pre (y : 𝓩) : (fun x ↦ (x, y)) ⁻¹' ((fun q : (∀ j, Ω j) × 𝓩 ↦
+      Function.update q.1 i (g (q.1 i, q.2))) ⁻¹' Set.univ.pi s) =
+        Set.univ.pi (Function.update s i ((fun x ↦ g (x, y)) ⁻¹' s i)) := by
+    ext x
+    simp only [Set.mem_preimage, Set.mem_univ_pi]
+    refine forall_congr' fun j ↦ ?_
+    rcases eq_or_ne j i with rfl | hj <;> simp [*]
+  -- the masses of the boxes, with the factor `i` apart
+  have h_box (ρ : Measure (Ω i)) (A : Set (Ω i)) :
+      ∏ j, Function.update μ i ρ j (Function.update s i A j) =
+        ρ A * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self, Function.update_self]
+    congr 1
+    refine Finset.prod_congr rfl fun j hj ↦ ?_
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hj),
+      Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+  have h1 (A : Set (Ω i)) : ∏ j, μ j (Function.update s i A j) =
+      μ i A * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
+    simpa using h_box (μ i) A
+  have h2 (ρ : Measure (Ω i)) : ∏ j, Function.update μ i ρ j (s j) =
+      ρ (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
+    simpa using h_box ρ (s i)
+  rw [map_apply hm (.univ_pi hs), prod_apply_symm (hm (.univ_pi hs)), h2, map_apply hg (hs i),
+    prod_apply_symm (hg (hs i))]
+  simp_rw [h_pre, Measure.pi_pi, h1]
+  exact lintegral_mul_const _ (measurable_measure_prodMk_right (hg (hs i)))
 
 end Update
 

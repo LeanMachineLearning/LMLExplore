@@ -42,6 +42,8 @@ surely at least both.
   only if the maximum is not Gaussian.
 * `ProbabilityTheory.HasGaussianLaw.integral_max`: the mean of the maximum of two jointly Gaussian
   variables of mean `m` is `m + s / √(2π)`, where `s²` is the variance of their difference.
+* `ProbabilityTheory.integral_max_zero_gaussianReal`: the mean of the positive part of a centered
+  Gaussian variable of variance `v` is `√(v / (2π))`.
 * `ProbabilityTheory.integral_iSup_multivariateGaussian_eq_zero_iff`: the maximum of the coordinates
   has mean `0` under a centered multivariate Gaussian law if and only if the coordinates are almost
   surely equal.
@@ -65,6 +67,7 @@ The results on variables that are at most a Gaussian variable are adapted from
 public section
 
 open MeasureTheory Real
+open scoped NNReal
 
 namespace ProbabilityTheory
 
@@ -180,6 +183,17 @@ theorem integral_max (hYZ : HasGaussianLaw (fun ω ↦ (Y ω, Z ω)) P) (hY : P[
   ring
 
 end HasGaussianLaw
+
+/-- The mean of the positive part of a centered Gaussian variable of variance `v` is
+`√(v / (2π))`. -/
+theorem integral_max_zero_gaussianReal (v : ℝ≥0) :
+    ∫ x, max x 0 ∂gaussianReal 0 v = √(v / (2 * π)) := by
+  have h : HasGaussianLaw (fun x : ℝ ↦ (x, (0 : ℝ))) (gaussianReal 0 v) :=
+    IsGaussian.hasGaussianLaw_id.map_of_measurable (ContinuousLinearMap.inl ℝ ℝ ℝ) (by fun_prop)
+  have hsub : (fun x : ℝ ↦ x) - (fun _ ↦ 0) = id := by
+    ext x
+    simp
+  simpa [hsub] using h.integral_max (m := 0) (by simp) (by simp)
 
 /-- **The mean of the maximum of a centered Gaussian vector** is zero exactly when its coordinates
 are almost surely equal. The matrix `S` is arbitrary: `multivariateGaussian 0 S` is the Dirac
