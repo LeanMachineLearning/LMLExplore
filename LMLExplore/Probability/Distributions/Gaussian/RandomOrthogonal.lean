@@ -14,7 +14,7 @@ import LMLExplore.Analysis.SpecialFunctions.JapaneseBracket
 import LMLExplore.Analysis.SpecialFunctions.Pow.Real
 import LMLExplore.MeasureTheory.Function.SpecialFunctions.Projection
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.Distributions.Gaussian.Density
 import LMLExplore.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.Probability.Distributions.Gaussian.Projection

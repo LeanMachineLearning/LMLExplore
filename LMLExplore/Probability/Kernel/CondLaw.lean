@@ -52,6 +52,8 @@ with `id` the identity of `Ω` into `(Ω, m)`.
   on `m`.
 * `ProbabilityTheory.HasCondLaw.measure_inter_preimage`: the identity on `m`-measurable
   rectangles, `P (s ∩ X ⁻¹' t) = ∫⁻ ω in s, κ ω t ∂P`.
+* `ProbabilityTheory.HasCondLaw.map_restrict_eq_smul`: on an event `s` of `m` where the conditional
+  law is almost everywhere equal to a measure `ν`, the law of `X` is `P s • ν`.
 * `ProbabilityTheory.HasCondDistrib.hasCondLaw`,
   `ProbabilityTheory.hasCondDistrib_id_iff_hasCondLaw`: under an s-finite measure, a conditional
   distribution given the identity of `Ω` into `(Ω, m)` is a conditional law given `m`, and
@@ -311,6 +313,19 @@ theorem HasCondLaw.measure_inter_preimage (h : HasCondLaw X κ m P) (hm : m ≤ 
   rw [← h', inter_comm, ← Measure.restrict_apply' (hm s hs),
     ← lintegral_indicator_one₀ (hX.restrict.nullMeasurableSet_preimage ht)]
   simp only [← indicator_comp_right, Pi.one_comp]
+
+/-- **The law of a random variable on an event where its conditional law is constant.** If `κ` is a
+conditional law of `X` given `m` and is almost everywhere equal to the measure `ν` on an event `s`
+of `m`, then the law of `X` under the restriction of `P` to `s` is `P s • ν`. -/
+theorem HasCondLaw.map_restrict_eq_smul (h : HasCondLaw X κ m P) (hm : m ≤ mΩ)
+    (hX : AEMeasurable X P) {s : Set Ω} (hs : MeasurableSet[m] s) {ν : Measure 𝓧}
+    (hκ : ∀ᵐ ω ∂P, ω ∈ s → κ ω = ν) :
+    (P.restrict s).map X = P s • ν := by
+  ext t ht
+  rw [Measure.map_apply_of_aemeasurable hX.restrict ht, Measure.restrict_apply' (hm s hs),
+    inter_comm, h.measure_inter_preimage hm hX hs ht,
+    setLIntegral_congr_fun_ae (hm s hs) (hκ.mono fun ω hω hωs ↦ congrArg (· t) (hω hωs)),
+    setLIntegral_const, smul_apply, smul_eq_mul, mul_comm]
 
 /-- **Conditional distributions given a σ-algebra are conditional laws.** If a kernel `κ` from
 `(Ω, m)` is a conditional distribution of `X` given `m` (Mathlib's `HasCondDistrib`, given the
