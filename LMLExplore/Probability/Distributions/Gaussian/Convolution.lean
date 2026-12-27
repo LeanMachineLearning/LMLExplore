@@ -48,8 +48,8 @@ For a finite measure `π` on `ℝ` and `v : ℝ≥0`:
 * `ProbabilityTheory.conv_gaussianReal_eq_withDensity`: `gaussianConvPDFReal π v` is the density of
   `π ∗ gaussianReal 0 v` with respect to Lebesgue measure, for `v ≠ 0`.
 * `ProbabilityTheory.gaussianConvPDFReal_pos`, `ProbabilityTheory.contDiff_gaussianConvPDFReal`:
-  this density is positive everywhere for `v ≠ 0` and `π ≠ 0`, and it is of class `C^n` for every
-  `n`, `n = ω` included: it is analytic.
+  this function is positive everywhere for `v ≠ 0` and `π ≠ 0`, and it is of class `C^n` for every
+  `n`, `n = ω` included: it is analytic. For `v = 0` it is the zero function.
 * `ProbabilityTheory.gaussianPosterior_ae_eq_posterior`: for `v ≠ 0` and a finite kernel `κ` with
   `κ θ = gaussianReal θ v` for `π`-almost every `θ`, `gaussianPosterior π v` is equal to Mathlib's
   posterior `κ†π` at almost every observation, for the law `κ ∘ₘ π` of the observation, which is
@@ -60,8 +60,9 @@ For a finite measure `π` on `ℝ` and `v : ℝ≥0`:
 * `ProbabilityTheory.logConcave_ofReal_gaussianConvPDFReal_iff_variance_le`: for `v ≠ 0`, the
   density is log-concave if and only if the posterior variance is at most `v` at every `x`.
 * `ProbabilityTheory.logConcave_ofReal_gaussianConvPDFReal`,
-  `ProbabilityTheory.variance_id_gaussianPosterior_le_of_hasPrekopaLeindler`: both hold when `π` has
-  the Prékopa–Leindler property (for `v ≠ 0` for the variance).
+  `ProbabilityTheory.variance_id_gaussianPosterior_le_of_hasPrekopaLeindler`: when `π` has the
+  Prékopa–Leindler property, `gaussianConvPDFReal π v` is log-concave, and for `v ≠ 0` the posterior
+  variance is at most `v` at every `x`.
 
 ## Implementation notes
 
@@ -285,8 +286,9 @@ theorem gaussianPosterior_eq_tilted (π : Measure ℝ) [IsFiniteMeasure π] (v :
   rw [neg_zero_sub_sq_div_add_eq, ← tilted_tilted hx, tilted_const] at h0
   simpa only [gaussianPosterior_apply] using h0.symm
 
-/-- For a finite measure `π`, the density of `π ∗ 𝒩(0, v)` at `x` is, up to a Gaussian factor, the
-moment generating function at `x / v` of the posterior law at `0`. -/
+/-- For a finite measure `π`, the function `gaussianConvPDFReal π v`, which is the density of
+`π ∗ 𝒩(0, v)` for `v ≠ 0`, is at `x`, up to a Gaussian factor, the moment generating function at
+`x / v` of the posterior law at `0`. For `v = 0` both sides are zero. -/
 theorem gaussianConvPDFReal_eq_mul_mgf (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0) (x : ℝ) :
     gaussianConvPDFReal π v x = gaussianConvPDFReal π v 0 * Real.exp (-(x ^ 2 / (2 * v))) *
       mgf id (gaussianPosterior π v 0) (x / v) := by
@@ -300,7 +302,9 @@ theorem gaussianConvPDFReal_eq_mul_mgf (π : Measure ℝ) [IsFiniteMeasure π] (
   field_simp
 
 /-- **A convolution with a Gaussian law has a smooth density**: for a finite measure `π`, the
-density of `π ∗ 𝒩(0, v)` is of class `C^n` for every `n`. For `n = ω` it is analytic. -/
+function `gaussianConvPDFReal π v`, which is the density of `π ∗ 𝒩(0, v)` for `v ≠ 0`, is of class
+`C^n` for every `n`. For `n = ω` it is analytic. For `v = 0` it is the zero function, and the
+statement is trivial. -/
 @[fun_prop]
 theorem contDiff_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0) {n : ℕ∞ω} :
     ContDiff ℝ n (gaussianConvPDFReal π v) := by
@@ -313,8 +317,9 @@ theorem contDiff_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] (v 
 
 /-! ### Tweedie's formula -/
 
-/-- For a nonzero finite measure `π`, the logarithm of the density of `π ∗ 𝒩(0, v)` at `x` is, up to
-a quadratic polynomial, the cumulant generating function at `x / v` of the posterior law at `0`. -/
+/-- For a nonzero finite measure `π`, the logarithm of `gaussianConvPDFReal π v`, which is the
+density of `π ∗ 𝒩(0, v)` for `v ≠ 0`, is at `x`, up to a quadratic polynomial, the cumulant
+generating function at `x / v` of the posterior law at `0`. For `v = 0` both sides are zero. -/
 theorem log_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] [NeZero π] (v : ℝ≥0) (x : ℝ) :
     Real.log (gaussianConvPDFReal π v x) = Real.log (gaussianConvPDFReal π v 0) -
       x ^ 2 / (2 * v) + cgf id (gaussianPosterior π v 0) (x / v) := by
@@ -327,8 +332,10 @@ theorem log_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] [NeZero 
   rw [gaussianConvPDFReal_eq_mul_mgf, Real.log_mul (by positivity) hmgf.ne',
     Real.log_mul h0.ne' (by positivity), Real.log_exp, ← sub_eq_add_neg, cgf]
 
-/-- For a nonzero finite measure `π`, the derivative at `x` of the logarithm of the density of
-`π ∗ 𝒩(0, v)` is the difference between the posterior mean and `x`, divided by `v`. -/
+/-- For a nonzero finite measure `π`, the derivative at `x` of the logarithm of
+`gaussianConvPDFReal π v`, which is the density of `π ∗ 𝒩(0, v)` for `v ≠ 0`, is the difference
+between the posterior mean and `x`, divided by `v`. For `v = 0` the function and this quotient are
+zero, and the statement is trivial. -/
 theorem hasDerivAt_log_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] [NeZero π]
     (v : ℝ≥0) (x : ℝ) :
     HasDerivAt (fun y ↦ Real.log (gaussianConvPDFReal π v y))
@@ -352,7 +359,8 @@ theorem hasDerivAt_log_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure �
   ring
 
 /-- For a finite measure `π`, the derivative at `x` of the posterior mean is the posterior variance,
-divided by `v`. -/
+divided by `v`. For `v = 0` the law `gaussianPosterior π v y` does not depend on `y`, the quotient
+is zero, and the statement is trivial. -/
 theorem hasDerivAt_integral_id_gaussianPosterior (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0)
     (x : ℝ) :
     HasDerivAt (fun y ↦ ∫ θ, θ ∂gaussianPosterior π v y)
@@ -421,7 +429,9 @@ theorem logConcave_ofReal_gaussianConvPDFReal_iff_variance_le (π : Measure ℝ)
 
 /-- **A convolution of a log-concave law with a Gaussian law is log-concave**: if the finite measure
 `π` has the Prékopa–Leindler property at every weight `0 ≤ θ ≤ 1`, for instance if it has a
-log-concave density or is a Dirac mass, then the density of `π ∗ 𝒩(0, v)` is log-concave. -/
+log-concave density or is a Dirac mass, then the function `gaussianConvPDFReal π v`, which is the
+density of `π ∗ 𝒩(0, v)` for `v ≠ 0`, is log-concave. For `v = 0` it is the zero function, and the
+statement is trivial. -/
 theorem logConcave_ofReal_gaussianConvPDFReal [IsFiniteMeasure π]
     (hπ : ∀ ⦃θ : ℝ⦄, 0 ≤ θ → θ ≤ 1 → π.HasPrekopaLeindler θ) (v : ℝ≥0) :
     TauCeti.LogConcave fun x ↦ ENNReal.ofReal (gaussianConvPDFReal π v x) := by
