@@ -56,6 +56,8 @@ rejects the null as soon as the evidence exceeds `α⁻¹`.
   Ville's inequality holds exactly when overshoot, decrease and remainder vanish.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_le`: the extended Ville
   inequality from time `m` [WR23, Theorem 4.1].
+* `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_le_div_mul`: its form
+  `P (s ∩ {∃ n ≥ m, c ≤ M n}) ≤ C / c * P s` when `M m ≤ C` almost surely.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_one_le_mul_le`: the same inequality
   for `Y M` after the time `m`, with a factor `Y` known at that time; for `Y = c⁻¹`, the level `c`
   is a function of the past at the time `m`.
@@ -445,6 +447,18 @@ theorem measure_inter_exists_le_le (hM : IsENNSupermartingale M ℱ S) (hP : P �
     _ ≤ R / c := by
         rw [hZE, add_zero, hmono.measure_iUnion]
         exact iSup_le hbound
+
+/-- **The extended Ville inequality from a bounded value.** For every `ℝ≥0∞`-valued supermartingale
+under any measure, every time `m` at which `M m ≤ C` almost surely, every `ℱ m`-measurable set `s`
+and every level `0 < c < ∞`, `P (s ∩ {∃ n ≥ m, c ≤ M n}) ≤ C / c * P s`. -/
+theorem measure_inter_exists_le_le_div_mul (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
+    {c C : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (hs : MeasurableSet[ℱ m] s)
+    (hC : ∀ᵐ ω ∂P, M m ω ≤ C) :
+    P (s ∩ {ω | ∃ n ≥ m, c ≤ M n ω}) ≤ C / c * P s := by
+  refine (hM.measure_inter_exists_le_le hP hc0 hc hs).trans ?_
+  rw [← ENNReal.mul_div_right_comm, ← setLIntegral_const]
+  gcongr ?_ / _
+  exact lintegral_mono_ae ((ae_restrict_of_ae hC).mono fun ω hω ↦ (min_le_left _ _).trans hω)
 
 /-- **The extended Ville inequality with a factor known at the time `m`.** For every `ℝ≥0∞`-valued
 supermartingale `M` under any measure, every time `m`, every `ℱ m`-measurable set `s` and every

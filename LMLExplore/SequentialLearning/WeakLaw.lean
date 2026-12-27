@@ -9,7 +9,7 @@ public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.Probability.StrongLaw
 import LMLExplore.Data.Nat.Log
 import LMLExplore.Probability.StrongLaw
-import LMLExplore.SequentialLearning.BanditFeedback
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # A weak law of large numbers along bandit runs, uniform in the algorithm, and an almost sure bound

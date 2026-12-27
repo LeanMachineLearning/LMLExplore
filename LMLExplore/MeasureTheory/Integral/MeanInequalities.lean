@@ -11,14 +11,16 @@ public import Mathlib.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
-# Hölder's inequality with exponents summing to one, and Jensen's inequality for powers
+# Hölder's inequality with exponents summing to one, Cauchy–Schwarz, and Jensen's inequality
 
 Mathlib states Hölder's inequality with two exponents `p, q ≥ 0` such that `p + q = 1` for
 lower Lebesgue integrals (`ENNReal.lintegral_mul_norm_pow_le`). We record its form for Bochner
 integrals of nonnegative integrable real functions. Applied to `f = exp F` and `g = exp G`, it is
 the log-convexity of `θ ↦ ∫ exp θ`, hence the convexity of log-partition functions. Its case of a
 constant second function is Jensen's inequality for `x ↦ x ^ p`, `0 ≤ p ≤ 1`, which we state for
-lower integrals and without measurability.
+lower integrals and without measurability. Its case `p = q = 1 / 2` is the Cauchy–Schwarz
+inequality, which we state for lower integrals as `(∫⁻ h) ^ 2 ≤ (∫⁻ f) * ∫⁻ g` for functions with
+`h ^ 2 ≤ f * g`. It shows that the second moment of a probability density is at least `1`.
 
 Mathlib's form with finitely many exponents (`ENNReal.lintegral_prod_norm_pow_le`) bounds the
 integrals against a geometric mixture `μ.withDensity (∏ i ∈ s, f i ^ w i)` of measures with
@@ -39,6 +41,13 @@ vanishes exactly where such a factor does; this is extracted from the proof of
 * `MeasureTheory.lintegral_ofReal_exp_neg_mul_le_of_le`: its consequence for exponential weights,
   `∫⁻ exp (-(η * L)) ≤ exp (-(η * c))` implies `∫⁻ exp (-(η' * L)) ≤ exp (-(η' * c))` for
   `0 ≤ η' ≤ η` under a probability measure.
+* `MeasureTheory.sq_lintegral_le_lintegral_mul_lintegral`: if `h ^ 2 ≤ f * g` almost everywhere,
+  with `f` and `g` almost everywhere measurable, then `(∫⁻ h) ^ 2 ≤ (∫⁻ f) * ∫⁻ g`.
+* `MeasureTheory.sq_lintegral_mul_le_lintegral_div_mul_lintegral_mul`: the same inequality with a
+  weight, `(∫⁻ f * g) ^ 2 ≤ (∫⁻ f ^ 2 / w) * ∫⁻ w * g ^ 2`, for almost everywhere measurable
+  functions with `w` almost everywhere nonzero and `∫⁻ w * g ^ 2` finite.
+* `MeasureTheory.one_le_lintegral_withDensity_self`: for a probability measure `μ` and an almost
+  everywhere measurable `g` with `1 ≤ ∫⁻ g ∂μ`, `1 ≤ ∫⁻ g ∂μ.withDensity g`.
 * `MeasureTheory.integral_rpow_mul_rpow_le`: for `f, g ≥ 0` integrable and `p, q ≥ 0` with
   `p + q = 1`, `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`.
 * `MeasureTheory.lintegral_withDensity_prod_rpow_le`: Hölder's inequality for geometric mixtures
@@ -99,6 +108,55 @@ lemma lintegral_ofReal_exp_neg_mul_le_of_le [IsProbabilityMeasure μ] {L : α �
     ((div_le_one hη).2 hle)).trans ?_
   rw [measure_univ, ENNReal.one_rpow, mul_one]
   gcongr
+
+/-- **The Cauchy–Schwarz inequality** for lower integrals: if `h ^ 2 ≤ f * g` almost everywhere,
+with `f` and `g` almost everywhere measurable, then `(∫⁻ h) ^ 2 ≤ (∫⁻ f) * ∫⁻ g`. The function `h`
+need not be measurable. -/
+lemma sq_lintegral_le_lintegral_mul_lintegral {f g h : α → ℝ≥0∞} (hf : AEMeasurable f μ)
+    (hg : AEMeasurable g μ) (hle : ∀ᵐ x ∂μ, h x ^ 2 ≤ f x * g x) :
+    (∫⁻ x, h x ∂μ) ^ 2 ≤ (∫⁻ x, f x ∂μ) * ∫⁻ x, g x ∂μ := by
+  have hsq (x : ℝ≥0∞) : (x ^ (2⁻¹ : ℝ)) ^ 2 = x := by
+    rw [← ENNReal.rpow_mul_natCast]
+    simp
+  calc (∫⁻ x, h x ∂μ) ^ 2
+  _ ≤ (∫⁻ x, f x ^ (2⁻¹ : ℝ) * g x ^ (2⁻¹ : ℝ) ∂μ) ^ 2 := by
+      gcongr ?_ ^ 2
+      refine lintegral_mono_ae (hle.mono fun x hx ↦ ?_)
+      rwa [← ENNReal.pow_le_pow_left_iff two_ne_zero, mul_pow, hsq, hsq]
+  _ ≤ ((∫⁻ x, f x ∂μ) ^ (2⁻¹ : ℝ) * (∫⁻ x, g x ∂μ) ^ (2⁻¹ : ℝ)) ^ 2 := by
+      gcongr
+      exact ENNReal.lintegral_mul_norm_pow_le hf hg (by norm_num) (by norm_num) (by norm_num)
+  _ = (∫⁻ x, f x ∂μ) * ∫⁻ x, g x ∂μ := by rw [mul_pow, hsq, hsq]
+
+/-- **The Cauchy–Schwarz inequality with a weight** for lower integrals: for almost everywhere
+measurable functions `f`, `g` and `w`, with `w` almost everywhere nonzero and `∫⁻ w * g ^ 2` finite,
+`(∫⁻ f * g) ^ 2 ≤ (∫⁻ f ^ 2 / w) * ∫⁻ w * g ^ 2`. The weight `w` can be infinite. -/
+lemma sq_lintegral_mul_le_lintegral_div_mul_lintegral_mul {f g w : α → ℝ≥0∞}
+    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) (hw : AEMeasurable w μ)
+    (hw0 : ∀ᵐ x ∂μ, w x ≠ 0) (hfin : ∫⁻ x, w x * g x ^ 2 ∂μ ≠ ∞) :
+    (∫⁻ x, f x * g x ∂μ) ^ 2 ≤ (∫⁻ x, f x ^ 2 / w x ∂μ) * ∫⁻ x, w x * g x ^ 2 ∂μ := by
+  have hwg : AEMeasurable (fun x ↦ w x * g x ^ 2) μ := hw.mul (hg.pow_const 2)
+  refine sq_lintegral_le_lintegral_mul_lintegral ((hf.pow_const 2).div hw) hwg ?_
+  filter_upwards [hw0, ae_lt_top' hwg hfin] with x hx0 hx
+  rcases eq_or_ne (w x) ∞ with hwx | hwx
+  · -- where the weight is infinite, `g` vanishes
+    have hgx : g x = 0 := by
+      by_contra h0
+      simp [hwx, h0] at hx
+    simp [hgx]
+  · rw [← mul_assoc, ENNReal.div_mul_cancel hx0 hwx, mul_pow]
+
+/-- **The second moment of a probability density is at least `1`.** If `g` is almost everywhere
+measurable, with an integral at least `1` with respect to a probability measure `μ`, then the
+integral of `g` against the measure of density `g`, which is `∫⁻ g ^ 2 ∂μ`, is at least `1`. -/
+lemma one_le_lintegral_withDensity_self [IsProbabilityMeasure μ] {g : α → ℝ≥0∞}
+    (hg : AEMeasurable g μ) (h : 1 ≤ ∫⁻ x, g x ∂μ) : 1 ≤ ∫⁻ x, g x ∂μ.withDensity g := by
+  calc 1 ≤ (∫⁻ x, g x ∂μ) ^ 2 := one_le_pow₀ h
+  _ ≤ (∫⁻ x, (g * g) x ∂μ) * ∫⁻ _, 1 ∂μ :=
+      sq_lintegral_le_lintegral_mul_lintegral (hg.mul hg) aemeasurable_const
+        (ae_of_all _ fun x ↦ by rw [Pi.mul_apply, mul_one, sq])
+  _ = ∫⁻ x, g x ∂μ.withDensity g := by
+      rw [lintegral_withDensity_eq_lintegral_mul₀ hg hg, lintegral_one, measure_univ, mul_one]
 
 /-- **Hölder's inequality** for nonnegative integrable real functions, with two exponents `p, q ≥ 0`
 such that `p + q = 1`: `∫ f ^ p * g ^ q ≤ (∫ f) ^ p * (∫ g) ^ q`. -/

@@ -74,8 +74,6 @@ Fixed variance, statistic `id`:
   are all of `ℝ`, and every vector is a vector of means of the families of variances `v i ≠ 0`.
 * `LMLExplore.natParam_gaussianReal`: for `v ≠ 0`, the natural parameter of the mean `μ` is
   `(μ - m) / v`.
-* `LMLExplore.gaussianReal_tilted_sub_div_mul`: for `v ≠ 0`, tilting `𝒩(m, v)` by
-  `x ↦ (μ - m) x / v` gives `𝒩(μ, v)`.
 * `LMLExplore.expFamily_natParam_gaussianReal`: for `v ≠ 0`, the member of mean `μ` is `𝒩(μ, v)`.
 * `ProbabilityTheory.HasSubgaussianMGF.mgfDominatedOn_expFamily_natParam_gaussianReal`: if `X - a`
   is `v`-sub-Gaussian with `v ≠ 0`, then `X` is MGF-dominated on `ℝ` by the member of mean `a`.
@@ -205,15 +203,6 @@ theorem natParam_gaussianReal (m : ℝ) (hv : v ≠ 0) (μ : ℝ) :
   rw [deriv_cgf_gaussianReal] at h
   field_simp
   linarith
-
-/-- For `v ≠ 0`, tilting `𝒩(m, v)` by `x ↦ (μ - m) x / v` gives `𝒩(μ, v)`. -/
-theorem gaussianReal_tilted_sub_div_mul (m : ℝ) (hv : v ≠ 0) (μ : ℝ) :
-    (gaussianReal m v).tilted ((μ - m) / v * ·) = gaussianReal μ v := by
-  have hv' : (v : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hv
-  rw [TauCeti.Probability.gaussianReal_tilted_mul]
-  congr 1
-  field_simp
-  ring
 
 /-- For `v ≠ 0`, the member of mean `μ` of the exponential family of `𝒩(m, v)` is `𝒩(μ, v)`. -/
 theorem expFamily_natParam_gaussianReal (m : ℝ) (hv : v ≠ 0) (μ : ℝ) :

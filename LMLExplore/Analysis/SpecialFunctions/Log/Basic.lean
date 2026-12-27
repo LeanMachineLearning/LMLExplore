@@ -26,6 +26,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   bounds `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
   `-1 < x ≤ Y` and `0 ≤ Y`, which linearize logarithmic losses and log-wealths in online learning
   [Ora, Example 7.39, §13.7].
+* `Real.sub_sq_le_log_one_add_of_abs_le`: `x - b² ≤ log (1 + x)` for `|x| ≤ b ≤ 1 / 2`.
 * `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
   `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
@@ -62,6 +63,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`.
 * `Real.log_one_add_div`: `log (1 + y / x) = log (x + y) - log x` for `x ≠ 0` and `x + y ≠ 0`.
 * `Real.log_one_add_sq_le_two_mul_log_add_one`: `log (1 + z²) ≤ 2 log (z + 1)` for `z ≥ 0`.
+* `Real.log_add_one_le_two_mul_log_one_add`: `log m + 1 ≤ 2 log (1 + m)` for `m > 0`.
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
 * `Real.one_add_mul_log_one_add_sub_sub_mul_log_nonpos`:
   `(1 + t) log (1 + t) - t - t log (1 + t / 2) ≤ 0` for `t ≥ 0`.
@@ -70,7 +72,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   Bennett's form `exp (-(v / b ^ 2) h (b ε / v))` of a tail bound into Bernstein's form
   `exp (-ε ^ 2 / (2 (v + b ε / 3)))`.
 * `Real.add_one_mul_log_sub_le_one`: `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for
-  `y ≥ 0`.
+  `y ≥ 0`, and its consequence `Real.mul_log_sub_mul_log_le_log_add_one`:
+  `m log m - (m - 1) log (m - 1) ≤ log m + 1` for `m ≥ 1`.
 * `Real.log_div_le_log_one_div_add_log`: `log (x / δ) ≤ log (1 / δ) + log x` for `δ ∈ (0, 1]`.
 * `Real.log_sub_log_le_log_of_le_mul`: `log a - log b ≤ log M` for `0 < a ≤ M b` and `M > 0`.
 * `Real.natCeil_log_inv_one_sub_add_one_le`: `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))` for
@@ -141,7 +144,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 The two forms of [LRR25, (4.5)] are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`, and
-`Real.le_add_mul_log_sub_mul_log_of_forall_le` from
+`Real.le_add_mul_log_sub_mul_log_of_forall_le` and `Real.mul_log_sub_mul_log_le_log_add_one` from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 
@@ -236,6 +239,12 @@ theorem sub_sq_le_log_one_add {x : ℝ} (hx : -1 / 2 ≤ x) : x - x ^ 2 ≤ log 
   simp only [add_zero, log_one, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
     sub_self, neg_zero, neg_add_rev, neg_sub] at h
   linarith
+
+/-- For `|x| ≤ b ≤ 1 / 2`, `x - b² ≤ log (1 + x)`. -/
+theorem sub_sq_le_log_one_add_of_abs_le {x b : ℝ} (hx : |x| ≤ b) (hb : b ≤ 1 / 2) :
+    x - b ^ 2 ≤ log (1 + x) := by
+  have hx' := abs_le.1 hx
+  linarith [sub_sq_le_log_one_add (x := x) (by linarith), sq_le_sq' hx'.1 hx'.2]
 
 /-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
 `-1 < x ≤ Y` and `0 ≤ Y`.
@@ -870,6 +879,16 @@ theorem log_one_add_sq_le_two_mul_log_add_one {z : ℝ} (hz : 0 ≤ z) :
   calc log (1 + z ^ 2) ≤ log ((z + 1) ^ 2) := log_le_log (by positivity) (by nlinarith)
     _ = 2 * log (z + 1) := by rw [log_pow, Nat.cast_ofNat]
 
+/-- `log m + 1 ≤ 2 log (1 + m)` for every `m > 0`. -/
+theorem log_add_one_le_two_mul_log_one_add {m : ℝ} (hm : 0 < m) :
+    log m + 1 ≤ 2 * log (1 + m) := by
+  -- `4 m ≤ (1 + m) ^ 2` and `log 4 ≥ 1`
+  have h : log (2 ^ 2 * m) ≤ log ((1 + m) ^ 2) :=
+    log_le_log (by positivity) (by nlinarith [sq_nonneg (1 - m)])
+  rw [log_mul (by positivity) hm.ne', log_pow, log_pow] at h
+  push_cast at h
+  linarith [log_two_gt_d9]
+
 /-- `1 ≤ (x + 1 / 2) log (1 + x⁻¹)` for `x > 0`: the first term of the series of
 `log (1 + 1 / x)` in powers of `1 / (2 x + 1)` (`Real.hasSum_log_one_add_inv`). -/
 theorem one_le_add_half_mul_log_one_add_inv {x : ℝ} (hx : 0 < x) :
@@ -959,6 +978,14 @@ theorem add_one_mul_log_sub_le_one {y : ℝ} (hy : 0 ≤ y) :
     field_simp
     ring
   rw [this] at h'
+  linarith
+
+/-- `m log m - (m - 1) log (m - 1) ≤ log m + 1` for every `m ≥ 1`, with `0 log 0 = 0`. -/
+theorem mul_log_sub_mul_log_le_log_add_one {m : ℝ} (hm : 1 ≤ m) :
+    m * log m - (m - 1) * log (m - 1) ≤ log m + 1 := by
+  have h1 := add_one_mul_log_sub_le_one (y := m - 1) (by linarith)
+  have h2 : log (m - 1 + 1 / 2) ≤ log m := log_le_log (by linarith) (by linarith)
+  rw [sub_add_cancel] at h1
   linarith
 
 /-- One step of the logarithmic sum bound: for `0 ≤ U`, `0 ≤ u` and `u ≤ max 1 U`,

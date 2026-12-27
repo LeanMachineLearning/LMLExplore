@@ -59,6 +59,9 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   `MeasureTheory.measure_le_add_of_etvDist_le` its form `μ s ≤ ν s + ε` when `etvDist ν μ ≤ ε`.
 * `MeasureTheory.tendsto_measure_of_tendsto_etvDist`: if `μs i` tends to `ν` in total variation,
   then `μs i s` tends to `ν s` for every measurable `s`.
+* `MeasureTheory.continuous_measure_of_etvDist_le_mul_edist`: for a map `κ` with
+  `etvDist (κ k) (κ k') ≤ C * edist k k'` and a finite `C`, `κ k s` is continuous in `k` for every
+  measurable `s`.
 * `MeasureTheory.isProbabilityMeasure_of_forall_exists_etvDist_lt`: a limit in total variation of
   probability measures is a probability measure.
 * `MeasureTheory.exists_le_le_add_etvDist`: two finite measures have a common minorant `ρ` with
@@ -107,6 +110,11 @@ The `L¹` bound on the densities splits the space where the density of `μ` domi
 removes from it a `ξ`-null set carrying the part of `ν` singular with respect to `ξ`, and
 compares the result with Tau Ceti's `MeasureTheory.etvDist_eq_iSup_sub_add_iSup_sub`. Neither
 measure need be absolutely continuous with respect to `ξ`.
+
+`MeasureTheory.continuous_measure_of_etvDist_le_mul_edist`, stated there for a map that preserves
+the distances, is adapted from
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/TotalVariation/Compact.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -279,6 +287,19 @@ theorem tendsto_measure_of_tendsto_etvDist {ι : Type*} {l : Filter ι} {μs : �
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le h_sub h_add
     (fun i ↦ tsub_le_iff_right.2 (measure_le_add_of_etvDist_le hs le_rfl))
     fun i ↦ measure_le_add_etvDist _ _ hs
+
+/-- **Setwise continuity from the total variation distance.** For a map `κ` from an extended
+pseudometric space to the measures such that `etvDist (κ k) (κ k') ≤ C * edist k k'` for a finite
+`C`, the measure `κ k s` of a measurable set `s` is a continuous function of `k`. -/
+theorem continuous_measure_of_etvDist_le_mul_edist {K : Type*} [PseudoEMetricSpace K]
+    {κ : K → Measure 𝓧} {C : ℝ≥0∞} (hC : C ≠ ∞)
+    (hκ : ∀ k k', etvDist (κ k) (κ k') ≤ C * edist k k') {s : Set 𝓧} (hs : MeasurableSet s) :
+    Continuous fun k ↦ κ k s := by
+  refine continuous_iff_continuousAt.2 fun k ↦ tendsto_measure_of_tendsto_etvDist ?_ hs
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le)
+    fun k' ↦ hκ k' k
+  simpa using ENNReal.Tendsto.const_mul
+    (tendsto_iff_edist_tendsto_0.1 (Filter.tendsto_id (x := nhds k))) (.inr hC)
 
 /-- A limit in total variation of probability measures is a probability measure. -/
 theorem isProbabilityMeasure_of_forall_exists_etvDist_lt {S : Set (Measure 𝓧)} {Q : Measure 𝓧}

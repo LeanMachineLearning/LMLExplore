@@ -52,6 +52,8 @@ are nonnegative, except in `exists_pairCost_eq`, `eventually_pairCost_lt_pairCos
   `w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` for every `z ∈ S`;
   `LMLExplore.Identification.IsDivergenceOn.pairCost_le_of_le`: for `x₂ ≤ x₁`, it is at most
   `w₁ d₁(x₁, y₁) + w₂ d₂(x₂, y₂)` for all `y₁ ≤ y₂` in `S`.
+* `LMLExplore.Identification.IsDivergenceOn.ofReal_pairCost_eq_iInf`: the cost of the pair is the
+  infimum of `w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` over `z ∈ S`.
 * `LMLExplore.Identification.IsDivergenceOn.pairCost_pos`: the cost is positive for distinct means
   and positive weights.
 * `LMLExplore.Identification.IsDivergenceOn.eventually_pairCost_lt_pairCost_add_mul`: if
@@ -209,6 +211,17 @@ theorem pairCost_le (hz : z ∈ S) :
   · exact h₁.pairCost_le_of_le h₂ hS hx₁ hx₂ hw₁ hw₂ hx hz hz le_rfl
   · rw [pairCost_comm, add_comm]
     exact h₂.pairCost_le_of_le h₁ hS hx₂ hx₁ hw₂ hw₁ hx hz hz le_rfl
+
+/-- The cost of a pair of arms is the infimum of `w₁ d₁(x₁, z) + w₂ d₂(x₂, z)` over all the common
+means `z ∈ S`, in `[0, ∞]`. -/
+theorem ofReal_pairCost_eq_iInf :
+    ENNReal.ofReal (pairCost d₁ d₂ x₁ x₂ w₁ w₂) =
+      ⨅ z ∈ S, ENNReal.ofReal (w₁ * d₁ x₁ z + w₂ * d₂ x₂ z) := by
+  refine le_antisymm (le_iInf₂ fun z hz ↦
+    ENNReal.ofReal_le_ofReal (h₁.pairCost_le h₂ hS hx₁ hx₂ hw₁ hw₂ hz)) ?_
+  obtain ⟨z, hz, h⟩ := h₁.exists_pairCost_eq h₂ hS hx₁ hx₂ w₁ w₂
+  rw [h]
+  exact iInf₂_le z (hS.uIcc_subset hx₁ hx₂ hz)
 
 /-- The cost of a pair of arms vanishes when one of the weights does. -/
 lemma pairCost_eq_zero (h : w₁ = 0 ∨ w₂ = 0) : pairCost d₁ d₂ x₁ x₂ w₁ w₂ = 0 := by

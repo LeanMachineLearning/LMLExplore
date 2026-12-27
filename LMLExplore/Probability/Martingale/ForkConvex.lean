@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.ForkConvex
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.Trim
 import LMLExplore.MeasureTheory.Measure.WithDensity
 

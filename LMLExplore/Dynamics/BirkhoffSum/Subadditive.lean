@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Dynamics.Ergodic.Ergodic
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
+public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
 public import Mathlib.MeasureTheory.MeasurableSpace.Invariants
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Data.EReal.Inv
@@ -15,6 +16,7 @@ import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Integral.Scheffe
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Dynamics.BirkhoffSum.Integrable
 import Mathlib.Dynamics.Ergodic.Function
@@ -27,8 +29,9 @@ Let `T` be a map that preserves a measure `μ`, and let `g 1, g 2, …` be funct
 `[-∞, ∞]` that are subadditive along the orbits of `T`: `g (m + n) x ≤ g m x + g n (T^m x)` for
 almost every `x`, for all `m, n ≥ 1`. If the positive part of `g 1` has a finite integral, then
 `g n x / n` converges for almost every `x`, in `[-∞, ∞)`, to an invariant function whose integral is
-the infimum over `n ≥ 1` of `(∫ g n) / n`. If `T` is ergodic for a probability measure, the limit is
-this infimum.
+the infimum over `n ≥ 1` of `(∫ g n) / n`. If `μ` is finite and this infimum is not `-∞`, the
+convergence also holds in `L¹`. If `T` is ergodic for a probability measure, the limit is this
+infimum.
 
 The integrals are Statlib's extended integrals `∫ᵉ x, g n x ∂μ`, with values in `EReal`, since the
 functions `g n` need not be integrable: only the positive part of `g 1` is assumed to have a finite
@@ -47,6 +50,8 @@ measure.
 
 * `MeasureTheory.MeasurePreserving.exists_ae_tendsto_div_of_subadditive`: Kingman's theorem
   [Kin68; Ste89], for a map that preserves the measure and need not be ergodic.
+* `MeasureTheory.MeasurePreserving.tendsto_eLpNorm_div_sub_of_subadditive`: the convergence in `L¹`,
+  for a finite measure, when the infimum of the `(∫ g n) / n` is not `-∞`.
 * `Ergodic.ae_tendsto_div_of_subadditive`: Kingman's theorem for a map ergodic for a probability
   measure, with a constant limit.
 
@@ -64,7 +69,8 @@ is the covering argument of Steele [Ste89]. If `k n x ≥ b n` for infinitely ma
 `x` of an invariant set `s` of finite measure, then for `c < b` almost every point of `s` starts a
 block of some length `l` with `k l x ≥ c l`. Such blocks cover most of the times `0, …, n - 1`, and
 integrating over `s` gives `c μ(s) ≤ ⨆ n, (∫ₛ k n) / n ≤ ∫ₛ K`, which is impossible for `c` close to
-`b` if `K < b` on `s` and `s` is not null. The integral of `K` comes from Fatou's lemma.
+`b` if `K < b` on `s` and `s` is not null. The integral of `K` comes from Fatou's lemma, and the
+convergence in `L¹` from Scheffé's lemma.
 
 The covering argument and the ergodic theorem are adapted from
 `EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Subadditive.lean` in
@@ -466,16 +472,44 @@ private lemma lintegral_superadditiveLimit_le_liminf (hT : MeasurePreserving T �
   filter_upwards [hT.ae_tendsto_div_of_superadditive hk hsup] with x hx
   exact ((tendsto_add_atTop_iff_nat 1).2 hx).liminf_eq.symm
 
+/-- For all `n ≥ 1`, `(∫ k n) / n` is at most the integral of the limit. -/
+private lemma lintegral_div_le_lintegral_superadditiveLimit (k : ℕ → α → ℝ≥0∞) (n : ℕ) :
+    (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) ≤ ∫⁻ x, superadditiveLimit T μ k x ∂μ := by
+  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_const _ (by simp)]
+  exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
+
 /-- The integral of the limit is the supremum over `n ≥ 1` of `(∫ k n) / n`. -/
 private lemma lintegral_superadditiveLimit (hT : MeasurePreserving T μ μ)
     (hk : ∀ n ≠ 0, AEMeasurable (k n) μ)
     (hsup : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, k m x + k n (T^[m] x) ≤ k (m + n) x) :
-    ∫⁻ x, superadditiveLimit T μ k x ∂μ = ⨆ n : ℕ, (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) := by
-  refine le_antisymm ((hT.lintegral_superadditiveLimit_le_liminf hk hsup).trans
+    ∫⁻ x, superadditiveLimit T μ k x ∂μ = ⨆ n : ℕ, (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) :=
+  le_antisymm ((hT.lintegral_superadditiveLimit_le_liminf hk hsup).trans
     (liminf_le_of_frequently_le' (.of_forall fun n ↦
-      le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n))) (iSup_le fun n ↦ ?_)
-  rw [← lintegral_condLExp (MeasurableSpace.invariants_le T) μ, ← lintegral_div_const _ (by simp)]
-  exact lintegral_mono fun x ↦ le_superadditiveLimit k n x
+      le_iSup (fun n : ℕ ↦ (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ)) n)))
+    (iSup_le (lintegral_div_le_lintegral_superadditiveLimit k))
+
+/-- If the integral of the limit is finite, so are the integrals of the `k n / n`. -/
+private lemma lintegral_div_natCast_succ_ne_top
+    (hfin : ∫⁻ x, superadditiveLimit T μ k x ∂μ ≠ ∞) (n : ℕ) :
+    ∫⁻ x, k (n + 1) x / (n + 1 : ℕ) ∂μ ≠ ∞ := by
+  rw [lintegral_div_const _ (by simp)]
+  exact ne_top_of_le_ne_top hfin (lintegral_div_le_lintegral_superadditiveLimit k n)
+
+/-- If the integral of the limit is finite, the convergence of `k n / n` holds in `L¹`. -/
+private lemma tendsto_eLpNorm_div_sub_superadditiveLimit (hT : MeasurePreserving T μ μ)
+    (hk : ∀ n ≠ 0, AEMeasurable (k n) μ)
+    (hsup : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, k m x + k n (T^[m] x) ≤ k (m + n) x)
+    (hfin : ∫⁻ x, superadditiveLimit T μ k x ∂μ ≠ ∞) :
+    Tendsto (fun n : ℕ ↦ eLpNorm (fun x ↦ (k (n + 1) x / (n + 1 : ℕ)).toReal -
+      (superadditiveLimit T μ k x).toReal) 1 μ) atTop (𝓝 0) := by
+  refine tendsto_eLpNorm_toReal_sub_toReal_of_tendsto_lintegral
+    (fun n ↦ (hk _ n.succ_ne_zero).div_const _) (aemeasurable_superadditiveLimit k) hfin ?_ ?_
+  · filter_upwards [hT.ae_tendsto_div_of_superadditive hk hsup] with x hx
+    exact (tendsto_add_atTop_iff_nat 1).2 hx
+  · simp only [lintegral_div_const _ (Nat.cast_ne_zero.2 (Nat.succ_ne_zero _))]
+    exact tendsto_of_le_liminf_of_limsup_le (hT.lintegral_superadditiveLimit_le_liminf hk hsup)
+      (limsup_le_of_le (by isBoundedDefault)
+        (.of_forall (lintegral_div_le_lintegral_superadditiveLimit k)))
 
 end Superadditive
 
@@ -563,6 +597,8 @@ private lemma iInf_eintegral_div_eq (hT : MeasurePreserving T μ μ) {f : α →
   rw [mul_div_cancel_left₀ _ hn.ne']
   simp
 
+section SigmaFinite
+
 variable [SigmaFinite (μ.trim (MeasurableSpace.invariants_le T))]
 
 /-- The limit of `g n / n` for the difference `g` of the Birkhoff sums of an integrable function `f`
@@ -602,6 +638,44 @@ theorem exists_ae_tendsto_div_of_subadditive (hT : MeasurePreserving T μ μ)
   · rw [hT.iInf_eintegral_div_eq hf hk hgk, ← hT.lintegral_superadditiveLimit hk hsup,
       ← integral_condExp (MeasurableSpace.invariants_le T)]
     exact eintegral_coe_sub_coe_ennreal integrable_condExp (aemeasurable_superadditiveLimit k)
+
+end SigmaFinite
+
+/-- **The convergence in `L¹` in Kingman's theorem** [Kin68; Ste89]. For a finite measure, under the
+hypotheses of `exists_ae_tendsto_div_of_subadditive`, if the infimum over `n ≥ 1` of `(∫ g n) / n`
+is not `-∞`, then the real values of `g n / n` converge in `L¹` to those of the almost everywhere
+limit `L` of `g n / n`. -/
+theorem tendsto_eLpNorm_div_sub_of_subadditive [IsFiniteMeasure μ] (hT : MeasurePreserving T μ μ)
+    (hg : ∀ n ≠ 0, AEMeasurable (g n) μ) (hg1 : ∫⁻ x, (g 1 x).toENNReal ∂μ ≠ ∞)
+    (hsub : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, g (m + n) x ≤ g m x + g n (T^[m] x))
+    (hbot : ⨅ n : ℕ, (∫ᵉ x, g (n + 1) x ∂μ) / ((n + 1 : ℕ) : EReal) ≠ ⊥) {L : α → EReal}
+    (hL : ∀ᵐ x ∂μ, Tendsto (fun n : ℕ ↦ g n x / n) atTop (𝓝 (L x))) :
+    Tendsto (fun n : ℕ ↦ eLpNorm (fun x ↦ (g n x / n).toReal - (L x).toReal) 1 μ) atTop (𝓝 0) := by
+  obtain ⟨f, k, hf, hk, hsup, hgk⟩ := hT.exists_superadditive_of_subadditive hg hg1 hsub
+  have hfin : ∫⁻ x, superadditiveLimit T μ k x ∂μ ≠ ∞ := by
+    intro h
+    rw [hT.iInf_eintegral_div_eq hf hk hgk, ← hT.lintegral_superadditiveLimit hk hsup, h] at hbot
+    simp at hbot
+  have hkfin : ∀ᵐ x ∂μ, ∀ n : ℕ, k (n + 1) x / (n + 1 : ℕ) < ∞ := ae_all_iff.2 fun n ↦
+    ae_lt_top' ((hk _ n.succ_ne_zero).div_const _)
+      (lintegral_div_natCast_succ_ne_top hfin n)
+  have hbirk := hT.tendsto_eLpNorm_birkhoffAverage_sub_condExp le_rfl ENNReal.one_ne_top
+    (memLp_one_iff_integrable.2 hf)
+  have h := ((tendsto_add_atTop_iff_nat 1).2 hbirk).add
+    (hT.tendsto_eLpNorm_div_sub_superadditiveLimit hk hsup hfin)
+  rw [add_zero] at h
+  refine (tendsto_add_atTop_iff_nat 1).1 (tendsto_of_tendsto_of_tendsto_of_le_of_le
+    tendsto_const_nhds h (fun n ↦ zero_le) fun n ↦ ?_)
+  refine (eLpNorm_congr_ae ?_).trans_le (eLpNorm_sub_le le_rfl)
+  filter_upwards [hgk, hkfin, ae_lt_top' (aemeasurable_superadditiveLimit k) hfin, hL,
+    hT.ae_tendsto_div_condExp_sub hf hk hsup hgk] with x hx1 hx2 hx3 hx4 hx5
+  rw [tendsto_nhds_unique hx4 hx5, hx1 _ n.succ_ne_zero,
+    birkhoffSum_sub_div_natCast f x _ n.succ_ne_zero,
+    EReal.toReal_sub (EReal.coe_ne_top _) (EReal.coe_ne_bot _) (by simpa using (hx2 n).ne)
+      (by simp)]
+  rw [EReal.toReal_sub (EReal.coe_ne_top _) (EReal.coe_ne_bot _) (by simpa using hx3.ne) (by simp)]
+  simp only [EReal.toReal_coe, EReal.toReal_coe_ennreal, Pi.sub_apply]
+  ring
 
 end Subadditive
 
