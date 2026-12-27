@@ -114,8 +114,7 @@ lemma tsum_lintegral_pullCount_mul [Countable 𝓐] [MeasurableSingletonClass �
     ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a =
       ∫⁻ ω, ∑ s ∈ range (g ω), f (A s ω) ∂P := by
   have hmeas (a : 𝓐) : Measurable fun ω ↦ (Learning.pullCount A a (g ω) ω : ℝ≥0∞) :=
-    (measurable_of_countable _).comp
-      (Learning.measurable_uncurry_pullCount_comp hA measurable_const hg)
+    measurable_from_nat.comp (measurable_pullCount_comp hA hg a)
   calc ∑' a, (∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a
       = ∫⁻ ω, ∑' a, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) * f a ∂P := by
         rw [lintegral_tsum fun a ↦ ((hmeas a).mul_const _).aemeasurable]
