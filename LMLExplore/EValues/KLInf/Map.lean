@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.KLInf.Basic
 public import Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Function.StronglyMeasurable.Completion
 import Mathlib.MeasureTheory.Measure.Count
 

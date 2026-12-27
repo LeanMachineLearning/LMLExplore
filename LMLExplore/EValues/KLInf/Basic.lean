@@ -15,14 +15,17 @@ public import Statlib.EValues.RIPr
 import LMLExplore.EValues.Utility.Basic
 import LMLExplore.EValues.DPI
 import LMLExplore.EValues.EVariable
+import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Domination
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
+import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
+import Statlib.ForMathlib.MeasureTheory.Measure.Trim
 import TauCeti.Data.EReal.Operations
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
@@ -39,7 +42,7 @@ duality between e-variables and relative entropies:
 Both are `EReal`-valued. The divergence is Statlib's `klIntegral Q P = ∫ log (dQ/dP) dQ`, not
 Mathlib's `klDiv`. The two agree for measures of equal mass. On measures of different masses,
 `klDiv Q P = klIntegral Q P + P univ - Q univ` (`ProbabilityTheory.coe_klDiv_eq_klIntegral_add_sub`,
-which `LMLExplore.InformationTheory.KullbackLeibler.KLIntegral` proves with the other general
+which `LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic` proves with the other general
 properties of `klIntegral`), and only `klIntegral` is the divergence that the duality produces. An
 effective null has sub-probability members, so the duality needs it there.
 For `S = {c • Q}` with `0 < c < 1`, the largest e-power is `-log c`, while `klDiv Q (c • Q)` is
@@ -83,6 +86,11 @@ measurable: it is almost everywhere equal under `P`, hence under `Q`, to a measu
 The statement and its proof are adapted from the Lean library `EValuesResearch` of the paper
 project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26, Note 20].
 
+The bound `ProbabilityTheory.maxEPower_le_eintegral_add` is adapted from
+`maxEPower_le_integral_add` in `EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` (commit
+`6db2ef6`) of the same project, without its assumptions that `f` is integrable and that the members
+of the null have mass at most one.
+
 ## Main definitions
 
 * `ProbabilityTheory.klInf Q S`: the smallest relative entropy `klIntegral Q P` over `P ∈ S`.
@@ -118,9 +126,14 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 * `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
   expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
   averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
+* `ProbabilityTheory.eintegral_log_le_klDiv_trim`: the expected logarithm under `Q` of a function
+  measurable for a sub-σ-algebra, with integral at most `1` under `P`, is at most the relative
+  entropy between the restrictions of `Q` and `P` to this σ-algebra.
 * `ProbabilityTheory.maxEPower_singleton_le_add_eintegral_log_inv`: if `ν.withDensity c ≤ m` for
   a measurable `c ≤ 1`, positive under `Q`, and the expected value of `log c⁻¹` under `Q` is
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
+* `ProbabilityTheory.maxEPower_le_eintegral_add`: if `∫⁻ X * exp (-f) ∂Q ≤ exp c` for every
+  e-variable `X`, for a real function `f`, then the largest e-power is at most `∫ f ∂Q + c`.
 * `ProbabilityTheory.klInf_le_klIntegral_add_eintegral_log_inv`: for a probability measure `Q` and
   a measure `ν` of mass at most one, if `ν.withDensity c`, for a measurable density `c ≤ 1`, is at
   most a member of `S` of mass at most one, then `klInf Q S ≤ klIntegral Q ν + ∫ᵉ log c⁻¹ ∂Q`.
@@ -439,6 +452,19 @@ theorem maxEPower_singleton_eq_klDiv (Q P : Measure Ω) [IsProbabilityMeasure Q]
     [IsProbabilityMeasure P] : maxEPower Q {P} = klDiv Q P :=
   maxUtility_singleton_eq_klDiv Q P
 
+/-- **Observing less.** Let `Q` and `P` be probability measures and `X ≥ 0` a function that is
+measurable for a sub-σ-algebra `m`, with integral at most `1` under `P`. Then the expected logarithm
+of `X` under `Q` is at most the relative entropy between the restrictions of `Q` and `P` to `m`. -/
+theorem eintegral_log_le_klDiv_trim {m : MeasurableSpace Ω} (hm : m ≤ mΩ) [IsProbabilityMeasure Q]
+    [IsProbabilityMeasure P] {X : Ω → ℝ≥0∞} (hX : Measurable[m] X) (hX1 : ∫⁻ ω, X ω ∂P ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (X ω) ∂Q ≤ klDiv (Q.trim hm) (P.trim hm) := by
+  have hE : IsEVar (m𝓧 := m) X {P.trim hm} := by
+    refine ⟨hX, ?_⟩
+    rintro μ rfl
+    rwa [lintegral_trim hm hX]
+  rw [← eintegral_trim hm hX.ennreal_log, ← maxEPower_singleton_eq_klDiv]
+  exact hE.eintegral_log_le_maxEPower (Q.trim hm)
+
 /-- **The mixture method.** Let `P` and `Q` be families of probability measures indexed by `T`,
 almost everywhere measurable for a probability measure `ρ` on `T`. For every e-variable `X` for the
 null `Set.range P`, the expected logarithm of `X` under the alternatives `Q t`, averaged over `ρ`,
@@ -499,6 +525,18 @@ theorem maxEPower_singleton_le_add_eintegral_log_inv {m : Measure Ω} {c : Ω �
           (.inr h_top) (.inr (EReal.ne_bot_of_nonneg (eintegral_nonneg hlog_nonneg)))
     _ ≤ maxEPower Q {ν} + ∫ᵉ ω, ENNReal.log (c ω)⁻¹ ∂Q :=
         add_le_add_left (hcE.eintegral_log_le_maxEPower Q) _
+
+/-- **One function bounds all the e-variables.** Let `Q` be a probability measure and `f` a real
+function such that the mean under `Q` of every e-variable for `S`, weighted by `exp (-f)`, is at
+most `exp c`. Then the largest e-power, hence the expected logarithm of every e-variable for `S`, is
+at most `∫ f ∂Q + c`. The integral of `f` is taken in `EReal`; for an integrable `f` it is the
+Bochner integral (Statlib's `eintegral_eq_integral`). -/
+theorem maxEPower_le_eintegral_add [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf : AEMeasurable f Q)
+    {c : ℝ} (h : ∀ X, IsEVar X S →
+      ∫⁻ ω, X ω * ENNReal.ofReal (Real.exp (-f ω)) ∂Q ≤ ENNReal.ofReal (Real.exp c)) :
+    maxEPower Q S ≤ ∫ᵉ ω, (f ω : EReal) ∂Q + c :=
+  maxEPower_le_iff.2 fun X hX ↦ eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le
+    hX.measurable.aemeasurable hf (h X hX)
 
 /-- If the measure of density `c ≤ 1` with respect to `ν` is at most a member of `S`, the smallest
 relative entropy from a probability measure `Q` to `S` is at most the relative entropy to `ν` plus
@@ -688,7 +726,7 @@ private lemma integrable_posLog_of_klIntegral_ne_top_of_le_one {f : Ω → ℝ}
   rw [hasFiniteIntegral_iff_ofReal (ae_of_all _ fun _ ↦ Real.posLog_nonneg)]
   refine lt_top_iff_ne_top.2 fun h ↦ hlog (top_le_iff.1 ?_)
   refine le_trans ?_ (eintegral_mono hle)
-  rw [eintegral_add' (by fun_prop) (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
+  rw [eintegral_add_const (by fun_prop) (by simp) (by simp), eintegral_coe_ennreal, h]
   simp
 
 /-- **A finite relative entropy transfers logarithmic integrability**: for finite measures `Q` and
