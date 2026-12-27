@@ -410,10 +410,12 @@ private lemma isAlgEnvSeq_algorithm {Ω : Type*} {mΩ : MeasurableSpace Ω} {P :
     IsAlgEnvSeq O X Y (R.algorithm a₀).alg env P := by
   rwa [alg_algorithm]
 
+@[simp]
 lemma mem_stopSet_algorithm {a₀ : α} {h : Σ n, Hist Unit α 𝓨 n} :
     h ∈ (R.algorithm a₀).stopSet ↔ R.StopRule h.1 h.2 :=
   mem_stopSet_ofStop ..
 
+@[simp]
 lemma output_algorithm {a₀ : α} (h : Σ n, Hist Unit α 𝓨 n) :
     (R.algorithm a₀).output h = R.outputRule h.1 h.2 := by
   rw [algorithm, output_ofStop, Kernel.sigma_apply]
@@ -601,7 +603,9 @@ theorem iIndepFun_decision_success
   rw [mul_comm, Set.inter_comm, ← lintegral_indicator_one (hY hD), ← lintegral_indicator_one hB',
     ← lintegral_indicator_one ((hY hD).inter hB')]
   refine Eq.trans (lintegral_congr fun ω ↦ ?_) h1
-  exact congrFun Set.inter_indicator_one ω
+  rw [Set.inter_indicator_one, Pi.mul_apply]
+  exact congrArg₂ (· * ·) (Set.indicator_comp_right (g := 1) fun ω i ↦ Y i ω)
+    (Set.indicator_comp_right (g := 1) fun ω ↦ V (k + 1) fun i ↦ Y i ω)
 
 /-- **The probability of a wrong answer** is at most the sum over the attempts of the probability
 that the attempt succeeds and that its answer is in `s`. -/
@@ -619,8 +623,7 @@ theorem histOutputMeasure_algorithm_le (a₀ : α) {s : Set ℐ} (hs : Measurabl
     ((Measurable.of_discrete (f := fun j ↦ R.out k j s)).comp
       ((R.measurable_decision k).comp hY)).mul
         ((measurable_one.indicator (R.measurableSet_success k)).comp hY)
-  rw [← lintegral_indicator_output_stoppedHist_eq_histOutputMeasure_mem
-    (R.isAlgEnvSeq_algorithm h) hs]
+  rw [histOutputMeasure_mem_stopSet_and_mem_eq_lintegral (R.isAlgEnvSeq_algorithm h) hs]
   refine (lintegral_mono fun ω ↦ R.indicator_output_stoppedHist_le_tsum a₀ s ω).trans_eq ?_
   rw [lintegral_tsum fun k ↦ (hm k).aemeasurable]
   refine tsum_congr fun k ↦ ?_
@@ -643,8 +646,9 @@ lemma measure_not_success (h : IsAlgEnvSeq O X Y (R.samplingRule a₀) (Environm
     fun j ↦ measurable_one.indicator (R.measurableSet_acc k j).compl
   simp only [indicator_compl_acc_readBlock,
     lintegral_indicator_one (R.measurableSet_acc k _).compl] at h1
-  rw [← h1]
-  exact (lintegral_indicator_one (hY (R.measurableSet_success k).compl)).symm
+  have hm : MeasurableSet {y | ¬ R.Success k y} := (R.measurableSet_success k).compl
+  rw [← h1, ← lintegral_map (measurable_one.indicator hm) hY, lintegral_indicator_one hm,
+    Measure.map_apply hY hm, Set.preimage_ofPred_eq]
 
 /-- **The probability that the first attempts fail.** If every attempt fails with probability at
 most `p`, the first `k` attempts fail with probability at most `p ^ k`. -/

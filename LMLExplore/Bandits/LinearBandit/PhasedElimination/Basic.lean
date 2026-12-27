@@ -57,7 +57,8 @@ on the rewards of the rounds `s < n`.
 * `PhasedElimination.phase_congr`, `PhasedElimination.nextArm_congr`: the state of a phase only
   depends on the rewards before the phase, and the action of round `n` on the rewards before `n`.
 * `PhasedElimination.phaseStart_phaseIndex_le`, `PhasedElimination.lt_phaseStart_phaseIndex_succ`,
-  `PhasedElimination.phaseIndex_eq_of_le_of_lt`: round `n` lies in phase `phaseIndex D σ2 δ y n`.
+  `PhasedElimination.phaseIndex_eq_iff`: round `n` lies in phase `phaseIndex D σ2 δ y n`, and in
+  no other phase.
 * `PhasedElimination.nextArm_phaseStart_add`, `PhasedElimination.nextArm_mem_survivors`: the arms
   of a phase are the arms of its schedule, which are survivors.
 * `PhasedElimination.inner_moorePenroseInverse_designOp_schedule_le`: along the schedule of the
@@ -696,11 +697,6 @@ lemma lt_phaseStart_phaseIndex_succ (y : ℕ → ℝ) (n : ℕ) :
     n < phaseStart D σ2 δ y (phaseIndex D σ2 δ y n + 1) :=
   (phaseIndex_eq_iff.1 rfl).2
 
-/-- If `t_ℓ ≤ n < t_{ℓ+1}`, round `n` lies in phase `ℓ`. -/
-lemma phaseIndex_eq_of_le_of_lt (h₁ : phaseStart D σ2 δ y ℓ ≤ n)
-    (h₂ : n < phaseStart D σ2 δ y (ℓ + 1)) : phaseIndex D σ2 δ y n = ℓ :=
-  phaseIndex_eq_iff.2 ⟨h₁, h₂⟩
-
 /-- The phase of round `n` only depends on the rewards before `n`. -/
 lemma phaseIndex_congr (hyy' : ∀ s < n, y s = y' s) :
     phaseIndex D σ2 δ y n = phaseIndex D σ2 δ y' n := by
@@ -718,7 +714,7 @@ lemma nextArm_phaseStart_add {j : ℕ}
     (hj : j < phaseLength D σ2 δ ℓ (survivors D σ2 δ y ℓ)) :
     nextArm D σ2 δ y (phaseStart D σ2 δ y ℓ + j) = phaseArm D σ2 δ ℓ (survivors D σ2 δ y ℓ) j := by
   have hidx : phaseIndex D σ2 δ y (phaseStart D σ2 δ y ℓ + j) = ℓ :=
-    phaseIndex_eq_of_le_of_lt (Nat.le_add_right _ _) (by rw [phaseStart_succ]; lia)
+    phaseIndex_eq_iff.2 ⟨Nat.le_add_right _ _, by rw [phaseStart_succ]; lia⟩
   rw [nextArm_def, hidx, Nat.add_sub_cancel_left]
 
 /-- The arm of round `n` survives the phases up to the phase of `n`. -/

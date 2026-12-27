@@ -20,8 +20,10 @@ import TauCeti.MeasureTheory.Integral.Pi
 # Integrals against product measures
 
 An integral against a product of two σ-finite measures indexed by `Fin 2` is an iterated
-integral. Against a product of finitely many σ-finite measures, the integral of a function of the
-images of the coordinates under maps to finite types is a sum over the masses of the fibres.
+integral. Against a product of finitely many σ-finite measures, the integral of a function of one
+coordinate is its integral against that factor, times the masses of the others, and the integral of
+a function of the images of the coordinates under maps to finite types is a sum over the masses of
+the fibres.
 
 Under a product of probability measures, the Bochner integral of a function of the coordinates
 selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
@@ -43,6 +45,8 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
   `∫⁻ e, F e ∂Measure.pi μ = ∫⁻ x, ∫⁻ y, F ![x, y] ∂μ 1 ∂μ 0` for `μ : Fin 2 → Measure α`.
 * `MeasureTheory.lintegral_pi_fin_two_mul`: the integral of `u (e 0) * v (e 1)` is the product of
   the integrals of `u` and `v`.
+* `MeasureTheory.lintegral_pi_comp_eval`: the integral of a function of one coordinate `i` is its
+  integral against the factor `μ i`, times the masses of the other factors.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
   to finite types, is `∑ k, g k * ∏ i, μ i (φ i ⁻¹' {k i})`.
 * `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
@@ -100,6 +104,19 @@ lemma lintegral_pi_fin_two_mul (μ : Fin 2 → Measure α) [∀ i, SigmaFinite (
     ∫⁻ e, u (e 0) * v (e 1) ∂Measure.pi μ = (∫⁻ x, u x ∂μ 0) * ∫⁻ y, v y ∂μ 1 := by
   simpa [Fin.prod_univ_two] using
     TauCeti.lintegral_fintype_prod_eq_prod₀ μ (f := ![u, v]) (Fin.forall_fin_two.2 ⟨hu, hv⟩)
+
+/-- The integral of a function of the coordinate `i` against a product of finitely many σ-finite
+measures is its integral against the factor `μ i`, times the masses of the other factors. -/
+lemma lintegral_pi_comp_eval {ι : Type*} [Fintype ι] [DecidableEq ι] {Ω : ι → Type*}
+    [∀ i, MeasurableSpace (Ω i)] (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)] {i : ι}
+    {f : Ω i → ℝ≥0∞} (hf : AEMeasurable f (μ i)) :
+    ∫⁻ x, f (x i) ∂Measure.pi μ = (∏ j ∈ Finset.univ.erase i, μ j Set.univ) * ∫⁻ x, f x ∂μ i := by
+  have hmap := Measure.pi_map_eval μ i
+  have hf' : AEMeasurable f ((Measure.pi μ).map (Function.eval i)) := by
+    rw [hmap]
+    exact hf.mono_ac Measure.smul_absolutelyContinuous
+  rw [← smul_eq_mul, ← lintegral_smul_measure, ← hmap,
+    lintegral_map' hf' (measurable_pi_apply i).aemeasurable]
 
 /-- The integral of `g fun i ↦ φ i (e i)` against a product of finitely many σ-finite measures,
 where the maps `φ i` take values in finite types, in terms of the masses of the fibres of the
