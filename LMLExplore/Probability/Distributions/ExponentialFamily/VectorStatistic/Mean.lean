@@ -9,7 +9,6 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Probability.Moments.CovarianceBilin
-import LMLExplore.Analysis.Calculus.ContDiff.RCLike
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
 import LMLExplore.Data.Set.Function
 import Mathlib.Analysis.Calculus.FDeriv.OfCompLeft
@@ -50,10 +49,6 @@ In all of them, `E` is finite-dimensional.
 * `MeasureTheory.Measure.hasGradientAt_vecLogPartition`,
   `MeasureTheory.Measure.analyticAt_vecMeanMap`: on the interior of `ρ.vecIntegrableExpSet T`, the
   mean map is the gradient of the log-partition function, and it is analytic.
-* `MeasureTheory.Measure.toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily`,
-  `MeasureTheory.Measure.exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq`: on this interior, the
-  symmetrized relative entropy is `⟪m(η') - m(η), η' - η⟫`, and on its compact subsets the relative
-  entropy between `ρ_η` and `ρ_η'` is at most a constant times `‖η' - η‖ ^ 2`.
 * `MeasureTheory.Measure.inner_fderiv_vecMeanMap`, `MeasureTheory.Measure.hasFDerivAt_vecMeanMap`:
   the derivative of the mean map at `η` is the covariance of the statistic under `ρ_η`, as the
   covariance of the real variables `⟪u, T⟫` and `⟪v, T⟫` and as the operator of the bilinear form
@@ -98,9 +93,9 @@ and `VectorStatistic/Real.lean` of
 
 public section
 
-open ProbabilityTheory InformationTheory InnerProductSpace Set Filter
+open ProbabilityTheory InnerProductSpace Set Filter
 
-open scoped NNReal Topology RealInnerProductSpace
+open scoped Topology RealInnerProductSpace
 
 namespace MeasureTheory.Measure
 
@@ -184,40 +179,6 @@ theorem analyticAt_vecMeanMap (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
   refine AnalyticAt.congr (Finset.analyticAt_fun_sum _ fun i _ ↦ ?_) h
   exact (((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp
     (analyticAt_vecLogPartition hη).fderiv).smul analyticAt_const
-
-/-- The sum of the relative entropies, in the two orders, between the two members of the family with
-natural parameters `η` and `η'` in the interior of `ρ.vecIntegrableExpSet T`, is
-`⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. -/
-lemma toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (hη' : η' ∈ interior (ρ.vecIntegrableExpSet T)) :
-    (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal +
-        (klDiv (ρ.vecExpFamily T η') (ρ.vecExpFamily T η)).toReal =
-      ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
-  rw [toReal_klDiv_vecExpFamily hη (interior_subset hη'),
-    toReal_klDiv_vecExpFamily hη' (interior_subset hη), ← vecMeanMap_def, ← vecMeanMap_def]
-  rw [← neg_sub η' η, inner_neg_right, inner_sub_left]
-  ring
-
-/-- **A quadratic bound on the relative entropy.** On a compact subset of the interior of
-`ρ.vecIntegrableExpSet T`, the relative entropy between two members of the family is at most a
-constant times the square of the distance between their natural parameters. -/
-lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsCompact K)
-    (hKρ : K ⊆ interior (ρ.vecIntegrableExpSet T)) :
-    ∃ L : ℝ≥0, ∀ η ∈ K, ∀ η' ∈ K,
-      (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal ≤ L * ‖η' - η‖ ^ 2 := by
-  -- the mean map is Lipschitz on `K`
-  obtain ⟨L, hL⟩ := hK.exists_lipschitzOnWith_of_contDiffAt (𝕂 := ℝ) fun η hη ↦
-    (analyticAt_vecMeanMap (hKρ hη)).contDiffAt
-  refine ⟨L, fun η hη η' hη' ↦ ?_⟩
-  calc (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal
-  _ ≤ ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
-    rw [← toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily (hKρ hη) (hKρ hη')]
-    exact le_add_of_nonneg_right ENNReal.toReal_nonneg
-  _ ≤ ‖ρ.vecMeanMap T η' - ρ.vecMeanMap T η‖ * ‖η' - η‖ := real_inner_le_norm _ _
-  _ ≤ L * ‖η' - η‖ * ‖η' - η‖ := by
-    gcongr
-    exact hL.norm_sub_le hη' hη
-  _ = L * ‖η' - η‖ ^ 2 := by ring
 
 /-! ### The derivative of the mean map -/
 

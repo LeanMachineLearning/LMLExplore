@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 public import LMLExplore.SequentialLearning.MixtureLikelihood.Basic
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 
 /-!
 # Maximum likelihood for bandits in exponential families
