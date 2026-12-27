@@ -11,7 +11,7 @@ public import LeanMachineLearning.SequentialLearning.StoppedHistory
 public import Mathlib.Data.Fin.Tuple.Take
 public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Data.ENat.Basic
-import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Process.HittingTime
 
 /-!

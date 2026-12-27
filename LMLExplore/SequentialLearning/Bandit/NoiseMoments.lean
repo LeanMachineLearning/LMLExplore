@@ -11,7 +11,7 @@ public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.Probability.Moments.Variance
 public import Mathlib.Probability.Process.Stopping
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
-import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Martingale.StoppedSum
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.SequentialLearning.Bandit.Feedback

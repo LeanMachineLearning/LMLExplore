@@ -9,7 +9,7 @@ public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Process.Stopping
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
-import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Martingale.L2Convergence
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
