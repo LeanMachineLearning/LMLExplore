@@ -100,8 +100,6 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 
 /-! ### Test supermartingales of a null of laws that charge every point -/
 
-variable [MeasurableSingletonClass 𝓧]
-
 /-- The one-step condition of a test supermartingale of the i.i.d. null of laws that charge every
 point, at every past, for every member of the effective null. -/
 private lemma lintegral_update_le_of_mem_effectiveSet (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
@@ -179,6 +177,7 @@ law of every probability measure `Q₁` whose masses `Q₁ {x}` are the limits, 
 those of mixtures of members of `S₁`: for the closure of the convex hull of `S₁` in the topology of
 pointwise convergence of the masses. -/
 theorem isTestSupermartingale_infinitePi_of_tendsto [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ S₁, ∀ x, P {x} ≠ 0)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁))
     {ι : Type*} {l : Filter ι} [l.NeBot] {R : ι → Measure 𝓧}
@@ -200,6 +199,7 @@ hull** [EVR26, Note 32, Statement 1]. Under the hypotheses of
 `α⁻¹` rejects with probability at most `α` under the i.i.d. law of every probability measure
 `Q₁` whose masses are limits of those of mixtures of members of the null. -/
 theorem measure_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ S₁, ∀ x, P {x} ≠ 0)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁))
     {ι : Type*} {l : Filter ι} [l.NeBot] {R : ι → Measure 𝓧}

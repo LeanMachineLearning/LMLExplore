@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 import LMLExplore.MeasureTheory.Measure.Bool
 import LMLExplore.MeasureTheory.Measure.Convex
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.ProductMeasure
 
@@ -23,6 +24,15 @@ is that, for every `ν ∈ S₁`,
 law in `S₁`, the process does not grow in expectation. A process with this property at every past
 is a *betting supermartingale*: its one-step ratios `M (n + 1) (Function.update ω n ·) / M n ω`
 are e-variables for `S₁`, chosen from the past.
+
+A supermartingale under a law `P` satisfies the one-step condition for the conditional law of the
+next observation, at `P`-almost every past, on every measurable space. For independent observations
+of laws `μ i`, the condition for `μ n` then holds at almost every past of length `n` under the law
+of independent observations of laws `ν i ≪ μ i`. For the Dirac masses `ν i` at the `ω i`, this is
+the condition at a past `ω` whose observations are atoms of the `μ i`. Conversely, a process that
+satisfies the one-step condition at almost every past under a law `Q` is `Q`-almost surely equal to
+a test supermartingale: the process that is set to `0` from the first past at which the condition
+fails. The laws in the condition need not be related to `Q`.
 
 The one-step condition is pointwise, at every past, and it makes `M` a supermartingale under every
 law under which each observation, given the past, has a conditional law in `S₁`: the sequential
@@ -58,9 +68,20 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
 
 * `ProbabilityTheory.isENNSupermartingale_sequentialNull_of_lintegral_update_le`: a process with
   the one-step condition is a supermartingale for the sequential null.
+* `ProbabilityTheory.IsENNSupermartingale.ae_lintegral_update_le_of_hasCondLaw`,
+  `ProbabilityTheory.IsTestMartingale.ae_lintegral_update_eq_of_hasCondLaw`: the one-step condition
+  at almost every past for the conditional law of the next observation, with equality for a test
+  martingale.
+* `ProbabilityTheory.IsENNSupermartingale.ae_lintegral_update_le_of_infinitePi`,
+  `ProbabilityTheory.IsTestMartingale.ae_lintegral_update_eq_of_infinitePi`: the case of independent
+  observations.
 * `ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_infinitePi`: a supermartingale
-  under the i.i.d. law of `μ` satisfies the one-step condition for `μ` at every past charged by
-  `μ`.
+  under the law of independent observations of laws `μ i` satisfies the one-step condition for `μ n`
+  at every past of length `n` charged by the `μ i`.
+* `ProbabilityTheory.exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le`,
+  `ProbabilityTheory.exists_isTestSupermartingale_infinitePi_ae_eq_of_ae_lintegral_update_le`: a
+  process with the one-step condition at almost every past is almost surely equal to a test
+  supermartingale.
 * `ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_iidNull`: for a convex null in
   which every point is an atom of a member, a supermartingale for the i.i.d. null satisfies the
   one-step condition at every past.
@@ -78,6 +99,12 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
 * `ProbabilityTheory.isEProcess_coinEProcess`,
   `ProbabilityTheory.not_isENNSupermartingale_coinEProcess`: an e-process for the i.i.d. coins
   that reaches `4`, and so is not a supermartingale.
+
+## Implementation notes
+
+The one-step condition at almost every past, and the test supermartingale that it gives, are adapted
+from `EValuesResearch/ForLMLExplore/EValues/TestSupermartingale/OneStep.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the observations have the same law.
 
 ## References
 
@@ -97,7 +124,28 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
-  {S₁ : Set (Measure 𝓧)}
+  {P Q : Measure (ℕ → 𝓧)} {S₁ : Set (Measure 𝓧)}
+
+/-! ### The mean of the next value given the past -/
+
+/-- Let `κ` be a conditional law of the observation `n` given the past. The next value of an adapted
+process has the same integral over an event of the past as its mean over the next observation, drawn
+from `κ`. -/
+lemma _root_.MeasureTheory.Adapted.setLIntegral_succ_eq_of_hasCondLaw
+    (hM : Adapted Filtration.piLT M) {n : ℕ} {κ : (ℕ → 𝓧) → Measure 𝓧}
+    (hκ : HasCondLaw (fun ω ↦ ω n) κ (Filtration.piLT n) P) {s : Set (ℕ → 𝓧)}
+    (hs : MeasurableSet[Filtration.piLT n] s) :
+    ∫⁻ ω in s, M (n + 1) ω ∂P = ∫⁻ ω in s, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ∂P := by
+  rw [← hκ.setLIntegral_comp (Filtration.le _ n) (hM.measurable_uncurry_update_piLT n) hs]
+  simp only [update_eq_self]
+
+/-- The mean of the next value of an adapted process over the next observation, whose law is a
+function of the past, is measurable for the past. -/
+lemma _root_.MeasureTheory.Adapted.measurable_lintegral_update_piLT
+    (hM : Adapted Filtration.piLT M) {n : ℕ} (κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧)
+    [IsSFiniteKernel κ] :
+    Measurable[Filtration.piLT n] fun ω ↦ ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) :=
+  (hM.measurable_uncurry_update_piLT n).lintegral_kernel_prod_right'
 
 /-! ### Sufficiency: the one-step condition -/
 
@@ -113,59 +161,162 @@ theorem isENNSupermartingale_sequentialNull_of_lintegral_update_le
       (sequentialNull S₁ (fun k ω ↦ ω k) Filtration.piLT) := by
   refine ⟨hM, fun P hP n s hs ↦ ?_⟩
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull hP n
-  calc ∫⁻ ω in s, M (n + 1) ω ∂P = ∫⁻ ω in s, M (n + 1) (update ω n (ω n)) ∂P := by
-        simp only [update_eq_self]
-    _ = ∫⁻ ω in s, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ∂P :=
-        hκ.setLIntegral_comp (Filtration.le _ n) (hM.measurable_uncurry_update_piLT n) hs
-    _ ≤ ∫⁻ ω in s, M n ω ∂P :=
-        lintegral_mono_ae (ae_restrict_of_ae (hκS.mono fun ω hω ↦ h n ω _ hω))
+  rw [hM.setLIntegral_succ_eq_of_hasCondLaw hκ hs]
+  exact lintegral_mono_ae (ae_restrict_of_ae (hκS.mono fun ω hω ↦ h n ω _ hω))
 
-/-! ### Necessity at the pasts charged by an i.i.d. law -/
+/-! ### Necessity at almost every past -/
 
-variable [MeasurableSingletonClass 𝓧]
+/-- **The one-step condition at almost every past.** Let `M` be a supermartingale for
+`Filtration.piLT` under `P`, and let `κ` be a conditional law of the observation `n` given the past.
+Then `∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ≤ M n ω` for `P`-almost every `ω`. The condition is an
+event of the first `n` observations, so that it also holds for `Q`-almost every `ω`, for every law
+`Q` which is absolutely continuous with respect to `P` on these observations. -/
+theorem IsENNSupermartingale.ae_lintegral_update_le_of_hasCondLaw {S : Set (Measure (ℕ → 𝓧))}
+    (hM : IsENNSupermartingale M Filtration.piLT S) (hP : P ∈ S) {n : ℕ}
+    [SigmaFinite (P.trim (Filtration.piLT.le n))] {κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧}
+    [IsSFiniteKernel κ] (hκ : HasCondLaw (fun ω ↦ ω n) κ (Filtration.piLT n) P)
+    (hQ : Q.trim (Filtration.piLT.le n) ≪ P.trim (Filtration.piLT.le n)) :
+    ∀ᵐ ω ∂Q, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ≤ M n ω := by
+  have hm := hM.adapted.measurable_lintegral_update_piLT κ
+  refine ae_of_ae_trim (Filtration.piLT.le n)
+    (hQ.ae_le (ae_le_of_forall_setLIntegral_le_of_sigmaFinite hm fun s hs _ ↦ ?_))
+  rw [setLIntegral_trim _ hm hs, setLIntegral_trim _ (hM.adapted n) hs,
+    ← hM.adapted.setLIntegral_succ_eq_of_hasCondLaw hκ hs]
+  exact hM.setLIntegral_succ_le P hP n s hs
 
-/-- **The one-step condition at a charged past.** A supermartingale for `Filtration.piLT` under
-the i.i.d. law of a probability measure `μ` satisfies the one-step condition for `μ` at every past
-`ω` of length `n` whose observations are atoms of `μ`:
-`∫⁻ y, M (n + 1) (update ω n y) ∂μ ≤ M n ω`. -/
-theorem IsENNSupermartingale.lintegral_update_le_of_infinitePi {μ : Measure 𝓧}
-    [IsProbabilityMeasure μ]
-    (hM : IsENNSupermartingale M Filtration.piLT {Measure.infinitePi fun _ : ℕ ↦ μ}) {n : ℕ}
-    {ω : ℕ → 𝓧} (hω : ∀ i < n, μ {ω i} ≠ 0) :
-    ∫⁻ y, M (n + 1) (update ω n y) ∂μ ≤ M n ω := by
-  let P := Measure.infinitePi fun _ : ℕ ↦ μ
-  -- the cylinder of the past `ω`, an event of positive probability at time `n`
-  set C := {ω' : ℕ → 𝓧 | ∀ i < n, ω' i = ω i}
-  have hC : MeasurableSet[Filtration.piLT n] C := by
-    have : C = ⋂ i : Fin n, (fun ω' : ℕ → 𝓧 ↦ ω' i) ⁻¹' {ω i} := by
-      ext ω'
-      simp [C, Fin.forall_iff]
-    rw [this]
-    exact MeasurableSet.iInter fun i ↦
-      Filtration.measurable_piLT_apply i.isLt (measurableSet_singleton _)
-  have hPC : P C ≠ 0 := Measure.infinitePi_ne_zero_of_measurableSet_piLT hω hC (by simp [C])
-  -- the conditional law of the next observation given the past is `μ`
-  obtain ⟨κ, hκ, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull
-    (infinitePi_mem_sequentialNull (S₁ := fun _ _ ↦ {μ}) (μ := fun _ ↦ μ) fun _ ↦
-      .of_forall fun _ ↦ rfl) n
-  have h1 : ∫⁻ ω' in C, M (n + 1) ω' ∂P = (∫⁻ y, M (n + 1) (update ω n y) ∂μ) * P C := by
-    calc ∫⁻ ω' in C, M (n + 1) ω' ∂P = ∫⁻ ω' in C, M (n + 1) (update ω' n (ω' n)) ∂P := by
-          simp only [update_eq_self]
-      _ = ∫⁻ ω' in C, ∫⁻ y, M (n + 1) (update ω' n y) ∂(κ ω') ∂P :=
-          hκ.setLIntegral_comp (Filtration.le _ n) (hM.adapted.measurable_uncurry_update_piLT n)
-            hC
-      _ = ∫⁻ ω' in C, ∫⁻ y, M (n + 1) (update ω n y) ∂μ ∂P := by
-          refine setLIntegral_congr_fun_ae (Filtration.le _ n C hC)
-            (hκS.mono fun ω' hκω' hω' ↦ ?_)
-          rw [mem_singleton_iff.1 hκω']
-          exact lintegral_congr fun y ↦ (hM.adapted (n + 1)).apply_update_eq_of_piLT hω' y
-      _ = _ := setLIntegral_const _ _
-  have h0 : ∫⁻ ω' in C, M n ω' ∂P = M n ω * P C := by
-    rw [setLIntegral_congr_fun (Filtration.le _ n C hC)
-      fun ω' hω' ↦ (hM.adapted n).dependsOn_of_piLT fun i hi ↦ hω' i hi, setLIntegral_const]
-  have key := hM.setLIntegral_succ_le P rfl n C hC
-  rw [h1, h0] at key
-  exact (ENNReal.mul_le_mul_iff_left hPC (measure_ne_top P C)).1 key
+/-- **The one-step equality at almost every past.** Let `M` be a test martingale for
+`Filtration.piLT` under `P`, and let `κ` be a conditional law of the observation `n` given the past.
+Then `∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) = M n ω` for `Q`-almost every `ω`, for every law `Q`
+which is absolutely continuous with respect to `P` on the first `n` observations. -/
+theorem IsTestMartingale.ae_lintegral_update_eq_of_hasCondLaw {S : Set (Measure (ℕ → 𝓧))}
+    (hM : IsTestMartingale M Filtration.piLT S) (hP : P ∈ S) {n : ℕ}
+    [SigmaFinite (P.trim (Filtration.piLT.le n))] {κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧}
+    [IsSFiniteKernel κ] (hκ : HasCondLaw (fun ω ↦ ω n) κ (Filtration.piLT n) P)
+    (hQ : Q.trim (Filtration.piLT.le n) ≪ P.trim (Filtration.piLT.le n)) :
+    ∀ᵐ ω ∂Q, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) = M n ω := by
+  have hm := hM.adapted.measurable_lintegral_update_piLT κ
+  refine ae_of_ae_trim (Filtration.piLT.le n)
+    (hQ.ae_le (ae_eq_of_forall_setLIntegral_eq_of_sigmaFinite hm (hM.adapted n) fun s hs _ ↦ ?_))
+  rw [setLIntegral_trim _ hm hs, setLIntegral_trim _ (hM.adapted n) hs,
+    ← hM.adapted.setLIntegral_succ_eq_of_hasCondLaw hκ hs]
+  exact hM.setLIntegral_succ_eq P hP n s hs
+
+section Product
+
+variable {μ ν : ℕ → Measure 𝓧} [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)]
+  {n : ℕ}
+
+/-- **The one-step condition at almost every past, for independent observations.** Let `M` be a
+supermartingale for `Filtration.piLT` under the law of independent observations of laws `μ i`. Then
+`∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) ≤ M n ω` for almost every `ω` under the law of independent
+observations of laws `ν i`, as soon as `ν i ≪ μ i` for every `i < n`. -/
+theorem IsENNSupermartingale.ae_lintegral_update_le_of_infinitePi
+    (hM : IsENNSupermartingale M Filtration.piLT {Measure.infinitePi μ})
+    (hν : ∀ i < n, ν i ≪ μ i) :
+    ∀ᵐ ω ∂(Measure.infinitePi ν), ∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) ≤ M n ω :=
+  hM.ae_lintegral_update_le_of_hasCondLaw (mem_singleton _)
+    (κ := @Kernel.const _ _ (Filtration.piLT n) _ (μ n))
+    ((hasCondLaws_infinitePi μ).hasCondLaw n)
+    (Measure.absolutelyContinuous_trim_piLT_infinitePi hν)
+
+/-- **The one-step equality at almost every past, for independent observations.** Let `M` be a test
+martingale for `Filtration.piLT` under the law of independent observations of laws `μ i`. Then
+`∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) = M n ω` for almost every `ω` under the law of independent
+observations of laws `ν i`, as soon as `ν i ≪ μ i` for every `i < n`. -/
+theorem IsTestMartingale.ae_lintegral_update_eq_of_infinitePi
+    (hM : IsTestMartingale M Filtration.piLT {Measure.infinitePi μ})
+    (hν : ∀ i < n, ν i ≪ μ i) :
+    ∀ᵐ ω ∂(Measure.infinitePi ν), ∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) = M n ω :=
+  hM.ae_lintegral_update_eq_of_hasCondLaw (mem_singleton _)
+    (κ := @Kernel.const _ _ (Filtration.piLT n) _ (μ n))
+    ((hasCondLaws_infinitePi μ).hasCondLaw n)
+    (Measure.absolutelyContinuous_trim_piLT_infinitePi hν)
+
+/-- **The one-step condition at a charged past.** A supermartingale for `Filtration.piLT` under the
+law of independent observations of laws `μ i` satisfies the one-step condition for `μ n` at every
+past `ω` of length `n` whose observations `ω i` are atoms of the `μ i`:
+`∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) ≤ M n ω`. -/
+theorem IsENNSupermartingale.lintegral_update_le_of_infinitePi
+    (hM : IsENNSupermartingale M Filtration.piLT {Measure.infinitePi μ}) {ω : ℕ → 𝓧}
+    (hω : ∀ i < n, μ i {ω i} ≠ 0) :
+    ∫⁻ y, M (n + 1) (update ω n y) ∂(μ n) ≤ M n ω := by
+  -- the condition holds at almost every past under the Dirac mass at `ω`
+  have h := hM.ae_lintegral_update_le_of_infinitePi (ν := fun i ↦ Measure.dirac (ω i))
+    fun i hi ↦ Measure.dirac_absolutelyContinuous_iff.2 (hω i hi)
+  rw [Measure.infinitePi_dirac, ae_dirac_iff] at h
+  · exact h
+  · exact measurableSet_le (((hM.adapted.measurable_lintegral_update_piLT
+      (@Kernel.const _ _ (Filtration.piLT n) _ (μ n))).mono (Filtration.piLT.le n) le_rfl))
+      (hM.measurable n)
+
+end Product
+
+/-! ### A test supermartingale from the one-step condition at almost every past -/
+
+open Classical in
+/-- **A test supermartingale from the one-step condition at almost every past.** Let the law
+`κ n ω` of the observation `n` be a function of the past, and let `M` be an adapted process with
+`M 0 ≤ 1`, such that `∫⁻ y, M (n + 1) (update ω n y) ∂(κ n ω) ≤ M n ω` for every `n`, for
+`Q`-almost every `ω`. Then `M` is `Q`-almost surely equal to a test supermartingale for the laws
+under which the observations have the conditional laws `κ n`: the process set to `0` from the first
+past at which the condition fails. The law `Q` is any measure on the sequences. -/
+theorem exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le
+    {κ : ∀ n, @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧} [∀ n, IsSFiniteKernel (κ n)]
+    (hM : Adapted Filtration.piLT M) (h0 : ∀ ω, M 0 ω ≤ 1)
+    (h : ∀ n, ∀ᵐ ω ∂Q, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ n ω) ≤ M n ω) :
+    ∃ M' : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsTestSupermartingale M' Filtration.piLT
+      (sequentialNull (fun n ω ↦ {κ n ω}) (fun n ω ↦ ω n) Filtration.piLT) ∧
+      ∀ᵐ ω ∂Q, ∀ n, M' n ω = M n ω := by
+  -- the pasts of length `k` at which the one-step condition holds
+  let G : ℕ → (ℕ → 𝓧) → Prop := fun k ω ↦ ∫⁻ y, M (k + 1) (update ω k y) ∂(κ k ω) ≤ M k ω
+  have hG (k : ℕ) : MeasurableSet[Filtration.piLT k] {ω | G k ω} :=
+    measurableSet_le (mδ := Filtration.piLT k) (hM.measurable_lintegral_update_piLT (κ k)) (hM k)
+  have hGdep {k n : ℕ} (hk : k ≤ n) (ω : ℕ → 𝓧) (y : 𝓧) : G k (update ω n y) ↔ G k ω :=
+    (hG k).dependsOn_of_piLT fun i hi ↦ update_of_ne (hi.trans_le hk).ne _ _
+  let M' : ℕ → (ℕ → 𝓧) → ℝ≥0∞ := fun n ω ↦ if ∀ k < n, G k ω then M n ω else 0
+  have hM' : Adapted Filtration.piLT M' := fun n ↦ by
+    refine Measurable.ite (m := Filtration.piLT n) ?_ (hM n) measurable_const
+    simp only [ofPred_forall]
+    exact .iInter fun k ↦ .iInter fun hk ↦ Filtration.piLT.mono hk.le _ (hG k)
+  have hM'M (n : ℕ) (ω : ℕ → 𝓧) : M' n ω ≤ M n ω := by
+    simp only [M']
+    split_ifs <;> simp
+  refine ⟨M', ⟨isENNSupermartingale_sequentialNull_of_lintegral_update_le hM' ?_, fun P hP ↦ ?_⟩,
+    (ae_all_iff.2 h).mono fun ω hω n ↦ ite_eq_left fun k _ ↦ hω k⟩
+  · rintro n ω _ rfl
+    by_cases hω : ∀ k < n + 1, G k ω
+    · calc ∫⁻ y, M' (n + 1) (update ω n y) ∂(κ n ω)
+          ≤ ∫⁻ y, M (n + 1) (update ω n y) ∂(κ n ω) := lintegral_mono fun y ↦ hM'M _ _
+        _ ≤ M n ω := hω n (by omega)
+        _ = M' n ω := (ite_eq_left fun k hk ↦ hω k (by omega)).symm
+    · have h1 (y : 𝓧) : M' (n + 1) (update ω n y) = 0 :=
+        ite_eq_right fun h' ↦ hω fun k hk ↦ (hGdep (by omega) ω y).1 (h' k hk)
+      simp [h1]
+  · have := isProbabilityMeasure_of_mem_sequentialNull hP
+    calc ∫⁻ ω, M' 0 ω ∂P ≤ ∫⁻ _, 1 ∂P := lintegral_mono fun ω ↦ (hM'M 0 ω).trans (h0 ω)
+      _ = 1 := by simp
+
+/-- **A test supermartingale for independent observations from the one-step condition at almost
+every past.** Let `M` be an adapted process with `M 0 ≤ 1`, such that
+`∫⁻ y, M (n + 1) (update ω n y) ∂(ν n) ≤ M n ω` for every `n`, for `Q`-almost every `ω`. Then `M` is
+`Q`-almost surely equal to a test supermartingale for the law of independent observations of laws
+`ν n`. The laws `ν n` need not be related to `Q`. -/
+theorem exists_isTestSupermartingale_infinitePi_ae_eq_of_ae_lintegral_update_le
+    {ν : ℕ → Measure 𝓧} [∀ n, IsProbabilityMeasure (ν n)] (hM : Adapted Filtration.piLT M)
+    (h0 : ∀ ω, M 0 ω ≤ 1) (h : ∀ n, ∀ᵐ ω ∂Q, ∫⁻ y, M (n + 1) (update ω n y) ∂(ν n) ≤ M n ω) :
+    ∃ M' : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+      IsTestSupermartingale M' Filtration.piLT {Measure.infinitePi ν} ∧
+        ∀ᵐ ω ∂Q, ∀ n, M' n ω = M n ω := by
+  let κ (n : ℕ) : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧 :=
+    @Kernel.const _ _ (Filtration.piLT n) _ (ν n)
+  have (n : ℕ) : IsSFiniteKernel (κ n) :=
+    @Kernel.const.instIsSFiniteKernel _ _ (Filtration.piLT n) _ _ _
+  obtain ⟨M', hM', h'⟩ :=
+    exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le (κ := κ) hM h0 h
+  exact ⟨M', hM'.anti_set (singleton_subset_iff.2
+    (infinitePi_mem_sequentialNull fun n ↦ .of_forall fun _ ↦ rfl)), h'⟩
+
+/-! ### The supermartingales of an i.i.d. null -/
 
 /-- **The supermartingales of an i.i.d. null are betting supermartingales**
 [EVR26, Note 31, Theorem 1 and its corollary]. Let `S₁` be a convex set of probability measures
@@ -282,7 +433,8 @@ theorem IsENNSupermartingale.antitone_of_iidNull (hconv : Convex ℝ≥0∞ S₁
   refine antitone_nat_of_succ_le fun n ω ↦ ?_
   have h := hM.lintegral_update_le_of_iidNull hconv hS₁
     (fun x ↦ ⟨_, hdirac x, by simp⟩) n ω (hdirac (ω n))
-  rwa [lintegral_dirac, update_eq_self] at h
+  rwa [lintegral_dirac' (f := fun y ↦ M (n + 1) (update ω n y)) _
+    ((hM.measurable (n + 1)).comp (measurable_update ω)), update_eq_self] at h
 
 /-- **The test supermartingales of an i.i.d. null containing the Dirac masses are powerless**
 [RRLK22, Theorem 17; EVR26, Note 31, Theorem 5 (1)]. For a convex set `S₁` of probability

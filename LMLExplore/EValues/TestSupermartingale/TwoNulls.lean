@@ -85,7 +85,7 @@ open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
-variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [MeasurableSingletonClass 𝓧]
+variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
   {H₀ H₁ : Set (Measure 𝓧)} {M M' : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
 /-- **A test between two nulls makes at least `kl(1 - α, β) / a₁` observations**
@@ -99,6 +99,7 @@ expectation, where `kl` is the relative entropy of Bernoulli laws and
 observation for `H₁`. The left side is in `ℝ≥0∞`: if
 `a₁(Q, H₁) = 0` and `α + β < 1`, the expected number of observations is infinite. -/
 theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hH₁ : ∀ P ∈ H₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ H₁, ∀ x, P {x} ≠ 0)
     (hM : IsEProcess M Filtration.piLT (iidNull H₀))
     (hM' : IsTestSupermartingale M' Filtration.piLT (iidNull H₁)) {α β : ℝ≥0∞}
@@ -230,6 +231,7 @@ of `Q ∈ H₀` are the limits, along a filter, of those of mixtures of members 
 stops the first time `α⁻¹ ≤ M` or `β⁻¹ ≤ M'` stops with probability at most `α + β` under the
 i.i.d. law of `Q`: it never stops with probability at least `1 - α - β`. -/
 theorem measure_min_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hH₁ : ∀ P ∈ H₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ H₁, ∀ x, P {x} ≠ 0)
     (hM : IsEProcess M Filtration.piLT (iidNull H₀))
     (hM' : IsTestSupermartingale M' Filtration.piLT (iidNull H₁)) (α β : ℝ≥0∞)
