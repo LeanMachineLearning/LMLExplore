@@ -28,6 +28,12 @@ is at most `g k` when `S t` is at distance at least `k` from a level `y`, then t
 the means of `f t` is at most `2 V ∑ k, g k`: at each time, `S t` is in one of the two intervals of
 length one at distance `k` from `y`, for some `k`.
 
+Similarly, let `Q` be an adapted process. If the expected number of visits of `S` to an interval of
+length `L`, counted at the times at which adapted events `E t` occur, is at most `N` times the
+measure of `⋃ t, E t`, then the expected time that `S` spends above a level `y` by less than `L Q t`
+is at most `N ∑ k, μ {∃ t, k < Q t}`: when `S t` is between `y + L k` and `y + L (k + 1)`, the event
+`E t = {k < Q t}` occurs.
+
 ## Main statements
 
 * `MeasureTheory.tsum_measure_le_tsum_mul_measure_iUnion`: the bound
@@ -36,6 +42,9 @@ length one at distance `k` from `y`, for some `k`.
   that visits each interval `[z, z + 1)` at most `V` times in mean. If the quantities `f t ≥ 0` have
   integrals at most `g k * μ F` on the events `F` of the past of `t` on which `|S t - y| ≥ k`, then
   the sum over all times of their integrals is at most `2 V ∑' k, g k`.
+* `MeasureTheory.Adapted.tsum_measure_lt_add_mul_le`: the bound
+  `∑' t, μ {y ≤ S t < y + L * Q t} ≤ N * ∑' k, μ {∃ t, k < Q t}` of the time spent just above a
+  level.
 
 ## Implementation notes
 
@@ -133,5 +142,36 @@ theorem Adapted.tsum_lintegral_le_two_mul_mul_tsum {S : ℕ → Ω → ℝ} {V :
     simp_rw [ENNReal.tsum_mul_left, tsum_add]
   _ ≤ ∑' k, g k * (V + V) := tsum_le_tsum fun k ↦ by gcongr <;> exact hV _
   _ = 2 * V * ∑' k, g k := by rw [ENNReal.tsum_mul_right, ← two_mul, mul_comm]
+
+/-- **Time spent just above a level.** Let `S` be a real process such that, for every interval
+`[z, z + L)` of a given length `L > 0` and all events `E t` adapted to `ℱ`, the expected number of
+times `t` at which `S t` lies in the interval and `E t` occurs is at most `N` times the measure of
+`⋃ t, E t`. Let `Q` be an adapted real process. Then the expected number of times `t` with
+`y ≤ S t < y + L * Q t` is at most `N * ∑' k : ℕ, μ {∃ t, k < Q t}`, uniformly in the level `y`. -/
+theorem Adapted.tsum_measure_lt_add_mul_le {S Q : ℕ → Ω → ℝ} {L : ℝ} {N : ℝ≥0∞}
+    (hQ : Adapted ℱ Q) (hL : 0 < L)
+    (hN : ∀ z (E : ℕ → Set Ω), (∀ t, MeasurableSet[ℱ t] (E t)) →
+      ∑' t, μ ({ω | S t ω ∈ Ico z (z + L)} ∩ E t) ≤ N * μ (⋃ t, E t)) (y : ℝ) :
+    ∑' t, μ {ω | y ≤ S t ω ∧ S t ω < y + L * Q t ω} ≤
+      N * ∑' k : ℕ, μ {ω | ∃ t, k < Q t ω} := by
+  set B : ℕ → ℕ → Set Ω := fun k t ↦
+    {ω | S t ω ∈ Ico (y + L * k) (y + L * k + L)} ∩ {ω | k < Q t ω}
+  have hsub (t : ℕ) : {ω | y ≤ S t ω ∧ S t ω < y + L * Q t ω} ⊆ ⋃ k, B k t := by
+    rintro ω ⟨h1, h2⟩
+    have h3 : 0 ≤ (S t ω - y) / L := div_nonneg (sub_nonneg.2 h1) hL.le
+    have h4 := (le_div_iff₀' hL).1 (Nat.floor_le h3)
+    have h5 := (div_lt_iff₀' hL).1 (Nat.lt_floor_add_one ((S t ω - y) / L))
+    refine mem_iUnion.2 ⟨⌊(S t ω - y) / L⌋₊, ⟨by linarith, by linarith⟩, ?_⟩
+    exact (Nat.floor_le h3).trans_lt ((div_lt_iff₀' hL).2 (by linarith))
+  calc ∑' t, μ {ω | y ≤ S t ω ∧ S t ω < y + L * Q t ω}
+  _ ≤ ∑' t, ∑' k, μ (B k t) :=
+    tsum_le_tsum fun t ↦ (measure_mono (hsub t)).trans (measure_iUnion_le _)
+  _ = ∑' k, ∑' t, μ (B k t) := tsum_comm
+  _ ≤ ∑' k : ℕ, N * μ {ω | ∃ t, k < Q t ω} := by
+    refine tsum_le_tsum fun k ↦ (hN _ _ fun t ↦ hQ t measurableSet_Ioi).trans_eq ?_
+    congr 2
+    ext ω
+    simp
+  _ = N * ∑' k : ℕ, μ {ω | ∃ t, k < Q t ω} := ENNReal.tsum_mul_left
 
 end MeasureTheory
