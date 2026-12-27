@@ -33,6 +33,10 @@ that are close outside a small set, under combinations of measures and under Dir
   `m` otherwise.
 * `MeasureTheory.integral_finsuppSum_mul`: the integral of a sum of integrable functions weighted
   by a finitely supported function is the weighted sum of their integrals.
+* `MeasureTheory.integrable_of_lintegral_ofReal_ne_top`: a real function whose positive and
+  negative parts have finite integrals is integrable.
+  `MeasureTheory.Integrable.integral_neg_iff_lintegral_ofReal_lt`: the integral of an integrable
+  function is negative if and only if the integral of its positive part is the smaller one.
 * `MeasureTheory.integral_le_mul_integral_of_le_smul`,
   `MeasureTheory.mul_integral_le_integral_of_smul_le`: comparing integrals of a nonnegative real
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
@@ -194,6 +198,26 @@ lemma posPart_integral_le_integral_posPart (f : Ω → ℝ) :
   · exact integral_mono hf hf.pos_part fun ω ↦ le_posPart _
   · rw [integral_undef hf]
     exact integral_nonneg fun ω ↦ posPart_nonneg _
+
+open scoped ENNReal in
+/-- A real function whose positive part and negative part have finite integrals is integrable. -/
+lemma integrable_of_lintegral_ofReal_ne_top {f : Ω → ℝ} (hf : AEStronglyMeasurable f μ)
+    (hpos : ∫⁻ ω, ENNReal.ofReal (f ω) ∂μ ≠ ∞) (hneg : ∫⁻ ω, ENNReal.ofReal (-f ω) ∂μ ≠ ∞) :
+    Integrable f μ := by
+  refine ⟨hf, ?_⟩
+  have h (x : ℝ) : ‖x‖ₑ ≤ ENNReal.ofReal x + ENNReal.ofReal (-x) := by
+    rw [Real.eNorm_eq_ofReal_abs]
+    rcases le_total 0 x with hx | hx <;> simp [abs_of_nonneg, abs_of_nonpos, hx]
+  refine (lintegral_mono fun ω ↦ h (f ω)).trans_lt ?_
+  rw [lintegral_add_left' hf.aemeasurable.ennreal_ofReal]
+  exact ENNReal.add_lt_top.2 ⟨hpos.lt_top, hneg.lt_top⟩
+
+/-- The integral of an integrable real function is negative if and only if the integral of its
+positive part is less than that of its negative part. -/
+lemma Integrable.integral_neg_iff_lintegral_ofReal_lt {f : Ω → ℝ} (hf : Integrable f μ) :
+    ∫ ω, f ω ∂μ < 0 ↔ ∫⁻ ω, ENNReal.ofReal (f ω) ∂μ < ∫⁻ ω, ENNReal.ofReal (-f ω) ∂μ := by
+  rw [integral_eq_lintegral_pos_part_sub_lintegral_neg_part hf, sub_neg]
+  exact ENNReal.toReal_lt_toReal hf.lintegral_lt_top.ne hf.neg.lintegral_lt_top.ne
 
 end PositivePart
 

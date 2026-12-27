@@ -12,6 +12,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegrable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
@@ -68,6 +69,10 @@ the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-int
 * `ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance`: for pairwise independent,
   square integrable `X i`, if `∑ k, (∑ i ∈ s k, Var[X i]) / b k ^ 2` converges, then almost surely
   `(1 / b k) ∑ i ∈ s k, (X i - E[X i]) → 0`.
+* `ProbabilityTheory.tendsto_integral_norm_sum_sub_div`: for pairwise independent, identically
+  distributed and integrable `X k` in a Banach space, `E ‖∑ k < n, X k - n • E[X 0]‖ / n → 0`.
+* `ProbabilityTheory.ae_tendsto_sum_atBot`: for pairwise independent, identically distributed real
+  `X k` with `E[X⁺] < E[X⁻] ≤ ∞`, almost surely `∑ k < n, X k → -∞`.
 * `ProbabilityTheory.ae_eintegral_log_le_liminf_log_prod_div`: almost surely,
   `∫ᵉ log (X 0) ≤ liminf (1/n) log (∏ k < n, X k)`, with no integrability assumption.
 * `ProbabilityTheory.ae_limsup_log_prod_div_le_eintegral_log`: almost surely,
@@ -100,7 +105,10 @@ assumed beyond the almost everywhere measurability that their identical distribu
 `ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance` generalizes a step of the proof
 in `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the variables are i.i.d. and the sets are
-initial segments of `ℕ`.
+initial segments of `ℕ`. `ProbabilityTheory.tendsto_integral_norm_sum_sub_div` and
+`ProbabilityTheory.ae_tendsto_sum_atBot` generalize two lemmas of
+`EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Sums.lean` in the same repository, for
+real functions of the coordinates of a product measure.
 
 ## References
 
@@ -229,6 +237,68 @@ theorem integral_abs_sub_truncation_le {α : Type*} {m : MeasurableSpace α} {μ
   rw [← integral_div]
   exact integral_mono_of_nonneg (ae_of_all _ fun x ↦ abs_nonneg _) (hf.integrable_sq.div_const A)
     (ae_of_all _ fun x ↦ abs_sub_truncation_le_sq_div f hA x)
+
+/-! ### Sums of identically distributed variables: mean deviation, negative drift -/
+
+section Sum
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
+
+/-- **The law of large numbers in `L¹`, for the sums**: for pairwise independent, identically
+distributed and integrable random variables `X k` in a Banach space, the mean distance between
+`∑ k < n, X k` and `n • E[X 0]` is negligible with respect to `n`. -/
+theorem tendsto_integral_norm_sum_sub_div {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [MeasurableSpace E] [BorelSpace E] {X : ℕ → Ω → E}
+    (hint : Integrable (X 0) μ) (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ) :
+    Tendsto (fun n : ℕ ↦ (∫ ω, ‖∑ k ∈ Finset.range n, X k ω - (n : ℝ) • μ[X 0]‖ ∂μ) / n)
+      atTop (𝓝 0) := by
+  have h := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
+    (strong_law_Lp le_rfl ENNReal.one_ne_top X (memLp_one_iff_integrable.2 hint) hindep hident)
+  refine (h.congr' ?_).trans_eq (by simp)
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  have hsum : Integrable (fun ω ↦ ∑ k ∈ Finset.range n, X k ω) μ :=
+    integrable_finsetSum _ fun k _ ↦ (hident k).integrable_iff.2 hint
+  have hm : AEStronglyMeasurable (fun ω ↦ (n : ℝ)⁻¹ • ∑ k ∈ Finset.range n, X k ω - μ[X 0]) μ :=
+    (hsum.smul _).aestronglyMeasurable.sub aestronglyMeasurable_const
+  rw [Function.comp_apply, eLpNorm_one_eq_lintegral_eNorm hm, ← integral_norm_eq_lintegral_eNorm hm,
+    ← integral_div]
+  refine integral_congr_ae (ae_of_all _ fun ω ↦ ?_)
+  have h (x y : E) : (n : ℝ)⁻¹ • x - y = (n : ℝ)⁻¹ • (x - (n : ℝ) • y) := by
+    rw [smul_sub, inv_smul_smul₀ (by positivity)]
+  simp only
+  rw [h, norm_smul, norm_inv, Real.norm_natCast, inv_mul_eq_div]
+
+/-- **The random walks with a negative drift tend to `-∞`**: for pairwise independent, identically
+distributed real random variables with `E[X⁺] < E[X⁻] ≤ ∞`, the partial sums tend almost surely to
+`-∞`. The negative part may have an infinite mean. -/
+theorem ae_tendsto_sum_atBot [IsFiniteMeasure μ] {X : ℕ → Ω → ℝ}
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) μ μ)
+    (hdrift : ∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ < ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ) :
+    ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ ∑ k ∈ Finset.range n, X k ω) atTop atBot := by
+  have hpos : ∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ ≠ ∞ := hdrift.ne_top
+  by_cases hneg : ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ = ∞
+  · -- the averages of `-X k` tend to `∞`
+    have h := TauCeti.Probability.strong_law_ae_real_of_lintegral_eq_top (fun k ω ↦ -X k ω)
+      (fun i j hij ↦ (hindep hij).comp measurable_neg measurable_neg)
+      (fun i ↦ (hident i).comp measurable_neg) (by simpa using hpos) hneg
+    filter_upwards [h] with ω hω
+    rw [← tendsto_neg_atTop_iff]
+    refine (tendsto_natCast_atTop_atTop.atTop_mul_atTop₀ hω).congr' ?_
+    filter_upwards [eventually_ne_atTop 0] with n hn
+    simp [field, Finset.sum_neg_distrib]
+  · -- the averages tend to the mean, which is negative
+    have hint : Integrable (X 0) μ :=
+      integrable_of_lintegral_ofReal_ne_top (hident 0).aemeasurable_fst.aestronglyMeasurable
+        hpos hneg
+    have hmean : μ[X 0] < 0 := hint.integral_neg_iff_lintegral_ofReal_lt.2 hdrift
+    filter_upwards [strong_law_ae_real X hint hindep hident] with ω hω
+    refine (tendsto_natCast_atTop_atTop.atTop_mul_neg hmean hω).congr' ?_
+    filter_upwards [eventually_ne_atTop 0] with n hn
+    field_simp
+
+end Sum
 
 /-! ### The growth rate of products of i.i.d. factors -/
 

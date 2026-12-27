@@ -30,6 +30,8 @@ the positive part of the increments has a finite moment of order `r + 1` [KW56].
   `𝔼[(X⁺) ^ (r + 1)] < ∞`, then the supremum of the partial sums has a finite moment of order `r`.
 * `ProbabilityTheory.iIndepFun.lintegral_iSup_sum_ne_top`: the case `r = 1`, an integrable supremum
   when the positive part is square integrable.
+* `ProbabilityTheory.iIndepFun.lintegral_iSup_sum_ne_top_of_memLp`: the same for square integrable
+  increments with a negative mean.
 
 ## Implementation notes
 
@@ -249,5 +251,18 @@ theorem iIndepFun.lintegral_iSup_sum_ne_top (hindep : iIndepFun X P)
     ∫⁻ ω, ⨆ n : ℕ, ENNReal.ofReal (∑ i ∈ Finset.range n, X i ω) ∂P ≠ ∞ := by
   simpa using hindep.lintegral_iSup_sum_rpow_ne_top hident hdrift zero_le_one
     (by simpa [one_add_one_eq_two] using hsq)
+
+/-- The supremum of the partial sums of independent, identically distributed and square integrable
+real random variables with a negative mean is integrable. -/
+theorem iIndepFun.lintegral_iSup_sum_ne_top_of_memLp (hindep : iIndepFun X P)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) P P) (hX : MemLp (X 0) 2 P) (hneg : P[X 0] < 0) :
+    ∫⁻ ω, ⨆ n : ℕ, ENNReal.ofReal (∑ i ∈ Finset.range n, X i ω) ∂P ≠ ∞ := by
+  have := hindep.isProbabilityMeasure
+  have hint : Integrable (X 0) P := hX.integrable one_le_two
+  refine hindep.lintegral_iSup_sum_ne_top hident (hint.integral_neg_iff_lintegral_ofReal_lt.1 hneg)
+    (ne_top_of_le_ne_top hX.integrable_sq.lintegral_lt_top.ne (lintegral_mono fun ω ↦ ?_))
+  rcases le_total 0 (X 0 ω) with h | h
+  · rw [ENNReal.ofReal_pow h]
+  · simp [ENNReal.ofReal_of_nonpos h]
 
 end ProbabilityTheory
