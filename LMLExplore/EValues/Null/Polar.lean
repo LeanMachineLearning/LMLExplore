@@ -201,11 +201,9 @@ theorem isSigmaConvex_polarNull (𝓔 : Set (Ω → ℝ≥0∞)) : IsSigmaConvex
 theorem comp_mem_polarNull {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ} {κ : Kernel Θ Ω}
     (hπ : π univ ≤ 1) (hκ : ∀ᵐ θ ∂π, κ θ ∈ polarNull 𝓔) : κ ∘ₘ π ∈ polarNull 𝓔 := by
   intro X hX
-  -- a measurable `g ≤ X` with the same integral under the mixture replaces `X`
-  obtain ⟨g, hg, hgX, hint⟩ := exists_measurable_le_lintegral_eq (κ ∘ₘ π) X
-  rw [hint, Measure.lintegral_bind κ.aemeasurable hg.aemeasurable]
-  calc ∫⁻ θ, ∫⁻ ω, g ω ∂κ θ ∂π
-  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ (lintegral_mono hgX).trans (hθ X hX))
+  calc ∫⁻ ω, X ω ∂(κ ∘ₘ π)
+  _ ≤ ∫⁻ θ, ∫⁻ ω, X ω ∂κ θ ∂π := Measure.lintegral_bind_le X π κ.aemeasurable
+  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ hθ X hX)
   _ ≤ 1 := by simpa using hπ
 
 /-- Every polar contains the convex hull of each of its subsets. -/
