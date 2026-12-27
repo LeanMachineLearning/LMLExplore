@@ -27,13 +27,16 @@ at `∞` and `ε` tends to `0`. The same formula holds at `0⁺`, for all small 
 * `Asymptotics.isRegularlyVarying_of_eventually_eq_mul_exp_integral`: a measurable function with the
   representation is regularly varying, along a filter of positive reals such as `atTop` or
   `𝓝[>] 0`.
+* `Asymptotics.eventually_exists_eq_add_integral_of_tendsto_add_sub`: the representation theorem in
+  additive form, for a measurable function `h` whose increments `h (x + u) - h x` tend to `ρ * u`.
 
 ## Implementation notes
 
-The proof is for `k x = log (f (exp x)) - ρ * x`, whose increments tend to `0`. With
-`e t = k (t + 1) - k t`, the difference `k x - ∫ t in X..x, e t` is, up to a constant, the integral
-of `k x - k t` over `t ∈ [x, x + 1]`, which tends to `0` by the uniform convergence theorem. The
-representation of `f` is that of `k` after the change of variables `t = log u`.
+The additive form is applied to `h x = log (f (exp x))`, whose increments `h (x + u) - h x` tend to
+`ρ * u`. The increments of `k x = h x - ρ * x` tend to `0`. With `e t = k (t + 1) - k t`, the
+difference `k x - ∫ t in X..x, e t` is, up to a constant, the integral of `k x - k t` over
+`t ∈ [x, x + 1]`, which tends to `0` by the uniform convergence theorem. The representation of `f`
+is that of `h` after the change of variables `t = log u`.
 
 At `0⁺`, the integral from `a` to `x < a` is oriented: it is `-∫ u in x..a, ε u / u`.
 
@@ -50,12 +53,13 @@ open scoped Topology
 
 namespace Asymptotics
 
-variable {f k : ℝ → ℝ} {ρ : ℝ}
+variable {f h k : ℝ → ℝ} {ρ : ℝ}
 
 /-! ### Functions with the representation are regularly varying -/
 
-/-- If `ε` tends to `0` along a filter `l` of positive reals, then the integral of `ε u / u` from
-`x` to `t * x` tends to `0` along `l`, for every `t > 0` such that `x ↦ t * x` preserves `l`. -/
+/-- If `ε` tends to `0` along a filter `l` of positive reals that is compatible with the intervals
+(`TendstoIxxClass Icc l l`, as for `atTop` and `𝓝[>] 0`), then the integral of `ε u / u` from `x` to
+`t * x` tends to `0` along `l`, for every `t > 0` such that `x ↦ t * x` preserves `l`. -/
 lemma tendsto_integral_div_const_mul {l : Filter ℝ} [TendstoIxxClass Icc l l] {ε : ℝ → ℝ}
     (hl0 : ∀ᶠ x in l, 0 < x) (hε : Tendsto ε l (𝓝 0)) {t : ℝ} (ht : 0 < t)
     (hlt : Tendsto (fun x ↦ t * x) l l) :
@@ -114,79 +118,83 @@ theorem isRegularlyVarying_of_eventually_eq_mul_exp_integral {l : Filter ℝ}
 
 /-! ### Regularly varying functions have the representation -/
 
-/-- A measurable function whose increments `k (x + u) - k x` tend to `0` as `x → ∞`, for every `u`,
-is integrable on the bounded intervals that are far enough to the right. -/
-private lemma exists_forall_intervalIntegrable (hk : Measurable k)
-    (hlim : ∀ u, Tendsto (fun x ↦ k (x + u) - k x) atTop (𝓝 0)) :
-    ∃ X, ∀ a ≥ X, ∀ b ≥ X, IntervalIntegrable k volume a b := by
-  have h1 := (eventually_abs_sub_sub_le (ρ := 0) hk (by simpa using hlim) one_pos).curry
-  obtain ⟨x, hx⟩ := h1.exists
-  obtain ⟨X, hX⟩ := eventually_atTop.1 hx
-  refine ⟨X, fun a ha b hb ↦ ?_⟩
-  have hg : Continuous fun y ↦ |y - x| + 1 + |k x| := by fun_prop
-  refine (hg.intervalIntegrable a b).mono_fun' hk.aestronglyMeasurable ?_
-  filter_upwards [ae_restrict_mem measurableSet_uIoc] with y hy
-  have h2 := hX y ((le_min ha hb).trans hy.1.le)
-  simp only [zero_mul, sub_zero, one_mul] at h2
-  rw [Real.norm_eq_abs]
-  linarith [abs_sub_abs_le_abs_sub (k y) (k x)]
+/-- If the increments `k (x + u) - k x` tend to `0` as `x → ∞`, for every `u`, and `k` is integrable
+on the bounded intervals of `[X, ∞)`, then the difference between `k x` and the integral from `X` to
+`x` of `t ↦ k (t + 1) - k t` has a finite limit as `x → ∞`. -/
+private lemma tendsto_sub_integral_add_one_sub (hk : Measurable k)
+    (hlim : ∀ u, Tendsto (fun x ↦ k (x + u) - k x) atTop (𝓝 0)) {X : ℝ}
+    (hkint : ∀ a b, X ≤ a → X ≤ b → IntervalIntegrable k volume a b) :
+    Tendsto (fun x ↦ k x - ∫ t in X..x, (k (t + 1) - k t)) atTop (𝓝 (∫ t in X..(X + 1), k t)) := by
+  rw [Metric.tendsto_nhds]
+  intro η hη
+  have hunif := Metric.tendstoUniformlyOn_iff.1 (tendstoUniformlyOn_add_sub (ρ := 0) hk
+    (by simpa using hlim) (Metric.isBounded_Icc 0 1)) (η / 2) (half_pos hη)
+  filter_upwards [eventually_ge_atTop X, hunif] with x hx hxu
+  have hkx : IntervalIntegrable k volume x (x + 1) := hkint _ _ hx (by linarith)
+  have h1 : ∫ t in X..x, (k (t + 1) - k t) =
+      (∫ t in x..(x + 1), k t) - ∫ t in X..(X + 1), k t := by
+    have h2 : IntervalIntegrable (fun t ↦ k (t + 1)) volume X x :=
+      (IntervalIntegrable.comp_add_right_iff).2 (hkint _ _ (by linarith) (by linarith))
+    rw [← intervalIntegral.integral_interval_sub_interval_comm'
+      (hkint _ _ (by linarith) (by linarith)) (hkint X x le_rfl hx)
+      (hkint _ _ (by linarith) le_rfl), ← intervalIntegral.integral_comp_add_right,
+      ← intervalIntegral.integral_sub h2 (hkint X x le_rfl hx)]
+  have h2 : k x - (∫ t in X..x, (k (t + 1) - k t)) - ∫ t in X..(X + 1), k t =
+      ∫ t in x..(x + 1), (k x - k t) := by
+    rw [intervalIntegral.integral_sub intervalIntegrable_const hkx, h1,
+      intervalIntegral.integral_const, add_sub_cancel_left, one_smul]
+    ring
+  rw [Real.dist_eq, h2, ← Real.norm_eq_abs]
+  refine (intervalIntegral.norm_integral_le_of_norm_le_const (C := η / 2) fun t ht ↦ ?_).trans_lt
+    (by simpa using hη)
+  rw [uIoc_of_le (by linarith)] at ht
+  have h3 := hxu (t - x) ⟨by linarith [ht.1], by linarith [ht.2]⟩
+  rw [zero_mul, dist_zero_left, add_sub_cancel] at h3
+  rw [norm_sub_rev]
+  exact h3.le
 
-/-- **Representation theorem, additive form**: if `k` is measurable and `k (x + u) - k x` tends to
-`0` as `x → ∞`, for every `u`, then for every large `X`, `k x = d x + ∫ t in X..x, e t` for all `x`,
-with a measurable function `d` that has a finite limit at `∞`, and a measurable function `e` with
-values in `[-1, 1]` and limit `0` at `∞`. -/
-private lemma exists_eq_add_integral (hk : Measurable k)
-    (hlim : ∀ u, Tendsto (fun x ↦ k (x + u) - k x) atTop (𝓝 0)) :
-    ∃ X₀, ∀ X ≥ X₀, ∃ C : ℝ, ∃ d e : ℝ → ℝ, Measurable d ∧ Measurable e ∧ (∀ t, |e t| ≤ 1) ∧
-      Tendsto d atTop (𝓝 C) ∧ Tendsto e atTop (𝓝 0) ∧ ∀ x, k x = d x + ∫ t in X..x, e t := by
-  obtain ⟨X₁, hX₁⟩ := exists_forall_intervalIntegrable hk hlim
+/-- **Representation theorem, additive form**: if `h` is measurable and `h (x + u) - h x` tends to
+`ρ * u` as `x → ∞`, for every `u`, then for every large `X`,
+`h x = d x + ρ * x + ∫ t in X..x, e t` for all `x`, with a measurable function `d` that has a finite
+limit at `∞`, and a measurable function `e` with values in `[-1, 1]` and limit `0` at `∞`. -/
+theorem eventually_exists_eq_add_integral_of_tendsto_add_sub (hh : Measurable h)
+    (hlim : ∀ u, Tendsto (fun x ↦ h (x + u) - h x) atTop (𝓝 (ρ * u))) :
+    ∀ᶠ X in atTop, ∃ C : ℝ, ∃ d e : ℝ → ℝ, Measurable d ∧ Measurable e ∧ (∀ t, |e t| ≤ 1) ∧
+      Tendsto d atTop (𝓝 C) ∧ Tendsto e atTop (𝓝 0) ∧
+      ∀ x, h x = d x + ρ * x + ∫ t in X..x, e t := by
+  let k : ℝ → ℝ := fun x ↦ h x - ρ * x
+  have hk : Measurable k := by fun_prop
+  have hklim (u : ℝ) : Tendsto (fun x ↦ k (x + u) - k x) atTop (𝓝 0) := by
+    refine ((hlim u).sub_const (ρ * u)).congr' (.of_forall fun x ↦ ?_) |>.trans_eq (by simp)
+    simp only [k]
+    ring
+  have hkint := eventually_intervalIntegrable_of_tendsto_add_sub (ρ := 0) hk (by simpa using hklim)
+  rw [prod_atTop_atTop_eq] at hkint
+  obtain ⟨X₁, hX₁⟩ := eventually_atTop_prod_self.1 hkint
   obtain ⟨X₂, hX₂⟩ := eventually_atTop.1 <|
-    (hlim 1).abs.eventually_le_const (abs_zero.trans_lt one_pos)
-  refine ⟨max X₁ X₂, fun X hX ↦ ?_⟩
-  have hkint (a b : ℝ) (ha : X ≤ a) (hb : X ≤ b) : IntervalIntegrable k volume a b :=
-    hX₁ a ((le_max_left _ _).trans (hX.trans ha)) b ((le_max_left _ _).trans (hX.trans hb))
+    (hklim 1).abs.eventually_le_const (abs_zero.trans_lt one_pos)
+  filter_upwards [eventually_ge_atTop X₁, eventually_ge_atTop X₂] with X hXX₁ hXX₂
   let e : ℝ → ℝ := (Ici X).indicator fun t ↦ k (t + 1) - k t
   have he : Measurable e := Measurable.indicator (by fun_prop) measurableSet_Ici
+  have he_of_ge {t : ℝ} (ht : X ≤ t) : e t = k (t + 1) - k t := indicator_of_mem (mem_Ici.2 ht) _
   have he1 (t : ℝ) : |e t| ≤ 1 := by
     by_cases ht : t ∈ Ici X
-    · simpa [e, ht] using hX₂ t ((le_max_right _ _).trans (hX.trans ht))
+    · simpa [e, ht] using hX₂ t (hXX₂.trans ht)
     · simp [e, ht]
   have heint (a b : ℝ) : IntervalIntegrable e volume a b :=
     intervalIntegrable_const.mono_fun' he.aestronglyMeasurable (.of_forall he1)
   refine ⟨∫ t in X..(X + 1), k t, fun x ↦ k x - ∫ t in X..x, e t, e,
-    hk.sub (intervalIntegral.continuous_primitive heint X).measurable, he, he1, ?_,
-    (hlim 1).congr' ?_, fun x ↦ by ring⟩
-  · rw [Metric.tendsto_nhds]
-    intro η hη
-    have hunif := Metric.tendstoUniformlyOn_iff.1 (tendstoUniformlyOn_add_sub (ρ := 0) hk
-      (by simpa using hlim) (Metric.isBounded_Icc 0 1)) (η / 2) (half_pos hη)
-    filter_upwards [eventually_ge_atTop X, hunif] with x hx hxu
-    have hkx : IntervalIntegrable k volume x (x + 1) := hkint _ _ hx (by linarith)
-    have h1 : ∫ t in X..x, e t = (∫ t in x..(x + 1), k t) - ∫ t in X..(X + 1), k t := by
-      have h2 : IntervalIntegrable (fun t ↦ k (t + 1)) volume X x :=
-        (IntervalIntegrable.comp_add_right_iff).2 (hkint _ _ (by linarith) (by linarith))
-      rw [← intervalIntegral.integral_interval_sub_interval_comm'
-        (hkint _ _ (by linarith) (by linarith)) (hkint X x le_rfl hx)
-        (hkint _ _ (by linarith) le_rfl), ← intervalIntegral.integral_comp_add_right,
-        ← intervalIntegral.integral_sub h2 (hkint X x le_rfl hx)]
-      refine intervalIntegral.integral_congr fun t ht ↦ ?_
-      rw [uIcc_of_le hx] at ht
-      simp [e, ht.1]
-    have h2 : k x - (∫ t in X..x, e t) - ∫ t in X..(X + 1), k t =
-        ∫ t in x..(x + 1), (k x - k t) := by
-      rw [intervalIntegral.integral_sub intervalIntegrable_const hkx, h1,
-        intervalIntegral.integral_const, add_sub_cancel_left, one_smul]
-      ring
-    rw [Real.dist_eq, h2, ← Real.norm_eq_abs]
-    refine (intervalIntegral.norm_integral_le_of_norm_le_const (C := η / 2) fun t ht ↦ ?_).trans_lt
-      (by simpa using hη)
-    rw [uIoc_of_le (by linarith)] at ht
-    have h3 := hxu (t - x) ⟨by linarith [ht.1], by linarith [ht.2]⟩
-    rw [zero_mul, dist_zero_left, add_sub_cancel] at h3
-    rw [norm_sub_rev]
-    exact h3.le
-  · filter_upwards [eventually_ge_atTop X] with t ht
-    simp [e, ht]
+    hk.sub (intervalIntegral.continuous_primitive heint X).measurable, he, he1, ?_, ?_,
+    fun x ↦ by simp only [k]; ring⟩
+  · refine (tendsto_sub_integral_add_one_sub hk hklim fun a b ha hb ↦
+      hX₁ a b (hXX₁.trans ha) (hXX₁.trans hb)).congr' ?_
+    filter_upwards [eventually_ge_atTop X] with x hx
+    congr 1
+    refine intervalIntegral.integral_congr fun t ht ↦ ?_
+    rw [uIcc_of_le hx] at ht
+    exact (he_of_ge ht.1).symm
+  · refine (hklim 1).congr' ?_
+    filter_upwards [eventually_ge_atTop X] with t ht using (he_of_ge ht).symm
 
 namespace IsRegularlyVarying
 
@@ -198,14 +206,11 @@ theorem exists_eq_mul_exp_integral (hf : IsRegularlyVarying f ρ atTop) :
     ∃ a c₀ : ℝ, ∃ c ε : ℝ → ℝ, 0 < a ∧ 0 < c₀ ∧ Measurable c ∧ Measurable ε ∧
       (∀ u, |ε u| ≤ 1) ∧ Tendsto c atTop (𝓝 c₀) ∧ Tendsto ε atTop (𝓝 0) ∧
       ∀ x ≥ a, f x = c x * x ^ ρ * Real.exp (∫ u in a..x, ε u / u) := by
-  obtain ⟨X₀, hX₀⟩ := exists_eq_add_integral (k := fun x ↦ Real.log (f (Real.exp x)) - ρ * x)
-    ((hf.measurable.comp Real.measurable_exp).log.sub (by fun_prop)) fun u ↦ by
-      refine ((hf.tendsto_log_exp_add_sub u).sub_const (ρ * u)).congr' (.of_forall fun x ↦ ?_)
-        |>.trans_eq (by simp)
-      ring
   obtain ⟨X₁, hX₁⟩ := eventually_atTop.1 (Real.tendsto_exp_atTop.eventually hf.eventually_pos)
-  obtain ⟨C, d, e, hd, he, he1, hdlim, helim, hde⟩ := hX₀ (max X₀ X₁) (le_max_left _ _)
-  set X := max X₀ X₁
+  obtain ⟨X, ⟨C, d, e, hd, he, he1, hdlim, helim, hde⟩, hX⟩ :=
+    ((eventually_exists_eq_add_integral_of_tendsto_add_sub
+      (hf.measurable.comp Real.measurable_exp).log hf.tendsto_log_exp_add_sub).and
+        (eventually_ge_atTop X₁)).exists
   refine ⟨Real.exp X, Real.exp C, fun x ↦ Real.exp (d (Real.log x)), fun u ↦ e (Real.log u),
     Real.exp_pos X, Real.exp_pos C, (hd.comp Real.measurable_log).exp,
     he.comp Real.measurable_log, fun u ↦ he1 _, (hdlim.comp Real.tendsto_log_atTop).rexp,
@@ -213,7 +218,7 @@ theorem exists_eq_mul_exp_integral (hf : IsRegularlyVarying f ρ atTop) :
   have hx0 : 0 < x := (Real.exp_pos X).trans_le hx
   have hfx : 0 < f x := by
     simpa [Real.exp_log hx0] using
-      hX₁ (Real.log x) ((le_max_right _ _).trans ((Real.le_log_iff_exp_le hx0).2 hx))
+      hX₁ (Real.log x) (hX.trans ((Real.le_log_iff_exp_le hx0).2 hx))
   -- the change of variables `t = log u`
   have hsub : ∫ u in Real.exp X..x, e (Real.log u) / u = ∫ t in X..Real.log x, e t := by
     have hpos : ∀ u ∈ uIcc (Real.exp X) x, 0 < u := fun u hu ↦
@@ -224,7 +229,7 @@ theorem exists_eq_mul_exp_integral (hf : IsRegularlyVarying f ρ atTop) :
       (fun u hu ↦ (inv_pos.2 (hpos u (Ioo_subset_Icc_self hu))).le)
     simpa only [Real.log_exp, div_eq_mul_inv, Function.comp_apply] using h
   have h1 := hde (Real.log x)
-  rw [Real.exp_log hx0, sub_eq_iff_eq_add] at h1
+  simp only [Function.comp_apply, Real.exp_log hx0] at h1
   rw [hsub, Real.rpow_def_of_pos hx0, ← Real.exp_add, ← Real.exp_add, ← Real.exp_log hfx, h1]
   ring_nf
 
