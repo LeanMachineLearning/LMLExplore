@@ -242,10 +242,8 @@ theorem IsDeltaCorrectOnStop.not_stopsAS_of_designRate_eq_zero
     ¬ StopsAS A (Environment.bandit (task.ν θ)) := by
   intro hstop
   have : Nonempty α := nonempty_of_isProbabilityMeasure (A.alg.policyZero ())
-  have halt : (task.alt i).Nonempty := by
-    refine Set.ne_empty_iff_nonempty.1 fun h ↦ ?_
-    rw [h, Set.image_empty, designRate_empty] at h0
-    exact EReal.top_ne_zero h0
+  have halt : (task.alt i).Nonempty :=
+    Set.image_nonempty.1 (nonempty_of_designRate_ne_top (h0.trans_ne EReal.zero_ne_top))
   have h := hA.klBer_le_designRate_mul_expectedStoppingTime hδ.le hθ hi halt hstop
   rw [h0, zero_mul, ← EReal.coe_ennreal_zero, EReal.coe_ennreal_le_coe_ennreal_iff,
     nonpos_iff_eq_zero] at h
