@@ -93,6 +93,11 @@ lemma exitProb_nonneg (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : 0 ≤ exitProb
 lemma exitProb_le_one (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : exitProb K T m ≤ 1 :=
   measureReal_le_one
 
+/-- The norm of the exit probability is at most `1`. -/
+lemma norm_exitProb_le_one (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : ‖exitProb K T m‖ ≤ 1 := by
+  rw [Real.norm_of_nonneg (exitProb_nonneg K T m)]
+  exact exitProb_le_one K T m
+
 /-- The exit probability for an empty set of times is `0`. -/
 @[simp]
 lemma exitProb_empty (K : Set ℝ) (m : ℝ) : exitProb K ∅ m = 0 := by
@@ -167,6 +172,12 @@ private lemma measurableSet_exists_notMem (hK : IsClosed K) (T : Set ℝ≥0) (m
 @[fun_prop]
 lemma measurable_exitProb (hK : IsClosed K) (T : Set ℝ≥0) : Measurable (exitProb K T) :=
   (measurable_measure_prodMk_left (isOpen_exists_notMem hK T).measurableSet).ennreal_toReal
+
+/-- The exit probability of a closed set is a locally integrable function of the starting point. -/
+lemma locallyIntegrable_exitProb (hK : IsClosed K) (T : Set ℝ≥0) :
+    LocallyIntegrable (exitProb K T) :=
+  (memLp_top_of_bound (measurable_exitProb hK T).aestronglyMeasurable 1
+    (.of_forall (norm_exitProb_le_one K T))).locallyIntegrable le_top
 
 /-- The exit probability of a closed set at the times `u ≤ t` is a measurable function of the pair
 of `t` and of the starting point. -/

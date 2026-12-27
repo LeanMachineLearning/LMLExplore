@@ -87,15 +87,23 @@ lemma smoothExitProb_apply (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set 
     smoothExitProb ρ K T m = ∫ y, ρ.normed volume y * exitProb K T (m - y) := by
   simp [smoothExitProb, convolution_def]
 
+/-- The smoothed exit probability for an empty set of times is `0`. -/
+@[simp]
+lemma smoothExitProb_empty (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (m : ℝ) :
+    smoothExitProb ρ K ∅ m = 0 := by
+  simp [smoothExitProb_apply]
+
+/-- The smoothed probability of leaving the whole line is `0`. -/
+@[simp]
+lemma smoothExitProb_univ (ρ : ContDiffBump (0 : ℝ)) (T : Set ℝ≥0) (m : ℝ) :
+    smoothExitProb ρ univ T m = 0 := by
+  simp [smoothExitProb_apply]
+
 /-- The smoothed exit probability is nonnegative. -/
 lemma smoothExitProb_nonneg (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) :
     0 ≤ smoothExitProb ρ K T m := by
   rw [smoothExitProb_apply]
   exact integral_nonneg fun y ↦ mul_nonneg (ρ.nonneg_normed y) (exitProb_nonneg K T _)
-
-private lemma norm_exitProb_le_one (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) : ‖exitProb K T m‖ ≤ 1 := by
-  rw [Real.norm_of_nonneg (exitProb_nonneg K T m)]
-  exact exitProb_le_one K T m
 
 /-- The norm of the smoothed exit probability is at most `1`. -/
 lemma norm_smoothExitProb_le_one (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) :
@@ -108,11 +116,6 @@ lemma smoothExitProb_le_one (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set
   (Real.le_norm_self _).trans (norm_smoothExitProb_le_one ρ K T m)
 
 /-! ### Regularity -/
-
-private lemma locallyIntegrable_exitProb (hK : IsClosed K) (T : Set ℝ≥0) :
-    LocallyIntegrable (exitProb K T) :=
-  (memLp_top_of_bound (measurable_exitProb hK T).aestronglyMeasurable 1
-    (.of_forall (norm_exitProb_le_one K T))).locallyIntegrable le_top
 
 private lemma convolutionExists_exitProb (ρ : ContDiffBump (0 : ℝ)) (hK : IsClosed K)
     (T : Set ℝ≥0) :

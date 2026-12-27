@@ -18,10 +18,10 @@ started at `m`. Assume that its increments are at most `c` in absolute value and
 sums of its conditional variances `P[(M (k + 1) - M k) ^ 2 | ℱ k]` are at most `t`, almost surely.
 We prove that the probability that `M` ever leaves a set is at most the probability that a Brownian
 motion started at `m` leaves a slightly smaller set before the time `t`, up to an error of order
-`c`. For the interval `[-b, b]` and `t ≠ 0`, the probability that `|M|` exceeds `b` is therefore at
-most the probability that `|B|` exceeds `b` before the time `t`, for a Brownian motion `B`, up to an
-error that tends to `0` with `c`, uniformly over the martingales, the filtrations and the
-probability spaces.
+`c`. For the interval `[-b, b]`, the probability that `|M|` exceeds `b` is therefore at most the
+probability that `|B|` exceeds `b` before the time `t`, for a Brownian motion `B`, up to an error
+that tends to `0` with `c`, uniformly over the martingales, the filtrations and the probability
+spaces.
 
 A martingale leaves `K` when it is outside `K` at some time, so `|M|` exceeds `b` when `b < |M n|`
 for some `n`: the inequality is strict.
@@ -35,7 +35,7 @@ for some `n`: the inequality is strict.
 * `MeasureTheory.Martingale.measureReal_exists_le_notMem_le_exitProb_add`: the same bound for the
   times `n ≤ N`, for `0 ≤ c`, with assumptions on the first `N` increments only.
 * `ProbabilityTheory.eventually_measureReal_exists_lt_abs_le_exitProb_add`: the bound for the
-  interval `[-b, b]` and `m = 0`, for `t ≠ 0`, with an error `η > 0` for all `c` close to `0`.
+  interval `[-b, b]` and `m = 0`, with an error `η > 0` for all `c` close to `0`.
 
 ## Implementation notes
 
@@ -47,6 +47,9 @@ at most `C c V` at a step of conditional variance `V`
 `C c` times the remaining time, it is a nonnegative supermartingale, which is at least `1` when the
 martingale is outside `K`. Ville's inequality gives the bound for all times at once, with no
 condition on the number of steps. The finite horizon is the case of the stopped martingale.
+
+The bound for `[-b, b]` with an error `η` uses the continuity in `b` of the exit probability, which
+holds for `t ≠ 0`. For `t = 0`, the martingale is almost surely constant.
 -/
 
 public section
@@ -295,19 +298,45 @@ private lemma tendsto_exitProb_Icc_neg_add_mul (a b : ℝ) {t : ℝ≥0} (ht : t
     (by simp)).mono_left nhdsWithin_le_nhds
 
 /-- **A martingale with small increments exceeds `b` at most as often as a Brownian motion.** Let
-`b` be a real number, `t ≠ 0` and `η > 0`. For all `c` close enough to `0`, and for every martingale
+`b` be a real number, `t ≥ 0` and `η > 0`. For all `c` close enough to `0`, and for every martingale
 `M` started at `0`, for any filtration and on any probability space, with increments at most `c` in
 absolute value and conditional variances of partial sums at most `t`, almost surely, the probability
 that `b < |M n|` for some `n` is at most `exitProb (Icc (-b) b) (Iic t) 0 + η`. This exit
 probability is the probability that `b < |B u|` for some `u ≤ t`, for every Brownian motion `B`
 (`ProbabilityTheory.IsBrownianReal.measureReal_exists_lt_abs`). -/
-theorem eventually_measureReal_exists_lt_abs_le_exitProb_add (b : ℝ) {t : ℝ≥0} (ht : t ≠ 0)
-    {η : ℝ} (hη : 0 < η) :
+theorem eventually_measureReal_exists_lt_abs_le_exitProb_add (b : ℝ) (t : ℝ≥0) {η : ℝ}
+    (hη : 0 < η) :
     ∀ᶠ c in 𝓝 (0 : ℝ), ∀ ⦃Ω : Type u⦄ ⦃mΩ : MeasurableSpace Ω⦄ ⦃P : Measure Ω⦄
       [IsProbabilityMeasure P] ⦃ℱ : Filtration ℕ mΩ⦄ ⦃M : ℕ → Ω → ℝ⦄, Martingale M ℱ P →
       M 0 =ᵐ[P] 0 → (∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c) →
       (∀ᵐ ω ∂P, ∀ n, ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t) →
       P.real {ω | ∃ n, b < |M n ω|} ≤ exitProb (Icc (-b) b) (Iic t) 0 + η := by
+  rcases eq_or_ne t 0 with rfl | ht
+  · -- the exit probability is `1` for `b < 0`, and the bound for the intervals `(-ε, ε)` shows that
+    -- the martingale stays at `0`
+    refine .of_forall fun c Ω mΩ P _ ℱ M hM h0 hMc hV ↦ ?_
+    rcases lt_or_ge b 0 with hb | hb
+    · rw [exitProb_eq_one (Set.mem_Iic.2 le_rfl) fun h : 0 ∈ Icc (-b) b ↦ hb.not_ge h.2]
+      exact measureReal_le_one.trans (le_add_of_nonneg_right hη.le)
+    · have h (ε : ℝ) (hε : 0 < ε) : ∀ᵐ ω ∂P, ∀ n, |M n ω| < ε := by
+        let ρ : ContDiffBump (0 : ℝ) := ⟨ε / 4, ε / 2, by positivity, by linarith⟩
+        have h1 := hM.measureReal_exists_notMem_le_exitProb_add ρ (K := ball 0 ε) (K' := {0})
+          (m := 0) h0 hMc hV (by simp [ρ, thickening_singleton, mul_div_cancel₀])
+        have h2 : exitProb {0} (Iic 0) 0 = 0 := by
+          have hT : Iic (0 : ℝ≥0) = {0} := by ext; simp
+          rw [hT, exitProb_singleton (measurableSet_singleton 0)]
+          simp [measureReal_def]
+        rw [h2, NNReal.coe_zero, mul_zero, add_zero] at h1
+        have h3 := (measureReal_eq_zero_iff (by finiteness)).1 (h1.antisymm measureReal_nonneg)
+        simpa [ae_iff] using h3
+      have h4 : P.real {ω | ∃ n, b < |M n ω|} = 0 := by
+        rw [measureReal_eq_zero_iff, measure_eq_zero_iff_ae_notMem]
+        filter_upwards [ae_all_iff.2 fun k : ℕ ↦ h (1 / (k + 1)) (by positivity)]
+          with ω hω ⟨n, hn⟩
+        obtain ⟨k, hk⟩ := exists_nat_one_div_lt (hb.trans_lt hn)
+        exact (hω k n).not_gt hk
+      rw [h4]
+      exact add_nonneg (exitProb_nonneg _ _ _) hη.le
   obtain ⟨r, hr, hr0 : 0 < r⟩ := (((tendsto_exitProb_Icc_neg_add_mul (-2) b ht).eventually_lt_const
     (lt_add_of_pos_right _ (half_pos hη))).and self_mem_nhdsWithin).exists
   let ρ : ContDiffBump (0 : ℝ) := ⟨r / 2, r, half_pos hr0, half_lt_self hr0⟩
