@@ -12,6 +12,7 @@ public import Mathlib.MeasureTheory.Measure.Haar.Basic
 public import Mathlib.MeasureTheory.Measure.WithDensity
 import LMLExplore.Analysis.Calculus.BumpFunction.Normed
 import LMLExplore.MeasureTheory.Covering.Besicovitch
+import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
@@ -160,7 +161,9 @@ private lemma withDensity_smoothDensity (x : ℕ → E) (r : ℕ → ℕ) (N : �
 variable [μ.IsAddHaarMeasure]
 
 private instance (c : E) (r : ℕ) : IsProbabilityMeasure (bumpLaw μ c r) :=
-  (smallBump c r).isProbabilityMeasure_withDensity_normed μ
+  -- `(smallBump c r).normed μ` is by definition `smallBump c r` divided by its integral.
+  isProbabilityMeasure_withDensity_ofReal_div_integral (.of_forall (smallBump c r).nonneg')
+    (smallBump c r).integral_pos.ne'
 
 /-- The law `bumpLaw μ c r` is at most `2 ^ d` times the uniform law on its ball, with `d` the
 dimension of the space. -/

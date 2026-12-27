@@ -7,30 +7,26 @@ module
 
 public import Mathlib.Analysis.Calculus.BumpFunction.Normed
 public import Mathlib.Probability.ConditionalProbability
-import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
 # The probability measure of a normalized bump function
 
 Let `f` be a smooth bump function centered at a point `c` of a finite-dimensional real normed space
-`E`, and `μ` a measure on `E`. Mathlib's `f.normed μ` is `f` divided by its integral. It is the
+`E`, and `μ` a Haar measure on `E`. Mathlib's `f.normed μ` is `f` divided by its integral. It is the
 density with respect to `μ` of a probability measure, carried by the closed ball
-`closedBall c f.rOut`. For a Haar measure `μ` and `f.rOut ≤ K * f.rIn`, this probability measure is
-at most `K ^ d` times the uniform law on the ball, with `d` the dimension of `E`. So, up to a
-constant that does not depend on the radii, the sets of small proportion in the ball are small for
-the smooth law too.
+`closedBall c f.rOut`. For `f.rOut ≤ K * f.rIn`, this probability measure is at most `K ^ d` times
+the uniform law on the ball, with `d` the dimension of `E`. So, up to a constant that does not
+depend on the radii, the sets of small proportion in the ball are small for the smooth law too.
 
 ## Main statements
 
-* `ContDiffBump.isProbabilityMeasure_withDensity_normed`: `f.normed μ` is the density of a
-  probability measure, for a locally finite measure `μ` that is positive on nonempty open sets.
 * `ContDiffBump.withDensity_normed_le_smul_cond`: for a Haar measure `μ` and
-  `f.rOut ≤ K * f.rIn`, this probability measure is at most `K ^ d` times the law `μ` conditioned on
-  the ball `closedBall c f.rOut`.
+  `f.rOut ≤ K * f.rIn`, the probability measure of density `f.normed μ` is at most `K ^ d` times the
+  law `μ` conditioned on the ball `closedBall c f.rOut`.
 
 ## Implementation notes
 
-The statements are adapted from `exists_contDiff_density` and `pi_withDensity_le_mul_div` in
+The statement is adapted from `exists_contDiff_density` and `pi_withDensity_le_mul_div` in
 `EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` in `RemyDegenne/evalues_research` at
 commit `6db2ef6`, where `μ` is Lebesgue measure on `ℝ` and `f.rOut = 2 * f.rIn`.
 -/
@@ -45,14 +41,6 @@ namespace ContDiffBump
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [HasContDiffBump E]
   [MeasurableSpace E] [BorelSpace E] [FiniteDimensional ℝ E] {c : E} (f : ContDiffBump c)
   (μ : Measure E)
-
-/-- For a locally finite measure `μ` that is positive on nonempty open sets, the normalized bump
-function `f.normed μ` is the density with respect to `μ` of a probability measure. -/
-theorem isProbabilityMeasure_withDensity_normed [IsLocallyFiniteMeasure μ] [μ.IsOpenPosMeasure] :
-    IsProbabilityMeasure (μ.withDensity fun x ↦ ENNReal.ofReal (f.normed μ x)) := by
-  refine ⟨?_⟩
-  rw [withDensity_apply_univ, ← ofReal_integral_eq_lintegral_ofReal f.integrable_normed
-    (.of_forall f.nonneg_normed), f.integral_normed, ENNReal.ofReal_one]
 
 /-- **A smooth law is at most a multiple of the uniform law on a ball.** For a Haar measure `μ` on a
 space of dimension `d` and a bump function with `f.rOut ≤ K * f.rIn`, the probability measure of
