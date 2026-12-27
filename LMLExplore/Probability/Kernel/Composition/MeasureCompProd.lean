@@ -110,7 +110,7 @@ lemma absolutelyContinuous_compProd_of_forall_singleton [MeasurableSingletonClas
     [MeasurableSingletonClass β] [Countable α] [Countable β] [SFinite μ] [IsSFiniteKernel κ]
     [IsSFiniteKernel η] (h : ∀ p : α × β, (μ ⊗ₘ κ) {p} ≠ 0 → η p.1 {p.2} ≠ 0) :
     μ ⊗ₘ κ ≪ μ ⊗ₘ η := by
-  refine absolutelyContinuous_iff_singleton.2 fun p h1 ↦ ?_
+  refine absolutelyContinuous_iff_forall_singleton.2 fun p h1 ↦ ?_
   by_contra h2
   have h3 := h2
   rw [compProd_apply_singleton] at h1 h3

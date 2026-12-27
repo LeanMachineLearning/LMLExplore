@@ -256,9 +256,8 @@ theorem snd_real_singleton [Fintype α] (b : β) (h : ∀ a, ρ {(a, b)} ≠ ∞
 continuous with respect to the product of its marginals. -/
 theorem absolutelyContinuous_fst_prod_snd [Countable α] [Countable β] [SFinite ρ] :
     ρ ≪ ρ.fst.prod ρ.snd := by
-  refine absolutelyContinuous_iff_singleton.2 fun p hp ↦ ?_
-  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by
-    rwa [← prod_prod, singleton_prod_singleton]
+  refine absolutelyContinuous_iff_forall_singleton.2 fun p hp ↦ ?_
+  have h : ρ.fst {p.1} * ρ.snd {p.2} = 0 := by rwa [← prod_prod, singleton_prod_singleton]
   rcases mul_eq_zero.1 h with h | h
   · rw [fst_apply (measurableSet_singleton _)] at h
     exact measure_mono_null (by simp) h

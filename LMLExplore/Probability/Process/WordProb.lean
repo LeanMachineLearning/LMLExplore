@@ -225,7 +225,7 @@ lemma tsum_wordProb_update (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) 
 a sequence `appendSeq u η` that starts with the word `u`, sum to the total mass. -/
 lemma tsum_wordProb_appendSeq (P : Measure (ℕ → A)) (n : ℕ) (η : ℕ → A) :
     ∑' u : Fin n → A, wordProb P n (appendSeq u η) = P univ := by
-  have h := (P.map (initSeg n)).tsum_indicator_apply_singleton univ .univ
+  have h := (P.map (initSeg n)).tsum_measure_singleton
   simpa [wordProb_eq_map, Measure.map_apply (measurable_initSeg n)] using h
 
 /-- The process of the probabilities of the first letters is adapted to `Filtration.piLT`: the

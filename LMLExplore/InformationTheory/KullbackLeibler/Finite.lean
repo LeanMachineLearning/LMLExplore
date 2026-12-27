@@ -281,7 +281,7 @@ lemma klIntegral_eq_sub_log_prod (U P : Measure α) [IsFiniteMeasure U] [IsFinit
     · rw [Real.log_div ha (hP ha).ne', Real.log_rpow (hP ha), Real.negMulLog]
       ring
   · obtain ⟨a, hPa, hUa⟩ : ∃ a, P {a} = 0 ∧ U {a} ≠ 0 := by
-      simpa [Measure.absolutelyContinuous_iff_singleton] using hac
+      simpa [Measure.absolutelyContinuous_iff_forall_singleton] using hac
     have h0 : ∏ a, P {a} ^ U.real {a} = 0 := Finset.prod_eq_zero (Finset.mem_univ a) <| by
       rw [hPa, ENNReal.zero_rpow_of_pos (measureReal_nonneg.lt_of_ne' fun h ↦
         hUa ((measureReal_eq_zero_iff).1 h))]

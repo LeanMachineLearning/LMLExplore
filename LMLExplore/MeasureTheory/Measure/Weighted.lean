@@ -138,7 +138,7 @@ lemma isProbabilityMeasure_weightedMeasure (hp : p ∈ simplex ι) :
 lemma weightedMeasure_absolutelyContinuous [MeasurableSingletonClass ι]
     (hq : ∀ i, 0 < q i → 0 < p i) :
     weightedMeasure q ≪ weightedMeasure p := by
-  refine Measure.absolutelyContinuous_iff_singleton.2 fun i hi ↦ ?_
+  refine Measure.absolutelyContinuous_iff_forall_singleton.2 fun i hi ↦ ?_
   rw [weightedMeasure_singleton, ENNReal.ofReal_eq_zero] at hi ⊢
   exact not_lt.1 fun h ↦ (hq i h).not_ge hi
 

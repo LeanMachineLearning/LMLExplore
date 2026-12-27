@@ -236,8 +236,8 @@ theorem eventually_absolutelyContinuous_of_tendsto_measure_singleton {νs : ι �
     rcases eq_or_ne (μ {x}) 0 with hx | hx
     · exact (h x hx).mono fun i hi _ ↦ hi
     · exact ((hμ x).eventually_ne hx).mono fun i hi h0 ↦ absurd h0 hi
-  filter_upwards [eventually_all.2 h'] with i hi
-  exact Measure.absolutelyContinuous_iff_singleton.2 hi
+  exact (eventually_all.2 h').mono fun i hi ↦
+    Measure.absolutelyContinuous_iff_forall_singleton.2 hi
 
 end FiniteSpace
 
