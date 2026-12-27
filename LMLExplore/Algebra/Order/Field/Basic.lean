@@ -13,8 +13,9 @@ import Mathlib.Tactic.Linarith
 
 For nonnegative `x` and `y` in a linearly ordered semifield, `x y / (x + y)` (half the harmonic
 mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field,
-`g / L ∈ [-1, 1]` when `|g| ≤ L`, and `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`. Finally,
-`min (|u|, u²)` controls `|u|` up to any additive constant `η ∈ (0, 1]`.
+`g / L ∈ [-1, 1]` when `|g| ≤ L`, `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`, and
+`(x - y)² / (2 c)` is positive when `x ≠ y` and `0 < c`. Finally, `min (|u|, u²)` controls `|u|` up
+to any additive constant `η ∈ (0, 1]`.
 
 ## Main statements
 
@@ -22,6 +23,7 @@ mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field
 * `mul_div_add_le_right`: `x y / (x + y) ≤ y` for `0 ≤ x` and `0 ≤ y`.
 * `LMLExplore.abs_div_le_one_of_abs_le`: `|g / L| ≤ 1` for `|g| ≤ L`.
 * `LMLExplore.abs_div_le_half_of_two_mul_abs_le`: `|u / c| ≤ 1 / 2` for `2 |u| ≤ c`.
+* `LMLExplore.sub_sq_div_two_mul_pos`: `0 < (x - y)² / (2 c)` for `x ≠ y` and `0 < c`.
 * `LMLExplore.abs_le_add_min_abs_sq_div`: `|u| ≤ η + min (|u|, u²) / η` for `0 < η ≤ 1`.
 
 ## Implementation notes
@@ -64,6 +66,12 @@ theorem abs_div_le_half_of_two_mul_abs_le {K : Type*} [Field K] [LinearOrder K]
   · simp
   rw [div_le_iff₀ hc]
   linarith
+
+/-- For `x ≠ y` and `0 < c`, `(x - y)² / (2 c)` is positive. For `c = σ²`, this is the relative
+entropy between the Gaussian laws `𝒩(x, σ²)` and `𝒩(y, σ²)`. -/
+theorem sub_sq_div_two_mul_pos {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    {x y c : K} (hxy : x ≠ y) (hc : 0 < c) : 0 < (x - y) ^ 2 / (2 * c) :=
+  div_pos (sq_pos_of_ne_zero (sub_ne_zero.2 hxy)) (mul_pos two_pos hc)
 
 /-- For `0 < η ≤ 1`, `|u| ≤ η + min (|u|, u²) / η`: up to an arbitrarily small additive
 constant, `|u|` is controlled by `min (|u|, u²)`. -/

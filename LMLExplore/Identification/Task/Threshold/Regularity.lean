@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Identification.Task.Regularity
 public import LMLExplore.Identification.Task.Threshold.Basic
+import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 
 /-!
@@ -122,12 +123,9 @@ theorem isRegularAt_thresholdingTask_gaussianReal {ν : (α → ℝ) → Kernel 
     (hs : ∀ a, a ∈ s ↔ γ < μ a) :
     (thresholdingTask ν id γ).IsRegularAt μ s := by
   refine IdentTask.isRegularAt_of_altCost_eq_iInf (c := fun μ' a ↦ (μ' a - γ) ^ 2 / (2 * v a))
-    (fun a ↦ by fun_prop) (fun a ↦ ?_) ?_
-  · have := NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a))
-    have := sub_ne_zero.2 (hμγ a)
-    positivity
-  · filter_upwards [eventually_forall_ne_and_forall_mem_iff_lt hμγ hs] with μ' ⟨h1, h2⟩ w hw
-    simpa only [mul_div_assoc] using
-      altCost_thresholdingTask_gaussianReal hv hν h1 h2 (mem_simplex_iff.1 hw).1
+    (fun a ↦ by fun_prop)
+    (fun a ↦ sub_sq_div_two_mul_pos (hμγ a) (NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a)))) ?_
+  filter_upwards [eventually_forall_ne_and_forall_mem_iff_lt hμγ hs] with μ' ⟨h1, h2⟩ w hw
+  exact altCost_thresholdingTask_gaussianReal hv hν h1 h2 (mem_simplex_iff.1 hw).1
 
 end LMLExplore.Identification
