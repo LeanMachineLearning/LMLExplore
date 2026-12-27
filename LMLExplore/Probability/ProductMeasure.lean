@@ -373,46 +373,52 @@ theorem ae_of_ae_infinitePi_map {ι : Type*} {X Y : ι → Type*} [∀ i, Measur
 
 section Reindex
 
-variable {ι κ κ' X : Type*} [MeasurableSpace X]
+variable {ι κ κ' : Type*} {X : ι → Type*} [∀ k, MeasurableSpace (X k)]
 
 /-- **Rows of independent variables.** Independent variables read at the distinct indices `g i j`
 are independent rows `i` of independent variables: the image of the product of probability measures
 `μ k` by `x ↦ fun i j ↦ x (g i j)`, for an injective `g`, is the product over `i` of the products
 over `j` of the `μ (g i j)`. -/
-lemma infinitePi_map_rows_of_inj (μ : ι → Measure X) [∀ k, IsProbabilityMeasure (μ k)]
+lemma infinitePi_map_rows_of_inj (μ : ∀ k, Measure (X k)) [∀ k, IsProbabilityMeasure (μ k)]
     {g : κ → κ' → ι} (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi μ).map (fun x i j ↦ x (g i j)) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j) := by
-  have h : (fun (x : ι → X) i j ↦ x (g i j)) =
-      MeasurableEquiv.curry κ κ' X ∘ fun x p ↦ x (g p.1 p.2) := by
+  have h : (fun (x : ∀ k, X k) i j ↦ x (g i j)) =
+      MeasurableEquiv.piCurry (fun i j ↦ X (g i j)) ∘ fun x p ↦ x (g p.1 p.2) := by
     ext x i j
-    simp [MeasurableEquiv.coe_curry]
+    simp [MeasurableEquiv.coe_piCurry, Sigma.curry]
+  have hg' : Function.Injective fun p : (_ : κ) × κ' ↦ g p.1 p.2 :=
+    hg.comp (Equiv.sigmaEquivProd κ κ').injective
   rw [h, ← map_map (MeasurableEquiv.measurable _) (by fun_prop),
-    map_infinitePi_infinitePi_of_inj hg, infinitePi_map_curry fun i j ↦ μ (g i j)]
+    map_infinitePi_infinitePi_of_inj hg', infinitePi_map_piCurry fun i j ↦ μ (g i j)]
 
-variable {ι' : Type*} (μ : ι → ι' → Measure X) [∀ k l, IsProbabilityMeasure (μ k l)]
+variable {ι' : Type*} (μ : ∀ k, ι' → Measure (X k)) [∀ k l, IsProbabilityMeasure (μ k l)]
 
 /-- **Reading a table of independent variables at distinct entries.** The image of the product over
 `k` of the products over `l` of probability measures `μ k l` by the map that reads the entries
-`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries. -/
+`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries.
+The type of the entries may depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_of_inj {g : κ → ι × ι'} (hg : Function.Injective g) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i ↦ x (g i).1 (g i).2) =
       infinitePi fun i ↦ μ (g i).1 (g i).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact map_infinitePi_infinitePi_of_inj (P := fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact map_infinitePi_infinitePi_of_inj (P := fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 /-- **Rows read in a table of independent variables.** The image of the product over `k` of the
 products over `l` of probability measures `μ k l` by the map that reads the entry
 `(g i j).1, (g i j).2` of a table as the term `j` of the row `i`, for an injective `g`, is the
-product over `i` of the products over `j` of the laws of these entries. -/
+product over `i` of the products over `j` of the laws of these entries. The type of the entries may
+depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_rows_of_inj {g : κ → κ' → ι × ι'}
     (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i j ↦ x (g i j).1 (g i j).2) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j).1 (g i j).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact infinitePi_map_rows_of_inj (fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact infinitePi_map_rows_of_inj (fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    (g := fun i j ↦ ⟨(g i j).1, (g i j).2⟩) ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 end Reindex
 

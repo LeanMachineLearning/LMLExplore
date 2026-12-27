@@ -75,9 +75,10 @@ The definitions take the prior as their first explicit argument and live in the 
   the integral and the lower integral of `exp (-L / λ)`.
 * `mixLoss_le_sub_mul_log_measureReal`: the mix loss exceeds an upper bound `c` of the losses on a
   set `A` by at most `lam * log (1 / μ.real A)`.
-* `integrable_exp_neg_div_of_le`, `integrable_gibbs_of_le`, `integrable_gibbs_of_integrable`:
-  losses bounded below meet the integrability hypotheses of the statements above, and the Gibbs
-  measures of a prior with a finite first moment have a finite first moment.
+* `integrable_gibbs_of_le`, `integrable_gibbs_of_integrable`: losses bounded below are integrable
+  under their Gibbs measure, and the Gibbs measures of a prior with a finite first moment have a
+  finite first moment. With `LMLExplore.integrable_exp_neg_div_of_le`, losses bounded below meet the
+  integrability hypotheses of the statements above.
 
 ## References
 
@@ -445,20 +446,12 @@ end Telescoping
 
 /-! ### Losses bounded below -/
 
-/-- For losses bounded below and a temperature `lam > 0`, `exp (-L / lam)` is integrable under a
-finite prior. -/
-lemma integrable_exp_neg_div_of_le [IsFiniteMeasure μ] (hL : AEMeasurable L μ) (hlam : 0 < lam)
-    (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
-    Integrable (fun θ ↦ exp (-L θ / lam)) μ := by
-  simpa only [div_eq_inv_mul, Pi.neg_apply] using ProbabilityTheory.integrable_exp_mul_of_le lam⁻¹
-    (-c) (inv_nonneg.2 hlam.le) hL.neg (hc.mono fun _ h ↦ neg_le_neg h)
-
 /-- For losses bounded below and a temperature `lam > 0`, the losses are integrable under the
 Gibbs measure of a finite prior. -/
 lemma integrable_gibbs_of_le [IsFiniteMeasure μ] (hL : AEMeasurable L μ) (hlam : 0 < lam)
     (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
     Integrable L (μ.gibbs L lam) := by
-  rw [gibbs_def, integrable_tilted_iff (integrable_exp_neg_div_of_le hL hlam hc)]
+  rw [gibbs_def, integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
   -- `lam⁻¹` lies in the interior of the multipliers `t` with `exp (t * -L)` integrable,
   -- which contains `(0, ∞)`, so `-L * exp (-L / lam)` is integrable
   have hsub : Ioi 0 ⊆ ProbabilityTheory.integrableExpSet (fun θ ↦ -L θ) μ := fun t ht ↦
@@ -476,7 +469,7 @@ lemma integrable_gibbs_of_integrable {F : Type*} [NormedAddCommGroup F] [NormedS
     [IsFiniteMeasure μ] {g : Θ → F} (hg : Integrable g μ) (hL : AEMeasurable L μ)
     (hlam : 0 < lam) (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
     Integrable g (μ.gibbs L lam) := by
-  rw [gibbs_def, integrable_tilted_iff (integrable_exp_neg_div_of_le hL hlam hc)]
+  rw [gibbs_def, integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
   -- the density `exp (-L / lam)` is at most `exp (-c / lam)`
   refine hg.bdd_smul (exp (-c / lam)) (hL.neg.div_const lam).exp.aestronglyMeasurable ?_
   filter_upwards [hc] with θ hθ

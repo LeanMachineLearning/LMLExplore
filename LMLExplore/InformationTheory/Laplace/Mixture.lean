@@ -32,15 +32,18 @@ the probability that it ever reaches `1 / δ`. The likelihood of the rule of suc
 `∏_{t < n} q_t(ξ t) = ∏ₐ N_n(a)! / (m (m + 1) ⋯ (m + n - 1))`
 (`LMLExplore.prod_range_laplacePredictor`), the mixture of the likelihoods `∏_{t < n} p(ξ t)` over
 the uniform law of the probability vector `p`. It is within the factor
-`binom(n + m - 1, m - 1) ≤ (e (1 + n / (m - 1)))^{m - 1}` (`Nat.ascFactorial_div_factorial_le`)
-of the maximum likelihood `∏ₐ (N_n(a) / n)^{N_n(a)} = exp (n KL(p̂_n ‖ ν)) ∏_{t < n} ν{ξ t}`
+`binom(n + m - 1, n) ≤ (e (1 + n / (m - 1)))^{m - 1}` of the likelihood of the independent draws
+from any probability vector (`LMLExplore.prod_le_choose_mul_prod_laplacePredictor`), hence of the
+maximum likelihood `∏ₐ (N_n(a) / n)^{N_n(a)} = exp (n KL(p̂_n ‖ ν)) ∏_{t < n} ν{ξ t}`
 (`LMLExplore.prod_measureReal_pow_typeCount_eq_mul_exp`, with the type counts identified with
-`N_n` by `LMLExplore.typeCount_eq_pullCount`), by the multinomial bound
-`Nat.prod_div_pow_le_prod_factorial_div`
-(`LMLExplore.exp_mul_toReal_klDiv_le_mul_predictorLikelihoodRatio_laplacePredictor`).
+`N_n` by `LMLExplore.typeCount_eq_pullCount`), which gives
+`LMLExplore.exp_mul_toReal_klDiv_le_mul_predictorLikelihoodRatio_laplacePredictor`.
 
 ## Main statements
 
+* `LMLExplore.prod_le_choose_mul_prod_laplacePredictor`: the likelihood of the first `n`
+  observations under the independent draws from a sub-probability vector is at most
+  `binom(m + n - 1, n)` times their likelihood under the rule of succession.
 * `LMLExplore.exp_mul_toReal_klDiv_le_mul_predictorLikelihoodRatio_laplacePredictor`:
   `exp (n KL(p̂_n ‖ ν)) ≤ (e (1 + n / (m - 1)))^{m - 1} L_n`.
 * `LMLExplore.measure_exists_le_mul_klDiv_empiricalFiniteMeasure_le`: the time-uniform bound,
@@ -119,6 +122,17 @@ lemma prod_range_laplacePredictor (n : ℕ) (ω : Ω) :
   · push_cast
     exact prod_congr rfl fun t _ ↦ add_comm _ _
 
+/-- **The loss of Laplace's rule of succession.** Let `u ≥ 0` have sum at most `1` on the alphabet
+`α` of `m` letters. The likelihood of the first `n` observations under the independent draws from
+`u` is at most `binom(m + n - 1, n)` times their likelihood under the rule of succession. -/
+theorem prod_le_choose_mul_prod_laplacePredictor {u : α → ℝ} (hu : ∀ a, 0 ≤ u a)
+    (hsum : ∑ a, u a ≤ 1) (n : ℕ) (ω : Ω) :
+    ∏ t ∈ range n, u (ξ t ω) ≤ ((Fintype.card α + n - 1).choose n : ℝ) *
+      ∏ t ∈ range n, laplacePredictor ξ t ω (ξ t ω) := by
+  have h := Nat.prod_pow_le_choose_mul_prod_factorial_div_ascFactorial univ
+    (fun a ↦ pullCount ξ a n ω) (fun a _ ↦ hu a) hsum
+  rwa [prod_pow_pullCount, sum_pullCount, card_univ, ← prod_range_laplacePredictor] at h
+
 omit [Fintype α] in
 /-- The type of the observations `ξ 0, …, ξ (n - 1)` is their vector of counts: the type count
 of `a` is `N_n(a)`. -/
@@ -172,27 +186,18 @@ theorem exp_mul_toReal_klDiv_le_mul_predictorLikelihoodRatio_laplacePredictor
       exact h
     rw [eq_div_iff hP.ne', hP_eq, exp_neg]
     field_simp
-  -- the likelihood of the rule of succession: `L_n P = ∏ₐ N a ! / m^{(n)}`
-  have h_lap : predictorLikelihoodRatio ν (laplacePredictor ξ) ξ n ω =
-      (∏ a, ((N a)! : ℝ)) / m.ascFactorial n / P := by
-    rw [predictorLikelihoodRatio_def, prod_div_distrib, prod_range_laplacePredictor]
-  -- the multinomial bound: `∏ₐ (N a / n) ^ N a ≤ ∏ₐ N a ! / n!`
-  have h_mult : ∏ a, ((N a : ℝ) / n) ^ N a ≤ (∏ a, ((N a)! : ℝ)) / n ! := by
-    simpa only [hN_sum] using Nat.prod_div_pow_le_prod_factorial_div (R := ℝ) univ N
-  -- the binomial bound: `m^{(n)} / n! = binom(n + m - 1, m - 1) ≤ (e (1 + n / (m - 1)))^{m - 1}`
-  have h_choose : (m.ascFactorial n : ℝ) / n ! ≤
-      (exp 1 * (1 + n / (m - 1 : ℕ))) ^ (m - 1) := by
-    simpa only [Nat.sub_add_cancel hm] using Nat.ascFactorial_div_factorial_le (m - 1) n
-  rw [h_max, h_lap]
-  have h_asc : (0 : ℝ) < m.ascFactorial n := by
-    obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le hm
-    rw [hk, add_comm]
-    exact_mod_cast Nat.ascFactorial_pos k n
-  rw [div_le_iff₀ hP, mul_div_assoc', div_mul_cancel₀ _ hP.ne']
-  calc ∏ a, ((N a : ℝ) / n) ^ N a ≤ (∏ a, ((N a)! : ℝ)) / n ! := h_mult
-    _ = (m.ascFactorial n : ℝ) / n ! * ((∏ a, ((N a)! : ℝ)) / m.ascFactorial n) := by
-        field_simp
-    _ ≤ _ := by gcongr
+  -- the maximum likelihood is that of the empirical frequencies, within the factor
+  -- `binom(m + n - 1, n) ≤ (e (1 + n / (m - 1)))^{m - 1}` of that of the rule of succession
+  have h_loss := prod_le_choose_mul_prod_laplacePredictor (ξ := ξ) (u := fun a ↦ (N a : ℝ) / n)
+    (fun a ↦ by positivity) (by rw [← sum_div, ← Nat.cast_sum, hN_sum]; exact div_self_le_one _) n ω
+  rw [← prod_pow_pullCount ω fun a ↦ (N a : ℝ) / n] at h_loss
+  have h_choose : ((m + n - 1).choose n : ℝ) ≤ (exp 1 * (1 + n / (m - 1 : ℕ))) ^ (m - 1) := by
+    rw [show m + n - 1 = n + (m - 1) by omega, Nat.choose_symm_add]
+    exact Nat.choose_add_le_exp_one_mul_one_add_div_pow n (m - 1)
+  rw [h_max, predictorLikelihoodRatio_def, prod_div_distrib, ← mul_div_assoc]
+  gcongr
+  refine h_loss.trans (mul_le_mul_of_nonneg_right h_choose ?_)
+  exact prod_nonneg fun t _ ↦ laplacePredictor_nonneg t ω _
 
 /-- On the deviation event, the likelihood ratio of the rule of succession is at least `1 / δ`. -/
 private lemma one_div_le_predictorLikelihoodRatio [IsProbabilityMeasure ν] {n : ℕ} (hn : n ≠ 0)
