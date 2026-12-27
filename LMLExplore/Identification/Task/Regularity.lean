@@ -41,12 +41,15 @@ the correct answers of the models near `θ`.
 * `IdentTask.isRegularAt_of_contDiffAt`: the condition holds if near `θ` the optimal allocation is a
   unique `W θ'`, where `W` is of class `C¹` at `θ` with `W θ a > 0` for every arm `a`, and if the
   value of the game is of class `C²` at `θ` and is positive and finite there.
+* `IdentTask.isRegularAt_of_altCost_eq_iInf`: the condition holds if near `θ` the cost of the
+  alternatives to `i` is `min_a w a c_a(θ')`, for functions `c_a` of class `C²` and positive at `θ`.
 * `IdentTask.IsRegularAt.contDiffAt_toReal_answerValue`,
   `IdentTask.IsRegularAt.eventually_answerValue_pos_and_ne_top`: at a model at which the condition
   holds, the value of the game is of class `C¹`, and it is positive and finite near this model.
 
 The condition is proved for best arm identification with arms in a one-parameter exponential family
-in `LMLExplore/Identification/Task/BestArm/Regularity.lean`.
+in `LMLExplore/Identification/Task/BestArm/Regularity.lean`, and for thresholding in
+`LMLExplore/Identification/Task/Threshold/Regularity.lean`.
 
 ## Implementation notes
 
@@ -113,6 +116,33 @@ theorem isRegularAt_of_contDiffAt {W : Θ → α → ℝ} (hW : ContDiffAt ℝ 1
     (hD.eventually (by simp)).mono fun _ h ↦ h.differentiableAt two_ne_zero
   exists_lipschitzOnWith_fderiv :=
     (hD.fderiv_right (m := 1) one_add_one_eq_two.le).exists_lipschitzOnWith
+
+/-- **The condition (R) for a weighted minimum.** If, near `θ`, the cost of the alternatives to `i`
+is `D(θ', w, ¬i) = min_a w a c_a(θ')` on the simplex, where the functions `c_a` are of class `C²` at
+`θ` and positive at `θ`, then (R) holds for `i` at `θ`. -/
+theorem isRegularAt_of_altCost_eq_iInf [Nonempty α] {c : Θ → α → ℝ}
+    (hc : ∀ a, ContDiffAt ℝ 2 (c · a) θ) (hc0 : ∀ a, 0 < c θ a)
+    (h : ∀ᶠ θ' in 𝓝 θ, ∀ w ∈ simplex α,
+      task.altCost θ' w i = ⨅ a, ENNReal.ofReal (w a * c θ' a)) :
+    task.IsRegularAt θ i := by
+  have h_pos : ∀ᶠ θ' in 𝓝 θ, ∀ a, 0 < c θ' a :=
+    eventually_all.2 fun a ↦ (hc a).continuousAt.eventually_const_lt (hc0 a)
+  have h_sum := sum_inv_pos hc0
+  have h_inv (a : α) : ContDiffAt ℝ 2 (fun θ' ↦ (c θ' a)⁻¹) θ := (hc a).inv (hc0 a).ne'
+  have h_sum_inv : ContDiffAt ℝ 2 (fun θ' ↦ ∑ a, (c θ' a)⁻¹) θ := .sum fun a _ ↦ h_inv a
+  have h_val : ∀ᶠ θ' in 𝓝 θ, task.answerValue θ' i = ENNReal.ofReal (∑ a, (c θ' a)⁻¹)⁻¹ := by
+    filter_upwards [h, h_pos] with θ' h1 h2 using task.answerValue_eq_of_altCost_eq_iInf h2 h1
+  refine isRegularAt_of_contDiffAt (W := fun θ' a ↦ (c θ' a)⁻¹ / ∑ b, (c θ' b)⁻¹)
+    (contDiffAt_pi.2 fun a ↦ ((h_inv a).div h_sum_inv h_sum.ne').of_le one_le_two)
+    (fun a ↦ div_pos (inv_pos.2 (hc0 a)) h_sum) ?_ ?_ ?_ ?_
+  · filter_upwards [h, h_pos] with θ' h1 h2 using task.optAlloc_eq_of_altCost_eq_iInf h2 h1
+  · refine (h_sum_inv.fun_inv h_sum.ne').congr_of_eventuallyEq ?_
+    filter_upwards [h_val, h_pos] with θ' h1 h2
+    rw [h1, ENNReal.toReal_ofReal (inv_pos.2 (sum_inv_pos h2)).le]
+  · rw [h_val.self_of_nhds]
+    exact (ENNReal.ofReal_pos.2 (inv_pos.2 h_sum)).ne'
+  · rw [h_val.self_of_nhds]
+    exact ENNReal.ofReal_ne_top
 
 namespace IsRegularAt
 
