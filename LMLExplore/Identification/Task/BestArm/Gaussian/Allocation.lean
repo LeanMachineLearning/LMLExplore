@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Task.BestArm.Gaussian
+public import LMLExplore.Identification.Task.BestArm.Gaussian.Basic
 public import Mathlib.Analysis.Analytic.Basic
 import LMLExplore.Topology.Order.OrderClosed
 import Mathlib.Analysis.Calculus.ContDiff.RCLike
@@ -23,7 +23,10 @@ allocation `w*(μ)` as functions of the root `r` of a scalar equation:
 `D* = (v a / r + ∑_{b ≠ a} v b / (e_b - r))⁻¹`, `w*_a = D* v a / r` and
 `w*_b = D* v b / (e_b - r)` for `b ≠ a`. For arms of variance one, the equation is
 `∑_{b ≠ a} (r / (e_b - r))² = 1`, its root satisfies `r ≤ e_b / 2`, and `w*_a = D* / r`,
-`w*_b = D* / (e_b - r)` [EVR26, Note 67, Lemma 1].
+`w*_b = D* / (e_b - r)` [EVR26, Note 67, Lemma 1]. This is the Gaussian case of
+[GK16, Theorem 5]: with `x_b(r) = r / (e_b - r)`, the equation is the equation `F_μ(r) = 1` of that
+theorem, and the allocation is the one given there, `w*_a = 1 / (1 + ∑_{c ≠ a} x_c(r))` and
+`w*_b = x_b(r) w*_a`.
 
 The root, the value and the optimal allocation are analytic functions of `μ` near every vector of
 means with a unique best arm. So near `μ` the optimal allocation and the value are Lipschitz, and
@@ -69,9 +72,10 @@ family of bandits with arms `ν μ c = 𝒩(μ c, v c)`.
 ## Implementation notes
 
 The optimality of `gaussianBaiAlloc v μ a` is the characterization
-`mem_optAlloc_baiTask_gaussianReal_iff` of `LMLExplore/Identification/Task/BestArm/Gaussian.lean`:
-`v c D* / w*_c` is `r` for `c = a` and `e_c - r` otherwise, so that the costs of the pairs `(a, b)`
-are all equal to `D*`, and the equation `∑_{b ≠ a} w b² / v b = w a² / v a` is the scalar equation.
+`mem_optAlloc_baiTask_gaussianReal_iff` of
+`LMLExplore/Identification/Task/BestArm/Gaussian/Basic.lean`: `v c D* / w*_c` is `r` for `c = a` and
+`e_c - r` otherwise, so that the costs of the pairs `(a, b)` are all equal to `D*`, and the equation
+`∑_{b ≠ a} w b² / v b = w a² / v a` is the scalar equation.
 The regularity of the root is Tau Ceti's analytic implicit root theorem.
 
 The facts about the scalar equation and its root only need `μ b ≠ μ a` for `b ≠ a`. They are stated
@@ -87,6 +91,8 @@ optimality is proved without the characterization.
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 67, *The second order of best-arm identification: adaptive proportions
   beat the optimal proportions*, Lemma 1.
+* [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
+  COLT 2016, Theorem 5.
 -/
 
 public section
@@ -532,8 +538,8 @@ variable {mα : MeasurableSpace α} {ν : (α → ℝ) → Kernel α ℝ} [∀ �
 with variances `v c ≠ 0`, at least two of them, and a vector of means `μ` with unique best arm `a`,
 the only optimal allocation is `gaussianBaiAlloc v μ a`: with `e_b = (μ a - μ b)² / 2`, the root `r`
 of the scalar equation and the value `D*`, it is `D* v a / r` for the arm `a` and
-`D* v b / (e_b - r)` for the arms `b ≠ a`. For variance one, this is part of
-[EVR26, Note 67, Lemma 1]. -/
+`D* v b / (e_b - r)` for the arms `b ≠ a`. For variance one, this is the Gaussian case of
+[GK16, Theorem 5] and part of [EVR26, Note 67, Lemma 1]. -/
 theorem optAlloc_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
     (hν : ∀ μ c, ν μ c = gaussianReal (μ c) (v c)) (ha : ∀ b ≠ a, μ b < μ a) :
     (baiTask ν id).optAlloc μ a = {gaussianBaiAlloc v μ a} := by
@@ -569,7 +575,8 @@ theorem answerValue_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
 variances `v c ≠ 0`, at least two of them, and a vector of means `μ` with unique best arm `a`, the
 value `D*(μ) = 1 / T*(μ)` of the game is `gaussianBaiValue v μ a`, which is
 `(v a / r + ∑_{b ≠ a} v b / (e_b - r))⁻¹` with `e_b = (μ a - μ b)² / 2` and the root `r` of the
-scalar equation. For variance one, this is part of [EVR26, Note 67, Lemma 1]. -/
+scalar equation. For variance one, this is part of [EVR26, Note 67, Lemma 1], and the scalar
+equation is the Gaussian case of the equation `F_μ(r) = 1` of [GK16, Theorem 5]. -/
 theorem gameValue_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
     (hν : ∀ μ c, ν μ c = gaussianReal (μ c) (v c)) (ha : ∀ b ≠ a, μ b < μ a) :
     (baiTask ν id).gameValue μ = ENNReal.ofReal (gaussianBaiValue v μ a) := by
