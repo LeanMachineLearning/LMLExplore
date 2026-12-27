@@ -17,7 +17,6 @@ import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
