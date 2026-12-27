@@ -9,7 +9,7 @@ public import LMLExplore.Identification.Task.BestArm.Recommendation
 public import LMLExplore.Identification.Task.TopTwo.BestArm
 public import LMLExplore.Identification.TopTwo.Exploration
 public import LMLExplore.Identification.TopTwo.SampleComplexity
-import LMLExplore.Identification.Task.BestArm.Gaussian
+import LMLExplore.Identification.Task.BestArm.Gaussian.Basic
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 import LMLExplore.Topology.Instances.Real.Lemmas
