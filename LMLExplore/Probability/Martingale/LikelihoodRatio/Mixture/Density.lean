@@ -12,7 +12,7 @@ public import TauCeti.Analysis.Convex.LogConcave
 
 import LMLExplore.Analysis.Convex.LogConcave
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
+import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture.Basic
 
 /-!
 # The mixture likelihood ratio of a family of densities
@@ -94,9 +94,7 @@ theorem mixtureLikelihoodRatio_eq_lintegral (π : Measure Θ) {y : ι → 𝓨}
     mixtureLikelihoodRatio f π y θ₀ = ∫⁻ θ, ∏ i, f θ (y i) / f θ₀ (y i) ∂π := by
   rw [mixtureLikelihoodRatio_def,
     ← lintegral_div_const _ (Finset.prod_ne_zero_iff.2 fun i _ ↦ hy i)]
-  refine lintegral_congr fun θ ↦ ?_
-  simp_rw [div_eq_mul_inv]
-  rw [Finset.prod_mul_distrib, ENNReal.prod_inv_distrib fun i _ _ _ _ ↦ .inl (hy i)]
+  exact lintegral_congr fun θ ↦ (ENNReal.prod_div_distrib_of_ne_zero fun i _ ↦ hy i).symm
 
 /-- For densities that are jointly measurable in the parameter and the observation and an s-finite
 prior, the mixture likelihood ratio is a measurable function of the sample. -/
@@ -144,31 +142,24 @@ theorem isENNSupermartingale_mixtureLikelihoodRatio [SFinite π] (hf : Measurabl
     (hf1 : ∀ θ, ∫⁻ y, f θ y ∂ρ ≤ 1) (hX : HasCondLaws X (fun _ _ ↦ ρ.withDensity (f θ₀)) ℱ P) :
     IsENNSupermartingale
       (fun n ω ↦ mixtureLikelihoodRatio f π (initSeg n (X · ω)) θ₀) ℱ {P} := by
-  have := hX.isProbabilityMeasure
   have hf₀ : Measurable (f θ₀) := hf.of_uncurry_left
   have hr : Measurable fun p : Θ × 𝓨 ↦ f p.1 p.2 / f θ₀ p.2 := hf.div (hf₀.comp measurable_snd)
-  have hXn {k n : ℕ} (hkn : k < n) : Measurable[ℱ n] (X k) :=
-    (hX.measurable k).mono (ℱ.mono hkn) le_rfl
-  -- for each parameter, the likelihood ratio is a test supermartingale
-  have h1 (θ : Θ) : IsTestSupermartingale
-      (fun n ω ↦ ∏ k ∈ Finset.range n, f θ (X k ω) / f θ₀ (X k ω)) ℱ {P} := by
-    refine isTestSupermartingale_prod_of_hasCondLaw (r := fun _ _ y ↦ f θ y / f θ₀ y) hX.measurable
-      hX.hasCondLaw (fun k ↦ (hr.comp measurable_prodMk_left).comp measurable_snd)
-      fun k ↦ ae_of_all _ fun ω ↦ ?_
-    have hrθ : Measurable fun y ↦ f θ y / f θ₀ y := hr.comp measurable_prodMk_left
-    rw [lintegral_withDensity_eq_lintegral_mul _ hf₀ hrθ]
-    exact (lintegral_mono fun y ↦ ENNReal.mul_div_le).trans (hf1 θ)
+  have : IsFiniteMeasure (ρ.withDensity (f θ₀)) :=
+    isFiniteMeasure_withDensity ((hf1 θ₀).trans_lt ENNReal.one_lt_top).ne
+  -- the mixture of the likelihood ratios is a supermartingale
+  have hM := isENNSupermartingale_lintegral_prod_of_hasCondLaw (π := π)
+    (q := fun θ _ _ y ↦ f θ y / f θ₀ y) hX.measurable
+    (fun _ ↦ hr.comp (measurable_fst.prodMk (measurable_snd.comp measurable_snd))) hX.hasCondLaw
+    fun _ ↦ ae_of_all _ fun _ ↦ ae_of_all _ fun θ ↦ by
+      have hrθ : Measurable fun y ↦ f θ y / f θ₀ y := hr.comp measurable_prodMk_left
+      rw [lintegral_withDensity_eq_lintegral_mul _ hf₀ hrθ]
+      exact (lintegral_mono fun y ↦ ENNReal.mul_div_le).trans (hf1 θ)
   -- the observations are almost surely points at which the density of `θ₀` does not vanish
   have h0 : ∀ᵐ ω ∂P, ∀ k, f θ₀ (X k ω) ≠ 0 := ae_all_iff.2 fun k ↦
     (hX.ae_comp_iff (p := fun _ y ↦ f θ₀ y ≠ 0)
       ((hf₀.comp measurable_snd) (measurableSet_singleton 0).compl)).2
         (ae_of_all _ fun _ ↦ (ae_withDensity_iff hf₀).2 (ae_of_all _ fun _ h ↦ h))
-  have hS : ∀ P' ∈ ({P} : Set (Measure Ω)), SFinite P' := by
-    simpa using (inferInstance : SFinite P)
-  refine (isENNSupermartingale_lintegral (π := π) hS (fun n ↦ ?_)
-    fun θ ↦ (h1 θ).toIsENNSupermartingale).congr (fun n ↦ ?_) fun n ↦ ?_
-  · exact Finset.measurable_fun_prod _ fun k hk ↦
-      hr.comp (measurable_fst.prodMk ((hXn (Finset.mem_range.1 hk)).comp measurable_snd))
+  refine hM.congr (fun n ↦ ?_) fun n ↦ ?_
   · exact (measurable_mixtureLikelihoodRatio hf θ₀).comp
       (Filtration.measurable_initSeg_comp hX.measurable le_rfl)
   · rw [quasiSure_singleton]
