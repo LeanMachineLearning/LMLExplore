@@ -9,6 +9,7 @@ public import LMLExplore.EValues.ConstraintNull.Finitary.CompleteClass
 public import LMLExplore.EValues.ConstraintNull.TwoSidedSubPsi.Basic
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.InnerProductSpace.Dual
+import LMLExplore.EValues.ConstraintNull.Finitary.KLInf
 import LMLExplore.EValues.ConstraintNull.TwoSidedSubPsi.Moments
 
 /-!
@@ -29,10 +30,11 @@ null carried by finite sets is at most `h_{a, ν}` at every point, for some of t
 
 When `D` contains the closed ball of radius `r` around `0`, the functions `h_{a, ν}` of the class
 are continuous e-variables of the null [EVR26, Note 56, Theorem 9 (1)], and the e-variables are the
-measurable functions below one of them. The admissible members of the class form a minimal complete
-class, and their measures `ν` put no mass where the kernel is the constant `-1` [EVR26, Note 56,
-Theorem 9 (4)]. Under every finite measure, some member of the class has the largest e-power of the
-null (part of [EVR26, Note 72, Corollary 6]).
+measurable functions below one of them. The class consists of e-variables without (A3), which gives
+the continuity. The admissible members of the class form a minimal complete class, and their
+measures `ν` put no mass where the kernel is the constant `-1` [EVR26, Note 56, Theorem 9 (4)].
+Under every finite measure, some member of the class has the largest e-power of the null (part of
+[EVR26, Note 72, Corollary 6]).
 
 ## Main definitions
 
@@ -53,11 +55,12 @@ null (part of [EVR26, Note 72, Corollary 6]).
 * `ProbabilityTheory.isEVar_iff_exists_le_ofReal_generatorMixture_subPsiKernel`: the e-variables
   are the measurable functions below a member of the class.
 * `ProbabilityTheory.IsEVar.exists_mem_subPsiClassParams_isAdmissibleEVar_le`,
-  `ProbabilityTheory.isMinimalCompleteClass_isAdmissibleEVar_inter_subPsiKernel`: every e-variable
-  is below an admissible member of the class, and the admissible members form a **minimal complete
-  class** [EVR26, Note 56, Theorem 9 (4)].
-* `ProbabilityTheory.measure_setOf_subPsiKernel_eq_zero_of_isAdmissibleEVar`: the admissible members
-  put no mass where the kernel is the constant `-1` [EVR26, Note 56, Theorem 9 (4)].
+  `isMinimalCompleteClass_isAdmissibleEVar_inter_ofReal_generatorMixture_subPsiKernel` (in the same
+  namespace): every e-variable is below an admissible member of the class, and the admissible
+  members form a **minimal complete class** [EVR26, Note 56, Theorem 9 (4)].
+* `ProbabilityTheory.measure_setOf_subPsiKernel_eq_neg_one_eq_zero_of_isAdmissibleEVar`: the
+  admissible members put no mass where the kernel is the constant `-1` [EVR26, Note 56,
+  Theorem 9 (4)].
 * `ProbabilityTheory.isGreatest_maxEPower_generatorMixture_subPsiKernel`: **the largest e-power is
   attained in the class** (part of [EVR26, Note 72, Corollary 6]).
 
@@ -138,6 +141,22 @@ private lemma subPsiClassParams_eq_preimage :
       generatorParams (innerFunctions E) ((subPsiParams ψ D r).domRestrict subPsiKernel) := by
   ext θ
   rw [mem_preimage, mem_generatorParams_iff, mem_subPsiClassParams_iff, coe_innerEquiv_apply]
+
+/-- The values of a function `F` at the members of the class are its values at the members of the
+class of the normalized generators. -/
+private lemma image_subPsiClassParams {β : Type*} (F : (E → ℝ) → β) :
+    (fun θ : E × FiniteMeasure (subPsiParams ψ D r) ↦ F (generatorMixture
+        ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2)) ''
+        subPsiClassParams ψ D r =
+      (fun θ : innerFunctions E × FiniteMeasure (subPsiParams ψ D r) ↦ F (generatorMixture
+        ((subPsiParams ψ D r).domRestrict subPsiKernel) θ.1 θ.2)) ''
+        generatorParams (innerFunctions E) ((subPsiParams ψ D r).domRestrict subPsiKernel) := by
+  have hsurj : Surjective fun θ : E × FiniteMeasure (subPsiParams ψ D r) ↦
+      ((innerEquiv θ.1 : innerFunctions E), θ.2) :=
+    (innerEquiv (E := E)).surjective.prodMap surjective_id
+  rw [subPsiClassParams_eq_preimage]
+  conv_rhs => rw [← image_preimage_eq (generatorParams _ _) hsurj, image_image]
+  simp only [coe_innerEquiv_apply]
 
 /-- The hypotheses of the normalized generators theorem [EVR26, Note 56, Theorem 4] on the
 parameter space: it is compact, the kernel is continuous in the parameter, and the point mass at
@@ -322,38 +341,26 @@ omit [FiniteDimensional ℝ E] in
 private lemma constraintNull_subPsiConstraints_sdiff :
     constraintNull (subPsiConstraints ψ D \ {0}) =
       polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ} := by
-  rw [← constraintNull_subPsiConstraints]
-  refine (constraintNull_anti sdiff_subset).antisymm' fun μ hμ ↦ ?_
-  refine mem_constraintNull_iff.2 ⟨isProbabilityMeasure_of_mem_constraintNull hμ, fun g hg ↦ ?_⟩
-  by_cases hg0 : g = 0
-  · simp [hg0]
-  · exact (mem_constraintNull_iff.1 hμ).2 g ⟨hg, hg0⟩
-
-omit [FiniteDimensional ℝ E] in
-/-- The linear functions are measurable. -/
-private lemma measurable_of_mem_innerFunctions : ∀ ℓ ∈ innerFunctions E, Measurable ℓ := by
-  intro ℓ hℓ
-  obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
-  fun_prop
+  rw [constraintNull_sdiff_singleton_zero, constraintNull_subPsiConstraints]
 
 /-- The hypotheses on the kernel and on the null under which the class of the normalized generators
 consists of e-variables [EVR26, Note 56, Proposition 5]: the kernel is measurable and bounded
-below, and under the laws of the null, the linear functions have mean zero and the kernel has
-nonpositive means. -/
+below, the linear functions are measurable, and under the laws of the null, the linear functions
+have mean zero and the kernel has nonpositive means. -/
 private lemma null_spec (hr : 0 < r) (hD : closedBall 0 r ⊆ D) (hc₁ : 0 < c₁)
     (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
-    (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
-    (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
+    (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l) :
     Measurable (uncurry ((subPsiParams ψ D r).domRestrict subPsiKernel)) ∧
       (∃ m, ∀ t x, m ≤ (subPsiParams ψ D r).domRestrict subPsiKernel t x) ∧
+      (∀ ℓ ∈ innerFunctions E, Measurable ℓ) ∧
       constraintNull (subPsiConstraints ψ D \ {0}) ⊆
         constraintNull (innerFunctions E : Set (E → ℝ)) ∧
       constraintNull (subPsiConstraints ψ D \ {0}) ⊆
         constraintNull (range ((subPsiParams ψ D r).domRestrict subPsiKernel)) := by
   obtain ⟨M, hM⟩ := exists_forall_neg_le_subPsiKernel hr hc₁ hψ₁ hψ₂
   rw [constraintNull_subPsiConstraints_sdiff]
-  refine ⟨(continuous_subPsiKernel hr hc₁ (fun l hl h ↦ (hψ₁ l hl h).1) hψ₂ hψ₃).measurable,
-    ⟨-M, fun t ↦ hM t t.property⟩, ?_, ?_⟩
+  refine ⟨measurable_subPsiKernel, ⟨-M, fun t ↦ hM t t.property⟩,
+    fun _ hℓ ↦ (continuous_of_mem_innerFunctions hℓ).measurable, ?_, ?_⟩
   · rintro μ ⟨hμ, hμ1 : IsProbabilityMeasure μ⟩
     refine mem_constraintNull_iff.2 ⟨hμ1, fun ℓ hℓ ↦ ?_⟩
     obtain ⟨a, rfl⟩ := mem_innerFunctions_iff.1 hℓ
@@ -369,21 +376,20 @@ private lemma null_spec (hr : 0 < r) (hD : closedBall 0 r ⊆ D) (hc₁ : 0 < c�
 /-- **The class of the two-sided sub-ψ null consists of e-variables** [EVR26, Note 56,
 Theorem 9 (1)]. Let `E` be a finite-dimensional real inner product space, `r > 0`, and `D ⊆ E` a
 set of parameters that contains the closed ball of radius `r` around `0`. Let `ψ` satisfy (A1) with
-`c₁ > 0`, (A2) and (A3). If `1 + ⟪a, x⟫ + ∫ k ω x ∂ν(ω)` is nonnegative at every point `x`, then it
-is an e-variable for the null of the probability measures under which every sub-ψ bet
-`exp (⟪l, x⟫ - ψ l)`, `l ∈ D`, has mean at most `1`. -/
+`c₁ > 0` and (A2); (A3) is not needed. If `1 + ⟪a, x⟫ + ∫ k ω x ∂ν(ω)` is nonnegative at every
+point `x`, then it is an e-variable for the null of the probability measures under which every sub-ψ
+bet `exp (⟪l, x⟫ - ψ l)`, `l ∈ D`, has mean at most `1`. -/
 theorem isEVar_ofReal_generatorMixture_subPsiKernel (hr : 0 < r) (hD : closedBall 0 r ⊆ D)
     (hc₁ : 0 < c₁) (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
-    (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot)
     {θ : E × FiniteMeasure (subPsiParams ψ D r)} (hθ : θ ∈ subPsiClassParams ψ D r) :
     IsEVar (fun x ↦ ENNReal.ofReal (generatorMixture
         ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x))
       (polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ}) := by
-  obtain ⟨hsm, ⟨m, hm⟩, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂ hψ₃
+  obtain ⟨hsm, ⟨m, hm⟩, hLm, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂
   rw [subPsiClassParams_eq_preimage] at hθ
   simpa only [coe_innerEquiv_apply, constraintNull_subPsiConstraints_sdiff] using
-    isEVar_ofReal_generatorMixture hsm hm measurable_of_mem_innerFunctions hL hsG hθ
+    isEVar_ofReal_generatorMixture hsm hm hLm hL hsG hθ
 
 /-- **The e-variables of the two-sided sub-ψ null are the measurable functions below a member of
 the class** (from [EVR26, Note 56, Theorem 9 (1) and (3)]), under (A1) with `c₁ > 0`, (A2) and
@@ -398,7 +404,7 @@ theorem isEVar_iff_exists_le_ofReal_generatorMixture_subPsiKernel (hr : 0 < r)
         ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x) :=
   ⟨fun hf ↦ ⟨hf.measurable, exists_le_ofReal_generatorMixture_subPsiKernel hr hc₁ hψ₁ hψ₂ hψ₃
     fun _ hμ _ ↦ hf.lintegral_le_one hμ⟩, fun ⟨hfm, _, hθ, hfθ⟩ ↦
-    (isEVar_ofReal_generatorMixture_subPsiKernel hr hD hc₁ hψ₁ hψ₂ hψ₃ hθ).mono hfm hfθ⟩
+    (isEVar_ofReal_generatorMixture_subPsiKernel hr hD hc₁ hψ₁ hψ₂ hθ).mono hfm hfθ⟩
 
 /-! ### Admissible members and the largest e-power -/
 
@@ -418,12 +424,12 @@ theorem IsEVar.exists_mem_subPsiClassParams_isAdmissibleEVar_le (hr : 0 < r)
       ∀ x, f x ≤ ENNReal.ofReal (generatorMixture
         ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x) := by
   obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
-  obtain ⟨hsm, ⟨m, hm⟩, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂ hψ₃
+  obtain ⟨hsm, ⟨m, hm⟩, hLm, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂
   obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
   rw [← constraintNull_subPsiConstraints_sdiff] at hf ⊢
   obtain ⟨θ, hθ, hadm, hle⟩ := hf.exists_mem_generatorParams_isAdmissibleEVar_le
-    (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs hsm hm
-    measurable_of_mem_innerFunctions hL (exists_eq_add_smul_subPsiKernel hr hc₁ hψ₁ hψ₂) hsG
+    (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs hsm hm hLm hL
+    (exists_eq_add_smul_subPsiKernel hr hc₁ hψ₁ hψ₂) hsG
     single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq'
   have hθ' : ((innerEquiv (E := E)).symm θ.1, θ.2) ∈ subPsiClassParams ψ D r := by
     rw [subPsiClassParams_eq_preimage, mem_preimage, ContinuousLinearEquiv.apply_symm_apply]
@@ -436,8 +442,8 @@ theorem IsEVar.exists_mem_subPsiClassParams_isAdmissibleEVar_le (hr : 0 < r)
 Theorem 9 (4)]): under (A1) with `c₁ > 0`, (A2) and (A3), for a set `D` of parameters that contains
 the closed ball of radius `r` around `0`, they dominate every e-variable of the two-sided sub-ψ
 null quasi-surely, and none of them can be removed with its versions. -/
-theorem isMinimalCompleteClass_isAdmissibleEVar_inter_subPsiKernel (hr : 0 < r)
-    (hD : closedBall 0 r ⊆ D) (hc₁ : 0 < c₁)
+theorem isMinimalCompleteClass_isAdmissibleEVar_inter_ofReal_generatorMixture_subPsiKernel
+    (hr : 0 < r) (hD : closedBall 0 r ⊆ D) (hc₁ : 0 < c₁)
     (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
     (hψ₃ : ∀ x, Tendsto (fun l ↦ ⟪l, x⟫ - ψ l) (cocompact E ⊓ 𝓟 D) atBot) :
@@ -447,17 +453,21 @@ theorem isMinimalCompleteClass_isAdmissibleEVar_inter_subPsiKernel (hr : 0 < r)
         (fun (θ : E × FiniteMeasure (subPsiParams ψ D r)) x ↦ ENNReal.ofReal (generatorMixture
           ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x)) ''
           subPsiClassParams ψ D r) := by
-  refine Filter.IsCompleteClass.isMinimalCompleteClass ⟨fun f hf ↦ hf.1.mem, fun f hf ↦ ?_⟩
-    fun f hf ↦ hf.1
-  obtain ⟨θ, hθ, hadm, hle⟩ :=
-    hf.exists_mem_subPsiClassParams_isAdmissibleEVar_le hr hD hc₁ hψ₁ hψ₂ hψ₃
-  exact ⟨_, ⟨hadm, θ, hθ, rfl⟩, Filter.Eventually.of_forall hle⟩
+  obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
+  obtain ⟨hsm, ⟨m, hm⟩, hLm, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂
+  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
+  rw [← constraintNull_subPsiConstraints_sdiff,
+    image_subPsiClassParams fun h x ↦ ENNReal.ofReal (h x)]
+  exact isMinimalCompleteClass_isAdmissibleEVar_inter_ofReal_generatorMixture
+    (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs hsm hm hLm hL
+    (exists_eq_add_smul_subPsiKernel hr hc₁ hψ₁ hψ₂) hsG
+    single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq'
 
 /-- **The admissible members of the class put no mass where the kernel is the constant `-1`** (part
 of [EVR26, Note 56, Theorem 9 (4)]), under (A1) with `c₁ > 0`, (A2) and (A3), for a set `D` of
 parameters that contains the closed ball of radius `r` around `0`. The kernel is the constant `-1`
 at the points at infinity in particular (`subPsiKernel_inr_infty`). -/
-theorem measure_setOf_subPsiKernel_eq_zero_of_isAdmissibleEVar (hr : 0 < r)
+theorem measure_setOf_subPsiKernel_eq_neg_one_eq_zero_of_isAdmissibleEVar (hr : 0 < r)
     (hD : closedBall 0 r ⊆ D) (hc₁ : 0 < c₁)
     (hψ₁ : ∀ l ∈ D, ‖l‖ ≤ r → c₁ * ‖l‖ ^ 2 ≤ ψ l ∧ ψ l ≤ c₂ * ‖l‖ ^ 2)
     (hψ₂ : ∀ δ > 0, ∃ m > 0, ∀ l ∈ D, δ ≤ ‖l‖ → m ≤ ψ l)
@@ -469,15 +479,15 @@ theorem measure_setOf_subPsiKernel_eq_zero_of_isAdmissibleEVar (hr : 0 < r)
     (θ.2 : Measure (subPsiParams ψ D r))
       {t | ∀ x : E, subPsiKernel (t : (ℝ × E × ℝ) ⊕ (OnePoint E × ℝ)) x = -1} = 0 := by
   obtain ⟨_, hs, -⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
-  obtain ⟨hsm, ⟨m, hm⟩, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂ hψ₃
+  obtain ⟨hsm, ⟨m, hm⟩, hLm, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂
   obtain ⟨q, hq, -⟩ := exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃ 0
   have hne : (constraintNull (subPsiConstraints ψ D \ {0})).Nonempty :=
     ⟨_, sum_smul_dirac_mem_constraintNull_of_mem_finSuppConstraintLaws
       (fun _ hg ↦ measurable_of_mem_subPsiConstraints (sdiff_subset hg)) hq⟩
   rw [subPsiClassParams_eq_preimage] at hθ
   rw [← constraintNull_subPsiConstraints_sdiff] at hadm
-  refine IsAdmissibleEVar.measure_eq_zero_of_forall_neg (θ := (innerEquiv θ.1, θ.2)) hs hsm hm
-    measurable_of_mem_innerFunctions hL hsG hne hθ
+  refine IsAdmissibleEVar.measure_eq_zero_of_forall_neg (θ := (innerEquiv θ.1, θ.2)) hsm hm
+    hLm hL hsG hne (fun x ↦ (BoundedContinuousFunction.mkOfCompact ⟨_, hs x⟩).integrable _) hθ
     (by simpa only [coe_innerEquiv_apply] using hadm) ?_ fun t ht x ↦ (ht x).trans_lt (by norm_num)
   rw [ofPred_forall]
   exact (isClosed_iInter fun x ↦ isClosed_eq (hs x) continuous_const).measurableSet
@@ -497,20 +507,15 @@ theorem isGreatest_maxEPower_generatorMixture_subPsiKernel (hr : 0 < r) (hD : cl
           ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x)) ∂Q) ''
         subPsiClassParams ψ D r)
       (maxEPower Q (polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ})) := by
-  have h𝓒 : (ae Q).IsCompleteClass
-      {f | IsEVar f (polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ})}
-      ((fun (θ : E × FiniteMeasure (subPsiParams ψ D r)) x ↦ ENNReal.ofReal (generatorMixture
-        ((subPsiParams ψ D r).domRestrict subPsiKernel) (fun x ↦ ⟪θ.1, x⟫) θ.2 x)) ''
-        subPsiClassParams ψ D r) := by
-    refine ⟨?_, fun f hf ↦ ?_⟩
-    · rintro _ ⟨θ, hθ, rfl⟩
-      exact isEVar_ofReal_generatorMixture_subPsiKernel hr hD hc₁ hψ₁ hψ₂ hψ₃ hθ
-    · obtain ⟨θ, hθ, hle⟩ := ((isEVar_iff_exists_le_ofReal_generatorMixture_subPsiKernel hr hD hc₁
-        hψ₁ hψ₂ hψ₃).1 hf).2
-      exact ⟨_, mem_image_of_mem _ hθ, ae_of_all _ hle⟩
-  simpa only [image_image] using isGreatest_maxEPower_of_isCompleteClass
-    (S := polarNull (subPsiBets ψ D) ∩ {μ | IsProbabilityMeasure μ})
-    (fun μ hμ ↦ (show IsProbabilityMeasure μ from hμ.2).measure_univ.le) h𝓒
+  obtain ⟨_, hs, hps⟩ := generators_spec hr hc₁ hψ₁ hψ₂ hψ₃
+  obtain ⟨hsm, ⟨m, hm⟩, hLm, hL, hsG⟩ := null_spec hr hD hc₁ hψ₁ hψ₂
+  obtain ⟨q', hq', hLq'⟩ := exists_mem_finSuppConstraintLaws_innerFunctions (E := E)
+  rw [← constraintNull_subPsiConstraints_sdiff,
+    image_subPsiClassParams fun h ↦ ∫ᵉ x, ENNReal.log (ENNReal.ofReal (h x)) ∂Q]
+  exact isGreatest_maxEPower_generatorMixture
+    (exists_mem_finSuppConstraintLaws_sdiff_pos hr hc₁ hψ₁ hψ₂ hψ₃) hs hsm hm hLm hL
+    (exists_eq_add_smul_subPsiKernel hr hc₁ hψ₁ hψ₂) hsG
+    single_zero_mem_finSuppConstraintLaws_innerFunctions hps hq' hLq' Q
 
 end CompleteClass
 
