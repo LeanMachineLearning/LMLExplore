@@ -40,6 +40,14 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   measure, on an event of the second coordinate conditions `ν`.
 * `ProbabilityTheory.cond_map`: conditioning the image of a measure on a set is the image of the
   measure conditioned on the preimage of that set.
+* `ProbabilityTheory.measureReal_mul_abs_cond_sub`: for a measurable set `s` of finite measure,
+  `μ(s) |μ[t | s] - c| = |μ(t ∩ s) - c μ(s)|`.
+* `ProbabilityTheory.sum_cond_preimage_smul_cond_fiber`: the law of total probability for a random
+  variable `Y` with finitely many values, under a finite measure conditioned on an event `{Y ∈ B}`.
+* `ProbabilityTheory.abs_measureReal_cond_preimage_sub_le`: given an event `{Y ∈ B}` of positive
+  measure of such a random variable, the probability of an event differs from a number `c` by at
+  most the mean of the absolute differences between its probabilities given the values of `Y` and
+  `c`.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
   `P(F ∩ {∀ i, Z i ∈ B i}) = P(F) ∏ i, μ i (B i)` for all measurable boxes `B`, then `Z` has law
   `Measure.pi μ` under `P` conditioned on `F`.
@@ -145,6 +153,68 @@ lemma integral_condExp_cond {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ 
     (hf : Integrable f μ) {s : Set Ω} (hs : MeasurableSet[m] s) :
     ∫ ω, (μ[f | m]) ω ∂μ[|s] = ∫ ω, f ω ∂μ[|s] := by
   rw [cond, integral_smul_measure, integral_smul_measure, setIntegral_condExp hm hf hs]
+
+/-- For a measurable set `s` of finite measure and a real number `c`, the absolute difference
+between `μ[t | s]` and `c`, multiplied by the measure of `s`, is the absolute difference between
+`μ (t ∩ s)` and `c * μ s`. -/
+lemma measureReal_mul_abs_cond_sub {μ : Measure Ω} {s : Set Ω} (hs : MeasurableSet s)
+    (hμs : μ s ≠ ∞) (t : Set Ω) (c : ℝ) :
+    μ.real s * |μ[|s].real t - c| = |μ.real (t ∩ s) - c * μ.real s| := by
+  have h : μ.real (t ∩ s) = μ.real s * μ[|s].real t := by
+    simp only [measureReal_def]
+    rw [Set.inter_comm, ← cond_mul_eq_inter' hs hμs, ENNReal.toReal_mul, mul_comm]
+  rw [h, mul_comm c, ← mul_sub, abs_mul, abs_of_nonneg measureReal_nonneg]
+
+section Fiber
+
+variable {β : Type*} [Fintype β] [MeasurableSpace β] [MeasurableSingletonClass β] {μ : Measure Ω}
+  [IsFiniteMeasure μ] {Y : Ω → β}
+
+/-- **Law of total probability under a conditioned measure**: for a random variable `Y` with
+finitely many values, a finite measure `μ` conditioned on an event `{Y ∈ B}` is the mixture, with
+the probabilities of the values of `Y` under the conditioned measure as weights, of the measures `μ`
+conditioned on the values of `Y`. -/
+lemma sum_cond_preimage_smul_cond_fiber (hY : Measurable Y) (B : Set β) :
+    ∑ y, μ[|Y ⁻¹' B] (Y ⁻¹' {y}) • μ[|Y ⁻¹' {y}] = μ[|Y ⁻¹' B] := by
+  have hB : MeasurableSet (Y ⁻¹' B) := hY (Set.toFinite B).measurableSet
+  conv_rhs => rw [← sum_meas_smul_cond_fiber hY μ[|Y ⁻¹' B]]
+  refine Finset.sum_congr rfl fun y _ ↦ ?_
+  have hy : MeasurableSet (Y ⁻¹' {y}) := hY (measurableSet_singleton y)
+  by_cases hyB : y ∈ B
+  · rw [cond_cond_eq_cond_inter hB hy, ← Set.preimage_inter,
+      Set.inter_eq_right.2 (Set.singleton_subset_iff.2 hyB)]
+  · have h0 : μ[|Y ⁻¹' B] (Y ⁻¹' {y}) = 0 := by
+      rw [cond_apply hB, ← Set.preimage_inter, Set.inter_singleton_eq_empty.2 hyB]
+      simp
+    rw [h0, zero_smul, zero_smul]
+
+/-- For a random variable `Y` with finitely many values, conditioning a finite measure `μ` on an
+event `{Y ∈ B}` of positive measure gives to an event `A` a probability that differs from a real
+number `c` by at most the mean, under the conditioned measure, of the absolute differences between
+the probabilities of `A` given the values of `Y` and `c`. -/
+lemma abs_measureReal_cond_preimage_sub_le (hY : Measurable Y) {B : Set β} (hB : μ (Y ⁻¹' B) ≠ 0)
+    (A : Set Ω) (c : ℝ) :
+    |μ[|Y ⁻¹' B].real A - c| ≤
+      ∑ y, μ[|Y ⁻¹' B].real (Y ⁻¹' {y}) * |μ[|Y ⁻¹' {y}].real A - c| := by
+  have hprob := cond_isProbabilityMeasure hB
+  have h1 : μ[|Y ⁻¹' B].real A =
+      ∑ y, μ[|Y ⁻¹' B].real (Y ⁻¹' {y}) * μ[|Y ⁻¹' {y}].real A := by
+    conv_lhs => rw [← sum_cond_preimage_smul_cond_fiber hY B]
+    simp only [measureReal_def, sum_apply, smul_apply, smul_eq_mul]
+    rw [ENNReal.toReal_sum fun y _ ↦ by finiteness]
+    simp only [ENNReal.toReal_mul]
+  have h2 : c = ∑ y, μ[|Y ⁻¹' B].real (Y ⁻¹' {y}) * c := by
+    rw [← Finset.sum_mul, sum_measureReal_preimage_singleton _ fun y _ ↦ hY (.singleton y)]
+    simp
+  calc |μ[|Y ⁻¹' B].real A - c|
+      = |∑ y, μ[|Y ⁻¹' B].real (Y ⁻¹' {y}) * (μ[|Y ⁻¹' {y}].real A - c)| := by
+        simp only [mul_sub, Finset.sum_sub_distrib]
+        rw [← h1, ← h2]
+    _ ≤ ∑ y, μ[|Y ⁻¹' B].real (Y ⁻¹' {y}) * |μ[|Y ⁻¹' {y}].real A - c| := by
+        refine (Finset.abs_sum_le_sum_abs _ _).trans_eq (Finset.sum_congr rfl fun y _ ↦ ?_)
+        rw [abs_mul, abs_of_nonneg measureReal_nonneg]
+
+end Fiber
 
 /-- **Product law under a conditioned measure.** Let `Z` be a measurable random vector indexed by a
 finite type and `F` an event of finite positive probability. If for every measurable box `B` the
