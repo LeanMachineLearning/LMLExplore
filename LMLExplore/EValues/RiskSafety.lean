@@ -5,19 +5,19 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.PostHoc.Basic
+public import LMLExplore.EValues.PVariable
 public import LMLExplore.Topology.Order.Gap
 import LMLExplore.MeasureTheory.Function.EssSup.Family
 
 /-!
-# Post-hoc tests with general losses
+# Type-I risk safety: post-hoc tests with general losses
 
 The scenarios of a testing problem are the elements `b` of a type `𝓑`, and `L b : ℝ≥0∞` is the loss
 of a rejection of a true null in the scenario `b`. A family of tests `δ : 𝓑 → Ω → ℝ≥0∞`, with values
 in `[0, 1]`, is **type-I risk safe** for a null `S` when `∫⁻ ω, ⨆ b, L b * δ b ω ∂P ≤ 1` for every
 `P ∈ S`: the expected loss is at most one even if the scenario is chosen after seeing the data.
-Post-hoc validity (`ProbabilityTheory.IsPostHocValid`) is the case of the scenarios `α ∈ (0, 1)`
-with the losses `α⁻¹`.
+Post-hoc validity (`ProbabilityTheory.IsPostHocValid`, in `LMLExplore/EValues/PostHoc.lean`) is the
+case of the scenarios `α ∈ (0, 1)` with the losses `α⁻¹`.
 
 As for post-hoc validity, the e-variables describe the risk safe families. A statistic `E` defines
 the family of tests `min 1 (E / L b)`, which is risk safe when `E` is an e-variable. Conversely, for
@@ -36,8 +36,6 @@ and the supremum over `𝓑` is not assumed to be measurable: its integral `∫�
 
 ## Main statements
 
-* `ProbabilityTheory.isRiskSafe_inv_iff_isPostHocValid`: for measurable tests with values at most
-  `1`, risk safety for the scenarios `α ∈ (0, 1)` and the losses `α⁻¹` is post-hoc validity.
 * `ProbabilityTheory.IsEVar.isRiskSafe_postHocTest`: the family of tests of an e-variable is risk
   safe, for all losses.
 * `ProbabilityTheory.isRiskSafe_iff_exists_isEVar`: for losses in `(0, ∞)`, a family of measurable
@@ -188,6 +186,11 @@ theorem postHocStatistic_inv (φ : ℝ≥0∞ → Ω → ℝ≥0∞) (ω : Ω) :
       ⨆ α ∈ Ioo (0 : ℝ≥0∞) 1, φ α ω / α := by
   simp_rw [postHocStatistic_def, iSup_subtype', ENNReal.div_eq_inv_mul]
 
+/-- For the losses `(a b)⁻¹`, the tests of a statistic `E` are `min (a b * E) 1`. -/
+theorem postHocTest_inv (a : 𝓑 → ℝ≥0∞) (E : Ω → ℝ≥0∞) (b : 𝓑) (ω : Ω) :
+    postHocTest (fun b ↦ (a b)⁻¹) E b ω = min (a b * E ω) 1 := by
+  rw [postHocTest_def, ENNReal.div_eq_inv_mul, inv_inv, min_comm]
+
 /-! ### Type-I risk safety -/
 
 /-- A family `δ` of tests, indexed by any type of scenarios, is **type-I risk safe** for the null
@@ -224,19 +227,6 @@ theorem IsRiskSafe.isTest (h : IsRiskSafe δ S L) (b : 𝓑) : IsTest (δ b) S (
     rw [ENNReal.le_inv_iff_mul_le, mul_comm, ← lintegral_const_mul _ (h.measurable b)]
     exact (lintegral_mono (le_postHocStatistic L δ b)).trans
       (h.lintegral_postHocStatistic_le_one P hP)
-
-/-- **Post-hoc validity is risk safety for the losses `α⁻¹`.** For tests `φ α`, `α ∈ (0, 1)`, that
-are measurable with values at most `1`, the family is risk safe for the losses `α⁻¹` if and only if
-it is post-hoc valid. -/
-theorem isRiskSafe_inv_iff_isPostHocValid {φ : ℝ≥0∞ → Ω → ℝ≥0∞}
-    (hφ : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, Measurable (φ α))
-    (hφ1 : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, ∀ ω, φ α ω ≤ 1) :
-    IsRiskSafe (fun α : Ioo (0 : ℝ≥0∞) 1 ↦ φ α) S (fun α ↦ (α : ℝ≥0∞)⁻¹) ↔
-      IsPostHocValid φ S := by
-  refine ⟨fun h ↦ ⟨fun P hP ↦ ?_⟩, fun h ↦ ⟨fun α ↦ hφ α α.property, fun α ↦ hφ1 α α.property,
-    fun P hP ↦ ?_⟩⟩
-  · simpa only [postHocStatistic_inv] using h.lintegral_postHocStatistic_le_one P hP
-  · simpa only [postHocStatistic_inv] using h.lintegral_iSup_div_le_one P hP
 
 /-! ### Risk safety and e-variables -/
 

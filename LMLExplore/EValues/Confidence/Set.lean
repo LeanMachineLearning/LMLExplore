@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.PostHoc.Basic
+public import LMLExplore.EValues.PostHoc
 
 /-!
 # Confidence sets and e-confidence sets
