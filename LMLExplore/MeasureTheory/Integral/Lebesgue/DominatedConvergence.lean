@@ -32,6 +32,9 @@ with `limsup μ (s k) ≤ μ (limsup s)`.
 * `MeasureTheory.exists_measurableSet_measure_eq_zero_and_limsup_lintegral_le`: for measurable
   `φ k ≤ 1`, there is a measurable set `B` with `μ B = 0` for every measure `μ` such that
   `∑' k, ∫⁻ φ k ∂μ` is finite, and `limsup ∫⁻ φ k ∂μ ≤ μ B` for every finite measure `μ`.
+* `MeasureTheory.exists_measurableSet_measure_eq_zero_and_liminf_lintegral_le`: when the integrals
+  of the `φ k` tend to `0` uniformly over a set `S` of measures, there is a measurable set `B` with
+  `μ B = 0` for every `μ ∈ S`, and `liminf ∫⁻ φ k ∂μ ≤ μ B` for every finite measure `μ`.
 
 ## Implementation notes
 
@@ -82,5 +85,28 @@ theorem exists_measurableSet_measure_eq_zero_and_limsup_lintegral_le
       (TauCeti.ae_tendsto_zero_of_tsum_lintegral_ne_top (fun k ↦ (hφ k).aemeasurable) hμ)
   · simpa using limsup_lintegral_le_setLIntegral_not_tendsto (μ := μ) 1 hφ
       (fun k ↦ .of_forall (hφ1 k)) (by simp)
+
+/-- **One event for all measures, from integrals that tend to `0` uniformly.** For measurable
+functions `φ k` with values in `[0, 1]` whose integrals under every measure of a set `S` are at most
+`a k`, with `a k → 0`, there is a measurable set `B` that is null for every measure of `S`, and
+whose measure is at least the lower limit of the integrals of the `φ k` for every finite measure. -/
+theorem exists_measurableSet_measure_eq_zero_and_liminf_lintegral_le
+    (hφ : ∀ k, Measurable (φ k)) (hφ1 : ∀ k, φ k ≤ 1) {S : Set (Measure α)} {a : ℕ → ℝ≥0∞}
+    (ha : Tendsto a atTop (𝓝 0)) (hS : ∀ k, ∀ μ ∈ S, ∫⁻ x, φ k x ∂μ ≤ a k) :
+    ∃ B : Set α, MeasurableSet B ∧ (∀ μ ∈ S, μ B = 0) ∧
+      ∀ (μ : Measure α) [IsFiniteMeasure μ], liminf (fun k ↦ ∫⁻ x, φ k x ∂μ) atTop ≤ μ B := by
+  -- along a subsequence, the bounds are at most `2⁻¹ ^ j`, which has a finite sum
+  obtain ⟨u, hu, hua⟩ := extraction_forall_of_eventually (P := fun j k ↦ a k ≤ 2⁻¹ ^ j)
+    fun j ↦ ha.eventually_le_const (ENNReal.pow_pos (by simp) j)
+  obtain ⟨B, hB, hB0, hBlim⟩ := exists_measurableSet_measure_eq_zero_and_limsup_lintegral_le
+    (fun j ↦ hφ (u j)) fun j ↦ hφ1 (u j)
+  refine ⟨B, hB, fun μ hμ ↦ hB0 μ (ne_top_of_le_ne_top (b := ∑' j : ℕ, (2⁻¹ : ℝ≥0∞) ^ j) ?_
+    (tsum_le_tsum fun j ↦ (hS (u j) μ hμ).trans (hua j))), fun μ _ ↦ ?_⟩
+  · simp [ENNReal.tsum_geometric]
+  · calc liminf (fun k ↦ ∫⁻ x, φ k x ∂μ) atTop
+    _ ≤ liminf (fun j ↦ ∫⁻ x, φ (u j) x ∂μ) atTop :=
+      liminf_le_liminf_of_le (u := fun k ↦ ∫⁻ x, φ k x ∂μ) hu.tendsto_atTop
+    _ ≤ limsup (fun j ↦ ∫⁻ x, φ (u j) x ∂μ) atTop := liminf_le_limsup
+    _ ≤ μ B := hBlim μ
 
 end MeasureTheory

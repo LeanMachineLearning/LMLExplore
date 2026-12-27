@@ -158,7 +158,7 @@ theorem optValue_le_bellman_iterate_add (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂
   set c := (γ : ℝ) ^ n * b / (1 - γ)
   -- `u + c` is a supersolution of the optimality equation
   have hle : M.bellman γ (u + fun _ ↦ c) ≤ u + fun _ ↦ c := fun s ↦ by
-    have h := bellman_iterate_succ_le hR hv hvB hb n s
+    have h := bellman_iterate_succ_le hR (measurable_bellman_iterate hv) hvB hb n s
     rw [iterate_succ_apply'] at h
     rw [bellman_add_const (fun _ ↦ integrable_of_abs_le hm hB' _) (bddAbove_range_lookahead hR hB'),
       Pi.add_apply, Pi.add_apply,

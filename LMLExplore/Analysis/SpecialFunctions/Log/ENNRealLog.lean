@@ -28,6 +28,9 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
+* `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with
+  `y ≠ 0`, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
+  `(log (x / z))⁺ ≤ (log (y / z))⁺ + (log (x / y))⁺`.
 * `ENNReal.le_neg_log_div_of_le_ofReal_exp`: for `0 < n`, if `x ≤ exp (-(n r))`, then
   `r ≤ -(log x) / n`.
 * `ENNReal.neg_log_div_le_of_ofReal_exp_le`: for `0 < n`, if `exp (-(n r)) ≤ x`, then
@@ -40,6 +43,7 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.toENNReal_log_pow`: the positive part of `log (x ^ n)` is `n` times that of `log x`.
 * `ENNReal.mul_log_add_mul_log_le_log`: the concavity of the logarithm on `ℝ≥0∞`,
   `s log x + t log y ≤ log (s x + t y)` for weights `s, t : ℝ≥0` of sum `1`.
+* `ENNReal.log_mul_le_two_mul_log`: `log (x y) ≤ 2 log ((x + y) / 2)`.
 * `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log`: the inequality [LRR25, (4.5)] for
   positive finite `a` and `b`, with `m = (a + b) / 2`,
   `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`.
@@ -125,6 +129,30 @@ lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}
   _ = log y + c := by
     rw [log_mul_add, log_ofReal_exp, add_comm]
 
+/-- For `x ≥ y` with `y ≠ 0`, `log x` is the sum of the positive part of `log (x / y)` and of
+`log y`. For `y = ∞`, both sides are `⊤`. -/
+lemma log_eq_toENNReal_log_div_add {x y : ℝ≥0∞} (h0 : y ≠ 0) (h : y ≤ x) :
+    log x = ((log (x / y)).toENNReal : EReal) + log y := by
+  rcases eq_or_ne y ∞ with rfl | htop
+  · simp [top_le_iff.1 h]
+  rw [EReal.coe_toENNReal (zero_le_log_iff.2 ((ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop)).2
+    (by rwa [one_mul]))), ← log_mul_add, ENNReal.div_mul_cancel h0 htop]
+
+/-- The triangle inequality for the positive parts of the logarithms of ratios. -/
+lemma toENNReal_log_div_le_add (x y z : ℝ≥0∞) :
+    (log (x / z)).toENNReal ≤ (log (y / z)).toENNReal + (log (x / y)).toENNReal := by
+  rcases eq_or_ne y 0 with rfl | hy0
+  · rcases eq_or_ne x 0 with rfl | hx0
+    · simp
+    · simp [ENNReal.div_zero hx0]
+  rcases eq_or_ne y ∞ with rfl | hy
+  · rcases eq_or_ne z ∞ with rfl | hz
+    · simp
+    · simp [ENNReal.top_div_of_ne_top hz]
+  calc (log (x / z)).toENNReal = (log (y / z) + log (x / y)).toENNReal := by
+        rw [← log_mul_add, mul_comm, ENNReal.div_mul_div_cancel hy0 hy]
+  _ ≤ _ := EReal.toENNReal_add_le
+
 /-- For `0 < n`, an `x` at most `exp (-(n r))` has `r ≤ -(log x) / n`. -/
 lemma le_neg_log_div_of_le_ofReal_exp {x : ℝ≥0∞} {n : ℕ} {r : ℝ} (hn : 0 < n)
     (h : x ≤ ENNReal.ofReal (Real.exp (-(n * r)))) : (r : EReal) ≤ -log x / (n : EReal) := by
@@ -195,6 +223,18 @@ lemma mul_log_add_mul_log_le_log {s t : ℝ≥0} (hst : s + t = 1) (x y : ℝ≥
     ((s : ℝ) : EReal) * log x + ((t : ℝ) : EReal) * log y ≤ log (s * x + t * y) := by
   rw [← log_rpow, ← log_rpow, ← log_mul_add]
   exact log_monotone (geom_mean_le_arith_mean2_weighted s t x y hst)
+
+/-- The logarithm of a product is at most twice the logarithm of the mean of the factors:
+`log (x y) ≤ 2 log ((x + y) / 2)`. -/
+lemma log_mul_le_two_mul_log (x y : ℝ≥0∞) :
+    log (x * y) ≤ ((2 : ℝ) : EReal) * log (2⁻¹ * x + 2⁻¹ * y) := by
+  have h : (x * y) ^ (2⁻¹ : ℝ) ≤ 2⁻¹ * x + 2⁻¹ * y := by
+    rw [mul_rpow_of_nonneg _ _ (by norm_num)]
+    simpa using geom_mean_le_arith_mean2_weighted 2⁻¹ 2⁻¹ x y (by norm_num)
+  calc log (x * y) = ((2 : ℝ) : EReal) * log ((x * y) ^ (2⁻¹ : ℝ)) := by
+        rw [← log_rpow, ← rpow_mul]
+        norm_num
+    _ ≤ _ := mul_le_mul_of_nonneg_left (log_monotone h) (by exact_mod_cast zero_le_two)
 
 /-- **The inequality [LRR25, (4.5)]** for positive finite `a` and `b` in `ℝ≥0∞`: with
 `m = (a + b) / 2`, `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`, the
