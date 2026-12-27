@@ -11,37 +11,42 @@ public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Moments.Variance
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Probability.Independence.SmallBall
+import LMLExplore.Probability.Moments.Variance
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 import Mathlib.MeasureTheory.Order.Group.Lattice
+import TauCeti.MeasureTheory.Function.EssSup
 import TauCeti.Probability.McDiarmid.Independent
 import TauCeti.Probability.Moments.SampleMean
 
 /-!
 # Sums of bounded independent random vectors
 
-Let `X i`, `i ∈ s`, be independent random vectors, bounded by `b i`, and let `S` be their sum. This
-file has bounds on the size of `S`, on its components, and on their ratio, with absolute constants
-that do not depend on the dimension.
+Let `X i`, `i ∈ s`, be independent random vectors, each in a ball of radius `b i`, and let `S` be
+their sum. This file has bounds on the size of `S`, on its components, and on their ratio, with
+explicit constants that do not depend on the dimension.
 
-* The norm of `S` is concentrated around its mean, by McDiarmid's inequality, in every separable
-  normed group. If the vectors are centered and the space is a Hilbert space, the mean is at most
-  `√(∑ b i ^ 2)`, so that `‖S‖ ≥ √(∑ b i ^ 2) + t` has probability at most
+* The norm of `S` exceeds its mean by at least `t ≥ 0` with probability at most
+  `exp (- t ^ 2 / (2 ∑ b i ^ 2))`, by McDiarmid's inequality, in every separable normed group. If
+  the vectors are centered and bounded by `b i` and the space is a Hilbert space, the mean is at
+  most `√(∑ b i ^ 2)`, so that `‖S‖ ≥ √(∑ b i ^ 2) + t` has probability at most
   `exp (- t ^ 2 / (2 ∑ b i ^ 2))`. This is Hoeffding's inequality for the norm.
 * In an inner product space, the component of `S` in a direction `V` that is random, but independent
-  of the vectors, is not concentrated: it is in any given interval of half-length `a` with
-  probability at most `6 (a + b) / √v`, if its variance is at least `v` for almost every value of
-  `V`. The interval can be random too. For a random walk, this is a bound for the increment after a
-  time `m` in a direction that depends on the first `m` steps.
-* For `n ≥ 3` centered vectors bounded by `b`, and a component `Y` of `S` with a variance at least
-  `n σ ^ 2`, the mean of `exp (- c Y ^ 2 / ‖S‖)` is at most `C n ^ (-1/4) (log n) ^ (3/4)`: the norm
-  of `S` is at most of order `√(n log n)`, so that this is about the probability that `|Y|` is at
-  most of order `n ^ (1/4)`, up to logarithms.
+  of the vectors, is not concentrated: if the balls have radius `b` and `‖V‖ ≤ 1`, it is in any
+  given interval of half-length `a ≥ 0` with probability at most `6 (a + b) / √v`, if its variance
+  is at least `v > 0` for almost every value of `V`. The interval can be random too. For a random
+  walk, this is a bound for the increment after a time `m` in a direction that depends on the first
+  `m` steps.
+* For `n ≥ 3` centered vectors bounded by `b`, a component `Y` of `S` in a direction of norm at most
+  `1` with a variance at least `n σ ^ 2`, `σ > 0`, and `c > 0`, the mean of `exp (- c Y ^ 2 / ‖S‖)`
+  is at most `C n ^ (-1/4) (log n) ^ (3/4)`, where `C` depends only on `b`, `c` and `σ`: the norm of
+  `S` is at most of order `√(n log n)`, so that this is about the probability that `|Y|` is at most
+  of order `n ^ (1/4)`, up to logarithms.
 
 ## Main statements
 
-* `ProbabilityTheory.iIndepFun.measureReal_le_norm_sum_sub_integral_le`: concentration of `‖S‖`
-  around its mean, for independent bounded vectors.
+* `ProbabilityTheory.iIndepFun.measureReal_le_norm_sum_sub_integral_le`: an upper tail bound for
+  `‖S‖` around its mean, for independent vectors in balls.
 * `ProbabilityTheory.integral_norm_sum_le_sqrt`: the mean of `‖S‖` is at most `√(∑ E ‖X i‖ ^ 2)`,
   for pairwise independent, centered and square-integrable vectors of a Hilbert space.
 * `ProbabilityTheory.iIndepFun.measureReal_sqrt_add_le_norm_sum_le`: Hoeffding's inequality for the
@@ -71,47 +76,43 @@ variable {Ω ι E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [NormedAd
 
 /-! ### The norm of the sum -/
 
-/-- The bound of an almost surely bounded random vector is nonnegative. -/
-private lemma nonneg_of_ae_norm_le {F : Type*} [SeminormedAddCommGroup F] [IsProbabilityMeasure P]
-    {Y : Ω → F} {b : ℝ}
-    (hY : ∀ᵐ ω ∂P, ‖Y ω‖ ≤ b) : 0 ≤ b := by
-  obtain ⟨ω, hω⟩ := hY.exists
-  exact (norm_nonneg _).trans hω
-
-/-- **Concentration of the norm of a sum of independent bounded vectors around its mean.** Let the
-random vectors `X i`, `i ∈ s`, be independent, with `‖X i‖ ≤ b i` almost surely. Then the norm of
-their sum exceeds its mean by at least `t ≥ 0` with probability at most
-`exp (- t ^ 2 / (2 * ∑ i ∈ s, b i ^ 2))`. The vectors need not be centered. -/
+/-- **An upper tail bound for the norm of a sum of independent bounded vectors.** Let the random
+vectors `X i`, `i ∈ s`, of a separable normed group be independent, with `‖X i - c i‖ ≤ b i` almost
+surely (`c = 0` for vectors bounded by `b i`). Then the norm of their sum exceeds its mean by at
+least `t ≥ 0` with probability at most `exp (- t ^ 2 / (2 * ∑ i ∈ s, b i ^ 2))`. The vectors need
+not be centered. -/
 theorem iIndepFun.measureReal_le_norm_sum_sub_integral_le [SecondCountableTopology E]
     (hX : iIndepFun (s.restrict X) P) (hXm : ∀ i ∈ s, AEMeasurable (X i) P) {b : ι → ℝ}
-    (hXb : ∀ i ∈ s, ∀ᵐ ω ∂P, ‖X i ω‖ ≤ b i) {t : ℝ} (ht : 0 ≤ t) :
+    {c : ι → E} (hXb : ∀ i ∈ s, ∀ᵐ ω ∂P, ‖X i ω - c i‖ ≤ b i) {t : ℝ} (ht : 0 ≤ t) :
     P.real {ω | t ≤ ‖∑ i ∈ s, X i ω‖ - ∫ ω', ‖∑ i ∈ s, X i ω'‖ ∂P} ≤
       exp (-t ^ 2 / (2 * ∑ i ∈ s, b i ^ 2)) := by
   have := hX.isProbabilityMeasure
-  have hb (i : s) : 0 ≤ b i := nonneg_of_ae_norm_le (hXb i i.property)
-  -- the norm of the sum of the vectors, set to `0` out of the balls, has bounded differences
+  have hb (i : s) : 0 ≤ b i :=
+    TauCeti.nonneg_of_ae_abs_le ((hXb i i.property).mono fun _ h ↦ (abs_norm _).trans_le h)
+  -- the norm of the sum of the vectors, set to `c i` out of the balls, has bounded differences
   let B (i : s) : Set E := Metric.closedBall 0 (b i)
-  let f (x : s → E) : ℝ := ‖∑ i, (B i).indicator id (x i)‖
+  let f (x : s → E) : ℝ := ‖∑ i : s, (c i + (B i).indicator id (x i - c i))‖
   have hB (i : s) (y : E) : ‖(B i).indicator id y‖ ≤ b i := by
     by_cases hy : y ∈ B i
     · simpa [hy] using mem_closedBall_zero_iff.1 hy
     · simpa [hy] using hb i
   have hf : Measurable f := by
-    refine (Finset.measurable_fun_sum _ fun i _ ↦ ?_).norm
-    exact (measurable_id.indicator Metric.isClosed_closedBall.measurableSet).comp
-      (measurable_pi_apply i)
+    have hBm (i : s) : Measurable ((B i).indicator (id : E → E)) :=
+      measurable_id.indicator Metric.isClosed_closedBall.measurableSet
+    fun_prop
   have hbd (i : s) (x x' : s → E) (h : ∀ l, l ≠ i → x l = x' l) :
       |f x - f x'| ≤ (2 * (b i).toNNReal : ℝ≥0) := by
     refine (abs_norm_sub_norm_le _ _).trans ?_
     rw [← Finset.sum_sub_distrib, Finset.sum_eq_single i (fun j _ hj ↦ by rw [h j hj, sub_self])
-      (by simp), NNReal.coe_mul, Real.coe_toNNReal _ (hb i)]
+      (by simp), add_sub_add_left_eq_sub, NNReal.coe_mul, Real.coe_toNNReal _ (hb i)]
     exact (norm_sub_le _ _).trans ((add_le_add (hB i _) (hB i _)).trans_eq (by push_cast; ring))
   have hfX : ∀ᵐ ω ∂P, f (fun i ↦ s.restrict X i ω) = ‖∑ i ∈ s, X i ω‖ := by
     filter_upwards [(Finset.eventually_all s).2 hXb] with ω hω
     simp only [f, ← Finset.sum_coe_sort s fun i ↦ X i ω]
     congr 1
-    refine Finset.sum_congr rfl fun i _ ↦ indicator_of_mem ?_ _
-    exact mem_closedBall_zero_iff.2 (hω i i.property)
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    have hi : X i ω - c i ∈ B i := mem_closedBall_zero_iff.2 (hω i i.property)
+    simp [hi]
   have hsum : ∑ i : s, ((2 * (b i).toNNReal : ℝ≥0) : ℝ) ^ 2 = 4 * ∑ i ∈ s, b i ^ 2 := by
     rw [← Finset.sum_coe_sort s, Finset.mul_sum]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
@@ -139,10 +140,7 @@ theorem integral_norm_sum_le_sqrt [CompleteSpace E] [IsProbabilityMeasure P]
     ∫ ω, ‖∑ i ∈ s, X i ω‖ ∂P ≤ √(∑ i ∈ s, ∫ ω, ‖X i ω‖ ^ 2 ∂P) := by
   rw [← TauCeti.integral_norm_sum_sq_of_pairwise_indepFun hX hmean hindep]
   have hS : MemLp (fun ω ↦ ‖∑ i ∈ s, X i ω‖) 2 P := (memLp_finsetSum s hX).norm
-  refine le_sqrt_of_sq_le ?_
-  have h := variance_nonneg (fun ω ↦ ‖∑ i ∈ s, X i ω‖) P
-  rw [variance_eq_sub hS] at h
-  simpa using sub_nonneg.1 h
+  exact le_sqrt_of_sq_le (sq_integral_le_integral_sq hS)
 
 /-- If the random vectors `X i`, `i ∈ s`, of a separable Hilbert space are independent and centered,
 with `‖X i‖ ≤ b i` almost surely, then the mean of the norm of their sum is at most
@@ -173,23 +171,24 @@ theorem iIndepFun.measureReal_sqrt_add_le_norm_sum_le [CompleteSpace E] [SecondC
       exp (-t ^ 2 / (2 * ∑ i ∈ s, b i ^ 2)) := by
   have := hX.isProbabilityMeasure
   refine (measureReal_mono fun ω hω ↦ ?_).trans
-    (hX.measureReal_le_norm_sum_sub_integral_le hXm hXb ht)
+    (hX.measureReal_le_norm_sum_sub_integral_le (c := 0) hXm (by simpa using hXb) ht)
   have h := hX.integral_norm_sum_le_sqrt_of_ae_norm_le hXm hXb hmean
   exact le_sub_iff_add_le'.2 ((add_le_add_left h t).trans hω)
 
 /-! ### The component in a random direction -/
 
 /-- **A small-ball inequality in a random direction.** Let the random vectors `X i`, `i ∈ s`, of a
-separable inner product space be independent, with `‖X i‖ ≤ b` almost surely. Let `V` be a random
-vector of norm at most `1` and `ξ` a random variable, such that `(V, ξ)` is independent of the
-vectors `X i`. If for almost every value of `V`, the variances of the components `⟪V, X i⟫` for the
-law of `X i` sum to at least `v > 0`, then for every `a ≥ 0`, the component `⟪V, ∑ i ∈ s, X i⟫` is
-at distance at most `a` of `ξ` with probability at most `6 * (a + b) / √v`. -/
+separable inner product space be independent, with `‖X i - c i‖ ≤ b` almost surely (`c = 0` for
+vectors bounded by `b`). Let `V` be a random vector of norm at most `1` and `ξ` a random variable,
+such that `(V, ξ)` is independent of the vectors `X i`. If for almost every value of `V`, the
+variances of the components `⟪V, X i⟫` for the law of `X i` sum to at least `v > 0`, then for every
+`a ≥ 0`, the component `⟪V, ∑ i ∈ s, X i⟫` is at distance at most `a` of `ξ` with probability at
+most `6 * (a + b) / √v`. -/
 theorem IndepFun.measureReal_abs_inner_sum_sub_le_le [SecondCountableTopology E] {V : Ω → E}
     {ξ : Ω → ℝ} (hVX : (fun ω ↦ (V ω, ξ ω)) ⟂ᵢ[P] fun ω ↦ s.restrict fun i ↦ X i ω)
     (hX : iIndepFun (s.restrict X) P) (hXm : ∀ i ∈ s, AEMeasurable (X i) P)
-    (hV : AEMeasurable V P) (hξ : AEMeasurable ξ P) {b v : ℝ}
-    (hXb : ∀ i ∈ s, ∀ᵐ ω ∂P, ‖X i ω‖ ≤ b) (hV1 : ∀ᵐ ω ∂P, ‖V ω‖ ≤ 1) (hv : 0 < v)
+    (hV : AEMeasurable V P) (hξ : AEMeasurable ξ P) {b v : ℝ} {c : ι → E}
+    (hXb : ∀ i ∈ s, ∀ᵐ ω ∂P, ‖X i ω - c i‖ ≤ b) (hV1 : ∀ᵐ ω ∂P, ‖V ω‖ ≤ 1) (hv : 0 < v)
     (hvar : ∀ᵐ ω ∂P, v ≤ ∑ i ∈ s, Var[fun ω' ↦ ⟪V ω, X i ω'⟫; P]) {a : ℝ} (ha : 0 ≤ a) :
     P.real {ω | |⟪V ω, ∑ i ∈ s, X i ω⟫ - ξ ω| ≤ a} ≤ 6 * (a + b) / √v := by
   have := hX.isProbabilityMeasure
@@ -197,7 +196,8 @@ theorem IndepFun.measureReal_abs_inner_sum_sub_le_le [SecondCountableTopology E]
     obtain ⟨ω, hω⟩ := hvar.exists
     by_contra! hs
     exact (hv.trans_le (hω.trans_eq (by simp [hs]))).false
-  have hb : 0 ≤ b := nonneg_of_ae_norm_le (hXb i₀ hi₀)
+  have hb : 0 ≤ b :=
+    TauCeti.nonneg_of_ae_abs_le ((hXb i₀ hi₀).mono fun _ h ↦ (abs_norm _).trans_le h)
   -- the event is `(X, (V, ξ)) ∈ A`
   let A : Set ((s → E) × (E × ℝ)) := {p | |⟪p.2.1, ∑ i, p.1 i⟫ - p.2.2| ≤ a}
   have hA : MeasurableSet A := measurableSet_le (by fun_prop) measurable_const
@@ -217,11 +217,11 @@ theorem IndepFun.measureReal_abs_inner_sum_sub_le_le [SecondCountableTopology E]
   refine ENNReal.ofReal_le_ofReal ?_
   have hind : iIndepFun (s.restrict fun i ω' ↦ ⟪V ω, X i ω'⟫) P :=
     hX.comp (fun _ y ↦ ⟪V ω, y⟫) fun _ ↦ by fun_prop
-  have h := hind.measureReal_abs_sum_sub_le_le (c := 0) (b := b)
+  have h := hind.measureReal_abs_sum_sub_le_le (c := fun i ↦ ⟪V ω, c i⟫) (b := b)
     (fun i hi ↦ (hXm i hi).const_inner) (fun i hi ↦ ?_) (hv.trans_le hωv) ha (ξ ω)
   · exact h.trans (by gcongr)
   · filter_upwards [hXb i hi] with ω' hω'
-    simp only [Pi.zero_apply, sub_zero]
+    rw [← inner_sub_right]
     exact (abs_real_inner_le_norm _ _).trans
       ((mul_le_mul hω hω' (norm_nonneg _) zero_le_one).trans_eq (one_mul b))
 
@@ -229,7 +229,7 @@ theorem IndepFun.measureReal_abs_inner_sum_sub_le_le [SecondCountableTopology E]
 
 /-- For a random vector `S` and a vector `e`, the mean of `exp (- c ⟪e, S⟫ ^ 2 / ‖S‖)` is at most
 the sum of the probabilities of `r ≤ ‖S‖` and of `|⟪e, S⟫| ≤ a` and of `exp (- c a ^ 2 / r)`, for
-all `r` and all `a ≥ 0`. -/
+all `r`, all `a ≥ 0` and all `c ≥ 0`. -/
 lemma integral_exp_neg_mul_sq_inner_div_norm_le_add [IsProbabilityMeasure P] {S : Ω → E}
     (hS : AEMeasurable S P) (e : E) {a r c : ℝ} (ha : 0 ≤ a) (hc : 0 ≤ c) :
     ∫ ω, exp (-(c * ⟪e, S ω⟫ ^ 2 / ‖S ω‖)) ∂P ≤
@@ -335,9 +335,9 @@ private lemma inv_sqrt_add_div_add_rpow_le {N k b σ : ℝ} (hN : 1 ≤ N) (hL :
 /-- **An exponential moment of a component of a sum of independent vectors**, relative to the norm
 of the sum. Let the random vectors `X i`, `i ∈ s`, of a separable Hilbert space be independent and
 centered, with `‖X i‖ ≤ b` almost surely and `n = |s| ≥ 3`, and let the variances of their
-components in the direction of a vector `e` with `‖e‖ ≤ 1` sum to at least `n * σ ^ 2`. Then, for
-`c > 0` and `S = ∑ i ∈ s, X i`, the mean of `exp (- c * ⟪e, S⟫ ^ 2 / ‖S‖)` is at most
-`C * n ^ (-1/4) * (log n) ^ (3/4)`, with `C = 2 + 6 * (√(b / (2 * c)) + b) / σ`. -/
+components in the direction of a vector `e` with `‖e‖ ≤ 1` sum to at least `n * σ ^ 2` for some
+`σ > 0`. Then, for `c > 0` and `S = ∑ i ∈ s, X i`, the mean of `exp (- c * ⟪e, S⟫ ^ 2 / ‖S‖)` is
+at most `C * n ^ (-1/4) * (log n) ^ (3/4)`, with `C = 2 + 6 * (√(b / (2 * c)) + b) / σ`. -/
 theorem iIndepFun.integral_exp_neg_mul_sq_inner_div_norm_sum_le [CompleteSpace E]
     [SecondCountableTopology E] (hX : iIndepFun (s.restrict X) P)
     (hXm : ∀ i ∈ s, AEMeasurable (X i) P) {b σ c : ℝ} (hXb : ∀ i ∈ s, ∀ᵐ ω ∂P, ‖X i ω‖ ≤ b)
@@ -354,7 +354,8 @@ theorem iIndepFun.integral_exp_neg_mul_sq_inner_div_norm_sum_le [CompleteSpace E
   -- the vectors are not all equal to `0`, since the variance is positive
   have hb : 0 < b := by
     obtain ⟨i, hi⟩ := Finset.card_pos.1 (by omega : 0 < s.card)
-    refine lt_of_le_of_ne (nonneg_of_ae_norm_le (hXb i hi)) fun hb ↦ ?_
+    refine lt_of_le_of_ne (TauCeti.nonneg_of_ae_abs_le
+      ((hXb i hi).mono fun _ h ↦ (abs_norm _).trans_le h)) fun hb ↦ ?_
     have h (j) (hj : j ∈ s) : Var[fun ω ↦ ⟪e, X j ω⟫; P] ≤ 0 := by
       have h0 : (fun ω ↦ ⟪e, X j ω⟫) =ᵐ[P] 0 := by
         filter_upwards [hXb j hj] with ω hω
@@ -378,7 +379,7 @@ theorem iIndepFun.integral_exp_neg_mul_sq_inner_div_norm_sum_le [CompleteSpace E
     rw [h1, exp_mul, exp_log hN0, sqrt_eq_rpow, rpow_neg hN0.le]
   have hB : P.real {ω | |⟪e, ∑ i ∈ s, X i ω⟫| ≤ a} ≤ 6 * (a + b) / (σ * √N) := by
     have h := (indepFun_const_left (e, (0 : ℝ)) _).measureReal_abs_inner_sum_sub_le_le hX hXm
-      aemeasurable_const aemeasurable_const hXb (ae_of_all _ fun _ ↦ he)
+      aemeasurable_const aemeasurable_const (c := 0) (by simpa using hXb) (ae_of_all _ fun _ ↦ he)
       (by positivity : 0 < N * σ ^ 2) (ae_of_all _ fun _ ↦ hvar) ha0
     simpa only [sub_zero, sqrt_mul hN0.le, sqrt_sq hσ.le, mul_comm (√N)] using h
   calc _ ≤ _ := integral_exp_neg_mul_sq_inner_div_norm_le_add (r := r)
