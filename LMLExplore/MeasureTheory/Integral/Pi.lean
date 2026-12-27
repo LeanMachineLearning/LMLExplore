@@ -42,8 +42,9 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 
 * `MeasureTheory.lintegral_pi_fin_two`:
   `∫⁻ e, F e ∂Measure.pi μ = ∫⁻ x, ∫⁻ y, F ![x, y] ∂μ 1 ∂μ 0` for `μ : Fin 2 → Measure α`.
-* `MeasureTheory.lintegral_pi_fin_succ`: for `μ : Fin (n + 1) → Measure α`, the integral of `F` is
-  the iterated integral of `F (Fin.cons x y)`, first in `x` and then in `y`.
+* `MeasureTheory.lintegral_pi_fin_succ`: for σ-finite measures `μ i` on spaces `X i`,
+  `i : Fin (n + 1)`, the integral of `F` is the iterated integral of `F (Fin.cons x y)`, first in
+  `x` and then in `y`.
 * `MeasureTheory.lintegral_pi_fin_two_mul`: the integral of `u (e 0) * v (e 1)` is the product of
   the integrals of `u` and `v`.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
@@ -100,13 +101,17 @@ lemma lintegral_pi_fin_two (μ : Fin 2 → Measure α) [∀ i, SigmaFinite (μ i
 
 /-- The integral against a product of `n + 1` σ-finite measures, indexed by `Fin (n + 1)`, is an
 iterated integral, over the coordinate `0` first and then over the `n` others. -/
-lemma lintegral_pi_fin_succ {n : ℕ} (μ : Fin (n + 1) → Measure α) [∀ i, SigmaFinite (μ i)]
-    {F : (Fin (n + 1) → α) → ℝ≥0∞} (hF : AEMeasurable F (Measure.pi μ)) :
+lemma lintegral_pi_fin_succ {n : ℕ} {X : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (X i)]
+    (μ : ∀ i, Measure (X i)) [∀ i, SigmaFinite (μ i)] {F : (∀ i, X i) → ℝ≥0∞}
+    (hF : AEMeasurable F (Measure.pi μ)) :
     ∫⁻ e, F e ∂Measure.pi μ =
       ∫⁻ y, ∫⁻ x, F (Fin.cons x y) ∂μ 0 ∂Measure.pi fun i : Fin n ↦ μ i.succ := by
   have h := (measurePreserving_piFinSuccAbove μ 0).symm
   rw [← h.lintegral_comp_emb (MeasurableEquiv.measurableEmbedding _), lintegral_prod_symm]
-  · simp [MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv]
+  · refine lintegral_congr fun y ↦ lintegral_congr fun x ↦ congrArg F ?_
+    rw [MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv_zero]
+    -- `y` has type `∀ j, X (Fin.succAbove 0 j)`, which unfolds to `∀ j, X j.succ`
+    exact Fin.consEquiv_apply X (x, y)
   · exact (h.aemeasurable_comp_iff (MeasurableEquiv.measurableEmbedding _)).2 hF
 
 /-- The integral of `u (e 0) * v (e 1)` against a product of two σ-finite measures is the

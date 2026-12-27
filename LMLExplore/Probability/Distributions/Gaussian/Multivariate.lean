@@ -65,19 +65,21 @@ theorem covariance_innerSL_stdGaussian {E : Type*} [NormedAddCommGroup E] [Inner
   rw [real_inner_comm] at h
   simpa only [coe_innerSL_apply, InnerProductSpace.toDual_symm_apply] using h
 
-/-- The characteristic function of a finite family of independent standard Gaussian vectors: the
-mean of `exp (I * ∑ i, ⟪x i, v i⟫)` is `exp (-(∑ i, ‖v i‖ ^ 2) / 2)`. -/
-theorem integral_cexp_sum_inner_pi_stdGaussian {ι E : Type*} [Fintype ι] [NormedAddCommGroup E]
-    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    (v : ι → E) :
-    ∫ x, Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) ∂Measure.pi (fun _ : ι ↦ stdGaussian E) =
+/-- The characteristic function of a finite family of independent standard Gaussian vectors `x i`,
+each in its own space `E i`: the mean of `exp (I * ∑ i, ⟪x i, v i⟫)` is
+`exp (-(∑ i, ‖v i‖ ^ 2) / 2)`. -/
+theorem integral_cexp_sum_inner_pi_stdGaussian {ι : Type*} [Fintype ι] {E : ι → Type*}
+    [∀ i, NormedAddCommGroup (E i)] [∀ i, InnerProductSpace ℝ (E i)]
+    [∀ i, FiniteDimensional ℝ (E i)] [∀ i, MeasurableSpace (E i)] [∀ i, BorelSpace (E i)]
+    (v : ∀ i, E i) :
+    ∫ x, Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) ∂Measure.pi (fun i ↦ stdGaussian (E i)) =
       ((Real.exp (-(∑ i, ‖v i‖ ^ 2) / 2) : ℝ) : ℂ) := by
-  have h (x : ι → E) : Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) =
+  have h (x : ∀ i, E i) : Complex.exp ((∑ i, ⟪x i, v i⟫ : ℝ) * Complex.I) =
       ∏ i, Complex.exp ((⟪x i, v i⟫ : ℝ) * Complex.I) := by
     rw [← Complex.exp_sum, ← Finset.sum_mul, ← Complex.ofReal_sum]
   simp only [h]
   rw [integral_fintype_prod_eq_prod (𝕜 := ℂ)
-    (f := fun i (y : E) ↦ Complex.exp ((⟪y, v i⟫ : ℝ) * Complex.I))]
+    (f := fun i (y : E i) ↦ Complex.exp ((⟪y, v i⟫ : ℝ) * Complex.I))]
   simp only [← charFun_apply, charFun_stdGaussian]
   rw [← Complex.exp_sum]
   push_cast

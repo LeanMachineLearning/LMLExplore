@@ -27,8 +27,8 @@ space. The same holds for a random subspace, which allows to work on a fixed spa
 
 * `TauCeti.Probability.indepFun_orthogonalProjectionOnto_orthogonal_stdGaussian`: the projections
   on `K` and on `Kᗮ` are independent.
-* `ProbabilityTheory.map_coe_pi_stdGaussian_submodule`: the law of independent standard Gaussian
-  vectors of a subspace is that of the projections of independent standard Gaussian vectors.
+* `Submodule.map_coe_pi_stdGaussian`: the law of independent standard Gaussian vectors of a subspace
+  is that of the projections of independent standard Gaussian vectors.
 * `ProbabilityTheory.bind_map_coe_pi_stdGaussian_submodule`: the same for a random subspace.
 
 ## Implementation notes
@@ -69,7 +69,7 @@ variable {E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [Finite
 
 /-- The law of independent standard Gaussian vectors of a subspace, as vectors of the whole space,
 is the law of the projections of independent standard Gaussian vectors. -/
-theorem map_coe_pi_stdGaussian_submodule (W : Submodule ℝ E) :
+theorem _root_.Submodule.map_coe_pi_stdGaussian (W : Submodule ℝ E) :
     (Measure.pi fun _ : ι ↦ stdGaussian W).map (fun w i ↦ (w i : E)) =
       (Measure.pi fun _ : ι ↦ stdGaussian E).map fun z i ↦ W.starProjection (z i) := by
   have h : MeasurePreserving (fun z : E ↦ W.orthogonalProjectionOnto z) (stdGaussian E)
@@ -86,7 +86,7 @@ theorem bind_map_coe_pi_stdGaussian_submodule {α : Type*} {mα : MeasurableSpac
         fun (w : ι → V a) i ↦ (w i : E)) =
       (μ.prod (Measure.pi fun _ : ι ↦ stdGaussian E)).map
         fun p i ↦ (V p.1).starProjection (p.2 i) := by
-  simp only [map_coe_pi_stdGaussian_submodule]
+  simp only [Submodule.map_coe_pi_stdGaussian]
   have h : Measurable fun (p : α × (ι → E)) i ↦ (V p.1).starProjection (p.2 i) :=
     .of_eval fun i ↦ (hV.comp measurable_fst).clm_apply (by fun_prop)
   exact (Measure.map_uncurry_prod_eq_bind_map μ _

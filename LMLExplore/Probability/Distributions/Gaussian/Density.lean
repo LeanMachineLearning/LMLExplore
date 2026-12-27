@@ -202,12 +202,17 @@ theorem withDensity_exp_neg_mul_norm_sq_stdGaussian {t : ℝ} (ht : -1 < t) :
     ← ENNReal.ofReal_mul (by positivity)]
   congr 1
   have h2 : ((√(1 + t))⁻¹) ^ 2 = (1 + t)⁻¹ := by rw [inv_pow, sq_sqrt h1.le]
-  rw [h2, mul_rpow (x := 2 * π) (y := (1 + t)⁻¹) (by positivity) (by positivity),
-    inv_rpow h1.le, ← mul_assoc, ← mul_assoc,
-    mul_comm ((1 + t) ^ _), mul_assoc _ ((1 + t) ^ _),
-    mul_inv_cancel₀ (rpow_pos_of_pos h1 _).ne', mul_one, mul_assoc, ← exp_add]
-  congr 2
-  field_simp
+  have hpow (a : ℝ) : (1 + t) ^ a * (2 * π * (1 + t)⁻¹) ^ a = (2 * π) ^ a := by
+    rw [← mul_rpow h1.le (by positivity)]
+    congr 1
+    field_simp
+  have hexp : exp (-‖x‖ ^ 2 / (2 * (1 + t)⁻¹)) =
+      exp (-‖x‖ ^ 2 / 2) * exp (-(t * ‖x‖ ^ 2 / 2)) := by
+    rw [← exp_add]
+    congr 1
+    field_simp
+    ring
+  rw [h2, hexp, ← hpow]
   ring
 
 /-- For `t > -1` and a measurable function `g` which is invariant by the positive dilations, the

@@ -59,8 +59,8 @@ of this subspace.
 
 The law of independent standard Gaussian vectors of a subspace is the law of the projections of
 independent standard Gaussian vectors of the whole space
-(`ProbabilityTheory.map_coe_pi_stdGaussian_submodule`), so the proofs work with projections and
-measures on the fixed space `ι → E`.
+(`Submodule.map_coe_pi_stdGaussian`), so the proofs work with projections and measures on the fixed
+space `ι → E`.
 
 Adapted from
 `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
@@ -205,7 +205,7 @@ private lemma integral_cexp_withDensity_starProjection (hk : card ι < finrank �
           ∂(stdGaussian E).prod volume := by
   have := isFiniteMeasure_withDensity_ofReal (integrable_prod_exp_neg_sum_sq_mul_norm_sq hk).2
   rw [integral_prod]
-  · have h (p : E × (ι → ℝ)) := integral_cexp_sum_inner_pi_stdGaussian (E := E)
+  · have h (p : E × (ι → ℝ)) := integral_cexp_sum_inner_pi_stdGaussian (E := fun _ : ι ↦ E)
       fun i ↦ (ℝ ∙ p.1)ᗮ.starProjection (v i)
     simp only [Submodule.inner_starProjection_left_eq_right, h]
     rw [TauCeti.Probability.integral_withDensity_ofReal (by fun_prop)
@@ -608,7 +608,7 @@ private lemma lintegral_starProjection_singleton_submodule (W : Submodule ℝ E)
       hf.comp (by fun_prop)
     simp only [h2]
     rw [← lintegral_map h5 (g := fun (w : ι → W) i ↦ (w i : E)) (by fun_prop),
-      map_coe_pi_stdGaussian_submodule, lintegral_map h5 (by fun_prop)]
+      W.map_coe_pi_stdGaussian, lintegral_map h5 (by fun_prop)]
   have h4 : Measurable fun c : W ↦
       ∫⁻ z, f (fun i ↦ (ℝ ∙ (c : E))ᗮ.starProjection (W.starProjection (z i)))
         ∂Measure.pi (fun _ : ι ↦ stdGaussian E) :=
@@ -662,7 +662,7 @@ private lemma exists_forall_lintegral_le_starProjection_span_range (ι : Type*) 
         lia
       have h1 := hN₂ W hWdim (fun w ↦ f fun i ↦ (w i : E)) (hf.comp (by fun_prop)) fun w ↦ hf1 _
       rw [← lintegral_map hf (g := fun (w : ι → W) i ↦ (w i : E)) (by fun_prop),
-        map_coe_pi_stdGaussian_submodule, lintegral_map hf (by fun_prop),
+        W.map_coe_pi_stdGaussian, lintegral_map hf (by fun_prop),
         lintegral_starProjection_singleton_submodule W hf] at h1
       simpa only [Fin.range_cons, Submodule.starProjection_orthogonal_span_insert] using h1
     -- Step 2: integrate over `b`, and use the induction hypothesis
@@ -708,14 +708,14 @@ theorem exists_forall_etvDist_map_starProjection_orthogonal_span_le (ι κ : Typ
   rw [lintegral_indicator_one hA] at h
   refine h.trans (add_le_add (le_of_eq ?_) le_rfl)
   -- the vectors `b j` are indexed by `κ` instead of `Fin (card κ)`
-  have he := measurePreserving_arrowCongr' (fun _ : Fin (card κ) ↦ stdGaussian E)
-    (fun _ : κ ↦ stdGaussian E) (equivFin κ).symm (MeasurableEquiv.refl E)
-    fun _ ↦ MeasurePreserving.id _
+  have he := measurePreserving_piCongrLeft (fun _ : κ ↦ stdGaussian E) (equivFin κ).symm
   rw [Measure.map_apply hm hA, Measure.prod_apply (hm hA),
     ← he.lintegral_comp (measurable_measure_prodMk_left (hm hA))]
   refine lintegral_congr fun b ↦ ?_
-  have hb : Set.range (MeasurableEquiv.arrowCongr' (equivFin κ).symm (MeasurableEquiv.refl E) b) =
-      Set.range b := (equivFin κ).surjective.range_comp b
+  have hb : Set.range (MeasurableEquiv.piCongrLeft (fun _ : κ ↦ E) (equivFin κ).symm b) =
+      Set.range b := by
+    rw [← (equivFin κ).symm.surjective.range_comp]
+    simp only [Function.comp_def, MeasurableEquiv.piCongrLeft_apply_apply]
   rw [← lintegral_indicator_one (measurable_prodMk_left (hm hA))]
   classical
   refine lintegral_congr fun z ↦ ?_
