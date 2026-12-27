@@ -93,10 +93,21 @@ which also uses only the hypotheses `IsDivergenceOn`, and the game of a weighted
   `LMLExplore.Identification.charTime_minThresholdTask_gaussianBandit_true`: their cases of a
   common variance `σ2`, where `a₀` is an arm of smallest mean.
 
+## Implementation notes
+
+`gameValue_thresholdingTask_gaussianReal` and `optAlloc_thresholdingTask_gaussianReal` are adapted
+from `EValuesResearch/Results/SecondOrderIdentification/ExpFamily.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the variances are `1` and the threshold is
+`0`.
+
 ## References
 
 * [DK19] R. Degenne and W. M. Koolen, *Pure exploration with multiple correct answers*,
   NeurIPS 2019, supplementary material, Appendix H.2, Lemmas 37 and 38.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 67, *The second order of best-arm identification: adaptive proportions
+  beat the optimal proportions*, Section 8.
 * [KKG18] E. Kaufmann, W. M. Koolen and A. Garivier, *Sequential test for the lowest mean: from
   Thompson to Murphy sampling*, NeurIPS 2018, Lemma 1.
 -/
@@ -480,8 +491,9 @@ theorem charTime_thresholdingTask_gaussianReal [Nonempty α] (hv : ∀ a, v a �
   exact congrArg ENNReal.ofReal (Finset.sum_congr rfl fun a _ ↦ by
     rw [expFamilyDiv_gaussianReal 0 (hv a), inv_div])
 
-/-- **The game value of Gaussian thresholding.** For Gaussian arms with variances `v a ≠ 0` and a
-vector of means `μ` with no mean equal to `γ`, `D(μ) = 1 / (2 ∑ a, v a / (μ a - γ)²)`. -/
+/-- **The game value of Gaussian thresholding** [EVR26, Note 67, Section 8]. For Gaussian arms with
+variances `v a ≠ 0` and a vector of means `μ` with no mean equal to `γ`,
+`D(μ) = 1 / (2 ∑ a, v a / (μ a - γ)²)`. -/
 theorem gameValue_thresholdingTask_gaussianReal (hv : ∀ a, v a ≠ 0)
     (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμγ : ∀ a, μ a ≠ γ) :
     (thresholdingTask ν id γ).gameValue μ =
@@ -493,9 +505,10 @@ theorem gameValue_thresholdingTask_gaussianReal (hv : ∀ a, v a ≠ 0)
       fun w hw ↦ altCost_thresholdingTask_gaussianReal hv hν hμγ (by simp) (mem_simplex_iff.1 hw).1]
   simp only [inv_div, mul_div_assoc, ← Finset.mul_sum, one_div]
 
-/-- **The optimal allocation of Gaussian thresholding.** For Gaussian arms with variances `v a ≠ 0`
-and a vector of means `μ` with no mean equal to `γ`, whose correct answer is the set `s` of the arms
-with mean above `γ`, the only optimal allocation is proportional to `v a / (μ a - γ)²`. -/
+/-- **The optimal allocation of Gaussian thresholding** [EVR26, Note 67, Section 8]. For Gaussian
+arms with variances `v a ≠ 0` and a vector of means `μ` with no mean equal to `γ`, whose correct
+answer is the set `s` of the arms with mean above `γ`, the only optimal allocation is proportional
+to `v a / (μ a - γ)²`. -/
 theorem optAlloc_thresholdingTask_gaussianReal [Nonempty α] (hv : ∀ a, v a ≠ 0)
     (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμγ : ∀ a, μ a ≠ γ) {s : Finset α}
     (hs : ∀ a, a ∈ s ↔ γ < μ a) :
